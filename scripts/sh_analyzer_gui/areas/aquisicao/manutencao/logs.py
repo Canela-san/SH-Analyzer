@@ -126,9 +126,9 @@ class PaginaDosLogs(QWidget):
         self.salvar = Botao(traduzir("Salvar…"), "secundario", "baixar")
         self.salvar.setObjectName("salvar_os_logs")
         self.salvar.clicked.connect(self._salvar)
-        self.caderno = Botao(traduzir("Para o caderno"), "secundario", "livro")
+        self.caderno = Botao(traduzir("Para o diário"), "secundario", "livro")
         self.caderno.setObjectName("logs_para_o_caderno")
-        self.caderno.setToolTip(traduzir("As últimas {} linhas à vista vão para o caderno da sessão.").format(
+        self.caderno.setToolTip(traduzir("As últimas {} linhas à vista vão para o diário de bancada da sessão.").format(
             LINHAS_NO_CADERNO))
         self.caderno.clicked.connect(self._para_o_caderno)
         rodape = QHBoxLayout()

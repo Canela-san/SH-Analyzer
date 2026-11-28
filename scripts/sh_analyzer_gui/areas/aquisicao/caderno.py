@@ -34,7 +34,7 @@ class CadernoDeBancada(QFrame):
         self.setObjectName("caderno_de_bancada")
         self.setFixedWidth(LARGURA_DO_CADERNO)
         self.caderno, self.abrir_url = caderno, abrir_url
-        titulo = QLabel(traduzir("Caderno de bancada"))
+        titulo = QLabel(traduzir("Diário de bancada"))
         titulo.setObjectName("titulo_do_caderno")
         titulo.setFont(fonte("corpo"))
         self.abrir = Botao("", "fantasma", "pagina")

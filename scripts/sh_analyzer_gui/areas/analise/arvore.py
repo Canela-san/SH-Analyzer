@@ -88,7 +88,7 @@ def cadernos_das_fontes(fontes) -> list[Path]:
 class ArvoreDoProjeto(QAbstractItemModel):
     """As fontes (com os canais), as vistas e as notas de ``projeto``, em três grupos."""
 
-    GRUPOS = ("Fontes", "Vistas", "Notas")
+    GRUPOS = ("Fontes", "Vistas", "Diário de bancada")
 
     def __init__(self, projeto: Projeto, parent=None):
         super().__init__(parent)
@@ -96,7 +96,7 @@ class ArvoreDoProjeto(QAbstractItemModel):
         self._raiz = _No("raiz", None, None)
         self._fontes = _No("grupo", "Fontes", self._raiz)
         self._vistas = _No("grupo", "Vistas", self._raiz)
-        self._notas = _No("grupo", "Notas", self._raiz)
+        self._notas = _No("grupo", "Diário de bancada", self._raiz)
         self._raiz.filhos = [self._fontes, self._vistas, self._notas]
         self._entradas: dict[Path, int] = {}      # o número de entradas de cada caderno, lido em atualizar_as_notas
         for fonte in projeto.fontes:
@@ -229,7 +229,7 @@ class ArvoreDoProjeto(QAbstractItemModel):
                 n = self._entradas.get(arquivo, 0)
                 return f"{n} {'entrada' if n == 1 else 'entradas'}"
             if papel == Qt.ItemDataRole.ToolTipRole:
-                return f"{arquivo}\nO caderno de bancada da sessão: um clique o mostra, o duplo clique o abre no editor."
+                return f"{arquivo}\nO diário de bancada da sessão (o anotacoes.md): um clique o mostra, o duplo clique o abre no editor."
             return None
         vista: Vista = no.objeto
         if papel == Qt.ItemDataRole.DisplayRole:

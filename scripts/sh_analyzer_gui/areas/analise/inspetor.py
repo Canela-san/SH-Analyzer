@@ -369,7 +369,7 @@ class InspetorDoCaderno(QWidget):
         """Lê o arquivo de novo (o caderno do dia mudou)."""
         if self.arquivo is None:
             return
-        self.titulo.setText(self.tr("Caderno de {}").format(self.arquivo.parent.name))
+        self.titulo.setText(self.tr("Diário de bancada de {}").format(self.arquivo.parent.name))
         self.caminho.setText(str(self.arquivo))
         try:
             entradas = caderno.ler(self.arquivo)

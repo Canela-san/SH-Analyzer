@@ -51,6 +51,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..componentes import matematica
 from ..componentes.fluxo import LayoutDeFluxo
 from ..dados import notas
 from ..dados.notas import ESQUEMA, Referencia, ReferenciaInvalida
@@ -490,6 +491,19 @@ BOTOES_DE_MARCACAO = (
 )
 
 
+class PaginaFormatada(QTextBrowser):
+    """A página formatada: o ``QTextBrowser`` que também acha as imagens das fórmulas (``matematica:<hash>``)."""
+
+    def __init__(self, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.formulas: dict = {}
+
+    def loadResource(self, tipo: int, nome: QUrl):
+        if nome.scheme() == matematica.ESQUEMA and nome.toString() in self.formulas:
+            return self.formulas[nome.toString()]
+        return super().loadResource(tipo, nome)
+
+
 class CadernoDeNotas(QWidget):
     """As páginas da ``pasta`` (criada na primeira página), uma aberta no editor. ``referencia_da_vista()`` e
     ``imagem_da_vista()``: o que os botões da vista à frente põem (quem sabe da vista é a janela)."""
@@ -542,7 +556,7 @@ class CadernoDeNotas(QWidget):
         self.editor.textChanged.connect(self._mudou)
         self.editor.linkPedido.connect(self.abrir_endereco)
         self.editor.gravar_imagem = self._gravar_imagem
-        self.vista_formatada = QTextBrowser()
+        self.vista_formatada = PaginaFormatada()
         self.vista_formatada.setObjectName("pagina_formatada")
         self.vista_formatada.setOpenLinks(False)
         self.vista_formatada.anchorClicked.connect(lambda url: self.abrir_endereco(url.toString()))
@@ -788,13 +802,38 @@ class CadernoDeNotas(QWidget):
         for botao in self.botoes.values():
             botao.setEnabled(not ver)
 
+    @staticmethod
+    def _centrar_as_formulas(bloco) -> None:
+        """A fórmula no meio do texto fica no meio da linha (a imagem, por padrão, senta na linha de base)."""
+        it = bloco.begin()
+        while not it.atEnd():
+            fragmento = it.fragment()
+            formato = fragmento.charFormat()
+            if formato.isImageFormat() and formato.toImageFormat().name().startswith(matematica.ESQUEMA + ":"):
+                imagem = formato.toImageFormat()
+                imagem.setVerticalAlignment(QTextCharFormat.VerticalAlignment.AlignMiddle)
+                c = QTextCursor(bloco.document())
+                c.setPosition(fragmento.position())
+                c.setPosition(fragmento.position() + fragmento.length(), QTextCursor.MoveMode.KeepAnchor)
+                c.setCharFormat(imagem)
+            it += 1
+
     def _formatar(self) -> None:
         documento = self.vista_formatada.document()
         if self.pagina is not None:
             documento.setBaseUrl(QUrl.fromLocalFile(str(self.pagina.parent) + "/"))
             self.vista_formatada.setSearchPaths([str(self.pagina.parent)])
         documento.setDefaultFont(fonte_da_interface(TAMANHOS["corpo"] + 1))
-        self.vista_formatada.setMarkdown(self.editor.toPlainText())
+        # A matemática ($...$ e $$...$$) desenhada pelo mathtext, na cor e no tamanho do texto.
+        tamanho, cor = TAMANHOS["corpo"] + 1, aparencia().tema.texto
+        densidade = self.vista_formatada.devicePixelRatioF() or 1.0
+
+        def desenhar(expressao: str, exibida: bool):
+            return matematica.imagem_da_formula(expressao, tamanho * (matematica.ESCALA_DA_EXIBIDA if exibida else 1),
+                                                cor, densidade)
+
+        texto, self.vista_formatada.formulas = matematica.trocar_por_imagens(self.editor.toPlainText(), desenhar)
+        self.vista_formatada.setMarkdown(texto)
         # O ar entre os blocos (o Markdown do Qt cola os parágrafos): mais antes dos títulos, menos entre os itens.
         cursor = QTextCursor(documento)
         cursor.beginEditBlock()
@@ -811,6 +850,7 @@ class CadernoDeNotas(QWidget):
             formato.setLineHeight(118, 1)                   # proporcional (QTextBlockFormat.ProportionalHeight)
             c = QTextCursor(bloco)
             c.setBlockFormat(formato)
+            self._centrar_as_formulas(bloco)
             bloco = bloco.next()
         cursor.endEditBlock()
 

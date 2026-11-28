@@ -1,7 +1,7 @@
 """O caderno de bancada (F4.5): o formato do ``anotacoes.md`` (só acrescentar, sob o título da seção, sem mexer no
 que o usuário escreveu, e a leitura das entradas, inclusive as escritas à mão), o caderno da sessão (as notas, o
 arquivo mudado fora do aplicativo, o dia que vira, o disco que recusa), a coluna da seção Capturar, as frases das
-entradas automáticas e a seção "Notas" do projeto, com o inspetor."""
+entradas automáticas e a seção "Diário de bancada" do projeto, com o inspetor."""
 
 from __future__ import annotations
 
@@ -263,7 +263,7 @@ def test_a_secao_notas_mostra_os_cadernos_das_pastas_das_capturas(qapp, tmp_path
     modelo = ArvoreDoProjeto(projeto)
     QAbstractItemModelTester(modelo, QAbstractItemModelTester.FailureReportingMode.Fatal)
     notas = modelo.index(2, 0)
-    assert notas.data() == "Notas" and modelo.rowCount(notas) == 0
+    assert notas.data() == "Diário de bancada" and modelo.rowCount(notas) == 0
     a = FonteDoProjeto(abrir_fonte(captura(dia, "a.bin")))
     b = FonteDoProjeto(abrir_fonte(captura(dia, "b.bin")))
     sem = FonteDoProjeto(abrir_fonte(captura(tmp_path / "sem_caderno", "c.bin")))
@@ -280,7 +280,7 @@ def test_a_secao_notas_mostra_os_cadernos_das_pastas_das_capturas(qapp, tmp_path
     inspetor.mostrar("nota", nota.data(PAPEL_OBJETO))
     assert inspetor.currentWidget() is inspetor.do_caderno
     assert inspetor.do_caderno.lista.textos[0] == "14:10:03 · você · Mais uma."
-    assert inspetor.do_caderno.titulo.text() == "Caderno de 2026-11-18"
+    assert inspetor.do_caderno.titulo.text() == "Diário de bancada de 2026-11-18"
     pedidos = []
     inspetor.do_caderno.abrirPedido.connect(pedidos.append)
     inspetor.do_caderno.abrir.click()

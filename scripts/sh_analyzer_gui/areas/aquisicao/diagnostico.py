@@ -146,7 +146,7 @@ class Diagnostico(QWidget):
         self.salvar.clicked.connect(self.salvar_relatorio)
         self.para_o_caderno = Botao(traduzir("Para o caderno"), "secundario", "livro")
         self.para_o_caderno.setObjectName("relatorio_para_o_caderno")
-        self.para_o_caderno.setToolTip(traduzir("O relatório numa entrada do caderno de bancada da sessão"))
+        self.para_o_caderno.setToolTip(traduzir("O relatório numa entrada do diário de bancada da sessão"))
         self.para_o_caderno.clicked.connect(self.relatorio_para_o_caderno)
         self.para_o_caderno.setVisible(self.caderno is not None)
         cabecalho = QHBoxLayout()
@@ -235,7 +235,7 @@ class Diagnostico(QWidget):
         if self.caderno is None or not texto:
             return
         if self.caderno.registrar(frase_do_relatorio(texto)):
-            Toast.mostrar(self.window(), traduzir("O relatório do diagnóstico foi para o caderno de bancada."),
+            Toast.mostrar(self.window(), traduzir("O relatório do diagnóstico foi para o diário de bancada."),
                           "sucesso")
         else:
             Toast.mostrar(self.window(), self.caderno.erro, "erro")

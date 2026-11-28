@@ -186,3 +186,30 @@ def test_a_central_leva_a_referencia_mesmo_com_o_caderno_fechado(janela, qtbot, 
     central().referenciaPedida.emit(referencia)
     assert janela.dock_caderno.isVisible() or not janela.isVisible()
     assert referencia.markdown() in janela.caderno.editor.toPlainText()
+
+
+def test_a_matematica_das_paginas_fora_do_codigo():
+    from sh_analyzer_gui.componentes.matematica import formulas
+
+    texto = (r"A banda de $\Delta f = 200\,$Hz e a potência $$P = V I \cos\varphi$$ "
+             r"custa $5 e $10; `$x$` é código, \$ é o cifrão, e $ a $ não é fórmula."
+             "\n```\n$$y$$\n```\n")
+    achadas = [(e, exibida) for _i, _f, e, exibida in formulas(texto)]
+    assert achadas == [(r"\Delta f = 200\,", False), (r"P = V I \cos\varphi", True)]
+
+
+def test_a_matematica_desenhada_na_pagina_formatada(janela, qtbot, tmp_path):  # noqa: F811
+    from sh_analyzer_gui.componentes import matematica
+
+    caderno = _caderno_so_do_teste(janela, tmp_path)
+    caderno.nova_pagina("Fórmulas")
+    caderno.editor.setPlainText("# Fórmulas\n\nA banda $\\Delta f$ e\n\n$$\\frac{1}{2}$$\n\nE $\\frac{$ errada.")
+    caderno.ver.setChecked(True)
+    pagina = caderno.vista_formatada
+    assert len(pagina.formulas) == 2                                     # a errada fica como texto
+    for nome, imagem in pagina.formulas.items():
+        assert nome.startswith("matematica:") and not imagem.isNull() and imagem.width() > 4
+    texto = pagina.toPlainText()
+    assert "\\Delta" not in texto and "\\frac{$ errada" in texto
+    exibida = matematica.imagem_da_formula("\\frac{1}{2}", 15 * matematica.ESCALA_DA_EXIBIDA, "#000000")
+    assert exibida is not None and matematica.imagem_da_formula("\\frac{", 15, "#000000") is None
