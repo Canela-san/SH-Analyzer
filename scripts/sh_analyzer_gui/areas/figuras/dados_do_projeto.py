@@ -9,6 +9,8 @@ de desenhar numa de trabalho).
 * **Os espectros** vêm do resultado que a vista de espectro já calculou (os traços da vista de tempo ligada a ela, o
   desenho, a escala, o log): a figura não refaz a FFT. O painel congelado de espectro ainda não desenha (a cópia da
   vista não guarda o espectro; recalculá-lo fica para depois).
+* **As outras vistas de análise** (o espectrograma, as bandas, os harmônicos, a qualidade...) vêm como o gráfico
+  delas mostra (``extrair.py``): a figura o refaz no estilo dela.
 * **As cores** são as do tema claro: a página é branca.
 """
 
@@ -90,6 +92,13 @@ class DadosDoProjeto:
                                           frequencia_log=opcoes.frequencia_log, tracejado=tracejado,
                                           traco=r.traco.id))
         return series
+
+    def generico(self, vista: VistaSalva):
+        """O gráfico que a vista de análise mostra (``extrair.grafico_da_vista``), lido da vista aberta."""
+        from .extrair import grafico_da_vista
+
+        viva = self._viva(vista)
+        return grafico_da_vista(self.analise.widget_da_vista(viva)) if viva is not None else None
 
     def janela(self, vista: VistaSalva) -> tuple[float, float] | None:
         viva = self._viva(vista)

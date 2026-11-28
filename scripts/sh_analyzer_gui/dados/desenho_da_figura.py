@@ -67,6 +67,7 @@ from .anotacoes import Anotacao, texto_da_cota, texto_do_nivel
 from .consulta import Amostras, consultar
 from .espectros import Desenho, envoltoria_log
 from .figura import Estilo, EstiloDoTraco, Figura, Painel, cor_da_paleta
+from .grafico_generico import TIPOS_GENERICOS, GraficoGenerico
 from .piramide import Piramide
 from .projeto import VistaSalva
 from .receita import ReceitaDoTraco
@@ -93,10 +94,10 @@ LUGARES_DA_LEGENDA = {"melhor": {"loc": "best"}, "sup_dir": {"loc": "upper right
 """Os ``Painel.legenda`` no Matplotlib (fora do eixo, a legenda é uma só, com os traços de todas as faixas)."""
 LOTE_DO_M4 = 1 << 23                    # amostras lidas de uma vez na redução exata (~64 MB em float64)
 TEXTOS = {"pt-BR": {"tempo": "Tempo", "frequencia": "Frequência", "valor": "Valor", "nivel": "Nível",
-                    "depois": "Este tipo de vista entra nas figuras depois", "vazio": "Painel vazio",
+                    "depois": "Congelado, este tipo de vista não desenha: religue o painel", "vazio": "Painel vazio",
                     "sem_dados": "Sem dados", "espectro_congelado": "O espectro congelado entra nas figuras depois"},
           "en": {"tempo": "Time", "frequencia": "Frequency", "valor": "Value", "nivel": "Level",
-                 "depois": "This view type comes to figures later", "vazio": "Empty panel", "sem_dados": "No data",
+                 "depois": "Frozen, this view type does not draw: link the panel again", "vazio": "Empty panel", "sem_dados": "No data",
                  "espectro_congelado": "Frozen spectra come to figures later"}}
 GRANDEZAS_EM_INGLES = {
     "aceleração": "Acceleration", "ângulo": "Angle", "campo magnético": "Magnetic field", "comprimento": "Length",
@@ -161,6 +162,9 @@ class DadosDaFigura(Protocol):
 
     def janela(self, vista: VistaSalva) -> tuple[float, float] | None: ...
 
+    # Opcional: o gráfico que uma vista de análise mostra (``grafico_generico``; quem não tem, não desenha esses tipos).
+    # def generico(self, vista: VistaSalva) -> GraficoGenerico | None: ...
+
 
 class DadosColhidos:
     """O que :func:`colher` tirou de outro :class:`DadosDaFigura`, guardado: a área Figuras colhe na thread da
@@ -170,6 +174,7 @@ class DadosColhidos:
         self._tempo: dict[tuple[int, ReceitaDoTraco], SerieDoTempo | None] = {}
         self._espectros: dict[int, list[SerieDoEspectro]] = {}
         self._janela: dict[int, tuple[float, float] | None] = {}
+        self._generico: dict[int, GraficoGenerico | None] = {}
 
     def tempo(self, vista: VistaSalva, receita: ReceitaDoTraco) -> SerieDoTempo | None:
         return self._tempo.get((id(vista), receita))
@@ -179,6 +184,9 @@ class DadosColhidos:
 
     def janela(self, vista: VistaSalva) -> tuple[float, float] | None:
         return self._janela.get(id(vista))
+
+    def generico(self, vista: VistaSalva) -> GraficoGenerico | None:
+        return self._generico.get(id(vista))
 
 
 def colher(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFigura) -> DadosColhidos:
@@ -197,6 +205,8 @@ def colher(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFigur
                     colhidos._tempo[(id(vista), t.receita)] = dados.tempo(vista, t.receita)
         elif vista.tipo == "espectro" and painel.congelado is None:
             colhidos._espectros[id(vista)] = list(dados.espectros(vista))
+        elif vista.tipo in TIPOS_GENERICOS and painel.congelado is None and hasattr(dados, "generico"):
+            colhidos._generico[id(vista)] = dados.generico(vista)
     return colhidos
 
 
@@ -471,6 +481,7 @@ class _Plano:
     limites_y2: tuple[float, float] | None = None
     rotulo_y2: str = ""
     paleta: dict[str, tuple[str, str | None]] = field(default_factory=dict)   # o traço -> a cor e o tracejado
+    generico: GraficoGenerico | None = None   # o gráfico de uma vista de análise (o tipo "generico")
 
     @property
     def chave_x(self) -> tuple | None:
@@ -510,6 +521,13 @@ def _plano(painel: Painel, vistas: Mapping[str, VistaSalva], dados: DadosDaFigur
         return _plano_do_tempo(painel, vista, dados)
     if vista.tipo == "espectro":
         return _plano_do_espectro(painel, vista, dados)
+    if vista.tipo in TIPOS_GENERICOS:
+        if painel.congelado is not None:
+            return _Plano(painel, "depois")
+        grafico = dados.generico(vista) if hasattr(dados, "generico") else None
+        if grafico is None or grafico.vazio:
+            return _Plano(painel, "sem_dados")
+        return _Plano(painel, "generico", generico=grafico)
     return _Plano(painel, "depois")
 
 
@@ -712,6 +730,9 @@ def desenhar(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFig
             if plano.tipo == "tempo":
                 eixos = _eixos_das_faixas(mpl, celula, len(plano.faixas), primeiro_x.get(kx), primeiro_y.get(ky))
                 curvas += _desenhar_o_tempo(eixos, plano, figura, textos, suavizar)
+            elif plano.tipo == "generico":
+                eixos = _eixos_soltos(mpl, celula, len(plano.generico.eixos))
+                _desenhar_o_generico(eixos, plano, figura)
             else:
                 eixos = [mpl.add_subplot(celula, sharex=primeiro_x.get(kx), sharey=primeiro_y.get(ky))]
                 if plano.tipo == "espectro":
@@ -780,6 +801,139 @@ def _eixos_das_faixas(mpl, celula, n: int, junto_x, junto_y) -> list:
     for eixo in eixos[:-1]:
         eixo.tick_params(labelbottom=False)
     return eixos
+
+
+def _eixos_soltos(mpl, celula, n: int) -> list:
+    """Os eixos de um gráfico genérico na célula do painel, de cima para baixo, cada um com os limites dele."""
+    if n == 1:
+        return [mpl.add_subplot(celula)]
+    sub = celula.subgridspec(n, 1, hspace=0.08)
+    return [mpl.add_subplot(sub[i, 0]) for i in range(n)]
+
+
+def _desenhar_o_generico(eixos: list, plano: _Plano, figura: Figura) -> None:
+    """O gráfico de uma vista de análise (``grafico_generico``) com o estilo da figura: as unidades com o prefixo
+    (o fixo do painel, num eixo só), a paleta nas linhas, os nomes e os limites do painel, os números do idioma."""
+    from matplotlib.colors import ListedColormap
+
+    from .grafico_generico import Barras, Imagem, Linha, Preenchimento, Regiao, Reta, Texto
+
+    painel, separador, g = plano.painel, figura.separador_decimal, plano.generico
+    um = len(g.eixos) == 1
+    linhas_da_paleta = [a for e in g.eixos for a in e.artistas if isinstance(a, Linha)]
+    paleta = {id(a): cor_da_paleta(figura.estilo.paleta, k, len(linhas_da_paleta))
+              for k, a in enumerate(linhas_da_paleta)} if figura.estilo.paleta else {}
+    largura = _rc_da_linha()
+    for k, (eixo, e) in enumerate(zip(eixos, g.eixos, strict=True)):
+        ultimo = k == len(g.eixos) - 1
+        lx = (painel.limites_x if um else None) or e.limites_x or _extremos(e, "x")
+        ly = (painel.limites_y if um else None) or e.limites_y or _extremos(e, "y")
+        fx, px = (1.0, "") if e.log_x else _prefixo(e.unidade_x, max(map(abs, lx)) if lx else 1.0, painel.prefixo_x)
+        fy, py = (1.0, "") if e.log_y else _prefixo(e.unidade_y, max(map(abs, ly)) if ly else 1.0,
+                                                    painel.prefixo_y if um else None)
+        linhas = []
+        for a in e.artistas:
+            if isinstance(a, Linha):
+                x, y = _ralear(np.asarray(a.x, dtype=float), np.asarray(a.y, dtype=float))
+                cor, tracejado = a.cor, a.tracejado
+                if id(a) in paleta:
+                    cor, outro = paleta[id(a)]
+                    tracejado = outro or tracejado if tracejado else tracejado
+                estilo = {"color": cor, "linestyle": tracejado or "none", "linewidth": largura * (1.6 if a.grossa else 1),
+                          "label": _seguro(a.nome) if a.nome else "_sem_nome"}
+                if a.marcador:
+                    estilo.update(marker=a.marcador, markersize=min(8.0, max(2.0, 0.6 * (a.tamanho_do_marcador or 5))),
+                                  markerfacecolor=a.cor_do_marcador or cor, markeredgewidth=0)
+                linha, = eixo.plot(x * fx, y * fy, **estilo)
+                if a.nome:
+                    linhas.append(linha)
+                if a.preencher_ate is not None:
+                    eixo.fill_between(x * fx, y * fy, a.preencher_ate * fy, color=a.cor_do_preenchimento or cor,
+                                      alpha=a.alfa_do_preenchimento, linewidth=0)
+            elif isinstance(a, Barras):
+                cores = list(a.cores) if len(a.cores) > 1 else a.cores[0]
+                if a.horizontais:
+                    eixo.barh(a.x0 * fy, a.altura * fx, height=a.largura * fy, left=a.base * fx, align="edge",
+                              color=cores, linewidth=0, label=_seguro(a.nome) if a.nome else "_sem_nome")
+                else:
+                    eixo.bar(a.x0 * fx, a.altura * fy, width=a.largura * fx, bottom=a.base * fy, align="edge",
+                             color=cores, linewidth=0, label=_seguro(a.nome) if a.nome else "_sem_nome")
+            elif isinstance(a, Imagem):
+                mapa = ListedColormap(list(a.cores)) if a.cores else "viridis"
+                vmin, vmax = a.niveis if a.niveis is not None else (None, None)
+                ny, nx = a.valores.shape
+                if a.log_x:
+                    bx = 10.0 ** np.linspace(a.bordas_x[0], a.bordas_x[1], nx + 1)
+                    by = np.linspace(a.bordas_y[0], a.bordas_y[1], ny + 1) * fy
+                    imagem = eixo.pcolormesh(bx, by, a.valores, cmap=mapa, vmin=vmin, vmax=vmax, shading="flat",
+                                             rasterized=True)
+                else:
+                    imagem = eixo.imshow(a.valores, extent=(a.bordas_x[0] * fx, a.bordas_x[1] * fx,
+                                                            a.bordas_y[0] * fy, a.bordas_y[1] * fy),
+                                         origin="lower", aspect="auto", cmap=mapa, vmin=vmin, vmax=vmax,
+                                         interpolation="nearest")
+                if a.rotulo_da_barra is not None:
+                    barra = eixo.figure.colorbar(imagem, ax=eixo, pad=0.02, fraction=0.05)
+                    barra.set_label(_seguro(a.rotulo_da_barra))
+                    barra.ax.yaxis.set_major_formatter(_NumerosDoIdioma(separador))
+            elif isinstance(a, Reta):
+                (eixo.axvline(a.valor * fx, color=a.cor, linestyle=a.tracejado, linewidth=largura) if a.vertical
+                 else eixo.axhline(a.valor * fy, color=a.cor, linestyle=a.tracejado, linewidth=largura))
+            elif isinstance(a, Regiao):
+                eixo.axvspan(a.x0 * fx, a.x1 * fx, color=a.cor, alpha=a.alfa, linewidth=0)
+            elif isinstance(a, Texto):
+                eixo.text(a.x * fx, a.y * fy, _seguro(a.texto), color=a.cor)
+            elif isinstance(a, Preenchimento):
+                eixo.fill_between(np.asarray(a.x) * fx, np.asarray(a.y_baixo) * fy, np.asarray(a.y_alto) * fy,
+                                  color=a.cor, alpha=a.alfa, linewidth=0)
+        if e.log_x:
+            eixo.set_xscale("log")
+        if e.log_y or (um and painel.escala_y == "log"):
+            eixo.set_yscale("log")
+        if lx is not None and lx[0] < lx[1] and not (e.log_x and lx[0] <= 0):
+            eixo.set_xlim(lx[0] * fx, lx[1] * fx)
+        if ly is not None and ly[0] < ly[1] and not (e.log_y and ly[0] <= 0):
+            eixo.set_ylim(ly[0] * fy, ly[1] * fy)
+        _numeros(eixo, separador, painel.numeros_y)
+        if e.log_x:
+            eixo.xaxis.set_major_formatter(_numeros_do_log(separador))
+            eixo.xaxis.set_minor_formatter(NullFormatter())
+        if e.log_y:
+            eixo.yaxis.set_major_formatter(_numeros_do_log(separador))
+            eixo.yaxis.set_minor_formatter(NullFormatter())
+        nome_x = painel.nome_x if ultimo else None
+        eixo.set_xlabel(_rotulo(_seguro(e.nome_x), nome_x, f"{px}{e.unidade_x}" if e.unidade_x else "")
+                        if ultimo else "")
+        if not ultimo:
+            eixo.tick_params(labelbottom=False)
+        eixo.set_ylabel(_rotulo(_seguro(e.nome_y), painel.nome_y if um else None,
+                                f"{py}{e.unidade_y}" if e.unidade_y else ""))
+        _legenda(eixo, painel, linhas)
+
+
+def _extremos(e, eixo: str) -> tuple[float, float] | None:
+    """Os limites dos dados de um eixo genérico (sem os da vista)."""
+    from .grafico_generico import Barras, Linha
+
+    valores = []
+    for a in e.artistas:
+        if isinstance(a, Linha):
+            valores.append(np.asarray(a.x if eixo == "x" else a.y, dtype=float))
+        elif isinstance(a, Barras) and not a.horizontais:
+            valores += ([a.x0, a.x0 + a.largura] if eixo == "x" else [a.base, a.base + a.altura])
+    if not valores:
+        return None
+    tudo = np.concatenate([np.ravel(v) for v in valores])
+    tudo = tudo[np.isfinite(tudo)]
+    return (float(tudo.min()), float(tudo.max())) if len(tudo) and tudo.min() < tudo.max() else None
+
+
+def _ralear(x: np.ndarray, y: np.ndarray, maximo: int = 40_000) -> tuple[np.ndarray, np.ndarray]:
+    """Uma curva longa demais para o vetorial, de passo em passo (a do gráfico genérico não passa pela redução M4)."""
+    if len(x) <= maximo:
+        return x, y
+    passo = int(np.ceil(len(x) / maximo))
+    return x[::passo], y[::passo]
 
 
 def _so_os_de_fora(eixos_x: dict, eixos_y: dict) -> None:

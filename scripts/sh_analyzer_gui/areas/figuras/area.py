@@ -57,6 +57,7 @@ from ...dados.desenho_da_figura import colher, desenhar, pontos, vista_do_painel
 from ...dados.exportar_figura import OpcoesDeExportacao, em_bytes, nome_do_arquivo
 from ...dados.exportar_figura import exportar as exportar_figura
 from ...dados.figura import Figura, Painel
+from ...dados.grafico_generico import TIPOS_GENERICOS
 from ...dados.pacote import empacotar as empacotar_figura
 from ...dados.proveniencia import da_figura
 from ...modelo.comandos import AdicionarFigura, MudarAnotacoes, MudarFigura, RemoverFigura
@@ -119,7 +120,7 @@ def descricao_da_pagina(f: Figura) -> str:
     return f"{f.pagina.nome} · {n} {'painel' if n == 1 else 'painéis'}"
 
 
-TIPOS_COM_FIGURA = ("tempo", "espectro", "bandas", "espectrograma", "harmonicos")
+TIPOS_COM_FIGURA = ("tempo", "espectro", *TIPOS_GENERICOS)   # todos: os de análise pelo gráfico genérico
 
 class AreaDeFiguras(QWidget):
     resumoMudou = Signal(str)            # a linha da barra de status

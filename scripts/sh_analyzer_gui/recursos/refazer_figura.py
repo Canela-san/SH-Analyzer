@@ -44,6 +44,7 @@ from matplotlib import font_manager, rc_context
 from matplotlib import image as imagem
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
+from matplotlib.patches import Rectangle
 from matplotlib.ticker import FixedFormatter, FixedLocator, NullFormatter
 
 AQUI = Path(__file__).resolve().parent
@@ -140,6 +141,9 @@ def _montar(ax, grupo: h5py.Group, e: dict) -> None:
     for f in e.get("faixas", []):
         if "poligono" in f:                       # o fundo de um retângulo ou de uma elipse das anotações
             ax.fill(*zip(*f["poligono"]), **f["estilo"])
+        elif "retangulo" in f:                    # uma barra (as vistas de análise: os harmônicos, o histograma)
+            x, y, largura, altura = f["retangulo"]
+            ax.add_patch(Rectangle((x, y), largura, altura, **f["estilo"]))
         else:
             ax.axvspan(f["x0"], f["x1"], **f["estilo"])
     for t in e["textos"]:

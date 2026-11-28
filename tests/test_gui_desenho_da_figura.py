@@ -250,7 +250,10 @@ def test_os_paineis_sem_desenho():
     vistas = {"b": _vista("b", TENSAO, tipo="bandas"), "v": _vista("v", replace(TENSAO, visivel=False))}
     pagina = dd.desenhar(f, vistas, Dados(1000), dpi=60)
     avisos = [[t.get_text() for t in eixo.texts] for eixo in pagina.mpl.axes]
-    assert avisos == [["Este tipo de vista entra nas figuras depois"], ["Painel vazio"], ["Sem dados"]]
+    assert avisos == [["Sem dados"], ["Painel vazio"], ["Sem dados"]]          # as bandas sem o gráfico da vista
+    congelado = replace(f, paineis=(replace(f.paineis[0], congelado=vistas["b"]), *f.paineis[1:]))
+    pagina = dd.desenhar(congelado, vistas, Dados(1000), dpi=60)
+    assert pagina.mpl.axes[0].texts[0].get_text() == "Congelado, este tipo de vista não desenha: religue o painel"
 
 
 def test_o_painel_congelado_usa_a_copia():

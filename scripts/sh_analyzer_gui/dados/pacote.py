@@ -133,6 +133,10 @@ def _faixa(r) -> dict:
     if isinstance(r, Polygon) and r.get_transform() == r.axes.transData:
         return {"poligono": [[float(x), float(y)] for x, y in r.get_xy()],
                 "estilo": _estilo(r, ESTILO_DA_FAIXA)}
+    if isinstance(r, Rectangle) and r.get_data_transform() == r.axes.transData:
+        # Uma barra (os harmônicos, o histograma, as métricas: o gráfico das vistas de análise), nos dados.
+        return {"retangulo": [float(r.get_x()), float(r.get_y()), float(r.get_width()), float(r.get_height())],
+                "estilo": _estilo(r, ESTILO_DA_FAIXA)}
     if not isinstance(r, Rectangle) or r.get_y() != 0 or r.get_height() != 1:
         raise PacoteInvalido(f"o pacote ainda não descreve {type(r).__name__} num eixo")
     return {"x0": float(r.get_x()), "x1": float(r.get_x() + r.get_width()), "estilo": _estilo(r, ESTILO_DA_FAIXA)}
