@@ -382,6 +382,8 @@ Medido nesta avaliação, sem tela (1 440 × 900):
 
 - **a soma dos testes:** de 2 130 s para 1 873 s (−12 %), e a da interface de 1 386 s para 1 193 s (−14 %);
 - **local:** de 5 min 4 s para 4 min 44 s;
+- **as partes da interface, local:** 618 e 620 testes, ~1 min 40 s cada;
+- **o 3.10 sem os e2e, local:** 2 134 testes em 1 min 34 s;
 - **no GitHub:** a conta é a do job mais longo. A interface em duas partes deve ficar em ~1,5 min de pytest cada, e os
   jobs de testes sem os ~35 s do `apt`. Isso só se confirma no próximo envio ao GitHub.
 
@@ -408,6 +410,16 @@ Medido nesta avaliação, sem tela (1 440 × 900):
 - [x] **O teste "a interface não trava" com um limite que faz sentido.**
   - **A falha:** acusava um tique de 266 ms contra 250 ms sob a carga da suíte.
   - **Agora:** travar é passar de 1 s parado, e só um tique pode passar de 250 ms.
+- [ ] **P1. O `test_o_pacote_reproduzivel_pela_janela` ainda é instável.**
+  - **O que acontece:** numa das três rodadas completas desta revisão, a figura refeita pelo script do pacote saiu com
+    1,7 % dos pixels diferentes (em 20/11 foram 1,8 %). Sozinho e nas outras rodadas, passa.
+  - **A trava de 26/11** (um desenho com o Matplotlib por vez) não resolveu tudo.
+  - **Descartado:** o `agg.path.chunksize` que o `supraharmonicos/plotagem.py` muda no processo inteiro ao ser
+    importado. As figuras do teste têm menos pontos que um pedaço.
+  - **Os próximos passos:**
+    - guardar as duas imagens quando o teste falha, numa pasta que a rodada seguinte não apaga;
+    - desenhar a figura do pacote sobre o `rcParams` padrão, e não sobre o do processo (o script do pacote roda num
+      processo limpo).
 - [ ] **P2. O tempo do boot no simulador por teste.**
   - **Hoje:** os testes de reinício levam ~15 s cada, por causa dos 6 s do boot e dos 4 s da PRU do simulador.
   - **O que fazer:** deixar esses tempos configuráveis por teste e encurtá-los onde a ordem dos eventos não muda.
