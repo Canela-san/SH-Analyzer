@@ -66,7 +66,8 @@ def test_cada_propriedade_muda_a_previa_e_a_exportacao_com_desfazer(janela, qtbo
     area = _figura_com_dois_tracos(janela, qtbot, tmp_path)
     props = area.propriedades
     estilo, eixos, tracos = props.estilo, props.secao_dos_eixos, props.secao_dos_tracos
-    assert eixos.isVisibleTo(props) and tracos.isVisibleTo(props)
+    aba = props.aba("painel")                         # os eixos e os traços ficam na aba do painel
+    assert eixos.isVisibleTo(aba) and tracos.isVisibleTo(aba)
     assert [t.nome for t in tracos.tracos] == [t.receita.nome for t in janela.vista_ativa().tracos]
     # O que o desenho achou aparece apagado nos campos vazios.
     assert eixos.nome["x"].placeholderText() == "Tempo" and eixos.maximo["x"].placeholderText().endswith("ms")

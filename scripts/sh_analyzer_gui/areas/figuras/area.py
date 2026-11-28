@@ -1,5 +1,7 @@
-"""A área Figuras (a F5.3; o F1 de docs/gui-plan.md, 10.1): à esquerda, as figuras do projeto e os modelos de página;
-no centro, a página da figura escolhida no tamanho real; à direita, as propriedades dela e do painel escolhido.
+"""A área Figuras (a F5.3; o F1 de docs/gui-plan.md, 10.1): à esquerda, as figuras do projeto (o + começa uma; a
+seta dele, numa página escolhida, com a miniatura de cada); no centro, a página da figura escolhida, inteira na área
+("caber", o padrão) ou no tamanho real; à direita, as propriedades em abas (a figura, o painel, os elementos e a
+exportação).
 
 **Uma vista vira figura com um clique** (FG-01, :meth:`AreaDeFiguras.figura_da_vista`): uma figura IEEE de uma
 coluna com um painel ligado à vista. **O painel ligado acompanha a vista:** os traços, as opções e a janela que ela
@@ -18,9 +20,9 @@ import math
 from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import QCoreApplication, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QAction, QImage
-from PySide6.QtWidgets import QHBoxLayout, QListWidget, QListWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtCore import QCoreApplication, QPointF, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QAction, QColor, QGuiApplication, QIcon, QImage, QPainter, QPen, QPixmap
+from PySide6.QtWidgets import QHBoxLayout, QListWidget, QListWidgetItem, QMenu, QToolButton, QVBoxLayout, QWidget
 from shiboken6 import isValid
 
 from ...componentes import area_de_transferencia
@@ -39,7 +41,7 @@ from ...modelo.objetos import Projeto, Vista, novo_id
 from ...modelo.persistencia import descrever_vista
 from ...servicos.tarefas import Tarefa
 from ...tema.aplicar import aparencia
-from ...tema.icones import IconeDoTema, icone
+from ...tema.icones import IconeDoTema
 from ...tema.tokens import CLARO, cor_do_traco
 from .dados_do_projeto import DadosDoProjeto
 from .elementos import TracoDoPainel
@@ -55,6 +57,30 @@ LARGURA_DAS_PROPRIEDADES = 340
 def _versao() -> str:
     """A versão do aplicativo (a que ``app.criar_aplicacao`` registra), para a proveniência."""
     return QCoreApplication.applicationVersion() or "dev"
+
+
+def miniatura_da_pagina(largura_mm: float, altura_mm: float, lado: int = 32) -> QIcon:
+    """A miniatura de uma página: a folha na proporção dela, com três linhas de "gráfico", na cor do tema."""
+    t = aparencia().tema
+    razao = QGuiApplication.primaryScreen().devicePixelRatio() if QGuiApplication.primaryScreen() else 1.0
+    imagem = QPixmap(round(lado * razao), round(lado * razao))
+    imagem.setDevicePixelRatio(razao)
+    imagem.fill(Qt.GlobalColor.transparent)
+    escala = (lado - 4) / max(largura_mm, altura_mm)
+    w, h = max(4.0, largura_mm * escala), max(4.0, altura_mm * escala)
+    folha = QRectF((lado - w) / 2, (lado - h) / 2, w, h)
+    p = QPainter(imagem)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setPen(QPen(QColor(t.texto2), 1.0))
+    p.setBrush(QColor(t.afundada))
+    p.drawRect(folha)
+    p.setPen(QPen(QColor(t.acento), 1.2))
+    m = min(w, h) * 0.2
+    pontos = [QPointF(folha.left() + m + k * (w - 2 * m) / 6, folha.center().y() + (m * 0.8 if k % 2 else -m * 0.8))
+              for k in range(7)]
+    p.drawPolyline(pontos)
+    p.end()
+    return QIcon(imagem)
 
 
 def dpi_da_copia(f: Figura) -> float:
@@ -112,34 +138,35 @@ class AreaDeFiguras(QWidget):
         acao_nova.triggered.connect(lambda: self.nova_figura())
         self.nova = titulo.adicionar_botao(acao_nova)
         self.nova.setObjectName("nova_figura")
+        # Os modelos de página na seta do + (não numa lista na lateral: um clique nela trocava a página da figura
+        # escolhida sem querer). A página da figura escolhida muda no campo "Modelo" da aba Figura.
+        self.menu_de_modelos = QMenu(self.nova)
+        self.menu_de_modelos.setObjectName("modelos_de_pagina")
+        for m in fig.MODELOS:
+            a = self.menu_de_modelos.addAction(miniatura_da_pagina(m.largura_mm, m.altura_mm), self.tr(
+                "Nova figura: {} ({} mm)").format(m.nome, f"{m.largura_mm:g}".replace(".", ",")))
+            a.setData(m.id)
+            a.triggered.connect(lambda _=False, i=m.id: self.nova_figura(i))
+        self.nova.setMenu(self.menu_de_modelos)
+        self.nova.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
+        self.nova.setFixedSize(QSize(40, 28))
         titulo.adicionar_ajuda("figuras")
         self.lista = QListWidget()
         self.lista.setObjectName("lista_de_figuras")
         self.lista.setIconSize(QSize(16, 16))
         self.lista.currentRowChanged.connect(self._lista_mudou)
-        self.modelos = QListWidget()
-        self.modelos.setObjectName("modelos_de_pagina")
-        for m in fig.MODELOS:
-            item = QListWidgetItem(m.nome)
-            item.setData(Qt.ItemDataRole.UserRole, m.id)
-            item.setToolTip(self.tr("{} mm de largura. Pôr a figura escolhida nesta página (ou começar uma nova "
-                                    "nela)").format(f"{m.largura_mm:g}".replace(".", ",")))
-            self.modelos.addItem(item)
-        self.modelos.itemClicked.connect(self._modelo_clicado)
-        for lista in (self.lista, self.modelos):
-            lista.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-            lista.setTextElideMode(Qt.TextElideMode.ElideRight)
+        self.lista.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.lista.setTextElideMode(Qt.TextElideMode.ElideRight)
         coluna = QVBoxLayout(lateral)
         coluna.setContentsMargins(0, 0, 0, 0)
         coluna.setSpacing(0)
         coluna.addWidget(titulo)
-        coluna.addWidget(self.lista, 3)
-        coluna.addWidget(TituloDoPainel(self.tr("Modelos")))
-        coluna.addWidget(self.modelos, 2)
+        coluna.addWidget(self.lista, 1)
 
         # O centro e a direita
         self.pagina = PaginaDaFigura()
         self.pagina.painelClicado.connect(self.escolher_painel)
+        self.pagina.painelClicado.connect(lambda _id: self.propriedades.abrir_aba("painel"))
         self.pagina.zoomMudou.connect(self.pedir_desenho)
         self.propriedades = PropriedadesDaFigura()
         self.propriedades.setFixedWidth(LARGURA_DAS_PROPRIEDADES)
@@ -170,8 +197,9 @@ class AreaDeFiguras(QWidget):
 
     def _tema_mudou(self, tema) -> None:
         if isValid(self):
-            for i in range(self.modelos.count()):
-                self.modelos.item(i).setIcon(icone("pagina", tema.texto2))
+            for a in self.menu_de_modelos.actions():
+                m = fig.modelo(a.data())
+                a.setIcon(miniatura_da_pagina(m.largura_mm, m.altura_mm))
 
     # ------------------------------------------------------------------ o projeto
 
@@ -326,15 +354,6 @@ class AreaDeFiguras(QWidget):
         self._empilhar(AdicionarFigura(self.projeto, figura))
         self.escolher_figura(figura.id)
         return figura
-
-    def _modelo_clicado(self, item: QListWidgetItem) -> None:
-        id_ = item.data(Qt.ItemDataRole.UserRole)
-        figura = self.figura
-        if figura is None:
-            self.nova_figura(id_)
-        elif figura.modelo != id_:
-            self._mudar(fig.trocar_modelo(figura, id_), self.tr("Trocar a página para {}").format(
-                fig.modelo(id_).nome), False)
 
     def acrescentar_painel(self) -> None:
         figura = self.figura

@@ -16,6 +16,7 @@ from PySide6.QtGui import QColor, QGuiApplication, QImage, QPainter, QPen
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QScrollArea, QToolButton, QVBoxLayout, QWidget
 
 from ...componentes.painel import EstadoVazio
+from ...configuracao import gravar, ler_texto
 from ...dados.visao_de_cores import VISOES, simular
 from ...tema.aplicar import aparencia
 from ...tema.icones import IconeDoTema
@@ -32,6 +33,14 @@ def pixels_por_polegada() -> float:
     fisico, razao = tela.physicalDotsPerInch(), tela.devicePixelRatio() or 1.0
     logico = fisico / razao if fisico > 0 else 0.0
     return logico if 48.0 <= logico <= 400.0 else DPI_SEM_TELA
+
+
+CHAVE_DO_CABER = "figuras/caber"
+
+
+def caber_salvo() -> bool:
+    """A página abre no "caber" (o padrão) ou no tamanho real, como o usuário deixou da última vez."""
+    return ler_texto(CHAVE_DO_CABER, "sim") != "nao"
 
 
 class _Folha(QWidget):
@@ -98,7 +107,7 @@ class PaginaDaFigura(QWidget):
         super().__init__(parent)
         self.setObjectName("pagina_da_figura")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        self.caber = False                         # False: o tamanho real
+        self.caber = caber_salvo()                 # o padrão: caber (com o teto de 2×); False: o tamanho real
         self._tamanho_mm: tuple[float, float] | None = None
         self._desenho = None                       # (pixels, caixas): a última página, nas cores dela
 
@@ -122,7 +131,8 @@ class PaginaDaFigura(QWidget):
         self.zoom.setObjectName("zoom_da_pagina")
         self.real = QToolButton()
         self.real.setObjectName("tamanho_real")
-        self.real.setToolTip(self.tr("Tamanho real"))
+        self.real.setToolTip(self.tr("100 %: o tamanho real (os milímetros da página na tela), para conferir as "
+                                     "letras"))
         IconeDoTema(self.real, "zoom")
         self.real.clicked.connect(lambda: self.definir_caber(False))
         self.ajustar = QToolButton()
@@ -188,6 +198,7 @@ class PaginaDaFigura(QWidget):
     def definir_caber(self, caber: bool) -> None:
         if caber != self.caber:
             self.caber = caber
+            gravar(CHAVE_DO_CABER, "sim" if caber else "nao")
             self.zoomMudou.emit()
 
     def mostrar(self, pixels, caixas: dict, dpi: float) -> None:

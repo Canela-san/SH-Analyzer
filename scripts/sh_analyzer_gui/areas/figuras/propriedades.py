@@ -1,4 +1,8 @@
-"""As propriedades da figura escolhida (a direita do F1): a página (o nome, o modelo, a altura, os números), o estilo
+"""As propriedades da figura escolhida (a direita do F1), em abas: **Figura** (a página, o estilo, a grade), **Painel**
+(o painel escolhido, os eixos e os traços dele), **Elemento** (o inset e as anotações) e **Exportar**. O clique num
+painel da página abre a aba dele; cada seção fecha pela seta do título e fica lembrada (``secoes.secao``).
+
+O conteúdo: a página (o nome, o modelo, a altura, os números), o estilo
 (``estilo.py``: as letras, as espessuras, as marcas, a moldura, a grade e os modelos de estilo), a grade (as linhas,
 as colunas, os eixos compartilhados, pôr um painel) e o painel escolhido (a vista dele, ligado ou congelado, o
 rótulo, tirá-lo; os eixos e os traços dele, ``elementos.py``; o inset e as anotações, ``anotacoes.py``).
@@ -23,6 +27,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QScrollArea,
     QSpinBox,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -43,7 +48,10 @@ TIPOS = {"tempo": "tempo", "espectro": "espectro", "bandas": "bandas", "espectro
          "harmonicos": "harmônicos"}
 
 
-class PropriedadesDaFigura(QScrollArea):
+ABAS = ("figura", "painel", "elemento", "exportar")
+
+
+class PropriedadesDaFigura(QTabWidget):
     mudar = Signal(object, str, bool)          # a figura nova, o texto do passo, se junta com o anterior
     congelarPedido = Signal(str, bool)         # o painel, congelar (ou religar)
     acrescentarPedido = Signal()
@@ -52,8 +60,7 @@ class PropriedadesDaFigura(QScrollArea):
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self.setObjectName("propriedades_da_figura")
-        self.setWidgetResizable(True)
-        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setDocumentMode(True)
         self.figura: Figura | None = None
         self.painel: Painel | None = None
         self._vistas: list[tuple[str, str, str]] = []
@@ -61,12 +68,23 @@ class PropriedadesDaFigura(QScrollArea):
         self.eixos: dict[str, EixosDoPainel] = {}                  # os do último desenho, por painel
         self.tracos_de: Callable[[Painel], list[TracoDoPainel]] = lambda _p: []
 
-        conteudo = QWidget()
-        conteudo.setObjectName("conteudo_das_propriedades")
-        self.coluna = QVBoxLayout(conteudo)
-        self.coluna.setContentsMargins(16, 12, 16, 16)
-        self.coluna.setSpacing(6)
-        self.setWidget(conteudo)
+        self._colunas: dict[str, QVBoxLayout] = {}
+        for chave, nome in zip(ABAS, (self.tr("Figura"), self.tr("Painel"), self.tr("Elemento"), self.tr("Exportar")),
+                               strict=True):
+            rolagem = QScrollArea()
+            rolagem.setObjectName(f"aba_{chave}_da_figura")
+            rolagem.setWidgetResizable(True)
+            rolagem.setFrameShape(QFrame.Shape.NoFrame)
+            rolagem.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+            conteudo = QWidget()
+            conteudo.setObjectName("conteudo_das_propriedades")
+            coluna = QVBoxLayout(conteudo)
+            coluna.setContentsMargins(16, 8, 16, 16)
+            coluna.setSpacing(6)
+            rolagem.setWidget(conteudo)
+            self.addTab(rolagem, nome)
+            self._colunas[chave] = coluna
+        self.coluna = self._colunas["figura"]
 
         # A página
         self.nome = QLineEdit()
@@ -151,6 +169,12 @@ class PropriedadesDaFigura(QScrollArea):
         self.tirar = Botao(self.tr("Tirar o painel"), "fantasma", "x")
         self.tirar.setObjectName("tirar_o_painel")
         self.tirar.clicked.connect(self._tirar)
+        self.sem_painel = QLabel(self.tr("Escolha um painel na página (o clique nele) para ver os eixos, os traços, o "
+                                         "inset e as anotações dele."))
+        self.sem_painel.setObjectName("rotulo_da_propriedade")
+        self.sem_painel.setWordWrap(True)
+        self._colunas["painel"].addWidget(self.sem_painel)
+        self.coluna = self._colunas["painel"]
         self.secao_do_painel = self._secao(self.titulo_do_painel, [
             (self.tr("Vista"), self.vista), (self.tr("Estado"), self.estado), (self.tr("Rótulo"), rotulo),
             ("", self.tirar)])
@@ -158,22 +182,33 @@ class PropriedadesDaFigura(QScrollArea):
         self.secao_dos_tracos = SecaoDosTracos(self._tentar)
         self.secao_do_inset = SecaoDoInset(self._tentar)
         self.secao_das_anotacoes = SecaoDasAnotacoes(self._tentar)
-        for secao_do_painel in self._secoes_do_painel:
-            self.coluna.addWidget(secao_do_painel)
+        for secao_do_painel in (self.secao_dos_eixos, self.secao_dos_tracos):
+            self._colunas["painel"].addWidget(secao_do_painel)
+        for secao_do_painel in (self.secao_do_inset, self.secao_das_anotacoes):
+            self._colunas["elemento"].addWidget(secao_do_painel)
 
         for caixa in (self.modelo, self.familia, self.vista):          # os nomes longos não alargam o painel
             caixa.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
             caixa.setMinimumContentsLength(10)
 
         self.exportacao = SecaoDeExportacao()
-        self.coluna.addWidget(self.exportacao)
+        self._colunas["exportar"].addWidget(self.exportacao)
 
         self.apagar = Botao(self.tr("Apagar a figura"), "fantasma", "x")
         self.apagar.setObjectName("apagar_a_figura")
         self.apagar.clicked.connect(self.apagarPedido)
-        self.coluna.addSpacing(8)
-        self.coluna.addWidget(self.apagar, 0, Qt.AlignmentFlag.AlignLeft)
-        self.coluna.addStretch(1)
+        self._colunas["figura"].addSpacing(8)
+        self._colunas["figura"].addWidget(self.apagar, 0, Qt.AlignmentFlag.AlignLeft)
+        for coluna in self._colunas.values():
+            coluna.addStretch(1)
+        self.coluna = self._colunas["figura"]
+
+    def abrir_aba(self, chave: str) -> None:
+        """Abre a aba ``chave`` (``"figura"``, ``"painel"``, ``"elemento"``, ``"exportar"``)."""
+        self.setCurrentIndex(ABAS.index(chave))
+
+    def aba(self, chave: str) -> QScrollArea:
+        return self.widget(ABAS.index(chave))
 
     def _secao(self, titulo: str | QLabel, linhas) -> QFrame:
         quadro = secao(titulo, linhas)
@@ -186,7 +221,9 @@ class PropriedadesDaFigura(QScrollArea):
         """A figura (``None``: nada escolhido), o painel escolhido e as vistas do projeto (id, nome, tipo)."""
         self.figura, self._vistas = figura, vistas
         self.painel = next((p for p in figura.paineis if p.id == painel), None) if figura is not None else None
-        self.widget().setEnabled(figura is not None)
+        for i in range(self.count()):
+            self.widget(i).setEnabled(figura is not None)
+        self.sem_painel.setVisible(self.painel is None)
         self.exportacao.mostrar(figura)
         if figura is None:
             return

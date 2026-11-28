@@ -220,10 +220,9 @@ def test_exportar_e_copiar_pela_janela(janela, qtbot, tmp_path, monkeypatch):
     assert b"<svg" in bytes(mime.data("image/svg+xml"))
 
     # 5. O pôster em TIFF a 1 200 dpi não cabe: a razão aparece, e o botão espera.
-    modelos = area.modelos
-    poster = modelos.item([modelos.item(k).data(Qt.ItemDataRole.UserRole) for k in range(modelos.count())].index(
-        "poster"))
-    qtbot.mouseClick(modelos.viewport(), Qt.MouseButton.LeftButton, pos=modelos.visualItemRect(poster).center())
+    modelo = area.propriedades.modelo                     # o campo "Modelo" da aba Figura
+    modelo.setCurrentIndex(modelo.findData("poster"))
+    modelo.activated.emit(modelo.currentIndex())
     area.propriedades.altura.setValue(1189.0)
     assert (janela.projeto.figuras[0].modelo, janela.projeto.figuras[0].altura_mm) == ("poster", 1189.0)
     secao.formato.botao(list(ex.FORMATOS).index("tiff")).click()

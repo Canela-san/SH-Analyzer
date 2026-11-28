@@ -9,14 +9,26 @@ passo de desfazer com ``texto`` (``juntar``: os passos seguidos do mesmo campo v
 
 from __future__ import annotations
 
+import json
 import math
 from collections.abc import Callable
 
-from PySide6.QtCore import QLocale, Signal
-from PySide6.QtWidgets import QDoubleSpinBox, QFrame, QGridLayout, QLabel, QLineEdit, QWidget
+from PySide6.QtCore import QEvent, QLocale, QObject, Qt, Signal
+from PySide6.QtWidgets import (
+    QDoubleSpinBox,
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from ...componentes.basicos import CampoComUnidade
 from ...componentes.numeros import formatar_si, separador_decimal
+from ...configuracao import gravar, ler_texto
 from ...dados.desenho_da_figura import erro_no_texto
 from ...dados.figura import Figura
 
@@ -42,19 +54,88 @@ def campo_decimal(sufixo: str, minimo: float, maximo: float, passo: float, casas
     return campo
 
 
-def secao(titulo: str | QLabel, linhas) -> QFrame:
-    """A seção: o título e as linhas ``(rótulo, campo ou layout)``; um rótulo vazio deixa o campo sozinho."""
+CHAVE_DAS_FECHADAS = "figuras/secoes_fechadas"
+
+
+def secoes_fechadas() -> set[str]:
+    """As seções das propriedades que o usuário fechou (lembradas entre as aberturas)."""
+    try:
+        dados = json.loads(ler_texto(CHAVE_DAS_FECHADAS) or "[]")
+    except ValueError:
+        return set()
+    return {d for d in dados if isinstance(d, str)} if isinstance(dados, list) else set()
+
+
+def lembrar_secao(chave: str, fechada: bool) -> None:
+    fechadas = secoes_fechadas()
+    (fechadas.add if fechada else fechadas.discard)(chave)
+    gravar(CHAVE_DAS_FECHADAS, json.dumps(sorted(fechadas)))
+
+
+class _CliqueNoTitulo(QObject):
+    def __init__(self, ao_clicar, parent):
+        super().__init__(parent)
+        self._ao_clicar = ao_clicar
+
+    def eventFilter(self, _obj, evento) -> bool:
+        if evento.type() == QEvent.Type.MouseButtonPress and evento.button() == Qt.MouseButton.LeftButton:
+            self._ao_clicar()
+            return True
+        return False
+
+
+def tornar_recolhivel(quadro: QFrame, cabecalho: QHBoxLayout, titulo: QLabel, corpo: QWidget, chave: str) -> None:
+    """A seta e o clique no título abrem e fecham o ``corpo`` da seção; o estado fica lembrado por ``chave``."""
+    seta = QToolButton()
+    seta.setObjectName("seta_da_secao")
+    seta.setAutoRaise(True)
+    seta.setFixedSize(16, 16)
+    cabecalho.insertWidget(0, seta)
+    titulo.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def mostrar(aberta: bool) -> None:
+        corpo.setVisible(aberta)
+        seta.setArrowType(Qt.ArrowType.DownArrow if aberta else Qt.ArrowType.RightArrow)
+        seta.setToolTip(quadro.tr("Fechar a seção") if aberta else quadro.tr("Abrir a seção"))
+
+    def alternar() -> None:
+        aberta = not corpo.isVisibleTo(quadro)
+        mostrar(aberta)
+        lembrar_secao(chave, not aberta)
+
+    seta.clicked.connect(alternar)
+    titulo.installEventFilter(_CliqueNoTitulo(alternar, titulo))
+    quadro.alternar = alternar
+    quadro.aberta = lambda: corpo.isVisibleTo(quadro)
+    mostrar(chave not in secoes_fechadas())
+
+
+def secao(titulo: str | QLabel, linhas, chave: str | None = None) -> QFrame:
+    """A seção: o título e as linhas ``(rótulo, campo ou layout)``; um rótulo vazio deixa o campo sozinho. A seta (e o
+    clique no título) fecha e abre a seção, lembrada por ``chave`` (o título, se ``None``)."""
     quadro = QFrame()
     quadro.setObjectName("secao_da_figura")
-    grade = QGridLayout(quadro)
-    grade.setContentsMargins(0, 8, 0, 10)
-    grade.setHorizontalSpacing(10)
-    grade.setVerticalSpacing(6)
+    externa = QVBoxLayout(quadro)
+    externa.setContentsMargins(0, 8, 0, 10)
+    externa.setSpacing(6)
     rotulo_do_titulo = titulo if isinstance(titulo, QLabel) else QLabel(titulo)
     rotulo_do_titulo.setObjectName("titulo_da_secao_da_figura")
-    grade.addWidget(rotulo_do_titulo, 0, 0, 1, 2)
+    cabecalho = QHBoxLayout()
+    cabecalho.setSpacing(4)
+    cabecalho.addWidget(rotulo_do_titulo, 1)
+    externa.addLayout(cabecalho)
+    corpo = QWidget()
+    corpo.setObjectName("corpo_da_secao")
+    grade = QGridLayout(corpo)
+    grade.setContentsMargins(0, 0, 0, 0)
+    grade.setHorizontalSpacing(10)
+    grade.setVerticalSpacing(6)
+    externa.addWidget(corpo)
+    quadro.corpo = corpo
     quadro.rotulos = {}
-    for i, (nome, campo) in enumerate(linhas, start=1):
+    tornar_recolhivel(quadro, cabecalho, rotulo_do_titulo, corpo,
+                      chave or (titulo if isinstance(titulo, str) else "painel"))
+    for i, (nome, campo) in enumerate(linhas):
         rotulo = QLabel(nome)
         rotulo.setObjectName("rotulo_da_propriedade")
         grade.addWidget(rotulo, i, 0)
