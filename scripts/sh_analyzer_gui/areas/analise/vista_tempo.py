@@ -166,6 +166,7 @@ class VistaDeTempo(QWidget):
         self.anotacoes = AnotacoesDaVista(vista, projeto, self._caixa_da_faixa, separador=separador_decimal,
                                           caixas=self._caixas_das_anotacoes,
                                           unidade_da_faixa=self._unidade_da_faixa, parent=self)
+        self.anotacoes.candidatos = self._candidatos_para_grudar
         self.barra_de_anotacao = BarraDeAnotacao(self.anotacoes, self)
         self.barra_de_anotacao.hide()
         coluna.insertWidget(1, self.barra_de_anotacao)
@@ -1138,6 +1139,14 @@ class VistaDeTempo(QWidget):
                           f"{formatar_si(amostras, '', 3)} amostras".replace("-", "−").replace(" − ", " – "))
 
     # ------------------------------------------------------------------ selecionar
+
+    def _candidatos_para_grudar(self, caixa, x0: float, x1: float) -> tuple[np.ndarray, np.ndarray]:
+        """As amostras (ou as colunas, de longe) dos traços visíveis da caixa, entre ``x0`` e ``x1``."""
+        partes = [item.candidatos(x0, x1) for item in self.itens.values()
+                  if item.isVisible() and item.getViewBox() is caixa]
+        if not partes:
+            return np.empty(0), np.empty(0)
+        return np.concatenate([p[0] for p in partes]), np.concatenate([p[1] for p in partes])
 
     def traco_em(self, caixa, x: float, y: float) -> Traco | None:
         """O traço visível desta faixa mais perto do ponto ``(x, y)`` (nas unidades da vista), dentro do alcance do

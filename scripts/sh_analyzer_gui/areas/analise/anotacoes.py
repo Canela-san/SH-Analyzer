@@ -28,6 +28,7 @@ from PySide6.QtGui import QAction, QColor, QKeySequence, QTextOption
 from PySide6.QtWidgets import QColorDialog, QInputDialog, QLineEdit, QMenu, QPlainTextEdit, QWidget
 from shiboken6 import isValid
 
+from ...configuracao import gravar, ler_texto
 from ...dados.anotacoes import MARCAS, PONTAS, TIPOS, TRACOS, Anotacao, rotulo, texto_da_cota, texto_do_nivel
 from ...dados.notas import Referencia
 from ...graficos.camada_de_anotacoes import (
@@ -45,6 +46,7 @@ from ...servicos.notas import central
 from ...tema.aplicar import aparencia
 
 PERTO_PX = 12.0                  # o clique direito a até isto de uma anotação é nela
+CHAVE_DO_GRUDAR = "anotacoes/grudar_no_dado"
 FOLGA_DA_REGIAO = 0.05           # sem os cursores, a região e a cota têm 2 × isto da janela, em volta do clique
 CORES_RAPIDAS = {"#ef4444": "Vermelho", "#f97316": "Laranja", "#facc15": "Amarelo", "#22c55e": "Verde",
                  "#06b6d4": "Ciano", "#3b82f6": "Azul", "#a855f7": "Roxo", "#ec4899": "Rosa", "#ffffff": "Branco",
@@ -63,6 +65,11 @@ DURACAO_DO_DESTAQUE_MS = 1800
 
 def _identidade(v: float) -> float:
     return v
+
+
+def grudar_salvo() -> bool:
+    """O "Grudar no dado" da barra de anotação, ligado ou não (nas preferências; o padrão é desligado)."""
+    return ler_texto(CHAVE_DO_GRUDAR) == "sim"
 
 
 class EditorNaTela(QPlainTextEdit):
@@ -138,6 +145,11 @@ class AnotacoesDaVista(QObject):
         self.log = log or (lambda: False)
         self.unidade_da_faixa = unidade_da_faixa
         self.pedir_texto = self._pedir_texto              # os testes trocam (o diálogo do sistema)
+        # O grudar no dado: os pontos onde a ponta da seta e o marcador grudam, de cada caixa (a vista diz: as
+        # amostras do tempo, os picos do espectro), e o "sempre" da barra (o Ctrl inverte).
+        self.candidatos: Callable[[object, float, float], tuple[np.ndarray, np.ndarray]] = \
+            lambda _caixa, _x0, _x1: (np.empty(0), np.empty(0))
+        self.grudar_sempre = grudar_salvo()
         self.pedir_cor = self._pedir_cor
         self.camadas: dict[int, CamadaDeAnotacoes] = {}   # id(caixa) -> a camada dela
         self.ferramenta = "selecionar"
@@ -151,6 +163,14 @@ class AnotacoesDaVista(QObject):
         vista.mudou.connect(self._vista_mudou)
         if isinstance(parent, QWidget):
             self._criar_atalhos(parent)
+
+    def deve_grudar(self, modificadores) -> bool:
+        com_ctrl = bool(modificadores & Qt.KeyboardModifier.ControlModifier)
+        return self.grudar_sempre != com_ctrl
+
+    def definir_grudar(self, sempre: bool) -> None:
+        self.grudar_sempre = bool(sempre)
+        gravar(CHAVE_DO_GRUDAR, "sim" if sempre else "nao")
 
     # ------------------------------------------------------------------ o x do eixo, em vetores
 
@@ -205,6 +225,8 @@ class AnotacoesDaVista(QObject):
         self.camadas = vivas
         por_caixa: dict[int, list[Anotacao]] = {k: [] for k in vivas}
         for a in self.vista.anotacoes:
+            if a.oculta:
+                continue
             caixa = self.caixa_da_faixa(a.faixa)
             if caixa is not None and id(caixa) in por_caixa:
                 por_caixa[id(caixa)].append(a)

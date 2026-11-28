@@ -27,7 +27,8 @@ anotações acompanham os dados no zoom e no pan; as espessuras e os textos fica
 tipo), ``traco`` (sólido, tracejado, pontilhado, traço e ponto), ``opacidade``, ``preenchimento`` e
 ``opacidade_do_fundo`` (o fundo do retângulo, da elipse, da região e do quadro do texto), ``fonte`` (pt; 0: a do
 tema), ``negrito``, ``italico`` e ``travada`` (não se move nem se muda pelo mouse). A ordem na lista é a ordem do
-desenho: a última fica por cima.
+desenho: a última fica por cima. ``grupo`` junta as anotações na lista da Análise (a aba Anotações do painel de baixo),
+que as mostra e as esconde juntas; ``oculta`` não aparece no gráfico nem na figura.
 
 Os textos aceitam a matemática do mathtext na figura (``$\Delta t$``); na Análise eles aparecem como foram escritos.
 """
@@ -113,6 +114,8 @@ class Anotacao:
     travada: bool = False
     pontos: tuple = ()
     pressoes: tuple = ()
+    oculta: bool = False
+    grupo: str = ""
 
     def __post_init__(self):
         definir = object.__setattr__
@@ -185,7 +188,10 @@ class Anotacao:
         _escolha(self.traco, TRACOS, "o traço")
         _escolha(self.ponta, PONTAS, "a ponta da seta")
         _escolha(self.forma, MARCAS, "a forma do marcador")
-        for nome_do_campo in ("negrito", "italico", "caixa", "travada"):
+        if not isinstance(self.grupo, str):
+            raise AnotacaoInvalida(f"o grupo da anotação é um nome: {self.grupo!r}")
+        definir(self, "grupo", self.grupo.strip())
+        for nome_do_campo in ("negrito", "italico", "caixa", "travada", "oculta"):
             if not isinstance(getattr(self, nome_do_campo), bool):
                 raise AnotacaoInvalida(f"o campo {nome_do_campo} é sim ou não: {getattr(self, nome_do_campo)!r}")
 

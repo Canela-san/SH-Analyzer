@@ -533,7 +533,8 @@ def _plano_do_tempo(painel: Painel, vista: VistaSalva, dados: DadosDaFigura) -> 
         faixas.append(_Faixa(series, unidade, _limites_do_tempo(series, janela), grandeza, numero))
     if painel.limites_y and len(faixas) == 1:
         faixas[0].limites_y = painel.limites_y
-    anotacoes = tuple(replace(a, faixa=0) for a in vista.anotacoes) if sobrepor else vista.anotacoes
+    visiveis = tuple(a for a in vista.anotacoes if not a.oculta)
+    anotacoes = tuple(replace(a, faixa=0) for a in visiveis) if sobrepor else visiveis
     return _Plano(painel, "tempo", janela, faixas=faixas, anotacoes=anotacoes)
 
 
@@ -576,7 +577,8 @@ def _plano_do_espectro(painel: Painel, vista: VistaSalva, dados: DadosDaFigura) 
     limites_y = painel.limites_y or _limites_do_espectro(esquerda, janela)
     rotulo_y2 = " · ".join(dict.fromkeys(s.rotulo_y for s in direita))
     return _Plano(painel, "espectro", janela, espectros=esquerda, log=log, limites_y=limites_y,
-                  rotulo_y=series[0].rotulo_y, anotacoes=vista.anotacoes, direita=direita,
+                  rotulo_y=series[0].rotulo_y, anotacoes=tuple(a for a in vista.anotacoes if not a.oculta),
+                  direita=direita,
                   limites_y2=_limites_do_espectro(direita, janela) if direita else None, rotulo_y2=rotulo_y2)
 
 

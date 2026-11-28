@@ -384,6 +384,23 @@ class TracoLOD(pg.GraphicsObject):
         col = int(np.clip(np.searchsorted(c.bordas, (x - self._origem) * self._taxa, side="right") - 1, 0, len(c) - 1))
         return QPointF(self.tempo_da_amostra((c.bordas[col] + c.bordas[col + 1] - 1) / 2), float(c.maximos[col]))
 
+    def candidatos(self, x0: float, x1: float) -> tuple[np.ndarray, np.ndarray]:
+        """Os pontos desenhados entre ``x0`` e ``x1`` (nas unidades da caixa, com a escala própria), onde uma anotação
+        pode grudar: de perto, as amostras; de longe, o mínimo e o máximo de cada coluna."""
+        c = self._consulta
+        if c is None or not len(c):
+            return np.empty(0), np.empty(0)
+        kx, cx, ky, cy = self._escala_propria()
+        if isinstance(c, Amostras):
+            t, v = self._origem + c.indices / self._taxa, np.asarray(c.valores, dtype=float)
+        else:
+            centros = self._origem + (c.bordas[:-1] + c.bordas[1:] - 1) / (2 * self._taxa)
+            t = np.concatenate([centros, centros])
+            v = np.concatenate([np.asarray(c.minimos, dtype=float), np.asarray(c.maximos, dtype=float)])
+        xs = kx * t + cx
+        dentro = (xs >= min(x0, x1)) & (xs <= max(x0, x1)) & np.isfinite(v)
+        return xs[dentro], ky * v[dentro] + cy
+
     def distancia_em_pixels(self, x: float, y: float) -> float:
         """Quantos pixels da tela separam o ponto ``(x, y)`` (nas unidades da vista) do desenho do traço: de perto,
         da linha entre as amostras; de longe, das linhas verticais das colunas em volta do ponto, como desenhadas.

@@ -75,6 +75,7 @@ from .ajuda import SECAO_DO_TIPO, abrir_ajuda, botao_de_ajuda
 from .areas.analise.area import AreaDeAnalise
 from .areas.analise.arvore import PainelDoProjeto
 from .areas.analise.inspetor import Inspetor
+from .areas.analise.lista_de_anotacoes import ListaDeAnotacoes
 from .areas.analise.medidas import TabelaDeMedidas
 from .areas.aquisicao.barra_de_status import StatusDaPlaca
 from .areas.aquisicao.textos import resumo
@@ -144,7 +145,7 @@ painel novo escondido ou fora do lugar."""
 CHAVE_DA_GEOMETRIA = "janela/geometria"
 CHAVE_DO_ESTADO = "janela/estado"
 
-ABA_MEDIDAS, ABA_TAREFAS, ABA_AVISOS = range(3)
+ABA_MEDIDAS, ABA_TAREFAS, ABA_AVISOS, ABA_ANOTACOES = range(4)
 AREA_ANALISE, AREA_FIGURAS, AREA_AQUISICAO = range(3)
 
 
@@ -779,8 +780,8 @@ class JanelaPrincipal(QMainWindow):
         linha_do_canto = QHBoxLayout(canto)
         linha_do_canto.setContentsMargins(0, 0, 0, 0)
         linha_do_canto.setSpacing(0)
-        linha_do_canto.addWidget(botao_de_ajuda("medidas", qual=lambda: ("medidas", "janela", "janela")[
-            max(painel.currentIndex(), 0)]))
+        linha_do_canto.addWidget(botao_de_ajuda("medidas", qual=lambda: ("medidas", "janela", "janela", "anotacoes")[
+            min(max(painel.currentIndex(), 0), 3)]))
         alfinete = self.paineis["inferior"]
         botao_do_alfinete = botao_de_icone(alfinete.acao_fixar)
         botao_do_alfinete.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -849,6 +850,9 @@ class JanelaPrincipal(QMainWindow):
         self.avisos = ListaDeAvisos()
         painel.addTab(self.avisos, self.tr("Avisos"))
         self.avisos.contagemMudou.connect(self._contagem_de_avisos)
+        self.lista_de_anotacoes = ListaDeAnotacoes()
+        painel.addTab(self.lista_de_anotacoes, self.tr("Anotações"))
+        self.vistas.currentChanged.connect(lambda _i: self.lista_de_anotacoes.mostrar(self.vistas.currentWidget()))
         return painel
 
     def _contagem_de_tarefas(self, n: int) -> None:

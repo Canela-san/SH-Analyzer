@@ -48,6 +48,8 @@ LADO_DA_ALCA = 9.0
 MINIMO_DO_ARRASTO_PX = 5.0       # um arrasto menor que isto, com uma ferramenta de forma, é um clique
 PASSO_DO_DESENHO_PX = 1.5        # o desenho guarda um ponto a cada isto da tela
 RAIO_DA_BORRACHA_PX = 9.0
+RAIO_DO_GRUDAR_PX = 24.0         # a ponta da seta e o marcador grudam no ponto do dado a até isto do mouse
+GRUDAM = ("seta", "marcador")    # os tipos cujo ponto (x0, y0) gruda no dado
 TAMANHO_PADRAO_PX = (110.0, 70.0)  # a forma posta com um clique (a seta e a linha: na diagonal)
 FONTE_PADRAO_PX = TAMANHOS["corpo"]
 _PONTO_POR_PIXEL = 4.0 / 3.0     # a fonte em pt na tela (96 dpi)
@@ -676,6 +678,24 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
         v = self.mapFromScene(ponto_na_cena)
         return float(self.dono.do_eixo_np(np.array([v.x()]))[0]), float(v.y())
 
+    def no_dado(self, ponto_na_cena: QPointF, modificadores=Qt.KeyboardModifier.NoModifier) -> tuple[float, float]:
+        """O ponto nos dados; com o grudar (o botão da barra, ou o Ctrl, que inverte), o ponto do dado mais perto na
+        tela, a até :data:`RAIO_DO_GRUDAR_PX`: a amostra do traço, ou o pico do espectro (o dono diz quais)."""
+        x, y = self._dados(ponto_na_cena)
+        if not self.dono.deve_grudar(modificadores):
+            return x, y
+        de = self.mapFromScene(ponto_na_cena - QPointF(RAIO_DO_GRUDAR_PX, 0)).x()
+        ate = self.mapFromScene(ponto_na_cena + QPointF(RAIO_DO_GRUDAR_PX, 0)).x()
+        xs, ys = self.dono.candidatos(self.caixa, min(de, ate), max(de, ate))
+        if not len(xs):
+            return x, y
+        sx, sy = _mapear(self._transformacao(), xs, ys)
+        d = np.hypot(sx - ponto_na_cena.x(), sy - ponto_na_cena.y())
+        k = int(np.argmin(d))
+        if not d[k] <= RAIO_DO_GRUDAR_PX * 1.5:
+            return x, y
+        return float(self.dono.do_eixo_np(np.array([xs[k]]))[0]), float(ys[k])
+
     # ------------------------------------------------------------------ os eventos do PyQtGraph
 
     def hoverEvent(self, evento) -> None:
@@ -704,7 +724,8 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
         botao, ferramenta = evento.button(), self.dono.ferramenta
         if botao == Qt.MouseButton.LeftButton and ferramenta != "selecionar":
             evento.accept()
-            x, y = self._dados(evento.scenePos())
+            x, y = self.no_dado(evento.scenePos(), evento.modifiers()) if ferramenta in GRUDAM \
+                else self._dados(evento.scenePos())
             if ferramenta in FERRAMENTAS_DE_DESENHO:
                 self._comecar_desenho(evento.scenePos())
                 self._terminar_desenho()
@@ -758,7 +779,7 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
             self._apagar_perto(comeco, comeco)
             return True
         if ferramenta in FERRAMENTAS_DE_FORMA:
-            x, y = self._dados(comeco)
+            x, y = self.no_dado(comeco, evento.modifiers()) if ferramenta in GRUDAM else self._dados(comeco)
             self._nova = self._padrao(ferramenta, x, y, comeco, arrastando=True)
             self._gesto = {"modo": "criar", "comeco": comeco, "ultima": comeco, "x": x, "y": y}
             return True
@@ -796,6 +817,12 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
                 else:
                     dx = 0.0
             self._previas = {i: self._mover(b, dx, dy) for i, b in g["originais"].items()}
+            if len(self._previas) == 1 and self.dono.deve_grudar(modificadores):
+                (i, b), = self._previas.items()
+                if b.tipo == "marcador":            # o marcador movido sozinho gruda onde cair
+                    ponto = self.mapToScene(QPointF(float(self.dono.para_eixo_np(np.array([b.x0]))[0]), b.y0))
+                    x, y = self.no_dado(ponto, modificadores)
+                    self._previas = {i: b.com(x0=x, y0=y)}
         else:
             original = g["originais"][g["alvo"]]
             nova = self._pela_alca(original, g["alca"], agora, modificadores)
@@ -841,6 +868,8 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
         x, y = self._dados(agora)
         try:
             if alca == "p0":
+                if a.tipo in GRUDAM:
+                    x, y = self.no_dado(agora, modificadores)
                 return a.com(x0=x, y0=y)
             if alca == "p1":
                 if a.tipo == "cota":
@@ -935,6 +964,8 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
         x, y = self._dados(agora)
         try:
             if a.tipo in ("texto", "marcador", "nivel"):
+                if a.tipo == "marcador":
+                    x, y = self.no_dado(agora, modificadores)
                 self._nova = a.com(x0=x, y0=y)
             elif a.tipo in ("seta", "linha"):
                 if modificadores & Qt.KeyboardModifier.ShiftModifier:       # na horizontal ou na vertical

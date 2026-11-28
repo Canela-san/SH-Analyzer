@@ -150,6 +150,12 @@ class BarraDeAnotacao(QFrame):
         self.acao_travar.setCheckable(True)
         self.acao_tirar = acao("tirar_anotacao", self.tr("Tirar"), "lixeira", self.anotacoes.tirar_escolhidas, "Del")
         fluxo.addWidget(self._separador())
+        self.acao_grudar = acao("grudar_no_dado", self.tr("Grudar no dado: a ponta da seta e o marcador vão à amostra "
+                                                          "do traço (ou ao pico do espectro) mais perto; o Ctrl "
+                                                          "inverte"), "mira", lambda: None)
+        self.acao_grudar.setCheckable(True)
+        self.acao_grudar.setChecked(self.anotacoes.grudar_sempre)
+        self.acao_grudar.toggled.connect(self.anotacoes.definir_grudar)
         self.acao_caderno = acao("anotacao_ao_caderno", self.tr("Referenciar no caderno de notas (as escolhidas ou a "
                                                                 "janela visível)"), "caderno", self._ao_caderno)
         fluxo.addWidget(botao_de_ajuda("anotacoes"))

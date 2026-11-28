@@ -342,6 +342,7 @@ class VistaDeEspectro(QWidget):
                                           para_eixo=self._x, do_eixo=self._f,
                                           log=lambda: self.opcoes.frequencia_log, separador=separador_decimal,
                                           parent=self)
+        self.anotacoes.candidatos = self._candidatos_para_grudar
         self.barra_de_anotacao = BarraDeAnotacao(self.anotacoes, self)
         self.barra_de_anotacao.hide()
         caixa.menuPedido.connect(lambda x, y, posicao: self.anotacoes.menu(caixa, 0, self._f(x), y,
@@ -641,6 +642,32 @@ class VistaDeEspectro(QWidget):
             self.eixo_y.definir_rotulo(rotulo[0], "", cor)
 
     # ------------------------------------------------------------------ as escalas dos traços
+
+    def _candidatos_para_grudar(self, _caixa, x0: float, x1: float) -> tuple[np.ndarray, np.ndarray]:
+        """Os picos (os máximos locais) das curvas visíveis entre ``x0`` e ``x1`` (no eixo: o log10 da frequência
+        logarítmica), com a escala própria de cada curva; sem pico ali, o ponto mais alto do trecho."""
+        xs, ys = [], []
+        for item in self.curvas.values():
+            if not item.isVisible():
+                continue
+            x, y = item.getData()
+            if x is None or y is None or len(x) < 3:
+                continue
+            t = item.transform()
+            x = np.asarray(x, dtype=float) * t.m11() + t.dx()
+            y = np.asarray(y, dtype=float) * t.m22() + t.dy()
+            dentro = np.flatnonzero((x >= min(x0, x1)) & (x <= max(x0, x1)) & np.isfinite(y))
+            if not len(dentro):
+                continue
+            meio = dentro[(dentro > 0) & (dentro < len(y) - 1)]
+            picos = meio[(y[meio] >= y[meio - 1]) & (y[meio] >= y[meio + 1])]
+            if not len(picos):
+                picos = dentro[[int(np.argmax(y[dentro]))]]
+            xs.append(x[picos])
+            ys.append(y[picos])
+        if not xs:
+            return np.empty(0), np.empty(0)
+        return np.concatenate(xs), np.concatenate(ys)
 
     def _selecionados_aqui(self) -> list[Traco]:
         return [t for t in self.selecao.tracos if t in self.curvas]
