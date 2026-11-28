@@ -154,3 +154,6 @@ def test_a_conexao_que_cai_no_meio_da_transferencia_e_a_retomada(qtbot, abrir):
     assert (item.estado, item.como) == ("conferida", "crc32")
     assert item.local.read_bytes() == grande.read_bytes()
     assert "interrompida" in estados and c.quedas >= 1 and "caiu" in area.lateral.cartao.linhas[1].text()
+    # O registro da conexão: a primeira leitura cortada, e a última retomando do ponto em que parou.
+    baixadas = [e for e in c.registro.entradas if e.descricao.startswith("baixar rede_longa.bin")]
+    assert baixadas[0].codigo is None and "retomando de" in baixadas[-1].descricao

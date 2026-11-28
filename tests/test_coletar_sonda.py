@@ -44,7 +44,7 @@ LER_ADC_C = RAIZ / "firmware" / "ler_adc.c"
 MEMORIA_PRU_H = RAIZ / "firmware" / "memoria_pru.h"
 FALSO = Path(__file__).with_name("ler_adc_falso.py")
 
-SPB_TESTE = 400_000  # amostras brutas por bloco nos testes (o real é 1048576): capturas menores, testes mais rápidos
+SPB_TESTE = 131_072  # amostras brutas por bloco nos testes (o real é 1048576): capturas menores, testes mais rápidos
 SONDA = "sonda_ci"
 TAXA = 102_400
 

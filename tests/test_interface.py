@@ -9,7 +9,7 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("pytestqt")
 
-from PySide6.QtWidgets import QLabel  # noqa: E402
+from PySide6.QtWidgets import QLabel, QToolButton  # noqa: E402
 from sh_analyzer_gui.app import NOME, criar_aplicacao, icone_do_aplicativo, versao  # noqa: E402
 from sh_analyzer_gui.atalho import ID_DO_APLICATIVO  # noqa: E402
 from sh_analyzer_gui.janela import TAMANHO_MINIMO, JanelaPrincipal  # noqa: E402
@@ -42,7 +42,7 @@ def test_a_janela_abre_com_o_nome_a_versao_e_a_marca(qtbot):
     qtbot.waitExposed(janela)
     assert janela.windowTitle().endswith(f"— {NOME}") and not janela.isWindowModified()
     assert (janela.minimumWidth(), janela.minimumHeight()) == TAMANHO_MINIMO
-    assert versao() in janela.findChild(QLabel, "versao").text()
+    assert versao() in janela.findChild(QToolButton, "versao").text()
     assert not janela.findChild(QLabel, "marca").pixmap().isNull()
 
 

@@ -52,10 +52,32 @@ capturas_simuladas.BLOCO_DAS_CAPTURAS = 4096
 def pytest_addoption(parser):
     parser.addoption("--desempenho", action="store_true",
                      help="roda os testes marcados 'desempenho' (tempo e memória; lentos e dependentes da máquina)")
+    parser.addoption("--parte", metavar="K/N",
+                     help="roda só a parte K de N dos testes (a CI divide a interface em jobs paralelos)")
+
+
+def _parte(texto: str) -> tuple[int, int]:
+    try:
+        k, n = (int(x) for x in texto.split("/"))
+    except ValueError:
+        raise pytest.UsageError(f"--parte espera K/N (como 1/2), e não {texto!r}") from None
+    if not 1 <= k <= n:
+        raise pytest.UsageError(f"--parte {texto}: K vai de 1 a N")
+    return k, n
 
 
 def pytest_collection_modifyitems(config, items):
-    """Os testes de desempenho medem tempo: dependem da máquina e da carga, e ficam fora do conjunto padrão."""
+    """A parte pedida (``--parte K/N``): os testes em ordem de nome, um para cada parte, em rodízio. A divisão é a
+    mesma em todo processo do pytest-xdist (ela só depende dos nomes) e reparte os testes lentos de um arquivo entre as
+    partes. E os testes de desempenho, que medem tempo: dependem da máquina e da carga, e ficam fora do conjunto
+    padrão."""
+    if config.getoption("--parte"):
+        k, n = _parte(config.getoption("--parte"))
+        nomes = sorted(item.nodeid for item in items)
+        desta = {nome for i, nome in enumerate(nomes) if i % n == k - 1}
+        fora = [item for item in items if item.nodeid not in desta]
+        items[:] = [item for item in items if item.nodeid in desta]
+        config.hook.pytest_deselected(items=fora)
     if config.getoption("--desempenho"):
         return
     pular = pytest.mark.skip(reason="teste de desempenho: rode com --desempenho")
@@ -111,10 +133,15 @@ def _apagar_os_widgets_do_teste():
     yield
     if not _apagar_o_que_o_qt_adiou():
         return
-    gc.collect()
+    # O gc só quando sobra uma janela (um ciclo entre o Python e ela a segura): no meio da suíte, com o heap cheio, o
+    # gc.collect() de todo teste custava ~0,2 s, e os ciclos sem janela o gc automático junta sozinho.
+    sobraram = _janelas_do_aplicativo() - antes
+    if sobraram:
+        gc.collect()
+        _apagar_o_que_o_qt_adiou()
     qtw = sys.modules["PySide6.QtWidgets"]
     sobraram = [w for w in qtw.QApplication.topLevelWidgets()
-                if type(w).__module__.startswith("sh_analyzer_gui") and id(w) not in antes]
+                if type(w).__module__.startswith("sh_analyzer_gui") and id(w) not in antes] if sobraram else []
     if sobraram:
         nomes = ", ".join(sorted({type(w).__name__ for w in sobraram}))
         for w in sobraram:          # o teste falha, mas os seguintes não pagam por ele

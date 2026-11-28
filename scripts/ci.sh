@@ -2,11 +2,14 @@
 # Roda localmente os mesmos testes da CI do GitHub: o .github/workflows/ci.yml chama este script, então os
 # comandos e as versões das ferramentas vivem num lugar só. Rode da raiz do repositório (ou de qualquer lugar).
 #
-#   scripts/ci.sh                  tudo: o firmware e a suíte inteira em Python 3.13 (com a interface) e em 3.10 (sem o Qt)
+#   scripts/ci.sh                  tudo: o firmware, a suíte inteira em Python 3.13 (com a interface) e, em 3.10, a
+#                                  suíte sem o Qt e sem os e2e (os scripts de shell não mudam com o Python)
 #   scripts/ci.sh rapido           ruff + pytest sem os e2e e sem o Qt (Python 3.13) + firmware: antes de cada commit
-#   scripts/ci.sh testes [VERSAO]  ruff + pytest sem o Qt numa versão do Python (padrão 3.13): o motor, o sh_placa e o agente
+#   scripts/ci.sh testes [VERSAO] [ARGS]  ruff + pytest sem o Qt numa versão do Python (padrão 3.13): o motor, o
+#                                  sh_placa e o agente; ARGS vão para o pytest (o 3.10 da CI: -m "not e2e")
 #   scripts/ci.sh firmware         gcc -Werror no ler_adc.c e shellcheck nos scripts de shell
-#   scripts/ci.sh interface        os testes da interface gráfica (PySide6 e pytest-qt, sem tela)
+#   scripts/ci.sh interface [K/N]  os testes da interface gráfica (PySide6 e pytest-qt, sem tela); K/N: só a parte K
+#                                  de N (a CI do GitHub roda as partes em jobs paralelos)
 #
 # Precisa do uv (que baixa sozinho as versões do Python e o shellcheck) e do gcc. Sem o zpaq, os testes do
 # compactar_amostras são pulados (a CI os roda: sudo apt install zpaq); sem o gcc-arm-linux-gnueabihf, o ler_adc.c
@@ -46,9 +49,11 @@ suite() {   # $1 = versão do Python; $2 = sem_qt | com_qt; o resto vai para o p
     QT_QPA_PLATFORM=offscreen uvpy "$py" "$qt" pytest "$@"
 }
 
-interface() {   # a interface sozinha (o job dela no GitHub, ao lado dos de testes)
-    etapa "pytest da interface gráfica (PySide6, sem tela)"
-    QT_QPA_PLATFORM=offscreen uvpy 3.13 com_qt pytest \
+interface() {   # a interface sozinha (os jobs dela no GitHub, ao lado dos de testes); $1 = K/N, a parte
+    local parte=()
+    [[ -n ${1:-} ]] && parte=(--parte "$1")
+    etapa "pytest da interface gráfica (PySide6, sem tela) ${1:+parte $1}"
+    QT_QPA_PLATFORM=offscreen uvpy 3.13 com_qt pytest "${parte[@]}" \
         tests/test_interface.py tests/test_gui_*.py tests/test_arquitetura.py tests/test_marca.py
 }
 
@@ -70,12 +75,12 @@ firmware() {
 command -v zpaq > /dev/null || echo "Aviso: sem o zpaq, os testes do compactar_amostras são pulados (sudo apt install zpaq)." >&2
 
 case "${1:-tudo}" in
-    tudo)      firmware; suite 3.13 com_qt; suite 3.10 sem_qt ;;
+    tudo)      firmware; suite 3.13 com_qt; suite 3.10 sem_qt -m "not e2e" ;;
     rapido)    suite 3.13 sem_qt -m "not e2e"; firmware ;;
-    testes)    suite "${2:-3.13}" sem_qt ;;
+    testes)    suite "${2:-3.13}" sem_qt "${@:3}" ;;
     firmware)  firmware ;;
-    interface) interface ;;
-    -h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    interface) interface "${2:-}" ;;
+    -h|--help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *)         echo "Uso: scripts/ci.sh [tudo | rapido | testes [VERSAO] | firmware | interface]  (--help para detalhes)" >&2; exit 2 ;;
 esac
 etapa "tudo certo"

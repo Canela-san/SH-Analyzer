@@ -355,20 +355,21 @@ Quando acrescentar um teste: prefira `main([...])` no mesmo processo (fixture `c
 **Rodar a CI na sua máquina:** `scripts/ci.sh`. O workflow chama esse mesmo script, então os comandos e as versões das ferramentas ficam num lugar só, e o que passa local passa no GitHub:
 
 ```bash
-scripts/ci.sh                 # tudo: o firmware e a suíte inteira em 3.13 (com a interface) e em 3.10 (sem o Qt) (~5 min)
+scripts/ci.sh                 # tudo: o firmware, a suíte inteira em 3.13 (com a interface) e em 3.10 (sem o Qt e sem os e2e)
 scripts/ci.sh rapido          # ruff + pytest -m "not e2e" sem o Qt (3.13) + firmware: antes de cada commit
-scripts/ci.sh testes 3.10     # uma versão do Python, sem o Qt: o motor, o sh_placa e o agente
+scripts/ci.sh testes 3.10     # uma versão do Python, sem o Qt: o motor, o sh_placa e o agente (o resto vai ao pytest)
 scripts/ci.sh firmware        # gcc -Werror no ler_adc.c + shellcheck
 scripts/ci.sh interface       # os testes da interface gráfica (tests/test_gui_*.py e test_interface.py, sem tela)
+scripts/ci.sh interface 1/2   # só a primeira metade deles (--parte K/N: um teste para cada parte, em rodízio)
 ```
 
 Precisa do `uv` (ele baixa sozinho o Python 3.10 e o `shellcheck`) e do `gcc`. Sem o `zpaq`, os testes do `compactar_amostras` são pulados e o script avisa (a CI o instala).
 
-`.github/workflows/ci.yml` tem três jobs, a cada push na `main` e no `feat/interface` (a interface gráfica até a v0.9) e a cada pull request, num Ubuntu de versão fixa (`ubuntu-24.04`, não `ubuntu-latest`, para que uma troca de imagem não mude as ferramentas sem aviso):
+`.github/workflows/ci.yml` tem três jobs (cinco execuções em paralelo), a cada push na `main` e no `feat/interface` (a interface gráfica até a v0.9) e a cada pull request, num Ubuntu de versão fixa (`ubuntu-24.04`, não `ubuntu-latest`, para que uma troca de imagem não mude as ferramentas sem aviso):
 
-* **testes:** instala o `uv` e o `zpaq` e roda `scripts/ci.sh testes <versão>` em duas versões do Python: **3.10** (o mínimo declarado em `requires-python`) e **3.13**, com o extra `placa` e sem o Qt: o motor, o `sh_placa` e o agente na mesma rodada (os testes da arquitetura conferem num processo novo que a rede e o Qt não vazam para o motor). Leva cerca de 2 a 4 minutos.
+* **testes:** instala o `uv` e roda `scripts/ci.sh testes <versão>` em duas versões do Python: **3.10** (o mínimo declarado em `requires-python`) e **3.13**, com o extra `placa` e sem o Qt: o motor, o `sh_placa` e o agente na mesma rodada (os testes da arquitetura conferem num processo novo que a rede e o Qt não vazam para o motor). Os e2e (os scripts de shell e os programas de fora, que rodam igual em qualquer Python) e as ferramentas do `apt` que só eles e o C usam (o `zpaq` e o compilador cruzado do ARM) ficam no 3.13. O `apt` tenta primeiro sem o `apt-get update` (~25 s), que só roda se a lista da imagem não acha os pacotes.
 * **firmware:** `scripts/ci.sh firmware`: compila o `firmware/ler_adc.c` no x86 com `gcc -Wall -Wextra -Werror -fsyntax-only` (pega erros que só apareceriam no `make` da BeagleBone) e passa o `shellcheck` em `firmware/*.sh` e `scripts/*.sh`. O `shellcheck` vem numa **versão fixa** (`shellcheck-py`, pelo `uvx`): o do `apt` do Ubuntu era o 0.9, que acusava um `A && B || C` que o 0.11 local não via, e a CI falhou por isso. O `spi_core.asm` e o `pru_main.c` precisam do `clpru` (proprietário, da TI): ficam de fora, e o simulador `tests/pru_sim.py` cobre a lógica do assembly.
-* **interface:** `scripts/ci.sh interface`: instala o extra `gui-dev` (PySide6, pyqtgraph e pytest-qt) e as bibliotecas do sistema que o Qt usa sem tela, e roda os testes da interface (`tests/test_gui_*.py` e `test_interface.py`; os de desempenho só com `--desempenho`), da arquitetura (o motor e a camada de dados sem o Qt) e da marca. Os outros jobs não instalam o Qt: o motor não depende dele.
+* **interface:** `scripts/ci.sh interface 1/2` e `2/2`, em dois jobs paralelos (era o mais longo: ~3 min de pytest em 4 núcleos): instala o extra `gui-dev` (PySide6, pyqtgraph e pytest-qt) e as bibliotecas do sistema que o Qt usa sem tela (só as que faltam na imagem), e roda os testes da interface (`tests/test_gui_*.py` e `test_interface.py`; os de desempenho só com `--desempenho`), da arquitetura (o motor e a camada de dados sem o Qt) e da marca. Os outros jobs não instalam o Qt: o motor não depende dele.
 
 Para o CI *impedir* um merge que quebra algo, o resultado precisa ser exigido nas configurações do repositório (**Settings → Rules → Rulesets** ou **Branches → Branch protection rule**, na branch `main`): marcar *Require a pull request before merging* e *Require status checks to pass before merging*, e escolher os checks `testes (Python 3.10)`, `testes (Python 3.13)` e `firmware (C do ARM e scripts de shell)` (eles só aparecem na lista depois da primeira execução do workflow).
 
