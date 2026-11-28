@@ -1,5 +1,5 @@
 """A tela de configurações (docs/gui-plan.md, GE-05): as seções à esquerda (Aparência, Números, Unidades, Pastas,
-Cache) e a página de cada uma à direita. Cada mudança vale na hora e fica gravada (``preferencias.py``): não há "Aplicar" nem
+Cache, Atualizações e Sobre: a versão e os créditos, ``sobre.py``) e a página de cada uma à direita. Cada mudança vale na hora e fica gravada (``preferencias.py``): não há "Aplicar" nem
 "Cancelar".
 
 Abre pelo botão de ajustes da barra superior, por Ctrl+, e pela paleta de comandos. É uma janela só por janela
@@ -44,6 +44,7 @@ from ..tema.aplicar import DENSIDADES, MODOS, MOVIMENTOS, aparencia
 from ..tema.fontes import familias_disponiveis, fonte_escolhida
 from ..tema.icones import icone
 from ..tema.tokens import TAMANHOS
+from .sobre import PaginaSobre
 
 GIB = 1024**3
 LIMITE_MAXIMO_GIB = 4096
@@ -60,7 +61,7 @@ def _dica(texto: str) -> QLabel:
 class DialogoDeConfiguracoes(QDialog):
     """``janela``: a ``JanelaPrincipal`` (os serviços do cache e as perguntas ao usuário)."""
 
-    SECOES = ("aparencia", "numeros", "unidades", "pastas", "cache", "atualizacoes")
+    SECOES = ("aparencia", "numeros", "unidades", "pastas", "cache", "atualizacoes", "sobre")
 
     def __init__(self, janela):
         super().__init__(janela)
@@ -78,7 +79,8 @@ class DialogoDeConfiguracoes(QDialog):
                    "unidades": (self.tr("Unidades"), "chip", self._pagina_unidades()),
                    "pastas": (self.tr("Pastas"), "pasta", self._pagina_pastas()),
                    "cache": (self.tr("Cache"), "disco", self._pagina_cache()),
-                   "atualizacoes": (self.tr("Atualizações"), "baixar", self._pagina_atualizacoes())}
+                   "atualizacoes": (self.tr("Atualizações"), "baixar", self._pagina_atualizacoes()),
+                   "sobre": (self.tr("Sobre"), "info", self._pagina_sobre())}
         self._icones: list[tuple[QListWidgetItem, str]] = []
         for nome in self.SECOES:
             titulo, nome_do_icone, pagina = paginas[nome]
@@ -485,6 +487,11 @@ class DialogoDeConfiguracoes(QDialog):
         procurar_agora.clicked.connect(lambda: self.janela.consultar_versao_nova(forcar=True))
         formulario.addRow("", procurar_agora)
         return pagina
+
+    def _pagina_sobre(self) -> QWidget:
+        """A versão, os créditos, o repositório, a licença e a citação (``sobre.py``)."""
+        self.sobre = PaginaSobre()
+        return self.sobre
 
     def _pagina_mudou(self, linha: int) -> None:
         if 0 <= linha < len(self.SECOES) and self.SECOES[linha] == "cache":

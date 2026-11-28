@@ -170,3 +170,12 @@ def test_pacote_nao_importa_nada_fora_das_dependencias_declaradas(pyproject):
                 continue
             for n in nomes:
                 assert n in sys.stdlib_module_names or n in permitidos, f"{p.name}: dependência não declarada '{n}'"
+
+
+def test_a_citacao_tem_a_versao_e_o_autor_do_pyproject(pyproject):
+    """O ``CITATION.cff`` (o "Cite this repository" do GitHub) acompanha a versão do pacote: a release da v0.9.1 saiu
+    com a citação ainda na 0.9.0."""
+    citacao = (RAIZ / "CITATION.cff").read_text(encoding="utf-8")
+    versao = re.search(r"^version:\s*(\S+)", citacao, re.MULTILINE).group(1)
+    assert versao == pyproject["project"]["version"], "atualize o version (e o date-released) do CITATION.cff"
+    assert "given-names: Gabriel" in citacao and "family-names: Canela" in citacao

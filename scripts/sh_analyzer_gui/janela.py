@@ -304,6 +304,9 @@ class JanelaPrincipal(QMainWindow):
                    icone="sol").triggered.connect(preferencias.alternar_tema)
         self._acao("configuracoes", self.tr("Configurações…"), atalho="Ctrl+,",
                    icone="ajustes").triggered.connect(lambda: self.abrir_configuracoes())
+        self._acao("sobre", self.tr("Sobre o SH-Analyzer"), icone="info",
+                   dica=self.tr("A versão, os créditos, o repositório e a licença")).triggered.connect(
+            lambda: self.abrir_configuracoes("sobre"))
         controle = self.controle
         self._acao("abrir", self.tr("Abrir captura…"), atalho=QKeySequence.StandardKey.Open,
                    icone="pasta").triggered.connect(lambda: self._na_analise(controle.abrir_arquivos()))
@@ -839,9 +842,15 @@ class JanelaPrincipal(QMainWindow):
         self.status_tarefa.setObjectName("status_tarefa")
         barra.addPermanentWidget(self.status_tarefa)
         app = QApplication.instance()
-        versao = QLabel(self.tr("versão {}").format(app.applicationVersion() or "dev"))
-        versao.setObjectName("versao")
-        barra.addPermanentWidget(versao)
+        # A versão no canto: o clique abre o "Sobre" (os créditos, o repositório, as notas da versão).
+        self.botao_versao = QToolButton()
+        self.botao_versao.setObjectName("versao")
+        self.botao_versao.setAutoRaise(True)
+        self.botao_versao.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.botao_versao.setText(self.tr("versão {}").format(app.applicationVersion() or "dev"))
+        self.botao_versao.setToolTip(self.tr("Sobre o SH-Analyzer: a versão, os créditos e o repositório"))
+        self.botao_versao.clicked.connect(self.acoes["sobre"].trigger)
+        barra.addPermanentWidget(self.botao_versao)
 
     def _tema_mudou(self, tema: Tema) -> None:
         """O botão do tema mostra para onde ele leva: o sol no escuro, a lua no claro."""

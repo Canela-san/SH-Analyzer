@@ -333,7 +333,7 @@ def test_a_tela_troca_o_tema_as_fontes_e_o_movimento(janela, qtbot):
     dialogo = janela.abrir_configuracoes()
     qtbot.waitExposed(dialogo)
     assert [dialogo.secoes.item(i).text() for i in range(dialogo.secoes.count())] == \
-        ["Aparência", "Números", "Unidades", "Pastas", "Cache", "Atualizações"]
+        ["Aparência", "Números", "Unidades", "Pastas", "Cache", "Atualizações", "Sobre"]
     assert dialogo.tema.escolhida == 1                                  # escuro (o do teste)
     dialogo.tema.escolher(2)
     assert not aparencia().tema.escuro and preferencias.tema_salvo() == "claro"
@@ -443,3 +443,36 @@ def test_a_tela_desliga_os_prefixos_dos_eixos(janela, qtbot, tmp_path):
     assert eixo.rotulo == f"{texto} ({unidade})" and preferencias.prefixos_salvos() is False
     dialogo.prefixos.escolher(0)
     assert eixo.rotulo == f"{texto} (m{unidade})" and preferencias.prefixos_salvos() is True
+
+
+def test_o_sobre_a_versao_os_creditos_os_links_e_as_copias(janela, qtbot):
+    """O "Sobre": aberto pela paleta (a ação) e pela versão na barra de status; os créditos, o GitHub e o
+    repositório, os links que abrem no navegador e as cópias da citação e das versões."""
+    from PySide6.QtGui import QGuiApplication
+    from sh_analyzer_gui.areas import sobre
+
+    janela.botao_versao.click()
+    dialogo = janela.dialogo_de_configuracoes
+    assert dialogo.isVisible() and dialogo.secao == "sobre"
+    dialogo.mostrar_secao("aparencia")
+    janela.acoes["sobre"].trigger()
+    assert dialogo.secao == "sobre" and janela.acoes["sobre"] in janela.acoes_da_paleta()
+    pagina = dialogo.sobre
+    assert pagina.rotulos["autor_sobre"].text() == "Gabriel Canela"
+    assert "@Canela-san" in pagina.rotulos["github_sobre"].text()
+    assert "github.com/Canela-san/SH-Analyzer" in pagina.rotulos["repositorio_sobre"].text()
+    assert pagina.rotulo_versao.text() == f"Versão {sobre.versao()}"
+    abertos = []
+    pagina.abrir_url = abertos.append
+    pagina.rotulos["github_sobre"].linkActivated.emit(sobre.URL_DO_GITHUB)
+    pagina.botao_repositorio.click()
+    pagina.botao_problema.click()
+    assert abertos == ["https://github.com/Canela-san", "https://github.com/Canela-san/SH-Analyzer",
+                       "https://github.com/Canela-san/SH-Analyzer/issues"]
+    assert sobre.url_das_notas("0.9.1") == "https://github.com/Canela-san/SH-Analyzer/releases/tag/v0.9.1"
+    assert sobre.url_das_notas("dev") is None
+    assert pagina.copiar_citacao() == QGuiApplication.clipboard().text()
+    assert "Gabriel" in QGuiApplication.clipboard().text() and sobre.URL_DO_REPOSITORIO in QGuiApplication.clipboard().text()
+    informacoes = pagina.copiar_informacoes()
+    assert informacoes.startswith(f"SH-Analyzer {sobre.versao()}\n") and "Qt: " in informacoes
+    assert "PySide6: 6." in informacoes and informacoes == QGuiApplication.clipboard().text()

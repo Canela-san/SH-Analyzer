@@ -342,3 +342,9 @@ publicada. Só isso vai na consulta, nada seu. Com uma versão nova, um aviso no
 
 **Pular esta versão** não avisa mais dela. A consulta pode ser desligada em Configurações → Atualizações, onde também
 há o **Procurar agora**.
+
+**Sobre:** a versão, os créditos (criado por Gabriel Canela, [@Canela-san](https://github.com/Canela-san) no GitHub), o
+[repositório](https://github.com/Canela-san/SH-Analyzer), a licença (MIT), as notas da versão e dois botões de copiar:
+a **citação** do software (para a bibliografia) e as **informações do sistema** (as versões do aplicativo, do Python,
+do Qt e das bibliotecas), para colar num relato de problema. Abre também pelo clique na versão, no canto da barra de
+status, e pela paleta ("Sobre o SH-Analyzer").

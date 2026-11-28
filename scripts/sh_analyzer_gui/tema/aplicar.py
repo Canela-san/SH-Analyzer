@@ -187,6 +187,8 @@ QToolTip {{ background: {t.elevada}; color: {t.texto}; border: 1px solid {t.bord
             border-radius: 6px; }}
 QStatusBar {{ background: {t.fundo}; color: {t.texto2}; border-top: 1px solid {t.borda}; }}
 QStatusBar QLabel {{ color: {t.texto2}; padding: 0 8px; }}
+QStatusBar QToolButton#versao {{ color: {t.texto2}; padding: 0 8px; border: none; background: transparent; }}
+QStatusBar QToolButton#versao:hover {{ color: {t.texto}; text-decoration: underline; }}
 QStatusBar QLabel[nivel="ok"] {{ color: {t.ok}; }}
 QStatusBar QLabel[nivel="erro"] {{ color: {t.erro}; }}
 QLabel#rotulo_campo, QLabel#subtitulo_inspetor {{ color: {t.texto2}; }}
