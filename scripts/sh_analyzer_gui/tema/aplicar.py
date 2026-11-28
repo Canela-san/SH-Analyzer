@@ -292,6 +292,8 @@ QLabel#titulo_painel_texto {{ color: {t.mudo}; }}
 QStackedWidget#area_central {{ background: {t.afundada}; }}
 QWidget#centro_com_trilhos {{ background: {t.afundada}; }}
 QWidget#trilho {{ background: {t.superficie}; }}
+QFrame#guia_do_painel_solto {{ background: {_rgba(t.acento, 0.12)}; border: 2px solid {_rgba(t.acento, 0.7)};
+                              border-radius: 6px; }}
 QWidget#trilho[lado="esquerda"] {{ border-right: 1px solid {t.borda}; }}
 QWidget#trilho[lado="direita"] {{ border-left: 1px solid {t.borda}; }}
 QWidget#trilho[lado="baixo"] {{ border-top: 1px solid {t.borda}; }}

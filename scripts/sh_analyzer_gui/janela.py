@@ -83,6 +83,7 @@ from .componentes.caderno_de_notas import CadernoDeNotas
 from .componentes.dialogo_de_erro import DialogoDeErro
 from .componentes.grade_de_vistas import DISPOSICOES, AbasEmGrade, nome_da_disposicao
 from .componentes.painel import EstadoVazio, PainelComAbas, TituloDoPainel, TrilhoDoPainel, botao_de_icone
+from .componentes.painel_solto import EstadoDoPainel, PainelFixavel
 from .componentes.paleta import DialogoDeAtalhos, PaletaDeComandos
 from .componentes.primeiros_passos import NOME_DO_EXEMPLO, Passo, PrimeirosPassos, gerar_exemplo
 from .componentes.primeiros_passos import ja_vistos as primeiros_passos_vistos
@@ -131,6 +132,7 @@ LADO_DA_MARCA = 72              # px da marca no estado vazio
 LARGURA_DO_PROJETO = 264
 LARGURA_DO_INSPETOR = 380
 ALTURA_DO_PAINEL_INFERIOR = 200
+LARGURA_DO_CADERNO = 420      # o caderno solto, por cima, à direita (o padrão dele)
 
 VERSAO_DO_LAYOUT = 2      # 2: o inspetor mais largo (um layout salvo da 1 tinha ele estreito demais)
 """Sobe quando os docks mudam: um layout salvo por outra versão é ignorado (o padrão vale), em vez de deixar um
@@ -220,6 +222,7 @@ class JanelaPrincipal(QMainWindow):
         self.dock_inferior = self._criar_dock("inferior", self.tr("Painel de baixo"), self.painel_inferior,
                                               Qt.DockWidgetArea.BottomDockWidgetArea, "painel_inferior",
                                               com_titulo=False)
+        self._criar_alfinetes()
         self._criar_recolher_e_trilhos()
         self._criar_barra_de_status()
         self.area = AreaDeAnalise(self, self.painel_projeto, self.inspetor, self.avisos, self.status_fonte,
@@ -233,6 +236,7 @@ class JanelaPrincipal(QMainWindow):
         for pagina in self._paginas_das_areas.values():
             self.paginas.addWidget(pagina)
         self.setCentralWidget(self.paginas)
+        self._criar_alfinete_do_caderno()
         self.conexao_da_placa.mudou.connect(self._placa_mudou)
         self.saude_da_placa.mudou.connect(self._placa_mudou)
         self._placa_mudou()
@@ -253,6 +257,8 @@ class JanelaPrincipal(QMainWindow):
         self.modo_de_instalacao = versao_nova.como_foi_instalado()
         self.instalador_ao_fechar: Path | None = None
         self._layout_restaurado = self.restaurar_layout()
+        for painel in self.paineis.values():          # os soltos saem do layout (o modo de cada um é das preferências)
+            painel.aplicar()
         self._primeira_exibicao = True
         # Os erros inesperados de qualquer thread (servicos/erros.py). Pela fila sempre: um erro num paintEvent não
         # abre uma janela no meio da pintura.
@@ -307,6 +313,9 @@ class JanelaPrincipal(QMainWindow):
         self._acao("sobre", self.tr("Sobre o SH-Analyzer"), icone="info",
                    dica=self.tr("A versão, os créditos, o repositório e a licença")).triggered.connect(
             lambda: self.abrir_configuracoes("sobre"))
+        self._acao("layout_padrao", self.tr("Voltar ao layout padrão"), icone="disposicao",
+                   dica=self.tr("Os painéis abertos, nos tamanhos de partida, todos fixos ao lado (menos o Caderno, "
+                                "que fica por cima)")).triggered.connect(lambda: self.layout_padrao(com_os_modos=True))
         controle = self.controle
         self._acao("abrir", self.tr("Abrir captura…"), atalho=QKeySequence.StandardKey.Open,
                    icone="pasta").triggered.connect(lambda: self._na_analise(controle.abrir_arquivos()))
@@ -686,6 +695,38 @@ class JanelaPrincipal(QMainWindow):
         self._grade_central.setColumnStretch(1, 1)
         return conteiner
 
+    def _criar_alfinetes(self) -> None:
+        """O alfinete de cada painel da Análise (componentes/painel_solto.py): fixo ao lado das vistas (o padrão) ou
+        solto por cima delas. O do Caderno nasce depois da área central da janela (:meth:`_criar_alfinete_do_caderno`).
+        As ações de fixar e soltar vão para a paleta."""
+        self.paineis: dict[str, PainelFixavel] = {
+            "projeto": PainelFixavel(self.dock_projeto, self.estudio, "esquerda", lados=("esquerda", "direita"),
+                                     tamanho_fixo=lambda: LARGURA_DO_PROJETO, titulo=self.dock_projeto.titulo),
+            "inspetor": PainelFixavel(self.dock_inspetor, self.estudio, "direita", lados=("direita", "esquerda"),
+                                      tamanho_fixo=lambda: LARGURA_DO_INSPETOR, titulo=self.dock_inspetor.titulo),
+            "inferior": PainelFixavel(self.dock_inferior, self.estudio, "baixo",
+                                      tamanho_fixo=lambda: ALTURA_DO_PAINEL_INFERIOR),
+        }
+        for nome, painel in self.paineis.items():
+            self.acoes[f"fixar_{nome}"] = painel.acao_fixar
+            self._acoes_da_analise.add(f"fixar_{nome}")
+
+    def _criar_alfinete_do_caderno(self) -> None:
+        """O Caderno nasce solto, por cima, à direita: a nota rápida não empurra o gráfico (quem quiser, fixa)."""
+        caderno = self.paineis["caderno"] = PainelFixavel(
+            self.dock_caderno, self, "direita", lados=("direita", "esquerda"),
+            padrao=EstadoDoPainel("por_cima", "direita", LARGURA_DO_CADERNO), tamanho_fixo=lambda: LARGURA_DO_CADERNO,
+            titulo=self.dock_caderno.titulo)
+        self.dock_caderno.titulo.adicionar_botao(caderno.acao_fixar)
+        fechar = QAction(self.tr("Fechar o caderno"), self.dock_caderno)
+        fechar.setObjectName("fechar_caderno")
+        fechar.setToolTip(self.tr("Fechar o caderno ({})").format(
+            self.acoes["caderno"].shortcut().toString(QKeySequence.SequenceFormat.NativeText)))
+        fechar.triggered.connect(self.dock_caderno.hide)
+        IconeDoTema(fechar, "x")
+        self.dock_caderno.titulo.adicionar_botao(fechar)
+        self.acoes["fixar_caderno"] = caderno.acao_fixar
+
     def _criar_recolher_e_trilhos(self) -> None:
         """Recolher e abrir os painéis (componentes/painel.py): a seta de cada um e o trilho que ele deixa na borda da
         área central quando recolhido. Tudo passa pela ação de mostrar ou recolher do painel (Ctrl+B, Ctrl+I, Ctrl+J),
@@ -693,6 +734,7 @@ class JanelaPrincipal(QMainWindow):
         self.trilhos: dict[str, TrilhoDoPainel] = {}
         for dock, lado, recolhe, abre in ((self.dock_projeto, "esquerda", "esquerda", "direita"),
                                           (self.dock_inspetor, "direita", "direita", "esquerda")):
+            dock.titulo.adicionar_botao(self.paineis[dock.objectName()].acao_fixar)
             alternar = dock.toggleViewAction()
             atalho = alternar.shortcut().toString(QKeySequence.SequenceFormat.NativeText)
             recolher = QAction(self.tr("Recolher o painel"), dock)
@@ -717,6 +759,12 @@ class JanelaPrincipal(QMainWindow):
         linha_do_canto.setSpacing(0)
         linha_do_canto.addWidget(botao_de_ajuda("medidas", qual=lambda: ("medidas", "janela", "janela")[
             max(painel.currentIndex(), 0)]))
+        alfinete = self.paineis["inferior"]
+        botao_do_alfinete = botao_de_icone(alfinete.acao_fixar)
+        botao_do_alfinete.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        botao_do_alfinete.customContextMenuRequested.connect(
+            lambda pos: alfinete.menu.popup(botao_do_alfinete.mapToGlobal(pos)))
+        linha_do_canto.addWidget(botao_do_alfinete)
         linha_do_canto.addWidget(botao_de_icone(recolher, "baixo"))
         painel.setCornerWidget(canto, Qt.Corner.TopRightCorner)
         trilho = TrilhoDoPainel("baixo")
@@ -864,10 +912,23 @@ class JanelaPrincipal(QMainWindow):
         """O estado dos painéis da Análise (quais abertos, os tamanhos), para guardar no projeto."""
         return self.estudio.saveState(VERSAO_DO_LAYOUT)
 
+    def _paineis_da_analise(self) -> list[PainelFixavel]:
+        return [p for nome, p in getattr(self, "paineis", {}).items() if nome != "caderno"]
+
     def restaurar_estado(self, estado: QByteArray) -> bool:
-        return self.estudio.restoreState(estado, VERSAO_DO_LAYOUT)
+        """O layout guardado (no projeto, nas preferências): os painéis soltos voltam ao layout por um instante (o
+        ``restoreState`` só conhece os docks dele) e saem de novo depois."""
+        soltos = [p for p in self._paineis_da_analise() if p.fixar_por_um_instante()]
+        try:
+            return self.estudio.restoreState(estado, VERSAO_DO_LAYOUT)
+        finally:
+            for painel in soltos:
+                painel.aplicar()
 
     def salvar_layout(self) -> None:
+        """Ao fechar: os soltos entram no estado como fixos (o aberto ou o recolhido de cada um fica guardado)."""
+        for painel in self._paineis_da_analise():
+            painel.fixar_por_um_instante()
         gravar(CHAVE_DA_GEOMETRIA, self.saveGeometry())
         gravar(CHAVE_DO_ESTADO, self.estudio.saveState(VERSAO_DO_LAYOUT))
 
@@ -876,15 +937,23 @@ class JanelaPrincipal(QMainWindow):
         geometria, estado = ler_bytes(CHAVE_DA_GEOMETRIA), ler_bytes(CHAVE_DO_ESTADO)
         if geometria is not None:
             self.restoreGeometry(geometria)
-        return estado is not None and self.estudio.restoreState(estado, VERSAO_DO_LAYOUT)
+        return estado is not None and self.restaurar_estado(estado)
 
-    def layout_padrao(self) -> None:
-        """Os três painéis da Análise abertos, nas larguras do mockup."""
+    def layout_padrao(self, *, com_os_modos: bool = False) -> None:
+        """Os três painéis da Análise abertos, nas larguras do mockup. ``com_os_modos``: o alfinete de cada painel
+        também volta ao padrão (todos fixos, menos o Caderno, solto à direita)."""
+        if com_os_modos:
+            for painel in self.paineis.values():
+                painel.voltar_ao_padrao()
         for dock in (self.dock_projeto, self.dock_inspetor, self.dock_inferior):
             dock.show()
-        self.estudio.resizeDocks([self.dock_projeto, self.dock_inspetor], [LARGURA_DO_PROJETO, LARGURA_DO_INSPETOR],
-                                 Qt.Orientation.Horizontal)
-        self.estudio.resizeDocks([self.dock_inferior], [ALTURA_DO_PAINEL_INFERIOR], Qt.Orientation.Vertical)
+        fixos = {p.dock for p in self._paineis_da_analise() if not p.solto}
+        lados = [(d, m) for d, m in ((self.dock_projeto, LARGURA_DO_PROJETO), (self.dock_inspetor, LARGURA_DO_INSPETOR))
+                 if d in fixos]
+        if lados:
+            self.estudio.resizeDocks([d for d, _ in lados], [m for _, m in lados], Qt.Orientation.Horizontal)
+        if self.dock_inferior in fixos:
+            self.estudio.resizeDocks([self.dock_inferior], [ALTURA_DO_PAINEL_INFERIOR], Qt.Orientation.Vertical)
 
     # ------------------------------------------------------------------ as áreas
 
