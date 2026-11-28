@@ -16,13 +16,36 @@ nada se desenha: o pedido fica para quando ela aparecer.
 
 from __future__ import annotations
 
+import atexit
 import math
+import shutil
+import tempfile
 from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import QCoreApplication, QPointF, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QAction, QColor, QGuiApplication, QIcon, QImage, QPainter, QPen, QPixmap
-from PySide6.QtWidgets import QHBoxLayout, QListWidget, QListWidgetItem, QMenu, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtCore import QCoreApplication, QMimeData, QPointF, QRectF, QSize, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import (
+    QAction,
+    QColor,
+    QDrag,
+    QGuiApplication,
+    QIcon,
+    QImage,
+    QKeySequence,
+    QPainter,
+    QPen,
+    QPixmap,
+)
+from PySide6.QtWidgets import (
+    QApplication,
+    QHBoxLayout,
+    QListWidget,
+    QListWidgetItem,
+    QMenu,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
 from shiboken6 import isValid
 
 from ...componentes import area_de_transferencia
@@ -49,6 +72,7 @@ from .pagina import PaginaDaFigura
 from .propriedades import PropriedadesDaFigura
 
 ESPERA_MS = 120                 # junta os pedidos de desenho de uma rajada (girar a altura, o zoom da vista)
+ESPERA_DA_MANTIDA_MS = 1500     # a exportação mantida espera a rajada de mudanças acabar
 LARGURA_DAS_LATERAIS = 260
 LADO_DA_COPIA_PX = 6000
 LARGURA_DAS_PROPRIEDADES = 340
@@ -121,6 +145,15 @@ class AreaDeFiguras(QWidget):
         self._de_novo = False
         self._pendente = False
         self._fontes_ouvidas: set = set()
+        self._mudadas: set[str] = set()       # as figuras cujo conteúdo mudou desde o último desenho
+        self._ultima_vista: dict[str, Figura] = {}   # cada figura como foi desenhada pela última vez
+        self._caminhos: dict[str, Path] = {}  # o último arquivo exportado de cada figura (o Ctrl+E repete)
+        self._pasta_do_arrasto: Path | None = None
+        self.iniciar_arrasto = self._iniciar_arrasto        # os testes trocam (o QDrag espera o mouse soltar)
+        self.espera_da_mantida = QTimer(self)
+        self.espera_da_mantida.setSingleShot(True)
+        self.espera_da_mantida.setInterval(ESPERA_DA_MANTIDA_MS)
+        self.espera_da_mantida.timeout.connect(self.exportar_a_mantida)
 
         self.espera = QTimer(self)
         self.espera.setSingleShot(True)
@@ -181,6 +214,27 @@ class AreaDeFiguras(QWidget):
         self.exportacao.exportarPedido.connect(self.exportar)
         self.exportacao.copiarPedido.connect(self.copiar)
         self.exportacao.empacotarPedido.connect(self.empacotar)
+        self.exportacao.manterPedido.connect(lambda manter: self.manter_exportada(manter))
+        # O vetorial num gesto: Ctrl+E exporta de novo (sem o diálogo, depois da primeira vez); Ctrl+Shift+E abre as
+        # opções; a alça da barra da página arrasta o arquivo para fora.
+        self.acao_exportar = QAction(self.tr("Exportar a figura de novo"), self)
+        self.acao_exportar.setObjectName("exportar_a_figura_de_novo")
+        self.acao_exportar.setShortcut(QKeySequence("Ctrl+E"))
+        self.acao_exportar.setToolTip(self.tr("Exportar a figura no último formato e na última pasta, sem o diálogo "
+                                              "(Ctrl+E; a primeira vez pergunta onde)"))
+        self.acao_exportar.triggered.connect(lambda: self.exportar_de_novo())
+        self.addAction(self.acao_exportar)
+        self.acao_opcoes = QAction(self.tr("As opções da exportação da figura"), self)
+        self.acao_opcoes.setObjectName("opcoes_da_exportacao")
+        self.acao_opcoes.setShortcut(QKeySequence("Ctrl+Shift+E"))
+        self.acao_opcoes.triggered.connect(self.mostrar_as_opcoes)
+        self.addAction(self.acao_opcoes)
+        self.pagina.botao_exportar.setToolTip(self.acao_exportar.toolTip())
+        self.pagina.botao_exportar.clicked.connect(lambda: self.exportar_de_novo())
+        self.pagina.alca_do_arrasto.setToolTip(self.tr("Arraste para fora do aplicativo (o gerenciador de arquivos, o "
+                                                       "Inkscape, o LibreOffice, o Overleaf): leva a figura em PDF, "
+                                                       "ou no formato vetorial escolhido na exportação"))
+        self.pagina.alca_do_arrasto.arrastoPedido.connect(self.arrastar_para_fora)
         self.exportacao.contar_pontos = self._contar_pontos
 
         linha = QHBoxLayout(self)
@@ -243,6 +297,9 @@ class AreaDeFiguras(QWidget):
 
     def _figuras_mudaram(self) -> None:
         figuras = self.projeto.figuras if self.projeto is not None else ()
+        atual = self.figura
+        if atual is not None and atual != self._ultima_vista.get(atual.id):
+            self._mudadas.add(atual.id)
         if self.figura_id not in {f.id for f in figuras}:
             self.figura_id = figuras[0].id if figuras else None
         figura = self.figura
@@ -264,19 +321,26 @@ class AreaDeFiguras(QWidget):
 
     def _tracos_mudaram(self, vista: Vista, _traco, _posicao: int) -> None:
         if self._usa(vista.id):
-            self.pedir_desenho()
+            self._conteudo_mudou()
 
     def _traco_mudou(self, traco, _campos) -> None:
         if any(self._usa(v.id) for v in self.projeto.vistas if traco in v.tracos):
-            self.pedir_desenho()
+            self._conteudo_mudou()
 
     def _vista_mudou(self, vista: Vista) -> None:
         if self._usa(vista.id):
-            self.pedir_desenho()
+            self._conteudo_mudou()
 
     def _materializacao_mudou(self, estado) -> None:
         if self.dados is not None and self.dados.esperando and estado.pronta is not None:
-            self.pedir_desenho()
+            self._conteudo_mudou()
+
+    def _conteudo_mudou(self) -> None:
+        """O que a figura escolhida mostra mudou (não só o zoom ou a escolha): a exportação mantida se refaz depois do
+        próximo desenho."""
+        if self.figura_id is not None:
+            self._mudadas.add(self.figura_id)
+        self.pedir_desenho()
 
     def _usa(self, id_da_vista: str | None) -> bool:
         """Se a figura escolhida tem um painel ligado à vista (o congelado não muda com ela)."""
@@ -468,7 +532,8 @@ class AreaDeFiguras(QWidget):
         que a refaz e a proveniência), como a exportação: numa tarefa, perguntando onde sem ``caminho``."""
         return self._exportar(opcoes, caminho, pacote=True)
 
-    def _exportar(self, opcoes: OpcoesDeExportacao, caminho: Path | None, *, pacote: bool) -> Tarefa | None:
+    def _exportar(self, opcoes: OpcoesDeExportacao, caminho: Path | None, *, pacote: bool,
+                  automatica: bool = False) -> Tarefa | None:
         figura = self.figura
         if figura is None:
             return None
@@ -486,7 +551,10 @@ class AreaDeFiguras(QWidget):
         caminho = Path(caminho)
         if caminho.suffix.lower() not in {extensao, ".tiff" if formato.id == "tiff" and not pacote else extensao}:
             caminho = caminho.with_name(caminho.name + extensao)
-        self._pasta_da_exportacao = caminho.parent
+        if not automatica:
+            self._pasta_da_exportacao = caminho.parent
+            if not pacote:
+                self._caminhos[figura.id] = caminho
         vistas, colhidos = self._colher(figura)
         proveniencia = da_figura(figura, vistas, self.dados.fontes_da_proveniencia(), aplicativo=_versao())
         andamento = self.tr("Empacotando…") if pacote else self.tr("Exportando…")
@@ -503,15 +571,17 @@ class AreaDeFiguras(QWidget):
         return self.tarefas.iniciar(
             nome, trabalho, "figuras", pesada=True,
             ao_progredir=lambda _t, f: self.exportacao.definir_ocupada(True, f"{andamento} {round(100 * f)} %"),
-            ao_terminar=lambda tarefa: self._exportou(tarefa, pacote))
+            ao_terminar=lambda tarefa: self._exportou(tarefa, pacote, automatica))
 
-    def _exportou(self, tarefa: Tarefa, pacote: bool) -> None:
+    def _exportou(self, tarefa: Tarefa, pacote: bool, automatica: bool = False) -> None:
         if not isValid(self):
             return
         self.exportacao.definir_ocupada(False)
         if tarefa.estado == "concluida":
             caminho = tarefa.resultado
             texto = self.tr("Pacote reproduzível: {} ({})") if pacote else self.tr("Figura exportada: {} ({})")
+            if automatica:
+                texto = self.tr("Figura atualizada em {} ({})")
             Toast.mostrar(self.window(), texto.format(caminho.name, formatar_bytes(caminho.stat().st_size)),
                           "sucesso")
             (self.empacotada if pacote else self.exportada).emit(caminho)
@@ -520,8 +590,129 @@ class AreaDeFiguras(QWidget):
                      else self.tr("A figura não foi exportada: {}"))
             Toast.mostrar(self.window(), texto.format(tarefa.erro), "erro")
 
+    # ------------------------------------------------------------------ o vetorial num gesto
+
+    def exportar_de_novo(self) -> Tarefa | None:
+        """Ctrl+E: a figura no formato escolhido na exportação, no último arquivo dela (ou, na primeira vez, na última
+        pasta, com o nome da figura); sem pasta nenhuma ainda, o diálogo pergunta onde."""
+        figura = self.figura
+        if figura is None:
+            return None
+        opcoes = self.exportacao.opcoes()
+        if opcoes is None:
+            self.mostrar_as_opcoes()
+            return None
+        anterior = self._caminhos.get(figura.id)
+        if anterior is not None:
+            caminho = anterior.with_suffix(opcoes.dados_do_formato.extensao)
+        elif self._pasta_da_exportacao is not None:
+            caminho = self._pasta_da_exportacao / nome_do_arquivo(figura, opcoes)
+        else:
+            caminho = None
+        return self.exportar(opcoes, caminho)
+
+    def mostrar_as_opcoes(self) -> None:
+        """Ctrl+Shift+E: a aba Exportar das propriedades."""
+        self.propriedades.abrir_aba("exportar")
+        self.exportacao.formato.setFocus()
+
+    def _opcoes_do_arrasto(self) -> OpcoesDeExportacao:
+        """O arquivo que o arrasto leva: o do formato escolhido, se for vetorial; senão, o PDF."""
+        escolhidas = self.exportacao.opcoes()
+        if escolhidas is not None and escolhidas.dados_do_formato.vetorial and escolhidas.formato != "pgf":
+            return escolhidas
+        return OpcoesDeExportacao("pdf")
+
+    def arquivo_do_arrasto(self) -> Path | None:
+        """A figura gravada agora numa pasta temporária (que some quando o aplicativo fecha), para o arrasto."""
+        figura = self.figura
+        if figura is None:
+            return None
+        if self._pasta_do_arrasto is None:
+            self._pasta_do_arrasto = Path(tempfile.mkdtemp(prefix="sh-analyzer-arrasto-"))
+            atexit.register(shutil.rmtree, self._pasta_do_arrasto, True)
+        opcoes = self._opcoes_do_arrasto()
+        caminho = self._pasta_do_arrasto / nome_do_arquivo(figura, opcoes)
+        vistas, colhidos = self._colher(figura)
+        proveniencia = da_figura(figura, vistas, self.dados.fontes_da_proveniencia(), aplicativo=_versao())
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            exportar_figura(figura, vistas, colhidos, caminho, opcoes, proveniencia=proveniencia,
+                            aplicativo=_versao())
+        except Exception as erro:                     # noqa: BLE001 -- o arrasto falha com o aviso, sem cair
+            Toast.mostrar(self.window(), self.tr("A figura não foi gravada para o arrasto: {}").format(erro), "erro")
+            return None
+        finally:
+            QApplication.restoreOverrideCursor()
+        return caminho
+
+    def arrastar_para_fora(self) -> Path | None:
+        caminho = self.arquivo_do_arrasto()
+        if caminho is None:
+            return None
+        dados = QMimeData()
+        dados.setUrls([QUrl.fromLocalFile(str(caminho))])
+        if caminho.suffix == ".pdf":
+            dados.setData("application/pdf", caminho.read_bytes())
+        elif caminho.suffix == ".svg":
+            dados.setData("image/svg+xml", caminho.read_bytes())
+        self.iniciar_arrasto(dados)
+        return caminho
+
+    def _iniciar_arrasto(self, dados: QMimeData) -> None:
+        arrasto = QDrag(self.pagina.alca_do_arrasto)
+        arrasto.setMimeData(dados)
+        figura = self.figura
+        if figura is not None:
+            arrasto.setPixmap(miniatura_da_pagina(figura.largura_mm, figura.altura_mm, lado=48).pixmap(48, 48))
+        arrasto.exec(Qt.DropAction.CopyAction)
+
+    def manter_exportada(self, manter: bool, caminho: Path | None = None) -> bool:
+        """Liga a figura a um arquivo (pergunta onde, se ``caminho`` é ``None``) e a exporta já; desligar desfaz a
+        ligação (o arquivo fica). As duas são passos de desfazer."""
+        figura = self.figura
+        if figura is None:
+            return False
+        if not manter:
+            if figura.mantida is not None:
+                self._mudar(replace(figura, mantida=None), self.tr("Não manter mais a figura exportada"), False)
+            return True
+        opcoes = self.exportacao.opcoes()
+        if opcoes is None:
+            self.exportacao.mostrar(figura)
+            return False
+        if caminho is None:
+            dialogos = self.dialogos_de()
+            pasta = self._pasta_da_exportacao or (self.projeto.caminho.parent if self.projeto.caminho else Path.home())
+            caminho = dialogos.salvar_arquivo(self.tr("Manter a figura exportada em"),
+                                              f"{opcoes.dados_do_formato.nome} (*{opcoes.dados_do_formato.extensao})",
+                                              str(pasta / nome_do_arquivo(figura, opcoes))) if dialogos else None
+            if caminho is None:
+                self.exportacao.mostrar(figura)                    # a caixa volta a desmarcada
+                return False
+        mantida = fig.ExportacaoMantida(str(Path(caminho)), opcoes.formato, float(opcoes.dpi), opcoes.texto_editavel,
+                                        opcoes.rasterizar_curvas)
+        self._mudar(replace(figura, mantida=mantida), self.tr("Manter a figura exportada em {}").format(
+            Path(caminho).name), False)
+        self.exportar_a_mantida()
+        return True
+
+    def exportar_a_mantida(self) -> Tarefa | None:
+        figura = self.figura
+        if figura is None or figura.mantida is None:
+            return None
+        m = figura.mantida
+        try:
+            opcoes = OpcoesDeExportacao(m.formato, m.dpi, texto_editavel=m.texto_editavel,
+                                        rasterizar_curvas=m.rasterizar_curvas)
+        except Exception as erro:                     # noqa: BLE001 -- um projeto editado à mão
+            Toast.mostrar(self.window(), self.tr("A exportação mantida não vale: {}").format(erro), "erro")
+            return None
+        return self._exportar(opcoes, Path(m.caminho), pacote=False, automatica=True)
+
     def copiar(self) -> Tarefa | None:
-        """FG-09: a figura na área de transferência, em PNG (:func:`dpi_da_copia`) e em SVG (o texto editável)."""
+        """FG-09: a figura na área de transferência, em PNG (:func:`dpi_da_copia`), em SVG (o texto editável) e em PDF
+        (o vetor que o LibreOffice e o Inkscape colam)."""
         figura = self.figura
         if figura is None:
             return None
@@ -531,10 +722,12 @@ class AreaDeFiguras(QWidget):
         def trabalho(progresso, cancelado):
             kw = {"proveniencia": proveniencia, "aplicativo": _versao(), "cancelado": cancelado}
             png = em_bytes(figura, vistas, colhidos, OpcoesDeExportacao("png", dpi_da_copia(figura)),
-                           progresso=lambda f: progresso(f / 2), **kw)
+                           progresso=lambda f: progresso(f / 3), **kw)
             svg = em_bytes(figura, vistas, colhidos, OpcoesDeExportacao("svg"),
-                           progresso=lambda f: progresso(0.5 + f / 2), **kw)
-            return png, svg
+                           progresso=lambda f: progresso(1 / 3 + f / 3), **kw)
+            pdf = em_bytes(figura, vistas, colhidos, OpcoesDeExportacao("pdf"),
+                           progresso=lambda f: progresso(2 / 3 + f / 3), **kw)
+            return png, svg, pdf
 
         self.exportacao.definir_ocupada(True, self.tr("Copiando…"))
         return self.tarefas.iniciar(self.tr("Copiar a figura {}").format(figura.nome), trabalho, "figuras",
@@ -548,9 +741,11 @@ class AreaDeFiguras(QWidget):
             if tarefa.estado == "falhou":
                 Toast.mostrar(self.window(), self.tr("A figura não foi copiada: {}").format(tarefa.erro), "erro")
             return
-        png, svg = tarefa.resultado
-        area_de_transferencia.copiar({"image/png": png, "image/svg+xml": svg}, QImage.fromData(png, "PNG"))
-        Toast.mostrar(self.window(), self.tr("Figura copiada (PNG e SVG)"), "sucesso")
+        png, svg, pdf = tarefa.resultado
+        # O PDF é o que o LibreOffice e o Inkscape colam como vetor (o SVG, o Inkscape também).
+        area_de_transferencia.copiar({"image/png": png, "image/svg+xml": svg, "application/pdf": pdf},
+                                     QImage.fromData(png, "PNG"))
+        Toast.mostrar(self.window(), self.tr("Figura copiada (PNG, SVG e PDF)"), "sucesso")
         self.copiada.emit()
 
     def _desenhar(self) -> None:
@@ -589,6 +784,13 @@ class AreaDeFiguras(QWidget):
         if geracao != self._geracao or tarefa.estado != "concluida":
             return
         pixels, caixas, eixos = tarefa.resultado
+        figura = self.figura
+        if figura is not None:
+            self._ultima_vista[figura.id] = figura
+            if figura.id in self._mudadas:
+                self._mudadas.discard(figura.id)
+                if figura.mantida is not None:
+                    self.espera_da_mantida.start()
         self.pagina.mostrar(pixels, caixas, dpi)
         self.propriedades.definir_eixos(eixos)
         self.pagina.escolher(self.painel_id)

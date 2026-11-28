@@ -9,6 +9,7 @@ pontos" diz quantos vão, com o aviso do tamanho acima de 2 M.
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import Path
 
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QCheckBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QSpinBox, QWidget
@@ -26,6 +27,7 @@ class SecaoDeExportacao(QFrame):
     exportarPedido = Signal(object)          # OpcoesDeExportacao
     copiarPedido = Signal()
     empacotarPedido = Signal(object)         # OpcoesDeExportacao: o pacote reproduzível, com a figura nelas
+    manterPedido = Signal(bool)              # ligar (pergunta o arquivo) ou desligar o "Manter exportada"
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -71,13 +73,22 @@ class SecaoDeExportacao(QFrame):
         self.exportar.clicked.connect(lambda: (o := self.opcoes()) is not None and self.exportarPedido.emit(o))
         self.copiar = Botao("", "secundario", "copiar")
         self.copiar.setObjectName("copiar_figura")
-        self.copiar.setToolTip(self.tr("Copiar a figura (PNG e SVG) para a área de transferência"))
+        self.copiar.setToolTip(self.tr("Copiar a figura (PNG, SVG e PDF) para a área de transferência"))
         self.copiar.clicked.connect(self.copiarPedido)
         self.empacotar = Botao(self.tr("Pacote reproduzível…"), "secundario", "pacote")
         self.empacotar.setObjectName("empacotar_figura")
         self.empacotar.setToolTip(self.tr("Um .zip com a figura, os dados dela, um script em Python que a refaz e a "
                                           "proveniência"))
         self.empacotar.clicked.connect(lambda: (o := self.opcoes()) is not None and self.empacotarPedido.emit(o))
+        self.manter = QCheckBox(self.tr("Manter exportada"))
+        self.manter.setObjectName("manter_exportada")
+        self.manter.setToolTip(self.tr("A figura ligada a um arquivo (o PDF que o LaTeX do artigo inclui): ele é "
+                                       "gravado de novo, sozinho, a cada mudança da figura ou da vista ligada a ela"))
+        self.manter.clicked.connect(self.manterPedido)
+        self.arquivo_mantido = QLabel()
+        self.arquivo_mantido.setObjectName("rotulo_da_propriedade")
+        self.arquivo_mantido.setWordWrap(True)
+        self.arquivo_mantido.hide()
 
         grade = QGridLayout(self)
         grade.setContentsMargins(0, 8, 0, 10)
@@ -99,6 +110,8 @@ class SecaoDeExportacao(QFrame):
         botoes.addWidget(self.copiar)
         grade.addLayout(botoes, 8, 0, 1, 2)
         grade.addWidget(self.empacotar, 9, 0, 1, 2)
+        grade.addWidget(self.manter, 10, 0, 1, 2)
+        grade.addWidget(self.arquivo_mantido, 11, 0, 1, 2)
         grade.setColumnStretch(1, 1)
         self._sem_latex = ex.sistema_do_latex() is None
         if self._sem_latex:
@@ -114,6 +127,15 @@ class SecaoDeExportacao(QFrame):
 
     def mostrar(self, figura: Figura | None) -> None:
         self.figura = figura
+        mantida = figura.mantida if figura is not None else None
+        self.manter.setChecked(mantida is not None)
+        self.arquivo_mantido.setVisible(mantida is not None)
+        if mantida is not None:
+            caminho = Path(mantida.caminho)
+            self.arquivo_mantido.setText(self.tr("Em {} ({}, {} dpi)").format(
+                caminho.name, ex.FORMATOS[mantida.formato].nome if mantida.formato in ex.FORMATOS else mantida.formato,
+                f"{mantida.dpi:g}"))
+            self.arquivo_mantido.setToolTip(str(caminho))
         self._atualizar()
 
     def definir_ocupada(self, ocupada: bool, texto: str = "") -> None:
@@ -158,7 +180,7 @@ class SecaoDeExportacao(QFrame):
         self.texto_editavel.setVisible(f.id == "svg")
         self.rasterizar.setVisible(f.vetorial)
         pode = self.figura is not None and not self._ocupada
-        for botao in (self.exportar, self.copiar, self.empacotar):
+        for botao in (self.exportar, self.copiar, self.empacotar, self.manter):
             botao.setEnabled(pode)
         if self._ocupada:
             return

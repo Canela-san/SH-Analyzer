@@ -32,7 +32,7 @@ from __future__ import annotations
 import math
 import string
 from collections.abc import Callable
-from dataclasses import dataclass, field, fields, replace
+from dataclasses import asdict, dataclass, field, fields, replace
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -311,6 +311,27 @@ class Painel:
 
 
 @dataclass(frozen=True)
+class ExportacaoMantida:
+    """A figura ligada a um arquivo ("Manter exportada"): o PDF que o LaTeX do artigo inclui, por exemplo, gravado de
+    novo, sozinho, a cada mudança da figura (ou da vista ligada a ela). As opções são as da exportação."""
+
+    caminho: str
+    formato: str = "pdf"
+    dpi: float = 600.0
+    texto_editavel: bool = True
+    rasterizar_curvas: bool = False
+
+    def __post_init__(self):
+        if not isinstance(self.caminho, str) or not self.caminho.strip():
+            raise FiguraInvalida("a exportação mantida precisa de um caminho")
+        if not isinstance(self.formato, str) or not isinstance(self.dpi, int | float) or self.dpi <= 0:
+            raise FiguraInvalida("o formato ou o dpi da exportação mantida é inválido")
+        for nome in ("texto_editavel", "rasterizar_curvas"):
+            if not isinstance(getattr(self, nome), bool):
+                raise FiguraInvalida(f"o campo {nome} da exportação mantida é sim ou não")
+
+
+@dataclass(frozen=True)
 class Figura:
     """Uma figura do projeto (o módulo diz o que é cada parte)."""
 
@@ -325,10 +346,13 @@ class Figura:
     estilo: Estilo | None = None                # None: o do modelo
     eixos_x_compartilhados: bool = False        # na mesma coluna
     eixos_y_compartilhados: bool = False        # na mesma linha
+    mantida: ExportacaoMantida | None = None     # o arquivo exportado de novo a cada mudança
 
     def __post_init__(self):
         if not self.id:
             raise FiguraInvalida("uma figura sem id")
+        if self.mantida is not None and not isinstance(self.mantida, ExportacaoMantida):
+            raise FiguraInvalida(f"a exportação mantida da figura {self.nome!r} é inválida")
         if not self.nome.strip():
             raise FiguraInvalida("uma figura sem nome")
         pagina = modelo(self.modelo)
@@ -497,7 +521,8 @@ def para_dict(f: Figura, vista_para_dict: Callable[[VistaSalva], dict]) -> dict:
     return {"id": f.id, "nome": f.nome, "modelo": f.modelo, "altura_mm": f.altura_mm, "linhas": f.linhas,
             "colunas": f.colunas, "idioma": f.idioma, "estilo": estilo,
             "eixos_compartilhados": {"x": f.eixos_x_compartilhados, "y": f.eixos_y_compartilhados},
-            "paineis": [_painel_para_dict(p, vista_para_dict) for p in f.paineis]}
+            "paineis": [_painel_para_dict(p, vista_para_dict) for p in f.paineis],
+            **({"mantida": asdict(f.mantida)} if f.mantida is not None else {})}
 
 
 def _painel_para_dict(p: Painel, vista_para_dict) -> dict:
@@ -542,7 +567,7 @@ def de_dict(dados, onde: str, vista_de_dict: Callable[[Any, str], VistaSalva]) -
     """A figura de um JSON já lido (``onde``: "a figura 2", para as mensagens). :class:`FiguraInvalida` se não vale."""
     d = _objeto(dados, onde)
     conhecidos = {"id", "nome", "modelo", "altura_mm", "linhas", "colunas", "idioma", "estilo",
-                  "eixos_compartilhados", "paineis"}
+                  "eixos_compartilhados", "paineis", "mantida"}
     if set(d) - conhecidos:
         raise FiguraInvalida(f"{onde} tem campos desconhecidos: {', '.join(sorted(set(d) - conhecidos))}")
     estilo_bruto = _objeto(d.get("estilo", {}), f"o estilo de {onde}")
@@ -582,9 +607,16 @@ def de_dict(dados, onde: str, vista_de_dict: Callable[[Any, str], VistaSalva]) -
     id_do_modelo = _texto(d, "modelo", onde, "ieee_1")
     # O que o estilo salvo não diz vem do modelo de página (um arquivo escrito à mão pode trazer só a família).
     estilo = estilo_de_dict(estilo_bruto, f"o estilo de {onde}", modelo(id_do_modelo).estilo) if estilo_bruto else None
+    mantida = None
+    if d.get("mantida") is not None:
+        bruto = _objeto(d["mantida"], f"a exportação mantida de {onde}")
+        try:
+            mantida = ExportacaoMantida(**bruto)
+        except TypeError as erro:
+            raise FiguraInvalida(f"a exportação mantida de {onde} é inválida: {erro}") from None
     return Figura(_texto(d, "id", onde), _texto(d, "nome", onde), id_do_modelo,
                   d.get("altura_mm"), d.get("linhas", 1), d.get("colunas", 1), tuple(paineis),
-                  _texto(d, "idioma", onde, "pt-BR"), estilo, x, y)
+                  _texto(d, "idioma", onde, "pt-BR"), estilo, x, y, mantida)
 
 
 def _tracos_de_dict(dados, onde: str) -> tuple[tuple[str, EstiloDoTraco], ...]:

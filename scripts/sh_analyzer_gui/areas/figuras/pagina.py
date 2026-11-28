@@ -13,7 +13,16 @@ from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QGuiApplication, QImage, QPainter, QPen
-from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QScrollArea, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QApplication,
+    QComboBox,
+    QHBoxLayout,
+    QLabel,
+    QScrollArea,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from ...componentes.painel import EstadoVazio
 from ...configuracao import gravar, ler_texto
@@ -97,6 +106,39 @@ class _Folha(QWidget):
         super().mousePressEvent(evento)
 
 
+class AlcaDoArrasto(QToolButton):
+    """O botão que se arrasta para fora do aplicativo (o gerenciador de arquivos, o Inkscape, o LibreOffice, o Overleaf
+    no navegador): ``arrastoPedido`` sai quando o arrasto começa; quem ouve grava o arquivo e começa o ``QDrag``."""
+
+    arrastoPedido = Signal()
+
+    def __init__(self, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.setObjectName("arrastar_a_figura")
+        self.setCursor(Qt.CursorShape.OpenHandCursor)
+        self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.setAutoRaise(True)
+        self._inicio: QPointF | None = None
+
+    def mousePressEvent(self, evento) -> None:
+        if evento.button() == Qt.MouseButton.LeftButton:
+            self._inicio = evento.position()
+        super().mousePressEvent(evento)
+
+    def mouseMoveEvent(self, evento) -> None:
+        if self._inicio is not None and (evento.position() - self._inicio).manhattanLength() >= \
+                QApplication.startDragDistance():
+            self._inicio = None
+            self.setDown(False)
+            self.arrastoPedido.emit()
+            return
+        super().mouseMoveEvent(evento)
+
+    def mouseReleaseEvent(self, evento) -> None:
+        self._inicio = None
+        super().mouseReleaseEvent(evento)
+
+
 class PaginaDaFigura(QWidget):
     """A página no centro, com o zoom embaixo: "tamanho real" ou "caber"."""
 
@@ -151,6 +193,20 @@ class PaginaDaFigura(QWidget):
         barra.setObjectName("barra_do_zoom")
         linha_do_zoom = QHBoxLayout(barra)
         linha_do_zoom.setContentsMargins(4, 4, 4, 4)
+        # O vetorial num gesto: o Exportar (Ctrl+E, no último formato e na última pasta) e a alça que se arrasta
+        # para fora com o arquivo.
+        self.botao_exportar = QToolButton()
+        self.botao_exportar.setObjectName("exportar_da_pagina")
+        self.botao_exportar.setText(self.tr("Exportar"))
+        self.botao_exportar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.botao_exportar.setAutoRaise(True)
+        IconeDoTema(self.botao_exportar, "baixar")
+        self.alca_do_arrasto = AlcaDoArrasto()
+        self.alca_do_arrasto.setText(self.tr("Arrastar"))
+        IconeDoTema(self.alca_do_arrasto, "mao")
+        linha_do_zoom.addWidget(self.botao_exportar)
+        linha_do_zoom.addWidget(self.alca_do_arrasto)
+        linha_do_zoom.addSpacing(10)
         linha_do_zoom.addWidget(self.visao)
         linha_do_zoom.addSpacing(6)
         linha_do_zoom.addWidget(self.zoom)
