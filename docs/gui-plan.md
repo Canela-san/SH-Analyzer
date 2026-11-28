@@ -1667,6 +1667,9 @@ ordem não é a de prioridade):
 
 ### Depois da v0.9: a lista priorizada (25/11/2026)
 
+**Depois da v0.9.1:** a avaliação geral de 28/11/2026 (os painéis por cima, as Figuras editáveis com o mouse, o
+desempenho, a CI) está em `docs/gui-melhorias.md`, com as prioridades dela; o que segue aqui continua valendo.
+
 Junta o que os documentos deixaram em aberto (a lista acima, os ◐ da Fase 0, o "com o usuário" do
 `gui-progress.md`) e o que a análise da v0.9 achou: o código e a janela aberta sem tela com a captura de exemplo (a
 Análise, o espectro, a qualidade, os eventos e a figura). A lista acima continua valendo; aqui os itens dela entram pelo

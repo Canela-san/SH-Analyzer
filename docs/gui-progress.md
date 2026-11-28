@@ -8,6 +8,10 @@ O diário e a lista de tarefas do desenvolvimento da GUI. O **plano** (o quê e 
 
 ## Próxima tarefa
 
+> **Depois da v0.9.1 (28/11/2026):** a avaliação geral pedida pelo usuário está em `docs/gui-melhorias.md` (os
+> painéis por cima com o alfinete, o caderno por cima por padrão, as Figuras editáveis com o mouse e com todos os tipos
+> de vista, o vetorial num gesto, a troca de tema de 2,8 a 4,5 s, a CI). A próxima tarefa sai dos P1 de lá.
+>
 > **Depois da v0.9 (25/11/2026):** a lista do que falta, com a prioridade, está no `docs/gui-plan.md`, seção 16
 > ("Depois da v0.9: a lista priorizada"). **Em 26/11, os P1 de código e boa parte dos P2 ficaram prontos** (o diário
 > de 26/11). A próxima tarefa sai do que ficou em aberto lá: os P1 "com o usuário" (as validações na tela, o
@@ -3588,6 +3592,21 @@ Uma entrada por sessão, a mais nova no fim: o que foi feito, onde parou e o que
     pausa entre os passos vira um clique. A lixeira do sistema nos testes manda as páginas para a lixeira de verdade
     do usuário: o caderno tem a `lixeira` trocável. Os testes do caderno usam uma pasta só deles (o `$DADOS` dos
     testes é um só para a sessão).
+- **28/11, a avaliação geral, o "Sobre" e a revisão da CI** (o pedido do usuário). A lista está em
+  `docs/gui-melhorias.md`. Feitos junto:
+  - o "Sobre" nas Configurações, com os créditos, o repositório e as cópias da citação e das informações do sistema;
+    abre também pela paleta e pelo clique na versão da barra de status;
+  - o `CITATION.cff` na 0.9.1, com o teste que o prende ao `pyproject.toml`;
+  - na CI, a interface em duas partes (`--parte K/N` no `conftest.py`), o `apt` só quando falta, e o 3.10 sem os e2e;
+  - o `gc.collect()` da limpeza de cada teste só quando sobra uma janela;
+  - as capturas falsas da coleta de sonda menores, uma duplicata tirada (a retomada da transferência pela tela) e o
+    limite do "não trava" em 1 s.
+
+  A soma dos testes foi de 2 130 s para 1 873 s; local, a suíte foi de 5 min 4 s para 4 min 44 s. O ganho no GitHub só
+  se confirma no próximo envio.
+
+  **Cuidado:** a troca de tema leva de 2,8 a 4,5 s com uma captura aberta, medido sem tela; está na lista como P1.
+
 ---
 
 ## 8. Perguntas em aberto
