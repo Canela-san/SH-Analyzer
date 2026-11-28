@@ -196,3 +196,64 @@ def test_o_pacote_refaz_o_estilo_com_os_mesmos_pixels(tmp_path, monkeypatch):
     assert resultado.returncode == 0, resultado.stderr
     assert "os mesmos pixels da figura.png" in resultado.stdout
     assert np.array_equal(_rgb(pasta / "figura.png"), _rgb(pasta / "figura_refeita.png"))
+
+
+# ------------------------------------------------------------------ as paletas e os eixos (docs/gui-melhorias.md, 5.4)
+
+def test_as_paletas_mudam_os_tracos_da_figura_inteira():
+    from sh_analyzer_gui.dados.figura import CINZAS, OKABE_ITO
+
+    def linhas(pagina):
+        return [ln for ax in pagina.mpl.axes for ln in ax.get_lines() if ln.get_label() and
+                not ln.get_label().startswith("_")]
+
+    sem = linhas(_desenhar(_figura()))
+    okabe = linhas(_desenhar(_figura(Estilo(paleta="okabe_ito"))))
+    assert [to_hex(ln.get_color()) for ln in okabe] == list(OKABE_ITO[:3])
+    assert [to_hex(ln.get_color()) for ln in sem] != [to_hex(ln.get_color()) for ln in okabe]
+    cinza = linhas(_desenhar(_figura(Estilo(paleta="cinza"))))
+    assert [(to_hex(ln.get_color()), ln.get_linestyle()) for ln in cinza] == \
+        [(c, {"-": "-", "--": "--", ":": ":", "-.": "-."}[t]) for c, t in CINZAS[:3]]
+    viridis = {to_hex(ln.get_color()) for ln in linhas(_desenhar(_figura(Estilo(paleta="viridis"))))}
+    assert len(viridis) == 3
+    # O estilo de um traço no painel ainda ganha da paleta.
+    p = _figura(Estilo(paleta="okabe_ito"))
+    p = p.com(paineis=(p.paineis[0].com_estilo_do_traco("t0", EstiloDoTraco(cor="#aa0000")),))
+    assert to_hex(linhas(_desenhar(p))[0].get_color()) == "#aa0000"
+    with pytest.raises(FiguraInvalida, match="paleta desconhecida"):
+        Estilo(paleta="arco-íris")
+
+
+def test_os_eixos_a_escala_os_numeros_as_marcas_menores_e_a_ordem_harmonica():
+    from sh_analyzer_gui.dados.espectros import Desenho, Marcas
+    from sh_analyzer_gui.dados.piramide import construir
+
+    vistas = {"e": _vista("e", TENSAO, tipo="espectro", frequencia_log=False)}
+    niveis = 1e-3 + np.abs(np.random.default_rng(3).standard_normal(4001))      # em amplitude: o log y vale
+    niveis[600] = 50.0
+    dados = Dados(1000, espectro=Desenho(niveis, construir(niveis)[0], Marcas((), float("nan"), ()), 0.0, 5.0))
+
+    def espectro(estilo=None, **painel):
+        f = Figura("f", "Eixos", "ieee_1", estilo=estilo, paineis=(Painel("a", vista="e", **painel),))
+        pagina = _desenhar(f, vistas, dados)
+        pagina.pixels()
+        return pagina.mpl.axes[0]
+
+    linear = espectro()
+    assert linear.get_xscale() == "linear" and linear.get_yscale() == "linear"
+    log = espectro(escala_x="log", escala_y="log")
+    assert log.get_xscale() == "log" and log.get_yscale() == "log" and log.get_ylim()[0] > 0
+    cientifico = espectro(numeros_y="casas_2")
+    marcas = [t.get_text() for t in cientifico.get_yticklabels() if t.get_text()]
+    assert marcas and all("," in m and len(m.split(",")[1]) == 2 for m in marcas)
+    menores = espectro(Estilo(marcas_menores=True))
+    assert len(menores.yaxis.get_minorticklocs()) > len(menores.yaxis.get_majorticklocs())
+    harmonica = espectro(eixo_de_cima="ordem_60")
+    (em_cima,) = [c for c in harmonica.child_axes]
+    assert "Ordem harmônica (60 Hz)" in em_cima.get_xlabel()
+    with pytest.raises(FiguraInvalida, match="escala_y desconhecido"):
+        Painel("a", escala_y="raiz")
+    # Vão e voltam pelo projeto.
+    f = Figura("f", "Eixos", "ieee_1", estilo=Estilo(paleta="cinza", marcas_menores=True),
+               paineis=(Painel("a", vista="e", escala_x="log", numeros_y="engenharia", eixo_de_cima="ordem_50"),))
+    assert fig.de_dict(fig.para_dict(f, lambda v: {}), "f", lambda v, o: None) == f

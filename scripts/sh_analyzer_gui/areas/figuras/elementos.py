@@ -23,7 +23,7 @@ from ...dados.desenho_da_figura import EixosDoPainel
 from ...dados.figura import EstiloDoTraco, Figura, Painel
 from ...dados.unidades import PREFIXO_DO_EXPOENTE
 from ...tema.tokens import CLARO, NOMES_DOS_TRACOS
-from .secoes import CampoDeTexto, CampoDoLimite, Tentar, campo_decimal, secao
+from .secoes import CampoDeTexto, CampoDoLimite, Tentar, campo_decimal, mostrar_linha, secao
 
 CORES_DA_FIGURA = (*zip(NOMES_DOS_TRACOS, CLARO.tracos, strict=True), ("preto", "#000000"),
                    ("cinza", "#6b7280"))
@@ -119,7 +119,25 @@ class SecaoDosEixos(_Painel):
             self.nome[eixo], self.prefixo[eixo], self.minimo[eixo], self.maximo[eixo] = nome, prefixo, minimo, maximo
             linhas += [(self.tr("Nome do {}").format(eixo), nome), (self.tr("Limites do {}").format(eixo), limites),
                        (self.tr("Prefixo do {}").format(eixo), prefixo)]
-        for caixa in (self.legenda, *self.prefixo.values()):
+        # A escala, o formato dos números e o eixo de cima (o espectro: a ordem harmônica).
+        self.escolhas: dict[str, QComboBox] = {}
+        for campo, rotulo, opcoes, dica in (
+                ("escala_x", self.tr("Escala do x"), fig.ESCALAS, self.tr("A escala da frequência (vazio: a da vista)")),
+                ("escala_y", self.tr("Escala do y"), {"": "linear", "log": "logarítmica"},
+                 self.tr("O y logarítmico (o espectro em amplitude; só os valores positivos aparecem)")),
+                ("numeros_y", self.tr("Números do y"), fig.NUMEROS, self.tr("O formato dos números do y")),
+                ("eixo_de_cima", self.tr("Eixo de cima"), fig.EIXOS_DE_CIMA,
+                 self.tr("Um segundo x em cima: a frequência como ordem harmônica"))):
+            caixa = QComboBox()
+            caixa.setObjectName(campo)
+            caixa.setToolTip(dica)
+            for id_, nome in opcoes.items():
+                caixa.addItem(self.tr(nome), id_)
+            caixa.activated.connect(lambda _i, c=campo, cx=caixa: self._trocar(
+                self.tr("Mudar o eixo: {}").format(c.replace("_", " ")), **{c: cx.currentData()}))
+            self.escolhas[campo] = caixa
+            linhas.append((rotulo, caixa))
+        for caixa in (self.legenda, *self.prefixo.values(), *self.escolhas.values()):
             caixa.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
             caixa.setMinimumContentsLength(8)
         self.quadro = secao(self.tr("Eixos"), linhas)
@@ -143,6 +161,11 @@ class SecaoDosEixos(_Painel):
                                      (eixos.nome_x if e == "x" else eixos.nome_y) if eixos is not None else "")
                 _prefixos(self.prefixo[e], unidade)
                 self.prefixo[e].setCurrentIndex(max(0, self.prefixo[e].findData(getattr(painel, f"prefixo_{e}"))))
+            for campo, caixa in self.escolhas.items():
+                caixa.setCurrentIndex(max(0, caixa.findData(getattr(painel, campo))))
+            espectro = eixos is not None and eixos.tipo == "espectro"
+            for campo in ("escala_x", "escala_y", "eixo_de_cima"):           # só o espectro tem
+                mostrar_linha(self.quadro, self.escolhas[campo], espectro)
             razao = "" if um_y else self.tr("Com várias faixas, cada uma tem o y dela, automático")
             for campo in (self.nome["y"], self.prefixo["y"], self.minimo["y"], self.maximo["y"]):
                 campo.setEnabled(um_y)

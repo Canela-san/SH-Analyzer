@@ -117,9 +117,26 @@ class SecaoDoEstilo(QWidget):
         moldura.addWidget(self.moldura)
         moldura.addWidget(self.grade)
         moldura.addStretch(1)
-        linhas += [(self.tr("Espessuras"), espessuras), (self.tr("Marcas"), self.marcas),
-                   (self.tr("Moldura"), moldura)]
-        for caixa in (self.modelo, self.familia):                     # os nomes longos não alargam o painel
+        self.menores = QCheckBox(self.tr("Marcas menores"))
+        self.menores.setObjectName("marcas_menores")
+        self.menores.setToolTip(self.tr("As marcas sem número entre as com número, nos dois eixos"))
+        self.menores.toggled.connect(lambda v: self._mudar(marcas_menores=v, texto=self.tr("Mudar as marcas")))
+        marcas = QVBoxLayout()
+        marcas.setSpacing(4)
+        marcas.addWidget(self.marcas)
+        marcas.addWidget(self.menores)
+        # A paleta dos traços: a figura inteira com um clique (o estilo de um traço no painel ainda ganha dela).
+        self.paleta = QComboBox()
+        self.paleta.setObjectName("paleta_da_figura")
+        for id_, nome in fig.PALETAS.items():
+            self.paleta.addItem(self.tr(nome), id_)
+        self.paleta.setToolTip(self.tr("As cores dos traços de todos os painéis; a de cinza também muda o tracejado, "
+                                       "para a impressão em preto e branco"))
+        self.paleta.activated.connect(lambda _i: self._mudar(paleta=self.paleta.currentData(),
+                                                             texto=self.tr("Trocar a paleta dos traços")))
+        linhas += [(self.tr("Paleta"), self.paleta), (self.tr("Espessuras"), espessuras),
+                   (self.tr("Marcas"), marcas), (self.tr("Moldura"), moldura)]
+        for caixa in (self.modelo, self.familia, self.paleta):                     # os nomes longos não alargam o painel
             caixa.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
             caixa.setMinimumContentsLength(8)
         self.quadro: QFrame = secao(self.tr("Estilo"), linhas)
@@ -144,6 +161,8 @@ class SecaoDoEstilo(QWidget):
             self.marcas.escolher(0 if e.marcas_para_dentro else 1)
             self.moldura.setChecked(e.moldura)
             self.grade.setChecked(e.grade)
+            self.menores.setChecked(e.marcas_menores)
+            self.paleta.setCurrentIndex(max(0, self.paleta.findData(e.paleta)))
             self._mostrar_os_modelos()
         finally:
             self._enchendo = False

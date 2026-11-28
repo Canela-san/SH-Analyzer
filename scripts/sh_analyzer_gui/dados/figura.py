@@ -48,6 +48,40 @@ ALTURA_MINIMA_MM = 20.0
 TAMANHO_PT = (4.0, 72.0)
 ESPESSURA_PT = (0.1, 10.0)
 TRACEJADOS = {"-": "contínuo", "--": "tracejado", ":": "pontilhado", "-.": "traço e ponto"}
+ESCALAS = {"": "como na vista", "linear": "linear", "log": "logarítmica"}
+NUMEROS = {"": "automático", "cientifico": "científico (×10ⁿ)", "engenharia": "de engenharia (k, M, m, µ)",
+           "casas_0": "inteiros", "casas_1": "1 casa", "casas_2": "2 casas", "casas_3": "3 casas"}
+"""O formato dos números de um eixo."""
+EIXOS_DE_CIMA = {"": "nenhum", "ordem_60": "a ordem harmônica (60 Hz)", "ordem_50": "a ordem harmônica (50 Hz)"}
+"""O segundo eixo x, em cima, de um espectro: a mesma frequência em outra unidade."""
+PALETAS = {"": "como na vista", "okabe_ito": "Okabe–Ito (segura para o daltonismo)",
+           "tema": "a do aplicativo", "cinza": "tons de cinza e tracejados (impressão em preto e branco)",
+           "viridis": "viridis"}
+"""As paletas dos traços, aplicadas à figura inteira (o estilo de um traço no painel ainda ganha delas)."""
+OKABE_ITO = ("#0072b2", "#d55e00", "#009e73", "#cc79a7", "#e69f00", "#56b4e9", "#000000", "#f0e442")
+"""A paleta de Okabe e Ito, na ordem que separa melhor os primeiros traços (o amarelo, fraco no branco, por último)."""
+CINZAS = (("#000000", "-"), ("#555555", "--"), ("#000000", ":"), ("#888888", "-."), ("#333333", "--"),
+          ("#777777", ":"))
+"""A impressão em preto e branco: o tom e o tracejado de cada traço, os dois mudando (o tom sozinho não basta)."""
+
+
+def cor_da_paleta(paleta: str, k: int, n: int) -> tuple[str, str | None] | None:
+    """A cor (e, na de cinza, o tracejado) do traço ``k`` de ``n`` num painel; ``None`` na paleta "como na vista"."""
+    if not paleta:
+        return None
+    if paleta == "okabe_ito":
+        return OKABE_ITO[k % len(OKABE_ITO)], None
+    if paleta == "cinza":
+        return CINZAS[k % len(CINZAS)]
+    if paleta == "tema":
+        from ..tema.tokens import CLARO
+
+        return CLARO.tracos[k % len(CLARO.tracos)], None
+    # viridis: amostrada de ponta a ponta (sem o amarelo do fim, fraco no branco)
+    from matplotlib import colormaps
+    from matplotlib.colors import to_hex
+
+    return to_hex(colormaps["viridis"](0.85 * k / max(n - 1, 1))), None
 """Os tracejados de um traço (o código do Matplotlib e o nome)."""
 MARCADORES = {"": "nenhum", "o": "círculo", "s": "quadrado", "^": "triângulo", "v": "triângulo para baixo",
               "D": "losango", "x": "xis", "+": "cruz"}
@@ -104,15 +138,19 @@ class Estilo:
     marcas_para_dentro: bool = True
     moldura: bool = True                # os quatro lados (as marcas em cima e à direita também); ou só os eixos
     grade: bool = False                 # as linhas da grade nas marcas principais
+    paleta: str = ""                    # PALETAS: as cores dos traços da figura inteira ("": as da vista)
+    marcas_menores: bool = False        # as marcas menores, entre as com número
 
     def __post_init__(self):
+        if self.paleta not in PALETAS:
+            raise FiguraInvalida(f"paleta desconhecida: {self.paleta!r} (use {', '.join(p for p in PALETAS if p)})")
         if self.familia not in FAMILIAS:
             raise FiguraInvalida(f"família de letra desconhecida: {self.familia!r} (use {', '.join(FAMILIAS)})")
         for nome in ("texto_pt", "marcas_pt", "rotulo_do_painel_pt", "legenda_pt"):
             object.__setattr__(self, nome, _no_intervalo(getattr(self, nome), TAMANHO_PT, f"o tamanho {nome}"))
         for nome in ("linha_pt", "eixo_pt"):
             object.__setattr__(self, nome, _no_intervalo(getattr(self, nome), ESPESSURA_PT, f"a espessura {nome}"))
-        for nome in ("marcas_para_dentro", "moldura", "grade"):
+        for nome in ("marcas_para_dentro", "moldura", "grade", "marcas_menores"):
             _booleano(getattr(self, nome), f"o estilo: {nome}")
 
 
@@ -265,10 +303,19 @@ class Painel:
     prefixo_x: int | None = None
     prefixo_y: int | None = None
     inset: Inset | None = None
+    escala_x: str = ""                  # ESCALAS: "" (como na vista), "linear" ou "log" (o espectro)
+    escala_y: str = ""                  # "" (linear) ou "log" (o espectro)
+    numeros_y: str = ""                 # NUMEROS: o formato dos números do y
+    eixo_de_cima: str = ""              # EIXOS_DE_CIMA: um segundo x em cima (a ordem harmônica, no espectro)
 
     def __post_init__(self):
         if not self.id:
             raise FiguraInvalida("um painel sem id")
+        for nome, opcoes in (("escala_x", ESCALAS), ("escala_y", ESCALAS), ("numeros_y", NUMEROS),
+                             ("eixo_de_cima", EIXOS_DE_CIMA)):
+            if getattr(self, nome) not in opcoes:
+                raise FiguraInvalida(f"o painel {self.id}: {nome} desconhecido {getattr(self, nome)!r} (use "
+                                     f"{', '.join(o for o in opcoes if o)})")
         for nome, minimo in (("linha", 0), ("coluna", 0), ("linhas", 1), ("colunas", 1)):
             valor = getattr(self, nome)
             if isinstance(valor, bool) or not isinstance(valor, int) or valor < minimo:
@@ -544,6 +591,9 @@ def _painel_para_dict(p: Painel, vista_para_dict) -> dict:
     for nome in ("nome_x", "nome_y", "prefixo_x", "prefixo_y"):
         if getattr(p, nome) is not None:
             d[nome] = getattr(p, nome)
+    for nome in ("escala_x", "escala_y", "numeros_y", "eixo_de_cima"):
+        if getattr(p, nome):
+            d[nome] = getattr(p, nome)
     if p.inset is not None:
         valores = {c: getattr(p.inset, c) for c in _CAMPOS_DO_INSET}
         d["inset"] = {c: list(v) if isinstance(v, tuple) else v for c, v in valores.items() if v is not None}
@@ -580,7 +630,8 @@ def de_dict(dados, onde: str, vista_de_dict: Callable[[Any, str], VistaSalva]) -
         onde_p = f"o painel {i + 1} de {onde}"
         p = _objeto(bruto, onde_p)
         conhecidos_p = {"id", "linha", "coluna", "linhas", "colunas", "vista", "congelado", "rotulo", "limites_x",
-                        "limites_y", "tracos", "legenda", "nome_x", "nome_y", "prefixo_x", "prefixo_y", "inset"}
+                        "limites_y", "tracos", "legenda", "nome_x", "nome_y", "prefixo_x", "prefixo_y", "inset",
+                        "escala_x", "escala_y", "numeros_y", "eixo_de_cima"}
         if set(p) - conhecidos_p:
             raise FiguraInvalida(f"{onde_p} tem campos desconhecidos: {', '.join(sorted(set(p) - conhecidos_p))}")
         vista = p.get("vista")
@@ -600,7 +651,9 @@ def de_dict(dados, onde: str, vista_de_dict: Callable[[Any, str], VistaSalva]) -
                               p.get("colunas", 1), vista, congelado, rotulo, **limites,
                               tracos=_tracos_de_dict(p.get("tracos", {}), onde_p), legenda=p.get("legenda", "melhor"),
                               nome_x=p.get("nome_x"), nome_y=p.get("nome_y"), prefixo_x=p.get("prefixo_x"),
-                              prefixo_y=p.get("prefixo_y"), inset=_inset_de_dict(p.get("inset"), onde_p)))
+                              prefixo_y=p.get("prefixo_y"), inset=_inset_de_dict(p.get("inset"), onde_p),
+                              escala_x=p.get("escala_x", ""), escala_y=p.get("escala_y", ""),
+                              numeros_y=p.get("numeros_y", ""), eixo_de_cima=p.get("eixo_de_cima", "")))
     x, y = compartilhados.get("x", False), compartilhados.get("y", False)
     if not isinstance(x, bool) or not isinstance(y, bool):
         raise FiguraInvalida(f"os eixos compartilhados de {onde} têm de ser verdadeiro ou falso")

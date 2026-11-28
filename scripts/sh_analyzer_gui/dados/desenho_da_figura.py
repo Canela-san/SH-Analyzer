@@ -66,7 +66,7 @@ from supraharmonicos.api import Cancelado
 from .anotacoes import Anotacao, texto_da_cota, texto_do_nivel
 from .consulta import Amostras, consultar
 from .espectros import Desenho, envoltoria_log
-from .figura import Estilo, EstiloDoTraco, Figura, Painel
+from .figura import Estilo, EstiloDoTraco, Figura, Painel, cor_da_paleta
 from .piramide import Piramide
 from .projeto import VistaSalva
 from .receita import ReceitaDoTraco
@@ -247,6 +247,7 @@ def parametros_do_estilo(estilo: Estilo) -> dict:
             "grid.linestyle": "-", "grid.linewidth": estilo.eixo_pt * 0.8, "grid.alpha": 1.0,
             "lines.linewidth": estilo.linha_pt, "path.simplify": False, "axes.unicode_minus": True,
             "axes.titlelocation": "left", "axes.titlepad": 3.0, "legend.frameon": False,
+            "xtick.minor.visible": estilo.marcas_menores, "ytick.minor.visible": estilo.marcas_menores,
             "figure.facecolor": "white", "axes.facecolor": "white", "savefig.facecolor": "white"}
 
 
@@ -404,8 +405,8 @@ def extremos(piramide: Piramide, valores: np.ndarray, i0: int, i1: int) -> tuple
 class _NumerosDoIdioma(ScalarFormatter):
     """O formatador do Matplotlib (as casas certas para as marcas), com o separador e o menos tipográfico."""
 
-    def __init__(self, separador: str):
-        super().__init__(useOffset=False, useMathText=False)
+    def __init__(self, separador: str, matematica: bool = False):
+        super().__init__(useOffset=False, useMathText=matematica)
         self.set_powerlimits((-4, 5))
         self.separador = separador
 
@@ -469,6 +470,7 @@ class _Plano:
     direita: list[SerieDoEspectro] = field(default_factory=list)   # o espectro: as séries de outra unidade
     limites_y2: tuple[float, float] | None = None
     rotulo_y2: str = ""
+    paleta: dict[str, tuple[str, str | None]] = field(default_factory=dict)   # o traço -> a cor e o tracejado
 
     @property
     def chave_x(self) -> tuple | None:
@@ -566,7 +568,7 @@ def _plano_do_espectro(painel: Painel, vista: VistaSalva, dados: DadosDaFigura) 
     series = list(dados.espectros(vista))
     if not series:
         return _Plano(painel, "sem_dados")
-    log = series[0].frequencia_log
+    log = series[0].frequencia_log if not painel.escala_x else painel.escala_x == "log"
     f_min = min(s.desenho.f0 + (s.desenho.df if log else 0.0) for s in series)
     f_max = max(s.desenho.f0 + s.desenho.df * (len(s.desenho.niveis) - 1) for s in series)
     janela = _janela_da_vista(painel, vista, dados) or (f_min, f_max)
@@ -802,9 +804,49 @@ def _aviso_no_eixo(eixo, texto: str) -> None:
     eixo.text(0.5, 0.5, texto, transform=eixo.transAxes, ha="center", va="center", color="0.45")
 
 
-def _numeros(eixo, separador: str) -> None:
+def _numeros(eixo, separador: str, formato_y: str = "") -> None:
     eixo.xaxis.set_major_formatter(_NumerosDoIdioma(separador))
-    eixo.yaxis.set_major_formatter(_NumerosDoIdioma(separador))
+    eixo.yaxis.set_major_formatter(_formatador(formato_y, separador))
+
+
+def _formatador(formato: str, separador: str):
+    """O formatador de um eixo (``figura.NUMEROS``), com o separador do idioma e o menos tipográfico."""
+    if formato == "cientifico":
+        f = _NumerosDoIdioma(separador, matematica=True)
+        f.set_powerlimits((0, 0))
+        return f
+    if formato == "engenharia":
+        from matplotlib.ticker import EngFormatter
+
+        engenharia = EngFormatter(sep="")
+        return FuncFormatter(lambda v, p=None: engenharia(v, p).replace(".", separador).replace("-", "−"))
+    if formato.startswith("casas_"):
+        casas = int(formato.removeprefix("casas_"))
+        return FuncFormatter(lambda v, _p=None: f"{v:.{casas}f}".replace(".", separador).replace("-", "−"))
+    return _NumerosDoIdioma(separador)
+
+
+def _escala_y_log(eixo, separador: str) -> None:
+    """O y logarítmico (o espectro em amplitude): os limites só com o que é positivo."""
+    y0, y1 = eixo.get_ylim()
+    eixo.set_yscale("log")
+    if y1 > 0:
+        eixo.set_ylim(y0 if y0 > 0 else y1 * 1e-4, y1)
+    eixo.yaxis.set_major_formatter(_numeros_do_log(separador))
+    eixo.yaxis.set_minor_formatter(NullFormatter())
+
+
+def _eixo_de_cima(eixo, painel: Painel, fator_x: float, figura: Figura) -> None:
+    """A ordem harmônica em cima do espectro (a frequência dividida pela fundamental)."""
+    if not painel.eixo_de_cima.startswith("ordem_"):
+        return
+    f0 = float(painel.eixo_de_cima.removeprefix("ordem_")) * fator_x
+    em_cima = eixo.secondary_xaxis("top", functions=(lambda x: x / f0, lambda h: h * f0))
+    em_cima.xaxis.set_major_formatter(_NumerosDoIdioma(figura.separador_decimal))
+    eixo.tick_params(axis="x", which="both", top=False)
+    ingles = figura.idioma == "en"
+    em_cima.set_xlabel(("Harmonic order ({} Hz)" if ingles else "Ordem harmônica ({} Hz)").format(
+        painel.eixo_de_cima.removeprefix("ordem_")))
 
 
 def erro_no_texto(texto: str) -> str | None:
@@ -836,11 +878,15 @@ def _rotulo(nome_automatico: str, nome_do_painel: str | None, unidade: str) -> s
 
 
 def _plotar(eixo, painel: Painel, id_do_traco: str, cor: str, nome: str, tracejado: bool, suavizar: bool,
-            ordem: tuple[int, int]):
+            ordem: tuple[int, int], da_paleta: tuple[str, str | None] | None = None):
     """Uma linha vazia (a redução a enche) com o estilo do traço no painel. ``ordem`` = (k, n): o k-ésimo dos n
-    traços com marcador no eixo (os marcadores de um ficam entre os do outro)."""
+    traços com marcador no eixo (os marcadores de um ficam entre os do outro). ``da_paleta``: a cor e o tracejado
+    que a paleta da figura dá (o estilo do traço no painel ainda ganha dela)."""
     e: EstiloDoTraco = painel.estilo_do_traco(id_do_traco)
-    estilo = {"color": e.cor or cor, "linestyle": e.tracejado or ("--" if tracejado else "-"),
+    if da_paleta is not None:
+        cor = da_paleta[0]
+    tracejado_padrao = da_paleta[1] if da_paleta is not None and da_paleta[1] else ("--" if tracejado else "-")
+    estilo = {"color": e.cor or cor, "linestyle": e.tracejado or tracejado_padrao,
               "label": _seguro(e.nome if e.nome is not None else nome), "antialiased": suavizar}
     if e.espessura_pt is not None:
         estilo["linewidth"] = e.espessura_pt
@@ -949,7 +995,16 @@ def _fator_do_tempo(janela: tuple[float, float], prefixo: int | None) -> tuple[f
     return (1000.0, "ms") if janela[1] - janela[0] < LIMIAR_DO_TEMPO_EM_MS else (1.0, "s")
 
 
+def _aplicar_a_paleta(plano: _Plano, figura: Figura) -> None:
+    """A cor de cada traço do painel pela paleta da figura (na ordem em que aparecem; ``{}`` sem paleta)."""
+    tracos = [s.traco for f in plano.faixas for s in f.series] + [s.traco for s in plano.espectros + plano.direita]
+    tracos = list(dict.fromkeys(tracos))
+    paleta = figura.estilo.paleta
+    plano.paleta = {t: cor_da_paleta(paleta, k, len(tracos)) for k, t in enumerate(tracos)} if paleta else {}
+
+
 def _desenhar_o_tempo(eixos: list, plano: _Plano, figura: Figura, textos: dict, suavizar: bool) -> list[_Curva]:
+    _aplicar_a_paleta(plano, figura)
     janela, painel = plano.janela, plano.painel
     fator_x, unidade_x = _fator_do_tempo(janela, painel.prefixo_x)
     um_y = len(plano.faixas) == 1
@@ -960,7 +1015,8 @@ def _desenhar_o_tempo(eixos: list, plano: _Plano, figura: Figura, textos: dict, 
         ordem = _ordem_dos_marcadores(painel, [s.traco for s in faixa.series])
         linhas = []
         for s in faixa.series:
-            linha = _plotar(eixo, painel, s.traco, s.cor, s.nome, s.tracejado, suavizar, ordem[s.traco])
+            linha = _plotar(eixo, painel, s.traco, s.cor, s.nome, s.tracejado, suavizar, ordem[s.traco],
+                         plano.paleta.get(s.traco))
             linhas.append(linha)
             curvas.append(_Curva(linha, eixo, s.amostras, s.piramide, s.t0 + s.inicio / s.taxa_hz, 1.0 / s.taxa_hz,
                                  fator_x, fator_y, s.escala, s.deslocamento))
@@ -968,7 +1024,7 @@ def _desenhar_o_tempo(eixos: list, plano: _Plano, figura: Figura, textos: dict, 
         nome = _nome_da_grandeza(faixa.unidade, faixa.grandeza, figura.idioma, textos)
         unidade = f"{prefixo}{faixa.unidade}" if faixa.unidade else ""
         eixo.set_ylabel(_rotulo(nome, painel.nome_y if um_y else None, unidade))
-        _numeros(eixo, figura.separador_decimal)
+        _numeros(eixo, figura.separador_decimal, painel.numeros_y)
         if not painel.legenda.startswith("fora"):
             _legenda(eixo, painel, linhas)
         todas += linhas
@@ -997,7 +1053,8 @@ def _inset_do_tempo(eixo, faixa: _Faixa, plano: _Plano, figura: Figura, suavizar
     ordem = _ordem_dos_marcadores(painel, [s.traco for s in faixa.series])
     curvas = []
     for s in faixa.series:
-        linha = _plotar(dentro, painel, s.traco, s.cor, s.nome, s.tracejado, suavizar, ordem[s.traco])
+        linha = _plotar(dentro, painel, s.traco, s.cor, s.nome, s.tracejado, suavizar, ordem[s.traco],
+                         plano.paleta.get(s.traco))
         curvas.append(_Curva(linha, dentro, s.amostras, s.piramide, s.t0 + s.inicio / s.taxa_hz, 1.0 / s.taxa_hz,
                              fator_x, fator_y, s.escala, s.deslocamento))
     y0, y1 = inset.limites_y or _limites_do_tempo(faixa.series, inset.limites_x)
@@ -1128,6 +1185,7 @@ def _anotar(eixo, a: Anotacao, fator_x: float, fator_y: float, figura: Figura, *
 
 
 def _desenhar_o_espectro(eixo, plano: _Plano, figura: Figura, textos: dict, suavizar: bool) -> list[_Curva]:
+    _aplicar_a_paleta(plano, figura)
     painel = plano.painel
     fator_x, prefixo_x = _prefixo("Hz", max(abs(plano.janela[0]), abs(plano.janela[1])), painel.prefixo_x)
     ordem = _ordem_dos_marcadores(painel, [s.traco for s in plano.espectros + plano.direita])
@@ -1135,7 +1193,8 @@ def _desenhar_o_espectro(eixo, plano: _Plano, figura: Figura, textos: dict, suav
     curvas, linhas = [], []
     for alvo, series in ((eixo, plano.espectros), (direito, plano.direita)):
         for s in series:
-            linha = _plotar(alvo, painel, s.traco, s.cor, s.nome, s.tracejado, suavizar, ordem[s.traco])
+            linha = _plotar(alvo, painel, s.traco, s.cor, s.nome, s.tracejado, suavizar, ordem[s.traco],
+                         plano.paleta.get(s.traco))
             linhas.append(linha)
             d = s.desenho
             curvas.append(_Curva(linha, alvo, d.niveis, d.piramide, d.f0, d.df, fator_x,
@@ -1144,10 +1203,13 @@ def _desenhar_o_espectro(eixo, plano: _Plano, figura: Figura, textos: dict, suav
         eixo.set_xscale("log")
     eixo.set_xlim(plano.janela[0] * fator_x, plano.janela[1] * fator_x)
     eixo.set_ylim(*plano.limites_y)
-    _numeros(eixo, figura.separador_decimal)
+    _numeros(eixo, figura.separador_decimal, painel.numeros_y)
     if plano.log:
         eixo.xaxis.set_major_formatter(_numeros_do_log(figura.separador_decimal))
         eixo.xaxis.set_minor_formatter(NullFormatter())
+    if painel.escala_y == "log":
+        _escala_y_log(eixo, figura.separador_decimal)
+    _eixo_de_cima(eixo, painel, fator_x, figura)
     eixo.set_xlabel(_rotulo(textos["frequencia"], painel.nome_x, f"{prefixo_x}Hz"))
     eixo.set_ylabel(_rotulo(textos["nivel"], painel.nome_y, plano.rotulo_y))
     if direito is not None:
@@ -1170,7 +1232,8 @@ def _inset_do_espectro(eixo, plano: _Plano, figura: Figura, suavizar: bool, fato
     ordem = _ordem_dos_marcadores(painel, [s.traco for s in plano.espectros])
     curvas = []
     for s in plano.espectros:
-        linha = _plotar(dentro, painel, s.traco, s.cor, s.nome, s.tracejado, suavizar, ordem[s.traco])
+        linha = _plotar(dentro, painel, s.traco, s.cor, s.nome, s.tracejado, suavizar, ordem[s.traco],
+                         plano.paleta.get(s.traco))
         d = s.desenho
         curvas.append(_Curva(linha, dentro, d.niveis, d.piramide, d.f0, d.df, fator_x,
                              desenho_log=d if plano.log else None))
