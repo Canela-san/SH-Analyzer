@@ -26,7 +26,7 @@ from supraharmonicos.api import cabecalho_em_dict, descrever_cabecalho
 
 from ...componentes.basicos import Botao
 from ...componentes.caderno import ListaDoCaderno
-from ...componentes.numeros import formatar_campo
+from ...componentes.numeros import formatar_campo, formatar_data_hora
 from ...componentes.painel import EstadoVazio
 from ...componentes.toast import Toast
 from ...dados import caderno
@@ -154,9 +154,14 @@ class InspetorDaFonte(QScrollArea):
             copiar.addWidget(self.copiar_json)
             copiar.addStretch(1)
             coluna.addLayout(copiar)
-            for titulo, linhas in descrever_cabecalho(fonte.fonte.captura, formatar_campo):
+            cabecalho = fonte.fonte.captura.cabecalho
+            for titulo, linhas in descrever_cabecalho(fonte.fonte.captura, formatar_campo, formatar_data_hora):
                 if linhas:
-                    coluna.addWidget(self._secao(titulo, linhas))
+                    secao = self._secao(titulo, linhas)
+                    if titulo == "Captura" and cabecalho is not None:      # a hora é a local; o UTC fica na dica
+                        secao.findChild(QLabel, "campos_do_cabecalho").setToolTip(
+                            self.tr("Início em UTC: {}").format(cabecalho.timestamp_iso_utc))
+                    coluna.addWidget(secao)
             self._atualizar_estado()
         coluna.addStretch(1)
         self.setWidget(conteudo)
@@ -164,7 +169,7 @@ class InspetorDaFonte(QScrollArea):
     def texto_do_cabecalho(self) -> str:
         """O cabeçalho em texto, seção a seção, como aparece aqui ("Captura", "  Arquivo: c.bin", ...)."""
         linhas = []
-        for titulo, campos in descrever_cabecalho(self.fonte.fonte.captura, formatar_campo):
+        for titulo, campos in descrever_cabecalho(self.fonte.fonte.captura, formatar_campo, formatar_data_hora):
             if campos:
                 linhas.append(titulo)
                 linhas += [f"  {nome}: {valor}" for nome, valor in campos]

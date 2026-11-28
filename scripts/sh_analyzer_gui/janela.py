@@ -35,9 +35,11 @@ painel também, e o painel recolhido deixa a aba dele na borda da área central,
 
 from __future__ import annotations
 
+import base64
 import logging
 import os
 import time
+from dataclasses import asdict
 from functools import partial
 from pathlib import Path
 
@@ -49,6 +51,7 @@ from PySide6.QtGui import (
     QDragEnterEvent,
     QDropEvent,
     QKeySequence,
+    QShortcut,
     QShowEvent,
     QUndoGroup,
     QUndoStack,
@@ -76,6 +79,7 @@ from .areas.analise.medidas import TabelaDeMedidas
 from .areas.aquisicao.barra_de_status import StatusDaPlaca
 from .areas.aquisicao.textos import resumo
 from .areas.configuracoes import DialogoDeConfiguracoes
+from .componentes import disposicoes
 from .componentes.avisos import ListaDeAvisos
 from .componentes.barra_superior import BarraSuperior
 from .componentes.basicos import Botao
@@ -316,6 +320,18 @@ class JanelaPrincipal(QMainWindow):
         self._acao("layout_padrao", self.tr("Voltar ao layout padrão"), icone="disposicao",
                    dica=self.tr("Os painéis abertos, nos tamanhos de partida, todos fixos ao lado (menos o Caderno, "
                                 "que fica por cima)")).triggered.connect(lambda: self.layout_padrao(com_os_modos=True))
+        self._acao("salvar_disposicao", self.tr("Salvar a disposição da janela…"), icone="disposicao",
+                   dica=self.tr("Guarda com um nome os painéis abertos, os tamanhos, os soltos e a grade das vistas")
+                   ).triggered.connect(lambda: self.salvar_disposicao())
+        foco = self._acao("modo_foco", self.tr("Modo foco"), atalho="F11", icone="expandir",
+                          dica=self.tr("Só o gráfico na tela: esconde a barra de cima, os painéis e a barra de status "
+                                       "(F11 ou Esc volta)"))
+        foco.setCheckable(True)
+        foco.triggered.connect(lambda ligar: self.alternar_modo_foco(ligar))
+        self.em_foco = False
+        self._sair_do_foco = QShortcut(QKeySequence(Qt.Key.Key_Escape), self)
+        self._sair_do_foco.setEnabled(False)
+        self._sair_do_foco.activated.connect(lambda: self.alternar_modo_foco(False))
         controle = self.controle
         self._acao("abrir", self.tr("Abrir captura…"), atalho=QKeySequence.StandardKey.Open,
                    icone="pasta").triggered.connect(lambda: self._na_analise(controle.abrir_arquivos()))
@@ -511,6 +527,7 @@ class JanelaPrincipal(QMainWindow):
         inspetor, as de adicionar uma etapa à cadeia dele."""
         acoes = [a for nome, a in self.acoes.items()
                  if nome not in self._acoes_da_analise or self.area_atual == AREA_ANALISE]
+        acoes += self._acoes_das_disposicoes()
         if self.area_atual != AREA_ANALISE:
             return acoes
         vista = self.vistas.currentWidget()
@@ -622,6 +639,11 @@ class JanelaPrincipal(QMainWindow):
             menu.addAction(self.acoes[f"disposicao_{d}"])
         menu.addSeparator()
         menu.addAction(self.acoes["ligar_eixos"])
+        menu.addSeparator()
+        self.menu_das_disposicoes = menu.addMenu(self.tr("Disposições da janela"))
+        self.menu_das_disposicoes.setObjectName("menu_das_disposicoes")
+        self.menu_das_disposicoes.aboutToShow.connect(self._montar_menu_das_disposicoes)
+        menu.addAction(self.acoes["modo_foco"])
         self.botao_disposicao.setMenu(menu)
         botoes_do_canto.addWidget(self.botao_disposicao)
         self.botao_analises = QToolButton()
@@ -954,6 +976,110 @@ class JanelaPrincipal(QMainWindow):
             self.estudio.resizeDocks([d for d, _ in lados], [m for _, m in lados], Qt.Orientation.Horizontal)
         if self.dock_inferior in fixos:
             self.estudio.resizeDocks([self.dock_inferior], [ALTURA_DO_PAINEL_INFERIOR], Qt.Orientation.Vertical)
+
+    # ------------------------------------------------------------------ as disposições e o modo foco
+
+    def disposicao_atual(self, nome: str) -> disposicoes.Disposicao:
+        """A janela de agora com um nome: os painéis (abertos, tamanhos, alfinetes) e a grade das vistas."""
+        estado = base64.b64encode(bytes(self.estado())).decode("ascii")
+        paineis = {n: {**asdict(p.estado()), "aberto": not p.dock.isHidden()} for n, p in self.paineis.items()}
+        if self.em_foco:                       # o modo foco esconde tudo: guarda o de antes dele
+            for n, aberto in self._antes_do_foco[0].items():
+                paineis[n]["aberto"] = aberto
+        return disposicoes.Disposicao(nome, estado, paineis, self.vistas.disposicao)
+
+    def aplicar_disposicao(self, disposicao: disposicoes.Disposicao) -> None:
+        """Os alfinetes primeiro (o solto sai do layout), depois os docks fixos e os abertos, e a grade das vistas."""
+        if self.em_foco:
+            self.alternar_modo_foco(False)
+        for nome, dados in disposicao.paineis.items():
+            if nome in self.paineis:
+                painel = self.paineis[nome]
+                painel.aplicar(EstadoDoPainel.de_dict(dados, painel.padrao))
+        if disposicao.estado:
+            try:
+                self.restaurar_estado(QByteArray(base64.b64decode(disposicao.estado, validate=True)))
+            except ValueError:
+                pass                           # o layout é conforto: estragado, ficam os alfinetes
+        for nome, dados in disposicao.paineis.items():
+            if nome in self.paineis and isinstance(dados.get("aberto"), bool):
+                self.paineis[nome].dock.setVisible(dados["aberto"])
+        if disposicao.vistas in DISPOSICOES and self.projeto is not None:
+            self.area.definir_disposicao(disposicao.vistas)
+            self.acoes[f"disposicao_{disposicao.vistas}"].setChecked(True)
+        Toast.mostrar(self, self.tr("Disposição: {}").format(disposicao.nome))
+
+    def salvar_disposicao(self, nome: str | None = None) -> disposicoes.Disposicao | None:
+        """Guarda a janela de agora com ``nome`` (pergunta, se ``None``; o mesmo nome troca a guardada)."""
+        if nome is None:
+            nome = self.controle.dialogos.pedir_texto(
+                self.tr("Salvar a disposição da janela"),
+                self.tr("O nome (o mesmo nome troca a guardada): por exemplo, Medição, Análise ou Apresentação"))
+        if not nome:
+            return None
+        disposicao = self.disposicao_atual(nome)
+        disposicoes.guardar(disposicao)
+        Toast.mostrar(self, self.tr("Disposição guardada: {}").format(nome), "sucesso")
+        return disposicao
+
+    def _montar_menu_das_disposicoes(self) -> None:
+        menu = self.menu_das_disposicoes
+        menu.clear()
+        guardadas = disposicoes.ler()
+        for d in guardadas:
+            menu.addAction(d.nome).triggered.connect(lambda _=False, d=d: self.aplicar_disposicao(d))
+        if guardadas:
+            menu.addSeparator()
+        menu.addAction(self.acoes["salvar_disposicao"])
+        menu.addAction(self.acoes["layout_padrao"])
+        if guardadas:
+            apagar = menu.addMenu(self.tr("Apagar uma disposição"))
+            for d in guardadas:
+                apagar.addAction(d.nome).triggered.connect(lambda _=False, n=d.nome: disposicoes.apagar(n))
+
+    def _acoes_das_disposicoes(self) -> list[QAction]:
+        """As guardadas, para a paleta ("Disposição: Medição"): ações novas a cada abertura dela."""
+        for antiga in getattr(self, "_acoes_da_paleta_de_disposicoes", []):
+            antiga.deleteLater()
+        acoes = []
+        for d in disposicoes.ler():
+            a = QAction(self.tr("Disposição da janela: {}").format(d.nome), self)
+            a.setToolTip(self.tr("Os painéis, os alfinetes e a grade das vistas guardados com esse nome"))
+            a.triggered.connect(lambda _=False, d=d: self.aplicar_disposicao(d))
+            acoes.append(a)
+        self._acoes_da_paleta_de_disposicoes = acoes
+        return acoes
+
+    def alternar_modo_foco(self, ligar: bool | None = None) -> None:
+        """O modo foco (F11): esconde a barra de cima, os painéis (e os trilhos deles) e a barra de status, em tela
+        cheia; F11 ou Esc volta tudo como estava. O atalho de cada painel ainda o abre por cima do foco."""
+        ligar = not self.em_foco if ligar is None else ligar
+        if ligar == self.em_foco:
+            self.acoes["modo_foco"].setChecked(ligar)
+            return
+        if ligar:
+            self._antes_do_foco = ({n: not p.dock.isHidden() for n, p in self.paineis.items()}, self.windowState())
+            for painel in self.paineis.values():
+                painel.dock.hide()
+            for trilho in self.trilhos.values():
+                trilho.hide()
+            self.barra.hide()
+            self.statusBar().hide()
+            self.setWindowState(self.windowState() | Qt.WindowState.WindowFullScreen)
+            Toast.mostrar(self, self.tr("Modo foco: F11 ou Esc volta"))
+        else:
+            abertos, estado = self._antes_do_foco
+            self.barra.show()
+            self.statusBar().show()
+            for nome, painel in self.paineis.items():
+                painel.dock.setVisible(abertos.get(nome, True))
+            for lado, dock in (("esquerda", self.dock_projeto), ("direita", self.dock_inspetor),
+                               ("baixo", self.dock_inferior)):
+                self.trilhos[lado].setVisible(dock.isHidden())
+            self.setWindowState(estado)
+        self.em_foco = ligar
+        self.acoes["modo_foco"].setChecked(ligar)
+        self._sair_do_foco.setEnabled(ligar)
 
     # ------------------------------------------------------------------ as áreas
 

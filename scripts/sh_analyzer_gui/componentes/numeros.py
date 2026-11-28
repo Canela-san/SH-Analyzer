@@ -16,6 +16,7 @@ Sem Qt: roda e se testa sem interface.
 
 from __future__ import annotations
 
+import datetime
 import math
 import re
 
@@ -52,11 +53,16 @@ ponto decimal."""
 
 def formatar_campo(valor: float, especificacao: str) -> str:
     """Um número com a especificação do ``format`` (``".3f"``, ``"g"``, ``"d"``) no jeito da tela: o separador
-    decimal das configurações e, nos inteiros de 5 algarismos ou mais, o espaço fino entre os milhares ("2 097 152").
+    decimal das configurações e, nos números de 5 algarismos ou mais (os inteiros e os de casas fixas), o espaço fino
+    entre os milhares ("2 097 152", "399 998,72").
     É o ``numero`` que a interface passa ao ``api.descrever_cabecalho``."""
     if especificacao == "d":
         inteiro = int(valor)
         return f"{inteiro:,d}".replace(",", ESPACO_DO_MILHAR) if abs(inteiro) >= 10_000 else str(inteiro)
+    if especificacao.endswith("f") and abs(valor) >= 10_000:
+        # As casas fixas também agrupam ("399 998,72 Hz", ao lado do "400 000 Hz" de um inteiro).
+        agrupado = format(valor, "," + especificacao).replace(",", "\0")
+        return decimal(agrupado).replace("\0", ESPACO_DO_MILHAR)
     return decimal(format(valor, especificacao))
 
 
@@ -173,3 +179,20 @@ def formatar_duracao(segundos: float, decimal: str | None = None) -> str:
         return f"{minutos} min {resto:02d} s" if resto else f"{minutos} min"
     horas, resto = divmod(inteiros, 3600)
     return f"{horas} h {resto // 60:02d}"
+
+
+def formatar_data_hora(iso: str, fuso: datetime.tzinfo | None = None) -> str:
+    """Um instante em ISO 8601 (o ``timestamp_iso_utc`` do cabeçalho) na data e na hora locais, com o fuso:
+    "28/11/2026 18:10:25 (UTC−03:00)". ``fuso``: o local, se ``None``. Um texto que não é uma data volta como veio
+    (o cabeçalho corrompido já vira um texto explicativo)."""
+    try:
+        instante = datetime.datetime.fromisoformat(iso)
+    except (TypeError, ValueError):
+        return iso
+    if instante.tzinfo is None:
+        instante = instante.replace(tzinfo=datetime.timezone.utc)
+    local = instante.astimezone(fuso)
+    deslocamento = local.utcoffset() or datetime.timedelta(0)
+    minutos = int(deslocamento.total_seconds() // 60)
+    sinal = "+" if minutos >= 0 else "−"
+    return f"{local:%d/%m/%Y %H:%M:%S} (UTC{sinal}{abs(minutos) // 60:02d}:{abs(minutos) % 60:02d})"

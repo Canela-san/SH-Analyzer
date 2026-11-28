@@ -158,7 +158,7 @@ def test_a_unidade_da_mesma_familia_converte_o_ganho_e_o_offset(janela, tracos):
     assert (a.receita.unidade, a.receita.ganho, a.receita.offset) == ("", 1.0, 0.25)
 
 
-def test_outra_familia_so_troca_o_rotulo_e_avisa(janela, tracos):
+def test_outra_familia_so_troca_o_rotulo_e_avisa(janela, tracos, qtbot):
     a, _ = tracos
     janela.selecao.definir([a])
     t = janela.inspetor.do_traco
@@ -167,7 +167,7 @@ def test_outra_familia_so_troca_o_rotulo_e_avisa(janela, tracos):
     avisos = [w.rotulo.text() for w in janela.findChildren(Toast)]
     assert any("De V para °C não há conversão" in texto for texto in avisos)
     assert t.ganho.text() == "1 °C/V" and t.unidade.toolTip() == "temperatura"
-    assert faixa_do(janela, a) == "temperatura (°C)"
+    qtbot.waitUntil(lambda: faixa_do(janela, a) == "temperatura (°C)", timeout=2000)
     escolher_unidade(t.unidade, "K")                                    # °C para K: converte
     assert (a.receita.unidade, a.receita.ganho, a.receita.offset) == ("K", 1.0, pytest.approx(273.15))
     escolher_unidade(t.unidade, "kgf")                                  # fora do catálogo: vale, sem grandeza

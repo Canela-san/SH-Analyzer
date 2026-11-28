@@ -173,3 +173,56 @@ def test_o_layout_do_projeto_nao_prende_o_painel_solto(janela, qtbot):
     estado_solto = janela.estado()                   # sem o Inspetor: o restoreState o deixa onde está
     inspetor.definir_modo("fixo")
     assert janela.restaurar_estado(estado_solto) and not inspetor.solto
+
+
+# ------------------------------------------------------------------ o modo foco e as disposições
+
+
+def test_o_modo_foco_esconde_tudo_e_volta_como_estava(janela, qtbot):
+    janela.dock_inferior.hide()                         # recolhido antes: volta recolhido
+    assert janela.trilhos["baixo"].isVisible()
+    foco = janela.acoes["modo_foco"]
+    assert foco.shortcut().toString() == "F11"
+    foco.trigger()
+    assert janela.em_foco and foco.isChecked()
+    assert not janela.barra.isVisible() and not janela.statusBar().isVisible()
+    assert not any(p.dock.isVisible() for p in janela.paineis.values())
+    assert not any(t.isVisible() for t in janela.trilhos.values())
+    assert janela.windowState() & Qt.WindowState.WindowFullScreen
+    # O Esc sai (o atalho só vale no foco).
+    qtbot.keyClick(janela.centro, Qt.Key.Key_Escape)
+    assert not janela.em_foco and not foco.isChecked()
+    assert janela.barra.isVisible() and janela.statusBar().isVisible()
+    assert janela.dock_projeto.isVisible() and janela.dock_inspetor.isVisible()
+    assert not janela.dock_inferior.isVisible() and janela.trilhos["baixo"].isVisible()
+    assert not janela.trilhos["esquerda"].isVisible()
+    assert not janela.windowState() & Qt.WindowState.WindowFullScreen
+
+
+def test_as_disposicoes_guardadas_pelo_nome(janela, qtbot):
+    from sh_analyzer_gui.componentes import disposicoes
+
+    janela.controle.dialogos = DialogosFalsos("Medição", None)
+    # "Medição": o Inspetor solto e o painel de baixo recolhido.
+    janela.paineis["inspetor"].definir_modo("recolhe")
+    janela.dock_inferior.hide()
+    medicao = janela.salvar_disposicao()
+    assert medicao is not None and [d.nome for d in disposicoes.ler()] == ["Medição"]
+    assert medicao.paineis["inspetor"]["modo"] == "recolhe" and medicao.paineis["inferior"]["aberto"] is False
+    assert janela.salvar_disposicao() is None                       # cancelado: nada muda
+    # Outra janela de agora; depois, a guardada volta pelo menu.
+    janela.layout_padrao(com_os_modos=True)
+    assert not janela.paineis["inspetor"].solto and janela.dock_inferior.isVisible()
+    menu = janela.menu_das_disposicoes
+    menu.aboutToShow.emit()
+    textos = [a.text() for a in menu.actions()]
+    assert textos[0] == "Medição" and janela.acoes["salvar_disposicao"] in menu.actions()
+    menu.actions()[0].trigger()
+    assert janela.paineis["inspetor"].solto and janela.paineis["inspetor"].modo == "recolhe"
+    assert not janela.dock_inferior.isVisible() and janela.dock_projeto.isVisible()
+    # Na paleta também; o mesmo nome troca a guardada; apagar tira.
+    assert any(a.text() == "Disposição da janela: Medição" for a in janela.acoes_da_paleta())
+    janela.salvar_disposicao("medição")
+    assert [d.nome for d in disposicoes.ler()] == ["medição"]
+    disposicoes.apagar("Medição")
+    assert disposicoes.ler() == []

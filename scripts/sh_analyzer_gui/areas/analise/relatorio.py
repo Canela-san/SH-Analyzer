@@ -12,7 +12,7 @@ import supraharmonicos.api as api
 from PySide6.QtCore import QCoreApplication, QMarginsF, QSizeF, Qt, QUrl
 from PySide6.QtGui import QImage, QPageLayout, QPageSize, QPdfWriter, QTextDocument
 
-from ...componentes.numeros import decimal, formatar_campo, formatar_si, separador_decimal
+from ...componentes.numeros import decimal, formatar_campo, formatar_data_hora, formatar_si, separador_decimal
 from ...componentes.primeiros_passos import e_o_exemplo
 from ...componentes.toast import Toast
 from ...dados import espectros as esp
@@ -50,7 +50,7 @@ def fonte_do_relatorio(fonte) -> rel.FonteDoRelatorio:
         avisos = do_exemplo(avisos)
     elif getattr(captura.hdf5, "importado_de", None):
         avisos = do_importado(avisos)
-    return rel.FonteDoRelatorio(fonte.nome, api.descrever_cabecalho(captura, formatar_campo),
+    return rel.FonteDoRelatorio(fonte.nome, api.descrever_cabecalho(captura, formatar_campo, formatar_data_hora),
                                 INTEGRIDADES.get(fonte.integridade, fonte.integridade),
                                 tuple(para_a_tela(a, separador_decimal()).texto for a in avisos))
 

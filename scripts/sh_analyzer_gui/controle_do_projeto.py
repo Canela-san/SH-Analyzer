@@ -22,7 +22,7 @@ import logging
 from pathlib import Path
 
 from PySide6.QtCore import QByteArray, QObject, QTimer
-from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QMessageBox, QWidget
+from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QInputDialog, QMessageBox, QWidget
 
 from . import preferencias
 from .areas.analise.sem_cabecalho import DialogoSemCabecalho
@@ -98,6 +98,12 @@ class Dialogos:
         if dialogo.exec() != QDialog.DialogCode.Accepted:
             return None
         return dialogo.parametros()
+
+    def pedir_texto(self, titulo: str, rotulo: str, sugestao: str = "") -> str | None:
+        """Um texto curto (um nome); ``None`` se cancelar ou deixar em branco."""
+        self._conferir_tela(f"a pergunta {titulo!r}")
+        texto, ok = QInputDialog.getText(self.pai, titulo, rotulo, text=sugestao)
+        return texto.strip() if ok and texto.strip() else None
 
     def perguntar(self, titulo: str, texto: str, opcoes: dict[str, str], padrao: str) -> str | None:
         """``opcoes``: a chave da resposta -> o texto do botão. A tecla Esc devolve ``None``."""

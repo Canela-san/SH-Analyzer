@@ -568,12 +568,13 @@ _NOMES_DOS_TIPOS = {"bin": ".bin", "csv": ".csv do adc_tool", "h5": ".h5 do adc_
 
 
 def descrever_cabecalho(captura: Captura, numero: Callable[[float, str], str] = format,
-                        ) -> list[tuple[str, list[tuple[str, str]]]]:
+                        data: Callable[[str], str] | None = None) -> list[tuple[str, list[tuple[str, str]]]]:
     """O cabeçalho em seções de ``(rótulo, valor)`` para mostrar (o inspetor da interface): a captura, os canais, a
     integridade, a BeagleBone e a PRU. Só o que o cabeçalho traz: um campo de uma versão anterior fica de fora, em
     vez de aparecer como "?". Sem o cabeçalho, o que se sabe: o arquivo, a taxa e os canais informados ao abrir; num
     ``.h5``, também de onde ele veio. ``numero(valor, especificacao)`` escreve cada número (``".3f"``, ``"g"``,
-    ``"d"``): o padrão é o ``format`` do Python; a interface passa o dela (o separador decimal, o de milhar)."""
+    ``"d"``): o padrão é o ``format`` do Python; a interface passa o dela (o separador decimal, o de milhar).
+    ``data(iso)`` escreve o início da captura (o padrão é o ISO 8601 em UTC; a interface passa a hora local)."""
     cab = captura.cabecalho
     captura_secao = [("Arquivo", captura.caminho.name),
                      ("Tamanho", f"{numero(captura.caminho.stat().st_size / 1e6, '.1f')} MB")]
@@ -604,7 +605,7 @@ def descrever_cabecalho(captura: Captura, numero: Callable[[float, str], str] = 
     captura_secao += [
         ("Cabeçalho", f"v{cab.versao_cabecalho}{origem}"
                       + ("" if cab.crc32_valido else " (CRC do cabeçalho NÃO confere)")),
-        ("Início (relógio da placa)", cab.timestamp_iso_utc),
+        ("Início (relógio da placa)", cab.timestamp_iso_utc if data is None else data(cab.timestamp_iso_utc)),
         ("Duração", None if duracao is None else f"{numero(duracao, '.3f')} s"),
         ("Taxa total", f"{numero(int(cab.frequencia_hz), 'd')} Hz"),
         ("Taxa medida", None if cab.taxa_medida_hz is None else f"{numero(cab.taxa_medida_hz, '.2f')} Hz"),

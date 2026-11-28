@@ -44,3 +44,7 @@ class DialogosFalsos:
         r = self._proxima(titulo)
         assert r is None or r in opcoes, f"{r!r} não é uma das opções de {titulo!r}: {list(opcoes)}"
         return r
+
+    def pedir_texto(self, titulo, rotulo, sugestao=""):
+        """A resposta é o texto (ou ``None`` para cancelar)."""
+        return self._proxima(titulo)

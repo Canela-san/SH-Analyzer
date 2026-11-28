@@ -66,7 +66,9 @@ def test_formatar_duracao(segundos, texto):
     (2097152, "d", "2 097 152", "2 097 152"),     # o espaço fino nos milhares, nos dois
     (8192, "d", "8192", "8192"),                                     # menos de 5 algarismos: junto
     (5.2431, ".3f", "5,243", "5.243"),
-    (399998.72, ".2f", "399998,72", "399998.72"),
+    (399998.72, ".2f", "399\u202f998,72", "399\u202f998.72"),          # as casas fixas também agrupam
+    (-12345.5, ".1f", "-12\u202f345,5", "-12\u202f345.5"),
+    (9999.5, ".1f", "9999,5", "9999.5"),
     (19.357, "g", "19,357", "19.357"),
 ])
 def test_formatar_campo(valor, especificacao, virgula, ponto):
@@ -80,3 +82,15 @@ def test_formatar_campo(valor, especificacao, virgula, ponto):
         assert numeros.formatar_campo(valor, especificacao) == ponto
     finally:
         numeros.definir_separador_decimal(antes)
+
+
+def test_formatar_data_hora_na_hora_local_com_o_fuso():
+    import datetime
+
+    from sh_analyzer_gui.componentes.numeros import formatar_data_hora
+
+    brasilia = datetime.timezone(datetime.timedelta(hours=-3))
+    assert formatar_data_hora("2026-11-28T21:10:25+00:00", brasilia) == "28/11/2026 18:10:25 (UTC−03:00)"
+    india = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
+    assert formatar_data_hora("2026-11-28T21:10:25", india) == "29/11/2026 02:40:25 (UTC+05:30)"   # sem fuso: UTC
+    assert formatar_data_hora("data inválida (cabeçalho corrompido)") == "data inválida (cabeçalho corrompido)"
