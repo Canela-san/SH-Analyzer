@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
 from ... import preferencias
 from ...componentes.basicos import Botao, Segmentado
 from ...dados import figura as fig
+from ...dados.desenho_da_figura import latex_instalado
 from ...dados.figura import Estilo, Figura, FiguraInvalida, ModeloDeEstilo
 from ...tema.icones import IconeDoTema
 from .secoes import Tentar, campo_decimal, secao
@@ -121,6 +122,21 @@ class SecaoDoEstilo(QWidget):
         self.menores.setObjectName("marcas_menores")
         self.menores.setToolTip(self.tr("As marcas sem número entre as com número, nos dois eixos"))
         self.menores.toggled.connect(lambda v: self._mudar(marcas_menores=v, texto=self.tr("Mudar as marcas")))
+        self.latex = QCheckBox(self.tr("LaTeX de verdade no texto"))
+        self.latex.setObjectName("latex_da_figura")
+        self.latex.setToolTip(self.tr("O texto inteiro composto pelo LaTeX instalado (o usetex), com os comandos dele "
+                                      "e a letra do documento (Times ou Helvetica). É mais lento; sem o LaTeX, a "
+                                      "figura sai pelo mathtext, e a conferência avisa"))
+        self.latex.toggled.connect(lambda v: self._mudar(latex=v, texto=self.tr("Mudar o LaTeX do texto")))
+        self.sem_latex = QLabel()
+        self.sem_latex.setObjectName("sem_latex")
+        self.sem_latex.setProperty("papel", "secundario")
+        self.sem_latex.setWordWrap(True)
+        self.sem_latex.hide()
+        texto_do_latex = QVBoxLayout()
+        texto_do_latex.setSpacing(2)
+        texto_do_latex.addWidget(self.latex)
+        texto_do_latex.addWidget(self.sem_latex)
         marcas = QVBoxLayout()
         marcas.setSpacing(4)
         marcas.addWidget(self.marcas)
@@ -135,7 +151,7 @@ class SecaoDoEstilo(QWidget):
         self.paleta.activated.connect(lambda _i: self._mudar(paleta=self.paleta.currentData(),
                                                              texto=self.tr("Trocar a paleta dos traços")))
         linhas += [(self.tr("Paleta"), self.paleta), (self.tr("Espessuras"), espessuras),
-                   (self.tr("Marcas"), marcas), (self.tr("Moldura"), moldura)]
+                   (self.tr("Marcas"), marcas), (self.tr("Moldura"), moldura), (self.tr("Texto"), texto_do_latex)]
         for caixa in (self.modelo, self.familia, self.paleta):                     # os nomes longos não alargam o painel
             caixa.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
             caixa.setMinimumContentsLength(8)
@@ -162,6 +178,11 @@ class SecaoDoEstilo(QWidget):
             self.moldura.setChecked(e.moldura)
             self.grade.setChecked(e.grade)
             self.menores.setChecked(e.marcas_menores)
+            self.latex.setChecked(e.latex)
+            falta = latex_instalado() if e.latex else None
+            self.sem_latex.setText(self.tr("O LaTeX não está instalado (falta: {}): a figura sai pelo mathtext.")
+                                   .format(falta) if falta else "")
+            self.sem_latex.setVisible(bool(falta))
             self.paleta.setCurrentIndex(max(0, self.paleta.findData(e.paleta)))
             self._mostrar_os_modelos()
         finally:

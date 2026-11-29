@@ -328,6 +328,9 @@ def empacotar(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFi
     fim). O progresso: o desenho até 0,8, os arquivos depois."""
     conferir(figura, opcoes)
     destino = Path(destino)
+    if figura.estilo.latex:
+        raise PacoteInvalido("o pacote reproduzível ainda não refaz o texto composto pelo LaTeX de verdade: desligue-o "
+                             "no estilo da figura para empacotar")
     pagina = desenhar_para_exportar(figura, vistas, dados, opcoes, progresso=parte_do_progresso(progresso, 0.0, 0.8),
                                     cancelado=cancelado)
     formato = opcoes.dados_do_formato

@@ -155,6 +155,7 @@ class Estilo:
     grade: bool = False                 # as linhas da grade nas marcas principais
     paleta: str = ""                    # PALETAS: as cores dos traços da figura inteira ("": as da vista)
     marcas_menores: bool = False        # as marcas menores, entre as com número
+    latex: bool = False                 # o texto composto pelo LaTeX instalado (o usetex), e não pelo mathtext
 
     def __post_init__(self):
         if self.paleta not in PALETAS:
@@ -165,7 +166,7 @@ class Estilo:
             object.__setattr__(self, nome, _no_intervalo(getattr(self, nome), TAMANHO_PT, f"o tamanho {nome}"))
         for nome in ("linha_pt", "eixo_pt"):
             object.__setattr__(self, nome, _no_intervalo(getattr(self, nome), ESPESSURA_PT, f"a espessura {nome}"))
-        for nome in ("marcas_para_dentro", "moldura", "grade", "marcas_menores"):
+        for nome in ("marcas_para_dentro", "moldura", "grade", "marcas_menores", "latex"):
             _booleano(getattr(self, nome), f"o estilo: {nome}")
 
 

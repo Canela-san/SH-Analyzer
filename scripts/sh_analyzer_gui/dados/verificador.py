@@ -12,6 +12,7 @@ artistas do Matplotlib, com o lugar de cada um) e acusa o que a revista recusa o
   :data:`DIFERENCA_MINIMA` no CIELAB.
 * **Um texto por cima de outro** (as caixas desenhadas se cruzam).
 * **Um eixo sem a unidade** (nem o nome), fora as grandezas sem dimensão (a ordem harmônica, a contagem).
+* **O LaTeX de verdade pedido e não usado** (não instalado, ou um texto que ele recusou): a figura saiu pelo mathtext.
 
 Cada :class:`Aviso` diz se tem conserto: ``"figura"`` (:func:`corrigir` devolve a figura consertada), ``"exportacao"``
 (a área sobe o dpi da exportação) ou ``""`` (só mostra onde está).
@@ -40,7 +41,7 @@ PERFIS_IMPRESSOS = {"ieee", "elsevier", "fapesp"}
 """Os perfis que vão ao papel, talvez em preto e branco: só neles o cinza conta."""
 DIFERENCA_MINIMA = 12.0
 """A distância no CIELAB (ΔE*ab) abaixo da qual duas linhas finas se confundem."""
-TIPOS = ("letra", "linha", "raster", "cores", "sobreposicao", "unidade")
+TIPOS = ("letra", "linha", "raster", "cores", "sobreposicao", "unidade", "latex")
 
 _COM_UNIDADE = re.compile(r"\(.+\)\s*$|\[.+\]\s*$|/\s*\S+\s*$|\$.*\\mathrm.*\$")
 _SEM_DIMENSAO = ("ordem", "harmônic", "harmonic", "order", "índice", "indice", "index", "amostra", "sample",
@@ -82,6 +83,9 @@ def verificar(pagina: PaginaDesenhada, figura: Figura, saidas: Sequence[OpcoesDe
         avisos += _cores(pagina, figura, perfil, do_eixo, rotulos)
         avisos += _sobreposicoes(textos, renderizador, rotulos)
         avisos += _unidades(pagina, figura, rotulos)
+    if pagina.aviso_do_latex:
+        avisos.append(Aviso("latex", f"LaTeX de verdade: {pagina.aviso_do_latex}. O Corrigir volta ao mathtext",
+                            conserto="figura"))
     return avisos
 
 
@@ -387,6 +391,8 @@ def corrigir(figura: Figura, aviso: Aviso) -> Figura | None:
             (i, replace(e, cor=None, tracejado=None if tracejado else e.tracejado)) if i in tracos else (i, e)
             for i, e in p.tracos)) if p.id == aviso.painel else p for p in figura.paineis)
         return figura.com(estilo=replace(estilo, paleta=paleta), paineis=paineis)
+    if aviso.tipo == "latex":
+        return figura.com(estilo=replace(estilo, latex=False))
     return None
 
 

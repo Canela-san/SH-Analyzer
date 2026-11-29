@@ -35,6 +35,11 @@ espaçados na linha (:data:`MARCADORES_POR_EIXO` por eixo, defasados entre os tr
 **Os textos do usuário** (os nomes, os rótulos) aceitam a matemática do mathtext (``$\Delta t$``); um que o mathtext
 não entende sai como foi escrito, sem derrubar o desenho (:func:`erro_no_texto` diz por quê).
 
+**O LaTeX de verdade** (``Estilo.latex``, o ``usetex`` do Matplotlib): o texto inteiro composto pelo LaTeX instalado
+(o ``latex`` e o ``dvipng``), com os comandos dele (``\textbf``, o ``\text`` da AMS...). Fora da matemática, o ``%``, o ``&``, o ``#``
+e o ``^`` valem como letras (:func:`para_o_latex`). Sem o LaTeX, ou com um texto que ele recusa, a figura sai pelo
+mathtext, e :attr:`PaginaDesenhada.aviso_do_latex` diz por quê (a conferência o mostra).
+
 **As anotações e o inset** (F5.8): as anotações da vista (``dados/anotacoes.py``: o texto, a seta, a região e a cota)
 vão sobre os traços, na faixa delas, nas unidades do eixo; uma fora dos limites não aparece. O inset é um eixo dentro
 do painel (num canto, ``Painel.inset``) com os mesmos traços da faixa dele no trecho ampliado: as curvas dele são
@@ -63,6 +68,7 @@ from matplotlib import cbook, font_manager, rc_context
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.colors import to_rgba
 from matplotlib.figure import Figure as FiguraDoMatplotlib
+from matplotlib.text import Text
 from matplotlib.ticker import FuncFormatter, MaxNLocator, NullFormatter, ScalarFormatter
 from matplotlib.transforms import Bbox, ScaledTranslation
 from supraharmonicos.api import Cancelado
@@ -289,11 +295,52 @@ def registrar_as_fontes() -> None:
             _registradas = True
 
 
-def parametros_do_estilo(estilo: Estilo) -> dict:
+FAMILIAS_DO_LATEX = {"STIX": ("serif", "Times"), "DejaVu Sans": ("sans-serif", "Helvetica"),
+                     "Inter": ("sans-serif", "Helvetica"), "IBM Plex Sans": ("sans-serif", "Helvetica")}
+"""A família do estilo -> a do LaTeX (as que o Matplotlib conhece no ``usetex``: o Times e a Helvetica do PSNFSS)."""
+_UNICODE_NO_LATEX = {"00B5": r"\textmu", "03BC": r"\ensuremath{\mu}", "03A9": r"\ensuremath{\Omega}",
+                     "2126": r"\ensuremath{\Omega}", "0394": r"\ensuremath{\Delta}", "03C6": r"\ensuremath{\varphi}",
+                     "03B8": r"\ensuremath{\theta}", "00B1": r"\ensuremath{\pm}", "00D7": r"\ensuremath{\times}",
+                     "2248": r"\ensuremath{\approx}", "2009": r"\,", "202F": r"\,"}
+PREAMBULO_DO_LATEX = r"\usepackage{amsmath}\usepackage{amssymb}" + "".join(
+    rf"\DeclareUnicodeCharacter{{{codigo}}}{{{comando}}}" for codigo, comando in _UNICODE_NO_LATEX.items())
+"""O que o texto das figuras usa além do LaTeX puro: a matemática da AMS e as letras gregas e os sinais que os
+nomes automáticos escrevem em Unicode (o µ dos prefixos, o Ω, o Δ, o espaço fino do milhar)."""
+
+
+@lru_cache(maxsize=1)
+def latex_instalado() -> str | None:
+    """``None`` com o LaTeX do ``usetex`` instalado (o ``latex``, o ``dvipng`` e o cm-super, que o Matplotlib
+    exige), ou o que falta."""
+    import shutil
+    import subprocess
+
+    faltam = [p for p in ("latex", "dvipng", "kpsewhich") if shutil.which(p) is None]
+    if not faltam:
+        try:
+            achado = subprocess.run(["kpsewhich", "type1ec.sty"], capture_output=True, text=True, timeout=10)
+            if not achado.stdout.strip():
+                faltam.append("o cm-super")
+        except (OSError, subprocess.SubprocessError):
+            faltam.append("o kpsewhich")
+    return ", ".join(faltam) if faltam else None
+
+
+def com_o_latex(estilo: Estilo) -> bool:
+    """Se o desenho deste estilo compõe o texto pelo LaTeX (pedido e instalado)."""
+    return estilo.latex and latex_instalado() is None
+
+
+def parametros_do_estilo(estilo: Estilo, *, latex: bool | None = None) -> dict:
     """Os ``rcParams`` do estilo: o desenho e a rasterização rodam dentro deles (o Matplotlib lê parte deles na
-    hora de desenhar, e não na de criar)."""
+    hora de desenhar, e não na de criar). ``latex``: o texto pelo LaTeX (``None``: :func:`com_o_latex`)."""
     familia, matematica = FAMILIAS_DO_MATPLOTLIB[estilo.familia]
     direcao = "in" if estilo.marcas_para_dentro else "out"
+    extra = {}
+    if com_o_latex(estilo) if latex is None else latex:
+        generica, nome = FAMILIAS_DO_LATEX[estilo.familia]
+        extra = {"text.usetex": True, "font.family": generica, f"font.{generica}": [nome],
+                 "text.latex.preamble": PREAMBULO_DO_LATEX}
     return {"font.family": familia, "mathtext.fontset": matematica, "font.size": estilo.texto_pt,
             "axes.labelsize": estilo.texto_pt, "axes.titlesize": estilo.rotulo_do_painel_pt,
             "legend.fontsize": estilo.legenda_pt, "xtick.labelsize": estilo.marcas_pt,
@@ -307,7 +354,7 @@ def parametros_do_estilo(estilo: Estilo) -> dict:
             "lines.linewidth": estilo.linha_pt, "path.simplify": False, "axes.unicode_minus": True,
             "axes.titlelocation": "left", "axes.titlepad": 3.0, "legend.frameon": False,
             "xtick.minor.visible": estilo.marcas_menores, "ytick.minor.visible": estilo.marcas_menores,
-            "figure.facecolor": "white", "axes.facecolor": "white", "savefig.facecolor": "white"}
+            "figure.facecolor": "white", "axes.facecolor": "white", "savefig.facecolor": "white", **extra}
 
 
 @dataclass(frozen=True)
@@ -343,6 +390,7 @@ class PaginaDesenhada:
     grupos: dict[str, list] = field(default_factory=dict)              # os eixos do Matplotlib de cada painel
     celulas: dict[str, tuple[int, int, int, int]] = field(default_factory=dict)   # (linha, coluna, linhas, colunas)
     grade: tuple[int, int] = (1, 1)
+    aviso_do_latex: str = ""            # o LaTeX de verdade pedido e não usado: por quê (a figura saiu pelo mathtext)
 
     def elementos(self) -> list:
         """O mapa da página (``dados/mapa_da_pagina.py``): o que o mouse escolhe, arrasta e edita, depois de
@@ -755,6 +803,41 @@ def desenhar(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFig
              exato: bool = True, todos_os_pontos: bool = False, suavizar: bool = True,
              progresso: Callable[[float], None] | None = None, cancelado: Callable[[], bool] | None = None,
              pixels_inteiros: bool = False) -> PaginaDesenhada:
+    """A página desenhada (:func:`_desenhar`). Com o LaTeX de verdade pedido: sem ele instalado, ou com um texto que
+    ele recusa, a página sai pelo mathtext, com o aviso (:attr:`PaginaDesenhada.aviso_do_latex`)."""
+    opcoes = dict(dpi=dpi, exato=exato, todos_os_pontos=todos_os_pontos, suavizar=suavizar, progresso=progresso,
+                  cancelado=cancelado, pixels_inteiros=pixels_inteiros)
+    if not figura.estilo.latex:
+        return _desenhar(figura, vistas, dados, latex=False, **opcoes)
+    falta = latex_instalado()
+    if falta is None:
+        try:
+            pagina = _desenhar(figura, vistas, dados, latex=True, **opcoes)
+            with no_estilo(pagina.rc):
+                pagina.mpl.canvas.draw()          # o dvipng de cada texto (a prévia e o PNG rasterizam)
+            return pagina
+        except Cancelado:
+            raise
+        except Exception as erro:  # noqa: BLE001 - o LaTeX recusa de muitos jeitos (RuntimeError, OSError...)
+            aviso = f"o LaTeX recusou um texto da figura ({_primeira_linha(erro)}); ela saiu pelo mathtext"
+    else:
+        aviso = f"o LaTeX não está instalado (falta: {falta}); a figura saiu pelo mathtext"
+    pagina = _desenhar(figura, vistas, dados, latex=False, **opcoes)
+    pagina.aviso_do_latex = aviso
+    return pagina
+
+
+def _primeira_linha(erro: Exception) -> str:
+    """A linha do erro do LaTeX que diz o que houve (a que começa com ``!``), ou a primeira."""
+    linhas = [linha.strip() for linha in str(erro).splitlines() if linha.strip()]
+    marcada = next((linha for linha in linhas if linha.startswith("!")), None)
+    return (marcada or (linhas[0] if linhas else type(erro).__name__))[:160]
+
+
+def _desenhar(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFigura, *, latex: bool,
+              dpi: float, exato: bool, todos_os_pontos: bool, suavizar: bool,
+              progresso: Callable[[float], None] | None, cancelado: Callable[[], bool] | None,
+              pixels_inteiros: bool) -> PaginaDesenhada:
     """A figura no tamanho da página (``figura.largura_mm`` × ``figura.altura_mm``) e em ``dpi`` (o da exportação,
     ou o da tela na prévia). ``suavizar=False`` desliga o antisserrilhado das curvas (o teste de fidelidade).
 
@@ -764,7 +847,7 @@ def desenhar(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFig
     ``pixels_inteiros``: a página com um número inteiro de pixels em ``dpi``, o mais perto do tamanho do modelo (as
     imagens: o Matplotlib truncaria 519,7 px em 519)."""
     registrar_as_fontes()
-    rc = parametros_do_estilo(figura.estilo)
+    rc = parametros_do_estilo(figura.estilo, latex=latex)
     textos = TEXTOS[figura.idioma]
     planos = [_plano(p, vistas, dados) for p in figura.em_ordem()]
     _compartilhar(planos, figura)
@@ -825,6 +908,9 @@ def desenhar(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFig
         if primeiros:
             _textos_livres(primeiros[0], figura)
         _assentar_as_legendas_livres(mpl)
+        if latex:
+            for texto in mpl.findobj(lambda a: isinstance(a, Text)):
+                texto.set_text(para_o_latex(texto.get_text()))
         # A segunda passada: com o leiaute feito, cada curva reduzida nas colunas dos pixels do eixo dela, no dpi
         # de saída.
         mpl.draw_without_rendering()
@@ -1247,8 +1333,33 @@ def erro_no_texto(texto: str) -> str | None:
 
 
 def _seguro(texto: str) -> str:
-    """Um texto do usuário pronto para o Matplotlib: o que o mathtext não entende sai como foi escrito."""
+    """Um texto do usuário pronto para o Matplotlib: o que o mathtext não entende sai como foi escrito (com o LaTeX
+    de verdade, ele vai como está: quem decide é o LaTeX)."""
+    from matplotlib import rcParams
+
+    if rcParams["text.usetex"]:
+        return texto
     return texto.replace("$", r"\$") if erro_no_texto(texto) else texto
+
+
+_ESPECIAIS_DO_LATEX = {"%": r"\%", "&": r"\&", "#": r"\#", "^": r"\^{}"}
+
+
+def para_o_latex(texto: str) -> str:
+    r"""Um texto pronto para o LaTeX: fora da matemática (entre ``$`` não escapados), o ``%``, o ``&``, o ``#`` e o
+    ``^`` viram letras; os comandos (``\textbf{}``) e a matemática ficam. O ``_`` o Matplotlib já trata (o pacote
+    ``underscore``)."""
+    saida, na_matematica, anterior = [], False, ""
+    for c in texto:
+        if c == "$" and anterior != "\\":
+            na_matematica = not na_matematica
+            saida.append(c)
+        elif not na_matematica and c in _ESPECIAIS_DO_LATEX and anterior != "\\":
+            saida.append(_ESPECIAIS_DO_LATEX[c])
+        else:
+            saida.append(c)
+        anterior = c
+    return "".join(saida)
 
 
 def _rotulo(nome_automatico: str, nome_do_painel: str | None, unidade: str) -> str:
