@@ -195,3 +195,48 @@ def test_o_que_ha_de_novo(janela, monkeypatch):  # noqa: F811
     assert not cartao.isVisible()
     janela.acoes["novidades"].trigger()
     assert cartao.isVisible()
+
+
+# ------------------------------------------------------------------ a vista numa janela própria
+
+def test_a_vista_numa_janela_propria_e_de_volta(janela, qtbot):  # noqa: F811
+    from PySide6.QtCore import QPoint, QPointF, Qt
+    from PySide6.QtGui import QMouseEvent
+    from sh_analyzer_gui.areas.analise.janela_da_vista import AvisoDaVistaSolta, JanelaDaVista
+    from sh_analyzer_gui.modelo.comandos import RemoverVista
+
+    a, b = _vistas(janela, "A", "B")
+    area = janela.area
+    area.ativar_vista(a)
+    widget = area.widget_da_vista(a)
+    janela.acoes["vista_em_janela"].trigger()
+    propria = area._janelas[widget]
+    assert isinstance(propria, JanelaDaVista) and propria.isVisible() and widget.window() is propria
+    assert propria.windowTitle().startswith("A") and area.em_janela(a)
+    # A aba fica, e a célula mostra o aviso.
+    assert janela.vistas.indexOf(widget) == 0 and janela.vistas.solta(widget)
+    celula = janela.vistas.celulas[0]
+    assert isinstance(janela.vistas.exibido(widget), AvisoDaVistaSolta)
+    assert celula.widget is widget and janela.vistas.exibido(widget).isVisibleTo(celula)
+    # O nome novo vai para o título; fechar a janela traz a vista de volta à célula.
+    from sh_analyzer_gui.modelo.comandos import RenomearVista
+
+    janela.projeto.pilha.push(RenomearVista(a, "A2"))
+    assert propria.windowTitle().startswith("A2")
+    propria.close()
+    assert not area.em_janela(a) and widget.window() is janela and widget.isVisibleTo(celula)
+    # A aba solta longe da barra também abre a janela; a vista que sai do projeto a fecha.
+    barra = janela.vistas.tabBar()
+    centro = barra.tabRect(1).center()
+    for tipo, ponto in ((QMouseEvent.Type.MouseButtonPress, centro), (QMouseEvent.Type.MouseButtonRelease,
+                                                                        QPoint(centro.x(), barra.height() + 120))):
+        evento = QMouseEvent(tipo, QPointF(ponto), QPointF(barra.mapToGlobal(ponto)), Qt.MouseButton.LeftButton,
+                             Qt.MouseButton.LeftButton if tipo == QMouseEvent.Type.MouseButtonPress
+                             else Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier)
+        janela.vistas.eventFilter(barra, evento)
+    qtbot.waitUntil(lambda: area.em_janela(b), timeout=2000)
+    propria_b = area._janelas[area.widget_da_vista(b)]
+    janela.projeto.pilha.push(RemoverVista(janela.projeto, b))
+    assert not propria_b.isVisible() and janela.vistas.count() == 1
+    janela.projeto.pilha.undo()
+    assert janela.vistas.count() == 2 and not area.em_janela(b)

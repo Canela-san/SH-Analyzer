@@ -14,7 +14,7 @@ from pathlib import Path
 import supraharmonicos.api as api
 from PySide6.QtCore import QCoreApplication, QObject, QSize, Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QDialog, QLabel, QTabBar, QTabWidget, QToolButton, QWidget
+from PySide6.QtWidgets import QDialog, QLabel, QMenu, QTabBar, QTabWidget, QToolButton, QWidget
 from shiboken6 import isValid
 
 from ... import preferencias
@@ -47,6 +47,7 @@ from .alinhar import DialogoDeAlinhar
 from .arvore import ICONE_DO_TIPO_DE_VISTA, PainelDoProjeto
 from .exportar_dados import NOMES_DAS_REGIOES, ColetaDaVista, DialogoDeExportarDados, PedidoDeDados
 from .inspetor import TEXTOS_DA_INTEGRIDADE, Inspetor
+from .janela_da_vista import AvisoDaVistaSolta, JanelaDaVista
 from .ligacao_dos_eixos import LigacaoDosEixos
 from .medidas import TabelaDeMedidas
 from .vista_espectro import VistaDeEspectro
@@ -105,6 +106,11 @@ class AreaDeAnalise(QObject):
         self.abrir_url = QDesktopServices.openUrl            # os testes trocam por um que não abre nada
         aparencia().mudou.connect(self._estado_da_ativa)      # a taxa e a duração, com o separador de agora
         abas.abaMovida.connect(self._aba_movida)
+        abas.abaParaFora.connect(lambda w: self.abrir_em_janela(getattr(w, "vista", None)))
+        self._janelas: dict[QWidget, JanelaDaVista] = {}      # as vistas em janelas próprias
+        barra = abas.tabBar()
+        barra.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        barra.customContextMenuRequested.connect(self._menu_da_aba)
 
     # ------------------------------------------------------------------ o projeto
 
@@ -139,6 +145,7 @@ class AreaDeAnalise(QObject):
     def _refazer_abas(self) -> None:
         while self.abas.count():
             widget = self.abas.widget(0)
+            self._fechar_a_janela_da(widget)
             self.abas.removeTab(0)
             widget.soltar()
             widget.deleteLater()
@@ -423,9 +430,74 @@ class AreaDeAnalise(QObject):
         if atual >= 0 and atual != para:
             self.abas.mover_aba(atual, para)
 
+    # ------------------------------------------------------------------ a vista numa janela própria
+
+    def abrir_em_janela(self, vista: Vista | None) -> JanelaDaVista | None:
+        """A vista numa janela própria (o segundo monitor); a aba fica, com o aviso no lugar do gráfico."""
+        widget = self.widget_da_vista(vista) if vista is not None else None
+        if widget is None:
+            return None
+        if widget in self._janelas:
+            janela = self._janelas[widget]
+            janela.raise_()
+            janela.activateWindow()
+            return janela
+        aviso = AvisoDaVistaSolta(vista.nome)
+        aviso.voltarPedido.connect(lambda: self.trazer_de_volta(vista))
+        self.abas.soltar(widget, aviso)
+        janela = JanelaDaVista(widget, vista.nome, self.janela)
+        janela.fechada.connect(self._janela_fechada)
+        self._janelas[widget] = janela
+        janela.show()
+        return janela
+
+    def trazer_de_volta(self, vista: Vista) -> bool:
+        widget = self.widget_da_vista(vista)
+        janela = self._janelas.get(widget)
+        if janela is None:
+            return False
+        janela.close()                                # o fechar traz de volta (_janela_fechada)
+        return True
+
+    def em_janela(self, vista: Vista) -> bool:
+        return self.widget_da_vista(vista) in self._janelas
+
+    def _janela_fechada(self, widget: QWidget) -> None:
+        janela = self._janelas.pop(widget, None)
+        if janela is None or not isValid(widget):
+            return
+        janela.tirar_o_widget()
+        self.abas.recolher(widget)
+        janela.deleteLater()
+
+    def _fechar_a_janela_da(self, widget: QWidget) -> None:
+        """A vista sai: a janela própria dela fecha sem a trazer (o widget é apagado logo depois)."""
+        janela = self._janelas.pop(widget, None)
+        if janela is not None:
+            janela.tirar_o_widget()
+            janela.fechar_sem_voltar()
+            janela.deleteLater()
+
+    def _menu_da_aba(self, pos) -> None:
+        barra = self.abas.tabBar()
+        i = barra.tabAt(pos)
+        vista = getattr(self.abas.widget(i), "vista", None)
+        if vista is None:
+            return
+        menu = QMenu(barra)
+        if self.em_janela(vista):
+            menu.addAction(self.tr("Trazer de volta para a aba")).triggered.connect(lambda: self.trazer_de_volta(vista))
+        else:
+            menu.addAction(self.tr("Abrir numa janela própria")).triggered.connect(lambda: self.abrir_em_janela(vista))
+        menu.addSeparator()
+        menu.addAction(self.tr("Fechar a vista")).triggered.connect(lambda: self._fechar_aba(self.abas.indexOf(
+            self.widget_da_vista(vista))))
+        menu.popup(barra.mapToGlobal(pos))
+
     def _vista_saiu(self, vista: Vista, _i: int) -> None:
         widget = self.widget_da_vista(vista)
         if widget is not None:
+            self._fechar_a_janela_da(widget)
             self.abas.removeTab(self.abas.indexOf(widget))
             widget.soltar()
             widget.deleteLater()
@@ -434,6 +506,8 @@ class AreaDeAnalise(QObject):
         widget = self.widget_da_vista(vista)
         if widget is not None and "nome" in campos:
             self.abas.setTabText(self.abas.indexOf(widget), vista.nome)
+            if widget in self._janelas:
+                self._janelas[widget].definir_titulo(vista.nome)
             if vista is self.vista_ativa():
                 self._inspetor_da_vista()
 

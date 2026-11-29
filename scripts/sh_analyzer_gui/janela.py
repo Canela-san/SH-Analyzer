@@ -392,6 +392,10 @@ class JanelaPrincipal(QMainWindow):
         self._acao("diminuir_escala", self.tr("Diminuir a interface"), atalho="Ctrl+-",
                    dica=self.tr("A interface menor (até 90 %), ao reabrir")).triggered.connect(
             lambda: self.mudar_a_escala(-1))
+        self._acao("vista_em_janela", self.tr("Abrir a vista numa janela própria"), da_analise=True,
+                   dica=self.tr("A vista à frente numa janela à parte (para o segundo monitor); fechar a janela a "
+                                "traz de volta. Arrastar a aba para fora da barra faz o mesmo.")).triggered.connect(
+            lambda: self.area.abrir_em_janela(self.area.vista_ativa()))
         self._acao("reabrir", self.tr("Reabrir o aplicativo"),
                    dica=self.tr("Fecha (perguntando pelo projeto não salvo) e abre de novo: a escala da interface "
                                 "muda assim")).triggered.connect(self.reabrir)

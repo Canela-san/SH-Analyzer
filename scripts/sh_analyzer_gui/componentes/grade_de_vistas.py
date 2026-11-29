@@ -17,7 +17,7 @@ Sem Qt nenhum além do Widgets, e sem saber o que é uma vista: a Análise liga 
 
 from __future__ import annotations
 
-from PySide6.QtCore import QCoreApplication, QEvent, QObject, Qt, Signal
+from PySide6.QtCore import QCoreApplication, QEvent, QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication,
@@ -36,6 +36,9 @@ from shiboken6 import isValid
 DISPOSICOES = ("uma", "lado_a_lado", "empilhadas", "uma_e_duas", "dois_por_dois")
 CELULAS = {"uma": 1, "lado_a_lado": 2, "empilhadas": 2, "uma_e_duas": 3, "dois_por_dois": 4}
 ESPESSURA_DA_DIVISAO = 4                # px: a alça entre as células, larga o bastante para pegar com o mouse
+
+
+FORA_DA_BARRA = 40          # px acima ou abaixo da barra: a aba solta ali vai para uma janela própria
 
 
 def traduzir(texto: str) -> str:
@@ -82,12 +85,14 @@ class CelulaDaGrade(QFrame):
         if antes is widget:
             return None
         if antes is not None:
-            self._coluna.removeWidget(antes)
-            self.grade._guardar(antes)
+            exibido = self.grade.exibido(antes)
+            self._coluna.removeWidget(exibido)
+            self.grade._guardar(exibido)
         self.widget = widget
         if widget is not None:
-            self._coluna.addWidget(widget, 1)
-            widget.show()
+            exibido = self.grade.exibido(widget)        # a vista numa janela própria: o aviso no lugar dela
+            self._coluna.addWidget(exibido, 1)
+            exibido.show()
         self.vazio.setVisible(widget is None)
         self.atualizar_nome()
         return antes
@@ -122,6 +127,7 @@ class AbasEmGrade(QWidget):
     currentChanged = Signal(int)
     celulasMudaram = Signal()          # a disposição, ou a vista de alguma célula (a ligação dos eixos refaz)
     abaMovida = Signal(object, int, int)   # o widget, de onde, para onde: o arrasto da aba pelo usuário
+    abaParaFora = Signal(object)           # o widget da aba arrastada para fora da barra (uma janela própria)
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -158,6 +164,9 @@ class AbasEmGrade(QWidget):
         self._barra.currentChanged.connect(self._aba_escolhida)
         self._barra.tabMoved.connect(self._aba_moveu)
         self._movendo = False
+        self._soltas: dict[QWidget, QWidget] = {}      # a vista numa janela própria -> o aviso no lugar dela
+        self._apertada: tuple[int, object] | None = None
+        self._barra.installEventFilter(self)
 
     # ------------------------------------------------------------------ o pedaço do QTabWidget
 
@@ -217,11 +226,55 @@ class AbasEmGrade(QWidget):
         if not self._movendo:
             self.abaMovida.emit(self._widgets[para], de, para)
 
+    # ------------------------------------------------------------------ a vista numa janela própria
+
+    def exibido(self, widget: QWidget) -> QWidget:
+        """O que a célula mostra no lugar de ``widget``: ele mesmo, ou o aviso, com ele numa janela própria."""
+        return self._soltas.get(widget, widget)
+
+    def solta(self, widget: QWidget) -> bool:
+        return widget in self._soltas
+
+    def soltar(self, widget: QWidget, aviso: QWidget) -> None:
+        """``widget`` vai para uma janela própria (quem chama o leva): a aba fica, e a célula mostra ``aviso``."""
+        if widget in self._soltas or self.indexOf(widget) < 0:
+            return
+        celula = self._celula_com(widget)
+        self._soltas[widget] = aviso
+        if celula is not None:
+            celula._coluna.removeWidget(widget)
+            celula._coluna.addWidget(aviso, 1)
+            aviso.show()
+        else:
+            self._guardar(aviso)
+
+    def recolher(self, widget: QWidget) -> None:
+        """``widget`` de volta da janela própria, no lugar dele."""
+        aviso = self._soltas.pop(widget, None)
+        if aviso is None:
+            return
+        celula = self._celula_com(widget)
+        if celula is not None:
+            celula._coluna.removeWidget(aviso)
+            celula._coluna.addWidget(widget, 1)
+            widget.show()
+        else:
+            self._guardar(widget)
+        aviso.hide()
+        aviso.deleteLater()
+
     def removeTab(self, i: int) -> None:
         widget = self.widget(i)
         if widget is None:
             return
         celula = self._celula_com(widget)
+        if widget in self._soltas:                    # saiu da janela própria: o aviso vai junto
+            if celula is not None:
+                celula.por(None)
+                celula = None
+            aviso = self._soltas.pop(widget)
+            aviso.hide()
+            aviso.deleteLater()
         self._widgets.pop(i)
         if celula is not None:
             celula.por(None)
@@ -450,6 +503,9 @@ class AbasEmGrade(QWidget):
             self._filtro_ligado = ligar
 
     def eventFilter(self, objeto: QObject, evento: QEvent) -> bool:
+        if objeto is self._barra:
+            self._evento_da_barra(evento)
+            return False
         if evento.type() == QEvent.Type.MouseButtonPress and isinstance(objeto, QWidget) and isValid(self):
             w = objeto
             while w is not None and not isinstance(w, CelulaDaGrade):
@@ -457,3 +513,15 @@ class AbasEmGrade(QWidget):
             if w is not None and w in self._celulas and w is not self._celulas[self._ativa]:
                 self.ativar_celula(w)
         return False
+
+    def _evento_da_barra(self, evento: QEvent) -> None:
+        """A aba solta longe da barra (acima ou abaixo dela) pede uma janela própria (``abaParaFora``)."""
+        tipo = evento.type()
+        if tipo == QEvent.Type.MouseButtonPress and evento.button() == Qt.MouseButton.LeftButton:
+            i = self._barra.tabAt(evento.position().toPoint())
+            self._apertada = (i, self.widget(i)) if i >= 0 else None
+        elif tipo == QEvent.Type.MouseButtonRelease and self._apertada is not None:
+            widget, self._apertada = self._apertada[1], None
+            y = evento.position().y()
+            if widget is not None and (y < -FORA_DA_BARRA or y > self._barra.height() + FORA_DA_BARRA):
+                QTimer.singleShot(0, lambda w=widget: isValid(self) and isValid(w) and self.abaParaFora.emit(w))
