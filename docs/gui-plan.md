@@ -1868,7 +1868,7 @@ nome, com a prioridade:
 - [x] **O instalador menor.** Ele tem 420 MB; a F0.11 deixou para cortar as duas cópias do OpenBLAS (48 MB) e o Qt
   Quick, o Qml e o Pdf (21 MB).
 
-  **Feito (29/11, na v1.0): 343 MB** (o Qt Quick, o Qml e o Pdf, as traduções do Qt, o AVIF e o `strip`; o detalhe no
+  **Feito (29/11, na v1.0): 384 MB** (o Qt Quick, o Qml e o Pdf, as traduções do Qt e o AVIF; o detalhe no
   `docs/gui-melhorias.md`, seção 7). O OpenBLAS fica: as duas cópias são builds diferentes (64 e 32 bits).
 - [ ] **O AppImage ou o Flatpak** e **a assinatura do Windows** (decisão 5), da lista acima.
 

@@ -64,15 +64,14 @@ a = Analysis(  # noqa: F821
 # janelas, as traduções do Qt): receita.fica_de_fora.
 a.binaries = [e for e in a.binaries if not receita.fica_de_fora(e[0])]
 a.datas = [e for e in a.datas if not receita.fica_de_fora(e[0])]
-# No Linux, sem a tabela de símbolos das bibliotecas (~30 MB): as do Qt continuam arquivos separados, que dá para
-# trocar (a LGPL). No Windows, o PyInstaller não recomenda.
-TIRAR_OS_SIMBOLOS = sys.platform.startswith("linux")
+# Sem o strip das bibliotecas: no Ubuntu 22.04 da CI, ele estragou a OpenBLAS do SciPy ("ELF load command
+# address/offset not page-aligned"), que num binutils mais novo saía inteira (29/11/2026).
 pyz = PYZ(a.pure)  # noqa: F821
 icone = receita.gerar_ico(OBRA / "sh-analyzer.ico") if sys.platform == "win32" else None
 exe = EXE(  # noqa: F821
-    pyz, a.scripts, [], exclude_binaries=True, name="sh-analyzer-gui", console=False, strip=TIRAR_OS_SIMBOLOS,
+    pyz, a.scripts, [], exclude_binaries=True, name="sh-analyzer-gui", console=False,
     # O ícone do executável é coisa do Windows (o .ico gerado da marca); no Linux, o ícone vem do atalho
     # (--instalar-atalho), e a janela usa o da marca (app.icone_do_aplicativo).
     icon=str(icone) if icone else None,
 )
-coll = COLLECT(exe, a.binaries, a.datas, name="sh-analyzer-gui", strip=TIRAR_OS_SIMBOLOS)  # noqa: F821
+coll = COLLECT(exe, a.binaries, a.datas, name="sh-analyzer-gui")  # noqa: F821

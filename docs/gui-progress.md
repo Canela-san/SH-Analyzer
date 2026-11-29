@@ -3694,7 +3694,13 @@ Uma entrada por sessão, a mais nova no fim: o que foi feito, onde parou e o que
   - **As Figuras:** o LaTeX de verdade no texto (o `usetex`, com a volta ao mathtext e o aviso na conferência); a
     exportação em pgfplots (`dados/pgfplots.py`, com o `.tex` compilado nos testes); a composição livre
     (`Figura.livre`, `Painel.caixa`: o Shift+arrasto move e estica o painel, com as guias).
-  - **O instalador menor:** de 418 MB para 343 MB no Linux (o `.tar.gz`, de 168 para 145 MB), com as conferências do `construir.sh` passando: o teclado virtual do Qt (que puxava o Qt Quick e o Qml), o Qt Pdf, as plataformas sem janelas, as traduções do Qt e o AVIF do Pillow ficam de fora (`receita.fica_de_fora`), e as bibliotecas saem sem a tabela de símbolos (o `strip`, só no Linux).
+  - **O instalador menor:** de 418 MB para 384 MB no Linux (o `.tar.gz`, de 168 para 154 MB), com as conferências
+    do `construir.sh` passando: o teclado virtual do Qt (que puxava o Qt Quick e o Qml), o Qt Pdf, as plataformas sem
+    janelas, as traduções do Qt e o AVIF do Pillow ficam de fora (`receita.fica_de_fora`). O `strip` das bibliotecas
+    (mais ~40 MB) saiu: no Ubuntu 22.04 da CI dos instaladores, ele estragou a OpenBLAS do SciPy, e a primeira tag
+    v1.0 não gerou a release; a tag foi refeita depois da correção.
+  - **O README** foi refeito, mais curto: a cadeia do sinal num desenho (`report/gerar_marca.py`, `cadeia`), a foto
+    do aplicativo com o exemplo (nos dois temas) e as partes longas nos guias.
   - **A versão:** 1.0.0 no `pyproject.toml` e no `CITATION.cff`, as notas da versão e as novidades; o link das notas
     na página Sobre vai para a tag `vX.Y` de uma versão `X.Y.0` (antes ia para `v0.9.0`, que não existe).
   - **Parado em:** nada em andamento.
@@ -3705,7 +3711,9 @@ Uma entrada por sessão, a mais nova no fim: o que foi feito, onde parou e o que
       `underscore`);
     - o legend do Matplotlib guarda cópias das alças: para saber se a legenda é só de um eixo, compare os nomes;
     - no pgfplots, o `clip mode=individual` deixa os textos saírem do eixo (o padrão os corta);
-    - o plugin do teclado virtual do Qt puxa o Qt Quick e o Qml inteiros.
+    - o plugin do teclado virtual do Qt puxa o Qt Quick e o Qml inteiros;
+    - o `strip` do PyInstaller depende do binutils de quem constrói: no Ubuntu 22.04, ele estraga a OpenBLAS do SciPy
+      (a CI dos instaladores pega, na conferência do exemplo).
 
 ---
 

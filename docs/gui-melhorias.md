@@ -579,14 +579,15 @@ Medido nesta avaliação, sem tela (1 440 × 900):
     desligada.
   - **Falta medir** com muitos traços ao vivo, numa placa de vídeo de verdade (os testes rodam sem tela).
 - [x] **P3. O instalador menor** (já na lista da v0.9): ele tem 420 MB.
-  - **Feito (29/11): de 418 para 343 MB** no Linux (o `.tar.gz`, de 168 para 145 MB), medido com o
+  - **Feito (29/11): de 418 para 384 MB** no Linux (o `.tar.gz`, de 168 para 154 MB), medido com o
     `empacotamento/construir.sh` e as conferências dele. O plugin do teclado virtual do Qt puxava o Qt Quick e o Qml
     inteiros (~20 MB); ele, o plugin de imagem do PDF (com o Qt Pdf), as plataformas sem janelas (eglfs, linuxfb,
     vnc), as traduções do Qt (o aplicativo não as carrega) e o AVIF do Pillow ficam de fora
-    (`empacotamento/receita.py`, `fica_de_fora`, com o teste); no Linux, as bibliotecas saem sem a tabela de
-    símbolos (o `strip` do PyInstaller, ~30 MB).
-  - **Ficou de fora:** as duas cópias do OpenBLAS (47 MB): a do NumPy é a de inteiros de 64 bits e a do SciPy, a de
-    32; não são a mesma biblioteca. O Windows não foi medido aqui (a CI dos instaladores o constrói).
+    (`empacotamento/receita.py`, `fica_de_fora`, com o teste).
+  - **Ficou de fora:** tirar a tabela de símbolos das bibliotecas (o `strip` do PyInstaller, mais ~40 MB): no Ubuntu
+    22.04 da CI, ele estragou a OpenBLAS do SciPy ("ELF load command address/offset not page-aligned"), que aqui, num
+    binutils mais novo, saía inteira. As duas cópias do OpenBLAS (47 MB) também ficam: a do NumPy é a de inteiros de
+    64 bits e a do SciPy, a de 32; não são a mesma biblioteca. O Windows não foi medido aqui (a CI o constrói).
 
 ## 8. Os testes e a CI (feito nesta revisão)
 
