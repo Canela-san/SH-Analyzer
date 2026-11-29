@@ -191,7 +191,34 @@ class DialogoDeConfiguracoes(QDialog):
         formulario.addRow(self.tr("Densidade"), self._com_dica(
             self.densidade, self.tr("Compacta: os controles com menos espaço em cima e embaixo, para caber mais na "
                                     "tela (num notebook, por exemplo). Vale na hora.")))
+        self.escala = QComboBox()
+        self.escala.setObjectName("escala_da_interface")
+        for e in preferencias.ESCALAS:
+            self.escala.addItem(f"{e} %", e)
+        self.escala.setCurrentIndex(preferencias.ESCALAS.index(preferencias.escala_salva()))
+        self.escala.activated.connect(lambda _i: self._mudar_escala(self.escala.currentData()))
+        self.reabrir = Botao(self.tr("Reabrir agora"), "secundario")
+        self.reabrir.setObjectName("reabrir_o_aplicativo")
+        self.reabrir.clicked.connect(lambda: self.janela.reabrir())
+        linha = QHBoxLayout()
+        linha.setContentsMargins(0, 0, 0, 0)
+        linha.addWidget(self.escala)
+        linha.addWidget(self.reabrir)
+        linha.addStretch(1)
+        caixa = QWidget()
+        caixa.setLayout(linha)
+        formulario.addRow(self.tr("Escala"), self._com_dica(
+            caixa, self.tr("O tamanho de tudo na interface: maior no projetor ou num monitor 4K. Vale ao reabrir o "
+                           "aplicativo (Ctrl+= e Ctrl+− também mudam).")))
+        self._mostrar_a_escala()
         return pagina
+
+    def _mudar_escala(self, escala: int) -> None:
+        preferencias.mudar_escala(escala)
+        self._mostrar_a_escala()
+
+    def _mostrar_a_escala(self) -> None:
+        self.reabrir.setVisible(preferencias.escala_salva() != preferencias.escala_em_uso())
 
     def _pagina_numeros(self) -> QWidget:
         pagina, formulario = self._pagina(self.tr("Números"))

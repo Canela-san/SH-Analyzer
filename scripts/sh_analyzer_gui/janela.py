@@ -207,6 +207,16 @@ class JanelaPrincipal(QMainWindow):
         self.barra.campo_paleta.clicked.connect(self.acoes["paleta"].trigger)
         self.barra.botao_desfazer.setDefaultAction(self.acoes["desfazer"])
         self.barra.botao_refazer.setDefaultAction(self.acoes["refazer"])
+        # O histórico do desfazer: segurar o botão (ou o clique direito) mostra os passos.
+        self.menu_do_historico = QMenu(self)
+        self.menu_do_historico.setObjectName("menu_do_historico")
+        self.menu_do_historico.aboutToShow.connect(self._montar_o_historico)
+        for botao in (self.barra.botao_desfazer, self.barra.botao_refazer):
+            botao.setMenu(self.menu_do_historico)
+            botao.setPopupMode(QToolButton.ToolButtonPopupMode.DelayedPopup)
+            botao.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+            botao.customContextMenuRequested.connect(
+                lambda pos, b=botao: self.menu_do_historico.popup(b.mapToGlobal(pos)))
         self.barra.botao_tema.setDefaultAction(self.acoes["alternar_tema"])
         self.barra.botao_ajuda.setDefaultAction(self.acoes["ajuda"])
         self.barra.botao_ajustes.setDefaultAction(self.acoes["configuracoes"])
@@ -293,6 +303,37 @@ class JanelaPrincipal(QMainWindow):
         self.acoes[nome] = a
         return a
 
+    # ------------------------------------------------------------------ o histórico do desfazer
+
+    PASSOS_NO_HISTORICO = 25
+
+    def _montar_o_historico(self) -> None:
+        """Os passos da pilha do projeto: os feitos (do mais novo ao mais velho; o clique desfaz até ele, ele
+        incluído) e os desfeitos (o clique refaz até ele)."""
+        menu = self.menu_do_historico
+        menu.clear()
+        pilha = self.grupo_desfazer.activeStack()
+        if pilha is None or pilha.count() == 0:
+            menu.addAction(self.tr("Nenhum passo ainda")).setEnabled(False)
+            return
+        atual = pilha.index()
+        if atual > 0:
+            menu.addSection(self.tr("Desfazer até"))
+            for k in range(atual - 1, max(-1, atual - 1 - self.PASSOS_NO_HISTORICO), -1):
+                a = menu.addAction(pilha.text(k))
+                a.setObjectName(f"desfazer_ate_{k}")
+                a.triggered.connect(lambda _=False, k=k: pilha.setIndex(k))
+        if atual < pilha.count():
+            menu.addSection(self.tr("Refazer até"))
+            for k in range(atual, min(pilha.count(), atual + self.PASSOS_NO_HISTORICO)):
+                a = menu.addAction(pilha.text(k))
+                a.setObjectName(f"refazer_ate_{k}")
+                a.triggered.connect(lambda _=False, k=k: pilha.setIndex(k + 1))
+
+    def mostrar_o_historico(self) -> None:
+        botao = self.barra.botao_desfazer
+        self.menu_do_historico.popup(botao.mapToGlobal(botao.rect().bottomLeft()))
+
     def _criar_acoes(self) -> None:
         self._acoes_da_analise: set[str] = set()
         self._acao("desfazer", self.tr("Desfazer"), atalho=QKeySequence.StandardKey.Undo, icone="desfazer",
@@ -302,6 +343,9 @@ class JanelaPrincipal(QMainWindow):
         # A dica do desfazer diz o que vai ser desfeito ("Desfazer Remover o traço (Ctrl+Z)").
         for nome in ("desfazer", "refazer"):
             self.acoes[nome].changed.connect(partial(_dica_com_atalho, self.acoes[nome]))
+        self._acao("historico", self.tr("Histórico do desfazer"), atalho="Ctrl+Alt+Z",
+                   dica=self.tr("Os passos do projeto: voltar ou refazer vários de uma vez")).triggered.connect(
+            self.mostrar_o_historico)
         self._acao("paleta", self.tr("Paleta de comandos"), atalho="Ctrl+K").triggered.connect(self.abrir_paleta)
         self._acao("atalhos", self.tr("Atalhos do teclado e do mouse"), atalho="Ctrl+/",
                    icone="livro").triggered.connect(self.mostrar_atalhos)
@@ -324,6 +368,16 @@ class JanelaPrincipal(QMainWindow):
         self._acao("salvar_disposicao", self.tr("Salvar a disposição da janela…"), icone="disposicao",
                    dica=self.tr("Guarda com um nome os painéis abertos, os tamanhos, os soltos e a grade das vistas")
                    ).triggered.connect(lambda: self.salvar_disposicao())
+        self._acao("aumentar_escala", self.tr("Aumentar a interface"), atalho="Ctrl+=",
+                   dica=self.tr("A interface maior (até 150 %), ao reabrir")).triggered.connect(
+            lambda: self.mudar_a_escala(+1))
+        self.acoes["aumentar_escala"].setShortcuts([QKeySequence("Ctrl+="), QKeySequence("Ctrl++")])
+        self._acao("diminuir_escala", self.tr("Diminuir a interface"), atalho="Ctrl+-",
+                   dica=self.tr("A interface menor (até 90 %), ao reabrir")).triggered.connect(
+            lambda: self.mudar_a_escala(-1))
+        self._acao("reabrir", self.tr("Reabrir o aplicativo"),
+                   dica=self.tr("Fecha (perguntando pelo projeto não salvo) e abre de novo: a escala da interface "
+                                "muda assim")).triggered.connect(self.reabrir)
         foco = self._acao("modo_foco", self.tr("Modo foco"), atalho="F11", icone="expandir",
                           dica=self.tr("Só o gráfico na tela: esconde a barra de cima, os painéis e a barra de status "
                                        "(F11 ou Esc volta)"))
@@ -615,7 +669,7 @@ class JanelaPrincipal(QMainWindow):
         self.vistas.setObjectName("vistas")
         self.vistas.setDocumentMode(True)
         self.vistas.setTabsClosable(False)    # o botão de fechar de cada aba é nosso (areas.analise.area)
-        self.vistas.setMovable(False)         # a ordem das abas é a das vistas no projeto
+        self.vistas.setMovable(True)          # arrastar uma aba muda a ordem das vistas no projeto (um passo)
         canto = QWidget()
         botoes_do_canto = QHBoxLayout(canto)
         botoes_do_canto.setContentsMargins(0, 0, 0, 0)
@@ -1278,6 +1332,32 @@ class JanelaPrincipal(QMainWindow):
         if self.dialogo_de_erro is not None:
             self.dialogo_de_erro.deleteLater()
             self.dialogo_de_erro = None
+
+    # ------------------------------------------------------------------ a escala da interface
+
+    def mudar_a_escala(self, passos: int) -> int:
+        """Um degrau da escala da interface (90 a 150 %), gravado: o Qt só a aplica ao reabrir."""
+        escala = preferencias.passo_da_escala(passos)
+        if escala == preferencias.escala_em_uso():
+            Toast.mostrar(self, self.tr("A interface em {} %").format(escala))
+        else:
+            Toast.mostrar(self, self.tr("A interface em {} % ao reabrir (\"Reabrir o aplicativo\", na paleta ou nas "
+                                        "Configurações)").format(escala))
+        return escala
+
+    def reabrir(self) -> bool:
+        """Fecha a janela (o projeto não salvo pergunta antes) e abre o aplicativo de novo, com o mesmo comando."""
+        if not self.close():
+            return False
+        comando = preferencias.comando_para_reabrir()
+        self.iniciar_processo(comando[0], comando[1:])
+        return True
+
+    @staticmethod
+    def iniciar_processo(programa: str, argumentos: list[str]) -> None:
+        from PySide6.QtCore import QProcess
+
+        QProcess.startDetached(programa, argumentos)
 
     def closeEvent(self, evento: QCloseEvent) -> None:
         if (self._aquisicao is not None and not self._aquisicao.pode_fechar()) or not self.controle.pode_descartar():

@@ -61,6 +61,8 @@ def criar_aplicacao(argv: list[str] | None = None, tema: str = "sistema") -> QAp
     """A ``QApplication`` com o nome, a organização, a versão, o ícone, as fontes e o tema (``"sistema"``,
     ``"escuro"`` ou ``"claro"``). Reaproveita a que já existir (o Qt só admite uma por processo; nos testes, a do
     pytest-qt)."""
+    if QApplication.instance() is None:
+        preferencias.aplicar_escala_salva()       # o Qt só lê a escala antes de criar a aplicação
     app = QApplication.instance() or QApplication(sys.argv if argv is None else argv)
     app.setApplicationName(NOME)
     app.setOrganizationName(ORGANIZACAO)

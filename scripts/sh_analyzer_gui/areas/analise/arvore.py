@@ -110,6 +110,7 @@ class ArvoreDoProjeto(QAbstractItemModel):
         projeto.fonteSaiu.connect(self._fonte_saiu)
         projeto.vistaEntrou.connect(self._vista_entrou)
         projeto.vistaSaiu.connect(self._vista_saiu)
+        projeto.vistaMoveu.connect(self._vista_moveu)
         projeto.vistaMudou.connect(self._vista_mudou)
         projeto.tracoEntrou.connect(self._traco_entrou_ou_saiu)
         projeto.tracoSaiu.connect(self._traco_entrou_ou_saiu)
@@ -283,6 +284,13 @@ class ArvoreDoProjeto(QAbstractItemModel):
         self.endRemoveRows()
         self._mudou(self._vistas)
         self._canais_mudaram()
+
+    def _vista_moveu(self, _vista: Vista, de: int, para: int) -> None:
+        pai = self._indice(self._vistas)
+        if not self.beginMoveRows(pai, de, de, pai, para + 1 if para > de else para):
+            return
+        self._vistas.filhos.insert(para, self._vistas.filhos.pop(de))
+        self.endMoveRows()
 
     def _vista_mudou(self, vista: Vista, _campos) -> None:
         indice = self.indice_da_vista(vista)

@@ -236,6 +236,7 @@ class Projeto(QObject):
     fonteSaiu = Signal(object, int)
     vistaEntrou = Signal(object, int)
     vistaSaiu = Signal(object, int)
+    vistaMoveu = Signal(object, int, int)         # vista, de onde, para onde (a ordem das abas)
     tracoEntrou = Signal(object, object, int)     # vista, traço, posição
     tracoSaiu = Signal(object, object, int)
     tracoMudou = Signal(object, object)           # traço, campos
@@ -358,6 +359,15 @@ class Projeto(QObject):
             sinal.connect(repasse)
         self.vistaEntrou.emit(vista, indice)
         return indice
+
+    def _mover_vista(self, vista: Vista, indice: int) -> int:
+        """Põe ``vista`` na posição ``indice`` (a ordem das abas) e devolve a de antes."""
+        de = self._vistas.index(vista)
+        indice = max(0, min(indice, len(self._vistas) - 1))
+        if indice != de:
+            self._vistas.insert(indice, self._vistas.pop(de))
+            self.vistaMoveu.emit(vista, de, indice)
+        return de
 
     def _retirar_vista(self, vista: Vista) -> int:
         indice = self._vistas.index(vista)

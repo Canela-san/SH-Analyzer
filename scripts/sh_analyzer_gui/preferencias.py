@@ -48,6 +48,10 @@ CHAVE_DO_TEMA = "aparencia/tema"
 CHAVES_DAS_FONTES = {"interface": "aparencia/fonte_interface", "mono": "aparencia/fonte_mono"}
 CHAVE_DO_MOVIMENTO = "aparencia/movimento"
 CHAVE_DA_DENSIDADE = "aparencia/densidade"
+CHAVE_DA_ESCALA = "aparencia/escala"
+ESCALAS = (90, 100, 110, 125, 150)
+"""A escala da interface, em %: o monitor 4K e o projetor. O Qt só a aceita antes de criar a aplicação (o
+``QT_SCALE_FACTOR``): ela vale ao reabrir (:func:`reabrir_o_aplicativo`)."""
 CHAVE_DO_SEPARADOR = "numeros/separador_decimal"
 CHAVE_DOS_PREFIXOS = "numeros/prefixos_nos_eixos"
 CHAVE_DAS_UNIDADES = "unidades/proprias"
@@ -127,6 +131,52 @@ def densidade_salva() -> str:
 def mudar_densidade(densidade: str) -> None:
     aparencia().definir_densidade(densidade)
     gravar(CHAVE_DA_DENSIDADE, densidade)
+
+
+def escala_salva() -> int:
+    try:
+        escala = int(ler_texto(CHAVE_DA_ESCALA, "100"))
+    except ValueError:
+        return 100
+    return escala if escala in ESCALAS else 100
+
+
+_escala_em_uso = 100
+
+
+def escala_em_uso() -> int:
+    """A escala com que esta aplicação abriu (a salva pode ser outra: ela vale ao reabrir)."""
+    return _escala_em_uso
+
+
+def aplicar_escala_salva() -> None:
+    """Antes da ``QApplication``: põe a escala salva no ``QT_SCALE_FACTOR`` (o de quem abriu o aplicativo com a
+    variável já posta ganha)."""
+    global _escala_em_uso
+    escala = escala_salva()
+    if escala != 100 and "QT_SCALE_FACTOR" not in os.environ:
+        os.environ["QT_SCALE_FACTOR"] = f"{escala / 100:g}"
+        _escala_em_uso = escala
+
+
+def mudar_escala(escala: int) -> int:
+    """Grava a escala (a mais perto de :data:`ESCALAS`) e a devolve."""
+    escala = min(ESCALAS, key=lambda e: abs(e - escala))
+    gravar(CHAVE_DA_ESCALA, str(escala))
+    return escala
+
+
+def passo_da_escala(passos: int) -> int:
+    """A escala ``passos`` degraus acima (ou abaixo) da salva, gravada."""
+    i = ESCALAS.index(escala_salva())
+    return mudar_escala(ESCALAS[max(0, min(len(ESCALAS) - 1, i + passos))])
+
+
+def comando_para_reabrir() -> list[str]:
+    """O mesmo comando que abriu este processo (o executável empacotado, o ``python -m`` ou o script)."""
+    import sys
+
+    return [sys.executable, *getattr(sys, "orig_argv", [sys.executable, *sys.argv])[1:]]
 
 
 def separador_salvo() -> str:

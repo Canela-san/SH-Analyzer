@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
     QBoxLayout,
     QDockWidget,
     QFrame,
+    QGraphicsOpacityEffect,
     QMainWindow,
     QMenu,
     QWidget,
@@ -43,6 +44,9 @@ from ..tema.icones import IconeDoTema
 
 MODOS = ("fixo", "por_cima", "recolhe")
 LADOS = ("esquerda", "direita", "baixo")
+OPACIDADES = (100, 95, 90, 85)
+"""A opacidade do painel solto, em %: abaixo de 100, o gráfico aparece por trás."""
+MENOS_NO_GRAFICO = 0.3      # com o mouse no gráfico, o painel translúcido fica 30 pontos mais transparente
 SOMBRA = 10                 # px: a sombra pintada na borda de dentro (e a alça do tamanho, por cima dela)
 TAMANHO_MINIMO = 180        # px: o menor painel solto
 FOLGA_DO_GRAFICO = 160      # px: o que sobra, no mínimo, da área por baixo de um painel solto
@@ -59,6 +63,7 @@ class EstadoDoPainel:
     modo: str = "fixo"
     lado: str = ""
     tamanho: int = 0
+    opacidade: int = 100
 
     @classmethod
     def de_dict(cls, d: object, padrao: EstadoDoPainel) -> EstadoDoPainel:
@@ -68,7 +73,9 @@ class EstadoDoPainel:
         lado = d.get("lado") if d.get("lado") in LADOS else padrao.lado
         tamanho = d.get("tamanho")
         tamanho = int(tamanho) if isinstance(tamanho, int | float) and 0 <= tamanho < 100_000 else padrao.tamanho
-        return cls(modo, lado, tamanho)
+        opacidade = d.get("opacidade")
+        opacidade = opacidade if opacidade in OPACIDADES else padrao.opacidade
+        return cls(modo, lado, tamanho, opacidade)
 
 
 class _AlcaDoTamanho(QWidget):
@@ -240,6 +247,19 @@ class PainelFixavel(QObject):
                 a.setActionGroup(grupo_dos_lados)
                 a.triggered.connect(lambda _=False, lado=lado: self.definir_lado(lado))
                 self.acoes_dos_lados[lado] = a
+        self.menu.addSeparator()
+        submenu = self.menu.addMenu(self.tr("Transparência quando solto"))
+        submenu.setObjectName(f"transparencia_{dock.objectName()}")
+        grupo_das_opacidades = QActionGroup(submenu)
+        self.acoes_das_opacidades: dict[int, QAction] = {}
+        for opacidade in OPACIDADES:
+            texto = self.tr("Opaco") if opacidade == 100 else self.tr("{} % (o gráfico aparece atrás)").format(opacidade)
+            a = submenu.addAction(texto)
+            a.setCheckable(True)
+            a.setActionGroup(grupo_das_opacidades)
+            a.triggered.connect(lambda _=False, o=opacidade: self.definir_opacidade(o))
+            self.acoes_das_opacidades[opacidade] = a
+        self._no_grafico = False
         dock.installEventFilter(self)
         if titulo is not None:
             titulo.installEventFilter(self)
@@ -327,7 +347,37 @@ class PainelFixavel(QObject):
         self.acoes_dos_modos[self._estado.modo].setChecked(True)
         if self.lado in self.acoes_dos_lados:
             self.acoes_dos_lados[self.lado].setChecked(True)
+        self.acoes_das_opacidades[self._estado.opacidade].setChecked(True)
         self._ouvir_cliques_fora()
+        self._aplicar_a_opacidade()
+
+    # ------------------------------------------------------------------ a transparência
+
+    def definir_opacidade(self, opacidade: int) -> None:
+        """A opacidade do painel solto (:data:`OPACIDADES`), guardada com o estado dele."""
+        if opacidade in OPACIDADES and opacidade != self._estado.opacidade:
+            self._estado = replace(self._estado, opacidade=opacidade)
+            self._gravar()
+            self._mostrar_estado()
+
+    def opacidade_agora(self) -> float:
+        """A opacidade em que o painel aparece agora (1: opaco): a escolhida, e menos com o mouse no gráfico."""
+        if not self._solto or self._estado.opacidade >= 100:
+            return 1.0
+        base = self._estado.opacidade / 100
+        return round(base - MENOS_NO_GRAFICO, 3) if self._no_grafico else base
+
+    def _aplicar_a_opacidade(self) -> None:
+        opacidade = self.opacidade_agora()
+        efeito = self.moldura.graphicsEffect()
+        if opacidade >= 1.0:
+            if efeito is not None:
+                self.moldura.setGraphicsEffect(None)
+            return
+        if not isinstance(efeito, QGraphicsOpacityEffect):
+            efeito = QGraphicsOpacityEffect(self.moldura)
+            self.moldura.setGraphicsEffect(efeito)
+        efeito.setOpacity(opacidade)
 
     # ------------------------------------------------------------------ fixar e soltar
 
@@ -426,6 +476,10 @@ class PainelFixavel(QObject):
         elif obj is self._central and tipo in (QEvent.Type.Resize, QEvent.Type.Move):
             if self._solto:
                 QTimer.singleShot(0, self.posicionar)
+        elif obj is self._central and tipo in (QEvent.Type.Enter, QEvent.Type.Leave):
+            self._no_grafico = tipo == QEvent.Type.Enter
+            if self._solto and self._estado.opacidade < 100:
+                self._aplicar_a_opacidade()
         elif tipo == QEvent.Type.MouseButtonPress and self._ouvindo_cliques:
             self._clique_fora(obj)
         return False

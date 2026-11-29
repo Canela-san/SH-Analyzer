@@ -121,6 +121,7 @@ class CelulaDaGrade(QFrame):
 class AbasEmGrade(QWidget):
     currentChanged = Signal(int)
     celulasMudaram = Signal()          # a disposição, ou a vista de alguma célula (a ligação dos eixos refaz)
+    abaMovida = Signal(object, int, int)   # o widget, de onde, para onde: o arrasto da aba pelo usuário
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -155,6 +156,8 @@ class AbasEmGrade(QWidget):
         self._filtro_ligado = False
         self._montar("uma")
         self._barra.currentChanged.connect(self._aba_escolhida)
+        self._barra.tabMoved.connect(self._aba_moveu)
+        self._movendo = False
 
     # ------------------------------------------------------------------ o pedaço do QTabWidget
 
@@ -198,6 +201,21 @@ class AbasEmGrade(QWidget):
         self._guardar(widget)
         self._widgets.insert(i, widget)
         return self._barra.insertTab(i, icone, texto)     # a primeira aba vira a atual (e vai para uma célula)
+
+    def mover_aba(self, de: int, para: int) -> None:
+        """Leva a aba ``de`` para ``para`` (sem o ``abaMovida``: é o programa, e não a mão)."""
+        if de == para or not (0 <= de < self.count() and 0 <= para < self.count()):
+            return
+        self._movendo = True
+        try:
+            self._barra.moveTab(de, para)
+        finally:
+            self._movendo = False
+
+    def _aba_moveu(self, de: int, para: int) -> None:
+        self._widgets.insert(para, self._widgets.pop(de))
+        if not self._movendo:
+            self.abaMovida.emit(self._widgets[para], de, para)
 
     def removeTab(self, i: int) -> None:
         widget = self.widget(i)

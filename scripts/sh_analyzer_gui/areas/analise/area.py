@@ -29,7 +29,15 @@ from ...dados.avisos import do_exemplo, do_importado
 from ...dados.espectros import OPCOES_DO_TIPO
 from ...dados.proveniencia import dos_dados
 from ...dados.receita import ReceitaDoTraco
-from ...modelo.comandos import AdicionarTraco, AdicionarVista, MudarTracos, RemoverFonte, RemoverTracos, RemoverVista
+from ...modelo.comandos import (
+    AdicionarTraco,
+    AdicionarVista,
+    MoverVista,
+    MudarTracos,
+    RemoverFonte,
+    RemoverTracos,
+    RemoverVista,
+)
 from ...modelo.objetos import FonteDoProjeto, Projeto, Traco, Vista
 from ...modelo.persistencia import fontes_da_proveniencia
 from ...servicos.medidas import PedidoDeMedida, ServicoDeMedidas, valores_no_trecho
@@ -96,6 +104,7 @@ class AreaDeAnalise(QObject):
         self.dialogo_de_alinhar: DialogoDeAlinhar | None = None
         self.abrir_url = QDesktopServices.openUrl            # os testes trocam por um que não abre nada
         aparencia().mudou.connect(self._estado_da_ativa)      # a taxa e a duração, com o separador de agora
+        abas.abaMovida.connect(self._aba_movida)
 
     # ------------------------------------------------------------------ o projeto
 
@@ -123,7 +132,7 @@ class AreaDeAnalise(QObject):
     def _ligacoes(self, projeto: Projeto):
         return ((projeto.fonteEntrou, self._fonte_entrou), (projeto.fonteSaiu, self._fonte_saiu),
                 (projeto.vistaEntrou, self._vista_entrou), (projeto.vistaSaiu, self._vista_saiu),
-                (projeto.vistaMudou, self._vista_mudou))
+                (projeto.vistaMudou, self._vista_mudou), (projeto.vistaMoveu, self._vista_moveu))
 
     # ------------------------------------------------------------------ as abas das vistas
 
@@ -400,6 +409,19 @@ class AreaDeAnalise(QObject):
         IconeDoTema(fechar, "x", "texto2", tamanho=TAMANHO_DO_X)
         fechar.clicked.connect(lambda _=False, w=widget: self._fechar_aba(self.abas.indexOf(w)))
         self.abas.tabBar().setTabButton(i, QTabBar.ButtonPosition.RightSide, fechar)
+
+    def _aba_movida(self, widget: QWidget, de: int, para: int) -> None:
+        """A aba arrastada pelo usuário: a vista vai para o mesmo lugar no projeto, num passo de desfazer."""
+        vista = getattr(widget, "vista", None)
+        if self.projeto is None or vista is None or vista not in self.projeto.vistas:
+            return
+        self.projeto.pilha.push(MoverVista(self.projeto, vista, para, de=de))
+
+    def _vista_moveu(self, vista: Vista, _de: int, para: int) -> None:
+        widget = self.widget_da_vista(vista)
+        atual = self.abas.indexOf(widget)
+        if atual >= 0 and atual != para:
+            self.abas.mover_aba(atual, para)
 
     def _vista_saiu(self, vista: Vista, _i: int) -> None:
         widget = self.widget_da_vista(vista)

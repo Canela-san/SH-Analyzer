@@ -169,6 +169,21 @@ class AdicionarVista(QUndoCommand):
         self.projeto._retirar_vista(self.vista)
 
 
+class MoverVista(QUndoCommand):
+    """A vista noutra posição entre as abas (o arrasto da aba)."""
+
+    def __init__(self, projeto: Projeto, vista: Vista, indice: int, de: int | None = None):
+        super().__init__(f"Mover a aba {vista.nome}")
+        self.projeto, self.vista, self.indice = projeto, vista, indice
+        self.de = projeto.vistas.index(vista) if de is None else de
+
+    def redo(self) -> None:
+        self.projeto._mover_vista(self.vista, self.indice)
+
+    def undo(self) -> None:
+        self.projeto._mover_vista(self.vista, self.de)
+
+
 class RemoverVista(QUndoCommand):
     """Tira a vista do projeto, com os traços dentro dela (o desfazer a devolve inteira, no mesmo lugar). Os painéis
     de figura ligados a ela ficam congelados com o que ela mostrava (a cópia dela e a ``janela``, a faixa do x que ela
