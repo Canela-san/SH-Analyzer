@@ -39,3 +39,5 @@ A v1.0 é a versão completa do SH-Analyzer: as figuras editáveis com o mouse, 
 - **A aquisição:** o resumo de cada canal calculado na placa, muito mais rápido (`ler_adc resumo`), e o OpenGL opcional nos gráficos.
 
 Os projetos da v1.0 usam o formato 9: a v0.9.1 não os abre (ela pede para atualizar o aplicativo).
+
+A partir da v1.0, o SH-Analyzer é distribuído sob a **PolyForm Noncommercial 1.0.0**: livre para pesquisa, ensino e uso pessoal; o uso comercial pede uma licença do autor. As versões anteriores continuam sob a MIT.

@@ -139,8 +139,8 @@ def metainfo(versao: str, data: dt.date) -> str:
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<component type="desktop-application">',
         f"  <id>{atalho.ID_DO_APLICATIVO}</id>",
-        "  <metadata_license>MIT</metadata_license>",
-        "  <project_license>MIT</project_license>",
+        "  <metadata_license>CC0-1.0</metadata_license>",
+        "  <project_license>PolyForm-Noncommercial-1.0.0</project_license>",
         "  <name>SH-Analyzer</name>",
         f"  <summary>{resumo}</summary>",
         f"  <description><p>{corpo}</p></description>",
@@ -154,15 +154,17 @@ def metainfo(versao: str, data: dt.date) -> str:
 
 
 def direitos() -> str:
-    """O ``copyright`` no formato da Debian: o SH-Analyzer é MIT; o que vai junto, com as licenças de cada um."""
+    """O ``copyright`` no formato da Debian: o SH-Analyzer é PolyForm Noncommercial 1.0.0 (o uso comercial pede a
+    licença do autor); o que vai junto, com as licenças de cada um."""
     return "\n".join([
         "Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/",
         "Upstream-Name: SH-Analyzer",
         f"Source: {URL_DO_PROJETO}",
         "",
         "Files: *",
-        "Copyright: Gabriel Canela",
-        "License: MIT",
+        "Copyright: 2025-2026 Gabriel Canela",
+        "License: PolyForm-Noncommercial-1.0.0",
+        " Livre para pesquisa, ensino e uso pessoal, sem fim comercial; o uso comercial pede a licença do autor.",
         f" O texto está em {PASTA_INSTALADA}/_internal/LICENSE. As bibliotecas que vão junto (Python, Qt/PySide6,",
         f" NumPy, SciPy, Matplotlib e outras) seguem as próprias licenças: {PASTA_INSTALADA}/_internal/AVISOS.txt.",
         "",

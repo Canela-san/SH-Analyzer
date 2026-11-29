@@ -9,7 +9,7 @@ description = "Pós-processamento das capturas do SH-Analyzer (ADS8688 + BeagleB
 readme = "README.md"
 requires-python = ">=3.10"
 authors = [{ name = "Gabriel Canela" }]
-license = { text = "MIT" }
+license = { text = "PolyForm-Noncommercial-1.0.0" }
 # Estas dependências precisam ficar IGUAIS às dos blocos PEP 723 (# /// script) de scripts/adc_tool.py,
 # scripts/gerar_perfil_sonda.py, scripts/medir_captura.py e scripts/compactar_amostras.py -- tests/test_dependencias.py confere.
 # rich: a interface do compactar_amostras (tabelas, barras de progresso); só cli_compactar o importa.
@@ -27,8 +27,8 @@ Documentation = "https://github.com/Canela-san/SH-Analyzer/tree/main/docs"
 
 [project.optional-dependencies]
 # A interface gráfica (sh-analyzer-gui) e o backend interativo do matplotlib (plt.show() sem -o; para salvar PNG
-# não é necessário). PySide6, e não PyQt6: a LGPL do Qt for Python é compatível com a licença MIT do projeto, e a
-# GPL do PyQt6 não (docs/gui-plan.md, seção 5). O PyQtGraph 0.14 traz o OpenGL moderno (o plano B do motor de
+# não é necessário). PySide6, e não PyQt6: a LGPL do Qt for Python é compatível com a licença do projeto (a
+# PolyForm Noncommercial), e a GPL do PyQt6 não (docs/gui-plan.md, seção 5). O PyQtGraph 0.14 traz o OpenGL moderno (o plano B do motor de
 # gráficos, seção 6.7); o platformdirs dá a pasta de cache do sistema (as pirâmides). O PySide6 6.12.0 tira uma
 # referência do None a cada chamada de um método do Qt sem retorno (o repaint, o setWindowTitle...): da Python 3.12 em
 # diante o None é imortal e nada acontece, mas na 3.10 e na 3.11 o aplicativo morre em minutos com "deallocating None"

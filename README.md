@@ -10,7 +10,7 @@
   <a href="https://github.com/Canela-san/SH-Analyzer/releases/latest"><img src="https://img.shields.io/github/v/release/Canela-san/SH-Analyzer?label=release" alt="Última release"></a>
   <img src="https://img.shields.io/badge/python-3.10%20%7C%203.13-3776AB?logo=python&logoColor=white" alt="Python 3.10 e 3.13">
   <img src="https://img.shields.io/badge/BeagleBone%20Black-PRU%20%2B%20ARM-E35A20" alt="BeagleBone Black: PRU e ARM">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-MIT-blue" alt="Licença MIT"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-PolyForm%20Noncommercial-blue" alt="Licença PolyForm Noncommercial 1.0.0"></a>
 </p>
 
 <p align="center">
@@ -125,4 +125,4 @@ Um agradecimento especial a ambos pela orientação contínua, pela excelência 
 
 ## 📄 Licença
 
-[MIT](LICENSE).
+[PolyForm Noncommercial 1.0.0](LICENSE): livre para pesquisa, ensino e uso pessoal, inclusive em universidades e institutos de pesquisa; o **uso comercial** pede uma licença do autor (abra uma [issue](https://github.com/Canela-san/SH-Analyzer/issues)). As versões até a v0.9.1 foram publicadas sob a licença MIT e continuam sob ela.

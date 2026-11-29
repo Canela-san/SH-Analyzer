@@ -3699,6 +3699,10 @@ Uma entrada por sessão, a mais nova no fim: o que foi feito, onde parou e o que
     janelas, as traduções do Qt e o AVIF do Pillow ficam de fora (`receita.fica_de_fora`). O `strip` das bibliotecas
     (mais ~40 MB) saiu: no Ubuntu 22.04 da CI dos instaladores, ele estragou a OpenBLAS do SciPy, e a primeira tag
     v1.0 não gerou a release; a tag foi refeita depois da correção.
+  - **A licença** (o pedido do usuário: "quero ter direitos sobre esse aplicativo"): da MIT para a **PolyForm
+    Noncommercial 1.0.0** a partir da v1.0 (livre para pesquisa, ensino e uso pessoal; o uso comercial pede a licença
+    do autor). Todos os commits são do autor, e nenhuma dependência obriga outra licença (as LGPL continuam trocáveis,
+    e o `AVISOS.txt` diz que a licença não restringe isso). As versões até a v0.9.1 continuam sob a MIT.
   - **O README** foi refeito, mais curto: a cadeia do sinal num desenho (`report/gerar_marca.py`, `cadeia`), a foto
     do aplicativo com o exemplo (nos dois temas) e as partes longas nos guias.
   - **A versão:** 1.0.0 no `pyproject.toml` e no `CITATION.cff`, as notas da versão e as novidades; o link das notas

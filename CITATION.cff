@@ -10,7 +10,7 @@ type: software
 authors:
   - given-names: Gabriel
     family-names: Canela
-license: MIT
+license: PolyForm-Noncommercial-1.0.0
 repository-code: "https://github.com/Canela-san/SH-Analyzer"
 version: 1.0.0
 date-released: "2026-11-29"

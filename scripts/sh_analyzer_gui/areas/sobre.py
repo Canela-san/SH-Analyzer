@@ -25,7 +25,7 @@ USUARIO_DO_GITHUB = "Canela-san"
 URL_DO_GITHUB = f"https://github.com/{USUARIO_DO_GITHUB}"
 URL_DO_REPOSITORIO = f"{URL_DO_GITHUB}/SH-Analyzer"
 URL_DOS_PROBLEMAS = f"{URL_DO_REPOSITORIO}/issues"
-LICENCA = "MIT"
+LICENCA = "PolyForm Noncommercial 1.0.0"
 PROJETO = ("Iniciação Científica na Unicamp (FAPESP, processo 2025/22891-1), orientada pelo Prof. Dr. José Antenor "
            "Pomilio.")
 TITULO_DA_CITACAO = "SH-Analyzer: aquisição e análise de supraharmônicos com BeagleBone Black (PRU) e ADS8688"
@@ -128,8 +128,8 @@ class PaginaSobre(QWidget):
                   (self.tr("GitHub"), link(URL_DO_GITHUB, f"@{USUARIO_DO_GITHUB}"), "github_sobre"),
                   (self.tr("Repositório"), link(URL_DO_REPOSITORIO), "repositorio_sobre"),
                   (self.tr("Projeto"), self.tr(PROJETO), "projeto_sobre"),
-                  (self.tr("Licença"), self.tr("{} (o código é livre para usar, mudar e distribuir, com o aviso de "
-                                               "direitos autorais)").format(LICENCA), "licenca_sobre")]
+                  (self.tr("Licença"), self.tr("{} (livre para pesquisa, ensino e uso pessoal; o uso comercial pede a "
+                                               "licença do autor)").format(LICENCA), "licenca_sobre")]
         self.rotulos: dict[str, QLabel] = {}
         for k, (titulo, texto, nome_do_rotulo) in enumerate(linhas):
             self.creditos.addWidget(_rotulo(titulo, secundario=True), k, 0, Qt.AlignmentFlag.AlignTop)
