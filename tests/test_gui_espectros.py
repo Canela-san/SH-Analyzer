@@ -228,3 +228,21 @@ def test_o_desenho_preparado_e_a_envoltoria_log(captura):
     x, y = esp.envoltoria_log(d, 8_990.0, 9_010.0, 2_000)
     dentro = (e.freqs_hz >= 8_990.0 - d.df) & (e.freqs_hz <= 9_010.0 + d.df)
     assert set(np.round(y, 12)) <= set(np.round(d.niveis[dentro], 12))
+
+
+def test_o_remendo_do_downsample_do_pyqtgraph():
+    """A redução das imagens do PyQtGraph sem o ``d1.shape = ...`` que o NumPy 2.5 depreciou: a mesma conta."""
+    pytest.importorskip("pyqtgraph")
+    import warnings
+
+    import pyqtgraph.functions as fn
+    from sh_analyzer_gui.graficos import remendos
+
+    remendos.remendar()
+    dados = np.arange(70.0).reshape(7, 10)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        reduzida = fn.downsample(dados, 3, axis=1)
+    assert np.array_equal(reduzida, dados[:, :9].reshape(7, 3, 3).mean(axis=2))
+    assert np.array_equal(fn.downsample(dados, [2, 5], axis=[0, 1]),
+                          dados[:6].reshape(3, 2, 10).mean(1).reshape(3, 2, 5).mean(2))

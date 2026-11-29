@@ -79,18 +79,39 @@ def _refazer(pasta, *argumentos):
                           capture_output=True, text=True, timeout=120)
 
 
+def guardar_se_mudou(resultado, pasta, config, nome: str) -> None:
+    """A figura do pacote e a refeita (e as diferenças em vermelho) guardadas quando o script acusa pixels diferentes,
+    no cache do pytest (``.pytest_cache/d/pacote_que_mudou``), que a rodada seguinte não apaga: a falha que só aparece
+    numa rodada em três fica para ver depois."""
+    import shutil
+    import time
+
+    if "os mesmos pixels" in resultado.stdout or not (pasta / "figura_refeita.png").exists():
+        return
+    destino = config.cache.mkdir("pacote_que_mudou") / f"{time.strftime('%Y%m%d-%H%M%S')}-{nome}"
+    destino.mkdir(parents=True, exist_ok=True)
+    for arquivo in ("figura.png", "figura_refeita.png", "dados.h5"):
+        shutil.copy2(pasta / arquivo, destino / arquivo)
+    a, b = _rgb(pasta / "figura.png"), _rgb(pasta / "figura_refeita.png")
+    if a.shape == b.shape:
+        diferencas = np.where(np.any(a != b, axis=-1)[..., None], np.array([255, 0, 0], np.uint8), a // 3 + 170)
+        Image.fromarray(diferencas.astype(np.uint8)).save(destino / "diferencas.png")
+    (destino / "saida.txt").write_text(resultado.stdout + resultado.stderr)
+
+
 def _rgb(caminho):
     return np.asarray(Image.open(caminho).convert("RGB"))
 
 
 @pytest.mark.parametrize("caso", list(CASOS))
-def test_o_script_refaz_a_figura_com_os_mesmos_pixels(tmp_path, caso):
+def test_o_script_refaz_a_figura_com_os_mesmos_pixels(tmp_path, caso, pytestconfig):
     figura, pasta, nomes = _empacotar(tmp_path, caso)
     base = {f"{figura.nome}/{n}" for n in ("figura.pdf", "figura.png", "dados.h5", "refazer_figura.py",
                                            "proveniencia.json", "LEIA-ME.md")}
     assert base <= set(nomes)
     resultado = _refazer(pasta)
     assert resultado.returncode == 0, resultado.stderr
+    guardar_se_mudou(resultado, pasta, pytestconfig, caso)
     assert "os mesmos pixels da figura.png" in resultado.stdout
     original, refeita = _rgb(pasta / "figura.png"), _rgb(pasta / "figura_refeita.png")
     assert original.shape == refeita.shape and np.array_equal(original, refeita)

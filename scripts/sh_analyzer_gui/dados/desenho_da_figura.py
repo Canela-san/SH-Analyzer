@@ -52,6 +52,7 @@ import threading
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
+from functools import lru_cache
 from pathlib import Path
 from typing import Protocol
 
@@ -251,9 +252,25 @@ desenha e lê as marcas no mesmo estilo) não se tranca."""
 
 @contextmanager
 def no_estilo(rc: Mapping):
-    """O ``rc_context(rc)`` com a :data:`TRAVA_DO_MATPLOTLIB`: use no lugar dele em todo desenho."""
-    with TRAVA_DO_MATPLOTLIB, rc_context(rc):
+    """O ``rc_context(rc)`` com a :data:`TRAVA_DO_MATPLOTLIB`: use no lugar dele em todo desenho. O estilo parte do
+    ``rcParams`` com que o Matplotlib abriu (:func:`estilo_de_partida`), e não do que o processo mudou depois: o script
+    do pacote reproduzível refaz a figura num processo limpo, e o ``supraharmonicos/plotagem.py``, importado, muda o
+    ``agg.path.chunksize`` do processo inteiro."""
+    with TRAVA_DO_MATPLOTLIB, rc_context({**estilo_de_partida(), **rc}):
         yield
+
+
+_FORA_DA_PARTIDA = ("backend", "interactive", "toolbar", "webagg.", "tk.", "savefig.directory",
+                    "figure.max_open_warning", "figure.raise_window", "docstring.", "date.epoch")
+
+
+@lru_cache(maxsize=1)
+def estilo_de_partida() -> dict:
+    """O ``rcParams`` com que o Matplotlib abriu (o ``matplotlibrc``), sem o que é do processo e não do desenho (o
+    backend, a janela, a pasta do último arquivo)."""
+    from matplotlib import rcParamsOrig
+
+    return {k: v for k, v in rcParamsOrig.items() if not k.startswith(_FORA_DA_PARTIDA)}
 
 
 def registrar_as_fontes() -> None:

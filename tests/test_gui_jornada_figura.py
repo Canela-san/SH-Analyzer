@@ -230,13 +230,13 @@ def test_exportar_e_copiar_pela_janela(janela, qtbot, tmp_path, monkeypatch):
     assert not secao.exportar.isEnabled() and "use até 439 dpi" in secao.aviso.text()
 
 
-def test_o_pacote_reproduzivel_pela_janela(janela, qtbot, tmp_path):
+def test_o_pacote_reproduzivel_pela_janela(janela, qtbot, tmp_path, pytestconfig):
     """F5.6 na janela: o "Pacote reproduzível…" pergunta onde (o .zip entra sozinho) e grava numa tarefa; o pacote
     tem a figura no formato escolhido, a referência, os dados, o script e a proveniência da captura, e o script refaz
     a figura com os mesmos pixels, sem o SH-Analyzer."""
     import zipfile
 
-    from test_gui_pacote import _refazer
+    from test_gui_pacote import _refazer, guardar_se_mudou
 
     assert janela.controle.abrir_capturas([_captura(tmp_path / "dados")])
     (fonte,) = janela.projeto.fontes
@@ -258,4 +258,5 @@ def test_o_pacote_reproduzivel_pela_janela(janela, qtbot, tmp_path):
         z.extractall(tmp_path / "aberto")
     assert proveniencia["fontes"][0]["crc32_amostras"] == fonte.fonte.captura.cabecalho.crc32_amostras
     resultado = _refazer(tmp_path / "aberto" / "pacote")
+    guardar_se_mudou(resultado, tmp_path / "aberto" / "pacote", pytestconfig, "pela_janela")
     assert "os mesmos pixels da figura.png" in resultado.stdout, resultado.stdout + resultado.stderr
