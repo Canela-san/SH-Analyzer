@@ -1,5 +1,5 @@
 """A exportação da figura (a F5.4; docs/gui-plan.md, 10.2 e 10.3), sem Qt: o desenho da F5.2 em PDF, SVG, EPS,
-PGF, PNG ou TIFF, com a proveniência nos metadados.
+PGF, pgfplots, PNG ou TIFF, com a proveniência nos metadados.
 
 | Formato | O que sai |
 |---|---|
@@ -7,6 +7,7 @@ PGF, PNG ou TIFF, com a proveniência nos metadados.
 | SVG | o texto como texto (editável no Inkscape) ou como curvas |
 | EPS | vetorial, as fontes em Type 42 |
 | PGF | o texto composto pelo LaTeX do documento (as fontes dele); precisa de um LaTeX instalado para medir o texto |
+| pgfplots | o código do pgfplots (``.tex``) e os dados em tabela, editáveis no LaTeX (``pgfplots.py``) |
 | PNG | de 150 a 1 200 dpi, em RGB, com o dpi gravado |
 | TIFF | de 300 a 1 200 dpi, em RGB, com a compressão LZW |
 
@@ -40,6 +41,7 @@ from PIL import Image
 from PIL.PngImagePlugin import PngInfo
 from supraharmonicos.api import Cancelado, ErroSHAN
 
+from . import pgfplots
 from .desenho_da_figura import DadosDaFigura, PaginaDesenhada, desenhar, no_estilo, pontos
 from .figura import Figura
 from .projeto import VistaSalva
@@ -67,6 +69,8 @@ FORMATOS: dict[str, FormatoDeFigura] = {f.id: f for f in (
     FormatoDeFigura("svg", "SVG", ".svg", True, 150.0, 600.0, "Para editar no Inkscape ou no Illustrator"),
     FormatoDeFigura("eps", "EPS", ".eps", True, 150.0, 600.0, "Revistas antigas: vetorial"),
     FormatoDeFigura("pgf", "PGF", ".pgf", True, 150.0, 600.0, "LaTeX com as fontes do documento"),
+    FormatoDeFigura("pgfplots", "pgfplots", ".tex", True, 150.0, 300.0,
+                    "LaTeX editável: o código do pgfplots e os dados em tabela (CSV), numa pasta ao lado"),
     FormatoDeFigura("png", "PNG", ".png", False, 150.0, 300.0, "Slides e web"),
     FormatoDeFigura("tiff", "TIFF", ".tif", False, 300.0, 600.0, "Revistas que pedem imagem (LZW)"),
 )}
@@ -94,6 +98,8 @@ class OpcoesDeExportacao:
         f = FORMATOS[self.formato]
         if self.dpi is not None and not (f.dpi_minimo <= self.dpi <= DPI_MAXIMO):
             raise OpcoesInvalidas(f"o {f.nome} sai de {f.dpi_minimo:g} a {DPI_MAXIMO:g} dpi, não {self.dpi:g}")
+        if self.formato == "pgfplots" and self.rasterizar_curvas:      # as curvas são tabelas: nada a rasterizar
+            object.__setattr__(self, "rasterizar_curvas", False)
 
     @property
     def dados_do_formato(self) -> FormatoDeFigura:
@@ -191,7 +197,9 @@ def gravar(pagina: PaginaDesenhada, figura: Figura, destino: Path | BinaryIO, op
     rc = parametros_da_gravacao(pagina, figura, opcoes)
     try:
         with no_estilo(rc):
-            if formato.id == "pgf" and isinstance(destino, (str, Path)):
+            if formato.id == "pgfplots":
+                pgfplots.gravar(pagina, figura, destino, criador=criador, proveniencia=proveniencia)
+            elif formato.id == "pgf" and isinstance(destino, (str, Path)):
                 _pgf_no_arquivo(pagina, Path(destino), dpi, proveniencia)
             else:
                 conteudo = (_vetorial(pagina, figura, formato.id, dpi, criador, proveniencia) if formato.vetorial

@@ -300,7 +300,7 @@ class SecaoDeExportacao(QFrame):
         self.opcoesMudaram.emit()
         f = ex.FORMATOS[self.id_do_formato]
         self.texto_editavel.setVisible(f.id == "svg")
-        self.rasterizar.setVisible(f.vetorial)
+        self.rasterizar.setVisible(f.vetorial and f.id != "pgfplots")
         pode = self.figura is not None and not self._ocupada
         for botao in (self.exportar, self.copiar, self.empacotar, self.manter, self.exportar_todas):
             botao.setEnabled(pode)

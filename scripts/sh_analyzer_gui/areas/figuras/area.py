@@ -1070,7 +1070,8 @@ class AreaDeFiguras(QWidget):
     def _opcoes_do_arrasto(self) -> OpcoesDeExportacao:
         """O arquivo que o arrasto leva: o do formato escolhido, se for vetorial; senão, o PDF."""
         escolhidas = self.exportacao.opcoes()
-        if escolhidas is not None and escolhidas.dados_do_formato.vetorial and escolhidas.formato != "pgf":
+        if escolhidas is not None and escolhidas.dados_do_formato.vetorial and escolhidas.formato not in ("pgf",
+                                                                                                         "pgfplots"):
             return escolhidas
         return OpcoesDeExportacao("pdf")
 
