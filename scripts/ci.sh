@@ -67,7 +67,7 @@ cobertura() {   # a suíte com a interface e a cobertura dos três pacotes ([too
     for pacote in supraharmonicos sh_analyzer_gui sh_placa; do
         total=$(uvpy 3.13 com_qt coverage report --include="scripts/${pacote}/*" --format=total)
         printf '%-16s %s %%\n' "$pacote" "$total"
-        if [[ -n ${GITHUB_STEP_SUMMARY:-} ]]; then printf -- '- `%s`: %s %%\n' "$pacote" "$total" >> "$GITHUB_STEP_SUMMARY"; fi
+        if [[ -n ${GITHUB_STEP_SUMMARY:-} ]]; then printf -- "- \`%s\`: %s %%\n" "$pacote" "$total" >> "$GITHUB_STEP_SUMMARY"; fi
     done
     printf '%-16s %s %%\n' "os três" "$(uvpy 3.13 com_qt coverage report --format=total)"
 }
