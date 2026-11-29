@@ -46,6 +46,7 @@ espectro congelado também (a cópia da vista não guarda o espectro, e recalcul
 
 from __future__ import annotations
 
+import dataclasses
 import math
 import threading
 from collections.abc import Callable, Mapping, Sequence
@@ -176,6 +177,18 @@ class DadosColhidos:
         self._espectros: dict[int, list[SerieDoEspectro]] = {}
         self._janela: dict[int, tuple[float, float] | None] = {}
         self._generico: dict[int, GraficoGenerico | None] = {}
+        self._ids: dict[int, str] = {}                 # id(vista) -> vista.id (a assinatura)
+
+    def assinatura(self) -> tuple:
+        """O que identifica os dados colhidos, com os vetores pela identidade: dois desenhos com a mesma assinatura
+        leem os mesmos números (o retoque da página, ``dados/retoque.py``, só vale assim). O gráfico genérico,
+        lido de novo da vista a cada vez, nunca se repete."""
+        def chave(k):
+            return (self._ids.get(k[0], k[0]), *k[1:]) if isinstance(k, tuple) else self._ids.get(k, k)
+
+        return tuple((nome, tuple(sorted(((repr(chave(k)), _assinar(v)) for k, v in d.items()), key=lambda c: c[0])))
+                     for nome, d in (("tempo", self._tempo), ("espectros", self._espectros),
+                                     ("janela", self._janela), ("generico", self._generico)))
 
     def tempo(self, vista: VistaSalva, receita: ReceitaDoTraco) -> SerieDoTempo | None:
         return self._tempo.get((id(vista), receita))
@@ -190,6 +203,19 @@ class DadosColhidos:
         return self._generico.get(id(vista))
 
 
+def _assinar(v):
+    """``v`` comparável sem copiar os vetores: os do NumPy (e o que não é dado simples) pela identidade."""
+    if v is None or isinstance(v, (str, int, float, bool)):
+        return v
+    if isinstance(v, np.ndarray):
+        return ("vetor", id(v))
+    if isinstance(v, (list, tuple)):
+        return tuple(_assinar(x) for x in v)
+    if dataclasses.is_dataclass(v) and not isinstance(v, type):
+        return (type(v).__name__, tuple(_assinar(getattr(v, f.name)) for f in dataclasses.fields(v)))
+    return ("objeto", id(v))
+
+
 def colher(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFigura) -> DadosColhidos:
     """Tudo o que :func:`desenhar` vai pedir a ``dados`` para desenhar ``figura`` com ``vistas`` (as mesmas, que
     seguram as vistas vivas até o desenho)."""
@@ -198,6 +224,7 @@ def colher(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFigur
         vista = vista_do_painel(painel, vistas)
         if vista is None:
             continue
+        colhidos._ids[id(vista)] = vista.id
         if painel.congelado is None:
             colhidos._janela[id(vista)] = dados.janela(vista)
         if vista.tipo == "tempo":
@@ -799,19 +826,33 @@ def desenhar(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFig
 def _deslocar_os_textos(mpl, eixos: list, painel: Painel) -> None:
     """Os deslocamentos do painel (``Painel.deslocamentos``, em pt) no rótulo e nos nomes dos eixos."""
     for nome, dx, dy in painel.deslocamentos:
-        if nome == "rotulo":
-            # O lugar que o leiaute achou fica: o Matplotlib subiria de novo o rótulo deslocado para baixo.
-            titulo = titulo_do_eixo(eixos[0])
-            titulo.set_y(titulo.get_position()[1])
-            eixos[0]._autotitlepos = False
-            textos = [titulo]
-        elif nome == "nome_x":
-            textos = [eixos[-1].xaxis.label]
-        else:
-            textos = [e.yaxis.label for e in eixos]
-        for texto in textos:
-            texto.set_transform(texto.get_transform() + ScaledTranslation(dx / 72.0, dy / 72.0, mpl.dpi_scale_trans))
-            texto._sh_deslocamento = (dx, dy)          # o pacote reproduzível o refaz
+        for texto in textos_deslocaveis(eixos, nome):
+            deslocar_o_texto(mpl, texto, dx, dy)
+
+
+def textos_deslocaveis(eixos: list, nome: str) -> list:
+    """Os textos do painel que o deslocamento ``nome`` (:data:`~.figura.DESLOCAVEIS`) leva."""
+    if nome == "rotulo":
+        # O lugar que o leiaute achou fica: o Matplotlib subiria de novo o rótulo deslocado para baixo.
+        titulo = titulo_do_eixo(eixos[0])
+        titulo.set_y(titulo.get_position()[1])
+        eixos[0]._autotitlepos = False
+        return [titulo]
+    if nome == "nome_x":
+        return [eixos[-1].xaxis.label]
+    return [e.yaxis.label for e in eixos]
+
+
+def deslocar_o_texto(mpl, texto, dx: float, dy: float) -> None:
+    """O texto ``(dx, dy)`` pt fora do lugar dele (o de antes do primeiro deslocamento, guardado no texto)."""
+    base = getattr(texto, "_sh_base", None)
+    if base is None:
+        base = texto._sh_base = texto.get_transform()
+    if dx or dy:
+        texto.set_transform(base + ScaledTranslation(dx / 72.0, dy / 72.0, mpl.dpi_scale_trans))
+    else:
+        texto.set_transform(base)
+    texto._sh_deslocamento = (dx, dy)                  # o pacote reproduzível o refaz
 
 
 def titulo_do_eixo(ax):
@@ -1105,7 +1146,10 @@ def _plotar(eixo, painel: Painel, id_do_traco: str, cor: str, nome: str, traceja
         estilo.update(marker=e.marcador, markersize=2.5 + 2.5 * espessura,
                       markevery=(passo * k / max(n, 1), passo))
     linha, = eixo.plot([], [], **estilo)
-    linha._sh_traco = id_do_traco
+    linha._sh_traco, linha._sh_painel = id_do_traco, painel.id
+    # O estilo sem o do painel: o retoque (``dados/retoque.py``) volta a ele quando o painel desfaz o dele.
+    linha._sh_padrao = {"color": cor, "linestyle": tracejado_padrao, "linewidth": _rc_da_linha(),
+                        "label": _seguro(nome)}
     return linha
 
 

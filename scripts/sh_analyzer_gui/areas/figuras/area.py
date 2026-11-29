@@ -60,6 +60,7 @@ from ...dados.figura import Figura, Painel
 from ...dados.grafico_generico import TIPOS_GENERICOS
 from ...dados.pacote import empacotar as empacotar_figura
 from ...dados.proveniencia import da_figura
+from ...dados.retoque import retocar, so_retoque
 from ...modelo.comandos import AdicionarFigura, MudarAnotacoes, MudarFigura, RemoverFigura
 from ...modelo.objetos import Projeto, Vista, novo_id
 from ...modelo.persistencia import descrever_vista
@@ -149,6 +150,7 @@ class AreaDeFiguras(QWidget):
         self._fontes_ouvidas: set = set()
         self._mudadas: set[str] = set()       # as figuras cujo conteúdo mudou desde o último desenho
         self._ultima_vista: dict[str, Figura] = {}   # cada figura como foi desenhada pela última vez
+        self._guardada = None                         # (a figura, a assinatura, a PaginaDesenhada): o retoque
         self._caminhos: dict[str, Path] = {}  # o último arquivo exportado de cada figura (o Ctrl+E repete)
         self._pasta_do_arrasto: Path | None = None
         self.iniciar_arrasto = self._iniciar_arrasto        # os testes trocam (o QDrag espera o mouse soltar)
@@ -840,10 +842,19 @@ class AreaDeFiguras(QWidget):
         dpi = self.pagina.dpi_do_desenho()
         self._geracao += 1
         geracao = self._geracao
+        assinatura = (dpi, vistas, colhidos.assinatura())
+        # 5.8: a página guardada só é retocada com os mesmos dados, no mesmo dpi, e só no que muda os artistas.
+        guardada = self._guardada
+        if guardada is not None and (guardada[0].id != figura.id or guardada[1] != assinatura
+                                     or not so_retoque(guardada[0], figura)):
+            guardada = None
+        self._guardada = None              # até o desenho voltar: a página guardada está com a thread
 
         def trabalho(_progresso, _cancelado):
-            pagina = desenhar(figura, vistas, colhidos, dpi=dpi, exato=False)
-            return pagina.pixels(), pagina.paineis, pagina.eixos, pagina.elementos()
+            pagina = guardada[2] if guardada is not None else None
+            if pagina is None or not retocar(pagina, guardada[0], figura):
+                pagina = desenhar(figura, vistas, colhidos, dpi=dpi, exato=False)
+            return pagina.pixels(), pagina.paineis, pagina.eixos, pagina.elementos(), (figura, assinatura, pagina)
 
         self._desenhando = self.tarefas.iniciar(self.tr("Desenhar a figura {}").format(figura.nome), trabalho,
                                                 "figuras", mostrar=False,
@@ -856,9 +867,11 @@ class AreaDeFiguras(QWidget):
         if self._de_novo:
             self._de_novo = False
             self.pedir_desenho()
+        if tarefa.estado == "concluida":
+            self._guardada = tarefa.resultado[-1]        # a página do último desenho, para o próximo retoque
         if geracao != self._geracao or tarefa.estado != "concluida":
             return
-        pixels, caixas, eixos, elementos = tarefa.resultado
+        pixels, caixas, eixos, elementos, _guardada = tarefa.resultado
         self._dpi_da_previa = dpi
         figura = self.figura
         if figura is not None:
