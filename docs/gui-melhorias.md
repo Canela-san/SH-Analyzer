@@ -18,6 +18,12 @@ Cada item diz o que muda, por que e um caminho para fazer.
 Os itens marcados [x] foram feitos junto com esta avaliação. A lista anterior (a da v0.9, com as validações na
 bancada e no Windows) continua no `docs/gui-plan.md`, seção 16.
 
+**A P1 foi feita em 28/11** (cada item diz como, e o que ficou de fora), menos duas coisas:
+
+- **a troca de tema** caiu de 2,8–4,5 s para ~0,5 s, e não para 0,3 s (a seção 7 diz o que falta);
+- **o teste instável do pacote reproduzível** ganhou as duas medidas, mas ainda é preciso ver se a falha volta
+  (seção 8).
+
 **O resumo, em ordem:**
 
 1. **Os painéis lado a lado ou por cima**, com o alfinete em cada um; o caderno nasce por cima (seção 1).
@@ -48,7 +54,7 @@ bancada e no Windows) continua no `docs/gui-plan.md`, seção 16.
   - a janela visível some da barra da vista;
   - as colunas das Medidas são cortadas ("c...").
 
-- [ ] **P1. O alfinete ("Fixar") no título de cada painel.**
+- [x] **P1. O alfinete ("Fixar") no título de cada painel.**
   - **Fixado** (o padrão de todos, menos o Caderno): como hoje, lado a lado.
   - **Solto:** o painel sai do layout e fica **por cima** do que estiver atrás, ancorado no mesmo lado, com a sombra
     e a borda que o separam do gráfico. O gráfico ocupa o espaço inteiro por baixo.
@@ -69,6 +75,12 @@ bancada e no Windows) continua no `docs/gui-plan.md`, seção 16.
     - **o corpo do painel** muda de pai entre o dock e a camada, e os sinais e o estado ficam;
     - **a sombra** é pintada na moldura. O `QGraphicsDropShadowEffect` repintaria o painel inteiro a cada quadro, por
       cima do gráfico.
+  - **Feito (28/11):** `componentes/painel_solto.py`. O alfinete fica no título de cada painel (o Projeto, o Inspetor,
+    o de baixo e o Caderno), com o menu dos modos (fixo, por cima, recolher ao clicar fora) e dos lados. O painel
+    solto é uma moldura filha da janela, por cima do centro, com a sombra pintada, o tamanho pela borda de dentro e o
+    lado pelo arrasto do título; o duplo clique fixa. O estado fica nas preferências (`paineis/<nome>`), e o "Voltar
+    ao layout padrão" o volta.
+  - **Ficou de fora:** o trilho do painel solto fica no lado de casa dele; o painel de baixo só fica solto embaixo.
 - [ ] **P2. O painel solto translúcido** (85 a 100 %), que fica mais transparente enquanto o mouse está no gráfico.
 - [ ] **P2. Uma vista numa janela própria,** para o segundo monitor: a aba arrastada para fora vira uma janela com o
   gráfico e volta ao fechar. Serve a quem mede com o gráfico num monitor e as tabelas no outro.
@@ -83,15 +95,24 @@ bancada e no Windows) continua no `docs/gui-plan.md`, seção 16.
   - copiar as informações do sistema, para relatar um problema.
 
   O `CITATION.cff` estava na 0.9.0 na release da 0.9.1; agora um teste o prende à versão do `pyproject.toml`.
-- [ ] **P1. Os acertos pequenos** achados nas capturas:
+- [x] **P1. Os acertos pequenos** achados nas capturas:
   - **a "Taxa medida" no Inspetor** sai sem o separador de milhar ("399998,72 Hz"), ao lado da "Taxa total" com ele
     ("400 000 Hz"): o `numero` da interface agrupa o `"d"` e não o `".2f"`;
   - **o "Início"** sai no ISO cru ("2026-11-28T20:20:57+00:00"): a data e a hora locais, com o fuso, e o UTC na dica;
   - **o sinal de menos** dos números dos eixos da Análise é o hífen ("-50"); nas figuras é o "−" de verdade.
-- [ ] **P1. O modo foco** (F11): esconde a barra de cima, os painéis e a barra de status, e o gráfico ocupa a tela;
+  - **Feito (28/11):** a "Taxa medida" com o separador de milhar (o `formatar_campo` agrupa os `.Nf` a partir de
+    10 000); o "Início" na data e na hora locais com o fuso (`formatar_data_hora`), e o UTC na dica.
+  - **O sinal de menos era um falso achado:** os eixos da Análise já usam o "−" (U+2212); a fonte mono o desenha
+    curto, e na captura ele parecia o hífen.
+- [x] **P1. O modo foco** (F11): esconde a barra de cima, os painéis e a barra de status, e o gráfico ocupa a tela;
   Esc volta. Serve à apresentação e à análise fina.
-- [ ] **P1. As disposições salvas** ("Medição", "Análise", "Apresentação"), com nome, num menu e na paleta. Cada uma
+  - **Feito (28/11):** no menu Exibir e na paleta; esconde a barra, a barra de status, os painéis e os trilhos e põe a
+    janela em tela cheia; F11 ou Esc voltam ao que era.
+- [x] **P1. As disposições salvas** ("Medição", "Análise", "Apresentação"), com nome, num menu e na paleta. Cada uma
   guarda os painéis abertos, os tamanhos, os soltos e a grade das vistas. Hoje há só o "Layout padrão".
+  - **Feito (28/11):** `componentes/disposicoes.py`. "Salvar a disposição…" pede o nome e guarda o estado dos docks,
+    os modos dos painéis soltos e a grade das vistas; o submenu "Disposições da janela" e a paleta as aplicam, e cada
+    uma se apaga pelo submenu.
 - [ ] **P2. O histórico do desfazer:** os passos num menu do botão de desfazer (ou num painel, o `QUndoView`), para
   voltar vários de uma vez.
 - [ ] **P2. A ordem das abas** arrastando, como um passo de desfazer. Hoje é fixa: a ordem das vistas no projeto.
@@ -108,10 +129,15 @@ bancada e no Windows) continua no `docs/gui-plan.md`, seção 16.
 
 ## 3. A Análise
 
-- [ ] **P1. A lista das anotações,** numa aba do painel de baixo: as da vista, com o tipo, o texto e onde estão. O
+- [x] **P1. A lista das anotações,** numa aba do painel de baixo: as da vista, com o tipo, o texto e onde estão. O
   clique leva até a anotação. Os grupos (as camadas) se mostram e se escondem juntos, e há o "travar todas".
-- [ ] **P1. O alvo que gruda no dado:** com Shift (ou sempre, nas preferências), a ponta da seta e o marcador grudam
+  - **Feito (28/11):** a aba "Anotações" do painel de baixo (`areas/analise/lista_de_anotacoes.py`): a árvore por
+    grupo, a caixa que mostra e esconde (a escondida não vai para a figura), o clique que leva até ela, o "Travar
+    todas", o "Mostrar todas" e o "Pôr no grupo…". Os campos `oculta` e `grupo` vão com o projeto.
+- [x] **P1. O alvo que gruda no dado:** com Shift (ou sempre, nas preferências), a ponta da seta e o marcador grudam
   na amostra mais próxima do traço, ou no pico do espectro.
+  - **Feito (28/11):** a seta e o marcador grudam na amostra mais perto (no espectro, no máximo local) a menos de 24
+    px; o botão de mira da barra das anotações o deixa sempre ligado, e o Ctrl inverte na hora.
 - [ ] **P2. A anotação de medida:** a amplitude, o RMS ou a THD do trecho, que se recalcula quando a cadeia do traço
   muda.
 - [ ] **P2. Os modelos de anotação** (carimbos): um estilo salvo com nome, como os modelos de estilo das figuras, e o
@@ -121,15 +147,21 @@ bancada e no Windows) continua no `docs/gui-plan.md`, seção 16.
 
 ## 4. O caderno de notas
 
-- [ ] **P1. Por cima por padrão** (a seção 1).
-- [ ] **P1. Um "caderno" só.**
+- [x] **P1. Por cima por padrão** (a seção 1).
+  - **Feito (28/11):** o Caderno nasce solto, por cima, à direita, com 420 px e o "x" de fechar.
+- [x] **P1. Um "caderno" só.**
   - **O problema:** o projeto tem a seção "Notas" (o caderno de bancada da sessão, no `anotacoes.md`), e agora há o
     Caderno de notas. São nomes parecidos para coisas em lugares diferentes, e o pedido do caderno já notou a coincidência.
   - **A proposta:** o caderno de bancada vira uma página do Caderno ("Bancada · 28/11", só acrescentada, como hoje), e
     a seção "Notas" da árvore leva a ela. Se as duas coisas precisarem ficar separadas, a de bancada passa a se chamar
     "Diário de bancada".
-- [ ] **P1. A matemática na página formatada:** `$...$` e `$$...$$` desenhados pelo mathtext do Matplotlib, que o
+  - **Feito (28/11), pelo segundo caminho:** o caderno de bancada da sessão virou "Diário de bancada" na interface (a
+    árvore, a Captura, o diagnóstico, os logs e o inspetor). O `anotacoes.md` e o título dele no arquivo ficam os
+    mesmos, os do `sessao_lab.sh`.
+- [x] **P1. A matemática na página formatada:** `$...$` e `$$...$$` desenhados pelo mathtext do Matplotlib, que o
   aplicativo já tem.
+  - **Feito (28/11):** `componentes/matematica.py`. Fora do código, com a regra do `$` do Pandoc; a fórmula que o
+    mathtext não entende fica escrita.
 - [ ] **P2. As notas do projeto:** uma página que vai com o projeto (ao lado do `.shproj`), além das páginas soltas
   da pasta de dados.
 - [ ] **P2. Exportar a página** em PDF ou HTML, com as imagens, e com as referências como texto legível (o relatório da
@@ -170,19 +202,24 @@ primeira vez e ~0,45 s a cada mudança, até numa só mudança de altura.
 
 ### 5.2 A página como tela de edição (clicar e arrastar)
 
-- [ ] **P1. O mapa dos elementos.**
+- [x] **P1. O mapa dos elementos.**
   - **O que o desenho devolve,** com a imagem:
     - a caixa, em pixels, de cada elemento: o nome e os números de cada eixo, a legenda e cada entrada dela, o rótulo
       (a), cada anotação, o inset e o retângulo que ele amplia;
     - a transformação de cada eixo (do dado ao pixel).
   - **De onde vem:** o Matplotlib sabe tudo isso depois do `draw` (`get_window_extent`, `transData`). Hoje o desenho já
     devolve as caixas dos painéis (`paineis`); é estender.
-- [ ] **P1. Escolher qualquer elemento pelo clique.**
+  - **Feito (28/11):** `dados/mapa_da_pagina.py`. O desenho devolve os eixos (com a conversão entre o pixel e o dado),
+    o rótulo, os nomes dos eixos, a legenda e cada entrada, cada anotação, o inset, as divisões da grade e a borda de
+    baixo.
+- [x] **P1. Escolher qualquer elemento pelo clique.**
   - **Ao passar o mouse:** o contorno do elemento.
   - **Ao escolher:** a moldura com as alças, e a coluna da direita na seção dele. Clicar no nome do eixo abre os Eixos
     com o campo do nome em foco.
   - **Pelo teclado:** Tab e Shift+Tab passam de um elemento ao outro; Esc volta à figura.
-- [ ] **P1. Arrastar para mudar.**
+  - **Feito (28/11):** o contorno ao passar, as alças ao escolher, a aba e o campo do elemento. O campo aparece sem
+    tirar o foco da página, para as setas continuarem movendo o escolhido.
+- [x] **P1. Arrastar para mudar.**
   - **A legenda,** para qualquer lugar: a posição exata (`bbox_to_anchor`), além dos cantos de hoje.
   - **O rótulo (a) e o nome dos eixos:** o deslocamento, em pt.
   - **As anotações:** o texto, as pontas e o alvo da seta, as bordas da região. São as mesmas alças da Análise
@@ -196,12 +233,22 @@ primeira vez e ~0,45 s a cada mudança, até numa só mudança de altura.
   - **Durante o arrasto,** o Qt desenha o elemento por cima da imagem, a 60 quadros por segundo; ao soltar, o
     Matplotlib redesenha uma vez.
   - **Cada arrasto** é um passo de desfazer.
-- [ ] **P1. As guias e o grudar.**
+  - **Feito (28/11):** a legenda (vira "livre"), o rótulo e os nomes dos eixos (em pt; o pacote reproduzível os
+    refaz), a anotação inteira, o inset (mover e esticar pelo canto), os limites (arrastar os dados; Ctrl e a roda
+    ampliam), as divisões da grade e a borda de baixo. A tela mostra o arrasto, e o soltar é um passo de desfazer
+    (`areas/figuras/edicao_na_pagina.py`).
+  - **Ficou de fora:** as alças de cada ponta da anotação e o trecho que o inset amplia (os dois ficam nos campos). Os
+    limites do painel não mudam a vista; por isso o arrasto não pergunta se congela.
+- [x] **P1. As guias e o grudar.**
   - **Onde gruda:** nas bordas e nos centros dos eixos e dos outros elementos, e na margem da página. Alt solta.
   - **Pelo teclado:** as setas movem 0,5 pt (com Shift, 5 pt).
-- [ ] **P1. Escrever no lugar.**
+  - **Feito (28/11):** as guias nas bordas e no meio dos eixos e do inset e no meio da página, a menos de 5 px; Alt
+    solta; as setas movem 0,5 pt (Shift, 5 pt).
+- [x] **P1. Escrever no lugar.**
   - **O duplo clique** num título, num nome de eixo, numa entrada da legenda ou numa anotação abre o campo ali mesmo.
   - **A matemática** (`$\Delta f$`) aparece na prévia enquanto se escreve.
+  - **Feito (28/11):** o duplo clique (ou Enter, ou F2) abre o campo ali mesmo, com a prévia da matemática embaixo;
+    Enter grava, Esc desiste. Na entrada da legenda, muda o nome do traço no painel.
 - [ ] **P2. O menu do clique direito** de cada elemento:
   - o estilo dele;
   - esconder;
@@ -218,22 +265,31 @@ primeira vez e ~0,45 s a cada mudança, até numa só mudança de altura.
 
 ### 5.3 O vetorial fácil
 
-- [ ] **P1. Exportar num gesto.**
+- [x] **P1. Exportar num gesto.**
   - **Ctrl+E** exporta no último formato e na última pasta da figura, sem o diálogo; o nome sai do nome da figura.
   - **Ctrl+Shift+E** abre as opções.
   - **O botão "Exportar"** vai para a barra da página, não só para o fim da coluna.
-- [ ] **P1. Arrastar a página para fora.**
+  - **Feito (28/11):** o Ctrl+E e o "Exportar" da barra da página gravam no último arquivo da figura (a primeira vez
+    pergunta); o Ctrl+Shift+E abre a aba Exportar.
+- [x] **P1. Arrastar a página para fora.**
   - **Para onde:** o gerenciador de arquivos, o Inkscape, o LibreOffice, ou o Overleaf no navegador.
   - **O que leva:** o arquivo no formato escolhido, PDF ou SVG.
   - **Como:** um `QDrag` com o arquivo gravado na hora numa pasta temporária.
-- [ ] **P1. Copiar como vetorial.**
+  - **Feito (28/11):** a alça "Arrastar" da barra da página leva o arquivo (o PDF, ou o vetorial escolhido) gravado
+    numa pasta temporária.
+- [x] **P1. Copiar como vetorial.**
   - **Hoje** o copiar põe a PNG e o SVG.
   - **Acrescentar o PDF** (`application/pdf`), que o LibreOffice e o Inkscape colam como vetor.
   - **No Windows, o EMF:** o Word cola o EMF como vetor, e o SVG como imagem.
-- [ ] **P1. Manter exportada.**
+  - **Feito (28/11):** o copiar põe também o PDF.
+  - **Ficou de fora:** o EMF no Windows (pede o formato nativo da área de transferência, o `CF_ENHMETAFILE`).
+- [x] **P1. Manter exportada.**
   - **A ideia:** a figura ligada a um arquivo (o PDF que o LaTeX do artigo inclui) é exportada de novo a cada mudança,
     sozinha, com um aviso no canto.
   - **Para quê:** o artigo sempre com a figura de agora.
+  - **Feito (28/11):** a caixa "Manter exportada" da aba Exportar liga a figura a um arquivo, gravado de novo 1,5 s
+    depois de cada mudança da figura ou da vista ligada. A ligação vai com o projeto, e ligar e desligar são passos de
+    desfazer.
 - [ ] **P2. Exportar todas** as figuras do projeto de uma vez, numa pasta (cada uma no formato dela, ou em PDF e PNG),
   para a entrega do artigo e do relatório.
 - [ ] **P2. Os perfis de exportação** por revista, ligados aos modelos de página:
@@ -246,17 +302,21 @@ primeira vez e ~0,45 s a cada mudança, até numa só mudança de altura.
 
 ### 5.4 O estilo e a personalização
 
-- [ ] **P1. As paletas dos traços,** aplicadas à figura inteira com um clique (hoje a cor é traço a traço):
+- [x] **P1. As paletas dos traços,** aplicadas à figura inteira com um clique (hoje a cor é traço a traço):
   - Okabe–Ito, segura para o daltonismo;
   - a do tema;
   - tons de cinza com tracejados diferentes, para a impressão em preto e branco;
   - viridis amostrada.
-- [ ] **P1. Os eixos:**
+  - **Feito (28/11):** as quatro, no campo "Paleta" do estilo; o estilo de um traço no painel ainda ganha da paleta.
+- [x] **P1. Os eixos:**
   - a escala logarítmica em x e em y (hoje só o x do espectro, vindo da vista);
   - esconder a moldura de cima e a da direita;
   - as marcas menores e a direção das marcas em cada eixo;
   - o formato dos números (científico, de engenharia, casas fixas);
   - o segundo eixo com outra unidade (a frequência e a ordem harmônica).
+  - **Feito (28/11):** a escala do x e do y (o espectro em log nos dois), o formato dos números do y, as marcas
+    menores e a ordem harmônica num segundo x em cima do espectro (50 ou 60 Hz). A moldura de quatro lados já existia.
+  - **Ficou de fora:** a direção das marcas eixo a eixo (ela vale para a figura inteira).
 - [ ] **P2. O título do painel e o texto livre.**
   - **O título do painel,** além do rótulo (a).
   - **O texto livre** na figura, fora dos eixos: a seta entre dois painéis, a nota de rodapé.
@@ -274,13 +334,18 @@ primeira vez e ~0,45 s a cada mudança, até numa só mudança de altura.
 
 ### 5.5 Os painéis
 
-- [ ] **P1. Todos os tipos de vista nas figuras,** começando pelos que um artigo pede:
+- [x] **P1. Todos os tipos de vista nas figuras,** começando pelos que um artigo pede:
   - **primeiro:**
     - o espectrograma, com a barra de cores;
     - as bandas e os harmônicos, em barras;
     - a qualidade e os eventos, no tempo;
     - o XY e o histograma;
   - **depois:** a sonda (o Bode), a transferência e as métricas.
+  - **Feito (28/11):** os 11 tipos entram pelo gráfico que a vista mostra, lido do PyQtGraph
+    (`areas/figuras/extrair.py` → `dados/grafico_generico.py`) e refeito no estilo da figura, com as cores do tema
+    claro.
+  - **Ficou de fora:** o painel congelado desses tipos não desenha (avisa); o pacote reproduzível recusa a imagem (o
+    espectrograma) e o preenchimento entre curvas, com a razão.
 - [ ] **P2. A grade com tamanhos diferentes:** o peso da linha e da coluna, o vão entre os painéis, e a célula vazia
   de propósito.
 - [ ] **P2. O painel de imagem:** a foto da bancada ou o esquema do circuito como o painel (a), ao lado dos gráficos (b)
@@ -302,29 +367,39 @@ primeira vez e ~0,45 s a cada mudança, até numa só mudança de altura.
 
 ### 5.7 Tirar ou mudar
 
-- [ ] **P1. Abrir a página no "caber".**
+- [x] **P1. Abrir a página no "caber".**
   - **O problema:** no "tamanho real", a página de uma coluna (88 mm) ocupa ~330 px no meio de uma área de ~840 px, e
     o resto fica vazio.
   - **A proposta:** abrir no "caber", com um teto de zoom, e o "100 %" (o tamanho real) a um clique, para conferir as
     letras.
-- [ ] **P1. Tirar a lista "Modelos" da lateral.**
+  - **Feito (28/11):** com o teto de 2×; o "100 %" a um clique, e a escolha fica lembrada.
+- [x] **P1. Tirar a lista "Modelos" da lateral.**
   - **O problema:** um clique troca a página da figura escolhida, ou cria uma figura. É fácil de clicar sem querer, e a
     lista ocupa metade da lateral.
   - **O lugar dela:**
     - o campo "Modelo" da seção Página, que já existe;
     - o menu do "+" (nova figura), com os modelos e uma miniatura de cada.
-- [ ] **P1. As propriedades em abas,** no lugar das nove seções empilhadas numa coluna que rola:
+  - **Feito (28/11):** os modelos foram para a seta do "+", com a miniatura de cada.
+- [x] **P1. As propriedades em abas,** no lugar das nove seções empilhadas numa coluna que rola:
   - **as abas:** Figura, Painel, Elemento e Exportar;
   - **qual abre:** a do que foi escolhido na página;
   - **as seções** lembram se estão abertas.
+  - **Feito (28/11):** as quatro abas; o clique num painel abre a dele, e o num elemento, a do elemento. As seções
+    fecham pela seta e ficam lembradas.
 - [ ] **P2. As miniaturas** das figuras na lista (da última página desenhada), e a ordem arrastando.
 
 ### 5.8 A prévia mais rápida
 
-- [ ] **P1. Não redesenhar o que não mudou.**
+- [x] **P1. Não redesenhar o que não mudou.**
   - **Guardar a figura do Matplotlib** entre as edições.
   - **Mudar só o artista:** uma cor, um texto ou a legenda muda o artista e desenha de novo.
   - **Hoje** cada mudança monta a página do zero.
+  - **Feito (28/11):** `dados/retoque.py`. Com os mesmos dados colhidos (a assinatura deles) e o mesmo dpi, uma
+    mudança só do estilo dos traços, da legenda dentro do eixo ou dos deslocamentos troca os artistas da página
+    guardada e só rasteriza: de 0,19 s para 0,10 s na página do exemplo. A retocada sai igual à desenhada do zero,
+    pixel a pixel (`tests/test_gui_retoque.py`). O resto (um texto, os limites, o estilo da figura) monta a página do
+    zero.
+  - **O que sobra é a rasterização das curvas** (~0,1 s a 200 dpi): o P2 das duas passadas é o próximo passo.
 - [ ] **P2. Guardar os dados de cada painel** (o que o `colher` junta, pela vista e pela janela): mudar o estilo não
   lê as pirâmides de novo.
 - [ ] **P2. Desenhar em duas passadas** durante um ajuste contínuo (girar um número, arrastar): primeiro na metade do
@@ -351,12 +426,19 @@ Medido nesta avaliação, sem tela (1 440 × 900):
   escuro. É o número mais alto da avaliação;
 - **a página do exemplo nas Figuras:** 0,36 s na primeira vez e ~0,45 s a cada mudança.
 
-- [ ] **P1. A prévia das figuras** (a seção 5.8): é o que mais se espera hoje.
-- [ ] **P1. A depreciação do NumPy 2.5 no PyQtGraph.**
+**Depois da P1 (28/11):** a troca de tema leva ~0,5 s; nas Figuras, o desenho no dpi da tela leva 0,19 s do zero e
+0,10 s no retoque (a seção 5.8).
+
+- [x] **P1. A prévia das figuras** (a seção 5.8): é o que mais se espera hoje.
+  - **Feito (28/11):** a seção 5.8.
+- [x] **P1. A depreciação do NumPy 2.5 no PyQtGraph.**
   - **O aviso:** `functions.py`, `d1.shape = ...`, nas vistas de bandas, 9 vezes na suíte.
   - **O risco:** hoje é aviso; numa versão futura do NumPy vira erro, e as bandas param de desenhar.
   - **O que fazer:** acompanhar o PyQtGraph, de onde vem a correção, e, até ela, travar o NumPy abaixo da versão que
     tirar o recurso.
+  - **Feito (28/11), sem travar o NumPy:** `graficos/remendos.py` troca o `downsample` do PyQtGraph pela mesma conta
+    com o `reshape`. O mapa de bandas liga a redução automática (o `setAutoDownsample`, para 18 000 janelas). O
+    remendo só entra enquanto o código do PyQtGraph ainda tem a linha depreciada.
 - [ ] **P1. A troca de tema em menos de 0,3 s** (hoje 2,8 a 4,5 s, medida acima).
   - **Primeiro, medir onde vai o tempo** (o `cProfile` na troca): o QSS reaplicado a todos os widgets, os ícones
     redesenhados, os gráficos do PyQtGraph restilizados.
@@ -364,6 +446,18 @@ Medido nesta avaliação, sem tela (1 440 × 900):
     - as cores comuns pela `QPalette`, e um QSS só com o que ela não faz;
     - os ícones da cor certa já no cache dos dois temas;
     - a restilização dos gráficos só nas vistas visíveis, e nas outras ao aparecer.
+  - **Feito em parte (28/11): de 2,8–4,5 s para ~0,5 s** (`tema/aplicar.py`, `_trocar_o_qss`).
+  - **O que o `cProfile` mostrou:** o tempo era quase todo o `setStyleSheet` da aplicação (2,6 s) e o `setStyle` do
+    Fusion (0,4 s), repetido a cada troca.
+  - **A causa:** trocar um QSS da aplicação por outro vai pelo `repolish` da folha de estilo, que percorre os filhos
+    de cada widget. Tirar o QSS e pôr o novo cria uma folha nova, num passo por widget (0,2 + 0,3 s). O Fusion agora
+    entra uma vez só, e o filtro dos nomes acessíveis sai durante a troca.
+  - **A `QPalette` não resolve:** o `palette(...)` dentro do QSS não muda quando a paleta muda (conferido).
+  - **O que falta para os 0,3 s:** repolir os 2 344 widgets custa 0,33 s até com um QSS de uma regra só. 1 700 deles
+    são das áreas montadas depois da primeira pintura (a Aquisição e as Figuras), escondidas. Sem elas, a troca leva
+    0,23 s.
+  - **O próximo passo:** montar essas áreas fora da pilha de páginas (sem polir) até a primeira visita, ou dividir as
+    seções grandes da Aquisição (Capturar, 540 widgets; Manutenção, 305).
 - [ ] **P2. O OpenGL opcional no gráfico** (a seção 3).
 - [ ] **P3. O instalador menor** (já na lista da v0.9): ele tem 420 MB.
 
@@ -420,6 +514,12 @@ Medido nesta avaliação, sem tela (1 440 × 900):
     - guardar as duas imagens quando o teste falha, numa pasta que a rodada seguinte não apaga;
     - desenhar a figura do pacote sobre o `rcParams` padrão, e não sobre o do processo (o script do pacote roda num
       processo limpo).
+  - **Os dois passos foram feitos (28/11):**
+    - todo desenho de figura parte do `rcParams` com que o Matplotlib abriu, e não do que o processo mudou
+      (`estilo_de_partida`);
+    - quando o script acusa pixels diferentes, a figura, a refeita e as diferenças em vermelho ficam em
+      `.pytest_cache/d/pacote_que_mudou`.
+  - **Falta ver** se a falha volta em rodadas completas da CI; se voltar, as imagens dizem onde.
 - [ ] **P2. O tempo do boot no simulador por teste.**
   - **Hoje:** os testes de reinício levam ~15 s cada, por causa dos 6 s do boot e dos 4 s da PRU do simulador.
   - **O que fazer:** deixar esses tempos configuráveis por teste e encurtá-los onde a ordem dos eventos não muda.

@@ -8,6 +8,10 @@ O diário e a lista de tarefas do desenvolvimento da GUI. O **plano** (o quê e 
 
 ## Próxima tarefa
 
+> **A P1 de `docs/gui-melhorias.md` está feita (28/11/2026; o diário do dia),** menos dois itens que ficaram em parte:
+> a troca de tema (~0,5 s; o alvo é 0,3 s, e o caminho está medido lá, na seção 7) e o teste instável do pacote
+> reproduzível (as duas medidas feitas; falta ver se a falha volta). A próxima tarefa sai desses dois ou dos P2.
+>
 > **Depois da v0.9.1 (28/11/2026):** a avaliação geral pedida pelo usuário está em `docs/gui-melhorias.md` (os
 > painéis por cima com o alfinete, o caderno por cima por padrão, as Figuras editáveis com o mouse e com todos os tipos
 > de vista, o vetorial num gesto, a troca de tema de 2,8 a 4,5 s, a CI). A próxima tarefa sai dos P1 de lá.
@@ -3606,6 +3610,33 @@ Uma entrada por sessão, a mais nova no fim: o que foi feito, onde parou e o que
   se confirma no próximo envio.
 
   **Cuidado:** a troca de tema leva de 2,8 a 4,5 s com uma captura aberta, medido sem tela; está na lista como P1.
+- **28/11, a P1 de `docs/gui-melhorias.md`** (o pedido do usuário: "implemente a P1"). Cada item da lista diz como
+  ficou e o que ficou de fora; os commits são um por passo.
+  - **Os painéis:** o alfinete e os painéis soltos por cima (`componentes/painel_solto.py`), o Caderno solto por
+    padrão, o modo foco (F11), as disposições salvas (`componentes/disposicoes.py`).
+  - **Os acertos:** a "Taxa medida" com o milhar, o "Início" local com o fuso; o sinal de menos era falso achado.
+  - **A Análise:** a lista das anotações (a aba do painel de baixo, com os grupos e o esconder) e o grudar no dado.
+  - **O caderno:** "Diário de bancada" no lugar do "caderno de bancada" na interface; a matemática na página
+    formatada (`componentes/matematica.py`).
+  - **As Figuras:** a página no "caber", os modelos no "+", as propriedades em abas; o Ctrl+E, o arrastar para fora,
+    o PDF no copiar e o "Manter exportada"; as paletas e os eixos; os 11 tipos de vista pelo gráfico genérico; a
+    página editável com o mouse (`dados/mapa_da_pagina.py`, `areas/figuras/edicao_na_pagina.py`); o retoque da
+    prévia (`dados/retoque.py`, 0,19 s → 0,10 s).
+  - **O desempenho e os testes:** o remendo do `downsample` do PyQtGraph (o aviso do NumPy 2.5); a troca de tema de
+    2,8–4,5 s para ~0,5 s; todo desenho de figura sobre o `rcParams` da partida, e as imagens do pacote guardadas
+    quando o teste instável falhar.
+  - **Parado em:** nada em andamento.
+  - **Próximo:** os dois P1 que ficaram em parte, a troca de tema em 0,3 s e ver se o teste do pacote volta a
+    falhar. O caminho da troca de tema está medido: as áreas montadas depois da primeira pintura (1 700 dos 2 344
+    widgets) fora da pilha, sem polir, até a primeira visita. Depois, os P2 da lista.
+  - **Cuidados aprendidos:**
+    - trocar um QSS da aplicação por outro é lento no Qt (o `repolish` percorre os filhos de cada widget); tirar e
+      pôr é rápido;
+    - o `palette(...)` no QSS não muda com a paleta;
+    - o título do painel nas figuras é o `_left_title` (o estilo põe o `axes.titlelocation` à esquerda), e não o
+      `ax.title`;
+    - o Matplotlib sobe de novo o título deslocado para baixo: o lugar dele fica fixo (`_autotitlepos = False`);
+    - o `grep` atrás de `autoDownsample` não acha o `setAutoDownsample`.
 
 ---
 

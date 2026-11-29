@@ -35,6 +35,18 @@ botão das disposições); o menu **Análises** do canto das abas abre as análi
 As contas longas rodam em segundo plano: a aba **Tarefas** mostra o progresso e cancela; a janela nunca trava.
 Ctrl+/ lista todos os atalhos do teclado e do mouse.
 
+**Os painéis fixos ou por cima.** O alfinete no título de cada painel (o Projeto, o Inspetor, o de baixo e o
+Caderno) o solta: ele sai do lado do gráfico e fica **por cima**, com a sombra, e o gráfico ocupa o espaço inteiro.
+O menu do alfinete escolhe entre ficar aberto até fechar e **recolher ao clicar fora** (o painel que aparece só
+quando precisa), e o lado da janela. A borda de dentro muda o tamanho, arrastar o título leva o painel a outro lado,
+o duplo clique no título o fixa de novo e Esc fecha o solto. Cada painel lembra como ficou; "Voltar ao layout
+padrão" (no botão das disposições e na paleta) desfaz tudo.
+
+**O modo foco** (F11, no menu Exibir) esconde a barra, a barra de status e os painéis, e o gráfico ocupa a tela
+inteira; F11 ou Esc voltam. **As disposições da janela** guardam com um nome os painéis, os soltos e a grade das
+vistas ("Salvar a disposição…", no botão das disposições): o submenu "Disposições da janela" e a paleta as trazem
+de volta.
+
 ## Abrir capturas e pacotes {#abrir}
 
 Ctrl+O abre capturas (`.bin` do `ler_adc`, e o `.csv` e o `.h5` do `adc_tool`), projetos (`.shproj`) e pacotes do
@@ -114,17 +126,28 @@ cadeado trava a anotação (ela não se move nem muda pelo mouse). Cada mudança
 O clique direito no gráfico também põe cada tipo ali e, perto de uma anotação, muda o estilo dela; e leva ao
 caderno de notas uma referência ao ponto, ao trecho entre os cursores, à janela visível ou à anotação.
 
+**O alvo que gruda no dado:** com o Ctrl, a ponta da seta e o marcador grudam na amostra mais perto do traço (no
+espectro, no pico). O botão da mira, na barra de anotação, deixa o grudar sempre ligado, e então o Ctrl o solta.
+
+**A lista das anotações** (a aba **Anotações** do painel de baixo) mostra as da vista à frente, por grupo, com o
+tipo, o texto e onde estão. O clique leva o gráfico até a anotação; a caixa a mostra ou esconde (a escondida não vai
+para a figura); "Pôr no grupo…" junta as escolhidas numa camada, que se mostra e se esconde junta; "Travar todas"
+e "Mostrar todas" valem para a vista inteira.
+
 ## O caderno de notas {#caderno}
 
 Um bloco de notas sempre à mão: **Ctrl+Shift+N** (ou o botão do caderno, no alto da janela) o abre no lado
-direito, em qualquer área, e o recolhe. As páginas são arquivos Markdown na pasta `caderno` da pasta de dados (as
+direito, em qualquer área, e o recolhe. Ele abre **por cima** do gráfico, sem o empurrar; o alfinete o fixa ao lado,
+como os outros painéis. As páginas são arquivos Markdown na pasta `caderno` da pasta de dados (as
 mesmas que qualquer editor abre); a gravação é sozinha.
 
 O editor entende o Markdown enquanto se escreve: `#` faz um título (`##` um subtítulo), `**negrito**`, `*itálico*`,
 `~~tachado~~`, `` `código` ``, as listas (`-` e `1.`), as tarefas (`- [ ]`, e a feita, `- [x]`), as citações (`>`),
 os blocos de código (```` ``` ````), as tabelas e os links. As listas continuam no Enter (um item vazio as acaba) e Tab
 muda o nível. A barra e os atalhos põem cada marcação: Ctrl+B, Ctrl+I, Ctrl+K (o link), Ctrl+Shift+X (o tachado),
-Ctrl+1, 2 e 3 (os títulos) e Ctrl+Shift+L (a tarefa). "Ver" mostra a página formatada. Uma imagem colada (Ctrl+V)
+Ctrl+1, 2 e 3 (os títulos) e Ctrl+Shift+L (a tarefa). "Ver" mostra a página formatada, com a matemática
+desenhada: `$\Delta f$` no meio do texto e `$$P = V I \cos\varphi$$` sozinha, como nas figuras (fora do código;
+`\$` é o cifrão). Uma imagem colada (Ctrl+V)
 fica guardada no caderno, e "Imagem da vista" põe a do gráfico à frente.
 
 **As referências aos gráficos** são links para um ponto ou um trecho de uma vista: o clique direito no gráfico
@@ -290,6 +313,50 @@ programa de qualidade de energia ou de áudio. **Captura** grava os traços como
 captura nova, que entra no projeto como fonte: a **fonte derivada**, para medir, comparar ou exportar o sinal já
 filtrado ou corrigido como se fosse uma captura (até 40 milhões de valores; ela começa em 0 s, e o instante do
 trecho fica na proveniência ao lado).
+
+**A página e as propriedades.** A página abre no tamanho que cabe na tela; o botão da lupa a mostra no tamanho real
+(os milímetros de verdade, para conferir as letras), e a escolha fica lembrada. A seta do **+** cria uma figura num
+modelo de página, com a miniatura de cada. As propriedades ficam em quatro abas: **Figura** (a página, o estilo e a
+grade), **Painel** (a vista, o rótulo, os eixos e os traços), **Elemento** (o inset e as anotações) e **Exportar**;
+o clique num painel abre a aba dele, e cada seção fecha pela seta e fica lembrada.
+
+**Todos os tipos de vista** viram painel: além do tempo e do espectro, o espectrograma (com a barra de cores), as
+bandas, os harmônicos e o histograma (em barras), a qualidade, os eventos, o XY, a transferência, as métricas, o
+Instrumento e os perfis de sonda. A figura mostra o que a vista mostra, no estilo da figura e com as cores do tema
+claro. Congelado, um painel desses tipos avisa em vez de desenhar.
+
+**O estilo da figura inteira:** a **paleta** dos traços (Okabe–Ito, segura para o daltonismo; a do aplicativo; tons
+de cinza com tracejados, para o preto e branco; viridis), as marcas menores e, painel a painel, a escala do x e do y
+(o espectro em log nos dois), o formato dos números do y (científico, de engenharia, casas fixas) e a ordem harmônica
+num segundo x em cima do espectro (50 ou 60 Hz). O estilo de um traço no painel ainda ganha da paleta.
+
+**Editar com o mouse, na própria página:**
+
+- **passar** por um elemento o contorna; **clicar** o escolhe e abre a aba e o campo dele. Os elementos são os
+  eixos, o rótulo (a), os nomes dos eixos, a legenda e cada entrada dela, as anotações, o inset, as divisões da grade
+  e a borda de baixo da página;
+- **arrastar** a legenda a solta em qualquer lugar; o rótulo e os nomes dos eixos andam (em pt); a anotação anda
+  inteira (a travada não); o inset anda, e muda de tamanho pelo canto de baixo à direita; arrastar os dados muda os
+  limites do painel, e **Ctrl e a roda** os ampliam; as divisões entre os painéis mudam as alturas e as larguras; a
+  borda de baixo muda a altura da figura. Cada arrasto é um passo de desfazer;
+- **as guias** aparecem quando o elemento encosta na borda ou no meio de um eixo, do inset ou da página, e ele gruda;
+  **Alt** solta;
+- **o teclado:** as setas movem o escolhido 0,5 pt (com Shift, 5 pt); Tab e Shift+Tab passam de um elemento a outro;
+  Esc o solta;
+- **o duplo clique** (ou Enter, ou F2) num texto o edita ali mesmo: o rótulo, o nome de um eixo, o texto de uma
+  anotação ou o nome de um traço na legenda. Com `$`, a prévia da matemática aparece embaixo; Enter grava, Esc
+  desiste.
+
+A prévia só monta a página de novo quando precisa: mudar a cor de um traço, a legenda ou um texto arrastado troca só
+o que mudou.
+
+**O vetorial num gesto:** **Ctrl+E** (ou o "Exportar" da barra da página) grava a figura no último arquivo dela,
+sem o diálogo (a primeira vez pergunta onde); **Ctrl+Shift+E** abre a aba Exportar. A alça **Arrastar**, na barra da
+página, leva o arquivo (em PDF, ou no vetorial escolhido) para o gerenciador de arquivos, o Inkscape, o LibreOffice
+ou o navegador. O copiar põe a PNG, o SVG e o PDF. **"Manter exportada"**, na aba Exportar, liga a figura a um
+arquivo (o PDF que o LaTeX do artigo inclui): ele é gravado de novo a cada mudança da figura ou da vista ligada, e a
+ligação vai com o projeto.
+
 
 ## O relatório da captura {#relatorio}
 
