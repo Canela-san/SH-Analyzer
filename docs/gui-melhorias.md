@@ -20,7 +20,7 @@ bancada e no Windows) continua no `docs/gui-plan.md`, seção 16.
 
 **A P1 foi feita em 28/11** (cada item diz como, e o que ficou de fora), menos duas coisas:
 
-- **a troca de tema** caiu de 2,8–4,5 s para ~0,5 s, e não para 0,3 s (a seção 7 diz o que falta);
+- **a troca de tema** caiu de 2,8–4,5 s para ~0,5 s na P1, e para ~0,27 s na P2 (a seção 7);
 - **o teste instável do pacote reproduzível** ganhou as duas medidas, mas ainda é preciso ver se a falha volta
   (seção 8).
 
@@ -503,7 +503,7 @@ Medido nesta avaliação, sem tela (1 440 × 900):
 - **a página do exemplo nas Figuras:** 0,36 s na primeira vez e ~0,45 s a cada mudança.
 
 **Depois da P1 (28/11):** a troca de tema leva ~0,5 s; nas Figuras, o desenho no dpi da tela leva 0,19 s do zero e
-0,10 s no retoque (a seção 5.8).
+0,10 s no retoque (a seção 5.8). **Depois da P2 (29/11):** a troca de tema leva ~0,27 s.
 
 - [x] **P1. A prévia das figuras** (a seção 5.8): é o que mais se espera hoje.
   - **Feito (28/11):** a seção 5.8.
@@ -515,7 +515,7 @@ Medido nesta avaliação, sem tela (1 440 × 900):
   - **Feito (28/11), sem travar o NumPy:** `graficos/remendos.py` troca o `downsample` do PyQtGraph pela mesma conta
     com o `reshape`. O mapa de bandas liga a redução automática (o `setAutoDownsample`, para 18 000 janelas). O
     remendo só entra enquanto o código do PyQtGraph ainda tem a linha depreciada.
-- [ ] **P1. A troca de tema em menos de 0,3 s** (hoje 2,8 a 4,5 s, medida acima).
+- [x] **P1. A troca de tema em menos de 0,3 s** (era 2,8 a 4,5 s, medida acima).
   - **Primeiro, medir onde vai o tempo** (o `cProfile` na troca): o QSS reaplicado a todos os widgets, os ícones
     redesenhados, os gráficos do PyQtGraph restilizados.
   - **Os caminhos prováveis:**
@@ -534,6 +534,17 @@ Medido nesta avaliação, sem tela (1 440 × 900):
     0,23 s.
   - **O próximo passo:** montar essas áreas fora da pilha de páginas (sem polir) até a primeira visita, ou dividir as
     seções grandes da Aquisição (Capturar, 540 widgets; Manutenção, 305).
+  - **Feito (29/11): de ~0,51 s para ~0,27 s** (a mediana de 7 trocas, sem tela, com o exemplo, um traço e as três
+    áreas montadas; sem as Figuras e a Aquisição, 0,25 s). `tema/adormecidas.py`: as páginas escondidas da pilha das
+    áreas e da das seções da Aquisição ficam de fora da troca, e são repolidas ao aparecer (o custo sai uma vez, na
+    primeira visita depois da troca). O Inspetor da fonte, escondido, se refaz ao aparecer.
+  - **O que a medida mostrou:** montar fora da pilha não basta, porque todo widget novo pede para ser polido assim que
+    nasce, escondido ou não. E deixar de repolir as escondidas só tirava 0,06 s: o Qt manda o `StyleChange` a todos
+    os widgets em cada troca. As duas marcas juntas (não polido e com estilo próprio, só durante a troca) levam aos
+    0,27 s. `tests/test_gui_tema_adormecidas.py` confere que a página acordada fica igual à que trocou pelo caminho de
+    sempre (as cores, a fonte, o tamanho e o que está escondido de cada widget), também na troca da densidade.
+  - **Ficou de fora:** com a Aquisição à frente, as seções escondidas dela também ficam de fora; as abas e as vistas
+    da Análise, não (são poucas).
 - [x] **P2. O OpenGL opcional no gráfico** (a seção 3).
   - **Feito (29/11):** Configurações → Números → "OpenGL nos gráficos" (desligado por padrão): os gráficos abertos
     trocam de viewport na hora, e os novos nascem com ele; sem um contexto OpenGL, a linha explica e fica

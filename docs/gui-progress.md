@@ -9,8 +9,9 @@ O diário e a lista de tarefas do desenvolvimento da GUI. O **plano** (o quê e 
 ## Próxima tarefa
 
 > **A P2 de `docs/gui-melhorias.md` está feita (29/11/2026; o diário do dia):** os 34 itens, cada um com o que foi
-> feito e o que ficou de fora. Falta medir dois na máquina de verdade: o `ler_adc resumo` no Cortex-A8 da placa e o
-> OpenGL com muitos traços ao vivo numa placa de vídeo. A próxima tarefa sai dos P3 de lá.
+> feito e o que ficou de fora, e a troca de tema do P1 em ~0,27 s (o alvo era 0,3 s). Falta medir dois na máquina de
+> verdade: o `ler_adc resumo` no Cortex-A8 da placa e o OpenGL com muitos traços ao vivo numa placa de vídeo. Do P1,
+> só falta ver se o teste instável do pacote volta. A próxima tarefa sai dos P3 de lá.
 >
 > **A P1 de `docs/gui-melhorias.md` está feita (28/11/2026; o diário do dia),** menos dois itens que ficaram em parte:
 > a troca de tema (~0,5 s; o alvo é 0,3 s, e o caminho está medido lá, na seção 7) e o teste instável do pacote
@@ -3657,14 +3658,26 @@ Uma entrada por sessão, a mais nova no fim: o que foi feito, onde parou e o que
     três pacotes (`scripts/ci.sh cobertura`).
   - **O formato do projeto** foi para a versão 9: os campos novos da P1 e da P2 (os da figura e o tipo "medida" das
     anotações). Um projeto da 9 não abre num aplicativo da 8; o contrário abre.
-  - **Parado em:** a troca de tema em 0,3 s, o último passo do pedido.
+  - **A troca de tema** (o último passo do pedido): de ~0,51 s para ~0,27 s (`tema/adormecidas.py`: as páginas
+    escondidas ficam de fora da troca e são repolidas ao aparecer).
+  - **Parado em:** nada em andamento.
+  - **Próximo:** medir o `ler_adc resumo` na placa e o OpenGL numa placa de vídeo; ver se o teste do pacote volta a
+    falhar; depois, os P3.
   - **Cuidados aprendidos:**
     - a redução guardada faz a segunda exportação da mesma figura sair sem ler as amostras: o teste do progresso e do
       cancelar limpa a memória antes;
     - o `QMimeData` feito no Python e deixado na área de transferência derruba o processo na saída: as anotações vão
       como texto;
     - o Markdown do Qt descarta a imagem sem o texto alternativo (a fórmula da página formatada sumia);
-    - o viewport do OpenGL do PyQtGraph é o `GraphicsViewGLWidget`, e não um `QOpenGLWidget` qualquer.
+    - o viewport do OpenGL do PyQtGraph é o `GraphicsViewGLWidget`, e não um `QOpenGLWidget` qualquer;
+    - todo widget novo pede para ser polido (o `PolishRequest`) assim que nasce, escondido ou fora da pilha: para a
+      troca de tema não o repolir, ele tem de perder a marca de polido durante a troca;
+    - o Qt manda o `StyleChange` a todos os widgets em cada troca do QSS da aplicação, polidos ou não (o
+      `WA_SetStyle` o evita);
+    - a conferência da figura mudava a altura da área, e a página que cabe nela mudava de tamanho: a lista foi para
+      uma janela por cima;
+    - o `coleta/comum.sh` só chama o `ler_adc resumo` num executável do gcc: o `ler_adc` falso dos testes é um script,
+      e cada chamada dele contava como uma captura.
 
 ---
 
