@@ -88,7 +88,8 @@ def test_a_vista_dos_perfis(janela, qtbot, tmp_path):  # noqa: F811
     vista = janela.vista_ativa()
     assert vista.tipo == "sonda" and vista.nome == "Perfis de sonda"
     w = janela.area.widget_da_vista(vista)
-    assert not janela.acoes["figura_da_vista"].isEnabled() and not janela.acoes["exportar_dados"].isEnabled()
+    # Vira figura pelo gráfico que mostra (docs/gui-melhorias.md, 5.5); os dados não se exportam.
+    assert janela.acoes["figura_da_vista"].isEnabled() and not janela.acoes["exportar_dados"].isEnabled()
     # A lista: o perfil em uso (o da sonda registrada no canal 1) e os da pasta; sem escolha, o em uso marcado.
     nomes = [w.lista.item(i).text() for i in range(w.lista.count())]
     assert nomes == ["sonda_a (em uso)", "sonda_b"] and w.marcados() == [str(a)]

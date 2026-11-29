@@ -257,3 +257,10 @@ def test_os_eixos_a_escala_os_numeros_as_marcas_menores_e_a_ordem_harmonica():
     f = Figura("f", "Eixos", "ieee_1", estilo=Estilo(paleta="cinza", marcas_menores=True),
                paineis=(Painel("a", vista="e", escala_x="log", numeros_y="engenharia", eixo_de_cima="ordem_50"),))
     assert fig.de_dict(fig.para_dict(f, lambda v: {}), "f", lambda v, o: None) == f
+
+
+def test_a_paleta_do_aplicativo_e_a_do_tema_claro():
+    """A camada de dados copia as cores dos traços do tema claro (ela não importa o tema): as duas iguais."""
+    from sh_analyzer_gui.tema.tokens import CLARO
+
+    assert fig.DO_APLICATIVO == CLARO.tracos

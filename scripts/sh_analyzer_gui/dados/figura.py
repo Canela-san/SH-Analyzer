@@ -63,6 +63,9 @@ OKABE_ITO = ("#0072b2", "#d55e00", "#009e73", "#cc79a7", "#e69f00", "#56b4e9", "
 CINZAS = (("#000000", "-"), ("#555555", "--"), ("#000000", ":"), ("#888888", "-."), ("#333333", "--"),
           ("#777777", ":"))
 """A impressão em preto e branco: o tom e o tracejado de cada traço, os dois mudando (o tom sozinho não basta)."""
+DO_APLICATIVO = ("#0284c7", "#d97706", "#be123c", "#3730a3", "#047857", "#c026d3")
+"""As cores dos traços do tema claro (``tema/tokens.py``, ``CLARO.tracos``), copiadas: a camada de dados não importa
+o tema (``tests/test_arquitetura.py``); ``tests/test_gui_estilo_da_figura.py`` confere que são as mesmas."""
 
 
 def cor_da_paleta(paleta: str, k: int, n: int) -> tuple[str, str | None] | None:
@@ -74,9 +77,7 @@ def cor_da_paleta(paleta: str, k: int, n: int) -> tuple[str, str | None] | None:
     if paleta == "cinza":
         return CINZAS[k % len(CINZAS)]
     if paleta == "tema":
-        from ..tema.tokens import CLARO
-
-        return CLARO.tracos[k % len(CLARO.tracos)], None
+        return DO_APLICATIVO[k % len(DO_APLICATIVO)], None
     # viridis: amostrada de ponta a ponta (sem o amarelo do fim, fraco no branco)
     from matplotlib import colormaps
     from matplotlib.colors import to_hex
