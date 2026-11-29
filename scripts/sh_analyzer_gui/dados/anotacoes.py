@@ -15,6 +15,10 @@ anotações acompanham os dados no zoom e no pan; as espessuras e os textos fica
 * **região:** a faixa de ``x0`` a ``x1``, da altura inteira do eixo, com o texto em cima, à esquerda;
 * **cota:** a medida de ``x0`` a ``x1`` na altura ``y0``, com as duas pontas e o texto em cima; sem texto, o próprio
   Δt (ou Δf) com o prefixo do SI (:func:`texto_da_cota`);
+* **medida:** desenhada como a cota, mas o texto é uma medida do traço ``do_traco`` no trecho de ``x0`` a ``x1``
+  (``medida``: o RMS, o pico a pico, a THD…; :data:`MEDIDAS`), calculada das amostras com a cadeia do traço, e que
+  se refaz quando ela muda (``dados/medida_da_anotacao.py``). Só nas vistas de tempo; o texto do usuário, se houver,
+  é o nome da medida;
 * **retângulo** e **elipse:** a forma entre os cantos ``(x0, y0)`` e ``(x1, y1)``, com o texto no meio;
 * **nível:** a linha horizontal em ``y0``, da largura inteira do eixo (um limiar), com o texto em ``x0``; sem texto,
   o próprio valor;
@@ -43,13 +47,18 @@ from .unidades import PREFIXO_DO_EXPOENTE, expoente_de_engenharia
 
 TIPOS = {"texto": "Texto", "seta": "Seta", "linha": "Linha", "regiao": "Região", "cota": "Cota",
          "retangulo": "Retângulo", "elipse": "Elipse", "nivel": "Nível", "marcador": "Marcador",
-         "desenho": "Desenho"}
+         "desenho": "Desenho", "medida": "Medida"}
 """Os tipos de anotação e o nome de cada um."""
-COM_FIM = {"seta", "linha", "regiao", "cota", "retangulo", "elipse"}
+COM_FIM = {"seta", "linha", "regiao", "cota", "retangulo", "elipse", "medida"}
 """Os tipos que têm ``x1``."""
 COM_Y1 = {"seta", "linha", "retangulo", "elipse"}
 """Os tipos que têm ``y1`` (sem ele, na altura de ``y0``)."""
 FORMAS = ("retangulo", "elipse")
+COTAS = ("cota", "medida")
+"""Os tipos desenhados como a cota (as duas pontas na altura de ``y0``, o texto em cima)."""
+MEDIDAS = {"rms": "RMS", "rms_ac": "RMS AC", "pico_a_pico": "Pico a pico", "pico": "Pico", "media": "Média",
+           "f1": "f₁", "thd": "THD"}
+"""As medidas da anotação de medida e o nome de cada uma."""
 TRACOS = {"solido": "Sólido", "tracejado": "Tracejado", "pontilhado": "Pontilhado", "traco_ponto": "Traço e ponto"}
 PONTAS = {"cheia": "Cheia", "aberta": "Aberta", "dupla": "Nas duas pontas", "circulo": "Bolinha",
           "nenhuma": "Nenhuma"}
@@ -116,6 +125,8 @@ class Anotacao:
     pressoes: tuple = ()
     oculta: bool = False
     grupo: str = ""
+    medida: str = ""
+    do_traco: str = ""
 
     def __post_init__(self):
         definir = object.__setattr__
@@ -155,7 +166,7 @@ class Anotacao:
             definir(self, "y1", _numero(self.y0 if self.y1 is None else self.y1, "o y1"))
         elif self.y1 is not None:
             raise AnotacaoInvalida(f"a {nome} não tem y1")
-        if self.tipo in ("regiao", "cota") + FORMAS:
+        if self.tipo in ("regiao",) + COTAS + FORMAS:
             if self.x0 == self.x1:
                 raise AnotacaoInvalida(f"a {nome} precisa de dois x diferentes")
             if self.x1 < self.x0:                                   # sempre da esquerda para a direita
@@ -191,6 +202,12 @@ class Anotacao:
         if not isinstance(self.grupo, str):
             raise AnotacaoInvalida(f"o grupo da anotação é um nome: {self.grupo!r}")
         definir(self, "grupo", self.grupo.strip())
+        if not isinstance(self.do_traco, str):
+            raise AnotacaoInvalida(f"o traço da medida é um id: {self.do_traco!r}")
+        if self.tipo == "medida":
+            definir(self, "medida", _escolha(self.medida or "rms", MEDIDAS, "a medida"))
+        elif self.medida or self.do_traco:
+            raise AnotacaoInvalida(f"só a anotação de medida tem a medida e o traço (a {nome} não)")
         for nome_do_campo in ("negrito", "italico", "caixa", "travada", "oculta"):
             if not isinstance(getattr(self, nome_do_campo), bool):
                 raise AnotacaoInvalida(f"o campo {nome_do_campo} é sim ou não: {getattr(self, nome_do_campo)!r}")
@@ -322,7 +339,12 @@ def texto_do_nivel(a: Anotacao, unidade: str = "", separador: str = ",") -> str:
 
 def rotulo(a: Anotacao, *, frequencia: bool = False, separador: str = ",") -> str:
     """O nome curto da anotação para as listas e os menus: o tipo e o texto ("Seta: pico")."""
-    texto = texto_da_cota(a, frequencia=frequencia, separador=separador) if a.tipo == "cota" else a.texto
+    if a.tipo == "cota":
+        texto = texto_da_cota(a, frequencia=frequencia, separador=separador)
+    elif a.tipo == "medida":
+        texto = a.texto or MEDIDAS[a.medida]
+    else:
+        texto = a.texto
     texto = " ".join(texto.split())
     if len(texto) > 40:
         texto = texto[:39] + "…"

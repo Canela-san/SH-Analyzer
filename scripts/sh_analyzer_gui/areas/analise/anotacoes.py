@@ -14,22 +14,43 @@ esticados pelo mouse, com o estilo de cada um.
   cursores ou a janela no caderno de notas (``servicos/notas.py``).
 * **As coordenadas** são as dos dados (``dados/anotacoes.py``); ``para_eixo`` e ``do_eixo`` levam o x à posição na
   caixa (o log10 da frequência logarítmica do espectro).
+* **Copiar e colar** (Ctrl+C e Ctrl+V no gráfico, ou o menu): as escolhidas vão à área de transferência como o JSON
+  delas, em texto (o ``formato`` diz que é delas: :data:`FORMATO_DA_COPIA`), e voltam com ids novos em outra vista,
+  de outro projeto ou da mesma. Só o texto, sem um tipo próprio: o ``QMimeData`` criado pelo Python e deixado na
+  área de transferência derrubava o processo ao fechar. Coladas fora da janela visível, elas andam juntas até o meio dela; numa faixa que a vista não
+  tem, vão à primeira; a medida de um traço que a vista não tem passa ao primeiro da faixa. Entre o tempo e o
+  espectro, não: o x de uma é segundo e o da outra é hertz.
 """
 
 from __future__ import annotations
 
+import json
 import math
 from collections.abc import Callable
 
 import numpy as np
 import pyqtgraph as pg
 from PySide6.QtCore import QObject, QPoint, QPointF, Qt, QTimer, Signal
-from PySide6.QtGui import QAction, QColor, QKeySequence, QTextOption
+from PySide6.QtGui import QAction, QColor, QGuiApplication, QKeySequence, QTextOption
 from PySide6.QtWidgets import QColorDialog, QInputDialog, QLineEdit, QMenu, QPlainTextEdit, QWidget
 from shiboken6 import isValid
 
 from ...configuracao import gravar, ler_texto
-from ...dados.anotacoes import MARCAS, PONTAS, TIPOS, TRACOS, Anotacao, rotulo, texto_da_cota, texto_do_nivel
+from ...dados.anotacoes import (
+    MARCAS,
+    MEDIDAS,
+    PONTAS,
+    TIPOS,
+    TRACOS,
+    Anotacao,
+    AnotacaoInvalida,
+    de_dict,
+    para_dict,
+    rotulo,
+    texto_da_cota,
+    texto_do_nivel,
+)
+from ...dados.medida_da_anotacao import ValorDaMedida, texto_da_medida
 from ...dados.notas import Referencia
 from ...graficos.camada_de_anotacoes import (
     FERRAMENTAS,
@@ -44,6 +65,7 @@ from ...modelo.comandos import MudarAnotacoes
 from ...modelo.objetos import Projeto, Vista, novo_id
 from ...servicos.notas import central
 from ...tema.aplicar import aparencia
+from .carimbos import carimbos
 
 PERTO_PX = 12.0                  # o clique direito a até isto de uma anotação é nela
 CHAVE_DO_GRUDAR = "anotacoes/grudar_no_dado"
@@ -61,6 +83,23 @@ ESTILO_PADRAO = {"cor": "", "espessura": 0.0, "traco": "solido", "opacidade": 1.
 ESTILO_DA_CANETA = {"cor": "", "espessura": 2.4, "opacidade": 1.0}
 ESTILO_DO_MARCA_TEXTO = {"cor": "#facc15", "espessura": 16.0, "opacidade": 0.35}
 DURACAO_DO_DESTAQUE_MS = 1800
+FORMATO_DA_COPIA = "sh-analyzer-anotacoes"
+
+
+def copia_da_area_de_transferencia() -> dict | None:
+    """As anotações copiadas (o JSON de :meth:`AnotacoesDaVista.copiar`), ou ``None``: a área de transferência
+    tem outra coisa."""
+    texto = QGuiApplication.clipboard().text()
+    if FORMATO_DA_COPIA not in texto[:200]:
+        return None
+    try:
+        copia = json.loads(texto)
+    except ValueError:
+        return None
+    if not isinstance(copia, dict) or copia.get("formato") != FORMATO_DA_COPIA or \
+            not isinstance(copia.get("anotacoes"), list):
+        return None
+    return copia
 
 
 def _identidade(v: float) -> float:
@@ -150,6 +189,10 @@ class AnotacoesDaVista(QObject):
         self.candidatos: Callable[[object, float, float], tuple[np.ndarray, np.ndarray]] = \
             lambda _caixa, _x0, _x1: (np.empty(0), np.empty(0))
         self.grudar_sempre = grudar_salvo()
+        # A anotação de medida (só no tempo): o valor de cada uma (a vista lê o trecho do traço) e os traços que
+        # uma medida nova pode medir em cada faixa. Sem eles, o menu não oferece a medida.
+        self.medir: Callable[[Anotacao], ValorDaMedida | None] = lambda _a: None
+        self.tracos_da_faixa: Callable[[int], list] | None = None
         self.pedir_cor = self._pedir_cor
         self.camadas: dict[int, CamadaDeAnotacoes] = {}   # id(caixa) -> a camada dela
         self.ferramenta = "selecionar"
@@ -161,6 +204,8 @@ class AnotacoesDaVista(QObject):
         self._destaques: list = []
         self._ouvidos: set[int] = set()
         vista.mudou.connect(self._vista_mudou)
+        for sinal in (vista.tracoMudou, vista.tracoSaiu, vista.tracoEntrou):
+            sinal.connect(self.refazer_as_medidas)
         if isinstance(parent, QWidget):
             self._criar_atalhos(parent)
 
@@ -233,6 +278,12 @@ class AnotacoesDaVista(QObject):
         for chave, camada in vivas.items():
             camada.definir(por_caixa[chave], cores)
 
+    def refazer_as_medidas(self, *_args) -> None:
+        """Redesenha as anotações de medida (a cadeia, o ganho ou o trecho do traço mudou)."""
+        if any(a.tipo == "medida" for a in self.vista.anotacoes):
+            for camada in self._todas_as_camadas():
+                camada.update()
+
     def _ouvir_a_mesa(self, caixa) -> None:
         cena = caixa.scene()
         for view in (cena.views() if cena is not None else []):
@@ -253,6 +304,8 @@ class AnotacoesDaVista(QObject):
             return texto_da_cota(a, frequencia=self.frequencia, separador=self.separador())
         if a.tipo == "nivel":
             return texto_do_nivel(a, self.unidade_da_faixa(a.faixa), self.separador())
+        if a.tipo == "medida":
+            return texto_da_medida(a, self.medir(a), separador=self.separador())
         if a.tipo == "texto" and not a.texto:
             return TIPOS["texto"]
         return a.texto
@@ -373,6 +426,81 @@ class AnotacoesDaVista(QObject):
         self._empilhar(self.vista.anotacoes + tuple(copias), self.tr("Duplicar a anotação") if len(copias) == 1
                        else self.tr("Duplicar {} anotações").format(len(copias)))
         self.escolher(c.id for c in copias)
+
+    def copiar(self) -> int:
+        """As escolhidas na área de transferência (o JSON delas); devolve quantas."""
+        escolhidas = self.escolhidas()
+        if not escolhidas:
+            return 0
+        copia = {"formato": FORMATO_DA_COPIA, "versao": 1, "frequencia": self.frequencia,
+                 "anotacoes": [para_dict(a) for a in escolhidas]}
+        QGuiApplication.clipboard().setText(json.dumps(copia, ensure_ascii=False, indent=1))
+        return len(escolhidas)
+
+    def pode_colar(self) -> bool:
+        return copia_da_area_de_transferencia() is not None
+
+    def colar(self, em_x: float | None = None) -> int:
+        """As anotações da área de transferência nesta vista, com ids novos (um passo de desfazer), escolhidas;
+        ``em_x``: o começo delas ali (o clique direito). Devolve quantas (0: nada a colar, ou do outro eixo)."""
+        copia = copia_da_area_de_transferencia()
+        if copia is None:
+            return 0
+        if bool(copia.get("frequencia")) != self.frequencia:
+            self._avisar(self.tr("Essas anotações são de um espectro: o x delas é em hertz") if copia.get("frequencia")
+                         else self.tr("Essas anotações são de uma vista de tempo: o x delas é em segundos"))
+            return 0
+        lidas = []
+        for i, dados in enumerate(copia["anotacoes"]):
+            if isinstance(dados, dict):
+                dados = {**dados, "id": novo_id()}
+            try:
+                lidas.append(de_dict(dados, f"a anotação {i + 1} colada").com(travada=False))
+            except AnotacaoInvalida:
+                continue
+        faixas = [f for f, caixa in self.caixas() if caixa is not None]
+        novas = []
+        for a in lidas:
+            if a.faixa not in faixas or self.caixa_da_faixa(a.faixa) is None:
+                a = a.com(faixa=faixas[0] if faixas else 0)
+            if a.tipo == "medida":
+                tracos = self.tracos_da_faixa(a.faixa) if self.tracos_da_faixa is not None else []
+                if not tracos:
+                    continue                                 # a medida só vive numa vista de tempo com traços
+                if all(t.id != a.do_traco for t in tracos):
+                    a = a.com(do_traco=tracos[0].id)
+            novas.append(a)
+        if not novas:
+            return 0
+        novas = self._no_lugar(novas, em_x)
+        self._empilhar(self.vista.anotacoes + tuple(novas), self.tr("Colar a anotação") if len(novas) == 1
+                       else self.tr("Colar {} anotações").format(len(novas)))
+        self.escolher(a.id for a in novas)
+        return len(novas)
+
+    def _no_lugar(self, novas: list[Anotacao], em_x: float | None) -> list[Anotacao]:
+        """As coladas andadas juntas: o começo delas em ``em_x``, ou, fora da janela visível, ao meio dela."""
+        caixa = self.caixa_da_faixa(novas[0].faixa)
+        if caixa is None:
+            return novas
+        (v0, v1), _y = caixa.viewRange()
+        comeco = float(np.min(self.para_eixo_np([a.limites()[0] for a in novas])))
+        fim = float(np.max(self.para_eixo_np([a.limites()[1] for a in novas])))
+        if em_x is not None:
+            dx = float(self.para_eixo_np(em_x)) - comeco
+        elif fim < v0 or comeco > v1:
+            dx = (v0 + v1) / 2 - (comeco + fim) / 2
+        else:
+            return novas
+        return [mover(a, dx, 0.0, self.para_eixo_np, self.do_eixo_np) for a in novas]
+
+    def _avisar(self, texto: str) -> None:
+        janela = self.parent().window() if isinstance(self.parent(), QWidget) else None
+        self.ultimo_aviso = texto
+        if janela is not None:
+            from ...componentes.toast import Toast
+
+            Toast.mostrar(janela, texto, "aviso")
 
     def ordenar(self, para_frente: bool) -> None:
         if not self.selecionadas:
@@ -604,6 +732,21 @@ class AnotacoesDaVista(QObject):
             novo_id(), "regiao", em_volta[0], 0.0, em_volta[1], faixa=faixa, **estilo)))
         acao(self.tr("Pôr uma cota de {}{}").format(delta, entre), lambda: self.por(Anotacao(
             novo_id(), "cota", em_volta[0], y, em_volta[1], faixa=faixa, **estilo)))
+        tracos = self.tracos_da_faixa(faixa) if self.tracos_da_faixa is not None else []
+        if tracos:
+            def medida(chave: str, traco) -> None:
+                self.por(Anotacao(novo_id(), "medida", em_volta[0], y, em_volta[1], faixa=faixa, medida=chave,
+                                  do_traco=traco.id, **estilo))
+
+            menu_da_medida = QMenu(self.tr("Medir o trecho{}").format(entre),
+                                   dono if isinstance(dono, QWidget) else None)
+            menu_da_medida.setObjectName("menu_da_medida")
+            for traco in tracos:
+                onde = menu_da_medida if len(tracos) == 1 else menu_da_medida.addMenu(traco.receita.nome)
+                for chave, nome_da_medida in MEDIDAS.items():
+                    onde.addAction(self.tr(nome_da_medida), lambda _=False, c=chave, t=traco: medida(c, t))
+            acoes.append(menu_da_medida.menuAction())
+            self._submenus = getattr(self, "_submenus", [])[-8:] + [menu_da_medida]
         mais = []
         acao(self.tr("Um marcador aqui"), lambda: self.por(Anotacao(novo_id(), "marcador", x, y, faixa=faixa,
                                                                      **estilo)), mais)
@@ -616,6 +759,8 @@ class AnotacoesDaVista(QObject):
             novo_id(), "elipse", x, y, self.do_eixo(self.para_eixo(x) + dx), y + dy, faixa=faixa, **estilo)), mais)
         acao(self.tr("Uma linha daqui"), lambda: self.por(Anotacao(
             novo_id(), "linha", x, y, self.do_eixo(self.para_eixo(x) + dx), y + dy, faixa=faixa, **estilo)), mais)
+        if self.pode_colar():
+            acao(self.tr("Colar as anotações aqui"), lambda: self.colar(em_x=x))
         submenu = QMenu(self.tr("Pôr mais"), dono if isinstance(dono, QWidget) else None)
         for a in mais:
             submenu.addAction(a)
@@ -713,6 +858,8 @@ class AnotacoesDaVista(QObject):
                 a.setChecked(alvo.forma == chave)
         acoes.append(menu_do_estilo.menuAction())
         self._submenus = getattr(self, "_submenus", [])[-8:] + [menu_do_estilo]
+        if alvo.tipo == "medida":
+            acoes.append(self._menu_da_medida(alvo, dono).menuAction())
 
         def com_alvo(funcao):
             def fazer():
@@ -720,6 +867,14 @@ class AnotacoesDaVista(QObject):
                 funcao()
             return fazer
 
+        salvos = carimbos()
+        if salvos:
+            menu_dos_carimbos = QMenu(self.tr("Aplicar um carimbo"), dono if isinstance(dono, QWidget) else None)
+            for nome_do_carimbo, estilo in salvos:
+                menu_dos_carimbos.addAction(nome_do_carimbo, lambda _=False, e=estilo: no_alvo(**e))
+            acoes.append(menu_dos_carimbos.menuAction())
+            self._submenus = getattr(self, "_submenus", [])[-8:] + [menu_dos_carimbos]
+        acao(self.tr("Copiar"), com_alvo(self.copiar))
         acao(self.tr("Duplicar"), com_alvo(self.duplicar))
         acao(self.tr("Trazer para a frente"), com_alvo(lambda: self.ordenar(True)))
         acao(self.tr("Mandar para trás"), com_alvo(lambda: self.ordenar(False)))
@@ -727,6 +882,27 @@ class AnotacoesDaVista(QObject):
         acao(self.tr("Referenciar no caderno"), lambda: self.referenciar_anotacao(alvo))
         acao(self.tr("Tirar “{}”").format(nome), lambda: self.tirar(alvo.id))
         return acoes
+
+    def _menu_da_medida(self, alvo: Anotacao, dono) -> QMenu:
+        """O que medir numa anotação de medida (e de que traço, se a faixa tem mais de um)."""
+        menu = QMenu(self.tr("Medida"), dono if isinstance(dono, QWidget) else None)
+        menu.setObjectName("menu_da_medida_da_anotacao")
+        for chave, nome_da_medida in MEDIDAS.items():
+            a = menu.addAction(self.tr(nome_da_medida), lambda _=False, c=chave: self.trocar(
+                alvo.com(medida=c), self.tr("Mudar a medida da anotação")))
+            a.setCheckable(True)
+            a.setChecked(alvo.medida == chave)
+        tracos = self.tracos_da_faixa(alvo.faixa) if self.tracos_da_faixa is not None else []
+        if len(tracos) > 1 or (tracos and all(t.id != alvo.do_traco for t in tracos)):
+            menu.addSeparator()
+            for traco in tracos:
+                a = menu.addAction(self.tr("Do traço {}").format(traco.receita.nome),
+                                   lambda _=False, t=traco: self.trocar(alvo.com(do_traco=t.id),
+                                                                        self.tr("Mudar o traço da medida")))
+                a.setCheckable(True)
+                a.setChecked(alvo.do_traco == traco.id)
+        self._submenus = getattr(self, "_submenus", [])[-8:] + [menu]
+        return menu
 
     def menu(self, caixa, faixa: int, x: float, y: float, regiao, posicao_na_tela) -> None:
         menu = QMenu(self.parent())
@@ -775,10 +951,13 @@ class AnotacoesDaVista(QObject):
 
         # O Delete é o da janela ("Remover os traços selecionados"), que tira primeiro as anotações escolhidas.
         self.acao_duplicar = atalho("Ctrl+D", self.duplicar)
+        self.acao_copiar = atalho(QKeySequence.StandardKey.Copy, self.copiar)
+        self.acao_colar = atalho(QKeySequence.StandardKey.Paste, self.colar)
         self.acao_frente = atalho("Ctrl+]", lambda: self.ordenar(True))
         self.acao_tras = atalho("Ctrl+[", lambda: self.ordenar(False))
         for tecla, (dx, dy) in (("Up", (0, -1)), ("Down", (0, 1)), ("Shift+Up", (0, -10)), ("Shift+Down", (0, 10))):
             atalho(tecla, lambda _=False, d=(dx, dy): self.empurrar(*d))
 
 
-__all__ = ["CORES_RAPIDAS", "ESPESSURAS", "FONTES", "OPACIDADES", "AnotacoesDaVista", "EditorNaTela", "rotulo"]
+__all__ = ["CORES_RAPIDAS", "ESPESSURAS", "FONTES", "FORMATO_DA_COPIA", "OPACIDADES", "AnotacoesDaVista",
+           "EditorNaTela", "copia_da_area_de_transferencia", "rotulo"]

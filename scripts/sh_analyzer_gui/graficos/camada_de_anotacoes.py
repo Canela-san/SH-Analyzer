@@ -38,7 +38,7 @@ from pyqtgraph import functions as fn
 from PySide6.QtCore import QEvent, QLineF, QObject, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen, QPolygonF, QTransform
 
-from ..dados.anotacoes import FORMAS, Anotacao
+from ..dados.anotacoes import COTAS, FORMAS, Anotacao
 from ..tema.fontes import fonte_da_interface
 from ..tema.tokens import TAMANHOS
 
@@ -61,7 +61,7 @@ NO_CLIQUE = ("texto", "marcador", "nivel")
 
 _TRACOS_DO_QT = {"solido": Qt.PenStyle.SolidLine, "tracejado": Qt.PenStyle.DashLine,
                  "pontilhado": Qt.PenStyle.DotLine, "traco_ponto": Qt.PenStyle.DashDotLine}
-ESPESSURA_DO_TIPO = {"texto": 1.5, "seta": 1.6, "linha": 1.6, "regiao": 1.0, "cota": 1.3, "retangulo": 1.6,
+ESPESSURA_DO_TIPO = {"texto": 1.5, "seta": 1.6, "linha": 1.6, "regiao": 1.0, "cota": 1.3, "medida": 1.3, "retangulo": 1.6,
                      "elipse": 1.6, "nivel": 1.4, "marcador": 2.0, "desenho": 2.4}
 """A espessura (px) de cada tipo quando a da anotação é 0."""
 
@@ -264,7 +264,7 @@ def geometria(a: Anotacao, t: QTransform, para_eixo: Callable, tela: QRectF, tex
             g.retangulo_do_texto = _retangulo_do_texto(texto, fonte, QPointF(r.left() + 4, r.top() + 4), "ce", folga)
         meio = r.center().y()
         g.alcas = [("x0", QPointF(r.left(), meio)), ("x1", QPointF(r.right(), meio))]
-    elif a.tipo == "cota":
+    elif a.tipo in COTAS:
         g.linha_x, g.linha_y = np.array([p0.x(), p1.x()]), np.array([p0.y(), p0.y()])
         g.retangulo_do_texto = _retangulo_do_texto(texto, fonte, QPointF((p0.x() + p1.x()) / 2, p0.y()), "c", folga)
         g.ocupa = QRectF(QPointF(min(p0.x(), p1.x()), p0.y() - 7), QPointF(max(p0.x(), p1.x()), p0.y() + 7))
@@ -453,7 +453,7 @@ def pintar(p: QPainter, a: Anotacao, g: Geometria, tela: QRectF, cores: Cores) -
         p.drawLine(QLineF(r.right(), r.top(), r.right(), r.bottom()))
         if g.retangulo_do_texto is not None:
             _escrever(p, a, g.retangulo_do_texto, g.texto, cor, cores)
-    elif a.tipo == "cota":
+    elif a.tipo in COTAS:
         y = g.p0.y()
         e, d = QPointF(min(g.p0.x(), g.p1.x()), y), QPointF(max(g.p0.x(), g.p1.x()), y)
         p.drawLine(QLineF(e.x(), y - 6, e.x(), y + 6))
@@ -872,7 +872,7 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
                     x, y = self.no_dado(agora, modificadores)
                 return a.com(x0=x, y0=y)
             if alca == "p1":
-                if a.tipo == "cota":
+                if a.tipo in COTAS:
                     return a.com(x1=x, y0=y)
                 return a.com(x1=x, y1=y)
             if alca in ("x0", "x1"):
@@ -975,7 +975,7 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
                     self._nova = a.com(x0=g["x"], y0=g["y"], x1=x, y1=y)
                 else:
                     self._nova = a.com(x1=x, y1=y)
-            elif a.tipo in ("regiao", "cota"):
+            elif a.tipo in ("regiao",) + COTAS:
                 if x != g["x"]:
                     self._nova = a.com(x0=g["x"], x1=x)
             elif x != g["x"] and y != g["y"]:

@@ -8,6 +8,7 @@ volta a ser a de escolher, e o gráfico se comporta como sempre (ninguém rabisc
 * **o estilo:** a cor, o preenchimento, a espessura, o traço, a opacidade, a fonte (o tamanho, o negrito, o itálico e
   o quadro do texto), a ponta da seta e a forma do marcador. Com anotações escolhidas, muda as escolhidas (um passo
   de desfazer); sempre, fica para as próximas;
+* **os carimbos** (``carimbos.py``): o estilo salvo com nome, e aplicado às escolhidas e às próximas num clique;
 * **as ações:** duplicar (Ctrl+D), trazer para a frente (Ctrl+]), mandar para trás (Ctrl+[), travar, tirar (Del) e
   pôr a referência no caderno de notas (das escolhidas, ou da janela visível).
 """
@@ -24,6 +25,7 @@ from ...componentes.fluxo import LayoutDeFluxo
 from ...dados.anotacoes import MARCAS, PONTAS, TRACOS
 from ...tema.aplicar import aparencia
 from ...tema.icones import IconeDoTema
+from . import carimbos
 from .anotacoes import CORES_RAPIDAS, ESPESSURAS, FONTES, OPACIDADES, AnotacoesDaVista
 
 FERRAMENTAS_DA_BARRA = (
@@ -125,8 +127,12 @@ class BarraDeAnotacao(QFrame):
         self.fonte = self._botao_de_menu("fonte_da_anotacao", self.tr("A fonte do texto"), texto="Aa")
         self.ponta = self._botao_de_menu("ponta_da_seta", self.tr("A ponta da seta"), texto="→")
         self.forma = self._botao_de_menu("forma_do_marcador", self.tr("A forma do marcador"), texto="●")
+        self.carimbos = self._botao_de_menu("carimbos_da_anotacao", self.tr("Os carimbos: um estilo salvo com nome, "
+                                                                            "aplicado às escolhidas e às próximas"),
+                                            texto=self.tr("Carimbos"))
+        self.carimbos.menu().aboutToShow.connect(self._encher_os_carimbos)
         for botao in (self.cor, self.fundo, self.espessura, self.traco, self.opacidade, self.fonte, self.ponta,
-                      self.forma):
+                      self.forma, self.carimbos):
             fluxo.addWidget(botao)
         fluxo.addWidget(self._separador())
 
@@ -334,6 +340,31 @@ class BarraDeAnotacao(QFrame):
             a = menu.addAction(self.tr(nome), lambda v=chave: self.anotacoes.aplicar_estilo(forma=v))
             a.setCheckable(True)
             a.setChecked(estilo["forma"] == chave)
+
+    def _encher_os_carimbos(self) -> None:
+        menu = self.carimbos.menu()
+        menu.clear()
+        salvos = carimbos.carimbos()
+        for nome, estilo in salvos:
+            a = menu.addAction(nome, lambda _=False, e=estilo: self.anotacoes.aplicar_estilo(**e))
+            a.setIcon(amostra_de_cor(estilo.get("cor", ""), aparencia().tema.texto))
+        if not salvos:
+            vazio = menu.addAction(self.tr("Nenhum carimbo salvo"))
+            vazio.setEnabled(False)
+        menu.addSeparator()
+        menu.addAction(self.tr("Salvar o estilo como carimbo…"), self.salvar_carimbo)
+        if salvos:
+            apagar = menu.addMenu(self.tr("Apagar um carimbo"))
+            for nome, _estilo in salvos:
+                apagar.addAction(nome, lambda _=False, n=nome: carimbos.apagar(n))
+
+    def salvar_carimbo(self) -> str | None:
+        """Pede o nome e guarda o estilo mostrado (o da primeira escolhida, ou o das próximas)."""
+        nome = self.anotacoes.pedir_texto(self.tr("Salvar o carimbo"), self.tr("O nome do carimbo:"), "")
+        if nome is None or not nome.strip():
+            return None
+        carimbos.salvar(nome, self.anotacoes.estilo_mostrado())
+        return nome.strip()
 
     def _outra_cor(self, campo: str, atual: str) -> None:
         cor = self.anotacoes.pedir_cor(atual or aparencia().tema.texto)

@@ -44,12 +44,15 @@ from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QKeySequence
 from PySide6.QtWidgets import QGraphicsItem, QHBoxLayout, QLabel, QSizePolicy, QToolButton, QVBoxLayout, QWidget
 from shiboken6 import isValid
+from supraharmonicos.api import ErroSHAN
 
 from ...ajuda import botao_de_ajuda
 from ...componentes.chip import ChipDeTraco
 from ...componentes.fluxo import LayoutDeFluxo
 from ...componentes.numeros import decimal, formatar_si, separador_decimal
 from ...dados import unidades
+from ...dados.medida_da_anotacao import LIMITE_DE_AMOSTRAS as LIMITE_DA_MEDIDA
+from ...dados.medida_da_anotacao import ValorDaMedida, medir
 from ...dados.piramide import Piramide
 from ...graficos.clique import mais_perto
 from ...graficos.cursores import CursoresDaVista
@@ -61,6 +64,7 @@ from ...modelo.comandos import MudarOpcoesDaVista, MudarTracos
 from ...modelo.objetos import FonteDoProjeto, Projeto, Traco, Vista
 from ...modelo.selecao import Selecao
 from ...servicos.materializar import LIMITE_DA_PREVIA, EstadoDaMaterializacao, Previa, ServicoDeMaterializacao
+from ...servicos.medidas import valores_no_trecho
 from ...servicos.tarefas import GerenciadorDeTarefas
 from ...tema.aplicar import aparencia
 from ...tema.icones import IconeDoTema
@@ -167,6 +171,9 @@ class VistaDeTempo(QWidget):
                                           caixas=self._caixas_das_anotacoes,
                                           unidade_da_faixa=self._unidade_da_faixa, parent=self)
         self.anotacoes.candidatos = self._candidatos_para_grudar
+        self.anotacoes.medir = self._medir_anotacao
+        self.anotacoes.tracos_da_faixa = self._tracos_da_faixa
+        self._medidas_das_anotacoes: dict = {}
         self.barra_de_anotacao = BarraDeAnotacao(self.anotacoes, self)
         self.barra_de_anotacao.hide()
         coluna.insertWidget(1, self.barra_de_anotacao)
@@ -193,6 +200,43 @@ class VistaDeTempo(QWidget):
     def _unidade_da_faixa(self, numero: int) -> str:
         traco = next((t for t in self.vista.tracos if t.receita.faixa == numero), None)
         return self.grandeza_e_unidade(traco)[1] if traco is not None else ""
+
+    def _tracos_da_faixa(self, numero: int) -> list[Traco]:
+        """Os traços visíveis que uma anotação da faixa ``numero`` mede (sobrepondo, todos)."""
+        return [t for t in self.vista.tracos if t.receita.visivel and (self.sobrepor or t.receita.faixa == numero)]
+
+    def _medir_anotacao(self, a) -> ValorDaMedida:
+        """O valor da anotação de medida ``a``, das amostras do traço dela com a cadeia (guardado pelo trecho, pela
+        receita e pela média do canal: a tela pede a cada pintura)."""
+        traco = next((t for t in self.vista.tracos if t.id == a.do_traco), None)
+        if traco is None:
+            return ValorDaMedida(None, "", self.tr("o traço da medida saiu da vista"))
+        r = traco.receita
+        try:
+            fonte = self.projeto.fonte(r.fonte)
+        except KeyError:
+            return ValorDaMedida(None, "", self.tr("a fonte do traço saiu do projeto"))
+        if fonte.esta_ausente:
+            return ValorDaMedida(None, "", self.tr("a captura do traço não foi encontrada"))
+        canal = fonte.canal(r.canal)
+        chave = (a.x0, a.x1, a.medida, r, fonte.id, self.materializacoes.media_conhecida(fonte, r.canal))
+        guardado = self._medidas_das_anotacoes.get(chave)
+        if guardado is None:
+            unidade = r.unidade_de(canal.unidade)
+            if (a.x1 - a.x0) * canal.taxa_hz > LIMITE_DA_MEDIDA:
+                guardado = ValorDaMedida(None, unidade, self.tr("trecho grande demais: encurte a medida"))
+            else:
+                contexto = None if r.cadeia.vazia else self.materializacoes.contexto(fonte, r.canal)
+                try:
+                    valores, _t0, taxa = valores_no_trecho(fonte, r, a.x0, a.x1, contexto)
+                except (ErroSHAN, OSError, ValueError) as erro:
+                    guardado = ValorDaMedida(None, unidade, str(erro))
+                else:
+                    guardado = medir(valores, taxa, a.medida, unidade)
+            if len(self._medidas_das_anotacoes) > 256:
+                self._medidas_das_anotacoes.clear()
+            self._medidas_das_anotacoes[chave] = guardado
+        return guardado
 
     def mostrar_anotacao(self, aberta: bool = True) -> None:
         """Abre (ou fecha) a barra de anotação. Fechada, a ferramenta volta a ser a de escolher."""
@@ -819,6 +863,8 @@ class VistaDeTempo(QWidget):
     def _materializacao_mudou(self, estado: EstadoDaMaterializacao) -> None:
         if not isValid(self):
             return
+        if estado.pronta is not None:
+            self.anotacoes.refazer_as_medidas()        # a média do canal pode ter chegado
         for traco in [t for t in self.itens if self.materializacoes.estado_de(t) is estado]:
             if estado.pronta is not None:
                 self._previas.pop(traco, None)

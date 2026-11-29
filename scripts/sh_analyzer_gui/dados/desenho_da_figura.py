@@ -70,6 +70,7 @@ from .consulta import Amostras, consultar
 from .espectros import Desenho, envoltoria_log
 from .figura import Estilo, EstiloDoTraco, Figura, Painel, cor_da_paleta
 from .grafico_generico import TIPOS_GENERICOS, GraficoGenerico
+from .medida_da_anotacao import medir, texto_da_medida, valores_da_serie
 from .piramide import Piramide
 from .projeto import VistaSalva
 from .receita import ReceitaDoTraco
@@ -1316,8 +1317,21 @@ def _desenhar_o_tempo(eixos: list, plano: _Plano, figura: Figura, textos: dict, 
     for a in plano.anotacoes:
         if a.faixa in numeros:
             k = numeros.index(a.faixa)
-            _anotar(eixos[k], a, fator_x, fatores_y[k], figura, frequencia=False, unidade_y=plano.faixas[k].unidade)
+            rotulo = _rotulo_da_medida(a, plano, plano.faixas[k], figura) if a.tipo == "medida" else None
+            _anotar(eixos[k], a, fator_x, fatores_y[k], figura, frequencia=False, unidade_y=plano.faixas[k].unidade,
+                    rotulo=rotulo)
     return curvas
+
+
+def _rotulo_da_medida(a: Anotacao, plano: _Plano, faixa: _Faixa, figura: Figura) -> str:
+    """O texto da anotação de medida, medido na série que o painel desenha (a do traço dela; sem ele, a primeira
+    da faixa)."""
+    todas = [s for f in plano.faixas for s in f.series]
+    serie = next((s for s in todas if s.traco == a.do_traco), None) or (faixa.series[0] if faixa.series else None)
+    resultado = None
+    if serie is not None:
+        resultado = medir(valores_da_serie(serie, a.x0, a.x1), serie.taxa_hz, a.medida, serie.unidade)
+    return texto_da_medida(a, resultado, separador=figura.separador_decimal, matematica=True)
 
 
 def _inset_do_tempo(eixo, faixa: _Faixa, plano: _Plano, figura: Figura, suavizar: bool, fator_x: float,
@@ -1362,18 +1376,19 @@ PT_POR_PX = 0.75                  # a espessura da tela (px a 96 dpi) na figura 
 
 
 def _anotar(eixo, a: Anotacao, fator_x: float, fator_y: float, figura: Figura, *, frequencia: bool,
-            unidade_y: str = "") -> None:
+            unidade_y: str = "", rotulo: str | None = None) -> None:
     """A anotação no eixo (:func:`_desenhar_a_anotacao`), com cada artista dela marcado pelo id: o mapa da página
     (``dados/mapa_da_pagina.py``) acha onde ela ficou."""
     antes = {id(artista) for artista in eixo.get_children()}
-    _desenhar_a_anotacao(eixo, a, fator_x, fator_y, figura, frequencia=frequencia, unidade_y=unidade_y)
+    _desenhar_a_anotacao(eixo, a, fator_x, fator_y, figura, frequencia=frequencia, unidade_y=unidade_y,
+                         rotulo=rotulo)
     for artista in eixo.get_children():
         if id(artista) not in antes:
             artista._sh_anotacao = a.id
 
 
 def _desenhar_a_anotacao(eixo, a: Anotacao, fator_x: float, fator_y: float, figura: Figura, *, frequencia: bool,
-                         unidade_y: str = "") -> None:
+                         unidade_y: str = "", rotulo: str | None = None) -> None:
     """Uma anotação no eixo (as coordenadas dela nas unidades do eixo: o prefixo de cada um), com o estilo dela: a
     cor (vazia: o preto das anotações), a espessura (0: a da figura), o traço, a opacidade, o preenchimento e a
     fonte. Só com o que o pacote reproduzível descreve (``dados/pacote.py``): os ``annotate``, as linhas (com NaN
@@ -1418,12 +1433,14 @@ def _desenhar_a_anotacao(eixo, a: Anotacao, fator_x: float, fator_y: float, figu
         if texto:
             eixo.annotate(texto, (x0, 1.0), xycoords=("data", "axes fraction"), xytext=(2.0, -2.0),
                           textcoords="offset points", ha="left", va="top", **estilo)
-    elif a.tipo == "cota":
+    elif a.tipo in ("cota", "medida"):          # a medida: a cota com o valor do traço (``rotulo``)
         x1 = a.x1 * fator_x
         eixo.annotate("", (x0, y0), xytext=(x1, y0), arrowprops={"arrowstyle": "<|-|>",
                                                                  "mutation_scale": 0.7 * figura.estilo.texto_pt,
                                                                  **seta})
-        rotulo = texto_da_cota(a, frequencia=frequencia, separador=figura.separador_decimal, matematica=True)
+        if a.tipo == "cota" or rotulo is None:
+            rotulo = texto_da_cota(a.com(tipo="cota", medida="", do_traco="") if a.tipo == "medida" else a,
+                                   frequencia=frequencia, separador=figura.separador_decimal, matematica=True)
         eixo.annotate(_seguro(rotulo), ((x0 + x1) / 2, y0), xytext=(0.0, 2.0), textcoords="offset points",
                       ha="center", va="bottom", **estilo)
     elif a.tipo in ("retangulo", "elipse"):

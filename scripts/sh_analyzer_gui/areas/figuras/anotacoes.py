@@ -33,7 +33,7 @@ from PySide6.QtWidgets import (
 
 from ...componentes.basicos import Botao, CampoComUnidade
 from ...dados import figura as fig
-from ...dados.anotacoes import TIPOS, Anotacao, AnotacaoInvalida, rotulo, texto_da_cota
+from ...dados.anotacoes import MEDIDAS, TIPOS, Anotacao, AnotacaoInvalida, rotulo, texto_da_cota
 from ...dados.desenho_da_figura import EixosDoPainel
 from ...dados.figura import Figura, FiguraInvalida, Inset, Painel
 from ...modelo.objetos import novo_id
@@ -219,7 +219,7 @@ class SecaoDasAnotacoes(_DoPainel):
         menu = QMenu(self.por)
         self.acoes_de_por = {}
         for tipo, nome in TIPOS.items():
-            if tipo == "desenho":                    # o desenho à mão livre se faz na Análise, com a caneta
+            if tipo in ("desenho", "medida"):        # o desenho à mão livre e a medida se fazem na Análise
                 continue
             self.acoes_de_por[tipo] = menu.addAction(self.tr(nome), lambda t=tipo: self.nova(t))
         self.por.setMenu(menu)
@@ -315,7 +315,7 @@ class SecaoDasAnotacoes(_DoPainel):
             frequencia = self.eixos is not None and self.eixos.tipo == "espectro"
             self.texto.definir(a.texto or None, texto_da_cota(a, frequencia=frequencia,
                                                               separador=self.figura.separador_decimal)
-                               if a.tipo == "cota" else "")
+                               if a.tipo == "cota" else MEDIDAS[a.medida] if a.tipo == "medida" else "")
             self.x0.definir_valor(a.x0)
             self.y0.definir_valor(a.y0)
             com_x1, com_y1 = a.x1 is not None, a.y1 is not None
