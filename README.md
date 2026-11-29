@@ -125,4 +125,4 @@ Um agradecimento especial a ambos pela orientação contínua, pela excelência 
 
 ## 📄 Licença
 
-[PolyForm Noncommercial 1.0.0](LICENSE): livre para pesquisa, ensino e uso pessoal, inclusive em universidades e institutos de pesquisa; o **uso comercial** pede uma licença do autor (abra uma [issue](https://github.com/Canela-san/SH-Analyzer/issues)). As versões até a v0.9.1 foram publicadas sob a licença MIT e continuam sob ela.
+[PolyForm Noncommercial 1.0.0](LICENSE): livre para pesquisa, ensino e uso pessoal, inclusive em universidades e institutos de pesquisa; o **uso comercial** pede uma licença do autor (abra uma [issue](https://github.com/Canela-san/SH-Analyzer/issues)).
