@@ -285,6 +285,8 @@ class JanelaPrincipal(QMainWindow):
         # Os atalhos que o usuário mudou (componentes/atalhos.py), depois de todas as ações criadas.
         self.gerente_de_atalhos = GerenteDeAtalhos(self.acoes, self)
         self.gerente_de_atalhos.aplicar_salvos()
+        self.inspetor.da_vista.citacoes = self._citacoes_da_vista       # o caderno e o inspetor já existem
+        self.inspetor.da_vista.paginaPedida.connect(self.ir_para_a_pagina)
         # O "O que há de novo" na primeira abertura depois de uma atualização.
         self.cartao_de_novidades = CartaoDeNovidades(self._centro_com_trilhos)
         QTimer.singleShot(0, self._novidades_da_atualizacao)
@@ -515,6 +517,7 @@ class JanelaPrincipal(QMainWindow):
         if anterior is not None:
             anterior.modificadoMudou.disconnect(self._projeto_mudou)
             anterior.nomeMudou.disconnect(self._projeto_mudou)
+            anterior.nomeMudou.disconnect(self._caderno_do_projeto)
             self.grupo_desfazer.removeStack(anterior.pilha)
         self.projeto = projeto
         if self.selecao is not None:
@@ -524,12 +527,26 @@ class JanelaPrincipal(QMainWindow):
         self.grupo_desfazer.setActiveStack(projeto.pilha)
         projeto.modificadoMudou.connect(self._projeto_mudou)
         projeto.nomeMudou.connect(self._projeto_mudou)
+        projeto.nomeMudou.connect(self._caderno_do_projeto)
         self._projeto_mudou()
+        self._caderno_do_projeto()
         self.servico_de_fontes.acompanhar(projeto)
         self.area.acompanhar(projeto)
         for montada in (self._aquisicao, self._figuras):
             if montada is not None:
                 montada.acompanhar(projeto)
+
+    def _caderno_do_projeto(self, *_args) -> None:
+        """As notas do projeto no caderno seguem o projeto aberto (e o arquivo dele, depois do "Salvar como")."""
+        caderno = getattr(self, "caderno", None)
+        if caderno is not None:
+            caderno.trocou_de_projeto()
+
+    def _citacoes_da_vista(self, vista) -> list:
+        """As páginas do caderno (e as notas do projeto) que citam ``vista``: o Inspetor da vista."""
+        from .dados import notas
+
+        return notas.citacoes(self.caderno.todas_as_paginas(), vista.id, self.projeto.caminho)
 
     # ------------------------------------------------------------------ as áreas montadas depois
 
@@ -624,7 +641,6 @@ class JanelaPrincipal(QMainWindow):
     def itens_da_paleta(self) -> list[QAction]:
         """O que a paleta busca além dos comandos: as vistas, os traços, as anotações do projeto e as páginas do
         caderno, cada um como uma ação que leva até ele (refeitas a cada abertura)."""
-        from .dados import notas
         from .dados.anotacoes import rotulo
 
         for antiga in getattr(self, "_itens_da_paleta", []):
@@ -646,7 +662,7 @@ class JanelaPrincipal(QMainWindow):
                 texto = a.texto or rotulo(a, frequencia=vista.tipo != "tempo")
                 item(self.tr("Anotação: {} ({})").format(texto, vista.nome), partial(self.ir_para_a_anotacao, vista,
                                                                                    a.id))
-        for pagina in notas.paginas(preferencias.pasta_do_caderno()):
+        for pagina in self.caderno.todas_as_paginas():
             item(self.tr("Página do caderno: {}").format(pagina.titulo), partial(self.ir_para_a_pagina,
                                                                                  pagina.caminho))
         self._itens_da_paleta = itens
@@ -1468,9 +1484,12 @@ class JanelaPrincipal(QMainWindow):
     def _criar_caderno(self) -> None:
         """O caderno de notas (``componentes/caderno_de_notas.py``) no lado direito da janela, por cima de qualquer
         área: Ctrl+Shift+N (ou o botão da barra) o mostra e o recolhe."""
-        self.caderno = CadernoDeNotas(preferencias.pasta_do_caderno)
+        self.caderno = CadernoDeNotas(lambda: preferencias.pasta_do_caderno())      # lida a cada vez
         self.caderno.referencia_da_vista = self._referencia_da_vista_ativa
         self.caderno.imagem_da_vista = self._imagem_da_vista_ativa
+        self.caderno.projeto = lambda: ((self.projeto.caminho, self.projeto.nome) if self.projeto is not None
+                                        else (None, ""))
+        self.caderno.gravado.connect(lambda _p: self.area.citacoes_mudaram())
         self.dock_caderno = QDockWidget(self.tr("Caderno"), self)
         self.dock_caderno.setObjectName("caderno")
         self.dock_caderno.setFeatures(QDockWidget.DockWidgetFeature.DockWidgetClosable)

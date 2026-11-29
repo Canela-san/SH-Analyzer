@@ -260,9 +260,12 @@ DESCRICOES_DAS_VISTAS = {
 
 class InspetorDaVista(QScrollArea):
     """As propriedades da vista ativa, sem traço selecionado: num espectro, a análise dele; nas outras derivadas, o
-    que a vista mostra, de qual vista de tempo ela segue os traços e a ajuda dela."""
+    que a vista mostra, de qual vista de tempo ela segue os traços e a ajuda dela. Em todas, as páginas do caderno
+    que a citam (``citacoes(vista)``, que a janela dá; o clique numa delas sai em ``paginaPedida``): uma vista de
+    tempo citada também aparece aqui."""
 
     ajudaPedida = Signal()
+    paginaPedida = Signal(object)          # o Path da página do caderno
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -304,6 +307,13 @@ class InspetorDaVista(QScrollArea):
         self.ajuda = Botao(self.tr("A ajuda desta vista (F1)"), "secundario", "livro")
         self.ajuda.setObjectName("ajuda_da_vista")
         self.ajuda.clicked.connect(self.ajudaPedida)
+        self.citacoes = lambda _vista: []
+        self._citadas: list[Path] = []
+        self.citada = QLabel()
+        self.citada.setObjectName("citada_no_caderno")
+        self.citada.setWordWrap(True)
+        self.citada.setTextFormat(Qt.TextFormat.RichText)
+        self.citada.linkActivated.connect(self._pagina_escolhida)
         coluna.addWidget(self.titulo)
         coluna.addWidget(dica)
         coluna.addWidget(self.origem)
@@ -311,6 +321,7 @@ class InspetorDaVista(QScrollArea):
         coluna.addWidget(rotulo)
         coluna.addWidget(self.espectro)
         coluna.addWidget(self.descricao)
+        coluna.addWidget(self.citada)
         coluna.addWidget(self.ajuda, 0, Qt.AlignmentFlag.AlignLeft)
         coluna.addStretch(1)
         self.setWidget(conteudo)
@@ -329,6 +340,24 @@ class InspetorDaVista(QScrollArea):
         seguida = next((v for v in projeto.vistas if v.id == alvo), None) if projeto is not None and alvo else None
         self.origem.setText(self.tr("Segue os traços de \"{}\".").format(seguida.nome) if seguida is not None else "")
         self.origem.setVisible(seguida is not None)
+        self.mostrar_citacoes(vista)
+
+    def mostrar_citacoes(self, vista) -> None:
+        """As páginas do caderno que citam a vista, cada uma com o link para ela."""
+        paginas = self.citacoes(vista) if vista is not None else []
+        self._citadas = [p.caminho for p in paginas]
+        if paginas:
+            cabeca = (self.tr("Citada em 1 página do caderno:") if len(paginas) == 1
+                      else self.tr("Citada em {} páginas do caderno:").format(len(paginas)))
+            links = "<br>".join(f'<a href="{i}">{html.escape(p.titulo)}</a>' for i, p in enumerate(paginas))
+            self.citada.setText(f"{html.escape(cabeca)}<br>{links}")
+        else:
+            self.citada.setText("")
+        self.citada.setVisible(bool(paginas))
+
+    def _pagina_escolhida(self, link: str) -> None:
+        if link.isdigit() and int(link) < len(self._citadas):
+            self.paginaPedida.emit(self._citadas[int(link)])
 
 
 class InspetorDoCaderno(QWidget):
@@ -402,8 +431,13 @@ class Inspetor(QStackedWidget):
         """A vista da aba ativa (as seções que dependem dela: a análise de um espectro)."""
         self.vista_ativa = vista
         self.do_traco.definir_vista(projeto, vista, f1)
-        self.da_vista.mostrar(projeto, vista if vista is not None and vista.tipo not in ("tempo", "sonda") else None,
-                              f1)
+        self.da_vista.mostrar(projeto, vista if self.mostra_a_vista(vista) else None, f1)
+
+    def mostra_a_vista(self, vista) -> bool:
+        """Se a vista tem o que mostrar aqui: as derivadas sempre, as de tempo quando o caderno as cita."""
+        if vista is None:
+            return False
+        return vista.tipo not in ("tempo", "sonda") or bool(self.da_vista.citacoes(vista))
 
     def atualizar_vista(self) -> None:
         """Um espectro novo chegou (outra fundamental muda o que o preset põe)."""

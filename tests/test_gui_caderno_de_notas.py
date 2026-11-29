@@ -209,6 +209,10 @@ def test_a_matematica_desenhada_na_pagina_formatada(janela, qtbot, tmp_path):  #
     assert len(pagina.formulas) == 2                                     # a errada fica como texto
     for nome, imagem in pagina.formulas.items():
         assert nome.startswith("matematica:") and not imagem.isNull() and imagem.width() > 4
+    from sh_analyzer_gui.componentes.caderno_de_notas import _imagens_do_documento
+
+    # As imagens estão no documento (o Markdown do Qt descartava a imagem sem o texto alternativo).
+    assert sorted(_imagens_do_documento(pagina.document())) == sorted(pagina.formulas)
     texto = pagina.toPlainText()
     assert "\\Delta" not in texto and "\\frac{$ errada" in texto
     exibida = matematica.imagem_da_formula("\\frac{1}{2}", 15 * matematica.ESCALA_DA_EXIBIDA, "#000000")

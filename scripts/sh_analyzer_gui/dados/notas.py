@@ -6,10 +6,15 @@ do texto (``# ...``) ou, sem ele, a primeira linha; a ordem é a da última muda
 temporário na mesma pasta, renomeado no fim). As imagens coladas ficam em ``imagens/``, ao lado, e entram no texto
 como ``![](imagens/nome.png)``.
 
+**As notas do projeto** (:func:`pagina_do_projeto`) são uma página que vai com o projeto: ``<nome>.notas.md``, ao lado
+do ``.shproj`` (copiar a pasta do projeto leva as notas junto), com as imagens em ``imagens/``, ao lado dela.
+
 **Uma referência** é um link do Markdown com o endereço ``shanalyzer:ref?...``: a vista (o id dela no projeto), o
 trecho a mostrar (``x0`` e ``x1``, em segundos ou em hertz), o ponto marcado (``px``, ``py``), a faixa, o nome da
 vista e o projeto (o caminho do ``.shproj``). O texto do link é legível sozinho ("Tempo 1 · t = 12,5 ms"); o endereço vai junto, para
-a referência continuar valendo copiada para outra página ou outro editor.
+a referência continuar valendo copiada para outra página ou outro editor. Fora do aplicativo (a página exportada),
+ela fica só o texto (:func:`referencias_como_texto`). **As citações de uma vista** (:func:`citacoes`) são as páginas
+com uma referência a ela: o Inspetor da vista as mostra.
 """
 
 from __future__ import annotations
@@ -28,6 +33,7 @@ from .anotacoes import formatar
 
 ESQUEMA = "shanalyzer"
 EXTENSAO = ".md"
+SUFIXO_DO_PROJETO = ".notas.md"
 PASTA_DAS_IMAGENS = "imagens"
 _TITULO = re.compile(r"^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$")
 LINK_DA_REFERENCIA = re.compile(r"\[([^\]\n]*)\]\((shanalyzer:ref\?[^)\s]*)\)")
@@ -245,3 +251,85 @@ def buscar(pasta: Path, termo: str) -> list[Pagina]:
         if alvo in simples(pagina.titulo) or alvo in simples(texto):
             achadas.append(pagina)
     return achadas
+
+
+# ---------------------------------------------------------------------- as notas do projeto e as citações
+
+
+def pagina_do_projeto(caminho_do_projeto: Path) -> Path:
+    """A página das notas do projeto: ``medicao.shproj`` -> ``medicao.notas.md``, na mesma pasta."""
+    caminho = Path(caminho_do_projeto)
+    return caminho.with_name(caminho.stem + SUFIXO_DO_PROJETO)
+
+
+def e_do_projeto(pagina: Path) -> bool:
+    return Path(pagina).name.endswith(SUFIXO_DO_PROJETO)
+
+
+def garantir_pagina_do_projeto(caminho_do_projeto: Path, nome: str) -> Path:
+    """A página das notas do projeto, criada (com o título) se ainda não existe."""
+    pagina = pagina_do_projeto(caminho_do_projeto)
+    if not pagina.exists():
+        gravar(pagina, f"# Notas do projeto {nome}\n\n")
+    return pagina
+
+
+def referencias_como_texto(texto: str, separador: str = ",") -> str:
+    """O Markdown com cada referência trocada pelo texto dela, em itálico (o endereço ``shanalyzer:`` só vale no
+    aplicativo): a página exportada."""
+    def legivel(m: re.Match) -> str:
+        rotulo = m.group(1).strip()
+        if not rotulo:
+            try:
+                rotulo = Referencia.de_url(m.group(2)).texto(separador)
+            except ReferenciaInvalida:
+                rotulo = "referência"
+        return f"*{rotulo}*"
+
+    return LINK_DA_REFERENCIA.sub(legivel, texto)
+
+
+_REFERENCIAS_DA_PAGINA: dict[Path, tuple[float, tuple[tuple[str, str], ...]]] = {}
+
+
+def _referencias_da_pagina(caminho: Path) -> tuple[tuple[str, str], ...]:
+    """As vistas (e os projetos) que a página referencia, guardadas pela hora da última mudança do arquivo."""
+    try:
+        mudou = caminho.stat().st_mtime
+    except OSError:
+        return ()
+    guardado = _REFERENCIAS_DA_PAGINA.get(caminho)
+    if guardado is not None and guardado[0] == mudou:
+        return guardado[1]
+    try:
+        texto = caminho.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return ()
+    achadas = tuple((r.vista, r.projeto) for _i, _f, _t, r in referencias_em(texto) if r is not None)
+    _REFERENCIAS_DA_PAGINA[caminho] = (mudou, achadas)
+    return achadas
+
+
+def citacoes(paginas_: list[Pagina], vista: str, projeto: Path | None = None) -> list[Pagina]:
+    """As páginas com uma referência à ``vista`` (o id dela) do ``projeto`` (a referência sem o projeto vale para
+    qualquer um; sem ``projeto``, o projeto ainda não salvo, só elas)."""
+    alvo = Path(projeto).resolve() if projeto is not None else None
+    achadas = []
+    for pagina in paginas_:
+        for id_, de in _referencias_da_pagina(pagina.caminho):
+            if id_ != vista:
+                continue
+            if not de or (alvo is not None and Path(de).resolve() == alvo):
+                achadas.append(pagina)
+                break
+    return achadas
+
+
+def pagina_de(caminho: Path) -> Pagina | None:
+    """A :class:`Pagina` de um arquivo (``None``: ele não existe ou não dá para ler)."""
+    try:
+        texto = Path(caminho).read_text(encoding="utf-8")
+        mudou = Path(caminho).stat().st_mtime
+    except (OSError, UnicodeDecodeError):
+        return None
+    return Pagina(Path(caminho), titulo_do_texto(texto, Path(caminho).stem), mudou)

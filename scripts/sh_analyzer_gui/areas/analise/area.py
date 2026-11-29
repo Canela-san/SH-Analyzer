@@ -527,10 +527,15 @@ class AreaDeAnalise(QObject):
         selecao = self.janela.selecao                     # None enquanto a janela se monta
         if (selecao is not None and selecao.tracos) or (atual is self.inspetor.da_fonte and not trocou_de_aba):
             return
-        if vista is not None and vista.tipo not in ("tempo", "sonda"):     # as derivadas: as opções e a ajuda
+        if self.inspetor.mostra_a_vista(vista):     # as derivadas (as opções e a ajuda), e as citadas no caderno
             self.inspetor.mostrar_vista()
         elif atual is self.inspetor.da_vista:
             self.inspetor.mostrar("", None)
+
+    def citacoes_mudaram(self) -> None:
+        """Uma página do caderno foi gravada: as citações da vista à frente, no inspetor."""
+        if isValid(self.inspetor) and self.inspetor.currentWidget() in (self.inspetor.da_vista, self.inspetor.vazio):
+            self._inspetor_da_vista()
 
     def _espectro_calculado(self) -> None:
         if self.sender() is self.abas.currentWidget() and isValid(self.inspetor):

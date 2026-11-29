@@ -13,6 +13,10 @@ Markdown, que fica no lado da janela por cima de qualquer área (``dados/notas.p
 * **As imagens:** colar uma imagem (Ctrl+V) a grava na pasta ``imagens`` do caderno; o botão da vista põe a imagem
   do gráfico à frente.
 * **A gravação** é sozinha, 0,7 s depois da última mudança (e ao trocar de página ou fechar).
+* **As notas do projeto** (``dados/notas.py``): a página que vai com o projeto, ao lado do ``.shproj``, fica fixa no
+  alto da lista (o projeto ainda sem arquivo não a tem: ela aparece no primeiro "Salvar").
+* **Exportar** a página em PDF ou em HTML (um arquivo só, com as imagens dentro): as fórmulas desenhadas, e as
+  referências como o texto delas (o endereço ``shanalyzer:`` só vale aqui dentro).
 """
 
 from __future__ import annotations
@@ -20,21 +24,28 @@ from __future__ import annotations
 import datetime
 import re
 from collections.abc import Callable
+from html import escape as html_escape
+from html import unescape as html_unescape
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QFile, QSize, Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import QBuffer, QByteArray, QEvent, QFile, QMarginsF, QSize, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import (
     QAction,
     QColor,
     QDesktopServices,
     QFont,
+    QImage,
     QKeySequence,
+    QPageLayout,
+    QPageSize,
+    QPdfWriter,
     QSyntaxHighlighter,
     QTextCharFormat,
     QTextCursor,
     QTextDocument,
 )
 from PySide6.QtWidgets import (
+    QFileDialog,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -58,7 +69,7 @@ from ..dados.notas import ESQUEMA, Referencia, ReferenciaInvalida
 from ..servicos.notas import central
 from ..tema.aplicar import aparencia
 from ..tema.fontes import fonte_da_interface, fonte_mono
-from ..tema.icones import IconeDoTema
+from ..tema.icones import IconeDoTema, icone
 from ..tema.tokens import TAMANHOS
 
 ESPERA_DA_GRAVACAO_MS = 700
@@ -504,6 +515,81 @@ class PaginaFormatada(QTextBrowser):
         return super().loadResource(tipo, nome)
 
 
+COR_DO_PAPEL = "#111111"           # as fórmulas da página exportada (no tema escuro, as da tela são claras)
+
+
+def _arejar(documento: QTextDocument, centrar) -> None:
+    """O ar entre os blocos (o Markdown do Qt cola os parágrafos): mais antes dos títulos, menos entre os itens."""
+    cursor = QTextCursor(documento)
+    cursor.beginEditBlock()
+    bloco = documento.begin()
+    while bloco.isValid():
+        formato = bloco.blockFormat()
+        if formato.headingLevel():
+            formato.setTopMargin(12 if bloco.previous().isValid() else 0)
+            formato.setBottomMargin(4)
+        elif bloco.textList() is not None:
+            formato.setBottomMargin(2)
+        else:
+            formato.setBottomMargin(8)
+        formato.setLineHeight(118, 1)                   # proporcional (QTextBlockFormat.ProportionalHeight)
+        c = QTextCursor(bloco)
+        c.setBlockFormat(formato)
+        centrar(bloco)
+        bloco = bloco.next()
+    cursor.endEditBlock()
+
+
+class _DocumentoExportado(QTextDocument):
+    """O documento da página exportada: as fórmulas vêm das imagens desenhadas (o ``setMarkdown`` limpa os recursos
+    postos antes, e a fórmula sem imagem some da página)."""
+
+    def __init__(self, formulas: dict):
+        super().__init__()
+        self.formulas = formulas
+
+    def loadResource(self, tipo: int, nome: QUrl):
+        if nome.scheme() == matematica.ESQUEMA and nome.toString() in self.formulas:
+            return self.formulas[nome.toString()]
+        return super().loadResource(tipo, nome)
+
+
+def _imagens_do_documento(documento: QTextDocument) -> list[str]:
+    nomes = []
+    bloco = documento.begin()
+    while bloco.isValid():
+        it = bloco.begin()
+        while not it.atEnd():
+            formato = it.fragment().charFormat()
+            if formato.isImageFormat():
+                nome = formato.toImageFormat().name()
+                if nome and nome not in nomes:
+                    nomes.append(nome)
+            it += 1
+        bloco = bloco.next()
+    return nomes
+
+
+def _html_com_as_imagens(html: str, imagens: dict, titulo: str) -> str:
+    """O HTML do documento num arquivo só: cada imagem como ``data:`` (o PNG dela), e o título da página."""
+    def png(imagem) -> str:
+        dados = QByteArray()
+        memoria = QBuffer(dados)
+        memoria.open(QBuffer.OpenModeFlag.WriteOnly)
+        imagem.save(memoria, "PNG")
+        return "data:image/png;base64," + bytes(dados.toBase64()).decode("ascii")
+
+    codificadas = {nome: png(imagem) for nome, imagem in imagens.items()}
+
+    def trocar(m: re.Match) -> str:
+        nome = html_unescape(m.group(1))
+        return f'src="{codificadas[nome]}"' if nome in codificadas else m.group(0)
+
+    html = re.sub(r'src="([^"]*)"', trocar, html)
+    return re.sub(r"<title>.*?</title>", f"<title>{html_escape(titulo)}</title>", html, count=1, flags=re.S) \
+        if "<title>" in html else html.replace("<head>", f"<head><title>{html_escape(titulo)}</title>", 1)
+
+
 class CadernoDeNotas(QWidget):
     """As páginas da ``pasta`` (criada na primeira página), uma aberta no editor. ``referencia_da_vista()`` e
     ``imagem_da_vista()``: o que os botões da vista à frente põem (quem sabe da vista é a janela)."""
@@ -517,6 +603,9 @@ class CadernoDeNotas(QWidget):
         self.pagina: Path | None = None
         self.referencia_da_vista: Callable[[], Referencia | None] = lambda: None
         self.imagem_da_vista: Callable[[], tuple[object, str] | None] = lambda: None
+        # O projeto aberto (o caminho do .shproj, ou None antes do primeiro "Salvar", e o nome): as notas dele.
+        self.projeto: Callable[[], tuple[Path | None, str]] = lambda: (None, "")
+        self.pedir_destino: Callable[[str], Path | None] = self._pedir_destino      # os testes trocam
         self._carregando = False
         self.lixeira: Callable[[Path], bool] = _para_a_lixeira      # os testes trocam (a lixeira de verdade)
         self._espera = QTimer(self)
@@ -622,9 +711,20 @@ class CadernoDeNotas(QWidget):
         self.ver.setAutoRaise(True)
         IconeDoTema(self.ver, "olho", papel_ligado="acento")
         self.ver.toggled.connect(self.mostrar_formatada)
+        self.exportar_botao = QToolButton()
+        self.exportar_botao.setObjectName("exportar_a_pagina")
+        self.exportar_botao.setToolTip(self.tr("Exportar a página em PDF ou em HTML, com as imagens"))
+        self.exportar_botao.setAutoRaise(True)
+        self.exportar_botao.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        IconeDoTema(self.exportar_botao, "baixar")
+        menu_de_exportar = QMenu(self.exportar_botao)
+        menu_de_exportar.addAction(self.tr("Em PDF…"), lambda: self.exportar_pedindo("pdf"))
+        menu_de_exportar.addAction(self.tr("Em HTML…"), lambda: self.exportar_pedindo("html"))
+        self.exportar_botao.setMenu(menu_de_exportar)
         segunda.addWidget(self.ref_da_vista)
         segunda.addWidget(self.imagem)
         segunda.addStretch(1)
+        segunda.addWidget(self.exportar_botao)
         segunda.addWidget(self.ver)
 
         baixo = QWidget()
@@ -663,11 +763,60 @@ class CadernoDeNotas(QWidget):
 
     # ------------------------------------------------------------------ as páginas
 
+    def pagina_do_projeto(self) -> Path | None:
+        """A página das notas do projeto aberto (``None``: o projeto ainda não tem arquivo)."""
+        caminho, _nome = self.projeto()
+        return notas.pagina_do_projeto(caminho) if caminho is not None else None
+
+    def todas_as_paginas(self) -> list[notas.Pagina]:
+        """As páginas da pasta do caderno e a do projeto (se ela existe): as citações e a paleta."""
+        todas = notas.paginas(self.pasta)
+        do_projeto = self.pagina_do_projeto()
+        if do_projeto is not None and do_projeto.exists():
+            pagina = notas.pagina_de(do_projeto)
+            if pagina is not None:
+                todas.insert(0, pagina)
+        return todas
+
+    def trocou_de_projeto(self) -> None:
+        """O projeto trocou (ou ganhou arquivo): a página do projeto anterior, se aberta, é fechada."""
+        self.gravar()
+        if self.pagina is not None and notas.e_do_projeto(self.pagina) and self.pagina != self.pagina_do_projeto():
+            self.pagina = None
+            self._carregando = True
+            try:
+                self.editor.setPlainText("")
+            finally:
+                self._carregando = False
+            self.editor.document().setModified(False)
+        self.listar()
+
+    def _item_do_projeto(self) -> None:
+        caminho, nome = self.projeto()
+        if caminho is None:                    # o projeto sem arquivo: as notas esperam o "Salvar"
+            return
+        pagina = notas.pagina_do_projeto(caminho)
+        termo = self.busca.text().strip()
+        if termo and not any(p.caminho == pagina for p in notas.buscar(pagina.parent, termo)):
+            return
+        item = QListWidgetItem(self.tr("Notas do projeto {}").format(nome))
+        item.setData(Qt.ItemDataRole.UserRole, str(pagina))
+        item.setData(Qt.ItemDataRole.UserRole + 1, "projeto")
+        item.setToolTip(self.tr("A página que vai com o projeto: {}").format(pagina))
+        fonte = item.font()
+        fonte.setWeight(QFont.Weight.DemiBold)
+        item.setFont(fonte)
+        item.setIcon(icone("alfinete", aparencia().tema.mudo))
+        self.lista.addItem(item)
+        if self.pagina == pagina:
+            self.lista.setCurrentItem(item)
+
     def listar(self) -> None:
-        """A lista das páginas (as da busca), com a aberta escolhida."""
+        """A lista das páginas (as da busca), com a aberta escolhida; a do projeto fica fixa no alto."""
         self.lista.blockSignals(True)
         try:
             self.lista.clear()
+            self._item_do_projeto()
             for pagina in notas.buscar(self.pasta, self.busca.text()):
                 item = QListWidgetItem(pagina.titulo)
                 item.setData(Qt.ItemDataRole.UserRole, str(pagina.caminho))
@@ -678,12 +827,14 @@ class CadernoDeNotas(QWidget):
                     self.lista.setCurrentItem(item)
         finally:
             self.lista.blockSignals(False)
-        if self.pagina is None and self.lista.count():
-            self.abrir(Path(self.lista.item(0).data(Qt.ItemDataRole.UserRole)))
+        primeira = next((self.lista.item(i) for i in range(self.lista.count())
+                         if self.lista.item(i).data(Qt.ItemDataRole.UserRole + 1) != "projeto"), None)
+        if self.pagina is None and primeira is not None:
+            self.abrir(Path(primeira.data(Qt.ItemDataRole.UserRole)))
         self._mostrar_situacao()
 
     def _escolheu(self, item, _anterior) -> None:
-        if item is not None:
+        if item is not None and item.data(Qt.ItemDataRole.UserRole):
             self.abrir(Path(item.data(Qt.ItemDataRole.UserRole)))
 
     def abrir(self, caminho: Path) -> None:
@@ -691,6 +842,15 @@ class CadernoDeNotas(QWidget):
         if self.pagina == caminho:
             return
         self.gravar()
+        caminho = Path(caminho)
+        if notas.e_do_projeto(caminho) and not caminho.exists():
+            projeto, nome = self.projeto()
+            if projeto is not None and caminho == notas.pagina_do_projeto(projeto):
+                try:
+                    notas.garantir_pagina_do_projeto(projeto, nome)
+                except OSError as erro:
+                    self.situacao.setText(self.tr("Não deu para criar as notas do projeto: {}").format(erro))
+                    return
         try:
             texto = caminho.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as erro:
@@ -758,7 +918,11 @@ class CadernoDeNotas(QWidget):
     def _menu_da_lista(self, ponto) -> None:
         item = self.lista.itemAt(ponto)
         menu = QMenu(self)
-        if item is not None:
+        if item is not None and item.data(Qt.ItemDataRole.UserRole + 1) == "projeto":
+            caminho = Path(item.data(Qt.ItemDataRole.UserRole))
+            menu.addAction(self.tr("Abrir a pasta do projeto"),
+                           lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(caminho.parent))))
+        elif item is not None:
             caminho = Path(item.data(Qt.ItemDataRole.UserRole))
             menu.addAction(self.tr("Pôr na lixeira…"), lambda: self.para_a_lixeira(caminho))
         menu.addAction(self.tr("Nova página"), lambda: self.nova_pagina())
@@ -834,25 +998,80 @@ class CadernoDeNotas(QWidget):
 
         texto, self.vista_formatada.formulas = matematica.trocar_por_imagens(self.editor.toPlainText(), desenhar)
         self.vista_formatada.setMarkdown(texto)
-        # O ar entre os blocos (o Markdown do Qt cola os parágrafos): mais antes dos títulos, menos entre os itens.
-        cursor = QTextCursor(documento)
-        cursor.beginEditBlock()
-        bloco = documento.begin()
-        while bloco.isValid():
-            formato = bloco.blockFormat()
-            if formato.headingLevel():
-                formato.setTopMargin(12 if bloco.previous().isValid() else 0)
-                formato.setBottomMargin(4)
-            elif bloco.textList() is not None:
-                formato.setBottomMargin(2)
+        _arejar(documento, self._centrar_as_formulas)
+
+    # ------------------------------------------------------------------ exportar a página
+
+    def exportar_pedindo(self, formato: str) -> Path | None:
+        """Pergunta onde (o nome da página, na pasta dela) e exporta."""
+        if self.pagina is None:
+            self.situacao.setText(self.tr("Nenhuma página aberta para exportar."))
+            return None
+        destino = self.pedir_destino(formato)
+        if destino is None:
+            return None
+        return destino if self.exportar(destino) else None
+
+    def _pedir_destino(self, formato: str) -> Path | None:
+        sugerido = self.pagina.with_suffix(f".{formato}") if self.pagina is not None else Path(f"pagina.{formato}")
+        filtro = self.tr("PDF (*.pdf)") if formato == "pdf" else self.tr("Página da web (*.html)")
+        caminho, _f = QFileDialog.getSaveFileName(self.window(), self.tr("Exportar a página"), str(sugerido), filtro)
+        if not caminho:
+            return None
+        caminho = Path(caminho)
+        return caminho if caminho.suffix.lower() == f".{formato}" else caminho.with_suffix(f".{formato}")
+
+    def exportar(self, destino: Path) -> bool:
+        """A página aberta em ``destino`` (``.pdf`` ou ``.html``): o Markdown formatado, as fórmulas desenhadas (em
+        preto, no papel), as imagens (dentro do HTML) e as referências como o texto delas."""
+        self.gravar()
+        if self.pagina is None:
+            return False
+        from ..componentes.numeros import separador_decimal
+
+        destino = Path(destino)
+        base = self.pagina.parent
+        texto = notas.referencias_como_texto(self.editor.toPlainText(), separador_decimal())
+        tamanho = TAMANHOS["corpo"] + 1
+
+        def desenhar(expressao: str, exibida: bool):
+            return matematica.imagem_da_formula(expressao, tamanho * (matematica.ESCALA_DA_EXIBIDA if exibida else 1),
+                                                COR_DO_PAPEL, 3.0)
+
+        texto, formulas = matematica.trocar_por_imagens(texto, desenhar)
+        documento = _DocumentoExportado(formulas)
+        documento.setBaseUrl(QUrl.fromLocalFile(str(base) + "/"))
+        documento.setDefaultFont(fonte_da_interface(tamanho))
+        documento.setMarkdown(texto)
+        imagens = {}
+        for nome in _imagens_do_documento(documento):
+            imagem = formulas.get(nome)
+            if imagem is None:
+                url = QUrl(nome)
+                arquivo = Path(url.toLocalFile()) if url.isLocalFile() else base / nome
+                imagem = QImage(str(arquivo))
+                if imagem.isNull():
+                    continue
+            imagens[nome] = imagem
+            documento.addResource(QTextDocument.ResourceType.ImageResource.value, QUrl(nome), imagem)
+        _arejar(documento, self._centrar_as_formulas)
+        titulo = notas.titulo_do_texto(self.editor.toPlainText(), self.pagina.stem)
+        try:
+            destino.parent.mkdir(parents=True, exist_ok=True)
+            if destino.suffix.lower() == ".pdf":
+                escritor = QPdfWriter(str(destino))
+                escritor.setTitle(titulo)
+                escritor.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
+                escritor.setPageMargins(QMarginsF(20, 20, 20, 20), QPageLayout.Unit.Millimeter)
+                documento.print_(escritor)
+                del escritor                                  # fecha o arquivo
             else:
-                formato.setBottomMargin(8)
-            formato.setLineHeight(118, 1)                   # proporcional (QTextBlockFormat.ProportionalHeight)
-            c = QTextCursor(bloco)
-            c.setBlockFormat(formato)
-            self._centrar_as_formulas(bloco)
-            bloco = bloco.next()
-        cursor.endEditBlock()
+                notas.gravar(destino, _html_com_as_imagens(documento.toHtml(), imagens, titulo))
+        except OSError as erro:
+            self.situacao.setText(self.tr("Não deu para exportar: {}").format(erro))
+            return False
+        self.situacao.setText(self.tr("Exportada em {}").format(destino))
+        return True
 
     # ------------------------------------------------------------------ as referências e os links
 
@@ -904,7 +1123,7 @@ class CadernoDeNotas(QWidget):
     def _gravar_imagem(self, imagem, legenda: str = "") -> str | None:
         """Grava a imagem (``QImage`` ou ``QPixmap``) na pasta das imagens e devolve o Markdown dela."""
         self._garantir_pagina()
-        pasta = self.pasta / notas.PASTA_DAS_IMAGENS
+        pasta = (self.pagina.parent if self.pagina is not None else self.pasta) / notas.PASTA_DAS_IMAGENS
         pasta.mkdir(parents=True, exist_ok=True)
         base = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
         caminho = pasta / f"{base}.png"

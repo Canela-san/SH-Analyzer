@@ -91,7 +91,8 @@ def trocar_por_imagens(texto: str, desenhar: Callable[[str, bool], QImage | None
         nome = nome_da_formula(expressao, exibida)
         imagens[nome] = imagem
         partes.append(texto[fim_anterior:inicio])
-        partes.append(f"\n\n![]({nome})\n\n" if exibida else f"![]({nome})")
+        # O texto alternativo não pode ficar vazio: o Markdown do Qt descarta a imagem sem ele (a fórmula sumia).
+        partes.append(f"\n\n![fórmula]({nome})\n\n" if exibida else f"![fórmula]({nome})")
         fim_anterior = fim
     partes.append(texto[fim_anterior:])
     return "".join(partes), imagens
