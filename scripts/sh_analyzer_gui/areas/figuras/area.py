@@ -1048,8 +1048,14 @@ class AreaDeFiguras(QWidget):
             figura.nome, formato.nome)
         return self.tarefas.iniciar(
             nome, trabalho, "figuras", pesada=True,
-            ao_progredir=lambda _t, f: self.exportacao.definir_ocupada(True, f"{andamento} {round(100 * f)} %"),
+            ao_progredir=lambda _t, f: self._exportando(f"{andamento} {round(100 * f)} %"),
             ao_terminar=lambda tarefa: self._exportou(tarefa, pacote, automatica, lote, caminho))
+
+    def _exportando(self, texto: str) -> None:
+        """O andamento de uma exportação; a tarefa pode avisar depois de a janela fechar (a "Manter exportada" que
+        grava sozinha), e aí não há o que mostrar."""
+        if isValid(self) and isValid(self.exportacao):
+            self.exportacao.definir_ocupada(True, texto)
 
     def _exportou(self, tarefa: Tarefa, pacote: bool, automatica: bool = False, lote: dict | None = None,
                   caminho: Path | None = None) -> None:
