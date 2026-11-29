@@ -78,9 +78,11 @@ def montar(dados: h5py.File) -> Figure:
         legendas.append(legenda)
     for ax, legenda in zip(eixos, legendas):
         if legenda:
+            moldura = {k: legenda[c] for k, c in (("frameon", "moldura"), ("facecolor", "fundo"),
+                                                   ("edgecolor", "borda")) if c in legenda}
             ax.legend([eixos[i].lines[j] for i, j in legenda["linhas"]], legenda["textos"], loc="lower left",
                       bbox_to_anchor=legenda["canto"], bbox_transform=ax.transAxes, borderaxespad=0.0,
-                      ncols=legenda.get("colunas", 1))
+                      ncols=legenda.get("colunas", 1), **moldura)
     return figura
 
 
@@ -136,7 +138,7 @@ def _montar(ax, grupo: h5py.Group, e: dict) -> None:
         for qual in ("major", "minor"):
             if d["parametros"][qual]:
                 ax.tick_params(axis=k, which=qual, **d["parametros"][qual])
-        eixo.set_label_text(d["rotulo"])
+        eixo.set_label_text(d["rotulo"], **d.get("estilo_do_rotulo", {}))
         eixo.set_label_position(d.get("lado_do_rotulo", "bottom" if k == "x" else "left"))
         _deslocar(eixo.label, d.get("deslocamento_do_rotulo"))
         eixo.set_visible(d.get("visivel", True))
@@ -147,7 +149,7 @@ def _montar(ax, grupo: h5py.Group, e: dict) -> None:
     ax.set_ylim(e["y"]["limites"])
     for onde, titulo in e["titulos"].items():
         if titulo:
-            ax.set_title(titulo, loc=onde)
+            ax.set_title(titulo, loc=onde, **e.get("estilos_dos_titulos", {}).get(onde, {}))
     _deslocar(next((t for t in (ax._left_title, ax.title, ax._right_title) if t.get_text()), ax.title),
               e.get("deslocamento_do_titulo"))
     for f in e.get("faixas", []):

@@ -42,6 +42,7 @@ from .elementos import SecaoDosEixos, SecaoDosTracos, TracoDoPainel
 from .estilo import SecaoDoEstilo
 from .exportacao import SecaoDeExportacao
 from .secoes import campo_decimal, secao
+from .textos_e_legenda import SecaoDaLegenda, SecaoDosTextos, SecaoDosTextosLivres
 
 IDIOMAS = ("pt-BR", "en")
 TIPOS = {"tempo": "tempo", "espectro": "espectro", "bandas": "bandas", "espectrograma": "espectrograma",
@@ -56,6 +57,8 @@ class PropriedadesDaFigura(QTabWidget):
     congelarPedido = Signal(str, bool)         # o painel, congelar (ou religar)
     acrescentarPedido = Signal()
     apagarPedido = Signal()
+    estiloParaTodasPedido = Signal()           # o estilo desta figura em todas as do projeto
+    salvarModeloPedido = Signal()              # a figura (a grade, o estilo, a página) como modelo de figura
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -115,6 +118,22 @@ class PropriedadesDaFigura(QTabWidget):
         self.estilo = SecaoDoEstilo(self._tentar)
         self.familia, self.texto_pt = self.estilo.familia, self.estilo.tamanhos["texto_pt"]
         self.coluna.addWidget(self.estilo)
+        # Reaproveitar: o estilo em todas as figuras, e a figura (sem os dados) como modelo para a próxima.
+        self.para_todas = Botao(self.tr("Aplicar o estilo a todas as figuras"), "secundario", "paleta")
+        self.para_todas.setObjectName("estilo_para_todas")
+        self.para_todas.setToolTip(self.tr("O estilo desta figura (a família, os tamanhos, as espessuras, a paleta) nas "
+                                           "outras figuras do projeto, num passo de desfazer"))
+        self.para_todas.clicked.connect(self.estiloParaTodasPedido)
+        self.salvar_modelo = Botao(self.tr("Salvar como modelo de figura…"), "fantasma", "disco")
+        self.salvar_modelo.setObjectName("salvar_modelo_de_figura")
+        self.salvar_modelo.setToolTip(self.tr("A página, a grade, o estilo, os textos e a legenda desta figura com um "
+                                              "nome: o + das figuras começa a próxima igual"))
+        self.salvar_modelo.clicked.connect(self.salvarModeloPedido)
+        reaproveitar = QHBoxLayout()
+        reaproveitar.addWidget(self.para_todas)
+        reaproveitar.addWidget(self.salvar_modelo)
+        reaproveitar.addStretch(1)
+        self.coluna.addLayout(reaproveitar)
 
         # A grade
         self.linhas, self.colunas = QSpinBox(), QSpinBox()
@@ -145,6 +164,8 @@ class PropriedadesDaFigura(QTabWidget):
         eixos.addStretch(1)
         self._secao(self.tr("Grade"), [(self.tr("Linhas"), grade), (self.tr("Eixos juntos"), eixos),
                                       ("", self.acrescentar)])
+        self.textos_livres = SecaoDosTextosLivres(self._tentar)
+        self.coluna.addWidget(self.textos_livres)
 
         # O painel escolhido
         self.titulo_do_painel = QLabel()
@@ -178,11 +199,14 @@ class PropriedadesDaFigura(QTabWidget):
         self.secao_do_painel = self._secao(self.titulo_do_painel, [
             (self.tr("Vista"), self.vista), (self.tr("Estado"), self.estado), (self.tr("Rótulo"), rotulo),
             ("", self.tirar)])
+        self.secao_dos_textos = SecaoDosTextos(self._tentar)
         self.secao_dos_eixos = SecaoDosEixos(self._tentar)
+        self.secao_da_legenda = SecaoDaLegenda(self._tentar)
         self.secao_dos_tracos = SecaoDosTracos(self._tentar)
         self.secao_do_inset = SecaoDoInset(self._tentar)
         self.secao_das_anotacoes = SecaoDasAnotacoes(self._tentar)
-        for secao_do_painel in (self.secao_dos_eixos, self.secao_dos_tracos):
+        for secao_do_painel in (self.secao_dos_textos, self.secao_dos_eixos, self.secao_da_legenda,
+                                self.secao_dos_tracos):
             self._colunas["painel"].addWidget(secao_do_painel)
         for secao_do_painel in (self.secao_do_inset, self.secao_das_anotacoes):
             self._colunas["elemento"].addWidget(secao_do_painel)
@@ -243,6 +267,7 @@ class PropriedadesDaFigura(QTabWidget):
             self.widget(i).setEnabled(figura is not None)
         self.sem_painel.setVisible(self.painel is None)
         self.exportacao.mostrar(figura)
+        self.textos_livres.mostrar(figura)
         if figura is None:
             return
         self._enchendo = True
@@ -267,7 +292,8 @@ class PropriedadesDaFigura(QTabWidget):
 
     @property
     def _secoes_do_painel(self):
-        return (self.secao_dos_eixos, self.secao_dos_tracos, self.secao_do_inset, self.secao_das_anotacoes)
+        return (self.secao_dos_textos, self.secao_dos_eixos, self.secao_da_legenda, self.secao_dos_tracos,
+                self.secao_do_inset, self.secao_das_anotacoes)
 
     def definir_eixos(self, eixos: dict[str, EixosDoPainel]) -> None:
         """Os eixos do último desenho: os limites e os nomes automáticos que os campos vazios mostram, e de onde o
@@ -287,8 +313,11 @@ class PropriedadesDaFigura(QTabWidget):
             return
         if not p.vazio:
             e = self.eixos.get(p.id)
+            self.secao_dos_textos.mostrar(figura, p)
             self.secao_dos_eixos.mostrar(figura, p, e)
-            self.secao_dos_tracos.mostrar(figura, p, self.tracos_de(p))
+            tracos = self.tracos_de(p)
+            self.secao_da_legenda.mostrar(figura, p, tracos)
+            self.secao_dos_tracos.mostrar(figura, p, tracos)
             self.secao_do_inset.mostrar(figura, p, e)
             self.secao_das_anotacoes.mostrar(figura, p, e)
         automatico = figura.rotulos()[p.id] if p.rotulo is None else ""

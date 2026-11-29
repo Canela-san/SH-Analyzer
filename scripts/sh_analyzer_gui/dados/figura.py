@@ -21,6 +21,11 @@ desenho (que é a F5.2, com o Matplotlib).
   prefixo) vale no painel de um eixo y só (uma faixa); com várias faixas, cada uma tem o dela, automático.
 * **O inset** (:class:`Inset`, F5.8, FG-03): a ampliação de um trecho do painel num canto dele, com as linhas de
   ligação. As anotações (texto, seta, região, cota) são da vista (``dados/anotacoes.py``), e a figura as desenha.
+* **Os textos e a legenda** (docs/gui-melhorias.md, 5.4): o título do painel (no meio, além do rótulo à esquerda), o
+  estilo de um texto só (``estilos_dos_textos``: o tamanho e o peso do rótulo, do título ou do nome de um eixo), a
+  legenda com as colunas, a moldura, o fundo, a ordem e as entradas escondidas, e, na figura, a legenda única
+  (embaixo, fora dos painéis) e os textos livres (:class:`TextoLivre`: na fração da página, com a seta opcional, a
+  nota de rodapé ou a seta entre dois painéis).
 
 **No arquivo de projeto** (``dados/projeto.py``, a versão 5) a figura vai por :func:`para_dict` e volta por
 :func:`de_dict`; a vista congelada é escrita e lida pelo próprio ``projeto.py`` (os dois parâmetros que ele passa),
@@ -95,6 +100,11 @@ canto escolhido a mostra mesmo com um traço só."""
 PREFIXOS = (-12, -9, -6, -3, 0, 3, 6, 9)
 """Os expoentes dos prefixos do SI que um eixo pode fixar (p a G)."""
 DESLOCAVEIS = ("rotulo", "nome_x", "nome_y")
+TEXTOS_COM_ESTILO = {"rotulo": "o rótulo", "titulo": "o título", "nome_x": "o nome do x", "nome_y": "o nome do y"}
+"""Os textos do painel que têm o estilo próprio (o tamanho e o peso por cima do estilo da figura)."""
+PESOS = {"": "o da figura", "normal": "normal", "negrito": "negrito"}
+MOLDURAS = {"": "a do estilo", "sim": "com moldura", "nao": "sem moldura"}
+COLUNAS_DA_LEGENDA = 6
 """Os textos do painel que o mouse arrasta (o deslocamento fica em pt, em ``Painel.deslocamentos``)."""
 CANTOS = {"sup_dir": "em cima, à direita", "sup_esq": "em cima, à esquerda", "inf_dir": "embaixo, à direita",
           "inf_esq": "embaixo, à esquerda"}
@@ -323,10 +333,46 @@ class Painel:
     eixo_de_cima: str = ""              # EIXOS_DE_CIMA: um segundo x em cima (a ordem harmônica, no espectro)
     legenda_xy: tuple[float, float] | None = None    # o centro da legenda "livre", em fração do eixo
     deslocamentos: tuple[tuple[str, float, float], ...] = ()    # DESLOCAVEIS: (o texto, dx, dy) em pt
+    titulo: str = ""                    # o título no meio, em cima (o rótulo fica à esquerda)
+    estilos_dos_textos: tuple[tuple[str, float, str], ...] = ()   # (TEXTOS_COM_ESTILO, o tamanho em pt ou 0, PESOS)
+    legenda_colunas: int = 0            # 0: a automática
+    legenda_moldura: str = ""           # MOLDURAS
+    legenda_fundo: str = ""             # #rrggbb ("" : o branco translúcido de sempre)
+    legenda_ordem: tuple[str, ...] = ()     # os ids dos traços na ordem da legenda (os outros, depois)
+    legenda_escondidas: tuple[str, ...] = ()   # os ids dos traços fora da legenda
 
     def __post_init__(self):
         if not self.id:
             raise FiguraInvalida("um painel sem id")
+        if not isinstance(self.titulo, str):
+            raise FiguraInvalida(f"o painel {self.id}: título inválido {self.titulo!r}")
+        estilos = {}
+        for item in self.estilos_dos_textos:
+            try:
+                nome, tamanho, peso = item
+                tamanho = float(tamanho)
+            except (TypeError, ValueError):
+                raise FiguraInvalida(f"o painel {self.id}: estilo de texto inválido {item!r}") from None
+            if nome not in TEXTOS_COM_ESTILO or peso not in PESOS or not (tamanho == 0 or 4.0 <= tamanho <= 72.0):
+                raise FiguraInvalida(f"o painel {self.id}: estilo de texto inválido {item!r} (o tamanho de 4 a 72 pt, "
+                                     "ou 0)")
+            if tamanho or peso:
+                estilos[nome] = (round(tamanho, 2), peso)
+        object.__setattr__(self, "estilos_dos_textos", tuple((n, *estilos[n]) for n in TEXTOS_COM_ESTILO
+                                                             if n in estilos))
+        if isinstance(self.legenda_colunas, bool) or not isinstance(self.legenda_colunas, int) or \
+                not 0 <= self.legenda_colunas <= COLUNAS_DA_LEGENDA:
+            raise FiguraInvalida(f"o painel {self.id}: as colunas da legenda vão de 0 a {COLUNAS_DA_LEGENDA}")
+        if self.legenda_moldura not in MOLDURAS:
+            raise FiguraInvalida(f"o painel {self.id}: moldura da legenda desconhecida {self.legenda_moldura!r}")
+        if self.legenda_fundo:
+            object.__setattr__(self, "legenda_fundo", _cor(self.legenda_fundo, f"o painel {self.id}: o fundo da "
+                                                                               "legenda"))
+        for nome in ("legenda_ordem", "legenda_escondidas"):
+            ids = tuple(getattr(self, nome))
+            if not all(isinstance(i, str) and i for i in ids) or len(set(ids)) != len(ids):
+                raise FiguraInvalida(f"o painel {self.id}: {nome.replace('_', ' ')} inválida")
+            object.__setattr__(self, nome, ids)
         if self.legenda_xy is not None:
             try:
                 fx, fy = (float(v) for v in self.legenda_xy)
@@ -382,6 +428,14 @@ class Painel:
         tracos = tuple((i, e) for i, e in self.tracos if i != id_do_traco)
         return replace(self, tracos=tracos + (((id_do_traco, estilo),) if not estilo.vazio else ()))
 
+    def estilo_do_texto(self, nome: str) -> tuple[float, str]:
+        """O tamanho (0: o da figura) e o peso ("": o da figura) do texto ``nome`` (:data:`TEXTOS_COM_ESTILO`)."""
+        return next(((t, p) for n, t, p in self.estilos_dos_textos if n == nome), (0.0, ""))
+
+    def com_estilo_do_texto(self, nome: str, tamanho: float, peso: str) -> Painel:
+        outros = tuple(e for e in self.estilos_dos_textos if e[0] != nome)
+        return replace(self, estilos_dos_textos=outros + ((nome, tamanho, peso),))
+
     @property
     def celulas(self) -> set[tuple[int, int]]:
         return {(i, j) for i in range(self.linha, self.linha + self.linhas)
@@ -414,6 +468,44 @@ class ExportacaoMantida:
 
 
 @dataclass(frozen=True)
+class TextoLivre:
+    """Um texto da figura fora dos eixos (a nota de rodapé, a seta entre dois painéis): ``x`` e ``y`` na fração da
+    página (de baixo, à esquerda), o tamanho (0: o do texto da figura), o negrito, a cor (vazia: o preto) e a ponta
+    da seta (``seta``, na fração da página; ``None``: sem seta)."""
+
+    id: str
+    texto: str
+    x: float = 0.5
+    y: float = 0.03
+    tamanho_pt: float = 0.0
+    negrito: bool = False
+    cor: str = ""
+    seta: tuple[float, float] | None = None
+
+    def __post_init__(self):
+        if not self.id or not isinstance(self.texto, str):
+            raise FiguraInvalida(f"texto livre inválido: {self.id!r}")
+        for nome in ("x", "y"):
+            object.__setattr__(self, nome, _no_intervalo(getattr(self, nome), (-0.2, 1.2), f"o {nome} do texto livre"))
+        tamanho = float(self.tamanho_pt)
+        if tamanho and not 4.0 <= tamanho <= 72.0:
+            raise FiguraInvalida("o tamanho do texto livre vai de 4 a 72 pt (0: o da figura)")
+        object.__setattr__(self, "tamanho_pt", tamanho)
+        _booleano(self.negrito, "o negrito do texto livre")
+        if self.cor:
+            object.__setattr__(self, "cor", _cor(self.cor, "a cor do texto livre"))
+        if self.seta is not None:
+            try:
+                sx, sy = (float(v) for v in self.seta)
+            except (TypeError, ValueError):
+                raise FiguraInvalida(f"a seta do texto livre é inválida: {self.seta!r}") from None
+            object.__setattr__(self, "seta", (min(max(sx, -0.2), 1.2), min(max(sy, -0.2), 1.2)))
+
+    def com(self, **mudancas) -> TextoLivre:
+        return replace(self, **mudancas)
+
+
+@dataclass(frozen=True)
 class Figura:
     """Uma figura do projeto (o módulo diz o que é cada parte)."""
 
@@ -431,6 +523,8 @@ class Figura:
     mantida: ExportacaoMantida | None = None     # o arquivo exportado de novo a cada mudança
     pesos_das_linhas: tuple[float, ...] = ()     # a altura relativa de cada linha da grade (vazio: iguais)
     pesos_das_colunas: tuple[float, ...] = ()    # a largura relativa de cada coluna
+    legenda_unica: bool = False                  # uma legenda para a figura inteira, embaixo, fora dos painéis
+    textos: tuple[TextoLivre, ...] = ()          # os textos livres, fora dos eixos
 
     def __post_init__(self):
         for nome, n in (("pesos_das_linhas", self.linhas), ("pesos_das_colunas", self.colunas)):
@@ -446,6 +540,11 @@ class Figura:
             object.__setattr__(self, nome, pesos)
         if not self.id:
             raise FiguraInvalida("uma figura sem id")
+        _booleano(self.legenda_unica, "a legenda única da figura")
+        if not all(isinstance(t, TextoLivre) for t in self.textos) or \
+                len({t.id for t in self.textos}) != len(self.textos):
+            raise FiguraInvalida(f"os textos livres da figura {self.nome!r} são inválidos")
+        object.__setattr__(self, "textos", tuple(self.textos))
         if self.mantida is not None and not isinstance(self.mantida, ExportacaoMantida):
             raise FiguraInvalida(f"a exportação mantida da figura {self.nome!r} é inválida")
         if not self.nome.strip():
@@ -619,7 +718,35 @@ def para_dict(f: Figura, vista_para_dict: Callable[[VistaSalva], dict]) -> dict:
             "paineis": [_painel_para_dict(p, vista_para_dict) for p in f.paineis],
             **({"mantida": asdict(f.mantida)} if f.mantida is not None else {}),
             **({"pesos_das_linhas": list(f.pesos_das_linhas)} if f.pesos_das_linhas else {}),
-            **({"pesos_das_colunas": list(f.pesos_das_colunas)} if f.pesos_das_colunas else {})}
+            **({"pesos_das_colunas": list(f.pesos_das_colunas)} if f.pesos_das_colunas else {}),
+            **({"legenda_unica": True} if f.legenda_unica else {}),
+            **({"textos": [_texto_livre_para_dict(t) for t in f.textos]} if f.textos else {})}
+
+
+def _texto_livre_para_dict(t: TextoLivre) -> dict:
+    d: dict[str, Any] = {"id": t.id, "texto": t.texto, "x": t.x, "y": t.y}
+    if t.tamanho_pt:
+        d["tamanho_pt"] = t.tamanho_pt
+    if t.negrito:
+        d["negrito"] = True
+    if t.cor:
+        d["cor"] = t.cor
+    if t.seta is not None:
+        d["seta"] = list(t.seta)
+    return d
+
+
+def _texto_livre_de_dict(dados, onde: str) -> TextoLivre:
+    d = _objeto(dados, onde)
+    conhecidos = {"id", "texto", "x", "y", "tamanho_pt", "negrito", "cor", "seta"}
+    if set(d) - conhecidos or "id" not in d:
+        raise FiguraInvalida(f"{onde} é inválido (campos: {', '.join(sorted(d))})")
+    seta = d.get("seta")
+    try:
+        return TextoLivre(d["id"], d.get("texto", ""), d.get("x", 0.5), d.get("y", 0.03), d.get("tamanho_pt", 0.0),
+                          d.get("negrito", False), d.get("cor", ""), tuple(seta) if isinstance(seta, list) else seta)
+    except TypeError as erro:
+        raise FiguraInvalida(f"{onde} é inválido: {erro}") from None
 
 
 def _painel_para_dict(p: Painel, vista_para_dict) -> dict:
@@ -648,6 +775,16 @@ def _painel_para_dict(p: Painel, vista_para_dict) -> dict:
         d["legenda_xy"] = list(p.legenda_xy)
     if p.deslocamentos:
         d["deslocamentos"] = [list(item) for item in p.deslocamentos]
+    if p.titulo:
+        d["titulo"] = p.titulo
+    if p.estilos_dos_textos:
+        d["estilos_dos_textos"] = [list(item) for item in p.estilos_dos_textos]
+    for nome in ("legenda_colunas", "legenda_moldura", "legenda_fundo"):
+        if getattr(p, nome):
+            d[nome] = getattr(p, nome)
+    for nome in ("legenda_ordem", "legenda_escondidas"):
+        if getattr(p, nome):
+            d[nome] = list(getattr(p, nome))
     if p.inset is not None:
         valores = {c: getattr(p.inset, c) for c in _CAMPOS_DO_INSET}
         d["inset"] = {c: list(v) if isinstance(v, tuple) else v for c, v in valores.items() if v is not None}
@@ -671,7 +808,8 @@ def de_dict(dados, onde: str, vista_de_dict: Callable[[Any, str], VistaSalva]) -
     """A figura de um JSON já lido (``onde``: "a figura 2", para as mensagens). :class:`FiguraInvalida` se não vale."""
     d = _objeto(dados, onde)
     conhecidos = {"id", "nome", "modelo", "altura_mm", "linhas", "colunas", "idioma", "estilo",
-                  "eixos_compartilhados", "paineis", "mantida", "pesos_das_linhas", "pesos_das_colunas"}
+                  "eixos_compartilhados", "paineis", "mantida", "pesos_das_linhas", "pesos_das_colunas",
+                  "legenda_unica", "textos"}
     if set(d) - conhecidos:
         raise FiguraInvalida(f"{onde} tem campos desconhecidos: {', '.join(sorted(set(d) - conhecidos))}")
     estilo_bruto = _objeto(d.get("estilo", {}), f"o estilo de {onde}")
@@ -685,7 +823,9 @@ def de_dict(dados, onde: str, vista_de_dict: Callable[[Any, str], VistaSalva]) -
         p = _objeto(bruto, onde_p)
         conhecidos_p = {"id", "linha", "coluna", "linhas", "colunas", "vista", "congelado", "rotulo", "limites_x",
                         "limites_y", "tracos", "legenda", "nome_x", "nome_y", "prefixo_x", "prefixo_y", "inset",
-                        "escala_x", "escala_y", "numeros_y", "eixo_de_cima", "legenda_xy", "deslocamentos"}
+                        "escala_x", "escala_y", "numeros_y", "eixo_de_cima", "legenda_xy", "deslocamentos", "titulo",
+                        "estilos_dos_textos", "legenda_colunas", "legenda_moldura", "legenda_fundo",
+                        "legenda_ordem", "legenda_escondidas"}
         if set(p) - conhecidos_p:
             raise FiguraInvalida(f"{onde_p} tem campos desconhecidos: {', '.join(sorted(set(p) - conhecidos_p))}")
         vista = p.get("vista")
@@ -710,7 +850,14 @@ def de_dict(dados, onde: str, vista_de_dict: Callable[[Any, str], VistaSalva]) -
                               numeros_y=p.get("numeros_y", ""), eixo_de_cima=p.get("eixo_de_cima", ""),
                               legenda_xy=tuple(p["legenda_xy"]) if isinstance(p.get("legenda_xy"), list) else None,
                               deslocamentos=tuple(tuple(d) for d in p.get("deslocamentos", [])
-                                                  if isinstance(d, list))))
+                                                  if isinstance(d, list)),
+                              titulo=p.get("titulo", ""),
+                              estilos_dos_textos=tuple(tuple(e) for e in p.get("estilos_dos_textos", [])
+                                                       if isinstance(e, list)),
+                              legenda_colunas=p.get("legenda_colunas", 0),
+                              legenda_moldura=p.get("legenda_moldura", ""), legenda_fundo=p.get("legenda_fundo", ""),
+                              legenda_ordem=tuple(p.get("legenda_ordem", ())),
+                              legenda_escondidas=tuple(p.get("legenda_escondidas", ()))))
     x, y = compartilhados.get("x", False), compartilhados.get("y", False)
     if not isinstance(x, bool) or not isinstance(y, bool):
         raise FiguraInvalida(f"os eixos compartilhados de {onde} têm de ser verdadeiro ou falso")
@@ -727,7 +874,10 @@ def de_dict(dados, onde: str, vista_de_dict: Callable[[Any, str], VistaSalva]) -
     return Figura(_texto(d, "id", onde), _texto(d, "nome", onde), id_do_modelo,
                   d.get("altura_mm"), d.get("linhas", 1), d.get("colunas", 1), tuple(paineis),
                   _texto(d, "idioma", onde, "pt-BR"), estilo, x, y, mantida,
-                  tuple(d.get("pesos_das_linhas", ())), tuple(d.get("pesos_das_colunas", ())))
+                  tuple(d.get("pesos_das_linhas", ())), tuple(d.get("pesos_das_colunas", ())),
+                  d.get("legenda_unica", False),
+                  tuple(_texto_livre_de_dict(t, f"o texto livre {k + 1} de {onde}")
+                        for k, t in enumerate(d.get("textos", []) if isinstance(d.get("textos"), list) else [])))
 
 
 def _tracos_de_dict(dados, onde: str) -> tuple[tuple[str, EstiloDoTraco], ...]:
@@ -748,3 +898,50 @@ def _inset_de_dict(dados, onde: str) -> Inset | None:
     if set(d) - set(_CAMPOS_DO_INSET) or "limites_x" not in d:
         raise FiguraInvalida(f"o inset de {onde} é inválido (campos: {', '.join(sorted(d))})")
     return Inset(**{k: tuple(v) if isinstance(v, list) else v for k, v in d.items()})
+
+
+# ------------------------------------------------------------------ os modelos de figura (5.4)
+
+
+def modelo_de_figura(f: Figura) -> Figura:
+    """A figura sem os dados, para começar outra igual: a página, a grade, os pesos, o estilo, a legenda única, os
+    textos livres e, de cada painel, o lugar, o título, o estilo dos textos e da legenda (as vistas, os limites, o
+    estilo dos traços, os insets e a ordem das entradas, que são dos dados, ficam de fora)."""
+    paineis = tuple(replace(p, vista=None, congelado=None, limites_x=None, limites_y=None, tracos=(), inset=None,
+                            legenda_ordem=(), legenda_escondidas=(), legenda_xy=None,
+                            legenda="melhor" if p.legenda == "livre" else p.legenda)
+                    for p in f.paineis)
+    return replace(f, paineis=paineis, mantida=None)
+
+
+def modelos_de_figura_para_json(modelos: list[tuple[str, Figura]]) -> list[dict]:
+    def sem_vista(_v):
+        raise FiguraInvalida("o modelo de figura não guarda vistas")
+
+    return [{"nome": nome, "figura": para_dict(modelo_de_figura(f), sem_vista)} for nome, f in modelos]
+
+
+def modelos_de_figura_de_json(dados) -> list[tuple[str, Figura]]:
+    """Os modelos de figura das preferências; um que não vale fica de fora."""
+    def sem_vista(_d, onde):
+        raise FiguraInvalida(f"{onde}: o modelo de figura não guarda vistas")
+
+    modelos: list[tuple[str, Figura]] = []
+    for bruto in dados if isinstance(dados, list) else []:
+        try:
+            nome = _texto(_objeto(bruto, "o modelo de figura"), "nome", "o modelo de figura").strip()
+            f = de_dict(bruto.get("figura"), f"o modelo {nome!r}", sem_vista)
+        except (FiguraInvalida, TypeError, AttributeError):
+            continue
+        if nome:
+            modelos = [(n, m) for n, m in modelos if n != nome] + [(nome, f)]
+    return modelos
+
+
+def figura_do_modelo(m: Figura, id: str, nome: str, ids: Callable[[], str], vista: str | None = None) -> Figura:
+    """Uma figura nova do modelo ``m``: ids novos (``ids()``), o nome, e ``vista`` no primeiro painel (na ordem de
+    leitura)."""
+    primeiro = m.em_ordem()[0].id if m.paineis else None
+    paineis = tuple(replace(p, id=ids(), vista=vista if p.id == primeiro else None) for p in m.paineis)
+    textos = tuple(replace(t, id=ids()) for t in m.textos)
+    return replace(m, id=id, nome=nome, paineis=paineis, textos=textos)

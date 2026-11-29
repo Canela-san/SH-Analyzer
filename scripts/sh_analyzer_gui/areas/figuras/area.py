@@ -17,6 +17,7 @@ nada se desenha: o pedido fica para quando ela aparecer.
 from __future__ import annotations
 
 import atexit
+import json
 import math
 import shutil
 import tempfile
@@ -39,6 +40,8 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
+    QInputDialog,
+    QLineEdit,
     QListWidget,
     QListWidgetItem,
     QMenu,
@@ -53,6 +56,7 @@ from ...componentes.arrastar_vista import MIME_DA_VISTA, dados_da_vista
 from ...componentes.numeros import formatar_bytes
 from ...componentes.painel import TituloDoPainel
 from ...componentes.toast import Toast
+from ...configuracao import gravar, ler_texto
 from ...dados import figura as fig
 from ...dados.desenho_da_figura import colher, desenhar, pontos, vista_do_painel
 from ...dados.exportar_figura import OpcoesDeExportacao, OpcoesInvalidas, em_bytes, nome_do_arquivo
@@ -125,6 +129,8 @@ def descricao_da_pagina(f: Figura) -> str:
 
 
 TIPOS_COM_FIGURA = ("tempo", "espectro", *TIPOS_GENERICOS)   # todos: os de análise pelo gráfico genérico
+
+CHAVE_DOS_MODELOS_DE_FIGURA = "figuras/modelos_de_figura"
 
 class ListaDeVistas(QListWidget):
     """As vistas do projeto ao lado das figuras: cada uma se arrasta até a página."""
@@ -217,6 +223,8 @@ class AreaDeFiguras(QWidget):
                 "Nova figura: {} ({} mm)").format(m.nome, f"{m.largura_mm:g}".replace(".", ",")))
             a.setData(m.id)
             a.triggered.connect(lambda _=False, i=m.id: self.nova_figura(i))
+        self._do_modelo: list = []                       # as ações dos modelos de figura (refeitas ao abrir)
+        self.menu_de_modelos.aboutToShow.connect(self._encher_os_modelos_de_figura)
         self.nova.setMenu(self.menu_de_modelos)
         self.nova.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
         self.nova.setFixedSize(QSize(40, 28))
@@ -258,6 +266,9 @@ class AreaDeFiguras(QWidget):
         self.propriedades.congelarPedido.connect(self.congelar)
         self.propriedades.acrescentarPedido.connect(self.acrescentar_painel)
         self.propriedades.apagarPedido.connect(self.apagar_figura)
+        self.propriedades.estiloParaTodasPedido.connect(lambda: self.aplicar_o_estilo_a_todas())
+        self.propriedades.salvarModeloPedido.connect(lambda: self.salvar_modelo_de_figura())
+        self.pedir_nome = self._pedir_nome                  # os testes trocam (o diálogo do sistema)
         self.propriedades.tracos_de = self.tracos_do_painel
         self.propriedades.secao_das_anotacoes.anotacoes_de = self.anotacoes_do_painel
         self.propriedades.secao_das_anotacoes.mudar_anotacoes = self.mudar_anotacoes
@@ -304,9 +315,11 @@ class AreaDeFiguras(QWidget):
 
     def _tema_mudou(self, tema) -> None:
         if isValid(self):
+            ids = {m.id for m in fig.MODELOS}
             for a in self.menu_de_modelos.actions():
-                m = fig.modelo(a.data())
-                a.setIcon(miniatura_da_pagina(m.largura_mm, m.altura_mm))
+                if a.data() in ids:                    # os modelos de página (os de figura não têm miniatura)
+                    m = fig.modelo(a.data())
+                    a.setIcon(miniatura_da_pagina(m.largura_mm, m.altura_mm))
 
     # ------------------------------------------------------------------ o projeto
 
@@ -460,6 +473,89 @@ class AreaDeFiguras(QWidget):
         self.escolher_figura(figura.id)
         return figura
 
+    # ------------------------------------------------------------------ reaproveitar o estilo (5.4)
+
+    def aplicar_o_estilo_a_todas(self) -> int:
+        """O estilo da figura escolhida nas outras do projeto, num passo de desfazer; devolve quantas mudaram."""
+        figura = self.figura
+        if figura is None or self.projeto is None:
+            return 0
+        outras = [f for f in self.projeto.figuras if f.id != figura.id and f.estilo != figura.estilo]
+        if not outras:
+            Toast.mostrar(self.window(), self.tr("As outras figuras já têm este estilo."), "info")
+            return 0
+        pilha = self.projeto.pilha
+        pilha.beginMacro(self.tr("Aplicar o estilo de {} a todas as figuras").format(figura.nome))
+        try:
+            for f in outras:
+                pilha.push(MudarFigura(self.projeto, f.com(estilo=figura.estilo), self.tr("Aplicar o estilo")))
+        finally:
+            pilha.endMacro()
+        Toast.mostrar(self.window(), self.tr("O estilo foi para {} figuras.").format(len(outras)), "sucesso")
+        return len(outras)
+
+    def modelos_de_figura(self) -> list[tuple[str, Figura]]:
+        try:
+            return fig.modelos_de_figura_de_json(json.loads(ler_texto(CHAVE_DOS_MODELOS_DE_FIGURA, "") or "[]"))
+        except ValueError:
+            return []
+
+    def _gravar_os_modelos(self, modelos: list[tuple[str, Figura]]) -> None:
+        gravar(CHAVE_DOS_MODELOS_DE_FIGURA, json.dumps(fig.modelos_de_figura_para_json(modelos), ensure_ascii=False))
+
+    def salvar_modelo_de_figura(self, nome: str | None = None) -> str | None:
+        """A figura escolhida (sem os dados) como modelo de figura, com um nome (o de mesmo nome é trocado)."""
+        figura = self.figura
+        if figura is None:
+            return None
+        if nome is None:
+            nome = self.pedir_nome(self.tr("Salvar o modelo de figura"), self.tr("O nome do modelo:"), figura.nome)
+        if not nome or not nome.strip():
+            return None
+        nome = nome.strip()
+        modelos = [(n, m) for n, m in self.modelos_de_figura() if n != nome] + [(nome, fig.modelo_de_figura(figura))]
+        self._gravar_os_modelos(modelos)
+        Toast.mostrar(self.window(), self.tr("Modelo de figura “{}” salvo: o + das figuras o oferece.").format(nome),
+                      "sucesso")
+        return nome
+
+    def apagar_modelo_de_figura(self, nome: str) -> None:
+        self._gravar_os_modelos([(n, m) for n, m in self.modelos_de_figura() if n != nome])
+
+    def nova_do_modelo(self, nome: str) -> Figura | None:
+        """Uma figura nova do modelo ``nome``, com a vista aberta na Análise (se houver) no primeiro painel."""
+        modelo = next((m for n, m in self.modelos_de_figura() if n == nome), None)
+        if modelo is None or self.projeto is None:
+            return None
+        vista = self.vista_ativa()
+        ligada = vista.id if vista is not None and vista.tipo in TIPOS_COM_FIGURA else None
+        titulo = vista.nome if ligada else self.tr("Figura {}").format(len(self.projeto.figuras) + 1)
+        figura = fig.figura_do_modelo(modelo, novo_id(), titulo, novo_id, ligada)
+        self._empilhar(AdicionarFigura(self.projeto, figura))
+        self.escolher_figura(figura.id)
+        return figura
+
+    def _encher_os_modelos_de_figura(self) -> None:
+        for acao in self._do_modelo:
+            self.menu_de_modelos.removeAction(acao)
+        self._do_modelo = []
+        modelos = self.modelos_de_figura()
+        if modelos:
+            self._do_modelo.append(self.menu_de_modelos.addSeparator())
+        for nome, _m in modelos:
+            a = self.menu_de_modelos.addAction(self.tr("Nova figura do modelo “{}”").format(nome))
+            a.triggered.connect(lambda _=False, n=nome: self.nova_do_modelo(n))
+            self._do_modelo.append(a)
+        if modelos:
+            apagar = QMenu(self.tr("Apagar um modelo de figura"), self.menu_de_modelos)
+            for nome, _m in modelos:
+                apagar.addAction(nome, lambda n=nome: self.apagar_modelo_de_figura(n))
+            self._do_modelo.append(self.menu_de_modelos.addMenu(apagar))
+
+    def _pedir_nome(self, titulo: str, rotulo: str, texto: str) -> str | None:
+        valor, ok = QInputDialog.getText(self.window(), titulo, rotulo, QLineEdit.EchoMode.Normal, texto)
+        return valor if ok else None
+
     def _vistas_de_dados(self) -> list:
         """As vistas que viram painel (a dos perfis de sonda ainda não: o desenho da figura não faz o Bode)."""
         return [v for v in self.projeto.vistas if v.tipo in TIPOS_COM_FIGURA]
@@ -578,6 +674,8 @@ class AreaDeFiguras(QWidget):
             return
         aba, campo = edicao.ONDE.get(e.tipo, ("painel", ""))
         self.propriedades.abrir_aba(aba)
+        if e.tipo == "texto_livre":
+            self.propriedades.textos_livres.escolher(e.chave)
         if e.tipo == "entrada":
             tracos = self.propriedades.secao_dos_tracos.traco
             k = tracos.findData(e.chave)

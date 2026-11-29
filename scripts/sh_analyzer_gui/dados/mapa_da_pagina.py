@@ -8,6 +8,8 @@ edita na página da figura, sem Qt.
   clique os edita);
 * ``legenda`` e ``entrada`` (uma linha dela, com o traço em ``chave``);
 * ``anotacao`` (o id em ``chave``) e ``inset``;
+* ``titulo`` (o título do painel, no meio) e ``texto_livre`` (um texto da figura, fora dos eixos: o id em ``chave``,
+  sem painel);
 * ``divisao_linha`` e ``divisao_coluna`` (entre as linhas ou colunas da grade, o número da de baixo ou da direita em
   ``chave``) e ``fundo`` (a borda de baixo da página): uma caixa sem espessura, que a página engrossa.
 
@@ -24,11 +26,11 @@ from matplotlib.transforms import Bbox
 
 from .desenho_da_figura import titulo_do_eixo
 
-TIPOS = ("entrada", "legenda", "rotulo", "nome_x", "nome_y", "anotacao", "inset", "divisao_linha",
-         "divisao_coluna", "fundo", "eixo")
+TIPOS = ("texto_livre", "entrada", "legenda", "rotulo", "titulo", "nome_x", "nome_y", "anotacao", "inset",
+         "divisao_linha", "divisao_coluna", "fundo", "eixo")
 """Os tipos, na ordem em que o clique os prefere (a entrada antes da legenda, o texto antes do eixo)."""
-EDITAVEIS = ("rotulo", "nome_x", "nome_y", "anotacao", "entrada")
-MOVEIS = ("legenda", "rotulo", "nome_x", "nome_y", "anotacao", "inset")
+EDITAVEIS = ("rotulo", "titulo", "nome_x", "nome_y", "anotacao", "entrada", "texto_livre")
+MOVEIS = ("legenda", "rotulo", "nome_x", "nome_y", "anotacao", "inset", "texto_livre")
 """Os que as setas do teclado também movem."""
 LINHAS = ("divisao_linha", "divisao_coluna", "fundo")
 
@@ -153,7 +155,7 @@ def mapear(mpl, grupos: dict[str, list], celulas: dict[str, tuple[int, int, int,
         for k, (ax, mapa) in enumerate(zip(eixos, mapas, strict=True)):
             saida.append(Elemento("eixo", mapa.caixa, id_, str(k), eixo=mapa))
             legenda = ax.get_legend()
-            if legenda is not None and legenda.get_visible():
+            if legenda is not None and legenda.get_visible() and not getattr(legenda, "_sh_unica", False):
                 caixa = legenda.get_window_extent(renderizador)
                 saida.append(Elemento("legenda", _caixa(caixa, altura), id_, str(k), eixo=mapa))
                 tracos = getattr(legenda, "_sh_tracos", [])
@@ -168,6 +170,16 @@ def mapear(mpl, grupos: dict[str, list], celulas: dict[str, tuple[int, int, int,
                                           editavel=True))
             por_anotacao: dict[str, list] = {}
             for artista in ax.get_children():
+                livre = getattr(artista, "_sh_texto_livre", None)
+                if livre is not None and artista.get_visible():
+                    try:
+                        b = artista.get_window_extent(renderizador)
+                    except (RuntimeError, ValueError):
+                        b = None
+                    if b is not None and _valida(b) and b.width > 0:
+                        saida.append(Elemento("texto_livre", _caixa(b, altura), "", livre, artista.get_text(),
+                                              editavel=True))
+                    continue
                 dono = getattr(artista, "_sh_anotacao", None)
                 if dono is not None and artista.get_visible():
                     try:
@@ -190,6 +202,10 @@ def mapear(mpl, grupos: dict[str, list], celulas: dict[str, tuple[int, int, int,
         if titulo.get_visible() and titulo.get_text():
             saida.append(Elemento("rotulo", _caixa(titulo.get_window_extent(renderizador), altura), id_, "",
                                   titulo.get_text(), mapas[0], editavel=True))
+        do_meio = eixos[0].title
+        if do_meio.get_visible() and do_meio.get_text():
+            saida.append(Elemento("titulo", _caixa(do_meio.get_window_extent(renderizador), altura), id_, "",
+                                  do_meio.get_text(), mapas[0], editavel=True))
         rotulo_x = eixos[-1].xaxis.label
         if rotulo_x.get_visible() and rotulo_x.get_text():
             saida.append(Elemento("nome_x", _caixa(rotulo_x.get_window_extent(renderizador), altura), id_, "",

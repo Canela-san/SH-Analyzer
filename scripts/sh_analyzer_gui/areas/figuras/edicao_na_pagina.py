@@ -27,6 +27,7 @@ from ...dados.figura import ALTURA_MINIMA_MM, DESLOCAVEIS, Figura, Painel
 from ...dados.mapa_da_pagina import Elemento, MapaDoEixo, pesos_arrastados
 
 ONDE = {"eixo": ("painel", "minimo_do_x"), "rotulo": ("painel", "rotulo_do_painel"),
+        "titulo": ("painel", "campo_do_titulo"), "texto_livre": ("figura", "textos_da_figura"),
         "nome_x": ("painel", "nome_do_x"), "nome_y": ("painel", "nome_do_y"),
         "legenda": ("painel", "legenda_do_painel"), "entrada": ("painel", "traco_do_painel"),
         "anotacao": ("elemento", "anotacoes_do_painel"), "inset": ("elemento", "inset_ligado"),
@@ -50,6 +51,14 @@ def _painel(figura: Figura, e: Elemento) -> Painel | None:
 
 def _no_painel(figura: Figura, novo: Painel, texto: str) -> Mudanca:
     return Mudanca(texto, figura=fig.trocar_painel(figura, novo))
+
+
+def _texto_livre(figura: Figura, e: Elemento):
+    return next((t for t in figura.textos if t.id == e.chave), None)
+
+
+def _com_o_texto(figura: Figura, novo, texto: str) -> Mudanca:
+    return Mudanca(texto, figura=replace(figura, textos=tuple(novo if t.id == novo.id else t for t in figura.textos)))
 
 
 def mover_anotacao(a: Anotacao, mapa: MapaDoEixo, dx: float, dy: float) -> Anotacao:
@@ -76,6 +85,11 @@ def arrastar(figura: Figura, e: Elemento, dx: float, dy: float, modo: str, *, dp
     if e.tipo == "divisao_coluna":
         pesos = pesos_arrastados(figura.pesos_das_colunas, figura.colunas, int(e.chave), dx, pagina_px[0])
         return Mudanca("Mudar a largura das colunas", figura=replace(figura, pesos_das_colunas=pesos))
+    if e.tipo == "texto_livre":                 # anda na fração da página (a ponta da seta fica onde estava)
+        t = _texto_livre(figura, e)
+        if t is None:
+            return None
+        return _com_o_texto(figura, t.com(x=t.x + dx / pagina_px[0], y=t.y - dy / pagina_px[1]), "Mover o texto livre")
     if e.tipo == "fundo":
         atual = figura.altura_mm if figura.altura_mm is not None else figura.pagina.altura_mm
         altura = min(max(atual + dy / dpi * 25.4, ALTURA_MINIMA_MM), figura.pagina.altura_maxima_mm)
@@ -138,9 +152,14 @@ def ampliar(figura: Figura, e: Elemento, px: float, py: float, fator: float) -> 
 
 
 def texto_para_editar(figura: Figura, e: Elemento, anotacoes_de: Callable[[Painel], tuple]) -> str:
+    if e.tipo == "texto_livre":
+        t = _texto_livre(figura, e)
+        return t.texto if t is not None else e.texto
     painel = _painel(figura, e)
     if painel is None:
         return e.texto
+    if e.tipo == "titulo":
+        return painel.titulo
     if e.tipo == "rotulo":
         return painel.rotulo if painel.rotulo is not None else e.texto
     if e.tipo in ("nome_x", "nome_y"):
@@ -158,9 +177,16 @@ def texto_para_editar(figura: Figura, e: Elemento, anotacoes_de: Callable[[Paine
 def editar_texto(figura: Figura, e: Elemento, texto: str,
                  anotacoes_de: Callable[[Painel], tuple]) -> Mudanca | None:
     """O texto do elemento trocado por ``texto`` (``None``: não mudou)."""
-    painel = _painel(figura, e)
-    if painel is None or texto == texto_para_editar(figura, e, anotacoes_de):
+    if texto == texto_para_editar(figura, e, anotacoes_de):
         return None
+    if e.tipo == "texto_livre":
+        t = _texto_livre(figura, e)
+        return _com_o_texto(figura, t.com(texto=texto), "Mudar o texto livre") if t is not None else None
+    painel = _painel(figura, e)
+    if painel is None:
+        return None
+    if e.tipo == "titulo":
+        return _no_painel(figura, replace(painel, titulo=texto), "Mudar o título do painel")
     if e.tipo == "rotulo":
         return _no_painel(figura, replace(painel, rotulo=texto), "Mudar o rótulo do painel")
     if e.tipo in ("nome_x", "nome_y"):
@@ -177,20 +203,29 @@ def editar_texto(figura: Figura, e: Elemento, texto: str,
     return None
 
 
-ESCONDIVEIS = ("legenda", "rotulo", "nome_x", "nome_y", "anotacao", "inset")
+ESCONDIVEIS = ("legenda", "rotulo", "titulo", "nome_x", "nome_y", "anotacao", "inset", "texto_livre")
 
 
 def pode_esconder(figura: Figura, e: Elemento) -> bool:
+    if e.tipo == "texto_livre":
+        return _texto_livre(figura, e) is not None
     painel = _painel(figura, e)
     return painel is not None and e.tipo in ESCONDIVEIS and (e.tipo != "inset" or painel.inset is not None)
 
 
 def esconder(figura: Figura, e: Elemento, anotacoes_de: Callable[[Painel], tuple]) -> Mudanca | None:
-    """O elemento some da figura (o menu do clique direito): a legenda "sem legenda", o rótulo e o nome do eixo
-    vazios, a anotação oculta, o inset desligado."""
-    painel = _painel(figura, e)
-    if painel is None or not pode_esconder(figura, e):
+    """O elemento some da figura (o menu do clique direito): a legenda "sem legenda", o rótulo, o título e o nome do
+    eixo vazios, a anotação oculta, o inset desligado; o texto livre sai da figura."""
+    if not pode_esconder(figura, e):
         return None
+    if e.tipo == "texto_livre":
+        return Mudanca("Tirar o texto livre", figura=replace(figura, textos=tuple(
+            t for t in figura.textos if t.id != e.chave)))
+    painel = _painel(figura, e)
+    if painel is None:
+        return None
+    if e.tipo == "titulo":
+        return _no_painel(figura, replace(painel, titulo=""), "Tirar o título do painel")
     if e.tipo == "legenda":
         return _no_painel(figura, replace(painel, legenda="nenhuma", legenda_xy=None), "Esconder a legenda")
     if e.tipo == "rotulo":

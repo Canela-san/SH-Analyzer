@@ -805,8 +805,16 @@ def desenhar(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFig
                 eixos_y.setdefault(ky, []).append((p.coluna, eixos[0]))
             if rotulos[p.id]:
                 eixos[0].set_title(_seguro(rotulos[p.id]))
+            if p.titulo:
+                eixos[0].set_title(_seguro(p.titulo), loc="center")
+            _estilizar_os_textos(eixos, p)
             eixos_do_painel[p.id] = eixos
         _so_os_de_fora(eixos_x, eixos_y)
+        primeiros = eixos_do_painel[planos[0].painel.id] if planos else []
+        if figura.legenda_unica and primeiros:
+            _legenda_unica(mpl, figura, [eixos_do_painel[pl.painel.id] for pl in planos])
+        if primeiros:
+            _textos_livres(primeiros[0], figura)
         _assentar_as_legendas_livres(mpl)
         # A segunda passada: com o leiaute feito, cada curva reduzida nas colunas dos pixels do eixo dela, no dpi
         # de saída.
@@ -874,8 +882,81 @@ def deslocar_o_texto(mpl, texto, dx: float, dy: float) -> None:
 
 
 def titulo_do_eixo(ax):
-    """O título que o eixo mostra (o rótulo do painel fica no ``axes.titlelocation`` do estilo: à esquerda)."""
-    return next((t for t in (ax._left_title, ax.title, ax._right_title) if t.get_text()), ax.title)
+    """O rótulo do painel: ele fica no ``axes.titlelocation`` do estilo, à esquerda (o título do painel, no meio, é o
+    ``ax.title``)."""
+    return ax._left_title
+
+
+def _estilizar_os_textos(eixos: list, painel: Painel) -> None:
+    """O estilo de um texto só (``Painel.estilos_dos_textos``): o tamanho e o peso por cima dos da figura."""
+    for nome, tamanho, peso in painel.estilos_dos_textos:
+        if nome == "rotulo":
+            textos = [eixos[0]._left_title]
+        elif nome == "titulo":
+            textos = [eixos[0].title]
+        elif nome == "nome_x":
+            textos = [eixos[-1].xaxis.label]
+        else:
+            textos = [e.yaxis.label for e in eixos]
+        for texto in textos:
+            if tamanho:
+                texto.set_fontsize(tamanho)
+            if peso:
+                texto.set_fontweight("bold" if peso == "negrito" else "normal")
+
+
+def _legenda_unica(mpl, figura: Figura, grupos: list[list]) -> None:
+    """A legenda da figura inteira (``Figura.legenda_unica``): embaixo, fora dos painéis, com os traços de todos (um
+    nome que se repete entra uma vez). Ela fica no primeiro eixo (o pacote reproduzível a descreve como as outras),
+    fora do leiaute, que deixa o lugar dela embaixo."""
+    alcas, nomes = [], []
+    paineis = {p.id: p for p in figura.paineis}
+    for eixos in grupos:
+        for ax in eixos:
+            legenda = ax.get_legend()
+            if legenda is not None and any(getattr(legenda, "_sh_tracos", ())):     # a dos traços (a genérica fica)
+                legenda.remove()
+            for linha in ax.lines:
+                nome, traco = linha.get_label(), getattr(linha, "_sh_traco", None)
+                painel = paineis.get(getattr(linha, "_sh_painel", ""))
+                if not nome or nome.startswith("_") or nome in nomes or not traco:
+                    continue
+                if painel is not None and traco in painel.legenda_escondidas:
+                    continue
+                alcas.append(linha)
+                nomes.append(nome)
+    if not alcas:
+        return
+    colunas = min(len(alcas), 4)
+    linhas = -(-len(alcas) // colunas)
+    altura = (linhas * 1.5 * figura.estilo.legenda_pt + 6.0) / 72.0 / mpl.get_figheight()
+    mpl.get_layout_engine().set(rect=(0.0, min(altura, 0.4), 1.0, 1.0 - min(altura, 0.4)))
+    legenda = grupos[0][0].legend(handles=alcas, labels=nomes, loc="lower center", bbox_to_anchor=(0.5, 0.0),
+                                  bbox_transform=mpl.transFigure, ncols=colunas, borderaxespad=0.2)
+    legenda.set_in_layout(False)
+    legenda._sh_unica = True
+    legenda._sh_tracos = [getattr(a, "_sh_traco", "") for a in alcas]
+
+
+def _textos_livres(ax, figura: Figura) -> None:
+    """Os textos livres da figura, na fração da página (fora do leiaute), com a seta opcional; no primeiro eixo, como
+    anotações (o pacote reproduzível as descreve)."""
+    for t in figura.textos:
+        if not t.texto.strip() and t.seta is None:
+            continue
+        cor = t.cor or "#000000"
+        estilo = {"fontsize": t.tamanho_pt or figura.estilo.texto_pt, "fontweight": "bold" if t.negrito else "normal",
+                  "color": cor, "ha": "center", "va": "center", "annotation_clip": False}
+        if t.seta is not None:
+            a = ax.annotate(_seguro(t.texto), xy=t.seta, xycoords="figure fraction", xytext=(t.x, t.y),
+                            textcoords="figure fraction",
+                            arrowprops={"arrowstyle": "-|>", "color": cor, "linewidth": figura.estilo.eixo_pt * 1.4,
+                                        "shrinkA": 3.0, "shrinkB": 2.0,
+                                        "mutation_scale": 0.9 * figura.estilo.texto_pt}, **estilo)
+        else:
+            a = ax.annotate(_seguro(t.texto), xy=(t.x, t.y), xycoords="figure fraction", **estilo)
+        a.set_in_layout(False)
+        a._sh_texto_livre = t.id
 
 
 def _assentar_as_legendas_livres(mpl) -> None:
@@ -1182,13 +1263,28 @@ def _ordem_dos_marcadores(painel: Painel, ids: list[str]) -> dict[str, tuple[int
     return {i: (com.index(i) if i in com else 0, len(com)) for i in ids}
 
 
+def _linhas_da_legenda(painel: Painel, linhas: list) -> list:
+    """As entradas da legenda: sem as escondidas, e na ordem do painel (as que ele não ordena, depois)."""
+    linhas = [linha for linha in linhas if getattr(linha, "_sh_traco", "") not in painel.legenda_escondidas]
+    ordem = {traco: k for k, traco in enumerate(painel.legenda_ordem)}
+    return sorted(linhas, key=lambda linha: ordem.get(getattr(linha, "_sh_traco", ""), len(ordem)))
+
+
 def _legenda(eixo, painel: Painel, linhas: list) -> None:
-    """A legenda de um eixo com ``linhas``: a automática com mais de uma; um canto escolhido, com qualquer uma."""
+    """A legenda de um eixo com ``linhas``: a automática com mais de uma; um canto escolhido, com qualquer uma. As
+    colunas, a moldura e o fundo são as do painel."""
+    linhas = _linhas_da_legenda(painel, linhas)
     if painel.legenda == "nenhuma" or not linhas or (painel.legenda == "melhor" and len(linhas) < 2):
         return
     lugar = dict(LUGARES_DA_LEGENDA[painel.legenda])
     if painel.legenda == "fora_acima":
         lugar["ncols"] = len(linhas)
+    if painel.legenda_colunas:
+        lugar["ncols"] = painel.legenda_colunas
+    if painel.legenda_moldura:
+        lugar["frameon"] = painel.legenda_moldura == "sim"
+    if painel.legenda_fundo:
+        lugar["facecolor"] = painel.legenda_fundo
     legenda = eixo.legend(handles=linhas, **lugar)
     legenda._sh_melhor = painel.legenda == "melhor"     # o canto sai depois dos dados: _assentar_as_legendas
     if painel.legenda == "livre":

@@ -109,6 +109,8 @@ def _descrever_o_eixo(ax, eixos, renderizador) -> tuple[dict, list]:
         "x": _eixo(ax.xaxis, ax.get_xlim(), ax.get_xscale()),
         "y": _eixo(ax.yaxis, ax.get_ylim(), ax.get_yscale()),
         "titulos": {onde: ax.get_title(loc=onde) for onde in ("left", "center", "right")},
+        "estilos_dos_titulos": {onde: _fonte_do_texto(t) for onde, t in (("left", ax._left_title), ("center", ax.title),
+                                                                          ("right", ax._right_title)) if t.get_text()},
         "deslocamento_do_titulo": next((list(t._sh_deslocamento) for t in (ax._left_title, ax.title, ax._right_title)
                                         if hasattr(t, "_sh_deslocamento")), [0.0, 0.0]),
         "textos": [_texto(t, ax) for t in ax.texts],
@@ -189,10 +191,15 @@ def _eixo(eixo, limites, escala: str) -> dict:
         "parametros": {qual: {k: _json_simples(v) for k, v in eixo.get_tick_params(which=qual).items()}
                        for qual in ("major", "minor")},
         "rotulo": eixo.get_label_text(),
+        "estilo_do_rotulo": _fonte_do_texto(eixo.label),       # o tamanho e o peso (o estilo de um texto só)
         "deslocamento_do_rotulo": list(getattr(eixo.label, "_sh_deslocamento", (0.0, 0.0))),   # em pt
         "lado_do_rotulo": eixo.get_label_position(),      # o eixo da direita (o twinx de outra grandeza): "right"
         "visivel": bool(eixo.get_visible()),              # o x do twinx é o do eixo da esquerda: escondido
     }
+
+
+def _fonte_do_texto(texto) -> dict:
+    return {"fontsize": float(texto.get_fontsize()), "fontweight": _json_simples(texto.get_fontweight())}
 
 
 def _coordenadas(valor, texto: str):
@@ -250,7 +257,10 @@ def _legenda(ax, eixos, renderizador) -> dict | None:
             raise PacoteInvalido(f"a legenda {texto!r} não é de uma curva da figura")
         livres.remove(par)
         indices.append(list(par))
-    return {"textos": textos, "linhas": indices, "colunas": int(legenda._ncols), "canto": [float(x0), float(y0)]}
+    moldura = legenda.get_frame()
+    return {"textos": textos, "linhas": indices, "colunas": int(legenda._ncols), "canto": [float(x0), float(y0)],
+            "moldura": bool(legenda.get_frame_on()), "fundo": to_hex(moldura.get_facecolor()),
+            "borda": to_hex(moldura.get_edgecolor())}
 
 
 def dados_h5(descricao, rc: Mapping, *, largura_pol: float, altura_pol: float, dpi: float, figura: Figura,
