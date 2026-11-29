@@ -3719,6 +3719,10 @@ Uma entrada por sessão, a mais nova no fim: o que foi feito, onde parou e o que
     - o `strip` do PyInstaller depende do binutils de quem constrói: no Ubuntu 22.04, ele estraga a OpenBLAS do SciPy
       (a CI dos instaladores pega, na conferência do exemplo).
 
+- **29/11, a v1.0.1** (o pedido do usuário): a correção do andamento de uma exportação que chegava depois de a janela
+  fechar (a "Manter exportada" gravando sozinha levantava o erro do sinal de um widget apagado; a CI do `main` pegou
+  depois de a v1.0 sair). A v1.0 já estava publicada, e a tag dela não muda: a correção sai numa versão nova.
+
 ---
 
 ## 8. Perguntas em aberto

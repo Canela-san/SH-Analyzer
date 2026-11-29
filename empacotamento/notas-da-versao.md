@@ -19,6 +19,8 @@ Para conferir o que baixou, as somas SHA-256 de cada arquivo estão no `SHA256SU
 
 ## O que há de novo
 
+A v1.0.1 corrige um erro que podia aparecer ao fechar a janela no meio de uma exportação automática (a "Manter exportada" das Figuras).
+
 A v1.0 é a versão completa do SH-Analyzer: as figuras editáveis com o mouse, os painéis lado a lado ou por cima e a aparência do seu jeito.
 
 - **As figuras, direto na página:**
