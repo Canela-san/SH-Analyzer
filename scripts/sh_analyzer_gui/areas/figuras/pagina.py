@@ -7,14 +7,23 @@ do monitor): ela aparece pixel a pixel, sem reamostrar.
 
 **A visão** (FG-05, embaixo, ao lado do zoom): a prévia em tons de cinza ou com um daltonismo simulado
 (``dados/visao_de_cores.py``), sem desenhar de novo; a exportação sai com as cores.
+
+**O zoom** (docs/gui-melhorias.md, 5.2): o "caber", o "tamanho real" e, com o Ctrl e a roda fora de um eixo (num eixo,
+a roda amplia os dados), de 25 % a 300 %. **A régua** em mm, em cima e à esquerda, marca a largura da coluna da
+revista (o modelo de página): a figura mais larga que ela aparece em laranja na régua.
+
+**Arrastar** (5.2): uma vista (da árvore do projeto ou da lista das vistas) solta na página vira um painel na célula
+vazia, ou troca a vista do painel em que caiu (``vistaSolta``); um painel arrastado com o Shift troca de lugar com o
+outro em que cair, ou vai para a célula vazia, e pelo canto de baixo à direita ocupa mais células (``painelSolto``).
+O clique direito num elemento pede o menu dele (``menuPedido``).
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
 
-from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QGuiApplication, QImage, QPainter, QPen, QPixmap
+from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QFont, QGuiApplication, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -29,6 +38,7 @@ from PySide6.QtWidgets import (
 )
 from shiboken6 import isValid
 
+from ...componentes.arrastar_vista import vista_dos_dados
 from ...componentes.painel import EstadoVazio
 from ...configuracao import gravar, ler_texto
 from ...dados.mapa_da_pagina import LINHAS, MOVEIS, TIPOS, Elemento
@@ -45,6 +55,11 @@ GRUDE = 5.0                      # px: a distância em que o arrastado gruda num
 ZOOM_POR_PASSO = 0.8             # um passo da roda (com o Ctrl) num eixo: 80 % dos limites
 ESPERA_DO_PENDENTE_MS = 2000     # o arrasto solto fica na tela até a página nova (ou até isto)
 SETAS = {Qt.Key.Key_Left: (-1, 0), Qt.Key.Key_Right: (1, 0), Qt.Key.Key_Up: (0, -1), Qt.Key.Key_Down: (0, 1)}
+ZOOM_DA_PAGINA = (0.25, 3.0)     # o zoom livre (o Ctrl e a roda fora dos eixos)
+PASSO_DO_ZOOM_DA_PAGINA = 1.2
+ALTURA_DA_REGUA = 16             # px, dentro da MARGEM
+CANTO_DO_PAINEL = 14             # px: o Shift+arrasto daqui do canto de baixo à direita estica o painel
+CHAVE_DA_REGUA = "figuras/regua"
 
 
 def pixels_por_polegada() -> float:
@@ -168,10 +183,18 @@ class _Folha(QWidget):
     elementoArrastado = Signal(object, float, float, str)    # o elemento, dx e dy em pixels da imagem, o modo
     zoomPedido = Signal(object, float, float, float)  # o eixo, o ponto em pixels da imagem, o fator
     textoEditado = Signal(object, str)
+    menuPedido = Signal(object, str, QPoint)          # o elemento (ou None), o painel embaixo e o ponto na tela
+    paginaAmpliada = Signal(float)                    # os passos da roda com o Ctrl, fora de um eixo
+    vistaSolta = Signal(str, float, float)            # a vista e onde caiu (a fração da página)
+    painelSolto = Signal(str, float, float, str)      # o painel, onde caiu (a fração da página), "levar" ou "esticar"
 
     def __init__(self):
         super().__init__()
         self.setObjectName("folha_da_figura")
+        self.setAcceptDrops(True)
+        self._vista_em: QPointF | None = None        # a vista arrastada sobre a página, ainda no ar
+        self._painel: tuple[str, QPointF, str] | None = None    # o painel no Shift+arrasto: id, origem, modo
+        self._painel_em: QPointF | None = None
         self.imagem: QImage | None = None
         self.caixas: dict[str, tuple[float, float, float, float]] = {}   # em pixels da imagem
         self.escolhido: str | None = None
@@ -254,6 +277,8 @@ class _Folha(QWidget):
             p.setPen(QPen(acento, 1.5))
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawRect(caixa.adjusted(-3, -3, 3, 3))
+        if self._vista_em is not None or (self._painel is not None and self._painel_em is not None):
+            self._pintar_o_alvo(p, acento)
         arrasto = self._arrasto if self._arrasto is not None and self._arrasto.andou else self._pendente
         if arrasto is not None:
             self._pintar_o_arrasto(p, arrasto, acento)
@@ -272,6 +297,26 @@ class _Folha(QWidget):
                         p.drawRect(QRectF(canto - QPointF(TAMANHO_DA_ALCA / 2, TAMANHO_DA_ALCA / 2),
                                           QSize(TAMANHO_DA_ALCA, TAMANHO_DA_ALCA)))
         p.end()
+
+    def _pintar_o_alvo(self, p: QPainter, acento: QColor) -> None:
+        """Onde a vista ou o painel arrastado vai cair: o painel embaixo (contornado) ou o ponto da célula vazia."""
+        ponto = self._vista_em if self._vista_em is not None else self._painel_em
+        p.setPen(QPen(acento, 2.0, Qt.PenStyle.DashLine))
+        fundo = QColor(acento)
+        fundo.setAlpha(40)
+        p.setBrush(fundo)
+        alvo = self.painel_em(ponto.x(), ponto.y())
+        if self._painel is not None:
+            origem = self.caixa(self._painel[0])
+            if origem is not None and self._painel[2] == "esticar":
+                p.drawRect(QRectF(origem.topLeft(), ponto).normalized())
+                return
+            if origem is not None:
+                p.drawRect(origem.translated(ponto - self._painel[1]))
+        if alvo is not None and (self._painel is None or alvo != self._painel[0]):
+            p.drawRect(self.caixa(alvo).adjusted(-2, -2, 2, 2))
+        else:
+            p.drawEllipse(ponto, 6, 6)
 
     def _contornar(self, p: QPainter, e: Elemento) -> None:
         r = self.retangulo(e)
@@ -364,6 +409,13 @@ class _Folha(QWidget):
         if evento.button() == Qt.MouseButton.LeftButton:
             self.setFocus(Qt.FocusReason.MouseFocusReason)
             ponto = evento.position()
+            id_ = self.painel_em(ponto.x(), ponto.y())
+            if id_ is not None and evento.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+                canto = self.caixa(id_).bottomRight()
+                modo = "esticar" if (ponto - canto).manhattanLength() <= 2 * CANTO_DO_PAINEL else "levar"
+                self._painel, self._painel_em = (id_, ponto, modo), None
+                self.clicado.emit(id_)
+                return
             e = self.elemento_em(ponto.x(), ponto.y())
             if e is not None:
                 self._arrasto = _Arrasto(e, ponto, "tamanho" if self._no_canto_do_inset(e, ponto) else "mover")
@@ -375,6 +427,13 @@ class _Folha(QWidget):
 
     def mouseMoveEvent(self, evento) -> None:
         ponto = evento.position()
+        if self._painel is not None and evento.buttons() & Qt.MouseButton.LeftButton:
+            if self._painel_em is not None or (ponto - self._painel[1]).manhattanLength() >= ARRASTO_MINIMO:
+                self._painel_em = ponto
+                self.setCursor(Qt.CursorShape.SizeFDiagCursor if self._painel[2] == "esticar"
+                               else Qt.CursorShape.ClosedHandCursor)
+                self.update()
+            return
         a = self._arrasto
         if a is not None and evento.buttons() & Qt.MouseButton.LeftButton:
             d = ponto - a.origem
@@ -428,6 +487,14 @@ class _Folha(QWidget):
         super().leaveEvent(evento)
 
     def mouseReleaseEvent(self, evento) -> None:
+        if self._painel is not None:
+            (id_, _origem, modo), solto = self._painel, self._painel_em
+            self._painel = self._painel_em = None
+            self.setCursor(Qt.CursorShape.PointingHandCursor)
+            self.update()
+            if solto is not None and evento.button() == Qt.MouseButton.LeftButton:
+                self.painelSolto.emit(id_, *self._fracao(solto), modo)
+            return
         a, self._arrasto = self._arrasto, None
         if a is not None and evento.button() == Qt.MouseButton.LeftButton:
             if not a.andou:
@@ -466,7 +533,60 @@ class _Folha(QWidget):
                 self.zoomPedido.emit(e, ponto.x() / f, ponto.y() / f, ZOOM_POR_PASSO ** passos)
                 evento.accept()
                 return
+            if passos:                                      # fora de um eixo: o zoom da página
+                self.paginaAmpliada.emit(passos)
+                evento.accept()
+                return
         super().wheelEvent(evento)
+
+    def contextMenuEvent(self, evento) -> None:
+        ponto = QPointF(evento.pos())
+        e = self.elemento_em(ponto.x(), ponto.y())
+        if e is not None and e.tipo in LINHAS:
+            e = None
+        painel = self.painel_em(ponto.x(), ponto.y()) or (e.painel if e is not None else "")
+        if e is not None:
+            self.escolher_elemento(e)
+        elif painel:
+            self.clicado.emit(painel)
+        self.menuPedido.emit(e, painel or "", evento.globalPos())
+        evento.accept()
+
+    # ------------------------------------------------------------------ soltar uma vista
+
+    def _fracao(self, ponto: QPointF) -> tuple[float, float]:
+        return ponto.x() / max(self.width(), 1), ponto.y() / max(self.height(), 1)
+
+    def dragEnterEvent(self, evento) -> None:
+        if vista_dos_dados(evento.mimeData()) is not None:
+            evento.acceptProposedAction()
+            self._vista_em = evento.position()
+            self.update()
+        else:
+            super().dragEnterEvent(evento)
+
+    def dragMoveEvent(self, evento) -> None:
+        if vista_dos_dados(evento.mimeData()) is not None:
+            evento.acceptProposedAction()
+            self._vista_em = evento.position()
+            self.update()
+        else:
+            super().dragMoveEvent(evento)
+
+    def dragLeaveEvent(self, evento) -> None:
+        self._vista_em = None
+        self.update()
+        super().dragLeaveEvent(evento)
+
+    def dropEvent(self, evento) -> None:
+        vista = vista_dos_dados(evento.mimeData())
+        self._vista_em = None
+        self.update()
+        if vista is None:
+            super().dropEvent(evento)
+            return
+        evento.acceptProposedAction()
+        self.vistaSolta.emit(vista, *self._fracao(evento.position()))
 
     # ------------------------------------------------------------------ escolher, o teclado e editar
 
@@ -552,8 +672,70 @@ class AlcaDoArrasto(QToolButton):
         super().mouseReleaseEvent(evento)
 
 
+class _Suporte(QWidget):
+    """Em volta da folha, na margem: a régua em mm, em cima e à esquerda, com a largura da coluna da revista."""
+
+    def __init__(self, pagina: PaginaDaFigura):
+        super().__init__()
+        self.pagina = pagina
+
+    def paintEvent(self, _evento) -> None:
+        pagina, folha = self.pagina, self.pagina.folha
+        if not pagina.regua or pagina._tamanho_mm is None or folha.imagem is None or folha.width() < 10:
+            return
+        largura_mm, altura_mm = pagina._tamanho_mm
+        r = QRectF(folha.geometry())
+        por_mm = r.width() / largura_mm
+        t = aparencia().tema
+        p = QPainter(self)
+        fonte = QFont(self.font())
+        fonte.setPixelSize(9)
+        p.setFont(fonte)
+        cima = QRectF(r.left(), r.top() - ALTURA_DA_REGUA - 2, r.width(), ALTURA_DA_REGUA)
+        esquerda = QRectF(r.left() - ALTURA_DA_REGUA - 2, r.top(), ALTURA_DA_REGUA, r.height())
+        for faixa in (cima, esquerda):
+            p.fillRect(faixa, QColor(t.elevada))
+        coluna = pagina.coluna_mm
+        if coluna:                                         # a coluna da revista; além dela, o aviso
+            fim = min(coluna, largura_mm) * por_mm
+            dentro = QColor(t.acento)
+            dentro.setAlpha(45)
+            p.fillRect(QRectF(cima.left(), cima.top(), fim, cima.height()), dentro)
+            if largura_mm > coluna + 0.05:
+                fora = QColor(t.aviso)
+                fora.setAlpha(80)
+                p.fillRect(QRectF(cima.left() + fim, cima.top(), cima.width() - fim, cima.height()), fora)
+            p.setPen(QPen(QColor(t.acento), 1.5))
+            x = cima.left() + min(coluna, largura_mm) * por_mm
+            p.drawLine(QPointF(x, cima.top()), QPointF(x, cima.bottom()))
+        p.setPen(QPen(QColor(t.mudo), 1.0))
+        passo_do_numero = 10 if por_mm >= 2.5 else 20 if por_mm >= 1.2 else 50
+        for mm in range(int(largura_mm) + 1):
+            tamanho = 8 if mm % 10 == 0 else 5 if mm % 5 == 0 else 2.5
+            if tamanho == 2.5 and por_mm < 2.0:
+                continue
+            x = cima.left() + mm * por_mm
+            p.drawLine(QPointF(x, cima.bottom()), QPointF(x, cima.bottom() - tamanho))
+            if mm % passo_do_numero == 0 and mm:
+                p.drawText(QPointF(x + 2, cima.top() + 9), str(mm))
+        for mm in range(int(altura_mm) + 1):
+            tamanho = 8 if mm % 10 == 0 else 5 if mm % 5 == 0 else 2.5
+            if tamanho == 2.5 and por_mm < 2.0:
+                continue
+            y = esquerda.top() + mm * por_mm
+            p.drawLine(QPointF(esquerda.right(), y), QPointF(esquerda.right() - tamanho, y))
+            if mm % passo_do_numero == 0 and mm:
+                p.save()
+                p.translate(esquerda.left() + 9, y + 2)
+                p.rotate(-90)
+                p.drawText(QPointF(-14, 0), str(mm))
+                p.restore()
+        p.end()
+
+
 class PaginaDaFigura(QWidget):
-    """A página no centro, com o zoom embaixo: "tamanho real" ou "caber"."""
+    """A página no centro, com o zoom embaixo: "tamanho real", "caber" ou o livre (o Ctrl e a roda fora dos eixos),
+    e a régua em mm."""
 
     painelClicado = Signal(str)
     zoomMudou = Signal()
@@ -561,12 +743,18 @@ class PaginaDaFigura(QWidget):
     elementoArrastado = Signal(object, float, float, str)
     zoomPedido = Signal(object, float, float, float)
     textoEditado = Signal(object, str)
+    menuPedido = Signal(object, str, QPoint)
+    vistaSolta = Signal(str, float, float)
+    painelSolto = Signal(str, float, float, str)
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self.setObjectName("pagina_da_figura")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.caber = caber_salvo()                 # o padrão: caber (com o teto de 2×); False: o tamanho real
+        self.escala = 1.0                          # sem o "caber": 1 é o tamanho real; o Ctrl e a roda mudam
+        self.regua = ler_texto(CHAVE_DA_REGUA, "sim") != "nao"
+        self.coluna_mm: float | None = None        # a largura da coluna da revista (o modelo de página)
         self._tamanho_mm: tuple[float, float] | None = None
         self._desenho = None                       # (pixels, caixas): a última página, nas cores dela
 
@@ -576,11 +764,16 @@ class PaginaDaFigura(QWidget):
         self.folha.elementoArrastado.connect(self.elementoArrastado)
         self.folha.zoomPedido.connect(self.zoomPedido)
         self.folha.textoEditado.connect(self.textoEditado)
+        self.folha.menuPedido.connect(self.menuPedido)
+        self.folha.vistaSolta.connect(self.vistaSolta)
+        self.folha.painelSolto.connect(self.painelSolto)
+        self.folha.paginaAmpliada.connect(self.ampliar)
         self.rolagem = QScrollArea()
         self.rolagem.setObjectName("rolagem_da_pagina")
         self.rolagem.setWidgetResizable(False)
         self.rolagem.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        suporte = QWidget()
+        self.rolagem.viewport().installEventFilter(self)        # o Ctrl e a roda na margem: o zoom da página
+        suporte = _Suporte(self)
         suporte.setObjectName("suporte_da_folha")
         dentro = QVBoxLayout(suporte)
         dentro.setContentsMargins(MARGEM, MARGEM, MARGEM, MARGEM)
@@ -603,6 +796,13 @@ class PaginaDaFigura(QWidget):
         self.ajustar.setToolTip(self.tr("Caber na tela"))
         IconeDoTema(self.ajustar, "expandir")
         self.ajustar.clicked.connect(lambda: self.definir_caber(True))
+        self.botao_regua = QToolButton()
+        self.botao_regua.setObjectName("regua_da_pagina")
+        self.botao_regua.setToolTip(self.tr("A régua em mm, com a largura da coluna da revista"))
+        self.botao_regua.setCheckable(True)
+        self.botao_regua.setChecked(self.regua)
+        IconeDoTema(self.botao_regua, "regua", papel_ligado="acento")
+        self.botao_regua.toggled.connect(self.mostrar_a_regua)
         self.visao = QComboBox()
         self.visao.setObjectName("visao_da_pagina")
         for id_, nome in VISOES.items():
@@ -633,6 +833,7 @@ class PaginaDaFigura(QWidget):
         linha_do_zoom.addWidget(self.zoom)
         linha_do_zoom.addWidget(self.real)
         linha_do_zoom.addWidget(self.ajustar)
+        linha_do_zoom.addWidget(self.botao_regua)
 
         coluna = QVBoxLayout(self)
         coluna.setContentsMargins(0, 0, 0, 0)
@@ -653,13 +854,42 @@ class PaginaDaFigura(QWidget):
 
     # ------------------------------------------------------------------ o zoom
 
-    def definir_tamanho(self, largura_mm: float, altura_mm: float) -> None:
+    def definir_tamanho(self, largura_mm: float, altura_mm: float, coluna_mm: float | None = None) -> None:
         self._tamanho_mm = (largura_mm, altura_mm)
+        self.coluna_mm = coluna_mm
+
+    def mostrar_a_regua(self, ver: bool) -> None:
+        self.regua = bool(ver)
+        gravar(CHAVE_DA_REGUA, "sim" if ver else "nao")
+        if self.botao_regua.isChecked() != self.regua:
+            self.botao_regua.setChecked(self.regua)
+        self.folha.parentWidget().update()
+
+    def ampliar(self, passos: float) -> None:
+        """O zoom livre: ``passos`` da roda (o Ctrl, fora de um eixo) a partir do que a tela mostra."""
+        escala = min(max(self.fator_de_zoom() * PASSO_DO_ZOOM_DA_PAGINA ** passos, ZOOM_DA_PAGINA[0]),
+                     ZOOM_DA_PAGINA[1])
+        if abs(escala - 1.0) < 0.04:
+            escala = 1.0                                  # perto do tamanho real, ele
+        mudou = self.caber or abs(escala - self.escala) > 1e-6
+        self.caber, self.escala = False, escala
+        if mudou:
+            self.zoomMudou.emit()
+
+    def eventFilter(self, objeto: QObject, evento) -> bool:
+        if objeto is self.rolagem.viewport() and evento.type() == QEvent.Type.Wheel and \
+                evento.modifiers() & Qt.KeyboardModifier.ControlModifier:
+            passos = evento.angleDelta().y() / 120.0
+            if passos:
+                self.ampliar(passos)
+                return True
+        return super().eventFilter(objeto, evento)
 
     def fator_de_zoom(self) -> float:
-        """1 no tamanho real; no "caber", o que deixa a página inteira na área (sem passar do tamanho real × 2)."""
+        """O zoom livre (1: o tamanho real); no "caber", o que deixa a página inteira na área (sem passar do tamanho
+        real × 2)."""
         if not self.caber or self._tamanho_mm is None:
-            return 1.0
+            return self.escala if not self.caber else 1.0
         ppp = pixels_por_polegada()
         largura = self._tamanho_mm[0] / 25.4 * ppp
         altura = self._tamanho_mm[1] / 25.4 * ppp
@@ -673,8 +903,10 @@ class PaginaDaFigura(QWidget):
         return pixels_por_polegada() * self.fator_de_zoom() * razao
 
     def definir_caber(self, caber: bool) -> None:
-        if caber != self.caber:
+        """O "caber" ou o tamanho real (o zoom livre volta a 100 %)."""
+        if caber != self.caber or (not caber and self.escala != 1.0):
             self.caber = caber
+            self.escala = 1.0
             gravar(CHAVE_DO_CABER, "sim" if caber else "nao")
             self.zoomMudou.emit()
 
@@ -694,9 +926,14 @@ class PaginaDaFigura(QWidget):
         imagem.setDevicePixelRatio(self.devicePixelRatioF() or 1.0)
         self.folha.mostrar(imagem, caixas, elementos, dpi)
         self.folha.parentWidget().adjustSize()
+        self.folha.parentWidget().update()                # a régua acompanha
         zoom = round(self.fator_de_zoom() * 100)
-        self.zoom.setText(self.tr("{} % · tamanho real").format(zoom) if not self.caber
-                          else self.tr("{} % · cabe na tela").format(zoom))
+        if self.caber:
+            self.zoom.setText(self.tr("{} % · cabe na tela").format(zoom))
+        elif self.escala == 1.0:
+            self.zoom.setText(self.tr("{} % · tamanho real").format(zoom))
+        else:
+            self.zoom.setText(self.tr("{} %").format(zoom))
 
     def escolher(self, id_: str | None) -> None:
         self.folha.escolhido = id_

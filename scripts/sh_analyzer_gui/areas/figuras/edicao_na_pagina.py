@@ -9,7 +9,10 @@ Figuras empilha como um passo de desfazer.
 * **ampliar** (:func:`ampliar`, o Ctrl e a roda): os limites em volta do ponto;
 * **editar o texto** (:func:`editar_texto`): o rótulo, o nome do eixo, o texto da anotação ou o nome do traço na
   legenda; :func:`texto_para_editar` é o texto com que o campo abre (o que o usuário escreveu, sem a unidade que o
-  desenho põe atrás do nome do eixo).
+  desenho põe atrás do nome do eixo);
+* **o menu do clique direito** (:func:`esconder`, :func:`como_na_vista`, :func:`pode_esconder`,
+  :func:`pode_voltar`): esconder o elemento (a legenda, o rótulo, o nome de um eixo, a anotação, o inset) e voltá-lo
+  ao automático (os limites, a posição, o nome e o estilo que vêm da vista).
 """
 
 from __future__ import annotations
@@ -172,3 +175,150 @@ def editar_texto(figura: Figura, e: Elemento, texto: str,
         estilo = replace(painel.estilo_do_traco(e.chave), nome=texto)
         return _no_painel(figura, painel.com_estilo_do_traco(e.chave, estilo), "Mudar o nome do traço")
     return None
+
+
+ESCONDIVEIS = ("legenda", "rotulo", "nome_x", "nome_y", "anotacao", "inset")
+
+
+def pode_esconder(figura: Figura, e: Elemento) -> bool:
+    painel = _painel(figura, e)
+    return painel is not None and e.tipo in ESCONDIVEIS and (e.tipo != "inset" or painel.inset is not None)
+
+
+def esconder(figura: Figura, e: Elemento, anotacoes_de: Callable[[Painel], tuple]) -> Mudanca | None:
+    """O elemento some da figura (o menu do clique direito): a legenda "sem legenda", o rótulo e o nome do eixo
+    vazios, a anotação oculta, o inset desligado."""
+    painel = _painel(figura, e)
+    if painel is None or not pode_esconder(figura, e):
+        return None
+    if e.tipo == "legenda":
+        return _no_painel(figura, replace(painel, legenda="nenhuma", legenda_xy=None), "Esconder a legenda")
+    if e.tipo == "rotulo":
+        return _no_painel(figura, replace(painel, rotulo=""), "Esconder o rótulo do painel")
+    if e.tipo in ("nome_x", "nome_y"):
+        return _no_painel(figura, replace(painel, **{e.tipo: ""}), "Esconder o nome do eixo")
+    if e.tipo == "inset":
+        return _no_painel(figura, replace(painel, inset=None), "Tirar o inset")
+    anotacoes = tuple(anotacoes_de(painel))
+    if not any(b.id == e.chave for b in anotacoes):
+        return None
+    return Mudanca("Esconder a anotação", painel=painel,
+                   anotacoes=tuple(replace(b, oculta=True) if b.id == e.chave else b for b in anotacoes))
+
+
+def _sem_deslocamento(painel: Painel, nome: str) -> tuple:
+    return tuple(d for d in painel.deslocamentos if d[0] != nome)
+
+
+def pode_voltar(figura: Figura, e: Elemento) -> bool:
+    """Se o elemento tem o que voltar ao automático (algo que o painel mudou)."""
+    painel = _painel(figura, e)
+    if painel is None:
+        return False
+    if e.tipo == "legenda":
+        return painel.legenda != "melhor" or painel.legenda_xy is not None
+    if e.tipo in DESLOCAVEIS:
+        campo = getattr(painel, e.tipo)
+        return campo is not None or any(d[0] == e.tipo for d in painel.deslocamentos)
+    if e.tipo == "eixo":
+        return any(v is not None for v in (painel.limites_x, painel.limites_y, painel.prefixo_x, painel.prefixo_y))
+    if e.tipo == "entrada":
+        return not painel.estilo_do_traco(e.chave).vazio
+    return False
+
+
+def como_na_vista(figura: Figura, e: Elemento) -> Mudanca | None:
+    """O elemento de volta ao automático: a legenda onde atrapalha menos, o texto com o nome e o lugar de sempre, os
+    limites e os prefixos da vista, o traço com o estilo da vista."""
+    painel = _painel(figura, e)
+    if painel is None or not pode_voltar(figura, e):
+        return None
+    if e.tipo == "legenda":
+        return _no_painel(figura, replace(painel, legenda="melhor", legenda_xy=None), "A legenda como na vista")
+    if e.tipo in DESLOCAVEIS:
+        novo = replace(painel, **{e.tipo: None}, deslocamentos=_sem_deslocamento(painel, e.tipo))
+        return _no_painel(figura, novo, "O texto automático")
+    if e.tipo == "eixo":
+        novo = replace(painel, limites_x=None, limites_y=None, prefixo_x=None, prefixo_y=None)
+        return _no_painel(figura, novo, "Os limites da vista")
+    if e.tipo == "entrada":
+        return _no_painel(figura, painel.com_estilo_do_traco(e.chave, fig.EstiloDoTraco()), "O traço como na vista")
+    return None
+
+
+# ------------------------------------------------------------------ arrastar as vistas e os painéis (5.2)
+
+
+def celula_em(figura: Figura, fx: float, fy: float) -> tuple[int, int]:
+    """A célula da grade na fração ``(fx, fy)`` da página (de cima para baixo), pelos pesos das linhas e das
+    colunas: o alvo de uma vista ou de um painel solto ali."""
+    def indice(fracao: float, pesos: tuple[float, ...], n: int) -> int:
+        pesos = pesos or (1.0,) * n
+        total, acumulado = sum(pesos), 0.0
+        for k, peso in enumerate(pesos):
+            acumulado += peso / total
+            if fracao < acumulado:
+                return k
+        return n - 1
+
+    fx, fy = min(max(fx, 0.0), 0.999999), min(max(fy, 0.0), 0.999999)
+    return indice(fy, figura.pesos_das_linhas, figura.linhas), indice(fx, figura.pesos_das_colunas, figura.colunas)
+
+
+def _livre(figura: Figura, celulas: set, menos: str = "") -> bool:
+    ocupadas = set().union(*(p.celulas for p in figura.paineis if p.id != menos)) if figura.paineis else set()
+    return not (celulas & ocupadas)
+
+
+def soltar_vista(figura: Figura, vista: str, celula: tuple[int, int], id_novo: str) -> Mudanca | None:
+    """A vista solta na célula: num painel, ela troca a vista dele (os limites e o estilo dos traços, que eram da
+    outra, voltam ao automático); numa célula vazia, vira um painel ligado novo (``id_novo``)."""
+    alvo = next((p for p in figura.paineis if celula in p.celulas), None)
+    if alvo is not None:
+        if alvo.vista == vista and alvo.congelado is None:
+            return None
+        novo = replace(alvo, vista=vista, congelado=None, limites_x=None, limites_y=None, tracos=(), inset=None)
+        return _no_painel(figura, novo, "Trocar a vista do painel")
+    painel = Painel(id_novo, celula[0], celula[1], vista=vista)
+    return Mudanca("Pôr a vista na figura", figura=replace(figura, paineis=figura.paineis + (painel,)))
+
+
+def levar_painel(figura: Figura, id_do_painel: str, celula: tuple[int, int]) -> Mudanca | None:
+    """O painel arrastado até a célula: sobre outro painel, os dois trocam de lugar (e de tamanho); numa célula
+    vazia, ele vai para lá (do mesmo tamanho, se couber)."""
+    painel = next((p for p in figura.paineis if p.id == id_do_painel), None)
+    if painel is None or celula in painel.celulas:
+        return None
+    outro = next((p for p in figura.paineis if celula in p.celulas), None)
+    if outro is not None:
+        lugar = {"linha": painel.linha, "coluna": painel.coluna, "linhas": painel.linhas, "colunas": painel.colunas}
+        novo_outro = replace(outro, **lugar)
+        novo = replace(painel, linha=outro.linha, coluna=outro.coluna, linhas=outro.linhas, colunas=outro.colunas)
+        paineis = tuple(novo if p.id == painel.id else novo_outro if p.id == outro.id else p for p in figura.paineis)
+        return Mudanca("Trocar os painéis de lugar", figura=replace(figura, paineis=paineis))
+    linhas = min(painel.linhas, figura.linhas - celula[0])
+    colunas = min(painel.colunas, figura.colunas - celula[1])
+    celulas = {(i, j) for i in range(celula[0], celula[0] + linhas) for j in range(celula[1], celula[1] + colunas)}
+    if not _livre(figura, celulas, menos=painel.id):
+        linhas = colunas = 1
+        if not _livre(figura, {celula}, menos=painel.id):
+            return None
+    novo = replace(painel, linha=celula[0], coluna=celula[1], linhas=linhas, colunas=colunas)
+    return _no_painel(figura, novo, "Mover o painel")
+
+
+def esticar_painel(figura: Figura, id_do_painel: str, celula: tuple[int, int]) -> Mudanca | None:
+    """O canto de baixo à direita do painel levado até a célula: ele passa a ocupar da célula dele até ela (as
+    células no caminho precisam estar livres)."""
+    painel = next((p for p in figura.paineis if p.id == id_do_painel), None)
+    if painel is None:
+        return None
+    linhas = max(celula[0] - painel.linha + 1, 1)
+    colunas = max(celula[1] - painel.coluna + 1, 1)
+    if (linhas, colunas) == (painel.linhas, painel.colunas):
+        return None
+    celulas = {(i, j) for i in range(painel.linha, painel.linha + linhas)
+               for j in range(painel.coluna, painel.coluna + colunas)}
+    if not _livre(figura, celulas, menos=painel.id):
+        raise fig.FiguraInvalida("o painel esticado cobriria outro painel: tire-o ou mova-o antes")
+    return _no_painel(figura, replace(painel, linhas=linhas, colunas=colunas), "Mudar o tamanho do painel")

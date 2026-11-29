@@ -49,6 +49,7 @@ from PySide6.QtWidgets import (
 from shiboken6 import isValid
 
 from ...componentes import area_de_transferencia
+from ...componentes.arrastar_vista import MIME_DA_VISTA, dados_da_vista
 from ...componentes.numeros import formatar_bytes
 from ...componentes.painel import TituloDoPainel
 from ...componentes.toast import Toast
@@ -124,12 +125,42 @@ def descricao_da_pagina(f: Figura) -> str:
 
 TIPOS_COM_FIGURA = ("tempo", "espectro", *TIPOS_GENERICOS)   # todos: os de análise pelo gráfico genérico
 
+class ListaDeVistas(QListWidget):
+    """As vistas do projeto ao lado das figuras: cada uma se arrasta até a página."""
+
+    def __init__(self, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.setDragEnabled(True)
+        self.setDragDropMode(QListWidget.DragDropMode.DragOnly)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setTextElideMode(Qt.TextElideMode.ElideRight)
+
+    def encher(self, projeto: Projeto | None) -> None:
+        self.clear()
+        for vista in (projeto.vistas if projeto is not None else ()):
+            item = QListWidgetItem(vista.nome)
+            item.setData(Qt.ItemDataRole.UserRole, vista.id)
+            item.setToolTip(self.tr("Arraste até a página: numa célula vazia vira um painel; num painel, troca a "
+                                    "vista dele"))
+            self.addItem(item)
+
+    def mimeTypes(self) -> list[str]:
+        return [MIME_DA_VISTA]
+
+    def mimeData(self, itens):
+        return dados_da_vista(itens[0].data(Qt.ItemDataRole.UserRole)) if itens else None
+
+    def supportedDropActions(self) -> Qt.DropAction:
+        return Qt.DropAction.CopyAction
+
+
 class AreaDeFiguras(QWidget):
     resumoMudou = Signal(str)            # a linha da barra de status
     desenhada = Signal()                 # uma página nova apareceu (os testes esperam por ela)
     exportada = Signal(object)           # o caminho da figura exportada
     empacotada = Signal(object)          # o caminho do pacote reproduzível
     copiada = Signal()
+    vistaPedida = Signal(str, object)    # "Ir para a vista": o id dela e o trecho do painel (ou None)
 
     def __init__(self, analise, tarefas, materializacoes, vista_ativa=lambda: None, dialogos_de=lambda: None,
                  parent: QWidget | None = None):
@@ -199,6 +230,11 @@ class AreaDeFiguras(QWidget):
         coluna.setSpacing(0)
         coluna.addWidget(titulo)
         coluna.addWidget(self.lista, 1)
+        # As vistas do projeto, que se arrastam até a página (uma célula vazia, ou o painel que troca de vista).
+        coluna.addWidget(TituloDoPainel(self.tr("Vistas (arraste até a página)")))
+        self.lista_de_vistas = ListaDeVistas()
+        self.lista_de_vistas.setObjectName("vistas_para_a_figura")
+        coluna.addWidget(self.lista_de_vistas, 1)
 
         # O centro e a direita
         self.pagina = PaginaDaFigura()
@@ -209,6 +245,9 @@ class AreaDeFiguras(QWidget):
         self.pagina.elementoArrastado.connect(self.arrastar_elemento)
         self.pagina.zoomPedido.connect(self.ampliar_eixo)
         self.pagina.textoEditado.connect(self.editar_texto)
+        self.pagina.menuPedido.connect(self.menu_do_elemento)
+        self.pagina.vistaSolta.connect(self.soltar_vista)
+        self.pagina.painelSolto.connect(self.soltar_painel)
         self.pagina.folha.texto_para_editar = self._texto_para_editar
         self._dpi_da_previa = 96.0
         self.propriedades = PropriedadesDaFigura()
@@ -281,13 +320,15 @@ class AreaDeFiguras(QWidget):
             self._ouvir_a_fonte(fonte)
         self.figura_id = projeto.figuras[0].id if projeto.figuras else None
         self.painel_id = None
+        self.lista_de_vistas.encher(projeto)
         self._figuras_mudaram()
 
     def _ligacoes(self, projeto: Projeto):
         return [(projeto.figurasMudaram, self._figuras_mudaram), (projeto.vistaEntrou, self._vistas_mudaram),
                 (projeto.vistaSaiu, self._vistas_mudaram), (projeto.vistaMudou, self._vistas_mudaram),
                 (projeto.tracoEntrou, self._tracos_mudaram), (projeto.tracoSaiu, self._tracos_mudaram),
-                (projeto.tracoMudou, self._traco_mudou), (projeto.fonteEntrou, self._fonte_entrou)]
+                (projeto.tracoMudou, self._traco_mudou), (projeto.fonteEntrou, self._fonte_entrou),
+                (projeto.vistaMoveu, self._vistas_mudaram)]
 
     def _fonte_entrou(self, fonte, _indice: int) -> None:
         self._ouvir_a_fonte(fonte)
@@ -327,6 +368,7 @@ class AreaDeFiguras(QWidget):
         self._mostrar()
 
     def _vistas_mudaram(self, *_a) -> None:
+        self.lista_de_vistas.encher(self.projeto)
         self._mostrar()
 
     def _tracos_mudaram(self, vista: Vista, _traco, _posicao: int) -> None:
@@ -590,6 +632,74 @@ class AreaDeFiguras(QWidget):
             except (fig.FiguraInvalida, ValueError) as erro:
                 Toast.mostrar(self.window(), str(erro), "erro")
 
+    # ------------------------------------------------------------------ o menu do elemento e os arrastos (5.2)
+
+    def menu_do_elemento(self, e, id_do_painel: str, posicao) -> QMenu | None:
+        """O clique direito na página: o estilo do elemento, esconder, "Como na vista" e "Ir para a vista"."""
+        figura = self.figura
+        if figura is None:
+            return None
+        menu = QMenu(self)
+        menu.setObjectName("menu_do_elemento")
+        if e is not None:
+            menu.addAction(self.tr("O estilo…"), lambda: self._elemento_escolhido(e))
+            esconder = menu.addAction(self.tr("Esconder"), lambda: self._aplicar(
+                edicao.esconder(self.figura, e, self.anotacoes_do_painel)))
+            esconder.setEnabled(edicao.pode_esconder(figura, e))
+            voltar = menu.addAction(self.tr("Como na vista"), lambda: self._aplicar(edicao.como_na_vista(self.figura, e)))
+            voltar.setEnabled(edicao.pode_voltar(figura, e))
+            voltar.setToolTip(self.tr("Volta ao automático: o que vem da vista"))
+        painel = next((p for p in figura.paineis if p.id == id_do_painel), None)
+        vista = next((v for v in self.projeto.vistas if painel is not None and v.id == painel.vista), None) \
+            if self.projeto is not None else None
+        if menu.actions():
+            menu.addSeparator()
+        ir = menu.addAction(self.tr("Ir para a vista"), lambda: self.ir_para_a_vista(id_do_painel))
+        ir.setEnabled(vista is not None)
+        if vista is None and painel is not None and painel.congelado is not None:
+            ir.setToolTip(self.tr("O painel é uma cópia congelada; a vista de onde ele veio não está mais no projeto"))
+        self._menu_do_elemento = menu
+        if posicao is not None:
+            menu.popup(posicao)
+        return menu
+
+    def ir_para_a_vista(self, id_do_painel: str) -> None:
+        """A Análise, na vista do painel e no trecho dele (os limites do x, se o painel os tem)."""
+        figura = self.figura
+        painel = next((p for p in figura.paineis if p.id == id_do_painel), None) if figura is not None else None
+        if painel is not None and painel.vista:
+            self.vistaPedida.emit(painel.vista, painel.limites_x)
+
+    def soltar_vista(self, vista_id: str, fx: float, fy: float) -> None:
+        """Uma vista solta na página: na célula vazia, um painel novo; num painel, a vista dele troca."""
+        if self.projeto is None or not any(v.id == vista_id for v in self.projeto.vistas):
+            return
+        figura = self.figura
+        if figura is None:
+            vista = next(v for v in self.projeto.vistas if v.id == vista_id)
+            if vista.tipo in TIPOS_COM_FIGURA:
+                self.figura_da_vista(vista)
+            return
+        id_ = novo_id()
+        m = edicao.soltar_vista(figura, vista_id, edicao.celula_em(figura, fx, fy), id_)
+        if m is not None and m.figura is not None and any(p.id == id_ for p in m.figura.paineis):
+            self.painel_id = id_
+        self._aplicar(m)
+
+    def soltar_painel(self, id_do_painel: str, fx: float, fy: float, modo: str) -> None:
+        """O painel solto (o Shift+arrasto): troca de lugar, muda de célula ou, pelo canto, ocupa mais células."""
+        figura = self.figura
+        if figura is None:
+            return
+        celula = edicao.celula_em(figura, fx, fy)
+        try:
+            m = edicao.esticar_painel(figura, id_do_painel, celula) if modo == "esticar" \
+                else edicao.levar_painel(figura, id_do_painel, celula)
+        except fig.FiguraInvalida as erro:
+            Toast.mostrar(self.window(), str(erro), "aviso")
+            return
+        self._aplicar(m)
+
     def _contar_pontos(self) -> int:
         figura = self.figura
         if figura is None:
@@ -838,7 +948,7 @@ class AreaDeFiguras(QWidget):
             return
         self._pendente = False
         vistas, colhidos = self._colher(figura)
-        self.pagina.definir_tamanho(figura.largura_mm, figura.altura_mm)
+        self.pagina.definir_tamanho(figura.largura_mm, figura.altura_mm, coluna_mm=figura.pagina.largura_mm)
         dpi = self.pagina.dpi_do_desenho()
         self._geracao += 1
         geracao = self._geracao

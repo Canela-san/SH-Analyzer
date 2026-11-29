@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ...componentes.arrastar_vista import MIME_DA_VISTA, dados_da_vista
 from ...componentes.numeros import formatar_duracao, formatar_si
 from ...componentes.painel import EstadoVazio
 from ...dados import caderno
@@ -184,7 +185,20 @@ class ArvoreDoProjeto(QAbstractItemModel):
     def flags(self, indice: QModelIndex) -> Qt.ItemFlag:
         if not indice.isValid():
             return Qt.ItemFlag.NoItemFlags
-        return Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable
+        bandeiras = Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable
+        if indice.internalPointer().tipo == "vista":         # a vista arrasta até a página de uma figura
+            bandeiras |= Qt.ItemFlag.ItemIsDragEnabled
+        return bandeiras
+
+    def mimeTypes(self) -> list[str]:
+        return [MIME_DA_VISTA]
+
+    def mimeData(self, indices):
+        vistas = [i.internalPointer().objeto for i in indices if i.isValid() and i.internalPointer().tipo == "vista"]
+        return dados_da_vista(vistas[0].id) if vistas else None
+
+    def supportedDragActions(self) -> Qt.DropAction:
+        return Qt.DropAction.CopyAction
 
     def data(self, indice: QModelIndex, papel: int = Qt.ItemDataRole.DisplayRole):
         if not indice.isValid():
@@ -499,6 +513,8 @@ class PainelDoProjeto(QWidget):
         self.arvore.setMouseTracking(True)
         self.arvore.setIndentation(14)
         self.arvore.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.arvore.setDragEnabled(True)                     # as vistas, até a página de uma figura
+        self.arvore.setDragDropMode(QAbstractItemView.DragDropMode.DragOnly)
         self.arvore.setItemDelegate(DelegadoDaArvore(self.arvore))
         self.arvore.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.arvore.customContextMenuRequested.connect(self._menu)

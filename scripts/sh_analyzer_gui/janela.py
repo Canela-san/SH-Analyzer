@@ -577,6 +577,7 @@ class JanelaPrincipal(QMainWindow):
             area = AreaDeFiguras(self.area, self.tarefas, self.materializacoes, vista_ativa=self.vista_ativa,
                                  dialogos_de=lambda: self.controle.dialogos)
             area.resumoMudou.connect(self.status_da_figura.setText)
+            area.vistaPedida.connect(self._ir_da_figura)
             self._figuras = area
             self._trocar_a_pagina(AREA_FIGURAS, area)
             area.acompanhar(self.projeto)
@@ -671,6 +672,17 @@ class JanelaPrincipal(QMainWindow):
     def ir_para_a_vista(self, vista: Vista, *_a) -> bool:
         self.mostrar_area(AREA_ANALISE)
         return self.area.ativar_vista(vista)
+
+    def _ir_da_figura(self, id_da_vista: str, trecho) -> None:
+        """O "Ir para a vista" de um painel: a vista na Análise, no trecho do painel (se ele tem os limites)."""
+        vista = next((v for v in self.projeto.vistas if v.id == id_da_vista), None)
+        if vista is None:
+            return
+        if trecho is None:
+            self.ir_para_a_vista(vista)
+            return
+        self.ir_para_referencia(Referencia(vista.id, float(trecho[0]), float(trecho[1]), nome=vista.nome,
+                                           dominio="f" if vista.tipo == "espectro" else "t"))
 
     def ir_para_o_traco(self, vista: Vista, traco, *_a) -> None:
         if self.ir_para_a_vista(vista) and self.selecao is not None:
