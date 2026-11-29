@@ -54,17 +54,25 @@ a = Analysis(  # noqa: F821
                    + collect_submodules("scipy._external", filter=lambda nome: not any(
                        f".{outro}" in nome for outro in ("cupy", "torch", "dask", "jax")))),
     datas=datas,
-    excludes=QT_FORA + ["tkinter", "PyQt5", "PyQt6", "PySide2", "IPython", "pytest"],
+    # O AVIF do Pillow (o _avif e a libavif, ~5 MB): o aplicativo não lê nem grava AVIF.
+    excludes=QT_FORA + ["tkinter", "PyQt5", "PyQt6", "PySide2", "IPython", "pytest", "PIL._avif", "PIL.AvifImagePlugin"],
     # As bibliotecas LGPL em Python como arquivos .py (e não dentro do PYZ): dá para trocá-las.
     module_collection_mode={"zeroconf": "py", "pyte": "py"},
     noarchive=False,
 )
+# O que os hooks juntam e o aplicativo não usa (o teclado virtual com o Qt Quick e o Qml, o Qt Pdf, as plataformas sem
+# janelas, as traduções do Qt): receita.fica_de_fora.
+a.binaries = [e for e in a.binaries if not receita.fica_de_fora(e[0])]
+a.datas = [e for e in a.datas if not receita.fica_de_fora(e[0])]
+# No Linux, sem a tabela de símbolos das bibliotecas (~30 MB): as do Qt continuam arquivos separados, que dá para
+# trocar (a LGPL). No Windows, o PyInstaller não recomenda.
+TIRAR_OS_SIMBOLOS = sys.platform.startswith("linux")
 pyz = PYZ(a.pure)  # noqa: F821
 icone = receita.gerar_ico(OBRA / "sh-analyzer.ico") if sys.platform == "win32" else None
 exe = EXE(  # noqa: F821
-    pyz, a.scripts, [], exclude_binaries=True, name="sh-analyzer-gui", console=False,
+    pyz, a.scripts, [], exclude_binaries=True, name="sh-analyzer-gui", console=False, strip=TIRAR_OS_SIMBOLOS,
     # O ícone do executável é coisa do Windows (o .ico gerado da marca); no Linux, o ícone vem do atalho
     # (--instalar-atalho), e a janela usa o da marca (app.icone_do_aplicativo).
     icon=str(icone) if icone else None,
 )
-coll = COLLECT(exe, a.binaries, a.datas, name="sh-analyzer-gui")  # noqa: F821
+coll = COLLECT(exe, a.binaries, a.datas, name="sh-analyzer-gui", strip=TIRAR_OS_SIMBOLOS)  # noqa: F821

@@ -15,6 +15,7 @@ docs/gui-progress.md, 4h). Separado da receita para os testes conferirem sem o P
 from __future__ import annotations
 
 import ast
+import re
 import struct
 import subprocess
 import sys
@@ -25,6 +26,29 @@ MAXIMO_DE_COMMITS = 400
 """Quantos commits, do último que mudou o firmware para cá, a lista confere (os mais antigos ficam de fora: a placa
 deles é tratada como de outra versão, e a interface oferece a atualização, o que é seguro)."""
 LADOS_DO_ICONE = (("app-icon-small.svg", (16, 24, 32)), ("app-icon.svg", (48, 64, 128, 256)))
+
+
+FORA_DO_PACOTE = (
+    # O teclado virtual do Qt (um plugin de entrada) puxa o Qt Quick e o Qml inteiros: ~20 MB que a janela não usa.
+    re.compile(r"(^|[/\\])(lib)?qt6(virtualkeyboard|quick|qml)[^/\\]*$", re.I),
+    re.compile(r"(^|[/\\])(lib)?qtvirtualkeyboardplugin\.[^/\\]*$", re.I),
+    # O plugin de imagem do PDF (abrir um PDF como QImage) puxa o Qt Pdf.
+    re.compile(r"(^|[/\\])(lib)?qt6pdf[^/\\]*$", re.I),
+    re.compile(r"imageformats[/\\](lib)?qpdf\.[^/\\]*$", re.I),
+    # As plataformas sem um sistema de janelas (a tela direta, o framebuffer, o VNC) e as bibliotecas delas.
+    re.compile(r"platforms[/\\](lib)?q(eglfs|linuxfb|vnc|vkkhrdisplay|minimalegl)\.[^/\\]*$", re.I),
+    re.compile(r"(^|[/\\])(lib)?qt6eglfs[^/\\]*$", re.I),
+    re.compile(r"(^|[/\\])egldeviceintegrations[/\\]", re.I),
+    # As traduções do Qt: o aplicativo não as carrega (os textos dele são dele).
+    re.compile(r"(^|[/\\])pyside6[/\\](qt[/\\])?translations[/\\]", re.I),
+)
+"""O que o PyInstaller junta e o aplicativo não usa (docs/gui-melhorias.md, seção 7): os caminhos no pacote, no
+Linux e no Windows. O AVIF do Pillow sai pelo ``excludes`` da receita."""
+
+
+def fica_de_fora(destino: str) -> bool:
+    """Se o arquivo de ``destino`` (o caminho dele dentro do pacote) fica fora do pacote (:data:`FORA_DO_PACOTE`)."""
+    return any(regra.search(destino) for regra in FORA_DO_PACOTE)
 
 
 def _git(*argumentos: str, raiz: Path = RAIZ) -> str:

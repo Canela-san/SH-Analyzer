@@ -173,3 +173,23 @@ def test_o_repositorio_apt(tmp_path, monkeypatch):
                           capture_output=True).returncode == 0
     assert (saida / "sh-analyzer.sources").read_text() == deb.fonte_do_apt()
     assert "sudo apt install sh-analyzer" in (saida / "index.html").read_text()
+
+
+def test_o_que_fica_fora_do_pacote():
+    """O teclado virtual (com o Qt Quick e o Qml), o Qt Pdf, as plataformas sem janelas e as traduções do Qt ficam de
+    fora, no Linux e no Windows; o resto do Qt (o xcb, o Wayland, o offscreen das conferências, o OpenGL), não."""
+    fora = ["libQt6VirtualKeyboard.so.6", "libQt6Quick.so.6", "libQt6QmlModels.so.6", "PySide6/Qt6Qml.dll",
+            "PySide6/Qt/plugins/platforminputcontexts/libqtvirtualkeyboardplugin.so",
+            "PySide6/plugins/platforminputcontexts/qtvirtualkeyboardplugin.dll", "libQt6Pdf.so.6", "PySide6/Qt6Pdf.dll",
+            "PySide6/Qt/plugins/imageformats/libqpdf.so", "PySide6/plugins/imageformats/qpdf.dll",
+            "PySide6/Qt/plugins/platforms/libqeglfs.so", "PySide6/Qt/plugins/platforms/libqvnc.so",
+            "libQt6EglFSDeviceIntegration.so.6", "PySide6/Qt/plugins/egldeviceintegrations/libqeglfs-kms-integration.so",
+            "PySide6/Qt/translations/qtbase_de.qm", "PySide6\\translations\\qt_pt_BR.qm"]
+    dentro = ["libQt6Core.so.6", "libQt6OpenGL.so.6", "libQt6OpenGLWidgets.so.6", "libQt6WaylandClient.so.6",
+              "PySide6/Qt/plugins/platforms/libqxcb.so", "PySide6/Qt/plugins/platforms/libqwayland.so",
+              "PySide6/Qt/plugins/platforms/libqoffscreen.so", "PySide6/plugins/platforms/qwindows.dll",
+              "PySide6/Qt/plugins/platforminputcontexts/libibusplatforminputcontextplugin.so",
+              "PySide6/Qt/plugins/imageformats/libqjpeg.so", "PySide6/QtOpenGL.abi3.so",
+              "sh_analyzer_gui/recursos/traducoes.json", "matplotlib/mpl-data/fonts/ttf/DejaVuSans.ttf"]
+    assert [d for d in fora if not receita.fica_de_fora(d)] == []
+    assert [d for d in dentro if receita.fica_de_fora(d)] == []
