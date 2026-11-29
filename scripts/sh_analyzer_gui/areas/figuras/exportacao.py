@@ -4,6 +4,12 @@ opções (o texto editável do SVG, as curvas rasterizadas, todos os pontos) e o
 A seção só monta o pedido (``OpcoesDeExportacao``) e o mostra: quem exporta é a área (numa tarefa, com o progresso).
 O que não pode sair diz o porquê ali mesmo (o dpi acima do que a página aguenta, o PGF sem LaTeX), e "todos os
 pontos" diz quantos vão, com o aviso do tamanho acima de 2 M.
+
+**Os perfis, os formatos juntos e o nome** (docs/gui-melhorias.md, 5.3; ``dados/perfis_de_exportacao.py``): o perfil
+escolhe as saídas (o IEEE, a Elsevier, o relatório FAPESP, o slide, ou o do modelo da página de cada figura); sem
+perfil, o formato de cima e, se marcados, outros "junto" (o PDF e a PNG de uma vez). O modelo do nome
+(``{figura}_{data}``) vale para os arquivos que saem juntos. "Exportar todas" leva as figuras do projeto a uma pasta,
+cada uma pelas mesmas escolhas.
 """
 
 from __future__ import annotations
@@ -12,15 +18,28 @@ from collections.abc import Callable
 from pathlib import Path
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QCheckBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QSpinBox, QWidget
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QSpinBox,
+    QWidget,
+)
 
 from ...componentes.basicos import Botao, Segmentado
 from ...componentes.numeros import formatar_si
 from ...dados import exportar_figura as ex
+from ...dados import perfis_de_exportacao as perfis
 from ...dados.exportar_figura import OpcoesDeExportacao, OpcoesInvalidas
 from ...dados.figura import Figura
 
 FORMATOS = tuple(ex.FORMATOS)
+JUNTO = ("pdf", "png", "svg")
+"""Os formatos que saem junto com o de cima, sem perfil."""
 
 
 class SecaoDeExportacao(QFrame):
@@ -28,6 +47,8 @@ class SecaoDeExportacao(QFrame):
     copiarPedido = Signal()
     empacotarPedido = Signal(object)         # OpcoesDeExportacao: o pacote reproduzível, com a figura nelas
     manterPedido = Signal(bool)              # ligar (pergunta o arquivo) ou desligar o "Manter exportada"
+    exportarVariasPedido = Signal(object)    # list[OpcoesDeExportacao]: a figura em vários arquivos, numa pasta
+    exportarTodasPedido = Signal()           # as figuras do projeto, numa pasta
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -65,12 +86,51 @@ class SecaoDeExportacao(QFrame):
         self.todos.setToolTip(self.tr("Sem a redução pelo M4: cada amostra da janela vira um ponto"))
         for caixa in (self.texto_editavel, self.rasterizar, self.todos):
             caixa.toggled.connect(self._atualizar)
+        self.perfil = QComboBox()
+        self.perfil.setObjectName("perfil_da_exportacao")
+        self.perfil.addItem(self.tr("O formato de cima"), "")
+        self.perfil.addItem(self.tr("O do modelo da página"), "modelo")
+        for perfil in perfis.PERFIS.values():
+            self.perfil.addItem(self.tr(perfil.nome), perfil.id)
+            self.perfil.setItemData(self.perfil.count() - 1, self.tr(perfil.descricao), 3)   # a dica (ToolTipRole)
+        self.perfil.setToolTip(self.tr("O que o destino pede: o IEEE, a Elsevier, o relatório FAPESP, o slide, ou o "
+                                       "perfil do modelo da página de cada figura"))
+        self.perfil.currentIndexChanged.connect(self._atualizar)
+        self.saidas_do_perfil = QLabel()
+        self.saidas_do_perfil.setObjectName("rotulo_da_propriedade")
+        self.saidas_do_perfil.setWordWrap(True)
+        self.junto: dict[str, QCheckBox] = {}
+        linha_do_junto = QHBoxLayout()
+        linha_do_junto.setContentsMargins(0, 0, 0, 0)
+        self.rotulo_do_junto = QLabel(self.tr("Junto:"))
+        self.rotulo_do_junto.setObjectName("rotulo_da_propriedade")
+        linha_do_junto.addWidget(self.rotulo_do_junto)
+        for formato in JUNTO:
+            caixa = QCheckBox(ex.FORMATOS[formato].nome)
+            caixa.setObjectName(f"junto_{formato}")
+            caixa.setToolTip(self.tr("Sai também em {} (no dpi dele), na mesma pasta").format(
+                ex.FORMATOS[formato].nome))
+            caixa.toggled.connect(self._atualizar)
+            linha_do_junto.addWidget(caixa)
+            self.junto[formato] = caixa
+        linha_do_junto.addStretch(1)
+        self.nome = QLineEdit()
+        self.nome.setObjectName("modelo_do_nome")
+        self.nome.setPlaceholderText(perfis.MODELO_PADRAO)
+        self.nome.setToolTip(self.tr("O nome dos arquivos que saem juntos (e de todas as figuras): ") + ", ".join(
+            f"{{{c}}} ({self.tr(d)})" for c, d in perfis.CAMPOS_DO_NOME.items()))
+        self.nome.textChanged.connect(self._atualizar)
         self.aviso = QLabel()
         self.aviso.setObjectName("aviso_da_exportacao")
         self.aviso.setWordWrap(True)
         self.exportar = Botao(self.tr("Exportar figura…"), "primario", "baixar")
         self.exportar.setObjectName("exportar_figura")
-        self.exportar.clicked.connect(lambda: (o := self.opcoes()) is not None and self.exportarPedido.emit(o))
+        self.exportar.clicked.connect(self._pedir_a_exportacao)
+        self.exportar_todas = Botao(self.tr("Exportar todas as figuras…"), "secundario", "pasta")
+        self.exportar_todas.setObjectName("exportar_todas_as_figuras")
+        self.exportar_todas.setToolTip(self.tr("As figuras do projeto numa pasta, pelas escolhas daqui (o perfil, os "
+                                               "formatos juntos e o nome)"))
+        self.exportar_todas.clicked.connect(self.exportarTodasPedido)
         self.copiar = Botao("", "secundario", "copiar")
         self.copiar.setObjectName("copiar_figura")
         self.copiar.setToolTip(self.tr("Copiar a figura (PNG, SVG e PDF) para a área de transferência"))
@@ -104,14 +164,25 @@ class SecaoDeExportacao(QFrame):
         grade.addWidget(self.texto_editavel, 4, 0, 1, 2)
         grade.addWidget(self.rasterizar, 5, 0, 1, 2)
         grade.addWidget(self.todos, 6, 0, 1, 2)
-        grade.addWidget(self.aviso, 7, 0, 1, 2)
+        rotulo_do_perfil = QLabel(self.tr("Perfil"))
+        rotulo_do_perfil.setObjectName("rotulo_da_propriedade")
+        grade.addWidget(rotulo_do_perfil, 7, 0)
+        grade.addWidget(self.perfil, 7, 1)
+        grade.addWidget(self.saidas_do_perfil, 8, 0, 1, 2)
+        grade.addLayout(linha_do_junto, 9, 0, 1, 2)
+        rotulo_do_nome = QLabel(self.tr("Nome"))
+        rotulo_do_nome.setObjectName("rotulo_da_propriedade")
+        grade.addWidget(rotulo_do_nome, 10, 0)
+        grade.addWidget(self.nome, 10, 1)
+        grade.addWidget(self.aviso, 11, 0, 1, 2)
         botoes = QHBoxLayout()
         botoes.addWidget(self.exportar, 1)
         botoes.addWidget(self.copiar)
-        grade.addLayout(botoes, 8, 0, 1, 2)
-        grade.addWidget(self.empacotar, 9, 0, 1, 2)
-        grade.addWidget(self.manter, 10, 0, 1, 2)
-        grade.addWidget(self.arquivo_mantido, 11, 0, 1, 2)
+        grade.addLayout(botoes, 12, 0, 1, 2)
+        grade.addWidget(self.exportar_todas, 13, 0, 1, 2)
+        grade.addWidget(self.empacotar, 14, 0, 1, 2)
+        grade.addWidget(self.manter, 15, 0, 1, 2)
+        grade.addWidget(self.arquivo_mantido, 16, 0, 1, 2)
         grade.setColumnStretch(1, 1)
         self._sem_latex = ex.sistema_do_latex() is None
         if self._sem_latex:
@@ -145,19 +216,68 @@ class SecaoDeExportacao(QFrame):
         if texto:
             self._avisar(texto, "info")
 
-    def opcoes(self) -> OpcoesDeExportacao | None:
+    def opcoes(self, conferir: bool = True) -> OpcoesDeExportacao | None:
         """O pedido como está (``None``: um que não vale, com a razão no aviso)."""
         try:
             opcoes = OpcoesDeExportacao(self.id_do_formato, float(self.dpi.value()),
                                         texto_editavel=self.texto_editavel.isChecked(),
                                         rasterizar_curvas=self.rasterizar.isChecked(),
                                         todos_os_pontos=self.todos.isChecked())
-            if self.figura is not None:
+            if self.figura is not None and conferir:
                 ex.conferir(self.figura, opcoes)
         except OpcoesInvalidas as erro:
             self._avisar(str(erro).capitalize(), "erro")
             return None
         return opcoes
+
+    # ------------------------------------------------------------------ os perfis e os formatos juntos
+
+    @property
+    def id_do_perfil(self) -> str:
+        return self.perfil.currentData() or ""
+
+    def modelo_do_nome(self) -> str:
+        return self.nome.text().strip() or perfis.MODELO_PADRAO
+
+    def saidas_para(self, figura: Figura) -> list[OpcoesDeExportacao] | None:
+        """Os arquivos que a ``figura`` dá pelas escolhas daqui (``None``: o pedido de cima não vale)."""
+        base = self.opcoes(conferir=False)
+        if base is None:
+            return None
+        if self.id_do_perfil:
+            perfil = (perfis.perfil_do_modelo(figura.modelo) if self.id_do_perfil == "modelo"
+                      else perfis.PERFIS[self.id_do_perfil])
+            return perfis.opcoes_do_perfil(perfil, base)
+        saidas = [base]
+        for formato, caixa in self.junto.items():
+            if caixa.isChecked() and formato != base.formato:
+                saidas.append(OpcoesDeExportacao(formato, self._dpi_por_formato[formato],
+                                                 texto_editavel=base.texto_editavel,
+                                                 rasterizar_curvas=base.rasterizar_curvas,
+                                                 todos_os_pontos=base.todos_os_pontos))
+        return saidas
+
+    def _pedir_a_exportacao(self) -> None:
+        if self.figura is None:
+            return
+        saidas = self.saidas_para(self.figura)
+        if not saidas:
+            return
+        if len(saidas) == 1 and self.modelo_do_nome() == perfis.MODELO_PADRAO and not self.id_do_perfil:
+            self.exportarPedido.emit(saidas[0])
+        else:
+            self.exportarVariasPedido.emit(saidas)
+
+    def _descrever_as_saidas(self) -> None:
+        if not self.id_do_perfil or self.figura is None:
+            self.saidas_do_perfil.hide()
+            return
+        perfil = (perfis.perfil_do_modelo(self.figura.modelo) if self.id_do_perfil == "modelo"
+                  else perfis.PERFIS[self.id_do_perfil])
+        saidas = " + ".join(f"{ex.FORMATOS[f].nome} {d:g} dpi" for f, d in perfil.saidas)
+        prefixo = self.tr("{}: ").format(self.tr(perfil.nome)) if self.id_do_perfil == "modelo" else ""
+        self.saidas_do_perfil.setText(f"{prefixo}{saidas} · {self.tr(perfil.descricao)}")
+        self.saidas_do_perfil.show()
 
     def _formato_mudou(self, _indice: int) -> None:
         f = ex.FORMATOS[self.id_do_formato]
@@ -180,12 +300,24 @@ class SecaoDeExportacao(QFrame):
         self.texto_editavel.setVisible(f.id == "svg")
         self.rasterizar.setVisible(f.vetorial)
         pode = self.figura is not None and not self._ocupada
-        for botao in (self.exportar, self.copiar, self.empacotar, self.manter):
+        for botao in (self.exportar, self.copiar, self.empacotar, self.manter, self.exportar_todas):
             botao.setEnabled(pode)
+        sem_perfil = not self.id_do_perfil
+        self.rotulo_do_junto.setVisible(sem_perfil)
+        for formato, caixa in self.junto.items():
+            caixa.setVisible(sem_perfil and formato != f.id)
+        self._descrever_as_saidas()
         if self._ocupada:
             return
         self._avisar("", "info")
         if self.figura is None:
+            return
+        try:
+            perfis.conferir_o_modelo(self.modelo_do_nome())
+        except OpcoesInvalidas as erro:
+            self._avisar(str(erro).capitalize(), "erro")
+            self.exportar.setEnabled(False)
+            self.exportar_todas.setEnabled(False)
             return
         if self.opcoes() is None:
             self.exportar.setEnabled(False)

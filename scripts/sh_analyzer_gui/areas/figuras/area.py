@@ -55,11 +55,12 @@ from ...componentes.painel import TituloDoPainel
 from ...componentes.toast import Toast
 from ...dados import figura as fig
 from ...dados.desenho_da_figura import colher, desenhar, pontos, vista_do_painel
-from ...dados.exportar_figura import OpcoesDeExportacao, em_bytes, nome_do_arquivo
+from ...dados.exportar_figura import OpcoesDeExportacao, OpcoesInvalidas, em_bytes, nome_do_arquivo
 from ...dados.exportar_figura import exportar as exportar_figura
 from ...dados.figura import Figura, Painel
 from ...dados.grafico_generico import TIPOS_GENERICOS
 from ...dados.pacote import empacotar as empacotar_figura
+from ...dados.perfis_de_exportacao import plano_da_exportacao
 from ...dados.proveniencia import da_figura
 from ...dados.retoque import retocar, so_retoque
 from ...modelo.comandos import AdicionarFigura, MudarAnotacoes, MudarFigura, RemoverFigura
@@ -161,6 +162,7 @@ class AreaDeFiguras(QWidget):
     empacotada = Signal(object)          # o caminho do pacote reproduzível
     copiada = Signal()
     vistaPedida = Signal(str, object)    # "Ir para a vista": o id dela e o trecho do painel (ou None)
+    loteExportado = Signal(object, object)   # os arquivos feitos e os que falharam ((caminho, erro))
 
     def __init__(self, analise, tarefas, materializacoes, vista_ativa=lambda: None, dialogos_de=lambda: None,
                  parent: QWidget | None = None):
@@ -261,6 +263,8 @@ class AreaDeFiguras(QWidget):
         self.propriedades.secao_das_anotacoes.mudar_anotacoes = self.mudar_anotacoes
         self.exportacao = self.propriedades.exportacao
         self.exportacao.exportarPedido.connect(self.exportar)
+        self.exportacao.exportarVariasPedido.connect(lambda saidas: self.exportar_varias(saidas))
+        self.exportacao.exportarTodasPedido.connect(lambda: self.exportar_todas())
         self.exportacao.copiarPedido.connect(self.copiar)
         self.exportacao.empacotarPedido.connect(self.empacotar)
         self.exportacao.manterPedido.connect(lambda manter: self.manter_exportada(manter))
@@ -719,9 +723,55 @@ class AreaDeFiguras(QWidget):
         que a refaz e a proveniência), como a exportação: numa tarefa, perguntando onde sem ``caminho``."""
         return self._exportar(opcoes, caminho, pacote=True)
 
-    def _exportar(self, opcoes: OpcoesDeExportacao, caminho: Path | None, *, pacote: bool,
-                  automatica: bool = False) -> Tarefa | None:
+    # ------------------------------------------------------------------ vários arquivos de uma vez (5.3)
+
+    def exportar_varias(self, saidas: list[OpcoesDeExportacao], pasta: Path | None = None) -> list[Tarefa]:
+        """A figura escolhida em vários arquivos (o perfil, ou o formato e os "junto"), numa pasta, com o nome pelo
+        modelo da seção."""
         figura = self.figura
+        if figura is None or not saidas:
+            return []
+        return self._exportar_lote([(figura, o) for o in saidas], pasta, self.tr("Exportar a figura em"))
+
+    def exportar_todas(self, pasta: Path | None = None) -> list[Tarefa]:
+        """As figuras do projeto numa pasta, cada uma pelas escolhas da seção Exportar (o perfil do modelo dela, um
+        perfil para todas, ou o formato e os "junto")."""
+        if self.projeto is None or not self.projeto.figuras:
+            return []
+        pedidos = []
+        for figura in self.projeto.figuras:
+            pedidos += [(figura, o) for o in self.exportacao.saidas_para(figura) or []]
+        return self._exportar_lote(pedidos, pasta, self.tr("Exportar todas as figuras em"))
+
+    def _exportar_lote(self, pedidos, pasta: Path | None, titulo: str) -> list[Tarefa]:
+        if not pedidos:
+            return []
+        if pasta is None:
+            inicio = self._pasta_da_exportacao or (self.projeto.caminho.parent if self.projeto.caminho else Path.home())
+            dialogos = self.dialogos_de()
+            pasta = dialogos.escolher_pasta(titulo, str(inicio)) if dialogos else None
+            if pasta is None:
+                return []
+        pasta = Path(pasta)
+        numeros = {f.id: k + 1 for k, f in enumerate(self.projeto.figuras)}
+        try:
+            plano = plano_da_exportacao(pedidos, pasta, self.exportacao.modelo_do_nome(), projeto=self.projeto.nome,
+                                        numeros=numeros)
+        except OpcoesInvalidas as erro:
+            Toast.mostrar(self.window(), str(erro).capitalize(), "erro")
+            return []
+        self._pasta_da_exportacao = pasta
+        lote = {"faltam": len(plano), "feitos": [], "falhas": [], "pasta": pasta}
+        tarefas = []
+        for figura, opcoes, caminho in plano:
+            tarefa = self._exportar(opcoes, caminho, pacote=False, figura=figura, lote=lote)
+            if tarefa is not None:
+                tarefas.append(tarefa)
+        return tarefas
+
+    def _exportar(self, opcoes: OpcoesDeExportacao, caminho: Path | None, *, pacote: bool,
+                  automatica: bool = False, figura: Figura | None = None, lote: dict | None = None) -> Tarefa | None:
+        figura = figura or self.figura
         if figura is None:
             return None
         formato = opcoes.dados_do_formato
@@ -758,10 +808,27 @@ class AreaDeFiguras(QWidget):
         return self.tarefas.iniciar(
             nome, trabalho, "figuras", pesada=True,
             ao_progredir=lambda _t, f: self.exportacao.definir_ocupada(True, f"{andamento} {round(100 * f)} %"),
-            ao_terminar=lambda tarefa: self._exportou(tarefa, pacote, automatica))
+            ao_terminar=lambda tarefa: self._exportou(tarefa, pacote, automatica, lote, caminho))
 
-    def _exportou(self, tarefa: Tarefa, pacote: bool, automatica: bool = False) -> None:
+    def _exportou(self, tarefa: Tarefa, pacote: bool, automatica: bool = False, lote: dict | None = None,
+                  caminho: Path | None = None) -> None:
         if not isValid(self):
+            return
+        if lote is not None:
+            lote["faltam"] -= 1
+            if tarefa.estado == "concluida":
+                lote["feitos"].append(tarefa.resultado)
+            else:
+                lote["falhas"].append((caminho, tarefa.erro or tarefa.estado))
+            if lote["faltam"] > 0:
+                return
+            self.exportacao.definir_ocupada(False)
+            feitos, falhas = lote["feitos"], lote["falhas"]
+            texto = self.tr("{} arquivos exportados em {}").format(len(feitos), lote["pasta"].name or lote["pasta"])
+            if falhas:
+                texto += self.tr("; {} não saíram ({}: {})").format(len(falhas), falhas[0][0].name, falhas[0][1])
+            Toast.mostrar(self.window(), texto, "aviso" if falhas else "sucesso")
+            self.loteExportado.emit(list(feitos), list(falhas))
             return
         self.exportacao.definir_ocupada(False)
         if tarefa.estado == "concluida":
