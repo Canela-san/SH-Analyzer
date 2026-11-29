@@ -41,6 +41,7 @@ class Aparencia(QObject):
         self.tema: Tema = TEMAS["escuro"]
         self.movimento = "sistema"
         self.densidade = "confortavel"
+        self._com_fusion = False
 
     def aplicar(self, modo: str = "sistema") -> Tema:
         """Aplica ``modo`` (``"sistema"``, ``"escuro"`` ou ``"claro"``) e devolve o tema em uso."""
@@ -48,11 +49,35 @@ class Aparencia(QObject):
             raise ValueError(f"modo de tema desconhecido: {modo!r} (use {', '.join(MODOS)})")
         self.modo = modo
         self.tema = TEMAS[modo] if modo != "sistema" else tema_do_sistema()
-        self._app.setStyle("Fusion")
-        self._app.setPalette(gerar_paleta(self.tema))
-        self._app.setStyleSheet(gerar_qss(self.tema, self.densidade))
+        self._trocar_o_qss(gerar_qss(self.tema, self.densidade), gerar_paleta(self.tema))
         self.mudou.emit(self.tema)
         return self.tema
+
+    def _trocar_o_qss(self, qss: str, paleta: QPalette | None = None) -> None:
+        """O QSS (e a paleta) novos na aplicação inteira, pelo caminho rápido do Qt (docs/gui-melhorias.md, seção 7).
+
+        * **O Fusion uma vez só:** o ``setStyle`` repolia os 2 300 widgets da janela a cada troca (0,4 s).
+        * **Tirar o QSS antes de pôr o novo:** trocar um QSS da aplicação por outro passa pelo ``repolish`` da folha de
+          estilo, que percorre os filhos de cada widget (1,6 a 2,1 s com o exemplo aberto); tirar e pôr cria uma folha
+          nova, num passo por widget (0,2 + 0,3 s).
+        * **Sem o filtro dos nomes acessíveis** durante a troca: cada widget repolido passava por ele, em Python (os
+          nomes já estão dados; o filtro volta logo depois).
+        """
+        filtro = getattr(self._app, "_nomes_acessiveis", None)
+        if filtro is not None:
+            self._app.removeEventFilter(filtro)
+        try:
+            if not self._com_fusion:
+                self._app.setStyle("Fusion")
+                self._com_fusion = True
+            if self._app.styleSheet():
+                self._app.setStyleSheet("")
+            if paleta is not None:
+                self._app.setPalette(paleta)
+            self._app.setStyleSheet(qss)
+        finally:
+            if filtro is not None:
+                self._app.installEventFilter(filtro)
 
     def definir_densidade(self, densidade: str) -> None:
         """``"confortavel"`` (o padrão) ou ``"compacta"`` (GE-05: os espaços internos dos controles menores, mais
@@ -61,7 +86,7 @@ class Aparencia(QObject):
             raise ValueError(f"densidade desconhecida: {densidade!r} (use {', '.join(DENSIDADES)})")
         if densidade != self.densidade:
             self.densidade = densidade
-            self._app.setStyleSheet(gerar_qss(self.tema, densidade))
+            self._trocar_o_qss(gerar_qss(self.tema, densidade))
             self.mudou.emit(self.tema)
 
     def alternar(self) -> Tema:
