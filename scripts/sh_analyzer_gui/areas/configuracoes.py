@@ -44,6 +44,7 @@ from ..componentes.numeros import formatar_bytes, formatar_duracao, formatar_si
 from ..componentes.toast import Toast
 from ..dados import unidades
 from ..graficos.faixa import prefixos_nos_eixos
+from ..graficos.opengl import opengl_disponivel
 from ..tema.aplicar import DENSIDADES, MODOS, MOVIMENTOS, aparencia
 from ..tema.fontes import familias_disponiveis, fonte_escolhida
 from ..tema.icones import icone
@@ -372,6 +373,17 @@ class DialogoDeConfiguracoes(QDialog):
             self.prefixos, self.tr("Os eixos dos gráficos escolhem o prefixo do SI pela faixa visível (a tensão em "
                                    "mV, a frequência em kHz); desligados, os números ficam na unidade (0,0012 V). O "
                                    "tempo vai até o segundo.")))
+        self.opengl = Segmentado([self.tr("Desligado"), self.tr("Ligado")], 1 if preferencias.opengl_salvo() else 0)
+        self.opengl.setObjectName("opengl_dos_graficos")
+        self.opengl.escolhaMudou.connect(lambda i: preferencias.mudar_opengl(i == 1))
+        disponivel = opengl_disponivel()
+        dica = self.tr("Os gráficos desenhados pela placa de vídeo: ajuda com muitos traços ao vivo. Desligue se o "
+                       "gráfico piscar ou ficar preto (um driver de vídeo antigo). Vale na hora.")
+        if not disponivel:
+            self.opengl.setEnabled(preferencias.opengl_salvo())          # ligado e sem OpenGL: dá para desligar
+            dica = self.tr("Este computador não abriu um contexto OpenGL (sem placa de vídeo, ou numa sessão "
+                           "remota): os gráficos desenham sem ele.")
+        formulario.addRow(self.tr("OpenGL nos gráficos"), self._com_dica(self.opengl, dica))
         self._escrever_exemplo()
         return pagina
 

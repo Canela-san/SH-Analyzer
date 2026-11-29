@@ -41,6 +41,7 @@ from .dados import cache as cache_de_piramides
 from .dados import figura as fig
 from .dados import materializacao, pacotes, unidades
 from .graficos.faixa import definir_prefixos_nos_eixos
+from .graficos.opengl import definir_opengl
 from .tema.aplicar import DENSIDADES, MODOS, MOVIMENTOS, aparencia
 from .tema.fontes import escolher_fonte, familias_disponiveis
 
@@ -54,6 +55,7 @@ ESCALAS = (90, 100, 110, 125, 150)
 ``QT_SCALE_FACTOR``): ela vale ao reabrir (:func:`reabrir_o_aplicativo`)."""
 CHAVE_DO_SEPARADOR = "numeros/separador_decimal"
 CHAVE_DOS_PREFIXOS = "numeros/prefixos_nos_eixos"
+CHAVE_DO_OPENGL = "graficos/opengl"
 CHAVE_DAS_UNIDADES = "unidades/proprias"
 CHAVE_DAS_PLACAS = "placa/conhecidas"
 CHAVE_DO_CENARIO = "placa/cenario_do_simulador"
@@ -210,6 +212,16 @@ def mudar_prefixos_nos_eixos(ligados: bool) -> None:
     definir_prefixos_nos_eixos(ligados)
     gravar(CHAVE_DOS_PREFIXOS, "sim" if ligados else "nao")
     aparencia().avisar()
+
+
+def opengl_salvo() -> bool:
+    """Se os gráficos desenham pelo OpenGL (desligado, o padrão: ``graficos/opengl.py``)."""
+    return ler_texto(CHAVE_DO_OPENGL, "nao") == "sim"
+
+
+def mudar_opengl(ligado: bool) -> int:
+    gravar(CHAVE_DO_OPENGL, "sim" if ligado else "nao")
+    return definir_opengl(ligado)
 
 
 # ------------------------------------------------------------------ o aviso de versão nova
@@ -450,12 +462,13 @@ def mudar_limite(nome: str, limite_bytes: int) -> None:
 # ------------------------------------------------------------------ a partida
 
 def aplicar_na_partida(app: QApplication | None = None) -> None:
-    """O que vale antes da janela abrir: as fontes, o movimento, o separador decimal, os prefixos dos eixos e as
-    unidades próprias (o tema vai na criação da aplicação; as pastas e os limites, quando a janela cria os
+    """O que vale antes da janela abrir: as fontes, o movimento, o separador decimal, os prefixos dos eixos, o OpenGL
+    dos gráficos e as unidades próprias (o tema vai na criação da aplicação; as pastas e os limites, quando a janela cria os
     serviços)."""
     aplicar_fontes_salvas(app)
     aparencia(app).definir_movimento(movimento_salvo())
     aparencia(app).definir_densidade(densidade_salva())
     definir_separador_decimal(separador_salvo())
     definir_prefixos_nos_eixos(prefixos_salvos())
+    definir_opengl(opengl_salvo())
     unidades.definir_proprias(unidades_salvas())
