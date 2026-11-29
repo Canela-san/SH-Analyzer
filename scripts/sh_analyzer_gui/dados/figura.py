@@ -106,6 +106,11 @@ PESOS = {"": "o da figura", "normal": "normal", "negrito": "negrito"}
 MOLDURAS = {"": "a do estilo", "sim": "com moldura", "nao": "sem moldura"}
 COLUNAS_DA_LEGENDA = 6
 VAO_MM = (0.0, 40.0)
+MARGENS_DA_PRANCHETA_MM = (14.0, 4.0, 6.0, 11.0)
+"""Na composição livre, a caixa de um painel sem caixa própria: a célula dele menos o lugar dos números e dos nomes
+(à esquerda, à direita, em cima e embaixo, em mm)."""
+CAIXA_MINIMA = 0.03
+"""O menor lado da caixa de um painel na prancheta (fração da página)."""
 """O vão entre os painéis da grade, em mm."""
 """Os textos do painel que o mouse arrasta (o deslocamento fica em pt, em ``Painel.deslocamentos``)."""
 CANTOS = {"sup_dir": "em cima, à direita", "sup_esq": "em cima, à esquerda", "inf_dir": "embaixo, à direita",
@@ -344,6 +349,8 @@ class Painel:
     legenda_ordem: tuple[str, ...] = ()     # os ids dos traços na ordem da legenda (os outros, depois)
     legenda_escondidas: tuple[str, ...] = ()   # os ids dos traços fora da legenda
     imagem: str = ""                    # o painel de imagem: o arquivo (a foto da bancada, o esquema), sem vista
+    caixa: tuple[float, float, float, float] | None = None   # na composição livre: (x, y, largura, altura) da área
+                                        # dos dados, em fração da página, o y de cima para baixo (None: a da célula)
 
     def __post_init__(self):
         if not self.id:
@@ -354,6 +361,15 @@ class Painel:
             raise FiguraInvalida(f"o painel {self.id}: a imagem é o caminho de um arquivo: {self.imagem!r}")
         if self.imagem and (self.vista is not None or self.congelado is not None):
             raise FiguraInvalida(f"o painel {self.id} tem uma imagem e uma vista: é um ou o outro")
+        if self.caixa is not None:
+            try:
+                x, y, largura, altura = (float(v) for v in self.caixa)
+            except (TypeError, ValueError):
+                raise FiguraInvalida(f"o painel {self.id}: a caixa são 4 números: {self.caixa!r}") from None
+            if not (-0.5 <= x <= 1.0 and -0.5 <= y <= 1.0 and CAIXA_MINIMA <= largura <= 1.5
+                    and CAIXA_MINIMA <= altura <= 1.5):
+                raise FiguraInvalida(f"o painel {self.id}: a caixa sai da página: {self.caixa!r}")
+            object.__setattr__(self, "caixa", (x, y, largura, altura))
         estilos = {}
         for item in self.estilos_dos_textos:
             try:
@@ -534,6 +550,7 @@ class Figura:
     legenda_unica: bool = False                  # uma legenda para a figura inteira, embaixo, fora dos painéis
     textos: tuple[TextoLivre, ...] = ()          # os textos livres, fora dos eixos
     vao_mm: float | None = None                  # o vão entre os painéis (None: o padrão, ~2 % da página)
+    livre: bool = False                          # a composição livre (a prancheta): cada painel na caixa dele
 
     def __post_init__(self):
         for nome, n in (("pesos_das_linhas", self.linhas), ("pesos_das_colunas", self.colunas)):
@@ -550,6 +567,7 @@ class Figura:
         if not self.id:
             raise FiguraInvalida("uma figura sem id")
         _booleano(self.legenda_unica, "a legenda única da figura")
+        _booleano(self.livre, "a composição livre da figura")
         if self.vao_mm is not None:
             object.__setattr__(self, "vao_mm", _no_intervalo(self.vao_mm, VAO_MM, f"o vão da figura {self.nome!r} (mm)"))
         if not all(isinstance(t, TextoLivre) for t in self.textos) or \
@@ -655,6 +673,35 @@ def acrescentar_painel(f: Figura, id_do_painel: str, vista: str | None = None) -
                    paineis=f.paineis + (Painel(id_do_painel, f.linhas, 0, colunas=f.colunas, vista=vista),))
 
 
+def bordas_da_grade(pesos: tuple[float, ...], n: int) -> list[float]:
+    """As bordas das ``n`` linhas (ou colunas) da grade, de 0 a 1, pelos pesos."""
+    atuais = list(pesos) if len(pesos) == n else [1.0] * n
+    soma, saida = sum(atuais), [0.0]
+    for p in atuais:
+        saida.append(saida[-1] + p / soma)
+    return saida
+
+
+def caixa_da_celula(f: Figura, p: Painel) -> tuple[float, float, float, float]:
+    """A caixa da área dos dados do painel na célula dele (fração da página, o y de cima para baixo): a célula menos
+    as margens dos números e dos nomes (:data:`MARGENS_DA_PRANCHETA_MM`)."""
+    bx, by = bordas_da_grade(f.pesos_das_colunas, f.colunas), bordas_da_grade(f.pesos_das_linhas, f.linhas)
+    x0, x1 = bx[p.coluna], bx[min(p.coluna + p.colunas, f.colunas)]
+    y0, y1 = by[p.linha], by[min(p.linha + p.linhas, f.linhas)]
+    esquerda, direita, cima, baixo = MARGENS_DA_PRANCHETA_MM
+    mx0, mx1 = esquerda / f.largura_mm, direita / f.largura_mm
+    my0, my1 = cima / f.altura_mm, baixo / f.altura_mm
+    largura = max(x1 - x0 - mx0 - mx1, 0.1 * (x1 - x0), CAIXA_MINIMA)
+    altura = max(y1 - y0 - my0 - my1, 0.1 * (y1 - y0), CAIXA_MINIMA)
+    return (round(x0 + min(mx0, x1 - x0 - largura), 4), round(y0 + min(my0, y1 - y0 - altura), 4),
+            round(largura, 4), round(altura, 4))
+
+
+def caixa_do_painel(f: Figura, p: Painel) -> tuple[float, float, float, float]:
+    """Onde o painel fica na composição livre: a caixa dele ou, sem ela, a da célula."""
+    return p.caixa if p.caixa is not None else caixa_da_celula(f, p)
+
+
 def trocar_painel(f: Figura, painel: Painel) -> Figura:
     """``f`` com ``painel`` no lugar do de mesmo id."""
     if painel.id not in {p.id for p in f.paineis}:
@@ -732,6 +779,7 @@ def para_dict(f: Figura, vista_para_dict: Callable[[VistaSalva], dict]) -> dict:
             **({"pesos_das_colunas": list(f.pesos_das_colunas)} if f.pesos_das_colunas else {}),
             **({"legenda_unica": True} if f.legenda_unica else {}),
             **({"vao_mm": f.vao_mm} if f.vao_mm is not None else {}),
+            **({"livre": True} if f.livre else {}),
             **({"textos": [_texto_livre_para_dict(t) for t in f.textos]} if f.textos else {})}
 
 
@@ -791,6 +839,8 @@ def _painel_para_dict(p: Painel, vista_para_dict) -> dict:
         d["titulo"] = p.titulo
     if p.imagem:
         d["imagem"] = p.imagem
+    if p.caixa is not None:
+        d["caixa"] = list(p.caixa)
     if p.estilos_dos_textos:
         d["estilos_dos_textos"] = [list(item) for item in p.estilos_dos_textos]
     for nome in ("legenda_colunas", "legenda_moldura", "legenda_fundo"):
@@ -823,7 +873,7 @@ def de_dict(dados, onde: str, vista_de_dict: Callable[[Any, str], VistaSalva]) -
     d = _objeto(dados, onde)
     conhecidos = {"id", "nome", "modelo", "altura_mm", "linhas", "colunas", "idioma", "estilo",
                   "eixos_compartilhados", "paineis", "mantida", "pesos_das_linhas", "pesos_das_colunas",
-                  "legenda_unica", "textos", "vao_mm"}
+                  "legenda_unica", "textos", "vao_mm", "livre"}
     if set(d) - conhecidos:
         raise FiguraInvalida(f"{onde} tem campos desconhecidos: {', '.join(sorted(set(d) - conhecidos))}")
     estilo_bruto = _objeto(d.get("estilo", {}), f"o estilo de {onde}")
@@ -839,7 +889,7 @@ def de_dict(dados, onde: str, vista_de_dict: Callable[[Any, str], VistaSalva]) -
                         "limites_y", "tracos", "legenda", "nome_x", "nome_y", "prefixo_x", "prefixo_y", "inset",
                         "escala_x", "escala_y", "numeros_y", "eixo_de_cima", "legenda_xy", "deslocamentos", "titulo",
                         "estilos_dos_textos", "legenda_colunas", "legenda_moldura", "legenda_fundo",
-                        "legenda_ordem", "legenda_escondidas", "imagem"}
+                        "legenda_ordem", "legenda_escondidas", "imagem", "caixa"}
         if set(p) - conhecidos_p:
             raise FiguraInvalida(f"{onde_p} tem campos desconhecidos: {', '.join(sorted(set(p) - conhecidos_p))}")
         vista = p.get("vista")
@@ -871,7 +921,8 @@ def de_dict(dados, onde: str, vista_de_dict: Callable[[Any, str], VistaSalva]) -
                               legenda_colunas=p.get("legenda_colunas", 0),
                               legenda_moldura=p.get("legenda_moldura", ""), legenda_fundo=p.get("legenda_fundo", ""),
                               legenda_ordem=tuple(p.get("legenda_ordem", ())),
-                              legenda_escondidas=tuple(p.get("legenda_escondidas", ()))))
+                              legenda_escondidas=tuple(p.get("legenda_escondidas", ())),
+                              caixa=tuple(p["caixa"]) if isinstance(p.get("caixa"), list) else p.get("caixa")))
     x, y = compartilhados.get("x", False), compartilhados.get("y", False)
     if not isinstance(x, bool) or not isinstance(y, bool):
         raise FiguraInvalida(f"os eixos compartilhados de {onde} têm de ser verdadeiro ou falso")
@@ -892,7 +943,7 @@ def de_dict(dados, onde: str, vista_de_dict: Callable[[Any, str], VistaSalva]) -
                   d.get("legenda_unica", False),
                   tuple(_texto_livre_de_dict(t, f"o texto livre {k + 1} de {onde}")
                         for k, t in enumerate(d.get("textos", []) if isinstance(d.get("textos"), list) else [])),
-                  d.get("vao_mm"))
+                  d.get("vao_mm"), d.get("livre", False))
 
 
 def _tracos_de_dict(dados, onde: str) -> tuple[tuple[str, EstiloDoTraco], ...]:

@@ -318,6 +318,7 @@ class AreaDeFiguras(QWidget):
         self.pagina.menuPedido.connect(self.menu_do_elemento)
         self.pagina.vistaSolta.connect(self.soltar_vista)
         self.pagina.painelSolto.connect(self.soltar_painel)
+        self.pagina.painelArrastado.connect(self.mover_na_prancheta)
         self.pagina.folha.texto_para_editar = self._texto_para_editar
         self._dpi_da_previa = 96.0
         self.propriedades = PropriedadesDaFigura()
@@ -329,6 +330,7 @@ class AreaDeFiguras(QWidget):
         self.propriedades.estiloParaTodasPedido.connect(lambda: self.aplicar_o_estilo_a_todas())
         self.propriedades.salvarModeloPedido.connect(lambda: self.salvar_modelo_de_figura())
         self.propriedades.imagemPedida.connect(lambda id_, por: self.imagem_no_painel(id_, None if por else ""))
+        self.propriedades.pranchetaPedida.connect(self.compor_livre)
         self.pedir_nome = self._pedir_nome                  # os testes trocam (o diálogo do sistema)
         self.propriedades.tracos_de = self.tracos_do_painel
         self.propriedades.secao_das_anotacoes.anotacoes_de = self.anotacoes_do_painel
@@ -882,7 +884,12 @@ class AreaDeFiguras(QWidget):
                 self.figura_da_vista(vista)
             return
         id_ = novo_id()
-        m = edicao.soltar_vista(figura, vista_id, edicao.celula_em(figura, fx, fy), id_)
+        try:
+            m = (edicao.soltar_vista_na_prancheta(figura, vista_id, fx, fy, id_) if figura.livre
+                 else edicao.soltar_vista(figura, vista_id, edicao.celula_em(figura, fx, fy), id_))
+        except fig.FiguraInvalida as erro:
+            Toast.mostrar(self.window(), str(erro), "aviso")
+            return
         if m is not None and m.figura is not None and any(p.id == id_ for p in m.figura.paineis):
             self.painel_id = id_
         self._aplicar(m)
@@ -900,6 +907,43 @@ class AreaDeFiguras(QWidget):
             Toast.mostrar(self.window(), str(erro), "aviso")
             return
         self._aplicar(m)
+
+    def mover_na_prancheta(self, id_do_painel: str, dx: float, dy: float, modo: str) -> None:
+        """O painel arrastado na prancheta (o Shift+arrasto na composição livre): anda ou muda de tamanho."""
+        figura = self.figura
+        if figura is None or not figura.livre:
+            return
+        try:
+            m = edicao.mover_na_prancheta(figura, id_do_painel, dx, dy, modo)
+        except fig.FiguraInvalida as erro:
+            Toast.mostrar(self.window(), str(erro), "aviso")
+            return
+        self._aplicar(m)
+
+    def compor_livre(self, ligada: bool) -> None:
+        """Liga a prancheta (cada painel fica onde está na página desenhada) ou volta à grade."""
+        figura = self.figura
+        if figura is None or figura.livre == ligada:
+            return
+        self._aplicar(edicao.para_a_prancheta(figura, self.areas_dos_dados()) if ligada
+                      else edicao.para_a_grade(figura))
+
+    def areas_dos_dados(self) -> dict[str, tuple[float, float, float, float]]:
+        """A área dos dados de cada painel na página desenhada agora (a união dos eixos dele, sem os números e os
+        nomes), em fração da página, o y de cima para baixo."""
+        folha = self.pagina.folha
+        if folha.imagem is None or folha.imagem.width() <= 0:
+            return {}
+        largura, altura = float(folha.imagem.width()), float(folha.imagem.height())
+        uniao: dict[str, list[float]] = {}
+        for e in folha.elementos:
+            if e.tipo != "eixo" or not e.painel:
+                continue
+            x0, y0, x1, y1 = e.caixa
+            u = uniao.setdefault(e.painel, [x0, y0, x1, y1])
+            u[:] = [min(u[0], x0), min(u[1], y0), max(u[2], x1), max(u[3], y1)]
+        return {pid: (x0 / largura, y0 / altura, (x1 - x0) / largura, (y1 - y0) / altura)
+                for pid, (x0, y0, x1, y1) in uniao.items()}
 
     def _contar_pontos(self) -> int:
         figura = self.figura
@@ -1269,7 +1313,9 @@ class AreaDeFiguras(QWidget):
                 self._mudadas.discard(figura.id)
                 if figura.mantida is not None:
                     self.espera_da_mantida.start()
-        self.pagina.folha.vazias = edicao.celulas_vazias(figura) if figura is not None else []
+        livre = figura is not None and figura.livre
+        self.pagina.folha.prancheta = livre
+        self.pagina.folha.vazias = edicao.celulas_vazias(figura) if figura is not None and not livre else []
         self.pagina.mostrar(pixels, caixas, dpi, elementos)
         self.propriedades.definir_eixos(eixos)
         self.pagina.escolher(self.painel_id)

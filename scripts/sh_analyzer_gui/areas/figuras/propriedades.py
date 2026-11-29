@@ -60,6 +60,7 @@ class PropriedadesDaFigura(QTabWidget):
     estiloParaTodasPedido = Signal()           # o estilo desta figura em todas as do projeto
     salvarModeloPedido = Signal()              # a figura (a grade, o estilo, a página) como modelo de figura
     imagemPedida = Signal(str, bool)           # o painel, pôr (pergunta o arquivo) ou tirar a imagem
+    pranchetaPedida = Signal(bool)             # a composição livre ligada (cada painel onde está) ou a grade
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -171,8 +172,14 @@ class PropriedadesDaFigura(QTabWidget):
                                     "painel."))
         self.vao.valueChanged.connect(lambda v: self._tentar(lambda: self.figura.com(vao_mm=v or None),
                                                              self.tr("Mudar o vão entre os painéis"), juntar=True))
+        self.prancheta = QCheckBox(self.tr("Composição livre"))
+        self.prancheta.setObjectName("composicao_livre")
+        self.prancheta.setToolTip(self.tr("A prancheta: cada painel em qualquer lugar da página. Shift e arrastar o "
+                                          "painel o move; pelo canto de baixo à direita, muda o tamanho, com as guias "
+                                          "nas bordas dos outros (o Alt solta delas). Desligada, a grade volta"))
+        self.prancheta.toggled.connect(lambda v: None if self._enchendo else self.pranchetaPedida.emit(v))
         self._secao(self.tr("Grade"), [(self.tr("Linhas"), grade), (self.tr("Eixos juntos"), eixos),
-                                      (self.tr("Vão"), self.vao), ("", self.acrescentar)])
+                                      (self.tr("Vão"), self.vao), ("", self.prancheta), ("", self.acrescentar)])
         self.textos_livres = SecaoDosTextosLivres(self._tentar)
         self.coluna.addWidget(self.textos_livres)
 
@@ -308,6 +315,9 @@ class PropriedadesDaFigura(QTabWidget):
             self.eixo_x.setChecked(figura.eixos_x_compartilhados)
             self.eixo_y.setChecked(figura.eixos_y_compartilhados)
             self.vao.setValue(figura.vao_mm or 0.0)
+            self.prancheta.setChecked(figura.livre)
+            for campo in (self.vao, self.eixo_x, self.eixo_y):        # a prancheta não tem vão nem eixos juntos
+                campo.setEnabled(not figura.livre)
             self._mostrar_o_painel(figura)
         finally:
             self._enchendo = False

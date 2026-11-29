@@ -73,6 +73,7 @@ from matplotlib.ticker import FuncFormatter, MaxNLocator, NullFormatter, ScalarF
 from matplotlib.transforms import Bbox, ScaledTranslation
 from supraharmonicos.api import Cancelado
 
+from . import figura as fig
 from .anotacoes import Anotacao, texto_da_cota, texto_do_nivel
 from .consulta import Amostras, consultar
 from .espectros import Desenho, envoltoria_log
@@ -856,13 +857,15 @@ def _desenhar(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFi
         tamanho = (figura.largura_mm / 25.4, figura.altura_mm / 25.4)
         if pixels_inteiros:
             tamanho = tuple((round(polegadas * dpi) + 1e-6) / dpi for polegadas in tamanho)
-        mpl = FiguraDoMatplotlib(figsize=tamanho, dpi=dpi_do_leiaute, layout="constrained")
+        livre = figura.livre
+        mpl = FiguraDoMatplotlib(figsize=tamanho, dpi=dpi_do_leiaute, layout=None if livre else "constrained")
         canvas = FigureCanvasAgg(mpl)
-        vao_x, vao_y = ((0.02, 0.02) if figura.vao_mm is None
-                        else (figura.vao_mm / figura.largura_mm, figura.vao_mm / figura.altura_mm))
-        mpl.get_layout_engine().set(w_pad=2 / 72, h_pad=2 / 72, wspace=vao_x, hspace=vao_y)
-        grade = mpl.add_gridspec(figura.linhas, figura.colunas, height_ratios=figura.pesos_das_linhas or None,
-                                 width_ratios=figura.pesos_das_colunas or None)
+        if not livre:
+            vao_x, vao_y = ((0.02, 0.02) if figura.vao_mm is None
+                            else (figura.vao_mm / figura.largura_mm, figura.vao_mm / figura.altura_mm))
+            mpl.get_layout_engine().set(w_pad=2 / 72, h_pad=2 / 72, wspace=vao_x, hspace=vao_y)
+            grade = mpl.add_gridspec(figura.linhas, figura.colunas, height_ratios=figura.pesos_das_linhas or None,
+                                     width_ratios=figura.pesos_das_colunas or None)
         rotulos = figura.rotulos()
         primeiro_x: dict[tuple, object] = {}
         primeiro_y: dict[tuple, object] = {}
@@ -872,9 +875,13 @@ def _desenhar(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFi
         eixos_do_painel: dict[str, list] = {}
         for plano in planos:
             p = plano.painel
-            celula = grade[p.linha:p.linha + p.linhas, p.coluna:p.coluna + p.colunas]
-            kx = plano.chave_x if figura.eixos_x_compartilhados else None
-            ky = plano.chave_y if figura.eixos_y_compartilhados else None
+            if livre:                   # a prancheta: a área dos dados na caixa do painel, sem o leiaute da grade
+                x, y, w, h = fig.caixa_do_painel(figura, p)
+                celula = mpl.add_gridspec(1, 1, left=x, right=x + w, bottom=1.0 - y - h, top=1.0 - y)[0, 0]
+            else:
+                celula = grade[p.linha:p.linha + p.linhas, p.coluna:p.coluna + p.colunas]
+            kx = plano.chave_x if figura.eixos_x_compartilhados and not livre else None
+            ky = plano.chave_y if figura.eixos_y_compartilhados and not livre else None
             if plano.tipo == "tempo":
                 eixos = _eixos_das_faixas(mpl, celula, len(plano.faixas), primeiro_x.get(kx), primeiro_y.get(ky))
                 curvas += _desenhar_o_tempo(eixos, plano, figura, textos, suavizar)
@@ -941,7 +948,7 @@ def _desenhar(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFi
                            {p.painel.id: e for p in planos if (e := _eixos_do_plano(p, figura, textos)) is not None},
                            grupos=eixos_do_painel,
                            celulas={p.id: (p.linha, p.coluna, p.linhas, p.colunas) for p in figura.paineis},
-                           grade=(figura.linhas, figura.colunas))
+                           grade=(1, 1) if figura.livre else (figura.linhas, figura.colunas))
 
 
 def _deslocar_os_textos(mpl, eixos: list, painel: Painel) -> None:
@@ -1025,7 +1032,8 @@ def _legenda_unica(mpl, figura: Figura, grupos: list[list]) -> None:
     colunas = min(len(alcas), 4)
     linhas = -(-len(alcas) // colunas)
     altura = (linhas * 1.5 * figura.estilo.legenda_pt + 6.0) / 72.0 / mpl.get_figheight()
-    mpl.get_layout_engine().set(rect=(0.0, min(altura, 0.4), 1.0, 1.0 - min(altura, 0.4)))
+    if mpl.get_layout_engine() is not None:          # na prancheta, o lugar dela é o que os painéis deixam
+        mpl.get_layout_engine().set(rect=(0.0, min(altura, 0.4), 1.0, 1.0 - min(altura, 0.4)))
     legenda = grupos[0][0].legend(handles=alcas, labels=nomes, loc="lower center", bbox_to_anchor=(0.5, 0.0),
                                   bbox_transform=mpl.transFigure, ncols=colunas, borderaxespad=0.2)
     legenda.set_in_layout(False)

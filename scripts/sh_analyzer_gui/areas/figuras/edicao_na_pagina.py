@@ -374,3 +374,69 @@ def celulas_vazias(figura: Figura) -> list[tuple[float, float, float, float]]:
     ys, xs = bordas(figura.pesos_das_linhas, figura.linhas), bordas(figura.pesos_das_colunas, figura.colunas)
     return [(xs[j], ys[i], xs[j + 1], ys[i + 1]) for i in range(figura.linhas) for j in range(figura.colunas)
             if (i, j) not in ocupadas]
+
+
+# ------------------------------------------------------------------ a composição livre (a prancheta)
+
+TAMANHO_DO_PAINEL_NOVO = (0.4, 0.35)
+"""O painel posto na prancheta por uma vista solta: a fração da página que a área dos dados ocupa."""
+
+
+def para_a_prancheta(figura: Figura, caixas: dict[str, tuple[float, float, float, float]]) -> Mudanca:
+    """A figura na composição livre, cada painel onde está agora (``caixas``: a área dos dados de cada painel na
+    página desenhada, em fração, o y de cima para baixo; o que faltar vem da célula)."""
+    paineis = tuple(replace(p, caixa=tuple(round(v, 4) for v in caixas[p.id]) if p.id in caixas
+                            else fig.caixa_da_celula(figura, p)) for p in figura.paineis)
+    return Mudanca("Compor livre", figura=replace(figura, livre=True, paineis=paineis))
+
+
+def para_a_grade(figura: Figura) -> Mudanca:
+    """De volta à grade (as caixas ficam guardadas para a próxima vez)."""
+    return Mudanca("Compor na grade", figura=replace(figura, livre=False))
+
+
+def painel_na_prancheta(figura: Figura, fx: float, fy: float) -> Painel | None:
+    """O painel da prancheta cuja caixa contém o ponto ``(fx, fy)`` (fração da página, de cima para baixo); o de
+    cima (o último) primeiro."""
+    for p in reversed(figura.paineis):
+        x, y, largura, altura = fig.caixa_do_painel(figura, p)
+        if x <= fx <= x + largura and y <= fy <= y + altura:
+            return p
+    return None
+
+
+def mover_na_prancheta(figura: Figura, id_do_painel: str, dx: float, dy: float, modo: str) -> Mudanca | None:
+    """O painel da prancheta arrastado ``(dx, dy)`` (fração da página, o y para baixo): ``"levar"`` o move;
+    ``"esticar"`` muda a largura e a altura pelo canto de baixo à direita."""
+    painel = next((p for p in figura.paineis if p.id == id_do_painel), None)
+    if painel is None or (abs(dx) < 1e-6 and abs(dy) < 1e-6):
+        return None
+    x, y, largura, altura = fig.caixa_do_painel(figura, painel)
+    if modo == "esticar":
+        largura = min(max(largura + dx, fig.CAIXA_MINIMA), 1.5)
+        altura = min(max(altura + dy, fig.CAIXA_MINIMA), 1.5)
+        texto = "Mudar o tamanho do painel"
+    else:
+        x, y = min(max(x + dx, -0.5), 1.0), min(max(y + dy, -0.5), 1.0)
+        texto = "Mover o painel"
+    caixa = tuple(round(v, 4) for v in (x, y, largura, altura))
+    return _no_painel(figura, replace(painel, caixa=caixa), texto)
+
+
+def soltar_vista_na_prancheta(figura: Figura, vista: str, fx: float, fy: float, id_novo: str) -> Mudanca | None:
+    """A vista solta na prancheta: num painel, ela troca a vista dele; fora deles, um painel novo com a área dos
+    dados centrada no ponto (:data:`TAMANHO_DO_PAINEL_NOVO`)."""
+    alvo = painel_na_prancheta(figura, fx, fy)
+    if alvo is not None:
+        if alvo.vista == vista and alvo.congelado is None:
+            return None
+        novo = replace(alvo, vista=vista, congelado=None, limites_x=None, limites_y=None, tracos=(), inset=None,
+                       imagem="")
+        return _no_painel(figura, novo, "Trocar a vista do painel")
+    com_o_novo = fig.acrescentar_painel(figura, id_novo, vista)        # uma célula, para a volta à grade
+    largura, altura = TAMANHO_DO_PAINEL_NOVO
+    x = min(max(fx - largura / 2, 0.0), 1.0 - largura)
+    y = min(max(fy - altura / 2, 0.0), 1.0 - altura)
+    paineis = tuple(replace(p, caixa=(round(x, 4), round(y, 4), largura, altura)) if p.id == id_novo else p
+                    for p in com_o_novo.paineis)
+    return Mudanca("Pôr a vista na figura", figura=replace(com_o_novo, paineis=paineis, altura_mm=figura.altura_mm))

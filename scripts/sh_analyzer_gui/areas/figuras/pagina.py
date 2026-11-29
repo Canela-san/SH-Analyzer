@@ -15,6 +15,8 @@ revista (o modelo de página): a figura mais larga que ela aparece em laranja na
 **Arrastar** (5.2): uma vista (da árvore do projeto ou da lista das vistas) solta na página vira um painel na célula
 vazia, ou troca a vista do painel em que caiu (``vistaSolta``); um painel arrastado com o Shift troca de lugar com o
 outro em que cair, ou vai para a célula vazia, e pelo canto de baixo à direita ocupa mais células (``painelSolto``).
+Na composição livre (a prancheta), o mesmo gesto move o painel para qualquer lugar ou muda o tamanho dele pelo canto,
+com as guias nas bordas e no meio das áreas dos dados dos outros painéis e no meio da página (``painelArrastado``).
 O clique direito num elemento pede o menu dele (``menuPedido``).
 """
 
@@ -187,6 +189,7 @@ class _Folha(QWidget):
     paginaAmpliada = Signal(float)                    # os passos da roda com o Ctrl, fora de um eixo
     vistaSolta = Signal(str, float, float)            # a vista e onde caiu (a fração da página)
     painelSolto = Signal(str, float, float, str)      # o painel, onde caiu (a fração da página), "levar" ou "esticar"
+    painelArrastado = Signal(str, float, float, str)  # na prancheta: o painel, quanto andou (fração), o modo
 
     def __init__(self):
         super().__init__()
@@ -195,6 +198,9 @@ class _Folha(QWidget):
         self._vista_em: QPointF | None = None        # a vista arrastada sobre a página, ainda no ar
         self._painel: tuple[str, QPointF, str] | None = None    # o painel no Shift+arrasto: id, origem, modo
         self._painel_em: QPointF | None = None
+        self._painel_d = QPointF()                   # na prancheta: o deslocamento, já grudado nas guias
+        self._guias_do_painel: tuple[list[float], list[float]] = ([], [])
+        self.prancheta = False                       # a composição livre: o Shift+arrasto move e estica o painel
         self.vazias: list[tuple[float, float, float, float]] = []    # as células sem painel (fração da página)
         self.imagem: QImage | None = None
         self.caixas: dict[str, tuple[float, float, float, float]] = {}   # em pixels da imagem
@@ -324,6 +330,9 @@ class _Folha(QWidget):
         fundo.setAlpha(40)
         p.setBrush(fundo)
         alvo = self.painel_em(ponto.x(), ponto.y())
+        if self._painel is not None and self.prancheta:
+            self._pintar_na_prancheta(p, acento)
+            return
         if self._painel is not None:
             origem = self.caixa(self._painel[0])
             if origem is not None and self._painel[2] == "esticar":
@@ -335,6 +344,67 @@ class _Folha(QWidget):
             p.drawRect(self.caixa(alvo).adjusted(-2, -2, 2, 2))
         else:
             p.drawEllipse(ponto, 6, 6)
+
+    def _pintar_na_prancheta(self, p: QPainter, acento: QColor) -> None:
+        """O painel arrastado na prancheta: a área dos dados no lugar (ou no tamanho) novo, e as guias usadas."""
+        area = self.area_dos_dados(self._painel[0])
+        if area is None:
+            return
+        d = self._painel_d
+        r = QRectF(area.topLeft(), area.bottomRight() + d) if self._painel[2] == "esticar" else area.translated(d)
+        p.drawRect(r)
+        guias_x, guias_y = self._guias_do_painel
+        p.setPen(QPen(acento, 1.0, Qt.PenStyle.DotLine))
+        for x in guias_x:
+            p.drawLine(QPointF(x, 0), QPointF(x, self.height()))
+        for y in guias_y:
+            p.drawLine(QPointF(0, y), QPointF(self.width(), y))
+
+    def area_dos_dados(self, id_: str) -> QRectF | None:
+        """A área dos dados do painel (a união dos eixos dele, sem os números e os nomes), em pixels lógicos."""
+        retangulos = [self.retangulo(e) for e in self.elementos if e.tipo == "eixo" and e.painel == id_]
+        if not retangulos:
+            return self.caixa(id_)
+        r = retangulos[0]
+        for outro in retangulos[1:]:
+            r = r.united(outro)
+        return r
+
+    def _grudar_o_painel(self, id_: str, modo: str, d: QPointF) -> tuple[QPointF, tuple[list[float], list[float]]]:
+        """O deslocamento do painel na prancheta grudado nas guias (as bordas e o meio das áreas dos dados dos outros
+        painéis e o meio da página): ao mover, as bordas e o meio dele; ao esticar, a direita e a de baixo."""
+        area = self.area_dos_dados(id_)
+        if area is None:
+            return d, ([], [])
+        xs, ys = [self.width() / 2], [self.height() / 2]
+        for outro in {e.painel for e in self.elementos if e.tipo == "eixo" and e.painel and e.painel != id_}:
+            r = self.area_dos_dados(outro)
+            xs += [r.left(), r.center().x(), r.right()]
+            ys += [r.top(), r.center().y(), r.bottom()]
+        if modo == "esticar":
+            proprios_x, proprios_y = (area.right() + d.x(),), (area.bottom() + d.y(),)
+        else:
+            r = area.translated(d)
+            proprios_x, proprios_y = (r.left(), r.center().x(), r.right()), (r.top(), r.center().y(), r.bottom())
+
+        def perto(proprios, guias):
+            melhor = None
+            for v in proprios:
+                for g in guias:
+                    if abs(g - v) <= GRUDE and (melhor is None or abs(g - v) < abs(melhor[0])):
+                        melhor = (g - v, g)
+            return melhor
+
+        usadas_x, usadas_y = [], []
+        ajuste = perto(proprios_x, xs)
+        if ajuste is not None:
+            d = QPointF(d.x() + ajuste[0], d.y())
+            usadas_x.append(ajuste[1])
+        ajuste = perto(proprios_y, ys)
+        if ajuste is not None:
+            d = QPointF(d.x(), d.y() + ajuste[0])
+            usadas_y.append(ajuste[1])
+        return d, (usadas_x, usadas_y)
 
     def _contornar(self, p: QPainter, e: Elemento) -> None:
         r = self.retangulo(e)
@@ -429,7 +499,7 @@ class _Folha(QWidget):
             ponto = evento.position()
             id_ = self.painel_em(ponto.x(), ponto.y())
             if id_ is not None and evento.modifiers() & Qt.KeyboardModifier.ShiftModifier:
-                canto = self.caixa(id_).bottomRight()
+                canto = (self.area_dos_dados(id_) if self.prancheta else self.caixa(id_)).bottomRight()
                 modo = "esticar" if (ponto - canto).manhattanLength() <= 2 * CANTO_DO_PAINEL else "levar"
                 self._painel, self._painel_em = (id_, ponto, modo), None
                 self.clicado.emit(id_)
@@ -448,6 +518,13 @@ class _Folha(QWidget):
         if self._painel is not None and evento.buttons() & Qt.MouseButton.LeftButton:
             if self._painel_em is not None or (ponto - self._painel[1]).manhattanLength() >= ARRASTO_MINIMO:
                 self._painel_em = ponto
+                if self.prancheta:
+                    d = ponto - self._painel[1]
+                    if evento.modifiers() & Qt.KeyboardModifier.AltModifier:          # o Alt solta das guias
+                        self._painel_d, self._guias_do_painel = d, ([], [])
+                    else:
+                        self._painel_d, self._guias_do_painel = self._grudar_o_painel(self._painel[0],
+                                                                                      self._painel[2], d)
                 self.setCursor(Qt.CursorShape.SizeFDiagCursor if self._painel[2] == "esticar"
                                else Qt.CursorShape.ClosedHandCursor)
                 self.update()
@@ -510,8 +587,13 @@ class _Folha(QWidget):
             self._painel = self._painel_em = None
             self.setCursor(Qt.CursorShape.PointingHandCursor)
             self.update()
+            d, self._painel_d, self._guias_do_painel = self._painel_d, QPointF(), ([], [])
             if solto is not None and evento.button() == Qt.MouseButton.LeftButton:
-                self.painelSolto.emit(id_, *self._fracao(solto), modo)
+                if self.prancheta:
+                    self.painelArrastado.emit(id_, d.x() / max(self.width(), 1), d.y() / max(self.height(), 1),
+                                              modo)
+                else:
+                    self.painelSolto.emit(id_, *self._fracao(solto), modo)
             return
         a, self._arrasto = self._arrasto, None
         if a is not None and evento.button() == Qt.MouseButton.LeftButton:
@@ -764,6 +846,7 @@ class PaginaDaFigura(QWidget):
     menuPedido = Signal(object, str, QPoint)
     vistaSolta = Signal(str, float, float)
     painelSolto = Signal(str, float, float, str)
+    painelArrastado = Signal(str, float, float, str)
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -785,6 +868,7 @@ class PaginaDaFigura(QWidget):
         self.folha.menuPedido.connect(self.menuPedido)
         self.folha.vistaSolta.connect(self.vistaSolta)
         self.folha.painelSolto.connect(self.painelSolto)
+        self.folha.painelArrastado.connect(self.painelArrastado)
         self.folha.paginaAmpliada.connect(self.ampliar)
         self.rolagem = QScrollArea()
         self.rolagem.setObjectName("rolagem_da_pagina")
