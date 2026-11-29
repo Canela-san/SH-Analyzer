@@ -40,6 +40,7 @@ from PySide6.QtGui import (
     QPageSize,
     QPdfWriter,
     QSyntaxHighlighter,
+    QTextBlock,
     QTextCharFormat,
     QTextCursor,
     QTextDocument,
@@ -64,7 +65,7 @@ from PySide6.QtWidgets import (
 
 from ..componentes import matematica
 from ..componentes.fluxo import LayoutDeFluxo
-from ..dados import notas
+from ..dados import notas, tabela_markdown
 from ..dados.notas import ESQUEMA, Referencia, ReferenciaInvalida
 from ..servicos.notas import central
 from ..tema.aplicar import aparencia
@@ -325,7 +326,8 @@ class EditorDeMarkdown(QPlainTextEdit):
         elif nome == "regua":
             self.inserir_linhas("---")
         elif nome == "tabela":
-            self.inserir_linhas(self.tr("| Coluna | Coluna |\n| --- | --- |\n|  |  |"))
+            self.inserir_linhas("\n".join(tabela_markdown.alinhar(
+                [self.tr("| Coluna | Coluna |"), "| --- | --- |", "|  |  |"])))   # o Tab anda nas células
         elif nome == "bloco":
             self.inserir_linhas("```\n\n```", recuar=4)
         elif nome == "hora":
@@ -371,13 +373,104 @@ class EditorDeMarkdown(QPlainTextEdit):
                 self.marcar(nome)
                 return
         if evento.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and not evento.modifiers():
-            if self._continuar_a_lista():
+            if self._enter_na_tabela() or self._continuar_a_lista():
                 return
+        if evento.key() in (Qt.Key.Key_Tab, Qt.Key.Key_Backtab) and self._tab_na_tabela(
+                evento.key() == Qt.Key.Key_Backtab or bool(evento.modifiers() & Qt.KeyboardModifier.ShiftModifier)):
+            return
         if evento.key() in (Qt.Key.Key_Tab, Qt.Key.Key_Backtab) and self._recuar(evento.key() == Qt.Key.Key_Backtab
                                                                                  or bool(evento.modifiers() &
                                                                                          Qt.KeyboardModifier.ShiftModifier)):
             return
         super().keyPressEvent(evento)
+
+    # -- as tabelas (dados/tabela_markdown.py)
+
+    def _tabela_em_volta(self) -> tuple[QTextBlock, list[str], int] | None:
+        """O primeiro bloco da tabela do cursor, as linhas dela e a linha do cursor; ``None`` fora de uma tabela ou
+        com uma seleção de mais de uma linha."""
+        cursor = self.textCursor()
+        documento = self.document()
+        if documento.findBlock(cursor.selectionStart()) != documento.findBlock(cursor.selectionEnd()):
+            return None
+        bloco = cursor.block()
+        if not tabela_markdown.e_linha_de_tabela(bloco.text()):
+            return None
+        primeiro = bloco
+        while primeiro.previous().isValid() and tabela_markdown.e_linha_de_tabela(primeiro.previous().text()):
+            primeiro = primeiro.previous()
+        linhas, b = [], primeiro
+        while b.isValid() and tabela_markdown.e_linha_de_tabela(b.text()):
+            linhas.append(b.text())
+            b = b.next()
+        return primeiro, linhas, bloco.blockNumber() - primeiro.blockNumber()
+
+    def _trocar_a_tabela(self, primeiro: QTextBlock, antigas: list[str], novas: list[str], linha: int,
+                         celula: int | None) -> None:
+        """Troca as linhas da tabela por ``novas`` (um passo do desfazer) e põe o cursor no texto da ``celula`` da
+        ``linha`` (selecionado; ``None``: no começo da linha)."""
+        inicio, numero = primeiro.position(), primeiro.blockNumber()      # o bloco não vale depois da troca
+        cursor = self.textCursor()
+        cursor.beginEditBlock()
+        cursor.setPosition(inicio)
+        cursor.setPosition(inicio + len("\n".join(antigas)), QTextCursor.MoveMode.KeepAnchor)
+        cursor.insertText("\n".join(novas))
+        cursor.endEditBlock()
+        bloco = self.document().findBlockByNumber(numero + linha)
+        if celula is None:
+            cursor.setPosition(bloco.position())
+        else:
+            a, b = tabela_markdown.conteudo_da_celula(bloco.text(), celula)
+            cursor.setPosition(bloco.position() + a)
+            cursor.setPosition(bloco.position() + b, QTextCursor.MoveMode.KeepAnchor)
+        self.setTextCursor(cursor)
+        self.ensureCursorVisible()
+
+    def _tab_na_tabela(self, para_tras: bool) -> bool:
+        """Tab numa tabela: alinha as colunas e vai à próxima célula (da última, uma linha nova); Shift+Tab, à
+        anterior. O texto da célula fica selecionado: escrever o troca."""
+        em_volta = self._tabela_em_volta()
+        if em_volta is None:
+            return False
+        primeiro, linhas, r = em_volta
+        cursor = self.textCursor()
+        c = tabela_markdown.celula_na_posicao(linhas[r], cursor.selectionStart() - cursor.block().position())
+        alinhadas = tabela_markdown.alinhar(linhas)
+        n = len(tabela_markdown.celulas(alinhadas[0]))
+        separacao = [tabela_markdown.e_separacao(linha) for linha in alinhadas]
+        ordem = [(i, j) for i, sep in enumerate(separacao) if not sep for j in range(n)]
+        if separacao[r]:
+            depois = [k for k, (i, _j) in enumerate(ordem) if i > r]
+            antes = [k for k, (i, _j) in enumerate(ordem) if i < r]
+            alvo = (antes[-1] if antes else 0) if para_tras else (depois[0] if depois else len(ordem))
+        else:
+            k = ordem.index((r, min(c, n - 1)))
+            alvo = max(0, k - 1) if para_tras else k + 1
+        if alvo >= len(ordem):                       # depois da última célula: uma linha nova
+            alinhadas = tabela_markdown.alinhar(linhas + [tabela_markdown.linha_vazia(linhas, n)])
+            self._trocar_a_tabela(primeiro, linhas, alinhadas, len(alinhadas) - 1, 0)
+            return True
+        self._trocar_a_tabela(primeiro, linhas, alinhadas, *ordem[alvo])
+        return True
+
+    def _enter_na_tabela(self) -> bool:
+        """Enter numa tabela: uma linha nova embaixo (depois da separação, no cabeçalho), com as colunas alinhadas;
+        na última linha vazia, acaba a tabela (como o item vazio acaba a lista)."""
+        em_volta = self._tabela_em_volta()
+        if em_volta is None:
+            return False
+        primeiro, linhas, r = em_volta
+        vazia = not tabela_markdown.e_separacao(linhas[r]) and not any(tabela_markdown.celulas(linhas[r]))
+        if vazia and r == len(linhas) - 1 and r > 0:
+            novas = tabela_markdown.alinhar(linhas[:-1]) + [""]
+            self._trocar_a_tabela(primeiro, linhas, novas, len(novas) - 1, None)
+            return True
+        n = max(len(tabela_markdown.celulas(linha)) for linha in linhas)
+        depois = r + 1 if r + 1 < len(linhas) and tabela_markdown.e_separacao(linhas[r + 1]) else r
+        novas = tabela_markdown.alinhar(linhas[:depois + 1] + [tabela_markdown.linha_vazia(linhas, n)]
+                                        + linhas[depois + 1:])
+        self._trocar_a_tabela(primeiro, linhas, novas, depois + 1, 0)
+        return True
 
     def _continuar_a_lista(self) -> bool:
         """O Enter numa lista põe o próximo item (o número seguinte, a tarefa por fazer); num item vazio, acaba a
