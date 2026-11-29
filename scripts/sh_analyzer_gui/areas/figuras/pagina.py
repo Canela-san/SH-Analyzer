@@ -11,27 +11,40 @@ do monitor): ela aparece pixel a pixel, sem reamostrar.
 
 from __future__ import annotations
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QGuiApplication, QImage, QPainter, QPen
+from collections.abc import Callable
+
+from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QGuiApplication, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
+    QFrame,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QScrollArea,
     QToolButton,
     QVBoxLayout,
     QWidget,
 )
+from shiboken6 import isValid
 
 from ...componentes.painel import EstadoVazio
 from ...configuracao import gravar, ler_texto
+from ...dados.mapa_da_pagina import LINHAS, MOVEIS, TIPOS, Elemento
 from ...dados.visao_de_cores import VISOES, simular
 from ...tema.aplicar import aparencia
 from ...tema.icones import IconeDoTema
 
 MARGEM = 32                      # px em volta da página
 DPI_SEM_TELA = 96.0              # sem o tamanho físico da tela (offscreen, um monitor que não diz)
+FOLGA_DAS_LINHAS = 4.0           # px para cada lado das divisões da grade e da borda de baixo
+TAMANHO_DA_ALCA = 6
+ARRASTO_MINIMO = 4               # px até o clique virar arrasto
+GRUDE = 5.0                      # px: a distância em que o arrastado gruda numa guia
+ZOOM_POR_PASSO = 0.8             # um passo da roda (com o Ctrl) num eixo: 80 % dos limites
+ESPERA_DO_PENDENTE_MS = 2000     # o arrasto solto fica na tela até a página nova (ou até isto)
+SETAS = {Qt.Key.Key_Left: (-1, 0), Qt.Key.Key_Right: (1, 0), Qt.Key.Key_Up: (0, -1), Qt.Key.Key_Down: (0, 1)}
 
 
 def pixels_por_polegada() -> float:
@@ -52,10 +65,109 @@ def caber_salvo() -> bool:
     return ler_texto(CHAVE_DO_CABER, "sim") != "nao"
 
 
+class _Arrasto:
+    """Um arrasto em andamento: o elemento, de onde a mão saiu, o modo ("mover" ou "tamanho", o canto do inset) e
+    quanto andou (pixels lógicos), com as guias em que grudou."""
+
+    def __init__(self, elemento: Elemento, origem: QPointF, modo: str):
+        self.elemento, self.origem, self.modo = elemento, origem, modo
+        self.andou = False
+        self.delta = QPointF()
+        self.guias: tuple[list[float], list[float]] = ([], [])
+
+
+class _EditorNoLugar(QFrame):
+    """O texto editado em cima dele mesmo na página (o duplo clique): Enter grava, Esc desiste, sair grava. Com a
+    matemática entre ``$``, a prévia embaixo, desenhada como na figura (ou por que não se desenha)."""
+
+    terminou = Signal(object, str)          # o elemento e o texto (só quando grava)
+
+    def __init__(self, folha: QWidget, elemento: Elemento, texto: str, caixa: QRectF):
+        super().__init__(folha)
+        self.setObjectName("editor_no_lugar")
+        self.elemento, self._fechado = elemento, False
+        coluna = QVBoxLayout(self)
+        coluna.setContentsMargins(0, 0, 0, 0)
+        coluna.setSpacing(2)
+        self.campo = QLineEdit(texto)
+        self.campo.setObjectName("texto_no_lugar")
+        self.campo.setToolTip(self.tr("Enter grava; Esc desiste. A matemática entre $ aparece embaixo."))
+        self.previa = QLabel()
+        self.previa.setObjectName("previa_no_lugar")
+        coluna.addWidget(self.campo)
+        coluna.addWidget(self.previa)
+        self.campo.textChanged.connect(self._mostrar_a_previa)
+        self.campo.returnPressed.connect(self.gravar)
+        self.campo.installEventFilter(self)
+        largura = max(caixa.width() + 40, 160)
+        self.setFixedWidth(round(min(largura, max(folha.width() - 4, 160))))
+        x = min(max(caixa.left() - 20, 0), max(folha.width() - self.width(), 0))
+        self.move(round(x), round(max(caixa.top() - 3, 0)))
+        self._mostrar_a_previa(texto)
+        self.show()
+        self.campo.selectAll()
+        self.campo.setFocus(Qt.FocusReason.OtherFocusReason)
+
+    def _mostrar_a_previa(self, texto: str) -> None:
+        from ...componentes.matematica import imagem_do_texto
+        from ...dados.desenho_da_figura import erro_no_texto
+
+        if "$" not in texto:
+            self.previa.hide()
+        else:
+            erro = erro_no_texto(texto)
+            imagem = None if erro else imagem_do_texto(texto, 14.0, aparencia().tema.texto,
+                                                       self.devicePixelRatioF() or 1.0)
+            if imagem is not None:
+                self.previa.setPixmap(QPixmap.fromImage(imagem))
+            else:
+                self.previa.setText(self.tr("Não se desenha: {}").format(erro or "?"))
+            self.previa.show()
+        self.adjustSize()
+
+    def gravar(self) -> None:
+        if not self._fechado:
+            self._fechado = True
+            self.terminou.emit(self.elemento, self.campo.text())
+            self.deleteLater()
+
+    def desistir(self) -> None:
+        if not self._fechado:
+            self._fechado = True
+            self.parentWidget().setFocus(Qt.FocusReason.OtherFocusReason)
+            self.deleteLater()
+
+    def eventFilter(self, objeto, evento) -> bool:
+        if objeto is self.campo:
+            if evento.type() == QEvent.Type.KeyPress and evento.key() == Qt.Key.Key_Escape:
+                self.desistir()
+                return True
+            if evento.type() == QEvent.Type.FocusOut:
+                self.gravar()
+        return super().eventFilter(objeto, evento)
+
+
 class _Folha(QWidget):
-    """A página desenhada, com a moldura do painel escolhido. Clicar num painel emite ``clicado(id)``."""
+    """A página desenhada, com a moldura do painel escolhido, e a edição pelo mouse (docs/gui-melhorias.md, 5.2):
+
+    * **passar** por um elemento do mapa (``dados/mapa_da_pagina.py``) o contorna; **clicar** o escolhe (as alças nos
+      cantos) e emite ``clicado(painel)`` e ``elementoEscolhido(elemento)``;
+    * **arrastar** a legenda, o rótulo, os nomes dos eixos, uma anotação ou o inset os leva (o inset muda de tamanho
+      pelo canto de baixo à direita), com as guias nas bordas e no meio dos eixos e da página (o Alt solta delas);
+      arrastar os dados anda com os limites; as divisões da grade e a borda de baixo da página mudam as alturas e as
+      larguras. Enquanto a mão anda, só a tela mostra o arrasto; soltar emite ``elementoArrastado`` (um passo de
+      desfazer). Ctrl e a roda num eixo o ampliam;
+    * **o teclado:** as setas movem o escolhido 0,5 pt (com o Shift, 5 pt); Tab e Shift+Tab passam de um elemento a
+      outro; Enter ou F2 editam o texto; Esc solta o escolhido;
+    * **o duplo clique** num texto (o rótulo, um nome de eixo, uma anotação, uma entrada da legenda) o edita ali
+      mesmo (``textoEditado``).
+    """
 
     clicado = Signal(str)
+    elementoEscolhido = Signal(object)                # Elemento | None
+    elementoArrastado = Signal(object, float, float, str)    # o elemento, dx e dy em pixels da imagem, o modo
+    zoomPedido = Signal(object, float, float, float)  # o eixo, o ponto em pixels da imagem, o fator
+    textoEditado = Signal(object, str)
 
     def __init__(self):
         super().__init__()
@@ -63,13 +175,32 @@ class _Folha(QWidget):
         self.imagem: QImage | None = None
         self.caixas: dict[str, tuple[float, float, float, float]] = {}   # em pixels da imagem
         self.escolhido: str | None = None
+        self.elementos: list[Elemento] = []
+        self.elemento: Elemento | None = None        # o escolhido
+        self.sobre: Elemento | None = None           # o que está embaixo do mouse
+        self.dpi = 96.0
+        self.texto_para_editar: Callable[[Elemento], str] = lambda e: e.texto
+        self._arrasto: _Arrasto | None = None
+        self._pendente: _Arrasto | None = None       # o arrasto solto, até a página nova chegar
+        self.editor: _EditorNoLugar | None = None
+        self.setMouseTracking(True)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
 
-    def mostrar(self, imagem: QImage, caixas: dict) -> None:
-        self.imagem, self.caixas = imagem, dict(caixas)
+    def mostrar(self, imagem: QImage, caixas: dict, elementos=(), dpi: float = 96.0) -> None:
+        self.imagem, self.caixas, self.dpi = imagem, dict(caixas), dpi
+        self.elementos = list(elementos)
+        self._pendente = None
+        self.elemento = self._de_novo(self.elemento)
+        self.sobre = self._de_novo(self.sobre)
         razao = imagem.devicePixelRatio() or 1.0
         self.setFixedSize(QSize(round(imagem.width() / razao), round(imagem.height() / razao)))
         self.update()
+
+    def _de_novo(self, elemento: Elemento | None) -> Elemento | None:
+        if elemento is None:
+            return None
+        return next((e for e in self.elementos if e.identidade == elemento.identidade), None)
 
     def _fator(self) -> float:
         """De pixel da imagem para pixel lógico do widget."""
@@ -83,27 +214,309 @@ class _Folha(QWidget):
         f = self._fator()
         return QRectF(QPointF(c[0] * f, c[1] * f), QPointF(c[2] * f, c[3] * f))
 
+    def retangulo(self, elemento: Elemento) -> QRectF:
+        """A caixa do elemento no widget (pixels lógicos)."""
+        f = self._fator()
+        x0, y0, x1, y1 = elemento.caixa
+        return QRectF(QPointF(x0 * f, y0 * f), QPointF(x1 * f, y1 * f))
+
     def painel_em(self, x: float, y: float) -> str | None:
         return next((id_ for id_ in self.caixas if self.caixa(id_).contains(QPointF(x, y))), None)
+
+    def elemento_em(self, x: float, y: float, tipos=None) -> Elemento | None:
+        ponto = QPointF(x, y)
+        for e in self.elementos:
+            if tipos is not None and e.tipo not in tipos:
+                continue
+            r = self.retangulo(e)
+            if e.tipo in LINHAS:
+                r = r.adjusted(-FOLGA_DAS_LINHAS, -FOLGA_DAS_LINHAS, FOLGA_DAS_LINHAS, FOLGA_DAS_LINHAS)
+            elif r.width() < 1 or r.height() < 1:
+                continue
+            if r.contains(ponto):
+                return e
+        return None
+
+    def _no_canto_do_inset(self, e: Elemento, ponto: QPointF) -> bool:
+        r = self.retangulo(e)
+        return e.tipo == "inset" and (ponto - r.bottomRight()).manhattanLength() <= 2 * TAMANHO_DA_ALCA
+
+    # ------------------------------------------------------------------ desenhar
 
     def paintEvent(self, _evento) -> None:
         if self.imagem is None:
             return
         p = QPainter(self)
         p.drawImage(QRectF(0, 0, self.width(), self.height()), self.imagem)
+        acento = QColor(aparencia().tema.acento)
         caixa = self.caixa(self.escolhido) if self.escolhido else None
         if caixa is not None:
-            caneta = QPen(QColor(aparencia().tema.acento), 1.5)
-            p.setPen(caneta)
+            p.setPen(QPen(acento, 1.5))
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawRect(caixa.adjusted(-3, -3, 3, 3))
+        arrasto = self._arrasto if self._arrasto is not None and self._arrasto.andou else self._pendente
+        if arrasto is not None:
+            self._pintar_o_arrasto(p, arrasto, acento)
+        else:
+            if self.sobre is not None and self.sobre != self.elemento and self.sobre.tipo != "eixo":
+                p.setPen(QPen(acento, 1.0, Qt.PenStyle.DashLine))
+                p.setBrush(Qt.BrushStyle.NoBrush)
+                self._contornar(p, self.sobre)
+            if self.elemento is not None and self.elemento.tipo != "eixo":
+                p.setPen(QPen(acento, 1.5))
+                self._contornar(p, self.elemento)
+                if self.elemento.tipo not in LINHAS:
+                    p.setBrush(QColor("#ffffff"))
+                    r = self.retangulo(self.elemento).adjusted(-2, -2, 2, 2)
+                    for canto in (r.topLeft(), r.topRight(), r.bottomLeft(), r.bottomRight()):
+                        p.drawRect(QRectF(canto - QPointF(TAMANHO_DA_ALCA / 2, TAMANHO_DA_ALCA / 2),
+                                          QSize(TAMANHO_DA_ALCA, TAMANHO_DA_ALCA)))
         p.end()
 
+    def _contornar(self, p: QPainter, e: Elemento) -> None:
+        r = self.retangulo(e)
+        if e.tipo in LINHAS:
+            p.drawLine(QPointF(r.left(), min(r.top(), self.height() - 1.0)),
+                       QPointF(r.right(), min(r.bottom(), self.height() - 1.0)))
+        else:
+            p.drawRect(r.adjusted(-2, -2, 2, 2))
+
+    def _pintar_o_arrasto(self, p: QPainter, a: _Arrasto, acento: QColor) -> None:
+        e, d = a.elemento, a.delta
+        r = self.retangulo(e)
+        f = self._fator()
+        origem = QRectF(r.left() / f, r.top() / f, r.width() / f, r.height() / f)
+        tracejado = QPen(acento, 1.0, Qt.PenStyle.DashLine)
+        if e.tipo == "eixo":
+            p.save()
+            p.setClipRect(r)
+            p.fillRect(r, QColor("#ffffff"))
+            p.drawImage(r.translated(d), self.imagem, origem)
+            p.restore()
+        elif e.tipo in LINHAS:
+            p.setPen(QPen(acento, 1.5))
+            linha = r.translated(d)
+            y = min(linha.top(), self.height() - 1.0)
+            p.drawLine(QPointF(linha.left(), y), QPointF(linha.right(), min(linha.bottom(), self.height() - 1.0)))
+            if e.tipo == "fundo":
+                altura_mm = (r.top() + d.y()) / f / self.dpi * 25.4
+                p.drawText(QPointF(8, y - 6), self.tr("altura: {} mm").format(f"{altura_mm:.0f}"))
+        elif a.modo == "tamanho":
+            p.setPen(tracejado)
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRect(QRectF(r.topLeft(), r.bottomRight() + d))
+        else:
+            p.setOpacity(0.75)                   # o lugar de antes, apagado
+            p.fillRect(r, QColor("#ffffff"))
+            p.setOpacity(1.0)
+            p.drawImage(r.translated(d), self.imagem, origem)
+            p.setPen(tracejado)
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRect(r.translated(d).adjusted(-2, -2, 2, 2))
+        guias_x, guias_y = a.guias
+        if guias_x or guias_y:
+            p.setPen(QPen(acento, 1.0, Qt.PenStyle.DotLine))
+            for x in guias_x:
+                p.drawLine(QPointF(x, 0), QPointF(x, self.height()))
+            for y in guias_y:
+                p.drawLine(QPointF(0, y), QPointF(self.width(), y))
+
+    # ------------------------------------------------------------------ as guias
+
+    def guias(self, movido: Elemento) -> tuple[list[float], list[float]]:
+        """Onde o elemento gruda: as bordas e o meio dos eixos e o meio da página (pixels lógicos)."""
+        xs, ys = [self.width() / 2], [self.height() / 2]
+        for e in self.elementos:
+            if e.tipo == "eixo" or (e.tipo == "inset" and e is not movido):
+                r = self.retangulo(e)
+                xs += [r.left(), r.center().x(), r.right()]
+                ys += [r.top(), r.center().y(), r.bottom()]
+        return xs, ys
+
+    def grudar(self, movido: Elemento, d: QPointF) -> tuple[QPointF, tuple[list[float], list[float]]]:
+        """O deslocamento ``d`` ajustado para uma borda ou o meio do elemento cair numa guia (a menos de
+        :data:`GRUDE` px), e as guias usadas."""
+        r = self.retangulo(movido).translated(d)
+        xs, ys = self.guias(movido)
+
+        def perto(proprios, guias):
+            melhor = None
+            for v in proprios:
+                for g in guias:
+                    if abs(g - v) <= GRUDE and (melhor is None or abs(g - v) < abs(melhor[0])):
+                        melhor = (g - v, g)
+            return melhor
+
+        usadas_x, usadas_y = [], []
+        ajuste_x = perto((r.left(), r.center().x(), r.right()), xs)
+        if ajuste_x is not None:
+            d = QPointF(d.x() + ajuste_x[0], d.y())
+            usadas_x.append(ajuste_x[1])
+        ajuste_y = perto((r.top(), r.center().y(), r.bottom()), ys)
+        if ajuste_y is not None:
+            d = QPointF(d.x(), d.y() + ajuste_y[0])
+            usadas_y.append(ajuste_y[1])
+        return d, (usadas_x, usadas_y)
+
+    # ------------------------------------------------------------------ o mouse
+
     def mousePressEvent(self, evento) -> None:
-        id_ = self.painel_em(evento.position().x(), evento.position().y())
-        if id_ is not None and evento.button() == Qt.MouseButton.LeftButton:
-            self.clicado.emit(id_)
+        if evento.button() == Qt.MouseButton.LeftButton:
+            self.setFocus(Qt.FocusReason.MouseFocusReason)
+            ponto = evento.position()
+            e = self.elemento_em(ponto.x(), ponto.y())
+            if e is not None:
+                self._arrasto = _Arrasto(e, ponto, "tamanho" if self._no_canto_do_inset(e, ponto) else "mover")
+            else:
+                id_ = self.painel_em(ponto.x(), ponto.y())
+                if id_ is not None:
+                    self.clicado.emit(id_)
         super().mousePressEvent(evento)
+
+    def mouseMoveEvent(self, evento) -> None:
+        ponto = evento.position()
+        a = self._arrasto
+        if a is not None and evento.buttons() & Qt.MouseButton.LeftButton:
+            d = ponto - a.origem
+            if not a.andou and d.manhattanLength() < ARRASTO_MINIMO:
+                return
+            e = a.elemento
+            if e.tipo == "eixo" and e.eixo is not None:
+                if not (e.eixo.arrasta_x or e.eixo.arrasta_y):
+                    return
+                d = QPointF(d.x() if e.eixo.arrasta_x else 0.0, d.y() if e.eixo.arrasta_y else 0.0)
+            elif e.tipo in ("divisao_linha", "fundo"):
+                d = QPointF(0.0, d.y())
+            elif e.tipo == "divisao_coluna":
+                d = QPointF(d.x(), 0.0)
+            a.guias = ([], [])
+            if (e.tipo in MOVEIS and a.modo == "mover"
+                    and not evento.modifiers() & Qt.KeyboardModifier.AltModifier):
+                d, a.guias = self.grudar(e, d)
+            a.andou, a.delta = True, d
+            self.update()
+            return
+        sobre = self.elemento_em(ponto.x(), ponto.y())
+        if sobre != self.sobre:
+            self.sobre = sobre
+            self.setCursor(self._cursor(sobre, ponto))
+            self.update()
+        elif sobre is not None and sobre.tipo == "inset":
+            self.setCursor(self._cursor(sobre, ponto))
+        super().mouseMoveEvent(evento)
+
+    def _cursor(self, e: Elemento | None, ponto: QPointF) -> Qt.CursorShape:
+        if e is None:
+            return Qt.CursorShape.PointingHandCursor
+        if e.tipo in ("divisao_linha", "fundo"):
+            return Qt.CursorShape.SizeVerCursor
+        if e.tipo == "divisao_coluna":
+            return Qt.CursorShape.SizeHorCursor
+        if self._no_canto_do_inset(e, ponto):
+            return Qt.CursorShape.SizeFDiagCursor
+        if e.tipo == "eixo":
+            arrasta = e.eixo is not None and (e.eixo.arrasta_x or e.eixo.arrasta_y)
+            return Qt.CursorShape.OpenHandCursor if arrasta else Qt.CursorShape.PointingHandCursor
+        if e.tipo == "entrada":
+            return Qt.CursorShape.IBeamCursor
+        return Qt.CursorShape.SizeAllCursor
+
+    def leaveEvent(self, evento) -> None:
+        if self.sobre is not None:
+            self.sobre = None
+            self.update()
+        super().leaveEvent(evento)
+
+    def mouseReleaseEvent(self, evento) -> None:
+        a, self._arrasto = self._arrasto, None
+        if a is not None and evento.button() == Qt.MouseButton.LeftButton:
+            if not a.andou:
+                self.escolher_elemento(a.elemento)
+            else:
+                f = self._fator()
+                self.elemento = a.elemento if a.elemento.tipo not in LINHAS else None
+                self._pendente = a
+                QTimer.singleShot(ESPERA_DO_PENDENTE_MS, self._soltar_o_pendente)
+                self.elementoArrastado.emit(a.elemento, a.delta.x() / f, a.delta.y() / f, a.modo)
+            self.update()
+        super().mouseReleaseEvent(evento)
+
+    def _soltar_o_pendente(self) -> None:
+        if self._pendente is not None:
+            self._pendente = None
+            self.update()
+
+    def mouseDoubleClickEvent(self, evento) -> None:
+        ponto = evento.position()
+        e = self.elemento_em(ponto.x(), ponto.y())
+        if e is not None and e.editavel:
+            self._arrasto = None
+            self.elemento = e
+            self.editar(e)
+            return
+        super().mouseDoubleClickEvent(evento)
+
+    def wheelEvent(self, evento) -> None:
+        if evento.modifiers() & Qt.KeyboardModifier.ControlModifier:
+            ponto = evento.position()
+            e = self.elemento_em(ponto.x(), ponto.y(), tipos=("eixo",))
+            passos = evento.angleDelta().y() / 120.0
+            if e is not None and e.eixo is not None and (e.eixo.arrasta_x or e.eixo.arrasta_y) and passos:
+                f = self._fator()
+                self.zoomPedido.emit(e, ponto.x() / f, ponto.y() / f, ZOOM_POR_PASSO ** passos)
+                evento.accept()
+                return
+        super().wheelEvent(evento)
+
+    # ------------------------------------------------------------------ escolher, o teclado e editar
+
+    def escolher_elemento(self, e: Elemento | None) -> None:
+        self.elemento = e
+        if e is not None and e.painel:
+            self.clicado.emit(e.painel)
+        self.elementoEscolhido.emit(e)
+        self.update()
+
+    def _percorriveis(self) -> list[Elemento]:
+        return sorted((e for e in self.elementos if e.tipo not in LINHAS),
+                      key=lambda e: (e.caixa[1] // 40, e.caixa[0], TIPOS.index(e.tipo)))
+
+    def focusNextPrevChild(self, proximo: bool) -> bool:
+        if self.editor is not None and isValid(self.editor):
+            return super().focusNextPrevChild(proximo)
+        lista = self._percorriveis()
+        if not lista:
+            return super().focusNextPrevChild(proximo)
+        atual = lista.index(self.elemento) if self.elemento in lista else (-1 if proximo else len(lista))
+        k = atual + (1 if proximo else -1)
+        if not 0 <= k < len(lista):
+            self.escolher_elemento(None)
+            return super().focusNextPrevChild(proximo)
+        self.escolher_elemento(lista[k])
+        return True
+
+    def keyPressEvent(self, evento) -> None:
+        e, tecla = self.elemento, evento.key()
+        if tecla == Qt.Key.Key_Escape and e is not None:
+            self.escolher_elemento(None)
+            return
+        if e is not None and e.tipo in MOVEIS and tecla in SETAS:
+            passo = (5.0 if evento.modifiers() & Qt.KeyboardModifier.ShiftModifier else 0.5) * self.dpi / 72.0
+            dx, dy = SETAS[tecla]
+            self.elementoArrastado.emit(e, dx * passo, dy * passo, "mover")
+            return
+        if e is not None and e.editavel and tecla in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_F2):
+            self.editar(e)
+            return
+        super().keyPressEvent(evento)
+
+    def editar(self, e: Elemento) -> None:
+        """O texto do elemento num campo em cima dele (Enter grava, Esc desiste)."""
+        if self.editor is not None and isValid(self.editor):
+            self.editor.gravar()
+        self.editor = _EditorNoLugar(self, e, self.texto_para_editar(e), self.retangulo(e))
+        self.editor.terminou.connect(self.textoEditado)
+        self.update()
 
 
 class AlcaDoArrasto(QToolButton):
@@ -144,6 +557,10 @@ class PaginaDaFigura(QWidget):
 
     painelClicado = Signal(str)
     zoomMudou = Signal()
+    elementoEscolhido = Signal(object)
+    elementoArrastado = Signal(object, float, float, str)
+    zoomPedido = Signal(object, float, float, float)
+    textoEditado = Signal(object, str)
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -155,6 +572,10 @@ class PaginaDaFigura(QWidget):
 
         self.folha = _Folha()
         self.folha.clicado.connect(self.painelClicado)
+        self.folha.elementoEscolhido.connect(self.elementoEscolhido)
+        self.folha.elementoArrastado.connect(self.elementoArrastado)
+        self.folha.zoomPedido.connect(self.zoomPedido)
+        self.folha.textoEditado.connect(self.textoEditado)
         self.rolagem = QScrollArea()
         self.rolagem.setObjectName("rolagem_da_pagina")
         self.rolagem.setWidgetResizable(False)
@@ -257,20 +678,21 @@ class PaginaDaFigura(QWidget):
             gravar(CHAVE_DO_CABER, "sim" if caber else "nao")
             self.zoomMudou.emit()
 
-    def mostrar(self, pixels, caixas: dict, dpi: float) -> None:
-        """A página desenhada: ``pixels`` RGBA (altura × largura × 4) em ``dpi``."""
-        self._desenho = (pixels, caixas)
+    def mostrar(self, pixels, caixas: dict, dpi: float, elementos=()) -> None:
+        """A página desenhada: ``pixels`` RGBA (altura × largura × 4) em ``dpi``, e o mapa dela (os elementos que o
+        mouse escolhe, arrasta e edita)."""
+        self._desenho = (pixels, caixas, dpi, list(elementos))
         self._mostrar_o_desenho()
 
     def _mostrar_o_desenho(self, *_a) -> None:
         if self._desenho is None:
             return
-        pixels, caixas = self._desenho
+        pixels, caixas, dpi, elementos = self._desenho
         pixels = simular(pixels, self.visao.currentData())
         altura, largura = pixels.shape[:2]
         imagem = QImage(pixels.data, largura, altura, 4 * largura, QImage.Format.Format_RGBA8888).copy()
         imagem.setDevicePixelRatio(self.devicePixelRatioF() or 1.0)
-        self.folha.mostrar(imagem, caixas)
+        self.folha.mostrar(imagem, caixas, elementos, dpi)
         self.folha.parentWidget().adjustSize()
         zoom = round(self.fator_de_zoom() * 100)
         self.zoom.setText(self.tr("{} % · tamanho real").format(zoom) if not self.caber
@@ -278,6 +700,8 @@ class PaginaDaFigura(QWidget):
 
     def escolher(self, id_: str | None) -> None:
         self.folha.escolhido = id_
+        if self.folha.elemento is not None and self.folha.elemento.painel not in ("", id_):
+            self.folha.elemento = None
         self.folha.update()
 
     def resizeEvent(self, evento) -> None:

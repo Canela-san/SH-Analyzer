@@ -88,11 +88,13 @@ MARCADORES = {"": "nenhum", "o": "círculo", "s": "quadrado", "^": "triângulo",
 """Os marcadores de um traço: espaçados na linha (uns dez por eixo), para distinguir os traços sem a cor."""
 LEGENDAS = {"melhor": "automática", "sup_dir": "em cima, à direita", "sup_esq": "em cima, à esquerda",
             "inf_dir": "embaixo, à direita", "inf_esq": "embaixo, à esquerda", "fora_dir": "fora, à direita",
-            "fora_acima": "fora, em cima", "nenhuma": "sem legenda"}
+            "fora_acima": "fora, em cima", "nenhuma": "sem legenda", "livre": "onde foi arrastada"}
 """Onde a legenda de um painel fica. A automática aparece com mais de um traço no eixo, onde atrapalha menos; um
 canto escolhido a mostra mesmo com um traço só."""
 PREFIXOS = (-12, -9, -6, -3, 0, 3, 6, 9)
 """Os expoentes dos prefixos do SI que um eixo pode fixar (p a G)."""
+DESLOCAVEIS = ("rotulo", "nome_x", "nome_y")
+"""Os textos do painel que o mouse arrasta (o deslocamento fica em pt, em ``Painel.deslocamentos``)."""
 CANTOS = {"sup_dir": "em cima, à direita", "sup_esq": "em cima, à esquerda", "inf_dir": "embaixo, à direita",
           "inf_esq": "embaixo, à esquerda"}
 """Os cantos do painel em que o inset fica."""
@@ -208,9 +210,18 @@ class Inset:
     tamanho: float = 0.4
     faixa: int = 0
     ligacoes: bool = True
+    livre: tuple[float, float, float, float] | None = None    # (x0, y0, largura, altura) no eixo: o arrastado
 
     def __post_init__(self):
         object.__setattr__(self, "limites_x", _limites(self.limites_x, "o inset: limites_x"))
+        if self.livre is not None:
+            try:
+                x0, y0, w, h = (float(v) for v in self.livre)
+            except (TypeError, ValueError):
+                raise FiguraInvalida(f"o inset: posição inválida {self.livre!r}") from None
+            if not (0.05 <= w <= 1.0 and 0.05 <= h <= 1.0 and -0.5 <= x0 <= 1.0 and -0.5 <= y0 <= 1.0):
+                raise FiguraInvalida(f"o inset: posição fora do eixo {self.livre!r}")
+            object.__setattr__(self, "livre", (x0, y0, w, h))
         if self.limites_y is not None:
             object.__setattr__(self, "limites_y", _limites(self.limites_y, "o inset: limites_y"))
         if self.canto not in CANTOS:
@@ -222,7 +233,9 @@ class Inset:
 
     @property
     def posicao(self) -> tuple[float, float, float, float]:
-        """``(x0, y0, largura, altura)`` em fração do eixo, com uma margem de 4 %."""
+        """``(x0, y0, largura, altura)`` em fração do eixo, com uma margem de 4 % (ou onde ele foi arrastado)."""
+        if self.livre is not None:
+            return self.livre
         lado, margem = self.tamanho, 0.04
         x0 = 1.0 - margem - lado if self.canto.endswith("dir") else margem
         y0 = 1.0 - margem - lado if self.canto.startswith("sup") else margem
@@ -307,10 +320,31 @@ class Painel:
     escala_y: str = ""                  # "" (linear) ou "log" (o espectro)
     numeros_y: str = ""                 # NUMEROS: o formato dos números do y
     eixo_de_cima: str = ""              # EIXOS_DE_CIMA: um segundo x em cima (a ordem harmônica, no espectro)
+    legenda_xy: tuple[float, float] | None = None    # o centro da legenda "livre", em fração do eixo
+    deslocamentos: tuple[tuple[str, float, float], ...] = ()    # DESLOCAVEIS: (o texto, dx, dy) em pt
 
     def __post_init__(self):
         if not self.id:
             raise FiguraInvalida("um painel sem id")
+        if self.legenda_xy is not None:
+            try:
+                fx, fy = (float(v) for v in self.legenda_xy)
+            except (TypeError, ValueError):
+                raise FiguraInvalida(f"o painel {self.id}: posição da legenda inválida {self.legenda_xy!r}") from None
+            object.__setattr__(self, "legenda_xy", (min(max(fx, -1.0), 2.0), min(max(fy, -1.0), 2.0)))
+        deslocamentos = {}
+        for item in self.deslocamentos:
+            try:
+                nome, dx, dy = item
+                dx, dy = float(dx), float(dy)
+            except (TypeError, ValueError):
+                raise FiguraInvalida(f"o painel {self.id}: deslocamento inválido {item!r}") from None
+            if nome not in DESLOCAVEIS or not (abs(dx) <= 500 and abs(dy) <= 500):
+                raise FiguraInvalida(f"o painel {self.id}: deslocamento inválido {item!r}")
+            if dx or dy:
+                deslocamentos[nome] = (round(dx, 2), round(dy, 2))
+        object.__setattr__(self, "deslocamentos", tuple((n, *deslocamentos[n]) for n in DESLOCAVEIS
+                                                        if n in deslocamentos))
         for nome, opcoes in (("escala_x", ESCALAS), ("escala_y", ESCALAS), ("numeros_y", NUMEROS),
                              ("eixo_de_cima", EIXOS_DE_CIMA)):
             if getattr(self, nome) not in opcoes:
@@ -394,8 +428,21 @@ class Figura:
     eixos_x_compartilhados: bool = False        # na mesma coluna
     eixos_y_compartilhados: bool = False        # na mesma linha
     mantida: ExportacaoMantida | None = None     # o arquivo exportado de novo a cada mudança
+    pesos_das_linhas: tuple[float, ...] = ()     # a altura relativa de cada linha da grade (vazio: iguais)
+    pesos_das_colunas: tuple[float, ...] = ()    # a largura relativa de cada coluna
 
     def __post_init__(self):
+        for nome, n in (("pesos_das_linhas", self.linhas), ("pesos_das_colunas", self.colunas)):
+            pesos = getattr(self, nome)
+            try:
+                pesos = tuple(float(p) for p in pesos)
+            except (TypeError, ValueError):
+                raise FiguraInvalida(f"os {nome.replace('_', ' ')} da figura são números") from None
+            if len(pesos) != n or all(abs(p - 1.0) < 1e-9 for p in pesos):
+                pesos = ()                               # a grade mudou, ou os pesos são iguais: o padrão
+            elif not all(0.1 <= p <= 10.0 for p in pesos):
+                raise FiguraInvalida(f"os {nome.replace('_', ' ')} vão de 0,1 a 10: {pesos!r}")
+            object.__setattr__(self, nome, pesos)
         if not self.id:
             raise FiguraInvalida("uma figura sem id")
         if self.mantida is not None and not isinstance(self.mantida, ExportacaoMantida):
@@ -569,7 +616,9 @@ def para_dict(f: Figura, vista_para_dict: Callable[[VistaSalva], dict]) -> dict:
             "colunas": f.colunas, "idioma": f.idioma, "estilo": estilo,
             "eixos_compartilhados": {"x": f.eixos_x_compartilhados, "y": f.eixos_y_compartilhados},
             "paineis": [_painel_para_dict(p, vista_para_dict) for p in f.paineis],
-            **({"mantida": asdict(f.mantida)} if f.mantida is not None else {})}
+            **({"mantida": asdict(f.mantida)} if f.mantida is not None else {}),
+            **({"pesos_das_linhas": list(f.pesos_das_linhas)} if f.pesos_das_linhas else {}),
+            **({"pesos_das_colunas": list(f.pesos_das_colunas)} if f.pesos_das_colunas else {})}
 
 
 def _painel_para_dict(p: Painel, vista_para_dict) -> dict:
@@ -594,6 +643,10 @@ def _painel_para_dict(p: Painel, vista_para_dict) -> dict:
     for nome in ("escala_x", "escala_y", "numeros_y", "eixo_de_cima"):
         if getattr(p, nome):
             d[nome] = getattr(p, nome)
+    if p.legenda_xy is not None:
+        d["legenda_xy"] = list(p.legenda_xy)
+    if p.deslocamentos:
+        d["deslocamentos"] = [list(item) for item in p.deslocamentos]
     if p.inset is not None:
         valores = {c: getattr(p.inset, c) for c in _CAMPOS_DO_INSET}
         d["inset"] = {c: list(v) if isinstance(v, tuple) else v for c, v in valores.items() if v is not None}
@@ -617,7 +670,7 @@ def de_dict(dados, onde: str, vista_de_dict: Callable[[Any, str], VistaSalva]) -
     """A figura de um JSON já lido (``onde``: "a figura 2", para as mensagens). :class:`FiguraInvalida` se não vale."""
     d = _objeto(dados, onde)
     conhecidos = {"id", "nome", "modelo", "altura_mm", "linhas", "colunas", "idioma", "estilo",
-                  "eixos_compartilhados", "paineis", "mantida"}
+                  "eixos_compartilhados", "paineis", "mantida", "pesos_das_linhas", "pesos_das_colunas"}
     if set(d) - conhecidos:
         raise FiguraInvalida(f"{onde} tem campos desconhecidos: {', '.join(sorted(set(d) - conhecidos))}")
     estilo_bruto = _objeto(d.get("estilo", {}), f"o estilo de {onde}")
@@ -631,7 +684,7 @@ def de_dict(dados, onde: str, vista_de_dict: Callable[[Any, str], VistaSalva]) -
         p = _objeto(bruto, onde_p)
         conhecidos_p = {"id", "linha", "coluna", "linhas", "colunas", "vista", "congelado", "rotulo", "limites_x",
                         "limites_y", "tracos", "legenda", "nome_x", "nome_y", "prefixo_x", "prefixo_y", "inset",
-                        "escala_x", "escala_y", "numeros_y", "eixo_de_cima"}
+                        "escala_x", "escala_y", "numeros_y", "eixo_de_cima", "legenda_xy", "deslocamentos"}
         if set(p) - conhecidos_p:
             raise FiguraInvalida(f"{onde_p} tem campos desconhecidos: {', '.join(sorted(set(p) - conhecidos_p))}")
         vista = p.get("vista")
@@ -653,7 +706,10 @@ def de_dict(dados, onde: str, vista_de_dict: Callable[[Any, str], VistaSalva]) -
                               nome_x=p.get("nome_x"), nome_y=p.get("nome_y"), prefixo_x=p.get("prefixo_x"),
                               prefixo_y=p.get("prefixo_y"), inset=_inset_de_dict(p.get("inset"), onde_p),
                               escala_x=p.get("escala_x", ""), escala_y=p.get("escala_y", ""),
-                              numeros_y=p.get("numeros_y", ""), eixo_de_cima=p.get("eixo_de_cima", "")))
+                              numeros_y=p.get("numeros_y", ""), eixo_de_cima=p.get("eixo_de_cima", ""),
+                              legenda_xy=tuple(p["legenda_xy"]) if isinstance(p.get("legenda_xy"), list) else None,
+                              deslocamentos=tuple(tuple(d) for d in p.get("deslocamentos", [])
+                                                  if isinstance(d, list))))
     x, y = compartilhados.get("x", False), compartilhados.get("y", False)
     if not isinstance(x, bool) or not isinstance(y, bool):
         raise FiguraInvalida(f"os eixos compartilhados de {onde} têm de ser verdadeiro ou falso")
@@ -669,7 +725,8 @@ def de_dict(dados, onde: str, vista_de_dict: Callable[[Any, str], VistaSalva]) -
             raise FiguraInvalida(f"a exportação mantida de {onde} é inválida: {erro}") from None
     return Figura(_texto(d, "id", onde), _texto(d, "nome", onde), id_do_modelo,
                   d.get("altura_mm"), d.get("linhas", 1), d.get("colunas", 1), tuple(paineis),
-                  _texto(d, "idioma", onde, "pt-BR"), estilo, x, y, mantida)
+                  _texto(d, "idioma", onde, "pt-BR"), estilo, x, y, mantida,
+                  tuple(d.get("pesos_das_linhas", ())), tuple(d.get("pesos_das_colunas", ())))
 
 
 def _tracos_de_dict(dados, onde: str) -> tuple[tuple[str, EstiloDoTraco], ...]:

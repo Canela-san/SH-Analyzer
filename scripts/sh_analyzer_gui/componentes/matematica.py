@@ -54,6 +54,13 @@ def nome_da_formula(expressao: str, exibida: bool) -> str:
 @lru_cache(maxsize=512)
 def imagem_da_formula(expressao: str, tamanho_px: float, cor: str, densidade: float = 1.0) -> QImage | None:
     """A fórmula desenhada (fundo transparente), na ``densidade`` da tela; ``None`` se o mathtext não a entende."""
+    return imagem_do_texto(f"${expressao}$", tamanho_px, cor, densidade)
+
+
+@lru_cache(maxsize=128)
+def imagem_do_texto(texto: str, tamanho_px: float, cor: str, densidade: float = 1.0) -> QImage | None:
+    """Um texto com a matemática entre ``$`` desenhado como a figura o desenha (a prévia da edição na página da
+    figura); ``None`` se o mathtext não o entende."""
     from matplotlib import mathtext
     from matplotlib.font_manager import FontProperties
 
@@ -62,7 +69,7 @@ def imagem_da_formula(expressao: str, tamanho_px: float, cor: str, densidade: fl
     saida = io.BytesIO()
     try:
         with TRAVA_DO_MATPLOTLIB:
-            mathtext.math_to_image(f"${expressao}$", saida, prop=FontProperties(size=tamanho_px),
+            mathtext.math_to_image(texto, saida, prop=FontProperties(size=tamanho_px),
                                    dpi=72.0 * densidade, format="png", color=cor)
     except (ValueError, RuntimeError):
         return None

@@ -109,6 +109,8 @@ def _descrever_o_eixo(ax, eixos, renderizador) -> tuple[dict, list]:
         "x": _eixo(ax.xaxis, ax.get_xlim(), ax.get_xscale()),
         "y": _eixo(ax.yaxis, ax.get_ylim(), ax.get_yscale()),
         "titulos": {onde: ax.get_title(loc=onde) for onde in ("left", "center", "right")},
+        "deslocamento_do_titulo": next((list(t._sh_deslocamento) for t in (ax._left_title, ax.title, ax._right_title)
+                                        if hasattr(t, "_sh_deslocamento")), [0.0, 0.0]),
         "textos": [_texto(t, ax) for t in ax.texts],
         "faixas": [_faixa(r) for r in ax.patches],
         "legenda": _legenda(ax, eixos, renderizador),
@@ -187,6 +189,7 @@ def _eixo(eixo, limites, escala: str) -> dict:
         "parametros": {qual: {k: _json_simples(v) for k, v in eixo.get_tick_params(which=qual).items()}
                        for qual in ("major", "minor")},
         "rotulo": eixo.get_label_text(),
+        "deslocamento_do_rotulo": list(getattr(eixo.label, "_sh_deslocamento", (0.0, 0.0))),   # em pt
         "lado_do_rotulo": eixo.get_label_position(),      # o eixo da direita (o twinx de outra grandeza): "right"
         "visivel": bool(eixo.get_visible()),              # o x do twinx é o do eixo da esquerda: escondido
     }

@@ -67,6 +67,7 @@ from ...servicos.tarefas import Tarefa
 from ...tema.aplicar import aparencia
 from ...tema.icones import IconeDoTema
 from ...tema.tokens import CLARO, cor_do_traco
+from . import edicao_na_pagina as edicao
 from .dados_do_projeto import DadosDoProjeto
 from .elementos import TracoDoPainel
 from .pagina import PaginaDaFigura
@@ -202,6 +203,12 @@ class AreaDeFiguras(QWidget):
         self.pagina.painelClicado.connect(self.escolher_painel)
         self.pagina.painelClicado.connect(lambda _id: self.propriedades.abrir_aba("painel"))
         self.pagina.zoomMudou.connect(self.pedir_desenho)
+        self.pagina.elementoEscolhido.connect(self._elemento_escolhido)
+        self.pagina.elementoArrastado.connect(self.arrastar_elemento)
+        self.pagina.zoomPedido.connect(self.ampliar_eixo)
+        self.pagina.textoEditado.connect(self.editar_texto)
+        self.pagina.folha.texto_para_editar = self._texto_para_editar
+        self._dpi_da_previa = 96.0
         self.propriedades = PropriedadesDaFigura()
         self.propriedades.setFixedWidth(LARGURA_DAS_PROPRIEDADES)
         self.propriedades.mudar.connect(self._mudar)
@@ -514,6 +521,73 @@ class AreaDeFiguras(QWidget):
         if vista is not None:
             self._empilhar(MudarAnotacoes(vista, anotacoes, texto=texto))
 
+    # ------------------------------------------------------------------ a edição pela página (5.2)
+
+    def _elemento_escolhido(self, e) -> None:
+        """O clique num elemento da página abre a aba dele e mostra o campo (sem tirar o foco da página: as setas
+        continuam movendo o escolhido)."""
+        if e is None:
+            return
+        aba, campo = edicao.ONDE.get(e.tipo, ("painel", ""))
+        self.propriedades.abrir_aba(aba)
+        if e.tipo == "entrada":
+            tracos = self.propriedades.secao_dos_tracos.traco
+            k = tracos.findData(e.chave)
+            if k >= 0 and k != tracos.currentIndex():
+                tracos.setCurrentIndex(k)
+        elif e.tipo == "anotacao":
+            secao = self.propriedades.secao_das_anotacoes
+            ids = [a.id for a in secao.anotacoes]
+            if e.chave in ids:
+                secao.lista.setCurrentRow(ids.index(e.chave))
+        if campo:
+            self.propriedades.mostrar_o_campo(campo)
+
+    def _pagina_px(self) -> tuple[float, float]:
+        imagem = self.pagina.folha.imagem
+        return (float(imagem.width()), float(imagem.height())) if imagem is not None else (1.0, 1.0)
+
+    def _aplicar(self, m, juntar: bool = False) -> None:
+        if m is None:
+            return
+        if m.figura is not None:
+            self._mudar(m.figura, self.tr(m.texto), juntar)
+        elif m.painel is not None:
+            self.mudar_anotacoes(m.painel, m.anotacoes, self.tr(m.texto))
+
+    def arrastar_elemento(self, e, dx: float, dy: float, modo: str = "mover") -> None:
+        """O elemento solto depois de arrastado (ou movido pelas setas): um passo de desfazer."""
+        figura = self.figura
+        if figura is None:
+            return
+        try:
+            m = edicao.arrastar(figura, e, dx, dy, modo, dpi=self._dpi_da_previa, pagina_px=self._pagina_px(),
+                                anotacoes_de=self.anotacoes_do_painel)
+        except (fig.FiguraInvalida, ValueError) as erro:
+            Toast.mostrar(self.window(), str(erro), "erro")
+            return
+        self._aplicar(m)
+
+    def ampliar_eixo(self, e, px: float, py: float, fator: float) -> None:
+        figura = self.figura
+        if figura is not None:
+            try:
+                self._aplicar(edicao.ampliar(figura, e, px, py, fator), juntar=True)
+            except (fig.FiguraInvalida, ValueError):
+                return
+
+    def _texto_para_editar(self, e) -> str:
+        figura = self.figura
+        return edicao.texto_para_editar(figura, e, self.anotacoes_do_painel) if figura is not None else e.texto
+
+    def editar_texto(self, e, texto: str) -> None:
+        figura = self.figura
+        if figura is not None:
+            try:
+                self._aplicar(edicao.editar_texto(figura, e, texto, self.anotacoes_do_painel))
+            except (fig.FiguraInvalida, ValueError) as erro:
+                Toast.mostrar(self.window(), str(erro), "erro")
+
     def _contar_pontos(self) -> int:
         figura = self.figura
         if figura is None:
@@ -769,7 +843,7 @@ class AreaDeFiguras(QWidget):
 
         def trabalho(_progresso, _cancelado):
             pagina = desenhar(figura, vistas, colhidos, dpi=dpi, exato=False)
-            return pagina.pixels(), pagina.paineis, pagina.eixos
+            return pagina.pixels(), pagina.paineis, pagina.eixos, pagina.elementos()
 
         self._desenhando = self.tarefas.iniciar(self.tr("Desenhar a figura {}").format(figura.nome), trabalho,
                                                 "figuras", mostrar=False,
@@ -784,7 +858,8 @@ class AreaDeFiguras(QWidget):
             self.pedir_desenho()
         if geracao != self._geracao or tarefa.estado != "concluida":
             return
-        pixels, caixas, eixos = tarefa.resultado
+        pixels, caixas, eixos, elementos = tarefa.resultado
+        self._dpi_da_previa = dpi
         figura = self.figura
         if figura is not None:
             self._ultima_vista[figura.id] = figura
@@ -792,7 +867,7 @@ class AreaDeFiguras(QWidget):
                 self._mudadas.discard(figura.id)
                 if figura.mantida is not None:
                     self.espera_da_mantida.start()
-        self.pagina.mostrar(pixels, caixas, dpi)
+        self.pagina.mostrar(pixels, caixas, dpi, elementos)
         self.propriedades.definir_eixos(eixos)
         self.pagina.escolher(self.painel_id)
         self.desenhada.emit()

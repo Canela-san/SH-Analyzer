@@ -60,7 +60,7 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.colors import to_rgba
 from matplotlib.figure import Figure as FiguraDoMatplotlib
 from matplotlib.ticker import FuncFormatter, MaxNLocator, NullFormatter, ScalarFormatter
-from matplotlib.transforms import Bbox
+from matplotlib.transforms import Bbox, ScaledTranslation
 from supraharmonicos.api import Cancelado
 
 from .anotacoes import Anotacao, texto_da_cota, texto_do_nivel
@@ -90,7 +90,8 @@ COR_DAS_LIGACOES = "#4d4d4d"
 LUGARES_DA_LEGENDA = {"melhor": {"loc": "best"}, "sup_dir": {"loc": "upper right"}, "sup_esq": {"loc": "upper left"},
                       "inf_dir": {"loc": "lower right"}, "inf_esq": {"loc": "lower left"},
                       "fora_dir": {"loc": "upper left", "bbox_to_anchor": (1.02, 1.0), "borderaxespad": 0.0},
-                      "fora_acima": {"loc": "lower right", "bbox_to_anchor": (1.0, 1.02), "borderaxespad": 0.0}}
+                      "fora_acima": {"loc": "lower right", "bbox_to_anchor": (1.0, 1.02), "borderaxespad": 0.0},
+                      "livre": {"loc": "center"}}
 """Os ``Painel.legenda`` no Matplotlib (fora do eixo, a legenda é uma só, com os traços de todas as faixas)."""
 LOTE_DO_M4 = 1 << 23                    # amostras lidas de uma vez na redução exata (~64 MB em float64)
 TEXTOS = {"pt-BR": {"tempo": "Tempo", "frequencia": "Frequência", "valor": "Valor", "nivel": "Nível",
@@ -291,6 +292,17 @@ class PaginaDesenhada:
     paineis: dict[str, tuple[float, float, float, float]] = field(default_factory=dict)
     curvas: list = field(default_factory=list)          # as linhas dos dados (rasterizá-las, na exportação)
     eixos: dict[str, EixosDoPainel] = field(default_factory=dict)
+    grupos: dict[str, list] = field(default_factory=dict)              # os eixos do Matplotlib de cada painel
+    celulas: dict[str, tuple[int, int, int, int]] = field(default_factory=dict)   # (linha, coluna, linhas, colunas)
+    grade: tuple[int, int] = (1, 1)
+
+    def elementos(self) -> list:
+        """O mapa da página (``dados/mapa_da_pagina.py``): o que o mouse escolhe, arrasta e edita, depois de
+        :meth:`pixels` (os textos só têm lugar depois de desenhados)."""
+        from .mapa_da_pagina import mapear
+
+        with no_estilo(self.rc):
+            return mapear(self.mpl, self.grupos, self.celulas, self.grade, self.paineis)
 
     def pixels(self) -> np.ndarray:
         """A página rasterizada (RGBA, ``altura × largura × 4``) no dpi dela: a prévia e o teste de fidelidade."""
@@ -714,7 +726,8 @@ def desenhar(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFig
         mpl = FiguraDoMatplotlib(figsize=tamanho, dpi=dpi_do_leiaute, layout="constrained")
         canvas = FigureCanvasAgg(mpl)
         mpl.get_layout_engine().set(w_pad=2 / 72, h_pad=2 / 72, wspace=0.02, hspace=0.02)
-        grade = mpl.add_gridspec(figura.linhas, figura.colunas)
+        grade = mpl.add_gridspec(figura.linhas, figura.colunas, height_ratios=figura.pesos_das_linhas or None,
+                                 width_ratios=figura.pesos_das_colunas or None)
         rotulos = figura.rotulos()
         primeiro_x: dict[tuple, object] = {}
         primeiro_y: dict[tuple, object] = {}
@@ -749,6 +762,7 @@ def desenhar(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFig
                 eixos[0].set_title(_seguro(rotulos[p.id]))
             eixos_do_painel[p.id] = eixos
         _so_os_de_fora(eixos_x, eixos_y)
+        _assentar_as_legendas_livres(mpl)
         # A segunda passada: com o leiaute feito, cada curva reduzida nas colunas dos pixels do eixo dela, no dpi
         # de saída.
         mpl.draw_without_rendering()
@@ -756,6 +770,10 @@ def desenhar(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFig
         # PDF, a PNG de referência do pacote) não o refazem com as medidas de outro renderizador (o inset e as
         # linhas de ligação dele, desenhadas antes dele, ficariam com posições de gravações diferentes).
         mpl.set_layout_engine("none")
+        # Os textos arrastados (o rótulo e os nomes dos eixos) saem do lugar depois do leiaute: o resto da página
+        # não se mexe por eles.
+        for plano in planos:
+            _deslocar_os_textos(mpl, eixos_do_painel[plano.painel.id], plano.painel)
         renderizador = canvas.get_renderer()
         escala = dpi / dpi_do_leiaute
         altura = mpl.bbox.height
@@ -772,7 +790,43 @@ def desenhar(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFig
         if progresso is not None:
             progresso(1.0)
     return PaginaDesenhada(mpl, rc, caixas, [c.linha for c in curvas],
-                           {p.painel.id: e for p in planos if (e := _eixos_do_plano(p, figura, textos)) is not None})
+                           {p.painel.id: e for p in planos if (e := _eixos_do_plano(p, figura, textos)) is not None},
+                           grupos=eixos_do_painel,
+                           celulas={p.id: (p.linha, p.coluna, p.linhas, p.colunas) for p in figura.paineis},
+                           grade=(figura.linhas, figura.colunas))
+
+
+def _deslocar_os_textos(mpl, eixos: list, painel: Painel) -> None:
+    """Os deslocamentos do painel (``Painel.deslocamentos``, em pt) no rótulo e nos nomes dos eixos."""
+    for nome, dx, dy in painel.deslocamentos:
+        if nome == "rotulo":
+            # O lugar que o leiaute achou fica: o Matplotlib subiria de novo o rótulo deslocado para baixo.
+            titulo = titulo_do_eixo(eixos[0])
+            titulo.set_y(titulo.get_position()[1])
+            eixos[0]._autotitlepos = False
+            textos = [titulo]
+        elif nome == "nome_x":
+            textos = [eixos[-1].xaxis.label]
+        else:
+            textos = [e.yaxis.label for e in eixos]
+        for texto in textos:
+            texto.set_transform(texto.get_transform() + ScaledTranslation(dx / 72.0, dy / 72.0, mpl.dpi_scale_trans))
+            texto._sh_deslocamento = (dx, dy)          # o pacote reproduzível o refaz
+
+
+def titulo_do_eixo(ax):
+    """O título que o eixo mostra (o rótulo do painel fica no ``axes.titlelocation`` do estilo: à esquerda)."""
+    return next((t for t in (ax._left_title, ax.title, ax._right_title) if t.get_text()), ax.title)
+
+
+def _assentar_as_legendas_livres(mpl) -> None:
+    """A legenda "livre" (a arrastada) com o centro em ``legenda_xy``, em fração do eixo."""
+    for eixo in mpl.axes:
+        legenda = eixo.get_legend()
+        centro = getattr(legenda, "_sh_livre", None) if legenda is not None else None
+        if centro is not None:
+            legenda.set_loc("center")
+            legenda.set_bbox_to_anchor(centro, transform=eixo.transAxes)
 
 
 def _eixos_do_plano(plano: _Plano, figura: Figura, textos: dict) -> EixosDoPainel | None:
@@ -1051,6 +1105,7 @@ def _plotar(eixo, painel: Painel, id_do_traco: str, cor: str, nome: str, traceja
         estilo.update(marker=e.marcador, markersize=2.5 + 2.5 * espessura,
                       markevery=(passo * k / max(n, 1), passo))
     linha, = eixo.plot([], [], **estilo)
+    linha._sh_traco = id_do_traco
     return linha
 
 
@@ -1074,6 +1129,10 @@ def _legenda(eixo, painel: Painel, linhas: list) -> None:
         lugar["ncols"] = len(linhas)
     legenda = eixo.legend(handles=linhas, **lugar)
     legenda._sh_melhor = painel.legenda == "melhor"     # o canto sai depois dos dados: _assentar_as_legendas
+    if painel.legenda == "livre":
+        legenda._sh_livre = painel.legenda_xy or (0.5, 0.5)
+        legenda.set_in_layout(False)          # arrastada para fora do eixo, ela não encolhe o painel
+    legenda._sh_tracos = [getattr(linha, "_sh_traco", "") for linha in linhas]   # o mapa da página: as entradas
 
 
 CANTOS_DA_LEGENDA = (("upper right", 1.0, 1.0), ("upper left", 0.0, 1.0), ("lower right", 1.0, 0.0),
@@ -1175,6 +1234,7 @@ def _desenhar_o_tempo(eixos: list, plano: _Plano, figura: Figura, textos: dict, 
             curvas.append(_Curva(linha, eixo, s.amostras, s.piramide, s.t0 + s.inicio / s.taxa_hz, 1.0 / s.taxa_hz,
                                  fator_x, fator_y, s.escala, s.deslocamento))
         eixo.set_ylim(y0 * fator_y, y1 * fator_y)
+        eixo._sh_eixo = (fator_x, fator_y, True, um_y)
         nome = _nome_da_grandeza(faixa.unidade, faixa.grandeza, figura.idioma, textos)
         unidade = f"{prefixo}{faixa.unidade}" if faixa.unidade else ""
         eixo.set_ylabel(_rotulo(nome, painel.nome_y if um_y else None, unidade))
@@ -1204,6 +1264,7 @@ def _inset_do_tempo(eixo, faixa: _Faixa, plano: _Plano, figura: Figura, suavizar
     inset, painel = plano.painel.inset, plano.painel
     dentro = eixo.inset_axes(inset.posicao)
     eixo._sh_inset = tuple(inset.posicao)          # a legenda automática foge dele
+    dentro._sh_e_inset = True
     ordem = _ordem_dos_marcadores(painel, [s.traco for s in faixa.series])
     curvas = []
     for s in faixa.series:
@@ -1241,6 +1302,17 @@ PT_POR_PX = 0.75                  # a espessura da tela (px a 96 dpi) na figura 
 
 def _anotar(eixo, a: Anotacao, fator_x: float, fator_y: float, figura: Figura, *, frequencia: bool,
             unidade_y: str = "") -> None:
+    """A anotação no eixo (:func:`_desenhar_a_anotacao`), com cada artista dela marcado pelo id: o mapa da página
+    (``dados/mapa_da_pagina.py``) acha onde ela ficou."""
+    antes = {id(artista) for artista in eixo.get_children()}
+    _desenhar_a_anotacao(eixo, a, fator_x, fator_y, figura, frequencia=frequencia, unidade_y=unidade_y)
+    for artista in eixo.get_children():
+        if id(artista) not in antes:
+            artista._sh_anotacao = a.id
+
+
+def _desenhar_a_anotacao(eixo, a: Anotacao, fator_x: float, fator_y: float, figura: Figura, *, frequencia: bool,
+                         unidade_y: str = "") -> None:
     """Uma anotação no eixo (as coordenadas dela nas unidades do eixo: o prefixo de cada um), com o estilo dela: a
     cor (vazia: o preto das anotações), a espessura (0: a da figura), o traço, a opacidade, o preenchimento e a
     fonte. Só com o que o pacote reproduzível descreve (``dados/pacote.py``): os ``annotate``, as linhas (com NaN
@@ -1357,6 +1429,7 @@ def _desenhar_o_espectro(eixo, plano: _Plano, figura: Figura, textos: dict, suav
         eixo.set_xscale("log")
     eixo.set_xlim(plano.janela[0] * fator_x, plano.janela[1] * fator_x)
     eixo.set_ylim(*plano.limites_y)
+    eixo._sh_eixo = (fator_x, 1.0, True, True)
     _numeros(eixo, figura.separador_decimal, painel.numeros_y)
     if plano.log:
         eixo.xaxis.set_major_formatter(_numeros_do_log(figura.separador_decimal))
@@ -1383,6 +1456,7 @@ def _inset_do_espectro(eixo, plano: _Plano, figura: Figura, suavizar: bool, fato
     inset, painel = plano.painel.inset, plano.painel
     dentro = eixo.inset_axes(inset.posicao)
     eixo._sh_inset = tuple(inset.posicao)          # a legenda automática foge dele
+    dentro._sh_e_inset = True
     ordem = _ordem_dos_marcadores(painel, [s.traco for s in plano.espectros])
     curvas = []
     for s in plano.espectros:

@@ -210,6 +210,24 @@ class PropriedadesDaFigura(QTabWidget):
     def aba(self, chave: str) -> QScrollArea:
         return self.widget(ABAS.index(chave))
 
+    def mostrar_o_campo(self, nome: str) -> None:
+        """Leva ao campo ``nome`` (o objectName): a aba dele, as seções em volta abertas e a rolagem até ele."""
+        campo = self.findChild(QWidget, nome)
+        if campo is None:
+            return
+        for k in range(self.count()):
+            if self.widget(k).isAncestorOf(campo):
+                self.setCurrentIndex(k)
+                break
+        pai = campo.parentWidget()
+        while pai is not None and pai is not self:
+            if hasattr(pai, "aberta") and not pai.aberta():
+                pai.alternar()
+            pai = pai.parentWidget()
+        rolagem = self.currentWidget()
+        if isinstance(rolagem, QScrollArea):
+            rolagem.ensureWidgetVisible(campo)
+
     def _secao(self, titulo: str | QLabel, linhas) -> QFrame:
         quadro = secao(titulo, linhas)
         self.coluna.addWidget(quadro)

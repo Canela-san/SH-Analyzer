@@ -46,6 +46,7 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 from matplotlib.patches import Rectangle
 from matplotlib.ticker import FixedFormatter, FixedLocator, NullFormatter
+from matplotlib.transforms import ScaledTranslation
 
 AQUI = Path(__file__).resolve().parent
 FORMATOS = ("png", "pdf", "svg", "eps")
@@ -105,6 +106,14 @@ def _eixo(figura: Figure, grupo: h5py.Group):
     return ax, e.get("legenda")
 
 
+def _deslocar(texto, deslocamento) -> None:
+    """Um texto arrastado na página da figura: o deslocamento (dx, dy) em pt."""
+    if deslocamento and any(deslocamento):
+        dx, dy = deslocamento
+        texto.set_transform(texto.get_transform() + ScaledTranslation(dx / 72.0, dy / 72.0,
+                                                                      texto.figure.dpi_scale_trans))
+
+
 def _coordenadas(valor):
     return tuple(valor) if isinstance(valor, list) else valor
 
@@ -129,6 +138,7 @@ def _montar(ax, grupo: h5py.Group, e: dict) -> None:
                 ax.tick_params(axis=k, which=qual, **d["parametros"][qual])
         eixo.set_label_text(d["rotulo"])
         eixo.set_label_position(d.get("lado_do_rotulo", "bottom" if k == "x" else "left"))
+        _deslocar(eixo.label, d.get("deslocamento_do_rotulo"))
         eixo.set_visible(d.get("visivel", True))
     ax.patch.set_visible(e.get("fundo", True))
     for nome, visivel in e.get("molduras", {}).items():
@@ -138,6 +148,8 @@ def _montar(ax, grupo: h5py.Group, e: dict) -> None:
     for onde, titulo in e["titulos"].items():
         if titulo:
             ax.set_title(titulo, loc=onde)
+    _deslocar(next((t for t in (ax._left_title, ax.title, ax._right_title) if t.get_text()), ax.title),
+              e.get("deslocamento_do_titulo"))
     for f in e.get("faixas", []):
         if "poligono" in f:                       # o fundo de um retângulo ou de uma elipse das anotações
             ax.fill(*zip(*f["poligono"]), **f["estilo"])
