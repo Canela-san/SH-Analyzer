@@ -104,3 +104,28 @@ jobs:
 
       - name: Testes da interface gráfica
         run: scripts/ci.sh interface ${{ matrix.parte }}
+
+  cobertura:
+    # Só pelo botão "Run workflow" (workflow_dispatch): a suíte com a cobertura leva mais que a da CI de cada push, e o
+    # número muda devagar. O resumo (o motor, a interface e o sh_placa) vai para a página da execução.
+    if: github.event_name == 'workflow_dispatch'
+    name: cobertura (o motor, a interface e o sh_placa)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Instalar o uv
+        run: pipx install uv
+
+      - name: Bibliotecas do sistema para o Qt
+        run: |
+          pacotes="libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3"
+          if dpkg -s $pacotes > /dev/null 2>&1; then
+            echo "Já estão na imagem: $pacotes"
+          else
+            sudo apt-get update -qq && sudo apt-get install -y -qq $pacotes
+          fi
+
+      - name: A suíte com a cobertura
+        run: scripts/ci.sh cobertura -m "not e2e"

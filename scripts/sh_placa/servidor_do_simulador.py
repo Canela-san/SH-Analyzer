@@ -50,7 +50,9 @@ que é lido além desta fração dele (a retomada continua do ponto em que parou
 
 
 TEMPO_DO_BOOT_S = 6.0
-"""Quanto a placa simulada leva para voltar de um reinício (a de verdade, ~40 s até o SSH)."""
+"""Quanto a placa simulada leva para voltar de um reinício (a de verdade, ~40 s até o SSH). Este e o
+:data:`ATRASO_DA_PRU_S` são lidos a cada placa simulada criada: um teste os encurta (``monkeypatch.setattr``) onde a
+ordem dos eventos não muda (o SSH volta, depois a PRU aparece)."""
 ATRASO_DA_PRU_S = 4.0
 """Depois de um boot, quanto a PRU da placa simulada leva, com o SSH já de volta, para aparecer no remoteproc (a de
 verdade, ~25 s: o SSH aos ~45 s do boot, o driver da PRU aos ~71 s; 19/11/2026)."""
@@ -155,7 +157,7 @@ class ServidorDoSimulador:
                  senha: str | None = None, senha_do_sudo: str = SENHA_PADRAO_DA_IMAGEM,
                  enderecos: tuple[str, ...] = ("127.0.0.1",), processos: Path | None = None,
                  amostras_por_bloco: int | None = None, vazao_bytes_s: float | None = VAZAO_DO_USB_BYTES_S,
-                 tempo_do_boot_s: float = TEMPO_DO_BOOT_S, atraso_da_pru_s: float | None = None):
+                 tempo_do_boot_s: float | None = None, atraso_da_pru_s: float | None = None):
         if sys.platform == "win32":
             raise RuntimeError("o simulador da placa precisa de um shell POSIX (/bin/sh): no Windows, não há")
         self._temporaria = pasta is None
@@ -175,7 +177,7 @@ class ServidorDoSimulador:
         self._servidores: list[asyncssh.SSHAcceptor] = []
         self._livre_em = 0.0                               # quando o "cabo" fica livre de novo (a vazão do SFTP)
         self._ja_caiu: set[str] = set()                    # os arquivos que já cortaram uma transferência
-        self.tempo_do_boot_s = tempo_do_boot_s
+        self.tempo_do_boot_s = TEMPO_DO_BOOT_S if tempo_do_boot_s is None else tempo_do_boot_s
         self.desligada = False                             # o systemctl poweroff: só volta com ligar()
         self._cpu: list[int] | None = None                 # o /proc/stat que anda (_avancar_o_processador)
         self.atraso_da_pru_s = ATRASO_DA_PRU_S if atraso_da_pru_s is None else atraso_da_pru_s

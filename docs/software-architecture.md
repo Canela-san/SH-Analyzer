@@ -243,7 +243,8 @@ uv run --extra dev pytest                 # tudo: 1128 testes (~3 min)
 uv run --extra dev pytest -m "not e2e"    # rápido: 934 testes (~1 min) — use no dia a dia
 uv run --extra dev pytest -m e2e          # só ponta a ponta: 194 testes (a maior parte do tempo)
 uv run --extra dev pytest -n0 tests/test_dsp.py::TestFiltros   # um teste só, sem paralelismo (pdb/breakpoint)
-uv run --extra dev pytest --cov=scripts/supraharmonicos --cov-report=term-missing   # cobertura (~90 %)
+uv run --extra dev pytest --cov=scripts/supraharmonicos --cov-report=term-missing   # cobertura do motor (~90 %)
+scripts/ci.sh cobertura                   # a do motor, da interface e do sh_placa ([tool.coverage] do pyproject.toml)
 uv run --extra dev ruff check .
 ```
 

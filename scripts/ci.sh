@@ -10,6 +10,8 @@
 #   scripts/ci.sh firmware         gcc -Werror no ler_adc.c e shellcheck nos scripts de shell
 #   scripts/ci.sh interface [K/N]  os testes da interface gráfica (PySide6 e pytest-qt, sem tela); K/N: só a parte K
 #                                  de N (a CI do GitHub roda as partes em jobs paralelos)
+#   scripts/ci.sh cobertura [ARGS] a suíte com a interface (Python 3.13) e a cobertura de cada pacote: o motor, a
+#                                  interface e o sh_placa (o pyproject.toml diz quais); ARGS vão para o pytest
 #
 # Precisa do uv (que baixa sozinho as versões do Python e o shellcheck) e do gcc. Sem o zpaq, os testes do
 # compactar_amostras são pulados (a CI os roda: sudo apt install zpaq); sem o gcc-arm-linux-gnueabihf, o ler_adc.c
@@ -57,6 +59,19 @@ interface() {   # a interface sozinha (os jobs dela no GitHub, ao lado dos de te
         tests/test_interface.py tests/test_gui_*.py tests/test_arquitetura.py tests/test_marca.py
 }
 
+cobertura() {   # a suíte com a interface e a cobertura dos três pacotes ([tool.coverage] do pyproject.toml)
+    etapa "pytest com a cobertura (Python 3.13, com a interface) $*"
+    QT_QPA_PLATFORM=offscreen uvpy 3.13 com_qt pytest --cov --cov-report= "$@"
+    etapa "a cobertura de cada pacote"
+    local pacote total
+    for pacote in supraharmonicos sh_analyzer_gui sh_placa; do
+        total=$(uvpy 3.13 com_qt coverage report --include="scripts/${pacote}/*" --format=total)
+        printf '%-16s %s %%\n' "$pacote" "$total"
+        if [[ -n ${GITHUB_STEP_SUMMARY:-} ]]; then printf -- '- `%s`: %s %%\n' "$pacote" "$total" >> "$GITHUB_STEP_SUMMARY"; fi
+    done
+    printf '%-16s %s %%\n' "os três" "$(uvpy 3.13 com_qt coverage report --format=total)"
+}
+
 firmware() {
     etapa "gcc -Werror: firmware/ler_adc.c (o clpru da PRU é proprietário e fica de fora)"
     gcc -std=gnu11 -Wall -Wextra -Werror -fsyntax-only firmware/ler_adc.c
@@ -80,7 +95,8 @@ case "${1:-tudo}" in
     testes)    suite "${2:-3.13}" sem_qt "${@:3}" ;;
     firmware)  firmware ;;
     interface) interface "${2:-}" ;;
-    -h|--help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-    *)         echo "Uso: scripts/ci.sh [tudo | rapido | testes [VERSAO] | firmware | interface]  (--help para detalhes)" >&2; exit 2 ;;
+    cobertura) cobertura "${@:2}" ;;
+    -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *)         echo "Uso: scripts/ci.sh [tudo | rapido | testes [VERSAO] | firmware | interface | cobertura]  (--help para detalhes)" >&2; exit 2 ;;
 esac
 etapa "tudo certo"

@@ -21,7 +21,7 @@ from sh_analyzer_gui.app import criar_aplicacao  # noqa: E402
 from sh_analyzer_gui.areas.aquisicao.manutencao.secao import PAGINAS  # noqa: E402
 from sh_analyzer_gui.janela import AREA_AQUISICAO, JanelaPrincipal  # noqa: E402
 from sh_analyzer_gui.servicos import conexao_da_placa  # noqa: E402
-from sh_placa import atualizacao, chaves  # noqa: E402
+from sh_placa import atualizacao, chaves, servidor_do_simulador  # noqa: E402
 from sh_placa.descoberta import Descoberta, FonteSimulador  # noqa: E402
 from sh_placa.simulador import VERSAO_ANTIGA  # noqa: E402
 from test_gui_jornada_aquisicao import clicar, esperar_a_placa, secao  # noqa: E402
@@ -48,6 +48,8 @@ def janela(qapp, config_limpa, qtbot, tmp_path, monkeypatch):
     monkeypatch.setenv("DADOS", str(tmp_path / "dados"))
     monkeypatch.setattr(chaves, "CofreDeSenhas", CofreFalso)
     monkeypatch.setattr(conexao_da_placa, "INTERVALO_DO_REINICIO_S", 0.5)
+    monkeypatch.setattr(servidor_do_simulador, "TEMPO_DO_BOOT_S", 1.0)      # o reinício em 1 s, a PRU 0,5 s depois
+    monkeypatch.setattr(servidor_do_simulador, "ATRASO_DA_PRU_S", 0.5)
     firmware = {"atual": LIMPO}
     monkeypatch.setattr(atualizacao, "firmware_do_aplicativo", lambda *a, **k: firmware["atual"])
     preferencias.mudar_cenario_do_simulador("firmware_antigo")

@@ -23,8 +23,11 @@ ESPERA_DO_REINICIO_MS = 60_000
 
 @pytest.fixture(autouse=True)
 def reinicio_rapido(monkeypatch):
-    """A placa simulada volta do reinício em ~6 s: tenta a cada meio segundo, em vez de 3 s."""
+    """A placa simulada volta do reinício em 1 s (e não 6) e a PRU meio segundo depois (e não 4): a ordem dos eventos
+    é a mesma, o SSH antes da PRU. A conexão tenta a cada meio segundo, em vez de 3 s."""
     monkeypatch.setattr(conexao_da_placa, "INTERVALO_DO_REINICIO_S", 0.5)
+    monkeypatch.setattr(servidor_do_simulador, "TEMPO_DO_BOOT_S", 1.0)
+    monkeypatch.setattr(servidor_do_simulador, "ATRASO_DA_PRU_S", 0.5)
 
 
 def esperar_a_leitura(qtbot, area):
