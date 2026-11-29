@@ -82,8 +82,19 @@ class InspetorDaFonte(QScrollArea):
             self.fonte = None
 
     def _tema_mudou(self, _tema: Tema) -> None:
+        # Escondido (o Inspetor mostra outra coisa, ou está fechado), ele se refaz ao aparecer: a troca de tema não
+        # espera por ele (~40 ms; docs/gui-melhorias.md, seção 7).
         if self.fonte is not None:
+            if self.isVisible():
+                self._montar()
+            else:
+                self._remontar = True
+
+    def showEvent(self, evento) -> None:
+        if getattr(self, "_remontar", False) and self.fonte is not None:
+            self._remontar = False
             self._montar()
+        super().showEvent(evento)
 
     def _estado_mudou(self, _fonte: FonteDoProjeto) -> None:
         self._atualizar_estado()

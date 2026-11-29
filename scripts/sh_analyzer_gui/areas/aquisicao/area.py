@@ -34,6 +34,7 @@ from ...servicos.monitor_da_placa import MonitorDaPlaca
 from ...servicos.saude_da_placa import SaudeDaPlaca
 from ...servicos.sistema_da_placa import SistemaDaPlaca
 from ...servicos.transferencias import TransferenciasDaPlaca
+from ...tema.aplicar import aparencia
 from . import entradas_do_caderno
 from .arquivos import Arquivos
 from .capturar import Capturar
@@ -71,6 +72,7 @@ class AreaDeAquisicao(QWidget):
         self.lateral = BarraLateral(conexao)
         self.secoes = QStackedWidget()
         self.secoes.setObjectName("secoes_aquisicao")
+        aparencia().adormecidas.acompanhar(self.secoes)        # as seções escondidas fora da troca de tema
         self.transferencias = transferencias if transferencias is not None else TransferenciasDaPlaca(conexao, saude,
                                                                                                     parent=self)
         opcoes = dict(opcoes_da_captura or {})

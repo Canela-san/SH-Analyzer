@@ -21,6 +21,7 @@ from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtGui import QColor, QGuiApplication, QPalette
 from PySide6.QtWidgets import QApplication
 
+from .adormecidas import PaginasAdormecidas
 from .svgs import arquivo_svg
 from .tokens import TEMAS, Tema
 
@@ -42,6 +43,7 @@ class Aparencia(QObject):
         self.movimento = "sistema"
         self.densidade = "confortavel"
         self._com_fusion = False
+        self.adormecidas = PaginasAdormecidas(self)     # as páginas escondidas fora da troca (adormecidas.py)
 
     def aplicar(self, modo: str = "sistema") -> Tema:
         """Aplica ``modo`` (``"sistema"``, ``"escuro"`` ou ``"claro"``) e devolve o tema em uso."""
@@ -62,6 +64,8 @@ class Aparencia(QObject):
           nova, num passo por widget (0,2 + 0,3 s).
         * **Sem o filtro dos nomes acessíveis** durante a troca: cada widget repolido passava por ele, em Python (os
           nomes já estão dados; o filtro volta logo depois).
+        * **Sem as páginas escondidas** das pilhas acompanhadas (``adormecidas.py``): elas são repolidas ao aparecer.
+          Com as Figuras e a Aquisição montadas e escondidas, a troca foi de ~0,5 s para ~0,29 s.
         """
         filtro = getattr(self._app, "_nomes_acessiveis", None)
         if filtro is not None:
@@ -70,11 +74,12 @@ class Aparencia(QObject):
             if not self._com_fusion:
                 self._app.setStyle("Fusion")
                 self._com_fusion = True
-            if self._app.styleSheet():
-                self._app.setStyleSheet("")
-            if paleta is not None:
-                self._app.setPalette(paleta)
-            self._app.setStyleSheet(qss)
+            with self.adormecidas.durante_a_troca():
+                if self._app.styleSheet():
+                    self._app.setStyleSheet("")
+                if paleta is not None:
+                    self._app.setPalette(paleta)
+                self._app.setStyleSheet(qss)
         finally:
             if filtro is not None:
                 self._app.installEventFilter(filtro)

@@ -254,6 +254,7 @@ class JanelaPrincipal(QMainWindow):
         for pagina in self._paginas_das_areas.values():
             self.paginas.addWidget(pagina)
         self.setCentralWidget(self.paginas)
+        aparencia().adormecidas.acompanhar(self.paginas)      # as áreas escondidas fora da troca de tema
         self._criar_alfinete_do_caderno()
         self.conexao_da_placa.mudou.connect(self._placa_mudou)
         self.saude_da_placa.mudou.connect(self._placa_mudou)
