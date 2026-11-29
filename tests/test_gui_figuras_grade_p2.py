@@ -121,6 +121,9 @@ def test_a_conferencia_as_passadas_a_imagem_e_a_lista(janela, qtbot, tmp_path): 
     # A conferência embaixo da página, refeita a cada desenho; o "Corrigir" da letra é um passo do desfazer.
     assert conferencia.avisos and conferencia.cabeca.text().startswith("Conferência")
     letra = next(a for a in conferencia.avisos if a.tipo == "letra")
+    altura = conferencia.height()
+    conferencia.abrir()                                   # a lista por cima: a linha não muda de altura
+    assert conferencia.corpo.isVisible() and conferencia.height() == altura
     linha = conferencia.findChild(QWidget, f"aviso_{letra.tipo}")
     passos = pilha.index()
     with qtbot.waitSignal(area.desenhada, timeout=ESPERA_MS):

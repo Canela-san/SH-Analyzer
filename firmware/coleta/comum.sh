@@ -101,10 +101,12 @@ argumento_de_faixa() {   # $1 = canais, $2 = faixa total (V)
 valida_faixa() { case "$1" in 20.48|10.24|5.12) return 0 ;; esac; return 1; }
 
 # O resumo de um canal pelo 'ler_adc resumo' (milissegundos, contra ~0,6 s do od e do awk aqui e bem mais no
-# Cortex-A8): os 8 campos do medir_sinal. Falha (e quem chama usa o awk) sem o ler_adc, com um que ainda não tem o
-# resumo, ou com um .bin que ele recusa.
+# Cortex-A8): os 8 campos do medir_sinal. Falha (e quem chama usa o awk) sem o ler_adc compilado (um falso dos testes
+# é um script, e cada chamada dele contaria como uma captura), com um que ainda não tem o resumo, ou com um .bin que
+# ele recusa.
 resumo_pelo_ler_adc() {   # $1 = arquivo, $2 = posição do canal (0..), $3 = faixa total (V), $4 = taxa total (Hz), $5 = N
     [ -n "$RESUMO_ADC" ] && [ -x "$RESUMO_ADC" ] || return 1
+    [ "$(head -c 4 "$RESUMO_ADC" 2>/dev/null | od -An -c | tr -d ' ')" = '177ELF' ] || return 1   # o executável do gcc
     local linha campos
     linha=$("$RESUMO_ADC" resumo "$1" --amostras "$5" --faixa "$3" --taxa "$4" 2>/dev/null </dev/null \
         | sed -n "$(($2 + 1))p") || return 1
