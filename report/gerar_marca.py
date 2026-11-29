@@ -19,11 +19,13 @@ Tudo sai em ``docs/images/``:
   sobre qualquer área de trabalho ou aba: uma tela de osciloscópio pequena, no azul-marinho do banner antigo
   (``banner.svg``, que fica no repositório e não é gerado aqui);
 * ``app-icon-small.svg``: o mesmo ícone para 16 a 32 px, simplificado (traço grosso, menos ondulação, sem grade nem
-  brilho), porque nesses tamanhos a ondulação do desenho detalhado vira uma mancha.
+  brilho), porque nesses tamanhos a ondulação do desenho detalhado vira uma mancha;
+* ``readme/cadeia-light.svg`` e ``-dark.svg``: a cadeia do sinal no README, da rede ao aplicativo, em seis cartões
+  com um desenho cada (a onda, o transformador, os degraus do ADC, o relógio da PRU, o arquivo e o espectro).
 
 Uso (na raiz do repositório)::
 
-    uv run report/gerar_marca.py                 # refaz os seis SVGs em docs/images/
+    uv run report/gerar_marca.py                 # refaz os SVGs em docs/images/
     uv run report/gerar_marca.py --saida PASTA   # grava em outra pasta, para comparar antes de trocar
 
 A saída é determinística: rodar de novo sem mudar o código não muda nenhum arquivo, e ``tests/test_marca.py``
@@ -249,9 +251,97 @@ def svgs() -> dict[str, str]:
     for tema in ("light", "dark"):
         arquivos[f"banner-logo-spectrum-{tema}.svg"] = banner(tema)
         arquivos[f"logo-{tema}.svg"] = logo(tema)
+    for tema in TEMAS:
+        arquivos[f"readme/cadeia-{tema}.svg"] = cadeia(tema)
     arquivos["app-icon.svg"] = icone_app()
     arquivos["app-icon-small.svg"] = icone_app(pequeno=True)
     return arquivos
+
+
+# ---------------------------------------------------------------- a cadeia do sinal (o README)
+
+ETAPAS = (
+    ("rede", "A rede", "60 Hz + 2–150 kHz"),
+    ("sensores", "Sensores", "tensão e corrente"),
+    ("adc", "ADS8688", "16 bits · 8 canais"),
+    ("pru", "PRU", "tempo real · 400 kS/s"),
+    ("arm", "ARM", "um .bin com CRC-32"),
+    ("app", "SH-Analyzer", "espectro e figuras"),
+)
+GRUPOS = (("A REDE", 0, 0), ("PCB PRÓPRIA", 1, 2), ("BEAGLEBONE BLACK", 3, 4), ("SEU COMPUTADOR", 5, 5))
+CARTAO, VAO, X0, Y_CARTAO, ALTO = 140, 26, 8, 44, 112
+
+
+def _desenho(nome, cx, cy, c):
+    """O desenho de uma etapa, centrado em ``(cx, cy)``, ~64 × 28."""
+    traco = f'fill="none" stroke="{c["sky"]}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'
+    if nome == "rede":
+        return f'  <path d="{onda_marca(cx - 32, cx + 32, cy, 12, ciclos=11, ondulacao=0.3)}" {traco}/>\n'
+    if nome == "sensores":                      # o transformador: duas bobinas e o núcleo entre elas
+        bobina = lambda x: "M" + " ".join(  # noqa: E731
+            f"{x + 6 * math.sin(math.pi * k / 8):.2f},{cy - 14 + 28 * k / 32:.2f}" for k in range(33))
+        return (f'  <path d="{bobina(cx - 16)}" {traco}/>\n'
+                f'  <path d="{bobina(cx + 10)}" {traco}/>\n'
+                f'  <line x1="{cx - 1}" y1="{cy - 15}" x2="{cx - 1}" y2="{cy + 15}" stroke="{c["muted"]}" stroke-width="1.5"/>\n'
+                f'  <line x1="{cx + 3}" y1="{cy - 15}" x2="{cx + 3}" y2="{cy + 15}" stroke="{c["muted"]}" stroke-width="1.5"/>\n')
+    if nome == "adc":                           # os degraus da quantização sobre a curva
+        degraus = "M" + " ".join(f"{cx - 30 + 6 * k:.1f},{cy + 12 - 24 * round(4 * math.sin(math.pi * k / 20)) / 4:.1f} "
+                                 f"{cx - 24 + 6 * k:.1f},{cy + 12 - 24 * round(4 * math.sin(math.pi * k / 20)) / 4:.1f}"
+                                 for k in range(10))
+        curva = "M" + " ".join(f"{cx - 30 + 60 * u / 40:.2f},{cy + 12 - 24 * math.sin(math.pi * u / 40):.2f}"
+                               for u in range(41))
+        return (f'  <path d="{curva}" fill="none" stroke="{c["muted"]}" stroke-width="1.5" stroke-dasharray="3 3"/>\n'
+                f'  <path d="{degraus}" {traco}/>\n')
+    if nome == "pru":                           # o relógio: a onda quadrada com o pulso de cada amostra
+        pontos = []
+        for k in range(5):
+            x = cx - 30 + 12 * k
+            pontos += [f"{x},{cy + 10}", f"{x},{cy - 10}", f"{x + 6},{cy - 10}", f"{x + 6},{cy + 10}"]
+        pontos.append(f"{cx + 30},{cy + 10}")
+        return f'  <path d="M{" L".join(pontos)}" {traco}/>\n'
+    if nome == "arm":                           # o arquivo, com o cabeçalho em destaque
+        x, y = cx - 12, cy - 15
+        return (f'  <path d="M{x},{y} h16 l8,8 v22 h-24 z" {traco}/>\n'
+                f'  <path d="M{x + 16},{y} v8 h8" {traco}/>\n'
+                f'  <line x1="{x + 4}" y1="{y + 13}" x2="{x + 20}" y2="{y + 13}" stroke="{c["amber"]}" stroke-width="2.5" stroke-linecap="round"/>\n'
+                f'  <line x1="{x + 4}" y1="{y + 19}" x2="{x + 20}" y2="{y + 19}" stroke="{c["muted"]}" stroke-width="1.5" stroke-linecap="round"/>\n'
+                f'  <line x1="{x + 4}" y1="{y + 24}" x2="{x + 16}" y2="{y + 24}" stroke="{c["muted"]}" stroke-width="1.5" stroke-linecap="round"/>\n')
+    # o espectro: o piso, o 60 Hz e três picos de supraharmônicos em âmbar
+    base = cy + 13
+    piso = f'M{cx - 32},{base - 4} H{cx + 32}'
+    picos = "".join(f'  <line x1="{x}" y1="{base - 4}" x2="{x}" y2="{base - h}" stroke="{c["amber"]}" stroke-width="2.5" stroke-linecap="round"/>\n'
+                    for x, h in ((cx - 8, 18), (cx + 8, 14), (cx + 22, 20)))
+    return (f'  <path d="{piso}" {traco}/>\n'
+            f'  <line x1="{cx - 28}" y1="{base - 4}" x2="{cx - 28}" y2="{base - 28}" {traco}/>\n' + picos)
+
+
+def cadeia(tema):
+    """A cadeia do sinal em seis cartões, com os grupos (a PCB, a BeagleBone, o computador) em cima."""
+    c = TEMAS[tema]
+    largura = X0 * 2 + 6 * CARTAO + 5 * VAO
+    altura = Y_CARTAO + ALTO + 8
+    partes = [svg_abre(largura, altura, "A cadeia do sinal do SH-Analyzer: a rede com os supraharmônicos, os sensores "
+                       "isolados e o ADC ADS8688 na PCB própria, a PRU (tempo real, 400 kS/s) e o ARM (o arquivo .bin "
+                       "com CRC-32) na BeagleBone Black e o aplicativo no seu computador. Fundo transparente.")]
+    x_de = [X0 + k * (CARTAO + VAO) for k in range(6)]
+    for rotulo, a, b in GRUPOS:
+        x1, x2 = x_de[a] + 4, x_de[b] + CARTAO - 4
+        partes.append(f'  <path d="M{x1},{Y_CARTAO - 10} v-6 H{x2} v6" fill="none" stroke="{c["muted"]}" stroke-opacity="0.6" stroke-width="1"/>\n'
+                      f'  <text x="{(x1 + x2) / 2}" y="{Y_CARTAO - 22}" text-anchor="middle" font-family="{SANS}" font-size="11" font-weight="600" letter-spacing="1.2" fill="{c["muted"]}">{rotulo}</text>\n')
+    for k, (nome_da_etapa, titulo, legenda) in enumerate(ETAPAS):
+        x = x_de[k]
+        cx = x + CARTAO / 2
+        destaque = nome_da_etapa == "app"
+        partes.append(f'  <rect x="{x}" y="{Y_CARTAO}" width="{CARTAO}" height="{ALTO}" rx="14" fill="{c["sutil"]}" fill-opacity="0.04" '
+                      f'stroke="{c["amber"] if destaque else c["sutil"]}" stroke-opacity="{0.9 if destaque else 0.3}" stroke-width="1.5"/>\n')
+        partes.append(_desenho(nome_da_etapa, cx, Y_CARTAO + 34, c))
+        partes.append(f'  <text x="{cx}" y="{Y_CARTAO + 76}" text-anchor="middle" font-family="{SANS}" font-size="15" font-weight="700" fill="{c["fg"]}">{titulo}</text>\n'
+                      f'  <text x="{cx}" y="{Y_CARTAO + 95}" text-anchor="middle" font-family="{SANS}" font-size="11.5" fill="{c["muted"]}">{legenda}</text>\n')
+        if k < 5:
+            xa, xb, y = x + CARTAO + 4, x + CARTAO + VAO - 4, Y_CARTAO + ALTO / 2
+            partes.append(f'  <path d="M{xa},{y} H{xb - 1} M{xb - 6},{y - 5} L{xb},{y} L{xb - 6},{y + 5}" fill="none" stroke="{c["sky"]}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>\n')
+    partes.append("</svg>\n")
+    return "".join(partes)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -263,6 +353,7 @@ def main(argv: list[str] | None = None) -> int:
     args.saida.mkdir(parents=True, exist_ok=True)
     for nome_arquivo, conteudo in svgs().items():
         destino = args.saida / nome_arquivo
+        destino.parent.mkdir(parents=True, exist_ok=True)
         destino.write_text(conteudo, encoding="utf-8")
         log.info(f"-> {destino}")
     return 0

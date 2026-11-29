@@ -38,6 +38,9 @@ Indo ao laboratório validar o projeto inteiro? Siga o [`lab-procedure.md`](lab-
 
 ## Preparar a BeagleBone
 
+> [!WARNING]
+> **Ligue a fonte de 5 V na BeagleBone.** A placa de aquisição recebe o +5 V por um pino que a BeagleBone só energiza pela entrada da fonte: alimentada só pelo USB, ela liga, mas o ADC fica desligado (o `ler_adc` para com "o ADC não está respondendo"). O USB continua sendo a ligação com o computador.
+
 **Antes de ligar:** conecte a placa de aquisição ao frontend analógico com o cabo mais curto possível. Jumpers longos acoplam ruído no barramento SPI e saturam as leituras do ADC.
 
 **Pré-requisitos na BeagleBone:** `gcc` e o compilador `clpru` da Texas Instruments.

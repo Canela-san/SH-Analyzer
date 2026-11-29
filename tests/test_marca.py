@@ -38,9 +38,9 @@ def test_svgs_sao_xml_valido_com_titulo_e_descricao(gm):
         assert raiz.getElementsByTagName("desc")[0].firstChild.data, nome
 
 
-def test_main_grava_os_seis_arquivos_na_pasta_pedida(gm, tmp_path):
+def test_main_grava_os_arquivos_na_pasta_pedida(gm, tmp_path):
     assert gm.main(["--saida", str(tmp_path)]) == 0
-    assert sorted(p.name for p in tmp_path.iterdir()) == sorted(gm.svgs())
+    assert sorted(p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*.svg")) == sorted(gm.svgs())
 
 
 def test_a_interface_grafica_leva_o_icone_atual():
