@@ -7,6 +7,9 @@
 # A pasta do firmware: o ler_adc, o código e as pastas das coletas (o 'lab trazer' as busca lá).
 DIR_FIRMWARE=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 LER_ADC=${SH_LER_ADC:-$DIR_FIRMWARE/ler_adc}       # SH_LER_ADC: um ler_adc falso, nos testes
+# O 'ler_adc resumo' (em C) no lugar do od e do awk das estatísticas: o próprio ler_adc na placa; com um ler_adc falso
+# (SH_LER_ADC), só o que SH_RESUMO_ADC apontar (o ler_adc compilado no computador, nos testes; vazio: o awk).
+if [ -n "${SH_LER_ADC:-}" ]; then RESUMO_ADC=${SH_RESUMO_ADC:-}; else RESUMO_ADC=${SH_RESUMO_ADC:-$LER_ADC}; fi
 CLOCK_PRU=200000000
 AMOSTRAS_POR_BLOCO=1048576
 TETO_TICKS_RAPIDO=477                               # o teto medido da PRU (ler_adc.c): só para as estimativas
@@ -97,11 +100,29 @@ argumento_de_faixa() {   # $1 = canais, $2 = faixa total (V)
 
 valida_faixa() { case "$1" in 20.48|10.24|5.12) return 0 ;; esac; return 1; }
 
+# O resumo de um canal pelo 'ler_adc resumo' (milissegundos, contra ~0,6 s do od e do awk aqui e bem mais no
+# Cortex-A8): os 8 campos do medir_sinal. Falha (e quem chama usa o awk) sem o ler_adc, com um que ainda não tem o
+# resumo, ou com um .bin que ele recusa.
+resumo_pelo_ler_adc() {   # $1 = arquivo, $2 = posição do canal (0..), $3 = faixa total (V), $4 = taxa total (Hz), $5 = N
+    [ -n "$RESUMO_ADC" ] && [ -x "$RESUMO_ADC" ] || return 1
+    local linha campos
+    linha=$("$RESUMO_ADC" resumo "$1" --amostras "$5" --faixa "$3" --taxa "$4" 2>/dev/null </dev/null \
+        | sed -n "$(($2 + 1))p") || return 1
+    read -r -a campos <<< "$linha"
+    [ "${#campos[@]}" -eq 9 ] || return 1
+    echo "${campos[*]:1}"
+}
+
 # Estatísticas de um canal de um .bin, nas primeiras N amostras brutas depois do cabeçalho (padrão 262144:
 # ~0,65 s a 400 kS/s, ~40 ciclos de 60 Hz): "mínimo máximo média rms_ac vpp saturadas constante", em volts no pino
 # (constante = 1 se todas as amostras do canal são iguais: o ADC mudo).
 estatisticas_do_canal() {   # $1 = arquivo, $2 = nº de canais, $3 = posição do canal (0..), $4 = faixa total (V), [$5 = N]
-    local n=${5:-262144}
+    local n=${5:-262144} resumo
+    if resumo=$(resumo_pelo_ler_adc "$1" "$3" "$4" 1 "$n"); then
+        read -r -a resumo <<< "$resumo"
+        echo "${resumo[*]:0:7}"
+        return 0
+    fi
     od -An -tu2 -v -j "$(tamanho_do_cabecalho "$1")" -N $((n * 2)) "$1" | tr -s ' ' '\n' \
         | LC_ALL=C awk -v nc="$2" -v pos="$3" -v faixa="$4" '
             NF { if ((k++ % nc) != pos) next
@@ -122,6 +143,7 @@ estatisticas_do_canal() {   # $1 = arquivo, $2 = nº de canais, $3 = posição d
 # sem um sinal periódico claro (menos de 16 LSB de pico a pico ou menos de 4 subidas).
 medir_sinal() {   # $1 = arquivo, $2 = nº de canais, $3 = posição do canal (0..), $4 = faixa total (V), $5 = taxa total (Hz), [$6 = N]
     local n=${6:-131072}
+    resumo_pelo_ler_adc "$1" "$3" "$4" "$5" "$n" && return 0
     od -An -tu2 -v -j "$(tamanho_do_cabecalho "$1")" -N $((n * 2)) "$1" | tr -s ' ' '\n' \
         | LC_ALL=C awk -v nc="$2" -v pos="$3" -v faixa="$4" -v fs="$5" '
             NF { if ((k++ % nc) != pos) next
