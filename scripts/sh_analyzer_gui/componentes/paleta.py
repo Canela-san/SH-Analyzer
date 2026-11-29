@@ -19,10 +19,12 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QDialog,
     QFrame,
+    QHBoxLayout,
     QHeaderView,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QPushButton,
     QStyle,
     QStyledItemDelegate,
     QStyleOptionViewItem,
@@ -112,7 +114,11 @@ def buscar(acoes, busca: str) -> list[Resultado]:
         if not texto or id(acao) in vistas:
             continue
         vistas.add(id(acao))
-        pontos = pontuar(alvo, normalizar(texto))
+        normal = normalizar(texto)
+        # "Vista: Rede de casa": o nome depois do tipo conta como o começo (a vista antes da anotação que a cita).
+        partes = [normal] + ([normal.split(": ", 1)[1]] if ": " in normal else [])
+        notas = [p for p in (pontuar(alvo, parte) for parte in partes) if p is not None]
+        pontos = max(notas) if notas else None
         if pontos is not None:
             resultados.append(Resultado(acao, texto, pontos))
     return sorted(resultados, key=lambda r: (-r.pontos, normalizar(r.texto)))
@@ -150,7 +156,7 @@ class PaletaDeComandos(QFrame):
         self.setFixedWidth(LARGURA)
         self.campo = QLineEdit()
         self.campo.setObjectName("busca_paleta")
-        self.campo.setPlaceholderText(self.tr("Buscar um comando…"))
+        self.campo.setPlaceholderText(self.tr("Buscar um comando, uma vista, um traço, uma anotação ou uma página…"))
         fonte = QFont()
         fonte.setPixelSize(TAMANHOS["titulo_painel"])
         self.campo.setFont(fonte)
@@ -167,10 +173,14 @@ class PaletaDeComandos(QFrame):
         self.campo.textChanged.connect(self._filtrar)
         self.campo.installEventFilter(self)
         self._acoes: list[QAction] = []
+        self._itens: list[QAction] = []
 
-    def abrir(self, acoes) -> None:
-        """Mostra a paleta no alto da janela, com o campo vazio e todas as ações."""
+    def abrir(self, acoes, itens=()) -> None:
+        """Mostra a paleta no alto da janela, com o campo vazio e todas as ações. ``itens``: o que mais se busca
+        (as vistas, os traços, as anotações e as páginas do caderno, como ações que levam até eles), que só aparece
+        com algo escrito no campo."""
         self._acoes = list(acoes)
+        self._itens = list(itens)
         self.campo.clear()
         self._filtrar("")
         pai = self.parentWidget()
@@ -181,7 +191,7 @@ class PaletaDeComandos(QFrame):
 
     def _filtrar(self, busca: str) -> None:
         self.lista.clear()
-        for r in buscar(self._acoes, busca):
+        for r in buscar(self._acoes + (self._itens if busca.strip() else []), busca):
             item = QListWidgetItem(r.texto)
             item.setData(PAPEL_ACAO, r.acao)
             item.setData(PAPEL_ATALHO, atalho_de(r.acao))
@@ -229,7 +239,10 @@ class PaletaDeComandos(QFrame):
 
 
 class DialogoDeAtalhos(QDialog):
-    """Os atalhos de cada ação e os gestos do mouse, numa tabela."""
+    """Os atalhos de cada ação e os gestos do mouse, numa tabela. ``mudarPedido``: o "Mudar os atalhos…" (as
+    Configurações, na página dos atalhos)."""
+
+    mudarPedido = Signal()
 
     def __init__(self, acoes, parent: QWidget | None = None):
         super().__init__(parent)
@@ -248,8 +261,16 @@ class DialogoDeAtalhos(QDialog):
         for i, (nome, atalho) in enumerate(linhas):
             self.tabela.setItem(i, 0, QTableWidgetItem(nome))
             self.tabela.setItem(i, 1, QTableWidgetItem(atalho))
+        mudar = QPushButton(self.tr("Mudar os atalhos…"))
+        mudar.setObjectName("mudar_os_atalhos")
+        mudar.clicked.connect(self.mudarPedido)
+        mudar.clicked.connect(self.close)
+        rodape = QHBoxLayout()
+        rodape.addStretch(1)
+        rodape.addWidget(mudar)
         coluna = QVBoxLayout(self)
         coluna.addWidget(self.tabela)
+        coluna.addLayout(rodape)
 
     @property
     def linhas(self) -> list[tuple[str, str]]:

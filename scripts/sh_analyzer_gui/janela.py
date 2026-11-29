@@ -80,13 +80,16 @@ from .areas.analise.medidas import TabelaDeMedidas
 from .areas.aquisicao.barra_de_status import StatusDaPlaca
 from .areas.aquisicao.textos import resumo
 from .areas.configuracoes import DialogoDeConfiguracoes
+from .areas.sobre import url_das_notas, versao
 from .componentes import disposicoes
+from .componentes.atalhos import GerenteDeAtalhos
 from .componentes.avisos import ListaDeAvisos
 from .componentes.barra_superior import BarraSuperior
 from .componentes.basicos import Botao
 from .componentes.caderno_de_notas import CadernoDeNotas
 from .componentes.dialogo_de_erro import DialogoDeErro
 from .componentes.grade_de_vistas import DISPOSICOES, AbasEmGrade, nome_da_disposicao
+from .componentes.novidades import CartaoDeNovidades, deve_mostrar, texto_das_novidades
 from .componentes.painel import EstadoVazio, PainelComAbas, TituloDoPainel, TrilhoDoPainel, botao_de_icone
 from .componentes.painel_solto import EstadoDoPainel, PainelFixavel
 from .componentes.paleta import DialogoDeAtalhos, PaletaDeComandos
@@ -279,6 +282,12 @@ class JanelaPrincipal(QMainWindow):
         # abre uma janela no meio da pintura.
         self.dialogo_de_erro: DialogoDeErro | None = None
         relator().erroInesperado.connect(self._erro_inesperado, Qt.ConnectionType.QueuedConnection)
+        # Os atalhos que o usuário mudou (componentes/atalhos.py), depois de todas as ações criadas.
+        self.gerente_de_atalhos = GerenteDeAtalhos(self.acoes, self)
+        self.gerente_de_atalhos.aplicar_salvos()
+        # O "O que há de novo" na primeira abertura depois de uma atualização.
+        self.cartao_de_novidades = CartaoDeNovidades(self._centro_com_trilhos)
+        QTimer.singleShot(0, self._novidades_da_atualizacao)
 
     # ------------------------------------------------------------------ ações
 
@@ -294,6 +303,7 @@ class JanelaPrincipal(QMainWindow):
         if icone is not None:
             IconeDoTema(a, icone)
         rotulo = dica or texto
+        a.setProperty("dica_sem_atalho", rotulo)        # os atalhos editáveis refazem a dica com o atalho novo
         if not a.shortcut().isEmpty():
             rotulo += f" ({a.shortcut().toString(QKeySequence.SequenceFormat.NativeText)})"
         a.setToolTip(rotulo)
@@ -346,7 +356,14 @@ class JanelaPrincipal(QMainWindow):
         self._acao("historico", self.tr("Histórico do desfazer"), atalho="Ctrl+Alt+Z",
                    dica=self.tr("Os passos do projeto: voltar ou refazer vários de uma vez")).triggered.connect(
             self.mostrar_o_historico)
+        # Só com algum passo na pilha (como o desfazer e o refazer).
+        self.acoes["historico"].setEnabled(False)
+        for sinal in (self.grupo_desfazer.indexChanged, self.grupo_desfazer.activeStackChanged):
+            sinal.connect(lambda *_: self.acoes["historico"].setEnabled(
+                self.grupo_desfazer.activeStack() is not None and self.grupo_desfazer.activeStack().count() > 0))
         self._acao("paleta", self.tr("Paleta de comandos"), atalho="Ctrl+K").triggered.connect(self.abrir_paleta)
+        self._acao("novidades", self.tr("O que há de novo"),
+                   dica=self.tr("As novidades desta versão")).triggered.connect(self.mostrar_as_novidades)
         self._acao("atalhos", self.tr("Atalhos do teclado e do mouse"), atalho="Ctrl+/",
                    icone="livro").triggered.connect(self.mostrar_atalhos)
         self._acao("ajuda", self.tr("Guia do SH-Analyzer"), atalho="F1", icone="livro",
@@ -598,7 +615,59 @@ class JanelaPrincipal(QMainWindow):
     def abrir_paleta(self) -> None:
         if not hasattr(self, "paleta"):
             self.paleta = PaletaDeComandos(self)
-        self.paleta.abrir(self.acoes_da_paleta())
+        self.paleta.abrir(self.acoes_da_paleta(), self.itens_da_paleta())
+
+    def itens_da_paleta(self) -> list[QAction]:
+        """O que a paleta busca além dos comandos: as vistas, os traços, as anotações do projeto e as páginas do
+        caderno, cada um como uma ação que leva até ele (refeitas a cada abertura)."""
+        from .dados import notas
+        from .dados.anotacoes import rotulo
+
+        for antiga in getattr(self, "_itens_da_paleta", []):
+            antiga.deleteLater()
+        itens: list[QAction] = []
+
+        def item(texto: str, ir) -> None:
+            a = QAction(texto, self)
+            a.triggered.connect(ir)
+            itens.append(a)
+
+        projeto = self.projeto
+        for vista in (projeto.vistas if projeto is not None else ()):
+            item(self.tr("Vista: {}").format(vista.nome), partial(self.ir_para_a_vista, vista))
+            for traco in vista.tracos:
+                item(self.tr("Traço: {} ({})").format(traco.nome, vista.nome), partial(self.ir_para_o_traco, vista,
+                                                                                      traco))
+            for a in vista.anotacoes:
+                texto = a.texto or rotulo(a, frequencia=vista.tipo != "tempo")
+                item(self.tr("Anotação: {} ({})").format(texto, vista.nome), partial(self.ir_para_a_anotacao, vista,
+                                                                                   a.id))
+        for pagina in notas.paginas(preferencias.pasta_do_caderno()):
+            item(self.tr("Página do caderno: {}").format(pagina.titulo), partial(self.ir_para_a_pagina,
+                                                                                 pagina.caminho))
+        self._itens_da_paleta = itens
+        return itens
+
+    def ir_para_a_vista(self, vista: Vista, *_a) -> bool:
+        self.mostrar_area(AREA_ANALISE)
+        return self.area.ativar_vista(vista)
+
+    def ir_para_o_traco(self, vista: Vista, traco, *_a) -> None:
+        if self.ir_para_a_vista(vista) and self.selecao is not None:
+            self.selecao.definir([traco])
+
+    def ir_para_a_anotacao(self, vista: Vista, id_: str, *_a) -> None:
+        if not self.ir_para_a_vista(vista):
+            return
+        a = next((x for x in vista.anotacoes if x.id == id_), None)
+        if a is not None:
+            self.lista_de_anotacoes.mostrar(self.vistas.currentWidget())
+            self.lista_de_anotacoes.ir_para(a)
+
+    def ir_para_a_pagina(self, caminho, *_a) -> None:
+        if self.dock_caderno.isHidden():
+            self.acoes["caderno"].trigger()
+        self.caderno.abrir(caminho)
 
     def abrir_configuracoes(self, secao: str | None = None) -> DialogoDeConfiguracoes:
         """A tela de configurações (uma só por janela, não modal), na ``secao`` pedida (ou onde estava)."""
@@ -626,8 +695,24 @@ class JanelaPrincipal(QMainWindow):
             return set()
         return {f.caminho for f in self.projeto.fontes if not f.esta_ausente}
 
+    def _novidades_da_atualizacao(self) -> None:
+        if not isValid(self):
+            return
+        atual = versao()
+        if deve_mostrar(atual, preferencias.trocar_a_versao_aberta(atual)):
+            self.mostrar_as_novidades()
+
+    def mostrar_as_novidades(self) -> bool:
+        texto = texto_das_novidades()
+        if not texto:
+            return False
+        atual = versao()
+        self.cartao_de_novidades.mostrar(atual, texto, url_das_notas(atual))
+        return True
+
     def mostrar_atalhos(self) -> DialogoDeAtalhos:
         self.dialogo_de_atalhos = DialogoDeAtalhos(self.acoes_da_paleta(), self)
+        self.dialogo_de_atalhos.mudarPedido.connect(lambda: self.abrir_configuracoes("atalhos"))
         self.dialogo_de_atalhos.show()
         return self.dialogo_de_atalhos
 

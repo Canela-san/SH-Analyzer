@@ -12,6 +12,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
@@ -21,10 +22,12 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QHeaderView,
+    QKeySequenceEdit,
     QLabel,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QPushButton,
     QSpinBox,
     QStackedWidget,
     QTableWidget,
@@ -32,6 +35,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from shiboken6 import isValid
 
 from .. import preferencias
 from ..ajuda import botao_de_ajuda
@@ -61,7 +65,7 @@ def _dica(texto: str) -> QLabel:
 class DialogoDeConfiguracoes(QDialog):
     """``janela``: a ``JanelaPrincipal`` (os serviços do cache e as perguntas ao usuário)."""
 
-    SECOES = ("aparencia", "numeros", "unidades", "pastas", "cache", "atualizacoes", "sobre")
+    SECOES = ("aparencia", "numeros", "unidades", "atalhos", "pastas", "cache", "atualizacoes", "sobre")
 
     def __init__(self, janela):
         super().__init__(janela)
@@ -77,6 +81,7 @@ class DialogoDeConfiguracoes(QDialog):
         paginas = {"aparencia": (self.tr("Aparência"), "sol", self._pagina_aparencia()),
                    "numeros": (self.tr("Números"), "regua", self._pagina_numeros()),
                    "unidades": (self.tr("Unidades"), "chip", self._pagina_unidades()),
+                   "atalhos": (self.tr("Atalhos"), "raio", self._pagina_atalhos()),
                    "pastas": (self.tr("Pastas"), "pasta", self._pagina_pastas()),
                    "cache": (self.tr("Cache"), "disco", self._pagina_cache()),
                    "atualizacoes": (self.tr("Atualizações"), "baixar", self._pagina_atualizacoes()),
@@ -219,6 +224,134 @@ class DialogoDeConfiguracoes(QDialog):
 
     def _mostrar_a_escala(self) -> None:
         self.reabrir.setVisible(preferencias.escala_salva() != preferencias.escala_em_uso())
+
+    # ------------------------------------------------------------------ os atalhos
+
+    def _pagina_atalhos(self) -> QWidget:
+        """Os atalhos de cada ação da janela: o campo grava a tecla apertada; um atalho de outra ação avisa e
+        oferece trocar; "Padrão" volta o de fábrica (componentes/atalhos.py)."""
+        pagina = QWidget()
+        coluna = QVBoxLayout(pagina)
+        coluna.setContentsMargins(0, 0, 0, 0)
+        coluna.setSpacing(8)
+        cabecalho = QLabel(self.tr("Atalhos"))
+        fonte = cabecalho.font()
+        fonte.setPixelSize(TAMANHOS["titulo_painel"])
+        fonte.setWeight(fonte.Weight.DemiBold)
+        cabecalho.setFont(fonte)
+        coluna.addWidget(cabecalho)
+        self.busca_de_atalhos = QLineEdit()
+        self.busca_de_atalhos.setObjectName("busca_de_atalhos")
+        self.busca_de_atalhos.setPlaceholderText(self.tr("Buscar um comando…"))
+        self.busca_de_atalhos.textChanged.connect(self._filtrar_atalhos)
+        coluna.addWidget(self.busca_de_atalhos)
+        gerente = self.janela.gerente_de_atalhos
+        nomes = sorted(gerente.acoes, key=lambda n: gerente.acoes[n].text().replace("&", "").lower())
+        nomes = [n for n in nomes if gerente.acoes[n].text().strip()]
+        self.tabela_de_atalhos = QTableWidget(len(nomes), 3)
+        self.tabela_de_atalhos.setObjectName("tabela_de_atalhos_editaveis")
+        self.tabela_de_atalhos.setHorizontalHeaderLabels([self.tr("Comando"), self.tr("Atalho"), ""])
+        self.tabela_de_atalhos.verticalHeader().hide()
+        self.tabela_de_atalhos.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        self.tabela_de_atalhos.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        cabecalho_da_tabela = self.tabela_de_atalhos.horizontalHeader()
+        cabecalho_da_tabela.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        cabecalho_da_tabela.setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)
+        cabecalho_da_tabela.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
+        self.tabela_de_atalhos.setColumnWidth(1, 170)
+        self.campos_de_atalho: dict[str, QKeySequenceEdit] = {}
+        for i, nome in enumerate(nomes):
+            acao = gerente.acoes[nome]
+            item = QTableWidgetItem(acao.text().replace("&", ""))
+            item.setData(Qt.ItemDataRole.UserRole, nome)
+            item.setToolTip(acao.property("dica_sem_atalho") or "")
+            self.tabela_de_atalhos.setItem(i, 0, item)
+            campo = QKeySequenceEdit(acao.shortcut())
+            campo.setObjectName(f"atalho_{nome}")
+            campo.setMaximumSequenceLength(1)
+            campo.setClearButtonEnabled(True)
+            campo.editingFinished.connect(lambda n=nome: self._mudar_atalho(n))
+            self.campos_de_atalho[nome] = campo
+            self.tabela_de_atalhos.setCellWidget(i, 1, campo)
+            padrao = QPushButton(self.tr("Padrão"))
+            padrao.setObjectName(f"atalho_padrao_{nome}")
+            padrao.setFlat(True)
+            padrao.clicked.connect(lambda _=False, n=nome: self._atalho_padrao(n))
+            self.tabela_de_atalhos.setCellWidget(i, 2, padrao)
+        coluna.addWidget(self.tabela_de_atalhos, 1)
+        self.aviso_de_atalho = QLabel()
+        self.aviso_de_atalho.setObjectName("aviso_de_atalho")
+        self.aviso_de_atalho.setWordWrap(True)
+        self.trocar_atalho = Botao(self.tr("Trocar"), "secundario")
+        self.trocar_atalho.setObjectName("trocar_atalho")
+        self.trocar_atalho.clicked.connect(self._trocar_atalho)
+        linha = QHBoxLayout()
+        linha.addWidget(self.aviso_de_atalho, 1)
+        linha.addWidget(self.trocar_atalho)
+        coluna.addLayout(linha)
+        todos = Botao(self.tr("Voltar todos ao padrão"), "fantasma")
+        todos.setObjectName("atalhos_todos_padrao")
+        todos.clicked.connect(self._todos_os_atalhos_padrao)
+        rodape = QHBoxLayout()
+        rodape.addStretch(1)
+        rodape.addWidget(todos)
+        coluna.addLayout(rodape)
+        self._pendente: tuple[str, QKeySequence] | None = None
+        self._mostrar_aviso_de_atalho(None)
+        gerente.mudou.connect(self._atalho_mudou)
+        return pagina
+
+    def _filtrar_atalhos(self, texto: str) -> None:
+        alvo = texto.strip().lower()
+        for i in range(self.tabela_de_atalhos.rowCount()):
+            nome = self.tabela_de_atalhos.item(i, 0).text().lower()
+            atalho = self.campos_de_atalho[self.tabela_de_atalhos.item(i, 0).data(Qt.ItemDataRole.UserRole)]
+            self.tabela_de_atalhos.setRowHidden(
+                i, bool(alvo) and alvo not in nome and alvo not in atalho.keySequence().toString().lower())
+
+    def _mudar_atalho(self, nome: str) -> None:
+        gerente = self.janela.gerente_de_atalhos
+        sequencia = self.campos_de_atalho[nome].keySequence()
+        if sequencia.toString() == gerente.atalho(nome).toString():
+            return
+        outro = gerente.definir(nome, sequencia)
+        if outro is not None:
+            self._pendente = (nome, sequencia)
+            self._mostrar_aviso_de_atalho(self.tr("{0} já é o atalho de \"{1}\". Trocar deixa \"{1}\" sem atalho.")
+                                          .format(sequencia.toString(QKeySequence.SequenceFormat.NativeText),
+                                                  gerente.acoes[outro].text().replace("&", "")))
+            self.campos_de_atalho[nome].setKeySequence(gerente.atalho(nome))
+        else:
+            self._mostrar_aviso_de_atalho(None)
+
+    def _trocar_atalho(self) -> None:
+        if self._pendente is not None:
+            nome, sequencia = self._pendente
+            self.janela.gerente_de_atalhos.definir(nome, sequencia, trocar=True)
+        self._mostrar_aviso_de_atalho(None)
+
+    def _atalho_padrao(self, nome: str) -> None:
+        outro = self.janela.gerente_de_atalhos.definir(nome, None)
+        if outro is not None:
+            self._pendente = (nome, self.janela.gerente_de_atalhos.padroes[nome][0])
+            self._mostrar_aviso_de_atalho(self.tr("O padrão agora é o atalho de \"{}\".").format(
+                self.janela.gerente_de_atalhos.acoes[outro].text().replace("&", "")))
+
+    def _todos_os_atalhos_padrao(self) -> None:
+        self.janela.gerente_de_atalhos.voltar_todos()
+        self._mostrar_aviso_de_atalho(None)
+
+    def _atalho_mudou(self, nome: str) -> None:
+        campo = self.campos_de_atalho.get(nome)
+        if campo is not None and isValid(campo):
+            campo.setKeySequence(self.janela.gerente_de_atalhos.atalho(nome))
+
+    def _mostrar_aviso_de_atalho(self, texto: str | None) -> None:
+        if texto is None:
+            self._pendente = None
+        self.aviso_de_atalho.setText(texto or "")
+        self.aviso_de_atalho.setVisible(bool(texto))
+        self.trocar_atalho.setVisible(bool(texto))
 
     def _pagina_numeros(self) -> QWidget:
         pagina, formulario = self._pagina(self.tr("Números"))

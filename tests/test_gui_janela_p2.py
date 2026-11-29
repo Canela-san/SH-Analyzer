@@ -106,3 +106,92 @@ def test_o_painel_solto_translucido(janela):  # noqa: F811
     caderno.definir_modo("fixo")
     assert caderno.moldura.graphicsEffect() is None
     caderno.definir_opacidade(100)
+
+
+# ------------------------------------------------------------------ a paleta, os atalhos e as novidades
+
+def test_a_paleta_busca_as_vistas_os_tracos_as_anotacoes_e_as_paginas(janela, tmp_path, monkeypatch):  # noqa: F811
+    from dataclasses import replace as substituir
+
+    from sh_analyzer_gui.dados.anotacoes import Anotacao
+    from sh_analyzer_gui.modelo.comandos import MudarAnotacoes
+
+    (v,) = _vistas(janela, "Rede de casa")
+    janela.projeto.pilha.push(MudarAnotacoes(v, (Anotacao("n1", "texto", 0.01, 1.0, texto="o pico estranho"),), texto="Anotar"))
+    pasta = tmp_path / "caderno"
+    pasta.mkdir()
+    (pasta / "bancada.md").write_text("# Medição de quinta\n\nnotas\n", encoding="utf-8")
+    monkeypatch.setattr(preferencias, "pasta_do_caderno", lambda: pasta)
+    janela.abrir_paleta()
+    paleta = janela.paleta
+    # Sem nada escrito, só os comandos; com a busca, os itens também.
+    assert not any(paleta.lista.item(i).text().startswith("Vista:") for i in range(paleta.lista.count()))
+    paleta.campo.setText("estranho")
+    assert paleta.lista.currentItem().text() == "Anotação: o pico estranho (Rede de casa)"
+    paleta.campo.setText("quinta")
+    assert paleta.lista.currentItem().text() == "Página do caderno: Medição de quinta"
+    assert paleta.executar()
+    assert not janela.dock_caderno.isHidden() and janela.caderno.pagina == pasta / "bancada.md"
+    janela.abrir_paleta()
+    paleta.campo.setText("rede de casa")
+    assert paleta.lista.currentItem().text() == "Vista: Rede de casa" and paleta.executar()
+    assert janela.vista_ativa() is v
+    del substituir
+
+
+def test_os_atalhos_editaveis_com_o_conflito(janela, qtbot):  # noqa: F811
+    from PySide6.QtGui import QKeySequence
+
+    gerente = janela.gerente_de_atalhos
+    paleta = janela.acoes["paleta"]
+    assert paleta.shortcut().toString() == "Ctrl+K"
+    # Um atalho livre: entra, vai para a dica e fica guardado.
+    assert gerente.definir("paleta", QKeySequence("Ctrl+Shift+P")) is None
+    assert paleta.shortcut().toString() == "Ctrl+Shift+P" and "Ctrl+Shift+P" in paleta.toolTip()
+    assert gerente.proprio("paleta")
+    # Um atalho de outra ação: não entra calado; trocar deixa a outra sem.
+    assert gerente.definir("paleta", QKeySequence("F11")) == "modo_foco"
+    assert paleta.shortcut().toString() == "Ctrl+Shift+P"
+    assert gerente.definir("paleta", QKeySequence("F11"), trocar=True) is None
+    assert paleta.shortcut().toString() == "F11" and janela.acoes["modo_foco"].shortcut().isEmpty()
+    # Numa janela nova, os guardados valem; "Voltar todos ao padrão" os desfaz.
+    gerente.aplicar_salvos()
+    assert janela.acoes["modo_foco"].shortcut().isEmpty()
+    gerente.voltar_todos()
+    assert paleta.shortcut().toString() == "Ctrl+K" and janela.acoes["modo_foco"].shortcut().toString() == "F11"
+    # Pelas Configurações: o campo, o aviso e o Trocar.
+    dialogo = janela.abrir_configuracoes("atalhos")
+    campo = dialogo.campos_de_atalho["paleta"]
+    campo.setKeySequence(QKeySequence("F11"))
+    campo.editingFinished.emit()
+    assert dialogo.aviso_de_atalho.isVisibleTo(dialogo) and "Modo foco" in dialogo.aviso_de_atalho.text()
+    assert campo.keySequence().toString() == "Ctrl+K"
+    dialogo.trocar_atalho.click()
+    assert paleta.shortcut().toString() == "F11" and campo.keySequence().toString() == "F11"
+    gerente.voltar_todos()
+    assert campo.keySequence().toString() == "Ctrl+K"
+    dialogo.close()
+
+
+def test_o_que_ha_de_novo(janela, monkeypatch):  # noqa: F811
+    from pathlib import Path
+
+    from sh_analyzer_gui.componentes import novidades
+
+    # As novidades do aplicativo são as da release.
+    notas = (Path(__file__).parents[1] / "empacotamento" / "notas-da-versao.md").read_text(encoding="utf-8")
+    secao = notas.split("## O que há de novo\n", 1)[1].strip()
+    assert novidades.texto_das_novidades().strip() == secao
+    # Mostra só depois de uma atualização (nem na primeira abertura, nem na mesma versão).
+    assert novidades.deve_mostrar("0.10.0", "0.9.1") and not novidades.deve_mostrar("0.9.1", "0.9.1")
+    assert not novidades.deve_mostrar("0.9.1", "") and not novidades.deve_mostrar("dev", "0.9.1")
+    monkeypatch.setattr("sh_analyzer_gui.janela.versao", lambda: "0.10.0")
+    preferencias.trocar_a_versao_aberta("0.9.1")
+    janela._novidades_da_atualizacao()
+    cartao = janela.cartao_de_novidades
+    assert cartao.isVisible() and "0.10.0" in cartao.titulo.text() and "caderno" in cartao.texto.toPlainText()
+    assert preferencias.trocar_a_versao_aberta("0.10.0") == "0.10.0"
+    cartao.fechar.click()
+    assert not cartao.isVisible()
+    janela.acoes["novidades"].trigger()
+    assert cartao.isVisible()

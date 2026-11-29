@@ -62,6 +62,7 @@ CHAVE_DO_CADERNO = "aquisicao/caderno_visivel"
 CHAVE_DAS_VERSOES_NOVAS = "atualizacoes/procurar"
 CHAVE_DA_ULTIMA_CONSULTA = "atualizacoes/ultima_consulta"
 CHAVE_DA_VERSAO_PULADA = "atualizacoes/versao_pulada"
+CHAVE_DA_ULTIMA_VERSAO_ABERTA = "atualizacoes/ultima_versao_aberta"
 PASTAS = ("dados", "sondas", "cache")
 CHAVES_DAS_PASTAS = {nome: f"pastas/{nome}" for nome in PASTAS}
 CACHES = ("piramides", "materializacoes", "pacotes")
@@ -131,6 +132,14 @@ def densidade_salva() -> str:
 def mudar_densidade(densidade: str) -> None:
     aparencia().definir_densidade(densidade)
     gravar(CHAVE_DA_DENSIDADE, densidade)
+
+
+def trocar_a_versao_aberta(versao: str) -> str:
+    """Guarda ``versao`` como a da última abertura e devolve a de antes ("" na primeira abertura)."""
+    anterior = ler_texto(CHAVE_DA_ULTIMA_VERSAO_ABERTA, "")
+    if versao != anterior:
+        gravar(CHAVE_DA_ULTIMA_VERSAO_ABERTA, versao)
+    return anterior
 
 
 def escala_salva() -> int:
