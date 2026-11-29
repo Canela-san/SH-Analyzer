@@ -422,6 +422,21 @@ class AdicionarFigura(QUndoCommand):
         self.indice = self.projeto._tirar_figura(self.figura.id)
 
 
+class MoverFigura(QUndoCommand):
+    """A figura noutra posição na lista das figuras (o arrasto)."""
+
+    def __init__(self, projeto: Projeto, id: str, indice: int):
+        super().__init__(f"Mover a figura {projeto.figura(id).nome}")
+        self.projeto, self.id, self.indice = projeto, id, indice
+        self.de = [f.id for f in projeto.figuras].index(id)
+
+    def redo(self) -> None:
+        self.projeto._mover_figura(self.id, self.indice)
+
+    def undo(self) -> None:
+        self.projeto._mover_figura(self.id, self.de)
+
+
 class RemoverFigura(QUndoCommand):
     def __init__(self, projeto: Projeto, id: str):
         self.figura = projeto.figura(id)

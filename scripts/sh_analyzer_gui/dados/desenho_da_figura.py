@@ -49,6 +49,8 @@ from __future__ import annotations
 import dataclasses
 import math
 import threading
+import weakref
+from collections import OrderedDict
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
@@ -99,9 +101,10 @@ LUGARES_DA_LEGENDA = {"melhor": {"loc": "best"}, "sup_dir": {"loc": "upper right
 LOTE_DO_M4 = 1 << 23                    # amostras lidas de uma vez na redução exata (~64 MB em float64)
 TEXTOS = {"pt-BR": {"tempo": "Tempo", "frequencia": "Frequência", "valor": "Valor", "nivel": "Nível",
                     "depois": "Congelado, este tipo de vista não desenha: religue o painel", "vazio": "Painel vazio",
-                    "sem_dados": "Sem dados", "espectro_congelado": "O espectro congelado entra nas figuras depois"},
+                    "sem_dados": "Sem dados", "sem_imagem": "Imagem não encontrada: {}", "espectro_congelado": "O espectro congelado entra nas figuras depois"},
           "en": {"tempo": "Time", "frequencia": "Frequency", "valor": "Value", "nivel": "Level",
                  "depois": "Frozen, this view type does not draw: link the panel again", "vazio": "Empty panel", "sem_dados": "No data",
+                 "sem_imagem": "Image not found: {}",
                  "espectro_congelado": "Frozen spectra come to figures later"}}
 GRANDEZAS_EM_INGLES = {
     "aceleração": "Acceleration", "ângulo": "Angle", "campo magnético": "Magnetic field", "comprimento": "Length",
@@ -526,7 +529,7 @@ class _Plano:
     """O que um painel vai desenhar, antes de haver eixos: o tipo, a janela do x (s ou Hz) e o resto do tipo."""
 
     painel: Painel
-    tipo: str                 # "tempo", "espectro", "vazio", "depois", "espectro_congelado" ou "sem_dados"
+    tipo: str                 # "tempo", "espectro", "imagem", "vazio", "depois", "espectro_congelado" ou "sem_dados"
     janela: tuple[float, float] = (0.0, 1.0)
     faixas: list[_Faixa] = field(default_factory=list)
     espectros: list[SerieDoEspectro] = field(default_factory=list)
@@ -571,6 +574,8 @@ def _janela_da_vista(painel: Painel, vista: VistaSalva, dados: DadosDaFigura) ->
 
 
 def _plano(painel: Painel, vistas: Mapping[str, VistaSalva], dados: DadosDaFigura) -> _Plano:
+    if painel.imagem:
+        return _Plano(painel, "imagem")
     vista = vista_do_painel(painel, vistas)
     if vista is None:
         return _Plano(painel, "vazio")
@@ -770,7 +775,9 @@ def desenhar(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFig
             tamanho = tuple((round(polegadas * dpi) + 1e-6) / dpi for polegadas in tamanho)
         mpl = FiguraDoMatplotlib(figsize=tamanho, dpi=dpi_do_leiaute, layout="constrained")
         canvas = FigureCanvasAgg(mpl)
-        mpl.get_layout_engine().set(w_pad=2 / 72, h_pad=2 / 72, wspace=0.02, hspace=0.02)
+        vao_x, vao_y = ((0.02, 0.02) if figura.vao_mm is None
+                        else (figura.vao_mm / figura.largura_mm, figura.vao_mm / figura.altura_mm))
+        mpl.get_layout_engine().set(w_pad=2 / 72, h_pad=2 / 72, wspace=vao_x, hspace=vao_y)
         grade = mpl.add_gridspec(figura.linhas, figura.colunas, height_ratios=figura.pesos_das_linhas or None,
                                  width_ratios=figura.pesos_das_colunas or None)
         rotulos = figura.rotulos()
@@ -795,6 +802,8 @@ def desenhar(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFig
                 eixos = [mpl.add_subplot(celula, sharex=primeiro_x.get(kx), sharey=primeiro_y.get(ky))]
                 if plano.tipo == "espectro":
                     curvas += _desenhar_o_espectro(eixos[0], plano, figura, textos, suavizar)
+                elif plano.tipo == "imagem":
+                    _desenhar_a_imagem(eixos[0], p, textos)
                 else:
                     _aviso_no_eixo(eixos[0], textos[plano.tipo])
             if kx is not None:
@@ -1144,6 +1153,31 @@ def _so_os_de_fora(eixos_x: dict, eixos_y: dict) -> None:
             if coluna > primeira:
                 eixo.tick_params(labelleft=False)
                 eixo.set_ylabel("")
+
+
+@lru_cache(maxsize=8)
+def _ler_a_imagem(caminho: str, _mudou_em: float) -> np.ndarray:
+    """A imagem do painel (o PNG pelo Matplotlib; o JPEG e o TIFF pelo Pillow), guardada pela hora do arquivo."""
+    from matplotlib import image
+
+    if caminho.lower().endswith(".png"):
+        return image.imread(caminho)
+    from PIL import Image
+
+    with Image.open(caminho) as aberta:
+        return np.asarray(aberta.convert("RGBA"))
+
+
+def _desenhar_a_imagem(eixo, painel: Painel, textos: dict) -> None:
+    """O painel de imagem (5.5): a foto da bancada ou o esquema do circuito, sem eixos, na proporção dela."""
+    caminho = Path(painel.imagem)
+    try:
+        dados = _ler_a_imagem(str(caminho), caminho.stat().st_mtime)
+    except (OSError, ValueError, SyntaxError):
+        _aviso_no_eixo(eixo, textos["sem_imagem"].format(caminho.name))
+        return
+    eixo.imshow(dados, interpolation="antialiased")
+    eixo.set_axis_off()
 
 
 def _aviso_no_eixo(eixo, texto: str) -> None:
@@ -1657,6 +1691,15 @@ def _colunas_e_janela(curva: _Curva) -> tuple[int, int, int, int]:
     return k0, k1, i0, i1
 
 
+REDUZIDAS_GUARDADAS = 48
+_REDUZIDAS: OrderedDict = OrderedDict()
+"""A redução M4 de cada curva, guardada entre os desenhos (docs/gui-melhorias.md, 5.8): pelas amostras (o mesmo vetor:
+uma referência fraca fica junto: a chave não se confunde com um vetor novo no mesmo endereço, e o vetor não fica vivo
+por causa dela) e pelas bordas das colunas.
+Mudar o estilo, um texto ou a legenda não lê as amostras de novo; o zoom, o tamanho do eixo ou o dpi, sim."""
+_TRAVA_DAS_REDUZIDAS = threading.Lock()
+
+
 class _Leitura:
     """A conta do progresso da redução: as amostras que a redução exata vai ler, e as já lidas."""
 
@@ -1700,7 +1743,23 @@ def _reduzir(curva: _Curva, *, exato: bool, todos: bool, ler: Callable[[int], No
         x_das_bordas = eixo.transData.inverted().transform(tela)[:, 0] / curva.fator_x
         bordas = np.ceil((x_das_bordas - curva.x0) / curva.passo)
         bordas = np.clip(np.concatenate([[i0], bordas, [i1]]), i0, i1).astype(np.int64)
-        posicoes, valores = m4(curva.valores, np.maximum.accumulate(bordas),
-                               piramide=None if exato else curva.piramide, ler=ler)
+        bordas = np.maximum.accumulate(bordas)
+        piramide = None if exato else curva.piramide
+        chave = (id(curva.valores), len(curva.valores), id(piramide), hash(bordas.tobytes()), len(bordas))
+        guardada = _REDUZIDAS.get(chave)
+        if guardada is not None and guardada[0]() is curva.valores and np.array_equal(guardada[1], bordas):
+            _REDUZIDAS.move_to_end(chave)
+            posicoes, valores = guardada[2], guardada[3]
+        else:
+            posicoes, valores = m4(curva.valores, bordas, piramide=piramide, ler=ler)
+            try:
+                referencia = weakref.ref(curva.valores)
+            except TypeError:
+                referencia = None
+            with _TRAVA_DAS_REDUZIDAS:
+                if referencia is not None:
+                    _REDUZIDAS[chave] = (referencia, bordas, posicoes, valores)
+                while len(_REDUZIDAS) > REDUZIDAS_GUARDADAS:
+                    _REDUZIDAS.popitem(last=False)
     x = (curva.x0 + posicoes * curva.passo) * curva.fator_x
     curva.linha.set_data(x, (valores * curva.escala + curva.deslocamento) * curva.fator_y)

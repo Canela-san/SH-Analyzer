@@ -312,7 +312,8 @@ def soltar_vista(figura: Figura, vista: str, celula: tuple[int, int], id_novo: s
     if alvo is not None:
         if alvo.vista == vista and alvo.congelado is None:
             return None
-        novo = replace(alvo, vista=vista, congelado=None, limites_x=None, limites_y=None, tracos=(), inset=None)
+        novo = replace(alvo, vista=vista, congelado=None, limites_x=None, limites_y=None, tracos=(), inset=None,
+                       imagem="")
         return _no_painel(figura, novo, "Trocar a vista do painel")
     painel = Painel(id_novo, celula[0], celula[1], vista=vista)
     return Mudanca("Pôr a vista na figura", figura=replace(figura, paineis=figura.paineis + (painel,)))
@@ -357,3 +358,19 @@ def esticar_painel(figura: Figura, id_do_painel: str, celula: tuple[int, int]) -
     if not _livre(figura, celulas, menos=painel.id):
         raise fig.FiguraInvalida("o painel esticado cobriria outro painel: tire-o ou mova-o antes")
     return _no_painel(figura, replace(painel, linhas=linhas, colunas=colunas), "Mudar o tamanho do painel")
+
+
+def celulas_vazias(figura: Figura) -> list[tuple[float, float, float, float]]:
+    """As células da grade sem painel, cada uma em fração da página ``(x0, y0, x1, y1)``, de cima para baixo, pelos
+    pesos: a página as mostra tracejadas (só na tela), à espera de uma vista."""
+    def bordas(pesos: tuple[float, ...], n: int) -> list[float]:
+        pesos = pesos or (1.0,) * n
+        total, saida = sum(pesos), [0.0]
+        for peso in pesos:
+            saida.append(saida[-1] + peso / total)
+        return saida
+
+    ocupadas = set().union(*(p.celulas for p in figura.paineis)) if figura.paineis else set()
+    ys, xs = bordas(figura.pesos_das_linhas, figura.linhas), bordas(figura.pesos_das_colunas, figura.colunas)
+    return [(xs[j], ys[i], xs[j + 1], ys[i + 1]) for i in range(figura.linhas) for j in range(figura.colunas)
+            if (i, j) not in ocupadas]

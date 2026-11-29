@@ -403,6 +403,15 @@ class Projeto(QObject):
             self._figuras.insert(indice, figura)
         self.figurasMudaram.emit()
 
+    def _mover_figura(self, id: str, indice: int) -> int:
+        """Põe a figura ``id`` na posição ``indice`` (a ordem da lista e do "Exportar todas") e devolve a de antes."""
+        de = [f.id for f in self._figuras].index(id)
+        indice = max(0, min(indice, len(self._figuras) - 1))
+        if indice != de:
+            self._figuras.insert(indice, self._figuras.pop(de))
+            self.figurasMudaram.emit()
+        return de
+
     def _tirar_figura(self, id: str) -> int:
         indice = [f.id for f in self._figuras].index(id)
         del self._figuras[indice]

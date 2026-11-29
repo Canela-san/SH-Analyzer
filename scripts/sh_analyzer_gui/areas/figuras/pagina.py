@@ -195,6 +195,7 @@ class _Folha(QWidget):
         self._vista_em: QPointF | None = None        # a vista arrastada sobre a página, ainda no ar
         self._painel: tuple[str, QPointF, str] | None = None    # o painel no Shift+arrasto: id, origem, modo
         self._painel_em: QPointF | None = None
+        self.vazias: list[tuple[float, float, float, float]] = []    # as células sem painel (fração da página)
         self.imagem: QImage | None = None
         self.caixas: dict[str, tuple[float, float, float, float]] = {}   # em pixels da imagem
         self.escolhido: str | None = None
@@ -277,6 +278,8 @@ class _Folha(QWidget):
             p.setPen(QPen(acento, 1.5))
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawRect(caixa.adjusted(-3, -3, 3, 3))
+        if self.vazias:
+            self._pintar_as_vazias(p)
         if self._vista_em is not None or (self._painel is not None and self._painel_em is not None):
             self._pintar_o_alvo(p, acento)
         arrasto = self._arrasto if self._arrasto is not None and self._arrasto.andou else self._pendente
@@ -297,6 +300,21 @@ class _Folha(QWidget):
                         p.drawRect(QRectF(canto - QPointF(TAMANHO_DA_ALCA / 2, TAMANHO_DA_ALCA / 2),
                                           QSize(TAMANHO_DA_ALCA, TAMANHO_DA_ALCA)))
         p.end()
+
+    def _pintar_as_vazias(self, p: QPainter) -> None:
+        """As células sem painel, tracejadas (só na tela: a exportação as deixa em branco)."""
+        cor = QColor(aparencia().tema.mudo)
+        p.save()
+        p.setPen(QPen(cor, 1.0, Qt.PenStyle.DashLine))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        for x0, y0, x1, y1 in self.vazias:
+            r = QRectF(x0 * self.width(), y0 * self.height(), (x1 - x0) * self.width(),
+                       (y1 - y0) * self.height()).adjusted(6, 6, -6, -6)
+            if r.width() > 20 and r.height() > 20:
+                p.drawRect(r)
+                p.drawText(r, Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap,
+                           self.tr("célula vazia\n(arraste uma vista)"))
+        p.restore()
 
     def _pintar_o_alvo(self, p: QPainter, acento: QColor) -> None:
         """Onde a vista ou o painel arrastado vai cair: o painel embaixo (contornado) ou o ponto da célula vazia."""
@@ -923,7 +941,10 @@ class PaginaDaFigura(QWidget):
         pixels = simular(pixels, self.visao.currentData())
         altura, largura = pixels.shape[:2]
         imagem = QImage(pixels.data, largura, altura, 4 * largura, QImage.Format.Format_RGBA8888).copy()
-        imagem.setDevicePixelRatio(self.devicePixelRatioF() or 1.0)
+        # Desenhada em outro dpi (a primeira passada, na metade), ela aparece do tamanho da página assim mesmo.
+        esperado = self.dpi_do_desenho()
+        razao = self.devicePixelRatioF() or 1.0
+        imagem.setDevicePixelRatio(razao * dpi / esperado if esperado > 0 and abs(dpi - esperado) > 1e-6 else razao)
         self.folha.mostrar(imagem, caixas, elementos, dpi)
         self.folha.parentWidget().adjustSize()
         self.folha.parentWidget().update()                # a régua acompanha

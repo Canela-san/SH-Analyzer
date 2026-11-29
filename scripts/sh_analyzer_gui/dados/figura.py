@@ -105,6 +105,8 @@ TEXTOS_COM_ESTILO = {"rotulo": "o rótulo", "titulo": "o título", "nome_x": "o 
 PESOS = {"": "o da figura", "normal": "normal", "negrito": "negrito"}
 MOLDURAS = {"": "a do estilo", "sim": "com moldura", "nao": "sem moldura"}
 COLUNAS_DA_LEGENDA = 6
+VAO_MM = (0.0, 40.0)
+"""O vão entre os painéis da grade, em mm."""
 """Os textos do painel que o mouse arrasta (o deslocamento fica em pt, em ``Painel.deslocamentos``)."""
 CANTOS = {"sup_dir": "em cima, à direita", "sup_esq": "em cima, à esquerda", "inf_dir": "embaixo, à direita",
           "inf_esq": "embaixo, à esquerda"}
@@ -340,12 +342,17 @@ class Painel:
     legenda_fundo: str = ""             # #rrggbb ("" : o branco translúcido de sempre)
     legenda_ordem: tuple[str, ...] = ()     # os ids dos traços na ordem da legenda (os outros, depois)
     legenda_escondidas: tuple[str, ...] = ()   # os ids dos traços fora da legenda
+    imagem: str = ""                    # o painel de imagem: o arquivo (a foto da bancada, o esquema), sem vista
 
     def __post_init__(self):
         if not self.id:
             raise FiguraInvalida("um painel sem id")
         if not isinstance(self.titulo, str):
             raise FiguraInvalida(f"o painel {self.id}: título inválido {self.titulo!r}")
+        if not isinstance(self.imagem, str):
+            raise FiguraInvalida(f"o painel {self.id}: a imagem é o caminho de um arquivo: {self.imagem!r}")
+        if self.imagem and (self.vista is not None or self.congelado is not None):
+            raise FiguraInvalida(f"o painel {self.id} tem uma imagem e uma vista: é um ou o outro")
         estilos = {}
         for item in self.estilos_dos_textos:
             try:
@@ -525,6 +532,7 @@ class Figura:
     pesos_das_colunas: tuple[float, ...] = ()    # a largura relativa de cada coluna
     legenda_unica: bool = False                  # uma legenda para a figura inteira, embaixo, fora dos painéis
     textos: tuple[TextoLivre, ...] = ()          # os textos livres, fora dos eixos
+    vao_mm: float | None = None                  # o vão entre os painéis (None: o padrão, ~2 % da página)
 
     def __post_init__(self):
         for nome, n in (("pesos_das_linhas", self.linhas), ("pesos_das_colunas", self.colunas)):
@@ -541,6 +549,8 @@ class Figura:
         if not self.id:
             raise FiguraInvalida("uma figura sem id")
         _booleano(self.legenda_unica, "a legenda única da figura")
+        if self.vao_mm is not None:
+            object.__setattr__(self, "vao_mm", _no_intervalo(self.vao_mm, VAO_MM, f"o vão da figura {self.nome!r} (mm)"))
         if not all(isinstance(t, TextoLivre) for t in self.textos) or \
                 len({t.id for t in self.textos}) != len(self.textos):
             raise FiguraInvalida(f"os textos livres da figura {self.nome!r} são inválidos")
@@ -720,6 +730,7 @@ def para_dict(f: Figura, vista_para_dict: Callable[[VistaSalva], dict]) -> dict:
             **({"pesos_das_linhas": list(f.pesos_das_linhas)} if f.pesos_das_linhas else {}),
             **({"pesos_das_colunas": list(f.pesos_das_colunas)} if f.pesos_das_colunas else {}),
             **({"legenda_unica": True} if f.legenda_unica else {}),
+            **({"vao_mm": f.vao_mm} if f.vao_mm is not None else {}),
             **({"textos": [_texto_livre_para_dict(t) for t in f.textos]} if f.textos else {})}
 
 
@@ -777,6 +788,8 @@ def _painel_para_dict(p: Painel, vista_para_dict) -> dict:
         d["deslocamentos"] = [list(item) for item in p.deslocamentos]
     if p.titulo:
         d["titulo"] = p.titulo
+    if p.imagem:
+        d["imagem"] = p.imagem
     if p.estilos_dos_textos:
         d["estilos_dos_textos"] = [list(item) for item in p.estilos_dos_textos]
     for nome in ("legenda_colunas", "legenda_moldura", "legenda_fundo"):
@@ -809,7 +822,7 @@ def de_dict(dados, onde: str, vista_de_dict: Callable[[Any, str], VistaSalva]) -
     d = _objeto(dados, onde)
     conhecidos = {"id", "nome", "modelo", "altura_mm", "linhas", "colunas", "idioma", "estilo",
                   "eixos_compartilhados", "paineis", "mantida", "pesos_das_linhas", "pesos_das_colunas",
-                  "legenda_unica", "textos"}
+                  "legenda_unica", "textos", "vao_mm"}
     if set(d) - conhecidos:
         raise FiguraInvalida(f"{onde} tem campos desconhecidos: {', '.join(sorted(set(d) - conhecidos))}")
     estilo_bruto = _objeto(d.get("estilo", {}), f"o estilo de {onde}")
@@ -825,7 +838,7 @@ def de_dict(dados, onde: str, vista_de_dict: Callable[[Any, str], VistaSalva]) -
                         "limites_y", "tracos", "legenda", "nome_x", "nome_y", "prefixo_x", "prefixo_y", "inset",
                         "escala_x", "escala_y", "numeros_y", "eixo_de_cima", "legenda_xy", "deslocamentos", "titulo",
                         "estilos_dos_textos", "legenda_colunas", "legenda_moldura", "legenda_fundo",
-                        "legenda_ordem", "legenda_escondidas"}
+                        "legenda_ordem", "legenda_escondidas", "imagem"}
         if set(p) - conhecidos_p:
             raise FiguraInvalida(f"{onde_p} tem campos desconhecidos: {', '.join(sorted(set(p) - conhecidos_p))}")
         vista = p.get("vista")
@@ -851,7 +864,7 @@ def de_dict(dados, onde: str, vista_de_dict: Callable[[Any, str], VistaSalva]) -
                               legenda_xy=tuple(p["legenda_xy"]) if isinstance(p.get("legenda_xy"), list) else None,
                               deslocamentos=tuple(tuple(d) for d in p.get("deslocamentos", [])
                                                   if isinstance(d, list)),
-                              titulo=p.get("titulo", ""),
+                              titulo=p.get("titulo", ""), imagem=p.get("imagem", ""),
                               estilos_dos_textos=tuple(tuple(e) for e in p.get("estilos_dos_textos", [])
                                                        if isinstance(e, list)),
                               legenda_colunas=p.get("legenda_colunas", 0),
@@ -877,7 +890,8 @@ def de_dict(dados, onde: str, vista_de_dict: Callable[[Any, str], VistaSalva]) -
                   tuple(d.get("pesos_das_linhas", ())), tuple(d.get("pesos_das_colunas", ())),
                   d.get("legenda_unica", False),
                   tuple(_texto_livre_de_dict(t, f"o texto livre {k + 1} de {onde}")
-                        for k, t in enumerate(d.get("textos", []) if isinstance(d.get("textos"), list) else [])))
+                        for k, t in enumerate(d.get("textos", []) if isinstance(d.get("textos"), list) else [])),
+                  d.get("vao_mm"))
 
 
 def _tracos_de_dict(dados, onde: str) -> tuple[tuple[str, EstiloDoTraco], ...]:

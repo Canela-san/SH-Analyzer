@@ -38,6 +38,7 @@ from PySide6.QtGui import (
     QPixmap,
 )
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QApplication,
     QHBoxLayout,
     QInputDialog,
@@ -67,7 +68,8 @@ from ...dados.pacote import empacotar as empacotar_figura
 from ...dados.perfis_de_exportacao import plano_da_exportacao
 from ...dados.proveniencia import da_figura
 from ...dados.retoque import retocar, so_retoque
-from ...modelo.comandos import AdicionarFigura, MudarAnotacoes, MudarFigura, RemoverFigura
+from ...dados.verificador import Aviso, corrigir, verificar
+from ...modelo.comandos import AdicionarFigura, MoverFigura, MudarAnotacoes, MudarFigura, RemoverFigura
 from ...modelo.objetos import Projeto, Vista, novo_id
 from ...modelo.persistencia import descrever_vista
 from ...servicos.tarefas import Tarefa
@@ -75,6 +77,7 @@ from ...tema.aplicar import aparencia
 from ...tema.icones import IconeDoTema
 from ...tema.tokens import CLARO, cor_do_traco
 from . import edicao_na_pagina as edicao
+from .conferencia import ConferenciaDaFigura
 from .dados_do_projeto import DadosDoProjeto
 from .elementos import TracoDoPainel
 from .pagina import PaginaDaFigura
@@ -129,8 +132,64 @@ def descricao_da_pagina(f: Figura) -> str:
 
 
 TIPOS_COM_FIGURA = ("tempo", "espectro", *TIPOS_GENERICOS)   # todos: os de análise pelo gráfico genérico
+DPI_MINIMO_DA_PREVIA = 48.0           # a primeira passada não desce disto (o dpi da tela dividido por 2)
 
 CHAVE_DOS_MODELOS_DE_FIGURA = "figuras/modelos_de_figura"
+
+LADO_DA_MINIATURA = 40
+"""O lado (px) da miniatura de cada figura na lista."""
+
+
+def miniatura_dos_pixels(pixels, lado: int = LADO_DA_MINIATURA, razao: float = 1.0) -> QIcon:
+    """A miniatura da página desenhada (RGBA, ``altura × largura × 4``): na proporção dela, com a borda da folha."""
+    altura, largura = pixels.shape[:2]
+    imagem = QImage(pixels.data, largura, altura, 4 * largura, QImage.Format.Format_RGBA8888)
+    n = max(1, round(lado * razao))
+    pequena = imagem.scaled(n - 2, n - 2, Qt.AspectRatioMode.KeepAspectRatio,
+                            Qt.TransformationMode.SmoothTransformation)
+    quadro = QPixmap(n, n)
+    quadro.fill(Qt.GlobalColor.transparent)
+    p = QPainter(quadro)
+    x, y = (n - pequena.width()) // 2, (n - pequena.height()) // 2
+    p.drawImage(x, y, pequena)
+    p.setPen(QPen(QColor(aparencia().tema.borda), 1.0))
+    p.drawRect(x, y, pequena.width() - 1, pequena.height() - 1)
+    p.end()
+    quadro.setDevicePixelRatio(razao)
+    return QIcon(quadro)
+
+
+class ListaDeFiguras(QListWidget):
+    """As figuras do projeto: a miniatura da última página desenhada de cada uma, e a ordem arrastando (5.7)."""
+
+    figuraMovida = Signal(str, int)          # o id e a posição nova
+
+    def __init__(self, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
+        self.setDefaultDropAction(Qt.DropAction.MoveAction)
+        self.setIconSize(QSize(LADO_DA_MINIATURA, LADO_DA_MINIATURA))
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setTextElideMode(Qt.TextElideMode.ElideRight)
+
+    def ids(self) -> list[str]:
+        return [self.item(k).data(Qt.ItemDataRole.UserRole) for k in range(self.count())]
+
+    def dropEvent(self, evento) -> None:
+        antes = self.ids()
+        super().dropEvent(evento)
+        self.reordenou(antes)
+
+    def reordenou(self, antes: list[str]) -> None:
+        """Depois do arrasto (a lista já na ordem nova): a figura que mudou de lugar sai em ``figuraMovida``, fora do
+        evento (o projeto refaz a lista, e o arrasto ainda está nela)."""
+        depois = self.ids()
+        if depois == antes or sorted(depois) != sorted(antes):
+            return
+        movida = next((i for i in depois if [x for x in antes if x != i] == [x for x in depois if x != i]), None)
+        if movida is not None:
+            QTimer.singleShot(0, lambda: self.figuraMovida.emit(movida, depois.index(movida)))
+
 
 class ListaDeVistas(QListWidget):
     """As vistas do projeto ao lado das figuras: cada uma se arrasta até a página."""
@@ -190,6 +249,8 @@ class AreaDeFiguras(QWidget):
         self._mudadas: set[str] = set()       # as figuras cujo conteúdo mudou desde o último desenho
         self._ultima_vista: dict[str, Figura] = {}   # cada figura como foi desenhada pela última vez
         self._guardada = None                         # (a figura, a assinatura, a PaginaDesenhada): o retoque
+        self._continua = False                        # a última mudança foi um ajuste contínuo (as duas passadas)
+        self.passadas: list[str] = []                 # "meia" ou "inteira", de cada desenho (os testes leem)
         self._caminhos: dict[str, Path] = {}  # o último arquivo exportado de cada figura (o Ctrl+E repete)
         self._pasta_do_arrasto: Path | None = None
         self.iniciar_arrasto = self._iniciar_arrasto        # os testes trocam (o QDrag espera o mouse soltar)
@@ -229,12 +290,11 @@ class AreaDeFiguras(QWidget):
         self.nova.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
         self.nova.setFixedSize(QSize(40, 28))
         titulo.adicionar_ajuda("figuras")
-        self.lista = QListWidget()
+        self.lista = ListaDeFiguras()
         self.lista.setObjectName("lista_de_figuras")
-        self.lista.setIconSize(QSize(16, 16))
         self.lista.currentRowChanged.connect(self._lista_mudou)
-        self.lista.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.lista.setTextElideMode(Qt.TextElideMode.ElideRight)
+        self.lista.figuraMovida.connect(self.mover_figura)
+        self._miniaturas: dict[str, QIcon] = {}             # a da última página desenhada de cada figura
         coluna = QVBoxLayout(lateral)
         coluna.setContentsMargins(0, 0, 0, 0)
         coluna.setSpacing(0)
@@ -268,6 +328,7 @@ class AreaDeFiguras(QWidget):
         self.propriedades.apagarPedido.connect(self.apagar_figura)
         self.propriedades.estiloParaTodasPedido.connect(lambda: self.aplicar_o_estilo_a_todas())
         self.propriedades.salvarModeloPedido.connect(lambda: self.salvar_modelo_de_figura())
+        self.propriedades.imagemPedida.connect(lambda id_, por: self.imagem_no_painel(id_, None if por else ""))
         self.pedir_nome = self._pedir_nome                  # os testes trocam (o diálogo do sistema)
         self.propriedades.tracos_de = self.tracos_do_painel
         self.propriedades.secao_das_anotacoes.anotacoes_de = self.anotacoes_do_painel
@@ -300,12 +361,26 @@ class AreaDeFiguras(QWidget):
                                                        "ou no formato vetorial escolhido na exportação"))
         self.pagina.alca_do_arrasto.arrastoPedido.connect(self.arrastar_para_fora)
         self.exportacao.contar_pontos = self._contar_pontos
+        # 5.6: a conferência embaixo da página (refeita a cada desenho inteiro, e o raster quando a exportação muda).
+        self.conferencia = ConferenciaDaFigura()
+        self.conferencia.corrigirPedido.connect(self.corrigir_aviso)
+        self.conferencia.mostrarPedido.connect(self._mostrar_o_aviso)
+        self.exportacao.opcoesMudaram.connect(lambda: self.espera_da_conferencia.start())
+        self.espera_da_conferencia = QTimer(self)
+        self.espera_da_conferencia.setSingleShot(True)
+        self.espera_da_conferencia.setInterval(150)
+        self.espera_da_conferencia.timeout.connect(self.reconferir)
+        centro = QVBoxLayout()
+        centro.setContentsMargins(0, 0, 0, 0)
+        centro.setSpacing(0)
+        centro.addWidget(self.pagina, 1)
+        centro.addWidget(self.conferencia)
 
         linha = QHBoxLayout(self)
         linha.setContentsMargins(0, 0, 0, 0)
         linha.setSpacing(0)
         linha.addWidget(lateral)
-        linha.addWidget(self.pagina, 1)
+        linha.addLayout(centro, 1)
         linha.addWidget(self.propriedades)
 
         aparencia().mudou.connect(self._tema_mudou)
@@ -329,6 +404,7 @@ class AreaDeFiguras(QWidget):
             for sinal, alvo in self._ligacoes(anterior):
                 sinal.disconnect(alvo)
         self.projeto = projeto
+        self._miniaturas.clear()
         self.dados = DadosDoProjeto(projeto, self.analise, self.materializacoes)
         self._fontes_ouvidas = set()
         for sinal, alvo in self._ligacoes(projeto):
@@ -378,6 +454,9 @@ class AreaDeFiguras(QWidget):
         for f in figuras:
             item = QListWidgetItem(f"{f.nome}\n{descricao_da_pagina(f)}")
             item.setData(Qt.ItemDataRole.UserRole, f.id)
+            item.setIcon(self._miniaturas.get(f.id) or miniatura_da_pagina(f.largura_mm, f.altura_mm,
+                                                                         LADO_DA_MINIATURA))
+            item.setToolTip(self.tr("Arraste para mudar a ordem (a do \"Exportar todas\")"))
             self.lista.addItem(item)
         ids = [f.id for f in figuras]
         self.lista.setCurrentRow(ids.index(self.figura_id) if self.figura_id in ids else -1)
@@ -464,6 +543,7 @@ class AreaDeFiguras(QWidget):
         self.projeto.pilha.push(comando)
 
     def _mudar(self, nova: Figura, texto: str, juntar: bool) -> None:
+        self._continua = juntar          # um ajuste contínuo (girar um número, arrastar): a prévia em duas passadas
         self._empilhar(MudarFigura(self.projeto, nova, texto, juntar=juntar))
 
     def figura_da_vista(self, vista: Vista, id_do_modelo: str = "ieee_1") -> Figura:
@@ -555,6 +635,25 @@ class AreaDeFiguras(QWidget):
     def _pedir_nome(self, titulo: str, rotulo: str, texto: str) -> str | None:
         valor, ok = QInputDialog.getText(self.window(), titulo, rotulo, QLineEdit.EchoMode.Normal, texto)
         return valor if ok else None
+
+    def imagem_no_painel(self, id_do_painel: str, caminho: Path | str | None = None) -> None:
+        """O painel de imagem (5.5): ``caminho`` (``None``: pergunta o arquivo; ``""``: tira a imagem)."""
+        figura = self.figura
+        painel = next((p for p in figura.paineis if p.id == id_do_painel), None) if figura is not None else None
+        if painel is None:
+            return
+        if caminho is None:
+            dialogos = self.dialogos_de()
+            inicio = self.projeto.caminho.parent if self.projeto is not None and self.projeto.caminho else Path.home()
+            caminho = dialogos.abrir_arquivo(self.tr("A imagem do painel"),
+                                             self.tr("Imagens (*.png *.jpg *.jpeg *.tif *.tiff)"),
+                                             str(inicio)) if dialogos else None
+            if caminho is None:
+                return
+        novo = replace(painel, imagem=str(caminho), vista=None, congelado=None, limites_x=None, limites_y=None,
+                       tracos=(), inset=None) if caminho else replace(painel, imagem="")
+        self._mudar(fig.trocar_painel(figura, novo), self.tr("Pôr uma imagem no painel") if caminho
+                    else self.tr("Tirar a imagem do painel"), False)
 
     def _vistas_de_dados(self) -> list:
         """As vistas que viram painel (a dos perfis de sonda ainda não: o desenho da figura não faz o Bode)."""
@@ -1124,29 +1223,43 @@ class AreaDeFiguras(QWidget):
                                      or not so_retoque(guardada[0], figura)):
             guardada = None
         self._guardada = None              # até o desenho voltar: a página guardada está com a thread
+        # 5.8, as duas passadas: num ajuste contínuo que não se retoca, primeiro na metade do dpi (logo), depois no
+        # dpi da tela.
+        meia = getattr(self, "_continua", False) and guardada is None and dpi >= 2 * DPI_MINIMO_DA_PREVIA
+        conferir = self._pedido_da_conferencia(figura)
+        self._continua = False
+        if meia:
+            dpi = dpi / 2
+            assinatura = (dpi, vistas, colhidos.assinatura())
 
         def trabalho(_progresso, _cancelado):
             pagina = guardada[2] if guardada is not None else None
             if pagina is None or not retocar(pagina, guardada[0], figura):
                 pagina = desenhar(figura, vistas, colhidos, dpi=dpi, exato=False)
-            return pagina.pixels(), pagina.paineis, pagina.eixos, pagina.elementos(), (figura, assinatura, pagina)
+            pixels = pagina.pixels()
+            avisos = None if meia else _conferir(pagina, figura, *conferir)
+            return pixels, pagina.paineis, pagina.eixos, pagina.elementos(), avisos, (figura, assinatura, pagina)
 
         self._desenhando = self.tarefas.iniciar(self.tr("Desenhar a figura {}").format(figura.nome), trabalho,
                                                 "figuras", mostrar=False,
-                                                ao_terminar=lambda t: self._desenhou(t, geracao, dpi))
+                                                ao_terminar=lambda t: self._desenhou(t, geracao, dpi, meia))
 
-    def _desenhou(self, tarefa, geracao: int, dpi: float) -> None:
+    def _desenhou(self, tarefa, geracao: int, dpi: float, meia: bool = False) -> None:
         if not isValid(self):
             return
         self._desenhando = None
+        self.passadas.append("meia" if meia else "inteira")
+        del self.passadas[:-20]
         if self._de_novo:
             self._de_novo = False
             self.pedir_desenho()
+        elif meia and geracao == self._geracao and tarefa.estado == "concluida":
+            self.espera.start()                  # a segunda passada, no dpi da tela
         if tarefa.estado == "concluida":
             self._guardada = tarefa.resultado[-1]        # a página do último desenho, para o próximo retoque
         if geracao != self._geracao or tarefa.estado != "concluida":
             return
-        pixels, caixas, eixos, elementos, _guardada = tarefa.resultado
+        pixels, caixas, eixos, elementos, avisos, _guardada = tarefa.resultado
         self._dpi_da_previa = dpi
         figura = self.figura
         if figura is not None:
@@ -1155,7 +1268,65 @@ class AreaDeFiguras(QWidget):
                 self._mudadas.discard(figura.id)
                 if figura.mantida is not None:
                     self.espera_da_mantida.start()
+        self.pagina.folha.vazias = edicao.celulas_vazias(figura) if figura is not None else []
         self.pagina.mostrar(pixels, caixas, dpi, elementos)
         self.propriedades.definir_eixos(eixos)
         self.pagina.escolher(self.painel_id)
+        if avisos is not None:
+            self.conferencia.mostrar(avisos)
+            if figura is not None:
+                self._por_a_miniatura(figura.id, pixels)
         self.desenhada.emit()
+
+    def _por_a_miniatura(self, id_da_figura: str, pixels) -> None:
+        icone = miniatura_dos_pixels(pixels, razao=self.devicePixelRatioF())
+        self._miniaturas[id_da_figura] = icone
+        for k in range(self.lista.count()):
+            if self.lista.item(k).data(Qt.ItemDataRole.UserRole) == id_da_figura:
+                self.lista.item(k).setIcon(icone)
+
+    def mover_figura(self, id_da_figura: str, indice: int) -> None:
+        """A figura noutra posição da lista (um passo do desfazer)."""
+        ids = [f.id for f in self.projeto.figuras] if self.projeto is not None else []
+        if id_da_figura in ids and ids.index(id_da_figura) != indice:
+            self.projeto.pilha.push(MoverFigura(self.projeto, id_da_figura, indice))
+
+    # ------------------------------------------------------------------ a conferência (5.6)
+
+    def _pedido_da_conferencia(self, figura: Figura) -> tuple[list[OpcoesDeExportacao], str]:
+        return self.exportacao.saidas_para(figura) or [], self.exportacao.id_do_perfil
+
+    def reconferir(self) -> None:
+        """Refaz os avisos com a última página desenhada (a exportação mudou: o raster), sem desenhar de novo."""
+        guardada, figura = self._guardada, self.figura
+        if guardada is None or figura is None or guardada[0] is not figura or self._desenhando is not None:
+            return
+        self.conferencia.mostrar(_conferir(guardada[2], figura, *self._pedido_da_conferencia(figura)))
+
+    def corrigir_aviso(self, aviso: Aviso) -> None:
+        """O "Corrigir" de um aviso: a figura consertada (um passo do desfazer), ou o dpi da exportação."""
+        figura = self.figura
+        if figura is None:
+            return
+        if aviso.conserto == "exportacao":
+            self.propriedades.abrir_aba("exportar")
+            if self.exportacao.id_do_perfil:                 # o perfil manda no dpi: volta ao pedido à mão
+                self.exportacao.perfil.setCurrentIndex(max(0, self.exportacao.perfil.findData("")))
+            self.exportacao.dpi.setValue(max(self.exportacao.dpi.value(), int(aviso.dados[0])))
+            return
+        nova = corrigir(figura, aviso)
+        if nova is not None and nova != figura:
+            self._mudar(nova, self.tr("Corrigir: {}").format(aviso.texto.split(":")[0].lower()), False)
+
+    def _mostrar_o_aviso(self, painel: str) -> None:
+        if self.figura is not None and any(p.id == painel for p in self.figura.paineis):
+            self.escolher_painel(painel)
+            self.propriedades.abrir_aba("painel")
+
+
+def _conferir(pagina, figura: Figura, saidas: list, perfil: str) -> list[Aviso]:
+    """O verificador, sem derrubar a prévia: um erro nele vira um aviso só."""
+    try:
+        return verificar(pagina, figura, saidas, perfil)
+    except Exception as erro:            # noqa: BLE001 — a conferência é um extra da página
+        return [Aviso("erro", QCoreApplication.translate("AreaDeFiguras", "A conferência falhou: {}").format(erro))]

@@ -174,12 +174,14 @@ def test_as_curvas_rasterizadas_e_todos_os_pontos(tmp_path, dados):
 
 def test_o_progresso_e_o_cancelar(tmp_path, dados, monkeypatch):
     monkeypatch.setattr(dd, "LOTE_DO_M4", 20_000)
+    dd._REDUZIDAS.clear()               # os outros testes já exportaram esta figura: ela sairia sem ler
     fracoes = []
     destino = tmp_path / "f.pdf"
     ex.exportar(FIGURA, VISTAS, dados, destino, OpcoesDeExportacao("pdf"), progresso=fracoes.append)
     assert fracoes == sorted(fracoes) and fracoes[-1] == 1.0 and len({round(f, 3) for f in fracoes if f < 0.8}) > 5
     cancelar = tmp_path / "cancelada.pdf"
     lidas = []
+    dd._REDUZIDAS.clear()               # a mesma figura sairia da redução guardada, sem ler (e sem o que cancelar)
     with pytest.raises(Cancelado):
         ex.exportar(FIGURA, VISTAS, dados, cancelar, OpcoesDeExportacao("pdf"), progresso=lidas.append,
                     cancelado=lambda: len(lidas) >= 3)

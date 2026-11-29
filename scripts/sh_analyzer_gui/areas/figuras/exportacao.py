@@ -49,6 +49,7 @@ class SecaoDeExportacao(QFrame):
     manterPedido = Signal(bool)              # ligar (pergunta o arquivo) ou desligar o "Manter exportada"
     exportarVariasPedido = Signal(object)    # list[OpcoesDeExportacao]: a figura em vários arquivos, numa pasta
     exportarTodasPedido = Signal()           # as figuras do projeto, numa pasta
+    opcoesMudaram = Signal()                 # o formato, o dpi, o perfil… (a conferência da figura refaz o raster)
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -296,6 +297,7 @@ class SecaoDeExportacao(QFrame):
         self._atualizar()
 
     def _atualizar(self, *_a) -> None:
+        self.opcoesMudaram.emit()
         f = ex.FORMATOS[self.id_do_formato]
         self.texto_editavel.setVisible(f.id == "svg")
         self.rasterizar.setVisible(f.vetorial)

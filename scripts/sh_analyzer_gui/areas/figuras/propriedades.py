@@ -59,6 +59,7 @@ class PropriedadesDaFigura(QTabWidget):
     apagarPedido = Signal()
     estiloParaTodasPedido = Signal()           # o estilo desta figura em todas as do projeto
     salvarModeloPedido = Signal()              # a figura (a grade, o estilo, a página) como modelo de figura
+    imagemPedida = Signal(str, bool)           # o painel, pôr (pergunta o arquivo) ou tirar a imagem
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -162,8 +163,16 @@ class PropriedadesDaFigura(QTabWidget):
         eixos.addWidget(self.eixo_x)
         eixos.addWidget(self.eixo_y)
         eixos.addStretch(1)
+        self.vao = campo_decimal("mm", 0.0, fig.VAO_MM[1], 0.5)
+        self.vao.setObjectName("vao_da_grade")
+        self.vao.setSpecialValueText(self.tr("o padrão"))
+        self.vao.setToolTip(self.tr("O vão entre os painéis (o padrão: ~2 % da página). A célula sem painel fica "
+                                    "vazia de propósito: a página a mostra tracejada, e uma vista solta nela vira "
+                                    "painel."))
+        self.vao.valueChanged.connect(lambda v: self._tentar(lambda: self.figura.com(vao_mm=v or None),
+                                                             self.tr("Mudar o vão entre os painéis"), juntar=True))
         self._secao(self.tr("Grade"), [(self.tr("Linhas"), grade), (self.tr("Eixos juntos"), eixos),
-                                      ("", self.acrescentar)])
+                                      (self.tr("Vão"), self.vao), ("", self.acrescentar)])
         self.textos_livres = SecaoDosTextosLivres(self._tentar)
         self.coluna.addWidget(self.textos_livres)
 
@@ -187,6 +196,19 @@ class PropriedadesDaFigura(QTabWidget):
         rotulo.setSpacing(4)
         rotulo.addWidget(self.rotulo)
         rotulo.addWidget(self.sem_rotulo)
+        self.imagem = Botao(self.tr("Imagem…"), "secundario", "imagem")
+        self.imagem.setObjectName("imagem_do_painel")
+        self.imagem.setToolTip(self.tr("Uma foto da bancada ou o esquema do circuito como o painel, ao lado dos "
+                                       "gráficos (o pacote reproduzível ainda não leva a imagem)"))
+        self.imagem.clicked.connect(lambda: self.painel is not None and self.imagemPedida.emit(self.painel.id, True))
+        self.sem_imagem = Botao(self.tr("Tirar a imagem"), "fantasma", "x")
+        self.sem_imagem.setObjectName("tirar_a_imagem")
+        self.sem_imagem.clicked.connect(lambda: self.painel is not None and self.imagemPedida.emit(self.painel.id,
+                                                                                                   False))
+        imagem = QHBoxLayout()
+        imagem.addWidget(self.imagem)
+        imagem.addWidget(self.sem_imagem)
+        imagem.addStretch(1)
         self.tirar = Botao(self.tr("Tirar o painel"), "fantasma", "x")
         self.tirar.setObjectName("tirar_o_painel")
         self.tirar.clicked.connect(self._tirar)
@@ -198,7 +220,7 @@ class PropriedadesDaFigura(QTabWidget):
         self.coluna = self._colunas["painel"]
         self.secao_do_painel = self._secao(self.titulo_do_painel, [
             (self.tr("Vista"), self.vista), (self.tr("Estado"), self.estado), (self.tr("Rótulo"), rotulo),
-            ("", self.tirar)])
+            (self.tr("Imagem"), imagem), ("", self.tirar)])
         self.secao_dos_textos = SecaoDosTextos(self._tentar)
         self.secao_dos_eixos = SecaoDosEixos(self._tentar)
         self.secao_da_legenda = SecaoDaLegenda(self._tentar)
@@ -285,6 +307,7 @@ class PropriedadesDaFigura(QTabWidget):
             self.colunas.setValue(figura.colunas)
             self.eixo_x.setChecked(figura.eixos_x_compartilhados)
             self.eixo_y.setChecked(figura.eixos_y_compartilhados)
+            self.vao.setValue(figura.vao_mm or 0.0)
             self._mostrar_o_painel(figura)
         finally:
             self._enchendo = False
@@ -343,6 +366,8 @@ class PropriedadesDaFigura(QTabWidget):
         self.rotulo.setEnabled(p.rotulo != "")
         self.sem_rotulo.setChecked(p.rotulo == "")
         self.tirar.setEnabled(len(figura.paineis) > 1)
+        self.sem_imagem.setVisible(bool(p.imagem))
+        self.imagem.setToolTip(p.imagem or self.imagem.toolTip())
 
     # ------------------------------------------------------------------ mudar
 
@@ -393,7 +418,7 @@ class PropriedadesDaFigura(QTabWidget):
         id_ = self.vista.currentData()
         if id_ == self.painel.vista and self.painel.congelado is None:
             return
-        painel = replace(self.painel, vista=id_, congelado=None, limites_x=None)
+        painel = replace(self.painel, vista=id_, congelado=None, limites_x=None, imagem="")
         self._tentar(lambda: fig.trocar_painel(self.figura, painel), self.tr("Ligar o painel a {}").format(
             self.vista.currentText()) if id_ else self.tr("Esvaziar o painel"))
 
