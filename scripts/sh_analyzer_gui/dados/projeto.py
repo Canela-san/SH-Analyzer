@@ -14,7 +14,14 @@ resultados.
   (``janela``: o tempo ou a frequência) e os cursores ligados da vista de tempo (``cursores``): o painel ligado de
   uma figura, e o espectro entre os cursores, saem iguais depois de abrir o projeto. A 8, as anotações novas (a
   linha, o retângulo, a elipse, o nível, o marcador e o desenho à mão livre) e o estilo de cada uma (a cor, a
-  espessura, o traço, o preenchimento, a fonte...): um projeto sem elas é igual ao da 7.
+  espessura, o traço, o preenchimento, a fonte...): um projeto sem elas é igual ao da 7. A 9 (a P1 e a P2 de
+  ``docs/gui-melhorias.md``, 28 e 29/11/2026): nas figuras, a paleta, as marcas menores, as escalas e os números dos
+  eixos, o eixo de cima, a legenda solta (``legenda_xy``), os textos deslocados, o painel livre, o título do painel,
+  o estilo de um texto, as colunas, a moldura, o fundo, a ordem e as entradas escondidas da legenda e o painel de
+  imagem (``imagem``); na figura, os pesos das linhas e das colunas, o vão entre os painéis, a legenda única, os
+  textos livres e o arquivo mantido exportado (``mantida``); nas anotações, as escondidas, os grupos e a medida (o
+  tipo ``medida``, com a medida e o traço). Um projeto sem eles é igual ao da 8; o aplicativo da 8 recusa o da 9 (em
+  vez de perder os campos que não conhece ao salvar).
 * **As fontes** vão pelo caminho relativo à pasta do projeto (a pasta inteira pode mudar de lugar), pelo absoluto (o
   projeto pode mudar sem os dados) e pela identidade das amostras: o CRC do cabeçalho v9 e o tamanho. Se os dois
   caminhos falham, :func:`localizar_fonte` procura pelo CRC (PD-06). Uma captura sem o cabeçalho guarda a taxa e os
@@ -47,7 +54,7 @@ from .figura import Figura, FiguraInvalida
 from .receita import ReceitaDoTraco, ReceitaInvalida
 
 FORMATO = "sh-analyzer-projeto"
-VERSAO = 8
+VERSAO = 9
 EXTENSAO = ".shproj"
 SUFIXO_AUTOMATICO = "~"
 TIPOS_DE_VISTA = ("tempo", "espectro", "bandas", "espectrograma", "harmonicos", "sonda", "xy", "histograma", "eventos",

@@ -81,9 +81,14 @@ bancada e no Windows) continua no `docs/gui-plan.md`, seção 16.
     lado pelo arrasto do título; o duplo clique fixa. O estado fica nas preferências (`paineis/<nome>`), e o "Voltar
     ao layout padrão" o volta.
   - **Ficou de fora:** o trilho do painel solto fica no lado de casa dele; o painel de baixo só fica solto embaixo.
-- [ ] **P2. O painel solto translúcido** (85 a 100 %), que fica mais transparente enquanto o mouse está no gráfico.
-- [ ] **P2. Uma vista numa janela própria,** para o segundo monitor: a aba arrastada para fora vira uma janela com o
+- [x] **P2. O painel solto translúcido** (85 a 100 %), que fica mais transparente enquanto o mouse está no gráfico.
+  - **Feito (28/11):** a opacidade no menu do painel solto (85 a 100 %); com o mouse no gráfico, ele fica mais
+    transparente, e volta ao sair.
+- [x] **P2. Uma vista numa janela própria,** para o segundo monitor: a aba arrastada para fora vira uma janela com o
   gráfico e volta ao fechar. Serve a quem mede com o gráfico num monitor e as tabelas no outro.
+  - **Feito (28/11):** a aba arrastada para fora da barra, o menu da aba ou "Abrir a vista numa janela própria".
+    A aba fica, e a célula mostra o aviso com o "Trazer de volta"; fechar a janela traz a vista de volta, e a vista
+    que sai do projeto fecha a janela dela.
 
 ## 2. A janela e o uso geral
 
@@ -113,17 +118,29 @@ bancada e no Windows) continua no `docs/gui-plan.md`, seção 16.
   - **Feito (28/11):** `componentes/disposicoes.py`. "Salvar a disposição…" pede o nome e guarda o estado dos docks,
     os modos dos painéis soltos e a grade das vistas; o submenu "Disposições da janela" e a paleta as aplicam, e cada
     uma se apaga pelo submenu.
-- [ ] **P2. O histórico do desfazer:** os passos num menu do botão de desfazer (ou num painel, o `QUndoView`), para
+- [x] **P2. O histórico do desfazer:** os passos num menu do botão de desfazer (ou num painel, o `QUndoView`), para
   voltar vários de uma vez.
-- [ ] **P2. A ordem das abas** arrastando, como um passo de desfazer. Hoje é fixa: a ordem das vistas no projeto.
-- [ ] **P2. Os atalhos editáveis** nas Configurações, com o aviso de conflito. O diálogo dos atalhos já lista todos;
+  - **Feito (28/11):** no botão de desfazer (segurar ou clique direito) e no Ctrl+Alt+Z: os passos numa lista, e
+    o clique volta ou refaz vários de uma vez.
+- [x] **P2. A ordem das abas** arrastando, como um passo de desfazer. Hoje é fixa: a ordem das vistas no projeto.
+  - **Feito (28/11):** o arrasto da aba é um `MoverVista` (um passo de desfazer), e a árvore do projeto acompanha.
+- [x] **P2. Os atalhos editáveis** nas Configurações, com o aviso de conflito. O diálogo dos atalhos já lista todos;
   falta mudar e guardar.
-- [ ] **P2. "O que há de novo"** na primeira abertura depois de uma atualização: as notas da versão (as do
+  - **Feito (28/11):** nas Configurações, com o aviso de conflito e o "Trocar"; guardados e aplicados na partida,
+    e o "Mudar os atalhos…" no Ctrl+/.
+- [x] **P2. "O que há de novo"** na primeira abertura depois de uma atualização: as notas da versão (as do
   `empacotamento/notas-da-versao.md`, que já vão com a release) num cartão que fecha.
-- [ ] **P2. A escala da interface** (90 a 150 %, Ctrl+= e Ctrl+−), para o monitor 4K e para o projetor. Hoje há só a
+  - **Feito (28/11):** o cartão depois de uma atualização, com o `recursos/novidades.md` (um teste o confere
+    contra as notas da release).
+- [x] **P2. A escala da interface** (90 a 150 %, Ctrl+= e Ctrl+−), para o monitor 4K e para o projetor. Hoje há só a
   densidade.
-- [ ] **P2. A busca na paleta além dos comandos:** as vistas, os traços, as anotações e as páginas do caderno; o
+  - **Feito (28/11):** 90 a 150 %, pelo Ctrl+= e Ctrl+− e nas Configurações.
+  - **Ficou de fora:** a escala vale ao reabrir (o "Reabrir agora" das Configurações), e não na hora: o Qt só a
+    lê na partida.
+- [x] **P2. A busca na paleta além dos comandos:** as vistas, os traços, as anotações e as páginas do caderno; o
   Enter leva até eles.
+  - **Feito (28/11):** a paleta busca as vistas, os traços, as anotações e as páginas do caderno, e o Enter leva
+    até eles.
 - [ ] **P3. A cor de acento** nas Configurações e um tema de alto contraste.
 - [ ] **P3. Reabrir o último projeto** na partida, como opção.
 
@@ -138,11 +155,18 @@ bancada e no Windows) continua no `docs/gui-plan.md`, seção 16.
   na amostra mais próxima do traço, ou no pico do espectro.
   - **Feito (28/11):** a seta e o marcador grudam na amostra mais perto (no espectro, no máximo local) a menos de 24
     px; o botão de mira da barra das anotações o deixa sempre ligado, e o Ctrl inverte na hora.
-- [ ] **P2. A anotação de medida:** a amplitude, o RMS ou a THD do trecho, que se recalcula quando a cadeia do traço
+- [x] **P2. A anotação de medida:** a amplitude, o RMS ou a THD do trecho, que se recalcula quando a cadeia do traço
   muda.
-- [ ] **P2. Os modelos de anotação** (carimbos): um estilo salvo com nome, como os modelos de estilo das figuras, e o
+  - **Feito (28/11):** o tipo "medida" (`dados/medida_da_anotacao.py`): o RMS, o RMS sem o DC, o pico a pico, o
+    pico, a média, a f₁ ou a THD do trecho, das amostras com a cadeia do traço e refeita quando ela muda; na Análise
+    e na figura.
+- [x] **P2. Os modelos de anotação** (carimbos): um estilo salvo com nome, como os modelos de estilo das figuras, e o
   "Aplicar às escolhidas".
-- [ ] **P2. Copiar e colar anotações** entre vistas e projetos (a área de transferência com o JSON delas).
+  - **Feito (28/11):** os carimbos (`areas/analise/carimbos.py`): o estilo salvo com nome, no botão da barra das
+    anotações e no menu da anotação, aplicado às escolhidas.
+- [x] **P2. Copiar e colar anotações** entre vistas e projetos (a área de transferência com o JSON delas).
+  - **Feito (28/11):** Ctrl+C e Ctrl+V no gráfico, ou o menu: o JSON delas como texto na área de transferência
+    (entre vistas, projetos e instâncias do aplicativo).
 - [ ] **P3. O gráfico por OpenGL**, como opção, para muitos traços ao vivo (o PyQtGraph 0.14 já traz).
 
 ## 4. O caderno de notas
@@ -162,11 +186,17 @@ bancada e no Windows) continua no `docs/gui-plan.md`, seção 16.
   aplicativo já tem.
   - **Feito (28/11):** `componentes/matematica.py`. Fora do código, com a regra do `$` do Pandoc; a fórmula que o
     mathtext não entende fica escrita.
-- [ ] **P2. As notas do projeto:** uma página que vai com o projeto (ao lado do `.shproj`), além das páginas soltas
+- [x] **P2. As notas do projeto:** uma página que vai com o projeto (ao lado do `.shproj`), além das páginas soltas
   da pasta de dados.
-- [ ] **P2. Exportar a página** em PDF ou HTML, com as imagens, e com as referências como texto legível (o relatório da
+  - **Feito (28/11):** a página ao lado do `.shproj` (com as imagens numa pasta ao lado dela), fixa no alto da
+    lista do caderno e na paleta. Só aparece com o projeto salvo num arquivo.
+- [x] **P2. Exportar a página** em PDF ou HTML, com as imagens, e com as referências como texto legível (o relatório da
   captura já faz o PDF).
-- [ ] **P2. As referências de volta:** no Inspetor da vista, "citada em 2 páginas do caderno", com o link.
+  - **Feito (28/11):** em PDF e em HTML (as imagens dentro, como `data:`), com as fórmulas desenhadas e as
+    referências como texto. A fórmula da página formatada sumia (o Markdown do Qt descarta a imagem sem o texto
+    alternativo): ela tem um agora.
+- [x] **P2. As referências de volta:** no Inspetor da vista, "citada em 2 páginas do caderno", com o link.
+  - **Feito (28/11):** "citada em N páginas do caderno" no Inspetor da vista, com o link para cada página.
 - [ ] **P3. Um editor de tabelas:** Tab para a próxima célula, e as colunas alinhadas sozinhas.
 
 ## 5. As Figuras: a avaliação completa
@@ -249,19 +279,25 @@ primeira vez e ~0,45 s a cada mudança, até numa só mudança de altura.
   - **A matemática** (`$\Delta f$`) aparece na prévia enquanto se escreve.
   - **Feito (28/11):** o duplo clique (ou Enter, ou F2) abre o campo ali mesmo, com a prévia da matemática embaixo;
     Enter grava, Esc desiste. Na entrada da legenda, muda o nome do traço no painel.
-- [ ] **P2. O menu do clique direito** de cada elemento:
+- [x] **P2. O menu do clique direito** de cada elemento:
   - o estilo dele;
   - esconder;
   - "Como na vista" (volta ao automático);
   - "Ir para a vista" (a Análise, no trecho do painel).
-- [ ] **P2. Arrastar uma vista para a página.**
+  - **Feito (28/11):** o estilo, esconder, "Como na vista" e "Ir para a vista" (a Análise, no trecho do painel),
+    em cada elemento da página.
+- [x] **P2. Arrastar uma vista para a página.**
   - **De onde:** da árvore do projeto, ou de uma lista de vistas ao lado das figuras.
   - **Numa célula vazia,** a vista vira um painel ligado; **num painel,** troca a vista dele.
   - **Os painéis:** arrastar um painel sobre outro troca os dois de lugar; esticá-lo pela alça o faz ocupar mais
     células.
-- [ ] **P2. A régua e o zoom da página.**
+  - **Feito (28/11):** da árvore do projeto ou da lista "Vistas" ao lado das figuras; a célula vazia vira um
+    painel, e o painel troca de vista. O Shift+arrasto troca dois painéis de lugar e, pelo canto, os estica.
+- [x] **P2. A régua e o zoom da página.**
   - **A régua** em mm, em cima e à esquerda, com a margem da coluna da revista desenhada.
   - **O zoom** pela roda com Ctrl. Hoje há só o "tamanho real" e o "caber".
+  - **Feito (28/11):** a régua em mm em cima e à esquerda, com a coluna da revista marcada, e o zoom livre pelo
+    Ctrl e a roda (25 a 300 %).
 
 ### 5.3 O vetorial fácil
 
@@ -290,14 +326,21 @@ primeira vez e ~0,45 s a cada mudança, até numa só mudança de altura.
   - **Feito (28/11):** a caixa "Manter exportada" da aba Exportar liga a figura a um arquivo, gravado de novo 1,5 s
     depois de cada mudança da figura ou da vista ligada. A ligação vai com o projeto, e ligar e desligar são passos de
     desfazer.
-- [ ] **P2. Exportar todas** as figuras do projeto de uma vez, numa pasta (cada uma no formato dela, ou em PDF e PNG),
+- [x] **P2. Exportar todas** as figuras do projeto de uma vez, numa pasta (cada uma no formato dela, ou em PDF e PNG),
   para a entrega do artigo e do relatório.
-- [ ] **P2. Os perfis de exportação** por revista, ligados aos modelos de página:
+  - **Feito (28/11):** "Exportar todas" numa pasta, cada figura pelo perfil escolhido (ou pelo do modelo da
+    página dela), com um aviso só no fim e os nomes sem repetir.
+- [x] **P2. Os perfis de exportação** por revista, ligados aos modelos de página:
   - o IEEE (PDF com as fontes embutidas, 600 dpi nas partes raster);
   - o Elsevier;
   - o relatório FAPESP;
   - o slide (PNG no dobro do tamanho).
-- [ ] **P2. Vários formatos de uma vez** (o PDF e a PNG juntos), e o modelo do nome do arquivo (`{figura}_{data}`).
+  - **Feito (28/11):** `dados/perfis_de_exportacao.py`: o IEEE (PDF, 600 dpi), a Elsevier (PDF e TIFF de
+    600 dpi), o relatório FAPESP (PDF e PNG de 300 dpi) e o slide (PNG de 192 dpi), cada um ligado aos modelos de
+    página.
+- [x] **P2. Vários formatos de uma vez** (o PDF e a PNG juntos), e o modelo do nome do arquivo (`{figura}_{data}`).
+  - **Feito (28/11):** os formatos que saem junto com o escolhido, e o modelo do nome (`{figura}`, `{data}`,
+    `{hora}`, `{formato}`, `{dpi}`, `{projeto}`, `{n}`), com o aviso do campo que não existe.
 - [ ] **P3. O pgfplots:** os dados em tabela e o código, editáveis no LaTeX, além do PGF de hoje.
 
 ### 5.4 O estilo e a personalização
@@ -317,18 +360,26 @@ primeira vez e ~0,45 s a cada mudança, até numa só mudança de altura.
   - **Feito (28/11):** a escala do x e do y (o espectro em log nos dois), o formato dos números do y, as marcas
     menores e a ordem harmônica num segundo x em cima do espectro (50 ou 60 Hz). A moldura de quatro lados já existia.
   - **Ficou de fora:** a direção das marcas eixo a eixo (ela vale para a figura inteira).
-- [ ] **P2. O título do painel e o texto livre.**
+- [x] **P2. O título do painel e o texto livre.**
   - **O título do painel,** além do rótulo (a).
   - **O texto livre** na figura, fora dos eixos: a seta entre dois painéis, a nota de rodapé.
-- [ ] **P2. A legenda:**
+  - **Feito (29/11):** o título do painel (no meio, ao lado do rótulo) e os textos livres da figura, com a seta
+    opcional; na página, eles se arrastam e se editam no lugar. O pacote reproduzível os refaz.
+- [x] **P2. A legenda:**
   - as colunas, a moldura e o fundo;
   - a ordem das entradas, arrastando na lista;
   - esconder uma entrada;
   - a legenda única para a figura inteira, embaixo e fora dos painéis.
-- [ ] **P2. O estilo de um texto** por cima do da figura: o tamanho e o negrito de um título só.
-- [ ] **P2. Reaproveitar o estilo.**
+  - **Feito (29/11):** as colunas, a moldura, o fundo, a ordem arrastando na lista e as entradas escondidas (a
+    caixa de cada uma); a legenda única da figura, embaixo e fora dos painéis.
+- [x] **P2. O estilo de um texto** por cima do da figura: o tamanho e o negrito de um título só.
+  - **Feito (29/11):** o tamanho e o peso do rótulo, do título e dos nomes dos eixos de um painel, por cima do
+    estilo da figura.
+- [x] **P2. Reaproveitar o estilo.**
   - **"Aplicar o estilo a todas as figuras".**
   - **O modelo de figura:** a grade, o estilo e a página com um nome, para começar a próxima igual.
+  - **Feito (29/11):** "Aplicar o estilo a todas as figuras" num passo do desfazer, e os modelos de figura (a
+    grade, o estilo, a página e os textos, sem os dados) na seta do "+".
 - [ ] **P3. O LaTeX de verdade no texto** (o `usetex`), com aviso quando ele não está instalado (o PGF já depende
   dele).
 
@@ -346,16 +397,21 @@ primeira vez e ~0,45 s a cada mudança, até numa só mudança de altura.
     claro.
   - **Ficou de fora:** o painel congelado desses tipos não desenha (avisa); o pacote reproduzível recusa a imagem (o
     espectrograma) e o preenchimento entre curvas, com a razão.
-- [ ] **P2. A grade com tamanhos diferentes:** o peso da linha e da coluna, o vão entre os painéis, e a célula vazia
+- [x] **P2. A grade com tamanhos diferentes:** o peso da linha e da coluna, o vão entre os painéis, e a célula vazia
   de propósito.
-- [ ] **P2. O painel de imagem:** a foto da bancada ou o esquema do circuito como o painel (a), ao lado dos gráficos (b)
+  - **Feito (29/11):** os pesos das linhas e das colunas, o vão entre os painéis (em mm, na aba Figura) e a
+    célula vazia de propósito, tracejada na página (só na tela) à espera de uma vista.
+- [x] **P2. O painel de imagem:** a foto da bancada ou o esquema do circuito como o painel (a), ao lado dos gráficos (b)
   e (c), como é comum nos artigos.
+  - **Feito (29/11):** "Imagem…" na aba do painel (PNG, JPEG ou TIFF): a imagem na proporção dela, sem eixos; o
+    arquivo que sumiu vira um aviso no painel.
+  - **Ficou de fora:** o pacote reproduzível recusa a figura com uma imagem, com a razão.
 - [ ] **P3. A composição livre** (a prancheta): os painéis em qualquer posição, com as guias, para as figuras que a
   grade não faz.
 
 ### 5.6 A conferência antes de exportar
 
-- [ ] **P2. O verificador.**
+- [x] **P2. O verificador.**
   - **Onde:** avisos ao lado da página, cada um com o "Corrigir".
   - **O que acusa:**
     - uma letra menor que o mínimo da revista (no IEEE, 8 pt);
@@ -364,6 +420,14 @@ primeira vez e ~0,45 s a cada mudança, até numa só mudança de altura.
     - duas cores que se confundem em cinza ou no daltonismo (a visão das cores já existe; falta o aviso);
     - um texto por cima de outro;
     - um eixo sem a unidade.
+  - **Feito (29/11):** `dados/verificador.py` e a conferência embaixo da página, refeita a cada desenho inteiro
+    (o raster, também quando a exportação muda). O "Corrigir" sobe a letra e a linha ao mínimo, troca a paleta
+    (os tons e os tracejados nos perfis que se imprimem; a de Okabe e Ito no daltonismo) e o dpi da exportação; os
+    outros avisos têm o "Mostrar", que escolhe o painel.
+  - **Os limites:** a letra mínima de cada perfil (IEEE e FAPESP 8 pt, Elsevier 7 pt, slide 14 pt); o cinza só nos
+    perfis que vão ao papel; o slide sem o mínimo de dpi. O texto sobreposto e o eixo sem a unidade não têm
+    conserto automático. Os números das marcas do estilo padrão (7 pt) ficam abaixo dos 8 pt do IEEE: o aviso
+    aparece na figura nova, e o "Corrigir" resolve.
 
 ### 5.7 Tirar ou mudar
 
@@ -386,7 +450,9 @@ primeira vez e ~0,45 s a cada mudança, até numa só mudança de altura.
   - **as seções** lembram se estão abertas.
   - **Feito (28/11):** as quatro abas; o clique num painel abre a dele, e o num elemento, a do elemento. As seções
     fecham pela seta e ficam lembradas.
-- [ ] **P2. As miniaturas** das figuras na lista (da última página desenhada), e a ordem arrastando.
+- [x] **P2. As miniaturas** das figuras na lista (da última página desenhada), e a ordem arrastando.
+  - **Feito (29/11):** a miniatura da última página desenhada (antes do primeiro desenho, a da folha do modelo) e
+    o arrasto na lista, um `MoverFigura` (um passo do desfazer; a ordem é a do "Exportar todas").
 
 ### 5.8 A prévia mais rápida
 
@@ -400,22 +466,32 @@ primeira vez e ~0,45 s a cada mudança, até numa só mudança de altura.
     pixel a pixel (`tests/test_gui_retoque.py`). O resto (um texto, os limites, o estilo da figura) monta a página do
     zero.
   - **O que sobra é a rasterização das curvas** (~0,1 s a 200 dpi): o P2 das duas passadas é o próximo passo.
-- [ ] **P2. Guardar os dados de cada painel** (o que o `colher` junta, pela vista e pela janela): mudar o estilo não
+- [x] **P2. Guardar os dados de cada painel** (o que o `colher` junta, pela vista e pela janela): mudar o estilo não
   lê as pirâmides de novo.
-- [ ] **P2. Desenhar em duas passadas** durante um ajuste contínuo (girar um número, arrastar): primeiro na metade do
+  - **Feito (29/11):** a redução M4 de cada curva fica guardada entre os desenhos (as últimas 48, pelas mesmas
+    amostras e as mesmas colunas): mudar o estilo não lê as pirâmides de novo. O `colher` em si só junta
+    referências.
+- [x] **P2. Desenhar em duas passadas** durante um ajuste contínuo (girar um número, arrastar): primeiro na metade do
   dpi, logo; depois no dpi da tela.
+  - **Feito (29/11):** num ajuste contínuo que não se retoca, a primeira passada sai na metade do dpi (a página a
+    mostra esticada, sem pular de tamanho), e a segunda, no dpi da tela.
 
 ## 6. A Aquisição
 
 Avaliada só por cima nesta rodada: o que falta conferir na bancada está no P1 do `docs/gui-plan.md`, seção 16.
 
-- [ ] **P2. O resumo da captura no próprio `ler_adc`.**
+- [x] **P2. O resumo da captura no próprio `ler_adc`.**
   - **Hoje:** a conferência rápida do `coletar.sh` (o `od` e o `awk` em cada captura) leva ~0,6 s por captura neste
     computador, e bem mais no Cortex-A8 da BeagleBone.
   - **A proposta:** um modo `--resumo` no `ler_adc.c`, com o RMS, o pico, a saturação e a frequência de cada canal,
     em C.
   - **O ganho:** encurta a espera do operador a cada ponto da calibração e da campanha.
   - **De onde veio o número:** foi o que sobrou de tempo nos testes da coleta de sonda (seção 8).
+  - **Feito (29/11):** `ler_adc resumo ARQUIVO.bin` (sem a placa e sem root): uma linha por canal com o mínimo, o
+    máximo, a média, o RMS sem o DC, o pico a pico, as saturadas, o ADC mudo e a frequência. O `medir_sinal` e o
+    `estatisticas_do_canal` do `coleta/comum.sh` o usam quando o têm (0,21 s → 0,012 s por canal neste
+    computador), com o `od` e o `awk` de reserva; `tests/test_ler_adc_resumo.py` confere os dois iguais.
+  - **Falta medir na placa** o ganho no Cortex-A8.
 
 ## 7. O desempenho
 
@@ -458,7 +534,11 @@ Medido nesta avaliação, sem tela (1 440 × 900):
     0,23 s.
   - **O próximo passo:** montar essas áreas fora da pilha de páginas (sem polir) até a primeira visita, ou dividir as
     seções grandes da Aquisição (Capturar, 540 widgets; Manutenção, 305).
-- [ ] **P2. O OpenGL opcional no gráfico** (a seção 3).
+- [x] **P2. O OpenGL opcional no gráfico** (a seção 3).
+  - **Feito (29/11):** Configurações → Números → "OpenGL nos gráficos" (desligado por padrão): os gráficos abertos
+    trocam de viewport na hora, e os novos nascem com ele; sem um contexto OpenGL, a linha explica e fica
+    desligada.
+  - **Falta medir** com muitos traços ao vivo, numa placa de vídeo de verdade (os testes rodam sem tela).
 - [ ] **P3. O instalador menor** (já na lista da v0.9): ele tem 420 MB.
 
 ## 8. Os testes e a CI (feito nesta revisão)
@@ -520,10 +600,16 @@ Medido nesta avaliação, sem tela (1 440 × 900):
     - quando o script acusa pixels diferentes, a figura, a refeita e as diferenças em vermelho ficam em
       `.pytest_cache/d/pacote_que_mudou`.
   - **Falta ver** se a falha volta em rodadas completas da CI; se voltar, as imagens dizem onde.
-- [ ] **P2. O tempo do boot no simulador por teste.**
+- [x] **P2. O tempo do boot no simulador por teste.**
   - **Hoje:** os testes de reinício levam ~15 s cada, por causa dos 6 s do boot e dos 4 s da PRU do simulador.
   - **O que fazer:** deixar esses tempos configuráveis por teste e encurtá-los onde a ordem dos eventos não muda.
-- [ ] **P2. A cobertura também do `sh_analyzer_gui` e do `sh_placa`** (já na lista da v0.9).
+  - **Feito (29/11):** o `TEMPO_DO_BOOT_S` e o `ATRASO_DA_PRU_S` são lidos a cada placa simulada criada; os testes
+    de reinício da interface os encurtam para 1 s e 0,5 s (87 s → 63 s nos dois arquivos). O teste da captura que
+    espera a PRU fica com os 6 s dela: é a janela que ele confere.
+- [x] **P2. A cobertura também do `sh_analyzer_gui` e do `sh_placa`** (já na lista da v0.9).
+  - **Feito (29/11):** o `[tool.coverage]` do `pyproject.toml` mede os três pacotes, o `scripts/ci.sh cobertura`
+    dá o total de cada um, e o job "cobertura" do GitHub roda pelo botão Run workflow (fora da CI de cada push:
+    ele leva mais).
 
 ## 9. Remover ou simplificar (o resumo)
 

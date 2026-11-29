@@ -8,9 +8,13 @@ O diário e a lista de tarefas do desenvolvimento da GUI. O **plano** (o quê e 
 
 ## Próxima tarefa
 
+> **A P2 de `docs/gui-melhorias.md` está feita (29/11/2026; o diário do dia):** os 34 itens, cada um com o que foi
+> feito e o que ficou de fora. Falta medir dois na máquina de verdade: o `ler_adc resumo` no Cortex-A8 da placa e o
+> OpenGL com muitos traços ao vivo numa placa de vídeo. A próxima tarefa sai dos P3 de lá.
+>
 > **A P1 de `docs/gui-melhorias.md` está feita (28/11/2026; o diário do dia),** menos dois itens que ficaram em parte:
 > a troca de tema (~0,5 s; o alvo é 0,3 s, e o caminho está medido lá, na seção 7) e o teste instável do pacote
-> reproduzível (as duas medidas feitas; falta ver se a falha volta). A próxima tarefa sai desses dois ou dos P2.
+> reproduzível (as duas medidas feitas; falta ver se a falha volta).
 >
 > **Depois da v0.9.1 (28/11/2026):** a avaliação geral pedida pelo usuário está em `docs/gui-melhorias.md` (os
 > painéis por cima com o alfinete, o caderno por cima por padrão, as Figuras editáveis com o mouse e com todos os tipos
@@ -3637,6 +3641,30 @@ Uma entrada por sessão, a mais nova no fim: o que foi feito, onde parou e o que
       `ax.title`;
     - o Matplotlib sobe de novo o título deslocado para baixo: o lugar dele fica fixo (`_autotitlepos = False`);
     - o `grep` atrás de `autoDownsample` não acha o `setAutoDownsample`.
+- **29/11, a P2 de `docs/gui-melhorias.md`** (o pedido do usuário: "implemente o P2", com a troca de tema em 0,3 s
+  por último). Os commits são um por passo; cada item da lista diz como ficou.
+  - **A janela:** a ordem das abas pelo arrasto, o histórico do desfazer, a escala da interface, o painel solto
+    translúcido, a vista numa janela própria, a paleta que acha as vistas, os traços, as anotações e as páginas, os
+    atalhos editáveis e o "O que há de novo".
+  - **A Análise e o caderno:** a anotação de medida (`dados/medida_da_anotacao.py`), os carimbos, copiar e colar as
+    anotações; as notas do projeto, exportar a página em PDF e HTML e as citações no Inspetor.
+  - **As Figuras:** o menu do clique direito, arrastar as vistas e os painéis, a régua e o zoom; os perfis de
+    exportação, vários formatos e "Exportar todas"; o título, os textos livres, a legenda e o estilo de um texto,
+    "Aplicar a todas" e os modelos de figura; o vão e a célula vazia, o painel de imagem, a conferência antes de
+    exportar (`dados/verificador.py`), as miniaturas e a ordem na lista; a redução M4 guardada e as duas passadas.
+  - **O resto:** o `ler_adc resumo` em C (17 vezes mais rápido que o `od` e o `awk` neste computador), o OpenGL
+    opcional nos gráficos, o boot da placa simulada encurtado nos testes de reinício (87 s → 63 s) e a cobertura dos
+    três pacotes (`scripts/ci.sh cobertura`).
+  - **O formato do projeto** foi para a versão 9: os campos novos da P1 e da P2 (os da figura e o tipo "medida" das
+    anotações). Um projeto da 9 não abre num aplicativo da 8; o contrário abre.
+  - **Parado em:** a troca de tema em 0,3 s, o último passo do pedido.
+  - **Cuidados aprendidos:**
+    - a redução guardada faz a segunda exportação da mesma figura sair sem ler as amostras: o teste do progresso e do
+      cancelar limpa a memória antes;
+    - o `QMimeData` feito no Python e deixado na área de transferência derruba o processo na saída: as anotações vão
+      como texto;
+    - o Markdown do Qt descarta a imagem sem o texto alternativo (a fórmula da página formatada sumia);
+    - o viewport do OpenGL do PyQtGraph é o `GraphicsViewGLWidget`, e não um `QOpenGLWidget` qualquer.
 
 ---
 

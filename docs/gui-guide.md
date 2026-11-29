@@ -47,6 +47,15 @@ inteira; F11 ou Esc voltam. **As disposições da janela** guardam com um nome o
 vistas ("Salvar a disposição…", no botão das disposições): o submenu "Disposições da janela" e a paleta as trazem
 de volta.
 
+**As abas e o segundo monitor.** As abas das vistas mudam de ordem pelo arrasto (um passo de desfazer). Arrastada
+para fora da barra (ou pelo "Abrir a vista numa janela própria", no menu da aba), a vista vai para uma janela à
+parte, para o outro monitor; a aba fica com o "Trazer de volta", e fechar a janela traz a vista. O painel solto tem a
+opacidade no menu do alfinete (85 a 100 %) e fica mais transparente enquanto o mouse está no gráfico.
+
+**O histórico do desfazer:** segurar o botão de desfazer (ou o clique direito nele, ou Ctrl+Alt+Z) mostra os passos;
+o clique num deles volta ou refaz vários de uma vez. A paleta (Ctrl+K) acha também as vistas, os traços, as
+anotações e as páginas do caderno, e o Enter leva até eles.
+
 ## Abrir capturas e pacotes {#abrir}
 
 Ctrl+O abre capturas (`.bin` do `ler_adc`, e o `.csv` e o `.h5` do `adc_tool`), projetos (`.shproj`) e pacotes do
@@ -134,6 +143,13 @@ tipo, o texto e onde estão. O clique leva o gráfico até a anotação; a caixa
 para a figura); "Pôr no grupo…" junta as escolhidas numa camada, que se mostra e se esconde junta; "Travar todas"
 e "Mostrar todas" valem para a vista inteira.
 
+**A anotação de medida:** o clique direito no gráfico, "Medir o trecho" (entre os cursores, se ligados), escolhe o
+traço e a medida: o RMS, o RMS sem o DC, o pico a pico, o pico, a média, a f₁ ou a THD. O número sai das amostras do
+trecho, com a cadeia do traço, e se refaz quando ela muda (o filtro, a sonda). **Os carimbos** guardam um estilo com
+nome (o botão dos carimbos, na barra de anotação, e o menu da anotação) e o aplicam às escolhidas num clique.
+**Copiar e colar:** Ctrl+C e Ctrl+V no gráfico (ou o menu) levam as anotações escolhidas para outra vista ou outro
+projeto, como texto (o JSON delas).
+
 ## O caderno de notas {#caderno}
 
 Um bloco de notas sempre à mão: **Ctrl+Shift+N** (ou o botão do caderno, no alto da janela) o abre no lado
@@ -154,7 +170,11 @@ fica guardada no caderno, e "Imagem da vista" põe a do gráfico à frente.
 ("Referenciar este ponto no caderno", "...o trecho entre os cursores", "...a janela visível"), o botão da barra de
 anotação ou o "Referência à vista" do caderno. O clique na referência (no editor, Ctrl+clique) leva a vista até
 ali, com o mesmo zoom, e destaca o ponto ou o trecho por um instante; uma referência de outro projeto pergunta se
-ele deve ser aberto.
+ele deve ser aberto. O Inspetor da vista diz em quantas páginas ela é citada, com o link para cada uma.
+
+**As notas do projeto:** com o projeto salvo num arquivo, a página dele fica ao lado do `.shproj` (e vai com ele),
+fixa no alto da lista do caderno e na paleta. **Exportar a página** (o botão de exportar do caderno) grava o PDF ou
+o HTML, com as imagens dentro, as fórmulas desenhadas e as referências como texto.
 
 ## As medidas {#medidas}
 
@@ -347,8 +367,33 @@ num segundo x em cima do espectro (50 ou 60 Hz). O estilo de um traço no painel
   anotação ou o nome de um traço na legenda. Com `$`, a prévia da matemática aparece embaixo; Enter grava, Esc
   desiste.
 
+**O clique direito** num elemento da página tem o estilo dele, esconder, "Como na vista" (volta ao automático) e
+"Ir para a vista" (a Análise, no trecho do painel). **Arrastar uma vista** da árvore do projeto ou da lista "Vistas"
+(ao lado das figuras) até uma célula vazia faz um painel; sobre um painel, troca a vista dele. **Shift e o arrasto**
+de um painel o troca de lugar com outro, e pelo canto o estica sobre as células vizinhas. A **régua** em mm (com a
+coluna da revista marcada) fica em cima e à esquerda, e **Ctrl e a roda** fora dos dados dão o zoom da página (25 a
+300 %).
+
+**A grade e os painéis:** os pesos das linhas e das colunas, o vão entre os painéis (na aba Figura) e a célula vazia
+de propósito, tracejada na página (só na tela). **O painel de imagem** ("Imagem…", na aba do painel) põe uma foto da
+bancada ou o esquema do circuito ao lado dos gráficos, na proporção dela (o pacote reproduzível ainda não a leva).
+A lista das figuras mostra a miniatura de cada uma e muda de ordem pelo arrasto.
+
+**Os textos e a legenda:** o título do painel (no meio, ao lado do rótulo), o tamanho e o negrito de um texto só (o
+título, o rótulo, os nomes dos eixos), os **textos livres** da figura (a nota de rodapé, a seta entre dois painéis:
+eles se arrastam e se editam na página), as colunas, a moldura e o fundo da legenda, a ordem das entradas (arrastando
+na lista) e as escondidas, e a **legenda única** da figura, embaixo e fora dos painéis. **"Aplicar o estilo a todas
+as figuras"** leva o estilo num passo, e os **modelos de figura** (a grade, o estilo, a página e os textos, com um
+nome) ficam na seta do **+**.
+
+**A conferência** embaixo da página aponta o que a revista recusa ou o leitor não enxerga: a letra menor que o mínimo
+do perfil (no IEEE, 8 pt), a linha mais fina que 0,5 pt, a parte raster abaixo de 300 dpi, duas cores que se
+confundem em tons de cinza (nos perfis que vão ao papel) ou num daltonismo, um texto por cima de outro e o eixo sem a
+unidade. O **Corrigir** resolve o que tem conserto (um passo de desfazer); o **Mostrar** escolhe o painel do aviso.
+
 A prévia só monta a página de novo quando precisa: mudar a cor de um traço, a legenda ou um texto arrastado troca só
-o que mudou.
+o que mudou. Num ajuste contínuo (girar um número, arrastar), ela sai primeiro na metade da resolução, logo, e depois
+inteira.
 
 **O vetorial num gesto:** **Ctrl+E** (ou o "Exportar" da barra da página) grava a figura no último arquivo dela,
 sem o diálogo (a primeira vez pergunta onde); **Ctrl+Shift+E** abre a aba Exportar. A alça **Arrastar**, na barra da
@@ -356,6 +401,11 @@ página, leva o arquivo (em PDF, ou no vetorial escolhido) para o gerenciador de
 ou o navegador. O copiar põe a PNG, o SVG e o PDF. **"Manter exportada"**, na aba Exportar, liga a figura a um
 arquivo (o PDF que o LaTeX do artigo inclui): ele é gravado de novo a cada mudança da figura ou da vista ligada, e a
 ligação vai com o projeto.
+
+**Os perfis de exportação** (IEEE, Elsevier, relatório FAPESP, slide, ou "pelo modelo da página") dizem os formatos e
+o dpi de cada destino; vários formatos saem de uma vez (o PDF e a PNG juntos), com o nome pelo modelo (`{figura}`,
+`{data}`, `{hora}`, `{formato}`, `{dpi}`, `{projeto}`, `{n}`). **"Exportar todas"** grava as figuras do projeto numa
+pasta, cada uma pelo perfil, com um aviso só no fim.
 
 
 ## O relatório da captura {#relatorio}
@@ -390,10 +440,16 @@ sinal ao vivo), as **Rotinas**, os **Arquivos** (as capturas da placa, trazidas 
 **Diagnóstico** e a **Manutenção** (o firmware, o sistema, o resgate). A placa simulada permite experimentar tudo sem
 a placa de verdade.
 
+Na placa, `./ler_adc resumo ARQUIVO.bin` mostra o sinal de cada canal de uma captura (o mínimo, o máximo, a média, o
+RMS, o pico a pico, as saturadas e a frequência) sem a PRU e sem o `sudo`; o `coletar.sh` o usa para conferir cada
+captura.
+
 ## As configurações {#configuracoes}
 
-O tema, a **densidade** (a compacta põe mais linhas na árvore e nas tabelas), o idioma dos números (o separador
-decimal), os prefixos do SI nos eixos, as pastas (os dados, as sondas e o
+O tema, a **densidade** (a compacta põe mais linhas na árvore e nas tabelas), a **escala** da interface (90 a 150 %,
+também pelo Ctrl+= e Ctrl+−; vale ao reabrir), os **atalhos** (mudar um deles avisa do conflito), o idioma dos
+números (o separador decimal), os prefixos do SI nos eixos, o **OpenGL nos gráficos** (a placa de vídeo desenha: ajuda
+com muitos traços ao vivo; desligue se o gráfico piscar), as pastas (os dados, as sondas e o
 cache) e o **cache**: as pirâmides, os traços transformados e os pacotes extraídos, cada um com o limite (passar dele
 apaga os menos usados; o que está aberto fica) e o "Limpar".
 
