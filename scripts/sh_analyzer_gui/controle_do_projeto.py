@@ -316,6 +316,16 @@ class ControleDoProjeto(QObject):
         except (json.JSONDecodeError, TypeError, KeyError, ErroSHAN):
             return None
 
+    def na_partida(self) -> bool:
+        """A partida sem um arquivo pedido: a recuperação de uma queda e, sem ela, o último projeto (com a opção
+        ligada nas Configurações, e se o arquivo ainda existir). Devolve se abriu um projeto."""
+        if self.oferecer_recuperacao():
+            return True
+        if not preferencias.reabrir_o_ultimo_projeto():
+            return False
+        recentes = self.recentes()
+        return bool(recentes) and recentes[0].is_file() and self.abrir(recentes[0])
+
     def oferecer_recuperacao(self) -> bool:
         """Na partida: se o último projeto sem título ficou num salvamento automático (uma queda), pergunta se quer
         recuperá-lo. Devolve se recuperou."""

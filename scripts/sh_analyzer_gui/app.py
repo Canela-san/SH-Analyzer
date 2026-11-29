@@ -165,7 +165,7 @@ def main(argv: list[str] | None = None) -> int:
     elif opcoes.arquivo is not None:
         QTimer.singleShot(0, lambda: janela.controle.abrir(opcoes.arquivo))
     else:
-        QTimer.singleShot(0, janela.controle.oferecer_recuperacao)
+        QTimer.singleShot(0, janela.controle.na_partida)
     if not opcoes.sair_ao_abrir:
         # A primeira medida importaria o SciPy (~1,5 s, com o GIL preso, travando a tela aos pedaços): importado
         # agora, em segundo plano, enquanto a janela recém-aberta está parada.

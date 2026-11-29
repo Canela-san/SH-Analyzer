@@ -9,7 +9,7 @@ Sem Qt: roda e se testa sem interface.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 
 
 @dataclass(frozen=True)
@@ -78,6 +78,51 @@ CLARO = Tema(
 )
 
 TEMAS = {"escuro": ESCURO, "claro": CLARO}
+
+# A cor de acento e o alto contraste (docs/gui-melhorias.md, seção 2): variações dos dois temas, montadas por
+# :func:`variante`. Os testes conferem as mesmas contas dos temas (o texto sobre a superfície, o texto sobre o acento).
+ACENTOS = {
+    "ceu": (("#7dd3fc", "#0c1526"), ("#0369a1", "#ffffff")),
+    "indigo": (("#a5b4fc", "#0c1526"), ("#4338ca", "#ffffff")),
+    "violeta": (("#c4b5fd", "#0c1526"), ("#6d28d9", "#ffffff")),
+    "rosa": (("#f9a8d4", "#0c1526"), ("#be185d", "#ffffff")),
+    "esmeralda": (("#6ee7b7", "#0c1526"), ("#047857", "#ffffff")),
+    "grafite": (("#cbd5e1", "#0c1526"), ("#334155", "#ffffff")),
+}
+"""O acento de cada nome, ``((no escuro, o texto sobre ele), (no claro, o texto sobre ele))``; o céu é o da marca.
+Sem o âmbar: ele é a cor do destaque (os cursores e os marcadores)."""
+NOMES_DOS_ACENTOS = {"ceu": "Céu", "indigo": "Índigo", "violeta": "Violeta", "rosa": "Rosa", "esmeralda": "Esmeralda",
+                     "grafite": "Grafite"}
+
+CONTRASTES = ("sistema", "normal", "alto")
+
+_ALTO_CONTRASTE = {
+    True: {"fundo": "#000000", "superficie": "#0a0a0a", "elevada": "#141414", "afundada": "#000000",
+           "borda": "#8a8a8a", "borda_forte": "#ffffff", "texto": "#ffffff", "texto2": "#f0f0f0", "mudo": "#d0d0d0",
+           "destaque_texto": "#000000", "aviso": "#fdba74", "erro": "#fca5a5",
+           "grade": "#333333", "grade_forte": "#5c5c5c", "eixo": "#ffffff"},
+    False: {"fundo": "#ffffff", "superficie": "#ffffff", "elevada": "#ffffff", "afundada": "#ffffff",
+            "borda": "#5c5c5c", "borda_forte": "#000000", "texto": "#000000", "texto2": "#1a1a1a", "mudo": "#333333",
+            "ok": "#166534", "aviso": "#9a3412", "erro": "#991b1b",
+            "grade": "#d0d0d0", "grade_forte": "#8a8a8a", "eixo": "#000000"},
+}
+"""O alto contraste: o fundo preto (ou branco), o texto branco (ou preto), as bordas e a grade bem marcadas; os
+traços e o acento ficam os do tema (sobre o fundo puro, o contraste deles só sobe)."""
+
+
+def variante(base: Tema, acento: str = "ceu", alto_contraste: bool = False) -> Tema:
+    """O tema ``base`` (o escuro ou o claro) com a cor de ``acento`` e, se pedido, o alto contraste. Sem mudança
+    nenhuma, devolve o próprio ``base``."""
+    if acento not in ACENTOS:
+        raise ValueError(f"acento desconhecido: {acento!r} (use {', '.join(ACENTOS)})")
+    if acento == "ceu" and not alto_contraste:
+        return base
+    cor, texto = ACENTOS[acento][0 if base.escuro else 1]
+    mudancas = dict(_ALTO_CONTRASTE[base.escuro]) if alto_contraste else {}
+    mudancas.update(acento=cor, acento_texto=texto)
+    sufixo = ("_alto_contraste" if alto_contraste else "") + ("" if acento == "ceu" else f"_{acento}")
+    return replace(base, nome=base.nome + sufixo, **mudancas)
+
 
 NOMES_DOS_TRACOS = ("céu", "âmbar", "rosa", "índigo", "esmeralda", "fúcsia")
 """O matiz de cada posição da paleta: a cor muda de tom entre os temas, nunca de matiz (o traço 1 é sempre o céu)."""

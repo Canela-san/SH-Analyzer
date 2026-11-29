@@ -12,7 +12,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QKeySequence
+from PySide6.QtGui import QColor, QIcon, QKeySequence, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
@@ -48,11 +48,24 @@ from ..graficos.opengl import opengl_disponivel
 from ..tema.aplicar import DENSIDADES, MODOS, MOVIMENTOS, aparencia
 from ..tema.fontes import familias_disponiveis, fonte_escolhida
 from ..tema.icones import icone
-from ..tema.tokens import TAMANHOS
+from ..tema.tokens import ACENTOS, CONTRASTES, NOMES_DOS_ACENTOS, TAMANHOS, TEMAS, variante
 from .sobre import PaginaSobre
 
 GIB = 1024**3
 LIMITE_MAXIMO_GIB = 4096
+
+
+def _amostra(cor: str, borda: str) -> QIcon:
+    """O quadradinho da cor de acento na lista."""
+    pixmap = QPixmap(14, 14)
+    pixmap.fill(QColor(0, 0, 0, 0))
+    pintor = QPainter(pixmap)
+    pintor.setRenderHint(QPainter.RenderHint.Antialiasing)
+    pintor.setPen(QColor(borda))
+    pintor.setBrush(QColor(cor))
+    pintor.drawRoundedRect(1, 1, 12, 12, 3, 3)
+    pintor.end()
+    return QIcon(pixmap)
 
 
 def _dica(texto: str) -> QLabel:
@@ -168,6 +181,23 @@ class DialogoDeConfiguracoes(QDialog):
         self.tema.escolhaMudou.connect(lambda i: preferencias.mudar_tema(MODOS[i]))
         formulario.addRow(self.tr("Tema"), self._com_dica(
             self.tema, self.tr("O do sistema segue o claro ou o escuro do sistema operacional.")))
+        self.acento = QComboBox()
+        self.acento.setObjectName("cor_de_acento")
+        for nome in ACENTOS:
+            self.acento.addItem(self.tr(NOMES_DOS_ACENTOS[nome]), nome)
+        self.acento.setCurrentIndex(list(ACENTOS).index(aparencia().acento))
+        self.acento.activated.connect(lambda _i: preferencias.mudar_acento(self.acento.currentData()))
+        formulario.addRow(self.tr("Cor de acento"), self._com_dica(
+            self.acento, self.tr("A cor da seleção, do foco e da ação principal, nos dois temas (os traços dos "
+                                 "gráficos ficam com as cores deles).")))
+        self.contraste = Segmentado([self.tr("Do sistema"), self.tr("Normal"), self.tr("Alto")],
+                                    CONTRASTES.index(aparencia().contraste))
+        self.contraste.setObjectName("contraste")
+        self.contraste.escolhaMudou.connect(lambda i: preferencias.mudar_contraste(CONTRASTES[i]))
+        formulario.addRow(self.tr("Contraste"), self._com_dica(
+            self.contraste, self.tr("Alto: o fundo preto (ou branco, no tema claro), o texto branco (ou preto) e as "
+                                    "bordas e a grade bem marcadas. O do sistema segue a opção de acessibilidade do "
+                                    "sistema operacional.")))
         self.fontes: dict[str, QComboBox] = {}
         for papel, rotulo, dica in (
                 ("interface", self.tr("Fonte da interface"), self.tr("Os textos, os menus e os painéis.")),
@@ -516,6 +546,14 @@ class DialogoDeConfiguracoes(QDialog):
                              "arquivos da pasta antiga ficam lá: limpe o cache antes de trocar, se quiser apagá-los."),
         }
         rotulos = {"dados": self.tr("Dados"), "sondas": self.tr("Sondas"), "cache": self.tr("Cache")}
+        self.reabrir_o_ultimo = QCheckBox(self.tr("Reabrir o último projeto ao abrir o SH-Analyzer"))
+        self.reabrir_o_ultimo.setObjectName("reabrir_o_ultimo_projeto")
+        self.reabrir_o_ultimo.setChecked(preferencias.reabrir_o_ultimo_projeto())
+        self.reabrir_o_ultimo.toggled.connect(preferencias.mudar_reabrir_o_ultimo_projeto)
+        formulario.addRow(self.tr("Na partida"), self._com_dica(
+            self.reabrir_o_ultimo,
+            self.tr("O recente mais novo, se ele ainda existir. Abrir por um arquivo (o duplo clique num .shproj) e "
+                    "a recuperação depois de uma queda vêm antes.")))
         self.campos_de_pasta: dict[str, QLineEdit] = {}
         self.botoes_de_padrao: dict[str, Botao] = {}
         for nome in preferencias.PASTAS:
@@ -681,6 +719,9 @@ class DialogoDeConfiguracoes(QDialog):
         t = aparencia().tema
         for item, nome_do_icone in self._icones:
             item.setIcon(icone(nome_do_icone, t.texto2))
+        base = TEMAS["escuro" if t.escuro else "claro"]
+        for i, nome in enumerate(ACENTOS):
+            self.acento.setItemIcon(i, _amostra(variante(base, nome).acento, t.borda_forte))
         self._ajustar_a_lista()
         if self.tema.escolhida != MODOS.index(aparencia().modo):
             self.tema.blockSignals(True)

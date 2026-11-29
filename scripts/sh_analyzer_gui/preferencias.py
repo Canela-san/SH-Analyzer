@@ -44,12 +44,16 @@ from .graficos.faixa import definir_prefixos_nos_eixos
 from .graficos.opengl import definir_opengl
 from .tema.aplicar import DENSIDADES, MODOS, MOVIMENTOS, aparencia
 from .tema.fontes import escolher_fonte, familias_disponiveis
+from .tema.tokens import ACENTOS, CONTRASTES
 
 CHAVE_DO_TEMA = "aparencia/tema"
 CHAVES_DAS_FONTES = {"interface": "aparencia/fonte_interface", "mono": "aparencia/fonte_mono"}
 CHAVE_DO_MOVIMENTO = "aparencia/movimento"
 CHAVE_DA_DENSIDADE = "aparencia/densidade"
 CHAVE_DA_ESCALA = "aparencia/escala"
+CHAVE_DO_ACENTO = "aparencia/acento"
+CHAVE_DO_CONTRASTE = "aparencia/contraste"
+CHAVE_DE_REABRIR = "partida/reabrir_o_ultimo_projeto"
 ESCALAS = (90, 100, 110, 125, 150)
 """A escala da interface, em %: o monitor 4K e o projetor. O Qt só a aceita antes de criar a aplicação (o
 ``QT_SCALE_FACTOR``): ela vale ao reabrir (:func:`reabrir_o_aplicativo`)."""
@@ -134,6 +138,37 @@ def densidade_salva() -> str:
 def mudar_densidade(densidade: str) -> None:
     aparencia().definir_densidade(densidade)
     gravar(CHAVE_DA_DENSIDADE, densidade)
+
+
+def acento_salvo() -> str:
+    """A cor de acento (``tokens.ACENTOS``; o céu, o padrão)."""
+    acento = ler_texto(CHAVE_DO_ACENTO, "ceu")
+    return acento if acento in ACENTOS else "ceu"
+
+
+def contraste_salvo() -> str:
+    """``"sistema"`` (o padrão), ``"normal"`` ou ``"alto"``."""
+    contraste = ler_texto(CHAVE_DO_CONTRASTE, "sistema")
+    return contraste if contraste in CONTRASTES else "sistema"
+
+
+def mudar_acento(acento: str) -> None:
+    aparencia().definir_cores(acento=acento)
+    gravar(CHAVE_DO_ACENTO, acento)
+
+
+def mudar_contraste(contraste: str) -> None:
+    aparencia().definir_cores(contraste=contraste)
+    gravar(CHAVE_DO_CONTRASTE, contraste)
+
+
+def reabrir_o_ultimo_projeto() -> bool:
+    """Se a partida sem arquivo reabre o último projeto (desligado, o padrão)."""
+    return ler_texto(CHAVE_DE_REABRIR, "nao") == "sim"
+
+
+def mudar_reabrir_o_ultimo_projeto(ligado: bool) -> None:
+    gravar(CHAVE_DE_REABRIR, "sim" if ligado else "nao")
 
 
 def trocar_a_versao_aberta(versao: str) -> str:
@@ -462,10 +497,11 @@ def mudar_limite(nome: str, limite_bytes: int) -> None:
 # ------------------------------------------------------------------ a partida
 
 def aplicar_na_partida(app: QApplication | None = None) -> None:
-    """O que vale antes da janela abrir: as fontes, o movimento, o separador decimal, os prefixos dos eixos, o OpenGL
+    """O que vale antes da janela abrir: as fontes, a cor de acento e o contraste, o movimento, o separador decimal, os prefixos dos eixos, o OpenGL
     dos gráficos e as unidades próprias (o tema vai na criação da aplicação; as pastas e os limites, quando a janela cria os
     serviços)."""
     aplicar_fontes_salvas(app)
+    aparencia(app).definir_cores(acento_salvo(), contraste_salvo())
     aparencia(app).definir_movimento(movimento_salvo())
     aparencia(app).definir_densidade(densidade_salva())
     definir_separador_decimal(separador_salvo())

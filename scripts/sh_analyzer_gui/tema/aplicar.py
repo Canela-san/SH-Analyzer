@@ -23,7 +23,7 @@ from PySide6.QtWidgets import QApplication
 
 from .adormecidas import PaginasAdormecidas
 from .svgs import arquivo_svg
-from .tokens import TEMAS, Tema
+from .tokens import ACENTOS, CONTRASTES, TEMAS, Tema, variante
 
 MODOS = ("sistema", "escuro", "claro")
 MOVIMENTOS = ("sistema", "reduzido", "normal")
@@ -42,6 +42,8 @@ class Aparencia(QObject):
         self.tema: Tema = TEMAS["escuro"]
         self.movimento = "sistema"
         self.densidade = "confortavel"
+        self.acento = "ceu"
+        self.contraste = "sistema"
         self._com_fusion = False
         self.adormecidas = PaginasAdormecidas(self)     # as páginas escondidas fora da troca (adormecidas.py)
 
@@ -50,7 +52,8 @@ class Aparencia(QObject):
         if modo not in MODOS:
             raise ValueError(f"modo de tema desconhecido: {modo!r} (use {', '.join(MODOS)})")
         self.modo = modo
-        self.tema = TEMAS[modo] if modo != "sistema" else tema_do_sistema()
+        base = TEMAS[modo] if modo != "sistema" else tema_do_sistema()
+        self.tema = variante(base, self.acento, self.alto_contraste)
         self._trocar_o_qss(gerar_qss(self.tema, self.densidade), gerar_paleta(self.tema))
         self.mudou.emit(self.tema)
         return self.tema
@@ -94,6 +97,26 @@ class Aparencia(QObject):
             self._trocar_o_qss(gerar_qss(self.tema, densidade))
             self.mudou.emit(self.tema)
 
+    def definir_cores(self, acento: str | None = None, contraste: str | None = None) -> None:
+        """A cor de acento (``tokens.ACENTOS``) e o contraste (``"sistema"``, ``"normal"`` ou ``"alto"``); o tema
+        é aplicado de novo só se o resultado mudou."""
+        if acento is not None and acento not in ACENTOS:
+            raise ValueError(f"acento desconhecido: {acento!r} (use {', '.join(ACENTOS)})")
+        if contraste is not None and contraste not in CONTRASTES:
+            raise ValueError(f"contraste desconhecido: {contraste!r} (use {', '.join(CONTRASTES)})")
+        antes = (self.acento, self.alto_contraste)
+        self.acento = acento or self.acento
+        self.contraste = contraste or self.contraste
+        if (self.acento, self.alto_contraste) != antes:
+            self.aplicar(self.modo)
+
+    @property
+    def alto_contraste(self) -> bool:
+        """O alto contraste em uso: o escolhido, ou o que o sistema pede (``"sistema"``, o padrão)."""
+        if self.contraste != "sistema":
+            return self.contraste == "alto"
+        return alto_contraste_do_sistema()
+
     def alternar(self) -> Tema:
         """Troca entre o escuro e o claro (o atalho da barra de status)."""
         return self.aplicar("claro" if self.tema.escuro else "escuro")
@@ -124,6 +147,16 @@ def movimento_reduzido_do_sistema() -> bool:
     if acessibilidade is None or not hasattr(acessibilidade, "motionPreference"):
         return False
     return acessibilidade.motionPreference() == Qt.MotionPreference.ReducedMotion
+
+
+def alto_contraste_do_sistema() -> bool:
+    """O sistema pede o alto contraste (o Qt 6.10 em diante o lê das opções de acessibilidade; sem a informação,
+    não)."""
+    dicas = QGuiApplication.styleHints()
+    acessibilidade = dicas.accessibility() if dicas is not None and hasattr(dicas, "accessibility") else None
+    if acessibilidade is None or not hasattr(acessibilidade, "contrastPreference"):
+        return False
+    return acessibilidade.contrastPreference() == Qt.ContrastPreference.HighContrast
 
 
 def aparencia(app: QApplication | None = None) -> Aparencia:
