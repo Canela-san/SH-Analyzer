@@ -30,21 +30,26 @@ def test_o_bloco_a_celula_e_o_conteudo():
 
 
 @pytest.fixture
-def editor(qtbot):
+def editor(request):
+    """O editor do caderno, e o qtbot (pedido depois do importorskip: sem o pytest-qt, o teste é pulado, e não um
+    erro de fixture)."""
     pytest.importorskip("PySide6")
     pytest.importorskip("pytestqt")
+    qtbot = request.getfixturevalue("qtbot")
     from sh_analyzer_gui.app import criar_aplicacao
     from sh_analyzer_gui.componentes.caderno_de_notas import EditorDeMarkdown
 
     criar_aplicacao([], tema="escuro")
     e = EditorDeMarkdown()
     qtbot.addWidget(e)
-    return e
+    return e, qtbot
 
 
-def test_o_tab_e_o_enter_na_tabela(editor, qtbot):
+def test_o_tab_e_o_enter_na_tabela(editor):
     from PySide6.QtCore import Qt
     from PySide6.QtGui import QTextCursor
+
+    editor, qtbot = editor
 
     editor.setPlainText("Antes\n|Grandeza|Valor|\n|-|-|\n|THD|3 %|\nDepois")
     cursor = editor.textCursor()
