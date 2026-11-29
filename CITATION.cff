@@ -12,8 +12,8 @@ authors:
     family-names: Canela
 license: MIT
 repository-code: "https://github.com/Canela-san/SH-Analyzer"
-version: 0.9.1
-date-released: "2026-11-26"
+version: 1.0.0
+date-released: "2026-11-29"
 keywords:
   - supraharmonics
   - power quality

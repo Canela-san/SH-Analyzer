@@ -1,19 +1,20 @@
-A v0.9.1 transforma o gráfico num **caderno de anotações** e traz o **caderno de notas**:
+A v1.0 é a versão completa do SH-Analyzer: as figuras editáveis com o mouse, os painéis lado a lado ou por cima e a aparência do seu jeito.
 
-- **Anotações no gráfico** (a tecla A, ou o botão da caneta da vista):
-  - textos, setas, linhas, retângulos, elipses, regiões, cotas de Δt e Δf, níveis e marcadores, cada um com a sua tecla;
-  - o desenho à mão livre, com o mouse ou com a mesa digitalizadora (a pressão afina e engrossa a linha), o marca-texto e a borracha;
-  - escolher, mover, esticar e distorcer pelas alças, inclusive o alvo de uma seta; o texto escrito no próprio gráfico;
-  - o estilo de cada uma: a cor, o preenchimento, a espessura, o traço, a opacidade, a fonte, a ponta da seta, a forma do marcador e a trava;
-  - as anotações vão para as figuras e para o pacote que as refaz.
-- **O caderno de notas** (Ctrl+Shift+N, de qualquer lugar):
-  - páginas em Markdown com o realce ao vivo (`#` vira um título, as listas, as tarefas, o código...) e a página formatada;
-  - referências a um ponto ou a um trecho de um gráfico: o clique nelas leva a vista até ali;
-  - a imagem do gráfico e as imagens coladas guardadas junto.
-- **Correções:**
-  - o traço não some mais a partir de um certo zoom;
-  - apagar a duração na Captura para escrever outra não mostra mais um erro;
-  - o diálogo dos pinos da PRU não corta mais o texto.
-- E o que veio desde a v0.9: importar dados de fora (osciloscópio, CSV, WAV, COMTRADE), o relatório da captura, a análise em lote com a tendência, as curvas de limite das bandas IEC, a diferença entre espectros, o notebook do Jupyter no pacote da figura e uma partida três vezes mais rápida.
+- **As figuras, direto na página:**
+  - escolher, arrastar, esticar e escrever no lugar qualquer elemento (a legenda, os nomes dos eixos, o rótulo, as anotações, o inset), com as guias, a régua em mm e o zoom;
+  - todos os tipos de vista viram painel; a imagem (a foto da bancada, o esquema) também; a grade com os pesos, o vão e as células vazias;
+  - a composição livre (a prancheta): os painéis em qualquer lugar da página, com o Shift e o mouse;
+  - o estilo inteiro: as paletas para daltonismo e para o cinza, as escalas log, o título do painel, os textos livres com seta, a legenda (colunas, moldura, ordem), os modelos de figura e "aplicar a todas";
+  - a conferência antes de exportar acusa a letra pequena, a linha fina, o raster baixo, as cores que se confundem, os textos sobrepostos e o eixo sem a unidade, com o "Corrigir";
+  - o LaTeX de verdade no texto, quando ele está instalado.
+- **O vetorial num gesto:** o Ctrl+E sem diálogo, arrastar a página para fora do aplicativo, copiar como PDF, "manter exportada", "exportar todas" e os perfis de revista (IEEE, Elsevier, FAPESP, slide); e o **pgfplots**, com o código e os dados em tabela editáveis no LaTeX.
+- **A janela:**
+  - os painéis lado a lado ou por cima, com o alfinete, a opacidade e as abas que viram janelas;
+  - o modo foco, as disposições salvas, o histórico do desfazer, os atalhos que se trocam e a escala da interface;
+  - a busca (Ctrl+K) acha as vistas, os traços, as anotações e as páginas do caderno;
+  - a cor de acento, o alto contraste, a troca de tema instantânea e a opção de reabrir o último projeto.
+- **As anotações:** a lista de todas, o alvo que gruda no dado, a medida (o RMS, o pico a pico, a frequência) e os estilos salvos; copiar e colar entre vistas.
+- **O caderno de notas:** as fórmulas, a exportação em PDF e em HTML, a página do projeto, as tabelas que se alinham sozinhas (o Tab anda nas células) e "citada em N páginas" no Inspetor.
+- **A aquisição:** o resumo de cada canal calculado na placa, muito mais rápido (`ler_adc resumo`), e o OpenGL opcional nos gráficos.
 
-Os projetos com as anotações novas usam o formato 8: a v0.9 não os abre (ela pede para atualizar o aplicativo).
+Os projetos da v1.0 usam o formato 9: a v0.9.1 não os abre (ela pede para atualizar o aplicativo).

@@ -160,7 +160,8 @@ mesmas que qualquer editor abre); a gravação é sozinha.
 O editor entende o Markdown enquanto se escreve: `#` faz um título (`##` um subtítulo), `**negrito**`, `*itálico*`,
 `~~tachado~~`, `` `código` ``, as listas (`-` e `1.`), as tarefas (`- [ ]`, e a feita, `- [x]`), as citações (`>`),
 os blocos de código (```` ``` ````), as tabelas e os links. As listas continuam no Enter (um item vazio as acaba) e Tab
-muda o nível. A barra e os atalhos põem cada marcação: Ctrl+B, Ctrl+I, Ctrl+K (o link), Ctrl+Shift+X (o tachado),
+muda o nível. Numa **tabela**, o Tab alinha as colunas e vai à próxima célula (da última, abre uma linha nova), o
+Shift+Tab volta e o Enter põe uma linha embaixo; numa última linha vazia, ele acaba a tabela. A barra e os atalhos põem cada marcação: Ctrl+B, Ctrl+I, Ctrl+K (o link), Ctrl+Shift+X (o tachado),
 Ctrl+1, 2 e 3 (os títulos) e Ctrl+Shift+L (a tarefa). "Ver" mostra a página formatada, com a matemática
 desenhada: `$\Delta f$` no meio do texto e `$$P = V I \cos\varphi$$` sozinha, como nas figuras (fora do código;
 `\$` é o cifrão). Uma imagem colada (Ctrl+V)
@@ -324,7 +325,7 @@ deslocamento no tempo que os alinha (num passo de desfazer).
 A área **Figuras** monta figuras para publicação: "Fazer uma figura com a vista" leva a vista à frente para uma
 figura (os painéis podem ser congelados ou religados à vista); as páginas dão a largura de uma coluna da IEEE ou da
 Elsevier, e os modelos de estilo guardam o seu; a figura é exportada em PDF, SVG, EPS, PGF (o LaTeX com as fontes do
-documento), PNG ou TIFF, ou copiada. O **pacote reproduzível** (`.zip`) guarda a figura, os dados e o programa que a
+documento), **pgfplots** (o código e os dados em tabela, editáveis no LaTeX), PNG ou TIFF, ou copiada. O **pacote reproduzível** (`.zip`) guarda a figura, os dados e o programa que a
 redesenha, e um notebook (`analise.ipynb`) para continuar no Jupyter: a figura, os pontos dela e, com a
 `supraharmonicos.api` e as capturas, os sinais de cada traço com a mesma receita (o filtro, a sonda e o DC; as outras
 etapas são só da interface, e a célula avisa). "Exportar os dados da vista…" grava os números em CSV, HDF5, WAV (ponto flutuante de 32 bits, nas
@@ -384,7 +385,13 @@ título, o rótulo, os nomes dos eixos), os **textos livres** da figura (a nota 
 eles se arrastam e se editam na página), as colunas, a moldura e o fundo da legenda, a ordem das entradas (arrastando
 na lista) e as escondidas, e a **legenda única** da figura, embaixo e fora dos painéis. **"Aplicar o estilo a todas
 as figuras"** leva o estilo num passo, e os **modelos de figura** (a grade, o estilo, a página e os textos, com um
-nome) ficam na seta do **+**.
+nome) ficam na seta do **+**. **"LaTeX de verdade no texto"**, no Estilo, compõe o texto inteiro pelo LaTeX instalado
+(com os comandos dele, em Times ou Helvetica); sem o LaTeX, a figura sai como antes, e a conferência avisa.
+
+**A composição livre** (a prancheta, na aba Figura) solta os painéis da grade: cada um fica onde estava e vai para
+qualquer lugar da página com o **Shift e o mouse**; pelo canto de baixo à direita, ele muda de tamanho. As guias
+aparecem nas bordas e no meio dos outros painéis e no meio da página (o Alt solta delas). Uma vista solta fora dos
+painéis vira um painel ali. Desligada, a grade volta.
 
 **A conferência** embaixo da página aponta o que a revista recusa ou o leitor não enxerga: a letra menor que o mínimo
 do perfil (no IEEE, 8 pt), a linha mais fina que 0,5 pt, a parte raster abaixo de 300 dpi, duas cores que se
@@ -406,6 +413,10 @@ ligação vai com o projeto.
 o dpi de cada destino; vários formatos saem de uma vez (o PDF e a PNG juntos), com o nome pelo modelo (`{figura}`,
 `{data}`, `{hora}`, `{formato}`, `{dpi}`, `{projeto}`, `{n}`). **"Exportar todas"** grava as figuras do projeto numa
 pasta, cada uma pelo perfil, com um aviso só no fim.
+
+**O pgfplots** grava um `.tex` com um `axis` por painel, no mesmo lugar e tamanho, e cada curva numa tabela CSV na
+pasta `<nome>-dados`, ao lado: no documento, `\usepackage{pgfplots}` e `\input{figura.tex}`. Os números e as letras
+são os do documento. Copiada, a figura leva os dados dentro do `.tex`.
 
 
 ## O relatório da captura {#relatorio}
@@ -446,11 +457,12 @@ captura.
 
 ## As configurações {#configuracoes}
 
-O tema, a **densidade** (a compacta põe mais linhas na árvore e nas tabelas), a **escala** da interface (90 a 150 %,
+O tema, a **cor de acento** (a da seleção, do foco e dos botões principais), o **contraste** (o alto: o fundo puro, o
+texto e as bordas bem marcados), a **densidade** (a compacta põe mais linhas na árvore e nas tabelas), a **escala** da interface (90 a 150 %,
 também pelo Ctrl+= e Ctrl+−; vale ao reabrir), os **atalhos** (mudar um deles avisa do conflito), o idioma dos
 números (o separador decimal), os prefixos do SI nos eixos, o **OpenGL nos gráficos** (a placa de vídeo desenha: ajuda
 com muitos traços ao vivo; desligue se o gráfico piscar), as pastas (os dados, as sondas e o
-cache) e o **cache**: as pirâmides, os traços transformados e os pacotes extraídos, cada um com o limite (passar dele
+cache), **reabrir o último projeto** ao abrir o aplicativo e o **cache**: as pirâmides, os traços transformados e os pacotes extraídos, cada um com o limite (passar dele
 apaga os menos usados; o que está aberto fica) e o "Limpar".
 
 **As atualizações:** ao abrir (no máximo uma vez por dia), o aplicativo pergunta ao GitHub qual é a última versão

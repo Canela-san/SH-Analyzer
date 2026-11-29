@@ -37,8 +37,13 @@ def versao() -> str:
 
 
 def url_das_notas(versao_: str) -> str | None:
-    """A página da release desta versão (``None`` fora de uma versão publicada)."""
-    return f"{URL_DO_REPOSITORIO}/releases/tag/v{versao_}" if versao_[:1].isdigit() else None
+    """A página da release desta versão (``None`` fora de uma versão publicada). A tag de uma versão ``X.Y.0`` é
+    ``vX.Y`` (a v0.9, a v1.0); a das outras, ``vX.Y.Z``."""
+    if not versao_[:1].isdigit():
+        return None
+    partes = versao_.split(".")
+    tag = ".".join(partes[:2]) if len(partes) == 3 and partes[2] == "0" else versao_
+    return f"{URL_DO_REPOSITORIO}/releases/tag/v{tag}"
 
 
 def citacao(versao_: str) -> str:

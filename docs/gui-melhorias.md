@@ -18,11 +18,9 @@ Cada item diz o que muda, por que e um caminho para fazer.
 Os itens marcados [x] foram feitos junto com esta avaliação. A lista anterior (a da v0.9, com as validações na
 bancada e no Windows) continua no `docs/gui-plan.md`, seção 16.
 
-**A P1 foi feita em 28/11** (cada item diz como, e o que ficou de fora), menos duas coisas:
-
-- **a troca de tema** caiu de 2,8–4,5 s para ~0,5 s na P1, e para ~0,27 s na P2 (a seção 7);
-- **o teste instável do pacote reproduzível** ganhou as duas medidas, mas ainda é preciso ver se a falha volta
-  (seção 8).
+**A lista inteira está feita** (a P1 em 28/11, a P2 e a P3 em 29/11, na v1.0; cada item diz como, e o que ficou de
+fora). A troca de tema caiu de 2,8–4,5 s para ~0,5 s na P1 e para ~0,27 s na P2 (a seção 7). Fica uma coisa: **o
+teste instável do pacote reproduzível** ganhou as duas medidas, mas ainda é preciso ver se a falha volta (seção 8).
 
 **O resumo, em ordem:**
 
@@ -141,8 +139,16 @@ bancada e no Windows) continua no `docs/gui-plan.md`, seção 16.
   Enter leva até eles.
   - **Feito (28/11):** a paleta busca as vistas, os traços, as anotações e as páginas do caderno, e o Enter leva
     até eles.
-- [ ] **P3. A cor de acento** nas Configurações e um tema de alto contraste.
-- [ ] **P3. Reabrir o último projeto** na partida, como opção.
+- [x] **P3. A cor de acento** nas Configurações e um tema de alto contraste.
+  - **Feito (29/11):** Configurações → Aparência: seis cores de acento (o céu, o da marca, e o índigo, o violeta, o
+    rosa, o esmeralda e o grafite; sem o âmbar, que é o do destaque) e o contraste do sistema, normal ou alto (o
+    fundo preto ou branco, o texto puro, as bordas e a grade marcadas). Valem nos dois temas e na hora; cada
+    combinação passa pelas contas do tema (`tests/test_gui_aparencia_p3.py`). O "do sistema" segue a opção de
+    acessibilidade do sistema operacional (o Qt 6.10 em diante a lê).
+- [x] **P3. Reabrir o último projeto** na partida, como opção.
+  - **Feito (29/11):** Configurações → Pastas → "Reabrir o último projeto ao abrir o SH-Analyzer" (desligado por
+    padrão). O arquivo pedido (o duplo clique num `.shproj`) e a recuperação de uma queda vêm antes; o recente que
+    sumiu deixa a partida vazia, sem erro.
 
 ## 3. A Análise
 
@@ -167,7 +173,8 @@ bancada e no Windows) continua no `docs/gui-plan.md`, seção 16.
 - [x] **P2. Copiar e colar anotações** entre vistas e projetos (a área de transferência com o JSON delas).
   - **Feito (28/11):** Ctrl+C e Ctrl+V no gráfico, ou o menu: o JSON delas como texto na área de transferência
     (entre vistas, projetos e instâncias do aplicativo).
-- [ ] **P3. O gráfico por OpenGL**, como opção, para muitos traços ao vivo (o PyQtGraph 0.14 já traz).
+- [x] **P3. O gráfico por OpenGL**, como opção, para muitos traços ao vivo (o PyQtGraph 0.14 já traz).
+  - **Feito (29/11), na P2 da seção 7:** Configurações → Números → "OpenGL nos gráficos".
 
 ## 4. O caderno de notas
 
@@ -197,7 +204,11 @@ bancada e no Windows) continua no `docs/gui-plan.md`, seção 16.
     alternativo): ela tem um agora.
 - [x] **P2. As referências de volta:** no Inspetor da vista, "citada em 2 páginas do caderno", com o link.
   - **Feito (28/11):** "citada em N páginas do caderno" no Inspetor da vista, com o link para cada página.
-- [ ] **P3. Um editor de tabelas:** Tab para a próxima célula, e as colunas alinhadas sozinhas.
+- [x] **P3. Um editor de tabelas:** Tab para a próxima célula, e as colunas alinhadas sozinhas.
+  - **Feito (29/11):** `dados/tabela_markdown.py`. Numa tabela do caderno, o Tab alinha as colunas (cada uma da
+    largura da maior célula, com o alinhamento da linha de separação: `:---`, `---:`, `:---:`) e vai à próxima
+    célula, com o texto dela selecionado; da última, abre uma linha nova. O Shift+Tab volta; o Enter põe uma linha
+    embaixo, e na última linha vazia acaba a tabela. Cada alinhamento é um passo do desfazer.
 
 ## 5. As Figuras: a avaliação completa
 
@@ -341,7 +352,14 @@ primeira vez e ~0,45 s a cada mudança, até numa só mudança de altura.
 - [x] **P2. Vários formatos de uma vez** (o PDF e a PNG juntos), e o modelo do nome do arquivo (`{figura}_{data}`).
   - **Feito (28/11):** os formatos que saem junto com o escolhido, e o modelo do nome (`{figura}`, `{data}`,
     `{hora}`, `{formato}`, `{dpi}`, `{projeto}`, `{n}`), com o aviso do campo que não existe.
-- [ ] **P3. O pgfplots:** os dados em tabela e o código, editáveis no LaTeX, além do PGF de hoje.
+- [x] **P3. O pgfplots:** os dados em tabela e o código, editáveis no LaTeX, além do PGF de hoje.
+  - **Feito (29/11):** o formato "pgfplots" da exportação (`dados/pgfplots.py`): um `axis` por eixo, no mesmo lugar e
+    tamanho da página (em mm), com os limites, a escala, as marcas, os nomes, o rótulo e o título; cada curva
+    reduzida numa tabela CSV na pasta `<nome>-dados` ao lado (copiada, a figura leva os dados dentro do `.tex`); as
+    regiões, as barras, as áreas, os textos com as setas e a legenda. Os números o pgfplots escreve, com a letra do
+    documento e a vírgula do idioma. Os testes compilam o `.tex` com o pdflatex.
+  - **Ficou de fora:** o painel de imagem (um comentário no arquivo diz para pôr a imagem com `\includegraphics`) e as
+    linhas de ligação do inset.
 
 ### 5.4 O estilo e a personalização
 
@@ -380,8 +398,13 @@ primeira vez e ~0,45 s a cada mudança, até numa só mudança de altura.
   - **O modelo de figura:** a grade, o estilo e a página com um nome, para começar a próxima igual.
   - **Feito (29/11):** "Aplicar o estilo a todas as figuras" num passo do desfazer, e os modelos de figura (a
     grade, o estilo, a página e os textos, sem os dados) na seta do "+".
-- [ ] **P3. O LaTeX de verdade no texto** (o `usetex`), com aviso quando ele não está instalado (o PGF já depende
+- [x] **P3. O LaTeX de verdade no texto** (o `usetex`), com aviso quando ele não está instalado (o PGF já depende
   dele).
+  - **Feito (29/11):** "LaTeX de verdade no texto", no Estilo: o texto inteiro composto pelo LaTeX instalado (o
+    `latex`, o `dvipng` e o cm-super), em Times ou Helvetica, com os especiais fora da matemática escapados e os
+    símbolos dos nomes automáticos (o µ, o Ω, o espaço fino) no preâmbulo. Sem o LaTeX, ou com um texto que ele
+    recusa, a figura sai pelo mathtext, e a conferência avisa (o "Corrigir" volta ao mathtext).
+  - **Ficou de fora:** o pacote reproduzível recusa a figura com o LaTeX de verdade, com a razão.
 
 ### 5.5 Os painéis
 
@@ -406,8 +429,13 @@ primeira vez e ~0,45 s a cada mudança, até numa só mudança de altura.
   - **Feito (29/11):** "Imagem…" na aba do painel (PNG, JPEG ou TIFF): a imagem na proporção dela, sem eixos; o
     arquivo que sumiu vira um aviso no painel.
   - **Ficou de fora:** o pacote reproduzível recusa a figura com uma imagem, com a razão.
-- [ ] **P3. A composição livre** (a prancheta): os painéis em qualquer posição, com as guias, para as figuras que a
+- [x] **P3. A composição livre** (a prancheta): os painéis em qualquer posição, com as guias, para as figuras que a
   grade não faz.
+  - **Feito (29/11):** "Composição livre", na aba Figura. Ligada, cada painel fica onde estava (a área dos dados vira
+    a caixa dele, `Painel.caixa`); o Shift+arrasto o move para qualquer lugar e, pelo canto de baixo à direita, muda o
+    tamanho, com as guias nas bordas e no meio dos outros painéis e no meio da página (o Alt solta delas). A vista
+    solta fora dos painéis vira um painel ali. Desligada, a grade volta, e as caixas ficam guardadas.
+  - **Ficou de fora:** na prancheta não há o vão nem os eixos compartilhados (cada painel tem os números dele).
 
 ### 5.6 A conferência antes de exportar
 
@@ -550,7 +578,15 @@ Medido nesta avaliação, sem tela (1 440 × 900):
     trocam de viewport na hora, e os novos nascem com ele; sem um contexto OpenGL, a linha explica e fica
     desligada.
   - **Falta medir** com muitos traços ao vivo, numa placa de vídeo de verdade (os testes rodam sem tela).
-- [ ] **P3. O instalador menor** (já na lista da v0.9): ele tem 420 MB.
+- [x] **P3. O instalador menor** (já na lista da v0.9): ele tem 420 MB.
+  - **Feito (29/11): de 418 para 343 MB** no Linux (o `.tar.gz`, de 168 para 145 MB), medido com o
+    `empacotamento/construir.sh` e as conferências dele. O plugin do teclado virtual do Qt puxava o Qt Quick e o Qml
+    inteiros (~20 MB); ele, o plugin de imagem do PDF (com o Qt Pdf), as plataformas sem janelas (eglfs, linuxfb,
+    vnc), as traduções do Qt (o aplicativo não as carrega) e o AVIF do Pillow ficam de fora
+    (`empacotamento/receita.py`, `fica_de_fora`, com o teste); no Linux, as bibliotecas saem sem a tabela de
+    símbolos (o `strip` do PyInstaller, ~30 MB).
+  - **Ficou de fora:** as duas cópias do OpenBLAS (47 MB): a do NumPy é a de inteiros de 64 bits e a do SciPy, a de
+    32; não são a mesma biblioteca. O Windows não foi medido aqui (a CI dos instaladores o constrói).
 
 ## 8. Os testes e a CI (feito nesta revisão)
 

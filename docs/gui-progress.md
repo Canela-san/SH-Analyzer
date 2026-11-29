@@ -8,6 +8,13 @@ O diário e a lista de tarefas do desenvolvimento da GUI. O **plano** (o quê e 
 
 ## Próxima tarefa
 
+> **A v1.0 (29/11/2026; o diário do dia):** a P3 de `docs/gui-melhorias.md` está feita (a cor de acento e o alto
+> contraste, reabrir o último projeto, o editor de tabelas do caderno, o pgfplots, o LaTeX de verdade no texto, a
+> composição livre e o instalador menor), e com ela a lista inteira. O que ficou aberto precisa da bancada, de uma
+> placa de vídeo ou do Windows: o `ler_adc resumo` no Cortex-A8, o OpenGL com muitos traços ao vivo, as validações do
+> `docs/gui-plan.md`, seção 16 (a tela, o Windows, a placa com alguém na bancada, o teste com três pesquisadores), o
+> AppImage ou o Flatpak e a assinatura do Windows. Do P1, ainda ver se o teste instável do pacote volta.
+>
 > **A P2 de `docs/gui-melhorias.md` está feita (29/11/2026; o diário do dia):** os 34 itens, cada um com o que foi
 > feito e o que ficou de fora, e a troca de tema do P1 em ~0,27 s (o alvo era 0,3 s). Falta medir dois na máquina de
 > verdade: o `ler_adc resumo` no Cortex-A8 da placa e o OpenGL com muitos traços ao vivo numa placa de vídeo. Do P1,
@@ -3678,6 +3685,27 @@ Uma entrada por sessão, a mais nova no fim: o que foi feito, onde parou e o que
       uma janela por cima;
     - o `coleta/comum.sh` só chama o `ler_adc resumo` num executável do gcc: o `ler_adc` falso dos testes é um script,
       e cada chamada dele contava como uma captura.
+- **29/11, a P3 de `docs/gui-melhorias.md` e a v1.0** (o pedido do usuário: "implemente o P3 e o que mais faltar, faça
+  o push, crie a tag e release V1.0"). Um commit por item; cada item da lista diz como ficou.
+  - **A aparência:** seis cores de acento e o contraste (do sistema, normal ou alto), nos dois temas, conferidos pelas
+    contas do tema (`tema/tokens.py`, `variante`); a opção de reabrir o último projeto na partida.
+  - **O caderno:** o editor de tabelas (`dados/tabela_markdown.py`): o Tab alinha e anda nas células, o Enter põe a
+    linha.
+  - **As Figuras:** o LaTeX de verdade no texto (o `usetex`, com a volta ao mathtext e o aviso na conferência); a
+    exportação em pgfplots (`dados/pgfplots.py`, com o `.tex` compilado nos testes); a composição livre
+    (`Figura.livre`, `Painel.caixa`: o Shift+arrasto move e estica o painel, com as guias).
+  - **O instalador menor:** de 418 MB para 343 MB no Linux (o `.tar.gz`, de 168 para 145 MB), com as conferências do `construir.sh` passando: o teclado virtual do Qt (que puxava o Qt Quick e o Qml), o Qt Pdf, as plataformas sem janelas, as traduções do Qt e o AVIF do Pillow ficam de fora (`receita.fica_de_fora`), e as bibliotecas saem sem a tabela de símbolos (o `strip`, só no Linux).
+  - **A versão:** 1.0.0 no `pyproject.toml` e no `CITATION.cff`, as notas da versão e as novidades; o link das notas
+    na página Sobre vai para a tag `vX.Y` de uma versão `X.Y.0` (antes ia para `v0.9.0`, que não existe).
+  - **Parado em:** nada em andamento.
+  - **Próximo:** o que precisa da bancada, de uma placa de vídeo ou do Windows (a "Próxima tarefa", no alto).
+  - **Cuidados aprendidos:**
+    - o bloco de texto (`QTextBlock`) guardado antes de trocar o texto não vale depois: o número dele vai antes;
+    - com o `usetex`, o `%` e o `&` fora da matemática quebram o LaTeX; o `_` o Matplotlib já trata (o pacote
+      `underscore`);
+    - o legend do Matplotlib guarda cópias das alças: para saber se a legenda é só de um eixo, compare os nomes;
+    - no pgfplots, o `clip mode=individual` deixa os textos saírem do eixo (o padrão os corta);
+    - o plugin do teclado virtual do Qt puxa o Qt Quick e o Qml inteiros.
 
 ---
 
