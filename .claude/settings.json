@@ -1,0 +1,24 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./build/**)",
+      "Read(./dist/**)",
+      "Read(./installer/**)",
+      "Read(./out/**)",
+      "Read(./**/*.exe)",
+      "Read(./**/*.msi)",
+      "Read(./**/*.deb)",
+      "Read(./**/*.AppImage)",
+      "Read(./**/*.bin)",
+      "Read(./**/*.o)",
+      "Read(./**/*.a)",
+      "Read(./**/*.so)",
+      "Read(./**/*.csv)",
+      "Read(./**/*.npy)",
+      "Read(./**/*.npz)",
+      "Read(./**/*.mat)",
+      "Read(./**/*.raw)",
+      "Read(./**/*.wav)"
+    ]
+  }
+}
