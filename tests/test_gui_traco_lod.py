@@ -233,3 +233,54 @@ def test_bem_de_perto_o_traco_continua_pintado(qtbot, grafico, largura_s):
     antes = traco.pinturas
     imagem = pixels(mostrar(qtbot, grafico, traco, centro - largura_s / 2, centro + largura_s / 2, y - 500, y + 500))
     assert traco.pinturas > antes and (imagem > 50).sum() > 0
+
+
+def test_o_retangulo_acompanha_a_vista_e_o_traco_nao_some(qtbot, grafico):
+    """O relato de 02/12/2026 (a v1.0.1): ajustar o Y, pôr um período no X e mexer no Y de novo, e daí em diante o traço
+    sumia em qualquer zoom. O ``TracoLOD`` sobrescrevia o ``viewTransformChanged`` sem chamar a base, e o
+    ``viewRect()`` do PyQtGraph ficava com a faixa da primeira vista para sempre: o retângulo do item era o dos dados
+    cortado nela (o Y de 0 a 1 da caixa nova), e a cena não pintava o traço quando essa faixa saía da tela. Aqui, só
+    pelos eventos (sem chamar o ``recalcular``), cada passo tem o traço pintado e o retângulo cobrindo o que se vê."""
+    taxa = 20_000.0
+    t = np.arange(int(3 * taxa)) / taxa
+    traco = colocar(grafico, (180 * np.sin(2 * np.pi * 60 * t)).astype(np.float32), taxa=taxa)
+    caixa = grafico.getViewBox()
+    passos = [lambda: caixa.setRange(xRange=(1.0, 1.05), yRange=(0.0, 1.0), padding=0),   # a primeira vista
+              lambda: caixa.setRange(xRange=(0.0, 3.0), yRange=(-200.0, 200.0), padding=0),   # o ajustar (F)
+              lambda: caixa.setXRange(0.0, 1 / 60, padding=0),                               # um período
+              lambda: caixa.setYRange(90.0, 190.0, padding=0),                               # o pico positivo
+              lambda: caixa.scaleBy(x=0.5, y=0.5, center=caixa.targetRect().center()),
+              lambda: caixa.translateBy(x=0.002, y=-20.0)]
+    for k, passo in enumerate(passos):
+        passo()
+        qtbot.wait(20)
+        antes = traco.pinturas
+        imagem = pixels(grafico.grab().toImage().convertToFormat(QImage.Format.Format_RGB32))
+        (x0, x1), (y0, y1) = caixa.viewRange()
+        visivel = caixa.viewRect().intersected(traco._retangulo_dos_dados())
+        assert traco.pinturas > antes and (imagem > 50).sum() > 0, f"o passo {k} não pintou o traço"
+        r = traco.boundingRect()
+        assert r.left() <= visivel.left() and r.right() >= visivel.right(), (k, r, (x0, x1))
+        assert r.top() <= visivel.top() and r.bottom() >= visivel.bottom(), (k, r, (y0, y1))
+
+
+def test_o_retangulo_segue_a_escala_propria(qtbot, grafico):
+    """Com a escala própria (a transformação do item: o traço destravado), a faixa visível no traço muda sem a caixa
+    mudar: o retângulo acompanha na hora, e o traço levado para outra altura continua pintado."""
+    from PySide6.QtGui import QTransform
+
+    taxa = 20_000.0
+    t = np.arange(int(taxa)) / taxa
+    traco = colocar(grafico, (180 * np.sin(2 * np.pi * 60 * t)).astype(np.float32), taxa=taxa)
+    caixa = grafico.getViewBox()
+    caixa.setRange(xRange=(0.0, 0.05), yRange=(90.0, 190.0), padding=0)
+    qtbot.wait(20)
+    grafico.grab()
+    traco.setTransform(QTransform.fromTranslate(0.0, 200.0))   # o traço 200 V acima na tela: aparece o vale dele
+    qtbot.wait(20)
+    visivel = traco.mapRectFromView(caixa.viewRect()).normalized().intersected(traco._retangulo_dos_dados())
+    r = traco.boundingRect()
+    assert r.top() <= visivel.top() and r.bottom() >= visivel.bottom(), (r, visivel)
+    antes = traco.pinturas
+    imagem = pixels(grafico.grab().toImage().convertToFormat(QImage.Format.Format_RGB32))
+    assert traco.pinturas > antes and (imagem > 50).sum() > 0

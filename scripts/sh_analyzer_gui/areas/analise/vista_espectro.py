@@ -64,7 +64,7 @@ from ...graficos.clique import distancia_a_linha, mais_perto
 from ...graficos.cursores import CursoresDaVista
 from ...graficos.escalas import CaixaComEscalas, EscalasDaCaixa
 from ...graficos.faixa import EixoDoTema, GradeDoTema
-from ...graficos.traco_lod import TracoLOD
+from ...graficos.traco_lod import TracoLOD, retangulo_da_vista
 from ...modelo.comandos import MudarOpcoesDaVista
 from ...modelo.objetos import Projeto, Traco, Vista
 from ...modelo.selecao import Selecao
@@ -101,11 +101,11 @@ class LinhasVerticais(pg.GraphicsObject):
         self.update()
 
     def boundingRect(self) -> QRectF:
-        r = self.viewRect()
+        r = retangulo_da_vista(self)        # a faixa de agora (o viewRect do PyQtGraph chega velho aqui)
         return QRectF() if r is None else r
 
     def paint(self, p, *args) -> None:
-        r = self.viewRect()
+        r = retangulo_da_vista(self)
         if r is None or not len(self._posicoes):
             return
         dentro = self._posicoes[(self._posicoes >= r.left()) & (self._posicoes <= r.right())]

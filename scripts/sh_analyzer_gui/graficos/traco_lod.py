@@ -25,6 +25,10 @@ dispositivo (em tela com escala de 200 %, o dobro das lógicas), e a caneta tem 
 **Um cálculo por quadro:** a mudança da vista só agenda o recálculo (um ``QTimer`` de intervalo 0); várias mudanças no
 mesmo ciclo de eventos (x e y, ou várias rodadas do mouse) viram uma consulta só.
 
+**O retângulo do item acompanha a vista na hora** (:func:`retangulo_da_vista`): ele é o dos dados cortado na faixa
+visível, refeito a cada mudança dela, antes da próxima pintura. A cena do Qt só pinta o item onde esse retângulo
+aparece; um retângulo velho fazia o traço sumir inteiro fora dele (ver o ``boundingRect``).
+
 Os valores chegam à tela pela conversão afim do traço (``escala`` e ``deslocamento``: códigos -> volts, ganho, offset,
 inversão), aplicada à consulta e não aos dados.
 
@@ -49,6 +53,20 @@ from .clique import distancia_a_colunas, distancia_a_linha
 
 PIXELS_POR_AMOSTRA_PONTOS = 8.0
 """A partir de quantos pixels por amostra os pontos das amostras aparecem."""
+
+
+def retangulo_da_vista(item: pg.GraphicsObject) -> QRectF | None:
+    """A faixa visível da caixa do ``item``, nas coordenadas dele (com a escala própria), sempre a de agora.
+
+    O ``viewRect()`` do PyQtGraph guarda a resposta até o ``viewTransformChanged`` da classe base a apagar: um item
+    que sobrescreve esse método sem chamar a base (o ``TracoLOD`` fazia isso) fica com a faixa da primeira vez para
+    sempre. E, mesmo com a base, o ``viewRangeChanged`` chega antes dela (a caixa muda a faixa, avisa e só refaz a
+    matriz na pintura), com a faixa velha. Aqui a conta vem direto da faixa da caixa."""
+    vb = item.getViewBox()
+    if vb is None or not hasattr(vb, "viewRect"):
+        return None
+    retangulo = item.mapRectFromView(vb.viewRect())
+    return None if retangulo is None else retangulo.normalized()
 
 
 def _poligono(x: np.ndarray, y: np.ndarray) -> QPolygonF:
@@ -250,11 +268,16 @@ class TracoLOD(pg.GraphicsObject):
     def boundingRect(self):
         """O retângulo dos dados cortado na vista (com uma vista de folga de cada lado). O dos dados inteiros, bem de
         perto, passa de 2³¹ pixels: a cena do Qt o leva a inteiros, o número dá a volta e ela acha que o item está
-        fora da tela (não o pinta). Era o traço que sumia a partir de um zoom, e voltava em outro."""
+        fora da tela (não o pinta). Era o traço que sumia a partir de um zoom, e voltava em outro.
+
+        O corte é refeito a cada mudança da vista (:meth:`_cortar_na_vista`). Até a v1.0.1 ele usava a faixa guardada
+        pelo PyQtGraph, que nunca era renovada: o retângulo ficava o da primeira vista (com o Y de 0 a 1 da caixa
+        nova), e o traço sumia inteiro sempre que essa faixa saía da tela (o relato de 02/12/2026: ajustar o Y, pôr
+        um período no X e mexer no Y de novo)."""
         return self._retangulo_dos_dados() if self._na_vista is None else self._na_vista
 
     def _cortar_na_vista(self) -> None:
-        vista = self.viewRect()
+        vista = retangulo_da_vista(self)
         cortado = None
         if vista is not None and vista.isValid():
             w, h = vista.width(), vista.height()
@@ -269,9 +292,12 @@ class TracoLOD(pg.GraphicsObject):
         self._agendador.start()             # entrou numa ViewBox: a primeira consulta
 
     def viewRangeChanged(self):
+        self._cortar_na_vista()             # o retângulo na hora (barato); a consulta, no próximo ciclo
         self._agendador.start()
 
     def viewTransformChanged(self):
+        super().viewTransformChanged()      # apaga a faixa guardada pelo PyQtGraph (o viewRect de quem a usa)
+        self._cortar_na_vista()
         self._agendador.start()
 
     def _colunas_visiveis(self) -> int:
@@ -289,7 +315,8 @@ class TracoLOD(pg.GraphicsObject):
         if mudanca == self.GraphicsItemChange.ItemVisibleHasChanged and valor and self._sujo:
             self._agendador.start()
         elif mudanca == self.GraphicsItemChange.ItemTransformHasChanged:
-            self._agendador.start()             # a escala própria mudou: a altura de um pixel, nos valores, também
+            self._cortar_na_vista()             # a escala própria mudou: a faixa visível no traço também
+            self._agendador.start()             # e a altura de um pixel, nos valores
         return resultado
 
     def _escala_propria(self) -> tuple[float, float, float, float]:
