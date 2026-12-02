@@ -8,6 +8,11 @@ O diário e a lista de tarefas do desenvolvimento da GUI. O **plano** (o quê e 
 
 ## Próxima tarefa
 
+> **O plano da v1.1 (02/12/2026; o diário do dia):** `docs/gui-plano-v1.1.md`. A fase A (o bug visual dos gráficos)
+> está feita; a próxima é a B (a barra única das vistas com o "Exibir ▾", a grade de leitura desligada ao abrir, o
+> Valores e as outras ferramentas em todos os gráficos, as setas do teclado). A C (as Figuras) espera o relato do
+> usuário sobre a figura que travou.
+>
 > **A v1.0 (29/11/2026; o diário do dia):** a P3 de `docs/gui-melhorias.md` está feita (a cor de acento e o alto
 > contraste, reabrir o último projeto, o editor de tabelas do caderno, o pgfplots, o LaTeX de verdade no texto, a
 > composição livre e o instalador menor), e com ela a lista inteira. O que ficou aberto precisa da bancada, de uma
@@ -3722,6 +3727,33 @@ Uma entrada por sessão, a mais nova no fim: o que foi feito, onde parou e o que
 - **29/11, a v1.0.1** (o pedido do usuário): a correção do andamento de uma exportação que chegava depois de a janela
   fechar (a "Manter exportada" gravando sozinha levantava o erro do sinal de um widget apagado; a CI do `main` pegou
   depois de a v1.0 sair). A v1.0 já estava publicada, e a tag dela não muda: a correção sai numa versão nova.
+
+- **02/12, o plano da v1.1 e o bug visual dos gráficos** (o pedido do usuário: o traço que some depois de alguns
+  zooms na Análise, e o espectro que troca de desenho por onde o mouse passa com o "Valores"):
+  - **O plano:** `docs/gui-plano-v1.1.md`, com as respostas do usuário (a grade desligada ao abrir, o inglês, o
+    Windows sem assinatura, o macOS se for gratuito, o Valores e as setas em todos os gráficos, a revisão da CI no fim).
+  - **A falha da CI de 01/12:** o `apt-get` do compilador do ARM parado por 5 min no runner (o job cancelado pelo
+    tempo-limite); rodado de novo, passou.
+  - **O bug, reproduzido com o projeto do usuário** (uma cópia, sem tela): o `TracoLOD` sobrescrevia o
+    `viewTransformChanged` sem chamar a base, e o `viewRect()` do PyQtGraph ficava com a faixa da primeira vista para
+    sempre. O retângulo do traço (os dados cortados nessa faixa) ficava preso, e a cena não pintava o traço quando a
+    faixa saía da tela; no espectro, um espectro novo só repintava o retângulo velho. Corrigido: o corte vem direto da
+    faixa da caixa (`retangulo_da_vista`), na hora. Junto: o projeto reaberto ajusta o Y (só o tempo era aplicado), as
+    cenas sem o índice BSP e, com o OpenGL, a repintura inteira (`graficos/remendos.py`).
+  - **O teste da pintura consistente** (`tests/test_gui_pintura_consistente.py`): gestos sorteados no tempo e no
+    espectro; depois de cada um, a tela (o backing store do `offscreen`) é o desenho inteiro de agora, e todo traço com
+    dados à vista é pintado com o retângulo cobrindo o visível. O segundo critério é o que pega este bug (o desenho
+    inteiro também pula o item fora do retângulo).
+  - **O diagnóstico:** Ctrl+Shift+F5 redesenha os gráficos; Ctrl+Alt+Shift+G grava o estado deles na pasta do log
+    (`graficos/diagnostico.py`; o guia, nas Configurações).
+  - **Parado em:** nada em andamento.
+  - **Próximo:** a fase B do plano.
+  - **Cuidados aprendidos:**
+    - quem sobrescreve o `viewTransformChanged` de um item do PyQtGraph chama a base (é ela que apaga o `viewRect()`
+      guardado); e o `viewRangeChanged` chega antes da matriz nova: a faixa de agora é a da caixa, mapeada no item;
+    - no `offscreen`, o `grabWindow` da janela é o backing store (só muda onde o Qt repinta) e o `grab` do widget pinta
+      tudo de novo: comparar os dois acha a tela velha. Um item fora do próprio retângulo some nos dois;
+    - os testes de desempenho (`--desempenho`) deixam a janela aberta no `teardown` (já era assim antes).
 
 ---
 

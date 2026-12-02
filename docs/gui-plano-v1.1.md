@@ -1,8 +1,11 @@
 # O plano da v1.1 (02/12/2026)
 
 O plano do pedido de 02/12: o bug visual dos gráficos, a revisão dos cabeçalhos das vistas (o espectro primeiro, com a
-grade), as Figuras mais fluidas, as propostas que faltam e uma lista nova. **Nada daqui foi feito ainda.** Cada fase
-diz o que muda, como e quando está pronta.
+grade), as Figuras mais fluidas, as propostas que faltam e uma lista nova. Cada fase diz o que muda, como e quando está
+pronta.
+
+**O estado:** a fase A (o bug) está feita; o resto espera. As respostas do usuário de 02/12 estão na seção seguinte e
+já mudaram as fases B, D, F, G e H.
 
 **As regras de sempre:**
 
@@ -12,12 +15,33 @@ diz o que muda, como e quando está pronta.
 
 ---
 
+## As respostas de 02/12
+
+- **A grade de leitura (G) nasce desligada** e vale em **todos** os gráficos.
+- **O inglês entra**, com a troca de idioma no aplicativo: amplia quem pode usar o programa (seção F).
+- **Sem a assinatura paga do Windows,** mas o Windows tem de funcionar por inteiro. O usuário vai instalar o programa
+  em computadores Windows para os pesquisadores testarem, e vai dar acesso a uma máquina Windows para testar tudo lá
+  (seção F).
+- **O Parquet sai.** Ele é gratuito (código aberto), mas soma ~100 MB ao instalador, e o HDF5 e o CSV já cobrem.
+- **Instalável no Windows, em alguns Linux e, se for fácil e gratuito, no macOS.** O aviso de "app desconhecido" não
+  importa, desde que instalar seja fácil (seção F).
+- **O "Valores" em todos os gráficos,** e as funções de uma vista que fazem sentido nas outras, nos dois sentidos
+  (seção B.6).
+- **As setas do teclado andam em qualquer gráfico,** como o arrasto com o botão do meio: os notebooks não têm esse
+  botão (seção B.7).
+- **Uma lista geral de melhorias** (o desempenho, o design, as ferramentas, as correções; seção G) e, **no fim, a
+  revisão completa da CI** (seção H).
+- **Uma pista do bug:** o projeto `/home/canela/Documents/projeto.shproj`, reaberto, mexendo no Y e no X (a fase A).
+
+---
+
 ## 0. A falha da CI de 01/12 (diagnosticada)
 
 **O que houve:** no push `b7a5fb7` ("update"), os testes passaram (3.10, 3.13 e as duas partes da interface). O job
 **firmware** foi cancelado: o `apt-get install gcc-arm-linux-gnueabihf` ficou parado 5 min sem responder (o espelho
 do Ubuntu no runner) e bateu no `timeout-minutes: 5`. O GitHub mostra o cancelamento como falha. Não é o código: o
-commit só traz o `.claude/settings.json`, o `.gitignore` e os dois datasheets do AD7606C. O job foi rodado de novo.
+commit só traz o `.claude/settings.json`, o `.gitignore` e os dois datasheets do AD7606C. **Rodado de novo em 02/12,
+passou:** a CI do `main` está verde.
 
 **A correção, se o apt-get parar de novo** (pequena, no `.github/workflows/ci.yml`):
 
@@ -28,9 +52,54 @@ commit só traz o `.claude/settings.json`, o `.gitignore` e os dois datasheets d
 
 ---
 
-## A. O bug visual dos gráficos (primeiro)
+## A. O bug visual dos gráficos (primeiro) — feita em 02/12
 
 Vem primeiro porque um gráfico que mostra o dado errado tira a confiança em todo o resto.
+
+### A.0 O que foi achado e corrigido
+
+**Reproduzido com o projeto do usuário** (uma cópia, sem tela): reaberto, ajustar, pôr um período no X e mexer no Y.
+Daí em diante o traço não era mais pintado (o `TracoLOD` contava zero pinturas).
+
+**A causa: o retângulo do traço preso na primeira vista.** O `TracoLOD` sobrescrevia o `viewTransformChanged` do
+PyQtGraph sem chamar a classe base. É a base que apaga a faixa visível guardada (o `viewRect()`); sem ela, o item
+ficava para sempre com a faixa da primeira vez que se desenhou. O retângulo do item é o dos dados cortado nessa faixa,
+e a cena do Qt só pinta um item onde o retângulo dele aparece. Com o projeto reaberto, a primeira faixa era a janela
+salva (28,35 a 28,40 s) com o Y de 0 a 1 V da caixa nova. Bastava a tela sair desse pedaço (o Y no pico de 180 V, o
+começo da captura) para o traço sumir inteiro, em qualquer zoom.
+
+**O espectro tinha a mesma causa.** Lá, o retângulo ficava em 0 a 2 Hz e −1 a 2 dB. Um espectro novo (outra janela
+de tempo, outra Nyquist) só repintava esse retângulo: o resto da tela guardava a curva velha, e o "Valores", que
+repinta em volta do mouse, mostrava a curva nova por onde passava. Era o sintoma 2.
+
+**Achado junto: o projeto reaberto não ajustava o Y.** Só o tempo salvo era aplicado, e a rede de ±180 V aparecia num
+Y de 0 a 1 V. Era por isso que o primeiro passo do usuário era "diminuir o zoom no Y para o gráfico caber".
+
+**O que mudou:**
+
+- o corte do traço vem direto da faixa da caixa, na hora de cada mudança (`retangulo_da_vista`, em
+  `graficos/traco_lod.py`), e não da faixa guardada; as linhas dos harmônicos do espectro também;
+- o projeto reaberto ajusta o Y aos traços (`vista_tempo.py`);
+- as cenas dos gráficos sem o índice BSP, e a repintura inteira com o OpenGL (`graficos/remendos.py`; a H3 e a H5,
+  como prevenção);
+- **o diagnóstico na máquina do usuário:** "Redesenhar os gráficos" (Ctrl+Shift+F5) e "Registrar o estado dos
+  gráficos" (Ctrl+Alt+Shift+G, um arquivo na pasta do log; `graficos/diagnostico.py`).
+
+**Os testes:**
+
+- a sequência relatada e a escala própria, no `TracoLOD` (`tests/test_gui_traco_lod.py`; falham no código antigo);
+- `tests/test_gui_pintura_consistente.py`: os gestos sorteados no tempo e no espectro, conferindo depois de cada um
+  que a tela é o desenho de agora, que todo traço com dados à vista é pintado (falha no código antigo) e que o
+  espectro não deixa curva órfã (a H1, descartada);
+- o projeto reaberto ajusta o Y (falha no código antigo);
+- o diagnóstico e as cenas sem índice.
+
+`SH_PINTURA_SEQUENCIAS=200` roda 200 sementes de cada vista (a CI roda 3).
+
+**Fica:** usar o aplicativo por alguns dias. Se algo estranho aparecer num gráfico, o Ctrl+Alt+Shift+G **antes** de
+fechar a vista, e o arquivo que ele grava.
+
+O texto abaixo (A.1 a A.3) é o plano como foi escrito, mantido como registro.
 
 ### A.1 O que foi visto (o relato de 02/12)
 
@@ -125,17 +194,18 @@ Um componente só, `componentes/barra_da_vista.py`:
 - **Na barra:** FFT/Welch (com a resolução do Welch ao lado só quando ele está escolhido), dB/RMS/dBc,
   Janela/Cursores/Captura e, à direita, as ferramentas.
 
-### B.4 A grade de leitura (nova)
+### B.4 A grade de leitura (nova; desligada ao abrir, em todos os gráficos)
 
 Hoje há a `GradeDoTema`: linhas fracas só nas marcas principais, sempre ligadas. Ela fica como está. Entra uma grade de
 leitura:
 
-- **o botão Grade (G)**, com três estados num menu do botão: desligada, principal e principal + secundária;
+- **o botão Grade (G)**, com três estados num menu do botão: desligada (o padrão), principal e principal +
+  secundária;
 - **a cor mais forte que a do tema** (um token novo, `grade_forte`, nos dois temas e no alto contraste), e a
   secundária tracejada;
 - **na frequência log,** as secundárias de 2 a 9 em cada década, a grade clássica de ler espectro;
-- **em todas as vistas do PyQtGraph** (tempo, espectro, bandas, espectrograma, harmônicos, XY, histograma,
-  transferência, qualidade, instrumento), salva na vista e no projeto;
+- **em todos os gráficos** (tempo, espectro, bandas, espectrograma, harmônicos, XY, histograma, transferência,
+  qualidade, eventos, instrumento, sonda, métricas), salva na vista e no projeto;
 - **a figura ligada à vista herda a grade** (o `Estilo.grade` já existe; ganha a secundária).
 
 Serve para ler os valores sem posicionar o mouse; o "Valores" continua para o número exato.
@@ -169,8 +239,43 @@ Serve para ler os valores sem posicionar o mouse; o "Valores" continua para o n�
 **Um teste** percorre todas as vistas a 1 280 px e confere que as ferramentas ficam na primeira linha e que nenhum
 texto é cortado.
 
+### B.6 As funções de uma vista nas outras
+
+**O pedido:** o "Valores" em todos os gráficos, e o que uma vista tem que faria sentido nas outras. A barra única
+(B.2) é o lugar: cada ferramenta é um componente que a vista liga ou não, com a mesma tecla em todas.
+
+| Função | Tempo | Espectro | Bandas, espectrograma | Harmônicos, XY, histograma, transferência | Qualidade, eventos | Instrumento |
+|--------|-------|----------|-----------------------|--------------------------------------------|--------------------|-------------|
+| **Valores** (V): o número sob o mouse | **entra** (o mín/máx da coluna; de perto, a amostra) | tem | **entra** (o valor da célula) | **entra** | **entra** (o índice e o instante) | **entra** |
+| **Grade** (G) | entra | entra | entra | entra | entra | entra (a grade da tela do osciloscópio) |
+| **Ajustar** (F) | tem | tem | **entra** | **entra** onde falta | **entra** | tem a sua (o auto) |
+| **Voltar o zoom** (Backspace) | tem | **entra** | **entra** | **entra** | **entra** | — |
+| **Zoom em caixa** (Z) | tem | **entra** | **entra** | **entra** | **entra** | — |
+| **Cursores** (C) com a diferença entre eles | tem (Δt e as medidas) | tem (Δf) | as de bandas têm; **o espectrograma ganha** (o tempo e a frequência) | **entram** no XY e na transferência | **entram** (o trecho entre dois instantes) | **entram** (os cursores de osciloscópio) |
+| **Picos** | **entra** (o máximo e o mínimo de cada ciclo, sob pedido) | tem | **entra** no espectrograma | **entra** na transferência | — | — |
+| **Anotar** (A) | tem | tem | **entra** | **entra** | **entra** | — |
+| **O minimapa** | tem | **entra** (a faixa de 0 à Nyquist) | — | — | **entra** na qualidade (a captura inteira) | — |
+| **A escala própria** (o cadeado) | tem | tem | — | **entra** no XY | — | tem a sua (o V/div) |
+| **Selecionar o traço pelo clique** | tem | tem | — | **entra** onde há vários | — | — |
+
+**Na ordem:** primeiro o Valores, a Grade, o Ajustar, o Voltar e o Zoom em caixa em todas (as que só mexem na
+caixa), depois os cursores e os picos onde faltam, depois o minimapa do espectro.
+
+### B.7 As setas do teclado em qualquer gráfico
+
+**O pedido:** andar no gráfico pelas setas, como o arrasto com o botão do meio, para os notebooks sem esse botão.
+
+- **← e →** andam 10 % da largura visível; **↑ e ↓**, 10 % da altura. Com **Shift**, 50 %.
+- **+ e −** aproximam e afastam no centro (Shift: só o Y). O Ctrl+= e o Ctrl+− continuam sendo o tamanho da
+  interface.
+- **Quando há o que andar,** as setas andam isso, como hoje: um cursor ou uma anotação escolhida (o espectro já anda o
+  cursor pelas setas; a vista de tempo anda a anotação). Esc solta, e as setas voltam a andar o gráfico.
+- Vale para o gráfico em foco (o clique nele dá o foco) e entra nos atalhos (Ctrl+/) e no guia.
+- **Um teste** percorre cada tipo de vista: as setas mudam a faixa na direção certa, e o Backspace volta.
+
 **Pronto quando:** as fotos novas, nos dois temas e nas duas larguras, sem quebra das ferramentas e sem corte; o
-espectro abre com os harmônicos desmarcados; a grade liga com G em todas as vistas.
+espectro abre com os harmônicos desmarcados; a grade liga com G em todos os gráficos; o Valores, o Ajustar, o Voltar e
+o Zoom em caixa estão em todos; as setas andam em todos.
 
 ---
 
@@ -231,7 +336,7 @@ O que sobrou das listas (`docs/gui-plan.md`, seção 16, e `docs/gui-melhorias.m
 - **O perfil do ADC:** as regras do ADS8688 (as faixas, o ganho, a taxa) num perfil da placa, com o AD7606C-16 e o
   AD7606C-18 (os datasheets já estão em `docs/datasheets/`) como os próximos. A Capturar e o contrato com o
   `ler_adc.c` passam a ler o perfil. Toca o firmware só quando a placa nova existir.
-- **O AppImage**, para as distribuições fora da família Debian (o Flatpak depois, se pedirem).
+- **O AppImage**: foi para a seção F.
 
 ### D.2 Precisa da placa ou da bancada
 
@@ -243,20 +348,20 @@ Primeiro no simulador, com testes; a conferência na placa fica para uma ida ao 
 - **a cópia no cartão durante a saída contínua;**
 - **o overlay próprio, o Samba e o IP fixo.**
 
-### D.3 Precisa de uma decisão sua
+### D.3 As decisões
 
-- **o inglês** (a decisão 4);
-- **a assinatura do instalador do Windows** (a decisão 5: um certificado pago);
-- **a regra de sudo sem senha** (a decisão 3);
-- **o Parquet:** a proposta é desistir dele (o `pyarrow` soma ~100 MB ao instalador; o HDF5 e o CSV já cobrem);
-- **o teste com três pesquisadores.**
+- **o inglês:** entra (seção F);
+- **a assinatura do Windows:** não será paga; o instalador continua sem ela (seção F);
+- **o Parquet:** sai;
+- **a regra de sudo sem senha** (a decisão 3): ainda em aberto;
+- **o teste com os pesquisadores:** nos computadores Windows que o usuário vai preparar (seção F).
 
 **O teste instável do pacote reproduzível** continua em observação; se voltar, o registro da falha diz qual das duas
 medidas não bastou.
 
 ---
 
-## E. A lista nova
+## E. A lista nova (vai para o `docs/gui-melhorias.md`)
 
 Uma avaliação nova, do mesmo jeito que a da v0.9.1 (o código relido, a janela fotografada nos dois temas, as medidas),
 gravada em `docs/gui-melhorias.md` como uma seção nova ("A avaliação da v1.0"), com P1, P2 e P3. Já entram:
@@ -272,24 +377,136 @@ gravada em `docs/gui-melhorias.md` como uma seção nova ("A avaliação da v1.0
 
 ---
 
+## F. O inglês e os três sistemas
+
+### F.1 O inglês, com a troca de idioma
+
+- **Os textos da interface** (~960, já passando pelo `self.tr`): o `pyside6-lupdate` gera o `.ts`, a tradução vai
+  nele, e o `.qm` compilado entra no pacote. O seletor de idioma fica nas Configurações, com "o do sistema" como
+  padrão, e a troca vale ao reabrir.
+- **Os textos fora do Qt** (o motor, o `sh_placa`, os `dados/` sem Qt, os avisos e os erros): uma camada pequena de
+  tradução no estilo do `gettext`, com o mesmo arquivo de traduções.
+- **Os números e as datas** já seguem a preferência (o separador decimal). O desenho das figuras já fala pt-BR e en.
+- **O guia** (`docs/gui-guide.md`) e as novidades em inglês; a ajuda de cada vista abre o guia do idioma.
+- **Os testes:** um pseudo-idioma (cada texto 30 % mais longo e entre colchetes) roda a janela inteira, para achar o
+  texto que não passa pela tradução e o que não cabe. Um teste confere que todo texto do `.ts` tem tradução.
+- **Ordem:** a infraestrutura e o pseudo-idioma primeiro (acham os textos soltos), depois a tradução, depois o guia.
+
+### F.2 O Windows por inteiro, sem a assinatura
+
+- **O instalador sem assinatura** continua (o Inno Setup que a CI já gera): o SmartScreen avisa na primeira vez
+  ("Mais informações → Executar assim mesmo"). O guia mostra esse passo com uma imagem.
+- **Os falsos positivos de antivírus,** comuns com o PyInstaller: o relatório gratuito de falso positivo à Microsoft
+  (o Defender) a cada versão, e o carregador do PyInstaller compilado na CI (não o pronto do pacote), que é o que menos
+  dispara aviso.
+- **A sessão de testes numa máquina Windows de verdade** (com o acesso que o usuário vai dar), com um roteiro:
+  - instalar, atualizar por cima e desinstalar, com e sem administrador;
+  - os caminhos com espaço, com acento e longos (mais de 260 caracteres), o OneDrive na pasta Documentos;
+  - a escala de 125 % e 150 % e dois monitores com escalas diferentes;
+  - o tema escuro do Windows;
+  - os `.shproj` abrindo pelo duplo clique;
+  - a placa pelo USB (o RNDIS), o SSH e o aviso do firewall;
+  - os portões de desempenho (F0.11 e o "pronto quando" da Fase 7) e o OpenGL;
+  - as figuras com o LaTeX (o MiKTeX) e sem ele.
+- **O que der errado vira teste** onde der (a CI do Windows já instala e abre o aplicativo calado).
+
+### F.3 Os Linux
+
+- **O `.deb` e o repositório apt** (Debian, Ubuntu, Pop!_OS, Mint) continuam.
+- **O AppImage** para os outros (Fedora, Arch, openSUSE): um arquivo que roda com dois cliques, montado na CI a partir
+  da mesma pasta do PyInstaller, com o teste de abrir num contêiner Fedora.
+- **O Flatpak** só se pedirem (pede o Flathub e uma revisão deles).
+
+### F.4 O macOS, gratuito
+
+- **Possível sem pagar:** a CI do GitHub tem máquinas macOS de graça para repositório público. O PyInstaller gera o
+  `.app` (um para o Apple Silicon e um para o Intel, ou um universal), num `.dmg` de arrastar para Aplicativos.
+- **Sem a conta paga da Apple** (US$ 99 por ano), o app não é notarizado: na primeira vez, o macOS recusa o duplo
+  clique. Do macOS 15 em diante, libera-se em Ajustes do Sistema → Privacidade e Segurança → "Abrir Mesmo Assim"; nos
+  anteriores, pelo clique direito → Abrir. O guia mostra esse passo, uma vez só; depois, abre normalmente.
+- **O que muda no código:** os caminhos das pastas (o `platformdirs` já cuida), o menu do aplicativo do macOS, os
+  atalhos com Cmd (o Qt traduz o Ctrl), a associação dos `.shproj` no `Info.plist`, e a placa pelo USB (o macOS fala
+  o CDC-ECM da BeagleBone sem driver).
+- **Como saber que deu certo:** a CI do macOS monta, instala e abre o aplicativo calado (como a do Windows); o
+  usuário ou um colega com um Mac confere uma vez.
+
+---
+
+## G. As melhorias gerais (a lista ampla)
+
+O que mais vale para o projeto, além do pedido. Cada item entra na lista nova (E) com a prioridade.
+
+**O desempenho:**
+
+- o espectro de uma janela longa (o Welch de 60 s a 400 kS/s) numa tarefa com o andamento e o cancelar, como as
+  materializações;
+- os índices de qualidade mais rápidos (D.1);
+- o teto de memória dos caches (as pirâmides, as materializações, os espectros), com o que está ocupado à vista no
+  painel de tarefas;
+- a abertura de uma captura de 1 h medida de novo, depois das mudanças da v1.0.
+
+**O design:**
+
+- a barra única das vistas (B.2) e os ícones revistos juntos, no mesmo traço;
+- a linha de informação embaixo de cada vista (o "info") com o mesmo formato em todas;
+- o contraste das curvas e da grade conferido nos dois temas e no alto contraste;
+- os estados vazios de cada vista com a ação que resolve ("Plote um canal", "Ligue os cursores").
+
+**As ferramentas novas:**
+
+- **a mira ligada:** o instante sob o mouse numa faixa aparece nas outras faixas e no espectrograma;
+- **a régua:** arrastar com uma tecla mede Δt e ΔV (ou Δf e ΔdB) sem ligar os cursores;
+- **o espectro do trecho num gesto:** escolher um trecho no tempo e ver o espectro dele;
+- **o espectrograma ligado ao espectro:** o clique num instante do espectrograma mostra o espectro daquele pedaço;
+- **o "comparar capturas" guiado:** escolher duas capturas, o mesmo canal e o mesmo método, e ver a diferença (hoje
+  é a "Diferença" escondida no espectro).
+
+**As correções e o que falta acabar:**
+
+- **o zoom de cada vista lembrado no projeto** (o Y das faixas, a frequência do espectro): hoje só o tempo volta;
+- os testes de desempenho (`--desempenho`) deixam a janela aberta no fim (o erro no `teardown`; já era assim antes
+  da v1.1);
+- o teste instável do pacote reproduzível (em observação).
+
+---
+
+## H. A revisão completa da CI (por último)
+
+**O objetivo:** mais simples, mais rápida e mais paralela, sem perder o que ela pega.
+
+1. **Medir:** o tempo de cada job e de cada passo nas últimas 20 rodadas (o `gh run view`), e os 50 testes mais
+   lentos (`pytest --durations=50`) em cada parte.
+2. **Os testes lentos:** as capturas sintéticas e as pirâmides feitas uma vez por sessão (`scope="session"`) onde o
+   teste só lê; as janelas reaproveitadas entre os testes que não mudam o estado; os `qtbot.wait` fixos trocados por
+   `waitUntil`.
+3. **O paralelismo:** a interface em mais partes (3 ou 4, pelo tempo medido de cada teste, não pelo nome); o motor
+   só no 3.13 com a interface, e o 3.10 só com o motor (o que muda entre as versões).
+4. **Os jobs frágeis:** o `apt-get` com tempo-limite e nova tentativa (a seção 0), ou o compilador do ARM numa imagem
+   de contêiner com ele pronto; o cache do `uv` em todos os jobs.
+5. **O que roda quando:** a cobertura e as 200 sementes da pintura consistente numa rodada noturna (agendada), não a
+   cada push; os testes de desempenho numa máquina fixa, sob pedido.
+6. **O `scripts/ci.sh`** acompanha (a mesma divisão roda na máquina).
+
+**Pronto quando:** a CI de um push cai para menos da metade do tempo de hoje, com o mesmo número de testes e a mesma
+cobertura.
+
+---
+
 ## A ordem e a entrega
 
 | Fase | O que | Tamanho |
 |------|-------|---------|
-| 0 | O endurecimento do `apt-get` na CI, se a falha voltar | pequeno |
-| A | O bug visual: o teste de consistência, o diagnóstico e as correções | médio |
-| B | A barra das vistas, o espectro, a grade e a revisão geral | grande |
+| A | O bug visual: as correções, o teste de consistência e o diagnóstico | **feita** |
+| B | A barra das vistas, o espectro, a grade, as funções entre as vistas e as setas | grande |
 | C | As Figuras: medir, depois as propostas na ordem medida | grande |
 | D.1 | As propostas sem a bancada | grande |
 | E | A lista nova | médio |
-| — | A v1.1: as notas da versão, a tag e a release (quando pedido) | pequeno |
+| F | O inglês, o Windows por inteiro, o AppImage e o macOS | grande |
+| G | As melhorias gerais, pela prioridade da lista nova | grande |
+| H | A revisão da CI (com o `apt-get` da seção 0) | médio |
+| — | A v1.1: as notas da versão, a tag e a release (quando pedido); a sessão no Windows antes dela | pequeno |
 
-**A** e **B** podem andar juntas (arquivos diferentes, exceto a vista do espectro: o A mexe no desenho dela, e o B,
-na barra). O **C** depende do seu relato. O **D.2** espera uma ida ao laboratório.
+O **C** depende do seu relato. O **D.2** espera uma ida ao laboratório. A sessão no Windows (F.2) depende do acesso à
+máquina. O **H** fica por último, como pedido.
 
-**As perguntas que mudam o plano:**
-
-1. O "OpenGL nos gráficos" está ligado nas suas Configurações (na página Números)? Se estiver, a H5 vira a primeira
-   suspeita.
-2. Qual figura você tentou fazer e onde ficou desconfortável? (o C.1)
-3. A grade de leitura nasce ligada ou desligada nas vistas novas?
+**A pergunta que ainda muda o plano:** qual figura você tentou fazer e onde ficou desconfortável? (o C.1)

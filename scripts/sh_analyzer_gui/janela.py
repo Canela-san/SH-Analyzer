@@ -105,6 +105,7 @@ from .dados.materializacao import CacheDeMaterializacoes
 from .dados.notas import Referencia
 from .dados.pacotes import CacheDePacotes
 from .dados.piramide import Cancelado
+from .graficos import diagnostico
 from .modelo.objetos import Projeto, Vista
 from .modelo.selecao import Selecao
 from .registro import caminho_do_log
@@ -316,6 +317,25 @@ class JanelaPrincipal(QMainWindow):
         self.acoes[nome] = a
         return a
 
+    # ------------------------------------------------------------------ o diagnóstico dos gráficos
+
+    def redesenhar_graficos(self) -> int:
+        """Refaz e repinta inteiros os gráficos abertos (``graficos/diagnostico.py``)."""
+        n = diagnostico.redesenhar()
+        Toast.mostrar(self, self.tr("{} gráficos redesenhados").format(n) if n != 1
+                      else self.tr("1 gráfico redesenhado"))
+        return n
+
+    def registrar_estado_dos_graficos(self) -> Path | None:
+        """Grava o estado dos gráficos abertos na pasta do log e diz onde (``graficos/diagnostico.py``)."""
+        caminho = diagnostico.registrar()
+        if caminho is None:
+            Toast.mostrar(self, self.tr("Não deu para gravar o estado dos gráficos na pasta do log."), "erro")
+        else:
+            log.info("o estado dos gráficos foi gravado em %s", caminho)
+            Toast.mostrar(self, self.tr("O estado dos gráficos foi gravado em {}").format(caminho), "sucesso")
+        return caminho
+
     # ------------------------------------------------------------------ o histórico do desfazer
 
     PASSOS_NO_HISTORICO = 25
@@ -372,6 +392,13 @@ class JanelaPrincipal(QMainWindow):
         self._acao("ajuda", self.tr("Guia do SH-Analyzer"), atalho="F1", icone="livro",
                    dica=self.tr("O guia: o que cada painel e cada vista faz, e como ler os números (a seção da vista "
                                 "à frente)")).triggered.connect(self.abrir_ajuda)
+        self._acao("redesenhar_graficos", self.tr("Redesenhar os gráficos"), atalho="Ctrl+Shift+F5",
+                   dica=self.tr("Refaz e repinta inteiros todos os gráficos abertos (se um traço sumiu ou ficou "
+                                "estranho)")).triggered.connect(self.redesenhar_graficos)
+        self._acao("estado_dos_graficos", self.tr("Registrar o estado dos gráficos"), atalho="Ctrl+Alt+Shift+G",
+                   dica=self.tr("Grava num arquivo, na pasta do log, o estado de cada gráfico aberto: use antes de "
+                                "fechar uma vista que está desenhando errado, e mande o arquivo")).triggered.connect(
+                       self.registrar_estado_dos_graficos)
         self._acao("primeiros_passos", self.tr("Primeiros passos"),
                    dica=self.tr("Do nada à primeira medida, com uma captura de exemplo")).triggered.connect(
                        lambda: self.primeiros_passos.mostrar())

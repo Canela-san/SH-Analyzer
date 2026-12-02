@@ -483,3 +483,11 @@ há o **Procurar agora**.
 a **citação** do software (para a bibliografia) e as **informações do sistema** (as versões do aplicativo, do Python,
 do Qt e das bibliotecas), para colar num relato de problema. Abre também pelo clique na versão, no canto da barra de
 status, e pela paleta ("Sobre o SH-Analyzer").
+
+**Quando um gráfico desenha errado** (um traço que some num zoom, um desenho que muda por onde o mouse passa):
+
+1. **antes de fechar a vista**, aperte **Ctrl+Alt+Shift+G** ("Registrar o estado dos gráficos", também na paleta).
+   Ele grava um arquivo `graficos-….txt` na pasta do log (o aviso diz onde) com a geometria de cada gráfico aberto e as
+   últimas mudanças de zoom, sem os dados;
+2. depois, **Ctrl+Shift+F5** ("Redesenhar os gráficos") refaz e repinta todos. Se ele conserta, conte isso no relato;
+3. mande o arquivo com o relato (o que você fez antes, se lembrar).

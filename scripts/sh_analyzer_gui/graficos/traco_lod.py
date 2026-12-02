@@ -50,6 +50,7 @@ from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPolygonF
 from ..dados.consulta import Amostras, Envoltoria, aplicar_afim, consultar
 from ..dados.piramide import Piramide
 from .clique import distancia_a_colunas, distancia_a_linha
+from .diagnostico import anotar_faixa
 
 PIXELS_POR_AMOSTRA_PONTOS = 8.0
 """A partir de quantos pixels por amostra os pontos das amostras aparecem."""
@@ -294,6 +295,9 @@ class TracoLOD(pg.GraphicsObject):
     def viewRangeChanged(self):
         self._cortar_na_vista()             # o retângulo na hora (barato); a consulta, no próximo ciclo
         self._agendador.start()
+        vb = self.getViewBox()
+        if vb is not None:
+            anotar_faixa(vb)                # para o "Registrar o estado dos gráficos" (graficos/diagnostico.py)
 
     def viewTransformChanged(self):
         super().viewTransformChanged()      # apaga a faixa guardada pelo PyQtGraph (o viewRect de quem a usa)

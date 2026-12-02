@@ -4,6 +4,16 @@
 janelas, liga o ``setAutoDownsample``) muda a forma do vetor com ``d1.shape = ...``, que o NumPy 2.5 depreciou e uma
 versão futura vai recusar (as bandas parariam de desenhar). O remendo é a mesma conta com o ``reshape``, e só entra
 enquanto o código do PyQtGraph ainda tem a linha depreciada: atualizado o PyQtGraph, ele sai sozinho.
+
+**A cena de cada gráfico sem o índice BSP** (``GraphicsView``, :func:`ajustar_grafico`): o Qt indexa os itens de
+uma cena numa árvore BSP, boa para milhares de itens parados. Nos gráficos, os itens mudam de retângulo a cada zoom (o
+traço cortado na vista, a grade, as linhas dos harmônicos), e um item reindexado fora de hora deixa de ser pintado em
+parte da tela até a próxima repintura inteira. O Qt recomenda o ``NoIndex`` para as cenas que mudam sempre; com as
+poucas dezenas de itens de um gráfico, a busca linear não custa nada (docs/gui-plano-v1.1.md, A.2, a H3).
+
+**Com o OpenGL, a repintura inteira:** o ``QOpenGLWidget`` como viewport com as repinturas parciais
+(``MinimalViewportUpdate``, o padrão do PyQtGraph) é uma causa conhecida de área velha e de pisca; com ele ligado,
+cada quadro repinta o gráfico inteiro (``FullViewportUpdate``), o que a placa de vídeo faz de graça (a H5).
 """
 
 from __future__ import annotations
@@ -11,7 +21,9 @@ from __future__ import annotations
 import inspect
 
 import numpy as np
+import pyqtgraph as pg
 import pyqtgraph.functions as fn
+from PySide6.QtWidgets import QGraphicsScene, QGraphicsView
 
 LINHA_DEPRECIADA = "d1.shape = tuple(s)"
 
@@ -47,6 +59,34 @@ def precisa_do_remendo() -> bool:
         return False
 
 
+def ajustar_grafico(grafico: pg.GraphicsView) -> None:
+    """A cena sem o índice BSP e, com o OpenGL, a repintura inteira (ver o começo do arquivo)."""
+    cena = grafico.scene()
+    if cena is not None and cena.itemIndexMethod() != QGraphicsScene.ItemIndexMethod.NoIndex:
+        cena.setItemIndexMethod(QGraphicsScene.ItemIndexMethod.NoIndex)
+    com_opengl = type(grafico.viewport()).__name__ != "QWidget"          # o GraphicsViewGLWidget do PyQtGraph
+    grafico.setViewportUpdateMode(QGraphicsView.ViewportUpdateMode.FullViewportUpdate if com_opengl
+                                  else QGraphicsView.ViewportUpdateMode.MinimalViewportUpdate)
+
+
+_iniciar_original = pg.GraphicsView.__init__
+_usar_opengl_original = pg.GraphicsView.useOpenGL
+
+
+def _iniciar(self, *args, **kwargs):
+    _iniciar_original(self, *args, **kwargs)
+    ajustar_grafico(self)
+
+
+def _usar_opengl(self, b=True):
+    _usar_opengl_original(self, b)
+    if self.scene() is not None:                 # o __init__ chama antes de ter a cena: o ajuste vem depois dele
+        ajustar_grafico(self)
+
+
 def remendar() -> None:
     if fn.downsample is not _downsample and precisa_do_remendo():
         fn.downsample = _downsample
+    if pg.GraphicsView.__init__ is not _iniciar:
+        pg.GraphicsView.__init__ = _iniciar
+        pg.GraphicsView.useOpenGL = _usar_opengl

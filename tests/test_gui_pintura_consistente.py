@@ -298,3 +298,50 @@ def test_o_projeto_reaberto_perto_nao_perde_o_traco(aberto, qtbot, tmp_path):
         qtbot.wait(40)
         assert not tracos_mal_pintados(tempo.grafico), feitos
         assert tela_velha(qtbot, tempo.grafico) <= LIMITE, feitos
+
+
+def test_redesenhar_e_registrar_o_estado_dos_graficos(aberto, qtbot, tmp_path, monkeypatch):
+    """O diagnóstico para quando o bug aparece na máquina do usuário: o Ctrl+Shift+F5 refaz os traços e repinta os
+    gráficos; o Ctrl+Alt+Shift+G grava o estado deles (os itens, os retângulos, as faixas de cada caixa) na pasta do
+    log, sem amostras."""
+    from sh_analyzer_gui.graficos.traco_lod import TracoLOD
+
+    janela, vista_tempo, tempo, espectro = aberto
+    monkeypatch.setenv("SH_ANALYZER_LOG", str(tmp_path / "log"))
+    caixa = espectro.grafico.getViewBox()
+    caixa.setXRange(1_000, 20_000, padding=0)
+    qtbot.wait(30)
+    traco = next(i for i in espectro.grafico.scene().items() if isinstance(i, TracoLOD))
+    antes = traco.recalculos
+    assert janela.acoes["redesenhar_graficos"].shortcut().toString() == "Ctrl+Shift+F5"
+    janela.acoes["redesenhar_graficos"].trigger()
+    assert traco.recalculos > antes
+    assert janela.redesenhar_graficos() >= 1
+    janela.acoes["estado_dos_graficos"].trigger()
+    (arquivo,) = (tmp_path / "log").glob("graficos-*.txt")
+    texto = arquivo.read_text(encoding="utf-8")
+    assert "TracoLOD" in texto and "OpenGL" in texto and "PyQtGraph" in texto
+    assert "x=(1000, 20000)" in texto                    # a faixa de agora, e ela no histórico das faixas
+    assert "as últimas" in texto and texto.count("#") > 2
+
+
+def test_os_graficos_sem_o_indice_bsp(aberto):
+    """A cena de cada gráfico sem o índice BSP (os itens mudam de retângulo a cada zoom; graficos/remendos.py), e a
+    repintura parcial sem o OpenGL (com ele, a inteira)."""
+    import pyqtgraph as pg
+    from PySide6.QtWidgets import QApplication, QGraphicsScene, QGraphicsView
+    from sh_analyzer_gui.graficos.remendos import ajustar_grafico
+
+    graficos = [g for w in QApplication.topLevelWidgets() for g in w.findChildren(pg.GraphicsView)]
+    assert len(graficos) >= 2
+    for g in graficos:
+        assert g.scene().itemIndexMethod() == QGraphicsScene.ItemIndexMethod.NoIndex
+        assert g.viewportUpdateMode() == QGraphicsView.ViewportUpdateMode.MinimalViewportUpdate
+    g = graficos[0]
+
+    class ViewportDoOpenGL(pg.QtWidgets.QWidget):     # o nome da classe é o que diz que é outro viewport
+        pass
+
+    g.setViewport(ViewportDoOpenGL())
+    ajustar_grafico(g)
+    assert g.viewportUpdateMode() == QGraphicsView.ViewportUpdateMode.FullViewportUpdate
