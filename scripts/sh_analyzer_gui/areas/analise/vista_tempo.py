@@ -456,6 +456,10 @@ class VistaDeTempo(QWidget):
             if self._janela_pedida is not None and self.itens:
                 principal.getViewBox().setXRange(*self._janela_pedida, padding=0)
                 self._janela_pedida = None
+                # O Y também: o tempo é o do projeto, mas a caixa nova ainda está no 0 a 1 do PyQtGraph (o projeto
+                # reaberto com uma captura grande mostrava a rede de ±180 V num Y de 0 a 1 V; 02/12/2026).
+                for numero in self.faixas:
+                    self._ajustar_y(numero)
             elif janela_de_tempo is not None:
                 principal.getViewBox().setXRange(*janela_de_tempo, padding=0)
             elif ajustar or principal_antes is None:
@@ -1116,7 +1120,8 @@ class VistaDeTempo(QWidget):
 
     def mostrar_tempo(self, inicio: float, fim: float) -> None:
         """Mostra ``[inicio, fim]`` (s) no tempo, sem mexer no Y (os eixos ligados da grade, a janela do projeto).
-        Sem nada desenhado ainda, fica pedida: vale quando os dados chegarem, no lugar do ajuste à captura."""
+        Sem nada desenhado ainda, fica pedida: vale quando os dados chegarem, no lugar do ajuste do tempo à captura
+        (o Y, então, se ajusta aos traços)."""
         if not fim > inicio:
             return
         principal = self._faixa_principal()
