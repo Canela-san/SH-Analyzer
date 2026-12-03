@@ -4,8 +4,8 @@ O plano do pedido de 02/12: o bug visual dos gráficos, a revisão dos cabeçalh
 grade), as Figuras mais fluidas, as propostas que faltam e uma lista nova. Cada fase diz o que muda, como e quando está
 pronta.
 
-**O estado:** as fases A (o bug), B (a barra, a grade, as ferramentas e as setas) e C (as Figuras) estão feitas;
-o resto segue na ordem da tabela do fim. As respostas do usuário de 02/12 estão na seção seguinte e
+**O estado:** as fases A (o bug), B (a barra, a grade, as ferramentas e as setas), C (as Figuras) e D.1 (as
+propostas sem a bancada) estão feitas; o resto segue na ordem da tabela do fim. As respostas do usuário de 02/12 estão na seção seguinte e
 já mudaram as fases B, D, F, G e H.
 
 **As regras de sempre:**
@@ -378,7 +378,25 @@ sai sem digitar limite nenhum.
 
 O que sobrou das listas (`docs/gui-plan.md`, seção 16, e `docs/gui-melhorias.md`), em três grupos.
 
-### D.1 Dá para fazer agora, sem a bancada
+### D.1 Dá para fazer agora, sem a bancada — feita em 02/12
+
+**O que foi feito:**
+
+- **o Bode como figura** com as barras de erro: o `ErrorBarItem` entra no gráfico genérico (`BarrasDeErro`) e é
+  desenhado como uma linha com NaN entre as barras, que o pacote reproduzível já descreve; o que só existe na tela
+  (os valores sob o mouse, a grade de leitura) não vai para a figura;
+- **os índices de qualidade 2,2× mais rápidos** (9 → 19,5 M amostras/s por pedaço a 400 kS/s): o corte do filtro dos
+  cruzamentos sai da fundamental medida no pedaço anterior (`cruzamentos_da_fundamental(..., freq_estimada=)`), sem
+  a FFT de cada pedaço; o teste confere que os instantes e os índices não mudam;
+- **o perfil do ADC** (`sh_placa/perfil_do_adc.py`): o ADS8688 (as faixas tiradas das constantes do motor, que o
+  contrato confere com o `ler_adc.c`), o AD7606C-16 e o AD7606C-18 (8 canais simultâneos, 1 MS/s em cada, as faixas
+  de ±2,5 a ±12,5 V e o filtro de 25 ou 220 kHz, pelos datasheets), fora do firmware até a placa nova; o pedido e a
+  Captura leem as faixas, os canais, a taxa e o LSB dele.
+
+**O que ficou:** os módulos grandes seguem a regra de antes (divididos quando cada um for mexido: a barra nova já
+tirou a montagem da barra das vistas); a qualidade do código na CI (a cobertura da interface e do `sh_placa`, o
+pyright) foi para a revisão da CI (H).
+
 
 - **O Bode como painel de figura** (ES-07): o desenho da figura e o pacote reproduzível passam a conhecer a vista da
   sonda e as barras de erro.
@@ -554,7 +572,7 @@ cobertura.
 | A | O bug visual: as correções, o teste de consistência e o diagnóstico | **feita** |
 | B | A barra das vistas, o espectro, a grade, as funções entre as vistas e as setas | **feita** |
 | C | As Figuras: medir, depois as propostas na ordem medida | **feita** |
-| D.1 | As propostas sem a bancada | grande |
+| D.1 | As propostas sem a bancada | **feita** |
 | E | A lista nova | médio |
 | F | O inglês, o Windows por inteiro, o AppImage e o macOS | grande |
 | G | As melhorias gerais, pela prioridade da lista nova | grande |

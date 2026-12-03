@@ -31,12 +31,15 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+from .perfil_do_adc import PERFIL_DA_PLACA
+
 GRANDEZAS = ("tensao", "corrente", "temperatura")
 """As grandezas do ``--grandeza`` (``GRANDEZA_TENSAO``, ``_CORRENTE`` e ``_TEMPERATURA`` do C, nessa ordem)."""
 GRANDEZA_PADRAO = "tensao"
-FAIXAS_V = (20.48, 10.24, 5.12)
-"""As faixas totais do ADS8688 (±10,24, ±5,12 e ±2,56 V), na ordem dos códigos ``FAIXA_ADC_*`` do C."""
-FAIXA_PADRAO_V = 20.48
+FAIXAS_V = PERFIL_DA_PLACA.faixas_v
+"""As faixas totais do ADC da placa (``perfil_do_adc.py``; o ADS8688: ±10,24, ±5,12 e ±2,56 V), na ordem dos códigos
+``FAIXA_ADC_*`` do C."""
+FAIXA_PADRAO_V = PERFIL_DA_PLACA.faixa_padrao_v
 TOLERANCIA_DA_FAIXA_V = 0.005                  # a do analisar_lista_faixas
 MODOS_SPI = ("rapido", "rapido:a", "rapido:c", "lenta")
 """Os modos do ``--spi``: o rápido lendo na fase B (o padrão), na A ou na C, e o lento de antes de 22/10/2026."""
@@ -47,9 +50,9 @@ SPI_PADRAO = "rapido"
 ATRASOS_CS_PADRAO = (3, 1, 3)                  # ATRASO_CS_SETUP/HOLD/ALTO_PADRAO (memoria_pru.h)
 ATRASO_CS_MAXIMO = 10_000
 CANAL_PADRAO = 1
-NUM_CANAIS = 8
+NUM_CANAIS = PERFIL_DA_PLACA.canais
 FREQUENCIA_PADRAO_HZ = 400_000
-FREQUENCIA_MAXIMA_HZ = 500_000                 # o ADS8688 converte até 500 kS/s no total
+FREQUENCIA_MAXIMA_HZ = PERFIL_DA_PLACA.taxa_maxima_total_hz     # o ADS8688 converte até 500 kS/s no total
 RELOGIO_DA_PRU_HZ = 200_000_000
 TETO_TICKS_SPI_RAPIDO = 477                    # 419 287 S/s com as esperas padrão (T7g)
 TETO_TICKS_SPI_LENTO = 610                     # 327 868 S/s (T7f)
@@ -96,7 +99,7 @@ class Canal:
     @property
     def lsb_v(self) -> float:
         """O tamanho de um código, em volts no pino."""
-        return self.faixa_v / 65536
+        return PERFIL_DA_PLACA.lsb_v(self.faixa_v)
 
 
 @dataclass(frozen=True)

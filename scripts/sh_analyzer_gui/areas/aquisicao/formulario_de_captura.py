@@ -55,7 +55,8 @@ from .pecas import fonte, repolir
 from .textos import traduzir
 
 GRANDEZAS = (("tensao", "tensão"), ("corrente", "corrente"), ("temperatura", "temperatura"))
-FAIXAS = ((20.48, "±10,24 V"), (10.24, "±5,12 V"), (5.12, "±2,56 V"))
+FAIXAS = tuple((v, f"±{v / 2:.2f} V".replace(".", ",")) for v in pd.FAIXAS_V)
+"""As faixas do ADC da placa (``sh_placa/perfil_do_adc.py``), com o texto do pico."""
 MODOS_DO_SPI = (("rapido", "rápido, fase B (o padrão)"), ("rapido:a", "rápido, fase A"),
                 ("rapido:c", "rápido, fase C"), ("lenta", "lento (o de antes de 22/10/2026)"))
 UNIDADES_DA_DURACAO = (("s", 1.0), ("min", 60.0), ("h", 3600.0))
@@ -235,6 +236,7 @@ class LinhaDoCanal(QWidget):
         self.sonda.setMinimumContentsLength(10)
         self.faixa = QComboBox()
         self.faixa.setObjectName("faixa")
+        self.faixa.setToolTip(self.tr("A faixa do ADC ({})").format(pd.PERFIL_DA_PLACA.descricao))
         for valor, texto in FAIXAS:
             self.faixa.addItem(texto, valor)
         self.lsb = QLabel()
@@ -343,7 +345,7 @@ class LinhaDoCanal(QWidget):
         self.ponto.setPixmap(_ponto(cor))
 
     def definir_lsb(self) -> None:
-        lsb = self.faixa.currentData() / 65536
+        lsb = pd.PERFIL_DA_PLACA.lsb_v(self.faixa.currentData())
         self.lsb.setText(traduzir("LSB {}").format(formatar_si(lsb, "V", 4)))
 
     def sugerir_faixa(self, faixa_v: float | None) -> None:
