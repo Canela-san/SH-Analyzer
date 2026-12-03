@@ -253,7 +253,7 @@ class Interruptor(QCheckBox):
         p.drawRoundedRect(trilho, self.ALTURA / 2, self.ALTURA / 2)
         lado = self.ALTURA - 6
         x = trilho.right() - 3 - lado if ligado else trilho.left() + 3
-        bolinha = QColor(t.acento_texto if ligado else t.texto)
+        bolinha = QColor(t.acento_texto if ligado else (t.texto2 if t.escuro else "#ffffff"))
         if not ativo:
             bolinha.setAlphaF(0.6)
         p.setPen(Qt.PenStyle.NoPen)
