@@ -39,12 +39,21 @@ from dataclasses import dataclass, fields, replace
 import numpy as np
 import supraharmonicos.api as api
 
-from .. import idioma
-from ..idioma import N_
 from .cadeia import Cadeia, ContextoDaCadeia
 from .limites import CurvaLimite, LimiteInvalido
 from .materializacao import leitor_do_canal
 from .piramide import Piramide, construir
+
+
+def N_(texto: str) -> str:
+    """Marca um texto desta camada (sem o Qt) para a tradução: a lista do ``idioma.textos_do_codigo`` o acha, e a
+    interface o traduz na hora de mostrar (o ``idioma.t``)."""
+    return texto
+
+
+def _o_mesmo(texto: str) -> str:
+    return texto
+
 
 METODOS = ("welch", "fft")
 ESCALAS = ("db", "rms", "dbc")
@@ -151,7 +160,7 @@ class PresetDoEspectro:
     se ainda não se sabe)."""
 
     nome: str
-    descricao: Callable[[float | None], str]
+    descricao: Callable[..., str]               # (f1_hz, traduzir=o mesmo texto) -> a descrição, já traduzida
     aplicar: Callable[[OpcoesDoEspectro, float | None], OpcoesDoEspectro]
     segue: Callable[[OpcoesDoEspectro, float | None], bool]
     dica: str = ""
@@ -176,9 +185,10 @@ def _segue_a_iec(opcoes: OpcoesDoEspectro, f1_hz: float | None) -> bool:
     return (opcoes.metodo, opcoes.modo, opcoes.janela, opcoes.ciclos) == ("fft", "tom", None, ciclos_da_iec(f1_hz))
 
 
-def _descrever_iec(f1_hz: float | None) -> str:
+def _descrever_iec(f1_hz: float | None, traduzir: Callable[[str], str] = _o_mesmo) -> str:
     n = ciclos_da_iec(f1_hz)
-    return idioma.t("{} ciclos de {} Hz (~200 ms), janela retangular sincronizada").format(n, 50 if n == 10 else 60)
+    return traduzir(N_("{} ciclos de {} Hz (~200 ms), janela retangular sincronizada")).format(
+        n, 50 if n == 10 else 60)
 
 
 IEC_61000_4_7 = PresetDoEspectro(

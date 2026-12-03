@@ -57,7 +57,7 @@ class CartaoDoPreset(QFrame):
         coluna.addWidget(self.descricao)
 
     def mostrar(self, segue: bool, f1_hz: float | None) -> None:
-        self.descricao.setText(self.preset.descricao(f1_hz))
+        self.descricao.setText(self.preset.descricao(f1_hz, idioma.t))
         self.aplicar.setEnabled(not segue)
         self.aplicar.setText(self.tr("Aplicado") if segue else self.tr("Aplicar"))
 
