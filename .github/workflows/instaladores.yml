@@ -302,7 +302,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {maquina: macos-14, nome: Apple Silicon, arquitetura: arm64}
+          - {maquina: macos-15, nome: Apple Silicon, arquitetura: arm64}
           - {maquina: macos-15-intel, nome: Intel, arquitetura: x86_64}
     steps:
       - uses: actions/checkout@v5
