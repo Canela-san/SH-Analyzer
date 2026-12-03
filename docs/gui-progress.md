@@ -2784,6 +2784,21 @@ lsusb > "$DIA/usb_para_gui.txt"; ip -brief addr >> "$DIA/usb_para_gui.txt"; gete
 - **O guia** em inglês (`docs/gui-guide.en.md`) e as novidades (`novidades.en.md`); o separador decimal sem escolha
   segue o idioma. Os testes: `tests/test_gui_idioma.py` (9).
 - **Fica em português:** as mensagens do motor e do `sh_placa` montadas na hora e os valores do cabeçalho.
+- **Para retomar o F.2 a F.4 (o que a leitura de 02/12 achou, nada feito ainda):**
+  - o `empacotamento/construir.sh` usa o `timeout` e o `date +%s%N` do GNU: no macOS, um `timeout` pelo `perl` (o
+    `alarm`) e o tempo pelo `$SECONDS`;
+  - o `.app` do macOS: um `BUNDLE` no `.spec` (o ícone de um PNG de 1024 px da marca, o `Info.plist` com o
+    `CFBundleDocumentTypes` e o `UTExportedTypeDeclarations` do `.shproj`); o duplo clique no macOS chega como o
+    `QFileOpenEvent`, não no `argv`: a aplicação precisa tratar o `QEvent.FileOpen`; o `.dmg` pelo `hdiutil`, com o
+    atalho para Aplicativos; a CI no `macos-14`;
+  - o AppImage: uma `AppDir` (a pasta do PyInstaller em `usr/lib/sh-analyzer`, o `AppRun`, o `.desktop` do
+    `atalho.conteudo` e o SVG da marca na raiz) e o `appimagetool` numa versão fixa; no contêiner do Fedora, o
+    `APPIMAGE_EXTRACT_AND_RUN=1` (sem FUSE);
+  - o carregador do PyInstaller compilado na CI do Windows: `PYINSTALLER_COMPILE_BOOTLOADER=1` com o PyInstaller do
+    código-fonte (`--no-binary-package pyinstaller` no `uv`), só no job do Windows;
+  - o passo do SmartScreen ("Mais informações → Executar assim mesmo") no guia de instalação, e o relatório de falso
+    positivo ao Defender na lista de cada versão;
+  - o job da release passa a esperar o AppImage e o macOS e a levar os dois.
 
 Uma entrada por sessão, a mais nova no fim: o que foi feito, onde parou e o que vem depois.
 
