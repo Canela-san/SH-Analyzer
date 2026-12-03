@@ -346,6 +346,7 @@ class AreaDeAnalise(QObject):
         widget.regiaoMudou.connect(self._regiao_mudou)
         widget.regiaoMudou.connect(lambda *_a, v=vista: self.exibicaoMudou.emit(v))
         widget.semRegiao.connect(self._sem_regiao)
+        widget.divisoesMudaram.connect(self._divisoes_mudaram)
         widget.abrirCapturaPedida.connect(lambda: self.janela.acoes["abrir"].trigger())
         self.abas.insertTab(i, widget, icone("onda", aparencia().tema.texto2), vista.nome)
         self._por_botao_de_fechar(i, widget)
@@ -551,6 +552,11 @@ class AreaDeAnalise(QObject):
             self.servico_de_medidas.medir(self.projeto, PedidoDeMedida(widget.vista, inicio, fim, dos_cursores,
                                                                        proprias))
 
+    def _divisoes_mudaram(self, texto: str) -> None:
+        """A escala por divisão da vista de tempo aberta, na linha de cima das Medidas."""
+        if self.sender() is self.abas.currentWidget() and isValid(self.tabela_de_medidas):
+            self.tabela_de_medidas.definir_divisoes(texto)
+
     def _medidas_da_vista(self, medidas) -> None:
         """As medidas dos cursores de uma vista de frequência (só a aberta vai para a tabela)."""
         if self.sender() is self.abas.currentWidget() and isValid(self.tabela_de_medidas):
@@ -566,6 +572,7 @@ class AreaDeAnalise(QObject):
         self._inspetor_da_vista(trocou_de_aba=True)
         if isValid(self.tabela_de_medidas):
             self.tabela_de_medidas.explicar_o_vazio(getattr(getattr(widget, "vista", None), "tipo", None))
+            self.tabela_de_medidas.definir_divisoes(getattr(widget, "escala_por_divisao", ""))
             if widget is None:
                 self.tabela_de_medidas.mostrar(None, [])
             else:

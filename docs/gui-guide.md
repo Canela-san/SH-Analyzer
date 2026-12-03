@@ -95,15 +95,17 @@ ganhos, a integridade); de um traço, o nome, a cor, a unidade, o ganho, o offse
 
 Toda vista tem a mesma barra em cima: **à esquerda, as escolhas dela** (o método, a escala, o trecho, o traço), que
 descem para uma segunda linha quando a janela é estreita; **à direita, as ferramentas**, sempre na mesma ordem e na
-mesma linha (sem espaço, ficam só com o ícone):
+mesma linha, só com o ícone (o nome aparece na dica). Quem prefere o nome ao lado do ícone liga **Nomes ao lado dos
+ícones** no clique direito na barra, no menu da disposição (ao lado das abas) ou em Configurações → Aparência; sem
+espaço, os nomes saem e fica o ícone. A setinha de um botão com menu (a grade) fica ao lado do ícone:
 
 | Ferramenta | Tecla | O que faz |
 |------------|-------|-----------|
-| Exibir ▾ | — | As opções menos usadas (no espectro: a frequência log, os harmônicos, a diferença e as faixas CENELEC). O botão diz quantas estão ligadas ("Exibir · 2"). |
+| Exibir (o olho ▾) | — | As opções menos usadas (no espectro: a frequência log, os harmônicos, a diferença e as faixas CENELEC). O botão diz quantas estão ligadas (o número ao lado do olho). |
 | Voltar o zoom | Backspace | O zoom anterior. |
 | Ajustar | F | Os dados inteiros na tela. |
 | Zoom em caixa | Z | O próximo arrasto desenha a caixa; Esc desarma. |
-| Grade | G | A grade de leitura: desligada (ao abrir), principal e principal + secundária (tracejada; na frequência log, de 2 a 9 em cada década). A setinha do botão escolhe o estado. Vai para o projeto, e a figura feita da vista a herda. |
+| Grade | G | A grade de leitura: desligada (ao abrir); o primeiro G liga as linhas horizontais (as principais e as secundárias, tracejadas); o segundo, as verticais também (na frequência log, as secundárias são as de 2 a 9 de cada década); o terceiro desliga. A setinha ao lado escolhe o estado. Vai para o projeto, e a figura feita da vista a herda. |
 | Valores | V | O número sob o mouse em cada curva (na vista de tempo, o mínimo e o máximo da coluna; de perto, a amostra), na imagem e nas barras. |
 | Cursores | C | Os cursores A e B. |
 | Anotar | A | A barra de anotação. |
@@ -212,7 +214,9 @@ o HTML, com as imagens dentro, as fórmulas desenhadas e as referências como te
 ## As medidas {#medidas}
 
 A aba **Medidas** mostra os números da vista à frente: na vista de tempo, os dos cursores; nas de frequência, os dos
-cursores delas. Ctrl+C copia a tabela para a planilha com o separador decimal das configurações (a vírgula, em
+cursores delas. Com a vista de tempo à frente, a linha de cima tem a janela visível (ou os cursores) e, à direita, a
+**escala por divisão**, como a de um osciloscópio: quanto vale uma divisão da grade (o espaço entre as linhas
+principais) no tempo e no Y de cada faixa ("1 s/div · 100 V/div · 2 A/div"). Ctrl+C copia a tabela para a planilha com o separador decimal das configurações (a vírgula, em
 português).
 
 ## As transformações e a expressão {#transformacoes}
@@ -240,8 +244,11 @@ Os picos (acima do piso) podem ser marcados. **O aviso de imagem**: o único ant
 de 2ª ordem do ADS8688 (~15 kHz); acima de ~0,24 da taxa (96 kHz a 400 kS/s), uma entrada em fs − f chega ao espectro
 menos de 20 dB abaixo de uma real em f, e um pico dali pode ser uma imagem. O **assistente de aliasing** separa.
 
-Os **harmônicos** de f₁ (as linhas tracejadas) vêm desligados ao abrir: ligue-os no **Exibir ▾**, junto com a
-frequência log, a Diferença e as faixas CENELEC (as mesmas opções estão no Inspetor).
+Os **harmônicos** de f₁ vêm desligados ao abrir: ligue-os no **Exibir** (o olho), junto com a frequência log, a
+Diferença e as faixas CENELEC (as mesmas opções estão no Inspetor). Ligados ali, a vista vai até o 50º harmônico (o
+Voltar desfaz): as linhas tracejadas na cor de acento, com a ordem de cada uma no alto, e um ponto no nível de cada
+harmônico. Eles pedem a FFT sincronizada (o f₁); sem a fundamental no trecho (no Welch, por exemplo), um aviso diz
+por que nada aparece.
 
 **Comparar capturas:** ponha na vista de tempo o mesmo canal de duas capturas (antes e depois de ligar uma carga,
 dois dias) e ligue a **Diferença** (no Exibir): os outros traços viram o nível deles menos o do primeiro, em dB, bin a bin (na

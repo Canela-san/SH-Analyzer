@@ -2,22 +2,72 @@
 
 * **À direita da primeira linha, fixas, as ferramentas de leitura:** botões de ícone, na mesma ordem em todas as
   vistas (Exibir, Voltar, Ajustar, Zoom em caixa, Grade, Picos, Valores, Cursores, Anotar, as escalas e a ajuda).
-  Nunca quebram de linha: sem espaço, perdem o texto e ficam só com o ícone.
+  Nunca quebram de linha. O padrão é só o ícone (o nome fica na dica); os nomes ao lado dos ícones são uma opção
+  (:func:`mudar_nomes_nas_ferramentas`: o clique direito na barra, o menu da disposição e as Configurações), e com
+  ela, sem espaço, os botões perdem o texto antes de apertar as escolhas.
+* **A setinha do menu fica ao lado do ícone** (a grade: ``MenuButtonPopup``, com o espaço dela no QSS do tema), nunca
+  por cima dele.
 * **As escolhas da vista** (os segmentados, os seletores, as caixas próprias dela) enchem a primeira linha até as
   ferramentas e, o que não couber, desce para as linhas de baixo, que têm a largura inteira (``_LayoutDaBarra``).
-* **"Exibir ▾":** as opções menos usadas, em caixas de seleção num menu que não fecha a cada clique. Com opção ligada
-  ali dentro, o botão diz quantas ("Exibir · 2"), para o estado escondido não enganar.
+* **O "Exibir" (o olho, ▾):** as opções menos usadas, em caixas de seleção num menu que não fecha a cada clique. Com
+  opção ligada ali dentro, o botão diz quantas (o olho com "2", ou "Exibir · 2" com os nomes), para o estado
+  escondido não enganar.
 """
 
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint, QRect, QSize, Qt, QTimer
+from PySide6.QtCore import QCoreApplication, QObject, QPoint, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QHBoxLayout, QLayout, QLayoutItem, QMenu, QSizePolicy, QToolButton, QWidget, QWidgetItem
 
 from ..ajuda import botao_de_ajuda
+from ..configuracao import gravar, ler_texto
+from ..tema.icones import IconeDoTema
 
 LARGURA_MINIMA_DAS_ESCOLHAS = 200    # com menos que isso na primeira linha, as ferramentas ficam só com o ícone
+CHAVE_DOS_NOMES = "aparencia/nomes_nas_ferramentas"
+
+
+class _Avisos(QObject):
+    nomesMudaram = Signal(bool)
+
+
+_avisos: _Avisos | None = None
+
+
+def avisos() -> _Avisos:
+    global _avisos
+    if _avisos is None:
+        _avisos = _Avisos()
+    return _avisos
+
+
+def nomes_nas_ferramentas() -> bool:
+    """Se as ferramentas das vistas mostram o nome ao lado do ícone (o padrão: não, só o ícone)."""
+    return ler_texto(CHAVE_DOS_NOMES, "nao") == "sim"
+
+
+def mudar_nomes_nas_ferramentas(ligados: bool) -> None:
+    """Grava a escolha e avisa todas as barras abertas (vale na hora)."""
+    gravar(CHAVE_DOS_NOMES, "sim" if ligados else "nao")
+    avisos().nomesMudaram.emit(bool(ligados))
+
+
+def acao_dos_nomes(dono: QObject) -> QAction:
+    """A caixa "Nomes ao lado dos ícones", ligada à escolha de todas as barras (para os menus)."""
+    acao = QAction(_tr("Nomes ao lado dos ícones"), dono)
+    acao.setObjectName("nomes_nas_ferramentas")
+    acao.setCheckable(True)
+    acao.setChecked(nomes_nas_ferramentas())
+    acao.setToolTip(_tr("As ferramentas das vistas com o nome ao lado do ícone (o padrão: só o ícone, o nome na "
+                        "dica)"))
+    acao.triggered.connect(mudar_nomes_nas_ferramentas)
+    avisos().nomesMudaram.connect(acao.setChecked)
+    return acao
+
+
+def _tr(texto: str) -> str:
+    return QCoreApplication.translate("BarraDaVista", texto)
 
 
 class MenuQueFica(QMenu):
@@ -166,7 +216,9 @@ class BarraDaVista(QWidget):
         self.exibir: QToolButton | None = None
         self.menu_exibir: MenuQueFica | None = None
         self._com_texto: list[QToolButton] = []
-        self._so_icones = False
+        self._nomes = nomes_nas_ferramentas()
+        self._so_icones = not self._nomes
+        avisos().nomesMudaram.connect(self._mudar_nomes)
         self._medir = QTimer(self)
         self._medir.setSingleShot(True)
         self._medir.setInterval(0)
@@ -225,9 +277,11 @@ class BarraDaVista(QWidget):
             self.menu_exibir.setToolTipsVisible(True)
             self.exibir = QToolButton()
             self.exibir.setObjectName("botao_exibir")
-            self.exibir.setToolTip(self.tr("O que o gráfico mostra além das curvas"))
+            self.exibir.setToolTip(self.tr("Exibir: o que o gráfico mostra além das curvas"))
             self.exibir.setProperty("variante", "fantasma")
             self.exibir.setAutoRaise(True)
+            self.exibir.setIconSize(QSize(16, 16))
+            IconeDoTema(self.exibir, "olho")
             self.exibir.setMenu(self.menu_exibir)
             self.exibir.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
             self._linha_das_ferramentas.insertWidget(0, self.exibir)
@@ -252,7 +306,13 @@ class BarraDaVista(QWidget):
         if self.exibir is None:
             return
         n = self.ligadas_no_exibir
-        self.exibir.setText(self.tr("Exibir ▾") if n == 0 else self.tr("Exibir · {} ▾").format(n))
+        if self._nomes and not self._so_icones:
+            texto = self.tr("Exibir") if n == 0 else self.tr("Exibir · {}").format(n)
+        else:                                       # só o olho (e quantas estão ligadas); a setinha é do QSS
+            texto = "" if n == 0 else str(n)
+        self.exibir.setText(texto)
+        self.exibir.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon if texto
+                                       else Qt.ToolButtonStyle.ToolButtonIconOnly)
 
     # ------------------------------------------------------------------ o texto das ferramentas
 
@@ -264,7 +324,13 @@ class BarraDaVista(QWidget):
             if w is None or w.isHidden():
                 continue
             visiveis += 1
-            if w in self._com_texto:
+            if w is self.exibir:
+                texto, estilo = w.text(), w.toolButtonStyle()
+                self._contar_como(com_texto)
+                total += w.sizeHint().width()
+                w.setText(texto)
+                w.setToolButtonStyle(estilo)
+            elif w in self._com_texto:
                 estilo = w.toolButtonStyle()
                 w.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon if com_texto
                                      else Qt.ToolButtonStyle.ToolButtonIconOnly)
@@ -284,16 +350,44 @@ class BarraDaVista(QWidget):
         for w in meio:
             if w.isHidden() == cabe_o_meio:
                 w.setVisible(cabe_o_meio)
-        if self._com_texto:
+        so_icones = True
+        if self._nomes:                              # com os nomes: o texto sai antes de apertar as escolhas
             livre = self.width() - 16 - (largura_do_meio if cabe_o_meio else 0) - self._largura_das_ferramentas(True)
             so_icones = livre < LARGURA_MINIMA_DAS_ESCOLHAS
-            estilo = (Qt.ToolButtonStyle.ToolButtonIconOnly if so_icones
-                      else Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-            self._so_icones = so_icones
-            for b in self._com_texto:
-                if b.toolButtonStyle() != estilo:
-                    b.setToolButtonStyle(estilo)
+        estilo = Qt.ToolButtonStyle.ToolButtonIconOnly if so_icones else Qt.ToolButtonStyle.ToolButtonTextBesideIcon
+        mudou = so_icones != self._so_icones
+        self._so_icones = so_icones
+        for b in self._com_texto:
+            if b.toolButtonStyle() != estilo:
+                b.setToolButtonStyle(estilo)
+        if mudou:
+            self._contar()
         self._layout.invalidate()
+
+    def _contar_como(self, com_texto: bool) -> None:
+        """O texto do Exibir como ficaria com (ou sem) os nomes (para medir a largura)."""
+        nomes, so_icones = self._nomes, self._so_icones
+        self._nomes, self._so_icones = com_texto, not com_texto
+        self._contar()
+        self._nomes, self._so_icones = nomes, so_icones
+
+    def _mudar_nomes(self, ligados: bool) -> None:
+        self._nomes = bool(ligados)
+        self._ajustar_textos()
+        self._contar()
+        self.updateGeometry()
+
+    @property
+    def com_nomes(self) -> bool:
+        """Se a escolha dos nomes ao lado dos ícones está ligada (com ela, sem espaço, eles saem do mesmo jeito)."""
+        return self._nomes
+
+    def contextMenuEvent(self, evento) -> None:
+        """O clique direito na barra: a escolha dos nomes ao lado dos ícones (vale para todas as vistas)."""
+        menu = QMenu(self)
+        menu.addAction(acao_dos_nomes(menu))
+        menu.exec(evento.globalPos())
+        menu.deleteLater()
 
     @property
     def so_icones(self) -> bool:
@@ -304,4 +398,4 @@ class BarraDaVista(QWidget):
         self._ajustar_textos()
 
 
-__all__ = ["BarraDaVista", "MenuQueFica"]
+__all__ = ["BarraDaVista", "MenuQueFica", "acao_dos_nomes", "mudar_nomes_nas_ferramentas", "nomes_nas_ferramentas"]

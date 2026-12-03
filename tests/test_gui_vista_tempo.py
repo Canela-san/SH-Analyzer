@@ -75,7 +75,9 @@ def test_plotar_abre_a_aba_e_as_faixas_pela_unidade(janela, qtbot, tmp_path):
     for faixa in w.faixas.values():
         assert faixa.getViewBox().viewRange()[0][0] == pytest.approx(0.0, abs=1e-12)
     assert w.janela_de_tempo()[1] >= 0.19                                # ajustada à captura inteira (0,2 s)
-    assert "amostras" in w.info.text()
+    # A escala por divisão (como a de um osciloscópio): o tempo e o Y de cada faixa, na unidade dela.
+    qtbot.waitUntil(lambda: w.escala_por_divisao.count("/div") == 3, timeout=2_000)
+    assert "s/div" in w.escala_por_divisao.split(" · ")[0] and "V/div" in w.escala_por_divisao and "A/div" in w.escala_por_divisao
 
 
 def test_os_tracos_seguem_a_receita(janela, qtbot, tmp_path):

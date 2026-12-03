@@ -44,7 +44,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6.QtCore import QEvent, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QKeySequence
-from PySide6.QtWidgets import QGraphicsItem, QLabel, QSizePolicy, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QGraphicsItem, QSizePolicy, QToolButton, QVBoxLayout, QWidget
 from shiboken6 import isValid
 from supraharmonicos.api import ErroSHAN
 
@@ -61,7 +61,7 @@ from ...dados.piramide import Piramide
 from ...graficos.clique import mais_perto
 from ...graficos.cursores import CursoresDaVista
 from ...graficos.escalas import Afim, EscalasDaCaixa
-from ...graficos.faixa import LARGURA_DO_EIXO_Y, CaixaDaFaixa, EixoDoTema, GradeDoTema
+from ...graficos.faixa import LARGURA_DO_EIXO_Y, CaixaDaFaixa, EixoDoTema, GradeDoTema, divisao_do_eixo
 from ...graficos.ferramentas import FerramentasDosGraficos, Leitura, leitura_do_traco
 from ...graficos.minimapa import Minimapa
 from ...graficos.mira import Mira
@@ -82,7 +82,7 @@ from .barra_de_anotacao import BarraDeAnotacao
 PARADA_DO_HISTORICO_MS = 400
 ESPERA_DA_MEDIDA_MS = 250
 INTERVALO_DO_MINIMAPA_MS = 30      # o minimapa acompanha o zoom a ~30 q/s: ele é outro widget, pintado à parte
-LARGURA_DA_INFO = 420
+ESPERA_DAS_DIVISOES_MS = 80     # a escala por divisão sai 80 ms depois do último passo do zoom
 MAXIMO_DO_HISTORICO = 100
 ESPERA_DA_PREVIA_MS = 60           # a prévia sai 60 ms depois da última mudança do zoom ou do pan
 FOLGA_DA_PREVIA = 0.25             # a prévia cobre um quarto de janela a mais de cada lado: o pan curto não espera
@@ -98,6 +98,7 @@ class VistaDeTempo(QWidget):
     tempoMudou = Signal(float, float)             # a janela de tempo (s), a cada passo do zoom e do pan (a grade)
     abrirCapturaPedida = Signal()                 # o botão do estado vazio
     miraMudou = Signal(float)                     # o instante sob o mouse (s; NaN: o mouse saiu): a mira ligada
+    divisoesMudaram = Signal(str)                 # a escala por divisão ("50 ms/div · 100 V/div"): a das Medidas
 
     def __init__(self, vista: Vista, projeto: Projeto, selecao: Selecao, parent: QWidget | None = None,
                  materializacoes: ServicoDeMaterializacao | None = None):
@@ -181,6 +182,11 @@ class VistaDeTempo(QWidget):
         self._espera_da_medida.setSingleShot(True)
         self._espera_da_medida.setInterval(ESPERA_DA_MEDIDA_MS)
         self._espera_da_medida.timeout.connect(self.emitir_regiao)
+        self.escala_por_divisao = ""
+        self._espera_das_divisoes = QTimer(self)
+        self._espera_das_divisoes.setSingleShot(True)
+        self._espera_das_divisoes.setInterval(ESPERA_DAS_DIVISOES_MS)
+        self._espera_das_divisoes.timeout.connect(self._atualizar_divisoes)
         self._espera_da_previa = QTimer(self)
         self._espera_da_previa.setSingleShot(True)
         self._espera_da_previa.setInterval(ESPERA_DA_PREVIA_MS)
@@ -341,12 +347,6 @@ class VistaDeTempo(QWidget):
                                                   andar=self._andar_escolhido, ler=self._valores_em,
                                                   criar=("valores",))
         self.acao_valores = self.ferramentas.acao_valores
-        self.info = QLabel()
-        self.info.setObjectName("info_da_vista")
-        # Tamanho fixo: o texto muda a cada quadro do zoom, e um rótulo que muda de largura refaz o layout da janela
-        # inteira (medido: os títulos dos painéis eram medidos 20 vezes por quadro, e os chips repintados).
-        self.info.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        self.info.setFixedSize(QSize(LARGURA_DA_INFO, self.info.sizeHint().height()))
         sobrepor = QToolButton()
         sobrepor.setObjectName("botao_sobrepor")
         sobrepor.setDefaultAction(self.acao_sobrepor)
@@ -355,7 +355,6 @@ class VistaDeTempo(QWidget):
         sobrepor.setAutoRaise(True)
         sobrepor.setProperty("variante", "fantasma")
         self._barra.adicionar_escolha(sobrepor)
-        self._barra.adicionar_no_meio(self.info)
         for acao, nome, menu in ((self.acao_voltar, "voltar", None), (self.acao_ajustar, "ajustar", None),
                                  (self.acao_caixa, "caixa", None),
                                  (self.ferramentas.acao_grade, "grade", self.ferramentas.menu_da_grade),
@@ -512,7 +511,7 @@ class VistaDeTempo(QWidget):
                 principal.getViewBox().setXRange(*janela_de_tempo, padding=0)
             elif ajustar or principal_antes is None:
                 self.ajustar()
-        self._atualizar_info()
+        self._espera_das_divisoes.start()
         self._selecao_mudou(self.selecao.tracos)
         self._por_cursores()
         self.ferramentas.atualizar()                 # a grade e os valores nas faixas novas
@@ -573,6 +572,8 @@ class VistaDeTempo(QWidget):
         faixa.grade = grade
         faixa.ligada_a = None
         caixa.clicada.connect(self._clicou)
+        caixa.sigYRangeChanged.connect(self._pedir_divisoes)       # a escala por divisão do Y
+        caixa.sigResized.connect(self._pedir_divisoes)
         caixa.centroPedido.connect(self._centro_pedido)
         caixa.arrastoComAlt.connect(lambda x0, y0, x, fase, c=caixa: self._arrastar_no_tempo(c, x0, y0, x, fase))
         caixa.caixaUsada.connect(lambda: self.acao_caixa.setChecked(False))
@@ -705,7 +706,7 @@ class VistaDeTempo(QWidget):
                 self._espera_da_previa.start()
             if traco is self._referencia_do_tempo():
                 self._converter_o_tempo()
-                self._atualizar_info()
+                self._espera_das_divisoes.start()
             if self._modelo_do_minimapa is not None and self.itens.get(traco) is self._modelo_do_minimapa:
                 self._acompanhar_no_minimapa()
         if self._estados_da_escala.get(traco) != self._travado_e_comum(traco):
@@ -726,7 +727,7 @@ class VistaDeTempo(QWidget):
                                   com_tempo=True)
         self._rotular_faixas()
         self._converter_o_tempo()
-        self._atualizar_info()
+        self._espera_das_divisoes.start()
 
     def _desenhar(self, traco: Traco) -> None:
         fonte = self._fonte_do(traco)
@@ -1211,7 +1212,7 @@ class VistaDeTempo(QWidget):
         janela = self.janela_de_tempo()
         if janela is not None:
             self.tempoMudou.emit(*janela)
-        self._atualizar_info()
+        self._espera_das_divisoes.start()
         if self.minimapa.isVisible() and not self._minimapa_atrasado.isActive():
             self._minimapa_atrasado.start()
         self._parada.start()
@@ -1244,21 +1245,36 @@ class VistaDeTempo(QWidget):
         self._parada.stop()                     # a volta não entra no histórico
         return True
 
-    def _atualizar_info(self) -> None:
-        """A janela visível no tempo que o eixo do tempo mostra (o do último selecionado; sem seleção, o da vista), e
-        as amostras dela no traço selecionado (sem seleção, no primeiro)."""
-        janela = self.janela_de_tempo()
-        referencia = self._referencia_do_tempo()
-        item = self.itens.get(referencia) if referencia is not None else next(iter(self.itens.values()), None)
-        if janela is None or item is None:
-            self.info.setText("")
+    def texto_das_divisoes(self) -> str:
+        """A escala por divisão, como a de um osciloscópio: o tempo de uma divisão da grade (o eixo de baixo, no
+        tempo do traço de referência) e a de cada faixa no Y, na unidade dela (cada uma uma vez): "50 ms/div ·
+        100 V/div · 2 A/div". Vazio sem traços."""
+        if not self.itens or not self.faixas:
+            return ""
+        faixas = [f for f in self.faixas.values() if isValid(f)]
+        partes = []
+        dt = divisao_do_eixo(faixas[-1].getAxis("bottom")) if faixas else None
+        if dt:
+            partes.append(f"{formatar_si(dt, 's', 3)}/div")
+        for faixa in faixas:
+            eixo = faixa.getAxis("left")
+            dy = divisao_do_eixo(eixo)
+            texto = f"{formatar_si(dy, eixo.labelUnits or '', 3)}/div" if dy else ""
+            if texto and texto not in partes:
+                partes.append(texto)
+        return " · ".join(partes).replace("-", "−")
+
+    def _pedir_divisoes(self, *_) -> None:
+        if isValid(self):
+            self._espera_das_divisoes.start()
+
+    def _atualizar_divisoes(self) -> None:
+        if not isValid(self):
             return
-        x0, x1 = self.regiao_do_traco(referencia, *janela) if referencia is not None else janela
-        amostras = (x1 - x0) * item._taxa
-        # Cada ponta com a unidade dela (o prefixo pode ser outro: "−195,39 ms – 5,4383 s").
-        texto = (f"{formatar_si(x0, 's', 5)} – {formatar_si(x1, 's', 5)} · {formatar_si(x1 - x0, 's', 3)} · "
-                 + self.tr("{} amostras").format(formatar_si(amostras, "", 3)))
-        self.info.setText(texto.replace("-", "−").replace(" − ", " – "))
+        texto = self.texto_das_divisoes()
+        if texto != self.escala_por_divisao:
+            self.escala_por_divisao = texto
+            self.divisoesMudaram.emit(texto)
 
     # ------------------------------------------------------------------ selecionar
 
@@ -1350,6 +1366,6 @@ class VistaDeTempo(QWidget):
         self._rotular_faixas()
         self._converter_o_tempo()
         # Os números escritos (o separador decimal pode ter mudado): a informação e o resumo dos chips.
-        self._atualizar_info()
+        self._espera_das_divisoes.start()
         for traco, chip in self.chips.items():
             chip.definir(resumo=self._resumo(traco))

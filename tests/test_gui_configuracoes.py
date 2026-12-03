@@ -257,18 +257,19 @@ def test_trocar_o_separador_reescreve_os_numeros_da_tela(janela, qtbot, tmp_path
     eixo = tempo.faixas[traco.receita.faixa].getAxis("left")
     assert eixo.tickStrings([0.5, 1.0], 1.0, 0.5) == ["0,5", "1,0"]
     tempo.mostrar_tempo(0.0125, 0.1875)                                  # uma janela com casas decimais
-    qtbot.waitUntil(lambda: "12,5 ms" in tempo.info.text(), timeout=5_000)
-    info = tempo.info.text()
-    assert "," in info                                                  # 12,5 ms – 187,5 ms · …
+    qtbot.waitUntil(lambda: "12,5 ms" in tabela.resumo.text(), timeout=5_000)
+    info = tabela.resumo.text()
+    assert "," in info                                                  # Janela visível: 12,5 ms → 187,5 ms · …
+    rms = tabela.tabela.item(0, 3).text()                               # a medida da janela nova
     modelo = janela.painel_projeto.modelo
     detalhe = modelo.data(modelo.indice_da_fonte(fonte), PAPEL_DETALHE)
     assert "0,2 s" in detalhe
 
     preferencias.mudar_separador(".")
-    assert tabela.tabela.item(0, 3).text() == "1.061 V"                 # a tabela, sem medir de novo
+    assert tabela.tabela.item(0, 3).text() == rms.replace(",", ".")     # a tabela, sem medir de novo
     assert eixo.tickStrings([0.5, 1.0], 1.0, 0.5) == ["0.5", "1.0"]
     assert "0.2 s" in modelo.data(modelo.indice_da_fonte(fonte), PAPEL_DETALHE)
-    assert tempo.info.text() == info.replace(",", ".")
+    assert tabela.resumo.text() == info.replace(",", ".")
     assert preferencias.separador_salvo() == "."
 
 

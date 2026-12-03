@@ -322,6 +322,8 @@ QWidget#segmentado {{ background: {t.superficie}; border: 1px solid {t.borda}; b
 QWidget#segmentado QToolButton {{ background: transparent; border: none; border-radius: 6px; color: {t.texto2};
                                   padding: 4px 12px; }}
 QWidget#segmentado[compacto="true"] QToolButton {{ padding: 4px 4px; }}
+QWidget#barra_da_vista QWidget#segmentado {{ border-radius: 7px; }}
+QWidget#barra_da_vista QWidget#segmentado QToolButton {{ padding: 2px 9px; border-radius: 5px; }}
 QWidget#segmentado QToolButton:checked {{ background: {_rgba(t.acento, 0.13)}; color: {t.acento}; font-weight: 600; }}
 QWidget#segmentado QToolButton:hover:!checked {{ color: {t.texto}; }}
 QFrame#cartao {{ background: {t.afundada}; border: 1px solid {t.borda}; border-radius: 8px; }}
@@ -334,6 +336,15 @@ QLabel#rotulo_projeto {{ color: {t.texto2}; }}
 QLabel#tarefa_na_fila {{ color: {t.mudo}; }}
 QToolButton#botao_projeto {{ padding: 3px 6px; }}
 QToolButton::menu-indicator {{ image: none; width: 0; }}
+QToolButton[popupMode="1"] {{ padding-right: 15px; }}
+QToolButton::menu-button {{ border: none; background: transparent; width: 13px; border-radius: 4px; }}
+QToolButton::menu-button:hover {{ background: {t.superficie}; }}
+QToolButton::menu-arrow {{ image: url("{_url(arquivo_svg("baixo", t.texto2))}"); width: 10px; height: 10px; }}
+QToolButton::menu-arrow:disabled {{ image: url("{_url(arquivo_svg("baixo", t.mudo))}"); }}
+QToolButton#botao_exibir {{ padding-right: 16px; }}
+QToolButton#botao_exibir::menu-indicator {{ image: url("{_url(arquivo_svg("baixo", t.texto2))}"); width: 9px;
+                                           height: 9px; subcontrol-origin: padding;
+                                           subcontrol-position: right center; right: 3px; }}
 QPushButton#campo_paleta {{ background: {t.superficie}; color: {t.mudo}; border: 1px solid {t.borda};
                             border-radius: 7px; padding: 0 10px; text-align: left; }}
 QPushButton#campo_paleta:hover {{ border-color: {t.borda_forte}; }}
@@ -434,7 +445,7 @@ QFrame#cartao_pendente {{ background: {_rgba(t.aviso, 0.07)}; border: 1px solid 
                          border-radius: 10px; }}
 QLabel#titulo_do_painel_da_placa {{ color: {t.texto}; }}
 QLabel#conferida_em, QLabel#pasta_das_capturas, QLabel#resumo_da_linha {{ color: {t.mudo}; }}
-QLabel#resumo_do_item {{ color: {t.texto2}; }}
+QLabel#resumo_do_item, QLabel#divisoes_medidas {{ color: {t.texto2}; }}
 QLabel#problema_erro {{ color: {t.erro}; }}
 QLabel#problema_aviso {{ color: {t.aviso}; }}
 QLabel#problema_info {{ color: {t.texto2}; }}

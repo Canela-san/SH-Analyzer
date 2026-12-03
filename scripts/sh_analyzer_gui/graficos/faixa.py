@@ -248,6 +248,25 @@ def marcas_principais(eixo: pg.AxisItem, inicio: float, fim: float, pixels: floa
     return primeiro + espacamento * np.arange(max(0, min(n, 1000)))
 
 
+def divisao_do_eixo(eixo: pg.AxisItem) -> float | None:
+    """O espaçamento das marcas principais de ``eixo`` (a divisão da grade), na unidade que ele escreve (com a
+    conversão de um traço de escala própria, a dele): o "por divisão" de um osciloscópio. ``None`` na escala log, sem
+    a caixa ligada ou sem uma faixa válida."""
+    if getattr(eixo, "logMode", False):
+        return None
+    vista = eixo.linkedView()
+    if vista is None or eixo.range is None:
+        return None
+    inicio, fim = sorted(float(v) for v in eixo.range)
+    if not (math.isfinite(inicio) and math.isfinite(fim)) or fim <= inicio:
+        return None
+    pixels = vista.width() if eixo.orientation in ("bottom", "top") else vista.height()
+    if pixels <= 1:
+        return None
+    niveis = eixo.tickSpacing(inicio, fim, pixels)
+    return float(niveis[0][0]) if niveis else None
+
+
 class GradeDoTema(pg.GraphicsObject):
     """As linhas nas marcas principais dos dois eixos da faixa, atrás dos traços. As linhas são calculadas uma vez
     por mudança da vista, não a cada pintura."""

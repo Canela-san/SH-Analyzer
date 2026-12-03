@@ -95,15 +95,18 @@ gains, the integrity); for a trace, the name, the color, the unit, the gain, the
 
 Every view has the same bar at the top: **on the left, its choices** (the method, the scale, the stretch, the trace),
 which move down to a second line when the window is narrow; **on the right, the tools**, always in the same order and
-on the same line (without room, they keep only the icon):
+on the same line, icon only (the name shows in the tooltip). If you prefer the name beside the icon, turn on **Names
+beside the icons** with a right-click on the bar, in the layout menu (next to the tabs) or in Settings → Appearance;
+without room, the names go and the icon stays. The small arrow of a button with a menu (the grid) sits beside the
+icon:
 
 | Tool | Key | What it does |
 |------|-----|--------------|
-| Show ▾ | — | The less used options (in the spectrum: the log frequency, the harmonics, the difference and the CENELEC bands). The button says how many are on ("Show · 2"). |
+| Show (the eye ▾) | — | The less used options (in the spectrum: the log frequency, the harmonics, the difference and the CENELEC bands). The button says how many are on (the number beside the eye). |
 | Zoom back | Backspace | The previous zoom. |
 | Fit | F | The whole data on screen. |
 | Box zoom | Z | The next drag draws the box; Esc disarms. |
-| Grid | G | The reading grid: off (on opening), major and major + minor (dashed; on the log frequency, 2 to 9 in each decade). The button's small arrow chooses the state. It goes into the project, and the figure made from the view inherits it. |
+| Grid | G | The reading grid: off (on opening); the first G turns on the horizontal lines (the major and the minor ones, dashed); the second, the vertical ones too (on the log frequency, the minor ones are 2 to 9 in each decade); the third turns it off. The small arrow beside it chooses the state. It goes into the project, and the figure made from the view inherits it. |
 | Values | V | The number under the mouse on each curve (in the time view, the minimum and the maximum of the column; up close, the sample), on the image and on the bars. |
 | Cursors | C | Cursors A and B. |
 | Annotate | A | The annotation bar. |
@@ -215,7 +218,9 @@ or the HTML, with the images inside, the formulas drawn and the references as te
 ## The measurements {#medidas}
 
 The **Measurements** tab shows the numbers of the view in front: in the time view, those of the cursors; in the
-frequency ones, those of their cursors. Ctrl+C copies the table to a spreadsheet with the decimal separator from the
+frequency ones, those of their cursors. With the time view in front, the top line has the visible window (or the
+cursors) and, on the right, the **scale per division**, like an oscilloscope's: what one grid division (the space
+between the main lines) is worth in time and in the Y of each band ("1 s/div · 100 V/div · 2 A/div"). Ctrl+C copies the table to a spreadsheet with the decimal separator from the
 settings.
 
 ## Transformations and the expression {#transformacoes}
@@ -243,8 +248,11 @@ The peaks (above the floor) can be marked. **The image warning**: the only anti-
 2nd-order low-pass (~15 kHz); above ~0.24 of the rate (96 kHz at 400 kS/s), an input at fs − f reaches the spectrum
 less than 20 dB below a real one at f, and a peak there may be an image. The **aliasing assistant** separates them.
 
-The **harmonics** of f₁ (the dashed lines) are off on opening: turn them on in **Show ▾**, together with the log
-frequency, the Difference and the CENELEC bands (the same options are in the Inspector).
+The **harmonics** of f₁ are off on opening: turn them on in **Show** (the eye), together with the log frequency, the
+Difference and the CENELEC bands (the same options are in the Inspector). Turned on there, the view goes to the 50th
+harmonic (Back undoes it): the dashed lines in the accent color, with each one's order at the top, and a dot at each
+harmonic's level. They need the synchronized FFT (f₁); without the fundamental in the stretch (in Welch, for
+example), a notice says why nothing shows.
 
 **Comparing captures:** put the same channel of two captures in the time view (before and after turning a load on,
 two days) and turn on the **Difference** (in Show): the other traces become their level minus that of the first, in dB,

@@ -45,8 +45,8 @@ from collections.abc import Callable
 import numpy as np
 import pyqtgraph as pg
 import supraharmonicos.api as api
-from PySide6.QtCore import QLineF, QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import QAction, QColor, QKeySequence, QPen
+from PySide6.QtCore import QLineF, QPointF, QRectF, Qt, QTimer, Signal
+from PySide6.QtGui import QAction, QColor, QFontMetricsF, QKeySequence, QPen
 from PySide6.QtWidgets import QGraphicsItem, QLabel, QVBoxLayout, QWidget
 from shiboken6 import isValid
 
@@ -55,6 +55,7 @@ from ...componentes.basicos import CampoComUnidade, Segmentado
 from ...componentes.chip import ChipDeTraco
 from ...componentes.fluxo import LayoutDeFluxo
 from ...componentes.numeros import decimal, formatar_si, separador_decimal
+from ...componentes.toast import Toast
 from ...dados import espectros as esp
 from ...dados.bancada import limite_das_imagens_hz
 from ...dados.cadeia import CorrecaoSonda
@@ -70,7 +71,7 @@ from ...modelo.comandos import MudarOpcoesDaVista
 from ...modelo.objetos import Projeto, Traco, Vista
 from ...modelo.selecao import Selecao
 from ...tema.aplicar import aparencia
-from ...tema.fontes import fonte_da_interface
+from ...tema.fontes import fonte_da_interface, fonte_mono
 from ...tema.icones import IconeDoTema
 from ...tema.tokens import TAMANHOS, Tema, cor_do_traco
 from .acoes_da_escala import acoes_da_escala, atualizar_acoes_da_escala, estado_do_chip
@@ -89,13 +90,17 @@ novo. As outras (o método, o trecho, a janela, a resolução, os ciclos) deixam
 
 class LinhasVerticais(pg.GraphicsObject):
     """Várias linhas verticais (os harmônicos de f₁) num item só, de cima a baixo da vista: uma ``InfiniteLine`` por
-    harmônico recalculava a sua caixa a cada quadro (49 delas pesavam mais que o próprio espectro)."""
+    harmônico recalculava a sua caixa a cada quadro (49 delas pesavam mais que o próprio espectro). Com ``rotulos``,
+    a ordem de cada uma no alto da vista, só onde há espaço para o número (de longe, uma a cada tantas)."""
 
-    def __init__(self, posicoes, caneta: QPen):
+    def __init__(self, posicoes, caneta: QPen, rotulos: list[str] | None = None, cor_do_texto: str | None = None):
         super().__init__()
         self._posicoes = np.asarray(posicoes, dtype=float)
         self._caneta = QPen(caneta)
         self._caneta.setCosmetic(True)
+        self._rotulos = list(rotulos) if rotulos is not None else None
+        self._cor_do_texto = QColor(cor_do_texto) if cor_do_texto else QColor(caneta.color())
+        self._fonte = fonte_mono(TAMANHOS["legenda"])
 
     def viewRangeChanged(self) -> None:
         self.prepareGeometryChange()
@@ -109,9 +114,29 @@ class LinhasVerticais(pg.GraphicsObject):
         r = retangulo_da_vista(self)
         if r is None or not len(self._posicoes):
             return
-        dentro = self._posicoes[(self._posicoes >= r.left()) & (self._posicoes <= r.right())]
+        dentro = (self._posicoes >= r.left()) & (self._posicoes <= r.right())
+        xs = self._posicoes[dentro]
         p.setPen(self._caneta)
-        p.drawLines([QLineF(float(x), r.top(), float(x), r.bottom()) for x in dentro])
+        p.drawLines([QLineF(float(x), r.top(), float(x), r.bottom()) for x in xs])
+        if not self._rotulos or not len(xs):
+            return
+        # Os números em pixels (a vista pode estar esticada): um a cada espaço que caiba o maior deles.
+        transformacao = p.transform()
+        topo = transformacao.mapRect(r).top()
+        metricas = QFontMetricsF(self._fonte)
+        passo = metricas.horizontalAdvance("00") + 6
+        rotulos = [self._rotulos[i] for i in np.flatnonzero(dentro)]
+        p.save()
+        p.resetTransform()
+        p.setFont(self._fonte)
+        p.setPen(self._cor_do_texto)
+        ultimo = -math.inf
+        for x, texto in zip(xs, rotulos):
+            px = transformacao.map(QPointF(float(x), 0.0)).x()
+            if px - ultimo >= passo:
+                p.drawText(QPointF(px + 2, topo + metricas.ascent() + 2), texto)
+                ultimo = px
+        p.restore()
 
 
 class ResultadoDoTraco:
@@ -214,7 +239,7 @@ class VistaDeEspectro(QWidget):
         self.log.triggered.connect(lambda marcado: self._mudar(frequencia_log=bool(marcado)))
         self.harmonicos = barra.opcao_exibir(self.tr("Harmônicos"), "harmonicos",
                                              self.tr("Marca os harmônicos de f₁ (com a FFT sincronizada)"))
-        self.harmonicos.triggered.connect(lambda marcado: self._mudar(harmonicos=bool(marcado)))
+        self.harmonicos.triggered.connect(self._ligar_os_harmonicos)
         self.diferenca = barra.opcao_exibir(
             self.tr("Diferença"), "diferenca",
             self.tr("Os outros traços menos o primeiro, em dB, bin a bin: ponha na vista de tempo o mesmo canal de "
@@ -357,6 +382,27 @@ class VistaDeEspectro(QWidget):
             return False
         self.projeto.pilha.push(MudarOpcoesDaVista(self.vista, nova, juntar="resolucao_hz" in mudancas))
         return True
+
+    def _ligar_os_harmonicos(self, marcado: bool) -> None:
+        if self._mudar(harmonicos=bool(marcado)) and marcado:
+            self._ir_aos_harmonicos()
+
+    def _ir_aos_harmonicos(self) -> None:
+        """Ligados com a faixa larga (0 a 100 kHz), os harmônicos (até o 50º: 3 kHz numa rede de 60 Hz) ficariam
+        espremidos no canto do eixo: a vista vai até eles (o Voltar desfaz). Sem f₁ (o Welch, um trecho sem a
+        fundamental), um aviso diz por que nada aparece."""
+        espectros = [r.espectro for r in self.resultados if r.espectro is not None]
+        f0 = next((e.f0_hz for e in espectros if e.f0_hz), None)
+        if not f0:
+            Toast.mostrar(self.window(), self.tr("Os harmônicos são os da fundamental (f₁), que a FFT sincronizada "
+                                                 "acha: sem ela neste trecho (no Welch, por exemplo), não há o que "
+                                                 "marcar"), "aviso")
+            return
+        fim = min(50.5 * f0, max(float(e.freqs_hz[-1]) for e in espectros))
+        caixa = self.grafico.getViewBox()
+        (x0, x1), _ = caixa.viewRange()
+        if self._f(x1) > 3 * fim or self._f(x0) > fim:
+            caixa.setXRange(self._x(f0 / 2) if self.opcoes.frequencia_log else 0.0, self._x(fim), padding=0)
 
     def _mostrar_opcoes(self) -> None:
         o = self.opcoes
@@ -975,11 +1021,20 @@ class VistaDeEspectro(QWidget):
             self.grafico.addItem(linha, ignoreBounds=True)
             self._marcas_desenhadas.append(linha)
         if primeiro and o.harmonicos and m.harmonicos_hz:
-            linhas = LinhasVerticais([self._x(f) for f in m.harmonicos_hz],
-                                     pg.mkPen(QColor(t.borda_forte), width=1, style=Qt.PenStyle.DotLine))
-            linhas.setZValue(-10)
-            self.grafico.addItem(linhas, ignoreBounds=True)
-            self._marcas_desenhadas.append(linhas)
+            # Na cor de acento, por cima da curva (atrás dela, na borda do tema, sumiam no ruído), com a ordem no
+            # alto e um ponto no nível de cada harmônico.
+            cor_das_linhas = QColor(t.acento)
+            cor_das_linhas.setAlphaF(0.55)
+            xs = [self._x(f) for f in m.harmonicos_hz]
+            linhas = LinhasVerticais(xs, pg.mkPen(cor_das_linhas, width=1, style=Qt.PenStyle.DashLine),
+                                     rotulos=[str(h) for h in range(2, 2 + len(xs))], cor_do_texto=t.acento)
+            linhas.setZValue(5)
+            pontos = pg.ScatterPlotItem(xs, [nivel(f) for f in m.harmonicos_hz], symbol="o", size=6,
+                                        brush=QColor(t.acento), pen=pg.mkPen(None))
+            pontos.setZValue(19)
+            for item in (linhas, pontos):
+                self.grafico.addItem(item, ignoreBounds=True)
+                self._marcas_desenhadas.append(item)
         # A faixa válida do perfil de sonda (na cor do traço), se a cadeia corrige a sonda.
         etapa = next((s for s in r.traco.receita.cadeia.ligadas if isinstance(s, CorrecaoSonda)), None)
         if etapa is not None:

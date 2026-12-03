@@ -39,6 +39,8 @@ from shiboken6 import isValid
 
 from .. import idioma, preferencias
 from ..ajuda import botao_de_ajuda
+from ..componentes.barra_da_vista import avisos as avisos_da_barra
+from ..componentes.barra_da_vista import mudar_nomes_nas_ferramentas, nomes_nas_ferramentas
 from ..componentes.basicos import Botao, Segmentado
 from ..componentes.numeros import formatar_bytes, formatar_duracao, formatar_si
 from ..componentes.toast import Toast
@@ -227,6 +229,14 @@ class DialogoDeConfiguracoes(QDialog):
         formulario.addRow(self.tr("Densidade"), self._com_dica(
             self.densidade, self.tr("Compacta: os controles com menos espaço em cima e embaixo, para caber mais na "
                                     "tela (num notebook, por exemplo). Vale na hora.")))
+        self.nomes_nas_ferramentas = QCheckBox(self.tr("Nomes ao lado dos ícones"))
+        self.nomes_nas_ferramentas.setObjectName("nomes_nas_ferramentas")
+        self.nomes_nas_ferramentas.setChecked(nomes_nas_ferramentas())
+        self.nomes_nas_ferramentas.toggled.connect(mudar_nomes_nas_ferramentas)
+        avisos_da_barra().nomesMudaram.connect(self._mostrar_os_nomes)
+        formulario.addRow(self.tr("Ferramentas das vistas"), self._com_dica(
+            self.nomes_nas_ferramentas, self.tr("O padrão é só o ícone (o nome aparece na dica). Também no clique "
+                                                "direito na barra de uma vista. Vale na hora.")))
         self.escala = QComboBox()
         self.escala.setObjectName("escala_da_interface")
         for e in preferencias.ESCALAS:
@@ -257,6 +267,12 @@ class DialogoDeConfiguracoes(QDialog):
                                  "sistema usa o português num sistema em português e o inglês nos outros.")))
         self._mostrar_a_escala()
         return pagina
+
+    def _mostrar_os_nomes(self, ligados: bool) -> None:
+        if isValid(self.nomes_nas_ferramentas) and self.nomes_nas_ferramentas.isChecked() != ligados:
+            self.nomes_nas_ferramentas.blockSignals(True)
+            self.nomes_nas_ferramentas.setChecked(ligados)
+            self.nomes_nas_ferramentas.blockSignals(False)
 
     def _mudar_escala(self, escala: int) -> None:
         preferencias.mudar_escala(escala)

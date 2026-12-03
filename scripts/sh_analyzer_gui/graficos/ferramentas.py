@@ -3,7 +3,8 @@
 :class:`FerramentasDosGraficos` liga, nos gráficos de uma vista (um ``PlotItem`` por caixa; a vista de tempo tem
 vários), as funções que só mexem na caixa e por isso valem em qualquer gráfico, com a mesma tecla em todos:
 
-* **Grade (G):** a grade de leitura (``grafico/grade_de_leitura.py``): desligada, principal, principal + secundária.
+* **Grade (G):** a grade de leitura (``grafico/grade_de_leitura.py``): desligada, as linhas horizontais, e as
+  verticais também.
   O G passa pelos três estados; o menu do botão escolhe um. Vai para o projeto com a vista.
 * **Valores (V):** o número sob o mouse, em cada curva da caixa (a mais perto na coluna do mouse), na imagem (o valor
   da célula) e nas barras (a altura da barra). A vista pode dar a sua leitura (``ler``): a de tempo dá o mínimo e o
@@ -34,7 +35,7 @@ from ..componentes.numeros import formatar_si
 from ..tema.aplicar import aparencia
 from ..tema.icones import IconeDoTema
 from ..tema.tokens import Tema
-from .grade_de_leitura import COM_SECUNDARIA, DESLIGADA, MODOS, PRINCIPAL, GradeDeLeitura
+from .grade_de_leitura import COMPLETA, DESLIGADA, HORIZONTAIS, MODOS, GradeDeLeitura
 from .traco_lod import TracoLOD
 
 PASSO, PASSO_GRANDE = 0.1, 0.5
@@ -237,14 +238,14 @@ class FerramentasDosGraficos(QObject):
         criar = set(criar)
 
         self.acao_grade = self._acao(self.tr("Grade"), "G", marcavel=True, icone="grade",
-                                     dica=self.tr("A grade de leitura (G passa por desligada, principal e principal "
-                                                  "+ secundária)"))
+                                     dica=self.tr("A grade de leitura (G): as linhas horizontais, depois também as "
+                                                  "verticais, depois desligada"))
         self.acao_grade.triggered.connect(lambda _=False: self.ciclar_grade())
         self.menu_da_grade = QMenu(dono)
         grupo = QActionGroup(self.menu_da_grade)
         self.acoes_da_grade: dict[int, QAction] = {}
-        for modo, texto in ((DESLIGADA, self.tr("Sem a grade")), (PRINCIPAL, self.tr("Grade principal")),
-                            (COM_SECUNDARIA, self.tr("Principal e secundária"))):
+        for modo, texto in ((DESLIGADA, self.tr("Sem a grade")), (HORIZONTAIS, self.tr("Linhas horizontais")),
+                            (COMPLETA, self.tr("Horizontais e verticais"))):
             a = self.menu_da_grade.addAction(texto)
             a.setCheckable(True)
             a.setChecked(modo == DESLIGADA)

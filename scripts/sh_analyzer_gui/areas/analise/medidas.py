@@ -98,6 +98,12 @@ class TabelaDeMedidas(QStackedWidget):
         self.resumo = QLabel()
         self.resumo.setObjectName("resumo_medidas")
         topo.addWidget(self.resumo, 1)
+        # A escala por divisão da vista de tempo, como a de um osciloscópio ("50 ms/div · 100 V/div").
+        self.divisoes = QLabel()
+        self.divisoes.setObjectName("divisoes_medidas")
+        self.divisoes.setToolTip(self.tr("A escala por divisão: quanto vale cada divisão da grade (o espaço entre as "
+                                         "linhas principais), no tempo e no Y de cada faixa"))
+        topo.addWidget(self.divisoes)
         self.botao_copiar = Botao(self.tr("Copiar"), "fantasma", "copiar")
         self.botao_copiar.setToolTip(self.tr("Copiar a tabela para uma planilha (Ctrl+C)"))
         self.botao_copiar.clicked.connect(self.copiar)
@@ -120,6 +126,12 @@ class TabelaDeMedidas(QStackedWidget):
         self.pedido: PedidoDeMedida | None = None
         self.da_vista: MedidasDaVista | None = None
         aparencia().mudou.connect(self._reescrever)
+
+    def definir_divisoes(self, texto: str) -> None:
+        """A escala por divisão da vista de tempo aberta (vazio: some)."""
+        if texto != self.divisoes.text():
+            self.divisoes.setText(texto)
+        self.divisoes.setVisible(bool(texto))
 
     def _reescrever(self, _tema=None) -> None:
         """As medidas da região escritas de novo (o separador decimal pode ter mudado; as de uma vista de frequência

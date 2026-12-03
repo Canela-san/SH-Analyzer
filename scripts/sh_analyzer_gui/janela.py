@@ -85,6 +85,7 @@ from .areas.sobre import url_das_notas, versao
 from .componentes import disposicoes
 from .componentes.atalhos import GerenteDeAtalhos
 from .componentes.avisos import ListaDeAvisos
+from .componentes.barra_da_vista import acao_dos_nomes
 from .componentes.barra_superior import BarraSuperior
 from .componentes.basicos import Botao
 from .componentes.caderno_de_notas import CadernoDeNotas
@@ -869,6 +870,8 @@ class JanelaPrincipal(QMainWindow):
         self.menu_das_disposicoes.setObjectName("menu_das_disposicoes")
         self.menu_das_disposicoes.aboutToShow.connect(self._montar_menu_das_disposicoes)
         menu.addAction(self.acoes["modo_foco"])
+        menu.addSeparator()
+        menu.addAction(acao_dos_nomes(menu))         # os nomes ao lado dos ícones das ferramentas das vistas
         self.botao_disposicao.setMenu(menu)
         botoes_do_canto.addWidget(self.botao_disposicao)
         self.botao_analises = QToolButton()

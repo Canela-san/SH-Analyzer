@@ -266,11 +266,14 @@ def test_o_traco_destravado_tem_o_seu_tempo(janela, qtbot, juntos):
     assert faixa.rotulo_x == ("tempo", "s", cor_do_traco(a.receita.cor, aparencia().tema)[0])
     assert tempo.regiao_do_traco(a, *x) == pytest.approx(propria) and tempo.regiao_do_traco(v, *x) == tuple(x)
     assert tempo.regioes_proprias(*x).keys() == {a}
-    assert formatar_si(propria[1] - propria[0], "s", 3) in tempo.info.text()     # a informação, no tempo dela
+    # A escala por divisão do tempo, no tempo dela (o que o eixo escreve).
+    dt = eixo_t.tickSpacing(*sorted(propria), caixa.width())[0][0]
+    assert tempo.texto_das_divisoes().startswith(f"{formatar_si(dt, 's', 3)}/div")
     # A tensão selecionada: o eixo volta ao tempo da vista.
     janela.selecao.definir([v])
     assert eixo_t.range == pytest.approx(list(x)) and faixa.rotulo_x == ("tempo", "s", None)
-    assert formatar_si(x[1] - x[0], "s", 3) in tempo.info.text()
+    dt = eixo_t.tickSpacing(*sorted(x), caixa.width())[0][0]
+    assert tempo.texto_das_divisoes().startswith(f"{formatar_si(dt, 's', 3)}/div")
     # O zoom e o pan do tempo da vista (com a tensão, travada) não tiram a corrente do lugar na tela.
     tela = [no_tempo_da_tela(caixa, escalas.escala(a), t) for t in (0.1, 0.2, 0.3)]
     roda(tempo.grafico, caixa, Qt.KeyboardModifier.NoModifier, passos=2)

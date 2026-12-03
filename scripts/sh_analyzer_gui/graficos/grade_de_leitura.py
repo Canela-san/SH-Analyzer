@@ -1,12 +1,13 @@
 """A grade de leitura (docs/gui-plano-v1.1.md, B.4): linhas para ler os valores sem pôr o mouse em cima.
 
 A :class:`~.faixa.GradeDoTema` (as linhas fracas nas marcas principais, sempre ligadas) fica como está; esta é a que o
-usuário liga pelo botão Grade (**G**) de qualquer gráfico, em três estados:
+usuário liga pelo botão Grade (**G**) de qualquer gráfico, em três estados (o G passa por eles):
 
 * **desligada** (o padrão ao abrir);
-* **principal:** uma linha em cada marca com número, na cor ``grade_forte`` do tema (mais forte que a do tema);
-* **principal + secundária:** e as do nível de marcas de baixo, tracejadas. Na frequência log, as secundárias são as
-  de 2 a 9 de cada década, a grade clássica de ler espectro.
+* **horizontais:** as linhas de nível (Y constante), a principal em cada marca com número, na cor ``grade_forte`` do
+  tema (mais forte que a do tema), e as secundárias, do nível de marcas de baixo, tracejadas;
+* **completa:** e as verticais (o tempo, a frequência), principais e secundárias. Na frequência log, as secundárias
+  são as de 2 a 9 de cada década, a grade clássica de ler espectro.
 
 As linhas são calculadas uma vez por mudança da vista (como na ``GradeDoTema``), e o retângulo do item é o da faixa
 de agora (``retangulo_da_vista``: o ``viewRect`` do PyQtGraph pode chegar velho). Num gráfico de imagem (o
@@ -26,8 +27,8 @@ from ..tema.aplicar import aparencia
 from ..tema.tokens import Tema
 from .traco_lod import retangulo_da_vista
 
-DESLIGADA, PRINCIPAL, COM_SECUNDARIA = 0, 1, 2
-MODOS = (DESLIGADA, PRINCIPAL, COM_SECUNDARIA)
+DESLIGADA, HORIZONTAIS, COMPLETA = 0, 1, 2
+MODOS = (DESLIGADA, HORIZONTAIS, COMPLETA)
 DECADAS_COM_SECUNDARIA = 8          # mais décadas que isso à vista: as linhas de 2 a 9 viram um borrão
 LINHAS_NO_MAXIMO = 400               # por eixo e por nível (um eixo de 1 a 10⁹ não trava a pintura)
 
@@ -130,11 +131,13 @@ class GradeDeLeitura(pg.GraphicsObject):
         if chave == self._chave:
             return
         self._chave = chave
-        px, sx = niveis_do_eixo(self._eixo_x, x0, x1, vb.width())
         py, sy = niveis_do_eixo(self._eixo_y, y0, y1, vb.height())
-        self._principais = [QLineF(x, y0, x, y1) for x in px] + [QLineF(x0, y, x1, y) for y in py]
-        self._secundarias = ([QLineF(x, y0, x, y1) for x in sx] + [QLineF(x0, y, x1, y) for y in sy]
-                             if self.modo == COM_SECUNDARIA else [])
+        self._principais = [QLineF(x0, y, x1, y) for y in py]
+        self._secundarias = [QLineF(x0, y, x1, y) for y in sy]
+        if self.modo == COMPLETA:                     # as verticais só no segundo estado (nem calculadas antes)
+            px, sx = niveis_do_eixo(self._eixo_x, x0, x1, vb.width())
+            self._principais += [QLineF(x, y0, x, y1) for x in px]
+            self._secundarias += [QLineF(x, y0, x, y1) for x in sx]
 
     @property
     def linhas(self) -> tuple[list[QLineF], list[QLineF]]:
@@ -163,4 +166,4 @@ class GradeDeLeitura(pg.GraphicsObject):
             p.drawLines(self._secundarias)
 
 
-__all__ = ["COM_SECUNDARIA", "DESLIGADA", "GradeDeLeitura", "MODOS", "PRINCIPAL", "niveis_do_eixo"]
+__all__ = ["COMPLETA", "DESLIGADA", "GradeDeLeitura", "HORIZONTAIS", "MODOS", "niveis_do_eixo"]
