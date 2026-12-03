@@ -666,3 +666,71 @@ Medido nesta avaliação, sem tela (1 440 × 900):
 - **A duplicata da retomada da transferência** nos testes (feito, seção 8).
 - **O `apt-get update` e as ferramentas do `apt`** onde nada as usa na CI (feito, seção 8).
 - **O nome "Notas" para o caderno de bancada**, ao lado do Caderno de notas (seção 4).
+
+---
+
+## 10. A avaliação da v1.0 (02/12/2026): a lista nova
+
+**Como foi feita** (o plano da v1.1, `docs/gui-plano-v1.1.md`, seção E): o código relido; cada vista fotografada sem
+tela a 1 280 e a 1 920 px nos dois temas (B.5); os gestos das três figuras típicas contados (C.1); o que o plano não
+coube na v1.1; e a lista ampla de melhorias da seção G do plano. As prioridades são as de antes (P1: a próxima leva;
+P2: depois; P3: com tempo ou pedido). Os itens marcados [x] foram feitos na v1.1.
+
+### 10.1 P1: a próxima leva (a fase G da v1.1)
+
+1. [x] **O zoom de cada vista lembrado no projeto:** o Y das faixas da vista de tempo e o Y do espectro voltam como
+   estavam (hoje só o x volta; um projeto reaberto se ajusta ao Y dos dados).
+2. [x] **O relatório de um problema num clique:** "Relatar um problema" (a paleta e o menu de Ajuda) junta, num
+   `.zip` na pasta escolhida, o registro do aplicativo, o estado dos gráficos (o diagnóstico da A.3), as versões e as
+   configurações, sem as capturas nem os textos do projeto.
+3. [x] **Os estados vazios com a ação que resolve:** a vista de tempo sem traço tem o botão "Abrir uma captura"; as
+   vistas de análise sem a vista de tempo dizem o que fazer.
+4. [x] **A mira ligada:** o instante sob o mouse numa faixa aparece como uma linha fina nas outras faixas da vista de
+   tempo e nas vistas ligadas a ela no tempo (as bandas, o espectrograma).
+5. [x] **Os testes de desempenho deixavam a janela aberta no fim** (o erro no `teardown`).
+6. [x] **O espectro de uma janela longa numa tarefa com o andamento e o cancelar:** já era assim (acima de 20 M
+   amostras, a conta vai para o painel de tarefas, e cada pedido novo cancela o anterior). Fica conferido.
+
+### 10.2 P2: depois
+
+**As ferramentas novas:**
+
+- **a régua:** arrastar com uma tecla mede Δt e ΔV (ou Δf e ΔdB) sem ligar os cursores;
+- **o espectro do trecho num gesto:** escolher um trecho no tempo e ver o espectro dele;
+- **o espectrograma ligado ao espectro:** o clique num instante do espectrograma mostra o espectro daquele pedaço;
+- **o "comparar capturas" guiado:** duas capturas, o mesmo canal e o mesmo método, e a diferença (hoje é a
+  "Diferença" do Exibir do espectro).
+
+**O que a B.6 não cobriu** (as funções de uma vista nas outras):
+
+- os **Picos** na vista de tempo (o máximo e o mínimo de cada ciclo), no espectrograma e na transferência;
+- a **Anotação** (A) nas vistas de análise;
+- os **cursores de frequência** no espectrograma; os cursores no XY e na transferência;
+- o **minimapa** do espectro (de 0 à Nyquist) e o da qualidade (a captura inteira);
+- a **escala própria** no XY e **selecionar o traço pelo clique** onde há vários.
+
+**O desempenho e o design:**
+
+- o **teto de memória dos caches** (as pirâmides, as materializações, os espectros), com o ocupado no painel de
+  tarefas;
+- a **abertura de uma captura de 1 h** medida de novo depois da v1.0;
+- a **barra do Instrumento** ainda ocupa três linhas a 1 280 px (as fotos da B.5): o "Escala de", o offset e o V/div
+  podem ir para o Exibir;
+- a **linha de informação embaixo de cada vista** com o mesmo formato em todas.
+
+### 10.3 P3: com tempo ou pedido
+
+- as **anotações próprias da figura** (a chave do Δf, o texto com fundo); a seta, a região e a cota já vêm das da
+  vista;
+- a **prévia como imagem** no arrasto de um painel (o C.1 não mostrou espera);
+- os **módulos grandes** divididos quando cada um for mexido (`vista_tempo.py`, `vista_espectro.py`, `janela.py`);
+- o **contraste das curvas e da grade** conferido no alto contraste (as fotos da B.5 foram nos dois temas comuns);
+- os **ícones revistos juntos**, no mesmo traço.
+
+### 10.4 O que as medidas mostraram
+
+- **As fotos (B.5):** nenhuma ferramenta quebra de linha em nenhuma vista, nas duas larguras e nos dois temas; a
+  1 280 px, as ferramentas ficam só com o ícone, e a informação da janela da vista de tempo sai para dar espaço.
+- **Os gestos (C.1):** o tempo + o espectro, de 4 para 1; o antes/depois em 2 × 2, de ~8 para 1; o espectro com a
+  lupa, de 6 para 2, sem digitar limite.
+- **Os índices de qualidade (D.1):** de 9 para 19,5 M amostras/s por pedaço, a 400 kS/s.
