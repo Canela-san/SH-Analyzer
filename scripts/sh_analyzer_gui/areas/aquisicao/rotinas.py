@@ -71,14 +71,14 @@ class FormularioDaRotina(QWidget):
         for o in rotina.opcoes:
             campo = self._criar(o)
             campo.setObjectName(f"opcao{o.flag}")
-            campo.setToolTip(f"{o.flag}: {o.ajuda}")
+            campo.setToolTip(f"{o.flag}: {traduzir(o.ajuda)}")
             self.campos[o.flag] = campo
             if o.tipo != "marca":
-                rotulo = QLabel(o.rotulo)
+                rotulo = QLabel(traduzir(o.rotulo))
                 rotulo.setBuddy(campo)
                 grade.addWidget(rotulo, linha, 0)
             grade.addWidget(campo, linha, 1)
-            ajuda = QLabel(f"{o.flag} · {o.ajuda}")
+            ajuda = QLabel(f"{o.flag} · {traduzir(o.ajuda)}")
             ajuda.setObjectName("ajuda_da_opcao")
             ajuda.setFont(fonte("legenda"))
             ajuda.setWordWrap(True)
@@ -94,7 +94,7 @@ class FormularioDaRotina(QWidget):
 
     def _criar(self, o: rt.Opcao) -> QWidget:
         if o.tipo == "marca":
-            campo = QCheckBox(o.rotulo)
+            campo = QCheckBox(traduzir(o.rotulo))
             campo.toggled.connect(self.mudou)
         elif o.tipo == "escolha":
             campo = QComboBox()

@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ... import idioma
 from ...componentes.basicos import CampoComUnidade
 from ...componentes.numeros import formatar_duracao, formatar_si
 from ...componentes.seletor_de_unidade import SeletorDeUnidade
@@ -132,7 +133,7 @@ class InspetorDoTraco(QScrollArea):
             b.setObjectName("cor_da_paleta")
             b.setCheckable(True)
             b.setFixedSize(QSize(LADO_DA_COR, LADO_DA_COR))
-            b.setToolTip(NOMES_DOS_TRACOS[i])
+            b.setToolTip(idioma.t(NOMES_DOS_TRACOS[i]))
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             self.grupo_de_cores.addButton(b, i)
             self.botoes_de_cor.append(b)

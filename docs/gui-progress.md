@@ -8,10 +8,9 @@ O diário e a lista de tarefas do desenvolvimento da GUI. O **plano** (o quê e 
 
 ## Próxima tarefa
 
-> **O plano da v1.1 (02/12/2026; o diário do dia):** `docs/gui-plano-v1.1.md`. As fases A (o bug visual dos
-> gráficos) e B (a barra única das vistas com o "Exibir ▾", a grade de leitura, o Valores, o Ajustar, o Voltar e o
-> Zoom em caixa em todos os gráficos, as setas do teclado) estão feitas; o que a B não cobriu da B.6 foi para a
-> lista nova (E). A seguir, na ordem do plano: C, D.1, E, F, G e H.
+> **O plano da v1.1 (02/12/2026; o diário do dia):** `docs/gui-plano-v1.1.md`. Feitas: A, B, C, D.1, E, a P1 da
+> G e o F.1 (o inglês: o dicionário `recursos/traducoes/en.json`, o seletor nas Configurações, o guia e as novidades
+> em inglês). A seguir: F.2 (o Windows), F.3 (o AppImage), F.4 (o macOS) e, por último, H (a revisão da CI).
 >
 > **A v1.0 (29/11/2026; o diário do dia):** a P3 de `docs/gui-melhorias.md` está feita (a cor de acento e o alto
 > contraste, reabrir o último projeto, o editor de tabelas do caderno, o pgfplots, o LaTeX de verdade no texto, a
@@ -2769,6 +2768,22 @@ lsusb > "$DIA/usb_para_gui.txt"; ip -brief addr >> "$DIA/usb_para_gui.txt"; gete
 ---
 
 ## 7. Diário
+
+### 02/12/2026 (F.1: o inglês)
+
+- **O idioma** (`idioma.py`): um `QTranslator` que lê o dicionário `português → inglês` sem o contexto, o `t` fora do
+  `tr` e o `N_` das constantes. O seletor em Configurações → Aparência vale ao reabrir; os testes fixam o português.
+- **Os textos:** 2 308 da varredura do código, traduzidos em blocos; ~420 da **coleta** (a suíte da interface em
+  português, com o tradutor anotando o que faltava: `SH_ANALYZER_TEXTOS_FALTANDO`); as constantes que não passavam
+  por tradução nenhuma (os nomes das áreas, as janelas do espectro, os modelos de página, os campos do cabeçalho, as
+  opções das rotinas, o nome da primeira vista) agora passam, na hora de mostrar.
+- **O bug que a coleta achou:** o tradutor devolvia `""` para o que faltava, e o Qt trata o vazio como uma tradução:
+  o texto sumia. Agora devolve o nulo (`None`), e o original aparece.
+- **O pseudo-idioma** andou pela janela (o exemplo, as onze análises, as Configurações): sobraram nomes próprios,
+  unidades, comandos e caminhos.
+- **O guia** em inglês (`docs/gui-guide.en.md`) e as novidades (`novidades.en.md`); o separador decimal sem escolha
+  segue o idioma. Os testes: `tests/test_gui_idioma.py` (9).
+- **Fica em português:** as mensagens do motor e do `sh_placa` montadas na hora e os valores do cabeçalho.
 
 Uma entrada por sessão, a mais nova no fim: o que foi feito, onde parou e o que vem depois.
 

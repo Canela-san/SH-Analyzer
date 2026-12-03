@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ... import idioma
 from ...componentes.basicos import Botao, Segmentado
 from ...componentes.numeros import separador_decimal
 from ...dados import figura as fig
@@ -98,7 +99,7 @@ class PropriedadesDaFigura(QTabWidget):
         self.modelo = QComboBox()
         self.modelo.setObjectName("modelo_da_figura")
         for m in fig.MODELOS:
-            self.modelo.addItem(m.nome, m.id)
+            self.modelo.addItem(idioma.t(m.nome), m.id)
         self.modelo.activated.connect(self._modelo)
         self.largura = QLabel()
         self.largura.setObjectName("largura_da_figura")

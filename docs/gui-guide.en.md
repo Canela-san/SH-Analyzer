@@ -1,0 +1,552 @@
+# SH-Analyzer guide (the graphical interface)
+
+This is the guide to the interface: what each panel and each view does, and how to read the numbers. The "?" of each
+panel and each view opens its section here, inside the application, and F1 opens the one of the view in front. The
+command-line tools (`ler_adc`, `adc_tool`, `medir_captura`, `compactar_amostras`) are in `docs/user-guide.md`: the
+interface uses the same computations, and the numbers come out the same.
+
+Each section starts with `## Title {#identifier}`; the identifier is what the "?" buttons ask for.
+
+## Getting started {#primeiros-passos}
+
+The first time, the **Getting started** card goes from nothing to the first measurement, on an example capture:
+
+1. **Open the example capture.** It is generated on the spot, in the cache folder (`exemplos/`), by the simulated
+   board: 2.6 s of the project bench at 400 kS/s, with the current of a nonlinear load on channel 0 and the outlet
+   voltage on channel 1, with the supraharmonics of a photovoltaic inverter (16 kHz), LED drivers (~40 kHz) and a
+   power-line communication (72 kHz).
+2. **Plot the voltage.** Channel 1 goes to a time view.
+3. **Measure with the cursors.** C turns on cursors A and B; the **Measurements** table (at the bottom) shows the
+   instants, the Δt, and the RMS, the mean and the extremes of each trace between them.
+4. **Open the spectrum** (Ctrl+E) of the view, and look for the supraharmonics.
+5. **Try the acquisition** with the simulated board, in the **Acquisition** area.
+
+Each step checks itself off when done, also with a capture of yours instead of the example. The card comes back from
+the palette (Ctrl+K, "Getting started") or from the button here.
+
+## The window {#janela}
+
+The top bar has the three areas (**Analysis**, **Figures** and **Acquisition**), the search (the command palette,
+Ctrl+K: every action of the application is there, with its shortcut), the board chip, undo and redo, the theme and the
+settings. In Analysis, the **Project** panel is on the left (Ctrl+B), the **Inspector** on the right (Ctrl+I) and the
+bottom panel (Ctrl+J) has the **Measurements**, the **Tasks** and the **Warnings**. The views are in the center, in
+tabs or in a grid (the layouts button); the **Analyses** menu in the corner of the tabs opens the analyses of the view
+in front.
+
+Long computations run in the background: the **Tasks** tab shows the progress and cancels; the window never freezes.
+Ctrl+/ lists all the keyboard and mouse shortcuts.
+
+**Pinned or floating panels.** The pin in the title of each panel (the Project, the Inspector, the bottom one and the
+Notebook) releases it: it leaves the side of the graph and floats **on top**, with a shadow, and the graph takes the
+whole space. The pin menu chooses between staying open until closed and **collapsing when clicking outside** (the
+panel that shows up only when needed), and the side of the window. The inner edge changes the size, dragging the title
+takes the panel to another side, double-clicking the title pins it again and Esc closes the floating one. Each panel
+remembers how it was left; "Back to the default layout" (in the layouts button and in the palette) undoes everything.
+
+**Focus mode** (F11, in the Show menu) hides the bar, the status bar and the panels, and the graph takes the whole
+screen; F11 or Esc go back. **Window layouts** store under a name the panels, the floating ones and the view grid
+("Save the window layout…", in the layouts button): the "Window layouts" submenu and the palette bring them back.
+
+**Tabs and the second monitor.** The view tabs change order by dragging (one undo step). Dragged out of the bar (or
+through "Open the view in its own window", in the tab menu), the view goes to a separate window, for the other
+monitor; the tab keeps a "Bring back", and closing the window brings the view back. The floating panel has its
+opacity in the pin menu (85 to 100 %) and becomes more transparent while the mouse is on the graph.
+
+**The undo history:** holding the undo button (or right-clicking it, or Ctrl+Alt+Z) shows the steps; clicking one of
+them undoes or redoes several at once. The palette (Ctrl+K) also finds the views, the traces, the annotations and the
+notebook pages, and Enter takes you to them.
+
+## Opening captures and packages {#abrir}
+
+Ctrl+O opens captures (`ler_adc`'s `.bin`, and `adc_tool`'s `.csv` and `.h5`), projects (`.shproj`) and `compactar`
+packages (`.zpaq.tar`); you can also drag the files into the window, and the project menu has the recent captures.
+On opening, the interface checks the CRC of the samples (the v9 header stores that of all of them): the result shows
+up in the Inspector and in the bottom bar. A capture without a header asks for the rate and the channels.
+
+**Packages** are extracted to the package cache in a task (each piece and each file checked by the manifest's
+SHA-256) and their captures go into the project; opening the same package again uses what was already extracted. The
+limit and the "Clear" of this cache are in Settings → Cache. The saved project remembers which package each capture
+came from: if the cache is cleared, they are extracted again, on their own, when the project opens.
+
+**Outside data** (Ctrl+Shift+I, "Import outside data…" in the project menu, or dragging the file): an oscilloscope
+record (`.csv`, `.txt`, `.m`, `.mat`), any CSV, a WAV or a COMTRADE (the `.cfg` with the `.dat`). For a CSV, the
+assistant shows the first lines with the separator and the decimal it found; "Choose the columns" lets you check the
+value columns (click the title) and the time one, or give the rate. Each channel gets its quantity (voltage or
+current) and its scale (the ratio of a probe, the full scale of a WAV). The imported capture stays next to the file
+(`name.importado.h5`) and works like any other: spectrum, bands, quality, figures. The values are stored in 16 bits,
+with the peak at 80 % of full scale (the error stays ~96 dB below the peak).
+
+## The project {#projeto}
+
+The **Project** panel lists the sources (the open captures, with their channels) and the views. Drag a channel onto a
+view, or double-click it, to plot it. The project (`.shproj`) stores the sources, the views, the traces with their
+transformations, the annotations, the figures and the layout; Ctrl+S saves, and an automatic save recovers the work
+after a crash. A capture that moved is searched for by its size and CRC. One that was not found stays **missing** (in
+red), with its traces kept: right-clicking it, "Locate the capture…", points to the file (the CRC of the samples
+checks that it is the same one), and the traces come back.
+
+## The inspector {#inspetor}
+
+The **Inspector** shows what is selected: for a capture, the whole header (the board, the command, the ranges, the
+gains, the integrity); for a trace, the name, the color, the unit, the gain, the offset, the time shift and the
+**processing chain** (the transformations, see below). The fields accept prefixes ("2.5k", "1.2 mV").
+
+## The bar of each view {#barra-da-vista}
+
+Every view has the same bar at the top: **on the left, its choices** (the method, the scale, the stretch, the trace),
+which move down to a second line when the window is narrow; **on the right, the tools**, always in the same order and
+on the same line (without room, they keep only the icon):
+
+| Tool | Key | What it does |
+|------|-----|--------------|
+| Show ▾ | — | The less used options (in the spectrum: the log frequency, the harmonics, the difference and the CENELEC bands). The button says how many are on ("Show · 2"). |
+| Zoom back | Backspace | The previous zoom. |
+| Fit | F | The whole data on screen. |
+| Box zoom | Z | The next drag draws the box; Esc disarms. |
+| Grid | G | The reading grid: off (on opening), major and major + minor (dashed; on the log frequency, 2 to 9 in each decade). The button's small arrow chooses the state. It goes into the project, and the figure made from the view inherits it. |
+| Values | V | The number under the mouse on each curve (in the time view, the minimum and the maximum of the column; up close, the sample), on the image and on the bars. |
+| Cursors | C | Cursors A and B. |
+| Annotate | A | The annotation bar. |
+
+**The arrow keys move the graph** in any view, like dragging with the middle button (for notebooks): 10 % of the
+range (Shift: 50 %). **+ and −** zoom the x in and out at the center (Alt + and Alt −: only the Y). They move the box the
+mouse passed over last. With a cursor or an annotation chosen, the arrows move it; Esc releases it, and they move the
+graph again.
+
+**The linked crosshair:** with the mouse on a band of the time view, a thin line marks the same instant on the other
+bands and on the views that follow its time (the bands, the spectrogram, the quality, the events).
+
+**The project keeps what each view shows:** the x, the Y of each band of the time view, the Y of the spectrum, the
+cursors and the reading grid come back as they were.
+
+**A problem?** "Report a problem…" (in the command palette, Ctrl+K) writes to a `.zip` the application log, the state
+of the open graphs and the versions, to send to whoever maintains the program; the captures, the projects and the
+notebook stay out. If a graph draws wrong, Ctrl+Shift+F5 redraws it.
+
+## The time view {#tempo}
+
+The waveform of each trace, drawn from the capture pyramid (navigation is immediate, even on hour-long captures: the
+drawing shows the minimum and the maximum of each pixel, without losing a peak). The mouse wheel zooms (over an axis,
+only on it; with Shift, it moves in time), dragging pans, Z does the box zoom, F fits everything and Backspace goes
+back to the previous zoom; Alt and dragging a trace shifts it in time. Traces can have their own scales, separate or
+overlaid bands and axes linked between views.
+
+**The cursors** (C) mark A and B: the Measurements show the instants, the Δt, the 1/Δt and, for each trace, the values
+between them. The arrows move the cursors (Shift: ten steps); Esc releases the cursor, and the arrows move the graph
+again. The analyses linked to this view use the whole capture, the visible window or the stretch between the cursors
+(the "Capture / Window / Cursors" selector of each one).
+
+## Annotations: the graph as a notebook {#anotacoes}
+
+The graph takes annotations like a notebook sheet: texts, arrows, lines, rectangles, ellipses, regions, Δt (or Δf)
+dimensions, levels (a horizontal line: a threshold), markers and freehand drawings. They belong to the view: they stay
+in the project, follow the zoom and the pan and go into the figure.
+
+**The annotation bar** opens from the view's pen button (or the **A** key), and closes the same way. Closed, the graph
+behaves as always: no one scribbles by accident. Open, each tool has its key:
+
+| Tool | Key | How to use it |
+| --- | --- | --- |
+| Select | V | clicking selects (Shift: adds to the selection), dragging moves |
+| Text | T | clicking opens the field right there; Enter saves, Shift+Enter breaks the line, Esc gives up |
+| Arrow | S | drag from the target to where the text goes |
+| Line, rectangle, ellipse | L, R, O | drag from one corner to the other (Shift: horizontal, the square, the circle) |
+| Region, dimension | G, D | drag from one x to the other |
+| Level, marker | H, M | one click |
+| Pen, highlighter | P, K | draw freehand; with a graphics tablet, the pressure thins and thickens the line |
+| Eraser | E | erases the drawings it touches (the pen's eraser tip also erases) |
+
+A chosen annotation shows its **handles**: the ends of the arrow (the target too), of the line and of the dimension,
+the edges of the region, the corners and sides of the rectangle, the ellipse and the drawing (which stretch; Shift
+keeps the proportion) and the corner of the text, which changes the font size. Double-clicking changes the text.
+**The style** is on the bar and on the right-click menu: the color (the theme's or any other), its fill and
+transparency, the thickness, the stroke (dashed, dotted...), the opacity, the font (the size, bold, italic and boxed
+text), the arrow head and the marker shape. With annotations chosen, it changes the chosen ones; it always stays for
+the next ones. Ctrl+D duplicates, Ctrl+] and Ctrl+[ change the order, Del removes, the keyboard arrows move one pixel
+(Shift: ten) and the padlock locks the annotation (it does not move or change with the mouse). Each change is one
+undo step.
+
+Right-clicking the graph also puts each type there and, near an annotation, changes its style; and it takes to the
+notebook a reference to the point, to the stretch between the cursors, to the visible window or to the annotation.
+
+**The target that snaps to the data:** with Ctrl, the arrow tip and the marker snap to the nearest sample of the trace
+(in the spectrum, to the peak). The crosshair button, on the annotation bar, keeps snapping always on, and then Ctrl
+releases it.
+
+**The annotation list** (the **Annotations** tab of the bottom panel) shows those of the view in front, by group,
+with the type, the text and where they are. Clicking takes the graph to the annotation; the box shows or hides it
+(a hidden one does not go into the figure); "Put in group…" gathers the chosen ones into a layer, which shows and
+hides together; "Lock all" and "Show all" apply to the whole view.
+
+**The measurement annotation:** right-clicking the graph, "Measure the stretch" (between the cursors, if on), chooses
+the trace and the measurement: the RMS, the RMS without DC, the peak to peak, the peak, the mean, the f₁ or the THD.
+The number comes from the samples of the stretch, with the trace's chain, and is redone when it changes (the filter,
+the probe). **Stamps** store a style with a name (the stamps button, on the annotation bar, and the annotation menu)
+and apply it to the chosen ones in one click. **Copy and paste:** Ctrl+C and Ctrl+V on the graph (or the menu) take
+the chosen annotations to another view or another project, as text (their JSON).
+
+## The notebook {#caderno}
+
+A notepad always at hand: **Ctrl+Shift+N** (or the notebook button, at the top of the window) opens it on the right
+side, in any area, and collapses it. It opens **on top of** the graph, without pushing it; the pin fixes it to the
+side, like the other panels. The pages are Markdown files in the `caderno` folder of the data folder (the same ones
+any editor opens); saving is automatic.
+
+The editor understands Markdown as you write: `#` makes a heading (`##` a subheading), `**bold**`, `*italic*`,
+`~~strikethrough~~`, `` `code` ``, the lists (`-` and `1.`), the tasks (`- [ ]`, and the done one, `- [x]`), the
+quotes (`>`), the code blocks (```` ``` ````), the tables and the links. Lists continue on Enter (an empty item ends
+them) and Tab changes the level. In a **table**, Tab aligns the columns and goes to the next cell (from the last one,
+it opens a new row), Shift+Tab goes back and Enter adds a row below; on an empty last row, it ends the table. The bar
+and the shortcuts add each markup: Ctrl+B, Ctrl+I, Ctrl+K (the link), Ctrl+Shift+X (strikethrough), Ctrl+1, 2 and 3
+(the headings) and Ctrl+Shift+L (the task). "View" shows the formatted page, with the math drawn: `$\Delta f$` inside
+the text and `$$P = V I \cos\varphi$$` on its own, as in the figures (outside code; `\$` is the dollar sign). A pasted
+image (Ctrl+V) is kept in the notebook, and "View image" adds the one of the graph in front.
+
+**References to the graphs** are links to a point or a stretch of a view: right-clicking the graph ("Reference this
+point in the notebook", "...the stretch between the cursors", "...the visible window"), the button on the annotation
+bar or the notebook's "Reference to the view". Clicking the reference (in the editor, Ctrl+click) takes the view
+there, with the same zoom, and highlights the point or the stretch for a moment; a reference from another project
+asks whether it should be opened. The view's Inspector says on how many pages it is cited, with a link to each one.
+
+**Project notes:** with the project saved to a file, its page stays next to the `.shproj` (and goes with it), pinned
+at the top of the notebook list and in the palette. **Export the page** (the notebook's export button) writes the PDF
+or the HTML, with the images inside, the formulas drawn and the references as text.
+
+## The measurements {#medidas}
+
+The **Measurements** tab shows the numbers of the view in front: in the time view, those of the cursors; in the
+frequency ones, those of their cursors. Ctrl+C copies the table to a spreadsheet with the decimal separator from the
+settings.
+
+## Transformations and the expression {#transformacoes}
+
+The **chain** of a trace (in the Inspector) applies, in order, the steps: the gain and the offset, the filters
+(low-pass, high-pass, band-pass and band-stop, zero-phase Butterworth), DC removal, the probe correction (the
+profile), the derivative, the integral (with the cutoff that prevents drift), the moving RMS, the envelope (Hilbert),
+the instantaneous frequency and the **expression**. The preview is computed on the visible stretch; the whole capture
+is transformed in the background and kept in the cache.
+
+**The expression** computes sample by sample with the trace (`a`) and the capture channels (`c0` to `c15`): `a - c1`,
+`a * c1` (the instantaneous power), `sqrt(c0^2 + c1^2)`. The four operations, power (`^`), `pi`, `e` and the functions
+`abs`, `sqrt`, `exp`, `log`, `log10`, `sin`, `cos`, `tan`, `atan`, `sign`, `min`, `max`, `atan2` and `hypot` are
+allowed. The expression is read by a parser of its own (never `eval`), and an error says what and where.
+
+## The spectrum {#espectro}
+
+The spectrum of each trace of the linked view. **The FFT** uses the whole stretch (with the chosen window, or
+synchronized with the fundamental per IEC 61000-4-7: 10/12 cycles, rectangular); **Welch** averages segments (the
+chosen resolution and overlap) and gives the **95 % confidence interval** of each bin (from the degrees of freedom of
+the window and the overlap: with more segments, the interval narrows). The **tone** mode gives the peak amplitude of a
+tone; the **noise** mode, the spectral density (unit²/Hz).
+
+The peaks (above the floor) can be marked. **The image warning**: the only anti-aliasing in the chain is the ADS8688
+2nd-order low-pass (~15 kHz); above ~0.24 of the rate (96 kHz at 400 kS/s), an input at fs − f reaches the spectrum
+less than 20 dB below a real one at f, and a peak there may be an image. The **aliasing assistant** separates them.
+
+The **harmonics** of f₁ (the dashed lines) are off on opening: turn them on in **Show ▾**, together with the log
+frequency, the Difference and the CENELEC bands (the same options are in the Inspector).
+
+**Comparing captures:** put the same channel of two captures in the time view (before and after turning a load on,
+two days) and turn on the **Difference** (in Show): the other traces become their level minus that of the first, in dB,
+bin by bin (on each one's grid); the first one is the zero, and the axis label says relative to whom. **CENELEC** marks
+bands A (3 to 95 kHz), B (95 to 125 kHz), C (125 to 140 kHz) and D (140 to 148.5 kHz) of power-line communication
+(EN 50065-1).
+
+## The IEC bands {#bandas}
+
+The 200 Hz bands from 2 to 150 kHz (IEC 61000-4-7, annex B) over time, on a map linked to time, and the table with the
+P95, the RMS, the maximum and the minimum of each band. "Synchronize" uses the 10/12-cycle windows of the fundamental
+(IEC 61000-4-30) instead of the fixed 200 ms.
+
+**The limit:** choose a curve in the selector next to "Synchronize" and the table gains the limit and the **margin**
+of each band (the limit minus the chosen statistic, in dB; negative, the band exceeded it, and the row turns red), the
+profile shows the statistic per band with the limit dashed and an x on those that exceed it, and the information says
+how many exceeded and the worst margin. **The program does not ship the values of the standards** (IEC 61000-2-2,
+IEC 61000-2-12, CISPR, EN 50065-1 are paid publications): in "Edit the curves…", type the points from your copy, or
+paste from a spreadsheet (frequency and level per line; "9k" means 9000), choose the quantity (voltage in dBµV,
+current in dBµA) and give in the **source** the standard, the edition and the table. Between the points, a straight
+line in log f; two points at the same frequency make a step (the lower one applies); outside the curve, no margin. The
+curves stay in the user's data folder (`limites/`), and the project keeps a copy of the chosen one, to open the same
+on another machine.
+
+## The spectrogram {#espectrograma}
+
+The spectrum over time (the Welch of each column), linked to the time view: the supraharmonics that appear and
+disappear, the frequencies that move with the load.
+
+## The harmonics {#harmonicos}
+
+The harmonics of the fundamental (the synchronized FFT of IEC 61000-4-7): for each order, the amplitude, the
+percentage of the fundamental and the phase, and the THD; the cursors read the order.
+
+## XY and power {#xy}
+
+One trace against another (the V × I loop, the hysteresis of a core): the curve, or the density when the stretch has
+many samples. With the voltage on the horizontal axis and the current on the vertical one, the table gives **the power
+per IEEE 1459**: P, S, the PF, the fundamental active, reactive and apparent (P₁, Q₁, S₁), cos φ₁, φ₁, the
+non-fundamental apparent S_N and the THD of the voltage and of the current, in whole cycles of the fundamental. Both
+traces stay at the same instant (each one's shift applies) and need the same rate.
+
+## The histogram and the statistics {#histograma}
+
+The distribution of the trace values (the columns in linear or logarithmic count, and the cumulative curve) and the
+table: the mean, the RMS, the standard deviation, the skewness, the kurtosis, the 1, 5, 50, 95 and 99 percentiles, the
+minimum, the maximum and the crest factor. Without a chain, the count is that of the ADC codes (exact), with the
+saturated samples and the range usage.
+
+## The events {#eventos}
+
+The list of the trace events, on a graph with one row per type (linked to time) and in a table; **clicking a row
+shows the event in the time view**. The types:
+
+* **dips, swells and interruptions** (the trace is a voltage): the RMS of one cycle, refreshed every half cycle,
+  against the reference (the given one, or the median of the stretch): below 90 %, 5 % and above 110 %, with 2 %
+  hysteresis at the end (IEC 61000-4-30);
+* **supraharmonic peaks**: the 200 ms windows in which the RMS from 2 to 9 kHz or from 9 to 150 kHz exceeds 10 times
+  the median (windows with a voltage step stay out: the step spreads the fundamental over the spectrum);
+* **saturation** (samples at the ADC full scale), **discontinuities** (a jump that does not follow the waveform) and
+  **the `ler_adc` log** (overwritten buffers and late samples).
+
+## Power quality {#qualidade}
+
+The indices in windows of 10 cycles (50 Hz) or 12 (60 Hz), synchronized with the fundamental (IEC 61000-4-30): the
+frequency, the RMS, the THD (up to the 40th), the K factor (up to the 50th), the crest and form factors, and the RMS
+from 2 to 9 kHz and from 9 to 150 kHz. The graph shows one index over time and the 150/180-cycle aggregates (~3 s); the
+table has the minimum, the mean, the P95, the P99 and the maximum of all of them. **Mark the events** does the
+standard's flagging: windows with a dip, a swell or an interruption (the half-cycle RMS outside 90 to 110 % of the
+median) leave the statistics and the aggregates (the hollow circles on the graph). On a current trace, turn the
+flagging off. "Copy the windows" takes all the indices of each window to the spreadsheet.
+
+## Transfer {#transferencia}
+
+The H₁ = Pxy/Pxx transfer function from the view's trace (the input) to another (the output), by Welch: the gain
+(dB) and the phase with **the 95 % confidence interval** (the band: the Bendat and Piersol confidence circle, with the
+noise at the output), and the **coherence** γ² (close to 1: the output comes from the input; close to 0: noise or
+nonlinearity). A fine resolution gives fewer averages and a wider interval. The cursors read |H|, the phase and γ² at
+two frequencies.
+
+## Bench metrics {#metricas}
+
+The `medir_captura` computations on a trace, to characterize the chain with a known signal: the tone (frequency and
+amplitude), the THD, the SINAD, the SNR, the ENOB (corrected for the full scale), the SFDR, the noise (in LSB), the
+noise density, the sampling jitter, the phase jump between segments (a lost sample shows up as ~1) and the saturation;
+the harmonics in dBc (those folded by Nyquist, hollow). Measure the channel without a chain: with one, the numbers
+describe the trace, not the ADC.
+
+## The aliasing assistant {#aliasing}
+
+Separates the real peaks from the images with **two to four captures of the same signal at different rates** (e.g.
+400, 390.625 and 320 kS/s): a real component stays in the same place in all of them; an image moves, and the
+positions tell where it came from. Choose the open sources and the channel; the table gives, for each component, the
+input, where it appears in each capture and the diagnosis (real, image, ambiguous: one more rate decides). The samples
+are those at the ADC pin.
+
+## The Instrument {#instrumento}
+
+The traces of the view overlaid at the trigger of one of them, as on an oscilloscope: 10 time divisions and 8 value
+divisions, the time per division (automatic: two cycles) and the scale per division and offset of each trace
+(automatic: the 1-2-5 series). The trigger has the edge, the level and the hysteresis (the noise on top of the level
+does not trigger again). **Reject HF** looks for the trigger in the trace passed through a 1 kHz low-pass, forward and
+back (no delay): the mains triggers once per cycle even with a burst of supraharmonics on top, which would cross the
+level many times; the traces on screen do not change (to trigger on a signal above ~1 kHz, leave it off). **The
+persistence** paints each trace stronger where more samples passed; the **average cycle** comes on top, and the table
+gives its RMS, peak to peak and mean, and the frequency and the deviation of the trigger period.
+
+## Probe profiles {#perfis}
+
+The probe profiles (the gain and the phase of the probe, the frontend and the ADC, end to end) with the Bode plot of
+each one, and which profile each channel uses. The probe correction goes into a trace's chain.
+
+## Aligning two traces {#alinhar}
+
+"Align…" (in the Inspector or in the Analyses menu) measures the delay of a trace relative to another of the same
+view, by cross-correlation or by the zero crossings, in the stretch between the cursors or in the visible window, and
+applies the time shift that aligns them (in one undo step).
+
+## Figures {#figuras}
+
+The **Figures** area builds figures for publication: "Make a figure from the view" takes the view in front to a figure
+(the panels can be frozen or linked to the view again); the pages give the column width of IEEE or Elsevier, and the
+style templates keep yours; the figure is exported as PDF, SVG, EPS, PGF (LaTeX with the document fonts),
+**pgfplots** (the code and the data in tables, editable in LaTeX), PNG or TIFF, or copied. The **reproducible
+package** (`.zip`) keeps the figure, the data and the program that redraws it, and a notebook (`analise.ipynb`) to
+continue in Jupyter: the figure, its points and, with `supraharmonicos.api` and the captures, the signals of each trace
+with the same recipe (the filter, the probe and the DC; the other steps exist only in the interface, and the cell
+warns). "Export the view data…" writes the numbers as CSV, HDF5, WAV (32-bit floating point, in the units; raw, the
+codes as 16-bit PCM) or binary COMTRADE 1999 (the `.cfg` with the `.dat`), to open in another power-quality or audio
+program. **Capture** writes the traces as they are (with the transformations) into a new capture, which enters the
+project as a source: the **derived source**, to measure, compare or export the already filtered or corrected signal as
+if it were a capture (up to 40 million values; it starts at 0 s, and the instant of the stretch stays in the
+provenance next to it).
+
+**The page and the properties.** The page opens at the size that fits the screen; the magnifier button shows it at
+real size (the true millimeters, to check the lettering), and the choice is remembered. The arrow of **+** creates a
+figure from a page template, with each one's thumbnail. The properties are in four tabs: **Figure** (the page, the
+style and the grid), **Panel** (the view, the label, the axes and the traces), **Element** (the inset and the
+annotations) and **Export**; clicking a panel opens its tab, and each section collapses through its arrow and is
+remembered.
+
+**All view types** become panels: besides time and spectrum, the spectrogram (with the color bar), the bands, the
+harmonics and the histogram (as bars), the quality, the events, XY, transfer, the metrics, the Instrument and the probe
+profiles. The figure shows what the view shows, in the figure style and with the light theme colors. Frozen, a panel
+of these types warns instead of drawing.
+
+**The style of the whole figure:** the trace **palette** (Okabe–Ito, safe for color blindness; the application's;
+shades of gray with dashes, for black and white; viridis), the minor ticks and, panel by panel, the x and y scale (the
+spectrum in log on both), the format of the y numbers (scientific, engineering, fixed decimals) and the harmonic order
+on a second x above the spectrum (50 or 60 Hz). A trace's style in the panel still wins over the palette.
+
+**Editing with the mouse, on the page itself:**
+
+- **hovering** over an element outlines it; **clicking** chooses it and opens its tab and field. The elements are the
+  axes, the label (a), the axis names, the legend and each of its entries, the annotations, the inset, the grid
+  divisions and the bottom edge of the page;
+- **dragging** the legend releases it anywhere; the label and the axis names move (in pt); the annotation moves whole
+  (a locked one does not); the inset moves, and changes size from the bottom right corner; dragging the data changes
+  the panel limits, and **Ctrl and the wheel** zoom them; **double-clicking the data** returns them to the view's; the
+  divisions between the panels change the heights and widths; the bottom edge changes the figure height. Each drag is
+  one undo step;
+- **the magnifier:** **Ctrl and dragging** a rectangle on the data puts the panel inset with that stretch and the
+  connector lines (an inset that was already there gives way to it, in the same corner);
+- **the guides** show up when the element touches the edge or the middle of an axis, of the inset or of the page, and
+  it snaps; **Alt** releases it;
+- **the keyboard:** the arrows move the chosen one 0.5 pt (with Shift, 5 pt); Tab and Shift+Tab go from one element to
+  another; Esc releases it; **Ctrl+D** duplicates the chosen panel and **Delete** removes it (with an element chosen,
+  hides it); **Ctrl+Shift+C** copies the panel style (the legend, the scales, the numbers, the texts, the trace style)
+  and **Ctrl+Shift+V** pastes it onto another;
+- **double-clicking** (or Enter, or F2) a text edits it right there: the label, an axis name, an annotation text or a
+  trace name in the legend. With `$`, the math preview shows below; Enter saves, Esc gives up.
+
+**The recipes** (the arrow of +): "the time and the spectrum, one below the other" (from the open time view; the
+spectrum is opened in Analysis if missing) and "the open views in a grid" (up to six, in one or two columns).
+
+**Right-clicking** a curve name in the legend changes its color, thickness, dashes and marker right there.
+**Right-clicking** an element of the page has its style, hide, "As in the view" (back to automatic) and "Go to the
+view" (Analysis, at the panel's stretch). **Dragging a view** from the project tree or from the "Views" list (next to
+the figures) onto an empty cell makes a panel; onto a panel, it replaces its view. **Shift and dragging** a panel swaps
+it with another, and from the corner it stretches it over the neighboring cells. The **ruler** in mm (with the
+journal's column marked) is at the top and on the left, and **Ctrl and the wheel** outside the data zoom the page (25
+to 300 %).
+
+**The grid and the panels:** the weights of the rows and columns, the gap between the panels (in the Figure tab) and
+the cell left empty on purpose, dashed on the page (only on screen). **The image panel** ("Image…", in the panel tab)
+puts a photo of the bench or the circuit diagram next to the graphs, in its own proportion (the reproducible package
+does not carry it yet). The figure list shows each one's thumbnail and changes order by dragging.
+
+**Texts and the legend:** the panel title (in the middle, next to the label), the size and bold of a single text (the
+title, the label, the axis names), the figure's **free texts** (the footnote, the arrow between two panels: they are
+dragged and edited on the page), the columns, the frame and the background of the legend, the order of the entries
+(dragging in the list) and the hidden ones, and the figure's **single legend**, at the bottom and outside the panels.
+**"Apply the style to all figures"** carries the style in one step, and the **figure templates** (the grid, the style,
+the page and the texts, with a name) are in the arrow of **+**. **"Real LaTeX in the text"**, in Style, typesets the
+whole text with the installed LaTeX (with its commands, in Times or Helvetica); without LaTeX, the figure comes out as
+before, and the check warns.
+
+**Free layout** (the pasteboard, in the Figure tab) releases the panels from the grid: each one stays where it was and
+goes anywhere on the page with **Shift and the mouse**; from the bottom right corner, it changes size. The guides show
+up at the edges and in the middle of the other panels and in the middle of the page (Alt releases them). A view dropped
+outside the panels becomes a panel there. Turned off, the grid comes back.
+
+**The check** below the page points out what the journal rejects or the reader cannot see: lettering smaller than the
+profile minimum (for IEEE, 8 pt), a line thinner than 0.5 pt, the raster part below 300 dpi, two colors that get mixed
+up in grayscale (in the profiles that go to paper) or in color blindness, one text on top of another and an axis
+without a unit. **Fix** solves what can be fixed (one undo step); **Show** chooses the panel of the warning.
+
+The preview only rebuilds the page when needed: changing the color of a trace, the legend or a dragged text replaces
+only what changed. In a continuous adjustment (spinning a number, dragging), it comes out first at half resolution,
+right away, and then in full.
+
+**Vector output in one gesture:** **Ctrl+E** (or the page bar's "Export") writes the figure to its last file, without
+the dialog (the first time asks where); **Ctrl+Shift+E** opens the Export tab. The **Drag** handle, on the page bar,
+carries the file (as PDF, or in the chosen vector format) to the file manager, Inkscape, LibreOffice or the browser.
+Copying puts the PNG, the SVG and the PDF. **"Keep exported"**, in the Export tab, links the figure to a file (the PDF
+the paper's LaTeX includes): it is written again at every change of the figure or of the linked view, and the link goes
+with the project.
+
+**Export profiles** (IEEE, Elsevier, FAPESP report, slide, or "by the page template") give the formats and the dpi of
+each destination; several formats come out at once (the PDF and the PNG together), with the name from the pattern
+(`{figura}`, `{data}`, `{hora}`, `{formato}`, `{dpi}`, `{projeto}`, `{n}`). **"Export all"** writes the project
+figures to a folder, each by its profile, with a single notice at the end.
+
+**pgfplots** writes a `.tex` with one `axis` per panel, at the same place and size, and each curve in a CSV table in
+the `<name>-dados` folder, next to it: in the document, `\usepackage{pgfplots}` and `\input{figura.tex}`. The numbers
+and the lettering are the document's. Copied, the figure carries the data inside the `.tex`.
+
+
+## The capture report {#relatorio}
+
+"Capture report…" (Ctrl+Shift+R, also in the project menu) writes a page with the visible traces of the open time
+view (or of the one the open view follows), each over the whole stretch and with its chain:
+
+- for each capture, the header (the same as the inspector's), the integrity of the samples and the warnings;
+- for each trace, the quality indices (the statistics of the 10/12-cycle windows, without the flagged ones), the 12
+  IEC bands with the highest P95, the events and two figures (the bands by frequency; the RMS and the THD over time);
+- the provenance: the channel, the capture and the chain of each trace, the application version and the date.
+
+As `.html`, the figures go inside the page (a single file, which opens in the browser and prints); as `.pdf`, it comes
+out in A4. The computations run in a task, like those of the views, and the numbers follow the decimal separator from
+the settings.
+
+## Batch analysis {#lote}
+
+"Batch analysis…" (in the project menu and in the palette) computes the same indices on each capture of a folder (with
+the subfolders: sessions of several days), one row per capture and channel, on the channel without transformations
+(the physical value with the capture gain): the mean frequency and RMS, the THD and the RMS from 2 to 9 kHz and from 9
+to 150 kHz (the P95 of the IEC 61000-4-30 windows, without the flagged ones), the largest IEC band (the P95), the
+events, the flagged windows and the integrity (the CRC). "The first 60 s" or "10 min" of each capture make a long batch
+run fast. The graph shows the **trend** of the chosen column over time (the start recorded in the header), one trace
+per channel; "Export CSV…" writes the table, and double-clicking a row opens the capture in the project. A `.h5` with
+the `.bin` of the same name next to it stays out (it is its export).
+
+## Acquisition {#aquisicao}
+
+The **Acquisition** area talks to the board (over USB, over the local network or through the simulator): the
+**Overview** (the board, the system and its health), **Capture** (the channels, the quantities, the probes, the
+ranges, the rate and the duration; the progress and the live signal), the **Routines**, the **Files** (the board's
+captures, brought to the computer), the **Terminal**, **Diagnostics** and **Maintenance** (the firmware, the system,
+the rescue). The simulated board lets you try everything without the real board.
+
+On the board, `./ler_adc resumo ARQUIVO.bin` shows the signal of each channel of a capture (the minimum, the maximum,
+the mean, the RMS, the peak to peak, the saturated samples and the frequency) without the PRU and without `sudo`;
+`coletar.sh` uses it to check each capture.
+
+## Settings {#configuracoes}
+
+The theme, the **accent color** (that of the selection, the focus and the main buttons), the **contrast** (high: the
+pure background, the text and the borders strongly marked), the **density** (compact puts more rows in the tree and in
+the tables), the interface **scale** (90 to 150 %, also through Ctrl+= and Ctrl+−; applies on reopening), the
+**language** (Portuguese or English; "the system's" uses Portuguese on a system in Portuguese and English on the
+others; applies on reopening), the **shortcuts** (changing one of them warns about a conflict), the number format (the
+decimal separator), the SI prefixes on the axes, **OpenGL in the graphs** (the graphics card draws: helps with many live
+traces; turn it off if the graph flickers), the folders (the data, the probes and the cache), **reopen the last
+project** when opening the application and the **cache**: the pyramids, the transformed traces and the extracted
+packages, each with its limit (going over it deletes the least used; what is open stays) and "Clear".
+
+**Updates:** on opening (at most once a day), the application asks GitHub for the latest published version. Only that
+goes in the query, nothing of yours. With a new version, a notice in the top corner shows the version and **What's
+new** and offers:
+
+- **on Windows**, **Update now**: downloads the installer, checks the SHA-256 sum published with it, closes the
+  application (offering to save the project) and opens it again already updated;
+- **on Linux installed through apt**, nothing to do here: the new version arrives through the system's Software
+  Updater (or `sudo apt upgrade`);
+- **in the `.tar.gz` folder**, **Download**, which opens the version's page.
+
+**Skip this version** no longer warns about it. The check can be turned off in Settings → Updates, where there is also
+**Check now**.
+
+**About:** the version, the credits (created by Gabriel Canela, [@Canela-san](https://github.com/Canela-san) on
+GitHub), the [repository](https://github.com/Canela-san/SH-Analyzer), the license (PolyForm Noncommercial 1.0.0: free
+for research, teaching and personal use), the release notes and two copy buttons: the software **citation** (for the
+bibliography) and the **system information** (the versions of the application, Python, Qt and the libraries), to paste
+in a problem report. It also opens by clicking the version, in the corner of the status bar, and from the palette
+("About SH-Analyzer").
+
+**When a graph draws wrong** (a trace that disappears on a zoom, a drawing that changes where the mouse passes):
+
+1. **before closing the view**, press **Ctrl+Alt+Shift+G** ("Record the state of the graphs", also in the palette).
+   It writes a `graficos-….txt` file to the log folder (the notice says where) with the geometry of each open graph and
+   the last zoom changes, without the data;
+2. then, **Ctrl+Shift+F5** ("Redraw the graphs") rebuilds and repaints all of them. If it fixes it, say so in the
+   report;
+3. send the file with the report (what you did before, if you remember).

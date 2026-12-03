@@ -15,6 +15,7 @@ from PySide6.QtCore import QEvent, QObject, Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QTextBrowser, QVBoxLayout, QWidget
 
+from .. import idioma
 from ..tema.aplicar import aparencia
 from .basicos import Botao
 
@@ -23,11 +24,16 @@ ALTURA_DO_TEXTO = 300
 
 
 def texto_das_novidades() -> str:
-    """O Markdown das novidades desta versão (vazio se o arquivo não veio com o aplicativo)."""
-    try:
-        return (resources.files("sh_analyzer_gui") / "recursos" / "novidades.md").read_text(encoding="utf-8")
-    except (FileNotFoundError, OSError):
-        return ""
+    """O Markdown das novidades desta versão, no idioma da interface (o ``novidades.en.md`` no inglês, quando há; vazio
+    se o arquivo não veio com o aplicativo)."""
+    recursos = resources.files("sh_analyzer_gui") / "recursos"
+    nomes = ("novidades.en.md", "novidades.md") if idioma.idioma_atual() == "en" else ("novidades.md",)
+    for nome in nomes:
+        try:
+            return (recursos / nome).read_text(encoding="utf-8")
+        except (FileNotFoundError, OSError):
+            continue
+    return ""
 
 
 def _numeros(versao: str) -> tuple[int, ...] | None:

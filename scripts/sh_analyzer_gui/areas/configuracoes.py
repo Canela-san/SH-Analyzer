@@ -37,7 +37,7 @@ from PySide6.QtWidgets import (
 )
 from shiboken6 import isValid
 
-from .. import preferencias
+from .. import idioma, preferencias
 from ..ajuda import botao_de_ajuda
 from ..componentes.basicos import Botao, Segmentado
 from ..componentes.numeros import formatar_bytes, formatar_duracao, formatar_si
@@ -246,6 +246,15 @@ class DialogoDeConfiguracoes(QDialog):
         formulario.addRow(self.tr("Escala"), self._com_dica(
             caixa, self.tr("O tamanho de tudo na interface: maior no projetor ou num monitor 4K. Vale ao reabrir o "
                            "aplicativo (Ctrl+= e Ctrl+− também mudam).")))
+        self.idioma = QComboBox()
+        self.idioma.setObjectName("idioma_da_interface")
+        for chave, nome in idioma.IDIOMAS.items():
+            self.idioma.addItem(self.tr("O do sistema") if chave == "sistema" else nome, chave)
+        self.idioma.setCurrentIndex(max(0, self.idioma.findData(idioma.escolha_gravada())))
+        self.idioma.activated.connect(lambda _i: self._mudar_idioma(self.idioma.currentData()))
+        formulario.addRow(self.tr("Idioma"), self._com_dica(
+            self.idioma, self.tr("A língua dos textos, dos menus e dos painéis. Vale ao reabrir o aplicativo; o do "
+                                 "sistema usa o português num sistema em português e o inglês nos outros.")))
         self._mostrar_a_escala()
         return pagina
 
@@ -253,8 +262,14 @@ class DialogoDeConfiguracoes(QDialog):
         preferencias.mudar_escala(escala)
         self._mostrar_a_escala()
 
+    def _mudar_idioma(self, escolha: str) -> None:
+        idioma.mudar_idioma(escolha)
+        self._mostrar_a_escala()
+
     def _mostrar_a_escala(self) -> None:
-        self.reabrir.setVisible(preferencias.escala_salva() != preferencias.escala_em_uso())
+        """O "Reabrir agora" aparece quando a escala ou o idioma gravados não são os que a interface usa."""
+        self.reabrir.setVisible(preferencias.escala_salva() != preferencias.escala_em_uso()
+                                or idioma.muda_ao_reabrir())
 
     # ------------------------------------------------------------------ os atalhos
 

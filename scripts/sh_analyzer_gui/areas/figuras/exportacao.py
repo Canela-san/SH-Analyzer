@@ -282,7 +282,7 @@ class SecaoDeExportacao(QFrame):
 
     def _formato_mudou(self, _indice: int) -> None:
         f = ex.FORMATOS[self.id_do_formato]
-        self.descricao.setText(f.descricao)
+        self.descricao.setText(self.tr(f.descricao))
         self.dpi.blockSignals(True)
         self.dpi.setMinimum(int(f.dpi_minimo))
         self.dpi.setValue(int(self._dpi_por_formato[f.id]))

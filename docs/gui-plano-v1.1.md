@@ -452,7 +452,30 @@ gravada em `docs/gui-melhorias.md` como uma seção nova ("A avaliação da v1.0
 
 ## F. O inglês e os três sistemas
 
-### F.1 O inglês, com a troca de idioma
+### F.1 O inglês, com a troca de idioma — feita em 02/12
+
+**Como ficou** (`sh_analyzer_gui/idioma.py`): em vez do `.ts` e do `.qm` (o `lupdate` não vê o `traduzir` da
+Aquisição nem os textos que passam ao `tr` numa variável), um dicionário `português → inglês`
+(`recursos/traducoes/en.json`, ~2 800 textos) que um `QTranslator` próprio consulta sem o contexto: o mesmo texto tem a
+mesma tradução na janela inteira. Sem a tradução, ele devolve o nulo, e o Qt mostra o original (um `""` apagaria o
+texto: o bug que a coleta achou). O `idioma.t` é a mesma tradução fora do `tr`, e o `N_` marca as constantes.
+
+- **De onde vieram os textos:** a varredura do código (o `tr`, o `translate`, o `traduzir`, o `t` e o `N_` com um
+  literal: 2 308) e a **coleta** (`SH_ANALYZER_TEXTOS_FALTANDO=pasta`: a suíte da interface inteira roda em português e
+  anota o que foi pedido à tradução e não está no dicionário: mais ~420, das constantes dos `dados/` e do `sh_placa`).
+- **O pseudo-idioma** (`SH_ANALYZER_IDIOMA=pseudo`) andou pela janela com o exemplo aberto, todas as vistas e as
+  Configurações: o que sobrou sem colchetes são nomes próprios, unidades, comandos e caminhos.
+- **O seletor** está em Configurações → Aparência ("O do sistema", "Português (Brasil)", "English"), com o "Reabrir
+  agora". O separador decimal sem escolha gravada segue o idioma (o ponto no inglês).
+- **O guia** em inglês (`docs/gui-guide.en.md`, as mesmas seções e identificadores) e as novidades
+  (`recursos/novidades.en.md`): a ajuda e o aviso de versão nova abrem os do idioma. Os dois guias vão no pacote.
+- **Os testes** (`tests/test_gui_idioma.py`): todo texto do código tem a tradução, as marcas `{}` chegam iguais, o que
+  falta fica em português, a janela em inglês, o seletor, o separador e os dois guias com as mesmas seções. Os testes
+  fixam o português (`SH_ANALYZER_IDIOMA=pt-BR` no `conftest`).
+- **Fica em português no inglês:** as mensagens montadas pelo motor (`supraharmonicos`) e pelo `sh_placa` (os motivos
+  de uma falha da placa, os avisos do cabeçalho), os valores do cabeçalho (os nomes dos campos já traduzem) e os
+  textos das figuras (que têm o idioma delas). As novidades de cada versão daqui em diante: as duas, no fim.
+
 
 - **Os textos da interface** (~960, já passando pelo `self.tr`): o `pyside6-lupdate` gera o `.ts`, a tradução vai
   nele, e o `.qm` compilado entra no pacote. O seletor de idioma fica nas Configurações, com "o do sistema" como
@@ -581,7 +604,7 @@ cobertura.
 | C | As Figuras: medir, depois as propostas na ordem medida | **feita** |
 | D.1 | As propostas sem a bancada | **feita** |
 | E | A lista nova | **feita** |
-| F | O inglês, o Windows por inteiro, o AppImage e o macOS | grande |
+| F | O inglês, o Windows por inteiro, o AppImage e o macOS | **o F.1 feito** |
 | G | As melhorias gerais, pela prioridade da lista nova | **a P1 feita** |
 | H | A revisão da CI (com o `apt-get` da seção 0) | médio |
 | — | A v1.1: as notas da versão, a tag e a release (quando pedido); a sessão no Windows antes dela | pequeno |

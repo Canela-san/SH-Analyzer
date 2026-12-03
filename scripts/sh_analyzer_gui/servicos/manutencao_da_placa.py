@@ -26,6 +26,7 @@ from PySide6.QtCore import QObject, Signal
 from sh_placa.agente import ErroDaPlaca
 from shiboken6 import isValid
 
+from .. import idioma
 from .conexao_da_placa import ConexaoDaPlaca
 from .placa import Chamada
 from .saude_da_placa import SaudeDaPlaca
@@ -238,15 +239,15 @@ class ManutencaoDaPlaca(QObject):
         if origem == "aplicativo":
             if self.firmware is None or self.plano is None:
                 return
-            firmware, titulo = self.firmware, f"Atualizar o firmware para {self.firmware.versao}"
+            firmware, titulo = self.firmware, idioma.t("Atualizar o firmware para {}").format(self.firmware.versao)
         elif origem == "placa":
             if self.plano is None:
                 return
             firmware = at.firmware_da_placa(self.plano.codigo_da_placa, self.plano.versao_da_placa)
-            titulo = "Compilar e carregar de novo o firmware da placa"
+            titulo = idioma.t("Compilar e carregar de novo o firmware da placa")
         else:
             firmware = at.firmware_da_copia(origem, at.subpastas_do_firmware(self.firmware))
-            titulo = f"Voltar o firmware a {firmware.versao}"
+            titulo = idioma.t("Voltar o firmware a {}").format(firmware.versao)
         senha = senha or self.saude.senha_do_sudo or self.conexao.senha_da_placa()
         rotulo = origem if isinstance(origem, str) else "anterior"
         self.atualizacao = EstadoDaAtualizacao("enviando", titulo, firmware.versao, rotulo)

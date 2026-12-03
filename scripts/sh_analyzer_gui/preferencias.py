@@ -35,6 +35,7 @@ from PySide6.QtWidgets import QApplication
 from sh_placa import conhecidas
 from supraharmonicos.api import PASTA_DAS_SONDAS_PADRAO
 
+from . import idioma
 from .componentes.numeros import SEPARADORES, definir_separador_decimal
 from .configuracao import configuracoes, gravar, ler_texto
 from .dados import cache as cache_de_piramides
@@ -226,9 +227,11 @@ def comando_para_reabrir() -> list[str]:
 
 
 def separador_salvo() -> str:
-    """O separador decimal gravado: ``","`` (o padrão) ou ``"."``."""
-    separador = ler_texto(CHAVE_DO_SEPARADOR, ",")
-    return separador if separador in SEPARADORES else ","
+    """O separador decimal gravado: ``","`` ou ``"."``. Sem um gravado, o do idioma da interface (a vírgula no
+    português, o ponto no inglês)."""
+    padrao = "." if idioma.idioma_efetivo() == "en" else ","
+    separador = ler_texto(CHAVE_DO_SEPARADOR, padrao)
+    return separador if separador in SEPARADORES else padrao
 
 
 def mudar_separador(separador: str) -> None:

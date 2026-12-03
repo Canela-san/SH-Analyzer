@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import html
 import json
+import re
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
@@ -24,6 +25,7 @@ from PySide6.QtWidgets import (
 )
 from supraharmonicos.api import cabecalho_em_dict, descrever_cabecalho
 
+from ... import idioma
 from ...componentes.basicos import Botao
 from ...componentes.caderno import ListaDoCaderno
 from ...componentes.numeros import formatar_campo, formatar_data_hora
@@ -38,12 +40,12 @@ from .inspetor_traco import LARGURA_DO_ROTULO, InspetorDoTraco
 from .secao_do_espectro import SecaoDoEspectro
 
 TEXTOS_DA_INTEGRIDADE = {
-    "pendente": ("relogio", "mudo", "CRC das amostras: a conferir"),
-    "conferindo": ("relogio", "mudo", "Conferindo o CRC das amostras…"),
-    "confere": ("ok", "ok", "CRC das amostras conferido: o arquivo é o que a captura gravou"),
-    "nao_confere": ("alerta", "erro", "O CRC das amostras NÃO confere: o arquivo foi alterado depois da captura"),
-    "sem_crc": ("alerta", "mudo", "Sem o CRC das amostras (cabeçalho anterior ao v9)"),
-    "erro": ("alerta", "aviso", "Não foi possível conferir o CRC das amostras"),
+    "pendente": ("relogio", "mudo", idioma.N_("CRC das amostras: a conferir")),
+    "conferindo": ("relogio", "mudo", idioma.N_("Conferindo o CRC das amostras…")),
+    "confere": ("ok", "ok", idioma.N_("CRC das amostras conferido: o arquivo é o que a captura gravou")),
+    "nao_confere": ("alerta", "erro", idioma.N_("O CRC das amostras NÃO confere: o arquivo foi alterado depois da captura")),
+    "sem_crc": ("alerta", "mudo", idioma.N_("Sem o CRC das amostras (cabeçalho anterior ao v9)")),
+    "erro": ("alerta", "aviso", idioma.N_("Não foi possível conferir o CRC das amostras")),
 }
 
 
@@ -54,6 +56,16 @@ def _fonte(px: int, peso: QFont.Weight | None = None) -> QFont:
         f.setWeight(peso)
     return f
 
+
+
+_NUMERADO = re.compile(r"^(Canal|Sinal|Sistema) (\d+)$")
+
+
+def _nome_do_campo(nome: str) -> str:
+    """O nome de uma seção ou de um campo do cabeçalho (os da api, em português) no idioma da interface; "Canal 3"
+    vira "Channel 3" pelo nome sem o número."""
+    m = _NUMERADO.match(nome)
+    return f"{idioma.t(m.group(1))} {m.group(2)}" if m else idioma.t(nome)
 
 class InspetorDaFonte(QScrollArea):
     """O cabeçalho e o estado de uma captura aberta."""
@@ -211,12 +223,12 @@ class InspetorDaFonte(QScrollArea):
         linha_divisoria.setObjectName("divisoria")
         linha_divisoria.setFixedHeight(1)
         coluna.addWidget(linha_divisoria)
-        rotulo = QLabel(titulo)
+        rotulo = QLabel(_nome_do_campo(titulo))
         rotulo.setFont(_fonte(TAMANHOS["corpo"], QFont.Weight.DemiBold))
         coluna.addWidget(rotulo)
         partes = []
         for nome, valor in linhas:
-            partes.append(f'<div style="color:{t.texto2}; font-size:{TAMANHOS["legenda"]}px">{html.escape(nome)}</div>'
+            partes.append(f'<div style="color:{t.texto2}; font-size:{TAMANHOS["legenda"]}px">{html.escape(_nome_do_campo(nome))}</div>'
                           f'<div style="margin-bottom:6px">{html.escape(valor)}</div>')
             self.valores[f"{titulo}/{nome}"] = valor
         campos = QLabel("".join(partes))
@@ -235,7 +247,7 @@ class InspetorDaFonte(QScrollArea):
             return
         nome_icone, papel, texto = TEXTOS_DA_INTEGRIDADE[fonte.integridade]
         self.icone_integridade.setPixmap(icone(nome_icone, getattr(t, papel), 14).pixmap(14, 14))
-        self.estado_integridade.setText(texto)
+        self.estado_integridade.setText(self.tr(texto))
         if fonte.progresso_da_piramide is not None:
             self.estado_piramide.setText(self.tr("Construindo a pirâmide: {:.0%}").format(fonte.progresso_da_piramide))
             self.barra_piramide.setValue(int(100 * fonte.progresso_da_piramide))

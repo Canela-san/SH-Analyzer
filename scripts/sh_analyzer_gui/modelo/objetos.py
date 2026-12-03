@@ -23,6 +23,7 @@ from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QUndoStack
 from shiboken6 import isValid
 
+from .. import idioma
 from ..dados.captura import CanalDaCaptura, Fonte
 from ..dados.espectros import OPCOES_DO_TIPO
 from ..dados.figura import Figura
@@ -260,7 +261,7 @@ class Projeto(QObject):
 
     @property
     def nome(self) -> str:
-        return self.caminho.stem if self.caminho is not None else "sem título"
+        return self.caminho.stem if self.caminho is not None else idioma.t("sem título")
 
     @property
     def modificado(self) -> bool:

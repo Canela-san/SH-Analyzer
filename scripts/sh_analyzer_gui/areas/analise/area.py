@@ -17,7 +17,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QDialog, QLabel, QMenu, QTabBar, QTabWidget, QToolButton, QWidget
 from shiboken6 import isValid
 
-from ... import preferencias
+from ... import idioma, preferencias
 from ...componentes.avisos import ListaDeAvisos
 from ...componentes.grade_de_vistas import CELULAS
 from ...componentes.numeros import formatar_bytes, formatar_si
@@ -71,7 +71,7 @@ TAMANHO_DO_X = 14
 
 def nome_do_traco(fonte: FonteDoProjeto, numero: int) -> str:
     """O nome de um traço novo: o canal e a captura ("canal 1 · A1_60Hz_20k")."""
-    return f"canal {numero} · {fonte.caminho.stem}"
+    return idioma.t("canal {} · {}").format(numero, fonte.caminho.stem)
 
 
 class AreaDeAnalise(QObject):
@@ -644,7 +644,8 @@ class AreaDeAnalise(QObject):
     def nova_vista(self) -> Vista:
         nomes = {v.nome for v in self.projeto.vistas}
         n = 1
-        while (nome := NOME_DA_PRIMEIRA_VISTA if n == 1 else f"{NOME_DA_PRIMEIRA_VISTA} {n}") in nomes:
+        base = idioma.t(NOME_DA_PRIMEIRA_VISTA)
+        while (nome := base if n == 1 else f"{base} {n}") in nomes:
             n += 1
         vista = Vista(nome)
         self.projeto.pilha.push(AdicionarVista(self.projeto, vista))
@@ -878,7 +879,7 @@ class AreaDeAnalise(QObject):
         self.status_integridade.setText({"confere": self.tr("✓ integridade"),
                                          "nao_confere": self.tr("✗ CRC não confere"),
                                          "conferindo": self.tr("conferindo o CRC…")}.get(fonte.integridade, ""))
-        self.status_integridade.setToolTip(TEXTOS_DA_INTEGRIDADE[fonte.integridade][2])
+        self.status_integridade.setToolTip(self.tr(TEXTOS_DA_INTEGRIDADE[fonte.integridade][2]))
         self.status_integridade.setProperty("nivel", {"confere": "ok", "nao_confere": "erro"}.get(fonte.integridade,
                                                                                                    ""))
         self.status_integridade.style().unpolish(self.status_integridade)
@@ -899,7 +900,7 @@ class AreaDeAnalise(QObject):
         projeto.pilha.beginMacro(self.tr("Plotar {}").format(nome))
         try:
             if vista is None:
-                vista = Vista(NOME_DA_PRIMEIRA_VISTA)
+                vista = Vista(idioma.t(NOME_DA_PRIMEIRA_VISTA))
                 projeto.pilha.push(AdicionarVista(projeto, vista))
             traco = Traco(ReceitaDoTraco(fonte.id, numero, nome, vista.proxima_cor(),
                                          faixa=self._faixa_para(vista, fonte.canal(numero).unidade)))

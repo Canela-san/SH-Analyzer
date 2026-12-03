@@ -31,7 +31,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from . import idioma
+
 NOME_DO_GUIA = "gui-guide.md"
+NOME_DO_GUIA_EM_INGLES = "gui-guide.en.md"
 SECAO_DO_TIPO = {"tempo": "tempo", "espectro": "espectro", "bandas": "bandas", "espectrograma": "espectrograma",
                  "harmonicos": "harmonicos", "sonda": "perfis", "xy": "xy", "histograma": "histograma",
                  "eventos": "eventos", "qualidade": "qualidade", "transferencia": "transferencia",
@@ -47,12 +50,14 @@ class Secao:
     texto: str          # o Markdown da seção, com o título (sem o identificador)
 
 
-def caminho_do_guia() -> Path:
-    """O guia: o empacotado (ao lado do executável do PyInstaller) ou o do repositório (``docs/``)."""
+def caminho_do_guia(idioma_do_guia: str | None = None) -> Path:
+    """O guia no idioma da interface (o ``gui-guide.en.md`` no inglês; os identificadores das seções são os mesmos):
+    o empacotado (ao lado do executável do PyInstaller) ou o do repositório (``docs/``)."""
     base = getattr(sys, "_MEIPASS", None)
-    if base is not None:
-        return Path(base) / "ajuda" / NOME_DO_GUIA
-    return Path(__file__).resolve().parents[2] / "docs" / NOME_DO_GUIA
+    pasta = Path(base) / "ajuda" if base is not None else Path(__file__).resolve().parents[2] / "docs"
+    if (idioma_do_guia or idioma.idioma_atual()) == "en" and (pasta / NOME_DO_GUIA_EM_INGLES).is_file():
+        return pasta / NOME_DO_GUIA_EM_INGLES
+    return pasta / NOME_DO_GUIA
 
 
 def ler_guia(caminho: Path | None = None) -> list[Secao]:
@@ -64,7 +69,7 @@ def ler_guia(caminho: Path | None = None) -> list[Secao]:
     def fechar():
         corpo = "\n".join(linhas).strip()
         if corpo:
-            titulo = atual_titulo or "Sobre o guia"                 # a introdução, antes da primeira seção
+            titulo = atual_titulo or idioma.t("Sobre o guia")                 # a introdução, antes da primeira seção
             secoes.append(Secao(atual_id, titulo, corpo))
 
     for linha in texto.splitlines():

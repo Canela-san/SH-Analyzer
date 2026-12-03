@@ -23,6 +23,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 # As Figuras e a Aquisição montam no primeiro uso, e não depois da primeira pintura (janela.montar_as_areas): cada
 # janela de teste montava as duas no meio do teste, e sob a carga da suíte isso segurava o laço de eventos por segundos.
 os.environ.setdefault("SH_ANALYZER_AREAS_SO_NO_USO", "1")
+# Os testes leem os textos em português (o idioma do código), qualquer que seja o do sistema que os roda.
+os.environ.setdefault("SH_ANALYZER_IDIOMA", "pt-BR")
 # A configuração da interface (layout, tema, fontes) numa pasta temporária: nenhum teste lê nem grava a de quem
 # desenvolve. Vale também para os subprocessos (o teste de partida do aplicativo). Os testes que precisam de uma
 # configuração limpa usam a fixture ``config_limpa``.
@@ -84,6 +86,16 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if "desempenho" in item.keywords:
             item.add_marker(pular)
+
+
+@pytest.fixture(autouse=True)
+def _coletar_os_textos_sem_traducao(request):
+    """Com ``SH_ANALYZER_TEXTOS_FALTANDO`` (uma pasta), o tradutor da coleta entra antes do teste (idioma.py)."""
+    if os.environ.get("SH_ANALYZER_TEXTOS_FALTANDO"):
+        from sh_analyzer_gui import idioma
+
+        idioma.instalar(request.getfixturevalue("qapp"))
+    yield
 
 
 @pytest.fixture(autouse=True)

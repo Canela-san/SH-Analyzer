@@ -16,7 +16,7 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 from supraharmonicos.api import aquecer
 
-from sh_analyzer_gui import atalho, preferencias
+from sh_analyzer_gui import atalho, idioma, preferencias
 from sh_analyzer_gui.componentes import acessibilidade
 from sh_analyzer_gui.configuracao import APLICATIVO, ORGANIZACAO
 from sh_analyzer_gui.janela import JanelaPrincipal
@@ -70,6 +70,7 @@ def criar_aplicacao(argv: list[str] | None = None, tema: str = "sistema") -> QAp
     app.setWindowIcon(icone_do_aplicativo())
     # O app_id da janela no Wayland: é por ele que o painel acha o .desktop e o ícone (atalho.py). Antes das janelas.
     app.setDesktopFileName(atalho.ID_DO_APLICATIVO)
+    idioma.instalar(app)                        # antes de qualquer janela: os textos passam pelo tradutor ao nascer
     registrar_fontes()
     app.setFont(fonte_da_interface())
     aparencia(app).aplicar(tema)

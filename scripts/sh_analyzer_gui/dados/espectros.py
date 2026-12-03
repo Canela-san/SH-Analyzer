@@ -39,6 +39,8 @@ from dataclasses import dataclass, fields, replace
 import numpy as np
 import supraharmonicos.api as api
 
+from .. import idioma
+from ..idioma import N_
 from .cadeia import Cadeia, ContextoDaCadeia
 from .limites import CurvaLimite, LimiteInvalido
 from .materializacao import leitor_do_canal
@@ -57,7 +59,7 @@ PROEMINENCIA_DOS_PICOS_DB = 10.0
 CORTE_DOS_PICOS = api.CORTE_SUPRAHARMONICOS_PADRAO
 
 
-JANELAS = {None: "Padrão do método", "retangular": "Retangular", "hann": "Hann", "blackmanharris": "Blackman-Harris",
+JANELAS = {None: N_("Padrão do método"), "retangular": N_("Retangular"), "hann": "Hann", "blackmanharris": "Blackman-Harris",
            "flattop": "Flat-top", "kaiser": f"Kaiser (β = {api.KAISER_BETA_PADRAO:g})"}
 """As janelas da ``api`` (os nomes canônicos), com o nome para mostrar (o número, com o ponto: quem mostra põe o
 separador das configurações, ``componentes.numeros.decimal``)."""
@@ -176,14 +178,15 @@ def _segue_a_iec(opcoes: OpcoesDoEspectro, f1_hz: float | None) -> bool:
 
 def _descrever_iec(f1_hz: float | None) -> str:
     n = ciclos_da_iec(f1_hz)
-    return f"{n} ciclos de {50 if n == 10 else 60} Hz (~200 ms), janela retangular sincronizada"
+    return idioma.t("{} ciclos de {} Hz (~200 ms), janela retangular sincronizada").format(n, 50 if n == 10 else 60)
 
 
 IEC_61000_4_7 = PresetDoEspectro(
     "IEC 61000-4-7", _descrever_iec, _aplicar_iec, _segue_a_iec,
-    dica="A janela de medição da IEC 61000-4-7 (a mesma da IEC 61000-4-30 classe A): 10 ciclos numa rede de 50 Hz, 12 "
-         "numa de 60 Hz (~200 ms), retangular e sincronizada com a fundamental, a partir do começo do trecho. Sem "
-         "sincronismo, a norma admite a Hann, e é o que a FFT faz quando não acha a fundamental (com um aviso).")
+    dica=N_("A janela de medição da IEC 61000-4-7 (a mesma da IEC 61000-4-30 classe A): 10 ciclos numa rede de 50 "
+            "Hz, 12 numa de 60 Hz (~200 ms), retangular e sincronizada com a fundamental, a partir do começo do "
+            "trecho. Sem sincronismo, a norma admite a Hann, e é o que a FFT faz quando não acha a fundamental (com "
+            "um aviso)."))
 PRESETS_DO_ESPECTRO = (IEC_61000_4_7,)
 
 

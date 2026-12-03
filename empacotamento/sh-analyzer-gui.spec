@@ -33,8 +33,8 @@ QT_FORA = [f"PySide6.{m}" for m in (
     "QtTextToSpeech", "QtRemoteObjects", "QtScxml", "QtSql", "QtTest", "QtHttpServer", "QtNetworkAuth",
 )]
 
-datas = collect_data_files("sh_analyzer_gui", includes=["recursos/*", "recursos/fontes/*"])
-datas += [(str(RAIZ / "docs" / "gui-guide.md"), "ajuda")]                       # ajuda.caminho_do_guia
+datas = collect_data_files("sh_analyzer_gui", includes=["recursos/*", "recursos/fontes/*", "recursos/traducoes/*"])
+datas += [(str(RAIZ / "docs" / guia), "ajuda") for guia in ("gui-guide.md", "gui-guide.en.md")]  # caminho_do_guia
 datas += [(str(p), "sondas") for p in sorted((SCRIPTS / "sondas").glob("*.json"))]  # supraharmonicos.sonda
 datas += receita.preparar_firmware(OBRA / "firmware")                          # sh_placa.atualizacao e .agente
 datas += [(str(RAIZ / "empacotamento" / "AVISOS.txt"), "."), (str(RAIZ / "LICENSE"), "."),

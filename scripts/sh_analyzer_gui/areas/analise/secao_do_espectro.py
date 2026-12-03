@@ -20,6 +20,7 @@ from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QSpinBox, QVBoxLayout, QWidget
 from shiboken6 import isValid
 
+from ... import idioma
 from ...componentes.basicos import Botao
 from ...componentes.numeros import decimal
 from ...dados import espectros as esp
@@ -34,7 +35,7 @@ class CartaoDoPreset(QFrame):
         super().__init__(parent)
         self.setObjectName("cartao")
         self.preset = preset
-        self.setToolTip(preset.dica)
+        self.setToolTip(idioma.t(preset.dica))
         titulo = QLabel(preset.nome)
         titulo.setObjectName("titulo_preset")
         fonte = titulo.font()
@@ -74,7 +75,7 @@ class SecaoDoEspectro(QWidget):
         self.janela = QComboBox()
         self.janela.setObjectName("janela_espectro")
         for nome, rotulo in esp.JANELAS.items():
-            self.janela.addItem(decimal(rotulo), nome)
+            self.janela.addItem(decimal(idioma.t(rotulo)), nome)
         self.janela.setItemData(0, self.tr("A retangular na FFT sincronizada (os harmônicos caem exatamente nos bins); "
                                            "a Hann no Welch e na FFT sem sincronizar"), Qt.ItemDataRole.ToolTipRole)
         self.janela.activated.connect(self._janela_escolhida)
@@ -159,7 +160,7 @@ class SecaoDoEspectro(QWidget):
     def _reescrever(self, _tema=None) -> None:
         """Os nomes das janelas, com o separador decimal de agora (o β da Kaiser)."""
         for i in range(self.janela.count()):
-            self.janela.setItemText(i, decimal(esp.JANELAS[self.janela.itemData(i)]))
+            self.janela.setItemText(i, decimal(idioma.t(esp.JANELAS[self.janela.itemData(i)])))
 
     def _janela_escolhida(self, indice: int) -> None:
         if self.vista is not None:

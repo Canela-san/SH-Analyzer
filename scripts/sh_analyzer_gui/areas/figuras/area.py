@@ -52,9 +52,10 @@ from PySide6.QtWidgets import (
 )
 from shiboken6 import isValid
 
+from ... import idioma
 from ...componentes import area_de_transferencia
 from ...componentes.arrastar_vista import MIME_DA_VISTA, dados_da_vista
-from ...componentes.numeros import formatar_bytes
+from ...componentes.numeros import decimal, formatar_bytes
 from ...componentes.painel import TituloDoPainel
 from ...componentes.toast import Toast
 from ...configuracao import gravar, ler_texto
@@ -288,7 +289,7 @@ class AreaDeFiguras(QWidget):
         self.menu_de_modelos.addSeparator()
         for m in fig.MODELOS:
             a = self.menu_de_modelos.addAction(miniatura_da_pagina(m.largura_mm, m.altura_mm), self.tr(
-                "Nova figura: {} ({} mm)").format(m.nome, f"{m.largura_mm:g}".replace(".", ",")))
+                "Nova figura: {} ({} mm)").format(idioma.t(m.nome), decimal(f"{m.largura_mm:g}")))
             a.setData(m.id)
             a.triggered.connect(lambda _=False, i=m.id: self.nova_figura(i))
         self._do_modelo: list = []                       # as ações dos modelos de figura (refeitas ao abrir)

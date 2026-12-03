@@ -11,6 +11,8 @@ from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QFont, QKeySequence
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QToolButton, QWidget
 
+from .. import idioma
+from ..idioma import N_
 from ..tema.icones import IconeDoTema
 from ..tema.tokens import TAMANHOS
 from .basicos import Segmentado
@@ -24,7 +26,7 @@ LARGURA_DO_CHIP = 190          # o texto do chip da placa, no máximo
 LARGURA_DO_NOME = 220          # o nome do projeto na barra, no máximo (o resto vira "…")
 """Abaixo desta largura (px), a barra encolhe: o chip da placa fica só com o ícone, a busca encurta e o rótulo
 "Projeto" sai. O seletor das áreas nunca encolhe."""
-AREAS = ("Análise", "Figuras", "Aquisição")
+AREAS = (N_("Análise"), N_("Figuras"), N_("Aquisição"))
 ICONES_DAS_AREAS = ("onda", "pagina", "chip")
 
 
@@ -142,7 +144,7 @@ class BarraSuperior(QWidget):
         IconeDoTema(self.botao_projeto, "baixo", "texto2", tamanho=14)
         self.definir_projeto(self.tr("sem título"))
 
-        self.areas = Segmentado(list(AREAS), 0, icones=list(ICONES_DAS_AREAS))
+        self.areas = Segmentado([idioma.t(a) for a in AREAS], 0, icones=list(ICONES_DAS_AREAS))
         self.areas.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self.areas.escolhaMudou.connect(self.areaMudou)
 

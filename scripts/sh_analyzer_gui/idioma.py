@@ -58,6 +58,17 @@ def idioma_salvo() -> str:
     return escolha if escolha in IDIOMAS or escolha == PSEUDO else "sistema"
 
 
+def escolha_gravada() -> str:
+    """A escolha das Configurações, sem a variável de ambiente."""
+    escolha = ler_texto(CHAVE_DO_IDIOMA, "sistema")
+    return escolha if escolha in IDIOMAS else "sistema"
+
+
+def muda_ao_reabrir() -> bool:
+    """O idioma que a interface teria ao reabrir não é o de agora (o "Reabrir agora" das Configurações)."""
+    return idioma_efetivo() != idioma_atual()
+
+
 def mudar_idioma(escolha: str) -> None:
     """Grava a escolha (vale ao reabrir o aplicativo: os textos já montados não mudam sozinhos)."""
     if escolha not in IDIOMAS and escolha != PSEUDO:
@@ -74,30 +85,64 @@ def idioma_efetivo(escolha: str | None = None) -> str:
     return "pt-BR" if QLocale.system().name().lower().startswith("pt") else "en"
 
 
-class TradutorDoDicionario(QTranslator):
-    """O tradutor do Qt que responde pelo dicionário (ver o começo do arquivo). Sem a tradução, devolve ``""`` e o Qt
-    usa o texto original."""
+VARIAVEL_DA_COLETA = "SH_ANALYZER_TEXTOS_FALTANDO"
+"""Uma pasta: o aplicativo (e os testes) seguem em português, e cada processo grava nela, ao sair, os textos pedidos
+à tradução que o dicionário do inglês não tem (os que o código passa ao ``tr`` numa variável, que a varredura de
+:func:`textos_do_codigo` não vê). É assim que o dicionário se completa: a suíte da interface inteira com ela."""
 
-    def __init__(self, idioma: str, parent=None):
+
+class TradutorDoDicionario(QTranslator):
+    """O tradutor do Qt que responde pelo dicionário (ver o começo do arquivo). Sem a tradução, devolve ``None`` (o
+    ``QString`` nulo) e o Qt usa o texto original: um ``""`` seria uma tradução vazia, e o texto sumiria da janela. Na
+    coleta (:data:`VARIAVEL_DA_COLETA`), não traduz nada e anota o que falta."""
+
+    def __init__(self, idioma: str, parent=None, faltando: set[str] | None = None):
         super().__init__(parent)
         self.idioma = idioma
         self._dicionario = {} if idioma == PSEUDO else dicionario(idioma)
+        self.faltando = faltando
 
     def isEmpty(self) -> bool:
         return False
 
-    def translate(self, contexto, texto, desambiguacao=None, n=-1) -> str:
+    def translate(self, contexto, texto, desambiguacao=None, n=-1) -> str | None:
         if not texto:
-            return ""
+            return None
+        if self.faltando is not None:
+            if texto not in self._dicionario:
+                self.faltando.add(texto)
+            return None
         if self.idioma == PSEUDO:
             return f"[{texto}{'~' * max(1, len(texto) * 3 // 10)}]"
-        return self._dicionario.get(texto, "")
+        return self._dicionario.get(texto)
+
+
+def _ligar_a_coleta(app: QCoreApplication, pasta: str) -> None:
+    import atexit
+
+    faltando: set[str] = set()
+
+    def gravar_ao_sair():
+        if faltando:
+            destino = Path(pasta) / f"faltando-{os.getpid()}.jsonl"
+            with destino.open("a", encoding="utf-8") as f:
+                for texto in sorted(faltando):
+                    f.write(json.dumps(texto, ensure_ascii=False) + "\n")
+
+    global _tradutor
+    _tradutor = TradutorDoDicionario("en", app, faltando=faltando)
+    app.installTranslator(_tradutor)
+    atexit.register(gravar_ao_sair)
 
 
 def instalar(app: QCoreApplication | None = None, escolha: str | None = None) -> str:
     """Põe o tradutor do idioma na aplicação (troca o de antes) e devolve o idioma efetivo."""
     global _tradutor, _dicionario
     app = app or QCoreApplication.instance()
+    if os.environ.get(VARIAVEL_DA_COLETA) and app is not None:
+        if _tradutor is None or _tradutor.faltando is None:
+            _ligar_a_coleta(app, os.environ[VARIAVEL_DA_COLETA])
+        return "pt-BR"
     idioma = idioma_efetivo(escolha)
     if _tradutor is not None and app is not None:
         app.removeTranslator(_tradutor)
@@ -110,22 +155,29 @@ def instalar(app: QCoreApplication | None = None, escolha: str | None = None) ->
 
 
 def idioma_atual() -> str:
-    return _tradutor.idioma if _tradutor is not None else "pt-BR"
+    return _tradutor.idioma if _tradutor is not None and _tradutor.faltando is None else "pt-BR"
 
 
 def t(texto: str) -> str:
     """A tradução de um texto fora do Qt (as mensagens do ``sh_placa`` e dos dados), no idioma instalado."""
-    if _tradutor is not None and _tradutor.idioma == PSEUDO:
-        return _tradutor.translate("", texto)
+    if _tradutor is not None and (_tradutor.idioma == PSEUDO or _tradutor.faltando is not None):
+        return _tradutor.translate("", texto) or texto
     return _dicionario.get(texto, texto)
 
 
-FUNCOES_DE_TRADUCAO = ("tr", "_tr", "traduzir", "translate")
+def N_(texto: str) -> str:
+    """Marca um texto constante (um nome numa tupla, um rótulo num dicionário) para a varredura de
+    :func:`textos_do_codigo`, sem traduzi-lo: quem o mostra passa ele por :func:`t` (ou pelo ``tr``) na hora."""
+    return texto
+
+
+FUNCOES_DE_TRADUCAO = ("tr", "_tr", "traduzir", "translate", "t", "N_")
 
 
 def textos_do_codigo(raiz: Path | None = None) -> dict[str, list[str]]:
-    """Os textos literais que o código passa pela tradução (o ``tr``, o ``translate`` com o contexto, o ``traduzir``
-    e o ``_tr``), cada um com os arquivos em que aparece: o que o dicionário de cada idioma tem de cobrir."""
+    """Os textos literais que o código passa pela tradução (o ``tr``, o ``translate`` com o contexto, o ``traduzir``,
+    o ``_tr`` e o :func:`t`) ou marca com :func:`N_`, cada um com os arquivos em que aparece: o que o dicionário de
+    cada idioma tem de cobrir."""
     raiz = raiz or Path(__file__).resolve().parent
     saida: dict[str, list[str]] = {}
     for caminho in sorted(raiz.rglob("*.py")):
@@ -143,5 +195,6 @@ def textos_do_codigo(raiz: Path | None = None) -> dict[str, list[str]]:
     return saida
 
 
-__all__ = ["CHAVE_DO_IDIOMA", "IDIOMAS", "PSEUDO", "TradutorDoDicionario", "dicionario", "idioma_atual",
-           "idioma_efetivo", "idioma_salvo", "instalar", "mudar_idioma", "t", "textos_do_codigo"]
+__all__ = ["CHAVE_DO_IDIOMA", "IDIOMAS", "N_", "PSEUDO", "TradutorDoDicionario", "dicionario", "escolha_gravada",
+           "idioma_atual", "idioma_efetivo", "idioma_salvo", "instalar", "muda_ao_reabrir", "mudar_idioma", "t",
+           "textos_do_codigo"]
