@@ -40,6 +40,7 @@ import logging
 import os
 import time
 from dataclasses import asdict
+from datetime import datetime
 from functools import partial
 from pathlib import Path
 
@@ -336,6 +337,26 @@ class JanelaPrincipal(QMainWindow):
             Toast.mostrar(self, self.tr("O estado dos gráficos foi gravado em {}").format(caminho), "sucesso")
         return caminho
 
+    def relatar_problema(self, destino: Path | None = None) -> Path | None:
+        """O relato de um problema (``servicos/relato.py``) num ``.zip`` onde o usuário escolher."""
+        from .servicos.relato import montar_relato
+
+        if destino is None:
+            sugestao = f"relato-sh-analyzer-{datetime.now():%Y-%m-%d-%H%M}.zip"
+            destino = self.controle.dialogos.salvar_arquivo(self.tr("Relatar um problema"),
+                                                            self.tr("Arquivo zip (*.zip)"), sugestao)
+            if destino is None:
+                return None
+        try:
+            caminho = montar_relato(Path(destino))
+        except OSError as erro:
+            Toast.mostrar(self, self.tr("Não deu para gravar o relato: {}").format(erro), "erro")
+            return None
+        log.info("o relato de um problema foi gravado em %s", caminho)
+        Toast.mostrar(self, self.tr("O relato foi gravado em {}: mande-o com o que você fazia.").format(caminho),
+                      "sucesso")
+        return caminho
+
     # ------------------------------------------------------------------ o histórico do desfazer
 
     PASSOS_NO_HISTORICO = 25
@@ -399,6 +420,10 @@ class JanelaPrincipal(QMainWindow):
                    dica=self.tr("Grava num arquivo, na pasta do log, o estado de cada gráfico aberto: use antes de "
                                 "fechar uma vista que está desenhando errado, e mande o arquivo")).triggered.connect(
                        self.registrar_estado_dos_graficos)
+        self._acao("relatar_problema", self.tr("Relatar um problema…"), icone="alerta",
+                   dica=self.tr("Junta num .zip o registro do aplicativo, o estado dos gráficos e as versões, para "
+                                "mandar a quem cuida do programa (as capturas e os projetos ficam de fora)")
+                   ).triggered.connect(lambda: self.relatar_problema())
         self._acao("primeiros_passos", self.tr("Primeiros passos"),
                    dica=self.tr("Do nada à primeira medida, com uma captura de exemplo")).triggered.connect(
                        lambda: self.primeiros_passos.mostrar())

@@ -54,6 +54,7 @@ from ...dados import limites as lim
 from ...graficos.cursores import CursoresDaVista
 from ...graficos.faixa import EixoDoTema
 from ...graficos.ferramentas import FerramentasDosGraficos
+from ...graficos.mira import Mira
 from ...modelo.comandos import MudarOpcoesDaVista
 from ...modelo.objetos import Projeto, Traco, Vista
 from ...modelo.selecao import Selecao
@@ -99,6 +100,7 @@ class VistaLigada(QWidget):
         self._tempo = None
         self._tarefa = None
         self._caixa_ligada = None
+        self._mira = None
         coluna = QVBoxLayout(self)
         coluna.setContentsMargins(0, 0, 0, 0)
         coluna.setSpacing(0)
@@ -243,7 +245,16 @@ class VistaLigada(QWidget):
     def _ligacoes(self):
         t = self._tempo
         return ((t.regiaoMudou, self._regiao_de_la), (t.vista.tracoEntrou, self._tracos_de_la),
-                (t.vista.tracoSaiu, self._tracos_de_la), (t.vista.tracoMudou, self._traco_de_la))
+                (t.vista.tracoSaiu, self._tracos_de_la), (t.vista.tracoMudou, self._traco_de_la),
+                (t.miraMudou, self._mira_de_la))
+
+    def _mira_de_la(self, x: float) -> None:
+        """A mira ligada: o instante do mouse na vista de tempo, nas vistas com o tempo ligado ao dela."""
+        if not isValid(self) or self._caixa_ligada is None:
+            return
+        if self._mira is None:
+            self._mira = Mira(self)
+        self._mira.mostrar(None if math.isnan(x) else x, None, [self.grafico.getViewBox()])
 
     def _ligar_o_tempo(self, caixa: pg.ViewBox) -> None:
         """O eixo do tempo desta vista segue o da faixa principal da vista de tempo, e o contrário: o mesmo intervalo

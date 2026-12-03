@@ -505,7 +505,14 @@ gravada em `docs/gui-melhorias.md` como uma seção nova ("A avaliação da v1.0
 
 ---
 
-## G. As melhorias gerais (a lista ampla)
+## G. As melhorias gerais (a lista ampla) — a P1 feita em 02/12
+
+**O que foi feito** (a P1 da lista nova, `docs/gui-melhorias.md`, 10.1): o Y de cada faixa e o do espectro no
+projeto; "Relatar um problema…" (`servicos/relato.py`: o registro, o estado dos gráficos e as versões num `.zip`,
+sem as capturas nem o projeto); o estado vazio da vista de tempo com o botão "Abrir uma captura…"; a mira ligada
+(`graficos/mira.py`); os testes de desempenho sem a janela viva no fim; o espectro longo numa tarefa já era assim.
+A P2 e a P3 de lá seguem como a próxima lista.
+
 
 O que mais vale para o projeto, além do pedido. Cada item entra na lista nova (E) com a prioridade.
 
@@ -573,9 +580,9 @@ cobertura.
 | B | A barra das vistas, o espectro, a grade, as funções entre as vistas e as setas | **feita** |
 | C | As Figuras: medir, depois as propostas na ordem medida | **feita** |
 | D.1 | As propostas sem a bancada | **feita** |
-| E | A lista nova | médio |
+| E | A lista nova | **feita** |
 | F | O inglês, o Windows por inteiro, o AppImage e o macOS | grande |
-| G | As melhorias gerais, pela prioridade da lista nova | grande |
+| G | As melhorias gerais, pela prioridade da lista nova | **a P1 feita** |
 | H | A revisão da CI (com o `apt-get` da seção 0) | médio |
 | — | A v1.1: as notas da versão, a tag e a release (quando pedido); a sessão no Windows antes dela | pequeno |
 

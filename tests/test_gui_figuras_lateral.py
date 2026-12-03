@@ -25,7 +25,7 @@ def test_a_pagina_no_caber_os_modelos_no_mais_e_as_abas(janela, qtbot, tmp_path)
     assert pagina_mod.caber_salvo()
     # Nada de lista de modelos na lateral: os modelos estão na seta do +, cada um com a miniatura.
     assert not hasattr(area, "modelos")
-    acoes = area.menu_de_modelos.actions()
+    acoes = [a for a in area.menu_de_modelos.actions() if a.data()]  # as receitas e o separador vêm antes
     assert [a.data() for a in acoes] == [m.id for m in fig.MODELOS] and all(not a.icon().isNull() for a in acoes)
     antes = len(janela.projeto.figuras)
     next(a for a in acoes if a.data() == "slide").trigger()

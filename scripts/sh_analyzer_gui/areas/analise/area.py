@@ -346,6 +346,7 @@ class AreaDeAnalise(QObject):
         widget.regiaoMudou.connect(self._regiao_mudou)
         widget.regiaoMudou.connect(lambda *_a, v=vista: self.exibicaoMudou.emit(v))
         widget.semRegiao.connect(self._sem_regiao)
+        widget.abrirCapturaPedida.connect(lambda: self.janela.acoes["abrir"].trigger())
         self.abas.insertTab(i, widget, icone("onda", aparencia().tema.texto2), vista.nome)
         self._por_botao_de_fechar(i, widget)
         self.abas.setCurrentIndex(i)
@@ -585,12 +586,17 @@ class AreaDeAnalise(QObject):
 
     def restaurar_janelas(self, janelas: dict[str, tuple[float, float]],
                           cursores: dict[str, tuple[float, float]] | None = None,
-                          grades: dict[str, int] | None = None) -> None:
+                          grades: dict[str, int] | None = None,
+                          ys: dict[str, tuple] | None = None) -> None:
         """O x que cada vista mostrava quando o projeto foi salvo, os cursores ligados e a grade de leitura (pelo
         id): a de tempo e a de espectro mostram a janela assim que tiverem os dados."""
-        cursores, grades = cursores or {}, grades or {}
+        cursores, grades, ys = cursores or {}, grades or {}, ys or {}
         for vista in self.projeto.vistas:
             widget, janela = self.widget_da_vista(vista), janelas.get(vista.id)
+            if vista.id in ys and isinstance(widget, VistaDeTempo):
+                widget.mostrar_ys(ys[vista.id])
+            elif vista.id in ys and isinstance(widget, VistaDeEspectro) and ys[vista.id]:
+                widget.mostrar_y(*ys[vista.id][0][1:])
             ferramentas = getattr(widget, "ferramentas", None)
             if ferramentas is not None and vista.id in grades:
                 ferramentas.definir_grade(grades[vista.id])
@@ -609,6 +615,15 @@ class AreaDeAnalise(QObject):
         widget = self.widget_da_vista(vista)
         posicoes = widget.cursores if isinstance(widget, VistaDeTempo) else None
         return tuple(posicoes) if posicoes is not None else None
+
+    def ys_da_vista(self, vista: Vista) -> tuple[tuple[int, float, float], ...]:
+        """O Y que a vista mostra: o de cada faixa na de tempo, o do espectro; ``()`` nas outras."""
+        widget = self.widget_da_vista(vista)
+        if isinstance(widget, VistaDeTempo) and widget.tem_dados:
+            return widget.ys_das_faixas()
+        if isinstance(widget, VistaDeEspectro) and widget.resultados:
+            return ((0, *map(float, widget.grafico.getViewBox().viewRange()[1])),)
+        return ()
 
     def grade_da_vista(self, vista: Vista) -> int:
         """A grade de leitura da vista (0: desligada; 1: principal; 2: e a secundária)."""

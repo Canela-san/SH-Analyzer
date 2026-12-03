@@ -156,6 +156,7 @@ class VistaDeEspectro(QWidget):
         self._log_desenhado: bool | None = None               # a escala da frequência do último desenho
         self._opcoes_vistas = vista.opcoes                    # as da última mudança vista (para saber o que mudou)
         self._faixa_pedida: tuple[float, float] | None = None
+        self._y_pedido: tuple[float, float] | None = None     # o Y do projeto (vale no primeiro desenho)
         self._montar()
         self._espera_da_envoltoria = QTimer(self)
         self._espera_da_envoltoria.setSingleShot(True)
@@ -762,6 +763,9 @@ class VistaDeEspectro(QWidget):
             vb.autoRange(padding=0.02)
             if self._faixa_pedida is not None:              # a do projeto: o x dela, o y do ajuste
                 self.mostrar_frequencias(*self._faixa_pedida)
+            if self._y_pedido is not None:                  # e o y dele, se guardou
+                vb.setYRange(*self._y_pedido, padding=0)
+                self._y_pedido = None
         elif self._ajustar_y and prontos:
             self._ajustar_y = False
             limites = list(self._limites_y_visiveis(prontos).values())
@@ -861,6 +865,15 @@ class VistaDeEspectro(QWidget):
             self.grafico.getViewBox().setXRange(math.log10(f0), math.log10(f1), padding=0)
         elif f1 > f0:
             self.grafico.getViewBox().setXRange(f0, f1, padding=0)
+
+    def mostrar_y(self, y0: float, y1: float) -> None:
+        """O Y do projeto: agora, com o espectro desenhado; sem ele, no primeiro desenho."""
+        if not y1 > y0:
+            return
+        if self.resultados and not self._ajustar:
+            self.grafico.getViewBox().setYRange(y0, y1, padding=0)
+        else:
+            self._y_pedido = (float(y0), float(y1))
 
     @property
     def tem_dados(self) -> bool:

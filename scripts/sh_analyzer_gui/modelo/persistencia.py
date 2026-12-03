@@ -75,13 +75,15 @@ def descrever(projeto: Projeto, pasta: Path, *, layout: dict[str, str] | None = 
               versao_do_aplicativo: str = "",
               janelas: Callable[[Vista], tuple[float, float] | None] | None = None,
               cursores: Callable[[Vista], tuple[float, float] | None] | None = None,
-              grades: Callable[[Vista], int] | None = None) -> ProjetoSalvo:
+              grades: Callable[[Vista], int] | None = None,
+              ys: Callable[[Vista], tuple] | None = None) -> ProjetoSalvo:
     """O projeto como vai para o arquivo; os caminhos das capturas ficam relativos a ``pasta`` (a do projeto).
     ``janelas(vista)`` e ``cursores(vista)``: o x que cada vista mostra e os cursores ligados dela (a Análise sabe),
     para ela voltar igual; ``grades(vista)``, a grade de leitura de cada uma."""
     vistas = tuple(replace(descrever_vista(v), janela=janelas(v) if janelas is not None else None,
                            cursores=cursores(v) if cursores is not None else None,
-                           grade=grades(v) if grades is not None else 0) for v in projeto.vistas)
+                           grade=grades(v) if grades is not None else 0,
+                           ys=ys(v) if ys is not None else ()) for v in projeto.vistas)
     return ProjetoSalvo(tuple(descrever_fonte(f, Path(pasta)) for f in projeto.fontes), vistas, dict(layout or {}),
                         versao_do_aplicativo, projeto.modelos_de_captura, projeto.figuras)
 

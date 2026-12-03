@@ -38,18 +38,22 @@ ligado entre elas.
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pyqtgraph as pg
-from PySide6.QtCore import QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QKeySequence
 from PySide6.QtWidgets import QGraphicsItem, QLabel, QSizePolicy, QToolButton, QVBoxLayout, QWidget
 from shiboken6 import isValid
 from supraharmonicos.api import ErroSHAN
 
 from ...componentes.barra_da_vista import BarraDaVista
+from ...componentes.basicos import Botao
 from ...componentes.chip import ChipDeTraco
 from ...componentes.fluxo import LayoutDeFluxo
 from ...componentes.numeros import decimal, formatar_si, separador_decimal
+from ...componentes.painel import EstadoVazio
 from ...dados import unidades
 from ...dados.medida_da_anotacao import LIMITE_DE_AMOSTRAS as LIMITE_DA_MEDIDA
 from ...dados.medida_da_anotacao import ValorDaMedida, medir
@@ -60,6 +64,7 @@ from ...graficos.escalas import Afim, EscalasDaCaixa
 from ...graficos.faixa import LARGURA_DO_EIXO_Y, CaixaDaFaixa, EixoDoTema, GradeDoTema
 from ...graficos.ferramentas import FerramentasDosGraficos, Leitura, leitura_do_traco
 from ...graficos.minimapa import Minimapa
+from ...graficos.mira import Mira
 from ...graficos.traco_lod import TracoLOD
 from ...modelo.comandos import MudarOpcoesDaVista, MudarTracos
 from ...modelo.objetos import FonteDoProjeto, Projeto, Traco, Vista
@@ -91,6 +96,8 @@ class VistaDeTempo(QWidget):
     regiaoMudou = Signal(float, float, bool)      # início, fim (s), se é a dos cursores
     semRegiao = Signal()                          # nenhum traço desenhado: nada a medir
     tempoMudou = Signal(float, float)             # a janela de tempo (s), a cada passo do zoom e do pan (a grade)
+    abrirCapturaPedida = Signal()                 # o botão do estado vazio
+    miraMudou = Signal(float)                     # o instante sob o mouse (s; NaN: o mouse saiu): a mira ligada
 
     def __init__(self, vista: Vista, projeto: Projeto, selecao: Selecao, parent: QWidget | None = None,
                  materializacoes: ServicoDeMaterializacao | None = None):
@@ -136,9 +143,19 @@ class VistaDeTempo(QWidget):
         self.grafico.ci.setContentsMargins(0, 4, 8, 0)
         self.minimapa = Minimapa()
         self.minimapa.janelaPedida.connect(self._janela_do_minimapa)
-        self.vazio = QLabel(self.tr("Nenhum traço nesta vista. Dê um duplo clique num canal do painel do projeto."))
+        # A mira ligada (docs/gui-melhorias.md, 10.1): o instante do mouse nas outras faixas e nas vistas ligadas.
+        self.mira = Mira(self)
+        self.grafico.scene().sigMouseMoved.connect(self._mira_movida)
+        self.grafico.viewport().installEventFilter(self)
+        # O estado vazio com a ação que resolve (docs/gui-melhorias.md, 10.1): abrir uma captura.
+        abrir = Botao(self.tr("Abrir uma captura…"), "secundario", "pasta")
+        abrir.setObjectName("abrir_captura_da_vista")
+        abrir.clicked.connect(self.abrirCapturaPedida)
+        self.vazio = EstadoVazio(self.tr("Nenhum traço nesta vista"),
+                                 self.tr("Dê um duplo clique num canal do painel do projeto, ou abra uma captura (Ctrl+O; "
+                                         "também dá para arrastar o arquivo para a janela)."),
+                                 icone_nome="onda", botao=abrir, largura_do_texto=360)
         self.vazio.setObjectName("vazio_vista")
-        self.vazio.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         coluna = QVBoxLayout(self)
         coluna.setContentsMargins(0, 0, 0, 0)
@@ -151,6 +168,7 @@ class VistaDeTempo(QWidget):
 
         self._arrasto: tuple | None = None     # Alt + arrastar: o traço, o deslocamento no começo e a marca do gesto
         self._janela_pedida: tuple[float, float] | None = None   # a do projeto, antes de haver o que desenhar
+        self._ys_pedidos: dict[int, tuple[float, float]] = {}      # o Y de cada faixa no projeto (vale no ajuste)
         self._parada = QTimer(self)
         self._parada.setSingleShot(True)
         self._parada.setInterval(PARADA_DO_HISTORICO_MS)
@@ -857,6 +875,27 @@ class VistaDeTempo(QWidget):
         if limites:
             y0, y1 = min(a for a, _ in limites), max(b for _, b in limites)
             faixa.getViewBox().setYRange(y0, y1 if y1 > y0 else y0 + 1e-12, padding=0.05)
+            pedido = self._ys_pedidos.pop(numero_da_faixa, None)
+            if pedido is not None:                   # o Y que o projeto guardou fica no lugar do ajuste
+                faixa.getViewBox().setYRange(*pedido, padding=0)
+
+    def ys_das_faixas(self) -> tuple[tuple[int, float, float], ...]:
+        """O Y de cada faixa (o número dela e a faixa visível), para o projeto."""
+        return tuple((n, *map(float, f.getViewBox().viewRange()[1])) for n, f in sorted(self.faixas.items()))
+
+    def mostrar_ys(self, ys) -> None:
+        """O Y de cada faixa ``(número, y0, y1)``: agora, nas faixas que já têm dados; nas outras, quando eles
+        chegarem (no lugar do ajuste)."""
+        for numero, y0, y1 in ys:
+            if not y1 > y0:
+                continue
+            faixa = self.faixas.get(int(numero))
+            tem_dados = faixa is not None and any(self.faixa_de(t) == numero and i.dados[0].n_amostras
+                                                  for t, i in self.itens.items())
+            if tem_dados:
+                faixa.getViewBox().setYRange(y0, y1, padding=0)
+            else:
+                self._ys_pedidos[int(numero)] = (float(y0), float(y1))
 
     def _pedir_previas(self) -> None:
         """A prévia da janela visível (com folga) de cada traço que ainda não ficou pronto e que a prévia atual e o
@@ -1279,8 +1318,23 @@ class VistaDeTempo(QWidget):
 
     # ------------------------------------------------------------------ tema
 
+    def _mira_movida(self, posicao) -> None:
+        if not isValid(self):
+            return
+        caixas = [f.getViewBox() for f in self.faixas.values()]
+        sob = next((c for c in caixas if posicao is not None and c.sceneBoundingRect().contains(posicao)), None)
+        x = float(sob.mapSceneToView(posicao).x()) if sob is not None else None
+        self.mira.mostrar(x, sob, caixas)
+        self.miraMudou.emit(math.nan if x is None else x)
+
+    def eventFilter(self, objeto, evento) -> bool:
+        if evento.type() == QEvent.Type.Leave and objeto is self.grafico.viewport():
+            self._mira_movida(None)                  # o mouse saiu do gráfico: a mira some
+        return super().eventFilter(objeto, evento)
+
     def _tema_mudou(self, t: Tema) -> None:
         self.grafico.setBackground(QColor(t.afundada))
+        self.mira.aplicar_tema(t)
         for faixa in self.faixas.values():
             faixa.getViewBox().aplicar_tema(t)
             faixa.grade.aplicar_tema(t)

@@ -113,6 +113,16 @@ faixa (Shift: 50 %). **+ e −** aproximam e afastam o x no centro (Alt + e Alt 
 mouse passou por último. Com um cursor ou uma anotação escolhida, as setas andam ela; o Esc solta, e elas voltam a
 andar o gráfico.
 
+**A mira ligada:** com o mouse numa faixa da vista de tempo, uma linha fina marca o mesmo instante nas outras
+faixas e nas vistas que seguem o tempo dela (as bandas, o espectrograma, a qualidade, os eventos).
+
+**O projeto guarda o que cada vista mostra:** o x, o Y de cada faixa da vista de tempo, o Y do espectro, os cursores
+e a grade de leitura voltam como estavam.
+
+**Um problema?** "Relatar um problema…" (na paleta de comandos, Ctrl+K) grava num `.zip` o registro do aplicativo, o
+estado dos gráficos abertos e as versões, para mandar a quem cuida do programa; as capturas, os projetos e o
+caderno ficam de fora. Se um gráfico desenhar errado, Ctrl+Shift+F5 o refaz.
+
 ## A vista de tempo {#tempo}
 
 A forma de onda de cada traço, desenhada da pirâmide da captura (a navegação é imediata, mesmo em capturas de horas:

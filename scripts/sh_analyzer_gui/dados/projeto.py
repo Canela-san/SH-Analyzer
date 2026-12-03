@@ -104,6 +104,7 @@ class VistaSalva:
     janela: tuple[float, float] | None = None     # o x que a vista mostrava (s ou Hz; a versão 7)
     cursores: tuple[float, float] | None = None   # os cursores da vista de tempo, ligados (s; a versão 7)
     grade: int = 0                                # a grade de leitura: 0 desligada, 1 principal, 2 + secundária
+    ys: tuple[tuple[int, float, float], ...] = ()   # o Y de cada faixa (a de tempo) ou o do espectro (v1.1)
 
 
 @dataclass(frozen=True)
@@ -178,7 +179,8 @@ def _vista_para_dict(v: VistaSalva) -> dict:
             **({"anotacoes": [anot.para_dict(a) for a in v.anotacoes]} if v.anotacoes else {}),
             **({"janela": list(v.janela)} if v.janela is not None else {}),
             **({"cursores": list(v.cursores)} if v.cursores is not None else {}),
-            **({"grade": v.grade} if v.grade else {})}
+            **({"grade": v.grade} if v.grade else {}),
+            **({"y": [list(y) for y in v.ys]} if v.ys else {})}
 
 
 def _fonte_para_dict(fonte: FonteSalva) -> dict:
@@ -299,7 +301,22 @@ def _vista_de_dict(v, onde: str, ids: list[str], campos_da_receita: set[str]) ->
         raise ProjetoInvalido(str(e)) from None
     return VistaSalva(id=_campo(v, "id", str, onde), nome=nome, tipo=tipo, tracos=tuple(tracos), opcoes=opcoes,
                       anotacoes=anotacoes, janela=_par(v.get("janela"), ordenado=True),
-                      cursores=_par(v.get("cursores")), grade=_grade(v.get("grade", 0)))
+                      cursores=_par(v.get("cursores")), grade=_grade(v.get("grade", 0)), ys=_ys(v.get("y")))
+
+
+def _ys(valor) -> tuple[tuple[int, float, float], ...]:
+    """O Y de cada faixa ``[número, y0, y1]``: o estado da tela; um estragado fica de fora (a faixa se ajusta)."""
+    if not isinstance(valor, list):
+        return ()
+    saida = []
+    for item in valor:
+        if not (isinstance(item, list) and len(item) == 3 and isinstance(item[0], int)
+                and not isinstance(item[0], bool)):
+            continue
+        par = _par(item[1:], ordenado=True)
+        if par is not None:
+            saida.append((item[0], *par))
+    return tuple(saida)
 
 
 def _grade(valor) -> int:

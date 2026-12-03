@@ -225,6 +225,10 @@ def test_a_grade_vai_para_o_projeto(janela, todas, tmp_path, qtbot):  # noqa: F8
     tempo = todas["tempo"]
     tempo.ferramentas.definir_grade(COM_SECUNDARIA)
     todas["espectro"].ferramentas.definir_grade(PRINCIPAL)
+    # O Y de cada faixa e o do espectro também vão (a lista nova, P1): antes, só o x voltava.
+    numero, faixa = next(iter(tempo.faixas.items()))
+    faixa.getViewBox().setYRange(-0.5, 0.25, padding=0)
+    todas["espectro"].grafico.getViewBox().setYRange(-90.0, -10.0, padding=0)
     caminho = tmp_path / "grade.shproj"
     assert janela.controle.salvar_como(caminho)
     ids = {tempo.vista.id: COM_SECUNDARIA, todas["espectro"].vista.id: PRINCIPAL}
@@ -234,6 +238,12 @@ def test_a_grade_vai_para_o_projeto(janela, todas, tmp_path, qtbot):  # noqa: F8
         w = janela.area.widget_da_vista(vista)
         if w is not None and vista.id in ids:
             assert w.ferramentas.modo_da_grade == ids[vista.id], vista.nome
+        if w is not None and vista.tipo == "tempo":
+            qtbot.waitUntil(lambda w=w: w.tem_dados and numero in w.faixas and not w._ys_pedidos, timeout=10_000)
+            assert w.faixas[numero].getViewBox().viewRange()[1] == pytest.approx([-0.5, 0.25], abs=1e-6)
+        if w is not None and vista.tipo == "espectro":
+            qtbot.waitUntil(lambda w=w: bool(w.resultados) and w._y_pedido is None, timeout=10_000)
+            assert w.grafico.getViewBox().viewRange()[1] == pytest.approx([-90.0, -10.0], abs=1e-6)
 
 
 def test_a_figura_da_vista_herda_a_grade(janela, todas):  # noqa: F811

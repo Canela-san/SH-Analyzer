@@ -130,6 +130,7 @@ def test_g1_oito_faixas_na_vista_de_tempo(request, tmp_path, monkeypatch):
         navegar.percorrer_zoom(app, vista.grafico, item, len(canal.amostras), canal.taxa_hz))
     janela.projeto.pilha.setClean()
     janela.close()
+    janela.deleteLater()                       # sem ele, o teardown acusava a janela viva (v1.1, a lista nova)
     assert p95 <= 0.016, f"mediana {mediana * 1e3:.1f} ms, p95 {p95 * 1e3:.1f} ms"
 
 
@@ -187,6 +188,7 @@ def test_g1_oito_faixas_com_a_cadeia_durante_e_depois_das_materializacoes(reques
         navegar.percorrer_zoom(app, vista.grafico, item, len(canal.amostras), canal.taxa_hz))
     janela.projeto.pilha.setClean()
     janela.close()
+    janela.deleteLater()
     texto = ", ".join(f"{nome}: mediana {m * 1e3:.1f} ms, p95 {p * 1e3:.1f} ms"
                       for nome, (m, p) in (("durante", durante), ("depois", depois)))
     assert durante[1] <= 0.016 and depois[1] <= 0.016, texto
