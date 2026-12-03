@@ -90,7 +90,7 @@ class OpcoesDoEspectro:
     trecho: str = "cursores"                   # os cursores da vista de tempo; sem eles, a janela visível
     vista_de_tempo: str | None = None          # o id da vista de tempo ligada (None: a primeira do projeto)
     picos: int = 5
-    harmonicos: bool = True
+    harmonicos: bool = False                  # as linhas dos harmônicos de f₁ (desligadas ao abrir: v1.1)
     diferenca: bool = False                    # os outros traços menos o primeiro, em dB (comparar capturas)
     faixas_cenelec: bool = False               # marca as faixas A a D da EN 50065-1 (só no desenho)
 

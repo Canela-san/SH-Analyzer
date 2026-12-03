@@ -23,14 +23,14 @@ from pathlib import Path
 import numpy as np
 import pyqtgraph as pg
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QIcon, QPixmap
+from PySide6.QtGui import QAction, QColor, QIcon, QKeySequence, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView,
-    QHBoxLayout,
     QHeaderView,
     QLabel,
     QListWidget,
     QListWidgetItem,
+    QSizePolicy,
     QSplitter,
     QTableWidget,
     QTableWidgetItem,
@@ -39,12 +39,13 @@ from PySide6.QtWidgets import (
 )
 from shiboken6 import isValid
 
-from ...ajuda import botao_de_ajuda
+from ...componentes.barra_da_vista import BarraDaVista
 from ...componentes.basicos import Botao
 from ...componentes.numeros import decimal, formatar_si
 from ...dados import perfis_de_sonda as ps
 from ...dados.cadeia import CorrecaoSonda
 from ...graficos.faixa import EixoDoTema, GradeDoTema
+from ...graficos.ferramentas import FerramentasDosGraficos
 from ...modelo.comandos import MudarOpcoesDaVista
 from ...modelo.objetos import Projeto, Vista
 from ...tema.aplicar import aparencia
@@ -74,19 +75,16 @@ class VistaDePerfis(QWidget):
         self._itens_do_bode: list = []
         self._pontos: list[tuple[str, int, float, float, float | None]] = []   # (caminho, i, log f, dB, graus)
 
-        barra = QWidget()
-        barra.setObjectName("barra_da_vista")
-        linha = QHBoxLayout(barra)
-        linha.setContentsMargins(10, 6, 10, 6)
+        barra = self.barra = BarraDaVista()
         self.abrir = Botao(self.tr("Abrir um perfil…"), "secundario", "pasta")
         self.abrir.setObjectName("abrir_perfil")
         self.abrir.clicked.connect(self._abrir_um_perfil)
         self.info = QLabel()
         self.info.setObjectName("info_sonda")
         self.info.setWordWrap(True)
-        linha.addWidget(self.abrir)
-        linha.addWidget(self.info, 1)
-        linha.addWidget(botao_de_ajuda("perfis"))
+        self.info.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        barra.adicionar_escolha(self.abrir)
+        barra.adicionar_no_meio(self.info)
 
         self.lista = QListWidget()
         self.lista.setObjectName("lista_de_perfis")
@@ -129,6 +127,21 @@ class VistaDePerfis(QWidget):
         self.valor_no_mouse.hide()
         self.magnitude.addItem(self.valor_no_mouse, ignoreBounds=True)
         self.grafico.scene().sigMouseMoved.connect(self._mouse_moveu)
+        # As ferramentas de todos os gráficos (a grade, os valores, as setas, o zoom): o ganho já mostra o ponto
+        # perto do mouse sempre; o "Valores" lê a fase.
+        self.ferramentas = FerramentasDosGraficos(self, graficos=lambda: [self.magnitude, self.fase],
+                                                  ler=lambda plot, _x, _y: [] if plot is self.magnitude else None)
+        f = self.ferramentas
+        for acao, nome, menu in ((f.acao_voltar, "voltar", None), (f.acao_ajustar, "ajustar", None),
+                                 (f.acao_caixa, "caixa", None), (f.acao_grade, "grade", f.menu_da_grade),
+                                 (f.acao_valores, "valores", None)):
+            barra.adicionar_ferramenta(acao, nome, menu=menu)
+        barra.adicionar_ajuda("perfis")
+        esc = QAction(self)
+        esc.setShortcut(QKeySequence(Qt.Key.Key_Escape))
+        esc.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        esc.triggered.connect(lambda _=False: self.ferramentas.esc())
+        self.addAction(esc)
 
         self.canais = QTableWidget(0, len(COLUNAS))
         self.canais.setObjectName("canais_e_perfis")

@@ -39,6 +39,7 @@ class CursoresDaVista(QObject):
         self.para_eixo, self.do_eixo = para_eixo, do_eixo
         self.posicoes: list[float] | None = None          # na unidade dos dados; None: desligados
         self.ativo = 1                                     # o último mexido (as setas movem ele)
+        self.escolhido = False                             # as setas andam o cursor (o Esc solta: andam o gráfico)
         self.linhas: list[list[pg.InfiniteLine]] = []      # por cursor, uma linha por caixa
         self._caixas: list[pg.ViewBox] = []
         self._sincronizando = False
@@ -58,11 +59,13 @@ class CursoresDaVista(QObject):
         if self.posicoes is None:
             largura = janela[1] - janela[0]
             self.posicoes = [janela[0] + largura / 3, janela[0] + 2 * largura / 3]
+        self.escolhido = True
         self.por_nas(self._caixas)
         self.mudou.emit()
 
     def desligar(self) -> None:
         self.posicoes = None
+        self.escolhido = False
         self.por_nas(self._caixas)
         self.mudou.emit()
 
@@ -111,12 +114,14 @@ class CursoresDaVista(QObject):
             return
         self.posicoes[k] = float(valor)
         self.ativo = k
+        self.escolhido = True
         self.reposicionar()
         self.mudou.emit()
 
     def andar(self, passos: int, passo: float) -> bool:
-        """As setas: o cursor ativo anda ``passos`` vezes ``passo`` (uma amostra, um bin)."""
-        if self.posicoes is None or passo <= 0:
+        """As setas: o cursor ativo anda ``passos`` vezes ``passo`` (uma amostra, um bin), se está escolhido (ao
+        ligar, ao arrastar; o Esc solta)."""
+        if self.posicoes is None or passo <= 0 or not self.escolhido:
             return False
         self.mover(self.ativo, self.posicoes[self.ativo] + passos * passo)
         return True
@@ -127,6 +132,7 @@ class CursoresDaVista(QObject):
         k = linha.indice_do_cursor
         self.posicoes[k] = float(self.do_eixo(linha.value()))
         self.ativo = k
+        self.escolhido = True
         self._sincronizando = True
         try:
             for outra in self.linhas[k]:
@@ -135,6 +141,11 @@ class CursoresDaVista(QObject):
         finally:
             self._sincronizando = False
         self.mudou.emit()
+
+    def soltar(self) -> bool:
+        """O Esc: as setas deixam de andar o cursor e voltam a andar o gráfico. Devolve se havia um escolhido."""
+        escolhido, self.escolhido = self.escolhido, False
+        return escolhido and self.posicoes is not None
 
     # ------------------------------------------------------------------ o tema
 

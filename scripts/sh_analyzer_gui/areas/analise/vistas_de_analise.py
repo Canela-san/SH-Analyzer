@@ -177,7 +177,7 @@ def _botao_de_copiar(vista, nome: str, rotulo: str, dica: str, texto) -> QToolBu
             QGuiApplication.clipboard().setText(conteudo)
 
     botao.clicked.connect(copiar)
-    vista._linha.addWidget(botao)
+    vista.barra.adicionar_escolha(botao)
     return botao
 
 
@@ -198,7 +198,7 @@ class VistaDeXY(_ComSegundoTraco, VistaLigada):
                                              "no vertical"))
         self.com_potencia.toggled.connect(lambda v: self._mudar(potencia=bool(v)))
         for w in (QLabel(self.tr("contra")), self.seletor_y, self.com_potencia):
-            self._linha.addWidget(w)
+            self.barra.adicionar_escolha(w)
         self.grafico = pg.PlotWidget(axisItems={"bottom": EixoDoTema("bottom"), "left": EixoDoTema("left")})
         self.grafico.setObjectName("grafico_xy")
         self.grafico.setMenuEnabled(False)
@@ -315,7 +315,7 @@ class VistaDeHistograma(VistaLigada):
         self.acumulada.setToolTip(self.tr("A curva acumulada (a CDF: a fração das amostras abaixo de cada valor)"))
         self.acumulada.toggled.connect(lambda v: self._mudar(acumulada=bool(v)))
         for w in (QLabel(self.tr("Colunas")), self.colunas, self.escala, self.acumulada):
-            self._linha.addWidget(w)
+            self.barra.adicionar_escolha(w)
         self.grafico = pg.PlotWidget(axisItems={"bottom": EixoDoTema("bottom"), "left": EixoDoTema("left")})
         self.grafico.setObjectName("grafico_histograma")
         self.grafico.setMenuEnabled(False)
@@ -464,7 +464,7 @@ class VistaDeEventos(VistaLigada):
             self.filtro.addItem(self.tr(nome), tipo)
         self.filtro.currentIndexChanged.connect(lambda _: self._desenhar() if self.resultado is not None else None)
         for w in (self.tensao, rotulo, self.referencia, self.supra, self.filtro):
-            self._linha.addWidget(w)
+            self.barra.adicionar_escolha(w)
         self.grafico = pg.PlotWidget(axisItems={"bottom": EixoDoTema("bottom"),
                                                 "left": EixoDoTema("left", categorias=True)})
         self.grafico.setObjectName("grafico_eventos")
@@ -651,7 +651,7 @@ class VistaDeQualidade(VistaLigada):
                                        "corrente, desligue"))
         self.marcar.toggled.connect(lambda v: self._mudar(marcar=bool(v)))
         for w in (self.indice, self.agregados, self.marcar):
-            self._linha.addWidget(w)
+            self.barra.adicionar_escolha(w)
         _botao_de_copiar(self, "copiar_janelas_da_qualidade", self.tr("Copiar as janelas"),
                          self.tr("Copia todos os índices de cada janela (uma linha por janela) para a planilha"),
                          self.texto_das_janelas)
@@ -824,7 +824,7 @@ class VistaDeTransferencia(_ComSegundoTraco, VistaLigada):
                                   "médias e um intervalo de confiança mais largo"))
         self.resolucao.valorMudou.connect(lambda v: self._mudar(resolucao_hz=float(v)))
         for w in (QLabel("→"), self.seletor_y, rotulo, self.resolucao):
-            self._linha.addWidget(w)
+            self.barra.adicionar_escolha(w)
         _botao_de_copiar(self, "copiar_transferencia", self.tr("Copiar os dados"),
                          self.tr("Copia a frequência, |H| e o intervalo dele, a fase, a coerência e as densidades "
                                  "para a planilha"), self.texto_dos_dados)

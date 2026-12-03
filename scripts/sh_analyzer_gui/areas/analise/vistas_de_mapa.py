@@ -36,29 +36,29 @@ from PySide6.QtWidgets import (
     QComboBox,
     QHeaderView,
     QLabel,
-    QSizePolicy,
     QSpinBox,
     QSplitter,
     QTableWidget,
-    QToolButton,
     QVBoxLayout,
     QWidget,
 )
 from shiboken6 import isValid
 
-from ...ajuda import SECAO_DO_TIPO, botao_de_ajuda
+from ...ajuda import SECAO_DO_TIPO
+from ...componentes.barra_da_vista import BarraDaVista
 from ...componentes.basicos import CampoComUnidade, Segmentado
-from ...componentes.fluxo import LayoutDeFluxo
 from ...componentes.numeros import decimal, formatar_si
 from ...configuracao import pasta_dos_limites
 from ...dados import espectros as esp
 from ...dados import limites as lim
 from ...graficos.cursores import CursoresDaVista
 from ...graficos.faixa import EixoDoTema
+from ...graficos.ferramentas import FerramentasDosGraficos
 from ...modelo.comandos import MudarOpcoesDaVista
 from ...modelo.objetos import Projeto, Traco, Vista
 from ...modelo.selecao import Selecao
 from ...tema.aplicar import aparencia
+from ...tema.icones import IconeDoTema
 from ...tema.tokens import Tema, cor_do_traco
 from .medidas import LinhaDaTabela, MedidasDaVista, celula, numero_para_planilha
 
@@ -102,13 +102,9 @@ class VistaLigada(QWidget):
         coluna = QVBoxLayout(self)
         coluna.setContentsMargins(0, 0, 0, 0)
         coluna.setSpacing(0)
-        barra = QWidget()
-        barra.setObjectName("barra_vista")
-        politica = QSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
-        politica.setHeightForWidth(True)
-        barra.setSizePolicy(politica)
-        self._linha = LayoutDeFluxo(barra, espaco=8)          # quebra em linhas: nada espremido até cortar o texto
-        self._linha.setContentsMargins(8, 4, 8, 4)
+        # A barra única das vistas (componentes/barra_da_vista.py): o traço, o trecho e as escolhas da vista à
+        # esquerda; as ferramentas de todos os gráficos à direita (graficos/ferramentas.py).
+        barra = self.barra = BarraDaVista()
         self.seletor = QComboBox()
         self.seletor.setObjectName("traco_da_vista")
         self.seletor.setToolTip(self.tr("O traço da vista de tempo"))
@@ -117,8 +113,8 @@ class VistaLigada(QWidget):
         self.trecho.setToolTip(self.tr("O trecho: a captura inteira, a janela visível da vista de tempo ou a região "
                                        "dos cursores dela"))
         self.trecho.escolhaMudou.connect(lambda i: self._mudar(trecho=TRECHOS[i]))
-        self._linha.addWidget(self.seletor)
-        self._linha.addWidget(self.trecho)
+        barra.adicionar_escolha(self.seletor)
+        barra.adicionar_escolha(self.trecho)
         coluna.addWidget(barra)
         self._montar_conteudo(coluna)
         self.acao_cursores = QAction(self.tr("Cursores"), self)
@@ -126,23 +122,25 @@ class VistaLigada(QWidget):
         self.acao_cursores.setShortcut(QKeySequence("C"))
         self.acao_cursores.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
         self.acao_cursores.setToolTip(self.tr("Os cursores A e B, com a distância entre eles (C)"))
+        IconeDoTema(self.acao_cursores, "cursores", papel_ligado="acento")
         self.addAction(self.acao_cursores)
-        botao = QToolButton()
-        botao.setObjectName("botao_cursores")
-        botao.setDefaultAction(self.acao_cursores)
-        botao.setAutoRaise(True)
-        self._linha.addWidget(botao)
-        self._linha.addWidget(botao_de_ajuda(SECAO_DO_TIPO.get(vista.tipo, "janela")))
         self.cursores = CursoresDaVista(parent=self)
         self.cursores.por_nas([self.grafico.getViewBox()])
         self.cursores.mudou.connect(self.emitir_regiao)
         self.acao_cursores.toggled.connect(self._ligar_cursores)
-        for tecla, passos in (("Left", -1), ("Right", 1), ("Shift+Left", -10), ("Shift+Right", 10)):
-            andar = QAction(self)
-            andar.setShortcut(QKeySequence(tecla))
-            andar.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
-            andar.triggered.connect(lambda _=False, n=passos: self.cursores.andar(n, self._passo_do_cursor()))
-            self.addAction(andar)
+        self.ferramentas = FerramentasDosGraficos(self, andar=self._andar_escolhido)
+        self.acao_valores = self.ferramentas.acao_valores
+        esc = QAction(self)
+        esc.setShortcut(QKeySequence(Qt.Key.Key_Escape))
+        esc.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        esc.triggered.connect(lambda _=False: self.ferramentas.esc() or self.cursores.soltar())
+        self.addAction(esc)
+        f = self.ferramentas
+        for acao, nome, menu in ((f.acao_voltar, "voltar", None), (f.acao_ajustar, "ajustar", None),
+                                 (f.acao_caixa, "caixa", None), (f.acao_grade, "grade", f.menu_da_grade),
+                                 (f.acao_valores, "valores", None), (self.acao_cursores, "cursores", None)):
+            barra.adicionar_ferramenta(acao, nome, menu=menu)
+        barra.adicionar_ajuda(SECAO_DO_TIPO.get(vista.tipo, "janela"))
         self.info = QLabel()
         self.info.setObjectName("info_vista")
         self.info.setWordWrap(True)
@@ -160,6 +158,10 @@ class VistaLigada(QWidget):
         self._tema_mudou(aparencia().tema)
         self._mostrar_opcoes()
         self._pedir()
+
+    def _andar_escolhido(self, dx: int, _dy: int, grande: bool) -> bool:
+        """As setas ← e → andam o cursor escolhido (um passo; Shift: 10); sem ele (ou depois do Esc), o gráfico."""
+        return bool(dx) and self.cursores.andar(dx * (10 if grande else 1), self._passo_do_cursor())
 
     # ------------------------------------------------------------------ para as subclasses
 
@@ -516,13 +518,13 @@ class VistaDeBandas(VistaLigada):
         self.limite.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.limite.setMinimumContentsLength(22)
         self.limite.activated.connect(self._limite_escolhido)
-        self._linha.addWidget(self.estatistica)
-        self._linha.addWidget(self.sincronizar)
-        self._linha.addWidget(self.limite)
+        self.barra.adicionar_escolha(self.estatistica)
+        self.barra.adicionar_escolha(self.sincronizar)
+        self.barra.adicionar_escolha(self.limite)
         self.grafico = self._novo_grafico()
         self.grafico.setObjectName("mapa_bandas")
         self.grafico.setLabel("left", self.tr("banda"), units="Hz")
-        self.imagem, self.barra = _imagem_com_barra(self.grafico, self.tr("nível RMS da banda (dB)"))
+        self.imagem, self.barra_de_cores = _imagem_com_barra(self.grafico, self.tr("nível RMS da banda (dB)"))
         self.perfil = pg.PlotWidget(axisItems={"bottom": EixoDoTema("bottom"), "left": EixoDoTema("left")})
         self.perfil.setObjectName("perfil_bandas")
         self.perfil.setMenuEnabled(False)
@@ -690,7 +692,7 @@ class VistaDeBandas(VistaLigada):
         self.imagem.setImage(niveis_db, autoLevels=False)
         finitos = niveis_db[np.isfinite(niveis_db)]
         topo = float(np.max(finitos)) if len(finitos) else 0.0
-        self.barra.setLevels((max(float(np.min(finitos)), topo - 80.0) if len(finitos) else -1.0, topo))
+        self.barra_de_cores.setLevels((max(float(np.min(finitos)), topo - 80.0) if len(finitos) else -1.0, topo))
         t0 = self._tempo_do_trecho()
         largura = (b.tempos_s[-1] + b.duracao_janela_s) if len(b.tempos_s) else b.duracao_janela_s
         f0 = float(b.centros_hz[0] - b.largura_hz / 2)
@@ -746,14 +748,14 @@ class VistaDeEspectrograma(VistaLigada):
         self.faixa.setToolTip(self.tr("A faixa dinâmica do mapa de cores, abaixo do nível mais alto"))
         self.faixa.setMaximumWidth(80)
         self.faixa.valorMudou.connect(lambda v: self._mudar(faixa_dinamica_db=v))
-        self._linha.addWidget(QLabel(self.tr("Resolução")))
-        self._linha.addWidget(self.resolucao)
-        self._linha.addWidget(QLabel(self.tr("Faixa")))
-        self._linha.addWidget(self.faixa)
+        self.barra.adicionar_escolha(QLabel(self.tr("Resolução")))
+        self.barra.adicionar_escolha(self.resolucao)
+        self.barra.adicionar_escolha(QLabel(self.tr("Faixa")))
+        self.barra.adicionar_escolha(self.faixa)
         self.grafico = self._novo_grafico()
         self.grafico.setObjectName("mapa_espectrograma")
         self.grafico.setLabel("left", self.tr("frequência"), units="Hz")
-        self.imagem, self.barra = _imagem_com_barra(self.grafico, "dB")
+        self.imagem, self.barra_de_cores = _imagem_com_barra(self.grafico, "dB")
         coluna.addWidget(self.grafico, 1)
 
     def _mostrar_opcoes_proprias(self) -> None:
@@ -776,7 +778,7 @@ class VistaDeEspectrograma(VistaLigada):
             return
         self.imagem.setImage(e.db, autoLevels=False)
         topo = float(np.max(e.db))
-        self.barra.setLevels((topo - float(self.opcoes.faixa_dinamica_db), topo))
+        self.barra_de_cores.setLevels((topo - float(self.opcoes.faixa_dinamica_db), topo))
         passo = float(e.tempos_s[1] - e.tempos_s[0]) if len(e.tempos_s) > 1 else 1.0 / e.taxa_hz
         resolucao = float(e.freqs_hz[1] - e.freqs_hz[0]) if len(e.freqs_hz) > 1 else 1.0
         t0 = self._tempo_do_trecho() + float(e.tempos_s[0]) - passo / 2
@@ -814,7 +816,7 @@ class VistaDeHarmonicos(VistaLigada):
         self.ordem.setToolTip(self.tr("A última ordem calculada (a IEC 61000-4-7 define o THD até a 40ª)"))
         self.ordem.valueChanged.connect(lambda v: self._mudar(ordem_maxima=int(v)))
         for w in (self.grandeza, self.escala, QLabel(self.tr("Até a ordem")), self.ordem):
-            self._linha.addWidget(w)
+            self.barra.adicionar_escolha(w)
         self.grafico = self._novo_grafico()
         self.grafico.setObjectName("barras_harmonicos")
         self.grafico.setLabel("bottom", self.tr("ordem"))

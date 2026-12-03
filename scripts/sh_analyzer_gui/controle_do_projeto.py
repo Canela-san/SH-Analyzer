@@ -414,7 +414,8 @@ class ControleDoProjeto(QObject):
             except ValueError:
                 pass                                   # o layout é só conforto: estragado, fica o atual
         self.janela.area.restaurar_janelas({v.id: v.janela for v in salvo.vistas if v.janela is not None},
-                                           {v.id: v.cursores for v in salvo.vistas if v.cursores is not None})
+                                           {v.id: v.cursores for v in salvo.vistas if v.cursores is not None},
+                                           {v.id: v.grade for v in salvo.vistas if v.grade})
         grade = salvo.layout.get("grade")
         if grade:
             try:
@@ -462,6 +463,7 @@ class ControleDoProjeto(QObject):
         grade = json.dumps(self.janela.area.estado_da_grade())
         return descrever(self.projeto, pasta, layout={"janela": estado, "grade": grade},
                          janelas=self.janela.area.janela_da_vista, cursores=self.janela.area.cursores_da_vista,
+                         grades=self.janela.area.grade_da_vista,
                          versao_do_aplicativo=QApplication.instance().applicationVersion())
 
     # ------------------------------------------------------------------ automático

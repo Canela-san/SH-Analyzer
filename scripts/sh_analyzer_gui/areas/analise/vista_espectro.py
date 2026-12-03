@@ -45,12 +45,12 @@ from collections.abc import Callable
 import numpy as np
 import pyqtgraph as pg
 import supraharmonicos.api as api
-from PySide6.QtCore import QLineF, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QLineF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QKeySequence, QPen
-from PySide6.QtWidgets import QCheckBox, QGraphicsItem, QLabel, QSizePolicy, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QGraphicsItem, QLabel, QVBoxLayout, QWidget
 from shiboken6 import isValid
 
-from ...ajuda import botao_de_ajuda
+from ...componentes.barra_da_vista import BarraDaVista
 from ...componentes.basicos import CampoComUnidade, Segmentado
 from ...componentes.chip import ChipDeTraco
 from ...componentes.fluxo import LayoutDeFluxo
@@ -64,6 +64,7 @@ from ...graficos.clique import distancia_a_linha, mais_perto
 from ...graficos.cursores import CursoresDaVista
 from ...graficos.escalas import CaixaComEscalas, EscalasDaCaixa
 from ...graficos.faixa import EixoDoTema, GradeDoTema
+from ...graficos.ferramentas import FerramentasDosGraficos
 from ...graficos.traco_lod import TracoLOD, retangulo_da_vista
 from ...modelo.comandos import MudarOpcoesDaVista
 from ...modelo.objetos import Projeto, Traco, Vista
@@ -183,15 +184,9 @@ class VistaDeEspectro(QWidget):
     # ------------------------------------------------------------------ montar
 
     def _montar(self) -> None:
-        # A barra quebra em linhas quando não cabe (em vez de espremer os botões até cortar o texto: "W...h"), em
-        # qualquer largura, fonte ou língua.
-        barra = QWidget()
-        barra.setObjectName("barra_vista")
-        politica = QSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
-        politica.setHeightForWidth(True)
-        barra.setSizePolicy(politica)
-        linha = LayoutDeFluxo(barra, espaco=8)
-        linha.setContentsMargins(8, 4, 8, 4)
+        # A barra única das vistas (componentes/barra_da_vista.py): as escolhas à esquerda (quebram para a segunda
+        # linha quando não cabem), as ferramentas fixas à direita e as opções menos usadas no "Exibir".
+        barra = self.barra = BarraDaVista()
         self.metodo = Segmentado(["FFT", "Welch"])
         self.metodo.setToolTip(self.tr("FFT: um segmento só, sincronizado aos ciclos da fundamental (sem ela, o trecho "
                                        "inteiro com a janela Hann). Welch: a média de segmentos (o ruído e os "
@@ -210,27 +205,25 @@ class VistaDeEspectro(QWidget):
         self.trecho.setToolTip(self.tr("O trecho de cada traço: a janela visível da vista de tempo, a região dos "
                                        "cursores dela (sem eles, a janela visível) ou a captura inteira"))
         self.trecho.escolhaMudou.connect(lambda i: self._mudar(trecho=TRECHOS[i]))
-        self.log = QCheckBox(self.tr("Frequência log"))
-        self.log.setObjectName("frequencia_log")
-        self.log.clicked.connect(lambda marcado: self._mudar(frequencia_log=bool(marcado)))
-        self.harmonicos = QCheckBox(self.tr("Harmônicos"))
-        self.harmonicos.setObjectName("harmonicos")
-        self.harmonicos.setToolTip(self.tr("Marca os harmônicos de f₁ (com a FFT sincronizada)"))
-        self.harmonicos.clicked.connect(lambda marcado: self._mudar(harmonicos=bool(marcado)))
-        self.diferenca = QCheckBox(self.tr("Diferença"))
-        self.diferenca.setObjectName("diferenca")
-        self.diferenca.setToolTip(self.tr("Os outros traços menos o primeiro, em dB, bin a bin: ponha na vista de "
-                                          "tempo o mesmo canal de duas capturas (antes e depois de ligar uma carga, "
-                                          "dois dias) e veja o que mudou"))
-        self.diferenca.clicked.connect(lambda marcado: self._mudar(diferenca=bool(marcado)))
-        self.cenelec = QCheckBox(self.tr("CENELEC"))
-        self.cenelec.setObjectName("faixas_cenelec")
-        self.cenelec.setToolTip(self.tr("Marca as faixas A (3 a 95 kHz), B (95 a 125 kHz), C (125 a 140 kHz) e D (140 "
-                                        "a 148,5 kHz) da comunicação pela rede elétrica (EN 50065-1)"))
-        self.cenelec.clicked.connect(lambda marcado: self._mudar(faixas_cenelec=bool(marcado)))
-        for w in (self.metodo, self.resolucao, self.escala, self.trecho, self.log, self.harmonicos, self.diferenca,
-                  self.cenelec):
-            linha.addWidget(w)
+        for w in (self.metodo, self.resolucao, self.escala, self.trecho):
+            barra.adicionar_escolha(w)
+        # O "Exibir": o que o gráfico mostra além das curvas (continua também no inspetor).
+        self.log = barra.opcao_exibir(self.tr("Frequência log"), "frequencia_log",
+                                      self.tr("O eixo da frequência em escala logarítmica"))
+        self.log.triggered.connect(lambda marcado: self._mudar(frequencia_log=bool(marcado)))
+        self.harmonicos = barra.opcao_exibir(self.tr("Harmônicos"), "harmonicos",
+                                             self.tr("Marca os harmônicos de f₁ (com a FFT sincronizada)"))
+        self.harmonicos.triggered.connect(lambda marcado: self._mudar(harmonicos=bool(marcado)))
+        self.diferenca = barra.opcao_exibir(
+            self.tr("Diferença"), "diferenca",
+            self.tr("Os outros traços menos o primeiro, em dB, bin a bin: ponha na vista de tempo o mesmo canal de "
+                    "duas capturas (antes e depois de ligar uma carga, dois dias) e veja o que mudou"))
+        self.diferenca.triggered.connect(lambda marcado: self._mudar(diferenca=bool(marcado)))
+        self.cenelec = barra.opcao_exibir(
+            self.tr("Faixas CENELEC"), "faixas_cenelec",
+            self.tr("Marca as faixas A (3 a 95 kHz), B (95 a 125 kHz), C (125 a 140 kHz) e D (140 a 148,5 kHz) da "
+                    "comunicação pela rede elétrica (EN 50065-1)"))
+        self.cenelec.triggered.connect(lambda marcado: self._mudar(faixas_cenelec=bool(marcado)))
         self.acao_ajustar = QAction(self.tr("Ajustar tudo"), self)
         self.acao_ajustar.setShortcut(QKeySequence("F"))
         self.acao_ajustar.setToolTip(self.tr("Ajustar tudo (F)"))
@@ -238,51 +231,25 @@ class VistaDeEspectro(QWidget):
         self.acao_ajustar.triggered.connect(lambda: self.escalas.ajustar(0.02))
         self.addAction(self.acao_ajustar)
         IconeDoTema(self.acao_ajustar, "expandir")
-        botao = QToolButton()
-        botao.setObjectName("botao_ajustar")
-        botao.setDefaultAction(self.acao_ajustar)
-        botao.setAutoRaise(True)
-        botao.setIconSize(QSize(16, 16))
-        linha.addWidget(botao)
         # Os botões das ajudas de leitura: desligados ao abrir (cada um custa algo a cada resultado ou movimento).
         self.acao_picos = QAction(self.tr("Picos"), self)
         self.acao_picos.setToolTip(self.tr("Marcar os picos de cada traço (acima do piso + 20 dB, com 10 dB de "
                                            "proeminência)"))
         self.acao_valores = QAction(self.tr("Valores"), self)
-        self.acao_valores.setToolTip(self.tr("Mostrar a frequência e o nível sob o mouse"))
+        self.acao_valores.setShortcut(QKeySequence("V"))
+        self.acao_valores.setToolTip(self.tr("Mostrar a frequência e o nível sob o mouse (V)"))
         self.acao_cursores = QAction(self.tr("Cursores"), self)
         self.acao_cursores.setShortcut(QKeySequence("C"))
         self.acao_cursores.setToolTip(self.tr("Os cursores A e B, com a distância entre eles (C)"))
-        self.botoes_de_leitura = {}
-        for acao, nome in ((self.acao_picos, "picos"), (self.acao_valores, "valores"),
-                           (self.acao_cursores, "cursores")):
+        for acao, icone in ((self.acao_picos, "marcador"), (self.acao_valores, "mira"),
+                            (self.acao_cursores, "cursores")):
             acao.setCheckable(True)
             acao.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            IconeDoTema(acao, icone, papel_ligado="acento")
             self.addAction(acao)
-            botao = QToolButton()
-            botao.setObjectName(f"botao_{nome}")
-            botao.setDefaultAction(acao)
-            botao.setAutoRaise(True)
-            linha.addWidget(botao)
-            self.botoes_de_leitura[nome] = botao
-        linha.addWidget(botao_de_ajuda("espectro"))
         self.acao_destravar, self.acao_igualar = acoes_da_escala(self, self.destravar_selecionados,
                                                                  self.igualar_escalas)
-        for acao, nome in ((self.acao_destravar, "destravar"), (self.acao_igualar, "igualar")):
-            botao = QToolButton()
-            botao.setObjectName(f"botao_{nome}")
-            botao.setDefaultAction(acao)
-            botao.setAutoRaise(True)
-            botao.setIconSize(QSize(16, 16))
-            linha.addWidget(botao)
-            self.botoes_de_leitura[nome] = botao
         self.acao_picos.toggled.connect(lambda _: self._pedir())
-        for tecla, passos in (("Left", -1), ("Right", 1), ("Shift+Left", -10), ("Shift+Right", 10)):
-            andar = QAction(self)
-            andar.setShortcut(QKeySequence(tecla))
-            andar.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
-            andar.triggered.connect(lambda _=False, n=passos: self.anotacoes.empurrar(n, 0) or self.andar_cursor(n))
-            self.addAction(andar)
         self.acao_anotar = QAction(self.tr("Anotar"), self)
         self.acao_anotar.setObjectName("acao_anotar")
         self.acao_anotar.setCheckable(True)
@@ -292,16 +259,10 @@ class VistaDeEspectro(QWidget):
         self.acao_anotar.toggled.connect(self.mostrar_anotacao)
         self.addAction(self.acao_anotar)
         IconeDoTema(self.acao_anotar, "caneta", papel_ligado="acento")
-        botao = QToolButton()
-        botao.setObjectName("botao_anotar")
-        botao.setDefaultAction(self.acao_anotar)
-        botao.setAutoRaise(True)
-        botao.setIconSize(QSize(16, 16))
-        linha.addWidget(botao)
         esc = QAction(self)
         esc.setShortcut(QKeySequence(Qt.Key.Key_Escape))
         esc.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
-        esc.triggered.connect(lambda: self.anotacoes.esc())
+        esc.triggered.connect(self._esc)
         self.addAction(esc)
         self.acao_valores.toggled.connect(self._ligar_valores)
         self.acao_cursores.toggled.connect(self._ligar_cursores)
@@ -355,6 +316,18 @@ class VistaDeEspectro(QWidget):
             item.hide()
             self.grafico.addItem(item, ignoreBounds=True)
         self.grafico.scene().sigMouseMoved.connect(self._mouse_movido)
+        self.ferramentas = FerramentasDosGraficos(self, graficos=lambda: [self.grafico.getPlotItem()],
+                                                  andar=self._andar_escolhido, criar=("voltar", "caixa"))
+        self.botoes_de_leitura = {}
+        for acao, nome, menu in ((self.ferramentas.acao_voltar, "voltar", None),
+                                 (self.acao_ajustar, "ajustar", None), (self.ferramentas.acao_caixa, "caixa", None),
+                                 (self.ferramentas.acao_grade, "grade", self.ferramentas.menu_da_grade),
+                                 (self.acao_picos, "picos", None), (self.acao_valores, "valores", None),
+                                 (self.acao_cursores, "cursores", None), (self.acao_anotar, "anotar", None)):
+            self.botoes_de_leitura[nome] = barra.adicionar_ferramenta(acao, nome, menu=menu)
+        for acao, nome in ((self.acao_destravar, "destravar"), (self.acao_igualar, "igualar")):
+            self.botoes_de_leitura[nome] = barra.adicionar_ferramenta(acao, nome, com_texto=False)
+        barra.adicionar_ajuda("espectro")
 
         coluna = QVBoxLayout(self)
         coluna.setContentsMargins(0, 0, 0, 0)
@@ -392,7 +365,7 @@ class VistaDeEspectro(QWidget):
             seg.blockSignals(False)
         self.escala.habilitar(1, o.modo == "tom", self.tr("O valor RMS por bin só existe no modo tom"))
         self.resolucao.definir_valor(o.resolucao_hz)
-        self.resolucao.setEnabled(o.metodo == "welch")
+        self.resolucao.setVisible(o.metodo == "welch")
         self.log.setChecked(o.frequencia_log)
         self.harmonicos.setChecked(o.harmonicos)
         self.diferenca.setChecked(o.diferenca)
@@ -740,7 +713,9 @@ class VistaDeEspectro(QWidget):
             rotulo.label.setFont(fonte_da_interface(TAMANHOS["secundario"]))
 
     def mostrar_anotacao(self, aberta: bool = True) -> None:
-        """Abre (ou fecha) a barra de anotação. Fechada, a ferramenta volta a ser a de escolher."""
+        """Abre (ou fecha) a barra de anotação. Fechada, a ferramenta volta a ser a de escolher. Aberta, o V e o G
+        são das ferramentas dela (escolher e a região)."""
+        self.ferramentas.ceder_teclas((self.acao_valores, self.ferramentas.acao_grade), aberta)
         self.barra_de_anotacao.setVisible(aberta)
         self.barra_de_anotacao.atalhos_ligados(aberta)
         if not aberta:
@@ -1118,6 +1093,19 @@ class VistaDeEspectro(QWidget):
             self.cursores.ligar((self._f(x0), self._f(x1)))
         else:
             self.cursores.desligar()
+
+    def _andar_escolhido(self, dx: int, dy: int, grande: bool) -> bool:
+        """As setas andam primeiro a anotação escolhida (1 px; Shift: 10) e o cursor escolhido (um bin; Shift: 10);
+        sem nada escolhido (ou depois do Esc), o gráfico."""
+        passos = 10 if grande else 1
+        if self.anotacoes.empurrar(dx * passos, -dy * passos):
+            return True
+        return bool(dx) and self.andar_cursor(dx * passos)
+
+    def _esc(self) -> None:
+        if self.ferramentas.esc() or self.anotacoes.esc():
+            return
+        self.cursores.soltar()
 
     def andar_cursor(self, passos: int) -> bool:
         """As setas: o cursor ativo anda ``passos`` bins (do primeiro traço)."""

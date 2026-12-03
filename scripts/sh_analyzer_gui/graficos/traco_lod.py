@@ -415,6 +415,27 @@ class TracoLOD(pg.GraphicsObject):
         col = int(np.clip(np.searchsorted(c.bordas, (x - self._origem) * self._taxa, side="right") - 1, 0, len(c) - 1))
         return QPointF(self.tempo_da_amostra((c.bordas[col] + c.bordas[col + 1] - 1) / 2), float(c.maximos[col]))
 
+    def valor_em(self, x: float) -> tuple[float, float, float] | None:
+        """O que o "Valores" mostra no tempo ``x`` da caixa: ``(tempo, mínimo, máximo)`` do desenho de agora. De perto
+        (as amostras), a amostra mais perto (o mínimo e o máximo são ela); de longe, o mínimo e o máximo da coluna de
+        pixel. None sem desenho ou numa coluna vazia. O tempo e os valores são do traço (sem a escala própria)."""
+        c = self._consulta
+        if c is None or not len(c):
+            return None
+        kx, cx, _, _ = self._escala_propria()
+        posicao = ((x - cx) / kx - self._origem) * self._taxa
+        if isinstance(c, Amostras):
+            i = int(np.clip(np.searchsorted(c.indices, posicao), 0, len(c) - 1))
+            if i > 0 and abs(c.indices[i - 1] - posicao) < abs(c.indices[i] - posicao):
+                i -= 1
+            valor = float(c.valores[i])
+            return (self.tempo_da_amostra(c.indices[i]), valor, valor) if math.isfinite(valor) else None
+        col = int(np.clip(np.searchsorted(c.bordas, posicao, side="right") - 1, 0, len(c) - 1))
+        minimo, maximo = float(c.minimos[col]), float(c.maximos[col])
+        if not (math.isfinite(minimo) and math.isfinite(maximo)):
+            return None
+        return self.tempo_da_amostra((c.bordas[col] + c.bordas[col + 1] - 1) / 2), minimo, maximo
+
     def candidatos(self, x0: float, x1: float) -> tuple[np.ndarray, np.ndarray]:
         """Os pontos desenhados entre ``x0`` e ``x1`` (nas unidades da caixa, com a escala própria), onde uma anotação
         pode grudar: de perto, as amostras; de longe, o mínimo e o máximo de cada coluna."""

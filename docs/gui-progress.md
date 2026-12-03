@@ -8,10 +8,10 @@ O diário e a lista de tarefas do desenvolvimento da GUI. O **plano** (o quê e 
 
 ## Próxima tarefa
 
-> **O plano da v1.1 (02/12/2026; o diário do dia):** `docs/gui-plano-v1.1.md`. A fase A (o bug visual dos gráficos)
-> está feita; a próxima é a B (a barra única das vistas com o "Exibir ▾", a grade de leitura desligada ao abrir, o
-> Valores e as outras ferramentas em todos os gráficos, as setas do teclado). A C (as Figuras) espera o relato do
-> usuário sobre a figura que travou.
+> **O plano da v1.1 (02/12/2026; o diário do dia):** `docs/gui-plano-v1.1.md`. As fases A (o bug visual dos
+> gráficos) e B (a barra única das vistas com o "Exibir ▾", a grade de leitura, o Valores, o Ajustar, o Voltar e o
+> Zoom em caixa em todos os gráficos, as setas do teclado) estão feitas; o que a B não cobriu da B.6 foi para a
+> lista nova (E). A seguir, na ordem do plano: C, D.1, E, F, G e H.
 >
 > **A v1.0 (29/11/2026; o diário do dia):** a P3 de `docs/gui-melhorias.md` está feita (a cor de acento e o alto
 > contraste, reabrir o último projeto, o editor de tabelas do caderno, o pgfplots, o LaTeX de verdade no texto, a

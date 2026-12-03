@@ -551,6 +551,9 @@ class AreaDeFiguras(QWidget):
     def figura_da_vista(self, vista: Vista, id_do_modelo: str = "ieee_1") -> Figura:
         """FG-01: a vista vira uma figura (de uma coluna da IEEE, um painel ligado a ela), que fica escolhida."""
         figura = fig.nova(novo_id(), vista.nome, id_do_modelo, vista=vista.id, id_do_painel=novo_id())
+        grade = self.analise.grade_da_vista(vista) if self.analise is not None else 0
+        if grade:                                       # a figura herda a grade de leitura da vista
+            figura = figura.com(estilo=replace(figura.estilo, grade=True, grade_secundaria=grade == 2))
         self._empilhar(AdicionarFigura(self.projeto, figura))
         self.escolher_figura(figura.id)
         return figura

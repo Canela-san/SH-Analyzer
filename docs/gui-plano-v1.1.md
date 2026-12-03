@@ -4,7 +4,8 @@ O plano do pedido de 02/12: o bug visual dos gráficos, a revisão dos cabeçalh
 grade), as Figuras mais fluidas, as propostas que faltam e uma lista nova. Cada fase diz o que muda, como e quando está
 pronta.
 
-**O estado:** a fase A (o bug) está feita; o resto espera. As respostas do usuário de 02/12 estão na seção seguinte e
+**O estado:** as fases A (o bug) e B (a barra, a grade, as ferramentas e as setas) estão feitas; o resto segue
+na ordem da tabela do fim. As respostas do usuário de 02/12 estão na seção seguinte e
 já mudaram as fases B, D, F, G e H.
 
 **As regras de sempre:**
@@ -162,7 +163,40 @@ derivadas; e o seu uso normal por alguns dias não mostra o sumiço (ou o regist
 
 ---
 
-## B. Os cabeçalhos das vistas e a grade
+## B. Os cabeçalhos das vistas e a grade — feita em 02/12
+
+**O que foi feito:**
+
+- **A barra única** (`componentes/barra_da_vista.py`) em todas as vistas: as escolhas enchem a primeira linha até as
+  ferramentas e descem para as de baixo, com a largura inteira; as ferramentas ficam fixas à direita da primeira
+  linha, na mesma ordem, e perdem o texto (ficam só com o ícone) quando falta espaço; o "Exibir ▾" com o número de
+  opções ligadas ("Exibir · 2 ▾") num menu que não fecha a cada clique. A informação da janela de tempo sai antes de
+  as ferramentas apertarem.
+- **O espectro:** os harmônicos desmarcados ao abrir (o projeto salvo guarda o que tinha: o campo sempre vai para o
+  arquivo); a frequência log, os harmônicos, a Diferença e as faixas CENELEC no "Exibir"; a resolução do Welch só
+  aparece com o Welch; o Valores ganhou o V.
+- **A grade de leitura** (`graficos/grade_de_leitura.py`): G passa por desligada, principal e principal +
+  secundária (tracejada; na frequência log, de 2 a 9 em cada década); a setinha do botão escolhe; o token
+  `grade_forte`; por cima da imagem no espectrograma e nas bandas. Em todos os gráficos, salva no projeto (o campo
+  `grade` da vista, só quando ligada), e a figura feita da vista a herda (o `Estilo.grade_secundaria`, também no
+  pgfplots).
+- **As ferramentas comuns** (`graficos/ferramentas.py`): o Valores (V), o Ajustar (F), o Voltar (Backspace) e o Zoom
+  em caixa (Z) em todas as vistas (as de tempo e de espectro usam os seus onde já tinham; o zoom em caixa passou para
+  a `CaixaComEscalas`, e o espectro o ganhou). O Valores da vista de tempo mostra o mínimo e o máximo da coluna (de
+  perto, a amostra), com o nome e a unidade de cada traço.
+- **As setas** (B.7) em todos os gráficos: 10 % (Shift: 50 %); + e − aproximam o x no centro, **Alt + e Alt −** o Y
+  (o Shift não serve: ele já é preciso para digitar o + na maioria dos teclados). O cursor escolhido (ao ligar, ao
+  arrastar) e a anotação escolhida andam primeiro; o Esc solta. Com a barra de anotação aberta, o V e o G são das
+  ferramentas dela.
+- **A revisão por fotos** (B.5): cada vista a 1 280 e a 1 920 px, nos dois temas: nenhuma ferramenta quebra de linha;
+  a maioria das barras fica em duas linhas a 1 280 px (o Instrumento, em três). O teste
+  `test_gui_ferramentas_dos_graficos.py` confere a primeira linha, os botões sem corte, a grade, os valores, as
+  setas, o zoom em caixa e a grade no projeto e na figura.
+
+**O que passou para a lista nova (E):** da B.6, o segundo e o terceiro grupos: os Picos na vista de tempo, no
+espectrograma e na transferência; a Anotação nas vistas de análise; os cursores de frequência no espectrograma; o
+minimapa do espectro e o da qualidade; a escala própria no XY; selecionar o traço pelo clique onde há vários.
+
 
 ### B.1 O problema
 
@@ -497,7 +531,7 @@ cobertura.
 | Fase | O que | Tamanho |
 |------|-------|---------|
 | A | O bug visual: as correções, o teste de consistência e o diagnóstico | **feita** |
-| B | A barra das vistas, o espectro, a grade, as funções entre as vistas e as setas | grande |
+| B | A barra das vistas, o espectro, a grade, as funções entre as vistas e as setas | **feita** |
 | C | As Figuras: medir, depois as propostas na ordem medida | grande |
 | D.1 | As propostas sem a bancada | grande |
 | E | A lista nova | médio |

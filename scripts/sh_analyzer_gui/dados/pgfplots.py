@@ -190,7 +190,9 @@ class _Escritor:
         if not rc.get("axes.spines.top", True):
             opcoes += ["axis x line*=bottom", "axis y line*=left"]
         if rc.get("axes.grid"):
-            opcoes.append("grid=major")
+            opcoes.append("grid=both" if rc.get("axes.grid.which") == "both" else "grid=major")
+            if rc.get("axes.grid.which") == "both":
+                opcoes.append("minor grid style={densely dashed, gray!15}")
         if rc.get("xtick.minor.visible"):
             opcoes.append("minor tick num=1")
         opcoes += ["unbounded coords=jump", "clip mode=individual"]    # os textos podem sair do eixo

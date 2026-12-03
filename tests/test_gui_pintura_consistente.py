@@ -185,7 +185,7 @@ def gestos_do_espectro(tempo, espectro, rng: random.Random):
         "arrasto": lambda: caixa.translateBy(x=caixa.viewRect().width() * rng.uniform(-0.5, 0.5),
                                              y=caixa.viewRect().height() * rng.uniform(-0.5, 0.5)),
         "ajustar": espectro.acao_ajustar.trigger,
-        "log": espectro.log.click,
+        "log": espectro.log.trigger,
         "método": lambda: espectro.metodo.botao(rng.randrange(2)).click(),
         "valores": valores,
         # A janela do tempo muda o trecho: o espectro novo tem outro número de bins e outro espaçamento.

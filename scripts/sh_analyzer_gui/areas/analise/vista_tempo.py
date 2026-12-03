@@ -42,11 +42,11 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QKeySequence
-from PySide6.QtWidgets import QGraphicsItem, QHBoxLayout, QLabel, QSizePolicy, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QGraphicsItem, QLabel, QSizePolicy, QToolButton, QVBoxLayout, QWidget
 from shiboken6 import isValid
 from supraharmonicos.api import ErroSHAN
 
-from ...ajuda import botao_de_ajuda
+from ...componentes.barra_da_vista import BarraDaVista
 from ...componentes.chip import ChipDeTraco
 from ...componentes.fluxo import LayoutDeFluxo
 from ...componentes.numeros import decimal, formatar_si, separador_decimal
@@ -58,6 +58,7 @@ from ...graficos.clique import mais_perto
 from ...graficos.cursores import CursoresDaVista
 from ...graficos.escalas import Afim, EscalasDaCaixa
 from ...graficos.faixa import LARGURA_DO_EIXO_Y, CaixaDaFaixa, EixoDoTema, GradeDoTema
+from ...graficos.ferramentas import FerramentasDosGraficos, Leitura, leitura_do_traco
 from ...graficos.minimapa import Minimapa
 from ...graficos.traco_lod import TracoLOD
 from ...modelo.comandos import MudarOpcoesDaVista, MudarTracos
@@ -239,7 +240,9 @@ class VistaDeTempo(QWidget):
         return guardado
 
     def mostrar_anotacao(self, aberta: bool = True) -> None:
-        """Abre (ou fecha) a barra de anotação. Fechada, a ferramenta volta a ser a de escolher."""
+        """Abre (ou fecha) a barra de anotação. Fechada, a ferramenta volta a ser a de escolher. Aberta, o V e o G
+        são das ferramentas dela (escolher e a região)."""
+        self.ferramentas.ceder_teclas((self.acao_valores, self.ferramentas.acao_grade), aberta)
         self.barra_de_anotacao.setVisible(aberta)
         self.barra_de_anotacao.atalhos_ligados(aberta)
         if not aberta:
@@ -248,10 +251,13 @@ class VistaDeTempo(QWidget):
             self.acao_anotar.setChecked(aberta)
 
     def _esc(self) -> None:
+        """O Esc: desarma o zoom em caixa, larga a anotação e, por último, solta o cursor (as setas voltam a andar o
+        gráfico)."""
         if self.acao_caixa.isChecked():
             self.acao_caixa.setChecked(False)
             return
-        self.anotacoes.esc()
+        if not self.anotacoes.esc():
+            self._cursores.soltar()
 
     def numero_da_caixa(self, caixa) -> int:
         """A faixa de uma caixa, como as anotações a guardam (sobrepondo, a primeira dos traços)."""
@@ -266,9 +272,9 @@ class VistaDeTempo(QWidget):
     # ------------------------------------------------------------------ a barra da vista
 
     def _criar_barra(self) -> None:
-        self._barra = QWidget()
-        self._barra.setObjectName("barra_da_vista")
-        self._barra.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        # A barra única das vistas (componentes/barra_da_vista.py): a escolha da vista à esquerda, a informação da
+        # janela no meio e as ferramentas fixas à direita, na ordem de todas as vistas.
+        self._barra = BarraDaVista()
         self.acao_ajustar = QAction(self.tr("Ajustar tudo"), self)
         self.acao_ajustar.setShortcut(QKeySequence("F"))
         self.acao_ajustar.setToolTip(self.tr("Ajustar tudo (F)"))
@@ -277,7 +283,7 @@ class VistaDeTempo(QWidget):
         self.acao_voltar.setShortcut(QKeySequence(Qt.Key.Key_Backspace))
         self.acao_voltar.setToolTip(self.tr("Voltar ao zoom anterior (Backspace)"))
         self.acao_voltar.triggered.connect(self.voltar)
-        self.acao_sobrepor = QAction(self.tr("Sobrepor os traços"), self)
+        self.acao_sobrepor = QAction(self.tr("Sobrepor"), self)
         self.acao_sobrepor.setCheckable(True)
         self.acao_sobrepor.setChecked(self.sobrepor)
         self.acao_sobrepor.setToolTip(self.tr("Todos os traços numa faixa só (desligado: cada um na sua faixa)"))
@@ -295,19 +301,12 @@ class VistaDeTempo(QWidget):
         self.acao_cursores.setShortcut(QKeySequence("C"))
         self.acao_cursores.setToolTip(self.tr("Ligar os cursores (C)"))
         self.acao_cursores.toggled.connect(self.ligar_cursores)
-        mover = []
-        for tecla, passos in (("Left", -1), ("Right", 1), ("Shift+Left", -10), ("Shift+Right", 10)):
-            a = QAction(self)
-            a.setShortcut(QKeySequence(tecla))
-            # Com anotações escolhidas, as setas as andam (1 px; Shift: 10 px); sem elas, movem o cursor.
-            a.triggered.connect(lambda _=False, n=passos: self.anotacoes.empurrar(n, 0) or self.mover_cursor(n))
-            mover.append(a)
         self.acao_anotar = QAction(self.tr("Anotar"), self)
         self.acao_anotar.setCheckable(True)
         self.acao_anotar.setShortcut(QKeySequence("A"))
         self.acao_anotar.setToolTip(self.tr("Anotar no gráfico: as formas, os textos e a caneta (A)"))
         self.acao_anotar.toggled.connect(self.mostrar_anotacao)
-        for acao in (self.acao_ajustar, self.acao_voltar, self.acao_caixa, desarmar, self.acao_cursores, *mover,
+        for acao in (self.acao_ajustar, self.acao_voltar, self.acao_caixa, desarmar, self.acao_cursores,
                      self.acao_anotar):
             acao.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
             self.addAction(acao)
@@ -319,26 +318,57 @@ class VistaDeTempo(QWidget):
         IconeDoTema(self.acao_anotar, "caneta", papel_ligado="acento")
         self.acao_destravar, self.acao_igualar = acoes_da_escala(self, self.destravar_selecionados, self.igualar_escalas,
                                                                  com_tempo=True)
+        # A grade, os valores e as setas (graficos/ferramentas.py): o F, o Backspace e o Z são os desta vista.
+        self.ferramentas = FerramentasDosGraficos(self, graficos=lambda: list(self.faixas.values()),
+                                                  andar=self._andar_escolhido, ler=self._valores_em,
+                                                  criar=("valores",))
+        self.acao_valores = self.ferramentas.acao_valores
         self.info = QLabel()
         self.info.setObjectName("info_da_vista")
         # Tamanho fixo: o texto muda a cada quadro do zoom, e um rótulo que muda de largura refaz o layout da janela
         # inteira (medido: os títulos dos painéis eram medidos 20 vezes por quadro, e os chips repintados).
         self.info.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.info.setFixedSize(QSize(LARGURA_DA_INFO, self.info.sizeHint().height()))
-        linha = QHBoxLayout(self._barra)
-        linha.setContentsMargins(10, 4, 10, 4)
-        linha.setSpacing(4)
-        for acao in (self.acao_voltar, self.acao_ajustar, self.acao_caixa, self.acao_cursores, self.acao_sobrepor,
-                     self.acao_destravar, self.acao_igualar, self.acao_anotar):
-            b = QToolButton()
-            b.setProperty("variante", "fantasma")
-            b.setDefaultAction(acao)
-            b.setIconSize(QSize(16, 16))
-            b.setAutoRaise(True)
-            linha.addWidget(b)
-        linha.addStretch(1)
-        linha.addWidget(self.info)
-        linha.addWidget(botao_de_ajuda("tempo"))
+        sobrepor = QToolButton()
+        sobrepor.setObjectName("botao_sobrepor")
+        sobrepor.setDefaultAction(self.acao_sobrepor)
+        sobrepor.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        sobrepor.setIconSize(QSize(16, 16))
+        sobrepor.setAutoRaise(True)
+        sobrepor.setProperty("variante", "fantasma")
+        self._barra.adicionar_escolha(sobrepor)
+        self._barra.adicionar_no_meio(self.info)
+        for acao, nome, menu in ((self.acao_voltar, "voltar", None), (self.acao_ajustar, "ajustar", None),
+                                 (self.acao_caixa, "caixa", None),
+                                 (self.ferramentas.acao_grade, "grade", self.ferramentas.menu_da_grade),
+                                 (self.acao_valores, "valores", None), (self.acao_cursores, "cursores", None),
+                                 (self.acao_anotar, "anotar", None)):
+            self._barra.adicionar_ferramenta(acao, nome, menu=menu)
+        for acao, nome in ((self.acao_destravar, "destravar"), (self.acao_igualar, "igualar")):
+            self._barra.adicionar_ferramenta(acao, nome, com_texto=False)
+        self._barra.adicionar_ajuda("tempo")
+
+    def _andar_escolhido(self, dx: int, dy: int, grande: bool) -> bool:
+        """As setas andam primeiro as anotações escolhidas (1 px; Shift: 10) e o cursor escolhido (uma amostra;
+        Shift: 10); sem nada escolhido (ou depois do Esc), o gráfico."""
+        passos = 10 if grande else 1
+        if self.anotacoes.empurrar(dx * passos, -dy * passos):
+            return True
+        return bool(dx) and self.mover_cursor(dx * passos)
+
+    def _valores_em(self, faixa: pg.PlotItem, x: float, _y: float) -> list[Leitura]:
+        """O "Valores" da vista de tempo: em cada traço visível da faixa, o mínimo e o máximo da coluna do mouse (de
+        perto, a amostra), com o nome e a unidade do traço."""
+        saida = []
+        caixa = faixa.getViewBox()
+        for traco, item in self.itens.items():
+            if item.getViewBox() is not caixa or not item.isVisible():
+                continue
+            leitura = leitura_do_traco(item, x, faixa.getAxis("bottom"), faixa.getAxis("left"), traco.nome,
+                                       self.grandeza_e_unidade(traco)[1])
+            if leitura is not None:
+                saida.append(leitura)
+        return saida
 
     # ------------------------------------------------------------------ montar as faixas
 
@@ -467,6 +497,7 @@ class VistaDeTempo(QWidget):
         self._atualizar_info()
         self._selecao_mudou(self.selecao.tracos)
         self._por_cursores()
+        self.ferramentas.atualizar()                 # a grade e os valores nas faixas novas
         self.anotacoes.refazer()
         self._espera_da_medida.start()
 

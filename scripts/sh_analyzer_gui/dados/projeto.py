@@ -103,6 +103,7 @@ class VistaSalva:
     anotacoes: tuple[Anotacao, ...] = ()          # ``dados/anotacoes.py`` (a versão 6)
     janela: tuple[float, float] | None = None     # o x que a vista mostrava (s ou Hz; a versão 7)
     cursores: tuple[float, float] | None = None   # os cursores da vista de tempo, ligados (s; a versão 7)
+    grade: int = 0                                # a grade de leitura: 0 desligada, 1 principal, 2 + secundária
 
 
 @dataclass(frozen=True)
@@ -176,7 +177,8 @@ def _vista_para_dict(v: VistaSalva) -> dict:
             **({"opcoes": dict(v.opcoes)} if v.opcoes else {}),
             **({"anotacoes": [anot.para_dict(a) for a in v.anotacoes]} if v.anotacoes else {}),
             **({"janela": list(v.janela)} if v.janela is not None else {}),
-            **({"cursores": list(v.cursores)} if v.cursores is not None else {})}
+            **({"cursores": list(v.cursores)} if v.cursores is not None else {}),
+            **({"grade": v.grade} if v.grade else {})}
 
 
 def _fonte_para_dict(fonte: FonteSalva) -> dict:
@@ -297,7 +299,13 @@ def _vista_de_dict(v, onde: str, ids: list[str], campos_da_receita: set[str]) ->
         raise ProjetoInvalido(str(e)) from None
     return VistaSalva(id=_campo(v, "id", str, onde), nome=nome, tipo=tipo, tracos=tuple(tracos), opcoes=opcoes,
                       anotacoes=anotacoes, janela=_par(v.get("janela"), ordenado=True),
-                      cursores=_par(v.get("cursores")))
+                      cursores=_par(v.get("cursores")), grade=_grade(v.get("grade", 0)))
+
+
+def _grade(valor) -> int:
+    """O estado da grade de leitura de uma vista (0, 1 ou 2). Como a janela, é o estado da tela: um estranho vira a
+    grade desligada, sem impedir de abrir o projeto."""
+    return valor if isinstance(valor, int) and not isinstance(valor, bool) and valor in (0, 1, 2) else 0
 
 
 def _par(valor, *, ordenado: bool = False) -> tuple[float, float] | None:

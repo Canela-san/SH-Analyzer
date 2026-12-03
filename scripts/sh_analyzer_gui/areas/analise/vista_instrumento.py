@@ -112,7 +112,7 @@ class VistaDeInstrumento(VistaLigada):
                   self.persistencia,
                   QLabel(self.tr("Escala de")), self.traco_da_escala, self.por_divisao, QLabel(self.tr("offset")),
                   self.offset):
-            self._linha.addWidget(w)
+            self.barra.adicionar_escolha(w)
         self.grafico = pg.PlotWidget(axisItems={"bottom": EixoDoTema("bottom"), "left": EixoDoTema("left")})
         self.grafico.setObjectName("tela_do_instrumento")
         self.grafico.setMenuEnabled(False)

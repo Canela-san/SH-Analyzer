@@ -584,12 +584,16 @@ class AreaDeAnalise(QObject):
             self.projeto.pilha.push(RemoverVista(self.projeto, vista, self.janela_da_vista(vista)))
 
     def restaurar_janelas(self, janelas: dict[str, tuple[float, float]],
-                          cursores: dict[str, tuple[float, float]] | None = None) -> None:
-        """O x que cada vista mostrava quando o projeto foi salvo e os cursores ligados (pelo id): a de tempo e a de
-        espectro mostram a janela assim que tiverem os dados."""
-        cursores = cursores or {}
+                          cursores: dict[str, tuple[float, float]] | None = None,
+                          grades: dict[str, int] | None = None) -> None:
+        """O x que cada vista mostrava quando o projeto foi salvo, os cursores ligados e a grade de leitura (pelo
+        id): a de tempo e a de espectro mostram a janela assim que tiverem os dados."""
+        cursores, grades = cursores or {}, grades or {}
         for vista in self.projeto.vistas:
             widget, janela = self.widget_da_vista(vista), janelas.get(vista.id)
+            ferramentas = getattr(widget, "ferramentas", None)
+            if ferramentas is not None and vista.id in grades:
+                ferramentas.definir_grade(grades[vista.id])
             if isinstance(widget, VistaDeTempo) and vista.id in cursores:
                 widget.ligar_cursores(True)
                 widget.cursores = list(cursores[vista.id])
@@ -605,6 +609,11 @@ class AreaDeAnalise(QObject):
         widget = self.widget_da_vista(vista)
         posicoes = widget.cursores if isinstance(widget, VistaDeTempo) else None
         return tuple(posicoes) if posicoes is not None else None
+
+    def grade_da_vista(self, vista: Vista) -> int:
+        """A grade de leitura da vista (0: desligada; 1: principal; 2: e a secundária)."""
+        ferramentas = getattr(self.widget_da_vista(vista), "ferramentas", None)
+        return ferramentas.modo_da_grade if ferramentas is not None else 0
 
     def janela_da_vista(self, vista: Vista) -> tuple[float, float] | None:
         """O que a vista mostra no x: o tempo (s) na de tempo, a frequência (Hz) na de espectro; ``None`` nas outras

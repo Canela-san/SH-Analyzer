@@ -158,6 +158,7 @@ class Estilo:
     marcas_para_dentro: bool = True
     moldura: bool = True                # os quatro lados (as marcas em cima e à direita também); ou só os eixos
     grade: bool = False                 # as linhas da grade nas marcas principais
+    grade_secundaria: bool = False      # e nas menores, tracejadas (a grade de leitura da vista: v1.1)
     paleta: str = ""                    # PALETAS: as cores dos traços da figura inteira ("": as da vista)
     marcas_menores: bool = False        # as marcas menores, entre as com número
     latex: bool = False                 # o texto composto pelo LaTeX instalado (o usetex), e não pelo mathtext
@@ -171,7 +172,7 @@ class Estilo:
             object.__setattr__(self, nome, _no_intervalo(getattr(self, nome), TAMANHO_PT, f"o tamanho {nome}"))
         for nome in ("linha_pt", "eixo_pt"):
             object.__setattr__(self, nome, _no_intervalo(getattr(self, nome), ESPESSURA_PT, f"a espessura {nome}"))
-        for nome in ("marcas_para_dentro", "moldura", "grade", "marcas_menores", "latex"):
+        for nome in ("marcas_para_dentro", "moldura", "grade", "grade_secundaria", "marcas_menores", "latex"):
             _booleano(getattr(self, nome), f"o estilo: {nome}")
 
 
@@ -738,7 +739,9 @@ _CAMPOS_DO_INSET = tuple(c.name for c in fields(Inset))
 
 
 def estilo_para_dict(estilo: Estilo) -> dict:
-    return {nome: getattr(estilo, nome) for nome in _CAMPOS_DO_ESTILO}
+    # A grade secundária só quando ligada: um projeto sem ela abre na v1.0.
+    return {nome: getattr(estilo, nome) for nome in _CAMPOS_DO_ESTILO
+            if nome != "grade_secundaria" or estilo.grade_secundaria}
 
 
 def estilo_de_dict(dados, onde: str, base: Estilo | None = None) -> Estilo:

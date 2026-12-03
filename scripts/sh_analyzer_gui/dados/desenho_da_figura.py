@@ -350,12 +350,23 @@ def parametros_do_estilo(estilo: Estilo, *, latex: bool | None = None) -> dict:
             "xtick.minor.width": estilo.eixo_pt * 0.7, "ytick.minor.width": estilo.eixo_pt * 0.7,
             "xtick.direction": direcao, "ytick.direction": direcao, "xtick.top": estilo.moldura,
             "ytick.right": estilo.moldura, "axes.spines.top": estilo.moldura, "axes.spines.right": estilo.moldura,
-            "axes.grid": estilo.grade, "axes.grid.which": "major", "axes.axisbelow": True, "grid.color": "0.85",
+            "axes.grid": estilo.grade, "axes.grid.which": "both" if estilo.grade and estilo.grade_secundaria
+            else "major", "axes.axisbelow": True, "grid.color": "0.85",
             "grid.linestyle": "-", "grid.linewidth": estilo.eixo_pt * 0.8, "grid.alpha": 1.0,
             "lines.linewidth": estilo.linha_pt, "path.simplify": False, "axes.unicode_minus": True,
             "axes.titlelocation": "left", "axes.titlepad": 3.0, "legend.frameon": False,
-            "xtick.minor.visible": estilo.marcas_menores, "ytick.minor.visible": estilo.marcas_menores,
+            "xtick.minor.visible": estilo.marcas_menores or (estilo.grade and estilo.grade_secundaria),
+            "ytick.minor.visible": estilo.marcas_menores or (estilo.grade and estilo.grade_secundaria),
             "figure.facecolor": "white", "axes.facecolor": "white", "savefig.facecolor": "white", **extra}
+
+
+def _grade_secundaria(eixos, estilo) -> None:
+    """As linhas da grade nas marcas menores, tracejadas e mais claras que as principais (a grade de leitura da vista
+    com a secundária: docs/gui-plano-v1.1.md, B.4)."""
+    if not (estilo.grade and estilo.grade_secundaria):
+        return
+    for eixo in eixos:
+        eixo.grid(True, which="minor", color="0.9", linestyle=(0, (2.0, 2.0)), linewidth=estilo.eixo_pt * 0.6)
 
 
 @dataclass(frozen=True)
@@ -907,6 +918,7 @@ def _desenhar(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFi
             if p.titulo:
                 eixos[0].set_title(_seguro(p.titulo), loc="center")
             _estilizar_os_textos(eixos, p)
+            _grade_secundaria(eixos, figura.estilo)
             eixos_do_painel[p.id] = eixos
         _so_os_de_fora(eixos_x, eixos_y)
         primeiros = eixos_do_painel[planos[0].painel.id] if planos else []

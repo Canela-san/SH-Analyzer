@@ -146,7 +146,7 @@ def test_os_espectros_andam_juntos_na_frequencia_em_hz(janela, qtbot, tmp_path):
     w1, w2 = janela.area.widget_da_vista(e1), janela.area.widget_da_vista(e2)
     for w in (w1, w2):
         qtbot.waitUntil(lambda w=w: w.tem_dados, timeout=10_000)
-    w2.log.click()                                       # uma na escala log, a outra na linear: a ligação é em Hz
+    w2.log.trigger()                                       # uma na escala log, a outra na linear: a ligação é em Hz
     qtbot.waitUntil(lambda: w2._log_desenhado is True, timeout=10_000)
     janela.area.restaurar_grade({"disposicao": "lado_a_lado", "celulas": [e1.id, e2.id], "ligar": True})
     assert janela.vistas.visiveis() == [w1, w2]

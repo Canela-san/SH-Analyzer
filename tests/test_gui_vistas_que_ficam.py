@@ -190,7 +190,7 @@ def test_trocar_o_metodo_e_o_trecho_deixa_a_vista_e_a_escala_reajusta_o_y(janela
     (x0, x1), (y0, y1) = vb.viewRange()
     assert (x0, x1) == pytest.approx(antes[0]) and y0 > -1 and y1 < 1
     # A frequência log: a mesma faixa de frequências, na escala nova.
-    recalcular(qtbot, espectro, lambda: espectro.log.click())
+    recalcular(qtbot, espectro, lambda: espectro.log.trigger())
     (l0, l1), _ = vb.viewRange()
     assert (10 ** l0, 10 ** l1) == pytest.approx((8_000, 10_000), rel=1e-6)
 

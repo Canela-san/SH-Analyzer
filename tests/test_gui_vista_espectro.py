@@ -74,7 +74,7 @@ def trecho_da_janela(tempo, traco):
     return a, b
 
 
-def test_abrir_o_espectro_segue_a_vista_de_tempo_com_os_numeros_da_api(janela, aberto):
+def test_abrir_o_espectro_segue_a_vista_de_tempo_com_os_numeros_da_api(janela, aberto, qtbot):
     fonte, traco, tempo, espectro = aberto
     vista = espectro.vista
     assert vista.tipo == "espectro" and vista.opcoes.vista_de_tempo == tempo.vista.id
@@ -86,8 +86,12 @@ def test_abrir_o_espectro_segue_a_vista_de_tempo_com_os_numeros_da_api(janela, a
     _, desenhados, _ = espectro.curvas[traco].dados            # o TracoLOD sobre a pirâmide do espectro
     np.testing.assert_allclose(desenhados, esperado.db, rtol=0, atol=1e-9)
     assert r.espectro.parametros.metodo == "fft" and r.espectro.f0_hz == pytest.approx(50, abs=0.01)  # o padrão
-    assert r.marcas.harmonicos_hz[0] == pytest.approx(2 * r.espectro.f0_hz)
+    assert r.marcas.harmonicos_hz == () and not espectro.harmonicos.isChecked()     # desligados ao abrir (v1.1)
     assert "FFT" in espectro.info.text() and "ciclos" in espectro.info.text()
+    recalcular(qtbot, espectro, lambda: espectro.harmonicos.trigger())                # o "Exibir" os liga
+    (r,) = espectro.resultados
+    assert r.marcas.harmonicos_hz[0] == pytest.approx(2 * r.espectro.f0_hz)
+    assert espectro.barra.exibir.text() == "Exibir · 1 ▾"
 
 
 def test_a_escala_o_metodo_e_o_trecho_cada_um_um_passo_de_desfazer(janela, qtbot, aberto):
@@ -132,7 +136,7 @@ def test_a_cadeia_da_vista_de_tempo_muda_o_espectro(janela, qtbot, aberto):
 
 def test_a_frequencia_log_tira_o_dc_e_as_opcoes_vao_para_o_projeto(janela, qtbot, aberto, tmp_path):
     fonte, traco, tempo, espectro = aberto
-    recalcular(qtbot, espectro, lambda: espectro.log.click())
+    recalcular(qtbot, espectro, lambda: espectro.log.trigger())
     x, _ = espectro.curvas[traco].getData()                     # já em log10 (o DC, log10(0), não está)
     assert np.all(np.isfinite(x)) and espectro.grafico.getPlotItem().ctrl.logXCheck.isChecked()
     salvo = arq.de_dict(arq.para_dict(descrever(janela.projeto, tmp_path)))
@@ -264,7 +268,7 @@ def test_a_diferenca_entre_dois_tracos(janela, qtbot, aberto):
     fonte, traco, tempo, espectro = aberto
     janela.area.plotar_canal(fonte, 1, tempo.vista)
     qtbot.waitUntil(lambda: len([r for r in espectro.resultados if r.desenho is not None]) == 2, timeout=10_000)
-    recalcular(qtbot, espectro, lambda: espectro.diferenca.click(),
+    recalcular(qtbot, espectro, lambda: espectro.diferenca.trigger(),
                quando=lambda: espectro.resultados[0].desenho.niveis.max() == 0)
     primeiro, segundo = espectro.resultados
     assert np.all(primeiro.desenho.niveis == 0)
@@ -280,12 +284,12 @@ def test_a_diferenca_entre_dois_tracos(janela, qtbot, aberto):
 def test_as_faixas_cenelec_no_espectro(janela, qtbot, aberto):
     w = aberto[3]
     assert "faixas_cenelec" not in w.opcoes.para_dict()
-    w.cenelec.click()
+    w.cenelec.trigger()
     assert w.opcoes.faixas_cenelec and "faixas_cenelec" in w.opcoes.para_dict()
     regioes = [r for r, _ in w._faixas]
     assert all(r.isVisible() for r in regioes) and regioes[0].getRegion() == (3e3, 95e3)
     assert [rotulo.label.toPlainText() for _, rotulo in w._faixas] == ["A", "B", "C", "D"]
-    recalcular(qtbot, w, lambda: w.log.click(), quando=lambda: w._log_desenhado is True)   # no log: o log10
+    recalcular(qtbot, w, lambda: w.log.trigger(), quando=lambda: w._log_desenhado is True)   # no log: o log10
     assert regioes[3].getRegion() == pytest.approx((np.log10(140e3), np.log10(148.5e3)))
     janela.projeto.pilha.undo()
     janela.projeto.pilha.undo()

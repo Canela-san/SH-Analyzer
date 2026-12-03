@@ -96,10 +96,10 @@ def test_o_espectrograma_e_o_da_api_e_a_faixa_dinamica(janela, qtbot, plotado):
     esperado = api.espectrograma(api.sinal_do_canal(fonte.fonte.captura, 0), FS, esp.OpcoesDoEspectrograma().parametros)
     np.testing.assert_allclose(w.resultado.db, esperado.db, rtol=0, atol=1e-9)
     topo = float(np.max(esperado.db))
-    assert w.barra.levels() == pytest.approx((topo - 80.0, topo))
+    assert w.barra_de_cores.levels() == pytest.approx((topo - 80.0, topo))
     w.faixa.setText("60")
     w.faixa.editingFinished.emit()
-    assert w.opcoes.faixa_dinamica_db == 60.0 and w.barra.levels() == pytest.approx((topo - 60.0, topo))
+    assert w.opcoes.faixa_dinamica_db == 60.0 and w.barra_de_cores.levels() == pytest.approx((topo - 60.0, topo))
     assert "colunas" in w.info.text()
 
 

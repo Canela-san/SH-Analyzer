@@ -23,7 +23,6 @@ import math
 
 import numpy as np
 import pyqtgraph as pg
-from pyqtgraph import Point
 from PySide6.QtCore import QLineF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen
 
@@ -32,10 +31,9 @@ from ..dados.unidades import aceita_prefixos
 from ..tema.aplicar import aparencia
 from ..tema.fontes import fonte_da_interface, fonte_mono
 from ..tema.tokens import TAMANHOS, Tema
-from .escalas import CaixaComEscalas
+from .escalas import MINIMO_DA_CAIXA_PX, CaixaComEscalas  # noqa: F401 (o nome continua aqui)
 
 FATOR_DA_RODA = 1.2          # cada passo da roda: 20 % de zoom
-MINIMO_DA_CAIXA_PX = 4       # um lado menor que isto na tela não muda o zoom daquele eixo
 _VALIDO = object()           # o eixo está com as posições e os textos em dia (no lugar da QPicture do PyQtGraph)
 _prefixos_nos_eixos = True
 
@@ -307,13 +305,11 @@ class CaixaDaFaixa(CaixaComEscalas):
 
     clicada = Signal(float, float, object)
     centroPedido = Signal(float, float)             # o clique rápido do meio: onde foi
-    caixaUsada = Signal()                           # um zoom em caixa terminou (quem armou desarma)
     arrastoComAlt = Signal(float, float, float, str)  # Alt + arrastar: x e y do começo, x de agora, a fase (TR-07)
 
     def __init__(self):
         super().__init__(enableMenu=False)
         self.setMouseEnabled(x=True, y=False)          # arrastar anda no tempo; o Y fica onde está
-        self.zoom_em_caixa = False
         self._com_alt = False                          # um Alt + arrastar em curso (o Alt pode ser solto no meio)
         self.aplicar_tema(aparencia().tema)
 
@@ -323,29 +319,6 @@ class CaixaDaFaixa(CaixaComEscalas):
         fundo.setAlphaF(0.12)
         self.rbScaleBox.setPen(pg.mkPen(borda, width=1))
         self.rbScaleBox.setBrush(pg.mkBrush(fundo))
-
-    def armar_zoom_em_caixa(self, armado: bool) -> None:
-        """Arma (ou desarma) o zoom em caixa: o próximo arrasto com o botão esquerdo desenha a caixa."""
-        self.zoom_em_caixa = armado
-        if not armado:
-            self.rbScaleBox.hide()
-
-    def zoom_na_caixa(self, canto_a, canto_b) -> None:
-        """A faixa passa a mostrar o retângulo entre os dois cantos (nas unidades da vista). Um lado que na tela tem
-        menos de :data:`MINIMO_DA_CAIXA_PX` fica como está. Vai pelo ``scaleBy`` (com o ponto fixo que leva a caixa à
-        vista inteira): com traços de escala própria selecionados, são eles que mudam, como na roda."""
-        (x0, x1), (y0, y1) = self.viewRange()
-        bx0, bx1 = sorted((canto_a.x(), canto_b.x()))
-        by0, by1 = sorted((canto_a.y(), canto_b.y()))
-        largura, altura = max(self.width(), 1.0), max(self.height(), 1.0)
-        fx = (bx1 - bx0) / (x1 - x0) if (bx1 - bx0) / (x1 - x0) * largura >= MINIMO_DA_CAIXA_PX else 1.0
-        fy = (by1 - by0) / (y1 - y0) if (by1 - by0) / (y1 - y0) * altura >= MINIMO_DA_CAIXA_PX else 1.0
-        if fx == 1.0 and fy == 1.0:
-            return
-        # O ponto fixo c de cada eixo leva o começo da vista ao da caixa: b0 = c + (v0 - c)·f.
-        cx = (bx0 - x0 * fx) / (1.0 - fx) if fx != 1.0 else x0
-        cy = (by0 - y0 * fy) / (1.0 - fy) if fy != 1.0 else y0
-        self.scaleBy(x=fx if fx != 1.0 else None, y=fy if fy != 1.0 else None, center=Point(cx, cy))
 
     # Os eventos que vêm de um eixo (a roda ou o arrasto em cima dos números) chegam aqui repassados pelo PyQtGraph,
     # com ``axis`` (o nome dele) = 0 para o tempo ou 1 para o Y, e com ``pos()`` nas coordenadas do eixo, não da
@@ -405,16 +378,6 @@ class CaixaDaFaixa(CaixaComEscalas):
             fase = "inicio" if evento.isStart() else "fim" if evento.isFinish() else "meio"
             self._com_alt = not evento.isFinish()
             self.arrastoComAlt.emit(comeco.x(), comeco.y(), agora.x(), fase)
-            return
-        if self.zoom_em_caixa and axis is None and evento.button() == Qt.MouseButton.LeftButton:
-            evento.accept()
-            if evento.isFinish():
-                self.rbScaleBox.hide()
-                self.zoom_na_caixa(self.mapSceneToView(evento.buttonDownScenePos()),
-                                   self.mapSceneToView(evento.scenePos()))
-                self.caixaUsada.emit()
-            else:
-                self.updateScaleBox(evento.buttonDownPos(), evento.pos())
             return
         if evento.button() == Qt.MouseButton.MiddleButton:
             # Anda a vista nas duas direções (ou só na do eixo arrastado), sem mudar a escala: os dados seguem o mouse.

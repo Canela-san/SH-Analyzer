@@ -91,6 +91,28 @@ O **Inspetor** mostra o que está selecionado: de uma captura, o cabeçalho inte
 ganhos, a integridade); de um traço, o nome, a cor, a unidade, o ganho, o offset, o deslocamento no tempo e a
 **cadeia de processamento** (as transformações, ver adiante). Os campos aceitam prefixos ("2,5k", "1,2 mV").
 
+## A barra de cada vista {#barra-da-vista}
+
+Toda vista tem a mesma barra em cima: **à esquerda, as escolhas dela** (o método, a escala, o trecho, o traço), que
+descem para uma segunda linha quando a janela é estreita; **à direita, as ferramentas**, sempre na mesma ordem e na
+mesma linha (sem espaço, ficam só com o ícone):
+
+| Ferramenta | Tecla | O que faz |
+|------------|-------|-----------|
+| Exibir ▾ | — | As opções menos usadas (no espectro: a frequência log, os harmônicos, a diferença e as faixas CENELEC). O botão diz quantas estão ligadas ("Exibir · 2"). |
+| Voltar o zoom | Backspace | O zoom anterior. |
+| Ajustar | F | Os dados inteiros na tela. |
+| Zoom em caixa | Z | O próximo arrasto desenha a caixa; Esc desarma. |
+| Grade | G | A grade de leitura: desligada (ao abrir), principal e principal + secundária (tracejada; na frequência log, de 2 a 9 em cada década). A setinha do botão escolhe o estado. Vai para o projeto, e a figura feita da vista a herda. |
+| Valores | V | O número sob o mouse em cada curva (na vista de tempo, o mínimo e o máximo da coluna; de perto, a amostra), na imagem e nas barras. |
+| Cursores | C | Os cursores A e B. |
+| Anotar | A | A barra de anotação. |
+
+**As setas andam o gráfico** em qualquer vista, como o arrasto com o botão do meio (para os notebooks): 10 % da
+faixa (Shift: 50 %). **+ e −** aproximam e afastam o x no centro (Alt + e Alt −: só o Y). Andam a caixa em que o
+mouse passou por último. Com um cursor ou uma anotação escolhida, as setas andam ela; o Esc solta, e elas voltam a
+andar o gráfico.
+
 ## A vista de tempo {#tempo}
 
 A forma de onda de cada traço, desenhada da pirâmide da captura (a navegação é imediata, mesmo em capturas de horas:
@@ -100,7 +122,7 @@ ao zoom anterior; Alt e arrastar um traço o desloca no tempo. Os traços podem 
 separadas ou sobrepostas e eixos ligados entre vistas.
 
 **Os cursores** (C) marcam A e B: as Medidas trazem os instantes, o Δt, o 1/Δt e, de cada traço, os valores entre
-eles. As setas andam com os cursores (Shift: dez passos). As análises ligadas a esta vista usam a captura inteira,
+eles. As setas andam com os cursores (Shift: dez passos); o Esc solta o cursor, e as setas voltam a andar o gráfico. As análises ligadas a esta vista usam a captura inteira,
 a janela visível ou o trecho dos cursores (o seletor "Captura / Janela / Cursores" de cada uma).
 
 ## As anotações: o gráfico como caderno {#anotacoes}
@@ -208,8 +230,11 @@ Os picos (acima do piso) podem ser marcados. **O aviso de imagem**: o único ant
 de 2ª ordem do ADS8688 (~15 kHz); acima de ~0,24 da taxa (96 kHz a 400 kS/s), uma entrada em fs − f chega ao espectro
 menos de 20 dB abaixo de uma real em f, e um pico dali pode ser uma imagem. O **assistente de aliasing** separa.
 
+Os **harmônicos** de f₁ (as linhas tracejadas) vêm desligados ao abrir: ligue-os no **Exibir ▾**, junto com a
+frequência log, a Diferença e as faixas CENELEC (as mesmas opções estão no Inspetor).
+
 **Comparar capturas:** ponha na vista de tempo o mesmo canal de duas capturas (antes e depois de ligar uma carga,
-dois dias) e ligue a **Diferença**: os outros traços viram o nível deles menos o do primeiro, em dB, bin a bin (na
+dois dias) e ligue a **Diferença** (no Exibir): os outros traços viram o nível deles menos o do primeiro, em dB, bin a bin (na
 grade de cada um); o primeiro é o zero, e o rótulo do eixo diz para quem. **CENELEC** marca as faixas A (3 a
 95 kHz), B (95 a 125 kHz), C (125 a 140 kHz) e D (140 a 148,5 kHz) da comunicação pela rede (EN 50065-1).
 
