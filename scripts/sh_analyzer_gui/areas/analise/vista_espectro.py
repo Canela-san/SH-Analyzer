@@ -9,7 +9,7 @@
   a captura inteira. A conta refaz a cada parada do zoom ou dos cursores de lá, se o trecho mudou.
 * **A escala:** dB (a amplitude de pico, a convenção do ``adc_tool``: dBV na tensão), o valor RMS de cada tom ou dBc
   (relativa à fundamental, ou ao bin mais alto); a frequência linear ou logarítmica. A faixa válida do perfil de cada
-  traço corrigido pela sonda fica sombreada, na cor do traço.
+  traço corrigido pela sonda fica sombreada, na cor do traço (o "Exibir" a esconde: ela cobre as bordas da faixa).
 * **As marcas:** os picos mais altos acima do piso + 10 dB (o número da frequência só nos do primeiro traço), o piso de
   ruído (tracejado) e, com a FFT sincronizada, os harmônicos de f₁.
 * **A FFT é o método padrão** (o Welch, a média de segmentos, fica como segundo). Sem a fundamental para sincronizar,
@@ -251,6 +251,11 @@ class VistaDeEspectro(QWidget):
             self.tr("Marca as faixas A (3 a 95 kHz), B (95 a 125 kHz), C (125 a 140 kHz) e D (140 a 148,5 kHz) da "
                     "comunicação pela rede elétrica (EN 50065-1)"))
         self.cenelec.triggered.connect(lambda marcado: self._mudar(faixas_cenelec=bool(marcado)))
+        self.faixa_da_sonda = barra.opcao_exibir(
+            self.tr("Faixa da sonda"), "faixa_da_sonda",
+            self.tr("Sombreia a faixa válida do perfil de cada traço corrigido pela sonda (desligue para ver as "
+                    "bordas dela sem o sombreado)"), ligada_por_padrao=True)
+        self.faixa_da_sonda.triggered.connect(lambda marcado: self._mudar(faixa_da_sonda=bool(marcado)))
         self.acao_ajustar = QAction(self.tr("Ajustar tudo"), self)
         self.acao_ajustar.setShortcut(QKeySequence("F"))
         self.acao_ajustar.setToolTip(self.tr("Ajustar tudo (F)"))
@@ -420,6 +425,7 @@ class VistaDeEspectro(QWidget):
         self.diferenca.setChecked(o.diferenca)
         self.diferenca.setEnabled(o.escala != "rms")
         self.cenelec.setChecked(o.faixas_cenelec)
+        self.faixa_da_sonda.setChecked(o.faixa_da_sonda)
         if self._log_desenhado is not None:
             self._desenhar_faixas()
 
@@ -833,7 +839,7 @@ class VistaDeEspectro(QWidget):
         f0, f1 = faixa_hz
         if not self.opcoes.frequencia_log:
             return f0, f1
-        menor = min((r.desenho.f0 + r.desenho.df for r in prontos), default=1.0)
+        menor = min((r.desenho.primeira_positiva for r in prontos), default=1.0)
         f0 = max(f0, menor)
         return math.log10(f0), math.log10(f1 if f1 > f0 else f0 * 10)      # vazia (toda abaixo de 0 Hz): uma década
 
@@ -946,7 +952,7 @@ class VistaDeEspectro(QWidget):
                 continue
             d = r.desenho
             if inteira:
-                f_min, f_max = d.f0 + d.df, d.f0 + d.df * (len(d.niveis) - 1)
+                f_min, f_max = d.primeira_positiva, d.f0 + d.df * (len(d.niveis) - 1)
             else:
                 x0, x1 = vb.viewRange()[0]
                 largura = x1 - x0
@@ -1015,7 +1021,7 @@ class VistaDeEspectro(QWidget):
                     self.grafico.addItem(texto, ignoreBounds=True)
                     self._marcas_desenhadas.append(texto)
         if primeiro and math.isfinite(m.piso_db) and o.escala != "rms":
-            piso = m.piso_db if o.escala == "db" else m.piso_db + float(d.niveis[0] - e.db[0])
+            piso = m.piso_db if o.escala == "db" else m.piso_db + float(d.niveis[0] - e.db[d.primeiro_bin])
             linha = pg.InfiniteLine(pos=escala.y.na_vista(piso), angle=0, movable=False,
                                     pen=pg.mkPen(QColor(t.mudo), width=1, style=Qt.PenStyle.DashLine),
                                     label=self.tr("piso"), labelOpts={"position": 0.02, "color": t.mudo})
@@ -1038,7 +1044,7 @@ class VistaDeEspectro(QWidget):
                 self._marcas_desenhadas.append(item)
         # A faixa válida do perfil de sonda (na cor do traço), se a cadeia corrige a sonda.
         etapa = next((s for s in r.traco.receita.cadeia.ligadas if isinstance(s, CorrecaoSonda)), None)
-        if etapa is not None:
+        if etapa is not None and o.faixa_da_sonda:
             try:
                 fonte = self.projeto.fonte(r.traco.receita.fonte)
                 perfil = etapa.perfil_usado(self.materializacoes.contexto(fonte, r.traco.receita.canal))

@@ -212,12 +212,15 @@ def test_o_exibir_do_espectro_conta_as_ligadas(todas, qtbot):
     barra = espectro.barra
     assert isinstance(barra.menu_exibir, MenuQueFica)
     assert [a.objectName() for a in barra.menu_exibir.actions()] == ["frequencia_log", "harmonicos", "diferenca",
-                                                                     "faixas_cenelec"]
-    # O padrão é só o olho; com uma opção ligada, o número dela ao lado.
-    assert barra.exibir.text() == "" and not espectro.harmonicos.isChecked()
+                                                                     "faixas_cenelec", "faixa_da_sonda"]
+    # O padrão é só o olho (a faixa da sonda vem ligada e não conta); fora do padrão, o número ao lado.
+    assert barra.exibir.text() == "" and not espectro.harmonicos.isChecked() and espectro.faixa_da_sonda.isChecked()
     espectro.cenelec.trigger()
     qtbot.waitUntil(lambda: espectro.opcoes.faixas_cenelec)
     assert barra.exibir.text() == "1"
+    espectro.faixa_da_sonda.trigger()                              # desligar a que vem ligada também conta
+    qtbot.waitUntil(lambda: not espectro.opcoes.faixa_da_sonda)
+    assert barra.exibir.text() == "2"
     for nome in ("botao_ajustar", "botao_grade", "botao_picos", "botao_valores", "botao_cursores", "botao_anotar"):
         assert espectro.findChild(QToolButton, nome) is not None, nome
 

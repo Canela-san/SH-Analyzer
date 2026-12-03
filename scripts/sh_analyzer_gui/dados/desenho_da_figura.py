@@ -709,7 +709,7 @@ def _plano_do_espectro(painel: Painel, vista: VistaSalva, dados: DadosDaFigura) 
     if not series:
         return _Plano(painel, "sem_dados")
     log = series[0].frequencia_log if not painel.escala_x else painel.escala_x == "log"
-    f_min = min(s.desenho.f0 + (s.desenho.df if log else 0.0) for s in series)
+    f_min = min(s.desenho.primeira_positiva if log else s.desenho.f0 for s in series)
     f_max = max(s.desenho.f0 + s.desenho.df * (len(s.desenho.niveis) - 1) for s in series)
     janela = _janela_da_vista(painel, vista, dados) or (f_min, f_max)
     # Grandezas diferentes (a tensão em dBV e a corrente em dBA) nunca dividem um eixo: a unidade da primeira série

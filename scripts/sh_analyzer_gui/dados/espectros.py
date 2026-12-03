@@ -104,6 +104,7 @@ class OpcoesDoEspectro:
     harmonicos: bool = False                  # as linhas dos harmônicos de f₁ (desligadas ao abrir: v1.1)
     diferenca: bool = False                    # os outros traços menos o primeiro, em dB (comparar capturas)
     faixas_cenelec: bool = False               # marca as faixas A a D da EN 50065-1 (só no desenho)
+    faixa_da_sonda: bool = True                # sombreia a faixa válida do perfil de cada traço com a sonda (idem)
 
     def __post_init__(self) -> None:
         for nome, aceitos in (("metodo", METODOS), ("escala", ESCALAS), ("trecho", TRECHOS), ("modo", MODOS)):
@@ -116,7 +117,7 @@ class OpcoesDoEspectro:
             raise OpcoesInvalidas(f"número de picos inválido: {self.picos!r} (de 0 a 50)")
         if self.escala == "rms" and self.modo == "ruido":
             raise OpcoesInvalidas("o valor RMS por bin só existe no modo tom (no modo ruído, cada bin é uma densidade)")
-        for nome in ("frequencia_log", "harmonicos", "diferenca", "faixas_cenelec"):
+        for nome in ("frequencia_log", "harmonicos", "diferenca", "faixas_cenelec", "faixa_da_sonda"):
             if not isinstance(getattr(self, nome), bool):
                 raise OpcoesInvalidas(f"{nome} tem de ser verdadeiro ou falso")
         if self.janela not in JANELAS:
@@ -140,6 +141,8 @@ class OpcoesDoEspectro:
         for nome in ("diferenca", "faixas_cenelec"):
             if not dados[nome]:                # só quando ligadas: um projeto sem elas abre na v0.9
                 del dados[nome]
+        if dados["faixa_da_sonda"]:            # só quando escondida: um projeto com ela à mostra abre na v1.1.1
+            del dados["faixa_da_sonda"]
         return dados
 
     @classmethod
@@ -315,13 +318,20 @@ def marcas(espectro: api.Espectro, n_picos: int, harmonicos: bool, ordem_maxima:
 class Desenho:
     """O que a vista precisa para desenhar um espectro de qualquer tamanho sem custo por quadro: os níveis na escala
     mostrada, a pirâmide mín/máx deles (a mesma da vista de tempo: os bins são uniformes em frequência, e um pico de
-    um bin aparece em qualquer zoom), as marcas e a grade (o bin ``i`` está em ``f0 + i·df``)."""
+    um bin aparece em qualquer zoom), as marcas e a grade (o bin ``i`` está em ``f0 + i·df``). ``primeiro_bin``: o bin
+    do motor que é o ``niveis[0]`` (1 quando o DC ficou de fora, :func:`preparar_desenho`)."""
 
     niveis: np.ndarray
     piramide: Piramide
     marcas: Marcas
     f0: float
     df: float
+    primeiro_bin: int = 0
+
+    @property
+    def primeira_positiva(self) -> float:
+        """A frequência do primeiro bin acima de 0 Hz (onde a frequência logarítmica começa)."""
+        return self.f0 if self.f0 > 0 else self.f0 + self.df
 
     def indice(self, frequencia_hz: float) -> int:
         """O bin mais perto de ``frequencia_hz`` (sem procurar: a grade é uniforme)."""
@@ -333,11 +343,17 @@ class Desenho:
 
 def preparar_desenho(espectro: api.Espectro, escala: str, n_picos: int, harmonicos: bool) -> Desenho:
     """Os níveis de ``espectro`` na ``escala``, a pirâmide deles e as marcas: as contas que custam O(bins), feitas uma
-    vez (na thread de trabalho), e não a cada quadro."""
-    niveis = np.ascontiguousarray(espectro.niveis(escala), dtype=np.float64)
-    df = float(espectro.freqs_hz[1] - espectro.freqs_hz[0]) if len(espectro.freqs_hz) > 1 else 1.0
-    return Desenho(niveis, construir(niveis)[0], marcas(espectro, n_picos, harmonicos), float(espectro.freqs_hz[0]),
-                   df)
+    vez (na thread de trabalho), e não a cada quadro.
+
+    **Sem o 0 Hz:** o motor tira a média antes da FFT e do Welch, e o bin do DC não mede o DC: na FFT sincronizada, é o
+    piso do motor (a amplitude de 1e-12, os −240 dB), com ou sem o "remover o DC" da cadeia, uma linha do primeiro
+    ponto até o fundo do gráfico (o relato de 03/12/2026); com uma janela, é o vazamento dela."""
+    freqs = espectro.freqs_hz
+    primeiro = 1 if len(freqs) > 1 and freqs[0] <= 0.0 else 0
+    niveis = np.ascontiguousarray(espectro.niveis(escala)[primeiro:], dtype=np.float64)
+    df = float(freqs[1] - freqs[0]) if len(freqs) > 1 else 1.0
+    return Desenho(niveis, construir(niveis)[0], marcas(espectro, n_picos, harmonicos), float(freqs[primeiro]), df,
+                   primeiro)
 
 
 def envoltoria_log(desenho: Desenho, f_min: float, f_max: float, colunas: int) -> tuple[np.ndarray, np.ndarray]:
@@ -345,9 +361,9 @@ def envoltoria_log(desenho: Desenho, f_min: float, f_max: float, colunas: int) -
     pixel: as colunas com um bin só passam por ele; as com vários, pelo mínimo e pelo máximo deles (nada some, nem um
     pico de um bin). Sem o DC. Custa O(bins visíveis), e não depende do zoom."""
     n = len(desenho.niveis)
-    f_min, f_max = max(f_min, desenho.f0 + desenho.df), max(f_max, f_min * (1 + 1e-9))
+    f_min, f_max = max(f_min, desenho.primeira_positiva), max(f_max, f_min * (1 + 1e-9))
     bordas_f = np.geomspace(f_min, f_max, max(2, colunas) + 1)
-    bordas = np.clip(np.ceil((bordas_f - desenho.f0) / desenho.df).astype(np.int64), 1, n)
+    bordas = np.clip(np.ceil((bordas_f - desenho.f0) / desenho.df).astype(np.int64), 0 if desenho.f0 > 0 else 1, n)
     bordas = np.unique(bordas)
     if len(bordas) < 2:
         i = desenho.indice(f_min)
@@ -840,5 +856,5 @@ def em_diferenca(desenhos: Sequence[Desenho | None]) -> list[Desenho | None]:
             ref = np.interp(f, f_ref, referencia.niveis, left=np.nan, right=np.nan)
             with np.errstate(invalid="ignore"):
                 niveis = np.nan_to_num(np.asarray(d.niveis, dtype=np.float64) - ref, nan=0.0, posinf=0.0, neginf=0.0)
-        saida.append(Desenho(niveis, construir(niveis)[0], sem_marcas, d.f0, d.df))
+        saida.append(Desenho(niveis, construir(niveis)[0], sem_marcas, d.f0, d.df, d.primeiro_bin))
     return saida

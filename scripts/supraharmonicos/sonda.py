@@ -108,6 +108,7 @@ class PerfilSonda:
         # nunca na matemática da correção. None em perfis escritos à mão.
         self.calibracao_adc = calibracao_adc
         self._avisou_fora_da_faixa = False  # emite o aviso de "fora da faixa calibrada" só 1x por perfil, não por bin
+        self._alcances: dict[tuple, int] = {}   # alcance_da_correcao por (fs, tolerância, teto): o perfil não muda
 
         if tipo == "resposta_frequencia":
             ordem = np.argsort(pontos_freq_hz)
@@ -471,8 +472,13 @@ def alcance_da_correcao(perfil: PerfilSonda, fs: float, tolerancia: float = 1e-9
     Quem corrige um trecho em pedaços (a prévia e os blocos da interface) lê cada pedaço com essa margem de cada
     lado e descarta as bordas: o miolo sai como na correção do sinal inteiro. A grade da IFFT dobra até o alcance
     caber folgado nela, sem passar de ``maximo_amostras`` (o alcance devolvido, então, é esse teto). Não gasta o
-    aviso de "fora da faixa calibrada", que fica para a correção de verdade."""
+    aviso de "fora da faixa calibrada", que fica para a correção de verdade. Guardado no perfil por ``(fs,
+    tolerancia, maximo_amostras)``: a conta custa ~10 ms, e a correção a pede a cada chamada (as bordas)."""
     from scipy.fft import irfft, rfftfreq  # sob demanda: só quem calcula paga o SciPy
+    guardados = getattr(perfil, "_alcances", None)
+    chave = (float(fs), float(tolerancia), int(maximo_amostras))
+    if guardados is not None and chave in guardados:
+        return guardados[chave]
     avisou = perfil._avisou_fora_da_faixa
     try:
         n = 1 << 16
@@ -481,7 +487,10 @@ def alcance_da_correcao(perfil: PerfilSonda, fs: float, tolerancia: float = 1e-9
             distancia = np.minimum(np.arange(n), n - np.arange(n))      # o atraso de cada ponto (a resposta é par)
             alcance = int(distancia[h > tolerancia * h.max()].max())
             if alcance < n // 4 or n >= 2 * maximo_amostras:
-                return min(alcance, maximo_amostras)
+                alcance = min(alcance, maximo_amostras)
+                if guardados is not None:
+                    guardados[chave] = alcance
+                return alcance
             n *= 2
     finally:
         perfil._avisou_fora_da_faixa = avisou
@@ -523,17 +532,29 @@ def aplicar_correcao_sonda(sinal: np.ndarray, fs: float, perfil: PerfilSonda) ->
     de --fft/--welch/plot (só os modos de conversão e exportação HDF5
     processam em blocos, e nenhum dos dois aplica correção de sonda -- ver
     seção 6 de docs/probe-correction-design.md para essa decisão de
-    escopo)."""
+    escopo).
+
+    AS BORDAS: a FFT é circular, e o fim do sinal emendava no começo. O salto
+    da emenda (e o dos zeros que completam a FFT), passado pelo 1/ganho(f),
+    que reforça as altas frequências, virava um pico nas duas pontas, e a
+    cauda dele errava as amostras vizinhas (o relato de 03/12/2026: 1,4 kV no
+    primeiro ponto de uma captura de 180 V de pico, -1,5 kV no último). O
+    sinal é estendido de cada lado, até o alcance da correção
+    (alcance_da_correcao), pela reflexão ímpar das pontas (2·x[0] - x[k], a
+    do filtfilt: o valor e a inclinação seguem contínuos), e a emenda fica
+    longe do que volta. Longe das bordas, nada muda."""
     n = len(sinal)
+    borda = min(alcance_da_correcao(perfil, fs), n - 1) if n > 1 else 0
+    estendido = np.pad(sinal, borda, mode="reflect", reflect_type="odd") if borda else sinal
     # Tamanho de FFT "rápido" (só fatores 2/3/5/7...): com N de fator primo
     # grande (ex.: um --inicio/--fim arbitrário) a FFT cai no algoritmo de
     # Bluestein, ~8x mais lenta nas medições deste projeto (N=2000003:
-    # 1.74 s vs 0.20 s; N já "rápido" não muda). O sinal é
+    # 1.74 s vs 0.20 s; N já "rápido" não muda). O sinal estendido é
     # completado com zeros até esse tamanho e o resultado recortado de volta
     # a N -- a divisão por ganho(f) acontece na grade do tamanho maior.
     from scipy.fft import irfft, next_fast_len, rfft, rfftfreq  # sob demanda: só quem calcula paga o SciPy
-    n_fft = next_fast_len(n, real=True)
-    espectro = rfft(sinal, n=n_fft)
+    n_fft = next_fast_len(len(estendido), real=True)
+    espectro = rfft(estendido, n=n_fft)
     freqs = rfftfreq(n_fft, 1.0 / fs)
     ganho = perfil.ganho_em(freqs)
 
@@ -555,4 +576,4 @@ def aplicar_correcao_sonda(sinal: np.ndarray, fs: float, perfil: PerfilSonda) ->
             )
 
     espectro_corrigido = espectro / ganho
-    return irfft(espectro_corrigido, n=n_fft)[:n]
+    return irfft(espectro_corrigido, n=n_fft)[borda:borda + n]

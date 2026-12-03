@@ -10,8 +10,9 @@
 * **As escolhas da vista** (os segmentados, os seletores, as caixas próprias dela) enchem a primeira linha até as
   ferramentas e, o que não couber, desce para as linhas de baixo, que têm a largura inteira (``_LayoutDaBarra``).
 * **O "Exibir" (o olho, ▾):** as opções menos usadas, em caixas de seleção num menu que não fecha a cada clique. Com
-  opção ligada ali dentro, o botão diz quantas (o olho com "2", ou "Exibir · 2" com os nomes), para o estado
-  escondido não enganar.
+  opção fora do padrão ali dentro (uma ligada, ou uma das que vêm ligadas desligada, como a faixa da sonda do
+  espectro), o botão diz quantas (o olho com "2", ou "Exibir · 2" com os nomes), para o estado escondido não
+  enganar.
 """
 
 from __future__ import annotations
@@ -269,8 +270,9 @@ class BarraDaVista(QWidget):
         self._linha_das_ferramentas.addWidget(botao)
         return botao
 
-    def opcao_exibir(self, texto: str, nome: str, dica: str = "") -> QAction:
-        """Uma caixa de seleção no menu "Exibir ▾" (criado na primeira, no começo das ferramentas)."""
+    def opcao_exibir(self, texto: str, nome: str, dica: str = "", *, ligada_por_padrao: bool = False) -> QAction:
+        """Uma caixa de seleção no menu "Exibir ▾" (criado na primeira, no começo das ferramentas). Uma
+        ``ligada_por_padrao`` conta no botão quando desligada."""
         if self.exibir is None or self.menu_exibir is None:
             self.menu_exibir = MenuQueFica(self)
             self.menu_exibir.setObjectName("menu_exibir")
@@ -289,6 +291,7 @@ class BarraDaVista(QWidget):
         acao = QAction(texto, self)
         acao.setObjectName(nome)
         acao.setCheckable(True)
+        acao.setProperty("ligada_por_padrao", ligada_por_padrao)
         if dica:
             acao.setToolTip(dica)
         acao.toggled.connect(lambda _=False: self._contar())
@@ -300,7 +303,8 @@ class BarraDaVista(QWidget):
     def ligadas_no_exibir(self) -> int:
         if self.menu_exibir is None:
             return 0
-        return sum(1 for a in self.menu_exibir.actions() if a.isCheckable() and a.isChecked())
+        return sum(1 for a in self.menu_exibir.actions()
+                   if a.isCheckable() and a.isChecked() != bool(a.property("ligada_por_padrao")))
 
     def _contar(self) -> None:
         if self.exibir is None:

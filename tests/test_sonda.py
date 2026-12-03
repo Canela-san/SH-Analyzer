@@ -204,6 +204,21 @@ class TestCorrecaoEmFrequencia:
         assert y.shape == x.shape
         np.testing.assert_allclose(y, x, atol=1e-9)
 
+    def test_as_bordas_sem_o_pico_da_fft_circular(self, tmp_path):
+        """Um pedaço corrigido sozinho tem nas pontas o que a correção do sinal inteiro dá ali (o relato de
+        03/12/2026: 1,4 kV no primeiro ponto de uma captura de 180 V de pico). O sinal tem um DC e não fecha um
+        número inteiro de ciclos: o fim não emenda no começo, como numa captura de verdade."""
+        perfil = carregar_perfil_sonda(escrever_perfil(tmp_path / "ok.json"))
+        rng = np.random.default_rng(3)
+        t = np.arange(400_000) / self.FS
+        x = 0.4 + np.sin(2 * np.pi * 50.0 * t) + 0.05 * np.sin(2 * np.pi * 9000.0 * t) + 0.01 * rng.normal(size=len(t))
+        inteiro = aplicar_correcao_sonda(x, self.FS, perfil)
+        a, b = 123_457, 301_111
+        pedaco = aplicar_correcao_sonda(x[a:b], self.FS, perfil)
+        erro = np.abs(pedaco - inteiro[a:b])
+        assert erro.max() < 0.05 * inteiro[a:b].std(), erro.max()
+        assert np.abs(pedaco).max() < 1.2 * np.abs(inteiro[a:b]).max()
+
     def test_avisa_quando_a_correcao_amplifica_muito_o_ruido(self, tmp_path, caplog):
         p = tmp_path / "forte.json"
         p.write_text(json.dumps({"id": "forte", "tipo": "resposta_frequencia", "pontos": [

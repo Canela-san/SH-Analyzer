@@ -214,20 +214,37 @@ def test_os_harmonicos_explicam_os_limites(captura):
 def test_o_desenho_preparado_e_a_envoltoria_log(captura):
     e = esp.espectro_do_trecho(trecho(captura), api.ParametrosEspectro("fft"))
     d = esp.preparar_desenho(e, "rms", 5, True)
-    np.testing.assert_array_equal(d.niveis, e.niveis("rms"))
-    assert d.piramide.n_amostras == len(e.freqs_hz) and d.marcas == esp.marcas(e, 5, True)
-    assert d.indice(9_000.0) == int(np.argmin(np.abs(e.freqs_hz - 9_000.0)))
-    assert d.nivel_em(9_000.0) == pytest.approx(e.niveis("rms")[d.indice(9_000.0)])
+    # Sem o 0 Hz (o motor tira a média: o bin do DC é só o piso dele); o resto, os bins do motor.
+    assert e.freqs_hz[0] == 0.0 and d.primeiro_bin == 1 and d.f0 == e.freqs_hz[1] == d.primeira_positiva
+    np.testing.assert_array_equal(d.niveis, e.niveis("rms")[1:])
+    assert d.piramide.n_amostras == len(e.freqs_hz) - 1 and d.marcas == esp.marcas(e, 5, True)
+    assert d.f0 + d.indice(9_000.0) * d.df == e.freqs_hz[int(np.argmin(np.abs(e.freqs_hz - 9_000.0)))]
+    assert d.nivel_em(9_000.0) == pytest.approx(e.niveis("rms")[1 + d.indice(9_000.0)])
     # A envoltória log: cada coluna passa pelo mínimo e pelo máximo dos seus bins; o pico do tom está lá.
     x, y = esp.envoltoria_log(d, 10.0, 100_000.0, 800)
     assert len(x) <= 2 * 800 and np.all(np.diff(x) >= 0) and x[0] > 0
-    assert y.max() == pytest.approx(d.niveis[1:].max())
-    perto = (e.freqs_hz > 8_000) & (e.freqs_hz < 10_000)
+    assert y.max() == pytest.approx(d.niveis.max())
+    sem_dc = e.freqs_hz[1:]
+    perto = (sem_dc > 8_000) & (sem_dc < 10_000)
     assert y[(x > 8_000) & (x < 10_000)].max() == pytest.approx(d.niveis[perto].max())
     # De perto, com menos bins que colunas, a envoltória são os próprios bins.
     x, y = esp.envoltoria_log(d, 8_990.0, 9_010.0, 2_000)
-    dentro = (e.freqs_hz >= 8_990.0 - d.df) & (e.freqs_hz <= 9_010.0 + d.df)
+    dentro = (sem_dc >= 8_990.0 - d.df) & (sem_dc <= 9_010.0 + d.df)
     assert set(np.round(y, 12)) <= set(np.round(d.niveis[dentro], 12))
+    # Do primeiro bin em diante, a log começa nele (e não no segundo).
+    x, _ = esp.envoltoria_log(d, d.f0 / 2, d.f0 * 4, 200)
+    assert x[0] == pytest.approx(d.f0)
+
+
+def test_o_desenho_nunca_desce_ao_piso_do_dc(captura):
+    """O relato de 03/12/2026: o 0 Hz em −240 dB, com ou sem o "remover o DC", puxava uma linha do primeiro ponto
+    até o fundo do gráfico (e o eixo y, junto). No Welch, o bin do DC é o vazamento da janela: também fica de fora."""
+    for metodo in ("fft", "welch"):
+        e = esp.espectro_do_trecho(trecho(captura), api.ParametrosEspectro(metodo))
+        if metodo == "fft":                                   # sincronizada e retangular: o DC é o piso, −240 dB
+            assert e.db[0] <= esp.PISO_DO_MOTOR_DB["tom"] + 1
+        d = esp.preparar_desenho(e, "db", 5, False)
+        assert d.niveis.min() > esp.PISO_DO_MOTOR_DB["tom"] + 60, metodo
 
 
 def test_o_remendo_do_downsample_do_pyqtgraph():

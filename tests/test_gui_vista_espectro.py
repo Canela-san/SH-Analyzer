@@ -14,7 +14,7 @@ from mouse_de_verdade import duplo_clique  # noqa: E402
 from PySide6.QtWidgets import QToolButton  # noqa: E402
 from sh_analyzer_gui.app import criar_aplicacao  # noqa: E402
 from sh_analyzer_gui.dados import projeto as arq  # noqa: E402
-from sh_analyzer_gui.dados.cadeia import Cadeia, Filtro  # noqa: E402
+from sh_analyzer_gui.dados.cadeia import Cadeia, CorrecaoSonda, Filtro  # noqa: E402
 from sh_analyzer_gui.janela import JanelaPrincipal  # noqa: E402
 from sh_analyzer_gui.modelo.comandos import MudarTracos  # noqa: E402
 from sh_analyzer_gui.modelo.persistencia import descrever  # noqa: E402
@@ -84,7 +84,7 @@ def test_abrir_o_espectro_segue_a_vista_de_tempo_com_os_numeros_da_api(janela, a
     esperado = api.espectro(api.sinal_do_canal(fonte.fonte.captura, 0, a, b), FS, api.ParametrosEspectro("fft"))
     np.testing.assert_allclose(r.espectro.db, esperado.db, rtol=0, atol=1e-9)
     _, desenhados, _ = espectro.curvas[traco].dados            # o TracoLOD sobre a pirâmide do espectro
-    np.testing.assert_allclose(desenhados, esperado.db, rtol=0, atol=1e-9)
+    np.testing.assert_allclose(desenhados, esperado.db[1:], rtol=0, atol=1e-9)    # sem o 0 Hz (o piso do motor)
     assert r.espectro.parametros.metodo == "fft" and r.espectro.f0_hz == pytest.approx(50, abs=0.01)  # o padrão
     assert r.marcas.harmonicos_hz == () and not espectro.harmonicos.isChecked()     # desligados ao abrir (v1.1)
     assert "FFT" in espectro.info.text() and "ciclos" in espectro.info.text()
@@ -109,7 +109,7 @@ def test_a_escala_o_metodo_e_o_trecho_cada_um_um_passo_de_desfazer(janela, qtbot
     pilha = janela.projeto.pilha
     recalcular(qtbot, espectro, lambda: espectro.escala.botao(1).click())          # RMS
     assert espectro.opcoes.escala == "rms"
-    np.testing.assert_allclose(espectro.curvas[traco].dados[1], espectro.resultados[0].espectro.niveis("rms"))
+    np.testing.assert_allclose(espectro.curvas[traco].dados[1], espectro.resultados[0].espectro.niveis("rms")[1:])
     assert "valor RMS (V)" in espectro.grafico.getAxis("left").rotulo
     recalcular(qtbot, espectro, lambda: espectro.metodo.botao(espectro_indice("welch")).click())   # o segundo
     e = espectro.resultados[0].espectro
@@ -175,7 +175,7 @@ def test_um_trecho_de_outro_tamanho_redesenha_na_grade_certa(janela, qtbot, aber
         item = espectro.curvas[traco]
         d = espectro.resultados[0].desenho
         x0, x1 = item.dataBounds(0)
-        assert x0 == pytest.approx(0.0) and x1 == pytest.approx(FS / 2, rel=1e-3)        # até a Nyquist, não além
+        assert x0 == pytest.approx(d.df) and x1 == pytest.approx(FS / 2, rel=1e-3)       # do 1º bin à Nyquist
         assert item.tempo_da_amostra(d.indice(9_000.0)) == pytest.approx(9_000.0, abs=d.df)
         i = int(np.argmax(d.niveis[d.indice(2_000.0):])) + d.indice(2_000.0)
         assert item.tempo_da_amostra(i) == pytest.approx(9_000.0, abs=2 * d.df)          # o tom no lugar dele
@@ -282,13 +282,38 @@ def test_a_diferenca_entre_dois_tracos(janela, qtbot, aberto):
                quando=lambda: espectro.resultados[0].desenho.niveis.max() == 0)
     primeiro, segundo = espectro.resultados
     assert np.all(primeiro.desenho.niveis == 0)
-    pico = int(np.argmax(primeiro.espectro.db))                      # o tom de 50 Hz: a metade é −6,02 dB
+    pico = int(np.argmax(primeiro.espectro.db)) - primeiro.desenho.primeiro_bin    # o tom de 50 Hz: a metade, −6,02 dB
     assert segundo.desenho.niveis[pico] == pytest.approx(20 * np.log10(0.5), abs=0.01)
     assert "diferença para" in espectro._rotulo_y()
     assert espectro.vista.opcoes.para_dict()["diferenca"] is True
     janela.projeto.pilha.undo()
     qtbot.waitUntil(lambda: espectro.resultados[0].desenho.niveis.max() > 0, timeout=10_000)
     assert "diferenca" not in espectro.vista.opcoes.para_dict()          # desligada, o projeto abre na v0.9
+
+
+def test_a_faixa_da_sonda_some_pelo_exibir(janela, qtbot, aberto):
+    """O pedido de 03/12/2026: a faixa sombreada da sonda cobre as bordas do espectro; o "Exibir" a esconde (e o
+    olho conta a opção fora do padrão), o projeto guarda, e o desfazer a traz de volta."""
+    from pathlib import Path
+
+    import pyqtgraph as pg
+
+    _fonte, traco, _tempo, w = aberto
+    perfil = Path(__file__).resolve().parents[1] / "scripts" / "sondas" / "cadeia_tensao.json"
+
+    def regioes():
+        return [i for i in w._marcas_desenhadas if isinstance(i, pg.LinearRegionItem)]
+
+    janela.projeto.pilha.push(MudarTracos([traco], cadeia=Cadeia((CorrecaoSonda(perfil=str(perfil)),))))
+    qtbot.waitUntil(lambda: len(regioes()) == 1, timeout=10_000)
+    assert w.faixa_da_sonda.isChecked() and w.barra.ligadas_no_exibir == 0
+    assert "faixa_da_sonda" not in w.opcoes.para_dict()                 # à mostra, o projeto abre na v1.1.1
+    w.faixa_da_sonda.trigger()
+    qtbot.waitUntil(lambda: not regioes(), timeout=10_000)
+    assert w.opcoes.para_dict()["faixa_da_sonda"] is False and w.barra.ligadas_no_exibir == 1
+    janela.projeto.pilha.undo()
+    qtbot.waitUntil(lambda: len(regioes()) == 1, timeout=10_000)
+    assert w.faixa_da_sonda.isChecked()
 
 
 def test_as_faixas_cenelec_no_espectro(janela, qtbot, aberto):

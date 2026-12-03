@@ -27,8 +27,9 @@ correção de sonda, do alcance da IFFT de 1/ganho(f) (``api.margem_da_correcao_
 a janela pedida com a margem da cadeia de cada lado, aplica a cadeia e descarta as bordas; :meth:`Cadeia.em_blocos`
 faz o mesmo bloco a bloco, para a captura inteira (sobreposição e descarte, *overlap-save*). Longe das bordas da
 captura, o resultado é o do vetor inteiro: a 1e-9 relativo com os filtros; com a correção de sonda, cuja resposta ao
-impulso decai devagar, abaixo de 1e-6 do valor RMS (4e-7 medidos com a sonda de teste; ``tests/test_gui_cadeia.py``). Perto das bordas da captura, a correção
-do vetor inteiro mistura o começo com o fim (a FFT é circular), e nenhum dos dois resultados vale ali.
+impulso decai devagar, abaixo de 1e-6 do valor RMS (4e-7 medidos com a sonda de teste; ``tests/test_gui_cadeia.py``).
+Nas bordas da captura, onde não há margem para ler, a correção estende o sinal pela reflexão ímpar das pontas
+(``api.aplicar_correcao_sonda``): sem o pico da FFT circular, que emendava o fim no começo.
 
 Sem Qt; o motor só pela ``supraharmonicos.api``.
 """

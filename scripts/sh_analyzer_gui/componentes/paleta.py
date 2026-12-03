@@ -54,6 +54,7 @@ GESTOS = (
     ("Zoom em caixa", "Z e arrastar (Esc desarma)"),
     ("Andar no gráfico (em qualquer vista, sem o botão do meio)", "Setas: 10 % da faixa (Shift: 50 %)"),
     ("Aproximar e afastar no centro", "+ e − (Alt: só o Y)"),
+    ("Digitar os limites de um eixo", "Duplo clique nos números dele (Enter aplica, Esc desiste)"),
     ("A grade de leitura: desligada, principal, + secundária", "G"),
     ("Os valores sob o mouse", "V"),
     ("Selecionar um traço", "Clique perto dele, ou no chip"),

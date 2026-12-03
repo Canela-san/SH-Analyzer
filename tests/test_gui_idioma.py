@@ -106,14 +106,18 @@ def janela_de_configuracoes(qtbot, config_limpa):
     j.close()
 
 
-def test_o_separador_decimal_segue_o_idioma(config_limpa, monkeypatch):
+def test_o_separador_decimal_segue_o_idioma(qapp, config_limpa, monkeypatch):
+    """Com o ``qapp``: mudar o separador reaplica o tema, que pede a QApplication (sozinho, o teste falhava, e o
+    ponto ficava para os seguintes do mesmo processo)."""
     monkeypatch.setenv(idioma.VARIAVEL_DO_IDIOMA, "en")
     assert preferencias.separador_salvo() == "."
     monkeypatch.setenv(idioma.VARIAVEL_DO_IDIOMA, "pt-BR")
     assert preferencias.separador_salvo() == ","
-    preferencias.mudar_separador(".")                # o gravado ganha do idioma
-    assert preferencias.separador_salvo() == "."
-    preferencias.mudar_separador(",")
+    try:
+        preferencias.mudar_separador(".")            # o gravado ganha do idioma
+        assert preferencias.separador_salvo() == "."
+    finally:
+        preferencias.mudar_separador(",")
 
 
 def test_os_dois_guias_tem_as_mesmas_secoes():

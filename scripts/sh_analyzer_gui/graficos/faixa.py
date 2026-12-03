@@ -32,6 +32,7 @@ from ..tema.aplicar import aparencia
 from ..tema.fontes import fonte_da_interface, fonte_mono
 from ..tema.tokens import TAMANHOS, Tema
 from .escalas import MINIMO_DA_CAIXA_PX, CaixaComEscalas  # noqa: F401 (o nome continua aqui)
+from .limites_do_eixo import editar_os_limites
 
 FATOR_DA_RODA = 1.2          # cada passo da roda: 20 % de zoom
 _VALIDO = object()           # o eixo está com as posições e os textos em dia (no lugar da QPicture do PyQtGraph)
@@ -88,7 +89,10 @@ class EixoDoTema(pg.AxisItem):
     da faixa visível, como a escrita dos números (``numeros.formatar_si``): de 0 a 2 mV, "tensão (mV)" e os números
     em mV. Só numa unidade que aceita prefixo (°C, % e psi ficam como estão), fora da escala logarítmica, com os
     prefixos ligados nas configurações, e nunca acima de ``expoente_maximo`` (no tempo, 0: uma hora é 3600 s, não
-    3,6 ks). As posições das marcas e a grade não mudam: só os números escritos."""
+    3,6 ks). As posições das marcas e a grade não mudam: só os números escritos.
+
+    **Os limites digitados:** o duplo clique nos números abre dois campos nas pontas do eixo, para digitar onde ele
+    começa e termina (``graficos/limites_do_eixo.py``); um eixo de nomes (``categorias``) não tem."""
 
     conversaoMudou = Signal()
     expoente_maximo = 9
@@ -98,7 +102,10 @@ class EixoDoTema(pg.AxisItem):
         self.conversao = (1.0, 0.0)             # (k, c): na vista = k·u + c
         self.expoente_maximo = expoente_maximo
         self.categorias = categorias            # as marcas são nomes (os tipos de evento): a fonte da interface
+        self.edicao = None                      # os campos dos limites, enquanto abertos (limites_do_eixo.py)
         self._medidor = MedidorDeTexto()
+        if not categorias:
+            self.setToolTip(self.tr("Duplo clique: digitar os limites do eixo"))
         self.enableAutoSIPrefix(True)            # o setRange chama o updateAutoSIPrefix (o daqui)
         self.aplicar_tema(aparencia().tema)
 
@@ -147,6 +154,16 @@ class EixoDoTema(pg.AxisItem):
         else:
             self.picture = None
             self.update()
+
+    def mouseClickEvent(self, evento) -> None:
+        """O duplo clique (o botão esquerdo) abre os campos dos limites; o resto vai para a caixa, como no
+        PyQtGraph (o clique simples, o menu do botão direito)."""
+        if (evento.double() and evento.button() == Qt.MouseButton.LeftButton and not self.categorias
+                and self.linkedView() is not None):
+            evento.accept()
+            editar_os_limites(self, evento.pos())
+            return
+        super().mouseClickEvent(evento)
 
     @property
     def numeros(self) -> list[str]:
