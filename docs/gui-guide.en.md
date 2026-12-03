@@ -102,7 +102,7 @@ icon:
 
 | Tool | Key | What it does |
 |------|-----|--------------|
-| Show (the eye ▾) | — | The less used options (in the spectrum: the log frequency, the harmonics, the difference and the CENELEC bands). The button says how many are on (the number beside the eye). |
+| Show (the eye ▾) | — | The less used options (in the spectrum: the log frequency, the harmonics, the difference, the CENELEC bands and the probe band). The button says how many are off their default (the number beside the eye). |
 | Zoom back | Backspace | The previous zoom. |
 | Fit | F | The whole data on screen. |
 | Box zoom | Z | The next drag draws the box; Esc disarms. |
@@ -110,6 +110,12 @@ icon:
 | Values | V | The number under the mouse on each curve (in the time view, the minimum and the maximum of the column; up close, the sample), on the image and on the bars. |
 | Cursors | C | Cursors A and B. |
 | Annotate | A | The annotation bar. |
+
+**Typed limits:** double-clicking the numbers of an axis, in any graph, opens two fields at its ends (on the x, the
+start on the left and the end on the right; on the y, the end at the top and the start at the bottom), with the current
+limits in the unit the axis shows. Type and press Enter (Tab moves between them; Esc cancels). A bare number is in the
+axis unit (on an axis in kHz, "0.1" is 100 Hz); with the unit, what was written holds ("100 Hz", "2k"). Back
+(Backspace) undoes it.
 
 **The arrow keys move the graph** in any view, like dragging with the middle button (for notebooks): 10 % of the
 range (Shift: 50 %). **+ and −** zoom the x in and out at the center (Alt + and Alt −: only the Y). They move the box the
@@ -259,6 +265,10 @@ two days) and turn on the **Difference** (in Show): the other traces become thei
 bin by bin (on each one's grid); the first one is the zero, and the axis label says relative to whom. **CENELEC** marks
 bands A (3 to 95 kHz), B (95 to 125 kHz), C (125 to 140 kHz) and D (140 to 148.5 kHz) of power-line communication
 (EN 50065-1).
+
+**The probe band:** with the probe correction, the profile's valid band is shaded in the trace color; **Probe band**
+(in Show) hides it, to see the edges without the shading. The spectrum starts at the first bin above 0 Hz: the
+computation removes the mean before the FFT, and 0 Hz does not measure the DC.
 
 ## The IEC bands {#bandas}
 
@@ -520,7 +530,8 @@ the mean, the RMS, the peak to peak, the saturated samples and the frequency) wi
 
 ## Settings {#configuracoes}
 
-The theme, the **accent color** (that of the selection, the focus and the main buttons), the **contrast** (high: the
+The theme, the **loading screen** (the animation while the application loads, at startup: **Cycle**, **Spectrum**,
+**Lissajous** or **None**; **View** shows each one; the window appears ready), the **accent color** (that of the selection, the focus and the main buttons), the **contrast** (high: the
 pure background, the text and the borders strongly marked), the **density** (compact puts more rows in the tree and in
 the tables), the interface **scale** (90 to 150 %, also through Ctrl+= and Ctrl+−; applies on reopening), the
 **language** (Portuguese or English; "the system's" uses Portuguese on a system in Portuguese and English on the

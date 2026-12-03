@@ -101,7 +101,7 @@ espaço, os nomes saem e fica o ícone. A setinha de um botão com menu (a grade
 
 | Ferramenta | Tecla | O que faz |
 |------------|-------|-----------|
-| Exibir (o olho ▾) | — | As opções menos usadas (no espectro: a frequência log, os harmônicos, a diferença e as faixas CENELEC). O botão diz quantas estão ligadas (o número ao lado do olho). |
+| Exibir (o olho ▾) | — | As opções menos usadas (no espectro: a frequência log, os harmônicos, a diferença, as faixas CENELEC e a faixa da sonda). O botão diz quantas estão fora do padrão (o número ao lado do olho). |
 | Voltar o zoom | Backspace | O zoom anterior. |
 | Ajustar | F | Os dados inteiros na tela. |
 | Zoom em caixa | Z | O próximo arrasto desenha a caixa; Esc desarma. |
@@ -109,6 +109,12 @@ espaço, os nomes saem e fica o ícone. A setinha de um botão com menu (a grade
 | Valores | V | O número sob o mouse em cada curva (na vista de tempo, o mínimo e o máximo da coluna; de perto, a amostra), na imagem e nas barras. |
 | Cursores | C | Os cursores A e B. |
 | Anotar | A | A barra de anotação. |
+
+**Os limites digitados:** o duplo clique nos números de um eixo, em qualquer gráfico, abre dois campos nas pontas
+dele (no x, o começo à esquerda e o fim à direita; no y, o fim em cima e o começo embaixo), com os limites de agora
+na unidade que o eixo mostra. Digite e tecle Enter (o Tab passa de um ao outro; o Esc desiste). Um número sozinho
+está na unidade do eixo (num eixo em kHz, "0,1" é 100 Hz); com a unidade, vale o que foi escrito ("100 Hz", "2k").
+O Voltar (Backspace) desfaz.
 
 **As setas andam o gráfico** em qualquer vista, como o arrasto com o botão do meio (para os notebooks): 10 % da
 faixa (Shift: 50 %). **+ e −** aproximam e afastam o x no centro (Alt + e Alt −: só o Y). Andam a caixa em que o
@@ -254,6 +260,10 @@ por que nada aparece.
 dois dias) e ligue a **Diferença** (no Exibir): os outros traços viram o nível deles menos o do primeiro, em dB, bin a bin (na
 grade de cada um); o primeiro é o zero, e o rótulo do eixo diz para quem. **CENELEC** marca as faixas A (3 a
 95 kHz), B (95 a 125 kHz), C (125 a 140 kHz) e D (140 a 148,5 kHz) da comunicação pela rede (EN 50065-1).
+
+**A faixa da sonda:** com a correção de sonda, a faixa válida do perfil fica sombreada, na cor do traço; a **Faixa da
+sonda** (no Exibir) a esconde, para ver as bordas sem o sombreado. O espectro começa no primeiro bin acima de 0 Hz:
+a conta tira a média antes da FFT, e o 0 Hz não mede o DC.
 
 ## As bandas IEC {#bandas}
 
@@ -508,7 +518,8 @@ captura.
 
 ## As configurações {#configuracoes}
 
-O tema, a **cor de acento** (a da seleção, do foco e dos botões principais), o **contraste** (o alto: o fundo puro, o
+O tema, a **tela de carregamento** (a animação enquanto o aplicativo carrega, na partida: o **Ciclo**, o
+**Espectro**, o **Lissajous** ou **Nenhuma**; o **Ver** mostra cada uma; a janela aparece já pronta), a **cor de acento** (a da seleção, do foco e dos botões principais), o **contraste** (o alto: o fundo puro, o
 texto e as bordas bem marcados), a **densidade** (a compacta põe mais linhas na árvore e nas tabelas), a **escala** da interface (90 a 150 %,
 também pelo Ctrl+= e Ctrl+−; vale ao reabrir), o **idioma** (o português ou o inglês; "o do sistema" usa o
 português num sistema em português e o inglês nos outros; vale ao reabrir), os **atalhos** (mudar um deles avisa do conflito), o idioma dos

@@ -56,6 +56,7 @@ if como_python.pedido():
         codigo = 1
     raise SystemExit(codigo)
 
-from sh_analyzer_gui.app import main  # noqa: E402 (só depois: o Python da placa simulada não carrega o Qt)
+# A partida com a tela de carregamento (sh_analyzer_gui.inicio); só depois: o Python da placa simulada não carrega o Qt.
+from sh_analyzer_gui.inicio import main  # noqa: E402
 
 raise SystemExit(main())

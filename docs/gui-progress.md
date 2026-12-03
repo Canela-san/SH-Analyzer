@@ -8,6 +8,10 @@ O diário e a lista de tarefas do desenvolvimento da GUI. O **plano** (o quê e 
 
 ## Próxima tarefa
 
+> **A v1.1.2 (03/12/2026; o diário do dia):** a tela de carregamento (três estilos, nas Configurações), os limites
+> digitados em qualquer eixo, as bordas da correção de sonda e o espectro sem o 0 Hz. A seguir, o mesmo de antes: a
+> sessão num Windows e num Mac de verdade (agora também a tela de carregamento no lugar certo, no Wayland e no Dock).
+>
 > **A v1.1.0 (03/12/2026; o diário do dia):** do `docs/gui-plano-v1.1.md`, feitas A, B, C, D.1, E, F, H e a P1 da
 > G. A seguir, o que depende de fora: a sessão numa máquina Windows (o roteiro do F.2), um Mac de verdade que abra o
 > `.dmg` uma vez, o D.2 na bancada; e, no código, o resto da G e a fixture compartilhada do
@@ -2798,6 +2802,33 @@ lsusb > "$DIA/usb_para_gui.txt"; ip -brief addr >> "$DIA/usb_para_gui.txt"; gete
     inesperado" a cada 5 s, centenas de vezes. Agora avisa uma vez e para.
 - **Cuidado:** numa varredura das ações, deixe o "Reabrir o aplicativo" de fora: ele abre outro processo com o mesmo
   comando, que dispara o mesmo "Reabrir" (uma cascata de dezenas de janelas).
+
+### 03/12/2026, a v1.1.2 (a tela de carregamento, os limites digitados e as bordas da sonda)
+
+- **As bordas da correção de sonda** (o relato do usuário: 1,4 kV no primeiro ponto de uma captura de 180 V de pico,
+  -1,5 kV no último, e os vizinhos errados): a divisão espectral do motor é circular, e o fim emendava no começo; o
+  salto, passado pelo 1/ganho(f) que reforça as altas frequências, virava um pico. O `sonda.aplicar_correcao_sonda`
+  estende o sinal pela reflexão ímpar das pontas até o alcance da correção (guardado no perfil): o erro na borda de um
+  pedaço caiu de 76 V para 0,85 V num sinal de 127 V RMS, e longe das bordas nada muda.
+- **O espectro sem o 0 Hz:** o motor tira a média antes da FFT (e do Welch), e o bin do DC é o piso dele, -240 dB (com
+  ou sem o "remover o DC"): uma linha do primeiro ponto ao fundo do gráfico. O `preparar_desenho` o deixa de fora
+  (`Desenho.primeiro_bin`, `primeira_positiva`); os dados do motor não mudam.
+- **A faixa da sonda no Exibir** (`OpcoesDoEspectro.faixa_da_sonda`, ligada por padrão e só gravada quando desligada);
+  o olho conta as opções fora do padrão, e não só as ligadas.
+- **Os limites digitados** (`graficos/limites_do_eixo.py`): o duplo clique nos números de um `EixoDoTema` abre dois
+  campos nas pontas do eixo, na unidade que ele mostra; os limites vão para a caixa pela escala do traço de
+  referência. Cuidado: o `QObject` da edição é filho do viewport, e não do eixo; filho de um item do PyQtGraph, o
+  `deleteLater` dele derrubava o processo quando o gráfico era apagado depois.
+- **A tela de carregamento** (`tela_de_carregamento.py`, `inicio.py`): a partida medida tinha a janela na tela em
+  1,9 s e parada até ~7,6 s (as áreas Figuras e Aquisição, montadas depois da primeira pintura, e o SciPy, disputando o
+  GIL). Montar widgets é da thread da interface, e uma animação no mesmo processo parava a cada pedaço (até 1,5 s): a
+  tela roda num processo à parte (o mesmo executável com `--tela-de-carregamento`), lançado antes das importações
+  pesadas, e o aplicativo a fecha pela entrada padrão quando a janela aparece pronta (as áreas e o SciPy antes dela, em
+  série: em paralelo, o GIL deixava tudo ~1 s mais lento). 62 quadros por segundo durante os ~8 s da partida. O
+  `conferir_pacote.py` a roda no executável dos três sistemas. O processo da tela segue a escala da interface (o
+  `QT_SCALE_FACTOR`) e o `--tema` da linha de comando, tem o mesmo app_id do Wayland, não abre console no Windows
+  (fora do pacote) e, no macOS, não ganha ícone no Dock (o `AA_PluginApplication` e a política "acessório", depois da
+  `QApplication`). Sem conferir de verdade: a posição no Wayland, o Dock do macOS e uma máquina com Windows.
 
 ### 03/12/2026 (a aparência das vistas, F.2 a F.4, H e a v1.1.0)
 

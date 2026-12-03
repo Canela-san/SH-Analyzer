@@ -36,6 +36,7 @@ from sh_placa import conhecidas
 from supraharmonicos.api import PASTA_DAS_SONDAS_PADRAO
 
 from . import idioma
+from . import tela_de_carregamento as carregamento
 from .componentes.numeros import SEPARADORES, definir_separador_decimal
 from .configuracao import configuracoes, gravar, ler_texto
 from .dados import cache as cache_de_piramides
@@ -93,6 +94,18 @@ def tema_salvo() -> str:
 def mudar_tema(modo: str) -> None:
     aparencia().aplicar(modo)
     gravar(CHAVE_DO_TEMA, modo)
+
+
+def tela_de_carregamento_salva() -> str:
+    """O estilo da tela de carregamento (``tela_de_carregamento.ESTILOS``; o ciclo, o padrão)."""
+    return carregamento.estilo_salvo()
+
+
+def mudar_tela_de_carregamento(estilo: str) -> None:
+    """Vale na próxima partida."""
+    if estilo not in carregamento.ESTILOS:
+        raise ValueError(f"estilo desconhecido: {estilo!r} (use {', '.join(carregamento.ESTILOS)})")
+    gravar(carregamento.CHAVE, estilo)
 
 
 def alternar_tema() -> None:

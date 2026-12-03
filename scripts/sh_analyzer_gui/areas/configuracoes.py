@@ -38,6 +38,7 @@ from PySide6.QtWidgets import (
 from shiboken6 import isValid
 
 from .. import idioma, preferencias
+from .. import tela_de_carregamento as carregamento
 from ..ajuda import botao_de_ajuda
 from ..componentes.barra_da_vista import avisos as avisos_da_barra
 from ..componentes.barra_da_vista import mudar_nomes_nas_ferramentas, nomes_nas_ferramentas
@@ -176,6 +177,19 @@ class DialogoDeConfiguracoes(QDialog):
         coluna.addWidget(_dica(dica))
         return caixa
 
+    def _tela_de_carregamento_escolhida(self, _indice: int) -> None:
+        estilo = self.tela_de_carregamento.currentData()
+        preferencias.mudar_tela_de_carregamento(estilo)
+        self.ver_a_tela.setEnabled(estilo != "nenhuma")
+        self._ver_a_tela_de_carregamento()
+
+    def _ver_a_tela_de_carregamento(self) -> None:
+        """A prévia do estilo escolhido, sobre a janela (a de antes, se ainda aberta, fecha)."""
+        anterior = getattr(self, "previa_da_tela", None)
+        if anterior is not None and isValid(anterior):
+            anterior.close()
+        self.previa_da_tela = carregamento.mostrar_previa(self.tela_de_carregamento.currentData(), self.window())
+
     def _pagina_aparencia(self) -> QWidget:
         pagina, formulario = self._pagina(self.tr("Aparência"))
         self.tema = Segmentado([self.tr("Do sistema"), self.tr("Escuro"), self.tr("Claro")],
@@ -183,6 +197,29 @@ class DialogoDeConfiguracoes(QDialog):
         self.tema.escolhaMudou.connect(lambda i: preferencias.mudar_tema(MODOS[i]))
         formulario.addRow(self.tr("Tema"), self._com_dica(
             self.tema, self.tr("O do sistema segue o claro ou o escuro do sistema operacional.")))
+        self.tela_de_carregamento = QComboBox()
+        self.tela_de_carregamento.setObjectName("tela_de_carregamento")
+        for estilo in carregamento.ESTILOS:
+            self.tela_de_carregamento.addItem(self.tr(carregamento.NOMES[estilo]), estilo)
+        self.tela_de_carregamento.setCurrentIndex(
+            carregamento.ESTILOS.index(preferencias.tela_de_carregamento_salva()))
+        self.tela_de_carregamento.activated.connect(self._tela_de_carregamento_escolhida)
+        self.ver_a_tela = Botao(self.tr("Ver"), "fantasma", "olho")
+        self.ver_a_tela.setObjectName("ver_a_tela_de_carregamento")
+        self.ver_a_tela.setToolTip(self.tr("Mostra a tela de carregamento escolhida por alguns segundos (um clique "
+                                           "a fecha)"))
+        self.ver_a_tela.clicked.connect(self._ver_a_tela_de_carregamento)
+        self.ver_a_tela.setEnabled(preferencias.tela_de_carregamento_salva() != "nenhuma")
+        escolha = QWidget()
+        linha_da_tela = QHBoxLayout(escolha)
+        linha_da_tela.setContentsMargins(0, 0, 0, 0)
+        linha_da_tela.setSpacing(8)
+        linha_da_tela.addWidget(self.tela_de_carregamento)
+        linha_da_tela.addWidget(self.ver_a_tela)
+        formulario.addRow(self.tr("Tela de carregamento"), self._com_dica(
+            escolha, self.tr("A animação enquanto o aplicativo carrega, na partida: a janela aparece já pronta. "
+                             "Segue o tema e o movimento. Nenhuma: a janela na hora, terminando de carregar já na "
+                             "tela. Vale na próxima partida.")))
         self.acento = QComboBox()
         self.acento.setObjectName("cor_de_acento")
         for nome in ACENTOS:

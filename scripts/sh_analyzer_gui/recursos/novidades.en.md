@@ -1,3 +1,11 @@
+v1.1.2 brings the loading screen and typed axis limits, and fixes the edges of the probe correction:
+
+- **The loading screen:** an animation while the application loads, and the window appears ready, without the seconds when nothing responded. Three styles (Cycle, Spectrum and Lissajous), chosen in Settings → Appearance, next to the theme, with **View** for each one; None goes back to how it was;
+- **typed limits:** double-clicking the numbers of any axis opens two fields at its ends, to write where it starts and ends (from 100 Hz to 900 Hz, for example);
+- **the probe correction at the edges:** the first and last points of the capture came out with absurd values (1.4 kV on a voltage of 180 V peak), and their neighbors too; now they come out right;
+- **the spectrum starts above 0 Hz:** the first point no longer drops to −240 dB;
+- **the probe band in the spectrum** can be hidden, in Show (the eye), to see its edges.
+
 v1.1.1 fixes what showed up in v1.1.0:
 
 - **Exporting figures** to SVG, PDF, EPS and PGF in the installed application (only PNG and TIFF worked);

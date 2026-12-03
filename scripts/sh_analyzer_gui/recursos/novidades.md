@@ -1,3 +1,11 @@
+A v1.1.2 traz a tela de carregamento e os limites digitados nos eixos, e corrige as bordas da correção de sonda:
+
+- **A tela de carregamento:** uma animação enquanto o aplicativo carrega, e a janela aparece já pronta, sem os segundos em que nada respondia. Três estilos (o Ciclo, o Espectro e o Lissajous), escolhidos em Configurações → Aparência, junto do tema, com o **Ver** para cada um; Nenhuma volta ao de antes;
+- **os limites digitados:** o duplo clique nos números de qualquer eixo abre dois campos nas pontas dele, para escrever onde ele começa e termina (de 100 Hz a 900 Hz, por exemplo);
+- **a correção de sonda nas bordas:** o primeiro e o último pontos da captura saíam com valores absurdos (1,4 kV numa tensão de 180 V de pico), e os vizinhos deles também; agora saem certos;
+- **o espectro começa acima de 0 Hz:** o primeiro ponto não desce mais a −240 dB;
+- **a faixa da sonda no espectro** pode ser escondida, no Exibir (o olho), para ver as bordas dela.
+
 A v1.1.1 corrige o que apareceu na v1.1.0:
 
 - **A exportação das Figuras** em SVG, PDF, EPS e PGF no aplicativo instalado (só o PNG e o TIFF saíam);

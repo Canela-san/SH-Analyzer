@@ -166,8 +166,11 @@ class AbrirPeloSistema(QObject):
         return True
 
 
-def main(argv: list[str] | None = None) -> int:
-    """Abre a interface e devolve o código de saída do laço de eventos."""
+def main(argv: list[str] | None = None, *, carregamento=None) -> int:
+    """Abre a interface e devolve o código de saída do laço de eventos. Com ``carregamento`` (a tela de carregamento
+    que o ``inicio`` lançou), a janela só aparece pronta: as áreas montadas e o SciPy importado antes dela, e a tela
+    fecha depois do primeiro quadro (``tela_de_carregamento``). Sem ela, como antes: a janela na hora, e o resto
+    montado já com ela na tela."""
     opcoes, argv_qt = ler_opcoes(list(sys.argv if argv is None else argv))
     if opcoes.versao:
         sys.stdout.write(f"{NOME} {versao()}\n")
@@ -183,14 +186,23 @@ def main(argv: list[str] | None = None) -> int:
     preferencias.aplicar_na_partida(app)
     janela = JanelaPrincipal()
     app.installEventFilter(AbrirPeloSistema(janela, app))         # filho da aplicação: vive com ela
+    if carregamento is not None:
+        janela.montar_antes_de_abrir()
+        if not opcoes.sair_ao_abrir:
+            # O SciPy (~2,5 s), depois das áreas e não junto: as duas importações disputavam o GIL, e a janela
+            # aparecia ~1 s mais tarde (medido em 03/12/2026). Com ele pronto, a primeira medida não trava.
+            aquecer()
     janela.show()
+    if carregamento is not None:
+        app.processEvents()                     # o primeiro quadro da janela, e então a tela esmaece por cima dela
+        QTimer.singleShot(100, carregamento.terminar)
     if opcoes.sair_ao_abrir:
         QTimer.singleShot(0, app.quit)
     elif opcoes.arquivo is not None:
         QTimer.singleShot(0, lambda: janela.controle.abrir(opcoes.arquivo))
     else:
         QTimer.singleShot(0, janela.controle.na_partida)
-    if not opcoes.sair_ao_abrir:
+    if not opcoes.sair_ao_abrir and carregamento is None:
         # A primeira medida importaria o SciPy (~1,5 s, com o GIL preso, travando a tela aos pedaços): importado
         # agora, em segundo plano, enquanto a janela recém-aberta está parada.
         janela.tarefas.iniciar("Aquecer", lambda _progresso, _cancelado: aquecer(), mostrar=False)

@@ -648,6 +648,14 @@ class JanelaPrincipal(QMainWindow):
         if atual:
             self.paginas.setCurrentWidget(pagina)
 
+    def montar_antes_de_abrir(self) -> None:
+        """As duas áreas montadas já, com a janela ainda escondida (a tela de carregamento à vista: a janela abre
+        pronta). Com ``SH_ANALYZER_AREAS_SO_NO_USO``, como nos testes, só no primeiro uso."""
+        if os.environ.get("SH_ANALYZER_AREAS_SO_NO_USO"):
+            return
+        for area in (lambda: self.figuras, lambda: self.aquisicao):     # as propriedades montam na primeira leitura
+            area()
+
     def montar_as_areas(self) -> None:
         """As duas áreas que faltam, uma por vez, com a janela já na tela (com ``SH_ANALYZER_AREAS_SO_NO_USO``, como
         nos testes, só no primeiro uso)."""

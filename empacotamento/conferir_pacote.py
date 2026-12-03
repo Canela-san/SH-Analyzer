@@ -7,7 +7,7 @@ fazendo de Python (``sh_placa.como_python``), e não no Python de quem construiu
 pacote: um módulo que o PyInstaller não achou (todos são importados), os dados que vão junto (o guia, as sondas, o
 firmware com a versão e o agente), o agente rodado pelo executável, a captura de exemplo aberta e medida pelo motor e
 pelas contas da interface, a figura e os dados exportados em cada formato, o PDF e as imagens pelo Qt, o cofre de
-senhas do sistema e, fora do Windows, uma conferência de um bloco na placa simulada, pelo SSH (o ``ler_adc`` simulado e o ``sudo`` dela rodando
+senhas do sistema, a tela de carregamento no processo dela e, fora do Windows, uma conferência de um bloco na placa simulada, pelo SSH (o ``ler_adc`` simulado e o ``sudo`` dela rodando
 pelo executável). Sai com 0 se tudo passou; senão, com 1 e o que falhou.
 """
 
@@ -223,6 +223,31 @@ def conferir_cofre() -> str:
     return f"os módulos do Secret Service ({', '.join(achados)})"
 
 
+def conferir_tela_de_carregamento() -> str:
+    """A tela de carregamento no processo à parte, como a partida a lança (o próprio executável com a opção dela):
+    ela anima (os quadros que pintou, por segundo) e sai com o "fim" na entrada."""
+    import subprocess
+
+    from sh_analyzer_gui import tela_de_carregamento as tc
+
+    ambiente = {k: v for k, v in os.environ.items() if k != "SHAN_COMO_PYTHON"}
+    ambiente[tc.VARIAVEL_DO_RELATORIO] = "1"
+    with tempfile.TemporaryDirectory() as pasta:
+        ambiente["SH_ANALYZER_CONFIG"] = pasta
+        processo = subprocess.Popen(tc.comando("ciclo", "conferência"), stdin=subprocess.PIPE,
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env=ambiente)
+        time.sleep(2.0)
+        processo.stdin.write(b"fim\n")
+        processo.stdin.flush()
+        _, erros = processo.communicate(timeout=60)
+    texto = erros.decode("utf-8", errors="replace")
+    assert processo.returncode == 0, (processo.returncode, texto[-2000:])
+    relatorio = dict(par.split("=", 1) for par in texto.split() if par.startswith(("quadros=", "segundos=")))
+    quadros, segundos = int(relatorio["quadros"]), float(relatorio["segundos"])
+    assert quadros / segundos > 10, relatorio
+    return f"o processo à parte: {quadros} quadros em {segundos:.1f} s ({quadros / segundos:.0f} por segundo), e saiu"
+
+
 def conferir_placa_simulada() -> str:
     from sh_placa.conexao import ConexaoSSH
     from sh_placa.conferencia import conferir
@@ -256,7 +281,7 @@ def main() -> int:
         return 2
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     conferencias = [conferir_modulos, conferir_dados, conferir_agente, conferir_exemplo, conferir_exportacoes,
-                    conferir_qt, conferir_cofre]
+                    conferir_qt, conferir_cofre, conferir_tela_de_carregamento]
     if sys.platform != "win32":
         conferencias.append(conferir_placa_simulada)
     falhas = 0

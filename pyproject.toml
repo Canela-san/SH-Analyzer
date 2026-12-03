@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sh-analyzer"
-version = "1.1.1"
+version = "1.1.2"
 description = "Pós-processamento das capturas do SH-Analyzer (ADS8688 + BeagleBone Black/PRU): conversão, espectro (FFT/Welch), supraharmônicos e correção de sondas."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -52,7 +52,7 @@ gui-dev = ["sh-analyzer[gui,dev,placa]", "pytest-qt>=4.4"]
 
 # A interface gráfica: no Windows, um gui-script abre sem a janela do console.
 [project.gui-scripts]
-sh-analyzer-gui = "sh_analyzer_gui.app:main"
+sh-analyzer-gui = "sh_analyzer_gui.inicio:main"
 
 # A lógica mora no pacote scripts/supraharmonicos; scripts/adc_tool.py, scripts/gerar_perfil_sonda.py,
 # scripts/medir_captura.py e scripts/compactar_amostras.py são só entradas de linha de comando. A interface gráfica
