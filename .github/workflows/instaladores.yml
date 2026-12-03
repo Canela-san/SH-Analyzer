@@ -5,8 +5,15 @@
 # - Linux: a pasta num .tar.gz e o pacote .deb (empacotamento/deb.py), construídos no Ubuntu 22.04 (a glibc mais
 #   antiga que se quer atender); o .deb é instalado, aberto e removido em contêineres limpos do Ubuntu e do Debian, e
 #   o upgrade é conferido por um repositório apt local (empacotamento/repositorio_apt.py, com uma chave de teste);
+#   Da mesma pasta, o AppImage (empacotamento/appimage.py), aberto em contêineres limpos do Fedora, do Arch e do
+#   openSUSE (empacotamento/testar_appimage.sh);
 # - Windows: o instalador do Inno Setup (empacotamento/sh-analyzer-gui.iss), instalado calado, aberto, instalado por
-#   cima (a atualização, que reabre o aplicativo) e desinstalado.
+#   cima (a atualização, que reabre o aplicativo) e desinstalado. O carregador do PyInstaller é compilado aqui (o
+#   pronto do pacote é o que mais dispara os antivírus);
+# - macOS: o .app num .dmg de arrastar para Aplicativos, um para o Apple Silicon e um para o Intel, instalado como
+#   um usuário instala e aberto. Sem a conta paga da Apple, ele não é notarizado (o guia mostra o "Abrir Mesmo Assim").
+#
+# O AppImage e o .dmg entram na release só se passaram nos testes deles; o .deb, o .tar.gz e o .exe são obrigatórios.
 #
 # Roda à mão (o botão "Run workflow" da aba Actions) e a cada tag v*; numa tag, tudo vai para um rascunho de release
 # com o SHA256SUMS e as notas (empacotamento/notas-da-versao.md), que alguém revisa e publica. Publicar a release
@@ -78,12 +85,55 @@ jobs:
           python3 empacotamento/deb.py "$RUNNER_TEMP/sh-analyzer/dist/sh-analyzer-gui" "$RUNNER_TEMP/saida"
           ls -l "$RUNNER_TEMP/saida"
 
+      # O appimagetool só sai em "continuous" (o projeto não numera as versões): a soma do que foi usado fica no log,
+      # e o AppImage pronto é aberto em três distribuições (linux-appimage) antes de entrar na release.
+      - name: O AppImage
+        run: |
+          set -euo pipefail
+          wget -q -O "$RUNNER_TEMP/appimagetool" \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x "$RUNNER_TEMP/appimagetool"
+          sha256sum "$RUNNER_TEMP/appimagetool"
+          python3 empacotamento/appimage.py "$RUNNER_TEMP/sh-analyzer/dist/sh-analyzer-gui" "$RUNNER_TEMP/appimage" \
+            --appimagetool "$RUNNER_TEMP/appimagetool" --versao "${{ steps.versao.outputs.versao }}"
+          ls -l "$RUNNER_TEMP/appimage"
+
       - uses: actions/upload-artifact@v4
         with:
           name: linux
           path: ${{ runner.temp }}/saida/*
           if-no-files-found: error
           retention-days: 30
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: appimage
+          path: ${{ runner.temp }}/appimage/*.AppImage
+          if-no-files-found: error
+          retention-days: 30
+
+  linux-appimage:
+    name: Linux (o AppImage no ${{ matrix.imagem }})
+    needs: linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        imagem: ["fedora:latest", "archlinux:latest", "opensuse/tumbleweed:latest"]
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: appimage
+          path: ${{ runner.temp }}/appimage
+
+      - name: A versão e a janela sem tela
+        run: |
+          arquivo=$(basename "$RUNNER_TEMP"/appimage/*.AppImage)
+          docker run --rm -v "$RUNNER_TEMP/appimage:/saida:ro" -v "$PWD/empacotamento:/e:ro" "${{ matrix.imagem }}" \
+            /e/testar_appimage.sh "/saida/$arquivo"
 
   linux-instalar:
     name: Linux (instalar no ${{ matrix.imagem }})
@@ -166,8 +216,11 @@ jobs:
       - name: Instalar o uv
         run: pipx install uv
 
+      # O PyInstaller do código-fonte, com o carregador compilado aqui (o MSVC vem na imagem do Windows da CI).
       - name: Construir e conferir
-        timeout-minutes: 30
+        timeout-minutes: 40
+        env:
+          SH_PYINSTALLER_DO_CODIGO: "1"
         run: empacotamento/construir.sh "$RUNNER_TEMP/sh-analyzer"
 
       - name: A versão
@@ -241,10 +294,85 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  macos:
+    name: macOS ${{ matrix.nome }} (construir e instalar)
+    runs-on: ${{ matrix.maquina }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {maquina: macos-14, nome: Apple Silicon, arquitetura: arm64}
+          - {maquina: macos-15-intel, nome: Intel, arquitetura: x86_64}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: As tags anotadas
+        run: git fetch --force --tags origin
+
+      - name: Instalar o uv
+        run: pipx install uv || brew install uv
+
+      - name: Construir e conferir
+        timeout-minutes: 40
+        run: empacotamento/construir.sh "$RUNNER_TEMP/sh-analyzer"
+
+      - name: A versão
+        id: versao
+        run: echo "versao=$(git describe --tags --always)" >> "$GITHUB_OUTPUT"
+
+      # O .dmg de arrastar: o .app e o atalho para a pasta Aplicativos, comprimido.
+      - name: O .dmg
+        run: |
+          set -euo pipefail
+          palco="$RUNNER_TEMP/palco"
+          mkdir -p "$palco" "$RUNNER_TEMP/saida"
+          ditto "$RUNNER_TEMP/sh-analyzer/dist/SH-Analyzer.app" "$palco/SH-Analyzer.app"
+          ln -s /Applications "$palco/Applications"
+          hdiutil create -volname "SH-Analyzer" -srcfolder "$palco" -ov -format UDZO \
+            "$RUNNER_TEMP/saida/sh-analyzer-${{ steps.versao.outputs.versao }}-macos-${{ matrix.arquitetura }}.dmg"
+          ls -l "$RUNNER_TEMP/saida"
+
+      # Como um usuário: abre o .dmg, arrasta o .app para os Aplicativos dele e o abre (a versão e a janela sem tela).
+      - name: Instalar e abrir
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          dmg=$(ls "$RUNNER_TEMP"/saida/*.dmg)
+          volume="$RUNNER_TEMP/volume"
+          hdiutil attach -nobrowse -readonly -mountpoint "$volume" "$dmg"
+          test -L "$volume/Applications"
+          mkdir -p "$HOME/Applications"
+          ditto "$volume/SH-Analyzer.app" "$HOME/Applications/SH-Analyzer.app"
+          hdiutil detach "$volume"
+          app="$HOME/Applications/SH-Analyzer.app"
+          plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :UTExportedTypeDeclarations:0:UTTypeTagSpecification:public.filename-extension:0" \
+            "$app/Contents/Info.plist" | grep -qx shproj
+          codesign --verify --verbose "$app" || echo "::warning::a assinatura ad hoc do .app não confere"
+          "$app/Contents/MacOS/sh-analyzer-gui" --versao | grep SH-Analyzer
+          casa=$(mktemp -d)
+          env HOME="$casa" QT_QPA_PLATFORM=offscreen PYTHON_KEYRING_BACKEND=keyring.backends.fail.Keyring \
+            perl -e 'alarm shift; exec @ARGV' 300 "$app/Contents/MacOS/sh-analyzer-gui" --sair-ao-abrir
+          echo "instalado e aberto"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.arquitetura }}
+          path: ${{ runner.temp }}/saida/*.dmg
+          if-no-files-found: error
+          retention-days: 30
+
   release:
     name: rascunho da release
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [linux, linux-instalar, linux-atualizar, windows]
+    # O .deb, o .tar.gz e o .exe são obrigatórios; o AppImage e o .dmg entram se passaram nos testes deles.
+    if: >-
+      always() && startsWith(github.ref, 'refs/tags/v') && needs.linux.result == 'success'
+      && needs.linux-instalar.result == 'success' && needs.linux-atualizar.result == 'success'
+      && needs.windows.result == 'success'
+    needs: [linux, linux-instalar, linux-atualizar, linux-appimage, windows, macos]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -259,10 +387,21 @@ jobs:
       - name: O rascunho, com os instaladores e as somas
         env:
           GH_TOKEN: ${{ github.token }}
+          APPIMAGE_PASSOU: ${{ needs.linux-appimage.result == 'success' }}
         run: |
           set -euo pipefail
           mkdir instaladores
           cp artefatos/linux/* artefatos/windows/*.exe instaladores/
+          if [[ $APPIMAGE_PASSOU == true ]]; then
+            cp artefatos/appimage/*.AppImage instaladores/
+          else
+            echo "::warning::o AppImage não passou nos testes: fica fora da release"
+          fi
+          # Cada .dmg só é enviado depois de instalado e aberto: o que estiver aqui passou.
+          for pasta in artefatos/macos-*; do
+            [[ -d $pasta ]] && cp "$pasta"/*.dmg instaladores/
+          done
+          ls artefatos/macos-*/*.dmg >/dev/null 2>&1 || echo "::warning::nenhum .dmg do macOS passou: fica fora da release"
           (cd instaladores && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
           gh release create "$GITHUB_REF_NAME" instaladores/* --repo "$GITHUB_REPOSITORY" --draft \
             --title "SH-Analyzer $GITHUB_REF_NAME" --notes-file empacotamento/notas-da-versao.md

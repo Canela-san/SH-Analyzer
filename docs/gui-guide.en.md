@@ -538,7 +538,12 @@ new** and offers:
   application (offering to save the project) and opens it again already updated;
 - **on Linux installed through apt**, nothing to do here: the new version arrives through the system's Software
   Updater (or `sudo apt upgrade`);
-- **in the `.tar.gz` folder**, **Download**, which opens the version's page.
+- **in the `.tar.gz` folder, in the AppImage and on macOS**, **Download**, which opens the version's page.
+
+**On macOS, the first time:** the application is not notarized by Apple (that needs Apple's paid account), and macOS
+refuses the first double-click. From macOS 15 on, open **System Settings → Privacy & Security** and click **Open
+Anyway** (near the end of the page); on earlier ones, right-click SH-Analyzer in Applications and choose **Open**. It
+is only once: afterwards, it opens normally.
 
 **Skip this version** no longer warns about it. The check can be turned off in Settings → Updates, where there is also
 **Check now**.

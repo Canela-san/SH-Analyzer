@@ -46,12 +46,19 @@ def caminhos(dados: Path | None = None) -> tuple[Path, Path]:
             dados / "icons" / "hicolor" / "scalable" / "apps" / f"{ID_DO_APLICATIVO}.svg")
 
 
+def executavel_do_pacote() -> str:
+    """O executável do aplicativo empacotado: o próprio arquivo ``.AppImage`` quando roda de um (o ``sys.executable``
+    fica na montagem temporária dele, que some quando o aplicativo fecha), senão o do PyInstaller."""
+    appimage = os.environ.get("APPIMAGE", "")
+    return appimage if appimage and Path(appimage).is_file() else sys.executable
+
+
 def comando_para_abrir() -> list[str]:
-    """O comando que abre o aplicativo desta instalação: o executável do pacote (PyInstaller); numa cópia do
-    repositório, o ``uv`` com o extra ``gui`` (o ambiente do ``uv`` pode estar sem o PySide6, se outro comando o
-    sincronizou sem o extra); senão, este Python."""
+    """O comando que abre o aplicativo desta instalação: o executável do pacote (PyInstaller; o ``.AppImage``); numa
+    cópia do repositório, o ``uv`` com o extra ``gui`` (o ambiente do ``uv`` pode estar sem o PySide6, se outro
+    comando o sincronizou sem o extra); senão, este Python."""
     if getattr(sys, "frozen", False):
-        return [sys.executable]
+        return [executavel_do_pacote()]
     raiz = Path(__file__).resolve().parents[2]
     uv = shutil.which("uv")
     if uv and (raiz / "pyproject.toml").is_file():

@@ -1,0 +1,25 @@
+# Lançar uma versão
+
+A lista de cada versão, na ordem. A CI dos instaladores (`.github/workflows/instaladores.yml`) faz o pesado; isto é o
+que fica com quem lança.
+
+1. **A versão:** o `version` do `pyproject.toml` (a tag tem de ser ela: `1.1.0` → `v1.1.0`).
+2. **As notas:** `empacotamento/notas-da-versao.md` (o corpo da release) e as novidades que o aplicativo mostra
+   (`scripts/sh_analyzer_gui/recursos/novidades.md` e `novidades.en.md`).
+3. **A CI inteira verde** (`scripts/ci.sh`) e, de preferência, um "Run workflow" dos Instaladores no `main` antes da
+   tag (o macOS e o AppImage são os que mais mudam por fora).
+4. **A tag anotada** no commit da versão (o firmware que vai junto leva o `git describe`, que só vê as anotadas):
+
+   ```bash
+   git tag -a v1.1.0 -m "SH-Analyzer v1.1.0"
+   git push origin v1.1.0
+   ```
+
+5. **O rascunho da release:** a CI o cria com o `.deb`, o `.tar.gz`, o `.exe`, o AppImage, os `.dmg` e o
+   `SHA256SUMS`. O AppImage e os `.dmg` só entram se passaram nos testes deles: confira se estão lá (senão, o log do
+   job diz por quê). Revise as notas e publique. Publicar dispara o `apt.yml`, que põe o `.deb` no repositório apt.
+6. **O falso positivo do Defender** (o instalador não é assinado, e o PyInstaller às vezes é acusado): envie o
+   `.exe` publicado em <https://www.microsoft.com/wdsi/filesubmission>, como **Software developer**, marcando
+   "Incorrectly detected as malware/malicious" (mesmo sem acusação ainda: a análise prévia evita o aviso para os
+   outros). A resposta chega por e-mail em alguns dias.
+7. **Conferir de fora:** o `apt upgrade` num Ubuntu com a versão anterior, e o aviso de versão nova no Windows.

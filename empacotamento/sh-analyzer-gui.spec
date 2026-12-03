@@ -5,7 +5,8 @@
 #   uv run --extra gui --extra placa --with pyinstaller pyinstaller empacotamento/sh-analyzer-gui.spec \
 #       --distpath PASTA/dist --workpath PASTA/obra --noconfirm
 #
-# (PASTA fora do repositório.) Sai em PASTA/dist/sh-analyzer-gui/: o executável e a pasta _internal com o Python, o
+# (PASTA fora do repositório.) Sai em PASTA/dist/sh-analyzer-gui/ (e, no macOS, também em PASTA/dist/SH-Analyzer.app,
+# com o ícone e o Info.plist do receita.info_do_mac): o executável e a pasta _internal com o Python, o
 # Qt, as bibliotecas e os dados (o guia, as sondas, o firmware desta versão, os avisos e as licenças: o que vai, e
 # por quê, está em empacotamento/receita.py). As bibliotecas do Qt, do zeroconf e do pyte ficam como arquivos
 # separados (a LGPL pede que o usuário possa trocá-las).
@@ -75,3 +76,11 @@ exe = EXE(  # noqa: F821
     icon=str(icone) if icone else None,
 )
 coll = COLLECT(exe, a.binaries, a.datas, name="sh-analyzer-gui")  # noqa: F821
+if sys.platform == "darwin":
+    # O .app do macOS (docs/gui-plano-v1.1.md, F.4): o .icns da marca, e o .shproj como documento dele (o duplo
+    # clique chega ao aplicativo como um QFileOpenEvent: app.AbrirPeloSistema).
+    app = BUNDLE(  # noqa: F821
+        coll, name="SH-Analyzer.app", icon=str(receita.gerar_icns(OBRA / "sh-analyzer.icns")),
+        bundle_identifier=receita.ID_DO_MAC, version=receita.versao_do_projeto(),
+        info_plist=receita.info_do_mac(receita.versao_do_projeto()),
+    )

@@ -9,7 +9,8 @@ docs/gui-progress.md, 4h). Separado da receita para os testes conferirem sem o P
   ``sh_placa.como_python``), que o PyInstaller não acha sozinho;
 - **o guia** (``docs/gui-guide.md``, em ``ajuda/``), **as sondas** (``scripts/sondas/*.json``, em ``sondas/``, onde o
   motor as procura) e **os avisos** das licenças;
-- **o ícone** do Windows (um ``.ico`` com os PNGs da marca em cada tamanho).
+- **o ícone** do Windows (um ``.ico`` com os PNGs da marca em cada tamanho) e o do macOS (um ``.icns``, do 128 ao
+  1024 px), e **o Info.plist** do ``.app`` (:func:`info_do_mac`: o nome, a versão e o ``.shproj`` como documento dele).
 """
 
 from __future__ import annotations
@@ -135,8 +136,8 @@ def modulos_dos_programas(raiz: Path = RAIZ) -> list[str]:
     return sorted(nomes - {"__future__"})
 
 
-def gerar_ico(destino: Path, pasta_das_svgs: Path | None = None) -> Path:
-    """O ícone do Windows: um ``.ico`` com um PNG da marca em cada lado (o formato aceita PNGs desde o Vista)."""
+def _pngs(lados_por_svg, pasta_das_svgs: Path | None = None) -> list[tuple[int, bytes]]:
+    """A marca desenhada em PNG em cada lado (``((svg, (lado, ...)), ...)``)."""
     from PySide6.QtCore import QBuffer, QByteArray, QIODevice, Qt
     from PySide6.QtGui import QGuiApplication, QImage, QPainter
     from PySide6.QtSvg import QSvgRenderer
@@ -145,7 +146,7 @@ def gerar_ico(destino: Path, pasta_das_svgs: Path | None = None) -> Path:
         _app = QGuiApplication(["receita", "-platform", "offscreen"])     # noqa: F841 (o QPainter pede uma)
     pasta = pasta_das_svgs or RAIZ / "scripts" / "sh_analyzer_gui" / "recursos"
     imagens = []
-    for nome, lados in LADOS_DO_ICONE:
+    for nome, lados in lados_por_svg:
         desenho = QSvgRenderer(str(pasta / nome))
         if not desenho.isValid():
             raise SystemExit(f"o SVG da marca não se lê: {pasta / nome}")
@@ -161,6 +162,12 @@ def gerar_ico(destino: Path, pasta_das_svgs: Path | None = None) -> Path:
             imagem.save(buffer, "PNG")
             buffer.close()
             imagens.append((lado, bytes(dados.data())))
+    return imagens
+
+
+def gerar_ico(destino: Path, pasta_das_svgs: Path | None = None) -> Path:
+    """O ícone do Windows: um ``.ico`` com um PNG da marca em cada lado (o formato aceita PNGs desde o Vista)."""
+    imagens = _pngs(LADOS_DO_ICONE, pasta_das_svgs)
     cabecalho = struct.pack("<HHH", 0, 1, len(imagens))
     deslocamento = len(cabecalho) + 16 * len(imagens)
     entradas, corpo = b"", b""
@@ -170,6 +177,63 @@ def gerar_ico(destino: Path, pasta_das_svgs: Path | None = None) -> Path:
     destino.parent.mkdir(parents=True, exist_ok=True)
     destino.write_bytes(cabecalho + entradas + corpo)
     return destino
+
+
+TIPOS_DO_ICNS = (("ic07", 128), ("ic08", 256), ("ic09", 512), ("ic10", 1024))
+"""Os tamanhos do ícone do macOS, cada um um PNG (o ``ic10`` é o 512 px da tela Retina)."""
+
+
+def gerar_icns(destino: Path, pasta_das_svgs: Path | None = None) -> Path:
+    """O ícone do macOS: um ``.icns`` com o PNG da marca em cada tamanho de :data:`TIPOS_DO_ICNS` (o formato é o
+    cabeçalho ``icns`` e, de cada imagem, o tipo, o tamanho com os 8 bytes dele e o PNG)."""
+    imagens = dict(_pngs((("app-icon.svg", tuple(lado for _, lado in TIPOS_DO_ICNS)),), pasta_das_svgs))
+    corpo = b"".join(tipo.encode("ascii") + struct.pack(">I", 8 + len(imagens[lado])) + imagens[lado]
+                     for tipo, lado in TIPOS_DO_ICNS)
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    destino.write_bytes(b"icns" + struct.pack(">I", 8 + len(corpo)) + corpo)
+    return destino
+
+
+ID_DO_MAC = "io.github.canela-san.sh-analyzer"
+"""O ``CFBundleIdentifier`` do ``.app`` (o tipo dos projetos é ele com ``.projeto``)."""
+
+
+def versao_do_projeto(raiz: Path = RAIZ) -> str:
+    """A versão do ``pyproject.toml`` ("1.1.0")."""
+    texto = (raiz / "pyproject.toml").read_text(encoding="utf-8")
+    achada = re.search(r'^version\s*=\s*"([^"]+)"', texto, re.M)
+    if achada is None:
+        raise SystemExit("o pyproject.toml não tem a versão")
+    return achada.group(1)
+
+
+def info_do_mac(versao: str) -> dict:
+    """O ``Info.plist`` do ``.app`` (o ``info_plist`` do ``BUNDLE``): o nome, a versão, a tela Retina e o ``.shproj``
+    como um tipo de documento do aplicativo (o duplo clique abre o projeto nele; o Finder mostra o ícone)."""
+    tipo = f"{ID_DO_MAC}.projeto"
+    return {
+        "CFBundleName": "SH-Analyzer",
+        "CFBundleDisplayName": "SH-Analyzer",
+        "CFBundleShortVersionString": versao,
+        "CFBundleVersion": versao,
+        "LSMinimumSystemVersion": "12.0",
+        "NSHighResolutionCapable": True,
+        "NSRequiresAquaSystemAppearance": False,          # o tema escuro do sistema vale
+        "LSApplicationCategoryType": "public.app-category.developer-tools",
+        "CFBundleDocumentTypes": [{
+            "CFBundleTypeName": "Projeto do SH-Analyzer",
+            "CFBundleTypeRole": "Editor",
+            "LSHandlerRank": "Owner",
+            "LSItemContentTypes": [tipo],
+        }],
+        "UTExportedTypeDeclarations": [{
+            "UTTypeIdentifier": tipo,
+            "UTTypeDescription": "Projeto do SH-Analyzer",
+            "UTTypeConformsTo": ["public.data", "public.content"],
+            "UTTypeTagSpecification": {"public.filename-extension": ["shproj"],
+                                       "public.mime-type": ["application/x-sh-analyzer-projeto"]},
+        }],
+    }
 
 
 EXTRAS_DO_APLICATIVO = ("gui", "placa")

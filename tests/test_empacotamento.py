@@ -87,9 +87,78 @@ def test_o_icone_do_windows(tmp_path, request):
         assert icone[inicio:inicio + 8] == b"\x89PNG\r\n\x1a\n" and inicio + tamanho <= len(icone)
 
 
+def test_o_icone_do_mac(tmp_path, request):
+    """O ``.icns``: o cabeçalho com o tamanho do arquivo e um PNG em cada tamanho de ``TIPOS_DO_ICNS``."""
+    pytest.importorskip("PySide6.QtSvg")
+    pytest.importorskip("pytestqt")
+    request.getfixturevalue("qapp")
+    icone = receita.gerar_icns(tmp_path / "x.icns").read_bytes()
+    assert icone[:4] == b"icns" and struct.unpack(">I", icone[4:8])[0] == len(icone)
+    posicao, tipos = 8, []
+    while posicao < len(icone):
+        tipo, tamanho = icone[posicao:posicao + 4].decode(), struct.unpack(">I", icone[posicao + 4:posicao + 8])[0]
+        assert icone[posicao + 8:posicao + 16] == b"\x89PNG\r\n\x1a\n"
+        largura = struct.unpack(">I", icone[posicao + 24:posicao + 28])[0]          # o IHDR do PNG
+        tipos.append((tipo, largura))
+        posicao += tamanho
+    assert posicao == len(icone) and tipos == list(receita.TIPOS_DO_ICNS)
+
+
+def test_o_info_plist_do_mac():
+    """O ``.shproj`` é um documento do ``.app`` (o tipo exportado com a extensão), e a versão é a do projeto."""
+    import plistlib
+
+    info = receita.info_do_mac("1.1.0")
+    plistlib.loads(plistlib.dumps(info))                                    # vira um plist válido
+    assert info["CFBundleShortVersionString"] == "1.1.0" and info["NSHighResolutionCapable"] is True
+    (documento,) = info["CFBundleDocumentTypes"]
+    (tipo,) = info["UTExportedTypeDeclarations"]
+    assert documento["LSItemContentTypes"] == [tipo["UTTypeIdentifier"]] and documento["LSHandlerRank"] == "Owner"
+    assert tipo["UTTypeTagSpecification"]["public.filename-extension"] == ["shproj"]
+    assert receita.versao_do_projeto().count(".") >= 1
+    spec = (RAIZ / "empacotamento" / "sh-analyzer-gui.spec").read_text()
+    assert 'name="SH-Analyzer.app"' in spec and "receita.info_do_mac(" in spec
+
+
+def test_a_appdir_do_appimage(tmp_path):
+    """A AppDir (``empacotamento/appimage.py``) montada de uma pasta falsa: o AppRun chama o executável pela pasta
+    de verdade, e o ``.desktop`` e o ícone estão na raiz, como o ``appimagetool`` pede."""
+    import appimage
+    from sh_analyzer_gui import atalho
+
+    app = tmp_path / "app"
+    (app / "_internal").mkdir(parents=True)
+    (app / appimage.EXECUTAVEL).write_text("#!/bin/sh\n")
+    appdir = tmp_path / "SH-Analyzer.AppDir"
+    appimage.montar(app, appdir)
+    apprun = appdir / "AppRun"
+    assert apprun.stat().st_mode & 0o111 and 'exec "$AQUI/usr/lib/sh-analyzer/sh-analyzer-gui" "$@"' in apprun.read_text()
+    assert (appdir / "usr/lib/sh-analyzer" / appimage.EXECUTAVEL).is_file()
+    desktop = (appdir / f"{atalho.ID_DO_APLICATIVO}.desktop").read_text()
+    assert "Exec=sh-analyzer %f" in desktop and "Icon=sh-analyzer\n" in desktop
+    assert (appdir / "sh-analyzer.svg").read_bytes().lstrip().startswith(b"<")
+    with pytest.raises(SystemExit):
+        appimage.montar(tmp_path / "vazia", tmp_path / "outra")
+
+
+def test_dentro_do_appimage_o_comando_e_o_arquivo(tmp_path, monkeypatch):
+    """De um AppImage, o atalho e o "Reabrir agora" usam o arquivo ``.AppImage`` (o executável de dentro some com
+    a montagem); fora dele, o executável do PyInstaller."""
+    from sh_analyzer_gui import atalho
+
+    arquivo = tmp_path / "SH-Analyzer.AppImage"
+    arquivo.write_text("")
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setenv("APPIMAGE", str(arquivo))
+    assert atalho.comando_para_abrir() == [str(arquivo)]
+    monkeypatch.delenv("APPIMAGE")
+    assert atalho.comando_para_abrir() == [sys.executable]
+
+
 def test_os_dados_que_a_receita_e_o_instalador_nomeiam():
     receita_do_pyinstaller = (RAIZ / "empacotamento" / "sh-analyzer-gui.spec").read_text()
-    assert (RAIZ / "docs" / "gui-guide.md").is_file() and '"gui-guide.md"), "ajuda"' in receita_do_pyinstaller
+    assert (RAIZ / "docs" / "gui-guide.md").is_file() and (RAIZ / "docs" / "gui-guide.en.md").is_file()
+    assert '("gui-guide.md", "gui-guide.en.md")' in receita_do_pyinstaller and '"ajuda")' in receita_do_pyinstaller
     assert (RAIZ / "scripts" / "sondas" / "cadeia_tensao.json").is_file()
     assert (RAIZ / "empacotamento" / "AVISOS.txt").is_file() and (RAIZ / "LICENSE").is_file()
     assert {p.name for p in (RAIZ / "empacotamento" / "licencas").glob("*.txt")} == {"LGPL-3.0.txt", "GPL-3.0.txt"}

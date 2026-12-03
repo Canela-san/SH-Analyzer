@@ -88,7 +88,11 @@ sudo apt update && sudo apt install sh-analyzer
 
 **Windows 10 e 11:** o instalador `sh-analyzer-…-windows-x64.exe` está na [última release](https://github.com/Canela-san/SH-Analyzer/releases/latest). Ele ainda não é assinado: se o Windows avisar, clique em **Mais informações → Executar assim mesmo**.
 
-As versões novas chegam sozinhas (pelo Atualizador de Programas no Linux, pelo próprio aplicativo no Windows). Para capturar e analisar pela **linha de comando**, comece pelo [guia de uso](docs/user-guide.md#preparar-a-beaglebone).
+**Fedora, Arch, openSUSE e outras distribuições Linux:** o `sh-analyzer-…-linux-x86_64.AppImage` da [última release](https://github.com/Canela-san/SH-Analyzer/releases/latest) roda sem instalar: marque-o como executável (nas propriedades do arquivo, ou `chmod +x`) e abra com dois cliques.
+
+**macOS** (12 ou mais novo): o `.dmg` da [última release](https://github.com/Canela-san/SH-Analyzer/releases/latest) (`macos-arm64` nos Macs com Apple Silicon, `macos-x86_64` nos com Intel); abra e arraste o SH-Analyzer para Aplicativos. Ele não é notarizado pela Apple: na primeira vez, vá em **Ajustes do Sistema → Privacidade e Segurança → Abrir Mesmo Assim** (no macOS 14 e anteriores, clique com o botão direito no aplicativo → **Abrir**).
+
+As versões novas chegam sozinhas (pelo Atualizador de Programas no Linux, pelo próprio aplicativo no Windows); no AppImage e no macOS, o aplicativo avisa e abre a página da versão nova. Para capturar e analisar pela **linha de comando**, comece pelo [guia de uso](docs/user-guide.md#preparar-a-beaglebone).
 
 ## 📚 Documentação
 

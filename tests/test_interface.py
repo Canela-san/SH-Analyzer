@@ -88,3 +88,30 @@ def test_os_avisos_de_foco_do_wayland_sao_silenciados(qapp):
         assert QLoggingCategory("qt.qpa.wayland").isWarningEnabled()
     finally:
         QLoggingCategory.setFilterRules("")
+
+
+def test_o_projeto_mandado_pelo_sistema_abre(qtbot, config_limpa, tmp_path, monkeypatch):
+    """O duplo clique num .shproj no macOS chega como um ``QFileOpenEvent`` (não no ``argv``): o projeto abre na
+    janela aberta, e uma captura entra no projeto."""
+    from pathlib import Path
+
+    from PySide6.QtCore import QCoreApplication
+    from PySide6.QtGui import QFileOpenEvent
+    from sh_analyzer_gui.app import AbrirPeloSistema
+
+    app = criar_aplicacao([])
+    janela = JanelaPrincipal()
+    qtbot.addWidget(janela)
+    abertos, capturas = [], []
+    monkeypatch.setattr(janela.controle, "abrir", lambda caminho=None: abertos.append(caminho) or True)
+    monkeypatch.setattr(janela.controle, "abrir_capturas", lambda caminhos, **_: capturas.extend(caminhos) or [])
+    filtro = AbrirPeloSistema(janela, app)
+    app.installEventFilter(filtro)
+    try:
+        QCoreApplication.sendEvent(app, QFileOpenEvent(str(tmp_path / "Rede do bloco E.shproj")))
+        QCoreApplication.sendEvent(app, QFileOpenEvent(str(tmp_path / "captura.bin")))
+        qtbot.waitUntil(lambda: bool(abertos and capturas), timeout=2_000)
+    finally:
+        app.removeEventFilter(filtro)
+        filtro.deleteLater()
+    assert abertos == [Path(tmp_path / "Rede do bloco E.shproj")] and capturas == [Path(tmp_path / "captura.bin")]

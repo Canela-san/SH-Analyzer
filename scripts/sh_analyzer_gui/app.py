@@ -11,7 +11,7 @@ import sys
 from importlib import metadata, resources
 from pathlib import Path
 
-from PySide6.QtCore import QLoggingCategory, QTimer
+from PySide6.QtCore import QEvent, QLoggingCategory, QObject, QTimer
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 from supraharmonicos.api import aquecer
@@ -144,6 +144,28 @@ def _atalho(remover: bool) -> int:
     return 0
 
 
+class AbrirPeloSistema(QObject):
+    """O projeto que o sistema manda abrir com o aplicativo já aberto ou abrindo: no macOS, o duplo clique num
+    ``.shproj`` (e o arrastado ao ícone no Dock) chega como um ``QFileOpenEvent``, e não no ``argv``. Um projeto abre
+    no lugar do de agora (``controle.abrir``, que pergunta das mudanças); uma captura entra no projeto."""
+
+    def __init__(self, janela, parent: QObject | None = None):
+        super().__init__(parent)
+        self.janela = janela
+
+    def eventFilter(self, objeto, evento) -> bool:
+        if evento.type() != QEvent.Type.FileOpen:
+            return False
+        caminho = Path(evento.file())
+        if not caminho.name:
+            return False
+        if caminho.suffix.lower() == ".shproj":
+            QTimer.singleShot(0, lambda: self.janela.controle.abrir(caminho))
+        else:
+            QTimer.singleShot(0, lambda: self.janela.controle.abrir_capturas([caminho]))
+        return True
+
+
 def main(argv: list[str] | None = None) -> int:
     """Abre a interface e devolve o código de saída do laço de eventos."""
     opcoes, argv_qt = ler_opcoes(list(sys.argv if argv is None else argv))
@@ -160,6 +182,7 @@ def main(argv: list[str] | None = None) -> int:
     instalar_ganchos()
     preferencias.aplicar_na_partida(app)
     janela = JanelaPrincipal()
+    app.installEventFilter(AbrirPeloSistema(janela, app))         # filho da aplicação: vive com ela
     janela.show()
     if opcoes.sair_ao_abrir:
         QTimer.singleShot(0, app.quit)

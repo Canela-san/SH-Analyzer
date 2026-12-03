@@ -525,7 +525,12 @@ publicada. Só isso vai na consulta, nada seu. Com uma versão nova, um aviso no
   aplicativo (oferecendo salvar o projeto) e o abre de novo já atualizado;
 - **no Linux instalado pelo apt**, nada a fazer aqui: a versão nova chega pelo Atualizador de Programas do sistema (ou
   `sudo apt upgrade`);
-- **na pasta do `.tar.gz`**, o **Baixar**, que abre a página da versão.
+- **na pasta do `.tar.gz`, no AppImage e no macOS**, o **Baixar**, que abre a página da versão.
+
+**No macOS, a primeira vez:** o aplicativo não é notarizado pela Apple (isso pede a conta paga dela), e o macOS recusa
+o primeiro duplo clique. Do macOS 15 em diante, abra **Ajustes do Sistema → Privacidade e Segurança** e clique em
+**Abrir Mesmo Assim** (perto do fim da página); nos anteriores, clique com o botão direito no SH-Analyzer, em
+Aplicativos, e escolha **Abrir**. É só uma vez: depois, ele abre normalmente.
 
 **Pular esta versão** não avisa mais dela. A consulta pode ser desligada em Configurações → Atualizações, onde também
 há o **Procurar agora**.

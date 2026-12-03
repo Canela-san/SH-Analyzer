@@ -220,10 +220,14 @@ def passo_da_escala(passos: int) -> int:
 
 
 def comando_para_reabrir() -> list[str]:
-    """O mesmo comando que abriu este processo (o executável empacotado, o ``python -m`` ou o script)."""
+    """O mesmo comando que abriu este processo (o executável empacotado, o ``python -m`` ou o script). De um
+    ``.AppImage``, o arquivo dele (o executável de dentro some com a montagem quando este processo fecha)."""
     import sys
 
-    return [sys.executable, *getattr(sys, "orig_argv", [sys.executable, *sys.argv])[1:]]
+    from .atalho import executavel_do_pacote
+
+    executavel = executavel_do_pacote() if getattr(sys, "frozen", False) else sys.executable
+    return [executavel, *getattr(sys, "orig_argv", [sys.executable, *sys.argv])[1:]]
 
 
 def separador_salvo() -> str:
