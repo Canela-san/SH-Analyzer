@@ -4,9 +4,9 @@ O plano do pedido de 02/12: o bug visual dos gráficos, a revisão dos cabeçalh
 grade), as Figuras mais fluidas, as propostas que faltam e uma lista nova. Cada fase diz o que muda, como e quando está
 pronta.
 
-**O estado:** as fases A (o bug), B (a barra, a grade, as ferramentas e as setas), C (as Figuras) e D.1 (as
-propostas sem a bancada) estão feitas; o resto segue na ordem da tabela do fim. As respostas do usuário de 02/12 estão na seção seguinte e
-já mudaram as fases B, D, F, G e H.
+**O estado (03/12):** as fases A, B, C, D.1, E, F (menos a sessão numa máquina Windows) e H estão feitas, e da G, a
+P1; a v1.1.0 saiu em 03/12. Ficam o D.2 (a bancada), o resto da G e a sessão no Windows. As respostas do usuário de
+02/12 estão na seção seguinte e já mudaram as fases B, D, F, G e H.
 
 **As regras de sempre:**
 
@@ -488,7 +488,13 @@ texto: o bug que a coleta achou). O `idioma.t` é a mesma tradução fora do `tr
   texto que não passa pela tradução e o que não cabe. Um teste confere que todo texto do `.ts` tem tradução.
 - **Ordem:** a infraestrutura e o pseudo-idioma primeiro (acham os textos soltos), depois a tradução, depois o guia.
 
-### F.2 O Windows por inteiro, sem a assinatura
+### F.2 O Windows por inteiro, sem a assinatura — o que dá sem a máquina feito em 03/12
+
+**Como ficou:** a CI compila o carregador do PyInstaller do código-fonte (`SH_PYINSTALLER_DO_CODIGO=1` no
+`empacotamento/construir.sh`, ~30 s a mais) e o `empacotamento/LANCAR.md` lista, a cada versão, o envio do `.exe` à
+Microsoft como falso positivo. **Falta** a sessão na máquina Windows de verdade (o roteiro abaixo), que depende do
+acesso.
+
 
 - **O instalador sem assinatura** continua (o Inno Setup que a CI já gera): o SmartScreen avisa na primeira vez
   ("Mais informações → Executar assim mesmo"). O guia mostra esse passo com uma imagem.
@@ -506,14 +512,27 @@ texto: o bug que a coleta achou). O `idioma.t` é a mesma tradução fora do `tr
   - as figuras com o LaTeX (o MiKTeX) e sem ele.
 - **O que der errado vira teste** onde der (a CI do Windows já instala e abre o aplicativo calado).
 
-### F.3 Os Linux
+### F.3 Os Linux — feita em 03/12
+
+**Como ficou:** o `empacotamento/appimage.py` monta a AppDir com a mesma pasta do PyInstaller (o `AppRun`, o atalho
+e o ícone) e chama o `appimagetool`; dentro do AppImage, o atalho e o "reabrir" apontam para o `$APPIMAGE`, e não
+para o executável de dentro, que muda a cada abertura. A CI abre o AppImage calado em contêineres Fedora, Arch e
+openSUSE (`empacotamento/testar_appimage.sh`, as bibliotecas pedidas pelo nome do arquivo `.so`, que vale nos três).
+
 
 - **O `.deb` e o repositório apt** (Debian, Ubuntu, Pop!_OS, Mint) continuam.
 - **O AppImage** para os outros (Fedora, Arch, openSUSE): um arquivo que roda com dois cliques, montado na CI a partir
   da mesma pasta do PyInstaller, com o teste de abrir num contêiner Fedora.
 - **O Flatpak** só se pedirem (pede o Flathub e uma revisão deles).
 
-### F.4 O macOS, gratuito
+### F.4 O macOS, gratuito — feita em 03/12 (falta um Mac de verdade)
+
+**Como ficou:** o `.app` sai do `BUNDLE` do PyInstaller, com o ícone `.icns`, o `Info.plist` que declara o `.shproj`
+(`empacotamento/receita.py`, `info_do_mac`) e o `QFileOpenEvent` (o duplo clique num projeto com o aplicativo
+aberto, `app.AbrirPeloSistema`); a assinatura é a ad hoc. A CI monta um `.dmg` para o Apple Silicon (`macos-15`) e
+um para o Intel (`macos-15-intel`), instala, confere o `Info.plist` e abre calado. O `cryptography` é compilado com o
+OpenSSL estático: a `libssl` dele, dinâmica, era trocada pela do Python dentro do `.app`.
+
 
 - **Possível sem pagar:** a CI do GitHub tem máquinas macOS de graça para repositório público. O PyInstaller gera o
   `.app` (um para o Apple Silicon e um para o Intel, ou um universal), num `.dmg` de arrastar para Aplicativos.
@@ -573,7 +592,17 @@ O que mais vale para o projeto, além do pedido. Cada item entra na lista nova (
 
 ---
 
-## H. A revisão completa da CI (por último)
+## H. A revisão completa da CI (por último) — feita em 03/12
+
+**Como ficou** (medido nas rodadas de 03/12): um push leva **127 s** (eram 154 a 187 s), não a metade pedida. O tempo
+de cada job é quase todo o pytest (o `uv` monta o ambiente em ~3 s, então o cache dele não paga), e nenhum teste
+sozinho domina. Feito: os testes sem o Qt em duas partes em cada Python e a interface em quatro (`--parte K/N`,
+rodízio pelo nome); o `scripts/apt_instalar.sh` (só o que falta na imagem, sem o `apt-get update` quando dá, com
+prazo e três tentativas); o compilador do ARM só no job do firmware; a cobertura e as 200 sementes da pintura de
+madrugada; e o pyright no `sh_placa` e nos `dados/` a cada push, que falha se os erros passam dos 269 de hoje.
+**Fica para depois:** a fixture compartilhada do `test_gui_ferramentas_dos_graficos` (8 a 10 s de montagem por
+teste), que é o que mais encurtaria a parte mais longa.
+
 
 **O objetivo:** mais simples, mais rápida e mais paralela, sem perder o que ela pega.
 
@@ -604,10 +633,10 @@ cobertura.
 | C | As Figuras: medir, depois as propostas na ordem medida | **feita** |
 | D.1 | As propostas sem a bancada | **feita** |
 | E | A lista nova | **feita** |
-| F | O inglês, o Windows por inteiro, o AppImage e o macOS | **o F.1 feito** |
+| F | O inglês, o Windows por inteiro, o AppImage e o macOS | **feita** (falta a sessão no Windows) |
 | G | As melhorias gerais, pela prioridade da lista nova | **a P1 feita** |
-| H | A revisão da CI (com o `apt-get` da seção 0) | médio |
-| — | A v1.1: as notas da versão, a tag e a release (quando pedido); a sessão no Windows antes dela | pequeno |
+| H | A revisão da CI (com o `apt-get` da seção 0) | **feita** |
+| — | A v1.1: as notas da versão, a tag e a release (quando pedido) | **feita** (a v1.1.0, em 03/12) |
 
 O **C** depende do seu relato. O **D.2** espera uma ida ao laboratório. A sessão no Windows (F.2) depende do acesso à
 máquina. O **H** fica por último, como pedido.

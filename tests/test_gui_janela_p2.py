@@ -189,7 +189,8 @@ def test_o_que_ha_de_novo(janela, monkeypatch):  # noqa: F811
     preferencias.trocar_a_versao_aberta("0.9.1")
     janela._novidades_da_atualizacao()
     cartao = janela.cartao_de_novidades
-    assert cartao.isVisible() and "0.10.0" in cartao.titulo.text() and "caderno" in cartao.texto.toPlainText()
+    abertura = secao.splitlines()[0][:30]   # o começo das novidades, que mudam a cada versão
+    assert cartao.isVisible() and "0.10.0" in cartao.titulo.text() and abertura in cartao.texto.toPlainText()
     assert preferencias.trocar_a_versao_aberta("0.10.0") == "0.10.0"
     cartao.fechar.click()
     assert not cartao.isVisible()

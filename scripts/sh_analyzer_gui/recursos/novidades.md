@@ -1,24 +1,20 @@
-A v1.0.1 corrige um erro que podia aparecer ao fechar a janela no meio de uma exportação automática (a "Manter exportada" das Figuras).
+A v1.1 traz o SH-Analyzer em inglês, os instaladores para o macOS e para as outras distribuições Linux, e as vistas mais limpas e iguais entre si.
 
-A v1.0 é a versão completa do SH-Analyzer: as figuras editáveis com o mouse, os painéis lado a lado ou por cima e a aparência do seu jeito.
+- **Em inglês:** a interface inteira e o guia, escolhidos em Configurações → Aparência → Idioma (o do sistema é o padrão; vale ao reabrir). Sem um separador decimal escolhido, o inglês usa o ponto.
+- **Em mais sistemas:**
+  - **macOS** (Apple Silicon e Intel): o `.dmg` de arrastar para Aplicativos, e o duplo clique num `.shproj` abre o projeto;
+  - **Fedora, Arch, openSUSE e as outras distribuições:** o AppImage, que roda sem instalar;
+  - **Windows:** o instalador com o carregador compilado por nós, o que menos dispara os antivírus.
+- **As vistas, iguais entre si:**
+  - a mesma barra em todas, só com os ícones (os nomes ao lado são uma opção: o clique direito na barra);
+  - o Valores, a Grade, o Ajustar, o Voltar e o Zoom em caixa em todos os gráficos; as setas e o + e o − andam e aproximam qualquer um;
+  - a grade de leitura em dois passos (G: as linhas horizontais, depois as verticais), salva no projeto e levada para a figura;
+  - a escala por divisão nas Medidas, como a de um osciloscópio ("1 ms/div · 100 V/div");
+  - os harmônicos que aparecem: ligados no Exibir, a vista vai até o 50º, com a ordem de cada um.
+- **Os gráficos:** o traço não some mais depois de alguns zooms; o projeto reaberto volta com o Y de cada faixa; Ctrl+Shift+F5 redesenha todos e Ctrl+Alt+Shift+G grava o estado deles, se algum desenhar errado.
+- **As figuras:** a lupa pelo Ctrl e o arrasto nos dados (o trecho vira o inset), o duplo clique que volta os limites, as receitas (o tempo e o espectro; as vistas abertas numa grade), o menu rápido da curva na legenda, os atalhos da página e o Bode com as barras de erro.
+- **E mais:** o "Relatar um problema…" (Ctrl+K) junta o que ajuda a entender um erro num `.zip` (sem as capturas nem o projeto); a mira ligada entre o tempo e os mapas; os índices de qualidade 2,2 vezes mais rápidos; o perfil do ADC da placa, pronto para o AD7606C.
 
-- **As figuras, direto na página:**
-  - escolher, arrastar, esticar e escrever no lugar qualquer elemento (a legenda, os nomes dos eixos, o rótulo, as anotações, o inset), com as guias, a régua em mm e o zoom;
-  - todos os tipos de vista viram painel; a imagem (a foto da bancada, o esquema) também; a grade com os pesos, o vão e as células vazias;
-  - a composição livre (a prancheta): os painéis em qualquer lugar da página, com o Shift e o mouse;
-  - o estilo inteiro: as paletas para daltonismo e para o cinza, as escalas log, o título do painel, os textos livres com seta, a legenda (colunas, moldura, ordem), os modelos de figura e "aplicar a todas";
-  - a conferência antes de exportar acusa a letra pequena, a linha fina, o raster baixo, as cores que se confundem, os textos sobrepostos e o eixo sem a unidade, com o "Corrigir";
-  - o LaTeX de verdade no texto, quando ele está instalado.
-- **O vetorial num gesto:** o Ctrl+E sem diálogo, arrastar a página para fora do aplicativo, copiar como PDF, "manter exportada", "exportar todas" e os perfis de revista (IEEE, Elsevier, FAPESP, slide); e o **pgfplots**, com o código e os dados em tabela editáveis no LaTeX.
-- **A janela:**
-  - os painéis lado a lado ou por cima, com o alfinete, a opacidade e as abas que viram janelas;
-  - o modo foco, as disposições salvas, o histórico do desfazer, os atalhos que se trocam e a escala da interface;
-  - a busca (Ctrl+K) acha as vistas, os traços, as anotações e as páginas do caderno;
-  - a cor de acento, o alto contraste, a troca de tema instantânea e a opção de reabrir o último projeto.
-- **As anotações:** a lista de todas, o alvo que gruda no dado, a medida (o RMS, o pico a pico, a frequência) e os estilos salvos; copiar e colar entre vistas.
-- **O caderno de notas:** as fórmulas, a exportação em PDF e em HTML, a página do projeto, as tabelas que se alinham sozinhas (o Tab anda nas células) e "citada em N páginas" no Inspetor.
-- **A aquisição:** o resumo de cada canal calculado na placa, muito mais rápido (`ler_adc resumo`), e o OpenGL opcional nos gráficos.
+Os projetos continuam no formato 9, o da v1.0.
 
-Os projetos da v1.0 usam o formato 9: a v0.9.1 não os abre (ela pede para atualizar o aplicativo).
-
-A partir da v1.0, o SH-Analyzer é distribuído sob a **PolyForm Noncommercial 1.0.0**: livre para pesquisa, ensino e uso pessoal; o uso comercial pede uma licença do autor. As versões anteriores continuam sob a MIT.
+O SH-Analyzer é distribuído sob a **PolyForm Noncommercial 1.0.0** desde a v1.0: livre para pesquisa, ensino e uso pessoal; o uso comercial pede uma licença do autor.

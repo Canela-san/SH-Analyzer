@@ -1,24 +1,20 @@
-v1.0.1 fixes an error that could show up when closing the window in the middle of an automatic export (the "Keep exported" of Figures).
+v1.1 brings SH-Analyzer in English, installers for macOS and for the other Linux distributions, and cleaner views that work the same way.
 
-v1.0 is the complete version of SH-Analyzer: figures editable with the mouse, panels side by side or floating, and the look the way you like it.
+- **In English:** the whole interface and the guide, chosen in Settings → Appearance → Language (the system's is the default; it applies on reopening). Without a chosen decimal separator, English uses the point.
+- **On more systems:**
+  - **macOS** (Apple Silicon and Intel): the `.dmg` to drag into Applications, and a double-click on a `.shproj` opens the project;
+  - **Fedora, Arch, openSUSE and the other distributions:** the AppImage, which runs without installing;
+  - **Windows:** the installer with a bootloader we compile ourselves, the kind that least triggers antivirus programs.
+- **The views, all alike:**
+  - the same bar in all of them, icons only (names beside them are an option: right-click the bar);
+  - Values, Grid, Fit all, Zoom back and Box zoom in every graph; the arrow keys and + and − move and zoom any of them;
+  - the reading grid in two steps (G: the horizontal lines, then the vertical ones), saved in the project and carried to the figure;
+  - the scale per division in Measurements, like an oscilloscope's ("1 ms/div · 100 V/div");
+  - harmonics that show: turned on in Show, the view goes to the 50th, with each one's order.
+- **The graphs:** the trace no longer disappears after a few zooms; a reopened project comes back with the Y of each band; Ctrl+Shift+F5 redraws all of them and Ctrl+Alt+Shift+G records their state, if one draws wrong.
+- **Figures:** the magnifier with Ctrl and dragging on the data (the stretch becomes the inset), the double-click that brings the limits back, the recipes (time and spectrum; the open views in a grid), the curve's quick menu in the legend, the page shortcuts and the Bode with error bars.
+- **And more:** "Report a problem…" (Ctrl+K) gathers what helps understand an error in a `.zip` (without the captures or the project); the crosshair linked between time and the maps; quality indices 2.2 times faster; the board's ADC profile, ready for the AD7606C.
 
-- **Figures, right on the page:**
-  - choose, drag, stretch and type in place on any element (the legend, the axis names, the label, the annotations, the inset), with guides, the ruler in mm and zoom;
-  - every view type becomes a panel; so does the image (a photo of the bench, a diagram); the grid with weights, gap and empty cells;
-  - free layout (the pasteboard): panels anywhere on the page, with Shift and the mouse;
-  - the whole style: palettes for color blindness and for gray, log scales, the panel title, free texts with arrows, the legend (columns, frame, order), figure templates and "apply to all";
-  - the check before exporting flags small lettering, thin lines, low raster, colors that get mixed up, overlapping texts and axes without a unit, with "Fix";
-  - real LaTeX in the text, when it is installed.
-- **Vector output in one gesture:** Ctrl+E without a dialog, dragging the page out of the application, copying as PDF, "keep exported", "export all" and the journal profiles (IEEE, Elsevier, FAPESP, slide); and **pgfplots**, with the code and the data in tables editable in LaTeX.
-- **The window:**
-  - panels side by side or floating, with the pin, the opacity and tabs that become windows;
-  - focus mode, saved layouts, the undo history, rebindable shortcuts and the interface scale;
-  - the search (Ctrl+K) finds the views, the traces, the annotations and the notebook pages;
-  - the accent color, high contrast, instant theme switching and the option to reopen the last project.
-- **Annotations:** the list of all of them, the target that snaps to the data, the measurement (RMS, peak to peak, frequency) and saved styles; copy and paste between views.
-- **The notebook:** formulas, export to PDF and HTML, the project page, tables that align on their own (Tab moves between cells) and "cited on N pages" in the Inspector.
-- **Acquisition:** the summary of each channel computed on the board, much faster (`ler_adc resumo`), and optional OpenGL in the graphs.
+Projects stay in format 9, the one from v1.0.
 
-v1.0 projects use format 9: v0.9.1 does not open them (it asks to update the application).
-
-From v1.0 on, SH-Analyzer is distributed under the **PolyForm Noncommercial 1.0.0**: free for research, teaching and personal use; commercial use needs a license from the author. Earlier versions remain under MIT.
+Since v1.0, SH-Analyzer is distributed under the **PolyForm Noncommercial 1.0.0**: free for research, teaching and personal use; commercial use needs a license from the author.

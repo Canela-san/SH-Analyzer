@@ -8,9 +8,14 @@ O diário e a lista de tarefas do desenvolvimento da GUI. O **plano** (o quê e 
 
 ## Próxima tarefa
 
+> **A v1.1.0 (03/12/2026; o diário do dia):** do `docs/gui-plano-v1.1.md`, feitas A, B, C, D.1, E, F, H e a P1 da
+> G. A seguir, o que depende de fora: a sessão numa máquina Windows (o roteiro do F.2), um Mac de verdade que abra o
+> `.dmg` uma vez, o D.2 na bancada; e, no código, o resto da G e a fixture compartilhada do
+> `test_gui_ferramentas_dos_graficos` (a parte mais longa da CI).
+>
 > **O plano da v1.1 (02/12/2026; o diário do dia):** `docs/gui-plano-v1.1.md`. Feitas: A, B, C, D.1, E, a P1 da
 > G e o F.1 (o inglês: o dicionário `recursos/traducoes/en.json`, o seletor nas Configurações, o guia e as novidades
-> em inglês). A seguir: F.2 (o Windows), F.3 (o AppImage), F.4 (o macOS) e, por último, H (a revisão da CI).
+> em inglês).
 >
 > **A v1.0 (29/11/2026; o diário do dia):** a P3 de `docs/gui-melhorias.md` está feita (a cor de acento e o alto
 > contraste, reabrir o último projeto, o editor de tabelas do caderno, o pgfplots, o LaTeX de verdade no texto, a
@@ -2768,6 +2773,41 @@ lsusb > "$DIA/usb_para_gui.txt"; ip -brief addr >> "$DIA/usb_para_gui.txt"; gete
 ---
 
 ## 7. Diário
+
+### 03/12/2026 (a aparência das vistas, F.2 a F.4, H e a v1.1.0)
+
+- **A aparência** (o pedido do dia):
+  - a setinha dos botões com menu fica ao lado do ícone, e não por cima (o `::menu-button` e o `::menu-arrow` no
+    `tema/aplicar.py`, e o indicador do Exibir à direita);
+  - as barras das vistas só com os ícones; os nomes ao lado são uma opção (o clique direito na barra, o menu
+    do botão da disposição ou as Configurações → Aparência: `aparencia/nomes_nas_ferramentas`);
+  - a grade em dois passos (`HORIZONTAIS`, depois `COMPLETA`);
+  - os harmônicos que não apareciam: ficavam atrás do traço e fora da vista. Agora ficam por cima, com a ordem de cada
+    um e um ponto no nível, e a vista vai até o 50º;
+  - o texto de cima da vista do tempo saiu. A escala por divisão ("1 ms/div · 100 V/div") ficou nas Medidas, ao lado
+    da janela visível (`faixa.divisao_do_eixo`, o `tickSpacing` do eixo).
+- **A CI de main vermelha** depois do push da manhã: o `dados/espectros.py` importava o `idioma`, que importa o Qt. A
+  camada `dados/` recebe o tradutor como argumento.
+- **F.2 a F.4:**
+  - o carregador do PyInstaller compilado na CI do Windows;
+  - o AppImage, testado no Fedora, no Arch e no openSUSE;
+  - os `.dmg` do macOS (Apple Silicon no `macos-15`, porque o `macos-14` saiu do ar, e Intel no `macos-15-intel`);
+  - o `LANCAR.md` com a lista de cada versão.
+  - Os tropeços:
+    - o openSUSE não tem o pacote `libEGL1`, então as bibliotecas são pedidas pelo nome do `.so`;
+    - no Intel, o `cryptography` compilado do código-fonte ligava a `libssl` do Homebrew, que o `.app` trocava pela do
+      Python. Ficou com o OpenSSL estático.
+- **H:** um push leva 127 s (eram 154 a 187 s); o plano, seção H, diz o que foi feito e o que ficou.
+- **O desempenho, revisto para computadores fracos:**
+  - parada, a janela usa 0 % da CPU;
+  - a memória máxima com o exemplo aberto é de 463 MB;
+  - um quadro de zoom leva ~11 ms (o `arrayToQPath`, o `TracoLOD.recalcular` e os eixos), e o novo não pesou;
+  - os rótulos dos harmônicos guardam as medidas da fonte, em vez de medi-la a cada quadro;
+  - a escala por divisão espera 80 ms parada antes de se refazer;
+  - o portão G1 (p95 ≤ 16 ms) oscila na máquina de desenvolvimento, com e sem as mudanças do dia (rodadas
+    alternadas).
+- **A v1.1.0:** a versão no `pyproject.toml`, as novidades (português e inglês) e as notas da release (o AppImage e o
+  macOS no "Instalar").
 
 ### 02/12/2026 (F.1: o inglês)
 
