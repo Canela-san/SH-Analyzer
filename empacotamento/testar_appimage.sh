@@ -12,12 +12,15 @@ set -euo pipefail
 etapa() { printf '\n==> %s\n' "$*"; }
 
 etapa "as bibliotecas de um sistema de mesa em $(. /etc/os-release && echo "$PRETTY_NAME")"
+# No Fedora e no openSUSE, pelo nome da biblioteca (o pacote que a traz tem outro nome em cada um).
+bibliotecas=('libEGL.so.1()(64bit)' 'libGL.so.1()(64bit)' 'libxkbcommon.so.0()(64bit)' 'libfontconfig.so.1()(64bit)'
+             'libdbus-1.so.3()(64bit)')
 if command -v dnf >/dev/null; then
-    dnf install -y -q mesa-libEGL mesa-libGL libxkbcommon fontconfig dbus-libs findutils >/dev/null
+    dnf install -y -q "${bibliotecas[@]}" >/dev/null
 elif command -v pacman >/dev/null; then
     pacman -Sy --noconfirm --needed --quiet libglvnd mesa libxkbcommon fontconfig dbus >/dev/null
 elif command -v zypper >/dev/null; then
-    zypper --non-interactive --quiet install libEGL1 libGL1 libxkbcommon0 fontconfig libdbus-1-3 >/dev/null
+    zypper --non-interactive --quiet install "${bibliotecas[@]}" >/dev/null
 else
     echo "sem um gerenciador de pacotes conhecido" >&2
     exit 2

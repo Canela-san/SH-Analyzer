@@ -2,7 +2,7 @@
 # Roda localmente os mesmos testes da CI do GitHub: o .github/workflows/ci.yml chama este script, então os
 # comandos e as versões das ferramentas vivem num lugar só. Rode da raiz do repositório (ou de qualquer lugar).
 #
-#   scripts/ci.sh                  tudo: o firmware, a suíte inteira em Python 3.13 (com a interface) e, em 3.10, a
+#   scripts/ci.sh                  tudo: o firmware, o pyright, a suíte inteira em Python 3.13 (com a interface) e, em 3.10, a
 #                                  suíte sem o Qt e sem os e2e (os scripts de shell não mudam com o Python)
 #   scripts/ci.sh rapido           ruff + pytest sem os e2e e sem o Qt (Python 3.13) + firmware: antes de cada commit
 #   scripts/ci.sh testes [VERSAO] [ARGS]  ruff + pytest sem o Qt numa versão do Python (padrão 3.13): o motor, o
@@ -12,6 +12,13 @@
 #                                  de N (a CI do GitHub roda as partes em jobs paralelos)
 #   scripts/ci.sh cobertura [ARGS] a suíte com a interface (Python 3.13) e a cobertura de cada pacote: o motor, a
 #                                  interface e o sh_placa (o pyproject.toml diz quais); ARGS vão para o pytest
+#   scripts/ci.sh pintura [N]      a pintura consistente com N sementes de cada vista (padrão 200; a CI de cada push
+#                                  roda 3): a rodada noturna
+#   scripts/ci.sh pyright          os tipos do sh_placa e dos dados/ da interface ([tool.pyright] do pyproject.toml);
+#                                  falha se os erros passam do MAXIMO_DO_PYRIGHT (o número só desce)
+#
+# A CI do GitHub divide os testes sem o Qt em duas partes em cada Python e a interface em quatro (os jobs em
+# paralelo); aqui, o mesmo com `testes 3.13 --parte K/2` e `interface K/4`.
 #
 # Precisa do uv (que baixa sozinho as versões do Python e o shellcheck) e do gcc. Sem o zpaq, os testes do
 # compactar_amostras são pulados (a CI os roda: sudo apt install zpaq); sem o gcc-arm-linux-gnueabihf, o ler_adc.c
@@ -20,6 +27,10 @@
 set -euo pipefail
 
 readonly SHELLCHECK="shellcheck-py==0.11.0.1"  # versão FIXA: a do Ubuntu da CI (0.9) acusava o que a local não via
+readonly PYRIGHT="pyright[nodejs]==1.1.414"     # versão FIXA, com o Node.js numa roda do PyPI (sem baixar à parte)
+# Os erros do pyright em 03/12/2026, quando ele entrou: a CI falha se o número sobe, e ele só desce (ao corrigir,
+# baixe-o para o novo número; a maioria é o tipo dos vetores do NumPy no desenho das figuras).
+readonly MAXIMO_DO_PYRIGHT=269
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
@@ -72,6 +83,32 @@ cobertura() {   # a suíte com a interface e a cobertura dos três pacotes ([too
     printf '%-16s %s %%\n' "os três" "$(uvpy 3.13 com_qt coverage report --format=total)"
 }
 
+pintura() {   # $1 = as sementes de cada vista
+    etapa "a pintura consistente com ${1} sementes de cada vista"
+    SH_PINTURA_SEQUENCIAS="$1" QT_QPA_PLATFORM=offscreen uvpy 3.13 com_qt pytest tests/test_gui_pintura_consistente.py
+}
+
+tipos() {
+    etapa "pyright (${PYRIGHT}): o sh_placa e os dados/ da interface (no máximo ${MAXIMO_DO_PYRIGHT} erros)"
+    local saida erros
+    saida=$(mktemp)
+    uvpy 3.13 sem_qt --with "$PYRIGHT" pyright > "$saida" || true
+    erros=$(grep -oE '^[0-9]+ errors?' "$saida" | grep -oE '^[0-9]+' || true)
+    if [[ -z $erros ]]; then             # o pyright nem rodou
+        cat "$saida"
+        return 1
+    fi
+    tail -1 "$saida"
+    if (( erros > MAXIMO_DO_PYRIGHT )); then
+        cat "$saida"
+        echo "O pyright achou ${erros} erros, mais que os ${MAXIMO_DO_PYRIGHT} de antes: corrija os novos (a lista acima)." >&2
+        return 1
+    fi
+    if (( erros < MAXIMO_DO_PYRIGHT )); then
+        echo "Menos erros que antes: baixe o MAXIMO_DO_PYRIGHT do scripts/ci.sh para ${erros}."
+    fi
+}
+
 firmware() {
     etapa "gcc -Werror: firmware/ler_adc.c (o clpru da PRU é proprietário e fica de fora)"
     gcc -std=gnu11 -Wall -Wextra -Werror -fsyntax-only firmware/ler_adc.c
@@ -90,13 +127,15 @@ firmware() {
 command -v zpaq > /dev/null || echo "Aviso: sem o zpaq, os testes do compactar_amostras são pulados (sudo apt install zpaq)." >&2
 
 case "${1:-tudo}" in
-    tudo)      firmware; suite 3.13 com_qt; suite 3.10 sem_qt -m "not e2e" ;;
+    tudo)      firmware; tipos; suite 3.13 com_qt; suite 3.10 sem_qt -m "not e2e" ;;
     rapido)    suite 3.13 sem_qt -m "not e2e"; firmware ;;
     testes)    suite "${2:-3.13}" sem_qt "${@:3}" ;;
     firmware)  firmware ;;
     interface) interface "${2:-}" ;;
     cobertura) cobertura "${@:2}" ;;
-    -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-    *)         echo "Uso: scripts/ci.sh [tudo | rapido | testes [VERSAO] | firmware | interface | cobertura]  (--help para detalhes)" >&2; exit 2 ;;
+    pintura)   pintura "${2:-200}" ;;
+    pyright)   tipos ;;
+    -h|--help) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *)         echo "Uso: scripts/ci.sh [tudo | rapido | testes [VERSAO] | firmware | interface | cobertura | pintura [N] | pyright]  (--help para detalhes)" >&2; exit 2 ;;
 esac
 etapa "tudo certo"

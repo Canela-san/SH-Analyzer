@@ -79,6 +79,15 @@ markers = [
     "desempenho: mede tempo e memória da interface (docs/gui-plan.md, seção 6.7); só roda com --desempenho",
 ]
 
+[tool.pyright]
+# Os tipos (scripts/ci.sh pyright; docs/gui-plano-v1.1.md, H), começando pelo que não tem o Qt: o sh_placa e os
+# dados/ da interface. O modo "basic": os erros de verdade (o atributo que não existe, o None sem conferir, a
+# chamada com o argumento errado), sem pedir anotação em tudo.
+include = ["scripts/sh_placa", "scripts/sh_analyzer_gui/dados"]
+extraPaths = ["scripts"]
+pythonVersion = "3.10"
+typeCheckingMode = "basic"
+
 [tool.coverage.run]
 # A cobertura dos três pacotes (scripts/ci.sh cobertura): o motor, a interface e o sh_placa. Os protótipos da
 # interface (só para medir o PyQtGraph) ficam de fora.

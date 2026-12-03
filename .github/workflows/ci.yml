@@ -2,13 +2,21 @@
 # maior Python suportados, e confere o firmware que dá para conferir fora da BeagleBone (o C do ARM e os scripts
 # de shell; o clpru da PRU é proprietário e fica de fora). Os comandos estão em scripts/ci.sh, que roda igual na
 # sua máquina: `scripts/ci.sh` (tudo) ou `scripts/ci.sh rapido`. Detalhes em docs/software-architecture.md.
+#
+# A divisão (docs/gui-plano-v1.1.md, H, medida em 03/12/2026): o tempo de um push é o do job mais longo, e o de cada
+# job é quase todo o pytest (o uv monta o ambiente em ~3 s; um cache dele não paga). Por isso, os testes sem o Qt em
+# duas partes em cada Python e a interface em quatro, em paralelo; o apt só para o que falta na imagem, sem o update quando dá
+# (scripts/apt_instalar.sh). O que é longo e muda devagar (a cobertura e as 200 sementes da pintura consistente) roda
+# de madrugada e pelo botão "Run workflow".
 name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
-  workflow_dispatch:   # o botão "Run workflow" da aba Actions
+  workflow_dispatch:   # o botão "Run workflow" da aba Actions: a CI de um push e a rodada noturna
+  schedule:
+    - cron: "17 6 * * *"   # a rodada noturna (03:17 em Brasília): a cobertura e a pintura
 
 # Cancela execuções antigas da mesma branch/PR quando chega um push novo.
 concurrency:
@@ -20,7 +28,8 @@ permissions:
 
 jobs:
   testes:
-    name: testes (Python ${{ matrix.python }})
+    name: testes (Python ${{ matrix.python }}${{ matrix.parte && format(', parte {0}', matrix.parte) || '' }})
+    if: github.event_name != 'schedule'
     # Versão fixa do Ubuntu (e não ubuntu-latest): a troca de imagem não muda as ferramentas sem aviso.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -28,33 +37,39 @@ jobs:
       fail-fast: false
       matrix:
         # 3.10 = mínimo declarado em pyproject.toml (requires-python). Nele, sem os e2e (os scripts de shell e os
-        # programas de fora rodam igual em qualquer Python, e o 3.13 os roda) e sem as ferramentas do apt que só
-        # eles e os testes do C usam: o job fica ~1 min mais curto.
+        # programas de fora rodam igual em qualquer Python, e o 3.13 os roda): o que muda entre as versões. O 3.13
+        # roda tudo. Cada um em duas partes (um teste para cada, em rodízio pelo nome: tests/conftest.py, --parte).
         include:
           - python: "3.10"
-            pytest: -m "not e2e"
+            parte: "1/2"
+            pytest: -m "not e2e" --parte 1/2
+          - python: "3.10"
+            parte: "2/2"
+            pytest: -m "not e2e" --parte 2/2
           - python: "3.13"
-            ferramentas: true
+            parte: "1/2"
+            pytest: --parte 1/2
+          - python: "3.13"
+            parte: "2/2"
+            pytest: --parte 2/2
     steps:
       - uses: actions/checkout@v5
 
       - name: Instalar o uv
         run: pipx install uv
 
-      # zpaq: o compressor do scripts/compactar_amostras.py (sem ele, os testes que o usam são pulados).
-      # gcc-arm-linux-gnueabihf: o teste que compila o ler_adc.c para o ARM de 32 bits da BeagleBone (sem ele, pulado).
-      # Primeiro sem o apt-get update (~25 s): só se a lista de pacotes da imagem não os acha ou está velha.
-      - name: Instalar o zpaq e o compilador cruzado do ARM
-        if: matrix.ferramentas
-        run: |
-          pacotes="zpaq gcc-arm-linux-gnueabihf"
-          sudo apt-get install -y -qq $pacotes || { sudo apt-get update -qq && sudo apt-get install -y -qq $pacotes; }
+      # zpaq: o compressor do scripts/compactar_amostras.py (sem ele, os testes que o usam são pulados). O ler_adc.c
+      # para o ARM de 32 bits é conferido no job do firmware (o teste que faria o mesmo aqui é pulado).
+      - name: Instalar o zpaq
+        if: matrix.python == '3.13'
+        run: scripts/apt_instalar.sh zpaq
 
       - name: ruff e pytest (o motor, o sh_placa e o agente, sem o Qt)
         run: scripts/ci.sh testes ${{ matrix.python }} ${{ matrix.pytest }}
 
   firmware:
     name: firmware (C do ARM e scripts de shell)
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -66,9 +81,7 @@ jobs:
 
       # O compilador cruzado: o ler_adc.c também é compilado para o ARM de 32 bits (o off_t de 64 bits, os tipos).
       - name: Instalar o compilador cruzado do ARM
-        run: |
-          sudo apt-get install -y -qq gcc-arm-linux-gnueabihf ||
-            { sudo apt-get update -qq && sudo apt-get install -y -qq gcc-arm-linux-gnueabihf; }
+        run: scripts/apt_instalar.sh gcc-arm-linux-gnueabihf
 
       # O ler_adc roda num Cortex-A8, mas o código é C/POSIX portável: compilar no x86 já pega erro de sintaxe,
       # de tipo e aviso que só apareceriam no `make` da BeagleBone.
@@ -77,38 +90,31 @@ jobs:
 
   interface:
     name: interface gráfica (PySide6, sem tela, parte ${{ matrix.parte }})
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        # Os ~1 250 testes da interface em duas partes (um teste para cada, em rodízio pelo nome: tests/conftest.py,
-        # --parte): era o job mais longo da CI (~3 min de pytest em 4 núcleos).
-        parte: ["1/2", "2/2"]
+        # Os ~1 400 testes da interface em quatro partes (em rodízio pelo nome: tests/conftest.py, --parte).
+        parte: ["1/4", "2/4", "3/4", "4/4"]
     steps:
       - uses: actions/checkout@v5
 
       - name: Instalar o uv
         run: pipx install uv
 
-      # As rodas do PySide6 trazem o Qt; o modo sem tela (offscreen) ainda usa estas bibliotecas do sistema. A imagem
-      # do runner já costuma tê-las: o apt (~35 s) só roda para as que faltam.
+      # As rodas do PySide6 trazem o Qt; o modo sem tela (offscreen) ainda usa estas bibliotecas do sistema.
       - name: Bibliotecas do sistema para o Qt
-        run: |
-          pacotes="libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3"
-          if dpkg -s $pacotes > /dev/null 2>&1; then
-            echo "Já estão na imagem: $pacotes"
-          else
-            sudo apt-get update -qq && sudo apt-get install -y -qq $pacotes
-          fi
+        run: scripts/apt_instalar.sh libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
 
       - name: Testes da interface gráfica
         run: scripts/ci.sh interface ${{ matrix.parte }}
 
   cobertura:
-    # Só pelo botão "Run workflow" (workflow_dispatch): a suíte com a cobertura leva mais que a da CI de cada push, e o
+    # De madrugada e pelo botão "Run workflow": a suíte com a cobertura leva mais que a da CI de cada push, e o
     # número muda devagar. O resumo (o motor, a interface e o sh_placa) vai para a página da execução.
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     name: cobertura (o motor, a interface e o sh_placa)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -119,13 +125,42 @@ jobs:
         run: pipx install uv
 
       - name: Bibliotecas do sistema para o Qt
-        run: |
-          pacotes="libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3"
-          if dpkg -s $pacotes > /dev/null 2>&1; then
-            echo "Já estão na imagem: $pacotes"
-          else
-            sudo apt-get update -qq && sudo apt-get install -y -qq $pacotes
-          fi
+        run: scripts/apt_instalar.sh libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
 
       - name: A suíte com a cobertura
         run: scripts/ci.sh cobertura -m "not e2e"
+
+  pintura:
+    # As 200 sementes da pintura consistente (tests/test_gui_pintura_consistente.py: a tela igual ao desenho de agora
+    # depois de cada gesto sorteado); a CI de cada push roda 3.
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    name: pintura consistente (200 sementes)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Instalar o uv
+        run: pipx install uv
+
+      - name: Bibliotecas do sistema para o Qt
+        run: scripts/apt_instalar.sh libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+
+      - name: As 200 sementes
+        run: scripts/ci.sh pintura 200
+
+  pyright:
+    # Os tipos, começando pelo que não tem o Qt: o sh_placa e os dados/ da interface ([tool.pyright] do
+    # pyproject.toml). Falha se os erros passam do número de quando ele entrou (scripts/ci.sh, MAXIMO_DO_PYRIGHT).
+    if: github.event_name != 'schedule'
+    name: pyright (o sh_placa e os dados da interface)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Instalar o uv
+        run: pipx install uv
+
+      - name: pyright
+        run: scripts/ci.sh pyright
