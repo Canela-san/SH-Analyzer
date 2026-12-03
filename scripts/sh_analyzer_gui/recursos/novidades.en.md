@@ -1,3 +1,10 @@
+v1.1.1 fixes what showed up in v1.1.0:
+
+- **Exporting figures** to SVG, PDF, EPS and PGF in the installed application (only PNG and TIFF worked);
+- **the figure properties**, which were cut off in the side panel: everything fits, and nothing scrolls sideways;
+- **"Release notes"** on the About page, which opened a page that does not exist;
+- a trace's new unit on the axis, even while the capture is still loading, and the report of a capture that left the disk.
+
 v1.1 brings SH-Analyzer in English, installers for macOS and for the other Linux distributions, and cleaner views that work the same way.
 
 - **In English:** the whole interface and the guide, chosen in Settings → Appearance → Language (the system's is the default; it applies on reopening). Without a chosen decimal separator, English uses the point.

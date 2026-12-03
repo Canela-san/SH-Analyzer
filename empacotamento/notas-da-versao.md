@@ -21,6 +21,13 @@ Para conferir o que baixou, as somas SHA-256 de cada arquivo estão no `SHA256SU
 
 ## O que há de novo
 
+A v1.1.1 corrige o que apareceu na v1.1.0:
+
+- **A exportação das Figuras** em SVG, PDF, EPS e PGF no aplicativo instalado (só o PNG e o TIFF saíam);
+- **as propriedades das Figuras**, que ficavam cortadas na lateral: tudo cabe, e nada rola de lado;
+- **o "Notas desta versão"** da página Sobre, que abria uma página que não existe;
+- a unidade nova de um traço no eixo, mesmo com a captura ainda carregando, e o relatório de uma captura que saiu do disco.
+
 A v1.1 traz o SH-Analyzer em inglês, os instaladores para o macOS e para as outras distribuições Linux, e as vistas mais limpas e iguais entre si.
 
 - **Em inglês:** a interface inteira e o guia, escolhidos em Configurações → Aparência → Idioma (o do sistema é o padrão; vale ao reabrir). Sem um separador decimal escolhido, o inglês usa o ponto.
