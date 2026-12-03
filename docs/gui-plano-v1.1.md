@@ -22,7 +22,7 @@ já mudaram as fases B, D, F, G e H.
 - **Sem a assinatura paga do Windows,** mas o Windows tem de funcionar por inteiro. O usuário vai instalar o programa
   em computadores Windows para os pesquisadores testarem, e vai dar acesso a uma máquina Windows para testar tudo lá
   (seção F).
-- **O Parquet sai.** Ele é gratuito (código aberto), mas soma ~100 MB ao instalador, e o HDF5 e o CSV já cobrem.
+- **O Parquet saiu da lista de vez.** Somaria ~100 MB ao instalador, e o HDF5 e o CSV já cobrem.
 - **Instalável no Windows, em alguns Linux e, se for fácil e gratuito, no macOS.** O aviso de "app desconhecido" não
   importa, desde que instalar seja fácil (seção F).
 - **O "Valores" em todos os gráficos,** e as funções de uma vista que fazem sentido nas outras, nos dois sentidos
@@ -352,7 +352,7 @@ Primeiro no simulador, com testes; a conferência na placa fica para uma ida ao 
 
 - **o inglês:** entra (seção F);
 - **a assinatura do Windows:** não será paga; o instalador continua sem ela (seção F);
-- **o Parquet:** sai;
+- **o Parquet:** fora da lista, de vez;
 - **a regra de sudo sem senha** (a decisão 3): ainda em aberto;
 - **o teste com os pesquisadores:** nos computadores Windows que o usuário vai preparar (seção F).
 

@@ -223,7 +223,7 @@ A prioridade diz em que versão o requisito entra: **v0.9**, **v0.10**, **v0.11*
 | FG-05 | Prévia em tons de cinza e com simulação de daltonismo | v0.11 |
 | FG-06 | Exportar a figura em PDF, SVG, EPS, PGF, PNG e TIFF, com a fidelidade da seção 10.3 | v0.11 |
 | FG-07 | Exportar os dados em CSV, HDF5, MAT e NPZ: a janela, a região ou a captura inteira, crus ou em unidades, com ou sem transformações, sempre com a proveniência | v0.11 |
-| FG-10 | Exportar os dados em WAV, Parquet e COMTRADE | depois |
+| FG-10 | Exportar os dados em WAV e COMTRADE | depois |
 | FG-08 | O **pacote reproduzível** (`.zip`): a figura, os dados de cada painel, um script em Python que refaz a figura e a proveniência | v0.11 |
 | FG-09 | Copiar a figura para a área de transferência (PNG e SVG) | v0.11 |
 
@@ -870,7 +870,6 @@ do painel. As fontes da figura ficam as que o aplicativo já tinha (STIX, Inter,
 | **MAT** | v5 até 2 GB; acima, v7.3 (HDF5) |
 | **NPZ** | Para Python |
 | **WAV** (`float32`) | Para ferramentas de áudio e de análise de sinais (depois) |
-| **Parquet** | Para análise tabular, se o `pyarrow` estiver instalado (depois) |
 | **COMTRADE** (IEEE C37.111) | `.cfg` + `.dat` binário, o formato dos sistemas de potência (depois) |
 
 **Quanto exportar:**
@@ -1636,7 +1635,7 @@ ordem não é a de prioridade):
 - [ ] **O compartilhamento Samba** na placa, restrito à interface USB (11.7).
 - [ ] **O IP fixo na Ethernet** da placa (11.10).
 - [ ] **A regra de sudo sem senha** para os comandos do firmware (11.2), se a decisão em aberto 3 (seção 19) for por ela.
-- [ ] **Importar MAT e COMTRADE** (PD-10); **exportar WAV, Parquet e COMTRADE** (FG-10); **os assistentes de
+- [ ] **Importar MAT e COMTRADE** (PD-10); **exportar WAV e COMTRADE** (FG-10); **os assistentes de
   calibração** (ES-08).
 - [ ] **O pacote de origem das capturas no projeto** (achado na F7.10, 20/11/2026): uma captura aberta de um
   `.zpaq.tar` fica no cache dos pacotes, e o projeto salvo aponta para ela; limpo o cache, ela fica ausente até o
@@ -1834,12 +1833,12 @@ nome, com a prioridade:
   (F7.7) é só entre os canais da mesma captura.
 
   **Feito (26/11):** a "Diferença" do espectro (os outros traços menos o primeiro, em dB, bin a bin).
-- [ ] **A fonte derivada** (TR-08), **a figura do Bode** (ES-07 como painel) e **exportar WAV, Parquet e COMTRADE**
+- [ ] **A fonte derivada** (TR-08), **a figura do Bode** (ES-07 como painel) e **exportar WAV e COMTRADE**
   (FG-10), da lista acima.
 
   **Em parte (26/11):** a fonte derivada ("Captura" na exportação dos dados) e o WAV e o COMTRADE estão feitos.
   Faltam o Bode como painel (o desenho da figura e o pacote ainda não conhecem a vista da sonda nem as barras de
-  erro) e o Parquet (pediria o `pyarrow`, ~100 MB no instalador).
+  erro). O Parquet saiu da lista (02/12): pediria o `pyarrow`, ~100 MB a mais no instalador.
 - [x] **O notebook.** O pacote reproduzível também como `.ipynb`, com a cadeia da vista pela `supraharmonicos.api`,
   para quem continua a análise no Jupyter.
 
