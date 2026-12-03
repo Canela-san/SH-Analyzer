@@ -12,13 +12,12 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QColor, QIcon, QKeySequence, QPainter, QPixmap
+from PySide6.QtGui import QColor, QFont, QIcon, QKeySequence, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
     QComboBox,
     QDialog,
-    QFormLayout,
     QFrame,
     QHBoxLayout,
     QHeaderView,
@@ -42,7 +41,7 @@ from .. import tela_de_carregamento as carregamento
 from ..ajuda import botao_de_ajuda
 from ..componentes.barra_da_vista import avisos as avisos_da_barra
 from ..componentes.barra_da_vista import mudar_nomes_nas_ferramentas, nomes_nas_ferramentas
-from ..componentes.basicos import Botao, Segmentado
+from ..componentes.basicos import Botao, Interruptor, RolagemVertical, Segmentado
 from ..componentes.numeros import formatar_bytes, formatar_duracao, formatar_si
 from ..componentes.toast import Toast
 from ..dados import unidades
@@ -79,6 +78,141 @@ def _dica(texto: str) -> QLabel:
     return rotulo
 
 
+def _fonte(widget: QWidget, tamanho: str, peso: QFont.Weight | None = None) -> None:
+    """O tamanho (``TAMANHOS``) e o peso de um texto; a família continua a da interface."""
+    fonte = widget.font()
+    fonte.setPixelSize(TAMANHOS[tamanho])
+    if peso is not None:
+        fonte.setWeight(peso)
+    widget.setFont(fonte)
+
+
+class _Linha(QWidget):
+    """Uma linha das Configurações. Com uma caixa de marcar, o clique em qualquer lugar da linha a marca (o nome é o
+    texto dela)."""
+
+    def __init__(self, caixa: QCheckBox | None = None):
+        super().__init__()
+        self.setObjectName("linha_de_configuracao")
+        self._caixa = caixa
+        if caixa is not None:
+            self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def mousePressEvent(self, evento) -> None:
+        if self._caixa is not None:
+            evento.accept()
+            return
+        super().mousePressEvent(evento)
+
+    def mouseReleaseEvent(self, evento) -> None:
+        if (self._caixa is not None and self._caixa.isEnabled() and evento.button() == Qt.MouseButton.LeftButton
+                and self.rect().contains(evento.position().toPoint())):
+            self._caixa.toggle()
+        super().mouseReleaseEvent(evento)
+
+
+class _Formulario:
+    """As linhas de uma página, em cartões (os grupos, com o nome em cima): o nome e a explicação de cada opção à
+    esquerda, o controle à direita (ou embaixo, nos campos largos, como os das pastas), uma divisória entre as linhas.
+    As explicações quebram a linha na largura que sobra e a página rola: nada fica espremido (antes, um formulário só,
+    mais alto que a janela, apertava as linhas e cortava os textos; o relato de 03/12/2026, a linha do Contraste)."""
+
+    def __init__(self, coluna: QVBoxLayout):
+        self._coluna = coluna
+        self._linhas: QVBoxLayout | None = None
+
+    def adicionar(self, widget: QWidget) -> None:
+        """Um widget entre os grupos (um aviso, por exemplo)."""
+        self._coluna.addWidget(widget)
+        self._coluna.addSpacing(16)
+
+    def grupo(self, titulo: str = "") -> QFrame:
+        if self._linhas is not None:
+            self._coluna.addSpacing(22)
+        if titulo:
+            rotulo = QLabel(titulo)
+            rotulo.setObjectName("titulo_do_grupo")
+            _fonte(rotulo, "secundario", QFont.Weight.DemiBold)
+            self._coluna.addWidget(rotulo)
+            self._coluna.addSpacing(6)
+        cartao = QFrame()
+        cartao.setObjectName("grupo_de_configuracoes")
+        self._linhas = QVBoxLayout(cartao)
+        self._linhas.setContentsMargins(0, 0, 0, 0)
+        self._linhas.setSpacing(0)
+        self._coluna.addWidget(cartao)
+        return cartao
+
+    def linha(self, titulo: str, controle: QWidget | None = None, dica: str = "", *,
+              embaixo: bool = False) -> QWidget:
+        """Uma opção no grupo de agora: ``titulo`` e ``dica`` à esquerda; ``controle`` à direita (``embaixo``: na
+        largura toda, embaixo do texto)."""
+        if self._linhas is None:
+            self.grupo()
+        if self._linhas.count():
+            divisoria = QFrame()
+            divisoria.setObjectName("divisoria_de_configuracoes")
+            divisoria.setFixedHeight(1)
+            self._linhas.addWidget(divisoria)
+        linha = _Linha(controle if isinstance(controle, QCheckBox) else None)
+        texto = QVBoxLayout()
+        texto.setContentsMargins(0, 0, 0, 0)
+        texto.setSpacing(3)
+        nome = QLabel(titulo)
+        nome.setObjectName("titulo_da_linha")
+        nome.setWordWrap(True)
+        _fonte(nome, "corpo", QFont.Weight.Medium)
+        texto.addWidget(nome)
+        if dica:
+            explicacao = _dica(dica)
+            _fonte(explicacao, "secundario")
+            texto.addWidget(explicacao)
+        if controle is not None:
+            if controle.focusPolicy() != Qt.FocusPolicy.NoFocus:
+                nome.setBuddy(controle)
+            if isinstance(controle, QCheckBox) and not controle.text():
+                controle.setAccessibleName(titulo)
+            if dica and not controle.accessibleDescription():
+                controle.setAccessibleDescription(dica)
+        if embaixo:
+            caixa = QVBoxLayout(linha)
+            caixa.setSpacing(10)
+            caixa.addLayout(texto)
+            if controle is not None:
+                caixa.addWidget(controle)
+        else:
+            caixa = QHBoxLayout(linha)
+            caixa.setSpacing(24)
+            caixa.addLayout(texto, 1)
+            if controle is not None:
+                caixa.addWidget(controle, 0, Qt.AlignmentFlag.AlignVCenter)
+        caixa.setContentsMargins(16, 12, 16, 12)
+        self._linhas.addWidget(linha)
+        return linha
+
+    def nota(self, texto: str) -> QLabel:
+        """Uma observação da página, embaixo dos grupos."""
+        self._coluna.addSpacing(12)
+        rotulo = _dica(texto)
+        _fonte(rotulo, "secundario")
+        self._coluna.addWidget(rotulo)
+        return rotulo
+
+    def fim(self) -> None:
+        self._coluna.addStretch(1)
+
+
+def _lado_a_lado(*widgets: QWidget, espaco: int = 8) -> QWidget:
+    """Os ``widgets`` numa linha, como um controle só."""
+    caixa = QWidget()
+    linha = QHBoxLayout(caixa)
+    linha.setContentsMargins(0, 0, 0, 0)
+    linha.setSpacing(espaco)
+    for w in widgets:
+        linha.addWidget(w)
+    return caixa
+
+
 class DialogoDeConfiguracoes(QDialog):
     """``janela``: a ``JanelaPrincipal`` (os serviços do cache e as perguntas ao usuário)."""
 
@@ -89,7 +223,8 @@ class DialogoDeConfiguracoes(QDialog):
         self.janela = janela
         self.setObjectName("dialogo_configuracoes")
         self.setWindowTitle(self.tr("Configurações"))
-        self.resize(760, 520)
+        self.resize(880, 660)
+        self.setMinimumSize(720, 420)
 
         self.secoes = QListWidget()
         self.secoes.setObjectName("secoes_configuracoes")
@@ -143,39 +278,36 @@ class DialogoDeConfiguracoes(QDialog):
 
     # ------------------------------------------------------------------ as páginas
 
-    def _pagina(self, titulo: str) -> tuple[QWidget, QFormLayout]:
+    def _cabecalho(self, titulo: str) -> QLabel:
+        cabecalho = QLabel(titulo)
+        cabecalho.setObjectName("titulo_da_pagina")
+        _fonte(cabecalho, "secao", QFont.Weight.DemiBold)
+        return cabecalho
+
+    def _pagina(self, titulo: str) -> tuple[QWidget, _Formulario]:
+        """Uma página de opções (:class:`_Formulario`), que rola quando não cabe."""
+        conteudo = QWidget()
+        conteudo.setObjectName("conteudo_das_configuracoes")
+        coluna = QVBoxLayout(conteudo)
+        coluna.setContentsMargins(0, 0, 12, 8)              # o lugar da barra de rolagem
+        coluna.setSpacing(0)
+        coluna.addWidget(self._cabecalho(titulo))
+        coluna.addSpacing(16)
+        pagina = RolagemVertical()
+        pagina.setObjectName("pagina_de_configuracoes")
+        pagina.setWidget(conteudo)
+        conteudo.setAutoFillBackground(False)
+        return pagina, _Formulario(coluna)
+
+    def _pagina_simples(self, titulo: str) -> tuple[QWidget, QVBoxLayout]:
+        """Uma página sem rolagem: as tabelas (as Unidades e os Atalhos) esticam na altura."""
         pagina = QWidget()
         coluna = QVBoxLayout(pagina)
         coluna.setContentsMargins(0, 0, 0, 0)
-        coluna.setSpacing(12)
-        cabecalho = QLabel(titulo)
-        fonte = cabecalho.font()
-        fonte.setPixelSize(TAMANHOS["titulo_painel"])
-        fonte.setWeight(fonte.Weight.DemiBold)
-        cabecalho.setFont(fonte)
-        coluna.addWidget(cabecalho)
-        formulario = QFormLayout()
-        formulario.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
-        formulario.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
-        formulario.setHorizontalSpacing(16)
-        formulario.setVerticalSpacing(10)
-        coluna.addLayout(formulario)
-        coluna.addStretch(1)
-        return pagina, formulario
-
-    @staticmethod
-    def _com_dica(campo: QWidget, dica: str) -> QWidget:
-        caixa = QWidget()
-        coluna = QVBoxLayout(caixa)
-        coluna.setContentsMargins(0, 0, 0, 0)
-        coluna.setSpacing(4)
-        linha = QHBoxLayout()
-        linha.setContentsMargins(0, 0, 0, 0)
-        linha.addWidget(campo)
-        linha.addStretch(1)
-        coluna.addLayout(linha)
-        coluna.addWidget(_dica(dica))
-        return caixa
+        coluna.setSpacing(8)
+        coluna.addWidget(self._cabecalho(titulo))
+        coluna.addSpacing(8)
+        return pagina, coluna
 
     def _tela_de_carregamento_escolhida(self, _indice: int) -> None:
         estilo = self.tela_de_carregamento.currentData()
@@ -192,51 +324,45 @@ class DialogoDeConfiguracoes(QDialog):
 
     def _pagina_aparencia(self) -> QWidget:
         pagina, formulario = self._pagina(self.tr("Aparência"))
+        # A escala e o idioma valem ao reabrir: o aviso aparece quando os escolhidos não são os de agora.
+        self.aviso_de_reabrir = QFrame()
+        self.aviso_de_reabrir.setObjectName("aviso_de_reabrir")
+        texto = QLabel(self.tr("A escala ou o idioma escolhidos valem ao reabrir o aplicativo."))
+        texto.setWordWrap(True)
+        self.reabrir = Botao(self.tr("Reabrir agora"), "primario")
+        self.reabrir.setObjectName("reabrir_o_aplicativo")
+        self.reabrir.clicked.connect(lambda: self.janela.reabrir())
+        linha = QHBoxLayout(self.aviso_de_reabrir)
+        linha.setContentsMargins(14, 10, 10, 10)
+        linha.setSpacing(12)
+        linha.addWidget(texto, 1)
+        linha.addWidget(self.reabrir)
+        formulario.adicionar(self.aviso_de_reabrir)
+
+        formulario.grupo(self.tr("Cores"))
         self.tema = Segmentado([self.tr("Do sistema"), self.tr("Escuro"), self.tr("Claro")],
                                MODOS.index(aparencia().modo))
         self.tema.escolhaMudou.connect(lambda i: preferencias.mudar_tema(MODOS[i]))
-        formulario.addRow(self.tr("Tema"), self._com_dica(
-            self.tema, self.tr("O do sistema segue o claro ou o escuro do sistema operacional.")))
-        self.tela_de_carregamento = QComboBox()
-        self.tela_de_carregamento.setObjectName("tela_de_carregamento")
-        for estilo in carregamento.ESTILOS:
-            self.tela_de_carregamento.addItem(self.tr(carregamento.NOMES[estilo]), estilo)
-        self.tela_de_carregamento.setCurrentIndex(
-            carregamento.ESTILOS.index(preferencias.tela_de_carregamento_salva()))
-        self.tela_de_carregamento.activated.connect(self._tela_de_carregamento_escolhida)
-        self.ver_a_tela = Botao(self.tr("Ver"), "fantasma", "olho")
-        self.ver_a_tela.setObjectName("ver_a_tela_de_carregamento")
-        self.ver_a_tela.setToolTip(self.tr("Mostra a tela de carregamento escolhida por alguns segundos (um clique "
-                                           "a fecha)"))
-        self.ver_a_tela.clicked.connect(self._ver_a_tela_de_carregamento)
-        self.ver_a_tela.setEnabled(preferencias.tela_de_carregamento_salva() != "nenhuma")
-        escolha = QWidget()
-        linha_da_tela = QHBoxLayout(escolha)
-        linha_da_tela.setContentsMargins(0, 0, 0, 0)
-        linha_da_tela.setSpacing(8)
-        linha_da_tela.addWidget(self.tela_de_carregamento)
-        linha_da_tela.addWidget(self.ver_a_tela)
-        formulario.addRow(self.tr("Tela de carregamento"), self._com_dica(
-            escolha, self.tr("A animação enquanto o aplicativo carrega, na partida: a janela aparece já pronta. "
-                             "Segue o tema e o movimento. Nenhuma: a janela na hora, terminando de carregar já na "
-                             "tela. Vale na próxima partida.")))
+        formulario.linha(self.tr("Tema"), self.tema,
+                         self.tr("O do sistema segue o claro ou o escuro do sistema operacional."))
         self.acento = QComboBox()
         self.acento.setObjectName("cor_de_acento")
         for nome in ACENTOS:
             self.acento.addItem(self.tr(NOMES_DOS_ACENTOS[nome]), nome)
         self.acento.setCurrentIndex(list(ACENTOS).index(aparencia().acento))
         self.acento.activated.connect(lambda _i: preferencias.mudar_acento(self.acento.currentData()))
-        formulario.addRow(self.tr("Cor de acento"), self._com_dica(
-            self.acento, self.tr("A cor da seleção, do foco e da ação principal, nos dois temas (os traços dos "
-                                 "gráficos ficam com as cores deles).")))
+        formulario.linha(self.tr("Cor de acento"), self.acento,
+                         self.tr("A cor da seleção, do foco e da ação principal, nos dois temas (os traços dos "
+                                 "gráficos ficam com as cores deles)."))
         self.contraste = Segmentado([self.tr("Do sistema"), self.tr("Normal"), self.tr("Alto")],
                                     CONTRASTES.index(aparencia().contraste))
         self.contraste.setObjectName("contraste")
         self.contraste.escolhaMudou.connect(lambda i: preferencias.mudar_contraste(CONTRASTES[i]))
-        formulario.addRow(self.tr("Contraste"), self._com_dica(
-            self.contraste, self.tr("Alto: o fundo preto (ou branco, no tema claro), o texto branco (ou preto) e as "
-                                    "bordas e a grade bem marcadas. O do sistema segue a opção de acessibilidade do "
-                                    "sistema operacional.")))
+        formulario.linha(self.tr("Contraste"), self.contraste,
+                         self.tr("Alto: o fundo preto (ou branco, no tema claro), o texto e as bordas bem marcados. "
+                                 "O do sistema segue a acessibilidade do sistema operacional."))
+
+        formulario.grupo(self.tr("Texto"))
         self.fontes: dict[str, QComboBox] = {}
         for papel, rotulo, dica in (
                 ("interface", self.tr("Fonte da interface"), self.tr("Os textos, os menus e os painéis.")),
@@ -250,58 +376,72 @@ class DialogoDeConfiguracoes(QDialog):
             caixa.setEnabled(bool(familias))
             caixa.textActivated.connect(lambda familia, p=papel: preferencias.mudar_fonte(p, familia))
             self.fontes[papel] = caixa
-            formulario.addRow(rotulo, self._com_dica(caixa, dica))
-        largura = max(c.sizeHint().width() for c in self.fontes.values())    # as duas da mesma largura
-        for caixa in self.fontes.values():
-            caixa.setMinimumWidth(largura)
-        self.movimento = Segmentado([self.tr("Do sistema"), self.tr("Reduzido"), self.tr("Normal")],
-                                    MOVIMENTOS.index(aparencia().movimento))
-        self.movimento.escolhaMudou.connect(lambda i: preferencias.mudar_movimento(MOVIMENTOS[i]))
-        formulario.addRow(self.tr("Movimento"), self._com_dica(
-            self.movimento, self.tr("Reduzido: nada desliza nem esmaece (as mensagens aparecem e somem de uma vez). "
-                                    "O do sistema segue a opção de acessibilidade do sistema operacional.")))
-        self.densidade = Segmentado([self.tr("Confortável"), self.tr("Compacta")],
-                                    DENSIDADES.index(aparencia().densidade))
-        self.densidade.escolhaMudou.connect(lambda i: preferencias.mudar_densidade(DENSIDADES[i]))
-        formulario.addRow(self.tr("Densidade"), self._com_dica(
-            self.densidade, self.tr("Compacta: os controles com menos espaço em cima e embaixo, para caber mais na "
-                                    "tela (num notebook, por exemplo). Vale na hora.")))
-        self.nomes_nas_ferramentas = QCheckBox(self.tr("Nomes ao lado dos ícones"))
-        self.nomes_nas_ferramentas.setObjectName("nomes_nas_ferramentas")
-        self.nomes_nas_ferramentas.setChecked(nomes_nas_ferramentas())
-        self.nomes_nas_ferramentas.toggled.connect(mudar_nomes_nas_ferramentas)
-        avisos_da_barra().nomesMudaram.connect(self._mostrar_os_nomes)
-        formulario.addRow(self.tr("Ferramentas das vistas"), self._com_dica(
-            self.nomes_nas_ferramentas, self.tr("O padrão é só o ícone (o nome aparece na dica). Também no clique "
-                                                "direito na barra de uma vista. Vale na hora.")))
-        self.escala = QComboBox()
-        self.escala.setObjectName("escala_da_interface")
-        for e in preferencias.ESCALAS:
-            self.escala.addItem(f"{e} %", e)
-        self.escala.setCurrentIndex(preferencias.ESCALAS.index(preferencias.escala_salva()))
-        self.escala.activated.connect(lambda _i: self._mudar_escala(self.escala.currentData()))
-        self.reabrir = Botao(self.tr("Reabrir agora"), "secundario")
-        self.reabrir.setObjectName("reabrir_o_aplicativo")
-        self.reabrir.clicked.connect(lambda: self.janela.reabrir())
-        linha = QHBoxLayout()
-        linha.setContentsMargins(0, 0, 0, 0)
-        linha.addWidget(self.escala)
-        linha.addWidget(self.reabrir)
-        linha.addStretch(1)
-        caixa = QWidget()
-        caixa.setLayout(linha)
-        formulario.addRow(self.tr("Escala"), self._com_dica(
-            caixa, self.tr("O tamanho de tudo na interface: maior no projetor ou num monitor 4K. Vale ao reabrir o "
-                           "aplicativo (Ctrl+= e Ctrl+− também mudam).")))
+            formulario.linha(rotulo, caixa, dica)
         self.idioma = QComboBox()
         self.idioma.setObjectName("idioma_da_interface")
         for chave, nome in idioma.IDIOMAS.items():
             self.idioma.addItem(self.tr("O do sistema") if chave == "sistema" else nome, chave)
         self.idioma.setCurrentIndex(max(0, self.idioma.findData(idioma.escolha_gravada())))
         self.idioma.activated.connect(lambda _i: self._mudar_idioma(self.idioma.currentData()))
-        formulario.addRow(self.tr("Idioma"), self._com_dica(
-            self.idioma, self.tr("A língua dos textos, dos menus e dos painéis. Vale ao reabrir o aplicativo; o do "
-                                 "sistema usa o português num sistema em português e o inglês nos outros.")))
+        formulario.linha(self.tr("Idioma"), self.idioma,
+                         self.tr("A língua dos textos, dos menus e dos painéis; o do sistema usa o português num "
+                                 "sistema em português e o inglês nos outros. Vale ao reabrir o aplicativo."))
+
+        formulario.grupo(self.tr("Tamanho e espaço"))
+        self.escala = QComboBox()
+        self.escala.setObjectName("escala_da_interface")
+        for e in preferencias.ESCALAS:
+            self.escala.addItem(f"{e} %", e)
+        self.escala.setCurrentIndex(preferencias.ESCALAS.index(preferencias.escala_salva()))
+        self.escala.activated.connect(lambda _i: self._mudar_escala(self.escala.currentData()))
+        formulario.linha(self.tr("Escala"), self.escala,
+                         self.tr("O tamanho de tudo na interface: maior num projetor ou num monitor 4K. Vale ao "
+                                 "reabrir o aplicativo (Ctrl+= e Ctrl+− também mudam)."))
+        self.densidade = Segmentado([self.tr("Confortável"), self.tr("Compacta")],
+                                    DENSIDADES.index(aparencia().densidade))
+        self.densidade.escolhaMudou.connect(lambda i: preferencias.mudar_densidade(DENSIDADES[i]))
+        formulario.linha(self.tr("Densidade"), self.densidade,
+                         self.tr("Compacta: menos espaço em cima e embaixo dos controles, para caber mais numa tela "
+                                 "pequena (a de um notebook, por exemplo)."))
+        self.nomes_nas_ferramentas = Interruptor()
+        self.nomes_nas_ferramentas.setObjectName("nomes_nas_ferramentas")
+        self.nomes_nas_ferramentas.setChecked(nomes_nas_ferramentas())
+        self.nomes_nas_ferramentas.toggled.connect(mudar_nomes_nas_ferramentas)
+        avisos_da_barra().nomesMudaram.connect(self._mostrar_os_nomes)
+        formulario.linha(self.tr("Nomes nas ferramentas das vistas"), self.nomes_nas_ferramentas,
+                         self.tr("O nome ao lado de cada ícone. Sem eles, o nome aparece na dica; também pelo clique "
+                                 "direito na barra de uma vista."))
+
+        formulario.grupo(self.tr("Animação"))
+        self.movimento = Segmentado([self.tr("Do sistema"), self.tr("Reduzido"), self.tr("Normal")],
+                                    MOVIMENTOS.index(aparencia().movimento))
+        self.movimento.escolhaMudou.connect(lambda i: preferencias.mudar_movimento(MOVIMENTOS[i]))
+        formulario.linha(self.tr("Movimento"), self.movimento,
+                         self.tr("Reduzido: nada desliza nem esmaece (as mensagens aparecem e somem de uma vez). O do "
+                                 "sistema segue a acessibilidade do sistema operacional."))
+        self.tela_de_carregamento = QComboBox()
+        self.tela_de_carregamento.setObjectName("tela_de_carregamento")
+        for estilo in carregamento.ESTILOS:
+            self.tela_de_carregamento.addItem(self.tr(carregamento.NOMES[estilo]), estilo)
+        self.tela_de_carregamento.setCurrentIndex(
+            carregamento.ESTILOS.index(preferencias.tela_de_carregamento_salva()))
+        self.tela_de_carregamento.activated.connect(self._tela_de_carregamento_escolhida)
+        self.ver_a_tela = Botao(self.tr("Ver"), "fantasma", "olho")
+        self.ver_a_tela.setObjectName("ver_a_tela_de_carregamento")
+        self.ver_a_tela.setToolTip(self.tr("Mostra a tela de carregamento escolhida por alguns segundos (um clique "
+                                           "a fecha)"))
+        self.ver_a_tela.clicked.connect(self._ver_a_tela_de_carregamento)
+        self.ver_a_tela.setEnabled(preferencias.tela_de_carregamento_salva() != "nenhuma")
+        formulario.linha(self.tr("Tela de carregamento"), _lado_a_lado(self.ver_a_tela, self.tela_de_carregamento),
+                         self.tr("A animação enquanto o aplicativo carrega, na partida; segue o tema e o movimento. "
+                                 "Aleatória: uma diferente a cada partida. Nenhuma: a janela aparece na hora e "
+                                 "termina de carregar já na tela."))
+        formulario.fim()
+        # As caixas de escolha da página da mesma largura: os controles alinham na direita.
+        caixas = [self.acento, *self.fontes.values(), self.idioma, self.escala, self.tela_de_carregamento]
+        largura = max(c.sizeHint().width() for c in caixas)
+        for caixa in caixas:
+            caixa.setMinimumWidth(largura)
         self._mostrar_a_escala()
         return pagina
 
@@ -320,25 +460,17 @@ class DialogoDeConfiguracoes(QDialog):
         self._mostrar_a_escala()
 
     def _mostrar_a_escala(self) -> None:
-        """O "Reabrir agora" aparece quando a escala ou o idioma gravados não são os que a interface usa."""
-        self.reabrir.setVisible(preferencias.escala_salva() != preferencias.escala_em_uso()
-                                or idioma.muda_ao_reabrir())
+        """O aviso com o "Reabrir agora" aparece quando a escala ou o idioma gravados não são os que a interface usa."""
+        mudou = preferencias.escala_salva() != preferencias.escala_em_uso() or idioma.muda_ao_reabrir()
+        self.aviso_de_reabrir.setVisible(mudou)
+        self.reabrir.setVisible(mudou)
 
     # ------------------------------------------------------------------ os atalhos
 
     def _pagina_atalhos(self) -> QWidget:
         """Os atalhos de cada ação da janela: o campo grava a tecla apertada; um atalho de outra ação avisa e
         oferece trocar; "Padrão" volta o de fábrica (componentes/atalhos.py)."""
-        pagina = QWidget()
-        coluna = QVBoxLayout(pagina)
-        coluna.setContentsMargins(0, 0, 0, 0)
-        coluna.setSpacing(8)
-        cabecalho = QLabel(self.tr("Atalhos"))
-        fonte = cabecalho.font()
-        fonte.setPixelSize(TAMANHOS["titulo_painel"])
-        fonte.setWeight(fonte.Weight.DemiBold)
-        cabecalho.setFont(fonte)
-        coluna.addWidget(cabecalho)
+        pagina, coluna = self._pagina_simples(self.tr("Atalhos"))
         self.busca_de_atalhos = QLineEdit()
         self.busca_de_atalhos.setObjectName("busca_de_atalhos")
         self.busca_de_atalhos.setPlaceholderText(self.tr("Buscar um comando…"))
@@ -454,23 +586,24 @@ class DialogoDeConfiguracoes(QDialog):
 
     def _pagina_numeros(self) -> QWidget:
         pagina, formulario = self._pagina(self.tr("Números"))
+        formulario.grupo(self.tr("Escrita"))
         separadores = (",", ".")
         self.separador = Segmentado([self.tr("Vírgula"), self.tr("Ponto")],
                                     separadores.index(preferencias.separador_salvo()))
         self.separador.escolhaMudou.connect(lambda i: self._mudar_separador(separadores[i]))
-        formulario.addRow(self.tr("Separador decimal"), self._com_dica(
-            self.separador, self.tr("Como os números aparecem na tela e são copiados para uma planilha (a vírgula, "
-                                    "para uma em português; o ponto, para uma em inglês). Os campos aceitam os "
-                                    "dois.")))
+        formulario.linha(self.tr("Separador decimal"), self.separador,
+                         self.tr("Como os números aparecem na tela e são copiados para uma planilha (a vírgula, para "
+                                 "uma em português; o ponto, para uma em inglês). Os campos aceitam os dois."))
         self.exemplo = QLabel()
         self.exemplo.setObjectName("exemplo_numeros")
-        formulario.addRow(self.tr("Exemplo"), self.exemplo)
+        formulario.linha(self.tr("Exemplo"), self.exemplo)
+        formulario.grupo(self.tr("Gráficos"))
         self.prefixos = Segmentado([self.tr("Automáticos"), self.tr("Desligados")], 0 if prefixos_nos_eixos() else 1)
         self.prefixos.escolhaMudou.connect(lambda i: preferencias.mudar_prefixos_nos_eixos(i == 0))
-        formulario.addRow(self.tr("Prefixos nos eixos"), self._com_dica(
-            self.prefixos, self.tr("Os eixos dos gráficos escolhem o prefixo do SI pela faixa visível (a tensão em "
-                                   "mV, a frequência em kHz); desligados, os números ficam na unidade (0,0012 V). O "
-                                   "tempo vai até o segundo.")))
+        formulario.linha(self.tr("Prefixos nos eixos"), self.prefixos,
+                         self.tr("Os eixos escolhem o prefixo do SI pela faixa visível (a tensão em mV, a frequência "
+                                 "em kHz); desligados, os números ficam na unidade (0,0012 V). O tempo vai até o "
+                                 "segundo."))
         self.opengl = Segmentado([self.tr("Desligado"), self.tr("Ligado")], 1 if preferencias.opengl_salvo() else 0)
         self.opengl.setObjectName("opengl_dos_graficos")
         self.opengl.escolhaMudou.connect(lambda i: preferencias.mudar_opengl(i == 1))
@@ -481,14 +614,13 @@ class DialogoDeConfiguracoes(QDialog):
             self.opengl.setEnabled(preferencias.opengl_salvo())          # ligado e sem OpenGL: dá para desligar
             dica = self.tr("Este computador não abriu um contexto OpenGL (sem placa de vídeo, ou numa sessão "
                            "remota): os gráficos desenham sem ele.")
-        formulario.addRow(self.tr("OpenGL nos gráficos"), self._com_dica(self.opengl, dica))
+        formulario.linha(self.tr("OpenGL nos gráficos"), self.opengl, dica)
+        formulario.fim()
         self._escrever_exemplo()
         return pagina
 
     def _pagina_unidades(self) -> QWidget:
-        pagina, _formulario = self._pagina(self.tr("Unidades"))
-        coluna = pagina.layout()
-        coluna.takeAt(coluna.count() - 1)                     # sem o espaço do fim: as tabelas esticam
+        pagina, coluna = self._pagina_simples(self.tr("Unidades"))
         coluna.addWidget(_dica(self.tr(
             "Um traço aceita qualquer unidade digitada no inspetor. As suas, daqui, entram na lista com a grandeza "
             "e dizem se levam o prefixo do SI na escrita (1,5 mV) ou não (23,5 °C).")))
@@ -614,14 +746,16 @@ class DialogoDeConfiguracoes(QDialog):
                              "arquivos da pasta antiga ficam lá: limpe o cache antes de trocar, se quiser apagá-los."),
         }
         rotulos = {"dados": self.tr("Dados"), "sondas": self.tr("Sondas"), "cache": self.tr("Cache")}
-        self.reabrir_o_ultimo = QCheckBox(self.tr("Reabrir o último projeto ao abrir o SH-Analyzer"))
+        formulario.grupo(self.tr("Na partida"))
+        self.reabrir_o_ultimo = Interruptor()
         self.reabrir_o_ultimo.setObjectName("reabrir_o_ultimo_projeto")
         self.reabrir_o_ultimo.setChecked(preferencias.reabrir_o_ultimo_projeto())
         self.reabrir_o_ultimo.toggled.connect(preferencias.mudar_reabrir_o_ultimo_projeto)
-        formulario.addRow(self.tr("Na partida"), self._com_dica(
-            self.reabrir_o_ultimo,
+        formulario.linha(
+            self.tr("Reabrir o último projeto"), self.reabrir_o_ultimo,
             self.tr("O recente mais novo, se ele ainda existir. Abrir por um arquivo (o duplo clique num .shproj) e "
-                    "a recuperação depois de uma queda vêm antes.")))
+                    "a recuperação depois de uma queda vêm antes."))
+        formulario.grupo(self.tr("Pastas"))
         self.campos_de_pasta: dict[str, QLineEdit] = {}
         self.botoes_de_padrao: dict[str, Botao] = {}
         for nome in preferencias.PASTAS:
@@ -635,19 +769,11 @@ class DialogoDeConfiguracoes(QDialog):
             padrao.setObjectName(f"padrao_pasta_{nome}")
             padrao.clicked.connect(lambda _=False, n=nome: self._mudar_pasta(n, None))
             self.campos_de_pasta[nome], self.botoes_de_padrao[nome] = campo, padrao
-            caixa = QWidget()
-            coluna = QVBoxLayout(caixa)
-            coluna.setContentsMargins(0, 0, 0, 0)
-            coluna.setSpacing(4)
-            linha = QHBoxLayout()
-            linha.setContentsMargins(0, 0, 0, 0)
-            linha.addWidget(campo, 1)
-            linha.addWidget(escolher)
-            linha.addWidget(padrao)
-            coluna.addLayout(linha)
-            coluna.addWidget(_dica(dicas[nome]))
-            formulario.addRow(rotulos[nome], caixa)
+            controles = _lado_a_lado(campo, escolher, padrao)
+            controles.layout().setStretch(0, 1)
+            formulario.linha(rotulos[nome], controles, dicas[nome], embaixo=True)
             self._mostrar_pasta(nome)
+        formulario.fim()
         return pagina
 
     def _pagina_cache(self) -> QWidget:
@@ -660,6 +786,7 @@ class DialogoDeConfiguracoes(QDialog):
         self.usos: dict[str, QLabel] = {}
         self.limites: dict[str, QSpinBox] = {}
         self.botoes_de_limpar: dict[str, Botao] = {}
+        formulario.grupo()
         for nome in preferencias.CACHES:
             limite = QSpinBox()
             limite.setObjectName(f"limite_{nome}")
@@ -668,6 +795,7 @@ class DialogoDeConfiguracoes(QDialog):
             limite.setKeyboardTracking(False)        # o limite vale ao confirmar, não a cada algarismo digitado
             limite.setValue(max(1, round(preferencias.limite(nome) / GIB)))
             limite.valueChanged.connect(lambda gib, n=nome: self._mudar_limite(n, gib))
+            limite.setToolTip(self.tr("O limite: passar dele apaga os menos usados"))
             uso = QLabel()
             uso.setObjectName(f"uso_{nome}")
             limpar = Botao(self.tr("Limpar"), "secundario")
@@ -675,27 +803,10 @@ class DialogoDeConfiguracoes(QDialog):
             limpar.setToolTip(self.tr("Apaga o que está guardado, menos o que está aberto agora"))
             limpar.clicked.connect(lambda _=False, n=nome: self._limpar(n))
             self.usos[nome], self.limites[nome], self.botoes_de_limpar[nome] = uso, limite, limpar
-            caixa = QWidget()
-            coluna = QVBoxLayout(caixa)
-            coluna.setContentsMargins(0, 0, 0, 0)
-            coluna.setSpacing(4)
-            linha = QHBoxLayout()
-            linha.setContentsMargins(0, 0, 0, 0)
-            linha.addWidget(QLabel(self.tr("Limite")))
-            linha.addWidget(limite)
-            linha.addSpacing(12)
-            linha.addWidget(uso)
-            linha.addStretch(1)
-            linha.addWidget(limpar)
-            coluna.addLayout(linha)
-            coluna.addWidget(_dica(dicas[nome]))
-            formulario.addRow(rotulos[nome], caixa)
-        divisoria = QFrame()
-        divisoria.setObjectName("divisoria")
-        divisoria.setFixedHeight(1)
-        formulario.addRow(divisoria)
-        formulario.addRow(_dica(self.tr("Passar do limite apaga os menos usados; o que está aberto fica sempre. "
-                                        "A pasta do cache fica em Pastas.")))
+            formulario.linha(rotulos[nome], _lado_a_lado(uso, QLabel(self.tr("Limite")), limite, limpar), dicas[nome])
+        formulario.nota(self.tr("Passar do limite apaga os menos usados; o que está aberto fica sempre. A pasta do "
+                                "cache fica em Pastas."))
+        formulario.fim()
         return pagina
 
     # ------------------------------------------------------------------ as mudanças
@@ -750,20 +861,26 @@ class DialogoDeConfiguracoes(QDialog):
 
     def _pagina_atualizacoes(self) -> QWidget:
         """O aviso de versão nova (``servicos/versao_nova.py``): ligar ou desligar, e procurar agora."""
+        from .sobre import versao
+
         pagina, formulario = self._pagina(self.tr("Atualizações"))
-        self.procurar_versoes = QCheckBox(self.tr("Procurar uma versão nova ao abrir (no máximo uma vez por dia)"))
+        formulario.grupo()
+        self.procurar_versoes = Interruptor()
         self.procurar_versoes.setObjectName("procurar_versoes_novas")
         self.procurar_versoes.setChecked(preferencias.procurar_versoes_novas())
         self.procurar_versoes.toggled.connect(preferencias.mudar_procurar_versoes_novas)
-        formulario.addRow(self.tr("Versões novas"), self._com_dica(
-            self.procurar_versoes,
-            self.tr("A consulta pergunta ao GitHub qual é a última versão publicada do SH-Analyzer e não envia nada "
-                    "seu. Com uma versão nova, um aviso no canto oferece instalá-la: no Windows, com um clique; no "
-                    "Linux instalado pelo apt, ela chega pelo Atualizador de Programas do sistema.")))
+        formulario.linha(
+            self.tr("Procurar versões novas ao abrir"), self.procurar_versoes,
+            self.tr("No máximo uma vez por dia. A consulta pergunta ao GitHub qual é a última versão publicada do "
+                    "SH-Analyzer e não envia nada seu."))
         procurar_agora = Botao(self.tr("Procurar agora"), "secundario", "baixar")
         procurar_agora.setObjectName("procurar_versao_agora")
         procurar_agora.clicked.connect(lambda: self.janela.consultar_versao_nova(forcar=True))
-        formulario.addRow("", procurar_agora)
+        formulario.linha(
+            self.tr("Esta é a versão {}").format(versao()), procurar_agora,
+            self.tr("Com uma versão nova, um aviso no canto oferece instalá-la: no Windows, com um clique; no Linux "
+                    "instalado pelo apt, ela chega pelo Atualizador de Programas do sistema."))
+        formulario.fim()
         return pagina
 
     def _pagina_sobre(self) -> QWidget:

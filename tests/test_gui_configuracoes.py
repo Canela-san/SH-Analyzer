@@ -12,6 +12,7 @@ pytest.importorskip("PySide6")
 pytest.importorskip("pytestqt")
 
 from capturas_sinteticas import escrever_bin  # noqa: E402
+from PySide6.QtCore import Qt  # noqa: E402
 from dialogos_falsos import DialogosFalsos  # noqa: E402
 from sh_analyzer_gui import controle_do_projeto, preferencias  # noqa: E402
 from sh_analyzer_gui.app import criar_aplicacao  # noqa: E402
@@ -345,6 +346,31 @@ def test_a_tela_troca_o_tema_as_fontes_e_o_movimento(janela, qtbot):
     assert preferencias.ler_texto(preferencias.CHAVES_DAS_FONTES["interface"]) == "IBM Plex Sans"
     dialogo.movimento.escolher(1)
     assert aparencia().movimento_reduzido and preferencias.movimento_salvo() == "reduzido"
+
+
+def test_nada_fica_espremido_numa_janela_baixa(janela, qtbot):
+    """O relato de 03/12/2026: num formulário mais alto que a janela, as linhas encolhiam e cortavam as explicações
+    (a do Contraste, com os botões apertados). Agora a página rola: cada explicação tem a altura do texto, e os
+    seletores segmentados, a altura deles."""
+    from PySide6.QtWidgets import QLabel, QScrollArea
+
+    dialogo = janela.abrir_configuracoes("aparencia")
+    dialogo.resize(760, 460)
+    qtbot.waitExposed(dialogo)
+    pagina = dialogo.paginas.currentWidget()
+    assert isinstance(pagina, QScrollArea) and pagina.verticalScrollBar().maximum() > 0
+    for rotulo in pagina.widget().findChildren(QLabel, "subtitulo_inspetor"):
+        assert rotulo.height() >= rotulo.heightForWidth(rotulo.width()), rotulo.text()[:40]
+    for seletor in (dialogo.tema, dialogo.contraste, dialogo.movimento, dialogo.densidade):
+        assert seletor.height() >= seletor.sizeHint().height() and seletor.property("segmentado")
+    # Um clique no texto de uma linha com o interruptor o liga e desliga.
+    interruptor = dialogo.nomes_nas_ferramentas
+    antes = interruptor.isChecked()
+    nome = interruptor.parentWidget().findChild(QLabel, "titulo_da_linha")
+    qtbot.mouseClick(nome, Qt.MouseButton.LeftButton, pos=nome.rect().center())
+    assert interruptor.isChecked() != antes
+    interruptor.setChecked(antes)
+    dialogo.close()
 
 
 def test_a_tela_troca_o_separador_e_mostra_o_exemplo(janela, qtbot):

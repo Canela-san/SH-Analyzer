@@ -530,8 +530,10 @@ the mean, the RMS, the peak to peak, the saturated samples and the frequency) wi
 
 ## Settings {#configuracoes}
 
-The theme, the **loading screen** (the animation while the application loads, at startup: **Cycle**, **Spectrum**,
-**Lissajous** or **None**; **View** shows each one; the window appears ready), the **accent color** (that of the selection, the focus and the main buttons), the **contrast** (high: the
+Each page groups the options in cards, with the explanation of each one beside it; the page scrolls when it does not
+fit. The theme, the **loading screen** (the animation while the application loads, at startup: **Spectrum**, the
+default, **Cycle**, **Lissajous**, **Random**, one of them drawn at each startup, or **None**; **View** shows each
+one; the window appears ready), the **accent color** (that of the selection, the focus and the main buttons), the **contrast** (high: the
 pure background, the text and the borders strongly marked), the **density** (compact puts more rows in the tree and in
 the tables), the interface **scale** (90 to 150 %, also through Ctrl+= and Ctrl+−; applies on reopening), the
 **language** (Portuguese or English; "the system's" uses Portuguese on a system in Portuguese and English on the

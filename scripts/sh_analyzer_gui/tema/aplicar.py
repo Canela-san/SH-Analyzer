@@ -266,9 +266,17 @@ QListWidget#resultados_paleta {{ background: transparent; border: none; }}
 QListWidget#resultados_paleta::item {{ padding: 6px 10px; border-radius: 6px; }}
 QListWidget#resultados_paleta::item:selected {{ background: {_rgba(t.acento, 0.13)}; color: {t.texto}; }}
 QListWidget#secoes_configuracoes {{ background: transparent; border: none; outline: 0; }}
-QListWidget#secoes_configuracoes::item {{ padding: 6px 10px; border-radius: 6px; color: {t.texto2}; }}
+QListWidget#secoes_configuracoes::item {{ padding: 7px 10px; margin-bottom: 2px; border-radius: 6px;
+                                         color: {t.texto2}; }}
 QListWidget#secoes_configuracoes::item:hover:!selected {{ color: {t.texto}; }}
 QListWidget#secoes_configuracoes::item:selected {{ background: {_rgba(t.acento, 0.13)}; color: {t.acento}; }}
+QScrollArea#pagina_de_configuracoes, QWidget#conteudo_das_configuracoes {{ background: transparent; border: none; }}
+QFrame#grupo_de_configuracoes {{ background: {t.superficie}; border: 1px solid {t.borda}; border-radius: 10px; }}
+QFrame#divisoria_de_configuracoes {{ background: {t.borda}; border: none; margin: 0 16px; }}
+QLabel#titulo_do_grupo {{ color: {t.texto2}; padding-left: 4px; }}
+QFrame#aviso_de_reabrir {{ background: {_rgba(t.acento, 0.10)}; border: 1px solid {_rgba(t.acento, 0.40)};
+                           border-radius: 8px; }}
+QFrame#aviso_de_reabrir QLabel {{ background: transparent; border: none; }}
 QStatusBar::item {{ border: none; }}
 QMenuBar {{ background: {t.fundo}; }}
 QMenu {{ background: {t.elevada}; border: 1px solid {t.borda_forte}; border-radius: 8px; padding: 4px; }}
@@ -318,14 +326,14 @@ QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::su
     background: none; border: none; width: 0; height: 0; }}
 QLineEdit[invalido="true"], QComboBox[invalido="true"], QPlainTextEdit[invalido="true"] {{ border-color: {t.erro}; }}
 QComboBox QLineEdit {{ background: transparent; border: none; padding: 0; }}
-QWidget#segmentado {{ background: {t.superficie}; border: 1px solid {t.borda}; border-radius: 8px; }}
-QWidget#segmentado QToolButton {{ background: transparent; border: none; border-radius: 6px; color: {t.texto2};
+QWidget[segmentado="true"] {{ background: {t.superficie}; border: 1px solid {t.borda}; border-radius: 8px; }}
+QWidget[segmentado="true"] QToolButton {{ background: transparent; border: none; border-radius: 6px; color: {t.texto2};
                                   padding: 4px 12px; }}
-QWidget#segmentado[compacto="true"] QToolButton {{ padding: 4px 4px; }}
-QWidget#barra_da_vista QWidget#segmentado {{ border-radius: 7px; }}
-QWidget#barra_da_vista QWidget#segmentado QToolButton {{ padding: 2px 9px; border-radius: 5px; }}
-QWidget#segmentado QToolButton:checked {{ background: {_rgba(t.acento, 0.13)}; color: {t.acento}; font-weight: 600; }}
-QWidget#segmentado QToolButton:hover:!checked {{ color: {t.texto}; }}
+QWidget[segmentado="true"][compacto="true"] QToolButton {{ padding: 4px 4px; }}
+QWidget#barra_da_vista QWidget[segmentado="true"] {{ border-radius: 7px; }}
+QWidget#barra_da_vista QWidget[segmentado="true"] QToolButton {{ padding: 2px 9px; border-radius: 5px; }}
+QWidget[segmentado="true"] QToolButton:checked {{ background: {_rgba(t.acento, 0.13)}; color: {t.acento}; font-weight: 600; }}
+QWidget[segmentado="true"] QToolButton:hover:!checked {{ color: {t.texto}; }}
 QFrame#cartao {{ background: {t.afundada}; border: 1px solid {t.borda}; border-radius: 8px; }}
 QFrame#cartao QLabel#rotulo {{ color: {t.mudo}; }}
 QFrame#cartao QLabel#unidade {{ color: {t.texto2}; }}

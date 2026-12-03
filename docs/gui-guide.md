@@ -518,8 +518,10 @@ captura.
 
 ## As configurações {#configuracoes}
 
-O tema, a **tela de carregamento** (a animação enquanto o aplicativo carrega, na partida: o **Ciclo**, o
-**Espectro**, o **Lissajous** ou **Nenhuma**; o **Ver** mostra cada uma; a janela aparece já pronta), a **cor de acento** (a da seleção, do foco e dos botões principais), o **contraste** (o alto: o fundo puro, o
+Cada página agrupa as opções em cartões, com a explicação de cada uma ao lado; a página rola quando não cabe.
+O tema, a **tela de carregamento** (a animação enquanto o aplicativo carrega, na partida: o **Espectro**, o padrão, o
+**Ciclo**, o **Lissajous**, a **Aleatória**, uma delas sorteada a cada partida, ou **Nenhuma**; o **Ver** mostra cada
+uma; a janela aparece já pronta), a **cor de acento** (a da seleção, do foco e dos botões principais), o **contraste** (o alto: o fundo puro, o
 texto e as bordas bem marcados), a **densidade** (a compacta põe mais linhas na árvore e nas tabelas), a **escala** da interface (90 a 150 %,
 também pelo Ctrl+= e Ctrl+−; vale ao reabrir), o **idioma** (o português ou o inglês; "o do sistema" usa o
 português num sistema em português e o inglês nos outros; vale ao reabrir), os **atalhos** (mudar um deles avisa do conflito), o idioma dos

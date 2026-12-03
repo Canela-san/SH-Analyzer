@@ -8,10 +8,16 @@ pytest.importorskip("pytestqt")
 from PySide6.QtCore import Qt  # noqa: E402
 from sh_analyzer_gui.app import criar_aplicacao  # noqa: E402
 from sh_analyzer_gui.componentes import toast as toast_mod  # noqa: E402
-from sh_analyzer_gui.componentes.basicos import Botao, CampoComUnidade, CartaoDeMedida, Segmentado  # noqa: E402
+from sh_analyzer_gui.componentes.basicos import (  # noqa: E402
+    Botao,
+    CampoComUnidade,
+    CartaoDeMedida,
+    Interruptor,
+    Segmentado,
+)
 from sh_analyzer_gui.componentes.chip import ChipDeTraco  # noqa: E402
 from sh_analyzer_gui.galeria import Galeria  # noqa: E402
-from sh_analyzer_gui.tema.aplicar import aparencia  # noqa: E402
+from sh_analyzer_gui.tema.aplicar import aparencia, gerar_qss  # noqa: E402
 from sh_analyzer_gui.tema.tokens import TEMAS  # noqa: E402
 
 
@@ -61,6 +67,19 @@ def test_segmentado(app, qtbot):
     assert s.escolhida == 0
     with pytest.raises(ValueError):
         Segmentado([])
+    # Com outro nome, o desenho de segmentado continua (o estilo vem da propriedade, não do nome).
+    s.setObjectName("contraste")
+    assert s.property("segmentado") and 'QWidget[segmentado="true"]' in gerar_qss(TEMAS["escuro"])
+
+
+def test_interruptor(app, qtbot):
+    i = Interruptor()
+    qtbot.addWidget(i)
+    i.resize(i.sizeHint())
+    with qtbot.waitSignal(i.toggled) as sinal:
+        qtbot.mouseClick(i, Qt.MouseButton.LeftButton, pos=i.rect().center())
+    assert sinal.args == [True] and i.isChecked()
+    assert not i.grab().toImage().isNull()
 
 
 def test_chip_de_traco(app, qtbot):

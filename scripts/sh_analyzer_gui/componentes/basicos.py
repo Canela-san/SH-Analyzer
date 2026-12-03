@@ -6,9 +6,11 @@ from __future__ import annotations
 
 import math
 
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import QPoint, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (
     QButtonGroup,
+    QCheckBox,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -172,6 +174,9 @@ class Segmentado(QWidget):
         if icones is not None and len(icones) != len(opcoes):
             raise ValueError("um ícone para cada opção")
         self.setObjectName("segmentado")
+        # O estilo vem da propriedade, não do nome: um seletor com o nome dele (o "contraste", o "opengl_dos_graficos")
+        # perdia o desenho de segmentado e ficava com os botões soltos, cada um com a borda dele.
+        self.setProperty("segmentado", True)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
         linha = QHBoxLayout(self) if colunas is None else QGridLayout(self)
@@ -210,6 +215,51 @@ class Segmentado(QWidget):
         b = self._grupo.button(indice)
         b.setEnabled(habilitado)
         b.setToolTip(dica)
+
+
+class Interruptor(QCheckBox):
+    """Liga e desliga, desenhado como um interruptor (o trilho e a bolinha, no acento quando ligado): uma
+    ``QCheckBox`` sem texto, para a direita de uma linha das Configurações, onde a caixa de marcar sozinha mal
+    aparecia. O nome vai no ``setAccessibleName``."""
+
+    LARGURA, ALTURA = 36, 20
+
+    def __init__(self, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        aparencia().mudou.connect(self.update)
+
+    def sizeHint(self) -> QSize:
+        return QSize(self.LARGURA + 4, self.ALTURA + 4)          # e o anel do foco
+
+    def minimumSizeHint(self) -> QSize:
+        return self.sizeHint()
+
+    def hitButton(self, posicao: QPoint) -> bool:
+        return self.rect().contains(posicao)
+
+    def paintEvent(self, _evento) -> None:
+        t = aparencia().tema
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        trilho = QRectF(2, (self.height() - self.ALTURA) / 2, self.LARGURA, self.ALTURA)
+        ligado, ativo = self.isChecked(), self.isEnabled()
+        cor = QColor(t.acento if ligado else t.borda_forte)
+        if not ativo:
+            cor.setAlphaF(0.45)
+        p.setPen(QPen(QColor(t.acento), 1.5) if self.hasFocus() else Qt.PenStyle.NoPen)
+        p.setBrush(cor)
+        p.drawRoundedRect(trilho, self.ALTURA / 2, self.ALTURA / 2)
+        lado = self.ALTURA - 6
+        x = trilho.right() - 3 - lado if ligado else trilho.left() + 3
+        bolinha = QColor(t.acento_texto if ligado else t.texto)
+        if not ativo:
+            bolinha.setAlphaF(0.6)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(bolinha)
+        p.drawEllipse(QRectF(x, trilho.top() + 3, lado, lado))
+        p.end()
 
 
 class RolagemVertical(QScrollArea):
