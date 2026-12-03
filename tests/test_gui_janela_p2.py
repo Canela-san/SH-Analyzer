@@ -91,12 +91,14 @@ def test_a_escala_da_interface_vale_ao_reabrir(janela, monkeypatch):  # noqa: F8
 
 def test_o_painel_solto_translucido(janela):  # noqa: F811
     caderno = janela.paineis["caderno"]
+    centro = janela.centralWidget()
+    # O mouse fora do gráfico (o cursor de verdade fica onde um teste anterior o deixou: em cima dele, era o Enter).
+    QApplication.sendEvent(centro, QEvent(QEvent.Type.Leave))
     janela.acoes["caderno"].trigger()
     assert caderno.solto and caderno.opacidade_agora() == 1.0 and caderno.moldura.graphicsEffect() is None
     caderno.definir_opacidade(85)
     assert caderno.estado().opacidade == 85 and caderno.moldura.graphicsEffect().opacity() == pytest.approx(0.85)
     # Com o mouse no gráfico, mais transparente; fora dele, a escolhida.
-    centro = janela.centralWidget()
     QApplication.sendEvent(centro, QEvent(QEvent.Type.Enter))
     assert caderno.moldura.graphicsEffect().opacity() == pytest.approx(0.55)
     QApplication.sendEvent(centro, QEvent(QEvent.Type.Leave))

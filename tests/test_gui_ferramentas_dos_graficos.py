@@ -26,8 +26,12 @@ TIPOS = ("espectro", "bandas", "espectrograma", "harmonicos", "histograma", "xy"
 
 
 def _pronta(w) -> bool:
+    """Com as contas de todos os traços, e nenhuma esperando a captura carregar: a que espera volta a desenhar quando
+    ela chega, e o Y andava no meio dos gestos de um teste (na CI, com a máquina ocupada)."""
+    if getattr(w, "aguardando", False):
+        return False
     if hasattr(w, "resultados"):
-        return bool(w.resultados)
+        return bool(w.resultados) and not any(r.aguardando for r in w.resultados)
     return getattr(w, "resultado", True) is not None
 
 
