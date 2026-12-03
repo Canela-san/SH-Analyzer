@@ -315,6 +315,14 @@ jobs:
       - name: Instalar o uv
         run: pipx install uv || brew install uv
 
+      # O cryptography não tem roda para o macOS Intel e é compilado aqui: com o OpenSSL do Homebrew dentro dele
+      # (estático). Ligado à libssl.3.dylib do Homebrew, ele falhava no .app, onde a do Python (outro OpenSSL, o
+      # mesmo nome) toma o lugar dela (03/12/2026).
+      - name: O OpenSSL estático para o cryptography
+        run: |
+          brew list openssl@3 >/dev/null 2>&1 || brew install openssl@3
+          { echo "OPENSSL_DIR=$(brew --prefix openssl@3)"; echo "OPENSSL_STATIC=1"; } >> "$GITHUB_ENV"
+
       - name: Construir e conferir
         timeout-minutes: 40
         run: empacotamento/construir.sh "$RUNNER_TEMP/sh-analyzer"
