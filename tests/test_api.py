@@ -2,6 +2,7 @@
 calibração, os mesmos volts e a mesma correção de sonda que o caminho da CLI (``resolver_contexto`` e
 ``aplicar_correcao_sondas``), e os avisos do motor viram dados."""
 
+import dataclasses
 import json
 import logging
 
@@ -163,6 +164,10 @@ def test_descrever_cabecalho(tmp_path):
     assert all(v for _, linhas in secoes.items() for _, v in linhas)    # nada vazio nem "None"
     antigo = dict(descrever_cabecalho(abrir_captura(escrever_bin(tmp_path / "v3.bin", [np.zeros(9), np.zeros(9)], versao=3))))
     assert "CRC das amostras" not in dict(antigo["Integridade"])
+    # O arquivo que some depois de aberto (apagado, movido, o pendrive tirado): o tamanho fica "—", sem o erro.
+    sumiu = dataclasses.replace(abrir_captura(escrever_bin(tmp_path / "sumiu.bin", [np.zeros(9), np.zeros(9)],
+                                                           versao=9)), caminho=tmp_path / "outro" / "sumiu.bin")
+    assert dict(dict(descrever_cabecalho(sumiu))["Captura"])["Tamanho"] == "—"
 
 
 def test_descrever_cabecalho_com_quem_escreve_os_numeros(tmp_path):

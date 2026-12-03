@@ -172,6 +172,13 @@ def test_pacote_nao_importa_nada_fora_das_dependencias_declaradas(pyproject):
                 assert n in sys.stdlib_module_names or n in permitidos, f"{p.name}: dependência não declarada '{n}'"
 
 
+def test_a_versao_tem_os_tres_numeros(pyproject):
+    """A versão é sempre ``X.Y.Z`` (a 1.1.0, a 2.5.0, a 15.34.102), e a tag é ela com o ``v``: o link "Notas desta
+    versão" da página Sobre monta a tag assim (a v1.1.0 apontava para a ``v1.1``, que não existe)."""
+    versao = pyproject["project"]["version"]
+    assert re.fullmatch(r"\d+\.\d+\.\d+", versao), f"a versão {versao!r} não é X.Y.Z"
+
+
 def test_a_citacao_tem_a_versao_e_o_autor_do_pyproject(pyproject):
     """O ``CITATION.cff`` (o "Cite this repository" do GitHub) acompanha a versão do pacote: a release da v0.9.1 saiu
     com a citação ainda na 0.9.0."""

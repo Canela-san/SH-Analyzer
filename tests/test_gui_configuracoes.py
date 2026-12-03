@@ -471,8 +471,9 @@ def test_o_sobre_a_versao_os_creditos_os_links_e_as_copias(janela, qtbot):
     assert abertos == ["https://github.com/Canela-san", "https://github.com/Canela-san/SH-Analyzer",
                        "https://github.com/Canela-san/SH-Analyzer/issues"]
     assert sobre.url_das_notas("0.9.1") == "https://github.com/Canela-san/SH-Analyzer/releases/tag/v0.9.1"
-    assert sobre.url_das_notas("1.0.0") == "https://github.com/Canela-san/SH-Analyzer/releases/tag/v1.0"
-    assert sobre.url_das_notas("dev") is None
+    assert sobre.url_das_notas("1.1.0") == "https://github.com/Canela-san/SH-Analyzer/releases/tag/v1.1.0"
+    assert sobre.url_das_notas("15.34.102") == "https://github.com/Canela-san/SH-Analyzer/releases/tag/v15.34.102"
+    assert sobre.url_das_notas("dev") is None and sobre.url_das_notas("1.1.0+git3.gabc1234") is None
     assert pagina.copiar_citacao() == QGuiApplication.clipboard().text()
     assert "Gabriel" in QGuiApplication.clipboard().text() and sobre.URL_DO_REPOSITORIO in QGuiApplication.clipboard().text()
     informacoes = pagina.copiar_informacoes()

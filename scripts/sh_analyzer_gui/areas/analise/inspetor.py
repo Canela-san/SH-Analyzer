@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
 from supraharmonicos.api import cabecalho_em_dict, descrever_cabecalho
 
 from ... import idioma
-from ...componentes.basicos import Botao
+from ...componentes.basicos import Botao, RolagemVertical
 from ...componentes.caderno import ListaDoCaderno
 from ...componentes.numeros import formatar_campo, formatar_data_hora
 from ...componentes.painel import EstadoVazio
@@ -67,15 +67,12 @@ def _nome_do_campo(nome: str) -> str:
     m = _NUMERADO.match(nome)
     return f"{idioma.t(m.group(1))} {m.group(2)}" if m else idioma.t(nome)
 
-class InspetorDaFonte(QScrollArea):
+class InspetorDaFonte(RolagemVertical):
     """O cabeçalho e o estado de uma captura aberta."""
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self.setObjectName("inspetor_da_fonte")
-        self.setWidgetResizable(True)
-        self.setFrameShape(QFrame.Shape.NoFrame)
-        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.fonte: FonteDoProjeto | None = None
         self.valores: dict[str, str] = {}
         aparencia().mudou.connect(self._tema_mudou)

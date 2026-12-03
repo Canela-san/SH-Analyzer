@@ -122,6 +122,12 @@ def _importados(texto: str) -> set[str]:
     return nomes
 
 
+BACKENDS_DO_MATPLOTLIB = tuple(f"matplotlib.backends.backend_{nome}" for nome in ("agg", "pdf", "svg", "ps", "pgf"))
+"""Os backends que gravam os formatos das Figuras (o EPS sai pelo ``backend_ps``). O Matplotlib os carrega pelo nome,
+na hora do ``savefig``, e o PyInstaller só junta os que vê em uso: sem esta lista, o pacote da v1.1.0 só gravava o
+PNG e o TIFF (``tests/test_empacotamento.py`` confere que cada formato tem o dele)."""
+
+
 def modulos_dos_programas(raiz: Path = RAIZ) -> list[str]:
     """Os módulos que o agente e os programas da placa simulada importam (todos da biblioteca padrão)."""
     from sh_placa import correcoes, servidor_do_simulador, simulador

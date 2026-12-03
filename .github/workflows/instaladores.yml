@@ -71,8 +71,9 @@ jobs:
           echo "versao=$(git describe --tags --always)" >> "$GITHUB_OUTPUT"
           # Numa tag, a versão do pacote é a do pyproject.toml, sem o sufixo do git: a tag tem de ser a dela.
           if [[ $GITHUB_REF == refs/tags/v* ]]; then
+            # A tag é a versão inteira, sempre com os três números: v1.1.0, e não v1.1 (empacotamento/LANCAR.md).
             versao_do_pacote=$(python3 -c 'import sys; sys.path.insert(0, "empacotamento"); import deb; print(deb.versao_do_pacote())')
-            [[ $versao_do_pacote != *+* ]] || { echo "::error::a tag $GITHUB_REF_NAME não é a versão do pyproject.toml ($versao_do_pacote)"; exit 1; }
+            [[ $GITHUB_REF_NAME =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && $GITHUB_REF_NAME == "v$versao_do_pacote" ]] || { echo "::error::a tag $GITHUB_REF_NAME não é v + a versão do pyproject.toml ($versao_do_pacote), com os três números"; exit 1; }
             # E o firmware que vai junto leva a tag como versão.
             [[ $(git describe --always) == "$GITHUB_REF_NAME" ]] || { echo "::error::a VERSAO do firmware seria $(git describe --always), e não $GITHUB_REF_NAME"; exit 1; }
           fi

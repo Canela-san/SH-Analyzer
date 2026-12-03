@@ -61,8 +61,8 @@ class SecaoDeExportacao(QFrame):
 
         titulo = QLabel(self.tr("Exportar"))
         titulo.setObjectName("titulo_da_secao_da_figura")
-        self.formato = Segmentado([ex.FORMATOS[f].nome for f in FORMATOS])
-        self.formato.setProperty("compacto", True)          # os seis formatos na largura da lateral
+        self.formato = Segmentado([ex.FORMATOS[f].nome for f in FORMATOS], colunas=4)
+        self.formato.setProperty("compacto", True)          # os sete formatos, em duas linhas, na largura da lateral
         self.formato.escolhaMudou.connect(self._formato_mudou)
         self.descricao = QLabel()
         self.descricao.setObjectName("rotulo_da_propriedade")

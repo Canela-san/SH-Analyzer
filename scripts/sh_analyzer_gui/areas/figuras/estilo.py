@@ -111,19 +111,19 @@ class SecaoDoEstilo(QWidget):
         self.moldura.setToolTip(self.tr("A moldura inteira, com as marcas nos quatro lados; desligada, só os eixos "
                                         "de baixo e da esquerda"))
         self.moldura.toggled.connect(lambda v: self._mudar(moldura=v, texto=self.tr("Mudar a moldura")))
-        self.grade = QCheckBox(self.tr("Grade"))
+        self.grade = QCheckBox(self.tr("Principal"))
         self.grade.setObjectName("grade_da_figura")
+        self.grade.setToolTip(self.tr("A grade nas marcas com número"))
         self.grade.toggled.connect(lambda v: self._mudar(grade=v, texto=self.tr("Mudar a grade")))
         self.grade_secundaria = QCheckBox(self.tr("Secundária"))
         self.grade_secundaria.setObjectName("grade_secundaria_da_figura")
         self.grade_secundaria.setToolTip(self.tr("A grade também nas marcas menores, tracejada"))
         self.grade_secundaria.toggled.connect(lambda v: self._mudar(grade_secundaria=v, texto=self.tr("Mudar a grade")))
         self.grade.toggled.connect(self.grade_secundaria.setEnabled)
-        moldura = QHBoxLayout()
-        moldura.addWidget(self.moldura)
-        moldura.addWidget(self.grade)
-        moldura.addWidget(self.grade_secundaria)
-        moldura.addStretch(1)
+        grade = QHBoxLayout()                       # numa linha própria: a da moldura não cabia na lateral
+        grade.addWidget(self.grade)
+        grade.addWidget(self.grade_secundaria)
+        grade.addStretch(1)
         self.menores = QCheckBox(self.tr("Marcas menores"))
         self.menores.setObjectName("marcas_menores")
         self.menores.setToolTip(self.tr("As marcas sem número entre as com número, nos dois eixos"))
@@ -157,7 +157,8 @@ class SecaoDoEstilo(QWidget):
         self.paleta.activated.connect(lambda _i: self._mudar(paleta=self.paleta.currentData(),
                                                              texto=self.tr("Trocar a paleta dos traços")))
         linhas += [(self.tr("Paleta"), self.paleta), (self.tr("Espessuras"), espessuras),
-                   (self.tr("Marcas"), marcas), (self.tr("Moldura"), moldura), (self.tr("Texto"), texto_do_latex)]
+                   (self.tr("Marcas"), marcas), (self.tr("Moldura"), self.moldura), (self.tr("Grade"), grade),
+                   (self.tr("Texto"), texto_do_latex)]
         for caixa in (self.modelo, self.familia, self.paleta):                     # os nomes longos não alargam o painel
             caixa.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
             caixa.setMinimumContentsLength(8)

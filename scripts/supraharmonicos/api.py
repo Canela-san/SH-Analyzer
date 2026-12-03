@@ -576,8 +576,11 @@ def descrever_cabecalho(captura: Captura, numero: Callable[[float, str], str] = 
     ``"d"``): o padrão é o ``format`` do Python; a interface passa o dela (o separador decimal, o de milhar).
     ``data(iso)`` escreve o início da captura (o padrão é o ISO 8601 em UTC; a interface passa a hora local)."""
     cab = captura.cabecalho
-    captura_secao = [("Arquivo", captura.caminho.name),
-                     ("Tamanho", f"{numero(captura.caminho.stat().st_size / 1e6, '.1f')} MB")]
+    try:
+        tamanho = f"{numero(captura.caminho.stat().st_size / 1e6, '.1f')} MB"
+    except OSError:                        # o arquivo apagado, movido ou num pendrive tirado depois de aberto
+        tamanho = "—"
+    captura_secao = [("Arquivo", captura.caminho.name), ("Tamanho", tamanho)]
     if captura.tipo != "bin":
         captura_secao.append(("Tipo", _NOMES_DOS_TIPOS[captura.tipo]))
     if captura.hdf5 is not None and captura.hdf5.importado_de:

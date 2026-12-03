@@ -31,7 +31,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPlainTextEdit,
-    QScrollArea,
     QSizePolicy,
     QToolButton,
     QVBoxLayout,
@@ -40,7 +39,7 @@ from PySide6.QtWidgets import (
 from sh_placa import pedido as pd
 from sh_placa.pedido import Canal, PedidoDeCaptura, PerfilDisponivel, Problema
 
-from ...componentes.basicos import CampoComUnidade, RotuloDeIcone, Segmentado
+from ...componentes.basicos import CampoComUnidade, RolagemVertical, RotuloDeIcone, Segmentado
 from ...componentes.numeros import (
     NumeroInvalido,
     formatar_bytes,
@@ -435,11 +434,8 @@ class FormularioDeCaptura(QWidget):
         for secao in self.secoes.values():
             coluna.addWidget(secao)
         coluna.addStretch(1)
-        rolagem = QScrollArea()
+        rolagem = RolagemVertical()
         rolagem.setObjectName("rolagem_do_formulario")
-        rolagem.setWidgetResizable(True)
-        rolagem.setFrameShape(QFrame.Shape.NoFrame)
-        rolagem.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         rolagem.setWidget(conteudo)
         tudo = QVBoxLayout(self)
         tudo.setContentsMargins(0, 0, 0, 0)

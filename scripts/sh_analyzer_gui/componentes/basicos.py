@@ -10,10 +10,13 @@ from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import (
     QButtonGroup,
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
+    QLayout,
     QLineEdit,
     QPushButton,
+    QScrollArea,
     QSizePolicy,
     QToolButton,
     QVBoxLayout,
@@ -156,12 +159,13 @@ class CampoComUnidade(QLineEdit):
 
 class Segmentado(QWidget):
     """O seletor segmentado: opções exclusivas lado a lado, com ícone se quiser. ``escolhaMudou(int)`` dá o índice
-    escolhido. Uma opção pode ser desabilitada (:meth:`habilitar`), com a dica do porquê."""
+    escolhido. Uma opção pode ser desabilitada (:meth:`habilitar`), com a dica do porquê. Com ``colunas``, as opções
+    quebram a linha a cada tantas (os sete formatos da exportação, na largura da lateral)."""
 
     escolhaMudou = Signal(int)
 
     def __init__(self, opcoes: list[str], escolhida: int = 0, parent: QWidget | None = None, *,
-                 icones: list[str] | None = None):
+                 icones: list[str] | None = None, colunas: int | None = None):
         super().__init__(parent)
         if not opcoes:
             raise ValueError("o seletor precisa de pelo menos uma opção")
@@ -170,7 +174,7 @@ class Segmentado(QWidget):
         self.setObjectName("segmentado")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
-        linha = QHBoxLayout(self)
+        linha = QHBoxLayout(self) if colunas is None else QGridLayout(self)
         linha.setContentsMargins(2, 2, 2, 2)
         linha.setSpacing(2)
         self._grupo = QButtonGroup(self)
@@ -185,7 +189,10 @@ class Segmentado(QWidget):
                 b.setIconSize(QSize(15, 15))
                 IconeDoTema(b, icones[i], "texto2", papel_ligado="acento", tamanho=15)
             self._grupo.addButton(b, i)
-            linha.addWidget(b)
+            if colunas is None:
+                linha.addWidget(b)
+            else:
+                linha.addWidget(b, i // colunas, i % colunas)
         self._grupo.button(escolhida).setChecked(True)
         self._grupo.idToggled.connect(lambda i, marcado: marcado and self.escolhaMudou.emit(i))
 
@@ -203,6 +210,26 @@ class Segmentado(QWidget):
         b = self._grupo.button(indice)
         b.setEnabled(habilitado)
         b.setToolTip(dica)
+
+
+class RolagemVertical(QScrollArea):
+    """Uma coluna que só rola na vertical (as propriedades das Figuras, o inspetor, o formulário da captura): o
+    conteúdo tem sempre a largura da área. Sem isto, um conteúdo mais largo que a lateral ficava cortado à direita, e o
+    Tab ou o gesto de lado do touchpad o empurravam para a esquerda, cortando os rótulos (o relato de 03/12/2026). O
+    que não cabe tem de quebrar a linha (``tests/test_gui_laterais_cabem.py`` confere as laterais)."""
+
+    def __init__(self, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.setWidgetResizable(True)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+
+    def setWidget(self, widget: QWidget) -> None:
+        # O mínimo do layout não alarga o conteúdo além da área: ele fica com a largura dela.
+        if widget.layout() is not None:
+            widget.layout().setSizeConstraint(QLayout.SizeConstraint.SetNoConstraint)
+        widget.setSizePolicy(QSizePolicy.Policy.Ignored, widget.sizePolicy().verticalPolicy())
+        super().setWidget(widget)
 
 
 class CartaoDeMedida(QFrame):

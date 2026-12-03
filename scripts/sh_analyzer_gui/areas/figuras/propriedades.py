@@ -33,7 +33,7 @@ from PySide6.QtWidgets import (
 )
 
 from ... import idioma
-from ...componentes.basicos import Botao, Segmentado
+from ...componentes.basicos import Botao, RolagemVertical, Segmentado
 from ...componentes.numeros import separador_decimal
 from ...dados import figura as fig
 from ...dados.desenho_da_figura import EixosDoPainel
@@ -77,11 +77,8 @@ class PropriedadesDaFigura(QTabWidget):
         self._colunas: dict[str, QVBoxLayout] = {}
         for chave, nome in zip(ABAS, (self.tr("Figura"), self.tr("Painel"), self.tr("Elemento"), self.tr("Exportar")),
                                strict=True):
-            rolagem = QScrollArea()
+            rolagem = RolagemVertical()
             rolagem.setObjectName(f"aba_{chave}_da_figura")
-            rolagem.setWidgetResizable(True)
-            rolagem.setFrameShape(QFrame.Shape.NoFrame)
-            rolagem.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
             conteudo = QWidget()
             conteudo.setObjectName("conteudo_das_propriedades")
             coluna = QVBoxLayout(conteudo)
@@ -132,10 +129,10 @@ class PropriedadesDaFigura(QTabWidget):
         self.salvar_modelo.setToolTip(self.tr("A página, a grade, o estilo, os textos e a legenda desta figura com um "
                                               "nome: o + das figuras começa a próxima igual"))
         self.salvar_modelo.clicked.connect(self.salvarModeloPedido)
-        reaproveitar = QHBoxLayout()
-        reaproveitar.addWidget(self.para_todas)
-        reaproveitar.addWidget(self.salvar_modelo)
-        reaproveitar.addStretch(1)
+        reaproveitar = QVBoxLayout()                 # um embaixo do outro: lado a lado, não cabiam na lateral
+        reaproveitar.setSpacing(4)
+        reaproveitar.addWidget(self.para_todas, 0, Qt.AlignmentFlag.AlignLeft)
+        reaproveitar.addWidget(self.salvar_modelo, 0, Qt.AlignmentFlag.AlignLeft)
         self.coluna.addLayout(reaproveitar)
 
         # A grade

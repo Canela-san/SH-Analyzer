@@ -2774,6 +2774,31 @@ lsusb > "$DIA/usb_para_gui.txt"; ip -brief addr >> "$DIA/usb_para_gui.txt"; gete
 
 ## 7. Diário
 
+### 03/12/2026, depois da v1.1.0 (o que o usuário achou e a revisão das funções)
+
+- **A exportação das Figuras no pacote** (o relato do usuário): o SVG, o PDF, o EPS e o PGF davam
+  `ModuleNotFoundError: matplotlib.backends.backend_svg`. O Matplotlib carrega o backend de cada formato pelo nome, e o
+  PyInstaller só junta os que vê em uso: só o PNG e o TIFF saíam (desde a v1.0). Agora a receita os nomeia
+  (`receita.BACKENDS_DO_MATPLOTLIB`), um teste cobra um backend para cada formato, e o `conferir_pacote.py` exporta a
+  figura e os dados em cada formato, faz um PDF pelo Qt, lê as imagens e confere o cofre de senhas (no Windows, grava,
+  lê e apaga uma senha de teste), nos três sistemas da CI.
+- **O "Notas desta versão"** da página Sobre abria a tag `v1.1`, que não existe. A versão tem sempre os três números
+  e a tag é ela com o `v` (`v1.1.0`): um teste cobra a versão, e a CI recusa outra tag.
+- **As propriedades das Figuras cortadas** (o relato do usuário): a aba Figura pedia 530 px numa lateral de 340, e o
+  Tab ou o gesto de lado do touchpad empurravam o conteúdo para a esquerda. A `componentes.basicos.RolagemVertical`
+  (também no inspetor da Análise e no formulário da captura) nunca rola de lado; as linhas que não cabiam quebraram (a
+  moldura e a grade, a legenda única, a seta, os botões de reaproveitar, os sete formatos em duas linhas).
+  `tests/test_gui_laterais_cabem.py` mede cada aba em português e em inglês.
+- **A revisão das funções:** `tests/test_gui_todas_as_acoes.py` dispara as 84 ações da janela (os menus e a paleta)
+  duas vezes com o exemplo aberto, sem erro inesperado (14 s). O log do usuário e a varredura acharam:
+  - o rótulo da faixa que não mudava de unidade com a captura ainda carregando (o teste dele só passava junto dos
+    outros);
+  - o cabeçalho da captura que sumiu do disco (o relatório e a troca de tema davam o `FileNotFoundError`);
+  - a busca das placas num Python sem o asyncssh (o código rodado pelo `.venv` sem a parte `placa`): o "erro
+    inesperado" a cada 5 s, centenas de vezes. Agora avisa uma vez e para.
+- **Cuidado:** numa varredura das ações, deixe o "Reabrir o aplicativo" de fora: ele abre outro processo com o mesmo
+  comando, que dispara o mesmo "Reabrir" (uma cascata de dezenas de janelas).
+
 ### 03/12/2026 (a aparência das vistas, F.2 a F.4, H e a v1.1.0)
 
 - **A aparência** (o pedido do dia):

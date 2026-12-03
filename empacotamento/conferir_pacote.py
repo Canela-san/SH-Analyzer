@@ -6,14 +6,16 @@ fazendo de Python (``sh_placa.como_python``), e não no Python de quem construiu
 (o ``construir.sh`` faz isso depois de cada construção, e a CI dos instaladores também). Confere o que só falha no
 pacote: um módulo que o PyInstaller não achou (todos são importados), os dados que vão junto (o guia, as sondas, o
 firmware com a versão e o agente), o agente rodado pelo executável, a captura de exemplo aberta e medida pelo motor e
-pelas contas da interface e, fora do Windows, uma conferência de um bloco na placa simulada, pelo SSH (o ``ler_adc``
-simulado e o ``sudo`` dela rodando pelo executável). Sai com 0 se tudo passou; senão, com 1 e o que falhou.
+pelas contas da interface, a figura e os dados exportados em cada formato, o PDF e as imagens pelo Qt, o cofre de
+senhas do sistema e, fora do Windows, uma conferência de um bloco na placa simulada, pelo SSH (o ``ler_adc`` simulado e o ``sudo`` dela rodando
+pelo executável). Sai com 0 se tudo passou; senão, com 1 e o que falhou.
 """
 
 from __future__ import annotations
 
 import asyncio
 import importlib
+import io
 import os
 import pkgutil
 import sys
@@ -102,6 +104,125 @@ def conferir_exemplo() -> str:
             f"{medidas.rms:.1f} V rms")
 
 
+def conferir_exportacoes() -> str:
+    """A figura em cada formato das Figuras e os dados em cada formato da exportação, pelo código do aplicativo. O
+    Matplotlib carrega o backend de cada formato pelo nome, na hora de gravar, e o PyInstaller só junta os que vê: no
+    pacote da v1.1.0, o SVG, o PDF, o EPS e o PGF não saíam (``ModuleNotFoundError: matplotlib.backends.backend_svg``).
+    O PGF pede um LaTeX para medir o texto: sem ele, só o backend."""
+    import numpy as np
+    from matplotlib.backend_bases import get_registered_canvas_class
+    from sh_analyzer_gui.dados import desenho_da_figura as dd
+    from sh_analyzer_gui.dados import exportar_dados as ed
+    from sh_analyzer_gui.dados import exportar_figura as ef
+    from sh_analyzer_gui.dados.figura import Figura, Painel
+    from sh_analyzer_gui.dados.piramide import construir
+    from sh_analyzer_gui.dados.projeto import TracoSalvo, VistaSalva
+    from sh_analyzer_gui.dados.receita import ReceitaDoTraco
+
+    taxa = 200_000.0
+    sinal = (3000 * np.sin(2 * np.pi * 60 * np.arange(40_000) / taxa)).astype(np.int16)
+    piramide = construir(sinal)[0]
+
+    class Dados:                                      # o que a área Figuras dá ao desenho (dd.DadosDaFigura)
+        def tempo(self, vista, receita):
+            return dd.SerieDoTempo(piramide, sinal, taxa, receita.nome, "#1f77b4", "V", escala=0.1)
+
+        def espectros(self, vista):
+            return []
+
+        def janela(self, vista):
+            return None
+
+    vistas = {"v": VistaSalva("v", "Tensão", "tempo", (TracoSalvo("t0", ReceitaDoTraco("f1", 0, "V_A", 0)),), {})}
+    figura = Figura("f", "Conferência", "ieee_1", paineis=(Painel("a", 0, 0, vista="v"),))
+    figuras, dados = [], []
+    with tempfile.TemporaryDirectory() as pasta:
+        for formato in ef.FORMATOS.values():
+            if formato.id == "pgf" and ef.sistema_do_latex() is None:
+                get_registered_canvas_class("pgf")
+                figuras.append("pgf (só o backend: sem o LaTeX)")
+                continue
+            destino = Path(pasta) / f"figura{formato.extensao}"
+            ef.exportar(figura, vistas, Dados(), destino, ef.OpcoesDeExportacao(formato.id), aplicativo="conferência")
+            assert destino.stat().st_size > 0, formato.id
+            figuras.append(formato.id)
+        for formato in ("pdf", "svg", "eps"):          # o "copiar" e o arrastar: para a memória, e não para um arquivo
+            memoria = io.BytesIO()
+            ef.exportar(figura, vistas, Dados(), memoria, ef.OpcoesDeExportacao(formato), aplicativo="conferência")
+            assert memoria.getvalue(), f"{formato} na memória"
+        coluna = ed.ColunaDeDados("V_A", sinal, taxa, escala=0.1, unidade="V", grandeza="tensão", fonte="f1")
+        trecho = ed.recortar([coluna])
+        for formato in ed.FORMATOS.values():
+            saidas = ed.exportar(trecho, Path(pasta) / f"dados-{formato.id}{formato.extensao}",
+                                 ed.OpcoesDosDados(formato.id), proveniencia={"aplicativo": "conferência"})
+            assert saidas and all(Path(c).stat().st_size > 0 for c in saidas), formato.id
+            dados.append(formato.id)
+    return f"a figura em {', '.join(figuras)}; os dados em {', '.join(dados)}"
+
+
+def conferir_qt() -> str:
+    """O que o Qt faz sozinho, com os plugins dele: o PDF do relatório e do caderno (o ``QPdfWriter``) e as imagens
+    que o caderno lê (o PNG, o JPEG e o TIFF; os dois últimos são plugins do Qt)."""
+    from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QUrl
+    from PySide6.QtGui import QGuiApplication, QImage, QImageReader, QPdfWriter, QTextDocument
+
+    app = QGuiApplication.instance() or QGuiApplication([])
+    lidos = {bytes(f).decode() for f in QImageReader.supportedImageFormats()}
+    faltam = {"png", "jpg", "jpeg", "tif", "tiff", "svg"} - lidos
+    assert not faltam, f"o Qt não lê {sorted(faltam)}"
+    imagem = QImage(64, 32, QImage.Format.Format_RGB32)
+    imagem.fill(0x3366CC)
+    for formato in ("PNG", "JPG", "TIFF"):
+        bruto = QByteArray()
+        buffer = QBuffer(bruto)
+        buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+        assert imagem.save(buffer, formato), f"o Qt não grava {formato}"
+        assert not QImage.fromData(bruto).isNull(), f"o Qt não relê {formato}"
+    with tempfile.TemporaryDirectory() as pasta:
+        caminho = Path(pasta) / "relatorio.pdf"
+        documento = QTextDocument()
+        documento.addResource(QTextDocument.ResourceType.ImageResource, QUrl("figura-1.png"), imagem)
+        documento.setHtml("<h1>Conferência</h1><p>O relatório em PDF.</p><img src='figura-1.png'>")
+        escritor = QPdfWriter(str(caminho))
+        documento.print_(escritor)
+        del escritor                                  # fecha o arquivo
+        assert caminho.read_bytes()[:5] == b"%PDF-", "o PDF do Qt"
+    del app
+    return f"o PDF pelo Qt e as imagens ({', '.join(sorted(lidos & {'png', 'jpg', 'tif', 'svg'}))})"
+
+
+def conferir_cofre() -> str:
+    """O cofre de senhas do sistema, onde o aplicativo guarda a senha da placa (``sh_placa.chaves``, pelo keyring): o
+    keyring acha os backends pelos entry points, e o pacote precisa levar o do sistema e o que ele usa (no Windows, o
+    ``win32ctypes``). No Windows, uma senha de teste é gravada, lida e apagada no Gerenciador de Credenciais; no macOS,
+    confere que o Chaveiro vale; no Linux, os módulos do Secret Service (o chaveiro do GNOME e do KDE: a CI não tem a
+    sessão do D-Bus para usá-lo)."""
+    from keyring.backend import get_all_keyring
+
+    achados = sorted(type(k).__module__.rsplit(".", 1)[-1] for k in get_all_keyring())
+    if sys.platform == "win32":
+        from keyring.backends.Windows import WinVaultKeyring
+
+        assert WinVaultKeyring.priority > 0
+        cofre, servico, conta = WinVaultKeyring(), "SH-Analyzer (conferência do pacote)", "teste"
+        cofre.set_password(servico, conta, "senha de teste")
+        try:
+            assert cofre.get_password(servico, conta) == "senha de teste"
+        finally:
+            cofre.delete_password(servico, conta)
+        return f"o Gerenciador de Credenciais do Windows: gravada, lida e apagada ({', '.join(achados)})"
+    if sys.platform == "darwin":
+        from keyring.backends.macOS import Keyring
+
+        assert Keyring.priority > 0
+        return f"o Chaveiro do macOS ({', '.join(achados)})"
+    import jeepney  # noqa: F401
+    import secretstorage  # noqa: F401
+    from keyring.backends import SecretService  # noqa: F401
+
+    return f"os módulos do Secret Service ({', '.join(achados)})"
+
+
 def conferir_placa_simulada() -> str:
     from sh_placa.conexao import ConexaoSSH
     from sh_placa.conferencia import conferir
@@ -134,7 +255,8 @@ def main() -> int:
         sys.stderr.write("rode no executável do pacote, com SHAN_COMO_PYTHON=1 (ver o começo deste arquivo)\n")
         return 2
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    conferencias = [conferir_modulos, conferir_dados, conferir_agente, conferir_exemplo]
+    conferencias = [conferir_modulos, conferir_dados, conferir_agente, conferir_exemplo, conferir_exportacoes,
+                    conferir_qt, conferir_cofre]
     if sys.platform != "win32":
         conferencias.append(conferir_placa_simulada)
     falhas = 0

@@ -49,9 +49,11 @@ a = Analysis(  # noqa: F821
     # A interface importa as telas, o motor e a placa sob demanda: aqui entram todos, para o pacote ter o que o
     # aplicativo vai usar (o NumPy, o SciPy e o Matplotlib vêm com o motor). E os módulos do agente e dos programas da
     # placa simulada, que rodam com o executável fazendo de Python (sh_placa.como_python).
-    # E as partes do SciPy que ele importa pelo nome (o array_api_compat: sem ele, o scipy.fft não carrega no pacote).
+    # E as partes do SciPy que ele importa pelo nome (o array_api_compat: sem ele, o scipy.fft não carrega no pacote),
+    # e os backends do Matplotlib de cada formato das Figuras, também carregados pelo nome (o SVG, o PDF, o EPS, o PGF).
     hiddenimports=(collect_submodules("sh_analyzer_gui") + collect_submodules("sh_placa")
                    + collect_submodules("supraharmonicos") + receita.modulos_dos_programas()
+                   + list(receita.BACKENDS_DO_MATPLOTLIB)
                    + collect_submodules("scipy._external", filter=lambda nome: not any(
                        f".{outro}" in nome for outro in ("cupy", "torch", "dask", "jax")))),
     datas=datas,

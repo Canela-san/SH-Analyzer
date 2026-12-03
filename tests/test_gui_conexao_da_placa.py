@@ -229,3 +229,27 @@ def test_a_queda_e_a_volta_sozinha(qtbot, placas, criar, monkeypatch):
     placas.parar(servidor)                                       # agora a placa some de vez
     qtbot.waitUntil(lambda: conexao.estado == "falhou", timeout=ESPERA_MS)
     assert "não voltou" in conexao.motivo and conexao.estados[-2:] == ["reconectando", "falhou"]
+
+
+def test_sem_o_asyncssh_avisa_uma_vez_e_para_de_procurar(qtbot, qapp, config_limpa, tmp_path, monkeypatch):
+    """O código rodado num Python sem a parte ``placa`` (o log do usuário, 03/12/2026: o "erro inesperado" a cada
+    busca, centenas de vezes): a busca diz o que falta, uma vez, e não volta; conectar diz o mesmo."""
+    from sh_placa.erros import SemABibliotecaDaPlaca
+
+    def sem_o_asyncssh():
+        raise SemABibliotecaDaPlaca("asyncssh")
+
+    monkeypatch.setattr(modulo, "exigir_a_biblioteca_da_placa", sem_o_asyncssh)
+    servico = ServicoDaPlaca()
+    conexao = ConexaoDaPlaca(servico, pasta=tmp_path / "aplicativo", cofre=CofreFalso())
+    try:
+        with qtbot.waitSignal(conexao.placasMudaram, timeout=ESPERA_MS):
+            conexao.procurar_sempre(True)
+        assert conexao.sem_a_biblioteca and not conexao._busca.isActive()
+        assert "asyncssh" in conexao.falhas_da_busca[0] and "sh-analyzer[placa]" in conexao.falhas_da_busca[0]
+        conexao.conectar(destino=Destino("127.0.0.1", 22))
+        esperar(qtbot, conexao, "falhou")
+        assert "asyncssh" in conexao.motivo
+    finally:
+        conexao.encerrar()
+        assert servico.encerrar()

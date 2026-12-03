@@ -67,7 +67,14 @@ from PySide6.QtCore import QObject, QTimer, Signal
 from sh_placa import conhecidas as lista_de_conhecidas
 from sh_placa.agente import ClienteDoAgente, ErroDaPlaca
 from sh_placa.destino import SENHA_PADRAO_DA_IMAGEM, Destino
-from sh_placa.erros import ChaveDoHostTrocada, ErroDeAutenticacao, ErroDeConexao, HostNaoConfirmado
+from sh_placa.erros import (
+    ChaveDoHostTrocada,
+    ErroDeAutenticacao,
+    ErroDeConexao,
+    HostNaoConfirmado,
+    SemABibliotecaDaPlaca,
+    exigir_a_biblioteca_da_placa,
+)
 from sh_placa.estado import EstadoDaPlaca
 from sh_placa.registro import Entrada, RegistroDeAtividade
 from shiboken6 import isValid
@@ -213,6 +220,7 @@ class ConexaoDaPlaca(QObject):
         self._boot_antes_da_queda: str | None = None
         self.placas: list[PlacaVista] = []
         self.falhas_da_busca: list[str] = []
+        self.sem_a_biblioteca = False            # o Python sem o asyncssh (o código rodado sem a parte placa)
         self.procurando = False
         self.encerrada = False
         self._tentativa: _Tentativa | None = None
@@ -333,6 +341,7 @@ class ConexaoDaPlaca(QObject):
 
     async def _varrer(self, conhecidas) -> tuple[list[PlacaVista], list[str]]:
         if self.descoberta is None:
+            exigir_a_biblioteca_da_placa()
             from sh_placa.descoberta import Descoberta
             self.descoberta = Descoberta()
         placas = await self.descoberta.varrer(conhecidas)
@@ -344,7 +353,10 @@ class ConexaoDaPlaca(QObject):
             self.placas, self.falhas_da_busca = chamada.resultado
         elif chamada.estado == "falhou":
             self.falhas_da_busca = [chamada.erro]
+        self.sem_a_biblioteca = isinstance(chamada.excecao, SemABibliotecaDaPlaca)
         self.placasMudaram.emit()
+        if self.sem_a_biblioteca:
+            return                    # sem o asyncssh, procurar de novo dá no mesmo: o aviso fica até reabrir
         if self._procurar_sempre and not self.encerrada:
             self._busca.start(INTERVALO_DA_BUSCA_CONECTADA_MS if self._sessao is not None else INTERVALO_DA_BUSCA_MS)
 
@@ -448,6 +460,7 @@ class ConexaoDaPlaca(QObject):
     async def _abrir_ssh(self, t: _Tentativa) -> _Aberta:
         """Na thread do laço: a conexão, a chave do aplicativo (se o usuário quis), o ``estado`` do agente e a
         impressão fixada. Uma falha depois de conectar fecha a conexão."""
+        exigir_a_biblioteca_da_placa()
         from sh_placa.agente import TransporteSSH
         from sh_placa.chaves import ChaveDoAplicativo, HostsConhecidos
         from sh_placa.conexao import ConexaoSSH
@@ -510,6 +523,7 @@ class ConexaoDaPlaca(QObject):
         """Na thread do laço: a placa simulada no cenário pedido (montada numa pasta temporária, com as capturas), o
         servidor SSH dela e a conexão, com a chave dele. A senha da conexão é a do sudo dela (o acerto do relógio não
         pergunta); pelo SSH, ele só aceita a chave. Uma falha no caminho fecha e apaga o que abriu."""
+        exigir_a_biblioteca_da_placa()
         from sh_placa.agente import TransporteSSH
         from sh_placa.conexao import ConexaoSSH
         from sh_placa.servidor_do_simulador import ServidorDoSimulador

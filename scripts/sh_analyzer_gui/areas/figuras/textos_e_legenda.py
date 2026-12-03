@@ -48,6 +48,9 @@ class SecaoDosTextos(_Painel):
         linhas = [(self.tr("Título"), self.titulo)]
         self.tamanhos: dict[str, QDoubleSpinBox] = {}
         self.pesos: dict[str, QComboBox] = {}
+        # Os rótulos curtos (sem o artigo das descrições): a linha cabe na lateral.
+        rotulos = {"rotulo": self.tr("Rótulo"), "titulo": self.tr("Título"), "nome_x": self.tr("Nome do x"),
+                   "nome_y": self.tr("Nome do y")}
         for nome, descricao in fig.TEXTOS_COM_ESTILO.items():
             tamanho = campo_decimal("pt", 0.0, 72.0, 0.5)
             tamanho.setObjectName(f"tamanho_do_{nome}")
@@ -59,12 +62,13 @@ class SecaoDosTextos(_Painel):
             for id_, rotulo in fig.PESOS.items():
                 peso.addItem(self.tr(rotulo), id_)
             peso.activated.connect(lambda _i, n=nome: self._estilo(n))
+            peso.setMinimumWidth(90)                   # "o da figura" não alarga a lateral (a caixa cresce se cabe)
             linha = QHBoxLayout()
             linha.setSpacing(6)
             linha.addWidget(tamanho, 1)
             linha.addWidget(peso, 1)
             self.tamanhos[nome], self.pesos[nome] = tamanho, peso
-            linhas.append((self.tr(descricao).capitalize(), linha))
+            linhas.append((rotulos[nome], linha))
         self.quadro = secao(self.tr("Textos do painel"), linhas, chave="textos_do_painel")
         self._coluna(self.quadro)
 
@@ -172,7 +176,7 @@ class SecaoDosTextosLivres(QWidget):
         self.tentar = tentar
         self.figura: Figura | None = None
         self._enchendo = False
-        self.legenda_unica = QCheckBox(self.tr("Uma legenda para a figura inteira, embaixo"))
+        self.legenda_unica = QCheckBox(self.tr("Uma só, embaixo da figura"))
         self.legenda_unica.setObjectName("legenda_unica")
         self.legenda_unica.setToolTip(self.tr("Os traços de todos os painéis numa legenda só, fora deles (um nome que "
                                               "se repete entra uma vez)"))
@@ -219,15 +223,15 @@ class SecaoDosTextosLivres(QWidget):
         lugar.addWidget(self.x)
         lugar.addWidget(self.y)
         seta = QHBoxLayout()
-        seta.addWidget(self.com_seta)
         seta.addWidget(self.seta_x)
         seta.addWidget(self.seta_y)
         estilo = QHBoxLayout()
         estilo.addWidget(self.tamanho, 1)
         estilo.addWidget(self.negrito)
         self.quadro = secao(self.tr("Textos da figura"), [
-            ("", self.legenda_unica), (self.tr("Textos"), self.lista), ("", botoes), (self.tr("Texto"), self.texto),
-            (self.tr("Lugar (x, y)"), lugar), (self.tr("Seta até"), seta), (self.tr("Tamanho"), estilo)],
+            (self.tr("Legenda"), self.legenda_unica), (self.tr("Textos"), self.lista), ("", botoes),
+            (self.tr("Texto"), self.texto), (self.tr("Lugar (x, y)"), lugar), (self.tr("Seta"), self.com_seta),
+            (self.tr("Ponta (x, y)"), seta), (self.tr("Tamanho"), estilo)],
             chave="textos_da_figura")
         coluna = QVBoxLayout(self)
         coluna.setContentsMargins(0, 0, 0, 0)

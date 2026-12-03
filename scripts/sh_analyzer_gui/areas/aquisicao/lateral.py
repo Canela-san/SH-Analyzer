@@ -322,7 +322,10 @@ class BarraLateral(QWidget):
                 traduzir("Nenhuma placa achada.")
         else:
             texto = ""
-        if c.falhas_da_busca:
+        if c.sem_a_biblioteca:
+            texto = traduzir("Sem o asyncssh, a biblioteca da conexão, este Python não procura nem conecta a placa "
+                             "(o instalador do SH-Analyzer a traz).")
+        elif c.falhas_da_busca:
             nomes = [NOMES_DAS_FONTES.get(f.split(":")[0], f.split(":")[0]) for f in c.falhas_da_busca]
             texto = " ".join(x for x in (texto, traduzir("Não deu para procurar por {}.").format(", ".join(nomes)))
                              if x)

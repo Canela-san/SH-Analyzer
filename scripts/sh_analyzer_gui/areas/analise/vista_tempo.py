@@ -1045,6 +1045,10 @@ class VistaDeTempo(QWidget):
         if campos & {"faixa", "fonte"}:          # outra faixa, ou os dados da fonte (a captura localizada)
             self.reconstruir()
             return
+        if campos & {"unidade", "cor"}:
+            # O rótulo da faixa não depende do desenho: com a captura ainda carregando (o traço sem o item), a
+            # unidade nova também vale (antes, o eixo ficava com a de antes até outra mudança).
+            self._rotular_faixas()
         item, chip, r = self.itens.get(traco), self.chips.get(traco), traco.receita
         if item is not None:
             if campos & {"cadeia", "ganho", "offset", "deslocamento_s"} and item.getViewBox() is not None:
@@ -1053,7 +1057,6 @@ class VistaDeTempo(QWidget):
                 item.getViewBox().disableAutoRange()
             if "cor" in campos:
                 item.definir_cor(cor_do_traco(r.cor, aparencia().tema)[0])
-                self._rotular_faixas()
             if "cadeia" in campos:
                 antes = self.materializacoes.estado_de(traco)
                 if self._acompanhar(traco) is not antes:
@@ -1066,8 +1069,6 @@ class VistaDeTempo(QWidget):
                     self._refazer_minimapa()
             if campos & {"ganho", "offset"}:
                 item.definir_afim(*self._afim(traco))
-            if "unidade" in campos:
-                self._rotular_faixas()
             self._espera_da_medida.start()
             if "deslocamento_s" in campos:
                 item.definir_t0(r.deslocamento_s)

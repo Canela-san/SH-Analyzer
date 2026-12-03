@@ -9,6 +9,7 @@ por um que só anota).
 from __future__ import annotations
 
 import platform
+import re
 import sys
 from importlib import metadata
 
@@ -37,13 +38,11 @@ def versao() -> str:
 
 
 def url_das_notas(versao_: str) -> str | None:
-    """A página da release desta versão (``None`` fora de uma versão publicada). A tag de uma versão ``X.Y.0`` é
-    ``vX.Y`` (a v0.9, a v1.0); a das outras, ``vX.Y.Z``."""
-    if not versao_[:1].isdigit():
+    """A página da release desta versão (``None`` fora de uma versão publicada). A versão tem sempre os três números
+    (``X.Y.Z``), e a tag é ela com o ``v``: a 1.1.0 é a ``v1.1.0`` (``empacotamento/LANCAR.md``)."""
+    if not re.fullmatch(r"\d+\.\d+\.\d+", versao_):
         return None
-    partes = versao_.split(".")
-    tag = ".".join(partes[:2]) if len(partes) == 3 and partes[2] == "0" else versao_
-    return f"{URL_DO_REPOSITORIO}/releases/tag/v{tag}"
+    return f"{URL_DO_REPOSITORIO}/releases/tag/v{versao_}"
 
 
 def citacao(versao_: str) -> str:

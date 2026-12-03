@@ -198,6 +198,20 @@ def test_o_pacote_deb(tmp_path):
         assert not caminho.stat().st_mode & 0o022, caminho                  # o root é o único que escreve
 
 
+def test_cada_formato_das_figuras_tem_o_backend_no_pacote():
+    """O Matplotlib grava cada formato com um backend carregado pelo nome; o pacote leva os de todos os formatos
+    das Figuras (a v1.1.0 saiu sem o do SVG, do PDF, do EPS e do PGF)."""
+    pytest.importorskip("matplotlib")
+    import receita
+    from matplotlib.backend_bases import _default_backends
+    from sh_analyzer_gui.dados.exportar_figura import FORMATOS
+
+    for formato in FORMATOS:
+        if formato == "pgfplots":                     # o código do pgfplots e o CSV, escritos à mão
+            continue
+        assert _default_backends[formato] in receita.BACKENDS_DO_MATPLOTLIB, formato
+
+
 def test_a_versao_do_pacote():
     import deb
 
