@@ -97,7 +97,7 @@ def mudar_tema(modo: str) -> None:
 
 
 def tela_de_carregamento_salva() -> str:
-    """O estilo da tela de carregamento (``tela_de_carregamento.ESTILOS``; o ciclo, o padrão)."""
+    """O estilo da tela de carregamento (``tela_de_carregamento.ESTILOS``; o espectro, o padrão)."""
     return carregamento.estilo_salvo()
 
 

@@ -3,11 +3,12 @@ abre já pronta, com tudo funcionando. Sem barra de progresso nem estimativa de 
 
 **Os estilos** (:data:`ESTILOS`, escolhidos nas Configurações, em Aparência, junto do tema, com um "Ver" para cada):
 
-* **Ciclo** (o padrão): o ciclo da marca, o de 60 Hz com a ondulação dos supraharmônicos na metade negativa, varrido
-  pelo feixe de um osciloscópio, com o rastro de fósforo que esmaece;
-* **Espectro**: um espectro vivo, com os harmônicos, uma emissão em dois picos e o piso de ruído, e o cursor que
-  passa por ele;
+* **Espectro** (o padrão, desde a v1.1.3): um espectro vivo, com os harmônicos, uma emissão em dois picos e o piso de
+  ruído, e o cursor que passa por ele;
+* **Ciclo**: o ciclo da marca, o de 60 Hz com a ondulação dos supraharmônicos na metade negativa, varrido pelo feixe
+  de um osciloscópio, com o rastro de fósforo que esmaece;
 * **Lissajous**: a figura de X-Y de um osciloscópio (3:2), com a fase andando devagar;
+* **Aleatória**: um dos três, sorteado a cada partida (e a cada "Ver");
 * **Nenhuma**: sem a tela (a janela aparece na hora, e termina de carregar já na tela, como antes da v1.1.2).
 
 As cores são as do tema escolhido (o claro, o escuro, o acento e o alto contraste); com o movimento reduzido (o das
@@ -54,8 +55,8 @@ from .tema.tokens import FONTE_INTERFACE, FONTE_MONO, Tema
 OPCAO = "--tela-de-carregamento"
 """A opção do executável que roda só a tela (o processo à parte)."""
 CHAVE = "aparencia/tela_de_carregamento"
-ESTILOS = ("ciclo", "espectro", "lissajous", "nenhuma")
-PADRAO = "ciclo"
+ESTILOS = ("espectro", "ciclo", "lissajous", "aleatoria", "nenhuma")
+PADRAO = "espectro"
 
 
 def N_(texto: str) -> str:
@@ -63,7 +64,8 @@ def N_(texto: str) -> str:
     return texto
 
 
-NOMES = {"ciclo": N_("Ciclo"), "espectro": N_("Espectro"), "lissajous": "Lissajous", "nenhuma": N_("Nenhuma")}
+NOMES = {"espectro": N_("Espectro"), "ciclo": N_("Ciclo"), "lissajous": "Lissajous", "aleatoria": N_("Aleatória"),
+         "nenhuma": N_("Nenhuma")}
 VARIAVEL_PARA_DESLIGAR = "SH_ANALYZER_SEM_TELA_DE_CARREGAMENTO"
 """Com ela no ambiente, a partida não lança a tela (quem roda o aplicativo por script, ou depura a partida)."""
 MAXIMO_S = 90.0
@@ -71,6 +73,9 @@ MAXIMO_S = 90.0
 VARIAVEL_DO_RELATORIO = "SH_ANALYZER_TELA_RELATORIO"
 """Com ela, o processo da tela escreve na saída de erros quantos quadros pintou e em quanto tempo (a conferência do
 pacote e os testes: a animação andou enquanto o aplicativo carregava)."""
+
+SO_DO_APLICATIVO = ("SHAN_COMO_PYTHON", "XDG_ACTIVATION_TOKEN", "DESKTOP_STARTUP_ID")
+"""As variáveis do ambiente que o processo da tela não herda."""
 
 LARGURA, ALTURA = 520, 320            # o cartão, em pixels lógicos
 SOMBRA = 18                           # a margem da sombra em volta dele
@@ -84,6 +89,11 @@ def estilo_salvo() -> str:
     """O estilo gravado nas Configurações (:data:`PADRAO` sem um válido)."""
     estilo = ler_texto(CHAVE, PADRAO)
     return estilo if estilo in ESTILOS else PADRAO
+
+
+def sortear(estilo: str) -> str:
+    """O desenho de ``estilo``: o da "aleatoria" é um dos desenhos, sorteado (nunca a "nenhuma")."""
+    return random.choice(tuple(DESENHOS)) if estilo == "aleatoria" else estilo
 
 
 # ---------------------------------------------------------------------------
@@ -368,12 +378,17 @@ class TelaDeCarregamento(QWidget):
 
     def __init__(self, estilo: str, tema: Tema, versao: str = "", *, parado: bool = False, previa: bool = False,
                  parent: QWidget | None = None):
-        flags = Qt.WindowType.SplashScreen | Qt.WindowType.FramelessWindowHint
-        if previa:
-            flags |= Qt.WindowType.WindowStaysOnTopHint
+        # Sem o foco: o compositor não a marca como a janela ativa (o contorno colorido que o COSMIC e outros desenham
+        # em volta da janela inteira, a margem da sombra junto). A prévia é uma dica presa à janela das Configurações
+        # (no Wayland, um popup dela, que não é uma janela à parte); no X11, nenhuma das duas passa pelo gerenciador.
+        tipo = Qt.WindowType.ToolTip if previa else Qt.WindowType.SplashScreen
+        flags = tipo | Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowDoesNotAcceptFocus
+        if QGuiApplication.platformName() == "xcb":
+            flags |= Qt.WindowType.X11BypassWindowManagerHint
         super().__init__(parent, flags)
         self.setObjectName("tela_de_carregamento")
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, previa)
         self.setAccessibleName("SH-Analyzer")
         self.estilo = estilo if estilo in DESENHOS else PADRAO
@@ -453,13 +468,14 @@ class TelaDeCarregamento(QWidget):
 def mostrar_previa(estilo: str, janela: QWidget | None = None, segundos: float = 3.5) -> TelaDeCarregamento | None:
     """A prévia das Configurações: a tela de ``estilo`` sobre a janela, por ``segundos`` (um clique a fecha antes),
     no tema e no movimento de agora. None para "nenhuma"."""
+    estilo = sortear(estilo)
     if estilo not in DESENHOS:
         return None
     from .app import versao
     from .tema.aplicar import aparencia
 
     tela = TelaDeCarregamento(estilo, aparencia().tema, versao(), parado=aparencia().movimento_reduzido,
-                              previa=True)
+                              previa=True, parent=janela)
     sobre = QRectF(janela.frameGeometry()) if janela is not None and janela.isVisible() else None
     tela.mostrar(sobre)
     QTimer.singleShot(int(segundos * 1000), tela, tela.terminar)
@@ -502,6 +518,18 @@ def _onde_a_janela_abre() -> QRectF | None:
         return None
     tela = QGuiApplication.screenAt(medida.geometry().center())
     return QRectF(medida.geometry()) if tela is not None else None
+
+
+def _pelo_xwayland() -> bool:
+    """Numa sessão Wayland com o XWayland, a tela vai pelo X11 (antes da ``QApplication``), como uma janela que o
+    compositor não gerencia: sem o contorno da janela ativa, e no centro da tela (no Wayland, quem a posiciona é o
+    compositor). Sem o XWayland, ou com o ``QT_QPA_PLATFORM`` de quem abriu, fica como está."""
+    if not sys.platform.startswith("linux") or os.environ.get("QT_QPA_PLATFORM"):
+        return False
+    if not (os.environ.get("WAYLAND_DISPLAY") and os.environ.get("DISPLAY")):
+        return False
+    os.environ["QT_QPA_PLATFORM"] = "xcb;wayland"         # o Wayland se o X11 não subir
+    return True
 
 
 def _escala_salva() -> None:
@@ -560,8 +588,9 @@ def rodar(argv: list[str]) -> int:
     def valor(opcao: str, padrao: str = "") -> str:
         return argv[argv.index(opcao) + 1] if opcao in argv[:-1] else padrao
 
-    estilo = valor(OPCAO, PADRAO)
+    estilo = sortear(valor(OPCAO, PADRAO))
     _escala_salva()
+    pelo_x11 = _pelo_xwayland()
     if sys.platform == "darwin":
         QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_PluginApplication, True)    # sem a barra de menus
     app = QApplication.instance() or QApplication([argv[0] if argv else "sh-analyzer-gui"])
@@ -579,7 +608,8 @@ def rodar(argv: list[str]) -> int:
     threading.Thread(target=_ouvir_a_entrada, args=(aviso,), daemon=True).start()
     por = float(valor("--por", "0") or 0)
     QTimer.singleShot(int((por if por > 0 else MAXIMO_S) * 1000), tela.terminar)
-    tela.mostrar(_onde_a_janela_abre())
+    # Pelo XWayland, a geometria gravada não tem a posição (o Wayland não a conta): no centro da tela.
+    tela.mostrar(None if pelo_x11 and app.platformName() == "xcb" else _onde_a_janela_abre())
     codigo = app.exec()
     if os.environ.get(VARIAVEL_DO_RELATORIO):
         sys.stderr.write(f"quadros={tela.quadros_pintados} segundos={tela.tempo:.3f}\n")
@@ -624,12 +654,13 @@ def iniciar(versao: str = "", tema: str = "") -> Carregamento | None:
     estilo = estilo_salvo()
     if estilo == "nenhuma" or os.environ.get(VARIAVEL_PARA_DESLIGAR):
         return None
-    ambiente = {k: v for k, v in os.environ.items() if k != "SHAN_COMO_PYTHON"}
+    # O pedido de ativação de quem abriu (o lançador) fica para a janela do aplicativo, não para a tela.
+    ambiente = {k: v for k, v in os.environ.items() if k not in SO_DO_APLICATIVO}
     erros = None if os.environ.get(VARIAVEL_DO_RELATORIO) else subprocess.DEVNULL
     # No Windows, o python.exe de fora do pacote abriria um console junto (o pacote não tem console).
     sem_console = getattr(subprocess, "CREATE_NO_WINDOW", 0) if not getattr(sys, "frozen", False) else 0
     try:
-        processo = subprocess.Popen(comando(estilo, versao, tema), stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+        processo = subprocess.Popen(comando(sortear(estilo), versao, tema), stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
                                     stderr=erros, env=ambiente, close_fds=True, creationflags=sem_console)
     except OSError:
         return None

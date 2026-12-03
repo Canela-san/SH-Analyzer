@@ -13,7 +13,7 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("pytestqt")
 
-from PySide6.QtCore import QRectF  # noqa: E402
+from PySide6.QtCore import QRectF, Qt  # noqa: E402
 from PySide6.QtGui import QColor, QImage, QPainter  # noqa: E402
 from sh_analyzer_gui import inicio, preferencias  # noqa: E402
 from sh_analyzer_gui import tela_de_carregamento as tc  # noqa: E402
@@ -102,17 +102,56 @@ def test_iniciar_respeita_a_escolha_e_a_variavel(config_limpa, monkeypatch):
     monkeypatch.setattr(tc.subprocess, "Popen", Falso)
     monkeypatch.delenv(tc.VARIAVEL_PARA_DESLIGAR, raising=False)
     assert isinstance(tc.iniciar("1.1.2"), tc.Carregamento)
-    assert tc.OPCAO in lancados[-1] and "ciclo" in lancados[-1] and "1.1.2" in lancados[-1]      # o padrão
-    gravar(tc.CHAVE, "espectro")
+    assert tc.OPCAO in lancados[-1] and "espectro" in lancados[-1] and "1.1.2" in lancados[-1]   # o padrão
+    gravar(tc.CHAVE, "ciclo")
     tc.iniciar("1.1.2")
-    assert "espectro" in lancados[-1]
+    assert "ciclo" in lancados[-1]
+    gravar(tc.CHAVE, "aleatoria")                  # um dos desenhos, sorteado; todos saem, e nunca a "nenhuma"
+    sorteados = set()
+    for _ in range(60):
+        tc.iniciar("1.1.2")
+        sorteados.add(lancados[-1][lancados[-1].index(tc.OPCAO) + 1])
+    assert sorteados == set(tc.DESENHOS)
     gravar(tc.CHAVE, "nenhuma")
     assert tc.iniciar() is None
     gravar(tc.CHAVE, "um estilo que não existe")
-    assert tc.estilo_salvo() == "ciclo"
+    assert tc.estilo_salvo() == "espectro"
     monkeypatch.setenv(tc.VARIAVEL_PARA_DESLIGAR, "1")
     n = len(lancados)
     assert tc.iniciar() is None and len(lancados) == n
+
+
+def test_sem_o_contorno_da_janela_ativa(qapp, config_limpa, monkeypatch):
+    """O contorno que o compositor desenha em volta da janela ativa (o do COSMIC, na margem da sombra): a tela não pega
+    o foco; numa sessão Wayland, vai pelo XWayland, fora do gerenciador; e o pedido de ativação de quem abriu fica
+    para a janela do aplicativo."""
+    tela = tc.TelaDeCarregamento("espectro", TEMAS["escuro"])
+    assert tela.windowFlags() & Qt.WindowType.WindowDoesNotAcceptFocus
+    assert tela.testAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+    tela.deleteLater()
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.delenv("QT_QPA_PLATFORM", raising=False)
+    monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-1")
+    monkeypatch.delenv("DISPLAY", raising=False)
+    assert not tc._pelo_xwayland()                                # sem o XWayland: fica no Wayland
+    monkeypatch.setenv("DISPLAY", ":1")
+    assert tc._pelo_xwayland() and os.environ["QT_QPA_PLATFORM"] == "xcb;wayland"
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    assert not tc._pelo_xwayland() and os.environ["QT_QPA_PLATFORM"] == "offscreen"
+    ambientes = []
+
+    class Falso:
+        def __init__(self, _comando, env, **_):
+            ambientes.append(env)
+            self.stdin = None
+
+    monkeypatch.setattr(tc.subprocess, "Popen", Falso)
+    monkeypatch.delenv(tc.VARIAVEL_PARA_DESLIGAR, raising=False)
+    monkeypatch.setenv("XDG_ACTIVATION_TOKEN", "do-lancador")
+    monkeypatch.setenv("DESKTOP_STARTUP_ID", "do-lancador")
+    tc.iniciar("1.1.3")
+    assert "XDG_ACTIVATION_TOKEN" not in ambientes[-1] and "DESKTOP_STARTUP_ID" not in ambientes[-1]
+    assert os.environ["XDG_ACTIVATION_TOKEN"] == "do-lancador"
 
 
 def test_a_partida_nao_lanca_a_tela_para_so_escrever(monkeypatch, capsys):
@@ -142,7 +181,7 @@ def test_a_escolha_nas_configuracoes_com_a_previa(janela, qtbot):  # noqa: F811
     dialogo = janela.abrir_configuracoes("aparencia")
     caixa = dialogo.tela_de_carregamento
     assert [caixa.itemData(i) for i in range(caixa.count())] == list(tc.ESTILOS)
-    assert caixa.currentData() == "ciclo" and dialogo.ver_a_tela.isEnabled()
+    assert caixa.currentData() == "espectro" and dialogo.ver_a_tela.isEnabled()
     caixa.setCurrentIndex(tc.ESTILOS.index("lissajous"))
     caixa.activated.emit(caixa.currentIndex())
     assert preferencias.tela_de_carregamento_salva() == "lissajous"
@@ -151,6 +190,11 @@ def test_a_escolha_nas_configuracoes_com_a_previa(janela, qtbot):  # noqa: F811
     qtbot.waitUntil(lambda: previa.quadros_pintados >= 3, timeout=3_000)
     dialogo.ver_a_tela.click()                                    # de novo: a de antes fecha
     assert dialogo.previa_da_tela is not previa and dialogo.previa_da_tela.isVisible()
+    assert dialogo.previa_da_tela.parentWidget() is dialogo         # presa às Configurações: sem o contorno
+    dialogo.previa_da_tela.terminar()
+    caixa.setCurrentIndex(tc.ESTILOS.index("aleatoria"))
+    caixa.activated.emit(caixa.currentIndex())
+    assert dialogo.previa_da_tela.estilo in tc.DESENHOS and dialogo.ver_a_tela.isEnabled()
     dialogo.previa_da_tela.terminar()
     caixa.setCurrentIndex(tc.ESTILOS.index("nenhuma"))
     caixa.activated.emit(caixa.currentIndex())
