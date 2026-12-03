@@ -56,6 +56,25 @@ def test_os_pedacos_dao_as_mesmas_janelas(rede):
     assert np.allclose(em_pedacos.valores["thd"][:n], inteiro.valores["thd"][:n], rtol=1e-3)
 
 
+def test_a_fundamental_do_pedaco_anterior_nao_muda_os_instantes(rede, monkeypatch):
+    """O corte do filtro dos cruzamentos sai da fundamental medida no pedaço anterior, sem a FFT de cada pedaço
+    (v1.1, D.1): os instantes e os índices são os mesmos de estimar em cada um."""
+    rapido = q.indices(trecho(rede), pedaco=50_000)
+    pedidas = []
+    original = q.api.cruzamentos_da_fundamental
+
+    def sem_a_anterior(x, taxa, fmin, fmax, freq_estimada=None):
+        pedidas.append(freq_estimada)
+        return original(x, taxa, fmin, fmax)
+
+    monkeypatch.setattr(q.api, "cruzamentos_da_fundamental", sem_a_anterior)
+    lento = q.indices(trecho(rede), pedaco=50_000)
+    assert sum(p is not None for p in pedidas) >= len(pedidas) - 1 > 0          # só o primeiro pedaço estima
+    np.testing.assert_allclose(rapido.inicios_s, lento.inicios_s, rtol=0, atol=1e-9)
+    for nome in ("frequencia", "rms", "thd"):
+        np.testing.assert_allclose(rapido.valores[nome], lento.valores[nome], rtol=1e-9)
+
+
 def test_os_afundamentos_e_as_elevacoes(tmp_path):
     t = np.arange(int(FS * 3)) / FS
     amplitude = np.full(len(t), 8.0)

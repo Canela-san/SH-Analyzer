@@ -22,6 +22,7 @@ from PySide6.QtWidgets import QWidget
 
 from ...dados.grafico_generico import (
     Barras,
+    BarrasDeErro,
     EixoGenerico,
     GraficoGenerico,
     Imagem,
@@ -152,6 +153,27 @@ def _pontos(item: pg.ScatterPlotItem, cores: _Cores) -> list:
                   marcador, cor, float(o.get("size") or 6.0))]
 
 
+def _barras_de_erro(item: pg.ErrorBarItem, log_x: bool, log_y: bool, cores: _Cores) -> list:
+    """As barras verticais do ``ErrorBarItem`` (o ``height`` ou o ``top`` e o ``bottom``), nas unidades dos dados."""
+    o = item.opts
+    if o.get("x") is None or o.get("y") is None:
+        return []
+    x, y = np.asarray(o["x"], dtype=float), np.asarray(o["y"], dtype=float)
+    if o.get("height") is not None:
+        abaixo = acima = np.broadcast_to(np.asarray(o["height"], dtype=float) / 2, y.shape)
+    elif o.get("top") is not None or o.get("bottom") is not None:
+        acima = np.broadcast_to(np.asarray(o.get("top") if o.get("top") is not None else 0.0, dtype=float), y.shape)
+        abaixo = np.broadcast_to(np.asarray(o.get("bottom") if o.get("bottom") is not None else 0.0, dtype=float),
+                                 y.shape)
+    else:
+        return []
+    if log_y:                                      # as pontas no log10: de volta aos valores
+        y, abaixo, acima = 10.0 ** y, 10.0 ** y - 10.0 ** (y - abaixo), 10.0 ** (y + acima) - 10.0 ** y
+    cor, _tracejado = cores.da_caneta(o.get("pen"))
+    return [BarrasDeErro(10.0 ** x if log_x else x, y, np.asarray(abaixo, dtype=float), np.asarray(acima, dtype=float),
+                         cor)]
+
+
 def _barras(item: pg.BarGraphItem, cores: _Cores) -> list:
     o = item.opts
 
@@ -226,9 +248,11 @@ def _eixo(plot: pg.PlotItem, cores: _Cores) -> EixoGenerico:
     log_x, log_y = bool(eixo_x.logMode), bool(eixo_y.logMode)
     artistas: list = []
     for item in plot.items:
-        if not item.isVisible():
+        if not item.isVisible() or getattr(item, "so_na_tela", False):     # os valores sob o mouse, a grade
             continue
-        if isinstance(item, pg.PlotDataItem):
+        if isinstance(item, pg.ErrorBarItem):
+            artistas += _barras_de_erro(item, log_x, log_y, cores)
+        elif isinstance(item, pg.PlotDataItem):
             artistas += _linha(item, cores)
         elif isinstance(item, pg.ScatterPlotItem):
             artistas += _pontos(item, cores)

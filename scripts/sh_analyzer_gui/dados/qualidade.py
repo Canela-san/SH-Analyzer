@@ -164,8 +164,11 @@ def _indices_da_janela(x: np.ndarray, n_ciclos: int, duracao_s: float, taxa_hz: 
             "supra_2_9k": faixas[0], "supra_9_150k": faixas[1]}
 
 
-def _cruzamentos(x: np.ndarray, taxa_hz: float) -> tuple[np.ndarray, float]:
-    return api.cruzamentos_da_fundamental(x, taxa_hz, api.FREQ_MIN_FUNDAMENTAL, api.FREQ_MAX_FUNDAMENTAL)
+def _cruzamentos(x: np.ndarray, taxa_hz: float, estimada: float | None = None) -> tuple[np.ndarray, float]:
+    """Os cruzamentos da fundamental do pedaço. ``estimada``: a frequência medida no pedaço anterior (ela só escolhe o
+    corte do passa-baixa, e a FFT que a estimaria era mais da metade do custo dos índices: v1.1, D.1)."""
+    return api.cruzamentos_da_fundamental(x, taxa_hz, api.FREQ_MIN_FUNDAMENTAL, api.FREQ_MAX_FUNDAMENTAL,
+                                          freq_estimada=estimada)
 
 
 def indices(trecho: TrechoDoTraco, *, progresso: Callable[[float], None] | None = None,
@@ -182,6 +185,7 @@ def indices(trecho: TrechoDoTraco, *, progresso: Callable[[float], None] | None 
     inicios, linhas, extremos = [], [], []
     sem_fundamental = 0
     n_ciclos = None
+    estimada = None                        # a fundamental do pedaço anterior: o corte do filtro do próximo
     pos, alvo, continua = a, float(a), False
     while pos < fim:
         if cancelado is not None and cancelado():
@@ -189,11 +193,13 @@ def indices(trecho: TrechoDoTraco, *, progresso: Callable[[float], None] | None 
         b = min(fim, pos + pedaco)
         x = ler(trecho, pos, b)
         try:
-            cruz, f1 = _cruzamentos(x, taxa)
+            cruz, f1 = _cruzamentos(x, taxa, estimada)
         except api.ErroSHAN:
             sem_fundamental += 1
+            estimada = None
             pos, alvo, continua = b, float(b), False
             continue
+        estimada = f1
         if n_ciclos is None:
             n_ciclos = 12 if f1 > 55.0 else 10
         if continua:

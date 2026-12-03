@@ -124,6 +124,7 @@ class VistaDePerfis(QWidget):
         self.eixos["fase"][0].definir_rotulo(self.tr("frequência"), "Hz")
         self.valor_no_mouse = pg.TextItem(anchor=(0, 1))
         self.valor_no_mouse.setZValue(30)
+        self.valor_no_mouse.so_na_tela = True
         self.valor_no_mouse.hide()
         self.magnitude.addItem(self.valor_no_mouse, ignoreBounds=True)
         self.grafico.scene().sigMouseMoved.connect(self._mouse_moveu)

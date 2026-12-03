@@ -109,14 +109,18 @@ trecho (-60 dB): abaixo disso, os cruzamentos por zero são de ruído."""
 
 
 def cruzamentos_da_fundamental(sinal: np.ndarray, fs: float, freq_min: float,
-                               freq_max: float) -> tuple[np.ndarray, float]:
+                               freq_max: float, freq_estimada: float | None = None) -> tuple[np.ndarray, float]:
     """Instantes (em amostras, com fração) dos cruzamentos por zero ascendentes da FUNDAMENTAL de ``sinal``, e a
     frequência média medida por eles. O sinal é centrado e passa por um passa-baixa abaixo do 3º harmônico antes da
     detecção, para que ruído e supraharmônicos não criem cruzamentos falsos. Erro se não há uma fundamental em
     [freq_min, freq_max] (um --filtro-passa-alta acima dela, um sinal de teste sem a rede).
 
-    É a base de :func:`recortar_ciclos_inteiros` (``--fft``) e das janelas sincronizadas do ``--bandas-iec``."""
-    freq_estimada = estimar_frequencia_fundamental(sinal, fs, freq_min, freq_max)
+    É a base de :func:`recortar_ciclos_inteiros` (``--fft``) e das janelas sincronizadas do ``--bandas-iec``.
+
+    ``freq_estimada``: a estimativa grosseira já conhecida (a medida no pedaço anterior de um trecho longo), que só
+    escolhe o corte do passa-baixa; sem ela, a FFT do sinal inteiro a estima (mais da metade do custo daqui)."""
+    if freq_estimada is None or not (0.5 * freq_min <= freq_estimada <= 2.0 * freq_max):
+        freq_estimada = estimar_frequencia_fundamental(sinal, fs, freq_min, freq_max)
 
     # Remove nível DC antes de filtrar/detectar cruzamentos: sem isso, um
     # sinal com offset residual poderia nunca cruzar o zero literal.

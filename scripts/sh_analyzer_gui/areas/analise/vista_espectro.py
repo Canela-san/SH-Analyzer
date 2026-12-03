@@ -314,6 +314,7 @@ class VistaDeEspectro(QWidget):
         self.ponto_no_mouse.setZValue(49)
         for item in (self.valor_no_mouse, self.ponto_no_mouse):
             item.hide()
+            item.so_na_tela = True                       # a figura da vista não os desenha
             self.grafico.addItem(item, ignoreBounds=True)
         self.grafico.scene().sigMouseMoved.connect(self._mouse_movido)
         self.ferramentas = FerramentasDosGraficos(self, graficos=lambda: [self.grafico.getPlotItem()],

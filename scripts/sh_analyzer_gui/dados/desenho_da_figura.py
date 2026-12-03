@@ -1125,7 +1125,7 @@ def _desenhar_o_generico(eixos: list, plano: _Plano, figura: Figura) -> None:
     (o fixo do painel, num eixo só), a paleta nas linhas, os nomes e os limites do painel, os números do idioma."""
     from matplotlib.colors import ListedColormap
 
-    from .grafico_generico import Barras, Imagem, Linha, Preenchimento, Regiao, Reta, Texto
+    from .grafico_generico import Barras, BarrasDeErro, Imagem, Linha, Preenchimento, Regiao, Reta, Texto
 
     painel, separador, g = plano.painel, figura.separador_decimal, plano.generico
     um = len(g.eixos) == 1
@@ -1195,6 +1195,8 @@ def _desenhar_o_generico(eixos: list, plano: _Plano, figura: Figura) -> None:
             elif isinstance(a, Preenchimento):
                 eixo.fill_between(np.asarray(a.x) * fx, np.asarray(a.y_baixo) * fy, np.asarray(a.y_alto) * fy,
                                   color=a.cor, alpha=a.alfa, linewidth=0)
+            elif isinstance(a, BarrasDeErro):
+                desenhar_barras_de_erro(eixo, a, fx, fy, largura)
         if e.log_x:
             eixo.set_xscale("log")
         if e.log_y or (um and painel.escala_y == "log"):
@@ -1218,6 +1220,21 @@ def _desenhar_o_generico(eixos: list, plano: _Plano, figura: Figura) -> None:
         eixo.set_ylabel(_rotulo(_seguro(e.nome_y), painel.nome_y if um else None,
                                 f"{py}{e.unidade_y}" if e.unidade_y else ""))
         _legenda(eixo, painel, linhas)
+
+
+def desenhar_barras_de_erro(eixo, a, fx: float, fy: float, largura: float):
+    """As barras de erro como uma linha só, com um NaN entre as barras (e não o ``errorbar`` do Matplotlib, uma
+    coleção que o pacote reproduzível não descreve)."""
+    x, y = np.asarray(a.x, dtype=float) * fx, np.asarray(a.y, dtype=float) * fy
+    baixo, alto = y - np.asarray(a.abaixo, dtype=float) * fy, y + np.asarray(a.acima, dtype=float) * fy
+    finitos = np.isfinite(x) & np.isfinite(baixo) & np.isfinite(alto)
+    n = int(finitos.sum())
+    if not n:
+        return None
+    xs = np.column_stack([x[finitos], x[finitos], np.full(n, np.nan)]).ravel()
+    ys = np.column_stack([baixo[finitos], alto[finitos], np.full(n, np.nan)]).ravel()
+    linha, = eixo.plot(xs, ys, color=a.cor, linestyle="-", linewidth=largura * 0.8, label="_barras_de_erro")
+    return linha
 
 
 def _extremos(e, eixo: str) -> tuple[float, float] | None:

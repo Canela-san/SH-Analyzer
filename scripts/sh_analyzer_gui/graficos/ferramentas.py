@@ -191,8 +191,9 @@ class _Marcas:
         self.texto.setZValue(60)
         self.pontos = pg.ScatterPlotItem(size=7, pen=pg.mkPen(None))
         self.pontos.setZValue(59)
-        self.pontos.sem_valores = True
-        self.texto.sem_valores = True
+        for item in (self.texto, self.pontos):
+            item.sem_valores = True                    # nem os valores os leem,
+            item.so_na_tela = True                     # nem a figura os desenha
         for item in (self.texto, self.pontos):
             item.hide()
             plot.addItem(item, ignoreBounds=True)

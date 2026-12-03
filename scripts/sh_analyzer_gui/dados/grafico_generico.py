@@ -91,6 +91,17 @@ class Preenchimento:
     alfa: float = 0.3
 
 
+@dataclass(frozen=True, eq=False)
+class BarrasDeErro:
+    """As barras de erro verticais dos pontos (os de calibração do Bode: ES-07): o quanto cada uma desce e sobe."""
+
+    x: np.ndarray
+    y: np.ndarray
+    abaixo: np.ndarray
+    acima: np.ndarray
+    cor: str = "#000000"
+
+
 @dataclass(frozen=True)
 class EixoGenerico:
     """Um eixo da vista (de cima para baixo): os artistas e o que os eixos dela mostram. ``nome_x`` e ``unidade_x``

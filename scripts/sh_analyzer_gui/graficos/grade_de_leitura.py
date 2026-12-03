@@ -87,6 +87,7 @@ class GradeDeLeitura(pg.GraphicsObject):
         self._principais: list[QLineF] = []
         self._secundarias: list[QLineF] = []
         self.setZValue(-90)                   # acima da grade do tema (-100), atrás das curvas
+        self.so_na_tela = True                # a figura tem a grade dela (o estilo)
         self.hide()
         for eixo in (eixo_x, eixo_y):
             sinal = getattr(eixo, "conversaoMudou", None)
