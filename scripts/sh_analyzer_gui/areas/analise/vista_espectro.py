@@ -101,6 +101,8 @@ class LinhasVerticais(pg.GraphicsObject):
         self._rotulos = list(rotulos) if rotulos is not None else None
         self._cor_do_texto = QColor(cor_do_texto) if cor_do_texto else QColor(caneta.color())
         self._fonte = fonte_mono(TAMANHOS["legenda"])
+        self._metricas = QFontMetricsF(self._fonte)                  # uma vez: o paint roda a cada quadro do zoom
+        self._passo = self._metricas.horizontalAdvance("00") + 6
 
     def viewRangeChanged(self) -> None:
         self.prepareGeometryChange()
@@ -123,8 +125,7 @@ class LinhasVerticais(pg.GraphicsObject):
         # Os números em pixels (a vista pode estar esticada): um a cada espaço que caiba o maior deles.
         transformacao = p.transform()
         topo = transformacao.mapRect(r).top()
-        metricas = QFontMetricsF(self._fonte)
-        passo = metricas.horizontalAdvance("00") + 6
+        metricas, passo = self._metricas, self._passo
         rotulos = [self._rotulos[i] for i in np.flatnonzero(dentro)]
         p.save()
         p.resetTransform()
