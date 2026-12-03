@@ -4,8 +4,8 @@ O plano do pedido de 02/12: o bug visual dos gráficos, a revisão dos cabeçalh
 grade), as Figuras mais fluidas, as propostas que faltam e uma lista nova. Cada fase diz o que muda, como e quando está
 pronta.
 
-**O estado:** as fases A (o bug) e B (a barra, a grade, as ferramentas e as setas) estão feitas; o resto segue
-na ordem da tabela do fim. As respostas do usuário de 02/12 estão na seção seguinte e
+**O estado:** as fases A (o bug), B (a barra, a grade, as ferramentas e as setas) e C (as Figuras) estão feitas;
+o resto segue na ordem da tabela do fim. As respostas do usuário de 02/12 estão na seção seguinte e
 já mudaram as fases B, D, F, G e H.
 
 **As regras de sempre:**
@@ -313,7 +313,28 @@ o Zoom em caixa estão em todos; as setas andam em todos.
 
 ---
 
-## C. As Figuras mais fluidas
+## C. As Figuras mais fluidas — feita em 02/12
+
+**O que foi feito** (sem o relato da figura que travou; a ordem foi a do plano, pelo que mais encurta o caminho):
+
+- **a lupa** pelo gesto: Ctrl e arrastar nos dados põe o inset com aquele trecho e as linhas de ligação
+  (`edicao_na_pagina.lupa`);
+- **o duplo clique nos dados** volta os limites aos da vista (o Ctrl e a roda já ampliavam; o arrasto já andava);
+- **as receitas** na seta do +: o tempo e o espectro um embaixo do outro (o espectro aberto se faltar) e as vistas
+  abertas numa grade (até seis; uma coluna com o x compartilhado quando são do mesmo tipo);
+- **o menu rápido da curva:** o clique direito no nome dela na legenda muda a cor (Okabe–Ito), a espessura, o
+  tracejado e o marcador;
+- **o teclado da página:** Ctrl+D duplica o painel, Delete o tira (ou esconde o elemento escolhido), Ctrl+Shift+C e
+  Ctrl+Shift+V copiam e colam o estilo do painel.
+
+**A medida (C.1), pelos gestos:** o tempo + o espectro: de 4 (abrir o espectro, a figura da vista, pôr um painel,
+arrastar a vista até ele) para **1** (a receita); o antes/depois em 2 × 2, com as quatro vistas abertas: de ~8 para
+**1**; o espectro com a lupa: de 6 (a figura, ligar o inset, digitar os quatro limites) para **2** (a figura e o
+Ctrl + arrasto), sem digitar limite nenhum. Os testes: `test_gui_figuras_v11.py`.
+
+**O que passou para a lista nova (E):** as anotações próprias da figura (a chave do Δf, o texto com fundo; a seta,
+a região e a cota já vêm das da vista) e a prévia como imagem no arrasto (o C.1 não mostrou espera que a pedisse).
+
 
 A edição com o mouse, os estilos, a prancheta e a exportação num gesto já existem (o `docs/gui-melhorias.md`, seção
 5). O que falta é o caminho do "quero esta figura" até ela pronta, com menos passos.
@@ -532,7 +553,7 @@ cobertura.
 |------|-------|---------|
 | A | O bug visual: as correções, o teste de consistência e o diagnóstico | **feita** |
 | B | A barra das vistas, o espectro, a grade, as funções entre as vistas e as setas | **feita** |
-| C | As Figuras: medir, depois as propostas na ordem medida | grande |
+| C | As Figuras: medir, depois as propostas na ordem medida | **feita** |
 | D.1 | As propostas sem a bancada | grande |
 | E | A lista nova | médio |
 | F | O inglês, o Windows por inteiro, o AppImage e o macOS | grande |

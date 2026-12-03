@@ -383,16 +383,25 @@ num segundo x em cima do espectro (50 ou 60 Hz). O estilo de um traço no painel
   e a borda de baixo da página;
 - **arrastar** a legenda a solta em qualquer lugar; o rótulo e os nomes dos eixos andam (em pt); a anotação anda
   inteira (a travada não); o inset anda, e muda de tamanho pelo canto de baixo à direita; arrastar os dados muda os
-  limites do painel, e **Ctrl e a roda** os ampliam; as divisões entre os painéis mudam as alturas e as larguras; a
-  borda de baixo muda a altura da figura. Cada arrasto é um passo de desfazer;
+  limites do painel, e **Ctrl e a roda** os ampliam; **o duplo clique nos dados** os volta aos da vista; as divisões
+  entre os painéis mudam as alturas e as larguras; a borda de baixo muda a altura da figura. Cada arrasto é um passo
+  de desfazer;
+- **a lupa:** **Ctrl e arrastar** um retângulo nos dados põe o inset do painel com aquele trecho e as linhas de
+  ligação (um inset que já havia dá lugar a ele, no mesmo canto);
 - **as guias** aparecem quando o elemento encosta na borda ou no meio de um eixo, do inset ou da página, e ele gruda;
   **Alt** solta;
 - **o teclado:** as setas movem o escolhido 0,5 pt (com Shift, 5 pt); Tab e Shift+Tab passam de um elemento a outro;
-  Esc o solta;
+  Esc o solta; **Ctrl+D** duplica o painel escolhido e **Delete** o tira (com um elemento escolhido, o esconde);
+  **Ctrl+Shift+C** copia o estilo do painel (a legenda, as escalas, os números, os textos, o estilo dos traços) e
+  **Ctrl+Shift+V** o cola em outro;
 - **o duplo clique** (ou Enter, ou F2) num texto o edita ali mesmo: o rótulo, o nome de um eixo, o texto de uma
   anotação ou o nome de um traço na legenda. Com `$`, a prévia da matemática aparece embaixo; Enter grava, Esc
   desiste.
 
+**As receitas** (a seta do +): "o tempo e o espectro, um embaixo do outro" (da vista de tempo aberta; o espectro é
+aberto na Análise se faltar) e "as vistas abertas numa grade" (até seis, em uma ou duas colunas).
+
+**O clique direito** no nome de uma curva na legenda muda ali mesmo a cor, a espessura, o tracejado e o marcador.
 **O clique direito** num elemento da página tem o estilo dele, esconder, "Como na vista" (volta ao automático) e
 "Ir para a vista" (a Análise, no trecho do painel). **Arrastar uma vista** da árvore do projeto ou da lista "Vistas"
 (ao lado das figuras) até uma célula vazia faz um painel; sobre um painel, troca a vista dele. **Shift e o arrasto**

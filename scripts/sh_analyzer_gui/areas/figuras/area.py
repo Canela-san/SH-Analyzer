@@ -76,6 +76,7 @@ from ...servicos.tarefas import Tarefa
 from ...tema.aplicar import aparencia
 from ...tema.icones import IconeDoTema
 from ...tema.tokens import CLARO, cor_do_traco
+from ..analise.barra_de_anotacao import amostra_de_cor
 from . import edicao_na_pagina as edicao
 from .conferencia import ConferenciaDaFigura
 from .dados_do_projeto import DadosDoProjeto
@@ -279,6 +280,12 @@ class AreaDeFiguras(QWidget):
         # escolhida sem querer). A página da figura escolhida muda no campo "Modelo" da aba Figura.
         self.menu_de_modelos = QMenu(self.nova)
         self.menu_de_modelos.setObjectName("modelos_de_pagina")
+        # As receitas (docs/gui-plano-v1.1.md, C.2): as figuras mais comuns num clique.
+        self.menu_de_modelos.addAction(self.tr("Receita: o tempo e o espectro, um embaixo do outro"),
+                                       lambda: self.receita_tempo_e_espectro())
+        self.menu_de_modelos.addAction(self.tr("Receita: as vistas abertas numa grade"),
+                                       lambda: self.receita_das_vistas())
+        self.menu_de_modelos.addSeparator()
         for m in fig.MODELOS:
             a = self.menu_de_modelos.addAction(miniatura_da_pagina(m.largura_mm, m.altura_mm), self.tr(
                 "Nova figura: {} ({} mm)").format(m.nome, f"{m.largura_mm:g}".replace(".", ",")))
@@ -319,6 +326,20 @@ class AreaDeFiguras(QWidget):
         self.pagina.vistaSolta.connect(self.soltar_vista)
         self.pagina.painelSolto.connect(self.soltar_painel)
         self.pagina.painelArrastado.connect(self.mover_na_prancheta)
+        self.pagina.lupaPedida.connect(self.lupa)
+        self.pagina.automaticoPedido.connect(self.limites_automaticos)
+        # O teclado da página (docs/gui-plano-v1.1.md, C.2): duplicar e tirar o painel, copiar e colar o estilo.
+        self._estilo_copiado: dict | None = None
+        for tecla, texto, fazer in (("Ctrl+D", self.tr("Duplicar o painel"), self.duplicar_painel),
+                                    (QKeySequence.StandardKey.Delete, self.tr("Tirar o painel (ou esconder o elemento)"),
+                                     self.tirar_o_escolhido),
+                                    ("Ctrl+Shift+C", self.tr("Copiar o estilo do painel"), self.copiar_estilo),
+                                    ("Ctrl+Shift+V", self.tr("Colar o estilo no painel"), self.colar_estilo)):
+            acao = QAction(texto, self.pagina)
+            acao.setShortcut(QKeySequence(tecla))
+            acao.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            acao.triggered.connect(lambda _=False, f=fazer: f())
+            self.pagina.addAction(acao)
         self.pagina.folha.texto_para_editar = self._texto_para_editar
         self._dpi_da_previa = 96.0
         self.propriedades = PropriedadesDaFigura()
@@ -675,6 +696,55 @@ class AreaDeFiguras(QWidget):
         self.escolher_figura(figura.id)
         return figura
 
+    # ------------------------------------------------------------------ as receitas (C.2)
+
+    def _nova_com_paineis(self, nome: str, vistas: list[Vista], colunas: int = 1) -> Figura:
+        """Uma figura com um painel por vista, em ``colunas`` colunas, a página alta o bastante para as linhas."""
+        n = len(vistas)
+        linhas = max(1, math.ceil(n / colunas))
+        pagina = fig.modelo("ieee_1")
+        altura = min(max(pagina.altura_mm, pagina.altura_mm * linhas * (0.8 if colunas == 1 else 1.0)),
+                     pagina.altura_maxima_mm)
+        paineis = tuple(fig.Painel(novo_id(), i // colunas, i % colunas, vista=v.id) for i, v in enumerate(vistas))
+        figura = fig.Figura(novo_id(), nome, "ieee_1", altura_mm=altura, linhas=linhas, colunas=colunas,
+                            paineis=paineis, eixos_x_compartilhados=colunas == 1 and n > 1 and
+                            len({v.tipo for v in vistas}) == 1)
+        self._empilhar(AdicionarFigura(self.projeto, figura))
+        self.escolher_figura(figura.id)
+        return figura
+
+    def receita_tempo_e_espectro(self) -> Figura | None:
+        """A vista de tempo (a aberta na Análise, ou a primeira) em cima e o espectro dela embaixo; sem o espectro, ele
+        é aberto na Análise."""
+        if self.projeto is None:
+            return None
+        ativa = self.vista_ativa()
+        tempo = ativa if ativa is not None and ativa.tipo == "tempo" else \
+            next((v for v in self.projeto.vistas if v.tipo == "tempo" and v.tracos), None)
+        if tempo is None:
+            Toast.mostrar(self.window(), self.tr("Plote um canal na Análise primeiro."), "aviso")
+            return None
+        primeira = next((v for v in self.projeto.vistas if v.tipo == "tempo"), None)
+        espectro = next((v for v in self.projeto.vistas if v.tipo == "espectro" and (
+            v.opcoes.vista_de_tempo == tempo.id or (v.opcoes.vista_de_tempo is None and tempo is primeira))), None)
+        if espectro is None and self.analise is not None:
+            self.analise.ativar_vista(tempo)
+            espectro = self.analise.abrir_espectro()
+        if espectro is None:
+            return None
+        return self._nova_com_paineis(self.tr("{} e o espectro").format(tempo.nome), [tempo, espectro])
+
+    def receita_das_vistas(self) -> Figura | None:
+        """As vistas do projeto que viram figura (até seis), numa grade de uma coluna (até duas) ou de duas."""
+        if self.projeto is None:
+            return None
+        vistas = [v for v in self.projeto.vistas if v.tipo in TIPOS_COM_FIGURA][:6]
+        if not vistas:
+            Toast.mostrar(self.window(), self.tr("Nenhuma vista para pôr na figura: plote um canal."), "aviso")
+            return None
+        n = len(self.projeto.figuras) + 1
+        return self._nova_com_paineis(self.tr("Figura {}").format(n), vistas, 1 if len(vistas) <= 2 else 2)
+
     def acrescentar_painel(self) -> None:
         figura = self.figura
         if figura is None:
@@ -805,6 +875,61 @@ class AreaDeFiguras(QWidget):
         elif m.painel is not None:
             self.mudar_anotacoes(m.painel, m.anotacoes, self.tr(m.texto))
 
+    def lupa(self, e, px0: float, py0: float, px1: float, py1: float) -> None:
+        """O Ctrl + arrasto nos dados: o trecho vira o inset do painel (a lupa), num passo de desfazer."""
+        figura = self.figura
+        if figura is None:
+            return
+        try:
+            self._aplicar(edicao.lupa(figura, e, px0, py0, px1, py1))
+        except (fig.FiguraInvalida, ValueError) as erro:
+            Toast.mostrar(self.window(), str(erro), "erro")
+
+    def limites_automaticos(self, e) -> None:
+        """O duplo clique nos dados: os limites do painel voltam aos da vista."""
+        figura = self.figura
+        if figura is not None and edicao.pode_voltar(figura, e):
+            self._aplicar(edicao.como_na_vista(figura, e))
+
+    def duplicar_painel(self) -> None:
+        figura = self.figura
+        if figura is None or not self.painel_id:
+            return
+        id_ = novo_id()
+        try:
+            m = edicao.duplicar_painel(figura, self.painel_id, id_)
+        except fig.FiguraInvalida as erro:
+            Toast.mostrar(self.window(), str(erro), "aviso")
+            return
+        if m is not None:
+            self._aplicar(m)
+            self.painel_id = id_
+
+    def tirar_o_escolhido(self) -> None:
+        """O Delete: o elemento escolhido some (se pode); sem ele, o painel escolhido sai."""
+        figura = self.figura
+        if figura is None:
+            return
+        e = self.pagina.folha.elemento
+        if e is not None and e.tipo != "eixo":
+            if edicao.pode_esconder(figura, e):
+                self._aplicar(edicao.esconder(figura, e, self.anotacoes_do_painel))
+            return
+        if self.painel_id and len(figura.paineis) > 1:
+            self._aplicar(edicao.tirar_o_painel(figura, self.painel_id))
+
+    def copiar_estilo(self) -> None:
+        figura = self.figura
+        painel = next((p for p in figura.paineis if p.id == self.painel_id), None) if figura is not None else None
+        if painel is not None:
+            self._estilo_copiado = edicao.estilo_do_painel(painel)
+            Toast.mostrar(self.window(), self.tr("O estilo do painel foi copiado: Ctrl+Shift+V cola em outro."), "info")
+
+    def colar_estilo(self) -> None:
+        figura = self.figura
+        if figura is not None and self.painel_id and self._estilo_copiado:
+            self._aplicar(edicao.colar_estilo(figura, self.painel_id, self._estilo_copiado))
+
     def arrastar_elemento(self, e, dx: float, dy: float, modo: str = "mover") -> None:
         """O elemento solto depois de arrastado (ou movido pelas setas): um passo de desfazer."""
         figura = self.figura
@@ -855,6 +980,8 @@ class AreaDeFiguras(QWidget):
             voltar = menu.addAction(self.tr("Como na vista"), lambda: self._aplicar(edicao.como_na_vista(self.figura, e)))
             voltar.setEnabled(edicao.pode_voltar(figura, e))
             voltar.setToolTip(self.tr("Volta ao automático: o que vem da vista"))
+            if e.tipo == "entrada":
+                self._menu_da_curva(menu, e)
         painel = next((p for p in figura.paineis if p.id == id_do_painel), None)
         vista = next((v for v in self.projeto.vistas if painel is not None and v.id == painel.vista), None) \
             if self.projeto is not None else None
@@ -868,6 +995,43 @@ class AreaDeFiguras(QWidget):
         if posicao is not None:
             menu.popup(posicao)
         return menu
+
+    def _menu_da_curva(self, menu: QMenu, e) -> None:
+        """A cor, a espessura, o tracejado e o marcador da curva, direto no clique direito do nome dela na legenda
+        (docs/gui-plano-v1.1.md, C.2): sem abrir a aba dos traços."""
+        painel = next((p for p in self.figura.paineis if p.id == e.painel), None)
+        if painel is None:
+            return
+        atual = dict(painel.tracos).get(e.chave, fig.EstiloDoTraco())
+        menu.addSeparator()
+        opcoes = (
+            (self.tr("Cor"), "cor", [(c, c) for c in fig.OKABE_ITO]),
+            (self.tr("Espessura"), "espessura_pt", [(f"{v:g} pt".replace(".", ","), v) for v in (0.5, 0.8, 1.2, 2.0)]),
+            (self.tr("Tracejado"), "tracejado", [(self.tr(t), k) for k, t in fig.TRACEJADOS.items()]),
+            (self.tr("Marcador"), "marcador", [(self.tr(t), k) for k, t in fig.MARCADORES.items()]),
+        )
+        for titulo, campo, valores in opcoes:
+            sub = menu.addMenu(titulo)
+            sub.setObjectName(f"curva_{campo}")
+            for texto, valor in valores:
+                a = sub.addAction(texto, lambda c=campo, v=valor: self.estilo_da_curva(e, **{c: v}))
+                a.setCheckable(True)
+                a.setChecked(getattr(atual, campo) == valor)
+                if campo == "cor":
+                    a.setIcon(amostra_de_cor(valor, "#000000"))
+
+    def estilo_da_curva(self, e, **campos) -> None:
+        """Muda o estilo da curva ``e`` (uma entrada da legenda) no painel: um passo de desfazer."""
+        figura = self.figura
+        painel = next((p for p in figura.paineis if p.id == e.painel), None) if figura is not None else None
+        if painel is None:
+            return
+        atual = dict(painel.tracos).get(e.chave, fig.EstiloDoTraco())
+        try:
+            novo = painel.com_estilo_do_traco(e.chave, replace(atual, **campos))
+            self._mudar(fig.trocar_painel(figura, novo), self.tr("Mudar o estilo da curva"), False)
+        except (fig.FiguraInvalida, ValueError) as erro:
+            Toast.mostrar(self.window(), str(erro), "erro")
 
     def ir_para_a_vista(self, id_do_painel: str) -> None:
         """A Análise, na vista do painel e no trecho dele (os limites do x, se o painel os tem)."""

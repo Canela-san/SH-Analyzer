@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, fields, replace
 
 from ...dados import figura as fig
 from ...dados.anotacoes import Anotacao
@@ -149,6 +149,69 @@ def ampliar(figura: Figura, e: Elemento, px: float, py: float, fator: float) -> 
         return None
     lx, ly = e.eixo.ampliado(px, py, fator)
     return _no_painel(figura, _com_limites(painel, e.eixo, lx, ly), "Ampliar os dados")
+
+
+def lupa(figura: Figura, e: Elemento, px0: float, py0: float, px1: float, py1: float) -> Mudanca | None:
+    """A lupa (docs/gui-plano-v1.1.md, C.2): o retângulo arrastado nos dados do eixo ``e`` (os cantos em pixels da
+    página) vira o inset do painel, com as linhas de ligação; um inset que já havia dá lugar a ele (o canto e o
+    tamanho ficam)."""
+    painel = _painel(figura, e)
+    if painel is None or e.eixo is None:
+        return None
+    (xa, ya), (xb, yb) = e.eixo.dados(px0, py0), e.eixo.dados(px1, py1)
+    lx, ly = (min(xa, xb), max(xa, xb)), (min(ya, yb), max(ya, yb))
+    if not lx[1] > lx[0]:
+        return None
+    antes = painel.inset
+    inset = fig.Inset(lx, ly if ly[1] > ly[0] else None, canto=antes.canto if antes is not None else "sup_dir",
+                      tamanho=antes.tamanho if antes is not None else 0.4,
+                      faixa=int(e.chave) if e.chave.isdigit() else 0)
+    return _no_painel(figura, replace(painel, inset=inset), "Pôr a lupa")
+
+
+# ------------------------------------------------------------------ o teclado da página (C.2, item 6)
+
+CAMPOS_DO_ESTILO_DO_PAINEL = ("legenda", "legenda_colunas", "legenda_moldura", "legenda_fundo", "escala_x",
+                              "escala_y", "numeros_y", "eixo_de_cima", "estilos_dos_textos", "prefixo_x",
+                              "prefixo_y", "tracos")
+"""O que o Ctrl+Shift+C copia de um painel e o Ctrl+Shift+V cola em outro: a legenda, as escalas, os números, os
+tamanhos dos textos e o estilo dos traços (os de mesmo id; os outros ficam)."""
+_LUGAR_DO_PAINEL = frozenset({"id", "linha", "coluna", "linhas", "colunas", "caixa"})
+
+
+def duplicar_painel(figura: Figura, id_do_painel: str, id_novo: str) -> Mudanca | None:
+    """O Ctrl+D: uma cópia do painel (a vista, os limites, o estilo, as anotações da figura) na primeira célula livre,
+    ou numa linha nova embaixo."""
+    painel = next((p for p in figura.paineis if p.id == id_do_painel), None)
+    if painel is None:
+        return None
+    base = fig.acrescentar_painel(figura, id_novo, painel.vista)
+    lugar = next(p for p in base.paineis if p.id == id_novo)
+    campos = {c.name: getattr(painel, c.name) for c in fields(Painel) if c.name not in _LUGAR_DO_PAINEL}
+    return Mudanca("Duplicar o painel", figura=fig.trocar_painel(base, replace(lugar, **campos)))
+
+
+def tirar_o_painel(figura: Figura, id_do_painel: str) -> Mudanca | None:
+    """O Delete com o painel escolhido (sem um elemento): o painel sai, e a célula fica livre."""
+    if not any(p.id == id_do_painel for p in figura.paineis):
+        return None
+    return Mudanca("Tirar o painel", figura=fig.tirar_painel(figura, id_do_painel))
+
+
+def estilo_do_painel(painel: Painel) -> dict:
+    return {nome: getattr(painel, nome) for nome in CAMPOS_DO_ESTILO_DO_PAINEL}
+
+
+def colar_estilo(figura: Figura, id_do_painel: str, estilo: dict) -> Mudanca | None:
+    """O estilo copiado de outro painel neste (:data:`CAMPOS_DO_ESTILO_DO_PAINEL`)."""
+    painel = next((p for p in figura.paineis if p.id == id_do_painel), None)
+    if painel is None or not estilo:
+        return None
+    campos = {k: v for k, v in estilo.items() if k in CAMPOS_DO_ESTILO_DO_PAINEL and k != "tracos"}
+    tracos = dict(painel.tracos)
+    tracos.update(dict(estilo.get("tracos", ())))
+    novo = replace(painel, **campos, tracos=tuple(tracos.items()))
+    return None if novo == painel else _no_painel(figura, novo, "Colar o estilo do painel")
 
 
 def texto_para_editar(figura: Figura, e: Elemento, anotacoes_de: Callable[[Painel], tuple]) -> str:

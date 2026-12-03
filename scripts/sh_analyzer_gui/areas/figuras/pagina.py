@@ -173,7 +173,9 @@ class _Folha(QWidget):
       pelo canto de baixo à direita), com as guias nas bordas e no meio dos eixos e da página (o Alt solta delas);
       arrastar os dados anda com os limites; as divisões da grade e a borda de baixo da página mudam as alturas e as
       larguras. Enquanto a mão anda, só a tela mostra o arrasto; soltar emite ``elementoArrastado`` (um passo de
-      desfazer). Ctrl e a roda num eixo o ampliam;
+      desfazer). Ctrl e a roda num eixo o ampliam; **Ctrl e arrastar nos dados** desenha a lupa (``lupaPedida``: o
+      trecho vira o inset do painel, com as linhas de ligação); o **duplo clique nos dados** volta os limites ao
+      automático (``automaticoPedido``);
     * **o teclado:** as setas movem o escolhido 0,5 pt (com o Shift, 5 pt); Tab e Shift+Tab passam de um elemento a
       outro; Enter ou F2 editam o texto; Esc solta o escolhido;
     * **o duplo clique** num texto (o rótulo, um nome de eixo, uma anotação, uma entrada da legenda) o edita ali
@@ -190,10 +192,13 @@ class _Folha(QWidget):
     vistaSolta = Signal(str, float, float)            # a vista e onde caiu (a fração da página)
     painelSolto = Signal(str, float, float, str)      # o painel, onde caiu (a fração da página), "levar" ou "esticar"
     painelArrastado = Signal(str, float, float, str)  # na prancheta: o painel, quanto andou (fração), o modo
+    lupaPedida = Signal(object, float, float, float, float)   # o eixo e os dois cantos, em pixels da imagem
+    automaticoPedido = Signal(object)                 # o eixo: os limites de volta ao automático
 
     def __init__(self):
         super().__init__()
         self.setObjectName("folha_da_figura")
+        self._lupa: tuple | None = None               # o Ctrl + arrasto nos dados: (o eixo, o começo, o agora)
         self.setAcceptDrops(True)
         self._vista_em: QPointF | None = None        # a vista arrastada sobre a página, ainda no ar
         self._painel: tuple[str, QPointF, str] | None = None    # o painel no Shift+arrasto: id, origem, modo
@@ -288,6 +293,13 @@ class _Folha(QWidget):
             self._pintar_as_vazias(p)
         if self._vista_em is not None or (self._painel is not None and self._painel_em is not None):
             self._pintar_o_alvo(p, acento)
+        if self._lupa is not None:
+            _e, a, b = self._lupa
+            p.setPen(QPen(acento, 1.2, Qt.PenStyle.DashLine))
+            fundo = QColor(acento)
+            fundo.setAlphaF(0.12)
+            p.setBrush(fundo)
+            p.drawRect(QRectF(a, b).normalized())
         arrasto = self._arrasto if self._arrasto is not None and self._arrasto.andou else self._pendente
         if arrasto is not None:
             self._pintar_o_arrasto(p, arrasto, acento)
@@ -505,6 +517,12 @@ class _Folha(QWidget):
                 self.clicado.emit(id_)
                 return
             e = self.elemento_em(ponto.x(), ponto.y())
+            if evento.modifiers() & Qt.KeyboardModifier.ControlModifier:
+                eixo = self.elemento_em(ponto.x(), ponto.y(), tipos=("eixo",))
+                if eixo is not None and eixo.eixo is not None:
+                    self._lupa = (eixo, ponto, ponto)
+                    self.clicado.emit(eixo.painel)
+                    return
             if e is not None:
                 self._arrasto = _Arrasto(e, ponto, "tamanho" if self._no_canto_do_inset(e, ponto) else "mover")
             else:
@@ -515,6 +533,10 @@ class _Folha(QWidget):
 
     def mouseMoveEvent(self, evento) -> None:
         ponto = evento.position()
+        if self._lupa is not None and evento.buttons() & Qt.MouseButton.LeftButton:
+            self._lupa = (self._lupa[0], self._lupa[1], ponto)
+            self.update()
+            return
         if self._painel is not None and evento.buttons() & Qt.MouseButton.LeftButton:
             if self._painel_em is not None or (ponto - self._painel[1]).manhattanLength() >= ARRASTO_MINIMO:
                 self._painel_em = ponto
@@ -582,6 +604,14 @@ class _Folha(QWidget):
         super().leaveEvent(evento)
 
     def mouseReleaseEvent(self, evento) -> None:
+        if self._lupa is not None:
+            e, a, b = self._lupa
+            self._lupa = None
+            self.update()
+            if (b - a).manhattanLength() >= ARRASTO_MINIMO:
+                f = self._fator()
+                self.lupaPedida.emit(e, a.x() / f, a.y() / f, b.x() / f, b.y() / f)
+            return
         if self._painel is not None:
             (id_, _origem, modo), solto = self._painel, self._painel_em
             self._painel = self._painel_em = None
@@ -620,6 +650,10 @@ class _Folha(QWidget):
             self._arrasto = None
             self.elemento = e
             self.editar(e)
+            return
+        if e is not None and e.tipo == "eixo" and e.eixo is not None:
+            self._arrasto = None
+            self.automaticoPedido.emit(e)
             return
         super().mouseDoubleClickEvent(evento)
 
@@ -847,6 +881,8 @@ class PaginaDaFigura(QWidget):
     vistaSolta = Signal(str, float, float)
     painelSolto = Signal(str, float, float, str)
     painelArrastado = Signal(str, float, float, str)
+    lupaPedida = Signal(object, float, float, float, float)
+    automaticoPedido = Signal(object)
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -869,6 +905,8 @@ class PaginaDaFigura(QWidget):
         self.folha.vistaSolta.connect(self.vistaSolta)
         self.folha.painelSolto.connect(self.painelSolto)
         self.folha.painelArrastado.connect(self.painelArrastado)
+        self.folha.lupaPedida.connect(self.lupaPedida)
+        self.folha.automaticoPedido.connect(self.automaticoPedido)
         self.folha.paginaAmpliada.connect(self.ampliar)
         self.rolagem = QScrollArea()
         self.rolagem.setObjectName("rolagem_da_pagina")
