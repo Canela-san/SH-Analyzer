@@ -142,6 +142,18 @@ def _normalizar_espectro(potencia: np.ndarray, fs: float, tamanho_fft: int,
     return 10 * np.log10(np.maximum(psd, 1e-20))
 
 
+def _media_da_janela(sinal: np.ndarray, janela: np.ndarray) -> np.ndarray | float:
+    """A média de cada trecho (a última dimensão) ponderada pela janela: a que se tira antes de janelar.
+
+    Com a média simples, sobrava no trecho janelado um nível constante (a média simples menos a ponderada), que caía no
+    0 Hz e, pelo lóbulo principal da janela, nos primeiros bins (na Hann, o 1º com o mesmo nível do 0 Hz). Num sinal
+    real o ruído o cobre; num sinal filtrado, com o piso muito mais baixo, ele virava um ponto isolado no primeiro bin
+    depois do 0 Hz, ~100 dB acima do resto (o relato de 03/12/2026: o passa-faixa de 37 a 42 kHz e o ponto em 190 mHz
+    na FFT, e em 100 Hz no Welch). Tirando a ponderada, o trecho janelado fica sem nível constante (o 0 Hz zera) e o
+    vazamento do nível de verdade sai de todos os bins. Na janela retangular, as duas médias são a mesma."""
+    return (sinal @ janela) / float(np.sum(janela))
+
+
 def calcular_espectro(sinal: np.ndarray, fs: float, nome_janela: str,
                        kaiser_beta: float, modo: str = "tom"):
     """FFT de um único segmento -- ver calcular_espectro_welch para o
@@ -150,7 +162,8 @@ def calcular_espectro(sinal: np.ndarray, fs: float, nome_janela: str,
     n = len(sinal)
     from scipy.fft import rfft, rfftfreq  # sob demanda: só quem calcula paga o SciPy
     janela = obter_janela(nome_janela, n, kaiser_beta)
-    sinal_janelado = (sinal - np.mean(sinal)) * janela
+    sinal = np.asarray(sinal, dtype=np.float64)
+    sinal_janelado = (sinal - _media_da_janela(sinal, janela)) * janela
     espectro = rfft(sinal_janelado)
     freqs = rfftfreq(n, 1.0 / fs)
     potencia = np.abs(espectro) ** 2
@@ -203,7 +216,7 @@ def calcular_espectro_welch(sinal: np.ndarray, fs: float, nome_janela: str,
         conferir_cancelamento(cancelado)
         indices_lote = np.arange(inicio_lote, min(inicio_lote + por_lote, n_segmentos))
         lote = np.asarray(janela_deslizante[indices_lote * passo], dtype=np.float64)    # um memmap float32: em float64
-        lote_janelado = (lote - lote.mean(axis=1, keepdims=True)) * janela
+        lote_janelado = (lote - _media_da_janela(lote, janela)[:, None]) * janela
         espectros = rfft(lote_janelado, axis=1, workers=-1)       # os segmentos do lote em todos os núcleos
         acumulador += np.sum(np.abs(espectros) ** 2, axis=0)
         if progresso is not None:
@@ -247,7 +260,8 @@ def calcular_espectrograma(sinal: np.ndarray, fs: float, nome_janela: str, kaise
         conferir_cancelamento(cancelado)
         indices = np.arange(inicio_lote, min(inicio_lote + por_lote, n_segmentos))
         lote = np.asarray(deslizante[indices * passo], dtype=np.float64)
-        potencia = np.abs(rfft((lote - lote.mean(axis=1, keepdims=True)) * janela, axis=1, workers=-1)) ** 2
+        potencia = np.abs(rfft((lote - _media_da_janela(lote, janela)[:, None]) * janela, axis=1,
+                               workers=-1)) ** 2
         colunas = indices // por_coluna
         np.add.at(acumulado, colunas, potencia)
         np.add.at(contagem, colunas, 1)

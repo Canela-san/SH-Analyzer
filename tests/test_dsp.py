@@ -112,6 +112,21 @@ class TestEspectro:
         assert 10 ** (picos[0]["amplitude_db"] / 20) == pytest.approx(0.5, rel=1e-3)
         assert 10 ** (picos[1]["amplitude_db"] / 20) == pytest.approx(0.01, rel=0.05)
 
+    @pytest.mark.parametrize("janela", ["hann", "blackmanharris", "flattop"])
+    def test_sem_o_ponto_no_primeiro_bin_depois_de_um_passa_faixa(self, janela):
+        """O relato de 03/12/2026: um passa-faixa de 37 a 42 kHz e um ponto isolado em 190 mHz (o 1º bin da FFT) e em
+        100 Hz (o do Welch), ~100 dB acima do piso. Era a média simples tirada antes da janela: a diferença para a
+        média que a janela enxerga ficava como um nível constante no trecho janelado e vazava para os primeiros bins.
+        Os primeiros bins agora ficam no piso, como os vizinhos."""
+        t = tempo(1.3)
+        x = 180 * np.sin(2 * np.pi * 60 * t + 0.4) + 0.2 * np.sin(2 * np.pi * 39_500 * t)
+        y = aplicar_filtro_digital(x - x.mean(), FS, "bandpass", (37_000.0, 42_000.0), 4)
+        _, db = calcular_espectro(y, FS, janela, 8.6, "tom")
+        assert db[1:6].max() < np.median(db[10:2000]) + 20
+        _, db, _ = calcular_espectro_welch(y, FS, janela, 8.6, 100.0, 0.5, "tom")
+        assert db[1:3].max() < np.median(db[5:200]) + 20
+        assert db[395] > -20                                          # o tom de 39,5 kHz continua lá
+
     def test_welch_modo_ruido_psd_nao_depende_da_resolucao(self):
         x = np.random.default_rng(3).normal(0, 1.0, int(FS * 2))
         medias = []
