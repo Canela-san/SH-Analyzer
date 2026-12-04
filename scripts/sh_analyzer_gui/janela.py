@@ -278,6 +278,9 @@ class JanelaPrincipal(QMainWindow):
         self.versao_nova.pularPedido.connect(self._pular_versao)
         self.modo_de_instalacao = versao_nova.como_foi_instalado()
         self.instalador_ao_fechar: Path | None = None
+        # E o botão amarelo da barra, que fica enquanto houver uma versão nova (a guardada da última consulta).
+        self.barra.botao_atualizacao.clicked.connect(self.mostrar_a_versao_nova)
+        self._mostrar_o_aviso_de_versao()
         self._layout_restaurado = self.restaurar_layout()
         for painel in self.paineis.values():          # os soltos saem do layout (o modo de cada um é das preferências)
             painel.aplicar()
@@ -1698,6 +1701,9 @@ class JanelaPrincipal(QMainWindow):
         if not isValid(self) or tarefa.estado != "concluida":
             return
         resultado = tarefa.resultado
+        if not isinstance(resultado, Exception):                  # sem rede, fica o que se sabia
+            preferencias.guardar_versao_disponivel(resultado)
+            self._mostrar_o_aviso_de_versao()
         if isinstance(resultado, versao_nova.Lancamento):
             if forcar or resultado.versao != preferencias.versao_pulada():
                 self.versao_nova.mostrar(resultado, self._versao_local(), self.modo_de_instalacao)
@@ -1709,6 +1715,34 @@ class JanelaPrincipal(QMainWindow):
     def _pular_versao(self) -> None:
         if self.versao_nova.lancamento is not None:
             preferencias.pular_versao(self.versao_nova.lancamento.versao)
+        self._mostrar_o_aviso_de_versao()
+
+    def versao_disponivel(self) -> versao_nova.Lancamento | None:
+        """A versão nova que o botão amarelo anuncia: a guardada da última consulta, se for mais nova que esta e não
+        tiver sido pulada (fora do código: no desenvolvimento, nunca)."""
+        guardada = preferencias.versao_disponivel()
+        if (self.modo_de_instalacao == "dev" or guardada is None
+                or not versao_nova.mais_nova(guardada.versao, self._versao_local())
+                or guardada.versao == preferencias.versao_pulada()):
+            return None
+        return guardada
+
+    def _mostrar_o_aviso_de_versao(self) -> None:
+        disponivel = self.versao_disponivel()
+        self.barra.mostrar_atualizacao(disponivel.versao if disponivel is not None else None)
+
+    def mostrar_a_versao_nova(self) -> None:
+        """O clique no botão amarelo: o cartão da versão nova de novo (o mesmo do aviso do dia), com o que cabe à
+        instalação. Com o download andando ou o instalador já baixado, o cartão volta como estava."""
+        disponivel = self.versao_disponivel()
+        if disponivel is None:
+            return
+        if not (self.versao_nova.isVisible() or self.instalador_ao_fechar is not None):
+            self.versao_nova.mostrar(disponivel, self._versao_local(), self.modo_de_instalacao)
+        elif self.instalador_ao_fechar is not None:
+            self.versao_nova.esperando_fechar()
+        self.versao_nova.show()
+        self.versao_nova.raise_()
 
     def _atualizar_o_aplicativo(self) -> None:
         """O Atualizar agora (só no Windows): baixa e confere o instalador numa tarefa do painel; no fim, fecha a

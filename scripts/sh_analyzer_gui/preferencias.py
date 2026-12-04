@@ -70,6 +70,7 @@ CHAVE_DO_CADERNO = "aquisicao/caderno_visivel"
 CHAVE_DAS_VERSOES_NOVAS = "atualizacoes/procurar"
 CHAVE_DA_ULTIMA_CONSULTA = "atualizacoes/ultima_consulta"
 CHAVE_DA_VERSAO_PULADA = "atualizacoes/versao_pulada"
+CHAVE_DA_VERSAO_DISPONIVEL = "atualizacoes/versao_disponivel"
 CHAVE_DA_ULTIMA_VERSAO_ABERTA = "atualizacoes/ultima_versao_aberta"
 PASTAS = ("dados", "sondas", "cache")
 CHAVES_DAS_PASTAS = {nome: f"pastas/{nome}" for nome in PASTAS}
@@ -308,6 +309,26 @@ def versao_pulada() -> str:
 
 def pular_versao(versao: str) -> None:
     gravar(CHAVE_DA_VERSAO_PULADA, versao)
+
+
+def versao_disponivel():
+    """A última versão nova que a consulta achou (um ``servicos.versao_nova.Lancamento``), guardada para o aviso da
+    barra continuar nas aberturas seguintes, sem consultar de novo; ``None`` sem uma."""
+    from .servicos import versao_nova
+
+    try:
+        dados = json.loads(ler_texto(CHAVE_DA_VERSAO_DISPONIVEL, "") or "null")
+    except ValueError:
+        return None
+    return versao_nova.lancamento_de_dict(dados) if isinstance(dados, dict) else None
+
+
+def guardar_versao_disponivel(lancamento) -> None:
+    """Guarda a versão nova achada (``None``: não há uma)."""
+    from .servicos import versao_nova
+
+    gravar(CHAVE_DA_VERSAO_DISPONIVEL, "" if lancamento is None else
+           json.dumps(versao_nova.lancamento_para_dict(lancamento), ensure_ascii=False))
 
 
 # ------------------------------------------------------------------ as unidades próprias

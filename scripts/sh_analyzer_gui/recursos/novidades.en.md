@@ -3,6 +3,7 @@ v1.1.3 makes the Settings clearer and fixes the spectrum of a filtered signal:
 - **The Settings redesigned:** the options in cards, with the explanation of each one beside it, and pages that scroll (nothing is squeezed or cut off anymore, like the Contrast row); a switch instead of the check boxes;
 - **the spectrum of a filtered signal:** an isolated point at the first bin after 0 Hz (at 190 mHz in the FFT, at 100 Hz in Welch), ~100 dB above the rest after a band-pass, no longer shows up;
 - **the loading screen:** without the outline the system drew around it (the active window's), Spectrum as the default and the Random option, a different style at each startup.
+- **the new version always in sight:** besides the notice in the corner, a yellow button with the new version stays in the top bar, next to the notebook, until it is installed; clicking it shows the notice again.
 
 v1.1.2 brings the loading screen and typed axis limits, and fixes the edges of the probe correction:
 

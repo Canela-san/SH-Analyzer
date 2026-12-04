@@ -3,6 +3,7 @@ A v1.1.3 deixa as Configurações mais claras e corrige o espectro de um sinal f
 - **As Configurações redesenhadas:** as opções em cartões, com a explicação de cada uma ao lado, e as páginas que rolam (nada mais fica espremido nem cortado, como a linha do Contraste); um interruptor no lugar das caixas de marcar;
 - **o espectro de um sinal filtrado:** um ponto isolado no primeiro bin depois do 0 Hz (em 190 mHz na FFT, em 100 Hz no Welch), ~100 dB acima do resto depois de um passa-faixa, não aparece mais;
 - **a tela de carregamento:** sem o contorno que o sistema desenhava em volta dela (o da janela ativa), o Espectro como padrão e a opção Aleatória, um estilo diferente a cada partida.
+- **a versão nova sempre à vista:** além do aviso no canto, um botão amarelo com a versão nova fica na barra de cima, ao lado do caderno, até ela ser instalada; o clique mostra o aviso de novo.
 
 A v1.1.2 traz a tela de carregamento e os limites digitados nos eixos, e corrige as bordas da correção de sonda:
 

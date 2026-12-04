@@ -2827,6 +2827,11 @@ lsusb > "$DIA/usb_para_gui.txt"; ip -brief addr >> "$DIA/usb_para_gui.txt"; gete
   compositor não gerencia (o `_NET_WM_CM_S0` do XWayland tem dono: a transparência funciona), no centro da tela; a
   prévia é uma dica presa às Configurações (no Wayland, um popup); e o `XDG_ACTIVATION_TOKEN` do lançador fica para a
   janela do aplicativo. Não conferido na tela (a regra: as medidas de tela são do usuário).
+- **O botão amarelo da versão nova** (o pedido: notificar e deixar um aviso constante): a consulta guarda a release
+  achada (`preferencias.versao_disponivel`, o `Lancamento` em JSON); enquanto ela for mais nova que a instalada e não
+  pulada, a barra mostra o `botao_atualizacao` (o "destaque" do tema, o amarelo), ao lado do caderno, também nas
+  aberturas seguintes, sem consultar; o clique mostra o cartão de novo. A consulta que não acha uma nova o tira; a que
+  falha (sem rede) deixa.
 - **A tela de carregamento:** o Espectro como padrão, e a Aleatória (um dos três desenhos, sorteado a cada partida e a
   cada "Ver").
 

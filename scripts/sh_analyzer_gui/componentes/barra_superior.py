@@ -150,6 +150,16 @@ class BarraSuperior(QWidget):
 
         self.campo_paleta = CampoDaPaleta(atalho_da_paleta)
         self.chip_placa = ChipDaPlaca()
+        # A versão nova (servicos/versao_nova.py): amarelo, ao lado do caderno, enquanto ela estiver disponível; o
+        # clique mostra o cartão dela de novo (a janela liga).
+        self.botao_atualizacao = QToolButton()
+        self.botao_atualizacao.setObjectName("botao_atualizacao")
+        self.botao_atualizacao.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.botao_atualizacao.setIconSize(QSize(15, 15))
+        self.botao_atualizacao.setFixedHeight(28)
+        self.botao_atualizacao.setCursor(Qt.CursorShape.PointingHandCursor)
+        IconeDoTema(self.botao_atualizacao, "baixar", "destaque", tamanho=15)
+        self.botao_atualizacao.hide()
         self.botao_caderno = self._botao("botao_caderno")
         self.botao_desfazer = self._botao("botao_desfazer")
         self.botao_refazer = self._botao("botao_refazer")
@@ -180,6 +190,7 @@ class BarraSuperior(QWidget):
         lado_direito.addSpacing(10)
         lado_direito.addWidget(self.chip_placa)
         lado_direito.addSpacing(10)
+        lado_direito.addWidget(self.botao_atualizacao)
         for b in (self.botao_caderno, self.botao_desfazer, self.botao_refazer, self.botao_tema, self.botao_ajuda,
                   self.botao_ajustes):
             lado_direito.addWidget(b)
@@ -200,8 +211,9 @@ class BarraSuperior(QWidget):
     def resizeEvent(self, evento) -> None:
         compacta = evento.size().width() < LARGURA_COMPACTA
         self.rotulo_projeto.setVisible(not compacta)
-        self.chip_placa.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly if compacta
-                                           else Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        for botao in (self.chip_placa, self.botao_atualizacao):
+            botao.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly if compacta
+                                     else Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         super().resizeEvent(evento)
         self._ajustar_minimos()
 
@@ -221,6 +233,19 @@ class BarraSuperior(QWidget):
         b.setAutoRaise(True)
         b.setFixedSize(QSize(30, 30))
         return b
+
+    def mostrar_atualizacao(self, versao: str | None) -> None:
+        """O botão amarelo da versão nova ``versao`` (``None``: some)."""
+        botao = self.botao_atualizacao
+        if not versao:
+            botao.hide()
+        else:
+            botao.setText(versao)
+            dica = self.tr("SH-Analyzer {} disponível: clique para atualizar").format(versao)
+            botao.setToolTip(dica)
+            botao.setAccessibleName(dica)
+            botao.show()
+        self._ajustar_minimos()
 
     def definir_projeto(self, nome: str, modificado: bool = False) -> None:
         """O nome do projeto na barra; ``modificado`` acrescenta o ponto das mudanças não salvas. Um nome longo é

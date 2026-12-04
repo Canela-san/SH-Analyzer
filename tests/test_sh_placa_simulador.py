@@ -170,9 +170,10 @@ def test_a_leitura_cancelada_e_a_queda_logo_depois(tmp_path):
 
 
 def test_a_conexao_que_cai_de_tempos_em_tempos(tmp_path, monkeypatch):
-    """Cada conexão cai depois de :data:`QUEDA_A_CADA_S` (aqui, 0,3 s): a primeira e a seguinte. Com o período longo de
-    novo, a que volta fica (um comando roda nela). Sem esperas fixas: com a máquina cheia, a conexão leva mais."""
-    monkeypatch.setattr(servidor_do_simulador, "QUEDA_A_CADA_S", 0.3)
+    """Cada conexão cai depois de :data:`QUEDA_A_CADA_S` (aqui, 1 s: com 0,3 s, numa máquina cheia a queda às vezes
+    chegava antes de o ``conectar`` terminar): a primeira e a seguinte. Com o período longo de novo, a que volta fica
+    (um comando roda nela). Sem esperas fixas: com a máquina cheia, a conexão leva mais."""
+    monkeypatch.setattr(servidor_do_simulador, "QUEDA_A_CADA_S", 1.0)
 
     async def ate(condicao, limite_s=10.0):
         t0 = time.monotonic()
@@ -188,6 +189,9 @@ def test_a_conexao_que_cai_de_tempos_em_tempos(tmp_path, monkeypatch):
                 await c.conectar()
                 await ate(lambda n=n: len(quedas) == n)
             monkeypatch.setattr(servidor_do_simulador, "QUEDA_A_CADA_S", 45.0)
+            # O servidor lê o período quando a conexão abre: uma que já tenha voltado antes da troca ainda cairia em
+            # 1 s (no meio do comando). Fechar e abrir garante uma conexão com o período longo.
+            await c.fechar()
             await c.conectar()                                                    # e volta
             r = await c.executar("echo de volta")
             await c.fechar()

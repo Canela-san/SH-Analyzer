@@ -553,6 +553,9 @@ new** and offers:
   Updater (or `sudo apt upgrade`);
 - **in the `.tar.gz` folder, in the AppImage and on macOS**, **Download**, which opens the version's page.
 
+Once the notice is closed, a **yellow button with the new version** stays in the top bar, next to the notebook, until
+it is installed (also on the next openings); clicking it shows the notice again. **Skip this version** removes it.
+
 **On macOS, the first time:** the application is not notarized by Apple (that needs Apple's paid account), and macOS
 refuses the first double-click. From macOS 15 on, open **System Settings → Privacy & Security** and click **Open
 Anyway** (near the end of the page); on earlier ones, right-click SH-Analyzer in Applications and choose **Open**. It

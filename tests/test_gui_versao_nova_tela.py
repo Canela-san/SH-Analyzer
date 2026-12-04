@@ -117,6 +117,59 @@ def test_a_janela_avisa_pula_e_atualiza(janela, qtbot, monkeypatch, tmp_path):
     assert not janela.isVisible()
 
 
+def test_o_botao_amarelo_fica_enquanto_houver_versao_nova(janela, qtbot, monkeypatch):
+    """O pedido de 03/12/2026: além do cartão, um aviso constante. Achada a versão nova, o botão amarelo aparece na
+    barra, ao lado do caderno, e fica (o cartão fechado, a janela reaberta no mesmo dia, sem consultar de novo); o
+    clique mostra o cartão de novo. Some ao pular a versão, e quando a consulta não acha mais uma nova."""
+    from sh_analyzer_gui import preferencias
+
+    botao = janela.barra.botao_atualizacao
+    janela.modo_de_instalacao = "windows"
+    monkeypatch.setattr(janela, "_versao_local", lambda: "0.9.1")
+    assert botao.isHidden()
+    monkeypatch.setattr(vn, "consultar", lambda local, *a, **k: LANCAMENTO)
+    janela.consultar_versao_nova(forcar=True)
+    qtbot.waitUntil(lambda: janela.versao_nova.isVisible())
+    assert not botao.isHidden() and botao.text() == "0.10" and "0.10" in botao.toolTip()
+    janela.versao_nova.hide()                                           # o Fechar do cartão: o botão fica
+    assert not botao.isHidden()
+    botao.click()
+    assert janela.versao_nova.isVisible() and janela.versao_nova.lancamento.versao == "0.10"
+    # Guardada: a janela seguinte já abre com o botão, sem consultar.
+    guardada = preferencias.versao_disponivel()
+    assert guardada == LANCAMENTO and vn.lancamento_de_dict(vn.lancamento_para_dict(LANCAMENTO)) == LANCAMENTO
+    janela.barra.mostrar_atualizacao(None)
+    janela._mostrar_o_aviso_de_versao()
+    assert not botao.isHidden()
+    # Já nesta versão (ou numa mais nova), nada.
+    monkeypatch.setattr(janela, "_versao_local", lambda: "0.10")
+    janela._mostrar_o_aviso_de_versao()
+    assert botao.isHidden()
+    monkeypatch.setattr(janela, "_versao_local", lambda: "0.9.1")
+    janela._mostrar_o_aviso_de_versao()
+    assert not botao.isHidden()
+    # Pulada, some.
+    janela.versao_nova.pular.click()
+    assert botao.isHidden()
+    preferencias.pular_versao("")
+    janela._mostrar_o_aviso_de_versao()
+    assert not botao.isHidden()
+    # A consulta que não acha uma nova o tira; a que falha (sem rede) deixa como estava.
+    monkeypatch.setattr(vn, "consultar", lambda local, *a, **k: (_ for _ in ()).throw(OSError("sem rede")))
+    tarefa = janela.consultar_versao_nova(forcar=True)
+    qtbot.waitUntil(lambda: tarefa.estado == "concluida")
+    assert not botao.isHidden()
+    monkeypatch.setattr(vn, "consultar", lambda local, *a, **k: None)
+    tarefa = janela.consultar_versao_nova(forcar=True)
+    qtbot.waitUntil(lambda: tarefa.estado == "concluida")
+    assert botao.isHidden() and preferencias.versao_disponivel() is None
+    # No código (o desenvolvimento), nunca.
+    preferencias.guardar_versao_disponivel(LANCAMENTO)
+    janela.modo_de_instalacao = "dev"
+    janela._mostrar_o_aviso_de_versao()
+    assert botao.isHidden()
+
+
 def test_o_download_que_falha_fica_no_cartao(janela, qtbot, monkeypatch):
     monkeypatch.setattr(vn, "consultar", lambda local, *a, **k: LANCAMENTO)
 

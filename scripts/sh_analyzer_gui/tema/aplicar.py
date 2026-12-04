@@ -270,6 +270,10 @@ QListWidget#secoes_configuracoes::item {{ padding: 7px 10px; margin-bottom: 2px;
                                          color: {t.texto2}; }}
 QListWidget#secoes_configuracoes::item:hover:!selected {{ color: {t.texto}; }}
 QListWidget#secoes_configuracoes::item:selected {{ background: {_rgba(t.acento, 0.13)}; color: {t.acento}; }}
+QToolButton#botao_atualizacao {{ background: {_rgba(t.destaque, 0.14)}; color: {t.destaque};
+                                  border: 1px solid {_rgba(t.destaque, 0.50)}; border-radius: 14px; padding: 0 10px;
+                                  font-weight: 600; }}
+QToolButton#botao_atualizacao:hover {{ background: {_rgba(t.destaque, 0.24)}; border-color: {t.destaque}; }}
 QScrollArea#pagina_de_configuracoes, QWidget#conteudo_das_configuracoes {{ background: transparent; border: none; }}
 QFrame#grupo_de_configuracoes {{ background: {t.superficie}; border: 1px solid {t.borda}; border-radius: 10px; }}
 QFrame#divisoria_de_configuracoes {{ background: {t.borda}; border: none; margin: 0 16px; }}

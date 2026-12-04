@@ -540,6 +540,9 @@ publicada. Só isso vai na consulta, nada seu. Com uma versão nova, um aviso no
   `sudo apt upgrade`);
 - **na pasta do `.tar.gz`, no AppImage e no macOS**, o **Baixar**, que abre a página da versão.
 
+Fechado o aviso, um **botão amarelo com a versão nova** fica na barra de cima, ao lado do caderno, enquanto ela não
+for instalada (também nas aberturas seguintes); o clique mostra o aviso de novo. O **Pular esta versão** o tira.
+
 **No macOS, a primeira vez:** o aplicativo não é notarizado pela Apple (isso pede a conta paga dela), e o macOS recusa
 o primeiro duplo clique. Do macOS 15 em diante, abra **Ajustes do Sistema → Privacidade e Segurança** e clique em
 **Abrir Mesmo Assim** (perto do fim da página); nos anteriores, clique com o botão direito no SH-Analyzer, em

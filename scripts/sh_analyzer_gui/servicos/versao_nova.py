@@ -117,6 +117,29 @@ def ler_lancamento(dados: dict) -> Lancamento | None:
                       somas=arquivos.get(ARQUIVO_DAS_SOMAS))
 
 
+def lancamento_para_dict(lancamento: Lancamento) -> dict:
+    """A release em dados simples, para as configurações (:func:`lancamento_de_dict` a refaz)."""
+    def arquivo(a: Arquivo | None) -> dict | None:
+        return None if a is None else {"nome": a.nome, "url": a.url, "tamanho": a.tamanho}
+    return {"versao": lancamento.versao, "pagina": lancamento.pagina, "notas": lancamento.notas,
+            "instalador_do_windows": arquivo(lancamento.instalador_do_windows), "somas": arquivo(lancamento.somas)}
+
+
+def lancamento_de_dict(dados: dict) -> Lancamento | None:
+    """A release guardada por :func:`lancamento_para_dict`; ``None`` se não for uma (uma versão sem números, dados de
+    outro formato)."""
+    def arquivo(a) -> Arquivo | None:
+        return Arquivo(str(a["nome"]), str(a["url"]), int(a["tamanho"])) if isinstance(a, dict) else None
+    try:
+        versao = str(dados["versao"])
+        if numeros(versao) is None:
+            return None
+        return Lancamento(versao, str(dados.get("pagina") or ""), str(dados.get("notas") or ""),
+                          arquivo(dados.get("instalador_do_windows")), arquivo(dados.get("somas")))
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
 def consultar(versao_local: str, url: str = URL_DA_ULTIMA, prazo_s: float = PRAZO_S) -> Lancamento | None:
     """A última release, se for mais nova que ``versao_local``; ``None`` se não houver uma mais nova. Os erros de rede
     e de leitura sobem (``OSError``, ``ValueError``): quem chama decide calar."""
