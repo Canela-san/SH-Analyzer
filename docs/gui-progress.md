@@ -8,6 +8,10 @@ O diário e a lista de tarefas do desenvolvimento da GUI. O **plano** (o quê e 
 
 ## Próxima tarefa
 
+> **A v1.1.4 (04/12/2026; o diário do dia):** o mesmo tamanho no Windows e no Linux, os ícones nítidos em qualquer
+> escala e sem as janelas soltas na abertura. A seguir, conferir no Windows de verdade o tamanho (o log diz a escala
+> lida e a correção) e a Aquisição, que o usuário ainda não abriu lá.
+>
 > **A v1.1.3 (03/12/2026; o diário do dia):** as Configurações redesenhadas (cartões, páginas que rolam), o espectro
 > sem o ponto no primeiro bin depois de um filtro, e a tela de carregamento sem o contorno da janela ativa, com o
 > Espectro como padrão e a Aleatória. A seguir, o mesmo de antes, e conferir no COSMIC que o contorno sumiu.
@@ -2806,6 +2810,31 @@ lsusb > "$DIA/usb_para_gui.txt"; ip -brief addr >> "$DIA/usb_para_gui.txt"; gete
     inesperado" a cada 5 s, centenas de vezes. Agora avisa uma vez e para.
 - **Cuidado:** numa varredura das ações, deixe o "Reabrir o aplicativo" de fora: ele abre outro processo com o mesmo
   comando, que dispara o mesmo "Reabrir" (uma cascata de dezenas de janelas).
+
+### 04/12/2026, a v1.1.4 (o tamanho no Windows, a nitidez e as janelas soltas)
+
+O usuário testou a v1.1.3 no Windows, no mesmo notebook (1920×1080, 340×190 mm, ~143 dpi; o COSMIC em 100 %).
+
+- **As janelas que piscavam na abertura:** 16 widgets sem pai recebiam o `setVisible(True)` (o texto do
+  `EstadoVazio`, a `barra_de_uso` dos indicadores e o "Para o caderno" do Diagnóstico), e um widget sem pai visível
+  é uma janela. No Linux, com o carregamento por cima, ninguém via; no Windows, piscavam. Nascem com o pai, e o
+  `test_nenhuma_janela_solta_ao_montar` cobra (falhava com 16).
+- **Tudo maior no Windows:** ele amplia esta tela a 125 % (a conta dele, a partir de 96 dpi), e o aplicativo seguia.
+  O `escala_da_tela.py` lê, antes da `QApplication`, a escala e o dpi físico do monitor principal
+  (`GetDpiForMonitor`, efetivo e bruto, numa thread à parte com a percepção por monitor só nela: marcar a thread
+  principal ou o processo mudaria o que o Qt faz ao abrir) e põe no `QT_SCALE_FACTOR` a razão entre a escala pela
+  densidade (100 % até ~157 dpi, um quarto a mais a cada 35 dpi; nunca abaixo de 100 %) e a do Windows: 0,8 aqui, e o
+  DPR final é 1, como no Linux. Sem a leitura (fora do Windows, um monitor sem o tamanho, um projetor), a do sistema.
+  O "Seguir a escala do Windows" (só no Windows) volta à dele; a tela de carregamento faz a mesma conta. O log diz a
+  leitura e a correção. Não conferido num Windows de verdade (a CI só o abre e fecha).
+  O `QT_SCALE_FACTOR` que o aplicativo põe leva a marca `SH_ANALYZER_ESCALA_POSTA`: o "Reabrir" e o instalador
+  herdam o ambiente, e a variável herdada passava por uma de quem abriu, vencendo a escala nova (já acontecia ao
+  trocar 125 % por 150 %; com a correção, no Windows, seria a cada troca).
+- **A perda de resolução com o zoom:** os ícones eram desenhados em 1x e 2x, e o Qt esticava o de 2x nas escalas
+  acima (a 300 %, o traço borrava; a marca também). O `MotorSvg` (um `QIconEngine`) desenha o SVG no tamanho e na
+  escala de cada pedido, e guarda; o desabilitado e o selecionado sem cor própria saem pelo estilo, como no `QIcon`
+  de pixmaps. O PySide não passa a posse do motor ao `QIcon`: sem a lista `_VIVOS`, o Python o apagava e o aplicativo
+  caía. O texto já era nítido. A lupa do Windows amplia os pixels da tela, de qualquer programa: essa não tem jeito.
 
 ### 03/12/2026, a v1.1.3 (as Configurações, o primeiro bin do espectro e o contorno da tela de carregamento)
 

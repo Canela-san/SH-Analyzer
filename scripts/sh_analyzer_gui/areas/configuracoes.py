@@ -9,6 +9,7 @@ com ela aberta.
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt
@@ -86,6 +87,11 @@ def _fonte(widget: QWidget, tamanho: str, peso: QFont.Weight | None = None) -> N
         fonte.setWeight(peso)
     widget.setFont(fonte)
 
+
+
+def no_windows() -> bool:
+    """Se o aplicativo roda no Windows (a opção da escala do Windows só aparece nele)."""
+    return sys.platform == "win32"
 
 class _Linha(QWidget):
     """Uma linha das Configurações. Com uma caixa de marcar, o clique em qualquer lugar da linha a marca (o nome é o
@@ -397,6 +403,17 @@ class DialogoDeConfiguracoes(QDialog):
         formulario.linha(self.tr("Escala"), self.escala,
                          self.tr("O tamanho de tudo na interface: maior num projetor ou num monitor 4K. Vale ao "
                                  "reabrir o aplicativo (Ctrl+= e Ctrl+− também mudam)."))
+        # Só no Windows: a escala dele sai um degrau acima da do Linux na mesma tela (escala_da_tela.py).
+        self.escala_do_sistema = None
+        if no_windows():
+            self.escala_do_sistema = Interruptor()
+            self.escala_do_sistema.setObjectName("seguir_a_escala_do_sistema")
+            self.escala_do_sistema.setChecked(preferencias.segue_a_escala_do_sistema())
+            self.escala_do_sistema.toggled.connect(self._mudar_seguir_a_escala)
+            formulario.linha(self.tr("Seguir a escala do Windows"), self.escala_do_sistema,
+                             self.tr("Desligado, a interface tem o mesmo tamanho que no Linux na mesma tela (o Windows "
+                                     "costuma ampliar um degrau a mais, 125 % num notebook de 15\"). Ligado, segue a "
+                                     "escala das Configurações de vídeo do Windows. Vale ao reabrir o aplicativo."))
         self.densidade = Segmentado([self.tr("Confortável"), self.tr("Compacta")],
                                     DENSIDADES.index(aparencia().densidade))
         self.densidade.escolhaMudou.connect(lambda i: preferencias.mudar_densidade(DENSIDADES[i]))
@@ -455,13 +472,17 @@ class DialogoDeConfiguracoes(QDialog):
         preferencias.mudar_escala(escala)
         self._mostrar_a_escala()
 
+    def _mudar_seguir_a_escala(self, ligado: bool) -> None:
+        preferencias.mudar_seguir_a_escala_do_sistema(ligado)
+        self._mostrar_a_escala()
+
     def _mudar_idioma(self, escolha: str) -> None:
         idioma.mudar_idioma(escolha)
         self._mostrar_a_escala()
 
     def _mostrar_a_escala(self) -> None:
         """O aviso com o "Reabrir agora" aparece quando a escala ou o idioma gravados não são os que a interface usa."""
-        mudou = preferencias.escala_salva() != preferencias.escala_em_uso() or idioma.muda_ao_reabrir()
+        mudou = preferencias.escala_muda_ao_reabrir() or idioma.muda_ao_reabrir()
         self.aviso_de_reabrir.setVisible(mudou)
         self.reabrir.setVisible(mudou)
 

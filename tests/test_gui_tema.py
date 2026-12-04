@@ -125,3 +125,31 @@ def test_fontes_embutidas_registram_e_se_escolhem(qapp):
         fontes.escolher_fonte("interface", "Fonte Que Não Existe")
     with pytest.raises(ValueError):
         fontes.familias_disponiveis("titulo")
+
+
+def test_os_icones_sao_nitidos_em_qualquer_escala(qapp):
+    """Cada ícone é desenhado do SVG na escala do pedido (125 %, 150 %, 300 %), e não esticado do de 2x; um pedido
+    maior que o tamanho dele o recebe no tamanho dele, como antes."""
+    from PySide6.QtCore import QSize
+    from PySide6.QtGui import QIcon
+    from sh_analyzer_gui.app import icone_do_aplicativo
+
+    icone = icones.icone("pasta", "#ff0000", 16)
+    for escala, lado in ((1.0, 16), (1.25, 20), (1.5, 24), (3.0, 48)):
+        mapa = icone.pixmap(QSize(16, 16), escala)
+        assert (mapa.width(), mapa.height(), mapa.devicePixelRatio()) == (lado, lado, escala)
+    assert icone.pixmap(QSize(32, 32), 1.0).size() == QSize(16, 16)
+    assert icone.actualSize(QSize(32, 32)) == QSize(16, 16)
+    # A 300 %, o traço de 2 px do SVG tem 6 px cheios no meio (esticado do de 2x, ele borrava nas bordas).
+    imagem = icone.pixmap(QSize(16, 16), 3.0).toImage()
+    cheios = sum(imagem.pixelColor(x, y).alpha() > 240 for x in range(48) for y in range(48))
+    assert cheios > 150
+    # O desabilitado sem cor própria sai do normal pelo estilo; o ligado tem a cor dele.
+    normal = icone.pixmap(QSize(16, 16), 1.0, QIcon.Mode.Normal).toImage()
+    desabilitado = icone.pixmap(QSize(16, 16), 1.0, QIcon.Mode.Disabled).toImage()
+    assert normal != desabilitado
+    estados = icones.icone_com_estados("pasta", "#ff0000", "#00ff00", "#0000ff", 16)
+    ligado = estados.pixmap(QSize(16, 16), 1.0, QIcon.Mode.Normal, QIcon.State.On).toImage()
+    assert any(ligado.pixelColor(x, y).green() > 200 for x in range(16) for y in range(16))
+    # A marca: o desenho grande a 22 px a 300 %, com 66 px.
+    assert icone_do_aplicativo().pixmap(QSize(22, 22), 3.0).size() == QSize(66, 66)

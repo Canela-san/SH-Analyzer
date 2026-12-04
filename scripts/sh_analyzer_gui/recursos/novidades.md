@@ -1,3 +1,9 @@
+A v1.1.4 deixa o aplicativo igual no Windows e no Linux e nítido em qualquer escala da tela:
+
+- **O mesmo tamanho no Windows:** na mesma tela, a interface tem o tamanho que tem no Linux (o Windows amplia um degrau a mais, 125 % num notebook de 15", e tudo saía 25 % maior). Quem preferir a escala do Windows liga o **Seguir a escala do Windows**, em Configurações → Aparência;
+- **nítido em qualquer escala:** os ícones e a marca são desenhados na escala da tela (125 %, 150 %, 300 %), e não mais esticados de um desenho menor, que borrava;
+- **sem janelas piscando na abertura:** no Windows, janelinhas abriam e fechavam enquanto a tela de carregamento estava à vista; não abrem mais.
+
 A v1.1.3 deixa as Configurações mais claras e corrige o espectro de um sinal filtrado:
 
 - **As Configurações redesenhadas:** as opções em cartões, com a explicação de cada uma ao lado, e as páginas que rolam (nada mais fica espremido nem cortado, como a linha do Contraste); um interruptor no lugar das caixas de marcar;

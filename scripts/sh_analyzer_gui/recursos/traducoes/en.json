@@ -2853,5 +2853,7 @@
  "⚠ {} pedaço(s) sem a fundamental ficaram de fora": "⚠ {} chunk(s) without the fundamental were left out",
  "⚠ {} pico(s) acima de {} podem ser imagens: uma entrada em fs − f chega menos de 20 dB abaixo, pelo filtro do ADC (o assistente de aliasing separa)": "⚠ {} peak(s) above {} may be images: an input at fs − f arrives less than 20 dB below, through the ADC filter (the aliasing assistant separates them)",
  "✓ integridade": "✓ integrity",
- "✗ CRC não confere": "✗ CRC does not match"
+ "✗ CRC não confere": "✗ CRC does not match",
+ "Seguir a escala do Windows": "Follow the Windows scale",
+ "Desligado, a interface tem o mesmo tamanho que no Linux na mesma tela (o Windows costuma ampliar um degrau a mais, 125 % num notebook de 15\"). Ligado, segue a escala das Configurações de vídeo do Windows. Vale ao reabrir o aplicativo.": "Off, the interface has the same size as on Linux on the same screen (Windows usually enlarges one step more, 125 % on a 15\" laptop). On, it follows the scale in the Windows display settings. Applies when the application reopens."
 }

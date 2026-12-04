@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import logging
 import os
 from collections.abc import Iterable
 from pathlib import Path
@@ -35,7 +36,7 @@ from PySide6.QtWidgets import QApplication
 from sh_placa import conhecidas
 from supraharmonicos.api import PASTA_DAS_SONDAS_PADRAO
 
-from . import idioma
+from . import escala_da_tela, idioma
 from . import tela_de_carregamento as carregamento
 from .componentes.numeros import SEPARADORES, definir_separador_decimal
 from .configuracao import configuracoes, gravar, ler_texto
@@ -48,11 +49,14 @@ from .tema.aplicar import DENSIDADES, MODOS, MOVIMENTOS, aparencia
 from .tema.fontes import escolher_fonte, familias_disponiveis
 from .tema.tokens import ACENTOS, CONTRASTES
 
+log = logging.getLogger(__name__)
+
 CHAVE_DO_TEMA = "aparencia/tema"
 CHAVES_DAS_FONTES = {"interface": "aparencia/fonte_interface", "mono": "aparencia/fonte_mono"}
 CHAVE_DO_MOVIMENTO = "aparencia/movimento"
 CHAVE_DA_DENSIDADE = "aparencia/densidade"
 CHAVE_DA_ESCALA = "aparencia/escala"
+CHAVE_DA_ESCALA_DO_SISTEMA = "aparencia/seguir_a_escala_do_sistema"
 CHAVE_DO_ACENTO = "aparencia/acento"
 CHAVE_DO_CONTRASTE = "aparencia/contraste"
 CHAVE_DE_REABRIR = "partida/reabrir_o_ultimo_projeto"
@@ -202,7 +206,18 @@ def escala_salva() -> int:
     return escala if escala in ESCALAS else 100
 
 
+def segue_a_escala_do_sistema() -> bool:
+    """No Windows, se o aplicativo segue a escala do Windows (desligado: o tamanho do Linux na mesma tela,
+    ``escala_da_tela``)."""
+    return ler_texto(CHAVE_DA_ESCALA_DO_SISTEMA, "nao") == "sim"
+
+
+def mudar_seguir_a_escala_do_sistema(ligado: bool) -> None:
+    gravar(CHAVE_DA_ESCALA_DO_SISTEMA, "sim" if ligado else "nao")
+
+
 _escala_em_uso = 100
+_segue_o_sistema_em_uso = False
 
 
 def escala_em_uso() -> int:
@@ -210,14 +225,22 @@ def escala_em_uso() -> int:
     return _escala_em_uso
 
 
+def escala_muda_ao_reabrir() -> bool:
+    """Se a escala ou o "Seguir a escala do Windows" gravados não são os com que esta aplicação abriu."""
+    return escala_salva() != _escala_em_uso or segue_a_escala_do_sistema() != _segue_o_sistema_em_uso
+
+
 def aplicar_escala_salva() -> None:
-    """Antes da ``QApplication``: põe a escala salva no ``QT_SCALE_FACTOR`` (o de quem abriu o aplicativo com a
-    variável já posta ganha)."""
-    global _escala_em_uso
-    escala = escala_salva()
-    if escala != 100 and "QT_SCALE_FACTOR" not in os.environ:
-        os.environ["QT_SCALE_FACTOR"] = f"{escala / 100:g}"
-        _escala_em_uso = escala
+    """Antes da ``QApplication``: põe no ``QT_SCALE_FACTOR`` a escala salva e, no Windows, a correção que dá à
+    interface o tamanho do Linux na mesma tela (``escala_da_tela``; o de quem abriu o aplicativo com a variável já
+    posta ganha)."""
+    global _escala_em_uso, _segue_o_sistema_em_uso
+    escala, seguir = escala_salva(), segue_a_escala_do_sistema()
+    if escala_da_tela.posta_por_fora():
+        return
+    _escala_em_uso, _segue_o_sistema_em_uso = escala, seguir
+    escala_da_tela.por_no_ambiente(escala_da_tela.fator_do_qt(escala, seguir))
+    log.info("a escala da interface: %d %% (o QT_SCALE_FACTOR em %s)", escala, os.environ.get("QT_SCALE_FACTOR", "1"))
 
 
 def mudar_escala(escala: int) -> int:

@@ -534,13 +534,17 @@ def _pelo_xwayland() -> bool:
 
 def _escala_salva() -> None:
     """A escala da interface das Configurações no ``QT_SCALE_FACTOR``, antes da ``QApplication``: o cartão do mesmo
-    tamanho da janela que abre depois (a conta de ``preferencias.aplicar_escala_salva``, sem importar o motor)."""
+    tamanho da janela que abre depois (a conta de ``preferencias.aplicar_escala_salva``, sem importar o motor: com a
+    correção do Windows, ``escala_da_tela``)."""
+    from .escala_da_tela import fator_do_qt, por_no_ambiente, posta_por_fora
+
     try:
         escala = int(ler_texto("aparencia/escala", "100"))
     except ValueError:
+        escala = 100
+    if not 50 <= escala <= 300 or posta_por_fora():
         return
-    if escala != 100 and 50 <= escala <= 300 and "QT_SCALE_FACTOR" not in os.environ:
-        os.environ["QT_SCALE_FACTOR"] = f"{escala / 100:g}"
+    por_no_ambiente(fator_do_qt(escala, ler_texto("aparencia/seguir_a_escala_do_sistema", "nao") == "sim"))
 
 
 def _sem_icone_no_dock() -> None:

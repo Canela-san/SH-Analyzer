@@ -535,7 +535,8 @@ fit. The theme, the **loading screen** (the animation while the application load
 default, **Cycle**, **Lissajous**, **Random**, one of them drawn at each startup, or **None**; **View** shows each
 one; the window appears ready), the **accent color** (that of the selection, the focus and the main buttons), the **contrast** (high: the
 pure background, the text and the borders strongly marked), the **density** (compact puts more rows in the tree and in
-the tables), the interface **scale** (90 to 150 %, also through Ctrl+= and Ctrl+−; applies on reopening), the
+the tables), the interface **scale** (90 to 150 %, also through Ctrl+= and Ctrl+−; applies on reopening; on Windows, over the size the
+interface has on Linux on the same screen, or over the Windows scale with **Follow the Windows scale**), the
 **language** (Portuguese or English; "the system's" uses Portuguese on a system in Portuguese and English on the
 others; applies on reopening), the **shortcuts** (changing one of them warns about a conflict), the number format (the
 decimal separator), the SI prefixes on the axes, **OpenGL in the graphs** (the graphics card draws: helps with many live

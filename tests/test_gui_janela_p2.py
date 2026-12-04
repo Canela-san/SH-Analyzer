@@ -75,6 +75,7 @@ def test_a_escala_da_interface_vale_ao_reabrir(janela, monkeypatch):  # noqa: F8
     assert preferencias.mudar_escala(120) == 125
     # Antes da aplicação, a salva vai para o QT_SCALE_FACTOR (a variável de quem abriu ganha).
     monkeypatch.delenv("QT_SCALE_FACTOR", raising=False)
+    monkeypatch.delenv("SH_ANALYZER_ESCALA_POSTA", raising=False)
     monkeypatch.setattr(preferencias, "_escala_em_uso", 100)
     preferencias.aplicar_escala_salva()
     assert QApplication.instance() is not None

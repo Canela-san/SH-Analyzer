@@ -1,3 +1,9 @@
+v1.1.4 makes the application look the same on Windows and on Linux, and sharp at any screen scale:
+
+- **The same size on Windows:** on the same screen, the interface has the size it has on Linux (Windows enlarges one step more, 125 % on a 15" laptop, and everything came out 25 % larger). If you prefer the Windows scale, turn on **Follow the Windows scale**, in Settings → Appearance;
+- **sharp at any scale:** the icons and the logo are drawn at the screen's scale (125 %, 150 %, 300 %), no longer stretched from a smaller drawing, which blurred;
+- **no windows flashing at startup:** on Windows, small windows opened and closed while the loading screen was showing; they no longer do.
+
 v1.1.3 makes the Settings clearer and fixes the spectrum of a filtered signal:
 
 - **The Settings redesigned:** the options in cards, with the explanation of each one beside it, and pages that scroll (nothing is squeezed or cut off anymore, like the Contrast row); a switch instead of the check boxes;

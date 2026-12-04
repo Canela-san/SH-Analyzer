@@ -43,18 +43,20 @@ def versao() -> str:
 
 
 def icone_do_aplicativo() -> QIcon:
-    """O ícone da marca em cada tamanho, renderizado dos SVGs. Precisa de uma ``QApplication``.
+    """O ícone da marca, desenhado dos SVGs no tamanho e na escala de cada pedido (nítido em qualquer escala da tela):
+    o desenho pequeno até 32 px, e o grande dali em diante (``TAMANHOS_DO_ICONE``)."""
+    from sh_analyzer_gui.tema.icones import MotorSvg
 
-    O motor de SVG do Qt guarda um arquivo só por modo e estado: com os dois SVGs num ``QIcon``, o segundo
-    substituiria o primeiro. Renderizar cada tamanho para um pixmap deixa o Qt escolher o desenho certo para o
-    tamanho pedido (o pequeno na barra de título, o grande no alternador de janelas)."""
     pasta = resources.files("sh_analyzer_gui") / "recursos"
-    icone = QIcon()
-    for nome, lados in TAMANHOS_DO_ICONE:
-        origem = QIcon(str(pasta / nome))
-        for lado in lados:
-            icone.addPixmap(origem.pixmap(lado, lado))
-    return icone
+    (pequeno, lados_pequenos), (grande, lados_grandes) = TAMANHOS_DO_ICONE
+    desenho_pequeno = (pasta / pequeno).read_bytes()
+    desenho_grande = (pasta / grande).read_bytes()
+    limite = max(lados_pequenos)
+
+    def desenho(lado: int) -> bytes:
+        return desenho_pequeno if lado <= limite else desenho_grande
+
+    return QIcon(MotorSvg({(QIcon.Mode.Normal, QIcon.State.Off): desenho}, tamanhos=lados_pequenos + lados_grandes))
 
 
 def criar_aplicacao(argv: list[str] | None = None, tema: str = "sistema") -> QApplication:
