@@ -38,7 +38,8 @@ from ..tema.tokens import Tema
 from .grade_de_leitura import COMPLETA, DESLIGADA, HORIZONTAIS, MODOS, GradeDeLeitura
 from .traco_lod import TracoLOD
 
-PASSO, PASSO_GRANDE = 0.1, 0.5
+PASSO, PASSO_DO_CTRL, PASSO_GRANDE = 0.05, 0.1, 0.5
+"""O quanto as setas andam o gráfico, em frações da faixa visível: a seta sozinha, com o Ctrl e com o Shift."""
 FATOR_DO_ZOOM = 0.8
 PARADA_DO_HISTORICO_MS = 400
 MAXIMO_DO_HISTORICO = 50
@@ -275,13 +276,11 @@ class FerramentasDosGraficos(QObject):
             self.acao_caixa.toggled.connect(self.armar_caixa)
 
         self.acoes_das_setas: list[QAction] = []
-        for tecla, dx, dy, grande in (("Left", -1, 0, False), ("Right", 1, 0, False), ("Up", 0, 1, False),
-                                      ("Down", 0, -1, False), ("Shift+Left", -1, 0, True),
-                                      ("Shift+Right", 1, 0, True), ("Shift+Up", 0, 1, True),
-                                      ("Shift+Down", 0, -1, True)):
-            a = self._acao("", tecla)
-            a.triggered.connect(lambda _=False, x=dx, y=dy, g=grande: self.seta(x, y, g))
-            self.acoes_das_setas.append(a)
+        for seta, dx, dy in (("Left", -1, 0), ("Right", 1, 0), ("Up", 0, 1), ("Down", 0, -1)):
+            for prefixo, grande, ctrl in (("", False, False), ("Shift+", True, False), ("Ctrl+", False, True)):
+                a = self._acao("", prefixo + seta)
+                a.triggered.connect(lambda _=False, x=dx, y=dy, g=grande, c=ctrl: self.seta(x, y, g, ctrl=c))
+                self.acoes_das_setas.append(a)
         mais = [QKeySequence(Qt.Key.Key_Plus), QKeySequence(Qt.Key.Key_Equal),
                 QKeySequence(QKeyCombination(Qt.KeyboardModifier.KeypadModifier, Qt.Key.Key_Plus))]
         menos = [QKeySequence(Qt.Key.Key_Minus),
@@ -541,14 +540,16 @@ class FerramentasDosGraficos(QObject):
 
     # ------------------------------------------------------------------ as setas e o + e o −
 
-    def seta(self, dx: int, dy: int, grande: bool = False) -> None:
+    def seta(self, dx: int, dy: int, grande: bool = False, *, ctrl: bool = False) -> None:
+        """Anda o gráfico: :data:`PASSO` da faixa visível (5 %); com o Ctrl, :data:`PASSO_DO_CTRL` (10 %); com o Shift
+        (``grande``), :data:`PASSO_GRANDE` (50 %). Antes, o cursor ou a anotação escolhida (o ``andar`` da vista)."""
         if self._andar is not None and self._andar(dx, dy, grande):
             return
         vb = self.caixa_alvo()
         if vb is None:
             return
         (x0, x1), (y0, y1) = vb.viewRange()
-        passo = PASSO_GRANDE if grande else PASSO
+        passo = PASSO_GRANDE if grande else PASSO_DO_CTRL if ctrl else PASSO
         vb.translateBy(x=dx * (x1 - x0) * passo if dx else None, y=dy * (y1 - y0) * passo if dy else None)
 
     def zoom(self, fator: float, eixo: str = "x") -> None:

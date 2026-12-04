@@ -134,9 +134,10 @@ def test_as_setas_andam_o_grafico_e_o_backspace_volta(todas, qtbot):
         f = w.ferramentas
         vb = f.caixa_alvo()
         (x0, x1), (y0, y1) = vb.viewRange()
-        f.seta(1, 0)                                                     # → : 10 % da largura para a direita
+        f.seta(1, 0)                                                     # → : 5 % da largura para a direita
+        f.seta(1, 0, ctrl=True)                                          # Ctrl + → : 10 %
         (a0, a1), _ = vb.viewRange()
-        assert a0 == pytest.approx(x0 + 0.1 * (x1 - x0), rel=1e-6, abs=1e-9 * abs(x1 - x0)), nome
+        assert a0 == pytest.approx(x0 + 0.15 * (x1 - x0), rel=1e-6, abs=1e-9 * abs(x1 - x0)), nome
         f.seta(0, 1, grande=True)                                        # Shift + ↑ : 50 % da altura para cima
         _, (b0, b1) = vb.viewRange()
         assert b0 == pytest.approx(y0 + 0.5 * (y1 - y0), rel=1e-6, abs=1e-9 * abs(y1 - y0)), nome
@@ -145,7 +146,10 @@ def test_as_setas_andam_o_grafico_e_o_backspace_volta(todas, qtbot):
         assert (c1 - c0) == pytest.approx(0.8 * (a1 - a0), rel=1e-6), nome
         if f.acao_voltar is not None:                                    # o Voltar das ferramentas
             qtbot.wait(450)
-            assert f.voltar() and vb.viewRange()[0][0] != pytest.approx(c0), nome
+            # Volta a um estado anterior (o inteiro: numa máquina lenta, um ajuste do Y que chega atrasado entra no
+            # histórico depois do zoom, e o Voltar desfaz só ele, com o mesmo x).
+            depois = vb.viewRange()
+            assert f.voltar() and vb.viewRange() != depois, nome
 
 
 def test_as_setas_andam_o_cursor_escolhido_e_o_esc_solta(todas, qtbot):
@@ -174,7 +178,9 @@ def test_as_teclas_chegam_pelo_teclado(janela, todas, qtbot):  # noqa: F811
     vb = w.ferramentas.caixa_alvo()
     (x0, x1), _ = vb.viewRange()
     qtbot.keyClick(w.grafico, Qt.Key.Key_Right)
-    assert vb.viewRange()[0][0] == pytest.approx(x0 + 0.1 * (x1 - x0))
+    assert vb.viewRange()[0][0] == pytest.approx(x0 + 0.05 * (x1 - x0))
+    qtbot.keyClick(w.grafico, Qt.Key.Key_Right, Qt.KeyboardModifier.ControlModifier)
+    assert vb.viewRange()[0][0] == pytest.approx(x0 + 0.15 * (x1 - x0))
     qtbot.keyClick(w.grafico, Qt.Key.Key_G)
     assert w.ferramentas.modo_da_grade == HORIZONTAIS
 
@@ -304,3 +310,40 @@ def test_a_setinha_da_grade_fica_ao_lado_do_icone(todas):
     assert botao.popupMode() == QToolButton.ToolButtonPopupMode.MenuButtonPopup
     assert botao.sizeHint().width() >= botao.iconSize().width() + 2 * 4 + 12
 
+
+
+def test_as_setas_verticais_andam_o_y_pelo_teclado(janela, todas, qtbot):  # noqa: F811
+    """↑ e ↓ andam o Y no tempo e no espectro, as vistas com anotações (os atalhos ↑ e ↓ delas empatavam com os das
+    ferramentas, e o Qt não disparava nenhum); com uma anotação escolhida, a seta anda ela, e o gráfico fica."""
+    from PySide6.QtWidgets import QApplication
+    from sh_analyzer_gui.dados.anotacoes import Anotacao
+
+    for nome in ("tempo", "espectro"):
+        w = todas[nome]
+        janela.area.ativar_vista(w.vista)
+        janela.activateWindow()
+        w.grafico.setFocus()
+        qtbot.waitUntil(lambda w=w: QApplication.focusWidget() is w.grafico, timeout=2_000)
+        vb = w.ferramentas.caixa_alvo()
+        _, (y0, y1) = vb.viewRange()
+        altura = y1 - y0
+        qtbot.keyClick(w.grafico, Qt.Key.Key_Up)                         # ↑ : 5 % da altura para cima
+        qtbot.keyClick(w.grafico, Qt.Key.Key_Up, Qt.KeyboardModifier.ControlModifier)   # Ctrl + ↑ : 10 %
+        _, (a0, _a1) = vb.viewRange()
+        assert a0 == pytest.approx(y0 + 0.15 * altura, rel=1e-6, abs=1e-9 * abs(altura)), nome
+        qtbot.keyClick(w.grafico, Qt.Key.Key_Down, Qt.KeyboardModifier.ShiftModifier)   # Shift + ↓ : 50 %
+        _, (b0, _b1) = vb.viewRange()
+        assert b0 == pytest.approx(a0 - 0.5 * altura, rel=1e-6, abs=1e-9 * abs(altura)), nome
+    w = todas["tempo"]
+    janela.area.ativar_vista(w.vista)
+    w.grafico.setFocus()
+    qtbot.waitUntil(lambda: QApplication.focusWidget() is w.grafico, timeout=2_000)
+    vb = w.ferramentas.caixa_alvo()
+    (x0, x1), (y0, y1) = vb.viewRange()
+    w.anotacoes.por(Anotacao("a1", "texto", (x0 + x1) / 2, (y0 + y1) / 2, texto="pico",
+                             faixa=w.faixa_de(w.vista.tracos[0])))
+    w.anotacoes.escolher(("a1",))
+    antes = vb.viewRange()
+    qtbot.keyClick(w.grafico, Qt.Key.Key_Up)
+    assert vb.viewRange() == antes
+    assert next(a for a in w.vista.anotacoes if a.id == "a1").y0 > (y0 + y1) / 2

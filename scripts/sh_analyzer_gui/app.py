@@ -6,12 +6,13 @@ Depende de: ``janela``, ``tema``.
 from __future__ import annotations
 
 import argparse
+import gc
 import logging
 import sys
 from importlib import metadata, resources
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QLoggingCategory, QObject, QTimer
+from PySide6.QtCore import QEvent, QLoggingCategory, QObject, QProcess, QTimer
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 from supraharmonicos.api import aquecer
@@ -21,6 +22,7 @@ from sh_analyzer_gui.componentes import acessibilidade
 from sh_analyzer_gui.configuracao import APLICATIVO, ORGANIZACAO
 from sh_analyzer_gui.janela import JanelaPrincipal
 from sh_analyzer_gui.registro import ligar_o_log
+from sh_analyzer_gui.servicos import redefinir
 from sh_analyzer_gui.servicos.erros import instalar_ganchos
 from sh_analyzer_gui.tema.aplicar import aparencia
 from sh_analyzer_gui.tema.fontes import fonte_da_interface, registrar_fontes
@@ -187,7 +189,8 @@ def main(argv: list[str] | None = None, *, carregamento=None) -> int:
     instalar_ganchos()
     preferencias.aplicar_na_partida(app)
     janela = JanelaPrincipal()
-    app.installEventFilter(AbrirPeloSistema(janela, app))         # filho da aplicação: vive com ela
+    filtro = AbrirPeloSistema(janela, app)                         # filho da aplicação: vive com ela
+    app.installEventFilter(filtro)
     if carregamento is not None:
         janela.montar_antes_de_abrir()
         if not opcoes.sair_ao_abrir:
@@ -210,4 +213,12 @@ def main(argv: list[str] | None = None, *, carregamento=None) -> int:
         janela.tarefas.iniciar("Aquecer", lambda _progresso, _cancelado: aquecer(), mostrar=False)
     codigo = app.exec()
     log.info("o aplicativo fechou (código %d); o log está em %s", codigo, registro.caminho)
+    if redefinir.pedido() is not None:
+        # A restauração ou a limpeza das Configurações, com a janela fechada (ela grava a disposição ao fechar) e
+        # solta (os arquivos do cache abertos por ela não se apagariam no Windows).
+        app.removeEventFilter(filtro)
+        del janela, filtro
+        gc.collect()
+        comando = preferencias.comando_para_reabrir()
+        redefinir.executar_o_pedido(lambda: QProcess.startDetached(comando[0], comando[1:]))
     return codigo

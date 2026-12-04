@@ -181,10 +181,14 @@ def test_o_que_ha_de_novo(janela, monkeypatch):  # noqa: F811
 
     from sh_analyzer_gui.componentes import novidades
 
-    # As novidades do aplicativo são as da release.
+    # A release traz só a versão nova (a página das releases já mostra as anteriores); o aplicativo, a nova e as de
+    # antes (para quem pulou versões). A da release é a primeira das novidades, com o mesmo fim (o formato, a licença).
     notas = (Path(__file__).parents[1] / "empacotamento" / "notas-da-versao.md").read_text(encoding="utf-8")
     secao = notas.split("## O que há de novo\n", 1)[1].strip()
-    assert novidades.texto_das_novidades().strip() == secao
+    nova, fim = secao.split("\n\nOs projetos continuam", 1)
+    assert sum(linha.startswith("A v") for linha in nova.splitlines()) == 1, "a release com mais de uma versão"
+    texto = novidades.texto_das_novidades().strip()
+    assert texto.startswith(nova.strip() + "\n\nA v") and texto.endswith("Os projetos continuam" + fim)
     # Mostra só depois de uma atualização (nem na primeira abertura, nem na mesma versão).
     assert novidades.deve_mostrar("0.10.0", "0.9.1") and not novidades.deve_mostrar("0.9.1", "0.9.1")
     assert not novidades.deve_mostrar("0.9.1", "") and not novidades.deve_mostrar("dev", "0.9.1")

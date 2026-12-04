@@ -52,7 +52,7 @@ GESTOS = (
     ("Ajustar tudo", "F"),
     ("Voltar ao zoom anterior", "Backspace"),
     ("Zoom em caixa", "Z e arrastar (Esc desarma)"),
-    ("Andar no gráfico (em qualquer vista, sem o botão do meio)", "Setas: 10 % da faixa (Shift: 50 %)"),
+    ("Andar no gráfico (em qualquer vista, sem o botão do meio)", "Setas: 5 % da faixa (Ctrl: 10 %; Shift: 50 %)"),
     ("Aproximar e afastar no centro", "+ e − (Alt: só o Y)"),
     ("Digitar os limites de um eixo", "Duplo clique nos números dele (Enter aplica, Esc desiste)"),
     ("A grade de leitura: desligada, principal, + secundária", "G"),

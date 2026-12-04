@@ -6,8 +6,9 @@ que fica com quem lança.
 1. **A versão:** o `version` do `pyproject.toml`, sempre com os três números (`1.1.0`, `2.5.0`, `15.34.102`; nunca
    `1.1`), e o `version` e o `date-released` do `CITATION.cff`. A tag é a versão inteira com o `v`: `1.1.0` → `v1.1.0`
    (a CI recusa outra).
-2. **As notas:** `empacotamento/notas-da-versao.md` (o corpo da release) e as novidades que o aplicativo mostra
-   (`scripts/sh_analyzer_gui/recursos/novidades.md` e `novidades.en.md`).
+2. **As notas:** as novidades que o aplicativo mostra (`scripts/sh_analyzer_gui/recursos/novidades.md` e
+   `novidades.en.md`), com a versão nova em cima das anteriores, e o `empacotamento/notas-da-versao.md` (o corpo da
+   release), só com a versão nova: a página das releases já mostra as anteriores (um teste cobra os dois).
 3. **A CI inteira verde** (`scripts/ci.sh`) e, de preferência, um "Run workflow" dos Instaladores no `main` antes da
    tag (o macOS e o AppImage são os que mais mudam por fora).
 4. **A tag anotada** no commit da versão (o firmware que vai junto leva o `git describe`, que só vê as anotadas):

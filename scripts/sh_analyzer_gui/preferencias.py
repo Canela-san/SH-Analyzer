@@ -39,7 +39,7 @@ from supraharmonicos.api import PASTA_DAS_SONDAS_PADRAO
 from . import escala_da_tela, idioma
 from . import tela_de_carregamento as carregamento
 from .componentes.numeros import SEPARADORES, definir_separador_decimal
-from .configuracao import configuracoes, gravar, ler_texto
+from .configuracao import configuracoes, gravar, ler_texto, remover
 from .dados import cache as cache_de_piramides
 from .dados import figura as fig
 from .dados import materializacao, pacotes, unidades
@@ -47,7 +47,7 @@ from .graficos.faixa import definir_prefixos_nos_eixos
 from .graficos.opengl import definir_opengl
 from .tema.aplicar import DENSIDADES, MODOS, MOVIMENTOS, aparencia
 from .tema.fontes import escolher_fonte, familias_disponiveis
-from .tema.tokens import ACENTOS, CONTRASTES
+from .tema.tokens import ACENTOS, CONTRASTES, FONTE_INTERFACE, FONTE_MONO
 
 log = logging.getLogger(__name__)
 
@@ -131,6 +131,22 @@ def mudar_fonte(papel: str, familia: str) -> None:
     aviso da aparência (os eixos dos gráficos)."""
     escolher_fonte(papel, familia)
     gravar(CHAVES_DAS_FONTES[papel], familia)
+    if papel == "mono":
+        aparencia().avisar()
+
+
+FONTES_PADRAO = {"interface": FONTE_INTERFACE, "mono": FONTE_MONO}
+
+
+def fonte_salva_e_padrao(papel: str) -> bool:
+    """Se a fonte ``papel`` é a de fábrica (nenhuma escolhida, ou a escolhida é ela)."""
+    return ler_texto(CHAVES_DAS_FONTES[papel], FONTES_PADRAO[papel]) == FONTES_PADRAO[papel]
+
+
+def voltar_fonte(papel: str) -> None:
+    """A fonte de fábrica de ``papel`` (vale na hora, como a :func:`mudar_fonte`)."""
+    remover(CHAVES_DAS_FONTES[papel])
+    escolher_fonte(papel, FONTES_PADRAO[papel])
     if papel == "mono":
         aparencia().avisar()
 
@@ -273,6 +289,18 @@ def separador_salvo() -> str:
     padrao = "." if idioma.idioma_efetivo() == "en" else ","
     separador = ler_texto(CHAVE_DO_SEPARADOR, padrao)
     return separador if separador in SEPARADORES else padrao
+
+
+def separador_padrao() -> str:
+    """O separador sem um escolhido: o do idioma da interface."""
+    return "." if idioma.idioma_efetivo() == "en" else ","
+
+
+def voltar_separador() -> None:
+    """Sem separador escolhido: volta a seguir o idioma (vale na hora)."""
+    remover(CHAVE_DO_SEPARADOR)
+    definir_separador_decimal(separador_padrao())
+    aparencia().avisar()
 
 
 def mudar_separador(separador: str) -> None:
@@ -548,6 +576,11 @@ def limite(nome: str) -> int:
     except ValueError:
         return LIMITES_PADRAO[nome]
     return valor if valor >= LIMITE_MINIMO_BYTES else LIMITES_PADRAO[nome]
+
+
+def voltar_limite(nome: str) -> None:
+    """O limite de fábrica do cache ``nome`` (:data:`LIMITES_PADRAO`)."""
+    remover(CHAVES_DOS_LIMITES[nome])
 
 
 def mudar_limite(nome: str, limite_bytes: int) -> None:

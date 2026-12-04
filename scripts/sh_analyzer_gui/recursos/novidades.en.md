@@ -1,8 +1,12 @@
-v1.1.4 makes the application look the same on Windows and on Linux, and sharp at any screen scale:
+v1.1.4 makes the application look the same on Windows and on Linux, and sharp at any screen scale, and brings back-to-default and data cleanup:
 
 - **The same size on Windows:** on the same screen, the interface has the size it has on Linux (Windows enlarges one step more, 125 % on a 15" laptop, and everything came out 25 % larger). If you prefer the Windows scale, turn on **Follow the Windows scale**, in Settings → Appearance;
 - **sharp at any scale:** the icons and the logo are drawn at the screen's scale (125 %, 150 %, 300 %), no longer stretched from a smaller drawing, which blurred;
-- **no windows flashing at startup:** on Windows, small windows opened and closed while the loading screen was showing; they no longer do.
+- **no windows flashing at startup:** on Windows, small windows opened and closed while the loading screen was showing; they no longer do;
+- **Figures before the first figure:** the page says the next step, with its button (plot in Analysis, or the new figure once there is a graph), and the properties stay greyed out until the figure exists, instead of looking stuck;
+- **back to default:** in Settings, a changed option gets a button beside it that returns it to default; and the new **Reset** page brings the factory settings (every option at once; the projects, the recent files, your units, the styles and the known boards stay);
+- **delete the application's data:** also in Reset, to uninstall without leftovers or reinstall from scratch: it deletes the settings, the cache, the log, the automatic recovery, the board's SSH key and its passwords (the projects and the captures stay);
+- **the arrow keys on both axes:** ↑ and ↓ move the Y in the time and spectrum views (they did nothing before), and the step was halved: 5 % of the range (Ctrl: 10 %; Shift: 50 %).
 
 v1.1.3 makes the Settings clearer and fixes the spectrum of a filtered signal:
 
@@ -45,4 +49,4 @@ v1.1 brings SH-Analyzer in English, installers for macOS and for the other Linux
 
 Projects stay in format 9, the one from v1.0.
 
-Since v1.0, SH-Analyzer is distributed under the **PolyForm Noncommercial 1.0.0**: free for research, teaching and personal use; commercial use needs a license from the author.
+SH-Analyzer is distributed under the **PolyForm Noncommercial 1.0.0**.

@@ -1,8 +1,12 @@
-A v1.1.4 deixa o aplicativo igual no Windows e no Linux e nítido em qualquer escala da tela:
+A v1.1.4 deixa o aplicativo igual no Windows e no Linux e nítido em qualquer escala da tela, e traz o voltar ao padrão e a limpeza dos dados:
 
 - **O mesmo tamanho no Windows:** na mesma tela, a interface tem o tamanho que tem no Linux (o Windows amplia um degrau a mais, 125 % num notebook de 15", e tudo saía 25 % maior). Quem preferir a escala do Windows liga o **Seguir a escala do Windows**, em Configurações → Aparência;
 - **nítido em qualquer escala:** os ícones e a marca são desenhados na escala da tela (125 %, 150 %, 300 %), e não mais esticados de um desenho menor, que borrava;
-- **sem janelas piscando na abertura:** no Windows, janelinhas abriam e fechavam enquanto a tela de carregamento estava à vista; não abrem mais.
+- **sem janelas piscando na abertura:** no Windows, janelinhas abriam e fechavam enquanto a tela de carregamento estava à vista; não abrem mais;
+- **as Figuras antes da primeira figura:** a página diz o passo seguinte, com o botão dele (plotar na Análise, ou a figura nova quando já há um gráfico), e as propriedades ficam apagadas até a figura existir, em vez de parecerem travadas;
+- **voltar ao padrão:** nas Configurações, uma opção mudada ganha ao lado o botão que a volta ao padrão; e a página nova **Redefinir** traz as configurações de fábrica (todas as opções de uma vez; ficam os projetos, os recentes, as suas unidades, os estilos e as placas conhecidas);
+- **apagar os dados do aplicativo:** também em Redefinir, para desinstalar sem deixar restos ou reinstalar do zero: apaga a configuração, o cache, o log, a recuperação automática, a chave SSH da placa e as senhas dela (os projetos e as capturas ficam);
+- **as setas nos dois eixos:** ↑ e ↓ andam o Y nas vistas do tempo e do espectro (antes não faziam nada), e o passo caiu pela metade: 5 % da faixa (Ctrl: 10 %; Shift: 50 %).
 
 A v1.1.3 deixa as Configurações mais claras e corrige o espectro de um sinal filtrado:
 
@@ -45,4 +49,4 @@ A v1.1 traz o SH-Analyzer em inglês, os instaladores para o macOS e para as out
 
 Os projetos continuam no formato 9, o da v1.0.
 
-O SH-Analyzer é distribuído sob a **PolyForm Noncommercial 1.0.0** desde a v1.0: livre para pesquisa, ensino e uso pessoal; o uso comercial pede uma licença do autor.
+O SH-Analyzer é distribuído sob a **PolyForm Noncommercial 1.0.0**.

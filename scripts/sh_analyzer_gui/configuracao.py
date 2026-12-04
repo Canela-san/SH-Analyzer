@@ -13,7 +13,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QSettings
+from PySide6.QtCore import QByteArray, QObject, QSettings, Signal
 
 VARIAVEL_DA_PASTA = "SH_ANALYZER_CONFIG"
 ORGANIZACAO = "SH-Analyzer"
@@ -41,10 +41,45 @@ def ler_texto(chave: str, padrao: str = "") -> str:
     return valor if isinstance(valor, str) else padrao
 
 
+class _Avisos(QObject):
+    """``mudou(chave)``: uma chave foi gravada ou removida (as Configurações mostram o "voltar ao padrão" de cada
+    opção fora do padrão)."""
+
+    mudou = Signal(str)
+
+
+_avisos: _Avisos | None = None
+
+
+def avisos() -> _Avisos:
+    global _avisos
+    if _avisos is None:
+        _avisos = _Avisos()
+    return _avisos
+
+
+def _avisar(chave: str) -> None:
+    if _avisos is not None:
+        _avisos.mudou.emit(chave)
+
+
 def gravar(chave: str, valor) -> None:
     c = configuracoes()
     c.setValue(chave, valor)
     c.sync()
+    _avisar(chave)
+
+
+def remover(chave: str) -> None:
+    """Tira a ``chave`` (e as de dentro dela, se for um grupo): quem a lê volta ao padrão."""
+    c = configuracoes()
+    c.remove(chave)
+    c.sync()
+    _avisar(chave)
+
+
+def tem(chave: str) -> bool:
+    return configuracoes().contains(chave)
 
 
 def ler_lista(chave: str) -> list[str]:

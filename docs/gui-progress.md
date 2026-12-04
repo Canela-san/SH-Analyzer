@@ -9,7 +9,8 @@ O diário e a lista de tarefas do desenvolvimento da GUI. O **plano** (o quê e 
 ## Próxima tarefa
 
 > **A v1.1.4 (04/12/2026; o diário do dia):** o mesmo tamanho no Windows e no Linux, os ícones nítidos em qualquer
-> escala e sem as janelas soltas na abertura. A seguir, conferir no Windows de verdade o tamanho (o log diz a escala
+> escala, sem as janelas soltas na abertura, as Figuras sem figura apagadas e com o passo seguinte, o voltar ao
+> padrão, as configurações de fábrica, o apagar os dados e as setas ↑ e ↓ no Y. A seguir, conferir no Windows de verdade o tamanho (o log diz a escala
 > lida e a correção) e a Aquisição, que o usuário ainda não abriu lá.
 >
 > **A v1.1.3 (03/12/2026; o diário do dia):** as Configurações redesenhadas (cartões, páginas que rolam), o espectro
@@ -2811,7 +2812,7 @@ lsusb > "$DIA/usb_para_gui.txt"; ip -brief addr >> "$DIA/usb_para_gui.txt"; gete
 - **Cuidado:** numa varredura das ações, deixe o "Reabrir o aplicativo" de fora: ele abre outro processo com o mesmo
   comando, que dispara o mesmo "Reabrir" (uma cascata de dezenas de janelas).
 
-### 04/12/2026, a v1.1.4 (o tamanho no Windows, a nitidez e as janelas soltas)
+### 04/12/2026, a v1.1.4 (o tamanho no Windows, a nitidez, as janelas soltas, o Redefinir e as setas)
 
 O usuário testou a v1.1.3 no Windows, no mesmo notebook (1920×1080, 340×190 mm, ~143 dpi; o COSMIC em 100 %).
 
@@ -2835,6 +2836,36 @@ O usuário testou a v1.1.3 no Windows, no mesmo notebook (1920×1080, 340×190 m
   escala de cada pedido, e guarda; o desabilitado e o selecionado sem cor própria saem pelo estilo, como no `QIcon`
   de pixmaps. O PySide não passa a posse do motor ao `QIcon`: sem a lista `_VIVOS`, o Python o apagava e o aplicativo
   caía. O texto já era nítido. A lupa do Windows amplia os pixels da tela, de qualquer programa: essa não tem jeito.
+
+A v1.1.4 não chegou a sair (o macOS de Apple Silicon ficou sem máquina no GitHub, e um teste do arrasto falhou na
+CI), e o usuário pediu para juntar nela o que veio depois; a tag foi refeita.
+
+- **As Figuras sem figura:** nada se escolhia nem se apertava, e parecia defeito. Das duas saídas que o usuário deu
+  (apagar tudo com uma mensagem no meio, ou deixar editar), a primeira: as propriedades ficam desativadas e
+  apagadas (o tema ganhou o `:disabled` das caixas, das listas e das abas, e um véu da cor do fundo cobre a coluna) e
+  a página diz o passo seguinte, com o botão dele: "Ir para a Análise" sem gráfico, "Nova figura" com um. O apagado
+  era um `QGraphicsOpacityEffect` na coluna, e o usuário viu os campos mudarem com o mouse por cima e ficarem
+  mudados: o campo que o mouse fazia redesenhar saía sem o efeito, e a coluna meio transparente deixava ver o que
+  estava antes ali (o "Nada selecionado" da Análise). O véu (`_Veu`, um widget por cima, que deixa passar o mouse) é
+  composto como qualquer widget; o `test_o_mouse_nao_muda_as_propriedades_apagadas` compara a imagem da janela
+  antes e depois de o mouse passar (o `grab()` redesenharia tudo, e não pegaria o defeito).
+- **Voltar ao padrão:** cada linha das Configurações com padrão ganha o botão "desfazer" ao lado, visível só fora
+  do padrão (o `configuracao.avisos().mudou` o atualiza, também pela mudança feita fora, como o Ctrl+=). A página
+  Redefinir traz as configurações de fábrica (`servicos/redefinir.py`: sai tudo menos `FICAM_NA_RESTAURACAO`) e o
+  apagar os dados (a configuração, o cache, o log, a recuperação, as curvas de limite, a chave SSH da placa, as
+  pastas temporárias e as senhas no cofre). Os dois rodam no `app.main` depois do laço: o fechamento grava a janela
+  (desfaria a restauração), e no Windows o arquivo aberto não se apaga (o que ficar, um `cmd` sem janela apaga
+  depois). O `clicked` passa o `checked`, que caía no argumento padrão da lambda: `lambda _marcado=False: ...`.
+- **↑ e ↓ não faziam nada:** as anotações tinham os mesmos atalhos que as ferramentas dos gráficos, no mesmo
+  contexto, e o Qt não dispara nenhum dos ambíguos. Os das anotações saíram (as ferramentas já andam a anotação
+  escolhida). Depois, o passo caiu pela metade: 5 % da faixa, 10 % com o Ctrl, 50 % com o Shift.
+- **Os testes que falhavam às vezes na CI:** o arrasto da borda de baixo das Figuras apertava no meio da página,
+  onde, com as fontes da CI, o nome do x chega à borda (pegava o nome); agora aperta num ponto só da borda. O
+  "Voltar" das ferramentas compara a faixa inteira.
+- **A release só com a versão nova:** o corpo dela repetia as novidades de todas as versões (o teste exigia que fosse
+  igual às novidades do aplicativo, que guardam as anteriores para quem pulou alguma), e a página das releases já
+  mostra as antigas. Agora o `notas-da-versao.md` traz só a v1.1.4 (e o fim: o formato e a licença); o
+  `test_o_que_ha_de_novo` cobra uma versão só e que ela seja a primeira das novidades.
 
 ### 03/12/2026, a v1.1.3 (as Configurações, o primeiro bin do espectro e o contorno da tela de carregamento)
 
@@ -3891,10 +3922,10 @@ Uma entrada por sessão, a mais nova no fim: o que foi feito, onde parou e o que
     janelas, as traduções do Qt e o AVIF do Pillow ficam de fora (`receita.fica_de_fora`). O `strip` das bibliotecas
     (mais ~40 MB) saiu: no Ubuntu 22.04 da CI dos instaladores, ele estragou a OpenBLAS do SciPy, e a primeira tag
     v1.0 não gerou a release; a tag foi refeita depois da correção.
-  - **A licença** (o pedido do usuário: "quero ter direitos sobre esse aplicativo"): da MIT para a **PolyForm
-    Noncommercial 1.0.0** a partir da v1.0 (livre para pesquisa, ensino e uso pessoal; o uso comercial pede a licença
-    do autor). Todos os commits são do autor, e nenhuma dependência obriga outra licença (as LGPL continuam trocáveis,
-    e o `AVISOS.txt` diz que a licença não restringe isso). As versões até a v0.9.1 continuam sob a MIT.
+  - **A licença** (o pedido do usuário: "quero ter direitos sobre esse aplicativo"): a **PolyForm Noncommercial
+    1.0.0** (livre para pesquisa, ensino e uso pessoal; o uso comercial pede a licença do autor). Todos os commits são
+    do autor, e nenhuma dependência obriga outra licença (as LGPL continuam trocáveis, e o `AVISOS.txt` diz que a
+    licença não restringe isso).
   - **O README** foi refeito, mais curto: a cadeia do sinal num desenho (`report/gerar_marca.py`, `cadeia`), a foto
     do aplicativo com o exemplo (nos dois temas) e as partes longas nos guias.
   - **A versão:** 1.0.0 no `pyproject.toml` e no `CITATION.cff`, as notas da versão e as novidades; o link das notas

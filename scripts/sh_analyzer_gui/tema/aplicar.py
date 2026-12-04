@@ -305,6 +305,10 @@ QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QPlainTextEdit, QTextEdit {{
     selection-background-color: {t.acento}; selection-color: {t.acento_texto}; }}
 QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus, QPlainTextEdit:focus, QTextEdit:focus {{
     border-color: {t.acento}; }}
+QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled, QPlainTextEdit:disabled,
+QTextEdit:disabled {{ background: transparent; color: {t.mudo}; border-color: {_rgba(t.borda, 0.55)}; }}
+QLabel:disabled, QCheckBox:disabled, QRadioButton:disabled {{ color: {t.mudo}; }}
+QTabBar::tab:disabled {{ color: {t.mudo}; }}
 QAbstractSpinBox::up-button, QAbstractSpinBox::down-button {{ width: 0; border: none; }}
 QComboBox QAbstractItemView {{ background: {t.elevada}; border: 1px solid {t.borda_forte};
                                selection-background-color: {t.superficie}; selection-color: {t.texto}; }}
@@ -338,6 +342,8 @@ QWidget#barra_da_vista QWidget[segmentado="true"] {{ border-radius: 7px; }}
 QWidget#barra_da_vista QWidget[segmentado="true"] QToolButton {{ padding: 2px 9px; border-radius: 5px; }}
 QWidget[segmentado="true"] QToolButton:checked {{ background: {_rgba(t.acento, 0.13)}; color: {t.acento}; font-weight: 600; }}
 QWidget[segmentado="true"] QToolButton:hover:!checked {{ color: {t.texto}; }}
+QWidget[segmentado="true"] QToolButton:disabled {{ color: {t.mudo}; }}
+QWidget[segmentado="true"] QToolButton:checked:disabled {{ background: {t.superficie}; color: {t.mudo}; }}
 QFrame#cartao {{ background: {t.afundada}; border: 1px solid {t.borda}; border-radius: 8px; }}
 QFrame#cartao QLabel#rotulo {{ color: {t.mudo}; }}
 QFrame#cartao QLabel#unidade {{ color: {t.texto2}; }}

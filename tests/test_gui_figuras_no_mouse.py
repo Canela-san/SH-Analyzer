@@ -112,7 +112,11 @@ def test_escolher_arrastar_e_desfazer_pelo_mouse(janela, qtbot, tmp_path):  # no
     # A borda de baixo da página arrastada: a figura mais alta.
     fundo = _elemento(folha, "fundo")
     altura = area.figura.altura_mm
-    borda = QPointF(folha.width() / 2, folha.height() - 2)
+    # Um ponto da borda sem outro elemento por cima: com outras fontes (as da CI), o nome do x desce até ela no meio.
+    y = min(folha.retangulo(fundo).center().y(), folha.height() - 2)
+    x = next(x for x in (folha.width() * k for k in (0.95, 0.85, 0.5, 0.15, 0.05))
+             if getattr(folha.elemento_em(x, y), "tipo", None) == "fundo")
+    borda = QPointF(x, y)
     _redesenhada(qtbot, area, lambda: _arrastar(folha, borda, borda + QPointF(0, 30)))
     assert area.figura.altura_mm == pytest.approx(altura + 30 * _escala(folha) / folha.dpi * 25.4, abs=0.2)
     assert fundo.tipo == "fundo"

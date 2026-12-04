@@ -18,6 +18,7 @@ from collections.abc import Callable
 from dataclasses import replace
 
 from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -38,6 +39,7 @@ from ...componentes.numeros import separador_decimal
 from ...dados import figura as fig
 from ...dados.desenho_da_figura import EixosDoPainel
 from ...dados.figura import Figura, FiguraInvalida, Painel
+from ...tema.aplicar import aparencia
 from .anotacoes import SecaoDasAnotacoes, SecaoDoInset
 from .elementos import SecaoDosEixos, SecaoDosTracos, TracoDoPainel
 from .estilo import SecaoDoEstilo
@@ -51,6 +53,31 @@ TIPOS = {"tempo": "tempo", "espectro": "espectro", "bandas": "bandas", "espectro
 
 
 ABAS = ("figura", "painel", "elemento", "exportar")
+
+
+OPACIDADE_DO_VEU = 0.55
+"""O véu da coluna sem figura: quanto da cor do fundo cobre o que está embaixo (tudo fica mais claro, por igual)."""
+
+
+class _Veu(QWidget):
+    """A cor do fundo, meio transparente, por cima da coluna inteira (as abas, os campos, os títulos): o apagado de
+    quando não há figura, junto do cinza do ``:disabled`` do tema, que sozinho mal se vê nos títulos e nos campos.
+
+    Um widget por cima, e não um ``QGraphicsOpacityEffect`` na coluna: com o efeito, o campo que o mouse fazia
+    redesenhar saía sem ele (e ficava assim), e a coluna meio transparente deixava ver o que estava antes ali (o
+    painel da Análise). O véu é composto como qualquer widget: o que se redesenha embaixo passa por ele.
+    """
+
+    def __init__(self, parent: QWidget):
+        super().__init__(parent)
+        self.setObjectName("veu_sem_figura")
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.hide()
+
+    def paintEvent(self, _evento) -> None:
+        cor = QColor(aparencia().tema.superficie)
+        cor.setAlphaF(OPACIDADE_DO_VEU)
+        QPainter(self).fillRect(self.rect(), cor)
 
 
 class PropriedadesDaFigura(QTabWidget):
@@ -67,6 +94,7 @@ class PropriedadesDaFigura(QTabWidget):
         super().__init__(parent)
         self.setObjectName("propriedades_da_figura")
         self.setDocumentMode(True)
+        self._veu = _Veu(self)
         self.figura: Figura | None = None
         self.painel: Painel | None = None
         self._vistas: list[tuple[str, str, str]] = []
@@ -284,6 +312,10 @@ class PropriedadesDaFigura(QTabWidget):
         self.coluna.addWidget(quadro)
         return quadro
 
+    def resizeEvent(self, evento) -> None:
+        super().resizeEvent(evento)
+        self._veu.setGeometry(self.rect())
+
     # ------------------------------------------------------------------ mostrar
 
     def mostrar(self, figura: Figura | None, painel: str | None, vistas: list[tuple[str, str, str]]) -> None:
@@ -292,6 +324,12 @@ class PropriedadesDaFigura(QTabWidget):
         self.painel = next((p for p in figura.paineis if p.id == painel), None) if figura is not None else None
         for i in range(self.count()):
             self.widget(i).setEnabled(figura is not None)
+        # Sem figura, tudo desativado (as abas também) e apagado pelo véu: fica claro que nada aqui vale ainda, e não
+        # parece travado.
+        self.tabBar().setEnabled(figura is not None)
+        self._veu.setGeometry(self.rect())
+        self._veu.setVisible(figura is None)
+        self._veu.raise_()
         self.sem_painel.setVisible(self.painel is None)
         self.exportacao.mostrar(figura)
         self.textos_livres.mostrar(figura)

@@ -116,8 +116,8 @@ na unidade que o eixo mostra. Digite e tecle Enter (o Tab passa de um ao outro; 
 está na unidade do eixo (num eixo em kHz, "0,1" é 100 Hz); com a unidade, vale o que foi escrito ("100 Hz", "2k").
 O Voltar (Backspace) desfaz.
 
-**As setas andam o gráfico** em qualquer vista, como o arrasto com o botão do meio (para os notebooks): 10 % da
-faixa (Shift: 50 %). **+ e −** aproximam e afastam o x no centro (Alt + e Alt −: só o Y). Andam a caixa em que o
+**As setas andam o gráfico** em qualquer vista, nos dois eixos (← e → o x, ↑ e ↓ o Y), como o arrasto com o botão do
+meio (para os notebooks): 5 % da faixa (Ctrl: 10 %; Shift: 50 %). **+ e −** aproximam e afastam o x no centro (Alt + e Alt −: só o Y). Andam a caixa em que o
 mouse passou por último. Com um cursor ou uma anotação escolhida, as setas andam ela; o Esc solta, e elas voltam a
 andar o gráfico.
 
@@ -374,6 +374,10 @@ deslocamento no tempo que os alinha (num passo de desfazer).
 
 ## As figuras {#figuras}
 
+Sem figura, a página diz o passo seguinte e as propriedades ficam apagadas até ela existir: sem gráfico nenhum no
+projeto, o **Ir para a Análise** (plotar um canal) ou a **Página em branco** (para uma imagem); com eles, a **Nova
+figura**, com o gráfico aberto na Análise.
+
 A área **Figuras** monta figuras para publicação: "Fazer uma figura com a vista" leva a vista à frente para uma
 figura (os painéis podem ser congelados ou religados à vista); as páginas dão a largura de uma coluna da IEEE ou da
 Elsevier, e os modelos de estilo guardam o seu; a figura é exportada em PDF, SVG, EPS, PGF (o LaTeX com as fontes do
@@ -530,6 +534,19 @@ números (o separador decimal), os prefixos do SI nos eixos, o **OpenGL nos grá
 com muitos traços ao vivo; desligue se o gráfico piscar), as pastas (os dados, as sondas e o
 cache), **reabrir o último projeto** ao abrir o aplicativo e o **cache**: as pirâmides, os traços transformados e os pacotes extraídos, cada um com o limite (passar dele
 apaga os menos usados; o que está aberto fica) e o "Limpar".
+
+**Voltar ao padrão:** uma opção fora do padrão ganha, ao lado, o botão de voltar só ela. Em **Redefinir**:
+
+- **As configurações de fábrica** (o **Restaurar…**): todas as opções voltam ao padrão, e a janela e os painéis, à
+  disposição de fábrica; o aplicativo reabre. Ficam os projetos e as capturas, os recentes, as suas unidades, os
+  estilos e os modelos de figura salvos, as disposições e as placas conhecidas;
+- **Os dados do aplicativo neste computador** (o **Apagar tudo…**), para desinstalar sem deixar restos ou reinstalar
+  do zero: apaga a configuração inteira, o cache, o log, a recuperação automática, as curvas de limite salvas, a chave
+  SSH da placa (a primeira conexão depois pede a senha dela de novo) e as senhas da placa no cofre do sistema. A
+  confirmação mostra cada item com o tamanho. Os projetos, as capturas e as pastas escolhidas ficam (do cache
+  escolhido, só sai o que o aplicativo criou dentro dele); o aplicativo fecha em seguida.
+
+Os dois também estão na paleta de comandos (Ctrl+K).
 
 **As atualizações:** ao abrir (no máximo uma vez por dia), o aplicativo pergunta ao GitHub qual é a última versão
 publicada. Só isso vai na consulta, nada seu. Com uma versão nova, um aviso no canto de cima mostra a versão e as

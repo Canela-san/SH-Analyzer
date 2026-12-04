@@ -117,8 +117,8 @@ limits in the unit the axis shows. Type and press Enter (Tab moves between them;
 axis unit (on an axis in kHz, "0.1" is 100 Hz); with the unit, what was written holds ("100 Hz", "2k"). Back
 (Backspace) undoes it.
 
-**The arrow keys move the graph** in any view, like dragging with the middle button (for notebooks): 10 % of the
-range (Shift: 50 %). **+ and −** zoom the x in and out at the center (Alt + and Alt −: only the Y). They move the box the
+**The arrow keys move the graph** in any view, on both axes (← and → the x, ↑ and ↓ the Y), like dragging with the
+middle button (for notebooks): 5 % of the range (Ctrl: 10 %; Shift: 50 %). **+ and −** zoom the x in and out at the center (Alt + and Alt −: only the Y). They move the box the
 mouse passed over last. With a cursor or an annotation chosen, the arrows move it; Esc releases it, and they move the
 graph again.
 
@@ -383,6 +383,10 @@ applies the time shift that aligns them (in one undo step).
 
 ## Figures {#figuras}
 
+Without a figure, the page tells the next step and the properties stay greyed out until it exists: with no graph in
+the project, **Go to Analysis** (plot a channel) or **Blank page** (for an image); with them, **New figure**, with the
+graph open in Analysis.
+
 The **Figures** area builds figures for publication: "Make a figure from the view" takes the view in front to a figure
 (the panels can be frozen or linked to the view again); the pages give the column width of IEEE or Elsevier, and the
 style templates keep yours; the figure is exported as PDF, SVG, EPS, PGF (LaTeX with the document fonts),
@@ -543,6 +547,21 @@ decimal separator), the SI prefixes on the axes, **OpenGL in the graphs** (the g
 traces; turn it off if the graph flickers), the folders (the data, the probes and the cache), **reopen the last
 project** when opening the application and the **cache**: the pyramids, the transformed traces and the extracted
 packages, each with its limit (going over it deletes the least used; what is open stays) and "Clear".
+
+**Back to default:** an option that is not at its default gets, beside it, the button that resets only that one. In
+**Reset**:
+
+- **Factory settings** (**Restore…**): every option goes back to its default, and the window and the panels to the
+  factory layout; the application reopens. The projects and the captures stay, and so do the recents, your units, the
+  saved figure styles and templates, the layouts and the known boards;
+- **The application's data on this computer** (**Delete everything…**), to uninstall without leaving anything behind
+  or to reinstall from scratch: deletes the whole configuration, the cache, the log, the automatic recovery, the saved
+  limit curves, the board's SSH key (the first connection afterwards asks for its password again) and the board
+  passwords in the system keyring. The confirmation shows each item with its size. The projects, the captures and the
+  chosen folders stay (from a chosen cache folder, only what the application created in it goes); the application
+  closes right after.
+
+Both are also in the command palette (Ctrl+K).
 
 **Updates:** on opening (at most once a day), the application asks GitHub for the latest published version. Only that
 goes in the query, nothing of yours. With a new version, a notice in the top corner shows the version and **What's

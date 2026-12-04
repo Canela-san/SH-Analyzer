@@ -455,6 +455,12 @@ class JanelaPrincipal(QMainWindow):
                    dica=self.tr("A vista à frente numa janela à parte (para o segundo monitor); fechar a janela a "
                                 "traz de volta. Arrastar a aba para fora da barra faz o mesmo.")).triggered.connect(
             lambda: self.area.abrir_em_janela(self.area.vista_ativa()))
+        self._acao("restaurar_de_fabrica", self.tr("Restaurar as configurações de fábrica…"), icone="desfazer",
+                   dica=self.tr("Todas as opções voltam ao padrão (Configurações → Redefinir)")).triggered.connect(
+            lambda: self.abrir_configuracoes("redefinir"))
+        self._acao("apagar_os_dados", self.tr("Apagar os dados do aplicativo neste computador…"), icone="lixeira",
+                   dica=self.tr("Para desinstalar sem deixar restos, ou reinstalar do zero (Configurações → "
+                                "Redefinir)")).triggered.connect(lambda: self.abrir_configuracoes("redefinir"))
         self._acao("reabrir", self.tr("Reabrir o aplicativo"),
                    dica=self.tr("Fecha (perguntando pelo projeto não salvo) e abre de novo: a escala da interface "
                                 "muda assim")).triggered.connect(self.reabrir)
@@ -635,6 +641,7 @@ class JanelaPrincipal(QMainWindow):
                                  dialogos_de=lambda: self.controle.dialogos)
             area.resumoMudou.connect(self.status_da_figura.setText)
             area.vistaPedida.connect(self._ir_da_figura)
+            area.analisePedida.connect(lambda: self.mostrar_area(AREA_ANALISE))
             self._figuras = area
             self._trocar_a_pagina(AREA_FIGURAS, area)
             area.acompanhar(self.projeto)

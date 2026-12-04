@@ -955,8 +955,9 @@ class AnotacoesDaVista(QObject):
         self.acao_colar = atalho(QKeySequence.StandardKey.Paste, self.colar)
         self.acao_frente = atalho("Ctrl+]", lambda: self.ordenar(True))
         self.acao_tras = atalho("Ctrl+[", lambda: self.ordenar(False))
-        for tecla, (dx, dy) in (("Up", (0, -1)), ("Down", (0, 1)), ("Shift+Up", (0, -10)), ("Shift+Down", (0, 10))):
-            atalho(tecla, lambda _=False, d=(dx, dy): self.empurrar(*d))
+        # As setas não têm atalho aqui: as das ferramentas do gráfico já andam primeiro as anotações escolhidas (o
+        # andar da vista chama o empurrar). Um ↑ e um ↓ daqui empatavam com os delas, e o Qt não disparava nenhum: as
+        # setas verticais não andavam o gráfico no tempo nem no espectro.
 
 
 __all__ = ["CORES_RAPIDAS", "ESPESSURAS", "FONTES", "FORMATO_DA_COPIA", "OPACIDADES", "AnotacoesDaVista",

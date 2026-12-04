@@ -41,6 +41,7 @@ from PySide6.QtWidgets import (
 from shiboken6 import isValid
 
 from ...componentes.arrastar_vista import vista_dos_dados
+from ...componentes.basicos import Botao
 from ...componentes.painel import EstadoVazio
 from ...configuracao import gravar, ler_texto
 from ...dados.mapa_da_pagina import LINHAS, MOVEIS, TIPOS, Elemento
@@ -883,6 +884,8 @@ class PaginaDaFigura(QWidget):
     painelArrastado = Signal(str, float, float, str)
     lupaPedida = Signal(object, float, float, float, float)
     automaticoPedido = Signal(object)
+    novaFiguraPedida = Signal()                       # os botões da página vazia
+    analisePedida = Signal()
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -919,9 +922,29 @@ class PaginaDaFigura(QWidget):
         dentro.setContentsMargins(MARGEM, MARGEM, MARGEM, MARGEM)
         dentro.addWidget(self.folha, 0, Qt.AlignmentFlag.AlignCenter)
         self.rolagem.setWidget(suporte)
-        self.vazio = EstadoVazio(self.tr("Nenhuma figura"), self.tr(
-            "Uma vista da Análise vira figura com um clique (o botão de imagem ao lado das abas), ou comece uma "
-            "aqui pelo +."), icone_nome="imagem")
+        # Sem figura: o que fazer, com o botão do passo seguinte (sem gráfico nenhum, ir à Análise plotar um; com
+        # eles, fazer a figura). As propriedades à direita ficam apagadas até ela existir.
+        self.botao_ir_para_a_analise = Botao(self.tr("Ir para a Análise"), "primario", "onda")
+        self.botao_ir_para_a_analise.setObjectName("ir_para_a_analise")
+        self.botao_ir_para_a_analise.clicked.connect(self.analisePedida)
+        self.botao_pagina_em_branco = Botao(self.tr("Página em branco"), "secundario", "pagina")
+        self.botao_pagina_em_branco.setObjectName("pagina_em_branco")
+        self.botao_pagina_em_branco.setToolTip(self.tr("Uma figura sem gráfico: para uma imagem, ou para arrastar "
+                                                       "as vistas até ela depois"))
+        self.botao_pagina_em_branco.clicked.connect(self.novaFiguraPedida)
+        self.botao_nova_figura = Botao(self.tr("Nova figura"), "primario", "mais")
+        self.botao_nova_figura.setObjectName("nova_figura_da_pagina")
+        self.botao_nova_figura.setToolTip(self.tr("Com o gráfico aberto na Análise (ou uma página em branco, sem ele)"))
+        self.botao_nova_figura.clicked.connect(self.novaFiguraPedida)
+        botoes = QWidget()
+        linha_dos_botoes = QHBoxLayout(botoes)
+        linha_dos_botoes.setContentsMargins(0, 0, 0, 0)
+        linha_dos_botoes.setSpacing(8)
+        for botao in (self.botao_pagina_em_branco, self.botao_ir_para_a_analise, self.botao_nova_figura):
+            linha_dos_botoes.addWidget(botao)
+        self.vazio = EstadoVazio("", " ", icone_nome="imagem", botao=botoes, largura_do_texto=460)
+        self.vazio.setObjectName("pagina_vazia")
+        self.com_graficos = True
 
         self.zoom = QLabel()
         self.zoom.setObjectName("zoom_da_pagina")
@@ -987,10 +1010,28 @@ class PaginaDaFigura(QWidget):
         coluna.addLayout(rodape)
         self.mostrar_vazio(True)
 
-    def mostrar_vazio(self, vazio: bool) -> None:
+    def mostrar_vazio(self, vazio: bool, com_graficos: bool = True) -> None:
+        """A página (``vazio``: sem figura, o aviso no lugar dela). ``com_graficos``: se o projeto tem um gráfico
+        para a figura (sem ele, o aviso manda à Análise; com ele, oferece a figura nova)."""
         self.rolagem.setVisible(not vazio)
         self.vazio.setVisible(vazio)
         self.zoom.parentWidget().setVisible(not vazio)
+        self.com_graficos = com_graficos
+        if com_graficos:
+            self.vazio.titulo.setText(self.tr("Nenhuma figura ainda"))
+            self.vazio.texto.setText(self.tr(
+                "Uma figura põe os gráficos da Análise numa página pronta para o artigo ou o relatório. A Nova "
+                "figura começa com o gráfico aberto na Análise; depois, dá para arrastar até ela as outras vistas, "
+                "da lista à esquerda. As propriedades, à direita, valem quando a figura existe."))
+        else:
+            self.vazio.titulo.setText(self.tr("Nenhum gráfico para pôr numa figura"))
+            self.vazio.texto.setText(self.tr(
+                "Uma figura põe os gráficos da Análise numa página pronta para o artigo ou o relatório. Abra uma "
+                "captura e plote um canal na Análise; depois, volte aqui para montar a figura. As propriedades, à "
+                "direita, valem quando a figura existe."))
+        self.botao_ir_para_a_analise.setVisible(not com_graficos)
+        self.botao_pagina_em_branco.setVisible(not com_graficos)
+        self.botao_nova_figura.setVisible(com_graficos)
 
     # ------------------------------------------------------------------ o zoom
 

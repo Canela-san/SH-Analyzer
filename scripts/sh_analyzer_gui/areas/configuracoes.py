@@ -10,6 +10,8 @@ com ela aberta.
 from __future__ import annotations
 
 import sys
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt
@@ -37,7 +39,7 @@ from PySide6.QtWidgets import (
 )
 from shiboken6 import isValid
 
-from .. import idioma, preferencias
+from .. import configuracao, idioma, preferencias
 from .. import tela_de_carregamento as carregamento
 from ..ajuda import botao_de_ajuda
 from ..componentes.barra_da_vista import avisos as avisos_da_barra
@@ -117,15 +119,26 @@ class _Linha(QWidget):
         super().mouseReleaseEvent(evento)
 
 
+@dataclass(frozen=True)
+class _Padrao:
+    """O "voltar ao padrão" de uma opção: ``nome`` (o do botão, ``voltar_<nome>``), se ela já está no padrão, e o
+    que a volta (o controle e a preferência juntos)."""
+
+    nome: str
+    e_padrao: Callable[[], bool]
+    voltar: Callable[[], None]
+
+
 class _Formulario:
     """As linhas de uma página, em cartões (os grupos, com o nome em cima): o nome e a explicação de cada opção à
     esquerda, o controle à direita (ou embaixo, nos campos largos, como os das pastas), uma divisória entre as linhas.
     As explicações quebram a linha na largura que sobra e a página rola: nada fica espremido (antes, um formulário só,
     mais alto que a janela, apertava as linhas e cortava os textos; o relato de 03/12/2026, a linha do Contraste)."""
 
-    def __init__(self, coluna: QVBoxLayout):
+    def __init__(self, coluna: QVBoxLayout, padroes: list | None = None):
         self._coluna = coluna
         self._linhas: QVBoxLayout | None = None
+        self._padroes = padroes if padroes is not None else []
 
     def adicionar(self, widget: QWidget) -> None:
         """Um widget entre os grupos (um aviso, por exemplo)."""
@@ -150,9 +163,10 @@ class _Formulario:
         return cartao
 
     def linha(self, titulo: str, controle: QWidget | None = None, dica: str = "", *,
-              embaixo: bool = False) -> QWidget:
+              embaixo: bool = False, padrao: _Padrao | None = None) -> QWidget:
         """Uma opção no grupo de agora: ``titulo`` e ``dica`` à esquerda; ``controle`` à direita (``embaixo``: na
-        largura toda, embaixo do texto)."""
+        largura toda, embaixo do texto). Com ``padrao``, o botão de voltar ao padrão ao lado do controle, só quando a
+        opção está fora dele."""
         if self._linhas is None:
             self.grupo()
         if self._linhas.count():
@@ -190,11 +204,27 @@ class _Formulario:
             caixa = QHBoxLayout(linha)
             caixa.setSpacing(24)
             caixa.addLayout(texto, 1)
+            if padrao is not None:
+                caixa.addWidget(self._botao_do_padrao(padrao, titulo), 0, Qt.AlignmentFlag.AlignVCenter)
+                caixa.addSpacing(-18)                # o botão perto do controle que ele volta
             if controle is not None:
                 caixa.addWidget(controle, 0, Qt.AlignmentFlag.AlignVCenter)
         caixa.setContentsMargins(16, 12, 16, 12)
         self._linhas.addWidget(linha)
         return linha
+
+    def _botao_do_padrao(self, padrao: _Padrao, titulo: str) -> Botao:
+        botao = Botao("", "fantasma", "desfazer")
+        botao.setObjectName(f"voltar_{padrao.nome}")
+        botao.setFixedSize(QSize(28, 28))
+        botao.setToolTip(idioma.t("Voltar ao padrão"))
+        botao.setAccessibleName(idioma.t("{}: voltar ao padrão").format(titulo))
+        politica = botao.sizePolicy()
+        politica.setRetainSizeWhenHidden(True)           # o controle não anda quando o botão aparece
+        botao.setSizePolicy(politica)
+        botao.clicked.connect(lambda _marcado=False: padrao.voltar())     # sem o "marcado" do clicked
+        self._padroes.append((botao, padrao))
+        return botao
 
     def nota(self, texto: str) -> QLabel:
         """Uma observação da página, embaixo dos grupos."""
@@ -222,7 +252,7 @@ def _lado_a_lado(*widgets: QWidget, espaco: int = 8) -> QWidget:
 class DialogoDeConfiguracoes(QDialog):
     """``janela``: a ``JanelaPrincipal`` (os serviços do cache e as perguntas ao usuário)."""
 
-    SECOES = ("aparencia", "numeros", "unidades", "atalhos", "pastas", "cache", "atualizacoes", "sobre")
+    SECOES = ("aparencia", "numeros", "unidades", "atalhos", "pastas", "cache", "atualizacoes", "redefinir", "sobre")
 
     def __init__(self, janela):
         super().__init__(janela)
@@ -236,6 +266,7 @@ class DialogoDeConfiguracoes(QDialog):
         self.secoes.setObjectName("secoes_configuracoes")
         self.secoes.setIconSize(QSize(16, 16))
         self.paginas = QStackedWidget()
+        self._padroes: list[tuple[Botao, _Padrao]] = []          # os "voltar ao padrão" das linhas
         paginas = {"aparencia": (self.tr("Aparência"), "sol", self._pagina_aparencia()),
                    "numeros": (self.tr("Números"), "regua", self._pagina_numeros()),
                    "unidades": (self.tr("Unidades"), "chip", self._pagina_unidades()),
@@ -243,6 +274,7 @@ class DialogoDeConfiguracoes(QDialog):
                    "pastas": (self.tr("Pastas"), "pasta", self._pagina_pastas()),
                    "cache": (self.tr("Cache"), "disco", self._pagina_cache()),
                    "atualizacoes": (self.tr("Atualizações"), "baixar", self._pagina_atualizacoes()),
+                   "redefinir": (self.tr("Redefinir"), "desfazer", self._pagina_redefinir()),
                    "sobre": (self.tr("Sobre"), "info", self._pagina_sobre())}
         self._icones: list[tuple[QListWidgetItem, str]] = []
         for nome in self.SECOES:
@@ -274,6 +306,8 @@ class DialogoDeConfiguracoes(QDialog):
         aparencia().mudou.connect(self._tema_mudou)
         self._tema_mudou()
         self.secoes.setCurrentRow(0)
+        configuracao.avisos().mudou.connect(self._configuracao_mudou)
+        self.mostrar_os_padroes()
 
     def mostrar_secao(self, nome: str) -> None:
         self.secoes.setCurrentRow(self.SECOES.index(nome))
@@ -303,7 +337,7 @@ class DialogoDeConfiguracoes(QDialog):
         pagina.setObjectName("pagina_de_configuracoes")
         pagina.setWidget(conteudo)
         conteudo.setAutoFillBackground(False)
-        return pagina, _Formulario(coluna)
+        return pagina, _Formulario(coluna, self._padroes)
 
     def _pagina_simples(self, titulo: str) -> tuple[QWidget, QVBoxLayout]:
         """Uma página sem rolagem: as tabelas (as Unidades e os Atalhos) esticam na altura."""
@@ -350,7 +384,9 @@ class DialogoDeConfiguracoes(QDialog):
                                MODOS.index(aparencia().modo))
         self.tema.escolhaMudou.connect(lambda i: preferencias.mudar_tema(MODOS[i]))
         formulario.linha(self.tr("Tema"), self.tema,
-                         self.tr("O do sistema segue o claro ou o escuro do sistema operacional."))
+                         self.tr("O do sistema segue o claro ou o escuro do sistema operacional."),
+                         padrao=_Padrao("tema", lambda: preferencias.tema_salvo() == "sistema",
+                                        lambda: self.tema.escolher(MODOS.index("sistema"))))
         self.acento = QComboBox()
         self.acento.setObjectName("cor_de_acento")
         for nome in ACENTOS:
@@ -359,14 +395,17 @@ class DialogoDeConfiguracoes(QDialog):
         self.acento.activated.connect(lambda _i: preferencias.mudar_acento(self.acento.currentData()))
         formulario.linha(self.tr("Cor de acento"), self.acento,
                          self.tr("A cor da seleção, do foco e da ação principal, nos dois temas (os traços dos "
-                                 "gráficos ficam com as cores deles)."))
+                                 "gráficos ficam com as cores deles)."),
+                         padrao=_Padrao("acento", lambda: aparencia().acento == "ceu", self._voltar_acento))
         self.contraste = Segmentado([self.tr("Do sistema"), self.tr("Normal"), self.tr("Alto")],
                                     CONTRASTES.index(aparencia().contraste))
         self.contraste.setObjectName("contraste")
         self.contraste.escolhaMudou.connect(lambda i: preferencias.mudar_contraste(CONTRASTES[i]))
         formulario.linha(self.tr("Contraste"), self.contraste,
                          self.tr("Alto: o fundo preto (ou branco, no tema claro), o texto e as bordas bem marcados. "
-                                 "O do sistema segue a acessibilidade do sistema operacional."))
+                                 "O do sistema segue a acessibilidade do sistema operacional."),
+                         padrao=_Padrao("contraste", lambda: aparencia().contraste == "sistema",
+                                        lambda: self.contraste.escolher(CONTRASTES.index("sistema"))))
 
         formulario.grupo(self.tr("Texto"))
         self.fontes: dict[str, QComboBox] = {}
@@ -382,7 +421,9 @@ class DialogoDeConfiguracoes(QDialog):
             caixa.setEnabled(bool(familias))
             caixa.textActivated.connect(lambda familia, p=papel: preferencias.mudar_fonte(p, familia))
             self.fontes[papel] = caixa
-            formulario.linha(rotulo, caixa, dica)
+            formulario.linha(rotulo, caixa, dica,
+                             padrao=_Padrao(f"fonte_{papel}", lambda p=papel: preferencias.fonte_salva_e_padrao(p),
+                                            lambda p=papel: self._voltar_fonte(p)))
         self.idioma = QComboBox()
         self.idioma.setObjectName("idioma_da_interface")
         for chave, nome in idioma.IDIOMAS.items():
@@ -391,7 +432,8 @@ class DialogoDeConfiguracoes(QDialog):
         self.idioma.activated.connect(lambda _i: self._mudar_idioma(self.idioma.currentData()))
         formulario.linha(self.tr("Idioma"), self.idioma,
                          self.tr("A língua dos textos, dos menus e dos painéis; o do sistema usa o português num "
-                                 "sistema em português e o inglês nos outros. Vale ao reabrir o aplicativo."))
+                                 "sistema em português e o inglês nos outros. Vale ao reabrir o aplicativo."),
+                         padrao=_Padrao("idioma", lambda: idioma.escolha_gravada() == "sistema", self._voltar_idioma))
 
         formulario.grupo(self.tr("Tamanho e espaço"))
         self.escala = QComboBox()
@@ -402,7 +444,8 @@ class DialogoDeConfiguracoes(QDialog):
         self.escala.activated.connect(lambda _i: self._mudar_escala(self.escala.currentData()))
         formulario.linha(self.tr("Escala"), self.escala,
                          self.tr("O tamanho de tudo na interface: maior num projetor ou num monitor 4K. Vale ao "
-                                 "reabrir o aplicativo (Ctrl+= e Ctrl+− também mudam)."))
+                                 "reabrir o aplicativo (Ctrl+= e Ctrl+− também mudam)."),
+                         padrao=_Padrao("escala", lambda: preferencias.escala_salva() == 100, self._voltar_escala))
         # Só no Windows: a escala dele sai um degrau acima da do Linux na mesma tela (escala_da_tela.py).
         self.escala_do_sistema = None
         if no_windows():
@@ -413,13 +456,18 @@ class DialogoDeConfiguracoes(QDialog):
             formulario.linha(self.tr("Seguir a escala do Windows"), self.escala_do_sistema,
                              self.tr("Desligado, a interface tem o mesmo tamanho que no Linux na mesma tela (o Windows "
                                      "costuma ampliar um degrau a mais, 125 % num notebook de 15\"). Ligado, segue a "
-                                     "escala das Configurações de vídeo do Windows. Vale ao reabrir o aplicativo."))
+                                     "escala das Configurações de vídeo do Windows. Vale ao reabrir o aplicativo."),
+                             padrao=_Padrao("seguir_a_escala_do_sistema",
+                                            lambda: not preferencias.segue_a_escala_do_sistema(),
+                                            lambda: self.escala_do_sistema.setChecked(False)))
         self.densidade = Segmentado([self.tr("Confortável"), self.tr("Compacta")],
                                     DENSIDADES.index(aparencia().densidade))
         self.densidade.escolhaMudou.connect(lambda i: preferencias.mudar_densidade(DENSIDADES[i]))
         formulario.linha(self.tr("Densidade"), self.densidade,
                          self.tr("Compacta: menos espaço em cima e embaixo dos controles, para caber mais numa tela "
-                                 "pequena (a de um notebook, por exemplo)."))
+                                 "pequena (a de um notebook, por exemplo)."),
+                         padrao=_Padrao("densidade", lambda: aparencia().densidade == "confortavel",
+                                        lambda: self.densidade.escolher(DENSIDADES.index("confortavel"))))
         self.nomes_nas_ferramentas = Interruptor()
         self.nomes_nas_ferramentas.setObjectName("nomes_nas_ferramentas")
         self.nomes_nas_ferramentas.setChecked(nomes_nas_ferramentas())
@@ -427,7 +475,9 @@ class DialogoDeConfiguracoes(QDialog):
         avisos_da_barra().nomesMudaram.connect(self._mostrar_os_nomes)
         formulario.linha(self.tr("Nomes nas ferramentas das vistas"), self.nomes_nas_ferramentas,
                          self.tr("O nome ao lado de cada ícone. Sem eles, o nome aparece na dica; também pelo clique "
-                                 "direito na barra de uma vista."))
+                                 "direito na barra de uma vista."),
+                         padrao=_Padrao("nomes_nas_ferramentas", lambda: not nomes_nas_ferramentas(),
+                                        lambda: self.nomes_nas_ferramentas.setChecked(False)))
 
         formulario.grupo(self.tr("Animação"))
         self.movimento = Segmentado([self.tr("Do sistema"), self.tr("Reduzido"), self.tr("Normal")],
@@ -435,7 +485,9 @@ class DialogoDeConfiguracoes(QDialog):
         self.movimento.escolhaMudou.connect(lambda i: preferencias.mudar_movimento(MOVIMENTOS[i]))
         formulario.linha(self.tr("Movimento"), self.movimento,
                          self.tr("Reduzido: nada desliza nem esmaece (as mensagens aparecem e somem de uma vez). O do "
-                                 "sistema segue a acessibilidade do sistema operacional."))
+                                 "sistema segue a acessibilidade do sistema operacional."),
+                         padrao=_Padrao("movimento", lambda: aparencia().movimento == "sistema",
+                                        lambda: self.movimento.escolher(MOVIMENTOS.index("sistema"))))
         self.tela_de_carregamento = QComboBox()
         self.tela_de_carregamento.setObjectName("tela_de_carregamento")
         for estilo in carregamento.ESTILOS:
@@ -452,7 +504,10 @@ class DialogoDeConfiguracoes(QDialog):
         formulario.linha(self.tr("Tela de carregamento"), _lado_a_lado(self.ver_a_tela, self.tela_de_carregamento),
                          self.tr("A animação enquanto o aplicativo carrega, na partida; segue o tema e o movimento. "
                                  "Aleatória: uma diferente a cada partida. Nenhuma: a janela aparece na hora e "
-                                 "termina de carregar já na tela."))
+                                 "termina de carregar já na tela."),
+                         padrao=_Padrao("tela_de_carregamento",
+                                        lambda: preferencias.tela_de_carregamento_salva() == carregamento.PADRAO,
+                                        self._voltar_tela_de_carregamento))
         formulario.fim()
         # As caixas de escolha da página da mesma largura: os controles alinham na direita.
         caixas = [self.acento, *self.fontes.values(), self.idioma, self.escala, self.tela_de_carregamento]
@@ -614,7 +669,10 @@ class DialogoDeConfiguracoes(QDialog):
         self.separador.escolhaMudou.connect(lambda i: self._mudar_separador(separadores[i]))
         formulario.linha(self.tr("Separador decimal"), self.separador,
                          self.tr("Como os números aparecem na tela e são copiados para uma planilha (a vírgula, para "
-                                 "uma em português; o ponto, para uma em inglês). Os campos aceitam os dois."))
+                                 "uma em português; o ponto, para uma em inglês). Os campos aceitam os dois."),
+                         padrao=_Padrao("separador",
+                                        lambda: preferencias.separador_salvo() == preferencias.separador_padrao(),
+                                        self._voltar_separador))
         self.exemplo = QLabel()
         self.exemplo.setObjectName("exemplo_numeros")
         formulario.linha(self.tr("Exemplo"), self.exemplo)
@@ -624,7 +682,8 @@ class DialogoDeConfiguracoes(QDialog):
         formulario.linha(self.tr("Prefixos nos eixos"), self.prefixos,
                          self.tr("Os eixos escolhem o prefixo do SI pela faixa visível (a tensão em mV, a frequência "
                                  "em kHz); desligados, os números ficam na unidade (0,0012 V). O tempo vai até o "
-                                 "segundo."))
+                                 "segundo."),
+                         padrao=_Padrao("prefixos", prefixos_nos_eixos, lambda: self.prefixos.escolher(0)))
         self.opengl = Segmentado([self.tr("Desligado"), self.tr("Ligado")], 1 if preferencias.opengl_salvo() else 0)
         self.opengl.setObjectName("opengl_dos_graficos")
         self.opengl.escolhaMudou.connect(lambda i: preferencias.mudar_opengl(i == 1))
@@ -635,7 +694,9 @@ class DialogoDeConfiguracoes(QDialog):
             self.opengl.setEnabled(preferencias.opengl_salvo())          # ligado e sem OpenGL: dá para desligar
             dica = self.tr("Este computador não abriu um contexto OpenGL (sem placa de vídeo, ou numa sessão "
                            "remota): os gráficos desenham sem ele.")
-        formulario.linha(self.tr("OpenGL nos gráficos"), self.opengl, dica)
+        formulario.linha(self.tr("OpenGL nos gráficos"), self.opengl, dica,
+                         padrao=_Padrao("opengl", lambda: not preferencias.opengl_salvo(),
+                                        lambda: self.opengl.escolher(0)))
         formulario.fim()
         self._escrever_exemplo()
         return pagina
@@ -775,7 +836,9 @@ class DialogoDeConfiguracoes(QDialog):
         formulario.linha(
             self.tr("Reabrir o último projeto"), self.reabrir_o_ultimo,
             self.tr("O recente mais novo, se ele ainda existir. Abrir por um arquivo (o duplo clique num .shproj) e "
-                    "a recuperação depois de uma queda vêm antes."))
+                    "a recuperação depois de uma queda vêm antes."),
+            padrao=_Padrao("reabrir_o_ultimo_projeto", lambda: not preferencias.reabrir_o_ultimo_projeto(),
+                           lambda: self.reabrir_o_ultimo.setChecked(False)))
         formulario.grupo(self.tr("Pastas"))
         self.campos_de_pasta: dict[str, QLineEdit] = {}
         self.botoes_de_padrao: dict[str, Botao] = {}
@@ -824,7 +887,10 @@ class DialogoDeConfiguracoes(QDialog):
             limpar.setToolTip(self.tr("Apaga o que está guardado, menos o que está aberto agora"))
             limpar.clicked.connect(lambda _=False, n=nome: self._limpar(n))
             self.usos[nome], self.limites[nome], self.botoes_de_limpar[nome] = uso, limite, limpar
-            formulario.linha(rotulos[nome], _lado_a_lado(uso, QLabel(self.tr("Limite")), limite, limpar), dicas[nome])
+            formulario.linha(rotulos[nome], _lado_a_lado(uso, QLabel(self.tr("Limite")), limite, limpar), dicas[nome],
+                             padrao=_Padrao(f"limite_{nome}",
+                                            lambda n=nome: preferencias.limite(n) == preferencias.LIMITES_PADRAO[n],
+                                            lambda n=nome: self._voltar_limite(n)))
         formulario.nota(self.tr("Passar do limite apaga os menos usados; o que está aberto fica sempre. A pasta do "
                                 "cache fica em Pastas."))
         formulario.fim()
@@ -893,7 +959,9 @@ class DialogoDeConfiguracoes(QDialog):
         formulario.linha(
             self.tr("Procurar versões novas ao abrir"), self.procurar_versoes,
             self.tr("No máximo uma vez por dia. A consulta pergunta ao GitHub qual é a última versão publicada do "
-                    "SH-Analyzer e não envia nada seu."))
+                    "SH-Analyzer e não envia nada seu."),
+            padrao=_Padrao("procurar_versoes_novas", preferencias.procurar_versoes_novas,
+                           lambda: self.procurar_versoes.setChecked(True)))
         procurar_agora = Botao(self.tr("Procurar agora"), "secundario", "baixar")
         procurar_agora.setObjectName("procurar_versao_agora")
         procurar_agora.clicked.connect(lambda: self.janela.consultar_versao_nova(forcar=True))
@@ -903,6 +971,120 @@ class DialogoDeConfiguracoes(QDialog):
                     "instalado pelo apt, ela chega pelo Atualizador de Programas do sistema."))
         formulario.fim()
         return pagina
+
+    def _pagina_redefinir(self) -> QWidget:
+        """Voltar tudo ao padrão de fábrica, e apagar os dados do aplicativo neste computador
+        (``servicos/redefinir.py``)."""
+        pagina, formulario = self._pagina(self.tr("Redefinir"))
+        formulario.grupo(self.tr("Voltar ao padrão"))
+        self.restaurar = Botao(self.tr("Restaurar…"), "perigo", "desfazer")
+        self.restaurar.setObjectName("restaurar_de_fabrica")
+        self.restaurar.clicked.connect(lambda: self.restaurar_de_fabrica())
+        formulario.linha(self.tr("As configurações de fábrica"), self.restaurar, self.tr(
+            "Todas as opções destas Configurações voltam ao padrão, e a janela e os painéis, à disposição de fábrica. "
+            "Ficam os projetos e as capturas, os recentes, as suas unidades, os estilos e os modelos de figura "
+            "salvos, as disposições e as placas conhecidas. O aplicativo reabre."))
+        formulario.grupo(self.tr("Apagar"))
+        self.apagar = Botao(self.tr("Apagar tudo…"), "perigo", "lixeira")
+        self.apagar.setObjectName("apagar_os_dados")
+        self.apagar.clicked.connect(lambda: self.apagar_os_dados())
+        formulario.linha(self.tr("Os dados do aplicativo neste computador"), self.apagar, self.tr(
+            "Para desinstalar sem deixar restos, ou reinstalar do zero: apaga a configuração inteira, o cache, o log, "
+            "a recuperação automática, as curvas de limite salvas, a chave SSH da placa e as senhas dela no cofre do "
+            "sistema. Os projetos e as capturas ficam. O aplicativo fecha em seguida."))
+        formulario.nota(self.tr("Para voltar uma opção só, use o botão de voltar ao padrão ao lado dela, nas outras "
+                                "páginas: ele aparece quando a opção está fora do padrão."))
+        formulario.fim()
+        return pagina
+
+    def restaurar_de_fabrica(self) -> bool:
+        """Pergunta e, com o sim, fecha a janela (o projeto não salvo pergunta antes): as preferências saem e o
+        aplicativo reabre (``redefinir.executar_o_pedido``, no ``app.main``)."""
+        from ..servicos import redefinir
+
+        resposta = self.janela.controle.dialogos.perguntar(
+            self.tr("Restaurar as configurações de fábrica?"),
+            self.tr("Todas as opções das Configurações, a janela e os painéis voltam ao padrão, e o aplicativo "
+                    "reabre. Ficam os projetos, as capturas, os recentes e o que você salvou (as unidades, os estilos "
+                    "e os modelos de figura, as disposições, as placas conhecidas)."),
+            {"restaurar": self.tr("Restaurar e reabrir")}, "restaurar")
+        return resposta == "restaurar" and self._fechar_para(redefinir.RESTAURAR)
+
+    def apagar_os_dados(self) -> bool:
+        """Mostra o que sai (com o tamanho), pergunta e, com o sim, fecha a janela: os dados são apagados depois dela
+        (``redefinir.executar_o_pedido``), e o aplicativo fica fechado."""
+        from ..servicos import redefinir
+
+        tamanhos: dict[str, int] = {}
+        for alvo in redefinir.alvos():
+            tamanhos[alvo.nome] = tamanhos.get(alvo.nome, 0) + redefinir.tamanho(alvo.caminho)
+        itens = "\n".join(f"• {idioma.t(nome)} ({formatar_bytes(n)})" for nome, n in tamanhos.items())
+        resposta = self.janela.controle.dialogos.perguntar(
+            self.tr("Apagar os dados do aplicativo?"),
+            self.tr("Sai deste computador:\n{}\n• As senhas da placa no cofre do sistema\n\nOs projetos e as capturas "
+                    "ficam. Não se desfaz: o aplicativo fecha, e a próxima abertura começa do zero (a primeira "
+                    "conexão com a placa pede a senha dela de novo).").format(itens or "—"),
+            {"apagar": self.tr("Apagar e fechar")}, "")
+        return resposta == "apagar" and self._fechar_para(redefinir.APAGAR)
+
+    def _fechar_para(self, acao: str) -> bool:
+        from ..servicos import redefinir
+
+        redefinir.pedir_ao_fechar(acao)
+        self.close()
+        if not self.janela.close():          # o projeto com mudanças, e a pessoa cancelou
+            redefinir.cancelar_o_pedido()
+            return False
+        return True
+
+    # ------------------------------------------------------------------ voltar ao padrão, opção por opção
+
+    def mostrar_os_padroes(self) -> None:
+        """O "voltar ao padrão" de cada linha, só onde a opção está fora do padrão."""
+        for botao, padrao in self._padroes:
+            if isValid(botao):
+                botao.setVisible(not padrao.e_padrao())
+
+    def _configuracao_mudou(self, _chave: str) -> None:
+        if self.isVisible():                     # escondida, ela confere ao abrir (o showEvent)
+            self.mostrar_os_padroes()
+
+    def _voltar_acento(self) -> None:
+        preferencias.mudar_acento("ceu")
+        self.acento.setCurrentIndex(list(ACENTOS).index("ceu"))
+
+    def _voltar_fonte(self, papel: str) -> None:
+        preferencias.voltar_fonte(papel)
+        self.fontes[papel].setCurrentText(fonte_escolhida(papel))
+
+    def _voltar_idioma(self) -> None:
+        self._mudar_idioma("sistema")
+        self.idioma.setCurrentIndex(max(0, self.idioma.findData("sistema")))
+
+    def _voltar_escala(self) -> None:
+        self._mudar_escala(100)
+        self.escala.setCurrentIndex(preferencias.ESCALAS.index(100))
+
+    def _voltar_tela_de_carregamento(self) -> None:
+        preferencias.mudar_tela_de_carregamento(carregamento.PADRAO)
+        self.tela_de_carregamento.setCurrentIndex(carregamento.ESTILOS.index(carregamento.PADRAO))
+        self.ver_a_tela.setEnabled(True)
+
+    def _voltar_separador(self) -> None:
+        preferencias.voltar_separador()
+        self.separador.blockSignals(True)
+        self.separador.escolher((",", ".").index(preferencias.separador_salvo()))
+        self.separador.blockSignals(False)
+        self._escrever_exemplo()
+
+    def _voltar_limite(self, nome: str) -> None:
+        preferencias.voltar_limite(nome)
+        caixa = self.limites[nome]
+        caixa.blockSignals(True)
+        caixa.setValue(round(preferencias.LIMITES_PADRAO[nome] / GIB))
+        caixa.blockSignals(False)
+        self.janela.aplicar_cache()
+        self._mostrar_usos()
 
     def _pagina_sobre(self) -> QWidget:
         """A versão, os créditos, o repositório, a licença e a citação (``sobre.py``)."""
@@ -940,4 +1122,5 @@ class DialogoDeConfiguracoes(QDialog):
     def showEvent(self, evento) -> None:
         for nome in preferencias.PASTAS:              # o $DADOS pode ter mudado; a escolhida, não
             self._mostrar_pasta(nome)
+        self.mostrar_os_padroes()
         super().showEvent(evento)

@@ -230,6 +230,7 @@ class AreaDeFiguras(QWidget):
     copiada = Signal()
     vistaPedida = Signal(str, object)    # "Ir para a vista": o id dela e o trecho do painel (ou None)
     loteExportado = Signal(object, object)   # os arquivos feitos e os que falharam ((caminho, erro))
+    analisePedida = Signal()                 # o "Ir para a Análise" da página vazia
 
     def __init__(self, analise, tarefas, materializacoes, vista_ativa=lambda: None, dialogos_de=lambda: None,
                  parent: QWidget | None = None):
@@ -329,6 +330,8 @@ class AreaDeFiguras(QWidget):
         self.pagina.painelArrastado.connect(self.mover_na_prancheta)
         self.pagina.lupaPedida.connect(self.lupa)
         self.pagina.automaticoPedido.connect(self.limites_automaticos)
+        self.pagina.novaFiguraPedida.connect(lambda: self.nova_figura())
+        self.pagina.analisePedida.connect(self.analisePedida)
         # O teclado da página (docs/gui-plano-v1.1.md, C.2): duplicar e tirar o painel, copiar e colar o estilo.
         self._estilo_copiado: dict | None = None
         for tecla, texto, fazer in (("Ctrl+D", self.tr("Duplicar o painel"), self.duplicar_painel),
@@ -492,6 +495,8 @@ class AreaDeFiguras(QWidget):
         self._mostrar()
 
     def _tracos_mudaram(self, vista: Vista, _traco, _posicao: int) -> None:
+        if self.figura is None:
+            self._mostrar_o_vazio()                  # o primeiro gráfico: a página vazia oferece a figura
         if self._usa(vista.id):
             self._conteudo_mudou()
 
@@ -526,9 +531,19 @@ class AreaDeFiguras(QWidget):
         vistas = [(v.id, v.nome, v.tipo) for v in self._vistas_de_dados()] if self.projeto is not None else []
         self.propriedades.mostrar(figura, self.painel_id, vistas)
         self.pagina.escolher(self.painel_id)
-        self.pagina.mostrar_vazio(figura is None)
+        self._mostrar_o_vazio()
         self.resumoMudou.emit(self.resumo())
         self.pedir_desenho()
+
+    def tem_graficos(self) -> bool:
+        """Se alguma vista do projeto que vira painel tem um traço (o que a figura sem dados não tem)."""
+        return self.projeto is not None and any(v.tracos for v in self._vistas_de_dados())
+
+    def _mostrar_o_vazio(self) -> None:
+        """Sem figura, a página dá o passo seguinte (plotar na Análise, ou a figura nova); a conferência some."""
+        sem_figura = self.figura is None
+        self.pagina.mostrar_vazio(sem_figura, self.tem_graficos())
+        self.conferencia.setVisible(not sem_figura)
 
     def resumo(self) -> str:
         """A linha da barra de status: "Afundamento · 88 × 66 mm · 2 painéis · ligada a «V e I»"."""
