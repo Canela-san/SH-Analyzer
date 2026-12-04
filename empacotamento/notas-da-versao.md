@@ -21,7 +21,13 @@ Para conferir o que baixou, as somas SHA-256 de cada arquivo estão no `SHA256SU
 
 ## O que há de novo
 
-A v1.1.2 traz a tela de carregamento e os limites digitados nos eixos, e corrige as bordas da correção de sonda:
+A v1.1.3 deixa as Configurações mais claras e corrige o espectro de um sinal filtrado:
+
+- **As Configurações redesenhadas:** as opções em cartões, com a explicação de cada uma ao lado, e as páginas que rolam (nada mais fica espremido nem cortado, como a linha do Contraste); um interruptor no lugar das caixas de marcar;
+- **o espectro de um sinal filtrado:** um ponto isolado no primeiro bin depois do 0 Hz (em 190 mHz na FFT, em 100 Hz no Welch), ~100 dB acima do resto depois de um passa-faixa, não aparece mais;
+- **a tela de carregamento:** sem o contorno que o sistema desenhava em volta dela (o da janela ativa), o Espectro como padrão e a opção Aleatória, um estilo diferente a cada partida.
+
+Da v1.1.2:
 
 - **A tela de carregamento:** uma animação enquanto o aplicativo carrega, e a janela aparece já pronta, sem os segundos em que nada respondia. Três estilos (o Ciclo, o Espectro e o Lissajous), escolhidos em Configurações → Aparência, junto do tema, com o **Ver** para cada um; Nenhuma volta ao de antes;
 - **os limites digitados:** o duplo clique nos números de qualquer eixo abre dois campos nas pontas dele, para escrever onde ele começa e termina (de 100 Hz a 900 Hz, por exemplo);

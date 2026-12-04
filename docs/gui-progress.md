@@ -8,6 +8,10 @@ O diário e a lista de tarefas do desenvolvimento da GUI. O **plano** (o quê e 
 
 ## Próxima tarefa
 
+> **A v1.1.3 (03/12/2026; o diário do dia):** as Configurações redesenhadas (cartões, páginas que rolam), o espectro
+> sem o ponto no primeiro bin depois de um filtro, e a tela de carregamento sem o contorno da janela ativa, com o
+> Espectro como padrão e a Aleatória. A seguir, o mesmo de antes, e conferir no COSMIC que o contorno sumiu.
+>
 > **A v1.1.2 (03/12/2026; o diário do dia):** a tela de carregamento (três estilos, nas Configurações), os limites
 > digitados em qualquer eixo, as bordas da correção de sonda e o espectro sem o 0 Hz. A seguir, o mesmo de antes: a
 > sessão num Windows e num Mac de verdade (agora também a tela de carregamento no lugar certo, no Wayland e no Dock).
@@ -2802,6 +2806,29 @@ lsusb > "$DIA/usb_para_gui.txt"; ip -brief addr >> "$DIA/usb_para_gui.txt"; gete
     inesperado" a cada 5 s, centenas de vezes. Agora avisa uma vez e para.
 - **Cuidado:** numa varredura das ações, deixe o "Reabrir o aplicativo" de fora: ele abre outro processo com o mesmo
   comando, que dispara o mesmo "Reabrir" (uma cascata de dezenas de janelas).
+
+### 03/12/2026, a v1.1.3 (as Configurações, o primeiro bin do espectro e o contorno da tela de carregamento)
+
+- **O ponto no primeiro bin** (o relato: um passa-faixa de 37 a 42 kHz e um ponto em 190 mHz, ~100 dB acima do piso):
+  o `espectro.calcular_espectro` e o Welch tiravam a média simples de cada trecho antes de janelar. A janela enxerga
+  outra média, a ponderada; a diferença ficava como um nível constante no trecho janelado, que caía no 0 Hz e, pelo
+  lóbulo da Hann, no 1º bin com o mesmo nível. Num sinal com ruído ela some; no filtrado (o piso a -181 dB no Welch,
+  a -240 dB na FFT), virava um ponto isolado (-83 dB no Welch, em 100 Hz; -163,5 dB na FFT, em 190 mHz). Agora sai a
+  média ponderada (`_media_da_janela`): o 1º bin fica no piso. A transferência do `qualidade` continua com a simples
+  (ela é conferida bin a bin com o `scipy.signal.csd`, e o 1º bin não é desenhado).
+- **As Configurações:** a página Aparência era um `QFormLayout` mais alto que a janela, sem rolagem: as linhas
+  encolhiam, as explicações eram cortadas e os botões do Contraste ficavam apertados. E o Contraste tinha perdido o
+  desenho de segmentado: o `setObjectName("contraste")` trocava o nome que o QSS usava (o mesmo em outros seis
+  seletores); o estilo agora vem da propriedade `segmentado`. Cada página rola (`RolagemVertical`), e as opções ficam
+  em cartões agrupados (o `_Formulario`: o nome e a explicação à esquerda, o controle à direita), com o aviso de
+  reabrir no topo e um `Interruptor` no lugar das caixas de marcar soltas (o clique na linha também o liga).
+- **O contorno da tela de carregamento:** era o do COSMIC na janela ativa, em volta da janela inteira (a margem da
+  sombra junto). A tela não pega o foco; numa sessão Wayland com o XWayland, vai pelo X11 como uma janela que o
+  compositor não gerencia (o `_NET_WM_CM_S0` do XWayland tem dono: a transparência funciona), no centro da tela; a
+  prévia é uma dica presa às Configurações (no Wayland, um popup); e o `XDG_ACTIVATION_TOKEN` do lançador fica para a
+  janela do aplicativo. Não conferido na tela (a regra: as medidas de tela são do usuário).
+- **A tela de carregamento:** o Espectro como padrão, e a Aleatória (um dos três desenhos, sorteado a cada partida e a
+  cada "Ver").
 
 ### 03/12/2026, a v1.1.2 (a tela de carregamento, os limites digitados e as bordas da sonda)
 
