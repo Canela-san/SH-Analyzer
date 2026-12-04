@@ -179,7 +179,11 @@ def test_no_cartao_a_queda_nao_para_a_captura_e_ela_vem_para_o_computador(bancad
     com a conexão, e no fim a captura entra na fila, vem conferida e vai para o projeto."""
     b = bancada
     s, c = b.secao, b.captura
-    s.formulario.definir_pedido(PedidoDeCaptura((Canal(1),), 400_000, blocos=3, destino="cartao", titulo="Cartão"))
+    # 60 blocos de ~10 ms: o cabo cai com a captura ainda gravando, mesmo na máquina lenta da CI (com 3, ela acabava
+    # antes de a queda chegar, e a conexão nem caía durante a captura).
+    blocos = 60
+    s.formulario.definir_pedido(PedidoDeCaptura((Canal(1),), 400_000, blocos=blocos, destino="cartao",
+                                                titulo="Cartão"))
     s.capturar_agora()
     qtbot.waitUntil(lambda: c.progresso is not None and c.progresso.blocos >= 1, timeout=ESPERA_MS)
     assert c.no_cartao and s.cockpit.no_cartao.isVisible() and not s.cockpit.graficos.isVisible()
@@ -189,10 +193,11 @@ def test_no_cartao_a_queda_nao_para_a_captura_e_ela_vem_para_o_computador(bancad
     b.derrubar()
     qtbot.waitUntil(lambda: c.estado == "feita", timeout=ESPERA_MS)
     assert "sem_conexao" in estados and c.retomada
-    assert (c.fim.destino, c.fim.blocos, c.fim.motivo) == ("cartao", 3, "ok")
+    assert (c.fim.destino, c.fim.blocos, c.fim.motivo) == ("cartao", blocos, "ok")
     qtbot.waitUntil(lambda: len(b.no_projeto) == 1, timeout=ESPERA_MS)
     (trazida,) = b.no_projeto
-    assert trazida == b.transferencias.destino / c.nome and api.abrir_captura(trazida).cabecalho.blocos_gravados == 3
+    assert trazida == b.transferencias.destino / c.nome
+    assert api.abrir_captura(trazida).cabecalho.blocos_gravados == blocos
     assert any(t.startswith("No computador, conferida") for t in s.cockpit.fim.lista.textos)
     assert not s.cockpit.fim.trazer.isVisible()
     # Trazida, ela se abre daqui como a do computador.

@@ -170,8 +170,11 @@ def test_a_captura_espera_a_pru_depois_do_reinicio(qtbot, abrir, monkeypatch):
     assert esperar_o_fim(qtbot, area).estado == "feita"
     area.mostrar_secao("capturar")
     s = area.capturar
-    qtbot.waitUntil(lambda: area.saude.saude is not None and area.saude.saude.pru_indisponivel is not None,
-                    timeout=ESPERA_MS)
+    # A saúde do boot novo, com a conexão de volta: a de antes do reinício também podia ter a PRU subindo (a placa
+    # simulada nasce com ela atrasada), e com ela, na CI lenta, a validação rodava com a conexão ainda voltando.
+    c = area.conexao
+    qtbot.waitUntil(lambda: c.conectada and c.reinicios == 1 and area.saude.saude is not None
+                    and area.saude.saude.pru_indisponivel is not None, timeout=ESPERA_MS)
     s.validar()
     assert not s.pode_capturar() and not s.capturar.isEnabled() and not s.conferir.isEnabled()
     assert any(p.campo == "placa" and "terminando o boot" in p.mensagem for p in s.problemas)
