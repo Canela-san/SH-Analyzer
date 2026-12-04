@@ -95,11 +95,21 @@ def test_a_captura_no_computador_mostra_o_ao_vivo_e_entra_no_projeto(bancada, qt
     s, c = b.secao, b.captura
     s.formulario.definir_pedido(PedidoDeCaptura(REDE, 400_000, blocos=2, titulo="Rede de casa"))
     assert s.capturar.isEnabled()
+    # A tela na hora em que a captura começa: dois blocos pequenos podem terminar antes de uma espera ver o
+    # "capturando" (a máquina da CI ocupada), e a espera não acabava nunca.
+    gravando = {}
+
+    def ao_mudar():
+        if c.estado == "capturando" and not gravando:
+            gravando.update(cockpit=s.paginas.currentWidget() is s.cockpit, formulario=s.formulario.isEnabled(),
+                            conferir=s.conferir.isEnabled(), texto=s.cockpit.barra.estado.text(), arquivo=c.arquivo)
+
+    c.mudou.connect(ao_mudar)
     qtbot.mouseClick(s.capturar, Qt.MouseButton.LeftButton)
-    qtbot.waitUntil(lambda: c.estado == "capturando", timeout=ESPERA_MS)
-    assert s.paginas.currentWidget() is s.cockpit and not s.formulario.isEnabled()
-    assert not s.conferir.isEnabled() and s.cockpit.barra.estado.text() == "Gravando"
-    assert c.arquivo.parent == b.sessao and c.arquivo.name.startswith("rede_de_casa_")
+    qtbot.waitUntil(lambda: bool(gravando), timeout=ESPERA_MS)
+    assert gravando["cockpit"] and not gravando["formulario"]
+    assert not gravando["conferir"] and gravando["texto"] == "Gravando"
+    assert gravando["arquivo"].parent == b.sessao and gravando["arquivo"].name.startswith("rede_de_casa_")
     qtbot.waitUntil(lambda: s.ao_vivo.quadro is not None, timeout=ESPERA_MS)
     quadro = s.ao_vivo.quadro
     assert [canal.numero for canal in quadro.canais] == [0, 1]
