@@ -12,8 +12,8 @@ pytest.importorskip("PySide6")
 pytest.importorskip("pytestqt")
 
 from capturas_sinteticas import escrever_bin  # noqa: E402
-from PySide6.QtCore import Qt  # noqa: E402
 from dialogos_falsos import DialogosFalsos  # noqa: E402
+from PySide6.QtCore import Qt  # noqa: E402
 from sh_analyzer_gui import controle_do_projeto, preferencias  # noqa: E402
 from sh_analyzer_gui.app import criar_aplicacao  # noqa: E402
 from sh_analyzer_gui.areas.analise.arvore import PAPEL_DETALHE  # noqa: E402
