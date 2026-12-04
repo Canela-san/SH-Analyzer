@@ -93,7 +93,9 @@ class EstadoVazio(QWidget):
         super().__init__(parent)
         self.setObjectName("estado_vazio")
         self._icone_nome = icone_nome
-        self.simbolo = QLabel()
+        # Com o pai desde já: um rótulo sem pai que recebe o setVisible vira uma janela solta (no Windows, piscava na
+        # tela durante o carregamento).
+        self.simbolo = QLabel(self)
         self.simbolo.setObjectName("simbolo_vazio")
         self.simbolo.setAlignment(Qt.AlignmentFlag.AlignHCenter)
         lado = 24 if compacto else 32
@@ -102,13 +104,13 @@ class EstadoVazio(QWidget):
             self.simbolo.setPixmap(imagem)
         elif icone_nome is None:
             self.simbolo.hide()
-        self.titulo = QLabel(titulo)
+        self.titulo = QLabel(titulo, self)
         self.titulo.setObjectName("titulo_vazio")
         fonte = QFont()
         fonte.setPixelSize(TAMANHOS["corpo"] if compacto else TAMANHOS["titulo_painel"])
         fonte.setWeight(QFont.Weight.DemiBold)
         self.titulo.setFont(fonte)
-        self.texto = QLabel(texto)
+        self.texto = QLabel(texto, self)
         self.texto.setObjectName("texto_vazio")
         self.texto.setWordWrap(True)
         self.texto.setVisible(bool(texto))

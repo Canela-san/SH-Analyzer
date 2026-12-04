@@ -214,3 +214,38 @@ def test_a_janela_monta_as_areas_antes_de_abrir(janela, monkeypatch):  # noqa: F
     monkeypatch.delenv("SH_ANALYZER_AREAS_SO_NO_USO")
     janela.montar_antes_de_abrir()
     assert janela._figuras is not None and janela._aquisicao is not None
+
+
+def test_nenhuma_janela_solta_ao_montar(app, tmp_path, monkeypatch):  # noqa: F811
+    """Montar a janela e as áreas não abre janela nenhuma: um widget sem pai que recebe o ``setVisible(True)`` vira uma
+    janela solta, e no Windows elas piscavam na tela durante o carregamento (os textos dos estados vazios, a barra de
+    uso e o botão do caderno)."""
+    from PySide6.QtCore import QEvent, QObject
+    from PySide6.QtWidgets import QWidget
+    from sh_analyzer_gui.janela import JanelaPrincipal
+
+    class Espia(QObject):
+        def __init__(self):
+            super().__init__()
+            self.soltas = []
+
+        def eventFilter(self, objeto, evento):
+            if evento.type() == QEvent.Type.Show and isinstance(objeto, QWidget) and objeto.isWindow():
+                self.soltas.append(f"{type(objeto).__name__} {objeto.objectName()}")
+            return False
+
+    preferencias.mudar_pasta("cache", tmp_path / "cache")
+    espia = Espia()
+    app.installEventFilter(espia)
+    monkeypatch.delenv("SH_ANALYZER_AREAS_SO_NO_USO", raising=False)
+    try:
+        janela = JanelaPrincipal()
+        janela.montar_antes_de_abrir()
+    finally:
+        app.removeEventFilter(espia)
+    montadas = janela._figuras is not None and janela._aquisicao is not None
+    janela.projeto.pilha.setClean()
+    janela.close()
+    janela.deleteLater()
+    assert montadas
+    assert espia.soltas == []

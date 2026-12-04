@@ -144,7 +144,8 @@ class Diagnostico(QWidget):
         self.salvar = Botao(traduzir("Salvar o relatório…"), "secundario", "baixar")
         self.salvar.setObjectName("salvar_relatorio")
         self.salvar.clicked.connect(self.salvar_relatorio)
-        self.para_o_caderno = Botao(traduzir("Para o caderno"), "secundario", "livro")
+        # Com o pai: sem ele, o setVisible abriria o botão como janela solta.
+        self.para_o_caderno = Botao(traduzir("Para o caderno"), "secundario", "livro", parent=self)
         self.para_o_caderno.setObjectName("relatorio_para_o_caderno")
         self.para_o_caderno.setToolTip(traduzir("O relatório numa entrada do diário de bancada da sessão"))
         self.para_o_caderno.clicked.connect(self.relatorio_para_o_caderno)

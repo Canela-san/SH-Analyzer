@@ -51,7 +51,7 @@ class Indicador(QFrame):
         self.detalhe.setObjectName("detalhe_do_indicador")
         self.detalhe.setFont(fonte("secundario"))
         self.detalhe.setWordWrap(True)
-        self.barra = QProgressBar()
+        self.barra = QProgressBar(self)            # com o pai: sem ele, o setVisible a abriria como janela solta
         self.barra.setObjectName("barra_de_uso")
         self.barra.setRange(0, 1000)
         self.barra.setTextVisible(False)
