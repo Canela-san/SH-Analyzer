@@ -5,18 +5,19 @@ supraharmônicos (``capturas_simuladas``), contínuas de um bloco para o outro:
 * **a linha de comando**, lida como o C a lê (``sh_placa/pedido.py``, conferido contra o ``ler_adc.c``): os mesmos
   erros de uso e o mesmo teto da PRU; a faixa, a sonda, o SPI e as esperas de CS de cada captura vão para o
   cabeçalho, e o sinal satura numa faixa pequena demais para ele;
-* **a saída contínua** (``-o -``): o cabeçalho provisório, os blocos no ritmo da taxa (um bloco de 1 048 576 amostras
-  a cada 2,6 s, a 400 kS/s) e o cabeçalho final depois do último; o texto, todo no stderr;
+* **a saída contínua** (``-o -``): o cabeçalho provisório, os blocos no ritmo da taxa (o bloco do pedido, como o C o
+  conta: o automático é de ~0,25 s; o ``--blocos`` sem o ``--amostras-por-bloco``, de 1 048 576 amostras, 2,6 s a
+  400 kS/s) e o cabeçalho final depois do último; o texto, todo no stderr;
 * **o cartão** (``-o ARQUIVO``): o arquivo na pasta do firmware, com o cabeçalho final no lugar do provisório;
 * **o ``--progresso-json``**: as linhas ``inicio``, ``bloco`` e ``fim`` do ``ler_adc`` (os mesmos campos);
 * **o Ctrl+C** (o ``SIGINT``, o ``SIGTERM`` e o ``SIGHUP``): o bloco em curso é descartado, e a captura fecha no
   último inteiro (o código 0 até o Ctrl+C, ``--blocos 0``; 5 com os blocos contados); quem recebe que fecha a saída dá
   o código 6;
 * **os cenários** (``SHAN_CENARIO``): o ADC mudo (um bloco em 0, o código 4), o firmware de outra versão (sem o
-  ``-o -``: a ajuda e a recusa de antes da F4.1) e os problemas de configuração que impedem a captura (a PRU com
+  ``-o -`` nem o ``--amostras-por-bloco``: a ajuda e a recusa de antes da F4.1) e os problemas de configuração que impedem a captura (a PRU com
   falha, sem o ``mem=496M``, sem o overlay, a PRU desatualizada, o áudio do HDMI), com o erro que o de verdade dá.
 
-O tamanho do bloco vem de ``SHAN_AMOSTRAS_POR_BLOCO`` (o das capturas simuladas: os testes o diminuem), e o relógio
+O bloco é o do pedido até ``SHAN_AMOSTRAS_POR_BLOCO``, o maior da placa simulada (os testes o diminuem), e o relógio
 da placa, o deste computador mais o desvio da placa simulada (``SHAN_RAIZ``). Roda pelo ``ler_adc`` da pasta do
 firmware dela (:func:`roteiro`), com o Python deste aplicativo.
 """
@@ -42,8 +43,9 @@ OK, ERRO, USO, SOBRESCRITO, ADC_MUDO, INTERROMPIDA, SAIDA_FECHADA = range(7)
 MOTIVOS = ("ok", "erro", "uso", "sobrescrito", "adc_mudo", "interrompida", "saida_fechada")
 PROTOCOLO_DA_PRU = cs.PROTOCOLO_DA_PRU
 GRANDEZAS = {"tensao": cs.GRANDEZA_TENSAO, "corrente": cs.GRANDEZA_CORRENTE, "temperatura": 2}
-ANTIGAS = {"-o -", "--progresso-json"}
+ANTIGAS = {"-o -", "--progresso-json", "--amostras-por-bloco"}
 """O que o ``ler_adc`` de antes da F4.1 (o cenário ``firmware_antigo``) não tem."""
+FILA_BYTES = 32 * 1024 * 1024           # a fila de blocos na RAM do ler_adc (FILA_BYTES do C)
 
 FALHAS = {
     "pru_com_falha": "a PRU não ficou pronta em 500 ms (versao_protocolo_pru = 0x00000000). O fw_pru.out carregado é "
@@ -93,8 +95,9 @@ AJUDA = """Uso: ler_adc [FREQUENCIA] [CANAIS] [opções]   (a placa simulada do 
 
   FREQUENCIA            a taxa total, em Hz (padrão 400000; até 500000)
   CANAIS                os canais, de 0 a 7, separados por vírgula (padrão 1)
-  --blocos N            blocos de 1 048 576 amostras (padrão 1; 0 = até Ctrl+C)
+  --blocos N            os blocos (padrão 1; 0 = até Ctrl+C)
   --duracao T           a duração (30, 30s, 5m, 1h), em vez de --blocos
+  --amostras-por-bloco N|auto   o bloco, de 1024 a 1048576 amostras; auto: ~0,25 s (o padrão com --duracao)
   -o, --saida ARQUIVO   o arquivo da captura; -o - a manda pelo stdout (o cabeçalho final depois do último bloco)
   -t, --titulo TEXTO    -d, --descricao TEXTO
   --grandeza C:tensao|corrente|temperatura   --ganho C:G   --sonda C:ID   --faixa-adc C:F
@@ -103,7 +106,10 @@ AJUDA = """Uso: ler_adc [FREQUENCIA] [CANAIS] [opções]   (a placa simulada do 
 
 Códigos de saída: 0 ok, 1 erro, 2 uso, 3 buffer sobrescrito, 4 ADC mudo, 5 interrompida, 6 a saída fechou.
 """
-AJUDA_ANTIGA = AJUDA.replace("; -o - a manda pelo stdout (o cabeçalho final depois do último bloco)", "").replace(
+AJUDA_ANTIGA = AJUDA.replace(
+    "  --amostras-por-bloco N|auto   o bloco, de 1024 a 1048576 amostras; auto: ~0,25 s (o padrão com --duracao)\n",
+    "").replace("  --blocos N            os blocos (padrão 1", "  --blocos N            blocos de 1 048 576 amostras (padrão 1").replace(
+    "; -o - a manda pelo stdout (o cabeçalho final depois do último bloco)", "").replace(
     "  --progresso-json      uma linha JSON por bloco no stderr (inicio, bloco, fim)\n", "").replace(
     ", 6 a saída fechou", "")
 
@@ -149,14 +155,15 @@ def main(argv: list[str] | None = None) -> int:
     if argv is sys.argv[1:] or argv == sys.argv[1:]:
         _chamar_se_ler_adc()                         # só quando é o processo do ler_adc (não num teste que o chama)
     cenario = os.environ.get("SHAN_CENARIO", "normal")
-    por_bloco = int(os.environ.get("SHAN_AMOSTRAS_POR_BLOCO") or cs.AMOSTRAS_POR_BLOCO_DO_FIRMWARE)
+    teto = int(os.environ.get("SHAN_AMOSTRAS_POR_BLOCO") or cs.AMOSTRAS_POR_BLOCO_DO_FIRMWARE)
     antigo = cenario == "firmware_antigo" or os.environ.get("SHAN_ANTIGO") == "1"
     if any(a in ("-h", "--help") for a in argv):
         _linha(sys.stdout, AJUDA_ANTIGA if antigo else AJUDA)
         return OK
     try:
-        if antigo and ("--progresso-json" in argv or _tem_o_traco(argv)):
-            raise ErroDeUso("opção desconhecida '--progresso-json' (veja ler_adc --help)." if "--progresso-json" in argv
+        if antigo and ("--progresso-json" in argv or "--amostras-por-bloco" in argv or _tem_o_traco(argv)):
+            desconhecida = next((a for a in ("--progresso-json", "--amostras-por-bloco") if a in argv), None)
+            raise ErroDeUso(f"opção desconhecida '{desconhecida}' (veja ler_adc --help)." if desconhecida
                             else "nome de arquivo inválido '-' em -o.")
         linha = ler_argumentos(argv)
         if linha.continua and os.isatty(1):
@@ -170,6 +177,7 @@ def main(argv: list[str] | None = None) -> int:
         _erro(falha)
         return ERRO
     p = linha.pedido
+    por_bloco = min(cs.AMOSTRAS_POR_BLOCO_DO_FIRMWARE if antigo else p.amostras_do_bloco, teto)
     blocos = blocos_para_duracao(p.duracao_s, p.taxa_hz, por_bloco) if p.duracao_s is not None else p.blocos
     arquivo = linha.arquivo or time.strftime("captura_%Y%m%d_%H%M%S.bin", time.localtime(_agora()))
     return Captura(Pedido(linha, blocos, arquivo), por_bloco, cenario, " ".join(shlex.quote(a) for a in argv)).rodar()
@@ -304,7 +312,10 @@ class Captura:
                         taxa_real_hz=self.taxa_real, canais=list(p.canais), blocos=p.blocos,
                         amostras_por_bloco=self.por_bloco, bytes_por_bloco=2 * self.por_bloco,
                         bytes_do_cabecalho=cs.CABECALHO_V9, segundos_por_bloco=self.segundos_por_bloco,
-                        versao_protocolo_pru=PROTOCOLO_DA_PRU)
+                        versao_protocolo_pru=PROTOCOLO_DA_PRU,
+                        bloco_automatico=p.linha.pedido.bloco_automatico
+                        and self.por_bloco == p.linha.pedido.amostras_do_bloco,
+                        fila_blocos=min(max(FILA_BYTES // (2 * self.por_bloco), 4), 4096))
         medida = cs.Medida(len(p.canais))
         t0 = time.monotonic()
         codigo, blocos, pior_s, vistos = OK, 0, 0.0, []
@@ -327,7 +338,7 @@ class Captura:
                 gasto = time.monotonic() - visto
                 pior_s = max(pior_s, gasto)
                 self._progresso("bloco", bloco=blocos, blocos=p.blocos, amostras=medida.amostras, t_s=visto - t0,
-                                gravacao_ms=round(1e3 * gasto, 1), amostras_atrasadas=0, buffers_sobrescritos=0,
+                                gravacao_ms=round(1e3 * gasto, 1), fila=1, amostras_atrasadas=0, buffers_sobrescritos=0,
                                 quadros_preambulo_ruim=0, folga_minima_ciclos=18, atraso_maximo_ciclos=0,
                                 divergencias_fase_a=0, divergencias_fase_c=0, ciclos_rebase=2,
                                 saturadas=list(medida.saturadas))
@@ -368,7 +379,7 @@ class Captura:
 def roteiro(cenario: str, amostras_por_bloco: int, sistema: cs.Sistema, *, antigo: bool = False) -> str:
     """O ``ler_adc`` da pasta do firmware da placa simulada: este módulo, pelo Python deste aplicativo (o caminho dele:
     o ``python3`` da placa simulada é o mesmo programa fora do ambiente virtual, sem o numpy), com o cenário, o bloco
-    e o sistema dela no ambiente."""
+    e o sistema dela no ambiente. ``amostras_por_bloco``: o maior bloco (o SAMPLES_PER_BUFFER dela)."""
     scripts = Path(__file__).resolve().parents[1]
     codigo = (f"import sys; sys.path.insert(0, {str(scripts)!r}); from sh_placa.ler_adc_simulado import main; "
               "sys.exit(main())")

@@ -1,7 +1,7 @@
 """O "Conferir antes" da captura (docs/gui-plan.md, 11.5; a F4.3): a bancada está pronta para a captura pedida?
 
-Uma captura curta com o pedido do formulário (um bloco, pela saída contínua da F4.2, num arquivo temporário deste
-computador), medida no motor com as regras do ``coletar.sh conferir`` (``supraharmonicos.conferencia``): a
+Uma captura curta com o pedido do formulário (1 s em blocos automáticos, pela saída contínua da F4.2, num arquivo
+temporário deste computador), medida no motor com as regras do ``coletar.sh conferir`` (``supraharmonicos.conferencia``): a
 integridade, o ADC respondendo, e em cada canal o nível, a frequência, a saturação e a faixa sugerida. Com o pedido
 do formulário, a conferência mede exatamente a captura que vai ser feita (as faixas de cada canal, o SPI, as esperas
 de CS), o que a rotina do ``coletar.sh`` não faz (uma faixa para todos os canais, só o SPI rápido ou o lento). O
@@ -24,7 +24,7 @@ from supraharmonicos.conferencia import Conferencia, conferir_captura
 
 from .agente import PASTA_DO_FIRMWARE
 from .captura import CapturaContinua, CapturaRecebida, Progresso, caminho_parcial
-from .pedido import AMOSTRAS_POR_BLOCO, PedidoDeCaptura
+from .pedido import PedidoDeCaptura
 
 if TYPE_CHECKING:
     from .conexao import ConexaoSSH
@@ -33,16 +33,23 @@ TITULO = "conferência"
 SAIDA_ADC_MUDO = 4
 
 
+DURACAO_S = 1.0
+"""A conferência: 60 ciclos da rede, de sobra para o nível, a frequência (4 subidas) e a saturação. Era um bloco
+inteiro (2,6 s a 400 kS/s, 52 s a 20 kS/s) até o bloco configurável."""
+
+
 def pedido_da_conferencia(pedido: PedidoDeCaptura) -> PedidoDeCaptura:
-    """O pedido de ``pedido`` para a conferência: os mesmos canais, a taxa e o avançado, com um bloco só, direto no
-    computador, e o título ``conferência`` (uma captura que alguém ache depois diz o que ela foi)."""
-    return pedido.com(duracao_s=None, blocos=1, titulo=TITULO, descricao="", destino="computador",
-                      arquivo_no_cartao="")
+    """O pedido de ``pedido`` para a conferência: os mesmos canais, a taxa e o avançado, com :data:`DURACAO_S` em
+    blocos automáticos, direto no computador, e o título ``conferência`` (uma captura que alguém ache depois diz o
+    que ela foi)."""
+    return pedido.com(duracao_s=DURACAO_S, blocos=1, amostras_por_bloco=None, titulo=TITULO, descricao="",
+                      destino="computador", arquivo_no_cartao="")
 
 
 def segundos_da_conferencia(pedido: PedidoDeCaptura) -> float:
-    """Quanto a conferência leva na placa: um bloco à taxa pedida (2,6 s a 400 kS/s; 21 s a 50 kS/s)."""
-    return AMOSTRAS_POR_BLOCO / pedido.taxa_real_hz
+    """Quanto a conferência leva na placa: os blocos inteiros que cobrem :data:`DURACAO_S` (1 s; 1,024 s a 1 kS/s,
+    onde o bloco mínimo passa dele)."""
+    return pedido_da_conferencia(pedido).duracao_real_s or DURACAO_S
 
 
 @dataclass(frozen=True)

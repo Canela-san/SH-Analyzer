@@ -40,7 +40,7 @@ CANAIS = (0, 1)                               # 0: a corrente; 1: a tensão da t
 CABECALHO_V9 = 4096
 VERSAO_DO_CABECALHO = 9
 ATRASOS_CS = (3, 1, 3)                        # ATRASO_CS_*_PADRAO do memoria_pru.h
-PROTOCOLO_DA_PRU = 5
+PROTOCOLO_DA_PRU = 6
 MODO_SPI = 2                                  # o SPI rápido, gravando a fase B (75 ns)
 VALOR_DESCONHECIDO = 0xFFFFFFFF               # num campo numérico do sistema: o ler_adc não conseguiu ler
 

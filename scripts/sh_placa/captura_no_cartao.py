@@ -41,6 +41,7 @@ from .captura import (
     OPCOES_DO_RECEPTOR,
     SAIDA_NOME_EXISTE,
     SAIDA_OUTRA_CAPTURA,
+    SAIDA_SEM_BLOCO_CONFIGURAVEL,
     SAIDA_SEM_LER_ADC,
     SAIDA_SEM_SAIDA_CONTINUA,
     ErroDaCaptura,
@@ -77,6 +78,7 @@ processo em segundo plano nasce ignorado, mas o ``ler_adc`` instala o tratador d
 
 _INICIAR = """cd {pasta} 2>/dev/null && [ -x ./ler_adc ] || exit {sem_ler_adc}
 ./ler_adc --help 2>/dev/null | grep -q -e --progresso-json || exit {sem_progresso}
+./ler_adc --help 2>/dev/null | grep -q -e --amostras-por-bloco || exit {sem_bloco}
 [ -e {nome} ] && exit {nome_existe}
 pgrep -x ler_adc >/dev/null 2>&1 && exit {outra}
 {validar}umask 022
@@ -155,7 +157,8 @@ def roteiro_de_inicio(nome: str, argumentos: Sequence[str], pasta_firmware: str 
     _conferir_o_nome(nome)
     completos = [*argumentos, "-o", nome, "--progresso-json"]
     return _INICIAR.format(pasta=_pasta(pasta_firmware), sem_ler_adc=SAIDA_SEM_LER_ADC,
-                           sem_progresso=SAIDA_SEM_SAIDA_CONTINUA, nome_existe=SAIDA_NOME_EXISTE,
+                           sem_progresso=SAIDA_SEM_SAIDA_CONTINUA, sem_bloco=SAIDA_SEM_BLOCO_CONFIGURAVEL,
+                           nome_existe=SAIDA_NOME_EXISTE,
                            outra=SAIDA_OUTRA_CAPTURA, em_curso=PASTA_EM_CURSO, nome=shlex.quote(nome),
                            sem_pasta=SAIDA_SEM_PASTA, validar=validar_o_sudo(), lancar=shlex.quote(_LANCAR),
                            argumentos=" ".join(map(shlex.quote, completos)), nao_lancou=SAIDA_NAO_LANCOU)
@@ -240,7 +243,8 @@ class CapturaNoCartao:
 
     async def iniciar(self, argumentos: Sequence[str], senha_do_sudo: str) -> None:
         """Lança a captura na placa e volta com o ``ler_adc`` rodando (o PID dele dado). Os erros do roteiro:
-        ``FirmwareSemLerAdc``, ``FirmwareSemSaidaContinua`` (o ``ler_adc`` de antes do ``--progresso-json``),
+        ``FirmwareSemLerAdc``, ``FirmwareSemSaidaContinua`` (o ``ler_adc`` de antes do ``--progresso-json``; a
+        ``FirmwareSemBlocoConfiguravel``, de antes do ``--amostras-por-bloco``),
         ``ErroDoSudo``, :class:`~sh_placa.captura.ErroDaCaptura` (o nome que existe, outra captura rodando) e
         ``ErroDeConexao``. O ``ler_adc`` que recusa o pedido aparece no :meth:`acompanhar`."""
         roteiro = roteiro_de_inicio(self.nome, argumentos, self.pasta_firmware)

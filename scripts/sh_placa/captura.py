@@ -4,7 +4,8 @@ sudo dela, e a captura gravada num arquivo deste computador enquanto chega: no f
 
 **O roteiro na placa** (:func:`roteiro_da_captura`): na pasta do firmware, confere o ``ler_adc`` (sem ele, sai com
 :data:`SAIDA_SEM_LER_ADC`; um de antes da saída contínua, sem o ``--progresso-json`` na ajuda, com
-:data:`SAIDA_SEM_SAIDA_CONTINUA`: a placa precisa do firmware novo), valida o sudo com a senha (a primeira linha do
+:data:`SAIDA_SEM_SAIDA_CONTINUA`; um de antes do bloco configurável, sem o ``--amostras-por-bloco``, com
+:data:`SAIDA_SEM_BLOCO_CONFIGURAVEL`: a placa precisa do firmware novo), valida o sudo com a senha (a primeira linha do
 stdin, como em ``correcoes.py``) e roda o ``sudo -n ./ler_adc`` em segundo plano. O stdout do canal é o fluxo da
 captura; o stderr, o texto do ``ler_adc`` e as linhas de progresso.
 
@@ -58,6 +59,7 @@ log = logging.getLogger(__name__)
 
 SAIDA_SEM_LER_ADC = 95
 SAIDA_SEM_SAIDA_CONTINUA = 96
+SAIDA_SEM_BLOCO_CONFIGURAVEL = 89       # o ler_adc de antes do --amostras-por-bloco (05/12/2026)
 SAIDA_NOME_EXISTE = 94                  # no cartão: o arquivo pedido já existe na pasta do firmware
 SAIDA_OUTRA_CAPTURA = 93                # no cartão: já há um ler_adc rodando
 OPCOES_DO_RECEPTOR = ("-o", "--saida", "--progresso-json")
@@ -87,6 +89,7 @@ instala o tratador dele mesmo assim."""
 
 _ROTEIRO = """cd {pasta} 2>/dev/null && [ -x ./ler_adc ] || exit {sem_ler_adc}
 ./ler_adc --help 2>/dev/null | grep -q -e --progresso-json || exit {sem_saida_continua}
+./ler_adc --help 2>/dev/null | grep -q -e --amostras-por-bloco || exit {sem_bloco}
 {validar}trap 'exit 143' HUP TERM
 sudo -n sh -c {parar} ler_adc ./ler_adc {argumentos} -o - --progresso-json
 """
@@ -103,6 +106,11 @@ class ErroDaCaptura(ErroDaPlaca):
 
 class FirmwareSemSaidaContinua(ErroDaCaptura):
     """O ``ler_adc`` da placa é de antes da saída contínua (sem o ``-o -``): ela precisa do firmware novo."""
+
+
+class FirmwareSemBlocoConfiguravel(FirmwareSemSaidaContinua):
+    """O ``ler_adc`` da placa é de antes do bloco configurável (sem o ``--amostras-por-bloco``): o bloco seria o de
+    1 048 576 amostras, e o pedido conta com outro. Ela precisa do firmware novo."""
 
 
 class FirmwareSemLerAdc(ErroDaCaptura):
@@ -166,6 +174,7 @@ def roteiro_da_captura(argumentos: Sequence[str], pasta_firmware: str = PASTA_DO
     pasta = shlex.quote(pasta_firmware) if pasta_firmware.startswith("/") else (
         '"$HOME"/' + shlex.quote(pasta_firmware.lstrip("~/") or "."))
     return _ROTEIRO.format(pasta=pasta, sem_ler_adc=SAIDA_SEM_LER_ADC, sem_saida_continua=SAIDA_SEM_SAIDA_CONTINUA,
+                           sem_bloco=SAIDA_SEM_BLOCO_CONFIGURAVEL,
                            validar=validar_o_sudo(), parar=shlex.quote(_PARAR_COMO_ROOT),
                            argumentos=" ".join(map(shlex.quote, argumentos)))
 
@@ -199,6 +208,9 @@ def erro_antes_de_comecar(codigo: int | None, texto: Sequence[str]) -> ErroDaPla
     if codigo == SAIDA_SEM_SAIDA_CONTINUA:
         return FirmwareSemSaidaContinua("o ler_adc da placa é de antes da captura direto no computador (sem o -o -): "
                                         "atualize o firmware da placa", codigo, texto)
+    if codigo == SAIDA_SEM_BLOCO_CONFIGURAVEL:
+        return FirmwareSemBlocoConfiguravel("o ler_adc da placa é de antes do bloco configurável (sem o "
+                                            "--amostras-por-bloco): atualize o firmware da placa", codigo, texto)
     if codigo == SAIDA_SENHA_RECUSADA:
         return ErroDoSudo("a placa recusou a senha do sudo", senha_recusada=True)
     if codigo == SAIDA_SEM_DIRETORIO:

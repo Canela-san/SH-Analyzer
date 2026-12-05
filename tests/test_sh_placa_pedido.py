@@ -39,6 +39,13 @@ int main(int argc, char **argv) {
         printf("%u\n", teto_ticks_da_pru((uint32_t)atoi(argv[2]), atrasos));
         return 0;
     }
+    if (argc == 5 && strcmp(argv[1], "--bloco") == 0) {
+        uint32_t f = (uint32_t)atoi(argv[2]);
+        double d = atof(argv[4]);
+        uint32_t n = amostras_por_bloco_automatico(f, atoi(argv[3]), d);
+        printf("%u %llu\n", n, d > 0.0 ? calcular_blocos_para_duracao(d, f, n) : 0ull);
+        return 0;
+    }
     struct configuracao c;
     int r = analisar_argumentos(argc, argv, &c);
     if (r != SAIDA_OK) return r;
@@ -59,6 +66,7 @@ int main(int argc, char **argv) {
     }
     printf("atrasos %u %u %u\n", c.atrasos_cs[0], c.atrasos_cs[1], c.atrasos_cs[2]);
     printf("spi %u\nblocos %llu\nduracao %.17g\nforcar %d\n", c.modo_spi, c.blocos, c.duracao_pedida, c.forcar_taxa);
+    printf("bloco %u\nbloco_automatico %d\n", c.amostras_por_bloco, c.bloco_automatico);
     hexa("titulo", c.titulo);
     hexa("descricao", c.descricao);
     hexa("arquivo", c.arquivo == c.arquivo_automatico ? "" : c.arquivo);
@@ -90,6 +98,13 @@ class HarnessDoC:
                            capture_output=True, text=True, check=True)
         return int(r.stdout)
 
+    def bloco(self, taxa: int, canais: int, duracao: float) -> tuple[int, int]:
+        """O bloco automático e os blocos da duração (0 sem ela)."""
+        r = subprocess.run([str(self.binario), "--bloco", str(taxa), str(canais), repr(duracao)],
+                           capture_output=True, text=True, check=True)
+        n, blocos = r.stdout.split()
+        return int(n), int(blocos)
+
 
 @pytest.fixture(scope="module")
 def c(tmp_path_factory) -> HarnessDoC:
@@ -120,7 +135,8 @@ def _do_c(entendido: dict) -> pd.LinhaDeComando:
         int(entendido["frequencia"]), duracao, int(entendido["blocos"]) if duracao is None else pd.BLOCOS_PADRAO,
         bytes.fromhex(entendido["titulo"]).decode(), bytes.fromhex(entendido["descricao"]).decode(),
         "computador" if arquivo == "-" else "cartao", arquivo if arquivo not in (None, "-") else "", spi,
-        tuple(int(x) for x in entendido["atrasos"].split()), entendido["forcar"] == "1")
+        tuple(int(x) for x in entendido["atrasos"].split()), entendido["forcar"] == "1",
+        amostras_por_bloco=None if entendido["bloco_automatico"] == "1" else int(entendido["bloco"]))
     return pd.LinhaDeComando(pedido, arquivo, entendido["progresso"] == "1", entendido["verboso"] == "1")
 
 
@@ -143,6 +159,13 @@ ACEITOS = [
     ["450000", "--forcar-taxa"],
     ["400000", "1", "-t", "ç" * 63],                 # 126 bytes
     ["400000", "5", "--ganho", "5:1e-3", "--sonda", "5:" + "a" * 31],
+    ["20000", "1", "--duracao", "10s"],              # o bloco automático com a duração
+    ["400000", "0,1", "--blocos", "3", "--amostras-por-bloco", "auto"],
+    ["300000", "0,1,2", "--amostras-por-bloco", "5000"],     # vira 5001, em quadros dos 3 canais (o C avisa)
+    ["--amostras-por-bloco", "1048576", "--duracao", "1s"],
+    ["--amostras-por-bloco", "+4096", "--blocos", "2"],
+    ["--amostras-por-bloco", "1024", "0,1,2,3,4,5,6"],       # o mínimo em quadros de 7: 1029
+    ["--amostras-por-bloco", "4096", "--amostras-por-bloco", "auto"],
 ]
 
 RECUSADOS = [
@@ -158,6 +181,9 @@ RECUSADOS = [
     ["--duracao", "0"], ["--duracao", "5ms"], ["--duracao", "s"], ["--duracao", "-3m"],
     ["-t", "x" * 128], ["-t", "ç" * 64], ["-d", "x" * 272],
     ["-o", ""], ["--blocos"], ["--xyz"], ["400000", "1", "2"],
+    ["--amostras-por-bloco", "100"], ["--amostras-por-bloco", "1048577"], ["--amostras-por-bloco", "-4096"],
+    ["--amostras-por-bloco", "abc"], ["--amostras-por-bloco", "4096x"], ["--amostras-por-bloco", ""],
+    ["--amostras-por-bloco", "Auto"], ["--amostras-por-bloco"],
 ]
 
 
@@ -189,6 +215,11 @@ def _pedidos() -> list[PedidoDeCaptura]:
         PedidoDeCaptura(tuple(Canal(n) for n in range(8)), 500_000, blocos=4, forcar_taxa=True,
                         destino="cartao"),
         PedidoDeCaptura((Canal(5, sonda="cadeia_tensao"),), 1, duracao_s=90.0, spi="rapido:a"),
+        PedidoDeCaptura(blocos=3, amostras_por_bloco=pd.AMOSTRAS_POR_BLOCO_MAXIMO),     # o --blocos de antes
+        PedidoDeCaptura((Canal(0), Canal(1), Canal(2)), blocos=3, amostras_por_bloco=pd.AMOSTRAS_POR_BLOCO_MAXIMO),
+        PedidoDeCaptura((Canal(0), Canal(1), Canal(2)), duracao_s=30.0, amostras_por_bloco=1_048_575),
+        PedidoDeCaptura((Canal(0), Canal(1), Canal(2)), 300_000, duracao_s=10.0, amostras_por_bloco=30_000),
+        PedidoDeCaptura(taxa_hz=20_000, blocos=0, amostras_por_bloco=4096, destino="cartao"),
     ]
 
 
@@ -198,6 +229,7 @@ def test_os_argumentos_de_um_pedido_voltam_do_c_como_o_pedido(c, pedido):
     codigo, entendido, erro = c(argv)
     assert codigo == 0, erro
     assert _do_c(entendido).pedido == pedido
+    assert (int(entendido["bloco"]), int(entendido["blocos"])) == (pedido.amostras_do_bloco, pedido.blocos_pedidos)
     assert pd.ler_argumentos(argv).pedido == pedido
 
 
@@ -224,10 +256,10 @@ def test_os_canais_ficam_na_ordem_em_que_o_adc_os_varre():
 
 
 def test_as_opcoes_por_canal_so_entram_quando_algum_canal_foge_do_padrao():
-    assert PedidoDeCaptura().argumentos() == ["400000", "1", "--blocos", "1"]
-    p = PedidoDeCaptura((Canal(0, "corrente"), Canal(1)))
-    assert p.argumentos() == ["400000", "0,1", "--blocos", "1", "--grandeza", "0:corrente,1:tensao"]
-    p = PedidoDeCaptura((Canal(0, faixa_v=5.12), Canal(1, sonda="cadeia_tensao", ganho=19.357)))
+    assert PedidoDeCaptura().argumentos() == ["400000", "1", "--blocos", "1", "--amostras-por-bloco", "auto"]
+    p = PedidoDeCaptura((Canal(0, "corrente"), Canal(1)), duracao_s=1.0)
+    assert p.argumentos() == ["400000", "0,1", "--duracao", "1s", "--grandeza", "0:corrente,1:tensao"]
+    p = PedidoDeCaptura((Canal(0, faixa_v=5.12), Canal(1, sonda="cadeia_tensao", ganho=19.357)), duracao_s=1.0)
     assert p.argumentos()[4:] == ["--sonda", "1:cadeia_tensao", "--ganho", "1:19.357", "--faixa-adc",
                                   "0:5.12,1:20.48"]
 
@@ -273,10 +305,48 @@ def test_os_blocos_de_uma_duracao_sao_os_do_c():
     assert pd.blocos_para_duracao(30, 400_000) == 12            # 11,44 blocos
     assert pd.blocos_para_duracao(0.001, 400_000) == 1
     assert pd.blocos_para_duracao(2.62144, 400_000) == 1        # exatos: 1 bloco
-    p = PedidoDeCaptura(duracao_s=3600.0)
+    p = PedidoDeCaptura(duracao_s=3600.0, amostras_por_bloco=1_048_576)
     assert p.blocos_pedidos == 1374
     assert p.bytes_do_arquivo == 4096 + 1374 * 2 * 1_048_576
     assert p.duracao_real_s == pytest.approx(1374 * 1_048_576 / 400_000)
+    p = PedidoDeCaptura(duracao_s=3600.0)                       # o automático: 14 400 blocos de 0,25 s
+    assert (p.blocos_pedidos, p.amostras_do_bloco, p.duracao_real_s) == (14_400, 100_000, 3600.0)
+
+
+@pytest.mark.parametrize("taxa", [1, 1000, 4095, 4096, 4097, 20_000, 44_100, 100_000, 312_500, 333_333, 400_000,
+                                  419_287, 500_000])
+@pytest.mark.parametrize("canais", [1, 2, 3, 7, 8])
+@pytest.mark.parametrize("duracao", [0.0, 0.001, 0.25, 1.0, 2.5, 10.0, 59.9, 3600.0, 86_400.0])
+def test_o_bloco_automatico_e_a_conta_do_c(c, taxa, canais, duracao):
+    """``amostras_por_bloco_automatico`` e ``calcular_blocos_para_duracao``: o mesmo bloco e os mesmos blocos."""
+    n, blocos = c.bloco(taxa, canais, duracao)
+    assert pd.bloco_automatico(taxa, canais, duracao or None) == n
+    if duracao:
+        assert pd.blocos_para_duracao(duracao, taxa, n) == blocos
+
+
+def test_o_bloco_automatico_e_de_um_quarto_de_segundo_e_soma_a_duracao():
+    """A 20 kS/s, 10 s eram 1 bloco de 52 s (o primeiro aparecia depois dele); agora são 40 blocos de 0,25 s."""
+    p = PedidoDeCaptura(taxa_hz=20_000, duracao_s=10.0)
+    assert (p.amostras_do_bloco, p.blocos_pedidos, p.segundos_por_bloco) == (5000, 40, 0.25)
+    assert p.duracao_real_s == 10.0 and p.bytes_do_arquivo == 4096 + 2 * 200_000
+    assert "--amostras-por-bloco" not in p.argumentos()          # o padrão do ler_adc com a duração
+    p = PedidoDeCaptura(taxa_hz=20_000, blocos=1)
+    assert p.amostras_do_bloco == 5000 and p.argumentos()[2:] == ["--blocos", "1", "--amostras-por-bloco", "auto"]
+    assert PedidoDeCaptura(taxa_hz=400_000, duracao_s=60.0, canais=(Canal(0), Canal(1))).amostras_do_bloco == 100_000
+    assert PedidoDeCaptura(taxa_hz=1000, blocos=0).amostras_do_bloco == pd.AMOSTRAS_POR_BLOCO_MINIMO
+    p = PedidoDeCaptura(blocos=2, amostras_por_bloco=pd.AMOSTRAS_POR_BLOCO_MAXIMO)
+    assert p.amostras_do_bloco == 1 << 20 and "--amostras-por-bloco" not in p.argumentos()
+
+
+def test_o_bloco_pedido_fora_dos_limites_e_erro_e_o_lento_avisa():
+    validar = pd.validar
+    assert _do(validar(PedidoDeCaptura(amostras_por_bloco=100)), "bloco", "erro")
+    assert _do(validar(PedidoDeCaptura(amostras_por_bloco=(1 << 20) + 1)), "bloco", "erro")
+    assert _do(validar(PedidoDeCaptura(canais=(Canal(0), Canal(1), Canal(2)), amostras_por_bloco=5000)), "bloco",
+               "info")
+    assert _do(validar(PedidoDeCaptura(taxa_hz=20_000, amostras_por_bloco=1 << 20)), "bloco", "aviso")
+    assert not _do(validar(PedidoDeCaptura(taxa_hz=20_000)), "bloco")
 
 
 def test_a_taxa_real_e_a_nyquist_por_canal():

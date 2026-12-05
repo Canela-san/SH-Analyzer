@@ -56,7 +56,10 @@ FREQUENCIA_MAXIMA_HZ = PERFIL_DA_PLACA.taxa_maxima_total_hz     # o ADS8688 conv
 RELOGIO_DA_PRU_HZ = 200_000_000
 TETO_TICKS_SPI_RAPIDO = 477                    # 419 287 S/s com as esperas padrão (T7g)
 TETO_TICKS_SPI_LENTO = 610                     # 327 868 S/s (T7f)
-AMOSTRAS_POR_BLOCO = 1_048_576                 # SAMPLES_PER_BUFFER (memoria_pru.h)
+AMOSTRAS_POR_BLOCO_MAXIMO = 1_048_576          # SAMPLES_PER_BUFFER (memoria_pru.h): o buffer da PRU por inteiro
+AMOSTRAS_POR_BLOCO_MINIMO = 1_024              # AMOSTRAS_POR_BUFFER_MIN
+AMOSTRAS_POR_BLOCO = AMOSTRAS_POR_BLOCO_MAXIMO
+"""O bloco do ``--blocos`` sem o ``--amostras-por-bloco`` (o de antes de 05/12/2026: os roteiros do coletar.sh)."""
 BYTES_POR_AMOSTRA = 2
 BYTES_DO_CABECALHO = 4096
 BLOCOS_PADRAO = 1
@@ -120,6 +123,7 @@ class PedidoDeCaptura:
     atrasos_cs: tuple[int, int, int] = ATRASOS_CS_PADRAO
     forcar_taxa: bool = False
     trazer_no_fim: bool = True             # no cartão: a captura vem para o computador quando termina
+    amostras_por_bloco: int | None = None  # o --amostras-por-bloco; None = o automático (~1/4 s por bloco)
 
     def __post_init__(self):
         object.__setattr__(self, "canais", tuple(sorted(self.canais, key=lambda c: c.numero)))
@@ -164,8 +168,35 @@ class PedidoDeCaptura:
             d = self.duracao_s
             if not (isinstance(d, (int, float)) and math.isfinite(d) and d > 0) or not self.taxa_hz or self.taxa_hz <= 0:
                 return -1
-            return blocos_para_duracao(d, self.taxa_hz)
+            return blocos_para_duracao(d, self.taxa_hz, self.amostras_do_bloco)
         return self.blocos
+
+    @property
+    def bloco_automatico(self) -> bool:
+        return self.amostras_por_bloco is None
+
+    @property
+    def amostras_do_bloco(self) -> int:
+        """As amostras de cada bloco (o buffer da PRU; as de todos os canais), como o ``ler_adc`` as usa: as pedidas,
+        em quadros inteiros dos canais, ou as do automático (:func:`bloco_automatico`). Sem uma taxa ou uma duração
+        válidas (o campo vazio no meio da edição), a conta segue com a taxa padrão e sem a duração."""
+        canais = max(1, len(self.canais))
+        n = self.amostras_por_bloco
+        if n is not None:
+            if not isinstance(n, int) or isinstance(n, bool):
+                return AMOSTRAS_POR_BLOCO_MAXIMO
+            if self._opcao_do_bloco() is None:
+                return n            # o --blocos sem a opção: o bloco de antes, inteiro (o C não o ajusta aos canais)
+            return bloco_nos_canais(n, canais)
+        taxa = self.taxa_hz if isinstance(self.taxa_hz, int) and self.taxa_hz > 0 else FREQUENCIA_PADRAO_HZ
+        d = self.duracao_s
+        valida = isinstance(d, (int, float)) and math.isfinite(d) and d > 0
+        return bloco_automatico(taxa, canais, d if valida else None)
+
+    @property
+    def segundos_por_bloco(self) -> float:
+        """O tempo que a PRU leva para encher um bloco: o 1º chega ao computador (ou ao cartão) depois dele."""
+        return self.amostras_do_bloco / self.taxa_real_hz
 
     @property
     def ate_parar(self) -> bool:
@@ -176,7 +207,7 @@ class PedidoDeCaptura:
         """A duração dos blocos inteiros (``None`` até parar ou sem uma duração válida)."""
         if self.ate_parar or self.blocos_pedidos < 0:
             return None
-        return self.blocos_pedidos * AMOSTRAS_POR_BLOCO / self.taxa_real_hz
+        return self.blocos_pedidos * self.amostras_do_bloco / self.taxa_real_hz
 
     @property
     def bytes_por_segundo(self) -> float:
@@ -187,7 +218,7 @@ class PedidoDeCaptura:
         """O tamanho do ``.bin`` no fim (``None`` até parar ou sem uma duração válida)."""
         if self.ate_parar or self.blocos_pedidos < 0:
             return None
-        return BYTES_DO_CABECALHO + self.blocos_pedidos * AMOSTRAS_POR_BLOCO * BYTES_POR_AMOSTRA
+        return BYTES_DO_CABECALHO + self.blocos_pedidos * self.amostras_do_bloco * BYTES_POR_AMOSTRA
 
     def argumentos(self, saida: bool = True) -> list[str]:
         """Os argumentos do ``ler_adc``, na ordem da ajuda dele, sem o destino da saída contínua (o ``-o -`` e o
@@ -199,6 +230,9 @@ class PedidoDeCaptura:
             args += ["--duracao", texto_da_duracao(self.duracao_s)]
         else:
             args += ["--blocos", str(self.blocos)]
+        bloco = self._opcao_do_bloco()
+        if bloco is not None:
+            args += ["--amostras-por-bloco", bloco]
         if self.titulo:
             args += ["-t", self.titulo]
         if self.descricao:
@@ -221,6 +255,15 @@ class PedidoDeCaptura:
         if saida and self.destino == "cartao" and self.arquivo_no_cartao:
             args += ["-o", self.arquivo_no_cartao]
         return args
+
+    def _opcao_do_bloco(self) -> str | None:
+        """O valor do ``--amostras-por-bloco``, só quando o pedido foge do padrão do ``ler_adc`` (o automático com
+        o ``--duracao``; o bloco inteiro com o ``--blocos``)."""
+        if self.amostras_por_bloco is None:
+            return None if self.duracao_s is not None else "auto"
+        if self.duracao_s is None and self.amostras_por_bloco == AMOSTRAS_POR_BLOCO_MAXIMO:
+            return None
+        return str(self.amostras_por_bloco)
 
     def com(self, **mudancas) -> PedidoDeCaptura:
         """Uma cópia com ``mudancas`` (o ``dataclasses.replace``)."""
@@ -283,6 +326,28 @@ def blocos_para_duracao(segundos: float, taxa_hz: int, amostras_por_bloco: int =
     return max(1, math.ceil(segundos * taxa_hz / amostras_por_bloco))
 
 
+def bloco_nos_canais(amostras: int, num_canais: int) -> int:
+    """``ajustar_aos_canais`` do C: o bloco em quadros inteiros dos canais (para cima), entre o menor e o maior
+    quadro inteiro dentro dos limites (:data:`AMOSTRAS_POR_BLOCO_MINIMO` e :data:`AMOSTRAS_POR_BLOCO_MAXIMO`)."""
+    c = max(1, num_canais)
+    minimo = -(-AMOSTRAS_POR_BLOCO_MINIMO // c) * c
+    maximo = AMOSTRAS_POR_BLOCO_MAXIMO // c * c
+    return min(max(-(-amostras // c) * c, minimo), maximo)
+
+
+def bloco_automatico(taxa_hz: int, num_canais: int, duracao_s: float | None = None) -> int:
+    """``amostras_por_bloco_automatico`` do C: ~1/4 de segundo à taxa pedida (o 1º bloco chega em ~0,25 s, a 20
+    kS/s como a 400 kS/s). Com uma duração, os blocos são iguais e somam a duração: o número de blocos de ~1/4 de
+    segundo que a cobre, e o tamanho que a divide entre eles. As mesmas contas em inteiros (o
+    ``tests/test_sh_placa_pedido.py`` confere contra o C compilado)."""
+    alvo = min(max((taxa_hz + 2) // 4, AMOSTRAS_POR_BLOCO_MINIMO), AMOSTRAS_POR_BLOCO_MAXIMO)
+    if duracao_s is not None and duracao_s > 0:
+        total = max(1, math.ceil(duracao_s * taxa_hz))
+        blocos = -(-total // alvo)
+        alvo = -(-total // blocos)
+    return bloco_nos_canais(alvo, num_canais)
+
+
 def texto_da_duracao(segundos: float) -> str:
     """O ``--duracao`` de ``segundos``: em horas ou minutos quando é um número inteiro deles (``2h``, ``10m``),
     senão em segundos (``30s``, ``2.5s``)."""
@@ -339,7 +404,7 @@ class LinhaDeComando:
 _COM_VALOR = {"--blocos": "blocos", "--duracao": "duracao", "-o": "arquivo", "--saida": "arquivo",
               "-t": "titulo", "--titulo": "titulo", "-d": "descricao", "--descricao": "descricao",
               "--grandeza": "grandeza", "--sonda": "sonda", "--ganho": "ganho", "--faixa-adc": "faixa",
-              "--atraso-cs": "atrasos", "--spi": "spi"}
+              "--atraso-cs": "atrasos", "--spi": "spi", "--amostras-por-bloco": "bloco"}
 
 
 def ler_argumentos(argv: Sequence[str]) -> LinhaDeComando:
@@ -432,6 +497,9 @@ def ler_argumentos(argv: Sequence[str]) -> LinhaDeComando:
         blocos = int(texto)
     elif "duracao" in textos:
         duracao = _duracao(textos["duracao"])
+    amostras_por_bloco = None if duracao is not None else AMOSTRAS_POR_BLOCO_MAXIMO
+    if "bloco" in textos:
+        amostras_por_bloco = _amostras_por_bloco(textos["bloco"], len(numeros))
 
     titulo, descricao = textos.get("titulo", ""), textos.get("descricao", "")
     if len(titulo.encode()) > LIMITE_DO_TITULO:
@@ -445,8 +513,24 @@ def ler_argumentos(argv: Sequence[str]) -> LinhaDeComando:
     canais = tuple(Canal(n, grandezas[n], sondas[n], faixas[n], ganhos[n]) for n in numeros)
     pedido = PedidoDeCaptura(canais, frequencia, duracao, blocos, titulo, descricao,
                              "computador" if arquivo == "-" else "cartao",
-                             arquivo if arquivo not in (None, "-") else "", spi, atrasos, forcar)
+                             arquivo if arquivo not in (None, "-") else "", spi, atrasos, forcar,
+                             amostras_por_bloco=amostras_por_bloco)
     return LinhaDeComando(pedido, arquivo, progresso, verboso)
+
+
+_INTEIRO_SEM_SINAL_DO_C = re.compile(r"[ \t\n\v\f\r]*\+?[0-9]+")         # o que o strtoull lê, sem o '-'
+
+
+def _amostras_por_bloco(texto: str, num_canais: int) -> int | None:
+    """O ``--amostras-por-bloco`` como o ``analisar_amostras_por_bloco`` do C: ``None`` no ``auto``; o número, em
+    quadros inteiros dos canais (o C só avisa do ajuste)."""
+    if texto == "auto":
+        return None
+    if not _INTEIRO_SEM_SINAL_DO_C.fullmatch(texto) or \
+            not AMOSTRAS_POR_BLOCO_MINIMO <= int(texto) <= AMOSTRAS_POR_BLOCO_MAXIMO:
+        raise ErroDeUso(f"--amostras-por-bloco '{texto}': use um inteiro de {AMOSTRAS_POR_BLOCO_MINIMO} a "
+                        f"{AMOSTRAS_POR_BLOCO_MAXIMO} (as amostras de todos os canais) ou auto.")
+    return bloco_nos_canais(int(texto), num_canais)
 
 
 def _frequencia(texto: str) -> int:
@@ -603,6 +687,7 @@ def validar(pedido: PedidoDeCaptura, contexto: Contexto | None = None) -> list[P
     else:
         problemas.append(Problema("taxa", "erro", f"a taxa total vai de 1 a {FREQUENCIA_MAXIMA_HZ} S/s, em inteiros"))
     problemas += _validar_duracao(pedido)
+    problemas += _validar_bloco(pedido, taxa_ok)
     if taxa_ok and not any(p.impede for p in problemas if p.campo == "duracao"):
         problemas += _validar_destino(pedido, ctx)
     return problemas + avancado
@@ -739,6 +824,28 @@ def _validar_duracao(p: PedidoDeCaptura) -> list[Problema]:
     return []
 
 
+BLOCO_LENTO_S = 5.0
+"""Um bloco pedido que leva mais que isto para encher ganha o aviso: nada aparece antes dele (o automático: ~0,25 s)."""
+
+
+def _validar_bloco(p: PedidoDeCaptura, taxa_ok: bool) -> list[Problema]:
+    n = p.amostras_por_bloco
+    if n is None:
+        return []
+    if isinstance(n, bool) or not isinstance(n, int) or not AMOSTRAS_POR_BLOCO_MINIMO <= n <= AMOSTRAS_POR_BLOCO_MAXIMO:
+        return [Problema("bloco", "erro", f"o bloco vai de {AMOSTRAS_POR_BLOCO_MINIMO} a {AMOSTRAS_POR_BLOCO_MAXIMO} "
+                                          "amostras (as de todos os canais)")]
+    problemas = []
+    if p.amostras_do_bloco != n:
+        problemas.append(Problema("bloco", "info", f"o bloco fica com {p.amostras_do_bloco} amostras, em quadros "
+                                                   f"inteiros dos {len(p.canais)} canais"))
+    if taxa_ok and p.segundos_por_bloco > BLOCO_LENTO_S:
+        problemas.append(Problema("bloco", "aviso", f"cada bloco leva {_decimal(p.segundos_por_bloco, 1)} s para "
+                                                    "encher, e nada aparece antes do primeiro; o automático faz "
+                                                    "blocos de ~0,25 s"))
+    return problemas
+
+
 def _validar_destino(p: PedidoDeCaptura, ctx: Contexto) -> list[Problema]:
     if p.destino not in DESTINOS:
         return [Problema("destino", "erro", f"destino desconhecido: '{p.destino}'")]
@@ -833,6 +940,7 @@ def para_dict(p: PedidoDeCaptura) -> dict:
         "atrasos_cs": list(p.atrasos_cs),
         "forcar_taxa": p.forcar_taxa,
         "trazer_no_fim": p.trazer_no_fim,
+        "amostras_por_bloco": p.amostras_por_bloco,
     }
 
 
@@ -883,4 +991,5 @@ def de_dict(dados) -> PedidoDeCaptura:
         atrasos_cs=tuple(atrasos),
         forcar_taxa=campo("forcar_taxa", (bool,), False),
         trazer_no_fim=campo("trazer_no_fim", (bool,), True),
+        amostras_por_bloco=campo("amostras_por_bloco", (int, type(None)), None),
     )

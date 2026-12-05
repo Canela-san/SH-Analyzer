@@ -226,6 +226,20 @@ def test_o_ler_adc_de_antes_da_saida_continua_pede_o_firmware_novo(tmp_path, ler
     assert list(b.destino.iterdir()) == [] and b.servidor.comandos_de_root == []
 
 
+def test_o_ler_adc_de_antes_do_bloco_configuravel_pede_o_firmware_novo(tmp_path, ler_adc):
+    """A v1.1.4 tem o -o - e o --progresso-json, mas não o --amostras-por-bloco: o bloco dela seria o de 1 048 576
+    amostras, e não o que o pedido conta."""
+    b = Bancada(tmp_path, ler_adc)
+    antigo = b.servidor.home / "firmware" / "ler_adc"
+    antigo.unlink()
+    antigo.write_text("#!/bin/sh\necho 'Uso: ler_adc FREQ CANAIS [-o -] [--blocos N] [--progresso-json]'\n")
+    antigo.chmod(0o755)
+    r, _, _ = b.capturar(["400000", "1", "--blocos", "1"], com_pru=False)
+    assert isinstance(r, cap.FirmwareSemBlocoConfiguravel) and r.codigo == cap.SAIDA_SEM_BLOCO_CONFIGURAVEL
+    assert "atualize o firmware" in str(r) and "--amostras-por-bloco" in str(r)
+    assert list(b.destino.iterdir()) == [] and b.servidor.comandos_de_root == []
+
+
 def test_sem_o_ler_adc_compilado(tmp_path, ler_adc):
     b = Bancada(tmp_path, ler_adc)
     (b.servidor.home / "firmware" / "ler_adc").unlink()
@@ -280,8 +294,8 @@ def test_recuperar_um_parcial_que_ficou(tmp_path):
         recuperar(tmp_path / "captura.bin")
 
 
-def test_o_conferir_antes_mede_um_bloco_do_pedido_e_apaga_o_arquivo(tmp_path, ler_adc):
-    """O "Conferir antes" (``sh_placa/conferencia.py``): o pedido do formulário com um bloco só, pela saída contínua,
+def test_o_conferir_antes_mede_1_s_do_pedido_e_apaga_o_arquivo(tmp_path, ler_adc):
+    """O "Conferir antes" (``sh_placa/conferencia.py``): o pedido do formulário por 1 s, pela saída contínua,
     medido no motor; a faixa de cada canal é a do pedido, e o arquivo da conferência não fica."""
     from sh_placa.conferencia import ConferenciaFeita, conferir, pedido_da_conferencia, segundos_da_conferencia
     from sh_placa.pedido import Canal, PedidoDeCaptura
@@ -289,10 +303,11 @@ def test_o_conferir_antes_mede_um_bloco_do_pedido_e_apaga_o_arquivo(tmp_path, le
     b = Bancada(tmp_path, ler_adc)
     pedido = PedidoDeCaptura((Canal(0, faixa_v=5.12), Canal(3, "corrente")), 400_000, duracao_s=3600.0,
                              titulo="Rede", destino="cartao", arquivo_no_cartao="rede.bin")
-    assert pedido_da_conferencia(pedido).argumentos() == ["400000", "0,3", "--blocos", "1", "-t", "conferência",
+    assert pedido_da_conferencia(pedido).argumentos() == ["400000", "0,3", "--duracao", "1s", "-t", "conferência",
                                                           "--grandeza", "0:tensao,3:corrente",
                                                           "--faixa-adc", "0:5.12,3:20.48"]
-    assert segundos_da_conferencia(pedido) == pytest.approx(2.62144)
+    assert segundos_da_conferencia(pedido) == pytest.approx(1.0)
+    assert segundos_da_conferencia(pedido.com(taxa_hz=20_000, amostras_por_bloco=1 << 20)) == pytest.approx(1.0)
     pasta = tmp_path / "conferencias"
 
     async def cenario():
@@ -309,7 +324,7 @@ def test_o_conferir_antes_mede_um_bloco_do_pedido_e_apaga_o_arquivo(tmp_path, le
     assert [n.canal for n in feita.conferencia.canais] == [0, 3]
     assert [n.faixa_v for n in feita.conferencia.canais] == [5.12, 20.48]
     assert feita.conferencia.integra and feita.conferencia.cabecalho.titulo == "conferência"
-    assert all(n.amostras == pru_falsa.AMOSTRAS_POR_BLOCO // 2 for n in feita.conferencia.canais)
+    assert all(n.amostras == 400_000 // 2 for n in feita.conferencia.canais)       # 4 blocos de 0,25 s
     assert list(pasta.iterdir()) == []
     for onde in (*(e.comando for e in b.registro.entradas), *b.servidor.comandos, *b.servidor.comandos_de_root):
         assert SENHA_DO_SUDO not in onde

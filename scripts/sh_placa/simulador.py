@@ -398,8 +398,8 @@ def _escrever(raiz: Path, caminho: str, conteudo: str | bytes, executavel: bool 
 def montar_sistema_falso(pasta: Path, cenario: str = "normal", versao_firmware: str = VERSAO_SIMULADA, *,
                          amostras_por_bloco: int | None = None, agora: float | None = None) -> tuple[Path, Path]:
     """Monta em ``pasta`` a raiz falsa e a pasta do firmware de uma BeagleBone Black; devolve ``(raiz, firmware)``.
-    ``amostras_por_bloco``: o bloco das capturas (``capturas_simuladas.BLOCO_DAS_CAPTURAS``, o do firmware, por
-    padrão); ``agora``: a hora deste computador (as capturas são de antes dela)."""
+    ``amostras_por_bloco``: o bloco das capturas já no cartão e o maior do ``ler_adc`` simulado (o SAMPLES_PER_BUFFER
+    dela; ``capturas_simuladas.BLOCO_DAS_CAPTURAS``, o do firmware, por padrão); ``agora``: a hora deste computador (as capturas são de antes dela)."""
     if cenario not in CENARIOS:
         raise ValueError(f"cenário desconhecido: {cenario!r} (os cenários: {', '.join(CENARIOS)})")
     agora = time.time() if agora is None else agora
@@ -499,7 +499,7 @@ def montar_sistema_falso(pasta: Path, cenario: str = "normal", versao_firmware: 
     fontes = {"ler_adc.c": "/* o ler_adc da placa simulada" + (f" ({MARCA_DO_FIRMWARE_ANTIGO})" if antigo else "")
                            + " */\n", "pru_main.c": "/* a PRU0 */\n",
               "spi_core.asm": "; o laço da PRU0\n",
-              "memoria_pru.h": "// o contrato ARM <-> PRU\n#define VERSAO_PROTOCOLO_PRU 5u\n",
+              "memoria_pru.h": "// o contrato ARM <-> PRU\n#define VERSAO_PROTOCOLO_PRU 6u\n",
               "Makefile": "# o Makefile da placa simulada (o make dela é o do simulador: servidor_do_simulador.py)\n"}
     for nome, texto in fontes.items():
         (firmware / nome).write_text(texto, encoding="utf-8")

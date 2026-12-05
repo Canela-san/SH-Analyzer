@@ -65,7 +65,7 @@ def test_os_itens_de_cada_cenario(cenario):
 def test_os_resumos_dizem_o_que_foi_lido():
     resumos = {i.chave: i.resumo for i in itens_do_diagnostico(saude("normal"), VERSAO_SIMULADA)}
     assert resumos["pinos"] == "P9_28, P9_29 e P9_31 em pruout; P9_30 em pruin"
-    assert resumos["pru"] == "parada (o normal entre capturas) · am335x-pru0-fw · protocolo 5"
+    assert resumos["pru"] == "parada (o normal entre capturas) · am335x-pru0-fw · protocolo 6"
     assert resumos["memoria_dos_buffers"] == "mem=496M no boot de agora e no próximo"
     assert resumos["firmware"] == f"{VERSAO_SIMULADA} · o deste aplicativo · ler_adc compilado"
     assert resumos["relogio"].endswith("sincronizado (timesyncd)") and " s do computador (±" in resumos["relogio"]
