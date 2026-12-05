@@ -9,7 +9,7 @@ declara a sua classe:
   captura registra para o canal) ou com um perfil escolhido;
 * :class:`RemoverDC` (afim): tira a média **do canal inteiro** (e não a de cada trecho, que mudaria a cada pan),
   passada pelo ganho em DC das etapas de antes. Sem a média do canal (``ContextoDaCadeia.media``), tira a do trecho.
-* as da Fase 7 (TR-05 e TR-06; docs/gui-progress.md, F7.1 e F7.2): :class:`Derivar` (a diferença central),
+* as da Fase 7 (TR-05 e TR-06; docs/history/gui-progress.md, F7.1 e F7.2): :class:`Derivar` (a diferença central),
   :class:`Integrar` (com um passa-altas de primeira ordem, para o DC não acumular), :class:`RMSMovel`,
   :class:`Envoltoria` (o módulo do sinal analítico, por um FIR de Hilbert), :class:`FrequenciaInstantanea` (pelos
   cruzamentos por zero, um valor por ciclo) e :class:`Expressao` (o traço e os outros canais da captura numa conta

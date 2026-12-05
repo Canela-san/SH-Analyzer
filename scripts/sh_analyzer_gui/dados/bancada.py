@@ -1,4 +1,4 @@
-"""As métricas de bancada (F7.8, ME-05) e o assistente de aliasing (ES-06; docs/gui-progress.md, 4h), sem Qt.
+"""As métricas de bancada (F7.8, ME-05) e o assistente de aliasing (ES-06; docs/history/gui-progress.md, 4h), sem Qt.
 
 **As métricas** (:func:`medir`) são as do ``medir_captura`` (``supraharmonicos.metricas_captura``), com as mesmas
 contas e os mesmos padrões da CLI: as básicas (o DC, o RMS CA, o pico a pico, em LSB), a FFT única com a Kaiser β = 14

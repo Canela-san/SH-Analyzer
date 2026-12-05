@@ -1,4 +1,4 @@
-"""Os pacotes ``.zpaq.tar`` do ``compactar`` (F7.10, PD-04; docs/gui-progress.md, 4h), sem Qt.
+"""Os pacotes ``.zpaq.tar`` do ``compactar`` (F7.10, PD-04; docs/history/gui-progress.md, 4h), sem Qt.
 
 Abrir um pacote é extrair as capturas dele para o cache (``CacheDePacotes``: uma pasta por pacote, com limite de
 tamanho, as menos usadas apagadas primeiro, nunca as abertas) e abri-las como as outras. A extração é a do motor

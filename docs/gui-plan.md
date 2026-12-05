@@ -1,10 +1,12 @@
 # Plano da interface gráfica do SH-Analyzer
 
+> **Histórico (05/12/2026).** Este documento não é mais atualizado: o roteiro é o [`docs/master-plan.md`](master-plan.md), e o que ficou aberto aqui está na seção 9 dele.
+
 O plano do **SH-Analyzer como aplicativo de desktop**: o lugar onde o pesquisador **analisa** as capturas, **monta figuras** para publicação e **opera a BeagleBone** (conectar, conferir, capturar, trazer os dados e cuidar da placa), sem a linha de comando.
 
 - **Reescrito em 12/11/2026, sobre a v0.8.** Substitui a primeira versão do plano, do mesmo dia.
 - **Estado:** planejamento concluído e layout escolhido. Nada da interface foi programado além do esqueleto do pacote `scripts/sh_analyzer_gui/` (janela vazia, ícone e testes).
-- **Andamento:** [`docs/gui-progress.md`](gui-progress.md) diz onde o trabalho parou, qual é a próxima tarefa e como retomar depois de uma pausa.
+- **Andamento:** [`docs/history/gui-progress.md`](history/gui-progress.md) diz onde o trabalho parou, qual é a próxima tarefa e como retomar depois de uma pausa.
 - **Mockups:** [`docs/gui-mockups/index.html`](gui-mockups/index.html), para abrir no navegador; as imagens estão na seção 13.
 - **Como ler:**
   - a seção 0 resume as decisões;
@@ -857,7 +859,7 @@ do painel. As fontes da figura ficam as que o aplicativo já tinha (STIX, Inter,
     (Jugel et al., 2014); no traço mais grosso da página, a borda pode mudar de 1 pixel (ela depende de onde cada
     ponto cai dentro da coluna), sem pico perdido nem tinta inventada.
   - Um teste confere isso, rasterizando os dois e comparando (medido na F5.2: 1 pixel de distância de Hausdorff entre
-    as tintas, ~5 % dos pixels de tinta na borda; `docs/gui-progress.md`, seção 4f).
+    as tintas, ~5 % dos pixels de tinta na borda; `docs/history/gui-progress.md`, seção 4f).
 - **"Todos os pontos"** fica disponível para quem precisa, com o aviso do tamanho do arquivo quando passa de ~2 M pontos.
 - **"Rasterizar só as curvas densas":** o Matplotlib desenha as curvas como imagem embutida no dpi escolhido (`rasterized=True`), e os eixos e o texto continuam vetoriais. É o melhor dos dois mundos para capturas longas.
 
@@ -1487,7 +1489,7 @@ Estas telas serão desenhadas na fase em que entram:
 
 As durações são em semanas de meio período. O relatório científico final e as idas ao laboratório têm prioridade, e o roteiro se ajusta a eles. Cada fase termina com uma demonstração e com os testes dela passando.
 
-As fases estão quebradas em tarefas pequenas, com o estado de cada uma, em [`docs/gui-progress.md`](gui-progress.md).
+As fases estão quebradas em tarefas pequenas, com o estado de cada uma, em [`docs/history/gui-progress.md`](history/gui-progress.md).
 
 ### Fase 0: fundação e protótipos de risco (3 semanas)
 
@@ -1499,13 +1501,13 @@ As fases estão quebradas em tarefas pequenas, com o estado de cada uma, em [`do
 - [x] **O esqueleto do `sh_placa` e do agente:** `versao` e `estado`, com o teste sobre a árvore falsa; o simulador respondendo os mesmos dois comandos.
 - [x] **Um instalador do PyInstaller** (`empacotamento/sh-analyzer-gui.spec`), no Linux: pasta de 382 MB (128 MB compactada), abre em 0,36 s. Falta o Windows.
 
-**Fechada em 13/11/2026** (a F0.12 do `docs/gui-progress.md`): o plano B da GPU não é necessário por ora, e o que falta (G2, G5 e o Windows) não bloqueia a Fase 1.
+**Fechada em 13/11/2026** (a F0.12 do `docs/history/gui-progress.md`): o plano B da GPU não é necessário por ora, e o que falta (G2, G5 e o Windows) não bloqueia a Fase 1.
 
 **Pronto quando:** os portões passam e o aplicativo abre nos dois sistemas e nos dois temas, mostrando a galeria.
 
 ### Fase 1: o visualizador (3 semanas)
 
-**Feita no código em 13/11/2026** (as tarefas F1.1 a F1.8 em `docs/gui-progress.md`); falta medir o G1 com 8 faixas
+**Feita no código em 13/11/2026** (as tarefas F1.1 a F1.8 em `docs/history/gui-progress.md`); falta medir o G1 com 8 faixas
 na vista de verdade, numa tela.
 
 - [x] A janela do layout escolhido: a barra superior, o projeto, as vistas com abas, o inspetor, o painel inferior e a barra de status, com o layout salvo.
@@ -1520,7 +1522,7 @@ na vista de verdade, numa tela.
 
 ### Fase 2: transformações e frequência (4 semanas)
 
-**Em tarefas** (F2.1 a F2.11) em `docs/gui-progress.md`, seção 4c. **Feita no código em 15/11/2026**; a tag v0.9 fica
+**Em tarefas** (F2.1 a F2.11) em `docs/history/gui-progress.md`, seção 4c. **Feita no código em 15/11/2026**; a tag v0.9 fica
 para o dono do projeto.
 
 - [x] A cadeia de transformações: as afins, os filtros, o DC e a correção de sonda; a prévia e a materialização em segundo plano; o cache.
@@ -1535,7 +1537,7 @@ O G1 passa com a cadeia ligada, durante e depois das materializações (`tests/t
 
 ### Fase 3: Aquisição, a conexão (3 semanas)
 
-**Em tarefas** (F3.1 a F3.10) em `docs/gui-progress.md`, seção 4d, com o "pronto quando" da fase.
+**Em tarefas** (F3.1 a F3.10) em `docs/history/gui-progress.md`, seção 4d, com o "pronto quando" da fase.
 
 - [x] O `sh_placa`: a descoberta (USB, mDNS, IP), a conexão asyncssh na thread própria, as chaves, o cofre de senhas e o registro de atividade.
 - [x] O agente: estado, saúde, capturas, relógio e logs.
@@ -1544,11 +1546,11 @@ O G1 passa com a cadeia ligada, durante e depois das materializações (`tests/t
 - [x] O terminal embutido, com gravação e atalhos de comandos.
 - [x] O simulador com os cenários; o job `placa` na CI.
 
-**Pronto quando** (o de `docs/gui-progress.md`, 4d): a jornada da Aquisição roda com o simulador e com a placa de verdade, pelo USB. **Cumprido** por `tests/test_gui_jornada_aquisicao.py` (na janela e pelos gestos: o simulador achado, conectado com um clique, a visão geral, o diagnóstico, o relógio errado acertado, a captura transferida e conferida pelo CRC e aberta na Análise, com o espectro) e, na placa de verdade, pela mesma jornada na janela (sem tela), em casa e na tomada do laboratório (16/11/2026).
+**Pronto quando** (o de `docs/history/gui-progress.md`, 4d): a jornada da Aquisição roda com o simulador e com a placa de verdade, pelo USB. **Cumprido** por `tests/test_gui_jornada_aquisicao.py` (na janela e pelos gestos: o simulador achado, conectado com um clique, a visão geral, o diagnóstico, o relógio errado acertado, a captura transferida e conferida pelo CRC e aberta na Análise, com o espectro) e, na placa de verdade, pela mesma jornada na janela (sem tela), em casa e na tomada do laboratório (16/11/2026).
 
 ### Fase 4: Aquisição, a captura (4 semanas, com bancada)
 
-**Em tarefas** (F4.1 a F4.7) em `docs/gui-progress.md`, seção 4e. **Feita em 18/11/2026.**
+**Em tarefas** (F4.1 a F4.7) em `docs/history/gui-progress.md`, seção 4e. **Feita em 18/11/2026.**
 
 - [x] **No firmware, em commits só dele:** o `ler_adc -o -` (saída contínua, cabeçalho final no fim, código 6), o `--progresso-json` e os testes com a `pru_falsa`. **Validar em bancada** antes de seguir. **Feito** (F4.1, 16/11/2026), validado na placa; o código 6 também vale para a saída que não anda por 10 s (o cabo que sai não fecha o pipe do `ssh` na placa).
 - [x] O formulário de captura com a validação ao vivo e os modelos; "conferir antes". **Feito** (F4.3, 18/11/2026), validado na placa.
@@ -1571,7 +1573,7 @@ O G1 passa com a cadeia ligada, durante e depois das materializações (`tests/t
 
 ### Fase 6: manutenção da placa (3 semanas, com bancada)
 
-**Em tarefas** (F6.1 a F6.9) em `docs/gui-progress.md`, seção 4g, com o "pronto quando" da fase. Ampliada em
+**Em tarefas** (F6.1 a F6.9) em `docs/history/gui-progress.md`, seção 4g, com o "pronto quando" da fase. Ampliada em
 19/11/2026 (o usuário pediu a fase "recheada de ferramentas para a BeagleBone"): além do plano, o monitor ao vivo, os
 serviços da imagem, a rede, o disco e a limpeza. **Feita em 20/11/2026.**
 
@@ -1597,7 +1599,7 @@ captura e a atualização agora esperam por ela.
 
 ### Fase 7: acabamento (3 semanas)
 
-**Em tarefas** (F7.1 a F7.12) em `docs/gui-progress.md`, seção 4h. Ampliada em 20/11/2026 (o usuário: "Doutores e
+**Em tarefas** (F7.1 a F7.12) em `docs/history/gui-progress.md`, seção 4h. Ampliada em 20/11/2026 (o usuário: "Doutores e
 PHDs vão usar esse software, então adicione várias funções de análises úteis"): além dos itens v1.0, a qualidade de
 energia pela IEC 61000-4-30, a análise entre dois canais (a coerência e a função de transferência) e as estatísticas.
 O inglês fica para a decisão em aberto 4; o teste com três pesquisadores, para quando houver os três.

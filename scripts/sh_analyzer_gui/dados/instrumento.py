@@ -1,4 +1,4 @@
-"""O modo Instrumento (F7.9, AN-08 e AN-06; docs/gui-progress.md, 4h): os ciclos de vários traços sobrepostos no
+"""O modo Instrumento (F7.9, AN-08 e AN-06; docs/history/gui-progress.md, 4h): os ciclos de vários traços sobrepostos no
 disparo de um deles, como num osciloscópio, sem Qt.
 
 * **O disparo** (:func:`disparos`): os instantes (com a fração da amostra, pela interpolação linear) em que o traço

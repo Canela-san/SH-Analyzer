@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Constrói o aplicativo empacotado (o PyInstaller, numa pasta) e confere o pacote pronto (F7.12 em
-# docs/gui-progress.md, 4h). O mesmo no computador de quem desenvolve e na CI dos instaladores
+# docs/history/gui-progress.md, 4h). O mesmo no computador de quem desenvolve e na CI dos instaladores
 # (.github/workflows/instaladores.yml), no Linux, no Windows (no Git Bash) e no macOS (onde também sai o
 # PASTA/dist/SH-Analyzer.app, e as conferências rodam o executável de dentro dele).
 #

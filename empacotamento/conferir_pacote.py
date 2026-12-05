@@ -1,4 +1,4 @@
-"""Confere o aplicativo empacotado por dentro (F7.12 em docs/gui-progress.md, 4h): roda **no executável do pacote**,
+"""Confere o aplicativo empacotado por dentro (F7.12 em docs/history/gui-progress.md, 4h): roda **no executável do pacote**,
 fazendo de Python (``sh_placa.como_python``), e não no Python de quem construiu:
 
     SHAN_COMO_PYTHON=1 PASTA/dist/sh-analyzer-gui/sh-analyzer-gui empacotamento/conferir_pacote.py

@@ -1,5 +1,7 @@
 # SH-Analyzer — Propostas de melhoria
 
+> **Histórico (05/12/2026).** Este documento não é mais atualizado: o roteiro é o [`docs/master-plan.md`](master-plan.md), e o que ficou aberto aqui está na seção 9 dele.
+
 Lista **só do que ainda está por fazer**, com o motivo medido, a proposta e como saber que deu certo. O que já foi
 feito sai daqui: a história fica no `git log` e, para o relatório, em [`report-notes.md`](report-notes.md).
 

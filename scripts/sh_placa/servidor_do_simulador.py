@@ -41,7 +41,7 @@ if TYPE_CHECKING:
     from .chaves import ChaveDoAplicativo, HostsConhecidos
 
 VAZAO_DO_USB_BYTES_S = 5_200_000
-"""O SFTP da placa de verdade pelo USB (docs/gui-progress.md, seção 5): as transferências do simulador levam o mesmo
+"""O SFTP da placa de verdade pelo USB (docs/history/gui-progress.md, seção 5): as transferências do simulador levam o mesmo
 tempo."""
 QUEDA_A_CADA_S = 45.0
 FRACAO_DA_QUEDA = 0.4

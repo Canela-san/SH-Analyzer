@@ -1,4 +1,4 @@
-"""Protótipo: navegar uma captura inteira pelo ``TracoLOD`` (F0.5 em docs/gui-progress.md).
+"""Protótipo: navegar uma captura inteira pelo ``TracoLOD`` (F0.5 em docs/history/gui-progress.md).
 
 Abre um ``.bin`` (ou gera um sinal sintético de N minutos), constrói as pirâmides em segundo plano (com o cache em
 disco: a segunda abertura é instantânea) e mostra cada canal numa faixa, com o tempo ligado entre as faixas. Roda do

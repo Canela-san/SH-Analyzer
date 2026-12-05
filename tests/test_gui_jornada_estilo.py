@@ -1,4 +1,4 @@
-"""A jornada do estilo da figura (F5.7: o "pronto quando", docs/gui-progress.md), na janela: cada propriedade (o
+"""A jornada do estilo da figura (F5.7: o "pronto quando", docs/history/gui-progress.md), na janela: cada propriedade (o
 estilo da figura, os eixos e os traços do painel) muda a prévia e entra na exportação, cada uma é um passo de
 desfazer e, desfeitas todas, a página volta a ser a de antes; um modelo de estilo salvo aplica-se a outra figura; a
 visão em cinza e com daltonismo muda só a prévia. Sem tela."""

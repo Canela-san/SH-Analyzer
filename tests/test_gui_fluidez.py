@@ -1,4 +1,4 @@
-"""O que deixa a vista de tempo fluida (docs/gui-progress.md, 14/11): a sincronização incremental das faixas, as
+"""O que deixa a vista de tempo fluida (docs/history/gui-progress.md, 14/11): a sincronização incremental das faixas, as
 marcas rápidas do eixo (iguais às do PyQtGraph), as medidas de texto guardadas, o traço escondido que não consulta e
 o minimapa leve. Sem tela."""
 

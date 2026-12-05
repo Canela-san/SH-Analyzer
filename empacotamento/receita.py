@@ -1,5 +1,5 @@
 """O que a receita do PyInstaller (``sh-analyzer-gui.spec``) junta ao aplicativo, fora do código (F7.12 em
-docs/gui-progress.md, 4h). Separado da receita para os testes conferirem sem o PyInstaller (tests/test_empacotamento.py).
+docs/history/gui-progress.md, 4h). Separado da receita para os testes conferirem sem o PyInstaller (tests/test_empacotamento.py).
 
 - **O firmware** desta versão (``firmware/``, para atualizar a placa sem o repositório, e o agente que vai a cada
   chamada), com a ``VERSAO`` do ``git describe``, os commits com o mesmo firmware (``firmware.commits``: a placa

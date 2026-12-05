@@ -1,4 +1,4 @@
-"""O Python do aplicativo empacotado (o PyInstaller; F7.12 em docs/gui-progress.md, 4h).
+"""O Python do aplicativo empacotado (o PyInstaller; F7.12 em docs/history/gui-progress.md, 4h).
 
 Fora do pacote, a placa simulada e o agente local rodam com o Python deste processo (``sys.executable``): o
 ``python3`` da placa simulada, a primeira linha (``#!``) dos programas dela, o ``ler_adc`` simulado e o agente pelo

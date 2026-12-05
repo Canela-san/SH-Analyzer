@@ -1,4 +1,4 @@
-"""A vista Instrumento (F7.9, AN-08 e AN-06; docs/gui-progress.md, 4h): os traços da vista de tempo como num
+"""A vista Instrumento (F7.9, AN-08 e AN-06; docs/history/gui-progress.md, 4h): os traços da vista de tempo como num
 osciloscópio, sobrepostos no disparo de um deles. As contas são as de ``dados/instrumento.py``.
 
 * **A tela** tem 10 divisões de tempo e 8 de valor; cada traço tem a escala por divisão e o offset dele (a

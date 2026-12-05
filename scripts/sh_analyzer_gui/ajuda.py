@@ -1,4 +1,4 @@
-"""A ajuda contextual (F7.11, GE-08; docs/gui-progress.md, 4h): o guia da interface (``docs/gui-guide.md``) num leitor
+"""A ajuda contextual (F7.11, GE-08; docs/history/gui-progress.md, 4h): o guia da interface (``docs/gui-guide.md``) num leitor
 dentro do aplicativo, e o botão "?" de cada painel e de cada vista, que abre a seção dele.
 
 **O guia** tem uma seção por assunto, cada uma começada por ``## Título {#identificador}``; :func:`ler_guia` o separa

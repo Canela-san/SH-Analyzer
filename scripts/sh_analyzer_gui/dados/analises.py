@@ -1,4 +1,4 @@
-"""As análises da Fase 7 sobre o trecho de um traço (docs/gui-progress.md, 4h), sem Qt: as estatísticas e o
+"""As análises da Fase 7 sobre o trecho de um traço (docs/history/gui-progress.md, 4h), sem Qt: as estatísticas e o
 histograma (F7.4), a potência pela IEEE 1459 e o XY (F7.3). As vistas (``areas/analise/vistas_de_analise.py``) só
 desenham o que sai daqui.
 

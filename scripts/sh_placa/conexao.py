@@ -26,7 +26,7 @@ queda fora de um comando chega pelo ``ao_cair(motivo)``, na thread do laço.
 ``head``), num teste curto ao conectar; os dois vão para o registro, como qualquer comando.
 
 **A cifra:** o ``aes128-ctr`` na frente das outras. Na placa, o limite da vazão é a cifra no único núcleo dela, e essa
-é a mais rápida (5,9 MB/s, contra 5,2 da padrão do OpenSSH; docs/gui-progress.md, seção 6).
+é a mais rápida (5,9 MB/s, contra 5,2 da padrão do OpenSSH; docs/history/gui-progress.md, seção 6).
 """
 
 from __future__ import annotations

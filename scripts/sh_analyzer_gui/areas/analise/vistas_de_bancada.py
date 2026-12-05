@@ -1,4 +1,4 @@
-"""As métricas de bancada e o assistente de aliasing (F7.8; docs/gui-progress.md, 4h). As contas são as de
+"""As métricas de bancada e o assistente de aliasing (F7.8; docs/history/gui-progress.md, 4h). As contas são as de
 ``dados/bancada.py`` (as do ``medir_captura`` e do ``aliasing``).
 
 * **A vista Métricas de bancada** (``VistaDeMetricas``): os cartões (o tom, a amplitude, o THD, o SINAD, o SNR, o

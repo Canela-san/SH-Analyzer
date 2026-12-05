@@ -1,5 +1,7 @@
 # As melhorias da interface: a avaliação da v0.9.1 (28/11/2026)
 
+> **Histórico (05/12/2026).** Este documento não é mais atualizado: o roteiro é o [`docs/master-plan.md`](master-plan.md), e o que ficou aberto aqui está na seção 9 dele.
+
 **Como foi feita:**
 
 - o código de cada área lido de novo;

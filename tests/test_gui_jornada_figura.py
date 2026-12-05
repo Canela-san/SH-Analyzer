@@ -1,4 +1,4 @@
-"""A jornada da figura (F5.3: o "pronto quando" da área Figuras, docs/gui-progress.md), na janela e pelos gestos:
+"""A jornada da figura (F5.3: o "pronto quando" da área Figuras, docs/history/gui-progress.md), na janela e pelos gestos:
 abrir uma captura e plotar a tensão, transformar a vista numa figura IEEE de uma coluna com um clique, pôr um
 segundo painel na grade, ligá-lo à mesma vista e congelá-lo; mudar a vista e ver o painel ligado acompanhar e o
 congelado ficar; desfazer; salvar o projeto, abrir de novo e ver a mesma página. Sem tela."""

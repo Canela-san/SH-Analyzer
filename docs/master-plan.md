@@ -1254,7 +1254,8 @@ quer dizer que há código, mas falta o que o item pedia.
 | S1–S7 — a sonda de corrente, a fase, o perfil absoluto | abertos (bancada) | AQ-10, CIE-03 |
 | P1 — a análise por blocos | aberto (`api._sinal_float`) | DES-02 |
 | P8 — a potência e a impedância por frequência | **em parte:** a potência IEEE 1459 na vista XY | CIE-03 |
-| F4, F6, F7, F8, F9, F13, F17 | abertos (nenhum commit os cita) | AQ-06 |
+| F4 — o bloco vindo do ARM | **feito** em 05/12/2026 (v1.1.5: o `--amostras-por-bloco`, a fila de gravação) | — |
+| F6, F7, F8, F9, F13, F17 | abertos (nenhum commit os cita) | AQ-06 |
 | T2 — os testes de host do C | aberto | AQ-02 |
 | T3 — a cobertura onde está baixa | superado (os três pacotes > 90 %) | QLD-05 |
 | R5 — o diagrama ARM ↔ PRU ↔ ADC | aberto | DOC-04 |
@@ -1307,6 +1308,11 @@ quer dizer que há código, mas falta o que o item pedia.
 | O contraste no alto contraste | aberto | VIS-11 |
 | Os ícones revistos juntos | aberto | VIS-07 |
 | O `test_o_pacote_reproduzivel_pela_janela` instável | aberto | QLD-08 |
+
+### 9.4 De `docs/gui-plano-v1.1.md`
+
+O D.2 (os assistentes de calibração, as rotinas como formulários, a cópia no cartão, o overlay, o Samba e o IP fixo)
+está na 9.2; a P2 e a P3 da G, na 9.3; a sessão num Windows de verdade (o F.2), em "as validações na tela".
 
 ---
 

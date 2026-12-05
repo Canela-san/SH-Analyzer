@@ -1,4 +1,4 @@
-"""Os primeiros passos (F7.11, GE-07; docs/gui-progress.md, 4h): o cartão que leva do nada à primeira medida na
+"""Os primeiros passos (F7.11, GE-07; docs/history/gui-progress.md, 4h): o cartão que leva do nada à primeira medida na
 primeira vez que o aplicativo abre (e quando o usuário o pede, pela paleta ou pelo guia).
 
 Os passos: abrir a captura de exemplo (gerada na hora, na pasta do cache, pela placa simulada: a bancada do projeto

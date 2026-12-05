@@ -1,4 +1,4 @@
-"""A qualidade de energia e os eventos de um traço (F7.5 e F7.6; docs/gui-progress.md, 4h), sem Qt.
+"""A qualidade de energia e os eventos de um traço (F7.5 e F7.6; docs/history/gui-progress.md, 4h), sem Qt.
 
 **Os índices** (:func:`indices`) seguem a IEC 61000-4-30 (classe A, onde dá): a janela de medição é de 10 ciclos numa
 rede de 50 Hz e de 12 numa de 60 Hz (~200 ms), **sincronizada** com a fundamental (os cruzamentos por zero do motor,

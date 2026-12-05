@@ -2,7 +2,7 @@
 
 O teste "com pessoas" do plano (docs/gui-plan.md, seção 14, e o último item da Fase 7): três pesquisadores fazem as
 jornadas da seção 1.2 no aplicativo instalado, sem ajuda, e o que travar vira correção antes da tag v1.0. Este roteiro
-fica pronto na F7.12 (docs/gui-progress.md, 4h); o teste depende das três pessoas.
+fica pronto na F7.12 (docs/history/gui-progress.md, 4h); o teste depende das três pessoas.
 
 ## 1. Quem e o quê
 
@@ -92,5 +92,5 @@ E três perguntas abertas: "O que mais ajudou?", "O que mais atrapalhou?" e "Que
    muito; 4: impede a tarefa) e quantas pessoas o tiveram. Os de gravidade 3 e 4 viram tarefas antes da tag v1.0;
    os outros, a lista de depois da Fase 7 (docs/gui-plan.md).
 3. **A nota SUS** de cada um e a média.
-4. **O registro** na seção 5 de docs/gui-progress.md (os resultados medidos), com a data, a versão testada e o que
+4. **O registro** na seção 5 de docs/history/gui-progress.md (os resultados medidos), com a data, a versão testada e o que
    mudou por causa do teste.

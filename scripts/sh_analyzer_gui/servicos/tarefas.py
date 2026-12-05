@@ -10,7 +10,7 @@ inundar a interface.
 **As pesadas** (``pesada=True``: as contas longas de NumPy com Python no meio, como a materialização de um traço)
 rodam uma de cada vez, numa fila própria, ao lado das outras. Duas ao mesmo tempo disputam o GIL com a interface:
 a cada chamada ao Qt que solta o GIL, um trabalhador o pega, e a thread da interface espera por ele. Medido na F2.11
-(docs/gui-progress.md), o percurso do G1 sobre traços prontos com duas materializações ao fundo dava p95 de 38 a 40
+(docs/history/gui-progress.md), o percurso do G1 sobre traços prontos com duas materializações ao fundo dava p95 de 38 a 40
 ms por quadro; com uma de cada vez, 11 ms, o mesmo que sem nenhuma.
 
 **Uma tarefa que falha** fica ``falhou``, com o motivo em ``erro`` para quem pediu mostrar no lugar certo. O motivo

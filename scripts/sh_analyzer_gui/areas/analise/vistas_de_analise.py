@@ -1,4 +1,4 @@
-"""As vistas de análise da Fase 7 (docs/gui-progress.md, 4h), ligadas à vista de tempo como as das bandas e dos
+"""As vistas de análise da Fase 7 (docs/history/gui-progress.md, 4h), ligadas à vista de tempo como as das bandas e dos
 harmônicos (``VistaLigada``): o traço, o trecho e a conta em segundo plano. As contas são as de ``dados/analises.py``.
 
 * **O XY** (``VistaDeXY``, F7.3): um traço contra outro (o laço V × I, a histerese); a curva, ou a densidade (a

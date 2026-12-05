@@ -1,5 +1,7 @@
 # O plano da v1.1 (02/12/2026)
 
+> **Histórico (05/12/2026).** Este documento não é mais atualizado: o roteiro é o [`docs/master-plan.md`](master-plan.md), e o que ficou aberto aqui está na seção 9 dele.
+
 O plano do pedido de 02/12: o bug visual dos gráficos, a revisão dos cabeçalhos das vistas (o espectro primeiro, com a
 grade), as Figuras mais fluidas, as propostas que faltam e uma lista nova. Cada fase diz o que muda, como e quando está
 pronta.

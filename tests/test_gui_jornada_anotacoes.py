@@ -1,4 +1,4 @@
-"""A jornada dos insets e das anotações (F5.8: o "pronto quando", docs/gui-progress.md), na janela: as quatro
+"""A jornada dos insets e das anotações (F5.8: o "pronto quando", docs/history/gui-progress.md), na janela: as quatro
 anotações postas pelo clique direito na vista de tempo da Análise (o texto, a seta, a região e a cota entre os
 cursores), com desfazer; a figura da vista as leva, a seção Anotações as muda (e a Análise acompanha) e a seção Inset
 amplia um trecho; a figura sai igual na prévia, no PDF e no pacote reproduzível. Sem tela."""

@@ -1,4 +1,4 @@
-"""A expressão de um traço (TR-05; docs/gui-progress.md, F7.2): uma conta amostra a amostra com o traço (``a``) e os
+"""A expressão de um traço (TR-05; docs/history/gui-progress.md, F7.2): uma conta amostra a amostra com o traço (``a``) e os
 canais da captura (``c0`` a ``c15``), lida por um analisador próprio. **Nunca ``eval``:** o texto vira a árvore da
 ``ast`` do Python, e só passa o que está na lista: os números, os nomes ``a``, ``c0``…, ``pi`` e ``e``, as quatro
 operações, a potência (``^`` ou ``**``), o sinal, os parênteses e as funções de :data:`FUNCOES`. Um atributo, um
