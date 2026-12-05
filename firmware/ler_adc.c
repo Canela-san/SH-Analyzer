@@ -361,6 +361,16 @@ static void feito(const char *formato, ...) {
     putchar('\n');
 }
 
+// Uma duração para ler: "250 ms" abaixo de 1 s (com um decimal abaixo de 10 ms), "2.621 s" a partir dele.
+static const char *texto_de_duracao(char *texto, size_t tamanho, double segundos) {
+    if (segundos < 1.0) {
+        snprintf(texto, tamanho, segundos < 0.01 ? "%.1f ms" : "%.0f ms", 1e3 * segundos);
+    } else {
+        snprintf(texto, tamanho, "%.3f s", segundos);
+    }
+    return texto;
+}
+
 static void imprimir_ajuda(const char *argv0) {
     const char *programa = strrchr(argv0, '/') ? strrchr(argv0, '/') + 1 : argv0;
     printf("%sUso:%s sudo ./%s [FREQUENCIA [CANAIS]] [opções]\n"
@@ -1742,10 +1752,12 @@ static void imprimir_configuracao(const struct configuracao *c, const struct sis
         campo(rotulo, "%s, ±%.2f V%s%s", nome_da_grandeza(c->grandezas[k]), FAIXA_ADC_ESPAN_V[c->faixas[k]] / 2.0, sonda,
               ganho);
     }
-    campo("Bloco", "%u amostras = %.3f s%s", c->amostras_por_bloco, segundos_por_bloco,
+    char duracao_do_bloco[24];
+    texto_de_duracao(duracao_do_bloco, sizeof(duracao_do_bloco), segundos_por_bloco);
+    campo("Bloco", "%u amostras = %s%s", c->amostras_por_bloco, duracao_do_bloco,
           c->bloco_automatico ? " (automático)" : c->amostras_por_bloco == SAMPLES_PER_BUFFER ? " (o máximo)" : "");
     if (c->blocos == 0) {
-        campo("Duração", "até Ctrl+C (blocos de %.3f s)", segundos_por_bloco);
+        campo("Duração", "até Ctrl+C (blocos de %s)", duracao_do_bloco);
     } else if (c->duracao_pedida > 0.0) {
         campo("Duração", "%llu %s = %.2f s (pedida: %g s)", c->blocos, plural(c->blocos, "bloco", "blocos"),
               (double)c->blocos * segundos_por_bloco, c->duracao_pedida);
@@ -1759,8 +1771,8 @@ static void imprimir_configuracao(const struct configuracao *c, const struct sis
               c->atrasos_cs[2], 10 * c->atrasos_cs[0], 10 * c->atrasos_cs[1], 10 * c->atrasos_cs[2],
               ATRASO_CS_SETUP_PADRAO, ATRASO_CS_HOLD_PADRAO, ATRASO_CS_ALTO_PADRAO);
     }
-    detalhe("período de %u ticks de 5 ns; blocos de %u amostras brutas (%.3f s) em %u buffers ping-pong na DDR",
-            c->ticks, c->amostras_por_bloco, segundos_por_bloco, BUFFERS_PING_PONG);
+    detalhe("período de %u ticks de 5 ns; blocos de %u amostras brutas (%s) em %u buffers ping-pong na DDR",
+            c->ticks, c->amostras_por_bloco, duracao_do_bloco, BUFFERS_PING_PONG);
     if (c->num_canais > 1) {
         detalhe("amostras intercaladas na ordem dos canais acima: a amostra i é do canal da posição i %% %d",
                 c->num_canais);
@@ -1844,6 +1856,8 @@ struct resultado {
     unsigned long long amostras;
     double taxa_medida;                     // 0 = não medida (menos de 2 blocos)
     double pior_gravacao_s;
+    double soma_gravacao_s;                 // para a média por bloco
+    unsigned fila_maior, fila_capacidade;   // a fila de gravação: quantos blocos esperaram juntos, de quantos
     int erro_escrita;
     int saida_fechada;                      // -o -: quem recebia parou (EPIPE)
     int adc_mudo;
@@ -1942,13 +1956,23 @@ static void imprimir_resultado(const struct configuracao *c, volatile struct sha
     }
     double segundos_por_bloco = (double)c->amostras_por_bloco * (double)c->ticks / (double)PRU_CLOCK_HZ;
     if (r->blocos > 0) {
-        double margem = segundos_por_bloco / (r->pior_gravacao_s + 0.002);   // + a espera do laço (2 ms)
+        // Com a fila, um bloco lento não perde amostras: o que importa é a média ficar abaixo do tempo de encher um
+        // bloco e a fila não chegar perto do fim.
+        double media = r->soma_gravacao_s / (double)r->blocos;
+        double folga = (double)(r->fila_capacidade - r->fila_maior) * segundos_por_bloco;
+        char texto_media[24], texto_pior[24], texto_bloco[24];
+        texto_de_duracao(texto_media, sizeof(texto_media), media);
+        texto_de_duracao(texto_pior, sizeof(texto_pior), r->pior_gravacao_s);
+        texto_de_duracao(texto_bloco, sizeof(texto_bloco), segundos_por_bloco);
         detalhe("rebase do contador: %u ciclos entre as leituras", ctrl->ciclos_rebase);
-        detalhe("gravação no ARM (a thread da fila): o pior bloco levou %.0f ms; cada bloco enche em %.0f ms (margem de %.0fx)",
-                1e3 * r->pior_gravacao_s, 1e3 * segundos_por_bloco, margem);
-        if (margem < 3.0) {
-            aviso("o ARM levou %.0f ms para gravar um bloco que enche em %.0f ms: pouca margem antes de perder "
-                  "amostras (disco lento ou sistema ocupado?).", 1e3 * r->pior_gravacao_s, 1e3 * segundos_por_bloco);
+        detalhe("gravação no ARM (a thread da fila): %s por bloco em média, o pior %s; cada bloco enche em %s",
+                texto_media, texto_pior, texto_bloco);
+        detalhe("a fila de gravação chegou a %u de %u blocos (folga de %.1f s)", r->fila_maior, r->fila_capacidade,
+                folga);
+        if (media * 1.5 > segundos_por_bloco || 2u * r->fila_maior > r->fila_capacidade) {
+            aviso("o ARM gravou cada bloco em %s em média, e um bloco enche em %s; a fila chegou a %u de %u blocos: "
+                  "pouca margem antes de perder amostras (disco lento ou sistema ocupado?).", texto_media, texto_bloco,
+                  r->fila_maior, r->fila_capacidade);
         }
     }
 }
@@ -3196,6 +3220,7 @@ static void *gravar_os_blocos(void *argumento) {
         int erro_da_gravacao = errno;
         double gasto = segundos_monotonicos() - comeco;
         r->pior_gravacao_s = gasto > r->pior_gravacao_s ? gasto : r->pior_gravacao_s;
+        r->soma_gravacao_s += gasto;
         if (falhou && config->continua && saida_se_foi(erro_da_gravacao)) {
             if (erro_da_gravacao == EPIPE) {
                 erro("a saída fechou no bloco %llu: quem recebia a captura parou (a conexão caiu?). A captura "
@@ -3534,7 +3559,8 @@ int main(int argc, char *argv[]) {
     struct timespec fim_captura = gravacao.fim_captura;
     double instante_primeiro = gravacao.instante_primeiro, instante_ultimo = gravacao.instante_ultimo;
     uint16_t valor_mudo = gravacao.valor_mudo;
-    detalhe("a fila de gravação chegou a %u de %u blocos", fila.maior_ocupacao, fila.capacidade);
+    resultado.fila_maior = fila.maior_ocupacao;
+    resultado.fila_capacidade = fila.capacidade;
     fechar_fila(&fila);
     if (progresso_ativo) {
         putchar('\n');

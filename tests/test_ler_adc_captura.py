@@ -595,12 +595,15 @@ def test_o_bloco_pedido_vai_para_a_pru_para_o_arquivo_e_para_o_cabecalho(ler_adc
     (1000, "1", "0.5s", 1024, 1),              # o mínimo
 ])
 def test_com_duracao_o_bloco_e_automatico_e_soma_a_duracao(ler_adc, placa, taxa, canais, duracao, amostras, blocos):
-    r, pru, saida = capturar(ler_adc, placa, taxa, canais, "--duracao", duracao, "--forcar-taxa")
+    r, pru, saida = capturar(ler_adc, placa, taxa, canais, "--duracao", duracao, "--forcar-taxa", "-v")
     assert r.returncode == 0, r.stdout + r.stderr
     assert pru.configuracao["amostras_por_buffer"] == amostras
     h = cab.ler_cabecalho(saida)
     assert (h.samples_per_buffer, h.blocos_gravados) == (amostras, blocos)
-    assert "(automático)" in r.stdout
+    segundos = amostras / taxa                  # abaixo de 1 s, o bloco aparece em ms
+    texto = f"{1e3 * segundos:.0f} ms" if segundos < 1 else f"{segundos:.3f} s"
+    assert f"{amostras} amostras = {texto} (automático)" in r.stdout
+    assert "a fila de gravação chegou a" in r.stdout and "folga de" in r.stdout
 
 
 def test_sem_a_opcao_e_sem_duracao_o_bloco_e_o_de_antes(ler_adc, placa):
