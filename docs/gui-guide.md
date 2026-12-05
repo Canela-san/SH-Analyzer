@@ -516,6 +516,14 @@ sinal ao vivo), as **Rotinas**, os **Arquivos** (as capturas da placa, trazidas 
 **Diagnóstico** e a **Manutenção** (o firmware, o sistema, o resgate). A placa simulada permite experimentar tudo sem
 a placa de verdade.
 
+**O bloco.** A captura chega bloco a bloco: o bloco é o buffer da PRU, e nada aparece (nem o ao vivo, nem o arquivo)
+antes do primeiro. No **Automático**, o padrão, cada bloco leva ~0,25 s em qualquer taxa (5 000 amostras a 20 kS/s,
+100 000 a 400 kS/s) e, com uma duração, os blocos somam exatamente a duração. O **Personalizado** pede as amostras de
+cada bloco (de 1 024 a 1 048 576, as de todos os canais juntos) e começa do tamanho que o automático daria; um bloco
+maior só atrasa o primeiro, e o que leva mais de 5 s para encher ganha um aviso. O texto embaixo diz o tamanho e o
+tempo de cada bloco. O **Conferir antes** mede 1 s, em qualquer taxa. Uma placa com o firmware de antes da v1.1.5
+pede a atualização (na Manutenção).
+
 Na placa, `./ler_adc resumo ARQUIVO.bin` mostra o sinal de cada canal de uma captura (o mínimo, o máximo, a média, o
 RMS, o pico a pico, as saturadas e a frequência) sem a PRU e sem o `sudo`; o `coletar.sh` o usa para conferir cada
 captura.

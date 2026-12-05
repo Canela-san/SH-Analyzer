@@ -35,6 +35,11 @@ Revisado em 22/10/2026. Saíram daqui, nesta ordem:
   ciclos a 312,5 kS/s com qualquer sinal; o simulador acertou o quadro comum ao ciclo), a troca espalhada e o SPI
   rápido (~15,4 MHz, 0 divergências de leitura em ~140 milhões de quadros, o mesmo ruído, período constante até
   419,3 kS/s). **400 kS/s com o SPI rápido é o padrão do `ler_adc` desde então** (`--spi lenta` volta ao de antes).
+* o F4 (05/12/2026, v1.1.5): o tamanho do bloco vem do ARM (o `amostras_por_buffer` da memória compartilhada,
+  protocolo 6; o `LDI` do `.asm` só resta como o padrão para um ARM que não o escreva) e é escolhido a cada captura
+  pelo `--amostras-por-bloco N|auto` (o automático: ~0,25 s à taxa pedida). Veio com uma fila de blocos na RAM e uma
+  thread de gravação, para o bloco curto aguentar uma trava do cartão ou do cabo. Validado na placa a 20 e 400 kS/s,
+  de 1024 a 1 048 576 amostras ([roteiro](lab-procedure.md#o-bloco-configurável-v115-validado-na-placa-em-05122026)).
 
 ---
 
@@ -163,7 +168,6 @@ o uso: decisão do usuário). Em captura multicanal, os canais são amostrados 1
 | **F6** | Gravar o bloco parcial no fim de uma captura indefinida | Baixo–Médio | Baixo | sim (publicar a posição) | F10 |
 | **F13** | Estabilidade em 1 h no padrão (grade, folga, frequência, amplitude) | Médio: o número do relatório | Baixo (bancada) | não | F10, P1 |
 | **F9** | Descartar o transitório de troca de faixa já na PRU (a análise já descarta) | Baixo: dado certo desde a 1ª amostra | Baixo | sim | — |
-| **F4** | `SAMPLES_PER_BUFFER` vindo do ARM, não duplicado no `.asm` | Médio: fim de uma sincronia manual | Baixo | sim | — |
 | **F7** | Conferência rápida do `coletar.sh sonda` mais leve na BeagleBone | Médio | Baixo | não | medir na BBB |
 | **F17** | Apagar da placa os fontes do firmware depois de compilar | Baixo: a pasta só com o que roda; nada compilado lá com a versão de outro código | Baixo | não | — |
 | **S2–S7** | Fase, subamostragem, perfil absoluto, teto de ganho, repetições | Alto para V×I | Médio–Alto | não | S1 |
@@ -229,14 +233,6 @@ que sobreviveu à queda do ssh. Num `for`, os `ler_adc` já rodam um depois do o
   * com a PRU falsa parada no meio da captura, o `ler_adc` sai dentro do tempo-limite.
 * Na bancada: o passo 6 da validação de novo, agora começando o passo 7 durante o aliasing. O passo 7 tem de avisar
   e esperar.
-
-### F4 — `SAMPLES_PER_BUFFER` vindo do ARM
-
-**Por quê.** O tamanho do bloco (1.048.576) está em `memoria_pru.h` e, de novo, num `LDI r21` do `.asm`: mudar um
-lado sem o outro desalinha a troca de buffer sem nenhum erro.
-
-**Proposta.** Um campo `amostras_por_buffer` em `shared_control`, escrito pelo `ler_adc` e lido pela PRU uma vez
-(como os atrasos de CS). Remove a duplicação — melhor do que gerar o `.asm` no build.
 
 ### F6 — O bloco parcial no fim de uma captura indefinida
 
@@ -558,6 +554,10 @@ Dois buffers de 1.048.576 amostras (2 MB cada), nos 16 MB reservados. A 400 kS/s
 * **Mais buffers** (4 de 2 MB, por exemplo) só aumentariam a tolerância a uma parada longa do ARM (de 2,6 para
   7,9 s): mexe na PRU e no `ler_adc`, e só vale se a margem medida for pequena ou se aparecer um sobrescrito.
   **Buffers maiores** pioram as capturas curtas (1 bloco = o mínimo: a calibração de sonda dura um bloco por ponto).
+* **Desde 05/12/2026 (F4, v1.1.5)** o bloco é escolhido a cada captura: o automático é de ~0,25 s, e as duas
+  regiões de 2 MiB ficam como o teto. Com o bloco curto, a tolerância dos 2 buffers a uma parada do ARM cai para
+  ~0,25 s; quem a devolve é a fila de 32 MiB na RAM (41,8 s a 400 kS/s), que a cópia enche e uma thread esvazia: um
+  `fwrite` de 407 ms no cartão, com blocos de 250 ms, passou sem perda.
 * **O limite real das capturas longas é o disco da placa:** ~1,4 GB livres, 0,8 MB/s a 400 kS/s, ~30 min. 1 h
   (F13) pede outro destino (um pendrive, ou a gravação pela rede).
 

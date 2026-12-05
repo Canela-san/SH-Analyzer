@@ -46,6 +46,26 @@ Os números de cada teste executado, com a data, o firmware e a pasta dos dados,
 | [T10](#t10-perfil-da-sonda-de-corrente) | ⏳ | — | Tudo: é o objetivo central ([próxima ida](#passo-a-passo-da-próxima-ida-a-sonda-de-corrente-e-a-faixa-de-produção-sem-osciloscópio-2-h-30)) |
 | [T11](#t11-ponta-a-ponta) | ⏳ | — | Depois do T10 |
 
+### O bloco configurável (v1.1.5): validado na placa em 05/12/2026
+
+O bloco (o buffer da PRU) deixou de ser fixo em 1 048 576 amostras: o `ler_adc` o escreve na memória compartilhada
+(o `amostras_por_buffer`, protocolo 6), e o `--amostras-por-bloco N|auto` o escolhe a cada captura. A 20 kS/s, um
+bloco inteiro levava 52 s para encher, e nada aparecia antes. Conferido na placa pelo USB, com o firmware
+`v1.1.4-3-g9aa1bdd`, no canal 1 sem sinal:
+
+| Captura | Bloco | Resultado |
+|---|---|---|
+| `20000 1 --duracao 10s` | 5000 (0,25 s, automático) | O 1º bloco em 0,253 s; 40 blocos = 10,00 s; código 0, integridade limpa, taxa +0,00 % |
+| `400000 0,1 --duracao 60s` no cartão | 100 000 (automático) | 240 blocos; fila de 167 blocos (31,9 MiB, 41,8 s), que chegou a 2; o pior `fwrite` no cartão levou 407 ms contra 250 ms de um bloco, sem perda (a fila absorveu); grade exata, folga de 18 ciclos |
+| `400000 1 --duracao 20s --amostras-por-bloco 1024` | 1024 (2,56 ms) | 7813 blocos; fila de 4096, que chegou a 4; integridade limpa, taxa +0,01 % |
+| `400000 0,1 --duracao 60s -o -` pelo SSH até o computador | 100 000 | 240 blocos, o pior envio em 27 ms; fechada no computador (`saida_continua.fechar`) com o CRC conferido e 0 bytes descartados |
+| `400000 0 --blocos 1` (o de antes) | 1 048 576 (o máximo) | O mesmo arquivo de antes (2 101 248 bytes) |
+| `20000 1 --blocos 1 --amostras-por-bloco auto` | 5000 | A captura inteira em 0,65 s, com a partida da PRU |
+
+Para repetir: `sudo ./ler_adc 20000 1 --duracao 10s -v -o B20k.bin` (a linha `Bloco  5000 amostras = 250 ms
+(automático)` e o 1º bloco em ~0,25 s) e `sudo ./ler_adc 400000 0,1 --duracao 60s -v -o B400k.bin` (a linha `a fila
+de gravação chegou a ... de 167 blocos`, sem o aviso de pouca margem). Apague os dois depois de conferir.
+
 ### Validação da revisão de 11/11/2026 do firmware (~40 min, ANTES do resto da próxima ida)
 
 A revisão de 11/11/2026 só foi conferida no computador (o simulador da PRU, o `ler_adc` contra uma placa falsa e os
@@ -68,8 +88,8 @@ falhar, volte ao firmware anterior (no computador, `git checkout 018c500`, o `ma
 | 6 | `./coletar.sh aliasing --segundos 30` (3 capturas, ~2 min) e, durante a 1ª, **feche a janela do ssh**. Reconecte depois de 2 min e veja `cat ALS_*/resumo.csv` e `ls -l ALS_*/` | As 3 linhas com `codigo_saida` 0 e os arquivos inteiros: 25 169 920 bytes a 400 e a 390,625 kS/s (12 blocos) e 20 975 616 a 320 kS/s (10 blocos). A queda da conexão não cortou a captura em curso | Uma linha com o código 5 ou um arquivo menor: a captura foi cortada; anote qual e rode `./coletar.sh aliasing --continuar` (ele a refaz). Diga também como a conexão caiu (USB, Wi-Fi) |
 | 7 | Onda quadrada de 256 Hz, 20 Vpp, High-Z, no canal 1: `./coletar.sh calibrar --quadradas 256,25344 --taxas 400000 --faixa 5.12 --segundos 10` (ele pede cada quadrada) | perto de `· 1.033 Vpp, 256.0 Hz` e, na de 25344 Hz, de `· 0.633 Vpp, 25344.0 Hz` (o filtro do ADC deixa 61 % do pico a pico dela), sem pergunta sobre o sinal | Pergunta com o gerador certo: anote o medido, responda `s`. Se for só a de 25344 Hz, é o modelo do filtro (`queda_da_quadrada`); se forem as duas, o divisor ou o High-Z do gerador |
 | 8 | A mesma quadrada de 256 Hz com o gerador em **0,5 Vpp**: `./coletar.sh calibrar --quadradas 256 --taxas 400000 --faixa 5.12 --segundos 10` | O script para: `O sinal não é o esperado: o nível no canal 1: esperado ~1.033 Vpp no pino, medido 0.026 (-97 %)`. Ponha o gerador em 20 Vpp e dê Enter: a captura é repetida e passa | Não parou: a conferência não rodou (o `resumo.csv` tem a coluna `sinal`?). Anote a linha da captura |
-| 9 | Opcional, se houver 2,3 GB livres e 46 min (no almoço): `sudo ./ler_adc 400000 1 --duracao 46m -o GRANDE.bin -t "mais de 2 GiB"; echo "codigo $?"` | `✓ Captura concluída`, 1053 blocos, `codigo 0`, e `ls -l GRANDE.bin` com 2 208 305 152 bytes | `a gravação do bloco 1024 parou ... (File too large)`: o `off_t` continua de 32 bits nesta placa; anote `gcc --version` e `getconf LONG_BIT`. Apague o arquivo depois de conferir |
-| 10 | Com o tom do passo 3: `sudo ./ler_adc 400000 1 --faixa-adc 1:5.12 --ganho 1:19.357 --blocos 12 -v -o V9.bin`; depois, no computador (`lab trazer V9.bin`), `uv run scripts/adc_tool.py info $DIA/V9.bin` | Na placa: a linha `Canal 1  de ... a ... V no pino (~0.867 Vpp = ~16.8 V pico a pico), média ..., ~306 mV rms sem o DC`, sem aviso de saturação, e, com `-v`, `cópia, CRC e gravação no ARM: o pior bloco levou ~170 a 250 ms ... (margem de 10x ou mais)`. No computador: `CRC-32 das amostras: confere`, a linha `Captura <id> em '<nome da placa>': ler_adc 400000 1 ...` e o sinal do canal | Margem abaixo de 5x: o caminho novo de cada bloco (cópia da DDR, CRC, gravação) ficou lento nesta placa; anote os ms e avise antes de capturas longas. CRC que não confere: copie de novo; se persistir, compare `md5sum` na placa e no computador e anote. Aviso de saturação com o tom de 20 Vpp em ±2,56 V: confira a faixa |
+| 9 | Opcional, se houver 2,3 GB livres e 46 min (no almoço): `sudo ./ler_adc 400000 1 --duracao 46m -o GRANDE.bin -t "mais de 2 GiB"; echo "codigo $?"` | `✓ Captura concluída`, 11040 blocos (os automáticos, de 0,25 s; eram 1053 até a v1.1.4), `codigo 0`, e `ls -l GRANDE.bin` com 2 208 004 096 bytes | `a gravação do bloco 10738 parou ... (File too large)`: o `off_t` continua de 32 bits nesta placa; anote `gcc --version` e `getconf LONG_BIT`. Apague o arquivo depois de conferir |
+| 10 | Com o tom do passo 3: `sudo ./ler_adc 400000 1 --faixa-adc 1:5.12 --ganho 1:19.357 --blocos 12 -v -o V9.bin`; depois, no computador (`lab trazer V9.bin`), `uv run scripts/adc_tool.py info $DIA/V9.bin` | Na placa: a linha `Canal 1  de ... a ... V no pino (~0.867 Vpp = ~16.8 V pico a pico), média ..., ~306 mV rms sem o DC`, sem aviso de saturação, e, com `-v`, `gravação no ARM (a thread da fila): ... por bloco em média, o pior ...` (o pior abaixo de ~400 ms, contra os 2,6 s de um bloco) e `a fila de gravação chegou a 1 ou 2 de ... blocos`. No computador: `CRC-32 das amostras: confere`, a linha `Captura <id> em '<nome da placa>': ler_adc 400000 1 ...` e o sinal do canal | A fila passando de alguns blocos, ou o aviso de pouca margem: a gravação ficou lenta nesta placa; anote os ms e avise antes de capturas longas. CRC que não confere: copie de novo; se persistir, compare `md5sum` na placa e no computador e anote. Aviso de saturação com o tom de 20 Vpp em ±2,56 V: confira a faixa |
 | 11 | O T10-0 do passo a passo abaixo, já com `--esperado-vpp` e `--ganho 19.65` | O K de baixa frequência perto de 1: a sensibilidade de 50,9 mV/A confirmada, com a data e a pasta para o `bench-results.md` | K longe de 1: a sensibilidade é K × 50,9 mV/A; corrija o `$GI` (1 ÷ a sensibilidade), o `SENSIBILIDADE_CORRENTE` do `coleta/comum.sh` e o fato 5 |
 
 Anote também quanto tempo cada captura das coletas passou a levar a mais (a conferência do sinal lê 131 072 amostras

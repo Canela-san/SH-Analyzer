@@ -528,6 +528,14 @@ ranges, the rate and the duration; the progress and the live signal), the **Rout
 captures, brought to the computer), the **Terminal**, **Diagnostics** and **Maintenance** (the firmware, the system,
 the rescue). The simulated board lets you try everything without the real board.
 
+**The block.** The capture arrives block by block: the block is the PRU buffer, and nothing shows up (neither the live
+view nor the file) before the first one. With **Automatic**, the default, each block takes ~0.25 s at any rate (5,000
+samples at 20 kS/s, 100,000 at 400 kS/s) and, with a duration, the blocks add up to exactly the duration. **Custom**
+asks for the samples in each block (from 1,024 to 1,048,576, all channels together) and starts from the size Automatic
+would give; a larger block only delays the first one, and one that takes more than 5 s to fill gets a warning. The text
+below gives the size and the time of each block. **Check first** measures 1 s, at any rate. A board with firmware
+older than v1.1.5 asks for the update (in Maintenance).
+
 On the board, `./ler_adc resumo ARQUIVO.bin` shows the signal of each channel of a capture (the minimum, the maximum,
 the mean, the RMS, the peak to peak, the saturated samples and the frequency) without the PRU and without `sudo`;
 `coletar.sh` uses it to check each capture.
