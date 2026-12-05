@@ -503,7 +503,6 @@
  "Bloco {} em {} (gravado em {} ms)": "Block {} at {} (written in {} ms)",
  "Blocos": "Blocks",
  "Blocos da confirmação": "Confirmation blocks",
- "Blocos de 1 048 576 amostras (2,6 s a 400 kS/s).": "Blocks of 1,048,576 samples (2.6 s at 400 kS/s).",
  "Blocos por captura": "Blocks per capture",
  "Bloqueada": "Blocked",
  "Bolinha": "Dot",
@@ -2890,5 +2889,12 @@
  "O log": "The log",
  "O cache": "The cache",
  "As pastas temporárias": "The temporary folders",
- "Setas: 5 % da faixa (Ctrl: 10 %; Shift: 50 %)": "Arrows: 5 % of the range (Ctrl: 10 %; Shift: 50 %)"
+ "Setas: 5 % da faixa (Ctrl: 10 %; Shift: 50 %)": "Arrows: 5 % of the range (Ctrl: 10 %; Shift: 50 %)",
+ "Automático": "Automatic",
+ "Personalizado": "Custom",
+ "Bloco": "Block",
+ "O bloco é o buffer da PRU: a captura chega ao computador (ou ao cartão) bloco a bloco, e nada aparece antes do primeiro. O automático faz blocos de ~0,25 s em qualquer taxa; um bloco maior só atrasa o primeiro.": "The block is the PRU buffer: the capture reaches the computer (or the card) block by block, and nothing shows up before the first one. Automatic makes ~0.25 s blocks at any rate; a larger block only delays the first one.",
+ "As amostras de cada bloco, as de todos os canais juntos: de {} a {}.": "The samples in each block, all channels together: from {} to {}.",
+ "{} amostras · {} por bloco": "{} samples · {} per block",
+ "Blocos de {} amostras ({} cada).": "Blocks of {} samples ({} each)."
 }

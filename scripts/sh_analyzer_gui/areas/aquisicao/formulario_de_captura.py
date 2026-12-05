@@ -60,9 +60,10 @@ MODOS_DO_SPI = (("rapido", "rápido, fase B (o padrão)"), ("rapido:a", "rápido
                 ("rapido:c", "rápido, fase C"), ("lenta", "lento (o de antes de 22/10/2026)"))
 UNIDADES_DA_DURACAO = (("s", 1.0), ("min", 60.0), ("h", 3600.0))
 MODOS_DA_DURACAO = ("Tempo", "Blocos", "Até parar")
+MODOS_DO_BLOCO = ("Automático", "Personalizado")
 DESTINOS = ("computador", "cartao")
 CAMPOS_DAS_SECOES = {"cabecalho": ("titulo", "descricao"), "canais": ("canais", "grandeza", "sonda", "faixa", "ganho"),
-                     "taxa": ("taxa", "duracao"), "destino": ("destino", "arquivo"), "avancado": ("spi", "atrasos")}
+                     "taxa": ("taxa", "duracao", "bloco"), "destino": ("destino", "arquivo"), "avancado": ("spi", "atrasos")}
 LARGURA = 400
 
 
@@ -96,6 +97,11 @@ def texto_do_numero(valor: float) -> str:
     texto = repr(float(valor))
     texto = texto[:-2] if texto.endswith(".0") else texto
     return texto.replace(".", separador_decimal())
+
+
+def agrupado(n: int) -> str:
+    """Um inteiro com os milhares separados (1 048 576), como na ajuda do ``ler_adc``."""
+    return f"{n:,}".replace(",", "\u00a0")
 
 
 def _inteiro(texto: str) -> int:
@@ -525,7 +531,6 @@ class FormularioDeCaptura(QWidget):
         self.unidade_da_duracao.setCurrentIndex(1)
         self.blocos = QLineEdit("1")
         self.blocos.setObjectName("blocos")
-        self.blocos.setToolTip(traduzir("Blocos de 1 048 576 amostras (2,6 s a 400 kS/s)."))
         campo = QHBoxLayout()
         campo.setSpacing(6)
         campo.addWidget(self.duracao, 1)
@@ -536,6 +541,29 @@ class FormularioDeCaptura(QWidget):
         grade.addWidget(self.modo_da_duracao, 2, 1)
         grade.addLayout(campo, 3, 1)
         grade.addWidget(self.texto_da_duracao, 4, 1)
+
+        self.modo_do_bloco = Segmentado([traduzir(m) for m in MODOS_DO_BLOCO])
+        self.modo_do_bloco.setObjectName("modo_do_bloco")
+        self.modo_do_bloco.setToolTip(traduzir(
+            "O bloco é o buffer da PRU: a captura chega ao computador (ou ao cartão) bloco a bloco, e nada aparece "
+            "antes do primeiro. O automático faz blocos de ~0,25 s em qualquer taxa; um bloco maior só atrasa o "
+            "primeiro."))
+        self.amostras_por_bloco = QLineEdit(str(pd.AMOSTRAS_POR_BLOCO_MAXIMO))
+        self.amostras_por_bloco.setObjectName("amostras_por_bloco")
+        dica = traduzir("As amostras de cada bloco, as de todos os canais juntos: de {} a {}.")
+        self.amostras_por_bloco.setToolTip(dica.format(agrupado(pd.AMOSTRAS_POR_BLOCO_MINIMO),
+                                                       agrupado(pd.AMOSTRAS_POR_BLOCO_MAXIMO)))
+        self.unidade_do_bloco = self._rotulo(traduzir("amostras"))
+        campo = QHBoxLayout()
+        campo.setSpacing(6)
+        campo.addWidget(self.amostras_por_bloco, 1)
+        campo.addWidget(self.unidade_do_bloco)
+        self.texto_do_bloco = self._derivado()
+        self.texto_do_bloco.setObjectName("texto_do_bloco")
+        grade.addWidget(self._rotulo(traduzir("Bloco")), 5, 0)
+        grade.addWidget(self.modo_do_bloco, 5, 1)
+        grade.addLayout(campo, 6, 1)
+        grade.addWidget(self.texto_do_bloco, 7, 1)
         grade.setColumnStretch(1, 1)
         secao.corpo.addLayout(grade)
         self.teto = self._derivado()
@@ -545,7 +573,15 @@ class FormularioDeCaptura(QWidget):
         self.duracao.textEdited.connect(lambda _: self._mudou())
         self.unidade_da_duracao.currentIndexChanged.connect(lambda _: self._mudou())
         self.blocos.textEdited.connect(lambda _: self._mudou())
+        self.modo_do_bloco.escolhaMudou.connect(self._modo_do_bloco_mudou)
+        self.amostras_por_bloco.textEdited.connect(lambda _: self._mudou())
         return secao
+
+    def _modo_do_bloco_mudou(self, modo: int) -> None:
+        """O Personalizado começa do bloco que o automático daria (o usuário parte de um tamanho que funciona)."""
+        if modo == 1 and not self._carregando:
+            self.amostras_por_bloco.setText(str(self._pedido.amostras_do_bloco))
+        self._mudou()
 
     def _criar_destino(self) -> _Secao:
         secao = _Secao(traduzir("Destino"))
@@ -645,7 +681,8 @@ class FormularioDeCaptura(QWidget):
             canais=canais, taxa_hz=int(round(self.taxa.valor)), duracao_s=duracao, blocos=blocos,
             titulo=self.titulo.text(), descricao=self.descricao.toPlainText(), destino=destino,
             arquivo_no_cartao=self.arquivo_no_cartao.text().strip(), spi=self.spi.currentData(),
-            atrasos_cs=tuple(_inteiro(a.text()) for a in self.atrasos), forcar_taxa=self.forcar_taxa.isChecked())
+            atrasos_cs=tuple(_inteiro(a.text()) for a in self.atrasos), forcar_taxa=self.forcar_taxa.isChecked(),
+            amostras_por_bloco=None if self.modo_do_bloco.escolhida == 0 else _inteiro(self.amostras_por_bloco.text()))
 
     def definir_pedido(self, pedido: PedidoDeCaptura) -> None:
         """Põe ``pedido`` nos campos (um modelo, o da última vez) e avisa (``pedidoMudou``)."""
@@ -667,6 +704,11 @@ class FormularioDeCaptura(QWidget):
             else:
                 self.modo_da_duracao.escolher(1)
                 self.blocos.setText(str(pedido.blocos))
+            if pedido.amostras_por_bloco is None:
+                self.modo_do_bloco.escolher(0)
+            else:
+                self.modo_do_bloco.escolher(1)
+                self.amostras_por_bloco.setText(str(pedido.amostras_por_bloco))
             self.destino.escolher(DESTINOS.index(pedido.destino) if pedido.destino in DESTINOS else 0)
             self.arquivo_no_cartao.setText(pedido.arquivo_no_cartao)
             i = self.spi.findData(pedido.spi)
@@ -728,7 +770,8 @@ class FormularioDeCaptura(QWidget):
         for linha in self.linhas:
             linha.marcar({p.campo for p in problemas if p.impede and p.canal == linha.numero})
         for campo, widget in (("titulo", self.titulo), ("descricao", self.descricao), ("taxa", self.taxa),
-                              ("arquivo", self.arquivo_no_cartao), ("spi", self.spi)):
+                              ("arquivo", self.arquivo_no_cartao), ("spi", self.spi),
+                              ("bloco", self.amostras_por_bloco)):
             if bool(widget.property("invalido")) != (campo in erros):
                 widget.setProperty("invalido", campo in erros)
                 repolir(widget)
@@ -781,6 +824,21 @@ class FormularioDeCaptura(QWidget):
             self.texto_da_duracao.setText(texto)
         else:
             self.texto_da_duracao.setText("")
+        personalizado = self.modo_do_bloco.escolhida == 1
+        self.amostras_por_bloco.setVisible(personalizado)
+        self.unidade_do_bloco.setVisible(personalizado)
+        bloco_ok = p.bloco_automatico or (isinstance(p.amostras_por_bloco, int) and
+                                          pd.AMOSTRAS_POR_BLOCO_MINIMO <= p.amostras_por_bloco
+                                          <= pd.AMOSTRAS_POR_BLOCO_MAXIMO)
+        if taxa_ok and p.canais and bloco_ok:
+            tempo = formatar_duracao(p.segundos_por_bloco)
+            self.texto_do_bloco.setText(traduzir("{} amostras · {} por bloco").format(agrupado(p.amostras_do_bloco),
+                                                                                    tempo))
+            self.blocos.setToolTip(traduzir("Blocos de {} amostras ({} cada).").format(agrupado(p.amostras_do_bloco),
+                                                                                   tempo))
+        else:
+            self.texto_do_bloco.setText("")
+            self.blocos.setToolTip("")
         avancado_ok = p.spi in pd.MODOS_SPI and len(p.atrasos_cs) == 3 and \
             all(1 <= a <= pd.ATRASO_CS_MAXIMO for a in p.atrasos_cs)
         if avancado_ok:

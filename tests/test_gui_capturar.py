@@ -62,7 +62,7 @@ def test_o_formulario_monta_o_pedido_e_o_comando(secao, qtbot):
     s = secao()
     f = s.formulario
     assert f.pedido == PedidoDeCaptura()                                         # o padrão do ler_adc
-    assert s.comando.rotulo.text() == "sudo ./ler_adc 400000 1 --blocos 1 -o -"
+    assert s.comando.rotulo.text() == "sudo ./ler_adc 400000 1 --blocos 1 --amostras-por-bloco auto -o -"
     f.linhas[0].ligado.setChecked(True)
     f.linhas[0].grandeza.setCurrentIndex(f.linhas[0].grandeza.findData("corrente"))
     f.linhas[0].sonda.setEditText("sct013_100a_sn001")
@@ -79,13 +79,40 @@ def test_o_formulario_monta_o_pedido_e_o_comando(secao, qtbot):
                                        "--faixa-adc 0:5.12,1:20.48 -o -")
     assert f.contador_do_titulo.text() == "12 / 127 bytes"
     assert f.linhas[0].lsb.text() == "LSB 78,12 µV"
-    assert "229 blocos inteiros" in f.texto_da_duracao.text()
+    assert "2400 blocos inteiros" in f.texto_da_duracao.text()                     # de 0,25 s, o automático
     assert "100 kHz" in f.texto_da_taxa.text()
     assert f.secoes["canais"].lado.text() == "2 de 8"
     assert s.subtitulo.text() == resumo_do_pedido(f.pedido)
     # 2 canais a 400 kS/s: o aviso da Nyquist, no formulário e no centro; capturar segue possível.
     assert any("150 kHz" in t for t in f.secoes["taxa"].problemas.textos)
     assert s.estado.text() == "Pode capturar, com 1 aviso"
+
+
+def test_o_bloco_automatico_ou_personalizado(secao, qtbot):
+    """O bloco automático (~0,25 s em qualquer taxa) ou o pedido, que começa do automático; o que leva muito para
+    encher avisa, e o fora dos limites impede."""
+    s = secao()
+    f = s.formulario
+    f.taxa.definir_valor(20_000)
+    f.taxa.valorMudou.emit(20_000.0)
+    assert f.texto_do_bloco.text() == "5\u00a0000 amostras · 0,25 s por bloco"
+    assert not f.amostras_por_bloco.isVisible() and "5\u00a0000 amostras" in f.blocos.toolTip()
+    f.modo_do_bloco.escolher(1)
+    assert f.amostras_por_bloco.isVisible() and f.amostras_por_bloco.text() == "5000"
+    assert f.pedido.amostras_por_bloco == 5000
+    assert s.comando.rotulo.text() == "sudo ./ler_adc 20000 1 --blocos 1 --amostras-por-bloco 5000 -o -"
+    f.amostras_por_bloco.setText("1048576")
+    f.amostras_por_bloco.textEdited.emit("1048576")
+    assert s.comando.rotulo.text() == "sudo ./ler_adc 20000 1 --blocos 1 -o -"         # o bloco de antes
+    assert any("nada aparece antes do primeiro" in t for t in f.secoes["taxa"].problemas.textos)
+    f.amostras_por_bloco.setText("100")
+    f.amostras_por_bloco.textEdited.emit("100")
+    assert f.amostras_por_bloco.property("invalido") and s.estado.text() == "1 problema impede a captura"
+    f.modo_do_bloco.escolher(0)
+    assert f.pedido.amostras_por_bloco is None and not f.amostras_por_bloco.property("invalido")
+    f.definir_pedido(PedidoDeCaptura(taxa_hz=400_000, duracao_s=60.0, amostras_por_bloco=200_000))
+    assert f.modo_do_bloco.escolhida == 1 and f.amostras_por_bloco.text() == "200000"
+    assert f.texto_do_bloco.text() == "200\u00a0000 amostras · 0,5 s por bloco"
 
 
 def test_os_erros_ficam_no_campo_e_impedem(secao, qtbot):
@@ -228,7 +255,7 @@ def test_conferir_antes_na_placa_simulada_sugere_a_faixa(area, qtbot, tmp_path):
     qtbot.waitUntil(lambda: area.conferencia.estado in ("feita", "falhou", "precisa_da_senha"), timeout=ESPERA_MS)
     assert area.conferencia.estado == "feita", area.conferencia.erro
     feita = area.conferencia.resultado
-    assert feita.pedido.blocos_pedidos == 1 and feita.conferencia.integra and feita.pronta
+    assert feita.pedido.duracao_s == 1.0 and feita.conferencia.integra and feita.pronta
     assert feita.faixas_sugeridas == {0: 5.12}
     assert s.titulo_da_conferencia.text().endswith("pronto para capturar")
     textos = s.lista_da_conferencia.textos
