@@ -26,8 +26,9 @@ computador (:class:`CapturaRecebida` com ``caiu`` e a ``falha``). Um cancelament
 deixa o ``.parcial``, que :func:`recuperar` fecha depois. Do lado da placa, o canal que fecha dá ao ``ler_adc`` o
 código 6 (a saída fechada), e a PRU para.
 
-**O ao vivo:** ``ao_progresso`` recebe um :class:`Progresso` a cada linha de progresso, a cada bloco que chega inteiro
-e, entre eles, a cada :data:`INTERVALO_DO_PROGRESSO_S` (os bytes e a vazão). As amostras de um bloco contado em
+**O ao vivo:** ``ao_progresso`` recebe um :class:`Progresso` na linha ``inicio`` e na ``fim``, a cada linha de bloco e
+a cada bloco que chega inteiro (no máximo a cada :data:`INTERVALO_MINIMO_DO_PROGRESSO_S`) e, entre eles, a cada
+:data:`INTERVALO_DO_PROGRESSO_S` (os bytes e a vazão). As amostras de um bloco contado em
 ``blocos`` já estão no arquivo (no ``.parcial``, a partir do byte ``bytes_do_cabecalho + (k - 1) · bytes_por_bloco``):
 quem mostra o sinal ao vivo as lê de lá.
 """
@@ -68,6 +69,9 @@ MOTIVOS = {0: "ok", 1: "erro", 2: "uso", 3: "sobrescrito", 4: "adc_mudo", 5: "in
 """Os códigos de saída do ``ler_adc`` (``imprimir_ajuda`` dele), pelos nomes do ``motivo`` da linha ``fim``."""
 LEITURA_BYTES = 256 * 1024
 INTERVALO_DO_PROGRESSO_S = 0.5
+INTERVALO_MINIMO_DO_PROGRESSO_S = 0.1
+"""A cada bloco novo, mas não mais de 10 vezes por segundo: com o bloco de 1024 amostras a 400 kS/s, seriam 390
+avisos por segundo à interface (o automático dá 4)."""
 LINHAS_DE_TEXTO = 400
 """O texto do ``ler_adc`` guardado no resultado (as últimas linhas): o resumo do fim e os avisos cabem."""
 SUFIXO_PARCIAL = ".parcial"
@@ -290,6 +294,7 @@ class CapturaContinua:
                         self._enviar_o_parar()
                     await asyncio.gather(self._receber_o_fluxo(processo.stdout, f),
                                          self._ler_o_texto(processo.stderr))
+                    self._avisar()              # o último estado, que o limite de avisos por segundo pode ter segurado
                     await processo.wait()
                     self.conexao.concluir(processo, desfecho, self.descricao)
                     codigo = desfecho.codigo
@@ -366,8 +371,10 @@ class CapturaContinua:
         bloco = int(inicio["bytes_por_bloco"]) if inicio and inicio.get("bytes_por_bloco") else 0
         blocos = (self.bytes_recebidos - self._cabecalho) // bloco if bloco else 0
         agora = time.monotonic()
-        if blocos != self._blocos_por_bytes or agora - self._ultimo_aviso >= INTERVALO_DO_PROGRESSO_S:
-            self._blocos_por_bytes = blocos
+        desde = agora - self._ultimo_aviso
+        novo = blocos != self._blocos_por_bytes
+        self._blocos_por_bytes = blocos
+        if (novo and desde >= INTERVALO_MINIMO_DO_PROGRESSO_S) or desde >= INTERVALO_DO_PROGRESSO_S:
             self._avisar()
 
     async def _ler_o_texto(self, stderr) -> None:
@@ -383,11 +390,13 @@ class CapturaContinua:
                     if self.ao_texto is not None:
                         self.ao_texto(linha)
                 continue
-            if evento.get("evento") == "inicio":
+            tipo = evento.get("evento")
+            if tipo == "inicio":
                 self._cabecalho = int(evento.get("bytes_do_cabecalho") or self._cabecalho)
                 if self.parada_pedida:
                     self._enviar_o_parar()
-            self._avisar()
+            if tipo != "bloco" or time.monotonic() - self._ultimo_aviso >= INTERVALO_MINIMO_DO_PROGRESSO_S:
+                self._avisar()
 
     def _enviar_o_parar(self) -> None:
         """A linha do Parar, uma vez, só com o ``ler_adc`` já capturando (a linha ``inicio``)."""

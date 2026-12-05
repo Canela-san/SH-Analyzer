@@ -1,10 +1,11 @@
 """O ao vivo da captura para o computador (docs/gui-plan.md, 11.5; a F4.4): a cada bloco inteiro no ``.parcial``, os
 últimos 50 ms de cada canal e o espectro dele, calculados numa thread pela ``api`` do motor.
 
-**De bloco em bloco:** a saída contínua entrega um bloco de cada vez (2,6 s a 400 kS/s), e o ao vivo anda com ela.
+**De bloco em bloco:** a saída contínua entrega um bloco de cada vez (~0,25 s no automático), e o ao vivo anda com
+ela.
 :func:`calcular_quadro` abre o que chegou (``api.abrir_ao_vivo``: o cabeçalho provisório e os blocos inteiros, nas
-unidades de cada canal, como o ``abrir_captura``) e, de cada canal, mede o bloco mais recente: o fim dele (o sinal) e
-o Welch dele (o espectro), que entra na **média em potência dos últimos** :data:`BLOCOS_NA_MEDIA` **blocos** (o
+unidades de cada canal, como o ``abrir_captura``) e, de cada canal, mede o bloco mais recente (ou os últimos
+:data:`MEDIDA_MINIMA_S`, num bloco menor): o fim dele (o sinal) e o Welch dele (o espectro), que entra na **média em potência dos últimos** :data:`BLOCOS_NA_MEDIA` **blocos** (o
 espectro mostrado). As contas são as da Análise, sem a correção da sonda (o ao vivo é para ver a bancada).
 
 **Uma conta por vez** (:class:`AoVivo`): um bloco que chega com a anterior ainda rodando espera, e só o mais recente
@@ -30,6 +31,9 @@ from shiboken6 import isValid
 log = logging.getLogger(__name__)
 
 JANELA_DO_SINAL_S = 0.05
+MEDIDA_MINIMA_S = 0.25
+"""O espectro mede o último bloco, ou os últimos 0,25 s quando o bloco é menor (um bloco pedido de 1024 amostras
+a 400 kS/s dura 2,56 ms: o Welch dele, sozinho, mal teria resolução)."""
 BLOCOS_NA_MEDIA = 8
 PARAMETROS_DO_ESPECTRO = api.ParametrosEspectro(metodo="welch", modo="tom")
 
@@ -62,7 +66,8 @@ class QuadroAoVivo:
 
 
 def calcular_quadro(caminho: Path, blocos: int, historico: dict[int, deque], *, janela_s: float = JANELA_DO_SINAL_S,
-                    na_media: int = BLOCOS_NA_MEDIA, sondas_dir: Path | None = None) -> QuadroAoVivo:
+                    na_media: int = BLOCOS_NA_MEDIA, sondas_dir: Path | None = None,
+                    medida_minima_s: float = MEDIDA_MINIMA_S) -> QuadroAoVivo:
     """O quadro do bloco ``blocos`` (o último inteiro) de ``caminho``. ``historico`` guarda, por canal, as potências
     dos últimos blocos (quem chama o passa de novo a cada quadro; um espectro de outro tamanho recomeça a média)."""
     t0 = time.perf_counter()
@@ -75,6 +80,7 @@ def calcular_quadro(caminho: Path, blocos: int, historico: dict[int, deque], *, 
         # As amostras do último bloco neste canal: o bloco b tem as posições [b·S, (b+1)·S) do arquivo, e a amostra i
         # é do canal da posição i % k.
         inicio = math.ceil(((blocos - 1) * por_bloco - c.posicao) / k)
+        inicio = max(0, min(inicio, fim - round(medida_minima_s * c.taxa_hz)))
         sinal = api.sinal_do_canal(captura, c.numero, inicio, fim)
         n = min(len(sinal), max(2, round(janela_s * c.taxa_hz)))
         trecho = np.asarray(sinal[-n:], dtype=np.float64)

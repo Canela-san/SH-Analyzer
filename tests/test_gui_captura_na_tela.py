@@ -114,8 +114,9 @@ def test_a_captura_no_computador_mostra_o_ao_vivo_e_entra_no_projeto(bancada, qt
     quadro = s.ao_vivo.quadro
     assert [canal.numero for canal in quadro.canais] == [0, 1]
     corrente, tensao = quadro.canais
-    # 50 ms a 200 kS/s por canal, ou o bloco inteiro, se ele é menor (os blocos dos testes, BLOCO_DAS_CAPTURAS)
-    n = min(10_000, capturas_simuladas.BLOCO_DAS_CAPTURAS // 2)
+    # 50 ms a 200 kS/s por canal, ou o que já chegou, se é menos (os blocos dos testes, BLOCO_DAS_CAPTURAS, são de
+    # 10 ms por canal: o ao vivo junta os anteriores até a medida mínima)
+    n = min(10_000, quadro.blocos * capturas_simuladas.BLOCO_DAS_CAPTURAS // 2)
     assert len(tensao.sinal) == n and tensao.tempo_s[-1] == 0.0
     assert (corrente.unidade, tensao.unidade) == ("A", "V")
     assert np.max(np.abs(tensao.sinal)) == pytest.approx(127 * 2 ** 0.5, rel=0.15)    # a tomada da placa simulada
@@ -309,8 +310,8 @@ def test_o_quadro_ao_vivo_e_o_ultimo_bloco_pela_api(tmp_path):
     parcial = tmp_path / "x.bin.parcial"
     parcial.write_bytes(provisorio + codigos.tobytes())
     historico: dict = {}
-    q1 = calcular_quadro(parcial, 1, historico, janela_s=0.005)
-    q3 = calcular_quadro(parcial, 3, historico, janela_s=0.005)
+    q1 = calcular_quadro(parcial, 1, historico, janela_s=0.005, medida_minima_s=0.0)
+    q3 = calcular_quadro(parcial, 3, historico, janela_s=0.005, medida_minima_s=0.0)
     captura = api.abrir_ao_vivo(parcial, 3)
     fim = api.sinal_do_canal(captura, 0)
     a, b = q3.canais
@@ -321,6 +322,9 @@ def test_o_quadro_ao_vivo_e_o_ultimo_bloco_pela_api(tmp_path):
     primeiro = api.espectro(api.sinal_do_canal(captura, 0, 0, por_bloco // k), 200_000.0)
     esperado = 10 * np.log10((10 ** (ultimo.db / 10) + 10 ** (primeiro.db / 10)) / 2)
     np.testing.assert_allclose(a.db, esperado, rtol=1e-9)
+    # Com o bloco (10 ms por canal) menor que a medida mínima, o espectro mede os últimos 15 ms (os 3 blocos).
+    q = calcular_quadro(parcial, 3, {}, janela_s=0.005, medida_minima_s=0.015)
+    np.testing.assert_allclose(q.canais[0].db, api.espectro(fim[-3000:], 200_000.0).db, rtol=1e-9)
 
 
 def test_a_pasta_do_firmware_vale_tambem_para_a_captura_no_computador(bancada, qtbot):

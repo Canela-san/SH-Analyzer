@@ -410,40 +410,78 @@ _COM_VALOR = {"--blocos": "blocos", "--duracao": "duracao", "-o": "arquivo", "--
 def ler_argumentos(argv: Sequence[str]) -> LinhaDeComando:
     """A linha de comando (sem o nome do programa) lida como o ``analisar_argumentos`` do ``ler_adc.c``: a
     frequência é o 1º argumento quando ele não começa com ``-``; os canais, o primeiro outro que não é opção; numa
-    opção repetida, vale a última. ``ErroDeUso`` com a mensagem do C, no que ele recusaria."""
-    argv = list(argv)
-    frequencia = FREQUENCIA_PADRAO_HZ
+    opção repetida, vale a última. ``ErroDeUso`` com a mensagem do C, no que ele recusaria (na ordem em que ele
+    confere: as opções, os canais, o SPI e o teto, a duração, o bloco e os textos)."""
+    lida = _separar_a_linha(list(argv))
+    textos = lida.textos
+    numeros = _lista_de_canais(lida.texto_canais) if lida.texto_canais is not None else [CANAL_PADRAO]
+    canais = _canais_das_opcoes(textos, numeros)
+    spi, atrasos = _spi_e_esperas(textos, lida.frequencia, lida.forcar)
+    blocos, duracao = _blocos_ou_duracao(textos)
+    amostras_por_bloco = None if duracao is not None else AMOSTRAS_POR_BLOCO_MAXIMO
+    if "bloco" in textos:
+        amostras_por_bloco = _amostras_por_bloco(textos["bloco"], len(numeros))
+    titulo, descricao = textos.get("titulo", ""), textos.get("descricao", "")
+    if len(titulo.encode()) > LIMITE_DO_TITULO:
+        raise ErroDeUso(f"--titulo tem {len(titulo.encode())} bytes; o limite é {LIMITE_DO_TITULO}.")
+    if len(descricao.encode()) > LIMITE_DA_DESCRICAO:
+        raise ErroDeUso(f"--descricao tem {len(descricao.encode())} bytes; o limite é {LIMITE_DA_DESCRICAO}.")
+    arquivo = textos.get("arquivo")
+    if arquivo == "":
+        raise ErroDeUso("nome de arquivo vazio em -o.")
+    pedido = PedidoDeCaptura(canais, lida.frequencia, duracao, blocos, titulo, descricao,
+                             "computador" if arquivo == "-" else "cartao",
+                             arquivo if arquivo not in (None, "-") else "", spi, atrasos, lida.forcar,
+                             amostras_por_bloco=amostras_por_bloco)
+    return LinhaDeComando(pedido, arquivo, lida.progresso, lida.verboso)
+
+
+@dataclass
+class _LinhaSeparada:
+    """A linha de comando separada em opções, antes de conferir os valores."""
+
+    frequencia: int = FREQUENCIA_PADRAO_HZ
+    textos: dict[str, str] = field(default_factory=dict)     # o valor de cada opção com valor (a última vale)
+    texto_canais: str | None = None
+    forcar: bool = False
+    progresso: bool = False
+    verboso: bool = False
+
+
+_SEM_VALOR = {"--forcar-taxa": "forcar", "-v": "verboso", "--verbose": "verboso", "--verboso": "verboso",
+              "--progresso-json": "progresso"}
+
+
+def _separar_a_linha(argv: list[str]) -> _LinhaSeparada:
+    lida = _LinhaSeparada()
     i = 0
     if argv and not argv[0].startswith("-"):
-        frequencia = _frequencia(argv[0])
+        lida.frequencia = _frequencia(argv[0])
         i = 1
-    textos: dict[str, str] = {}
-    texto_canais: str | None = None
-    forcar = progresso = verboso = False
     while i < len(argv):
         a = argv[i]
         if a in _COM_VALOR:
             if i + 1 >= len(argv):
                 raise ErroDeUso(f"{a} precisa de um valor (veja --help).")
-            textos[_COM_VALOR[a]] = argv[i + 1]
+            lida.textos[_COM_VALOR[a]] = argv[i + 1]
             i += 2
             continue
-        if a == "--forcar-taxa":
-            forcar = True
-        elif a in ("-v", "--verbose", "--verboso"):
-            verboso = True
-        elif a == "--progresso-json":
-            progresso = True
+        if a in _SEM_VALOR:
+            setattr(lida, _SEM_VALOR[a], True)
         elif a.startswith("-"):
             raise ErroDeUso(f"opção desconhecida '{a}' (veja ler_adc --help).")
-        elif texto_canais is None:
-            texto_canais = a
+        elif lida.texto_canais is None:
+            lida.texto_canais = a
         else:
-            raise ErroDeUso(f"argumento a mais: '{a}' (os canais já são '{texto_canais}'; a frequência vem antes "
-                            "deles).")
+            raise ErroDeUso(f"argumento a mais: '{a}' (os canais já são '{lida.texto_canais}'; a frequência vem "
+                            "antes deles).")
         i += 1
+    return lida
 
-    numeros = _lista_de_canais(texto_canais) if texto_canais is not None else [CANAL_PADRAO]
+
+def _canais_das_opcoes(textos: Mapping[str, str], numeros: Sequence[int]) -> tuple[Canal, ...]:
+    """Os canais com a grandeza, a sonda, a faixa e o ganho de cada um (o ``--grandeza``, o ``--sonda``, o
+    ``--faixa-adc`` e o ``--ganho``)."""
     grandezas = dict.fromkeys(numeros, GRANDEZA_PADRAO)
     sondas = dict.fromkeys(numeros, "")
     faixas = dict.fromkeys(numeros, FAIXA_PADRAO_V)
@@ -456,25 +494,31 @@ def ler_argumentos(argv: Sequence[str]) -> LinhaDeComando:
         if not 1 <= len(valor.encode()) <= LIMITE_DA_SONDA:
             raise ErroDeUso(f"id de sonda '{valor}' em --sonda: precisa ter de 1 a {LIMITE_DA_SONDA} bytes.")
         sondas[canal] = valor
-    citadas: set[int] = set()
-    for canal, valor in _pares(textos.get("faixa"), "--faixa-adc", "1:5.12", numeros):
-        if canal in citadas:
-            raise ErroDeUso(f"o canal {canal} aparece duas vezes em --faixa-adc.")
-        citadas.add(canal)
-        faixa = faixa_conhecida(_numero_do_c(valor)) if _numero_do_c(valor) is not None else None
-        if faixa is None:
-            raise ErroDeUso(f"faixa '{valor}' em --faixa-adc: use 20.48 (±10,24 V), 10.24 (±5,12 V) ou 5.12 "
-                            "(±2,56 V).")
-        faixas[canal] = faixa
+    faixas.update(_faixas_das_opcoes(textos.get("faixa"), numeros))
     for canal, valor in _pares(textos.get("ganho"), "--ganho", "1:19.357", numeros):
         ganho = _numero_do_c(valor)
         if ganho is None or not ganho > 0.0 or ganho > GANHO_MAXIMO:
             raise ErroDeUso(f"ganho '{valor}' em --ganho: use um número positivo (ex.: 19.357).")
         ganhos[canal] = ganho
+    return tuple(Canal(n, grandezas[n], sondas[n], faixas[n], ganhos[n]) for n in numeros)
 
-    atrasos = ATRASOS_CS_PADRAO
-    if "atrasos" in textos:
-        atrasos = _atrasos(textos["atrasos"])
+
+def _faixas_das_opcoes(texto: str | None, numeros: Sequence[int]) -> dict[int, float]:
+    faixas: dict[int, float] = {}
+    for canal, valor in _pares(texto, "--faixa-adc", "1:5.12", numeros):
+        if canal in faixas:
+            raise ErroDeUso(f"o canal {canal} aparece duas vezes em --faixa-adc.")
+        faixa = faixa_conhecida(_numero_do_c(valor)) if _numero_do_c(valor) is not None else None
+        if faixa is None:
+            raise ErroDeUso(f"faixa '{valor}' em --faixa-adc: use 20.48 (±10,24 V), 10.24 (±5,12 V) ou 5.12 "
+                            "(±2,56 V).")
+        faixas[canal] = faixa
+    return faixas
+
+
+def _spi_e_esperas(textos: Mapping[str, str], frequencia: int, forcar: bool) -> tuple[str, tuple[int, int, int]]:
+    """O ``--spi`` e o ``--atraso-cs``, com a frequência conferida contra o teto da PRU deles."""
+    atrasos = _atrasos(textos["atrasos"]) if "atrasos" in textos else ATRASOS_CS_PADRAO
     spi = SPI_PADRAO
     if "spi" in textos:
         spi = _SINONIMOS_DO_SPI.get(textos["spi"], textos["spi"])
@@ -486,36 +530,20 @@ def ler_argumentos(argv: Sequence[str]) -> LinhaDeComando:
                         f"da PRU com o SPI {'lento' if spi == 'lenta' else 'rápido'} e estas esperas de CS ({teto} "
                         f"ticks): as amostras atrasariam e a taxa real sairia menor que a do cabeçalho. Use até "
                         f"{RELOGIO_DA_PRU_HZ // teto} Hz, ou --forcar-taxa para varrer o teto.")
+    return spi, atrasos
 
+
+def _blocos_ou_duracao(textos: Mapping[str, str]) -> tuple[int, float | None]:
     if "blocos" in textos and "duracao" in textos:
         raise ErroDeUso("--blocos e --duracao não podem ser usados juntos.")
-    blocos, duracao = BLOCOS_PADRAO, None
     if "blocos" in textos:
         texto = textos["blocos"]
         if not _INTEIRO_DO_C.fullmatch(texto) or int(texto) < 0:
             raise ErroDeUso(f"--blocos '{texto}': use um inteiro >= 0 (0 = até Ctrl+C).")
-        blocos = int(texto)
-    elif "duracao" in textos:
-        duracao = _duracao(textos["duracao"])
-    amostras_por_bloco = None if duracao is not None else AMOSTRAS_POR_BLOCO_MAXIMO
-    if "bloco" in textos:
-        amostras_por_bloco = _amostras_por_bloco(textos["bloco"], len(numeros))
-
-    titulo, descricao = textos.get("titulo", ""), textos.get("descricao", "")
-    if len(titulo.encode()) > LIMITE_DO_TITULO:
-        raise ErroDeUso(f"--titulo tem {len(titulo.encode())} bytes; o limite é {LIMITE_DO_TITULO}.")
-    if len(descricao.encode()) > LIMITE_DA_DESCRICAO:
-        raise ErroDeUso(f"--descricao tem {len(descricao.encode())} bytes; o limite é {LIMITE_DA_DESCRICAO}.")
-    arquivo = textos.get("arquivo")
-    if arquivo == "":
-        raise ErroDeUso("nome de arquivo vazio em -o.")
-
-    canais = tuple(Canal(n, grandezas[n], sondas[n], faixas[n], ganhos[n]) for n in numeros)
-    pedido = PedidoDeCaptura(canais, frequencia, duracao, blocos, titulo, descricao,
-                             "computador" if arquivo == "-" else "cartao",
-                             arquivo if arquivo not in (None, "-") else "", spi, atrasos, forcar,
-                             amostras_por_bloco=amostras_por_bloco)
-    return LinhaDeComando(pedido, arquivo, progresso, verboso)
+        return int(texto), None
+    if "duracao" in textos:
+        return BLOCOS_PADRAO, _duracao(textos["duracao"])
+    return BLOCOS_PADRAO, None
 
 
 _INTEIRO_SEM_SINAL_DO_C = re.compile(r"[ \t\n\v\f\r]*\+?[0-9]+")         # o que o strtoull lê, sem o '-'

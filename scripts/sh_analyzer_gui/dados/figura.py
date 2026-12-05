@@ -354,6 +354,16 @@ class Painel:
                                         # dos dados, em fração da página, o y de cima para baixo (None: a da célula)
 
     def __post_init__(self):
+        """Confere e normaliza, nesta ordem: o conteúdo (o id, o título, a imagem, a caixa), os estilos dos textos, a
+        legenda, os deslocamentos, os eixos e a posição na grade, e os traços com os nomes e os prefixos."""
+        self._conferir_o_conteudo()
+        self._normalizar_os_estilos_dos_textos()
+        self._conferir_a_legenda()
+        self._normalizar_os_deslocamentos()
+        self._conferir_os_eixos()
+        self._conferir_os_tracos_e_os_nomes()
+
+    def _conferir_o_conteudo(self) -> None:
         if not self.id:
             raise FiguraInvalida("um painel sem id")
         if not isinstance(self.titulo, str):
@@ -371,6 +381,8 @@ class Painel:
                     and CAIXA_MINIMA <= altura <= 1.5):
                 raise FiguraInvalida(f"o painel {self.id}: a caixa sai da página: {self.caixa!r}")
             object.__setattr__(self, "caixa", (x, y, largura, altura))
+
+    def _normalizar_os_estilos_dos_textos(self) -> None:
         estilos = {}
         for item in self.estilos_dos_textos:
             try:
@@ -385,6 +397,8 @@ class Painel:
                 estilos[nome] = (round(tamanho, 2), peso)
         object.__setattr__(self, "estilos_dos_textos", tuple((n, *estilos[n]) for n in TEXTOS_COM_ESTILO
                                                              if n in estilos))
+
+    def _conferir_a_legenda(self) -> None:
         if isinstance(self.legenda_colunas, bool) or not isinstance(self.legenda_colunas, int) or \
                 not 0 <= self.legenda_colunas <= COLUNAS_DA_LEGENDA:
             raise FiguraInvalida(f"o painel {self.id}: as colunas da legenda vão de 0 a {COLUNAS_DA_LEGENDA}")
@@ -404,6 +418,8 @@ class Painel:
             except (TypeError, ValueError):
                 raise FiguraInvalida(f"o painel {self.id}: posição da legenda inválida {self.legenda_xy!r}") from None
             object.__setattr__(self, "legenda_xy", (min(max(fx, -1.0), 2.0), min(max(fy, -1.0), 2.0)))
+
+    def _normalizar_os_deslocamentos(self) -> None:
         deslocamentos = {}
         for item in self.deslocamentos:
             try:
@@ -417,6 +433,8 @@ class Painel:
                 deslocamentos[nome] = (round(dx, 2), round(dy, 2))
         object.__setattr__(self, "deslocamentos", tuple((n, *deslocamentos[n]) for n in DESLOCAVEIS
                                                         if n in deslocamentos))
+
+    def _conferir_os_eixos(self) -> None:
         for nome, opcoes in (("escala_x", ESCALAS), ("escala_y", ESCALAS), ("numeros_y", NUMEROS),
                              ("eixo_de_cima", EIXOS_DE_CIMA)):
             if getattr(self, nome) not in opcoes:
@@ -429,6 +447,8 @@ class Painel:
         for nome in ("limites_x", "limites_y"):
             if getattr(self, nome) is not None:
                 object.__setattr__(self, nome, _limites(getattr(self, nome), f"o painel {self.id}: {nome}"))
+
+    def _conferir_os_tracos_e_os_nomes(self) -> None:
         ids = [id_ for id_, _e in self.tracos]
         if len(set(ids)) != len(ids) or not all(isinstance(e, EstiloDoTraco) for _i, e in self.tracos):
             raise FiguraInvalida(f"o painel {self.id}: os estilos dos traços são inválidos")
@@ -554,6 +574,22 @@ class Figura:
     livre: bool = False                          # a composição livre (a prancheta): cada painel na caixa dele
 
     def __post_init__(self):
+        """Confere e normaliza, nesta ordem: os pesos da grade, o id, as opções, o nome, a página (a altura e o
+        estilo), o idioma, a grade e os painéis nela."""
+        self._normalizar_os_pesos()
+        if not self.id:
+            raise FiguraInvalida("uma figura sem id")
+        self._conferir_as_opcoes()
+        if not self.nome.strip():
+            raise FiguraInvalida("uma figura sem nome")
+        self._aplicar_a_pagina()
+        if self.idioma not in IDIOMAS:
+            raise FiguraInvalida(f"idioma desconhecido: {self.idioma!r} (use {', '.join(IDIOMAS)})")
+        self._conferir_a_grade()
+        self._conferir_os_paineis()
+
+    def _normalizar_os_pesos(self) -> None:
+        """Os pesos de cada linha e coluna da grade: vazios (o padrão) se a grade mudou ou se são todos iguais."""
         for nome, n in (("pesos_das_linhas", self.linhas), ("pesos_das_colunas", self.colunas)):
             pesos = getattr(self, nome)
             try:
@@ -565,8 +601,8 @@ class Figura:
             elif not all(0.1 <= p <= 10.0 for p in pesos):
                 raise FiguraInvalida(f"os {nome.replace('_', ' ')} vão de 0,1 a 10: {pesos!r}")
             object.__setattr__(self, nome, pesos)
-        if not self.id:
-            raise FiguraInvalida("uma figura sem id")
+
+    def _conferir_as_opcoes(self) -> None:
         _booleano(self.legenda_unica, "a legenda única da figura")
         _booleano(self.livre, "a composição livre da figura")
         if self.vao_mm is not None:
@@ -577,8 +613,9 @@ class Figura:
         object.__setattr__(self, "textos", tuple(self.textos))
         if self.mantida is not None and not isinstance(self.mantida, ExportacaoMantida):
             raise FiguraInvalida(f"a exportação mantida da figura {self.nome!r} é inválida")
-        if not self.nome.strip():
-            raise FiguraInvalida("uma figura sem nome")
+
+    def _aplicar_a_pagina(self) -> None:
+        """A altura (a do modelo, se não houver) dentro dos limites da página, e o estilo do modelo, se não houver."""
         pagina = modelo(self.modelo)
         if self.altura_mm is None:
             object.__setattr__(self, "altura_mm", pagina.altura_mm)
@@ -586,12 +623,15 @@ class Figura:
             self.altura_mm, (ALTURA_MINIMA_MM, pagina.altura_maxima_mm), f"a altura da figura {self.nome!r} (mm)"))
         if self.estilo is None:
             object.__setattr__(self, "estilo", pagina.estilo)
-        if self.idioma not in IDIOMAS:
-            raise FiguraInvalida(f"idioma desconhecido: {self.idioma!r} (use {', '.join(IDIOMAS)})")
+
+    def _conferir_a_grade(self) -> None:
         for nome in ("linhas", "colunas"):
             valor = getattr(self, nome)
             if isinstance(valor, bool) or not isinstance(valor, int) or not 1 <= valor <= GRADE_MAXIMA:
                 raise FiguraInvalida(f"a grade da figura {self.nome!r}: {nome} fora de 1 a {GRADE_MAXIMA}: {valor!r}")
+
+    def _conferir_os_paineis(self) -> None:
+        """Os painéis com ids únicos, dentro da grade e sem se sobrepor."""
         ocupadas: dict[tuple[int, int], str] = {}
         ids = set()
         for p in self.paineis:
