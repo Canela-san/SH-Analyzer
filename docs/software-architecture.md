@@ -363,7 +363,14 @@ scripts/ci.sh firmware        # gcc -Werror no ler_adc.c + shellcheck
 scripts/ci.sh interface       # os testes da interface gráfica (tests/test_gui_*.py e test_interface.py, sem tela)
 scripts/ci.sh interface 1/2   # só a primeira metade deles (--parte K/N: um teste para cada parte, em rodízio)
 scripts/ci.sh complexidade    # a catraca: as funções acima de 10 (o C901) não passam de MAXIMO_DE_COMPLEXAS, nenhuma de 30
+scripts/ci.sh instaveis 5     # a interface 5 vezes com os testes em quarentena: a taxa de falha de cada teste
 ```
+
+**Os testes instáveis** (desde 05/12/2026): um teste que falha às vezes e cuja causa ainda não foi achada ganha
+`@pytest.mark.instavel(motivo="...", desde="AAAA-MM-DD")`. Ele sai do conjunto padrão por 30 dias e só roda com
+`--instaveis`, no job noturno `instaveis`, que roda a suíte com a interface 5 vezes e publica no resumo a taxa de falha
+de cada teste (`scripts/taxa_de_falhas.py`). O job falha se um teste fora da quarentena falhou alguma vez. Vencidos os
+30 dias, o teste volta ao conjunto padrão: a causa tem de ser achada, ou a quarentena renovada com o motivo novo.
 
 **A catraca de complexidade** (desde 05/12/2026): o `MAXIMO_DE_COMPLEXAS` do `scripts/ci.sh` é o número de funções com
 complexidade ciclomática acima de 10 no aplicativo e no agente, e só desce; nenhuma passa de 30. Uma função nova que

@@ -54,6 +54,8 @@ capturas_simuladas.BLOCO_DAS_CAPTURAS = 4096
 def pytest_addoption(parser):
     parser.addoption("--desempenho", action="store_true",
                      help="roda os testes marcados 'desempenho' (tempo e memória; lentos e dependentes da máquina)")
+    parser.addoption("--instaveis", action="store_true",
+                     help="roda também os testes em quarentena (o marcador instavel): a rodada noturna")
     parser.addoption("--parte", metavar="K/N",
                      help="roda só a parte K de N dos testes (a CI divide a interface em jobs paralelos)")
 
@@ -80,12 +82,40 @@ def pytest_collection_modifyitems(config, items):
         fora = [item for item in items if item.nodeid not in desta]
         items[:] = [item for item in items if item.nodeid in desta]
         config.hook.pytest_deselected(items=fora)
+    _quarentena(config, items)
     if config.getoption("--desempenho"):
         return
     pular = pytest.mark.skip(reason="teste de desempenho: rode com --desempenho")
     for item in items:
         if "desempenho" in item.keywords:
             item.add_marker(pular)
+
+
+PRAZO_DA_QUARENTENA_DIAS = 30
+
+
+def _quarentena(config, items) -> None:
+    """Os testes instáveis (QLD-08 do docs/master-plan.md): ``@pytest.mark.instavel(motivo="...",
+    desde="AAAA-MM-DD")`` tira o teste do conjunto padrão por :data:`PRAZO_DA_QUARENTENA_DIAS` dias; a rodada noturna
+    (``--instaveis``, o ``scripts/ci.sh instaveis``) o roda e mede a taxa de falha. Vencido o prazo, ele volta ao
+    conjunto padrão: a causa tem de ser achada, ou a quarentena renovada com o motivo novo."""
+    import datetime
+
+    hoje = datetime.date.today()
+    for item in items:
+        marca = item.get_closest_marker("instavel")
+        if marca is None:
+            continue
+        motivo, desde = marca.kwargs.get("motivo"), marca.kwargs.get("desde")
+        try:
+            inicio = datetime.date.fromisoformat(desde)
+        except (TypeError, ValueError):
+            raise pytest.UsageError(f"{item.nodeid}: o instavel pede motivo='...' e desde='AAAA-MM-DD'") from None
+        if not motivo:
+            raise pytest.UsageError(f"{item.nodeid}: o instavel pede o motivo")
+        vence = inicio + datetime.timedelta(days=PRAZO_DA_QUARENTENA_DIAS)
+        if hoje <= vence and not config.getoption("--instaveis"):
+            item.add_marker(pytest.mark.skip(reason=f"em quarentena até {vence.isoformat()}: {motivo}"))
 
 
 @pytest.fixture(autouse=True)

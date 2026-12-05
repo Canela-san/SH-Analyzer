@@ -16,6 +16,8 @@
 #                                  roda 3): a rodada noturna
 #   scripts/ci.sh pyright          os tipos do sh_placa e dos dados/ da interface ([tool.pyright] do pyproject.toml);
 #                                  falha se os erros passam do MAXIMO_DO_PYRIGHT (o número só desce)
+#   scripts/ci.sh instaveis [N]    a suíte com a interface N vezes (padrão 5), com os testes em quarentena: a taxa de
+#                                  falha de cada um (a rodada noturna); falha se um teste fora da quarentena falhou
 #   scripts/ci.sh complexidade     a catraca da complexidade ciclomática (o C901 do ruff): falha se as funções acima
 #                                  de 10 passam do MAXIMO_DE_COMPLEXAS (o número só desce) ou se alguma passa de 30
 #
@@ -116,6 +118,20 @@ tipos() {
     fi
 }
 
+instaveis() {   # $1 = as rodadas
+    local pasta=.instaveis k
+    rm -rf "$pasta"
+    mkdir -p "$pasta"
+    for ((k = 1; k <= $1; k++)); do
+        etapa "a rodada ${k} de ${1} (com a interface e os testes em quarentena)"
+        QT_QPA_PLATFORM=offscreen uvpy 3.13 com_qt pytest -m "not e2e" --instaveis -q \
+            --junitxml="${pasta}/rodada-${k}.xml" > "${pasta}/rodada-${k}.txt" 2>&1 || true
+        tail -1 "${pasta}/rodada-${k}.txt"
+    done
+    etapa "a taxa de falha de cada teste"
+    uvpy 3.13 com_qt python scripts/taxa_de_falhas.py "${pasta}"/rodada-*.xml
+}
+
 complexidade() {
     etapa "complexidade: no máximo ${MAXIMO_DE_COMPLEXAS} funções acima de 10, nenhuma acima de ${COMPLEXIDADE_MAXIMA}"
     local onde=(scripts firmware/agente/shan_agente.py) acima piores
@@ -165,7 +181,8 @@ case "${1:-tudo}" in
     pintura)   pintura "${2:-200}" ;;
     pyright)   tipos ;;
     complexidade) complexidade ;;
-    -h|--help) sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-    *)         echo "Uso: scripts/ci.sh [tudo | rapido | testes [VERSAO] | firmware | interface | cobertura | pintura [N] | pyright | complexidade]  (--help para detalhes)" >&2; exit 2 ;;
+    instaveis) instaveis "${2:-5}" ;;
+    -h|--help) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *)         echo "Uso: scripts/ci.sh [tudo | rapido | testes [VERSAO] | firmware | interface | cobertura | pintura [N] | pyright | complexidade | instaveis [N]]  (--help para detalhes)" >&2; exit 2 ;;
 esac
 etapa "tudo certo"

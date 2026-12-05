@@ -334,6 +334,8 @@ O formato de cada item: **código — título** · prioridade · esforço · se 
   regras).
 - **Pronto quando.** A catraca roda na CI; as quatro piores abaixo de 20; a meta da v2.0.0 é < 40 funções acima de
   10.
+- **Feito em 05/12/2026** (`c2cc571`, `9a680b0`, `9fda84a`): a catraca em 126 (de 133) e o máximo de 30, no `rapido`, no
+  `tudo` e no job do pyright; as cinco piores (46, 37, 35, 31, 29) abaixo de 10. Falta a meta da v2.0.0.
 
 **QLD-02 — O pyright em tudo** · P1 (o motor) / P2 (a interface) · M a G
 - **Por quê.** A CI confere só o `sh_placa` e os `dados/` (teto de 269). O motor tem 162 erros e a interface 1 448.
@@ -399,6 +401,10 @@ O formato de cada item: **código — título** · prioridade · esforço · se 
   - O job noturno roda a interface 5 vezes e registra a taxa de falha por teste.
   - Todo teste instável tem a causa achada ou fica marcado com prazo.
 - **Pronto quando.** Zero testes instáveis conhecidos fora da quarentena; a taxa publicada no resumo do job.
+- **Feito em 05/12/2026**: o `@pytest.mark.instavel(motivo=..., desde=...)` com 30 dias de prazo (`tests/conftest.py`),
+  o `scripts/ci.sh instaveis [N]` e o job noturno `instaveis` com a tabela do `scripts/taxa_de_falhas.py` no resumo.
+  Os instáveis conhecidos (os de 03 e 04/12) tiveram a causa achada em `34f978d`, `efe702d` e `22e1ff0`: a quarentena
+  começa vazia.
 
 **QLD-09 — Os erros largos e os processos** · P3 · P
 - **Como.**
@@ -964,6 +970,7 @@ O formato de cada item: **código — título** · prioridade · esforço · se 
   - As decisões passam a ser ADRs curtos em `docs/adr/`: o PySide6 e não o PyQt6, o PyQtGraph, a licença, o formato
     SHAN, os identificadores em português, a janela pronta antes de aparecer.
 - **Pronto quando.** Nenhum documento de planejamento ativo além deste; os ADRs das decisões já tomadas escritos.
+- **Feito em 05/12/2026** (`73db1da`).
 
 **DOC-02 — O site da documentação** · P2 · M
 - **Como.**
