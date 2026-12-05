@@ -33,7 +33,7 @@ FIRMWARE = RAIZ / "firmware"
 
 SHARED_RAM = 0x4A310000                 # PRU_SHARED_RAM_PHYS
 DDR = 0x9F000000                        # DDR_RESERVED_PHYS
-AMOSTRAS_POR_BLOCO = 1048576            # SAMPLES_PER_BUFFER
+AMOSTRAS_POR_BLOCO = 1048576            # SAMPLES_PER_BUFFER: o máximo, e o bloco quando o ARM não pede outro
 BYTES_POR_BUFFER = 2 * AMOSTRAS_POR_BLOCO
 AINDA_NAO_INICIOU = 0xFFFFFFFF          # PRU_AINDA_NAO_INICIOU
 
@@ -44,6 +44,7 @@ CAMPOS = {
     "buffers_sobrescritos": 40, "quadros_preambulo_ruim": 44, "atraso_cs_setup": 48, "atraso_cs_hold": 52,
     "atraso_cs_alto": 56, "folga_minima_ciclos": 60, "atraso_maximo_ciclos": 64, "ciclos_rebase": 68,
     "versao_protocolo_pru": 72, "modo_spi": 76, "divergencias_fase_a": 80, "divergencias_fase_c": 84,
+    "amostras_por_buffer": 88,
 }
 
 HARNESS = r"""
@@ -76,17 +77,17 @@ def compilar_ler_adc(pasta: Path) -> Path:
     fonte.write_text(HARNESS)
     binario = pasta / "ler_adc"
     r = subprocess.run(["gcc", "-std=gnu11", "-Wall", "-Wextra", "-Werror", "-O1", f"-I{FIRMWARE}",
-                        '-DVERSAO_FIRMWARE="teste-placa-falsa"', "-o", str(binario), str(fonte), "-lm"],
+                        '-DVERSAO_FIRMWARE="teste-placa-falsa"', "-o", str(binario), str(fonte), "-lm", "-pthread"],
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     return binario
 
 
-def bloco_esperado(k: int, satura: bool = False) -> np.ndarray:
+def bloco_esperado(k: int, satura: bool = False, n: int = AMOSTRAS_POR_BLOCO) -> np.ndarray:
     """As amostras do bloco k (a partir de 0) que a PRU falsa grava: uma rampa de 1 a 65534 que começa em 1 + k (cada
     bloco é diferente, a posição de cada amostra dentro dele é conferível, e nenhuma toca o fundo de escala: o ler_adc
     acusa a saturação). ``satura``: a rampa inteira, de 0 a 65535."""
-    rampa = np.arange(AMOSTRAS_POR_BLOCO, dtype=np.uint32) + k
+    rampa = np.arange(n, dtype=np.uint32) + k
     return (rampa % 65536 if satura else 1 + rampa % 65534).astype("<u2")
 
 
@@ -111,6 +112,7 @@ class PruFalsa(threading.Thread):
     sinal: Callable[[float, int, int], np.ndarray] | None = None
     instante_da_configuracao: float = 0.0   # time.time() em que ela viu config_ready = 1
     configuracao: dict[str, int] = field(default_factory=dict)      # o que o ARM escreveu antes de config_ready = 1
+    amostras_por_bloco: int = AMOSTRAS_POR_BLOCO                        # o tamanho do buffer da captura (o do ARM)
     configuracoes: list[dict[str, int]] = field(default_factory=list)   # a de cada reinício, em ordem
     blocos_prontos: int = 0
     instantes_pronto: list[float] = field(default_factory=list)     # time.monotonic() de cada marca de pronto
@@ -170,11 +172,12 @@ class PruFalsa(threading.Thread):
         def gerar() -> None:
             try:
                 if self.mudo:
-                    dados = np.zeros(AMOSTRAS_POR_BLOCO, dtype="<u2")
+                    dados = np.zeros(self.amostras_por_bloco, dtype="<u2")
                 elif self.sinal is not None:
                     dados = np.asarray(self.sinal(taxa, self.configuracao["auto_seq_mask"], k), dtype="<u2")
+                    dados = dados[:self.amostras_por_bloco]
                 else:
-                    dados = bloco_esperado(k, self.satura)
+                    dados = bloco_esperado(k, self.satura, self.amostras_por_bloco)
                 resultado["dados"] = dados.tobytes()
             except BaseException as e:       # noqa: BLE001 -- vai para a thread da PRU, e dela para o parar()
                 resultado["erro"] = e
@@ -208,6 +211,8 @@ class PruFalsa(threading.Thread):
         self.configuracao = {campo: self.ler(campo) for campo in CAMPOS}
         self.configuracoes.append(self.configuracao)
         taxa = 200e6 / self.configuracao["sample_period_ticks"]
+        # [05/12/2026] O tamanho do buffer que o ARM pediu (o r4 do spi_core.asm); 0 = o máximo.
+        self.amostras_por_bloco = self.configuracao["amostras_por_buffer"] or AMOSTRAS_POR_BLOCO
         # spi_core.asm, antes da 1ª amostra: zera o que publica e escreve a versão do protocolo.
         for campo in ("amostras_atrasadas", "buffers_sobrescritos", "quadros_preambulo_ruim", "atraso_maximo_ciclos",
                       "divergencias_fase_a", "divergencias_fase_c", "active_buffer"):
@@ -229,7 +234,7 @@ class PruFalsa(threading.Thread):
             dados = self._encher(taxa, k)
             if dados is None:
                 return not self._parar.is_set()
-            self._ddr[b * BYTES_POR_BUFFER:(b + 1) * BYTES_POR_BUFFER] = dados
+            self._ddr[b * BYTES_POR_BUFFER:b * BYTES_POR_BUFFER + len(dados)] = dados
             fim = time.monotonic() + self.intervalo_s
             if not self._esperar(lambda: time.monotonic() >= fim or self._reiniciada()):          # noqa: B023
                 return False
@@ -254,7 +259,7 @@ class PruFalsa(threading.Thread):
                 # Os 2 buffers cheios e o ARM sem ter gravado nenhum: a PRU não espera, volta ao buffer 0 (as 3
                 # primeiras amostras do bloco seguinte) e, no evento 3, vê que ele ainda está marcado como pronto.
                 # (Aqui a reescrita vem antes da marca, para o teste não depender de quem chega primeiro.)
-                self._ddr[0:6] = bloco_esperado(2)[:3].tobytes()
+                self._ddr[0:6] = bloco_esperado(2, n=self.amostras_por_bloco)[:3].tobytes()
                 marcas.insert(0, "buffer_0_ready")
                 sobrescritos += 1
             k += 1

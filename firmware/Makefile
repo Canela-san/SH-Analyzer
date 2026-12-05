@@ -3,7 +3,7 @@
 
 CC_ARM = gcc
 CFLAGS_ARM = -Wall -Wextra -O3
-LIBS_ARM = -lm      # o 'ler_adc verificar' (a FFT: cos, sin, log10)
+LIBS_ARM = -lm -pthread   # o 'ler_adc verificar' (a FFT: cos, sin, log10) e a thread da fila de gravação
 
 # Versão gravada em cada captura (cabeçalho v5): o arquivo VERSAO, que o PC escreve com 'git describe' antes de
 # copiar a pasta para a BeagleBone (ver o roteiro de laboratório); sem ele, o git describe de onde se compila.

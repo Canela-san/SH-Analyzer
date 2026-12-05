@@ -569,3 +569,87 @@ def test_progresso_json_com_o_arquivo_no_cartao(ler_adc, placa):
     assert [e["evento"] for e in eventos] == ["inicio", "bloco", "bloco", "fim"] and eventos[0]["continua"] is False
     assert eventos[-1]["crc32_amostras"] == cab.ler_cabecalho(saida).crc32_amostras
     assert "Captura concluída" in r.stdout and "{" not in r.stdout
+
+
+# ------------------------------------------------------------------ o bloco configurável e a fila (05/12/2026)
+
+
+def test_o_bloco_pedido_vai_para_a_pru_para_o_arquivo_e_para_o_cabecalho(ler_adc, placa):
+    """--amostras-por-bloco 4096: a PRU recebe o tamanho (amostras_por_buffer), o .bin tem 3 blocos de 4096 amostras,
+    na ordem, e o cabeçalho diz o tamanho (a análise conta os blocos por ele)."""
+    r, pru, saida = capturar(ler_adc, placa, 400000, 1, "--blocos", 3, "--amostras-por-bloco", 4096)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert pru.configuracao["amostras_por_buffer"] == 4096
+    dados = np.fromfile(saida, dtype="<u2", offset=CABECALHO)
+    assert len(dados) == 3 * 4096
+    for k in range(3):
+        np.testing.assert_array_equal(dados[k * 4096:(k + 1) * 4096], bloco_esperado(k, n=4096))
+    h = cab.ler_cabecalho(saida)
+    assert h.samples_per_buffer == 4096 and h.blocos_gravados == 3 and h.total_amostras_gravadas == 3 * 4096
+
+
+@pytest.mark.parametrize(("taxa", "canais", "duracao", "amostras", "blocos"), [
+    (20000, "1", "10s", 5000, 40),             # a 20 kS/s, 10 s eram 1 bloco de 52 s
+    (400000, "0,1", "2s", 100000, 8),
+    (312500, "0,1", "1s", 78126, 4),           # quadros inteiros dos 2 canais
+    (1000, "1", "0.5s", 1024, 1),              # o mínimo
+])
+def test_com_duracao_o_bloco_e_automatico_e_soma_a_duracao(ler_adc, placa, taxa, canais, duracao, amostras, blocos):
+    r, pru, saida = capturar(ler_adc, placa, taxa, canais, "--duracao", duracao, "--forcar-taxa")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert pru.configuracao["amostras_por_buffer"] == amostras
+    h = cab.ler_cabecalho(saida)
+    assert (h.samples_per_buffer, h.blocos_gravados) == (amostras, blocos)
+    assert "(automático)" in r.stdout
+
+
+def test_sem_a_opcao_e_sem_duracao_o_bloco_e_o_de_antes(ler_adc, placa):
+    """Os roteiros que contam blocos (o coletar.sh) gravam o mesmo que antes: --blocos N sem a opção = 1.048.576."""
+    r, pru, saida = capturar(ler_adc, placa, 400000, 1, "--blocos", 1)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert pru.configuracao["amostras_por_buffer"] == AMOSTRAS_POR_BLOCO
+    assert cab.ler_cabecalho(saida).samples_per_buffer == AMOSTRAS_POR_BLOCO
+
+
+@pytest.mark.parametrize("valor", ["100", "1048577", "-4096", "abc", "4096x", ""])
+def test_bloco_fora_dos_limites_e_recusado(ler_adc, placa, valor):
+    r = subprocess.run([str(ler_adc), "--amostras-por-bloco", valor], env=placa.ambiente, capture_output=True,
+                       text=True, timeout=30)
+    assert r.returncode == 2 and "--amostras-por-bloco" in r.stderr and "1024 a 1048576" in r.stderr, r.stderr
+
+
+def test_bloco_fora_dos_quadros_dos_canais_e_ajustado_com_aviso(ler_adc, placa):
+    r, pru, _ = capturar(ler_adc, placa, 300000, "0,1,2", "--blocos", 1, "--amostras-por-bloco", 5000)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert pru.configuracao["amostras_por_buffer"] == 5001 and "ficou 5001" in r.stderr
+
+
+def test_a_gravacao_travada_nao_segura_a_copia(ler_adc, placa):
+    """A fila: com quem recebe a saída contínua parado por 1,5 s, a thread principal continua copiando os blocos que a
+    PRU enche (a PRU falsa espera o ARM liberar o buffer anterior: sem a fila, ela ficaria parada junto com a
+    gravação). Depois, tudo chega, na ordem, e o fim é limpo."""
+    pru = placa.pru()
+    processo = subprocess.Popen([str(ler_adc), "400000", "1", "--blocos", "60", "--amostras-por-bloco", "4096",
+                                 "-o", "-", "--progresso-json"], env=placa.ambiente, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE)
+    try:
+        primeiro = processo.stdout.read(CABECALHO + 2 * 4096)      # o cabeçalho e o 1º bloco; depois, ninguém lê
+        prontos_antes = pru.blocos_prontos
+        time.sleep(1.5)
+        prontos_durante = pru.blocos_prontos
+        resto = processo.stdout.read()
+        _, stderr = processo.communicate(timeout=60)
+    finally:
+        processo.kill()
+        pru.parar()
+    assert processo.returncode == 0, stderr.decode()
+    # o pipe guarda 64 KiB (~8 blocos de 8 KiB); a fila, o resto: a PRU andou bem mais que isso com a leitura parada
+    assert prontos_durante - prontos_antes > 20, (prontos_antes, prontos_durante)
+    fluxo = primeiro + resto
+    amostras = np.frombuffer(fluxo[CABECALHO:CABECALHO + 60 * 2 * 4096], dtype="<u2")
+    for k in (0, 30, 59):
+        np.testing.assert_array_equal(amostras[k * 4096:(k + 1) * 4096], bloco_esperado(k, n=4096))
+    linhas = [json.loads(ln) for ln in stderr.decode().splitlines() if ln.startswith("{")]
+    inicio = next(ln for ln in linhas if ln["evento"] == "inicio")
+    assert inicio["amostras_por_bloco"] == 4096 and inicio["fila_blocos"] >= 60
+    assert max(ln["fila"] for ln in linhas if ln["evento"] == "bloco") > 8

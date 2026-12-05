@@ -363,11 +363,6 @@ ler_ads8688_asm:
     LDI r18.w0, 0x200C
     LDI r18.w2, 0x0002
 
-    ; Limite do buffer: 1.048.576 amostras (2 MB por buffer), em r4. O r21 é a próxima amostra com trabalho de troca
-    ; de buffer (ver evento_de_buffer): no começo, só a última do buffer. Tem de ser > 7 (os eventos 1 a 7).
-    LDI r4.w0, 0x0000
-    LDI r4.w2, 0x0010    ; 0x00100000 em Hex = 1.048.576 (SAMPLES_PER_BUFFER de memoria_pru.h)
-    MOV r21, r4
 
 espera_configuracao:
     LBBO &r20, r14, 24, 4
@@ -381,6 +376,18 @@ espera_configuracao:
     LBBO &r16, r14, 0, 4  ; r16 = sample_period_ticks
     LBBO &r24, r14, 16, 4 ; r24 = buffer_0_addr
     LBBO &r25, r14, 20, 4 ; r25 = buffer_1_addr
+
+    ; [BLOCO CONFIGURÁVEL, 05/12/2026] O limite do buffer (amostras) vem do ARM, em amostras_por_buffer (offset 88), lido
+    ; uma vez aqui, para o r4. 0 = o máximo (SAMPLES_PER_BUFFER de memoria_pru.h: 1.048.576 amostras, 2 MB), o tamanho
+    ; fixo de antes. O ler_adc confere os limites (de AMOSTRAS_POR_BUFFER_MIN a SAMPLES_PER_BUFFER): o buffer nunca passa
+    ; dos 2 MB reservados na DDR. O r21 é a próxima amostra com trabalho de troca de buffer (ver evento_de_buffer): no
+    ; começo, só a última do buffer. O limite tem de ser > 7 (os eventos 1 a 7 depois de cada troca).
+    LBBO &r4, r14, 88, 4  ; r4 = amostras_por_buffer
+    QBNE tamanho_do_buffer_lido, r4, 0
+    LDI r4.w0, 0x0000
+    LDI r4.w2, 0x0010    ; 0x00100000 em Hex = 1.048.576 (SAMPLES_PER_BUFFER de memoria_pru.h)
+tamanho_do_buffer_lido:
+    MOV r21, r4
 
     ; ==========================================================================
     ; [MODO AUTOMÁTICO] Sequência de configuração do ADS8688 — até 12 transações
@@ -629,7 +636,7 @@ atraso_alto_pedido:
     LBBO &r20, r18, 0, 4
     SUB r29, r20, r1
     SBBO &r29, r14, 68, 4    ; ctrl->ciclos_rebase (diagnóstico)
-    LDI r20, 5               ; VERSAO_PROTOCOLO_PRU (memoria_pru.h): o ler_adc confere que é este firmware
+    LDI r20, 6               ; VERSAO_PROTOCOLO_PRU (memoria_pru.h): o ler_adc confere que é este firmware
     SBBO &r20, r14, 72, 4
 
     MOV r19, r24

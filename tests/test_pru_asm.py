@@ -20,6 +20,7 @@ from pru_sim import (
     LATENCIAS_PRU_REAL,
     MASCARA32,
     OFFSET_AMOSTRAS_ATRASADAS,
+    OFFSET_AMOSTRAS_POR_BUFFER,
     OFFSET_ATRASO_CS_SETUP,
     OFFSET_ATRASO_MAXIMO,
     OFFSET_AUTO_SEQ_MASK,
@@ -179,19 +180,15 @@ BUFFER = 12                     # amostras por buffer nos testes: > 7, os evento
 
 def pru_laco(buffer: int = BUFFER, periodo: int = PERIODO, adc: ModeloADC | None = None, atrasos=None,
              latencias: Latencias | None = None, modo_spi: int = 0) -> PRU:
-    """PRU com 1 canal e buffers de ``buffer`` amostras (o real tem 1.048.576: inviável de simular)."""
+    """PRU com 1 canal e buffers de ``buffer`` amostras, pedidos como o ARM pede (``amostras_por_buffer``, desde o
+    protocolo 6; o máximo, 1.048.576, é inviável de simular inteiro)."""
     mem = memoria_configurada(0b10, 0, periodo_ticks=periodo)
     mem[ENDERECO_SHARED_RAM + OFFSET_MODO_SPI] = modo_spi
+    mem[ENDERECO_SHARED_RAM + OFFSET_AMOSTRAS_POR_BUFFER] = buffer
     if atrasos is not None:
         for k, valor in enumerate(atrasos):
             mem[ENDERECO_SHARED_RAM + OFFSET_ATRASO_CS_SETUP + 4 * k] = valor
-    pru = PRU(ASM, mem, adc, latencias)
-    for ins in pru.instrucoes:
-        if ins.mnemonico == "LDI" and ins.operandos[0].lower() == "r4.w0":
-            ins.operandos[1] = str(buffer & 0xFFFF)
-        elif ins.mnemonico == "LDI" and ins.operandos[0].lower() == "r4.w2":
-            ins.operandos[1] = str(buffer >> 16)
-    return pru
+    return PRU(ASM, mem, adc, latencias)
 
 
 def intervalos(pru: PRU) -> list[int]:
@@ -462,6 +459,29 @@ def test_eventos_da_troca_em_ordem_buffer_pronto_primeiro():
     assert vistos[4][3] == PERIODO_312K and vistos[5][3] < PERIODO_312K     # folga: no evento 5
 
 
+@pytest.mark.parametrize("buffer", [8, 12, 37])
+def test_o_tamanho_do_buffer_vem_do_arm(buffer):
+    """[Bloco configurável, 05/12/2026] O buffer enche com as ``amostras_por_buffer`` que o ARM pediu: o 0 fica pronto
+    no evento 1 depois da amostra ``buffer``, com as amostras na DDR, e o 1 depois de mais ``buffer``."""
+    pru = pru_laco(buffer=buffer, periodo=PERIODO_312K, adc=ModeloADC(0x1234))
+    pronto_0, pronto_1 = (ENDERECO_SHARED_RAM + o for o in (OFFSET_BUFFER_0_READY, OFFSET_BUFFER_1_READY))
+    pru.executar(max_transacoes=CONFIG_1CANAL + buffer + 1)        # a amostra buffer + 1 (o evento 1) ainda não rodou
+    assert pru.ler_mem(pronto_0, 4) == 0
+    pru.executar(max_transacoes=CONFIG_1CANAL + buffer + 2)
+    assert pru.ler_mem(pronto_0, 4) == 1 and pru.ler_mem(pronto_1, 4) == 0
+    assert all(pru.ler_mem(0x9F000000 + 2 * i, 2) == 0x1234 for i in range(buffer))
+    pru.executar(max_transacoes=CONFIG_1CANAL + 2 * buffer + 2)
+    assert pru.ler_mem(pronto_1, 4) == 1
+
+
+def test_sem_o_tamanho_pedido_o_buffer_e_o_maximo():
+    """O ``amostras_por_buffer`` em 0 (um ARM que não o escreve) dá o tamanho fixo de antes, SAMPLES_PER_BUFFER."""
+    mem = memoria_configurada(0b10, 0, periodo_ticks=PERIODO_312K)
+    pru = PRU(ASM, mem, ModeloADC(0x1234))
+    pru.executar(max_transacoes=CONFIG_1CANAL + 20)
+    assert pru.regs[4] == 1 << 20 and pru.ler_mem(ENDERECO_SHARED_RAM + OFFSET_BUFFER_0_READY, 4) == 0
+
+
 def executar_com_arm(pru: PRU, trocas: int = 3) -> PRU:
     """Roda ``trocas`` trocas de buffer (e os eventos) com um ARM que esvazia cada buffer logo que ele fica pronto."""
     for n in range(CONFIG_1CANAL + 1, CONFIG_1CANAL + trocas * BUFFER + 9):
@@ -503,7 +523,7 @@ def test_cs_alto_minimo_garantido_pelo_caminho_mesmo_com_amostras_atrasadas():
 def test_versao_do_protocolo_e_publicada_antes_da_primeira_amostra():
     pru = pru_laco()
     pru.executar(max_transacoes=CONFIG_1CANAL + 1)
-    assert contador(pru, OFFSET_VERSAO_PROTOCOLO) == 5 and contador(pru, OFFSET_CICLOS_REBASE) == 2
+    assert contador(pru, OFFSET_VERSAO_PROTOCOLO) == 6 and contador(pru, OFFSET_CICLOS_REBASE) == 2
 
 
 def test_auto_rst_sai_do_mesmo_corpo_da_configuracao_e_libera_a_imem():

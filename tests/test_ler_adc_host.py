@@ -186,7 +186,7 @@ def test_erro_depois_de_ligar_a_pru_para_a_pru():
     trecho = principal[principal.index("if (reiniciar_pru_antes_da_captura(ctrl) != 0) {"):principal.index("while (manter_execucao")]
     depois_do_reinicio = trecho[trecho.index("escrever_configuracao_da_pru("):]
     assert "return -1;" not in depois_do_reinicio
-    assert depois_do_reinicio.count("return abortar_captura(") == 3
+    assert depois_do_reinicio.count("return abortar_captura(") == 4      # o 4º: a thread da fila de gravação que não nasce
     # O verificar (uma captura curta por taxa): depois de ligar a PRU, todo retorno passa por um "stop".
     curta = fonte[fonte.index("static int capturar_um_bloco"):]
     curta = curta[curta.index("escrever_configuracao_da_pru("):curta.index("\n}\n")]

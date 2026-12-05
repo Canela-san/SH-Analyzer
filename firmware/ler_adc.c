@@ -20,6 +20,7 @@
 #include <limits.h>
 #include <math.h>
 #include <poll.h>
+#include <pthread.h>
 #include <signal.h>
 #include <stdarg.h>
 #include <stdint.h>
@@ -53,7 +54,7 @@
 #define TETO_TICKS_SPI_LENTO  610u
 
 #define PRU_CLOCK_HZ 200000000u
-#define BUFFERS_PING_PONG 2u            // buffers de SAMPLES_PER_BUFFER amostras que a PRU alterna na DDR
+#define BUFFERS_PING_PONG 2u            // buffers (de até SAMPLES_PER_BUFFER amostras) que a PRU alterna na DDR
 
 // --- Cabeçalho do .bin --------------------------------------------------------------------------------------------
 #define CABECALHO_MAGIC "SHAN"
@@ -376,6 +377,11 @@ static void imprimir_ajuda(const char *argv0) {
            "%sDuração%s (uma das duas; padrão: %d bloco de %u amostras)\n"
            "  --blocos N            N blocos e para; 0 = até Ctrl+C\n"
            "  --duracao T           tempo com sufixo s, m ou h (30s, 10m, 1.5h), em blocos inteiros\n"
+           "  --amostras-por-bloco N|auto\n"
+           "                        o tamanho do bloco: de %u a %u amostras (as de todos os canais), em\n"
+           "                        quadros inteiros. auto: ~0,25 s por bloco (o 1º bloco chega logo em\n"
+           "                        qualquer taxa) e, com --duracao, blocos iguais que somam a duração.\n"
+           "                        Padrão: auto com --duracao; com --blocos, %u (o bloco de antes)\n"
            "\n"
            "%sArquivo e metadados%s\n"
            "  -o, --saida ARQUIVO   .bin de saída (padrão: captura_AAAAMMDD_HHMMSS.bin)\n"
@@ -420,10 +426,12 @@ static void imprimir_ajuda(const char *argv0) {
            "  sudo ./%s                       # 400 kS/s no canal 1, 1 bloco\n"
            "  sudo ./%s --blocos 0            # até Ctrl+C\n"
            "  sudo ./%s 400000 1 --faixa-adc 1:5.12 --duracao 30s -o s0.bin -t \"S0 60 Hz\"\n"
-           "  sudo ./%s 200000 0,1 --grandeza 0:corrente --sonda 0:sct013_100a_sn001 --blocos 4\n",
+           "  sudo ./%s 200000 0,1 --grandeza 0:corrente --sonda 0:sct013_100a_sn001 --blocos 4\n"
+           "  sudo ./%s 20000 1 --duracao 10s   # 40 blocos de 0,25 s: o 1º aparece logo\n",
            ansi(stdout, NEGRITO), fim_ansi(stdout), programa,
            ansi(stdout, NEGRITO), fim_ansi(stdout), FREQUENCIA_PADRAO_HZ, CANAL_PADRAO,
-           ansi(stdout, NEGRITO), fim_ansi(stdout), BLOCOS_PADRAO, SAMPLES_PER_BUFFER,
+           ansi(stdout, NEGRITO), fim_ansi(stdout), BLOCOS_PADRAO, SAMPLES_PER_BUFFER, AMOSTRAS_POR_BUFFER_MIN,
+           SAMPLES_PER_BUFFER, SAMPLES_PER_BUFFER,
            ansi(stdout, NEGRITO), fim_ansi(stdout), CABECALHO_TITULO_TAMANHO - 1u, CABECALHO_DESCRICAO_TAMANHO - 1u,
            CABECALHO_SONDA_ID_TAMANHO - 1u,
            ansi(stdout, NEGRITO), fim_ansi(stdout), ATRASO_CS_SETUP_PADRAO, ATRASO_CS_HOLD_PADRAO,
@@ -431,7 +439,7 @@ static void imprimir_ajuda(const char *argv0) {
            ansi(stdout, NEGRITO), fim_ansi(stdout),
            ansi(stdout, NEGRITO), fim_ansi(stdout), programa, programa, programa, programa,
            ansi(stdout, NEGRITO), fim_ansi(stdout),
-           ansi(stdout, NEGRITO), fim_ansi(stdout), programa, programa, programa, programa);
+           ansi(stdout, NEGRITO), fim_ansi(stdout), programa, programa, programa, programa, programa);
 }
 
 // =====================================================================================================================
@@ -693,13 +701,46 @@ static double analisar_duracao_em_segundos(const char *texto) {
 }
 
 // Blocos inteiros que cobrem a duração pedida (arredonda para cima; pelo menos 1).
-static unsigned long long calcular_blocos_para_duracao(double segundos, uint32_t frequencia) {
-    double exatos = segundos * (double)frequencia / (double)SAMPLES_PER_BUFFER;
+static unsigned long long calcular_blocos_para_duracao(double segundos, uint32_t frequencia,
+                                                       uint32_t amostras_por_bloco) {
+    double exatos = segundos * (double)frequencia / (double)amostras_por_bloco;
     unsigned long long blocos = (unsigned long long)exatos;
     if ((double)blocos < exatos) {
         blocos++;
     }
     return blocos < 1 ? 1 : blocos;
+}
+
+// [BLOCO CONFIGURÁVEL, 05/12/2026] O tamanho do bloco (o buffer da PRU) em quadros inteiros dos canais (a amostra i é
+// do canal da posição i % N: um bloco que termina no meio de um quadro deixaria a captura de 1 bloco sem o último
+// quadro inteiro), dentro dos limites (de AMOSTRAS_POR_BUFFER_MIN a SAMPLES_PER_BUFFER): para cima, e o maior quadro
+// inteiro que cabe no máximo. sh_placa/pedido.py faz a mesma conta (tests/test_ler_adc_host.py confere).
+static uint32_t ajustar_aos_canais(unsigned long long amostras, int num_canais) {
+    unsigned long long c = num_canais > 0 ? (unsigned long long)num_canais : 1ull;
+    unsigned long long minimo = (AMOSTRAS_POR_BUFFER_MIN + c - 1ull) / c * c;
+    unsigned long long maximo = SAMPLES_PER_BUFFER / c * c;
+    amostras = (amostras + c - 1ull) / c * c;
+    return (uint32_t)(amostras < minimo ? minimo : amostras > maximo ? maximo : amostras);
+}
+
+// O bloco automático: ~1/4 de segundo à taxa pedida (o 1º bloco chega em ~0,25 s, a 20 kS/s como a 400 kS/s; com o
+// bloco fixo de 1.048.576 amostras, eram 52 s a 20 kS/s). Com uma duração, os blocos são iguais e somam a duração
+// (a 20 kS/s, 10 s viravam 1 bloco de 52 s): o número de blocos de ~1/4 de segundo que a cobre, e o tamanho que a
+// divide entre eles. Contas em inteiros (e o ceil da duração em amostras), iguais às de sh_placa/pedido.py.
+static uint32_t amostras_por_bloco_automatico(uint32_t frequencia, int num_canais, double duracao) {
+    unsigned long long alvo = ((unsigned long long)frequencia + 2ull) / 4ull;
+    if (alvo < AMOSTRAS_POR_BUFFER_MIN) {
+        alvo = AMOSTRAS_POR_BUFFER_MIN;
+    } else if (alvo > SAMPLES_PER_BUFFER) {
+        alvo = SAMPLES_PER_BUFFER;
+    }
+    if (duracao > 0.0) {
+        double exatas = ceil(duracao * (double)frequencia);
+        unsigned long long total = exatas < 1.0 ? 1ull : (unsigned long long)exatas;
+        unsigned long long blocos = (total + alvo - 1ull) / alvo;
+        alvo = (total + blocos - 1ull) / blocos;
+    }
+    return ajustar_aos_canais(alvo, num_canais);
 }
 
 // O menor período (ticks) com todas as amostras na grade, para o SPI e as esperas de CS desta captura. Cada iteração
@@ -762,6 +803,8 @@ struct configuracao {
     uint32_t modo_spi;
     unsigned long long blocos;                            // 0 = até Ctrl+C
     double duracao_pedida;                                // 0 sem --duracao
+    uint32_t amostras_por_bloco;                          // [05/12/2026] o tamanho de cada bloco (o buffer da PRU)
+    int bloco_automatico;                                 // o amostras_por_bloco veio da conta automática
     const char *titulo;
     const char *descricao;
     const char *arquivo;
@@ -781,10 +824,41 @@ static const char *valor_da_opcao(int argc, char *argv[], int *i) {
     return argv[++*i];
 }
 
+// [BLOCO CONFIGURÁVEL, 05/12/2026] O --amostras-por-bloco (NULL: a opção não veio), com a taxa, os canais e a duração
+// já lidos. Sem a opção: com --duracao, o automático; com --blocos (ou nada), o bloco de antes, SAMPLES_PER_BUFFER, para
+// os roteiros que contam blocos (o coletar.sh) gravarem o mesmo que sempre. 0, ou -1 com o erro impresso.
+static int analisar_amostras_por_bloco(const char *texto, struct configuracao *c) {
+    if (texto == NULL && c->duracao_pedida <= 0.0) {
+        c->amostras_por_bloco = SAMPLES_PER_BUFFER;
+        return 0;
+    }
+    if (texto == NULL || strcmp(texto, "auto") == 0) {
+        c->amostras_por_bloco = amostras_por_bloco_automatico(c->frequencia, c->num_canais, c->duracao_pedida);
+        c->bloco_automatico = 1;
+        return 0;
+    }
+    char *fim;
+    errno = 0;
+    unsigned long long valor = strtoull(texto, &fim, 10);
+    if (fim == texto || *fim != '\0' || texto[0] == '-' || errno != 0 || valor < AMOSTRAS_POR_BUFFER_MIN ||
+        valor > SAMPLES_PER_BUFFER) {
+        erro("--amostras-por-bloco '%s': use um inteiro de %u a %u (as amostras de todos os canais) ou auto.", texto,
+             AMOSTRAS_POR_BUFFER_MIN, SAMPLES_PER_BUFFER);
+        return -1;
+    }
+    c->amostras_por_bloco = ajustar_aos_canais(valor, c->num_canais);
+    if (c->amostras_por_bloco != valor) {
+        aviso("--amostras-por-bloco %llu: ficou %u, em quadros inteiros dos %d canais.", valor, c->amostras_por_bloco,
+              c->num_canais);
+    }
+    return 0;
+}
+
 // Devolve SAIDA_OK ou SAIDA_USO (com o erro impresso).
 static int analisar_argumentos(int argc, char *argv[], struct configuracao *c) {
     const char *texto_canais = NULL, *texto_blocos = NULL, *texto_duracao = NULL, *texto_grandeza = NULL;
     const char *texto_sonda = NULL, *texto_faixa = NULL, *texto_atraso = NULL, *texto_spi = NULL, *texto_ganho = NULL;
+    const char *texto_bloco = NULL;
 
     memset(c, 0, sizeof(*c));
     c->frequencia = FREQUENCIA_PADRAO_HZ;
@@ -809,6 +883,8 @@ static int analisar_argumentos(int argc, char *argv[], struct configuracao *c) {
             destino = &texto_blocos;
         } else if (strcmp(a, "--duracao") == 0) {
             destino = &texto_duracao;
+        } else if (strcmp(a, "--amostras-por-bloco") == 0) {
+            destino = &texto_bloco;
         } else if (strcmp(a, "-o") == 0 || strcmp(a, "--saida") == 0) {
             destino = &c->arquivo;
         } else if (strcmp(a, "-t") == 0 || strcmp(a, "--titulo") == 0) {
@@ -910,7 +986,12 @@ static int analisar_argumentos(int argc, char *argv[], struct configuracao *c) {
         if (c->duracao_pedida < 0.0) {
             return SAIDA_USO;
         }
-        c->blocos = calcular_blocos_para_duracao(c->duracao_pedida, c->frequencia);
+    }
+    if (analisar_amostras_por_bloco(texto_bloco, c) < 0) {
+        return SAIDA_USO;
+    }
+    if (texto_duracao) {
+        c->blocos = calcular_blocos_para_duracao(c->duracao_pedida, c->frequencia, c->amostras_por_bloco);
     }
 
     // Texto longo demais é recusado, não truncado: cortar UTF-8 num limite de bytes pode partir um caractere.
@@ -1167,11 +1248,14 @@ static void fechar_placa(struct placa *p) {
 
 // A configuração de uma captura na RAM compartilhada, com a PRU já reiniciada (reiniciar_pru_antes_da_captura). Ela
 // só a lê depois do config_ready = 1, que fica com quem chama (a captura marca o instante da largada logo antes).
+// bytes_por_buffer: o espaço de cada buffer na DDR (o máximo, sempre); amostras_por_buffer: quanto dele a PRU enche
+// antes de trocar (o bloco desta captura, desde 05/12/2026).
 static void escrever_configuracao_da_pru(volatile struct shared_control *ctrl, size_t bytes_por_buffer, uint32_t ticks,
                                          uint32_t mascara, uint32_t range_sel, const uint32_t atrasos_cs[3],
-                                         uint32_t modo_spi) {
+                                         uint32_t modo_spi, uint32_t amostras_por_buffer) {
     ctrl->buffer_0_addr = DDR_RESERVED_PHYS;
     ctrl->buffer_1_addr = DDR_RESERVED_PHYS + (uint32_t)bytes_por_buffer;
+    ctrl->amostras_por_buffer = amostras_por_buffer;
     ctrl->buffer_0_ready = 0;
     ctrl->buffer_1_ready = 0;
     ctrl->sample_period_ticks = ticks;
@@ -1330,8 +1414,11 @@ static int enviar(int fd, const void *dados, size_t tamanho) {
             errno = ETIMEDOUT;
             return -1;
         }
+        // [05/12/2026] De 100 em 100 ms no máximo: quem envia é a thread de gravação, que não recebe o sinal (o poll
+        // não volta com EINTR no Ctrl+C): é assim que ela vê o manter_execucao mudar e passa à espera curta.
+        int espera_ms = (int)(1e3 * falta) + 1;
         struct pollfd saida = {.fd = fd, .events = POLLOUT, .revents = 0};
-        if (poll(&saida, 1, (int)(1e3 * falta) + 1) < 0 && errno != EINTR) {
+        if (poll(&saida, 1, espera_ms < 100 ? espera_ms : 100) < 0 && errno != EINTR) {
             return -1;
         }
     }
@@ -1655,6 +1742,8 @@ static void imprimir_configuracao(const struct configuracao *c, const struct sis
         campo(rotulo, "%s, ±%.2f V%s%s", nome_da_grandeza(c->grandezas[k]), FAIXA_ADC_ESPAN_V[c->faixas[k]] / 2.0, sonda,
               ganho);
     }
+    campo("Bloco", "%u amostras = %.3f s%s", c->amostras_por_bloco, segundos_por_bloco,
+          c->bloco_automatico ? " (automático)" : c->amostras_por_bloco == SAMPLES_PER_BUFFER ? " (o máximo)" : "");
     if (c->blocos == 0) {
         campo("Duração", "até Ctrl+C (blocos de %.3f s)", segundos_por_bloco);
     } else if (c->duracao_pedida > 0.0) {
@@ -1671,7 +1760,7 @@ static void imprimir_configuracao(const struct configuracao *c, const struct sis
               ATRASO_CS_SETUP_PADRAO, ATRASO_CS_HOLD_PADRAO, ATRASO_CS_ALTO_PADRAO);
     }
     detalhe("período de %u ticks de 5 ns; blocos de %u amostras brutas (%.3f s) em %u buffers ping-pong na DDR",
-            c->ticks, SAMPLES_PER_BUFFER, segundos_por_bloco, BUFFERS_PING_PONG);
+            c->ticks, c->amostras_por_bloco, segundos_por_bloco, BUFFERS_PING_PONG);
     if (c->num_canais > 1) {
         detalhe("amostras intercaladas na ordem dos canais acima: a amostra i é do canal da posição i %% %d",
                 c->num_canais);
@@ -1851,11 +1940,11 @@ static void imprimir_resultado(const struct configuracao *c, volatile struct sha
         campo("Taxa medida", "%.0f S/s pelo relógio do ARM (%+.2f %% da pedida)%s", r->taxa_medida, desvio,
               (desvio < -0.5 || desvio > 0.5) ? " -- DIFERENTE da pedida, confira" : "");
     }
-    double segundos_por_bloco = (double)SAMPLES_PER_BUFFER * (double)c->ticks / (double)PRU_CLOCK_HZ;
+    double segundos_por_bloco = (double)c->amostras_por_bloco * (double)c->ticks / (double)PRU_CLOCK_HZ;
     if (r->blocos > 0) {
         double margem = segundos_por_bloco / (r->pior_gravacao_s + 0.002);   // + a espera do laço (2 ms)
         detalhe("rebase do contador: %u ciclos entre as leituras", ctrl->ciclos_rebase);
-        detalhe("cópia, CRC e gravação no ARM: o pior bloco levou %.0f ms; cada bloco enche em %.0f ms (margem de %.0fx)",
+        detalhe("gravação no ARM (a thread da fila): o pior bloco levou %.0f ms; cada bloco enche em %.0f ms (margem de %.0fx)",
                 1e3 * r->pior_gravacao_s, 1e3 * segundos_por_bloco, margem);
         if (margem < 3.0) {
             aviso("o ARM levou %.0f ms para gravar um bloco que enche em %.0f ms: pouca margem antes de perder "
@@ -2454,7 +2543,7 @@ static int capturar_um_bloco(struct placa *p, const struct opcoes_verificar *o, 
     }
     uint32_t range_sel = ((uint32_t)o->faixa & 0xFu) << (4 * o->canal);
     escrever_configuracao_da_pru(ctrl, p->bytes_por_buffer, ticks, 1u << o->canal, range_sel, o->atrasos_cs,
-                                 o->modo_spi);
+                                 o->modo_spi, SAMPLES_PER_BUFFER);
     ctrl->config_ready = 1;
     if (esperar_protocolo_da_pru(ctrl) != 0) {
         escrever_estado_remoteproc("stop");
@@ -2914,6 +3003,268 @@ static int executar_resumo(int argc, char *argv[], const char *programa) {
     return SAIDA_OK;
 }
 
+// =====================================================================================================================
+// A fila de blocos na RAM e a thread de gravação [BLOCO CONFIGURÁVEL, 05/12/2026]
+// =====================================================================================================================
+// A thread principal só COPIA: vê o buffer pronto, copia-o da DDR para uma vaga da fila, lê os contadores e devolve o
+// buffer à PRU. Gravar (no cartão, ou no stdout da saída contínua) é de outra thread, que esvazia a fila. Um cartão ou
+// um cabo USB que trave por alguns segundos enche a fila, e não o buffer da PRU. Antes, a folga contra essa trava era o
+// outro buffer (~2 blocos: 5 s a 400 kS/s com o bloco de 1.048.576 amostras); com o bloco de 0,25 s ela seria de meio
+// segundo. A fila tem até FILA_BYTES (~40 s a 400 kS/s; ~14 min a 20 kS/s), qualquer que seja o tamanho do bloco.
+#define FILA_BYTES (32u * 1024u * 1024u)
+#define FILA_BLOCOS_MIN 4u
+#define FILA_BLOCOS_MAX 4096u
+
+struct bloco_da_fila {
+    uint16_t *amostras;
+    double visto;                              // segundos_monotonicos() quando o bloco foi visto pronto
+    struct timespec visto_no_relogio;          // o mesmo instante, no relógio do sistema
+    struct contadores_integridade contadores;  // lidos com a cópia, antes de devolver o buffer à PRU
+    unsigned buffer;                           // 0 ou 1 (o A ou o B)
+};
+
+struct fila_de_blocos {
+    pthread_mutex_t trava;
+    pthread_cond_t mudou;
+    struct bloco_da_fila *blocos;
+    uint16_t *memoria;
+    unsigned capacidade, primeiro, quantos, maior_ocupacao;
+    int sem_mais_blocos;      // a thread principal não põe mais nada: a gravação esvazia a fila e termina
+    int gravacao_parou;       // a gravação falhou (o disco, a saída, o ADC mudo): a thread principal para de copiar
+    int encheu;               // a thread principal esperou uma vaga (a gravação não acompanhou): o aviso, uma vez
+};
+
+// A fila, com a memória tocada (alocada de verdade antes de a PRU começar: nada de faltar memória no meio da
+// captura). Com pouca memória livre, uma fila menor. 0, ou -1 com o erro impresso.
+static int abrir_fila(struct fila_de_blocos *f, size_t bytes_por_bloco, uint32_t memoria_disponivel_kib) {
+    memset(f, 0, sizeof(*f));
+    size_t teto = FILA_BYTES;
+    if (memoria_disponivel_kib != VALOR_DESCONHECIDO && (size_t)memoria_disponivel_kib / 4u * 1024u < teto) {
+        teto = (size_t)memoria_disponivel_kib / 4u * 1024u;      // no máximo 1/4 da memória livre
+    }
+    size_t capacidade = teto / bytes_por_bloco;
+    capacidade = capacidade < FILA_BLOCOS_MIN ? FILA_BLOCOS_MIN : capacidade > FILA_BLOCOS_MAX ? FILA_BLOCOS_MAX : capacidade;
+    for (; capacidade >= 2u && f->memoria == NULL; capacidade /= 2u) {
+        f->memoria = malloc(capacidade * bytes_por_bloco);
+        if (f->memoria != NULL) {
+            f->capacidade = (unsigned)capacidade;
+        }
+    }
+    f->blocos = f->memoria != NULL ? calloc(f->capacidade, sizeof(*f->blocos)) : NULL;
+    if (f->blocos == NULL) {
+        erro("não deu para reservar a memória da fila de gravação (%zu bytes por bloco).", bytes_por_bloco);
+        free(f->memoria);
+        return -1;
+    }
+    memset(f->memoria, 0, (size_t)f->capacidade * bytes_por_bloco);
+    for (unsigned k = 0; k < f->capacidade; k++) {
+        f->blocos[k].amostras = f->memoria + (size_t)k * (bytes_por_bloco / sizeof(uint16_t));
+    }
+    pthread_mutex_init(&f->trava, NULL);
+    pthread_cond_init(&f->mudou, NULL);
+    return 0;
+}
+
+static void fechar_fila(struct fila_de_blocos *f) {
+    pthread_cond_destroy(&f->mudou);
+    pthread_mutex_destroy(&f->trava);
+    free(f->blocos);
+    free(f->memoria);
+}
+
+// A próxima vaga (a thread principal copia o bloco nela e chama publicar_na_fila), esperando a gravação liberar uma
+// se a fila está cheia. NULL: a captura vai parar (a gravação parou, ou um sinal chegou durante a espera).
+static struct bloco_da_fila *vaga_da_fila(struct fila_de_blocos *f) {
+    pthread_mutex_lock(&f->trava);
+    while (f->quantos == f->capacidade && !f->gravacao_parou && manter_execucao) {
+        f->encheu = 1;
+        struct timespec ate;
+        clock_gettime(CLOCK_REALTIME, &ate);
+        ate.tv_nsec += 50000000L;                    // de 50 em 50 ms, para ver um sinal
+        if (ate.tv_nsec >= 1000000000L) {
+            ate.tv_sec++;
+            ate.tv_nsec -= 1000000000L;
+        }
+        pthread_cond_timedwait(&f->mudou, &f->trava, &ate);
+    }
+    struct bloco_da_fila *vaga = NULL;
+    if (!f->gravacao_parou && f->quantos < f->capacidade) {
+        vaga = &f->blocos[(f->primeiro + f->quantos) % f->capacidade];
+    }
+    pthread_mutex_unlock(&f->trava);
+    return vaga;
+}
+
+static void publicar_na_fila(struct fila_de_blocos *f) {
+    pthread_mutex_lock(&f->trava);
+    f->quantos++;
+    if (f->quantos > f->maior_ocupacao) {
+        f->maior_ocupacao = f->quantos;
+    }
+    pthread_cond_broadcast(&f->mudou);
+    pthread_mutex_unlock(&f->trava);
+}
+
+static int a_gravacao_parou(struct fila_de_blocos *f) {
+    pthread_mutex_lock(&f->trava);
+    int parou = f->gravacao_parou;
+    pthread_mutex_unlock(&f->trava);
+    return parou;
+}
+
+static void nada_mais_na_fila(struct fila_de_blocos *f) {
+    pthread_mutex_lock(&f->trava);
+    f->sem_mais_blocos = 1;
+    pthread_cond_broadcast(&f->mudou);
+    pthread_mutex_unlock(&f->trava);
+}
+
+// O bloco mais antigo da fila, esperando um chegar. NULL: a fila acabou (vazia e sem mais blocos). ocupacao: os
+// blocos na fila agora (com este); encheu: a thread principal esperou uma vaga desde a última vez (zerado aqui).
+static struct bloco_da_fila *proximo_da_fila(struct fila_de_blocos *f, unsigned *ocupacao, int *encheu) {
+    pthread_mutex_lock(&f->trava);
+    while (f->quantos == 0 && !f->sem_mais_blocos) {
+        pthread_cond_wait(&f->mudou, &f->trava);
+    }
+    struct bloco_da_fila *bloco = f->quantos > 0 ? &f->blocos[f->primeiro] : NULL;
+    *ocupacao = f->quantos;
+    *encheu = f->encheu;
+    f->encheu = 0;
+    pthread_mutex_unlock(&f->trava);
+    return bloco;
+}
+
+static void liberar_da_fila(struct fila_de_blocos *f) {
+    pthread_mutex_lock(&f->trava);
+    f->primeiro = (f->primeiro + 1u) % f->capacidade;
+    f->quantos--;
+    pthread_cond_broadcast(&f->mudou);
+    pthread_mutex_unlock(&f->trava);
+}
+
+static void parar_a_gravacao(struct fila_de_blocos *f) {
+    pthread_mutex_lock(&f->trava);
+    f->gravacao_parou = 1;
+    pthread_cond_broadcast(&f->mudou);
+    pthread_mutex_unlock(&f->trava);
+}
+
+// O que a thread de gravação recebe e o que ela produz (a thread principal só lê o produto depois do join).
+struct gravacao {
+    struct fila_de_blocos *fila;
+    const struct configuracao *config;
+    volatile struct shared_control *ctrl;
+    int fluxo;
+    FILE *arquivo;
+    size_t bytes_por_bloco;
+    double segundos_por_bloco, instante_da_largada;
+    struct resultado *resultado;
+    struct contadores_integridade *integridade;
+    uint32_t crc_amostras;
+    struct timespec fim_captura;
+    double instante_primeiro, instante_ultimo;
+    uint16_t valor_mudo;
+};
+
+// A thread de gravação: cada bloco da fila vai para o disco (ou para o stdout), na ordem, com as estatísticas, o CRC,
+// a conferência da integridade e a linha de progresso. Um erro para a captura inteira (parar_a_gravacao). Depois de um
+// sinal, ela esvazia a fila: os blocos já copiados são da captura e vão para o arquivo.
+static void *gravar_os_blocos(void *argumento) {
+    struct gravacao *g = argumento;
+    sigset_t todos;
+    sigfillset(&todos);
+    pthread_sigmask(SIG_BLOCK, &todos, NULL);        // os sinais (Ctrl+C, o Parar) ficam com a thread principal
+    const struct configuracao *config = g->config;
+    struct resultado *r = g->resultado;
+    struct bloco_da_fila *bloco;
+    unsigned ocupacao;
+    int encheu;
+    while ((bloco = proximo_da_fila(g->fila, &ocupacao, &encheu)) != NULL) {
+        if (encheu) {
+            aviso("a fila de gravação encheu (%u blocos, %.0f s): o %s não acompanhou a captura. Se a PRU encher os "
+                  "dois buffers antes de uma vaga, o fim acusa os buffers sobrescritos.", g->fila->capacidade,
+                  g->fila->capacidade * g->segundos_por_bloco, config->continua ? "envio" : "disco");
+        }
+        const uint16_t *amostras = bloco->amostras;
+        int mudo = amostras_todas_iguais(amostras, AMOSTRAS_CONFERIDAS_ADC_MUDO);
+        size_t gravadas = config->amostras_por_bloco;
+        double comeco = segundos_monotonicos();
+        int falhou = config->continua
+                     ? enviar(g->fluxo, amostras, g->bytes_por_bloco) != 0
+                     : (gravadas = fwrite(amostras, sizeof(uint16_t), config->amostras_por_bloco, g->arquivo))
+                       != config->amostras_por_bloco;
+        int erro_da_gravacao = errno;
+        double gasto = segundos_monotonicos() - comeco;
+        r->pior_gravacao_s = gasto > r->pior_gravacao_s ? gasto : r->pior_gravacao_s;
+        if (falhou && config->continua && saida_se_foi(erro_da_gravacao)) {
+            if (erro_da_gravacao == EPIPE) {
+                erro("a saída fechou no bloco %llu: quem recebia a captura parou (a conexão caiu?). A captura "
+                     "foi encerrada; do outro lado, ela vai até o último bloco que chegou inteiro.", r->blocos + 1);
+            } else {
+                erro("a saída não andou por %.0f s no bloco %llu: quem recebia a captura sumiu (a conexão caiu "
+                     "sem aviso?). A captura foi encerrada; do outro lado, ela vai até o último bloco que chegou "
+                     "inteiro.", manter_execucao ? ESPERA_DA_SAIDA_S : ESPERA_DA_SAIDA_PARANDO_S, r->blocos + 1);
+            }
+            r->saida_fechada = 1;
+            manter_execucao = 0;
+            parar_a_gravacao(g->fila);
+            break;
+        }
+        if (falhou) {
+            erro("a gravação do bloco %llu parou em %zu de %u amostras (%s): disco cheio? A captura foi "
+                 "encerrada.", r->blocos + 1, gravadas, config->amostras_por_bloco, strerror(erro_da_gravacao));
+            r->erro_escrita = 1;
+            manter_execucao = 0;
+            parar_a_gravacao(g->fila);
+            break;
+        }
+        acumular_estatisticas(amostras, config->amostras_por_bloco, config->num_canais, r->amostras, r->canais);
+        r->blocos++;
+        r->amostras += gravadas;
+        g->crc_amostras = atualizar_crc32(g->crc_amostras, amostras, g->bytes_por_bloco);
+        g->fim_captura = bloco->visto_no_relogio;
+        // [11/11/2026] O relógio da taxa medida é o do instante em que o bloco foi VISTO pronto (a thread principal o
+        // marca antes da cópia), e não o de depois da gravação.
+        g->instante_ultimo = bloco->visto;
+        if (r->blocos == 1) {
+            g->instante_primeiro = bloco->visto;
+        }
+        conferir_integridade(&bloco->contadores, g->integridade);
+        if (progresso_json) {
+            char saturadas_json[200];
+            unsigned long long saturadas[ADS8688_MAX_CANAIS];
+            for (int k = 0; k < config->num_canais; k++) {
+                saturadas[k] = (unsigned long long)r->canais[k].saturadas;
+            }
+            const struct contadores_integridade *c = g->integridade;
+            progresso("bloco", ",\"bloco\":%llu,\"blocos\":%llu,\"amostras\":%llu,\"t_s\":%.6f,"
+                      "\"gravacao_ms\":%.1f,\"fila\":%u,\"amostras_atrasadas\":%u,\"buffers_sobrescritos\":%u,"
+                      "\"quadros_preambulo_ruim\":%u,\"folga_minima_ciclos\":%u,\"atraso_maximo_ciclos\":%u,"
+                      "\"divergencias_fase_a\":%u,\"divergencias_fase_c\":%u,\"ciclos_rebase\":%u,"
+                      "\"saturadas\":%s",
+                      r->blocos, config->blocos, r->amostras, bloco->visto - g->instante_da_largada,
+                      1e3 * gasto, ocupacao, c->amostras_atrasadas, c->buffers_sobrescritos,
+                      c->quadros_preambulo_ruim, c->folga_minima_ciclos, c->atraso_maximo_ciclos,
+                      c->divergencias_fase_a, c->divergencias_fase_c, g->ctrl->ciclos_rebase,
+                      lista_json(saturadas_json, sizeof(saturadas_json), saturadas, config->num_canais));
+        }
+        if (mudo) {
+            g->valor_mudo = amostras[0];
+            r->adc_mudo = 1;
+            manter_execucao = 0;
+            parar_a_gravacao(g->fila);
+            break;
+        }
+        if (!terminal_stdout) {
+            detalhe("bloco %llu gravado (buffer %c, %.0f ms; %u na fila)", r->blocos, 'A' + bloco->buffer,
+                    1e3 * gasto, ocupacao - 1u);
+        }
+        mostrar_progresso(r->blocos, config->blocos, g->segundos_por_bloco);
+        liberar_da_fila(g->fila);
+    }
+    return NULL;
+}
+
 int main(int argc, char *argv[]) {
     instalar_sinais();
     setvbuf(stdout, NULL, _IOLBF, 0);   // num log (2>&1), stdout e stderr na ordem em que aconteceram
@@ -2950,7 +3301,8 @@ int main(int argc, char *argv[]) {
         erro("não deu para preparar a saída contínua no stdout (%s).", strerror(errno));
         return SAIDA_ERRO;
     }
-    double segundos_por_bloco = (double)SAMPLES_PER_BUFFER * (double)config.ticks / (double)PRU_CLOCK_HZ;
+    double segundos_por_bloco = (double)config.amostras_por_bloco * (double)config.ticks / (double)PRU_CLOCK_HZ;
+    size_t bytes_por_bloco = (size_t)config.amostras_por_bloco * sizeof(uint16_t);
     struct sistema sistema;
     ler_sistema(&sistema);
     imprimir_configuracao(&config, &sistema, segundos_por_bloco);
@@ -2969,6 +3321,15 @@ int main(int argc, char *argv[]) {
     };
     volatile uint32_t *prontos[BUFFERS_PING_PONG] = {&ctrl->buffer_0_ready, &ctrl->buffer_1_ready};
 
+    // A fila de gravação, antes de a PRU começar (a memória tocada: nada de faltar no meio da captura).
+    struct fila_de_blocos fila;
+    if (abrir_fila(&fila, bytes_por_bloco, sistema.memoria_disponivel_kib) != 0) {
+        fechar_placa(&placa);
+        return SAIDA_ERRO;
+    }
+    detalhe("fila de gravação: %u blocos (%.1f MiB, %.1f s)", fila.capacidade,
+            (double)fila.capacidade * (double)bytes_por_bloco / 1048576.0, fila.capacidade * segundos_por_bloco);
+
     if (reiniciar_pru_antes_da_captura(ctrl) != 0) {
         fechar_placa(&placa);
         return SAIDA_ERRO;
@@ -2976,7 +3337,7 @@ int main(int argc, char *argv[]) {
 
     // A PRU lê a configuração só depois de config_ready = 1. O versao_protocolo_pru já está em 0 (o aviso de "pronta").
     escrever_configuracao_da_pru(ctrl, bytes_por_buffer, config.ticks, config.mascara, config.range_sel,
-                                 config.atrasos_cs, config.modo_spi);
+                                 config.atrasos_cs, config.modo_spi, config.amostras_por_bloco);
     // [11/11/2026] O instante do cabeçalho é o de agora, quando o ARM solta a PRU: a 1ª amostra sai poucos ms depois
     // (a configuração do ADC e a espera de acomodação da PRU). Até aqui era o do começo do programa, antes de a PRU ser
     // reiniciada: de 60 a 600 ms adiantado, mais que a fração de segundo que o cabeçalho v8 guarda.
@@ -3006,7 +3367,7 @@ int main(int argc, char *argv[]) {
     }
     if (config.blocos != 0 && disco_livre_kib != VALOR_DESCONHECIDO) {
         double precisa_kib = ((double)CABECALHO_TAMANHO_TOTAL +
-                              (double)config.blocos * (double)bytes_por_buffer) / 1024.0;
+                              (double)config.blocos * (double)bytes_por_bloco) / 1024.0;
         if ((double)disco_livre_kib < precisa_kib) {
             aviso("a captura precisa de %.0f MiB e o disco de '%s' tem %.0f MiB livres: ela vai parar quando ele "
                   "encher.", precisa_kib / 1024.0, config.arquivo, (double)disco_livre_kib / 1024.0);
@@ -3028,7 +3389,7 @@ int main(int argc, char *argv[]) {
     for (int k = 0; k < config.num_canais; k++) {
         h->lista_canais[k] = (uint8_t)config.canais[k];
     }
-    h->samples_per_buffer = SAMPLES_PER_BUFFER;
+    h->samples_per_buffer = config.amostras_por_bloco;
     h->bytes_por_amostra = (uint32_t)sizeof(uint16_t);
     h->pru_clock_hz = PRU_CLOCK_HZ;
     h->sample_period_ticks = config.ticks;
@@ -3108,11 +3469,12 @@ int main(int argc, char *argv[]) {
     }
     progresso("inicio", ",\"id_captura\":\"%s\",\"continua\":%s,\"frequencia_hz\":%u,\"taxa_real_hz\":%.6f,"
               "\"canais\":%s,\"blocos\":%llu,\"amostras_por_bloco\":%u,\"bytes_por_bloco\":%zu,"
-              "\"bytes_do_cabecalho\":%u,\"segundos_por_bloco\":%.6f,\"versao_protocolo_pru\":%u", id_json,
+              "\"bytes_do_cabecalho\":%u,\"segundos_por_bloco\":%.6f,\"versao_protocolo_pru\":%u,"
+              "\"bloco_automatico\":%s,\"fila_blocos\":%u", id_json,
               config.continua ? "true" : "false", config.frequencia, (double)PRU_CLOCK_HZ / (double)config.ticks,
               lista_json(canais_json, sizeof(canais_json), canais_da_lista, config.num_canais), config.blocos,
-              SAMPLES_PER_BUFFER, bytes_por_buffer, CABECALHO_TAMANHO_TOTAL, segundos_por_bloco,
-              ctrl->versao_protocolo_pru);
+              config.amostras_por_bloco, bytes_por_bloco, CABECALHO_TAMANHO_TOTAL, segundos_por_bloco,
+              ctrl->versao_protocolo_pru, config.bloco_automatico ? "true" : "false", fila.capacidade);
 
     // --- Laço de blocos --------------------------------------------------------------------------------------------
     // Sem descarte de amostra: no AUTO_RST, o quadro do próprio AUTO_RST (na configuração, nunca gravado) é o que traz
@@ -3125,109 +3487,55 @@ int main(int argc, char *argv[]) {
     for (int k = 0; k < ADS8688_MAX_CANAIS; k++) {
         resultado.canais[k].minimo = 0xFFFFu;
     }
-    struct timespec fim_captura = inicio_captura;
-    double instante_primeiro = 0.0, instante_ultimo = 0.0;
-    uint16_t valor_mudo = 0;
-    // [v9, 11/11/2026] Cada bloco é copiado UMA vez da DDR (mapeada sem cache: é a parte lenta, ~150 ms por 2 MB) para
-    // a memória do programa, e é a cópia que vai para o disco e para o CRC das amostras. O buffer da PRU fica livre
-    // assim que a cópia termina, e não depois da gravação: um cartão que trave por 2 s não vira mais sobrescrita.
-    static uint16_t copia_do_bloco[SAMPLES_PER_BUFFER];
-    uint32_t crc_amostras = 0u;
+    // [BLOCO CONFIGURÁVEL, 05/12/2026] Duas threads: esta só copia cada bloco pronto da DDR (mapeada sem cache: a parte
+    // lenta, ~150 ms por 2 MB) para uma vaga da fila e devolve o buffer à PRU; a de gravação (gravar_os_blocos) grava,
+    // na ordem, e faz as contas de cada bloco. Desde a v9 (11/11/2026) o buffer já era devolvido antes da gravação; a
+    // fila estende isso a muitos blocos: um cartão que trave por segundos não vira sobrescrita.
+    struct gravacao gravacao = {
+        .fila = &fila, .config = &config, .ctrl = ctrl, .fluxo = fluxo, .arquivo = arquivo,
+        .bytes_por_bloco = bytes_por_bloco, .segundos_por_bloco = segundos_por_bloco,
+        .instante_da_largada = instante_da_largada, .resultado = &resultado, .integridade = &integridade,
+        .crc_amostras = 0u, .fim_captura = inicio_captura, .instante_primeiro = 0.0, .instante_ultimo = 0.0,
+        .valor_mudo = 0,
+    };
     mostrar_progresso(0, config.blocos, segundos_por_bloco);
-    while (manter_execucao && (config.blocos == 0 || resultado.blocos < config.blocos)) {
+    pthread_t gravadora;
+    if (pthread_create(&gravadora, NULL, gravar_os_blocos, &gravacao) != 0) {
+        erro("não deu para criar a thread de gravação.");
+        fechar_fila(&fila);
+        return abortar_captura(arquivo, ddr_map, bytes_por_buffer * BUFFERS_PING_PONG, ctrl_map, mem_fd);
+    }
+    unsigned long long copiados = 0;
+    while (manter_execucao && !a_gravacao_parou(&fila) && (config.blocos == 0 || copiados < config.blocos)) {
         for (unsigned b = 0; b < BUFFERS_PING_PONG && manter_execucao; b++) {
-            if (!*prontos[b] || (config.blocos != 0 && resultado.blocos >= config.blocos)) {
+            if (!*prontos[b] || (config.blocos != 0 && copiados >= config.blocos)) {
                 continue;
             }
-            double inicio = segundos_monotonicos();     // o bloco foi visto pronto: no máximo uma volta (2 ms) depois da PRU
-            struct timespec visto;
-            clock_gettime(CLOCK_REALTIME, &visto);
-            memcpy(copia_do_bloco, (const void *)buffers[b], bytes_por_buffer);
-            // [13/11/2026] Os contadores que valem até este bloco: lidos com a cópia, antes de liberar o buffer. A PRU
-            // não para no último bloco que o ARM grava: segue enchendo o outro buffer e os publica de novo na troca
-            // seguinte, um bloco depois (~2,5 s na maior taxa). Até aqui eles eram lidos depois da GRAVAÇÃO e outra
-            // vez no fim, e um disco que demorasse mais que isso no último bloco punha no cabeçalho os eventos de um
-            // bloco que não está no arquivo (com dois blocos de demora, também um buffer "sobrescrito" e o código 3).
-            // Agora a janela é a da cópia (~150 ms), e não a do disco. Eles saem 3 a 6 amostras depois da marca de
-            // pronto (evento 4 de spi_core.asm): depois da cópia, já saíram.
-            struct contadores_integridade ate_este_bloco = ler_contadores_integridade(ctrl);
+            struct bloco_da_fila *vaga = vaga_da_fila(&fila);
+            if (vaga == NULL) {
+                break;
+            }
+            vaga->visto = segundos_monotonicos();     // o bloco foi visto pronto: no máximo uma volta (2 ms) depois
+            clock_gettime(CLOCK_REALTIME, &vaga->visto_no_relogio);
+            memcpy(vaga->amostras, (const void *)buffers[b], bytes_por_bloco);
+            // [13/11/2026] Os contadores que valem até este bloco: lidos com a cópia, antes de liberar o buffer (eles
+            // saem 3 a 6 amostras depois da marca de pronto, evento 4 de spi_core.asm: depois da cópia, já saíram).
+            vaga->contadores = ler_contadores_integridade(ctrl);
             *prontos[b] = 0;
-            int mudo = amostras_todas_iguais(copia_do_bloco, AMOSTRAS_CONFERIDAS_ADC_MUDO);
-            size_t gravadas = SAMPLES_PER_BUFFER;
-            int falhou = config.continua
-                         ? enviar(fluxo, copia_do_bloco, bytes_por_buffer) != 0
-                         : (gravadas = fwrite(copia_do_bloco, sizeof(uint16_t), SAMPLES_PER_BUFFER, arquivo))
-                           != SAMPLES_PER_BUFFER;
-            int erro_da_gravacao = errno;
-            double gasto = segundos_monotonicos() - inicio;
-            resultado.pior_gravacao_s = gasto > resultado.pior_gravacao_s ? gasto : resultado.pior_gravacao_s;
-            if (falhou && config.continua && saida_se_foi(erro_da_gravacao)) {
-                if (erro_da_gravacao == EPIPE) {
-                    erro("a saída fechou no bloco %llu: quem recebia a captura parou (a conexão caiu?). A captura "
-                         "foi encerrada; do outro lado, ela vai até o último bloco que chegou inteiro.",
-                         resultado.blocos + 1);
-                } else {
-                    erro("a saída não andou por %.0f s no bloco %llu: quem recebia a captura sumiu (a conexão caiu "
-                         "sem aviso?). A captura foi encerrada; do outro lado, ela vai até o último bloco que chegou "
-                         "inteiro.", manter_execucao ? ESPERA_DA_SAIDA_S : ESPERA_DA_SAIDA_PARANDO_S,
-                         resultado.blocos + 1);
-                }
-                resultado.saida_fechada = 1;
-                manter_execucao = 0;
-                break;
-            }
-            if (falhou) {
-                erro("a gravação do bloco %llu parou em %zu de %u amostras (%s): disco cheio? A captura foi "
-                     "encerrada.", resultado.blocos + 1, gravadas, SAMPLES_PER_BUFFER, strerror(erro_da_gravacao));
-                resultado.erro_escrita = 1;
-                manter_execucao = 0;
-                break;
-            }
-            acumular_estatisticas(copia_do_bloco, SAMPLES_PER_BUFFER, config.num_canais, resultado.amostras,
-                                  resultado.canais);
-            resultado.blocos++;
-            resultado.amostras += gravadas;
-            crc_amostras = atualizar_crc32(crc_amostras, copia_do_bloco, bytes_por_buffer);
-            fim_captura = visto;
-            // [11/11/2026] O relógio da taxa medida é o do instante em que o bloco foi VISTO pronto. Até aqui era o de
-            // depois da gravação: um bloco que demorasse 100 ms a mais no disco (o 1º, com o arquivo recém-criado)
-            // deslocava a taxa de uma captura de 2 blocos em 4 %.
-            instante_ultimo = inicio;
-            if (resultado.blocos == 1) {
-                instante_primeiro = inicio;
-            }
-            conferir_integridade(&ate_este_bloco, &integridade);
-            if (progresso_json) {
-                char saturadas_json[200];
-                unsigned long long saturadas[ADS8688_MAX_CANAIS];
-                for (int k = 0; k < config.num_canais; k++) {
-                    saturadas[k] = (unsigned long long)resultado.canais[k].saturadas;
-                }
-                progresso("bloco", ",\"bloco\":%llu,\"blocos\":%llu,\"amostras\":%llu,\"t_s\":%.6f,"
-                          "\"gravacao_ms\":%.1f,\"amostras_atrasadas\":%u,\"buffers_sobrescritos\":%u,"
-                          "\"quadros_preambulo_ruim\":%u,\"folga_minima_ciclos\":%u,\"atraso_maximo_ciclos\":%u,"
-                          "\"divergencias_fase_a\":%u,\"divergencias_fase_c\":%u,\"ciclos_rebase\":%u,"
-                          "\"saturadas\":%s",
-                          resultado.blocos, config.blocos, resultado.amostras, inicio - instante_da_largada,
-                          1e3 * gasto, integridade.amostras_atrasadas, integridade.buffers_sobrescritos,
-                          integridade.quadros_preambulo_ruim, integridade.folga_minima_ciclos,
-                          integridade.atraso_maximo_ciclos, integridade.divergencias_fase_a,
-                          integridade.divergencias_fase_c, ctrl->ciclos_rebase,
-                          lista_json(saturadas_json, sizeof(saturadas_json), saturadas, config.num_canais));
-            }
-            if (mudo) {
-                valor_mudo = copia_do_bloco[0];
-                resultado.adc_mudo = 1;
-                manter_execucao = 0;
-                break;
-            }
-            if (!terminal_stdout) {
-                detalhe("bloco %llu gravado (buffer %c, %.0f ms)", resultado.blocos, 'A' + b, 1e3 * gasto);
-            }
-            mostrar_progresso(resultado.blocos, config.blocos, segundos_por_bloco);
+            vaga->buffer = b;
+            publicar_na_fila(&fila);
+            copiados++;
         }
         usleep(2000);
     }
+    nada_mais_na_fila(&fila);
+    pthread_join(gravadora, NULL);
+    uint32_t crc_amostras = gravacao.crc_amostras;
+    struct timespec fim_captura = gravacao.fim_captura;
+    double instante_primeiro = gravacao.instante_primeiro, instante_ultimo = gravacao.instante_ultimo;
+    uint16_t valor_mudo = gravacao.valor_mudo;
+    detalhe("a fila de gravação chegou a %u de %u blocos", fila.maior_ocupacao, fila.capacidade);
+    fechar_fila(&fila);
     if (progresso_ativo) {
         putchar('\n');
         progresso_ativo = 0;
@@ -3250,7 +3558,8 @@ int main(int argc, char *argv[]) {
     if (resultado.blocos >= 2 && instante_ultimo > instante_primeiro) {
         // Entre o 1º e o último bloco, pelo relógio do ARM: cada instante tem até 2 ms de atraso (o passo do laço),
         // ~0,1 % com 2 blocos de 2,6 s e proporcionalmente menos com mais blocos.
-        resultado.taxa_medida = (double)(resultado.blocos - 1) * SAMPLES_PER_BUFFER / (instante_ultimo - instante_primeiro);
+        resultado.taxa_medida = (double)(resultado.blocos - 1) * config.amostras_por_bloco /
+                                (instante_ultimo - instante_primeiro);
     }
     if (resultado.blocos == 0 && !resultado.adc_mudo) {
         aviso("nenhum bloco gravado: '%s' tem só o cabeçalho.", config.continua ? "stdout" : config.arquivo);

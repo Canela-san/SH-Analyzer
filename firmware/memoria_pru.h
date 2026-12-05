@@ -9,13 +9,14 @@
 #define DDR_RESERVED_PHYS   0x9F000000
 
 // ==============================================================================
-// Amostras por buffer (versão de produção, sem captura de preâmbulo - cada
-// amostra ocupa 2 bytes, só o dado real do ADC). Este valor TEM que bater
-// exatamente com o "LDI r4" hardcoded em spi_core.asm - lá não dá pra usar
-// #define, o valor está escrito diretamente em hexadecimal:
+// Amostras por buffer: o MÁXIMO (cada amostra ocupa 2 bytes, só o dado real do
+// ADC) -- o tamanho de cada um dos dois buffers reservados na DDR, e o tamanho
+// fixo de todo buffer até 05/12/2026. Desde então, o tamanho de cada captura
+// vem do ARM (amostras_por_buffer, abaixo), de AMOSTRAS_POR_BUFFER_MIN a este;
+// 0 nele = este. O valor TEM que bater com o "LDI r4" do spi_core.asm (o do
+// 0), escrito lá em hexadecimal:
 //   LDI r4.w0, 0x0000
 //   LDI r4.w2, 0x0010    ; 0x00100000 = 1.048.576
-// Se um dia mudar esse número, tem que mudar dos dois lados
 // (tests/test_contrato_firmware.py confere que os dois são o mesmo).
 //
 // [MODO AUTOMÁTICO] Isto não muda com a migração do modo manual para o modo
@@ -28,6 +29,12 @@
 // auto_seq_mask abaixo), não o tamanho ou a forma dos buffers.
 // ==============================================================================
 #define SAMPLES_PER_BUFFER  1048576
+
+// [BLOCO CONFIGURÁVEL, 05/12/2026] O menor buffer que o ler_adc aceita (amostras). A PRU precisa de mais de 7 (os
+// eventos 1 a 7 de cada troca, spi_core.asm); o ARM, de um buffer que leve bem mais que a volta do laço dele (2 ms)
+// mais a cópia: 1024 amostras são ~2,4 ms na maior taxa, e o ARM só copia (a gravação é de outra thread). Abaixo
+// disso, cada bloco custaria mais de troca que de dado.
+#define AMOSTRAS_POR_BUFFER_MIN 1024
 
 // Número máximo de canais simultâneos numa captura: é o número de entradas
 // físicas do ADS8688 (canais 0-7). Usado hoje só do lado ARM (ler_adc.c),
@@ -67,7 +74,7 @@ struct shared_control {
     // de 0 a 7, então os bits acima nunca vêm ligados.
     //
     // Efeito colateral positivo desta simplificação: a struct caiu de 64
-    // para 32 bytes (hoje são 88, com range_sel, os contadores, os atrasos, a grade de tempo e o SPI abaixo) -- menos RAM compartilhada sincronizada manualmente
+    // para 32 bytes (hoje são 92, com range_sel, os contadores, os atrasos, a grade de tempo e o SPI abaixo) -- menos RAM compartilhada sincronizada manualmente
     // entre ARM e PRU, e um handshake de configuração inicial mais rápido
     // (uma palavra de 32 bits a menos para escrever antes de sinalizar
     // config_ready=1).
@@ -171,6 +178,13 @@ struct shared_control {
     volatile uint32_t modo_spi;              // Offset 76
     volatile uint32_t divergencias_fase_a;   // Offset 80
     volatile uint32_t divergencias_fase_c;   // Offset 84
+
+    // --- [BLOCO CONFIGURÁVEL, 05/12/2026] ARM -> PRU, antes de config_ready=1 -------------------------------------
+    //   amostras_por_buffer: o tamanho de cada buffer da captura, em amostras (todas as dos canais, intercaladas), de
+    //     AMOSTRAS_POR_BUFFER_MIN a SAMPLES_PER_BUFFER; 0 = SAMPLES_PER_BUFFER, o tamanho fixo de antes. Lido pela PRU
+    //     uma vez, na configuração (o r4 do spi_core.asm). Um buffer menor chega antes ao ARM: a 20 kS/s, o de
+    //     1.048.576 amostras levava 52 s para encher, e a captura só mostrava alguma coisa depois disso.
+    volatile uint32_t amostras_por_buffer;   // Offset 88
 };
 
 #define MODO_SPI_LENTO    0u   // o SPI de antes (ler_adc --spi lenta)
@@ -186,7 +200,10 @@ struct shared_control {
 // 5 = 11/11/2026: a PRU espera 2 ms depois de configurar o ADS8688 (o transitório de troca de faixa já acabou na 1ª
 //     amostra). O laço principal e esta struct são os mesmos do protocolo 4; o número muda para o ler_adc recusar um
 //     fw_pru.out sem a espera, e para a análise saber, pelo cabeçalho, se o começo da captura vale.
-#define VERSAO_PROTOCOLO_PRU 5u
+// 6 = 05/12/2026: o tamanho do buffer vem do ARM (amostras_por_buffer, offset 88; o r4 do spi_core.asm). O laço
+//     principal é o mesmo do protocolo 5; o número muda para o ler_adc recusar um fw_pru.out de buffer fixo (ele
+//     ignoraria o tamanho pedido, e o ARM esperaria blocos que nunca chegam).
+#define VERSAO_PROTOCOLO_PRU 6u
 
 // Atrasos de CS padrão (iterações de 2 ciclos): o mínimo do datasheet (30/10/30 ns), desde 21/10/2026.
 #define ATRASO_CS_SETUP_PADRAO 3u

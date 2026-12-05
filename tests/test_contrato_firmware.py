@@ -426,14 +426,22 @@ def sem_comentarios_asm(texto: str) -> str:
 
 
 def test_amostras_por_buffer_sao_as_mesmas_no_c_no_assembly_e_nos_scripts():
-    """SAMPLES_PER_BUFFER é sincronizado à mão: o assembly não enxerga o #define (o valor está escrito em dois LDI de
-    16 bits). Se um lado mudar sozinho, a PRU enche um buffer de um tamanho e o ARM grava blocos de outro."""
+    """SAMPLES_PER_BUFFER (o máximo, e o tamanho quando o ARM não pede outro) é sincronizado à mão: o assembly não
+    enxerga o #define (o valor está escrito em dois LDI de 16 bits). Se um lado mudar sozinho, a PRU enche um buffer de
+    um tamanho e o ARM grava blocos de outro. E o tamanho pedido vem do offset do amostras_por_buffer."""
     h = _memoria_pru_sem_comentarios()
     no_c = inteiro_c(re.search(r"#\s*define\s+SAMPLES_PER_BUFFER\s+(\w+)", h).group(1))
     asm = sem_comentarios_asm((FIRMWARE / "spi_core.asm").read_text(encoding="utf-8"))
     baixo = int(re.search(r"LDI\s+r4\.w0\s*,\s*(\w+)", asm).group(1), 0)
     alto = int(re.search(r"LDI\s+r4\.w2\s*,\s*(\w+)", asm).group(1), 0)
     assert (alto << 16) | baixo == no_c
+    corpo = re.search(r"struct\s+shared_control\s*\{(.*?)\}", h, re.S).group(1)
+    offsets = {nome: 4 * i for i, nome in enumerate(re.findall(r"uint32_t\s+(\w+)\s*;", corpo))}
+    assert offsets["amostras_por_buffer"] == 88 and "LBBO &r4, r14, 88, 4" in asm
+    minimo = inteiro_c(re.search(r"#\s*define\s+AMOSTRAS_POR_BUFFER_MIN\s+(\w+)", h).group(1))
+    assert 7 < minimo < no_c         # a PRU precisa de mais de 7 (os eventos de cada troca)
+    from sh_placa.pedido import AMOSTRAS_POR_BLOCO_MAXIMO, AMOSTRAS_POR_BLOCO_MINIMO
+    assert (AMOSTRAS_POR_BLOCO_MINIMO, AMOSTRAS_POR_BLOCO_MAXIMO) == (minimo, no_c)
     comum = (FIRMWARE / "coleta" / "comum.sh").read_text(encoding="utf-8")
     assert int(re.search(r"^AMOSTRAS_POR_BLOCO=(\d+)", comum, re.M).group(1)) == no_c
     from pru_falsa import AMOSTRAS_POR_BLOCO, CAMPOS
