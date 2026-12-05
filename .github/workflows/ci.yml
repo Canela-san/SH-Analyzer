@@ -153,7 +153,7 @@ jobs:
     # Os tipos, começando pelo que não tem o Qt: o sh_placa e os dados/ da interface ([tool.pyright] do
     # pyproject.toml). Falha se os erros passam do número de quando ele entrou (scripts/ci.sh, MAXIMO_DO_PYRIGHT).
     if: github.event_name != 'schedule'
-    name: pyright (o sh_placa e os dados da interface)
+    name: pyright e complexidade
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -164,3 +164,6 @@ jobs:
 
       - name: pyright
         run: scripts/ci.sh pyright
+
+      - name: A catraca de complexidade
+        run: scripts/ci.sh complexidade

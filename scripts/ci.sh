@@ -16,6 +16,8 @@
 #                                  roda 3): a rodada noturna
 #   scripts/ci.sh pyright          os tipos do sh_placa e dos dados/ da interface ([tool.pyright] do pyproject.toml);
 #                                  falha se os erros passam do MAXIMO_DO_PYRIGHT (o número só desce)
+#   scripts/ci.sh complexidade     a catraca da complexidade ciclomática (o C901 do ruff): falha se as funções acima
+#                                  de 10 passam do MAXIMO_DE_COMPLEXAS (o número só desce) ou se alguma passa de 30
 #
 # A CI do GitHub divide os testes sem o Qt em duas partes em cada Python e a interface em quatro (os jobs em
 # paralelo); aqui, o mesmo com `testes 3.13 --parte K/2` e `interface K/4`.
@@ -31,6 +33,11 @@ readonly PYRIGHT="pyright[nodejs]==1.1.414"     # versão FIXA, com o Node.js nu
 # Os erros do pyright em 03/12/2026, quando ele entrou: a CI falha se o número sobe, e ele só desce (ao corrigir,
 # baixe-o para o novo número; a maioria é o tipo dos vetores do NumPy no desenho das figuras).
 readonly MAXIMO_DO_PYRIGHT=269
+# A catraca de complexidade (QLD-01 do docs/master-plan.md): as funções com complexidade ciclomática acima de 10 em
+# 05/12/2026, no código do aplicativo e no agente da placa. Só desce: ao simplificar uma, baixe o número. Nenhuma
+# função passa de COMPLEXIDADE_MAXIMA (a meta da v2.0.0: menos de 40 acima de 10).
+readonly MAXIMO_DE_COMPLEXAS=126
+readonly COMPLEXIDADE_MAXIMA=30
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
@@ -109,6 +116,28 @@ tipos() {
     fi
 }
 
+complexidade() {
+    etapa "complexidade: no máximo ${MAXIMO_DE_COMPLEXAS} funções acima de 10, nenhuma acima de ${COMPLEXIDADE_MAXIMA}"
+    local onde=(scripts firmware/agente/shan_agente.py) acima piores
+    acima=$(uvpy 3.13 sem_qt ruff check --select C901 --config lint.mccabe.max-complexity=10 --output-format concise \
+        --no-cache "${onde[@]}" | grep -c ' C901 ' || true)
+    piores=$(uvpy 3.13 sem_qt ruff check --select C901 --config "lint.mccabe.max-complexity=${COMPLEXIDADE_MAXIMA}" \
+        --output-format concise --no-cache "${onde[@]}" | grep ' C901 ' || true)
+    echo "${acima} funções acima de 10"
+    if [[ -n $piores ]]; then
+        echo "$piores"
+        echo "Acima de ${COMPLEXIDADE_MAXIMA}: divida a função em passos com nome." >&2
+        return 1
+    fi
+    if (( acima > MAXIMO_DE_COMPLEXAS )); then
+        echo "Mais funções complexas que as ${MAXIMO_DE_COMPLEXAS} de antes: simplifique a nova (ruff check --select C901)." >&2
+        return 1
+    fi
+    if (( acima < MAXIMO_DE_COMPLEXAS )); then
+        echo "Menos funções complexas que antes: baixe o MAXIMO_DE_COMPLEXAS do scripts/ci.sh para ${acima}."
+    fi
+}
+
 firmware() {
     etapa "gcc -Werror: firmware/ler_adc.c (o clpru da PRU é proprietário e fica de fora)"
     gcc -std=gnu11 -Wall -Wextra -Werror -fsyntax-only firmware/ler_adc.c
@@ -127,15 +156,16 @@ firmware() {
 command -v zpaq > /dev/null || echo "Aviso: sem o zpaq, os testes do compactar_amostras são pulados (sudo apt install zpaq)." >&2
 
 case "${1:-tudo}" in
-    tudo)      firmware; tipos; suite 3.13 com_qt; suite 3.10 sem_qt -m "not e2e" ;;
-    rapido)    suite 3.13 sem_qt -m "not e2e"; firmware ;;
+    tudo)      firmware; tipos; complexidade; suite 3.13 com_qt; suite 3.10 sem_qt -m "not e2e" ;;
+    rapido)    suite 3.13 sem_qt -m "not e2e"; complexidade; firmware ;;
     testes)    suite "${2:-3.13}" sem_qt "${@:3}" ;;
     firmware)  firmware ;;
     interface) interface "${2:-}" ;;
     cobertura) cobertura "${@:2}" ;;
     pintura)   pintura "${2:-200}" ;;
     pyright)   tipos ;;
-    -h|--help) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-    *)         echo "Uso: scripts/ci.sh [tudo | rapido | testes [VERSAO] | firmware | interface | cobertura | pintura [N] | pyright]  (--help para detalhes)" >&2; exit 2 ;;
+    complexidade) complexidade ;;
+    -h|--help) sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *)         echo "Uso: scripts/ci.sh [tudo | rapido | testes [VERSAO] | firmware | interface | cobertura | pintura [N] | pyright | complexidade]  (--help para detalhes)" >&2; exit 2 ;;
 esac
 etapa "tudo certo"

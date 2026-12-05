@@ -75,7 +75,7 @@ def test_estado_le_cada_campo(placa):
     assert e["memoria_dos_buffers"]["mem_496m"] is True and e["memoria_dos_buffers"]["ram_sobre_os_buffers"] is None
     assert e["firmware"] == {"firmware": VERSAO_SIMULADA, "python": ".".join(map(str, sys.version_info[:3])),
                              "compilado": True, "ler_adc_antigo": False, "fw_pru": True, "fw_pru_antigo": False,
-                             "fw_pru_instalado": "igual", "protocolo_da_pru": 5}
+                             "fw_pru_instalado": "igual", "protocolo_da_pru": 6}
     binarios = sorted(pasta.glob("*.bin"))
     assert e["capturas"]["quantidade"] == len(binarios) == 3                    # a conferência e duas da tomada
     assert e["capturas"]["bytes"] == sum(f.stat().st_size for f in binarios)

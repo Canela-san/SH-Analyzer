@@ -362,7 +362,14 @@ scripts/ci.sh testes 3.10     # uma versão do Python, sem o Qt: o motor, o sh_p
 scripts/ci.sh firmware        # gcc -Werror no ler_adc.c + shellcheck
 scripts/ci.sh interface       # os testes da interface gráfica (tests/test_gui_*.py e test_interface.py, sem tela)
 scripts/ci.sh interface 1/2   # só a primeira metade deles (--parte K/N: um teste para cada parte, em rodízio)
+scripts/ci.sh complexidade    # a catraca: as funções acima de 10 (o C901) não passam de MAXIMO_DE_COMPLEXAS, nenhuma de 30
 ```
+
+**A catraca de complexidade** (desde 05/12/2026): o `MAXIMO_DE_COMPLEXAS` do `scripts/ci.sh` é o número de funções com
+complexidade ciclomática acima de 10 no aplicativo e no agente, e só desce; nenhuma passa de 30. Uma função nova que
+passe de 10 pede outra simplificada; o jeito usado até aqui é dividir em passos com nome, na mesma ordem (o
+`__post_init__` da `Figura`, o `ler_argumentos` do pedido, a `conferir` do agente). O caminho quente não muda: os
+passos são chamadas de microssegundos, fora dos laços sobre as amostras.
 
 Precisa do `uv` (ele baixa sozinho o Python 3.10 e o `shellcheck`) e do `gcc`. Sem o `zpaq`, os testes do `compactar_amostras` são pulados e o script avisa (a CI o instala).
 

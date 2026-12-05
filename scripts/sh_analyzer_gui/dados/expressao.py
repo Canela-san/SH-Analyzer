@@ -62,6 +62,87 @@ def _onde(no: ast.AST) -> str:
     return f" (na posição {coluna + 1})" if coluna is not None else ""
 
 
+class _Montador:
+    """Monta a conta nó a nó (as funções de ``(a, c)`` que a avaliam sobre os vetores) e anota os canais e o ``a``
+    usados; um nó que não vale levanta :class:`ExpressaoInvalida` com a posição dele."""
+
+    def __init__(self):
+        self.canais: set[int] = set()
+        self.usa_a = False
+
+    def montar(self, no: ast.AST) -> Callable:
+        if isinstance(no, ast.Expression):
+            return self.montar(no.body)
+        if isinstance(no, ast.Constant):
+            return self._constante(no)
+        if isinstance(no, ast.Name):
+            return self._nome(no)
+        if isinstance(no, ast.UnaryOp) and isinstance(no.op, (ast.USub, ast.UAdd)):
+            dentro = self.montar(no.operand)
+            if isinstance(no.op, ast.USub):
+                return lambda a, c: np.negative(dentro(a, c))
+            return dentro
+        if isinstance(no, ast.BinOp):
+            return self._binaria(no)
+        if isinstance(no, ast.Call):
+            return self._chamada(no)
+        if isinstance(no, ast.Tuple):
+            raise ExpressaoInvalida("a vírgula separa os argumentos de uma função: use o ponto nos decimais (0.5)")
+        if isinstance(no, ast.Compare):
+            raise ExpressaoInvalida(f"comparações não valem{_onde(no)}")
+        raise ExpressaoInvalida(f"isto não vale numa expressão: {type(no).__name__}{_onde(no)}")
+
+    @staticmethod
+    def _constante(no: ast.Constant) -> Callable:
+        if isinstance(no.value, bool) or not isinstance(no.value, (int, float)):
+            raise ExpressaoInvalida(f"só números valem como constantes, não {no.value!r}{_onde(no)}")
+        valor = float(no.value)
+        return lambda a, c: valor
+
+    def _nome(self, no: ast.Name) -> Callable:
+        nome = no.id
+        if nome == "a":
+            self.usa_a = True
+            return lambda a, c: a
+        if nome in CONSTANTES:
+            valor = CONSTANTES[nome]
+            return lambda a, c: valor
+        m = _CANAL.match(nome)
+        if m:
+            numero = int(m.group(1))
+            if numero >= CANAIS_MAXIMOS:
+                raise ExpressaoInvalida(f"{nome}: os canais vão de c0 a c{CANAIS_MAXIMOS - 1}")
+            self.canais.add(numero)
+            return lambda a, c: c[numero]
+        if nome in FUNCOES:
+            raise ExpressaoInvalida(f"{nome} é uma função: use {nome}(…){_onde(no)}")
+        raise ExpressaoInvalida(f"nome desconhecido: {nome}{_onde(no)} (use a, c0 a c{CANAIS_MAXIMOS - 1}, pi, e)")
+
+    def _binaria(self, no: ast.BinOp) -> Callable:
+        esquerda, direita = self.montar(no.left), self.montar(no.right)
+        if isinstance(no.op, ast.Pow):
+            if isinstance(no.right, ast.Constant) and isinstance(no.right.value, (int, float)) \
+                    and abs(float(no.right.value)) > EXPOENTE_MAXIMO:
+                raise ExpressaoInvalida(f"o expoente passa de {EXPOENTE_MAXIMO:g}{_onde(no)}")
+            return lambda a, c: np.power(esquerda(a, c), direita(a, c))
+        operacao = _OPERACOES.get(type(no.op))
+        if operacao is None:
+            raise ExpressaoInvalida(f"operação não aceita{_onde(no)} (use + − × ÷ ^)")
+        return lambda a, c: operacao(esquerda(a, c), direita(a, c))
+
+    def _chamada(self, no: ast.Call) -> Callable:
+        if not isinstance(no.func, ast.Name) or no.func.id not in FUNCOES:
+            nome = no.func.id if isinstance(no.func, ast.Name) else "isso"
+            raise ExpressaoInvalida(f"função não aceita: {nome}{_onde(no)} (as que valem: {', '.join(FUNCOES)})")
+        if no.keywords:
+            raise ExpressaoInvalida(f"{no.func.id} não aceita argumentos com nome{_onde(no)}")
+        funcao, aridade = FUNCOES[no.func.id]
+        if len(no.args) != aridade:
+            raise ExpressaoInvalida(f"{no.func.id} recebe {aridade} argumento(s), não {len(no.args)}{_onde(no)}")
+        argumentos = [self.montar(x) for x in no.args]
+        return lambda a, c: funcao(*(f(a, c) for f in argumentos))
+
+
 def compilar(texto: str) -> ContaCompilada:
     """A conta de ``texto``, conferida. Levanta :class:`ExpressaoInvalida`."""
     if not isinstance(texto, str) or not texto.strip():
@@ -76,71 +157,9 @@ def compilar(texto: str) -> ContaCompilada:
     nos = sum(1 for _ in ast.walk(arvore))
     if nos > NOS_MAXIMOS:
         raise ExpressaoInvalida(f"a expressão é longa demais ({nos} partes; o máximo é {NOS_MAXIMOS})")
-    canais: set[int] = set()
-    usa_a = False
-
-    def montar(no: ast.AST) -> Callable:
-        nonlocal usa_a
-        if isinstance(no, ast.Expression):
-            return montar(no.body)
-        if isinstance(no, ast.Constant):
-            if isinstance(no.value, bool) or not isinstance(no.value, (int, float)):
-                raise ExpressaoInvalida(f"só números valem como constantes, não {no.value!r}{_onde(no)}")
-            valor = float(no.value)
-            return lambda a, c: valor
-        if isinstance(no, ast.Name):
-            nome = no.id
-            if nome == "a":
-                usa_a = True
-                return lambda a, c: a
-            if nome in CONSTANTES:
-                valor = CONSTANTES[nome]
-                return lambda a, c: valor
-            m = _CANAL.match(nome)
-            if m:
-                numero = int(m.group(1))
-                if numero >= CANAIS_MAXIMOS:
-                    raise ExpressaoInvalida(f"{nome}: os canais vão de c0 a c{CANAIS_MAXIMOS - 1}")
-                canais.add(numero)
-                return lambda a, c: c[numero]
-            if nome in FUNCOES:
-                raise ExpressaoInvalida(f"{nome} é uma função: use {nome}(…){_onde(no)}")
-            raise ExpressaoInvalida(f"nome desconhecido: {nome}{_onde(no)} (use a, c0 a c{CANAIS_MAXIMOS - 1}, pi, e)")
-        if isinstance(no, ast.UnaryOp) and isinstance(no.op, (ast.USub, ast.UAdd)):
-            dentro = montar(no.operand)
-            if isinstance(no.op, ast.USub):
-                return lambda a, c: np.negative(dentro(a, c))
-            return dentro
-        if isinstance(no, ast.BinOp):
-            esquerda, direita = montar(no.left), montar(no.right)
-            if isinstance(no.op, ast.Pow):
-                if isinstance(no.right, ast.Constant) and isinstance(no.right.value, (int, float)) \
-                        and abs(float(no.right.value)) > EXPOENTE_MAXIMO:
-                    raise ExpressaoInvalida(f"o expoente passa de {EXPOENTE_MAXIMO:g}{_onde(no)}")
-                return lambda a, c: np.power(esquerda(a, c), direita(a, c))
-            operacao = _OPERACOES.get(type(no.op))
-            if operacao is None:
-                raise ExpressaoInvalida(f"operação não aceita{_onde(no)} (use + − × ÷ ^)")
-            return lambda a, c: operacao(esquerda(a, c), direita(a, c))
-        if isinstance(no, ast.Call):
-            if not isinstance(no.func, ast.Name) or no.func.id not in FUNCOES:
-                nome = no.func.id if isinstance(no.func, ast.Name) else "isso"
-                raise ExpressaoInvalida(f"função não aceita: {nome}{_onde(no)} (as que valem: "
-                                        f"{', '.join(FUNCOES)})")
-            if no.keywords:
-                raise ExpressaoInvalida(f"{no.func.id} não aceita argumentos com nome{_onde(no)}")
-            funcao, aridade = FUNCOES[no.func.id]
-            if len(no.args) != aridade:
-                raise ExpressaoInvalida(f"{no.func.id} recebe {aridade} argumento(s), não {len(no.args)}{_onde(no)}")
-            argumentos = [montar(x) for x in no.args]
-            return lambda a, c: funcao(*(f(a, c) for f in argumentos))
-        if isinstance(no, ast.Tuple):
-            raise ExpressaoInvalida("a vírgula separa os argumentos de uma função: use o ponto nos decimais (0.5)")
-        if isinstance(no, ast.Compare):
-            raise ExpressaoInvalida(f"comparações não valem{_onde(no)}")
-        raise ExpressaoInvalida(f"isto não vale numa expressão: {type(no).__name__}{_onde(no)}")
-
-    funcao = montar(arvore)
+    montador = _Montador()
+    funcao = montador.montar(arvore)
+    canais, usa_a = montador.canais, montador.usa_a
     ganho = math.nan
     if not canais:
         with np.errstate(all="ignore"):

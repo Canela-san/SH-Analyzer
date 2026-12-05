@@ -582,12 +582,22 @@ def conferir(f):
     def item(nivel, codigo, texto, correcao=None):
         itens.append({"nivel": nivel, "codigo": codigo, "texto": texto, "correcao": correcao})
 
-    u = f.get("uenv")
-    chaves = (u or {}).get("chaves") or {}
-    kernel = f.get("kernel")
-    overlays = f.get("overlays") or []
+    _conferir_a_pru(f, item)
+    hdmi = _conferir_o_audio(f, item)
+    _conferir_os_pinos(f, hdmi, item)
+    _conferir_a_memoria(f, item)
+    _conferir_o_firmware(f, item)
+    _conferir_o_uenv(f, item)
+    _conferir_o_sistema(f, item)
+    _conferir_as_capturas(f, item)
+    ordem = {"erro": 0, "aviso": 1, "info": 2}
+    return sorted(itens, key=lambda x: ordem[x["nivel"]])
 
-    # A PRU0.
+
+def _conferir_a_pru(f, item):
+    """A PRU0: no remoteproc, o núcleo certo, o estado, o firmware e o overlay."""
+    u = f.get("uenv")
+    kernel = f.get("kernel")
     p = f.get("pru") or {}
     overlay = _problema_do_overlay_da_pru(u, kernel, f.get("dtbo_da_pru") or [])
     if p.get("estado") is None:
@@ -620,7 +630,12 @@ def conferir(f):
         if overlay:
             item("aviso", "overlay_da_pru", overlay[0] + " A PRU pode não aparecer no próximo boot.", overlay[1])
 
-    # O áudio do HDMI: o McASP0 dele disputa os pinos da PRU.
+
+def _conferir_o_audio(f, item):
+    """O áudio do HDMI: o McASP0 dele disputa os pinos da PRU. Devolve os overlays do HDMI."""
+    u = f.get("uenv")
+    chaves = (u or {}).get("chaves") or {}
+    overlays = f.get("overlays") or []
     hdmi = [o for o in overlays if o.upper().startswith("BB-HDMI-")]
     correcao_do_audio = ("Pôr disable_uboot_overlay_audio=1 no /boot/uEnv.txt e reiniciar a placa (o assistente de "
                          "pinos e overlays).")
@@ -631,8 +646,13 @@ def conferir(f):
             and "1" not in (chaves.get("disable_uboot_overlay_audio"), chaves.get("disable_uboot_overlay_video")):
         item("aviso", "audio_hdmi_no_proximo_boot", "O /boot/uEnv.txt não desliga o áudio do HDMI: no próximo boot, o "
              "McASP0 pega os pinos P9_28, P9_29 e P9_31 da PRU.", correcao_do_audio)
+    return hdmi
 
-    # Os pinos.
+
+def _conferir_os_pinos(f, hdmi, item):
+    """Os pinos da PRU no modo certo."""
+    u = f.get("uenv")
+    chaves = (u or {}).get("chaves") or {}
     estados_dos_pinos = f.get("pinos") or {}
     errados = sorted(n for n, info in estados_dos_pinos.items() if info.get("certo") is False)
     desconhecidos = sorted(n for n, info in estados_dos_pinos.items() if info.get("certo") is None)
@@ -647,7 +667,10 @@ def conferir(f):
              "config-pin)." if u is not None and chaves.get("enable_uboot_cape_universal") != "1" else
              "Conferir se a imagem tem o cape universal (o config-pin precisa dele).")
 
-    # A memória dos buffers.
+
+def _conferir_a_memoria(f, item):
+    """A memória dos buffers fora do Linux, agora e no próximo boot."""
+    u = f.get("uenv")
     m = f.get("memoria_dos_buffers") or {}
     mem_no_uenv = (u or {}).get("mem_496m")
     if m.get("mem_496m") is False:
@@ -664,7 +687,9 @@ def conferir(f):
         item("erro", "ram_sobre_os_buffers", "A RAM do Linux cobre os buffers da PRU (0x9F000000 a 0x9F3FFFFF, no "
              "/proc/iomem).", "Pôr mem=496M na linha optargs= do /boot/uEnv.txt e reiniciar a placa.")
 
-    # O firmware.
+
+def _conferir_o_firmware(f, item):
+    """O firmware compilado, em dia com o código e instalado na PRU."""
     fw = f.get("firmware") or {}
     faltam = [n for n, tem in (("ler_adc", fw.get("compilado")), ("fw_pru.out", fw.get("fw_pru"))) if tem is False]
     if faltam:
@@ -686,7 +711,12 @@ def conferir(f):
         item("aviso", "versao_desconhecida", "A pasta do firmware não tem o arquivo VERSAO.",
              "Enviar o firmware pelo aplicativo (ou pelo BeagleBone_Setup.sh enviar).")
 
-    # O /boot/uEnv.txt e o kernel.
+
+def _conferir_o_uenv(f, item):
+    """O /boot/uEnv.txt e o kernel do próximo boot."""
+    u = f.get("uenv")
+    chaves = (u or {}).get("chaves") or {}
+    kernel = f.get("kernel")
     if u is None and "uenv" in f:
         item("aviso", "uenv_ausente", "Não deu para ler o /boot/uEnv.txt: não dá para conferir os overlays e o "
              "mem=496M do próximo boot.")
@@ -699,7 +729,9 @@ def conferir(f):
             linhas = ", ".join(f"a {n}" for n in u["linhas_estranhas"][:5])
             item("info", "uenv_estranho", f"O /boot/uEnv.txt tem linhas que não são comentário nem chave=valor ({linhas}).")
 
-    # O disco, o sistema e as ferramentas.
+
+def _conferir_o_sistema(f, item):
+    """O disco, a temperatura, a carga, a memória e as ferramentas do setup.sh."""
     livre = (f.get("disco") or {}).get("livre_kib")
     if livre is not None:
         minutos = livre * 1024.0 / TAXA_DE_REFERENCIA_BYTES_S / 60
@@ -727,7 +759,9 @@ def conferir(f):
         item("aviso", "ferramentas", f"Faltam na placa: {', '.join(sem)}. Sem elas, o setup.sh não compila o firmware "
              "nem configura os pinos.", "sudo apt install " + " ".join(pacotes))
 
-    # O relógio e as capturas.
+
+def _conferir_as_capturas(f, item):
+    """O relógio, a captura mais recente e as capturas na placa."""
     if (f.get("relogio") or {}).get("sincronizado") is False:
         item("info", "relogio_sem_ntp", "O NTP não sincronizou o relógio da placa (sem internet?): a hora das capturas "
              "vem do acerto pelo computador.")
@@ -750,8 +784,6 @@ def conferir(f):
     if resumo.get("quantidade"):
         item("info", "capturas", f"{resumo['quantidade']} captura(s) na placa ({resumo.get('bytes', 0) / 1048576.0:.0f} "
              "MiB).")
-    ordem = {"erro": 0, "aviso": 1, "info": 2}
-    return sorted(itens, key=lambda x: ordem[x["nivel"]])
 
 
 def _lista_de_canais(canais):
