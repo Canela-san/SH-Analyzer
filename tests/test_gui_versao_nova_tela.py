@@ -160,9 +160,9 @@ def test_o_botao_amarelo_fica_enquanto_houver_versao_nova(janela, qtbot, monkeyp
     qtbot.waitUntil(lambda: tarefa.estado == "concluida")
     assert not botao.isHidden()
     monkeypatch.setattr(vn, "consultar", lambda local, *a, **k: None)
-    tarefa = janela.consultar_versao_nova(forcar=True)
-    qtbot.waitUntil(lambda: tarefa.estado == "concluida")
-    assert botao.isHidden() and preferencias.versao_disponivel() is None
+    janela.consultar_versao_nova(forcar=True)
+    # O estado muda na thread da tarefa, e o ao_terminar (que esconde o botão) roda depois, na da interface: espera ele.
+    qtbot.waitUntil(lambda: botao.isHidden() and preferencias.versao_disponivel() is None)
     # No código (o desenvolvimento), nunca.
     preferencias.guardar_versao_disponivel(LANCAMENTO)
     janela.modo_de_instalacao = "dev"
