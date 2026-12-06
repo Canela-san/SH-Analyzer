@@ -22,6 +22,9 @@
 #                                  de 10 passam do MAXIMO_DE_COMPLEXAS (o número só desce) ou se alguma passa de 30
 #   scripts/ci.sh auditoria        o pip-audit sobre as versões travadas no uv.lock (todas as extras e os grupos):
 #                                  falha se alguma tem uma vulnerabilidade conhecida (QLD-10)
+#   scripts/ci.sh benchmarks [ARGS] os benchmarks contínuos (DES-01: scripts/benchmarks/): o tempo e a memória de pico
+#                                  de cada caso, num processo novo; grava .benchmarks/<commit>.json (ARGS vão para o
+#                                  rodar.py: --codigo LADO=PASTA, --casos, --rodadas, --saida)
 #
 # A CI do GitHub divide os testes sem o Qt em duas partes em cada Python e a interface em quatro (os jobs em
 # paralelo); aqui, o mesmo com `testes 3.13 --parte K/2` e `interface K/4`.
@@ -172,6 +175,15 @@ firmware() {
     uvx --quiet --from "$SHELLCHECK" shellcheck -x firmware/*.sh firmware/coleta/*.sh scripts/*.sh empacotamento/*.sh
 }
 
+benchmarks() {
+    etapa "os benchmarks contínuos (scripts/benchmarks/: um processo novo para cada caso, ~1 min por lado e rodada)"
+    local args=("$@")
+    if [[ " ${args[*]} " != *" --saida "* ]]; then
+        args+=(--saida ".benchmarks/$(git rev-parse --short HEAD).json")
+    fi
+    uvpy 3.13 com_qt python scripts/benchmarks/rodar.py "${args[@]}"
+}
+
 auditoria() {
     # As versões exatas do uv.lock (o que o instalador e a CI usam), com os hashes, sem instalar nada: o
     # --disable-pip confere só a lista, que o uv export já traz completa.
@@ -198,7 +210,8 @@ case "${1:-tudo}" in
     complexidade) complexidade ;;
     instaveis) instaveis "${2:-5}" ;;
     auditoria) auditoria ;;
-    -h|--help) sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    benchmarks) benchmarks "${@:2}" ;;
+    -h|--help) sed -n '2,/^set -euo pipefail/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
     *)         echo "Uso: scripts/ci.sh [tudo | rapido | testes [VERSAO] | firmware | interface | cobertura | pintura [N] | pyright | complexidade | instaveis [N]]  (--help para detalhes)" >&2; exit 2 ;;
 esac
 etapa "tudo certo"

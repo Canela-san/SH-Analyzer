@@ -365,6 +365,23 @@ scripts/ci.sh interface 1/2   # só a primeira metade deles (--parte K/N: um tes
 scripts/ci.sh complexidade    # a catraca: as funções acima de 10 (o C901) não passam de MAXIMO_DE_COMPLEXAS, nenhuma de 30
 scripts/ci.sh instaveis 5     # a interface 5 vezes com os testes em quarentena: a taxa de falha de cada teste
 scripts/ci.sh auditoria       # o pip-audit sobre as versões travadas no uv.lock (as vulnerabilidades conhecidas)
+scripts/ci.sh benchmarks      # os benchmarks contínuos: .benchmarks/<commit>.json (o tempo e a memória de cada caso)
+```
+
+**Os benchmarks contínuos** (desde 05/12/2026, DES-01): `scripts/benchmarks/` tem 15 casos pequenos e
+determinísticos, cada um num processo novo (a importação é a de quem abre o aplicativo, e a memória de pico é a do
+caso, pelo `os.wait4`): importar o motor e a interface, criar a janela, montar as áreas, abrir o exemplo, trocar o
+tema, desenhar e exportar uma figura, abrir e conferir 1 min de captura a 400 kS/s, a pirâmide, o Welch e o
+espectrograma de 60 M amostras, as bandas IEC e os índices de qualidade de 1 min, e a exportação em HDF5. Cada caso
+vale a mediana de 3 rodadas. Com `--codigo hoje=scripts --codigo ontem=OUTRA/scripts`, os dois lados se alternam caso a
+caso na mesma máquina, e o `scripts/benchmarks/comparar.py` alerta acima de 15 % (com um piso de 20 ms e de 20 MB,
+abaixo do qual a diferença é ruído). O job noturno `benchmarks` compara o commit de hoje com o de 24 h atrás e guarda o
+JSON e a tabela de cada noite no branch `benchmarks`; ele falha com o alerta. Para medir uma mudança antes do commit:
+
+```bash
+git worktree add /tmp/antes HEAD
+scripts/ci.sh benchmarks --codigo depois=scripts --codigo antes=/tmp/antes/scripts --saida /tmp/m.json
+python3 scripts/benchmarks/comparar.py /tmp/m.json --antes antes --depois depois
 ```
 
 **A segurança gratuita** (desde 05/12/2026, QLD-10):

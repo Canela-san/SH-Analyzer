@@ -76,3 +76,4 @@ Desktop.ini
 
 # Montagem da BeagleBone (scripts/BeagleBone_Setup.sh montar --forcar dentro do repositório): nunca versionar
 /BeagleBone/
+.benchmarks/

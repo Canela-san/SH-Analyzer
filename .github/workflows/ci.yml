@@ -201,3 +201,77 @@ jobs:
 
       - name: pip-audit sobre o uv export
         run: scripts/ci.sh auditoria
+
+  benchmarks:
+    # DES-01: os benchmarks contínuos (scripts/benchmarks/). O commit de hoje contra o de 24 h atrás, no mesmo job e
+    # com os lados alternados caso a caso: entre runners, a mesma conta varia de 10 a 20 %; na mesma máquina, a
+    # comparação é justa. O histórico (o JSON e a tabela de cada noite) vai para o branch benchmarks; o job falha se um
+    # caso ficou mais de 15 % mais lento ou mais pesado (scripts/benchmarks/comparar.py).
+    if: >-
+      github.event_name == 'schedule'
+      || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    name: benchmarks (hoje contra ontem)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: write   # o histórico no branch benchmarks
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
+        with:
+          fetch-depth: 0
+
+      - name: Instalar o uv
+        run: pipx install uv
+
+      - name: Bibliotecas do sistema para o Qt
+        run: scripts/apt_instalar.sh libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+
+      - name: O commit de ontem
+        id: ontem
+        run: |
+          ontem="$(git rev-list -1 --before="24 hours ago" HEAD)"
+          echo "sha=${ontem}" >> "$GITHUB_OUTPUT"
+          git worktree add --detach "$RUNNER_TEMP/ontem" "$ontem"
+
+      - name: Os benchmarks, hoje e ontem alternados
+        run: >-
+          scripts/ci.sh benchmarks --codigo hoje=scripts --codigo "ontem=$RUNNER_TEMP/ontem/scripts"
+          --saida .benchmarks/medidas.json
+
+      - name: A comparação
+        id: comparacao
+        continue-on-error: true
+        run: python3 scripts/benchmarks/comparar.py .benchmarks/medidas.json | tee .benchmarks/comparacao.md
+
+      - name: O histórico no branch benchmarks
+        env:
+          ONTEM: ${{ steps.ontem.outputs.sha }}
+        run: |
+          pasta="$RUNNER_TEMP/historico"
+          if git ls-remote --exit-code --heads origin benchmarks > /dev/null; then
+            git fetch --depth 1 origin benchmarks
+            git worktree add -B benchmarks "$pasta" FETCH_HEAD
+          else
+            git worktree add --detach "$pasta"
+            git -C "$pasta" switch --orphan benchmarks
+          fi
+          nome="$(date -u +%Y-%m-%d)-${GITHUB_SHA::7}"
+          mkdir -p "$pasta/historico"
+          python3 - .benchmarks/medidas.json "$pasta/historico/${nome}.json" "$GITHUB_SHA" "$ONTEM" <<'PY'
+          import json, sys
+          medidas = json.load(open(sys.argv[1], encoding="utf-8"))
+          medidas["commits"] = {"hoje": sys.argv[3], "ontem": sys.argv[4]}
+          json.dump(medidas, open(sys.argv[2], "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+          PY
+          cp .benchmarks/comparacao.md "$pasta/historico/${nome}.md"
+          git -C "$pasta" config user.name "github-actions[bot]"
+          git -C "$pasta" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$pasta" add historico
+          git -C "$pasta" commit -q -m "Os benchmarks de ${nome}: ${GITHUB_SHA::7} contra ${ONTEM::7}"
+          git -C "$pasta" push origin benchmarks
+
+      - name: O alerta
+        if: steps.comparacao.outcome == 'failure'
+        run: |
+          echo "::error::um caso dos benchmarks passou de 15 % (a tabela está no resumo do job)"
+          exit 1

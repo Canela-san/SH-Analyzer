@@ -466,6 +466,11 @@ O formato de cada item: **código — título** · prioridade · esforço · se 
     20 %; só a comparação no mesmo job é justa), guarda o histórico num branch `benchmarks` e alerta acima de 15 %.
 - **Pronto quando.** O histórico com pelo menos os números da seção 1.3; o alerta testado com uma lentidão
   proposital.
+- **Feito em 05/12/2026**: os 15 casos de `scripts/benchmarks/casos.py` (os da seção 1.3 e os da lista acima,
+  com 1 min de captura no lugar de 1 h: a vazão leva à escala de verdade), cada um num processo novo, com a
+  memória de pico pelo `os.wait4`; o `ci.sh benchmarks`; o job noturno `benchmarks` (hoje contra 24 h atrás,
+  alternados na mesma máquina, o histórico no branch `benchmarks`); o `tests/test_benchmarks.py` com a lentidão
+  proposital (`SH_BENCHMARK_LENTIDAO`). O histórico começa na primeira noite depois do push.
 
 **DES-02 — O motor por blocos** · P1 · G
 - **Por quê.** A `api` converte o trecho inteiro para float64 (`api._sinal_float`, `api.py:782`). Uma hora a
