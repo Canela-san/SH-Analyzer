@@ -436,7 +436,8 @@ O formato de cada item: **código — título** · prioridade · esforço · se 
   `auditoria` da CI (`scripts/ci.sh auditoria`: o `pip-audit 2.10.1` sobre o `uv export` com os hashes), o
   `dependabot.yml` só para as actions e o `dependencias.yml` mensal. Todas as actions fixadas por SHA (32 usos).
   Faltam, em Settings: os alertas do Dependabot e "Allow GitHub Actions to create and approve pull requests"
-  (sem ela, o workflow mensal sobe o branch e a CI e deixa o link do PR no resumo).
+  (sem ela, o workflow mensal sobe o branch e a CI e deixa o link do PR no resumo). O `uv.lock`, ignorado desde
+  outubro, passou a ser versionado: sem ele, a auditoria, o SBOM e o PR mensal não tinham as versões travadas.
 
 **QLD-11 — A procedência dos instaladores** · P1 · P
 - **Por quê.** Sem a assinatura paga, o usuário não tem como conferir que o instalador veio do repositório.

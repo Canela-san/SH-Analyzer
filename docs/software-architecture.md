@@ -216,7 +216,7 @@ Cada comando carrega só o que usa. Antes desta regra, `adc_tool.py --help` leva
 | Usar o pacote em um notebook | `pip install -e .` e `from supraharmonicos.espectro import calcular_espectro_welch` |
 | Backend gráfico interativo (`plt.show()`) | extra `gui` (`PySide6`, também a base da interface gráfica); para salvar PNG (`-o`) não precisa |
 
-O `.gitignore` do repositório já ignora `.venv/`, `__pycache__/`, `.pytest_cache/`, `.ruff_cache/`, `*.egg-info/` e `uv.lock`. O `uv.lock` é ignorado de propósito: o projeto fixa só limites mínimos de versão (`pyproject.toml`), e a CI testa sempre contra as versões mais recentes que o `uv` resolver.
+O `.gitignore` do repositório já ignora `.venv/`, `__pycache__/`, `.pytest_cache/`, `.ruff_cache/` e `*.egg-info/`. O `uv.lock` é versionado desde a v1.1.5: são as versões exatas que a CI testa, que os instaladores levam, que o SBOM lista e que o `pip-audit` confere. O `pyproject.toml` continua só com os limites mínimos, e o workflow mensal das dependências (`.github/workflows/dependencias.yml`) roda o `uv lock --upgrade` e abre um PR com a CI inteira. Até a v1.1.4 o `uv.lock` era ignorado, e a CI resolvia as versões mais recentes a cada execução; com o SBOM e a auditoria, as versões tinham de ser as mesmas da construção até a release.
 
 Atenção: a pasta padrão de perfis (`sondas.SONDAS_DIR_PADRAO`) é `scripts/sondas/`, **ao lado** do pacote — vale para o repositório e para instalação editável (`-e`). Fora disso, use `--sondas-dir`.
 
