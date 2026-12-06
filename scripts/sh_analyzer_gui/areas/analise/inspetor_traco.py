@@ -394,7 +394,7 @@ class InspetorDoTraco(QScrollArea):
     def _dica_da_unidade(self, unidade: str | None, do_canal: str | None) -> str:
         if unidade is None:
             return self.tr("Os traços estão em unidades diferentes")
-        grandeza = unidades.grandeza(unidade)
+        grandeza = idioma.t(unidades.grandeza(unidade))
         if do_canal is not None and unidade == do_canal:
             return self.tr("{} (a do canal)").format(grandeza or unidade)
         return grandeza

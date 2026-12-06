@@ -549,6 +549,10 @@ class PainelDoProjeto(QWidget):
         self.proxy.rowsRemoved.connect(self._atualizar_vazio)
         self._acao_abrir = acao_abrir
 
+    def adicionar_no_pe(self, widget: QWidget) -> None:
+        """Põe ``widget`` embaixo da árvore, na largura do painel (os primeiros passos, VIS-01)."""
+        self.layout().addWidget(widget)
+
     def _reescrever(self, _tema=None) -> None:
         """A taxa e a duração de cada captura são escritas na pintura: pintar de novo (o separador decimal pode ter
         mudado)."""

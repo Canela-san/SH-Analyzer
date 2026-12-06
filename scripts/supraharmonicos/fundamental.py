@@ -104,6 +104,10 @@ def estimar_amostras_para_n_ciclos(n_ciclos: int, fs: float, freq_min: float,
 
 
 FRACAO_MINIMA_DA_FUNDAMENTAL = 1e-3
+SEM_CICLOS = "não foi possível encontrar ciclos completos na janela selecionada. Tente aumentar --inicio/--fim."
+SEM_FUNDAMENTAL = "o trecho não tem uma fundamental entre"
+"""O começo das duas mensagens de :func:`cruzamentos_da_fundamental` sem a f₁ (a interface as reescreve com as palavras
+dela: ``areas/analise/medidas.py``)."""
 """A fundamental (o que passa pelo passa-baixa abaixo do 3º harmônico) precisa ter pelo menos isto do valor RMS do
 trecho (-60 dB): abaixo disso, os cruzamentos por zero são de ruído."""
 
@@ -147,7 +151,7 @@ def cruzamentos_da_fundamental(sinal: np.ndarray, fs: float, freq_min: float,
     rms_fundamental = float(np.sqrt(np.mean(sinal_filtrado[miolo] ** 2)))
     if rms_total > 0 and rms_fundamental < FRACAO_MINIMA_DA_FUNDAMENTAL * rms_total:
         raise ErroSHAN(
-            f"o trecho não tem uma fundamental entre {freq_min:g} e {freq_max:g} Hz: o que passa abaixo de "
+            f"{SEM_FUNDAMENTAL} {freq_min:g} e {freq_max:g} Hz: o que passa abaixo de "
             f"{corte:.0f} Hz está {20 * np.log10(max(rms_fundamental, 1e-300) / rms_total):.0f} dB abaixo do sinal "
             f"(um sinal de teste sem a rede? um --filtro-passa-alta acima dela?). Use --welch, que não precisa de "
             f"fundamental."
@@ -155,10 +159,7 @@ def cruzamentos_da_fundamental(sinal: np.ndarray, fs: float, freq_min: float,
 
     posicoes_cruzamento = detectar_cruzamentos_por_zero(sinal_filtrado)
     if len(posicoes_cruzamento) < 2:
-        raise ErroSHAN(
-            "não foi possível encontrar ciclos completos na janela "
-            "selecionada. Tente aumentar --inicio/--fim."
-        )
+        raise ErroSHAN(SEM_CICLOS)
 
     periodo_s, _ = refinar_periodo_fundamental(posicoes_cruzamento, fs)
     f0 = 1.0 / periodo_s

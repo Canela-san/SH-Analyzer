@@ -103,6 +103,8 @@ from .espectro import (
 )
 from .espectro import obter_janela as obter_janela  # o intervalo do Welch na interface
 from .filtros import aplicar_filtro_digital, projetar_filtro_sos
+from .fundamental import SEM_CICLOS as SEM_CICLOS  # a interface reescreve as mensagens sem a f₁ (UX-01)
+from .fundamental import SEM_FUNDAMENTAL as SEM_FUNDAMENTAL
 from .fundamental import cruzamentos_da_fundamental, recortar_ciclos_inteiros
 from .harmonicos import TabelaHarmonicos, calcular_harmonicos
 from .hdf5 import ler_cabecalho_bruto, ler_hdf5
@@ -695,6 +697,7 @@ def _para_json(valor):
 
 FREQ_MIN_FUNDAMENTAL = 45.0       # a busca da fundamental do adc_tool (--freq-min, --freq-max)
 FREQ_MAX_FUNDAMENTAL = 65.0
+FUNDAMENTAL_NAO_CALCULADA = "a fundamental não foi calculada neste trecho"
 
 
 @dataclass(frozen=True)
@@ -735,7 +738,7 @@ def medir_sinal(sinal, taxa_hz: float, *, freq_min: float = FREQ_MIN_FUNDAMENTAL
     sinal = np.asarray(sinal, dtype=np.float64)
     basicas = calcular_basicas(sinal, taxa_hz)
     if not fundamental:
-        f1, problema = None, "a fundamental não foi calculada neste trecho"
+        f1, problema = None, FUNDAMENTAL_NAO_CALCULADA
     else:
         try:
             _, f1, problema = *cruzamentos_da_fundamental(sinal, taxa_hz, freq_min, freq_max), ""

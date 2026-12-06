@@ -159,7 +159,8 @@ def test_a_janela_em_ingles_sem_portugues(ingles, qtbot, config_limpa):
         j.abrir_o_exemplo()
         fonte = j.projeto.fontes[0]
         qtbot.waitUntil(lambda: fonte.integridade == "confere", timeout=20_000)
-        j.area.plotar_canal(fonte, fonte.canais[0].numero)
+        for canal in fonte.canais:                      # a corrente e a tensão (os rótulos dos eixos de cada uma)
+            j.area.plotar_canal(fonte, canal.numero)
         j.area.abrir_espectro()
         cab = fonte.fonte.captura.cabecalho
         dados = [str(fonte.caminho), fonte.caminho.name, fonte.caminho.stem, fonte.nome, cab.titulo, cab.descricao,
@@ -210,6 +211,14 @@ def test_a_janela_em_ingles_sem_portugues(ingles, qtbot, config_limpa):
         j.projeto.pilha.setClean()
         j.close()
         j.deleteLater()
+
+
+def test_as_grandezas_do_catalogo_de_unidades_tem_traducao():
+    """As grandezas das unidades (dados/unidades.py, sem Qt e sem o idioma) aparecem nos eixos: cada uma no en.json."""
+    from sh_analyzer_gui.dados import unidades
+
+    en = _dicionario()
+    assert not {u.grandeza for u in unidades.CATALOGO} - set(en)
 
 
 def test_o_pseudo_idioma_marca_os_textos(qapp):

@@ -48,6 +48,7 @@ from PySide6.QtWidgets import QGraphicsItem, QSizePolicy, QToolButton, QVBoxLayo
 from shiboken6 import isValid
 from supraharmonicos.api import ErroSHAN
 
+from ... import idioma
 from ...componentes.barra_da_vista import BarraDaVista
 from ...componentes.basicos import Botao
 from ...componentes.chip import ChipDeTraco
@@ -604,7 +605,7 @@ class VistaDeTempo(QWidget):
             mistura = (len({self.grandeza_e_unidade(t)[1] for t in dela if self._canal_do(t) is not None}) > 1
                        or any(not escalas.escala(t).comum for t in dela))
             cor = cor_do_traco(traco.receita.cor, tema)[0] if mistura else None
-            rotulo = (grandeza or self.tr("valor"), unidade, cor)
+            rotulo = (idioma.t(grandeza) if grandeza else self.tr("valor"), unidade, cor)
             if faixa.rotulo_y != rotulo:
                 faixa.rotulo_y = rotulo
                 faixa.getAxis("left").definir_rotulo(*rotulo)

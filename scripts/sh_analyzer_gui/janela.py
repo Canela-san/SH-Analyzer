@@ -268,8 +268,10 @@ class JanelaPrincipal(QMainWindow):
         self._tema_mudou(aparencia().tema)
         self.trocar_projeto(Projeto())
         self._visitou_a_aquisicao = False
-        self.primeiros_passos = PrimeirosPassos(self._passos_iniciais(), self)   # no canto da janela inteira
-        self.primeiros_passos.hide()
+        # VIS-01: o cartão no pé do painel do projeto (nunca por cima dos dados) e a pílula na barra de status.
+        self.primeiros_passos = PrimeirosPassos(self._passos_iniciais(), self.pilula_dos_passos, self.vistas,
+                                                self._abrir_os_primeiros_passos)
+        self.painel_projeto.adicionar_no_pe(self.primeiros_passos)
         if not primeiros_passos_vistos():
             QTimer.singleShot(0, self.primeiros_passos.mostrar)
         # O aviso de versão nova (servicos/versao_nova.py): consultado depois de a janela abrir.
@@ -1160,6 +1162,8 @@ class JanelaPrincipal(QMainWindow):
         self.status_tarefa = QLabel()
         self.status_tarefa.setObjectName("status_tarefa")
         barra.addPermanentWidget(self.status_tarefa)
+        self.pilula_dos_passos = QToolButton()          # os primeiros passos, recolhidos (componentes/primeiros_passos.py)
+        barra.addPermanentWidget(self.pilula_dos_passos)
         app = QApplication.instance()
         # A versão no canto: o clique abre o "Sobre" (os créditos, o repositório, as notas da versão).
         self.botao_versao = QToolButton()
@@ -1455,6 +1459,12 @@ class JanelaPrincipal(QMainWindow):
                   self.tr("Ir para a Aquisição"), lambda: self._visitou_a_aquisicao,
                   lambda: self.mostrar_area(AREA_AQUISICAO), opcional=True),
         ]
+
+    def _abrir_os_primeiros_passos(self) -> None:
+        """Antes de o cartão aparecer: a Análise à frente e o painel do projeto aberto (o cartão mora nele)."""
+        self.mostrar_area(AREA_ANALISE)
+        if not self.em_foco:
+            self.dock_projeto.show()
 
     def figura_da_vista_ativa(self) -> bool:
         """FG-01: a vista aberta na Análise vira uma figura, e a janela vai para as Figuras com ela escolhida."""

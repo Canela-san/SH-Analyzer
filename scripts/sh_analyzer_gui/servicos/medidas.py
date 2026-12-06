@@ -26,6 +26,7 @@ from PySide6.QtCore import QObject, Signal
 from supraharmonicos.api import ErroSHAN, MedidasDaRegiao, medir_regiao, medir_sinal
 
 from ..dados import materializacao as mat
+from ..idioma import N_
 from ..modelo.objetos import Projeto, Traco, Vista
 from .materializar import LIMITE_DA_PREVIA
 from .tarefas import GerenciadorDeTarefas, Tarefa
@@ -35,7 +36,7 @@ LIMITE_DA_F1_NA_JANELA = 1_000_000
 """Sem os cursores (a janela visível, medida a cada parada do zoom), a f1 só até este tamanho: ela é a conta cara
 (~1 s a cada 4 M amostras, segurando o GIL aos pedaços) e rodaria a cada zoom. Entre os cursores, vale o limite
 geral."""
-AVISO_DA_F1 = "f₁ calculada até 1 M amostras na janela visível: aproxime o zoom ou use os cursores"
+AVISO_DA_F1 = N_("f₁ calculada até 1 M amostras na janela visível: aproxime o zoom ou use os cursores")
 
 
 @dataclass(frozen=True)

@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .. import idioma
 from ..dados import unidades
 from ..tema.aplicar import aparencia
 from .basicos import _repolir
@@ -107,8 +108,8 @@ class SeletorDeUnidade(QComboBox):
                 self.insertSeparator(self.count())
             for u in grupo:
                 self.addItem(u.simbolo)
-                self.setItemData(self.count() - 1, u.grandeza, PAPEL_DA_GRANDEZA)
-                self.setItemData(self.count() - 1, u.grandeza, Qt.ItemDataRole.ToolTipRole)
+                self.setItemData(self.count() - 1, idioma.t(u.grandeza), PAPEL_DA_GRANDEZA)
+                self.setItemData(self.count() - 1, idioma.t(u.grandeza), Qt.ItemDataRole.ToolTipRole)
         self._mostrar(texto)
         self.blockSignals(False)
 

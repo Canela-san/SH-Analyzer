@@ -619,6 +619,14 @@ O formato de cada item: **código — título** · prioridade · esforço · se 
   quando o usuário interage com um gráfico e nunca cobre a área de dados: ele reserva o espaço ou fica no painel
   lateral.
 - **Pronto quando.** Uma foto a 1 280 px sem nada por cima do gráfico (QLD-06).
+- **Feito em 05/12/2026**: aberto, o cartão mora no pé do painel do projeto (uma lista de verificação: o passo
+  feito com ✓, o próximo com o texto e o botão, os outros numa linha); recolhido, sobra a pílula "Primeiros
+  passos · 2 de 4" na barra de status, que o abre de novo. O primeiro clique ou giro da roda num gráfico o recolhe,
+  sem mudar o tamanho das vistas; o filtro de eventos só existe com o cartão aberto. O
+  `test_os_primeiros_passos_nunca_cobrem_o_grafico` confere a 1 280 px que nada dele cruza as vistas. Com a
+  tensão plotada, o teste do UX-01 achou mais três textos: a grandeza no eixo e no seletor de unidade (as 20 do
+  catálogo de unidades no `en.json`) e o motivo da falta da f₁, que o motor escrevia para o terminal
+  (`--inicio/--fim`) e agora a interface reescreve.
 
 **VIS-02 — O espectro sem o "tapete"** · P1 · M
 - **Por quê.** A envoltória mín/máx de ~1 M bins preenche um bloco sólido sob o piso, que domina o gráfico e esconde

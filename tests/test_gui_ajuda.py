@@ -7,7 +7,7 @@ pytest.importorskip("PySide6")
 pytest.importorskip("pytestqt")
 
 from dialogos_falsos import DialogosFalsos  # noqa: E402
-from PySide6.QtWidgets import QToolButton  # noqa: E402
+from PySide6.QtWidgets import QToolButton, QWidget  # noqa: E402
 from sh_analyzer_gui import ajuda, preferencias  # noqa: E402
 from sh_analyzer_gui.app import criar_aplicacao  # noqa: E402
 from sh_analyzer_gui.configuracao import gravar  # noqa: E402
@@ -105,15 +105,15 @@ def test_os_primeiros_passos_levam_a_primeira_medida(primeira_vez, qtbot):
     janela = primeira_vez
     cartao = janela.primeiros_passos
     qtbot.waitUntil(cartao.isVisible, timeout=ESPERA_MS)
-    # No canto de baixo à direita da janela inteira (por cima do inspetor), acima da barra de status.
-    assert cartao.parentWidget() is janela
-    canto = cartao.geometry().bottomRight()
-    assert janela.width() - canto.x() <= 24 and janela.statusBar().geometry().top() - canto.y() <= 24
-    cartao.definir_recolhido(True)                                    # recolhido: o título com o progresso, no canto
-    assert not cartao.corpo.isVisible() and "0 de 4" in cartao.titulo.text()
-    assert janela.width() - cartao.geometry().right() <= 24
-    cartao.definir_recolhido(False)
+    # VIS-01: no pé do painel do projeto, com a pílula do progresso na barra de status.
+    assert janela.painel_projeto.isAncestorOf(cartao) and janela.statusBar().isAncestorOf(cartao.pilula)
+    assert cartao.pilula.isVisible() and cartao.pilula.text().endswith("0 de 4") and cartao.pilula.isChecked()
+    cartao.definir_recolhido(True)                                    # recolhido: só a pílula
+    assert not cartao.isVisible() and cartao.pilula.isVisible() and not cartao.pilula.isChecked()
+    cartao.pilula.click()                                             # a pílula abre de novo
+    assert cartao.isVisible() and not cartao.recolhido
     assert cartao.botoes["abrir"].isEnabled() and not cartao.botoes["plotar"].isEnabled()
+    assert cartao.botoes["abrir"].isVisible() and not cartao.botoes["plotar"].isVisible()
     cartao.botoes["abrir"].click()
     qtbot.waitUntil(lambda: cartao.feitos()["abrir"], timeout=ESPERA_MS)
     fonte = janela.projeto.fontes[0]
@@ -132,12 +132,41 @@ def test_os_primeiros_passos_levam_a_primeira_medida(primeira_vez, qtbot):
     cartao.conferir()
     assert cartao.concluido.isVisible()                              # o opcional (a aquisição) não segura o fim
     cartao.encerrar()
-    assert not cartao.isVisible()
+    assert not cartao.isVisible() and not cartao.pilula.isVisible()
     outra = _janela(qtbot, preferencias.pasta("cache").parent)       # não volta sozinho
     qtbot.wait(50)
     assert not outra.primeiros_passos.isVisible()
     outra.close()
     outra.deleteLater()
+
+
+def test_os_primeiros_passos_nunca_cobrem_o_grafico(primeira_vez, qtbot):
+    """VIS-01: a 1 280 px, com o exemplo, o sinal e o espectro abertos, nada do cartão por cima das vistas; o
+    primeiro clique num gráfico recolhe o cartão (fica a pílula) sem mudar o tamanho das vistas."""
+    from PySide6.QtCore import QPoint, QRect, Qt
+    from PySide6.QtTest import QTest
+
+    janela = primeira_vez
+    janela.resize(1280, 800)
+    cartao = janela.primeiros_passos
+    qtbot.waitUntil(cartao.isVisible, timeout=ESPERA_MS)
+    for passo in ("abrir", "plotar", "espectro"):
+        next(p for p in cartao.passos if p.id == passo).fazer()
+        qtbot.waitUntil(lambda passo=passo: cartao.feitos()[passo], timeout=ESPERA_MS)
+    qtbot.wait(50)
+
+    def no_mundo(w):
+        return QRect(w.mapToGlobal(QPoint(0, 0)), w.size())
+
+    assert cartao.isVisible() and not no_mundo(cartao).intersects(no_mundo(janela.vistas))
+    grafico = janela.vistas.currentWidget()
+    tamanho = janela.vistas.size()
+    alvo = next(w for w in grafico.findChildren(QWidget) if w.isVisible() and w.width() > 200 and w.height() > 100)
+    QTest.mouseClick(alvo, Qt.MouseButton.LeftButton, pos=alvo.rect().center())
+    qtbot.waitUntil(lambda: cartao.recolhido, timeout=ESPERA_MS)
+    assert not cartao.isVisible() and cartao.pilula.isVisible() and janela.vistas.size() == tamanho
+    cartao.pilula.click()
+    assert cartao.isVisible() and not no_mundo(cartao).intersects(no_mundo(janela.vistas))
 
 
 def test_o_exemplo_pelo_estado_vazio(janela, qtbot):

@@ -30,11 +30,13 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from supraharmonicos.api import FUNDAMENTAL_NAO_CALCULADA, SEM_CICLOS, SEM_FUNDAMENTAL
 
+from ... import idioma
 from ...componentes.basicos import Botao
 from ...componentes.numeros import decimal, formatar_si
 from ...componentes.painel import EstadoVazio
-from ...servicos.medidas import MedidaDoTraco, PedidoDeMedida
+from ...servicos.medidas import AVISO_DA_F1, MedidaDoTraco, PedidoDeMedida
 from ...tema.aplicar import aparencia
 from ...tema.icones import icone
 from ...tema.tokens import cor_do_traco
@@ -62,6 +64,26 @@ class MedidasDaVista:
 
 
 _NUMERICO = re.compile(r"^[−+-]?\d")
+
+
+_SEM_FUNDAMENTAL = re.compile(re.escape(SEM_FUNDAMENTAL) + r" (\S+) e (\S+) Hz")
+
+
+def explicar_o_motor(texto: str) -> str:
+    """O motivo que o motor deu (sem a f₁, ou sem a medida) com as palavras da interface e na língua dela: o motor fala
+    do terminal (``--inicio``, ``--welch``). Um texto que não é um dos conhecidos passa pelo catálogo."""
+    if texto == SEM_CICLOS:
+        return idioma.t("Sem f₁: o trecho não tem dois cruzamentos por zero da fundamental. Aumente a janela (menos "
+                        "zoom) ou afaste os cursores.")
+    if texto == FUNDAMENTAL_NAO_CALCULADA:
+        return idioma.t("Sem f₁: a fundamental não foi calculada neste trecho.")
+    if texto == AVISO_DA_F1:
+        return idioma.t(AVISO_DA_F1)
+    achado = _SEM_FUNDAMENTAL.match(texto)
+    if achado:
+        return idioma.t("Sem f₁: o trecho não tem uma fundamental entre {} e {} Hz (um sinal sem a rede, ou "
+                        "filtrado acima dela?).").format(*achado.groups())
+    return idioma.t(texto)
 
 
 def celula(texto: str) -> QTableWidgetItem:
@@ -234,10 +256,10 @@ class TabelaDeMedidas(QStackedWidget):
                         formatar_si(m.inicio_s, "s", 7), formatar_si(m.fim_s, "s", 7),
                         formatar_si(m.fim_s - m.inicio_s, "s", 5)))
                 if m.erro and coluna > 1:
-                    item.setToolTip(m.erro)
+                    item.setToolTip(explicar_o_motor(m.erro))
                     item.setForeground(QColor(t.mudo))
                 elif m.medidas is not None and coluna == 6 and m.medidas.problema_f1:
-                    item.setToolTip(m.medidas.problema_f1)
+                    item.setToolTip(explicar_o_motor(m.medidas.problema_f1))
                 self.tabela.setItem(linha, coluna, item)
         for coluna in range(1, len(COLUNAS)):
             self.tabela.resizeColumnToContents(coluna)
