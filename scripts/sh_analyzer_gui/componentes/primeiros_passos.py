@@ -170,11 +170,18 @@ class PrimeirosPassos(QFrame):
         self._relogio.setInterval(INTERVALO_MS)
         self._relogio.timeout.connect(self.conferir)
         self.hide()
-        aparencia().mudou.connect(self._tema_mudou)
-        self._tema_mudou(aparencia().tema)
+        self._tema_pendente = True        # o estilo só é montado quando o cartão aparece (fechado, a troca de tema
+        aparencia().mudou.connect(self._tema_mudou)   # não paga por ele)
 
-    def _tema_mudou(self, t) -> None:
+    def _tema_mudou(self, _tema=None) -> None:
+        if not self.ativo:
+            self._tema_pendente = True
+            return
+        self._aplicar_o_tema(aparencia().tema)
+
+    def _aplicar_o_tema(self, t) -> None:
         """O fundo elevado e a borda do tema; o passo feito na cor de ok, o próximo no acento, os outros mudos."""
+        self._tema_pendente = False
         self.setStyleSheet(
             f"#primeiros_passos {{ background: {t.elevada}; border: 1px solid {t.borda_forte}; border-radius: 8px; }}"
             f" #primeiros_passos QLabel {{ background: transparent; }}"
@@ -245,6 +252,8 @@ class PrimeirosPassos(QFrame):
     def mostrar(self) -> None:
         """Abre a lista (a primeira vez que o aplicativo abre, ou pela paleta e pelo guia)."""
         self.ativo = True
+        if self._tema_pendente:
+            self._aplicar_o_tema(aparencia().tema)
         self.pilula.show()
         self._relogio.start()
         self.definir_recolhido(False)
