@@ -1,0 +1,160 @@
+{
+ "data": "2026-12-06T15:36:20Z",
+ "maquina": {
+  "sistema": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+  "python": "3.13.18",
+  "cpus": 4,
+  "processador": "x86_64"
+ },
+ "rodadas": 3,
+ "lados": {
+  "hoje": {
+   "importar_motor": {
+    "s": 0.297532738000001,
+    "pico_mb": 51.072
+   },
+   "abrir_captura": {
+    "s": 0.000821468999994579,
+    "amostras_s": 29358683042.402275,
+    "pico_mb": 51.2
+   },
+   "conferir_integridade": {
+    "s": 0.041930210000003854,
+    "amostras_s": 575175941.1650403,
+    "pico_mb": 84.008
+   },
+   "piramide": {
+    "s": 0.07272237600000153,
+    "amostras_s": 331634488.95013404,
+    "pico_mb": 147.628
+   },
+   "welch": {
+    "s": 2.5139445540000054,
+    "amostras_s": 23866874.83004841,
+    "pico_mb": 703.872
+   },
+   "espectrograma": {
+    "s": 3.6567481320000184,
+    "amostras_s": 16408020.961286075,
+    "pico_mb": 683.572
+   },
+   "bandas_iec": {
+    "s": 0.5330818889999875,
+    "amostras_s": 22510612.811309148,
+    "pico_mb": 272.872
+   },
+   "qualidade": {
+    "s": 2.416539266999962,
+    "amostras_s": 4990038.508652212,
+    "pico_mb": 261.524
+   },
+   "exportar_hdf5": {
+    "s": 0.1922916789999931,
+    "mb": 48.300488,
+    "pico_mb": 119.632
+   },
+   "importar_interface": {
+    "s": 1.4420942589999868,
+    "pico_mb": 149.732
+   },
+   "criar_janela": {
+    "s": 0.28709271600001784,
+    "pico_mb": 176.004
+   },
+   "montar_areas": {
+    "s": 2.458162834999996,
+    "widgets": 4279,
+    "pico_mb": 262.512
+   },
+   "abrir_exemplo": {
+    "s": 0.060675889999998844,
+    "pico_mb": 382.5
+   },
+   "trocar_tema": {
+    "s": 0.09481725399999164,
+    "pico_mb": 267.052
+   },
+   "figura": {
+    "s": 0.23835164299998723,
+    "pico_mb": 450.76
+   }
+  },
+  "ontem": {
+   "importar_motor": {
+    "s": 0.2994483259999967,
+    "pico_mb": 50.816
+   },
+   "abrir_captura": {
+    "s": 0.0008466159999898082,
+    "amostras_s": 28486643295.53225,
+    "pico_mb": 50.948
+   },
+   "conferir_integridade": {
+    "s": 0.04190456200001336,
+    "amostras_s": 575527981.8935301,
+    "pico_mb": 83.74
+   },
+   "piramide": {
+    "s": 0.07267464700001369,
+    "amostras_s": 331852289.56111,
+    "pico_mb": 147.548
+   },
+   "welch": {
+    "s": 2.512126672999983,
+    "amostras_s": 23884145.909070726,
+    "pico_mb": 703.344
+   },
+   "espectrograma": {
+    "s": 3.6060109310000144,
+    "amostras_s": 16638884.670091912,
+    "pico_mb": 683.168
+   },
+   "bandas_iec": {
+    "s": 0.5327123760000063,
+    "amostras_s": 22526227.1736669,
+    "pico_mb": 273.308
+   },
+   "qualidade": {
+    "s": 2.4240234149999935,
+    "amostras_s": 4974631.8147673635,
+    "pico_mb": 261.664
+   },
+   "exportar_hdf5": {
+    "s": 0.19746453099998007,
+    "mb": 48.300488,
+    "pico_mb": 119.54
+   },
+   "importar_interface": {
+    "s": 1.4471173470000167,
+    "pico_mb": 149.848
+   },
+   "criar_janela": {
+    "s": 0.28793006399996557,
+    "pico_mb": 175.872
+   },
+   "montar_areas": {
+    "s": 2.438489545999971,
+    "widgets": 4282,
+    "pico_mb": 262.112
+   },
+   "abrir_exemplo": {
+    "s": 0.0562321019999672,
+    "pico_mb": 382.38
+   },
+   "trocar_tema": {
+    "s": 0.10388686999999663,
+    "pico_mb": 266.86
+   },
+   "figura": {
+    "s": 0.25200336699998616,
+    "pico_mb": 450.132
+   }
+  }
+ },
+ "erros": {},
+ "duracao_s": 296.8,
+ "commits": {
+  "hoje": "3ec95d3ec71f8c91b09edcfd7f8ab443740cdfaa",
+  "ontem": "efe702d67d556077dbaf970ee9b8f93f32b03f72"
+ }
+}
