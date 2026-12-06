@@ -46,6 +46,10 @@ from .pedido import CODIGOS_DO_SPI, ErroDeUso, LinhaDeComando, blocos_para_durac
 OK, ERRO, USO, SOBRESCRITO, ADC_MUDO, INTERROMPIDA, SAIDA_FECHADA, OCUPADA = range(8)
 MOTIVOS = ("ok", "erro", "uso", "sobrescrito", "adc_mudo", "interrompida", "saida_fechada", "ocupada")
 PASSO_DA_FILA_S = 0.1                   # o do C: a fila confere a trava a cada 100 ms
+SINAIS_DE_PARAR = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+_sinais_recebidos: list[int] = []
+"""Os sinais de parar desde o começo do ``main`` (o ``instalar_sinais`` do C vem antes da trava): a fila e a captura
+os veem, e nenhum chega como o ``KeyboardInterrupt`` entre as duas."""
 PROTOCOLO_DA_PRU = cs.PROTOCOLO_DA_PRU
 GRANDEZAS = {"tensao": cs.GRANDEZA_TENSAO, "corrente": cs.GRANDEZA_CORRENTE, "temperatura": 2}
 ANTIGAS = {"-o -", "--progresso-json", "--amostras-por-bloco"}
@@ -183,14 +187,20 @@ def main(argv: list[str] | None = None) -> int:
     except ErroDeUso as e:
         _erro(str(e))
         return USO
-    trava, codigo = _pegar_a_trava(linha)        # antes da PRU, como no C
-    if codigo != OK:
-        return codigo
+    _sinais_recebidos.clear()
+    anteriores = {sinal: signal.signal(sinal, lambda numero, _quadro: _sinais_recebidos.append(numero))
+                  for sinal in SINAIS_DE_PARAR}
+    trava = None
     try:
+        trava, codigo = _pegar_a_trava(linha)    # antes da PRU, como no C
+        if codigo != OK:
+            return codigo
         return _capturar(linha, argv, cenario, teto, antigo, trava)
     finally:
         if trava is not None:
             os.close(trava)                      # o fim do processo a solta; aqui, também a chamada num teste
+        for sinal, anterior in anteriores.items():
+            signal.signal(sinal, anterior)       # a chamada num teste volta ao Ctrl+C de antes
 
 
 def _capturar(linha: LinhaDeComando, argv: list[str], cenario: str, teto: int, antigo: bool, trava: int | None) -> int:
@@ -287,25 +297,18 @@ def _pegar_a_trava(linha: LinhaDeComando) -> tuple[int | None, int]:
     _linha(sys.stderr, f"Aviso: outra captura em andamento ({dono}): esperando ela terminar"
            + (f", no máximo {espera:.0f} s." if espera is not None else " (Ctrl+C desiste)."))
     _progresso_json(json_ligado, "fila", espera_maxima_s=round(espera, 1) if espera is not None else -1.0)
-    interrompida = []
-    anteriores = {s: signal.signal(s, lambda *_: interrompida.append(True))
-                  for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
     limite = time.monotonic() + espera if espera is not None else float("inf")
-    try:
-        while not _tentar(fd):
-            if interrompida:
-                _erro("interrompida na fila: a PRU não foi tocada.")
-                os.close(fd)
-                return None, INTERROMPIDA
-            if time.monotonic() >= limite:
-                _erro(f"a outra captura não terminou em {espera:.0f} s (--esperar-no-maximo): esta desistiu.")
-                _progresso_json(json_ligado, "fim", codigo=OCUPADA, motivo="ocupada")
-                os.close(fd)
-                return None, OCUPADA
-            time.sleep(PASSO_DA_FILA_S)
-    finally:
-        for s, anterior in anteriores.items():
-            signal.signal(s, anterior)
+    while not _tentar(fd):
+        if _sinais_recebidos:
+            _erro("interrompida na fila: a PRU não foi tocada.")
+            os.close(fd)
+            return None, INTERROMPIDA
+        if time.monotonic() >= limite:
+            _erro(f"a outra captura não terminou em {espera:.0f} s (--esperar-no-maximo): esta desistiu.")
+            _progresso_json(json_ligado, "fim", codigo=OCUPADA, motivo="ocupada")
+            os.close(fd)
+            return None, OCUPADA
+        time.sleep(PASSO_DA_FILA_S)
     return fd, OK
 
 
@@ -409,8 +412,9 @@ class Captura:
                                    identidade=self.identidade, fim=fim)
 
     def rodar(self) -> int:
-        for sinal in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        for sinal in SINAIS_DE_PARAR:
             signal.signal(sinal, self._ao_sinal)
+        self.parar = self.parar or bool(_sinais_recebidos)       # um Ctrl+C entre a trava e aqui
         p = self.pedido
         try:
             saida = _Saida(p, Path.cwd())          # com -o -, daqui em diante o stdout é o stderr
