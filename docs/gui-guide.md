@@ -21,8 +21,10 @@ Na primeira vez, o cartão **Primeiros passos** leva do nada à primeira medida,
 4. **Abrir o espectro** (Ctrl+E) da vista, e procurar os supraharmônicos.
 5. **Experimentar a aquisição** com a placa simulada, na área **Aquisição**.
 
-Cada passo se marca sozinho quando é feito, também com uma captura sua no lugar do exemplo. O cartão volta pela
-paleta (Ctrl+K, "Primeiros passos") ou pelo botão daqui.
+Cada passo se marca sozinho quando é feito, também com uma captura sua no lugar do exemplo. A lista fica no pé do
+painel do projeto, ao lado do gráfico e nunca por cima dele, e recolhe sozinha no primeiro clique num gráfico: sobra
+a pílula **Primeiros passos · 2 de 4** na barra de status, que a abre de novo. Fechada, ela volta pela paleta
+(Ctrl+K, "Primeiros passos") ou pelo botão daqui.
 
 ## A janela {#janela}
 
@@ -573,6 +575,19 @@ for instalada (também nas aberturas seguintes); o clique mostra o aviso de novo
 o primeiro duplo clique. Do macOS 15 em diante, abra **Ajustes do Sistema → Privacidade e Segurança** e clique em
 **Abrir Mesmo Assim** (perto do fim da página); nos anteriores, clique com o botão direito no SH-Analyzer, em
 Aplicativos, e escolha **Abrir**. É só uma vez: depois, ele abre normalmente.
+
+**Conferir um instalador baixado:** sem a assinatura paga do Windows e da Apple, a prova de que o arquivo veio do
+repositório é outra. Cada release traz o `SHA256SUMS` (as somas de cada arquivo) e o SBOM (`.cdx.json`, a lista das
+bibliotecas e versões que vão no pacote), e o GitHub guarda o atestado de procedência de cada arquivo: quem o
+construiu (o workflow dos instaladores), de qual commit. Na pasta do arquivo baixado:
+
+```bash
+sha256sum -c SHA256SUMS --ignore-missing                              # a soma confere ("OK")
+gh attestation verify sh-analyzer-1.1.5-windows-x64.exe --repo Canela-san/SH-Analyzer   # o atestado confere
+```
+
+O `gh` é a [linha de comando do GitHub](https://cli.github.com/). No Windows, sem o `sha256sum`, o PowerShell faz a
+soma: `Get-FileHash sh-analyzer-1.1.5-windows-x64.exe`, e o resultado tem de ser a linha dele no `SHA256SUMS`.
 
 **Pular esta versão** não avisa mais dela. A consulta pode ser desligada em Configurações → Atualizações, onde também
 há o **Procurar agora**.

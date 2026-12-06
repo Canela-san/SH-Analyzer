@@ -21,8 +21,10 @@ The first time, the **Getting started** card goes from nothing to the first meas
 4. **Open the spectrum** (Ctrl+E) of the view, and look for the supraharmonics.
 5. **Try the acquisition** with the simulated board, in the **Acquisition** area.
 
-Each step checks itself off when done, also with a capture of yours instead of the example. The card comes back from
-the palette (Ctrl+K, "Getting started") or from the button here.
+Each step checks itself off when done, also with a capture of yours instead of the example. The list sits at the foot
+of the project panel, beside the graph and never over it, and collapses by itself on the first click in a graph: the
+**Getting started · 2 of 4** pill stays in the status bar and opens it again. Once closed, it comes back from the
+palette (Ctrl+K, "Getting started") or from the button here.
 
 ## The window {#janela}
 
@@ -588,6 +590,19 @@ it is installed (also on the next openings); clicking it shows the notice again.
 refuses the first double-click. From macOS 15 on, open **System Settings → Privacy & Security** and click **Open
 Anyway** (near the end of the page); on earlier ones, right-click SH-Analyzer in Applications and choose **Open**. It
 is only once: afterwards, it opens normally.
+
+**Checking a downloaded installer:** without the paid Windows and Apple signatures, the proof that the file came from
+the repository is a different one. Each release has the `SHA256SUMS` (the checksum of each file) and the SBOM
+(`.cdx.json`, the list of libraries and versions inside the package), and GitHub keeps a provenance attestation for
+each file: who built it (the installers workflow), from which commit. In the folder of the downloaded file:
+
+```bash
+sha256sum -c SHA256SUMS --ignore-missing                              # the checksum matches ("OK")
+gh attestation verify sh-analyzer-1.1.5-windows-x64.exe --repo Canela-san/SH-Analyzer   # the attestation matches
+```
+
+`gh` is the [GitHub command line](https://cli.github.com/). On Windows, without `sha256sum`, PowerShell computes the
+checksum: `Get-FileHash sh-analyzer-1.1.5-windows-x64.exe`, and the result must be its line in `SHA256SUMS`.
 
 **Skip this version** no longer warns about it. The check can be turned off in Settings → Updates, where there is also
 **Check now**.

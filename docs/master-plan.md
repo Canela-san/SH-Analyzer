@@ -441,6 +441,11 @@ O formato de cada item: **código — título** · prioridade · esforço · se 
 
   O guia ensina a conferir.
 - **Pronto quando.** A release seguinte sai com os três; o `empacotamento/LANCAR.md` atualizado.
+- **Feito em 05/12/2026** (a conferir na release v1.1.5): o job da release gera o SBOM
+  (`empacotamento/sbom.sh`: CycloneDX 1.6 das versões do `uv.lock` com os extras do pacote e o PyInstaller), o
+  `SHA256SUMS` com ele, e o atestado de cada arquivo (`actions/attest-build-provenance`). O `LANCAR.md` confere
+  os dois antes de publicar, e o guia ("Conferir um instalador baixado") ensina o `sha256sum -c`, o
+  `Get-FileHash` e o `gh attestation verify`.
 
 ### 3.3 DES — Desempenho
 

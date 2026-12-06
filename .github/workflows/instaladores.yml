@@ -385,7 +385,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      contents: write
+      contents: write        # o rascunho da release
+      id-token: write        # o atestado de procedência (QLD-11): a identidade do workflow, pelo OIDC do GitHub
+      attestations: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
 
@@ -393,9 +395,11 @@ jobs:
         with:
           path: artefatos
 
-      - name: O rascunho, com os instaladores e as somas
+      - name: Instalar o uv
+        run: pipx install uv
+
+      - name: Os instaladores, as somas e o SBOM
         env:
-          GH_TOKEN: ${{ github.token }}
           APPIMAGE_PASSOU: ${{ needs.linux-appimage.result == 'success' }}
         run: |
           set -euo pipefail
@@ -411,6 +415,18 @@ jobs:
             [[ -d $pasta ]] && cp "$pasta"/*.dmg instaladores/
           done
           ls artefatos/macos-*/*.dmg >/dev/null 2>&1 || echo "::warning::nenhum .dmg do macOS passou: fica fora da release"
+          empacotamento/sbom.sh "instaladores/sh-analyzer-${GITHUB_REF_NAME}.cdx.json"
           (cd instaladores && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
+
+      # QLD-11: o atestado de procedência (SLSA) de cada arquivo da release, assinado com a identidade deste workflow
+      # e guardado no GitHub. Confere-se com `gh attestation verify ARQUIVO --repo Canela-san/SH-Analyzer`.
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+        with:
+          subject-path: instaladores/*
+
+      - name: O rascunho da release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
           gh release create "$GITHUB_REF_NAME" instaladores/* --repo "$GITHUB_REPOSITORY" --draft \
             --title "SH-Analyzer $GITHUB_REF_NAME" --notes-file empacotamento/notas-da-versao.md
