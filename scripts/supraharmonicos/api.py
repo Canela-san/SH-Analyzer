@@ -564,17 +564,21 @@ def _talvez(valor, formato: str = "{}") -> str | None:
     return None if valor is None or valor == "" else formato.format(valor)
 
 
-_NOMES_DOS_TIPOS = {"bin": ".bin", "csv": ".csv do adc_tool", "h5": ".h5 do adc_tool --export-hdf5"}
+def _o_mesmo(texto: str) -> str:
+    return texto
 
 
 def descrever_cabecalho(captura: Captura, numero: Callable[[float, str], str] = format,
-                        data: Callable[[str], str] | None = None) -> list[tuple[str, list[tuple[str, str]]]]:
+                        data: Callable[[str], str] | None = None,
+                        traduzir: Callable[[str], str] = _o_mesmo) -> list[tuple[str, list[tuple[str, str]]]]:
     """O cabeçalho em seções de ``(rótulo, valor)`` para mostrar (o inspetor da interface): a captura, os canais, a
     integridade, a BeagleBone e a PRU. Só o que o cabeçalho traz: um campo de uma versão anterior fica de fora, em
     vez de aparecer como "?". Sem o cabeçalho, o que se sabe: o arquivo, a taxa e os canais informados ao abrir; num
     ``.h5``, também de onde ele veio. ``numero(valor, especificacao)`` escreve cada número (``".3f"``, ``"g"``,
     ``"d"``): o padrão é o ``format`` do Python; a interface passa o dela (o separador decimal, o de milhar).
-    ``data(iso)`` escreve o início da captura (o padrão é o ISO 8601 em UTC; a interface passa a hora local)."""
+    ``data(iso)`` escreve o início da captura (o padrão é o ISO 8601 em UTC; a interface passa a hora local).
+    ``traduzir(texto)`` traduz as frases dos valores (o padrão: nenhuma); os rótulos ficam em português, e quem mostra
+    os traduz."""
     cab = captura.cabecalho
     try:
         tamanho = f"{numero(captura.caminho.stat().st_size / 1e6, '.1f')} MB"
@@ -582,32 +586,34 @@ def descrever_cabecalho(captura: Captura, numero: Callable[[float, str], str] = 
         tamanho = "—"
     captura_secao = [("Arquivo", captura.caminho.name), ("Tamanho", tamanho)]
     if captura.tipo != "bin":
-        captura_secao.append(("Tipo", _NOMES_DOS_TIPOS[captura.tipo]))
+        captura_secao.append(("Tipo", {"bin": ".bin", "csv": traduzir(".csv do adc_tool"),
+                                        "h5": traduzir(".h5 do adc_tool --export-hdf5")}[captura.tipo]))
     if captura.hdf5 is not None and captura.hdf5.importado_de:
         captura_secao += [("Importado de", captura.hdf5.importado_de)]
     elif captura.hdf5 is not None:
         inicio, fim = captura.hdf5.trecho
         captura_secao += [("Exportado de", _talvez(captura.hdf5.arquivo)),
-                          ("Trecho exportado", f"amostras brutas {numero(inicio, 'd')} a {numero(fim, 'd')}"),
+                          ("Trecho exportado", traduzir("amostras brutas {} a {}").format(numero(inicio, "d"),
+                                                                                           numero(fim, "d"))),
                           ("Exportado por", _talvez(captura.hdf5.versao_codigo))]
     canais = []
     for c in captura.canais:
-        sonda = f", sonda {c.sonda_id}" if c.sonda_id else ""
-        canais.append((f"Canal {c.numero}", f"{c.nome_grandeza}, faixa {numero(c.faixa_v, 'g')} V"
-                                            f"{'' if c.faixa_confiavel else ' (suposta)'}, ganho {numero(c.ganho, 'g')}"
-                                            f"{sonda}"))
+        sonda = traduzir(", sonda {}").format(c.sonda_id) if c.sonda_id else ""
+        suposta = "" if c.faixa_confiavel else traduzir(" (suposta)")
+        canais.append((f"Canal {c.numero}", traduzir("{}, faixa {} V{}, ganho {}{}").format(
+            traduzir(c.nome_grandeza), numero(c.faixa_v, "g"), suposta, numero(c.ganho, "g"), sonda)))
     if cab is None:
         parametros = captura.parametros
-        captura_secao += [("Cabeçalho", "nenhum: a taxa e os canais foram informados ao abrir"),
+        captura_secao += [("Cabeçalho", traduzir("nenhum: a taxa e os canais foram informados ao abrir")),
                           ("Taxa total", f"{numero(parametros.taxa_total_hz, 'g')} Hz"),
                           ("Amostras", numero(len(captura.amostras), "d"))]
         secoes = [("Captura", captura_secao), ("Canais", canais)]
         return [(titulo, [(r, v) for r, v in linhas if v is not None]) for titulo, linhas in secoes]
     duracao = cab.duracao_real_segundos
-    origem = " (do .bin de origem)" if captura.tipo != "bin" else ""
+    origem = traduzir(" (do .bin de origem)") if captura.tipo != "bin" else ""
     captura_secao += [
         ("Cabeçalho", f"v{cab.versao_cabecalho}{origem}"
-                      + ("" if cab.crc32_valido else " (CRC do cabeçalho NÃO confere)")),
+                      + ("" if cab.crc32_valido else traduzir(" (CRC do cabeçalho NÃO confere)"))),
         ("Início (relógio da placa)", cab.timestamp_iso_utc if data is None else data(cab.timestamp_iso_utc)),
         ("Duração", None if duracao is None else f"{numero(duracao, '.3f')} s"),
         ("Taxa total", f"{numero(int(cab.frequencia_hz), 'd')} Hz"),
@@ -619,13 +625,13 @@ def descrever_cabecalho(captura: Captura, numero: Callable[[float, str], str] = 
         ("Máquina", _talvez(cab.hostname)),
         ("Comando", _talvez(cab.linha_de_comando, "ler_adc {}")),
     ]
-    canais += [(f"Sinal {i + 1}", linha) for i, linha in enumerate(cab.descrever_sinal_por_canal())]
-    integridade = [("Problema", texto) for texto in cab.problemas_integridade]
-    integridade += [("Grade", cab.descrever_grade()), ("SPI", cab.descrever_spi()),
-                    ("CRC das amostras", _talvez(cab.crc32_amostras, "0x{:08X} (gravado)")),
+    canais += [(f"Sinal {i + 1}", linha) for i, linha in enumerate(cab.descrever_sinal_por_canal(traduzir))]
+    integridade = [("Problema", texto) for texto in cab.descrever_problemas(traduzir)]
+    integridade += [("Grade", cab.descrever_grade(traduzir)), ("SPI", cab.descrever_spi(traduzir)),
+                    ("CRC das amostras", _talvez(cab.crc32_amostras, traduzir("0x{:08X} (gravado)"))),
                     ("Pior bloco", None if cab.pior_bloco_ms is None else f"{numero(cab.pior_bloco_ms, 'g')} ms")]
     placa = [("Firmware", _talvez(cab.versao_firmware))]
-    placa += [(f"Sistema {i + 1}", linha) for i, linha in enumerate(cab.descrever_sistema())]
+    placa += [(f"Sistema {i + 1}", linha) for i, linha in enumerate(cab.descrever_sistema(traduzir))]
     secoes = [("Captura", captura_secao), ("Canais", canais), ("Integridade", integridade), ("BeagleBone", placa)]
     return [(titulo, [(r, v) for r, v in linhas if v is not None]) for titulo, linhas in secoes]
 

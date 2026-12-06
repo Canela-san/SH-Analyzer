@@ -68,6 +68,10 @@ PROEMINENCIA_DOS_PICOS_DB = 10.0
 CORTE_DOS_PICOS = api.CORTE_SUPRAHARMONICOS_PADRAO
 
 
+NOME_DA_RETANGULAR_DO_MOTOR = N_("Retangular (sem janela)")
+"""O rótulo da janela retangular no ``supraharmonicos`` (``constantes.NOMES_EXIBICAO_JANELA``), que chega na
+``rotulo_janela`` do espectro: a interface o traduz na hora de mostrar."""
+
 JANELAS = {None: N_("Padrão do método"), "retangular": N_("Retangular"), "hann": "Hann", "blackmanharris": "Blackman-Harris",
            "flattop": "Flat-top", "kaiser": f"Kaiser (β = {api.KAISER_BETA_PADRAO:g})"}
 """As janelas da ``api`` (os nomes canônicos), com o nome para mostrar (o número, com o ponto: quem mostra põe o

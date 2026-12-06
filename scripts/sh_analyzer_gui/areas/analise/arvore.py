@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ... import idioma
 from ...componentes.arrastar_vista import MIME_DA_VISTA, dados_da_vista
 from ...componentes.numeros import formatar_duracao, formatar_si
 from ...componentes.painel import EstadoVazio
@@ -65,13 +66,17 @@ class _No:
 
 def _meta_da_fonte(fonte: FonteDoProjeto) -> str:
     if fonte.esta_ausente:
-        return "ausente"
+        return idioma.t("ausente")
     canais = fonte.canais
     if not canais:
-        return "sem canais"
+        return idioma.t("sem canais")
     taxa = canais[0].taxa_hz * len(canais)
-    return f"{formatar_si(taxa, 'S/s', 3)} · {len(canais)} {'canal' if len(canais) == 1 else 'canais'} · " \
-           f"{formatar_duracao(canais[0].duracao_s)}"
+    return f"{formatar_si(taxa, 'S/s', 3)} · {quantos_canais(len(canais))} · {formatar_duracao(canais[0].duracao_s)}"
+
+
+def quantos_canais(n: int) -> str:
+    """ "1 canal", "2 canais", no idioma da interface."""
+    return idioma.t("{} canal" if n == 1 else "{} canais").format(n)
 
 
 def cadernos_das_fontes(fontes) -> list[Path]:
@@ -89,7 +94,8 @@ def cadernos_das_fontes(fontes) -> list[Path]:
 class ArvoreDoProjeto(QAbstractItemModel):
     """As fontes (com os canais), as vistas e as notas de ``projeto``, em três grupos."""
 
-    GRUPOS = ("Fontes", "Vistas", "Diário de bancada")
+    GRUPOS = (idioma.N_("Fontes"), idioma.N_("Vistas"), idioma.N_("Diário de bancada"))
+    """Os nomes dos grupos em português (o que fica no nó); a janela mostra a tradução."""
 
     def __init__(self, projeto: Projeto, parent=None):
         super().__init__(parent)
@@ -209,7 +215,7 @@ class ArvoreDoProjeto(QAbstractItemModel):
         if papel == PAPEL_OBJETO:
             return no.objeto
         if no.tipo == "grupo":
-            return {Qt.ItemDataRole.DisplayRole: no.objeto,
+            return {Qt.ItemDataRole.DisplayRole: idioma.t(no.objeto),
                     PAPEL_DETALHE: str(len(no.filhos)) if no.filhos else ""}.get(papel)
         if no.tipo == "fonte":
             fonte: FonteDoProjeto = no.objeto
@@ -220,21 +226,22 @@ class ArvoreDoProjeto(QAbstractItemModel):
             if papel == Qt.ItemDataRole.ToolTipRole:
                 dica = f"{fonte.caminho}\n{_meta_da_fonte(fonte)}"
                 if fonte.esta_ausente:
-                    dica += "\nO arquivo não foi achado: clique com o botão direito e \"Localizar a captura…\""
+                    dica += "\n" + idioma.t("O arquivo não foi achado: clique com o botão direito e "
+                                             "\"Localizar a captura…\"")
                 return dica
             return None
         if no.tipo == "canal":
             fonte, numero = no.objeto
             canal = fonte.canal(numero)
             if papel == Qt.ItemDataRole.DisplayRole:
-                return f"canal {numero}"
+                return idioma.t("canal {}").format(numero)
             if papel == PAPEL_DETALHE:
-                return canal.nome_grandeza + (f" · {canal.sonda_id}" if canal.sonda_id else "")
+                return idioma.t(canal.nome_grandeza) + (f" · {canal.sonda_id}" if canal.sonda_id else "")
             if papel == PAPEL_CORES:
                 return self.projeto.cores_do_canal(fonte.id, numero)
             if papel == Qt.ItemDataRole.ToolTipRole:
-                return f"{fonte.nome}, canal {numero}: {canal.nome_grandeza}, {formatar_si(canal.taxa_hz, 'S/s')}. " \
-                       f"Duplo clique plota na vista ativa."
+                return idioma.t("{}, canal {}: {}, {}. Duplo clique plota na vista ativa.").format(
+                    fonte.nome, numero, idioma.t(canal.nome_grandeza), formatar_si(canal.taxa_hz, "S/s"))
             return None
         if no.tipo == "nota":
             arquivo: Path = no.objeto
@@ -242,9 +249,10 @@ class ArvoreDoProjeto(QAbstractItemModel):
                 return arquivo.parent.name
             if papel == PAPEL_DETALHE:
                 n = self._entradas.get(arquivo, 0)
-                return f"{n} {'entrada' if n == 1 else 'entradas'}"
+                return idioma.t("{} entrada" if n == 1 else "{} entradas").format(n)
             if papel == Qt.ItemDataRole.ToolTipRole:
-                return f"{arquivo}\nO diário de bancada da sessão (o anotacoes.md): um clique o mostra, o duplo clique o abre no editor."
+                return f"{arquivo}\n" + idioma.t("O diário de bancada da sessão (o anotacoes.md): um clique o mostra, o "
+                                                 "duplo clique o abre no editor.")
             return None
         vista: Vista = no.objeto
         if papel == Qt.ItemDataRole.DisplayRole:
@@ -254,11 +262,12 @@ class ArvoreDoProjeto(QAbstractItemModel):
             if origem is not None:                  # uma vista derivada: os traços são os da vista de tempo dela
                 return f"← {origem.nome}"
             n = len(vista.tracos)
-            return f"{n} {'traço' if n == 1 else 'traços'}"
+            return idioma.t("{} traço" if n == 1 else "{} traços").format(n)
         if papel == Qt.ItemDataRole.ToolTipRole:
             origem = self._vista_de_tempo_de(vista)
-            de = f" Mostra os traços de \"{origem.nome}\"." if origem is not None else ""
-            return f"{vista.nome}: um clique abre a aba dela.{de}"
+            if origem is None:
+                return idioma.t("{}: um clique abre a aba dela.").format(vista.nome)
+            return idioma.t("{}: um clique abre a aba dela. Mostra os traços de \"{}\".").format(vista.nome, origem.nome)
         return None
 
     def _vista_de_tempo_de(self, vista: Vista) -> Vista | None:

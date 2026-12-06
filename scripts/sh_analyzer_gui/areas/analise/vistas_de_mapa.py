@@ -44,6 +44,7 @@ from PySide6.QtWidgets import (
 )
 from shiboken6 import isValid
 
+from ... import idioma
 from ...ajuda import SECAO_DO_TIPO
 from ...componentes.barra_da_vista import BarraDaVista
 from ...componentes.basicos import CampoComUnidade, Segmentado
@@ -803,7 +804,7 @@ class VistaDeEspectrograma(VistaLigada):
         passo = e.tempos_s[1] - e.tempos_s[0] if len(e.tempos_s) > 1 else math.nan
         return [self.tr("{} colunas de {} × {} frequências (resolução {}, janela {})").format(
             len(e.tempos_s), formatar_si(passo, "s", 3), len(e.freqs_hz),
-            formatar_si(e.freqs_hz[1] - e.freqs_hz[0], "Hz", 3), e.rotulo_janela)]
+            formatar_si(e.freqs_hz[1] - e.freqs_hz[0], "Hz", 3), idioma.t(e.rotulo_janela))]
 
 
 

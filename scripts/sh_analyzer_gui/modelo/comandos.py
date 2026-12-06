@@ -18,6 +18,7 @@ from dataclasses import replace
 
 from PySide6.QtGui import QUndoCommand
 
+from .. import idioma
 from ..dados.figura import Figura
 from ..dados.projeto import ModeloDeCaptura
 from .objetos import FonteDoProjeto, Projeto, Traco, Vista
@@ -27,19 +28,24 @@ ID_MUDAR_TRACOS = 1001
 """O ``id()`` das mudanças que se juntam (arrastar um valor gera uma mudança por passo; o desfazer volta tudo)."""
 ID_MUDAR_FIGURA = 1002
 
-_CAMPOS = {"nome": "o nome", "cor": "a cor", "ganho": "o ganho", "offset": "o offset",
-           "deslocamento_s": "o deslocamento no tempo", "faixa": "a faixa", "unidade": "a unidade"}
+_CAMPOS = {"nome": idioma.N_("Mudar o nome de {}"), "cor": idioma.N_("Mudar a cor de {}"),
+           "ganho": idioma.N_("Mudar o ganho de {}"), "offset": idioma.N_("Mudar o offset de {}"),
+           "deslocamento_s": idioma.N_("Mudar o deslocamento no tempo de {}"), "faixa": idioma.N_("Mudar a faixa de {}"),
+           "unidade": idioma.N_("Mudar a unidade de {}")}
+"""O texto do desfazer de cada campo do traço (no idioma da interface, pelo :func:`idioma.t`)."""
+
+_t = idioma.t
 
 
 def _quais(tracos) -> str:
-    return tracos[0].nome if len(tracos) == 1 else f"{len(tracos)} traços"
+    return tracos[0].nome if len(tracos) == 1 else _t("{} traços").format(len(tracos))
 
 
 class AdicionarTraco(QUndoCommand):
     """Põe ``traco`` na ``vista`` (no fim, ou em ``indice``)."""
 
     def __init__(self, vista: Vista, traco: Traco, indice: int | None = None):
-        super().__init__(f"Adicionar {traco.nome}")
+        super().__init__(_t("Adicionar {}").format(traco.nome))
         if traco in vista.tracos:
             raise ValueError(f"{traco!r} já está na vista {vista.nome!r}")
         self.vista, self.traco, self.indice = vista, traco, indice
@@ -80,7 +86,7 @@ class RemoverTracos(QUndoCommand):
         if not tracos:
             raise ValueError("nenhum traço para remover")
         remocao = _Remocao(vista, tracos)
-        super().__init__(f"Remover {_quais(tracos)}")
+        super().__init__(_t("Remover {}").format(_quais(tracos)))
         self.vista, self.remocao = vista, remocao
 
     def redo(self) -> None:
@@ -123,13 +129,13 @@ class MudarTracos(QUndoCommand):
     @staticmethod
     def _texto(tracos, antes, depois, mudancas: dict) -> str:
         if set(mudancas) == {"visivel"}:
-            return f"{'Mostrar' if mudancas['visivel'] else 'Esconder'} {_quais(tracos)}"
+            return _t("Mostrar {}" if mudancas["visivel"] else "Esconder {}").format(_quais(tracos))
         if len(mudancas) == 1 and next(iter(mudancas)) in _CAMPOS:
             campo = next(iter(mudancas))
             if campo == "nome" and len(tracos) == 1:
-                return f"Renomear {antes[0].nome} para {depois[0].nome}"
-            return f"Mudar {_CAMPOS[campo]} de {_quais(tracos)}"
-        return f"Mudar {_quais(tracos)}"
+                return _t("Renomear {} para {}").format(antes[0].nome, depois[0].nome)
+            return _t(_CAMPOS[campo]).format(_quais(tracos))
+        return _t("Mudar {}").format(_quais(tracos))
 
     def id(self) -> int:
         return ID_MUDAR_TRACOS if self.juntar else -1
@@ -157,7 +163,7 @@ class MudarTracos(QUndoCommand):
 
 class AdicionarVista(QUndoCommand):
     def __init__(self, projeto: Projeto, vista: Vista, indice: int | None = None):
-        super().__init__(f"Nova vista {vista.nome}")
+        super().__init__(_t("Nova vista {}").format(vista.nome))
         if vista in projeto.vistas:
             raise ValueError(f"{vista!r} já está no projeto")
         self.projeto, self.vista, self.indice = projeto, vista, indice
@@ -173,7 +179,7 @@ class MoverVista(QUndoCommand):
     """A vista noutra posição entre as abas (o arrasto da aba)."""
 
     def __init__(self, projeto: Projeto, vista: Vista, indice: int, de: int | None = None):
-        super().__init__(f"Mover a aba {vista.nome}")
+        super().__init__(_t("Mover a aba {}").format(vista.nome))
         self.projeto, self.vista, self.indice = projeto, vista, indice
         self.de = projeto.vistas.index(vista) if de is None else de
 
@@ -190,7 +196,7 @@ class RemoverVista(QUndoCommand):
     exibia): a figura não perde o painel, e o projeto continua válido; o desfazer os religa."""
 
     def __init__(self, projeto: Projeto, vista: Vista, janela: tuple[float, float] | None = None):
-        super().__init__(f"Fechar a vista {vista.nome}")
+        super().__init__(_t("Fechar a vista {}").format(vista.nome))
         self.projeto, self.vista = projeto, vista
         self.indice = projeto.vistas.index(vista)
         copia = descrever_vista(vista)
@@ -211,7 +217,7 @@ class RenomearVista(QUndoCommand):
         nome = nome.strip()
         if not nome:
             raise ValueError("o nome da vista não pode ficar vazio")
-        super().__init__(f"Renomear a vista {vista.nome} para {nome}")
+        super().__init__(_t("Renomear a vista {} para {}").format(vista.nome, nome))
         self.vista, self.antes, self.depois = vista, vista.nome, nome
 
     def redo(self) -> None:
@@ -228,7 +234,7 @@ class MudarOpcoesDaVista(QUndoCommand):
     ID = 4101
 
     def __init__(self, vista: Vista, opcoes, *, texto: str | None = None, juntar: bool = False):
-        super().__init__(texto or f"Opções do espectro {vista.nome}")
+        super().__init__(texto or _t("Opções do espectro {}").format(vista.nome))
         self.vista, self.antes, self.depois, self.juntar = vista, vista.opcoes, opcoes, juntar
 
     def id(self) -> int:
@@ -277,7 +283,7 @@ class AdicionarFonte(QUndoCommand):
     """Põe uma captura aberta no projeto. Plotar os canais é outro passo (``AdicionarTraco``)."""
 
     def __init__(self, projeto: Projeto, fonte: FonteDoProjeto):
-        super().__init__(f"Abrir {fonte.nome}")
+        super().__init__(_t("Abrir {}").format(fonte.nome))
         if any(f.id == fonte.id for f in projeto.fontes):
             raise ValueError(f"a fonte {fonte.id!r} já está no projeto")
         self.projeto, self.fonte, self.indice = projeto, fonte, None
@@ -294,7 +300,7 @@ class TrocarFonte(QUndoCommand):
     pacote) volta, e os traços dela voltam a ter dados. Desfazer a deixa ausente de novo."""
 
     def __init__(self, projeto: Projeto, antiga: FonteDoProjeto, nova: FonteDoProjeto, texto: str = ""):
-        super().__init__(texto or f"Localizar {nova.nome}")
+        super().__init__(texto or _t("Localizar {}").format(nova.nome))
         if antiga.id != nova.id:
             raise ValueError("a fonte nova precisa do id da antiga (os traços apontam para ele)")
         self.projeto, self.antiga, self.nova = projeto, antiga, nova
@@ -323,7 +329,7 @@ class RemoverFonte(QUndoCommand):
         for vista, traco in projeto.tracos_da_fonte(fonte.id):
             por_vista.setdefault(vista.id, (vista, []))[1].append(traco)
         remocoes = [_Remocao(vista, tracos) for vista, tracos in por_vista.values()]
-        super().__init__(f"Fechar {fonte.nome}")
+        super().__init__(_t("Fechar {}").format(fonte.nome))
         self.projeto, self.fonte, self.remocoes = projeto, fonte, remocoes
         self.indice = projeto.fontes.index(fonte)
         # Os painéis congelados guardam os traços dela na cópia: eles saem dali também (o projeto salvo não pode
@@ -352,7 +358,7 @@ class GuardarModeloDeCaptura(QUndoCommand):
         if not modelo.nome.strip():
             raise ValueError("o modelo de captura precisa de um nome")
         self.anterior = projeto.modelo_de_captura(modelo.nome)
-        super().__init__(f"{'Atualizar' if self.anterior else 'Guardar'} o modelo {modelo.nome}")
+        super().__init__(_t("Atualizar o modelo {}" if self.anterior else "Guardar o modelo {}").format(modelo.nome))
         self.projeto, self.modelo = projeto, modelo
         self.indice: int | None = None
 
@@ -371,7 +377,7 @@ class ApagarModeloDeCaptura(QUndoCommand):
         self.modelo = projeto.modelo_de_captura(nome)
         if self.modelo is None:
             raise ValueError(f"o projeto não tem o modelo de captura {nome!r}")
-        super().__init__(f"Apagar o modelo {nome}")
+        super().__init__(_t("Apagar o modelo {}").format(nome))
         self.projeto = projeto
         self.indice = 0
 
@@ -412,7 +418,7 @@ class AdicionarFigura(QUndoCommand):
         if any(f.id == figura.id for f in projeto.figuras):
             raise ValueError(f"a figura {figura.id!r} já está no projeto")
         _conferir_as_vistas(projeto, figura)
-        super().__init__(f"Nova figura {figura.nome}")
+        super().__init__(_t("Nova figura {}").format(figura.nome))
         self.projeto, self.figura, self.indice = projeto, figura, indice
 
     def redo(self) -> None:
@@ -426,7 +432,7 @@ class MoverFigura(QUndoCommand):
     """A figura noutra posição na lista das figuras (o arrasto)."""
 
     def __init__(self, projeto: Projeto, id: str, indice: int):
-        super().__init__(f"Mover a figura {projeto.figura(id).nome}")
+        super().__init__(_t("Mover a figura {}").format(projeto.figura(id).nome))
         self.projeto, self.id, self.indice = projeto, id, indice
         self.de = [f.id for f in projeto.figuras].index(id)
 
@@ -440,7 +446,7 @@ class MoverFigura(QUndoCommand):
 class RemoverFigura(QUndoCommand):
     def __init__(self, projeto: Projeto, id: str):
         self.figura = projeto.figura(id)
-        super().__init__(f"Apagar a figura {self.figura.nome}")
+        super().__init__(_t("Apagar a figura {}").format(self.figura.nome))
         self.projeto, self.indice = projeto, 0
 
     def redo(self) -> None:

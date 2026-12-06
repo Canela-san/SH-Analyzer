@@ -171,7 +171,20 @@ def N_(texto: str) -> str:
     return texto
 
 
-FUNCOES_DE_TRADUCAO = ("tr", "_tr", "traduzir", "translate", "t", "N_")
+FUNCOES_DE_TRADUCAO = ("tr", "_tr", "traduzir", "translate", "t", "_t", "N_")
+
+FRASES_DO_MOTOR = ("supraharmonicos/api.py", "supraharmonicos/cabecalho.py")
+"""Os arquivos do motor com frases que a interface mostra e traduz (o ``traduzir`` do ``api.descrever_cabecalho`` e
+das descrições do cabeçalho): a varredura de :func:`textos_do_codigo` os lê também."""
+
+
+def _literais(argumento) -> list[str]:
+    """O texto de um argumento: a constante, ou as duas de um ``"a" if x else "b"``."""
+    if isinstance(argumento, ast.IfExp):
+        return _literais(argumento.body) + _literais(argumento.orelse)
+    if isinstance(argumento, ast.Constant) and isinstance(argumento.value, str) and argumento.value:
+        return [argumento.value]
+    return []
 
 
 def textos_do_codigo(raiz: Path | None = None) -> dict[str, list[str]]:
@@ -180,7 +193,8 @@ def textos_do_codigo(raiz: Path | None = None) -> dict[str, list[str]]:
     cada idioma tem de cobrir."""
     raiz = raiz or Path(__file__).resolve().parent
     saida: dict[str, list[str]] = {}
-    for caminho in sorted(raiz.rglob("*.py")):
+    do_motor = [raiz.parent / nome for nome in FRASES_DO_MOTOR if (raiz.parent / nome).is_file()]
+    for caminho in [*sorted(raiz.rglob("*.py")), *do_motor]:
         arvore = ast.parse(caminho.read_text(encoding="utf-8"))
         for no in ast.walk(arvore):
             if not isinstance(no, ast.Call):
@@ -190,8 +204,8 @@ def textos_do_codigo(raiz: Path | None = None) -> dict[str, list[str]]:
             if nome not in FUNCOES_DE_TRADUCAO:
                 continue
             argumento = no.args[1] if nome == "translate" and len(no.args) >= 2 else (no.args[0] if no.args else None)
-            if isinstance(argumento, ast.Constant) and isinstance(argumento.value, str) and argumento.value:
-                saida.setdefault(argumento.value, []).append(caminho.relative_to(raiz).as_posix())
+            for texto in _literais(argumento):
+                saida.setdefault(texto, []).append(caminho.relative_to(raiz.parent).as_posix())
     return saida
 
 

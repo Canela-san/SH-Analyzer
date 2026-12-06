@@ -33,6 +33,12 @@ from .erros import ErroSHAN
 log = logging.getLogger(__name__)
 
 
+def _o_mesmo(texto: str) -> str:
+    """A tradução padrão das descrições: nenhuma (a linha de comando fala português). A interface passa a dela, que
+    acha cada frase pelo texto em português, com os ``{}`` no lugar dos números."""
+    return texto
+
+
 # ---------------------------------------------------------------------------
 # 0. Cabeçalho binário do '.bin' (formato "SHAN")
 # ---------------------------------------------------------------------------
@@ -409,31 +415,36 @@ class CabecalhoArquivo:
     def spi_rapido(self) -> bool:
         return bool(self.modo_spi)
 
-    def descrever_spi(self) -> str | None:
+    def descrever_spi(self, traduzir: Callable[[str], str] = _o_mesmo) -> str | None:
         """Uma frase sobre o SPI da captura (v7); None antes da v7."""
         if self.modo_spi is None:
             return None
         if self.modo_spi == 0:
-            return "lento (~10,7 MHz; o padrão até 22/10/2026)"
-        fase = {1: "A (60 ns)", 2: "B (75 ns)", 3: "C (90 ns)"}.get(self.modo_spi, f"desconhecida ({self.modo_spi})")
-        return (f"rápido (~15,4 MHz), leitura da fase {fase} gravada; {self.divergencias_fase_a} quadro(s) com a fase "
-                f"A diferente da B e {self.divergencias_fase_c} com a C")
+            return traduzir("lento (~10,7 MHz; o padrão até 22/10/2026)")
+        fase = ({1: "A (60 ns)", 2: "B (75 ns)", 3: "C (90 ns)"}.get(self.modo_spi)
+                or traduzir("desconhecida ({})").format(self.modo_spi))
+        return traduzir("rápido (~15,4 MHz), leitura da fase {} gravada; {} quadro(s) com a fase A diferente da B e {} "
+                        "com a C").format(fase, self.divergencias_fase_a, self.divergencias_fase_c)
 
     @property
     def problemas_integridade(self) -> list[str]:
         """Frases (sem prefixo) para o que a PRU contou de errado nesta captura; vazio = nada (ou v1-v3)."""
+        return self.descrever_problemas()
+
+    def descrever_problemas(self, traduzir: Callable[[str], str] = _o_mesmo) -> list[str]:
+        """O :attr:`problemas_integridade`, com a tradução de cada frase."""
         problemas = []
         if self.buffers_sobrescritos:
-            problemas.append(f"{self.buffers_sobrescritos} buffer(s) sobrescrito(s) antes de gravados: a captura tem "
-                             "amostras PERDIDAS (descontinuidade a cada um) -- refaça a captura")
+            problemas.append(traduzir("{} buffer(s) sobrescrito(s) antes de gravados: a captura tem amostras PERDIDAS "
+                                      "(descontinuidade a cada um) -- refaça a captura").format(self.buffers_sobrescritos))
         if self.amostras_atrasadas:
             total = max(self.total_amostras_gravadas, 1)
-            problemas.append(f"{self.amostras_atrasadas} amostra(s) ({100 * self.amostras_atrasadas / total:.2g} %) saíram "
-                             "depois do instante previsto: a PRU não acompanhou a taxa pedida e a taxa real é MENOR "
-                             f"que os {self.frequencia_hz} Hz do cabeçalho")
+            problemas.append(traduzir("{} amostra(s) ({} %) saíram depois do instante previsto: a PRU não acompanhou a "
+                                      "taxa pedida e a taxa real é MENOR que os {} Hz do cabeçalho").format(
+                self.amostras_atrasadas, f"{100 * self.amostras_atrasadas / total:.2g}", self.frequencia_hz))
         if self.quadros_preambulo_ruim:
-            problemas.append(f"{self.quadros_preambulo_ruim} quadro(s) SPI com ruído na linha SDO: essas amostras são "
-                             "suspeitas -- confira a ligação ADC <-> BeagleBone")
+            problemas.append(traduzir("{} quadro(s) SPI com ruído na linha SDO: essas amostras são suspeitas -- confira "
+                                      "a ligação ADC <-> BeagleBone").format(self.quadros_preambulo_ruim))
         return problemas
 
     @property
@@ -574,7 +585,7 @@ class CabecalhoArquivo:
                 attrs[nome] = -1 if valor is None else valor
         return attrs
 
-    def descrever_sistema(self) -> list[str]:
+    def descrever_sistema(self, traduzir: Callable[[str], str] = _o_mesmo) -> list[str]:
         """Linhas (sem prefixo) sobre a placa, o sistema, o relógio e o disco no início da captura (v8); vazio antes."""
         if self.versao_cabecalho < 8:
             return []
@@ -582,22 +593,23 @@ class CabecalhoArquivo:
         def gib(kib: int | None) -> str:
             return "?" if kib is None else f"{kib / 2**20:.2f}"
 
-        linhas = [f"placa {self.placa or '?'} | {self.sistema_operacional or 'sistema ?'} | "
-                  f"kernel {self.kernel or '?'}"]
-        relogio = {True: "sincronizado (NTP)", False: "NÃO sincronizado: a data pode estar errada",
+        linhas = [traduzir("placa {} | {} | kernel {}").format(
+            self.placa or "?", self.sistema_operacional or traduzir("sistema ?"), self.kernel or "?")]
+        relogio = {True: traduzir("sincronizado (NTP)"), False: traduzir("NÃO sincronizado: a data pode estar errada"),
                    None: "?"}[self.relogio_sincronizado]
         ligada = "?" if self.uptime_s is None else f"{self.uptime_s // 3600} h {self.uptime_s % 3600 // 60:02d} min"
         carga = "?" if self.carga_1min is None else f"{self.carga_1min:.2f}"
         memoria = "?" if self.memoria_disponivel_kib is None else f"{self.memoria_disponivel_kib / 1024:.0f} MiB"
-        linhas.append(f"relógio {relogio}; ligada há {ligada}; carga do ARM {carga}; memória disponível {memoria}")
+        linhas.append(traduzir("relógio {}; ligada há {}; carga do ARM {}; memória disponível {}").format(
+            relogio, ligada, carga, memoria))
         fim = ("" if self.disco_saida_livre_fim_kib is None
-               else f", {gib(self.disco_saida_livre_fim_kib)} no fim")
-        linhas.append(f"disco da captura: {gib(self.disco_saida_livre_kib)} de {gib(self.disco_saida_total_kib)} GiB "
-                      f"livres no início{fim}; disco do ler_adc: {gib(self.disco_programa_livre_kib)} de "
-                      f"{gib(self.disco_programa_total_kib)} GiB livres")
+               else traduzir(", {} no fim").format(gib(self.disco_saida_livre_fim_kib)))
+        linhas.append(traduzir("disco da captura: {} de {} GiB livres no início{}; disco do ler_adc: {} de {} GiB "
+                               "livres").format(gib(self.disco_saida_livre_kib), gib(self.disco_saida_total_kib), fim,
+                                                gib(self.disco_programa_livre_kib), gib(self.disco_programa_total_kib)))
         return linhas
 
-    def descrever_sinal_por_canal(self) -> list[str]:
+    def descrever_sinal_por_canal(self, traduzir: Callable[[str], str] = _o_mesmo) -> list[str]:
         """[v9] Uma linha por canal com o que o ler_adc mediu em todas as amostras, em volts no pino do ADC (e na
         grandeza física, se o ganho foi declarado na captura). Vazia antes da v9 ou sem o cabeçalho final."""
         linhas = []
@@ -610,27 +622,29 @@ class CabecalhoArquivo:
             minimo = (self.codigo_minimo_por_canal[i] - 32768) * lsb
             maximo = (self.codigo_maximo_por_canal[i] - 32768) * lsb
             ganho = self.ganho_por_canal[i] if i < len(self.ganho_por_canal) else None
-            fisico = f" = {(maximo - minimo) * ganho:.5g} pico a pico com o ganho {ganho:g}" if ganho else ""
-            linhas.append(f"canal {canal}: de {minimo:+.4f} a {maximo:+.4f} V no pino ({maximo - minimo:.4f} Vpp{fisico}), "
-                          f"média {1e3 * (self.media_codigos_por_canal[i] - 32768) * lsb:+.2f} mV, "
-                          f"{1e3 * self.desvio_codigos_por_canal[i] * lsb:.3f} mV rms sem o DC, "
-                          f"{self.amostras_saturadas_por_canal[i]} saturada(s)")
+            fisico = (traduzir(" = {} pico a pico com o ganho {}").format(f"{(maximo - minimo) * ganho:.5g}",
+                                                                           f"{ganho:g}") if ganho else "")
+            linhas.append(traduzir("canal {}: de {} a {} V no pino ({} Vpp{}), média {} mV, {} mV rms sem o DC, {} "
+                                   "saturada(s)").format(
+                canal, f"{minimo:+.4f}", f"{maximo:+.4f}", f"{maximo - minimo:.4f}", fisico,
+                f"{1e3 * (self.media_codigos_por_canal[i] - 32768) * lsb:+.2f}",
+                f"{1e3 * self.desvio_codigos_por_canal[i] * lsb:.3f}", self.amostras_saturadas_por_canal[i]))
         return linhas
 
-    def descrever_grade(self) -> str | None:
+    def descrever_grade(self, traduzir: Callable[[str], str] = _o_mesmo) -> str | None:
         """Uma frase sobre o período entre amostras, do que a PRU publicou (v6); None antes da v6."""
         if self.folga_minima_ciclos is None:
             return None
         if not self._folga_publicada:
-            return "folga não publicada (firmware do T7f: só a partir de 2 blocos)"
+            return traduzir("folga não publicada (firmware do T7f: só a partir de 2 blocos)")
         if self.grade_exata:
             ticks = self.sample_period_ticks
-            teto = (f"; período constante até ~{self.pru_clock_hz / (ticks - self.folga_minima_ciclos) / 1e3:.1f} kS/s"
-                    if self.pru_clock_hz > 0 else "")
-            return (f"exata -- toda amostra no ciclo da grade, folga mínima {self.folga_minima_ciclos} ciclos "
-                    f"({5 * self.folga_minima_ciclos} ns){teto}")
-        return (f"{self.amostras_atrasadas} amostra(s) fora da grade, a pior {self.atraso_maximo_ciclos} ciclos "
-                f"({5 * (self.atraso_maximo_ciclos or 0)} ns) atrasada")
+            teto = (traduzir("; período constante até ~{} kS/s").format(
+                f"{self.pru_clock_hz / (ticks - self.folga_minima_ciclos) / 1e3:.1f}") if self.pru_clock_hz > 0 else "")
+            return traduzir("exata -- toda amostra no ciclo da grade, folga mínima {} ciclos ({} ns){}").format(
+                self.folga_minima_ciclos, 5 * self.folga_minima_ciclos, teto)
+        return traduzir("{} amostra(s) fora da grade, a pior {} ciclos ({} ns) atrasada").format(
+            self.amostras_atrasadas, self.atraso_maximo_ciclos, 5 * (self.atraso_maximo_ciclos or 0))
 
 
 def ler_cabecalho(caminho: Path) -> CabecalhoArquivo | None:

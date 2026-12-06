@@ -175,7 +175,8 @@ class InspetorDaFonte(RolagemVertical):
             copiar.addStretch(1)
             coluna.addLayout(copiar)
             cabecalho = fonte.fonte.captura.cabecalho
-            for titulo, linhas in descrever_cabecalho(fonte.fonte.captura, formatar_campo, formatar_data_hora):
+            for titulo, linhas in descrever_cabecalho(fonte.fonte.captura, formatar_campo, formatar_data_hora,
+                                                      idioma.t):
                 if linhas:
                     secao = self._secao(titulo, linhas)
                     if titulo == "Captura" and cabecalho is not None:      # a hora é a local; o UTC fica na dica
@@ -189,7 +190,8 @@ class InspetorDaFonte(RolagemVertical):
     def texto_do_cabecalho(self) -> str:
         """O cabeçalho em texto, seção a seção, como aparece aqui ("Captura", "  Arquivo: c.bin", ...)."""
         linhas = []
-        for titulo, campos in descrever_cabecalho(self.fonte.fonte.captura, formatar_campo, formatar_data_hora):
+        for titulo, campos in descrever_cabecalho(self.fonte.fonte.captura, formatar_campo, formatar_data_hora,
+                                                  idioma.t):
             if campos:
                 linhas.append(titulo)
                 linhas += [f"  {nome}: {valor}" for nome, valor in campos]

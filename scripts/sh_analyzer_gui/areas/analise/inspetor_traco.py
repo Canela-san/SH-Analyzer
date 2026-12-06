@@ -326,7 +326,7 @@ class InspetorDoTraco(QScrollArea):
         canais = [c for _, c in fontes_canais if c is not None]
         if um and canais:
             c = canais[0]
-            self.canal.setText(f"{c.numero} · {c.nome_grandeza} ({c.unidade})")
+            self.canal.setText(f"{c.numero} · {idioma.t(c.nome_grandeza)} ({c.unidade})")
             self.taxa.setText(f"{formatar_si(c.taxa_hz, 'S/s', 4)} · {formatar_duracao(c.duracao_s)}")
         elif um:
             self.canal.setText(self.tr("{} (captura ausente)").format(receitas[0].canal))

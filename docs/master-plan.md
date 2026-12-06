@@ -702,6 +702,11 @@ O formato de cada item: **código — título** · prioridade · esforço · se 
   - Um teste percorre a janela em inglês (as áreas, as vistas, o inspetor e a barra de status) e acusa qualquer texto
     visível que está no catálogo português e não no inglês, ou que tem acento.
 - **Pronto quando.** O teste verde; uma release de correção (v1.1.5).
+- **Feito em 05/12/2026**: o `test_a_janela_em_ingles_sem_portugues` (`tests/test_gui_idioma.py`) abre o exemplo,
+  plota o sinal e o espectro e percorre as três áreas, as vistas, o inspetor de cada item da árvore e o de um traço;
+  acusa o texto do catálogo português, o acento e a palavra que só o português usa. Os dados da captura ficam como
+  foram gravados. Os textos do motor (`descrever_cabecalho` e os descritores do cabeçalho) recebem um `traduzir`
+  opcional: o terminal continua em português e a interface passa o `idioma.t`. 67 frases novas no `en.json`.
 
 **UX-02 — O tour do primeiro uso** · P2 · M
 - **Como.** Cinco marcas guiadas sobre a interface de verdade: abrir, plotar, o espectro, os cursores e exportar. Um
@@ -1287,7 +1292,7 @@ quer dizer que há código, mas falta o que o item pedia.
 | Os índices de qualidade mais rápidos | **em parte** (de 9 para 19,5 M/s) | DES-08 |
 | A partida mais curta | feito em 26/11 (~1,0 s); **voltou a subir** com a janela pronta de 03/12 | DES-05 |
 | A figura do pacote reproduzível que difere sob carga | a conferir | QLD-08 |
-| O inglês | feito (v1.1.0), **com textos faltando** | UX-01 |
+| O inglês | feito (v1.1.0), completo na v1.1.5 | UX-01 |
 | O teste com três pesquisadores | aberto | UX-03 |
 | Os módulos grandes | aberto, **cresceram** (a janela de 1 087 para 1 814 linhas) | EST-01, EST-02 |
 | A qualidade do código na CI | **em parte** (o pyright com teto) | QLD-01, QLD-02 |

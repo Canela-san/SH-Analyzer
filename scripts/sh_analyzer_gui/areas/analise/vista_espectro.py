@@ -50,6 +50,7 @@ from PySide6.QtGui import QAction, QColor, QFontMetricsF, QKeySequence, QPen
 from PySide6.QtWidgets import QGraphicsItem, QLabel, QVBoxLayout, QWidget
 from shiboken6 import isValid
 
+from ... import idioma
 from ...componentes.barra_da_vista import BarraDaVista
 from ...componentes.basicos import CampoComUnidade, Segmentado
 from ...componentes.chip import ChipDeTraco
@@ -1110,12 +1111,12 @@ class VistaDeEspectro(QWidget):
             if e.parametros.metodo == "welch":
                 baixo, alto = intervalo_do_welch(e)
                 partes.append(self.tr("Welch · {} · {} · {} segmentos · IC 95 % de cada bin: {} / +{} dB").format(
-                    e.rotulo_janela, formatar_si(e.resolucao_hz, "Hz", 3), e.n_segmentos,
+                    idioma.t(e.rotulo_janela), formatar_si(e.resolucao_hz, "Hz", 3), e.n_segmentos,
                     decimal(f"{baixo:.2f}").replace("-", "−"), decimal(f"{alto:.2f}")))
             else:
-                sinc = (self.tr(" · f₁ = {} · {} ciclos").format(formatar_si(e.f0_hz, "Hz", 6), e.n_ciclos)
-                        if e.f0_hz else "")
-                partes.append(self.tr("FFT · {} · {}{}").format(e.rotulo_janela, formatar_si(e.resolucao_hz, "Hz", 3),
+                ciclos = self.tr(" · f₁ = {} · {} ciclo") if e.n_ciclos == 1 else self.tr(" · f₁ = {} · {} ciclos")
+                sinc = ciclos.format(formatar_si(e.f0_hz, "Hz", 6), e.n_ciclos) if e.f0_hz else ""
+                partes.append(self.tr("FFT · {} · {}{}").format(idioma.t(e.rotulo_janela), formatar_si(e.resolucao_hz, "Hz", 3),
                                                                 sinc))
             partes.append(self.tr("{} de trecho").format(formatar_si(e.n_amostras / e.taxa_hz, "s", 4)))
             partes += [a.texto for a in e.avisos if "sincronizar" in a.texto]

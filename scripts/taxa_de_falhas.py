@@ -1,3 +1,8 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# ///
 """A taxa de falha de cada teste em várias rodadas (QLD-08 do docs/master-plan.md): lê os relatórios JUnit de cada
 rodada (o ``--junitxml`` do pytest) e escreve a tabela dos testes que falharam alguma vez, com a quarentena de cada
 um (o marcador ``instavel``). No GitHub, a tabela vai também para o resumo do job (``GITHUB_STEP_SUMMARY``).

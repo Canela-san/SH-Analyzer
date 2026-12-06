@@ -44,7 +44,7 @@ from ...servicos.medidas import PedidoDeMedida, ServicoDeMedidas, valores_no_tre
 from ...tema.aplicar import aparencia
 from ...tema.icones import IconeDoTema, icone
 from .alinhar import DialogoDeAlinhar
-from .arvore import ICONE_DO_TIPO_DE_VISTA, PainelDoProjeto
+from .arvore import ICONE_DO_TIPO_DE_VISTA, PainelDoProjeto, quantos_canais
 from .exportar_dados import NOMES_DAS_REGIOES, ColetaDaVista, DialogoDeExportarDados, PedidoDeDados
 from .inspetor import TEXTOS_DA_INTEGRIDADE, Inspetor
 from .janela_da_vista import AvisoDaVistaSolta, JanelaDaVista
@@ -873,7 +873,7 @@ class AreaDeAnalise(QObject):
         canais = fonte.canais
         captura = fonte.fonte.captura
         partes = [fonte.nome, formatar_si(canais[0].taxa_hz * len(canais), "S/s", 3),
-                  f"{len(canais)} {'canal' if len(canais) == 1 else 'canais'}"]
+                  quantos_canais(len(canais))]
         if captura.tipo != "bin":
             partes.append({"csv": "CSV", "h5": "HDF5"}[captura.tipo])
         partes.append(self.tr("cabeçalho v{}").format(captura.cabecalho.versao_cabecalho)

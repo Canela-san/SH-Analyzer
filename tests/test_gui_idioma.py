@@ -64,6 +64,154 @@ def test_a_janela_em_ingles(ingles, qtbot, config_limpa):
     j.close()
 
 
+_ACENTOS = re.compile(r"[áàâãéêíóôõúçÁÀÂÃÉÊÍÓÔÕÚÇ]")
+_PALAVRA = re.compile(r"[A-Za-zÀ-ÿ]{4,}")
+_CODIGO = re.compile(r"`[^`]*`|--[\w-]+")
+
+
+def _palavras_so_do_portugues(en: dict[str, str]) -> set[str]:
+    """As palavras (de 4 letras ou mais) dos textos em português do catálogo que nenhuma tradução usa (fora das
+    opções da linha de comando, como o ``--canais``, e do código entre crases)."""
+    ingles = {p.lower() for v in en.values() for p in _PALAVRA.findall(_CODIGO.sub(" ", v))}
+    return {p.lower() for k in en for p in _PALAVRA.findall(k)} - ingles
+
+
+def _textos_visiveis(janela) -> dict[str, str]:
+    """Cada pedaço de texto que a janela mostra agora (os rótulos, os botões, as abas, os campos, as dicas, as
+    linhas das listas e das árvores, os textos dos gráficos), com o widget de onde veio."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import (
+        QAbstractButton,
+        QAbstractItemView,
+        QComboBox,
+        QGraphicsTextItem,
+        QGraphicsView,
+        QGroupBox,
+        QLabel,
+        QLineEdit,
+        QTabBar,
+        QWidget,
+    )
+
+    saida: dict[str, str] = {}
+
+    def por(texto, widget) -> None:
+        for parte in re.split(r"[\n·|]", re.sub(r"<[^>]+>", "\n", str(texto or ""))):
+            if parte.strip():
+                saida.setdefault(parte.strip(), f"{type(widget).__name__} {widget.objectName()}")
+
+    def colunas(modelo, pai) -> int:
+        try:
+            return modelo.columnCount(pai)
+        except TypeError:           # o columnCount de um modelo de lista é privado no PySide6
+            return 1
+
+    def linhas(widget, modelo, pai, nivel=0) -> None:
+        for r in range(modelo.rowCount(pai)):
+            for c in range(colunas(modelo, pai)):
+                indice = modelo.index(r, c, pai)
+                por(modelo.data(indice, Qt.ItemDataRole.DisplayRole), widget)
+                por(modelo.data(indice, Qt.ItemDataRole.ToolTipRole), widget)
+            if nivel < 3:
+                linhas(widget, modelo, modelo.index(r, 0, pai), nivel + 1)
+
+    for w in janela.findChildren(QWidget):
+        if not w.isVisible():
+            continue
+        por(w.toolTip(), w)
+        if isinstance(w, QLabel | QAbstractButton):
+            por(w.text(), w)
+        elif isinstance(w, QGroupBox):
+            por(w.title(), w)
+        elif isinstance(w, QLineEdit):
+            por(w.placeholderText(), w)
+        elif isinstance(w, QComboBox):
+            por(w.currentText(), w)
+        elif isinstance(w, QTabBar):
+            for i in range(w.count()):
+                por(w.tabText(i), w)
+        if isinstance(w, QAbstractItemView) and w.model() is not None:
+            linhas(w, w.model(), w.rootIndex())
+            for c in range(colunas(w.model(), w.rootIndex())):
+                por(w.model().headerData(c, Qt.Orientation.Horizontal), w)
+        if isinstance(w, QGraphicsView) and w.scene() is not None:
+            for item in w.scene().items():
+                if isinstance(item, QGraphicsTextItem) and item.isVisible():
+                    por(item.toPlainText(), w)
+    return saida
+
+
+def test_a_janela_em_ingles_sem_portugues(ingles, qtbot, config_limpa):
+    """UX-01 (docs/master-plan.md): a janela em inglês com uma captura aberta, o sinal e o espectro dela, percorrida
+    nas três áreas, nas vistas, no inspetor de cada item da árvore e no de um traço. Nenhum texto visível pode ser um
+    texto em português do catálogo, ter acento ou ter uma palavra que só o português usa. Os dados da captura (o
+    nome, o título, a descrição e o comando gravados nela) ficam como foram escritos."""
+    from dialogos_falsos import DialogosFalsos
+    from PySide6.QtWidgets import QTreeView
+    from sh_analyzer_gui.janela import AREA_ANALISE, AREA_AQUISICAO, AREA_FIGURAS, JanelaPrincipal
+
+    j = JanelaPrincipal()
+    j.controle.dialogos = DialogosFalsos()
+    j.resize(1440, 900)
+    j.show()
+    qtbot.waitExposed(j)
+    try:
+        j.abrir_o_exemplo()
+        fonte = j.projeto.fontes[0]
+        qtbot.waitUntil(lambda: fonte.integridade == "confere", timeout=20_000)
+        j.area.plotar_canal(fonte, fonte.canais[0].numero)
+        j.area.abrir_espectro()
+        cab = fonte.fonte.captura.cabecalho
+        dados = [str(fonte.caminho), fonte.caminho.name, fonte.caminho.stem, fonte.nome, cab.titulo, cab.descricao,
+                 f"ler_adc {cab.linha_de_comando}"]
+        en = _dicionario()
+        traducoes = set(en.values())
+        so_do_portugues = _palavras_so_do_portugues(en)
+        achados: dict[str, str] = {}
+
+        def olhar(onde: str) -> None:
+            qtbot.wait(50)
+            for texto, widget in _textos_visiveis(j).items():
+                limpo = texto
+                for dado in sorted(filter(None, dados), key=len, reverse=True):
+                    limpo = limpo.replace(dado, " ")
+                palavras = [p for p in _PALAVRA.findall(limpo) if p.lower() in so_do_portugues]
+                if (texto in en and texto not in traducoes) or _ACENTOS.search(limpo) or palavras:
+                    achados.setdefault(texto, f"{onde}: {widget} {palavras[:3]}")
+
+        espectro = next(v for v in j.projeto.vistas if v.tipo != "tempo")
+        qtbot.waitUntil(lambda: any(r.espectro is not None for r in j.area.widget_da_vista(espectro).resultados),
+                        timeout=20_000)
+        for vista in list(j.projeto.vistas):
+            j.area.ativar_vista(vista)
+            olhar(f"a vista {vista.nome}")
+        tempo = next(v for v in j.projeto.vistas if v.tipo == "tempo")
+        j.area.ativar_vista(tempo)
+        j.selecao.definir([tempo.tracos[0]])
+        olhar("o inspetor do traço")
+        arvore = j.findChild(QTreeView, "arvore_projeto")
+        modelo = arvore.model()
+
+        def indices(pai, nivel=0):
+            for r in range(modelo.rowCount(pai)):
+                indice = modelo.index(r, 0, pai)
+                yield indice
+                if nivel < 2:
+                    yield from indices(indice, nivel + 1)
+
+        for indice in list(indices(arvore.rootIndex())):
+            arvore.setCurrentIndex(indice)
+            olhar(f"a árvore em {indice.data()}")
+        for area in (AREA_FIGURAS, AREA_AQUISICAO, AREA_ANALISE):
+            j.mostrar_area(area)
+            olhar(f"a área {area}")
+        assert not achados, "\n".join(f"{texto!r} ({onde})" for texto, onde in achados.items())
+    finally:
+        j.projeto.pilha.setClean()
+        j.close()
+        j.deleteLater()
+
+
 def test_o_pseudo_idioma_marca_os_textos(qapp):
     idioma.instalar(qapp, idioma.PSEUDO)
     try:
