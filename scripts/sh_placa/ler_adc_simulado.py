@@ -45,7 +45,8 @@ from .pedido import CODIGOS_DO_SPI, ErroDeUso, LinhaDeComando, blocos_para_durac
 OK, ERRO, USO, SOBRESCRITO, ADC_MUDO, INTERROMPIDA, SAIDA_FECHADA, OCUPADA = range(8)
 MOTIVOS = ("ok", "erro", "uso", "sobrescrito", "adc_mudo", "interrompida", "saida_fechada", "ocupada")
 PASSO_DA_FILA_S = 0.1                   # o do C: a fila confere a trava a cada 100 ms
-SINAIS_DE_PARAR = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+SINAIS_DE_PARAR = tuple(getattr(signal, nome) for nome in ("SIGINT", "SIGTERM", "SIGHUP") if hasattr(signal, nome))
+"""Os do C (o Windows, que importa este módulo no PyInstaller, não tem o ``SIGHUP``)."""
 _sinais_recebidos: list[int] = []
 """Os sinais de parar desde o começo do ``main`` (o ``instalar_sinais`` do C vem antes da trava): a fila e a captura
 os veem, e nenhum chega como o ``KeyboardInterrupt`` entre as duas."""

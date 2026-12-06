@@ -280,18 +280,44 @@ def test_o_que_fica_fora_do_pacote():
 
 
 SO_DO_POSIX = {"fcntl", "termios", "pwd", "grp", "resource", "pty", "tty"}
+ATRIBUTOS_SO_DO_POSIX = {"signal": {"SIGHUP", "SIGKILL", "SIGQUIT", "SIGUSR1", "SIGUSR2", "SIGALRM", "SIGCHLD",
+                                    "SIGPIPE", "SIGTSTP", "SIGCONT", "SIGWINCH"},
+                         "os": {"getuid", "geteuid", "getgid", "fork", "setsid", "getpgid", "killpg", "O_CLOEXEC",
+                                "O_NONBLOCK", "WNOHANG", "sysconf", "uname"}}
+
+
+def _no_topo(arvore: ast.Module):
+    """Os nós que rodam ao importar o módulo: tudo, menos o corpo das funções e das lambdas (os decoradores e os
+    valores padrão dos argumentos rodam)."""
+    pendentes = list(arvore.body)
+    while pendentes:
+        no = pendentes.pop()
+        yield no
+        if isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            pendentes += [*no.decorator_list, *no.args.defaults, *(d for d in no.args.kw_defaults if d is not None)]
+        elif isinstance(no, ast.Lambda):
+            pendentes += [*no.args.defaults, *(d for d in no.args.kw_defaults if d is not None)]
+        else:
+            pendentes += list(ast.iter_child_nodes(no))
 
 
 def test_nada_do_posix_no_topo_dos_modulos_do_aplicativo():
     """O PyInstaller do Windows importa os módulos do aplicativo (o simulador também: ``receita.modulos_dos_programas``),
     e um ``import fcntl`` no topo de um deles derrubou o instalador do Windows da v1.1.5. Os módulos que só o POSIX
-    tem vão dentro da função que os usa (ou sob um ``if``/``try``), nunca no topo do arquivo."""
+    tem vão dentro da função que os usa (ou sob um ``if``/``try``), nunca no topo do arquivo. Do mesmo jeito, os sinais e
+    as funções do ``signal`` e do ``os`` que o Windows não tem (o ``signal.SIGHUP`` no topo derrubou o mesmo instalador
+    logo depois): só dentro das funções, ou com o ``getattr``/``hasattr``."""
     achados = []
     for pacote in ("sh_placa", "supraharmonicos", "sh_analyzer_gui"):
         for arquivo in sorted((RAIZ / "scripts" / pacote).rglob("*.py")):
-            for no in ast.parse(arquivo.read_text(encoding="utf-8")).body:
+            arvore = ast.parse(arquivo.read_text(encoding="utf-8"))
+            for no in arvore.body:
                 nomes = ([a.name for a in no.names] if isinstance(no, ast.Import) else
                          [no.module or ""] if isinstance(no, ast.ImportFrom) else [])
                 achados += [f"{arquivo.relative_to(RAIZ)}:{no.lineno} {n}" for n in nomes
                             if n.split(".")[0] in SO_DO_POSIX]
+            for no in _no_topo(arvore):
+                if (isinstance(no, ast.Attribute) and isinstance(no.value, ast.Name)
+                        and no.attr in ATRIBUTOS_SO_DO_POSIX.get(no.value.id, ())):
+                    achados.append(f"{arquivo.relative_to(RAIZ)}:{no.lineno} {no.value.id}.{no.attr}")
     assert not achados, achados
