@@ -257,6 +257,20 @@ def test_o_acompanhamento_le_as_linhas_json_e_deixa_o_texto(caplog):
     assert a.ate(2)["bloco"] == 1 and a.ate(3)["bloco"] == 3 and a.ate(0) is None
 
 
+def test_o_acompanhamento_sabe_da_fila():
+    """A linha ``fila`` (AQ-01): na fila até o ``inicio`` (a outra captura soltou a PRU) ou o ``fim`` (desistiu)."""
+    a = Acompanhamento()
+    assert not a.na_fila
+    a.receber('{"evento": "fila", "formato": 1, "espera_maxima_s": -1.0}')
+    assert a.na_fila and a.fila["espera_maxima_s"] == -1.0
+    a.receber('{"evento": "inicio", "formato": 1, "blocos": 2}')
+    assert not a.na_fila
+    desistiu = Acompanhamento()
+    desistiu.receber('{"evento": "fila", "formato": 1, "espera_maxima_s": 5.0}')
+    desistiu.receber('{"evento": "fim", "formato": 1, "codigo": 7, "motivo": "ocupada"}')
+    assert not desistiu.na_fila and desistiu.fim["motivo"] == "ocupada"
+
+
 # --- Com o ler_adc de verdade --------------------------------------------------------------------------------------------
 
 pru_falsa = pytest.importorskip("pru_falsa")

@@ -908,6 +908,13 @@ O formato de cada item: **código — título** · prioridade · esforço · se 
   - o `ler_adc` falso do simulador com o mesmo comportamento;
   - a interface mostra quem está capturando.
 - **Pronto quando.** Um teste de host com dois processos (AQ-02); validado na placa com dois terminais.
+- **Feito em 05/12/2026 no host e no simulador** (falta a validação na placa, com o dono): o `pegar_a_trava` do
+  `ler_adc.c` (o `flock` antes da PRU, o dono com o pid, o arquivo e a hora, a fila em passos de 100 ms, o
+  `--sem-fila` e o `--esperar-no-maximo` com o código 7, o Ctrl+C na fila dá o 5; o `verificar` também espera); o
+  `tests/test_ler_adc_trava.py` com dois `ler_adc` de verdade lançados juntos contra a placa falsa; o `ler_adc` da
+  placa simulada e o `sh_placa/pedido.py` com o mesmo comportamento (o contrato com o C cobre as duas opções); a
+  interface diz "Na fila" e mostra o aviso com o dono, e o Parar tira a captura da fila. Na placa: dois terminais com
+  `sudo ./ler_adc --blocos 0`, o segundo tem de esperar e gravar depois.
 
 **AQ-02 — O `ler_adc.c` em módulos, com testes de host** · P2 · M
 - **Por quê.** São 3 361 linhas e 109 funções num arquivo. As funções de parsing são puras, mas `static` (T2).

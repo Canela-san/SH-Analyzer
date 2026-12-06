@@ -65,7 +65,8 @@ SAIDA_NOME_EXISTE = 94                  # no cartão: o arquivo pedido já exist
 SAIDA_OUTRA_CAPTURA = 93                # no cartão: já há um ler_adc rodando
 OPCOES_DO_RECEPTOR = ("-o", "--saida", "--progresso-json")
 """As opções do ``ler_adc`` que a captura contínua põe ela mesma (o pedido não as traz)."""
-MOTIVOS = {0: "ok", 1: "erro", 2: "uso", 3: "sobrescrito", 4: "adc_mudo", 5: "interrompida", 6: "saida_fechada"}
+MOTIVOS = {0: "ok", 1: "erro", 2: "uso", 3: "sobrescrito", 4: "adc_mudo", 5: "interrompida", 6: "saida_fechada",
+           7: "ocupada"}
 """Os códigos de saída do ``ler_adc`` (``imprimir_ajuda`` dele), pelos nomes do ``motivo`` da linha ``fim``."""
 LEITURA_BYTES = 256 * 1024
 INTERVALO_DO_PROGRESSO_S = 0.5
@@ -138,6 +139,7 @@ class Progresso:
     inicio: dict | None                   # a linha "inicio" (a configuração, o tamanho do bloco)
     ultimo_bloco: dict | None             # a linha do último bloco (os contadores de integridade)
     parada_pedida: bool
+    na_fila: bool = False                 # esperando outra captura soltar a PRU (o aviso diz de quem)
 
 
 @dataclass(frozen=True)
@@ -393,14 +395,16 @@ class CapturaContinua:
             tipo = evento.get("evento")
             if tipo == "inicio":
                 self._cabecalho = int(evento.get("bytes_do_cabecalho") or self._cabecalho)
-                if self.parada_pedida:
-                    self._enviar_o_parar()
+            if tipo in ("inicio", "fila") and self.parada_pedida:
+                self._enviar_o_parar()
             if tipo != "bloco" or time.monotonic() - self._ultimo_aviso >= INTERVALO_MINIMO_DO_PROGRESSO_S:
                 self._avisar()
 
     def _enviar_o_parar(self) -> None:
-        """A linha do Parar, uma vez, só com o ``ler_adc`` já capturando (a linha ``inicio``)."""
-        if self._parar_enviado or self._stdin is None or self.acompanhamento.inicio is None:
+        """A linha do Parar, uma vez, só com o ``ler_adc`` já capturando (a linha ``inicio``) ou na fila (a ``fila``:
+        ele sai sem tocar na PRU); antes, o Ctrl+C dele ainda não está pronto."""
+        a = self.acompanhamento
+        if self._parar_enviado or self._stdin is None or (a.inicio is None and a.fila is None):
             return
         try:
             self._stdin.write(b"parar\n")
@@ -420,7 +424,7 @@ class CapturaContinua:
             blocos_pedidos=int((inicio or {}).get("blocos") or 0),
             bytes_recebidos=self.bytes_recebidos, segundos=float(ultimo["t_s"]) if ultimo else 0.0,
             vazao_bytes_s=self.bytes_recebidos / decorrido, inicio=inicio, ultimo_bloco=ultimo,
-            parada_pedida=self.parada_pedida))
+            parada_pedida=self.parada_pedida, na_fila=self.acompanhamento.na_fila))
 
 
 def _gravar(f, dados: bytes) -> None:

@@ -530,6 +530,11 @@ Na placa, `./ler_adc resumo ARQUIVO.bin` mostra o sinal de cada canal de uma cap
 RMS, o pico a pico, as saturadas e a frequência) sem a PRU e sem o `sudo`; o `coletar.sh` o usa para conferir cada
 captura.
 
+**Uma captura por vez.** A placa faz uma captura de cada vez: se outra já está rodando (de um terminal, do
+`coletar.sh` ou de outro computador), a nova espera **na fila**, sem tocar na PRU, e começa quando a outra termina. A
+barra diz "Na fila", e a saída mostra de quem é a captura que está na placa (o processo, o arquivo e a hora em que
+começou). O **Parar** tira a captura da fila sem gravar nada.
+
 ## As configurações {#configuracoes}
 
 Cada página agrupa as opções em cartões, com a explicação de cada uma ao lado; a página rola quando não cabe.

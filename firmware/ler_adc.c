@@ -27,6 +27,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/mman.h>
 #include <sys/statvfs.h>
 #include <sys/sysinfo.h>
@@ -97,6 +98,9 @@ static const double FAIXA_ADC_ESPAN_V[] = {20.48, 10.24, 5.12};
 #ifndef REMOTEPROC_PRU0_ESTADO
 #define REMOTEPROC_PRU0_ESTADO "/sys/class/remoteproc/remoteproc1/state"
 #endif
+#ifndef CAMINHO_DA_TRAVA
+#define CAMINHO_DA_TRAVA "/run/lock/ler_adc.lock"    // uma captura por vez (pegar_a_trava)
+#endif
 #ifndef BASE_PINMUX
 #define BASE_PINMUX "/sys/devices/platform/ocp"     // onde o config-pin lê e escreve o modo de cada pino
 #endif
@@ -120,6 +124,7 @@ static const double FAIXA_ADC_ESPAN_V[] = {20.48, 10.24, 5.12};
 #define SAIDA_ADC_MUDO 4
 #define SAIDA_INTERROMPIDA 5            // um sinal parou a captura antes dos blocos pedidos: o .bin está mais curto
 #define SAIDA_FECHADA 6                 // -o -: quem recebia o fluxo parou (EPIPE); do outro lado, os blocos que chegaram
+#define SAIDA_OCUPADA 7                 // outra captura está com a PRU: o --sem-fila, ou o --esperar-no-maximo venceu
 
 // =====================================================================================================================
 // Cabeçalho do .bin
@@ -414,6 +419,11 @@ static void imprimir_ajuda(const char *argv0) {
            "  --forcar-taxa         aceita uma taxa acima do teto da PRU (só para varrer o teto: a taxa\n"
            "                        real sai menor que a do cabeçalho)\n"
            "\n"
+           "%sUma captura por vez%s\n"
+           "  Com outra captura na PRU, o ler_adc espera ela terminar (a fila), sem tocar na PRU.\n"
+           "  --sem-fila            não espera: sai na hora, com o código 7\n"
+           "  --esperar-no-maximo T desiste depois de T segundos na fila (código 7)\n"
+           "\n"
            "%sSaída%s\n"
            "  -v, --verbose         mostra também os detalhes: cabeçalho, PRU, pinos, cada bloco, tempos\n"
            "  --progresso-json      uma linha JSON por evento no stderr (inicio, cada bloco, fim), com os\n"
@@ -430,7 +440,8 @@ static void imprimir_ajuda(const char *argv0) {
            "\n"
            "%sCódigos de saída%s  0 ok · 1 erro · 2 argumento inválido · 3 buffers sobrescritos (amostras\n"
            "perdidas) · 4 ADC sem resposta · 5 interrompida (Ctrl+C, kill) antes dos blocos pedidos ·\n"
-           "6 a saída contínua fechou (quem recebia parou: a conexão caiu?)\n"
+           "6 a saída contínua fechou (quem recebia parou: a conexão caiu?) · 7 outra captura com a PRU\n"
+           "(--sem-fila, ou o --esperar-no-maximo venceu)\n"
            "\n"
            "%sExemplos%s\n"
            "  sudo ./%s                       # 400 kS/s no canal 1, 1 bloco\n"
@@ -446,6 +457,7 @@ static void imprimir_ajuda(const char *argv0) {
            CABECALHO_SONDA_ID_TAMANHO - 1u,
            ansi(stdout, NEGRITO), fim_ansi(stdout), ATRASO_CS_SETUP_PADRAO, ATRASO_CS_HOLD_PADRAO,
            ATRASO_CS_ALTO_PADRAO,
+           ansi(stdout, NEGRITO), fim_ansi(stdout),          // uma captura por vez
            ansi(stdout, NEGRITO), fim_ansi(stdout),
            ansi(stdout, NEGRITO), fim_ansi(stdout), programa, programa, programa, programa,
            ansi(stdout, NEGRITO), fim_ansi(stdout),
@@ -823,6 +835,8 @@ struct configuracao {
     time_t instante;
     uint32_t instante_ns;
     int forcar_taxa;
+    int sem_fila;                                         // --sem-fila: com a PRU ocupada, sai na hora (SAIDA_OCUPADA)
+    double espera_maxima_s;                               // --esperar-no-maximo: o limite da fila (< 0: sem limite)
 };
 
 // Opção com valor: devolve-o e avança o índice, ou NULL com o erro impresso.
@@ -868,10 +882,11 @@ static int analisar_amostras_por_bloco(const char *texto, struct configuracao *c
 static int analisar_argumentos(int argc, char *argv[], struct configuracao *c) {
     const char *texto_canais = NULL, *texto_blocos = NULL, *texto_duracao = NULL, *texto_grandeza = NULL;
     const char *texto_sonda = NULL, *texto_faixa = NULL, *texto_atraso = NULL, *texto_spi = NULL, *texto_ganho = NULL;
-    const char *texto_bloco = NULL;
+    const char *texto_bloco = NULL, *texto_espera = NULL;
 
     memset(c, 0, sizeof(*c));
     c->frequencia = FREQUENCIA_PADRAO_HZ;
+    c->espera_maxima_s = -1.0;
     struct timespec agora;
     if (clock_gettime(CLOCK_REALTIME, &agora) == 0) {
         c->instante = agora.tv_sec;
@@ -915,6 +930,10 @@ static int analisar_argumentos(int argc, char *argv[], struct configuracao *c) {
             destino = &texto_spi;
         } else if (strcmp(a, "--forcar-taxa") == 0) {
             c->forcar_taxa = 1;
+        } else if (strcmp(a, "--sem-fila") == 0) {
+            c->sem_fila = 1;
+        } else if (strcmp(a, "--esperar-no-maximo") == 0) {
+            destino = &texto_espera;
         } else if (strcmp(a, "-v") == 0 || strcmp(a, "--verbose") == 0 || strcmp(a, "--verboso") == 0) {
             verboso = 1;
         } else if (strcmp(a, "--progresso-json") == 0) {
@@ -933,6 +952,16 @@ static int analisar_argumentos(int argc, char *argv[], struct configuracao *c) {
         }
     }
 
+    if (texto_espera != NULL) {
+        char *fim = NULL;
+        errno = 0;
+        double t = strtod(texto_espera, &fim);
+        if (errno != 0 || fim == texto_espera || (*fim != '\0' && strcmp(fim, "s") != 0) || !isfinite(t) || t < 0.0) {
+            erro("--esperar-no-maximo '%s': use os segundos (ex.: 30 ou 30s).", texto_espera);
+            return SAIDA_USO;
+        }
+        c->espera_maxima_s = t;
+    }
     if (texto_canais != NULL) {
         c->num_canais = analisar_lista_canais(texto_canais, c->canais);
         if (c->num_canais < 0) {
@@ -1353,6 +1382,115 @@ static double segundos_monotonicos(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
     return (double)t.tv_sec + (double)t.tv_nsec * 1e-9;
+}
+
+// =====================================================================================================================
+// Uma captura por vez (AQ-01 do docs/master-plan.md; a F16 do docs/improvement-proposals.md)
+// =====================================================================================================================
+// Em 12/11/2026, dois ler_adc na mesma PRU gravaram blocos um do outro, com "Captura concluída". Cada um reinicia e
+// reconfigura a PRU e lê as mesmas flags de buffer pronto. A trava é um flock em CAMINHO_DA_TRAVA, pego antes de tocar
+// na PRU e solto pelo sistema quando o processo acaba (também num kill -9 ou numa queda: não sobra trava velha). Dentro
+// do arquivo, quem a tem: o pid, o arquivo e o instante, para a mensagem de quem espera e para a interface.
+
+static void progresso(const char *evento, const char *formato, ...);     // mais abaixo, com os outros eventos
+
+// "pid 1234, X.bin, desde 02:27:07", de quem está com a trava (o que o arquivo dela diz).
+static void descrever_o_dono_da_trava(int fd, char *texto, size_t tamanho) {
+    char bruto[512] = "";
+    ssize_t n = pread(fd, bruto, sizeof(bruto) - 1u, 0);
+    bruto[n > 0 ? n : 0] = '\0';
+    long pid = 0;
+    long long desde = 0;
+    char arquivo[256] = "";
+    for (char *linha = strtok(bruto, "\n"); linha != NULL; linha = strtok(NULL, "\n")) {
+        if (strncmp(linha, "pid=", 4) == 0) {
+            pid = strtol(linha + 4, NULL, 10);
+        } else if (strncmp(linha, "desde=", 6) == 0) {
+            desde = strtoll(linha + 6, NULL, 10);
+        } else if (strncmp(linha, "arquivo=", 8) == 0) {
+            const char *nome = strrchr(linha + 8, '/');
+            snprintf(arquivo, sizeof(arquivo), "%s", nome != NULL ? nome + 1 : linha + 8);
+        }
+    }
+    char hora[16] = "?";
+    time_t instante = (time_t)desde;
+    struct tm local;
+    if (desde > 0 && localtime_r(&instante, &local) != NULL) {
+        strftime(hora, sizeof(hora), "%H:%M:%S", &local);
+    }
+    if (pid > 0) {
+        snprintf(texto, tamanho, "pid %ld, %s, desde %s", pid, arquivo[0] ? arquivo : "?", hora);
+    } else {
+        snprintf(texto, tamanho, "o dono não se identificou");
+    }
+}
+
+// Pega a trava (esperando na fila, por padrão) e devolve o descritor, que fica aberto até o fim do processo; -1 sem a
+// trava, com *codigo dizendo se a captura segue (SAIDA_OK: o arquivo da trava não abriu, e ela segue com um aviso) ou
+// para (SAIDA_OCUPADA, SAIDA_INTERROMPIDA). "o_que" é o arquivo da captura, gravado para quem esperar.
+static int pegar_a_trava(int sem_fila, double espera_maxima_s, const char *o_que, int *codigo) {
+    *codigo = SAIDA_OK;
+    int fd = open(CAMINHO_DA_TRAVA, O_RDWR | O_CREAT | O_CLOEXEC, 0644);
+    if (fd < 0) {
+        aviso("não deu para abrir a trava '%s' (%s): a captura segue sem ela, e outra ao mesmo tempo misturaria os "
+              "blocos das duas.", CAMINHO_DA_TRAVA, strerror(errno));
+        return -1;
+    }
+    if (flock(fd, LOCK_EX | LOCK_NB) != 0) {
+        if (errno != EWOULDBLOCK) {
+            aviso("a trava '%s' não funcionou (%s): a captura segue sem ela.", CAMINHO_DA_TRAVA, strerror(errno));
+            close(fd);
+            return -1;
+        }
+        char dono[320];
+        descrever_o_dono_da_trava(fd, dono, sizeof(dono));
+        if (sem_fila) {
+            erro("outra captura está com a PRU (%s): com o --sem-fila, esta não espera.", dono);
+            progresso("fim", ",\"codigo\":%d,\"motivo\":\"ocupada\"", SAIDA_OCUPADA);
+            close(fd);
+            *codigo = SAIDA_OCUPADA;
+            return -1;
+        }
+        if (espera_maxima_s >= 0.0) {
+            aviso("outra captura em andamento (%s): esperando ela terminar, no máximo %.0f s.", dono, espera_maxima_s);
+        } else {
+            aviso("outra captura em andamento (%s): esperando ela terminar (Ctrl+C desiste).", dono);
+        }
+        progresso("fila", ",\"espera_maxima_s\":%.1f", espera_maxima_s);
+        double limite = espera_maxima_s >= 0.0 ? segundos_monotonicos() + espera_maxima_s : INFINITY;
+        while (flock(fd, LOCK_EX | LOCK_NB) != 0) {
+            if (errno != EWOULDBLOCK && errno != EINTR) {
+                aviso("a trava '%s' não funcionou (%s): a captura segue sem ela.", CAMINHO_DA_TRAVA, strerror(errno));
+                close(fd);
+                return -1;
+            }
+            if (!manter_execucao) {
+                erro("interrompida na fila: a PRU não foi tocada.");
+                close(fd);
+                *codigo = SAIDA_INTERROMPIDA;
+                return -1;
+            }
+            if (segundos_monotonicos() >= limite) {
+                erro("a outra captura não terminou em %.0f s (--esperar-no-maximo): esta desistiu.", espera_maxima_s);
+                progresso("fim", ",\"codigo\":%d,\"motivo\":\"ocupada\"", SAIDA_OCUPADA);
+                close(fd);
+                *codigo = SAIDA_OCUPADA;
+                return -1;
+            }
+            struct timespec passo = {0, 100 * 1000 * 1000};    // 100 ms: a fila não precisa de mais
+            nanosleep(&passo, NULL);
+        }
+        detalhe("a outra captura terminou: a PRU é desta");
+    }
+    // Quem está com a trava, para quem chegar depois (e para a interface). O arquivo só muda com a trava na mão.
+    char dono[512];
+    int n = snprintf(dono, sizeof(dono), "pid=%ld\narquivo=%s\ndesde=%lld\n", (long)getpid(), o_que,
+                     (long long)time(NULL));
+    size_t tamanho = n < 0 ? 0u : (size_t)n < sizeof(dono) ? (size_t)n : sizeof(dono) - 1u;
+    if (ftruncate(fd, 0) != 0 || pwrite(fd, dono, tamanho, 0) < 0) {
+        detalhe("não deu para escrever quem está com a trava (%s)", strerror(errno));
+    }
+    return fd;
 }
 
 // =====================================================================================================================
@@ -2716,6 +2854,11 @@ static int executar_verificacao(int argc, char *argv[], const char *programa) {
         erro("o ler_adc precisa de root (a PRU, os pinos e /dev/mem): rode com sudo.");
         return SAIDA_ERRO;
     }
+    int codigo_da_trava;                  // a verificação também reinicia a PRU: entra na mesma fila
+    pegar_a_trava(0, -1.0, "verificar", &codigo_da_trava);
+    if (codigo_da_trava != SAIDA_OK) {
+        return codigo_da_trava;
+    }
     // O stdout é só do resultado: todo o texto (inclusive o -v da placa) vai para o stderr.
     fflush(stdout);
     int fd_resultado = dup(STDOUT_FILENO);
@@ -3320,6 +3463,12 @@ int main(int argc, char *argv[]) {
         erro("o ler_adc precisa de root (a PRU, os pinos e /dev/mem): rode com sudo.");
         return SAIDA_ERRO;
     }
+    // Uma captura por vez: a trava antes de tocar na PRU, aberta até o fim (o sistema a solta quando o processo acaba).
+    int codigo_da_trava;
+    pegar_a_trava(config.sem_fila, config.espera_maxima_s, config.continua ? "-" : config.arquivo, &codigo_da_trava);
+    if (codigo_da_trava != SAIDA_OK) {
+        return codigo_da_trava;
+    }
     // -o -: daqui em diante o fd 1 é o stderr, e a captura vai pela cópia do stdout de quem chamou.
     int fluxo = -1;
     if (config.continua && (fluxo = abrir_saida_continua()) < 0) {
@@ -3686,7 +3835,7 @@ int main(int argc, char *argv[]) {
                           : integridade.buffers_sobrescritos ? SAIDA_SOBRESCRITO
                           : resultado.interrompida ? SAIDA_INTERROMPIDA : SAIDA_OK;
     static const char *const MOTIVOS[] = {"ok", "erro", "uso", "sobrescrito", "adc_mudo", "interrompida",
-                                          "saida_fechada"};
+                                          "saida_fechada", "ocupada"};
     progresso("fim", ",\"codigo\":%d,\"motivo\":\"%s\",\"blocos\":%llu,\"amostras\":%llu,\"crc32_amostras\":%u,"
               "\"taxa_medida_hz\":%.3f,\"amostras_atrasadas\":%u,\"buffers_sobrescritos\":%u,"
               "\"quadros_preambulo_ruim\":%u", codigo_de_saida, MOTIVOS[codigo_de_saida], resultado.blocos,

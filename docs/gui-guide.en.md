@@ -542,6 +542,11 @@ On the board, `./ler_adc resumo ARQUIVO.bin` shows the signal of each channel of
 the mean, the RMS, the peak to peak, the saturated samples and the frequency) without the PRU and without `sudo`;
 `coletar.sh` uses it to check each capture.
 
+**One capture at a time.** The board runs one capture at a time: if another one is already running (from a terminal,
+from `coletar.sh` or from another computer), the new one waits **in the queue**, without touching the PRU, and starts
+when the other one ends. The bar says "In the queue", and the output shows whose capture is on the board (the
+process, the file and the time it started). **Stop** takes the capture out of the queue without recording anything.
+
 ## Settings {#configuracoes}
 
 Each page groups the options in cards, with the explanation of each one beside it; the page scrolls when it does not

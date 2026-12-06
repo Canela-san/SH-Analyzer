@@ -261,6 +261,42 @@ def test_o_pedido_que_o_ler_adc_recusa_vem_com_a_causa(tmp_path, ler_adc):
     assert "canal" in str(r).lower() and r.texto and list(b.destino.iterdir()) == []
 
 
+def test_na_fila_ate_a_outra_captura_soltar_a_placa(tmp_path, ler_adc):
+    """Com outra captura na placa (a trava do ``ler_adc``, AQ-01), esta espera na fila: o progresso diz ``na_fila``,
+    o texto diz de quem é a captura, e ela grava quando a outra termina."""
+    b = Bancada(tmp_path, ler_adc, intervalo_s=0.05)
+    trava = pru_falsa.TravaDeOutro(b.placa_falsa)
+
+    def soltar_na_fila(_captura, progresso):
+        if progresso.na_fila:
+            trava.soltar()
+
+    try:
+        r, _, progressos = b.capturar(["400000", "1", "--blocos", "2"], ao_progresso=soltar_na_fila)
+    finally:
+        trava.soltar()
+    assert isinstance(r, cap.CapturaRecebida), r
+    assert (r.codigo, r.motivo, r.blocos) == (0, "ok", 2) and r.fechamento.crc_confere is True
+    assert progressos[0].na_fila and not progressos[-1].na_fila
+    assert any("outra captura em andamento (pid 4242, X_aliasing_320000.bin" in linha for linha in r.texto)
+    conferir_blocos(r.arquivo, 2)
+
+
+def test_parar_na_fila_sai_sem_tocar_na_placa(tmp_path, ler_adc):
+    """O Parar com a captura na fila: o ``ler_adc`` desiste dela (o código 5) sem tocar na PRU nem gravar nada."""
+    b = Bancada(tmp_path, ler_adc)
+    trava = pru_falsa.TravaDeOutro(b.placa_falsa)
+    try:
+        r, _, progressos = b.capturar(["400000", "1", "--blocos", "0"],
+                                      ao_progresso=lambda captura, p: p.na_fila and captura.parar())
+    finally:
+        trava.soltar()
+    assert any(p.na_fila for p in progressos)
+    assert getattr(r, "codigo", None) == 5, r
+    assert "na fila" in " ".join(r.texto)
+    assert b.placa_falsa.remoteproc.read_text().strip() == "offline"
+
+
 def test_uma_captura_que_existe_nao_e_sobrescrita(tmp_path, ler_adc):
     b = Bancada(tmp_path, ler_adc)
     existente = b.destino / "captura.bin"

@@ -389,12 +389,15 @@ def faixa_conhecida(faixa_v: float) -> float | None:
 @dataclass(frozen=True)
 class LinhaDeComando:
     """Uma linha de comando do ``ler_adc`` lida: o pedido, a saída (``-o``; ``None`` = o nome automático, ``"-"`` = a
-    saída contínua), o ``--progresso-json`` e o ``-v``."""
+    saída contínua), o ``--progresso-json``, o ``-v`` e a fila (o ``--sem-fila`` e o ``--esperar-no-maximo``:
+    ``None`` = sem limite)."""
 
     pedido: PedidoDeCaptura
     arquivo: str | None = None
     progresso_json: bool = False
     verboso: bool = False
+    sem_fila: bool = False
+    espera_maxima_s: float | None = None
 
     @property
     def continua(self) -> bool:
@@ -404,7 +407,8 @@ class LinhaDeComando:
 _COM_VALOR = {"--blocos": "blocos", "--duracao": "duracao", "-o": "arquivo", "--saida": "arquivo",
               "-t": "titulo", "--titulo": "titulo", "-d": "descricao", "--descricao": "descricao",
               "--grandeza": "grandeza", "--sonda": "sonda", "--ganho": "ganho", "--faixa-adc": "faixa",
-              "--atraso-cs": "atrasos", "--spi": "spi", "--amostras-por-bloco": "bloco"}
+              "--atraso-cs": "atrasos", "--spi": "spi", "--amostras-por-bloco": "bloco",
+              "--esperar-no-maximo": "espera"}
 
 
 def ler_argumentos(argv: Sequence[str]) -> LinhaDeComando:
@@ -414,6 +418,7 @@ def ler_argumentos(argv: Sequence[str]) -> LinhaDeComando:
     confere: as opções, os canais, o SPI e o teto, a duração, o bloco e os textos)."""
     lida = _separar_a_linha(list(argv))
     textos = lida.textos
+    espera = _espera_maxima(textos["espera"]) if "espera" in textos else None
     numeros = _lista_de_canais(lida.texto_canais) if lida.texto_canais is not None else [CANAL_PADRAO]
     canais = _canais_das_opcoes(textos, numeros)
     spi, atrasos = _spi_e_esperas(textos, lida.frequencia, lida.forcar)
@@ -433,7 +438,7 @@ def ler_argumentos(argv: Sequence[str]) -> LinhaDeComando:
                              "computador" if arquivo == "-" else "cartao",
                              arquivo if arquivo not in (None, "-") else "", spi, atrasos, lida.forcar,
                              amostras_por_bloco=amostras_por_bloco)
-    return LinhaDeComando(pedido, arquivo, lida.progresso, lida.verboso)
+    return LinhaDeComando(pedido, arquivo, lida.progresso, lida.verboso, lida.sem_fila, espera)
 
 
 @dataclass
@@ -446,10 +451,11 @@ class _LinhaSeparada:
     forcar: bool = False
     progresso: bool = False
     verboso: bool = False
+    sem_fila: bool = False
 
 
 _SEM_VALOR = {"--forcar-taxa": "forcar", "-v": "verboso", "--verbose": "verboso", "--verboso": "verboso",
-              "--progresso-json": "progresso"}
+              "--progresso-json": "progresso", "--sem-fila": "sem_fila"}
 
 
 def _separar_a_linha(argv: list[str]) -> _LinhaSeparada:
@@ -600,6 +606,15 @@ def _numero_do_c(texto: str) -> float | None:
     if not _NUMERO_DO_C.fullmatch(texto):
         return None
     return float(texto)
+
+
+def _espera_maxima(texto: str) -> float:
+    """O ``--esperar-no-maximo``: os segundos, com o ``s`` opcional (0 = só tenta uma vez)."""
+    numero = texto[:-1] if texto.endswith("s") else texto
+    valor = _numero_do_c(numero) if numero else None
+    if valor is None or not math.isfinite(valor) or not valor >= 0.0:
+        raise ErroDeUso(f"--esperar-no-maximo '{texto}': use os segundos (ex.: 30 ou 30s).")
+    return valor
 
 
 def _atrasos(texto: str) -> tuple[int, int, int]:

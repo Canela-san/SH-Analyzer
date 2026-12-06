@@ -71,6 +71,7 @@ int main(int argc, char **argv) {
     hexa("descricao", c.descricao);
     hexa("arquivo", c.arquivo == c.arquivo_automatico ? "" : c.arquivo);
     printf("automatico %d\nprogresso %d\nverboso %d\n", c.arquivo == c.arquivo_automatico, progresso_json, verboso);
+    printf("sem_fila %d\nespera %.17g\n", c.sem_fila, c.espera_maxima_s);
     return 0;
 }
 """
@@ -137,7 +138,9 @@ def _do_c(entendido: dict) -> pd.LinhaDeComando:
         "computador" if arquivo == "-" else "cartao", arquivo if arquivo not in (None, "-") else "", spi,
         tuple(int(x) for x in entendido["atrasos"].split()), entendido["forcar"] == "1",
         amostras_por_bloco=None if entendido["bloco_automatico"] == "1" else int(entendido["bloco"]))
-    return pd.LinhaDeComando(pedido, arquivo, entendido["progresso"] == "1", entendido["verboso"] == "1")
+    espera = float(entendido["espera"])
+    return pd.LinhaDeComando(pedido, arquivo, entendido["progresso"] == "1", entendido["verboso"] == "1",
+                             entendido["sem_fila"] == "1", espera if espera >= 0.0 else None)
 
 
 ACEITOS = [
@@ -166,6 +169,9 @@ ACEITOS = [
     ["--amostras-por-bloco", "+4096", "--blocos", "2"],
     ["--amostras-por-bloco", "1024", "0,1,2,3,4,5,6"],       # o mínimo em quadros de 7: 1029
     ["--amostras-por-bloco", "4096", "--amostras-por-bloco", "auto"],
+    ["400000", "1", "--sem-fila"],                   # a fila (AQ-01)
+    ["--esperar-no-maximo", "30"], ["--esperar-no-maximo", "30s"], ["--esperar-no-maximo", "0"],
+    ["--esperar-no-maximo", "1.5", "--sem-fila"], ["--esperar-no-maximo", " 2e1s"],
 ]
 
 RECUSADOS = [
@@ -184,6 +190,9 @@ RECUSADOS = [
     ["--amostras-por-bloco", "100"], ["--amostras-por-bloco", "1048577"], ["--amostras-por-bloco", "-4096"],
     ["--amostras-por-bloco", "abc"], ["--amostras-por-bloco", "4096x"], ["--amostras-por-bloco", ""],
     ["--amostras-por-bloco", "Auto"], ["--amostras-por-bloco"],
+    ["--esperar-no-maximo", "-1"], ["--esperar-no-maximo", "30m"], ["--esperar-no-maximo", "30S"],
+    ["--esperar-no-maximo", "s"], ["--esperar-no-maximo", ""], ["--esperar-no-maximo", "inf"],
+    ["--esperar-no-maximo", "1e999"], ["--esperar-no-maximo"], ["--sem-fila", "1", "2"],
 ]
 
 

@@ -413,6 +413,65 @@ def test_o_ler_adc_simulado_grava_no_cartao_e_recusa_o_que_o_de_verdade_recusa(t
     assert "--progresso-json" not in ler_adc("--help", cwd=firmware).stdout
 
 
+def test_o_ler_adc_simulado_uma_captura_por_vez(tmp_path):
+    """A trava do ``ler_adc`` (AQ-01) na placa simulada: o ``--sem-fila`` e o ``--esperar-no-maximo`` saem com o 7
+    sem gravar nada; o Ctrl+C na fila dá o 5; a captura na fila (o aviso com o dono e a linha ``fila``) começa quando
+    a outra termina."""
+    import json
+    import signal
+    import subprocess
+    import time
+    raiz, firmware = simulador.montar_sistema_falso(tmp_path / "placa")
+    ambiente = {"PATH": os.environ["PATH"], "HOME": str(firmware.parent), "SHAN_RAIZ": str(raiz),
+                "SHAN_AMOSTRAS_POR_BLOCO": "4096"}
+    trava = raiz / "run/lock/ler_adc.lock"
+
+    def ler_adc(*argumentos):
+        return subprocess.Popen(["sh", str(firmware / "ler_adc"), *argumentos, "--progresso-json"], cwd=firmware,
+                                env=ambiente, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+    def ate_a_fila(processo) -> str:
+        """O stderr até a linha ``fila`` (a captura está esperando)."""
+        lido = ""
+        while '"fila"' not in lido and (linha := processo.stderr.readline()):
+            lido += linha
+        assert '"fila"' in lido, lido
+        return lido
+
+    def eventos(texto):
+        return [json.loads(x)["evento"] for x in texto.splitlines() if x.startswith("{")]
+
+    primeira = ler_adc("20000", "1", "--blocos", "0", "--amostras-por-bloco", "4096", "-o", "primeira.bin")
+    limite = time.monotonic() + 30
+    while "arquivo=primeira.bin" not in (trava.read_text() if trava.exists() else "") and time.monotonic() < limite:
+        time.sleep(0.05)
+    assert "pid=" in trava.read_text() and "arquivo=primeira.bin" in trava.read_text()
+    sem_fila = ler_adc("400000", "1", "--blocos", "1", "-o", "sem_fila.bin", "--sem-fila")
+    _, erro = sem_fila.communicate(timeout=30)
+    assert sem_fila.returncode == 7 and "primeira.bin" in erro and "--sem-fila" in erro, erro
+    assert eventos(erro) == ["fim"] and '"motivo": "ocupada"' in erro
+    curta = ler_adc("400000", "1", "--blocos", "1", "-o", "curta.bin", "--esperar-no-maximo", "0.3")
+    _, erro = curta.communicate(timeout=30)
+    assert curta.returncode == 7 and eventos(erro) == ["fila", "fim"], erro
+    desistiu = ler_adc("400000", "1", "--blocos", "1", "-o", "desistiu.bin")
+    ate_a_fila(desistiu)
+    desistiu.send_signal(signal.SIGINT)
+    _, erro = desistiu.communicate(timeout=30)
+    assert desistiu.returncode == 5 and "na fila" in erro, erro
+    segunda = ler_adc("400000", "1", "--blocos", "2", "-o", "segunda.bin")
+    lido = ate_a_fila(segunda)
+    assert "outra captura em andamento (pid " in lido and "primeira.bin" in lido
+    primeira.send_signal(signal.SIGINT)
+    primeira.communicate(timeout=30)
+    _, erro = segunda.communicate(timeout=60)
+    assert primeira.returncode == 0 and segunda.returncode == 0, erro
+    assert eventos(erro)[0] == "inicio"
+    assert not any((firmware / n).exists() for n in ("sem_fila.bin", "curta.bin", "desistiu.bin"))
+    assert motor.ler_cabecalho(firmware / "primeira.bin").blocos_gravados >= 1
+    assert motor.ler_cabecalho(firmware / "segunda.bin").blocos_gravados == 2
+    assert "arquivo=segunda.bin" in trava.read_text()
+
+
 def test_a_captura_no_cartao_na_placa_simulada_e_a_transferencia(tmp_path):
     """O ``ler_adc -o NOME`` desacoplado da conexão (``sh_placa.captura_no_cartao``) na placa simulada: o
     progresso pelo tail, a captura no cartão listada pelo agente, como as outras, e trazida pelo SFTP com o SHA-256

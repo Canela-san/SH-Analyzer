@@ -145,7 +145,12 @@ e, no fim:
 * **Códigos de saída:** 0 ok, 1 erro, 2 argumento inválido, 3 buffers sobrescritos (amostras perdidas: refaça), 4 ADC
   sem resposta e 5 captura **interrompida** por um sinal (Ctrl+C, `kill`, a queda da conexão) antes dos blocos
   pedidos: o arquivo fecha inteiro, mas mais curto (com `--blocos 0`, "até Ctrl+C", o código é 0). O `coletar.sh`
-  refaz uma captura assim no `--continuar`. O 6 é o da saída contínua: quem recebia parou.
+  refaz uma captura assim no `--continuar`. O 6 é o da saída contínua: quem recebia parou. O 7: outra captura está
+  com a PRU (com o `--sem-fila`, ou o `--esperar-no-maximo` venceu); nada foi gravado.
+* **Uma captura por vez** (desde a v1.1.5): o `ler_adc` pega a trava `/run/lock/ler_adc.lock` antes de tocar na PRU e
+  grava nela o pid, o arquivo e a hora. Com outra captura rodando, ele avisa de quem é e **espera na fila** (o Ctrl+C
+  desiste sem tocar na PRU); o `--sem-fila` sai na hora e o `--esperar-no-maximo T` desiste depois de T segundos, os
+  dois com o código 7. O `verificar` também espera a vez. Duas capturas ao mesmo tempo misturavam os blocos das duas.
 * **A saída contínua** (`-o -`, desde 16/11/2026): a captura vai pelo stdout, para um pipe ou o `ssh`, sem o limite do
   cartão: o cabeçalho provisório, os blocos à medida que ficam prontos e o cabeçalho final **depois** do último bloco
   (um pipe não volta ao começo). Quem recebe põe os 4 096 bytes do fim no início e os tira do fim, e o arquivo é o que

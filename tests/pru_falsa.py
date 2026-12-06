@@ -15,6 +15,7 @@ bloco espera o ARM liberar o anterior (na placa, ele o libera muito antes de a P
 
 from __future__ import annotations
 
+import fcntl
 import mmap
 import os
 import shutil
@@ -56,6 +57,7 @@ HARNESS = r"""
 #define CAMINHO_IOMEM getenv("FALSO_IOMEM")
 #define REMOTEPROC_PRU0_ESTADO getenv("FALSO_REMOTEPROC")
 #define BASE_PINMUX getenv("FALSO_PINMUX")
+#define CAMINHO_DA_TRAVA getenv("FALSO_TRAVA")         /* uma captura por vez: a trava fica na pasta do teste */
 /* a espera da saída contínua que não anda: 10 s na placa; um teste a encurta */
 #define ESPERA_DA_SAIDA_S (getenv("FALSO_ESPERA_DA_SAIDA_S") ? atof(getenv("FALSO_ESPERA_DA_SAIDA_S")) : 10.0)
 #include "ler_adc.c"
@@ -297,6 +299,7 @@ class PlacaFalsa:
             (pinmux / "state").write_text(modo + "\n")
         self.ambiente = {**os.environ, "FALSO_DEV_MEM": str(self.mem), "FALSO_IOMEM": str(pasta / "iomem"),
                          "FALSO_REMOTEPROC": str(self.remoteproc), "FALSO_PINMUX": str(pasta / "pinmux"),
+                         "FALSO_TRAVA": str(pasta / "ler_adc.lock"),
                          "TERM": "dumb", "LC_ALL": "C"}
 
     def pru(self, **opcoes) -> PruFalsa:
@@ -307,3 +310,20 @@ class PlacaFalsa:
 
 def tem_gcc() -> bool:
     return shutil.which("gcc") is not None
+
+
+class TravaDeOutro:
+    """A trava do ``ler_adc`` (``FALSO_TRAVA``) na mão do teste, como a de outro ``ler_adc`` que está capturando (com
+    o pid e o arquivo dele dentro). ``soltar`` é o fim dele."""
+
+    def __init__(self, placa: PlacaFalsa):
+        self.fd = os.open(placa.ambiente["FALSO_TRAVA"], os.O_RDWR | os.O_CREAT, 0o644)
+        fcntl.flock(self.fd, fcntl.LOCK_EX)
+        os.ftruncate(self.fd, 0)
+        os.pwrite(self.fd, f"pid=4242\narquivo=/home/debian/X_aliasing_320000.bin\ndesde={int(time.time())}\n".encode(),
+                  0)
+
+    def soltar(self) -> None:
+        if self.fd >= 0:
+            os.close(self.fd)                    # fechar solta o flock, como o fim do processo
+            self.fd = -1

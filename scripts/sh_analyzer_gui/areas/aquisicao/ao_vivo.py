@@ -573,6 +573,8 @@ class Cockpit(QWidget):
     def _progrediu(self) -> None:
         c = self.captura
         p = c.progresso
+        if c.estado == "comecando" and p is not None and p.na_fila:      # o aviso com o dono está na saída
+            self.barra.definir_estado(traduzir("Na fila: outra captura está com a placa (veja quem abaixo)"), "aviso")
         if p is not None and p.inicio is not None and c.pedido is None:
             self._preparar()                    # a captura retomada: os canais vieram com a linha inicio
         pedidos = p.blocos_pedidos if p is not None else (c.pedido.blocos_pedidos if c.pedido is not None else 0)
@@ -644,6 +646,8 @@ class Cockpit(QWidget):
 
 
 def titulo_do_fim(f: FimDaCaptura) -> str:
+    if f.motivo == "ocupada":
+        return traduzir("A captura não começou: outra captura está com a placa")
     if not f.gravou:
         return traduzir("A captura terminou sem nenhum bloco")
     if f.caiu:

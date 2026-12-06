@@ -10,6 +10,9 @@ supraharmônicos (``capturas_simuladas``), contínuas de um bloco para o outro:
   400 kS/s) e o cabeçalho final depois do último; o texto, todo no stderr;
 * **o cartão** (``-o ARQUIVO``): o arquivo na pasta do firmware, com o cabeçalho final no lugar do provisório;
 * **o ``--progresso-json``**: as linhas ``inicio``, ``bloco`` e ``fim`` do ``ler_adc`` (os mesmos campos);
+* **uma captura por vez** (a trava do C): o ``flock`` em ``run/lock/ler_adc.lock`` da placa simulada, com o pid, o
+  arquivo e a hora de quem está com ela; a fila por padrão (o aviso com o dono e a linha ``fila``), o ``--sem-fila`` e
+  o ``--esperar-no-maximo T`` (o código 7) e o Ctrl+C na fila (o 5, sem tocar na PRU);
 * **o Ctrl+C** (o ``SIGINT``, o ``SIGTERM`` e o ``SIGHUP``): o bloco em curso é descartado, e a captura fecha no
   último inteiro (o código 0 até o Ctrl+C, ``--blocos 0``; 5 com os blocos contados); quem recebe que fecha a saída dá
   o código 6;
@@ -24,6 +27,7 @@ firmware dela (:func:`roteiro`), com o Python deste aplicativo.
 
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import json
 import os
@@ -39,8 +43,9 @@ import numpy as np
 from . import capturas_simuladas as cs
 from .pedido import CODIGOS_DO_SPI, ErroDeUso, LinhaDeComando, blocos_para_duracao, ler_argumentos
 
-OK, ERRO, USO, SOBRESCRITO, ADC_MUDO, INTERROMPIDA, SAIDA_FECHADA = range(7)
-MOTIVOS = ("ok", "erro", "uso", "sobrescrito", "adc_mudo", "interrompida", "saida_fechada")
+OK, ERRO, USO, SOBRESCRITO, ADC_MUDO, INTERROMPIDA, SAIDA_FECHADA, OCUPADA = range(8)
+MOTIVOS = ("ok", "erro", "uso", "sobrescrito", "adc_mudo", "interrompida", "saida_fechada", "ocupada")
+PASSO_DA_FILA_S = 0.1                   # o do C: a fila confere a trava a cada 100 ms
 PROTOCOLO_DA_PRU = cs.PROTOCOLO_DA_PRU
 GRANDEZAS = {"tensao": cs.GRANDEZA_TENSAO, "corrente": cs.GRANDEZA_CORRENTE, "temperatura": 2}
 ANTIGAS = {"-o -", "--progresso-json", "--amostras-por-bloco"}
@@ -103,15 +108,20 @@ AJUDA = """Uso: ler_adc [FREQUENCIA] [CANAIS] [opções]   (a placa simulada do 
   --grandeza C:tensao|corrente|temperatura   --ganho C:G   --sonda C:ID   --faixa-adc C:F
   --spi MODO   --atraso-cs S,H,A   --forcar-taxa
   --progresso-json      uma linha JSON por bloco no stderr (inicio, bloco, fim)
+  --sem-fila            com outra captura em andamento, sai na hora (código 7) em vez de esperar
+  --esperar-no-maximo T desiste depois de T segundos na fila (código 7)
 
-Códigos de saída: 0 ok, 1 erro, 2 uso, 3 buffer sobrescrito, 4 ADC mudo, 5 interrompida, 6 a saída fechou.
+Códigos de saída: 0 ok, 1 erro, 2 uso, 3 buffer sobrescrito, 4 ADC mudo, 5 interrompida, 6 a saída fechou,
+7 outra captura está com a PRU.
 """
 AJUDA_ANTIGA = AJUDA.replace(
     "  --amostras-por-bloco N|auto   o bloco, de 1024 a 1048576 amostras; auto: ~0,25 s (o padrão com --duracao)\n",
     "").replace("  --blocos N            os blocos (padrão 1", "  --blocos N            blocos de 1 048 576 amostras (padrão 1").replace(
     "; -o - a manda pelo stdout (o cabeçalho final depois do último bloco)", "").replace(
     "  --progresso-json      uma linha JSON por bloco no stderr (inicio, bloco, fim)\n", "").replace(
-    ", 6 a saída fechou", "")
+    "  --sem-fila            com outra captura em andamento, sai na hora (código 7) em vez de esperar\n"
+    "  --esperar-no-maximo T desiste depois de T segundos na fila (código 7)\n", "").replace(
+    ", 6 a saída fechou,\n7 outra captura está com a PRU", "")
 
 
 class _Saida:
@@ -161,8 +171,9 @@ def main(argv: list[str] | None = None) -> int:
         _linha(sys.stdout, AJUDA_ANTIGA if antigo else AJUDA)
         return OK
     try:
-        if antigo and ("--progresso-json" in argv or "--amostras-por-bloco" in argv or _tem_o_traco(argv)):
-            desconhecida = next((a for a in ("--progresso-json", "--amostras-por-bloco") if a in argv), None)
+        novas = ("--progresso-json", "--amostras-por-bloco", "--sem-fila", "--esperar-no-maximo")
+        if antigo and (any(a in argv for a in novas) or _tem_o_traco(argv)):
+            desconhecida = next((a for a in novas if a in argv), None)
             raise ErroDeUso(f"opção desconhecida '{desconhecida}' (veja ler_adc --help)." if desconhecida
                             else "nome de arquivo inválido '-' em -o.")
         linha = ler_argumentos(argv)
@@ -172,6 +183,17 @@ def main(argv: list[str] | None = None) -> int:
     except ErroDeUso as e:
         _erro(str(e))
         return USO
+    trava, codigo = _pegar_a_trava(linha)        # antes da PRU, como no C
+    if codigo != OK:
+        return codigo
+    try:
+        return _capturar(linha, argv, cenario, teto, antigo, trava)
+    finally:
+        if trava is not None:
+            os.close(trava)                      # o fim do processo a solta; aqui, também a chamada num teste
+
+
+def _capturar(linha: LinhaDeComando, argv: list[str], cenario: str, teto: int, antigo: bool, trava: int | None) -> int:
     falha = falha_da_placa(cenario)
     if falha is not None:
         _erro(falha)
@@ -180,6 +202,8 @@ def main(argv: list[str] | None = None) -> int:
     por_bloco = min(cs.AMOSTRAS_POR_BLOCO_DO_FIRMWARE if antigo else p.amostras_do_bloco, teto)
     blocos = blocos_para_duracao(p.duracao_s, p.taxa_hz, por_bloco) if p.duracao_s is not None else p.blocos
     arquivo = linha.arquivo or time.strftime("captura_%Y%m%d_%H%M%S.bin", time.localtime(_agora()))
+    if trava is not None:
+        _escrever_o_dono(trava, arquivo if not linha.continua else "-")
     return Captura(Pedido(linha, blocos, arquivo), por_bloco, cenario, " ".join(shlex.quote(a) for a in argv)).rodar()
 
 
@@ -229,6 +253,95 @@ def falha_da_placa(cenario: str) -> str | None:
 
 def _tem_o_traco(argv: list[str]) -> bool:
     return any(a in ("-o", "--saida") and b == "-" for a, b in zip(argv, argv[1:]))
+
+
+def caminho_da_trava() -> Path | None:
+    """A trava da placa simulada (o ``/run/lock/ler_adc.lock`` dela); ``None`` fora dela (sem a trava)."""
+    raiz = os.environ.get("SHAN_RAIZ")
+    return Path(raiz) / "run/lock/ler_adc.lock" if raiz else None
+
+
+def _pegar_a_trava(linha: LinhaDeComando) -> tuple[int | None, int]:
+    """O ``pegar_a_trava`` do C: o descritor da trava (aberto até o fim do processo) e o código (``OK`` segue).
+    Sem a trava (fora da placa simulada, ou o arquivo dela não abre), a captura segue, como no C."""
+    caminho = caminho_da_trava()
+    if caminho is None:
+        return None, OK
+    try:
+        caminho.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(caminho, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o644)
+    except OSError as e:
+        _linha(sys.stderr, f"Aviso: não deu para abrir a trava '{caminho}' ({e.strerror}): a captura segue sem ela, "
+               "e outra ao mesmo tempo misturaria os blocos das duas.")
+        return None, OK
+    if _tentar(fd):
+        return fd, OK
+    dono = _dono_da_trava(fd)
+    json_ligado = linha.progresso_json
+    if linha.sem_fila:
+        _erro(f"outra captura está com a PRU ({dono}): com o --sem-fila, esta não espera.")
+        _progresso_json(json_ligado, "fim", codigo=OCUPADA, motivo="ocupada")
+        os.close(fd)
+        return None, OCUPADA
+    espera = linha.espera_maxima_s
+    _linha(sys.stderr, f"Aviso: outra captura em andamento ({dono}): esperando ela terminar"
+           + (f", no máximo {espera:.0f} s." if espera is not None else " (Ctrl+C desiste)."))
+    _progresso_json(json_ligado, "fila", espera_maxima_s=round(espera, 1) if espera is not None else -1.0)
+    interrompida = []
+    anteriores = {s: signal.signal(s, lambda *_: interrompida.append(True))
+                  for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
+    limite = time.monotonic() + espera if espera is not None else float("inf")
+    try:
+        while not _tentar(fd):
+            if interrompida:
+                _erro("interrompida na fila: a PRU não foi tocada.")
+                os.close(fd)
+                return None, INTERROMPIDA
+            if time.monotonic() >= limite:
+                _erro(f"a outra captura não terminou em {espera:.0f} s (--esperar-no-maximo): esta desistiu.")
+                _progresso_json(json_ligado, "fim", codigo=OCUPADA, motivo="ocupada")
+                os.close(fd)
+                return None, OCUPADA
+            time.sleep(PASSO_DA_FILA_S)
+    finally:
+        for s, anterior in anteriores.items():
+            signal.signal(s, anterior)
+    return fd, OK
+
+
+def _tentar(fd: int) -> bool:
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return False
+    return True
+
+
+def _dono_da_trava(fd: int) -> str:
+    """Quem está com a trava, como o C o descreve: o pid, o nome do arquivo e a hora."""
+    campos = {}
+    for texto in os.pread(fd, 512, 0).decode("utf-8", errors="replace").splitlines():
+        chave, _, valor = texto.partition("=")
+        campos[chave] = valor
+    try:
+        pid = int(campos.get("pid", "0"))
+        desde = int(campos.get("desde", "0"))
+    except ValueError:
+        pid, desde = 0, 0
+    if pid <= 0:
+        return "o dono não se identificou"
+    hora = time.strftime("%H:%M:%S", time.localtime(desde)) if desde > 0 else "?"
+    return f"pid {pid}, {campos.get('arquivo', '').rsplit('/', 1)[-1] or '?'}, desde {hora}"
+
+
+def _escrever_o_dono(fd: int, arquivo: str) -> None:
+    os.ftruncate(fd, 0)
+    os.pwrite(fd, f"pid={os.getpid()}\narquivo={arquivo}\ndesde={int(_agora())}\n".encode(), 0)
+
+
+def _progresso_json(ligado: bool, evento: str, **campos) -> None:
+    if ligado:
+        _linha(sys.stderr, json.dumps({"evento": evento, "formato": 1, **campos}, ensure_ascii=False))
 
 
 def _linha(arquivo, texto: str) -> None:
@@ -286,8 +399,7 @@ class Captura:
         self.segundos_por_bloco = por_bloco / self.taxa_real
 
     def _progresso(self, evento: str, **campos) -> None:
-        if self.pedido.progresso_json:
-            _linha(sys.stderr, json.dumps({"evento": evento, "formato": 1, **campos}, ensure_ascii=False))
+        _progresso_json(self.pedido.progresso_json, evento, **campos)
 
     def _cabecalho(self, fim: cs.Fim | None) -> bytes:
         sistema = self.sistema

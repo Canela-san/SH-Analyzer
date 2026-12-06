@@ -338,7 +338,7 @@ class CapturaNoCartao:
         self.ao_progresso(Progresso(
             blocos=blocos, blocos_pedidos=int(inicio.get("blocos") or 0), bytes_recebidos=no_arquivo,
             segundos=segundos, vazao_bytes_s=(no_arquivo - cabecalho) / segundos if segundos > 0 else 0.0,
-            inicio=a.inicio, ultimo_bloco=ultimo, parada_pedida=self.parada_pedida))
+            inicio=a.inicio, ultimo_bloco=ultimo, parada_pedida=self.parada_pedida, na_fila=a.na_fila))
 
     async def parar(self, senha_do_sudo: str) -> None:
         """O Ctrl+C do ``ler_adc`` na placa. O acompanhamento vê o fim."""

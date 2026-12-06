@@ -12,7 +12,7 @@ contadores da PRU, das linhas de progresso, :class:`Acompanhamento`) e a marca `
 O resultado é uma captura válida e conferível, que a análise abre como qualquer outra.
 
 **As linhas de progresso** (``--progresso-json``, no stderr do ``ler_adc``): uma por evento, ``{"evento": "inicio" |
-"bloco" | "fim", "formato": 1, ...}``; as outras linhas do stderr são o texto para humanos. :class:`Acompanhamento`
+"bloco" | "fim" | "fila", "formato": 1, ...}`` (a ``fila``: outra captura está com a PRU, e esta espera); as outras linhas do stderr são o texto para humanos. :class:`Acompanhamento`
 as lê e guarda o que o fechamento precisa.
 
 Depende de: ``cabecalho``, ``erros``. Sem rede e sem Qt: quem recebe o fluxo (o ``sh_placa``) grava o arquivo e
@@ -52,6 +52,12 @@ class Acompanhamento:
     inicio: dict | None = None
     blocos: dict[int, dict] = field(default_factory=dict)    # o evento de cada bloco, pelo número dele (1, 2, ...)
     fim: dict | None = None
+    fila: dict | None = None                                 # a linha "fila": esperou outra captura (AQ-01)
+
+    @property
+    def na_fila(self) -> bool:
+        """Esperando outra captura soltar a PRU (a ``fila`` sem o ``inicio`` nem o ``fim`` ainda)."""
+        return self.fila is not None and self.inicio is None and self.fim is None
 
     def receber(self, linha: str) -> dict | None:
         linha = linha.strip()
@@ -72,6 +78,8 @@ class Acompanhamento:
             self.blocos[evento["bloco"]] = evento
         elif tipo == "fim":
             self.fim = evento
+        elif tipo == "fila":
+            self.fila = evento
         return evento
 
     def ate(self, blocos: int) -> dict | None:
