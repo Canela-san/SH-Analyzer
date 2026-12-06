@@ -27,7 +27,6 @@ firmware dela (:func:`roteiro`), com o Python deste aplicativo.
 
 from __future__ import annotations
 
-import fcntl
 import hashlib
 import json
 import os
@@ -313,6 +312,8 @@ def _pegar_a_trava(linha: LinhaDeComando) -> tuple[int | None, int]:
 
 
 def _tentar(fd: int) -> bool:
+    import fcntl  # só aqui: o módulo é importado também no Windows (o PyInstaller), que não o tem
+
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:

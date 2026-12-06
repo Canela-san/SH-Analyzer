@@ -5,6 +5,7 @@ pacote construído é conferido por dentro pelo ``empacotamento/construir.sh`` (
 
 from __future__ import annotations
 
+import ast
 import importlib.util
 import shutil
 import struct
@@ -276,3 +277,21 @@ def test_o_que_fica_fora_do_pacote():
               "sh_analyzer_gui/recursos/traducoes.json", "matplotlib/mpl-data/fonts/ttf/DejaVuSans.ttf"]
     assert [d for d in fora if not receita.fica_de_fora(d)] == []
     assert [d for d in dentro if receita.fica_de_fora(d)] == []
+
+
+SO_DO_POSIX = {"fcntl", "termios", "pwd", "grp", "resource", "pty", "tty"}
+
+
+def test_nada_do_posix_no_topo_dos_modulos_do_aplicativo():
+    """O PyInstaller do Windows importa os módulos do aplicativo (o simulador também: ``receita.modulos_dos_programas``),
+    e um ``import fcntl`` no topo de um deles derrubou o instalador do Windows da v1.1.5. Os módulos que só o POSIX
+    tem vão dentro da função que os usa (ou sob um ``if``/``try``), nunca no topo do arquivo."""
+    achados = []
+    for pacote in ("sh_placa", "supraharmonicos", "sh_analyzer_gui"):
+        for arquivo in sorted((RAIZ / "scripts" / pacote).rglob("*.py")):
+            for no in ast.parse(arquivo.read_text(encoding="utf-8")).body:
+                nomes = ([a.name for a in no.names] if isinstance(no, ast.Import) else
+                         [no.module or ""] if isinstance(no, ast.ImportFrom) else [])
+                achados += [f"{arquivo.relative_to(RAIZ)}:{no.lineno} {n}" for n in nomes
+                            if n.split(".")[0] in SO_DO_POSIX]
+    assert not achados, achados
