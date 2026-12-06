@@ -1,3 +1,14 @@
+v1.1.5 makes the capture show up quickly at any rate, keeps one capture at a time on the board and completes the English:
+
+- **The first block in ~0.25 s:** the capture arrives block by block, and the block now follows the rate. In **Automatic**, the default, each block takes ~0.25 s at any rate (at 20 kS/s, the first block showed up after 52 s); **Custom**, in New capture → Block, chooses the samples of each block. It asks for the board firmware update, in Acquisition → Maintenance;
+- **a slow card does not lose samples:** the blocks wait in a queue in the board's memory while they are written, and the `ler_adc` summary says how much of the queue was used;
+- **a lighter live view:** with the small blocks, a live frame at 400 kS/s takes ~3 ms (it was ~37 ms), and the interface receives at most 10 progress notices per second;
+- **one capture at a time:** with another capture already running on the board (from a terminal, from `coletar.sh` or from another computer), the new one waits in the queue and starts when the other one ends; the bar says "In the queue", and the output shows whose capture it is. Before, the two mixed their blocks;
+- **English throughout:** the project tree, the spectrum windows, undo, the quantities and the units, and the capture header texts, which still came out in Portuguese;
+- **getting started out of the way:** the list sits at the foot of the project panel and collapses at the first click on a plot, into a status bar pill ("Getting started · 2 of 4") that opens it again;
+- **switching the theme ~10 % faster;**
+- **verifiable installers:** each version brings the list of components (the SBOM), the SHA-256 sums and the provenance attestation of each file, and the guide teaches how to check a downloaded installer.
+
 v1.1.4 makes the application look the same on Windows and on Linux, and sharp at any screen scale, and brings back-to-default and data cleanup:
 
 - **The same size on Windows:** on the same screen, the interface has the size it has on Linux (Windows enlarges one step more, 125 % on a 15" laptop, and everything came out 25 % larger). If you prefer the Windows scale, turn on **Follow the Windows scale**, in Settings → Appearance;

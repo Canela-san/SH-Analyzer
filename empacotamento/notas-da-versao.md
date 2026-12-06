@@ -21,15 +21,16 @@ Para conferir o que baixou, as somas SHA-256 de cada arquivo estão no `SHA256SU
 
 ## O que há de novo
 
-A v1.1.4 deixa o aplicativo igual no Windows e no Linux e nítido em qualquer escala da tela, e traz o voltar ao padrão e a limpeza dos dados:
+A v1.1.5 faz a captura aparecer logo em qualquer taxa, deixa uma captura por vez na placa e completa o inglês:
 
-- **O mesmo tamanho no Windows:** na mesma tela, a interface tem o tamanho que tem no Linux (o Windows amplia um degrau a mais, 125 % num notebook de 15", e tudo saía 25 % maior). Quem preferir a escala do Windows liga o **Seguir a escala do Windows**, em Configurações → Aparência;
-- **nítido em qualquer escala:** os ícones e a marca são desenhados na escala da tela (125 %, 150 %, 300 %), e não mais esticados de um desenho menor, que borrava;
-- **sem janelas piscando na abertura:** no Windows, janelinhas abriam e fechavam enquanto a tela de carregamento estava à vista; não abrem mais;
-- **as Figuras antes da primeira figura:** a página diz o passo seguinte, com o botão dele (plotar na Análise, ou a figura nova quando já há um gráfico), e as propriedades ficam apagadas até a figura existir, em vez de parecerem travadas;
-- **voltar ao padrão:** nas Configurações, uma opção mudada ganha ao lado o botão que a volta ao padrão; e a página nova **Redefinir** traz as configurações de fábrica (todas as opções de uma vez; ficam os projetos, os recentes, as suas unidades, os estilos e as placas conhecidas);
-- **apagar os dados do aplicativo:** também em Redefinir, para desinstalar sem deixar restos ou reinstalar do zero: apaga a configuração, o cache, o log, a recuperação automática, a chave SSH da placa e as senhas dela (os projetos e as capturas ficam);
-- **as setas nos dois eixos:** ↑ e ↓ andam o Y nas vistas do tempo e do espectro (antes não faziam nada), e o passo caiu pela metade: 5 % da faixa (Ctrl: 10 %; Shift: 50 %).
+- **O primeiro bloco em ~0,25 s:** a captura chega bloco a bloco, e o bloco agora acompanha a taxa. No **Automático**, o padrão, cada bloco leva ~0,25 s em qualquer taxa (a 20 kS/s, o primeiro bloco aparecia depois de 52 s); o **Personalizado**, em Nova captura → Bloco, escolhe as amostras de cada bloco. Pede a atualização do firmware da placa, em Aquisição → Manutenção;
+- **um cartão lento não perde amostras:** os blocos esperam numa fila na memória da placa enquanto são gravados, e o resumo do `ler_adc` diz quanto da fila foi usado;
+- **o ao vivo mais leve:** com os blocos pequenos, um quadro do ao vivo a 400 kS/s leva ~3 ms (eram ~37 ms), e a interface recebe no máximo 10 avisos de progresso por segundo;
+- **uma captura por vez:** com outra captura já rodando na placa (de um terminal, do `coletar.sh` ou de outro computador), a nova espera na fila e começa quando a outra termina; a barra diz "Na fila", e a saída mostra de quem é a captura. Antes, as duas misturavam os blocos;
+- **o inglês por inteiro:** a árvore do projeto, as janelas do espectro, o desfazer, as grandezas e as unidades e os textos do cabeçalho da captura, que ainda saíam em português;
+- **os primeiros passos fora do caminho:** a lista fica no pé do painel do projeto e se recolhe no primeiro clique num gráfico, numa pílula da barra de status ("Primeiros passos · 2 de 4") que a abre de novo;
+- **a troca de tema ~10 % mais rápida;**
+- **os instaladores conferíveis:** cada versão traz a lista dos componentes (o SBOM), as somas SHA-256 e o atestado de procedência de cada arquivo, e o guia ensina a conferir um instalador baixado.
 
 Os projetos continuam no formato 9, o da v1.0.
 
