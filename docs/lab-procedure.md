@@ -66,6 +66,30 @@ Para repetir: `sudo ./ler_adc 20000 1 --duracao 10s -v -o B20k.bin` (a linha `Bl
 (automático)` e o 1º bloco em ~0,25 s) e `sudo ./ler_adc 400000 0,1 --duracao 60s -v -o B400k.bin` (a linha `a fila
 de gravação chegou a ... de 167 blocos`, sem o aviso de pouca margem). Apague os dois depois de conferir.
 
+### Uma captura por vez (v1.1.5): validado na placa em 06/12/2026
+
+O `ler_adc` pega a trava `/run/lock/ler_adc.lock` antes de tocar na PRU (AQ-01): com outra captura rodando, ele
+avisa de quem é e espera na fila. Conferido na placa pelo USB, com o firmware `v1.1.4-23-g3960991`, no canal 1 na
+tomada, com uma captura A (`20000 1 --duracao 60s`) segurando a trava:
+
+| Caso | Resultado |
+|---|---|
+| `--sem-fila` | Código 7 em 0,25 s, com o dono: `pid 2522, aq01_a.bin, desde 03:00:43` |
+| `--esperar-no-maximo 2` | As linhas `fila` e `fim` (motivo `ocupada`), código 7 em 2,26 s |
+| Ctrl+C (o `SIGINT` no `ler_adc`) na fila | Código 5 em 0,21 s: "interrompida na fila: a PRU não foi tocada" |
+| B (`400000 1 --blocos 2`) na fila, e o Ctrl+C em A | B começou 0,58 s depois; 2 blocos, código 0, integridade limpa; A com o 5 |
+| `verificar` com uma captura rodando | Esperou a vez e rodou (código 0) |
+| O roteiro do aplicativo (o shell de root do Parar, `-o -`), o Parar na fila | Código 5 em 0,06 s, nada no stdout |
+| O roteiro do aplicativo na fila, e o Parar já capturando | Começou 0,69 s depois do fim de A; 8 blocos, código 0, 1 608 192 bytes (o cabeçalho, os blocos e o final) |
+
+Para repetir, em dois terminais: `sudo ./ler_adc 20000 1 --duracao 60s -o A.bin` no primeiro e `sudo ./ler_adc
+400000 1 --blocos 2 -o B.bin` no segundo, que tem de avisar de quem é a captura e esperar; o Ctrl+C no primeiro
+solta a placa, e o segundo grava. Um `kill -INT` no `sudo` (e não no `ler_adc`) não chega: o `sudo` não repassa um
+sinal mandado do mesmo grupo de processos. Apague os dois depois de conferir.
+
+O agente da placa (o `conferir` em passos com nome, do QLD-01) deu a mesma `saude` do de antes, campo a campo (fora a
+carga, o relógio e a memória livre, que mudam de uma chamada para a outra).
+
 ### Validação da revisão de 11/11/2026 do firmware (~40 min, ANTES do resto da próxima ida)
 
 A revisão de 11/11/2026 só foi conferida no computador (o simulador da PRU, o `ler_adc` contra uma placa falsa e os
