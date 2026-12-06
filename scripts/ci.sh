@@ -20,6 +20,8 @@
 #                                  falha de cada um (a rodada noturna); falha se um teste fora da quarentena falhou
 #   scripts/ci.sh complexidade     a catraca da complexidade ciclomática (o C901 do ruff): falha se as funções acima
 #                                  de 10 passam do MAXIMO_DE_COMPLEXAS (o número só desce) ou se alguma passa de 30
+#   scripts/ci.sh auditoria        o pip-audit sobre as versões travadas no uv.lock (todas as extras e os grupos):
+#                                  falha se alguma tem uma vulnerabilidade conhecida (QLD-10)
 #
 # A CI do GitHub divide os testes sem o Qt em duas partes em cada Python e a interface em quatro (os jobs em
 # paralelo); aqui, o mesmo com `testes 3.13 --parte K/2` e `interface K/4`.
@@ -32,6 +34,7 @@ set -euo pipefail
 
 readonly SHELLCHECK="shellcheck-py==0.11.0.1"  # versão FIXA: a do Ubuntu da CI (0.9) acusava o que a local não via
 readonly PYRIGHT="pyright[nodejs]==1.1.414"     # versão FIXA, com o Node.js numa roda do PyPI (sem baixar à parte)
+readonly PIP_AUDIT="pip-audit==2.10.1"          # versão FIXA
 # Os erros do pyright em 03/12/2026, quando ele entrou: a CI falha se o número sobe, e ele só desce (ao corrigir,
 # baixe-o para o novo número; a maioria é o tipo dos vetores do NumPy no desenho das figuras).
 readonly MAXIMO_DO_PYRIGHT=269
@@ -169,6 +172,18 @@ firmware() {
     uvx --quiet --from "$SHELLCHECK" shellcheck -x firmware/*.sh firmware/coleta/*.sh scripts/*.sh empacotamento/*.sh
 }
 
+auditoria() {
+    # As versões exatas do uv.lock (o que o instalador e a CI usam), com os hashes, sem instalar nada: o
+    # --disable-pip confere só a lista, que o uv export já traz completa.
+    etapa "${PIP_AUDIT}: as dependências do uv.lock contra as vulnerabilidades conhecidas"
+    local lista
+    lista="$(mktemp)"
+    uv export --quiet --frozen --all-extras --all-groups --no-emit-project --format requirements-txt \
+        > "$lista"
+    uvx --quiet --from "$PIP_AUDIT" pip-audit --strict --progress-spinner off --disable-pip -r "$lista"
+    rm -f "$lista"
+}
+
 command -v zpaq > /dev/null || echo "Aviso: sem o zpaq, os testes do compactar_amostras são pulados (sudo apt install zpaq)." >&2
 
 case "${1:-tudo}" in
@@ -182,7 +197,8 @@ case "${1:-tudo}" in
     pyright)   tipos ;;
     complexidade) complexidade ;;
     instaveis) instaveis "${2:-5}" ;;
-    -h|--help) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    auditoria) auditoria ;;
+    -h|--help) sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *)         echo "Uso: scripts/ci.sh [tudo | rapido | testes [VERSAO] | firmware | interface | cobertura | pintura [N] | pyright | complexidade | instaveis [N]]  (--help para detalhes)" >&2; exit 2 ;;
 esac
 etapa "tudo certo"

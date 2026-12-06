@@ -425,6 +425,11 @@ O formato de cada item: **código — título** · prioridade · esforço · se 
   - Para as versões, um workflow mensal roda `uv lock --upgrade`, a CI inteira, e abre um PR.
   - As **actions fixadas por SHA.**
 - **Pronto quando.** Os três workflows ativos e o primeiro PR mensal aberto.
+- **Feito em 05/12/2026** (falta o dono ligar duas opções): o `codeql.yml` (Python e o C do `ler_adc.c`), o job
+  `auditoria` da CI (`scripts/ci.sh auditoria`: o `pip-audit 2.10.1` sobre o `uv export` com os hashes), o
+  `dependabot.yml` só para as actions e o `dependencias.yml` mensal. Todas as actions fixadas por SHA (32 usos).
+  Faltam, em Settings: os alertas do Dependabot e "Allow GitHub Actions to create and approve pull requests"
+  (sem ela, o workflow mensal sobe o branch e a CI e deixa o link do PR no resumo).
 
 **QLD-11 — A procedência dos instaladores** · P1 · P
 - **Por quê.** Sem a assinatura paga, o usuário não tem como conferir que o instalador veio do repositório.

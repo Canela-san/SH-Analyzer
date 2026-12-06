@@ -1,0 +1,52 @@
+# QLD-10 (docs/master-plan.md): a análise estática do CodeQL, gratuita em repositório público, no Python (o motor, a
+# interface, o sh_placa e o agente) e no C do ARM (firmware/ler_adc.c; o pru_main.c precisa do clpru, que é
+# proprietário, e fica de fora). Os alertas aparecem na aba Security > Code scanning.
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 7 * * 1"   # toda segunda de madrugada: as consultas novas do CodeQL sobre o código parado
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  analisar:
+    name: CodeQL (${{ matrix.linguagem }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write   # enviar os resultados para o Code scanning
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - linguagem: python
+            modo: none
+          - linguagem: c-cpp
+            modo: manual
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
+
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5
+        with:
+          languages: ${{ matrix.linguagem }}
+          build-mode: ${{ matrix.modo }}
+
+      # O CodeQL do C acompanha a compilação: a do ler_adc.c, a mesma do scripts/ci.sh firmware, até o objeto.
+      - name: Compilar o ler_adc.c
+        if: matrix.modo == 'manual'
+        run: gcc -std=gnu11 -Wall -Wextra -c firmware/ler_adc.c -o "$RUNNER_TEMP/ler_adc.o"
+
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5
+        with:
+          category: /language:${{ matrix.linguagem }}

@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
 
       - name: Os .deb das últimas releases
         env:
@@ -60,7 +60,7 @@ jobs:
           python3 empacotamento/repositorio_apt.py --chave "$chave" "$RUNNER_TEMP/debs" "$RUNNER_TEMP/site"
           du -sh "$RUNNER_TEMP/site"
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa  # v3.0.1
         with:
           path: ${{ runner.temp }}/site
 
@@ -77,7 +77,7 @@ jobs:
       url: ${{ steps.publicacao.outputs.page_url }}
     steps:
       - id: publicacao
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e  # v4.0.5
 
   conferir:
     name: instalar pelo apt no ${{ matrix.imagem }}
@@ -89,7 +89,7 @@ jobs:
       matrix:
         imagem: ["ubuntu:22.04", "ubuntu:24.04", "debian:12"]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
 
       - name: Os comandos do README
         run: |

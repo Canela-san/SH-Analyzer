@@ -364,7 +364,25 @@ scripts/ci.sh interface       # os testes da interface gráfica (tests/test_gui_
 scripts/ci.sh interface 1/2   # só a primeira metade deles (--parte K/N: um teste para cada parte, em rodízio)
 scripts/ci.sh complexidade    # a catraca: as funções acima de 10 (o C901) não passam de MAXIMO_DE_COMPLEXAS, nenhuma de 30
 scripts/ci.sh instaveis 5     # a interface 5 vezes com os testes em quarentena: a taxa de falha de cada teste
+scripts/ci.sh auditoria       # o pip-audit sobre as versões travadas no uv.lock (as vulnerabilidades conhecidas)
 ```
+
+**A segurança gratuita** (desde 05/12/2026, QLD-10):
+
+* o job `auditoria` da CI roda o `pip-audit` sobre o `uv export` (as versões exatas do `uv.lock`, com os hashes) a
+  cada push, PR e de madrugada;
+* o `.github/workflows/codeql.yml` analisa o Python e o C do ARM (`firmware/ler_adc.c`) a cada push, PR e toda
+  segunda; os alertas ficam em Security > Code scanning;
+* o `.github/dependabot.yml` só cuida das GitHub Actions (um PR por mês). As actions estão fixadas por SHA, com a
+  versão num comentário, e o Dependabot troca os dois juntos;
+* as dependências do Python vêm do `.github/workflows/dependencias.yml`, no dia 3 de cada mês: o `uv lock --upgrade`
+  num branch `dependencias/AAAA-MM`, um PR com a tabela das versões e a CI inteira pedida no branch. O Dependabot
+  do uv ficou de fora porque reescreve o limite inferior do `pyproject.toml` e quebraria a igualdade com os blocos
+  PEP 723, que o `tests/test_dependencias.py` cobra.
+
+Duas opções do repositório completam isso, e só o dono as liga: os alertas do Dependabot (Settings > Code security)
+e "Allow GitHub Actions to create and approve pull requests" (Settings > Actions > General). Sem a segunda, o
+workflow mensal sobe o branch e a CI, e o resumo do job traz o link para abrir o PR à mão.
 
 **Os testes instáveis** (desde 05/12/2026): um teste que falha às vezes e cuja causa ainda não foi achada ganha
 `@pytest.mark.instavel(motivo="...", desde="AAAA-MM-DD")`. Ele sai do conjunto padrão por 30 dias e só roda com

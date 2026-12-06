@@ -1,0 +1,18 @@
+# QLD-10 (docs/master-plan.md): o Dependabot só para as GitHub Actions. As actions estão fixadas por SHA (com a versão
+# num comentário), e o Dependabot propõe a troca de SHA e de comentário juntos, uma vez por mês, num PR só.
+#
+# As dependências do Python ficam de fora de propósito: as atualizações de versão do Dependabot no ecossistema do uv
+# reescrevem o limite inferior no pyproject.toml e quebrariam a igualdade com os blocos PEP 723 dos scripts, que o
+# tests/test_dependencias.py cobra. Elas vêm do workflow mensal (.github/workflows/dependencias.yml: o uv lock
+# --upgrade, a CI inteira e um PR), e as vulnerabilidades, do job "auditoria" da CI (o pip-audit sobre o uv.lock).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "As actions do mês:"

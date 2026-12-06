@@ -46,7 +46,7 @@ jobs:
     steps:
       # O histórico inteiro: a VERSAO do firmware que vai junto é o git describe, e a lista dos commits com o mesmo
       # firmware sai do log (empacotamento/receita.py).
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
         with:
           fetch-depth: 0
 
@@ -99,14 +99,14 @@ jobs:
             --appimagetool "$RUNNER_TEMP/appimagetool" --versao "${{ steps.versao.outputs.versao }}"
           ls -l "$RUNNER_TEMP/appimage"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
           name: linux
           path: ${{ runner.temp }}/saida/*
           if-no-files-found: error
           retention-days: 30
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
           name: appimage
           path: ${{ runner.temp }}/appimage/*.AppImage
@@ -123,9 +123,9 @@ jobs:
       matrix:
         imagem: ["fedora:latest", "archlinux:latest", "opensuse/tumbleweed:latest"]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
         with:
           name: appimage
           path: ${{ runner.temp }}/appimage
@@ -146,9 +146,9 @@ jobs:
       matrix:
         imagem: ["ubuntu:22.04", "ubuntu:24.04", "debian:12", "debian:13"]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
         with:
           name: linux
           path: ${{ runner.temp }}/saida
@@ -165,9 +165,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
         with:
           name: linux
           path: ${{ runner.temp }}/saida
@@ -205,7 +205,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
         with:
           fetch-depth: 0
 
@@ -280,14 +280,14 @@ jobs:
           test ! -e "$pasta/sh-analyzer-gui.exe" && test ! -e "$atalho"
           echo "desinstalado, sem o atalho"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
           name: windows
           path: ${{ runner.temp }}/saida/*.exe
           if-no-files-found: error
           retention-days: 30
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         if: always()
         with:
           name: windows-logs
@@ -306,7 +306,7 @@ jobs:
           - {maquina: macos-15, nome: Apple Silicon, arquitetura: arm64}
           - {maquina: macos-15-intel, nome: Intel, arquitetura: x86_64}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
         with:
           fetch-depth: 0
 
@@ -367,7 +367,7 @@ jobs:
             perl -e 'alarm shift; exec @ARGV' 300 "$app/Contents/MacOS/sh-analyzer-gui" --sair-ao-abrir
           echo "instalado e aberto"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
           name: macos-${{ matrix.arquitetura }}
           path: ${{ runner.temp }}/saida/*.dmg
@@ -387,9 +387,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
         with:
           path: artefatos
 

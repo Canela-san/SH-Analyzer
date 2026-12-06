@@ -1,0 +1,82 @@
+# QLD-10 (docs/master-plan.md): as dependências do mês. O uv lock --upgrade sobe as versões travadas no uv.lock dentro
+# dos limites do pyproject.toml (que não muda: os blocos PEP 723 dos scripts continuam iguais a ele), num branch
+# dependencias/AAAA-MM, com um PR para a main e a CI inteira rodando nele.
+#
+# O PR aberto com o GITHUB_TOKEN não dispara a CI sozinho (o GitHub não encadeia workflows pelo token); o
+# workflow_dispatch é a exceção, então este workflow pede a CI no branch, e o resultado dela aparece no PR. Para o
+# PR abrir, o repositório precisa da opção Settings > Actions > General > "Allow GitHub Actions to create and approve
+# pull requests"; sem ela, o branch e a CI saem igual, e o resumo do job traz o link para abrir o PR à mão.
+name: Dependências do mês
+
+on:
+  schedule:
+    - cron: "23 8 3 * *"   # dia 3 de cada mês, de madrugada
+  workflow_dispatch:
+
+concurrency:
+  group: dependencias
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  atualizar:
+    name: uv lock --upgrade, o PR e a CI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write        # o branch
+      pull-requests: write   # o PR
+      actions: write         # a CI no branch (workflow_dispatch)
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
+
+      - name: Instalar o uv
+        run: pipx install uv
+
+      - name: uv lock --upgrade
+        id: lock
+        run: |
+          uv lock --upgrade 2> uv-lock.log || { cat uv-lock.log; exit 1; }
+          cat uv-lock.log
+          if git diff --quiet -- uv.lock; then
+            echo "mudou=nao" >> "$GITHUB_OUTPUT"
+            echo "Nenhuma versão nova dentro dos limites do pyproject.toml." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "mudou=sim" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: O branch, o PR e a CI inteira nele
+        if: steps.lock.outputs.mudou == 'sim'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ramo="dependencias/$(date -u +%Y-%m)"
+          {
+            echo "O \`uv lock --upgrade\` do mês: as versões travadas no \`uv.lock\` sobem dentro dos limites do"
+            echo "\`pyproject.toml\`, que não muda. A CI inteira roda neste branch (o workflow \"CI\", pedido por"
+            echo "\`.github/workflows/dependencias.yml\`)."
+            echo
+            echo "| Pacote | Antes | Depois |"
+            echo "|---|---|---|"
+            sed -nE 's/^Updated ([^ ]+) (.+) -> (.+)$/| \1 | \2 | \3 |/p' uv-lock.log   # "v1.2" ou "v1.2, v1.3"
+          } > corpo.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$ramo"
+          git add uv.lock
+          git commit -q -m "As dependências do mês: uv lock --upgrade"
+          git push --force origin "$ramo"
+          titulo="As dependências do mês ($(date -u +%m/%Y))"
+          if gh pr view "$ramo" --json state --jq .state 2> /dev/null | grep -q OPEN; then
+            gh pr edit "$ramo" --title "$titulo" --body-file corpo.md
+          elif ! gh pr create --base main --head "$ramo" --title "$titulo" --body-file corpo.md; then
+            {
+              echo "O PR não abriu: falta a opção \"Allow GitHub Actions to create and approve pull requests\""
+              echo "(Settings > Actions > General). Abra à mão:"
+              echo "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/main...${ramo}?expand=1"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          gh workflow run ci.yml --ref "$ramo"
+          cat corpo.md >> "$GITHUB_STEP_SUMMARY"

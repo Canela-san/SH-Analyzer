@@ -53,7 +53,7 @@ jobs:
             parte: "2/2"
             pytest: --parte 2/2
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
 
       - name: Instalar o uv
         run: pipx install uv
@@ -73,7 +73,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
 
       # O uv baixa o shellcheck na versão fixada em scripts/ci.sh (a do apt do Ubuntu é outra).
       - name: Instalar o uv
@@ -99,7 +99,7 @@ jobs:
         # Os ~1 400 testes da interface em quatro partes (em rodízio pelo nome: tests/conftest.py, --parte).
         parte: ["1/4", "2/4", "3/4", "4/4"]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
 
       - name: Instalar o uv
         run: pipx install uv
@@ -119,7 +119,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
 
       - name: Instalar o uv
         run: pipx install uv
@@ -138,7 +138,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
 
       - name: Instalar o uv
         run: pipx install uv
@@ -157,7 +157,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
 
       - name: Instalar o uv
         run: pipx install uv
@@ -176,7 +176,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
 
       - name: Instalar o uv
         run: pipx install uv
@@ -186,3 +186,18 @@ jobs:
 
       - name: A catraca de complexidade
         run: scripts/ci.sh complexidade
+
+  auditoria:
+    # QLD-10: as versões travadas no uv.lock contra as vulnerabilidades conhecidas (o pip-audit, em ~10 s). A cada
+    # push e PR, e de madrugada: uma vulnerabilidade nova aparece sem nenhum push.
+    name: auditoria das dependências (pip-audit)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
+
+      - name: Instalar o uv
+        run: pipx install uv
+
+      - name: pip-audit sobre o uv export
+        run: scripts/ci.sh auditoria
