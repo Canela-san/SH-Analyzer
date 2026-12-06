@@ -80,9 +80,9 @@ def _ler(caminho: Path, args: argparse.Namespace) -> tuple[np.ndarray, np.ndarra
 def ajustar_r_l(f: np.ndarray, z: np.ndarray, sigma: np.ndarray) -> tuple[float, float]:
     """R e L de Z = R + jωL, por mínimos quadrados ponderados nas partes real e imaginária."""
     w = 1 / np.maximum(sigma * np.abs(z), 1e-300) ** 2
-    r = float(np.sum(w * z.real) / np.sum(w))
+    r = float(np.sum(w * np.real(z)) / np.sum(w))
     omega = 2 * np.pi * f
-    indutancia = float(np.sum(w * omega * z.imag) / np.sum(w * omega * omega))
+    indutancia = float(np.sum(w * omega * np.imag(z)) / np.sum(w * omega * omega))
     return r, indutancia
 
 

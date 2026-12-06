@@ -46,6 +46,7 @@ import logging
 import math
 from dataclasses import dataclass
 from functools import lru_cache
+from typing import cast
 
 import numpy as np
 
@@ -191,15 +192,15 @@ def analisar_espectro(sinal: np.ndarray, fs: float, freq_dica: float | None = No
     (faixa·ganho) -- corrige o ENOB para um tom abaixo do fundo de escala.
     ``procurar_tom=False`` só mede o piso de ruído (entrada em curto/aberta)."""
     from scipy.fft import prev_fast_len, rfft  # sob demanda: só quem calcula paga o SciPy
-    n = prev_fast_len(len(sinal))
+    n = cast(int, prev_fast_len(len(sinal)))
     if n < AMOSTRAS_MINIMAS:
         raise ErroSHAN(f"{len(sinal)} amostra(s) por canal: o mínimo para a análise espectral é {AMOSTRAS_MINIMAS}.")
     x = np.asarray(sinal[:n], dtype=np.float64)
     x = x - np.mean(x)
     janela = _janela(n)
     soma_w2 = float(np.sum(janela * janela))
-    espectro = rfft(x * janela)
-    p = espectro.real ** 2 + espectro.imag ** 2          # |X|²
+    espectro = cast(np.ndarray, rfft(x * janela))
+    p = np.real(espectro) ** 2 + np.imag(espectro) ** 2  # |X|²
     del espectro
     p *= 2.0 / (n * soma_w2)                             # variância por bin (Parseval)
     n_bins = len(p)

@@ -633,6 +633,7 @@ def _comparar_referencia(e: Espectro, args: argparse.Namespace, unidade: str, ga
                                                       f"ADC {e.amplitude_pico:.6g} {unidade} pico contra {esperado_amp:.6g} {unidade} "
                                                       f"({refs.amplitude.texto}, {refs.amplitude_origem})"))
     if refs.osc is not None:
+        assert refs.osc_arquivo is not None                # o registro do osciloscópio veio de um arquivo
         pico_osc = pico_fisico(Amplitude(refs.osc.amplitude_pico, args.osc_unidade, "pico", refs.osc_arquivo.name), ganho)
         erro_f = (e.freq_tom_hz / refs.osc.freq_hz - 1.0) * 1e6
         colunas.update({"osc_arquivo": refs.osc_arquivo.name, "osc_freq_hz": _num(refs.osc.freq_hz),

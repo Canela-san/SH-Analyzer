@@ -27,6 +27,7 @@ import os
 import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import cast
 
 import numpy as np
 
@@ -176,13 +177,16 @@ def _fechar_parcial(caminho: Path, provisorio: bytes, inicial: cab.CabecalhoArqu
         crc, estatisticas = _medir_os_blocos(caminho, inicial, blocos)
         extensao.update(crc32_amostras=crc, **estatisticas)
         fixa.update(_do_progresso(acompanhamento, blocos))
-        extensao.update(_tempo_do_fim(inicial, acompanhamento, blocos, fixa.get("taxa_medida_hz")))
+        extensao.update(_tempo_do_fim(inicial, acompanhamento, blocos, cast("float | None", fixa.get("taxa_medida_hz"))))
     novo = cab.reescrever_campos(provisorio, fixa=fixa, extensao=extensao, reserva={"fim_pelo_computador": 1})
     with open(caminho, "r+b") as f:
         f.write(novo)
     log.info(f"'{caminho.name}': a saída contínua caiu, e a captura foi fechada aqui com {blocos} bloco(s) inteiro(s)"
              + (f" ({descartados} bytes do bloco seguinte descartados)" if descartados else ""))
-    return Fechamento(cab.interpretar_cabecalho(novo, caminho), True, descartados, None)
+    fechado = cab.interpretar_cabecalho(novo, caminho)
+    if fechado is None:
+        raise ErroSHAN(f"'{caminho.name}': o cabeçalho reescrito no fechamento não se lê")
+    return Fechamento(fechado, True, descartados, None)
 
 
 _CONTADORES_DO_PROGRESSO = ("amostras_atrasadas", "buffers_sobrescritos", "quadros_preambulo_ruim",

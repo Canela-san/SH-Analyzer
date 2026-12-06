@@ -49,7 +49,7 @@ import subprocess
 import tarfile
 import threading
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -256,6 +256,13 @@ class Entrada:
     def bytes_comprimidos(self) -> int:
         return sum(p.bytes_comprimidos for p in self.partes)
 
+    @property
+    def arquivo(self) -> Path:
+        """A origem no disco de uma entrada que vai ser compactada (só a lida de um pacote não tem)."""
+        if self.origem is None:
+            raise ErroSHAN(f"'{self.nome}' veio de um pacote: não há arquivo de origem no disco.")
+        return self.origem
+
     def para_json(self) -> dict:
         return {
             "caminho": self.nome, "tamanho": self.tamanho, "sha256": self.sha256,
@@ -456,7 +463,7 @@ class _Processos:
 _NICE = ["nice", "-n", "10"] if shutil.which("nice") else []
 
 
-def _executar(tarefas: list[tuple[object, str, int, Callable[[], object]]], processos: int,
+def _executar(tarefas: Sequence[tuple[object, str, int, Callable[[], object]]], processos: int,
               observador: Observador, nome_fase: str, controle: _Processos) -> dict[object, object]:
     """Roda ``(chave, rótulo, tamanho, função)`` num pool (maiores primeiro: termina antes). Uma exceção numa
     tarefa cancela o resto e sobe; Ctrl+C mata os compressores e sobe como KeyboardInterrupt."""
@@ -589,10 +596,10 @@ def compactar(entradas: list[Entrada], saida: Path, *, metodo: Metodo, processos
         # 1) SHA-256 dos originais e escolha da transformação (lê cada arquivo uma vez).
         def analisar(e: Entrada):
             def ler():
-                st = e.origem.stat()
+                st = e.arquivo.stat()
                 e.tamanho, e.mtime_ns = st.st_size, st.st_mtime_ns
-                e.transformacao, e.captura = escolher_transformacao(e.origem, e.tamanho)
-                e.sha256 = sha256_arquivo(e.origem)
+                e.transformacao, e.captura = escolher_transformacao(e.arquivo, e.tamanho)
+                e.sha256 = sha256_arquivo(e.arquivo)
             return ler
         _executar([(e.nome, e.nome, max(e.tamanho, 1), analisar(e)) for e in entradas],
                   min(processos, 4), observador, "lendo", controle)
@@ -607,7 +614,7 @@ def compactar(entradas: list[Entrada], saida: Path, *, metodo: Metodo, processos
 
         def comprimir(e: Entrada, p: Parte):
             def fazer():
-                dados = ler_fluxo(e.origem, e.transformacao, p.ini, p.fim)
+                dados = ler_fluxo(e.arquivo, e.transformacao, p.ini, p.fim)
                 p.sha256 = hashlib.sha256(dados).hexdigest()
                 destino = pecas_dir / PurePosixPath(p.membro).name
                 _comprimir_peca(dados, p.nome_interno, destino, metodo, zpaq, temporaria, controle)
@@ -619,7 +626,7 @@ def compactar(entradas: list[Entrada], saida: Path, *, metodo: Metodo, processos
 
         # Um original mudou enquanto era lido? O hash e as peças podem não bater -- melhor parar aqui.
         for e in entradas:
-            st = e.origem.stat()
+            st = e.arquivo.stat()
             if (st.st_size, st.st_mtime_ns) != (e.tamanho, e.mtime_ns):
                 raise ErroSHAN(f"'{e.origem}' foi modificado durante a compactação. Rode de novo.")
         segundos_compressao = time.monotonic() - t0
@@ -734,7 +741,8 @@ class Pacote:
         try:
             with tarfile.open(self.caminho, "r:") as tar:
                 self._membros = {m.name: (m.offset_data, m.size) for m in tar.getmembers() if m.isfile()}
-                bruto = tar.extractfile(MEMBRO_MANIFESTO).read() if MEMBRO_MANIFESTO in self._membros else None
+                manifesto = tar.extractfile(MEMBRO_MANIFESTO) if MEMBRO_MANIFESTO in self._membros else None
+                bruto = manifesto.read() if manifesto is not None else None
         except (tarfile.TarError, OSError) as e:
             raise ErroSHAN(f"'{self.caminho}' não é um pacote de capturas legível ({e}).")
         if bruto is None:
@@ -961,14 +969,14 @@ def remover_originais(entradas: list[Entrada], raizes: Iterable[Path]) -> tuple[
     pastas: set[Path] = set()
     for e in entradas:
         try:
-            st = e.origem.stat()
-            if (st.st_size, st.st_mtime_ns) != (e.tamanho, e.mtime_ns) or sha256_arquivo(e.origem) != e.sha256:
+            st = e.arquivo.stat()
+            if (st.st_size, st.st_mtime_ns) != (e.tamanho, e.mtime_ns) or sha256_arquivo(e.arquivo) != e.sha256:
                 avisos.append(f"'{e.origem}' mudou depois de compactado -- mantido.")
                 continue
-            e.origem.unlink()
+            e.arquivo.unlink()
             apagados += 1
             liberados += e.tamanho
-            pastas.add(e.origem.parent)
+            pastas.add(e.arquivo.parent)
         except OSError as erro:
             avisos.append(f"'{e.origem}': {erro} -- mantido.")
     raizes = [Path(r).resolve() for r in raizes]

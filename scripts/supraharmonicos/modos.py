@@ -28,6 +28,7 @@ import os
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from typing import cast
 
 import numpy as np
 
@@ -207,9 +208,9 @@ def executar_plotagem(args: argparse.Namespace, ctx: ContextoCaptura) -> None:
                                      "modo": args.modo_espectro} for canal in ctx.canais_exibir},
                   "picos": []}
     infos_espectro = {canal: {} for canal in ctx.canais_exibir} if (usa_fft or usa_welch) else None
-    if usa_fft:
+    if infos_espectro is not None and usa_fft:
         _analisar_fft(args, ctx, por_canal_tensao, fs_efetiva, params, infos_espectro, resultados)
-    if usa_welch:
+    if infos_espectro is not None and usa_welch:
         _analisar_welch(args, ctx, por_canal_tensao, fs_efetiva, params, infos_espectro, resultados)
     if args.bandas_iec:
         _analisar_bandas_iec(args, ctx, por_canal_tensao, fs_efetiva, resultados)
@@ -491,13 +492,15 @@ def _analisar_fft(args: argparse.Namespace, ctx: ContextoCaptura,
                   por_canal_tensao: dict[int, np.ndarray], fs_efetiva: float,
                   params: ParametrosEspectro, infos_espectro: dict, resultados: dict) -> None:
     """--fft: FFT única sobre um número inteiro de ciclos da fundamental."""
+    janela = params.janela_fft
+    assert janela is not None                           # com o --fft, resolvida em _parametros_do_espectro
     n_ciclos_pedido = args.fft if args.fft > 0 else None
     for canal in ctx.canais_exibir:
         sinal_fft, idx_i_local, idx_f_local, f0, n_ciclos = recortar_ciclos_inteiros(
             por_canal_tensao[canal], fs_efetiva, args.freq_min, args.freq_max, n_ciclos_pedido
         )
         freqs, amplitude_db = calcular_espectro(
-            sinal_fft, fs_efetiva, params.janela_fft, args.kaiser_beta, args.modo_espectro
+            sinal_fft, fs_efetiva, janela, args.kaiser_beta, args.modo_espectro
         )
         resultado = resultados["canais"][canal]
         resultado["fft"] = {"f": freqs, "db": amplitude_db, "f0_hz": f0, "n_ciclos": n_ciclos,
@@ -505,7 +508,7 @@ def _analisar_fft(args: argparse.Namespace, ctx: ContextoCaptura,
 
         if args.picos is not None:
             picos = encontrar_picos_espectro(
-                freqs, amplitude_db, args.freq_min_picos, params.freq_max_picos,
+                freqs, amplitude_db, args.freq_min_picos, cast(float, params.freq_max_picos),  # com o --picos
                 args.picos, args.distancia_minima_picos
             )
             _registrar_picos(canal, "ciclo", picos, ctx.num_canais, resultados)
@@ -513,7 +516,7 @@ def _analisar_fft(args: argparse.Namespace, ctx: ContextoCaptura,
         if args.agrupar_bandas is not None:
             freqs, amplitude_db = agrupar_em_bandas(
                 freqs, amplitude_db, args.agrupar_bandas, args.modo_espectro,
-                enbw=enbw_bins(params.janela_fft, len(sinal_fft), args.kaiser_beta),
+                enbw=enbw_bins(janela, len(sinal_fft), args.kaiser_beta),
             )
             resultado["fft_bandas"] = {"f": freqs, "db": amplitude_db}
 
@@ -543,9 +546,11 @@ def _analisar_welch(args: argparse.Namespace, ctx: ContextoCaptura,
                     por_canal_tensao: dict[int, np.ndarray], fs_efetiva: float,
                     params: ParametrosEspectro, infos_espectro: dict, resultados: dict) -> None:
     """--welch: espectro médio por segmentação (supraharmônicos)."""
+    janela = params.janela_welch
+    assert janela is not None                           # com o --welch, resolvida em _parametros_do_espectro
     for canal in ctx.canais_exibir:
         freqs, amplitude_db, n_segmentos = calcular_espectro_welch(
-            por_canal_tensao[canal], fs_efetiva, params.janela_welch, args.kaiser_beta,
+            por_canal_tensao[canal], fs_efetiva, janela, args.kaiser_beta,
             args.resolucao_welch, args.sobreposicao_welch, args.modo_espectro,
         )
         resultado = resultados["canais"][canal]
@@ -553,7 +558,7 @@ def _analisar_welch(args: argparse.Namespace, ctx: ContextoCaptura,
 
         if args.picos is not None:
             picos = encontrar_picos_espectro(
-                freqs, amplitude_db, args.freq_min_picos, params.freq_max_picos,
+                freqs, amplitude_db, args.freq_min_picos, cast(float, params.freq_max_picos),  # com o --picos
                 args.picos, args.distancia_minima_picos
             )
             _registrar_picos(canal, "welch", picos, ctx.num_canais, resultados)
@@ -562,7 +567,7 @@ def _analisar_welch(args: argparse.Namespace, ctx: ContextoCaptura,
             n_segmento = tamanho_segmento_welch(fs_efetiva, args.resolucao_welch)
             freqs, amplitude_db = agrupar_em_bandas(
                 freqs, amplitude_db, args.agrupar_bandas, args.modo_espectro,
-                enbw=enbw_bins(params.janela_welch, n_segmento, args.kaiser_beta),
+                enbw=enbw_bins(janela, n_segmento, args.kaiser_beta),
             )
             resultado["welch_bandas"] = {"f": freqs, "db": amplitude_db}
 
@@ -636,9 +641,11 @@ def _analisar_espectrograma(args: argparse.Namespace, ctx: ContextoCaptura,
                             por_canal_tensao: dict[int, np.ndarray], fs_efetiva: float,
                             params: ParametrosEspectro, resultados: dict) -> None:
     """--espectrograma: o espectro ao longo do tempo (segmentos do Welch reunidos em até 600 colunas)."""
+    janela = params.janela_welch
+    assert janela is not None                           # o --espectrograma resolve a do Welch sem o --welch
     for canal in ctx.canais_exibir:
         tempos, freqs, matriz = calcular_espectrograma(
-            por_canal_tensao[canal], fs_efetiva, params.janela_welch, args.kaiser_beta,
+            por_canal_tensao[canal], fs_efetiva, janela, args.kaiser_beta,
             args.resolucao_welch, args.sobreposicao_welch, args.modo_espectro)
         resultados["canais"][canal]["espectrograma"] = {"t": tempos, "f": freqs, "db": matriz}
         prefixo = f"  Canal {canal} " if ctx.num_canais > 1 else ""
@@ -744,7 +751,7 @@ def montar_metadados(args: argparse.Namespace, ctx: ContextoCaptura, sinal: Sina
             "welch": None if params.janela_welch is None else {
                 "janela": params.rotulo_welch, "resolucao_hz": args.resolucao_welch,
                 "sobreposicao": args.sobreposicao_welch, "amostras_por_segmento": segmento_welch,
-                "enbw_bins": enbw_bins(params.janela_welch, segmento_welch, args.kaiser_beta)},
+                "enbw_bins": enbw_bins(params.janela_welch, cast(int, segmento_welch), args.kaiser_beta)},
             "kaiser_beta": args.kaiser_beta if "Kaiser" in f"{params.rotulo_fft}{params.rotulo_welch}" else None,
             "bandas_hz": args.agrupar_bandas, "bandas_convencao": "(centro - L/2, centro + L/2], IEC 61000-4-7",
             "picos": None if args.picos is None else {

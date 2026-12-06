@@ -85,9 +85,7 @@ def _ler(caminho: Path, canal: int | None, args: argparse.Namespace) -> tuple[np
     if fim - inicio < 4 * fs / args.resolucao:
         raise ErroSHAN(f"'{caminho.name}': curta demais para a resolução de {args.resolucao:g} Hz "
                        f"({fim - inicio} amostras).")
-    faixas = cab.faixa_adc_total_v_por_canal or ()
-    posicao = canais.index(canal)
-    faixa = float(faixas[posicao]) if len(faixas) > posicao and faixas[posicao] is not None else None
+    faixa = cab.faixa_total_v(canais.index(canal))
     sinal = np.asarray(sinal[inicio:fim], dtype=np.float64)
     if faixa is not None:
         sinal = (sinal - 32768.0) * (faixa / 65536.0)

@@ -14,7 +14,7 @@
 #                                  interface e o sh_placa (o pyproject.toml diz quais); ARGS vão para o pytest
 #   scripts/ci.sh pintura [N]      a pintura consistente com N sementes de cada vista (padrão 200; a CI de cada push
 #                                  roda 3): a rodada noturna
-#   scripts/ci.sh pyright          os tipos do sh_placa e dos dados/ da interface ([tool.pyright] do pyproject.toml);
+#   scripts/ci.sh pyright          os tipos do motor (zerado), do sh_placa e dos dados/ ([tool.pyright] do pyproject.toml);
 #                                  falha se os erros passam do MAXIMO_DO_PYRIGHT (o número só desce)
 #   scripts/ci.sh instaveis [N]    a suíte com a interface N vezes (padrão 5), com os testes em quarentena: a taxa de
 #                                  falha de cada um (a rodada noturna); falha se um teste fora da quarentena falhou
@@ -40,7 +40,7 @@ readonly PYRIGHT="pyright[nodejs]==1.1.414"     # versão FIXA, com o Node.js nu
 readonly PIP_AUDIT="pip-audit==2.10.1"          # versão FIXA
 # Os erros do pyright em 03/12/2026, quando ele entrou: a CI falha se o número sobe, e ele só desce (ao corrigir,
 # baixe-o para o novo número; a maioria é o tipo dos vetores do NumPy no desenho das figuras).
-readonly MAXIMO_DO_PYRIGHT=269
+readonly MAXIMO_DO_PYRIGHT=267
 # A catraca de complexidade (QLD-01 do docs/master-plan.md): as funções com complexidade ciclomática acima de 10 em
 # 05/12/2026, no código do aplicativo e no agente da placa. Só desce: ao simplificar uma, baixe o número. Nenhuma
 # função passa de COMPLEXIDADE_MAXIMA (a meta da v2.0.0: menos de 40 acima de 10).
@@ -104,7 +104,7 @@ pintura() {   # $1 = as sementes de cada vista
 }
 
 tipos() {
-    etapa "pyright (${PYRIGHT}): o sh_placa e os dados/ da interface (no máximo ${MAXIMO_DO_PYRIGHT} erros)"
+    etapa "pyright (${PYRIGHT}): o motor (zero erros), o sh_placa e os dados/ da interface (no máximo ${MAXIMO_DO_PYRIGHT})"
     local saida erros
     saida=$(mktemp)
     uvpy 3.13 sem_qt --with "$PYRIGHT" pyright > "$saida" || true
@@ -117,6 +117,11 @@ tipos() {
     if (( erros > MAXIMO_DO_PYRIGHT )); then
         cat "$saida"
         echo "O pyright achou ${erros} erros, mais que os ${MAXIMO_DO_PYRIGHT} de antes: corrija os novos (a lista acima)." >&2
+        return 1
+    fi
+    # O motor está zerado (QLD-02): nele, nenhum erro, independente do teto dos outros.
+    if grep -E '/scripts/supraharmonicos/.*- error' "$saida"; then
+        echo "O pyright achou erros no motor (scripts/supraharmonicos/), que está zerado: corrija-os (a lista acima)." >&2
         return 1
     fi
     if (( erros < MAXIMO_DO_PYRIGHT )); then

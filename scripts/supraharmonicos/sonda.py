@@ -17,6 +17,7 @@ import json
 import logging
 import re
 from pathlib import Path
+from typing import cast
 
 import numpy as np
 
@@ -576,4 +577,4 @@ def aplicar_correcao_sonda(sinal: np.ndarray, fs: float, perfil: PerfilSonda) ->
             )
 
     espectro_corrigido = espectro / ganho
-    return irfft(espectro_corrigido, n=n_fft)[borda:borda + n]
+    return cast(np.ndarray, irfft(espectro_corrigido, n=n_fft))[borda:borda + n]

@@ -21,6 +21,7 @@ import csv
 import dataclasses
 import json
 import math
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -37,7 +38,7 @@ def _num(v) -> str:
     return "" if math.isnan(v) else f"{v:.10g}"
 
 
-def _colunas_nivel(modo: str, unidade: str, bandas: bool) -> tuple[str, str, object]:
+def _colunas_nivel(modo: str, unidade: str, bandas: bool) -> tuple[str, str, Callable[[float], float]]:
     """(cabeçalho em dB, cabeçalho linear, conversão dB -> linear) conforme a normalização do espectro."""
     if bandas:
         return f"nivel_db{unidade}", f"rms_{unidade}", lambda db: 10 ** (db / 20.0)

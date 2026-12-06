@@ -52,6 +52,7 @@ class Componente:
     def diagnostico(self) -> str:
         if self.em_a is None or self.em_b is None:
             return "sem par na outra captura (abaixo do limiar lá, fora da faixa analisada ou intermitente)"
+        diferenca = self.em_a.amplitude_db - self.em_b.amplitude_db
         if self.real_em_a and self.real_em_b:
             texto = "real"
         elif self.real_em_a:
@@ -59,9 +60,10 @@ class Componente:
         elif self.real_em_b:
             texto = "imagem em A; real em B"
         else:
-            texto = f"imagem nas duas, de {self.frequencia_entrada_hz / 1e3:.2f} kHz"
+            entrada = self.frequencia_entrada_hz
+            texto = f"imagem nas duas, de {entrada / 1e3:.2f} kHz" if entrada is not None else "imagem nas duas"
         if not self.amplitudes_batem:
-            texto += f" (as amplitudes diferem {abs(self.diferenca_db):.1f} dB: a emissão mudou entre as capturas?)"
+            texto += f" (as amplitudes diferem {abs(diferenca):.1f} dB: a emissão mudou entre as capturas?)"
         if self.ambiguas_hz:
             outras = ", ".join(f"{f / 1e3:.2f}" for f in self.ambiguas_hz)
             texto += f" -- AMBÍGUO: também seria a entrada em {outras} kHz (uma 3ª taxa decide)"

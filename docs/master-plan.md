@@ -347,6 +347,13 @@ O formato de cada item: **código — título** · prioridade · esforço · se 
 
   O modo "standard" no motor quando ele zerar.
 - **Pronto quando.** Motor 0, `sh_placa` 0, interface < 300 na v2.0.0; um teto por pacote no `ci.sh`.
+- **O passo 1 feito em 05/12/2026** (v1.1.5): o motor entrou no `[tool.pyright]` e zerou (de 162). Os
+  `Optional` conferidos onde o fluxo já garantia o valor (um `assert` com o motivo), o `cast` nos retornos do
+  SciPy, o `Protocol` das curvas do `combinar_em_grade`, a `faixa_total_v(posicao)` do cabeçalho no lugar de
+  quatro cópias da mesma conta e a `converter_para_tensao` com os vetores por amostra que ela já recebia. A
+  saída e o tempo das contas não mudam (a suíte sem o Qt e os benchmarks). O `ci.sh pyright` falha com
+  qualquer erro no motor, fora do teto dos outros (269 → 267). Faltam o modo "standard" no motor e os
+  passos 2 e 3.
 
 **QLD-03 — A formatação automática** · P3 · M · decisão do dono
 - **Por quê.** 468 dos 503 arquivos diferem do `ruff format`. A revisão gasta tempo com estilo.

@@ -10,6 +10,7 @@ conta para com ``erros.Cancelado``."""
 
 import unicodedata
 from functools import lru_cache
+from typing import cast
 
 import numpy as np
 
@@ -64,8 +65,8 @@ def obter_janela(nome_canonico: str, n: int, kaiser_beta: float) -> np.ndarray:
 def _calcular_janela(nome_canonico: str, n: int, kaiser_beta: float) -> np.ndarray:
     from scipy.signal import get_window  # sob demanda: só quem calcula paga o SciPy
     if nome_canonico == "kaiser":
-        return get_window(("kaiser", kaiser_beta), n, fftbins=True)
-    return get_window(nome_canonico, n, fftbins=True)
+        return cast(np.ndarray, get_window(("kaiser", kaiser_beta), n, fftbins=True))
+    return cast(np.ndarray, get_window(nome_canonico, n, fftbins=True))
 
 
 @lru_cache(maxsize=8)
@@ -216,7 +217,7 @@ def calcular_espectro_welch(sinal: np.ndarray, fs: float, nome_janela: str,
         conferir_cancelamento(cancelado)
         indices_lote = np.arange(inicio_lote, min(inicio_lote + por_lote, n_segmentos))
         lote = np.asarray(janela_deslizante[indices_lote * passo], dtype=np.float64)    # um memmap float32: em float64
-        lote_janelado = (lote - _media_da_janela(lote, janela)[:, None]) * janela
+        lote_janelado = (lote - cast(np.ndarray, _media_da_janela(lote, janela))[:, None]) * janela
         espectros = rfft(lote_janelado, axis=1, workers=-1)       # os segmentos do lote em todos os núcleos
         acumulador += np.sum(np.abs(espectros) ** 2, axis=0)
         if progresso is not None:
@@ -260,7 +261,7 @@ def calcular_espectrograma(sinal: np.ndarray, fs: float, nome_janela: str, kaise
         conferir_cancelamento(cancelado)
         indices = np.arange(inicio_lote, min(inicio_lote + por_lote, n_segmentos))
         lote = np.asarray(deslizante[indices * passo], dtype=np.float64)
-        potencia = np.abs(rfft((lote - _media_da_janela(lote, janela)[:, None]) * janela, axis=1,
+        potencia = np.abs(rfft((lote - cast(np.ndarray, _media_da_janela(lote, janela))[:, None]) * janela, axis=1,
                                workers=-1)) ** 2
         colunas = indices // por_coluna
         np.add.at(acumulado, colunas, potencia)
@@ -343,7 +344,7 @@ def encontrar_picos_espectro(freqs: np.ndarray, amplitude_db: np.ndarray,
     picos = []
     for i_local in indices_locais:
         idx_global = indices_banda[i_local]
-        delta, amplitude_vertice = refinar_pico_parabolico(amplitude_db, idx_global)
+        delta, amplitude_vertice = refinar_pico_parabolico(amplitude_db, int(idx_global))
         freq_refinada = freqs[idx_global] + delta * largura_bin
         picos.append({"frequencia_hz": float(freq_refinada), "amplitude_db": float(amplitude_vertice)})
     return picos

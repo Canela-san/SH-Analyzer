@@ -18,6 +18,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -407,9 +408,10 @@ class CabecalhoArquivo:
         """True quando a PRU garante que TODA amostra saiu no ciclo exato da grade (firmware de 22/10/2026 em diante:
         espera de precisão, nenhuma amostra atrasada e folga publicada). None quando não dá para saber: cabeçalho
         anterior à v6, ou a folga ainda não publicada (v6 com 1 bloco só)."""
-        if not self._folga_publicada:
+        folga = self.folga_minima_ciclos
+        if folga is None or not self._folga_publicada:
             return None
-        return bool(self.amostras_atrasadas == 0 and self.folga_minima_ciclos < self.sample_period_ticks)
+        return bool(self.amostras_atrasadas == 0 and folga < self.sample_period_ticks)
 
     @property
     def spi_rapido(self) -> bool:
@@ -456,6 +458,12 @@ class CabecalhoArquivo:
         if not self.faixa_adc_codigo_por_canal:
             return tuple(None for _ in self.lista_canais)
         return tuple(FAIXAS_ADC_TOTAL_V.get(codigo) for codigo in self.faixa_adc_codigo_por_canal)
+
+    def faixa_total_v(self, posicao: int) -> float | None:
+        """A faixa total (V) do canal na ``posicao`` de lista_canais, ou None (desconhecida, ou fora da lista)."""
+        faixas = self.faixa_adc_total_v_por_canal
+        faixa = faixas[posicao] if 0 <= posicao < len(faixas) else None
+        return float(faixa) if faixa is not None else None
 
     @property
     def timestamp_iso_utc(self) -> str:
@@ -900,6 +908,7 @@ def _interpretar(bruto: bytes, tamanho_total: int, caminho: object) -> Cabecalho
     # cada acesso (ver docstring do dataclass). v2 usa os bytes lidos de
     # verdade, na mesma indexação por posição de lista_canais.
     if tem_grandeza_sonda:
+        assert grandeza_bytes is not None and sonda_id_bytes_lista is not None   # v2 em diante: lidos acima
         grandeza_por_canal = tuple(grandeza_bytes[:num_canais])
         sonda_id_por_canal = tuple(
             bruto_id.split(b"\x00", 1)[0].decode("ascii", errors="replace")
@@ -912,11 +921,12 @@ def _interpretar(bruto: bytes, tamanho_total: int, caminho: object) -> Cabecalho
     # [FAIXA DE ENTRADA, v3] v1/v2 não registram a faixa: tupla vazia =
     # "desconhecida" (inventar um código aqui faria o Python afirmar uma faixa
     # que ninguém garantiu).
-    faixa_adc_codigo_por_canal = tuple(faixa_adc_bytes[:num_canais]) if tem_faixa_adc else ()
+    faixa_adc_codigo_por_canal = (tuple(faixa_adc_bytes[:num_canais])
+                                  if tem_faixa_adc and faixa_adc_bytes is not None else ())
 
     campos_sistema = _campos_do_sistema(sistema) if sistema is not None else {}
     # [v9] A extensão, do byte 1024 em diante (se o arquivo foi cortado dentro do cabeçalho, fica sem ela e o CRC acusa).
-    campos_extensao = {}
+    campos_extensao: dict[str, Any] = {}
     if versao_cabecalho >= 9 and len(bruto) >= CABECALHO_TAMANHO_TOTAL + struct.calcsize(_FORMATO_EXTENSAO_V9):
         campos_extensao = _campos_da_extensao(
             _consumir(struct.unpack_from(_FORMATO_EXTENSAO_V9, bruto, CABECALHO_TAMANHO_TOTAL), _CONTAGENS_EXTENSAO_V9),
@@ -1007,7 +1017,7 @@ def reescrever_campos(bruto: bytes, *, fixa: dict | None = None, extensao: dict 
     return bytes(novo)
 
 
-def _campos_da_extensao(partes: list, num_canais: int, tem_final: bool) -> dict[str, object]:
+def _campos_da_extensao(partes: list, num_canais: int, tem_final: bool) -> dict[str, Any]:
     """Os campos da extensão da v9 (na ordem do arquivo) para o CabecalhoArquivo. ``tem_final``: o cabeçalho final foi
     reescrito (há blocos gravados); sem ele, os campos [final] estão zerados e viram None ou ()."""
     (crc, fim_s, fim_ns, pior_ms, duracao, id_captura, hostname, comando,
@@ -1062,7 +1072,7 @@ def conferir_crc_das_amostras(caminho: Path, cabecalho: CabecalhoArquivo, *,
     return crc == cabecalho.crc32_amostras
 
 
-def _campos_do_sistema(sistema: tuple) -> dict[str, object]:
+def _campos_do_sistema(sistema: tuple) -> dict[str, Any]:
     """Os campos do sistema da v8 (na ordem do arquivo) para o CabecalhoArquivo; VALOR_DESCONHECIDO vira None."""
     (kernel, ns, relogio, uptime, carga,                          # depois da descrição
      sistema_operacional, placa, saida_total, saida_livre, saida_livre_fim,  # depois do título

@@ -39,7 +39,9 @@ from __future__ import annotations
 
 import logging
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
+from typing import Protocol
 
 import numpy as np
 
@@ -597,7 +599,18 @@ class RespostaCombinada:
     chi2_fase: np.ndarray
 
 
-def combinar_em_grade(absolutos: list[PontosAbsolutos], f0: float, q: float, por_decada: int = 20,
+class CurvaEmPontos(Protocol):
+    """O que :func:`combinar_em_grade` lê de cada curva: os :class:`PontosAbsolutos` daqui e os ``PontosCurva`` da
+    razão de dois canais (``razao_quadrada``)."""
+
+    freq_hz: np.ndarray
+    ln_ganho: np.ndarray
+    sigma_ln: np.ndarray
+    fase_rad: np.ndarray
+    sigma_fase: np.ndarray
+
+
+def combinar_em_grade(absolutos: Sequence[CurvaEmPontos], f0: float, q: float, por_decada: int = 20,
                       polo: float = math.inf) -> RespostaCombinada:
     f = np.concatenate([a.freq_hz for a in absolutos])
     ln = np.concatenate([a.ln_ganho for a in absolutos])

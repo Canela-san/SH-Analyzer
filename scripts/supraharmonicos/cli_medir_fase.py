@@ -15,6 +15,7 @@ import math
 import re
 from datetime import date, datetime, timezone
 from pathlib import Path
+from typing import cast
 
 import numpy as np
 
@@ -212,8 +213,7 @@ def ler_quadrada(caminho: Path, args: argparse.Namespace) -> tuple[np.ndarray, f
         m = _RE_F1_NA_DESCRICAO.search(cab.descricao or "")
         dica = float(m.group(1)) if m else None
     rotulo = f"{fs / 1e3:g} kS/s" + (" (SPI rápido)" if cab.spi_rapido else "")
-    faixas = cab.faixa_adc_total_v_por_canal or ()
-    faixa = float(faixas[canais.index(canal)]) if len(faixas) > canais.index(canal) else None
+    faixa = cab.faixa_total_v(canais.index(canal))
     grandezas = cab.grandeza_por_canal or ()
     grandeza = int(grandezas[canais.index(canal)]) if len(grandezas) > canais.index(canal) else None
     return np.asarray(sinal[inicio:fim], dtype=np.float64), fs, dica, rotulo, faixa, grandeza
@@ -312,7 +312,8 @@ def _avisar_da_corrente(com_entrada: bool) -> None:
 def _freq_menos_3db(f0: float, q: float, polo: float = math.inf) -> float:
     from scipy.optimize import brentq
 
-    return float(brentq(lambda f: abs(h_segunda_ordem(f, f0, q, polo)) ** 2 - 0.5, f0 * 1e-3, f0 * 1e3))
+    raiz = brentq(lambda f: abs(h_segunda_ordem(f, f0, q, polo)) ** 2 - 0.5, f0 * 1e-3, f0 * 1e3)
+    return float(cast(float, raiz))                    # sem o full_output, a raiz só
 
 
 def _texto_do_polo(a: AjusteFase) -> str:
@@ -644,6 +645,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.plot is not None:
             gerar_grafico_bode(absolutos, combinada, rotulos, f0, q, args.plot, polo)
         if args.saida_perfil is not None and ancora is not None:
+            assert ajuste_ancora is not None                       # vem junto com a âncora
             ate = args.ancora_ate if args.ancora_ate is not None else float(ancora.freq_hz[-1])
             ancorada = curva_ancorada(combinada, ajuste_ancora)
             ident = args.id or args.saida_perfil.stem
@@ -664,8 +666,9 @@ def main(argv: list[str] | None = None) -> int:
                 "residuo_graus": round(ajuste_ancora.residuo_graus, 4), "faixas_em_comum": ajuste_ancora.n_pontos}
             gravar_perfil_validado(perfil, args.saida_perfil, len(perfil["pontos"]))
         elif args.saida_perfil is not None:
-            base = json.loads(args.perfil_base.read_text(encoding="utf-8"))
-            carregar_perfil_sonda(args.perfil_base)          # valida o base
+            perfil_base = cast(Path, args.perfil_base)       # sem a âncora, o --saida-perfil pede o --perfil-base
+            base = json.loads(perfil_base.read_text(encoding="utf-8"))
+            carregar_perfil_sonda(perfil_base)               # valida o base
             k = args.ganho_baixa_frequencia
             if k is None:
                 baixos = [p["ganho"] for p in base.get("pontos", []) if p["freq_hz"] < 1000]

@@ -177,11 +177,13 @@ def detectar_transitorio_inicial(codigos: np.ndarray, procurar: int = 64, refere
     return int(acima[-1]) + 1, float(np.max(desvios))
 
 
-def converter_para_tensao(codigos: np.ndarray, faixa: float, ganho: float,
-                           formato: str, offset: float) -> np.ndarray:
+def converter_para_tensao(codigos: np.ndarray, faixa: float | np.ndarray, ganho: float | np.ndarray,
+                           formato: str, offset: float | np.ndarray) -> np.ndarray:
     """codigo -> Volts: unipolar (uint16, 0..+faixa) ou bipolar (int16,
     -faixa..+faixa). 'offset' remove o nível DC antes do ganho -- para
-    uint16, o padrão é faixa/2, recuperando a onda CA centrada em 0 V."""
+    uint16, o padrão é faixa/2, recuperando a onda CA centrada em 0 V.
+    A faixa, o ganho e o offset podem ser vetores, um valor por amostra (a
+    conversão de um bloco intercalado: o de cada canal na posição dele)."""
     codigos = codigos.astype(np.float64)
     if formato == "int16":
         tensao_adc = codigos * (faixa / 32768.0)

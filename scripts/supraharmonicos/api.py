@@ -352,6 +352,7 @@ def abrir_ao_vivo(caminho: Path, blocos: int, *, sondas_dir: Path | None = None)
     with capturar_avisos() as avisos:
         ctx = resolver_contexto_explicito(caminho, formato="uint16", sondas_dir=sondas_dir)
         cab = ctx.cabecalho
+        assert cab is not None                    # conferido acima (ler_cabecalho)
         n = blocos * cab.samples_per_buffer
         todas = carregar_amostras_bin(caminho, "uint16", ctx.offset_amostras)
         if len(todas) < n:
@@ -435,12 +436,12 @@ def _abrir_bin(caminho: Path, formato: str | None, sondas_dir: Path | None,
         return ctx, amostras, formato, parametros.taxa_total_hz, [False] * ctx.num_canais, None
     _sem_parametros_se_tem_cabecalho(caminho, parametros)
     ctx = resolver_contexto_explicito(caminho, formato=formato, sondas_dir=sondas_dir)
+    cab = ctx.cabecalho
+    assert cab is not None                        # conferido acima (ler_cabecalho)
     n_amostras_arquivo = contar_amostras_arquivo_bin(caminho, formato, ctx.offset_amostras)
-    conferir_consistencia_cabecalho(ctx.cabecalho, ctx.canais, ctx.canais_veio_do_cabecalho, n_amostras_arquivo,
-                                    formato)
+    conferir_consistencia_cabecalho(cab, ctx.canais, ctx.canais_veio_do_cabecalho, n_amostras_arquivo, formato)
     amostras = carregar_amostras_bin(caminho, formato, ctx.offset_amostras)
-    return (ctx, amostras, formato, _taxa_do_cabecalho(ctx.cabecalho), _declarados(ctx.cabecalho, ctx.num_canais),
-            None)
+    return ctx, amostras, formato, _taxa_do_cabecalho(cab), _declarados(cab, ctx.num_canais), None
 
 
 def _intercalacao_do_csv(caminho: Path, canal: np.ndarray, amostra: np.ndarray | None) -> tuple[tuple[int, ...], int]:
@@ -505,8 +506,8 @@ def _abrir_hdf5(caminho: Path, formato: str | None, sondas_dir: Path | None,
     # do ADC onde coincide com a que o cabeçalho registra (a regra de resolver_faixas).
     reais = cab.faixa_adc_total_v_por_canal if cab is not None and len(cab.lista_canais) == len(canais) else ()
     confiaveis = [conteudo.importado_de is not None or (
-                  i < len(reais) and reais[i] is not None
-                  and abs(faixa_cli_do_total_v(reais[i], formato) - faixa) <= TOLERANCIA_FAIXA_V)
+                  (real := reais[i] if i < len(reais) else None) is not None
+                  and abs(faixa_cli_do_total_v(real, formato) - faixa) <= TOLERANCIA_FAIXA_V)
                   for i, faixa in enumerate(conteudo.faixas)]     # a calibração de um importado é a exata
     ctx = ContextoCaptura(
         caminho_entrada=caminho, cabecalho=cab, offset_amostras=0, canais=list(canais),
@@ -607,7 +608,7 @@ def descrever_cabecalho(captura: Captura, numero: Callable[[float, str], str] = 
     if cab is None:
         parametros = captura.parametros
         captura_secao += [("Cabeçalho", traduzir("nenhum: a taxa e os canais foram informados ao abrir")),
-                          ("Taxa total", f"{numero(parametros.taxa_total_hz, 'g')} Hz"),
+                          ("Taxa total", f"{numero(parametros.taxa_total_hz, 'g')} Hz" if parametros else None),
                           ("Amostras", numero(len(captura.amostras), "d"))]
         secoes = [("Captura", captura_secao), ("Canais", canais)]
         return [(titulo, [(r, v) for r, v in linhas if v is not None]) for titulo, linhas in secoes]

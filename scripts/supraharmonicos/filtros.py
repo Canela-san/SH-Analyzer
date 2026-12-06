@@ -1,7 +1,7 @@
 """Filtragem digital Butterworth (SOS + ``sosfiltfilt``, fase zero).
 
 Depende de: ``erros``."""
-
+from typing import cast
 
 import numpy as np
 
@@ -32,7 +32,7 @@ def projetar_filtro_sos(fs: float, tipo: str, corte, ordem: int) -> np.ndarray:
     """O Butterworth em seções de 2ª ordem: ``tipo`` 'low' ou 'high' com um corte, 'bandpass' ou 'bandstop' com dois
     (``(inferior, superior)``), em Hz. As faixas têm o dobro de polos: a ordem vale para cada borda."""
     from scipy.signal import butter  # sob demanda: só quem calcula paga o SciPy
-    return butter(ordem, np.asarray(corte, dtype=float) / (fs / 2.0), btype=tipo, output="sos")
+    return cast(np.ndarray, butter(ordem, np.asarray(corte, dtype=float) / (fs / 2.0), btype=tipo, output="sos"))
 
 
 def _descrever_corte(corte) -> str:

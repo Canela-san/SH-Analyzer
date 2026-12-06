@@ -108,9 +108,8 @@ def ler_um_canal(caminho: Path, args: argparse.Namespace, re_f1, canal_medido: i
     if dica is None:
         m = re_f1.search(cab.descricao or "")
         dica = float(m.group(1)) if m else None
-    faixas = cab.faixa_adc_total_v_por_canal or ()
     return CapturaUnica(caminho, canais[0], np.asarray(bruto[inicio:fim], dtype=np.float64), fs, dica,
-                        float(faixas[0]) if faixas else None)
+                        cab.faixa_total_v(0))
 
 
 def ler_dois_canais(caminho: Path, args: argparse.Namespace, re_f1) -> CapturaDupla:
@@ -145,9 +144,7 @@ def ler_dois_canais(caminho: Path, args: argparse.Namespace, re_f1) -> CapturaDu
     if dica is None:
         m = re_f1.search(cab.descricao or "")
         dica = float(m.group(1)) if m else None
-    faixas = cab.faixa_adc_total_v_por_canal or ()
-    faixa_a = float(faixas[pa]) if len(faixas) > pa else None
-    faixa_b = float(faixas[pb]) if len(faixas) > pb else None
+    faixa_a, faixa_b = cab.faixa_total_v(pa), cab.faixa_total_v(pb)
     rotulo = f"{fs / 1e3:g} kS/s por canal" + (" (SPI rápido)" if cab.spi_rapido else "")
     a = np.asarray(bruto[pa::nc][inicio:fim], dtype=np.float64)
     b = np.asarray(bruto[pb::nc][inicio:fim], dtype=np.float64)
@@ -403,7 +400,8 @@ def executar_razao(args: argparse.Namespace, re_f1, modelo: tuple[float, float, 
              f"{DB * np.median(razao.sigma_ln):.4f} dB e {math.degrees(np.median(razao.sigma_fase)):.3f}°; χ² mediano "
              f"{np.nanmedian(razao.chi2_ln):.2f} (ganho) e {np.nanmedian(razao.chi2_fase):.2f} (fase)")
 
-    combinada, curvas, absolutos = razao, curvas_razao, [None] * len(medidas)
+    combinada, curvas = razao, curvas_razao
+    absolutos: list[tuple[np.ndarray, np.ndarray] | None] = [None] * len(medidas)
     referencia = shunt = None
     if args.perfil_referencia is not None:
         referencia = ler_perfil_complexo(args.perfil_referencia)
@@ -464,10 +462,12 @@ def executar_razao(args: argparse.Namespace, re_f1, modelo: tuple[float, float, 
         gerar_grafico_curva([cv for cv in curvas], combinada, [c.rotulo for c, _ in medidas], args.plot,
                             titulo + f"\n{len(medidas)} capturas, fase absoluta", "Ganho (dB)")
     if args.saida_perfil is not None:
+        assert referencia is not None and shunt is not None    # o --saida-perfil pede o --perfil-referencia (acima)
         ident = args.id or args.saida_perfil.stem
         if ancora is None:
             perfil = montar_perfil_da_razao(combinada, razao, medidas, referencia, shunt, args, faixa_a, faixa_b, ident)
         else:
+            assert ajuste is not None                              # vem junto com a âncora
             ate = args.ancora_ate if args.ancora_ate is not None else float(ancora.freq_hz[-1])
             ancorada = curva_ancorada(combinada, ajuste)
             perfil = montar_perfil_da_razao(ancorada, razao, medidas, referencia, shunt, args, faixa_a, faixa_b, ident)

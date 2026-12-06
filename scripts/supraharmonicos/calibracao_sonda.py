@@ -499,6 +499,7 @@ def processar_captura(caminho: Path, freq_alvo_hz: float, modo_referencia: str,
     amplitude_referencia = None
     freq_medida = freq_medida_sonda
     if usa_referencia:
+        assert sinal_ref_v is not None                     # com a referência, o canal dela foi lido
         resultado_ref = medir_tom(sinal_ref_v, fs_efetiva, freq_alvo_hz, tolerancia_pct,
                                    nome_janela, resolucao_hz, sobreposicao, snr_minimo_db)
         if resultado_ref is None:
@@ -629,6 +630,7 @@ def agregar_por_frequencia(pontos: list[PontoMedido], modo_referencia: str,
         ganhos, freqs_medidas, nomes = [], [], []
         for p in grupo:
             if modo_referencia == "shunt":
+                assert p.amplitude_referencia is not None and resistencia_shunt is not None   # o modo do shunt
                 corrente_real = p.amplitude_referencia / resistencia_shunt
             else:
                 corrente_real = p.referencia_pico

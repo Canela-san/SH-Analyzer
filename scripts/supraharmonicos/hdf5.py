@@ -15,6 +15,7 @@ import hashlib
 import logging
 from dataclasses import dataclass
 from pathlib import Path
+from typing import cast
 
 import numpy as np
 
@@ -216,6 +217,7 @@ def exportar_hdf5(caminho_bin: Path, caminho_h5: Path, formato: str,
             dataset_bruto[linha_atual: linha_atual + n_linhas_bloco, :] = matriz_bloco
 
             if incluir_tensao:
+                assert dataset_tensao is not None                     # criado acima, com a tensão
                 tensao_bloco = np.empty((n_linhas_bloco, num_canais), dtype=np.float32)
                 for i in range(num_canais):
                     tensao_bloco[:, i] = converter_para_tensao(
@@ -300,7 +302,7 @@ def ler_cabecalho_bruto(caminho: Path) -> bytes | None:
 
     with h5py.File(caminho, "r") as f5:
         dados = f5.get("cabecalho_bruto")
-        return None if dados is None else bytes(np.asarray(dados[:], dtype=np.uint8))
+        return bytes(np.asarray(dados[:], dtype=np.uint8)) if isinstance(dados, h5py.Dataset) else None
 
 
 def ler_hdf5(caminho: Path, *, limite_bytes: int = LIMITE_DO_HDF5_EM_MEMORIA) -> ConteudoHdf5:
@@ -346,11 +348,12 @@ def ler_hdf5(caminho: Path, *, limite_bytes: int = LIMITE_DO_HDF5_EM_MEMORIA) ->
                 ganhos=por_canal["ganho_por_canal"],
                 offsets=por_canal["offset_v_por_canal"],
                 grandezas=None if grandezas is None else [int(g) for g in np.atleast_1d(grandezas)],
-                cabecalho_bruto=None if bruto is None else np.asarray(bruto[()], dtype=np.uint8).tobytes(),
+                cabecalho_bruto=(np.asarray(bruto[()], dtype=np.uint8).tobytes() if isinstance(bruto, h5py.Dataset)
+                                 else None),
                 arquivo_origem=str(attrs.get("arquivo_origem", "")),
                 trecho=(inicio, int(attrs.get("trecho_fim_amostra_bruta", inicio + n_linhas * n_colunas))),
                 versao_codigo=str(attrs["versao_codigo"]) if "versao_codigo" in attrs else None,
-                taxa_total_hz=float(attrs["taxa_total_hz"]) if "taxa_total_hz" in attrs else None,
+                taxa_total_hz=float(cast(float, attrs["taxa_total_hz"])) if "taxa_total_hz" in attrs else None,
                 importado_de=str(attrs["importado_de"]) if "importado_de" in attrs else None,
             )
     except FileNotFoundError:

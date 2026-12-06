@@ -299,7 +299,7 @@ def subtrair_diafonia(r: RazaoQuadrada, diafonias: list[RazaoQuadrada]) -> Razao
     ordem = np.argsort(f)
     lf, d, s = np.log(f[ordem]), d[ordem], s[ordem]
     alvo = np.log(r.freq_hz)
-    vaz = np.interp(alvo, lf, d.real) + 1j * np.interp(alvo, lf, d.imag)
+    vaz = np.interp(alvo, lf, np.real(d)) + 1j * np.interp(alvo, lf, np.imag(d))
     s_vaz = np.interp(alvo, lf, s)
     nova = r.razao - vaz
     modulo = np.maximum(np.abs(nova), 1e-300)

@@ -142,7 +142,7 @@ def resolver_contexto_explicito(caminho_entrada: Path | None, *, formato: str = 
     cabecalho: CabecalhoArquivo | None = None
     offset_amostras = 0
     nome = caminho_entrada.name.lower() if caminho_entrada is not None else ""
-    if (nome.endswith(".bin") or nome.endswith(".bin.parcial")) and caminho_entrada.exists():
+    if caminho_entrada is not None and (nome.endswith(".bin") or nome.endswith(".bin.parcial")) and caminho_entrada.exists():
         cabecalho = ler_cabecalho(caminho_entrada)
         if cabecalho is not None:
             offset_amostras = cabecalho.tamanho_cabecalho      # 1024 até a v8; 4096 na v9
@@ -228,7 +228,7 @@ def _canais_do_cabecalho(cabecalho: CabecalhoArquivo) -> list[int]:
 
 def anunciar_cabecalho(ctx: ContextoCaptura, formato: str) -> None:
     """Resumo do cabeçalho + conferência contra o arquivo (só se há cabeçalho)."""
-    if ctx.cabecalho is None:
+    if ctx.cabecalho is None or ctx.caminho_entrada is None:     # o cabeçalho vem sempre de um arquivo
         return
     imprimir_resumo_cabecalho(ctx.cabecalho)
     n_amostras_arquivo = contar_amostras_arquivo_bin(ctx.caminho_entrada, formato, ctx.offset_amostras)

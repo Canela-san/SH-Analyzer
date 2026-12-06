@@ -30,6 +30,7 @@ import re
 import warnings
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -451,8 +452,7 @@ def medir_senoide(valores: np.ndarray, fs: float, freq_dica: float | None = None
     if not math.isfinite(fs) or fs <= 0:
         raise ErroSHAN("taxa de amostragem inválida.")
     y = y[:MAX_AMOSTRAS_FFT]
-    ciclos_dica = len(y) / fs * freq_dica if freq_dica is not None else None
-    if ciclos_dica is not None and ciclos_dica < CICLOS_MINIMOS:
+    if freq_dica is not None and len(y) / fs * freq_dica < CICLOS_MINIMOS:
         f0 = freq_dica                                   # sem ciclos para a FFT achar o pico: confia na dica
     else:
         f0 = _frequencia_inicial(y, fs, freq_dica)
@@ -472,7 +472,7 @@ def medir_senoide(valores: np.ndarray, fs: float, freq_dica: float | None = None
     duracao = amostras * passo / fs
     largura = 1.0 / duracao                                 # ±1 bin da duração analisada
     from scipy.optimize import minimize_scalar  # sob demanda: só quem calcula paga o SciPy
-    resultado = minimize_scalar(lambda f: _ajuste_linear(ys, t, 2 * math.pi * f)[3],
+    resultado: Any = minimize_scalar(lambda f: _ajuste_linear(ys, t, 2 * math.pi * f)[3],
                                 bounds=(max(f0 - largura, 1e-9), min(f0 + largura, fs / 2.0)),
                                 method="bounded", options={"xatol": 1e-6 * largura})
     freq = float(resultado.x)

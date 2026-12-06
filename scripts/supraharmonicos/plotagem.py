@@ -197,6 +197,7 @@ def plotar_multicanal(tensoes_por_canal: dict[int, np.ndarray], fs_efetiva: floa
             if houve_sombra:
                 ax_tempo.legend(loc="upper right", fontsize=9 if n_canais == 1 else 8)
 
+            assert ax_espectro is not None                       # com o espectro, o segundo eixo existe
             for i, canal in enumerate(canais):
                 metodos_canal = infos_espectro[canal]
                 for metodo, info in metodos_canal.items():
@@ -279,7 +280,7 @@ def plotar_multicanal(tensoes_por_canal: dict[int, np.ndarray], fs_efetiva: floa
                     ax_espectro.set_ylim(bottom=limite_inferior_db)
 
         fig.suptitle(f"'{titulo_arquivo}' -- canais {canais} (separados)")
-        plt.tight_layout(rect=[0, 0, 1, 0.97])
+        plt.tight_layout(rect=(0, 0, 1, 0.97))
 
     if caminho_saida is not None:
         fig.savefig(caminho_saida, dpi=150)
@@ -351,5 +352,5 @@ def plotar_bandas_iec(bandas_por_canal: dict, unidade_por_canal: dict[int, str],
         ax_tempo.set_ylabel("Centro da banda (kHz)")
         ax_tempo.set_title("Série no tempo")
     fig.suptitle(f"Bandas IEC 61000-4-7 (anexo B) -- '{titulo_arquivo}'")
-    plt.tight_layout(rect=[0, 0, 1, 0.96])
+    plt.tight_layout(rect=(0, 0, 1, 0.96))
     _salvar_ou_mostrar(fig, caminho_saida)
