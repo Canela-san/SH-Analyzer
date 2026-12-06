@@ -5,6 +5,8 @@ com o ao vivo no cockpit, parar, ver a captura no projeto e abri-la na Análise 
 no cartão, derrubar o cabo no meio, ver o acompanhamento voltar e a cópia conferida entrar no projeto; e o caderno
 da sessão com tudo, na ordem. Sem placa e sem tela."""
 
+import datetime
+
 import pytest
 
 pytest.importorskip("PySide6")
@@ -57,7 +59,7 @@ def test_do_pedido_a_analise_com_o_parar_e_a_queda_no_cartao(janela, qtbot):
     qtbot.waitUntil(lambda: c.estado == "feita", timeout=ESPERA_MS)
     primeira, fim = c.arquivo, c.fim
     assert fim.parada_pedida and fim.crc_confere and not fim.caiu
-    assert primeira.parent == preferencias.pasta_da_sessao() and primeira.name.startswith("rede_de_casa_")
+    assert primeira.parent in _pastas_da_sessao() and primeira.name.startswith("rede_de_casa_")
     cabecalho = api.abrir_captura(primeira).cabecalho
     assert cabecalho.blocos_gravados == fim.blocos >= 2                         # o que o cockpit contou
     assert [x.caminho for x in janela.projeto.fontes] == [primeira]
@@ -99,9 +101,15 @@ def test_do_pedido_a_analise_com_o_parar_e_a_queda_no_cartao(janela, qtbot):
     qtbot.waitUntil(lambda: any("veio para o computador e confere" in e.texto for e in caderno.entradas),
                     timeout=ESPERA_MS)
     primeiras = [e.texto.split("\n")[0] for e in caderno.entradas]
-    assert caderno.caminho == preferencias.pasta_da_sessao() / "anotacoes.md"
+    assert caderno.caminho.name == "anotacoes.md" and caderno.caminho.parent in _pastas_da_sessao()
     ordem = ["Conferência: ", f"Captura `{primeira.name}` (“Rede de casa”) iniciada", "Captura parada em",
              f"Captura `{c.nome}` (“No cartão”) iniciada", f"A conexão caiu durante a captura `{c.nome}`",
              f"A captura `{c.nome}`, no cartão, acompanhada de novo", "Captura concluída", f"`{c.nome}` veio para"]
     achadas = [next(i for i, t in enumerate(primeiras) if t.startswith(o)) for o in ordem]
     assert achadas == sorted(achadas), primeiras
+
+
+def _pastas_da_sessao() -> set:
+    """A pasta da sessão de hoje ou a de ontem: o teste que passa da meia-noite começa num dia e termina no outro."""
+    hoje = datetime.date.today()
+    return {preferencias.pasta_da_sessao(hoje), preferencias.pasta_da_sessao(hoje - datetime.timedelta(days=1))}
