@@ -576,8 +576,10 @@ def test_a_pru_aparece_depois_do_ssh_no_boot(tmp_path):
             return await ClienteDoAgente(TransporteSSH(c)).saude()
 
     async def cenario():
+        # 5 s de folga até a PRU subir: com a suíte inteira em paralelo, a saúde logo depois do reinício já levou
+        # mais de 2 s, e a PRU estava de pé antes da pergunta (o teste falhava sem defeito nenhum).
         async with ServidorDoSimulador(tmp_path / "placa", "normal", vazao_bytes_s=None, tempo_do_boot_s=0.2,
-                                       atraso_da_pru_s=2.0) as placa:
+                                       atraso_da_pru_s=5.0) as placa:
             antes = await saude(placa)
             await placa.reiniciar()
             subindo = await saude(placa)
@@ -586,7 +588,7 @@ def test_a_pru_aparece_depois_do_ssh_no_boot(tmp_path):
                                                          "0", "--blocos", "1", "-o", "x.bin"],
                                         cwd=placa.home / "firmware", env=ambiente, capture_output=True, text=True,
                                         timeout=60)
-            await asyncio.sleep(2.5)
+            await asyncio.sleep(5.5)
             depois = await saude(placa)
             return antes, subindo, r, depois
 
