@@ -404,34 +404,44 @@ class DelegadoDaArvore(QStyledItemDelegate):
         compacta = aparencia().densidade == "compacta"         # GE-05: mais linhas na tela
         return QSize(super().sizeHint(opcao, indice).width(), ALTURA_DA_LINHA - (4 if compacta else 0))
 
+    @staticmethod
+    def _fundo(p: QPainter, t, opcao: QStyleOptionViewItem, caixa: QRectF) -> None:
+        """O realce da linha: a selecionada no acento, com a barrinha à esquerda; a do mouse, de leve."""
+        selecionada = bool(opcao.state & QStyle.StateFlag.State_Selected)
+        if not (selecionada or opcao.state & QStyle.StateFlag.State_MouseOver):
+            return
+        fundo = QColor(t.acento if selecionada else t.texto)
+        fundo.setAlphaF(0.13 if selecionada else 0.05)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(fundo)
+        p.drawRoundedRect(caixa, 5, 5)
+        if selecionada:
+            p.setBrush(QColor(t.acento))
+            p.drawRect(QRectF(caixa.left(), caixa.top() + 3, 2, caixa.height() - 6))
+
+    def _icone(self, p: QPainter, t, tipo, indice: QModelIndex, x: float, meio: float) -> float:
+        """Os pontos das cores (um canal) ou o ícone do tipo; devolve onde o texto começa."""
+        if tipo == "canal":
+            return self._pontos(p, t, indice.data(PAPEL_CORES) or [], x, meio)
+        if tipo not in ICONES:
+            return x
+        fonte = indice.data(PAPEL_OBJETO) if tipo == "fonte" else None
+        papel = "erro" if fonte is not None and fonte.esta_ausente else "texto2"
+        nome = ICONES[tipo]
+        if tipo == "vista":
+            nome = ICONE_DO_TIPO_DE_VISTA.get(getattr(indice.data(PAPEL_OBJETO), "tipo", ""), nome)
+        p.drawPixmap(int(x), int(meio - 8), icone(nome, getattr(t, papel)).pixmap(16, 16))
+        return x + 16 + 7
+
     def paint(self, p: QPainter, opcao: QStyleOptionViewItem, indice: QModelIndex) -> None:
         t = aparencia().tema
         tipo = indice.data(PAPEL_TIPO)
         caixa = QRectF(opcao.rect).adjusted(0, 1, -4, -1)
         p.save()
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        selecionada = bool(opcao.state & QStyle.StateFlag.State_Selected)
-        if selecionada or opcao.state & QStyle.StateFlag.State_MouseOver:
-            fundo = QColor(t.acento if selecionada else t.texto)
-            fundo.setAlphaF(0.13 if selecionada else 0.05)
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(fundo)
-            p.drawRoundedRect(caixa, 5, 5)
-            if selecionada:
-                p.setBrush(QColor(t.acento))
-                p.drawRect(QRectF(caixa.left(), caixa.top() + 3, 2, caixa.height() - 6))
-        x = caixa.left() + 6
+        self._fundo(p, t, opcao, caixa)
         meio = caixa.center().y()
-        if tipo == "canal":
-            x = self._pontos(p, t, indice.data(PAPEL_CORES) or [], x, meio)
-        elif tipo in ICONES:
-            fonte = indice.data(PAPEL_OBJETO) if tipo == "fonte" else None
-            papel = "erro" if fonte is not None and fonte.esta_ausente else "texto2"
-            nome = ICONES[tipo]
-            if tipo == "vista":
-                nome = ICONE_DO_TIPO_DE_VISTA.get(getattr(indice.data(PAPEL_OBJETO), "tipo", ""), nome)
-            p.drawPixmap(int(x), int(meio - 8), icone(nome, getattr(t, papel)).pixmap(16, 16))
-            x += 16 + 7
+        x = self._icone(p, t, tipo, indice, caixa.left() + 6, meio)
         fonte_texto = QFont(opcao.font)
         if tipo == "grupo":
             fonte_texto.setWeight(QFont.Weight.DemiBold)

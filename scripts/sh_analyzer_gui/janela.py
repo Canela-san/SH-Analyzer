@@ -1517,49 +1517,47 @@ class JanelaPrincipal(QMainWindow):
     def _etapas_do_tour(self) -> list[EtapaDoTour]:
         passos = {p.id: p for p in self.primeiros_passos.passos}
 
-        def botao_da_acao(acao: QAction, dentro: QWidget) -> QWidget | None:
-            return next((b for b in dentro.findChildren(QToolButton) if b.defaultAction() is acao and b.isVisible()),
-                        None)
-
-        def abrir() -> QWidget | None:
-            central = self.findChild(QWidget, "botao_exemplo_central")
-            if central is not None and central.isVisible():
-                return central
-            return botao_da_acao(self.acoes["abrir"], self.dock_projeto) or self.painel_projeto
-
-        def do_tempo():
-            vista = next((v for v in self.projeto.vistas if v.tipo == "tempo" and v.tracos), None)
-            return self.area.widget_da_vista(vista) if vista is not None else None
-
-        def tempo_a_frente() -> None:
-            widget = do_tempo()
-            if widget is not None:
-                self.area.ativar_vista(widget.vista)
-
-        def cursores() -> QWidget | None:
-            widget = do_tempo()
-            if widget is None:
-                return None
-            botao = widget.findChild(QToolButton, "botao_cursores")
-            if botao is not None and not botao.isHidden():
-                return botao
-            barra = widget.findChild(BarraDaVista)
-            return barra.mais if barra is not None and not barra.mais.isHidden() else widget
-
         def etapa(passo: Passo, alvo, preparar=None) -> EtapaDoTour:
             return EtapaDoTour(passo.id, passo.titulo, passo.texto, alvo, passo.feito, passo.fazer, passo.botao,
                                preparar)
 
         return [
-            etapa(passos["abrir"], abrir),
+            etapa(passos["abrir"], self._alvo_de_abrir),
             etapa(passos["plotar"], lambda: self.painel_projeto.arvore),
             etapa(passos["espectro"], lambda: self.vistas if self.vistas.count() else None),
-            etapa(passos["medir"], cursores, tempo_a_frente),
+            etapa(passos["medir"], self._alvo_dos_cursores, self._tempo_a_frente),
             EtapaDoTour("exportar", self.tr("Exportar"),
                         self.tr("Este botão leva os dados da vista para CSV, HDF5, MAT, NPZ, WAV ou COMTRADE; a "
                                 "figura para o relatório sai pela área Figuras."),
                         lambda: self.botao_exportar_dados),
         ]
+
+    def _alvo_de_abrir(self) -> QWidget | None:
+        central = self.findChild(QWidget, "botao_exemplo_central")
+        if central is not None and central.isVisible():
+            return central
+        return next((b for b in self.dock_projeto.findChildren(QToolButton)
+                     if b.defaultAction() is self.acoes["abrir"] and b.isVisible()), None) or self.painel_projeto
+
+    def _vista_de_tempo_do_tour(self):
+        vista = next((v for v in self.projeto.vistas if v.tipo == "tempo" and v.tracos), None)
+        return self.area.widget_da_vista(vista) if vista is not None else None
+
+    def _tempo_a_frente(self) -> None:
+        widget = self._vista_de_tempo_do_tour()
+        if widget is not None:
+            self.area.ativar_vista(widget.vista)
+
+    def _alvo_dos_cursores(self) -> QWidget | None:
+        """O botão dos cursores da vista do tempo; no "Mais" (a barra estreita), o "Mais"."""
+        widget = self._vista_de_tempo_do_tour()
+        if widget is None:
+            return None
+        botao = widget.findChild(QToolButton, "botao_cursores")
+        if botao is not None and not botao.isHidden():
+            return botao
+        barra = widget.findChild(BarraDaVista)
+        return barra.mais if barra is not None and not barra.mais.isHidden() else widget
 
     def _abrir_os_primeiros_passos(self) -> None:
         """Antes de o cartão aparecer: a Análise à frente e o painel do projeto aberto (o cartão mora nele)."""
