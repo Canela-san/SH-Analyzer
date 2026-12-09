@@ -35,7 +35,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from supraharmonicos.constantes import GRANDEZA_CORRENTE, GRANDEZA_TEMPERATURA, GRANDEZA_TENSAO
+from supraharmonicos.api import GRANDEZA_CORRENTE, GRANDEZA_TEMPERATURA, GRANDEZA_TENSAO
 
 from ... import idioma
 from ...componentes.arrastar_vista import MIME_DA_VISTA, dados_da_vista

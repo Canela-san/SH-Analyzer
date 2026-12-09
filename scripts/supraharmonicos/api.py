@@ -87,6 +87,9 @@ from .constantes import (
     UNIDADE_GRANDEZA,
 )
 from .constantes import DURACAO_TRANSITORIO_FAIXA_S as DURACAO_TRANSITORIO_FAIXA_S  # a interface
+from .constantes import GRANDEZA_CORRENTE as GRANDEZA_CORRENTE  # o chip do canal na árvore (VIS-03)
+from .constantes import GRANDEZA_TEMPERATURA as GRANDEZA_TEMPERATURA
+from .constantes import GRANDEZA_TENSAO as GRANDEZA_TENSAO
 from .contexto import ContextoCaptura, perfil_para_correcao, resolver_contexto_explicito
 from .erros import Cancelado as Cancelado  # a interface importa daqui
 from .erros import ErroSHAN
