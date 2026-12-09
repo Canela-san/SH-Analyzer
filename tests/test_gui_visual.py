@@ -142,3 +142,43 @@ def QLabel_texto(rotulo) -> str:  # noqa: N802
     """O texto que o rótulo mostra (o ``text()`` da linha de informação devolve o inteiro)."""
     from PySide6.QtWidgets import QLabel
     return QLabel.text(rotulo)
+
+
+def test_cada_barra_numa_linha_com_o_resto_no_mais(janela, qtbot):
+    """VIS-12: a 1 280 px, a barra de cada vista fica numa linha; o que não cabe vai para o "Mais ▾" (as ferramentas
+    pela ação, as escolhas num painel), e cada ferramenta de fora continua na paleta."""
+    from sh_analyzer_gui.componentes.barra_da_vista import BarraDaVista
+    janela.resize(1280, 800)
+    fonte = _exemplo(janela, qtbot)
+    janela.area.plotar_canal(fonte, fonte.canais[0].numero)
+    janela.area.abrir_espectro()
+    for tipo in ("espectrograma", "bandas", "harmonicos", "qualidade", "eventos", "histograma", "instrumento"):
+        janela.area.abrir_analise(tipo)
+    vistas_com_mais = 0
+    for i in range(janela.vistas.count()):
+        janela.vistas.setCurrentIndex(i)
+        qtbot.wait(30)
+        barra = next(b for b in janela.vistas.widget(i).findChildren(BarraDaVista) if b.isVisible())
+        alta = max(w.sizeHint().height() for w in [barra._direita, *barra._escolhas] if not w.isHidden())
+        assert barra.height() <= alta + 12, janela.vistas.tabText(i)            # uma linha (8 de margem)
+        if barra.mais.isHidden():
+            assert not barra._fora and barra.escolhas_de_fora.layout().count() == 0
+            continue
+        vistas_com_mais += 1
+        barra.menu_mais.aboutToShow.emit()
+        no_menu = barra.menu_mais.actions()
+        paleta = janela.acoes_da_paleta()
+        for botao in barra._fora:
+            acao = botao.defaultAction()
+            assert botao.isHidden() and acao in paleta, acao.text()
+            assert acao in no_menu or any(acao in (m.menu().actions() if m.menu() else []) for m in no_menu)
+        if barra.escolhas_de_fora.layout().count():
+            assert barra.escolhas_de_fora.parentWidget() is barra.menu_mais
+        barra.menu_mais.aboutToShow.emit()                       # abrir de novo não perde nem repete nada
+        assert len(barra.menu_mais.actions()) == len(no_menu)
+    assert vistas_com_mais >= 2
+    janela.resize(1920, 1080)                                    # com espaço, o que saiu volta
+    janela.vistas.setCurrentIndex(0)
+    qtbot.wait(50)
+    barra = next(b for b in janela.vistas.widget(0).findChildren(BarraDaVista) if b.isVisible())
+    assert barra.mais.isHidden() and not barra._fora

@@ -828,6 +828,12 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
 - **Como.** Os 5 controles mais usados ficam à vista. O resto vai para um "Mais ▾" ou para o inspetor. Os mais
   usados se medem pelas tarefas do teste com pesquisadores (UX-05), não por telemetria.
 - **Pronto quando.** Cada barra numa linha a 1 280 px; nenhuma função perdida (cada ação continua na paleta).
+- **Feito em 09/12/2026**: a `BarraDaVista` ganhou o "Mais ⌄", que aparece só quando falta espaço. Saem primeiro as
+  ferramentas, da direita para a esquerda, até sobrarem Voltar, Ajustar e Zoom; depois as escolhas do fim (num painel
+  dentro do menu, na ordem da barra, e a primeira fica); por último, as três de navegação. O Exibir e a ajuda ficam
+  sempre. Com espaço, tudo volta ao lugar. As ferramentas de fora continuam na paleta. A 1 280 px, as nove vistas
+  ficam numa linha (o teste e as fotos nos dois temas). Os "5 mais usados" ficam pela ordem da barra até o UX-05
+  medir com os pesquisadores.
 
 ### 3.6 UX — A experiência de uso
 

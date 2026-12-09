@@ -360,8 +360,8 @@ QToolButton::menu-button {{ border: none; background: transparent; width: 13px; 
 QToolButton::menu-button:hover {{ background: {t.superficie}; }}
 QToolButton::menu-arrow {{ image: url("{_url(arquivo_svg("baixo", t.texto2))}"); width: 10px; height: 10px; }}
 QToolButton::menu-arrow:disabled {{ image: url("{_url(arquivo_svg("baixo", t.mudo))}"); }}
-QToolButton#botao_exibir {{ padding-right: 16px; }}
-QToolButton#botao_exibir::menu-indicator {{ image: url("{_url(arquivo_svg("baixo", t.texto2))}"); width: 9px;
+QToolButton#botao_exibir, QToolButton#botao_mais {{ padding-right: 16px; }}
+QToolButton#botao_exibir::menu-indicator, QToolButton#botao_mais::menu-indicator {{ image: url("{_url(arquivo_svg("baixo", t.texto2))}"); width: 9px;
                                            height: 9px; subcontrol-origin: padding;
                                            subcontrol-position: right center; right: 3px; }}
 QPushButton#campo_paleta {{ background: {t.superficie}; color: {t.mudo}; border: 1px solid {t.borda};

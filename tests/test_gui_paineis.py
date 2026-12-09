@@ -24,6 +24,9 @@ FS = 200_000.0
 
 @pytest.fixture
 def janela(qapp, config_limpa, qtbot):
+    from sh_analyzer_gui.configuracao import gravar
+    from sh_analyzer_gui.janela import CHAVE_DO_PAINEL_DE_BAIXO
+    gravar(CHAVE_DO_PAINEL_DE_BAIXO, "do_usuario")          # o painel de baixo aberto (o VIS-05 tem o teste dele)
     criar_aplicacao([], tema="escuro")
     j = JanelaPrincipal()
     j.controle.dialogos = DialogosFalsos()

@@ -9,6 +9,9 @@
   por cima dele.
 * **As escolhas da vista** (os segmentados, os seletores, as caixas próprias dela) enchem a primeira linha até as
   ferramentas e, o que não couber, desce para as linhas de baixo, que têm a largura inteira (``_LayoutDaBarra``).
+* **O "Mais ▾" (VIS-12):** a barra fica numa linha. As ferramentas que não cabem ao lado das escolhas saem da direita
+  para a esquerda (a ajuda e o Exibir ficam sempre) e vão para o menu do "Mais", na mesma ordem; nenhuma se perde, e
+  cada uma continua na paleta. Com espaço, o "Mais" some.
 * **O "Exibir" (o olho, ▾):** as opções menos usadas, em caixas de seleção num menu que não fecha a cada clique. Com
   opção fora do padrão ali dentro (uma ligada, ou uma das que vêm ligadas desligada, como a faixa da sonda do
   espectro), o botão diz quantas (o olho com "2", ou "Exibir · 2" com os nomes), para o estado escondido não
@@ -17,9 +20,20 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QCoreApplication, QObject, QPoint, QRect, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QCoreApplication, QEvent, QObject, QPoint, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction
-from PySide6.QtWidgets import QHBoxLayout, QLayout, QLayoutItem, QMenu, QSizePolicy, QToolButton, QWidget, QWidgetItem
+from PySide6.QtWidgets import (
+    QHBoxLayout,
+    QLayout,
+    QLayoutItem,
+    QMenu,
+    QSizePolicy,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+    QWidgetAction,
+    QWidgetItem,
+)
 
 from ..ajuda import botao_de_ajuda
 from ..configuracao import gravar, ler_texto
@@ -28,6 +42,7 @@ from ..tema.movimento import AparecerEsmaecendo
 
 LARGURA_MINIMA_DAS_ESCOLHAS = 200    # com menos que isso na primeira linha, as ferramentas ficam só com o ícone
 CHAVE_DOS_NOMES = "aparencia/nomes_nas_ferramentas"
+FERRAMENTAS_A_VISTA = 3    # VIS-12: as primeiras (Voltar, Ajustar, Zoom) saem para o "Mais" depois das escolhas
 
 
 class _Avisos(QObject):
@@ -112,6 +127,12 @@ class _LayoutDaBarra(QLayout):
     # Os nomes em inglês são os que o Qt chama.
     def addItem(self, item: QLayoutItem) -> None:
         self._itens.append(item)
+
+    def inserir(self, indice: int, widget: QWidget) -> None:
+        """``widget`` volta à posição ``indice`` das escolhas (do "Mais" para a barra)."""
+        self.addChildWidget(widget)
+        self._itens.insert(indice, QWidgetItem(widget))
+        self.invalidate()
 
     def count(self) -> int:
         return len(self._itens) + (1 if self._direita is not None else 0)
@@ -225,11 +246,42 @@ class BarraDaVista(QWidget):
         self._medir.setSingleShot(True)
         self._medir.setInterval(0)
         self._medir.timeout.connect(self._ajustar_textos)
+        self.mais = QToolButton()                       # VIS-12: o que não cabe na linha
+        self.mais.setObjectName("botao_mais")
+        self.mais.setText(self.tr("Mais"))
+        self.mais.setToolTip(self.tr("As ferramentas que não cabem na barra"))
+        self.mais.setProperty("variante", "fantasma")
+        self.mais.setAutoRaise(True)
+        self.mais.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        self.mais.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.menu_mais = QMenu(self.mais)
+        self.menu_mais.setObjectName("menu_mais")
+        self.menu_mais.aboutToShow.connect(self._encher_o_mais)
+        self.mais.setMenu(self.menu_mais)
+        # As escolhas que não cabem: num painel dentro do menu do "Mais", na ordem da barra (e voltam com espaço).
+        self.escolhas_de_fora = QWidget()
+        self.escolhas_de_fora.setObjectName("escolhas_no_mais")
+        coluna_de_fora = QVBoxLayout(self.escolhas_de_fora)
+        coluna_de_fora.setContentsMargins(8, 6, 8, 6)
+        coluna_de_fora.setSpacing(6)
+        # A ação do painel fica sempre no menu (só se esconde): assim o painel é sempre filho do menu, e as
+        # escolhas que estão nele continuam dentro da vista (o findChildren, o tema, o fechar).
+        self._acao_das_escolhas = QWidgetAction(self.menu_mais)
+        self._acao_das_escolhas.setDefaultWidget(self.escolhas_de_fora)
+        self.menu_mais.addAction(self._acao_das_escolhas)
+        self._separador_do_mais = self.menu_mais.addSeparator()
+        self._do_mais: list[QAction] = []              # o que o _encher_o_mais pôs (refeito a cada abertura)
+        self._escolhas: list[QWidget] = []             # todas, na ordem da barra (as de fora também)
+        self.mais.hide()
+        self._linha_das_ferramentas.addWidget(self.mais)
+        self._fora: list[QToolButton] = []             # as ferramentas que estão no "Mais", na ordem da barra
+        self._ultima_assinatura: tuple = ()
 
     # ------------------------------------------------------------------ montar
 
     def adicionar_escolha(self, widget: QWidget) -> QWidget:
         self._layout.addWidget(widget)
+        self._escolhas.append(widget)
         return widget
 
     def adicionar_no_meio(self, widget: QWidget) -> QWidget:
@@ -242,7 +294,7 @@ class BarraDaVista(QWidget):
         """Um botão de ferramenta à direita (ou o ``widget`` pronto). Com ícone e ``com_texto``, o texto vai ao lado
         dele enquanto couber; ``menu`` vira a setinha do botão (a grade: os três estados)."""
         if not isinstance(acao, QAction):
-            self._linha_das_ferramentas.addWidget(acao)
+            self._linha_das_ferramentas.insertWidget(self._linha_das_ferramentas.indexOf(self.mais), acao)
             return acao
         botao = QToolButton()
         botao.setDefaultAction(acao)
@@ -262,7 +314,7 @@ class BarraDaVista(QWidget):
                                      else Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         else:
             botao.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
-        self._linha_das_ferramentas.addWidget(botao)
+        self._linha_das_ferramentas.insertWidget(self._linha_das_ferramentas.indexOf(self.mais), botao)
         self._medir.start()
         return botao
 
@@ -367,7 +419,99 @@ class BarraDaVista(QWidget):
                 b.setToolButtonStyle(estilo)
         if mudou:
             self._contar()
+        self._mandar_ao_mais()
+        self._ultima_assinatura = self._assinatura()
         self._layout.invalidate()
+
+    def _candidatas_ao_mais(self) -> list[QToolButton]:
+        """As ferramentas que podem ir para o "Mais": os botões de uma ação (o Exibir, a ajuda e os widgets prontos
+        ficam na barra), na ordem dela."""
+        botoes = []
+        for i in range(self._linha_das_ferramentas.count()):
+            w = self._linha_das_ferramentas.itemAt(i).widget()
+            if isinstance(w, QToolButton) and w is not self.exibir and w is not self.mais \
+                    and w.defaultAction() is not None and not w.objectName().startswith("ajuda_"):
+                botoes.append(w)
+        return botoes
+
+    def _mandar_ao_mais(self) -> None:
+        """Leva ao "Mais" o que não cabe numa linha (VIS-12): primeiro as ferramentas, da direita para a esquerda,
+        até sobrarem as de navegação (as :data:`FERRAMENTAS_A_VISTA` primeiras: Voltar, Ajustar, Zoom); depois as
+        escolhas do fim (a primeira fica); por último, as de navegação."""
+        candidatas = self._candidatas_ao_mais()
+        escolhas = [w for w in self._escolhas if not w.isHidden()]      # as escondidas pela vista não contam
+        largura_das_escolhas = sum(w.sizeHint().width() for w in escolhas) + 8 * len(escolhas)
+        meio = sum(w.sizeHint().width() + 8 for w in (self._meio.itemAt(k).widget() for k in range(self._meio.count()))
+                   if w is not None and not w.isHidden())
+        espaco = self._linha_das_ferramentas.spacing()
+        fixas = sum(w.sizeHint().width() + espaco for w in (self._linha_das_ferramentas.itemAt(k).widget()
+                                                            for k in range(self._linha_das_ferramentas.count()))
+                    if w is not None and w not in candidatas and w is not self.mais and not w.isHidden())
+        livre = self.width() - 16 - largura_das_escolhas - meio - fixas
+        larguras = [b.sizeHint().width() + espaco for b in candidatas]
+        das_escolhas = [w.sizeHint().width() + 8 for w in escolhas]
+        n, m = len(candidatas), 0                   # as ferramentas que ficam; as escolhas do fim que saem
+
+        def falta() -> bool:
+            mais = self.mais.sizeHint().width() + espaco if n < len(candidatas) or m else 0
+            return sum(larguras[:n]) + mais > livre + sum(das_escolhas[len(escolhas) - m:])
+
+        while falta() and n > min(FERRAMENTAS_A_VISTA, len(candidatas)):
+            n -= 1
+        while falta() and m < len(escolhas) - 1:
+            m += 1
+        while falta() and n > 0:
+            n -= 1
+        escolhas_fora = escolhas[len(escolhas) - m:] if m else []
+        self._fora = candidatas[n:]
+        self._por_as_escolhas(escolhas_fora)
+        for b in candidatas:
+            dentro = b not in self._fora
+            if b.isHidden() == dentro:
+                b.setVisible(dentro)
+        com_algo = bool(self._fora) or self.escolhas_de_fora.layout().count() > 0
+        if self.mais.isHidden() == com_algo:
+            self.mais.setVisible(com_algo)
+
+    def _por_as_escolhas(self, de_fora: list[QWidget]) -> None:
+        """Leva ``de_fora`` para o painel do "Mais" e traz as outras de volta à barra, cada uma no lugar dela."""
+        coluna = self.escolhas_de_fora.layout()
+        for w in self._escolhas:
+            esta_fora = w.parentWidget() is self.escolhas_de_fora
+            visivel = not w.isHidden()             # a troca de pai esconde: a escolha da vista volta logo depois
+            if w in de_fora and not esta_fora:
+                self._layout.removeWidget(w)
+                coluna.addWidget(w)
+                w.setVisible(visivel)
+            elif w not in de_fora and esta_fora:
+                coluna.removeWidget(w)
+                na_barra = [x for x in self._escolhas if x.parentWidget() is self and x is not w]
+                indice = sum(1 for x in na_barra if self._escolhas.index(x) < self._escolhas.index(w))
+                self._layout.inserir(indice, w)
+                w.setVisible(visivel)
+
+    def _encher_o_mais(self) -> None:
+        for acao in self._do_mais:
+            self.menu_mais.removeAction(acao)
+            if acao.menu() is not None and acao.menu().parent() is self.menu_mais:
+                acao.menu().deleteLater()                  # o submenu que este método criou
+        self._do_mais = []
+        com_escolhas = self.escolhas_de_fora.layout().count() > 0
+        self._acao_das_escolhas.setVisible(com_escolhas)
+        self._separador_do_mais.setVisible(com_escolhas and bool(self._fora))
+        for b in self._fora:
+            acao = b.defaultAction()
+            if b.menu() is not None:
+                submenu = QMenu(acao.text(), self.menu_mais)
+                submenu.setIcon(acao.icon())
+                submenu.addAction(acao)
+                submenu.addSeparator()
+                for a in b.menu().actions():
+                    submenu.addAction(a)
+                self._do_mais.append(self.menu_mais.addMenu(submenu))
+            else:
+                self.menu_mais.addAction(acao)
+                self._do_mais.append(acao)
 
     def _contar_como(self, com_texto: bool) -> None:
         """O texto do Exibir como ficaria com (ou sem) os nomes (para medir a largura)."""
@@ -401,6 +545,16 @@ class BarraDaVista(QWidget):
     def resizeEvent(self, evento) -> None:
         super().resizeEvent(evento)
         self._ajustar_textos()
+
+    def event(self, evento) -> bool:
+        # Uma escolha que mudou de tamanho (a caixa que ganhou os itens depois dos dados) refaz a conta do "Mais";
+        # só quando a medida mudou, para o invalidate do próprio ajuste não virar um laço.
+        if evento.type() == QEvent.Type.LayoutRequest and self._assinatura() != self._ultima_assinatura:
+            self._medir.start()
+        return super().event(evento)
+
+    def _assinatura(self) -> tuple:
+        return tuple((w.sizeHint().width(), w.isHidden()) for w in self._escolhas)
 
 
 __all__ = ["BarraDaVista", "MenuQueFica", "acao_dos_nomes", "mudar_nomes_nas_ferramentas", "nomes_nas_ferramentas"]
