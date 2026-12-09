@@ -14,7 +14,7 @@ from ..tema.aplicar import aparencia
 from ..tema.icones import icone
 
 DURACAO_MS = 4000
-MARGEM_INFERIOR = 24
+MARGEM_INFERIOR = 56          # acima do trilho do painel de baixo recolhido (VIS-05), que tem o contador dos Avisos
 NIVEIS = {"info": ("ok", "acento"), "sucesso": ("ok", "ok"), "aviso": ("alerta", "aviso"), "erro": ("alerta", "erro")}
 
 class Toast(QFrame):

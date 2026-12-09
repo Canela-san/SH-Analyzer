@@ -282,6 +282,7 @@ class JanelaPrincipal(QMainWindow):
         self.painel_projeto.adicionar_no_pe(self.primeiros_passos)
         if not primeiros_passos_vistos():
             QTimer.singleShot(0, self.primeiros_passos.mostrar)
+        QTimer.singleShot(0, self.conferir_as_bibliotecas)     # o que falta neste Python vira aviso, não silêncio
         # O aviso de versão nova (servicos/versao_nova.py): consultado depois de a janela abrir.
         self.versao_nova = CartaoDeVersaoNova(self._centro_com_trilhos)
         self.versao_nova.atualizarPedido.connect(self._atualizar_o_aplicativo)
@@ -1558,6 +1559,19 @@ class JanelaPrincipal(QMainWindow):
             return botao
         barra = widget.findChild(BarraDaVista)
         return barra.mais if barra is not None and not barra.mais.isHidden() else widget
+
+    def conferir_as_bibliotecas(self, existe=None) -> list:
+        """As bibliotecas da placa que faltam neste Python (o código-fonte sem a parte ``placa``): um aviso no painel
+        de Avisos, que fica, e um toast. Ver servicos/dependencias.py. Devolve as que faltam."""
+        from .servicos import dependencias
+
+        faltas = dependencias.faltando() if existe is None else dependencias.faltando(existe)
+        self.avisos.remover_origem(dependencias.ORIGEM)
+        aviso = dependencias.aviso_das_faltas(faltas)
+        if aviso is not None:
+            self.avisos.adicionar([aviso], dependencias.ORIGEM, self.tr("Bibliotecas"))
+            Toast.mostrar(self, dependencias.resumo_das_faltas(faltas), aviso.nivel, duracao_ms=8000)
+        return faltas
 
     def _abrir_os_primeiros_passos(self) -> None:
         """Antes de o cartão aparecer: a Análise à frente e o painel do projeto aberto (o cartão mora nele)."""
