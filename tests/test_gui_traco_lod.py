@@ -284,3 +284,21 @@ def test_o_retangulo_segue_a_escala_propria(qtbot, grafico):
     antes = traco.pinturas
     imagem = pixels(grafico.grab().toImage().convertToFormat(QImage.Format.Format_RGB32))
     assert traco.pinturas > antes and (imagem > 50).sum() > 0
+
+
+def test_a_faixa_translucida_do_espectro_mantem_o_tom_inteiro(qtbot, grafico):
+    """VIS-02: com a faixa translúcida (o espectro), o ruído entre o mínimo e o máximo fica a 30 % e a linha dos
+    máximos, em cor cheia, leva cada tom de um bin inteiro até o topo (a regra M4: nenhum pico escondido)."""
+    n = 1_000_000
+    x = np.random.default_rng(3).normal(-100.0, 5.0, n)
+    tom = 654_321
+    x[tom] = -20.0                                          # um tom de um bin só
+    traco = colocar(grafico, x, faixa_translucida=0.3)
+    imagem = pixels(mostrar(qtbot, grafico, traco, 0, n, -140.0, 0.0))
+    assert traco._topo is not None
+    assert traco._topo.boundingRect().bottom() == pytest.approx(-20.0)  # o maior y da linha é o tom
+    coluna = round(tom / n * (LARGURA - 1))
+    acesas = np.nonzero(imagem[:, max(coluna - 1, 0):coluna + 2].max(axis=1) > 200)[0]
+    assert acesas.min() <= round(ALTURA * 20 / 140) + 1      # a linha cheia chega ao pixel do tom
+    ruido = imagem[round(ALTURA * 105 / 140), :]                 # no meio da faixa: a cor a 30 %, não a cheia
+    assert 30 < np.median(ruido) < 140

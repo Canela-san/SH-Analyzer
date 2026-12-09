@@ -91,6 +91,10 @@ OPCOES_DA_UNIDADE_DO_Y = ("escala", "modo", "diferenca")
 novo. As outras (o método, o trecho, a janela, a resolução, os ciclos) deixam a vista onde o usuário a pôs."""
 
 
+#: A opacidade da faixa mín/máx do espectro (VIS-02): o "tapete" de ~1 M bins fica ao fundo, e a linha dos máximos,
+#: em cor cheia, mostra os tons inteiros (a regra M4).
+OPACIDADE_DA_FAIXA = 0.3
+
 class LinhasVerticais(pg.GraphicsObject):
     """Várias linhas verticais (os harmônicos de f₁) num item só, de cima a baixo da vista: uma ``InfiniteLine`` por
     harmônico recalculava a sua caixa a cada quadro (49 delas pesavam mais que o próprio espectro). Com ``rotulos``,
@@ -879,7 +883,8 @@ class VistaDeEspectro(QWidget):
             if not isinstance(item, TracoLOD):
                 if item is not None:
                     self.grafico.removeItem(item)
-                item = TracoLOD(d.piramide, d.niveis, 1.0 / d.df, t0=d.f0, cor=cor, nome=r.traco.nome)
+                item = TracoLOD(d.piramide, d.niveis, 1.0 / d.df, t0=d.f0, cor=cor, nome=r.traco.nome,
+                                faixa_translucida=OPACIDADE_DA_FAIXA)
                 self.grafico.addItem(item)
                 self.curvas[r.traco] = item
             elif item.dados[0] is not d.piramide:
@@ -1042,7 +1047,8 @@ class VistaDeEspectro(QWidget):
             piso = m.piso_db if o.escala == "db" else m.piso_db + float(d.niveis[0] - e.db[d.primeiro_bin])
             linha = pg.InfiniteLine(pos=escala.y.na_vista(piso), angle=0, movable=False,
                                     pen=pg.mkPen(QColor(t.mudo), width=1, style=Qt.PenStyle.DashLine),
-                                    label=self.tr("piso"), labelOpts={"position": 0.02, "color": t.mudo})
+                                    label=self.tr("piso"), labelOpts={"position": 0.97, "color": t.mudo,
+                                                                      "anchors": [(1, 1), (1, 1)]})
             self.grafico.addItem(linha, ignoreBounds=True)
             self._marcas_desenhadas.append(linha)
         if primeiro and o.harmonicos and m.harmonicos_hz:

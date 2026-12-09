@@ -136,7 +136,7 @@ class TracoLOD(pg.GraphicsObject):
 
     def __init__(self, piramide: Piramide, amostras: np.ndarray, taxa_hz: float, *, t0: float = 0.0,
                  escala: float = 1.0, deslocamento: float = 0.0, cor: str | QColor = "#7dd3fc", nome: str = "",
-                 inicio: int = 0, n_total: int | None = None):
+                 inicio: int = 0, n_total: int | None = None, faixa_translucida: float | None = None):
         super().__init__()
         if taxa_hz <= 0:
             raise ValueError(f"taxa_hz deve ser > 0 (recebido {taxa_hz}).")
@@ -152,6 +152,10 @@ class TracoLOD(pg.GraphicsObject):
         self._cor = QColor(cor)
         self._consulta: Amostras | Envoltoria | None = None
         self._colunas: QPainterPath | None = None   # as linhas verticais da envoltória (aos pares)
+        # O espectro (VIS-02): a faixa mín/máx com esta opacidade e, por cima, a linha dos máximos de cada coluna, em
+        # cor cheia. Sem ela (o tempo), as colunas em cor cheia.
+        self.faixa_translucida = faixa_translucida
+        self._topo: QPainterPath | None = None
         # A linha das amostras, um trecho (x, y) por pedaço finito, nas unidades da vista: vai para pixels ao pintar.
         self._linhas: list[tuple[np.ndarray, np.ndarray]] = []
         self._pontos = False                        # os pontos das amostras também
@@ -353,7 +357,7 @@ class TracoLOD(pg.GraphicsObject):
                                 self._escala, self._deslocamento)
         self.recalculos += 1
         self._consulta = consulta
-        self._colunas, self._linhas, self._pontos = None, [], False
+        self._colunas, self._topo, self._linhas, self._pontos = None, None, [], False
         if isinstance(consulta, Envoltoria) and len(consulta):
             centros = self._origem + (consulta.bordas[:-1] + consulta.bordas[1:] - 1) / (2 * self._taxa)
             # 1 pixel do dispositivo, em unidades de y. Direto da faixa visível e da altura da caixa: o
@@ -362,6 +366,9 @@ class TracoLOD(pg.GraphicsObject):
             x, y = _segmentos_de_coluna(centros, consulta.minimos, consulta.maximos, altura_pixel)
             # Sem a conferência de finitos: os segmentos já saem sem NaN (as colunas vazias ficam de fora).
             self._colunas = fn.arrayToQPath(x, y, connect="pairs", finiteCheck=False) if len(x) else None
+            if self.faixa_translucida is not None and len(x):
+                # O máximo de cada coluna, ligado ao da seguinte (as colunas vazias cortam a linha).
+                self._topo = fn.arrayToQPath(centros, consulta.maximos, connect="finite")
         elif isinstance(consulta, Amostras) and len(consulta):
             x = self._origem + consulta.indices / self._taxa
             self._linhas = [(x[a:b], consulta.valores[a:b]) for a, b in _trechos_finitos(consulta.valores)]
@@ -381,6 +388,16 @@ class TracoLOD(pg.GraphicsObject):
             # Sem antialiasing: cada linha cai no centro de um pixel e o pinta inteiro, sem borrar as vizinhas.
             p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
             caneta.setCapStyle(Qt.PenCapStyle.SquareCap)
+            if self._topo is not None and self.faixa_translucida is not None:
+                faixa = QColor(self._cor)
+                faixa.setAlphaF(self.faixa_translucida)
+                caneta.setColor(faixa)
+                p.setPen(caneta)
+                p.drawPath(self._colunas)
+                caneta.setColor(self._cor)
+                p.setPen(caneta)
+                p.drawPath(self._topo)
+                return
             p.setPen(caneta)
             p.drawPath(self._colunas)
             return

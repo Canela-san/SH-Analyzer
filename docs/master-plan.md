@@ -737,6 +737,11 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   inteiros (a regra M4: nenhum pico escondido). O rótulo do piso sai do eixo.
 - **Pronto quando.** A foto do exemplo mostra os tons de 16, 40 e 72 kHz destacados; o teste de picos da redução M4
   continua verde.
+- **Feito em 09/12/2026**: o `TracoLOD` ganhou a `faixa_translucida` (só o espectro a usa, com 30 %): as colunas
+  mín/máx nessa opacidade e, por cima, a linha dos máximos de cada coluna em cor cheia, que leva cada tom de um bin
+  até o topo (o `test_a_faixa_translucida_do_espectro_mantem_o_tom_inteiro`). O rótulo do piso foi para a ponta
+  direita da linha. A foto do exemplo a 1 280 px mostra os tons de 16 e 40 kHz destacados nos dois temas (o de
+  72 kHz não aparece nesse trecho do exemplo).
 
 **VIS-03 — A árvore do projeto legível** · P2 · P
 - **Por quê.** A 1 280 px os nomes são cortados ("exemp…z.bin", "corre…"). O painel encolheu de ~265 para ~195 px
