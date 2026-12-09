@@ -342,8 +342,8 @@ def test_a_tela_troca_o_tema_as_fontes_e_o_movimento(janela, qtbot):
     janela.acoes["alternar_tema"].trigger()                             # pela barra: a tela acompanha
     assert dialogo.tema.escolhida == 1 and aparencia().tema.escuro
     caixa = dialogo.fontes["interface"]
-    caixa.textActivated.emit("IBM Plex Sans")
-    assert preferencias.ler_texto(preferencias.CHAVES_DAS_FONTES["interface"]) == "IBM Plex Sans"
+    caixa.textActivated.emit("Atkinson Hyperlegible Next")
+    assert preferencias.ler_texto(preferencias.CHAVES_DAS_FONTES["interface"]) == "Atkinson Hyperlegible Next"
     dialogo.movimento.escolher(1)
     assert aparencia().movimento_reduzido and preferencias.movimento_salvo() == "reduzido"
 

@@ -45,9 +45,10 @@ if TYPE_CHECKING:
 
 IDIOMAS = {"pt-BR": ",", "en": "."}
 """O idioma dos números da figura e o separador decimal dele."""
-FAMILIAS = ("STIX", "Inter", "IBM Plex Sans", "DejaVu Sans")
-"""As famílias de letra da figura: a STIX (do tipo Times) e a DejaVu vêm com o Matplotlib; a Inter e a IBM Plex
-Sans, com o aplicativo."""
+FAMILIAS = ("STIX", "Inter", "DejaVu Sans")
+"""As famílias de letra da figura: a STIX (do tipo Times) e a DejaVu vêm com o Matplotlib; a Inter, com o aplicativo."""
+FAMILIAS_QUE_SAIRAM = {"IBM Plex Sans": "Inter"}
+"""As famílias que o aplicativo deixou de embutir (VIS-08, v1.2) e a que as substitui ao abrir um projeto antigo."""
 GRADE_MAXIMA = 6
 ALTURA_MINIMA_MM = 20.0
 TAMANHO_PT = (4.0, 72.0)
@@ -792,6 +793,8 @@ def estilo_de_dict(dados, onde: str, base: Estilo | None = None) -> Estilo:
         raise FiguraInvalida(f"{onde} tem campos desconhecidos: {', '.join(sorted(set(d) - set(_CAMPOS_DO_ESTILO)))}")
     if "legenda_pt" not in d and "texto_pt" in d:
         d = {**d, "legenda_pt": d["texto_pt"]}
+    if d.get("familia") in FAMILIAS_QUE_SAIRAM:
+        d = {**d, "familia": FAMILIAS_QUE_SAIRAM[d["familia"]]}
     return replace(base or Estilo(), **d)
 
 

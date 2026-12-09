@@ -796,6 +796,11 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
 - **Como.** Escolher a sans (Inter ou IBM Plex Sans) e a mono (IBM Plex Mono ou JetBrains Mono) pelas fotos. O
   Atkinson fica como opção de acessibilidade. As outras saem, e o instalador encolhe (DES-07).
 - **Pronto quando.** Três famílias embutidas, no máximo; a escala tipográfica documentada (`gui-plan.md`, 12.4).
+- **Feito em 09/12/2026**: ficaram a Inter e a JetBrains Mono (as padrão, que as fotos já mostravam) e a Atkinson
+  Hyperlegible Next como opção de acessibilidade; a IBM Plex Sans e a IBM Plex Mono saíram (~1,3 MB a menos no
+  instalador). Um projeto com a Plex Sans numa figura abre com a Inter (`FAMILIAS_QUE_SAIRAM`), e a fonte escolhida
+  nas configurações que não existe mais cai na padrão. A escala está no `gui-plan.md`, 12.4. A troca da sans ou da
+  mono continua do dono, pelas fotos.
 
 **VIS-09 — A elevação sem efeito gráfico** · P3 · P
 - **Como.** Os elementos flutuantes (a paleta, os cartões, os popovers) com uma sombra suave pintada de um pixmap em

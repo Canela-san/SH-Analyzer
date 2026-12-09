@@ -88,7 +88,7 @@ from .unidades import grandeza as grandeza_da_unidade
 
 PASTA_DAS_FONTES = Path(__file__).resolve().parents[1] / "recursos" / "fontes"
 FAMILIAS_DO_MATPLOTLIB = {"STIX": ("STIXGeneral", "stix"), "DejaVu Sans": ("DejaVu Sans", "dejavusans"),
-                          "Inter": ("Inter", "dejavusans"), "IBM Plex Sans": ("IBM Plex Sans", "dejavusans")}
+                          "Inter": ("Inter", "dejavusans")}
 """A família do estilo -> (o nome dela no Matplotlib, as letras da matemática)."""
 COLUNAS_POR_PIXEL = 2
 DPI_DO_LEIAUTE = 150.0
@@ -297,7 +297,7 @@ def registrar_as_fontes() -> None:
 
 
 FAMILIAS_DO_LATEX = {"STIX": ("serif", "Times"), "DejaVu Sans": ("sans-serif", "Helvetica"),
-                     "Inter": ("sans-serif", "Helvetica"), "IBM Plex Sans": ("sans-serif", "Helvetica")}
+                     "Inter": ("sans-serif", "Helvetica")}
 """A família do estilo -> a do LaTeX (as que o Matplotlib conhece no ``usetex``: o Times e a Helvetica do PSNFSS)."""
 _UNICODE_NO_LATEX = {"00B5": r"\textmu", "03BC": r"\ensuremath{\mu}", "03A9": r"\ensuremath{\Omega}",
                      "2126": r"\ensuremath{\Omega}", "0394": r"\ensuremath{\Delta}", "03C6": r"\ensuremath{\varphi}",

@@ -185,13 +185,13 @@ def test_a_visao_em_cinza_e_com_daltonismo():
 def test_o_pacote_refaz_o_estilo_com_os_mesmos_pixels(tmp_path, monkeypatch):
     import test_gui_pacote
 
-    estilo = Estilo("IBM Plex Sans", legenda_pt=6.0, marcas_para_dentro=False, moldura=False, grade=True)
+    estilo = Estilo("Inter", legenda_pt=6.0, marcas_para_dentro=False, moldura=False, grade=True)
     figura = _figura(estilo, legenda="fora_acima", nome_x="$t$", prefixo_y=-3,
                      tracos=(("t0", EstiloDoTraco("#000000", 1.2, "--", "o", "$V_A$")),
                              ("t2", EstiloDoTraco(marcador="^"))))
     monkeypatch.setitem(test_gui_pacote.CASOS, "estilo", lambda: (figura, VISTAS, Dados(50_000)))
     _figura_, pasta, nomes = _empacotar(tmp_path, "estilo")
-    assert any("/fontes/IBMPlexSans" in n for n in nomes)
+    assert any("/fontes/Inter" in n for n in nomes)
     resultado = _refazer(pasta)
     assert resultado.returncode == 0, resultado.stderr
     assert "os mesmos pixels da figura.png" in resultado.stdout
@@ -264,3 +264,9 @@ def test_a_paleta_do_aplicativo_e_a_do_tema_claro():
     from sh_analyzer_gui.tema.tokens import CLARO
 
     assert fig.DO_APLICATIVO == CLARO.tracos
+
+
+def test_a_figura_com_uma_familia_que_saiu_abre_com_a_inter():
+    """VIS-08: a IBM Plex Sans saiu do aplicativo na v1.2; o estilo de um projeto antigo que a usava abre com a Inter."""
+    from sh_analyzer_gui.dados.figura import estilo_de_dict
+    assert estilo_de_dict({"familia": "IBM Plex Sans", "texto_pt": 9.0}, "o estilo").familia == "Inter"

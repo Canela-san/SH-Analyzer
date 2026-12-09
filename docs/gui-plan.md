@@ -839,7 +839,7 @@ Feito na F5.7 e na F5.8: o estilo da figura (as letras, os tamanhos, as espessur
 o de cada traço no painel (a cor, a espessura, o tracejado, o marcador, o nome), a legenda em qualquer canto ou fora,
 os nomes, os prefixos e os limites dos eixos; os modelos de estilo nas preferências; a prévia em tons de cinza e com
 os daltonismos (FG-05); as anotações são da vista (AN-11: a Análise e as figuras dela mostram as mesmas) e o inset é
-do painel. As fontes da figura ficam as que o aplicativo já tinha (STIX, Inter, IBM Plex Sans, DejaVu Sans).
+do painel. As fontes da figura ficam as que o aplicativo já tinha (STIX, Inter, DejaVu Sans; a IBM Plex Sans saiu na v1.2).
 
 ### 10.2 A exportação da figura
 
@@ -1257,7 +1257,11 @@ Os contrastes são do texto sobre a `superficie`; os do acento claro são do tex
 |---|---|---|
 | Interface | **Inter** (OFL), com algarismos tabulares nas medidas (`QFont.setFeature`, Qt ≥ 6.7) | 11 (legendas de eixo), 12 (secundário), 13 (corpo), 15 (títulos de painel), 18 (seção), 22 (título de tela) |
 | Números alinhados, terminal, cabeçalho | **JetBrains Mono** (OFL) | 12 |
-| Figuras | Latin Modern, TeX Gyre Termes, STIX Two (todas OFL ou GUST), embutidas | Em pt, pela figura |
+| Acessibilidade (opção nas configurações) | **Atkinson Hyperlegible Next** (OFL), no lugar da Inter | Os mesmos da interface |
+| Figuras | STIX e DejaVu Sans (as do Matplotlib) e a Inter | Em pt, pela figura |
+
+São três famílias embutidas, no máximo (VIS-08 do plano mestre, 09/12/2026): a IBM Plex Sans e a IBM Plex Mono saíram
+na v1.2, e uma figura antiga com a Plex Sans abre com a Inter.
 
 Os números saem no padrão brasileiro em português (vírgula decimal, espaço fino nos milhares) e no padrão inglês em inglês. A unidade fica sempre ao lado do valor, com o prefixo do SI.
 
