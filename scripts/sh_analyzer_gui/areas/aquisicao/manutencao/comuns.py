@@ -28,6 +28,7 @@ from ....componentes.numeros import formatar_bytes
 from ....servicos.sistema_da_placa import AcaoDoSistema, SistemaDaPlaca
 from ....tema.aplicar import aparencia
 from ....tema.fontes import fonte_mono
+from ....tema.movimento import AparecerEsmaecendo
 from ....tema.tokens import TAMANHOS
 from ..pecas import Selo, fonte, repolir
 from ..textos import frase, traduzir
@@ -315,7 +316,7 @@ class CartaoDaAcao(QFrame):
             self._relogio.stop()
 
 
-class DialogoDaAcao(QDialog):
+class DialogoDaAcao(AparecerEsmaecendo, QDialog):
     """A confirmação de uma ação do sistema da placa (gravar o ``uEnv.txt``, restaurar uma cópia, reiniciar,
     desligar): o que vai acontecer, o diff (quando muda um arquivo), o comando exato ("Ver o comando"), a escolha de
     reiniciar logo depois, o corte da captura que roda e, se a sessão e o cofre não a têm, a senha do sudo. Fica

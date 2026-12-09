@@ -19,12 +19,13 @@ from ...componentes.basicos import CampoComUnidade, Segmentado
 from ...componentes.numeros import formatar_si
 from ...dados.alinhamento import METODOS, Alinhamento
 from ...modelo.objetos import Traco
+from ...tema.movimento import AparecerEsmaecendo
 
 ESPERA_MS = 150                    # depois da última mudança: digitar o alcance não mede a cada tecla
 FRACAO_DA_BUSCA = 0.1              # do trecho: a busca padrão, para cada lado (um atraso maior pede mais)
 
 
-class DialogoDeAlinhar(QDialog):
+class DialogoDeAlinhar(AparecerEsmaecendo, QDialog):
     """``medir(metodo, referencia, busca_s, ao_terminar)`` põe a conta numa tarefa e a devolve (o resultado: um
     :class:`Alinhamento`, ou o motivo, em texto, de não haver um); ``trecho()`` diz o trecho de agora
     ``(inicio, fim, dos_cursores)``."""

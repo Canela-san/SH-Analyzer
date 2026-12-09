@@ -39,6 +39,7 @@ from supraharmonicos.api import importacao as imp
 
 from ...componentes.basicos import Botao, CampoComUnidade
 from ...componentes.numeros import NumeroInvalido, formatar_duracao, formatar_si, ler_numero
+from ...tema.movimento import AparecerEsmaecendo
 
 FILTRO_DE_IMPORTAR = ("Dados de fora (*.csv *.txt *.m *.mat *.wav *.cfg);;Osciloscópio (*.csv *.txt *.m *.mat);;"
                       "WAV (*.wav);;COMTRADE (*.cfg);;Todos os arquivos (*)")
@@ -64,7 +65,7 @@ def _da_para_escrever(pasta: Path) -> bool:
     return pasta.is_dir() and os.access(pasta, os.W_OK)
 
 
-class DialogoDeImportacao(QDialog):
+class DialogoDeImportacao(AparecerEsmaecendo, QDialog):
     """``importadaPronta(Path)`` sai com a captura gravada (a janela a abre no projeto). ``tarefas`` é o
     gerenciador da janela; ``pasta_dos_dados``, o lugar das importadas quando o do arquivo não se escreve."""
 

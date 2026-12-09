@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import idioma
+from .tema.movimento import AparecerEsmaecendo
 
 NOME_DO_GUIA = "gui-guide.md"
 NOME_DO_GUIA_EM_INGLES = "gui-guide.en.md"
@@ -84,7 +85,7 @@ def ler_guia(caminho: Path | None = None) -> list[Secao]:
     return secoes
 
 
-class LeitorDoGuia(QDialog):
+class LeitorDoGuia(AparecerEsmaecendo, QDialog):
     """O guia numa janela que não bloqueia: a lista das seções, a busca e o texto da escolhida."""
 
     def __init__(self, parent: QWidget | None = None, caminho: Path | None = None):

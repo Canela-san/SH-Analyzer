@@ -44,6 +44,7 @@ from sh_placa.destino import SENHA_PADRAO_DA_IMAGEM, Destino
 from ...componentes.basicos import Botao, RotuloDeIcone
 from ...servicos.conexao_da_placa import ConexaoDaPlaca
 from ...tema.icones import IconeDoTema
+from ...tema.movimento import AparecerEsmaecendo
 from ...tema.tokens import TAMANHOS
 from .pecas import BlocoDeComando
 from .textos import frase, nome_da_placa, traduzir
@@ -106,7 +107,7 @@ class _Item(QWidget):
         self.texto.setText(texto)
 
 
-class DialogoDeConexao(QDialog):
+class DialogoDeConexao(AparecerEsmaecendo, QDialog):
     """Use :meth:`abrir_para_destino` ("Conectar por IP…") ou :meth:`acompanhar` (a conexão precisa do usuário)."""
 
     def __init__(self, conexao: ConexaoDaPlaca, parent: QWidget | None = None):

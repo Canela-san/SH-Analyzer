@@ -19,9 +19,10 @@ from supraharmonicos.api import ErroSHAN, ParametrosSemCabecalho
 
 from ...componentes.basicos import CampoComUnidade
 from ...componentes.numeros import NumeroInvalido, formatar_duracao, formatar_si, ler_numero
+from ...tema.movimento import AparecerEsmaecendo
 
 
-class DialogoSemCabecalho(QDialog):
+class DialogoSemCabecalho(AparecerEsmaecendo, QDialog):
     """Pergunta a taxa total e os canais de ``nome``; ``parametros()`` dá a resposta depois do ``accepted``.
 
     ``tipo`` é o do arquivo (``"bin"``, ``"csv"`` ou ``"h5"``), ``canais_do_arquivo`` os que ele diz (ou None),

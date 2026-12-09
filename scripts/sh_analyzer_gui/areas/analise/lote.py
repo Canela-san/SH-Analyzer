@@ -35,6 +35,7 @@ from ...componentes.numeros import formatar_duracao, formatar_si, separador_deci
 from ...dados import lote
 from ...graficos.faixa import EixoDoTema
 from ...tema.aplicar import aparencia
+from ...tema.movimento import AparecerEsmaecendo
 from ...tema.tokens import cor_do_traco
 
 TRECHOS = ((None, "A captura inteira"), (60.0, "Os primeiros 60 s"), (600.0, "Os primeiros 10 min"))
@@ -42,7 +43,7 @@ COLUNAS = ("Início", "Arquivo", "Canal", "Duração", "Integridade", "Frequênc
            "2 a 9 kHz (P95)", "9 a 150 kHz (P95)", "Maior banda", "Eventos", "Marcadas")
 
 
-class DialogoDoLote(QDialog):
+class DialogoDoLote(AparecerEsmaecendo, QDialog):
     """``abrirCaptura(Path)``: o duplo clique numa linha (a janela abre a captura no projeto)."""
 
     abrirCaptura = Signal(object)

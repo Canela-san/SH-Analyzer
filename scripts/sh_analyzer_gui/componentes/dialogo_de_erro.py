@@ -28,13 +28,14 @@ from ..servicos.erros import ErroInesperado
 from ..tema.aplicar import aparencia
 from ..tema.fontes import fonte_mono
 from ..tema.icones import icone
+from ..tema.movimento import AparecerEsmaecendo
 from ..tema.tokens import TAMANHOS, Tema
 
 LIMITE_DE_ERROS = 20
 """Quantos erros diferentes o diálogo guarda (os mais antigos saem; o log tem todos)."""
 
 
-class DialogoDeErro(QDialog):
+class DialogoDeErro(AparecerEsmaecendo, QDialog):
     def __init__(self, caminho_do_log: Path | None, parent: QWidget | None = None):
         super().__init__(parent)
         self.setObjectName("dialogo_de_erro")

@@ -300,3 +300,29 @@ def test_a_roda_e_as_setas_nao_passam_pelo_movimento(com_movimento, qtbot, monke
     antes = vb.viewRange()
     vb.translateBy(x=0.1)                                   # o que o arrasto e as setas fazem
     assert vb.viewRange() != antes and not chamadas
+
+
+def test_a_paleta_esmaece_sem_atrasar_o_teclado(com_movimento, janela, qtbot, monkeypatch):
+    """MOV-05: a paleta abre esmaecendo pela opacidade da janela, e o que se digita logo depois chega todo ao campo.
+    (O ``offscreen`` não tem a opacidade da janela: o teste a liga e o Qt avisa no terminal, sem efeito.)"""
+    monkeypatch.setattr(movimento, "PLATAFORMAS_COM_OPACIDADE", frozenset({"offscreen"}))
+    janela.abrir_paleta()
+    paleta = janela.paleta
+    assert movimento.em_andamento(paleta, "windowOpacity") is not None
+    qtbot.keyClicks(paleta.campo, "ajustar")
+    assert paleta.campo.text() == "ajustar"
+    qtbot.waitUntil(lambda: movimento.em_andamento(paleta, "windowOpacity") is None, timeout=2000)
+    assert paleta.windowOpacity() == pytest.approx(1.0, abs=0.01)
+
+
+def test_os_dialogos_esmaecem_ao_abrir(com_movimento, qtbot, monkeypatch):
+    from sh_analyzer_gui.componentes.dialogo_de_erro import DialogoDeErro
+    from sh_analyzer_gui.componentes.paleta import DialogoDeAtalhos, PaletaDeComandos
+    from sh_analyzer_gui.componentes.barra_da_vista import MenuQueFica
+    for classe in (DialogoDeErro, DialogoDeAtalhos, PaletaDeComandos, MenuQueFica):
+        assert issubclass(classe, movimento.AparecerEsmaecendo), classe
+    monkeypatch.setattr(movimento, "PLATAFORMAS_COM_OPACIDADE", frozenset())     # o Wayland: aparece na hora
+    dialogo = DialogoDeAtalhos([])
+    qtbot.addWidget(dialogo)
+    dialogo.show()
+    assert movimento.em_andamento(dialogo, "windowOpacity") is None and dialogo.windowOpacity() == 1.0

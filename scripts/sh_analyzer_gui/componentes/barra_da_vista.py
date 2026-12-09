@@ -24,6 +24,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLayout, QLayoutItem, QMenu, QSizePol
 from ..ajuda import botao_de_ajuda
 from ..configuracao import gravar, ler_texto
 from ..tema.icones import IconeDoTema
+from ..tema.movimento import AparecerEsmaecendo
 
 LARGURA_MINIMA_DAS_ESCOLHAS = 200    # com menos que isso na primeira linha, as ferramentas ficam só com o ícone
 CHAVE_DOS_NOMES = "aparencia/nomes_nas_ferramentas"
@@ -71,7 +72,7 @@ def _tr(texto: str) -> str:
     return QCoreApplication.translate("BarraDaVista", texto)
 
 
-class MenuQueFica(QMenu):
+class MenuQueFica(AparecerEsmaecendo, QMenu):
     """Um menu de caixas de seleção que não fecha a cada clique (ligar duas opções não pede abrir o menu duas
     vezes)."""
 

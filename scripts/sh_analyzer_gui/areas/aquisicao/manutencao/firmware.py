@@ -27,6 +27,7 @@ from sh_placa.atualizacao import PASSOS, roteiro_da_atualizacao
 from ....componentes.basicos import Botao
 from ....componentes.numeros import formatar_bytes
 from ....servicos.manutencao_da_placa import EstadoDaAtualizacao, ManutencaoDaPlaca
+from ....tema.movimento import AparecerEsmaecendo
 from ....tema.tokens import TAMANHOS
 from ..pecas import IconeDoNivel, Selo, fonte, repolir
 from ..textos import frase, traduzir
@@ -44,7 +45,7 @@ TITULOS_DOS_DESFECHOS = {"atualizada": "Firmware atualizado", "voltou": "A placa
 
 # ------------------------------------------------------------------ a confirmação
 
-class DialogoDaAtualizacao(QDialog):
+class DialogoDaAtualizacao(AparecerEsmaecendo, QDialog):
     """A confirmação de uma atualização: o que vai acontecer, o roteiro exato ("Ver o roteiro") e, se a sessão e o
     cofre não a têm, a senha do sudo. Fecha quando a atualização começa (os passos ficam na página)."""
 

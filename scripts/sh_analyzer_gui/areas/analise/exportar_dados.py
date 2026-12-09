@@ -33,6 +33,7 @@ from ...dados import exportar_dados as ed
 from ...dados import unidades
 from ...dados.exportar_dados import ColunaDeDados, DadosInvalidos, OpcoesDosDados, TrechoDeDados
 from ...modelo.objetos import Projeto, Traco, Vista, novo_id
+from ...tema.movimento import AparecerEsmaecendo
 
 REGIOES = ("janela", "cursores", "inteira")
 VALORES = ("tela", "sem_transformacoes", "crus")
@@ -179,7 +180,7 @@ def _milhares(n: int) -> str:
     return f"{n:,}".replace(",", " ")
 
 
-class DialogoDeExportarDados(QDialog):
+class DialogoDeExportarDados(AparecerEsmaecendo, QDialog):
     """O pedido: o formato, a região, os valores e, no CSV, o separador e o decimal. ``pedido()`` depois do
     ``accepted``."""
 

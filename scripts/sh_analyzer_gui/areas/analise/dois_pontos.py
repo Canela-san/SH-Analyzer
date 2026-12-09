@@ -30,6 +30,7 @@ from ...componentes.basicos import CampoComUnidade
 from ...componentes.numeros import NumeroInvalido, formatar_si, ler_numero
 from ...componentes.seletor_de_unidade import SeletorDeUnidade
 from ...dados import unidades
+from ...tema.movimento import AparecerEsmaecendo
 
 DIGITOS = 6
 
@@ -53,7 +54,7 @@ def unidade_do_ganho(unidade: str, unidade_do_canal: str) -> str:
     return f"{unidade}/{unidade_do_canal}" if unidade and unidade_do_canal and unidade != unidade_do_canal else ""
 
 
-class DialogoDeDoisPontos(QDialog):
+class DialogoDeDoisPontos(AparecerEsmaecendo, QDialog):
     """Pergunta os dois pontos; ``escala()`` dá ``(unidade, ganho, offset)`` depois do ``accepted``."""
 
     def __init__(self, unidade_do_canal: str, unidade: str, ganho: float, offset: float,

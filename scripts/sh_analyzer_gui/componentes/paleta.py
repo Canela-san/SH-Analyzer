@@ -35,6 +35,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..tema.aplicar import aparencia
+from ..tema.movimento import AparecerEsmaecendo
 from ..tema.tokens import TAMANHOS
 
 LARGURA = 560
@@ -150,7 +151,7 @@ class _DelegadoDaPaleta(QStyledItemDelegate):
         p.restore()
 
 
-class PaletaDeComandos(QFrame):
+class PaletaDeComandos(AparecerEsmaecendo, QFrame):
     """A janelinha flutuante da paleta. ``executada(acao)`` sai quando uma ação roda por ela."""
 
     executada = Signal(object)
@@ -244,7 +245,7 @@ class PaletaDeComandos(QFrame):
         return super().eventFilter(objeto, evento)
 
 
-class DialogoDeAtalhos(QDialog):
+class DialogoDeAtalhos(AparecerEsmaecendo, QDialog):
     """Os atalhos de cada ação e os gestos do mouse, numa tabela. ``mudarPedido``: o "Mudar os atalhos…" (as
     Configurações, na página dos atalhos)."""
 

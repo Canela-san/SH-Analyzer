@@ -54,6 +54,7 @@ from ..tema import movimento
 from ..tema.aplicar import DENSIDADES, MODOS, MOVIMENTOS, aparencia
 from ..tema.fontes import familias_disponiveis, fonte_escolhida
 from ..tema.icones import icone
+from ..tema.movimento import AparecerEsmaecendo
 from ..tema.tokens import ACENTOS, CONTRASTES, NOMES_DOS_ACENTOS, TAMANHOS, TEMAS, variante
 from .sobre import PaginaSobre
 
@@ -250,7 +251,7 @@ def _lado_a_lado(*widgets: QWidget, espaco: int = 8) -> QWidget:
     return caixa
 
 
-class DialogoDeConfiguracoes(QDialog):
+class DialogoDeConfiguracoes(AparecerEsmaecendo, QDialog):
     """``janela``: a ``JanelaPrincipal`` (os serviços do cache e as perguntas ao usuário)."""
 
     SECOES = ("aparencia", "numeros", "unidades", "atalhos", "pastas", "cache", "atualizacoes", "redefinir", "sobre")

@@ -45,6 +45,12 @@ SAIDA = QEasingCurve.Type.InCubic
 TROCA_MS = 180
 DESLOCAMENTO_DA_TROCA = 8
 
+#: Os popups, a paleta e os diálogos: esmaecem em 120 ms pela opacidade da janela (MOV-05).
+POPUP_MS = 120
+#: As plataformas em que a opacidade da janela funciona: as outras (o Wayland, o ``offscreen``) avisam no terminal a
+#: cada mudança, e nelas a janela aparece na hora.
+PLATAFORMAS_COM_OPACIDADE = frozenset({"xcb", "windows", "cocoa"})
+
 #: A chave global dos testes: sem animação nenhuma (``SH_ANALYZER_SEM_MOVIMENTO=1``).
 desligado = os.environ.get("SH_ANALYZER_SEM_MOVIMENTO") == "1"
 
@@ -157,6 +163,23 @@ def imagem_de(widget: QWidget) -> QPixmap:
 def _tem_opengl(janela: QWidget) -> bool:
     gl = sys.modules.get("PySide6.QtOpenGLWidgets")           # sem o módulo carregado, nenhum widget é de OpenGL
     return gl is not None and janela.findChild(gl.QOpenGLWidget) is not None
+
+
+def aparecer(janela: QWidget) -> None:
+    """A janela de topo que acabou de abrir esmaece de 0 a 1 em 120 ms, pela opacidade da janela (sem efeito gráfico:
+    o compositor do sistema faz a mistura). O teclado chega na hora: a janela já está aberta e com o foco."""
+    if sem_animacao() or not janela.isWindow() or QGuiApplication.platformName() not in PLATAFORMAS_COM_OPACIDADE:
+        return
+    animar(janela, "windowOpacity", 0.0, 1.0, POPUP_MS, ENTRADA)
+
+
+class AparecerEsmaecendo:
+    """Mistura para as janelas de topo próprias (os diálogos, a paleta, o "Exibir ▾"): ``class D(AparecerEsmaecendo,
+    QDialog)``. O ``showEvent`` chega antes de a janela ser mapeada, então ela nunca aparece opaca antes do esmaecer."""
+
+    def showEvent(self, evento) -> None:
+        super().showEvent(evento)                       # type: ignore[misc]
+        aparecer(self)                                  # type: ignore[arg-type]
 
 
 class Instantaneo(QWidget):

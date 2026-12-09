@@ -654,6 +654,11 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   efeito gráfico). Vale para o "Exibir ▾", a paleta (Ctrl+K), as dicas ricas e os diálogos próprios.
 - **Pronto quando.** Nenhum popup aparece com atraso na entrada do teclado (teste: digitar logo depois de abrir a
   paleta).
+- **Feito em 09/12/2026**: a mistura `movimento.AparecerEsmaecendo` (o `showEvent` chega antes de a janela ser
+  mapeada) nos 16 diálogos próprios, na paleta e no "Exibir ▾": a opacidade da janela vai de 0 a 1 em 120 ms. Sem a
+  escala de 98 %: escalar uma janela de topo é redimensioná-la a cada quadro (o leiaute refeito e uma ida ao
+  gerenciador de janelas). Só no X11, no Windows e no macOS: no Wayland a opacidade da janela não existe, e a janela
+  aparece na hora. As "dicas ricas" ainda não existem; os menus de contexto continuam os do Qt.
 
 **MOV-06 — Os saltos programados do gráfico** · P1 · P
 - **Como.** "Ajustar", "ir para o evento", "ir para a anotação" e os botões de zoom da barra interpolam o intervalo

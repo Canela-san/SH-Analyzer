@@ -43,6 +43,7 @@ from ...componentes.numeros import decimal, formatar_si
 from ...dados import bancada as bc
 from ...graficos.faixa import EixoDoTema
 from ...tema.aplicar import aparencia
+from ...tema.movimento import AparecerEsmaecendo
 from ...tema.tokens import cor_do_traco
 from .medidas import MedidasDaVista
 from .vistas_de_analise import _numero, _preencher, _tabela, texto_da_tabela
@@ -254,7 +255,7 @@ class VistaDeMetricas(VistaLigada):
 # ------------------------------------------------------------------ o assistente de aliasing
 
 
-class DialogoDeAliasing(QDialog):
+class DialogoDeAliasing(AparecerEsmaecendo, QDialog):
     """O assistente de aliasing (ES-06): as fontes abertas, o canal e os parâmetros; o resultado numa tabela.
 
     ``fontes``: os ``FonteDoProjeto`` abertos; ``tarefas``: o serviço de tarefas da janela (a conta em segundo

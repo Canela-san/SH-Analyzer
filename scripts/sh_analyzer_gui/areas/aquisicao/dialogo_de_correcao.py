@@ -16,6 +16,7 @@ from PySide6.QtWidgets import QCheckBox, QDialog, QHBoxLayout, QLabel, QLineEdit
 from ...componentes.basicos import Botao
 from ...servicos.saude_da_placa import SaudeDaPlaca
 from ...tema.icones import IconeDoTema
+from ...tema.movimento import AparecerEsmaecendo
 from ...tema.tokens import TAMANHOS
 from .itens import comando_da_correcao
 from .pecas import BlocoDeComando, repolir
@@ -45,7 +46,7 @@ def _lista(pinos: list[str]) -> str:
     return pinos[0] if len(pinos) == 1 else ", ".join(pinos[:-1]) + traduzir(" e ") + pinos[-1]
 
 
-class DialogoDeCorrecao(QDialog):
+class DialogoDeCorrecao(AparecerEsmaecendo, QDialog):
     """A confirmação da correção ``nome`` (``"pinos"``, ``"relogio"`` ou ``"pru"``)."""
 
     def __init__(self, saude: SaudeDaPlaca, nome: str, parent: QWidget | None = None):

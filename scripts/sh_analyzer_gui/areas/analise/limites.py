@@ -38,11 +38,12 @@ from ...componentes.numeros import NumeroInvalido, decimal, ler_numero
 from ...dados import limites as lim
 from ...graficos.faixa import EixoDoTema
 from ...tema.aplicar import aparencia
+from ...tema.movimento import AparecerEsmaecendo
 
 NOME_NOVO = "Nova curva"
 
 
-class DialogoDosLimites(QDialog):
+class DialogoDosLimites(AparecerEsmaecendo, QDialog):
     """``curvasMudaram`` sai a cada curva gravada ou apagada (a vista refaz a lista dela)."""
 
     curvasMudaram = Signal()
