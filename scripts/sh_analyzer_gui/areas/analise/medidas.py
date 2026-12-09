@@ -16,7 +16,7 @@ import math
 import re
 from dataclasses import dataclass
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -108,6 +108,8 @@ def _numero_para_planilha(valor: float | None) -> str:
 
 
 class TabelaDeMedidas(QStackedWidget):
+    medidasMostradas = Signal(int)            # quantas linhas a tabela mostra agora (VIS-05: o painel abre na 1ª)
+
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self.setObjectName("tabela_de_medidas")
@@ -215,6 +217,7 @@ class TabelaDeMedidas(QStackedWidget):
 
     def mostrar(self, pedido: PedidoDeMedida | None, medidas: list[MedidaDoTraco]) -> None:
         self.pedido, self.medidas, self.da_vista = pedido, list(medidas), None
+        self.medidasMostradas.emit(len(medidas) if pedido is not None else 0)
         if not medidas or pedido is None:
             self.setCurrentWidget(self.vazio)
             return

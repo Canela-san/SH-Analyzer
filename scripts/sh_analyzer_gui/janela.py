@@ -100,7 +100,7 @@ from .componentes.primeiros_passos import ja_vistos as primeiros_passos_vistos
 from .componentes.tarefas import AnelDeProgresso, ListaDeTarefas
 from .componentes.toast import Toast
 from .componentes.versao_nova import CartaoDeVersaoNova
-from .configuracao import gravar, ler_bytes
+from .configuracao import gravar, ler_bytes, ler_texto
 from .controle_do_projeto import ControleDoProjeto
 from .dados.cache import CacheDePiramides
 from .dados.materializacao import CacheDeMaterializacoes
@@ -143,6 +143,7 @@ TAMANHO_MINIMO = (960, 600)
 LADO_DA_MARCA = 72              # px da marca no estado vazio
 LARGURA_DO_PROJETO = 264
 LARGURA_MINIMA_DO_PROJETO = 220
+CHAVE_DO_PAINEL_DE_BAIXO = "interface/painel_de_baixo"   # "automatico" (VIS-05) ou "do_usuario"
 LARGURA_DO_INSPETOR = 380
 ALTURA_DO_PAINEL_INFERIOR = 200
 LARGURA_DO_CADERNO = 420      # o caderno solto, por cima, à direita (o padrão dele)
@@ -289,6 +290,7 @@ class JanelaPrincipal(QMainWindow):
         self.barra.botao_atualizacao.clicked.connect(self.mostrar_a_versao_nova)
         self._mostrar_o_aviso_de_versao()
         self._layout_restaurado = self.restaurar_layout()
+        self._recolher_o_painel_de_baixo_vazio()
         for painel in self.paineis.values():          # os soltos saem do layout (o modo de cada um é das preferências)
             painel.aplicar()
         self._primeira_exibicao = True
@@ -1027,7 +1029,9 @@ class JanelaPrincipal(QMainWindow):
         recolher = QAction(self.tr("Recolher o painel de baixo"), painel)
         recolher.setObjectName("recolher_inferior")
         recolher.setToolTip(self.tr("Recolher o painel de baixo ({})").format(atalho))
+        recolher.triggered.connect(self._painel_de_baixo_escolhido)
         recolher.triggered.connect(dock.hide)
+        dock.toggleViewAction().triggered.connect(self._painel_de_baixo_escolhido)       # o Ctrl+J
         canto = QWidget()
         linha_do_canto = QHBoxLayout(canto)
         linha_do_canto.setContentsMargins(0, 0, 0, 0)
@@ -1044,7 +1048,8 @@ class JanelaPrincipal(QMainWindow):
         painel.setCornerWidget(canto, Qt.Corner.TopRightCorner)
         trilho = TrilhoDoPainel("baixo")
         for i in range(painel.count()):
-            trilho.adicionar_aba(painel.tabText(i), lambda _=False, i=i: self.abrir_painel_de_baixo(i),
+            trilho.adicionar_aba(painel.tabText(i), lambda _=False, i=i: (self._painel_de_baixo_escolhido(),
+                                                                           self.abrir_painel_de_baixo(i)),
                                  self.tr("Abrir o painel de baixo em {}").format(painel.tabText(i)))
             n, nivel = painel.contagens.get(i, (0, "neutro"))
             trilho.definir_contagem(i, n, nivel)
@@ -1067,6 +1072,25 @@ class JanelaPrincipal(QMainWindow):
         """Abre o painel de baixo na página ``indice`` (a aba do trilho)."""
         self.dock_inferior.show()
         self.painel_inferior.setCurrentIndex(indice)
+
+    # VIS-05: sem medida nem tarefa, o painel de baixo começa recolhido (só as abas, no trilho) e abre sozinho na
+    # primeira; depois que o usuário o abre ou recolhe, a escolha é dele e fica gravada.
+
+    def _painel_de_baixo_automatico(self) -> bool:
+        return ler_texto(CHAVE_DO_PAINEL_DE_BAIXO, "automatico") == "automatico"
+
+    def _painel_de_baixo_escolhido(self, *_a) -> None:
+        gravar(CHAVE_DO_PAINEL_DE_BAIXO, "do_usuario")
+
+    def _recolher_o_painel_de_baixo_vazio(self) -> None:
+        sem_nada = not self.tabela_de_medidas.medidas and not self.tarefas.visiveis
+        if self._painel_de_baixo_automatico() and sem_nada:
+            self.dock_inferior.hide()
+
+    def _abrir_o_painel_de_baixo_sozinho(self, n: int) -> None:
+        if n > 0 and self._painel_de_baixo_automatico() and self.dock_inferior.isHidden() \
+                and not self.paineis["inferior"].solto:
+            self.dock_inferior.show()
 
     def _acoes_da_vista(self, _indice: int = -1) -> None:
         """A figura e a exportação dos dados valem para as vistas de dados (a dos perfis de sonda não tem os dois)."""
@@ -1095,6 +1119,7 @@ class JanelaPrincipal(QMainWindow):
     def _criar_painel_inferior(self) -> PainelComAbas:
         painel = PainelComAbas("painel_inferior")
         self.tabela_de_medidas = TabelaDeMedidas()
+        self.tabela_de_medidas.medidasMostradas.connect(self._abrir_o_painel_de_baixo_sozinho)
         painel.addTab(self.tabela_de_medidas, self.tr("Medidas"))
         self.lista_de_tarefas = ListaDeTarefas(self.tarefas)
         painel.addTab(self.lista_de_tarefas, self.tr("Tarefas"))
@@ -1108,6 +1133,7 @@ class JanelaPrincipal(QMainWindow):
         return painel
 
     def _contagem_de_tarefas(self, n: int) -> None:
+        self._abrir_o_painel_de_baixo_sozinho(n)
         if isValid(self.painel_inferior):
             self.painel_inferior.definir_contagem(ABA_TAREFAS, n, "acento")
             ativas = self.tarefas.visiveis
@@ -1236,6 +1262,7 @@ class JanelaPrincipal(QMainWindow):
             self.estudio.resizeDocks([d for d, _ in lados], [m for _, m in lados], Qt.Orientation.Horizontal)
         if self.dock_inferior in fixos:
             self.estudio.resizeDocks([self.dock_inferior], [ALTURA_DO_PAINEL_INFERIOR], Qt.Orientation.Vertical)
+        self._recolher_o_painel_de_baixo_vazio()
 
     # ------------------------------------------------------------------ as disposições e o modo foco
 

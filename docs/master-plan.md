@@ -771,6 +771,11 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
 - **Como.** Sem medidas nem tarefas, o painel fica só com as abas. Ele abre animado (MOV-04) na primeira medida e
   lembra a escolha do usuário.
 - **Pronto quando.** A área do gráfico ganha ~190 px no estado inicial (foto).
+- **Feito em 09/12/2026**: sem medida nem tarefa, o painel de baixo começa recolhido (sobra o trilho com as abas e
+  os contadores) e abre sozinho na primeira medida ou tarefa à vista. Depois que o usuário o abre ou recolhe (o
+  Ctrl+J, a seta, uma aba do trilho), a escolha é dele: fica gravada (`interface/painel_de_baixo`) e o painel não se
+  mexe mais sozinho. Abre sem animação (o deslize é o MOV-04, da Onda 3). O teste confere que o gráfico ganha mais
+  de 150 px no estado inicial (a 800 px de altura, ~190).
 
 **VIS-06 — A linha de informação de cada vista** · P2 · P
 - **Como.** Uma linha só, cortada com reticências e o texto inteiro na dica, no mesmo formato em todas as vistas

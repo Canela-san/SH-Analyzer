@@ -19,6 +19,7 @@ from sh_analyzer_gui.janela import (  # noqa: E402
     AREA_AQUISICAO,
     AREA_FIGURAS,
     CHAVE_DA_GEOMETRIA,
+    CHAVE_DO_PAINEL_DE_BAIXO,
     CHAVE_DO_ESTADO,
     JanelaPrincipal,
 )
@@ -30,6 +31,9 @@ from sh_placa.descoberta import Descoberta, FonteSimulador  # noqa: E402
 
 @pytest.fixture
 def app(qapp, config_limpa):
+    # O painel de baixo aberto, como o usuário o deixou: o recolher sozinho do VIS-05 tem o teste dele
+    # (tests/test_gui_visual.py), e estes conferem o resto da janela com os três painéis.
+    gravar(CHAVE_DO_PAINEL_DE_BAIXO, "do_usuario")
     criar_aplicacao([], tema="escuro")
     yield qapp
     aparencia(qapp).aplicar("escuro")

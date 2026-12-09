@@ -97,3 +97,22 @@ def test_as_figuras_sem_lista_crua_nem_metade_vazia(janela, qtbot):
     assert item.data(PAPEL_TIPO) == "vista" and item.data(PAPEL_ALCA)
     assert not figuras.lista_de_vistas.isHidden() and figuras.sem_vistas.isHidden()
     figuras.lista_de_vistas.grab()
+
+
+def test_o_painel_de_baixo_comeca_recolhido_e_abre_na_primeira_medida(janela, qtbot):
+    """VIS-05: sem medida nem tarefa, o painel de baixo fica só nas abas (o trilho) e o gráfico ganha a altura dele;
+    na primeira medida ele abre sozinho; recolhido pelo usuário, a escolha fica."""
+    from sh_analyzer_gui.configuracao import ler_texto
+    from sh_analyzer_gui.janela import CHAVE_DO_PAINEL_DE_BAIXO
+    assert janela.dock_inferior.isHidden() and janela.trilhos["baixo"].isVisible()
+    alto = janela.centro.height()
+    fonte = _exemplo(janela, qtbot)
+    janela.area.plotar_canal(fonte, fonte.canais[0].numero)
+    qtbot.waitUntil(lambda: not janela.dock_inferior.isHidden(), timeout=5000)
+    qtbot.wait(50)
+    assert alto - janela.centro.height() >= 150                 # a altura que o gráfico tinha a mais
+    janela.findChild(type(janela.acoes["abrir"]), "recolher_inferior").trigger()
+    assert janela.dock_inferior.isHidden() and ler_texto(CHAVE_DO_PAINEL_DE_BAIXO) == "do_usuario"
+    janela.area.plotar_canal(fonte, fonte.canais[1].numero)    # a medida nova não o abre mais
+    qtbot.wait(100)
+    assert janela.dock_inferior.isHidden()
