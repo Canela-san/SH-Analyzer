@@ -216,3 +216,38 @@ def test_a_troca_de_aba_da_vista_esmaece_a_que_sai(com_movimento, qtbot):
     assert len(coberturas) == 1 and coberturas[0].fundo is not None
     assert vistas[1].isVisible() and coberturas[0].geometry() == vistas[1].geometry()
     qtbot.waitUntil(lambda: not grade.findChildren(movimento.Instantaneo), timeout=2000)
+
+
+def _segmentado(qtbot):
+    from sh_analyzer_gui.componentes.basicos import Segmentado
+    seg = Segmentado(["FFT", "Welch", "IEC 200 Hz"])
+    qtbot.addWidget(seg)
+    seg.show()
+    qtbot.waitExposed(seg)
+    return seg
+
+
+def test_a_pilula_do_segmentado_desliza_e_para_no_botao(com_movimento, qtbot):
+    """MOV-03: a pílula sai do botão de antes e para exatamente no escolhido, sem nenhum quadro fora do controle."""
+    from PySide6.QtCore import QRectF
+    seg = _segmentado(qtbot)
+    assert seg.pilula == QRectF(seg.botao(0).geometry())
+    seg.escolher(2)
+    animacao = movimento.em_andamento(seg, "pilula")
+    assert animacao is not None and animacao.duration() == 160
+    quadros = []
+    animacao.valueChanged.connect(quadros.append)
+    qtbot.waitUntil(lambda: movimento.em_andamento(seg, "pilula") is None, timeout=2000)
+    assert quadros and all(QRectF(seg.rect()).contains(r) for r in quadros)
+    assert seg.pilula == QRectF(seg.botao(2).geometry())
+    seg.escolher(1)                                         # e de novo, do meio do caminho
+    seg.escolher(0)
+    qtbot.waitUntil(lambda: movimento.em_andamento(seg, "pilula") is None, timeout=2000)
+    assert seg.pilula == QRectF(seg.botao(0).geometry())
+
+
+def test_sem_animacao_a_pilula_salta(qtbot):
+    from PySide6.QtCore import QRectF
+    seg = _segmentado(qtbot)
+    seg.escolher(1)
+    assert movimento.em_andamento(seg, "pilula") is None and seg.pilula == QRectF(seg.botao(1).geometry())

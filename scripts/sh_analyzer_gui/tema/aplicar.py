@@ -334,16 +334,17 @@ QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::su
     background: none; border: none; width: 0; height: 0; }}
 QLineEdit[invalido="true"], QComboBox[invalido="true"], QPlainTextEdit[invalido="true"] {{ border-color: {t.erro}; }}
 QComboBox QLineEdit {{ background: transparent; border: none; padding: 0; }}
-QWidget[segmentado="true"] {{ background: {t.superficie}; border: 1px solid {t.borda}; border-radius: 8px; }}
+QWidget[segmentado="true"] {{ background: {t.superficie}; border: 1px solid {t.borda}; border-radius: 8px;
+                             qproperty-raio_da_pilula: 6; }}
 QWidget[segmentado="true"] QToolButton {{ background: transparent; border: none; border-radius: 6px; color: {t.texto2};
                                   padding: 4px 12px; }}
 QWidget[segmentado="true"][compacto="true"] QToolButton {{ padding: 4px 4px; }}
-QWidget#barra_da_vista QWidget[segmentado="true"] {{ border-radius: 7px; }}
+QWidget#barra_da_vista QWidget[segmentado="true"] {{ border-radius: 7px; qproperty-raio_da_pilula: 5; }}
 QWidget#barra_da_vista QWidget[segmentado="true"] QToolButton {{ padding: 2px 9px; border-radius: 5px; }}
-QWidget[segmentado="true"] QToolButton:checked {{ background: {_rgba(t.acento, 0.13)}; color: {t.acento}; font-weight: 600; }}
+QWidget[segmentado="true"] QToolButton:checked {{ color: {t.acento}; font-weight: 600; }}
 QWidget[segmentado="true"] QToolButton:hover:!checked {{ color: {t.texto}; }}
 QWidget[segmentado="true"] QToolButton:disabled {{ color: {t.mudo}; }}
-QWidget[segmentado="true"] QToolButton:checked:disabled {{ background: {t.superficie}; color: {t.mudo}; }}
+QWidget[segmentado="true"] QToolButton:checked:disabled {{ color: {t.mudo}; }}
 QFrame#cartao {{ background: {t.afundada}; border: 1px solid {t.borda}; border-radius: 8px; }}
 QFrame#cartao QLabel#rotulo {{ color: {t.mudo}; }}
 QFrame#cartao QLabel#unidade {{ color: {t.texto2}; }}

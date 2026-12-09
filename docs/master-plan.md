@@ -638,6 +638,10 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   selecionada desliza até a opção nova em 160 ms. É pintura própria do indicador, com um `QRectF` animado.
 - **Pronto quando.** A geometria final igual à do botão escolhido (teste); nenhum quadro com a pílula fora do
   controle.
+- **Feito em 09/12/2026**: o `Segmentado` pinta a pílula (o QSS do botão marcado só dá a cor e o peso do texto) e a
+  anima pela propriedade `pilula`; o raio vem do QSS (`qproperty-raio_da_pilula`, 5 px na barra da vista). Uma
+  escolha no meio de um deslize parte de onde a pílula está. Vale para todo segmentado, as áreas da barra superior
+  incluídas.
 
 **MOV-04 — Os painéis que abrem e fecham** · P2 · M
 - **Por quê.** Animar a largura de um dock refaz o leiaute dos gráficos a cada quadro, o que é caro.

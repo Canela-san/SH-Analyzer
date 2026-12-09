@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import math
 
-from PySide6.QtCore import QPoint, QRectF, QSize, Qt, Signal
+from PySide6.QtCore import Property, QPoint, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (
     QButtonGroup,
@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..tema import movimento
 from ..tema.aplicar import aparencia
 from ..tema.fontes import com_algarismos_tabulares
 from ..tema.icones import IconeDoTema, icone
@@ -162,9 +163,13 @@ class CampoComUnidade(QLineEdit):
 class Segmentado(QWidget):
     """O seletor segmentado: opções exclusivas lado a lado, com ícone se quiser. ``escolhaMudou(int)`` dá o índice
     escolhido. Uma opção pode ser desabilitada (:meth:`habilitar`), com a dica do porquê. Com ``colunas``, as opções
-    quebram a linha a cada tantas (os sete formatos da exportação, na largura da lateral)."""
+    quebram a linha a cada tantas (os sete formatos da exportação, na largura da lateral).
+
+    A "pílula" da escolhida é pintada aqui, e não pelo QSS do botão: ela desliza até a opção nova em 160 ms (MOV-03,
+    pelo ``tema.movimento``). O raio dela vem do QSS (``qproperty-raio_da_pilula``)."""
 
     escolhaMudou = Signal(int)
+    DESLIZE_MS = 160
 
     def __init__(self, opcoes: list[str], escolhida: int = 0, parent: QWidget | None = None, *,
                  icones: list[str] | None = None, colunas: int | None = None):
@@ -199,7 +204,65 @@ class Segmentado(QWidget):
             else:
                 linha.addWidget(b, i // colunas, i % colunas)
         self._grupo.button(escolhida).setChecked(True)
+        self._pilula: QRectF | None = None               # só durante o deslize; parada, é a do botão escolhido
+        self._raio = 6.0
+        self._antes = escolhida
+        self._grupo.idToggled.connect(self._ao_marcar)
         self._grupo.idToggled.connect(lambda i, marcado: marcado and self.escolhaMudou.emit(i))
+
+    def _ler_pilula(self) -> QRectF:
+        if self._pilula is not None:
+            return QRectF(self._pilula)
+        b = self._grupo.checkedButton()
+        return QRectF(b.geometry()) if b is not None else QRectF()
+
+    def _escrever_pilula(self, retangulo: QRectF) -> None:
+        self._pilula = QRectF(retangulo)
+        self.update()
+
+    pilula = Property(QRectF, _ler_pilula, _escrever_pilula)
+
+    def _ler_raio(self) -> float:
+        return self._raio
+
+    def _escrever_raio(self, raio: float) -> None:
+        self._raio = float(raio)
+        self.update()
+
+    raio_da_pilula = Property(float, _ler_raio, _escrever_raio)
+
+    def _ao_marcar(self, indice: int, marcado: bool) -> None:
+        if not marcado:
+            return
+        antes, self._antes = self._antes, indice
+        botao_de_antes = self._grupo.button(antes)
+        if self._pilula is not None:
+            origem = QRectF(self._pilula)                # do meio do caminho de um deslize anterior
+        elif botao_de_antes is not None and antes != indice:
+            origem = QRectF(botao_de_antes.geometry())
+        else:
+            return
+        if not self.isVisible():
+            return
+        movimento.animar(self, "pilula", origem, QRectF(self._grupo.button(indice).geometry()), self.DESLIZE_MS,
+                         movimento.ENTRADA, ao_terminar=self._assentar)
+
+    def _assentar(self) -> None:
+        self._pilula = None
+        self.update()
+
+    def paintEvent(self, _evento) -> None:
+        b = self._grupo.checkedButton()
+        retangulo = self._ler_pilula()
+        if b is None or not b.isEnabled() or retangulo.isEmpty():
+            return
+        cor = QColor(aparencia().tema.acento)
+        cor.setAlphaF(0.13)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(cor)
+        p.drawRoundedRect(retangulo, self._raio, self._raio)
 
     @property
     def escolhida(self) -> int:
