@@ -48,6 +48,7 @@ from ... import idioma
 from ...ajuda import SECAO_DO_TIPO
 from ...componentes.barra_da_vista import BarraDaVista
 from ...componentes.basicos import CampoComUnidade, Segmentado
+from ...componentes.esqueleto import EsqueletoAdiado
 from ...componentes.numeros import decimal, formatar_si
 from ...configuracao import pasta_dos_limites
 from ...dados import espectros as esp
@@ -100,6 +101,7 @@ class VistaLigada(QWidget):
         self.aguardando = False
         self._tempo = None
         self._tarefa = None
+        self._esqueleto: EsqueletoAdiado | None = None     # MOV-07: o esqueleto do gráfico, na primeira conta
         self._caixa_ligada = None
         self._mira = None
         coluna = QVBoxLayout(self)
@@ -390,6 +392,7 @@ class VistaLigada(QWidget):
         chave = (id(traco), r.fonte, r.canal, r.cadeia, r.ganho, r.offset, a, b, da_conta, pronta is not None,
                  chave_extra)
         if chave == self._chave_calculada and not self.aguardando:
+            self._terminar_o_esqueleto()
             self.opcoes_calculadas = opcoes    # o mesmo trecho com as mesmas opções da conta: nada a refazer
             self._mostrar_info()
             return
@@ -406,6 +409,7 @@ class VistaLigada(QWidget):
             if tarefa is not self._tarefa or not isValid(self):
                 return
             self._tarefa = None
+            self._terminar_o_esqueleto()
             if tarefa.estado != "concluida":
                 if tarefa.estado == "falhou":
                     self.info.setText(tarefa.erro)
@@ -426,6 +430,20 @@ class VistaLigada(QWidget):
         self._tarefa = self.tarefas.iniciar(self.tr("{} de {}").format(self.nome_da_conta, traco.nome), calcular,
                                             f"{self.vista.tipo}-{self.vista.id}", mostrar=grande,
                                             ao_terminar=terminou)
+        if self.resultado is None:
+            self._comecar_o_esqueleto()
+
+    def _comecar_o_esqueleto(self) -> None:
+        """O esqueleto no lugar do gráfico, se a conta passar de 300 ms (MOV-07). Só na primeira conta: um recálculo
+        (o zoom mudou o trecho) mantém o resultado de antes à vista até o novo chegar."""
+        alvo = getattr(self, "grafico", None) or self
+        if self._esqueleto is None or self._esqueleto.alvo is not alvo:
+            self._esqueleto = EsqueletoAdiado(alvo)
+        self._esqueleto.comecar()
+
+    def _terminar_o_esqueleto(self) -> None:
+        if self._esqueleto is not None:
+            self._esqueleto.terminar()
 
     def _mostrar_info(self) -> None:
         partes = [self._nota] if getattr(self, "_nota", "") else []

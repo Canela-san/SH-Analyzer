@@ -675,6 +675,12 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   mostra um esqueleto com um brilho que varre em 1,2 s onde o resultado vai aparecer, e o anel de progresso no chip de
   tarefas. Abaixo de 300 ms, nada aparece: sem piscar.
 - **Pronto quando.** Teste com uma tarefa lenta falsa; o resultado substitui o esqueleto sem salto de leiaute.
+- **Feito em 09/12/2026**: o `componentes/esqueleto.py` (o `EsqueletoAdiado` só mostra depois de 300 ms; o
+  `Esqueleto` é opaco, fora do leiaute, e acompanha o tamanho do gráfico) no espectro e nas vistas de análise (a
+  qualidade, o espectrograma, as bandas, os harmônicos, os eventos, o histograma, o XY e a transferência). Só na
+  primeira conta da vista: o recálculo de um zoom mantém o resultado de antes à vista. O anel de progresso fica na
+  barra de status, ao lado do nome da tarefa (gira enquanto ela não dá a fração). A montagem das seções da
+  Aquisição ficou de fora: ela já monta antes de a janela abrir.
 
 **MOV-08 — O estado vivo** · P3 · P
 - **Como.**

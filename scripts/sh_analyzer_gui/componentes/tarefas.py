@@ -3,7 +3,8 @@ espera a vez: as pesadas rodam uma de cada vez) e o botão de cancelar. Some da 
 
 from __future__ import annotations
 
-from PySide6.QtCore import QSize, Signal
+from PySide6.QtCore import QRectF, QSize, Qt, QVariantAnimation, Signal
+from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -16,8 +17,82 @@ from PySide6.QtWidgets import (
 )
 
 from ..servicos.tarefas import GerenciadorDeTarefas, Tarefa
+from ..tema import movimento
+from ..tema.aplicar import aparencia
 from ..tema.icones import IconeDoTema
 from .painel import EstadoVazio
+
+
+class AnelDeProgresso(QWidget):
+    """O anel de progresso da barra de status (MOV-07), ao lado do nome da tarefa: a fração da primeira tarefa à vista;
+    sem fração ainda, um arco que gira (parado com o "reduzir movimento"). Some sem tarefa."""
+
+    LADO = 14
+    GIRO_MS = 1200
+
+    def __init__(self, tarefas: GerenciadorDeTarefas, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.tarefas = tarefas
+        self.setFixedSize(self.LADO + 4, self.LADO + 4)
+        self.setObjectName("anel_das_tarefas")
+        self.fracao = 0.0
+        self.giro = 0.0
+        self._giro: QVariantAnimation | None = None
+        tarefas.tarefaEntrou.connect(self._entrou)
+        tarefas.tarefaSaiu.connect(lambda _t: self._atualizar())
+        self.hide()
+
+    def _entrou(self, tarefa: Tarefa) -> None:
+        tarefa.progressoMudou.connect(self._progresso)
+        self._atualizar()
+
+    def _progresso(self, tarefa: Tarefa, fracao: float) -> None:
+        ativas = self.tarefas.visiveis
+        if ativas and tarefa is ativas[0]:
+            self.fracao = fracao
+            self._girar(fracao <= 0.0)
+            self.update()
+
+    def _atualizar(self) -> None:
+        ativas = self.tarefas.visiveis
+        self.setVisible(bool(ativas))
+        self.fracao = ativas[0].progresso if ativas else 0.0
+        self._girar(bool(ativas) and self.fracao <= 0.0)
+        self.update()
+
+    def _girar(self, girando: bool) -> None:
+        if girando and self._giro is None and not movimento.sem_animacao():
+            giro = QVariantAnimation(self)
+            giro.setStartValue(0.0)
+            giro.setEndValue(360.0)
+            giro.setDuration(self.GIRO_MS)
+            giro.setLoopCount(-1)
+            giro.valueChanged.connect(self._virar)
+            giro.start()
+            self._giro = giro
+        elif not girando and self._giro is not None:
+            self._giro.stop()
+            self._giro.deleteLater()
+            self._giro = None
+
+    def _virar(self, graus: float) -> None:
+        self.giro = graus
+        self.update()
+
+    def paintEvent(self, _evento) -> None:
+        t = aparencia().tema
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        r = QRectF(2.0, 2.0, self.LADO, self.LADO)
+        p.setPen(QPen(QColor(t.borda), 2.0))
+        p.drawEllipse(r)
+        caneta = QPen(QColor(t.acento), 2.0)
+        caneta.setCapStyle(Qt.PenCapStyle.RoundCap)
+        p.setPen(caneta)
+        if self.fracao > 0.0:
+            p.drawArc(r, 90 * 16, -round(360 * 16 * min(self.fracao, 1.0)))
+        else:
+            p.drawArc(r, round((90 - self.giro) * 16), -90 * 16)
 
 
 class _LinhaDaTarefa(QWidget):

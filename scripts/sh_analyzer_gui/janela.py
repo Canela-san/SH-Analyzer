@@ -97,7 +97,7 @@ from .componentes.painel_solto import EstadoDoPainel, PainelFixavel
 from .componentes.paleta import DialogoDeAtalhos, PaletaDeComandos
 from .componentes.primeiros_passos import NOME_DO_EXEMPLO, Passo, PrimeirosPassos, gerar_exemplo
 from .componentes.primeiros_passos import ja_vistos as primeiros_passos_vistos
-from .componentes.tarefas import ListaDeTarefas
+from .componentes.tarefas import AnelDeProgresso, ListaDeTarefas
 from .componentes.toast import Toast
 from .componentes.versao_nova import CartaoDeVersaoNova
 from .configuracao import gravar, ler_bytes
@@ -1160,6 +1160,8 @@ class JanelaPrincipal(QMainWindow):
         self.status_por_area.addWidget(self.status_da_placa)
         self.status_por_area.addWidget(self.status_da_figura)
         barra.addWidget(self.status_por_area, 1)
+        self.anel_das_tarefas = AnelDeProgresso(self.tarefas)      # MOV-07
+        barra.addPermanentWidget(self.anel_das_tarefas)
         self.status_tarefa = QLabel()
         self.status_tarefa.setObjectName("status_tarefa")
         barra.addPermanentWidget(self.status_tarefa)

@@ -54,6 +54,7 @@ from ... import idioma
 from ...componentes.barra_da_vista import BarraDaVista
 from ...componentes.basicos import CampoComUnidade, Segmentado
 from ...componentes.chip import ChipDeTraco
+from ...componentes.esqueleto import EsqueletoAdiado
 from ...componentes.fluxo import LayoutDeFluxo
 from ...componentes.numeros import decimal, formatar_si, separador_decimal
 from ...componentes.toast import Toast
@@ -174,6 +175,7 @@ class VistaDeEspectro(QWidget):
         self._fontes_ouvidas: set = set()
         self._tempo = None
         self._tarefa = None
+        self._esqueleto: EsqueletoAdiado | None = None     # MOV-07: o esqueleto do gráfico, no primeiro espectro
         self._marcas_desenhadas: list = []
         self._prontos_desenhados: list[ResultadoDoTraco] = []      # os que têm curva (para refazer as marcas)
         self._espectros: dict[tuple, api.Espectro] = {}      # a conta de cada trecho, para não refazer
@@ -549,6 +551,8 @@ class VistaDeEspectro(QWidget):
             itens.append((traco, unidade, trecho, chave, (chave, o.escala, self._n_picos(), o.harmonicos)))
         faltam = [item for item in itens if item[4] not in self._desenhos]
         if not faltam:
+            if self._esqueleto is not None:
+                self._esqueleto.terminar()          # a conta de antes, cancelada, não vai terminar
             self._mostrar_resultados(o, itens, {}, {}, {})
             return
         prontos = dict(self._espectros)
@@ -577,11 +581,17 @@ class VistaDeEspectro(QWidget):
         grande = sum(item[2].n_amostras for item in faltam) > AMOSTRAS_PARA_MOSTRAR_A_TAREFA
         self._tarefa = self.tarefas.iniciar(self.tr("Espectro de {}").format(self.vista.nome), calcular,
                                             f"espectro-{self.vista.id}", mostrar=grande, ao_terminar=self._terminou)
+        if not self.resultados:                     # MOV-07: só no primeiro espectro; um recálculo mantém o de antes
+            if self._esqueleto is None:
+                self._esqueleto = EsqueletoAdiado(self.grafico)
+            self._esqueleto.comecar()
 
     def _terminou(self, tarefa) -> None:
         if tarefa is not self._tarefa or not isValid(self):
             return
         self._tarefa = None
+        if self._esqueleto is not None:
+            self._esqueleto.terminar()
         if tarefa.estado == "concluida":
             self._mostrar_resultados(*tarefa.resultado)
         elif tarefa.estado == "falhou":

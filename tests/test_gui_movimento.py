@@ -136,9 +136,9 @@ def test_o_toast_anima_pelo_modulo(com_movimento, qtbot):
 
 @pytest.fixture
 def janela(qapp, config_limpa, qtbot):
+    from dialogos_falsos import DialogosFalsos
     from sh_analyzer_gui.app import criar_aplicacao
     from sh_analyzer_gui.janela import JanelaPrincipal
-    from dialogos_falsos import DialogosFalsos
     criar_aplicacao([], tema="escuro")
     j = JanelaPrincipal()
     j.controle.dialogos = DialogosFalsos()
@@ -316,9 +316,9 @@ def test_a_paleta_esmaece_sem_atrasar_o_teclado(com_movimento, janela, qtbot, mo
 
 
 def test_os_dialogos_esmaecem_ao_abrir(com_movimento, qtbot, monkeypatch):
+    from sh_analyzer_gui.componentes.barra_da_vista import MenuQueFica
     from sh_analyzer_gui.componentes.dialogo_de_erro import DialogoDeErro
     from sh_analyzer_gui.componentes.paleta import DialogoDeAtalhos, PaletaDeComandos
-    from sh_analyzer_gui.componentes.barra_da_vista import MenuQueFica
     for classe in (DialogoDeErro, DialogoDeAtalhos, PaletaDeComandos, MenuQueFica):
         assert issubclass(classe, movimento.AparecerEsmaecendo), classe
     monkeypatch.setattr(movimento, "PLATAFORMAS_COM_OPACIDADE", frozenset())     # o Wayland: aparece na hora
@@ -326,3 +326,79 @@ def test_os_dialogos_esmaecem_ao_abrir(com_movimento, qtbot, monkeypatch):
     qtbot.addWidget(dialogo)
     dialogo.show()
     assert movimento.em_andamento(dialogo, "windowOpacity") is None and dialogo.windowOpacity() == 1.0
+
+
+def test_o_esqueleto_so_aparece_depois_de_300_ms(com_movimento, qtbot):
+    """MOV-07: uma conta rápida não mostra nada; uma lenta mostra o esqueleto por cima do alvo, fora do leiaute, e o
+    resultado o substitui sem mudar nada de lugar."""
+    from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
+    from sh_analyzer_gui.componentes.esqueleto import Esqueleto, EsqueletoAdiado
+    pai = QWidget()
+    qtbot.addWidget(pai)
+    coluna = QVBoxLayout(pai)
+    alvo, embaixo = QLabel("o gráfico"), QLabel("a linha de informação")
+    coluna.addWidget(alvo, 1)
+    coluna.addWidget(embaixo)
+    pai.resize(500, 300)
+    pai.show()
+    qtbot.waitExposed(pai)
+    adiado = EsqueletoAdiado(alvo, atraso_ms=60)
+    adiado.comecar()
+    adiado.terminar()                                       # a conta rápida
+    qtbot.wait(120)
+    assert not alvo.findChildren(Esqueleto)
+    antes = (alvo.geometry(), embaixo.geometry())
+    adiado.comecar()                                        # a lenta
+    qtbot.waitUntil(lambda: bool(alvo.findChildren(Esqueleto)), timeout=2000)
+    esqueleto = adiado.esqueleto
+    assert esqueleto.geometry() == alvo.rect() and esqueleto.isVisible()
+    fases = {esqueleto.fase}
+    qtbot.waitUntil(lambda: fases.add(esqueleto.fase) or len(fases) > 3, timeout=2000)   # o brilho varre
+    pai.resize(600, 320)
+    qtbot.waitUntil(lambda: esqueleto.geometry() == alvo.rect(), timeout=1000)
+    pai.resize(500, 300)
+    qtbot.waitUntil(lambda: alvo.geometry() == antes[0], timeout=1000)
+    adiado.terminar()
+    assert (alvo.geometry(), embaixo.geometry()) == antes and not esqueleto.isVisible()
+
+
+def test_sem_animacao_o_esqueleto_fica_parado(qtbot):
+    from PySide6.QtWidgets import QLabel
+    from sh_analyzer_gui.componentes.esqueleto import Esqueleto
+    alvo = QLabel("x")
+    qtbot.addWidget(alvo)
+    alvo.show()
+    esqueleto = Esqueleto(alvo)
+    assert esqueleto._varredura is None
+    esqueleto.grab()
+
+
+def test_a_conta_lenta_mostra_o_esqueleto_e_o_anel(com_movimento, janela, qtbot, monkeypatch):
+    """MOV-07 com uma conta lenta falsa (o espectrograma que leva 0,6 s): o esqueleto cobre o gráfico, o anel
+    aparece na barra de status, e o resultado substitui o esqueleto sem mudar o leiaute."""
+    import time
+
+    from sh_analyzer_gui.areas.analise.vistas_de_mapa import VistaDeEspectrograma
+    from sh_analyzer_gui.componentes.esqueleto import Esqueleto
+    original = VistaDeEspectrograma._conta_com
+
+    def lenta(self, *args, **kwargs):
+        time.sleep(0.6)
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(VistaDeEspectrograma, "_conta_com", lenta)
+    monkeypatch.setattr("sh_analyzer_gui.areas.analise.vistas_de_mapa.AMOSTRAS_PARA_MOSTRAR_A_TAREFA", 0)
+    janela.abrir_o_exemplo()
+    fonte = janela.projeto.fontes[0]
+    qtbot.waitUntil(lambda: fonte.integridade == "confere", timeout=20_000)
+    janela.area.plotar_canal(fonte, fonte.canais[0].numero)
+    janela.area.abrir_analise("espectrograma")
+    vista = next(w for w in janela.findChildren(VistaDeEspectrograma) if w.isVisible())
+    qtbot.waitUntil(lambda: bool(vista.grafico.findChildren(Esqueleto)), timeout=5000)
+    assert janela.anel_das_tarefas.isVisible()
+    antes = vista.grafico.geometry()
+    qtbot.waitUntil(lambda: vista.resultado is not None or bool(vista.erro), timeout=20_000)
+    assert vista.resultado is not None, (vista.erro, vista.aguardando, vista.info.text())
+    assert not [e for e in vista.grafico.findChildren(Esqueleto) if e.isVisible()]
+    assert vista.grafico.geometry() == antes
+    qtbot.waitUntil(lambda: not janela.anel_das_tarefas.isVisible(), timeout=5000)
