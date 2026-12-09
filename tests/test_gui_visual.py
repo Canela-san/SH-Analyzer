@@ -221,3 +221,46 @@ def test_os_primeiros_passos_no_painel_mais_estreito_nao_espremem(janela, qtbot)
             assert rotulo.height() >= rotulo.heightForWidth(rotulo.width()), rotulo.text()[:40]
     assert cartao.titulo.width() >= cartao.titulo.sizeHint().width()
     janela.painel_projeto.setMaximumWidth(16_777_215)
+
+
+def test_a_aba_que_desliza_leva_o_texto_junto(janela, qtbot):
+    """Ao arrastar uma aba de vista, a vizinha desliza com o ícone, o texto e o × juntos: o texto não pula para o lugar
+    final antes do resto (o QStyleSheetStyle do Qt 6 o punha no tabRect; componentes/basicos.BarraDeAbas)."""
+    from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+    from PySide6.QtGui import QMouseEvent
+    from PySide6.QtWidgets import QApplication, QStyle, QStyleOptionTab, QTabBar
+    fonte = _exemplo(janela, qtbot)
+    janela.area.plotar_canal(fonte, fonte.canais[0].numero)
+    janela.area.abrir_espectro()
+    qtbot.wait(100)
+    barra = janela.vistas.tabBar()
+    assert barra.count() == 2
+
+    def mouse(tipo, pos, botoes):
+        QApplication.sendEvent(barra, QMouseEvent(tipo, QPointF(pos), QPointF(barra.mapToGlobal(pos)),
+                                                  Qt.MouseButton.LeftButton, botoes, Qt.KeyboardModifier.NoModifier))
+
+    r0, r1 = barra.tabRect(0), barra.tabRect(1)
+    inicio, alvo = r0.center(), r1.center() + QPoint(r1.width() // 3, 0)
+    mouse(QEvent.Type.MouseButtonPress, inicio, Qt.MouseButton.LeftButton)
+    for k in range(1, 5):                            # passa do meio da vizinha: ela começa a deslizar
+        mouse(QEvent.Type.MouseMove, inicio + (alvo - inicio) * k / 8, Qt.MouseButton.LeftButton)
+        QApplication.processEvents()
+    imagem = barra.grab().toImage()
+    vizinha = next(i for i in range(barra.count()) if i != barra.currentIndex())
+    opcao = QStyleOptionTab()
+    QTabBar.initStyleOption(barra, opcao, vizinha)
+    final = barra.style().subElementRect(QStyle.SubElement.SE_TabBarTabText, opcao, barra)
+    x_do_x = barra.tabButton(vizinha, QTabBar.ButtonPosition.RightSide).x()
+    lugar_do_x = barra.style().subElementRect(QStyle.SubElement.SE_TabBarTabRightButton, opcao, barra).x()
+    deslocamento = x_do_x - lugar_do_x
+    assert abs(deslocamento) > 20                    # a vizinha está no meio do caminho
+    arrastada = barra.tabButton(barra.currentIndex(), QTabBar.ButtonPosition.RightSide)
+    tapado = range(arrastada.x() - barra.tabRect(barra.currentIndex()).width(), arrastada.x() + arrastada.width())
+    animado = range(final.left() + deslocamento - 30, final.right() + deslocamento + 30)
+    fundo = imagem.pixelColor(final.left(), final.top()).lightness()
+    texto_no_lugar_final = sum(
+        1 for x in range(final.left(), final.right()) if x not in tapado and x not in animado
+        for y in range(final.top(), final.bottom()) if imagem.pixelColor(x, y).lightness() > fundo + 60)
+    mouse(QEvent.Type.MouseButtonRelease, alvo, Qt.MouseButton.NoButton)
+    assert texto_no_lugar_final == 0

@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
 from shiboken6 import isValid
 
 from ..tema import movimento
+from .basicos import BarraDeAbas
 
 DISPOSICOES = ("uma", "lado_a_lado", "empilhadas", "uma_e_duas", "dois_por_dois")
 CELULAS = {"uma": 1, "lado_a_lado": 2, "empilhadas": 2, "uma_e_duas": 3, "dois_por_dois": 4}
@@ -133,7 +134,7 @@ class AbasEmGrade(QWidget):
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
-        self._barra = QTabBar()
+        self._barra = BarraDeAbas()        # o texto acompanha a aba arrastada (ver basicos.BarraDeAbas)
         self._barra.setObjectName("abas_das_vistas")
         self._barra.setExpanding(False)
         self._barra.setDrawBase(False)

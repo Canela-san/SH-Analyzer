@@ -46,7 +46,7 @@ from PySide6.QtWidgets import (
 from shiboken6 import isValid
 
 from ... import preferencias
-from ...componentes.basicos import Botao
+from ...componentes.basicos import BarraDeAbas, Botao
 from ...componentes.painel import EstadoVazio
 from ...componentes.toast import Toast
 from ...servicos.conexao_da_placa import ConexaoDaPlaca
@@ -409,6 +409,7 @@ class Terminal(QWidget):
             cabecalho.addWidget(botao, 0, Qt.AlignmentFlag.AlignTop)
 
         self.abas = QTabWidget()
+        self.abas.setTabBar(BarraDeAbas())          # o texto acompanha a aba arrastada
         self.abas.setObjectName("abas_do_terminal")
         self.abas.setDocumentMode(True)
         self.abas.setMovable(True)                  # o × de cada aba é nosso (o mesmo das vistas da Análise)

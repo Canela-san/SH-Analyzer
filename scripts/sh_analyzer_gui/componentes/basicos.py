@@ -20,6 +20,9 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSizePolicy,
+    QStyle,
+    QStyleOptionTab,
+    QTabBar,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -323,6 +326,59 @@ class Interruptor(QCheckBox):
         p.setBrush(bolinha)
         p.drawEllipse(QRectF(x, trilho.top() + 3, lado, lado))
         p.end()
+
+
+class BarraDeAbas(QTabBar):
+    """A barra de abas que se arrastam com o texto junto do ícone e do ×.
+
+    Com o QSS do tema (o ``padding`` do ``QTabBar::tab``), o ``QStyleSheetStyle`` do Qt 6 põe o texto da aba no
+    ``tabRect(tabIndex)``, a posição final, e não no retângulo que a animação desloca: ao arrastar uma aba, as vizinhas
+    deslizavam com o ícone e o ×, e o texto pulava na hora. O deslocamento de cada aba está no × dela (o Qt o move junto
+    com a aba): enquanto uma aba desliza, o Qt a pinta sem o texto, e a barra pinta o texto no lugar deslocado. Parada,
+    a pintura é toda do Qt."""
+
+    def __init__(self, parent: QWidget | None = None):
+        super().__init__(parent)
+        self._deslizando: dict[int, QPoint] = {}
+
+    def _deslocamento(self, indice: int) -> QPoint | None:
+        """Quanto a aba ``indice`` está fora do lugar (a animação do arrasto), pelo × dela; ``None`` sem o ×."""
+        botao = self.tabButton(indice, QTabBar.ButtonPosition.RightSide)
+        if botao is None or botao.isHidden():
+            return None
+        opcao = QStyleOptionTab()
+        super().initStyleOption(opcao, indice)
+        lugar = self.style().subElementRect(QStyle.SubElement.SE_TabBarTabRightButton, opcao, self)
+        return botao.pos() - lugar.topLeft()
+
+    def initStyleOption(self, opcao: QStyleOptionTab, indice: int) -> None:  # noqa: N802 -- o nome do Qt
+        super().initStyleOption(opcao, indice)
+        if indice in self._deslizando:
+            opcao.text = ""                       # o texto desta, a barra pinta (paintEvent)
+
+    def paintEvent(self, evento) -> None:
+        deslizando = {}
+        for i in range(self.count()):
+            d = self._deslocamento(i)
+            if d is not None and not d.isNull():
+                deslizando[i] = d
+        self._deslizando = deslizando
+        try:
+            super().paintEvent(evento)
+        finally:
+            self._deslizando = {}
+        if not deslizando:
+            return
+        t = aparencia().tema
+        p = QPainter(self)
+        p.setFont(self.font())
+        for i, d in deslizando.items():
+            opcao = QStyleOptionTab()
+            super().initStyleOption(opcao, i)
+            texto = self.style().subElementRect(QStyle.SubElement.SE_TabBarTabText, opcao, self).translated(d)
+            selecionada = bool(opcao.state & QStyle.StateFlag.State_Selected)
+            p.setPen(QColor(t.texto if selecionada else t.texto2))
+            p.drawText(texto, int(Qt.AlignmentFlag.AlignCenter) | int(Qt.TextFlag.TextShowMnemonic), opcao.text)
 
 
 class RolagemVertical(QScrollArea):
