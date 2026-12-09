@@ -381,11 +381,13 @@ class BarraDaVista(QWidget):
     # ------------------------------------------------------------------ o texto das ferramentas
 
     def _largura_das_ferramentas(self, com_texto: bool) -> int:
+        """A largura de todas as ferramentas na barra, as que estão no "Mais" também (sem o "Mais"): a decisão do
+        texto e a do meio não dependem do que o "Mais" levou, e a conta dá o mesmo a cada chamada."""
         total = 0
         visiveis = 0
         for i in range(self._linha_das_ferramentas.count()):
             w = self._linha_das_ferramentas.itemAt(i).widget()
-            if w is None or w.isHidden():
+            if w is None or w is self.mais or (w.isHidden() and w not in self._fora):
                 continue
             visiveis += 1
             if w is self.exibir:
