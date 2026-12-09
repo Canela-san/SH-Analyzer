@@ -41,6 +41,7 @@ from shiboken6 import isValid
 
 from ...componentes.barra_da_vista import BarraDaVista
 from ...componentes.basicos import Botao
+from ...componentes.linha_de_informacao import LinhaDeInformacao
 from ...componentes.numeros import decimal, formatar_si
 from ...dados import perfis_de_sonda as ps
 from ...dados.cadeia import CorrecaoSonda
@@ -79,9 +80,7 @@ class VistaDePerfis(QWidget):
         self.abrir = Botao(self.tr("Abrir um perfil…"), "secundario", "pasta")
         self.abrir.setObjectName("abrir_perfil")
         self.abrir.clicked.connect(self._abrir_um_perfil)
-        self.info = QLabel()
-        self.info.setObjectName("info_sonda")
-        self.info.setWordWrap(True)
+        self.info = LinhaDeInformacao("info_sonda")          # VIS-06: uma linha, o resto na dica
         self.info.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         barra.adicionar_escolha(self.abrir)
         barra.adicionar_no_meio(self.info)

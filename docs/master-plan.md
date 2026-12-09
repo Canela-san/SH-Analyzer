@@ -781,6 +781,9 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
 - **Como.** Uma linha só, cortada com reticências e o texto inteiro na dica, no mesmo formato em todas as vistas
   (`gui-melhorias.md`, 10.2).
 - **Pronto quando.** Nenhuma vista com a linha em duas linhas nas fotos a 1 280 px.
+- **Feito em 09/12/2026**: o `componentes/linha_de_informacao.py` (o `text()` devolve o texto inteiro, e a dica o
+  mostra quando ele não cabe) no espectro, nas vistas de análise e na das sondas; ela não pede largura. A foto do
+  espectro a 1 280 px tem a linha numa linha só.
 
 **VIS-07 — Os ícones num só traço** · P3 · M
 - **Como.** Adotar um conjunto gratuito e completo (Lucide, ISC, ou Tabler, MIT) para todos os ícones. O

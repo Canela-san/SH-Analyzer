@@ -49,6 +49,7 @@ from ...ajuda import SECAO_DO_TIPO
 from ...componentes.barra_da_vista import BarraDaVista
 from ...componentes.basicos import CampoComUnidade, Segmentado
 from ...componentes.esqueleto import EsqueletoAdiado
+from ...componentes.linha_de_informacao import LinhaDeInformacao
 from ...componentes.numeros import decimal, formatar_si
 from ...configuracao import pasta_dos_limites
 from ...dados import espectros as esp
@@ -146,9 +147,7 @@ class VistaLigada(QWidget):
                                  (f.acao_valores, "valores", None), (self.acao_cursores, "cursores", None)):
             barra.adicionar_ferramenta(acao, nome, menu=menu)
         barra.adicionar_ajuda(SECAO_DO_TIPO.get(vista.tipo, "janela"))
-        self.info = QLabel()
-        self.info.setObjectName("info_vista")
-        self.info.setWordWrap(True)
+        self.info = LinhaDeInformacao("info_vista")          # VIS-06: uma linha, o resto na dica
         self.info.setContentsMargins(10, 2, 10, 4)
         coluna.addWidget(self.info)
         self._espera = QTimer(self)

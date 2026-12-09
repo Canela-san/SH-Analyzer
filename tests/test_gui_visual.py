@@ -116,3 +116,29 @@ def test_o_painel_de_baixo_comeca_recolhido_e_abre_na_primeira_medida(janela, qt
     janela.area.plotar_canal(fonte, fonte.canais[1].numero)    # a medida nova não o abre mais
     qtbot.wait(100)
     assert janela.dock_inferior.isHidden()
+
+
+def test_a_linha_de_informacao_tem_uma_linha_so(janela, qtbot):
+    """VIS-06: a 1 280 px, a linha do espectro (a mais comprida) fica numa linha, cortada com reticências, e o texto
+    inteiro vai para a dica."""
+    from sh_analyzer_gui.areas.analise.vista_espectro import VistaDeEspectro
+    fonte = _exemplo(janela, qtbot)
+    janela.area.plotar_canal(fonte, fonte.canais[0].numero)
+    janela.area.abrir_espectro()
+    vista = next(w for w in janela.findChildren(VistaDeEspectro) if w.isVisible())
+    qtbot.waitUntil(lambda: bool(vista.resultados), timeout=20_000)
+    info = vista.info
+    inteiro = info.text()
+    assert " · " in inteiro
+    margens = info.contentsMargins()
+    assert info.height() <= info.fontMetrics().height() + margens.top() + margens.bottom() + 4
+    if info.fontMetrics().horizontalAdvance(inteiro) > info.contentsRect().width():
+        assert info.toolTip() == inteiro and "…" in QLabel_texto(info)
+    else:
+        assert info.toolTip() == ""
+
+
+def QLabel_texto(rotulo) -> str:  # noqa: N802
+    """O texto que o rótulo mostra (o ``text()`` da linha de informação devolve o inteiro)."""
+    from PySide6.QtWidgets import QLabel
+    return QLabel.text(rotulo)

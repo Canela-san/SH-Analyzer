@@ -47,7 +47,7 @@ import pyqtgraph as pg
 import supraharmonicos.api as api
 from PySide6.QtCore import QLineF, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QFontMetricsF, QKeySequence, QPen
-from PySide6.QtWidgets import QGraphicsItem, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QGraphicsItem, QVBoxLayout, QWidget
 from shiboken6 import isValid
 
 from ... import idioma
@@ -56,6 +56,7 @@ from ...componentes.basicos import CampoComUnidade, Segmentado
 from ...componentes.chip import ChipDeTraco
 from ...componentes.esqueleto import EsqueletoAdiado
 from ...componentes.fluxo import LayoutDeFluxo
+from ...componentes.linha_de_informacao import LinhaDeInformacao
 from ...componentes.numeros import decimal, formatar_si, separador_decimal
 from ...componentes.toast import Toast
 from ...dados import espectros as esp
@@ -311,9 +312,7 @@ class VistaDeEspectro(QWidget):
         self._legenda = QWidget()
         self._fluxo = LayoutDeFluxo(self._legenda)
         self._fluxo.setContentsMargins(10, 4, 10, 2)
-        self.info = QLabel()
-        self.info.setObjectName("info_espectro")
-        self.info.setWordWrap(True)
+        self.info = LinhaDeInformacao("info_espectro")          # VIS-06: uma linha, o resto na dica
         self.info.setContentsMargins(10, 0, 10, 4)
 
         self.eixo_x, self.eixo_y = EixoDoTema("bottom"), EixoDoTema("left")
