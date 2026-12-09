@@ -114,7 +114,7 @@ def _por_correlacao(referencia: Trecho, traco: Trecho) -> Alinhamento:
     # O espectro cruzado, com o zero que tira a volta da FFT: c[k] = Σ s[n+k]·r[n] para k = 0 .. len(s) − n (a
     # sobreposição inteira) são os primeiros pontos da correlação circular.
     tamanho = cast(int, next_fast_len(len(s) + n - 1, real=True))
-    cruzado = cast(np.ndarray, rfft(s, tamanho)) * np.conj(rfft(r, tamanho))
+    cruzado = cast(np.ndarray, rfft(s, tamanho)) * np.conj(cast(np.ndarray, rfft(r, tamanho)))
     c = irfft(cruzado, tamanho)[:len(s) - n + 1]
     soma = np.concatenate(([0.0], np.cumsum(s)))
     soma2 = np.concatenate(([0.0], np.cumsum(s * s)))

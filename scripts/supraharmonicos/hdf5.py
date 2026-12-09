@@ -324,8 +324,9 @@ def ler_hdf5(caminho: Path, *, limite_bytes: int = LIMITE_DO_HDF5_EM_MEMORIA) ->
             formato = str(attrs["formato_amostra"])
             if formato not in FORMATOS_NUMPY or dataset.dtype != FORMATOS_NUMPY[formato]:
                 raise ErroSHAN(f"'{caminho}': as amostras são {dataset.dtype}, e o formato gravado é {formato!r}.")
-            canais = [int(c) for c in np.atleast_1d(attrs["canais_ordem"])]
-            por_canal = {nome: [float(v) for v in np.atleast_1d(attrs[nome])]
+            # O h5py tipa os atributos com o Empty dele; os do adc_tool são sempre números ou listas deles.
+            canais = [int(c) for c in np.atleast_1d(cast(np.ndarray, attrs["canais_ordem"]))]
+            por_canal = {nome: [float(v) for v in np.atleast_1d(cast(np.ndarray, attrs[nome]))]
                          for nome in ("faixa_v_por_canal", "ganho_por_canal", "offset_v_por_canal")}
             n_linhas, n_colunas = dataset.shape
             if len(canais) != n_colunas or any(len(v) != n_colunas for v in por_canal.values()):

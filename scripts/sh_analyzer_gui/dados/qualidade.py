@@ -31,6 +31,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import cast
 
 import numpy as np
 import supraharmonicos.api as api
@@ -525,7 +526,7 @@ def _transferencia(ler_x, ler_y, m: int, taxa_hz: float, resolucao_hz: float, *,
                            f"{2 * n} (dois segmentos)")
     passo = n - n // 2
     segmentos = 1 + (m - n) // passo
-    janela = get_window("hann", n)
+    janela = cast(np.ndarray, get_window("hann", n))     # o SciPy 1.18 a tipa pela API de arrays
     por_pedaco = max(1, ((pedaco or PEDACO_DA_TRANSFERENCIA) - n) // passo + 1)
     sxx = np.zeros(n // 2 + 1)
     syy = np.zeros(n // 2 + 1)

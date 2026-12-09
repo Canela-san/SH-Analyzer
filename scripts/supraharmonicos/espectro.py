@@ -165,7 +165,7 @@ def calcular_espectro(sinal: np.ndarray, fs: float, nome_janela: str,
     janela = obter_janela(nome_janela, n, kaiser_beta)
     sinal = np.asarray(sinal, dtype=np.float64)
     sinal_janelado = (sinal - _media_da_janela(sinal, janela)) * janela
-    espectro = rfft(sinal_janelado)
+    espectro = cast(np.ndarray, rfft(sinal_janelado))   # o SciPy 1.18 tipa o fft como tuple[Dispatchable]
     freqs = rfftfreq(n, 1.0 / fs)
     potencia = np.abs(espectro) ** 2
     amplitude_db = _normalizar_espectro(potencia, fs, n, janela, modo)
@@ -218,7 +218,7 @@ def calcular_espectro_welch(sinal: np.ndarray, fs: float, nome_janela: str,
         indices_lote = np.arange(inicio_lote, min(inicio_lote + por_lote, n_segmentos))
         lote = np.asarray(janela_deslizante[indices_lote * passo], dtype=np.float64)    # um memmap float32: em float64
         lote_janelado = (lote - cast(np.ndarray, _media_da_janela(lote, janela))[:, None]) * janela
-        espectros = rfft(lote_janelado, axis=1, workers=-1)       # os segmentos do lote em todos os núcleos
+        espectros = cast(np.ndarray, rfft(lote_janelado, axis=1, workers=-1))   # o lote em todos os núcleos
         acumulador += np.sum(np.abs(espectros) ** 2, axis=0)
         if progresso is not None:
             progresso((indices_lote[-1] + 1) / n_segmentos)
@@ -261,8 +261,8 @@ def calcular_espectrograma(sinal: np.ndarray, fs: float, nome_janela: str, kaise
         conferir_cancelamento(cancelado)
         indices = np.arange(inicio_lote, min(inicio_lote + por_lote, n_segmentos))
         lote = np.asarray(deslizante[indices * passo], dtype=np.float64)
-        potencia = np.abs(rfft((lote - cast(np.ndarray, _media_da_janela(lote, janela))[:, None]) * janela, axis=1,
-                               workers=-1)) ** 2
+        potencia = np.abs(cast(np.ndarray, rfft((lote - cast(np.ndarray, _media_da_janela(lote, janela))[:, None])
+                                                * janela, axis=1, workers=-1))) ** 2
         colunas = indices // por_coluna
         np.add.at(acumulado, colunas, potencia)
         np.add.at(contagem, colunas, 1)

@@ -484,7 +484,7 @@ def alcance_da_correcao(perfil: PerfilSonda, fs: float, tolerancia: float = 1e-9
     try:
         n = 1 << 16
         while True:
-            h = np.abs(irfft(1.0 / perfil.ganho_em(rfftfreq(n, 1.0 / fs)), n))
+            h = np.abs(cast(np.ndarray, irfft(1.0 / perfil.ganho_em(rfftfreq(n, 1.0 / fs)), n)))
             distancia = np.minimum(np.arange(n), n - np.arange(n))      # o atraso de cada ponto (a resposta é par)
             alcance = int(distancia[h > tolerancia * h.max()].max())
             if alcance < n // 4 or n >= 2 * maximo_amostras:

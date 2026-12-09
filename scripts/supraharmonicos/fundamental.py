@@ -3,6 +3,7 @@
 Depende de: ``filtros``, ``erros``."""
 
 import logging
+from typing import cast
 
 import numpy as np
 
@@ -47,7 +48,7 @@ def estimar_frequencia_fundamental(sinal: np.ndarray, fs: float,
 
     from scipy.fft import rfft, rfftfreq  # sob demanda: só quem calcula paga o SciPy
     janela = np.hanning(n)
-    espectro_db = 20 * np.log10(np.maximum(np.abs(rfft((sinal - np.mean(sinal)) * janela)), 1e-12))
+    espectro_db = 20 * np.log10(np.maximum(np.abs(cast(np.ndarray, rfft((sinal - np.mean(sinal)) * janela))), 1e-12))
     freqs = rfftfreq(n, 1.0 / fs)
 
     banda = (freqs >= freq_min) & (freqs <= freq_max)
