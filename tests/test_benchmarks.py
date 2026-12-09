@@ -34,7 +34,7 @@ def test_a_rodada_padrao_tem_os_numeros_da_secao_1_3():
     padrao = rodar._escolher(None, com_interface=True)
     assert "vazio" not in padrao
     assert {"importar_motor", "importar_interface", "criar_janela", "montar_areas", "abrir_exemplo", "trocar_tema",
-            "qualidade"} <= set(padrao)
+            "trocar_area", "qualidade"} <= set(padrao)
     assert set(rodar._escolher(None, com_interface=False)) == {n for n in padrao if not CASOS[n].interface}
 
 

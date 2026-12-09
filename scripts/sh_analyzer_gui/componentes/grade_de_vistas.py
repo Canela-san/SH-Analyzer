@@ -11,14 +11,14 @@ A classe imita o pedaço do ``QTabWidget`` que a janela e a Análise usam (``ins
 ``currentWidget``, ``currentChanged``...), então quem só via abas continua igual. Cada vista é um widget só: a célula
 o recebe, e as que não aparecem ficam guardadas, escondidas, com tudo o que tinham (o zoom, os cursores).
 
-Sem Qt nenhum além do Widgets, e sem saber o que é uma vista: a Análise liga os eixos das células
-(``areas/analise/ligacao_dos_eixos.py``) e guarda a disposição no projeto.
+Sem Qt nenhum além do Widgets (e o ``tema.movimento``, a troca de aba do MOV-02), e sem saber o que é uma vista: a
+Análise liga os eixos das células (``areas/analise/ligacao_dos_eixos.py``) e guarda a disposição no projeto.
 """
 
 from __future__ import annotations
 
 from PySide6.QtCore import QCoreApplication, QEvent, QObject, Qt, QTimer, Signal
-from PySide6.QtGui import QIcon
+from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
@@ -32,6 +32,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from shiboken6 import isValid
+
+from ..tema import movimento
 
 DISPOSICOES = ("uma", "lado_a_lado", "empilhadas", "uma_e_duas", "dois_por_dois")
 CELULAS = {"uma": 1, "lado_a_lado": 2, "empilhadas": 2, "uma_e_duas": 3, "dois_por_dois": 4}
@@ -412,12 +414,22 @@ class AbasEmGrade(QWidget):
             celula = self._celula_com(widget)
             if celula is None:
                 celula = next((c for c in self._celulas if c.widget is None), self._celulas[self._ativa])
+                imagem = self._imagem_da_que_sai(celula)
                 celula.por(widget)
+                if imagem is not None:          # MOV-02: a vista nova já está na célula; a imagem da antiga some
+                    movimento.esmaecer_a_que_saiu(imagem, self.exibido(widget))
                 self.celulasMudaram.emit()
             self._ativa = self._celulas.index(celula)
             self._pintar_ativa()
         if avisar:
             self.currentChanged.emit(i)
+
+    def _imagem_da_que_sai(self, celula) -> QPixmap | None:
+        """A imagem da vista que a célula mostra (MOV-02); nenhuma sem animação ou sem vista à vista."""
+        if celula.widget is None or movimento.sem_animacao() or not celula.isVisible():
+            return None
+        exibido = self.exibido(celula.widget)
+        return movimento.imagem_de(exibido) if exibido.isVisible() else None
 
     def _seguir_a_ativa(self) -> None:
         """A aba atual passa a ser a da vista da célula ativa."""

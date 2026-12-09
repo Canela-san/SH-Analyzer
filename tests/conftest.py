@@ -23,6 +23,9 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 # As Figuras e a Aquisição montam no primeiro uso, e não depois da primeira pintura (janela.montar_as_areas): cada
 # janela de teste montava as duas no meio do teste, e sob a carga da suíte isso segurava o laço de eventos por segundos.
 os.environ.setdefault("SH_ANALYZER_AREAS_SO_NO_USO", "1")
+# Sem animação (docs/master-plan.md, 2.3 e MOV-01): cada troca termina no mesmo passo, e nenhum teste espera um
+# quadro. Os testes do movimento as ligam (tests/test_gui_movimento.py).
+os.environ.setdefault("SH_ANALYZER_SEM_MOVIMENTO", "1")
 # Os testes leem os textos em português (o idioma do código), qualquer que seja o do sistema que os roda.
 os.environ.setdefault("SH_ANALYZER_IDIOMA", "pt-BR")
 # A configuração da interface (layout, tema, fontes) numa pasta temporária: nenhum teste lê nem grava a de quem

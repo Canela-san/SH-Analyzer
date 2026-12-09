@@ -301,6 +301,55 @@ def figura(pasta: Path) -> dict[str, float]:
     return {"s": s}
 
 
+def trocar_area(_pasta: Path) -> dict[str, float]:
+    """A troca de área com o exemplo plotado (MOV-02, a 1 920 px): o tempo até a página nova sem animação e com ela
+    (a imagem da antiga e a da nova), e o tempo de quadro durante a animação (a meta: abaixo de 16 ms)."""
+    from sh_analyzer_gui.janela import AREA_ANALISE, AREA_FIGURAS
+    from sh_analyzer_gui.tema import movimento
+    from sh_analyzer_gui.tema.aplicar import aparencia
+
+    app = _app()
+    janela = _janela(app)
+    janela.resize(1920, 1080)
+    janela.abrir_o_exemplo()
+    fonte = janela.projeto.fontes[0]
+    _esperar(app, lambda: fonte.integridade == "confere")
+    for canal in fonte.canais:
+        janela.area.plotar_canal(fonte, canal.numero)
+    janela.area.abrir_espectro()
+    janela.mostrar_area(AREA_FIGURAS)                  # monta as Figuras fora da medida
+    janela.mostrar_area(AREA_ANALISE)
+    for _ in range(30):
+        app.processEvents()
+        time.sleep(0.005)
+    antes = (movimento.desligado, aparencia(app).movimento)
+
+    def trocar(area: int) -> None:
+        janela.mostrar_area(area)
+        janela.paginas.currentWidget().repaint()       # o primeiro quadro da página nova (ou da imagem por cima)
+
+    try:
+        movimento.desligado = True
+        sem, _ = cronometrar("trocar_area", lambda: trocar(AREA_FIGURAS))
+        trocar(AREA_ANALISE)
+        movimento.desligado = False
+        aparencia(app).movimento = "normal"
+        com, _ = cronometrar("trocar_area", lambda: trocar(AREA_FIGURAS))
+        quadros = []
+        fim = time.perf_counter() + 1.0
+        while janela.paginas.findChildren(movimento.Instantaneo) and time.perf_counter() < fim:
+            inicio = time.perf_counter()
+            app.processEvents()
+            quadros.append(time.perf_counter() - inicio)
+            time.sleep(0.001)
+    finally:
+        movimento.desligado, aparencia(app).movimento = antes
+    _fechar(app, janela)
+    quadros.sort()
+    return {"s": com, "s_sem_animacao": sem, "quadro_p95_ms": 1e3 * quadros[int(0.95 * (len(quadros) - 1))],
+            "quadro_max_ms": 1e3 * quadros[-1]}
+
+
 CASOS: dict[str, Caso] = {
     "importar_motor": Caso(importar_motor),
     "abrir_captura": Caso(abrir_captura, preparar_captura),
@@ -316,6 +365,7 @@ CASOS: dict[str, Caso] = {
     "montar_areas": Caso(montar_areas, interface=True),
     "abrir_exemplo": Caso(abrir_exemplo, preparar_exemplo, interface=True),
     "trocar_tema": Caso(trocar_tema, interface=True),
+    "trocar_area": Caso(trocar_area, preparar_exemplo, interface=True),
     "figura": Caso(figura, preparar_exemplo, interface=True),
     "vazio": Caso(vazio, oculto=True),
 }

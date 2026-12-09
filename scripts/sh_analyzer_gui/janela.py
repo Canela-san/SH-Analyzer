@@ -122,6 +122,7 @@ from .servicos.placa import ServicoDaPlaca
 from .servicos.saude_da_placa import SaudeDaPlaca
 from .servicos.tarefas import GerenciadorDeTarefas
 from .servicos.transferencias import TransferenciasDaPlaca
+from .tema import movimento
 from .tema.aplicar import aparencia
 from .tema.icones import IconeDoTema
 from .tema.tokens import Tema
@@ -1355,7 +1356,7 @@ class JanelaPrincipal(QMainWindow):
             self.barra.areas.blockSignals(True)
             self.barra.areas.escolher(indice)
             self.barra.areas.blockSignals(False)
-        self.paginas.setCurrentWidget(pagina)
+        movimento.trocar_pagina(self.paginas, pagina, direcao=indice - self.area_atual)     # MOV-02
         self.status_por_area.setCurrentIndex({AREA_ANALISE: 0, AREA_AQUISICAO: 1, AREA_FIGURAS: 2}[indice])
         if indice == AREA_AQUISICAO:
             self._visitou_a_aquisicao = True

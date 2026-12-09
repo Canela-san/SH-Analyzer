@@ -34,6 +34,7 @@ from ...servicos.monitor_da_placa import MonitorDaPlaca
 from ...servicos.saude_da_placa import SaudeDaPlaca
 from ...servicos.sistema_da_placa import SistemaDaPlaca
 from ...servicos.transferencias import TransferenciasDaPlaca
+from ...tema import movimento
 from ...tema.aplicar import aparencia
 from . import entradas_do_caderno
 from .arquivos import Arquivos
@@ -163,7 +164,8 @@ class AreaDeAquisicao(QWidget):
             self.capturar.ler_os_perfis()
             self.capturar.validar()
             self.capturar.procurar_parciais()
-        self.secoes.setCurrentWidget(self.paginas[nome])
+        nova = self.paginas[nome]
+        movimento.trocar_pagina(self.secoes, nova, self.secoes.indexOf(nova) - self.secoes.currentIndex())  # MOV-02
 
     def pode_fechar(self) -> bool:
         """Fechar a janela no meio de uma captura para o computador a interrompe: pergunta antes. A do cartão segue

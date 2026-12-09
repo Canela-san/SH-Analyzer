@@ -613,12 +613,25 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
 
   O toast passa a usar o módulo.
 - **Pronto quando.** O toast migrado; o MOV-11 verde.
+- **Feito em 09/12/2026**: o `tema/movimento.py` tem os tokens, as curvas (a ênfase é um OutBack de 0,8), o
+  `animar` (uma propriedade Qt) e o `variar` (o que não é propriedade, a cada quadro), e o `SH_ANALYZER_SEM_MOVIMENTO`
+  que o `tests/conftest.py` liga. O `Instantaneo` mudou do plano numa coisa, pelas medidas: a imagem translúcida por
+  cima obrigava a página de baixo a se repintar a cada quadro (27 ms a 1 920 px com o exemplo plotado). Agora ele é
+  opaco: pinta a imagem da página nova (um `grab()`) e, por cima, a da antiga esmaecendo; a página de baixo não se
+  repinta, e o quadro cai para ~2 ms. A imagem da antiga vem do backing store da janela (1,1 ms, contra 31 ms do
+  `grab()`; o `grab()` fica para o macOS e para o OpenGL nos gráficos). O primeiro clique, tecla ou giro da roda
+  apaga a imagem na hora.
 
 **MOV-02 — A troca de área e de aba** · P1 · P
 - **Como.** Esmaecer e deslocar 8 px em 180 ms. A pilha troca na hora (a página nova está viva) e o instantâneo da
   antiga some por cima. Vale para as áreas, as abas das vistas e as seções da Aquisição e das Configurações.
 - **Pronto quando.** Com o "reduzir movimento", troca instantânea; a página nova recebe clique no primeiro quadro
   (teste).
+- **Feito em 09/12/2026**: as áreas (`janela.mostrar_area`), as seções da Aquisição e das Configurações
+  (`movimento.trocar_pagina`) e as abas das vistas (a célula da grade troca a vista, e a imagem da que saiu some por
+  cima). O benchmark `trocar_area` mede a 1 920 px com o exemplo plotado: 68 ms até o primeiro quadro (78 ms sem
+  animação: o `grab()` da página nova é a pintura que ela faria de qualquer jeito), quadro p95 de 2,2 ms durante a
+  animação; o único quadro longo (~33 ms) é a página de verdade se pintando quando a imagem sai, com a tela parada.
 
 **MOV-03 — A seleção que desliza** · P1 · P
 - **Como.** No `Segmentado` (as áreas na barra superior, FFT/Welch, dB/RMS/dBc, Janela/Cursores/Captura), a "pílula"

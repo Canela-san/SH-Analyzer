@@ -50,6 +50,7 @@ from ..componentes.toast import Toast
 from ..dados import unidades
 from ..graficos.faixa import prefixos_nos_eixos
 from ..graficos.opengl import opengl_disponivel
+from ..tema import movimento
 from ..tema.aplicar import DENSIDADES, MODOS, MOVIMENTOS, aparencia
 from ..tema.fontes import familias_disponiveis, fonte_escolhida
 from ..tema.icones import icone
@@ -284,7 +285,8 @@ class DialogoDeConfiguracoes(QDialog):
             self.secoes.addItem(item)
             self._icones.append((item, nome_do_icone))
             self.paginas.addWidget(pagina)
-        self.secoes.currentRowChanged.connect(self.paginas.setCurrentIndex)
+        self.secoes.currentRowChanged.connect(            # MOV-02: a página nova na hora, a antiga some por cima
+            lambda i: movimento.trocar_pagina(self.paginas, self.paginas.widget(i), i - self.paginas.currentIndex()))
         self.secoes.currentRowChanged.connect(self._pagina_mudou)
 
         fechar = Botao(self.tr("Fechar"), "secundario")

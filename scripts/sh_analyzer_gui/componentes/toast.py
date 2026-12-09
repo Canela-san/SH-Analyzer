@@ -1,16 +1,19 @@
 """O toast: uma mensagem curta que aparece embaixo, no centro da janela, e some sozinha (docs/gui-plan.md, 12.7:
-entra em 200 ms, fica 4 s). Com o movimento reduzido, aparece e some sem animação."""
+entra em 200 ms, fica 4 s). Anima pelo ``tema.movimento``: com o movimento reduzido, aparece e some sem animação.
+
+O esmaecer é o ``QGraphicsOpacityEffect``, a única exceção à regra da seção 2.3 do plano mestre: o toast é pequeno e
+os filhos dele (o ícone e o texto) não se redesenham."""
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEasingCurve, QPropertyAnimation, Qt, QTimer
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QWidget
 
+from ..tema import movimento
 from ..tema.aplicar import aparencia
 from ..tema.icones import icone
 
 DURACAO_MS = 4000
-ENTRADA_MS = 200
 MARGEM_INFERIOR = 24
 NIVEIS = {"info": ("ok", "acento"), "sucesso": ("ok", "ok"), "aviso": ("alerta", "aviso"), "erro": ("alerta", "erro")}
 
@@ -35,7 +38,6 @@ class Toast(QFrame):
         linha.addWidget(self.rotulo)
         self._opacidade = QGraphicsOpacityEffect(self)
         self.setGraphicsEffect(self._opacidade)
-        self._animacao = QPropertyAnimation(self._opacidade, b"opacity", self)
         self._relogio = QTimer(self)
         self._relogio.setSingleShot(True)
         self._relogio.setInterval(duracao_ms)
@@ -48,24 +50,9 @@ class Toast(QFrame):
         toast.move((pai.width() - toast.width()) // 2, pai.height() - toast.height() - MARGEM_INFERIOR)
         toast.show()
         toast.raise_()
-        toast._animar(0.0, 1.0, QEasingCurve.Type.OutCubic)
+        movimento.animar(toast._opacidade, "opacity", 0.0, 1.0, "medio", movimento.ENTRADA)
         toast._relogio.start()
         return toast
 
     def esconder(self) -> None:
-        if aparencia().movimento_reduzido:
-            self.deleteLater()
-            return
-        self._animar(1.0, 0.0, QEasingCurve.Type.InCubic)
-        self._animacao.finished.connect(self.deleteLater)
-
-    def _animar(self, de: float, ate: float, curva: QEasingCurve.Type) -> None:
-        if aparencia().movimento_reduzido:
-            self._opacidade.setOpacity(ate)
-            return
-        self._animacao.stop()
-        self._animacao.setDuration(ENTRADA_MS)
-        self._animacao.setStartValue(de)
-        self._animacao.setEndValue(ate)
-        self._animacao.setEasingCurve(curva)
-        self._animacao.start()
+        movimento.animar(self._opacidade, "opacity", None, 0.0, "medio", movimento.SAIDA, ao_terminar=self.deleteLater)
