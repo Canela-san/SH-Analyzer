@@ -68,12 +68,12 @@ cobertura. A base é saudável:
 | Onda | Conteúdo | Versão |
 |---|---|---|
 | 0 | A fundação: correções, catracas e medidas | v1.1.5 |
-| 1 | O movimento e o visual | v1.2.0 |
-| 2 | A estrutura | v1.3.0 |
-| 3 | O desempenho | v1.4.0 |
-| 4 | A ciência | v1.5.0 e v1.6.0 |
-| 5 | A plataforma: extensões, console, site e lojas | v2.0.0 |
-| 6 | O ADC novo, quando a placa existir | — |
+| 1 | O movimento e o visual | v1.2.5 |
+| 2 | A estrutura | v1.3.5 |
+| 3 | O desempenho | v1.4.5 |
+| 4 | A ciência | v1.5.0 e v1.5.5 |
+| 5 | A plataforma: extensões, console, site e lojas | v1.6.5 |
+| 6 | O ADC novo, quando a placa existir | v1.7.x |
 
 ---
 
@@ -226,6 +226,18 @@ O formato de cada item: **código — título** · prioridade · esforço · se 
 
 ### 3.1 EST — Estrutura e arquitetura
 
+**A estrutura não custa desempenho.** Medido em 09/12/2026 (Python 3.13, i7-7700HQ): uma chamada de função a mais
+custa ~31 ns, e um módulo a mais, ~0,12 ms na importação (uma vez, na partida). Os caminhos quentes não têm laço
+em Python por amostra nem por coluna de pixel: cada chamada leva um bloco inteiro ao NumPy ou ao Qt. Dividir um
+arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As regras:
+
+- Nenhuma divisão entra num laço que roda por amostra, por coluna ou por quadro sem medir antes e depois.
+- As importações novas da partida contam no benchmark `importar_interface` (DES-01); um módulo que só uma área usa
+  é importado quando ela abre.
+- A onda da estrutura só sai com nenhum benchmark pior (o alarme de 15 % da CI).
+- Dividir a janela e as áreas é o que permite montar sob demanda (DES-05): a estrutura é um meio de ganhar
+  desempenho, não de perder.
+
 **EST-01 — Dividir a `JanelaPrincipal`** · P1 · G
 - **Por quê.** `janela.py` tem 1 814 linhas e 110 métodos e cresceu 66 % desde a v0.9. Mistura a paleta, o
   histórico, as disposições, os painéis, o caderno, a ajuda, as novidades, a importação, o lote e o diálogo de erro.
@@ -332,10 +344,10 @@ O formato de cada item: **código — título** · prioridade · esforço · se 
   quatro acima disso (`_classe_da_tela` 46, `Figura.__post_init__` 35, `ler_argumentos` 30 e `compilar` 29 está
   perto) são simplificadas primeiro. Os `__post_init__` de validação viram validadores por campo (uma tabela de
   regras).
-- **Pronto quando.** A catraca roda na CI; as quatro piores abaixo de 20; a meta da v2.0.0 é < 40 funções acima de
+- **Pronto quando.** A catraca roda na CI; as quatro piores abaixo de 20; a meta da v1.6.5 é < 40 funções acima de
   10.
 - **Feito em 05/12/2026** (`c2cc571`, `9a680b0`, `9fda84a`): a catraca em 126 (de 133) e o máximo de 30, no `rapido`, no
-  `tudo` e no job do pyright; as cinco piores (46, 37, 35, 31, 29) abaixo de 10. Falta a meta da v2.0.0.
+  `tudo` e no job do pyright; as cinco piores (46, 37, 35, 31, 29) abaixo de 10. Falta a meta da v1.6.5.
 
 **QLD-02 — O pyright em tudo** · P1 (o motor) / P2 (a interface) · M a G
 - **Por quê.** A CI confere só o `sh_placa` e os `dados/` (teto de 269). O motor tem 162 erros e a interface 1 448.
@@ -346,7 +358,7 @@ O formato de cada item: **código — título** · prioridade · esforço · se 
   3. Entrar com a interface por área, com um teto por pacote.
 
   O modo "standard" no motor quando ele zerar.
-- **Pronto quando.** Motor 0, `sh_placa` 0, interface < 300 na v2.0.0; um teto por pacote no `ci.sh`.
+- **Pronto quando.** Motor 0, `sh_placa` 0, interface < 300 na v1.6.5; um teto por pacote no `ci.sh`.
 - **O passo 1 feito em 05/12/2026** (v1.1.5): o motor entrou no `[tool.pyright]` e zerou (de 162). Os
   `Optional` conferidos onde o fluxo já garantia o valor (um `assert` com o motivo), o `cast` nos retornos do
   SciPy, o `Protocol` das curvas do `combinar_em_grade`, a `faixa_total_v(posicao)` do cabeçalho no lugar de
@@ -490,15 +502,24 @@ O formato de cada item: **código — título** · prioridade · esforço · se 
 - **Pronto quando.** Um teste de memória: as bandas e o Welch de 1 h sintética com menos de 1 GB de pico (o
   `tracemalloc` e o RSS), e o resultado igual ao de antes nos trechos que cabiam.
 
-**DES-03 — O float32 onde basta** · P2 · M
-- **Por quê.** Um ADC de 16 bits tem SNR ideal de ~98 dB. A mantissa do float32 (24 bits) erra muito abaixo da
-  quantização. Metade da memória e da banda, sem perda mensurável.
-- **Como.**
-  - float32 nas pirâmides, nos espectrogramas, nos mapas e na exibição.
-  - float64 nos acumuladores da metrologia (as somas do RMS, do THD, do SINAD e do ENOB) e em tudo que o relatório
-    cita.
-- **Pronto quando.** Um teste mostra a diferença float32 × float64 abaixo de 0,01 dB no espectro do exemplo e em
-  cada métrica; a memória das vistas medida antes e depois (DES-01).
+**DES-03 — A precisão primeiro: float64 em toda conta, float32 só na tela** · P2 · M
+- **Por quê.** O software é científico: nenhuma economia de memória vale um número menos preciso. Medido em
+  09/12/2026 (FFT de 65 536 pontos de um sinal de 16 bits com a rede forte e um tom fraco):
+  - **calcular em float32:** o erro mediano fica em −187 dB do pico, mas o pior bin chega a −148 dB, só 4 dB abaixo
+    do piso de quantização do próprio ADC por bin (−144 dB). Perto do piso, onde mora um supraharmônico fraco, o
+    float32 contamina a medida;
+  - **acumular em float32:** o RMS de 20 M amostras somado em float32 erra 2 %;
+  - **guardar em float32 e calcular em float64:** o erro fica em −202 dB, 58 dB abaixo do piso do ADC.
+- **A regra.**
+  - Toda conta (a FFT, os filtros, as somas, as métricas, os índices, a correção de sonda) é em float64, e todo
+    resultado, exportação e número citado também.
+  - float32 só no que vira pixel e nunca alimenta um número: as pirâmides de traços transformados, as imagens do
+    espectrograma e os mapas de densidade.
+  - As amostras do ADC ficam em `int16` (exatas) até a conversão para float64 dentro de cada bloco.
+  - A memória das contas longas se resolve com blocos (DES-02), não com menos precisão.
+- **Pronto quando.** Um teste confere que nenhuma conta do motor roda em float32 (os tipos de entrada e saída das
+  funções da `api`); os caches de exibição em float32 medidos antes e depois (DES-01); as medidas sobre a tela
+  continuam vindo das amostras (regra de fidelidade 4 do `gui-plan.md`).
 
 **DES-04 — O teto de memória dos caches** · P2 · M
 - **Por quê.** As pirâmides, as materializações e os espectros não têm teto (`gui-melhorias.md`, 10.2).
@@ -546,6 +567,24 @@ O formato de cada item: **código — título** · prioridade · esforço · se 
 - **Como.** Os pedaços em várias threads: o NumPy solta o GIL. Antes, medir o ganho (DES-01). Se for < 2×, não
   vale a complexidade.
 - **Pronto quando.** O ganho medido e decidido.
+
+**DES-10 — A pirâmide em várias threads** · P2 · P
+- **Por quê.** A pirâmide é construída na primeira vez que uma captura abre, a ~280 M amostras/s: ~5 s para 1 h
+  a 400 kS/s com 2 canais. O gargalo é a redução do NumPy em blocos curtos, não a memória (que copia a 3,6 G/s).
+  Medido em 09/12/2026: a mesma redução em 4 threads faz 1,3 G amostras/s (3×), com o resultado idêntico (o NumPy
+  solta o GIL e cada thread escreve na sua fatia).
+- **Como.**
+  - A leitura em pedaços continua; cada pedaço é dividido entre as threads de um pool próprio da construção.
+  - Threads: `max(1, min(4, núcleos − 2))`, deixando um núcleo para a interface e um para a outra tarefa do pool
+    comum. Com uma tarefa pesada rodando (as FFTs usam todos os núcleos) ou com a saída contínua ligada, uma thread
+    só.
+  - O cancelamento e o progresso continuam por pedaço.
+- **Pronto quando.** O caso `piramide` do DES-01 ≥ 2× mais rápido; o p95 do quadro durante a construção igual ao de
+  antes (DES-06); a saída contínua a 400 kS/s sem perder amostra com uma pirâmide sendo construída; a pirâmide
+  idêntica à de uma thread (teste).
+- **Depois.** Um núcleo compilado (Rust com PyO3, opcional, com o NumPy de reserva) mediu 3,4 G amostras/s numa
+  thread. Só entra se, com as threads, a primeira abertura ainda passar da meta: com o disco frio, quem limita é o
+  disco.
 
 **DES-09 — O lado da placa** · P2 · P · placa
 - **Por quê.** O custo do `ler_adc resumo` e do agente no Cortex-A8 nunca foi medido (`gui-progress.md`).
@@ -1126,17 +1165,20 @@ Fora da loja, o que resta é a procedência (QLD-11) e a reputação do SmartScr
 ## 4. O roteiro em ondas
 
 As ondas vão do que não muda o comportamento para o que muda. Cada uma termina numa versão (sempre com três números)
-e só sai com a CI inteira verde e o critério dela cumprido.
+e só sai com a CI inteira verde e o critério dela cumprido. A numeração (decidida pelo dono em 09/12/2026): cada onda
+fecha numa versão `1.N.5`; as versões no meio dela (`1.N.0` a `1.N.4`) saem quando uma parte relevante fica pronta. O
+1 da frente só muda com uma quebra de compatibilidade de verdade (o formato da captura ou a `api`), e nenhuma onda
+planeja uma.
 
 | Onda | Itens | Versão | Critério para sair |
 |---|---|---|---|
 | **0. A fundação** | DOC-01, QLD-01, QLD-02 (o motor), QLD-08, QLD-10, QLD-11, UX-01, VIS-01, DES-01 (a linha de base), AQ-01 (no host; a placa valida depois), UX-03 (marcar com o dono) | v1.1.5 | As catracas na CI; o inglês sem texto em português; o cartão fora dos dados; os benchmarks com histórico |
-| **1. O movimento e o visual** | MOV-01 a MOV-07, MOV-11, VIS-02 a VIS-06, VIS-08, VIS-12, UX-02 | v1.2.0 | As fotos da regressão visual aprovadas pelo dono; o MOV-11 verde; nenhum benchmark pior |
-| **2. A estrutura** | EST-01 a EST-05, EST-09, QLD-03 (se decidido), QLD-04, QLD-06, QLD-07, AQ-02 | v1.3.0 | Nenhuma mudança visível; a catraca de complexidade abaixo de 90; a interface nos três sistemas |
-| **3. O desempenho** | DES-02 a DES-07, MOV-04, VIS-07, VIS-09, VIS-10 | v1.4.0 | As metas da seção 5 para a partida, a memória e o instalador |
-| **4. A ciência** | CIE-12, CIE-02, CIE-01, CIE-07, CIE-04, CIE-05, CIE-06, CIE-11, UX-04, UX-05 | v1.5.0 e v1.6.0 | Cada método validado contra a referência; o relatório de validação publicado |
-| **5. A plataforma** | EST-03 (se não saiu antes), EST-06, EST-07, EST-08, CIE-09, CIE-10, CIE-13, DOC-02 a DOC-09, DIS-01 a DIS-04, DIS-06, MOV-08 a MOV-10, VIS-11, UX-06, UX-07, QLD-05 | v2.0.0 | O site, a loja, as extensões; o pyright da interface < 300 |
-| **6. O ADC novo** | AQ-03, AQ-04, AQ-09, CIE-03, AQ-05, AQ-06, AQ-07, AQ-08, AQ-10, AQ-11 | v2.x | Quando a placa nova existir; 1 h sem perder amostra |
+| **1. O movimento e o visual** | MOV-01 a MOV-07, MOV-11, VIS-02 a VIS-06, VIS-08, VIS-12, UX-02 | v1.2.5 | As fotos da regressão visual aprovadas pelo dono; o MOV-11 verde; nenhum benchmark pior |
+| **2. A estrutura** | EST-01 a EST-05, EST-09, QLD-03 (se decidido), QLD-04, QLD-06, QLD-07, AQ-02 | v1.3.5 | Nenhuma mudança visível; nenhum benchmark pior; a catraca de complexidade abaixo de 90; a interface nos três sistemas |
+| **3. O desempenho** | DES-02 a DES-08, DES-10, MOV-04, VIS-07, VIS-09, VIS-10 | v1.4.5 | As metas da seção 5 para a partida, a memória e o instalador |
+| **4. A ciência** | CIE-12, CIE-02, CIE-01, CIE-07, CIE-04, CIE-05, CIE-06, CIE-11, UX-04, UX-05 | v1.5.0 e v1.5.5 | Cada método validado contra a referência; o relatório de validação publicado |
+| **5. A plataforma** | EST-03 (se não saiu antes), EST-06, EST-07, EST-08, CIE-09, CIE-10, CIE-13, DOC-02 a DOC-09, DIS-01 a DIS-04, DIS-06, MOV-08 a MOV-10, VIS-11, UX-06, UX-07, QLD-05 | v1.6.5 | O site, a loja, as extensões; o pyright da interface < 300 |
+| **6. O ADC novo** | AQ-03, AQ-04, AQ-09, CIE-03, AQ-05, AQ-06, AQ-07, AQ-08, AQ-10, AQ-11 | v1.7.x | Quando a placa nova existir; 1 h sem perder amostra |
 
 Os itens que precisam da placa ou da bancada (AQ-01 na validação, AQ-06, DES-09, CIE-03, CIE-12, AQ-10) entram
 quando o dono for ao laboratório, sem travar a onda: o código pronto espera a validação marcada no item.
@@ -1154,7 +1196,7 @@ quando o dono for ao laboratório, sem travar a onda: o código pronto espera a 
 | Memória de pico das bandas de 1 h a 400 kS/s | não cabe (float64 inteiro) | < 1 GB | 3 |
 | Quadro na interação (p95, todas as vistas) | medido só no espectro | < 16 ms | 3 |
 | Instalador do Linux | 384 MB | < 300 MB | 3 |
-| Funções com complexidade > 10 | 133 | < 90 (onda 2), < 40 (v2.0.0) | 2, 5 |
+| Funções com complexidade > 10 | 133 | < 90 (onda 2), < 40 (v1.6.5) | 2, 5 |
 | Pior complexidade | 46 | ≤ 20 | 0, 2 |
 | `janela.py` | 1 814 linhas, 110 métodos | < 500 linhas | 2 |
 | Erros do pyright | motor 162, `sh_placa` 65, interface 1 448 | 0, 0, < 300 | 0, 2, 5 |
@@ -1183,7 +1225,7 @@ As opções:
   abre a JOSS e a SignPath e permite o uso comercial por terceiros.
 - **(c) Licença dupla.** A SignPath a recusa.
 
-**D2 — O leiaute `src/` (EST-08).** A recomendação é fazer na v2.0.0, junto da quebra de versão maior.
+**D2 — O leiaute `src/` (EST-08).** A recomendação é fazer na v1.6.5, junto da plataforma (Onda 5).
 
 **D3 — A formatação automática (QLD-03).** A recomendação é sim, num commit só com o `.git-blame-ignore-revs`.
 
@@ -1264,7 +1306,7 @@ Cada prompt abaixo é para colar numa sessão nova, na raiz do repositório. Tod
 > depois MOV-02, MOV-03, MOV-06, MOV-05, MOV-07, VIS-02 a VIS-06, VIS-08, VIS-12 e UX-02. Siga as regras do movimento
 > (seção 2.3) à risca: nada de efeito gráfico sobre widgets complexos e nada de animar os dados. A cada item visual,
 > fotografe sem tela (a técnica do QLD-06) a 1 280 e a 1 920 px nos dois temas, olhe as fotos e corrija antes de
-> seguir. Meça o tempo de quadro das animações. Prepare a v1.2.0.
+> seguir. Meça o tempo de quadro das animações. Prepare a v1.2.5.
 
 **Onda 2:**
 > Implemente a Onda 2 do `docs/master-plan.md` (a estrutura): EST-01 a EST-05, EST-09, QLD-04, QLD-06, QLD-07 e
@@ -1282,7 +1324,7 @@ Cada prompt abaixo é para colar numa sessão nova, na raiz do repositório. Tod
 
 **Onda 5:**
 > Implemente a Onda 5 do `docs/master-plan.md` (a plataforma). Confirme com o dono as decisões D1, D2, D4 e D7 da
-> seção 6 antes dos itens que dependem delas. A v2.0.0 sai com o site, a loja e as extensões.
+> seção 6 antes dos itens que dependem delas. A v1.6.5 sai com o site, a loja e as extensões.
 
 **Onda 6:**
 > Com a placa nova disponível, implemente a Onda 6 do `docs/master-plan.md`, começando pelo AQ-03 (o formato) e pelo
