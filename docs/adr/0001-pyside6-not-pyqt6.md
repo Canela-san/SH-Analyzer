@@ -15,5 +15,5 @@ aplicativo pintados com `QPainter`). Não o PyQt6: ele é GPL e obrigaria a inte
 - As bibliotecas do Qt vão no instalador como arquivos separados (o que a LGPLv3 pede), com o aviso em
   `empacotamento/AVISOS.txt`.
 - Na Python 3.10 e 3.11 o PySide6 fica abaixo do 6.12 (o 6.12.0 tira uma referência do `None` a cada chamada sem
-  retorno, e ali a interface morria em minutos); o `tests/test_gui_pyside.py` cobra.
+  retorno, e ali a interface morria em minutos); o `tests/test_gui_pyside.py` cobrava, até o mínimo subir para a 3.13 (09/12/2026).
 - A beleza vem do sistema de design, e não do toolkit: cada componente novo segue os tokens (`tema/`).

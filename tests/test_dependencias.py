@@ -7,21 +7,17 @@
 * tudo o que ele importa ao carregar -- inclusive pelos módulos do pacote e pelos vizinhos de pasta que ele
   importa -- está no bloco (senão ``uv run`` cai num ``ModuleNotFoundError`` que o ambiente de testes esconde);
 * cada versão declarada é IGUAL à do ``pyproject.toml`` (senão ``uv run`` e ``pip install -e .`` instalariam
-  ambientes diferentes), inclusive as linhas com marcador de Python (o PySide6 abaixo do 6.12 na 3.10 e na 3.11).
+  ambientes diferentes).
 """
 
 import ast
 import os
 import re
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
-
-try:
-    import tomllib
-except ModuleNotFoundError:  # Python 3.10 (o mínimo suportado): tomllib só existe a partir da 3.11
-    import tomli as tomllib
 
 RAIZ = Path(__file__).resolve().parents[1]
 SCRIPTS = RAIZ / "scripts"

@@ -16,7 +16,7 @@ import logging
 import math
 import os
 import shutil
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -88,7 +88,7 @@ def montar_perfil_json(pontos: list[PontoPerfil], args) -> dict:
         "faixa_v": {"referencia": faixas[0], "sonda": faixas[1]},
         "ganho": {"referencia": ganhos[0], "sonda": ganhos[1]},
         "modo_referencia": args.modo_referencia,
-        "gerado_em": datetime.now(timezone.utc).isoformat(),
+        "gerado_em": datetime.now(UTC).isoformat(),
         "n_pontos": len(pontos_ordenados),
     }
     if resumo_faixas is not None:

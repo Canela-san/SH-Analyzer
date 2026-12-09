@@ -815,7 +815,7 @@ class ConexaoDaPlaca(QObject):
                 sem_resposta = 0                     # o SSH ainda aceita: o sistema não parou
             except ConnectionRefusedError:
                 sem_resposta = 0                     # o kernel recusa: ainda de pé
-            except (OSError, asyncio.TimeoutError):
+            except (TimeoutError, OSError):
                 sem_resposta += 1                    # a interface sumiu, ou ninguém responde
                 if sem_resposta >= 2:
                     return True

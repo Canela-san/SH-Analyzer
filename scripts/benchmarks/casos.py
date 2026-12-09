@@ -19,9 +19,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TypeVar
 
-T = TypeVar("T")
 TAXA_TOTAL_HZ = 400_000
 DURACAO_DA_CAPTURA_S = 60.0
 AMOSTRAS_DO_WELCH = 60_000_000
@@ -42,7 +40,7 @@ def _lentidao(nome: str) -> float:
     return float(segundos) if caso == nome and segundos else 0.0
 
 
-def cronometrar(nome: str, parte: Callable[[], T]) -> tuple[float, T]:
+def cronometrar[T](nome: str, parte: Callable[[], T]) -> tuple[float, T]:
     """Os segundos de ``parte()`` (com a lentidão proposital de ``nome``, se pedida) e o que ela devolveu."""
     inicio = time.perf_counter()
     resultado = parte()

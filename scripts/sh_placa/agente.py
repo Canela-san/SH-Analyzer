@@ -74,7 +74,7 @@ class TransporteLocal:
             raise ErroDaPlaca(f"não deu para rodar o agente: {e}") from e
         try:
             saida, erro = await asyncio.wait_for(processo.communicate(), TEMPO_LIMITE_S)
-        except asyncio.TimeoutError as e:
+        except TimeoutError as e:
             raise ErroDaPlaca(f"o agente não respondeu em {TEMPO_LIMITE_S:g} s") from e
         finally:
             if processo.returncode is None:          # o tempo esgotou ou a chamada foi cancelada

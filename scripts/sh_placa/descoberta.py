@@ -139,12 +139,12 @@ class SondaSSH:
         inicio = time.monotonic()
         try:
             leitor, escritor = await asyncio.wait_for(asyncio.open_connection(host, porta), self.tempo_s)
-        except (OSError, asyncio.TimeoutError):
+        except (TimeoutError, OSError):
             return None
         latencia_ms = (time.monotonic() - inicio) * 1000
         try:
             saudacao = (await asyncio.wait_for(leitor.readline(), self.tempo_s)).decode("ascii", "replace").strip()
-        except (OSError, asyncio.TimeoutError):
+        except (TimeoutError, OSError):
             saudacao = ""
         finally:
             escritor.close()
@@ -162,7 +162,7 @@ class SondaSSH:
         try:
             chave = await asyncio.wait_for(asyncssh.get_server_host_key(
                 host, porta, config=None, server_host_key_algs=CHAVES_DE_HOST), 2 * self.tempo_s)
-        except (asyncssh.Error, OSError, asyncio.TimeoutError) as e:
+        except (TimeoutError, asyncssh.Error, OSError) as e:
             log.info("a chave de host de %s:%d não deu para ler: %s", host, porta, e)
             return None
         if chave is None:

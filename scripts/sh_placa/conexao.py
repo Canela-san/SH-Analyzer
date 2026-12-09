@@ -242,7 +242,7 @@ class ConexaoSSH:
             raise ErroDeAutenticacao(motivo, d, cliente.pediu_a_senha) from e
         except asyncssh.Error as e:
             raise ErroDeConexao(f"a placa em {d.conta} encerrou a conexão: {e.reason}") from e
-        except (OSError, asyncio.TimeoutError) as e:
+        except (TimeoutError, OSError) as e:
             raise ErroDeConexao(_motivo_da_rede(e, d, self.tempo_para_conectar_s)) from e
         return ssh, "senha" if cliente.pediu_a_senha else "chave"
 
@@ -255,7 +255,7 @@ class ConexaoSSH:
                 server_host_key_algs=CHAVES_DE_HOST), self.tempo_para_conectar_s)
         except asyncssh.Error as e:
             raise ErroDeConexao(f"a placa em {d.conta} encerrou a conexão: {e.reason}") from e
-        except (OSError, asyncio.TimeoutError) as e:
+        except (TimeoutError, OSError) as e:
             raise ErroDeConexao(_motivo_da_rede(e, d, self.tempo_para_conectar_s)) from e
         if chave is None:
             raise ErroDeConexao(f"a placa em {d.conta} não apresentou uma chave de host")
@@ -271,7 +271,7 @@ class ConexaoSSH:
         async with self.canal(comando, descricao) as (processo, desfecho):
             try:
                 saida, erro = await asyncio.wait_for(processo.communicate(entrada), tempo_limite)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 desfecho.falha = f"sem resposta em {tempo_limite:g} s"
                 raise ErroDeConexao(f"a placa não respondeu em {tempo_limite:g} s ({descricao or comando})") from None
             self.concluir(processo, desfecho, descricao)
@@ -343,7 +343,7 @@ class ConexaoSSH:
                 processo.stdin.write("x\n")
                 try:
                     linha = await asyncio.wait_for(processo.stdout.readline(), TEMPO_DO_ECO_S)
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     desfecho.falha = f"sem eco em {TEMPO_DO_ECO_S:g} s"
                     raise ErroDeConexao(f"a placa em {self.destino.conta} não ecoou uma linha em "
                                         f"{TEMPO_DO_ECO_S:g} s") from None
@@ -354,7 +354,7 @@ class ConexaoSSH:
             processo.stdin.write_eof()
             try:
                 await asyncio.wait_for(processo.wait(), TEMPO_DO_ECO_S)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 desfecho.falha = f"o cat não terminou em {TEMPO_DO_ECO_S:g} s"
                 raise ErroDeConexao(f"a placa em {self.destino.conta} não terminou o teste de latência") from None
             self.concluir(processo, desfecho, descricao)
@@ -370,7 +370,7 @@ class ConexaoSSH:
             while True:
                 try:
                     bloco = await asyncio.wait_for(processo.stdout.read(BLOCO_DA_VAZAO), TEMPO_DO_ECO_S)
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     desfecho.falha = f"sem dados em {TEMPO_DO_ECO_S:g} s"
                     raise ErroDeConexao(f"a placa em {self.destino.conta} parou de mandar dados no teste de "
                                         "vazão") from None
@@ -390,7 +390,7 @@ class ConexaoSSH:
             if not desfecho.falha:
                 try:
                     await asyncio.wait_for(processo.wait(), TEMPO_DO_ECO_S)
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     desfecho.falha = f"o head não terminou em {TEMPO_DO_ECO_S:g} s"
                     raise ErroDeConexao(f"a placa em {self.destino.conta} não terminou o teste de vazão") from None
                 self.concluir(processo, desfecho, descricao)

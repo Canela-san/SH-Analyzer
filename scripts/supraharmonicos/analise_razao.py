@@ -24,7 +24,7 @@ import csv
 import logging
 import math
 from dataclasses import dataclass, replace
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import numpy as np
@@ -292,7 +292,7 @@ def montar_perfil_da_razao(combinada: RespostaCombinada, razao: RespostaCombinad
     adc: dict = {"formato": "uint16", "ganho": {"sonda": args.ganho},
                  "modo_referencia": f"razão de dois canais simultâneos (canal de referência com o perfil "
                                     f"'{referencia.id}'; shunt {shunt.origem}; {args.espiras} espira(s))",
-                 "gerado_em": datetime.now(timezone.utc).isoformat(), "n_pontos": len(pontos)}
+                 "gerado_em": datetime.now(UTC).isoformat(), "n_pontos": len(pontos)}
     if faixa_a is not None:
         adc["faixa_v"] = {"sonda": faixa_a}
         adc["faixa_v_confiavel"] = {"sonda": True}

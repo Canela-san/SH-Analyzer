@@ -30,7 +30,7 @@ import io
 import math
 import re
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -373,7 +373,7 @@ def gravar_comtrade(destino_cfg: Path, nomes: list[str], unidades: list[str], va
     n = len(valores[0])
     if any(len(v) != n for v in valores):
         raise ErroSHAN("os canais do COMTRADE precisam ter o mesmo tamanho.")
-    inicio = inicio or datetime.now(timezone.utc)
+    inicio = inicio or datetime.now(UTC)
     codigos, linhas_dos_canais = [], []
     for i, (nome, unidade, v) in enumerate(zip(nomes, unidades, valores), start=1):
         v = np.asarray(v, dtype=np.float64)

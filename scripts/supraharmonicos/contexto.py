@@ -309,4 +309,4 @@ def _data_da_captura(ctx: ContextoCaptura) -> datetime.date | None:
     """Data (UTC) gravada no cabeçalho, para medir a idade do perfil de sonda na hora da captura (S8)."""
     if ctx.cabecalho is None or ctx.cabecalho.timestamp_unix <= 0:
         return None
-    return datetime.datetime.fromtimestamp(ctx.cabecalho.timestamp_unix, datetime.timezone.utc).date()
+    return datetime.datetime.fromtimestamp(ctx.cabecalho.timestamp_unix, datetime.UTC).date()

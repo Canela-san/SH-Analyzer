@@ -30,7 +30,7 @@ import io
 import json
 import zipfile
 from collections.abc import Callable, Mapping
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -385,7 +385,7 @@ def _nome_da_pasta(nome: str) -> str:
 
 def leia_me(figura: Figura, extensao: str, dpi: float, aplicativo: str, arquivos: list[str],
             momento: datetime | None = None) -> str:
-    momento = momento or datetime.now(timezone.utc).astimezone()
+    momento = momento or datetime.now(UTC).astimezone()
     versao = f"SH-Analyzer {aplicativo}".strip()
     fontes = sorted(a.removeprefix("fontes/") for a in arquivos if a.startswith("fontes/"))
     return f"""# {figura.nome}: o pacote reproduzível

@@ -81,7 +81,7 @@ def _inicio(captura: api.Captura) -> datetime.datetime | None:
         except ValueError:
             pass
     try:
-        return datetime.datetime.fromtimestamp(captura.caminho.stat().st_mtime, datetime.timezone.utc)
+        return datetime.datetime.fromtimestamp(captura.caminho.stat().st_mtime, datetime.UTC)
     except OSError:
         return None
 
@@ -171,7 +171,7 @@ def calcular(caminhos: Sequence[Path], **opcoes) -> list[LinhaDoLote]:
 
 
 def em_ordem_de_tempo(linhas: Sequence[LinhaDoLote]) -> list[LinhaDoLote]:
-    minimo = datetime.datetime.min.replace(tzinfo=datetime.timezone.utc)
+    minimo = datetime.datetime.min.replace(tzinfo=datetime.UTC)
     return sorted(linhas, key=lambda linha: (linha.inicio or minimo, linha.canal))
 
 

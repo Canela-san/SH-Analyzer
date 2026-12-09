@@ -148,7 +148,7 @@ async def acertar_relogio(conexao: ConexaoSSH, senha_do_sudo: str, meia_ida_e_vo
                 resto = linha
             erro = await asyncio.wait_for(processo.stderr.read(), tempo_limite_s)
             await asyncio.wait_for(processo.wait(), tempo_limite_s)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             desfecho.falha = f"sem resposta em {tempo_limite_s:g} s"
             raise ErroDaPlaca(f"a placa não acertou o relógio em {tempo_limite_s:g} s") from None
         conexao.concluir(processo, desfecho, descricao)

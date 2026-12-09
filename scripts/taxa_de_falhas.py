@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.10"
+# requires-python = ">=3.13"
 # dependencies = []
 # ///
 """A taxa de falha de cada teste em várias rodadas (QLD-08 do docs/master-plan.md): lê os relatórios JUnit de cada

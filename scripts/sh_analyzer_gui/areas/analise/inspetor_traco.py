@@ -429,7 +429,7 @@ class InspetorDoTraco(QScrollArea):
             quando = ""
             if cabecalho is not None:                    # sem ele, não se sabe quando a captura foi feita
                 try:
-                    dia = datetime.datetime.fromtimestamp(cabecalho.timestamp_unix, tz=datetime.timezone.utc).date()
+                    dia = datetime.datetime.fromtimestamp(cabecalho.timestamp_unix, tz=datetime.UTC).date()
                     dias = (dia - perfil.data_calibracao).days
                     quando = self.tr(" ({} dias antes da captura)").format(dias) if dias >= 0 else \
                         self.tr(" (depois da captura)")

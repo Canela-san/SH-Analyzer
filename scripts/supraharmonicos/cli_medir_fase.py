@@ -13,7 +13,7 @@ import json
 import logging
 import math
 import re
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import cast
 
@@ -527,7 +527,7 @@ def montar_perfil_com_fase(base: dict, combinada: RespostaCombinada, medidas: li
     if faixa_v is not None:
         adc["faixa_v"] = {"sonda": faixa_v}
         adc["faixa_v_confiavel"] = {"sonda": True}
-    adc["gerado_em"] = datetime.now(timezone.utc).isoformat()
+    adc["gerado_em"] = datetime.now(UTC).isoformat()
     adc["n_pontos"] = len(pontos)
     resumo = resumir_resposta([PontoPerfil(f, g, 1, 0.0) for f, g, *_ in pontos])
     if resumo is not None:

@@ -142,6 +142,11 @@ class _Saida:
     def escrever(self, dados: bytes) -> None:
         self._f.write(dados)
 
+    def descarregar(self) -> None:
+        """Manda ao disco o que o buffer guarda (o livre do fim conta a captura inteira, como o do cartão; o buffer
+        da Python 3.14 é de 128 KiB, e cabe nele uma captura curta)."""
+        self._f.flush()
+
     def fechar(self, final: bytes) -> None:
         if self.continua:
             self._f.write(final)
@@ -473,6 +478,7 @@ class Captura:
             duracao = vistos[-1] if vistos else 0.0
             fim = medida.fim(self.inicio + duracao, duracao, pior_bloco_ms=int(1e3 * pior_s + 0.5),
                              taxa_medida_hz=taxa, blocos=blocos) if blocos else None
+            saida.descarregar()
             saida.fechar(self._cabecalho(fim))
         except BrokenPipeError:
             _erro(f"a saída fechou no bloco {blocos + 1} (quem recebia a captura parou de ler: a conexão caiu?). A "

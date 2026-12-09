@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.10"
+# requires-python = ">=3.13"
 # dependencies = []
 # ///
 """gerar_marca.py -- a marca do SH-Analyzer em SVG: o banner do README, o logo e o ícone de aplicativo.

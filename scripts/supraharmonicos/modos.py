@@ -714,7 +714,7 @@ def montar_metadados(args: argparse.Namespace, ctx: ContextoCaptura, sinal: Sina
         versao_scipy = None
     return {
         "ferramenta": "SH-Analyzer adc_tool", "codigo": _versao_do_codigo(),
-        "gerado_em": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+        "gerado_em": datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds"),
         "comando": " ".join(sys.argv), "python": platform.python_version(), "numpy": np.__version__,
         "scipy": versao_scipy,
         "captura": {

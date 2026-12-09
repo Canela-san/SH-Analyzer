@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://github.com/Canela-san/SH-Analyzer/actions/workflows/ci.yml"><img src="https://github.com/Canela-san/SH-Analyzer/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/Canela-san/SH-Analyzer/releases/latest"><img src="https://img.shields.io/github/v/release/Canela-san/SH-Analyzer?label=release" alt="Última release"></a>
-  <img src="https://img.shields.io/badge/python-3.10%20%7C%203.13-3776AB?logo=python&logoColor=white" alt="Python 3.10 e 3.13">
+  <img src="https://img.shields.io/badge/python-3.13%20%7C%203.14-3776AB?logo=python&logoColor=white" alt="Python 3.13 e 3.14">
   <img src="https://img.shields.io/badge/BeagleBone%20Black-PRU%20%2B%20ARM-E35A20" alt="BeagleBone Black: PRU e ARM">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-PolyForm%20Noncommercial-blue" alt="Licença PolyForm Noncommercial 1.0.0"></a>
 </p>

@@ -20,7 +20,7 @@ import json
 import shlex
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from .figura import Figura
@@ -58,7 +58,7 @@ def da_figura(figura: Figura, vistas: Mapping[str, VistaSalva], fontes: Mapping[
               aplicativo: str, momento: datetime | None = None) -> dict:
     """A proveniência de ``figura`` desenhada com ``vistas``: só as capturas que algum painel usa entram."""
     from .desenho_da_figura import vista_do_painel  # aqui: a exportação dos dados não carrega o Matplotlib
-    momento = momento or datetime.now(timezone.utc).astimezone()
+    momento = momento or datetime.now(UTC).astimezone()
     rotulos = figura.rotulos()
     paineis, usadas = [], []
     for painel in figura.em_ordem():
@@ -93,7 +93,7 @@ def dos_dados(trecho: TrechoDeDados, opcoes: OpcoesDosDados, fontes: Mapping[str
               aplicativo: str, regiao: str, momento: datetime | None = None) -> dict:
     """A proveniência de uma exportação de dados (o ``proveniencia.json``): o que saiu (o formato, o trecho, as
     colunas com a receita de cada traço), as capturas usadas e os comandos equivalentes da CLI."""
-    momento = momento or datetime.now(timezone.utc).astimezone()
+    momento = momento or datetime.now(UTC).astimezone()
     usadas = []
     for c in trecho.colunas:
         if c.fonte and c.fonte not in usadas:

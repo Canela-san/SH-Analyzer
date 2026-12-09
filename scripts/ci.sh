@@ -2,11 +2,11 @@
 # Roda localmente os mesmos testes da CI do GitHub: o .github/workflows/ci.yml chama este script, então os
 # comandos e as versões das ferramentas vivem num lugar só. Rode da raiz do repositório (ou de qualquer lugar).
 #
-#   scripts/ci.sh                  tudo: o firmware, o pyright, a suíte inteira em Python 3.13 (com a interface) e, em 3.10, a
+#   scripts/ci.sh                  tudo: o firmware, o pyright, a suíte inteira em Python 3.13 (com a interface) e, em 3.14, a
 #                                  suíte sem o Qt e sem os e2e (os scripts de shell não mudam com o Python)
 #   scripts/ci.sh rapido           ruff + pytest sem os e2e e sem o Qt (Python 3.13) + firmware: antes de cada commit
 #   scripts/ci.sh testes [VERSAO] [ARGS]  ruff + pytest sem o Qt numa versão do Python (padrão 3.13): o motor, o
-#                                  sh_placa e o agente; ARGS vão para o pytest (o 3.10 da CI: -m "not e2e")
+#                                  sh_placa e o agente; ARGS vão para o pytest (o 3.14 da CI: -m "not e2e")
 #   scripts/ci.sh firmware         gcc -Werror no ler_adc.c e shellcheck nos scripts de shell
 #   scripts/ci.sh interface [K/N]  os testes da interface gráfica (PySide6 e pytest-qt, sem tela); K/N: só a parte K
 #                                  de N (a CI do GitHub roda as partes em jobs paralelos)
@@ -204,7 +204,7 @@ auditoria() {
 command -v zpaq > /dev/null || echo "Aviso: sem o zpaq, os testes do compactar_amostras são pulados (sudo apt install zpaq)." >&2
 
 case "${1:-tudo}" in
-    tudo)      firmware; tipos; complexidade; suite 3.13 com_qt; suite 3.10 sem_qt -m "not e2e" ;;
+    tudo)      firmware; tipos; complexidade; suite 3.13 com_qt; suite 3.14 sem_qt -m "not e2e" ;;
     rapido)    suite 3.13 sem_qt -m "not e2e"; complexidade; firmware ;;
     testes)    suite "${2:-3.13}" sem_qt "${@:3}" ;;
     firmware)  firmware ;;

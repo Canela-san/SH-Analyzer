@@ -16,7 +16,7 @@ import struct
 import zlib
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -473,7 +473,7 @@ class CabecalhoArquivo:
         momento da captura este valor pode estar incorreto (ex.: próximo
         de 1970). Um valor impossível (cabeçalho corrompido) vira um texto, não uma exceção."""
         try:
-            return datetime.fromtimestamp(self.timestamp_unix, tz=timezone.utc).isoformat()
+            return datetime.fromtimestamp(self.timestamp_unix, tz=UTC).isoformat()
         except (OverflowError, OSError, ValueError):
             return f"inválido ({self.timestamp_unix})"
 

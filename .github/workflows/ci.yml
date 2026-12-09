@@ -36,14 +36,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 3.10 = mínimo declarado em pyproject.toml (requires-python). Nele, sem os e2e (os scripts de shell e os
-        # programas de fora rodam igual em qualquer Python, e o 3.13 os roda): o que muda entre as versões. O 3.13
-        # roda tudo. Cada um em duas partes (um teste para cada, em rodízio pelo nome: tests/conftest.py, --parte).
+        # 3.13 = mínimo declarado em pyproject.toml (requires-python) e o dos instaladores: roda tudo. O 3.14, a
+        # versão mais nova, sem os e2e (os scripts de shell e os programas de fora rodam igual em qualquer Python, e
+        # o 3.13 os roda): o que muda entre as versões. Cada um em duas partes (um teste para cada, em rodízio pelo nome: tests/conftest.py, --parte).
         include:
-          - python: "3.10"
+          - python: "3.14"
             parte: "1/2"
             pytest: -m "not e2e" --parte 1/2
-          - python: "3.10"
+          - python: "3.14"
             parte: "2/2"
             pytest: -m "not e2e" --parte 2/2
           - python: "3.13"

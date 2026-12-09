@@ -249,12 +249,9 @@ def distribuicoes(raiz: Path = RAIZ) -> list[str]:
     """As distribuições do Python que vão no aplicativo (as dependências do projeto com os extras
     :data:`EXTRAS_DO_APLICATIVO`, e as delas), as instaladas: os metadados de cada uma, com o texto da licença, vão
     junto (o ``copy_metadata`` do PyInstaller)."""
+    import tomllib
     from importlib import metadata
 
-    try:
-        import tomllib
-    except ImportError:                             # a Python 3.10 dos testes
-        import tomli as tomllib
     from packaging.requirements import Requirement
 
     projeto = tomllib.loads((raiz / "pyproject.toml").read_text(encoding="utf-8"))["project"]

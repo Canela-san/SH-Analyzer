@@ -190,7 +190,7 @@ def formatar_data_hora(iso: str, fuso: datetime.tzinfo | None = None) -> str:
     except (TypeError, ValueError):
         return iso
     if instante.tzinfo is None:
-        instante = instante.replace(tzinfo=datetime.timezone.utc)
+        instante = instante.replace(tzinfo=datetime.UTC)
     local = instante.astimezone(fuso)
     deslocamento = local.utcoffset() or datetime.timedelta(0)
     minutos = int(deslocamento.total_seconds() // 60)
