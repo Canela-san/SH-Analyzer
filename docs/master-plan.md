@@ -856,6 +856,14 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   véu translúcido destaca o alvo. O tour pode ser pulado e reaberto pela Ajuda. Ele reaproveita os passos do
   VIS-01.
 - **Pronto quando.** Uma jornada de teste percorre o tour.
+- **Feito em 09/12/2026**: o `componentes/tour.py`. As cinco etapas são os passos do VIS-01 (abrir, plotar, espectro,
+  cursores) e uma nova (exportar). O véu escurece a janela e deixa o alvo num buraco: o buraco é a máscara do véu, e
+  o clique passa para o widget de verdade. O véu é estático: só muda de máscara quando o alvo se mexe, sem animação.
+  O cartão fica ao lado do alvo, com "n de 5", o botão que faz a etapa, o Próximo e o Pular (ou Esc). A etapa anda
+  sozinha quando o usuário faz o que ela pede. O tour abre pelo guia (F1, "Fazer o tour guiado"), pela paleta e
+  pelo cartão dos primeiros passos. Ele não abre sozinho: na primeira vez, quem aparece é o cartão (VIS-01), que o
+  oferece. O `tests/test_gui_tour.py` percorre a jornada inteira, o Esc e o véu parado. As fotos a 1 280 e a 1 920
+  px, nos dois temas, mostram as etapas 1 e 4.
 
 **UX-03 — O teste com três pesquisadores** · P1 · P · com o dono
 - **Por quê.** O roteiro existe (`docs/gui-teste-com-pesquisadores.md`, com o SUS) e nunca rodou. É a fonte das

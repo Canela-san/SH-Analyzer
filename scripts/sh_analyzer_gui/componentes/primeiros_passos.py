@@ -84,7 +84,8 @@ class PrimeirosPassos(QFrame):
     janela faz antes de o cartão aparecer (ir para a Análise e mostrar o painel do projeto)."""
 
     def __init__(self, passos: list[Passo], pilula: QToolButton, graficos: QWidget,
-                 ao_abrir: Callable[[], None] | None = None, parent: QWidget | None = None):
+                 ao_abrir: Callable[[], None] | None = None, parent: QWidget | None = None, *,
+                 ao_pedir_o_tour: Callable[[], None] | None = None):
         super().__init__(parent)
         self.setObjectName("primeiros_passos")
         self.setFrameShape(QFrame.Shape.StyledPanel)
@@ -161,6 +162,12 @@ class PrimeirosPassos(QFrame):
         coluna.addLayout(cabecalho)
         coluna.addWidget(self.corpo)
         coluna.addWidget(self.concluido)
+        if ao_pedir_o_tour is not None:          # UX-02: os mesmos passos, com as marcas sobre a interface
+            self.botao_tour = QPushButton(self.tr("Tour guiado (5 marcas)"))
+            self.botao_tour.setObjectName("tour_pelos_primeiros_passos")
+            self.botao_tour.setFlat(True)
+            self.botao_tour.clicked.connect(ao_pedir_o_tour)
+            coluna.addWidget(self.botao_tour, 0, Qt.AlignmentFlag.AlignLeft)
 
         self.ativo = False                # entre o mostrar e o encerrar: a pílula à vista e o relógio andando
         self.recolhido = True

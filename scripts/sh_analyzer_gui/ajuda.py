@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QPushButton,
     QSplitter,
     QTextBrowser,
     QToolButton,
@@ -118,6 +119,14 @@ class LeitorDoGuia(AparecerEsmaecendo, QDialog):
         coluna.setContentsMargins(0, 0, 0, 0)
         coluna.addWidget(self.busca)
         coluna.addWidget(self.lista, 1)
+        # UX-02: o tour guiado se reabre daqui (a janela que o tem).
+        self.botao_tour = QPushButton(self.tr("Fazer o tour guiado"))
+        self.botao_tour.setObjectName("tour_pela_ajuda")
+        self.botao_tour.setToolTip(self.tr("Cinco marcas sobre a interface: abrir, plotar, o espectro, os cursores e "
+                                           "exportar"))
+        self.botao_tour.clicked.connect(self._fazer_o_tour)
+        self.botao_tour.setVisible(callable(getattr(parent, "iniciar_tour", None)))
+        coluna.addWidget(self.botao_tour)
         divisor = QSplitter(Qt.Orientation.Horizontal)
         divisor.addWidget(esquerda)
         divisor.addWidget(self.texto)
@@ -136,6 +145,10 @@ class LeitorDoGuia(AparecerEsmaecendo, QDialog):
                 self.lista.blockSignals(True)
                 self.lista.setCurrentRow(i)
                 self.lista.blockSignals(False)
+
+    def _fazer_o_tour(self) -> None:
+        self.hide()
+        self.parent().iniciar_tour()
 
     def _filtrar(self, texto: str) -> None:
         procurado = texto.strip().lower()

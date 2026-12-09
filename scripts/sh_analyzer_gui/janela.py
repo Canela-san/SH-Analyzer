@@ -85,7 +85,7 @@ from .areas.sobre import url_das_notas, versao
 from .componentes import disposicoes
 from .componentes.atalhos import GerenteDeAtalhos
 from .componentes.avisos import ListaDeAvisos
-from .componentes.barra_da_vista import acao_dos_nomes
+from .componentes.barra_da_vista import BarraDaVista, acao_dos_nomes
 from .componentes.barra_superior import BarraSuperior
 from .componentes.basicos import Botao
 from .componentes.caderno_de_notas import CadernoDeNotas
@@ -99,6 +99,7 @@ from .componentes.primeiros_passos import NOME_DO_EXEMPLO, Passo, PrimeirosPasso
 from .componentes.primeiros_passos import ja_vistos as primeiros_passos_vistos
 from .componentes.tarefas import AnelDeProgresso, ListaDeTarefas
 from .componentes.toast import Toast
+from .componentes.tour import EtapaDoTour, Tour
 from .componentes.versao_nova import CartaoDeVersaoNova
 from .configuracao import gravar, ler_bytes, ler_texto
 from .controle_do_projeto import ControleDoProjeto
@@ -276,7 +277,8 @@ class JanelaPrincipal(QMainWindow):
         self._visitou_a_aquisicao = False
         # VIS-01: o cartão no pé do painel do projeto (nunca por cima dos dados) e a pílula na barra de status.
         self.primeiros_passos = PrimeirosPassos(self._passos_iniciais(), self.pilula_dos_passos, self.vistas,
-                                                self._abrir_os_primeiros_passos)
+                                                self._abrir_os_primeiros_passos,
+                                                ao_pedir_o_tour=lambda: self.iniciar_tour())
         self.painel_projeto.adicionar_no_pe(self.primeiros_passos)
         if not primeiros_passos_vistos():
             QTimer.singleShot(0, self.primeiros_passos.mostrar)
@@ -440,6 +442,9 @@ class JanelaPrincipal(QMainWindow):
         self._acao("primeiros_passos", self.tr("Primeiros passos"),
                    dica=self.tr("Do nada à primeira medida, com uma captura de exemplo")).triggered.connect(
                        lambda: self.primeiros_passos.mostrar())
+        self._acao("tour", self.tr("Tour guiado"),
+                   dica=self.tr("Cinco marcas sobre a interface: abrir, plotar, o espectro, os cursores e "
+                                "exportar")).triggered.connect(lambda: self.iniciar_tour())
         self._acao("alternar_tema", self.tr("Alternar o tema claro e escuro"),
                    icone="sol").triggered.connect(preferencias.alternar_tema)
         self._acao("configuracoes", self.tr("Configurações…"), atalho="Ctrl+,",
@@ -1492,6 +1497,68 @@ class JanelaPrincipal(QMainWindow):
                   self.tr("Na área Aquisição, conecte a placa simulada e faça uma captura."),
                   self.tr("Ir para a Aquisição"), lambda: self._visitou_a_aquisicao,
                   lambda: self.mostrar_area(AREA_AQUISICAO), opcional=True),
+        ]
+
+    # UX-02: o tour guiado (componentes/tour.py), com os passos do cartão dos primeiros passos.
+
+    def iniciar_tour(self) -> Tour:
+        if getattr(self, "tour", None) is None:
+            self.tour = Tour(self, self._etapas_do_tour(), self._preparar_o_tour)
+        if not self.tour.ativo:
+            self.tour.iniciar()
+        return self.tour
+
+    def _preparar_o_tour(self) -> None:
+        if self.em_foco:
+            self.alternar_modo_foco(False)
+        self.mostrar_area(AREA_ANALISE)
+        self.dock_projeto.show()
+
+    def _etapas_do_tour(self) -> list[EtapaDoTour]:
+        passos = {p.id: p for p in self.primeiros_passos.passos}
+
+        def botao_da_acao(acao: QAction, dentro: QWidget) -> QWidget | None:
+            return next((b for b in dentro.findChildren(QToolButton) if b.defaultAction() is acao and b.isVisible()),
+                        None)
+
+        def abrir() -> QWidget | None:
+            central = self.findChild(QWidget, "botao_exemplo_central")
+            if central is not None and central.isVisible():
+                return central
+            return botao_da_acao(self.acoes["abrir"], self.dock_projeto) or self.painel_projeto
+
+        def do_tempo():
+            vista = next((v for v in self.projeto.vistas if v.tipo == "tempo" and v.tracos), None)
+            return self.area.widget_da_vista(vista) if vista is not None else None
+
+        def tempo_a_frente() -> None:
+            widget = do_tempo()
+            if widget is not None:
+                self.area.ativar_vista(widget.vista)
+
+        def cursores() -> QWidget | None:
+            widget = do_tempo()
+            if widget is None:
+                return None
+            botao = widget.findChild(QToolButton, "botao_cursores")
+            if botao is not None and not botao.isHidden():
+                return botao
+            barra = widget.findChild(BarraDaVista)
+            return barra.mais if barra is not None and not barra.mais.isHidden() else widget
+
+        def etapa(passo: Passo, alvo, preparar=None) -> EtapaDoTour:
+            return EtapaDoTour(passo.id, passo.titulo, passo.texto, alvo, passo.feito, passo.fazer, passo.botao,
+                               preparar)
+
+        return [
+            etapa(passos["abrir"], abrir),
+            etapa(passos["plotar"], lambda: self.painel_projeto.arvore),
+            etapa(passos["espectro"], lambda: self.vistas if self.vistas.count() else None),
+            etapa(passos["medir"], cursores, tempo_a_frente),
+            EtapaDoTour("exportar", self.tr("Exportar"),
+                        self.tr("Este botão leva os dados da vista para CSV, HDF5, MAT, NPZ, WAV ou COMTRADE; a "
+                                "figura para o relatório sai pela área Figuras."),
+                        lambda: self.botao_exportar_dados),
         ]
 
     def _abrir_os_primeiros_passos(self) -> None:
