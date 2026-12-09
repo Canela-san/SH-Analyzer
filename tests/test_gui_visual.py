@@ -78,3 +78,22 @@ def test_o_painel_do_projeto_nao_encolhe_nem_muda_com_o_tema(janela, qtbot):
     janela.resize(1024, 700)
     qtbot.wait(100)
     assert janela.dock_projeto.width() >= LARGURA_MINIMA_DO_PROJETO
+
+
+def test_as_figuras_sem_lista_crua_nem_metade_vazia(janela, qtbot):
+    """VIS-04: as vistas na lateral das Figuras com o delegado da árvore (o ícone do tipo e a alça de arrastar); sem
+    figura, o estado vazio no lugar da lista, e sem vista, o dele."""
+    from sh_analyzer_gui.areas.analise.arvore import PAPEL_ALCA, PAPEL_TIPO, DelegadoDaArvore
+    from sh_analyzer_gui.janela import AREA_FIGURAS
+    janela.mostrar_area(AREA_FIGURAS)
+    figuras = janela.figuras
+    assert isinstance(figuras.lista_de_vistas.itemDelegate(), DelegadoDaArvore)
+    assert figuras.sem_figuras.isVisible() and not figuras.lista.isVisible()
+    assert figuras.sem_vistas.isVisible() and not figuras.lista_de_vistas.isVisible()
+    fonte = _exemplo(janela, qtbot)
+    janela.area.plotar_canal(fonte, fonte.canais[0].numero)
+    qtbot.waitUntil(lambda: figuras.lista_de_vistas.count() > 0, timeout=5000)
+    item = figuras.lista_de_vistas.item(0)
+    assert item.data(PAPEL_TIPO) == "vista" and item.data(PAPEL_ALCA)
+    assert not figuras.lista_de_vistas.isHidden() and figuras.sem_vistas.isHidden()
+    figuras.lista_de_vistas.grab()

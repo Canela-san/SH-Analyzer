@@ -763,6 +763,9 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
 - **Como.** O mesmo delegado da árvore do projeto (o ícone do tipo, o espaçamento, o hover, a alça de arrastar). O
   painel "Figuras do projeto" com o estado vazio próprio, sem a metade vazia.
 - **Pronto quando.** A foto das Figuras sem `QListWidget` cru.
+- **Feito em 09/12/2026**: a lista das vistas usa o `DelegadoDaArvore` (o ícone do tipo, o hover e a alça de
+  arrastar, que é nova e fica no delegado); sem figura, o estado vazio compacto no lugar da lista (o + e a seta dele
+  na frase), e sem vista, o dele. A lista das figuras continua com as miniaturas (ela já não era crua).
 
 **VIS-05 — O painel de baixo que se recolhe** · P2 · P
 - **Como.** Sem medidas nem tarefas, o painel fica só com as abas. Ele abre animado (MOV-04) na primeira medida e

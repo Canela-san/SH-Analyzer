@@ -52,6 +52,7 @@ PAPEL_OBJETO = Qt.ItemDataRole.UserRole + 2       # a FonteDoProjeto, a Vista, (
 PAPEL_DETALHE = Qt.ItemDataRole.UserRole + 3      # o texto discreto à direita
 PAPEL_CORES = Qt.ItemDataRole.UserRole + 4        # as posições na paleta dos traços do canal
 PAPEL_CHIP = Qt.ItemDataRole.UserRole + 5         # o chip curto do papel do canal ("V", "I"), com o nome na dica
+PAPEL_ALCA = Qt.ItemDataRole.UserRole + 6         # a alça de arrastar à direita (a lista das vistas nas Figuras)
 
 #: O símbolo da grandeza de cada canal, no chip da árvore (VIS-03): o nome inteiro ("corrente") não cabia a 1 280 px.
 SIMBOLOS_DAS_GRANDEZAS = {GRANDEZA_TENSAO: "V", GRANDEZA_CORRENTE: "I", GRANDEZA_TEMPERATURA: "T"}
@@ -447,6 +448,8 @@ class DelegadoDaArvore(QStyledItemDelegate):
         chip = indice.data(PAPEL_CHIP) if tipo == "canal" else ""
         if chip:
             direita = self._chip(p, t, chip, menor, direita, meio)
+        if indice.data(PAPEL_ALCA):
+            direita = self._alca(p, t, direita, meio)
         metricas = QFontMetrics(fonte_texto)
         largura_nome = metricas.horizontalAdvance(nome)
         espaco = direita - x
@@ -462,6 +465,16 @@ class DelegadoDaArvore(QStyledItemDelegate):
         p.drawText(QRectF(x, caixa.top(), max(0.0, espaco), caixa.height()), Qt.AlignmentFlag.AlignVCenter,
                    metricas.elidedText(nome, Qt.TextElideMode.ElideMiddle, int(max(0.0, espaco))))
         p.restore()
+
+    @staticmethod
+    def _alca(p: QPainter, t: Tema, direita: float, meio: float) -> float:
+        """A alça de arrastar: duas colunas de três pontos, à direita (VIS-04)."""
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(t.mudo))
+        for coluna in (0, 5):
+            for linha in (-5, 0, 5):
+                p.drawEllipse(QRectF(direita - 8 + coluna, meio + linha - 1, 2.2, 2.2))
+        return direita - 16
 
     @staticmethod
     def _chip(p: QPainter, t: Tema, texto: str, fonte: QFont, direita: float, meio: float) -> float:

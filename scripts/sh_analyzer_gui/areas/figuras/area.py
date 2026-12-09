@@ -56,7 +56,7 @@ from ... import idioma
 from ...componentes import area_de_transferencia
 from ...componentes.arrastar_vista import MIME_DA_VISTA, dados_da_vista
 from ...componentes.numeros import decimal, formatar_bytes
-from ...componentes.painel import TituloDoPainel
+from ...componentes.painel import EstadoVazio, TituloDoPainel
 from ...componentes.toast import Toast
 from ...configuracao import gravar, ler_texto
 from ...dados import figura as fig
@@ -77,6 +77,7 @@ from ...servicos.tarefas import Tarefa
 from ...tema.aplicar import aparencia
 from ...tema.icones import IconeDoTema
 from ...tema.tokens import CLARO, cor_do_traco
+from ..analise.arvore import PAPEL_ALCA, PAPEL_OBJETO, PAPEL_TIPO, DelegadoDaArvore
 from ..analise.barra_de_anotacao import amostra_de_cor
 from . import edicao_na_pagina as edicao
 from .conferencia import ConferenciaDaFigura
@@ -194,10 +195,13 @@ class ListaDeFiguras(QListWidget):
 
 
 class ListaDeVistas(QListWidget):
-    """As vistas do projeto ao lado das figuras: cada uma se arrasta até a página."""
+    """As vistas do projeto ao lado das figuras: cada uma se arrasta até a página. Desenhadas como na árvore do
+    projeto (VIS-04): o ícone do tipo, o hover e a alça de arrastar."""
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
+        self.setItemDelegate(DelegadoDaArvore(self))
+        self.setMouseTracking(True)
         self.setDragEnabled(True)
         self.setDragDropMode(QListWidget.DragDropMode.DragOnly)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -208,6 +212,9 @@ class ListaDeVistas(QListWidget):
         for vista in (projeto.vistas if projeto is not None else ()):
             item = QListWidgetItem(vista.nome)
             item.setData(Qt.ItemDataRole.UserRole, vista.id)
+            item.setData(PAPEL_TIPO, "vista")
+            item.setData(PAPEL_OBJETO, vista)
+            item.setData(PAPEL_ALCA, True)
             item.setToolTip(self.tr("Arraste até a página: numa célula vazia vira um painel; num painel, troca a "
                                     "vista dele"))
             self.addItem(item)
@@ -309,11 +316,22 @@ class AreaDeFiguras(QWidget):
         coluna.setSpacing(0)
         coluna.addWidget(titulo)
         coluna.addWidget(self.lista, 1)
+        # Sem figura, o estado vazio no lugar da lista, só com a altura dele (VIS-04: sem a metade vazia).
+        self.sem_figuras = EstadoVazio(self.tr("Nenhuma figura"), self.tr(
+            "O + cria uma com a vista aberta na Análise; a seta dele, de um modelo ou de uma receita."),
+            icone_nome="pagina", compacto=True)
+        self.sem_figuras.setObjectName("sem_figuras")
+        coluna.addWidget(self.sem_figuras)
         # As vistas do projeto, que se arrastam até a página (uma célula vazia, ou o painel que troca de vista).
         coluna.addWidget(TituloDoPainel(self.tr("Vistas (arraste até a página)")))
         self.lista_de_vistas = ListaDeVistas()
         self.lista_de_vistas.setObjectName("vistas_para_a_figura")
         coluna.addWidget(self.lista_de_vistas, 1)
+        self.sem_vistas = EstadoVazio(self.tr("Nenhuma vista"), self.tr(
+            "As vistas da Análise aparecem aqui, para arrastar até a página."), icone_nome="onda", compacto=True)
+        self.sem_vistas.setObjectName("sem_vistas")
+        coluna.addWidget(self.sem_vistas, 1)
+        self._coluna_da_lateral = coluna
 
         # O centro e a direita
         self.pagina = PaginaDaFigura()
@@ -488,10 +506,20 @@ class AreaDeFiguras(QWidget):
         ids = [f.id for f in figuras]
         self.lista.setCurrentRow(ids.index(self.figura_id) if self.figura_id in ids else -1)
         self.lista.blockSignals(False)
+        self._mostrar_os_vazios()
         self._mostrar()
+
+    def _mostrar_os_vazios(self) -> None:
+        """Cada lista vazia dá lugar ao estado vazio dela; a de figuras vazia não ocupa a metade da lateral."""
+        com_figuras, com_vistas = self.lista.count() > 0, self.lista_de_vistas.count() > 0
+        self.lista.setVisible(com_figuras)
+        self.sem_figuras.setVisible(not com_figuras)
+        self.lista_de_vistas.setVisible(com_vistas)
+        self.sem_vistas.setVisible(not com_vistas)
 
     def _vistas_mudaram(self, *_a) -> None:
         self.lista_de_vistas.encher(self.projeto)
+        self._mostrar_os_vazios()
         self._mostrar()
 
     def _tracos_mudaram(self, vista: Vista, _traco, _posicao: int) -> None:
