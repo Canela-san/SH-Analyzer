@@ -47,6 +47,17 @@ def conferir_modulos() -> str:
     return f"{total} módulos"
 
 
+def conferir_bibliotecas() -> str:
+    """As bibliotecas da placa (a parte ``placa``) estão no pacote: a mesma conferência que a janela faz na partida
+    (``servicos/dependencias.py``), que num pacote sem elas avisaria o usuário de que a Aquisição não conecta."""
+    from sh_analyzer_gui.servicos.dependencias import faltando, opcionais
+
+    faltas = faltando()
+    if faltas:
+        raise AssertionError("faltam no pacote: " + ", ".join(d.pacote for d in faltas))
+    return ", ".join(d.pacote for d in opcionais())
+
+
 def conferir_dados() -> str:
     from sh_analyzer_gui import ajuda
     from sh_placa import agente, atualizacao, versao
@@ -280,7 +291,7 @@ def main() -> int:
         sys.stderr.write("rode no executável do pacote, com SHAN_COMO_PYTHON=1 (ver o começo deste arquivo)\n")
         return 2
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    conferencias = [conferir_modulos, conferir_dados, conferir_agente, conferir_exemplo, conferir_exportacoes,
+    conferencias = [conferir_modulos, conferir_bibliotecas, conferir_dados, conferir_agente, conferir_exemplo, conferir_exportacoes,
                     conferir_qt, conferir_cofre, conferir_tela_de_carregamento]
     if sys.platform != "win32":
         conferencias.append(conferir_placa_simulada)
