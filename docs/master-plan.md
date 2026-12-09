@@ -502,24 +502,28 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
 - **Pronto quando.** Um teste de memória: as bandas e o Welch de 1 h sintética com menos de 1 GB de pico (o
   `tracemalloc` e o RSS), e o resultado igual ao de antes nos trechos que cabiam.
 
-**DES-03 — A precisão primeiro: float64 em toda conta, float32 só na tela** · P2 · M
-- **Por quê.** O software é científico: nenhuma economia de memória vale um número menos preciso. Medido em
-  09/12/2026 (FFT de 65 536 pontos de um sinal de 16 bits com a rede forte e um tom fraco):
-  - **calcular em float32:** o erro mediano fica em −187 dB do pico, mas o pior bin chega a −148 dB, só 4 dB abaixo
-    do piso de quantização do próprio ADC por bin (−144 dB). Perto do piso, onde mora um supraharmônico fraco, o
-    float32 contamina a medida;
+**DES-03 — A precisão primeiro: float64 em tudo** · P1 · M
+- **Por quê.** O software é científico: nenhuma economia de memória ou de disco vale um número menos preciso.
+  Medido em 09/12/2026 (FFT de 65 536 pontos de um sinal de 16 bits com a rede forte e um tom fraco):
+  - **calcular em float32:** o pior bin chega a −148 dB do pico, só 4 dB abaixo do piso de quantização do próprio
+    ADC por bin (−144 dB). Perto do piso, onde mora um supraharmônico fraco, o float32 contamina a medida;
   - **acumular em float32:** o RMS de 20 M amostras somado em float32 erra 2 %;
-  - **guardar em float32 e calcular em float64:** o erro fica em −202 dB, 58 dB abaixo do piso do ADC.
-- **A regra.**
-  - Toda conta (a FFT, os filtros, as somas, as métricas, os índices, a correção de sonda) é em float64, e todo
-    resultado, exportação e número citado também.
-  - float32 só no que vira pixel e nunca alimenta um número: as pirâmides de traços transformados, as imagens do
-    espectrograma e os mapas de densidade.
-  - As amostras do ADC ficam em `int16` (exatas) até a conversão para float64 dentro de cada bloco.
-  - A memória das contas longas se resolve com blocos (DES-02), não com menos precisão.
-- **Pronto quando.** Um teste confere que nenhuma conta do motor roda em float32 (os tipos de entrada e saída das
-  funções da `api`); os caches de exibição em float32 medidos antes e depois (DES-01); as medidas sobre a tela
-  continuam vindo das amostras (regra de fidelidade 4 do `gui-plan.md`).
+  - **guardar em float32 e calcular em float64:** −202 dB, 58 dB abaixo do piso do ADC. Pequeno, mas é perda sem
+    necessidade, e uma matriz em float32 pode um dia alimentar uma conta sem que ninguém perceba.
+- **A regra.** float64 em tudo que sai de uma conta: as contas, os resultados, os caches, as exportações e a tela
+  (o espectrograma também, que os pesquisadores leem para identificar fenômenos). As amostras do ADC ficam em
+  `int16`, exatas. A memória das contas longas se resolve com blocos (DES-02), e o disco dos caches com o teto
+  (DES-04), nunca com menos precisão.
+- **O que muda** (o float32 de hoje):
+  - as materializações dos traços transformados (`dados/materializacao.py`, os `.f32`), de onde os espectros de
+    trechos longos são calculados (`dados/espectros.py`): passam a float64 (o cache em disco dobra);
+  - o `/tensao_v` da exportação HDF5 (`supraharmonicos/hdf5.py`): passa a float64, igual ao que o aplicativo
+    calcula (o `/amostras` em `int16` continua);
+  - as pirâmides dos traços transformados (`vista_tempo.py`): float64;
+  - os caches antigos em `.f32` são descartados e refeitos sozinhos (a chave do cache muda).
+- **Pronto quando.** Um teste confere que nenhum módulo do motor e da interface cria arrays em float32 (fora da
+  leitura de arquivos alheios, como o `.dat` float32 da importação, convertido na entrada); o HDF5 novo lido de
+  volta bate bit a bit com a conta do aplicativo; o espaço dos caches medido antes e depois (DES-01).
 
 **DES-04 — O teto de memória dos caches** · P2 · M
 - **Por quê.** As pirâmides, as materializações e os espectros não têm teto (`gui-melhorias.md`, 10.2).
