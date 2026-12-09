@@ -1,3 +1,17 @@
+v1.2.0 brings motion to the interface, more room for the plot and the first-use tour:
+
+- **Motion:** switching areas, view tabs and sections slides in ~130 ms, the selector's pill slides to the option, and the dialogs, the palette and the menus fade in. Fit, Back, Zoom and going to an annotation slide in 200 ms; the wheel, the arrows and dragging stay immediate. **Reduced**, in Settings → Appearance → Motion (or the operating system's), turns it all off;
+- **the skeleton:** a slow calculation shows the shape of the plot until it finishes, and a ring in the status bar spins while there are tasks;
+- **the spectrum without the carpet:** the band between each column's minimum and maximum is drawn at 30 %, with the maximum's outline in full tone, and the floor label moves to the corner;
+- **a readable tree:** the channel's role in a chip (V, I, T, with the name in the tooltip), and the project panel at 220 px minimum; the Figures' views with the tree's icons, and the empty lists with the next step;
+- **more room for the plot:** with no measurement and no task, the bottom panel starts collapsed to its tabs and opens by itself on the first measurement (the plot gains ~190 px). Opened or collapsed by you, it stays as you left it;
+- **one line only:** each view's information fits on one line (the full text in the tooltip), and so does each view's toolbar at 1,280 px. What doesn't fit goes to a **More** menu, and nothing is lost;
+- **the guided tour:** five marks on the interface (open, plot, the spectrum, the cursors and export), from the guide (F1), the palette or the getting-started card;
+- **the fonts:** Inter, JetBrains Mono and Atkinson Hyperlegible Next, the accessibility option, remain. IBM Plex is gone (1.3 MB less of fonts), and a figure that used it opens with Inter;
+- **whole tabs when dragging:** dragging a view tab (or a terminal tab), the neighbour slides with its text together with the icon and the ×; before, the text jumped to its final place;
+- **a missing library in sight:** run from source without the board part, the app says at startup, in the Warnings and in a message, that the Acquisition won't connect and how to install what's missing; before, it opened silently;
+- **from source, Python 3.13 or newer** (the installers already shipped 3.13).
+
 v1.1.5 makes the capture show up quickly at any rate, keeps one capture at a time on the board and completes the English:
 
 - **The first block in ~0.25 s:** the capture arrives block by block, and the block now follows the rate. In **Automatic**, the default, each block takes ~0.25 s at any rate (at 20 kS/s, the first block showed up after 52 s); **Custom**, in New capture → Block, chooses the samples of each block. It asks for the board firmware update, in Acquisition → Maintenance;
