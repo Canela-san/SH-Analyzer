@@ -142,6 +142,7 @@ ESPERA_PARA_MONTAR_MS = 150
 TAMANHO_MINIMO = (960, 600)
 LADO_DA_MARCA = 72              # px da marca no estado vazio
 LARGURA_DO_PROJETO = 264
+LARGURA_MINIMA_DO_PROJETO = 220
 LARGURA_DO_INSPETOR = 380
 ALTURA_DO_PAINEL_INFERIOR = 200
 LARGURA_DO_CADERNO = 420      # o caderno solto, por cima, à direita (o padrão dele)
@@ -235,6 +236,9 @@ class JanelaPrincipal(QMainWindow):
         self.estudio.setCentralWidget(self._criar_centro())
         self.dock_projeto = self._criar_dock("projeto", self.tr("Projeto"), self._criar_projeto(),
                                              Qt.DockWidgetArea.LeftDockWidgetArea, "painel_projeto")
+        # VIS-03: o painel não encolhe abaixo de 220 px (a 1 280 px, as abas de mais vistas o apertavam e os nomes
+        # saíam cortados); a largura escolhida fica no estado salvo de cada disposição.
+        self.dock_projeto.widget().setMinimumWidth(LARGURA_MINIMA_DO_PROJETO)
         self.dock_projeto.titulo.adicionar_botao(self.acoes["abrir"])
         self.dock_projeto.titulo.adicionar_ajuda("projeto")
         self.dock_inspetor = self._criar_dock("inspetor", self.tr("Inspetor"), self._criar_inspetor(),

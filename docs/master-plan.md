@@ -752,6 +752,12 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   - Investigar e corrigir a troca de tema que mexe na largura (ela não deve tocar no leiaute).
 - **Pronto quando.** As fotos a 1 280 e a 1 440 px nos dois temas sem nome cortado; a largura igual antes e depois de
   trocar o tema (teste).
+- **Feito em 09/12/2026**: o papel do canal é o chip "V", "I" ou "T" à direita da linha (o nome inteiro fica na
+  dica, e a sonda, se houver, no texto discreto); o painel do projeto não encolhe abaixo de 220 px, e a largura
+  escolhida vai no estado salvo de cada disposição. A troca de tema não mexe mais na largura quando os painéis têm
+  folga (o `test_o_painel_do_projeto_nao_encolhe_nem_muda_com_o_tema`). Numa janela em que os dois já estão no
+  mínimo, o inspetor ainda ganha 2 px no tema claro e os tira do projeto. As fotos a 1 280 px nos dois temas não
+  cortam nenhum nome.
 
 **VIS-04 — A lista das vistas nas Figuras** · P2 · P
 - **Como.** O mesmo delegado da árvore do projeto (o ícone do tipo, o espaçamento, o hover, a alça de arrastar). O

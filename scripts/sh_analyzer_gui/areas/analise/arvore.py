@@ -35,6 +35,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from supraharmonicos.constantes import GRANDEZA_CORRENTE, GRANDEZA_TEMPERATURA, GRANDEZA_TENSAO
 
 from ... import idioma
 from ...componentes.arrastar_vista import MIME_DA_VISTA, dados_da_vista
@@ -50,6 +51,10 @@ PAPEL_TIPO = Qt.ItemDataRole.UserRole + 1         # "grupo", "fonte", "canal", "
 PAPEL_OBJETO = Qt.ItemDataRole.UserRole + 2       # a FonteDoProjeto, a Vista, (fonte, número do canal) ou o Path
 PAPEL_DETALHE = Qt.ItemDataRole.UserRole + 3      # o texto discreto à direita
 PAPEL_CORES = Qt.ItemDataRole.UserRole + 4        # as posições na paleta dos traços do canal
+PAPEL_CHIP = Qt.ItemDataRole.UserRole + 5         # o chip curto do papel do canal ("V", "I"), com o nome na dica
+
+#: O símbolo da grandeza de cada canal, no chip da árvore (VIS-03): o nome inteiro ("corrente") não cabia a 1 280 px.
+SIMBOLOS_DAS_GRANDEZAS = {GRANDEZA_TENSAO: "V", GRANDEZA_CORRENTE: "I", GRANDEZA_TEMPERATURA: "T"}
 ALTURA_DA_LINHA = 26
 _RAIZ = QModelIndex()          # o índice inválido (a raiz), como padrão dos argumentos
 
@@ -236,7 +241,9 @@ class ArvoreDoProjeto(QAbstractItemModel):
             if papel == Qt.ItemDataRole.DisplayRole:
                 return idioma.t("canal {}").format(numero)
             if papel == PAPEL_DETALHE:
-                return idioma.t(canal.nome_grandeza) + (f" · {canal.sonda_id}" if canal.sonda_id else "")
+                return canal.sonda_id or ""
+            if papel == PAPEL_CHIP:
+                return SIMBOLOS_DAS_GRANDEZAS.get(canal.grandeza, "")
             if papel == PAPEL_CORES:
                 return self.projeto.cores_do_canal(fonte.id, numero)
             if papel == Qt.ItemDataRole.ToolTipRole:
@@ -437,6 +444,9 @@ class DelegadoDaArvore(QStyledItemDelegate):
         menor = QFont(opcao.font)
         menor.setPixelSize(TAMANHOS["secundario"])
         metricas_menor = QFontMetrics(menor)
+        chip = indice.data(PAPEL_CHIP) if tipo == "canal" else ""
+        if chip:
+            direita = self._chip(p, t, chip, menor, direita, meio)
         metricas = QFontMetrics(fonte_texto)
         largura_nome = metricas.horizontalAdvance(nome)
         espaco = direita - x
@@ -452,6 +462,19 @@ class DelegadoDaArvore(QStyledItemDelegate):
         p.drawText(QRectF(x, caixa.top(), max(0.0, espaco), caixa.height()), Qt.AlignmentFlag.AlignVCenter,
                    metricas.elidedText(nome, Qt.TextElideMode.ElideMiddle, int(max(0.0, espaco))))
         p.restore()
+
+    @staticmethod
+    def _chip(p: QPainter, t: Tema, texto: str, fonte: QFont, direita: float, meio: float) -> float:
+        """O chip do papel do canal ("V", "I"), encostado à direita; devolve a nova borda direita do texto."""
+        largura = max(16.0, QFontMetrics(fonte).horizontalAdvance(texto) + 8.0)
+        caixa = QRectF(direita - largura, meio - 8, largura, 16)
+        p.setPen(QPen(QColor(t.borda_forte), 1.0))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(caixa.adjusted(0.5, 0.5, -0.5, -0.5), 4, 4)
+        p.setFont(fonte)
+        p.setPen(QColor(t.texto2))
+        p.drawText(caixa, Qt.AlignmentFlag.AlignCenter, texto)
+        return caixa.left() - 6
 
     @staticmethod
     def _pontos(p: QPainter, t: Tema, cores: list[int], x: float, meio: float) -> float:

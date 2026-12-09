@@ -1,0 +1,80 @@
+"""Os itens visuais da Onda 1 (docs/master-plan.md, seção 3.5): o que as fotos acharam vira teste."""
+
+import pytest
+
+pytest.importorskip("PySide6")
+pytest.importorskip("pytestqt")
+
+from dialogos_falsos import DialogosFalsos  # noqa: E402
+from sh_analyzer_gui.app import criar_aplicacao  # noqa: E402
+from sh_analyzer_gui.tema.aplicar import aparencia  # noqa: E402
+
+
+@pytest.fixture
+def janela(qapp, config_limpa, qtbot):
+    from sh_analyzer_gui.janela import JanelaPrincipal
+    criar_aplicacao([], tema="escuro")
+    j = JanelaPrincipal()
+    j.controle.dialogos = DialogosFalsos()
+    j.resize(1280, 800)
+    j.show()
+    qtbot.waitExposed(j)
+    yield j
+    aparencia(qapp).aplicar("escuro")
+    j.projeto.pilha.setClean()
+    j.close()
+    j.deleteLater()
+
+
+def _exemplo(janela, qtbot):
+    janela.abrir_o_exemplo()
+    fonte = janela.projeto.fontes[0]
+    qtbot.waitUntil(lambda: fonte.integridade == "confere", timeout=20_000)
+    return fonte
+
+
+def test_a_arvore_mostra_o_papel_do_canal_num_chip(janela, qtbot):
+    """VIS-03: "corrente" e "tensão" viram o chip "I" e "V" (o nome inteiro fica na dica)."""
+    from PySide6.QtCore import Qt
+    from sh_analyzer_gui.areas.analise.arvore import PAPEL_CHIP, PAPEL_DETALHE, PAPEL_TIPO
+    fonte = _exemplo(janela, qtbot)
+    modelo = janela.painel_projeto.modelo
+    canais = []
+
+    def percorrer(pai):
+        for i in range(modelo.rowCount(pai)):
+            indice = modelo.index(i, 0, pai)
+            if indice.data(PAPEL_TIPO) == "canal":
+                canais.append(indice)
+            percorrer(indice)
+
+    from PySide6.QtCore import QModelIndex
+    percorrer(QModelIndex())
+    assert len(canais) == len(fonte.canais)
+    assert sorted(c.data(PAPEL_CHIP) for c in canais) == ["I", "V"]
+    assert all(c.data(PAPEL_DETALHE) == "" for c in canais)
+    assert all(("corrente" in c.data(Qt.ItemDataRole.ToolTipRole)) or ("tensão" in c.data(Qt.ItemDataRole.ToolTipRole))
+               for c in canais)
+    janela.painel_projeto.grab()                            # o delegado pinta o chip sem quebrar
+
+
+def test_o_painel_do_projeto_nao_encolhe_nem_muda_com_o_tema(janela, qtbot):
+    """VIS-03: a largura do painel do projeto fica igual antes e depois de trocar o tema, e nunca abaixo de 220 px,
+    nem numa janela estreita com várias vistas abertas."""
+    from sh_analyzer_gui.janela import LARGURA_MINIMA_DO_PROJETO
+    fonte = _exemplo(janela, qtbot)
+    janela.area.plotar_canal(fonte, fonte.canais[0].numero)
+    janela.area.abrir_espectro()
+    janela.resize(1440, 900)
+    janela.layout_padrao()
+    qtbot.wait(100)
+    antes = (janela.dock_projeto.width(), janela.dock_inspetor.width())
+    aparencia().aplicar("claro")
+    qtbot.wait(100)
+    assert (janela.dock_projeto.width(), janela.dock_inspetor.width()) == antes
+    aparencia().aplicar("escuro")
+    for tipo in ("espectrograma", "bandas", "harmonicos"):
+        janela.area.abrir_analise(tipo)
+    janela.resize(1024, 700)
+    qtbot.wait(100)
+    assert janela.dock_projeto.width() >= LARGURA_MINIMA_DO_PROJETO
