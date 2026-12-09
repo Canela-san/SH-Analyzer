@@ -402,3 +402,12 @@ def test_a_conta_lenta_mostra_o_esqueleto_e_o_anel(com_movimento, janela, qtbot,
     assert not [e for e in vista.grafico.findChildren(Esqueleto) if e.isVisible()]
     assert vista.grafico.geometry() == antes
     qtbot.waitUntil(lambda: not janela.anel_das_tarefas.isVisible(), timeout=5000)
+
+
+def test_a_troca_de_pagina_e_rapida():
+    """A pedido do dono (a troca parecia lenta): no máximo 150 ms, e a imagem da página antiga já está mais que meio
+    transparente com um quarto do tempo (a página nova legível em ~30 ms)."""
+    from PySide6.QtCore import QEasingCurve
+    from sh_analyzer_gui.tema import movimento
+    assert movimento.TROCA_MS <= 150
+    assert QEasingCurve(movimento.CURVA_DA_TROCA).valueForProgress(0.25) > 0.5

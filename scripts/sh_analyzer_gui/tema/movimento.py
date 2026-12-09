@@ -41,8 +41,11 @@ DURACOES = {"micro": 100, "curto": 150, "medio": 200, "longo": 250}
 #: A entrada (o que aparece) desacelera; a saída (o que some) acelera.
 ENTRADA = QEasingCurve.Type.OutCubic
 SAIDA = QEasingCurve.Type.InCubic
-#: A troca de página: esmaece e desliza 8 px (MOV-02).
-TROCA_MS = 180
+#: A troca de página: esmaece e desliza 8 px (MOV-02). 130 ms com a curva de entrada: o que se vê é a página nova
+#: chegando, e ela fica legível em ~30 ms (com 180 ms e a curva de saída, a imagem da antiga ficava quase opaca até
+#: ~140 ms, e a troca parecia lenta).
+TROCA_MS = 130
+CURVA_DA_TROCA = ENTRADA
 DESLOCAMENTO_DA_TROCA = 8
 
 #: Os popups, a paleta e os diálogos: esmaecem em 120 ms pela opacidade da janela (MOV-05).
@@ -210,7 +213,7 @@ class Instantaneo(QWidget):
         self.raise_()
 
     def sumir(self, deslocar: QPointF | None = None, duracao: str | int = TROCA_MS,
-              curva: QEasingCurve.Type | QEasingCurve = SAIDA) -> None:
+              curva: QEasingCurve.Type | QEasingCurve = CURVA_DA_TROCA) -> None:
         """Esmaece até sumir, deslizando ``deslocar`` px, e se apaga."""
         alvo = QPointF() if deslocar is None else deslocar
 

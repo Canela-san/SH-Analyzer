@@ -1288,7 +1288,7 @@ Os números saem no padrão brasileiro em português (vírgula decimal, espaço 
 
 | Onde | Como | Duração |
 |---|---|---|
-| Troca de área ou de aba | Fade + deslocamento de 8 px | 180 ms |
+| Troca de área ou de aba | Fade + deslocamento de 8 px, com a curva de entrada | 130 ms |
 | Painel que abre ou fecha | Deslize | 200 ms |
 | Popover, menu | Fade + escala de 98 % para 100 % | 120 ms |
 | Toast | Entra de baixo e some sozinho | 200 ms + 4 s |

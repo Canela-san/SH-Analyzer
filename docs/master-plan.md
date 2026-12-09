@@ -632,6 +632,9 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   cima). O benchmark `trocar_area` mede a 1 920 px com o exemplo plotado: 68 ms até o primeiro quadro (78 ms sem
   animação: o `grab()` da página nova é a pintura que ela faria de qualquer jeito), quadro p95 de 2,2 ms durante a
   animação; o único quadro longo (~33 ms) é a página de verdade se pintando quando a imagem sai, com a tela parada.
+  Depois, a pedido do dono (a troca parecia lenta): 130 ms, e a imagem da antiga some com a curva de entrada
+  (`CURVA_DA_TROCA`, OutCubic). Com a de saída, ela ficava quase opaca até ~140 ms; agora a página nova fica legível
+  em ~30 ms.
 
 **MOV-03 — A seleção que desliza** · P1 · P
 - **Como.** No `Segmentado` (as áreas na barra superior, FFT/Welch, dB/RMS/dBc, Janela/Cursores/Captura), a "pílula"
@@ -797,8 +800,8 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   Atkinson fica como opção de acessibilidade. As outras saem, e o instalador encolhe (DES-07).
 - **Pronto quando.** Três famílias embutidas, no máximo; a escala tipográfica documentada (`gui-plan.md`, 12.4).
 - **Feito em 09/12/2026**: ficaram a Inter e a JetBrains Mono (as padrão, que as fotos já mostravam) e a Atkinson
-  Hyperlegible Next como opção de acessibilidade; a IBM Plex Sans e a IBM Plex Mono saíram (~1,3 MB a menos no
-  instalador). Um projeto com a Plex Sans numa figura abre com a Inter (`FAMILIAS_QUE_SAIRAM`), e a fonte escolhida
+  Hyperlegible Next como opção de acessibilidade; a IBM Plex Sans e a IBM Plex Mono saíram (1,28 MB de fontes a
+  menos). Um projeto com a Plex Sans numa figura abre com a Inter (`FAMILIAS_QUE_SAIRAM`), e a fonte escolhida
   nas configurações que não existe mais cai na padrão. A escala está no `gui-plan.md`, 12.4. A troca da sans ou da
   mono continua do dono, pelas fotos.
 
