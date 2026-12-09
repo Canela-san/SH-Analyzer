@@ -66,6 +66,7 @@ from ...graficos.faixa import LARGURA_DO_EIXO_Y, CaixaDaFaixa, EixoDoTema, Grade
 from ...graficos.ferramentas import FerramentasDosGraficos, Leitura, leitura_do_traco
 from ...graficos.minimapa import Minimapa
 from ...graficos.mira import Mira
+from ...graficos.saltos import saltar
 from ...graficos.traco_lod import TracoLOD
 from ...modelo.comandos import MudarOpcoesDaVista, MudarTracos
 from ...modelo.objetos import FonteDoProjeto, Projeto, Traco, Vista
@@ -1188,13 +1189,14 @@ class VistaDeTempo(QWidget):
     def ajustar(self) -> None:
         """A captura inteira no tempo, e cada faixa ajustada no Y (os traços de escala própria, cada um na altura
         inteira da faixa)."""
-        for faixa in self.faixas.values():
-            faixa.escalas.ajustar(0.02)
+        faixas = list(self.faixas.values())
+        saltar([f.escalas.caixa for f in faixas], lambda: [f.escalas.ajustar(0.02) for f in faixas])   # MOV-06
 
-    def mostrar_tempo(self, inicio: float, fim: float) -> None:
+    def mostrar_tempo(self, inicio: float, fim: float, animar: bool = False) -> None:
         """Mostra ``[inicio, fim]`` (s) no tempo, sem mexer no Y (os eixos ligados da grade, a janela do projeto).
         Sem nada desenhado ainda, fica pedida: vale quando os dados chegarem, no lugar do ajuste do tempo à captura
-        (o Y, então, se ajusta aos traços)."""
+        (o Y, então, se ajusta aos traços). ``animar``: um salto programado ("ir para o evento", "ir para a
+        anotação", MOV-06); os eixos ligados e a janela do projeto vão na hora."""
         if not fim > inicio:
             return
         principal = self._faixa_principal()
@@ -1202,7 +1204,11 @@ class VistaDeTempo(QWidget):
             self._janela_pedida = (inicio, fim)
             return
         self._janela_pedida = None
-        principal.getViewBox().setXRange(inicio, fim, padding=0)
+        vb = principal.getViewBox()
+        if animar:
+            saltar([vb], lambda: vb.setXRange(inicio, fim, padding=0))
+        else:
+            vb.setXRange(inicio, fim, padding=0)
 
     @property
     def tem_dados(self) -> bool:

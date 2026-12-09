@@ -580,7 +580,7 @@ class VistaDeEventos(VistaLigada):
         inicio = self.traco.receita.deslocamento_s + e.inicio_s
         duracao = max(e.duracao_s, 0.0) if math.isfinite(e.duracao_s) else 0.0
         margem = max(0.5 * duracao, MARGEM_DO_EVENTO_S)
-        tempo.mostrar_tempo(inicio - margem, inicio + duracao + margem)
+        tempo.mostrar_tempo(inicio - margem, inicio + duracao + margem, animar=True)
 
     def _descricao(self) -> list[str]:
         r = self.resultado

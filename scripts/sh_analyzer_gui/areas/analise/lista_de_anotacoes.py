@@ -251,9 +251,9 @@ class ListaDeAnotacoes(QWidget):
             n0, n1 = centro - largura / 2, centro + largura / 2
         d0, d1 = (float(v) for v in dono.do_eixo_np([n0, n1]))
         if dono.frequencia and hasattr(w, "mostrar_frequencias"):
-            w.mostrar_frequencias(d0, d1)
+            w.mostrar_frequencias(d0, d1, animar=True)
         elif hasattr(w, "mostrar_tempo"):
-            w.mostrar_tempo(d0, d1)
+            w.mostrar_tempo(d0, d1, animar=True)
         QTimer.singleShot(60, lambda: dono.destacar(caixa, x0, None if x1 == x0 else x1) if isValid(caixa) else None)
 
     def travar_ou_destravar_todas(self) -> None:

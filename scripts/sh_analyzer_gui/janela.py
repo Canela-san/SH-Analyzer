@@ -1676,9 +1676,9 @@ class JanelaPrincipal(QMainWindow):
             largura = (x1 - x0) or abs(x0) * 0.1 or 1e-3
             x0, x1 = x0 - 0.15 * largura, x1 + 0.15 * largura
         if referencia.dominio == "f" and hasattr(w, "mostrar_frequencias"):
-            w.mostrar_frequencias(x0, x1)
+            w.mostrar_frequencias(x0, x1, animar=True)
         elif hasattr(w, "mostrar_tempo"):
-            w.mostrar_tempo(x0, x1)
+            w.mostrar_tempo(x0, x1, animar=True)
         anotacoes = getattr(w, "anotacoes", None)
         if anotacoes is not None:
             caixa = anotacoes.caixa_da_faixa(referencia.faixa)

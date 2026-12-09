@@ -659,6 +659,11 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
 - **Como.** "Ajustar", "ir para o evento", "ir para a anotação" e os botões de zoom da barra interpolam o intervalo
   da `ViewBox` em 200 ms com OutCubic. A roda, o pan e o arrasto continuam imediatos.
 - **Pronto quando.** Teste: a roda muda o intervalo no mesmo quadro; o "ajustar" chega ao intervalo final exato.
+- **Feito em 09/12/2026**: o `graficos/saltos.py` faz o salto de sempre, lê o destino, volta as caixas ao começo no
+  mesmo passo e interpola (assim o destino é o exato, com ou sem animação). Passam por ele o "ajustar tudo" (o F e
+  o botão, no tempo, no espectro e nas vistas das ferramentas), o "voltar o zoom", o + e o −, o "ir para o evento",
+  o "ir para a anotação" e o "ir para a referência". As setas, a roda, o arrasto, o zoom em caixa e os eixos ligados
+  continuam imediatos. Medido a 1 920 px com o exemplo plotado: quadro p95 de 6,5 ms (máximo 7,2 ms).
 
 **MOV-07 — O esqueleto e o progresso** · P2 · M
 - **Como.** Uma conta que passa de 300 ms (o espectro de uma janela longa, a qualidade, a montagem de uma seção)
@@ -692,6 +697,9 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   - nenhum `QGraphicsOpacityEffect` ou `QGraphicsDropShadowEffect` fora do toast antigo (um teste varre a árvore de
     widgets).
 - **Pronto quando.** Na suíte da interface.
+- **Feito em 09/12/2026**: o `tests/test_gui_movimento.py`. A varredura dos efeitos roda na janela com o exemplo
+  plotado e as três áreas visitadas. O efeito de opacidade do painel solto (a transparência que o usuário escolhe)
+  não é movimento e fica: o padrão é opaco, sem efeito.
 
 ### 3.5 VIS — O visual
 

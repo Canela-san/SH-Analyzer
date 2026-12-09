@@ -67,6 +67,7 @@ from ...graficos.cursores import CursoresDaVista
 from ...graficos.escalas import CaixaComEscalas, EscalasDaCaixa
 from ...graficos.faixa import EixoDoTema, GradeDoTema
 from ...graficos.ferramentas import FerramentasDosGraficos
+from ...graficos.saltos import saltar
 from ...graficos.traco_lod import TracoLOD, retangulo_da_vista
 from ...modelo.comandos import MudarOpcoesDaVista
 from ...modelo.objetos import Projeto, Traco, Vista
@@ -261,7 +262,8 @@ class VistaDeEspectro(QWidget):
         self.acao_ajustar.setShortcut(QKeySequence("F"))
         self.acao_ajustar.setToolTip(self.tr("Ajustar tudo (F)"))
         self.acao_ajustar.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
-        self.acao_ajustar.triggered.connect(lambda: self.escalas.ajustar(0.02))
+        self.acao_ajustar.triggered.connect(                                               # MOV-06
+            lambda: saltar([self.escalas.caixa], lambda: self.escalas.ajustar(0.02)))
         self.addAction(self.acao_ajustar)
         IconeDoTema(self.acao_ajustar, "expandir")
         # Os botões das ajudas de leitura: desligados ao abrir (cada um custa algo a cada resultado ou movimento).
@@ -904,10 +906,10 @@ class VistaDeEspectro(QWidget):
         x0, x1 = self.grafico.getViewBox().viewRange()[0]
         return (10.0 ** x0, 10.0 ** x1) if self.opcoes.frequencia_log else (x0, x1)
 
-    def mostrar_frequencias(self, f0: float, f1: float) -> None:
+    def mostrar_frequencias(self, f0: float, f1: float, animar: bool = False) -> None:
         """Mostra ``[f0, f1]`` (Hz) no eixo da frequência, sem mexer no Y (os eixos ligados da grade, a janela do
         projeto); na escala log, o que fica abaixo de 0 Hz não aparece. Sem espectro ainda, fica pedida: vale quando
-        o primeiro chegar, no lugar do ajuste automático do x."""
+        o primeiro chegar, no lugar do ajuste automático do x. ``animar``: um salto programado (MOV-06)."""
         if not self.resultados:
             self._faixa_pedida = (f0, f1)
             return
@@ -916,9 +918,14 @@ class VistaDeEspectro(QWidget):
             if f1 <= 0:
                 return
             f0 = f0 if f0 > 0 else f1 / 1e3
-            self.grafico.getViewBox().setXRange(math.log10(f0), math.log10(f1), padding=0)
-        elif f1 > f0:
-            self.grafico.getViewBox().setXRange(f0, f1, padding=0)
+            f0, f1 = math.log10(f0), math.log10(f1)
+        elif not f1 > f0:
+            return
+        vb = self.grafico.getViewBox()
+        if animar:
+            saltar([vb], lambda: vb.setXRange(f0, f1, padding=0))
+        else:
+            vb.setXRange(f0, f1, padding=0)
 
     def mostrar_y(self, y0: float, y1: float) -> None:
         """O Y do projeto: agora, com o espectro desenhado; sem ele, no primeiro desenho."""

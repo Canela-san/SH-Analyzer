@@ -36,6 +36,7 @@ from ..tema.aplicar import aparencia
 from ..tema.icones import IconeDoTema
 from ..tema.tokens import Tema
 from .grade_de_leitura import COMPLETA, DESLIGADA, HORIZONTAIS, MODOS, GradeDeLeitura
+from .saltos import saltar
 from .traco_lod import TracoLOD
 
 PASSO, PASSO_DO_CTRL, PASSO_GRANDE = 0.05, 0.1, 0.5
@@ -466,8 +467,8 @@ class FerramentasDosGraficos(QObject):
     # ------------------------------------------------------------------ ajustar, voltar, a caixa
 
     def ajustar(self) -> None:
-        for plot in self.graficos():
-            plot.getViewBox().autoRange(padding=0.02)
+        caixas = [plot.getViewBox() for plot in self.graficos()]
+        saltar(caixas, lambda: [vb.autoRange(padding=0.02) for vb in caixas])          # MOV-06
 
     def _faixa_mudou(self, *_) -> None:
         if isValid(self):
@@ -490,9 +491,9 @@ class FerramentasDosGraficos(QObject):
         if len(self.historico) < 2:
             return False
         self.historico.pop()
-        for vb, (x, y) in self.historico[-1].items():
-            if isValid(vb):
-                vb.setRange(xRange=x, yRange=y, padding=0)
+        anterior = {vb: faixas for vb, faixas in self.historico[-1].items() if isValid(vb)}
+        saltar(anterior, lambda: [vb.setRange(xRange=x, yRange=y, padding=0)                  # MOV-06
+                                  for vb, (x, y) in anterior.items()])
         self._parada.stop()
         return True
 
@@ -559,9 +560,9 @@ class FerramentasDosGraficos(QObject):
         (x0, x1), (y0, y1) = vb.viewRange()
         centro = pg.Point((x0 + x1) / 2, (y0 + y1) / 2)
         if eixo == "x":
-            vb.scaleBy(x=fator, center=centro)
+            saltar([vb], lambda: vb.scaleBy(x=fator, center=centro))                        # MOV-06
         else:
-            vb.scaleBy(y=fator, center=centro)
+            saltar([vb], lambda: vb.scaleBy(y=fator, center=centro))
 
 
 __all__ = ["FerramentasDosGraficos", "Leitura", "leitura_da_imagem", "leitura_do_traco", "leituras_padrao",

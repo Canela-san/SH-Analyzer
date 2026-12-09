@@ -110,7 +110,7 @@ def test_a_imagem_da_tela_e_a_do_grab(com_movimento, qtbot):
     """A cópia do backing store (~1 ms) dá os mesmos pixels que o ``grab()`` (que pinta tudo de novo)."""
     from PySide6.QtGui import QImage
     pilha, (antiga, _nova) = _pilha(qtbot)
-    qtbot.wait(20)
+    pilha.repaint()                                         # a tela em dia (a cópia é o que está nela)
     copia = movimento.imagem_de(antiga).toImage().convertToFormat(QImage.Format.Format_RGB32)
     pintada = antiga.grab().toImage().convertToFormat(QImage.Format.Format_RGB32)
     assert copia.size() == pintada.size() and copia == pintada
@@ -251,3 +251,52 @@ def test_sem_animacao_a_pilula_salta(qtbot):
     seg = _segmentado(qtbot)
     seg.escolher(1)
     assert movimento.em_andamento(seg, "pilula") is None and seg.pilula == QRectF(seg.botao(1).geometry())
+
+
+def _grafico(qtbot):
+    import numpy as np
+    import pyqtgraph as pg
+    grafico = pg.PlotWidget()
+    qtbot.addWidget(grafico)
+    grafico.plot(np.linspace(0, 10, 200), np.sin(np.linspace(0, 10, 200)))
+    grafico.resize(400, 300)
+    grafico.show()
+    qtbot.waitExposed(grafico)
+    vb = grafico.getViewBox()
+    vb.setRange(xRange=(2, 3), yRange=(0, 0.5), padding=0)
+    return grafico, vb
+
+
+def test_o_ajustar_desliza_e_chega_ao_intervalo_exato(com_movimento, qtbot):
+    """MOV-06: o salto parte de onde está (nada muda no mesmo passo) e termina no intervalo do salto sem animação."""
+    from sh_analyzer_gui.graficos.saltos import saltando, saltar
+    _grafico_, vb = _grafico(qtbot)
+    antes = vb.viewRange()
+    vb.autoRange(padding=0.02)                              # o mesmo salto, na hora, do mesmo começo
+    esperado = vb.viewRange()
+    vb.setRange(xRange=antes[0], yRange=antes[1], padding=0)
+    saltar([vb], lambda: vb.autoRange(padding=0.02))
+    assert saltando(vb) and vb.viewRange() == antes
+    qtbot.waitUntil(lambda: not saltando(vb), timeout=2000)
+    assert vb.viewRange() == esperado
+
+
+def test_a_roda_e_as_setas_nao_passam_pelo_movimento(com_movimento, qtbot, monkeypatch):
+    """MOV-11: os gestos do usuário mudam o intervalo no mesmo passo, sem animação nenhuma."""
+    from PySide6.QtCore import QPoint, QPointF, Qt
+    from PySide6.QtGui import QWheelEvent
+    from PySide6.QtWidgets import QApplication
+    chamadas = []
+    monkeypatch.setattr(movimento, "variar", lambda *a, **k: chamadas.append(a))
+    monkeypatch.setattr(movimento, "animar", lambda *a, **k: chamadas.append(a))
+    grafico, vb = _grafico(qtbot)
+    antes = vb.viewRange()
+    vp = grafico.viewport()
+    centro = QPointF(vp.rect().center())
+    roda = QWheelEvent(centro, QPointF(vp.mapToGlobal(centro.toPoint())), QPoint(), QPoint(0, 120),
+                       Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False)
+    QApplication.sendEvent(vp, roda)
+    assert vb.viewRange() != antes and not chamadas
+    antes = vb.viewRange()
+    vb.translateBy(x=0.1)                                   # o que o arrasto e as setas fazem
+    assert vb.viewRange() != antes and not chamadas
