@@ -19,8 +19,8 @@ from sh_analyzer_gui.janela import (  # noqa: E402
     AREA_AQUISICAO,
     AREA_FIGURAS,
     CHAVE_DA_GEOMETRIA,
-    CHAVE_DO_PAINEL_DE_BAIXO,
     CHAVE_DO_ESTADO,
+    CHAVE_DO_PAINEL_DE_BAIXO,
     JanelaPrincipal,
 )
 from sh_analyzer_gui.tema.aplicar import aparencia  # noqa: E402

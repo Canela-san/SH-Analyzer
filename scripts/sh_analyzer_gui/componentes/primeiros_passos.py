@@ -21,7 +21,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import QCoreApplication, QEvent, QObject, Qt, QTimer
+from PySide6.QtCore import QCoreApplication, QEvent, QObject, QSize, Qt, QTimer
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QToolButton, QVBoxLayout, QWidget
 from shiboken6 import isValid
@@ -119,8 +119,10 @@ class PrimeirosPassos(QFrame):
         cabecalho.addWidget(self.titulo)
         cabecalho.addWidget(self.progresso)
         cabecalho.addStretch(1)
-        cabecalho.addWidget(botao_de_icone(recolher, "baixo"))
-        cabecalho.addWidget(botao_de_icone(fechar, "x"))
+        self._botoes_do_cabecalho = [botao_de_icone(recolher, "baixo"), botao_de_icone(fechar, "x")]
+        for botao in self._botoes_do_cabecalho:
+            cabecalho.addWidget(botao)
+        self._cabecalho = cabecalho
 
         self.corpo = QWidget()
         grade = QGridLayout(self.corpo)
@@ -179,6 +181,39 @@ class PrimeirosPassos(QFrame):
         self.hide()
         self._tema_pendente = True        # o estilo só é montado quando o cartão aparece (fechado, a troca de tema
         aparencia().mudou.connect(self._tema_mudou)   # não paga por ele)
+
+    # O cartão no painel do projeto no mínimo (220 px): os textos quebram em mais linhas, e o layout do painel dá a
+    # altura do sizeHint (a de uma largura qualquer). Ele pede a altura da largura que tem, e o "3 de 4" sai do
+    # cabeçalho quando não cabe ao lado do título (a pílula da barra de status o mostra).
+
+    def sizeHint(self) -> QSize:
+        tamanho = super().sizeHint()
+        altura = self.heightForWidth(self.width()) if self.width() > 0 else -1
+        if altura > 0:
+            tamanho.setHeight(altura)
+        return tamanho
+
+    def minimumSizeHint(self) -> QSize:
+        tamanho = super().minimumSizeHint()
+        altura = self.heightForWidth(self.width()) if self.width() > 0 else -1
+        if altura > tamanho.height():
+            tamanho.setHeight(altura)
+        return tamanho
+
+    def resizeEvent(self, evento) -> None:
+        super().resizeEvent(evento)
+        if evento.oldSize().width() != evento.size().width():
+            self._acomodar_o_cabecalho()
+            self.updateGeometry()
+
+    def _acomodar_o_cabecalho(self) -> None:
+        m = self.layout().contentsMargins()
+        livre = self.width() - m.left() - m.right()
+        espaco = self._cabecalho.spacing()
+        botoes = sum(b.sizeHint().width() + espaco for b in self._botoes_do_cabecalho)
+        cabe = self.titulo.sizeHint().width() + espaco + self.progresso.sizeHint().width() + botoes <= livre
+        if self.progresso.isHidden() == cabe:
+            self.progresso.setVisible(cabe)
 
     def _tema_mudou(self, _tema=None) -> None:
         if not self.ativo:

@@ -24,6 +24,7 @@ from PySide6.QtCore import QCoreApplication, QEvent, QObject, QPoint, QRect, QSi
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
     QHBoxLayout,
+    QLabel,
     QLayout,
     QLayoutItem,
     QMenu,
@@ -43,6 +44,12 @@ from ..tema.movimento import AparecerEsmaecendo
 LARGURA_MINIMA_DAS_ESCOLHAS = 200    # com menos que isso na primeira linha, as ferramentas ficam só com o ícone
 CHAVE_DOS_NOMES = "aparencia/nomes_nas_ferramentas"
 FERRAMENTAS_A_VISTA = 3    # VIS-12: as primeiras (Voltar, Ajustar, Zoom) saem para o "Mais" depois das escolhas
+
+
+def _largura(w: QWidget) -> int:
+    """A largura que o layout dá a ``w``: o sizeHint dentro do mínimo e do máximo (como o QWidgetItem, mas medida
+    também com ``w`` escondido, como as ferramentas que estão no "Mais")."""
+    return w.sizeHint().expandedTo(w.minimumSize()).boundedTo(w.maximumSize()).width()
 
 
 class _Avisos(QObject):
@@ -440,16 +447,16 @@ class BarraDaVista(QWidget):
         escolhas do fim (a primeira fica); por último, as de navegação."""
         candidatas = self._candidatas_ao_mais()
         escolhas = [w for w in self._escolhas if not w.isHidden()]      # as escondidas pela vista não contam
-        largura_das_escolhas = sum(w.sizeHint().width() for w in escolhas) + 8 * len(escolhas)
-        meio = sum(w.sizeHint().width() + 8 for w in (self._meio.itemAt(k).widget() for k in range(self._meio.count()))
+        largura_das_escolhas = sum(_largura(w) for w in escolhas) + 8 * len(escolhas)
+        meio = sum(_largura(w) + 8 for w in (self._meio.itemAt(k).widget() for k in range(self._meio.count()))
                    if w is not None and not w.isHidden())
         espaco = self._linha_das_ferramentas.spacing()
-        fixas = sum(w.sizeHint().width() + espaco for w in (self._linha_das_ferramentas.itemAt(k).widget()
-                                                            for k in range(self._linha_das_ferramentas.count()))
+        fixas = sum(_largura(w) + espaco for w in (self._linha_das_ferramentas.itemAt(k).widget()
+                                                   for k in range(self._linha_das_ferramentas.count()))
                     if w is not None and w not in candidatas and w is not self.mais and not w.isHidden())
         livre = self.width() - 16 - largura_das_escolhas - meio - fixas
-        larguras = [b.sizeHint().width() + espaco for b in candidatas]
-        das_escolhas = [w.sizeHint().width() + 8 for w in escolhas]
+        larguras = [_largura(b) + espaco for b in candidatas]
+        das_escolhas = [_largura(w) + 8 for w in escolhas]
         n, m = len(candidatas), 0                   # as ferramentas que ficam; as escolhas do fim que saem
 
         def falta() -> bool:
@@ -459,6 +466,9 @@ class BarraDaVista(QWidget):
         while falta() and n > min(FERRAMENTAS_A_VISTA, len(candidatas)):
             n -= 1
         while falta() and m < len(escolhas) - 1:
+            m += 1
+        # O rótulo de um campo ("Resolução" antes da caixa) vai junto com ele: nunca fica sozinho na barra.
+        while 0 < m < len(escolhas) - 1 and isinstance(escolhas[len(escolhas) - m - 1], QLabel):
             m += 1
         while falta() and n > 0:
             n -= 1

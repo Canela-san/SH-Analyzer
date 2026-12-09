@@ -182,3 +182,42 @@ def test_cada_barra_numa_linha_com_o_resto_no_mais(janela, qtbot):
     qtbot.wait(50)
     barra = next(b for b in janela.vistas.widget(0).findChildren(BarraDaVista) if b.isVisible())
     assert barra.mais.isHidden() and not barra._fora
+
+
+def test_o_rotulo_de_um_campo_vai_junto_para_o_mais(qapp, qtbot):
+    """VIS-12: "Resolução" e a caixa dela saem juntas; o rótulo nunca fica sozinho na barra."""
+    from PySide6.QtWidgets import QComboBox, QLabel, QSpinBox, QWidget
+    from sh_analyzer_gui.componentes.barra_da_vista import BarraDaVista, _largura
+    barra = BarraDaVista()
+    qtbot.addWidget(barra)
+    for w in (QComboBox(), QComboBox(), QLabel("Resolução"), QSpinBox()):
+        barra.adicionar_escolha(w)
+    barra._escolhas[3].setMinimumWidth(120)        # a caixa mais larga que o sizeHint (o mínimo também conta)
+    rotulo, caixa = barra._escolhas[2], barra._escolhas[3]
+    barra.resize(560, 40)
+    barra.show()
+    qtbot.wait(20)
+    largura = sum(_largura(w) + 8 for w in barra._escolhas) + 16 - 10   # 10 px a menos: só a caixa precisa sair
+    barra.resize(largura, 40)                      # falta espaço só para a caixa
+    qtbot.wait(20)
+    assert caixa.parentWidget() is barra.escolhas_de_fora
+    assert rotulo.parentWidget() is barra.escolhas_de_fora
+    assert isinstance(barra._escolhas[0].parentWidget(), QWidget) and barra._escolhas[0].parentWidget() is barra
+
+
+def test_os_primeiros_passos_no_painel_mais_estreito_nao_espremem(janela, qtbot):
+    """Com o painel do projeto no mínimo (220 px, VIS-03), o cartão dos primeiros passos pede a altura que os textos
+    quebrados precisam, e o título não se corta (o "3 de 4" sai do cabeçalho; a pílula o mostra)."""
+    from PySide6.QtWidgets import QLabel
+    from sh_analyzer_gui.janela import LARGURA_MINIMA_DO_PROJETO
+    cartao = janela.primeiros_passos
+    cartao.mostrar()
+    janela.painel_projeto.setMaximumWidth(LARGURA_MINIMA_DO_PROJETO)
+    qtbot.waitUntil(lambda: cartao.isVisible() and janela.painel_projeto.width() == LARGURA_MINIMA_DO_PROJETO,
+                    timeout=2000)
+    qtbot.wait(50)
+    for rotulo in cartao.findChildren(QLabel):
+        if rotulo.isVisible() and rotulo.wordWrap():
+            assert rotulo.height() >= rotulo.heightForWidth(rotulo.width()), rotulo.text()[:40]
+    assert cartao.titulo.width() >= cartao.titulo.sizeHint().width()
+    janela.painel_projeto.setMaximumWidth(16_777_215)
