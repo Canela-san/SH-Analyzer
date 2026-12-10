@@ -70,10 +70,10 @@ cobertura. A base é saudável:
 | 0 | A fundação: correções, catracas e medidas | v1.1.5 |
 | 1 | O movimento e o visual | v1.2.5 |
 | 2 | A estrutura | v1.3.5 |
-| 3 | O desempenho e a edição dos dados (recortar, exportar filtrado) | v1.4.5 |
-| 4 | A ciência | v1.5.0 e v1.5.5 |
-| 5 | A plataforma: extensões, console, site e lojas | v1.6.5 |
-| 6 | O ADC novo, quando a placa existir | v1.7.x |
+| 3 | O desempenho e a edição dos dados (recortar, exportar filtrado) | v1.4.0 e v1.4.1 |
+| 4 | A ciência | v1.4.2 |
+| 5 | A plataforma: extensões, console, site e lojas | v1.4.3 em diante |
+| 6 | O ADC novo, quando a placa existir | a seguinte |
 
 ---
 
@@ -384,10 +384,10 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   quatro acima disso (`_classe_da_tela` 46, `Figura.__post_init__` 35, `ler_argumentos` 30 e `compilar` 29 está
   perto) são simplificadas primeiro. Os `__post_init__` de validação viram validadores por campo (uma tabela de
   regras).
-- **Pronto quando.** A catraca roda na CI; as quatro piores abaixo de 20; a meta da v1.6.5 é < 40 funções acima de
+- **Pronto quando.** A catraca roda na CI; as quatro piores abaixo de 20; a meta da onda 5 é < 40 funções acima de
   10.
 - **Feito em 05/12/2026** (`c2cc571`, `9a680b0`, `9fda84a`): a catraca em 126 (de 133) e o máximo de 30, no `rapido`, no
-  `tudo` e no job do pyright; as cinco piores (46, 37, 35, 31, 29) abaixo de 10. Falta a meta da v1.6.5.
+  `tudo` e no job do pyright; as cinco piores (46, 37, 35, 31, 29) abaixo de 10. Falta a meta da onda 5.
 
 **QLD-02 — O pyright em tudo** · P1 (o motor) / P2 (a interface) · M a G
 - **Por quê.** A CI confere só o `sh_placa` e os `dados/` (teto de 269). O motor tem 162 erros e a interface 1 448.
@@ -398,7 +398,7 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   3. Entrar com a interface por área, com um teto por pacote.
 
   O modo "standard" no motor quando ele zerar.
-- **Pronto quando.** Motor 0, `sh_placa` 0, interface < 300 na v1.6.5; um teto por pacote no `ci.sh`.
+- **Pronto quando.** Motor 0, `sh_placa` 0, interface < 300 na onda 5; um teto por pacote no `ci.sh`.
 - **O passo 1 feito em 05/12/2026** (v1.1.5): o motor entrou no `[tool.pyright]` e zerou (de 162). Os
   `Optional` conferidos onde o fluxo já garantia o valor (um `assert` com o motivo), o `cast` nos retornos do
   SciPy, o `Protocol` das curvas do `combinar_em_grade`, a `faixa_total_v(posicao)` do cabeçalho no lugar de
@@ -1442,20 +1442,21 @@ que foi feito escrito nela (a origem, o CRC dela, o intervalo e a operação), e
 ## 4. O roteiro em ondas
 
 As ondas vão do que não muda o comportamento para o que muda. Cada uma termina numa versão (sempre com três números)
-e só sai com a CI inteira verde e o critério dela cumprido. A numeração (decidida pelo dono em 09/12/2026): cada onda
-fecha numa versão `1.N.5`; as versões no meio dela (`1.N.0` a `1.N.4`) saem quando uma parte relevante fica pronta. O
-1 da frente só muda com uma quebra de compatibilidade de verdade (o formato da captura ou a `api`), e nenhuma onda
-planeja uma.
+e só sai com a CI inteira verde e o critério dela cumprido. A numeração (decidida pelo dono em 10/12/2026): depois da
+v1.4.0, cada lançamento sobe só o último número (v1.4.1, v1.4.2, v1.4.3...), e as ondas deste plano ficam todas na
+v1.4.x. A v1.5.0 só sai com uma mudança grande no aplicativo, e quem decide é o dono. O 1 da frente só muda com uma
+quebra de compatibilidade de verdade (o formato da captura ou a `api`), e nenhuma onda planeja uma. As ondas 1 e 2
+saíram pela regra anterior (a onda fechava numa `1.N.5`).
 
 | Onda | Itens | Versão | Critério para sair |
 |---|---|---|---|
 | **0. A fundação** | DOC-01, QLD-01, QLD-02 (o motor), QLD-08, QLD-10, QLD-11, UX-01, VIS-01, DES-01 (a linha de base), AQ-01 (no host; a placa valida depois), UX-03 (marcar com o dono) | v1.1.5 | As catracas na CI; o inglês sem texto em português; o cartão fora dos dados; os benchmarks com histórico |
 | **1. O movimento e o visual** | MOV-01 a MOV-07, MOV-11, VIS-02 a VIS-06, VIS-08, VIS-12, UX-02 | v1.2.5 | As fotos da regressão visual aprovadas pelo dono; o MOV-11 verde; nenhum benchmark pior |
 | **2. A estrutura** | EST-01 a EST-05, EST-09, QLD-03 (se decidido), QLD-04, QLD-06, QLD-07, AQ-02 | v1.3.5 | Nenhuma mudança visível; nenhum benchmark pior; a catraca de complexidade abaixo de 90; a interface nos três sistemas |
-| **3. O desempenho e a edição dos dados** | DES-02, DAD-01, DAD-03 (estes três saem na v1.4.0), DES-03 a DES-08, DES-10, DAD-02, MOV-04, VIS-07, VIS-09, VIS-10 | v1.4.5 | As metas da seção 5 para a partida, a memória e o instalador; um recorte de 10 s de 1 h em menos de 1 s, sem perda |
-| **4. A ciência** | CIE-12, CIE-02, CIE-01, CIE-07, CIE-04, CIE-05, CIE-06, CIE-11, UX-04, UX-05 | v1.5.0 e v1.5.5 | Cada método validado contra a referência; o relatório de validação publicado |
-| **5. A plataforma** | EST-03 (se não saiu antes), EST-06, EST-07, EST-08, CIE-09, CIE-10, CIE-13, DOC-02 a DOC-09, DIS-01 a DIS-04, DIS-06, MOV-08 a MOV-10, VIS-11, UX-06, UX-07, QLD-05 | v1.6.5 | O site, a loja, as extensões; o pyright da interface < 300 |
-| **6. O ADC novo** | AQ-03, AQ-04, AQ-09, CIE-03, AQ-05, AQ-06, AQ-07, AQ-08, AQ-10, AQ-11 | v1.7.x | Quando a placa nova existir; 1 h sem perder amostra |
+| **3. O desempenho e a edição dos dados** | DES-02, DAD-01, DAD-03 (estes três saem na v1.4.0), DES-03 a DES-08, DES-10, DAD-02, MOV-04, VIS-07, VIS-09, VIS-10 | v1.4.1 | As metas da seção 5 para a partida, a memória e o instalador; um recorte de 10 s de 1 h em menos de 1 s, sem perda |
+| **4. A ciência** | CIE-12, CIE-02, CIE-01, CIE-07, CIE-04, CIE-05, CIE-06, CIE-11, UX-04, UX-05 | v1.4.2 | Cada método validado contra a referência; o relatório de validação publicado |
+| **5. A plataforma** | EST-03 (se não saiu antes), EST-06, EST-07, EST-08, CIE-09, CIE-10, CIE-13, DOC-02 a DOC-09, DIS-01 a DIS-04, DIS-06, MOV-08 a MOV-10, VIS-11, UX-06, UX-07, QLD-05 | v1.4.3 em diante | O site, a loja, as extensões; o pyright da interface < 300 |
+| **6. O ADC novo** | AQ-03, AQ-04, AQ-09, CIE-03, AQ-05, AQ-06, AQ-07, AQ-08, AQ-10, AQ-11 | a seguinte | Quando a placa nova existir; 1 h sem perder amostra |
 
 Os itens que precisam da placa ou da bancada (AQ-01 na validação, AQ-06, DES-09, CIE-03, CIE-12, AQ-10) entram
 quando o dono for ao laboratório, sem travar a onda: o código pronto espera a validação marcada no item.
@@ -1473,7 +1474,7 @@ quando o dono for ao laboratório, sem travar a onda: o código pronto espera a 
 | Memória de pico das bandas de 1 h a 400 kS/s | não cabe (float64 inteiro) | < 1 GB | 3 |
 | Quadro na interação (p95, todas as vistas) | medido só no espectro | < 16 ms | 3 |
 | Instalador do Linux | 384 MB | < 300 MB | 3 |
-| Funções com complexidade > 10 | 133 | < 90 (onda 2), < 40 (v1.6.5) | 2, 5 |
+| Funções com complexidade > 10 | 133 | < 90 (onda 2), < 40 (onda 5) | 2, 5 |
 | Pior complexidade | 46 | ≤ 20 | 0, 2 |
 | `janela.py` | 1 814 linhas, 110 métodos | < 500 linhas | 2 |
 | Erros do pyright | motor 162, `sh_placa` 65, interface 1 448 | 0, 0, < 300 | 0, 2, 5 |
@@ -1502,7 +1503,7 @@ As opções:
   abre a JOSS e a SignPath e permite o uso comercial por terceiros.
 - **(c) Licença dupla.** A SignPath a recusa.
 
-**D2 — O leiaute `src/` (EST-08).** A recomendação é fazer na v1.6.5, junto da plataforma (Onda 5).
+**D2 — O leiaute `src/` (EST-08).** A recomendação é fazer na onda 5, junto da plataforma.
 
 **D3 — A formatação automática (QLD-03).** A recomendação é sim, num commit só com o `.git-blame-ignore-revs`.
 
@@ -1603,7 +1604,8 @@ Cada prompt abaixo é para colar numa sessão nova, na raiz do repositório. Tod
 
 **Onda 5:**
 > Implemente a Onda 5 do `docs/master-plan.md` (a plataforma). Confirme com o dono as decisões D1, D2, D4 e D7 da
-> seção 6 antes dos itens que dependem delas. A v1.6.5 sai com o site, a loja e as extensões.
+> seção 6 antes dos itens que dependem delas. O site, a loja e as extensões saem em versões
+> v1.4.x, cada parte quando ficar pronta.
 
 **Onda 6:**
 > Com a placa nova disponível, implemente a Onda 6 do `docs/master-plan.md`, começando pelo AQ-03 (o formato) e pelo
