@@ -22,6 +22,7 @@ from typing import Any
 
 import numpy as np
 
+from . import formato_shan as shan
 from .constantes import (
     ADS8688_MAX_CANAIS,
     FAIXAS_ADC_TOTAL_V,
@@ -79,225 +80,27 @@ VALOR_DESCONHECIDO = 0xFFFFFFFF   # [v8] num campo numérico do sistema: o ler_a
 # firmware/memoria_pru.h (tests/test_contrato_firmware.py confere). Até então eram 200/100/100.
 ATRASOS_CS_PADRAO = (3, 1, 3)
 
-# Format strings para struct.unpack, campo a campo -- espelham EXATAMENTE
-# 'struct cabecalho_arquivo_campos' em firmware/ler_adc.c (packed, sem
-# padding de alinhamento entre campos), em cada versão do formato. O
-# prefixo '<' (little-endian) é o que garante a correspondência com
-# __attribute__((packed)) do lado C: os prefixos de byte-order explícitos
-# do módulo struct ('<', '>', '=', '!') desligam o padding "nativo" que
-# '@'/nenhum prefixo aplicariam -- '<' também é o byte-order real da
-# plataforma (BeagleBone: ARM Cortex-A8, little-endian).
-#
-# v1 (campos originais, sem grandeza/sonda):
-#   4s   magic                        (4 bytes, ASCII "SHAN", NÃO terminado em nulo)
-#   I    versao_cabecalho             (uint32_t)
-#   I    tamanho_cabecalho            (uint32_t)
-#   Q    timestamp_unix               (uint64_t, epoch Unix UTC)
-#   I    frequencia_hz                (uint32_t)
-#   I    auto_seq_mask                (uint32_t)
-#   I    num_canais                   (uint32_t)
-#   8B   lista_canais                 (8x uint8_t -- slots não usados = 0xFF)
-#   I    samples_per_buffer           (uint32_t)
-#   I    bytes_por_amostra            (uint32_t)
-#   I    pru_clock_hz                 (uint32_t)
-#   I    sample_period_ticks          (uint32_t)
-#   I    primeira_amostra_descartada  (uint32_t, 0/1 como booleano)
-#   d    duracao_pedida_segundos      (double, 8 bytes)
-#   Q    blocos_gravados              (uint64_t)
-#   Q    total_amostras_gravadas      (uint64_t)
-#   64s  titulo                       (64 bytes, UTF-8, terminado em nulo + zero-padding)
-#   256s descricao                    (256 bytes, UTF-8, terminado em nulo + zero-padding)
-#   I    header_crc32                 (uint32_t, CRC-32/ISO-HDLC dos 1024 bytes com este campo zerado)
-#
-# v2 (mesmos campos acima, mais grandeza_por_canal/sonda_id_por_canal
-# inseridos ENTRE descricao e header_crc32 -- ver docs/probe-correction-design.md):
-#   8B   grandeza_por_canal           (8x uint8_t -- GRANDEZA_TENSAO/CORRENTE/TEMPERATURA/NAO_USADA)
-#   32s * 8  sonda_id_por_canal       (8 strings de 32 bytes, uma por canal, terminadas em nulo)
-#   I    header_crc32
-#
-# v3 (mesmos campos da v2, mais faixa_adc_por_canal inserido ENTRE
-# sonda_id_por_canal e header_crc32):
-#   8B   faixa_adc_por_canal          (8x uint8_t -- código de faixa do ADS8688 que cada canal usou:
-#                                      0 = ±10,24 V, 1 = ±5,12 V, 2 = ±2,56 V; slot não usado = 0xFF.
-#                                      Mesma indexação de lista_canais.)
-#   I    header_crc32
-#
-# v4 (mesmos campos da v3, mais a integridade da captura ENTRE
-# faixa_adc_por_canal e header_crc32 -- ver memoria_pru.h):
-#   I    amostras_atrasadas           (a PRU não acompanhou a taxa pedida nessas amostras)
-#   I    buffers_sobrescritos         (o ARM não copiou o buffer a tempo: amostras perdidas)
-#   I    quadros_preambulo_ruim       (ruído na linha SDO durante o comando)
-#   3I   atraso_cs_iteracoes          (setup, hold, alto do laço da PRU, em iterações de 10 ns)
-#   I    header_crc32
-#
-# v5 (mesmos campos da v4, mais ENTRE atraso_cs_iteracoes e header_crc32):
-#   32s  versao_firmware              (git describe do build do ler_adc, terminado em nulo)
-#   d    taxa_medida_hz               (taxa total medida pelo relógio do ARM; 0 = não medida, < 2 blocos)
-#   I    buffers_ping_pong            (quantos buffers de samples_per_buffer a PRU alterna na DDR; hoje 2)
-#   I    header_crc32
-#
-# v6 (mesmos campos da v5, mais a grade de tempo publicada pela PRU ENTRE buffers_ping_pong e header_crc32 -- ver
-# memoria_pru.h):
-#   I    folga_minima_ciclos          (menor folga da captura, ciclos de 5 ns; > 0 = toda amostra no ciclo da grade)
-#   I    atraso_maximo_ciclos         (maior atraso das amostras atrasadas, ciclos; 0 se nenhuma)
-#   I    ciclos_rebase                (ciclos entre as duas leituras do contador no rebase, medidos pela PRU)
-#   I    versao_protocolo_pru         (VERSAO_PROTOCOLO_PRU que a PRU escreveu; 2 desde 22/10/2026, 3 com o SPI rápido, 4 com o início sem corrida, 23/10, 5 com a espera de acomodação do ADC, 11/11)
-#   I    header_crc32
-#
-# v7 (mesmos campos da v6, mais o SPI ENTRE versao_protocolo_pru e header_crc32 -- ver memoria_pru.h):
-#   I    modo_spi                     (0 = lento, ~10,7 MHz; 1, 2, 3 = rápido, ~15,4 MHz, gravando a fase A, B ou C)
-#   I    divergencias_fase_a          (quadros do SPI rápido em que a leitura a 60 ns discordou da de 75 ns)
-#   I    divergencias_fase_c          (idem, a de 90 ns)
-#   I    header_crc32
-#
-# v8 (03/11/2026): o título vai de 64 para 128 bytes e a descrição de 256 para 272, e entram o sistema, a placa e o
-# disco. Os campos do byte 404 ao 771 (grandeza ... divergencias_fase_c) ficam onde estavam na v7, porque o
-# coletar.sh sonda os lê por offset: a descrição e parte do sistema vão para o lugar do título e da descrição antigos
-# (bytes 84 a 403), e o título e o resto para o do padding (772 a 1019). Não sobra padding; o CRC fica no byte 1020.
-#   (os campos da v1 até total_amostras_gravadas, bytes 0 a 83)
-#   272s descricao                    (bytes 84 a 355)
-#   32s  kernel                       (uname -r)
-#   I    timestamp_ns                 (a fração de segundo do início da captura)
-#   I    relogio_sincronizado         (1 = NTP sincronizado; 0 = não, e a data pode estar errada)
-#   I    uptime_s                     (há quanto tempo a placa estava ligada)
-#   I    carga_1min_milesimos         (a carga média do ARM no último minuto, x 1000)
-#   (grandeza_por_canal ... divergencias_fase_c, como na v7: bytes 404 a 771)
-#   128s titulo                       (bytes 772 a 899)
-#   64s  sistema_operacional          (/etc/dogtag da BeagleBone, ou o PRETTY_NAME do /etc/os-release)
-#   32s  placa                        (EEPROM: modelo, revisão e nº de série, ex. "A335BNLT 00C0 3714BBBK1234")
-#   I    disco_saida_total_kib        (o sistema de arquivos do .bin, como o df)
-#   I    disco_saida_livre_kib        (livre no início)
-#   I    disco_saida_livre_fim_kib    (livre no fim; regravado com o cabeçalho final)
-#   I    disco_programa_total_kib     (o sistema de arquivos do próprio ler_adc)
-#   I    disco_programa_livre_kib
-#   I    memoria_disponivel_kib       (MemAvailable do /proc/meminfo)
-#   I    header_crc32                 (byte 1020)
-# Nos campos numéricos do sistema, VALOR_DESCONHECIDO = não lido.
-#
-# v9 (11/11/2026): o cabeçalho passa a 4096 bytes. Os 1024 primeiros são os da v8, campo a campo (nada saiu nem mudou
-# de lugar; o header_crc32 continua no byte 1020 e passa a cobrir os 4096 bytes). Do byte 1024 em diante vem a extensão
-# (struct cabecalho_extensao_campos em ler_adc.c), e o resto é reserva, zerada, para os próximos campos:
-#   I    crc32_amostras               ([final] CRC-32 (zlib) de todas as amostras gravadas, na ordem do arquivo)
-#   Q    timestamp_fim_unix           ([final] o último bloco visto pronto; s, UTC)
-#   I    timestamp_fim_ns             ([final])
-#   I    pior_bloco_ms                ([final] o bloco que mais demorou no ARM: cópia, CRC e gravação)
-#   d    duracao_monotonica_s         ([final] de soltar a PRU ao último bloco visto pronto, pelo relógio monotônico)
-#   16s  id_captura                   (16 bytes aleatórios: identifica a captura mesmo com o arquivo renomeado)
-#   32s  hostname                     (uname -n: em qual BeagleBone)
-#   512s linha_de_comando             (os argumentos do ler_adc, como digitados)
-#   8d   ganho_por_canal              (ler_adc --ganho: unidades físicas por volt no pino; 0 = não declarado)
-#   8H   codigo_minimo                ([final] o sinal de cada canal em TODAS as amostras, em códigos do ADC)
-#   8H   codigo_maximo                ([final])
-#   8Q   amostras_saturadas           ([final] códigos 0 ou 65535)
-#   8d   media_codigos                ([final])
-#   8d   desvio_codigos               ([final] desvio padrão = RMS sem o DC, em LSB)
-# Os campos [final] só valem com blocos gravados (o cabeçalho final foi reescrito).
-_FORMATO_EXTENSAO_V9 = (f"<IQIId{CABECALHO_ID_TAMANHO}s{CABECALHO_HOSTNAME_TAMANHO}s{CABECALHO_COMANDO_TAMANHO}s"
-                        + f"{ADS8688_MAX_CANAIS}d" + f"{ADS8688_MAX_CANAIS}H" * 2 + f"{ADS8688_MAX_CANAIS}Q"
-                        + f"{ADS8688_MAX_CANAIS}d" * 2)
-_CONTAGENS_EXTENSAO_V9 = [1] * 8 + [ADS8688_MAX_CANAIS] * 6
-# [v9, 16/11/2026] O começo da reserva (struct cabecalho_reserva_campos em ler_adc.c), logo depois da extensão: os campos
-# que entram sem mudar a versão (um leitor que não os conhece os vê zerados, e zero é o que o ler_adc grava).
-#   I    fim_pelo_computador          (1: a saída contínua, -o -, caiu, e o computador fechou a captura com o que chegou:
-#                                      os campos [final] são dele, supraharmonicos/saida_continua.py)
-_FORMATO_RESERVA_V9 = "<I"
+# Os formatos de cada versão saem da tabela de campos (formato_shan.py, EST-05): os nomes abaixo são os de antes da
+# tabela, que os testes do contrato com o firmware (tests/test_contrato_firmware.py) e o agente da placa conferem.
+(_FORMATO_CABECALHO_V1, _FORMATO_CABECALHO_V2, _FORMATO_CABECALHO_V3, _FORMATO_CABECALHO_V4, _FORMATO_CABECALHO_V5,
+ _FORMATO_CABECALHO_V6, _FORMATO_CABECALHO_V7, _FORMATO_CABECALHO_V8) = (shan.formato(shan.LEIAUTES[v]) for v in range(1, 9))
+(_CONTAGENS_CABECALHO_V1, _CONTAGENS_CABECALHO_V2, _CONTAGENS_CABECALHO_V3, _CONTAGENS_CABECALHO_V4,
+ _CONTAGENS_CABECALHO_V5, _CONTAGENS_CABECALHO_V6, _CONTAGENS_CABECALHO_V7,
+ _CONTAGENS_CABECALHO_V8) = (shan.contagens(shan.LEIAUTES[v]) for v in range(1, 9))
+(_TAMANHO_CAMPOS_V1, _TAMANHO_CAMPOS_V2, _TAMANHO_CAMPOS_V3, _TAMANHO_CAMPOS_V4, _TAMANHO_CAMPOS_V5, _TAMANHO_CAMPOS_V6,
+ _TAMANHO_CAMPOS_V7, _TAMANHO_CAMPOS_V8) = (shan.tamanho(shan.LEIAUTES[v]) for v in range(1, 9))
+# O CRC é sempre o último campo da parte fixa: 404, 668, 676, 700, 744, 760, 772 e 1020.
+(_OFFSET_HEADER_CRC32_V1, _OFFSET_HEADER_CRC32_V2, _OFFSET_HEADER_CRC32_V3, _OFFSET_HEADER_CRC32_V4,
+ _OFFSET_HEADER_CRC32_V5, _OFFSET_HEADER_CRC32_V6, _OFFSET_HEADER_CRC32_V7,
+ _OFFSET_HEADER_CRC32_V8) = (shan.posicao(shan.LEIAUTES[v], "header_crc32") for v in range(1, 9))
+_FORMATO_EXTENSAO_V9 = shan.formato(shan.EXTENSAO_V9)
+_CONTAGENS_EXTENSAO_V9 = shan.contagens(shan.EXTENSAO_V9)
+_FORMATO_RESERVA_V9 = shan.formato(shan.RESERVA_V9)
 _OFFSET_RESERVA_V9 = CABECALHO_TAMANHO_TOTAL + struct.calcsize(_FORMATO_EXTENSAO_V9)   # 1900
-_FORMATO_CABECALHO_V1 = "<4sIIQIII8BIIIIIdQQ64s256sI"
-_FORMATO_CABECALHO_V2 = "<4sIIQIII8BIIIIIdQQ64s256s8B" + "32s" * ADS8688_MAX_CANAIS + "I"
-_FORMATO_CABECALHO_V3 = "<4sIIQIII8BIIIIIdQQ64s256s8B" + "32s" * ADS8688_MAX_CANAIS + "8BI"
-_FORMATO_CABECALHO_V4 = "<4sIIQIII8BIIIIIdQQ64s256s8B" + "32s" * ADS8688_MAX_CANAIS + "8BIII3II"
-_FORMATO_CABECALHO_V5 = ("<4sIIQIII8BIIIIIdQQ64s256s8B" + "32s" * ADS8688_MAX_CANAIS + "8BIII3I"
-                         + f"{CABECALHO_VERSAO_FIRMWARE_TAMANHO}sdII")
-_FORMATO_CABECALHO_V6 = _FORMATO_CABECALHO_V5[:-1] + "IIII" + "I"
-_FORMATO_CABECALHO_V7 = _FORMATO_CABECALHO_V6[:-1] + "III" + "I"
-_FORMATO_CABECALHO_V8 = ("<4sIIQIII8BIIIIIdQQ"
-                         + f"{CABECALHO_DESCRICAO_TAMANHO}s{CABECALHO_KERNEL_TAMANHO}sIIII"
-                         + "8B" + "32s" * ADS8688_MAX_CANAIS + "8BIII3I" + f"{CABECALHO_VERSAO_FIRMWARE_TAMANHO}sdI"
-                         + "IIII" + "III"
-                         + f"{CABECALHO_TITULO_TAMANHO}s{CABECALHO_SISTEMA_TAMANHO}s{CABECALHO_PLACA_TAMANHO}sIIIIII"
-                         + "I")
-
-# Contagens de valores por campo, na mesma ordem do format string -- usadas
-# por _consumir() para dividir a tupla plana devolvida por struct.unpack.
-# Cada entrada é 1 (campo escalar) ou N (campo com N valores, ex.: 8 para
-# lista_canais/grandeza_por_canal, que vêm de "8B"). Isso evita ter que
-# escrever a atribuição por desempacotamento de tupla do jeito usual
-# (ex.: "a, *b, c = tupla") -- que só permite UM '*' por atribuição, e este
-# cabeçalho tem TRÊS campos que são, cada um, vários valores dentro do
-# mesmo unpack (lista_canais, e agora também grandeza_por_canal e
-# sonda_id_por_canal).
-_CONTAGENS_CABECALHO_V1 = [1, 1, 1, 1, 1, 1, 1, 8, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
-_CONTAGENS_CABECALHO_V2 = _CONTAGENS_CABECALHO_V1[:-1] + [8, ADS8688_MAX_CANAIS, 1]  # ...antes do header_crc32: +8 (grandeza) +8 (sonda) +1 (crc)
-_CONTAGENS_CABECALHO_V3 = _CONTAGENS_CABECALHO_V2[:-1] + [8, 1]  # v2 + 8 bytes de faixa_adc_por_canal antes do crc
-_CONTAGENS_CABECALHO_V4 = _CONTAGENS_CABECALHO_V3[:-1] + [1, 1, 1, 3, 1]  # v3 + 3 contadores + 3 atrasos antes do crc
-_CONTAGENS_CABECALHO_V5 = _CONTAGENS_CABECALHO_V4[:-1] + [1, 1, 1, 1]  # v4 + versão, taxa medida e nº de buffers antes do crc
-_CONTAGENS_CABECALHO_V6 = _CONTAGENS_CABECALHO_V5[:-1] + [1, 1, 1, 1, 1]  # v5 + os 4 campos da grade de tempo antes do crc
-_CONTAGENS_CABECALHO_V7 = _CONTAGENS_CABECALHO_V6[:-1] + [1, 1, 1, 1]  # v6 + modo do SPI e as 2 divergências antes do crc
-# v8: os 16 campos da v1 até total_amostras_gravadas, a descrição e 5 do sistema, os 17 da v7 de grandeza_por_canal a
-# divergencias_fase_c, o título e 8 do sistema, e o crc.
-_CONTAGENS_CABECALHO_V8 = (_CONTAGENS_CABECALHO_V1[:16] + [1] * 6 + _CONTAGENS_CABECALHO_V7[18:-1] + [1] * 9 + [1])
-
-_TAMANHO_CAMPOS_V1 = struct.calcsize(_FORMATO_CABECALHO_V1)  # 408 bytes
-_TAMANHO_CAMPOS_V2 = struct.calcsize(_FORMATO_CABECALHO_V2)  # 408 + 8 + 8*32 = 672 bytes
-_TAMANHO_CAMPOS_V3 = struct.calcsize(_FORMATO_CABECALHO_V3)  # 672 + 8 = 680 bytes
-_TAMANHO_CAMPOS_V4 = struct.calcsize(_FORMATO_CABECALHO_V4)  # 680 + 24 = 704 bytes
-_TAMANHO_CAMPOS_V5 = struct.calcsize(_FORMATO_CABECALHO_V5)  # 704 + 32 + 8 + 4 = 748 bytes
-_TAMANHO_CAMPOS_V6 = struct.calcsize(_FORMATO_CABECALHO_V6)  # 748 + 16 = 764 bytes
-_TAMANHO_CAMPOS_V7 = struct.calcsize(_FORMATO_CABECALHO_V7)  # 764 + 12 = 776 bytes
-_TAMANHO_CAMPOS_V8 = struct.calcsize(_FORMATO_CABECALHO_V8)  # 1024 bytes: sem padding
-_OFFSET_HEADER_CRC32_V1 = _TAMANHO_CAMPOS_V1 - struct.calcsize("I")  # 404
-_OFFSET_HEADER_CRC32_V2 = _TAMANHO_CAMPOS_V2 - struct.calcsize("I")  # 668
-_OFFSET_HEADER_CRC32_V3 = _TAMANHO_CAMPOS_V3 - struct.calcsize("I")  # 676
-_OFFSET_HEADER_CRC32_V4 = _TAMANHO_CAMPOS_V4 - struct.calcsize("I")  # 700
-_OFFSET_HEADER_CRC32_V5 = _TAMANHO_CAMPOS_V5 - struct.calcsize("I")  # 744
-_OFFSET_HEADER_CRC32_V6 = _TAMANHO_CAMPOS_V6 - struct.calcsize("I")  # 760
-_OFFSET_HEADER_CRC32_V7 = _TAMANHO_CAMPOS_V7 - struct.calcsize("I")  # 772
-_OFFSET_HEADER_CRC32_V8 = _TAMANHO_CAMPOS_V8 - struct.calcsize("I")  # 1020
-
-# [16/11/2026] Os nomes dos campos da v8 e da extensão da v9, na ordem dos formatos (os da struct do ler_adc.c), com as
-# contagens de cima: para reescrever campos de um cabeçalho (reescrever_campos), como faz o computador que fecha uma
-# captura da saída contínua (saida_continua.py).
-_NOMES_CABECALHO_V8 = (
-    "magic", "versao_cabecalho", "tamanho_cabecalho", "timestamp_unix", "frequencia_hz", "auto_seq_mask", "num_canais",
-    "lista_canais", "samples_per_buffer", "bytes_por_amostra", "pru_clock_hz", "sample_period_ticks",
-    "primeira_amostra_descartada", "duracao_pedida_segundos", "blocos_gravados", "total_amostras_gravadas",
-    "descricao", "kernel", "timestamp_ns", "relogio_sincronizado", "uptime_s", "carga_1min_milesimos",
-    "grandeza_por_canal", "sonda_id_por_canal", "faixa_adc_por_canal", "amostras_atrasadas", "buffers_sobrescritos",
-    "quadros_preambulo_ruim", "atraso_cs_iteracoes", "versao_firmware", "taxa_medida_hz", "buffers_ping_pong",
-    "folga_minima_ciclos", "atraso_maximo_ciclos", "ciclos_rebase", "versao_protocolo_pru", "modo_spi",
-    "divergencias_fase_a", "divergencias_fase_c", "titulo", "sistema_operacional", "placa", "disco_saida_total_kib",
-    "disco_saida_livre_kib", "disco_saida_livre_fim_kib", "disco_programa_total_kib", "disco_programa_livre_kib",
-    "memoria_disponivel_kib", "header_crc32")
-_NOMES_EXTENSAO_V9 = (
-    "crc32_amostras", "timestamp_fim_unix", "timestamp_fim_ns", "pior_bloco_ms", "duracao_monotonica_s", "id_captura",
-    "hostname", "linha_de_comando", "ganho_por_canal", "codigo_minimo", "codigo_maximo", "amostras_saturadas",
-    "media_codigos", "desvio_codigos")
-_NOMES_RESERVA_V9 = ("fim_pelo_computador",)
-assert len(_NOMES_CABECALHO_V8) == len(_CONTAGENS_CABECALHO_V8)
-assert len(_NOMES_EXTENSAO_V9) == len(_CONTAGENS_EXTENSAO_V9)
-
-
-def _consumir(campos_tupla: tuple, contagens: list[int]) -> list:
-    """Divide 'campos_tupla' (a tupla plana devolvida por struct.unpack) em
-    blocos, nos tamanhos dados por 'contagens' -- 1 devolve um valor
-    escalar, N > 1 devolve uma tupla de N valores. Existe só para contornar
-    a limitação do Python de aceitar no máximo um '*' por atribuição de
-    tupla (ver comentário em _CONTAGENS_CABECALHO_V1, acima). O assert é o
-    equivalente, em tempo de execução, à verificação de tamanho em tempo de
-    COMPILAÇÃO que o lado C faz para o cabeçalho (verificacao_cabecalho_1024_bytes
-    em ler_adc.c) -- pega uma dessincronização entre o format string e a
-    lista de contagens antes que ela vire um bug silencioso mais adiante."""
-    partes = []
-    i = 0
-    for n in contagens:
-        partes.append(campos_tupla[i] if n == 1 else campos_tupla[i:i + n])
-        i += n
-    assert i == len(campos_tupla), (
-        f"soma das contagens ({i}) não bate com o tamanho da tupla "
-        f"({len(campos_tupla)}) -- format string do cabeçalho e lista de "
-        f"contagens ficaram dessincronizados"
-    )
-    return partes
+_NOMES_CABECALHO_V8 = tuple(c.nome for c in shan.LEIAUTES[8])
+_NOMES_EXTENSAO_V9 = tuple(c.nome for c in shan.EXTENSAO_V9)
+_NOMES_RESERVA_V9 = tuple(c.nome for c in shan.RESERVA_V9)
+assert shan.N == ADS8688_MAX_CANAIS, "a tabela do formato e as constantes discordam do número de canais"
 
 
 @dataclass(frozen=True)
@@ -720,326 +523,154 @@ def _tamanho_total(parte_fixa: bytes, origem: object) -> int:
 
 
 def _interpretar(bruto: bytes, tamanho_total: int, caminho: object) -> CabecalhoArquivo | None:
-    if len(bruto) < CABECALHO_TAMANHO_TOTAL:
-        return None  # arquivo menor que 1 cabeçalho inteiro -- não pode ser o formato novo
-    if bruto[:4] != CABECALHO_MAGIC:
-        return None  # sem magic number -- arquivo legado (pré-cabeçalho) ou não é um '.bin' do SH-Analyzer
-
-    # Peek: só magic (4 bytes) + versao_cabecalho (uint32 logo em seguida) --
-    # o suficiente para decidir qual format string usar no restante.
-    (versao_cabecalho,) = struct.unpack_from("<I", bruto, 4)
-
-    if versao_cabecalho <= 1:
-        formato, contagens, offset_crc = _FORMATO_CABECALHO_V1, _CONTAGENS_CABECALHO_V1, _OFFSET_HEADER_CRC32_V1
-        tem_grandeza_sonda = False
-        tem_faixa_adc = False
-    elif versao_cabecalho == 2:
-        formato, contagens, offset_crc = _FORMATO_CABECALHO_V2, _CONTAGENS_CABECALHO_V2, _OFFSET_HEADER_CRC32_V2
-        tem_grandeza_sonda = True
-        tem_faixa_adc = False
-    elif versao_cabecalho == 3:
-        formato, contagens, offset_crc = _FORMATO_CABECALHO_V3, _CONTAGENS_CABECALHO_V3, _OFFSET_HEADER_CRC32_V3
-        tem_grandeza_sonda = True
-        tem_faixa_adc = True
-    elif versao_cabecalho == 4:
-        formato, contagens, offset_crc = _FORMATO_CABECALHO_V4, _CONTAGENS_CABECALHO_V4, _OFFSET_HEADER_CRC32_V4
-        tem_grandeza_sonda = True
-        tem_faixa_adc = True
-    elif versao_cabecalho == 5:
-        formato, contagens, offset_crc = _FORMATO_CABECALHO_V5, _CONTAGENS_CABECALHO_V5, _OFFSET_HEADER_CRC32_V5
-        tem_grandeza_sonda = True
-        tem_faixa_adc = True
-    elif versao_cabecalho == 6:
-        formato, contagens, offset_crc = _FORMATO_CABECALHO_V6, _CONTAGENS_CABECALHO_V6, _OFFSET_HEADER_CRC32_V6
-        tem_grandeza_sonda = True
-        tem_faixa_adc = True
-    elif versao_cabecalho == 7:
-        formato, contagens, offset_crc = _FORMATO_CABECALHO_V7, _CONTAGENS_CABECALHO_V7, _OFFSET_HEADER_CRC32_V7
-        tem_grandeza_sonda = True
-        tem_faixa_adc = True
-    else:
-        formato, contagens, offset_crc = _FORMATO_CABECALHO_V8, _CONTAGENS_CABECALHO_V8, _OFFSET_HEADER_CRC32_V8
-        tem_grandeza_sonda = True
-        tem_faixa_adc = True
-    tem_integridade = versao_cabecalho >= 4
-    tem_versao_firmware = versao_cabecalho >= 5
-    tem_grade = versao_cabecalho >= 6
-    tem_spi = versao_cabecalho >= 7
-
-    # Só versões MAIS NOVAS que a suportada são suspeitas: v1 e v2 são formatos
-    # conhecidos (lidos acima) e não merecem aviso.
-    if versao_cabecalho > CABECALHO_VERSAO_SUPORTADA:
+    """O cabeçalho de ``bruto``. A versão (os 4 bytes depois do magic) é lida antes do resto: só ela decide os campos
+    (formato_shan.LEIAUTES; cada versão acrescentou campos antes do CRC, e a v8 mudou o título e a descrição de lugar).
+    Uma versão maior que a suportada é lida como a mais nova, com aviso: mais provável de funcionar em parte do que
+    assumir uma antiga."""
+    if len(bruto) < CABECALHO_TAMANHO_TOTAL or bruto[:4] != CABECALHO_MAGIC:
+        return None  # menor que um cabeçalho, ou sem o magic: um arquivo de antes do cabeçalho, ou não é um '.bin' nosso
+    (versao,) = struct.unpack_from("<I", bruto, 4)
+    if versao > CABECALHO_VERSAO_SUPORTADA:
         log.warning(
             f"cabeçalho de '{caminho}' está na versão "
-            f"{versao_cabecalho}, mas este script só conhece até a "
+            f"{versao}, mas este script só conhece até a "
             f"versão {CABECALHO_VERSAO_SUPORTADA}. Os campos abaixo podem "
             f"estar incompletos ou incorretos se o formato mudou."
         )
-
-    tamanho_campos = struct.calcsize(formato)
-    campos = struct.unpack(formato, bruto[:tamanho_campos])
-    partes = _consumir(campos, contagens)
-
-    # [v8] A descrição e o título trocaram de lugar com parte do sistema: volta à ordem da v7 (o título, a descrição e
-    # os campos da v7) e separa o sistema, para os campos da v7 seguirem pelo mesmo caminho abaixo.
-    sistema = None
-    if versao_cabecalho >= 8:
-        prefixo, regiao_a, meio, regiao_b, crc = partes[:16], partes[16:22], partes[22:39], partes[39:48], partes[48]
-        (descricao_v8, *sistema_a), (titulo_v8, *sistema_b) = regiao_a, regiao_b
-        partes = [*prefixo, titulo_v8, descricao_v8, *meio, crc]
-        sistema = (*sistema_a, *sistema_b)
-
-    faixa_adc_bytes = None
-    integridade = (None, None, None, ())
-    versao_firmware, taxa_medida_hz, buffers_ping_pong = "", None, None
-    grade = (None, None, None, None)
-    spi = (None, None, None)
-    if tem_spi:
-        (
-            _magic, _versao, tamanho_cabecalho, timestamp_unix, frequencia_hz,
-            auto_seq_mask, num_canais, lista_canais_bytes, samples_per_buffer,
-            bytes_por_amostra, pru_clock_hz, sample_period_ticks,
-            primeira_amostra_descartada, duracao_pedida_segundos, blocos_gravados,
-            total_amostras_gravadas, titulo_bruto, descricao_bruto,
-            grandeza_bytes, sonda_id_bytes_lista, faixa_adc_bytes,
-            atrasadas, sobrescritos, preambulo, atrasos_cs, versao_bruta, taxa_medida, buffers_ping_pong,
-            folga, atraso_max, ciclos_rebase, protocolo, modo_spi, div_a, div_c, header_crc32,
-        ) = partes
-        integridade = (atrasadas, sobrescritos, preambulo, tuple(atrasos_cs))
-        versao_firmware = versao_bruta.split(b"\x00", 1)[0].decode("ascii", errors="replace")
-        taxa_medida_hz = float(taxa_medida) if taxa_medida > 0 else None
-        grade = (folga, atraso_max, ciclos_rebase, protocolo)
-        spi = (modo_spi, div_a, div_c)
-    elif tem_grade:
-        (
-            _magic, _versao, tamanho_cabecalho, timestamp_unix, frequencia_hz,
-            auto_seq_mask, num_canais, lista_canais_bytes, samples_per_buffer,
-            bytes_por_amostra, pru_clock_hz, sample_period_ticks,
-            primeira_amostra_descartada, duracao_pedida_segundos, blocos_gravados,
-            total_amostras_gravadas, titulo_bruto, descricao_bruto,
-            grandeza_bytes, sonda_id_bytes_lista, faixa_adc_bytes,
-            atrasadas, sobrescritos, preambulo, atrasos_cs, versao_bruta, taxa_medida, buffers_ping_pong,
-            folga, atraso_max, ciclos_rebase, protocolo, header_crc32,
-        ) = partes
-        integridade = (atrasadas, sobrescritos, preambulo, tuple(atrasos_cs))
-        versao_firmware = versao_bruta.split(b"\x00", 1)[0].decode("ascii", errors="replace")
-        taxa_medida_hz = float(taxa_medida) if taxa_medida > 0 else None
-        grade = (folga, atraso_max, ciclos_rebase, protocolo)
-    elif tem_versao_firmware:
-        (
-            _magic, _versao, tamanho_cabecalho, timestamp_unix, frequencia_hz,
-            auto_seq_mask, num_canais, lista_canais_bytes, samples_per_buffer,
-            bytes_por_amostra, pru_clock_hz, sample_period_ticks,
-            primeira_amostra_descartada, duracao_pedida_segundos, blocos_gravados,
-            total_amostras_gravadas, titulo_bruto, descricao_bruto,
-            grandeza_bytes, sonda_id_bytes_lista, faixa_adc_bytes,
-            atrasadas, sobrescritos, preambulo, atrasos_cs, versao_bruta, taxa_medida, buffers_ping_pong, header_crc32,
-        ) = partes
-        integridade = (atrasadas, sobrescritos, preambulo, tuple(atrasos_cs))
-        versao_firmware = versao_bruta.split(b"\x00", 1)[0].decode("ascii", errors="replace")
-        taxa_medida_hz = float(taxa_medida) if taxa_medida > 0 else None
-    elif tem_integridade:
-        (
-            _magic, _versao, tamanho_cabecalho, timestamp_unix, frequencia_hz,
-            auto_seq_mask, num_canais, lista_canais_bytes, samples_per_buffer,
-            bytes_por_amostra, pru_clock_hz, sample_period_ticks,
-            primeira_amostra_descartada, duracao_pedida_segundos, blocos_gravados,
-            total_amostras_gravadas, titulo_bruto, descricao_bruto,
-            grandeza_bytes, sonda_id_bytes_lista, faixa_adc_bytes,
-            atrasadas, sobrescritos, preambulo, atrasos_cs, header_crc32,
-        ) = partes
-        integridade = (atrasadas, sobrescritos, preambulo, tuple(atrasos_cs))
-    elif tem_faixa_adc:
-        (
-            _magic, _versao, tamanho_cabecalho, timestamp_unix, frequencia_hz,
-            auto_seq_mask, num_canais, lista_canais_bytes, samples_per_buffer,
-            bytes_por_amostra, pru_clock_hz, sample_period_ticks,
-            primeira_amostra_descartada, duracao_pedida_segundos, blocos_gravados,
-            total_amostras_gravadas, titulo_bruto, descricao_bruto,
-            grandeza_bytes, sonda_id_bytes_lista, faixa_adc_bytes, header_crc32,
-        ) = partes
-    elif tem_grandeza_sonda:
-        (
-            _magic, _versao, tamanho_cabecalho, timestamp_unix, frequencia_hz,
-            auto_seq_mask, num_canais, lista_canais_bytes, samples_per_buffer,
-            bytes_por_amostra, pru_clock_hz, sample_period_ticks,
-            primeira_amostra_descartada, duracao_pedida_segundos, blocos_gravados,
-            total_amostras_gravadas, titulo_bruto, descricao_bruto,
-            grandeza_bytes, sonda_id_bytes_lista, header_crc32,
-        ) = partes
-    else:
-        (
-            _magic, _versao, tamanho_cabecalho, timestamp_unix, frequencia_hz,
-            auto_seq_mask, num_canais, lista_canais_bytes, samples_per_buffer,
-            bytes_por_amostra, pru_clock_hz, sample_period_ticks,
-            primeira_amostra_descartada, duracao_pedida_segundos, blocos_gravados,
-            total_amostras_gravadas, titulo_bruto, descricao_bruto, header_crc32,
-        ) = partes
-        grandeza_bytes = None
-        sonda_id_bytes_lista = None
-
-    # CRC-32 recalculado sobre os 1024 bytes com o campo header_crc32 (no
-    # offset correto PARA ESTA VERSÃO do formato) zerado -- mesmo algoritmo
-    # (CRC-32/ISO-HDLC, polinômio 0xEDB88320) implementado bit a bit em
-    # ler_adc.c; zlib.crc32 já é exatamente esse CRC, então não há motivo
-    # para reimplementar manualmente aqui como foi feito em C (lá, a
-    # reimplementação evitava puxar uma lib externa só para isso).
-    bruto_para_crc = bytearray(bruto)
-    bruto_para_crc[offset_crc:offset_crc + 4] = b"\x00\x00\x00\x00"
-    crc_recalculado = zlib.crc32(bruto_para_crc)
-    crc32_valido = (crc_recalculado == header_crc32)
-
-    # titulo/descricao são strings estilo C dentro de um buffer de tamanho
-    # fixo: o conteúdo de verdade termina no primeiro '\0', o resto é
-    # zero-padding (nunca lixo -- o firmware sempre zera a struct inteira
-    # antes de preencher os campos, ver ler_adc.c). errors="replace" em vez
-    # de deixar estourar: um decode UTF-8 inválido aqui só afetaria texto
-    # descritivo não-crítico, não os campos numéricos que definem como as
-    # AMOSTRAS devem ser interpretadas -- não vale abortar o programa
-    # inteiro por causa do título.
-    titulo = titulo_bruto.split(b"\x00", 1)[0].decode("utf-8", errors="replace")
-    descricao = descricao_bruto.split(b"\x00", 1)[0].decode("utf-8", errors="replace")
-
-    lista_canais = tuple(lista_canais_bytes[:num_canais])
-
-    # [SONDA/GRANDEZA] v1 não tem estes campos -- preenche com o padrão
-    # histórico (todo canal habilitado = tensão, nenhuma sonda) em vez de
-    # None, para quem usa CabecalhoArquivo não precisar checar a versão a
-    # cada acesso (ver docstring do dataclass). v2 usa os bytes lidos de
-    # verdade, na mesma indexação por posição de lista_canais.
-    if tem_grandeza_sonda:
-        assert grandeza_bytes is not None and sonda_id_bytes_lista is not None   # v2 em diante: lidos acima
-        grandeza_por_canal = tuple(grandeza_bytes[:num_canais])
-        sonda_id_por_canal = tuple(
-            bruto_id.split(b"\x00", 1)[0].decode("ascii", errors="replace")
-            for bruto_id in sonda_id_bytes_lista[:num_canais]
-        )
-    else:
-        grandeza_por_canal = tuple(GRANDEZA_PADRAO for _ in range(num_canais))
-        sonda_id_por_canal = tuple("" for _ in range(num_canais))
-
-    # [FAIXA DE ENTRADA, v3] v1/v2 não registram a faixa: tupla vazia =
-    # "desconhecida" (inventar um código aqui faria o Python afirmar uma faixa
-    # que ninguém garantiu).
-    faixa_adc_codigo_por_canal = (tuple(faixa_adc_bytes[:num_canais])
-                                  if tem_faixa_adc and faixa_adc_bytes is not None else ())
-
-    campos_sistema = _campos_do_sistema(sistema) if sistema is not None else {}
-    # [v9] A extensão, do byte 1024 em diante (se o arquivo foi cortado dentro do cabeçalho, fica sem ela e o CRC acusa).
-    campos_extensao: dict[str, Any] = {}
-    if versao_cabecalho >= 9 and len(bruto) >= CABECALHO_TAMANHO_TOTAL + struct.calcsize(_FORMATO_EXTENSAO_V9):
-        campos_extensao = _campos_da_extensao(
-            _consumir(struct.unpack_from(_FORMATO_EXTENSAO_V9, bruto, CABECALHO_TAMANHO_TOTAL), _CONTAGENS_EXTENSAO_V9),
-            num_canais, blocos_gravados > 0)
-    if versao_cabecalho >= 9 and len(bruto) >= _OFFSET_RESERVA_V9 + struct.calcsize(_FORMATO_RESERVA_V9):
-        (fim_pelo_computador,) = struct.unpack_from(_FORMATO_RESERVA_V9, bruto, _OFFSET_RESERVA_V9)
-        campos_extensao["fim_pelo_computador"] = fim_pelo_computador == 1
-    # O deslocamento das amostras: até a v8 o cabeçalho tem sempre 1024 bytes (um campo corrompido não pode mudar isso).
-    tamanho_cabecalho = tamanho_total if versao_cabecalho >= 9 else CABECALHO_TAMANHO_TOTAL
-
+    campos = shan.leiaute(versao)
+    v = shan.ler(campos, bruto)
+    # O CRC-32 recalculado com o próprio campo zerado (na posição DESTA versão), como o ler_adc.c o calcula; o
+    # zlib.crc32 é o mesmo CRC-32/ISO-HDLC que lá foi escrito bit a bit.
+    offset_crc = shan.posicao(campos, "header_crc32")
+    para_o_crc = bytearray(bruto)
+    para_o_crc[offset_crc:offset_crc + 4] = bytes(4)
+    k = v["num_canais"]
     return CabecalhoArquivo(
-        versao_cabecalho=versao_cabecalho,
-        tamanho_cabecalho=tamanho_cabecalho,
-        timestamp_unix=timestamp_unix,
-        frequencia_hz=frequencia_hz,
-        auto_seq_mask=auto_seq_mask,
-        num_canais=num_canais,
-        lista_canais=lista_canais,
-        samples_per_buffer=samples_per_buffer,
-        bytes_por_amostra=bytes_por_amostra,
-        pru_clock_hz=pru_clock_hz,
-        sample_period_ticks=sample_period_ticks,
-        primeira_amostra_descartada=bool(primeira_amostra_descartada),
-        duracao_pedida_segundos=duracao_pedida_segundos,
-        blocos_gravados=blocos_gravados,
-        total_amostras_gravadas=total_amostras_gravadas,
-        titulo=titulo,
-        descricao=descricao,
-        header_crc32=header_crc32,
-        crc32_valido=crc32_valido,
-        grandeza_por_canal=grandeza_por_canal,
-        sonda_id_por_canal=sonda_id_por_canal,
-        faixa_adc_codigo_por_canal=faixa_adc_codigo_por_canal,
-        amostras_atrasadas=integridade[0],
-        buffers_sobrescritos=integridade[1],
-        quadros_preambulo_ruim=integridade[2],
-        atraso_cs_iteracoes=integridade[3],
-        versao_firmware=versao_firmware,
-        taxa_medida_hz=taxa_medida_hz,
-        buffers_ping_pong=buffers_ping_pong,
-        folga_minima_ciclos=grade[0],
-        atraso_maximo_ciclos=grade[1],
-        ciclos_rebase=grade[2],
-        versao_protocolo_pru=grade[3],
-        modo_spi=spi[0],
-        divergencias_fase_a=spi[1],
-        divergencias_fase_c=spi[2],
-        **campos_extensao,
-        **campos_sistema,
+        versao_cabecalho=versao,
+        # O deslocamento das amostras: até a v8 o cabeçalho tem sempre 1024 bytes (um campo corrompido não muda isso).
+        tamanho_cabecalho=tamanho_total if versao >= 9 else CABECALHO_TAMANHO_TOTAL,
+        timestamp_unix=v["timestamp_unix"],
+        frequencia_hz=v["frequencia_hz"],
+        auto_seq_mask=v["auto_seq_mask"],
+        num_canais=k,
+        lista_canais=tuple(v["lista_canais"][:k]),
+        samples_per_buffer=v["samples_per_buffer"],
+        bytes_por_amostra=v["bytes_por_amostra"],
+        pru_clock_hz=v["pru_clock_hz"],
+        sample_period_ticks=v["sample_period_ticks"],
+        primeira_amostra_descartada=bool(v["primeira_amostra_descartada"]),
+        duracao_pedida_segundos=v["duracao_pedida_segundos"],
+        blocos_gravados=v["blocos_gravados"],
+        total_amostras_gravadas=v["total_amostras_gravadas"],
+        # Textos do C num espaço fixo: terminam no primeiro nulo, e o resto é zero (o ler_adc zera a struct antes).
+        # Um UTF-8 inválido vira o caractere de troca: é texto descritivo, e não vale parar a leitura por ele.
+        titulo=_texto(v["titulo"]),
+        descricao=_texto(v["descricao"]),
+        header_crc32=v["header_crc32"],
+        crc32_valido=zlib.crc32(para_o_crc) == v["header_crc32"],
+        **_campos_por_canal(v, k),
+        **_campos_da_pru(v),
+        **(_campos_do_sistema(v) if versao >= 8 else {}),
+        **(_campos_da_v9(bruto, k, v["blocos_gravados"]) if versao >= 9 else {}),
     )
+
+
+def _texto(bruto: bytes, codificacao: str = "utf-8") -> str:
+    return bruto.split(b"\x00", 1)[0].decode(codificacao, errors="replace")
+
+
+def _campos_por_canal(v: dict[str, Any], k: int) -> dict[str, Any]:
+    """A grandeza, a sonda (v2) e a faixa (v3) de cada canal, na indexação de lista_canais. A v1 não tem as duas
+    primeiras: vale o padrão histórico (tensão, nenhuma sonda), para ninguém ter de conferir a versão a cada acesso.
+    Sem a faixa (v1, v2), fica vazia = desconhecida: inventar um código afirmaria uma faixa que ninguém garantiu."""
+    if "grandeza_por_canal" in v:
+        grandezas = tuple(v["grandeza_por_canal"][:k])
+        sondas = tuple(_texto(b, "ascii") for b in v["sonda_id_por_canal"][:k])
+    else:
+        grandezas = tuple(GRANDEZA_PADRAO for _ in range(k))
+        sondas = tuple("" for _ in range(k))
+    faixas = tuple(v["faixa_adc_por_canal"][:k]) if "faixa_adc_por_canal" in v else ()
+    return {"grandeza_por_canal": grandezas, "sonda_id_por_canal": sondas, "faixa_adc_codigo_por_canal": faixas}
+
+
+_DA_PRU = ("amostras_atrasadas", "buffers_sobrescritos", "quadros_preambulo_ruim", "buffers_ping_pong",
+           "folga_minima_ciclos", "atraso_maximo_ciclos", "ciclos_rebase", "versao_protocolo_pru", "modo_spi",
+           "divergencias_fase_a", "divergencias_fase_c")
+
+
+def _campos_da_pru(v: dict[str, Any]) -> dict[str, Any]:
+    """O que a PRU e o ler_adc contaram (v4 a v7): o que a versão não tem fica no padrão do CabecalhoArquivo (None,
+    desconhecido, e não zero)."""
+    campos = {nome: v[nome] for nome in _DA_PRU if nome in v}
+    if "atraso_cs_iteracoes" in v:
+        campos["atraso_cs_iteracoes"] = tuple(v["atraso_cs_iteracoes"])
+    if "versao_firmware" in v:
+        campos["versao_firmware"] = _texto(v["versao_firmware"], "ascii")
+        campos["taxa_medida_hz"] = float(v["taxa_medida_hz"]) if v["taxa_medida_hz"] > 0 else None
+    return campos
+
+
+def _campos_da_v9(bruto: bytes, k: int, blocos_gravados: int) -> dict[str, Any]:
+    """A extensão e a reserva da v9, do byte 1024 em diante (um arquivo cortado dentro do cabeçalho fica sem elas, e
+    o CRC acusa)."""
+    campos: dict[str, Any] = {}
+    if len(bruto) >= CABECALHO_TAMANHO_TOTAL + struct.calcsize(_FORMATO_EXTENSAO_V9):
+        campos = _campos_da_extensao(shan.ler(shan.EXTENSAO_V9, bruto, CABECALHO_TAMANHO_TOTAL), k,
+                                     blocos_gravados > 0)
+    if len(bruto) >= _OFFSET_RESERVA_V9 + struct.calcsize(_FORMATO_RESERVA_V9):
+        campos["fim_pelo_computador"] = shan.ler(shan.RESERVA_V9, bruto, _OFFSET_RESERVA_V9)["fim_pelo_computador"] == 1
+    return campos
 
 
 def reescrever_campos(bruto: bytes, *, fixa: dict | None = None, extensao: dict | None = None,
                      reserva: dict | None = None) -> bytes:
     """Os bytes de um cabeçalho v9 com campos trocados e o CRC do cabeçalho refeito (o campo zerado no cálculo, como no
-    ler_adc). Os campos têm os nomes da struct do ``ler_adc.c`` (``_NOMES_CABECALHO_V8``, ``_NOMES_EXTENSAO_V9``,
-    ``_NOMES_RESERVA_V9``); um de vários valores (os por canal) recebe uma sequência, e o que faltar até o tamanho dele
-    fica zerado, como o ``ler_adc`` deixa os canais que não usa. ``ValueError`` num cabeçalho que não é v9 ou num nome
-    que não existe."""
+    ler_adc). Os campos têm os nomes da struct do ``ler_adc.c`` (formato_shan: os da v8, a extensão e a reserva); um de
+    vários valores (os por canal) recebe uma sequência, e o que faltar até o tamanho dele fica zerado, como o
+    ``ler_adc`` deixa os canais que não usa. ``ValueError`` num cabeçalho que não é v9 ou num nome que não existe."""
     novo = bytearray(bruto)
     if len(novo) < CABECALHO_TAMANHO_V9 or novo[:4] != CABECALHO_MAGIC or struct.unpack_from("<I", novo, 4)[0] < 9:
         raise ValueError("reescrever_campos: o cabeçalho não é v9 (4096 bytes, magic SHAN)")
     tamanho = struct.unpack_from("<I", novo, 8)[0]
-    partes = ((fixa, _FORMATO_CABECALHO_V8, _NOMES_CABECALHO_V8, _CONTAGENS_CABECALHO_V8, 0),
-              (extensao, _FORMATO_EXTENSAO_V9, _NOMES_EXTENSAO_V9, _CONTAGENS_EXTENSAO_V9, CABECALHO_TAMANHO_TOTAL),
-              (reserva, _FORMATO_RESERVA_V9, _NOMES_RESERVA_V9, [1], _OFFSET_RESERVA_V9))
-    for novos, formato, nomes, contagens, offset in partes:
+    partes = ((fixa, shan.LEIAUTES[8], 0), (extensao, shan.EXTENSAO_V9, CABECALHO_TAMANHO_TOTAL),
+              (reserva, shan.RESERVA_V9, _OFFSET_RESERVA_V9))
+    for novos, campos, inicio in partes:
         if not novos:
             continue
-        valores = list(struct.unpack_from(formato, novo, offset))
-        posicao, inicio = {}, 0
-        for nome, n in zip(nomes, contagens):
-            posicao[nome], inicio = (inicio, n), inicio + n
+        valores = shan.ler(campos, novo, inicio)
         for nome, valor in novos.items():
-            if nome not in posicao:
+            if nome not in valores:
                 raise ValueError(f"reescrever_campos: campo desconhecido '{nome}'")
-            i, n = posicao[nome]
-            if n == 1:
-                valores[i] = valor
-            else:
-                valor = list(valor)
-                if len(valor) > n:
-                    raise ValueError(f"reescrever_campos: '{nome}' tem {n} valores, e vieram {len(valor)}")
-                valores[i:i + n] = valor + [type(valores[i])(0)] * (n - len(valor))
-        struct.pack_into(formato, novo, offset, *valores)
+            valores[nome] = valor
+        try:
+            planos = shan.achatar(campos, valores)
+        except ValueError as erro:
+            raise ValueError(f"reescrever_campos: {erro}") from None
+        struct.pack_into(shan.formato(campos), novo, inicio, *planos)
     struct.pack_into("<I", novo, _OFFSET_HEADER_CRC32_V8, 0)
     struct.pack_into("<I", novo, _OFFSET_HEADER_CRC32_V8, zlib.crc32(bytes(novo[:tamanho])))
     return bytes(novo)
 
 
-def _campos_da_extensao(partes: list, num_canais: int, tem_final: bool) -> dict[str, Any]:
-    """Os campos da extensão da v9 (na ordem do arquivo) para o CabecalhoArquivo. ``tem_final``: o cabeçalho final foi
-    reescrito (há blocos gravados); sem ele, os campos [final] estão zerados e viram None ou ()."""
-    (crc, fim_s, fim_ns, pior_ms, duracao, id_captura, hostname, comando,
-     ganhos, minimos, maximos, saturadas, medias, desvios) = partes
-
-    def texto(bruto: bytes) -> str:
-        return bruto.split(b"\x00", 1)[0].decode("utf-8", errors="replace")
-
+def _campos_da_extensao(x: dict[str, Any], num_canais: int, tem_final: bool) -> dict[str, Any]:
+    """Os campos da extensão da v9 para o CabecalhoArquivo. ``tem_final``: o cabeçalho final foi reescrito (há blocos
+    gravados); sem ele, os campos [final] estão zerados e viram None ou ()."""
+    k = num_canais
     campos: dict[str, object] = {
-        "id_captura": id_captura.hex(),
-        "hostname": texto(hostname),
-        "linha_de_comando": texto(comando),
-        "ganho_por_canal": tuple(float(g) if g > 0 else None for g in ganhos[:num_canais]),
+        "id_captura": x["id_captura"].hex(),
+        "hostname": _texto(x["hostname"]),
+        "linha_de_comando": _texto(x["linha_de_comando"]),
+        "ganho_por_canal": tuple(float(g) if g > 0 else None for g in x["ganho_por_canal"][:k]),
     }
     if tem_final:
         campos.update(
-            crc32_amostras=crc, timestamp_fim_unix=fim_s, timestamp_fim_ns=fim_ns, pior_bloco_ms=pior_ms,
-            duracao_monotonica_s=float(duracao),
-            codigo_minimo_por_canal=tuple(minimos[:num_canais]), codigo_maximo_por_canal=tuple(maximos[:num_canais]),
-            amostras_saturadas_por_canal=tuple(saturadas[:num_canais]),
-            media_codigos_por_canal=tuple(float(m) for m in medias[:num_canais]),
-            desvio_codigos_por_canal=tuple(float(d) for d in desvios[:num_canais]),
+            crc32_amostras=x["crc32_amostras"], timestamp_fim_unix=x["timestamp_fim_unix"],
+            timestamp_fim_ns=x["timestamp_fim_ns"], pior_bloco_ms=x["pior_bloco_ms"],
+            duracao_monotonica_s=float(x["duracao_monotonica_s"]),
+            codigo_minimo_por_canal=tuple(x["codigo_minimo"][:k]), codigo_maximo_por_canal=tuple(x["codigo_maximo"][:k]),
+            amostras_saturadas_por_canal=tuple(x["amostras_saturadas"][:k]),
+            media_codigos_por_canal=tuple(float(m) for m in x["media_codigos"][:k]),
+            desvio_codigos_por_canal=tuple(float(d) for d in x["desvio_codigos"][:k]),
         )
     return campos
 
@@ -1072,142 +703,155 @@ def conferir_crc_das_amostras(caminho: Path, cabecalho: CabecalhoArquivo, *,
     return crc == cabecalho.crc32_amostras
 
 
-def _campos_do_sistema(sistema: tuple) -> dict[str, Any]:
-    """Os campos do sistema da v8 (na ordem do arquivo) para o CabecalhoArquivo; VALOR_DESCONHECIDO vira None."""
-    (kernel, ns, relogio, uptime, carga,                          # depois da descrição
-     sistema_operacional, placa, saida_total, saida_livre, saida_livre_fim,  # depois do título
-     programa_total, programa_livre, memoria) = sistema
-
-    def texto(bruto: bytes) -> str:
-        return bruto.split(b"\x00", 1)[0].decode("ascii", errors="replace")
-
-    def numero(valor: int) -> int | None:
-        return None if valor == VALOR_DESCONHECIDO else valor
+def _campos_do_sistema(v: dict[str, Any]) -> dict[str, Any]:
+    """Os campos do sistema da v8 para o CabecalhoArquivo; VALOR_DESCONHECIDO vira None."""
+    def numero(nome: str) -> int | None:
+        return None if v[nome] == VALOR_DESCONHECIDO else v[nome]
 
     return {
-        "kernel": texto(kernel),
-        "sistema_operacional": texto(sistema_operacional),
-        "placa": texto(placa),
-        "timestamp_ns": ns,
-        "relogio_sincronizado": None if relogio == VALOR_DESCONHECIDO else bool(relogio),
-        "uptime_s": numero(uptime),
-        "carga_1min": None if carga == VALOR_DESCONHECIDO else carga / 1000.0,
-        "memoria_disponivel_kib": numero(memoria),
-        "disco_saida_total_kib": numero(saida_total),
-        "disco_saida_livre_kib": numero(saida_livre),
-        "disco_saida_livre_fim_kib": numero(saida_livre_fim),
-        "disco_programa_total_kib": numero(programa_total),
-        "disco_programa_livre_kib": numero(programa_livre),
+        "kernel": _texto(v["kernel"], "ascii"),
+        "sistema_operacional": _texto(v["sistema_operacional"], "ascii"),
+        "placa": _texto(v["placa"], "ascii"),
+        "timestamp_ns": v["timestamp_ns"],
+        "relogio_sincronizado": None if v["relogio_sincronizado"] == VALOR_DESCONHECIDO else bool(v["relogio_sincronizado"]),
+        "uptime_s": numero("uptime_s"),
+        "carga_1min": None if v["carga_1min_milesimos"] == VALOR_DESCONHECIDO else v["carga_1min_milesimos"] / 1000.0,
+        **{nome: numero(nome) for nome in ("memoria_disponivel_kib", "disco_saida_total_kib", "disco_saida_livre_kib",
+                                          "disco_saida_livre_fim_kib", "disco_programa_total_kib",
+                                          "disco_programa_livre_kib")},
     }
+
+
+_INFO, _AVISO = logging.INFO, logging.WARNING
+_Linhas = list[tuple[int, str]]
+
+
+def _resumo_da_origem(c: CabecalhoArquivo) -> _Linhas:
+    linhas = [(_INFO, f"Versão de cabeçalho: {c.versao_cabecalho}")]
+    if not c.crc32_valido:
+        linhas.append((_AVISO, "CRC-32 do cabeçalho NÃO confere -- os campos abaixo podem estar corrompidos/incompletos. "
+                               "Considere passar -f/--canais manualmente se algum valor parecer estranho."))
+    if c.versao_firmware:
+        linhas.append((_INFO, f"  Firmware: {c.versao_firmware}"))
+    linhas += [(_INFO, f"  BeagleBone: {linha}") for linha in c.descrever_sistema()]
+    if c.id_captura:
+        linhas.append((_INFO, f"  Captura {c.id_captura[:8]}-{c.id_captura[8:]}"
+                              + (f" em '{c.hostname}'" if c.hostname else "")
+                              + (f": ler_adc {c.linha_de_comando}" if c.linha_de_comando else "")))
+    if c.fim_pelo_computador:
+        linhas.append((_INFO, "  Fim escrito pelo computador: a saída contínua caiu, e a captura vai até o último bloco "
+                              "que chegou inteiro (os contadores da PRU são os da última linha de progresso recebida)"))
+    if c.titulo:
+        linhas.append((_INFO, f"  Título: {c.titulo}"))
+    if c.descricao:
+        linhas.append((_INFO, f"  Descrição: {c.descricao}"))
+    linhas.append((_INFO, f"  Capturado em: {c.timestamp_iso_utc} (epoch {c.timestamp_unix})"))
+    return linhas
+
+
+def _resumo_da_taxa(c: CabecalhoArquivo) -> _Linhas:
+    fs_pru = c.frequencia_pru_hz
+    gerada = ""
+    if fs_pru is not None and c.frequencia_hz > 0 and fs_pru != c.frequencia_hz:
+        gerada = (f" (a PRU gera {fs_pru:.2f} Hz = {c.sample_period_ticks} ticks, "
+                  f"{(fs_pru / c.frequencia_hz - 1) * 1e6:+.1f} ppm)")
+    linhas = [(_INFO, f"  Frequência: {c.frequencia_hz} Hz total{gerada} | canais: {list(c.lista_canais)}")]
+    atrasos = c.atraso_de_amostragem_por_canal_s
+    if len(atrasos) > 1:
+        linhas.append((_INFO, "  Canais amostrados em sequência, não ao mesmo tempo: "
+                              + ", ".join(f"canal {canal} a +{1e6 * a:.3f} µs" for canal, a in zip(c.lista_canais, atrasos))
+                              + " (desconte 360°·f·Δt ao comparar fases entre canais)"))
+    return linhas
+
+
+def _resumo_dos_blocos(c: CabecalhoArquivo) -> _Linhas:
+    if not (c.samples_per_buffer > 0 and c.num_canais > 0):
+        return []
+    fs = c.frequencia_pru_hz or c.frequencia_hz
+    n_buf = c.buffers_ping_pong
+    por_bloco = f"; cada bloco dura {c.samples_per_buffer / fs:.3f} s" if fs else ""
+    return [(_INFO, f"  Ping-pong: {n_buf if n_buf is not None else 2} buffers de {c.samples_per_buffer} amostras "
+                    f"brutas ({c.samples_per_buffer * max(c.bytes_por_amostra, 1) / 2**20:.1f} MiB cada; "
+                    f"{c.samples_per_buffer // c.num_canais} por canal{por_bloco})"
+                    + ("" if n_buf is not None else " -- o nº de buffers só é gravado desde a v5; o firmware sempre usou 2"))]
+
+
+def _resumo_da_pru(c: CabecalhoArquivo) -> _Linhas:
+    linhas = []
+    fs_pru = c.frequencia_pru_hz
+    if c.taxa_medida_hz is not None and fs_pru:
+        linhas.append((_INFO, f"  Taxa medida pelo ARM: {c.taxa_medida_hz:.0f} Hz "
+                              f"({(c.taxa_medida_hz / fs_pru - 1) * 100:+.3f} % da que a PRU gera; o relógio do ARM tem "
+                              f"até 2 ms de atraso em cada ponta)"))
+    grade = c.descrever_grade()
+    if grade:
+        linhas.append((_INFO, f"  Grade de tempo (PRU): {grade}"))
+    if c.modo_spi is not None:
+        linhas.append((_INFO, f"  SPI: {c.descrever_spi()}"))
+    return linhas
+
+
+def _resumo_dos_canais(c: CabecalhoArquivo) -> _Linhas:
+    linhas = []
+    if c.versao_cabecalho >= 2:
+        partes = [f"canal {canal}: {NOMES_GRANDEZA.get(grandeza, f'desconhecida ({grandeza})')}"
+                  + (f" (sonda: {sonda})" if sonda else "")
+                  for canal, grandeza, sonda in zip(c.lista_canais, c.grandeza_por_canal, c.sonda_id_por_canal)]
+        linhas.append((_INFO, "  Grandeza/sonda por canal: " + " | ".join(partes)))
+    if c.faixa_adc_codigo_por_canal:
+        partes = [f"canal {canal}: ±{total_v / 2:g} V" if total_v is not None
+                  else f"canal {canal}: código {codigo} (desconhecido)"
+                  for canal, codigo, total_v in zip(c.lista_canais, c.faixa_adc_codigo_por_canal,
+                                                     c.faixa_adc_total_v_por_canal)]
+        linhas.append((_INFO, "  Faixa de entrada do ADC por canal: " + " | ".join(partes)))
+    if c.atraso_cs_iteracoes and tuple(c.atraso_cs_iteracoes) != ATRASOS_CS_PADRAO:
+        linhas.append((_INFO, "  Esperas do CS na PRU: " + "/".join(str(a) for a in c.atraso_cs_iteracoes)
+                              + " iterações de 10 ns (o padrão do firmware é "
+                              + "/".join(str(a) for a in ATRASOS_CS_PADRAO) + ", o mínimo do datasheet, desde 21/10/2026)"))
+    return linhas
+
+
+def _resumo_do_sinal(c: CabecalhoArquivo) -> _Linhas:
+    linhas = [(_AVISO, f"integridade da captura: {problema}.") for problema in c.problemas_integridade]
+    # [v9] O sinal de cada canal, medido pelo ler_adc em TODAS as amostras, e a saturação.
+    linhas += [(_INFO, f"  Sinal do {linha}") for linha in c.descrever_sinal_por_canal()]
+    linhas += [(_AVISO, f"o canal {canal} SATUROU em {saturadas} amostra(s) (códigos 0 ou 65535): o que passa do fundo "
+                        f"de escala foi cortado, e o espectro ganha harmônicos que não existem no sinal.")
+               for canal, saturadas in zip(c.lista_canais, c.amostras_saturadas_por_canal) if saturadas]
+    if c.duracao_monotonica_s is not None and c.pior_bloco_ms is not None:
+        linhas.append((_INFO, f"  ARM: {c.duracao_monotonica_s:.3f} s da largada ao último bloco; o bloco mais lento "
+                              f"levou {c.pior_bloco_ms} ms (cópia, CRC e gravação)"))
+    return linhas
+
+
+def _resumo_da_duracao(c: CabecalhoArquivo) -> _Linhas:
+    if c.total_amostras_gravadas <= 0:
+        return [(_INFO, "  blocos_gravados/total_amostras_gravadas = 0 -- captura provavelmente interrompida antes da "
+                        "atualização final do cabeçalho (os dados de amostra em si não são afetados por isso).")]
+    duracao_real = c.duracao_real_segundos
+    texto_duracao = f"{duracao_real:.3f} s reais" if duracao_real is not None else "duração real desconhecida"
+    texto_pedida = f" (pedida: {c.duracao_pedida_segundos:.3f} s)" if c.duracao_pedida_segundos > 0 else ""
+    return [(_INFO, f"  {c.blocos_gravados} bloco(s), {c.total_amostras_gravadas} amostra(s) brutas -- "
+                    f"{texto_duracao}{texto_pedida}")]
+
+
+RESUMO = (_resumo_da_origem, _resumo_da_taxa, _resumo_dos_blocos, _resumo_da_pru, _resumo_dos_canais, _resumo_do_sinal,
+          _resumo_da_duracao)
+"""As partes do resumo, na ordem: cada uma devolve as linhas dela, com o nível do log (uma parte nova é uma função a
+mais aqui)."""
+
+
+def linhas_do_resumo(cabecalho: CabecalhoArquivo) -> _Linhas:
+    """As linhas de :func:`imprimir_resumo_cabecalho`, com o nível de cada uma (``logging.INFO`` ou ``WARNING``)."""
+    return [linha for parte in RESUMO for linha in parte(cabecalho)]
 
 
 def imprimir_resumo_cabecalho(cabecalho: CabecalhoArquivo) -> None:
     """Bloco de resumo impresso no console quando um cabeçalho válido é
     encontrado -- visão rápida de proveniência/integridade antes de entrar
     na análise em si."""
-    log.info(f"Versão de cabeçalho: {cabecalho.versao_cabecalho}")
-    if not cabecalho.crc32_valido:
-        log.warning(
-            "CRC-32 do cabeçalho NÃO confere -- os campos abaixo podem "
-            "estar corrompidos/incompletos. Considere passar -f/--canais "
-            "manualmente se algum valor parecer estranho."
-        )
-    if cabecalho.versao_firmware:
-        log.info(f"  Firmware: {cabecalho.versao_firmware}")
-    for linha in cabecalho.descrever_sistema():
-        log.info(f"  BeagleBone: {linha}")
-    if cabecalho.id_captura:
-        log.info(f"  Captura {cabecalho.id_captura[:8]}-{cabecalho.id_captura[8:]}"
-                 + (f" em '{cabecalho.hostname}'" if cabecalho.hostname else "")
-                 + (f": ler_adc {cabecalho.linha_de_comando}" if cabecalho.linha_de_comando else ""))
-    if cabecalho.fim_pelo_computador:
-        log.info("  Fim escrito pelo computador: a saída contínua caiu, e a captura vai até o último bloco que chegou "
-                 "inteiro (os contadores da PRU são os da última linha de progresso recebida)")
-    if cabecalho.titulo:
-        log.info(f"  Título: {cabecalho.titulo}")
-    if cabecalho.descricao:
-        log.info(f"  Descrição: {cabecalho.descricao}")
-    log.info(
-        f"  Capturado em: {cabecalho.timestamp_iso_utc} "
-        f"(epoch {cabecalho.timestamp_unix})"
-    )
-    fs_pru = cabecalho.frequencia_pru_hz
-    gerada = ""
-    if fs_pru is not None and cabecalho.frequencia_hz > 0 and fs_pru != cabecalho.frequencia_hz:
-        gerada = (f" (a PRU gera {fs_pru:.2f} Hz = {cabecalho.sample_period_ticks} ticks, "
-                  f"{(fs_pru / cabecalho.frequencia_hz - 1) * 1e6:+.1f} ppm)")
-    log.info(f"  Frequência: {cabecalho.frequencia_hz} Hz total{gerada} | canais: {list(cabecalho.lista_canais)}")
-    atrasos = cabecalho.atraso_de_amostragem_por_canal_s
-    if len(atrasos) > 1:
-        log.info("  Canais amostrados em sequência, não ao mesmo tempo: "
-                 + ", ".join(f"canal {c} a +{1e6 * a:.3f} µs" for c, a in zip(cabecalho.lista_canais, atrasos))
-                 + " (desconte 360°·f·Δt ao comparar fases entre canais)")
-    if cabecalho.samples_per_buffer > 0 and cabecalho.num_canais > 0:
-        n_buf = cabecalho.buffers_ping_pong
-        por_bloco = (f"; cada bloco dura {cabecalho.samples_per_buffer / (fs_pru or cabecalho.frequencia_hz):.3f} s"
-                     if (fs_pru or cabecalho.frequencia_hz) else "")
-        log.info(f"  Ping-pong: {n_buf if n_buf is not None else 2} buffers de {cabecalho.samples_per_buffer} amostras "
-                 f"brutas ({cabecalho.samples_per_buffer * max(cabecalho.bytes_por_amostra, 1) / 2**20:.1f} MiB cada; "
-                 f"{cabecalho.samples_per_buffer // cabecalho.num_canais} por canal{por_bloco})"
-                 + ("" if n_buf is not None else " -- o nº de buffers só é gravado desde a v5; o firmware sempre usou 2"))
-    if cabecalho.taxa_medida_hz is not None and fs_pru:
-        log.info(f"  Taxa medida pelo ARM: {cabecalho.taxa_medida_hz:.0f} Hz "
-                 f"({(cabecalho.taxa_medida_hz / fs_pru - 1) * 100:+.3f} % da que a PRU gera; o relógio do ARM tem "
-                 f"até 2 ms de atraso em cada ponta)")
-    grade = cabecalho.descrever_grade()
-    if grade:
-        log.info(f"  Grade de tempo (PRU): {grade}")
-    if cabecalho.modo_spi is not None:
-        log.info(f"  SPI: {cabecalho.descrever_spi()}")
-    if cabecalho.versao_cabecalho >= 2:
-        partes = []
-        for canal, grandeza, sonda_id in zip(
-            cabecalho.lista_canais, cabecalho.grandeza_por_canal, cabecalho.sonda_id_por_canal
-        ):
-            nome = NOMES_GRANDEZA.get(grandeza, f"desconhecida ({grandeza})")
-            partes.append(f"canal {canal}: {nome}" + (f" (sonda: {sonda_id})" if sonda_id else ""))
-        log.info("  Grandeza/sonda por canal: " + " | ".join(partes))
-    if cabecalho.faixa_adc_codigo_por_canal:
-        partes = []
-        for canal, codigo, total_v in zip(
-            cabecalho.lista_canais, cabecalho.faixa_adc_codigo_por_canal, cabecalho.faixa_adc_total_v_por_canal
-        ):
-            partes.append(f"canal {canal}: ±{total_v / 2:g} V" if total_v is not None
-                          else f"canal {canal}: código {codigo} (desconhecido)")
-        log.info("  Faixa de entrada do ADC por canal: " + " | ".join(partes))
-    if cabecalho.atraso_cs_iteracoes and tuple(cabecalho.atraso_cs_iteracoes) != ATRASOS_CS_PADRAO:
-        log.info("  Esperas do CS na PRU: " + "/".join(str(a) for a in cabecalho.atraso_cs_iteracoes)
-                 + " iterações de 10 ns (o padrão do firmware é "
-                 + "/".join(str(a) for a in ATRASOS_CS_PADRAO) + ", o mínimo do datasheet, desde 21/10/2026)")
-    for problema in cabecalho.problemas_integridade:
-        log.warning(f"integridade da captura: {problema}.")
-    # [v9] O sinal de cada canal, medido pelo ler_adc em TODAS as amostras, e a saturação.
-    for linha in cabecalho.descrever_sinal_por_canal():
-        log.info(f"  Sinal do {linha}")
-    for canal, saturadas in zip(cabecalho.lista_canais, cabecalho.amostras_saturadas_por_canal):
-        if saturadas:
-            log.warning(f"o canal {canal} SATUROU em {saturadas} amostra(s) (códigos 0 ou 65535): o que passa do fundo "
-                        f"de escala foi cortado, e o espectro ganha harmônicos que não existem no sinal.")
-    if cabecalho.duracao_monotonica_s is not None and cabecalho.pior_bloco_ms is not None:
-        log.info(f"  ARM: {cabecalho.duracao_monotonica_s:.3f} s da largada ao último bloco; o bloco mais lento levou "
-                 f"{cabecalho.pior_bloco_ms} ms (cópia, CRC e gravação)")
-    if cabecalho.total_amostras_gravadas > 0:
-        duracao_real = cabecalho.duracao_real_segundos
-        texto_duracao = f"{duracao_real:.3f} s reais" if duracao_real is not None else "duração real desconhecida"
-        texto_pedida = (
-            f" (pedida: {cabecalho.duracao_pedida_segundos:.3f} s)"
-            if cabecalho.duracao_pedida_segundos > 0 else ""
-        )
-        log.info(
-            f"  {cabecalho.blocos_gravados} bloco(s), "
-            f"{cabecalho.total_amostras_gravadas} amostra(s) brutas -- {texto_duracao}{texto_pedida}"
-        )
-    else:
-        log.info(
-            "  blocos_gravados/total_amostras_gravadas = 0 -- captura "
-            "provavelmente interrompida antes da atualização final do "
-            "cabeçalho (os dados de amostra em si não são afetados por isso)."
-        )
+    for nivel, texto in linhas_do_resumo(cabecalho):
+        log.log(nivel, texto)
 
 
 def contar_amostras_arquivo_bin(caminho: Path, formato: str, offset: int) -> int:

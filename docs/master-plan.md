@@ -298,6 +298,11 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   o formato, a leitura, o resumo e a especificação (DOC-08). Prepara a versão 10 (AQ-03).
 - **Pronto quando.** Ler e escrever cada versão dá a mesma coisa que hoje (teste de ida e volta com Hypothesis,
   QLD-04); o resumo sai da tabela.
+- **Feito em 09/12/2026** (`EST05`): a tabela em `supraharmonicos/formato_shan.py` (os campos das versões 1 a 8,
+  a extensão e a reserva da v9, com o rótulo de cada um); a leitura, a reescrita e o resumo (`RESUMO`, uma função
+  por parte) saem dela, e os formatos antigos (`_FORMATO_CABECALHO_Vn`) são derivados. Conferido contra o módulo de
+  antes em 20 000 cabeçalhos (válidos, corrompidos e aleatórios) e o resumo em 4 000; três propriedades novas de ida
+  e volta. `cabecalho.py` de 1 269 para ~900 linhas; as três funções complexas do arquivo viraram uma.
 
 **EST-06 — A `api` do motor em módulos** · P3 · M
 - **Por quê.** `api.py` tem 1 232 linhas: a captura, o espectro, o espectrograma, as bandas, os harmônicos, os
@@ -386,7 +391,7 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   - o `pedido.ler_argumentos`.
 - **Pronto quando.** Pelo menos 10 propriedades na suíte, com `derandomize` na CI (reprodutível) e a busca longa no
   job noturno.
-- **Feito em 09/12/2026** (`bda4ff5`): 13 propriedades em `tests/test_propriedades.py` (o cabeçalho de todas as
+- **Feito em 09/12/2026** (`76561b8`): 13 propriedades em `tests/test_propriedades.py` (o cabeçalho de todas as
   versões e o CRC, as duas conversões, o Parseval na FFT e no Welch, a linearidade e o nível constante, os filtros, a
   compactação e o pedido); os perfis no `conftest.py` e o job noturno `propriedades` (5 000 exemplos). A busca longa
   não achou defeito no código: as três falhas dela eram do próprio teste (um arquivo vazio que a compactação nunca

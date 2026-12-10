@@ -24,7 +24,7 @@ PACOTE = SCRIPTS / "supraharmonicos"
 # Camada de cada módulo: um módulo só pode importar módulos de camada ESTRITAMENTE menor.
 CAMADAS = {
     # 0 -- fundações (não dependem de ninguém do pacote)
-    "erros": 0, "constantes": 0, "registro": 0,
+    "erros": 0, "constantes": 0, "registro": 0, "formato_shan": 0,
     # 1 -- formatos e algoritmos puros
     "cabecalho": 1, "amostras": 1, "canais": 1, "filtros": 1, "fundamental": 1, "sonda": 1, "plotagem": 1,
     "referencia": 1, "osciloscopio": 1, "harmonicos": 1, "bandas_iec": 1, "fase_quadrada": 1, "perfil_complexo": 1,

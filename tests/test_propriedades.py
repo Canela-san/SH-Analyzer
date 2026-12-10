@@ -10,6 +10,7 @@ from __future__ import annotations
 import math
 import struct
 import tempfile
+import zlib
 from pathlib import Path
 
 import numpy as np
@@ -93,6 +94,75 @@ def test_qualquer_bit_trocado_no_cabecalho_e_percebido(campos, dados):
     except Exception:                                 # noqa: BLE001 (recusar o arquivo também percebe a troca)
         return
     assert trocado is None or not trocado.crc32_valido
+
+
+def _valor_do_campo(campo):
+    """A estratégia de um valor de ``campo`` da tabela do formato (formato_shan): o tipo do ``struct`` decide."""
+    if campo.texto:
+        tamanho = int(campo.tipo[:-1])
+        return st.binary(min_size=tamanho, max_size=tamanho)
+    limites = {"B": 8, "H": 16, "I": 32, "Q": 64}
+    if campo.tipo == "d":
+        return st.floats(allow_nan=False)
+    return st.integers(0, 2 ** limites[campo.tipo] - 1)
+
+
+@st.composite
+def _campos_da_tabela(draw, campos):
+    return {c.nome: draw(_valor_do_campo(c)) if c.contagem == 1
+            else tuple(draw(st.lists(_valor_do_campo(c), min_size=c.contagem, max_size=c.contagem)))
+            for c in campos}
+
+
+def _partes_do_formato():
+    from supraharmonicos import formato_shan as shan
+    return [*shan.LEIAUTES.values(), shan.EXTENSAO_V9, shan.RESERVA_V9]
+
+
+@given(st.sampled_from(range(10)).flatmap(lambda i: st.tuples(st.just(i), _campos_da_tabela(_partes_do_formato()[i]))))
+def test_a_tabela_do_formato_le_o_que_escreve(parte):
+    """EST-05: cada versão (e a extensão e a reserva da v9) escrita pela tabela e lida de volta dá os mesmos campos."""
+    from supraharmonicos import formato_shan as shan
+    indice, valores = parte
+    campos = _partes_do_formato()[indice]
+    bruto = shan.escrever(campos, valores)
+    assert len(bruto) == shan.tamanho(campos)
+    assert shan.ler(campos, bruto) == valores
+
+
+@given(st.integers(0, 9), st.data())
+def test_os_bytes_de_qualquer_cabecalho_voltam_iguais(indice, dados):
+    """E o contrário: quaisquer bytes, lidos pela tabela e escritos de novo, voltam iguais, bit a bit (nada se perde
+    na leitura, nem um NaN de um campo de ponto flutuante)."""
+    from supraharmonicos import formato_shan as shan
+    campos = _partes_do_formato()[indice]
+    bruto = dados.draw(st.binary(min_size=shan.tamanho(campos), max_size=shan.tamanho(campos)))
+    assert shan.escrever(campos, shan.ler(campos, bruto)) == bruto
+
+
+@given(st.integers(1, 9), st.data())
+def test_o_cabecalho_escrito_pela_tabela_e_lido_pelo_aplicativo(versao, dados):
+    """Um cabeçalho de qualquer versão montado pela tabela, com o CRC certo, é lido pelo ``interpretar_cabecalho`` com
+    os mesmos números (os campos que não são texto nem convertidos)."""
+    from supraharmonicos import formato_shan as shan
+    campos = shan.leiaute(versao)
+    valores = dados.draw(_campos_da_tabela(campos))
+    valores.update(magic=b"SHAN", versao_cabecalho=versao, num_canais=dados.draw(st.integers(0, 8)), header_crc32=0)
+    bruto = bytearray(shan.escrever(campos, valores))
+    bruto += bytes(1024 - len(bruto))
+    if versao >= 9:
+        struct.pack_into("<I", bruto, 8, 4096)
+        bruto += bytes(4096 - len(bruto))
+    struct.pack_into("<I", bruto, shan.posicao(campos, "header_crc32"), zlib.crc32(bytes(bruto)))
+    c = interpretar_cabecalho(bytes(bruto), "propriedade")
+    assert c is not None and c.crc32_valido and c.versao_cabecalho == versao
+    k = valores["num_canais"]
+    for nome in ("timestamp_unix", "frequencia_hz", "auto_seq_mask", "samples_per_buffer", "bytes_por_amostra",
+                 "pru_clock_hz", "sample_period_ticks", "blocos_gravados", "total_amostras_gravadas"):
+        assert getattr(c, nome) == valores[nome], nome
+    assert c.lista_canais == tuple(valores["lista_canais"][:k])
+    if versao >= 2:
+        assert c.grandeza_por_canal == tuple(valores["grandeza_por_canal"][:k])
 
 
 # ---------------------------------------------------------------------------------------------------- a conversão
