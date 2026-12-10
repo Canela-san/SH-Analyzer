@@ -6,6 +6,7 @@ pacote construído é conferido por dentro pelo ``empacotamento/construir.sh`` (
 from __future__ import annotations
 
 import ast
+import ctypes
 import importlib.util
 import shutil
 import struct
@@ -18,6 +19,7 @@ import pytest
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "empacotamento"))
 
+import enxugar  # noqa: E402
 import receita  # noqa: E402
 from sh_placa.versao import ARQUIVO_DOS_COMMITS, ARQUIVO_DOS_EXECUTAVEIS, CAMINHOS_DO_FIRMWARE  # noqa: E402
 
@@ -304,6 +306,17 @@ def test_o_que_fica_fora_do_pacote():
         "libQt6EglFSDeviceIntegration.so.6",
         "PySide6/Qt/plugins/egldeviceintegrations/libqeglfs-kms-integration.so",
         "PySide6/Qt/translations/qtbase_de.qm",
+        "libQt6Network.so.6",
+        "PySide6\\Qt6Network.dll",
+        "PySide6/QtNetwork.abi3.so",
+        "PySide6/Qt/plugins/tls/libqopensslbackend.so",
+        "PySide6/Qt/plugins/networkinformation/libqglib.so",
+        "libkrb5.so.3",
+        "libcrypto.so.3",
+        "matplotlib/mpl-data/fonts/afm/phvr8a.afm",
+        "matplotlib/mpl-data/sample_data/goog.npz",
+        "zeroconf/_dns.cpython-313-x86_64-linux-gnu.so",
+        "pyside6_essentials-6.12.1.dist-info/sboms/qtbase.json",
         "PySide6\\translations\\qt_pt_BR.qm",
     ]
     dentro = [
@@ -318,6 +331,11 @@ def test_o_que_fica_fora_do_pacote():
         "PySide6/Qt/plugins/platforminputcontexts/libibusplatforminputcontextplugin.so",
         "PySide6/Qt/plugins/imageformats/libqjpeg.so",
         "PySide6/QtOpenGL.abi3.so",
+        "libcrypto-3.dll",  # a do Python, no Windows
+        "cryptography/hazmat/bindings/_rust.abi3.so",
+        "zeroconf/_dns.py",
+        "pyside6_essentials-6.12.1.dist-info/METADATA",
+        "pyside6_essentials-6.12.1.dist-info/licenses/LGPL-3.0-only.txt",
         "sh_analyzer_gui/recursos/traducoes.json",
         "matplotlib/mpl-data/fonts/ttf/DejaVuSans.ttf",
     ]
@@ -401,3 +419,146 @@ def test_nada_do_posix_no_topo_dos_modulos_do_aplicativo():
                 ):
                     achados.append(f"{arquivo.relative_to(RAIZ)}:{no.lineno} {no.value.id}.{no.attr}")
     assert not achados, achados
+
+
+# ------------------------------------------------------------------ o pacote menor (DES-07)
+
+
+def _pacote_do_icu(itens: dict[str, bytes]) -> bytes:
+    """Um pacote de dados do ICU (``CmnD``) com ``itens``, como o ``icupkg`` grava."""
+    cabecalho = struct.pack("<HBB", 32, 0xDA, 0x27) + struct.pack("<HHBBBB", 20, 0, 0, 0, 2, 0) + b"CmnD" + bytes(16)
+    nomes = sorted(itens)
+    corpo = bytearray(4 + 8 * len(nomes))
+    struct.pack_into("<I", corpo, 0, len(nomes))
+    for k, nome in enumerate(nomes):
+        struct.pack_into("<I", corpo, 4 + 8 * k, len(corpo))
+        corpo += b"icudt73l/" + nome.encode() + b"\0"
+    for k, nome in enumerate(nomes):
+        corpo += b"\0" * (-(len(cabecalho) + len(corpo)) % 16)
+        struct.pack_into("<I", corpo, 8 + 8 * k, len(corpo))
+        corpo += itens[nome]
+    return cabecalho[:32] + bytes(corpo)
+
+
+def test_o_icu_fica_so_com_o_que_o_qt_usa():
+    todos = {
+        "coll/root.res": b"raiz" * 5,
+        "coll/pt.res": b"pt" * 9,
+        "coll/zh.res": b"chines" * 1000,
+        "coll/ucadata.icu": b"uca" * 7,
+        "brkitr/cjdict.dict": b"dicionario" * 1000,
+        "curr/pt.res": b"moeda",
+        "gb18030.cnv": b"codificacao",
+        "pt.res": b"local",
+        "zh.res": b"local",
+        "nfc.nrm": b"normal",
+        "unames.icu": b"nomes" * 100,
+        "zoneinfo64.res": b"fusos",
+    }
+    pacote = _pacote_do_icu(todos)
+    assert enxugar.dados_do_icu(b"\x7fELF" + bytes(60) + pacote) == pacote
+    cabecalho, itens = enxugar._itens(enxugar.icu_menor(pacote))
+    assert cabecalho == pacote[:32]
+    ficaram = {nome.decode().split("/", 1)[1]: valor.rstrip(b"\0") for nome, valor in itens}
+    esperados = {"coll/root.res", "coll/pt.res", "coll/ucadata.icu", "pt.res", "nfc.nrm", "zoneinfo64.res"}
+    assert ficaram == {nome: todos[nome] for nome in esperados}
+    assert list(ficaram) == sorted(ficaram)  # o ICU procura o nome por bisseção
+    with pytest.raises(ValueError, match="ICU"):
+        enxugar.dados_do_icu(b"\x7fELF" + bytes(100))
+
+
+so_no_linux = pytest.mark.skipif(
+    sys.platform != "linux" or shutil.which("cc") is None or shutil.which("strip") is None,
+    reason="o pacote menor é do Linux, montado com o cc e o strip",
+)
+
+
+def _biblioteca(pasta: Path, nome: str, codigo: str, *mais: str) -> Path:
+    destino = pasta / nome
+    subprocess.run(
+        [
+            "cc",
+            "-g",
+            "-shared",
+            "-fPIC",
+            f"-Wl,-soname,{nome}",
+            "-x",
+            "c",
+            "-",
+            "-x",
+            "none",
+            "-o",
+            str(destino),
+            *mais,
+        ],
+        input=codigo,
+        text=True,
+        check=True,
+        cwd=pasta,
+    )
+    return destino
+
+
+@so_no_linux
+def test_enxugar_tira_os_simbolos_e_junta_as_repetidas(tmp_path, capsys):
+    """A cópia que serve a todos fica, e as outras viram um atalho; uma que não tem o que o dono pede não serve."""
+    codigo = "int a(void) { return 1; } int b(void) { return 2; }"
+    pequena = _biblioteca(tmp_path, "libzstd.so.1", "int a(void) { return 1; }")
+    inteira = _biblioteca(
+        tmp_path, "libzstd-0123abcd.so.1.5.7", codigo + " static char peso[90000] = {1}; char *p = peso;"
+    )
+    quem_pede_a = _biblioteca(
+        tmp_path, "um.so", "int a(void); int um(void) { return a(); }", "-Wl,--no-as-needed", "./libzstd.so.1"
+    )
+    quem_pede_b = _biblioteca(
+        tmp_path, "dois.so", "int b(void); int dois(void) { return b(); }", "-Wl,--no-as-needed", f"./{inteira.name}"
+    )
+    (tmp_path / "grande.so").write_bytes(b"isto nao e um ELF" * 5000)
+    toc = [(p.name, str(p), "BINARY") for p in (pequena, inteira)]
+    toc += [(f"pacote/{p.name}", str(p), "EXTENSION") for p in (quem_pede_a, quem_pede_b)]
+    toc.append(("grande.so", str(tmp_path / "grande.so"), "BINARY"))
+    juntas = enxugar.sem_repetidas(toc)
+    assert juntas[0] == ("libzstd.so.1", "libzstd-0123abcd.so.1.5.7", "SYMLINK") and juntas[1:] == toc[1:]
+    antes = {p: p.read_bytes() for p in (inteira, quem_pede_a)}
+    menores = {n: (Path(o), t) for n, o, t in enxugar.enxugar(juntas, tmp_path / "obra")}
+    assert menores["libzstd.so.1"][1] == "SYMLINK"
+    menor = menores[inteira.name][0]
+    assert menor.parent == tmp_path / "obra" and menor.stat().st_size < inteira.stat().st_size
+    assert enxugar.elf_inteiro(menor) and ctypes.CDLL(str(menor)).b() == 2
+    assert menores["grande.so"][0] == tmp_path / "grande.so"  # o strip recusou: fica como veio
+    assert {p: p.read_bytes() for p in antes} == antes  # os originais são do ambiente: ninguém mexe
+    assert "enxugar:" in capsys.readouterr().out
+
+
+@so_no_linux
+def test_a_receita_nao_tira_uma_biblioteca_que_faz_falta(tmp_path):
+    b = _biblioteca(tmp_path, "libfalta.so.1", "int a(void) { return 1; }")
+    dono = _biblioteca(
+        tmp_path, "dono.so", "int a(void); int f(void) { return a(); }", "-Wl,--no-as-needed", "./libfalta.so.1"
+    )
+    ficam, saem = [("dono.so", str(dono), "BINARY")], [("libfalta.so.1", str(b), "BINARY")]
+    assert enxugar.precisa_de(dono) >= {"libfalta.so.1"}
+    enxugar.conferir_dependencias(ficam, [])
+    with pytest.raises(SystemExit, match="dono.so precisa de libfalta.so.1"):
+        enxugar.conferir_dependencias(ficam, saem)
+
+
+def test_o_scipy_do_pacote_calcula_e_so_o_que_ficou_fora_reclama():
+    """O ``scipy_menor.py`` num processo à parte, como o PyInstaller o roda: antes de tudo."""
+    codigo = f"""
+exec(open({str(RAIZ / "empacotamento" / "scipy_menor.py")!r}, encoding="utf-8").read())
+import sys
+sys.path.insert(0, {str(RAIZ / "scripts")!r})
+import supraharmonicos.api as api
+api.aquecer()
+import numpy as np, scipy.optimize as o, scipy.signal as s
+assert abs(o.minimize_scalar(lambda x: (x - 2) ** 2).x - 2) < 1e-6 and abs(o.brentq(lambda x: x - 1, 0, 3) - 1) < 1e-9
+assert list(s.find_peaks(np.array([0, 1, 0, 2, 0.0]))[0]) == [1, 3]
+for usar in (lambda: o.linprog([1], bounds=[(0, 1)]), lambda: s.find_peaks_cwt(np.ones(50), [1, 2])):
+    try:
+        usar()
+    except NotImplementedError as e:
+        print("avisou", e)
+"""
+    saida = subprocess.run([sys.executable, "-c", codigo], capture_output=True, text=True, check=False)
+    assert saida.returncode == 0 and saida.stdout.count("avisou") == 2, saida.stdout + saida.stderr[-800:]

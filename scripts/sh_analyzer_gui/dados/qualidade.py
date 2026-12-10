@@ -543,7 +543,7 @@ class Transferencia:
         confiança passa pela origem) e a meia largura da fase (°; 180 quando passa). O círculo em volta de Ĥ tem o raio
         r² = 2/(n−2) · F₂,ₙ₋₂(confiança) · (1 − γ²)/γ² · |Ĥ|² (Bendat e Piersol, *Random Data*, 4ª ed., 9.2.4), com
         n as médias independentes (:func:`medias_equivalentes`). Vale para o ruído na saída, não na entrada."""
-        from scipy.stats import f as distribuicao_f
+        from scipy.special import fdtri  # o F.ppf do scipy.stats é esta conta, sem o módulo inteiro (~0,8 s)
 
         n = medias_equivalentes(self.medias)
         vazio = np.full(len(self.h), np.nan)
@@ -551,7 +551,7 @@ class Transferencia:
             return vazio, vazio.copy(), vazio.copy()
         g2 = np.clip(self.coerencia, 1e-12, 1.0)
         modulo = np.abs(self.h)
-        raio = np.sqrt(2.0 / (n - 2.0) * distribuicao_f.ppf(confianca, 2, n - 2.0) * (1.0 - g2) / g2) * modulo
+        raio = np.sqrt(2.0 / (n - 2.0) * fdtri(2, n - 2.0, confianca) * (1.0 - g2) / g2) * modulo
         with np.errstate(divide="ignore", invalid="ignore"):
             baixo = np.where(modulo > raio, 20 * np.log10(np.maximum(modulo - raio, 1e-300)), -np.inf)
             alto = 20 * np.log10(modulo + raio)
@@ -675,13 +675,14 @@ def intervalo_de_confianca_db(
     """O intervalo de confiança de uma densidade do Welch, em dB em volta da estimativa: com ν graus de liberdade
     (``graus``, de :func:`graus_de_liberdade_do_welch`; sem eles, a Hann com 50 % de sobreposição: ν =
     2·:func:`medias_equivalentes`), o verdadeiro fica entre ν·P/χ²(ν, 1−α/2) e ν·P/χ²(ν, α/2)."""
-    from scipy.stats import chi2
+    from scipy.special import gammaincinv  # o χ².ppf do scipy.stats é esta conta, sem o módulo inteiro (~0,8 s)
 
     nu = graus if graus is not None else 2 * medias_equivalentes(medias)
     if not nu > 0:
         return math.nan, math.nan
     alfa = 1 - confianca
-    return (10 * math.log10(nu / chi2.ppf(1 - alfa / 2, nu)), 10 * math.log10(nu / chi2.ppf(alfa / 2, nu)))
+    qui2 = lambda p: 2 * float(gammaincinv(nu / 2, p))  # noqa: E731
+    return 10 * math.log10(nu / qui2(1 - alfa / 2)), 10 * math.log10(nu / qui2(alfa / 2))
 
 
 def intervalo_do_welch(espectro: api.Espectro, confianca: float = 0.95) -> tuple[float, float]:

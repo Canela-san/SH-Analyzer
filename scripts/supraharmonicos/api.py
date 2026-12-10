@@ -39,7 +39,9 @@ from __future__ import annotations
 
 import logging
 import math
+import sys
 import threading
+import types
 import zlib
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
@@ -1064,10 +1066,38 @@ _aquecido = threading.Event()
 _trava_do_aquecimento = threading.Lock()
 
 
+def _percentil_do_scipy(*args, **kwargs):
+    """O ``scipy.stats.scoreatpercentile`` de verdade, carregado no primeiro uso (ver :func:`_sem_o_stats`)."""
+    from scipy.stats import scoreatpercentile
+
+    return scoreatpercentile(*args, **kwargs)
+
+
+@contextmanager
+def _sem_o_stats():
+    """Enquanto o ``scipy.signal`` é importado, um ``scipy.stats`` de uma função só no lugar do inteiro.
+
+    O ``scipy.signal`` importa o ``scipy.stats`` por uma função do ``find_peaks_cwt``, que ninguém aqui usa, e ele é 40 % do
+    tempo da primeira conta (~0,8 s com o GIL preso). A função do lugar dele chama a de verdade, e depois deste bloco
+    ``import scipy.stats`` carrega o inteiro, como sempre."""
+    nome = "scipy.stats"
+    if nome in sys.modules:
+        yield
+        return
+    leve = types.ModuleType(nome)
+    leve.scoreatpercentile = _percentil_do_scipy  # type: ignore[attr-defined]
+    sys.modules[nome] = leve
+    try:
+        yield
+    finally:
+        if sys.modules.get(nome) is leve:
+            del sys.modules[nome]
+
+
 def aquecer() -> None:
     """Importa agora os módulos que as contas importam sob demanda (o SciPy da fundamental, do espectro, dos filtros,
     da sonda e da exportação). A interface chama isto em segundo plano logo depois de abrir (a primeira medida não paga
-    a importação, ~1,5 s com o GIL preso) e **no começo de toda tarefa**: duas threads importando o SciPy ao mesmo
+    a importação, ~1,2 s com o GIL preso) e **no começo de toda tarefa**: duas threads importando o SciPy ao mesmo
     tempo podem cair no deadlock das travas de importação do Python (``_DeadlockError`` em ``scipy.linalg``), e a
     conta de uma delas falhava. Com a trava, só uma importa, e as outras esperam; depois da primeira vez, custa nada."""
     if _aquecido.is_set():
@@ -1075,12 +1105,13 @@ def aquecer() -> None:
     with _trava_do_aquecimento:
         if _aquecido.is_set():
             return
-        import scipy.fft  # noqa: F401
-        import scipy.interpolate  # noqa: F401
-        import scipy.io  # noqa: F401
-        import scipy.optimize  # noqa: F401
-        import scipy.signal  # noqa: F401
-        import scipy.signal.windows  # noqa: F401
+        with _sem_o_stats():
+            import scipy.fft  # noqa: F401
+            import scipy.interpolate  # noqa: F401
+            import scipy.io  # noqa: F401
+            import scipy.optimize  # noqa: F401
+            import scipy.signal  # noqa: F401
+            import scipy.signal.windows  # noqa: F401
 
         _aquecido.set()
 

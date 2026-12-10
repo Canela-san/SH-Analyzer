@@ -42,6 +42,22 @@ FORA_DO_PACOTE = (
     re.compile(r"(^|[/\\])egldeviceintegrations[/\\]", re.I),
     # As traduções do Qt: o aplicativo não as carrega (os textos dele são dele).
     re.compile(r"(^|[/\\])pyside6[/\\](qt[/\\])?translations[/\\]", re.I),
+    # A rede do Qt (a do aplicativo é a do Python): o módulo, os plugins dele, e o Kerberos e o OpenSSL que vêm junto. No
+    # Windows, as DLLs do OpenSSL são do Python, têm outro nome e ficam.
+    re.compile(r"(^|[/\\])(lib)?qt6network[^/\\]*$", re.I),
+    re.compile(r"(^|[/\\])qtnetwork\.[^/\\]*$", re.I),
+    re.compile(r"[/\\]plugins[/\\](tls|networkinformation)[/\\]", re.I),
+    re.compile(r"generic[/\\](lib)?qtuiotouchplugin\.[^/\\]*$", re.I),
+    re.compile(r"^lib(gssapi_krb5|krb5|k5crypto|com_err|krb5support|keyutils|ssl|crypto)\.so[^/]*$"),
+    # O que o Matplotlib traz e as Figuras não usam: os dados dos exemplos dele e as métricas das fontes do PostScript.
+    re.compile(r"mpl-data[/\\](sample_data|fonts[/\\](afm|pdfcorefonts))[/\\]", re.I),
+    # O leitor de Matrix Market do SciPy (só o ``mmread`` o carrega).
+    re.compile(r"_fast_matrix_market[/\\]_fmm_core\.[^/\\]*$", re.I),
+    # O zeroconf compilado: o mesmo código está ao lado, em .py, e só ele dá para trocar (a licença é a LGPL). O carregador
+    # do Python prefere o .so, e o .py ficava sem uso.
+    re.compile(r"(^|[/\\])zeroconf[/\\].*\.(so|pyd)$", re.I),
+    # As listas de peças que as rodas do PyPI trazem: a do pacote inteiro é a da release (``sbom.sh``).
+    re.compile(r"\.dist-info[/\\](sboms[/\\]|record$)", re.I),
 )
 """O que o PyInstaller junta e o aplicativo não usa (docs/gui-melhorias.md, seção 7): os caminhos no pacote, no
 Linux e no Windows. O AVIF do Pillow sai pelo ``excludes`` da receita."""

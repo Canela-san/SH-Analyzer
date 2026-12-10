@@ -684,6 +684,20 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
 - **Pronto quando.** O p95 < 16 ms em todas as vistas, sem tela, com o exemplo; a medida com OpenGL registrada.
 
 **DES-07 — O instalador menor** · P3 · M
+- **Feito em 10/12/2026.** Instalado no Linux: **396 → 276 MB**; o `.deb`, de 114 para **86 MB**. O `conferir_pacote.py`
+  passa inteiro, também com as bibliotecas enxugadas pelo `strip` do Ubuntu 22.04 (o da CI), e o `.deb` instala, abre e
+  sai sem sobras no Ubuntu 24.04. A construção falha se o pacote passar de 290 MB.
+  - **O que saiu** (`empacotamento/enxugar.py`, `receita.py` e `scipy_menor.py`): os símbolos de depuração e as
+    relocações do `libpython`; as línguas do ICU que não são o português e o inglês (32 → 3 MB); a rede do Qt, com o
+    OpenSSL e o Kerberos que vinham junto; o HiGHS e o `scipy.stats`; o WebP e as cores ICC do Pillow; as cópias
+    repetidas da `libgfortran`, da `libzstd` e de outras três; os dados de exemplo do Matplotlib; o pygments e o
+    setuptools.
+  - **As guardas:** cada biblioteca enxugada é conferida e, se não passar, fica como veio (a OpenBLAS nem entra); a
+    construção para se algo que ficou precisar de algo que saiu.
+  - **O que ficou de propósito:** o GTK e o que ele puxa (~22 MB), dos diálogos de arquivo do sistema: usar o de cada
+    máquina misturaria versões da GLib. As duas OpenBLAS (49 MB) são a do NumPy e a do SciPy, de interfaces diferentes.
+  - **De quebra:** sem o `scipy.stats`, o aquecimento da primeira conta caiu de **2,1 para 1,3 s** (o χ² e o F dos
+    intervalos de confiança vêm do `scipy.special`, com os mesmos números).
 - **Por quê.** São 384 MB no Linux.
 - **Como.** Listar o maior conteúdo da pasta do PyInstaller (`du`). Candidatos:
   - as pastas `tests/` do NumPy e do SciPy;
@@ -1504,7 +1518,7 @@ quando o dono for ao laboratório, sem travar a onda: o código pronto espera a 
 | Trocar o tema | 0,23 a 0,26 s | ≤ 0,25 s (mantida) | — |
 | Memória de pico das bandas de 1 h a 400 kS/s | não cabe (float64 inteiro) | < 1 GB | 3 |
 | Quadro na interação (p95, todas as vistas) | medido só no espectro | < 16 ms | 3 |
-| Instalador do Linux | 384 MB | < 300 MB | 3 |
+| Instalador do Linux | 384 MB (hoje, 276) | < 300 MB | 3 |
 | Funções com complexidade > 10 | 133 | < 90 (onda 2), < 40 (onda 5) | 2, 5 |
 | Pior complexidade | 46 | ≤ 20 | 0, 2 |
 | `janela.py` | 1 814 linhas, 110 métodos | < 500 linhas | 2 |

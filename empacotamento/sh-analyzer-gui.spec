@@ -22,6 +22,7 @@ SCRIPTS = RAIZ / "scripts"
 OBRA = Path(workpath)                 # noqa: F821 (a pasta de trabalho desta construção)
 sys.path[:0] = [str(SCRIPTS), str(RAIZ / "empacotamento")]
 
+import enxugar  # noqa: E402
 import receita  # noqa: E402
 
 # Os módulos do Qt que o aplicativo não usa: tirar diminui a pasta em centenas de MB.
@@ -32,6 +33,7 @@ QT_FORA = [f"PySide6.{m}" for m in (
     "QtQuick", "QtQuickWidgets", "QtQuickControls2", "QtQml", "QtDesigner", "QtUiTools", "QtHelp", "QtPdf",
     "QtPdfWidgets", "QtBluetooth", "QtNfc", "QtPositioning", "QtLocation", "QtSensors", "QtSerialBus",
     "QtTextToSpeech", "QtRemoteObjects", "QtScxml", "QtSql", "QtTest", "QtHttpServer", "QtNetworkAuth",
+    "QtNetwork",
 )]
 
 datas = collect_data_files("sh_analyzer_gui", includes=["recursos/*", "recursos/fontes/*", "recursos/traducoes/*"])
@@ -58,17 +60,24 @@ a = Analysis(  # noqa: F821
                        f".{outro}" in nome for outro in ("cupy", "torch", "dask", "jax")))),
     datas=datas,
     # O AVIF do Pillow (o _avif e a libavif, ~5 MB): o aplicativo não lê nem grava AVIF.
-    excludes=QT_FORA + ["tkinter", "PyQt5", "PyQt6", "PySide2", "IPython", "pytest", "PIL._avif", "PIL.AvifImagePlugin"],
+    # O pygments só serve ao rich para colorir código, e o setuptools, para compilar extensões. O HiGHS e o scipy.stats: scipy_menor.py.
+    # O WebP e as cores ICC do Pillow: nenhuma exportação os usa.
+    excludes=QT_FORA + ["tkinter", "PyQt5", "PyQt6", "PySide2", "IPython", "pytest", "PIL._avif", "PIL.AvifImagePlugin",
+                        "pygments", "setuptools", "scipy.optimize._highspy._core", "scipy.stats",
+                        "PIL._webp", "PIL.WebPImagePlugin", "PIL._imagingcms", "PIL.ImageCms"],
+    runtime_hooks=[str(RAIZ / "empacotamento" / "scipy_menor.py")],
     # As bibliotecas LGPL em Python como arquivos .py (e não dentro do PYZ): dá para trocá-las.
     module_collection_mode={"zeroconf": "py", "pyte": "py"},
     noarchive=False,
 )
 # O que os hooks juntam e o aplicativo não usa (o teclado virtual com o Qt Quick e o Qml, o Qt Pdf, as plataformas sem
 # janelas, as traduções do Qt): receita.fica_de_fora.
+saem = [e for e in a.binaries if receita.fica_de_fora(e[0])]
 a.binaries = [e for e in a.binaries if not receita.fica_de_fora(e[0])]
 a.datas = [e for e in a.datas if not receita.fica_de_fora(e[0])]
-# Sem o strip das bibliotecas: no Ubuntu 22.04 da CI, ele estragou a OpenBLAS do SciPy ("ELF load command
-# address/offset not page-aligned"), que num binutils mais novo saía inteira (29/11/2026).
+if sys.platform == "linux":  # o DES-07: o ICU só com as nossas línguas, e as bibliotecas sem os símbolos de depuração
+    enxugar.conferir_dependencias(a.binaries, saem)
+    a.binaries = enxugar.enxugar(enxugar.sem_repetidas(a.binaries), OBRA / "enxuto")
 pyz = PYZ(a.pure)  # noqa: F821
 icone = receita.gerar_ico(OBRA / "sh-analyzer.ico") if sys.platform == "win32" else None
 exe = EXE(  # noqa: F821

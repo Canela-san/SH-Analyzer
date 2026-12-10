@@ -19,6 +19,7 @@ set -euo pipefail
 
 readonly PYINSTALLER="pyinstaller==6.16.0"     # versão FIXA: a troca muda o pacote sem aviso
 readonly PYTHON="${SH_PYTHON:-3.13}"
+readonly MAXIMO_NO_LINUX_MB=290
 
 [[ $# -ge 1 ]] || { sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -84,5 +85,10 @@ etapa "o pacote por dentro (empacotamento/conferir_pacote.py, no executável)"
 SHAN_COMO_PYTHON=1 prazo 900 "$exe" empacotamento/conferir_pacote.py
 
 etapa "o tamanho"
-du -sh "$app" | cut -f1
+tamanho=$(du -sm "$app" | cut -f1)
+echo "$tamanho MB"
+if [[ $(uname) == Linux ]] && ((tamanho > MAXIMO_NO_LINUX_MB)); then
+    echo "o pacote passou de $MAXIMO_NO_LINUX_MB MB (DES-07): veja o que entrou (empacotamento/receita.py, enxugar.py)" >&2
+    exit 1
+fi
 etapa "pronto: $app"

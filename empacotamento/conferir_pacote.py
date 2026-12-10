@@ -22,6 +22,7 @@ import sys
 import tempfile
 import time
 import traceback
+from functools import cmp_to_key
 from pathlib import Path
 
 PACOTES = ("sh_analyzer_gui", "sh_placa", "supraharmonicos")
@@ -181,7 +182,7 @@ def conferir_exportacoes() -> str:
 def conferir_qt() -> str:
     """O que o Qt faz sozinho, com os plugins dele: o PDF do relatório e do caderno (o ``QPdfWriter``) e as imagens
     que o caderno lê (o PNG, o JPEG e o TIFF; os dois últimos são plugins do Qt)."""
-    from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QUrl
+    from PySide6.QtCore import QBuffer, QByteArray, QCollator, QIODevice, QLocale, QUrl
     from PySide6.QtGui import QGuiApplication, QImage, QImageReader, QPdfWriter, QTextDocument
 
     app = QGuiApplication.instance() or QGuiApplication([])
@@ -205,6 +206,12 @@ def conferir_qt() -> str:
         documento.print_(escritor)
         del escritor  # fecha o arquivo
         assert caminho.read_bytes()[:5] == b"%PDF-", "o PDF do Qt"
+    # A ordenação vem do ICU, que no Linux vai só com as nossas línguas (enxugar.py).
+    ordem = QCollator(QLocale("pt_BR"))
+    ordem.setNumericMode(True)
+    nomes = ["c10", "bola", "ábaco", "c2", "abacate"]
+    assert sorted(nomes, key=cmp_to_key(ordem.compare)) == ["abacate", "ábaco", "bola", "c2", "c10"], "a ordem do Qt"
+    assert QLocale("pt_BR").toUpper("ação") == "AÇÃO", "as maiúsculas do Qt"
     del app
     return f"o PDF pelo Qt e as imagens ({', '.join(sorted(lidos & {'png', 'jpg', 'tif', 'svg'}))})"
 
