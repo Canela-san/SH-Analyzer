@@ -43,9 +43,9 @@ import sys
 import threading
 import types
 import zlib
-from collections.abc import Callable, Generator, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -57,6 +57,7 @@ import numpy as np
 # CLI fica nos testes deles.
 from . import aliasing as aliasing
 from . import compactacao as compactacao
+from . import formato_shan as shan
 from . import importacao as importacao
 from . import metricas_captura as metricas_captura
 from .amostras import carregar_amostras_bin, carregar_colunas_csv, converter_para_tensao, tensao_em_blocos
@@ -77,6 +78,7 @@ from .cabecalho import (
     descrever_edicoes,
     interpretar_cabecalho,
     ler_cabecalho,
+    refazer_cabecalho,
 )
 from .canais import analisar_lista_canais, faixa_cli_do_total_v
 from .constantes import (
@@ -119,7 +121,7 @@ from .fundamental import SEM_FUNDAMENTAL as SEM_FUNDAMENTAL
 from .harmonicos import TabelaHarmonicos, calcular_harmonicos
 from .hdf5 import ler_cabecalho_bruto, ler_hdf5
 from .metricas_captura import calcular_basicas
-from .recorte import Edicao, Reducao, recortar_bin, recortar_hdf5
+from .recorte import Edicao, Reducao, copiar_bin_com_outros_dados, recortar_bin, recortar_hdf5
 from .sinal_em_blocos import MARGEM_MAXIMA as MARGEM_MAXIMA  # as da cadeia de transformações da interface
 from .sinal_em_blocos import Sinal, SinalEmBlocos
 from .sinal_em_blocos import margem_do_filtro as margem_do_filtro
@@ -827,6 +829,33 @@ def cabecalho_em_dict(captura: Captura) -> dict:
     return dados
 
 
+def _atributos_do_cabecalho(cab: CabecalhoArquivo) -> dict[str, Any]:
+    atributos = dict(cab.para_attrs_hdf5())
+    if cab.frequencia_pru_hz is not None:
+        atributos["frequencia_pru_hz"] = cab.frequencia_pru_hz
+    return atributos
+
+
+def _atributos_das_amostras(captura: Captura, posicoes: Sequence[int]) -> dict[str, Any]:
+    """Os atributos com que um ``.h5`` diz o que são os códigos dos canais de ``posicoes``: a calibração e a origem."""
+    ctx, canais = captura.contexto, [captura.canais[i] for i in posicoes]
+
+    def por_canal(valores: Sequence[float]) -> np.ndarray:
+        return np.array([valores[i] for i in posicoes], dtype=np.float64)
+
+    return {
+        "arquivo_origem": captura.hdf5.arquivo if captura.hdf5 is not None else captura.caminho.name,
+        "formato_amostra": captura.formato,
+        "canais_ordem": np.array([c.numero for c in canais], dtype=np.uint8),
+        "faixa_v_por_canal": por_canal(ctx.faixas),
+        "ganho_por_canal": por_canal(ctx.ganhos),
+        "offset_v_por_canal": por_canal(ctx.offsets),
+        "grandeza_por_canal": np.array([c.grandeza for c in canais], dtype=np.uint8),
+        "sonda_id_por_canal": np.array([c.sonda_id for c in canais], dtype="S32"),
+        "correcao_sonda_aplicada_por_canal": np.zeros(len(canais), dtype=np.uint8),
+    }
+
+
 def cabecalho_para_hdf5(captura: Captura) -> tuple[dict, bytes] | None:
     """O cabeçalho da captura como o ``--export-hdf5`` o grava: os atributos (os do cabeçalho, a frequência da PRU e
     o arquivo de origem) e os bytes dele (o ``/cabecalho_bruto``). Para quem exporta um trecho da captura noutro
@@ -834,9 +863,7 @@ def cabecalho_para_hdf5(captura: Captura) -> tuple[dict, bytes] | None:
     cab = captura.cabecalho
     if cab is None:
         return None
-    atributos = dict(cab.para_attrs_hdf5())
-    if cab.frequencia_pru_hz is not None:
-        atributos["frequencia_pru_hz"] = cab.frequencia_pru_hz
+    atributos = _atributos_do_cabecalho(cab)
     atributos["arquivo_origem"] = captura.hdf5.arquivo if captura.hdf5 is not None else captura.caminho.name
     if captura.tipo == "h5":
         bruto = ler_cabecalho_bruto(captura.caminho) or b""
@@ -987,33 +1014,20 @@ def recortar_captura(
             progresso=progresso,
             cancelado=cancelado,
         )
-    ctx, canais = captura.contexto, [captura.canais[i] for i in reducao.posicoes]
     com_cabecalho = cabecalho_para_hdf5(captura)
     k = reducao.canais
     base = captura.hdf5.trecho[0] if captura.hdf5 is not None else 0
     quadros_de_antes = (base + plano.inicio * k, base + plano.fim * k)
     if not reducao.nenhuma:  # o cabeçalho refeito já começa no trecho, e as amostras de antes tinham outra conta
-        quadros_de_antes = (0, plano.quadros * len(canais))
-
-    def dos_que_ficam(valores: Sequence[float]) -> np.ndarray:
-        return np.array([valores[i] for i in reducao.posicoes], dtype=np.float64)
-
+        quadros_de_antes = (0, plano.quadros * len(plano.canais))
     atributos: dict[str, Any] = {
         **(com_cabecalho[0] if com_cabecalho is not None else {}),
-        "arquivo_origem": captura.hdf5.arquivo if captura.hdf5 is not None else captura.caminho.name,
+        **_atributos_das_amostras(captura, reducao.posicoes),
         "trecho_inicio_amostra_bruta": quadros_de_antes[0],
         "trecho_fim_amostra_bruta": quadros_de_antes[1],
-        "formato_amostra": captura.formato,
-        "canais_ordem": np.array([c.numero for c in canais], dtype=np.uint8),
-        "faixa_v_por_canal": dos_que_ficam(ctx.faixas),
-        "ganho_por_canal": dos_que_ficam(ctx.ganhos),
-        "offset_v_por_canal": dos_que_ficam(ctx.offsets),
-        "grandeza_por_canal": np.array([c.grandeza for c in canais], dtype=np.uint8),
-        "sonda_id_por_canal": np.array([c.sonda_id for c in canais], dtype="S32"),
-        "correcao_sonda_aplicada_por_canal": np.zeros(len(canais), dtype=np.uint8),
     }
     if com_cabecalho is None:
-        atributos["taxa_total_hz"] = plano.taxa_nova_hz * len(canais)
+        atributos["taxa_total_hz"] = plano.taxa_nova_hz * len(plano.canais)
     return recortar_hdf5(
         captura.amostras,
         destino,
@@ -1025,6 +1039,193 @@ def recortar_captura(
         base=base // k,
         edicoes_antes=captura.edicoes,
         cabecalho_bruto=com_cabecalho[1] if com_cabecalho is not None else None,
+        copiar_de=captura.caminho if captura.tipo == "h5" else None,
+        progresso=progresso,
+        cancelado=cancelado,
+    )
+
+
+@dataclass(frozen=True)
+class CorrecaoDoCanal:
+    """O que corrigir num canal (``None``: fica como está). ``ganho``: as unidades físicas por volt no pino; 0 volta ao
+    não declarado, com os valores em volts."""
+
+    grandeza: int | None = None  # constantes.GRANDEZA_*
+    sonda_id: str | None = None
+    ganho: float | None = None
+
+
+@dataclass(frozen=True)
+class Correcoes:
+    titulo: str | None = None
+    descricao: str | None = None
+    canais: Mapping[int, CorrecaoDoCanal] = field(default_factory=dict)  # pelo número do canal
+
+
+def o_que_se_corrige(captura: Captura) -> frozenset[str]:
+    """Os campos que a captura tem onde guardar: ``titulo`` e ``descricao`` (o cabeçalho), ``sonda`` (desde a v2),
+    ``grandeza`` e ``ganho``. Vazio quando o cabeçalho está estragado: corrigi-lo esconderia isso."""
+    cab = captura.cabecalho
+    if cab is None:
+        return frozenset({"grandeza", "ganho"})
+    if not cab.crc32_valido:
+        return frozenset()
+    sempre = {"titulo", "descricao", "grandeza", "ganho"}
+    return frozenset(sempre | ({"sonda"} if cab.versao_cabecalho >= 2 else set()))
+
+
+def _texto_do_campo(texto: str, campo: str, versao: int) -> bytes:
+    tamanho = next(shan.tamanho([c]) for c in shan.leiaute(versao) if c.nome == campo)
+    if len(texto.encode()) >= tamanho:
+        raise ErroSHAN(f"o texto não cabe: {len(texto.encode())} bytes, de {tamanho - 1} possíveis nesta captura.")
+    return texto.encode()
+
+
+@dataclass(frozen=True)
+class _DadosDoCanal:
+    grandeza: int
+    sonda_id: str
+    ganho: float  # 0: não declarado
+
+    def corrigido(self, correcao: CorrecaoDoCanal) -> _DadosDoCanal:
+        novo = replace(self, **{n: v for n, v in vars(correcao).items() if v is not None})
+        if novo.grandeza not in NOMES_GRANDEZA:
+            raise ErroSHAN(f"grandeza desconhecida: {novo.grandeza}.")
+        if not novo.sonda_id.isascii() or len(novo.sonda_id) > 31:
+            raise ErroSHAN(f"o nome da sonda tem até 31 letras sem acento: {novo.sonda_id!r}.")
+        if not math.isfinite(novo.ganho):
+            raise ErroSHAN("o ganho de um canal é um número.")
+        return novo
+
+    def o_que_mudou(self, novo: _DadosDoCanal) -> dict[str, Any]:
+        """Os valores de antes dos campos que mudaram."""
+        return {nome: valor for nome, valor in vars(self).items() if valor != getattr(novo, nome)}
+
+
+@dataclass(frozen=True)
+class _CamposCorrigidos:
+    """As correções nos campos do cabeçalho e, por canal, nos do contexto; ``antes``: o que eles diziam."""
+
+    fixa: dict[str, Any]
+    canais: list[_DadosDoCanal]
+    antes: dict[str, Any]
+
+    def mudou(self, campo: str) -> bool:
+        return any(campo in dele for dele in self.antes.get("canais", {}).values())
+
+
+def _textos_corrigidos(cab: CabecalhoArquivo | None, correcoes: Correcoes) -> tuple[dict[str, Any], dict[str, Any]]:
+    """O título e a descrição que mudam: ``(os campos novos, os valores de antes)``."""
+    fixa, antes = {}, {}
+    for nome in ("titulo", "descricao"):
+        novo = getattr(correcoes, nome)
+        atual = getattr(cab, nome) if cab is not None else ""
+        if novo is None or novo == atual:
+            continue
+        if cab is None:
+            raise ErroSHAN("a captura não tem um cabeçalho com o título e a descrição.")
+        fixa[nome], antes[nome] = _texto_do_campo(novo, nome, cab.versao_cabecalho), atual
+    return fixa, antes
+
+
+def _aplicar_as_correcoes(captura: Captura, correcoes: Correcoes) -> _CamposCorrigidos:
+    cab = captura.cabecalho
+    fixa, antes = _textos_corrigidos(cab, correcoes)
+    de = [_DadosDoCanal(c.grandeza, c.sonda_id, c.ganho if c.ganho_declarado else 0.0) for c in captura.canais]
+    para = [
+        d.corrigido(correcoes.canais.get(c.numero, CorrecaoDoCanal())) for d, c in zip(de, captura.canais, strict=True)
+    ]
+    mudancas = {
+        str(c.numero): mudou for c, d, p in zip(captura.canais, de, para, strict=True) if (mudou := d.o_que_mudou(p))
+    }
+    if mudancas:
+        antes["canais"] = mudancas
+    if not antes:
+        raise ErroSHAN("nada mudou.")
+    campos = _CamposCorrigidos(fixa, para, antes)
+    if campos.mudou("sonda_id") and "sonda" not in o_que_se_corrige(captura):
+        raise ErroSHAN("a captura não tem onde guardar a sonda.")
+    if cab is not None and cab.versao_cabecalho >= 2 and cab.num_canais == len(para):
+        fixa["grandeza_por_canal"] = [*(p.grandeza for p in para), *[0xFF] * (shan.N - len(para))]
+        fixa["sonda_id_por_canal"] = [p.sonda_id.encode() for p in para]
+    return campos
+
+
+def corrigir_captura(
+    captura: Captura,
+    correcoes: Correcoes,
+    destino: Path,
+    *,
+    aplicativo: str = "",
+    progresso: Callable[[float], None] | None = None,
+    cancelado: Callable[[], bool] | None = None,
+) -> Path:
+    """Uma cópia de ``captura`` com os dados sobre ela corrigidos, e os de antes guardados na edição (DAD-02). As amostras
+    são as mesmas, e a captura só é lida. ``destino`` sem a extensão certa a recebe: o ``.bin`` continua ``.bin`` se tem
+    onde guardar a correção (o ganho, só desde a v9), e o resto sai em ``.h5``. Devolve o arquivo gravado."""
+    if not o_que_se_corrige(captura):
+        raise ErroSHAN("o cabeçalho da captura está estragado: corrigir os dados dela esconderia isso.")
+    campos, cab = _aplicar_as_correcoes(captura, correcoes), captura.cabecalho
+    ganhos = [c.ganho for c in campos.canais]
+    v9 = cab is not None and cab.versao_cabecalho >= 9
+    desde = 9 if campos.mudou("ganho") else 2 if "canais" in campos.antes else 1  # a versão que guarda a correção
+    em_bin = captura.tipo == "bin" and captura.formato == "uint16" and cab is not None and cab.versao_cabecalho >= desde
+    destino = Path(destino).with_suffix(".bin" if em_bin else ".h5")
+    if destino.exists() and destino.samefile(captura.caminho):
+        raise ErroSHAN(f"'{destino.name}' é a própria captura: a cópia corrigida vai num arquivo novo.")
+    quadros, taxa = captura.quadros, captura.canais[0].taxa_hz
+    edicao = Edicao(
+        operacao="correcao",
+        origem=captura.caminho.name,
+        inicio=0,
+        fim=quadros,
+        inicio_s=0.0,
+        fim_s=quadros / taxa,
+        crc32_amostras=captura.crc32_amostras,
+        id_captura=cab.id_captura if cab is not None else "",
+        crc32_cabecalho=cab.header_crc32 if cab is not None else None,
+        em=datetime.now(UTC).astimezone().isoformat(timespec="seconds"),
+        aplicativo=aplicativo,
+        detalhes={"antes": campos.antes},
+    )
+    if em_bin:
+        assert cab is not None
+        extensao = {"ganho_por_canal": ganhos} if v9 else {}
+        return copiar_bin_com_outros_dados(
+            captura.caminho,
+            cab,
+            captura.amostras,
+            destino,
+            edicao,
+            campos.fixa,
+            extensao,
+            progresso=progresso,
+            cancelado=cancelado,
+        )
+    com_cabecalho = cabecalho_para_hdf5(captura)
+    bruto = refazer_cabecalho(com_cabecalho[1], fixa=campos.fixa) if com_cabecalho is not None else None
+    if bruto is not None and v9:
+        bruto = refazer_cabecalho(bruto, extensao={"ganho_por_canal": ganhos})
+    novo_cab = interpretar_cabecalho(bruto, destino) if bruto is not None else None
+    k = len(captura.canais)
+    trecho = captura.hdf5.trecho if captura.hdf5 is not None else (0, quadros * k)
+    atributos: dict[str, Any] = {
+        **(_atributos_do_cabecalho(novo_cab) if novo_cab is not None else {"taxa_total_hz": taxa * k}),
+        **_atributos_das_amostras(captura, range(k)),
+        "trecho_inicio_amostra_bruta": trecho[0],
+        "trecho_fim_amostra_bruta": trecho[1],
+        "ganho_por_canal": np.array([g or 1.0 for g in ganhos], dtype=np.float64),
+        "grandeza_por_canal": np.array([c.grandeza for c in campos.canais], dtype=np.uint8),
+        "sonda_id_por_canal": np.array([c.sonda_id for c in campos.canais], dtype="S32"),
+    }
+    return recortar_hdf5(
+        captura.amostras,
+        destino,
+        edicao,
+        atributos,
+        reducao=Reducao(tuple(range(k)), k),
+        edicoes_antes=captura.edicoes,
+        cabecalho_bruto=bruto,
         copiar_de=captura.caminho if captura.tipo == "h5" else None,
         progresso=progresso,
         cancelado=cancelado,

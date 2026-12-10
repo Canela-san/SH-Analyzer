@@ -118,10 +118,15 @@ def juntar_edicoes(antes: Sequence[Mapping[str, Any]], nova: Edicao, limite: int
     def texto() -> str:
         return json.dumps(lista, ensure_ascii=False, separators=(",", ":"))
 
-    while limite is not None and len(texto().encode()) > limite and len(lista) > 2:
+    def nao_cabe() -> bool:
+        return limite is not None and len(texto().encode()) > limite
+
+    while nao_cabe() and len(lista) > 2:
         del lista[1]
-    if limite is not None and len(texto().encode()) > limite:
+    if nao_cabe():
         lista = [{"operacao": nova.operacao, "inicio": nova.inicio, "fim": nova.fim, **nova.detalhes}]
+    if nao_cabe():  # só o que muda a leitura das amostras
+        lista = [{nome: valor for nome, valor in lista[0].items() if nome not in ("antes", "depois")}]
     return texto()
 
 
@@ -207,6 +212,48 @@ def recortar_bin(
     if progresso is not None:
         progresso(1.0)
     return destino
+
+
+def copiar_bin_com_outros_dados(
+    origem: Path,
+    cabecalho: CabecalhoArquivo,
+    amostras: np.ndarray,
+    destino: Path,
+    edicao: Edicao,
+    fixa: Mapping[str, Any],
+    extensao: Mapping[str, Any],
+    *,
+    progresso: Callable[[float], None] | None = None,
+    cancelado: Callable[[], bool] | None = None,
+) -> Path:
+    """O ``.bin`` de ``origem`` inteiro em ``destino``, com outros valores em campos do cabeçalho (``fixa`` e ``extensao``,
+    como no :func:`~supraharmonicos.cabecalho.refazer_cabecalho`). As amostras não mudam."""
+    with open(origem, "rb") as f:
+        bruto = f.read(cabecalho.tamanho_cabecalho)
+    k = cabecalho.num_canais
+    tudo = Reducao(tuple(range(k)), k)
+    if cabecalho.versao_cabecalho >= 9:
+        texto = juntar_edicoes(cabecalho.edicoes, edicao, shan.TAMANHO_DA_EDICAO - 1)
+        novo = refazer_cabecalho(bruto, fixa=dict(fixa), extensao=dict(extensao), edicao={"edicoes": texto.encode()})
+    else:
+        novo = refazer_cabecalho(bruto, fixa=dict(fixa))
+    parcial = Path(destino).with_name(Path(destino).name + ".parcial")
+    crc = 0
+    try:
+        with open(parcial, "wb") as saida:
+            saida.write(novo)
+            for bloco, _ in _blocos(amostras, edicao, tudo, progresso, cancelado, parte=0.8):
+                dados = bloco.astype("<u2", copy=False).tobytes()
+                crc = zlib.crc32(dados, crc)
+                saida.write(dados)
+        _conferir(parcial, crc, progresso, cancelado)
+    except BaseException:
+        parcial.unlink(missing_ok=True)
+        raise
+    parcial.replace(destino)
+    if progresso is not None:
+        progresso(1.0)
+    return Path(destino)
 
 
 def recortar_hdf5(

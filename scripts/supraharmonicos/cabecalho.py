@@ -923,6 +923,12 @@ def descrever_edicoes(edicoes: Sequence[Mapping[str, Any]], traduzir: Callable[[
                     "Com a taxa reduzida por {}: o espectro vale até {} Hz por canal, e daí para cima foi filtrado."
                 ).format(fator, f"{e.get('faixa_util_hz', 0):.9g}")
             frases.append(frase)
+        elif e.get("operacao") == "correcao":
+            frases.append(
+                traduzir("Cópia de {} com os dados corrigidos; antes: {}").format(
+                    e.get("origem", "?"), json.dumps(e.get("antes", {}), ensure_ascii=False)
+                )
+            )
         else:
             frases.append(str(e.get("operacao", "?")))
     return frases
