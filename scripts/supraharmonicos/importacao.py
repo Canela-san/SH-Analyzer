@@ -260,7 +260,7 @@ def ler_csv(caminho: Path, colunas: list[int], *, coluna_de_tempo: int | None = 
     if n < 2:
         raise ErroSHAN(f"{Path(caminho).name}: menos de 2 linhas numéricas nas colunas escolhidas.")
     if taxa_hz is None:
-        taxa_hz = _taxa_da_coluna_de_tempo(valores.get(coluna_de_tempo))
+        taxa_hz = _taxa_da_coluna_de_tempo(valores[coluna_de_tempo] if coluna_de_tempo is not None else None)
     nomes = [previa.colunas[c] if c < len(previa.colunas) else f"coluna {c + 1}" for c in colunas]
     canais = tuple(CanalImportado(nome, np.asarray(valores[c], dtype=np.float64),
                                   unidades[i] if unidades is not None else _unidade_do_nome(nome))

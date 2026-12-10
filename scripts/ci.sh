@@ -48,7 +48,7 @@ readonly PIP_AUDIT="pip-audit==2.10.1"          # versão FIXA
 readonly CLANG_TIDY="clang-tidy==18.1.8"        # versão FIXA (as regras estão no .clang-tidy)
 # Os erros do pyright em 03/12/2026, quando ele entrou: a CI falha se o número sobe, e ele só desce (ao corrigir,
 # baixe-o para o novo número; a maioria é o tipo dos vetores do NumPy no desenho das figuras).
-readonly MAXIMO_DO_PYRIGHT=267
+readonly MAXIMO_DO_PYRIGHT=266
 # As pastas cobradas: o include do [tool.pyright] é mais largo, para o editor achar as referências no projeto todo.
 readonly PASTAS_DO_PYRIGHT=(scripts/supraharmonicos scripts/sh_placa scripts/sh_analyzer_gui/dados)
 # A catraca de complexidade (QLD-01 do docs/master-plan.md): as funções com complexidade ciclomática acima de 10 em

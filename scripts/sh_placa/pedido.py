@@ -515,7 +515,8 @@ def _faixas_das_opcoes(texto: str | None, numeros: Sequence[int]) -> dict[int, f
     for canal, valor in _pares(texto, "--faixa-adc", "1:5.12", numeros):
         if canal in faixas:
             raise ErroDeUso(f"o canal {canal} aparece duas vezes em --faixa-adc.")
-        faixa = faixa_conhecida(_numero_do_c(valor)) if _numero_do_c(valor) is not None else None
+        numero = _numero_do_c(valor)
+        faixa = faixa_conhecida(numero) if numero is not None else None
         if faixa is None:
             raise ErroDeUso(f"faixa '{valor}' em --faixa-adc: use 20.48 (±10,24 V), 10.24 (±5,12 V) ou 5.12 "
                             "(±2,56 V).")
