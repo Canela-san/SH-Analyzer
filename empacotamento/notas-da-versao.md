@@ -25,6 +25,7 @@ A v1.3.5 arruma a casa por dentro: o mesmo aplicativo, com o código em partes m
 
 - **o firmware da placa, mais conferido:** o programa da BeagleBone foi dividido em 15 partes, cada uma com os próprios testes, e passou por milhões de entradas sorteadas sem falhar. Pede a atualização, em Aquisição → Manutenção (a compilação na placa leva ~35 s);
 - **uma duração impossível é recusada:** `--duracao` com `nan`, `inf` ou um número enorme era aceito, e a conta dos blocos saía errada. O máximo agora é um ano (8 760 h), na placa e no aplicativo; para gravar sem fim, continua o `--blocos 0`;
+- **a chave da placa instalada sozinha:** com a senha guardada no cofre, uma placa sem a chave do aplicativo (regravada, por exemplo) avisava a cada conexão que a chave não foi instalada, e nada a instalava. Agora ela é instalada nessa conexão; quem desmarca a opção não ouve o aviso de novo;
 - **um arquivo estragado não trava mais a leitura:** uma captura antiga com o número de canais corrompido no cabeçalho dá um erro claro, em vez de encher a memória;
 - **os três sistemas conferidos a cada mudança:** abrir o exemplo, ver o espectro, exportar a figura, salvar e reabrir o projeto agora rodam sozinhos no Windows e no macOS, além do Linux.
 

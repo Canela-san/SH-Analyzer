@@ -2,6 +2,7 @@ v1.3.5 tidies things up on the inside: the same application, with the code in sm
 
 - **the board's firmware, checked further:** the BeagleBone program was split into 15 parts, each with its own tests, and went through millions of random inputs without failing. It asks for the update, in Acquisition → Maintenance (compiling on the board takes ~35 s);
 - **an impossible duration is refused:** `--duracao` with `nan`, `inf` or a huge number was accepted, and the block count came out wrong. The maximum is now one year (8,760 h), on the board and in the application; to record without an end, `--blocos 0` is still there;
+- **the board's key installed by itself:** with the password saved in the keyring, a board without the application key (rewritten, for example) said at every connection that the key was not installed, and nothing installed it. Now it is installed at that connection; if you uncheck the option, the notice does not come back;
 - **a damaged file no longer hangs the reading:** an old capture with the number of channels corrupted in the header gives a clear error, instead of filling the memory;
 - **the three systems checked on every change:** opening the example, seeing the spectrum, exporting the figure, saving and reopening the project now run by themselves on Windows and macOS, besides Linux.
 

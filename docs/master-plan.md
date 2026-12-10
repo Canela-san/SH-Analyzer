@@ -317,6 +317,9 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   das funções que o usam (também no `pgfplots`, no pacote reproduzível e no mapa da página): importar a área das
   Figuras não o carrega (`test_arquitetura.py`, num processo novo). O `m4`, o lote e o LaTeX ficaram na página porque
   os testes os trocam lá.
+  **O custo, medido em 10/12/2026:** a partida fica ~0,5 s mais curta, e a primeira figura de cada sessão espera a
+  importação, fora da thread da interface (+0,35 s; ~3 s só na primeira vez no computador, quando o Matplotlib lista as
+  fontes). Da segunda em diante, o tempo é o de antes (0,49 s). É o que o caso `figura` dos benchmarks acusa.
 
 **EST-05 — O cabeçalho SHAN guiado por tabela** · P2 · M
 - **Por quê.** `cabecalho.py` (1 245 linhas) monta à mão os formatos `struct` das versões 2 a 9 (linhas 189 a 200),
