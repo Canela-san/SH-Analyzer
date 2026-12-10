@@ -12,12 +12,15 @@ pytest.importorskip("asyncssh")
 
 from placas_de_teste import CofreFalso  # noqa: E402
 from PySide6.QtCore import Qt  # noqa: E402
+from PySide6.QtWidgets import QScrollArea  # noqa: E402
 from sh_analyzer_gui import preferencias  # noqa: E402
 from sh_analyzer_gui.app import criar_aplicacao  # noqa: E402
 from sh_analyzer_gui.areas.aquisicao.area import AreaDeAquisicao  # noqa: E402
+from sh_analyzer_gui.areas.aquisicao.caderno import LARGURA_DO_CADERNO  # noqa: E402
 from sh_analyzer_gui.areas.aquisicao.capturar import Capturar, resumo_do_pedido  # noqa: E402
 from sh_analyzer_gui.areas.aquisicao.formulario_de_captura import LARGURA  # noqa: E402
 from sh_analyzer_gui.modelo.objetos import Projeto  # noqa: E402
+from sh_analyzer_gui.servicos.caderno import CadernoDaSessao  # noqa: E402
 from sh_analyzer_gui.servicos.conexao_da_placa import ConexaoDaPlaca  # noqa: E402
 from sh_analyzer_gui.servicos.conferencia_da_placa import ConferenciaDaPlaca  # noqa: E402
 from sh_analyzer_gui.servicos.placa import ServicoDaPlaca  # noqa: E402
@@ -389,3 +392,18 @@ def test_o_firmware_de_antes_da_saida_continua_pede_a_atualizacao(area, qtbot):
     assert area.conferencia.estado == "falhou" and area.conferencia.resultado is None
     assert "atualize o firmware da placa" in s.andamento.text() and s.andamento.isVisible()
     assert not s.pedido_da_senha.isVisible() and not s.lista_da_conferencia.isVisible()
+
+
+def test_o_capturar_e_o_parar_inteiros_a_1280_com_o_diario_aberto(secao, tmp_path, qtbot):
+    """Numa janela de 1 280 px (1 032 para a seção, ao lado da lateral), com o diário aberto, o centro não rola para o
+    lado: o botão Capturar e o Parar do cockpit aparecem inteiros. O diário volta à largura dele numa janela maior."""
+    s = secao(caderno=CadernoDaSessao(lambda: tmp_path / "sessao"))
+    rolagem = s.findChild(QScrollArea, "rolagem_da_captura")
+    s.resize(1032, 720)
+    for pagina in (s.pagina_do_pedido, s.cockpit):
+        s.paginas.setCurrentWidget(pagina)
+        qtbot.waitUntil(lambda: rolagem.horizontalScrollBar().maximum() == 0, timeout=2000)
+    assert s.caderno.isVisible() and s.caderno.width() < LARGURA_DO_CADERNO
+    s.resize(1352, 720)
+    qtbot.waitUntil(lambda: s.caderno.width() == LARGURA_DO_CADERNO, timeout=2000)
+    assert rolagem.horizontalScrollBar().maximum() == 0

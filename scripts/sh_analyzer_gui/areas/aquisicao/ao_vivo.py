@@ -37,6 +37,7 @@ from sh_placa import pedido as pd
 from shiboken6 import isValid
 
 from ...componentes.basicos import Botao
+from ...componentes.fluxo import LayoutDeFluxo
 from ...componentes.numeros import formatar_bytes, formatar_duracao, formatar_si
 from ...graficos.faixa import EixoDoTema, GradeDoTema
 from ...servicos.ao_vivo import QuadroAoVivo
@@ -464,11 +465,9 @@ class PainelDoFim(Painel):
         self.nova.clicked.connect(self.novaPedida.emit)
         # "Nova captura" no topo do painel: a linha das ações cabe no centro estreito (com o caderno ao lado).
         self.lado.addWidget(self.nova)
-        botoes = QHBoxLayout()
-        botoes.setSpacing(8)
+        botoes = LayoutDeFluxo(espaco=8)  # a 1 280 px, com o diário aberto, eles quebram a linha
         for b in (self.abrir, self.trazer, self.pasta):
             botoes.addWidget(b)
-        botoes.addStretch(1)
         corpo = QVBoxLayout()
         corpo.setContentsMargins(14, 0, 14, 12)
         corpo.setSpacing(10)

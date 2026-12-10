@@ -68,7 +68,7 @@ from ...servicos.conexao_da_placa import ConexaoDaPlaca
 from ...servicos.conferencia_da_placa import ConferenciaDaPlaca
 from ...servicos.saude_da_placa import SaudeDaPlaca
 from .ao_vivo import Cockpit
-from .caderno import CadernoDeBancada
+from .caderno import LARGURA_DO_CADERNO, MENOR_LARGURA_DO_CADERNO, CadernoDeBancada
 from .formulario_de_captura import FormularioDeCaptura, ListaDeProblemas, texto_da_faixa
 from .pecas import BlocoDeComando, IconeDoNivel, Painel, fonte
 from .textos import frase, hora, traduzir
@@ -105,6 +105,10 @@ def resumo_do_pedido(p: PedidoDeCaptura) -> str:
 def _o_que_a_conferencia_mede(p: PedidoDeCaptura) -> PedidoDeCaptura:
     """O que de um pedido muda a conferência (os canais, as faixas, a taxa, o avançado): o resto não."""
     return p.com(duracao_s=None, blocos=1, titulo="", descricao="", destino="computador", arquivo_no_cartao="")
+
+
+LARGURA_DO_CENTRO = 356
+"""O que a barra da captura (o Parar, o tempo, as taxas) pede, com a barra de rolagem."""
 
 
 class Capturar(QWidget):
@@ -167,7 +171,7 @@ class Capturar(QWidget):
         centro = QWidget()
         centro.setObjectName("centro_da_captura")
         coluna = QVBoxLayout(centro)
-        coluna.setContentsMargins(24, 20, 24, 20)
+        self.coluna_do_centro = coluna
         coluna.setSpacing(14)
         titulo = QLabel(traduzir("Capturar"))
         titulo.setFont(fonte("tela", QFont.Weight.DemiBold))
@@ -618,6 +622,21 @@ class Capturar(QWidget):
 
     # ------------------------------------------------------------------ o caderno
 
+    def resizeEvent(self, evento) -> None:
+        super().resizeEvent(evento)
+        self._dividir_a_largura()
+
+    def _dividir_a_largura(self) -> None:
+        """Numa janela estreita (1 280 px) com o diário aberto, as margens do centro e depois a coluna do diário encolhem,
+        para o Capturar e o Parar aparecerem inteiros."""
+        com_caderno = self.caderno is not None and self.caderno.isVisibleTo(self)
+        sobra = self.width() - self.formulario.width() - (LARGURA_DO_CADERNO if com_caderno else 0)
+        lado = 24 if sobra >= LARGURA_DO_CENTRO + 2 * 24 else 14
+        self.coluna_do_centro.setContentsMargins(lado, 20, lado, 20)
+        if self.caderno is not None:
+            falta = max(0, LARGURA_DO_CENTRO + 2 * lado - sobra)
+            self.caderno.setFixedWidth(max(MENOR_LARGURA_DO_CADERNO, LARGURA_DO_CADERNO - falta))
+
     def definir_caderno_visivel(self, visivel: bool, lembrar: bool | None = None) -> None:
         """Mostra ou esconde a coluna do caderno (``lembrar``: nas preferências; o padrão, o da seção)."""
         if self.caderno is None:
@@ -625,6 +644,7 @@ class Capturar(QWidget):
             return
         self.caderno.setVisible(visivel)
         self.mostrar_o_caderno.setVisible(not visivel)
+        self._dividir_a_largura()
         if self.lembrar if lembrar is None else lembrar:
             preferencias.mudar_caderno_visivel(visivel)
 

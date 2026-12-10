@@ -1392,7 +1392,7 @@ que foi feito escrito nela (a origem, o CRC dela, o intervalo e a operação), e
   rejeição medida acima da nova metade da taxa.
 
 **DAD-03 — Exportar com o filtro aplicado** · P1 · P
-- **Feito em 10/12/2026** (`HASH_DO_DAD03`). Sai o original; "Aplicar as transformações dos traços" e "Filtrar só nesta
+- **Feito em 10/12/2026** (`0de205c`). Sai o original; "Aplicar as transformações dos traços" e "Filtrar só nesta
   exportação" começam desmarcadas sempre, e o diálogo diz, por extenso, o que cada traço leva. A conta é feita ao gravar,
   em blocos e com a margem da cadeia (`dados/sinal_da_cadeia.py`), e não espera mais a materialização da tela: os números
   são os da tela em `float64`, e o arquivo sai igual com o cache cheio ou vazio. **A Captura sem limite:** o motor grava

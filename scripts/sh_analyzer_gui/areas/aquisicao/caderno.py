@@ -21,6 +21,7 @@ from .pecas import fonte, repolir
 from .textos import traduzir
 
 LARGURA_DO_CADERNO = 300
+MENOR_LARGURA_DO_CADERNO = 240
 
 
 class CadernoDeBancada(QFrame):
