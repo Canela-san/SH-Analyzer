@@ -289,7 +289,7 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   secao_da_ajuda)`. O projeto, a área, as Figuras e a paleta leem dele. É a base das extensões (EST-07).
 - **Pronto quando.** Acrescentar uma vista de teste num arquivo só a faz aparecer no menu, salvar no projeto e
   desenhar na figura (um teste faz isso).
-- **Feito em 09/12/2026** (`EST03`): `sh_analyzer_gui/dados/tipos_de_vista.py` (sem o Qt), um `TipoDeVista` por
+- **Feito em 09/12/2026** (`e6d3fb0`): `sh_analyzer_gui/dados/tipos_de_vista.py` (sem o Qt), um `TipoDeVista` por
   tipo: o nome, o ícone, a seção da ajuda, a classe do widget e a das opções (caminhos importados no uso), a
   descrição do inspetor, a ação do menu (o texto, a dica e o atalho), o grupo do menu e o desenhista da figura. As
   tabelas de antes (`TIPOS_DE_VISTA`, `OPCOES_DO_TIPO`, `SECAO_DO_TIPO`, `ICONE_DO_TIPO_DE_VISTA`,
@@ -304,6 +304,13 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   EST-03, e o Matplotlib importado dentro das funções.
 - **Pronto quando.** Nenhum desenhista > 400 linhas; a importação de `areas/figuras/area.py` não carrega o
   Matplotlib (um teste com `sys.modules`).
+- **Feito em 09/12/2026** (`EST04`): `dados/desenho_da_figura.py` de 1 913 para 374 linhas (a página e a redução
+  exata: o `m4`, a memória das reduções e o `desenhar`); o resto em `dados/desenho/`, um módulo por parte (os
+  desenhistas do tempo, do espectro e o genérico; os planos, os eixos, as legendas, as anotações, o estilo, o que se
+  colhe das vistas e a página desenhada), o maior com 260 linhas, movidos sem reescrever. O Matplotlib entra dentro
+  das funções que o usam (também no `pgfplots`, no pacote reproduzível e no mapa da página): importar a área das
+  Figuras não o carrega (`test_arquitetura.py`, num processo novo). O `m4`, o lote e o LaTeX ficaram na página porque
+  os testes os trocam lá.
 
 **EST-05 — O cabeçalho SHAN guiado por tabela** · P2 · M
 - **Por quê.** `cabecalho.py` (1 245 linhas) monta à mão os formatos `struct` das versões 2 a 9 (linhas 189 a 200),

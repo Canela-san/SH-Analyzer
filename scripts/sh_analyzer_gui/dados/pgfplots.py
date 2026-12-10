@@ -22,18 +22,18 @@ from __future__ import annotations
 import io
 from collections.abc import Mapping
 from pathlib import Path
-from typing import BinaryIO
+from typing import TYPE_CHECKING, BinaryIO
 
 import numpy as np
-from matplotlib.collections import PolyCollection
-from matplotlib.colors import to_rgba
-from matplotlib.lines import Line2D
-from matplotlib.patches import Rectangle
-from matplotlib.text import Annotation
 
 from .desenho_da_figura import PaginaDesenhada, no_estilo
 from .figura import Figura
 from .proveniencia import em_texto
+
+if TYPE_CHECKING:
+    from matplotlib.collections import PolyCollection
+    from matplotlib.lines import Line2D
+
 
 COMPAT = "1.18"
 MACRO_DA_PASTA = r"\shpastadosdados"
@@ -112,6 +112,7 @@ def _mm(v: float) -> str:
 
 
 def _cor(cor) -> str:
+    from matplotlib.colors import to_rgba
     r, g, b, _a = to_rgba(cor)
     return f"{{rgb,1:red,{r:.4f};green,{g:.4f};blue,{b:.4f}}}"
 
@@ -174,6 +175,7 @@ class _Escritor:
     # ------------------------------------------------------------------ um eixo
 
     def _eixo(self, ax, nome: str) -> None:
+        from matplotlib.collections import PolyCollection
         e = self.linhas.append
         if not ax.get_visible():
             return
@@ -335,6 +337,7 @@ class _Escritor:
         return f"table[x={colunas[0]}, y={colunas[1]}, col sep=comma] {{{MACRO_DA_PASTA}/{arquivo}}}"
 
     def _retangulo(self, patch, ax) -> None:
+        from matplotlib.patches import Rectangle
         if not isinstance(patch, Rectangle) or not patch.get_visible():
             return
         ymin, ymax = ax.get_ylim()
@@ -370,6 +373,7 @@ class _Escritor:
                                f"  {tabela} -- cycle;")
 
     def _texto(self, texto, ax) -> None:
+        from matplotlib.text import Annotation
         if not texto.get_visible() or not texto.get_text().strip():
             return
         ha, va = texto.get_horizontalalignment(), texto.get_verticalalignment()
@@ -429,6 +433,7 @@ class _Escritor:
 
     def _legenda_da_pagina(self, legenda) -> None:
         """A legenda única da figura: uma tabela de amostras e nomes, no lugar dela."""
+        from matplotlib.lines import Line2D
         if not legenda.get_visible():
             return
         caixa = legenda.get_window_extent(self.renderizador)

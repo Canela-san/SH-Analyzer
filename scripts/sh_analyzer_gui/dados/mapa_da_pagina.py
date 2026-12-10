@@ -21,10 +21,13 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-
-from matplotlib.transforms import Bbox
+from typing import TYPE_CHECKING
 
 from .desenho_da_figura import titulo_do_eixo
+
+if TYPE_CHECKING:
+    from matplotlib.transforms import Bbox
+
 
 TIPOS = ("texto_livre", "entrada", "legenda", "rotulo", "titulo", "nome_x", "nome_y", "anotacao", "inset",
          "divisao_linha", "divisao_coluna", "fundo", "eixo")
@@ -146,6 +149,7 @@ def mapear(mpl, grupos: dict[str, list], celulas: dict[str, tuple[int, int, int,
     """Os elementos da página ``mpl`` já desenhada (no dpi dela): ``grupos``, os eixos de cada painel (de cima para
     baixo); ``celulas``, onde cada painel fica na grade; ``caixas``, a caixa de cada painel (as divisões da grade
     ficam no meio do vão entre elas)."""
+    from matplotlib.transforms import Bbox
     renderizador = mpl.canvas.get_renderer()
     altura, largura = float(mpl.bbox.height), float(mpl.bbox.width)
     saida: list[Elemento] = []

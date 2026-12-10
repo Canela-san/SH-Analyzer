@@ -315,3 +315,22 @@ def test_as_partes_da_janela_nao_se_importam():
             if no.level == 1 and not modulo:
                 nomes = {a.name for a in no.names}
                 assert not nomes & partes, f"{parte} importa {nomes & partes}"
+
+
+def test_a_area_das_figuras_abre_sem_carregar_o_matplotlib():
+    """EST-04: conferido num processo novo, importar a área das Figuras (e com ela o desenho das figuras, o pgfplots,
+    o pacote reproduzível e o mapa da página) não carrega o Matplotlib (~0,6 s da partida): ele entra no primeiro
+    desenho, dentro das funções que o usam."""
+    pytest.importorskip("PySide6")
+    codigo = ("import sys, sh_analyzer_gui.areas.figuras.area\n"
+              "print(sorted(k for k in sys.modules if k.split('.')[0] == 'matplotlib'))")
+    saida = subprocess.run([sys.executable, "-c", codigo], capture_output=True, text=True, check=True,
+                           env={**os.environ, "PYTHONPATH": str(SCRIPTS), "QT_QPA_PLATFORM": "offscreen"})
+    assert saida.stdout.strip() == "[]", saida.stdout + saida.stderr
+
+
+def test_nenhum_desenhista_das_figuras_passa_de_400_linhas():
+    """EST-04: o desenho das figuras em partes (dados/desenho/) e a página (dados/desenho_da_figura.py)."""
+    pasta = SCRIPTS / "sh_analyzer_gui" / "dados"
+    for arquivo in [pasta / "desenho_da_figura.py", *sorted((pasta / "desenho").glob("*.py"))]:
+        assert len(arquivo.read_text(encoding="utf-8").splitlines()) <= 400, arquivo.name

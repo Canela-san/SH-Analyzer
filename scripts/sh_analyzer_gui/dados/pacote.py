@@ -33,14 +33,9 @@ from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import TYPE_CHECKING
 
-import matplotlib
 import numpy as np
-from matplotlib import font_manager
-from matplotlib.colors import to_hex
-from matplotlib.inset import InsetIndicator
-from matplotlib.patches import Polygon, Rectangle
-from matplotlib.text import Annotation
 from supraharmonicos.api import ErroSHAN
 
 from .desenho_da_figura import PASTA_DAS_FONTES, DadosDaFigura, PaginaDesenhada, no_estilo, registrar_as_fontes
@@ -56,6 +51,10 @@ from .exportar_figura import (
 from .figura import Figura
 from .jupyter import notebook
 from .projeto import VistaSalva
+
+if TYPE_CHECKING:
+    pass
+
 
 FORMATO = "sh-analyzer-figura"
 VERSAO = 2
@@ -123,6 +122,8 @@ def _descrever_o_eixo(ax, eixos, renderizador) -> tuple[dict, list]:
 
 def _ligacoes(ax, dentro) -> dict | None:
     """As linhas de ligação de um inset (o ``indicate_inset_zoom``): o estilo do retângulo, que elas repetem."""
+    from matplotlib.colors import to_hex
+    from matplotlib.inset import InsetIndicator
     for artista in ax.artists:
         if isinstance(artista, InsetIndicator) and getattr(artista, "_inset_ax", None) is dentro:
             r = artista.rectangle
@@ -134,6 +135,7 @@ def _ligacoes(ax, dentro) -> dict | None:
 def _faixa(r) -> dict:
     """Uma região (o ``axvspan``: do x0 ao x1, da altura inteira do eixo) ou um polígono cheio nos dados (o fundo de
     um retângulo ou de uma elipse das anotações)."""
+    from matplotlib.patches import Polygon, Rectangle
     if isinstance(r, Polygon) and r.get_transform() == r.axes.transData:
         return {"poligono": [[float(x), float(y)] for x, y in r.get_xy()],
                 "estilo": _estilo(r, ESTILO_DA_FAIXA)}
@@ -147,6 +149,7 @@ def _faixa(r) -> dict:
 
 
 def _conferir_os_artistas(ax) -> None:
+    from matplotlib.inset import InsetIndicator
     conhecidos = {id(a) for a in (*ax.lines, *ax.texts, *ax.patches, *ax.child_axes, ax.patch, ax.xaxis, ax.yaxis,
                                   *ax.spines.values(), ax.title, getattr(ax, "_left_title", None),
                                   getattr(ax, "_right_title", None))}
@@ -169,6 +172,7 @@ def _json_simples(valor):
 
 
 def _estilo(artista, nomes) -> dict:
+    from matplotlib.colors import to_hex
     estilo = {}
     for nome in nomes:
         valor = getattr(artista, f"get_{nome}")()
@@ -211,6 +215,8 @@ def _coordenadas(valor, texto: str):
 
 
 def _texto(t, ax) -> dict:
+    from matplotlib.colors import to_hex
+    from matplotlib.text import Annotation
     if isinstance(t, Annotation):
         estilo = _estilo(t, ESTILO_DO_TEXTO)
         estilo["ha"], estilo["va"] = estilo.pop("horizontalalignment"), estilo.pop("verticalalignment")
@@ -241,6 +247,7 @@ def _legenda(ax, eixos, renderizador) -> dict | None:
     """A legenda: os textos, as curvas (``[eixo, linha]``: a posição do eixo na página e a da curva nele; a legenda
     de fora do eixo junta as curvas de todas as faixas do painel), as colunas e o canto de baixo à esquerda dela, em
     fração do eixo (onde o ``loc`` a pôs neste desenho)."""
+    from matplotlib.colors import to_hex
     legenda = ax.get_legend()
     if legenda is None or not legenda.get_visible():
         return None
@@ -267,6 +274,7 @@ def dados_h5(descricao, rc: Mapping, *, largura_pol: float, altura_pol: float, d
              aplicativo: str) -> bytes:
     """O ``dados.h5`` da descrição."""
     import h5py
+    import matplotlib
 
     saida = io.BytesIO()
     with h5py.File(saida, "w") as f5:
@@ -307,6 +315,7 @@ def _grupo_do_eixo(pai, nome: str, eixo: dict, linhas):
 def fontes_da_figura(rc: Mapping) -> list[Path]:
     """As fontes do aplicativo que o estilo usa (a família de ``font.family``) e as licenças delas; nenhuma para as
     que vêm com o Matplotlib."""
+    from matplotlib import font_manager
     registrar_as_fontes()                    # a lista do Matplotlib com as do aplicativo (já, se houve um desenho)
     familias = rc.get("font.family")
     familias = {familias} if isinstance(familias, str) else set(familias or ())
@@ -385,6 +394,7 @@ def _nome_da_pasta(nome: str) -> str:
 
 def leia_me(figura: Figura, extensao: str, dpi: float, aplicativo: str, arquivos: list[str],
             momento: datetime | None = None) -> str:
+    import matplotlib
     momento = momento or datetime.now(UTC).astimezone()
     versao = f"SH-Analyzer {aplicativo}".strip()
     fontes = sorted(a.removeprefix("fontes/") for a in arquivos if a.startswith("fontes/"))

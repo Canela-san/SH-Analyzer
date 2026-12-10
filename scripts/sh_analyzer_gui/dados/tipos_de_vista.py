@@ -146,6 +146,8 @@ OPCOES = PorTipo("opcoes", resolver)
 ICONES = PorTipo("icone")
 SECOES_DA_AJUDA = PorTipo("secao_da_ajuda")
 DESCRICOES = PorTipo("descricao")
+DESENHISTAS = PorTipo("desenhista")
+"""Quem desenha cada tipo nas figuras (``dados/desenho/``): o tempo, o espectro ou o genérico."""
 
 
 class GruposDoMenu(Sequence[tuple[str, ...]]):
