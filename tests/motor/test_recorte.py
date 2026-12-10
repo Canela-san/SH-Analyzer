@@ -84,6 +84,8 @@ def test_o_cabecalho_v9_e_o_do_trecho(tmp_path):
     origem = capturar(tmp_path, timestamp_unix=INICIO)
     captura, _plano, novo = recortar(origem, 0.25, 0.75, tmp_path / "r.bin")
     de, cab = captura.cabecalho, novo.cabecalho
+    assert de is not None and cab is not None and cab.timestamp_fim_unix is not None
+    assert de.timestamp_ns is not None and cab.timestamp_ns is not None and cab.timestamp_fim_ns is not None
     inicio = de.timestamp_unix * 10**9 + de.timestamp_ns + 250_000_000
     assert cab.timestamp_unix * 10**9 + cab.timestamp_ns == inicio
     assert cab.timestamp_fim_unix * 10**9 + cab.timestamp_fim_ns == inicio + 500_000_000
@@ -107,6 +109,7 @@ def test_a_origem_vai_escrita_no_arquivo(tmp_path):
     assert edicao["operacao"] == "recorte" and edicao["origem"] == "c.bin" and edicao["aplicativo"] == "v9.9.9"
     assert (edicao["inicio"], edicao["fim"], edicao["inicio_s"], edicao["fim_s"]) == (25_000, 75_000, 0.25, 0.75)
     assert edicao["crc32_amostras"] == captura.crc32_amostras
+    assert novo.cabecalho is not None
     assert any("Recorte de c.bin" in texto for _, texto in linhas_do_resumo(novo.cabecalho))
     campos = dict(api.descrever_cabecalho(novo)[0][1])
     assert campos["Edição"].startswith("Recorte de c.bin: de 0.25 a 0.75 s")

@@ -1347,7 +1347,7 @@ Pedido do dono em 10/12/2026: de uma captura de 1 h, ficar só com os 10 s que i
 que foi feito escrito nela (a origem, o CRC dela, o intervalo e a operação), e o projeto passa a apontar para a nova.
 
 **DAD-01 — Recortar e ficar só com o trecho** · P1 · M
-- **Feito em 10/12/2026** (`HASH_DO_DAD01`). `supraharmonicos/recorte.py` copia os códigos em blocos de ciclos inteiros
+- **Feito em 10/12/2026** (`a1d6420`). `supraharmonicos/recorte.py` copia os códigos em blocos de ciclos inteiros
   de canais, refaz o cabeçalho (a contagem, a hora do fim, o CRC e o sinal de cada canal no trecho), relê e confere antes
   de dar o nome final. A origem e o trecho vão na reserva da v9 (do byte 2048 ao 4095, em JSON); até a v8, na descrição.
   Uma captura com cabeçalho sai em `.bin`; a legada, a em `.csv` e a em `.h5`, em `.h5`. O instante do início gravado pela
@@ -1392,6 +1392,13 @@ que foi feito escrito nela (a origem, o CRC dela, o intervalo e a operação), e
   rejeição medida acima da nova metade da taxa.
 
 **DAD-03 — Exportar com o filtro aplicado** · P1 · P
+- **Feito em 10/12/2026** (`HASH_DO_DAD03`). Sai o original; "Aplicar as transformações dos traços" e "Filtrar só nesta
+  exportação" começam desmarcadas sempre, e o diálogo diz, por extenso, o que cada traço leva. A conta é feita ao gravar,
+  em blocos e com a margem da cadeia (`dados/sinal_da_cadeia.py`), e não espera mais a materialização da tela: os números
+  são os da tela em `float64`, e o arquivo sai igual com o cache cheio ou vazio. **A Captura sem limite:** o motor grava
+  o `.h5` e o COMTRADE em duas passadas (a faixa de cada canal, depois a quantização), e o `/amostras` dos `.h5` passou a
+  ser contíguo, aberto por um mapa do arquivo como o `.bin` (o limite de 2 GB na memória fica só para os antigos). Medido:
+  1 h a 400 kS/s com um passa-altas, na saída Captura, em 97 s e com 135 MB de pico; reabrir os 2,9 GB leva 2 ms.
 - **Por quê.** O Exportar dados já aplica as transformações do traço (o filtro, a integral…), mas como padrão e sem
   dizer quais; e a saída Captura, a que volta ao projeto, para em 40 milhões de valores (100 s de um canal a 400 kS/s).
 - **Como.**

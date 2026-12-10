@@ -114,7 +114,7 @@ from .fundamental import AMOSTRAS_DA_FFT_UNICA, cruzamentos_da_fundamental, reco
 from .fundamental import SEM_CICLOS as SEM_CICLOS  # a interface reescreve as mensagens sem a f₁ (UX-01)
 from .fundamental import SEM_FUNDAMENTAL as SEM_FUNDAMENTAL
 from .harmonicos import TabelaHarmonicos, calcular_harmonicos
-from .hdf5 import LIMITE_DO_HDF5_EM_MEMORIA, ler_cabecalho_bruto, ler_hdf5
+from .hdf5 import ler_cabecalho_bruto, ler_hdf5
 from .metricas_captura import calcular_basicas
 from .recorte import Edicao, recortar_bin, recortar_hdf5
 from .sinal_em_blocos import MARGEM_MAXIMA as MARGEM_MAXIMA  # as da cadeia de transformações da interface
@@ -875,11 +875,6 @@ def planejar_recorte(captura: Captura, inicio_s: float, fim_s: float) -> PlanoDo
     # que ele está estragado.
     em_bin = captura.tipo == "bin" and cab is not None and cab.crc32_valido and captura.formato == "uint16"
     itens = (fim - inicio) * k * captura.amostras.dtype.itemsize
-    if not em_bin and itens > LIMITE_DO_HDF5_EM_MEMORIA:
-        raise ErroSHAN(
-            f"o trecho tem {itens / 1e9:.1f} GB, e sem o cabeçalho do SH-Analyzer ele sai em .h5, que só abre até "
-            f"{LIMITE_DO_HDF5_EM_MEMORIA / 1e9:.1f} GB: escolha um trecho menor."
-        )
     tamanho = itens + (cab.tamanho_cabecalho if em_bin and cab is not None else 0)
     try:
         da_origem = captura.caminho.stat().st_size

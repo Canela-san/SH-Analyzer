@@ -29,31 +29,42 @@ import csv
 import io
 import math
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any, Protocol
 
 import numpy as np
 
 from . import osciloscopio as osc
 from .constantes import GRANDEZA_CORRENTE, GRANDEZA_TENSAO
-from .erros import ErroSHAN
+from .erros import ErroSHAN, conferir_cancelamento
 from .hdf5 import gravar_amostras_importadas
 
 EXTENSOES_IMPORTAVEIS = (".csv", ".txt", ".m", ".mat", ".wav", ".cfg")
 MAX_CANAIS = 8  # os canais de uma captura (os do ADC)
 OCUPACAO = 0.8  # a fração dos códigos que o maior valor de um canal ocupa
 CODIGOS = 32768.0
+AMOSTRAS_POR_BLOCO = 1 << 20  # por canal, ao gravar
+
+
+class SinalPorPedacos(Protocol):
+    """Um canal de qualquer tamanho: uma matriz, ou quem calcula cada pedaço ao ser lido (a exportação da interface)."""
+
+    def __len__(self) -> int: ...
+
+    def __getitem__(self, trecho: slice, /) -> Any: ...
 
 
 @dataclass(frozen=True)
 class CanalImportado:
     """Um canal lido: o nome que o arquivo dá, os valores (``float64``) e a unidade (``"V"``, ``"A"`` ou a do
-    arquivo; o que não é corrente entra como tensão)."""
+    arquivo; o que não é corrente entra como tensão). Para gravar, os valores podem ser um sinal que não está na
+    memória: basta o ``len`` e o ``[a:b]``."""
 
     nome: str
-    valores: np.ndarray
+    valores: SinalPorPedacos
     unidade: str = "V"
 
     @property
@@ -99,7 +110,9 @@ class Importado:
             c = self.canais[i]
             escala = escalas[j] if escalas is not None else 1.0
             unidade = unidades[j] if unidades is not None else c.unidade
-            novos.append(CanalImportado(c.nome, c.valores * escala if escala != 1.0 else c.valores, unidade))
+            novos.append(
+                CanalImportado(c.nome, np.asarray(c.valores) * escala if escala != 1.0 else c.valores, unidade)
+            )
         return Importado(tuple(novos), taxa_hz if taxa_hz is not None else self.taxa_hz, self.origem, self.avisos)
 
 
@@ -401,27 +414,30 @@ def gravar_comtrade(
     destino_cfg: Path,
     nomes: list[str],
     unidades: list[str],
-    valores: list[np.ndarray],
+    valores: Sequence[SinalPorPedacos],
     taxa_hz: float,
     *,
     estacao: str = "SH-Analyzer",
     inicio: datetime | None = None,
     frequencia_da_rede: float = 60.0,
+    bloco: int = AMOSTRAS_POR_BLOCO,
+    progresso: Callable[[float], None] | None = None,
+    cancelado: Callable[[], bool] | None = None,
 ) -> tuple[Path, Path]:
     """Os canais em COMTRADE 1999, ``.cfg`` e ``.dat`` BINARY: cada canal em ``int16`` com o ``a`` que ocupa a
-    faixa dele (o ``b`` no meio), os valores primários. Devolve os dois caminhos."""
+    faixa dele (o ``b`` no meio), os valores primários. Em blocos: uma passada acha a faixa de cada canal, e a outra
+    grava. Devolve os dois caminhos."""
     destino_cfg = Path(destino_cfg).with_suffix(".cfg")
     n = len(valores[0])
     if any(len(v) != n for v in valores):
         raise ErroSHAN("os canais do COMTRADE precisam ter o mesmo tamanho.")
     inicio = inicio or datetime.now(UTC)
-    codigos, linhas_dos_canais = [], []
-    for i, (nome, unidade, v) in enumerate(zip(nomes, unidades, valores), start=1):
-        v = np.asarray(v, dtype=np.float64)
-        mn, mx = (float(np.nanmin(v)), float(np.nanmax(v))) if n else (0.0, 0.0)
+    passada = _Passadas(n, bloco, 2, progresso, cancelado)
+    linhas_dos_canais, escalas = [], []
+    for i, (nome, unidade, (mn, mx)) in enumerate(zip(nomes, unidades, _extremos(valores, passada)), start=1):
         b = (mx + mn) / 2
         a = (mx - mn) / 2 / 32767 or 1.0
-        codigos.append(np.clip(np.round((v - b) / a), -32767, 32767).astype("<i2"))
+        escalas.append((a, b))
         nome_limpo = re.sub(r"[,\r\n]", " ", nome)[:64]
         linhas_dos_canais.append(f"{i},{nome_limpo},,,{unidade},{a:.9g},{b:.9g},0,-32767,32767,1,1,P")
     data = inicio.strftime("%d/%m/%Y,%H:%M:%S.%f")
@@ -437,43 +453,107 @@ def gravar_comtrade(
         "BINARY",
         "1",
     ]
-    destino_cfg.write_text("\r\n".join(cfg) + "\r\n", encoding="ascii", errors="replace")
     registro = np.dtype([("n", "<u4"), ("t", "<u4"), ("a", "<i2", (len(valores),))])
-    tabela = np.zeros(n, dtype=registro)
-    tabela["n"] = np.arange(1, n + 1, dtype=np.uint64).astype("<u4")
-    tabela["t"] = np.round(np.arange(n) / taxa_hz * 1e6).astype(np.uint64).astype("<u4")
-    tabela["a"] = np.stack(codigos, axis=1) if codigos else 0
     destino_dat = destino_cfg.with_suffix(".dat")
-    tabela.tofile(destino_dat)
+    parcial = destino_dat.with_name(destino_dat.name + ".parcial")
+    try:
+        with open(parcial, "wb") as saida:
+            for i0, i1 in passada():
+                tabela = np.zeros(i1 - i0, dtype=registro)
+                tabela["n"] = np.arange(i0 + 1, i1 + 1, dtype=np.uint64).astype("<u4")
+                tabela["t"] = np.round(np.arange(i0, i1) / taxa_hz * 1e6).astype(np.uint64).astype("<u4")
+                for j, (v, (a, b)) in enumerate(zip(valores, escalas)):
+                    codigos = np.round((np.asarray(v[i0:i1], dtype=np.float64) - b) / a)
+                    tabela["a"][:, j] = np.clip(codigos, -32767, 32767).astype("<i2")
+                tabela.tofile(saida)
+    except BaseException:
+        parcial.unlink(missing_ok=True)
+        raise
+    parcial.replace(destino_dat)
+    destino_cfg.write_text("\r\n".join(cfg) + "\r\n", encoding="ascii", errors="replace")
     return destino_cfg, destino_dat
+
+
+class _Passadas:
+    """As passadas por um sinal em blocos, com o progresso das ``passadas`` somadas e o cancelar."""
+
+    def __init__(
+        self,
+        n: int,
+        bloco: int,
+        passadas: int,
+        progresso: Callable[[float], None] | None,
+        cancelado: Callable[[], bool] | None,
+    ):
+        self.n, self.bloco, self.total, self.feitas = n, max(1, bloco), max(1, n * passadas), 0
+        self.progresso, self.cancelado = progresso, cancelado
+
+    def __call__(self) -> Iterator[tuple[int, int]]:
+        for inicio in range(0, self.n, self.bloco):
+            conferir_cancelamento(self.cancelado)
+            fim = min(self.n, inicio + self.bloco)
+            yield inicio, fim
+            self.feitas += fim - inicio
+            if self.progresso is not None:
+                self.progresso(min(0.99, self.feitas / self.total))
+
+
+def _extremos(sinais: Sequence[SinalPorPedacos], passada: _Passadas) -> list[tuple[float, float]]:
+    """O menor e o maior valor finito de cada sinal (0 e 0, sem nenhum), numa passada."""
+    extremos = [(math.inf, -math.inf)] * len(sinais)
+    for a, b in passada():
+        for j, sinal in enumerate(sinais):
+            v = np.asarray(sinal[a:b], dtype=np.float64)
+            mn, mx = float(v.min()), float(v.max())
+            if not (math.isfinite(mn) and math.isfinite(mx)):
+                v = v[np.isfinite(v)]
+                if not v.size:
+                    continue
+                mn, mx = float(v.min()), float(v.max())
+            extremos[j] = (min(extremos[j][0], mn), max(extremos[j][1], mx))
+    return [(mn, mx) if mn <= mx else (0.0, 0.0) for mn, mx in extremos]
 
 
 # ------------------------------------------------------------------ gravar como captura
 
 
-def gravar_como_captura(importado: Importado, destino: Path, *, versao_codigo: str = "") -> Path:
+def gravar_como_captura(
+    importado: Importado,
+    destino: Path,
+    *,
+    versao_codigo: str = "",
+    bloco: int = AMOSTRAS_POR_BLOCO,
+    progresso: Callable[[float], None] | None = None,
+    cancelado: Callable[[], bool] | None = None,
+) -> Path:
     """O ``.h5`` de ``importado`` (ver o começo do módulo), que :func:`api.abrir_captura` abre com a taxa e a
-    calibração gravadas. Os canais são numerados 0, 1, 2… na ordem de ``importado``."""
+    calibração gravadas. Os canais são numerados 0, 1, 2… na ordem de ``importado``. Em blocos: uma passada acha a
+    faixa de cada canal, e a outra quantiza e grava; a memória não depende do tamanho."""
     k = len(importado.canais)
     if k > MAX_CANAIS:
         raise ErroSHAN(f"no máximo {MAX_CANAIS} canais por captura ({k} pedidos).")
-    faixas, offsets, colunas = [], [], []
-    for c in importado.canais:
-        v = np.asarray(c.valores, dtype=np.float64)
-        finitos = v[np.isfinite(v)]
-        mn, mx = (float(finitos.min()), float(finitos.max())) if finitos.size else (0.0, 0.0)
+    sinais, faixas, centros = [c.valores for c in importado.canais], [], []
+    passada = _Passadas(importado.n_amostras, bloco, 2, progresso, cancelado)
+    for mn, mx in _extremos(sinais, passada):
         centro = (mx + mn) / 2
         meio = (mx - mn) / 2 or max(abs(centro), 1.0) * 1e-3 or 1.0
-        faixa = meio / OCUPACAO
-        codigos = np.round(np.nan_to_num(v - centro) * (CODIGOS / faixa))
-        colunas.append(np.clip(codigos, -32768, 32767).astype("<i2"))
-        faixas.append(faixa)
-        offsets.append(-centro)  # volts = código · faixa / 32 768 − offset (amostras.converter_para_tensao)
+        faixas.append(meio / OCUPACAO)
+        centros.append(centro)
+
+    def codigos() -> Iterator[np.ndarray]:
+        for a, b in passada():
+            quadros = np.empty((b - a, k), dtype="<i2")
+            for j, (sinal, faixa, centro) in enumerate(zip(sinais, faixas, centros)):
+                v = np.round(np.nan_to_num(np.asarray(sinal[a:b], dtype=np.float64) - centro) * (CODIGOS / faixa))
+                quadros[:, j] = np.clip(v, -32768, 32767)
+            yield quadros
+
     return gravar_amostras_importadas(
         destino,
-        np.stack(colunas, axis=1),
+        codigos(),
+        importado.n_amostras,
         faixas=faixas,
-        offsets=offsets,
+        offsets=[-centro for centro in centros],  # volts = código · faixa / 32 768 − offset (converter_para_tensao)
         grandezas=[c.grandeza for c in importado.canais],
         taxa_total_hz=importado.taxa_hz * k,
         nomes=[c.nome for c in importado.canais],

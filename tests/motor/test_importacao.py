@@ -84,3 +84,60 @@ def test_o_que_nao_se_importa(tmp_path):
         imp.ler(tmp_path / "x.xyz")
     with pytest.raises(api.ErroSHAN, match="tamanhos"):
         imp.Importado((imp.CanalImportado("a", np.zeros(3)), imp.CanalImportado("b", np.zeros(4))), 1.0, "teste")
+
+
+# ------------------------------------------------------------------ em blocos, sem o sinal na memória (DAD-03)
+
+
+class _SinalCalculado:
+    """Um canal que não existe inteiro: cada pedaço é calculado ao ser lido, e o maior fica anotado."""
+
+    def __init__(self, n: int):
+        self.n, self.maior = n, 0
+
+    def __len__(self) -> int:
+        return self.n
+
+    def __getitem__(self, pedaco: slice) -> np.ndarray:
+        a, b, _ = pedaco.indices(self.n)
+        self.maior = max(self.maior, b - a)
+        return 2.0 + 3.0 * np.sin(np.arange(a, b) * 1e-3)
+
+
+def test_gravar_em_blocos_da_o_mesmo_arquivo(tmp_path):
+    """A captura e o COMTRADE de um sinal lido em pedaços saem iguais aos do sinal inteiro na memória, e o progresso
+    soma as duas passadas (a da faixa e a da gravação)."""
+    sinal, n = _SinalCalculado(10_007), 10_007
+    inteiro = sinal[0:n]
+    sinal.maior, fracoes = 0, []
+    em_blocos = imp.Importado((imp.CanalImportado("x", sinal),), 50_000.0, "calculado")
+    de_uma_vez = imp.Importado((imp.CanalImportado("x", inteiro),), 50_000.0, "calculado")
+    a = api.abrir_captura(imp.gravar_como_captura(em_blocos, tmp_path / "a.h5", bloco=1_000, progresso=fracoes.append))
+    b = api.abrir_captura(imp.gravar_como_captura(de_uma_vez, tmp_path / "b.h5"))
+    np.testing.assert_array_equal(a.canal(0).amostras, b.canal(0).amostras)
+    assert a.canal(0).escala == b.canal(0).escala and sinal.maior == 1_000
+    assert fracoes == sorted(fracoes) and fracoes[10] == pytest.approx(0.5, abs=0.01)
+    for nome, valores, bloco in (("a", sinal, 1_000), ("b", inteiro, 1 << 20)):
+        imp.gravar_comtrade(tmp_path / f"{nome}.cfg", ["x"], ["V"], [valores], 50_000.0, bloco=bloco)
+    assert (tmp_path / "a.dat").read_bytes() == (tmp_path / "b.dat").read_bytes()
+
+
+def test_o_h5_abre_por_um_mapa_do_arquivo_sem_limite(tmp_path, monkeypatch):
+    """O ``/amostras`` contíguo não vai para a memória, e o limite não vale para ele; o em blocos, dos ``.h5`` antigos,
+    continua abrindo, com o limite de antes."""
+    import h5py
+    from supraharmonicos import hdf5
+
+    _t, v, i = _rede()
+    importado = imp.Importado((imp.CanalImportado("v", v), imp.CanalImportado("i", i, "A")), 200_000.0, "teste")
+    novo = imp.gravar_como_captura(importado, tmp_path / "novo.h5")
+    conteudo = hdf5.ler_hdf5(novo, limite_bytes=1)
+    assert isinstance(conteudo.amostras, np.memmap) and conteudo.amostras.shape == (2 * len(v),)
+    antigo = tmp_path / "antigo.h5"
+    with h5py.File(novo) as de, h5py.File(antigo, "w") as para:
+        for nome, valor in de.attrs.items():
+            para.attrs[nome] = valor
+        para.create_dataset("amostras", data=de["amostras"][()], chunks=True)
+    np.testing.assert_array_equal(hdf5.ler_hdf5(antigo).amostras, conteudo.amostras)
+    with pytest.raises(api.ErroSHAN, match="na memória"):
+        hdf5.ler_hdf5(antigo, limite_bytes=1)

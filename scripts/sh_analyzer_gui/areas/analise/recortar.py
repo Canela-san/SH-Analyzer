@@ -278,7 +278,9 @@ class DialogoDeRecortar(AparecerEsmaecendo, QDialog):
             self._atualizar()
 
     def _atualizar(self) -> None:
-        captura = self.fonte.fonte.captura
+        fonte = self.fonte.fonte
+        assert fonte is not None  # só uma captura aberta está na escolha
+        captura = fonte.captura
         canal = captura.canais[0]
         try:
             self.plano = api.planejar_recorte(captura, self.de.valor, self.ate.valor)

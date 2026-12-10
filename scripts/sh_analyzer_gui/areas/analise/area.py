@@ -725,7 +725,7 @@ class AreaDeAnalise(QObject):
         if not any(t.receita.visivel for t in vista.tracos):
             Toast.mostrar(self.janela, self.tr("A vista não tem nenhum traço visível"), "aviso")
             return None
-        coleta = ColetaDaVista(vista, widget, self.projeto, self.janela.materializacoes, self)
+        coleta = ColetaDaVista(vista, widget, self.projeto, self.janela.materializacoes.contexto)
         if pedido is not None:
             return self._exportar_dados(coleta, pedido, caminho)
         dialogo = DialogoDeExportarDados(coleta, self._pedido_de_dados, self.janela)
@@ -737,8 +737,6 @@ class AreaDeAnalise(QObject):
             dialogo.deleteLater()
             if pedido_escolhido is not None:
                 self._exportar_dados(coleta, pedido_escolhido, None)
-            else:
-                self._largar_coleta(coleta)
 
         dialogo.finished.connect(fechou)
         self.dialogo_de_dados = dialogo
@@ -749,7 +747,6 @@ class AreaDeAnalise(QObject):
         try:
             trecho = coleta.trecho(pedido)
         except ed.DadosInvalidos as erro:
-            self._largar_coleta(coleta)
             Toast.mostrar(self.janela, self.tr("Os dados não foram exportados: {}").format(erro), "erro")
             return None
         self._pedido_de_dados = pedido
@@ -760,10 +757,9 @@ class AreaDeAnalise(QObject):
             caminho = self.janela.controle.dialogos.salvar_arquivo(
                 self.tr("Exportar os dados da vista"),
                 f"{formato.nome} (*{formato.extensao})",
-                str(pasta / ed.nome_do_arquivo(coleta.vista.nome, regiao, pedido.opcoes)),
+                str(pasta / ed.nome_do_arquivo(coleta.vista.nome, regiao, pedido.opcoes, trecho)),
             )
             if caminho is None:
-                self._largar_coleta(coleta)
                 return None
         caminho = Path(caminho)
         if caminho.suffix.lower() != formato.extensao:
@@ -797,7 +793,7 @@ class AreaDeAnalise(QObject):
             trabalho,
             "dados",
             pesada=True,
-            ao_terminar=lambda tarefa: self._dados_exportados(tarefa, coleta),
+            ao_terminar=lambda tarefa: self._dados_exportados(tarefa, formato.id),
         )
 
     def recortar(self, vista: Vista | None = None):
@@ -812,18 +808,12 @@ class AreaDeAnalise(QObject):
 
         return gerar(self, caminho, notas=notas)
 
-    def _largar_coleta(self, coleta: ColetaDaVista) -> None:
-        if isValid(coleta):
-            coleta.soltar()
-            coleta.deleteLater()
-
-    def _dados_exportados(self, tarefa, coleta: ColetaDaVista) -> None:
-        self._largar_coleta(coleta)
+    def _dados_exportados(self, tarefa, formato: str) -> None:
         if not isValid(self):
             return
         if tarefa.estado == "concluida":
             caminho = tarefa.resultado
-            if caminho.name.endswith(".h5") and self._pedido_de_dados.opcoes.formato == "captura":
+            if formato == "captura":
                 self.janela.controle.abrir_capturas([caminho])  # a fonte derivada entra no projeto
                 Toast.mostrar(
                     self.janela, self.tr("A captura derivada {} entrou no projeto").format(caminho.name), "sucesso"

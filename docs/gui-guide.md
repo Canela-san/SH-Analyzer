@@ -405,10 +405,18 @@ redesenha, e um notebook (`analise.ipynb`) para continuar no Jupyter: a figura, 
 `supraharmonicos.api` e as capturas, os sinais de cada traço com a mesma receita (o filtro, a sonda e o DC; as outras
 etapas são só da interface, e a célula avisa). "Exportar os dados da vista…" grava os números em CSV, HDF5, WAV (ponto flutuante de 32 bits, nas
 unidades; crus, os códigos em PCM de 16 bits) ou COMTRADE 1999 binário (o `.cfg` com o `.dat`), para abrir em outro
-programa de qualidade de energia ou de áudio. **Captura** grava os traços como estão (com as transformações) numa
-captura nova, que entra no projeto como fonte: a **fonte derivada**, para medir, comparar ou exportar o sinal já
-filtrado ou corrigido como se fosse uma captura (até 40 milhões de valores; ela começa em 0 s, e o instante do
-trecho fica na proveniência ao lado).
+programa de qualidade de energia ou de áudio. **Captura** grava os traços numa captura nova, que entra no projeto como
+fonte: a **fonte derivada**, para medir, comparar ou exportar o sinal já filtrado ou corrigido como se fosse uma captura
+(de qualquer tamanho; ela começa em 0 s, e o instante do trecho fica na proveniência ao lado).
+
+**Saem os dados originais**, como a captura os gravou, a não ser que você peça outra coisa no diálogo:
+
+- **Aplicar as transformações dos traços** grava cada traço depois da cadeia dele (o filtro, a sonda, a integral…).
+- **Filtrar só nesta exportação** aplica um filtro aos traços que saem sem transformação, sem mudar a vista.
+
+As duas começam desmarcadas a cada exportação, e o diálogo lista o que cada traço leva. O nome do arquivo ganha
+"filtrado", e os metadados dizem que os dados originais não estão nele. O filtro começa antes do trecho, então as pontas do
+arquivo são as da captura inteira filtrada, sem transitório.
 
 **A página e as propriedades.** A página abre no tamanho que cabe na tela; o botão da lupa a mostra no tamanho real
 (os milímetros de verdade, para conferir as letras), e a escolha fica lembrada. A seta do **+** cria uma figura num

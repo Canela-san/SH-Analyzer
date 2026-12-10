@@ -15,7 +15,10 @@ import scipy.io
 from capturas_sinteticas import escrever_bin
 from sh_analyzer_gui.dados import exportar_dados as ed
 from sh_analyzer_gui.dados import proveniencia as prov
+from sh_analyzer_gui.dados.cadeia import Cadeia, Filtro, RemoverDC
 from sh_analyzer_gui.dados.exportar_dados import ColunaDeDados, DadosInvalidos, OpcoesDosDados
+from sh_analyzer_gui.dados.materializacao import contexto_do_canal
+from sh_analyzer_gui.dados.sinal_da_cadeia import SinalDaCadeia
 from supraharmonicos import api
 from supraharmonicos.api import Cancelado
 
@@ -319,6 +322,54 @@ def test_a_memoria_nao_cresce_com_o_trecho(tmp_path, formato):
     assert pico < limite, f"pico de {pico / 1e6:.2f} MB"
 
 
+@pytest.mark.parametrize("formato", ["npz", "wav", "comtrade", "captura"])
+def test_a_memoria_de_um_traco_filtrado_nao_cresce_com_o_trecho(tmp_path, formato):
+    """DAD-03: 4 M amostras com um filtro, calculado a cada bloco: o pico é o de poucos blocos, e não o do sinal."""
+    n, bloco = 4_000_000, 65_536
+    sinal = (9_000 * np.sin(2 * np.pi * 60 * np.arange(n) / 400_000)).astype(np.int16)
+    aberta = api.abrir_captura(escrever_bin(tmp_path / "longa.bin", [sinal * 2.5e-4] * 2, fs_total=800_000))
+    canal = aberta.canal(0)
+    filtrado = SinalDaCadeia(aberta, 0, Cadeia((Filtro("passa_altas", (2000.0,), 4),)), contexto_do_canal(canal))
+    coluna = ColunaDeDados("x", filtrado, canal.taxa_hz, unidade="V", codigos=False, receita={"etapas": []})
+    trecho = ed.recortar([coluna])
+    tracemalloc.start()
+    try:
+        destino = tmp_path / f"d{ed.FORMATOS[formato].extensao}"
+        ed.exportar(trecho, destino, OpcoesDosDados(formato), proveniencia={}, linhas_por_bloco=bloco)
+        _, pico = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert pico < 0.25 * n * 8, f"pico de {pico / 1e6:.2f} MB"
+
+
+def test_as_bordas_do_trecho_sao_as_da_captura_inteira(tmp_path, captura):
+    """DAD-03: o filtro começa antes do trecho, e o arquivo não tem o transitório dele, seja qual for o bloco."""
+    canal = captura.canal(1)
+    inteiro = np.asarray(canal.amostras, np.float64) * canal.escala + canal.deslocamento
+    for filtro, cortes in (("passa_altas", (2000.0,)), ("rejeita_faixa", (45.0, 65.0))):
+        esperado = api.filtrar(inteiro, canal.taxa_hz, filtro, cortes, 2)
+        sinal = SinalDaCadeia(captura, 1, Cadeia((Filtro(filtro, cortes, 2),)), contexto_do_canal(canal))
+        coluna = ColunaDeDados("x", sinal, canal.taxa_hz, codigos=False, receita={"etapas": [{"tipo": "filtro"}]})
+        trecho = ed.recortar([coluna], [(0.1, 0.15)])
+        destino = tmp_path / f"{filtro}.npz"
+        ed.exportar(trecho, destino, OpcoesDosDados("npz"), proveniencia={}, linhas_por_bloco=3_000)
+        with np.load(destino) as z:
+            i = trecho.inicios[0]
+            np.testing.assert_allclose(z["valores"][:, 0], esperado[i : i + trecho.n], atol=1e-9)
+    assert ed.nome_do_arquivo("Tempo", "janela", OpcoesDosDados("csv"), trecho) == "Tempo - janela - filtrado.csv"
+
+
+def test_o_dc_da_captura_inteira(captura):
+    """O −DC numa exportação é a média da captura inteira, lida na primeira vez que o sinal é."""
+    canal = captura.canal(1)
+    sinal = SinalDaCadeia(captura, 1, Cadeia((RemoverDC(),)), contexto_do_canal(canal))
+    assert sinal.contexto.media is None and len(sinal) == len(canal.amostras) and sinal[5:5].size == 0
+    valores = api.sinal_do_canal(captura, 1)
+    np.testing.assert_allclose(sinal[100:200], valores[100:200] - valores.mean(), atol=1e-12)
+    with pytest.raises(api.ErroSHAN):
+        SinalDaCadeia(captura, 1, Cadeia((Filtro("passa_altas", (150_000.0,), 4),)), contexto_do_canal(canal))
+
+
 def test_o_progresso_e_o_cancelar(tmp_path, captura):
     trecho = ed.recortar(_colunas(captura))
     fracoes = []
@@ -337,6 +388,19 @@ def test_o_progresso_e_o_cancelar(tmp_path, captura):
             cancelado=lambda: len(lidas) >= 3,
         )
     assert not destino.exists() and not ed.caminho_da_proveniencia(destino).exists()
+    for formato, nome in (("captura", "c.h5"), ("comtrade", "c.cfg")):
+        lidas.clear()
+        with pytest.raises(Cancelado):
+            ed.exportar(
+                trecho,
+                tmp_path / nome,
+                OpcoesDosDados(formato),
+                proveniencia={},
+                linhas_por_bloco=5_000,
+                progresso=lidas.append,
+                cancelado=lambda: len(lidas) >= 12,  # na segunda passada, com o arquivo já começado
+            )
+        assert lidas == sorted(lidas) and not list(tmp_path.glob("c.*"))
     assert not list(tmp_path.glob("*.parcial"))
 
 

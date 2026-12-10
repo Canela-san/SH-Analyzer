@@ -16,11 +16,13 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import replace
+from typing import cast
 
 import supraharmonicos.api as api
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
+    QAbstractButton,
     QCheckBox,
     QComboBox,
     QFrame,
@@ -36,6 +38,7 @@ from PySide6.QtWidgets import (
 )
 
 from ...componentes.basicos import CampoComUnidade
+from ...componentes.numeros import formatar_si
 from ...dados.cadeia import (
     Cadeia,
     CorrecaoSonda,
@@ -50,14 +53,15 @@ from ...dados.cadeia import (
     RemoverDC,
     RMSMovel,
 )
+from ...idioma import N_, t
 from ...modelo.comandos import MudarTracos
 from ...modelo.objetos import Projeto, Traco
 
 NOMES_DOS_FILTROS = {
-    "passa_altas": "Passa-altas",
-    "passa_baixas": "Passa-baixas",
-    "passa_faixa": "Passa-faixa",
-    "rejeita_faixa": "Rejeita-faixa",
+    "passa_altas": N_("Passa-altas"),
+    "passa_baixas": N_("Passa-baixas"),
+    "passa_faixa": N_("Passa-faixa"),
+    "rejeita_faixa": N_("Rejeita-faixa"),
 }
 CORTE_DOS_SUPRAHARMONICOS = 2000.0
 TETO_DOS_SUPRAHARMONICOS = 150_000.0
@@ -99,35 +103,35 @@ def nova_etapa(chave: str, taxa_hz: float) -> Etapa:
 
 
 EXPRESSOES_PRONTAS = {
-    "expressao": ("a", "Expressão…"),
-    "a_menos_b": ("a - c1", "A − B (a diferença)"),
-    "a_vezes_b": ("a * c1", "A × B (a potência instantânea)"),
-    "a_sobre_b": ("a / c1", "A ÷ B (a razão)"),
+    "expressao": ("a", N_("Expressão…")),
+    "a_menos_b": ("a - c1", N_("A − B (a diferença)")),
+    "a_vezes_b": ("a * c1", N_("A × B (a potência instantânea)")),
+    "a_sobre_b": ("a / c1", N_("A ÷ B (a razão)")),
 }
 """As expressões prontas do menu (a de c1; o canal muda no campo da etapa)."""
 
 ETAPAS_NOVAS = (
-    ("passa_altas", "Passa-altas"),
-    ("passa_baixas", "Passa-baixas"),
-    ("passa_faixa", "Passa-faixa"),
-    ("rejeita_faixa", "Rejeita-faixa"),
-    ("correcao_sonda", "Correção de sonda"),
-    ("remover_dc", "Remover o DC"),
-    ("derivar", "Derivar"),
-    ("integrar", "Integrar"),
-    ("rms_movel", "RMS móvel"),
-    ("envoltoria", "Envoltória (Hilbert)"),
-    ("frequencia_instantanea", "Frequência instantânea"),
+    ("passa_altas", N_("Passa-altas")),
+    ("passa_baixas", N_("Passa-baixas")),
+    ("passa_faixa", N_("Passa-faixa")),
+    ("rejeita_faixa", N_("Rejeita-faixa")),
+    ("correcao_sonda", N_("Correção de sonda")),
+    ("remover_dc", N_("Remover o DC")),
+    ("derivar", N_("Derivar")),
+    ("integrar", N_("Integrar")),
+    ("rms_movel", N_("RMS móvel")),
+    ("envoltoria", N_("Envoltória (Hilbert)")),
+    ("frequencia_instantanea", N_("Frequência instantânea")),
     *((chave, nome) for chave, (_e, nome) in EXPRESSOES_PRONTAS.items()),
 )
 
 NOMES_DAS_ETAPAS = {
-    Derivar: "Derivar",
-    Integrar: "Integrar",
-    RMSMovel: "RMS móvel",
-    Envoltoria: "Envoltória",
-    FrequenciaInstantanea: "Frequência instantânea",
-    Expressao: "Expressão",
+    Derivar: N_("Derivar"),
+    Integrar: N_("Integrar"),
+    RMSMovel: N_("RMS móvel"),
+    Envoltoria: N_("Envoltória"),
+    FrequenciaInstantanea: N_("Frequência instantânea"),
+    Expressao: N_("Expressão"),
 }
 PARAMETROS_DAS_ETAPAS = {
     Integrar: (
@@ -187,10 +191,20 @@ def inserir(cadeia: Cadeia, etapa: Etapa) -> Cadeia:
 
 def nome_da_etapa(etapa: Etapa) -> str:
     if isinstance(etapa, Filtro):
-        return NOMES_DOS_FILTROS[etapa.filtro]
+        return t(NOMES_DOS_FILTROS[etapa.filtro])
     if isinstance(etapa, CorrecaoSonda):
-        return "Correção de sonda"
-    return NOMES_DAS_ETAPAS.get(type(etapa), "Remover o DC")
+        return t("Correção de sonda")
+    return t(NOMES_DAS_ETAPAS.get(type(etapa), N_("Remover o DC")))
+
+
+def frase_da_etapa(etapa: Etapa) -> str:
+    """A etapa com os números dela, por extenso: "Passa-baixas de 2 kHz, ordem 4"."""
+    if isinstance(etapa, Filtro):
+        cortes = t(" a ").join(formatar_si(c, "Hz", 4) for c in etapa.cortes)
+        return t("{} de {}, ordem {}").format(nome_da_etapa(etapa), cortes, etapa.ordem)
+    if isinstance(etapa, (RemoverDC, Derivar)):
+        return nome_da_etapa(etapa)
+    return f"{nome_da_etapa(etapa)} ({etapa.resumo()})"
 
 
 class CartaoDeEtapa(QFrame):
@@ -271,6 +285,13 @@ class CartaoDeEtapa(QFrame):
         self.parametros.setVisible(aberto)
         coluna.addWidget(self.parametros)
 
+    def so_os_parametros(self) -> None:
+        """Sem a chave, o resumo e os botões da cadeia: a etapa sozinha num diálogo."""
+        self.setObjectName("etapa_sozinha")
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        for botao in self.findChildren(QAbstractButton, options=Qt.FindChildOption.FindDirectChildrenOnly):
+            botao.hide()
+
     # ------------------------------------------------------------------ os parâmetros de cada tipo
 
     def _montar_parametros(self) -> None:
@@ -283,7 +304,7 @@ class CartaoDeEtapa(QFrame):
             self.tipo = QComboBox()
             self.tipo.setObjectName("tipo_filtro")
             for chave, nome in NOMES_DOS_FILTROS.items():
-                self.tipo.addItem(nome, chave)
+                self.tipo.addItem(t(nome), chave)
             self.tipo.setCurrentIndex(list(NOMES_DOS_FILTROS).index(etapa.filtro))
             self.tipo.activated.connect(self._tipo_escolhido)
             grade.addWidget(QLabel(self.tr("Tipo")), 0, 0)
@@ -414,7 +435,7 @@ class CartaoDeEtapa(QFrame):
         return True
 
     def _tipo_escolhido(self, _indice: int) -> None:
-        etapa = self.etapa
+        etapa = cast(Filtro, self.etapa)  # o campo só existe no cartão de um filtro
         novo = self.tipo.currentData()
         if novo == etapa.filtro:
             return
@@ -438,31 +459,33 @@ class CartaoDeEtapa(QFrame):
             self.tipo.setCurrentIndex(list(NOMES_DOS_FILTROS).index(etapa.filtro))
 
     def _corte_mudou(self, indice: int, valor: float) -> None:
-        cortes = list(self.etapa.cortes)
+        etapa = cast(Filtro, self.etapa)
+        cortes = list(etapa.cortes)
         cortes[indice] = valor
         try:
-            nova = replace(self.etapa, cortes=tuple(cortes))
+            nova = replace(etapa, cortes=tuple(cortes))
         except EtapaInvalida as e:
             self.cortes[indice].marcar_invalido(str(e))
             return
         self._propor(nova, self.cortes[indice])
 
     def _perfil_escolhido(self, _indice: int) -> None:
+        etapa = cast(CorrecaoSonda, self.etapa)
         dado = self.perfil.currentData()
         if dado == "escolher":
             caminho = self._escolher_perfil()
             if not caminho:
-                self.perfil.setCurrentIndex(0 if self.etapa.perfil is None else 1)
+                self.perfil.setCurrentIndex(0 if etapa.perfil is None else 1)
                 return
             try:
                 api.carregar_perfil(caminho)
             except api.ErroSHAN as e:
                 self.problema.setText(str(e))
                 self.problema.show()
-                self.perfil.setCurrentIndex(0 if self.etapa.perfil is None else 1)
+                self.perfil.setCurrentIndex(0 if etapa.perfil is None else 1)
                 return
             dado = str(caminho)
-        self._propor(replace(self.etapa, perfil=dado), self.perfil)
+        self._propor(replace(etapa, perfil=dado), self.perfil)
 
 
 class SecaoDeProcessamento(QWidget):
@@ -491,7 +514,7 @@ class SecaoDeProcessamento(QWidget):
         self.menu = QMenu(self)
         self.acoes: list[QAction] = []
         for chave, nome in ETAPAS_NOVAS:
-            acao = QAction(self.tr("Adicionar etapa: {}").format(nome.lower()), self)
+            acao = QAction(self.tr("Adicionar etapa: {}").format(t(nome).lower()), self)
             acao.setData(chave)
             acao.triggered.connect(lambda _=False, c=chave: self.adicionar(c))
             self.acoes.append(acao)

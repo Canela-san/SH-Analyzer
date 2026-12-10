@@ -4,8 +4,10 @@ depende do tamanho do trecho: uma captura de 1 h sai inteira) e sempre com o ``p
 
 **O que sai:** uma coluna por traço, na unidade dele (``valor = amostra · escala + deslocamento``, em ``float64``:
 os mesmos números da tela), ou **crus** (os códigos do ADC, no tipo da captura, com a escala e o deslocamento de cada
-coluna para chegar à unidade). Um traço com transformações (a cadeia) sai transformado, da materialização dele (os
-crus não existem para ele); sem elas, do canal. Os traços dividem uma taxa (um trecho de traços de taxas diferentes é
+coluna para chegar à unidade). O padrão é o canal como a captura o gravou; com as transformações pedidas (a cadeia do
+traço, ou um filtro só desta exportação), a coluna é um ``dados/sinal_da_cadeia.py``, calculado a cada bloco: os crus não
+existem para ela, e os metadados e a proveniência dizem que os dados originais não estão no arquivo. Os traços dividem
+uma taxa (um trecho de traços de taxas diferentes é
 recusado); cada um começa na amostra dele mais perto do início do trecho, e o tempo de cada um vai nos metadados.
 
 | Formato | Como |
@@ -28,11 +30,16 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 from supraharmonicos.api import Cancelado, ErroSHAN
 
+from .cadeia import Cadeia
 from .proveniencia import em_texto
+
+if TYPE_CHECKING:
+    from .sinal_da_cadeia import SinalDaCadeia
 
 LINHAS_POR_BLOCO = 1 << 20
 LIMITE_DO_MAT_V5 = (1 << 31) - 4096  # o tamanho de uma variável no v5 (o elemento tem 32 bits de tamanho)
@@ -68,13 +75,10 @@ FORMATOS: dict[str, FormatoDeDados] = {
             "captura",
             "Captura",
             ".h5",
-            "Uma captura nova com os traços como estão (as transformações "
-            "aplicadas), que entra no projeto como fonte: a fonte derivada",
+            "Uma captura nova com estes traços, que entra no projeto como fonte: a fonte derivada",
         ),
     )
 }
-LIMITE_DA_CAPTURA = 40_000_000
-"""Os valores (linhas × colunas) da fonte derivada: a gravação os quantiza de uma vez (~400 MB em float64)."""
 LIMITE_DO_WAV = (1 << 32) - 64
 """Os bytes de dados que o cabeçalho do WAV (32 bits) consegue dizer."""
 
@@ -85,18 +89,18 @@ class DadosInvalidos(ErroSHAN, ValueError):
 
 @dataclass(frozen=True, eq=False)
 class ColunaDeDados:
-    """Um traço: ``amostras`` (o vetor inteiro de onde ele sai: o canal, ou a materialização), a taxa, ``t0_s`` (o
-    tempo, no eixo da vista, da amostra 0) e a conversão para a unidade."""
+    """Um traço: ``amostras`` (o vetor inteiro de onde ele sai: o canal, ou o ``SinalDaCadeia`` dele), a taxa, ``t0_s``
+    (o tempo, no eixo da vista, da amostra 0) e a conversão para a unidade."""
 
     nome: str
-    amostras: np.ndarray
+    amostras: np.ndarray | SinalDaCadeia
     taxa_hz: float
     t0_s: float = 0.0
     escala: float = 1.0
     deslocamento: float = 0.0
     unidade: str = ""
     grandeza: str = ""
-    codigos: bool = True  # ``amostras`` são os códigos do ADC (False: a materialização, já transformada)
+    codigos: bool = True  # ``amostras`` são os códigos do ADC (False: o sinal já transformado)
     fonte: str = ""  # o id da captura
     receita: dict = field(default_factory=dict)
 
@@ -124,11 +128,23 @@ class TrechoDeDados:
 
     def bloco(self, a: int, b: int, *, crus: bool) -> np.ndarray:
         """As linhas ``[a, b)``, ``(b - a) × colunas``: os códigos (``crus``) ou os valores em ``float64``."""
-        partes = []
-        for c, i in zip(self.colunas, self.inicios, strict=True):
-            trecho = np.asarray(c.amostras[i + a : i + b])
-            partes.append(trecho if crus else trecho.astype(np.float64) * c.escala + c.deslocamento)
-        return np.column_stack(partes)
+        return np.column_stack([self.coluna(j, a, b, crus=crus) for j in range(len(self.colunas))])
+
+    def coluna(self, j: int, a: int, b: int, *, crus: bool) -> np.ndarray:
+        """As linhas ``[a, b)`` só da coluna ``j``."""
+        c, i = self.colunas[j], self.inicios[j]
+        trecho = np.asarray(c.amostras[i + a : i + b])
+        return trecho if crus else trecho.astype(np.float64) * c.escala + c.deslocamento
+
+    @property
+    def transformados(self) -> tuple[str, ...]:
+        """Os traços que não saem como a captura os gravou."""
+        return tuple(c.nome for c in self.colunas if not c.codigos)
+
+    @property
+    def linhas_por_bloco(self) -> int:
+        """O bloco da gravação: o padrão, ou o que a margem do filtro de um traço pede."""
+        return max(LINHAS_POR_BLOCO, *(getattr(c.amostras, "amostras_por_bloco", 0) for c in self.colunas))
 
     def tempo(self, a: int, b: int) -> np.ndarray:
         return self.t0_s + np.arange(a, b, dtype=np.float64) / self.taxa_hz
@@ -191,11 +207,6 @@ def conferir(trecho: TrechoDeDados, opcoes: OpcoesDosDados) -> None:
             raise DadosInvalidos("a captura derivada guarda os valores na unidade: exporte em unidades")
         if len(trecho.colunas) > 8:
             raise DadosInvalidos("uma captura tem no máximo 8 canais: deixe visíveis só os traços que vão nela")
-        if trecho.n * len(trecho.colunas) > LIMITE_DA_CAPTURA:
-            raise DadosInvalidos(
-                "o trecho é grande demais para a captura derivada (até 40 milhões de valores): "
-                "escolha a janela ou os cursores"
-            )
         if len({round(c.taxa_hz) for c in trecho.colunas}) > 1:
             raise DadosInvalidos("os traços têm taxas diferentes, e uma captura tem uma só")
     if opcoes.formato == "wav":
@@ -219,12 +230,17 @@ def conferir(trecho: TrechoDeDados, opcoes: OpcoesDosDados) -> None:
             raise DadosInvalidos("os traços vêm de capturas com códigos de tipos diferentes: exporte em unidades")
 
 
-def nome_do_arquivo(nome: str, regiao: str, opcoes: OpcoesDosDados) -> str:
-    """O nome sugerido: o da vista e a região (``"Vista 1 - janela.csv"``), sem o que não vai num nome de arquivo."""
+def nome_do_arquivo(nome: str, regiao: str, opcoes: OpcoesDosDados, trecho: TrechoDeDados | None = None) -> str:
+    """O nome sugerido: o da vista, a região e, num ``trecho`` com transformações, o que ele é (``"Vista 1 - janela -
+    filtrado.csv"``), sem o que não vai num nome de arquivo."""
     base = "".join(c if c.isalnum() or c in " -_." else "_" for c in nome).strip() or "dados"
+    base = f"{base} - {regiao}"
+    if trecho is not None and trecho.transformados:
+        etapas = [e for c in trecho.colunas for e in _aplicadas(c)]
+        base += " - filtrado" if any(e.get("tipo") == "filtro" for e in etapas) else " - transformado"
     if opcoes.formato == "captura":
-        return f"{base} - {regiao}.derivada.h5"
-    return f"{base} - {regiao}{FORMATOS[opcoes.formato].extensao}"
+        return f"{base}.derivada.h5"
+    return f"{base}{FORMATOS[opcoes.formato].extensao}"
 
 
 def caminho_da_proveniencia(destino: Path) -> Path:
@@ -241,20 +257,24 @@ def exportar(
     captura: tuple[Mapping, bytes] | None = None,
     progresso: Callable[[float], None] | None = None,
     cancelado: Callable[[], bool] | None = None,
-    linhas_por_bloco: int = LINHAS_POR_BLOCO,
+    linhas_por_bloco: int | None = None,
 ) -> list[Path]:
     """Grava ``trecho`` em ``destino`` e a proveniência ao lado; devolve os dois caminhos. Os dois saem inteiros ou
     não saem (um ``.parcial`` renomeado no fim). ``captura``: o cabeçalho da captura de onde todos os traços vêm
     (``api.cabecalho_para_hdf5``: os atributos e os bytes), que o HDF5 guarda no grupo ``/captura``."""
     conferir(trecho, opcoes)
-    destino = Path(destino)
-    if opcoes.formato == "comtrade":
-        return _comtrade(trecho, destino, proveniencia, progresso)
-    if opcoes.formato == "captura":
-        return _captura_derivada(trecho, destino, proveniencia, progresso)
+    destino, bloco = Path(destino), linhas_por_bloco or trecho.linhas_por_bloco
+    if opcoes.formato in ("comtrade", "captura"):  # o motor grava, também em blocos
+        gravar = _comtrade if opcoes.formato == "comtrade" else _captura_derivada
+        caminhos = gravar(trecho, destino, bloco=bloco, progresso=progresso, cancelado=cancelado)
+        json_ = caminho_da_proveniencia(caminhos[0])
+        json_.write_text(json.dumps(proveniencia, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        if progresso is not None:
+            progresso(1.0)
+        return [*caminhos, json_]
     parcial = destino.with_name(destino.name + ".parcial")
     escrever = {"csv": _csv, "hdf5": _hdf5, "mat": _mat, "npz": _npz, "wav": _wav}[opcoes.formato]
-    blocos = _Blocos(trecho, linhas_por_bloco, progresso, cancelado)
+    blocos = _Blocos(trecho, bloco, progresso, cancelado)
     try:
         escrever(trecho, parcial, opcoes, proveniencia, captura, blocos)
     except BaseException:
@@ -306,8 +326,18 @@ def _metadados(trecho: TrechoDeDados, opcoes: OpcoesDosDados, proveniencia: Mapp
         "deslocamento_por_coluna": [c.deslocamento if opcoes.crus else 0.0 for c in colunas],
         "t0_s_por_coluna": trecho.t0_por_coluna,
         "transformacoes_por_coluna": [_aplicadas(c) for c in colunas],
+        "dados_originais": not trecho.transformados,
+        **({"aviso": sem_os_originais(trecho)} if trecho.transformados else {}),
         "proveniencia": em_texto(proveniencia),
     }
+
+
+def sem_os_originais(trecho: TrechoDeDados) -> str:
+    """O aviso que vai com um arquivo de dados transformados."""
+    return (
+        "Os dados originais não estão neste arquivo: " + ", ".join(trecho.transformados) + " saíram transformados "
+        "(as etapas, com os parâmetros, vão nos metadados de cada coluna). Os originais continuam na captura."
+    )
 
 
 def _aplicadas(coluna: ColunaDeDados) -> list:
@@ -332,6 +362,7 @@ def _csv(trecho, caminho, opcoes, proveniencia, _captura, blocos) -> None:
         f"# taxa_hz: {numero(trecho.taxa_hz)}",
         f"# t0_s: {numero(trecho.t0_s)}",
         f"# linhas: {trecho.n}",
+        *([f"# {meta['aviso']}"] if "aviso" in meta else []),
     ]
     for c, t0 in zip(trecho.colunas, meta["t0_s_por_coluna"], strict=True):
         conta = (
@@ -474,40 +505,48 @@ def _wav(trecho, caminho, opcoes, _proveniencia, _captura, blocos) -> None:
             f.write(np.ascontiguousarray(bloco, dtype=tipo).tobytes())
 
 
-def _comtrade(trecho, destino: Path, proveniencia, progresso) -> list[Path]:
-    """O COMTRADE 1999 binário (``api.importacao.gravar_comtrade``): o ``.cfg`` e o ``.dat`` com o mesmo nome, e a
-    proveniência ao lado."""
+class _ValoresDaColuna:
+    """Uma coluna do trecho na unidade, lida a cada pedaço (o que o motor grava em blocos)."""
+
+    def __init__(self, trecho: TrechoDeDados, j: int):
+        self.trecho, self.j = trecho, j
+
+    def __len__(self) -> int:
+        return self.trecho.n
+
+    def __getitem__(self, pedaco: slice) -> np.ndarray:
+        a, b, _passo = pedaco.indices(self.trecho.n)
+        return self.trecho.coluna(self.j, a, b, crus=False)
+
+
+def _valores(trecho: TrechoDeDados) -> list[_ValoresDaColuna]:
+    return [_ValoresDaColuna(trecho, j) for j in range(len(trecho.colunas))]
+
+
+def _comtrade(trecho: TrechoDeDados, destino: Path, **em_blocos) -> list[Path]:
+    """O COMTRADE 1999 binário (``api.importacao.gravar_comtrade``): o ``.cfg`` e o ``.dat`` com o mesmo nome."""
     from supraharmonicos.api import importacao
 
-    valores = [np.asarray(trecho.bloco(0, trecho.n, crus=False)[:, j]) for j in range(len(trecho.colunas))]
-    cfg, dat = importacao.gravar_comtrade(
-        destino, [c.nome for c in trecho.colunas], [c.unidade or "V" for c in trecho.colunas], valores, trecho.taxa_hz
-    )
-    json_ = caminho_da_proveniencia(cfg)
-    json_.write_text(json.dumps(proveniencia, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    if progresso is not None:
-        progresso(1.0)
-    return [cfg, dat, json_]
+    nomes, unidades = [c.nome for c in trecho.colunas], [c.unidade or "V" for c in trecho.colunas]
+    return list(importacao.gravar_comtrade(destino, nomes, unidades, _valores(trecho), trecho.taxa_hz, **em_blocos))
 
 
-def _captura_derivada(trecho, destino: Path, proveniencia, progresso) -> list[Path]:
-    """A fonte derivada (TR-08): os traços como estão, num ``.h5`` de captura (``api.importacao.gravar_como_captura``:
-    os valores quantizados em 16 bits, com a calibração exata), que o projeto abre como uma fonte. A captura começa
-    em 0 s: o instante do trecho fica na proveniência ao lado."""
+def _captura_derivada(trecho: TrechoDeDados, destino: Path, **em_blocos) -> list[Path]:
+    """A fonte derivada (TR-08): os traços num ``.h5`` de captura (``api.importacao.gravar_como_captura``: os valores
+    quantizados em 16 bits, com a calibração exata), que o projeto abre como uma fonte. A captura começa em 0 s: o
+    instante do trecho fica na proveniência ao lado."""
     from supraharmonicos.api import importacao
 
-    valores = trecho.bloco(0, trecho.n, crus=False)
     canais = tuple(
-        importacao.CanalImportado(c.nome, np.asarray(valores[:, j]), c.unidade or "V")
-        for j, c in enumerate(trecho.colunas)
+        importacao.CanalImportado(c.nome, valores, c.unidade or "V")
+        for c, valores in zip(trecho.colunas, _valores(trecho), strict=True)
     )
-    origem = "derivada no SH-Analyzer de " + ", ".join(c.nome for c in trecho.colunas)
-    importacao.gravar_como_captura(importacao.Importado(canais, trecho.taxa_hz, origem), destino)
-    json_ = caminho_da_proveniencia(destino)
-    json_.write_text(json.dumps(proveniencia, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    if progresso is not None:
-        progresso(1.0)
-    return [destino, json_]
+    origem = "derivada no SH-Analyzer de " + ", ".join(
+        f"{c.nome} ({Cadeia.de_lista(etapas).resumo()})" if (etapas := _aplicadas(c)) else c.nome
+        for c in trecho.colunas
+    )
+    importacao.gravar_como_captura(importacao.Importado(canais, trecho.taxa_hz, origem), destino, **em_blocos)
+    return [destino]
 
 
 # ------------------------------------------------------------------ MAT
@@ -576,7 +615,7 @@ def _mat_v5(trecho, caminho, opcoes, meta, nome, tipo, blocos) -> None:
         def colunas():  # coluna por coluna (o MATLAB guarda por colunas), em blocos
             for j in range(k):
                 for a, b in blocos():
-                    yield np.ascontiguousarray(trecho.bloco(a, b, crus=opcoes.crus)[:, j], dtype=tipo)
+                    yield np.ascontiguousarray(trecho.coluna(j, a, b, crus=opcoes.crus), dtype=tipo)
 
         blocos.passadas = k
         _elemento_v5(f, nome, classe, (trecho.n, k), colunas(), dado=classe, n_bytes=trecho.n * k * tipo.itemsize)

@@ -185,6 +185,8 @@ def dos_dados(
             "linhas": trecho.n,
             "taxa_hz": trecho.taxa_hz,
             "t0_s": trecho.t0_s,
+            "dados_originais": not trecho.transformados,
+            **({"transformados": list(trecho.transformados)} if trecho.transformados else {}),
             **({"separador": opcoes.separador, "decimal": opcoes.decimal} if opcoes.formato == "csv" else {}),
         },
         "colunas": colunas,

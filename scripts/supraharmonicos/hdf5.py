@@ -178,12 +178,7 @@ def exportar_hdf5(
         for canal, perfil in sorted((perfis_por_canal or {}).items()):
             _gravar_perfil(f5, canal, perfil)
 
-        dataset_bruto = f5.create_dataset(
-            "amostras",
-            shape=(n_linhas_total, num_canais),
-            dtype=dtype,
-            chunks=True,
-        )
+        dataset_bruto = _criar_amostras(f5, n_linhas_total, num_canais, dtype)
         dataset_bruto.attrs["descricao"] = (
             "Amostras brutas (códigos do ADC, sem calibração). Linha = 1 "
             "instante de amostragem; coluna i = canal canais_ordem[i] (ver "
@@ -286,8 +281,9 @@ def _gravar_perfil(f5, canal: int, perfil: PerfilSonda) -> None:
 # ---------------------------------------------------------------------------
 
 LIMITE_DO_HDF5_EM_MEMORIA = 2 << 30
-"""Bytes de amostras que :func:`ler_hdf5` aceita: o ``/amostras`` é em blocos (``chunks``), sem um mapa direto no
-arquivo como o memmap do ``.bin``, e vai inteiro para a memória. Um maior pede o ``.bin`` de origem."""
+"""Bytes de amostras que :func:`ler_hdf5` aceita de um ``/amostras`` em blocos (``chunks``: os ``.h5`` gravados até a
+v1.3.5), que não tem um mapa direto no arquivo e vai inteiro para a memória. Um maior pede o ``.bin`` de origem. O
+contíguo, o de hoje, é lido por um mapa, sem limite."""
 
 _ATRIBUTOS_DA_EXPORTACAO = (
     "canais_ordem",
@@ -346,12 +342,21 @@ def escrever_codigos_hdf5(
             f5.attrs[nome] = valor
         if cabecalho_bruto is not None:
             f5.create_dataset("cabecalho_bruto", data=np.frombuffer(cabecalho_bruto, dtype=np.uint8))
-        dados = f5.create_dataset("amostras", shape=(linhas, canais), dtype=tipo, chunks=True)
-        linha = 0
-        for bloco in blocos:
-            quadros = bloco.reshape(-1, canais)
-            dados[linha : linha + len(quadros)] = quadros
-            linha += len(quadros)
+        _gravar_quadros(_criar_amostras(f5, linhas, canais, tipo), blocos, canais)
+
+
+def _criar_amostras(f5: Any, linhas: int, canais: int, tipo: Any) -> Any:
+    """O ``/amostras`` contíguo no arquivo (sem ``chunks``): :func:`ler_hdf5` o abre por um mapa, como o do ``.bin``, e o
+    tamanho não tem limite."""
+    return f5.create_dataset("amostras", shape=(linhas, canais), dtype=tipo)
+
+
+def _gravar_quadros(dados: Any, blocos: Iterable[np.ndarray], canais: int) -> None:
+    linha = 0
+    for bloco in blocos:
+        quadros = bloco.reshape(-1, canais)
+        dados[linha : linha + len(quadros)] = quadros
+        linha += len(quadros)
 
 
 def ler_cabecalho_bruto(caminho: Path) -> bytes | None:
@@ -364,10 +369,11 @@ def ler_cabecalho_bruto(caminho: Path) -> bytes | None:
 
 
 def ler_hdf5(caminho: Path, *, limite_bytes: int = LIMITE_DO_HDF5_EM_MEMORIA) -> ConteudoHdf5:
-    """Lê um ``.h5`` do ``adc_tool --export-hdf5``: o ``/amostras`` (os códigos do ADC, sem calibração) para a
-    memória, os atributos da exportação e o ``/cabecalho_bruto``. Não usa o ``/tensao_v`` (float32, e sem a correção
-    de sonda): a conversão para a unidade física é refeita dos códigos, como a do ``.bin``. Levanta :class:`ErroSHAN`
-    para um arquivo que não é dessa exportação, ou com mais de ``limite_bytes`` de amostras."""
+    """Lê um ``.h5`` do ``adc_tool --export-hdf5``: o ``/amostras`` (os códigos do ADC, sem calibração) por um mapa do
+    arquivo, ou na memória nos ``.h5`` antigos (em blocos), os atributos da exportação e o ``/cabecalho_bruto``. Não usa
+    o ``/tensao_v`` (float32, e sem a correção de sonda): a conversão para a unidade física é refeita dos códigos, como a
+    do ``.bin``. Levanta :class:`ErroSHAN` para um arquivo que não é dessa exportação, ou com mais de ``limite_bytes`` de
+    amostras que teriam de ir para a memória."""
     import h5py
 
     try:
@@ -396,7 +402,8 @@ def ler_hdf5(caminho: Path, *, limite_bytes: int = LIMITE_DO_HDF5_EM_MEMORIA) ->
                 )
             if n_linhas == 0:
                 raise ErroSHAN(f"'{caminho}' não tem amostras.")
-            if dataset.size * dataset.dtype.itemsize > limite_bytes:
+            posicao = dataset.id.get_offset()  # None num em blocos (ou comprimido)
+            if posicao is None and dataset.size * dataset.dtype.itemsize > limite_bytes:
                 raise ErroSHAN(
                     f"'{caminho}': {dataset.size * dataset.dtype.itemsize / 1e9:.1f} GB de amostras, mais "
                     f"do que cabe abrir na memória ({limite_bytes / 1e9:.1f} GB). Abra o .bin de origem "
@@ -406,7 +413,11 @@ def ler_hdf5(caminho: Path, *, limite_bytes: int = LIMITE_DO_HDF5_EM_MEMORIA) ->
             bruto = f5.get("cabecalho_bruto")
             inicio = int(attrs.get("trecho_inicio_amostra_bruta", 0))
             return ConteudoHdf5(
-                amostras=np.asarray(dataset[()], dtype=FORMATOS_NUMPY[formato]).reshape(-1),
+                amostras=(
+                    np.asarray(dataset[()], dtype=FORMATOS_NUMPY[formato])
+                    if posicao is None
+                    else np.memmap(caminho, FORMATOS_NUMPY[formato], "r", posicao, (n_linhas * n_colunas,))
+                ).reshape(-1),
                 formato=formato,
                 canais=canais,
                 faixas=por_canal["faixa_v_por_canal"],
@@ -431,7 +442,8 @@ def ler_hdf5(caminho: Path, *, limite_bytes: int = LIMITE_DO_HDF5_EM_MEMORIA) ->
 
 def gravar_amostras_importadas(
     destino: Path,
-    codigos: np.ndarray,
+    blocos: Iterable[np.ndarray],
+    linhas: int,
     *,
     faixas,
     offsets,
@@ -441,32 +453,36 @@ def gravar_amostras_importadas(
     origem: str,
     versao_codigo: str = "",
 ) -> Path:
-    """O ``.h5`` dos dados de fora (``importacao.gravar_como_captura``): os ``codigos`` ``int16`` (uma coluna por
-    canal) no leiaute do ``--export-hdf5``, com a calibração de cada canal (ganho 1), a taxa total e a origem nos
-    atributos (:func:`ler_hdf5` os devolve em ``taxa_total_hz`` e ``importado_de``). Gravado inteiro ou nada (um
-    ``.parcial`` renomeado no fim)."""
+    """O ``.h5`` dos dados de fora (``importacao.gravar_como_captura``): os ``blocos`` de códigos ``int16`` (uma coluna
+    por canal, ``linhas`` ao todo) no leiaute do ``--export-hdf5``, com a calibração de cada canal (ganho 1), a taxa
+    total e a origem nos atributos (:func:`ler_hdf5` os devolve em ``taxa_total_hz`` e ``importado_de``). Gravado
+    inteiro ou nada (um ``.parcial`` renomeado no fim)."""
     import h5py
 
     destino = Path(destino)
     destino.parent.mkdir(parents=True, exist_ok=True)
-    k = codigos.shape[1]
+    k = len(faixas)
     temporario = destino.with_name(destino.name + ".parcial")
-    with h5py.File(temporario, "w") as f5:
-        f5.create_dataset("amostras", data=np.asarray(codigos, dtype="<i2"), chunks=True)
-        a = f5.attrs
-        a["formato_amostra"] = "int16"
-        a["canais_ordem"] = np.arange(k, dtype=np.int64)
-        a["faixa_v_por_canal"] = np.asarray(faixas, dtype=np.float64)
-        a["ganho_por_canal"] = np.ones(k)
-        a["offset_v_por_canal"] = np.asarray(offsets, dtype=np.float64)
-        a["grandeza_por_canal"] = np.asarray(grandezas, dtype=np.int64)
-        a["taxa_total_hz"] = float(taxa_total_hz)
-        a["nomes_dos_canais"] = list(nomes)
-        a["importado_de"] = origem
-        a["arquivo_origem"] = origem
-        a["trecho_inicio_amostra_bruta"] = 0
-        a["trecho_fim_amostra_bruta"] = int(codigos.size)
-        if versao_codigo:
-            a["versao_codigo"] = versao_codigo
+    try:
+        with h5py.File(temporario, "w") as f5:
+            a = f5.attrs
+            a["formato_amostra"] = "int16"
+            a["canais_ordem"] = np.arange(k, dtype=np.int64)
+            a["faixa_v_por_canal"] = np.asarray(faixas, dtype=np.float64)
+            a["ganho_por_canal"] = np.ones(k)
+            a["offset_v_por_canal"] = np.asarray(offsets, dtype=np.float64)
+            a["grandeza_por_canal"] = np.asarray(grandezas, dtype=np.int64)
+            a["taxa_total_hz"] = float(taxa_total_hz)
+            a["nomes_dos_canais"] = list(nomes)
+            a["importado_de"] = origem
+            a["arquivo_origem"] = origem
+            a["trecho_inicio_amostra_bruta"] = 0
+            a["trecho_fim_amostra_bruta"] = linhas * k
+            if versao_codigo:
+                a["versao_codigo"] = versao_codigo
+            _gravar_quadros(_criar_amostras(f5, linhas, k, np.dtype("<i2")), blocos, k)
+    except BaseException:
+        temporario.unlink(missing_ok=True)
+        raise
     temporario.replace(destino)
     return destino

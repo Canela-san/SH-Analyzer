@@ -83,7 +83,7 @@ def test_exportar_os_dados_pela_janela(janela, qtbot, tmp_path):
     dialogo = area.dialogo_de_dados
     assert dialogo is not None and dialogo.isVisible() and dialogo.exportar.isEnabled()
     assert not dialogo.regiao.botao(1).isEnabled() and "cursores" in dialogo.regiao.botao(1).toolTip()
-    assert not dialogo.valores.botao(1).isEnabled()
+    assert not dialogo.transformacoes.isEnabled()
     assert dialogo.separador.isEnabled() and dialogo.resumo.text().startswith("2 coluna(s)")
 
     # 2. A captura inteira em HDF5: o arquivo (a extensão entra sozinha), os valores e a captura de onde vieram.
@@ -127,36 +127,60 @@ def test_exportar_os_dados_pela_janela(janela, qtbot, tmp_path):
         assert float(z["t0_s"]) == pytest.approx(0.01)
 
 
-def test_os_dados_com_e_sem_as_transformacoes(janela, qtbot, tmp_path):
-    fonte, vista, _widget = _abrir(janela, qtbot, tmp_path / "dados", 1)
+def test_os_originais_por_padrao_e_as_transformacoes_a_pedido(janela, qtbot, tmp_path):
+    """DAD-03: sem mexer em nada, sai o original; com a opção, os números da tela."""
+    fonte, vista, _widget = _abrir(janela, qtbot, tmp_path / "dados", 1, 3)
     area = janela.area
-    (traco,) = vista.tracos
+    traco, outro = vista.tracos
     janela.projeto.pilha.push(MudarTracos([traco], cadeia=PA))
     canal = fonte.canal(1)
 
-    # 1. Como na tela: a materialização (o diálogo espera por ela).
+    # 1. O diálogo abre nos originais, com as duas opções desmarcadas.
     qtbot.mouseClick(janela.botao_exportar_dados, Qt.MouseButton.LeftButton)
     dialogo = area.dialogo_de_dados
-    assert dialogo.valores.botao(1).isEnabled()
-    estado = janela.materializacoes.estado_de(traco)
-    qtbot.waitUntil(lambda: estado.pronta is not None and dialogo.exportar.isEnabled(), timeout=ESPERA_MS)
+    assert dialogo.transformacoes.isEnabled() and not dialogo.transformacoes.isChecked()
+    assert not dialogo.com_filtro.isChecked() and not dialogo.filtro.isVisible()
+    assert dialogo.o_que_sai.text() == "Os dados originais, como a captura os gravou."
     dialogo.formato.botao(3).click()
     dialogo.regiao.botao(2).click()
-    tela = _exportar_pelo_dialogo(janela, qtbot, dialogo, tmp_path / "tela.npz")
-    with np.load(tela) as z:
-        np.testing.assert_array_equal(z["valores"][:, 0], np.asarray(estado.pronta.amostras, np.float64))
-        assert json.loads(str(z["transformacoes_por_coluna"][0]))[0]["tipo"] == "filtro"
-
-    # 2. Sem as transformações: o canal, com a cadeia na proveniência como não aplicada, e o comando da CLI.
-    sem = tmp_path / "canal.npz"
-    with qtbot.waitSignal(area.dadosExportados, timeout=ESPERA_MS):
-        area.exportar_dados(vista, PedidoDeDados(OpcoesDosDados("npz"), "inteira", transformacoes=False), sem)
-    with np.load(sem) as z:
+    original = _exportar_pelo_dialogo(janela, qtbot, dialogo, tmp_path / "original.npz")
+    with np.load(original) as z:
         np.testing.assert_array_equal(z["valores"][:, 0], _em_unidades(canal))
-    p = json.loads((tmp_path / "canal.proveniencia.json").read_text(encoding="utf-8"))
+        assert z["dados_originais"] and "aviso" not in z
+    p = json.loads((tmp_path / "original.proveniencia.json").read_text(encoding="utf-8"))
+    assert p["dados"]["dados_originais"] is True
     assert p["colunas"][0]["receita"]["etapas_nao_aplicadas"] and p["comandos_da_cli"][0]["comando"]
 
-    # 3. Os códigos do ADC, em MAT: o tipo da captura e a escala para a unidade.
+    # 2. Com as transformações: o diálogo diz quais, o nome sugerido também, e saem os números da tela.
+    qtbot.mouseClick(janela.botao_exportar_dados, Qt.MouseButton.LeftButton)
+    dialogo = area.dialogo_de_dados
+    dialogo.transformacoes.click()
+    assert dialogo.o_que_sai.text().splitlines() == [
+        f"{traco.receita.nome}: Passa-altas de 1 kHz, ordem 4",
+        f"{outro.receita.nome}: os dados originais",
+    ]
+    tela = _exportar_pelo_dialogo(janela, qtbot, dialogo, tmp_path / "tela.npz")
+    estado = janela.materializacoes.acompanhar("teste", fonte, 1, PA)
+    qtbot.waitUntil(lambda: estado.pronta is not None, timeout=ESPERA_MS)
+    with np.load(tela) as z:
+        np.testing.assert_allclose(z["valores"][:, 0], estado.pronta.amostras, atol=1e-6)
+        np.testing.assert_array_equal(z["valores"][:, 1], _em_unidades(fonte.canal(3)))
+        assert json.loads(str(z["transformacoes_por_coluna"][0]))[0]["tipo"] == "filtro"
+        assert not z["dados_originais"] and "não estão neste arquivo" in str(z["aviso"])
+
+    # 3. O diálogo lembra o formato e a região, e nunca as transformações.
+    qtbot.mouseClick(janela.botao_exportar_dados, Qt.MouseButton.LeftButton)
+    dialogo = area.dialogo_de_dados
+    assert (dialogo.formato.escolhida, dialogo.regiao.escolhida) == (3, 2)
+    assert not dialogo.transformacoes.isChecked() and not dialogo.com_filtro.isChecked()
+    # Os códigos do ADC nunca são transformados: as opções desligam.
+    dialogo.transformacoes.click()
+    dialogo.valores.botao(1).click()
+    assert not dialogo.transformacoes.isEnabled() and not dialogo.com_filtro.isEnabled()
+    assert not dialogo.pedido().transformacoes
+    dialogo.reject()
+
+    # 4. Os códigos do ADC, em MAT: o tipo da captura e a escala para a unidade.
     crus = tmp_path / "crus.mat"
     with qtbot.waitSignal(area.dadosExportados, timeout=ESPERA_MS):
         area.exportar_dados(vista, PedidoDeDados(OpcoesDosDados("mat", crus=True), "inteira"), crus)
@@ -165,11 +189,53 @@ def test_os_dados_com_e_sem_as_transformacoes(janela, qtbot, tmp_path):
     np.testing.assert_array_equal(m["amostras"][:, 0], canal.amostras)
     assert m["escala_por_coluna"][0, 0] == canal.escala
 
-    # 4. A fonte derivada (TR-08): os valores com o filtro, numa captura que entra no projeto.
+
+def test_um_filtro_so_desta_exportacao(janela, qtbot, tmp_path):
+    """DAD-03: um filtro escolhido no diálogo, sem mudar a vista; as bordas do trecho são as da captura inteira
+    filtrada, e a captura derivada entra no projeto."""
+    fonte, vista, widget = _abrir(janela, qtbot, tmp_path / "dados", 1)
+    area, (traco,) = janela.area, vista.tracos
+    inteira = api.filtrar(_em_unidades(fonte.canal(1)), TAXA / 2, "passa_baixas", (500.0,), 4)
+
+    widget.mostrar_tempo(0.04, 0.06)
+    qtbot.mouseClick(janela.botao_exportar_dados, Qt.MouseButton.LeftButton)
+    dialogo = area.dialogo_de_dados
+    assert not dialogo.transformacoes.isEnabled()  # nenhum traço tem
+    dialogo.com_filtro.click()
+    assert dialogo.filtro.isVisible() and "Passa-altas de 2 kHz, ordem 5" in dialogo.o_que_sai.text()
+    dialogo.filtro._trocar(Filtro("passa_baixas", (500.0,), 4), "")
+    qtbot.waitUntil(lambda: dialogo.filtro._cartao.etapa.filtro == "passa_baixas", timeout=ESPERA_MS)
+    assert "Passa-baixas de 500 Hz, ordem 4" in dialogo.o_que_sai.text()
+    assert dialogo.o_que_sai.text().endswith("não vão neste arquivo.")
+    dialogo.formato.botao(3).click()
+    npz = _exportar_pelo_dialogo(janela, qtbot, dialogo, tmp_path / "filtrado.npz")
+    with np.load(npz) as z:
+        i0 = round(float(z["t0_s"]) * TAXA / 2)
+        np.testing.assert_allclose(z["valores"][:, 0], inteira[i0 : i0 + len(z["valores"])], atol=1e-9)
+    p = json.loads((tmp_path / "filtrado.proveniencia.json").read_text(encoding="utf-8"))
+    assert p["dados"]["transformados"] == [traco.receita.nome]
+    assert p["colunas"][0]["receita"]["so_nesta_exportacao"] and traco.receita.cadeia.vazia
+
+    # A captura derivada (TR-08) com o filtro, que entra no projeto e diz de onde veio.
     derivada = tmp_path / "filtrada.derivada.h5"
+    pedido = PedidoDeDados(OpcoesDosDados("captura"), "inteira", filtro=Filtro("passa_baixas", (500.0,), 4))
     with qtbot.waitSignal(area.dadosExportados, timeout=ESPERA_MS):
-        area.exportar_dados(vista, PedidoDeDados(OpcoesDosDados("captura"), "inteira"), derivada)
-    assert [f.nome for f in janela.projeto.fontes][-1] == "filtrada.derivada.h5"
+        area.exportar_dados(vista, pedido, derivada)
     nova = janela.projeto.fontes[-1]
-    um_codigo = np.ptp(estado.pronta.amostras) / 52_428
-    assert np.max(np.abs(api.sinal_do_canal(nova.fonte.captura, 0) - estado.pronta.amostras)) <= um_codigo
+    assert nova.nome == "filtrada.derivada.h5" and "PB 500 Hz" in nova.fonte.captura.hdf5.importado_de
+    um_codigo = np.ptp(inteira) / 52_428
+    assert np.max(np.abs(api.sinal_do_canal(nova.fonte.captura, 0) - inteira)) <= um_codigo
+
+
+def test_um_corte_que_nao_cabe_e_recusado(janela, qtbot, tmp_path):
+    _fonte, vista, _widget = _abrir(janela, qtbot, tmp_path / "dados", 1)
+    qtbot.mouseClick(janela.botao_exportar_dados, Qt.MouseButton.LeftButton)
+    dialogo = janela.area.dialogo_de_dados
+    dialogo.com_filtro.click()
+    campo = dialogo.filtro._cartao.cortes[0]
+    campo.setText("150 kHz")  # a Nyquist é 100 kHz
+    campo.editingFinished.emit()
+    assert dialogo.pedido().filtro.cortes == (2000.0,)  # o campo fica marcado, e o filtro não muda
+    dialogo.reject()
+    pedido = PedidoDeDados(OpcoesDosDados("npz"), "inteira", filtro=Filtro("passa_altas", (150_000.0,), 4))
+    assert janela.area.exportar_dados(vista, pedido, tmp_path / "x.npz") is None

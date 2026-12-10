@@ -415,10 +415,19 @@ continue in Jupyter: the figure, its points and, with `supraharmonicos.api` and 
 with the same recipe (the filter, the probe and the DC; the other steps exist only in the interface, and the cell
 warns). "Export the view data…" writes the numbers as CSV, HDF5, WAV (32-bit floating point, in the units; raw, the
 codes as 16-bit PCM) or binary COMTRADE 1999 (the `.cfg` with the `.dat`), to open in another power-quality or audio
-program. **Capture** writes the traces as they are (with the transformations) into a new capture, which enters the
-project as a source: the **derived source**, to measure, compare or export the already filtered or corrected signal as
-if it were a capture (up to 40 million values; it starts at 0 s, and the instant of the stretch stays in the
-provenance next to it).
+program. **Capture** writes the traces into a new capture, which enters the project as a source: the **derived source**,
+to measure, compare or export the already filtered or corrected signal as if it were a capture (of any size; it starts
+at 0 s, and the instant of the section stays in the provenance next to it).
+
+**The original data goes out**, as the capture recorded it, unless you ask for something else in the dialog:
+
+- **Apply the transformations of the traces** writes each trace after its chain (the filter, the probe, the integral…).
+- **Filter only in this export** applies a filter to the traces that go out with no transformation, without changing the
+  view.
+
+Both start unchecked on every export, and the dialog lists what each trace gets. The file name gains "filtrado"
+(filtered), and the metadata says that the original data is not in it. The filter starts before the section, so the ends
+of the file are those of the whole capture filtered, with no transient.
 
 **The page and the properties.** The page opens at the size that fits the screen; the magnifier button shows it at
 real size (the true millimeters, to check the lettering), and the choice is remembered. The arrow of **+** creates a
