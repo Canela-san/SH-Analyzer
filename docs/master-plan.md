@@ -70,7 +70,7 @@ cobertura. A base é saudável:
 | 0 | A fundação: correções, catracas e medidas | v1.1.5 |
 | 1 | O movimento e o visual | v1.2.5 |
 | 2 | A estrutura | v1.3.5 |
-| 3 | O desempenho | v1.4.5 |
+| 3 | O desempenho e a edição dos dados (recortar, exportar filtrado) | v1.4.5 |
 | 4 | A ciência | v1.5.0 e v1.5.5 |
 | 5 | A plataforma: extensões, console, site e lojas | v1.6.5 |
 | 6 | O ADC novo, quando a placa existir | v1.7.x |
@@ -1309,6 +1309,64 @@ Fora da loja, o que resta é a procedência (QLD-11) e a reputação do SmartScr
   título, a versão e o sistema, sem dado pessoal. O usuário anexa o `.zip` à mão. Sem telemetria.
 - **Pronto quando.** A issue abre com o modelo do DOC-06.
 
+### 3.11 DAD — Editar e exportar os dados
+
+Pedido do dono em 10/12/2026: de uma captura de 1 h, ficar só com os 10 s que interessam, e poder exportar já filtrado.
+**A regra que vale para os três itens:** nenhuma edição muda o arquivo original. Cada uma grava uma captura nova, com o
+que foi feito escrito nela (a origem, o CRC dela, o intervalo e a operação), e o projeto passa a apontar para a nova.
+
+**DAD-01 — Recortar e ficar só com o trecho** · P1 · M
+- **Por quê.** Uma hora a 400 kS/s são 1,44 G amostras (2,9 GB); 10 s são 8 MB. O `.shproj` guarda só o caminho da
+  captura, então o peso está no arquivo apontado: a pirâmide, as materializações e a cópia para outro computador são
+  sempre do arquivo inteiro. Hoje o trecho sai pelo Exportar dados, mas o projeto continua na captura grande.
+- **Como.**
+  - **O gesto:** na vista de tempo, com a região escolhida (os cursores C1 e C2, a janela visível ou dois tempos
+    digitados), **Recortar neste trecho…** no menu de contexto, na barra (no Mais) e na paleta. O diálogo mostra o antes
+    e o depois (a duração, as amostras, os MB) e o nome do arquivo novo.
+  - **Sem perda:** os códigos do ADC copiados bit a bit, em blocos (a memória não depende do tamanho), com todos os
+    canais e o corte no começo de um ciclo de canais. O `--export-hdf5` do motor já grava os códigos de um intervalo com
+    o cabeçalho; a conferir antes: o que o leitor faz com o instante do início e com o número de amostras do cabeçalho
+    bruto. A hora do trecho é a da captura mais o começo dele.
+  - **No projeto:** a captura nova toma o lugar da antiga, com as vistas, as receitas, os cursores e as anotações
+    andados para o tempo novo (o que cai fora do trecho é listado antes). Um comando da pilha: o Desfazer volta à
+    captura inteira.
+  - **O original:** fica onde está. **Mandar o original para a lixeira** é uma ação à parte, desmarcada, só depois de
+    a captura nova ser relida e conferida, e recusada se outra fonte do projeto o usa.
+- **Pronto quando.** Os códigos do recorte iguais aos do intervalo no original, em todas as versões do cabeçalho e com
+  1 a 8 canais; a FFT do recorte igual à da mesma região no original; 10 s de 1 h sintética em menos de 1 s e com menos
+  de 200 MB de pico; salvar, fechar e reabrir o projeto sem o original na máquina; o SHA-256 do original não muda.
+
+**DAD-02 — As outras edições** · P2 · G · depois do DAD-01
+- **Como.** Na ordem do uso provável, cada uma com a mesma regra (a captura nova, o original intacto, o Desfazer):
+  - **Vários recortes de uma vez:** um arquivo por região marcada nas anotações (os eventos de uma campanha).
+  - **Dividir no cursor** e **tirar um trecho do meio:** saem duas capturas, cada uma com a hora dela. As pontas nunca
+    são coladas: a emenda quebra a fase e inventa supraharmônicos.
+  - **Só alguns canais:** tirar os que não interessam.
+  - **Reduzir a taxa:** a decimação com o filtro antialias, com a faixa útil que sobra escrita no diálogo e no arquivo.
+  - **Marcar um trecho como ruim** (um conector solto, uma saturação): as contas e as estatísticas pulam o trecho, e o
+    gráfico o mostra sombreado.
+  - **Corrigir os dados sobre a captura:** o título, a descrição, o nome, a grandeza, a sonda e o ganho de cada canal,
+    com o valor de antes guardado. As amostras não mudam.
+- **O que não entra:** mudar o valor de uma amostra à mão ou interpolar por cima de um defeito. O arquivo deixaria de
+  ser uma medida.
+- **Pronto quando.** Cada edição com o teste contra uma conta direta no NumPy e com o Desfazer; a decimação com a
+  rejeição medida acima da nova metade da taxa.
+
+**DAD-03 — Exportar com o filtro aplicado** · P1 · P
+- **Por quê.** O Exportar dados já aplica as transformações do traço (o filtro, a integral…), mas como padrão e sem
+  dizer quais; e a saída Captura, a que volta ao projeto, para em 40 milhões de valores (100 s de um canal a 400 kS/s).
+- **Como.**
+  - O padrão passa a ser **os dados originais**. **Aplicar as transformações** é uma opção desmarcada, que lista o que
+    cada traço vai levar ("Passa-baixas de 2 kHz, ordem 4"). O diálogo lembra o formato e a região da última vez, e
+    nunca esta opção.
+  - Sem transformação no traço, um filtro pode ser escolhido só para aquela exportação, sem mudar a vista.
+  - O nome do arquivo ganha "filtrado", e os metadados dizem que **os dados originais não estão nele** e como foram
+    filtrados (a proveniência já leva a receita).
+  - A saída Captura em blocos, sem o limite dos 40 milhões.
+  - O filtro começa antes do trecho (a margem da cadeia): as bordas do arquivo não têm o transitório.
+- **Pronto quando.** Sem mexer em nada, sai o original; com a opção, cada formato traz os mesmos números da tela; as
+  bordas iguais às da captura inteira filtrada; 1 h filtrada com a memória constante.
+
 ---
 
 ## 4. O roteiro em ondas
@@ -1324,7 +1382,7 @@ planeja uma.
 | **0. A fundação** | DOC-01, QLD-01, QLD-02 (o motor), QLD-08, QLD-10, QLD-11, UX-01, VIS-01, DES-01 (a linha de base), AQ-01 (no host; a placa valida depois), UX-03 (marcar com o dono) | v1.1.5 | As catracas na CI; o inglês sem texto em português; o cartão fora dos dados; os benchmarks com histórico |
 | **1. O movimento e o visual** | MOV-01 a MOV-07, MOV-11, VIS-02 a VIS-06, VIS-08, VIS-12, UX-02 | v1.2.5 | As fotos da regressão visual aprovadas pelo dono; o MOV-11 verde; nenhum benchmark pior |
 | **2. A estrutura** | EST-01 a EST-05, EST-09, QLD-03 (se decidido), QLD-04, QLD-06, QLD-07, AQ-02 | v1.3.5 | Nenhuma mudança visível; nenhum benchmark pior; a catraca de complexidade abaixo de 90; a interface nos três sistemas |
-| **3. O desempenho** | DES-02 a DES-08, DES-10, MOV-04, VIS-07, VIS-09, VIS-10 | v1.4.5 | As metas da seção 5 para a partida, a memória e o instalador |
+| **3. O desempenho e a edição dos dados** | DES-02, DAD-01, DAD-03 (estes três saem na v1.4.0), DES-03 a DES-08, DES-10, DAD-02, MOV-04, VIS-07, VIS-09, VIS-10 | v1.4.5 | As metas da seção 5 para a partida, a memória e o instalador; um recorte de 10 s de 1 h em menos de 1 s, sem perda |
 | **4. A ciência** | CIE-12, CIE-02, CIE-01, CIE-07, CIE-04, CIE-05, CIE-06, CIE-11, UX-04, UX-05 | v1.5.0 e v1.5.5 | Cada método validado contra a referência; o relatório de validação publicado |
 | **5. A plataforma** | EST-03 (se não saiu antes), EST-06, EST-07, EST-08, CIE-09, CIE-10, CIE-13, DOC-02 a DOC-09, DIS-01 a DIS-04, DIS-06, MOV-08 a MOV-10, VIS-11, UX-06, UX-07, QLD-05 | v1.6.5 | O site, a loja, as extensões; o pyright da interface < 300 |
 | **6. O ADC novo** | AQ-03, AQ-04, AQ-09, CIE-03, AQ-05, AQ-06, AQ-07, AQ-08, AQ-10, AQ-11 | v1.7.x | Quando a placa nova existir; 1 h sem perder amostra |
@@ -1463,8 +1521,10 @@ Cada prompt abaixo é para colar numa sessão nova, na raiz do repositório. Tod
 > EST-09), e a catraca de complexidade desce a cada passo. Pergunte ao dono sobre o QLD-03 antes de começar.
 
 **Onda 3:**
-> Implemente a Onda 3 do `docs/master-plan.md` (o desempenho). Para cada item, registre a medida antes no benchmark
-> (DES-01), implemente e registre a medida depois. Cumpra as metas da seção 5 ou explique no plano por que não.
+> Implemente a Onda 3 do `docs/master-plan.md` (o desempenho e a edição dos dados): primeiro o DES-02, o DAD-01 e o
+> DAD-03, e lance a v1.4.0 com eles; depois o resto, com o DAD-02. Para cada item de desempenho, registre a medida antes
+> no benchmark (DES-01), implemente e registre a medida depois. Cumpra as metas da seção 5 ou explique no plano por que
+> não. Nenhuma edição toca no arquivo original.
 
 **Onda 4:**
 > Implemente a Onda 4 do `docs/master-plan.md` (a ciência), começando pelo CIE-12 e pelo CIE-02. Para o CIE-01,
