@@ -107,6 +107,18 @@ def _niveis_acima(base_min: np.ndarray, base_max: np.ndarray, flutuante: bool) -
     return niveis
 
 
+def _vetor_validado(amostras: np.ndarray | Sequence, n_canais: int, amostras_por_leitura: int) -> np.ndarray:
+    """As amostras como um vetor 1-D, com os parâmetros da leitura conferidos."""
+    if n_canais < 1:
+        raise ValueError(f"n_canais deve ser >= 1 (recebido {n_canais}).")
+    if amostras_por_leitura < BLOCO_BASE or amostras_por_leitura % BLOCO_BASE:
+        raise ValueError(f"amostras_por_leitura deve ser múltiplo de {BLOCO_BASE} (recebido {amostras_por_leitura}).")
+    dados = amostras if isinstance(amostras, np.ndarray) else np.asarray(amostras)
+    if dados.ndim != 1:
+        raise ValueError(f"as amostras devem ser um vetor 1-D (recebido {dados.ndim}-D).")
+    return dados
+
+
 def construir(amostras: np.ndarray | Sequence, n_canais: int = 1, *,
               progresso: Callable[[float], None] | None = None,
               cancelado: Callable[[], bool] | None = None,
@@ -121,13 +133,7 @@ def construir(amostras: np.ndarray | Sequence, n_canais: int = 1, *,
     leitura chama ``progresso(fração)``; antes de cada uma, ``cancelado()``, e levanta :class:`Cancelado` se ele
     devolver verdadeiro. Devolve uma :class:`Piramide` por canal, na ordem dos canais no arquivo.
     """
-    if n_canais < 1:
-        raise ValueError(f"n_canais deve ser >= 1 (recebido {n_canais}).")
-    if amostras_por_leitura < BLOCO_BASE or amostras_por_leitura % BLOCO_BASE:
-        raise ValueError(f"amostras_por_leitura deve ser múltiplo de {BLOCO_BASE} (recebido {amostras_por_leitura}).")
-    dados = amostras if isinstance(amostras, np.ndarray) else np.asarray(amostras)
-    if dados.ndim != 1:
-        raise ValueError(f"as amostras devem ser um vetor 1-D (recebido {dados.ndim}-D).")
+    dados = _vetor_validado(amostras, n_canais, amostras_por_leitura)
     dtype = dados.dtype
     flutuante = np.issubdtype(dtype, np.floating)
     n = len(dados) // n_canais

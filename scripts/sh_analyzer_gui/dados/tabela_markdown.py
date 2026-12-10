@@ -59,6 +59,23 @@ def _alinhamento(celula: str) -> str:
     return "centro" if esquerda and direita else "direita" if direita else "esquerda" if esquerda else ""
 
 
+def _celula_alinhada(celula: str, largura: int, modo: str, separacao: bool) -> str:
+    """A célula na largura da coluna, alinhada pelo ``modo``; na linha de separação, os traços com os dois-pontos do
+    alinhamento."""
+    if separacao:
+        traco = "-" * largura
+        if modo in ("esquerda", "centro"):
+            traco = ":" + traco[1:]
+        if modo in ("direita", "centro"):
+            traco = traco[:-1] + ":"
+        return traco
+    if modo == "direita":
+        return celula.rjust(largura)
+    if modo == "centro":
+        return celula.center(largura)
+    return celula.ljust(largura)
+
+
 def alinhar(linhas: list[str]) -> list[str]:
     """A tabela com as colunas alinhadas: todas as linhas com o mesmo número de células (as que faltam, vazias), cada
     coluna da largura da maior célula e a linha de separação com os traços dessa largura. O recuo da primeira linha
@@ -81,20 +98,7 @@ def alinhar(linhas: list[str]) -> list[str]:
     for t, sep in zip(tabela, separacao):
         partes = []
         for j, celula in enumerate(t):
-            largura, modo = larguras[j], alinhamentos[j]
-            if sep:
-                traco = "-" * largura
-                if modo in ("esquerda", "centro"):
-                    traco = ":" + traco[1:]
-                if modo in ("direita", "centro"):
-                    traco = traco[:-1] + ":"
-                partes.append(traco)
-            elif modo == "direita":
-                partes.append(celula.rjust(largura))
-            elif modo == "centro":
-                partes.append(celula.center(largura))
-            else:
-                partes.append(celula.ljust(largura))
+            partes.append(_celula_alinhada(celula, larguras[j], alinhamentos[j], sep))
         saida.append(recuo + "| " + " | ".join(partes) + " |")
     return saida
 

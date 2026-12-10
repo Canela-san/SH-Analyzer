@@ -218,6 +218,39 @@ def _campo(dados: dict, nome: str, tipo, onde: str):
     return valor
 
 
+def _fonte_de_dict(f, onde: str) -> FonteSalva:
+    """Uma fonte do projeto: o caminho, o tamanho e o CRC da captura, e o que a abre sem cabeçalho."""
+    if not isinstance(f, dict):
+        raise ProjetoInvalido(f"{onde} não é um objeto")
+    crc = f.get("crc32_amostras")
+    if crc is not None and (not isinstance(crc, int) or isinstance(crc, bool)):
+        raise ProjetoInvalido(f"o CRC de {onde} é inválido: {crc!r}")
+    return FonteSalva(id=_campo(f, "id", str, onde), caminho=_campo(f, "caminho", str, onde),
+                      caminho_absoluto=_campo(f, "caminho_absoluto", str, onde),
+                      tamanho=_campo(f, "tamanho", int, onde), crc32_amostras=crc,
+                      formato=f.get("formato", "uint16"),
+                      sem_cabecalho=_sem_cabecalho(f.get("sem_cabecalho"), onde),
+                      pacote=str(f.get("pacote", "")), membro=str(f.get("membro", "")))
+
+
+def _traco_de_dict(t, onde: str, ids: list[str], campos_da_receita: set[str]) -> TracoSalvo:
+    """Um traço de uma vista: a receita, de uma fonte das ``ids``."""
+    if not isinstance(t, dict):
+        raise ProjetoInvalido(f"{onde} não é um objeto")
+    desconhecidos = set(t) - campos_da_receita - {"id"}
+    if desconhecidos:
+        raise ProjetoInvalido(f"{onde} tem campos desconhecidos: {', '.join(sorted(desconhecidos))}")
+    try:
+        receita = ReceitaDoTraco.de_dict(t)
+    except TypeError as e:
+        raise ProjetoInvalido(f"{onde} está incompleto ({e})") from None
+    except ReceitaInvalida as e:
+        raise ProjetoInvalido(f"{onde}: {e}") from None
+    if receita.fonte not in ids:
+        raise ProjetoInvalido(f"{onde} aponta para uma fonte que não está no projeto")
+    return TracoSalvo(_campo(t, "id", str, onde), receita)
+
+
 def de_dict(dados) -> ProjetoSalvo:
     """O projeto de um JSON já lido. Levanta :class:`ProjetoInvalido` com a mensagem pronta."""
     if not isinstance(dados, dict) or dados.get("formato") != FORMATO:
@@ -231,18 +264,7 @@ def de_dict(dados) -> ProjetoSalvo:
 
     fontes = []
     for i, f in enumerate(_campo(dados, "fontes", list, "o projeto")):
-        onde = f"a fonte {i + 1}"
-        if not isinstance(f, dict):
-            raise ProjetoInvalido(f"{onde} não é um objeto")
-        crc = f.get("crc32_amostras")
-        if crc is not None and (not isinstance(crc, int) or isinstance(crc, bool)):
-            raise ProjetoInvalido(f"o CRC de {onde} é inválido: {crc!r}")
-        fontes.append(FonteSalva(id=_campo(f, "id", str, onde), caminho=_campo(f, "caminho", str, onde),
-                                 caminho_absoluto=_campo(f, "caminho_absoluto", str, onde),
-                                 tamanho=_campo(f, "tamanho", int, onde), crc32_amostras=crc,
-                                 formato=f.get("formato", "uint16"),
-                                 sem_cabecalho=_sem_cabecalho(f.get("sem_cabecalho"), onde),
-                                 pacote=str(f.get("pacote", "")), membro=str(f.get("membro", ""))))
+        fontes.append(_fonte_de_dict(f, f"a fonte {i + 1}"))
     ids = [f.id for f in fontes]
     if len(set(ids)) != len(ids):
         raise ProjetoInvalido("duas fontes com o mesmo id")
@@ -269,21 +291,7 @@ def _vista_de_dict(v, onde: str, ids: list[str], campos_da_receita: set[str]) ->
         raise ProjetoInvalido(f"{onde} não é um objeto")
     tracos = []
     for j, t in enumerate(_campo(v, "tracos", list, onde)):
-        onde_t = f"o traço {j + 1} de {onde}"
-        if not isinstance(t, dict):
-            raise ProjetoInvalido(f"{onde_t} não é um objeto")
-        desconhecidos = set(t) - campos_da_receita - {"id"}
-        if desconhecidos:
-            raise ProjetoInvalido(f"{onde_t} tem campos desconhecidos: {', '.join(sorted(desconhecidos))}")
-        try:
-            receita = ReceitaDoTraco.de_dict(t)
-        except TypeError as e:
-            raise ProjetoInvalido(f"{onde_t} está incompleto ({e})") from None
-        except ReceitaInvalida as e:
-            raise ProjetoInvalido(f"{onde_t}: {e}") from None
-        if receita.fonte not in ids:
-            raise ProjetoInvalido(f"{onde_t} aponta para uma fonte que não está no projeto")
-        tracos.append(TracoSalvo(_campo(t, "id", str, onde_t), receita))
+        tracos.append(_traco_de_dict(t, f"o traço {j + 1} de {onde}", ids, campos_da_receita))
     nome, tipo = _campo(v, "nome", str, onde), _campo(v, "tipo", str, onde)
     if not nome.strip():
         raise ProjetoInvalido(f"{onde} está sem nome")

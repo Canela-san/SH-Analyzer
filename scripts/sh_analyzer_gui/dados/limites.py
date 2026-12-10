@@ -47,6 +47,27 @@ class LimiteInvalido(ValueError):
     """A curva não serve (o motivo vai na mensagem, para a tela)."""
 
 
+def _pontos_validados(pontos) -> tuple[tuple[float, float], ...]:
+    """Os pontos da curva (Hz, dB) como pares de números, com dois ou mais, positivos e finitos, em ordem crescente e
+    com no máximo dois na mesma frequência (um degrau); senão, :class:`LimiteInvalido` com o motivo."""
+    try:
+        pontos = tuple((float(f), float(n)) for f, n in pontos)
+    except (TypeError, ValueError):
+        raise LimiteInvalido("os pontos são pares (frequência em Hz, nível em dB)") from None
+    if len(pontos) < 2:
+        raise LimiteInvalido("a curva precisa de dois pontos ou mais")
+    if len(pontos) > MAXIMO_DE_PONTOS:
+        raise LimiteInvalido(f"pontos demais: {len(pontos)} (até {MAXIMO_DE_PONTOS})")
+    for f, n in pontos:
+        if not (math.isfinite(f) and f > 0 and math.isfinite(n)):
+            raise LimiteInvalido(f"ponto inválido: {f!r} Hz, {n!r} dB (a frequência positiva, o nível finito)")
+    if any(b[0] < a[0] for a, b in zip(pontos, pontos[1:], strict=False)):
+        raise LimiteInvalido("as frequências têm de vir em ordem crescente")
+    if any(a[0] == b[0] == c[0] for a, b, c in zip(pontos, pontos[1:], pontos[2:], strict=False)):
+        raise LimiteInvalido("no máximo dois pontos na mesma frequência (um degrau)")
+    return pontos
+
+
 @dataclass(frozen=True)
 class CurvaLimite:
     nome: str
@@ -61,21 +82,7 @@ class CurvaLimite:
             raise LimiteInvalido(f"grandeza inválida: {self.grandeza!r} (use {', '.join(GRANDEZAS)})")
         if not isinstance(self.fonte, str):
             raise LimiteInvalido("a fonte é um texto")
-        try:
-            pontos = tuple((float(f), float(n)) for f, n in self.pontos)
-        except (TypeError, ValueError):
-            raise LimiteInvalido("os pontos são pares (frequência em Hz, nível em dB)") from None
-        if len(pontos) < 2:
-            raise LimiteInvalido("a curva precisa de dois pontos ou mais")
-        if len(pontos) > MAXIMO_DE_PONTOS:
-            raise LimiteInvalido(f"pontos demais: {len(pontos)} (até {MAXIMO_DE_PONTOS})")
-        for f, n in pontos:
-            if not (math.isfinite(f) and f > 0 and math.isfinite(n)):
-                raise LimiteInvalido(f"ponto inválido: {f!r} Hz, {n!r} dB (a frequência positiva, o nível finito)")
-        if any(b[0] < a[0] for a, b in zip(pontos, pontos[1:], strict=False)):
-            raise LimiteInvalido("as frequências têm de vir em ordem crescente")
-        if any(a[0] == b[0] == c[0] for a, b, c in zip(pontos, pontos[1:], pontos[2:], strict=False)):
-            raise LimiteInvalido("no máximo dois pontos na mesma frequência (um degrau)")
+        pontos = _pontos_validados(self.pontos)
         object.__setattr__(self, "nome", self.nome.strip())
         object.__setattr__(self, "fonte", self.fonte.strip())
         object.__setattr__(self, "pontos", pontos)

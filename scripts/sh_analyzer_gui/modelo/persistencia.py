@@ -88,6 +88,24 @@ def descrever(projeto: Projeto, pasta: Path, *, layout: dict[str, str] | None = 
                         versao_do_aplicativo, projeto.modelos_de_captura, projeto.figuras)
 
 
+def _reabrir(origem: FonteSalva, local: Path | None, pasta: Path,
+             abrir: Callable[..., Fonte]) -> tuple[FonteDoProjeto | None, list[Aviso]]:
+    """A fonte ``origem`` aberta de ``local`` (``None`` se não foi achada ou não abre), e os avisos dela."""
+    if local is None:
+        return None, [Aviso("erro", f"{origem.nome}: a captura não foi encontrada (nem pelo CRC das amostras) "
+                                    f"em {origem.caminho_absoluto}")]
+    try:
+        fonte = FonteDoProjeto(abrir(local, formato=origem.formato, parametros=origem.sem_cabecalho), origem.id)
+        if origem.pacote:
+            fonte.pacote = (origem.pacote, origem.membro)
+    except ErroSHAN as e:
+        return None, [Aviso("erro", f"{origem.nome}: {e}")]
+    if local.resolve() != Path(origem.caminho_absoluto).resolve() and \
+            local.resolve() != (pasta / origem.caminho).resolve():
+        return fonte, [Aviso("info", f"{origem.nome}: reencontrada pelo CRC em {local}")]
+    return fonte, []
+
+
 def montar(salvo: ProjetoSalvo, caminho: Path | None, pasta: Path, *,
            abrir: Callable[..., Fonte] = abrir_fonte,
            crc_de: Callable[[Path], int | None] = crc_das_amostras,
@@ -101,22 +119,8 @@ def montar(salvo: ProjetoSalvo, caminho: Path | None, pasta: Path, *,
     avisos: list[Aviso] = []
     for origem in salvo.fontes:
         local = localizar_fonte(origem, Path(pasta), crc_de, pastas_extras)
-        fonte = None
-        if local is None:
-            avisos.append(Aviso("erro", f"{origem.nome}: a captura não foi encontrada (nem pelo CRC das amostras) "
-                                        f"em {origem.caminho_absoluto}"))
-        else:
-            try:
-                fonte = FonteDoProjeto(abrir(local, formato=origem.formato, parametros=origem.sem_cabecalho),
-                                       origem.id)
-                if origem.pacote:
-                    fonte.pacote = (origem.pacote, origem.membro)
-            except ErroSHAN as e:
-                avisos.append(Aviso("erro", f"{origem.nome}: {e}"))
-            else:
-                if local.resolve() != Path(origem.caminho_absoluto).resolve() and \
-                        local.resolve() != (Path(pasta) / origem.caminho).resolve():
-                    avisos.append(Aviso("info", f"{origem.nome}: reencontrada pelo CRC em {local}"))
+        fonte, dela = _reabrir(origem, local, Path(pasta), abrir)
+        avisos += dela
         projeto._inserir_fonte(fonte if fonte is not None else FonteDoProjeto.ausente(origem))
     for salva in salvo.vistas:
         vista = Vista(salva.nome, salva.tipo, salva.id,

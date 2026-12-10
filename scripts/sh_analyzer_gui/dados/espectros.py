@@ -115,11 +115,7 @@ class OpcoesDoEspectro:
         for nome, aceitos in (("metodo", METODOS), ("escala", ESCALAS), ("trecho", TRECHOS), ("modo", MODOS)):
             if getattr(self, nome) not in aceitos:
                 raise OpcoesInvalidas(f"{nome} inválido: {getattr(self, nome)!r} (use {', '.join(aceitos)})")
-        if not (isinstance(self.resolucao_hz, (int, float)) and math.isfinite(self.resolucao_hz)
-                and self.resolucao_hz > 0):
-            raise OpcoesInvalidas(f"resolução inválida: {self.resolucao_hz!r} (Hz, positiva)")
-        if not (isinstance(self.picos, int) and not isinstance(self.picos, bool) and 0 <= self.picos <= 50):
-            raise OpcoesInvalidas(f"número de picos inválido: {self.picos!r} (de 0 a 50)")
+        self._conferir_a_resolucao_e_os_picos()
         if self.escala == "rms" and self.modo == "ruido":
             raise OpcoesInvalidas("o valor RMS por bin só existe no modo tom (no modo ruído, cada bin é uma densidade)")
         for nome in ("frequencia_log", "harmonicos", "diferenca", "faixas_cenelec", "faixa_da_sonda"):
@@ -127,6 +123,16 @@ class OpcoesDoEspectro:
                 raise OpcoesInvalidas(f"{nome} tem de ser verdadeiro ou falso")
         if self.janela not in JANELAS:
             raise OpcoesInvalidas(f"janela inválida: {self.janela!r} (use {', '.join(n for n in JANELAS if n)})")
+        self._conferir_os_ciclos_e_a_vista()
+
+    def _conferir_a_resolucao_e_os_picos(self) -> None:
+        if not (isinstance(self.resolucao_hz, (int, float)) and math.isfinite(self.resolucao_hz)
+                and self.resolucao_hz > 0):
+            raise OpcoesInvalidas(f"resolução inválida: {self.resolucao_hz!r} (Hz, positiva)")
+        if not (isinstance(self.picos, int) and not isinstance(self.picos, bool) and 0 <= self.picos <= 50):
+            raise OpcoesInvalidas(f"número de picos inválido: {self.picos!r} (de 0 a 50)")
+
+    def _conferir_os_ciclos_e_a_vista(self) -> None:
         if self.ciclos is not None and not (isinstance(self.ciclos, int) and not isinstance(self.ciclos, bool)
                                             and 1 <= self.ciclos <= MAXIMO_DE_CICLOS):
             raise OpcoesInvalidas(f"ciclos inválidos: {self.ciclos!r} (de 1 a {MAXIMO_DE_CICLOS}, ou todos)")
