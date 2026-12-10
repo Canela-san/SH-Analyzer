@@ -2,7 +2,12 @@
 
 Um mixin da ``JanelaPrincipal`` (EST-01): os atributos que ele usa e não cria vêm de ``self``."""
 
+# O self de um mixin é a classe que o compõe, e não uma base dele: só esta conferência do pyright não vale aqui.
+# pyright: reportGeneralTypeIssues=false
+
 from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import (
@@ -37,9 +42,12 @@ from .constantes import (
     LARGURA_DO_PROJETO,
 )
 
+if TYPE_CHECKING:
+    from ..janela import JanelaPrincipal
+
 
 class PaineisDaJanela:
-    def _criar_alfinetes(self) -> None:
+    def _criar_alfinetes(self: JanelaPrincipal) -> None:
         """O alfinete de cada painel da Análise (componentes/painel_solto.py): fixo ao lado das vistas (o padrão) ou
         solto por cima delas. O do Caderno nasce depois da área central da janela (:meth:`_criar_alfinete_do_caderno`).
         As ações de fixar e soltar vão para a paleta."""
@@ -68,7 +76,7 @@ class PaineisDaJanela:
             self.acoes[f"fixar_{nome}"] = painel.acao_fixar
             self._acoes_da_analise.add(f"fixar_{nome}")
 
-    def _criar_alfinete_do_caderno(self) -> None:
+    def _criar_alfinete_do_caderno(self: JanelaPrincipal) -> None:
         """O Caderno nasce solto, por cima, à direita: a nota rápida não empurra o gráfico (quem quiser, fixa)."""
         caderno = self.paineis["caderno"] = PainelFixavel(
             self.dock_caderno,
@@ -92,7 +100,7 @@ class PaineisDaJanela:
         self.dock_caderno.titulo.adicionar_botao(fechar)
         self.acoes["fixar_caderno"] = caderno.acao_fixar
 
-    def _criar_recolher_e_trilhos(self) -> None:
+    def _criar_recolher_e_trilhos(self: JanelaPrincipal) -> None:
         """Recolher e abrir os painéis (componentes/painel.py): a seta de cada um e o trilho que ele deixa na borda da
         área central quando recolhido. Tudo passa pela ação de mostrar ou recolher do painel (Ctrl+B, Ctrl+I, Ctrl+J),
         e o trilho aparece e some com ela (também quando o layout salvo é restaurado)."""
@@ -172,7 +180,7 @@ class PaineisDaJanela:
             self.trilhos[lado].setVisible(not alternar.isChecked())
             alternar.toggled.connect(lambda aberto, t=self.trilhos[lado]: t.setVisible(not aberto))
 
-    def abrir_painel_de_baixo(self, indice: int) -> None:
+    def abrir_painel_de_baixo(self: JanelaPrincipal, indice: int) -> None:
         """Abre o painel de baixo na página ``indice`` (a aba do trilho)."""
         self.dock_inferior.show()
         self.painel_inferior.setCurrentIndex(indice)
@@ -180,18 +188,18 @@ class PaineisDaJanela:
     # VIS-05: sem medida nem tarefa, o painel de baixo começa recolhido (só as abas, no trilho) e abre sozinho na
     # primeira; depois que o usuário o abre ou recolhe, a escolha é dele e fica gravada.
 
-    def _painel_de_baixo_automatico(self) -> bool:
+    def _painel_de_baixo_automatico(self: JanelaPrincipal) -> bool:
         return ler_texto(CHAVE_DO_PAINEL_DE_BAIXO, "automatico") == "automatico"
 
-    def _painel_de_baixo_escolhido(self, *_a) -> None:
+    def _painel_de_baixo_escolhido(self: JanelaPrincipal, *_a) -> None:
         gravar(CHAVE_DO_PAINEL_DE_BAIXO, "do_usuario")
 
-    def _recolher_o_painel_de_baixo_vazio(self) -> None:
+    def _recolher_o_painel_de_baixo_vazio(self: JanelaPrincipal) -> None:
         sem_nada = not self.tabela_de_medidas.medidas and not self.tarefas.visiveis
         if self._painel_de_baixo_automatico() and sem_nada:
             self.dock_inferior.hide()
 
-    def _abrir_o_painel_de_baixo_sozinho(self, n: int) -> None:
+    def _abrir_o_painel_de_baixo_sozinho(self: JanelaPrincipal, n: int) -> None:
         if (
             n > 0
             and self._painel_de_baixo_automatico()
@@ -200,18 +208,18 @@ class PaineisDaJanela:
         ):
             self.dock_inferior.show()
 
-    def _criar_projeto(self) -> QWidget:
+    def _criar_projeto(self: JanelaPrincipal) -> QWidget:
         self.painel_projeto = PainelDoProjeto(self.acoes["abrir"])
         self.filtro_do_projeto = self.painel_projeto.filtro
         return self.painel_projeto
 
-    def _criar_inspetor(self) -> QWidget:
+    def _criar_inspetor(self: JanelaPrincipal) -> QWidget:
         self.inspetor = Inspetor()
         self.inspetor.da_vista.ajudaPedida.connect(lambda: self.abrir_ajuda())
         self.inspetor.do_traco.processamento.dialogos_de = lambda: self.controle.dialogos
         return self.inspetor
 
-    def _criar_painel_inferior(self) -> PainelComAbas:
+    def _criar_painel_inferior(self: JanelaPrincipal) -> PainelComAbas:
         painel = PainelComAbas("painel_inferior")
         self.tabela_de_medidas = TabelaDeMedidas()
         self.tabela_de_medidas.medidasMostradas.connect(self._abrir_o_painel_de_baixo_sozinho)
@@ -227,7 +235,7 @@ class PaineisDaJanela:
         self.vistas.currentChanged.connect(lambda _i: self.lista_de_anotacoes.mostrar(self.vistas.currentWidget()))
         return painel
 
-    def _contagem_de_tarefas(self, n: int) -> None:
+    def _contagem_de_tarefas(self: JanelaPrincipal, n: int) -> None:
         self._abrir_o_painel_de_baixo_sozinho(n)
         if isValid(self.painel_inferior):
             self.painel_inferior.definir_contagem(ABA_TAREFAS, n, "acento")
@@ -236,12 +244,12 @@ class PaineisDaJanela:
                 ativas[0].nome + (f" (+{len(ativas) - 1})" if len(ativas) > 1 else "") if ativas else ""
             )
 
-    def _contagem_de_avisos(self, n: int, nivel: str) -> None:
+    def _contagem_de_avisos(self: JanelaPrincipal, n: int, nivel: str) -> None:
         if isValid(self.painel_inferior):
             self.painel_inferior.definir_contagem(ABA_AVISOS, n, {"info": "acento"}.get(nivel, nivel))
 
     def _criar_dock(
-        self,
+        self: JanelaPrincipal,
         nome: str,
         titulo: str,
         corpo: QWidget,

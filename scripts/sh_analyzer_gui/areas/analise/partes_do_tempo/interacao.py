@@ -2,9 +2,13 @@
 
 Um mixin da ``VistaDeTempo`` (EST-02): os atributos que ele usa e não cria vêm de ``self``."""
 
+# O self de um mixin é a classe que o compõe, e não uma base dele: só esta conferência do pyright não vale aqui.
+# pyright: reportGeneralTypeIssues=false
+
 from __future__ import annotations
 
 import math
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pyqtgraph as pg
@@ -23,9 +27,12 @@ from ....tema.aplicar import aparencia
 from ....tema.tokens import cor_do_traco
 from .comuns import MAXIMO_DO_HISTORICO
 
+if TYPE_CHECKING:
+    from ..vista_tempo import VistaDeTempo
+
 
 class InteracaoDaVistaDeTempo:
-    def _esc(self) -> None:
+    def _esc(self: VistaDeTempo) -> None:
         """O Esc: desarma o zoom em caixa, larga a anotação e, por último, solta o cursor (as setas voltam a andar o
         gráfico)."""
         if self.acao_caixa.isChecked():
@@ -34,13 +41,13 @@ class InteracaoDaVistaDeTempo:
         if not self.anotacoes.esc():
             self._cursores.soltar()
 
-    def numero_da_caixa(self, caixa) -> int:
+    def numero_da_caixa(self: VistaDeTempo, caixa) -> int:
         """A faixa de uma caixa, como as anotações a guardam (sobrepondo, a primeira dos traços)."""
         if self.sobrepor:
             return min((t.receita.faixa for t in self.vista.tracos), default=0)
         return next((n for n, f in self.faixas.items() if f.getViewBox() is caixa), 0)
 
-    def _andar_escolhido(self, dx: int, dy: int, grande: bool) -> bool:
+    def _andar_escolhido(self: VistaDeTempo, dx: int, dy: int, grande: bool) -> bool:
         """As setas andam primeiro as anotações escolhidas (1 px; Shift: 10) e o cursor escolhido (uma amostra;
         Shift: 10); sem nada escolhido (ou depois do Esc), o gráfico."""
         passos = 10 if grande else 1
@@ -48,7 +55,7 @@ class InteracaoDaVistaDeTempo:
             return True
         return bool(dx) and self.mover_cursor(dx * passos)
 
-    def _valores_em(self, faixa: pg.PlotItem, x: float, _y: float) -> list[Leitura]:
+    def _valores_em(self: VistaDeTempo, faixa: pg.PlotItem, x: float, _y: float) -> list[Leitura]:
         """O "Valores" da vista de tempo: em cada traço visível da faixa, o mínimo e o máximo da coluna do mouse (de
         perto, a amostra), com o nome e a unidade do traço."""
         saida = []
@@ -65,17 +72,17 @@ class InteracaoDaVistaDeTempo:
 
     # ------------------------------------------------------------------ montar as faixas
 
-    def _fonte_do(self, traco: Traco) -> FonteDoProjeto | None:
+    def _fonte_do(self: VistaDeTempo, traco: Traco) -> FonteDoProjeto | None:
         try:
             return self.projeto.fonte(traco.receita.fonte)
         except KeyError:
             return None
 
-    def _caixas_das_anotacoes(self) -> list:
+    def _caixas_das_anotacoes(self: VistaDeTempo) -> list:
         """As caixas à vista, com a faixa que uma anotação posta nelas leva."""
         return [(self.numero_da_caixa(f.getViewBox()), f.getViewBox()) for _n, f in sorted(self.faixas.items())]
 
-    def _medir_anotacao(self, a) -> ValorDaMedida:
+    def _medir_anotacao(self: VistaDeTempo, a) -> ValorDaMedida:
         """O valor da anotação de medida ``a``, das amostras do traço dela com a cadeia (guardado pelo trecho, pela
         receita e pela média do canal: a tela pede a cada pintura)."""
         traco = next((t for t in self.vista.tracos if t.id == a.do_traco), None)
@@ -108,7 +115,7 @@ class InteracaoDaVistaDeTempo:
             self._medidas_das_anotacoes[chave] = guardado
         return guardado
 
-    def mostrar_anotacao(self, aberta: bool = True) -> None:
+    def mostrar_anotacao(self: VistaDeTempo, aberta: bool = True) -> None:
         """Abre (ou fecha) a barra de anotação. Fechada, a ferramenta volta a ser a de escolher. Aberta, o V e o G
         são das ferramentas dela (escolher e a região)."""
         self.ferramentas.ceder_teclas((self.acao_valores, self.ferramentas.acao_grade), aberta)
@@ -122,19 +129,19 @@ class InteracaoDaVistaDeTempo:
     # ------------------------------------------------------------------ os cursores
 
     @property
-    def cursores(self) -> list[float] | None:
+    def cursores(self: VistaDeTempo) -> list[float] | None:
         """As posições de C1 e C2, em segundos (None: desligados)."""
         return self._cursores.posicoes
 
     @cursores.setter
-    def cursores(self, posicoes) -> None:
+    def cursores(self: VistaDeTempo, posicoes) -> None:
         self._cursores.posicoes = None if posicoes is None else [float(p) for p in posicoes]
 
     @property
-    def _linhas_dos_cursores(self) -> list[list[pg.InfiniteLine]]:
+    def _linhas_dos_cursores(self: VistaDeTempo) -> list[list[pg.InfiniteLine]]:
         return self._cursores.linhas
 
-    def armar_zoom_em_caixa(self, armado: bool = True) -> None:
+    def armar_zoom_em_caixa(self: VistaDeTempo, armado: bool = True) -> None:
         """Arma o zoom em caixa em todas as faixas (o próximo arrasto desenha a caixa) ou o desarma; a cruz no
         cursor do mouse diz que está armado. Um zoom feito desarma (o botão volta)."""
         if self.acao_caixa.isChecked() != armado:
@@ -147,7 +154,7 @@ class InteracaoDaVistaDeTempo:
         else:
             self.grafico.unsetCursor()
 
-    def ligar_cursores(self, ligar: bool = True) -> None:
+    def ligar_cursores(self: VistaDeTempo, ligar: bool = True) -> None:
         if self.acao_cursores.isChecked() != ligar:
             self.acao_cursores.setChecked(ligar)  # volta aqui pelo toggled
             return
@@ -157,22 +164,22 @@ class InteracaoDaVistaDeTempo:
             self._cursores.desligar()
         self._por_cursores()
 
-    def _por_cursores(self) -> None:
+    def _por_cursores(self: VistaDeTempo) -> None:
         """Os cursores em cada faixa (as faixas mudaram)."""
         self._cursores.por_nas([faixa.getViewBox() for faixa in self.faixas.values()])
 
-    def _cursores_mudaram(self) -> None:
+    def _cursores_mudaram(self: VistaDeTempo) -> None:
         if isValid(self):
             self._espera_da_medida.start()
 
-    def mover_cursor(self, passos: int) -> bool:
+    def mover_cursor(self: VistaDeTempo, passos: int) -> bool:
         """As setas: move o cursor ativo ``passos`` amostras (do primeiro traço)."""
         if self.cursores is None or not self.itens:
             return False
         taxa = next(iter(self.itens.values()))._taxa
         return self._cursores.andar(passos, 1.0 / taxa)
 
-    def regiao(self) -> tuple[float, float, bool] | None:
+    def regiao(self: VistaDeTempo) -> tuple[float, float, bool] | None:
         """A região a medir: entre os cursores, ou a janela visível."""
         if self.cursores is not None:
             a, b = sorted(self.cursores)
@@ -180,7 +187,7 @@ class InteracaoDaVistaDeTempo:
         janela = self.janela_de_tempo()
         return (janela[0], janela[1], False) if janela is not None else None
 
-    def emitir_regiao(self) -> None:
+    def emitir_regiao(self: VistaDeTempo) -> None:
         if not isValid(self):
             return
         regiao = self.regiao()
@@ -189,7 +196,7 @@ class InteracaoDaVistaDeTempo:
         else:
             self.semRegiao.emit()
 
-    def _traco_mudou(self, traco: Traco, campos) -> None:
+    def _traco_mudou(self: VistaDeTempo, traco: Traco, campos) -> None:
         if campos & {"faixa", "fonte"}:  # outra faixa, ou os dados da fonte (a captura localizada)
             self.reconstruir()
             return
@@ -238,7 +245,7 @@ class InteracaoDaVistaDeTempo:
         if "visivel" in campos or "cor" in campos:
             self._refazer_minimapa()
 
-    def _selecao_mudou(self, selecionados) -> None:
+    def _selecao_mudou(self: VistaDeTempo, selecionados) -> None:
         for traco, chip in self.chips.items():
             chip.definir(selecionado=traco in selecionados)
         for traco, item in self.itens.items():
@@ -249,10 +256,10 @@ class InteracaoDaVistaDeTempo:
 
     # ------------------------------------------------------------------ as escalas dos traços
 
-    def _tracos_selecionados_aqui(self) -> list[Traco]:
+    def _tracos_selecionados_aqui(self: VistaDeTempo) -> list[Traco]:
         return [t for t in self.selecao.tracos if t in self.itens]
 
-    def destravar_selecionados(self, destravar: bool = True) -> None:
+    def destravar_selecionados(self: VistaDeTempo, destravar: bool = True) -> None:
         """O cadeado: os traços selecionados nesta vista passam a ter a escala deles, no tempo e no Y (ou voltam a
         andar com os outros, na escala que ganharam)."""
         tracos = self._tracos_selecionados_aqui()
@@ -262,7 +269,7 @@ class InteracaoDaVistaDeTempo:
 
     # ------------------------------------------------------------------ selecionar
 
-    def _candidatos_para_grudar(self, caixa, x0: float, x1: float) -> tuple[np.ndarray, np.ndarray]:
+    def _candidatos_para_grudar(self: VistaDeTempo, caixa, x0: float, x1: float) -> tuple[np.ndarray, np.ndarray]:
         """As amostras (ou as colunas, de longe) dos traços visíveis da caixa, entre ``x0`` e ``x1``."""
         partes = [
             item.candidatos(x0, x1) for item in self.itens.values() if item.isVisible() and item.getViewBox() is caixa
@@ -271,7 +278,7 @@ class InteracaoDaVistaDeTempo:
             return np.empty(0), np.empty(0)
         return np.concatenate([p[0] for p in partes]), np.concatenate([p[1] for p in partes])
 
-    def traco_em(self, caixa, x: float, y: float) -> Traco | None:
+    def traco_em(self: VistaDeTempo, caixa, x: float, y: float) -> Traco | None:
         """O traço visível desta faixa mais perto do ponto ``(x, y)`` (nas unidades da vista), dentro do alcance do
         clique; empatados, o desenhado por cima (``graficos/clique.py``)."""
         return mais_perto(
@@ -280,12 +287,12 @@ class InteracaoDaVistaDeTempo:
             if item.isVisible() and item.getViewBox() is caixa
         )
 
-    def _clicou(self, x: float, y: float, modificadores) -> None:
+    def _clicou(self: VistaDeTempo, x: float, y: float, modificadores) -> None:
         self.tracoClicado.emit(self.traco_em(self.sender(), x, y), modificadores)
 
     # ------------------------------------------------------------------ Alt + arrastar (TR-07)
 
-    def _arrastar_no_tempo(self, caixa, x0: float, y0: float, x: float, fase: str) -> None:
+    def _arrastar_no_tempo(self: VistaDeTempo, caixa, x0: float, y0: float, x: float, fase: str) -> None:
         """Alt + arrastar anda no tempo o traço em que o arrasto começou: o deslocamento dele segue o mouse, e o gesto
         inteiro é um passo de desfazer. Começado fora de um traço, nada anda."""
         if fase == "inicio":
@@ -311,7 +318,7 @@ class InteracaoDaVistaDeTempo:
 
     # ------------------------------------------------------------------ o botão do meio
 
-    def _centro_pedido(self, x: float, y: float) -> None:
+    def _centro_pedido(self: VistaDeTempo, x: float, y: float) -> None:
         """O clique rápido do meio: o traço clicado (ou os selecionados nesta faixa) perde o deslocamento em Y, e o 0
         do eixo Y vai para o meio da faixa. O tempo fica onde está."""
         caixa = self.sender()
@@ -329,7 +336,7 @@ class InteracaoDaVistaDeTempo:
 
     # ------------------------------------------------------------------ tema
 
-    def _mira_movida(self, posicao) -> None:
+    def _mira_movida(self: VistaDeTempo, posicao) -> None:
         if not isValid(self):
             return
         caixas = [f.getViewBox() for f in self.faixas.values()]
@@ -338,14 +345,14 @@ class InteracaoDaVistaDeTempo:
         self.mira.mostrar(x, sob, caixas)
         self.miraMudou.emit(math.nan if x is None else x)
 
-    def _registrar_no_historico(self) -> None:
+    def _registrar_no_historico(self: VistaDeTempo) -> None:
         janela = self.janela_de_tempo()
         if janela is None or (self.historico and self.historico[-1] == janela):
             return
         self.historico.append(janela)
         del self.historico[:-MAXIMO_DO_HISTORICO]
 
-    def voltar(self) -> bool:
+    def voltar(self: VistaDeTempo) -> bool:
         """Volta ao zoom anterior do histórico (Backspace)."""
         self._parada.stop()
         self._registrar_no_historico()

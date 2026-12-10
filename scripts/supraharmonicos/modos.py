@@ -228,7 +228,7 @@ def executar_plotagem(args: argparse.Namespace, ctx: ContextoCaptura) -> None:
 
     desenhar = _vai_desenhar(args)
     if desenhar:
-        from . import plotagem  # só aqui o matplotlib é carregado; falha rápido, antes de ler a captura
+        from . import plotagem  # noqa: F401 (só aqui o matplotlib é carregado; falha rápido, antes de ler a captura)
 
     frequencia_total = _resolver_frequencia(args, ctx)
     fs_efetiva = frequencia_total / ctx.num_canais
@@ -275,6 +275,8 @@ def executar_plotagem(args: argparse.Namespace, ctx: ContextoCaptura) -> None:
 
     if not desenhar:
         return
+    from . import plotagem
+
     n_por_canal = len(next(iter(por_canal_tensao.values())))
     plotagem.plotar_multicanal(
         por_canal_tensao,

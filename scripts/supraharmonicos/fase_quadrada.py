@@ -564,7 +564,8 @@ def ajustar_segunda_ordem(
     gl = max(n_res - k - incomodos, 1)
     chi2 = float(np.sum(res.fun**2) / gl)
     try:
-        cov = np.linalg.inv(res.jac.T @ res.jac) * max(chi2, 1.0)
+        jac = np.asarray(res.jac)  # densa: o método não é o lsmr
+        cov = np.linalg.inv(jac.T @ jac) * max(chi2, 1.0)
         sigmas = np.sqrt(np.diag(cov))
     except np.linalg.LinAlgError:
         sigmas = np.full(k, math.nan)

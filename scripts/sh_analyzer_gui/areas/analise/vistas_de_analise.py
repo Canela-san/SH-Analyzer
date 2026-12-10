@@ -103,7 +103,7 @@ def _numero(valor: float, casas: int = 4) -> str:
     return decimal(f"{valor:.{casas}f}").replace("-", "−")
 
 
-class _ComSegundoTraco:
+class _ComSegundoTraco(VistaLigada):
     """O segundo traço da vista (o do eixo vertical do XY, a saída da transferência): o seletor, e o trecho dele no
     mesmo instante do primeiro (o deslocamento no tempo de cada traço vale; o que um não tem, sai dos dois)."""
 
@@ -204,7 +204,7 @@ def _botao_de_copiar(vista, nome: str, rotulo: str, dica: str, texto) -> QToolBu
 # ------------------------------------------------------------------ o XY e a potência (F7.3)
 
 
-class VistaDeXY(_ComSegundoTraco, VistaLigada):
+class VistaDeXY(_ComSegundoTraco):
     nome_da_conta = "XY"
     unidade_x = ""
 
@@ -937,7 +937,7 @@ class VistaDeQualidade(VistaLigada):
 CONFIANCA = 0.95
 
 
-class VistaDeTransferencia(_ComSegundoTraco, VistaLigada):
+class VistaDeTransferencia(_ComSegundoTraco):
     """A função de transferência H₁ da entrada (o traço da vista) para a saída (o segundo traço): o ganho e a fase com
     o intervalo de confiança de 95 %, e a coerência, contra a frequência em escala logarítmica."""
 

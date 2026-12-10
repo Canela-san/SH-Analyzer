@@ -2,9 +2,13 @@
 
 Um mixin da ``VistaDeEspectro`` (EST-02): os atributos que ele usa e não cria vêm de ``self``."""
 
+# O self de um mixin é a classe que o compõe, e não uma base dele: só esta conferência do pyright não vale aqui.
+# pyright: reportGeneralTypeIssues=false
+
 from __future__ import annotations
 
 import math
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pyqtgraph as pg
@@ -25,9 +29,12 @@ from ....tema.fontes import fonte_da_interface
 from ....tema.tokens import TAMANHOS, Tema, cor_do_traco
 from .comuns import OPACIDADE_DA_FAIXA, LinhasVerticais, ResultadoDoTraco
 
+if TYPE_CHECKING:
+    from ..vista_espectro import VistaDeEspectro
+
 
 class DesenhoDaVistaDeEspectro:
-    def _desenhar_faixas(self) -> None:
+    def _desenhar_faixas(self: VistaDeEspectro) -> None:
         """As faixas A a D da EN 50065-1, atrás dos traços (fora do ajuste automático), com a letra no alto."""
         if not hasattr(self, "_faixas"):
             self._faixas = []
@@ -56,7 +63,7 @@ class DesenhoDaVistaDeEspectro:
                 regiao.setRegion((self._x(f0), self._x(f1)))
                 rotulo.setValue(self._x(math.sqrt(f0 * f1)) if self.opcoes.frequencia_log else self._x((f0 + f1) / 2))
 
-    def _colorir_faixas(self, t: Tema) -> None:
+    def _colorir_faixas(self: VistaDeEspectro, t: Tema) -> None:
         for k, (regiao, rotulo) in enumerate(getattr(self, "_faixas", ())):
             cor = QColor(t.mudo)
             cor.setAlpha(30 if k % 2 == 0 else 16)
@@ -64,11 +71,11 @@ class DesenhoDaVistaDeEspectro:
             rotulo.label.setColor(QColor(t.mudo))
             rotulo.label.setFont(fonte_da_interface(TAMANHOS["secundario"]))
 
-    def _x(self, f: float) -> float:
+    def _x(self: VistaDeEspectro, f: float) -> float:
         """A posição de ``f`` no eixo (log10 na frequência logarítmica: é como o PyQtGraph posiciona os itens)."""
         return math.log10(max(f, 1e-12)) if self.opcoes.frequencia_log else f
 
-    def _desenhar(self) -> None:
+    def _desenhar(self: VistaDeEspectro) -> None:
         t = aparencia().tema
         o = self.opcoes
         prontos = [r for r in self.resultados if r.desenho is not None]
@@ -76,6 +83,7 @@ class DesenhoDaVistaDeEspectro:
             self.grafico.removeItem(self.curvas.pop(traco))
         vb = self.grafico.getViewBox()
         trocou_o_log = self._log_desenhado is not None and self._log_desenhado != o.frequencia_log
+        faixa_hz = None
         if trocou_o_log:
             x0, x1 = vb.viewRange()[0]
             faixa_hz = (10.0**x0, 10.0**x1) if self._log_desenhado else (x0, x1)
@@ -83,7 +91,7 @@ class DesenhoDaVistaDeEspectro:
         if trocou_o_log or self._log_desenhado is None:
             self.anotacoes.refazer()  # as posições no eixo mudaram (o log10 da frequência)
         self._log_desenhado = o.frequencia_log
-        if trocou_o_log:
+        if faixa_hz is not None:
             # O PyQtGraph liga o ajuste automático ao trocar a escala: a mesma faixa de frequências, na escala nova.
             vb.disableAutoRange()
             vb.setXRange(*self._faixa_no_eixo(faixa_hz, prontos), padding=0)
@@ -120,7 +128,7 @@ class DesenhoDaVistaDeEspectro:
         if self.cursores.ligados:
             self.emitir_regiao()  # os níveis nos cursores mudaram com o espectro
 
-    def _faixa_no_eixo(self, faixa_hz: tuple[float, float], prontos) -> tuple[float, float]:
+    def _faixa_no_eixo(self: VistaDeEspectro, faixa_hz: tuple[float, float], prontos) -> tuple[float, float]:
         """Uma faixa de frequências (Hz) no eixo x da escala atual; na log, a partir do primeiro bin acima de 0 Hz."""
         f0, f1 = faixa_hz
         if not self.opcoes.frequencia_log:
@@ -129,7 +137,7 @@ class DesenhoDaVistaDeEspectro:
         f0 = max(f0, menor)
         return math.log10(f0), math.log10(f1 if f1 > f0 else f0 * 10)  # vazia (toda abaixo de 0 Hz): uma década
 
-    def _limites_y_visiveis(self, prontos) -> dict[Traco, tuple[float, float]]:
+    def _limites_y_visiveis(self: VistaDeEspectro, prontos) -> dict[Traco, tuple[float, float]]:
         """O mínimo e o máximo de cada espectro desenhado nas frequências visíveis (na unidade dele)."""
         x0, x1 = self.grafico.getViewBox().viewRange()[0]
         f0, f1 = (10.0**x0, 10.0**x1) if self.opcoes.frequencia_log else (x0, x1)
@@ -144,7 +152,7 @@ class DesenhoDaVistaDeEspectro:
                 limites[r.traco] = (float(trecho.min()), float(trecho.max()))
         return limites
 
-    def _curva(self, r: ResultadoDoTraco, cor: QColor) -> None:
+    def _curva(self: VistaDeEspectro, r: ResultadoDoTraco, cor: QColor) -> None:
         """O item do traço: o ``TracoLOD`` sobre a pirâmide do espectro na frequência linear (os bins são uniformes:
         o bin ``i`` em ``f0 + i·df``); na log, uma curva com a envoltória por coluna."""
         d, item = r.desenho, self.curvas.get(r.traco)
@@ -181,12 +189,12 @@ class DesenhoDaVistaDeEspectro:
         item.setPen(caneta)
         item.setZValue(10 if r.traco in self.selecao.tracos else 0)
 
-    def faixa_de_frequencia(self) -> tuple[float, float]:
+    def faixa_de_frequencia(self: VistaDeEspectro) -> tuple[float, float]:
         """A frequência visível (Hz), na escala linear ou na log."""
         x0, x1 = self.grafico.getViewBox().viewRange()[0]
         return (10.0**x0, 10.0**x1) if self.opcoes.frequencia_log else (x0, x1)
 
-    def mostrar_frequencias(self, f0: float, f1: float, animar: bool = False) -> None:
+    def mostrar_frequencias(self: VistaDeEspectro, f0: float, f1: float, animar: bool = False) -> None:
         """Mostra ``[f0, f1]`` (Hz) no eixo da frequência, sem mexer no Y (os eixos ligados da grade, a janela do
         projeto); na escala log, o que fica abaixo de 0 Hz não aparece. Sem espectro ainda, fica pedida: vale quando
         o primeiro chegar, no lugar do ajuste automático do x. ``animar``: um salto programado (MOV-06)."""
@@ -207,7 +215,7 @@ class DesenhoDaVistaDeEspectro:
         else:
             vb.setXRange(f0, f1, padding=0)
 
-    def mostrar_y(self, y0: float, y1: float) -> None:
+    def mostrar_y(self: VistaDeEspectro, y0: float, y1: float) -> None:
         """O Y do projeto: agora, com o espectro desenhado; sem ele, no primeiro desenho."""
         if not y1 > y0:
             return
@@ -217,16 +225,16 @@ class DesenhoDaVistaDeEspectro:
             self._y_pedido = (float(y0), float(y1))
 
     @property
-    def tem_dados(self) -> bool:
+    def tem_dados(self: VistaDeEspectro) -> bool:
         return bool(self.resultados)
 
-    def _zoom_mudou(self, *_) -> None:
+    def _zoom_mudou(self: VistaDeEspectro, *_) -> None:
         if isValid(self):
             self.frequenciaMudou.emit(*self.faixa_de_frequencia())
         if self.opcoes.frequencia_log:
             self._espera_da_envoltoria.start()
 
-    def _atualizar_envoltorias(self, inteira: bool = False) -> None:
+    def _atualizar_envoltorias(self: VistaDeEspectro, inteira: bool = False) -> None:
         """Na frequência log, a envoltória de cada traço para as colunas da faixa visível (com meia faixa de folga
         de cada lado: o pan curto não espera)."""
         if not isValid(self) or not self.opcoes.frequencia_log:
@@ -247,7 +255,7 @@ class DesenhoDaVistaDeEspectro:
                 f_min, f_max = 10 ** (x0 - largura / 2), 10 ** (x1 + largura / 2)
             item.setData(*esp.envoltoria_log(d, f_min, f_max, 2 * colunas))
 
-    def _redesenhar_marcas(self) -> None:
+    def _redesenhar_marcas(self: VistaDeEspectro) -> None:
         """As marcas de todos os traços desenhados, cada uma na escala do seu traço."""
         if not isValid(self):
             return
@@ -259,7 +267,7 @@ class DesenhoDaVistaDeEspectro:
             if r.traco in self.curvas:
                 self._desenhar_marcas(r, QColor(cor_do_traco(r.traco.receita.cor, t)[0]), k == 0, t)
 
-    def _desenhar_marcas(self, r: ResultadoDoTraco, cor: QColor, primeiro: bool, t: Tema) -> None:
+    def _desenhar_marcas(self: VistaDeEspectro, r: ResultadoDoTraco, cor: QColor, primeiro: bool, t: Tema) -> None:
         e, m, o, d = r.espectro, r.marcas, self.opcoes, r.desenho
         escala = self.escalas.escala(r.traco)
 
@@ -343,7 +351,7 @@ class DesenhoDaVistaDeEspectro:
                 self.grafico.addItem(regiao, ignoreBounds=True)
                 self._marcas_desenhadas.append(regiao)
 
-    def _tema_mudou(self, t: Tema) -> None:
+    def _tema_mudou(self: VistaDeEspectro, t: Tema) -> None:
         if not isValid(self):
             return
         self.grafico.setBackground(QColor(t.afundada))

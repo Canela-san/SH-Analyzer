@@ -375,7 +375,7 @@ def _cores(pagina: PaginaDesenhada, figura: Figura, perfil: str, do_eixo: dict, 
                         achadas.setdefault(((nome_a, traco_a), (nome_b, traco_b)), []).append(visao)
         if not achadas:
             continue
-        (a, b), visoes_do_par = next(iter(achadas.items()))
+        a, b = next(iter(achadas))
         todas = sorted({v for vs in achadas.values() for v in vs}, key=list(VISOES).index)
         nomes = " e ".join(VISOES[v].split(" (")[0].lower() for v in todas)
         mais = f" (e mais {len(achadas) - 1} pares)" if len(achadas) > 1 else ""

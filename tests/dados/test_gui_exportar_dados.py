@@ -259,7 +259,9 @@ def test_o_comtrade_lido_de_volta(tmp_path, captura):
 
 def test_o_mat_v5_lido_pelo_scipy(tmp_path, captura):
     trecho = ed.recortar(_colunas(captura, True), [(0.0, 0.2)] * 3)
-    m = scipy.io.loadmat(_exportar(tmp_path, trecho, OpcoesDosDados("mat"), captura, linhas_por_bloco=5_000))
+    m = scipy.io.loadmat(
+        _exportar(tmp_path, trecho, OpcoesDosDados("mat"), captura, linhas_por_bloco=5_000), spmatrix=False
+    )
     np.testing.assert_array_equal(m["valores"], _esperado(trecho))
     assert [x.rstrip() for x in m["nomes"]] == ["V_A", "I_A", "V_A filtrada"]
     assert m["taxa_hz"][0, 0] == trecho.taxa_hz and m["linhas"][0, 0] == trecho.n
@@ -268,7 +270,7 @@ def test_o_mat_v5_lido_pelo_scipy(tmp_path, captura):
 
 def test_o_mat_crus_lido_pelo_scipy(tmp_path, captura):
     trecho = ed.recortar(_colunas(captura))
-    m = scipy.io.loadmat(_exportar(tmp_path, trecho, OpcoesDosDados("mat", crus=True), captura))
+    m = scipy.io.loadmat(_exportar(tmp_path, trecho, OpcoesDosDados("mat", crus=True), captura), spmatrix=False)
     assert m["amostras"].dtype == captura.canais[0].amostras.dtype
     np.testing.assert_array_equal(
         m["amostras"] * m["escala_por_coluna"] + m["deslocamento_por_coluna"], _esperado(trecho)

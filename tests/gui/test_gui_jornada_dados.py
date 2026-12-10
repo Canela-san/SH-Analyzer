@@ -160,7 +160,7 @@ def test_os_dados_com_e_sem_as_transformacoes(janela, qtbot, tmp_path):
     crus = tmp_path / "crus.mat"
     with qtbot.waitSignal(area.dadosExportados, timeout=ESPERA_MS):
         area.exportar_dados(vista, PedidoDeDados(OpcoesDosDados("mat", crus=True), "inteira"), crus)
-    m = scipy.io.loadmat(crus)
+    m = scipy.io.loadmat(crus, spmatrix=False)
     assert m["amostras"].dtype == canal.amostras.dtype
     np.testing.assert_array_equal(m["amostras"][:, 0], canal.amostras)
     assert m["escala_por_coluna"][0, 0] == canal.escala

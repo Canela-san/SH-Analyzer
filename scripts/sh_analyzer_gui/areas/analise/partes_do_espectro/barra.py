@@ -2,7 +2,12 @@
 
 Um mixin da ``VistaDeEspectro`` (EST-02): os atributos que ele usa e não cria vêm de ``self``."""
 
+# O self de um mixin é a classe que o compõe, e não uma base dele: só esta conferência do pyright não vale aqui.
+# pyright: reportGeneralTypeIssues=false
+
 from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 import pyqtgraph as pg
 from PySide6.QtCore import Qt
@@ -36,11 +41,14 @@ from ..anotacoes import AnotacoesDaVista
 from ..barra_de_anotacao import BarraDeAnotacao
 from .comuns import ESCALAS, METODOS, TRECHOS
 
+if TYPE_CHECKING:
+    from ..vista_espectro import VistaDeEspectro
+
 
 class BarraDaVistaDeEspectro:
     # ------------------------------------------------------------------ montar
 
-    def _montar(self) -> None:
+    def _montar(self: VistaDeEspectro) -> None:
         # A barra única das vistas (componentes/barra_da_vista.py): as escolhas à esquerda (quebram para a segunda
         # linha quando não cabem), as ferramentas fixas à direita e as opções menos usadas no "Exibir".
         barra = self.barra = BarraDaVista()
@@ -250,10 +258,10 @@ class BarraDaVistaDeEspectro:
     # ------------------------------------------------------------------ as opções
 
     @property
-    def opcoes(self) -> esp.OpcoesDoEspectro:
+    def opcoes(self: VistaDeEspectro) -> esp.OpcoesDoEspectro:
         return self.vista.opcoes
 
-    def _mudar(self, **mudancas) -> bool:
+    def _mudar(self: VistaDeEspectro, **mudancas) -> bool:
         try:
             nova = self.opcoes.com(**mudancas)
         except esp.OpcoesInvalidas as e:
@@ -265,11 +273,11 @@ class BarraDaVistaDeEspectro:
         self.projeto.pilha.push(MudarOpcoesDaVista(self.vista, nova, juntar="resolucao_hz" in mudancas))
         return True
 
-    def _ligar_os_harmonicos(self, marcado: bool) -> None:
+    def _ligar_os_harmonicos(self: VistaDeEspectro, marcado: bool) -> None:
         if self._mudar(harmonicos=bool(marcado)) and marcado:
             self._ir_aos_harmonicos()
 
-    def _ir_aos_harmonicos(self) -> None:
+    def _ir_aos_harmonicos(self: VistaDeEspectro) -> None:
         """Ligados com a faixa larga (0 a 100 kHz), os harmônicos (até o 50º: 3 kHz numa rede de 60 Hz) ficariam
         espremidos no canto do eixo: a vista vai até eles (o Voltar desfaz). Sem f₁ (o Welch, um trecho sem a
         fundamental), um aviso diz por que nada aparece."""
@@ -292,7 +300,7 @@ class BarraDaVistaDeEspectro:
         if self._f(x1) > 3 * fim or self._f(x0) > fim:
             caixa.setXRange(self._x(f0 / 2) if self.opcoes.frequencia_log else 0.0, self._x(fim), padding=0)
 
-    def _mostrar_opcoes(self) -> None:
+    def _mostrar_opcoes(self: VistaDeEspectro) -> None:
         o = self.opcoes
         for seg, valor, valores in (
             (self.metodo, o.metodo, METODOS),
@@ -314,7 +322,7 @@ class BarraDaVistaDeEspectro:
         if self._log_desenhado is not None:
             self._desenhar_faixas()
 
-    def _rotulo_y(self) -> str:
+    def _rotulo_y(self: VistaDeEspectro) -> str:
         r = self._resultado_da_referencia()
         unidade = r.unidade if r is not None else "V"
         escala = self.opcoes.escala
@@ -327,11 +335,11 @@ class BarraDaVistaDeEspectro:
             return "dBc"
         return r.espectro.rotulo(unidade) if r is not None else ""
 
-    def _em_diferenca(self) -> bool:
+    def _em_diferenca(self: VistaDeEspectro) -> bool:
         o = self.opcoes_calculadas or self.opcoes
         return o.diferenca and o.escala != "rms" and sum(r.desenho is not None for r in self.resultados) > 1
 
-    def _rotular_y(self) -> None:
+    def _rotular_y(self: VistaDeEspectro) -> None:
         """O rótulo do eixo Y: o do traço de referência; com unidades ou escalas diferentes entre os traços, na cor
         dele."""
         if not isValid(self):
@@ -347,7 +355,7 @@ class BarraDaVistaDeEspectro:
             self._rotulo_desenhado = rotulo
             self.eixo_y.definir_rotulo(rotulo[0], "", cor)
 
-    def _refazer_legenda(self) -> None:
+    def _refazer_legenda(self: VistaDeEspectro) -> None:
         self._fluxo.limpar()
         self.chips = {}
         for r in self.resultados:
@@ -373,7 +381,7 @@ class BarraDaVistaDeEspectro:
             self.chips[r.traco] = chip
         self._mostrar_progresso()
 
-    def _estado_da_fonte(self, fonte) -> None:
+    def _estado_da_fonte(self: VistaDeEspectro, fonte) -> None:
         if not isValid(self):
             return
         for r in self.resultados:
@@ -381,7 +389,7 @@ class BarraDaVistaDeEspectro:
             if chip is not None and r.traco.receita.fonte == fonte.id:
                 chip.definir(avisos=self.materializacoes.avisos(r.traco, fonte, r.erro))
 
-    def _mostrar_progresso(self) -> None:
+    def _mostrar_progresso(self: VistaDeEspectro) -> None:
         for r in self.resultados:
             chip = self.chips.get(r.traco)
             if chip is None or not r.aguardando:
@@ -389,7 +397,7 @@ class BarraDaVistaDeEspectro:
             estado = self.materializacoes.estado_de(r.traco)
             chip.definir(progresso=estado.progresso if estado is not None else None)
 
-    def _mostrar_info(self) -> None:
+    def _mostrar_info(self: VistaDeEspectro) -> None:
         partes = [self._nota] if getattr(self, "_nota", "") else []
         prontos = [r for r in self.resultados if r.espectro is not None]
         if prontos:

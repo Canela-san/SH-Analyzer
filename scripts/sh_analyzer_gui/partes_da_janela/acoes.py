@@ -2,9 +2,13 @@
 
 Um mixin da ``JanelaPrincipal`` (EST-01): os atributos que ele usa e não cria vêm de ``self``."""
 
+# O self de um mixin é a classe que o compõe, e não uma base dele: só esta conferência do pyright não vale aqui.
+# pyright: reportGeneralTypeIssues=false
+
 from __future__ import annotations
 
 from functools import partial
+from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import (
@@ -22,12 +26,15 @@ from .constantes import (
     _dica_com_atalho,
 )
 
+if TYPE_CHECKING:
+    from ..janela import JanelaPrincipal
+
 
 class AcoesDaJanela:
     # ------------------------------------------------------------------ ações
 
     def _acao(
-        self,
+        self: JanelaPrincipal,
         nome: str,
         texto: str,
         *,
@@ -57,7 +64,7 @@ class AcoesDaJanela:
         self.acoes[nome] = a
         return a
 
-    def _criar_acoes(self) -> None:
+    def _criar_acoes(self: JanelaPrincipal) -> None:
         self._acoes_da_analise: set[str] = set()
         self._acao(
             "desfazer",

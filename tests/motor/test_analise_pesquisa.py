@@ -259,7 +259,7 @@ def test_exportar_mat_e_lido_de_volta(tmp_path):
     caminho = exportar_mat(
         tmp_path / "x.mat", _resultados(), {"comando": "teste", "calibracao": {"canal1": {"ganho": 1.0}}}
     )
-    sh = loadmat(caminho, squeeze_me=True, struct_as_record=False)["sh"]
+    sh = loadmat(caminho, squeeze_me=True, struct_as_record=False, spmatrix=False)["sh"]
     assert sh.canal1.harmonicos.thd_pct == pytest.approx(100 * math.hypot(6.35, 2.54) / 127)
     assert list(sh.canal1.welch.f) == [0.0, 100.0] and sh.canal1.unidade == "V"
     assert sh.canal1.bandas_iec.niveis.shape[1] == len(sh.canal1.bandas_iec.centros_hz)
@@ -373,7 +373,7 @@ def test_sincronizar_e_agregar_sao_extras_e_o_padrao_nao_muda(cli, tmp_path):
     ).exists()
     from scipy.io import loadmat
 
-    sh = loadmat(tmp_path / "p7.mat", squeeze_me=True, struct_as_record=False)["sh"]
+    sh = loadmat(tmp_path / "p7.mat", squeeze_me=True, struct_as_record=False, spmatrix=False)["sh"]
     assert sh.canal1.bandas_iec.sincronizada == 1 and sh.canal1.bandas_iec.ciclos_por_janela == 12
     assert np.atleast_2d(sh.canal1.bandas_iec.agregado_3s.niveis).shape[1] == len(sh.canal1.bandas_iec.centros_hz)
 

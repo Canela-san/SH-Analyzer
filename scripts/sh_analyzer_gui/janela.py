@@ -36,6 +36,7 @@ painel também, e o painel recolhido deixa a aba dele na borda da área central,
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtGui import (
@@ -119,6 +120,10 @@ from .servicos.saude_da_placa import SaudeDaPlaca
 from .servicos.tarefas import GerenciadorDeTarefas
 from .servicos.transferencias import TransferenciasDaPlaca
 from .tema.aplicar import aparencia
+
+if TYPE_CHECKING:  # as duas áreas só se importam no primeiro uso
+    from .areas.aquisicao.area import AreaDeAquisicao
+    from .areas.figuras.area import AreaDeFiguras
 
 
 class JanelaPrincipal(
@@ -254,7 +259,8 @@ class JanelaPrincipal(
         )
         # As Figuras e a Aquisição montam depois da primeira pintura (ou no primeiro uso): juntas, ~1,5 s da partida,
         # com o Matplotlib que só as figuras usam. Até lá, a página delas é um lugar vazio na pilha.
-        self._aquisicao = self._figuras = None
+        self._aquisicao: AreaDeAquisicao | None = None
+        self._figuras: AreaDeFiguras | None = None
         self.paginas = QStackedWidget()
         self.paginas.setObjectName("paginas_das_areas")
         self._paginas_das_areas = {AREA_ANALISE: self.estudio, AREA_FIGURAS: QWidget(), AREA_AQUISICAO: QWidget()}

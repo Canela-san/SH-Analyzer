@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pyqtgraph as pg
@@ -67,6 +68,9 @@ from ...tema.tokens import Tema, cor_do_traco
 from .medidas import LinhaDaTabela, MedidasDaVista, celula, numero_para_planilha
 from .vista_base import VistaBase
 
+if TYPE_CHECKING:
+    from .vista_tempo import VistaDeTempo
+
 ESPERA_MS = 40
 TRECHOS = ("captura", "janela", "cursores")
 AMOSTRAS_PARA_MOSTRAR_A_TAREFA = 20_000_000
@@ -103,14 +107,14 @@ class VistaLigada(VistaBase, QWidget):
         super().__init__(parent)
         self.vista, self.projeto, self.selecao = vista, projeto, selecao
         self.tarefas, self.materializacoes, self._achar_vista_de_tempo = tarefas, materializacoes, vista_de_tempo
-        self.resultado = None
+        self.resultado: Any = None  # cada vista tem o seu tipo
         self.opcoes_calculadas = None  # as opções que deram o resultado mostrado
         self._chave_calculada = None  # o traço, o trecho e as opções do resultado (para não refazer)
         self.traco: Traco | None = None
         self.trecho_atual: esp.TrechoDoTraco | None = None
         self.erro = ""
         self.aguardando = False
-        self._tempo = None
+        self._tempo: VistaDeTempo | None = None
         self._tarefa = None
         self._esqueleto: EsqueletoAdiado | None = None  # MOV-07: o esqueleto do gráfico, na primeira conta
         self._caixa_ligada = None
@@ -732,6 +736,7 @@ class VistaDeBandas(VistaLigada):
         self.tabela.setHorizontalHeaderLabels(cabecalho)
         linhas = self.linhas()
         self.tabela.setRowCount(len(linhas))
+        limites = margens = np.full(len(linhas), np.nan)
         if curva is not None:
             centros = np.array([c for c, _ in linhas])
             limites = curva.em(centros)

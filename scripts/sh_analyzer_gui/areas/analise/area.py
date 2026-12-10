@@ -213,6 +213,7 @@ class AreaDeAnalise(QObject):
         """A tarefa que lê os dois trechos (o da referência; o do traço, com a busca dos dois lados) e mede o atraso.
         O resultado é um ``Alinhamento`` ou o motivo (texto) de não haver um."""
         trecho = widget.regiao()
+        a, b, _ = trecho or (0.0, 0.0, None)
         problema = None
         if trecho is None:
             problema = self.tr("a vista ainda não tem um trecho desenhado")
@@ -222,8 +223,6 @@ class AreaDeAnalise(QObject):
             )
         planos, encolhida = [], ""
         if problema is None:
-            a, b, _ = trecho
-
             # A referência só onde o traço tem dados dos dois lados da busca (e onde ela mesma tem): com a captura
             # inteira à vista, ela encolhe a busca de cada lado.
             def tempo_de(t):

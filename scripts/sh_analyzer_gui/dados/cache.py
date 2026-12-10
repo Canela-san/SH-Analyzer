@@ -30,7 +30,7 @@ import tempfile
 import threading
 import time
 from collections import Counter
-from collections.abc import Callable, Hashable, Iterable, Iterator
+from collections.abc import Callable, Generator, Hashable, Iterable
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -169,7 +169,7 @@ class EmConstrucao:
         self._contagem: Counter = Counter()
 
     @contextmanager
-    def marcar(self, entradas: Iterable[Hashable]) -> Iterator[None]:
+    def marcar(self, entradas: Iterable[Hashable]) -> Generator[None]:
         """As ``entradas`` ficam em construção enquanto durar o ``with``."""
         entradas = list(entradas)
         with self._trava:

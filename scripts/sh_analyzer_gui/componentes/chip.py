@@ -6,6 +6,8 @@ Pintado com ``QPainter`` a partir do tema; clicar seleciona."""
 
 from __future__ import annotations
 
+from types import EllipsisType
+
 from PySide6.QtCore import QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFontMetrics, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QSizePolicy, QWidget
@@ -73,10 +75,10 @@ class ChipDeTraco(QWidget):
         *,
         selecionado: bool | None = None,
         visivel: bool | None = None,
-        progresso: float | None | type(...) = ...,
+        progresso: float | None | EllipsisType = ...,
         resumo: str | None = None,
         avisos=None,
-        escala: str | None | type(...) = ...,
+        escala: str | None | EllipsisType = ...,
     ) -> None:
         """``avisos``: os ``Aviso`` do traço (a lista inteira, que substitui a anterior). ``escala``: ``"solta"``,
         ``"propria"`` ou None."""

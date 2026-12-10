@@ -2,7 +2,12 @@
 
 Um mixin da ``VistaDeTempo`` (EST-02): os atributos que ele usa e não cria vêm de ``self``."""
 
+# O self de um mixin é a classe que o compõe, e não uma base dele: só esta conferência do pyright não vale aqui.
+# pyright: reportGeneralTypeIssues=false
+
 from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 import pyqtgraph as pg
 from PySide6.QtGui import QColor
@@ -21,9 +26,12 @@ from ....tema.aplicar import aparencia
 from ....tema.tokens import Tema, cor_do_traco
 from ..acoes_da_escala import atualizar_acoes_da_escala, estado_do_chip
 
+if TYPE_CHECKING:
+    from ..vista_tempo import VistaDeTempo
+
 
 class DesenhoDaVistaDeTempo:
-    def reconstruir(self, ajustar: bool = False) -> None:
+    def reconstruir(self: VistaDeTempo, ajustar: bool = False) -> None:
         """Põe a vista em dia com o modelo (um traço entrou, saiu ou mudou de faixa; uma pirâmide ficou pronta),
         **mexendo só no que mudou**: as faixas que sobram e os traços que já estão desenhados ficam. Refazer tudo
         custava ~50 ms por faixa a cada duplo clique (medido: plotar 8 traços travava a tela por 0,8 s). A janela de
@@ -133,7 +141,7 @@ class DesenhoDaVistaDeTempo:
         else:
             caixa.removeItem(item)
 
-    def _ordenar_linhas(self, ordem_antes: list[int], compactar: bool = False) -> None:
+    def _ordenar_linhas(self: VistaDeTempo, ordem_antes: list[int], compactar: bool = False) -> None:
         """As faixas nas linhas do layout, na ordem do número. O caso comum (faixas novas depois das que já existem,
         nenhuma saiu) só acrescenta linhas; senão, tira e põe todas de volta, nas linhas 0, 1, 2... (as que ficam
         guardam a linha antiga, e uma nova cairia em cima de uma ocupada)."""
@@ -149,7 +157,7 @@ class DesenhoDaVistaDeTempo:
         for linha, faixa in enumerate(self.faixas.values()):
             layout.addItem(faixa, row=linha, col=0)
 
-    def _nova_faixa(self) -> pg.PlotItem:
+    def _nova_faixa(self: VistaDeTempo) -> pg.PlotItem:
         eixo_x, eixo_y = EixoDoTema("bottom", expoente_maximo=0), EixoDoTema("left")
         caixa = CaixaDaFaixa()
         # O tempo é o da faixa principal (a ligação) ou o do ajuste, sem folga: com o ajuste automático do PyQtGraph
@@ -189,7 +197,7 @@ class DesenhoDaVistaDeTempo:
         faixa.escalas.definir_selecao(self.selecao.tracos)
         return faixa
 
-    def _rotular_faixas(self) -> None:
+    def _rotular_faixas(self: VistaDeTempo) -> None:
         """O rótulo do eixo Y de cada faixa: a grandeza e a unidade do traço que o eixo mostra (graficos/escalas.py).
         Com traços de unidades ou de escalas diferentes na faixa, o rótulo fica na cor desse traço."""
         if not isValid(self):
@@ -213,56 +221,56 @@ class DesenhoDaVistaDeTempo:
 
     # ------------------------------------------------------------------ as anotações
 
-    def _caixa_da_faixa(self, numero: int):
+    def _caixa_da_faixa(self: VistaDeTempo, numero: int):
         """A caixa em que ficam as anotações da faixa ``numero`` (sobrepondo, a única)."""
         faixa = self.faixas.get(0 if self.sobrepor else numero)
         return faixa.getViewBox() if faixa is not None else None
 
-    def _unidade_da_faixa(self, numero: int) -> str:
+    def _unidade_da_faixa(self: VistaDeTempo, numero: int) -> str:
         traco = next((t for t in self.vista.tracos if t.receita.faixa == numero), None)
         return self.grandeza_e_unidade(traco)[1] if traco is not None else ""
 
-    def _tracos_da_faixa(self, numero: int) -> list[Traco]:
+    def _tracos_da_faixa(self: VistaDeTempo, numero: int) -> list[Traco]:
         """Os traços visíveis que uma anotação da faixa ``numero`` mede (sobrepondo, todos)."""
         return [t for t in self.vista.tracos if t.receita.visivel and (self.sobrepor or t.receita.faixa == numero)]
 
-    def _faixa_principal(self) -> pg.PlotItem | None:
+    def _faixa_principal(self: VistaDeTempo) -> pg.PlotItem | None:
         return self.faixas[min(self.faixas)] if self.faixas else None
 
-    def faixa_de(self, traco: Traco) -> int:
+    def faixa_de(self: VistaDeTempo, traco: Traco) -> int:
         """A faixa em que o traço aparece: a dele (``receita.faixa``) ou, sobrepondo, a única (a 0)."""
         return 0 if self.sobrepor else traco.receita.faixa
 
-    def _canal_do(self, traco: Traco):
+    def _canal_do(self: VistaDeTempo, traco: Traco):
         fonte = self._fonte_do(traco)
         return fonte.canal(traco.receita.canal) if fonte is not None and not fonte.esta_ausente else None
 
-    def grandeza_e_unidade(self, traco: Traco) -> tuple[str, str]:
+    def grandeza_e_unidade(self: VistaDeTempo, traco: Traco) -> tuple[str, str]:
         """A grandeza e a unidade dos valores do traço (a dele, ou a do canal: ``dados/unidades.py``)."""
         canal = self._canal_do(traco)
         if canal is None:
             return "", traco.receita.unidade
         return unidades.do_traco(traco.receita.unidade, canal.unidade, canal.nome_grandeza)
 
-    def igualar_escalas(self) -> None:
+    def igualar_escalas(self: VistaDeTempo) -> None:
         """ "Mesma escala": os selecionados (sem seleção, todos os traços) voltam à escala comum da faixa."""
         tracos = self._tracos_selecionados_aqui() or list(self.itens)
         for faixa in self.faixas.values():
             faixa.escalas.igualar(tracos)
         self._escalas_mudaram()
 
-    def escala_de(self, traco: Traco):
+    def escala_de(self: VistaDeTempo, traco: Traco):
         """(escala, travado) do traço na faixa dele."""
         faixa = self.faixas.get(self.faixa_de(traco))
         if faixa is None:
             return None
         return faixa.escalas.escala(traco), faixa.escalas.travado(traco)
 
-    def _travado_e_comum(self, traco: Traco) -> tuple[bool, bool]:
+    def _travado_e_comum(self: VistaDeTempo, traco: Traco) -> tuple[bool, bool]:
         estado = self.escala_de(traco)
         return (True, True) if estado is None else (estado[1], estado[0].comum)
 
-    def _escala_mudou(self, traco: Traco) -> None:
+    def _escala_mudou(self: VistaDeTempo, traco: Traco) -> None:
         """A escala de um traço mudou (um gesto, o ajuste). Se o tempo dele mudou, o trecho dele na tela também: as
         medidas e a prévia, o eixo do tempo e o minimapa (se ele é o traço deles). Se ela passou da comum para a
         própria (ou voltou), o chip, os botões e os rótulos. A cada passo de um gesto, nada mais."""
@@ -282,7 +290,7 @@ class DesenhoDaVistaDeTempo:
         if self._estados_da_escala.get(traco) != self._travado_e_comum(traco):
             self._escalas_mudaram()
 
-    def _escalas_mudaram(self) -> None:
+    def _escalas_mudaram(self: VistaDeTempo) -> None:
         """Um traço foi destravado, travado ou igualado: os chips, os botões e os rótulos."""
         if not isValid(self):
             return
@@ -302,7 +310,7 @@ class DesenhoDaVistaDeTempo:
         self._converter_o_tempo()
         self._espera_das_divisoes.start()
 
-    def _desenhar(self, traco: Traco) -> None:
+    def _desenhar(self: VistaDeTempo, traco: Traco) -> None:
         fonte = self._fonte_do(traco)
         faixa = self.faixas.get(self.faixa_de(traco))
         if fonte is None or fonte.esta_ausente or faixa is None:
@@ -345,7 +353,7 @@ class DesenhoDaVistaDeTempo:
 
     # ------------------------------------------------------------------ os traços com transformações
 
-    def _acompanhar(self, traco: Traco) -> EstadoDaMaterializacao | None:
+    def _acompanhar(self: VistaDeTempo, traco: Traco) -> EstadoDaMaterializacao | None:
         """O estado da materialização do traço (None sem cadeia), acompanhado pelo serviço."""
         fonte, r = self._fonte_do(traco), traco.receita
         estado = self.materializacoes.acompanhar(traco, fonte, r.canal, r.cadeia)
@@ -355,19 +363,19 @@ class DesenhoDaVistaDeTempo:
             self._acompanhados.add(traco)
         return estado
 
-    def _largar(self, traco: Traco) -> None:
+    def _largar(self: VistaDeTempo, traco: Traco) -> None:
         self.materializacoes.largar(traco)
         self._acompanhados.discard(traco)
         self._previas.pop(traco, None)
         self._ajustar_y_de.discard(traco)
         self._conferir_y_de.discard(traco)
 
-    def soltar(self) -> None:
+    def soltar(self: VistaDeTempo) -> None:
         """A vista vai sair: as materializações e as prévias que só ela usava são canceladas."""
         for traco in list(self._acompanhados):
             self._largar(traco)
 
-    def _conferir_y(self, traco: Traco, item: TracoLOD) -> None:
+    def _conferir_y(self: VistaDeTempo, traco: Traco, item: TracoLOD) -> None:
         """Os dados novos do traço (outra cadeia) chegaram: o Y da faixa fica, a não ser que o traço tenha saído
         inteiro da vista (``manter_o_y``). Sem dados no tempo visível ainda (o começo materializado de outra parte da
         captura), espera os próximos."""
@@ -381,7 +389,7 @@ class DesenhoDaVistaDeTempo:
             self._conferir_y_de.discard(traco)
             faixa.escalas.manter({traco: limites})
 
-    def _ajustar_y(self, numero_da_faixa: int) -> None:
+    def _ajustar_y(self: VistaDeTempo, numero_da_faixa: int) -> None:
         """O Y da faixa ajustado aos traços dela (o traço inteiro, ou o que dele já existe)."""
         faixa = self.faixas.get(numero_da_faixa)
         if faixa is None:
@@ -399,11 +407,11 @@ class DesenhoDaVistaDeTempo:
             if pedido is not None:  # o Y que o projeto guardou fica no lugar do ajuste
                 faixa.getViewBox().setYRange(*pedido, padding=0)
 
-    def ys_das_faixas(self) -> tuple[tuple[int, float, float], ...]:
+    def ys_das_faixas(self: VistaDeTempo) -> tuple[tuple[int, float, float], ...]:
         """O Y de cada faixa (o número dela e a faixa visível), para o projeto."""
         return tuple((n, *map(float, f.getViewBox().viewRange()[1])) for n, f in sorted(self.faixas.items()))
 
-    def mostrar_ys(self, ys) -> None:
+    def mostrar_ys(self: VistaDeTempo, ys) -> None:
         """O Y de cada faixa ``(número, y0, y1)``: agora, nas faixas que já têm dados; nas outras, quando eles
         chegarem (no lugar do ajuste)."""
         for numero, y0, y1 in ys:
@@ -420,7 +428,7 @@ class DesenhoDaVistaDeTempo:
 
     # ------------------------------------------------------------------ o minimapa
 
-    def _refazer_minimapa(self) -> None:
+    def _refazer_minimapa(self: VistaDeTempo) -> None:
         """O fundo do minimapa: o primeiro traço visível, da captura inteira."""
         modelo = next((self.itens[t] for t in self.vista.tracos if t in self.itens and t.receita.visivel), None)
         self._modelo_do_minimapa = modelo
@@ -438,7 +446,7 @@ class DesenhoDaVistaDeTempo:
         )
         self._acompanhar_no_minimapa()
 
-    def _janela_no_minimapa(self) -> tuple[float, float] | None:
+    def _janela_no_minimapa(self: VistaDeTempo) -> tuple[float, float] | None:
         """A janela visível no tempo do traço do minimapa (que pode ter o seu)."""
         janela = self.janela_de_tempo()
         modelo = self._modelo_do_minimapa
@@ -446,7 +454,7 @@ class DesenhoDaVistaDeTempo:
             return janela
         return modelo.janela_do_traco(*janela)
 
-    def _janela_do_minimapa(self, inicio: float, fim: float) -> None:
+    def _janela_do_minimapa(self: VistaDeTempo, inicio: float, fim: float) -> None:
         """Arrastar a janela no minimapa (no tempo do traço dele): a janela da vista vai junto, ou, com o traço
         destravado, só o tempo dele (:meth:`EscalasDaCaixa.mostrar_no_tempo`)."""
         modelo = self._modelo_do_minimapa
@@ -461,17 +469,17 @@ class DesenhoDaVistaDeTempo:
 
     # ------------------------------------------------------------------ navegar
 
-    def janela_de_tempo(self) -> tuple[float, float] | None:
+    def janela_de_tempo(self: VistaDeTempo) -> tuple[float, float] | None:
         principal = self._faixa_principal()
         return tuple(principal.getViewBox().viewRange()[0]) if principal is not None else None
 
-    def ajustar(self) -> None:
+    def ajustar(self: VistaDeTempo) -> None:
         """A captura inteira no tempo, e cada faixa ajustada no Y (os traços de escala própria, cada um na altura
         inteira da faixa)."""
         faixas = list(self.faixas.values())
         saltar([f.escalas.caixa for f in faixas], lambda: [f.escalas.ajustar(0.02) for f in faixas])  # MOV-06
 
-    def mostrar_tempo(self, inicio: float, fim: float, animar: bool = False) -> None:
+    def mostrar_tempo(self: VistaDeTempo, inicio: float, fim: float, animar: bool = False) -> None:
         """Mostra ``[inicio, fim]`` (s) no tempo, sem mexer no Y (os eixos ligados da grade, a janela do projeto).
         Sem nada desenhado ainda, fica pedida: vale quando os dados chegarem, no lugar do ajuste do tempo à captura
         (o Y, então, se ajusta aos traços). ``animar``: um salto programado ("ir para o evento", "ir para a
@@ -489,7 +497,7 @@ class DesenhoDaVistaDeTempo:
         else:
             vb.setXRange(inicio, fim, padding=0)
 
-    def _tempo_mudou(self, *_) -> None:
+    def _tempo_mudou(self: VistaDeTempo, *_) -> None:
         if not isValid(self):
             return
         janela = self.janela_de_tempo()
@@ -504,12 +512,12 @@ class DesenhoDaVistaDeTempo:
         if self.cursores is None:
             self._espera_da_medida.start()
 
-    def _acompanhar_no_minimapa(self) -> None:
+    def _acompanhar_no_minimapa(self: VistaDeTempo) -> None:
         janela = self._janela_no_minimapa() if isValid(self) else None
         if janela is not None:
             self.minimapa.definir_janela(*janela)
 
-    def _tema_mudou(self, t: Tema) -> None:
+    def _tema_mudou(self: VistaDeTempo, t: Tema) -> None:
         self.grafico.setBackground(QColor(t.afundada))
         self.mira.aplicar_tema(t)
         for faixa in self.faixas.values():

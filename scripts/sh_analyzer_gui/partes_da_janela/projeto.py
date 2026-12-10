@@ -2,9 +2,13 @@
 
 Um mixin da ``JanelaPrincipal`` (EST-01): os atributos que ele usa e não cria vêm de ``self``."""
 
+# O self de um mixin é a classe que o compõe, e não uma base dele: só esta conferência do pyright não vale aqui.
+# pyright: reportGeneralTypeIssues=false
+
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import (
@@ -25,16 +29,19 @@ from .constantes import (
     AREA_ANALISE,
 )
 
+if TYPE_CHECKING:
+    from ..janela import JanelaPrincipal
+
 
 class ProjetoDaJanela:
     # ------------------------------------------------------------------ projeto
 
     @property
-    def pilha(self) -> QUndoStack:
+    def pilha(self: JanelaPrincipal) -> QUndoStack:
         """A pilha de desfazer do projeto aberto."""
         return self.projeto.pilha
 
-    def trocar_projeto(self, projeto: Projeto) -> None:
+    def trocar_projeto(self: JanelaPrincipal, projeto: Projeto) -> None:
         """Passa a mostrar ``projeto``: o desfazer, o nome na barra e no título, e uma seleção nova."""
         anterior = self.projeto
         if anterior is not None:
@@ -59,7 +66,7 @@ class ProjetoDaJanela:
             if montada is not None:
                 montada.acompanhar(projeto)
 
-    def _projeto_mudou(self, *_) -> None:
+    def _projeto_mudou(self: JanelaPrincipal, *_) -> None:
         """O nome do projeto e o ponto das mudanças não salvas, na barra e no título da janela."""
         if not isValid(self) or self.projeto is None:
             return
@@ -69,7 +76,7 @@ class ProjetoDaJanela:
         self.setWindowTitle(f"{nome}[*] — {app.applicationName() or 'SH-Analyzer'}")
         self.setWindowModified(modificado)
 
-    def _menu_do_projeto(self) -> QMenu:
+    def _menu_do_projeto(self: JanelaPrincipal) -> QMenu:
         menu = QMenu(self)
         menu.setObjectName("menu_projeto")
         menu.addAction(self.acoes["novo_projeto"])
@@ -85,7 +92,7 @@ class ProjetoDaJanela:
         menu.aboutToShow.connect(self._preencher_recentes)
         return menu
 
-    def _preencher_recentes(self) -> None:
+    def _preencher_recentes(self: JanelaPrincipal) -> None:
         """Os projetos e as capturas recentes que ainda existem; um menu sem nenhum fica desabilitado."""
         for menu, recentes, abrir, nome in (
             (self.menu_recentes, self.controle.recentes(), self.controle.abrir, lambda c: c.stem),
@@ -104,13 +111,13 @@ class ProjetoDaJanela:
                 a.triggered.connect(lambda _=False, c=caminho, f=abrir: self._na_analise(f(c)))
             menu.setEnabled(bool(existentes))
 
-    def _capturas_abertas(self) -> set[Path]:
+    def _capturas_abertas(self: JanelaPrincipal) -> set[Path]:
         """Os arquivos das capturas abertas no projeto (o cache dos pacotes não apaga as pastas deles)."""
         if self.projeto is None:
             return set()
         return {f.caminho for f in self.projeto.fontes if not f.esta_ausente}
 
-    def importar_dados(self, caminho: Path | None = None):
+    def importar_dados(self: JanelaPrincipal, caminho: Path | None = None):
         """O diálogo "Importar dados de fora" (não bloqueia a janela); com ``caminho``, já lendo o arquivo. A
         captura gravada entra no projeto. Devolve o diálogo."""
         from ..areas.analise.importar import DialogoDeImportacao
@@ -125,7 +132,7 @@ class ProjetoDaJanela:
         self.dialogo_de_importacao = dialogo
         return dialogo
 
-    def analise_em_lote(self, pasta: Path | None = None):
+    def analise_em_lote(self: JanelaPrincipal, pasta: Path | None = None):
         """O diálogo da análise em lote (não bloqueia a janela); o duplo clique numa linha abre a captura aqui.
         Devolve o diálogo."""
         from ..areas.analise.lote import DialogoDoLote
@@ -137,7 +144,7 @@ class ProjetoDaJanela:
         self.dialogo_do_lote = dialogo
         return dialogo
 
-    def reabrir(self) -> bool:
+    def reabrir(self: JanelaPrincipal) -> bool:
         """Fecha a janela (o projeto não salvo pergunta antes) e abre o aplicativo de novo, com o mesmo comando."""
         if not self.close():
             return False
@@ -160,11 +167,11 @@ class ProjetoDaJanela:
             return []
         return [Path(u.toLocalFile()) for u in dados.urls() if u.isLocalFile()]
 
-    def dragEnterEvent(self, evento: QDragEnterEvent) -> None:
+    def dragEnterEvent(self: JanelaPrincipal, evento: QDragEnterEvent) -> None:
         if self._arquivos_soltos(evento):
             evento.acceptProposedAction()
 
-    def dropEvent(self, evento: QDropEvent) -> None:
+    def dropEvent(self: JanelaPrincipal, evento: QDropEvent) -> None:
         caminhos = self._arquivos_soltos(evento)
         if caminhos:
             evento.acceptProposedAction()

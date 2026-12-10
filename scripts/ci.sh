@@ -20,8 +20,8 @@
 #                                  interface e o sh_placa (o pyproject.toml diz quais); ARGS vão para o pytest
 #   scripts/ci.sh pintura [N]      a pintura consistente com N sementes de cada vista (padrão 200; a CI de cada push
 #                                  roda 3): a rodada noturna
-#   scripts/ci.sh pyright          os tipos do motor (zerado), do sh_placa e dos dados/ (as PASTAS_DO_PYRIGHT, abaixo);
-#                                  falha se os erros passam do MAXIMO_DO_PYRIGHT (o número só desce)
+#   scripts/ci.sh pyright          os tipos do projeto inteiro (~1min40s), com o motor em zero; falha se os erros
+#                                  passam do MAXIMO_DO_PYRIGHT (o número só desce)
 #   scripts/ci.sh instaveis [N]    a suíte com a interface N vezes (padrão 5), com os testes em quarentena: a taxa de
 #                                  falha de cada um (a rodada noturna); falha se um teste fora da quarentena falhou
 #   scripts/ci.sh complexidade     a catraca da complexidade ciclomática (o C901 do ruff): falha se as funções acima
@@ -47,11 +47,10 @@ readonly SHELLCHECK="shellcheck-py==0.11.0.1"  # versão FIXA: a do Ubuntu da CI
 readonly PYRIGHT="pyright[nodejs]==1.1.414"     # versão FIXA, com o Node.js numa roda do PyPI (sem baixar à parte)
 readonly PIP_AUDIT="pip-audit==2.10.1"          # versão FIXA
 readonly CLANG_TIDY="clang-tidy==18.1.8"        # versão FIXA (as regras estão no .clang-tidy)
-# Os erros do pyright em 03/12/2026, quando ele entrou: a CI falha se o número sobe, e ele só desce (ao corrigir,
-# baixe-o para o novo número; a maioria é o tipo dos vetores do NumPy no desenho das figuras).
-readonly MAXIMO_DO_PYRIGHT=266
-# As pastas cobradas: o include do [tool.pyright] é mais largo, para o editor achar as referências no projeto todo.
-readonly PASTAS_DO_PYRIGHT=(scripts/supraharmonicos scripts/sh_placa scripts/sh_analyzer_gui/dados)
+# Os erros do pyright no projeto inteiro em 10/12/2026 (eram 4.362, com as partes da janela e os testes sem o caminho dos
+# tipos; antes, só o motor, o sh_placa e os dados/ eram cobrados). A CI falha se o número sobe, e ele só desce: ao
+# corrigir, baixe-o. Quase todos são o None sem conferir e os vetores do NumPy.
+readonly MAXIMO_DO_PYRIGHT=2092
 # A catraca de complexidade (QLD-01 do docs/master-plan.md): as funções com complexidade ciclomática acima de 10 em
 # 05/12/2026, no código do aplicativo e no agente da placa. Só desce: ao simplificar uma, baixe o número. Nenhuma
 # função passa de COMPLEXIDADE_MAXIMA (a meta da v2.0.0: menos de 40 acima de 10).
@@ -128,24 +127,25 @@ pintura() {   # $1 = as sementes de cada vista
 }
 
 tipos() {
-    etapa "pyright (${PYRIGHT}): o motor (zero erros), o sh_placa e os dados/ da interface (no máximo ${MAXIMO_DO_PYRIGHT})"
+    etapa "pyright (${PYRIGHT}): o projeto inteiro (no máximo ${MAXIMO_DO_PYRIGHT}), com o motor em zero"
     local saida erros
     saida=$(mktemp)
-    uvpy 3.13 sem_qt --with "$PYRIGHT" pyright "${PASTAS_DO_PYRIGHT[@]}" > "$saida" || true
+    uvpy 3.13 com_qt --with "$PYRIGHT" pyright > "$saida" || true
     erros=$(grep -oE '^[0-9]+ errors?' "$saida" | grep -oE '^[0-9]+' || true)
     if [[ -z $erros ]]; then             # o pyright nem rodou
         cat "$saida"
         return 1
     fi
     tail -1 "$saida"
-    if (( erros > MAXIMO_DO_PYRIGHT )); then
-        cat "$saida"
-        echo "O pyright achou ${erros} erros, mais que os ${MAXIMO_DO_PYRIGHT} de antes: corrija os novos (a lista acima)." >&2
-        return 1
-    fi
     # O motor está zerado (QLD-02): nele, nenhum erro, independente do teto dos outros.
     if grep -E '/scripts/supraharmonicos/.*- error' "$saida"; then
         echo "O pyright achou erros no motor (scripts/supraharmonicos/), que está zerado: corrija-os (a lista acima)." >&2
+        return 1
+    fi
+    if (( erros > MAXIMO_DO_PYRIGHT )); then
+        # A lista inteira passa de mil linhas: aqui, quantos em cada arquivo (o editor, ou o pyright ARQUIVO, diz quais).
+        grep -E ' - error' "$saida" | sed -E "s|^ *$PWD/||; s|:.*||" | sort | uniq -c | sort -rn
+        echo "O pyright achou ${erros} erros, mais que os ${MAXIMO_DO_PYRIGHT} de antes: corrija os novos." >&2
         return 1
     fi
     if (( erros < MAXIMO_DO_PYRIGHT )); then

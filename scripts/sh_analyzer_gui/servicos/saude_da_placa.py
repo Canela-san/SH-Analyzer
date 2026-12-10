@@ -464,7 +464,7 @@ class SaudeDaPlaca(QObject):
             if chamada.resultado is None:
                 self._mudar_a_correcao(Correcao("pru", "precisa_da_senha"))
                 return
-            texto, saude, senha, aviso = chamada.resultado
+            _texto, saude, senha, aviso = chamada.resultado
             self._senha_do_sudo = senha
             self.saude, self.conferida_em = saude, time.time()
             mensagem = "A PRU0 rodando o firmware compilado da placa." + (f" {aviso}" if aviso else "")

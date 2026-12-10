@@ -209,7 +209,7 @@ def ler_mat(caminho: Path) -> dict[str, np.ndarray]:
     from scipy.io import loadmat
 
     try:
-        bruto = loadmat(str(caminho), squeeze_me=True)
+        bruto = loadmat(str(caminho), squeeze_me=True, spmatrix=False)  # as esparsas nem são lidas
     except NotImplementedError:
         raise ErroSHAN(
             f"'{caminho.name}' é um .mat v7.3 (HDF5), que este leitor não abre: salve o arquivo como .m ou .csv, "

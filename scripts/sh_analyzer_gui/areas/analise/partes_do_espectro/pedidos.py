@@ -2,7 +2,12 @@
 
 Um mixin da ``VistaDeEspectro`` (EST-02): os atributos que ele usa e não cria vêm de ``self``."""
 
+# O self de um mixin é a classe que o compõe, e não uma base dele: só esta conferência do pyright não vale aqui.
+# pyright: reportGeneralTypeIssues=false
+
 from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 import supraharmonicos.api as api
 from PySide6.QtCore import QTimer
@@ -12,11 +17,14 @@ from ....componentes.esqueleto import EsqueletoAdiado
 from ....dados import espectros as esp
 from .comuns import AMOSTRAS_PARA_MOSTRAR_A_TAREFA, ResultadoDoTraco
 
+if TYPE_CHECKING:
+    from ..vista_espectro import VistaDeEspectro
+
 
 class PedidosDaVistaDeEspectro:
     # ------------------------------------------------------------------ a vista de tempo ligada
 
-    def vista_de_tempo(self):
+    def vista_de_tempo(self: VistaDeEspectro):
         """O widget da vista de tempo ligada (ou None, se ela fechou)."""
         widget = self._achar_vista_de_tempo(self.opcoes.vista_de_tempo)
         if widget is not self._tempo:
@@ -32,7 +40,7 @@ class PedidosDaVistaDeEspectro:
                     sinal.connect(slot)
         return widget
 
-    def _ligacoes(self):
+    def _ligacoes(self: VistaDeEspectro):
         t = self._tempo
         return (
             (t.regiaoMudou, self._regiao_de_la),
@@ -41,22 +49,22 @@ class PedidosDaVistaDeEspectro:
             (t.vista.tracoMudou, self._traco_de_la),
         )
 
-    def _vistas_do_projeto(self, *_):
+    def _vistas_do_projeto(self: VistaDeEspectro, *_):
         if isValid(self):
             QTimer.singleShot(0, self._pedir)  # o widget da vista nova nasce depois do sinal
 
-    def _regiao_de_la(self, *_):
+    def _regiao_de_la(self: VistaDeEspectro, *_):
         if self.opcoes.trecho != "captura":
             self._pedir()
 
-    def _tracos_de_la(self, *_):
+    def _tracos_de_la(self: VistaDeEspectro, *_):
         self._pedir()
 
-    def _traco_de_la(self, _traco, campos):
+    def _traco_de_la(self: VistaDeEspectro, _traco, campos):
         if campos & {"cadeia", "ganho", "visivel", "cor", "nome", "deslocamento_s", "unidade", "fonte"}:
             self._pedir()
 
-    def _materializacao_mudou(self, estado) -> None:
+    def _materializacao_mudou(self: VistaDeEspectro, estado) -> None:
         if isValid(self) and estado.pronta is not None and any(r.aguardando for r in self.resultados):
             self._pedir()
         if isValid(self):
@@ -64,11 +72,11 @@ class PedidosDaVistaDeEspectro:
 
     # ------------------------------------------------------------------ a conta
 
-    def _pedir(self, *_) -> None:
+    def _pedir(self: VistaDeEspectro, *_) -> None:
         if isValid(self):
             self._espera.start()
 
-    def _trechos(self) -> tuple[list, str]:
+    def _trechos(self: VistaDeEspectro) -> tuple[list, str]:
         """Os pedidos de cada traço visível da vista de tempo, e uma nota sobre o trecho."""
         tempo = self.vista_de_tempo()
         if tempo is None:
@@ -112,7 +120,7 @@ class PedidosDaVistaDeEspectro:
             )
         return pedidos, nota
 
-    def _calcular(self) -> None:
+    def _calcular(self: VistaDeEspectro) -> None:
         """Calcula o que falta (o espectro de um trecho novo, o desenho de uma escala nova) em segundo plano; o que
         já foi calculado é reaproveitado, e sem nada novo a vista só se redesenha."""
         if not isValid(self):
@@ -174,7 +182,7 @@ class PedidosDaVistaDeEspectro:
                 self._esqueleto = EsqueletoAdiado(self.grafico)
             self._esqueleto.comecar()
 
-    def _terminou(self, tarefa) -> None:
+    def _terminou(self: VistaDeEspectro, tarefa) -> None:
         if tarefa is not self._tarefa or not isValid(self):
             return
         self._tarefa = None
@@ -185,7 +193,7 @@ class PedidosDaVistaDeEspectro:
         elif tarefa.estado == "falhou":
             self.info.setText(tarefa.erro)
 
-    def _mostrar_resultados(self, opcoes, itens, espectros, desenhos, falhas) -> None:
+    def _mostrar_resultados(self: VistaDeEspectro, opcoes, itens, espectros, desenhos, falhas) -> None:
         """Junta o que acabou de ser calculado ao que já estava, guarda só o que os trechos de agora usam (um
         espectro de 6 M bins tem ~100 MB) e desenha."""
         todos_os_espectros = {**self._espectros, **espectros}
@@ -220,7 +228,7 @@ class PedidosDaVistaDeEspectro:
         self._desenhar()
         self.calculado.emit()
 
-    def _resultado_da_referencia(self) -> ResultadoDoTraco | None:
+    def _resultado_da_referencia(self: VistaDeEspectro) -> ResultadoDoTraco | None:
         """O resultado do traço que o eixo Y mostra (graficos/escalas.py), ou o primeiro com espectro."""
         com_espectro = [r for r in self.resultados if r.espectro is not None]
         referencia = self.escalas.referencia

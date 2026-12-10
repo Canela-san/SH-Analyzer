@@ -470,8 +470,7 @@ def _avisar_da_corrente(com_entrada: bool) -> None:
 def _freq_menos_3db(f0: float, q: float, polo: float = math.inf) -> float:
     from scipy.optimize import brentq
 
-    raiz = brentq(lambda f: abs(h_segunda_ordem(f, f0, q, polo)) ** 2 - 0.5, f0 * 1e-3, f0 * 1e3)
-    return float(cast(float, raiz))  # sem o full_output, a raiz só
+    return float(brentq(lambda f: float(abs(h_segunda_ordem(f, f0, q, polo)) ** 2 - 0.5), f0 * 1e-3, f0 * 1e3))
 
 
 def _texto_do_polo(a: AjusteFase) -> str:

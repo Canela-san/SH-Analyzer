@@ -56,8 +56,11 @@ def main(argv: list[str] | None = None) -> int:
 
     # O gravador de capturas sintéticas (com o cabeçalho v9) e o perfil da sonda simulada são os dos testes: este
     # script roda do repositório.
-    sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tests"))
-    from capturas_sinteticas import escrever_bin, escrever_perfil_sonda
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tests" / "apoio"))
+    from capturas_sinteticas import (  # pyright: ignore[reportMissingImports]
+        escrever_bin,
+        escrever_perfil_sonda,
+    )
 
     app = criar_aplicacao(sys.argv[:1], tema="escuro")
     n = 60 * 200_000

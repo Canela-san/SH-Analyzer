@@ -2,9 +2,13 @@
 
 Um mixin da ``VistaDeEspectro`` (EST-02): os atributos que ele usa e não cria vêm de ``self``."""
 
+# O self de um mixin é a classe que o compõe, e não uma base dele: só esta conferência do pyright não vale aqui.
+# pyright: reportGeneralTypeIssues=false
+
 from __future__ import annotations
 
 import math
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pyqtgraph as pg
@@ -23,11 +27,14 @@ from ..acoes_da_escala import atualizar_acoes_da_escala, estado_do_chip
 from ..medidas import LinhaDaTabela, MedidasDaVista, numero_para_planilha
 from .comuns import ResultadoDoTraco
 
+if TYPE_CHECKING:
+    from ..vista_espectro import VistaDeEspectro
+
 
 class InteracaoDaVistaDeEspectro:
     # ------------------------------------------------------------------ as escalas dos traços
 
-    def _candidatos_para_grudar(self, _caixa, x0: float, x1: float) -> tuple[np.ndarray, np.ndarray]:
+    def _candidatos_para_grudar(self: VistaDeEspectro, _caixa, x0: float, x1: float) -> tuple[np.ndarray, np.ndarray]:
         """Os picos (os máximos locais) das curvas visíveis entre ``x0`` e ``x1`` (no eixo: o log10 da frequência
         logarítmica), com a escala própria de cada curva; sem pico ali, o ponto mais alto do trecho."""
         xs, ys = [], []
@@ -53,23 +60,23 @@ class InteracaoDaVistaDeEspectro:
             return np.empty(0), np.empty(0)
         return np.concatenate(xs), np.concatenate(ys)
 
-    def _selecionados_aqui(self) -> list[Traco]:
+    def _selecionados_aqui(self: VistaDeEspectro) -> list[Traco]:
         return [t for t in self.selecao.tracos if t in self.curvas]
 
-    def destravar_selecionados(self, destravar: bool = True) -> None:
+    def destravar_selecionados(self: VistaDeEspectro, destravar: bool = True) -> None:
         """O cadeado: os traços selecionados passam a ter a escala do Y deles (ou voltam a andar com os outros)."""
         self.escalas.travar(self._selecionados_aqui(), travar=not destravar)
         self._escalas_mudaram()
 
-    def igualar_escalas(self) -> None:
+    def igualar_escalas(self: VistaDeEspectro) -> None:
         """ "Mesma escala": os selecionados (sem seleção, todos os traços) voltam à escala comum."""
         self.escalas.igualar(self._selecionados_aqui() or list(self.curvas))
         self._escalas_mudaram()
 
-    def _travado_e_comum(self, traco: Traco) -> tuple[bool, bool]:
+    def _travado_e_comum(self: VistaDeEspectro, traco: Traco) -> tuple[bool, bool]:
         return self.escalas.travado(traco), self.escalas.escala(traco).comum
 
-    def _escala_mudou(self, traco: Traco) -> None:
+    def _escala_mudou(self: VistaDeEspectro, traco: Traco) -> None:
         """A escala de um traço mudou (um gesto, o ajuste): as marcas dele e, se ela passou da comum para a própria
         (ou voltou), o chip, os botões e o rótulo."""
         if not isValid(self):
@@ -78,7 +85,7 @@ class InteracaoDaVistaDeEspectro:
         if self._estados_da_escala.get(traco) != self._travado_e_comum(traco):
             self._escalas_mudaram()
 
-    def _escalas_mudaram(self) -> None:
+    def _escalas_mudaram(self: VistaDeEspectro) -> None:
         """Um traço foi destravado, travado ou igualado: os chips, os botões e o rótulo do eixo."""
         if not isValid(self):
             return
@@ -94,7 +101,7 @@ class InteracaoDaVistaDeEspectro:
         )
         self._rotular_y()
 
-    def _selecao_mudou(self, selecionados) -> None:
+    def _selecao_mudou(self: VistaDeEspectro, selecionados) -> None:
         """O traço selecionado (num chip, numa curva, em outra vista) acende o chip e vem para cima no desenho."""
         if not isValid(self):
             return
@@ -105,7 +112,7 @@ class InteracaoDaVistaDeEspectro:
         self.escalas.definir_selecao(selecionados)
         self._escalas_mudaram()
 
-    def _clique_no_grafico(self, evento) -> None:
+    def _clique_no_grafico(self: VistaDeEspectro, evento) -> None:
         """Um clique numa curva seleciona o traço dela (e o inspetor mostra o traço e a análise do espectro), e no
         vazio tira a seleção. Em cima dos eixos, nada. O segundo clique de um duplo clique também não faz nada: o
         primeiro já selecionou, e o zoom fica onde o usuário o pôs."""
@@ -117,7 +124,7 @@ class InteracaoDaVistaDeEspectro:
         ponto = vb.mapSceneToView(evento.scenePos())
         self.tracoClicado.emit(self.traco_em(ponto.x(), ponto.y()), evento.modifiers())
 
-    def traco_em(self, x: float, y: float) -> Traco | None:
+    def traco_em(self: VistaDeEspectro, x: float, y: float) -> Traco | None:
         """O traço da curva mais perto de ``(x, y)`` (nas unidades da vista) dentro do alcance do clique; empatados,
         o desenhado por cima (``graficos/clique.py``)."""
         largura, altura = self.grafico.getViewBox().viewPixelSize()
@@ -140,14 +147,14 @@ class InteracaoDaVistaDeEspectro:
 
     # ------------------------------------------------------------------ as ajudas de leitura
 
-    def _n_picos(self) -> int:
+    def _n_picos(self: VistaDeEspectro) -> int:
         return self.opcoes.picos if self.acao_picos.isChecked() else 0
 
-    def _f(self, x: float) -> float:
+    def _f(self: VistaDeEspectro, x: float) -> float:
         """A frequência de uma posição no eixo (o inverso de ``_x``)."""
         return 10 ** min(max(float(x), -3.0), 9.0) if self.opcoes.frequencia_log else float(x)
 
-    def _pixel_em_hz(self, f: float) -> float:
+    def _pixel_em_hz(self: VistaDeEspectro, f: float) -> float:
         """Quantos Hz cabem num pixel perto de ``f`` (na log, depende da frequência)."""
         vb = self.grafico.getViewBox()
         x0, x1 = vb.viewRange()[0]
@@ -156,28 +163,28 @@ class InteracaoDaVistaDeEspectro:
             return f * (10**por_pixel - 1)
         return por_pixel
 
-    def _mais_alto_perto(self, d: esp.Desenho, f: float, pixels: float) -> int:
+    def _mais_alto_perto(self: VistaDeEspectro, d: esp.Desenho, f: float, pixels: float) -> int:
         """O bin mais alto a até ``pixels`` pixels de ``f`` (de perto, o bin mais próximo)."""
         largura = pixels * self._pixel_em_hz(f)
         i0, i1 = d.indice(f - largura), d.indice(f + largura) + 1
         return i0 + int(np.argmax(d.niveis[i0:i1]))
 
-    def _unidade_do_nivel(self, r: ResultadoDoTraco) -> str:
+    def _unidade_do_nivel(self: VistaDeEspectro, r: ResultadoDoTraco) -> str:
         return r.unidade if self.opcoes.escala == "rms" else ("dBc" if self.opcoes.escala == "dbc" else "dB")
 
-    def _texto_do_nivel(self, valor: float, r: ResultadoDoTraco) -> str:
+    def _texto_do_nivel(self: VistaDeEspectro, valor: float, r: ResultadoDoTraco) -> str:
         if self.opcoes.escala == "rms":
             return formatar_si(valor, r.unidade, 5)
         return decimal(f"{valor:.2f} {self._unidade_do_nivel(r)}").replace("-", "−")
 
-    def _ligar_cursores(self, ligar: bool) -> None:
+    def _ligar_cursores(self: VistaDeEspectro, ligar: bool) -> None:
         if ligar:
             x0, x1 = self.grafico.getViewBox().viewRange()[0]
             self.cursores.ligar((self._f(x0), self._f(x1)))
         else:
             self.cursores.desligar()
 
-    def _andar_escolhido(self, dx: int, dy: int, grande: bool) -> bool:
+    def _andar_escolhido(self: VistaDeEspectro, dx: int, dy: int, grande: bool) -> bool:
         """As setas andam primeiro a anotação escolhida (1 px; Shift: 10) e o cursor escolhido (um bin; Shift: 10);
         sem nada escolhido (ou depois do Esc), o gráfico."""
         passos = 10 if grande else 1
@@ -185,17 +192,17 @@ class InteracaoDaVistaDeEspectro:
             return True
         return bool(dx) and self.andar_cursor(dx * passos)
 
-    def _esc(self) -> None:
+    def _esc(self: VistaDeEspectro) -> None:
         if self.ferramentas.esc() or self.anotacoes.esc():
             return
         self.cursores.soltar()
 
-    def andar_cursor(self, passos: int) -> bool:
+    def andar_cursor(self: VistaDeEspectro, passos: int) -> bool:
         """As setas: o cursor ativo anda ``passos`` bins (do primeiro traço)."""
         d = next((r.desenho for r in self.resultados if r.desenho is not None), None)
         return d is not None and self.cursores.andar(passos, d.df)
 
-    def medidas(self) -> MedidasDaVista | None:
+    def medidas(self: VistaDeEspectro) -> MedidasDaVista | None:
         """As medidas dos cursores: a frequência de C1 e de C2, Δf, e o nível de cada traço no bin de cada um e a
         diferença, na escala da vista (para a tabela de Medidas)."""
         regiao = self.cursores.posicoes
@@ -235,12 +242,12 @@ class InteracaoDaVistaDeEspectro:
             )
         return MedidasDaVista(resumo, colunas, tuple(linhas), "\n".join(planilha) + "\n")
 
-    def _ligar_valores(self, ligar: bool) -> None:
+    def _ligar_valores(self: VistaDeEspectro, ligar: bool) -> None:
         if not ligar:
             self.valor_no_mouse.hide()
             self.ponto_no_mouse.hide()
 
-    def _mouse_movido(self, posicao) -> None:
+    def _mouse_movido(self: VistaDeEspectro, posicao) -> None:
         """Os valores sob o mouse: a frequência e o nível do bin mais alto da coluna de pixel de cada traço (de perto,
         o bin mais próximo)."""
         if not self.acao_valores.isChecked() or not isValid(self):
@@ -269,30 +276,30 @@ class InteracaoDaVistaDeEspectro:
         self.ponto_no_mouse.setData(xs, ys, brush=cores)
         self.ponto_no_mouse.show()
 
-    def soltar(self) -> None:
+    def soltar(self: VistaDeEspectro) -> None:
         """A vista vai sair: a conta em andamento é cancelada."""
         if self._tarefa is not None and self._tarefa.ativa:
             self._tarefa.cancelar()
         self._espera.stop()
 
-    def emitir_regiao(self) -> None:
+    def emitir_regiao(self: VistaDeEspectro) -> None:
         """As medidas dos cursores para a tabela de Medidas (sem os cursores, nada a medir)."""
         if isValid(self):
             self.medidasMudaram.emit(self.medidas())
 
     # ------------------------------------------------------------------ o desenho
 
-    def niveis(self, resultado: ResultadoDoTraco) -> np.ndarray:
+    def niveis(self: VistaDeEspectro, resultado: ResultadoDoTraco) -> np.ndarray:
         """Os níveis de um traço na escala da vista (todos os bins)."""
         return resultado.desenho.niveis
 
-    def fundamental(self) -> float | None:
+    def fundamental(self: VistaDeEspectro) -> float | None:
         """A fundamental que sincronizou o primeiro espectro mostrado (None: Welch, ou sem sincronismo)."""
         return next(
             (r.espectro.f0_hz for r in self.resultados if r.espectro is not None and r.espectro.f0_hz is not None), None
         )
 
-    def mostrar_anotacao(self, aberta: bool = True) -> None:
+    def mostrar_anotacao(self: VistaDeEspectro, aberta: bool = True) -> None:
         """Abre (ou fecha) a barra de anotação. Fechada, a ferramenta volta a ser a de escolher. Aberta, o V e o G
         são das ferramentas dela (escolher e a região)."""
         self.ferramentas.ceder_teclas((self.acao_valores, self.ferramentas.acao_grade), aberta)

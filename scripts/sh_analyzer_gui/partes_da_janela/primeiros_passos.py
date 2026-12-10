@@ -2,7 +2,12 @@
 
 Um mixin da ``JanelaPrincipal`` (EST-01): os atributos que ele usa e não cria vêm de ``self``."""
 
+# O self de um mixin é a classe que o compõe, e não uma base dele: só esta conferência do pyright não vale aqui.
+# pyright: reportGeneralTypeIssues=false
+
 from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 from PySide6.QtWidgets import (
     QToolButton,
@@ -19,14 +24,17 @@ from .constantes import (
     AREA_AQUISICAO,
 )
 
+if TYPE_CHECKING:
+    from ..janela import JanelaPrincipal
+
 
 class PrimeirosPassosDaJanela:
-    def abrir_o_exemplo(self) -> None:
+    def abrir_o_exemplo(self: JanelaPrincipal) -> None:
         """A captura de exemplo (gerada uma vez na pasta do cache) no projeto, na Análise."""
         self.mostrar_area(AREA_ANALISE)
         self.controle.abrir_capturas([gerar_exemplo(preferencias.pasta("cache"))])
 
-    def _passos_iniciais(self) -> list[Passo]:
+    def _passos_iniciais(self: JanelaPrincipal) -> list[Passo]:
         """Os passos do cartão, com o estado e as ações desta janela."""
 
         def tempo_ativo():
@@ -100,20 +108,20 @@ class PrimeirosPassosDaJanela:
 
     # UX-02: o tour guiado (componentes/tour.py), com os passos do cartão dos primeiros passos.
 
-    def iniciar_tour(self) -> Tour:
+    def iniciar_tour(self: JanelaPrincipal) -> Tour:
         if getattr(self, "tour", None) is None:
             self.tour = Tour(self, self._etapas_do_tour(), self._preparar_o_tour)
         if not self.tour.ativo:
             self.tour.iniciar()
         return self.tour
 
-    def _preparar_o_tour(self) -> None:
+    def _preparar_o_tour(self: JanelaPrincipal) -> None:
         if self.em_foco:
             self.alternar_modo_foco(False)
         self.mostrar_area(AREA_ANALISE)
         self.dock_projeto.show()
 
-    def _etapas_do_tour(self) -> list[EtapaDoTour]:
+    def _etapas_do_tour(self: JanelaPrincipal) -> list[EtapaDoTour]:
         passos = {p.id: p for p in self.primeiros_passos.passos}
 
         def etapa(passo: Passo, alvo, preparar=None) -> EtapaDoTour:
@@ -137,7 +145,7 @@ class PrimeirosPassosDaJanela:
             ),
         ]
 
-    def _alvo_de_abrir(self) -> QWidget | None:
+    def _alvo_de_abrir(self: JanelaPrincipal) -> QWidget | None:
         central = self.findChild(QWidget, "botao_exemplo_central")
         if central is not None and central.isVisible():
             return central
@@ -153,16 +161,16 @@ class PrimeirosPassosDaJanela:
             or self.painel_projeto
         )
 
-    def _vista_de_tempo_do_tour(self):
+    def _vista_de_tempo_do_tour(self: JanelaPrincipal):
         vista = next((v for v in self.projeto.vistas if v.tipo == "tempo" and v.tracos), None)
         return self.area.widget_da_vista(vista) if vista is not None else None
 
-    def _tempo_a_frente(self) -> None:
+    def _tempo_a_frente(self: JanelaPrincipal) -> None:
         widget = self._vista_de_tempo_do_tour()
         if widget is not None:
             self.area.ativar_vista(widget.vista)
 
-    def _alvo_dos_cursores(self) -> QWidget | None:
+    def _alvo_dos_cursores(self: JanelaPrincipal) -> QWidget | None:
         """O botão dos cursores da vista do tempo; no "Mais" (a barra estreita), o "Mais"."""
         widget = self._vista_de_tempo_do_tour()
         if widget is None:
@@ -173,7 +181,7 @@ class PrimeirosPassosDaJanela:
         barra = widget.findChild(BarraDaVista)
         return barra.mais if barra is not None and not barra.mais.isHidden() else widget
 
-    def conferir_as_bibliotecas(self, existe=None) -> list:
+    def conferir_as_bibliotecas(self: JanelaPrincipal, existe=None) -> list:
         """As bibliotecas da placa que faltam neste Python (o código-fonte sem a parte ``placa``): um aviso no painel
         de Avisos, que fica, e um toast. Ver servicos/dependencias.py. Devolve as que faltam."""
         from ..servicos import dependencias
@@ -186,7 +194,7 @@ class PrimeirosPassosDaJanela:
             Toast.mostrar(self, dependencias.resumo_das_faltas(faltas), aviso.nivel, duracao_ms=8000)
         return faltas
 
-    def _abrir_os_primeiros_passos(self) -> None:
+    def _abrir_os_primeiros_passos(self: JanelaPrincipal) -> None:
         """Antes de o cartão aparecer: a Análise à frente e o painel do projeto aberto (o cartão mora nele)."""
         self.mostrar_area(AREA_ANALISE)
         if not self.em_foco:

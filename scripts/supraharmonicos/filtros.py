@@ -2,11 +2,13 @@
 
 Depende de: ``erros``."""
 
-from typing import cast
+from typing import Literal, cast
 
 import numpy as np
 
 from .erros import ErroSHAN
+
+TipoDoSciPy = Literal["low", "high", "bandpass", "bandstop"]
 
 # ---------------------------------------------------------------------------
 # 3. Filtragem digital opcional (Butterworth, SOS + sosfiltfilt)
@@ -29,7 +31,7 @@ def validar_corte_filtro(corte: float, fs: float, nome_flag: str) -> None:
 ROTULOS_FILTRO = {"low": "passa-baixa", "high": "passa-alta", "bandpass": "passa-faixa", "bandstop": "rejeita-faixa"}
 
 
-def projetar_filtro_sos(fs: float, tipo: str, corte, ordem: int) -> np.ndarray:
+def projetar_filtro_sos(fs: float, tipo: TipoDoSciPy, corte, ordem: int) -> np.ndarray:
     """O Butterworth em seções de 2ª ordem: ``tipo`` 'low' ou 'high' com um corte, 'bandpass' ou 'bandstop' com dois
     (``(inferior, superior)``), em Hz. As faixas têm o dobro de polos: a ordem vale para cada borda."""
     from scipy.signal import butter  # sob demanda: só quem calcula paga o SciPy
@@ -41,7 +43,7 @@ def _descrever_corte(corte) -> str:
     return " a ".join(f"{c:g}" for c in np.atleast_1d(np.asarray(corte, dtype=float))) + " Hz"
 
 
-def aplicar_filtro_digital(sinal: np.ndarray, fs: float, tipo: str, corte, ordem: int) -> np.ndarray:
+def aplicar_filtro_digital(sinal: np.ndarray, fs: float, tipo: TipoDoSciPy, corte, ordem: int) -> np.ndarray:
     """Butterworth em SOS (não a forma clássica (b, a)): nas ordens mais
     altas aceitas aqui (4-8), (b, a) perde precisão numérica; SOS decompõe em
     seções de 2ª ordem bem condicionadas. sosfiltfilt filtra para frente e

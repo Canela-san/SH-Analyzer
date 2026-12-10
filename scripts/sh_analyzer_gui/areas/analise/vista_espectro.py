@@ -40,6 +40,7 @@ Cada mudança das opções é um comando de desfazer (``MudarOpcoesDaVista``) e 
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 import pyqtgraph as pg
 import supraharmonicos.api as api
@@ -70,6 +71,9 @@ from .partes_do_espectro.desenho import DesenhoDaVistaDeEspectro
 from .partes_do_espectro.interacao import InteracaoDaVistaDeEspectro
 from .partes_do_espectro.pedidos import PedidosDaVistaDeEspectro
 from .vista_base import VistaBase
+
+if TYPE_CHECKING:
+    from .vista_tempo import VistaDeTempo
 
 
 class VistaDeEspectro(
@@ -107,7 +111,7 @@ class VistaDeEspectro(
         self.curvas: dict[Traco, pg.PlotDataItem] = {}
         self.chips: dict[Traco, ChipDeTraco] = {}
         self._fontes_ouvidas: set = set()
-        self._tempo = None
+        self._tempo: VistaDeTempo | None = None
         self._tarefa = None
         self._esqueleto: EsqueletoAdiado | None = None  # MOV-07: o esqueleto do gráfico, no primeiro espectro
         self._marcas_desenhadas: list = []

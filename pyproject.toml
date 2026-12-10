@@ -36,8 +36,9 @@ gui = [
     "platformdirs>=4",
 ]
 # pytest-xdist: a suíte roda em paralelo (-n auto, em addopts); pytest-cov: a cobertura (scripts/ci.sh cobertura).
+# O scipy-stubs (BSD): os tipos do SciPy, que não os traz; só o pyright os lê.
 # O Hypothesis (MPL-2.0): os testes de propriedades (QLD-04 do docs/master-plan.md), só no desenvolvimento.
-dev = ["pytest>=8", "pytest-xdist>=3.5", "pytest-cov>=5", "ruff>=0.6", "hypothesis>=6.100"]
+dev = ["pytest>=8", "pytest-xdist>=3.5", "pytest-cov>=5", "ruff>=0.6", "hypothesis>=6.100", "scipy-stubs>=1.15.3"]
 # A BeagleBone vista do computador (sh_placa; docs/gui-plan.md, seção 11): o SSH e o SFTP (asyncssh), o mDNS
 # (zeroconf), a porta serial do gadget USB (pyserial) e o cofre de senhas do sistema (keyring). Sem o Qt: o job
 # placa da CI os testa sozinhos.
@@ -78,16 +79,50 @@ markers = [
 ]
 
 [tool.pyright]
-# Os tipos (scripts/ci.sh pyright; docs/gui-plano-v1.1.md, H), começando pelo que não tem o Qt: o motor (zerado em
-# 05/12/2026, QLD-02: nenhum erro novo nele), o sh_placa e os dados/ da interface. O modo "basic": os erros de verdade
-# (o atributo que não existe, o None sem conferir, a chamada com o argumento errado), sem pedir anotação em tudo.
-# O include vai além do que a CI cobra: é por ele que o editor acha os usos de uma função (as referências, o renomear),
-# e só com as três pastas ele não via os testes, o report/ nem boa parte da interface. O que se cobra está nas
-# PASTAS_DO_PYRIGHT do scripts/ci.sh.
+# Os tipos (scripts/ci.sh pyright; docs/gui-plano-v1.1.md, H). O modo "basic": os erros de verdade (o atributo que não
+# existe, o None sem conferir, a chamada com o argumento errado), sem pedir anotação em tudo. O include é o projeto
+# inteiro: é por ele que o editor acha os usos de uma função (as referências, o renomear), e é ele que a CI cobra, com a
+# catraca do scripts/ci.sh (o motor em zero).
 include = ["scripts", "tests", "report"]
 extraPaths = ["scripts"]
 pythonVersion = "3.13"
 typeCheckingMode = "basic"
+# Além do "basic", só o que acha defeito ou sobra sem alarme falso (medido em 10/12/2026). De fora, por isso: a comparação
+# e o isinstance "desnecessários" (os stubs do PySide6 não dizem quando o Qt devolve None), o override "incompatível" (os
+# nomes dos parâmetros do Qt) e o atributo criado fora do __init__.
+reportAssertAlwaysTrue = "error"
+reportDeprecated = "error"
+reportMatchNotExhaustive = "error"
+reportPossiblyUnboundVariable = "error"
+reportTypeCommentUsage = "error"
+reportUnnecessaryCast = "error"
+reportUnnecessaryContains = "error"
+reportUnnecessaryTypeIgnoreComment = "error"
+reportUnusedCoroutine = "error"
+reportUnusedExcept = "error"
+reportUnusedExpression = "error"
+reportUnusedVariable = "error"
+
+# Os testes: as pastas do pythonpath do pytest (senão os falsos de tests/apoio/ não se acham), e sem o None sem conferir,
+# a variável que só existe se o except rodou e a que sobra de um desempacotamento. Um None inesperado num teste já o derruba, com a linha.
+[[tool.pyright.executionEnvironments]]
+root = "tests"
+extraPaths = ["scripts", "tests/apoio", "tests/motor", "tests/placa", "tests/firmware", "tests/dados", "tests/gui", "scripts/benchmarks", "empacotamento"]
+reportOptionalCall = false
+reportOptionalIterable = false
+reportOptionalMemberAccess = false
+reportOptionalOperand = false
+reportOptionalSubscript = false
+reportPossiblyUnboundVariable = false
+reportUnusedVariable = false
+
+# Os benchmarks: o rodar.py e os casos.py importam-se pelo nome, da própria pasta.
+[[tool.pyright.executionEnvironments]]
+root = "scripts/benchmarks"
+extraPaths = ["scripts", "scripts/benchmarks"]
+
+[[tool.pyright.executionEnvironments]]
+root = "."
 
 [tool.coverage.run]
 # A cobertura dos três pacotes (scripts/ci.sh cobertura): o motor, a interface e o sh_placa. Os protótipos da

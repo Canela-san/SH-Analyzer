@@ -235,12 +235,11 @@ def _desenhar(
         livre = figura.livre
         mpl = FiguraDoMatplotlib(figsize=tamanho, dpi=dpi_do_leiaute, layout=None if livre else "constrained")
         canvas = FigureCanvasAgg(mpl)
+        grade = None
         if not livre:
-            vao_x, vao_y = (
-                (0.02, 0.02)
-                if figura.vao_mm is None
-                else (figura.vao_mm / figura.largura_mm, figura.vao_mm / figura.altura_mm)
-            )
+            vao_x = vao_y = 0.02
+            if figura.vao_mm is not None:
+                vao_x, vao_y = figura.vao_mm / figura.largura_mm, figura.vao_mm / figura.altura_mm
             mpl.get_layout_engine().set(w_pad=2 / 72, h_pad=2 / 72, wspace=vao_x, hspace=vao_y)
             grade = mpl.add_gridspec(
                 figura.linhas,
@@ -257,7 +256,7 @@ def _desenhar(
         eixos_do_painel: dict[str, list] = {}
         for plano in planos:
             p = plano.painel
-            if livre:  # a prancheta: a área dos dados na caixa do painel, sem o leiaute da grade
+            if grade is None:  # a prancheta: a área dos dados na caixa do painel, sem o leiaute da grade
                 x, y, w, h = fig.caixa_do_painel(figura, p)
                 celula = mpl.add_gridspec(1, 1, left=x, right=x + w, bottom=1.0 - y - h, top=1.0 - y)[0, 0]
             else:

@@ -145,7 +145,7 @@ def test_as_bandas_nos_codigos_sao_as_dos_volts_e_as_da_cli(captura, tmp_path):
             str(saida),
         ]
     ) in (0, None)
-    cli = loadmat(saida, squeeze_me=True, struct_as_record=False)["sh"].canal0.bandas_iec
+    cli = loadmat(saida, squeeze_me=True, struct_as_record=False, spmatrix=False)["sh"].canal0.bandas_iec
     obtido = esp.bandas_do_trecho(trecho(captura, 0, N), p)
     np.testing.assert_allclose(obtido.bandas.niveis, cli.niveis, rtol=1e-11)
     np.testing.assert_allclose(obtido.bandas.estatisticas()["p95"], cli.p95, rtol=1e-11)
@@ -219,7 +219,7 @@ def test_os_harmonicos_sao_os_da_cli(captura, tmp_path):
             str(saida),
         ]
     ) in (0, None)
-    cli = loadmat(saida, squeeze_me=True, struct_as_record=False)["sh"].canal0.harmonicos
+    cli = loadmat(saida, squeeze_me=True, struct_as_record=False, spmatrix=False)["sh"].canal0.harmonicos
     r = esp.harmonicos_do_trecho(trecho(captura, 50_000, 450_000), esp.OpcoesDosHarmonicos().parametros)
     tab = r.tabela
     assert (tab.f0_hz, tab.n_ciclos) == (cli.f0_hz, cli.n_ciclos)

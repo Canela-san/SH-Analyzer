@@ -101,7 +101,7 @@ def test_da_captura_ao_espectro_corrigido_pela_sonda_com_os_numeros_da_cli(janel
     ) in (0, None)
     from scipy.io import loadmat
 
-    cli = loadmat(saida, squeeze_me=True, struct_as_record=False)["sh"].canal1.fft
+    cli = loadmat(saida, squeeze_me=True, struct_as_record=False, spmatrix=False)["sh"].canal1.fft
     e = r.espectro
     assert (e.f0_hz, e.n_ciclos, e.n_amostras, e.inicio_local) == (
         cli.f0_hz,

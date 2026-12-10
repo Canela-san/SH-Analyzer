@@ -18,7 +18,7 @@ Uma página escondida não é pintada: o estilo velho dela não aparece em lugar
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 
 from PySide6.QtCore import QEvent, QObject, Qt
@@ -49,7 +49,7 @@ class PaginasAdormecidas(QObject):
         return entrada is not None and entrada[0] is pagina
 
     @contextmanager
-    def durante_a_troca(self) -> Iterator[None]:
+    def durante_a_troca(self) -> Generator[None]:
         """Em volta do ``setStyleSheet`` da aplicação: as páginas escondidas ficam de fora."""
         marcados = [w for w in self._adormecer() if not w.testAttribute(ESTILO_PROPRIO)]
         for w in marcados:

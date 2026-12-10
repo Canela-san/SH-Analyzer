@@ -46,7 +46,7 @@ def bin_para_csv(
     --inicio/--fim continuam contando a partir da primeira amostra REAL
     (pós-cabeçalho), nunca do byte 0 do arquivo."""
     amostras = carregar_amostras_bin(caminho_bin, formato, offset=offset_amostras)
-    _, inicio, fim, total = selecionar_intervalo(amostras, inicio, fim)
+    _, inicio, fim, _ = selecionar_intervalo(amostras, inicio, fim)
 
     num_canais = len(canais)
     incluir_coluna_canal = num_canais > 1
@@ -74,26 +74,27 @@ def bin_para_csv(
             if incluir_coluna_canal or incluir_tensao:
                 pos_no_ciclo = np.arange(ini_bloco, fim_bloco) % num_canais
 
+            tensoes: list[float] = []
             if incluir_tensao:
-                tensao = converter_para_tensao(
+                tensoes = converter_para_tensao(
                     bloco,
                     faixas_arr[pos_no_ciclo],
                     ganhos_arr[pos_no_ciclo],
                     formato,
                     offsets_arr[pos_no_ciclo],
-                )
+                ).tolist()
 
             if incluir_coluna_canal:
                 canal_bloco = canais_arr[pos_no_ciclo]
                 if incluir_tensao:
                     linhas = (
                         f"{i},{c},{v},{t:.6f}"
-                        for i, c, v, t in zip(indices, canal_bloco.tolist(), bloco.tolist(), tensao.tolist())
+                        for i, c, v, t in zip(indices, canal_bloco.tolist(), bloco.tolist(), tensoes)
                     )
                 else:
                     linhas = (f"{i},{c},{v}" for i, c, v in zip(indices, canal_bloco.tolist(), bloco.tolist()))
             elif incluir_tensao:
-                linhas = (f"{i},{v},{t:.6f}" for i, v, t in zip(indices, bloco.tolist(), tensao.tolist()))
+                linhas = (f"{i},{v},{t:.6f}" for i, v, t in zip(indices, bloco.tolist(), tensoes))
             else:
                 linhas = (f"{i},{v}" for i, v in zip(indices, bloco.tolist()))
 

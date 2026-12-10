@@ -379,14 +379,15 @@ def test_medir_captura_nao_depende_dos_modos_do_adc_tool():
 def test_as_partes_da_janela_nao_se_importam():
     """EST-01: a JanelaPrincipal compõe as partes (os mixins de sh_analyzer_gui/partes_da_janela/); uma parte não
     importa outra parte nem a janela, para não voltarem a se emaranhar (o que uma usa da outra chega por ``self``).
-    Só as constantes são de todas."""
+    Só as constantes são de todas. O import de dentro do ``if TYPE_CHECKING:`` é só para os tipos: não roda."""
     pasta = Path(__file__).resolve().parent.parent / "scripts" / "sh_analyzer_gui" / "partes_da_janela"
     partes = {p.stem for p in pasta.glob("*.py")} - {"__init__", "constantes"}
     assert len(partes) >= 6, partes
     for parte in sorted(partes):
         arvore = ast.parse((pasta / f"{parte}.py").read_text(encoding="utf-8"))
+        so_tipos = {id(no) for bloco in arvore.body if _so_para_os_tipos(bloco) for no in ast.walk(bloco)}
         for no in ast.walk(arvore):
-            if not isinstance(no, ast.ImportFrom):
+            if not isinstance(no, ast.ImportFrom) or id(no) in so_tipos:
                 continue
             modulo = no.module or ""
             alvo = modulo.split(".")[0] if no.level == 1 else ""
@@ -396,6 +397,35 @@ def test_as_partes_da_janela_nao_se_importam():
             if no.level == 1 and not modulo:
                 nomes = {a.name for a in no.names}
                 assert not nomes & partes, f"{parte} importa {nomes & partes}"
+
+
+def _so_para_os_tipos(no: ast.stmt) -> bool:
+    return isinstance(no, ast.If) and isinstance(no.test, ast.Name) and no.test.id == "TYPE_CHECKING"
+
+
+@pytest.mark.parametrize(
+    ("pasta", "classe"),
+    [
+        ("partes_da_janela", "JanelaPrincipal"),
+        ("areas/analise/partes_do_tempo", "VistaDeTempo"),
+        ("areas/analise/partes_do_espectro", "VistaDeEspectro"),
+    ],
+)
+def test_os_metodos_das_partes_dizem_de_que_classe_e_o_self(pasta, classe):
+    """Sem o ``self: JanelaPrincipal`` (ou a vista) num método de uma parte, o pyright não sabe o que é cada ``self.x``
+    dela: não acusa o nome errado, e o editor não acha os usos de um atributo da janela dentro das partes."""
+    metodos = [
+        (arquivo.stem, metodo)
+        for arquivo in sorted((SCRIPTS / "sh_analyzer_gui" / pasta).glob("*.py"))
+        for parte in ast.parse(arquivo.read_text(encoding="utf-8")).body
+        if isinstance(parte, ast.ClassDef)
+        and parte.name.endswith(classe.replace("Principal", "").removeprefix("Vista"))
+        for metodo in parte.body
+        if isinstance(metodo, ast.FunctionDef) and metodo.args.args and metodo.args.args[0].arg == "self"
+    ]
+    assert len(metodos) >= 50
+    sem = [f"{a}.{m.name}" for a, m in metodos if getattr(m.args.args[0].annotation, "id", None) != classe]
+    assert not sem, f"falta o self: {classe} em {sem}"
 
 
 def test_a_area_das_figuras_abre_sem_carregar_o_matplotlib():

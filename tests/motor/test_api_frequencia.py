@@ -60,7 +60,7 @@ def rodar_cli(ambiente, nome, *flags):
         ]
     )
     assert rc in (0, None)
-    return loadmat(saida, squeeze_me=True, struct_as_record=False)["sh"]
+    return loadmat(saida, squeeze_me=True, struct_as_record=False, spmatrix=False)["sh"]
 
 
 def trecho(captura, canal):

@@ -284,8 +284,7 @@ jobs:
           retention-days: 7
 
   pyright:
-    # Os tipos, começando pelo que não tem o Qt: o motor, o sh_placa e os dados/ da interface (scripts/ci.sh,
-    # PASTAS_DO_PYRIGHT). Falha se os erros passam do número de quando ele entrou (MAXIMO_DO_PYRIGHT).
+    # Os tipos do projeto inteiro, com o motor em zero (scripts/ci.sh). Falha se os erros passam do MAXIMO_DO_PYRIGHT.
     if: github.event_name != 'schedule'
     name: pyright e complexidade
     runs-on: ubuntu-24.04

@@ -86,7 +86,7 @@ class Ids(Sequence[str]):
     def _ids(self) -> tuple[str, ...]:
         return tuple(t.id for t in _REGISTRO.values() if self._filtro(t))
 
-    def __getitem__(self, i):  # type: ignore[override]
+    def __getitem__(self, i):
         return self._ids()[i]
 
     def __len__(self) -> int:
@@ -161,7 +161,7 @@ class GruposDoMenu(Sequence[tuple[str, ...]]):
         numeros = sorted({t.grupo_do_menu for t in _REGISTRO.values() if t.grupo_do_menu is not None})
         return (*(tuple(t.id for t in _REGISTRO.values() if t.grupo_do_menu == n) for n in numeros), self._ferramentas)
 
-    def __getitem__(self, i):  # type: ignore[override]
+    def __getitem__(self, i):
         return self._grupos()[i]
 
     def __len__(self) -> int:

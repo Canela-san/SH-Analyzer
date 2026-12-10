@@ -2,9 +2,13 @@
 
 Um mixin da ``JanelaPrincipal`` (EST-01): os atributos que ele usa e não cria vêm de ``self``."""
 
+# O self de um mixin é a classe que o compõe, e não uma base dele: só esta conferência do pyright não vale aqui.
+# pyright: reportGeneralTypeIssues=false
+
 from __future__ import annotations
 
 from functools import partial
+from typing import TYPE_CHECKING
 
 from PySide6.QtGui import (
     QAction,
@@ -20,9 +24,12 @@ from .constantes import (
     AREA_ANALISE,
 )
 
+if TYPE_CHECKING:
+    from ..janela import JanelaPrincipal
+
 
 class PaletaDaJanela:
-    def acoes_da_paleta(self) -> list[QAction]:
+    def acoes_da_paleta(self: JanelaPrincipal) -> list[QAction]:
         """As ações que a paleta busca: as da janela, as da vista aberta (ajustar, voltar, cursores) e, com um traço no
         inspetor, as de adicionar uma etapa à cadeia dele."""
         acoes = [
@@ -41,12 +48,12 @@ class PaletaDaJanela:
             acoes += self.inspetor.da_vista.espectro.acoes  # "Aplicar o preset IEC 61000-4-7"
         return acoes
 
-    def abrir_paleta(self) -> None:
+    def abrir_paleta(self: JanelaPrincipal) -> None:
         if not hasattr(self, "paleta"):
             self.paleta = PaletaDeComandos(self)
         self.paleta.abrir(self.acoes_da_paleta(), self.itens_da_paleta())
 
-    def itens_da_paleta(self) -> list[QAction]:
+    def itens_da_paleta(self: JanelaPrincipal) -> list[QAction]:
         """O que a paleta busca além dos comandos: as vistas, os traços, as anotações do projeto e as páginas do
         caderno, cada um como uma ação que leva até ele (refeitas a cada abertura)."""
         from ..dados.anotacoes import rotulo
@@ -79,11 +86,11 @@ class PaletaDaJanela:
         self._itens_da_paleta = itens
         return itens
 
-    def ir_para_a_vista(self, vista: Vista, *_a) -> bool:
+    def ir_para_a_vista(self: JanelaPrincipal, vista: Vista, *_a) -> bool:
         self.mostrar_area(AREA_ANALISE)
         return self.area.ativar_vista(vista)
 
-    def _ir_da_figura(self, id_da_vista: str, trecho) -> None:
+    def _ir_da_figura(self: JanelaPrincipal, id_da_vista: str, trecho) -> None:
         """O "Ir para a vista" de um painel: a vista na Análise, no trecho do painel (se ele tem os limites)."""
         vista = next((v for v in self.projeto.vistas if v.id == id_da_vista), None)
         if vista is None:
@@ -101,11 +108,11 @@ class PaletaDaJanela:
             )
         )
 
-    def ir_para_o_traco(self, vista: Vista, traco, *_a) -> None:
+    def ir_para_o_traco(self: JanelaPrincipal, vista: Vista, traco, *_a) -> None:
         if self.ir_para_a_vista(vista) and self.selecao is not None:
             self.selecao.definir([traco])
 
-    def ir_para_a_anotacao(self, vista: Vista, id_: str, *_a) -> None:
+    def ir_para_a_anotacao(self: JanelaPrincipal, vista: Vista, id_: str, *_a) -> None:
         if not self.ir_para_a_vista(vista):
             return
         a = next((x for x in vista.anotacoes if x.id == id_), None)
@@ -113,12 +120,12 @@ class PaletaDaJanela:
             self.lista_de_anotacoes.mostrar(self.vistas.currentWidget())
             self.lista_de_anotacoes.ir_para(a)
 
-    def ir_para_a_pagina(self, caminho, *_a) -> None:
+    def ir_para_a_pagina(self: JanelaPrincipal, caminho, *_a) -> None:
         if self.dock_caderno.isHidden():
             self.acoes["caderno"].trigger()
         self.caderno.abrir(caminho)
 
-    def abrir_configuracoes(self, secao: str | None = None) -> DialogoDeConfiguracoes:
+    def abrir_configuracoes(self: JanelaPrincipal, secao: str | None = None) -> DialogoDeConfiguracoes:
         """A tela de configurações (uma só por janela, não modal), na ``secao`` pedida (ou onde estava)."""
         dialogo = getattr(self, "dialogo_de_configuracoes", None)
         if dialogo is None or not isValid(dialogo):
@@ -130,7 +137,7 @@ class PaletaDaJanela:
         dialogo.activateWindow()
         return dialogo
 
-    def aplicar_cache(self) -> None:
+    def aplicar_cache(self: JanelaPrincipal) -> None:
         """A pasta e os limites do cache das configurações, nos três serviços (o limite menor apaga na hora os
         menos usados, nunca o que está aberto)."""
         self.servico_de_fontes.definir_cache(preferencias.pasta_do_cache("piramides"), preferencias.limite("piramides"))
@@ -139,7 +146,7 @@ class PaletaDaJanela:
         )
         self.pacotes.definir_cache(preferencias.pasta_do_cache("pacotes"), preferencias.limite("pacotes"))
 
-    def mostrar_atalhos(self) -> DialogoDeAtalhos:
+    def mostrar_atalhos(self: JanelaPrincipal) -> DialogoDeAtalhos:
         self.dialogo_de_atalhos = DialogoDeAtalhos(self.acoes_da_paleta(), self)
         self.dialogo_de_atalhos.mudarPedido.connect(lambda: self.abrir_configuracoes("atalhos"))
         self.dialogo_de_atalhos.show()

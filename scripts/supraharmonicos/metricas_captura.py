@@ -209,7 +209,7 @@ def analisar_espectro(
     ``procurar_tom=False`` só mede o piso de ruído (entrada em curto/aberta)."""
     from scipy.fft import prev_fast_len, rfft  # sob demanda: só quem calcula paga o SciPy
 
-    n = cast(int, prev_fast_len(len(sinal)))
+    n = prev_fast_len(len(sinal))
     if n < AMOSTRAS_MINIMAS:
         raise ErroSHAN(f"{len(sinal)} amostra(s) por canal: o mínimo para a análise espectral é {AMOSTRAS_MINIMAS}.")
     x = np.asarray(sinal[:n], dtype=np.float64)

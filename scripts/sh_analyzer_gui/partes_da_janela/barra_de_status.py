@@ -2,7 +2,12 @@
 
 Um mixin da ``JanelaPrincipal`` (EST-01): os atributos que ele usa e não cria vêm de ``self``."""
 
+# O self de um mixin é a classe que o compõe, e não uma base dele: só esta conferência do pyright não vale aqui.
+# pyright: reportGeneralTypeIssues=false
+
 from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -21,9 +26,12 @@ from ..componentes.toast import Toast
 from ..tema.icones import IconeDoTema
 from ..tema.tokens import Tema
 
+if TYPE_CHECKING:
+    from ..janela import JanelaPrincipal
+
 
 class BarraDeStatusDaJanela:
-    def _criar_barra_de_status(self) -> None:
+    def _criar_barra_de_status(self: JanelaPrincipal) -> None:
         barra = self.statusBar()
         barra.setSizeGripEnabled(False)
         # A parte de cada área: a fonte e a integridade na Análise; a placa na Aquisição.
@@ -64,7 +72,7 @@ class BarraDeStatusDaJanela:
         self.botao_versao.clicked.connect(self.acoes["sobre"].trigger)
         barra.addPermanentWidget(self.botao_versao)
 
-    def _tema_mudou(self, tema: Tema) -> None:
+    def _tema_mudou(self: JanelaPrincipal, tema: Tema) -> None:
         """O botão do tema mostra para onde ele leva: o sol no escuro, a lua no claro."""
         acao = self.acoes["alternar_tema"]
         acao.findChild(IconeDoTema).trocar("sol" if tema.escuro else "lua")
@@ -72,7 +80,7 @@ class BarraDeStatusDaJanela:
 
     # ------------------------------------------------------------------ a escala da interface
 
-    def mudar_a_escala(self, passos: int) -> int:
+    def mudar_a_escala(self: JanelaPrincipal, passos: int) -> int:
         """Um degrau da escala da interface (90 a 150 %), gravado: o Qt só a aplica ao reabrir."""
         escala = preferencias.passo_da_escala(passos)
         if escala == preferencias.escala_em_uso():

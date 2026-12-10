@@ -2,10 +2,14 @@
 
 Um mixin da ``JanelaPrincipal`` (EST-01): os atributos que ele usa e não cria vêm de ``self``."""
 
+# O self de um mixin é a classe que o compõe, e não uma base dele: só esta conferência do pyright não vale aqui.
+# pyright: reportGeneralTypeIssues=false
+
 from __future__ import annotations
 
 import os
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import (
@@ -23,12 +27,17 @@ from .constantes import (
     ESPERA_PARA_MONTAR_MS,
 )
 
+if TYPE_CHECKING:
+    from ..areas.aquisicao.area import AreaDeAquisicao
+    from ..areas.figuras.area import AreaDeFiguras
+    from ..janela import JanelaPrincipal
+
 
 class AreasDaJanela:
     # ------------------------------------------------------------------ as áreas montadas depois
 
     @property
-    def aquisicao(self):
+    def aquisicao(self: JanelaPrincipal) -> AreaDeAquisicao:
         """A área Aquisição (montada no primeiro uso, ou logo depois da primeira pintura)."""
         if self._aquisicao is None:
             from ..areas.aquisicao.area import AreaDeAquisicao
@@ -49,7 +58,7 @@ class AreasDaJanela:
         return self._aquisicao
 
     @property
-    def figuras(self):
+    def figuras(self: JanelaPrincipal) -> AreaDeFiguras:
         """A área Figuras (montada no primeiro uso, ou logo depois da primeira pintura)."""
         if self._figuras is None:
             from ..areas.figuras.area import AreaDeFiguras
@@ -69,7 +78,7 @@ class AreasDaJanela:
             area.acompanhar(self.projeto)
         return self._figuras
 
-    def _trocar_a_pagina(self, indice: int, pagina: QWidget) -> None:
+    def _trocar_a_pagina(self: JanelaPrincipal, indice: int, pagina: QWidget) -> None:
         vazia = self._paginas_das_areas[indice]
         posicao = self.paginas.indexOf(vazia)
         atual = self.paginas.currentWidget() is vazia
@@ -80,7 +89,7 @@ class AreasDaJanela:
         if atual:
             self.paginas.setCurrentWidget(pagina)
 
-    def montar_antes_de_abrir(self) -> None:
+    def montar_antes_de_abrir(self: JanelaPrincipal) -> None:
         """As duas áreas montadas já, com a janela ainda escondida (a tela de carregamento à vista: a janela abre
         pronta). Com ``SH_ANALYZER_AREAS_SO_NO_USO``, como nos testes, só no primeiro uso."""
         if os.environ.get("SH_ANALYZER_AREAS_SO_NO_USO"):
@@ -88,7 +97,7 @@ class AreasDaJanela:
         for area in (lambda: self.figuras, lambda: self.aquisicao):  # as propriedades montam na primeira leitura
             area()
 
-    def montar_as_areas(self) -> None:
+    def montar_as_areas(self: JanelaPrincipal) -> None:
         """As duas áreas que faltam, uma por vez, com a janela já na tela (com ``SH_ANALYZER_AREAS_SO_NO_USO``, como
         nos testes, só no primeiro uso)."""
         if os.environ.get("SH_ANALYZER_AREAS_SO_NO_USO"):
@@ -96,18 +105,18 @@ class AreasDaJanela:
         QTimer.singleShot(ESPERA_PARA_MONTAR_MS, lambda: isValid(self) and self.figuras)
         QTimer.singleShot(2 * ESPERA_PARA_MONTAR_MS, lambda: isValid(self) and self.aquisicao)
 
-    def vista_ativa(self) -> Vista | None:
+    def vista_ativa(self: JanelaPrincipal) -> Vista | None:
         """A vista da aba aberta: onde um canal novo é plotado."""
         return self.area.vista_ativa()
 
     # ------------------------------------------------------------------ as áreas
 
     @property
-    def area_atual(self) -> int:
+    def area_atual(self: JanelaPrincipal) -> int:
         pagina = self.paginas.currentWidget()
         return next(i for i, p in self._paginas_das_areas.items() if p is pagina)
 
-    def mostrar_area(self, indice: int) -> None:
+    def mostrar_area(self: JanelaPrincipal, indice: int) -> None:
         """Mostra a área ``indice`` (``AREA_ANALISE``, ``AREA_FIGURAS``, ``AREA_AQUISICAO``): a página dela, a parte
         dela na barra de status e o seletor da barra superior."""
         if indice == AREA_FIGURAS:
@@ -126,7 +135,7 @@ class AreasDaJanela:
         if indice == AREA_AQUISICAO:
             self._visitou_a_aquisicao = True
 
-    def _mostrar_na_analise(self, caminhos) -> None:
+    def _mostrar_na_analise(self: JanelaPrincipal, caminhos) -> None:
         """As capturas na Análise: as que ainda não estão no projeto entram, e a área troca."""
         no_projeto = {f.caminho.resolve() for f in self.projeto.fontes if not f.esta_ausente}
         faltam = [c for c in map(Path, caminhos) if c.resolve() not in no_projeto]
@@ -134,12 +143,12 @@ class AreasDaJanela:
             self.controle.abrir_capturas(faltam)
         self.mostrar_area(AREA_ANALISE)
 
-    def _na_analise(self, abriu: object) -> None:
+    def _na_analise(self: JanelaPrincipal, abriu: object) -> None:
         """Depois de abrir uma captura ou um projeto (de qualquer área), a Análise, onde ele aparece."""
         if abriu:
             self.mostrar_area(AREA_ANALISE)
 
-    def figura_da_vista_ativa(self) -> bool:
+    def figura_da_vista_ativa(self: JanelaPrincipal) -> bool:
         """FG-01: a vista aberta na Análise vira uma figura, e a janela vai para as Figuras com ela escolhida."""
         from ..areas.figuras.area import TIPOS_COM_FIGURA
 
@@ -150,7 +159,7 @@ class AreasDaJanela:
         self.mostrar_area(AREA_FIGURAS)
         return True
 
-    def _placa_mudou(self) -> None:
+    def _placa_mudou(self: JanelaPrincipal) -> None:
         """O chip da barra superior: o estado da placa, sempre à vista. Conectada e não pronta para capturar (um erro
         no diagnóstico), ele fica em atenção, com o motivo na dica."""
         r = resumo(self.conexao_da_placa)

@@ -2,7 +2,12 @@
 
 Um mixin da ``VistaDeTempo`` (EST-02): os atributos que ele usa e não cria vêm de ``self``."""
 
+# O self de um mixin é a classe que o compõe, e não uma base dele: só esta conferência do pyright não vale aqui.
+# pyright: reportGeneralTypeIssues=false
+
 from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pyqtgraph as pg
@@ -16,9 +21,12 @@ from ....tema.aplicar import aparencia
 from ....tema.tokens import cor_do_traco
 from .comuns import FOLGA_DA_PREVIA
 
+if TYPE_CHECKING:
+    from ..vista_tempo import VistaDeTempo
+
 
 class PedidosDaVistaDeTempo:
-    def _dados(self, traco: Traco, estado: EstadoDaMaterializacao | None):
+    def _dados(self: VistaDeTempo, traco: Traco, estado: EstadoDaMaterializacao | None):
         """O que desenhar do traço: o canal, a materialização pronta, o começo já feito ou a prévia (a que cobre a
         janela visível primeiro); nada, se ainda não há nada (nunca o canal cru no lugar do transformado)."""
         fonte, r = self._fonte_do(traco), traco.receita
@@ -46,7 +54,7 @@ class PedidosDaVistaDeTempo:
             return previa.piramide, previa.amostras, previa.inicio
         return Piramide(0, np.dtype("<f4"), ()), np.empty(0, np.float32), 0
 
-    def _atualizar_dados(self, traco: Traco) -> None:
+    def _atualizar_dados(self: VistaDeTempo, traco: Traco) -> None:
         item = self.itens.get(traco)
         if item is None or not isValid(item):
             return
@@ -59,11 +67,11 @@ class PedidosDaVistaDeTempo:
             elif traco in self._conferir_y_de:
                 self._conferir_y(traco, item)
 
-    def _faixa_com_dados(self, faixa: pg.PlotItem) -> bool:
+    def _faixa_com_dados(self: VistaDeTempo, faixa: pg.PlotItem) -> bool:
         caixa = faixa.getViewBox()
         return any(i.getViewBox() is caixa and i.dados[0].n_amostras for i in self.itens.values())
 
-    def _pedir_previas(self) -> None:
+    def _pedir_previas(self: VistaDeTempo) -> None:
         """A prévia da janela visível (com folga) de cada traço que ainda não ficou pronto e que a prévia atual e o
         começo materializado não cobrem."""
         if not isValid(self):
@@ -93,7 +101,7 @@ class PedidosDaVistaDeTempo:
                 lambda p, erro, t=traco: self._previa_chegou(t, p, erro),
             )
 
-    def _previa_chegou(self, traco: Traco, previa: Previa | None, erro: str) -> None:
+    def _previa_chegou(self: VistaDeTempo, traco: Traco, previa: Previa | None, erro: str) -> None:
         if not isValid(self) or traco not in self.itens:
             return
         estado = self.materializacoes.estado_de(traco)
@@ -107,7 +115,7 @@ class PedidosDaVistaDeTempo:
         self._previas[traco] = previa
         self._atualizar_dados(traco)
 
-    def _materializacao_mudou(self, estado: EstadoDaMaterializacao) -> None:
+    def _materializacao_mudou(self: VistaDeTempo, estado: EstadoDaMaterializacao) -> None:
         if not isValid(self):
             return
         if estado.pronta is not None:
@@ -122,11 +130,11 @@ class PedidosDaVistaDeTempo:
             if estado.pronta is not None and traco is next(iter(self.vista.tracos), None):
                 self._refazer_minimapa()
 
-    def _piramide_chegou(self, fonte: FonteDoProjeto) -> None:
+    def _piramide_chegou(self: VistaDeTempo, fonte: FonteDoProjeto) -> None:
         if isValid(self):
             self.reconstruir(ajustar=not self.itens)
 
-    def _estado_da_fonte(self, fonte: FonteDoProjeto) -> None:
+    def _estado_da_fonte(self: VistaDeTempo, fonte: FonteDoProjeto) -> None:
         """A pirâmide andou, ou a integridade foi conferida."""
         if not isValid(self):
             return
@@ -140,10 +148,10 @@ class PedidosDaVistaDeTempo:
 
     # ------------------------------------------------------------------ o modelo mudou
 
-    def _estrutura_mudou(self, *_) -> None:
+    def _estrutura_mudou(self: VistaDeTempo, *_) -> None:
         self.reconstruir(ajustar=not self.itens)
 
-    def _janela_do_traco(self, traco: Traco) -> tuple[int, int] | None:
+    def _janela_do_traco(self: VistaDeTempo, traco: Traco) -> tuple[int, int] | None:
         """A janela visível em amostras do canal do traço."""
         janela = self.janela_de_tempo()
         fonte = self._fonte_do(traco)
@@ -157,7 +165,7 @@ class PedidosDaVistaDeTempo:
         i1 = int(min(n, (fim - r.deslocamento_s) * canal.taxa_hz + 2))
         return (i0, max(i0, i1))
 
-    def _afim(self, traco: Traco) -> tuple[float, float]:
+    def _afim(self: VistaDeTempo, traco: Traco) -> tuple[float, float]:
         """A conversão do eixo y: do código do ADC (o canal cru) ou da unidade física (o traço materializado)."""
         r = traco.receita
         if self.materializacoes.estado_de(traco) is not None:
@@ -165,14 +173,14 @@ class PedidosDaVistaDeTempo:
         canal = self._fonte_do(traco).canal(r.canal)
         return r.afim(canal.escala, canal.deslocamento)
 
-    def _tempo_de(self, traco: Traco | None) -> Afim:
+    def _tempo_de(self: VistaDeTempo, traco: Traco | None) -> Afim:
         estado = self.escala_de(traco) if traco is not None else None
         return estado[0].x if estado is not None else Afim()
 
-    def tem_tempo_proprio(self, traco: Traco) -> bool:
+    def tem_tempo_proprio(self: VistaDeTempo, traco: Traco) -> bool:
         return not self._tempo_de(traco).comum
 
-    def regiao_do_traco(self, traco: Traco, inicio: float, fim: float) -> tuple[float, float]:
+    def regiao_do_traco(self: VistaDeTempo, traco: Traco, inicio: float, fim: float) -> tuple[float, float]:
         """A região ``[inicio, fim]`` da vista (s) no tempo do traço: a mesma, sem tempo próprio; com ele, o trecho do
         traço que aparece entre ``inicio`` e ``fim`` na tela (o que as medidas e o espectro dele usam)."""
         x = self._tempo_de(traco)
@@ -181,16 +189,16 @@ class PedidosDaVistaDeTempo:
         a, b = x.no_traco(inicio), x.no_traco(fim)
         return min(a, b), max(a, b)
 
-    def regioes_proprias(self, inicio: float, fim: float) -> dict[Traco, tuple[float, float]]:
+    def regioes_proprias(self: VistaDeTempo, inicio: float, fim: float) -> dict[Traco, tuple[float, float]]:
         """A região de cada traço de tempo próprio (os outros medem a da vista)."""
         return {t: self.regiao_do_traco(t, inicio, fim) for t in self.vista.tracos if self.tem_tempo_proprio(t)}
 
-    def _referencia_do_tempo(self) -> Traco | None:
+    def _referencia_do_tempo(self: VistaDeTempo) -> Traco | None:
         """O traço que o eixo do tempo mostra: o último selecionado nesta vista."""
         selecionados = self._tracos_selecionados_aqui()
         return selecionados[-1] if selecionados else None
 
-    def _converter_o_tempo(self) -> None:
+    def _converter_o_tempo(self: VistaDeTempo) -> None:
         """O eixo do tempo (e a grade de cada faixa) nos tempos do traço de referência, se ele tem o seu; o rótulo
         então na cor dele."""
         if not isValid(self) or not self.faixas:
@@ -207,5 +215,5 @@ class PedidosDaVistaDeTempo:
             ultima.getAxis("bottom").definir_rotulo(*rotulo)
 
     @property
-    def tem_dados(self) -> bool:
+    def tem_dados(self: VistaDeTempo) -> bool:
         return bool(self.itens)

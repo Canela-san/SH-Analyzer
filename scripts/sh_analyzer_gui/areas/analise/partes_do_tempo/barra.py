@@ -2,7 +2,12 @@
 
 Um mixin da ``VistaDeTempo`` (EST-02): os atributos que ele usa e não cria vêm de ``self``."""
 
+# O self de um mixin é a classe que o compõe, e não uma base dele: só esta conferência do pyright não vale aqui.
+# pyright: reportGeneralTypeIssues=false
+
 from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QAction, QKeySequence
@@ -19,20 +24,23 @@ from ....modelo.objetos import Traco
 from ....tema.icones import IconeDoTema
 from ..acoes_da_escala import acoes_da_escala, estado_do_chip
 
+if TYPE_CHECKING:
+    from ..vista_tempo import VistaDeTempo
+
 
 class BarraDaVistaDeTempo:
-    def _menu(self, caixa, x: float, y: float, posicao) -> None:
+    def _menu(self: VistaDeTempo, caixa, x: float, y: float, posicao) -> None:
         regiao = self._cursores.regiao()
         self.anotacoes.menu(caixa, self.numero_da_caixa(caixa), x, y, regiao, posicao)
 
     # ------------------------------------------------------------------ a barra da vista
 
     @property
-    def barra(self) -> BarraDaVista:
+    def barra(self: VistaDeTempo) -> BarraDaVista:
         """A barra da vista (o contrato das vistas, ``vista_base.py``)."""
         return self._barra
 
-    def _criar_barra(self) -> None:
+    def _criar_barra(self: VistaDeTempo) -> None:
         # A barra única das vistas (componentes/barra_da_vista.py): a escolha da vista à esquerda, a informação da
         # janela no meio e as ferramentas fixas à direita, na ordem de todas as vistas.
         self._barra = BarraDaVista()
@@ -118,11 +126,11 @@ class BarraDaVistaDeTempo:
         self._barra.adicionar_ajuda("tempo")
 
     @property
-    def sobrepor(self) -> bool:
+    def sobrepor(self: VistaDeTempo) -> bool:
         """Se os traços estão todos numa faixa só (as opções da vista)."""
         return self.vista.opcoes.sobrepor
 
-    def definir_sobrepor(self, sobrepor: bool = True) -> None:
+    def definir_sobrepor(self: VistaDeTempo, sobrepor: bool = True) -> None:
         """Sobrepõe os traços numa faixa só, ou os separa nas faixas deles: um passo de desfazer."""
         if sobrepor == self.sobrepor:
             self.acao_sobrepor.setChecked(self.sobrepor)
@@ -136,7 +144,7 @@ class BarraDaVistaDeTempo:
 
     # ------------------------------------------------------------------ a legenda
 
-    def _resumo(self, traco: Traco) -> str:
+    def _resumo(self: VistaDeTempo, traco: Traco) -> str:
         """O que o chip diz além do nome: ausente, a unidade própria, o ganho e o deslocamento no tempo."""
         r = traco.receita
         fonte = self._fonte_do(traco)
@@ -159,10 +167,10 @@ class BarraDaVistaDeTempo:
                 resumo.append(self.tr("na fila"))
         return " · ".join(resumo)
 
-    def _avisos(self, traco: Traco, erro: str = "") -> tuple:
+    def _avisos(self: VistaDeTempo, traco: Traco, erro: str = "") -> tuple:
         return self.materializacoes.avisos(traco, self._fonte_do(traco), erro)
 
-    def _refazer_legenda(self) -> None:
+    def _refazer_legenda(self: VistaDeTempo) -> None:
         self._fluxo_da_legenda.limpar()
         self.chips = {}
         for traco in self.vista.tracos:
@@ -186,7 +194,7 @@ class BarraDaVistaDeTempo:
         self._legenda.setVisible(bool(self.chips))
         self._legenda.updateGeometry()
 
-    def texto_das_divisoes(self) -> str:
+    def texto_das_divisoes(self: VistaDeTempo) -> str:
         """A escala por divisão, como a de um osciloscópio: o tempo de uma divisão da grade (o eixo de baixo, no
         tempo do traço de referência) e a de cada faixa no Y, na unidade dela (cada uma uma vez): "50 ms/div ·
         100 V/div · 2 A/div". Vazio sem traços."""
@@ -205,11 +213,11 @@ class BarraDaVistaDeTempo:
                 partes.append(texto)
         return " · ".join(partes).replace("-", "−")
 
-    def _pedir_divisoes(self, *_) -> None:
+    def _pedir_divisoes(self: VistaDeTempo, *_) -> None:
         if isValid(self):
             self._espera_das_divisoes.start()
 
-    def _atualizar_divisoes(self) -> None:
+    def _atualizar_divisoes(self: VistaDeTempo) -> None:
         if not isValid(self):
             return
         texto = self.texto_das_divisoes()

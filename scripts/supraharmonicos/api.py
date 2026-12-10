@@ -40,7 +40,7 @@ import logging
 import math
 import threading
 import zlib
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, fields
 from pathlib import Path
@@ -105,7 +105,7 @@ from .espectro import (
     tamanho_segmento_welch,
 )
 from .espectro import obter_janela as obter_janela  # o intervalo do Welch na interface
-from .filtros import aplicar_filtro_digital, projetar_filtro_sos
+from .filtros import TipoDoSciPy, aplicar_filtro_digital, projetar_filtro_sos
 from .fundamental import SEM_CICLOS as SEM_CICLOS  # a interface reescreve as mensagens sem a f₁ (UX-01)
 from .fundamental import SEM_FUNDAMENTAL as SEM_FUNDAMENTAL
 from .fundamental import cruzamentos_da_fundamental, recortar_ciclos_inteiros
@@ -267,13 +267,11 @@ class _Coletor(logging.Handler):
         self.avisos: list[Aviso] = []
         self._thread = threading.get_ident()
 
-    def emit(self, registro: logging.LogRecord) -> None:
-        if registro.thread != self._thread:
+    def emit(self, record: logging.LogRecord) -> None:
+        if record.thread != self._thread:
             return
-        nivel = (
-            "erro" if registro.levelno >= logging.ERROR else "aviso" if registro.levelno >= logging.WARNING else "info"
-        )
-        self.avisos.append(Aviso(nivel, registro.getMessage()))
+        nivel = "erro" if record.levelno >= logging.ERROR else "aviso" if record.levelno >= logging.WARNING else "info"
+        self.avisos.append(Aviso(nivel, record.getMessage()))
 
 
 _trava_dos_avisos = threading.Lock()
@@ -282,7 +280,7 @@ _nivel_antes_das_coletas = logging.NOTSET
 
 
 @contextmanager
-def capturar_avisos() -> Iterator[list[Aviso]]:
+def capturar_avisos() -> Generator[list[Aviso]]:
     """Junta numa lista o que o motor diria no terminal (INFO e acima) enquanto o bloco roda, só os da thread que
     chamou. O nível do logger do motor desce para INFO na primeira coleta aberta e volta ao de antes na última (as
     contas rodam em várias threads ao mesmo tempo)."""
@@ -1404,7 +1402,12 @@ def harmonicos(sinal, taxa_hz: float, parametros: ParametrosHarmonicos = Paramet
 # Os filtros e a sonda: a cadeia de transformações de um traço
 # ---------------------------------------------------------------------------
 
-TIPOS_DE_FILTRO = {"passa_baixas": "low", "passa_altas": "high", "passa_faixa": "bandpass", "rejeita_faixa": "bandstop"}
+TIPOS_DE_FILTRO: dict[str, TipoDoSciPy] = {
+    "passa_baixas": "low",
+    "passa_altas": "high",
+    "passa_faixa": "bandpass",
+    "rejeita_faixa": "bandstop",
+}
 """Os filtros Butterworth, pelo nome da interface, e o tipo do SciPy de cada um."""
 ORDEM_MAXIMA_DO_FILTRO = 10
 

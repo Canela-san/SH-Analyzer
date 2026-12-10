@@ -2,10 +2,14 @@
 
 Um mixin da ``JanelaPrincipal`` (EST-01): os atributos que ele usa e não cria vêm de ``self``."""
 
+# O self de um mixin é a classe que o compõe, e não uma base dele: só esta conferência do pyright não vale aqui.
+# pyright: reportGeneralTypeIssues=false
+
 from __future__ import annotations
 
 import base64
 from dataclasses import asdict
+from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QByteArray, Qt
 from PySide6.QtGui import (
@@ -26,18 +30,21 @@ from .constantes import (
     VERSAO_DO_LAYOUT,
 )
 
+if TYPE_CHECKING:
+    from ..janela import JanelaPrincipal
+
 
 class DisposicoesDaJanela:
     # ------------------------------------------------------------------ layout
 
-    def estado(self) -> QByteArray:
+    def estado(self: JanelaPrincipal) -> QByteArray:
         """O estado dos painéis da Análise (quais abertos, os tamanhos), para guardar no projeto."""
         return self.estudio.saveState(VERSAO_DO_LAYOUT)
 
-    def _paineis_da_analise(self) -> list[PainelFixavel]:
+    def _paineis_da_analise(self: JanelaPrincipal) -> list[PainelFixavel]:
         return [p for nome, p in getattr(self, "paineis", {}).items() if nome != "caderno"]
 
-    def restaurar_estado(self, estado: QByteArray) -> bool:
+    def restaurar_estado(self: JanelaPrincipal, estado: QByteArray) -> bool:
         """O layout guardado (no projeto, nas preferências): os painéis soltos voltam ao layout por um instante (o
         ``restoreState`` só conhece os docks dele) e saem de novo depois."""
         soltos = [p for p in self._paineis_da_analise() if p.fixar_por_um_instante()]
@@ -47,21 +54,21 @@ class DisposicoesDaJanela:
             for painel in soltos:
                 painel.aplicar()
 
-    def salvar_layout(self) -> None:
+    def salvar_layout(self: JanelaPrincipal) -> None:
         """Ao fechar: os soltos entram no estado como fixos (o aberto ou o recolhido de cada um fica guardado)."""
         for painel in self._paineis_da_analise():
             painel.fixar_por_um_instante()
         gravar(CHAVE_DA_GEOMETRIA, self.saveGeometry())
         gravar(CHAVE_DO_ESTADO, self.estudio.saveState(VERSAO_DO_LAYOUT))
 
-    def restaurar_layout(self) -> bool:
+    def restaurar_layout(self: JanelaPrincipal) -> bool:
         """Restaura o layout salvo; ``False`` (e o padrão) se não houver um, ou se for de outra versão ou inválido."""
         geometria, estado = ler_bytes(CHAVE_DA_GEOMETRIA), ler_bytes(CHAVE_DO_ESTADO)
         if geometria is not None:
             self.restoreGeometry(geometria)
         return estado is not None and self.restaurar_estado(estado)
 
-    def layout_padrao(self, *, com_os_modos: bool = False) -> None:
+    def layout_padrao(self: JanelaPrincipal, *, com_os_modos: bool = False) -> None:
         """Os três painéis da Análise abertos, nas larguras do mockup. ``com_os_modos``: o alfinete de cada painel
         também volta ao padrão (todos fixos, menos o Caderno, solto à direita)."""
         if com_os_modos:
@@ -83,7 +90,7 @@ class DisposicoesDaJanela:
 
     # ------------------------------------------------------------------ as disposições e o modo foco
 
-    def disposicao_atual(self, nome: str) -> disposicoes.Disposicao:
+    def disposicao_atual(self: JanelaPrincipal, nome: str) -> disposicoes.Disposicao:
         """A janela de agora com um nome: os painéis (abertos, tamanhos, alfinetes) e a grade das vistas."""
         estado = base64.b64encode(bytes(self.estado())).decode("ascii")
         paineis = {n: {**asdict(p.estado()), "aberto": not p.dock.isHidden()} for n, p in self.paineis.items()}
@@ -92,7 +99,7 @@ class DisposicoesDaJanela:
                 paineis[n]["aberto"] = aberto
         return disposicoes.Disposicao(nome, estado, paineis, self.vistas.disposicao)
 
-    def aplicar_disposicao(self, disposicao: disposicoes.Disposicao) -> None:
+    def aplicar_disposicao(self: JanelaPrincipal, disposicao: disposicoes.Disposicao) -> None:
         """Os alfinetes primeiro (o solto sai do layout), depois os docks fixos e os abertos, e a grade das vistas."""
         if self.em_foco:
             self.alternar_modo_foco(False)
@@ -113,7 +120,7 @@ class DisposicoesDaJanela:
             self.acoes[f"disposicao_{disposicao.vistas}"].setChecked(True)
         Toast.mostrar(self, self.tr("Disposição: {}").format(disposicao.nome))
 
-    def salvar_disposicao(self, nome: str | None = None) -> disposicoes.Disposicao | None:
+    def salvar_disposicao(self: JanelaPrincipal, nome: str | None = None) -> disposicoes.Disposicao | None:
         """Guarda a janela de agora com ``nome`` (pergunta, se ``None``; o mesmo nome troca a guardada)."""
         if nome is None:
             nome = self.controle.dialogos.pedir_texto(
@@ -127,7 +134,7 @@ class DisposicoesDaJanela:
         Toast.mostrar(self, self.tr("Disposição guardada: {}").format(nome), "sucesso")
         return disposicao
 
-    def _montar_menu_das_disposicoes(self) -> None:
+    def _montar_menu_das_disposicoes(self: JanelaPrincipal) -> None:
         menu = self.menu_das_disposicoes
         menu.clear()
         guardadas = disposicoes.ler()
@@ -142,7 +149,7 @@ class DisposicoesDaJanela:
             for d in guardadas:
                 apagar.addAction(d.nome).triggered.connect(lambda _=False, n=d.nome: disposicoes.apagar(n))
 
-    def _acoes_das_disposicoes(self) -> list[QAction]:
+    def _acoes_das_disposicoes(self: JanelaPrincipal) -> list[QAction]:
         """As guardadas, para a paleta ("Disposição: Medição"): ações novas a cada abertura dela."""
         for antiga in getattr(self, "_acoes_da_paleta_de_disposicoes", []):
             antiga.deleteLater()
@@ -155,7 +162,7 @@ class DisposicoesDaJanela:
         self._acoes_da_paleta_de_disposicoes = acoes
         return acoes
 
-    def alternar_modo_foco(self, ligar: bool | None = None) -> None:
+    def alternar_modo_foco(self: JanelaPrincipal, ligar: bool | None = None) -> None:
         """O modo foco (F11): esconde a barra de cima, os painéis (e os trilhos deles) e a barra de status, em tela
         cheia; F11 ou Esc volta tudo como estava. O atalho de cada painel ainda o abre por cima do foco."""
         ligar = not self.em_foco if ligar is None else ligar

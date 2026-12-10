@@ -2,7 +2,12 @@
 
 Um mixin da ``JanelaPrincipal`` (EST-01): os atributos que ele usa e não cria vêm de ``self``."""
 
+# O self de um mixin é a classe que o compõe, e não uma base dele: só esta conferência do pyright não vale aqui.
+# pyright: reportGeneralTypeIssues=false
+
 from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import (
@@ -26,11 +31,14 @@ from .constantes import (
     LADO_DA_MARCA,
 )
 
+if TYPE_CHECKING:
+    from ..janela import JanelaPrincipal
+
 
 class CentroDaJanela:
     # ------------------------------------------------------------------ regiões
 
-    def _criar_centro(self) -> QWidget:
+    def _criar_centro(self: JanelaPrincipal) -> QWidget:
         """As abas das vistas e, sem nenhuma, o estado vazio no lugar delas."""
         self.vistas = AbasEmGrade()
         self.vistas.setObjectName("vistas")
@@ -150,7 +158,7 @@ class CentroDaJanela:
         self._grade_central.setColumnStretch(1, 1)
         return conteiner
 
-    def _acoes_da_vista(self, _indice: int = -1) -> None:
+    def _acoes_da_vista(self: JanelaPrincipal, _indice: int = -1) -> None:
         """A figura e a exportação dos dados valem para as vistas de dados (a dos perfis de sonda não tem os dois)."""
         from ..areas.figuras.area import TIPOS_COM_FIGURA
 
@@ -158,7 +166,7 @@ class CentroDaJanela:
         self.acoes["figura_da_vista"].setEnabled(vista is not None and vista.tipo in TIPOS_COM_FIGURA)
         self.acoes["exportar_dados"].setEnabled(vista is not None and vista.tipo != "sonda")
 
-    def _atualizar_centro(self, _indice: int = -1) -> None:
+    def _atualizar_centro(self: JanelaPrincipal, _indice: int = -1) -> None:
         """As abas, ou o estado vazio sem nenhuma (também chamado ao fechar a janela, quando as abas saem)."""
         if isValid(self.centro) and isValid(self.vistas):
             self.centro.setCurrentWidget(self.vistas if self.vistas.count() else self.vazio_central)

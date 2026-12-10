@@ -36,7 +36,8 @@ from supraharmonicos.api import (
 from .espectros import TrechoDoTraco
 from .qualidade import ler
 
-al, mc = api.aliasing, api.metricas_captura  # as contas do assistente de aliasing e do medir_captura
+al = api.aliasing  # as contas do assistente de aliasing
+mc = api.metricas_captura  # e as do medir_captura
 
 MAXIMO_DE_AMOSTRAS = 1 << 22
 """As amostras analisadas (≈ 10 s a 400 kS/s), o ``--max-amostras`` padrão do ``medir_captura``."""

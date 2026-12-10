@@ -406,6 +406,18 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   saída e o tempo das contas não mudam (a suíte sem o Qt e os benchmarks). O `ci.sh pyright` falha com
   qualquer erro no motor, fora do teto dos outros (269 → 267). Faltam o modo "standard" no motor e os
   passos 2 e 3.
+- **A configuração revista em 10/12/2026** (a pedido do dono): a CI confere o projeto inteiro, com os testes e o
+  `report/`, num teto só (2 092 erros; eram 4 362 pelo mesmo metro), e o motor continua em zero. O que mudou:
+  - cada método das partes da janela e das duas vistas (EST-01, EST-02) diz de que classe é o `self`
+    (`self: JanelaPrincipal`). Sem isso, tudo o que uma parte usava da janela era desconhecido: o pyright não acusava um
+    nome errado ali, e o editor achava 6 dos 46 usos do `itens` da vista de tempo. Um teste da arquitetura cobra;
+  - os testes com o caminho do `pythonpath` do pytest (os usos do `escrever_bin` passaram de 5 para 252) e sem as
+    regras do `None`;
+  - o `scipy-stubs` no `dev`: os tipos do SciPy declarados, e não deduzidos;
+  - doze regras acima do "basic", as que acham defeito sem alarme falso. Nas primeiras rodadas elas acharam um protótipo
+    que importava de uma pasta que o EST-09 mudou e o `loadmat`, que vai mudar de padrão no SciPy 2.1.
+
+  O passo 3 (a interface abaixo de 300) continua na Onda 5.
 
 **QLD-03 — A formatação automática** · P3 · M · decisão do dono
 - **Por quê.** 468 dos 503 arquivos diferem do `ruff format`. A revisão gasta tempo com estilo.

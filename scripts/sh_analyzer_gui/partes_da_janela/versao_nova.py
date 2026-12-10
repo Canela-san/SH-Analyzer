@@ -2,11 +2,15 @@
 
 Um mixin da ``JanelaPrincipal`` (EST-01): os atributos que ele usa e não cria vêm de ``self``."""
 
+# O self de um mixin é a classe que o compõe, e não uma base dele: só esta conferência do pyright não vale aqui.
+# pyright: reportGeneralTypeIssues=false
+
 from __future__ import annotations
 
 import time
 from functools import partial
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from shiboken6 import isValid
 
@@ -18,9 +22,12 @@ from .constantes import (
     log,
 )
 
+if TYPE_CHECKING:
+    from ..janela import JanelaPrincipal
+
 
 class VersaoNovaDaJanela:
-    def consultar_versao_nova(self, *, forcar: bool = False):
+    def consultar_versao_nova(self: JanelaPrincipal, *, forcar: bool = False):
         """Procura uma versão nova numa tarefa sem painel (uma vez por dia, se ligado nas configurações e fora do
         código; ``forcar``: agora, pelo botão das configurações, avisando também quando não há). Devolve a tarefa, ou
         ``None`` se não procurou."""
@@ -48,7 +55,7 @@ class VersaoNovaDaJanela:
             ao_terminar=partial(self._versao_consultada, forcar),
         )
 
-    def _versao_consultada(self, forcar: bool, tarefa) -> None:
+    def _versao_consultada(self: JanelaPrincipal, forcar: bool, tarefa) -> None:
         if not isValid(self) or tarefa.estado != "concluida":
             return
         resultado = tarefa.resultado
@@ -66,12 +73,12 @@ class VersaoNovaDaJanela:
             )
             Toast.mostrar(self, texto)
 
-    def _pular_versao(self) -> None:
+    def _pular_versao(self: JanelaPrincipal) -> None:
         if self.versao_nova.lancamento is not None:
             preferencias.pular_versao(self.versao_nova.lancamento.versao)
         self._mostrar_o_aviso_de_versao()
 
-    def versao_disponivel(self) -> versao_nova.Lancamento | None:
+    def versao_disponivel(self: JanelaPrincipal) -> versao_nova.Lancamento | None:
         """A versão nova que o botão amarelo anuncia: a guardada da última consulta, se for mais nova que esta e não
         tiver sido pulada (fora do código: no desenvolvimento, nunca)."""
         guardada = preferencias.versao_disponivel()
@@ -84,11 +91,11 @@ class VersaoNovaDaJanela:
             return None
         return guardada
 
-    def _mostrar_o_aviso_de_versao(self) -> None:
+    def _mostrar_o_aviso_de_versao(self: JanelaPrincipal) -> None:
         disponivel = self.versao_disponivel()
         self.barra.mostrar_atualizacao(disponivel.versao if disponivel is not None else None)
 
-    def mostrar_a_versao_nova(self) -> None:
+    def mostrar_a_versao_nova(self: JanelaPrincipal) -> None:
         """O clique no botão amarelo: o cartão da versão nova de novo (o mesmo do aviso do dia), com o que cabe à
         instalação. Com o download andando ou o instalador já baixado, o cartão volta como estava."""
         disponivel = self.versao_disponivel()
@@ -101,7 +108,7 @@ class VersaoNovaDaJanela:
         self.versao_nova.show()
         self.versao_nova.raise_()
 
-    def _atualizar_o_aplicativo(self) -> None:
+    def _atualizar_o_aplicativo(self: JanelaPrincipal) -> None:
         """O Atualizar agora (só no Windows): baixa e confere o instalador numa tarefa do painel; no fim, fecha a
         janela (que oferece salvar o projeto) e o instalador roda no closeEvent."""
         if self.instalador_ao_fechar is not None:  # já baixado; o fechar tinha sido cancelado
@@ -128,7 +135,7 @@ class VersaoNovaDaJanela:
             ao_terminar=self._instalador_baixado,
         )
 
-    def _instalador_baixado(self, tarefa) -> None:
+    def _instalador_baixado(self: JanelaPrincipal, tarefa) -> None:
         if not isValid(self):
             return
         if tarefa.estado == "cancelada":
@@ -141,6 +148,6 @@ class VersaoNovaDaJanela:
         self.instalador_ao_fechar = tarefa.resultado
         self._fechar_para_instalar()
 
-    def _fechar_para_instalar(self) -> None:
+    def _fechar_para_instalar(self: JanelaPrincipal) -> None:
         if not self.close():  # o usuário cancelou (o projeto não salvo)
             self.versao_nova.esperando_fechar()
