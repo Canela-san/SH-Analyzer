@@ -40,11 +40,11 @@ def test_a_taxa_e_os_canais_validados_e_o_resumo(dialogo):
     d.canais.setText("3, 1")
     assert d.abrir.isEnabled()
     assert d.resumo.text() == "200 kHz por canal · 20 000 amostras por canal · 0,1 s de captura"
-    assert d.parametros() == ParametrosSemCabecalho(400_000, (3, 1))          # a ordem da intercalação, como veio
+    assert d.parametros() == ParametrosSemCabecalho(400_000, (3, 1))  # a ordem da intercalação, como veio
     d.taxa.setText("400 kS/s")
     assert not d.abrir.isEnabled() and d.resumo.text().startswith("Não dá para abrir: a taxa total: unidade")
     d.accept()
-    assert d.result() != QDialog.DialogCode.Accepted                          # inválido: o diálogo fica
+    assert d.result() != QDialog.DialogCode.Accepted  # inválido: o diálogo fica
     d.taxa.setText("1,5 MHz")
     d.accept()
     assert d.result() == QDialog.DialogCode.Accepted and d.parametros().taxa_total_hz == 1.5e6
@@ -53,10 +53,10 @@ def test_a_taxa_e_os_canais_validados_e_o_resumo(dialogo):
 def test_os_canais_do_arquivo_e_a_sugestao(dialogo):
     ultima = ParametrosSemCabecalho(100_000, (0,))
     d = dialogo("a.csv", "csv", (1, 3), None, ultima)
-    assert d.canais.text() == "1, 3" and not d.canais.isEnabled()              # o arquivo diz: não se edita
+    assert d.canais.text() == "1, 3" and not d.canais.isEnabled()  # o arquivo diz: não se edita
     assert d.taxa.valor == 100_000 and d.abrir.isEnabled()
     assert d.parametros() == ParametrosSemCabecalho(100_000, (1, 3))
-    assert d.resumo.text() == "50 kHz por canal"                                # sem o número de amostras
+    assert d.resumo.text() == "50 kHz por canal"  # sem o número de amostras
     assert any("não guarda a taxa" in r.text() for r in d.findChildren(QLabel))
     d = dialogo("b.bin", "bin", None, 10, ultima)
     assert d.canais.text() == "0" and d.canais.isEnabled() and d.parametros() == ultima

@@ -25,27 +25,52 @@ from .figura import Figura
 class PerfilDeExportacao:
     id: str
     nome: str
-    saidas: tuple[tuple[str, float], ...]       # (o formato, o dpi)
+    saidas: tuple[tuple[str, float], ...]  # (o formato, o dpi)
     descricao: str
 
 
-PERFIS: dict[str, PerfilDeExportacao] = {p.id: p for p in (
-    PerfilDeExportacao("ieee", "IEEE", (("pdf", 600.0),),
-                       "PDF com as fontes embutidas, 600 dpi nas partes raster"),
-    PerfilDeExportacao("elsevier", "Elsevier", (("pdf", 600.0), ("tiff", 600.0)),
-                       "PDF vetorial e o TIFF de 600 dpi que a submissão também aceita"),
-    PerfilDeExportacao("fapesp", "Relatório FAPESP", (("pdf", 300.0), ("png", 300.0)),
-                       "PDF para o LaTeX e PNG de 300 dpi para o editor de texto"),
-    PerfilDeExportacao("slide", "Slide", (("png", 192.0),),
-                       "PNG no dobro do tamanho da tela (1920 px de largura no 16:9)"),
-)}
-PERFIL_DO_MODELO = {"ieee_1": "ieee", "ieee_2": "ieee", "elsevier_1": "elsevier", "elsevier_15": "elsevier",
-                    "elsevier_2": "elsevier", "fapesp": "fapesp", "slide": "slide", "poster": "fapesp"}
+PERFIS: dict[str, PerfilDeExportacao] = {
+    p.id: p
+    for p in (
+        PerfilDeExportacao("ieee", "IEEE", (("pdf", 600.0),), "PDF com as fontes embutidas, 600 dpi nas partes raster"),
+        PerfilDeExportacao(
+            "elsevier",
+            "Elsevier",
+            (("pdf", 600.0), ("tiff", 600.0)),
+            "PDF vetorial e o TIFF de 600 dpi que a submissão também aceita",
+        ),
+        PerfilDeExportacao(
+            "fapesp",
+            "Relatório FAPESP",
+            (("pdf", 300.0), ("png", 300.0)),
+            "PDF para o LaTeX e PNG de 300 dpi para o editor de texto",
+        ),
+        PerfilDeExportacao(
+            "slide", "Slide", (("png", 192.0),), "PNG no dobro do tamanho da tela (1920 px de largura no 16:9)"
+        ),
+    )
+}
+PERFIL_DO_MODELO = {
+    "ieee_1": "ieee",
+    "ieee_2": "ieee",
+    "elsevier_1": "elsevier",
+    "elsevier_15": "elsevier",
+    "elsevier_2": "elsevier",
+    "fapesp": "fapesp",
+    "slide": "slide",
+    "poster": "fapesp",
+}
 """O perfil de cada modelo de página (o que a figura feita nele costuma pedir)."""
 
-CAMPOS_DO_NOME = {"figura": "o nome da figura", "data": "a data (2026-11-28)", "hora": "a hora (1432)",
-                  "formato": "o formato (pdf)", "dpi": "o dpi", "projeto": "o nome do projeto",
-                  "n": "o número da figura no projeto"}
+CAMPOS_DO_NOME = {
+    "figura": "o nome da figura",
+    "data": "a data (2026-11-28)",
+    "hora": "a hora (1432)",
+    "formato": "o formato (pdf)",
+    "dpi": "o dpi",
+    "projeto": "o nome do projeto",
+    "n": "o número da figura no projeto",
+}
 MODELO_PADRAO = "{figura}"
 
 
@@ -72,31 +97,53 @@ def conferir_o_modelo(modelo: str) -> None:
         raise OpcoesInvalidas(f"o modelo do nome {modelo!r} tem uma chave sem par") from None
     desconhecidos = [c for c in campos if c not in CAMPOS_DO_NOME]
     if desconhecidos or not campos and not modelo.strip():
-        raise OpcoesInvalidas(f"o modelo do nome {modelo!r} não vale: use {', '.join('{' + c + '}' for c in CAMPOS_DO_NOME)}")
+        raise OpcoesInvalidas(
+            f"o modelo do nome {modelo!r} não vale: use {', '.join('{' + c + '}' for c in CAMPOS_DO_NOME)}"
+        )
 
 
-def nome_pelo_modelo(modelo: str, figura: Figura, opcoes: OpcoesDeExportacao, *, projeto: str = "", n: int = 1,
-                     agora: datetime.datetime | None = None) -> str:
+def nome_pelo_modelo(
+    modelo: str,
+    figura: Figura,
+    opcoes: OpcoesDeExportacao,
+    *,
+    projeto: str = "",
+    n: int = 1,
+    agora: datetime.datetime | None = None,
+) -> str:
     """O nome do arquivo pelo ``modelo`` (``{figura}_{data}``), com a extensão do formato."""
     modelo = modelo.strip() or MODELO_PADRAO
     conferir_o_modelo(modelo)
     agora = agora or datetime.datetime.now()
-    valores = {"figura": _limpo(figura.nome) or "figura", "data": agora.strftime("%Y-%m-%d"),
-               "hora": agora.strftime("%H%M"), "formato": opcoes.formato, "dpi": f"{opcoes.dpi_efetivo:g}",
-               "projeto": _limpo(projeto) or "projeto", "n": str(n)}
+    valores = {
+        "figura": _limpo(figura.nome) or "figura",
+        "data": agora.strftime("%Y-%m-%d"),
+        "hora": agora.strftime("%H%M"),
+        "formato": opcoes.formato,
+        "dpi": f"{opcoes.dpi_efetivo:g}",
+        "projeto": _limpo(projeto) or "projeto",
+        "n": str(n),
+    }
     base = _limpo(modelo.format(**valores)) or "figura"
     return base + FORMATOS[opcoes.formato].extensao
 
 
-def plano_da_exportacao(pedidos: Iterable[tuple[Figura, OpcoesDeExportacao]], pasta: Path, modelo: str, *,
-                        projeto: str = "", numeros: dict[str, int] | None = None,
-                        agora: datetime.datetime | None = None) -> list[tuple[Figura, OpcoesDeExportacao, Path]]:
+def plano_da_exportacao(
+    pedidos: Iterable[tuple[Figura, OpcoesDeExportacao]],
+    pasta: Path,
+    modelo: str,
+    *,
+    projeto: str = "",
+    numeros: dict[str, int] | None = None,
+    agora: datetime.datetime | None = None,
+) -> list[tuple[Figura, OpcoesDeExportacao, Path]]:
     """Cada ``(figura, opcoes)`` com o arquivo dela na ``pasta``: os nomes que se repetiriam ganham ``-2``, ``-3``…"""
     agora = agora or datetime.datetime.now()
     plano, usados = [], set()
     for figura, opcoes in pedidos:
-        nome = nome_pelo_modelo(modelo, figura, opcoes, projeto=projeto, agora=agora,
-                                n=(numeros or {}).get(figura.id, 1))
+        nome = nome_pelo_modelo(
+            modelo, figura, opcoes, projeto=projeto, agora=agora, n=(numeros or {}).get(figura.id, 1)
+        )
         caminho = Path(pasta) / nome
         k = 2
         while caminho.name.lower() in usados:
@@ -107,5 +154,15 @@ def plano_da_exportacao(pedidos: Iterable[tuple[Figura, OpcoesDeExportacao]], pa
     return plano
 
 
-__all__ = ["CAMPOS_DO_NOME", "MODELO_PADRAO", "PERFIL_DO_MODELO", "PERFIS", "PerfilDeExportacao", "conferir_o_modelo",
-           "nome_pelo_modelo", "opcoes_do_perfil", "perfil_do_modelo", "plano_da_exportacao"]
+__all__ = [
+    "CAMPOS_DO_NOME",
+    "MODELO_PADRAO",
+    "PERFIL_DO_MODELO",
+    "PERFIS",
+    "PerfilDeExportacao",
+    "conferir_o_modelo",
+    "nome_pelo_modelo",
+    "opcoes_do_perfil",
+    "perfil_do_modelo",
+    "plano_da_exportacao",
+]

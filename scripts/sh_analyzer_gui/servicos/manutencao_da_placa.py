@@ -37,8 +37,15 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-ESTADOS_DA_ATUALIZACAO = ("enviando", "rodando", "reconectando", "precisa_da_senha", "senha_recusada", "nao_comecou",
-                          "terminou")
+ESTADOS_DA_ATUALIZACAO = (
+    "enviando",
+    "rodando",
+    "reconectando",
+    "precisa_da_senha",
+    "senha_recusada",
+    "nao_comecou",
+    "terminou",
+)
 LINHAS_DO_LOG = 4000
 
 
@@ -56,8 +63,8 @@ class EstadoDaAtualizacao:
     tarefa: EstadoDaTarefa | None = None
     log: list[str] = field(default_factory=list)
     desfecho: Desfecho | None = None
-    mensagem: str = ""                       # o porquê de não ter começado (a senha, a placa)
-    de_antes: bool = False                   # achada já terminada ao conectar (ninguém viu o fim dela)
+    mensagem: str = ""  # o porquê de não ter começado (a senha, a placa)
+    de_antes: bool = False  # achada já terminada ao conectar (ninguém viu o fim dela)
 
     @property
     def rodando(self) -> bool:
@@ -65,11 +72,11 @@ class EstadoDaAtualizacao:
 
 
 class ManutencaoDaPlaca(QObject):
-    mudou = Signal()                          # o firmware, o plano ou as cópias
-    atualizacaoMudou = Signal()               # o estado, um passo novo, o envio
-    logDaAtualizacao = Signal(str)            # um pedaço novo do log da tarefa
-    atualizacaoTerminou = Signal(object)      # o EstadoDaAtualizacao no fim (o caderno)
-    _doLaco = Signal(object, object)          # do laço para a interface: (o que, o valor)
+    mudou = Signal()  # o firmware, o plano ou as cópias
+    atualizacaoMudou = Signal()  # o estado, um passo novo, o envio
+    logDaAtualizacao = Signal(str)  # um pedaço novo do log da tarefa
+    atualizacaoTerminou = Signal(object)  # o EstadoDaAtualizacao no fim (o caderno)
+    _doLaco = Signal(object, object)  # do laço para a interface: (o que, o valor)
 
     def __init__(self, conexao: ConexaoDaPlaca, saude: SaudeDaPlaca, parent: QObject | None = None):
         super().__init__(parent)
@@ -99,7 +106,7 @@ class ManutencaoDaPlaca(QObject):
             self.mudou.emit()
             self._procurar_tarefas()
         elif c.estado == "conectada" and self.atualizacao is not None and self.atualizacao.estado == "reconectando":
-            self._acompanhar()                       # a queda: a mesma conexão voltou
+            self._acompanhar()  # a queda: a mesma conexão voltou
         elif c.estado == "reconectando" and self.atualizacao is not None and self.atualizacao.rodando:
             self.atualizacao.estado = "reconectando"
             self.atualizacaoMudou.emit()
@@ -110,7 +117,7 @@ class ManutencaoDaPlaca(QObject):
             self._sessao = 0
             self.plano, self.copias, self.lendo = None, [], False
             if self.atualizacao is not None and self.atualizacao.rodando:
-                self.atualizacao.estado = "reconectando"     # a tarefa segue na placa: a próxima conexão a acha
+                self.atualizacao.estado = "reconectando"  # a tarefa segue na placa: a próxima conexão a acha
                 self.atualizacaoMudou.emit()
             self.mudou.emit()
 
@@ -145,7 +152,7 @@ class ManutencaoDaPlaca(QObject):
         elif o_que == "log":
             a.log.append(valor)
             if len(a.log) > LINHAS_DO_LOG:
-                del a.log[:len(a.log) - LINHAS_DO_LOG]
+                del a.log[: len(a.log) - LINHAS_DO_LOG]
             self.logDaAtualizacao.emit(valor)
 
     # ------------------------------------------------------------------ ler
@@ -156,8 +163,12 @@ class ManutencaoDaPlaca(QObject):
         conexao_ssh = self.conexao.conexao_ssh
         if conexao_ssh is None:
             return
-        self._chamar("procurar as atualizações na placa", self._tarefas_no_laco, conexao_ssh,
-                     ao_terminar=lambda ch: self._retomar(ch.resultado) if ch.estado == "concluida" else None)
+        self._chamar(
+            "procurar as atualizações na placa",
+            self._tarefas_no_laco,
+            conexao_ssh,
+            ao_terminar=lambda ch: self._retomar(ch.resultado) if ch.estado == "concluida" else None,
+        )
 
     @staticmethod
     async def _tarefas_no_laco(conexao_ssh):
@@ -216,18 +227,30 @@ class ManutencaoDaPlaca(QObject):
                 self.atualizacaoMudou.emit()
             return
         if self.atualizacao is None or not self.atualizacao.rodando:
-            origem = ("placa" if alvo.titulo.startswith("Compilar") else "anterior" if alvo.titulo.startswith("Voltar")
-                      else "aplicativo")
-            self.atualizacao = EstadoDaAtualizacao("rodando", alvo.titulo, alvo.resultado.get("versao", ""), origem,
-                                                   tarefa=alvo, de_antes=alvo.terminou or alvo.interrompida)
+            origem = (
+                "placa"
+                if alvo.titulo.startswith("Compilar")
+                else "anterior"
+                if alvo.titulo.startswith("Voltar")
+                else "aplicativo"
+            )
+            self.atualizacao = EstadoDaAtualizacao(
+                "rodando",
+                alvo.titulo,
+                alvo.resultado.get("versao", ""),
+                origem,
+                tarefa=alvo,
+                de_antes=alvo.terminou or alvo.interrompida,
+            )
         self._id_da_tarefa = alvo.id
         self.atualizacaoMudou.emit()
         self._acompanhar()
 
     # ------------------------------------------------------------------ atualizar
 
-    def atualizar(self, origem: str | CopiaAnterior = "aplicativo", senha: str | None = None,
-                  guardar: bool = False) -> None:
+    def atualizar(
+        self, origem: str | CopiaAnterior = "aplicativo", senha: str | None = None, guardar: bool = False
+    ) -> None:
         """Atualiza a placa com o firmware deste aplicativo (``"aplicativo"``), compila e carrega de novo o dela
         (``"placa"``) ou volta a uma cópia anterior (uma :class:`~sh_placa.atualizacao.CopiaAnterior`). A interface já
         confirmou. Sem ``senha``: a da sessão, a da placa ou a do cofre."""
@@ -252,8 +275,17 @@ class ManutencaoDaPlaca(QObject):
         rotulo = origem if isinstance(origem, str) else "anterior"
         self.atualizacao = EstadoDaAtualizacao("enviando", titulo, firmware.versao, rotulo)
         self.atualizacaoMudou.emit()
-        self._chamar("atualizar o firmware", self._atualizar_no_laco, conexao_ssh, cliente, firmware, senha, guardar,
-                     self.conexao.cofre, ao_terminar=self._lancou)
+        self._chamar(
+            "atualizar o firmware",
+            self._atualizar_no_laco,
+            conexao_ssh,
+            cliente,
+            firmware,
+            senha,
+            guardar,
+            self.conexao.cofre,
+            ao_terminar=self._lancou,
+        )
 
     async def _atualizar_no_laco(self, conexao_ssh, cliente, firmware, senha, guardar, obter_o_cofre):
         from sh_placa import atualizacao as at
@@ -265,8 +297,9 @@ class ManutencaoDaPlaca(QObject):
             if senha is None:
                 return None
         plano = await at.planejar(cliente, firmware)
-        tarefa = await at.atualizar(conexao_ssh, plano, senha,
-                                    ao_enviar=lambda i, n: self._emitir_do_laco("enviado", (i, n)))
+        tarefa = await at.atualizar(
+            conexao_ssh, plano, senha, ao_enviar=lambda i, n: self._emitir_do_laco("enviado", (i, n))
+        )
         aviso = ""
         if guardar:
             try:
@@ -284,8 +317,9 @@ class ManutencaoDaPlaca(QObject):
         if chamada.estado == "concluida":
             if chamada.resultado is None:
                 a.estado = "precisa_da_senha"
-                a.mensagem = ("A placa pede a senha do sudo (a do usuário dela): esta sessão e o cofre do sistema não "
-                              "a têm.")
+                a.mensagem = (
+                    "A placa pede a senha do sudo (a do usuário dela): esta sessão e o cofre do sistema não a têm."
+                )
                 self.atualizacaoMudou.emit()
                 return
             self._id_da_tarefa, senha, aviso, plano = chamada.resultado
@@ -317,15 +351,21 @@ class ManutencaoDaPlaca(QObject):
         if a is not None:
             a.estado, a.log = "rodando", []
             self.atualizacaoMudou.emit()
-        self._acompanhando = self._chamar("acompanhar a atualização do firmware", self._acompanhar_no_laco,
-                                          conexao_ssh, self._id_da_tarefa, ao_terminar=self._acompanhou)
+        self._acompanhando = self._chamar(
+            "acompanhar a atualização do firmware",
+            self._acompanhar_no_laco,
+            conexao_ssh,
+            self._id_da_tarefa,
+            ao_terminar=self._acompanhou,
+        )
 
     async def _acompanhar_no_laco(self, conexao_ssh, id_):
         from sh_placa.tarefas import TarefaNaPlaca
 
         tarefa = TarefaNaPlaca(conexao_ssh, id_)
-        fim = await tarefa.acompanhar(lambda e: self._emitir_do_laco("passo", e),
-                                      lambda texto: self._emitir_do_laco("log", texto))
+        fim = await tarefa.acompanhar(
+            lambda e: self._emitir_do_laco("passo", e), lambda texto: self._emitir_do_laco("log", texto)
+        )
         if fim.terminou or fim.interrompida:
             try:
                 await tarefa.limpar()
@@ -353,7 +393,7 @@ class ManutencaoDaPlaca(QObject):
             self.ler()
             return
         if chamada.estado == "falhou" and isinstance(chamada.excecao, ErroDeConexao):
-            a.estado = "reconectando"            # a tarefa segue na placa; a conexão que voltar acompanha de novo
+            a.estado = "reconectando"  # a tarefa segue na placa; a conexão que voltar acompanha de novo
             self.atualizacaoMudou.emit()
             return
         if chamada.estado == "falhou":
@@ -373,8 +413,9 @@ class ManutencaoDaPlaca(QObject):
         conexao_ssh = self.conexao.conexao_ssh
         if conexao_ssh is None:
             return
-        self._chamar("apagar uma cópia do firmware", self._apagar_no_laco, conexao_ssh, copia.nome,
-                     ao_terminar=self._apagou)
+        self._chamar(
+            "apagar uma cópia do firmware", self._apagar_no_laco, conexao_ssh, copia.nome, ao_terminar=self._apagou
+        )
 
     @staticmethod
     async def _apagar_no_laco(conexao_ssh, nome):

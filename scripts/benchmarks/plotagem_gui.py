@@ -76,14 +76,14 @@ def construir_piramide(x):
     mn, mx = np.empty(n0, np.int16), np.empty(n0, np.int16)
     passo = FATOR0 * 1_000_000
     for i in range(0, n0 * FATOR0, passo):
-        trecho = np.asarray(x[i:min(i + passo, n0 * FATOR0)]).reshape(-1, FATOR0)
+        trecho = np.asarray(x[i : min(i + passo, n0 * FATOR0)]).reshape(-1, FATOR0)
         j = i // FATOR0
-        mn[j:j + len(trecho)], mx[j:j + len(trecho)] = trecho.min(axis=1), trecho.max(axis=1)
+        mn[j : j + len(trecho)], mx[j : j + len(trecho)] = trecho.min(axis=1), trecho.max(axis=1)
     niveis = [(FATOR0, mn, mx)]
     while len(mn) >= 2 * FATOR:
         n = len(mn) // FATOR
-        mn = mn[:n * FATOR].reshape(-1, FATOR).min(axis=1)
-        mx = mx[:n * FATOR].reshape(-1, FATOR).max(axis=1)
+        mn = mn[: n * FATOR].reshape(-1, FATOR).min(axis=1)
+        mx = mx[: n * FATOR].reshape(-1, FATOR).max(axis=1)
         niveis.append((niveis[-1][0] * FATOR, mn, mx))
     return niveis
 
@@ -95,7 +95,7 @@ def consultar(x, niveis, i0, i1, colunas=LARGURA):
     bloco, mnv, mxv = 1, np.asarray(x[i0:i1]), np.asarray(x[i0:i1])
     for b, mn, mx in niveis:
         if b <= (i1 - i0) / colunas / 2:
-            bloco, mnv, mxv = b, mn[i0 // b:i1 // b], mx[i0 // b:i1 // b]
+            bloco, mnv, mxv = b, mn[i0 // b : i1 // b], mx[i0 // b : i1 // b]
     bordas = np.linspace(0, len(mnv), colunas + 1).astype(np.int64)[:-1]
     ys = np.empty(2 * colunas, np.float32)
     ys[0::2], ys[1::2] = np.minimum.reduceat(mnv, bordas), np.maximum.reduceat(mxv, bordas)
@@ -104,8 +104,10 @@ def consultar(x, niveis, i0, i1, colunas=LARGURA):
 
 def parte_piramide(x, niveis, t_construcao):
     extra = sum(mn.nbytes + mx.nbytes for _, mn, mx in niveis)
-    escrever(f"\n[pirâmide] construção: {t_construcao:.2f} s ({len(x) / t_construcao / 1e6:.0f} M amostras/s), "
-             f"{len(niveis)} níveis, +{extra / 1e6:.1f} MB ({100 * extra / x.nbytes:.1f} %)")
+    escrever(
+        f"\n[pirâmide] construção: {t_construcao:.2f} s ({len(x) / t_construcao / 1e6:.0f} M amostras/s), "
+        f"{len(niveis)} níveis, +{extra / 1e6:.1f} MB ({100 * extra / x.nbytes:.1f} %)"
+    )
     for span in (len(x), 10_000_000, 1_000_000, 100_000, 5_000):
         i0 = (len(x) - span) // 2
         t = cronometrar(lambda i0=i0, span=span: consultar(x, niveis, i0, i0 + span), 20)
@@ -114,8 +116,10 @@ def parte_piramide(x, niveis, t_construcao):
 
 def parte_matplotlib(x, niveis):
     import matplotlib
+
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+
     escrever("\n[matplotlib Agg] redesenhar a figura (path.simplify ligado)")
     for n in (1_000_000, 10_000_000):
         fig, ax = plt.subplots(figsize=(LARGURA / 100, ALTURA / 100), dpi=100)
@@ -136,6 +140,7 @@ def parte_matplotlib(x, niveis):
 
 def janela(app, antialias):
     import pyqtgraph as pg
+
     pg.setConfigOptions(antialias=antialias, background="#0c1526", foreground="#9fb0c8")
     w = pg.PlotWidget()
     w.resize(LARGURA, ALTURA)
@@ -146,21 +151,27 @@ def janela(app, antialias):
 
 def parte_pyqtgraph(app, x):
     import pyqtgraph as pg
+
     escrever(f"\n[pyqtgraph {pg.__version__}] pintar a janela (grab)")
     for n, reduzir in ((1_000_000, False), (10_000_000, True)):
         w = janela(app, False)
-        item = w.plot(np.arange(n, dtype=np.float64), np.asarray(x[:n], dtype=np.float32), pen=pg.mkPen(CORES[0], width=1))
+        item = w.plot(
+            np.arange(n, dtype=np.float64), np.asarray(x[:n], dtype=np.float32), pen=pg.mkPen(CORES[0], width=1)
+        )
         if reduzir:
             item.setDownsampling(auto=True, method="peak")
             item.setClipToView(True)
         w.grab()
         t = cronometrar(w.grab, 3)
-        escrever(f"  1 traço de {n:>11,} pontos ({'redução peak + clipToView' if reduzir else 'crus'}): {t * 1e3:8.1f} ms")
+        escrever(
+            f"  1 traço de {n:>11,} pontos ({'redução peak + clipToView' if reduzir else 'crus'}): {t * 1e3:8.1f} ms"
+        )
         w.close()
 
 
 def montar_bandas(app, x, niveis, span, modo, antialias, espessura):
     import pyqtgraph as pg
+
     w = janela(app, antialias)
     colunas = np.arange(LARGURA, dtype=np.float64)
     for k in range(8):
@@ -217,9 +228,11 @@ def parte_colunas(app, x, niveis):
             p.drawPath(self.caminho)
 
     colunas = np.arange(LARGURA, dtype=np.float64)
-    regimes = ((len(x), "banda cheia (a captura inteira)"),
-               (LARGURA * 3_333, "banda oscilante (meio ciclo de 60 Hz por coluna)"),
-               (40_000, "ciclos visíveis (100 ms)"))
+    regimes = (
+        (len(x), "banda cheia (a captura inteira)"),
+        (LARGURA * 3_333, "banda oscilante (meio ciclo de 60 Hz por coluna)"),
+        (40_000, "ciclos visíveis (100 ms)"),
+    )
     for span, nome in regimes:
         escrever(f"\n[{nome}] 8 traços, {span:,} amostras em {LARGURA} colunas")
         for modo in ("polígono com antialiasing", "linha vertical por coluna"):
@@ -243,7 +256,9 @@ def main(argv=None):
     partes = ("piramide", "matplotlib", "pyqtgraph", "banda", "espessura", "colunas")
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("partes", nargs="*", choices=partes, help="o que medir (padrão: tudo)")
-    p.add_argument("--lento", action="store_true", help="inclui a linha de 1,5 px com antialiasing na banda cheia (~100 s)")
+    p.add_argument(
+        "--lento", action="store_true", help="inclui a linha de 1,5 px com antialiasing na banda cheia (~100 s)"
+    )
     a = p.parse_args(argv)
     pedidas = a.partes or partes
     x = sinal()
@@ -258,16 +273,26 @@ def main(argv=None):
     if not {"pyqtgraph", "banda", "espessura", "colunas"} & set(pedidas):
         return 0
     from PySide6.QtWidgets import QApplication
+
     app = QApplication.instance() or QApplication(sys.argv[:1])
     if "pyqtgraph" in pedidas:
         parte_pyqtgraph(app, x)
     if "banda" in pedidas:
-        parte_bandas(app, x, niveis, [("linha em zigue-zague, 1 px, sem antialiasing", "linha", False, 1),
-                                      ("polígono preenchido, contorno de 1 px", "poligono", False, 1)])
+        parte_bandas(
+            app,
+            x,
+            niveis,
+            [
+                ("linha em zigue-zague, 1 px, sem antialiasing", "linha", False, 1),
+                ("polígono preenchido, contorno de 1 px", "poligono", False, 1),
+            ],
+        )
     if "espessura" in pedidas:
-        casos = [("polígono, antialiasing, contorno de 1 px", "poligono", True, 1),
-                 ("linha de 1 px, antialiasing", "linha", True, 1),
-                 ("linha de 1,5 px, sem antialiasing", "linha", False, 1.5)]
+        casos = [
+            ("polígono, antialiasing, contorno de 1 px", "poligono", True, 1),
+            ("linha de 1 px, antialiasing", "linha", True, 1),
+            ("linha de 1,5 px, sem antialiasing", "linha", False, 1.5),
+        ]
         if a.lento:
             casos.append(("linha de 1,5 px, antialiasing (lento)", "linha", True, 1.5))
         parte_bandas(app, x, niveis, casos)

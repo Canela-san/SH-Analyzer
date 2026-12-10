@@ -38,10 +38,10 @@ from .basicos import BarraDeAbas
 
 DISPOSICOES = ("uma", "lado_a_lado", "empilhadas", "uma_e_duas", "dois_por_dois")
 CELULAS = {"uma": 1, "lado_a_lado": 2, "empilhadas": 2, "uma_e_duas": 3, "dois_por_dois": 4}
-ESPESSURA_DA_DIVISAO = 4                # px: a alça entre as células, larga o bastante para pegar com o mouse
+ESPESSURA_DA_DIVISAO = 4  # px: a alça entre as células, larga o bastante para pegar com o mouse
 
 
-FORA_DA_BARRA = 40          # px acima ou abaixo da barra: a aba solta ali vai para uma janela própria
+FORA_DA_BARRA = 40  # px acima ou abaixo da barra: a aba solta ali vai para uma janela própria
 
 
 def traduzir(texto: str) -> str:
@@ -49,9 +49,13 @@ def traduzir(texto: str) -> str:
 
 
 def nome_da_disposicao(disposicao: str) -> str:
-    return {"uma": traduzir("Uma vista"), "lado_a_lado": traduzir("Duas, lado a lado"),
-            "empilhadas": traduzir("Duas, empilhadas"), "uma_e_duas": traduzir("Uma e duas"),
-            "dois_por_dois": traduzir("Quatro (2 × 2)")}[disposicao]
+    return {
+        "uma": traduzir("Uma vista"),
+        "lado_a_lado": traduzir("Duas, lado a lado"),
+        "empilhadas": traduzir("Duas, empilhadas"),
+        "uma_e_duas": traduzir("Uma e duas"),
+        "dois_por_dois": traduzir("Quatro (2 × 2)"),
+    }[disposicao]
 
 
 class CelulaDaGrade(QFrame):
@@ -93,7 +97,7 @@ class CelulaDaGrade(QFrame):
             self.grade._guardar(exibido)
         self.widget = widget
         if widget is not None:
-            exibido = self.grade.exibido(widget)        # a vista numa janela própria: o aviso no lugar dela
+            exibido = self.grade.exibido(widget)  # a vista numa janela própria: o aviso no lugar dela
             self._coluna.addWidget(exibido, 1)
             exibido.show()
         self.vazio.setVisible(widget is None)
@@ -123,18 +127,19 @@ class CelulaDaGrade(QFrame):
         if self.widget is not None:
             self.menu.addSeparator()
             self.menu.addAction(traduzir("Deixar vazia")).triggered.connect(
-                lambda: self.grade.mostrar_na_celula(self, None))
+                lambda: self.grade.mostrar_na_celula(self, None)
+            )
 
 
 class AbasEmGrade(QWidget):
     currentChanged = Signal(int)
-    celulasMudaram = Signal()          # a disposição, ou a vista de alguma célula (a ligação dos eixos refaz)
-    abaMovida = Signal(object, int, int)   # o widget, de onde, para onde: o arrasto da aba pelo usuário
-    abaParaFora = Signal(object)           # o widget da aba arrastada para fora da barra (uma janela própria)
+    celulasMudaram = Signal()  # a disposição, ou a vista de alguma célula (a ligação dos eixos refaz)
+    abaMovida = Signal(object, int, int)  # o widget, de onde, para onde: o arrasto da aba pelo usuário
+    abaParaFora = Signal(object)  # o widget da aba arrastada para fora da barra (uma janela própria)
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
-        self._barra = BarraDeAbas()        # o texto acompanha a aba arrastada (ver basicos.BarraDeAbas)
+        self._barra = BarraDeAbas()  # o texto acompanha a aba arrastada (ver basicos.BarraDeAbas)
         self._barra.setObjectName("abas_das_vistas")
         self._barra.setExpanding(False)
         self._barra.setDrawBase(False)
@@ -150,7 +155,7 @@ class AbasEmGrade(QWidget):
         self._miolo.setObjectName("miolo_das_vistas")
         self._layout_do_miolo = QVBoxLayout(self._miolo)
         self._layout_do_miolo.setContentsMargins(0, 0, 0, 0)
-        self._guardadas = QWidget(self)        # as vistas fora das células: escondidas, inteiras
+        self._guardadas = QWidget(self)  # as vistas fora das células: escondidas, inteiras
         self._guardadas.hide()
         coluna = QVBoxLayout(self)
         coluna.setContentsMargins(0, 0, 0, 0)
@@ -167,7 +172,7 @@ class AbasEmGrade(QWidget):
         self._barra.currentChanged.connect(self._aba_escolhida)
         self._barra.tabMoved.connect(self._aba_moveu)
         self._movendo = False
-        self._soltas: dict[QWidget, QWidget] = {}      # a vista numa janela própria -> o aviso no lugar dela
+        self._soltas: dict[QWidget, QWidget] = {}  # a vista numa janela própria -> o aviso no lugar dela
         self._apertada: tuple[int, object] | None = None
         self._barra.installEventFilter(self)
 
@@ -196,7 +201,7 @@ class AbasEmGrade(QWidget):
 
     def setCurrentIndex(self, i: int) -> None:
         if i == self._barra.currentIndex():
-            self._aba_escolhida(i, avisar=False)       # a mesma aba: a vista dela pode ter saído da célula
+            self._aba_escolhida(i, avisar=False)  # a mesma aba: a vista dela pode ter saído da célula
         else:
             self._barra.setCurrentIndex(i)
 
@@ -212,7 +217,7 @@ class AbasEmGrade(QWidget):
         i = max(0, min(i, self.count()))
         self._guardar(widget)
         self._widgets.insert(i, widget)
-        return self._barra.insertTab(i, icone, texto)     # a primeira aba vira a atual (e vai para uma célula)
+        return self._barra.insertTab(i, icone, texto)  # a primeira aba vira a atual (e vai para uma célula)
 
     def mover_aba(self, de: int, para: int) -> None:
         """Leva a aba ``de`` para ``para`` (sem o ``abaMovida``: é o programa, e não a mão)."""
@@ -271,7 +276,7 @@ class AbasEmGrade(QWidget):
         if widget is None:
             return
         celula = self._celula_com(widget)
-        if widget in self._soltas:                    # saiu da janela própria: o aviso vai junto
+        if widget in self._soltas:  # saiu da janela própria: o aviso vai junto
             if celula is not None:
                 celula.por(None)
                 celula = None
@@ -281,7 +286,7 @@ class AbasEmGrade(QWidget):
         self._widgets.pop(i)
         if celula is not None:
             celula.por(None)
-        self._barra.removeTab(i)          # a aba atual que sai: a barra escolhe outra (e ela vai para uma célula)
+        self._barra.removeTab(i)  # a aba atual que sai: a barra escolhe outra (e ela vai para uma célula)
         self._preencher_as_vazias()
         self._garantir_ativa()
         self.celulasMudaram.emit()
@@ -417,7 +422,7 @@ class AbasEmGrade(QWidget):
                 celula = next((c for c in self._celulas if c.widget is None), self._celulas[self._ativa])
                 imagem = self._imagem_da_que_sai(celula)
                 celula.por(widget)
-                if imagem is not None:          # MOV-02: a vista nova já está na célula; a imagem da antiga some
+                if imagem is not None:  # MOV-02: a vista nova já está na célula; a imagem da antiga some
                     movimento.esmaecer_a_que_saiu(imagem, self.exibido(widget))
                 self.celulasMudaram.emit()
             self._ativa = self._celulas.index(celula)
@@ -473,7 +478,7 @@ class AbasEmGrade(QWidget):
         for celula in self._celulas:
             celula.setProperty("sozinha", n == 1)
             celula.mostrar_nome(n > 1)
-            if n == 1:                                  # sozinha, sem contorno: a aba de sempre
+            if n == 1:  # sozinha, sem contorno: a aba de sempre
                 celula._coluna.setContentsMargins(0, 0, 0, 0)
 
         def dividir(orientacao, *partes) -> QSplitter:
@@ -503,7 +508,7 @@ class AbasEmGrade(QWidget):
             raiz = dividir(v, de_cima, de_baixo)
         self._raiz = raiz
         self._layout_do_miolo.addWidget(raiz)
-        raiz.show()                                     # já na hora (o layout só mostraria no próximo giro)
+        raiz.show()  # já na hora (o layout só mostraria no próximo giro)
         self._disposicao = disposicao
         self._ativa = 0
 

@@ -16,6 +16,7 @@ log = logging.getLogger(__name__)
 # 5. Fundamental: estimativa, corte em ciclos inteiros, interpolação de pico
 # ---------------------------------------------------------------------------
 
+
 def refinar_pico_parabolico(espectro_db: np.ndarray, indice_pico: int) -> tuple[float, float]:
     """Interpolação parabólica (log-magnitude) ao redor de um pico já
     localizado por argmax -- corrige o erro de quantização do bin
@@ -25,7 +26,7 @@ def refinar_pico_parabolico(espectro_db: np.ndarray, indice_pico: int) -> tuple[
     if indice_pico <= 0 or indice_pico >= n - 1:
         return 0.0, float(espectro_db[indice_pico])
 
-    y_menos, y_pico, y_mais = espectro_db[indice_pico - 1:indice_pico + 2]
+    y_menos, y_pico, y_mais = espectro_db[indice_pico - 1 : indice_pico + 2]
     denominador = y_menos - 2.0 * y_pico + y_mais
     if denominador == 0:
         return 0.0, float(y_pico)
@@ -35,8 +36,7 @@ def refinar_pico_parabolico(espectro_db: np.ndarray, indice_pico: int) -> tuple[
     return delta, float(amplitude_vertice)
 
 
-def estimar_frequencia_fundamental(sinal: np.ndarray, fs: float,
-                                    freq_min: float, freq_max: float) -> float:
+def estimar_frequencia_fundamental(sinal: np.ndarray, fs: float, freq_min: float, freq_max: float) -> float:
     """Estimativa grosseira via FFT + Hann fixa (independente de --janela --
     só uma ferramenta de triagem para o corte do passa-baixa que segue; a
     precisão real vem do refinamento por cruzamento de zero). O pico é
@@ -47,6 +47,7 @@ def estimar_frequencia_fundamental(sinal: np.ndarray, fs: float,
         raise ErroSHAN("poucos dados para estimar a frequência fundamental.")
 
     from scipy.fft import rfft, rfftfreq  # sob demanda: só quem calcula paga o SciPy
+
     janela = np.hanning(n)
     espectro_db = 20 * np.log10(np.maximum(np.abs(cast(np.ndarray, rfft((sinal - np.mean(sinal)) * janela))), 1e-12))
     freqs = rfftfreq(n, 1.0 / fs)
@@ -54,8 +55,7 @@ def estimar_frequencia_fundamental(sinal: np.ndarray, fs: float,
     banda = (freqs >= freq_min) & (freqs <= freq_max)
     if not np.any(banda):
         raise ErroSHAN(
-            f"nenhuma componente de frequência entre {freq_min} Hz e "
-            f"{freq_max} Hz. Ajuste --freq-min/--freq-max ou -f."
+            f"nenhuma componente de frequência entre {freq_min} Hz e {freq_max} Hz. Ajuste --freq-min/--freq-max ou -f."
         )
 
     indices_banda = np.where(banda)[0]
@@ -94,8 +94,7 @@ def refinar_periodo_fundamental(posicoes_cruzamento: np.ndarray, fs: float):
     return periodo_amostras / fs, n_ciclos_disponiveis
 
 
-def estimar_amostras_para_n_ciclos(n_ciclos: int, fs: float, freq_min: float,
-                                    margem_ciclos: int = 5) -> int:
+def estimar_amostras_para_n_ciclos(n_ciclos: int, fs: float, freq_min: float, margem_ciclos: int = 5) -> int:
     """Estima quantas amostras bastam para conter N ciclos completos, usando
     freq_min (período mais longo da faixa de busca) mais uma margem -- evita
     filtrar/varrer uma captura inteira quando --fft N (análise de distúrbios
@@ -113,8 +112,9 @@ dela: ``areas/analise/medidas.py``)."""
 trecho (-60 dB): abaixo disso, os cruzamentos por zero são de ruído."""
 
 
-def cruzamentos_da_fundamental(sinal: np.ndarray, fs: float, freq_min: float,
-                               freq_max: float, freq_estimada: float | None = None) -> tuple[np.ndarray, float]:
+def cruzamentos_da_fundamental(
+    sinal: np.ndarray, fs: float, freq_min: float, freq_max: float, freq_estimada: float | None = None
+) -> tuple[np.ndarray, float]:
     """Instantes (em amostras, com fração) dos cruzamentos por zero ascendentes da FUNDAMENTAL de ``sinal``, e a
     frequência média medida por eles. O sinal é centrado e passa por um passa-baixa abaixo do 3º harmônico antes da
     detecção, para que ruído e supraharmônicos não criem cruzamentos falsos. Erro se não há uma fundamental em
@@ -138,6 +138,7 @@ def cruzamentos_da_fundamental(sinal: np.ndarray, fs: float, freq_min: float,
     # polinomial clássica perde precisão numérica nesse regime.
     corte = min(freq_estimada * 2.5, 0.45 * fs)
     from scipy.signal import butter, sosfiltfilt  # sob demanda: só quem calcula paga o SciPy
+
     sos = butter(4, corte / (fs / 2.0), btype="low", output="sos")
     sinal_filtrado = sosfiltfilt(sos, sinal_centrado)
 
@@ -177,8 +178,9 @@ def cruzamentos_da_fundamental(sinal: np.ndarray, fs: float, freq_min: float,
     return posicoes_cruzamento, f0
 
 
-def recortar_ciclos_inteiros(sinal: np.ndarray, fs: float, freq_min: float,
-                              freq_max: float, n_ciclos_pedido: int | None):
+def recortar_ciclos_inteiros(
+    sinal: np.ndarray, fs: float, freq_min: float, freq_max: float, n_ciclos_pedido: int | None
+):
     """Recorta 'sinal' para um número inteiro de ciclos da fundamental,
     alinhado ao primeiro cruzamento por zero ascendente. Eficaz para a
     fundamental e seus harmônicos (fase travada ao ciclo de rede); NÃO

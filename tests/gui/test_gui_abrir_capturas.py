@@ -108,7 +108,7 @@ def test_cancelar_e_falhar(qtbot):
         tarefa = tarefas.iniciar("quebrar", quebrar)
     assert tarefa.estado == "falhou" and tarefa.inesperado and tarefa.erro == "erro inesperado (ValueError: um defeito)"
     tarefas.iniciar("esperar de novo", esperar)
-    assert tarefas.encerrar(5000)                                       # cancela e espera
+    assert tarefas.encerrar(5000)  # cancela e espera
 
 
 # ------------------------------------------------------------------ o serviço das capturas
@@ -149,13 +149,16 @@ def test_o_crc_que_nao_confere_e_a_captura_sem_crc(servico, tmp_path, qtbot):
     for fonte in (alterada, antiga):
         projeto.pilha.push(AdicionarFonte(projeto, fonte))
     try:
-        qtbot.waitUntil(lambda: alterada.integridade == "nao_confere" and antiga.integridade == "sem_crc",
-                        timeout=10_000)
+        qtbot.waitUntil(
+            lambda: alterada.integridade == "nao_confere" and antiga.integridade == "sem_crc", timeout=10_000
+        )
     except Exception:
-        pytest.fail(f"alterada: {alterada.integridade}, pirâmide {alterada.piramides is not None}, progresso "
-                    f"{alterada.progresso_da_piramide}; antiga: {antiga.integridade}, pirâmide "
-                    f"{antiga.piramides is not None}, progresso {antiga.progresso_da_piramide}; tarefas "
-                    f"{servico.tarefas.ativas}")
+        pytest.fail(
+            f"alterada: {alterada.integridade}, pirâmide {alterada.piramides is not None}, progresso "
+            f"{alterada.progresso_da_piramide}; antiga: {antiga.integridade}, pirâmide "
+            f"{antiga.piramides is not None}, progresso {antiga.progresso_da_piramide}; tarefas "
+            f"{servico.tarefas.ativas}"
+        )
 
 
 # ------------------------------------------------------------------ a árvore
@@ -190,7 +193,7 @@ def test_a_arvore_segue_o_projeto_sem_quebrar_o_contrato_do_modelo(qapp, tmp_pat
     projeto.pilha.push(MudarTracos([traco], cor=4))
     assert canal.data(PAPEL_CORES) == [4]
 
-    projeto.pilha.push(RemoverFonte(projeto, a))                         # tira a fonte e o traço dela
+    projeto.pilha.push(RemoverFonte(projeto, a))  # tira a fonte e o traço dela
     assert modelo.rowCount(grupo_fontes) == 1 and modelo.index(0, 0, grupo_fontes).data() == "b.bin"
     projeto.pilha.undo()
     assert modelo.rowCount(grupo_fontes) == 2 and modelo.index(0, 0, grupo_fontes).data() == "a.bin"
@@ -220,7 +223,7 @@ def test_abrir_uma_captura_na_janela(janela, tmp_path, qtbot):
     qtbot.waitUntil(lambda: fonte.integridade == "confere", timeout=10_000)
     painel = janela.painel_projeto
     assert painel.pilha.currentWidget() is painel.arvore
-    assert janela.inspetor.currentWidget() is janela.inspetor.da_fonte       # a captura aberta fica selecionada
+    assert janela.inspetor.currentWidget() is janela.inspetor.da_fonte  # a captura aberta fica selecionada
     valores = janela.inspetor.da_fonte.valores
     assert valores["Captura/Cabeçalho"] == "v9" and valores["Canais/Canal 0"].startswith("tensão")
     assert "CRC das amostras conferido" in janela.inspetor.da_fonte.estado_integridade.text()
@@ -239,11 +242,11 @@ def test_abrir_uma_captura_na_janela(janela, tmp_path, qtbot):
     assert dados["arquivo"] == "a.bin" and dados["versao_cabecalho"] == 9
     assert dados["crc32_amostras"] == fonte.fonte.captura.cabecalho.crc32_amostras
 
-    janela.controle.abrir_capturas([tmp_path / "a.bin"])                      # de novo: não entra
+    janela.controle.abrir_capturas([tmp_path / "a.bin"])  # de novo: não entra
     assert len(janela.projeto.fontes) == 1
     assert any("já está aberta" in t.rotulo.text() for t in janela.findChildren(Toast))
     estragado = tmp_path / "estragado.bin"
-    estragado.write_bytes(b"\x00")                                           # nem uma amostra: nada a perguntar
+    estragado.write_bytes(b"\x00")  # nem uma amostra: nada a perguntar
     assert janela.controle.abrir_capturas([estragado]) == []
     assert any("Não foi possível abrir estragado.bin" in t.rotulo.text() for t in janela.findChildren(Toast))
 
@@ -252,7 +255,7 @@ def test_o_bin_legado_pergunta_a_taxa_e_os_canais_e_o_projeto_os_guarda(janela, 
     legado = escrever_bin(tmp_path / "legado.bin", sinais(), com_cabecalho=False)
     resposta = ParametrosSemCabecalho(400_000, (0, 1))
     janela.controle.dialogos = DialogosFalsos(None, resposta)
-    assert janela.controle.abrir_capturas([legado]) == []                    # cancelado: fica de fora, sem erro
+    assert janela.controle.abrir_capturas([legado]) == []  # cancelado: fica de fora, sem erro
     assert janela.projeto.fontes == () and not janela.findChildren(Toast)
     (fonte,) = janela.controle.abrir_capturas([legado])
     dialogos = janela.controle.dialogos
@@ -265,15 +268,19 @@ def test_o_bin_legado_pergunta_a_taxa_e_os_canais_e_o_projeto_os_guarda(janela, 
     valores = janela.inspetor.da_fonte.valores
     assert valores["Captura/Cabeçalho"].startswith("nenhum") and valores["Captura/Taxa total"] == "400000 Hz"
     janela.inspetor.da_fonte.copiar_json.click()
-    assert json.loads(QGuiApplication.clipboard().text())["parametros"] == {"taxa_total_hz": 400_000.0,
-                                                                             "canais": [0, 1]}
+    assert json.loads(QGuiApplication.clipboard().text())["parametros"] == {
+        "taxa_total_hz": 400_000.0,
+        "canais": [0, 1],
+    }
     janela.area.plotar_canal(fonte, 1)
 
     # O projeto guarda a taxa e os canais: reabri-lo não pergunta de novo.
     assert janela.controle.salvar_como(tmp_path / "p.shproj")
     salvo = json.loads((tmp_path / "p.shproj").read_text())
-    assert salvo["versao"] == VERSAO_DO_PROJETO and salvo["fontes"][0]["sem_cabecalho"] == {"taxa_total_hz": 400_000.0,
-                                                                            "canais": [0, 1]}
+    assert salvo["versao"] == VERSAO_DO_PROJETO and salvo["fontes"][0]["sem_cabecalho"] == {
+        "taxa_total_hz": 400_000.0,
+        "canais": [0, 1],
+    }
     janela.controle.novo()
     janela.controle.dialogos = DialogosFalsos()
     assert janela.controle.abrir(tmp_path / "p.shproj")
@@ -293,15 +300,20 @@ def test_o_csv_e_o_h5_do_adc_tool_abrem_com_as_amostras_do_bin(janela, tmp_path,
     assert cli(main, origem, "--export-hdf5", tmp_path / "a.h5")[0] == 0
     janela.controle.dialogos = DialogosFalsos(ParametrosSemCabecalho(400_000, (0, 1)))
     do_csv, do_h5, do_bin = janela.controle.abrir_capturas([tmp_path / "a.csv", tmp_path / "a.h5", origem])
-    ((pedido, _),) = janela.controle.dialogos.pedidos                     # só o .csv pergunta, e só a taxa
+    ((pedido, _),) = janela.controle.dialogos.pedidos  # só o .csv pergunta, e só a taxa
     assert pedido.tipo == "csv" and pedido.canais == (0, 1)
     assert [f.fonte.captura.tipo for f in (do_csv, do_h5, do_bin)] == ["csv", "h5", "bin"]
     for fonte in (do_csv, do_h5):
         for c, b in zip(fonte.canais, do_bin.canais, strict=True):
             np.testing.assert_array_equal(c.amostras, b.amostras)
-            assert (c.numero, c.taxa_hz, c.escala, c.deslocamento, c.unidade) == \
-                   (b.numero, b.taxa_hz, b.escala, b.deslocamento, b.unidade)
-    assert do_csv.fonte.chave != do_bin.fonte.chave != do_h5.fonte.chave    # o cache não confunde as três
+            assert (c.numero, c.taxa_hz, c.escala, c.deslocamento, c.unidade) == (
+                b.numero,
+                b.taxa_hz,
+                b.escala,
+                b.deslocamento,
+                b.unidade,
+            )
+    assert do_csv.fonte.chave != do_bin.fonte.chave != do_h5.fonte.chave  # o cache não confunde as três
     qtbot.waitUntil(lambda: do_h5.integridade == "confere", timeout=10_000)
     janela.painel_projeto.selecionar_fonte(do_h5)
     assert "2 canais · HDF5 · cabeçalho v9" in janela.status_fonte.text()
@@ -327,7 +339,7 @@ def test_plotar_um_canal_cria_a_vista_num_passo_so(janela, tmp_path):
     assert [t.receita.cor for t in vista.tracos] == [0, 1] and len(janela.projeto.vistas) == 1
     janela.projeto.pilha.undo()
     janela.projeto.pilha.undo()
-    assert janela.projeto.vistas == ()                                   # um desfazer tira o traço e a vista
+    assert janela.projeto.vistas == ()  # um desfazer tira o traço e a vista
 
 
 def test_os_avisos_da_captura_vao_para_o_painel_e_saem_com_ela(janela, tmp_path):
@@ -354,7 +366,7 @@ def test_ctrl_o_abre_capturas_e_projetos(janela, tmp_path):
     janela.controle.dialogos = DialogosFalsos([tmp_path / "p.shproj"])
     janela.acoes["abrir"].trigger()
     assert janela.projeto.caminho == tmp_path / "p.shproj" and len(janela.projeto.fontes) == 2
-    janela.controle.dialogos = DialogosFalsos([])                       # cancelado
+    janela.controle.dialogos = DialogosFalsos([])  # cancelado
     janela.acoes["abrir"].trigger()
 
 
@@ -362,8 +374,9 @@ def test_arrastar_e_soltar_uma_captura(janela, tmp_path):
     caminho = captura(tmp_path)
     dados = QMimeData()
     dados.setUrls([QUrl.fromLocalFile(str(caminho))])
-    evento = QDropEvent(QPoint(10, 10), Qt.DropAction.CopyAction, dados, Qt.MouseButton.LeftButton,
-                        Qt.KeyboardModifier.NoModifier)
+    evento = QDropEvent(
+        QPoint(10, 10), Qt.DropAction.CopyAction, dados, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier
+    )
     janela.dropEvent(evento)
     assert [f.nome for f in janela.projeto.fontes] == ["a.bin"]
 
@@ -390,7 +403,7 @@ def test_a_captura_ausente_no_painel_e_no_inspetor(janela, tmp_path):
     assert indice.data(PAPEL_DETALHE) == "ausente" and janela.painel_projeto.modelo.rowCount(indice) == 0
     janela.inspetor.mostrar("fonte", fonte)
     assert janela.status_fonte.text() == "a.bin: ausente"
-    janela.painel_projeto.arvore.grab()                                  # o delegado pinta a ausente sem erro
+    janela.painel_projeto.arvore.grab()  # o delegado pinta a ausente sem erro
 
 
 def test_uma_tarefa_rapida_nao_perde_o_fim(qtbot):
@@ -400,8 +413,12 @@ def test_uma_tarefa_rapida_nao_perde_o_fim(qtbot):
     tarefas = GerenciadorDeTarefas(threads=8)
     fins = []
     for k in range(200):
-        tarefas.iniciar(f"rápida {k}", lambda _p, _c, k=k: k, mostrar=False,
-                        ao_terminar=lambda t: fins.append((t.resultado, t in tarefas.ativas)))
+        tarefas.iniciar(
+            f"rápida {k}",
+            lambda _p, _c, k=k: k,
+            mostrar=False,
+            ao_terminar=lambda t: fins.append((t.resultado, t in tarefas.ativas)),
+        )
     qtbot.waitUntil(lambda: len(fins) == 200, timeout=10_000)
     assert sorted(fins) == [(k, False) for k in range(200)] and tarefas.ativas == ()
 
@@ -419,8 +436,9 @@ def test_as_pesadas_rodam_uma_de_cada_vez_e_as_leves_ao_lado(qtbot):
 
     a = tarefas.iniciar("pesada 1", primeira, pesada=True, ao_comecar=lambda t: ordem.append("a primeira começou"))
     assert rodando.wait(5)
-    b = tarefas.iniciar("pesada 2", lambda _p, _c: None, pesada=True,
-                        ao_comecar=lambda t: ordem.append("a segunda começou"))
+    b = tarefas.iniciar(
+        "pesada 2", lambda _p, _c: None, pesada=True, ao_comecar=lambda t: ordem.append("a segunda começou")
+    )
     with qtbot.waitSignal(tarefas.tarefaSaiu, timeout=5000):
         leve = tarefas.iniciar("leve", lambda _p, _c: "feita")
     assert leve.estado == "concluida" and (a.estado, b.estado) == ("rodando", "esperando")
@@ -465,4 +483,4 @@ def test_a_coleta_de_lixo_so_na_thread_da_interface(qapp):
     assert not gc.isenabled() and qapp._coletor_de_lixo.timer.isActive()
     coletor = qapp._coletor_de_lixo
     criar_aplicacao([])
-    assert qapp._coletor_de_lixo is coletor                              # um só por aplicação
+    assert qapp._coletor_de_lixo is coletor  # um só por aplicação

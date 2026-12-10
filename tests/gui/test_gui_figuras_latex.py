@@ -52,13 +52,11 @@ def test_o_texto_composto_pelo_latex(tmp_path):
     pagina = dd.desenhar(_figura(), VISTAS, Dados(5_000), dpi=80)
     assert pagina.rc["text.usetex"] and pagina.aviso_do_latex == ""
     assert pagina.pixels().shape[2] == 4
-    (titulo,) = [t for t in pagina.grupos["a"][0].texts + [pagina.grupos["a"][0].title]
-                 if "THD" in t.get_text()]
+    (titulo,) = [t for t in pagina.grupos["a"][0].texts + [pagina.grupos["a"][0].title] if "THD" in t.get_text()]
     assert titulo.get_text().startswith(r"THD (\%) \&")
     assert not [a for a in vf.verificar(pagina, _figura()) if a.tipo == "latex"]
     pdf = io.BytesIO()
-    gravar(pagina, _figura(), pdf, OpcoesDeExportacao("pdf", 300.0),
-                  proveniencia={})
+    gravar(pagina, _figura(), pdf, OpcoesDeExportacao("pdf", 300.0), proveniencia={})
     assert pdf.getvalue().startswith(b"%PDF")
 
 
@@ -73,5 +71,6 @@ def test_o_pacote_recusa_o_latex(tmp_path):
     from sh_analyzer_gui.dados.pacote import PacoteInvalido, empacotar
 
     with pytest.raises(PacoteInvalido, match="LaTeX"):
-        empacotar(_figura(), VISTAS, Dados(5_000), tmp_path / "p.zip", OpcoesDeExportacao("pdf", 300.0),
-                  proveniencia={})
+        empacotar(
+            _figura(), VISTAS, Dados(5_000), tmp_path / "p.zip", OpcoesDeExportacao("pdf", 300.0), proveniencia={}
+        )

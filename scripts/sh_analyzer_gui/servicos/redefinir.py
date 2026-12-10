@@ -29,9 +29,17 @@ from ..idioma import N_
 
 log = logging.getLogger(__name__)
 
-FICAM_NA_RESTAURACAO = ("recentes", "unidades/proprias", "figuras/modelos_de_estilo", "figuras/modelos_de_figura",
-                        "janela/disposicoes", "anotacoes/carimbos", "placa/conhecidas", "capturas/sem_cabecalho",
-                        "atualizacoes/ultima_versao_aberta")
+FICAM_NA_RESTAURACAO = (
+    "recentes",
+    "unidades/proprias",
+    "figuras/modelos_de_estilo",
+    "figuras/modelos_de_figura",
+    "janela/disposicoes",
+    "anotacoes/carimbos",
+    "placa/conhecidas",
+    "capturas/sem_cabecalho",
+    "atualizacoes/ultima_versao_aberta",
+)
 """As chaves (ou os grupos) que a restauração não toca: o que a pessoa criou ou viu, e não uma preferência."""
 PASTAS_DO_CACHE = ("piramides", "materializacoes", "pacotes", "exemplos", "matplotlib")
 """As pastas que o aplicativo cria dentro da pasta do cache (que pode ser uma escolhida: ela mesma fica)."""
@@ -56,6 +64,7 @@ def restaurar_de_fabrica() -> list[str]:
 
 # ------------------------------------------------------------------ apagar os dados
 
+
 @dataclass(frozen=True)
 class Alvo:
     """Uma pasta ou um arquivo que :func:`apagar_os_dados` apaga, com o nome que a confirmação mostra (a
@@ -73,8 +82,11 @@ def _bases_do_cache() -> set[Path]:
     """A pasta do cache em uso, a padrão e a do sistema (uma escolhida antes deixa as pastas na padrão)."""
     from platformdirs import user_cache_dir
 
-    return {preferencias.pasta("cache"), preferencias.pasta_padrao("cache"),
-            Path(user_cache_dir("sh-analyzer", appauthor=False))}
+    return {
+        preferencias.pasta("cache"),
+        preferencias.pasta_padrao("cache"),
+        Path(user_cache_dir("sh-analyzer", appauthor=False)),
+    }
 
 
 def _pasta_temporaria() -> Path:
@@ -83,12 +95,16 @@ def _pasta_temporaria() -> Path:
 
 def alvos() -> list[Alvo]:
     """O que o aplicativo guardou neste computador, fora dos projetos e das capturas (só o que existe)."""
-    lista = [Alvo(N_("A configuração (as preferências, os recentes, as placas conhecidas)"),
-                  Path(configuracao.configuracoes().fileName())),
-             Alvo(N_("A chave SSH do aplicativo e os hosts da placa"), preferencias.pasta_da_placa()),
-             Alvo(N_("A recuperação automática dos projetos sem título"), configuracao.pasta_de_recuperacao()),
-             Alvo(N_("As curvas de limite salvas"), configuracao.pasta_dos_limites()),
-             Alvo(N_("O log"), _pasta_do_log())]
+    lista = [
+        Alvo(
+            N_("A configuração (as preferências, os recentes, as placas conhecidas)"),
+            Path(configuracao.configuracoes().fileName()),
+        ),
+        Alvo(N_("A chave SSH do aplicativo e os hosts da placa"), preferencias.pasta_da_placa()),
+        Alvo(N_("A recuperação automática dos projetos sem título"), configuracao.pasta_de_recuperacao()),
+        Alvo(N_("As curvas de limite salvas"), configuracao.pasta_dos_limites()),
+        Alvo(N_("O log"), _pasta_do_log()),
+    ]
     for base in sorted(_bases_do_cache()):
         for nome in PASTAS_DO_CACHE:
             lista.append(Alvo(N_("O cache"), base / nome))
@@ -133,7 +149,7 @@ def _esquecer_as_senhas(contas: list[str]) -> None:
         return
     try:
         from sh_placa.chaves import CofreDeSenhas
-    except ImportError:                       # o Python sem a parte da placa
+    except ImportError:  # o Python sem a parte da placa
         return
     cofre = CofreDeSenhas()
     for conta in contas:
@@ -162,7 +178,7 @@ def _tirar_as_pastas_vazias(caminho: Path) -> None:
         if "sh-analyzer" not in str(pasta).lower() or pasta == pasta.parent:
             return
         try:
-            pasta.rmdir()                     # só a vazia
+            pasta.rmdir()  # só a vazia
         except OSError:
             return
         pasta = pasta.parent
@@ -178,8 +194,14 @@ def _apagar_depois(restos: list[Path]) -> None:
         partes.append(f'rmdir /s /q "{caminho}"' if caminho.is_dir() else f'del /f /q "{caminho}"')
     bandeiras = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
     try:
-        subprocess.Popen(["cmd.exe", "/c", " & ".join(partes)], creationflags=bandeiras, close_fds=True,
-                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.Popen(
+            ["cmd.exe", "/c", " & ".join(partes)],
+            creationflags=bandeiras,
+            close_fds=True,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
     except OSError as e:
         log.warning("não deixou a limpeza para depois: %s", e)
 
@@ -249,6 +271,18 @@ def executar_o_pedido(reabrir: Callable[[], object]) -> str | None:
     return acao
 
 
-__all__ = ["APAGAR", "Alvo", "FICAM_NA_RESTAURACAO", "RESTAURAR", "alvos", "apagar_os_dados", "cancelar_o_pedido",
-           "contas_da_placa", "executar_o_pedido", "pedido", "pedir_ao_fechar", "restaurar_de_fabrica",
-           "tamanho"]
+__all__ = [
+    "APAGAR",
+    "Alvo",
+    "FICAM_NA_RESTAURACAO",
+    "RESTAURAR",
+    "alvos",
+    "apagar_os_dados",
+    "cancelar_o_pedido",
+    "contas_da_placa",
+    "executar_o_pedido",
+    "pedido",
+    "pedir_ao_fechar",
+    "restaurar_de_fabrica",
+    "tamanho",
+]

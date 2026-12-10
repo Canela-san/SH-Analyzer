@@ -45,10 +45,17 @@ def test_as_metricas_sao_as_do_medir_captura(tom, tmp_path):
     cli = _csv_da_cli(caminho, tmp_path)
     e = m.espectro
     assert int(cli["inicio_por_canal"]) == m.inicio and int(cli["amostras_por_canal"]) == m.n_amostras
-    for campo, valor in (("freq_tom_hz", e.freq_tom_hz), ("amplitude_pico", e.amplitude_pico),
-                         ("thd_db", e.thd_db), ("sinad_db", e.sinad_db), ("snr_db", e.snr_db),
-                         ("enob_bits", e.enob_bits), ("sfdr_dbc", e.sfdr_dbc),
-                         ("ruido_rms_lsb", e.ruido_rms / m.lsb), ("rms_ca", m.basicas.rms_ac)):
+    for campo, valor in (
+        ("freq_tom_hz", e.freq_tom_hz),
+        ("amplitude_pico", e.amplitude_pico),
+        ("thd_db", e.thd_db),
+        ("sinad_db", e.sinad_db),
+        ("snr_db", e.snr_db),
+        ("enob_bits", e.enob_bits),
+        ("sfdr_dbc", e.sfdr_dbc),
+        ("ruido_rms_lsb", e.ruido_rms / m.lsb),
+        ("rms_ca", m.basicas.rms_ac),
+    ):
         assert float(cli[campo]) == pytest.approx(valor, rel=1e-4, abs=1e-9), campo
     assert e.tem_tom and e.freq_tom_hz == pytest.approx(1000, abs=0.01)
     assert e.thd_db == pytest.approx(-60, abs=0.3)
@@ -64,7 +71,7 @@ def test_com_cadeia_o_aviso_e_sem_a_saturacao(tom):
 def test_a_zona_das_imagens():
     assert bc.atenuacao_do_adc_db(15_000) == pytest.approx(10 * math.log10(2))
     limite = bc.limite_das_imagens_hz(400_000)
-    assert 90_000 < limite < 100_000                      # (f/(fs−f))² = −20 dB: f ≈ 0,24·fs
+    assert 90_000 < limite < 100_000  # (f/(fs−f))² = −20 dB: f ≈ 0,24·fs
     assert bc.atenuacao_do_adc_db(400_000 - limite) - bc.atenuacao_do_adc_db(limite) == pytest.approx(20, abs=0.2)
     assert bc.limite_das_imagens_hz(100_000) < bc.limite_das_imagens_hz(400_000)
 
@@ -76,10 +83,22 @@ def duas_taxas(tmp_path):
     for fs in (400_000, 320_000):
         t = np.arange(int(fs * 0.5)) / fs
         rng = np.random.default_rng(int(fs))
-        x = 1.0 * np.sin(2 * np.pi * 20_000 * t) + 0.3 * np.sin(2 * np.pi * 250_000 * t) \
+        x = (
+            1.0 * np.sin(2 * np.pi * 20_000 * t)
+            + 0.3 * np.sin(2 * np.pi * 250_000 * t)
             + 1e-4 * rng.standard_normal(len(t))
-        caminhos.append(escrever_bin(tmp_path / f"a{fs}.bin", [x], canais=(0,), grandezas=(0,), sondas=("",),
-                                     fs_total=fs, faixas_adc_total_v=20.48))
+        )
+        caminhos.append(
+            escrever_bin(
+                tmp_path / f"a{fs}.bin",
+                [x],
+                canais=(0,),
+                grandezas=(0,),
+                sondas=("",),
+                fs_total=fs,
+                faixas_adc_total_v=20.48,
+            )
+        )
     return caminhos
 
 
@@ -91,15 +110,16 @@ def test_o_aliasing_e_o_da_cli(duas_taxas, tmp_path):
     imagens = [c for c in r.componentes if c.frequencia_entrada_hz is not None and not any(c.reais)]
     assert [round(c.frequencia_entrada_hz / 1e3) for c in reais] == [20]
     assert [round(c.frequencia_entrada_hz / 1e3) for c in imagens] == [250]
-    assert imagens[0].picos[0].frequencia_hz == pytest.approx(150_000, abs=100)      # 400 − 250
-    assert imagens[0].picos[1].frequencia_hz == pytest.approx(70_000, abs=100)       # 320 − 250
+    assert imagens[0].picos[0].frequencia_hz == pytest.approx(150_000, abs=100)  # 400 − 250
+    assert imagens[0].picos[1].frequencia_hz == pytest.approx(70_000, abs=100)  # 320 − 250
     saida = tmp_path / "al.csv"
     assert cli_aliasing.main([*map(str, duas_taxas), "--csv", str(saida)]) == 0
     with open(saida, encoding="utf-8") as f:
         da_cli = list(csv.DictReader(f))
     assert len(da_cli) == len(r.componentes)
     assert [float(x["entrada_hz"]) if x["entrada_hz"] else None for x in da_cli] == pytest.approx(
-        [c.frequencia_entrada_hz for c in r.componentes], rel=1e-5)
+        [c.frequencia_entrada_hz for c in r.componentes], rel=1e-5
+    )
 
 
 def test_o_aliasing_recusa_a_mesma_taxa(duas_taxas):

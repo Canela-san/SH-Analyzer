@@ -163,16 +163,22 @@ class Rotinas(QWidget):
 
     rotinaIniciada = Signal(object, str)
 
-    def __init__(self, conexao: ConexaoDaPlaca, *, pedido_atual: Callable[[], PedidoDeCaptura] | None = None,
-                 rodar_no_terminal: Callable[[str, str], bool] | None = None,
-                 pasta_firmware: str = PASTA_DO_FIRMWARE, parent: QWidget | None = None):
+    def __init__(
+        self,
+        conexao: ConexaoDaPlaca,
+        *,
+        pedido_atual: Callable[[], PedidoDeCaptura] | None = None,
+        rodar_no_terminal: Callable[[str, str], bool] | None = None,
+        pasta_firmware: str = PASTA_DO_FIRMWARE,
+        parent: QWidget | None = None,
+    ):
         super().__init__(parent)
         self.setObjectName("rotinas")
         self.conexao, self.pasta_firmware = conexao, pasta_firmware
         self.pedido_atual = pedido_atual or PedidoDeCaptura
         self.rodar_no_terminal = rodar_no_terminal
         self.formularios: dict[str, FormularioDaRotina] = {}
-        self._ajudas: dict[tuple[int, str], str] = {}        # (a conexão, o modo) -> a ajuda lida da placa
+        self._ajudas: dict[tuple[int, str], str] = {}  # (a conexão, o modo) -> a ajuda lida da placa
         self._lendo: set[tuple[int, str]] = set()
 
         self.lista = QListWidget()
@@ -195,8 +201,9 @@ class Rotinas(QWidget):
         self.resumo.setWordWrap(True)
         self.do_pedido = Botao(traduzir("Do pedido"), "secundario", "desfazer")
         self.do_pedido.setObjectName("rotina_do_pedido")
-        self.do_pedido.setToolTip(traduzir("Os canais, a grandeza, a sonda, a taxa e a faixa de novo pelo pedido da "
-                                           "Capturar"))
+        self.do_pedido.setToolTip(
+            traduzir("Os canais, a grandeza, a sonda, a taxa e a faixa de novo pelo pedido da Capturar")
+        )
         self.do_pedido.clicked.connect(self.preencher_do_pedido)
         cabecalho = QHBoxLayout()
         textos = QVBoxLayout()
@@ -206,7 +213,7 @@ class Rotinas(QWidget):
         cabecalho.addLayout(textos, 1)
         cabecalho.addWidget(self.do_pedido, 0, Qt.AlignmentFlag.AlignTop)
 
-        self.opcoes = Painel(traduzir("Opções"))      # só o formulário do modo escolhido (a altura é a dele)
+        self.opcoes = Painel(traduzir("Opções"))  # só o formulário do modo escolhido (a altura é a dele)
         self._visivel: FormularioDaRotina | None = None
 
         self.linha = BlocoDeComando()
@@ -297,7 +304,7 @@ class Rotinas(QWidget):
 
     def _escolhida(self, _linha: int) -> None:
         r = self.rotina
-        if r.modo not in self.formularios:              # a primeira vez: a bancada vem do pedido da Capturar
+        if r.modo not in self.formularios:  # a primeira vez: a bancada vem do pedido da Capturar
             formulario = FormularioDaRotina(r, self.opcoes)
             formulario.hide()
             formulario.definir(rt.valores_do_pedido(r, self.pedido_atual()))
@@ -323,15 +330,25 @@ class Rotinas(QWidget):
     def comando(self, *, simular: bool = False, continuar: bool = False) -> str:
         """A linha do terminal do modo escolhido (:class:`ErroDeUso` se um valor não serve)."""
         f = self.formulario
-        return rt.comando(self.rotina, f.valores(), outras=f.outras.text(), simular=simular, continuar=continuar,
-                          pasta_firmware=self.pasta_firmware)
+        return rt.comando(
+            self.rotina,
+            f.valores(),
+            outras=f.outras.text(),
+            simular=simular,
+            continuar=continuar,
+            pasta_firmware=self.pasta_firmware,
+        )
 
     # ------------------------------------------------------------------ o estado e o rodar
 
     def _pode_rodar(self) -> bool:
         c = self.conexao
-        return (c.estado == "conectada" and c.conexao_ssh is not None and not c.simulada
-                and self.rodar_no_terminal is not None)
+        return (
+            c.estado == "conectada"
+            and c.conexao_ssh is not None
+            and not c.simulada
+            and self.rodar_no_terminal is not None
+        )
 
     def atualizar(self) -> None:
         if not isValid(self) or not self.formularios:
@@ -394,9 +411,11 @@ class Rotinas(QWidget):
             return
         self._lendo.add(chave)
         linha = rt.ajuda(self.rotina, self.pasta_firmware)
-        self.conexao.servico.chamar(traduzir("ler a ajuda do coletar.sh"),
-                                    functools.partial(ssh.executar, linha, descricao="a ajuda do coletar.sh"),
-                                    ao_terminar=lambda chamada, k=chave: self._ajuda_chegou(k, chamada))
+        self.conexao.servico.chamar(
+            traduzir("ler a ajuda do coletar.sh"),
+            functools.partial(ssh.executar, linha, descricao="a ajuda do coletar.sh"),
+            ao_terminar=lambda chamada, k=chave: self._ajuda_chegou(k, chamada),
+        )
 
     def _ajuda_chegou(self, chave: tuple[int, str], chamada) -> None:
         self._lendo.discard(chave)

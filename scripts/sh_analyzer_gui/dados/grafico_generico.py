@@ -27,10 +27,10 @@ class Linha:
     x: np.ndarray
     y: np.ndarray
     cor: str = "#000000"
-    tracejado: str = "-"              # "-", "--", ":", "-." ou "" (só os marcadores)
-    grossa: bool = False              # mais grossa que as outras na vista (o destaque)
+    tracejado: str = "-"  # "-", "--", ":", "-." ou "" (só os marcadores)
+    grossa: bool = False  # mais grossa que as outras na vista (o destaque)
     nome: str = ""
-    marcador: str = ""                # o do Matplotlib ("o", "s", "^"...), ou "" sem marcadores
+    marcador: str = ""  # o do Matplotlib ("o", "s", "^"...), ou "" sem marcadores
     cor_do_marcador: str = ""
     tamanho_do_marcador: float = 0.0  # px na vista
     preencher_ate: float | None = None
@@ -44,20 +44,20 @@ class Barras:
     largura: np.ndarray
     base: np.ndarray
     altura: np.ndarray
-    cores: tuple[str, ...] = ("#4c72b0",)     # uma para todas, ou uma por barra
+    cores: tuple[str, ...] = ("#4c72b0",)  # uma para todas, ou uma por barra
     nome: str = ""
     horizontais: bool = False
 
 
 @dataclass(frozen=True, eq=False)
 class Imagem:
-    valores: np.ndarray                        # [y, x]: a linha 0 embaixo
-    bordas_x: tuple[float, float]              # as bordas da imagem (no log, as do log10)
+    valores: np.ndarray  # [y, x]: a linha 0 embaixo
+    bordas_x: tuple[float, float]  # as bordas da imagem (no log, as do log10)
     bordas_y: tuple[float, float]
-    cores: tuple[str, ...] = ()                # o mapa de cores, do menor ao maior ("": o viridis)
+    cores: tuple[str, ...] = ()  # o mapa de cores, do menor ao maior ("": o viridis)
     niveis: tuple[float, float] | None = None
-    rotulo_da_barra: str | None = None         # None: sem a barra de cores
-    log_x: bool = False                        # as bordas em x estão no log10 (o eixo é logarítmico)
+    rotulo_da_barra: str | None = None  # None: sem a barra de cores
+    log_x: bool = False  # as bordas em x estão no log10 (o eixo é logarítmico)
 
 
 @dataclass(frozen=True)

@@ -43,26 +43,37 @@ def roteiro_de_energia(acao: str, mesmo_capturando: bool = False) -> str:
     """O que roda na placa para ``acao`` (``"reboot"`` ou ``"poweroff"``): o "Ver o comando"."""
     if acao not in ACOES:
         raise ValueError(f"ação desconhecida: {acao!r}")
-    conferir = "" if mesmo_capturando else \
-        f"if pgrep -x ler_adc > /dev/null 2>&1; then echo 'uma captura está rodando (ler_adc)' >&2; exit {SAIDA_CAPTURA_RODANDO}; fi\n"
-    return com_sudo("true\n" + conferir +
-                    f"sudo -n sh -c 'setsid sh -c \"sleep 1; systemctl {acao}\" < /dev/null > /dev/null 2>&1 &'\n"
-                    f"echo 'a placa vai {'reiniciar' if acao == 'reboot' else 'desligar'} em 1 s'")
+    conferir = (
+        ""
+        if mesmo_capturando
+        else f"if pgrep -x ler_adc > /dev/null 2>&1; then echo 'uma captura está rodando (ler_adc)' >&2; exit {SAIDA_CAPTURA_RODANDO}; fi\n"
+    )
+    return com_sudo(
+        "true\n"
+        + conferir
+        + f"sudo -n sh -c 'setsid sh -c \"sleep 1; systemctl {acao}\" < /dev/null > /dev/null 2>&1 &'\n"
+        f"echo 'a placa vai {'reiniciar' if acao == 'reboot' else 'desligar'} em 1 s'"
+    )
 
 
 async def _energia(conexao: ConexaoSSH, acao: str, senha_do_sudo: str, mesmo_capturando: bool) -> None:
-    r = await conexao.executar(roteiro_de_energia(acao, mesmo_capturando), entrada=senha_do_sudo + "\n",
-                               tempo_limite=30, descricao=f"{ACOES[acao]} (sudo)")
+    r = await conexao.executar(
+        roteiro_de_energia(acao, mesmo_capturando),
+        entrada=senha_do_sudo + "\n",
+        tempo_limite=30,
+        descricao=f"{ACOES[acao]} (sudo)",
+    )
     if r.codigo == SAIDA_SENHA_RECUSADA:
         raise ErroDoSudo("a placa recusou a senha do sudo", senha_recusada=True)
     if r.codigo == SAIDA_SEM_DIRETORIO:
         raise ErroDoSudo("a placa não deixou criar o diretório temporário em /dev/shm (onde a senha fica, na RAM)")
     if r.codigo == SAIDA_CAPTURA_RODANDO:
-        raise CapturaRodando("uma captura está rodando na placa (ler_adc): pare-a antes, ou confirme que pode "
-                             "cortá-la")
+        raise CapturaRodando("uma captura está rodando na placa (ler_adc): pare-a antes, ou confirme que pode cortá-la")
     if r.codigo != 0:
-        raise ErroDaPlaca(f"a placa não aceitou {ACOES[acao]} (código {r.codigo}): "
-                          f"{(r.erro or r.saida).strip()[-200:] or 'sem saída'}")
+        raise ErroDaPlaca(
+            f"a placa não aceitou {ACOES[acao]} (código {r.codigo}): "
+            f"{(r.erro or r.saida).strip()[-200:] or 'sem saída'}"
+        )
 
 
 async def reiniciar(conexao: ConexaoSSH, senha_do_sudo: str, *, mesmo_capturando: bool = False) -> None:
@@ -102,7 +113,9 @@ async def capturas_rodando(conexao: ConexaoSSH) -> list[CapturaNaPlaca]:
 
 def roteiro_de_parar_ler_adc() -> str:
     """O que roda na placa para parar os ``ler_adc`` (o "Ver o comando")."""
-    return validar_o_sudo() + f"""p=$(pgrep -x ler_adc | tr '\\n' ' ')
+    return (
+        validar_o_sudo()
+        + f"""p=$(pgrep -x ler_adc | tr '\\n' ' ')
 [ -n "$p" ] || {{ echo 'nenhum ler_adc rodando'; exit 0; }}
 sudo -n kill -INT $p
 i=0
@@ -114,12 +127,17 @@ fi
 if pgrep -x ler_adc > /dev/null 2>&1; then echo "o ler_adc não parou (PID $(pgrep -x ler_adc | tr '\\n' ' '))" >&2; exit {SAIDA_AINDA_RODA}; fi
 echo "parado: $p"
 """
+    )
 
 
 async def parar_ler_adc(conexao: ConexaoSSH, senha_do_sudo: str) -> str:
     """Para os ``ler_adc`` da placa (ver o módulo); devolve o que a placa disse ("parado: 1234")."""
-    r = await conexao.executar(roteiro_de_parar_ler_adc(), entrada=senha_do_sudo + "\n", tempo_limite=40,
-                               descricao="parar o ler_adc da placa (sudo)")
+    r = await conexao.executar(
+        roteiro_de_parar_ler_adc(),
+        entrada=senha_do_sudo + "\n",
+        tempo_limite=40,
+        descricao="parar o ler_adc da placa (sudo)",
+    )
     if r.codigo == SAIDA_SENHA_RECUSADA:
         raise ErroDoSudo("a placa recusou a senha do sudo", senha_recusada=True)
     if r.codigo == SAIDA_SEM_DIRETORIO:
@@ -152,10 +170,11 @@ def roteiro_da_senha(usuario: str = "debian") -> str:
     da do sudo, e chega ao ``chpasswd`` pelo ``printf`` do shell (um comando de dentro dele: não aparece no ``ps``)."""
     return validar_o_sudo() + (
         f"IFS= read -r nova || exit {SAIDA_SEM_A_SENHA_NOVA}\n"
-        f"[ -n \"$nova\" ] || exit {SAIDA_SEM_A_SENHA_NOVA}\n"
+        f'[ -n "$nova" ] || exit {SAIDA_SEM_A_SENHA_NOVA}\n'
         f"printf '%s:%s\\n' {shlex.quote(usuario)} \"$nova\" | sudo -n chpasswd || exit {SAIDA_CHPASSWD_FALHOU}\n"
         "nova=\n"
-        "echo 'senha trocada'\n")
+        "echo 'senha trocada'\n"
+    )
 
 
 async def trocar_senha(conexao: ConexaoSSH, senha_do_sudo: str, nova: str, usuario: str = "debian") -> None:
@@ -163,15 +182,20 @@ async def trocar_senha(conexao: ConexaoSSH, senha_do_sudo: str, nova: str, usuar
     problema = conferir_a_senha_nova(nova)
     if problema is not None:
         raise ValueError(problema)
-    r = await conexao.executar(roteiro_da_senha(usuario), entrada=f"{senha_do_sudo}\n{nova}\n", tempo_limite=30,
-                               descricao=f"trocar a senha de {usuario} (sudo, chpasswd)")
+    r = await conexao.executar(
+        roteiro_da_senha(usuario),
+        entrada=f"{senha_do_sudo}\n{nova}\n",
+        tempo_limite=30,
+        descricao=f"trocar a senha de {usuario} (sudo, chpasswd)",
+    )
     if r.codigo == SAIDA_SENHA_RECUSADA:
         raise ErroDoSudo("a placa recusou a senha do sudo (a de agora)", senha_recusada=True)
     if r.codigo == SAIDA_SEM_DIRETORIO:
         raise ErroDoSudo("a placa não deixou criar o diretório temporário em /dev/shm (onde a senha fica, na RAM)")
     if r.codigo != 0:
-        raise ErroDaPlaca(f"a senha não foi trocada (código {r.codigo}): "
-                          f"{(r.erro or r.saida).strip()[-200:] or 'sem saída'}")
+        raise ErroDaPlaca(
+            f"a senha não foi trocada (código {r.codigo}): {(r.erro or r.saida).strip()[-200:] or 'sem saída'}"
+        )
 
 
 # ------------------------------------------------------------------ os serviços da imagem
@@ -187,15 +211,22 @@ def roteiro_do_servico(unidade: str, ligar: bool) -> str:
 
 async def ligar_servico(conexao: ConexaoSSH, unidade: str, ligar: bool, senha_do_sudo: str) -> None:
     """Liga (``enable --now``) ou desliga (``disable --now``) um serviço da imagem: vale agora e nos próximos boots."""
-    r = await conexao.executar(roteiro_do_servico(unidade, ligar), entrada=senha_do_sudo + "\n", tempo_limite=60,
-                               descricao=f"{'ligar' if ligar else 'desligar'} o {unidade} (sudo, systemctl)")
+    r = await conexao.executar(
+        roteiro_do_servico(unidade, ligar),
+        entrada=senha_do_sudo + "\n",
+        tempo_limite=60,
+        descricao=f"{'ligar' if ligar else 'desligar'} o {unidade} (sudo, systemctl)",
+    )
     _conferir(r, f"o systemctl não {'ligou' if ligar else 'desligou'} o {unidade}")
 
 
 # ------------------------------------------------------------------ a limpeza do cartão
 
-LIMPEZAS = {"tarefas": "as tarefas terminadas da manutenção", "diario": "o diário do systemd guardado no cartão",
-            "apt": "os pacotes que o apt baixou"}
+LIMPEZAS = {
+    "tarefas": "as tarefas terminadas da manutenção",
+    "diario": "o diário do systemd guardado no cartão",
+    "apt": "os pacotes que o apt baixou",
+}
 TAMANHO_DO_DIARIO = "16M"
 
 
@@ -211,8 +242,12 @@ def roteiro_de_limpar(qual: str) -> str:
 
 
 async def limpar(conexao: ConexaoSSH, qual: str, senha_do_sudo: str) -> None:
-    r = await conexao.executar(roteiro_de_limpar(qual), entrada=senha_do_sudo + "\n", tempo_limite=120,
-                               descricao=f"limpar {LIMPEZAS[qual]} (sudo)")
+    r = await conexao.executar(
+        roteiro_de_limpar(qual),
+        entrada=senha_do_sudo + "\n",
+        tempo_limite=120,
+        descricao=f"limpar {LIMPEZAS[qual]} (sudo)",
+    )
     _conferir(r, f"não deu para limpar {LIMPEZAS[qual]}")
 
 
@@ -230,17 +265,22 @@ async def limpar_as_tarefas(conexao: ConexaoSSH) -> int:
 
 # ------------------------------------------------------------------ a partição
 
+
 def roteiro_de_expandir(script: str) -> str:
     """O script da imagem que faz a partição da raiz ocupar o cartão inteiro (o ``grow_partition.sh`` da
     BeagleBoard); o sistema de arquivos cresce no próximo boot."""
     if not re.match(r"^/[A-Za-z0-9_./-]+$", script) or ".." in script:
         raise ValueError(f"caminho de script inválido: {script!r}")
-    return com_sudo('"${SHAN_RAIZ:-}"' + shlex.quote(script))     # na placa de verdade, o SHAN_RAIZ é vazio
+    return com_sudo('"${SHAN_RAIZ:-}"' + shlex.quote(script))  # na placa de verdade, o SHAN_RAIZ é vazio
 
 
 async def expandir_a_particao(conexao: ConexaoSSH, script: str, senha_do_sudo: str) -> str:
-    r = await conexao.executar(roteiro_de_expandir(script), entrada=senha_do_sudo + "\n", tempo_limite=300,
-                               descricao="expandir a partição da raiz (sudo, grow_partition.sh)")
+    r = await conexao.executar(
+        roteiro_de_expandir(script),
+        entrada=senha_do_sudo + "\n",
+        tempo_limite=300,
+        descricao="expandir a partição da raiz (sudo, grow_partition.sh)",
+    )
     _conferir(r, "a partição não foi expandida")
     return (r.saida or "").strip()[-400:]
 

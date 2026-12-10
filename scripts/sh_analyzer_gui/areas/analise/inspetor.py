@@ -43,7 +43,11 @@ TEXTOS_DA_INTEGRIDADE = {
     "pendente": ("relogio", "mudo", idioma.N_("CRC das amostras: a conferir")),
     "conferindo": ("relogio", "mudo", idioma.N_("Conferindo o CRC das amostras…")),
     "confere": ("ok", "ok", idioma.N_("CRC das amostras conferido: o arquivo é o que a captura gravou")),
-    "nao_confere": ("alerta", "erro", idioma.N_("O CRC das amostras NÃO confere: o arquivo foi alterado depois da captura")),
+    "nao_confere": (
+        "alerta",
+        "erro",
+        idioma.N_("O CRC das amostras NÃO confere: o arquivo foi alterado depois da captura"),
+    ),
     "sem_crc": ("alerta", "mudo", idioma.N_("Sem o CRC das amostras (cabeçalho anterior ao v9)")),
     "erro": ("alerta", "aviso", idioma.N_("Não foi possível conferir o CRC das amostras")),
 }
@@ -57,7 +61,6 @@ def _fonte(px: int, peso: QFont.Weight | None = None) -> QFont:
     return f
 
 
-
 _NUMERADO = re.compile(r"^(Canal|Sinal|Sistema) (\d+)$")
 
 
@@ -66,6 +69,7 @@ def _nome_do_campo(nome: str) -> str:
     vira "Channel 3" pelo nome sem o número."""
     m = _NUMERADO.match(nome)
     return f"{idioma.t(m.group(1))} {m.group(2)}" if m else idioma.t(nome)
+
 
 class InspetorDaFonte(RolagemVertical):
     """O cabeçalho e o estado de uma captura aberta."""
@@ -139,8 +143,12 @@ class InspetorDaFonte(RolagemVertical):
 
         self.valores = {}
         if fonte.esta_ausente:
-            aviso = QLabel(self.tr("A captura não foi encontrada (nem pelo CRC das amostras). Os traços dela continuam "
-                                   "no projeto e voltam quando ela for localizada."))
+            aviso = QLabel(
+                self.tr(
+                    "A captura não foi encontrada (nem pelo CRC das amostras). Os traços dela continuam "
+                    "no projeto e voltam quando ela for localizada."
+                )
+            )
             aviso.setObjectName("aviso_inspetor")
             aviso.setWordWrap(True)
             coluna.addWidget(aviso)
@@ -175,13 +183,15 @@ class InspetorDaFonte(RolagemVertical):
             copiar.addStretch(1)
             coluna.addLayout(copiar)
             cabecalho = fonte.fonte.captura.cabecalho
-            for titulo, linhas in descrever_cabecalho(fonte.fonte.captura, formatar_campo, formatar_data_hora,
-                                                      idioma.t):
+            for titulo, linhas in descrever_cabecalho(
+                fonte.fonte.captura, formatar_campo, formatar_data_hora, idioma.t
+            ):
                 if linhas:
                     secao = self._secao(titulo, linhas)
-                    if titulo == "Captura" and cabecalho is not None:      # a hora é a local; o UTC fica na dica
+                    if titulo == "Captura" and cabecalho is not None:  # a hora é a local; o UTC fica na dica
                         secao.findChild(QLabel, "campos_do_cabecalho").setToolTip(
-                            self.tr("Início em UTC: {}").format(cabecalho.timestamp_iso_utc))
+                            self.tr("Início em UTC: {}").format(cabecalho.timestamp_iso_utc)
+                        )
                     coluna.addWidget(secao)
             self._atualizar_estado()
         coluna.addStretch(1)
@@ -190,8 +200,9 @@ class InspetorDaFonte(RolagemVertical):
     def texto_do_cabecalho(self) -> str:
         """O cabeçalho em texto, seção a seção, como aparece aqui ("Captura", "  Arquivo: c.bin", ...)."""
         linhas = []
-        for titulo, campos in descrever_cabecalho(self.fonte.fonte.captura, formatar_campo, formatar_data_hora,
-                                                  idioma.t):
+        for titulo, campos in descrever_cabecalho(
+            self.fonte.fonte.captura, formatar_campo, formatar_data_hora, idioma.t
+        ):
             if campos:
                 linhas.append(titulo)
                 linhas += [f"  {nome}: {valor}" for nome, valor in campos]
@@ -206,8 +217,11 @@ class InspetorDaFonte(RolagemVertical):
         if self.fonte is None or self.fonte.esta_ausente:
             return
         QGuiApplication.clipboard().setText(self.json_do_cabecalho() if como == "json" else self.texto_do_cabecalho())
-        Toast.mostrar(self.window(), self.tr("Cabeçalho copiado em JSON") if como == "json"
-                      else self.tr("Cabeçalho copiado em texto"), "sucesso")
+        Toast.mostrar(
+            self.window(),
+            self.tr("Cabeçalho copiado em JSON") if como == "json" else self.tr("Cabeçalho copiado em texto"),
+            "sucesso",
+        )
 
     def _secao(self, titulo: str, linhas: list[tuple[str, str]]) -> QWidget:
         """Uma seção do cabeçalho: o título e os campos, **num rótulo só, em texto rico** (o rótulo de cada campo em
@@ -227,8 +241,10 @@ class InspetorDaFonte(RolagemVertical):
         coluna.addWidget(rotulo)
         partes = []
         for nome, valor in linhas:
-            partes.append(f'<div style="color:{t.texto2}; font-size:{TAMANHOS["legenda"]}px">{html.escape(_nome_do_campo(nome))}</div>'
-                          f'<div style="margin-bottom:6px">{html.escape(valor)}</div>')
+            partes.append(
+                f'<div style="color:{t.texto2}; font-size:{TAMANHOS["legenda"]}px">{html.escape(_nome_do_campo(nome))}</div>'
+                f'<div style="margin-bottom:6px">{html.escape(valor)}</div>'
+            )
             self.valores[f"{titulo}/{nome}"] = valor
         campos = QLabel("".join(partes))
         campos.setObjectName("campos_do_cabecalho")
@@ -271,7 +287,7 @@ class InspetorDaVista(QScrollArea):
     tempo citada também aparece aqui."""
 
     ajudaPedida = Signal()
-    paginaPedida = Signal(object)          # o Path da página do caderno
+    paginaPedida = Signal(object)  # o Path da página do caderno
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -344,7 +360,7 @@ class InspetorDaVista(QScrollArea):
         self.ajuda.setVisible(vista is not None)
         alvo = getattr(getattr(vista, "opcoes", None), "vista_de_tempo", None)
         seguida = next((v for v in projeto.vistas if v.id == alvo), None) if projeto is not None and alvo else None
-        self.origem.setText(self.tr("Segue os traços de \"{}\".").format(seguida.nome) if seguida is not None else "")
+        self.origem.setText(self.tr('Segue os traços de "{}".').format(seguida.nome) if seguida is not None else "")
         self.origem.setVisible(seguida is not None)
         self.mostrar_citacoes(vista)
 
@@ -353,8 +369,11 @@ class InspetorDaVista(QScrollArea):
         paginas = self.citacoes(vista) if vista is not None else []
         self._citadas = [p.caminho for p in paginas]
         if paginas:
-            cabeca = (self.tr("Citada em 1 página do caderno:") if len(paginas) == 1
-                      else self.tr("Citada em {} páginas do caderno:").format(len(paginas)))
+            cabeca = (
+                self.tr("Citada em 1 página do caderno:")
+                if len(paginas) == 1
+                else self.tr("Citada em {} páginas do caderno:").format(len(paginas))
+            )
             links = "<br>".join(f'<a href="{i}">{html.escape(p.titulo)}</a>' for i, p in enumerate(paginas))
             self.citada.setText(f"{html.escape(cabeca)}<br>{links}")
         else:
@@ -386,8 +405,11 @@ class InspetorDoCaderno(QWidget):
         self.abrir = Botao(self.tr("Abrir no editor"), "secundario", "pagina")
         self.abrir.setObjectName("abrir_o_caderno_no_editor")
         self.abrir.clicked.connect(lambda: self.abrirPedido.emit(self.arquivo) if self.arquivo else None)
-        self.lista = ListaDoCaderno(self.tr("Nenhuma entrada no formato do caderno (\"- **HH:MM:SS** · você · …\"): "
-                                            "o arquivo inteiro abre no editor."))
+        self.lista = ListaDoCaderno(
+            self.tr(
+                'Nenhuma entrada no formato do caderno ("- **HH:MM:SS** · você · …"): o arquivo inteiro abre no editor.'
+            )
+        )
         coluna = QVBoxLayout(self)
         coluna.setContentsMargins(12, 4, 12, 12)
         coluna.setSpacing(8)
@@ -419,9 +441,12 @@ class Inspetor(QStackedWidget):
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self.setObjectName("inspetor")
-        self.vazio = EstadoVazio(self.tr("Nada selecionado"),
-                                 self.tr("Selecione uma captura, um traço ou uma vista para ver as propriedades aqui."),
-                                 icone_nome="ajustes", compacto=True)
+        self.vazio = EstadoVazio(
+            self.tr("Nada selecionado"),
+            self.tr("Selecione uma captura, um traço ou uma vista para ver as propriedades aqui."),
+            icone_nome="ajustes",
+            compacto=True,
+        )
         self.da_fonte = InspetorDaFonte()
         self.do_traco = InspetorDoTraco()
         self.da_vista = InspetorDaVista()

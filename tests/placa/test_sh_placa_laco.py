@@ -34,14 +34,14 @@ def test_a_corrotina_roda_na_thread_do_laco_e_devolve_o_resultado(laco):
     execucao = laco.submeter(dobro, 21, ao_terminar=lambda e: fins.append(threading.current_thread().name))
     assert execucao.resultado(5) == (NOME_DA_THREAD, 42)
     assert execucao.feita() and not execucao.cancelada() and execucao.excecao() is None
-    assert fins == [NOME_DA_THREAD]                     # o ao_terminar roda no laço, uma vez
+    assert fins == [NOME_DA_THREAD]  # o ao_terminar roda no laço, uma vez
 
 
 def test_o_erro_chega_a_quem_espera(laco):
     async def falha():
         raise ErroDaPlaca("a placa não respondeu")
 
-    async def chamada_errada(x):                         # chamada sem o argumento: falha antes de ter corrotina
+    async def chamada_errada(x):  # chamada sem o argumento: falha antes de ter corrotina
         return x
 
     execucao = laco.submeter(falha)
@@ -61,7 +61,7 @@ def test_o_cancelamento_termina_depois_da_limpeza_da_corrotina(laco):
         try:
             await asyncio.Event().wait()
         finally:
-            await asyncio.sleep(0.05)                    # fechar o canal, apagar o arquivo pela metade
+            await asyncio.sleep(0.05)  # fechar o canal, apagar o arquivo pela metade
             passos.append("limpou")
 
     fins = []
@@ -71,7 +71,7 @@ def test_o_cancelamento_termina_depois_da_limpeza_da_corrotina(laco):
     with pytest.raises(concurrent.futures.CancelledError):
         execucao.resultado(5)
     assert execucao.cancelada() and passos == ["limpou"] and fins == [["limpou"]]
-    execucao.cancelar()                                   # depois do fim, não faz nada
+    execucao.cancelar()  # depois do fim, não faz nada
 
 
 def test_cancelar_logo_depois_de_submeter_nao_roda_a_corrotina(laco):
@@ -82,14 +82,14 @@ def test_cancelar_logo_depois_de_submeter_nao_roda_a_corrotina(laco):
 
     segurando, trava = threading.Event(), threading.Event()
 
-    async def segura_o_laco():                            # bloqueia a thread do laço (sem await)
+    async def segura_o_laco():  # bloqueia a thread do laço (sem await)
         segurando.set()
         trava.wait(5)
 
     laco.submeter(segura_o_laco)
     assert segurando.wait(5)
-    execucao = laco.submeter(marca)                       # a criação e o cancelamento entram juntos na fila,
-    execucao.cancelar()                                   # antes do primeiro passo da corrotina
+    execucao = laco.submeter(marca)  # a criação e o cancelamento entram juntos na fila,
+    execucao.cancelar()  # antes do primeiro passo da corrotina
     trava.set()
     with pytest.raises(concurrent.futures.CancelledError):
         execucao.resultado(5)
@@ -99,7 +99,7 @@ def test_cancelar_logo_depois_de_submeter_nao_roda_a_corrotina(laco):
 def test_parar_cancela_o_que_roda_e_nao_deixa_thread():
     laco = LacoAsyncio()
     laco.iniciar()
-    laco.iniciar()                                        # rodando, não sobe outra
+    laco.iniciar()  # rodando, não sobe outra
     assert laco.rodando and len(threads_do_laco()) == 1
     comecou = threading.Event()
 
@@ -113,9 +113,9 @@ def test_parar_cancela_o_que_roda_e_nao_deixa_thread():
     assert execucao.cancelada() and not laco.rodando and not threads_do_laco()
     with pytest.raises(RuntimeError, match="não está rodando"):
         laco.submeter(espera)
-    assert laco.parar()                                   # parado, parar de novo não faz nada
+    assert laco.parar()  # parado, parar de novo não faz nada
 
-    with LacoAsyncio() as outro:                          # e um laço novo depois do outro
+    with LacoAsyncio() as outro:  # e um laço novo depois do outro
         assert outro.submeter(asyncio.sleep, 0, "de novo").resultado(5) == "de novo"
     assert not threads_do_laco()
 
@@ -138,7 +138,7 @@ def test_parar_espera_a_corrotina_lenta_e_avisa_se_passa_do_prazo(caplog):
     with caplog.at_level(logging.WARNING, logger="sh_placa.laco"):
         assert laco.parar(espera_s=0.05) is False
     assert "não parou" in caplog.text and not laco.rodando
-    thread.join(5)                                        # ela termina sozinha, e a execução fica cancelada
+    thread.join(5)  # ela termina sozinha, e a execução fica cancelada
     assert not thread.is_alive() and execucao.cancelada()
 
 

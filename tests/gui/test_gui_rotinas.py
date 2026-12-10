@@ -58,23 +58,25 @@ def test_o_formulario_vem_do_pedido_e_monta_a_linha(secao):
     assert f.valores()["--sonda"] == "sct013_100a_sn001"
     f.campos["--segundos"].setText("5")
     f.campos["--referencia"].setChecked(True)
-    esperado = ("cd ~/firmware && ./coletar.sh calibrar --grandeza corrente --canal 1 --sonda sct013_100a_sn001 "
-                "--referencia --segundos 5")
+    esperado = (
+        "cd ~/firmware && ./coletar.sh calibrar --grandeza corrente --canal 1 --sonda sct013_100a_sn001 "
+        "--referencia --segundos 5"
+    )
     assert s.linha.rotulo.text() == esperado
     assert s.simular.isVisibleTo(s) and s.continuar.isVisibleTo(s)
     assert not s.rodar.isEnabled() and "Conecte uma placa" in s.estado.text()
 
-    f.outras.setText("--espiras '3")                              # as aspas abertas
+    f.outras.setText("--espiras '3")  # as aspas abertas
     assert s.erro.isVisibleTo(s) and "aspas" in s.erro.text()
     f.outras.setText("--espiras 3")
     assert not s.erro.isVisibleTo(s) and s.linha.rotulo.text() == esperado + " --espiras 3"
 
-    s.escolher("sonda")                                           # outro modo, e a volta: os valores ficam
+    s.escolher("sonda")  # outro modo, e a volta: os valores ficam
     assert not s.simular.isVisibleTo(s) and s.formulario.valores()["--canal-sonda"] == "1"
     s.escolher("calibrar")
     assert s.linha.rotulo.text() == esperado + " --espiras 3"
     f.campos["--canal"].setText("4")
-    s.preencher_do_pedido()                                       # a bancada de novo pelo pedido; o resto fica
+    s.preencher_do_pedido()  # a bancada de novo pelo pedido; o resto fica
     assert f.valores()["--canal"] == "1" and f.valores()["--segundos"] == "5"
 
 
@@ -95,8 +97,12 @@ def area(qapp, config_limpa, qtbot, tmp_path, monkeypatch, placas):
     shutil.copy2(RAIZ / "firmware" / "coletar.sh", firmware / "coletar.sh")
     shutil.copytree(RAIZ / "firmware" / "coleta", firmware / "coleta")
     servico = ServicoDaPlaca()
-    conexao = ConexaoDaPlaca(servico, descoberta=Descoberta([FonteSimulador()]), pasta=tmp_path / "aplicativo",
-                             cofre=CofreFalso(**{f"debian@127.0.0.1:{servidor.porta}": servidor.senha}))
+    conexao = ConexaoDaPlaca(
+        servico,
+        descoberta=Descoberta([FonteSimulador()]),
+        pasta=tmp_path / "aplicativo",
+        cofre=CofreFalso(**{f"debian@127.0.0.1:{servidor.porta}": servidor.senha}),
+    )
     a = AreaDeAquisicao(conexao, SaudeDaPlaca(conexao), abrir_url=lambda _url: None)
     a.resize(1300, 800)
     a.show()
@@ -123,16 +129,18 @@ def test_a_rotina_roda_numa_aba_nova_e_vai_para_o_caderno(area, qtbot):
     s.formulario.campos["--canais"].setText("1")
     assert s.simular.isEnabled() and "aba nova do Terminal" in s.estado.text()
     s.simular.click()
-    assert area.secao == "terminal" and area.terminal.abas.count() == 1   # só a da rotina: a automática não abre
+    assert area.secao == "terminal" and area.terminal.abas.count() == 1  # só a da rotina: a automática não abre
     a = aba(area)
     assert a.titulo == "ruido"
     esperar(qtbot, a, r"--simular: nada foi capturado")
     assert "cd ~/firmware && ./coletar.sh ruido --canais 1 --simular" in texto(a)
     (entrada,) = area.caderno.entradas
-    assert "Piso de ruído" in entrada.texto and "`cd ~/firmware && ./coletar.sh ruido --canais 1 --simular`" in \
-        entrada.texto
+    assert (
+        "Piso de ruído" in entrada.texto
+        and "`cd ~/firmware && ./coletar.sh ruido --canais 1 --simular`" in entrada.texto
+    )
 
-    area.mostrar_secao("rotinas")                                 # a ajuda do modo, a do coletar.sh da placa
+    area.mostrar_secao("rotinas")  # a ajuda do modo, a do coletar.sh da placa
     s.ver_ajuda.setChecked(True)
     qtbot.waitUntil(lambda: "Uso: ./coletar.sh ruido" in s.ajuda.toPlainText(), timeout=ESPERA_MS)
     s.escolher("teto")

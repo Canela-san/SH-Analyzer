@@ -65,9 +65,16 @@ class QuadroAoVivo:
         return next((c for c in self.canais if c.numero == numero), None)
 
 
-def calcular_quadro(caminho: Path, blocos: int, historico: dict[int, deque], *, janela_s: float = JANELA_DO_SINAL_S,
-                    na_media: int = BLOCOS_NA_MEDIA, sondas_dir: Path | None = None,
-                    medida_minima_s: float = MEDIDA_MINIMA_S) -> QuadroAoVivo:
+def calcular_quadro(
+    caminho: Path,
+    blocos: int,
+    historico: dict[int, deque],
+    *,
+    janela_s: float = JANELA_DO_SINAL_S,
+    na_media: int = BLOCOS_NA_MEDIA,
+    sondas_dir: Path | None = None,
+    medida_minima_s: float = MEDIDA_MINIMA_S,
+) -> QuadroAoVivo:
     """O quadro do bloco ``blocos`` (o último inteiro) de ``caminho``. ``historico`` guarda, por canal, as potências
     dos últimos blocos (quem chama o passa de novo a cada quadro; um espectro de outro tamanho recomeça a média)."""
     t0 = time.perf_counter()
@@ -92,8 +99,20 @@ def calcular_quadro(caminho: Path, blocos: int, historico: dict[int, deque], *, 
             anteriores.clear()
         anteriores.append(potencia)
         media = 10.0 * np.log10(np.maximum(np.mean(anteriores, axis=0), np.finfo(np.float64).tiny))
-        canais.append(CanalAoVivo(c.numero, c.posicao, c.nome_grandeza, c.unidade, c.taxa_hz, tempo, trecho,
-                                  espectro.freqs_hz, media, len(anteriores)))
+        canais.append(
+            CanalAoVivo(
+                c.numero,
+                c.posicao,
+                c.nome_grandeza,
+                c.unidade,
+                c.taxa_hz,
+                tempo,
+                trecho,
+                espectro.freqs_hz,
+                media,
+                len(anteriores),
+            )
+        )
     return QuadroAoVivo(blocos, tuple(canais), time.perf_counter() - t0)
 
 
@@ -104,7 +123,7 @@ class AoVivo(QObject):
 
     atualizou = Signal(object)
     falhou = Signal(str)
-    _pronto = Signal(int, object, object)                # (a geração, o quadro, o erro), da thread da conta
+    _pronto = Signal(int, object, object)  # (a geração, o quadro, o erro), da thread da conta
 
     def __init__(self, parent: QObject | None = None, *, sondas_dir: Path | None = None):
         super().__init__(parent)
@@ -114,7 +133,7 @@ class AoVivo(QObject):
         self._geracao = 0
         self._historico: dict[int, deque] = {}
         self._pendente: int | None = None
-        self._pedido = 0                         # o último bloco pedido (o progresso repete o número)
+        self._pedido = 0  # o último bloco pedido (o progresso repete o número)
         self._calculando = False
         self._final = False
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="ao_vivo")
@@ -167,7 +186,7 @@ class AoVivo(QObject):
         erro = futuro.exception()
         try:
             self._pronto.emit(geracao, None if erro else futuro.result(), erro)
-        except RuntimeError:                    # apagado entre o isValid e o emit
+        except RuntimeError:  # apagado entre o isValid e o emit
             pass
 
     def _ao_ficar_pronto(self, geracao: int, quadro: QuadroAoVivo | None, erro: BaseException | None) -> None:

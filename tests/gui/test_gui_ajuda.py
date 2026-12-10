@@ -18,11 +18,24 @@ ESPERA_MS = 30_000
 
 def test_o_guia_tem_as_secoes_que_a_janela_pede():
     secoes = {s.id: s for s in ajuda.ler_guia()}
-    pedidas = set(ajuda.SECAO_DO_TIPO.values()) | {"primeiros-passos", "janela", "abrir", "projeto", "inspetor",
-                                                  "medidas", "transformacoes", "aliasing", "alinhar", "figuras",
-                                                  "aquisicao", "configuracoes", "anotacoes", "caderno"}
+    pedidas = set(ajuda.SECAO_DO_TIPO.values()) | {
+        "primeiros-passos",
+        "janela",
+        "abrir",
+        "projeto",
+        "inspetor",
+        "medidas",
+        "transformacoes",
+        "aliasing",
+        "alinhar",
+        "figuras",
+        "aquisicao",
+        "configuracoes",
+        "anotacoes",
+        "caderno",
+    }
     assert pedidas <= set(secoes), pedidas - set(secoes)
-    assert all("{#" not in s.texto for s in secoes.values() if s.id != "guia")       # a introdução explica a sintaxe
+    assert all("{#" not in s.texto for s in secoes.values() if s.id != "guia")  # a introdução explica a sintaxe
     assert secoes["espectro"].texto.startswith("## O espectro") and "intervalo de confiança" in secoes["espectro"].texto
 
 
@@ -50,7 +63,7 @@ def _botoes(janela):
 
 
 def test_cada_interrogacao_abre_a_secao_dela(janela, qtbot):
-    janela.primeiros_passos.passos[0].fazer()                        # o exemplo, para as vistas terem traços
+    janela.primeiros_passos.passos[0].fazer()  # o exemplo, para as vistas terem traços
     qtbot.waitUntil(lambda: bool(janela.projeto.fontes), timeout=ESPERA_MS)
     janela.primeiros_passos.passos[1].fazer()
     for nome in ("espectro", "xy", "qualidade", "instrumento"):
@@ -63,17 +76,29 @@ def test_cada_interrogacao_abre_a_secao_dela(janela, qtbot):
     for botao in botoes:
         secao = botao.property("ajuda")
         if secao == "medidas":
-            continue                                                  # o do painel de baixo segue a aba
+            continue  # o do painel de baixo segue a aba
         botao.click()
         leitor = janela.leitor_do_guia
         assert leitor.secao_atual == secao and secao in secoes
         assert leitor.texto.toMarkdown().strip()
         vistos.add(secao)
-    assert {"projeto", "inspetor", "tempo", "espectro", "xy", "qualidade", "instrumento", "aquisicao",
-            "figuras"} <= vistos, vistos
-    janela.leitor_do_guia.busca.setText("coerência")                 # a busca filtra as seções
-    visiveis = [janela.leitor_do_guia.lista.item(i).text() for i in range(janela.leitor_do_guia.lista.count())
-                if not janela.leitor_do_guia.lista.item(i).isHidden()]
+    assert {
+        "projeto",
+        "inspetor",
+        "tempo",
+        "espectro",
+        "xy",
+        "qualidade",
+        "instrumento",
+        "aquisicao",
+        "figuras",
+    } <= vistos, vistos
+    janela.leitor_do_guia.busca.setText("coerência")  # a busca filtra as seções
+    visiveis = [
+        janela.leitor_do_guia.lista.item(i).text()
+        for i in range(janela.leitor_do_guia.lista.count())
+        if not janela.leitor_do_guia.lista.item(i).isHidden()
+    ]
     assert "A transferência" in visiveis and "O projeto" not in visiveis
 
 
@@ -93,7 +118,7 @@ def test_o_f1_abre_a_secao_da_vista_a_frente(janela, qtbot):
 
 @pytest.fixture
 def primeira_vez(qapp, config_limpa, qtbot, tmp_path):
-    gravar("ajuda/primeiros_passos", "")                              # a configuração de quem nunca abriu
+    gravar("ajuda/primeiros_passos", "")  # a configuração de quem nunca abriu
     j = _janela(qtbot, tmp_path)
     yield j
     j.projeto.pilha.setClean()
@@ -108,9 +133,9 @@ def test_os_primeiros_passos_levam_a_primeira_medida(primeira_vez, qtbot):
     # VIS-01: no pé do painel do projeto, com a pílula do progresso na barra de status.
     assert janela.painel_projeto.isAncestorOf(cartao) and janela.statusBar().isAncestorOf(cartao.pilula)
     assert cartao.pilula.isVisible() and cartao.pilula.text().endswith("0 de 4") and cartao.pilula.isChecked()
-    cartao.definir_recolhido(True)                                    # recolhido: só a pílula
+    cartao.definir_recolhido(True)  # recolhido: só a pílula
     assert not cartao.isVisible() and cartao.pilula.isVisible() and not cartao.pilula.isChecked()
-    cartao.pilula.click()                                             # a pílula abre de novo
+    cartao.pilula.click()  # a pílula abre de novo
     assert cartao.isVisible() and not cartao.recolhido
     assert cartao.botoes["abrir"].isEnabled() and not cartao.botoes["plotar"].isEnabled()
     assert cartao.botoes["abrir"].isVisible() and not cartao.botoes["plotar"].isVisible()
@@ -130,10 +155,10 @@ def test_os_primeiros_passos_levam_a_primeira_medida(primeira_vez, qtbot):
     cartao.botoes["espectro"].click()
     qtbot.waitUntil(lambda: cartao.feitos()["espectro"], timeout=ESPERA_MS)
     cartao.conferir()
-    assert cartao.concluido.isVisible()                              # o opcional (a aquisição) não segura o fim
+    assert cartao.concluido.isVisible()  # o opcional (a aquisição) não segura o fim
     cartao.encerrar()
     assert not cartao.isVisible() and not cartao.pilula.isVisible()
-    outra = _janela(qtbot, preferencias.pasta("cache").parent)       # não volta sozinho
+    outra = _janela(qtbot, preferencias.pasta("cache").parent)  # não volta sozinho
     qtbot.wait(50)
     assert not outra.primeiros_passos.isVisible()
     outra.close()

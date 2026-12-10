@@ -39,7 +39,7 @@ class ListaDeAnotacoes(QWidget):
         super().__init__(parent)
         self.setObjectName("lista_de_anotacoes")
         self.widget = None
-        self.pedir_grupo = self._pedir_grupo              # os testes trocam (o diálogo do sistema)
+        self.pedir_grupo = self._pedir_grupo  # os testes trocam (o diálogo do sistema)
         self.resumo = QLabel()
         self.resumo.setObjectName("resumo_das_anotacoes")
         self.botao_travar = Botao(self.tr("Travar todas"), "fantasma", "cadeado")
@@ -155,12 +155,15 @@ class ListaDeAnotacoes(QWidget):
         if vista is None:
             self.resumo.setText(self.tr("Abra uma vista para ver as anotações dela."))
         elif not n:
-            self.resumo.setText(self.tr("Nenhuma anotação nesta vista: o clique direito no gráfico (ou a barra de "
-                                        "anotação) põe uma."))
+            self.resumo.setText(
+                self.tr("Nenhuma anotação nesta vista: o clique direito no gráfico (ou a barra de anotação) põe uma.")
+            )
         else:
             ocultas = sum(a.oculta for a in anotacoes)
-            self.resumo.setText(self.tr("{} anotações nesta vista").format(n) + (
-                self.tr(" ({} escondidas)").format(ocultas) if ocultas else ""))
+            self.resumo.setText(
+                self.tr("{} anotações nesta vista").format(n)
+                + (self.tr(" ({} escondidas)").format(ocultas) if ocultas else "")
+            )
         todas_travadas = bool(n) and all(a.travada for a in anotacoes)
         self.botao_travar.setText(self.tr("Destravar todas") if todas_travadas else self.tr("Travar todas"))
         for b in (self.botao_travar, self.botao_mostrar, self.botao_grupo):
@@ -179,8 +182,9 @@ class ListaDeAnotacoes(QWidget):
             a = self._anotacao(id_)
             oculta = item.checkState(0) == Qt.CheckState.Unchecked
             if a is not None and a.oculta != oculta:
-                self.dono.mudar([a.com(oculta=oculta)], self.tr("Esconder a anotação") if oculta
-                                else self.tr("Mostrar a anotação"))
+                self.dono.mudar(
+                    [a.com(oculta=oculta)], self.tr("Esconder a anotação") if oculta else self.tr("Mostrar a anotação")
+                )
             return
         grupo = item.data(0, PAPEL_GRUPO)
         estado = item.checkState(0)
@@ -189,8 +193,10 @@ class ListaDeAnotacoes(QWidget):
         oculta = estado == Qt.CheckState.Unchecked
         novas = [a.com(oculta=oculta) for a in self.vista.anotacoes if a.grupo == grupo and a.oculta != oculta]
         if novas:
-            self.dono.mudar(novas, self.tr("Esconder o grupo {}").format(grupo) if oculta
-                            else self.tr("Mostrar o grupo {}").format(grupo))
+            self.dono.mudar(
+                novas,
+                self.tr("Esconder o grupo {}").format(grupo) if oculta else self.tr("Mostrar o grupo {}").format(grupo),
+            )
 
     def _ids_escolhidos(self) -> list[str]:
         return [i.data(0, PAPEL_ID) for i in self.arvore.selectedItems() if i.data(0, PAPEL_ID) is not None]
@@ -273,8 +279,9 @@ class ListaDeAnotacoes(QWidget):
             dono.mudar(novas, self.tr("Mostrar todas as anotações"))
 
     def _pedir_grupo(self, sugestao: str) -> str | None:
-        texto, ok = QInputDialog.getText(self, self.tr("Pôr no grupo"),
-                                         self.tr("O nome do grupo (vazio: tira do grupo)"), text=sugestao)
+        texto, ok = QInputDialog.getText(
+            self, self.tr("Pôr no grupo"), self.tr("O nome do grupo (vazio: tira do grupo)"), text=sugestao
+        )
         return texto.strip() if ok else None
 
     def por_no_grupo(self, nome: str | None = None) -> bool:

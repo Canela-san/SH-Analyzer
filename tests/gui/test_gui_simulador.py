@@ -33,8 +33,9 @@ def abrir(qapp, config_limpa, qtbot, tmp_path, monkeypatch):
 
     def _abrir(cenario=None):
         servico = ServicoDaPlaca()
-        conexao = ConexaoDaPlaca(servico, descoberta=Descoberta([FonteSimulador()]), pasta=tmp_path / "aplicativo",
-                                 cofre=CofreFalso())
+        conexao = ConexaoDaPlaca(
+            servico, descoberta=Descoberta([FonteSimulador()]), pasta=tmp_path / "aplicativo", cofre=CofreFalso()
+        )
         saude = SaudeDaPlaca(conexao)
         area = AreaDeAquisicao(conexao, saude)
         area.resize(1440, 860)
@@ -56,8 +57,10 @@ def abrir(qapp, config_limpa, qtbot, tmp_path, monkeypatch):
 
 def esperar_a_placa(qtbot, area):
     c, s = area.conexao, area.saude
-    qtbot.waitUntil(lambda: c.estado == "conectada" and s.saude is not None and s.capturas is not None
-                    and not s.conferindo, timeout=ESPERA_MS)
+    qtbot.waitUntil(
+        lambda: c.estado == "conectada" and s.saude is not None and s.capturas is not None and not s.conferindo,
+        timeout=ESPERA_MS,
+    )
 
 
 def niveis(area) -> dict[str, str]:
@@ -65,8 +68,9 @@ def niveis(area) -> dict[str, str]:
     return {chave: cartao.item.nivel for chave, cartao in area.diagnostico.cartoes.items()}
 
 
-@pytest.mark.parametrize("cenario", ["normal", "adc_mudo", "disco_cheio", "conexao_instavel", "firmware_antigo",
-                                     "relogio_errado"])
+@pytest.mark.parametrize(
+    "cenario", ["normal", "adc_mudo", "disco_cheio", "conexao_instavel", "firmware_antigo", "relogio_errado"]
+)
 def test_cada_cenario_na_visao_geral_e_no_diagnostico(qtbot, abrir, cenario):
     area = abrir(cenario)
     v = area.visao_geral
@@ -81,7 +85,7 @@ def test_cada_cenario_na_visao_geral_e_no_diagnostico(qtbot, abrir, cenario):
         assert v.cartao.valor.text().endswith("GiB") and v.relogio.valor.text().endswith(" s")
     elif cenario == "adc_mudo":
         assert problemas == {"aquisicao": "aviso"} and v.aquisicao.valor.property("nivel") == "aviso"
-        assert v.linhas["aquisicao"].item.nivel == "aviso"                       # e na saúde resumida
+        assert v.linhas["aquisicao"].item.nivel == "aviso"  # e na saúde resumida
     elif cenario == "disco_cheio":
         assert problemas == {"disco": "erro"} and v.cartao.valor.text() == "56 MiB"
         assert "Não está pronta para capturar" in area.diagnostico.subtitulo.text()
@@ -91,7 +95,7 @@ def test_cada_cenario_na_visao_geral_e_no_diagnostico(qtbot, abrir, cenario):
     elif cenario == "relogio_errado":
         assert problemas == {"relogio": "aviso"} and v.relogio.valor.text() == "−2 dias e 5 h"
         assert v.relogio.detalhe.text().startswith("atrasado · sem NTP")
-        assert v.linhas["relogio"].acao is not None                               # o "Acertar…"
+        assert v.linhas["relogio"].acao is not None  # o "Acertar…"
 
 
 def test_o_cenario_escolhido_pela_interface_e_lembrado(qtbot, abrir):
@@ -100,17 +104,17 @@ def test_o_cenario_escolhido_pela_interface_e_lembrado(qtbot, abrir):
     assert c.cenario == "normal" and v.cenario.isVisible() and v.rotulo_do_cenario.isVisible()
     antes = c._sessao.simulador.pasta
     v.cenario.setCurrentIndex(v.cenario.findData("disco_cheio"))
-    v.cenario.activated.emit(v.cenario.currentIndex())                         # como o clique na lista
+    v.cenario.activated.emit(v.cenario.currentIndex())  # como o clique na lista
     assert c.estado == "conectando" and c.cenario == "disco_cheio"
     esperar_a_placa(qtbot, area)
     assert c._sessao.simulador.pasta != antes and preferencias.cenario_do_simulador() == "disco_cheio"
-    qtbot.waitUntil(lambda: not antes.exists(), timeout=ESPERA_MS)               # a placa de antes foi apagada
+    qtbot.waitUntil(lambda: not antes.exists(), timeout=ESPERA_MS)  # a placa de antes foi apagada
     assert niveis(area)["disco"] == "erro"
     c.desconectar()
-    c.conectar(c.placas[0])                                                     # o último cenário escolhido
+    c.conectar(c.placas[0])  # o último cenário escolhido
     esperar_a_placa(qtbot, area)
     assert c.cenario == "disco_cheio" and area.lateral.cartao.linhas[0].text() == "Cartão cheio"
-    menu = area.lateral.lista.menu_da_placa(c.placas[0])                        # e no menu da lista
+    menu = area.lateral.lista.menu_da_placa(c.placas[0])  # e no menu da lista
     (submenu,) = [a.menu() for a in menu.actions() if a.menu() is not None]
     marcados = [a.text() for a in submenu.actions() if a.isChecked()]
     assert marcados == ["Cartão cheio"] and len([a for a in submenu.actions() if a.isSeparator()]) == 1
@@ -138,18 +142,25 @@ def test_a_conexao_que_cai_no_meio_da_transferencia_e_a_retomada(qtbot, abrir):
     area = abrir("conexao_instavel")
     c, t = area.conexao, area.transferencias
     servidor = c._sessao.simulador
-    grande = servidor.home / "firmware" / "rede_longa.bin"                     # ~2 MiB: várias leituras do SFTP
-    gravar_captura(grande, inicio=time.time() - 30, blocos=4, sistema=Sistema("k", "s", "p"),
-                   amostras_por_bloco=1 << 18)
+    grande = servidor.home / "firmware" / "rede_longa.bin"  # ~2 MiB: várias leituras do SFTP
+    gravar_captura(
+        grande, inicio=time.time() - 30, blocos=4, sistema=Sistema("k", "s", "p"), amostras_por_bloco=1 << 18
+    )
     area.saude.conferir()
-    qtbot.waitUntil(lambda: not area.saude.conferindo and any(x.arquivo == "rede_longa.bin"
-                                                               for x in area.saude.capturas.capturas),
-                    timeout=ESPERA_MS)
+    qtbot.waitUntil(
+        lambda: not area.saude.conferindo and any(x.arquivo == "rede_longa.bin" for x in area.saude.capturas.capturas),
+        timeout=ESPERA_MS,
+    )
     estados = []
     t.mudou.connect(lambda: estados.extend(i.estado for i in t.itens if i.captura.arquivo == "rede_longa.bin"))
     t.transferir([x for x in area.saude.capturas.capturas if x.arquivo == "rede_longa.bin"])
-    qtbot.waitUntil(lambda: (i := next((i for i in t.itens if i.captura.arquivo == "rede_longa.bin"), None))
-                    is not None and i.estado in ("conferida", "corrompida", "falhou"), timeout=ESPERA_MS * 2)
+    qtbot.waitUntil(
+        lambda: (
+            (i := next((i for i in t.itens if i.captura.arquivo == "rede_longa.bin"), None)) is not None
+            and i.estado in ("conferida", "corrompida", "falhou")
+        ),
+        timeout=ESPERA_MS * 2,
+    )
     (item,) = [i for i in t.itens if i.captura.arquivo == "rede_longa.bin"]
     assert (item.estado, item.como) == ("conferida", "crc32")
     assert item.local.read_bytes() == grande.read_bytes()

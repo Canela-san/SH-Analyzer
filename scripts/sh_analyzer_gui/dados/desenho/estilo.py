@@ -30,6 +30,7 @@ def registrar_as_fontes() -> None:
     na partida (ler a Inter variável leva ~0,8 s); com o lock, porque os desenhos rodam em tarefas, e duas delas não
     podem registrar ao mesmo tempo (o ``fontManager`` não é seguro entre threads)."""
     from matplotlib import font_manager  # sob demanda (EST-04): importar o desenho não carrega o Matplotlib
+
     global _registradas
     with _registrando:
         if not _registradas:
@@ -38,13 +39,17 @@ def registrar_as_fontes() -> None:
             _registradas = True
 
 
-FAMILIAS_DO_LATEX = {"STIX": ("serif", "Times"), "DejaVu Sans": ("sans-serif", "Helvetica"),
-                     "Inter": ("sans-serif", "Helvetica")}
+FAMILIAS_DO_LATEX = {
+    "STIX": ("serif", "Times"),
+    "DejaVu Sans": ("sans-serif", "Helvetica"),
+    "Inter": ("sans-serif", "Helvetica"),
+}
 """A família do estilo -> a do LaTeX (as que o Matplotlib conhece no ``usetex``: o Times e a Helvetica do PSNFSS)."""
 
 
 PREAMBULO_DO_LATEX = r"\usepackage{amsmath}\usepackage{amssymb}" + "".join(
-    rf"\DeclareUnicodeCharacter{{{codigo}}}{{{comando}}}" for codigo, comando in _UNICODE_NO_LATEX.items())
+    rf"\DeclareUnicodeCharacter{{{codigo}}}{{{comando}}}" for codigo, comando in _UNICODE_NO_LATEX.items()
+)
 """O que o texto das figuras usa além do LaTeX puro: a matemática da AMS e as letras gregas e os sinais que os
 nomes automáticos escrevem em Unicode (o µ dos prefixos, o Ω, o Δ, o espaço fino do milhar)."""
 
@@ -80,24 +85,52 @@ def parametros_do_estilo(estilo: Estilo, *, latex: bool | None = None) -> dict:
     extra = {}
     if com_o_latex(estilo) if latex is None else latex:
         generica, nome = FAMILIAS_DO_LATEX[estilo.familia]
-        extra = {"text.usetex": True, "font.family": generica, f"font.{generica}": [nome],
-                 "text.latex.preamble": PREAMBULO_DO_LATEX}
-    return {"font.family": familia, "mathtext.fontset": matematica, "font.size": estilo.texto_pt,
-            "axes.labelsize": estilo.texto_pt, "axes.titlesize": estilo.rotulo_do_painel_pt,
-            "legend.fontsize": estilo.legenda_pt, "xtick.labelsize": estilo.marcas_pt,
-            "ytick.labelsize": estilo.marcas_pt, "axes.linewidth": estilo.eixo_pt,
-            "xtick.major.width": estilo.eixo_pt, "ytick.major.width": estilo.eixo_pt,
-            "xtick.minor.width": estilo.eixo_pt * 0.7, "ytick.minor.width": estilo.eixo_pt * 0.7,
-            "xtick.direction": direcao, "ytick.direction": direcao, "xtick.top": estilo.moldura,
-            "ytick.right": estilo.moldura, "axes.spines.top": estilo.moldura, "axes.spines.right": estilo.moldura,
-            "axes.grid": estilo.grade, "axes.grid.which": "both" if estilo.grade and estilo.grade_secundaria
-            else "major", "axes.axisbelow": True, "grid.color": "0.85",
-            "grid.linestyle": "-", "grid.linewidth": estilo.eixo_pt * 0.8, "grid.alpha": 1.0,
-            "lines.linewidth": estilo.linha_pt, "path.simplify": False, "axes.unicode_minus": True,
-            "axes.titlelocation": "left", "axes.titlepad": 3.0, "legend.frameon": False,
-            "xtick.minor.visible": estilo.marcas_menores or (estilo.grade and estilo.grade_secundaria),
-            "ytick.minor.visible": estilo.marcas_menores or (estilo.grade and estilo.grade_secundaria),
-            "figure.facecolor": "white", "axes.facecolor": "white", "savefig.facecolor": "white", **extra}
+        extra = {
+            "text.usetex": True,
+            "font.family": generica,
+            f"font.{generica}": [nome],
+            "text.latex.preamble": PREAMBULO_DO_LATEX,
+        }
+    return {
+        "font.family": familia,
+        "mathtext.fontset": matematica,
+        "font.size": estilo.texto_pt,
+        "axes.labelsize": estilo.texto_pt,
+        "axes.titlesize": estilo.rotulo_do_painel_pt,
+        "legend.fontsize": estilo.legenda_pt,
+        "xtick.labelsize": estilo.marcas_pt,
+        "ytick.labelsize": estilo.marcas_pt,
+        "axes.linewidth": estilo.eixo_pt,
+        "xtick.major.width": estilo.eixo_pt,
+        "ytick.major.width": estilo.eixo_pt,
+        "xtick.minor.width": estilo.eixo_pt * 0.7,
+        "ytick.minor.width": estilo.eixo_pt * 0.7,
+        "xtick.direction": direcao,
+        "ytick.direction": direcao,
+        "xtick.top": estilo.moldura,
+        "ytick.right": estilo.moldura,
+        "axes.spines.top": estilo.moldura,
+        "axes.spines.right": estilo.moldura,
+        "axes.grid": estilo.grade,
+        "axes.grid.which": "both" if estilo.grade and estilo.grade_secundaria else "major",
+        "axes.axisbelow": True,
+        "grid.color": "0.85",
+        "grid.linestyle": "-",
+        "grid.linewidth": estilo.eixo_pt * 0.8,
+        "grid.alpha": 1.0,
+        "lines.linewidth": estilo.linha_pt,
+        "path.simplify": False,
+        "axes.unicode_minus": True,
+        "axes.titlelocation": "left",
+        "axes.titlepad": 3.0,
+        "legend.frameon": False,
+        "xtick.minor.visible": estilo.marcas_menores or (estilo.grade and estilo.grade_secundaria),
+        "ytick.minor.visible": estilo.marcas_menores or (estilo.grade and estilo.grade_secundaria),
+        "figure.facecolor": "white",
+        "axes.facecolor": "white",
+        "savefig.facecolor": "white",
+        **extra,
+    }
 
 
 def _grade_secundaria(eixos, estilo) -> None:
@@ -138,6 +171,7 @@ def _NumerosDoIdioma(separador: str, matematica: bool = False):  # noqa: N802 (o
 
 def _numeros_do_log(separador: str) -> FuncFormatter:
     from matplotlib.ticker import FuncFormatter  # sob demanda (EST-04): importar o desenho não carrega o Matplotlib
+
     return FuncFormatter(lambda v, _p=None: f"{v:.10g}".replace("-", "−").replace(".", separador))
 
 
@@ -147,11 +181,11 @@ def _prefixo(unidade: str, maior: float, fixo: int | None = None) -> tuple[float
     if not unidade or not aceita_prefixos(unidade):
         return 1.0, ""
     if fixo is not None:
-        return 10.0 ** -fixo, PREFIXO_DO_EXPOENTE[fixo]
+        return 10.0**-fixo, PREFIXO_DO_EXPOENTE[fixo]
     if not (maior > 0 and math.isfinite(maior)):
         return 1.0, ""
     expoente = expoente_de_engenharia(maior)
-    return 10.0 ** -expoente, PREFIXO_DO_EXPOENTE[expoente]
+    return 10.0**-expoente, PREFIXO_DO_EXPOENTE[expoente]
 
 
 def _nome_da_grandeza(unidade: str, grandeza: str, idioma: str, textos: dict) -> str:
@@ -175,6 +209,7 @@ def _numeros(eixo, separador: str, formato_y: str = "") -> None:
 def _formatador(formato: str, separador: str):
     """O formatador de um eixo (``figura.NUMEROS``), com o separador do idioma e o menos tipográfico."""
     from matplotlib.ticker import FuncFormatter  # sob demanda (EST-04): importar o desenho não carrega o Matplotlib
+
     if formato == "cientifico":
         f = _NumerosDoIdioma(separador, matematica=True)
         f.set_powerlimits((0, 0))
@@ -193,6 +228,7 @@ def _formatador(formato: str, separador: str):
 def _escala_y_log(eixo, separador: str) -> None:
     """O y logarítmico (o espectro em amplitude): os limites só com o que é positivo."""
     from matplotlib.ticker import NullFormatter  # sob demanda (EST-04): importar o desenho não carrega o Matplotlib
+
     y0, y1 = eixo.get_ylim()
     eixo.set_yscale("log")
     if y1 > 0:
@@ -205,6 +241,7 @@ def erro_no_texto(texto: str) -> str | None:
     """Por que ``texto`` não se desenha (a matemática entre ``$`` que o mathtext não entende), ou ``None``. Os campos
     da área Figuras conferem com ela antes de aceitar um texto."""
     from matplotlib import cbook  # sob demanda (EST-04): importar o desenho não carrega o Matplotlib
+
     if not texto or not cbook.is_math_text(texto):
         return None
     from matplotlib.mathtext import MathTextParser
@@ -260,7 +297,7 @@ def _rc_da_linha() -> float:
 
 def _fator_do_tempo(janela: tuple[float, float], prefixo: int | None) -> tuple[float, str]:
     if prefixo is not None:
-        return 10.0 ** -prefixo, f"{PREFIXO_DO_EXPOENTE[prefixo]}s"
+        return 10.0**-prefixo, f"{PREFIXO_DO_EXPOENTE[prefixo]}s"
     return (1000.0, "ms") if janela[1] - janela[0] < LIMIAR_DO_TEMPO_EM_MS else (1.0, "s")
 
 

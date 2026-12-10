@@ -66,8 +66,8 @@ CARACTERES_DE_PALAVRA = "-#%&+,./:=?@_~"
 """Além das letras e dos números: o duplo clique pega um caminho, um endereço, um ``debian@192.168.6.2`` inteiro."""
 
 NOMES_ANSI = ("black", "red", "green", "brown", "blue", "magenta", "cyan", "white")
-BRACKETED_PASTE = 2004 << 5          # os modos privados no pyte: o número deslocado de 5 bits
-CURSOR_DA_APLICACAO = 1 << 5         # o DECCKM
+BRACKETED_PASTE = 2004 << 5  # os modos privados no pyte: o número deslocado de 5 bits
+CURSOR_DA_APLICACAO = 1 << 5  # o DECCKM
 
 
 def _classe_da_tela():
@@ -94,21 +94,52 @@ def texto_da_linha(linha, colunas: int) -> tuple[str, list[int]]:
 K = Qt.Key
 _SETAS = {K.Key_Up: "A", K.Key_Down: "B", K.Key_Right: "C", K.Key_Left: "D", K.Key_Home: "H", K.Key_End: "F"}
 _F1_A_F4 = {K.Key_F1: "P", K.Key_F2: "Q", K.Key_F3: "R", K.Key_F4: "S"}
-_COM_TIL = {K.Key_Insert: 2, K.Key_Delete: 3, K.Key_PageUp: 5, K.Key_PageDown: 6, K.Key_F5: 15, K.Key_F6: 17,
-            K.Key_F7: 18, K.Key_F8: 19, K.Key_F9: 20, K.Key_F10: 21, K.Key_F11: 23, K.Key_F12: 24}
-_CTRL_SIMBOLOS = {K.Key_At: "\x00", K.Key_Space: "\x00", K.Key_2: "\x00", K.Key_BracketLeft: "\x1b", K.Key_3: "\x1b",
-                  K.Key_Backslash: "\x1c", K.Key_4: "\x1c", K.Key_BracketRight: "\x1d", K.Key_5: "\x1d",
-                  K.Key_AsciiCircum: "\x1e", K.Key_6: "\x1e", K.Key_Underscore: "\x1f", K.Key_Minus: "\x1f",
-                  K.Key_7: "\x1f", K.Key_Slash: "\x1f", K.Key_8: "\x7f", K.Key_Question: "\x7f"}
+_COM_TIL = {
+    K.Key_Insert: 2,
+    K.Key_Delete: 3,
+    K.Key_PageUp: 5,
+    K.Key_PageDown: 6,
+    K.Key_F5: 15,
+    K.Key_F6: 17,
+    K.Key_F7: 18,
+    K.Key_F8: 19,
+    K.Key_F9: 20,
+    K.Key_F10: 21,
+    K.Key_F11: 23,
+    K.Key_F12: 24,
+}
+_CTRL_SIMBOLOS = {
+    K.Key_At: "\x00",
+    K.Key_Space: "\x00",
+    K.Key_2: "\x00",
+    K.Key_BracketLeft: "\x1b",
+    K.Key_3: "\x1b",
+    K.Key_Backslash: "\x1c",
+    K.Key_4: "\x1c",
+    K.Key_BracketRight: "\x1d",
+    K.Key_5: "\x1d",
+    K.Key_AsciiCircum: "\x1e",
+    K.Key_6: "\x1e",
+    K.Key_Underscore: "\x1f",
+    K.Key_Minus: "\x1f",
+    K.Key_7: "\x1f",
+    K.Key_Slash: "\x1f",
+    K.Key_8: "\x7f",
+    K.Key_Question: "\x7f",
+}
 
 
-def sequencia_da_tecla(tecla: int, modificadores: Qt.KeyboardModifier, texto: str,
-                       cursor_da_aplicacao: bool = False) -> bytes:
+def sequencia_da_tecla(
+    tecla: int, modificadores: Qt.KeyboardModifier, texto: str, cursor_da_aplicacao: bool = False
+) -> bytes:
     """O que o xterm manda para uma tecla (vazio: nada a mandar)."""
     m = Qt.KeyboardModifier
-    shift, alt, ctrl = (bool(modificadores & m.ShiftModifier), bool(modificadores & m.AltModifier),
-                        bool(modificadores & m.ControlModifier))
-    if ctrl and alt and texto.isprintable() and texto:     # o AltGr do Windows: Ctrl+Alt, com o caractere pronto
+    shift, alt, ctrl = (
+        bool(modificadores & m.ShiftModifier),
+        bool(modificadores & m.AltModifier),
+        bool(modificadores & m.ControlModifier),
+    )
+    if ctrl and alt and texto.isprintable() and texto:  # o AltGr do Windows: Ctrl+Alt, com o caractere pronto
         return texto.encode()
     codigo = 1 + shift + 2 * alt + 4 * ctrl
     if tecla in _SETAS:
@@ -150,13 +181,17 @@ def tecla_do_terminal(tecla: int, modificadores: Qt.KeyboardModifier) -> bool:
     letra_ou_numero = K.Key_A <= tecla <= K.Key_Z or K.Key_0 <= tecla <= K.Key_9
     if ctrl and shift and letra_ou_numero:
         return False
-    if ctrl and (K.Key_0 <= tecla <= K.Key_9 and tecla not in _CTRL_SIMBOLOS
-                 or tecla in (K.Key_Tab, K.Key_Backtab, K.Key_PageUp, K.Key_PageDown)):
+    if ctrl and (
+        K.Key_0 <= tecla <= K.Key_9
+        and tecla not in _CTRL_SIMBOLOS
+        or tecla in (K.Key_Tab, K.Key_Backtab, K.Key_PageUp, K.Key_PageDown)
+    ):
         return False
     return True
 
 
 # A tela ---------------------------------------------------------------------------------------------------------------
+
 
 class _Cores:
     """As cores do tema para o terminal, em ``QColor``, por nome do pyte (o ``default``, as 16 da ANSI, as 256 e as
@@ -172,7 +207,7 @@ class _Cores:
         for i, nome in enumerate(NOMES_ANSI):
             self._nomes[nome] = QColor(tema.ansi[i])
             self._nomes["bright" + nome] = QColor(tema.ansi[8 + i])
-        for i in range(16):                      # as 16 primeiras das 256 são as do tema, e não as do xterm
+        for i in range(16):  # as 16 primeiras das 256 são as do tema, e não as do xterm
             self._nomes.setdefault(g.FG_BG_256[i], QColor(tema.ansi[i]))
         self._outras: dict[str, QColor] = {}
 
@@ -194,7 +229,7 @@ class TelaDeTerminal(QAbstractScrollArea):
     """O terminal: a tela, a rolagem com a barra, a seleção com o mouse, a busca, o copiar e o colar."""
 
     digitou = Signal(bytes)
-    tamanhoMudou = Signal(int, int)          # colunas, linhas
+    tamanhoMudou = Signal(int, int)  # colunas, linhas
     tituloMudou = Signal(str)
     buscaPedida = Signal()
 
@@ -206,19 +241,19 @@ class TelaDeTerminal(QAbstractScrollArea):
         self.setFrameShape(QFrame.Shape.NoFrame)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setAttribute(Qt.WidgetAttribute.WA_InputMethodEnabled)
-        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)   # sem a barra mudar o nº de colunas
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)  # sem a barra mudar o nº de colunas
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.viewport().setCursor(Qt.CursorShape.IBeamCursor)
         self.viewport().setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent)
         self.tela = _classe_da_tela()(colunas, linhas, historico, self._responder)
         self._fluxo = pyte.ByteStream(self.tela)
         self._fila = bytearray()
-        self.puladas = 0                     # bytes da saída pulados na tela (a fila cheia)
+        self.puladas = 0  # bytes da saída pulados na tela (a fila cheia)
         self._interpretar = QTimer(self, singleShot=True, interval=0)
         self._interpretar.timeout.connect(lambda: self._interpretar_um_pouco())
         self._avisar_tamanho = QTimer(self, singleShot=True, interval=50)
         self._avisar_tamanho.timeout.connect(lambda: self.tamanhoMudou.emit(self.tela.columns, self.tela.lines))
-        self._rolagem = 0                    # linhas acima da tela ao vivo (0: embaixo, acompanhando a saída)
+        self._rolagem = 0  # linhas acima da tela ao vivo (0: embaixo, acompanhando a saída)
         self._roda = 0.0
         self._ancora: tuple[int, int] | None = None
         self._ponta: tuple[int, int] | None = None
@@ -262,7 +297,7 @@ class TelaDeTerminal(QAbstractScrollArea):
         if self._fila and not sem_limite:
             self._interpretar.start()
         novas = self.tela.guardadas - antes
-        if self._rolagem and novas > 0:      # rolado para cima: o que se lê fica parado
+        if self._rolagem and novas > 0:  # rolado para cima: o que se lê fica parado
             self._rolagem = min(self._rolagem + novas, len(self.tela.historico))
         self._atualizar_barra()
         if self.tela.title != self.titulo:
@@ -304,12 +339,13 @@ class TelaDeTerminal(QAbstractScrollArea):
         self._negrito_italico.setBold(True)
         self._negrito_italico.setItalic(True)
         m = QFontMetricsF(fonte)
-        self._larg = m.horizontalAdvance("M" * 100) / 100      # o avanço de uma sequência, como o drawText faz
+        self._larg = m.horizontalAdvance("M" * 100) / 100  # o avanço de uma sequência, como o drawText faz
         self._alt = math.ceil(m.lineSpacing())
         self._base = m.ascent() + (self._alt - m.height()) / 2
         self._sublinhado = min(self._alt - 1.0, self._base + max(1.0, m.underlinePos()))
-        self._mesma_largura_em_negrito = abs(QFontMetricsF(self._negrito).horizontalAdvance("M" * 100) / 100
-                                             - self._larg) < 0.01
+        self._mesma_largura_em_negrito = (
+            abs(QFontMetricsF(self._negrito).horizontalAdvance("M" * 100) / 100 - self._larg) < 0.01
+        )
 
     @property
     def colunas(self) -> int:
@@ -339,7 +375,7 @@ class TelaDeTerminal(QAbstractScrollArea):
             self.tela.resize(linhas, colunas)
             self._rolagem = min(self._rolagem, len(self.tela.historico))
             self._atualizar_barra()
-            self._avisar_tamanho.start()     # para o PTY, quando o arrastar da janela para
+            self._avisar_tamanho.start()  # para o PTY, quando o arrastar da janela para
 
     # --- a rolagem ---------------------------------------------------------------------------------------------------
 
@@ -396,7 +432,7 @@ class TelaDeTerminal(QAbstractScrollArea):
 
     def _texto(self, numero: int) -> tuple[str, list[int]]:
         i = numero - self._primeira()
-        if 0 <= i < len(self.tela.historico):            # as do histórico não mudam mais: o texto fica guardado
+        if 0 <= i < len(self.tela.historico):  # as do histórico não mudam mais: o texto fica guardado
             feito = self.tela.textos[i]
             if feito is None:
                 feito = self.tela.textos[i] = texto_da_linha(self.tela.historico[i], self.tela.columns)
@@ -470,8 +506,10 @@ class TelaDeTerminal(QAbstractScrollArea):
 
     def selecionar_tudo(self) -> None:
         self._modo_de_selecao = "caractere"
-        self._ancora, self._ponta = (self._primeira(), 0), (self.tela.guardadas + self.tela.lines - 1,
-                                                             self.tela.columns)
+        self._ancora, self._ponta = (
+            (self._primeira(), 0),
+            (self.tela.guardadas + self.tela.lines - 1, self.tela.columns),
+        )
         self.viewport().update()
 
     def copiar(self) -> bool:
@@ -501,7 +539,7 @@ class TelaDeTerminal(QAbstractScrollArea):
             partida, coluna = (ultima if para_tras else primeira), None
         else:
             (partida, coluna), _ = selecao
-        for passo in range(total + 1):          # a linha de partida entra duas vezes: o lado de lá dela, no fim
+        for passo in range(total + 1):  # a linha de partida entra duas vezes: o lado de lá dela, no fim
             numero = primeira + (partida - primeira + (-passo if para_tras else passo)) % total
             original, onde = self._texto(numero)
             linha = original.lower() if len(original.lower()) == len(original) else original
@@ -573,8 +611,9 @@ class TelaDeTerminal(QAbstractScrollArea):
             self._pintar_corrida(p, topo, x, [c[0] for c in grupo], estilo, frente, fundo)
             x += len(grupo)
 
-    def _pintar_corrida(self, p: QPainter, topo: float, inicio: int, corrida: list[str], estilo, frente: QColor,
-                        fundo: QColor) -> None:
+    def _pintar_corrida(
+        self, p: QPainter, topo: float, inicio: int, corrida: list[str], estilo, frente: QColor, fundo: QColor
+    ) -> None:
         negrito, italico, sublinhado, riscado = estilo
         x0 = MARGEM + inicio * self._larg
         largura = len(corrida) * self._larg
@@ -582,13 +621,20 @@ class TelaDeTerminal(QAbstractScrollArea):
             p.fillRect(QRectF(x0, topo, largura, self._alt), fundo)
         texto = "".join(corrida)
         if texto.strip():
-            p.setFont(self._negrito_italico if negrito and italico else self._negrito if negrito
-                      else self._italico if italico else self._fonte)
+            p.setFont(
+                self._negrito_italico
+                if negrito and italico
+                else self._negrito
+                if negrito
+                else self._italico
+                if italico
+                else self._fonte
+            )
             p.setPen(frente)
             simples = texto.isascii() and "" not in corrida and (not negrito or self._mesma_largura_em_negrito)
             if simples:
                 p.drawText(QPointF(x0, topo + self._base), texto)
-            else:                            # caractere a caractere: o largo, e o que vem de outra fonte
+            else:  # caractere a caractere: o largo, e o que vem de outra fonte
                 for i, c in enumerate(corrida):
                     if c not in ("", " "):
                         p.drawText(QPointF(x0 + i * self._larg, topo + self._base), c)
@@ -604,7 +650,7 @@ class TelaDeTerminal(QAbstractScrollArea):
             return
         y = tela.cursor.y + self._rolagem
         if y >= tela.lines:
-            return                           # rolado para cima: o cursor está abaixo da vista
+            return  # rolado para cima: o cursor está abaixo da vista
         x = min(tela.cursor.x, tela.columns - 1)
         linha = tela.buffer.get(tela.cursor.y)
         c = linha[x] if linha is not None else None
@@ -629,7 +675,7 @@ class TelaDeTerminal(QAbstractScrollArea):
         return super().event(evento)
 
     def focusNextPrevChild(self, proximo: bool) -> bool:
-        return False                         # o Tab é do shell (completar)
+        return False  # o Tab é do shell (completar)
 
     def keyPressEvent(self, evento) -> None:
         tecla, mods = evento.key(), evento.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
@@ -663,8 +709,9 @@ class TelaDeTerminal(QAbstractScrollArea):
 
     def inputMethodQuery(self, consulta):
         if consulta == Qt.InputMethodQuery.ImCursorRectangle:
-            return self.retangulo_da_celula(min(self.tela.cursor.x, self.tela.columns - 1),
-                                            self.tela.cursor.y + self._rolagem)
+            return self.retangulo_da_celula(
+                min(self.tela.cursor.x, self.tela.columns - 1), self.tela.cursor.y + self._rolagem
+            )
         return super().inputMethodQuery(consulta)
 
     def focusInEvent(self, evento) -> None:
@@ -718,7 +765,7 @@ class TelaDeTerminal(QAbstractScrollArea):
     def mouseReleaseEvent(self, evento) -> None:
         if evento.button() == Qt.MouseButton.LeftButton and (texto := self.selecionado()):
             area = QGuiApplication.clipboard()
-            if area.supportsSelection():     # a seleção do X11: o botão do meio cola
+            if area.supportsSelection():  # a seleção do X11: o botão do meio cola
                 area.setText(texto, QClipboard.Mode.Selection)
 
     def wheelEvent(self, evento) -> None:
@@ -727,10 +774,11 @@ class TelaDeTerminal(QAbstractScrollArea):
         if not linhas:
             return
         self._roda -= linhas
-        if self.tela.alternativa and not self._rolagem:    # o less, o vim: a roda vira as setas
+        if self.tela.alternativa and not self._rolagem:  # o less, o vim: a roda vira as setas
             seta = K.Key_Up if linhas > 0 else K.Key_Down
-            sequencia = sequencia_da_tecla(seta, Qt.KeyboardModifier.NoModifier, "",
-                                           CURSOR_DA_APLICACAO in self.tela.mode)
+            sequencia = sequencia_da_tecla(
+                seta, Qt.KeyboardModifier.NoModifier, "", CURSOR_DA_APLICACAO in self.tela.mode
+            )
             self.digitou.emit(sequencia * abs(linhas))
         else:
             self.rolar(linhas)

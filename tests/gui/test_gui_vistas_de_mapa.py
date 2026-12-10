@@ -38,8 +38,11 @@ def janela(qapp, config_limpa, qtbot):
 @pytest.fixture
 def plotado(janela, qtbot, tmp_path):
     t = np.arange(N) / FS
-    v = 3.0 * np.sin(2 * np.pi * 50 * t) + 0.05 * np.sin(2 * np.pi * 9_050 * t) * (t > 1.0) \
+    v = (
+        3.0 * np.sin(2 * np.pi * 50 * t)
+        + 0.05 * np.sin(2 * np.pi * 9_050 * t) * (t > 1.0)
         + np.random.default_rng(9).normal(0, 1e-3, N)
+    )
     caminho = escrever_bin(tmp_path / "c.bin", [v, 0.5 * v], grandezas=(0, 1), versao=9)
     (fonte,) = janela.controle.abrir_capturas([caminho])
     qtbot.waitUntil(lambda: fonte.piramides is not None, timeout=10_000)
@@ -62,7 +65,7 @@ def test_as_bandas_sao_as_da_api_com_a_tabela_e_o_tempo_ligado(janela, qtbot, pl
     # Os códigos escalados e os volts arredondam diferente: ~1e-12 nas bandas fracas.
     np.testing.assert_allclose(w.resultado.bandas.niveis, esperado.bandas.niveis, rtol=1e-11)
     p95 = esperado.bandas.estatisticas()["p95"]
-    assert w.linhas()[0][0] == esperado.bandas.centros_hz[int(np.argmax(p95))] == 9100.0   # o tom de 9 050 Hz
+    assert w.linhas()[0][0] == esperado.bandas.centros_hz[int(np.argmax(p95))] == 9100.0  # o tom de 9 050 Hz
     assert w.tabela.rowCount() == len(esperado.bandas.centros_hz) and w.tabela.item(0, 0).text() == "9,1 kHz"
     # O mapa no tempo da vista de tempo: o tom só depois de 1 s; e o zoom de lá vem para cá.
     retangulo = w.imagem.mapRectToParent(w.imagem.boundingRect())
@@ -76,7 +79,7 @@ def test_a_ordem_da_tabela_e_a_sincronizacao_com_desfazer(janela, qtbot, plotado
     fonte, traco, tempo = plotado
     w = abrir(janela, qtbot, "bandas")
     pilha = janela.projeto.pilha
-    w.estatistica.botao(3).click()                                     # o mínimo
+    w.estatistica.botao(3).click()  # o mínimo
     qtbot.waitUntil(lambda: w.opcoes_calculadas == w.opcoes, timeout=10_000)
     minimos = [est["minimo"] for _, est in w.linhas()]
     assert minimos == sorted(minimos, reverse=True)
@@ -116,7 +119,7 @@ def test_o_pedido_novo_cancela_o_anterior(janela, qtbot, plotado):
         return conta(trecho, progresso, cancelado)
 
     w._conta = lenta
-    w._chave_calculada = None                    # força a conta (o mesmo trecho não seria refeito)
+    w._chave_calculada = None  # força a conta (o mesmo trecho não seria refeito)
     w._calcular()
     primeira = w._tarefa
     w._chave_calculada = None
@@ -137,13 +140,16 @@ def test_os_harmonicos_sao_os_da_api_com_as_barras_e_os_indices(janela, qtbot, p
     assert (tab.f0_hz, tab.n_ciclos, tab.thds_pct) == (esperado.f0_hz, esperado.n_ciclos, esperado.thds_pct)
     assert len(tab.harmonicos) == 40 and w.tabela.rowCount() == 40
     ordens, alturas = w.valores()
-    np.testing.assert_allclose(alturas, [100 * h.rms_subgrupo / esperado.harmonicos[0].rms_subgrupo
-                                         for h in esperado.harmonicos[1:]], rtol=1e-12)
+    np.testing.assert_allclose(
+        alturas,
+        [100 * h.rms_subgrupo / esperado.harmonicos[0].rms_subgrupo for h in esperado.harmonicos[1:]],
+        rtol=1e-12,
+    )
     assert list(ordens) == list(range(2, 41))
     assert "THDS" in w.info.text() and f"{esperado.n_ciclos} ciclos" in w.info.text()
     pilha = janela.projeto.pilha
-    w.escala.botao(1).click()                                         # o valor RMS
-    w.grandeza.botao(2).click()                                       # a componente
+    w.escala.botao(1).click()  # o valor RMS
+    w.grandeza.botao(2).click()  # a componente
     _, alturas = w.valores()
     np.testing.assert_allclose(alturas, [h.rms for h in esperado.harmonicos[1:]], rtol=1e-12)
     assert "valor RMS (V)" in w.grafico.getAxis("left").rotulo

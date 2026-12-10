@@ -24,7 +24,7 @@ from ..tema.aplicar import aparencia
 from ..tema.tokens import Tema
 
 ALTURA = 44
-MARGEM = 4                 # px acima e abaixo da banda
+MARGEM = 4  # px acima e abaixo da banda
 LARGURA_MINIMA_DA_JANELA = 3
 
 
@@ -40,17 +40,25 @@ class Minimapa(QWidget):
         self.setFixedHeight(ALTURA)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._dados: tuple | None = None          # (pirâmide, amostras, taxa, t0, escala, deslocamento)
+        self._dados: tuple | None = None  # (pirâmide, amostras, taxa, t0, escala, deslocamento)
         self._pixmap: QPixmap | None = None
         self.inicio_total, self.fim_total = 0.0, 1.0
         self.janela: tuple[float, float] = (0.0, 1.0)
-        self._arrasto: float | None = None          # onde o arrasto pegou a janela (s, relativo ao início dela)
+        self._arrasto: float | None = None  # onde o arrasto pegou a janela (s, relativo ao início dela)
         aparencia().mudou.connect(self._tema_mudou)
 
     # ------------------------------------------------------------------ dados
 
-    def definir_traco(self, piramide: Piramide | None, amostras=None, taxa_hz: float = 1.0, *, t0: float = 0.0,
-                      escala: float = 1.0, deslocamento: float = 0.0) -> None:
+    def definir_traco(
+        self,
+        piramide: Piramide | None,
+        amostras=None,
+        taxa_hz: float = 1.0,
+        *,
+        t0: float = 0.0,
+        escala: float = 1.0,
+        deslocamento: float = 0.0,
+    ) -> None:
         """O traço do fundo (``None`` esvazia o minimapa)."""
         if piramide is None:
             self._dados = None
@@ -126,7 +134,7 @@ class Minimapa(QWidget):
         p.drawPixmap(0, 0, self._pixmap)
         if self._dados is not None:
             x0, x1 = self._x_do_tempo(self.janela[0]), self._x_do_tempo(self.janela[1])
-            if x1 - x0 < LARGURA_MINIMA_DA_JANELA:            # numa captura longa, a janela some: um mínimo visível
+            if x1 - x0 < LARGURA_MINIMA_DA_JANELA:  # numa captura longa, a janela some: um mínimo visível
                 meio = (x0 + x1) / 2
                 x0, x1 = meio - LARGURA_MINIMA_DA_JANELA / 2, meio + LARGURA_MINIMA_DA_JANELA / 2
             destaque = QColor(t.destaque)
@@ -145,7 +153,7 @@ class Minimapa(QWidget):
             return
         t = self._tempo_do_x(evento.position().x())
         inicio, fim = self.janela
-        if not inicio <= t <= fim:                # fora: a janela vai para lá, centrada
+        if not inicio <= t <= fim:  # fora: a janela vai para lá, centrada
             largura = fim - inicio
             inicio, fim = t - largura / 2, t + largura / 2
             self.janelaPedida.emit(inicio, fim)

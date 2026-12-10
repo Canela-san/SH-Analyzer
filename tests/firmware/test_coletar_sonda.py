@@ -89,8 +89,15 @@ class Bancada:
         (self.sim / "contador").unlink(missing_ok=True)
         (self.sim / "chamadas.log").unlink(missing_ok=True)
 
-    def rodar(self, *args, entradas: str = "", extra_env: dict | None = None, canais: bool = True,
-              eof: bool = False, faixa_adc: bool = True) -> tuple[int, str]:
+    def rodar(
+        self,
+        *args,
+        entradas: str = "",
+        extra_env: dict | None = None,
+        canais: bool = True,
+        eof: bool = False,
+        faixa_adc: bool = True,
+    ) -> tuple[int, str]:
         """Roda o script. ``entradas`` = respostas do operador (linhas); depois vêm só ENTERs
         (ou, com ``eof=True``, a entrada acaba logo após ``entradas``).
 
@@ -122,7 +129,11 @@ class Bancada:
         }
         proc = subprocess.run(
             ["bash", str(COLETAR), "sonda", "--pasta", str(self.capturas), *args],
-            input=entradas if eof else entradas + "\n" * 400, capture_output=True, text=True, env=env, timeout=600,
+            input=entradas if eof else entradas + "\n" * 400,
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=600,
         )
         return proc.returncode, proc.stderr + proc.stdout
 
@@ -159,9 +170,20 @@ def coleta_base(tmp_path_factory):
 def coleta_1canal(tmp_path_factory):
     """Coleta de 1 canal (só a sonda, no canal 3) com 3 pontos e a leitura do osciloscópio de cada um."""
     b = Bancada(tmp_path_factory.mktemp("coleta_1canal"))
-    por_ponto = "\n0.7071\n\n"   # ENTER (medir), leitura do osciloscópio, ENTER (aceitar)
-    rc, saida = b.rodar("--taxa", TAXA, "--pontos", 3, "--sonda", SONDA, "--canal-sonda", 3, "--ref-externa", "-y",
-                        entradas=por_ponto * 3)
+    por_ponto = "\n0.7071\n\n"  # ENTER (medir), leitura do osciloscópio, ENTER (aceitar)
+    rc, saida = b.rodar(
+        "--taxa",
+        TAXA,
+        "--pontos",
+        3,
+        "--sonda",
+        SONDA,
+        "--canal-sonda",
+        3,
+        "--ref-externa",
+        "-y",
+        entradas=por_ponto * 3,
+    )
     assert rc == 0, saida
     return b
 
@@ -191,11 +213,19 @@ def test_offsets_do_cabecalho_no_script_batem_com_o_formato_do_python():
         deslocamento += struct.calcsize("<" + t)
     # índices dos campos na ordem do formato (ver _FORMATO_CABECALHO_V2 em cabecalho.py)
     esperado = {
-        "CAB_OFF_VERSAO": pos[1], "CAB_OFF_FREQUENCIA": pos[4], "CAB_OFF_NUM_CANAIS": pos[6],
-        "CAB_OFF_LISTA_CANAIS": pos[7], "CAB_OFF_SPB": pos[8], "CAB_OFF_BYTES_AMOSTRA": pos[9],
-        "CAB_OFF_BLOCOS": pos[14], "CAB_OFF_TOTAL_AMOSTRAS": pos[15], "CAB_OFF_GRANDEZA": pos[18],
-        "CAB_OFF_SONDA_ID": pos[19], "CAB_OFF_CRC_V2": pos[-1],
-        "CAB_TAMANHO": cab.CABECALHO_TAMANHO_TOTAL, "CAB_TAM_SONDA_ID": cab.CABECALHO_SONDA_ID_TAMANHO,
+        "CAB_OFF_VERSAO": pos[1],
+        "CAB_OFF_FREQUENCIA": pos[4],
+        "CAB_OFF_NUM_CANAIS": pos[6],
+        "CAB_OFF_LISTA_CANAIS": pos[7],
+        "CAB_OFF_SPB": pos[8],
+        "CAB_OFF_BYTES_AMOSTRA": pos[9],
+        "CAB_OFF_BLOCOS": pos[14],
+        "CAB_OFF_TOTAL_AMOSTRAS": pos[15],
+        "CAB_OFF_GRANDEZA": pos[18],
+        "CAB_OFF_SONDA_ID": pos[19],
+        "CAB_OFF_CRC_V2": pos[-1],
+        "CAB_TAMANHO": cab.CABECALHO_TAMANHO_TOTAL,
+        "CAB_TAM_SONDA_ID": cab.CABECALHO_SONDA_ID_TAMANHO,
     }
     do_script = constantes_do_script()
     for nome, valor in esperado.items():
@@ -233,22 +263,71 @@ def test_codigos_e_limites_do_script_batem_com_firmware_e_python():
         (["--taxa", "102400", "--sonda", "x", "--pontos", "1"], "entre 2 e 500"),
         (["--taxa", "102400", "--sonda", "x", "--freq-max", "30k"], "Nyquist efetiva"),
         (["--taxa", "102400", "--sonda", "x", "--canal-sonda", "1", "--freq-max", "51k"], "abaixo de 98%"),
-        (["--taxa", "102400", "--sonda", "x", "--canal-sonda", "1", "--canal-referencia", "0", "--freq-max", "25.2k"], "abaixo de 98%"),
-        (["--taxa", "102400", "--sonda", "x", "--canal-referencia", "1", "--canal-sonda", "1"], "não podem ser o mesmo"),
+        (
+            [
+                "--taxa",
+                "102400",
+                "--sonda",
+                "x",
+                "--canal-sonda",
+                "1",
+                "--canal-referencia",
+                "0",
+                "--freq-max",
+                "25.2k",
+            ],
+            "abaixo de 98%",
+        ),
+        (
+            ["--taxa", "102400", "--sonda", "x", "--canal-referencia", "1", "--canal-sonda", "1"],
+            "não podem ser o mesmo",
+        ),
         (["--taxa", "102400", "--sonda", "x", "--canal-sonda", "8"], "entre 0 e 7"),
-        (["--taxa", "102400", "--sonda", "x", "--canal-sonda", "1", "--canal-referencia", "0", "--ref-externa"], "captura de 1 canal"),
+        (
+            ["--taxa", "102400", "--sonda", "x", "--canal-sonda", "1", "--canal-referencia", "0", "--ref-externa"],
+            "captura de 1 canal",
+        ),
         (["--taxa", "102400", "--sonda", "s" * 40], "no máximo 31"),
         (["--taxa", "102400", "--sonda", "///"], "nenhum caractere válido"),
         (["--taxa", "102400", "--sonda", "x", "--modo", "xyz"], "Modo desconhecido"),
         (["--taxa", "102400", "--sonda", "x", "--canal-sonda", "1", "--amplitude", "500mV"], "sem tipo"),
         (["--taxa", "102400", "--sonda", "x", "--canal-sonda", "1", "--amplitude", "0.5"], "sem unidade"),
         (["--taxa", "102400", "--sonda", "x", "--canal-sonda", "1", "--amplitude", "0Vpp"], "positivo"),
-        (["--taxa", "102400", "--sonda", "x", "--canal-sonda", "1", "--amplitude", "abc"], "Valor inválido para --amplitude"),
-        (["--taxa", "102400", "--sonda", "x", "--canal-sonda", "1", "--amplitude", "500mVpp", "--ref-externa"], "não combinam"),
-        (["--taxa", "102400", "--sonda", "x", "--canal-sonda", "1", "--amplitude", "500mVpp", "--canal-referencia", "0"], "não combinam"),
-        (["--taxa", "102400", "--sonda", "x", "--canal-sonda", "1", "--amplitude-por-ponto", "--ref-externa"], "não combinam"),
-        (["--taxa", "102400", "--sonda", "x", "--canal-sonda", "1", "--grandeza", "potencia"], "Valor inválido para --grandeza"),
-        (["--taxa", "102400", "--sonda", "x", "--canal-sonda", "1", "--grandeza", "tensao", "--amplitude", "2Arms"], "não em A"),
+        (
+            ["--taxa", "102400", "--sonda", "x", "--canal-sonda", "1", "--amplitude", "abc"],
+            "Valor inválido para --amplitude",
+        ),
+        (
+            ["--taxa", "102400", "--sonda", "x", "--canal-sonda", "1", "--amplitude", "500mVpp", "--ref-externa"],
+            "não combinam",
+        ),
+        (
+            [
+                "--taxa",
+                "102400",
+                "--sonda",
+                "x",
+                "--canal-sonda",
+                "1",
+                "--amplitude",
+                "500mVpp",
+                "--canal-referencia",
+                "0",
+            ],
+            "não combinam",
+        ),
+        (
+            ["--taxa", "102400", "--sonda", "x", "--canal-sonda", "1", "--amplitude-por-ponto", "--ref-externa"],
+            "não combinam",
+        ),
+        (
+            ["--taxa", "102400", "--sonda", "x", "--canal-sonda", "1", "--grandeza", "potencia"],
+            "Valor inválido para --grandeza",
+        ),
+        (
+            ["--taxa", "102400", "--sonda", "x", "--canal-sonda", "1", "--grandeza", "tensao", "--amplitude", "2Arms"],
+            "não em A",
+        ),
     ],
 )
 def test_argumentos_invalidos_sao_recusados_antes_de_medir(bancada, args, trecho):
@@ -301,7 +380,9 @@ def test_coleta_serve_de_entrada_para_gerar_perfil_sonda(coleta_base, tmp_path, 
 @com_e2e
 def test_plano_sugerido_esta_dentro_da_banda_efetiva(bancada):
     """Com 2 canais a Nyquist efetiva é taxa/4: nenhuma frequência do plano pode passar disso."""
-    rc, saida = bancada.rodar("--taxa", TAXA, "--pontos", 20, "--sonda", SONDA, entradas="n\n")  # cancela ao ser perguntado
+    rc, saida = bancada.rodar(
+        "--taxa", TAXA, "--pontos", 20, "--sonda", SONDA, entradas="n\n"
+    )  # cancela ao ser perguntado
     assert rc == 0 and "Cancelado antes de iniciar" in saida
     freqs = [int(f) for f in re.search(r"Frequências \(Hz\):\s+([\d ]+)", saida).group(1).split()]
     assert len(freqs) == 20 and freqs == sorted(freqs) and freqs[0] == 50
@@ -337,7 +418,7 @@ def test_captura_saturada_e_refeita_ate_ficar_boa(bancada):
         ("sem_sinal_ref", "sem sinal no canal de referência"),
         ("sat_ref", "canal de referência (0) saturou"),
         ("freq_errada", "fora da planejada"),
-        ("sobrescrita", "buffer(s) sobrescrito(s) antes de gravados"),     # cabeçalho v4: a PRU contou
+        ("sobrescrita", "buffer(s) sobrescrito(s) antes de gravados"),  # cabeçalho v4: a PRU contou
         ("atrasada", "fora do instante previsto: a PRU não acompanhou"),
     ],
 )
@@ -374,7 +455,9 @@ def test_avisos_nao_impedem_aceitar_e_ficam_no_manifesto(bancada):
 @com_e2e
 def test_ler_adc_travado_estoura_o_timeout_e_a_captura_e_refeita(bancada):
     bancada.cenario("travar", "ok", "ok")
-    rc, saida = bancada.rodar("--taxa", TAXA, "--pontos", 2, "--sonda", SONDA, "-y", extra_env={"SH_LER_ADC_TIMEOUT": "2"})
+    rc, saida = bancada.rodar(
+        "--taxa", TAXA, "--pontos", 2, "--sonda", SONDA, "-y", extra_env={"SH_LER_ADC_TIMEOUT": "2"}
+    )
     assert rc == 0 and "estourou o tempo limite" in saida
     assert len(bancada.bins()) == 2
 
@@ -487,11 +570,26 @@ def test_novo_sobre_pasta_existente_pede_decisao(com_coleta):
 # --------------------------------------------------------------------------------------
 @com_e2e
 def test_um_canal_vai_ate_perto_da_nyquist_inteira_e_o_cabecalho_tem_so_a_sonda(bancada):
-    rc, saida = bancada.rodar("--taxa", TAXA, "--canal-sonda", 3, "--pontos", 3, "--freq-min", 1000, "--freq-max", 50000,
-                              "--sonda", SONDA, "-y")
+    rc, saida = bancada.rodar(
+        "--taxa",
+        TAXA,
+        "--canal-sonda",
+        3,
+        "--pontos",
+        3,
+        "--freq-min",
+        1000,
+        "--freq-max",
+        50000,
+        "--sonda",
+        SONDA,
+        "-y",
+    )
     assert rc == 0, saida
     assert "passa de 90% da Nyquist efetiva (51200.0 Hz)" in saida  # 50 kHz = 97,7%: permitido, mas avisa
-    assert [m["status"] for m in bancada.manifesto()] == ["ok"] * 3  # inclusive o ponto de 50 kHz (2,05 amostras por ciclo)
+    assert [m["status"] for m in bancada.manifesto()] == [
+        "ok"
+    ] * 3  # inclusive o ponto de 50 kHz (2,05 amostras por ciclo)
     assert sorted(int(n.split("_")[1].removesuffix("Hz")) for n in bancada.bins())[-1] == 50000
     for nome in bancada.bins():
         h = cab.ler_cabecalho(bancada.pasta() / nome)
@@ -537,8 +635,19 @@ def test_um_canal_detecta_os_mesmos_defeitos(bancada, diretiva, mensagem):
 @com_e2e
 def test_ref_externa_pede_a_leitura_valida_a_entrada_e_grava_o_csv(bancada):
     # ponto 1: ENTER (medir), 'abc' (inválida), 707.1m (milivolts), ENTER (aceita); ponto 2: leitura em volts
-    rc, saida = bancada.rodar("--taxa", TAXA, "--canal-sonda", 3, "--pontos", 2, "--sonda", SONDA, "--ref-externa", "-y",
-                              entradas="\nabc\n707.1m\n\n\n0,7071\n\n")
+    rc, saida = bancada.rodar(
+        "--taxa",
+        TAXA,
+        "--canal-sonda",
+        3,
+        "--pontos",
+        2,
+        "--sonda",
+        SONDA,
+        "--ref-externa",
+        "-y",
+        entradas="\nabc\n707.1m\n\n\n0,7071\n\n",
+    )
     assert rc == 0, saida
     assert "Valor inválido: 'abc'" in saida and "Leitura do osciloscópio: 0.7071 V RMS no shunt" in saida
     linhas = (bancada.pasta() / "referencia_externa.csv").read_text().splitlines()
@@ -550,11 +659,24 @@ def test_ref_externa_pede_a_leitura_valida_a_entrada_e_grava_o_csv(bancada):
 
 @com_e2e
 def test_ref_externa_sem_leitura_avisa_e_deixa_o_ponto_de_fora_do_perfil(bancada, cli, tmp_path):
-    rc, saida = bancada.rodar("--taxa", TAXA, "--canal-sonda", 3, "--pontos", 2, "--sonda", SONDA, "--ref-externa", "-y",
-                              entradas="\n0.7071\n\n\n\n\n")  # ponto 2 sem leitura (ENTER)
+    rc, saida = bancada.rodar(
+        "--taxa",
+        TAXA,
+        "--canal-sonda",
+        3,
+        "--pontos",
+        2,
+        "--sonda",
+        SONDA,
+        "--ref-externa",
+        "-y",
+        entradas="\n0.7071\n\n\n\n\n",
+    )  # ponto 2 sem leitura (ENTER)
     assert rc == 0, saida
     assert "Sem leitura para este ponto" in saida and "1 captura(s) sem leitura do osciloscópio" in saida
-    rc, _, err = cli(gerar_perfil, bancada.pasta(), "--referencia-externa", "--resistencia-shunt", 1, "-o", tmp_path / "p.json")
+    rc, _, err = cli(
+        gerar_perfil, bancada.pasta(), "--referencia-externa", "--resistencia-shunt", 1, "-o", tmp_path / "p.json"
+    )
     assert rc == 1 and "sem leitura do instrumento externo" in err  # sobrou 1 ponto: precisa de 2
 
 
@@ -620,18 +742,19 @@ def test_sem_canal_da_sonda_e_sem_resposta_da_erro_claro(bancada):
 def test_retomar_herda_os_canais_do_plano(coleta_1canal, tmp_path):
     b = Bancada(tmp_path)
     shutil.copytree(coleta_1canal.capturas, b.capturas)
-    (b.pasta() / b.bins()[0]).unlink()   # falta 1 ponto
+    (b.pasta() / b.bins()[0]).unlink()  # falta 1 ponto
     rc, saida = b.rodar("--modo", "retomar", "--sonda", SONDA, "-y", canais=False, entradas="\n0.7071\n\n")
     assert rc == 0, saida
-    assert len(b.bins()) == 3 and f":: {TAXA} 3 --blocos" in b.chamadas()[0]   # canal 3, sem referência, vindo do plano
+    assert len(b.bins()) == 3 and f":: {TAXA} 3 --blocos" in b.chamadas()[0]  # canal 3, sem referência, vindo do plano
     assert "Faltam 1 captura" in saida
 
 
 @com_e2e
 def test_retomar_com_canais_diferentes_do_plano_e_recusado(coleta_1canal):
     antes = coleta_1canal.chamadas()
-    rc, saida = coleta_1canal.rodar("--modo", "retomar", "--sonda", SONDA, "--canal-sonda", 1, "--canal-referencia", 0, "-y",
-                                    canais=False)
+    rc, saida = coleta_1canal.rodar(
+        "--modo", "retomar", "--sonda", SONDA, "--canal-sonda", 1, "--canal-referencia", 0, "-y", canais=False
+    )
     assert rc != 0 and "Canais diferentes dos do plano" in saida
     assert coleta_1canal.chamadas() == antes  # nada novo foi medido
 
@@ -651,7 +774,9 @@ def freq_do_arquivo(nome: str) -> int:
 def coleta_amplitude(tmp_path_factory):
     """1 canal (canal 3), 3 pontos, senoide de 2 Vpp (= 1 V de pico), SEM digitar nada além de ENTER."""
     b = Bancada(tmp_path_factory.mktemp("coleta_amplitude"))
-    rc, saida = b.rodar("--taxa", TAXA, "--pontos", 3, "--sonda", SONDA, "--canal-sonda", 3, "--amplitude", "2 Vpp", "-y")
+    rc, saida = b.rodar(
+        "--taxa", TAXA, "--pontos", 3, "--sonda", SONDA, "--canal-sonda", 3, "--amplitude", "2 Vpp", "-y"
+    )
     assert rc == 0, saida
     b.saida = saida
     return b
@@ -660,7 +785,7 @@ def coleta_amplitude(tmp_path_factory):
 @com_e2e
 def test_coleta_sem_amplitude_grava_so_a_frequencia_nos_metadados(coleta_base):
     for nome, descricao in descricoes(coleta_base).items():
-        assert descricao == f"ref: f={freq_do_arquivo(nome)}Hz"   # 2 canais: a amplitude não é declarada
+        assert descricao == f"ref: f={freq_do_arquivo(nome)}Hz"  # 2 canais: a amplitude não é declarada
     assert "amplitude_ref" in (coleta_base.pasta() / "pontos_coletados.csv").read_text().splitlines()[0]
     assert all(m["amplitude_ref"] == "" for m in coleta_base.manifesto())
 
@@ -669,13 +794,15 @@ def test_coleta_sem_amplitude_grava_so_a_frequencia_nos_metadados(coleta_base):
 def test_amplitude_constante_vai_para_os_metadados_o_manifesto_e_o_plano(coleta_amplitude):
     b = coleta_amplitude
     assert [m["status"] for m in b.manifesto()] == ["ok"] * 3
-    assert {m["amplitude_ref"] for m in b.manifesto()} == {"2Vpp"}        # o texto foi limpo: "2 Vpp" -> "2Vpp"
+    assert {m["amplitude_ref"] for m in b.manifesto()} == {"2Vpp"}  # o texto foi limpo: "2 Vpp" -> "2Vpp"
     for nome, descricao in descricoes(b).items():
         assert descricao == f"ref: f={freq_do_arquivo(nome)}Hz amp=2Vpp"
     plano = (b.pasta() / "plano_coleta.txt").read_text()
     assert "amplitude=2Vpp" in plano and "amplitude_por_ponto=0" in plano
     assert "Referência:          senoide de 2Vpp em todas as frequências" in b.saida
-    assert "SENOIDE pura de 2Vpp" in b.saida and "ganho relativo à menor frequência (pela amplitude injetada)" in b.saida
+    assert (
+        "SENOIDE pura de 2Vpp" in b.saida and "ganho relativo à menor frequência (pela amplitude injetada)" in b.saida
+    )
     # o comando sugerido não pede referência nenhuma (a amplitude está nos arquivos), só o --ganho de produção
     assert "gerar_perfil_sonda.py capturas/sonda_ci --ganho <G> --plot" in b.saida
     # e o ler_adc recebeu o -d
@@ -689,7 +816,7 @@ def test_amplitude_constante_gera_o_perfil_sem_nenhuma_flag_de_referencia(coleta
     assert rc == 0, err
     perfil = json.loads(saida_json.read_text())
     assert perfil["calibracao_adc"]["modo_referencia"] == "amplitude" and len(perfil["pontos"]) == 3
-    for p in perfil["pontos"]:       # o ler_adc falso injeta H(f) V por 1 V de pico: o perfil tem que devolver H(f)
+    for p in perfil["pontos"]:  # o ler_adc falso injeta H(f) V por 1 V de pico: o perfil tem que devolver H(f)
         assert p["ganho"] == pytest.approx(float(planta_h(p["freq_hz"])), rel=0.02)
 
 
@@ -698,8 +825,19 @@ def test_amplitude_por_ponto_pergunta_valida_e_grava_a_de_cada_captura(bancada, 
     # ponto 1: ENTER (medir), 'abc' (inválida), 2Vpp, ENTER (aceita);  ponto 2: ENTER, ENTER (mantém 2Vpp), ENTER;
     # ponto 3: ENTER, 500mVrms (muda), ENTER
     entradas = "\nabc\n2Vpp\n\n" + "\n\n\n" + "\n500mVrms\n\n"
-    rc, saida = bancada.rodar("--taxa", TAXA, "--pontos", 3, "--sonda", SONDA, "--canal-sonda", 3,
-                              "--amplitude-por-ponto", "-y", entradas=entradas)
+    rc, saida = bancada.rodar(
+        "--taxa",
+        TAXA,
+        "--pontos",
+        3,
+        "--sonda",
+        SONDA,
+        "--canal-sonda",
+        3,
+        "--amplitude-por-ponto",
+        "-y",
+        entradas=entradas,
+    )
     assert rc == 0, saida
     assert "Amplitude inválida: 'abc'" in saida and "Amplitude injetada (gravada nos metadados): 2Vpp" in saida
     assert [m["amplitude_ref"] for m in bancada.manifesto()] == ["2Vpp", "2Vpp", "500mVrms"]
@@ -716,8 +854,20 @@ def test_amplitude_por_ponto_pergunta_valida_e_grava_a_de_cada_captura(bancada, 
 
 @com_e2e
 def test_amplitude_por_ponto_com_valor_inicial_e_enter_mantem(bancada):
-    rc, saida = bancada.rodar("--taxa", TAXA, "--pontos", 2, "--sonda", SONDA, "--canal-sonda", 3,
-                              "--amplitude-por-ponto", "--amplitude", "1Vpk", "-y")   # só ENTERs: todos aceitam 1Vpk
+    rc, saida = bancada.rodar(
+        "--taxa",
+        TAXA,
+        "--pontos",
+        2,
+        "--sonda",
+        SONDA,
+        "--canal-sonda",
+        3,
+        "--amplitude-por-ponto",
+        "--amplitude",
+        "1Vpk",
+        "-y",
+    )  # só ENTERs: todos aceitam 1Vpk
     assert rc == 0, saida
     assert [m["amplitude_ref"] for m in bancada.manifesto()] == ["1Vpk", "1Vpk"]
     assert "valor inicial 1Vpk" in saida
@@ -725,17 +875,30 @@ def test_amplitude_por_ponto_com_valor_inicial_e_enter_mantem(bancada):
 
 @com_e2e
 def test_amplitude_por_ponto_sem_valor_inicial_exige_a_primeira_amplitude(bancada):
-    rc, saida = bancada.rodar("--taxa", TAXA, "--pontos", 2, "--sonda", SONDA, "--canal-sonda", 3,
-                              "--amplitude-por-ponto", "-y", eof=True, entradas="\n\n")   # ENTER (medir), ENTER (sem valor), EOF
+    rc, saida = bancada.rodar(
+        "--taxa",
+        TAXA,
+        "--pontos",
+        2,
+        "--sonda",
+        SONDA,
+        "--canal-sonda",
+        3,
+        "--amplitude-por-ponto",
+        "-y",
+        eof=True,
+        entradas="\n\n",
+    )  # ENTER (medir), ENTER (sem valor), EOF
     assert rc != 0 and "Informe a amplitude que o gerador está injetando" in saida
-    assert bancada.chamadas() == []   # nada foi medido sem saber a amplitude
+    assert bancada.chamadas() == []  # nada foi medido sem saber a amplitude
 
 
 @com_e2e
 def test_menu_interativo_amplitude_conhecida_e_igual_em_todos_os_pontos(bancada):
     # canal 2; corrente; referência: opção 2 (amplitude); '500mV' (sem tipo: recusada); 4Vpp; mesma em todos os pontos (ENTER = sim)
-    rc, saida = bancada.rodar("--taxa", TAXA, "--pontos", 2, "--sonda", SONDA, "-y", canais=False,
-                              entradas="2\n1\n2\n500mV\n4Vpp\n\n")
+    rc, saida = bancada.rodar(
+        "--taxa", TAXA, "--pontos", 2, "--sonda", SONDA, "-y", canais=False, entradas="2\n1\n2\n500mV\n4Vpp\n\n"
+    )
     assert rc == 0, saida
     assert "Amplitude inválida: '500mV' -- sem tipo" in saida
     assert {m["amplitude_ref"] for m in bancada.manifesto()} == {"4Vpp"}
@@ -746,8 +909,17 @@ def test_menu_interativo_amplitude_conhecida_e_igual_em_todos_os_pontos(bancada)
 def test_menu_interativo_amplitude_que_muda_vira_por_ponto(bancada):
     # canal 2; corrente; opção 2; 4Vpp; "n" = muda entre os pontos; ponto 1: ENTER (medir), ENTER (mantém 4Vpp), ENTER;
     # ponto 2: ENTER, 2Vpp, ENTER
-    rc, saida = bancada.rodar("--taxa", TAXA, "--pontos", 2, "--sonda", SONDA, "-y", canais=False,
-                              entradas="2\n1\n2\n4Vpp\nn\n" + "\n\n\n" + "\n2Vpp\n\n")
+    rc, saida = bancada.rodar(
+        "--taxa",
+        TAXA,
+        "--pontos",
+        2,
+        "--sonda",
+        SONDA,
+        "-y",
+        canais=False,
+        entradas="2\n1\n2\n4Vpp\nn\n" + "\n\n\n" + "\n2Vpp\n\n",
+    )
     assert rc == 0, saida
     assert [m["amplitude_ref"] for m in bancada.manifesto()] == ["4Vpp", "2Vpp"]
 
@@ -760,12 +932,14 @@ def test_retomar_herda_a_amplitude_do_plano_e_o_manifesto_antigo_ganha_a_coluna(
     (b.pasta() / faltante).unlink()
     manifesto = b.pasta() / "pontos_coletados.csv"
     linhas = manifesto.read_text().splitlines()
-    manifesto.write_text("\n".join(ln.rsplit(",", 1)[0] for ln in linhas) + "\n")   # como era antes da coluna amplitude_ref
+    manifesto.write_text(
+        "\n".join(ln.rsplit(",", 1)[0] for ln in linhas) + "\n"
+    )  # como era antes da coluna amplitude_ref
     assert "amplitude_ref" not in manifesto.read_text()
     rc, saida = b.rodar("--modo", "retomar", "--sonda", SONDA, "-y", canais=False)
     assert rc == 0, saida
     assert len(b.bins()) == 3
-    assert descricoes(b)[faltante] == f"ref: f={freq_do_arquivo(faltante)}Hz amp=2Vpp"   # veio do plano
+    assert descricoes(b)[faltante] == f"ref: f={freq_do_arquivo(faltante)}Hz amp=2Vpp"  # veio do plano
     assert manifesto.read_text().splitlines()[0].endswith(",ref_externa_v_rms,amplitude_ref")
     assert b.manifesto()[-1]["amplitude_ref"] == "2Vpp"
 
@@ -786,10 +960,42 @@ def test_amplitude_da_linha_de_comando_vence_a_do_plano_ao_retomar(coleta_amplit
 # A leitura de amplitude do script (awk) e a do Python (referencia.py) têm que concordar
 # --------------------------------------------------------------------------------------
 AMPLITUDES_DE_TESTE = [
-    "500mVpp", "500 mV pp", "500mV_pp", "500mVp-p", "0,5Vpp", "1Vpk-pk", "250mVpk", "250mVp", "0.25V pico",
-    "500uVpp", "500µVpp", "500μVpp", "1e-1Vpk", "2Arms", "353.55mVrms", "1.2 A_pp", "3kApk", "500mvpp", "1Vpeak", "2Aeficaz",
-    ".5Vpk", "5.Vpk",
-    "500mV", "2A", "2rms", "500pp", "10m", "500MVpp", "abc", "", "-1Vpp", "0Vpp", "500mVpp extra", "5k", "1e", "Vpp",
+    "500mVpp",
+    "500 mV pp",
+    "500mV_pp",
+    "500mVp-p",
+    "0,5Vpp",
+    "1Vpk-pk",
+    "250mVpk",
+    "250mVp",
+    "0.25V pico",
+    "500uVpp",
+    "500µVpp",
+    "500μVpp",
+    "1e-1Vpk",
+    "2Arms",
+    "353.55mVrms",
+    "1.2 A_pp",
+    "3kApk",
+    "500mvpp",
+    "1Vpeak",
+    "2Aeficaz",
+    ".5Vpk",
+    "5.Vpk",
+    "500mV",
+    "2A",
+    "2rms",
+    "500pp",
+    "10m",
+    "500MVpp",
+    "abc",
+    "",
+    "-1Vpp",
+    "0Vpp",
+    "500mVpp extra",
+    "5k",
+    "1e",
+    "Vpp",
 ]
 # Só o Python aceita: número puro (vale pico em A, por compatibilidade com --amplitude-referencia 0.5); o script
 # o recusa de propósito (para uma amplitude gravada nos metadados, o número sem unidade é quase sempre engano).
@@ -800,7 +1006,9 @@ SO_O_PYTHON_ACEITA = ["0.5", "2", "+500mVpp"]
 def test_script_e_python_aceitam_e_recusam_as_mesmas_amplitudes():
     entradas = AMPLITUDES_DE_TESTE + SO_O_PYTHON_ACEITA
     programa = 'source "$1"; shift; for a in "$@"; do t="$(normalizar_amplitude "$a")"; rc=$?; p="$(pico_da_amplitude "$a")"; printf "%s\\t%s\\t%s\\n" "$rc" "$t" "$p"; done'
-    proc = subprocess.run(["bash", "-c", programa, "_", str(SCRIPT), *entradas], capture_output=True, text=True, timeout=120)
+    proc = subprocess.run(
+        ["bash", "-c", programa, "_", str(SCRIPT), *entradas], capture_output=True, text=True, timeout=120
+    )
     assert proc.returncode == 0, proc.stderr
     linhas = proc.stdout.split("\n")[: len(entradas)]
     assert len(linhas) == len(entradas)
@@ -830,8 +1038,9 @@ def _cabecalhos(b: Bancada) -> list:
 
 @com_e2e
 def test_faixa_adc_e_repassada_ao_ler_adc_e_fica_no_cabecalho_de_cada_captura(bancada):
-    rc, saida = bancada.rodar("--taxa", TAXA, "--canal-sonda", 1, "--pontos", 2, "--sonda", SONDA,
-                              "--faixa-adc", "5.12", "-y")
+    rc, saida = bancada.rodar(
+        "--taxa", TAXA, "--canal-sonda", 1, "--pontos", 2, "--sonda", SONDA, "--faixa-adc", "5.12", "-y"
+    )
     assert rc == 0, saida
     assert "Faixa do ADC" in saida and "±2.56 V" in saida
     assert all("--faixa-adc 1:5.12" in c for c in bancada.chamadas())
@@ -843,16 +1052,21 @@ def test_faixa_adc_e_repassada_ao_ler_adc_e_fica_no_cabecalho_de_cada_captura(ba
 
 @com_e2e
 def test_faixa_adc_por_papel_com_canal_de_referencia(bancada):
-    rc, saida = bancada.rodar("--taxa", TAXA, "--pontos", 2, "--sonda", SONDA,
-                              "--faixa-adc", "5.12", "--faixa-adc-referencia", "20.48", "-y")
+    rc, saida = bancada.rodar(
+        "--taxa", TAXA, "--pontos", 2, "--sonda", SONDA, "--faixa-adc", "5.12", "--faixa-adc-referencia", "20.48", "-y"
+    )
     assert rc == 0, saida
     assert all("--faixa-adc 1:5.12,0:20.48" in c for c in bancada.chamadas())
-    assert all(c.faixa_adc_total_v_por_canal == (20.48, 5.12) for c in _cabecalhos(bancada))   # ordem do cabeçalho: canal 0, canal 1
+    assert all(
+        c.faixa_adc_total_v_por_canal == (20.48, 5.12) for c in _cabecalhos(bancada)
+    )  # ordem do cabeçalho: canal 0, canal 1
 
 
 @com_e2e
 def test_sem_faixa_adc_o_ler_adc_nao_recebe_a_opcao(bancada):
-    rc, saida = bancada.rodar("--taxa", TAXA, "--canal-sonda", 1, "--pontos", 2, "--sonda", SONDA, "-y", faixa_adc=False)
+    rc, saida = bancada.rodar(
+        "--taxa", TAXA, "--canal-sonda", 1, "--pontos", 2, "--sonda", SONDA, "-y", faixa_adc=False
+    )
     assert rc == 0, saida
     assert not any("--faixa-adc" in c for c in bancada.chamadas())
     assert "Faixa do ADC" not in saida
@@ -861,16 +1075,18 @@ def test_sem_faixa_adc_o_ler_adc_nao_recebe_a_opcao(bancada):
 @com_e2e
 @pytest.mark.parametrize("valor", ["7", "abc", "10", "5,2"])
 def test_faixa_adc_invalida_e_recusada_antes_de_capturar(bancada, valor):
-    rc, saida = bancada.rodar("--taxa", TAXA, "--canal-sonda", 1, "--pontos", 2, "--sonda", SONDA,
-                              "--faixa-adc", valor, "-y")
+    rc, saida = bancada.rodar(
+        "--taxa", TAXA, "--canal-sonda", 1, "--pontos", 2, "--sonda", SONDA, "--faixa-adc", valor, "-y"
+    )
     assert rc != 0 and "inválida" in saida
     assert bancada.chamadas() == []
 
 
 @com_e2e
 def test_faixa_adc_de_referencia_sem_canal_de_referencia_e_recusada(bancada):
-    rc, saida = bancada.rodar("--taxa", TAXA, "--canal-sonda", 1, "--pontos", 2, "--sonda", SONDA,
-                              "--faixa-adc-referencia", "5.12", "-y")
+    rc, saida = bancada.rodar(
+        "--taxa", TAXA, "--canal-sonda", 1, "--pontos", 2, "--sonda", SONDA, "--faixa-adc-referencia", "5.12", "-y"
+    )
     assert rc != 0 and "só vale com --canal-referencia" in saida
     assert bancada.chamadas() == []
 
@@ -878,8 +1094,9 @@ def test_faixa_adc_de_referencia_sem_canal_de_referencia_e_recusada(bancada):
 @com_e2e
 def test_cabecalho_com_faixa_diferente_da_pedida_e_detectado(bancada):
     bancada.cenario("faixa_errada", "ok", "ok")
-    rc, saida = bancada.rodar("--taxa", TAXA, "--canal-sonda", 1, "--pontos", 2, "--sonda", SONDA,
-                              "--faixa-adc", "5.12", "-y")
+    rc, saida = bancada.rodar(
+        "--taxa", TAXA, "--canal-sonda", 1, "--pontos", 2, "--sonda", SONDA, "--faixa-adc", "5.12", "-y"
+    )
     assert rc == 0 and "faixa do ADC no canal da sonda" in saida
     assert len(bancada.chamadas()) == 3 and len(bancada.bins()) == 2
     assert all(m["status"] == "ok" for m in bancada.manifesto())
@@ -888,9 +1105,10 @@ def test_cabecalho_com_faixa_diferente_da_pedida_e_detectado(bancada):
 @com_e2e
 def test_firmware_antigo_sem_a_opcao_faixa_adc_falha_com_mensagem_do_ler_adc(bancada):
     bancada.cenario("cab_v2", "ok")
-    rc, saida = bancada.rodar("--taxa", TAXA, "--canal-sonda", 1, "--pontos", 2, "--sonda", SONDA,
-                              "--faixa-adc", "5.12", "-y")
-    assert rc == 0 and "terminou com código 255" in saida     # a 1ª tentativa falhou; a 2ª (firmware novo) passou
+    rc, saida = bancada.rodar(
+        "--taxa", TAXA, "--canal-sonda", 1, "--pontos", 2, "--sonda", SONDA, "--faixa-adc", "5.12", "-y"
+    )
+    assert rc == 0 and "terminou com código 255" in saida  # a 1ª tentativa falhou; a 2ª (firmware novo) passou
     assert len(bancada.bins()) == 2
 
 
@@ -918,7 +1136,9 @@ def test_cabecalho_v9_de_4096_bytes_e_aceito(bancada):
 @com_e2e
 def test_cabecalho_v2_do_firmware_antigo_continua_aceito_sem_faixa_adc(bancada):
     bancada.cenario("cab_v2", "cab_v2")
-    rc, saida = bancada.rodar("--taxa", TAXA, "--canal-sonda", 1, "--pontos", 2, "--sonda", SONDA, "-y", faixa_adc=False)
+    rc, saida = bancada.rodar(
+        "--taxa", TAXA, "--canal-sonda", 1, "--pontos", 2, "--sonda", SONDA, "-y", faixa_adc=False
+    )
     assert rc == 0, saida
     # sem --faixa-adc o ADC fica em ±10,24 V e o tom de 1 V sai "fraco" (<10% da escala): só aviso, nunca erro de cabeçalho
     assert all(m["status"].startswith("ok") and "crc" not in m["status"] for m in bancada.manifesto())
@@ -928,8 +1148,9 @@ def test_cabecalho_v2_do_firmware_antigo_continua_aceito_sem_faixa_adc(bancada):
 
 @com_e2e
 def test_refazer_herda_a_faixa_adc_do_plano(bancada):
-    rc, saida = bancada.rodar("--taxa", TAXA, "--canal-sonda", 1, "--pontos", 2, "--sonda", SONDA,
-                              "--faixa-adc", "5.12", "-y")
+    rc, saida = bancada.rodar(
+        "--taxa", TAXA, "--canal-sonda", 1, "--pontos", 2, "--sonda", SONDA, "--faixa-adc", "5.12", "-y"
+    )
     assert rc == 0, saida
     freq = bancada.bins()[0].split("_")[1].removesuffix("Hz")
     bancada.cenario("ok")
@@ -943,15 +1164,16 @@ def test_refazer_herda_a_faixa_adc_do_plano(bancada):
 # --------------------------------------------------------------------------------------
 @com_e2e
 def test_atraso_cs_e_repassado_ao_ler_adc_conferido_no_cabecalho_e_guardado_no_plano(bancada):
-    rc, saida = bancada.rodar("--taxa", TAXA, "--canal-sonda", 1, "--pontos", 2, "--sonda", SONDA,
-                              "--atraso-cs", "50,25,25", "-y")
+    rc, saida = bancada.rodar(
+        "--taxa", TAXA, "--canal-sonda", 1, "--pontos", 2, "--sonda", SONDA, "--atraso-cs", "50,25,25", "-y"
+    )
     assert rc == 0, saida
     assert "Esperas do CS:       50,25,25" in saida
     assert all("--atraso-cs 50,25,25" in c for c in bancada.chamadas())
     assert all(c.atraso_cs_iteracoes == (50, 25, 25) for c in _cabecalhos(bancada))
     assert all(m["status"].startswith("ok") for m in bancada.manifesto())
     assert "atraso_cs=50,25,25" in (bancada.pasta() / "plano_coleta.txt").read_text()
-    freq = bancada.bins()[0].split("_")[1].removesuffix("Hz")      # refazer um ponto herda as esperas do plano
+    freq = bancada.bins()[0].split("_")[1].removesuffix("Hz")  # refazer um ponto herda as esperas do plano
     bancada.cenario("ok")
     rc, saida = bancada.rodar("--modo", "refazer", "--freqs", freq, "--sonda", SONDA, "-y", canais=False)
     assert rc == 0, saida
@@ -969,8 +1191,9 @@ def test_sem_atraso_cs_o_ler_adc_nao_recebe_a_opcao(bancada):
 @com_e2e
 @pytest.mark.parametrize("valor", ["0,1,1", "10001,1,1", "50,25", "50;25;25", "a,b,c", "50,25,25,1"])
 def test_atraso_cs_invalido_e_recusado_antes_de_capturar(bancada, valor):
-    rc, saida = bancada.rodar("--taxa", TAXA, "--canal-sonda", 1, "--pontos", 2, "--sonda", SONDA,
-                              "--atraso-cs", valor, "-y")
+    rc, saida = bancada.rodar(
+        "--taxa", TAXA, "--canal-sonda", 1, "--pontos", 2, "--sonda", SONDA, "--atraso-cs", valor, "-y"
+    )
     assert rc != 0 and "--atraso-cs" in saida and "inválido" in saida
     assert bancada.chamadas() == []
 
@@ -978,10 +1201,11 @@ def test_atraso_cs_invalido_e_recusado_antes_de_capturar(bancada, valor):
 @com_e2e
 def test_cabecalho_com_esperas_diferentes_das_pedidas_e_detectado(bancada):
     bancada.cenario("atraso_errado", "ok", "ok")
-    rc, saida = bancada.rodar("--taxa", TAXA, "--canal-sonda", 1, "--pontos", 2, "--sonda", SONDA,
-                              "--atraso-cs", "50,25,25", "-y")
+    rc, saida = bancada.rodar(
+        "--taxa", TAXA, "--canal-sonda", 1, "--pontos", 2, "--sonda", SONDA, "--atraso-cs", "50,25,25", "-y"
+    )
     assert rc == 0 and "esperas do CS: o cabeçalho registra 1,1,1" in saida
-    assert len(bancada.chamadas()) == 3 and len(bancada.bins()) == 2      # a captura errada foi refeita
+    assert len(bancada.chamadas()) == 3 and len(bancada.bins()) == 2  # a captura errada foi refeita
 
 
 # --------------------------------------------------------------------------------------
@@ -996,8 +1220,21 @@ def coleta_tensao(tmp_path_factory):
     diferentes: com 'Vrms', em mV e com vírgula decimal -- todas valem 0,7071 V RMS = 1 V de pico)."""
     b = Bancada(tmp_path_factory.mktemp("coleta_tensao"))
     entradas = "\n0.7071 Vrms\n\n" + "\n707.1 mV\n\n" + "\n0,7071\n\n"
-    rc, saida = b.rodar("--taxa", TAXA, "--canal-sonda", 1, "--pontos", 3, "--sonda", CADEIA, "--grandeza", "Tensao",
-                        "--ref-externa", "-y", entradas=entradas)
+    rc, saida = b.rodar(
+        "--taxa",
+        TAXA,
+        "--canal-sonda",
+        1,
+        "--pontos",
+        3,
+        "--sonda",
+        CADEIA,
+        "--grandeza",
+        "Tensao",
+        "--ref-externa",
+        "-y",
+        entradas=entradas,
+    )
     assert rc == 0, saida
     b.saida = saida
     return b
@@ -1010,11 +1247,11 @@ def test_tensao_marca_o_cabecalho_e_pede_a_tensao_na_entrada_da_cadeia(coleta_te
     for nome in b.bins(CADEIA):
         h = cab.ler_cabecalho(b.pasta(CADEIA) / nome)
         assert h.crc32_valido and h.num_canais == 1
-        assert h.grandeza_por_canal[0] == 0 and h.sonda_id_por_canal[0] == CADEIA   # 0 = tensão
+        assert h.grandeza_por_canal[0] == 0 and h.sonda_id_por_canal[0] == CADEIA  # 0 = tensão
     assert all("--grandeza 1:tensao" in c for c in b.chamadas())
     assert "Grandeza:            tensão" in b.saida and "Tensão real:" in b.saida
     assert "Leitura do osciloscópio: 0.7071 V RMS na entrada da cadeia" in b.saida
-    assert "shunt" not in b.saida   # nenhuma instrução de corrente vazou para a coleta de tensão
+    assert "shunt" not in b.saida  # nenhuma instrução de corrente vazou para a coleta de tensão
     linhas = (b.pasta(CADEIA) / "referencia_externa.csv").read_text().splitlines()
     assert linhas[0] == "arquivo,tensao_rms_V" and [ln.split(",")[1] for ln in linhas[1:]] == ["0.7071"] * 3
     assert "grandeza=tensao" in (b.pasta(CADEIA) / "plano_coleta.txt").read_text()
@@ -1022,7 +1259,7 @@ def test_tensao_marca_o_cabecalho_e_pede_a_tensao_na_entrada_da_cadeia(coleta_te
 
 @com_e2e
 def test_tensao_com_ref_externa_gera_o_perfil_sem_resistencia_de_shunt(coleta_tensao, tmp_path, cli):
-    assert "--referencia-externa --ganho <G> --plot" in coleta_tensao.saida   # o comando sugerido, sem o truque do 1 ohm
+    assert "--referencia-externa --ganho <G> --plot" in coleta_tensao.saida  # o comando sugerido, sem o truque do 1 ohm
     saida_json = tmp_path / "cadeia.json"
     rc, _, err = cli(gerar_perfil, coleta_tensao.pasta(CADEIA), "--referencia-externa", "-o", saida_json)
     assert rc == 0, err
@@ -1035,7 +1272,9 @@ def test_tensao_com_ref_externa_gera_o_perfil_sem_resistencia_de_shunt(coleta_te
 @com_e2e
 def test_tensao_detecta_a_sonda_marcada_como_corrente(bancada):
     bancada.cenario("grandeza_corrente", "ok", "ok")
-    rc, saida = bancada.rodar("--taxa", TAXA, "--canal-sonda", 1, "--pontos", 2, "--sonda", CADEIA, "--grandeza", "tensao", "-y")
+    rc, saida = bancada.rodar(
+        "--taxa", TAXA, "--canal-sonda", 1, "--pontos", 2, "--sonda", CADEIA, "--grandeza", "tensao", "-y"
+    )
     assert rc == 0, saida
     assert "não está marcado como 'tensão'" in saida
     assert len(bancada.chamadas()) == 3
@@ -1050,10 +1289,20 @@ def test_tensao_com_dois_canais_marca_os_dois_e_sugere_os_canais_explicitos(banc
         h = cab.ler_cabecalho(bancada.pasta(CADEIA) / nome)
         assert h.grandeza_por_canal == (0, 0) and h.sonda_id_por_canal == ("", CADEIA)
     assert "--canal-referencia 0 --canal-sonda 1 --resistencia-shunt 1" in saida
-    assert "se cancela" in saida   # o filtro do ADC é o mesmo nos dois canais: o perfil sai sem ele
+    assert "se cancela" in saida  # o filtro do ADC é o mesmo nos dois canais: o perfil sai sem ele
     saida_json = tmp_path / "cadeia2.json"
-    rc, _, err = cli(gerar_perfil, bancada.pasta(CADEIA), "--canal-referencia", 0, "--canal-sonda", 1,
-                     "--resistencia-shunt", 1, "-o", saida_json)
+    rc, _, err = cli(
+        gerar_perfil,
+        bancada.pasta(CADEIA),
+        "--canal-referencia",
+        0,
+        "--canal-sonda",
+        1,
+        "--resistencia-shunt",
+        1,
+        "-o",
+        saida_json,
+    )
     assert rc == 0, err
     for p in json.loads(saida_json.read_text())["pontos"]:
         assert p["ganho"] == pytest.approx(float(planta_h(p["freq_hz"])), rel=0.02)
@@ -1081,10 +1330,11 @@ def test_plano_antigo_sem_grandeza_vale_corrente_e_a_linha_de_comando_so_avisa(c
     (b.pasta() / b.bins()[0]).unlink()
     rc, saida = b.rodar("--modo", "retomar", "--sonda", SONDA, "-y", canais=False, entradas="\n0.7071\n\n")
     assert rc == 0, saida
-    assert "--grandeza 3:corrente" in b.chamadas()[-1]   # a versão antiga do script só calibrava corrente
+    assert "--grandeza 3:corrente" in b.chamadas()[-1]  # a versão antiga do script só calibrava corrente
     (b.pasta() / b.bins()[0]).unlink()
-    rc, saida = b.rodar("--modo", "retomar", "--sonda", SONDA, "--grandeza", "tensao", "-y", canais=False,
-                        entradas="\n0.7071\n\n")
+    rc, saida = b.rodar(
+        "--modo", "retomar", "--sonda", SONDA, "--grandeza", "tensao", "-y", canais=False, entradas="\n0.7071\n\n"
+    )
     assert rc == 0, saida
     assert "planejada como 'corrente'" in saida and "--grandeza 3:tensao" in b.chamadas()[-1]
     assert "grandeza=tensao" in plano.read_text()
@@ -1104,10 +1354,19 @@ def test_retomar_coleta_de_ref_externa_com_amplitude_e_recusado(coleta_1canal):
 @com_e2e
 def test_menu_interativo_pergunta_a_grandeza(bancada):
     # canal 2; grandeza: opção 2 (tensão); referência: opção 1 (osciloscópio); em cada ponto: ENTER, leitura, ENTER
-    rc, saida = bancada.rodar("--taxa", TAXA, "--pontos", 2, "--sonda", CADEIA, "-y", canais=False,
-                              entradas="9\n2\n2\n1\n" + "\n0.7071\n\n" * 2)
+    rc, saida = bancada.rodar(
+        "--taxa",
+        TAXA,
+        "--pontos",
+        2,
+        "--sonda",
+        CADEIA,
+        "-y",
+        canais=False,
+        entradas="9\n2\n2\n1\n" + "\n0.7071\n\n" * 2,
+    )
     assert rc == 0, saida
-    assert "Canal inválido: '9'" in saida   # um canal digitado errado é perguntado de novo (não aborta)
+    assert "Canal inválido: '9'" in saida  # um canal digitado errado é perguntado de novo (não aborta)
     assert "Como o script vai saber a tensão real injetada na entrada da cadeia?" in saida
     assert "Osciloscópio na entrada da cadeia" in saida
     h = cab.ler_cabecalho(bancada.pasta(CADEIA) / bancada.bins(CADEIA)[0])
@@ -1117,8 +1376,21 @@ def test_menu_interativo_pergunta_a_grandeza(bancada):
 
 @com_e2e
 def test_amplitude_na_cadeia_de_tensao_e_no_pino_do_adc(bancada):
-    rc, saida = bancada.rodar("--taxa", TAXA, "--canal-sonda", 1, "--pontos", 2, "--sonda", CADEIA, "--grandeza", "tensao",
-                              "--amplitude", "1Vpp", "-y")
+    rc, saida = bancada.rodar(
+        "--taxa",
+        TAXA,
+        "--canal-sonda",
+        1,
+        "--pontos",
+        2,
+        "--sonda",
+        CADEIA,
+        "--grandeza",
+        "tensao",
+        "--amplitude",
+        "1Vpp",
+        "-y",
+    )
     assert rc == 0, saida
     assert "no PINO DO ADC" in saida and "para o pino do ADC receber 1Vpp" in saida
     assert all(d.endswith("amp=1Vpp") for d in descricoes(bancada, CADEIA).values())
@@ -1138,5 +1410,5 @@ def test_novo_sobre_pasta_existente_que_retoma_usa_as_repeticoes_do_plano(com_co
     # opção 1 (retomar) do menu de pasta existente; o resto, ENTERs (confirma e mede/aceita cada captura); 0 extras
     rc, saida = com_coleta.rodar("--taxa", TAXA, "--pontos", 3, "--sonda", SONDA, entradas="1\n" + "\n" * 7 + "0\n")
     assert rc == 0, saida
-    assert "Faltam 3 captura" in saida   # a rep2 de cada frequência (sem o bug, o padrão 1 do modo novo vencia o plano)
+    assert "Faltam 3 captura" in saida  # a rep2 de cada frequência (sem o bug, o padrão 1 do modo novo vencia o plano)
     assert len(com_coleta.bins()) == 6

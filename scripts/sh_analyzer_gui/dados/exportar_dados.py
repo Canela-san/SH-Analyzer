@@ -35,7 +35,7 @@ from supraharmonicos.api import Cancelado, ErroSHAN
 from .proveniencia import em_texto
 
 LINHAS_POR_BLOCO = 1 << 20
-LIMITE_DO_MAT_V5 = (1 << 31) - 4096        # o tamanho de uma variável no v5 (o elemento tem 32 bits de tamanho)
+LIMITE_DO_MAT_V5 = (1 << 31) - 4096  # o tamanho de uma variável no v5 (o elemento tem 32 bits de tamanho)
 SEPARADORES = {";": "ponto e vírgula", ",": "vírgula", "\t": "tabulação"}
 DECIMAIS = (",", ".")
 
@@ -48,17 +48,31 @@ class FormatoDeDados:
     descricao: str
 
 
-FORMATOS: dict[str, FormatoDeDados] = {f.id: f for f in (
-    FormatoDeDados("csv", "CSV", ".csv", "Texto: planilhas e qualquer programa"),
-    FormatoDeDados("hdf5", "HDF5", ".h5", "No estilo do adc_tool, com o cabeçalho da captura"),
-    FormatoDeDados("mat", "MAT", ".mat", "MATLAB e Octave (v7.3 acima de 2 GB)"),
-    FormatoDeDados("npz", "NPZ", ".npz", "Python (numpy.load)"),
-    FormatoDeDados("wav", "WAV", ".wav", "Áudio: em unidades, ponto flutuante de 32 bits; crus, os códigos em 16 bits"),
-    FormatoDeDados("comtrade", "COMTRADE", ".cfg", "IEEE C37.111 (1999, binário): o .cfg e o .dat, para os programas "
-                                                   "de qualidade de energia"),
-    FormatoDeDados("captura", "Captura", ".h5", "Uma captura nova com os traços como estão (as transformações "
-                                                "aplicadas), que entra no projeto como fonte: a fonte derivada"),
-)}
+FORMATOS: dict[str, FormatoDeDados] = {
+    f.id: f
+    for f in (
+        FormatoDeDados("csv", "CSV", ".csv", "Texto: planilhas e qualquer programa"),
+        FormatoDeDados("hdf5", "HDF5", ".h5", "No estilo do adc_tool, com o cabeçalho da captura"),
+        FormatoDeDados("mat", "MAT", ".mat", "MATLAB e Octave (v7.3 acima de 2 GB)"),
+        FormatoDeDados("npz", "NPZ", ".npz", "Python (numpy.load)"),
+        FormatoDeDados(
+            "wav", "WAV", ".wav", "Áudio: em unidades, ponto flutuante de 32 bits; crus, os códigos em 16 bits"
+        ),
+        FormatoDeDados(
+            "comtrade",
+            "COMTRADE",
+            ".cfg",
+            "IEEE C37.111 (1999, binário): o .cfg e o .dat, para os programas de qualidade de energia",
+        ),
+        FormatoDeDados(
+            "captura",
+            "Captura",
+            ".h5",
+            "Uma captura nova com os traços como estão (as transformações "
+            "aplicadas), que entra no projeto como fonte: a fonte derivada",
+        ),
+    )
+}
 LIMITE_DA_CAPTURA = 40_000_000
 """Os valores (linhas × colunas) da fonte derivada: a gravação os quantiza de uma vez (~400 MB em float64)."""
 LIMITE_DO_WAV = (1 << 32) - 64
@@ -82,8 +96,8 @@ class ColunaDeDados:
     deslocamento: float = 0.0
     unidade: str = ""
     grandeza: str = ""
-    codigos: bool = True                  # ``amostras`` são os códigos do ADC (False: a materialização, já transformada)
-    fonte: str = ""                       # o id da captura
+    codigos: bool = True  # ``amostras`` são os códigos do ADC (False: a materialização, já transformada)
+    fonte: str = ""  # o id da captura
     receita: dict = field(default_factory=dict)
 
 
@@ -112,7 +126,7 @@ class TrechoDeDados:
         """As linhas ``[a, b)``, ``(b - a) × colunas``: os códigos (``crus``) ou os valores em ``float64``."""
         partes = []
         for c, i in zip(self.colunas, self.inicios, strict=True):
-            trecho = np.asarray(c.amostras[i + a:i + b])
+            trecho = np.asarray(c.amostras[i + a : i + b])
             partes.append(trecho if crus else trecho.astype(np.float64) * c.escala + c.deslocamento)
         return np.column_stack(partes)
 
@@ -129,8 +143,11 @@ def recortar(colunas: Sequence[ColunaDeDados], regioes: Sequence[tuple[float, fl
         raise DadosInvalidos("nenhum traço visível para exportar")
     taxas = {c.taxa_hz for c in colunas}
     if len(taxas) > 1:
-        raise DadosInvalidos("os traços têm taxas diferentes ("
-                             + ", ".join(f"{t:g} Hz" for t in sorted(taxas)) + "): exporte-os separados")
+        raise DadosInvalidos(
+            "os traços têm taxas diferentes ("
+            + ", ".join(f"{t:g} Hz" for t in sorted(taxas))
+            + "): exporte-os separados"
+        )
     inicios, fins = [], []
     for k, c in enumerate(colunas):
         n = len(c.amostras)
@@ -175,21 +192,28 @@ def conferir(trecho: TrechoDeDados, opcoes: OpcoesDosDados) -> None:
         if len(trecho.colunas) > 8:
             raise DadosInvalidos("uma captura tem no máximo 8 canais: deixe visíveis só os traços que vão nela")
         if trecho.n * len(trecho.colunas) > LIMITE_DA_CAPTURA:
-            raise DadosInvalidos("o trecho é grande demais para a captura derivada (até 40 milhões de valores): "
-                                 "escolha a janela ou os cursores")
+            raise DadosInvalidos(
+                "o trecho é grande demais para a captura derivada (até 40 milhões de valores): "
+                "escolha a janela ou os cursores"
+            )
         if len({round(c.taxa_hz) for c in trecho.colunas}) > 1:
             raise DadosInvalidos("os traços têm taxas diferentes, e uma captura tem uma só")
     if opcoes.formato == "wav":
         largura = 2 if opcoes.crus else 4
         if trecho.n * len(trecho.colunas) * largura > LIMITE_DO_WAV:
-            raise DadosInvalidos("o trecho passa de 4 GB, o maior WAV que existe: exporte em HDF5 ou escolha uma região")
+            raise DadosInvalidos(
+                "o trecho passa de 4 GB, o maior WAV que existe: exporte em HDF5 ou escolha uma região"
+            )
         if len({round(c.taxa_hz) for c in trecho.colunas}) > 1:
             raise DadosInvalidos("os traços têm taxas diferentes, e um WAV tem uma só")
     if opcoes.crus:
         transformados = [c.nome for c in trecho.colunas if not c.codigos]
         if transformados:
-            raise DadosInvalidos("os crus são os códigos do ADC, e " + ", ".join(transformados)
-                                 + " tem transformações: exporte em unidades")
+            raise DadosInvalidos(
+                "os crus são os códigos do ADC, e "
+                + ", ".join(transformados)
+                + " tem transformações: exporte em unidades"
+            )
         tipos = {np.asarray(c.amostras[:0]).dtype for c in trecho.colunas}
         if len(tipos) > 1:
             raise DadosInvalidos("os traços vêm de capturas com códigos de tipos diferentes: exporte em unidades")
@@ -208,9 +232,17 @@ def caminho_da_proveniencia(destino: Path) -> Path:
     return destino.with_name(destino.stem + ".proveniencia.json")
 
 
-def exportar(trecho: TrechoDeDados, destino: Path, opcoes: OpcoesDosDados, *, proveniencia: Mapping,
-             captura: tuple[Mapping, bytes] | None = None, progresso: Callable[[float], None] | None = None,
-             cancelado: Callable[[], bool] | None = None, linhas_por_bloco: int = LINHAS_POR_BLOCO) -> list[Path]:
+def exportar(
+    trecho: TrechoDeDados,
+    destino: Path,
+    opcoes: OpcoesDosDados,
+    *,
+    proveniencia: Mapping,
+    captura: tuple[Mapping, bytes] | None = None,
+    progresso: Callable[[float], None] | None = None,
+    cancelado: Callable[[], bool] | None = None,
+    linhas_por_bloco: int = LINHAS_POR_BLOCO,
+) -> list[Path]:
     """Grava ``trecho`` em ``destino`` e a proveniência ao lado; devolve os dois caminhos. Os dois saem inteiros ou
     não saem (um ``.parcial`` renomeado no fim). ``captura``: o cabeçalho da captura de onde todos os traços vêm
     (``api.cabecalho_para_hdf5``: os atributos e os bytes), que o HDF5 guarda no grupo ``/captura``."""
@@ -257,12 +289,19 @@ class _Blocos:
 
 # ------------------------------------------------------------------ os metadados comuns
 
+
 def _metadados(trecho: TrechoDeDados, opcoes: OpcoesDosDados, proveniencia: Mapping) -> dict:
     colunas = trecho.colunas
     return {
-        "formato": "sh-analyzer-dados", "versao": 1, "taxa_hz": trecho.taxa_hz, "t0_s": trecho.t0_s,
-        "linhas": trecho.n, "crus": opcoes.crus, "nomes": [c.nome for c in colunas],
-        "unidades": [c.unidade for c in colunas], "grandezas": [c.grandeza for c in colunas],
+        "formato": "sh-analyzer-dados",
+        "versao": 1,
+        "taxa_hz": trecho.taxa_hz,
+        "t0_s": trecho.t0_s,
+        "linhas": trecho.n,
+        "crus": opcoes.crus,
+        "nomes": [c.nome for c in colunas],
+        "unidades": [c.unidade for c in colunas],
+        "grandezas": [c.grandeza for c in colunas],
         "escala_por_coluna": [c.escala if opcoes.crus else 1.0 for c in colunas],
         "deslocamento_por_coluna": [c.deslocamento if opcoes.crus else 0.0 for c in colunas],
         "t0_s_por_coluna": trecho.t0_por_coluna,
@@ -280,32 +319,46 @@ def _aplicadas(coluna: ColunaDeDados) -> list:
 
 # ------------------------------------------------------------------ CSV
 
+
 def _csv(trecho, caminho, opcoes, proveniencia, _captura, blocos) -> None:
     sep, dec = opcoes.separador, opcoes.decimal
     meta = _metadados(trecho, opcoes, proveniencia)
 
-    def numero(v: float) -> str:                 # o menor texto que volta ao mesmo float64 (a escala exata)
+    def numero(v: float) -> str:  # o menor texto que volta ao mesmo float64 (a escala exata)
         return repr(float(v)).replace(".", dec)
 
-    linhas = [f"# SH-Analyzer: dados exportados ({'códigos do ADC' if opcoes.crus else 'em unidades'})",
-              f"# taxa_hz: {numero(trecho.taxa_hz)}", f"# t0_s: {numero(trecho.t0_s)}", f"# linhas: {trecho.n}"]
+    linhas = [
+        f"# SH-Analyzer: dados exportados ({'códigos do ADC' if opcoes.crus else 'em unidades'})",
+        f"# taxa_hz: {numero(trecho.taxa_hz)}",
+        f"# t0_s: {numero(trecho.t0_s)}",
+        f"# linhas: {trecho.n}",
+    ]
     for c, t0 in zip(trecho.colunas, meta["t0_s_por_coluna"], strict=True):
-        conta = (f"valor = código × {numero(c.escala)} + {numero(c.deslocamento)} {c.unidade}".rstrip()
-                 if opcoes.crus else c.unidade or "sem unidade")
-        linhas.append(f"# {c.nome}: {conta}; t0_s {numero(t0)}"
-                      + (f"; transformações: {json.dumps(_aplicadas(c), ensure_ascii=False)}"
-                         if _aplicadas(c) else ""))
+        conta = (
+            f"valor = código × {numero(c.escala)} + {numero(c.deslocamento)} {c.unidade}".rstrip()
+            if opcoes.crus
+            else c.unidade or "sem unidade"
+        )
+        linhas.append(
+            f"# {c.nome}: {conta}; t0_s {numero(t0)}"
+            + (f"; transformações: {json.dumps(_aplicadas(c), ensure_ascii=False)}" if _aplicadas(c) else "")
+        )
     linhas.append(f"# proveniência: {caminho.name.removesuffix('.parcial').rsplit('.', 1)[0]}.proveniencia.json")
-    cabecalho = sep.join(["tempo_s"] + [f"{c.nome} ({c.unidade})" if c.unidade and not opcoes.crus else c.nome
-                                         for c in trecho.colunas])
-    formato_valor = "%d" if opcoes.crus else "%.15g"         # 15 algarismos: o float64 tem ~15,9
+    cabecalho = sep.join(
+        ["tempo_s"] + [f"{c.nome} ({c.unidade})" if c.unidade and not opcoes.crus else c.nome for c in trecho.colunas]
+    )
+    formato_valor = "%d" if opcoes.crus else "%.15g"  # 15 algarismos: o float64 tem ~15,9
     with open(caminho, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(linhas) + "\n" + cabecalho + "\n")
-        saida = f if dec == "." else _TrocaODecimal(f, dec)   # linha a linha: o texto do bloco não se acumula
+        saida = f if dec == "." else _TrocaODecimal(f, dec)  # linha a linha: o texto do bloco não se acumula
         for a, b in blocos():
-            tabela = trecho.bloco(a, b, crus=opcoes.crus)          # os códigos de 16 bits cabem exatos no float64
-            np.savetxt(saida, np.column_stack([trecho.tempo(a, b), tabela.astype(np.float64)]),
-                       fmt=["%.15g"] + [formato_valor] * tabela.shape[1], delimiter=sep)
+            tabela = trecho.bloco(a, b, crus=opcoes.crus)  # os códigos de 16 bits cabem exatos no float64
+            np.savetxt(
+                saida,
+                np.column_stack([trecho.tempo(a, b), tabela.astype(np.float64)]),
+                fmt=["%.15g"] + [formato_valor] * tabela.shape[1],
+                delimiter=sep,
+            )
 
 
 class _TrocaODecimal:
@@ -320,6 +373,7 @@ class _TrocaODecimal:
 
 # ------------------------------------------------------------------ HDF5 (o leiaute do adc_tool)
 
+
 def _hdf5(trecho, caminho, opcoes, proveniencia, captura, blocos) -> None:
     import h5py
 
@@ -332,22 +386,30 @@ def _hdf5(trecho, caminho, opcoes, proveniencia, captura, blocos) -> None:
             grupo = f5.create_group("captura")
             for chave, valor in atributos.items():
                 grupo.attrs[chave] = valor
-            grupo.attrs["descricao"] = ("A captura de onde os traços vêm: o cabeçalho dela, como o adc_tool "
-                                        "--export-hdf5 o grava (os atributos e os bytes).")
+            grupo.attrs["descricao"] = (
+                "A captura de onde os traços vêm: o cabeçalho dela, como o adc_tool "
+                "--export-hdf5 o grava (os atributos e os bytes)."
+            )
             dados_do_cabecalho = grupo.create_dataset("cabecalho_bruto", data=np.frombuffer(bruto, np.uint8))
-            dados_do_cabecalho.attrs["descricao"] = ("Os bytes do cabeçalho do .bin de origem, como gravados pelo "
-                                                     "ler_adc (a versão no atributo 'cabecalho_versao').")
+            dados_do_cabecalho.attrs["descricao"] = (
+                "Os bytes do cabeçalho do .bin de origem, como gravados pelo "
+                "ler_adc (a versão no atributo 'cabecalho_versao')."
+            )
         if opcoes.crus:
             tipo = np.asarray(trecho.colunas[0].amostras[:0]).dtype
             dados = f5.create_dataset("amostras", shape=(trecho.n, k), dtype=tipo, chunks=True)
-            dados.attrs["descricao"] = ("Os códigos do ADC (sem calibração). Linha = 1 instante; coluna i = o traço "
-                                        "nomes[i]; o valor = código × escala_por_coluna[i] + "
-                                        "deslocamento_por_coluna[i], na unidade unidades[i].")
+            dados.attrs["descricao"] = (
+                "Os códigos do ADC (sem calibração). Linha = 1 instante; coluna i = o traço "
+                "nomes[i]; o valor = código × escala_por_coluna[i] + "
+                "deslocamento_por_coluna[i], na unidade unidades[i]."
+            )
         else:
             dados = f5.create_dataset("valores", shape=(trecho.n, k), dtype=np.float64, chunks=True)
-            dados.attrs["descricao"] = ("Os valores na unidade de cada traço (unidades[i]), com as transformações "
-                                        "de cada um (transformacoes_por_coluna). Linha = 1 instante; coluna i = o "
-                                        "traço nomes[i].")
+            dados.attrs["descricao"] = (
+                "Os valores na unidade de cada traço (unidades[i]), com as transformações "
+                "de cada um (transformacoes_por_coluna). Linha = 1 instante; coluna i = o "
+                "traço nomes[i]."
+            )
         for a, b in blocos():
             dados[a:b] = trecho.bloco(a, b, crus=opcoes.crus)
 
@@ -369,6 +431,7 @@ def _atributos(attrs, meta: Mapping) -> None:
 
 # ------------------------------------------------------------------ NPZ (os .npy em blocos dentro do .zip)
 
+
 def _npz(trecho, caminho, opcoes, proveniencia, _captura, blocos) -> None:
     meta = _metadados(trecho, opcoes, proveniencia)
     k = len(trecho.colunas)
@@ -376,18 +439,20 @@ def _npz(trecho, caminho, opcoes, proveniencia, _captura, blocos) -> None:
     with zipfile.ZipFile(caminho, "w", zipfile.ZIP_STORED, allowZip64=True) as z:
         for chave, valor in meta.items():
             if isinstance(valor, list) and valor and isinstance(valor[0], (list, dict)):
-                valor = [json.dumps(v, ensure_ascii=False) for v in valor]      # uma cadeia por coluna, em JSON
+                valor = [json.dumps(v, ensure_ascii=False) for v in valor]  # uma cadeia por coluna, em JSON
             with z.open(f"{chave}.npy", "w") as f:
                 np.lib.format.write_array(f, np.asarray(valor), allow_pickle=False)
         nome = "amostras" if opcoes.crus else "valores"
         with z.open(f"{nome}.npy", "w", force_zip64=True) as f:
-            np.lib.format.write_array_header_2_0(f, {"descr": np.lib.format.dtype_to_descr(tipo),
-                                                     "fortran_order": False, "shape": (trecho.n, k)})
+            np.lib.format.write_array_header_2_0(
+                f, {"descr": np.lib.format.dtype_to_descr(tipo), "fortran_order": False, "shape": (trecho.n, k)}
+            )
             for a, b in blocos():
                 f.write(np.ascontiguousarray(trecho.bloco(a, b, crus=opcoes.crus), dtype=tipo).tobytes())
 
 
 # ------------------------------------------------------------------ WAV e COMTRADE
+
 
 def _wav(trecho, caminho, opcoes, _proveniencia, _captura, blocos) -> None:
     """O WAV: os valores em ponto flutuante de 32 bits (o formato 3, IEEE), na unidade de cada traço (um programa de
@@ -400,12 +465,11 @@ def _wav(trecho, caminho, opcoes, _proveniencia, _captura, blocos) -> None:
     taxa = int(round(trecho.taxa_hz))
     with open(caminho, "wb") as f:
         f.write(b"RIFF" + struct.pack("<I", 36 + tamanho) + b"WAVE")
-        f.write(b"fmt " + struct.pack("<IHHIIHH", 16, codigo, k, taxa, taxa * k * largura, k * largura,
-                                      8 * largura))
+        f.write(b"fmt " + struct.pack("<IHHIIHH", 16, codigo, k, taxa, taxa * k * largura, k * largura, 8 * largura))
         f.write(b"data" + struct.pack("<I", tamanho))
         for a, b in blocos():
             bloco = trecho.bloco(a, b, crus=opcoes.crus)
-            if opcoes.crus and bloco.dtype == np.uint16:       # o uint16 do ADC unipolar: o PCM é com sinal
+            if opcoes.crus and bloco.dtype == np.uint16:  # o uint16 do ADC unipolar: o PCM é com sinal
                 bloco = bloco.astype(np.int32) - 32768
             f.write(np.ascontiguousarray(bloco, dtype=tipo).tobytes())
 
@@ -416,8 +480,9 @@ def _comtrade(trecho, destino: Path, proveniencia, progresso) -> list[Path]:
     from supraharmonicos.api import importacao
 
     valores = [np.asarray(trecho.bloco(0, trecho.n, crus=False)[:, j]) for j in range(len(trecho.colunas))]
-    cfg, dat = importacao.gravar_comtrade(destino, [c.nome for c in trecho.colunas],
-                                          [c.unidade or "V" for c in trecho.colunas], valores, trecho.taxa_hz)
+    cfg, dat = importacao.gravar_comtrade(
+        destino, [c.nome for c in trecho.colunas], [c.unidade or "V" for c in trecho.colunas], valores, trecho.taxa_hz
+    )
     json_ = caminho_da_proveniencia(cfg)
     json_.write_text(json.dumps(proveniencia, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     if progresso is not None:
@@ -432,8 +497,10 @@ def _captura_derivada(trecho, destino: Path, proveniencia, progresso) -> list[Pa
     from supraharmonicos.api import importacao
 
     valores = trecho.bloco(0, trecho.n, crus=False)
-    canais = tuple(importacao.CanalImportado(c.nome, np.asarray(valores[:, j]), c.unidade or "V")
-                   for j, c in enumerate(trecho.colunas))
+    canais = tuple(
+        importacao.CanalImportado(c.nome, np.asarray(valores[:, j]), c.unidade or "V")
+        for j, c in enumerate(trecho.colunas)
+    )
     origem = "derivada no SH-Analyzer de " + ", ".join(c.nome for c in trecho.colunas)
     importacao.gravar_como_captura(importacao.Importado(canais, trecho.taxa_hz, origem), destino)
     json_ = caminho_da_proveniencia(destino)
@@ -480,8 +547,9 @@ def _variaveis_pequenas(meta: Mapping) -> list[tuple[str, np.ndarray | str]]:
 
 
 def _cabecalho_do_mat(versao: str) -> bytes:
-    texto = (f"MATLAB {versao} MAT-file, Platform: GLNXA64, Created on: "
-             f"{datetime.now():%a %b %d %H:%M:%S %Y}" + (" HDF5 schema 1.00 ." if versao == "7.3" else ""))
+    texto = f"MATLAB {versao} MAT-file, Platform: GLNXA64, Created on: {datetime.now():%a %b %d %H:%M:%S %Y}" + (
+        " HDF5 schema 1.00 ." if versao == "7.3" else ""
+    )
     numero = 0x0200 if versao == "7.3" else 0x0100
     return texto.ljust(116).encode("ascii")[:116] + b"\x00" * 8 + struct.pack("<H", numero) + b"IM"
 
@@ -490,8 +558,7 @@ def _texto_em_char(valor) -> np.ndarray:
     """Um texto (uma linha) ou uma lista de textos (as linhas, completadas) como a matriz de caracteres UTF-16."""
     linhas = [valor] if isinstance(valor, str) else list(valor) or [""]
     largura = max(len(x) for x in linhas)
-    return np.array([[ord(c) for c in x.ljust(largura)] for x in linhas], dtype=np.uint16).reshape(len(linhas),
-                                                                                                    largura)
+    return np.array([[ord(c) for c in x.ljust(largura)] for x in linhas], dtype=np.uint16).reshape(len(linhas), largura)
 
 
 def _mat_v5(trecho, caminho, opcoes, meta, nome, tipo, blocos) -> None:
@@ -506,7 +573,7 @@ def _mat_v5(trecho, caminho, opcoes, meta, nome, tipo, blocos) -> None:
         k = len(trecho.colunas)
         classe = _CLASSE[tipo]
 
-        def colunas():                           # coluna por coluna (o MATLAB guarda por colunas), em blocos
+        def colunas():  # coluna por coluna (o MATLAB guarda por colunas), em blocos
             for j in range(k):
                 for a, b in blocos():
                     yield np.ascontiguousarray(trecho.bloco(a, b, crus=opcoes.crus)[:, j], dtype=tipo)
@@ -515,8 +582,9 @@ def _mat_v5(trecho, caminho, opcoes, meta, nome, tipo, blocos) -> None:
         _elemento_v5(f, nome, classe, (trecho.n, k), colunas(), dado=classe, n_bytes=trecho.n * k * tipo.itemsize)
 
 
-def _elemento_v5(f, nome: str, classe: str, forma, partes, *, dado: str | None = None,
-                 n_bytes: int | None = None) -> None:
+def _elemento_v5(
+    f, nome: str, classe: str, forma, partes, *, dado: str | None = None, n_bytes: int | None = None
+) -> None:
     """Um ``miMATRIX`` sem compressão: as flags, as dimensões, o nome e a parte real (``partes``: os pedaços, na
     ordem das colunas)."""
     dado = dado or classe
@@ -525,12 +593,16 @@ def _elemento_v5(f, nome: str, classe: str, forma, partes, *, dado: str | None =
         n_bytes = sum(p.nbytes for p in partes)
     nome_b = nome.encode("ascii")
     pad = lambda n: (8 - n % 8) % 8  # noqa: E731
-    sub = (16 + 8 + 4 * len(forma) + pad(4 * len(forma)) + 8 + len(nome_b) + pad(len(nome_b)) + 8 + n_bytes
-           + pad(n_bytes))
+    sub = (
+        16 + 8 + 4 * len(forma) + pad(4 * len(forma)) + 8 + len(nome_b) + pad(len(nome_b)) + 8 + n_bytes + pad(n_bytes)
+    )
     f.write(struct.pack("<II", _MI["matrix"], sub))
     f.write(struct.pack("<IIII", _MI["uint32"], 8, _MX[classe], 0))
-    f.write(struct.pack("<II", _MI["int32"], 4 * len(forma)) + struct.pack(f"<{len(forma)}i", *forma)
-            + b"\x00" * pad(4 * len(forma)))
+    f.write(
+        struct.pack("<II", _MI["int32"], 4 * len(forma))
+        + struct.pack(f"<{len(forma)}i", *forma)
+        + b"\x00" * pad(4 * len(forma))
+    )
     f.write(struct.pack("<II", _MI["int8"], len(nome_b)) + nome_b + b"\x00" * pad(len(nome_b)))
     f.write(struct.pack("<II", _MI[dado], n_bytes))
     escritos = 0
@@ -565,6 +637,19 @@ def _mat_v73(trecho, caminho, opcoes, meta, nome, tipo, blocos) -> None:
         f.write(_cabecalho_do_mat("7.3"))
 
 
-__all__ = ["DECIMAIS", "FORMATOS", "LIMITE_DO_MAT_V5", "LINHAS_POR_BLOCO", "SEPARADORES", "ColunaDeDados",
-           "DadosInvalidos", "OpcoesDosDados", "TrechoDeDados", "caminho_da_proveniencia", "conferir", "exportar",
-           "nome_do_arquivo", "recortar"]
+__all__ = [
+    "DECIMAIS",
+    "FORMATOS",
+    "LIMITE_DO_MAT_V5",
+    "LINHAS_POR_BLOCO",
+    "SEPARADORES",
+    "ColunaDeDados",
+    "DadosInvalidos",
+    "OpcoesDosDados",
+    "TrechoDeDados",
+    "caminho_da_proveniencia",
+    "conferir",
+    "exportar",
+    "nome_do_arquivo",
+    "recortar",
+]

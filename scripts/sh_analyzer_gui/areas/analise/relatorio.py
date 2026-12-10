@@ -23,8 +23,14 @@ FILTRO = "Página HTML (*.html);;PDF (*.pdf)"
 MARGEM_MM = 18.0
 LARGURA_UTIL_PT = (210.0 - 2 * MARGEM_MM) / 25.4 * 72
 ALTURA_UTIL_PT = (297.0 - 2 * MARGEM_MM) / 25.4 * 72
-INTEGRIDADES = {"confere": "confere", "nao_confere": "não confere", "sem_crc": "sem o CRC para conferir",
-                "pendente": "não conferida ainda", "conferindo": "não conferida ainda", "erro": "erro ao conferir"}
+INTEGRIDADES = {
+    "confere": "confere",
+    "nao_confere": "não confere",
+    "sem_crc": "sem o CRC para conferir",
+    "pendente": "não conferida ainda",
+    "conferindo": "não conferida ainda",
+    "erro": "erro ao conferir",
+}
 
 
 def _numero_do_evento(valor: float, casas: int = 4) -> str:
@@ -50,9 +56,12 @@ def fonte_do_relatorio(fonte) -> rel.FonteDoRelatorio:
         avisos = do_exemplo(avisos)
     elif getattr(captura.hdf5, "importado_de", None):
         avisos = do_importado(avisos)
-    return rel.FonteDoRelatorio(fonte.nome, api.descrever_cabecalho(captura, formatar_campo, formatar_data_hora),
-                                INTEGRIDADES.get(fonte.integridade, fonte.integridade),
-                                tuple(para_a_tela(a, separador_decimal()).texto for a in avisos))
+    return rel.FonteDoRelatorio(
+        fonte.nome,
+        api.descrever_cabecalho(captura, formatar_campo, formatar_data_hora),
+        INTEGRIDADES.get(fonte.integridade, fonte.integridade),
+        tuple(para_a_tela(a, separador_decimal()).texto for a in avisos),
+    )
 
 
 def gerar(area, caminho: Path | None = None, *, notas: str = ""):
@@ -73,25 +82,44 @@ def gerar(area, caminho: Path | None = None, *, notas: str = ""):
         canal = fonte.canal(r.canal)
         estado = janela.materializacoes.estado_de(traco)
         pronta = estado.pronta.amostras if estado is not None and estado.pronta is not None else None
-        trecho = esp.TrechoDoTraco(fonte.fonte.captura, r.canal, r.cadeia, janela.materializacoes.contexto(fonte, r.canal),
-                                   0, len(canal.amostras), r.ganho, pronta, r.offset)
+        trecho = esp.TrechoDoTraco(
+            fonte.fonte.captura,
+            r.canal,
+            r.cadeia,
+            janela.materializacoes.contexto(fonte, r.canal),
+            0,
+            len(canal.amostras),
+            r.ganho,
+            pronta,
+            r.offset,
+        )
         unidade = r.unidade_de(canal.unidade)
         cadeia = r.cadeia.resumo()
         descricao = QCoreApplication.translate("Relatorio", "canal {} de {}, {}, {}").format(
-            r.canal, fonte.nome, formatar_si(canal.taxa_hz, "S/s", 5),
-            QCoreApplication.translate("Relatorio", "cadeia: {}").format(cadeia) if cadeia
-            else QCoreApplication.translate("Relatorio", "sem transformações"))
+            r.canal,
+            fonte.nome,
+            formatar_si(canal.taxa_hz, "S/s", 5),
+            QCoreApplication.translate("Relatorio", "cadeia: {}").format(cadeia)
+            if cadeia
+            else QCoreApplication.translate("Relatorio", "sem transformações"),
+        )
         pedidos.append((trecho, traco.nome, unidade, descricao, canal.nome_grandeza == "tensão"))
         fontes.setdefault(fonte.id, fonte)
     if not pedidos:
-        Toast.mostrar(janela, QCoreApplication.translate("Relatorio", "O relatório sai dos traços de uma vista de "
-                                                         "tempo: plote um canal"), "aviso")
+        Toast.mostrar(
+            janela,
+            QCoreApplication.translate("Relatorio", "O relatório sai dos traços de uma vista de tempo: plote um canal"),
+            "aviso",
+        )
         return None
     if caminho is None:
         pasta = area.projeto.caminho.parent if area.projeto.caminho else Path.home()
         nome = Path(next(iter(fontes.values())).nome).stem
         caminho = janela.controle.dialogos.salvar_arquivo(
-            QCoreApplication.translate("Relatorio", "Relatório da captura"), FILTRO, str(pasta / f"{nome}-relatorio.html"))
+            QCoreApplication.translate("Relatorio", "Relatório da captura"),
+            FILTRO,
+            str(pasta / f"{nome}-relatorio.html"),
+        )
         if caminho is None:
             return None
     caminho = Path(caminho)
@@ -99,7 +127,8 @@ def gerar(area, caminho: Path | None = None, *, notas: str = ""):
         caminho = caminho.with_name(caminho.name + ".html")
     fontes_do_relatorio = [fonte_do_relatorio(f) for f in fontes.values()]
     titulo = QCoreApplication.translate("Relatorio", "Relatório de {}").format(
-        ", ".join(f.nome for f in fontes_do_relatorio))
+        ", ".join(f.nome for f in fontes_do_relatorio)
+    )
     aplicativo = f"SH-Analyzer {QCoreApplication.applicationVersion() or 'dev'}"
 
     def trabalho(progresso, cancelado):
@@ -107,31 +136,50 @@ def gerar(area, caminho: Path | None = None, *, notas: str = ""):
         for k, (trecho, nome, unidade, descricao, tensao) in enumerate(pedidos):
             if cancelado():
                 return None
-            secoes.append(rel.calcular_traco(
-                trecho, nome, unidade, descricao, tensao=tensao, numero=_numero_do_evento,
-                separador=separador_decimal(),
-                progresso=lambda f, k=k: progresso((k + f) / len(pedidos)), cancelado=cancelado))
+            secoes.append(
+                rel.calcular_traco(
+                    trecho,
+                    nome,
+                    unidade,
+                    descricao,
+                    tensao=tensao,
+                    numero=_numero_do_evento,
+                    separador=separador_decimal(),
+                    progresso=lambda f, k=k: progresso((k + f) / len(pedidos)),
+                    cancelado=cancelado,
+                )
+            )
         return rel.Relatorio(titulo, fontes_do_relatorio, secoes, aplicativo, datetime.datetime.now(), notas)
 
     def terminou(tarefa) -> None:
         if tarefa.estado == "falhou":
-            Toast.mostrar(janela, QCoreApplication.translate("Relatorio", "O relatório não foi gerado: {}").format(
-                tarefa.erro), "erro")
+            Toast.mostrar(
+                janela,
+                QCoreApplication.translate("Relatorio", "O relatório não foi gerado: {}").format(tarefa.erro),
+                "erro",
+            )
             return
         if tarefa.estado != "concluida" or tarefa.resultado is None:
             return
         try:
             gravar(tarefa.resultado, caminho)
         except OSError as e:
-            Toast.mostrar(janela, QCoreApplication.translate("Relatorio", "O relatório não foi gravado: {}").format(e),
-                          "erro")
+            Toast.mostrar(
+                janela, QCoreApplication.translate("Relatorio", "O relatório não foi gravado: {}").format(e), "erro"
+            )
             return
         area.relatorioGerado.emit(caminho)
-        Toast.mostrar(janela, QCoreApplication.translate("Relatorio", "Relatório gravado: {}").format(caminho.name),
-                      "sucesso")
+        Toast.mostrar(
+            janela, QCoreApplication.translate("Relatorio", "Relatório gravado: {}").format(caminho.name), "sucesso"
+        )
 
-    return janela.tarefas.iniciar(QCoreApplication.translate("Relatorio", "Relatório de {}").format(vista.nome),
-                                  trabalho, "relatorio", pesada=True, ao_terminar=terminou)
+    return janela.tarefas.iniciar(
+        QCoreApplication.translate("Relatorio", "Relatório de {}").format(vista.nome),
+        trabalho,
+        "relatorio",
+        pesada=True,
+        ao_terminar=terminou,
+    )
 
 
 def gravar(relatorio: rel.Relatorio, caminho: Path) -> Path:
@@ -148,16 +196,23 @@ def gravar(relatorio: rel.Relatorio, caminho: Path) -> Path:
     # as figuras cabem na largura.
     documento.setPageSize(QSizeF(LARGURA_UTIL_PT, ALTURA_UTIL_PT))
     for k, png in enumerate(rel.imagens(relatorio), start=1):
-        documento.addResource(QTextDocument.ResourceType.ImageResource, QUrl(f"figura-{k}.png"),
-                              QImage.fromData(png).scaledToWidth(int(LARGURA_UTIL_PT),
-                                                                 Qt.TransformationMode.SmoothTransformation))
+        documento.addResource(
+            QTextDocument.ResourceType.ImageResource,
+            QUrl(f"figura-{k}.png"),
+            QImage.fromData(png).scaledToWidth(int(LARGURA_UTIL_PT), Qt.TransformationMode.SmoothTransformation),
+        )
     documento.setHtml(rel.em_html(relatorio, _numero, para_o_qt=True))
     escritor = QPdfWriter(str(caminho))
     escritor.setTitle(relatorio.titulo)
     escritor.setCreator(relatorio.aplicativo)
     escritor.setResolution(96)
-    escritor.setPageLayout(QPageLayout(QPageSize(QPageSize.PageSizeId.A4), QPageLayout.Orientation.Portrait,
-                                       QMarginsF(MARGEM_MM, MARGEM_MM, MARGEM_MM, MARGEM_MM),
-                                       QPageLayout.Unit.Millimeter))
+    escritor.setPageLayout(
+        QPageLayout(
+            QPageSize(QPageSize.PageSizeId.A4),
+            QPageLayout.Orientation.Portrait,
+            QMarginsF(MARGEM_MM, MARGEM_MM, MARGEM_MM, MARGEM_MM),
+            QPageLayout.Unit.Millimeter,
+        )
+    )
     documento.print_(escritor)
     return caminho

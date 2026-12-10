@@ -154,13 +154,15 @@ class CofreDeSenhas:
         try:
             keyring.set_password(self.servico, conta, senha)
         except keyring.errors.KeyringError as e:
-            raise ErroDaPlaca(f"o cofre de senhas do sistema não guardou a senha de {conta} ({type(e).__name__}): ela "
-                              "vale só para esta conexão") from e
+            raise ErroDaPlaca(
+                f"o cofre de senhas do sistema não guardou a senha de {conta} ({type(e).__name__}): ela "
+                "vale só para esta conexão"
+            ) from e
 
     def esquecer(self, conta: str) -> None:
         try:
             keyring.delete_password(self.servico, conta)
         except keyring.errors.PasswordDeleteError:
-            pass                                 # não havia
+            pass  # não havia
         except keyring.errors.KeyringError as e:
             raise ErroDaPlaca(f"o cofre de senhas do sistema não apagou a senha de {conta} ({type(e).__name__})") from e

@@ -43,8 +43,16 @@ def _capturas(pasta):
     caminhos = []
     for nome, atraso in (("rede.bin", 0.0), ("rede_2.bin", ATRASO)):
         v, i = _rede(t - atraso)
-        caminhos.append(escrever_bin(pasta / nome, [v, i], grandezas=(0, 1), sondas=("", "sonda_a"), versao=9,
-                                     extensao={"ganhos": [100.0, 10.0]}))
+        caminhos.append(
+            escrever_bin(
+                pasta / nome,
+                [v, i],
+                grandezas=(0, 1),
+                sondas=("", "sonda_a"),
+                versao=9,
+                extensao={"ganhos": [100.0, 10.0]},
+            )
+        )
     return caminhos
 
 
@@ -80,8 +88,15 @@ def test_da_captura_a_figura_ieee_em_pdf_e_no_pacote(janela, qtbot, tmp_path):  
     dialogo = area_a.dialogo_de_alinhar
     i = dialogo.referencia.findData(v1)
     dialogo.referencia.setCurrentIndex(i)
-    qtbot.waitUntil(lambda: dialogo.alinhamento is not None and dialogo._tarefa is None
-                    and dialogo.referencia_escolhida() is v1 and not dialogo._espera.isActive(), timeout=ESPERA_MS)
+    qtbot.waitUntil(
+        lambda: (
+            dialogo.alinhamento is not None
+            and dialogo._tarefa is None
+            and dialogo.referencia_escolhida() is v1
+            and not dialogo._espera.isActive()
+        ),
+        timeout=ESPERA_MS,
+    )
     assert abs(dialogo.alinhamento.atraso_s - ATRASO) * TAXA < 0.1
     qtbot.mouseClick(dialogo.aplicar, Qt.MouseButton.LeftButton)
     assert v2.receita.deslocamento_s == pytest.approx(-ATRASO, abs=0.1 / TAXA)
@@ -99,11 +114,14 @@ def test_da_captura_a_figura_ieee_em_pdf_e_no_pacote(janela, qtbot, tmp_path):  
     caixa = w_tempo._caixa_da_faixa(v1.receita.faixa)
     (x0, x1), (y0, y1) = caixa.viewRange()
     regiao = tuple(sorted(w_tempo.cursores))
-    acao = next(x for x in w_tempo.anotacoes.acoes(caixa, v1.receita.faixa, x0, y0 + 0.1 * (y1 - y0), regiao)
-                if x.text().startswith("Pôr uma cota"))
+    acao = next(
+        x
+        for x in w_tempo.anotacoes.acoes(caixa, v1.receita.faixa, x0, y0 + 0.1 * (y1 - y0), regiao)
+        if x.text().startswith("Pôr uma cota")
+    )
     acao.trigger()
     assert [x.tipo for x in tempo.anotacoes] == ["cota"]
-    qtbot.waitUntil(lambda: _espectro_pronto(w_espectro), timeout=ESPERA_MS)     # o do ciclo entre os cursores
+    qtbot.waitUntil(lambda: _espectro_pronto(w_espectro), timeout=ESPERA_MS)  # o do ciclo entre os cursores
 
     # 4. A figura IEEE de uma coluna: o tempo em (a), o espectro em (b), numa página só.
     area = janela.figuras
@@ -141,7 +159,9 @@ def test_da_captura_a_figura_ieee_em_pdf_e_no_pacote(janela, qtbot, tmp_path):  
         z.extractall(tmp_path / "aberto")
         proveniencia = json.loads(next(z.read(n) for n in z.namelist() if n.endswith("proveniencia.json")))
     assert {f["crc32_amostras"] for f in proveniencia["fontes"]} == {
-        f1.fonte.captura.cabecalho.crc32_amostras, f2.fonte.captura.cabecalho.crc32_amostras}
+        f1.fonte.captura.cabecalho.crc32_amostras,
+        f2.fonte.captura.cabecalho.crc32_amostras,
+    }
     (pasta,) = (tmp_path / "aberto").iterdir()
     resultado = _refazer(pasta)
     assert resultado.returncode == 0 and "os mesmos pixels da figura.png" in resultado.stdout, resultado.stderr
@@ -157,8 +177,8 @@ def test_da_captura_a_figura_ieee_em_pdf_e_no_pacote(janela, qtbot, tmp_path):  
     w_tempo = janela.area.widget_da_vista(vistas[tempo.nome])
     w_espectro = janela.area.widget_da_vista(vistas[espectro.nome])
     qtbot.waitUntil(lambda: _espectro_pronto(w_espectro) and w_tempo.tem_dados, timeout=ESPERA_MS)
-    assert w_tempo.janela_de_tempo() == pytest.approx((0.01, 0.06))      # a janela da vista voltou com o projeto
-    assert w_tempo.cursores == pytest.approx([0.02, 0.02 + 1 / 60])       # e os cursores (o trecho do espectro)
+    assert w_tempo.janela_de_tempo() == pytest.approx((0.01, 0.06))  # a janela da vista voltou com o projeto
+    assert w_tempo.cursores == pytest.approx([0.02, 0.02 + 1 / 60])  # e os cursores (o trecho do espectro)
     assert janela.area.estado_da_grade()["disposicao"] == "lado_a_lado"
     assert set(janela.area.estado_da_grade()["celulas"]) == {vistas[tempo.nome].id, vistas[espectro.nome].id}
     tracos = {t.nome: t for t in vistas[tempo.nome].tracos}

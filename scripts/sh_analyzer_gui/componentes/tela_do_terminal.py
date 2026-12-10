@@ -22,9 +22,9 @@ def linha_vazia(linha) -> bool:
 class Tela(pyte.Screen):
     def __init__(self, colunas: int, linhas: int, historico: int, responder):
         self.historico: deque = deque(maxlen=historico)
-        self.textos: deque = deque(maxlen=historico)     # o texto de cada linha do histórico, feito na busca
-        self.guardadas = 0               # quantas linhas já foram para o histórico: o número da linha 0 da tela
-        self._principal = None           # a tela principal, guardada durante a alternativa
+        self.textos: deque = deque(maxlen=historico)  # o texto de cada linha do histórico, feito na busca
+        self.guardadas = 0  # quantas linhas já foram para o histórico: o número da linha 0 da tela
+        self._principal = None  # a tela principal, guardada durante a alternativa
         self._responder = responder
         super().__init__(colunas, linhas)
 
@@ -83,7 +83,7 @@ class Tela(pyte.Screen):
         if not self.alternativa:
             return
         principal, self._principal = self._principal, None
-        for y in [y for y in principal if y >= self.lines]:      # o que a tela perdeu enquanto estava na outra
+        for y in [y for y in principal if y >= self.lines]:  # o que a tela perdeu enquanto estava na outra
             del principal[y]
         for linha in principal.values():
             for x in [x for x in linha if x >= self.columns]:

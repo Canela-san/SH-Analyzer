@@ -42,10 +42,10 @@ class DialogoDeErro(AparecerEsmaecendo, QDialog):
         self.setWindowTitle(self.tr("Erro inesperado"))
         self.setModal(False)
         self.caminho_do_log = caminho_do_log
-        self.erros: list[ErroInesperado] = []           # o primeiro de cada assinatura, na ordem em que chegaram
+        self.erros: list[ErroInesperado] = []  # o primeiro de cada assinatura, na ordem em que chegaram
         self.vezes: dict[tuple, int] = {}
         self.diferentes = 0
-        self._descartados = 0                            # as ocorrências dos que saíram da lista
+        self._descartados = 0  # as ocorrências dos que saíram da lista
 
         self.simbolo = QLabel()
         titulo = QLabel(self.tr("O SH-Analyzer encontrou um erro inesperado"))
@@ -59,13 +59,19 @@ class DialogoDeErro(AparecerEsmaecendo, QDialog):
         topo.setSpacing(8)
         topo.addWidget(self.simbolo)
         topo.addWidget(titulo, 1)
-        explicacao = QLabel(self.tr("O aplicativo continua aberto, e o trabalho também: salve o projeto. Se o erro "
-                                    "se repetir, copie os detalhes e mande-os junto com o log."))
+        explicacao = QLabel(
+            self.tr(
+                "O aplicativo continua aberto, e o trabalho também: salve o projeto. Se o erro "
+                "se repetir, copie os detalhes e mande-os junto com o log."
+            )
+        )
         explicacao.setWordWrap(True)
         self.resumo = QLabel()
         self.resumo.setObjectName("resumo_do_erro")
         self.resumo.setWordWrap(True)
-        self.resumo.setTextInteractionFlags(self.resumo.textInteractionFlags() | Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.resumo.setTextInteractionFlags(
+            self.resumo.textInteractionFlags() | Qt.TextInteractionFlag.TextSelectableByMouse
+        )
         self.detalhes = QPlainTextEdit()
         self.detalhes.setObjectName("detalhes_do_erro")
         self.detalhes.setReadOnly(True)
@@ -133,8 +139,11 @@ class DialogoDeErro(AparecerEsmaecendo, QDialog):
         onde = f" {ultimo.onde}" if ultimo.onde else ""
         linhas = [self.tr("{}{}, às {}.").format(ultimo.resumo, onde, ultimo.quando.strftime("%H:%M:%S"))]
         if self.diferentes > 1:
-            linhas.append(self.tr("{} erros diferentes, {} ocorrências desde que este aviso abriu.").format(
-                self.diferentes, self.ocorrencias))
+            linhas.append(
+                self.tr("{} erros diferentes, {} ocorrências desde que este aviso abriu.").format(
+                    self.diferentes, self.ocorrencias
+                )
+            )
         elif self.ocorrencias > 1:
             linhas.append(self.tr("O mesmo erro, {} vezes desde que este aviso abriu.").format(self.ocorrencias))
         self.resumo.setText("\n".join(linhas))
@@ -166,4 +175,3 @@ class DialogoDeErro(AparecerEsmaecendo, QDialog):
     def _abrir_a_pasta(self) -> None:
         if self.caminho_do_log is not None:
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.caminho_do_log.parent)))
-

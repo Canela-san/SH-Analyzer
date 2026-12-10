@@ -27,7 +27,9 @@ def test_os_fontes_do_firmware_estao_no_repositorio():
     """Estes testes leem os fontes C. Antes eles eram PULADOS sem o arquivo -- um renome em firmware/ fazia o
     contrato C <-> Python sumir da suíte em silêncio. Agora a falta é uma falha."""
     for arquivo in (LER_ADC_C, MEMORIA_PRU_H):
-        assert arquivo.is_file(), f"{arquivo.relative_to(RAIZ)} sumiu: atualize os testes de contrato junto com o renome"
+        assert arquivo.is_file(), (
+            f"{arquivo.relative_to(RAIZ)} sumiu: atualize os testes de contrato junto com o renome"
+        )
 
 
 def sem_comentarios(texto: str) -> str:
@@ -116,8 +118,8 @@ def _campos_do_corpo(corpo: str, defines: dict[str, str]) -> list[tuple[str, int
         if not dimensoes:
             campos.append((codigo, 1))
         elif len(dimensoes) == 1:
-            campos.append((codigo, dimensoes[0]))          # char[N] -> 'Ns' ; uint8_t[N] -> 'NB'
-        else:                                             # char[A][B] -> A campos 'Bs'
+            campos.append((codigo, dimensoes[0]))  # char[N] -> 'Ns' ; uint8_t[N] -> 'NB'
+        else:  # char[A][B] -> A campos 'Bs'
             assert codigo == "s" and len(dimensoes) == 2
             campos.extend([("s", dimensoes[1])] * dimensoes[0])
     return campos
@@ -143,9 +145,15 @@ def test_layout_da_struct_v8_bate_com_o_formato_python(fonte_c, defines):
     c = normalizar(formato_struct_c(fonte_c, defines))
     py = normalizar(formato_struct_python(cab._FORMATO_CABECALHO_V8))
     assert c == py
-    for nome in ("CABECALHO_VERSAO_FIRMWARE_TAMANHO", "CABECALHO_TITULO_TAMANHO", "CABECALHO_DESCRICAO_TAMANHO",
-                 "CABECALHO_KERNEL_TAMANHO", "CABECALHO_SISTEMA_TAMANHO", "CABECALHO_PLACA_TAMANHO",
-                 "VALOR_DESCONHECIDO"):
+    for nome in (
+        "CABECALHO_VERSAO_FIRMWARE_TAMANHO",
+        "CABECALHO_TITULO_TAMANHO",
+        "CABECALHO_DESCRICAO_TAMANHO",
+        "CABECALHO_KERNEL_TAMANHO",
+        "CABECALHO_SISTEMA_TAMANHO",
+        "CABECALHO_PLACA_TAMANHO",
+        "VALOR_DESCONHECIDO",
+    ):
         assert inteiro_c(defines[nome]) == getattr(cab, nome), nome
 
 
@@ -153,13 +161,14 @@ def test_extensao_da_v9_bate_com_o_formato_python_e_cabe_nos_4096_bytes(fonte_c,
     """Do byte 1024 em diante, a v9 tem a struct cabecalho_extensao_campos e a reserva; o Python lê a extensão com
     _FORMATO_EXTENSAO_V9. (O id_captura é uint8_t[16] no C e '16s' no Python: os mesmos 16 bytes.)"""
     import struct
+
     corpo = re.search(r"struct\s+cabecalho_extensao_campos\s*\{(.*?)\}\s*__attribute__\(\(packed\)\)", fonte_c, re.S)
     assert corpo, "struct cabecalho_extensao_campos (packed) não encontrada em ler_adc.c"
     c = normalizar(_campos_do_corpo(corpo.group(1), defines))
     py = normalizar(formato_struct_python(cab._FORMATO_EXTENSAO_V9))
     em_bytes = {"I": 4, "Q": 8, "d": 8, "B": 1, "H": 2}
 
-    def tamanhos(campos):                              # só os tamanhos, na ordem: uint8_t[16] e '16s' são 16 bytes
+    def tamanhos(campos):  # só os tamanhos, na ordem: uint8_t[16] e '16s' são 16 bytes
         saida, pendente = [], 0
         for codigo, n in campos:
             if codigo == "B":
@@ -170,15 +179,18 @@ def test_extensao_da_v9_bate_com_o_formato_python_e_cabe_nos_4096_bytes(fonte_c,
                 pendente = 0
             saida.append(n if codigo == "s" else em_bytes[codigo])
         return saida + ([pendente] if pendente else [])
+
     assert tamanhos(c) == tamanhos(py)
     extensao = struct.calcsize(cab._FORMATO_EXTENSAO_V9)
-    assert cab.CABECALHO_TAMANHO_TOTAL + extensao <= cab.CABECALHO_TAMANHO_V9      # o resto é reserva
+    assert cab.CABECALHO_TAMANHO_TOTAL + extensao <= cab.CABECALHO_TAMANHO_V9  # o resto é reserva
     for nome in ("CABECALHO_ID_TAMANHO", "CABECALHO_HOSTNAME_TAMANHO", "CABECALHO_COMANDO_TAMANHO"):
         assert inteiro_c(defines[nome]) == getattr(cab, nome), nome
     # as esperas de CS padrão que o resumo do cabeçalho cita são as do firmware
     h = _memoria_pru_sem_comentarios()
-    padrao = tuple(inteiro_c(re.search(rf"#\s*define\s+ATRASO_CS_{n}_PADRAO\s+(\w+)", h).group(1))
-                   for n in ("SETUP", "HOLD", "ALTO"))
+    padrao = tuple(
+        inteiro_c(re.search(rf"#\s*define\s+ATRASO_CS_{n}_PADRAO\s+(\w+)", h).group(1))
+        for n in ("SETUP", "HOLD", "ALTO")
+    )
     assert padrao == cab.ATRASOS_CS_PADRAO
 
 
@@ -187,10 +199,12 @@ def test_a_reserva_da_v9_vem_logo_depois_da_extensao_e_bate_com_o_python(fonte_c
     que caiu): a struct cabecalho_reserva_campos, logo depois da extensão na cabecalho_arquivo, e o _FORMATO_RESERVA_V9
     do Python, no byte 1024 + a extensão."""
     import struct
+
     corpo = re.search(r"struct\s+cabecalho_reserva_campos\s*\{(.*?)\}\s*__attribute__\(\(packed\)\)", fonte_c, re.S)
     assert corpo, "struct cabecalho_reserva_campos (packed) não encontrada em ler_adc.c"
     assert normalizar(_campos_do_corpo(corpo.group(1), defines)) == normalizar(
-        formato_struct_python(cab._FORMATO_RESERVA_V9))
+        formato_struct_python(cab._FORMATO_RESERVA_V9)
+    )
     arquivo = re.search(r"struct\s+cabecalho_arquivo\s*\{(.*?)\}\s*__attribute__\(\(packed\)\)", fonte_c, re.S)
     membros = re.findall(r"^\s*(struct\s+\w+|uint8_t)\s+(\w+)", arquivo.group(1), re.M)
     assert [nome for _, nome in membros] == ["campos", "extensao", "reserva", "reservado"]
@@ -212,8 +226,8 @@ def test_v8_ocupa_os_1024_bytes_e_mantem_os_campos_da_v7_do_byte_404_ao_771():
     i7 = next(i for i, campo in enumerate(v7) if campo == ("s", 256)) + 1
     i8 = next(i for i, campo in enumerate(v8) if campo == ("s", cab.CABECALHO_KERNEL_TAMANHO)) + 5
     assert offset(v7, i7) == offset(v8, i8) == 404
-    meio = len(v7) - 1 - i7                                      # os campos da v7 entre a descrição e o CRC
-    assert v8[i8:i8 + meio] == v7[i7:-1]
+    meio = len(v7) - 1 - i7  # os campos da v7 entre a descrição e o CRC
+    assert v8[i8 : i8 + meio] == v7[i7:-1]
     assert offset(v8, i8 + meio) == 772 and v8[i8 + meio] == ("s", cab.CABECALHO_TITULO_TAMANHO)
     assert offset(v8, i8 - 6) == 84 and v8[i8 - 6] == ("s", cab.CABECALHO_DESCRICAO_TAMANHO)
 
@@ -222,19 +236,24 @@ def test_v4_e_o_prefixo_de_v5_sem_a_versao_do_firmware():
     v4 = normalizar(formato_struct_python(cab._FORMATO_CABECALHO_V4))
     v5 = normalizar(formato_struct_python(cab._FORMATO_CABECALHO_V5))
     assert v5[:-4] == v4[:-1]
-    assert v5[-4:] == [("s", cab.CABECALHO_VERSAO_FIRMWARE_TAMANHO), ("d", 1), ("I", 1), ("I", 1)]   # + nº de buffers e o CRC
+    assert v5[-4:] == [
+        ("s", cab.CABECALHO_VERSAO_FIRMWARE_TAMANHO),
+        ("d", 1),
+        ("I", 1),
+        ("I", 1),
+    ]  # + nº de buffers e o CRC
 
 
 def test_v5_e_o_prefixo_de_v6_sem_a_grade_de_tempo():
     v5 = normalizar(formato_struct_python(cab._FORMATO_CABECALHO_V5))
     v6 = normalizar(formato_struct_python(cab._FORMATO_CABECALHO_V6))
-    assert v6[:-5] == v5[:-1] and v6[-5:] == [("I", 1)] * 5      # folga, atraso, ciclos do rebase, protocolo e o CRC
+    assert v6[:-5] == v5[:-1] and v6[-5:] == [("I", 1)] * 5  # folga, atraso, ciclos do rebase, protocolo e o CRC
 
 
 def test_v6_e_o_prefixo_de_v7_sem_o_spi():
     v6 = normalizar(formato_struct_python(cab._FORMATO_CABECALHO_V6))
     v7 = normalizar(formato_struct_python(cab._FORMATO_CABECALHO_V7))
-    assert v7[:-4] == v6[:-1] and v7[-4:] == [("I", 1)] * 4      # modo do SPI, as 2 divergências e o CRC
+    assert v7[:-4] == v6[:-1] and v7[-4:] == [("I", 1)] * 4  # modo do SPI, as 2 divergências e o CRC
 
 
 def test_buffers_ping_pong_do_cabecalho_e_o_que_o_ler_adc_mapeia(defines):
@@ -254,7 +273,7 @@ def test_tamanhos_derivados(fonte_c, defines):
     assert cab._TAMANHO_CAMPOS_V2 == struct.calcsize(cab._FORMATO_CABECALHO_V2) == 672
     assert cab._TAMANHO_CAMPOS_V3 == struct.calcsize(cab._FORMATO_CABECALHO_V3) == 680
     assert cab._TAMANHO_CAMPOS_V3 < inteiro_c(defines["CABECALHO_TAMANHO_TOTAL"])
-    assert cab._OFFSET_HEADER_CRC32_V2 == cab._TAMANHO_CAMPOS_V2 - 4 == 668   # o CRC é o ÚLTIMO campo
+    assert cab._OFFSET_HEADER_CRC32_V2 == cab._TAMANHO_CAMPOS_V2 - 4 == 668  # o CRC é o ÚLTIMO campo
     assert cab._OFFSET_HEADER_CRC32_V3 == cab._TAMANHO_CAMPOS_V3 - 4 == 676
     assert cab._TAMANHO_CAMPOS_V4 == struct.calcsize(cab._FORMATO_CABECALHO_V4) == 704
     assert cab._OFFSET_HEADER_CRC32_V4 == cab._TAMANHO_CAMPOS_V4 - 4 == 700
@@ -267,26 +286,28 @@ def test_tamanhos_derivados(fonte_c, defines):
     assert cab._TAMANHO_CAMPOS_V7 < inteiro_c(defines["CABECALHO_TAMANHO_TOTAL"])
     assert cab._TAMANHO_CAMPOS_V8 == struct.calcsize(cab._FORMATO_CABECALHO_V8) == 1024
     assert cab._OFFSET_HEADER_CRC32_V8 == cab._TAMANHO_CAMPOS_V8 - 4 == 1020
-    for fmt, contagens in ((cab._FORMATO_CABECALHO_V3, cab._CONTAGENS_CABECALHO_V3),
-                           (cab._FORMATO_CABECALHO_V4, cab._CONTAGENS_CABECALHO_V4),
-                           (cab._FORMATO_CABECALHO_V5, cab._CONTAGENS_CABECALHO_V5),
-                           (cab._FORMATO_CABECALHO_V6, cab._CONTAGENS_CABECALHO_V6),
-                           (cab._FORMATO_CABECALHO_V7, cab._CONTAGENS_CABECALHO_V7),
-                           (cab._FORMATO_CABECALHO_V8, cab._CONTAGENS_CABECALHO_V8)):
+    for fmt, contagens in (
+        (cab._FORMATO_CABECALHO_V3, cab._CONTAGENS_CABECALHO_V3),
+        (cab._FORMATO_CABECALHO_V4, cab._CONTAGENS_CABECALHO_V4),
+        (cab._FORMATO_CABECALHO_V5, cab._CONTAGENS_CABECALHO_V5),
+        (cab._FORMATO_CABECALHO_V6, cab._CONTAGENS_CABECALHO_V6),
+        (cab._FORMATO_CABECALHO_V7, cab._CONTAGENS_CABECALHO_V7),
+        (cab._FORMATO_CABECALHO_V8, cab._CONTAGENS_CABECALHO_V8),
+    ):
         assert sum(contagens) == len(struct.unpack(fmt, bytes(struct.calcsize(fmt))))
 
 
 def test_v3_e_o_prefixo_de_v4_sem_a_integridade():
     v3 = normalizar(formato_struct_python(cab._FORMATO_CABECALHO_V3))
     v4 = normalizar(formato_struct_python(cab._FORMATO_CABECALHO_V4))
-    assert v4[:-7] == v3[:-1] and v4[-7:] == [("I", 1)] * 7      # 3 contadores + 3 atrasos + o CRC
+    assert v4[:-7] == v3[:-1] and v4[-7:] == [("I", 1)] * 7  # 3 contadores + 3 atrasos + o CRC
 
 
 def test_offsets_do_cabecalho_usados_pelo_coletar_sonda():
     """O coletar.sh sonda (coleta/sonda.sh) lê o cabeçalho por offsets fixos (od); precisam bater com o layout v3."""
     sh = (FIRMWARE / "coleta" / "sonda.sh").read_text(encoding="utf-8")
     offs = {m.group(1): int(m.group(2)) for m in re.finditer(r"readonly (CAB_(?:OFF|TAM)_\w+)=(\d+)", sh)}
-    off_faixa = cab._TAMANHO_CAMPOS_V2 - 4                                   # logo depois de sonda_id_por_canal, antes do CRC
+    off_faixa = cab._TAMANHO_CAMPOS_V2 - 4  # logo depois de sonda_id_por_canal, antes do CRC
     assert offs["CAB_OFF_CRC_V2"] == cab._OFFSET_HEADER_CRC32_V2
     assert offs["CAB_OFF_FAIXA_ADC"] == off_faixa
     assert offs["CAB_OFF_CRC_V3"] == cab._OFFSET_HEADER_CRC32_V3 == off_faixa + const.ADS8688_MAX_CANAIS
@@ -307,7 +328,9 @@ def test_offsets_do_cabecalho_usados_pelo_coletar_sonda():
 def test_offsets_do_cabecalho_usados_pelo_coletar_conferir(fonte_c, defines):
     """O coletar.sh conferir (coleta/comum.sh) lê os campos do sistema do cabeçalho v8 por offsets fixos (od, dd): têm
     de ser os da struct do ler_adc.c."""
-    corpo = re.search(r"struct\s+cabecalho_arquivo_campos\s*\{(.*?)\}\s*__attribute__\(\(packed\)\)", fonte_c, re.S).group(1)
+    corpo = re.search(
+        r"struct\s+cabecalho_arquivo_campos\s*\{(.*?)\}\s*__attribute__\(\(packed\)\)", fonte_c, re.S
+    ).group(1)
     tamanhos = {"uint32_t": 4, "uint64_t": 8, "double": 8, "uint8_t": 1, "char": 1}
     offsets, posicao = {}, 0
     for linha in filter(None, (parte.strip() for parte in corpo.split(";"))):
@@ -321,28 +344,35 @@ def test_offsets_do_cabecalho_usados_pelo_coletar_conferir(fonte_c, defines):
     assert posicao == cab.CABECALHO_TAMANHO_TOTAL
     sh = (FIRMWARE / "coleta" / "comum.sh").read_text(encoding="utf-8")
     usados = {m.group(1): int(m.group(2)) for m in re.finditer(r"^(CAB_\w+)=(\d+)", sh, re.M)}
-    assert usados == {"CAB_VERSAO": offsets["versao_cabecalho"], "CAB_TAMANHO": offsets["tamanho_cabecalho"],
-                      "CAB_INSTANTE": offsets["timestamp_unix"],
-                      "CAB_KERNEL": offsets["kernel"], "CAB_RELOGIO": offsets["relogio_sincronizado"],
-                      "CAB_VERSAO_FIRMWARE": offsets["versao_firmware"],
-                      "CAB_PROTOCOLO_PRU": offsets["versao_protocolo_pru"],
-                      "CAB_SISTEMA": offsets["sistema_operacional"], "CAB_PLACA": offsets["placa"],
-                      "CAB_DISCO_TOTAL": offsets["disco_saida_total_kib"],
-                      "CAB_DISCO_LIVRE_FIM": offsets["disco_saida_livre_fim_kib"]}
+    assert usados == {
+        "CAB_VERSAO": offsets["versao_cabecalho"],
+        "CAB_TAMANHO": offsets["tamanho_cabecalho"],
+        "CAB_INSTANTE": offsets["timestamp_unix"],
+        "CAB_KERNEL": offsets["kernel"],
+        "CAB_RELOGIO": offsets["relogio_sincronizado"],
+        "CAB_VERSAO_FIRMWARE": offsets["versao_firmware"],
+        "CAB_PROTOCOLO_PRU": offsets["versao_protocolo_pru"],
+        "CAB_SISTEMA": offsets["sistema_operacional"],
+        "CAB_PLACA": offsets["placa"],
+        "CAB_DISCO_TOTAL": offsets["disco_saida_total_kib"],
+        "CAB_DISCO_LIVRE_FIM": offsets["disco_saida_livre_fim_kib"],
+    }
 
 
 def test_v2_e_o_prefixo_de_v3_sem_faixa_adc():
     v2 = normalizar(formato_struct_python(cab._FORMATO_CABECALHO_V2))
     v3 = normalizar(formato_struct_python(cab._FORMATO_CABECALHO_V3))
-    assert v3[:-1 - const.ADS8688_MAX_CANAIS] == v2[:-1] and v3[-1] == v2[-1] == ("I", 1)
-    assert v3[-1 - const.ADS8688_MAX_CANAIS:-1] == [("B", 1)] * const.ADS8688_MAX_CANAIS
+    assert v3[: -1 - const.ADS8688_MAX_CANAIS] == v2[:-1] and v3[-1] == v2[-1] == ("I", 1)
+    assert v3[-1 - const.ADS8688_MAX_CANAIS : -1] == [("B", 1)] * const.ADS8688_MAX_CANAIS
 
 
 def test_v1_e_o_prefixo_de_v2_sem_grandeza_e_sonda():
     v1 = normalizar(formato_struct_python(cab._FORMATO_CABECALHO_V1))
     v2 = normalizar(formato_struct_python(cab._FORMATO_CABECALHO_V2))
-    grandeza_e_sonda = [("B", 1)] * const.ADS8688_MAX_CANAIS + [("s", cab.CABECALHO_SONDA_ID_TAMANHO)] * const.ADS8688_MAX_CANAIS
-    assert v2[:-1 - len(grandeza_e_sonda)] == v1[:-1] and v2[-1] == v1[-1] == ("I", 1)
+    grandeza_e_sonda = [("B", 1)] * const.ADS8688_MAX_CANAIS + [
+        ("s", cab.CABECALHO_SONDA_ID_TAMANHO)
+    ] * const.ADS8688_MAX_CANAIS
+    assert v2[: -1 - len(grandeza_e_sonda)] == v1[:-1] and v2[-1] == v1[-1] == ("I", 1)
 
 
 def test_crc32_do_firmware_e_o_mesmo_polinomio_do_zlib(fonte_c):
@@ -352,6 +382,7 @@ def test_crc32_do_firmware_e_o_mesmo_polinomio_do_zlib(fonte_c):
 # ---------------------------------------------------------------------------
 # Faixa de entrada do ADC por canal (RANGE_SELn do ADS8688)
 # ---------------------------------------------------------------------------
+
 
 def _memoria_pru_sem_comentarios() -> str:
     return sem_comentarios(MEMORIA_PRU_H.read_text(encoding="utf-8"))
@@ -364,13 +395,15 @@ def test_codigos_de_faixa_do_adc(fonte_c, defines):
     espans_c = [float(v) for v in m.group(1).split(",")]
     assert espans_c == [const.FAIXAS_ADC_TOTAL_V[c] for c in range(len(espans_c))]
     assert inteiro_c(defines["FAIXA_ADC_NUM_CODIGOS"]) == len(const.FAIXAS_ADC_TOTAL_V) == len(espans_c)
-    assert defines["FAIXA_ADC_PADRAO"] == "ADS8688_FAIXA_2_5_VREF" and const.FAIXAS_ADC_TOTAL_V[0] == 20.48   # padrão = reset do ADC
+    assert (
+        defines["FAIXA_ADC_PADRAO"] == "ADS8688_FAIXA_2_5_VREF" and const.FAIXAS_ADC_TOTAL_V[0] == 20.48
+    )  # padrão = reset do ADC
 
 
 def test_faixas_do_adc_batem_com_a_definicao_do_ads8688():
     """Código c -> ±2,5·VREF/2^c com VREF = 4,096 V: o fundo de escala TOTAL é 5·VREF/2^c."""
     for codigo, total_v in const.FAIXAS_ADC_TOTAL_V.items():
-        assert total_v == pytest.approx(5 * 4.096 / 2 ** codigo)
+        assert total_v == pytest.approx(5 * 4.096 / 2**codigo)
 
 
 def test_codigos_de_faixa_em_memoria_pru_h():
@@ -388,13 +421,18 @@ def test_offsets_da_memoria_compartilhada_pru():
     offsets = {nome: 4 * i for i, nome in enumerate(nomes)}
     assert offsets["config_ready"] == 24 and offsets["auto_seq_mask"] == 28 and offsets["range_sel"] == 32
     # integridade (PRU -> ARM) e atrasos de CS (ARM -> PRU): o assembly os lê/escreve em bloco de 12 bytes
-    assert [offsets[n] for n in ("amostras_atrasadas", "buffers_sobrescritos", "quadros_preambulo_ruim")] == [36, 40, 44]
+    assert [offsets[n] for n in ("amostras_atrasadas", "buffers_sobrescritos", "quadros_preambulo_ruim")] == [
+        36,
+        40,
+        44,
+    ]
     assert [offsets[n] for n in ("atraso_cs_setup", "atraso_cs_hold", "atraso_cs_alto")] == [48, 52, 56]
     asm = sem_comentarios_asm((FIRMWARE / "spi_core.asm").read_text(encoding="utf-8"))
     assert "SBBO &r6, r14, 36, 12" in asm and "LBBO &r9, r14, 48, 12" in asm
     # grade de tempo (PRU -> ARM, 22/10/2026): folga e atraso num bloco de 8 bytes, depois ciclos do rebase e protocolo
-    assert [offsets[n] for n in ("folga_minima_ciclos", "atraso_maximo_ciclos", "ciclos_rebase",
-                                 "versao_protocolo_pru")] == [60, 64, 68, 72]
+    assert [
+        offsets[n] for n in ("folga_minima_ciclos", "atraso_maximo_ciclos", "ciclos_rebase", "versao_protocolo_pru")
+    ] == [60, 64, 68, 72]
     assert "SBBO &r12, r14, 60, 8" in asm and "SBBO &r29, r14, 68, 4" in asm
     # SPI rápido (22/10/2026, protocolo 3): o modo (ARM -> PRU) e as divergências entre as fases (PRU -> ARM)
     assert [offsets[n] for n in ("modo_spi", "divergencias_fase_a", "divergencias_fase_c")] == [76, 80, 84]
@@ -440,15 +478,17 @@ def test_amostras_por_buffer_sao_as_mesmas_no_c_no_assembly_e_nos_scripts():
     offsets = {nome: 4 * i for i, nome in enumerate(re.findall(r"uint32_t\s+(\w+)\s*;", corpo))}
     assert offsets["amostras_por_buffer"] == 88 and "LBBO &r4, r14, 88, 4" in asm
     minimo = inteiro_c(re.search(r"#\s*define\s+AMOSTRAS_POR_BUFFER_MIN\s+(\w+)", h).group(1))
-    assert 7 < minimo < no_c         # a PRU precisa de mais de 7 (os eventos de cada troca)
+    assert 7 < minimo < no_c  # a PRU precisa de mais de 7 (os eventos de cada troca)
     from sh_placa.pedido import AMOSTRAS_POR_BLOCO_MAXIMO, AMOSTRAS_POR_BLOCO_MINIMO
+
     assert (AMOSTRAS_POR_BLOCO_MINIMO, AMOSTRAS_POR_BLOCO_MAXIMO) == (minimo, no_c)
     comum = (FIRMWARE / "coleta" / "comum.sh").read_text(encoding="utf-8")
     assert int(re.search(r"^AMOSTRAS_POR_BLOCO=(\d+)", comum, re.M).group(1)) == no_c
     from pru_falsa import AMOSTRAS_POR_BLOCO, CAMPOS
+
     assert AMOSTRAS_POR_BLOCO == no_c
     # ... e os offsets que a PRU falsa dos testes usa são os da struct shared_control.
-    campos = re.findall(r"volatile\s+uint32_t\s+(\w+)\s*;", h[h.index("struct shared_control"):])
+    campos = re.findall(r"volatile\s+uint32_t\s+(\w+)\s*;", h[h.index("struct shared_control") :])
     assert CAMPOS == {nome: 4 * k for k, nome in enumerate(campos)}
 
 
@@ -456,11 +496,15 @@ def test_atrasos_de_cs_padrao_do_c_e_do_assembly_sao_os_mesmos():
     """0 no campo = o padrão do assembly; o ler_adc grava o seu padrão: os dois têm de ser o mesmo (3/1/3, o mínimo do
     datasheet, desde 21/10/2026; era 200/100/100)."""
     h = _memoria_pru_sem_comentarios()
-    padrao_c = [inteiro_c(re.search(rf"#\s*define\s+ATRASO_CS_{n}_PADRAO\s+(\w+)", h).group(1))
-                for n in ("SETUP", "HOLD", "ALTO")]
+    padrao_c = [
+        inteiro_c(re.search(rf"#\s*define\s+ATRASO_CS_{n}_PADRAO\s+(\w+)", h).group(1))
+        for n in ("SETUP", "HOLD", "ALTO")
+    ]
     asm = sem_comentarios_asm((FIRMWARE / "spi_core.asm").read_text(encoding="utf-8"))
-    padrao_asm = [int(re.search(rf"QBNE atraso_{n}_ok, r{r}, 0\s+LDI r{r}, (\d+)", asm).group(1))
-                  for n, r in (("setup", 9), ("hold", 10), ("alto", 11))]
+    padrao_asm = [
+        int(re.search(rf"QBNE atraso_{n}_ok, r{r}, 0\s+LDI r{r}, (\d+)", asm).group(1))
+        for n, r in (("setup", 9), ("hold", 10), ("alto", 11))
+    ]
     assert padrao_c == padrao_asm == [3, 1, 3]
 
 

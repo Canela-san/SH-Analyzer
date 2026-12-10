@@ -22,10 +22,12 @@ from sh_analyzer_gui.dados.projeto import ProjetoSalvo
 from test_gui_desenho_da_figura import CORRENTE, TENSAO, Dados, _vista
 from test_gui_pacote import CASOS, _empacotar, _refazer, _rgb
 
-QUATRO = (Anotacao("a", "texto", 0.05, 200.0, texto="Pico"),
-          Anotacao("b", "seta", 0.1, 250.0, 0.2, 600.0, "$V_{max}$"),
-          Anotacao("c", "regiao", 0.35, 0.0, 0.3, texto="Afundamento"),
-          Anotacao("d", "cota", 0.1, -0.015, 0.1125, faixa=1))
+QUATRO = (
+    Anotacao("a", "texto", 0.05, 200.0, texto="Pico"),
+    Anotacao("b", "seta", 0.1, 250.0, 0.2, 600.0, "$V_{max}$"),
+    Anotacao("c", "regiao", 0.35, 0.0, 0.3, texto="Afundamento"),
+    Anotacao("d", "cota", 0.1, -0.015, 0.1125, faixa=1),
+)
 
 
 def _com(*anotacoes, sobrepor=False):
@@ -39,18 +41,21 @@ def _figura(**painel) -> Figura:
 
 # ------------------------------------------------------------------ o modelo
 
+
 def test_o_que_a_anotacao_recusa_e_a_ordem_das_pontas():
-    assert Anotacao("r", "regiao", 2.0, 0.0, 1.0).x0 == 1.0                       # da esquerda para a direita
-    assert Anotacao("s", "seta", 1.0, 2.0, 3.0).y1 == 2.0                          # sem y1: na mesma altura
+    assert Anotacao("r", "regiao", 2.0, 0.0, 1.0).x0 == 1.0  # da esquerda para a direita
+    assert Anotacao("s", "seta", 1.0, 2.0, 3.0).y1 == 2.0  # sem y1: na mesma altura
     assert Anotacao("t", "texto", 0, 0).movida(1.0, 2.0) == Anotacao("t", "texto", 1.0, 2.0)
-    for criar, mensagem in [(lambda: Anotacao("", "texto", 0), "sem id"),
-                            (lambda: Anotacao("x", "círculo", 0), "tipo de anotação desconhecido"),
-                            (lambda: Anotacao("x", "cota", 0), "precisa do x1"),
-                            (lambda: Anotacao("x", "regiao", 1.0, 0.0, 1.0), "dois x diferentes"),
-                            (lambda: Anotacao("x", "texto", 0, 0, 1.0), "só um ponto"),
-                            (lambda: Anotacao("x", "regiao", 0, 0, 1, 2), "não tem y1"),
-                            (lambda: Anotacao("x", "texto", float("nan")), "x0 inválido"),
-                            (lambda: Anotacao("x", "texto", 0, faixa=-1), "faixa da anotação")]:
+    for criar, mensagem in [
+        (lambda: Anotacao("", "texto", 0), "sem id"),
+        (lambda: Anotacao("x", "círculo", 0), "tipo de anotação desconhecido"),
+        (lambda: Anotacao("x", "cota", 0), "precisa do x1"),
+        (lambda: Anotacao("x", "regiao", 1.0, 0.0, 1.0), "dois x diferentes"),
+        (lambda: Anotacao("x", "texto", 0, 0, 1.0), "só um ponto"),
+        (lambda: Anotacao("x", "regiao", 0, 0, 1, 2), "não tem y1"),
+        (lambda: Anotacao("x", "texto", float("nan")), "x0 inválido"),
+        (lambda: Anotacao("x", "texto", 0, faixa=-1), "faixa da anotação"),
+    ]:
         with pytest.raises(AnotacaoInvalida, match=mensagem):
             criar()
 
@@ -71,7 +76,13 @@ def test_as_anotacoes_vao_e_voltam_pelo_projeto():
     p = ProjetoSalvo(p.fontes, (vista, *p.vistas[1:]), p.layout, p.versao_do_aplicativo, p.modelos_de_captura)
     dados = json.loads(json.dumps(arq.para_dict(p)))
     assert dados["versao"] >= 6 and dados["vistas"][0]["anotacoes"][3] == {
-        "id": "d", "tipo": "cota", "x0": 0.1, "y0": -0.015, "x1": 0.1125, "faixa": 1}
+        "id": "d",
+        "tipo": "cota",
+        "x0": 0.1,
+        "y0": -0.015,
+        "x1": 0.1125,
+        "faixa": 1,
+    }
     assert arq.de_dict(dados) == p
     dados["vistas"][0]["anotacoes"].append(dict(dados["vistas"][0]["anotacoes"][0]))
     with pytest.raises(arq.ProjetoInvalido, match="duas anotações com o mesmo id"):
@@ -86,6 +97,7 @@ def test_as_anotacoes_vao_e_voltam_pelo_projeto():
 
 # ------------------------------------------------------------------ o desenho
 
+
 def test_cada_anotacao_na_faixa_dela_e_nas_unidades_do_eixo():
     pagina = dd.desenhar(_figura(), _com(*QUATRO), Dados(200_000), dpi=100)
     pagina.pixels()
@@ -94,7 +106,7 @@ def test_cada_anotacao_na_faixa_dela_e_nas_unidades_do_eixo():
     textos = {t.get_text(): t for t in tensao.texts}
     assert set(textos) == {"Pico", "$V_{max}$", "Afundamento"}
     pico = textos["Pico"]
-    assert isinstance(pico, Annotation) and pico.xy == pytest.approx((50.0, 0.2))            # ms e kV
+    assert isinstance(pico, Annotation) and pico.xy == pytest.approx((50.0, 0.2))  # ms e kV
     seta = textos["$V_{max}$"]
     assert seta.xy == pytest.approx((100.0, 0.25)) and seta.xyann == pytest.approx((200.0, 0.6))
     assert seta.arrowprops["arrowstyle"] == "-|>"
@@ -107,11 +119,11 @@ def test_cada_anotacao_na_faixa_dela_e_nas_unidades_do_eixo():
 
 
 def test_a_anotacao_fora_dos_limites_e_a_vista_que_sobrepoe():
-    fora = Anotacao("z", "texto", 5.0, 0.0, texto="longe")                         # depois do fim da janela
+    fora = Anotacao("z", "texto", 5.0, 0.0, texto="longe")  # depois do fim da janela
     com_ela = dd.desenhar(_figura(), _com(fora, *QUATRO), Dados(200_000), dpi=100)
     assert "longe" in [t.get_text() for t in com_ela.mpl.axes[0].texts]
     sem_ela = dd.desenhar(_figura(), _com(*QUATRO), Dados(200_000), dpi=100)
-    assert np.array_equal(com_ela.pixels(), sem_ela.pixels())                       # não aparece
+    assert np.array_equal(com_ela.pixels(), sem_ela.pixels())  # não aparece
     # Sobrepondo, a vista tem um eixo só, e todas as anotações vão nele.
     (eixo,) = dd.desenhar(_figura(), _com(*QUATRO, sobrepor=True), Dados(200_000), dpi=100).mpl.axes
     assert len(eixo.texts) == 5 and len(eixo.patches) == 1
@@ -141,8 +153,9 @@ def test_o_inset_amplia_o_trecho_com_a_reducao_nas_colunas_dele():
     # "Todos os pontos" conta os do inset também.
     assert dd.pontos(_figura(inset=inset), _com(), Dados(200_000)) == 2 * 200_000 + 4001
     # O y fixo; sem as ligações; o inset do espectro, em log.
-    pagina = dd.desenhar(_figura(inset=replace(inset, limites_y=(-5e-3, 5e-3), ligacoes=False)), _com(),
-                         Dados(200_000), dpi=100)
+    pagina = dd.desenhar(
+        _figura(inset=replace(inset, limites_y=(-5e-3, 5e-3), ligacoes=False)), _com(), Dados(200_000), dpi=100
+    )
     (dentro,) = pagina.mpl.axes[1].child_axes
     assert dentro.get_ylim() == pytest.approx((-5.0, 5.0)) and not pagina.mpl.axes[1].artists
 
@@ -152,18 +165,23 @@ def test_o_inset_do_espectro_em_log():
     niveis = -100 + 5 * rng.standard_normal(40_001)
     niveis[9000] = 0.0
     desenho = Desenho(niveis, construir(niveis)[0], Marcas((), float("nan"), ()), 0.0, 5.0)
-    vistas = {"e": replace(_vista("e", TENSAO, tipo="espectro", frequencia_log=True),
-                           anotacoes=(Anotacao("c", "cota", 40_000.0, -20.0, 50_000.0),))}
+    vistas = {
+        "e": replace(
+            _vista("e", TENSAO, tipo="espectro", frequencia_log=True),
+            anotacoes=(Anotacao("c", "cota", 40_000.0, -20.0, 50_000.0),),
+        )
+    }
     figura = Figura("f", "E", "ieee_1", paineis=(Painel("p", vista="e", inset=Inset((44_000.0, 46_000.0))),))
     pagina = dd.desenhar(figura, vistas, Dados(1000, espectro=desenho), dpi=100)
     (ax,) = pagina.mpl.axes
     (dentro,) = ax.child_axes
-    assert dentro.get_xscale() == "log" and dentro.get_xlim() == pytest.approx((44.0, 46.0))     # kHz
-    assert dentro.get_ylim()[1] > 0.0 > dentro.get_ylim()[0] > -130          # o pico de 0 dB e o ruído
+    assert dentro.get_xscale() == "log" and dentro.get_xlim() == pytest.approx((44.0, 46.0))  # kHz
+    assert dentro.get_ylim()[1] > 0.0 > dentro.get_ylim()[0] > -130  # o pico de 0 dB e o ruído
     assert [t.get_text() for t in ax.texts] == ["", "$\\Delta f$ = 10 kHz"]
 
 
 # ------------------------------------------------------------------ o pacote
+
 
 def test_o_pacote_com_um_inset_e_as_quatro_anotacoes(tmp_path, monkeypatch):
     figura = _figura(inset=Inset((0.2, 0.21), faixa=1), legenda="sup_esq")
@@ -187,33 +205,54 @@ def test_o_pacote_com_um_inset_e_as_quatro_anotacoes(tmp_path, monkeypatch):
 # ------------------------------------------------------------------ as anotações novas (o gráfico como caderno)
 
 PONTOS = tuple((0.3 + 0.002 * k, 300.0 + 150.0 * np.sin(k / 4)) for k in range(30))
-TODAS = (Anotacao("t", "texto", 0.05, 200.0, texto="Quadro", caixa=True, preenchimento="#facc15", fonte=11,
-                  negrito=True, italico=True),
-         Anotacao("s", "seta", 0.1, 250.0, 0.2, 600.0, "ponta aberta", cor="#ef4444", ponta="aberta", espessura=2),
-         Anotacao("b", "seta", 0.12, 100.0, 0.18, 0.0, cor="#3b82f6", ponta="circulo"),
-         Anotacao("l", "linha", 0.22, -200.0, 0.28, 200.0, "linha", traco="tracejado", opacidade=0.6),
-         Anotacao("r", "retangulo", 0.3, -400.0, 0.36, -100.0, "caixa", preenchimento="#22c55e", cor="#166534"),
-         Anotacao("e", "elipse", 0.37, 100.0, 0.45, 500.0, traco="pontilhado", espessura=3),
-         Anotacao("n", "nivel", 0.02, 450.0, cor="#f97316"),
-         Anotacao("m", "marcador", 0.25, 500.0, texto="máx", forma="estrela", cor="#a855f7"),
-         Anotacao("d", "desenho", 0.0, 0.0, pontos=PONTOS, cor="#ec4899", espessura=3,
-                  pressoes=tuple(0.2 + 0.8 * k / 29 for k in range(30))),
-         Anotacao("d2", "desenho", 0.0, 0.0, pontos=((0.4, -300.0), (0.42, -350.0), (0.44, -320.0))))
+TODAS = (
+    Anotacao(
+        "t",
+        "texto",
+        0.05,
+        200.0,
+        texto="Quadro",
+        caixa=True,
+        preenchimento="#facc15",
+        fonte=11,
+        negrito=True,
+        italico=True,
+    ),
+    Anotacao("s", "seta", 0.1, 250.0, 0.2, 600.0, "ponta aberta", cor="#ef4444", ponta="aberta", espessura=2),
+    Anotacao("b", "seta", 0.12, 100.0, 0.18, 0.0, cor="#3b82f6", ponta="circulo"),
+    Anotacao("l", "linha", 0.22, -200.0, 0.28, 200.0, "linha", traco="tracejado", opacidade=0.6),
+    Anotacao("r", "retangulo", 0.3, -400.0, 0.36, -100.0, "caixa", preenchimento="#22c55e", cor="#166534"),
+    Anotacao("e", "elipse", 0.37, 100.0, 0.45, 500.0, traco="pontilhado", espessura=3),
+    Anotacao("n", "nivel", 0.02, 450.0, cor="#f97316"),
+    Anotacao("m", "marcador", 0.25, 500.0, texto="máx", forma="estrela", cor="#a855f7"),
+    Anotacao(
+        "d",
+        "desenho",
+        0.0,
+        0.0,
+        pontos=PONTOS,
+        cor="#ec4899",
+        espessura=3,
+        pressoes=tuple(0.2 + 0.8 * k / 29 for k in range(30)),
+    ),
+    Anotacao("d2", "desenho", 0.0, 0.0, pontos=((0.4, -300.0), (0.42, -350.0), (0.44, -320.0))),
+)
 
 
 def test_os_tipos_novos_o_estilo_e_o_que_o_modelo_recusa():
-    for criar, mensagem in [(lambda: Anotacao("x", "retangulo", 0, 0, 1, 0), "dois y diferentes"),
-                            (lambda: Anotacao("x", "desenho", 0, 0), "pelo menos um ponto"),
-                            (lambda: Anotacao("x", "desenho", 0, 0, pontos=((0, 0),), pressoes=(0.5, 0.5)),
-                             "uma pressão para cada ponto"),
-                            (lambda: Anotacao("x", "texto", 0, pontos=((0, 0),)), "só o desenho tem pontos"),
-                            (lambda: Anotacao("x", "texto", 0, cor="vermelho"), "a cor inválida"),
-                            (lambda: Anotacao("x", "texto", 0, espessura=100), "a espessura vai de 0"),
-                            (lambda: Anotacao("x", "texto", 0, fonte=200), "o tamanho da fonte"),
-                            (lambda: Anotacao("x", "texto", 0, opacidade=0), "a opacidade fora"),
-                            (lambda: Anotacao("x", "texto", 0, traco="ondulado"), "o traço desconhecido"),
-                            (lambda: Anotacao("x", "seta", 0, 0, 1, ponta="dupla2"), "a ponta da seta"),
-                            (lambda: Anotacao("x", "nivel", 0, 0, 1), "só um ponto")]:
+    for criar, mensagem in [
+        (lambda: Anotacao("x", "retangulo", 0, 0, 1, 0), "dois y diferentes"),
+        (lambda: Anotacao("x", "desenho", 0, 0), "pelo menos um ponto"),
+        (lambda: Anotacao("x", "desenho", 0, 0, pontos=((0, 0),), pressoes=(0.5, 0.5)), "uma pressão para cada ponto"),
+        (lambda: Anotacao("x", "texto", 0, pontos=((0, 0),)), "só o desenho tem pontos"),
+        (lambda: Anotacao("x", "texto", 0, cor="vermelho"), "a cor inválida"),
+        (lambda: Anotacao("x", "texto", 0, espessura=100), "a espessura vai de 0"),
+        (lambda: Anotacao("x", "texto", 0, fonte=200), "o tamanho da fonte"),
+        (lambda: Anotacao("x", "texto", 0, opacidade=0), "a opacidade fora"),
+        (lambda: Anotacao("x", "texto", 0, traco="ondulado"), "o traço desconhecido"),
+        (lambda: Anotacao("x", "seta", 0, 0, 1, ponta="dupla2"), "a ponta da seta"),
+        (lambda: Anotacao("x", "nivel", 0, 0, 1), "só um ponto"),
+    ]:
         with pytest.raises(AnotacaoInvalida, match=mensagem):
             criar()
     # O retângulo em ordem; o desenho com x0 e y0 do primeiro ponto; mover e esticar.
@@ -224,8 +263,18 @@ def test_os_tipos_novos_o_estilo_e_o_que_o_modelo_recusa():
     assert d.esticada((1, 3, 2, 4), (0, 4, 2, 6)).pontos == ((0.0, 2.0), (4.0, 6.0))
     # O JSON só leva o que sai do padrão, e volta igual.
     dados = json.loads(json.dumps([anot.para_dict(a) for a in TODAS]))
-    assert dados[0] == {"id": "t", "tipo": "texto", "x0": 0.05, "y0": 200.0, "texto": "Quadro", "preenchimento":
-                        "#facc15", "fonte": 11.0, "negrito": True, "italico": True, "caixa": True}
+    assert dados[0] == {
+        "id": "t",
+        "tipo": "texto",
+        "x0": 0.05,
+        "y0": 200.0,
+        "texto": "Quadro",
+        "preenchimento": "#facc15",
+        "fonte": 11.0,
+        "negrito": True,
+        "italico": True,
+        "caixa": True,
+    }
     assert "x0" not in dados[8] and len(dados[8]["pontos"]) == 30
     assert anot.lista_de_dict(dados, "a vista") == TODAS
     assert anot.rotulo(TODAS[3]) == "Linha: linha" and anot.texto_do_nivel(TODAS[6], "V") == "450 V"
@@ -240,7 +289,7 @@ def test_os_tipos_novos_na_figura_e_no_pacote(tmp_path, monkeypatch):
     assert any(t.get_bbox_patch() is not None for t in tensao.texts if t.get_text() == "Quadro")
     cores = {to_hex(linha.get_color()) for linha in tensao.lines}
     assert {"#166534", "#f97316", "#a855f7", "#ec4899"} <= cores
-    assert any(p.get_xy().shape[0] == 5 for p in tensao.patches if hasattr(p, "get_xy"))   # o fundo do retângulo
+    assert any(p.get_xy().shape[0] == 5 for p in tensao.patches if hasattr(p, "get_xy"))  # o fundo do retângulo
     figura = _figura(legenda="sup_esq")
     monkeypatch.setitem(CASOS, "todas", lambda: (figura, _com(*TODAS), Dados(100_000)))
     _figura_, pasta, _nomes = _empacotar(tmp_path, "todas")

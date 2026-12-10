@@ -19,6 +19,7 @@ if TYPE_CHECKING:
 
 def _desenhar_o_espectro(eixo, plano: _Plano, figura: Figura, textos: dict, suavizar: bool) -> list[_Curva]:
     from matplotlib.ticker import NullFormatter  # sob demanda (EST-04): importar o desenho não carrega o Matplotlib
+
     _aplicar_a_paleta(plano, figura)
     painel = plano.painel
     fator_x, prefixo_x = _prefixo("Hz", max(abs(plano.janela[0]), abs(plano.janela[1])), painel.prefixo_x)
@@ -27,12 +28,14 @@ def _desenhar_o_espectro(eixo, plano: _Plano, figura: Figura, textos: dict, suav
     curvas, linhas = [], []
     for alvo, series in ((eixo, plano.espectros), (direito, plano.direita)):
         for s in series:
-            linha = _plotar(alvo, painel, s.traco, s.cor, s.nome, s.tracejado, suavizar, ordem[s.traco],
-                         plano.paleta.get(s.traco))
+            linha = _plotar(
+                alvo, painel, s.traco, s.cor, s.nome, s.tracejado, suavizar, ordem[s.traco], plano.paleta.get(s.traco)
+            )
             linhas.append(linha)
             d = s.desenho
-            curvas.append(_Curva(linha, alvo, d.niveis, d.piramide, d.f0, d.df, fator_x,
-                                 desenho_log=d if plano.log else None))
+            curvas.append(
+                _Curva(linha, alvo, d.niveis, d.piramide, d.f0, d.df, fator_x, desenho_log=d if plano.log else None)
+            )
     if plano.log:
         eixo.set_xscale("log")
     eixo.set_xlim(plano.janela[0] * fator_x, plano.janela[1] * fator_x)
@@ -63,17 +66,26 @@ def _desenhar_o_espectro(eixo, plano: _Plano, figura: Figura, textos: dict, suav
 def _inset_do_espectro(eixo, plano: _Plano, figura: Figura, suavizar: bool, fator_x: float) -> list[_Curva]:
     inset, painel = plano.painel.inset, plano.painel
     dentro = eixo.inset_axes(inset.posicao)
-    eixo._sh_inset = tuple(inset.posicao)          # a legenda automática foge dele
+    eixo._sh_inset = tuple(inset.posicao)  # a legenda automática foge dele
     dentro._sh_e_inset = True
     ordem = _ordem_dos_marcadores(painel, [s.traco for s in plano.espectros])
     curvas = []
     for s in plano.espectros:
-        linha = _plotar(dentro, painel, s.traco, s.cor, s.nome, s.tracejado, suavizar, ordem[s.traco],
-                         plano.paleta.get(s.traco))
+        linha = _plotar(
+            dentro, painel, s.traco, s.cor, s.nome, s.tracejado, suavizar, ordem[s.traco], plano.paleta.get(s.traco)
+        )
         d = s.desenho
-        curvas.append(_Curva(linha, dentro, d.niveis, d.piramide, d.f0, d.df, fator_x,
-                             desenho_log=d if plano.log else None))
+        curvas.append(
+            _Curva(linha, dentro, d.niveis, d.piramide, d.f0, d.df, fator_x, desenho_log=d if plano.log else None)
+        )
     limites_y = inset.limites_y or _limites_do_espectro(plano.espectros, inset.limites_x)
-    _eixo_do_inset(eixo, dentro, inset, figura, (inset.limites_x[0] * fator_x, inset.limites_x[1] * fator_x),
-                   limites_y, log=plano.log)
+    _eixo_do_inset(
+        eixo,
+        dentro,
+        inset,
+        figura,
+        (inset.limites_x[0] * fator_x, inset.limites_x[1] * fator_x),
+        limites_y,
+        log=plano.log,
+    )
     return curvas

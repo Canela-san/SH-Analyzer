@@ -46,7 +46,7 @@ def celulas(linha: str) -> list[str]:
         posicoes = [-1, *posicoes]
     if posicoes[-1] != len(corpo) - 1:
         posicoes = [*posicoes, len(corpo)]
-    return [corpo[a + 1:b].strip() for a, b in zip(posicoes, posicoes[1:])]
+    return [corpo[a + 1 : b].strip() for a, b in zip(posicoes, posicoes[1:])]
 
 
 def e_separacao(linha: str) -> bool:
@@ -82,7 +82,7 @@ def alinhar(linhas: list[str]) -> list[str]:
     vale para todas."""
     if not linhas:
         return []
-    recuo = linhas[0][:len(linhas[0]) - len(linhas[0].lstrip())]
+    recuo = linhas[0][: len(linhas[0]) - len(linhas[0].lstrip())]
     tabela = [celulas(linha) for linha in linhas]
     n = max(len(t) for t in tabela)
     tabela = [t + [""] * (n - len(t)) for t in tabela]
@@ -92,8 +92,7 @@ def alinhar(linhas: list[str]) -> list[str]:
         if sep:
             alinhamentos = [_alinhamento(c) for c in t]
             break
-    larguras = [max([LARGURA_MINIMA] + [len(t[j]) for t, sep in zip(tabela, separacao) if not sep])
-                for j in range(n)]
+    larguras = [max([LARGURA_MINIMA] + [len(t[j]) for t, sep in zip(tabela, separacao) if not sep]) for j in range(n)]
     saida = []
     for t, sep in zip(tabela, separacao):
         partes = []
@@ -107,7 +106,7 @@ def celula_na_posicao(linha: str, coluna: int) -> int:
     """Em que célula (0, 1, ...) está a posição ``coluna`` da linha."""
     posicoes = separadores(linha)
     antes = sum(1 for p in posicoes if p < coluna)
-    primeira = bool(posicoes) and not linha[:posicoes[0]].strip()     # a linha começa com "|"
+    primeira = bool(posicoes) and not linha[: posicoes[0]].strip()  # a linha começa com "|"
     return max(0, antes - 1 if primeira else antes)
 
 
@@ -116,7 +115,7 @@ def conteudo_da_celula(linha: str, indice: int) -> tuple[int, int]:
     vazia, os dois no lugar do cursor, depois do espaço que segue o ``|``)."""
     posicoes = separadores(linha)
     a, b = posicoes[indice], posicoes[indice + 1]
-    texto = linha[a + 1:b]
+    texto = linha[a + 1 : b]
     if not texto.strip():
         inicio = min(a + 2, b)
         return inicio, inicio
@@ -127,9 +126,17 @@ def conteudo_da_celula(linha: str, indice: int) -> tuple[int, int]:
 def linha_vazia(linhas: list[str], n: int | None = None) -> str:
     """Uma linha de células vazias com o número de colunas da tabela (``linhas``), já no recuo dela."""
     n = n if n is not None else max(len(celulas(linha)) for linha in linhas)
-    recuo = linhas[0][:len(linhas[0]) - len(linhas[0].lstrip())] if linhas else ""
+    recuo = linhas[0][: len(linhas[0]) - len(linhas[0].lstrip())] if linhas else ""
     return recuo + "|" + "|".join([" "] * n) + "|"
 
 
-__all__ = ["alinhar", "bloco_da_tabela", "celula_na_posicao", "celulas", "conteudo_da_celula", "e_linha_de_tabela",
-           "e_separacao", "linha_vazia"]
+__all__ = [
+    "alinhar",
+    "bloco_da_tabela",
+    "celula_na_posicao",
+    "celulas",
+    "conteudo_da_celula",
+    "e_linha_de_tabela",
+    "e_separacao",
+    "linha_vazia",
+]

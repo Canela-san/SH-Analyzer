@@ -122,7 +122,7 @@ def fato(nome: str, valor: str, mono: bool = False) -> QWidget:
 
 
 def ha_quanto_tempo(segundos: float | None) -> str:
-    """"3 h 12 min", "4 dias": quanto a placa está ligada."""
+    """ "3 h 12 min", "4 dias": quanto a placa está ligada."""
     if segundos is None:
         return ""
     s = int(segundos)
@@ -170,11 +170,13 @@ class Diff(TextoMono):
 
     def linhas(self) -> list[tuple[str, str]]:
         """As linhas que mudam, como ``("+", linha)`` e ``("-", linha)`` (para os testes e o caderno)."""
-        return [(x[0], x[1:]) for x in self.toPlainText().splitlines()
-                if x[:1] in "+-" and not x.startswith(("+++", "---"))]
+        return [
+            (x[0], x[1:]) for x in self.toPlainText().splitlines() if x[:1] in "+-" and not x.startswith(("+++", "---"))
+        ]
 
 
 # ------------------------------------------------------------------ as ações do sistema
+
 
 def descrever_acao(acao: AcaoDoSistema, agora: float | None = None) -> tuple[str, str, str]:
     """``(nível, selo, texto)`` da ação, para o cartão dela."""
@@ -183,27 +185,50 @@ def descrever_acao(acao: AcaoDoSistema, agora: float | None = None) -> tuple[str
     copia = d.get("copia")
     sobre_a_copia = traduzir(" A cópia de antes ficou em {}.").format(copia) if copia else ""
     if acao.estado == "rodando" and acao.nome == "parar_ler_adc":
-        return "info", traduzir("parando"), traduzir("Parando o ler_adc como o Ctrl+C (o INT: ele fecha o arquivo e "
-                                                     "para a PRU)…")
+        return (
+            "info",
+            traduzir("parando"),
+            traduzir("Parando o ler_adc como o Ctrl+C (o INT: ele fecha o arquivo e para a PRU)…"),
+        )
     if acao.estado == "rodando":
         if acao.energia is not None and (d.get("gravado") or d.get("feito") or acao.nome in ("reiniciar", "desligar")):
-            return "info", traduzir("pedindo"), (traduzir("Pedindo o reinício à placa…") if acao.energia == "reiniciar"
-                                                 else traduzir("Pedindo o desligamento à placa…"))
+            return (
+                "info",
+                traduzir("pedindo"),
+                (
+                    traduzir("Pedindo o reinício à placa…")
+                    if acao.energia == "reiniciar"
+                    else traduzir("Pedindo o desligamento à placa…")
+                ),
+            )
         if acao.nome in ("gravar_uenv", "restaurar_uenv"):
             return "info", traduzir("gravando"), traduzir("Gravando o /boot/uEnv.txt, com a cópia de segurança…")
-        textos = {"servico": (traduzir("Ligando o {}…") if d.get("ligar") else traduzir("Desligando o {}…")).format(
-                      d.get("unidade", "")),
-                  "limpar": traduzir("Limpando…"), "expandir": traduzir("Mudando a tabela de partições…"),
-                  "trocar_senha": traduzir("Trocando a senha (o chpasswd)…")}
+        textos = {
+            "servico": (traduzir("Ligando o {}…") if d.get("ligar") else traduzir("Desligando o {}…")).format(
+                d.get("unidade", "")
+            ),
+            "limpar": traduzir("Limpando…"),
+            "expandir": traduzir("Mudando a tabela de partições…"),
+            "trocar_senha": traduzir("Trocando a senha (o chpasswd)…"),
+        }
         return "info", traduzir("rodando"), textos.get(acao.nome, traduzir("Rodando…"))
     if acao.estado == "esperando_a_placa":
         segundos = int(agora - acao.pediu_em) if acao.pediu_em is not None else 0
         if acao.energia == "reiniciar":
-            return "info", traduzir("reiniciando"), traduzir(
-                "A placa está reiniciando ({} s): ela volta sozinha, e a conexão também (a de verdade leva cerca de "
-                "1 min).").format(segundos) + sobre_a_copia
-        return "info", traduzir("desligando"), traduzir(
-            "Esperando a placa desligar ({} s): ainda não a tire da tomada.").format(segundos)
+            return (
+                "info",
+                traduzir("reiniciando"),
+                traduzir(
+                    "A placa está reiniciando ({} s): ela volta sozinha, e a conexão também (a de verdade leva cerca de "
+                    "1 min)."
+                ).format(segundos)
+                + sobre_a_copia,
+            )
+        return (
+            "info",
+            traduzir("desligando"),
+            traduzir("Esperando a placa desligar ({} s): ainda não a tire da tomada.").format(segundos),
+        )
     if acao.estado == "feita":
         voltou = d.get("voltou_em_s")
         em = traduzir(" em {} s").format(int(voltou)) if voltou is not None else ""
@@ -216,44 +241,70 @@ def descrever_acao(acao: AcaoDoSistema, agora: float | None = None) -> tuple[str
         elif acao.nome == "reiniciar":
             texto_ = traduzir("A placa reiniciou e voltou{}.").format(em)
         elif acao.nome == "servico":
-            texto_ = (traduzir("O {} está ligado: roda agora e sobe nos próximos boots.") if d.get("ligar") else
-                      traduzir("O {} está desligado: parou e não sobe mais no boot.")).format(d.get("unidade", ""))
+            texto_ = (
+                traduzir("O {} está ligado: roda agora e sobe nos próximos boots.")
+                if d.get("ligar")
+                else traduzir("O {} está desligado: parou e não sobe mais no boot.")
+            ).format(d.get("unidade", ""))
         elif acao.nome == "limpar":
             if d.get("qual") == "tarefas":
                 texto_ = traduzir("{} tarefa(s) terminada(s) apagada(s).").format(d.get("resultado") or 0)
             else:
                 texto_ = traduzir("Limpo (ocupava {}).").format(formatar_bytes(d.get("antes") or 0))
         elif acao.nome == "expandir":
-            texto_ = (traduzir("A partição vai até o fim do cartão, e a placa voltou{}: o sistema de arquivos "
-                               "cresceu.").format(em) if acao.energia == "reiniciar" else
-                      traduzir("A tabela de partições mudou: o sistema de arquivos cresce no próximo boot (Sistema, "
-                               "Reiniciar)."))
+            texto_ = (
+                traduzir(
+                    "A partição vai até o fim do cartão, e a placa voltou{}: o sistema de arquivos cresceu."
+                ).format(em)
+                if acao.energia == "reiniciar"
+                else traduzir(
+                    "A tabela de partições mudou: o sistema de arquivos cresce no próximo boot (Sistema, Reiniciar)."
+                )
+            )
         elif acao.nome == "trocar_senha":
-            texto_ = traduzir("Senha trocada: vale para o SSH e para o sudo da placa, daí em diante.") + " " + (
-                traduzir("O cofre do sistema guarda a nova.") if d.get("no_cofre") else
-                traduzir("O cofre do sistema não guarda senha desta placa."))
+            texto_ = (
+                traduzir("Senha trocada: vale para o SSH e para o sudo da placa, daí em diante.")
+                + " "
+                + (
+                    traduzir("O cofre do sistema guarda a nova.")
+                    if d.get("no_cofre")
+                    else traduzir("O cofre do sistema não guarda senha desta placa.")
+                )
+            )
         elif acao.nome == "parar_ler_adc":
             dito = d.get("dito", "")
-            texto_ = (traduzir("O ler_adc parou (PID {}).").format(dito.split(":", 1)[1].strip())
-                      if dito.startswith("parado:") else traduzir("Nenhum ler_adc rodava mais na placa."))
+            texto_ = (
+                traduzir("O ler_adc parou (PID {}).").format(dito.split(":", 1)[1].strip())
+                if dito.startswith("parado:")
+                else traduzir("Nenhum ler_adc rodava mais na placa.")
+            )
         else:
             texto_ = traduzir("A placa desligou: já pode tirar da tomada.")
         if acao.energia == "reiniciar":
-            texto_ += " " + traduzir("Os pinos da PRU voltam ao padrão a cada boot: a próxima captura os configura "
-                                     "(como o setup.sh).")
+            texto_ += " " + traduzir(
+                "Os pinos da PRU voltam ao padrão a cada boot: a próxima captura os configura (como o setup.sh)."
+            )
         if acao.mensagem:
             texto_ += " " + frase(acao.mensagem)
-        selo = {"gravar_uenv": "gravado", "restaurar_uenv": "restaurado", "reiniciar": "reiniciada",
-                "desligar": "desligada", "parar_ler_adc": "parado", "servico": "feito", "limpar": "limpo",
-                "expandir": "expandida", "trocar_senha": "trocada"}.get(acao.nome, "feita")
+        selo = {
+            "gravar_uenv": "gravado",
+            "restaurar_uenv": "restaurado",
+            "reiniciar": "reiniciada",
+            "desligar": "desligada",
+            "parar_ler_adc": "parado",
+            "servico": "feito",
+            "limpar": "limpo",
+            "expandir": "expandida",
+            "trocar_senha": "trocada",
+        }.get(acao.nome, "feita")
         return "ok", traduzir(selo), texto_
     if acao.estado == "falhou":
         texto_ = frase(acao.mensagem) or traduzir("A ação falhou.")
         if d.get("gravado") and acao.energia == "reiniciar":
             texto_ += " " + traduzir(
                 "O uEnv.txt novo já está gravado.{} Se a placa não voltar, a serial mostra o boot dela; para "
-                "desfazer, restaure a cópia (na placa: sudo cp {} /boot/uEnv.txt && sudo reboot).").format(
-                sobre_a_copia, copia or "/boot/uEnv.txt.sh-analyzer-…")
+                "desfazer, restaure a cópia (na placa: sudo cp {} /boot/uEnv.txt && sudo reboot)."
+            ).format(sobre_a_copia, copia or "/boot/uEnv.txt.sh-analyzer-…")
         return "erro", traduzir("falhou"), texto_
     return "aviso", traduzir("esperando você"), frase(acao.mensagem)
 
@@ -300,8 +351,10 @@ class CartaoDaAcao(QFrame):
             self._relogio.stop()
             return
         nivel, selo, texto_ = descrever_acao(a)
-        self.titulo.setText(traduzir(a.titulo) + (traduzir(" e reiniciar") if a.energia == "reiniciar"
-                                                  and a.nome.endswith("uenv") else ""))
+        self.titulo.setText(
+            traduzir(a.titulo)
+            + (traduzir(" e reiniciar") if a.energia == "reiniciar" and a.nome.endswith("uenv") else "")
+        )
         self.selo.definir(nivel, selo)
         self.texto.setText(texto_)
         diff = a.detalhes.get("diff", "")
@@ -325,10 +378,23 @@ class DialogoDaAcao(AparecerEsmaecendo, QDialog):
 
     ``comecar(senha, guardar, reiniciar_depois, mesmo_capturando) -> bool`` começa a ação."""
 
-    def __init__(self, sistema: SistemaDaPlaca, *, janela: str, titulo: str, explicacao: str, confirmar: str,
-                 comecar, diff: str = "", comando: str = "", reiniciar_depois: bool | None = None,
-                 captura_rodando: bool = False, perigo: bool = False, rotulo_do_reinicio: str = "",
-                 parent: QWidget | None = None):
+    def __init__(
+        self,
+        sistema: SistemaDaPlaca,
+        *,
+        janela: str,
+        titulo: str,
+        explicacao: str,
+        confirmar: str,
+        comecar,
+        diff: str = "",
+        comando: str = "",
+        reiniciar_depois: bool | None = None,
+        captura_rodando: bool = False,
+        perigo: bool = False,
+        rotulo_do_reinicio: str = "",
+        parent: QWidget | None = None,
+    ):
         super().__init__(parent)
         self.setObjectName("dialogo_da_acao")
         self.setWindowModality(Qt.WindowModality.WindowModal)
@@ -344,8 +410,9 @@ class DialogoDaAcao(AparecerEsmaecendo, QDialog):
         self.diff = Diff(10)
         self.diff.setPlainText(diff)
         self.diff.setVisible(bool(diff))
-        self.reiniciar_depois = QCheckBox(rotulo_do_reinicio or traduzir(
-            "Reiniciar a placa logo depois (o uEnv.txt só vale no próximo boot)"))
+        self.reiniciar_depois = QCheckBox(
+            rotulo_do_reinicio or traduzir("Reiniciar a placa logo depois (o uEnv.txt só vale no próximo boot)")
+        )
         self.reiniciar_depois.setObjectName("reiniciar_depois")
         self.reiniciar_depois.setChecked(bool(reiniciar_depois))
         self.reiniciar_depois.setVisible(reiniciar_depois is not None)
@@ -399,8 +466,17 @@ class DialogoDaAcao(AparecerEsmaecendo, QDialog):
         coluna.setContentsMargins(24, 20, 24, 18)
         coluna.setSpacing(12)
         coluna.setSizeConstraint(QVBoxLayout.SizeConstraint.SetFixedSize)
-        for widget in (self.titulo, self.explicacao, self.diff, self.reiniciar_depois, self.cortar, self.comando,
-                       self.caixa_da_senha, self.mensagem, self.barra):
+        for widget in (
+            self.titulo,
+            self.explicacao,
+            self.diff,
+            self.reiniciar_depois,
+            self.cortar,
+            self.comando,
+            self.caixa_da_senha,
+            self.mensagem,
+            self.barra,
+        ):
             widget.setFixedWidth(LARGURA_DO_DIALOGO - 48)
             coluna.addWidget(widget)
         coluna.addLayout(botoes)
@@ -409,8 +485,9 @@ class DialogoDaAcao(AparecerEsmaecendo, QDialog):
 
     def _rotular(self) -> None:
         if not self.reiniciar_depois.isHidden():
-            self.confirmar.setText(self._texto_de_confirmar + (traduzir(" e reiniciar")
-                                                               if self.reiniciar_depois.isChecked() else ""))
+            self.confirmar.setText(
+                self._texto_de_confirmar + (traduzir(" e reiniciar") if self.reiniciar_depois.isChecked() else "")
+            )
 
     def _confirmar(self) -> None:
         senha = self.campo_senha.text() if self.caixa_da_senha.isVisible() else None
@@ -443,7 +520,7 @@ class DialogoDaAcao(AparecerEsmaecendo, QDialog):
         if rodando:
             return
         if not a.esperando_o_usuario:
-            self.accept()                        # segue sozinha (ou terminou): o cartão da página mostra
+            self.accept()  # segue sozinha (ou terminou): o cartão da página mostra
             return
         if a.estado in ("precisa_da_senha", "senha_recusada"):
             self.caixa_da_senha.show()
@@ -458,7 +535,7 @@ class DialogoDaAcao(AparecerEsmaecendo, QDialog):
     def reject(self) -> None:
         a = self.sistema.acao
         if a is not None and a.estado == "rodando" and self._comecou:
-            return                               # começou: espera a placa responder
+            return  # começou: espera a placa responder
         if self._comecou and a is not None and a.esperando_o_usuario:
             self.sistema.dispensar()
         super().reject()
@@ -470,10 +547,19 @@ class DialogoDaSenhaNova(DialogoDaAcao):
     têm. A nova nunca vai numa linha de comando: pelo stdin, até o ``chpasswd``."""
 
     def __init__(self, sistema: SistemaDaPlaca, *, comando: str = "", parent: QWidget | None = None):
-        super().__init__(sistema, janela=traduzir("Trocar a senha"), titulo=traduzir("Trocar a senha da placa"),
-                         explicacao=traduzir("A senha nova vale para o SSH e para o sudo da placa, daí em diante. O "
-                                             "aplicativo continua entrando pela chave dele."),
-                         confirmar=traduzir("Trocar a senha"), comando=comando, comecar=self._trocar, parent=parent)
+        super().__init__(
+            sistema,
+            janela=traduzir("Trocar a senha"),
+            titulo=traduzir("Trocar a senha da placa"),
+            explicacao=traduzir(
+                "A senha nova vale para o SSH e para o sudo da placa, daí em diante. O "
+                "aplicativo continua entrando pela chave dele."
+            ),
+            confirmar=traduzir("Trocar a senha"),
+            comando=comando,
+            comecar=self._trocar,
+            parent=parent,
+        )
         self.setObjectName("dialogo_da_senha_nova")
         self.nova = QLineEdit()
         self.nova.setObjectName("senha_nova")
@@ -486,7 +572,7 @@ class DialogoDaSenhaNova(DialogoDaAcao):
         self.guardar_a_nova = QCheckBox(traduzir("Guardar a senha nova no cofre do sistema"))
         self.guardar_a_nova.setObjectName("guardar_a_senha_nova")
         self.campo_senha.setPlaceholderText(traduzir("a senha de agora (a do sudo)"))
-        self.guardar.hide()                       # a de agora não vai para o cofre: ela deixa de valer
+        self.guardar.hide()  # a de agora não vai para o cofre: ela deixa de valer
         coluna = self.layout()
         indice = coluna.indexOf(self.explicacao) + 1
         for i, w in enumerate((self.nova, self.de_novo, self.guardar_a_nova)):
@@ -524,4 +610,3 @@ class DialogoDaSenhaNova(DialogoDaAcao):
             self.nova.clear()
             self.de_novo.clear()
         super().reject()
-

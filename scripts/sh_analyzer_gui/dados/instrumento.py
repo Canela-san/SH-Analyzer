@@ -39,8 +39,9 @@ PONTOS_DO_CICLO_MEDIO = 1000
 BORDAS = ("subindo", "descendo")
 
 
-def disparos(x: np.ndarray, nivel: float, borda: str = "subindo", histerese: float = 0.0,
-             tempo_morto: float = 0.0) -> np.ndarray:
+def disparos(
+    x: np.ndarray, nivel: float, borda: str = "subindo", histerese: float = 0.0, tempo_morto: float = 0.0
+) -> np.ndarray:
     """Os instantes (em amostras de ``x``, com fração) dos disparos: ``x`` cruza ``nivel`` na ``borda`` depois de ter
     estado do outro lado a ``histerese`` dele; e cada um a pelo menos ``tempo_morto`` amostras do anterior."""
     if borda not in BORDAS:
@@ -50,7 +51,7 @@ def disparos(x: np.ndarray, nivel: float, borda: str = "subindo", histerese: flo
         y = -y
     h = abs(histerese)
     acima = y >= 0
-    candidatos = np.nonzero(acima[1:] & ~acima[:-1])[0] + 1          # y passa de < 0 a >= 0 entre i-1 e i
+    candidatos = np.nonzero(acima[1:] & ~acima[:-1])[0] + 1  # y passa de < 0 a >= 0 entre i-1 e i
     if not len(candidatos):
         return np.zeros(0)
     # o gatilho de Schmitt: um cruzamento só vale se o sinal esteve abaixo de −histerese depois do cruzamento
@@ -114,10 +115,20 @@ class Disparo:
         return float(np.std(p)) if len(p) > 1 else math.nan
 
 
-def disparos_do_trecho(trecho: TrechoDoTraco, nivel: float, borda: str, histerese: float, antes_s: float,
-                       depois_s: float, *, tempo_morto_s: float = 0.0, rejeitar_af_hz: float = 0.0,
-                       maximo: int = MAXIMO_DE_CICLOS, pedaco: int = PEDACO,
-                       cancelado: Callable[[], bool] | None = None) -> Disparo:
+def disparos_do_trecho(
+    trecho: TrechoDoTraco,
+    nivel: float,
+    borda: str,
+    histerese: float,
+    antes_s: float,
+    depois_s: float,
+    *,
+    tempo_morto_s: float = 0.0,
+    rejeitar_af_hz: float = 0.0,
+    maximo: int = MAXIMO_DE_CICLOS,
+    pedaco: int = PEDACO,
+    cancelado: Callable[[], bool] | None = None,
+) -> Disparo:
     """Os disparos do trecho, lidos em pedaços, com a janela inteira (``antes_s``, ``depois_s``) dentro dele; até
     ``maximo``. As janelas podem se sobrepor (uma de dois ciclos tem um disparo a cada ciclo: a persistência e o
     ciclo médio usam todos); ``tempo_morto_s`` afasta os disparos, como o *holdoff* do osciloscópio;
@@ -127,7 +138,7 @@ def disparos_do_trecho(trecho: TrechoDoTraco, nivel: float, borda: str, histeres
     antes, depois = antes_s * taxa, depois_s * taxa
     instantes: list[float] = []
     ultimo = -math.inf
-    sobra = int(antes + depois) + 2                     # o pedaço começa antes: o gatilho se arma de novo ali
+    sobra = int(antes + depois) + 2  # o pedaço começa antes: o gatilho se arma de novo ali
     margem = int(math.ceil(CICLOS_DA_MARGEM_DO_FILTRO * taxa / rejeitar_af_hz)) if rejeitar_af_hz > 0 else 0
     pos = trecho.inicio
     while pos < trecho.fim and len(instantes) < maximo:
@@ -136,12 +147,16 @@ def disparos_do_trecho(trecho: TrechoDoTraco, nivel: float, borda: str, histeres
         b = min(trecho.fim, pos + max(pedaco, 4 * sobra))
         a = max(trecho.inicio, pos - sobra)
         a_lido, b_lido = max(trecho.inicio, a - margem), min(trecho.fim, b + margem)
-        x = sinal_de_disparo(ler(trecho, a_lido, b_lido), taxa, rejeitar_af_hz)[a - a_lido:b - a_lido]
+        x = sinal_de_disparo(ler(trecho, a_lido, b_lido), taxa, rejeitar_af_hz)[a - a_lido : b - a_lido]
         achados = disparos(x, nivel, borda, histerese) + a
         for t in achados:
-            if t <= ultimo + 0.5 or t - ultimo < tempo_morto_s * taxa or t - antes < trecho.inicio \
-                    or t + depois > trecho.fim - 1:
-                continue                     # o mesmo de um pedaço anterior, o tempo morto, a janela fora do trecho
+            if (
+                t <= ultimo + 0.5
+                or t - ultimo < tempo_morto_s * taxa
+                or t - antes < trecho.inicio
+                or t + depois > trecho.fim - 1
+            ):
+                continue  # o mesmo de um pedaço anterior, o tempo morto, a janela fora do trecho
             instantes.append(float(t))
             ultimo = t
             if len(instantes) >= maximo:
@@ -158,12 +173,13 @@ class Densidade:
     contagens: np.ndarray
     tempo: tuple[float, float]
     valor: tuple[float, float]
-    amostras: int               # as amostras que caíram dentro (a soma das contagens)
-    fora: int                   # as que ficaram fora da faixa de valores
+    amostras: int  # as amostras que caíram dentro (a soma das contagens)
+    fora: int  # as que ficaram fora da faixa de valores
 
 
-def _janelas(trecho: TrechoDoTraco, deslocamento: float, instantes: np.ndarray, antes: float, depois: float,
-             cancelado=None):
+def _janelas(
+    trecho: TrechoDoTraco, deslocamento: float, instantes: np.ndarray, antes: float, depois: float, cancelado=None
+):
     """Cada ciclo: os índices (do canal do traço) e os tempos relativos ao disparo (em amostras do traço), com o
     ``deslocamento`` (em amostras do traço) entre o tempo do disparo e o do traço."""
     n = len(trecho.captura.canal(trecho.numero).amostras)
@@ -177,9 +193,18 @@ def _janelas(trecho: TrechoDoTraco, deslocamento: float, instantes: np.ndarray, 
         yield i0, i1, np.arange(i0, i1) - centro
 
 
-def densidade(trecho: TrechoDoTraco, disparo: Disparo, antes_s: float, depois_s: float, faixa: tuple[float, float],
-              *, colunas: int = 400, linhas: int = 256, deslocamento_s: float = 0.0,
-              cancelado: Callable[[], bool] | None = None) -> Densidade:
+def densidade(
+    trecho: TrechoDoTraco,
+    disparo: Disparo,
+    antes_s: float,
+    depois_s: float,
+    faixa: tuple[float, float],
+    *,
+    colunas: int = 400,
+    linhas: int = 256,
+    deslocamento_s: float = 0.0,
+    cancelado: Callable[[], bool] | None = None,
+) -> Densidade:
     """A persistência do traço nos ciclos do disparo: cada amostra conta 1 na célula dela (ver o começo do módulo).
     ``deslocamento_s``: o instante do disparo no tempo deste traço menos o no do traço de disparo (os deslocamentos
     no tempo e as taxas diferentes)."""
@@ -215,7 +240,7 @@ class CicloMedio:
 
     @property
     def rms(self) -> float:
-        return float(np.sqrt(np.mean(self.media ** 2))) if len(self.media) else math.nan
+        return float(np.sqrt(np.mean(self.media**2))) if len(self.media) else math.nan
 
     @property
     def pico_a_pico(self) -> float:
@@ -226,9 +251,16 @@ class CicloMedio:
         return float(np.mean(self.media)) if len(self.media) else math.nan
 
 
-def ciclo_medio(trecho: TrechoDoTraco, disparo: Disparo, antes_s: float, depois_s: float, *,
-                pontos: int = PONTOS_DO_CICLO_MEDIO, deslocamento_s: float = 0.0,
-                cancelado: Callable[[], bool] | None = None) -> CicloMedio:
+def ciclo_medio(
+    trecho: TrechoDoTraco,
+    disparo: Disparo,
+    antes_s: float,
+    depois_s: float,
+    *,
+    pontos: int = PONTOS_DO_CICLO_MEDIO,
+    deslocamento_s: float = 0.0,
+    cancelado: Callable[[], bool] | None = None,
+) -> CicloMedio:
     """Os ciclos do traço interpolados (linear) na grade de ``pontos`` instantes, a média e o desvio (Welford: um
     ciclo de cada vez), e o mínimo e o máximo das amostras dos ciclos (para a escala)."""
     taxa = trecho.captura.canal(trecho.numero).taxa_hz
@@ -242,7 +274,7 @@ def ciclo_medio(trecho: TrechoDoTraco, disparo: Disparo, antes_s: float, depois_
     for i0, i1, rel in _janelas(trecho, deslocamento_s * taxa, disparo.instantes * escala, antes, depois, cancelado):
         y = ler(trecho, i0, i1)
         if rel[0] > grade[0] + 1 or rel[-1] < grade[-1] - 1:
-            continue                                             # o ciclo da borda da captura: incompleto
+            continue  # o ciclo da borda da captura: incompleto
         v = np.interp(grade, rel, y)
         n += 1
         delta = v - media
@@ -250,8 +282,14 @@ def ciclo_medio(trecho: TrechoDoTraco, disparo: Disparo, antes_s: float, depois_
         m2 += delta * (v - media)
         minimo, maximo = min(minimo, float(np.min(y))), max(maximo, float(np.max(y)))
     desvio = np.sqrt(m2 / (n - 1)) if n > 1 else np.zeros(pontos)
-    return CicloMedio(grade / taxa, media if n else np.full(pontos, np.nan), desvio, n,
-                      minimo if n else math.nan, maximo if n else math.nan)
+    return CicloMedio(
+        grade / taxa,
+        media if n else np.full(pontos, np.nan),
+        desvio,
+        n,
+        minimo if n else math.nan,
+        maximo if n else math.nan,
+    )
 
 
 def passo_125(valor: float) -> float:

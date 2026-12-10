@@ -130,20 +130,20 @@ class Aviso:
 class CanalDaCaptura:
     """Um canal de uma captura aberta."""
 
-    numero: int                   # o canal do ADC (0 a 7)
-    posicao: int                  # a posição na intercalação (a ordem crescente dos canais)
-    amostras: np.ndarray          # os códigos do ADC: uma visão com passo dentro do memmap, sem cópia
-    taxa_hz: float                # a taxa deste canal: a total que a PRU gera (clock ÷ ticks, a do adc_tool), dividida
-                                  # pelo número de canais
-    faixa_v: float                # o valor de --faixa (do cabeçalho v3, ou o padrão histórico)
-    faixa_confiavel: bool         # a faixa é a REAL do ADC, gravada no cabeçalho (não uma suposição)
-    ganho: float                  # unidades físicas por volt no pino (o declarado na captura, ou 1)
-    offset_v: float               # o nível subtraído antes do ganho (a metade da faixa em uint16)
-    grandeza: int                 # constantes.GRANDEZA_*
-    sonda_id: str                 # a sonda registrada no cabeçalho ('' se nenhuma)
-    perfil: PerfilSonda | None    # o perfil que corrige este canal (a regra da CLI), ou None
+    numero: int  # o canal do ADC (0 a 7)
+    posicao: int  # a posição na intercalação (a ordem crescente dos canais)
+    amostras: np.ndarray  # os códigos do ADC: uma visão com passo dentro do memmap, sem cópia
+    taxa_hz: float  # a taxa deste canal: a total que a PRU gera (clock ÷ ticks, a do adc_tool), dividida
+    # pelo número de canais
+    faixa_v: float  # o valor de --faixa (do cabeçalho v3, ou o padrão histórico)
+    faixa_confiavel: bool  # a faixa é a REAL do ADC, gravada no cabeçalho (não uma suposição)
+    ganho: float  # unidades físicas por volt no pino (o declarado na captura, ou 1)
+    offset_v: float  # o nível subtraído antes do ganho (a metade da faixa em uint16)
+    grandeza: int  # constantes.GRANDEZA_*
+    sonda_id: str  # a sonda registrada no cabeçalho ('' se nenhuma)
+    perfil: PerfilSonda | None  # o perfil que corrige este canal (a regra da CLI), ou None
     formato: str
-    problema_sonda: str = ""      # por que o perfil registrado não pôde ser usado ('' se não houve problema)
+    problema_sonda: str = ""  # por que o perfil registrado não pôde ser usado ('' se não houve problema)
     ganho_declarado: bool = False  # o ganho veio da captura (ler_adc --ganho): o valor está na unidade física
 
     @property
@@ -188,8 +188,9 @@ class ParametrosSemCabecalho:
         if isinstance(taxa, bool) or not isinstance(taxa, (int, float)) or not math.isfinite(taxa) or taxa <= 0:
             raise ErroSHAN(f"a taxa total precisa ser um número positivo, em Hz (não {taxa!r}).")
         object.__setattr__(self, "taxa_total_hz", float(taxa))
-        object.__setattr__(self, "canais", tuple(analisar_lista_canais(",".join(str(c) for c in self.canais),
-                                                                       "canais")))
+        object.__setattr__(
+            self, "canais", tuple(analisar_lista_canais(",".join(str(c) for c in self.canais), "canais"))
+        )
 
     @classmethod
     def de_texto(cls, taxa_total_hz: float, canais: str) -> ParametrosSemCabecalho:
@@ -206,8 +207,9 @@ class CapturaSemCabecalho(ErroSHAN):
     pergunta e abre de novo. Para perguntar: ``tipo`` (``"bin"``, ``"csv"`` ou ``"h5"``), ``canais`` (os que o
     arquivo diz, e então não se pergunta por eles; ou None) e ``n_amostras`` (as brutas, de todos os canais)."""
 
-    def __init__(self, mensagem: str, *, tipo: str, canais: tuple[int, ...] | None = None,
-                 n_amostras: int | None = None):
+    def __init__(
+        self, mensagem: str, *, tipo: str, canais: tuple[int, ...] | None = None, n_amostras: int | None = None
+    ):
         super().__init__(mensagem)
         self.tipo = tipo
         self.canais = canais
@@ -222,7 +224,7 @@ class OrigemDoHdf5:
     arquivo: str
     trecho: tuple[int, int]
     versao_codigo: str | None
-    importado_de: str | None = None     # os dados de fora (importacao): de onde vieram
+    importado_de: str | None = None  # os dados de fora (importacao): de onde vieram
 
 
 @dataclass(frozen=True, eq=False)
@@ -252,8 +254,9 @@ class Captura:
         for c in self.canais:
             if c.numero == numero:
                 return c
-        raise ErroSHAN(f"o canal {numero} não está na captura (canais: "
-                       f"{', '.join(str(c.numero) for c in self.canais)}).")
+        raise ErroSHAN(
+            f"o canal {numero} não está na captura (canais: {', '.join(str(c.numero) for c in self.canais)})."
+        )
 
 
 class _Coletor(logging.Handler):
@@ -267,7 +270,9 @@ class _Coletor(logging.Handler):
     def emit(self, registro: logging.LogRecord) -> None:
         if registro.thread != self._thread:
             return
-        nivel = "erro" if registro.levelno >= logging.ERROR else "aviso" if registro.levelno >= logging.WARNING else "info"
+        nivel = (
+            "erro" if registro.levelno >= logging.ERROR else "aviso" if registro.levelno >= logging.WARNING else "info"
+        )
         self.avisos.append(Aviso(nivel, registro.getMessage()))
 
 
@@ -306,8 +311,13 @@ PASTA_DAS_SONDAS_PADRAO: Path = SONDAS_DIR_PADRAO
 configurações, e o usuário pode trocar)."""
 
 
-def abrir_captura(caminho: Path, *, formato: str | None = None, sondas_dir: Path | None = None,
-                  parametros: ParametrosSemCabecalho | None = None) -> Captura:
+def abrir_captura(
+    caminho: Path,
+    *,
+    formato: str | None = None,
+    sondas_dir: Path | None = None,
+    parametros: ParametrosSemCabecalho | None = None,
+) -> Captura:
     """Abre uma captura com as regras do ``adc_tool``:
 
     * o ``.bin`` com o cabeçalho (v1 a v9), sem ler as amostras (memmap): os canais, as faixas, os ganhos, as
@@ -328,15 +338,17 @@ def abrir_captura(caminho: Path, *, formato: str | None = None, sondas_dir: Path
         raise ErroSHAN(f"formato desconhecido: {formato!r} (use 'uint16' ou 'int16').")
     tipo = TIPOS_DE_ARQUIVO.get(caminho.suffix.lower())
     if tipo is None:
-        raise ErroSHAN(f"{caminho.name}: '{caminho.suffix or '(sem extensão)'}' não é uma captura que o SH-Analyzer "
-                       f"abre (.bin, .csv ou .h5).")
+        raise ErroSHAN(
+            f"{caminho.name}: '{caminho.suffix or '(sem extensão)'}' não é uma captura que o SH-Analyzer "
+            f"abre (.bin, .csv ou .h5)."
+        )
     if not caminho.is_file():
         raise ErroSHAN(f"arquivo '{caminho}' não encontrado.")
     abrir = {"bin": _abrir_bin, "csv": _abrir_csv, "h5": _abrir_hdf5}[tipo]
     with capturar_avisos() as avisos:
         ctx, amostras, formato, taxa_total, declarados, hdf5 = abrir(caminho, formato, sondas_dir, parametros)
         if parametros is None and ctx.cabecalho is None and hdf5 is not None and hdf5.importado_de:
-            parametros = ParametrosSemCabecalho(taxa_total, tuple(ctx.canais))    # a taxa gravada na importação
+            parametros = ParametrosSemCabecalho(taxa_total, tuple(ctx.canais))  # a taxa gravada na importação
         canais = _canais_da_captura(caminho, ctx, amostras, formato, taxa_total, declarados, avisos)
     return Captura(caminho, ctx.cabecalho, formato, amostras, canais, tuple(avisos), ctx, tipo, parametros, hdf5)
 
@@ -355,20 +367,30 @@ def abrir_ao_vivo(caminho: Path, blocos: int, *, sondas_dir: Path | None = None)
     with capturar_avisos() as avisos:
         ctx = resolver_contexto_explicito(caminho, formato="uint16", sondas_dir=sondas_dir)
         cab = ctx.cabecalho
-        assert cab is not None                    # conferido acima (ler_cabecalho)
+        assert cab is not None  # conferido acima (ler_cabecalho)
         n = blocos * cab.samples_per_buffer
         todas = carregar_amostras_bin(caminho, "uint16", ctx.offset_amostras)
         if len(todas) < n:
-            raise ErroSHAN(f"{caminho.name}: {len(todas)} amostras no arquivo, menos que os {blocos} bloco(s) de "
-                           f"{cab.samples_per_buffer}.")
+            raise ErroSHAN(
+                f"{caminho.name}: {len(todas)} amostras no arquivo, menos que os {blocos} bloco(s) de "
+                f"{cab.samples_per_buffer}."
+            )
         amostras = todas[:n]
-        canais = _canais_da_captura(caminho, ctx, amostras, "uint16", _taxa_do_cabecalho(cab),
-                                    _declarados(cab, ctx.num_canais), avisos)
+        canais = _canais_da_captura(
+            caminho, ctx, amostras, "uint16", _taxa_do_cabecalho(cab), _declarados(cab, ctx.num_canais), avisos
+        )
     return Captura(caminho, cab, "uint16", amostras, canais, tuple(avisos), ctx, "bin", None, None)
 
 
-def _canais_da_captura(caminho: Path, ctx: ContextoCaptura, amostras, formato: str, taxa_total: float,
-                       declarados: list[bool], avisos: list[Aviso]) -> tuple[CanalDaCaptura, ...]:
+def _canais_da_captura(
+    caminho: Path,
+    ctx: ContextoCaptura,
+    amostras,
+    formato: str,
+    taxa_total: float,
+    declarados: list[bool],
+    avisos: list[Aviso],
+) -> tuple[CanalDaCaptura, ...]:
     """Os canais das amostras intercaladas (as visões de cada um, sem cópia). Um quadro final incompleto (um arquivo
     cortado) fica de fora; um perfil de sonda que não serve vira um aviso, e o canal abre sem ele."""
     n_canais = ctx.num_canais
@@ -379,19 +401,27 @@ def _canais_da_captura(caminho: Path, ctx: ContextoCaptura, amostras, formato: s
     for posicao, numero in enumerate(ctx.canais):
         try:
             perfil, problema = perfil_para_correcao(ctx, numero, formato), ""
-        except ErroSHAN as e:          # a CLI pararia aqui; a interface abre a captura e mostra o problema
+        except ErroSHAN as e:  # a CLI pararia aqui; a interface abre a captura e mostra o problema
             perfil, problema = None, str(e)
             avisos.append(Aviso("erro", problema))
-        canais.append(CanalDaCaptura(
-            numero=numero, posicao=posicao,
-            amostras=amostras[posicao:n_por_canal * n_canais:n_canais],
-            taxa_hz=taxa_total / n_canais,
-            faixa_v=ctx.faixas[posicao], faixa_confiavel=ctx.faixas_confiaveis[posicao],
-            ganho=ctx.ganhos[posicao], offset_v=ctx.offsets[posicao],
-            grandeza=ctx.grandeza_do_canal(numero), sonda_id=ctx.sonda_id_do_canal(numero),
-            perfil=perfil, formato=formato, problema_sonda=problema,
-            ganho_declarado=declarados[posicao],
-        ))
+        canais.append(
+            CanalDaCaptura(
+                numero=numero,
+                posicao=posicao,
+                amostras=amostras[posicao : n_por_canal * n_canais : n_canais],
+                taxa_hz=taxa_total / n_canais,
+                faixa_v=ctx.faixas[posicao],
+                faixa_confiavel=ctx.faixas_confiaveis[posicao],
+                ganho=ctx.ganhos[posicao],
+                offset_v=ctx.offsets[posicao],
+                grandeza=ctx.grandeza_do_canal(numero),
+                sonda_id=ctx.sonda_id_do_canal(numero),
+                perfil=perfil,
+                formato=formato,
+                problema_sonda=problema,
+                ganho_declarado=declarados[posicao],
+            )
+        )
     return tuple(canais)
 
 
@@ -423,24 +453,27 @@ def _declarados(cab: CabecalhoArquivo | None, n_canais: int) -> list[bool]:
     return [i < len(ganhos) and bool(ganhos[i]) for i in range(n_canais)]
 
 
-def _abrir_bin(caminho: Path, formato: str | None, sondas_dir: Path | None,
-               parametros: ParametrosSemCabecalho | None):
+def _abrir_bin(caminho: Path, formato: str | None, sondas_dir: Path | None, parametros: ParametrosSemCabecalho | None):
     formato = formato or "uint16"
     if ler_cabecalho(caminho) is None:
         n_amostras = contar_amostras_arquivo_bin(caminho, formato, 0)
         if n_amostras == 0:
-            raise ErroSHAN(f"'{caminho}' está vazio (0 amostras).")      # nada a perguntar
+            raise ErroSHAN(f"'{caminho}' está vazio (0 amostras).")  # nada a perguntar
         if parametros is None:
-            raise CapturaSemCabecalho(f"{caminho.name}: sem o cabeçalho do SH-Analyzer (o formato legado). Diga a "
-                                      "taxa total e os canais.", tipo="bin", n_amostras=n_amostras)
-        ctx = resolver_contexto_explicito(caminho, formato=formato, canais_texto=parametros.texto_dos_canais,
-                                          sondas_dir=sondas_dir)
+            raise CapturaSemCabecalho(
+                f"{caminho.name}: sem o cabeçalho do SH-Analyzer (o formato legado). Diga a taxa total e os canais.",
+                tipo="bin",
+                n_amostras=n_amostras,
+            )
+        ctx = resolver_contexto_explicito(
+            caminho, formato=formato, canais_texto=parametros.texto_dos_canais, sondas_dir=sondas_dir
+        )
         amostras = carregar_amostras_bin(caminho, formato, 0)
         return ctx, amostras, formato, parametros.taxa_total_hz, [False] * ctx.num_canais, None
     _sem_parametros_se_tem_cabecalho(caminho, parametros)
     ctx = resolver_contexto_explicito(caminho, formato=formato, sondas_dir=sondas_dir)
     cab = ctx.cabecalho
-    assert cab is not None                        # conferido acima (ler_cabecalho)
+    assert cab is not None  # conferido acima (ler_cabecalho)
     n_amostras_arquivo = contar_amostras_arquivo_bin(caminho, formato, ctx.offset_amostras)
     conferir_consistencia_cabecalho(cab, ctx.canais, ctx.canais_veio_do_cabecalho, n_amostras_arquivo, formato)
     amostras = carregar_amostras_bin(caminho, formato, ctx.offset_amostras)
@@ -453,7 +486,7 @@ def _intercalacao_do_csv(caminho: Path, canal: np.ndarray, amostra: np.ndarray |
     '.bin' de origem: um '.csv' convertido com ``--inicio`` pode começar no meio de um ciclo)."""
     n_canais = len(np.unique(canal))
     if amostra is not None and len(amostra) > 1 and not np.all(np.diff(amostra) == 1):
-        amostra = None                                  # mexido à mão: as linhas valem pela ordem, como na CLI
+        amostra = None  # mexido à mão: as linhas valem pela ordem, como na CLI
     posicao = (amostra if amostra is not None else np.arange(len(canal))) % n_canais
     ordem = np.empty(n_canais, dtype=np.int64)
     for p in range(n_canais):
@@ -462,45 +495,59 @@ def _intercalacao_do_csv(caminho: Path, canal: np.ndarray, amostra: np.ndarray |
             raise ErroSHAN(f"{caminho.name}: a coluna 'canal' tem {n_canais} canais e menos linhas que um ciclo.")
         ordem[p] = canal[linhas[0]]
     if not np.array_equal(canal, ordem[posicao]):
-        raise ErroSHAN(f"{caminho.name}: a coluna 'canal' não segue um ciclo dos canais "
-                       f"{', '.join(map(str, ordem))} (o arquivo foi mexido?).")
+        raise ErroSHAN(
+            f"{caminho.name}: a coluna 'canal' não segue um ciclo dos canais "
+            f"{', '.join(map(str, ordem))} (o arquivo foi mexido?)."
+        )
     return tuple(int(c) for c in ordem), int(-posicao[0] % n_canais)
 
 
-def _abrir_csv(caminho: Path, formato: str | None, sondas_dir: Path | None,
-               parametros: ParametrosSemCabecalho | None):
+def _abrir_csv(caminho: Path, formato: str | None, sondas_dir: Path | None, parametros: ParametrosSemCabecalho | None):
     formato = formato or "uint16"
     colunas = carregar_colunas_csv(caminho, formato)
-    do_arquivo, pular = (None, 0) if colunas.canal is None else \
-        _intercalacao_do_csv(caminho, colunas.canal, colunas.amostra)
+    do_arquivo, pular = (
+        (None, 0) if colunas.canal is None else _intercalacao_do_csv(caminho, colunas.canal, colunas.amostra)
+    )
     if parametros is None:
-        raise CapturaSemCabecalho(f"{caminho.name}: um .csv não tem o cabeçalho do SH-Analyzer. Diga a taxa total"
-                                  + (" e os canais." if do_arquivo is None else "."), tipo="csv", canais=do_arquivo,
-                                  n_amostras=len(colunas.valores))
+        raise CapturaSemCabecalho(
+            f"{caminho.name}: um .csv não tem o cabeçalho do SH-Analyzer. Diga a taxa total"
+            + (" e os canais." if do_arquivo is None else "."),
+            tipo="csv",
+            canais=do_arquivo,
+            n_amostras=len(colunas.valores),
+        )
     if do_arquivo is not None and parametros.canais != do_arquivo:
-        raise ErroSHAN(f"{caminho.name}: a coluna 'canal' diz os canais {', '.join(map(str, do_arquivo))}, não "
-                       f"{', '.join(map(str, parametros.canais))}.")
-    ctx = resolver_contexto_explicito(caminho, formato=formato, canais_texto=parametros.texto_dos_canais,
-                                      sondas_dir=sondas_dir)
+        raise ErroSHAN(
+            f"{caminho.name}: a coluna 'canal' diz os canais {', '.join(map(str, do_arquivo))}, não "
+            f"{', '.join(map(str, parametros.canais))}."
+        )
+    ctx = resolver_contexto_explicito(
+        caminho, formato=formato, canais_texto=parametros.texto_dos_canais, sondas_dir=sondas_dir
+    )
     return ctx, colunas.valores[pular:], formato, parametros.taxa_total_hz, [False] * ctx.num_canais, None
 
 
-def _abrir_hdf5(caminho: Path, formato: str | None, sondas_dir: Path | None,
-                parametros: ParametrosSemCabecalho | None):
+def _abrir_hdf5(caminho: Path, formato: str | None, sondas_dir: Path | None, parametros: ParametrosSemCabecalho | None):
     conteudo = ler_hdf5(caminho)
     if formato is not None and formato != conteudo.formato:
         raise ErroSHAN(f"{caminho.name}: as amostras do .h5 são {conteudo.formato}, não {formato}.")
     formato, canais = conteudo.formato, tuple(conteudo.canais)
     cab = None if conteudo.cabecalho_bruto is None else interpretar_cabecalho(conteudo.cabecalho_bruto, caminho)
     if cab is None:
-        if parametros is None and conteudo.taxa_total_hz:      # os dados importados gravam a taxa
+        if parametros is None and conteudo.taxa_total_hz:  # os dados importados gravam a taxa
             parametros = ParametrosSemCabecalho(conteudo.taxa_total_hz, canais)
         if parametros is None:
-            raise CapturaSemCabecalho(f"{caminho.name}: exportado de um .bin sem o cabeçalho do SH-Analyzer. Diga a "
-                                      "taxa total.", tipo="h5", canais=canais, n_amostras=len(conteudo.amostras))
+            raise CapturaSemCabecalho(
+                f"{caminho.name}: exportado de um .bin sem o cabeçalho do SH-Analyzer. Diga a taxa total.",
+                tipo="h5",
+                canais=canais,
+                n_amostras=len(conteudo.amostras),
+            )
         if parametros.canais != canais:
-            raise ErroSHAN(f"{caminho.name}: o .h5 diz os canais {', '.join(map(str, canais))}, não "
-                           f"{', '.join(map(str, parametros.canais))}.")
+            raise ErroSHAN(
+                f"{caminho.name}: o .h5 diz os canais {', '.join(map(str, canais))}, não "
+                f"{', '.join(map(str, parametros.canais))}."
+            )
         taxa_total = parametros.taxa_total_hz
     else:
         _sem_parametros_se_tem_cabecalho(caminho, parametros)
@@ -508,25 +555,41 @@ def _abrir_hdf5(caminho: Path, formato: str | None, sondas_dir: Path | None,
     # A calibração é a da exportação (o --faixa, o --ganho e o --offset dela, ou os do cabeçalho); a faixa é a real
     # do ADC onde coincide com a que o cabeçalho registra (a regra de resolver_faixas).
     reais = cab.faixa_adc_total_v_por_canal if cab is not None and len(cab.lista_canais) == len(canais) else ()
-    confiaveis = [conteudo.importado_de is not None or (
-                  (real := reais[i] if i < len(reais) else None) is not None
-                  and abs(faixa_cli_do_total_v(real, formato) - faixa) <= TOLERANCIA_FAIXA_V)
-                  for i, faixa in enumerate(conteudo.faixas)]     # a calibração de um importado é a exata
+    confiaveis = [
+        conteudo.importado_de is not None
+        or (
+            (real := reais[i] if i < len(reais) else None) is not None
+            and abs(faixa_cli_do_total_v(real, formato) - faixa) <= TOLERANCIA_FAIXA_V
+        )
+        for i, faixa in enumerate(conteudo.faixas)
+    ]  # a calibração de um importado é a exata
     ctx = ContextoCaptura(
-        caminho_entrada=caminho, cabecalho=cab, offset_amostras=0, canais=list(canais),
-        canais_veio_do_cabecalho=False, canais_exibir=list(canais), faixas=conteudo.faixas, ganhos=conteudo.ganhos,
-        offsets=conteudo.offsets, faixas_confiaveis=confiaveis,
+        caminho_entrada=caminho,
+        cabecalho=cab,
+        offset_amostras=0,
+        canais=list(canais),
+        canais_veio_do_cabecalho=False,
+        canais_exibir=list(canais),
+        faixas=conteudo.faixas,
+        ganhos=conteudo.ganhos,
+        offsets=conteudo.offsets,
+        faixas_confiaveis=confiaveis,
         overrides_grandeza={} if conteudo.grandezas is None else dict(zip(canais, conteudo.grandezas)),
-        overrides_perfil={}, sondas_dir=sondas_dir if sondas_dir is not None else SONDAS_DIR_PADRAO)
+        overrides_perfil={},
+        sondas_dir=sondas_dir if sondas_dir is not None else SONDAS_DIR_PADRAO,
+    )
     # O ganho está na unidade física se a captura o declarou ou se a exportação usou um --ganho.
-    declarados = [d or g != 1.0 or conteudo.importado_de is not None
-                  for d, g in zip(_declarados(cab, len(canais)), conteudo.ganhos)]
+    declarados = [
+        d or g != 1.0 or conteudo.importado_de is not None
+        for d, g in zip(_declarados(cab, len(canais)), conteudo.ganhos)
+    ]
     origem = OrigemDoHdf5(conteudo.arquivo_origem, conteudo.trecho, conteudo.versao_codigo, conteudo.importado_de)
     return ctx, conteudo.amostras, formato, taxa_total, declarados, origem
 
 
-def sinal_do_canal(captura: Captura, canal: int, inicio: int = 0, fim: int | None = None, *,
-                   corrigir_sonda: bool = False) -> np.ndarray:
+def sinal_do_canal(
+    captura: Captura, canal: int, inicio: int = 0, fim: int | None = None, *, corrigir_sonda: bool = False
+) -> np.ndarray:
     """As amostras ``[inicio, fim)`` de ``canal`` na unidade física (``float64``), como a CLI as calcula.
 
     Com ``corrigir_sonda``, aplica o perfil do canal (se houver) pela divisão espectral do motor, sobre o trecho
@@ -540,8 +603,9 @@ def sinal_do_canal(captura: Captura, canal: int, inicio: int = 0, fim: int | Non
     return sinal
 
 
-def conferir_integridade(captura: Captura, *, progresso: Callable[[float], None] | None = None,
-                         cancelado: Callable[[], bool] | None = None) -> bool | None:
+def conferir_integridade(
+    captura: Captura, *, progresso: Callable[[float], None] | None = None, cancelado: Callable[[], bool] | None = None
+) -> bool | None:
     """As amostras conferidas contra o CRC-32 que o ``ler_adc`` gravou no cabeçalho v9 (o ``info`` da CLI): True se
     o arquivo é o que a captura gravou, False se foi corrompido, truncado ou alterado, None se não há o CRC para
     conferir (sem o cabeçalho, até a v8, um ``.h5`` de só um trecho da captura) ou se ``cancelado()`` interrompeu. Lê
@@ -560,7 +624,7 @@ def conferir_integridade(captura: Captura, *, progresso: Callable[[float], None]
     for inicio in range(0, len(dados), bloco):
         if cancelado is not None and cancelado():
             return None
-        crc = zlib.crc32(dados[inicio:inicio + bloco], crc)
+        crc = zlib.crc32(dados[inicio : inicio + bloco], crc)
         if progresso is not None:
             progresso(min(1.0, (inicio + bloco) / len(dados)))
     return crc == cab.crc32_amostras
@@ -574,9 +638,12 @@ def _o_mesmo(texto: str) -> str:
     return texto
 
 
-def descrever_cabecalho(captura: Captura, numero: Callable[[float, str], str] = format,
-                        data: Callable[[str], str] | None = None,
-                        traduzir: Callable[[str], str] = _o_mesmo) -> list[tuple[str, list[tuple[str, str]]]]:
+def descrever_cabecalho(
+    captura: Captura,
+    numero: Callable[[float, str], str] = format,
+    data: Callable[[str], str] | None = None,
+    traduzir: Callable[[str], str] = _o_mesmo,
+) -> list[tuple[str, list[tuple[str, str]]]]:
     """O cabeçalho em seções de ``(rótulo, valor)`` para mostrar (o inspetor da interface): a captura, os canais, a
     integridade, a BeagleBone e a PRU. Só o que o cabeçalho traz: um campo de uma versão anterior fica de fora, em
     vez de aparecer como "?". Sem o cabeçalho, o que se sabe: o arquivo, a taxa e os canais informados ao abrir; num
@@ -588,38 +655,56 @@ def descrever_cabecalho(captura: Captura, numero: Callable[[float, str], str] = 
     cab = captura.cabecalho
     try:
         tamanho = f"{numero(captura.caminho.stat().st_size / 1e6, '.1f')} MB"
-    except OSError:                        # o arquivo apagado, movido ou num pendrive tirado depois de aberto
+    except OSError:  # o arquivo apagado, movido ou num pendrive tirado depois de aberto
         tamanho = "—"
     captura_secao = [("Arquivo", captura.caminho.name), ("Tamanho", tamanho)]
     if captura.tipo != "bin":
-        captura_secao.append(("Tipo", {"bin": ".bin", "csv": traduzir(".csv do adc_tool"),
-                                        "h5": traduzir(".h5 do adc_tool --export-hdf5")}[captura.tipo]))
+        captura_secao.append(
+            (
+                "Tipo",
+                {"bin": ".bin", "csv": traduzir(".csv do adc_tool"), "h5": traduzir(".h5 do adc_tool --export-hdf5")}[
+                    captura.tipo
+                ],
+            )
+        )
     if captura.hdf5 is not None and captura.hdf5.importado_de:
         captura_secao += [("Importado de", captura.hdf5.importado_de)]
     elif captura.hdf5 is not None:
         inicio, fim = captura.hdf5.trecho
-        captura_secao += [("Exportado de", _talvez(captura.hdf5.arquivo)),
-                          ("Trecho exportado", traduzir("amostras brutas {} a {}").format(numero(inicio, "d"),
-                                                                                           numero(fim, "d"))),
-                          ("Exportado por", _talvez(captura.hdf5.versao_codigo))]
+        captura_secao += [
+            ("Exportado de", _talvez(captura.hdf5.arquivo)),
+            ("Trecho exportado", traduzir("amostras brutas {} a {}").format(numero(inicio, "d"), numero(fim, "d"))),
+            ("Exportado por", _talvez(captura.hdf5.versao_codigo)),
+        ]
     canais = []
     for c in captura.canais:
         sonda = traduzir(", sonda {}").format(c.sonda_id) if c.sonda_id else ""
         suposta = "" if c.faixa_confiavel else traduzir(" (suposta)")
-        canais.append((f"Canal {c.numero}", traduzir("{}, faixa {} V{}, ganho {}{}").format(
-            traduzir(c.nome_grandeza), numero(c.faixa_v, "g"), suposta, numero(c.ganho, "g"), sonda)))
+        canais.append(
+            (
+                f"Canal {c.numero}",
+                traduzir("{}, faixa {} V{}, ganho {}{}").format(
+                    traduzir(c.nome_grandeza), numero(c.faixa_v, "g"), suposta, numero(c.ganho, "g"), sonda
+                ),
+            )
+        )
     if cab is None:
         parametros = captura.parametros
-        captura_secao += [("Cabeçalho", traduzir("nenhum: a taxa e os canais foram informados ao abrir")),
-                          ("Taxa total", f"{numero(parametros.taxa_total_hz, 'g')} Hz" if parametros else None),
-                          ("Amostras", numero(len(captura.amostras), "d"))]
+        captura_secao += [
+            ("Cabeçalho", traduzir("nenhum: a taxa e os canais foram informados ao abrir")),
+            ("Taxa total", f"{numero(parametros.taxa_total_hz, 'g')} Hz" if parametros else None),
+            ("Amostras", numero(len(captura.amostras), "d")),
+        ]
         secoes = [("Captura", captura_secao), ("Canais", canais)]
         return [(titulo, [(r, v) for r, v in linhas if v is not None]) for titulo, linhas in secoes]
     duracao = cab.duracao_real_segundos
     origem = traduzir(" (do .bin de origem)") if captura.tipo != "bin" else ""
     captura_secao += [
-        ("Cabeçalho", f"v{cab.versao_cabecalho}{origem}"
-                      + ("" if cab.crc32_valido else traduzir(" (CRC do cabeçalho NÃO confere)"))),
+        (
+            "Cabeçalho",
+            f"v{cab.versao_cabecalho}{origem}"
+            + ("" if cab.crc32_valido else traduzir(" (CRC do cabeçalho NÃO confere)")),
+        ),
         ("Início (relógio da placa)", cab.timestamp_iso_utc if data is None else data(cab.timestamp_iso_utc)),
         ("Duração", None if duracao is None else f"{numero(duracao, '.3f')} s"),
         ("Taxa total", f"{numero(int(cab.frequencia_hz), 'd')} Hz"),
@@ -633,9 +718,12 @@ def descrever_cabecalho(captura: Captura, numero: Callable[[float, str], str] = 
     ]
     canais += [(f"Sinal {i + 1}", linha) for i, linha in enumerate(cab.descrever_sinal_por_canal(traduzir))]
     integridade = [("Problema", texto) for texto in cab.descrever_problemas(traduzir)]
-    integridade += [("Grade", cab.descrever_grade(traduzir)), ("SPI", cab.descrever_spi(traduzir)),
-                    ("CRC das amostras", _talvez(cab.crc32_amostras, traduzir("0x{:08X} (gravado)"))),
-                    ("Pior bloco", None if cab.pior_bloco_ms is None else f"{numero(cab.pior_bloco_ms, 'g')} ms")]
+    integridade += [
+        ("Grade", cab.descrever_grade(traduzir)),
+        ("SPI", cab.descrever_spi(traduzir)),
+        ("CRC das amostras", _talvez(cab.crc32_amostras, traduzir("0x{:08X} (gravado)"))),
+        ("Pior bloco", None if cab.pior_bloco_ms is None else f"{numero(cab.pior_bloco_ms, 'g')} ms"),
+    ]
     placa = [("Firmware", _talvez(cab.versao_firmware))]
     placa += [(f"Sistema {i + 1}", linha) for i, linha in enumerate(cab.descrever_sistema(traduzir))]
     secoes = [("Captura", captura_secao), ("Canais", canais), ("Integridade", integridade), ("BeagleBone", placa)]
@@ -651,11 +739,16 @@ def cabecalho_em_dict(captura: Captura) -> dict:
     cab = captura.cabecalho
     dados: dict = {"arquivo": captura.caminho.name, "tipo": captura.tipo, "formato_amostras": captura.formato}
     if captura.hdf5 is not None:
-        dados["hdf5"] = {"arquivo_origem": captura.hdf5.arquivo, "trecho": list(captura.hdf5.trecho),
-                         "versao_codigo": captura.hdf5.versao_codigo}
+        dados["hdf5"] = {
+            "arquivo_origem": captura.hdf5.arquivo,
+            "trecho": list(captura.hdf5.trecho),
+            "versao_codigo": captura.hdf5.versao_codigo,
+        }
     if captura.parametros is not None:
-        dados["parametros"] = {"taxa_total_hz": captura.parametros.taxa_total_hz,
-                               "canais": list(captura.parametros.canais)}
+        dados["parametros"] = {
+            "taxa_total_hz": captura.parametros.taxa_total_hz,
+            "canais": list(captura.parametros.canais),
+        }
     if cab is None:
         return dados
     for campo in fields(cab):
@@ -699,7 +792,7 @@ def _para_json(valor):
     return valor
 
 
-FREQ_MIN_FUNDAMENTAL = 45.0       # a busca da fundamental do adc_tool (--freq-min, --freq-max)
+FREQ_MIN_FUNDAMENTAL = 45.0  # a busca da fundamental do adc_tool (--freq-min, --freq-max)
 FREQ_MAX_FUNDAMENTAL = 65.0
 FUNDAMENTAL_NAO_CALCULADA = "a fundamental não foi calculada neste trecho"
 
@@ -711,19 +804,29 @@ class MedidasDaRegiao:
     n_amostras: int
     duracao_s: float
     media: float
-    rms: float                    # com o DC
-    rms_ac: float                 # sem o DC (o desvio padrão)
+    rms: float  # com o DC
+    rms_ac: float  # sem o DC (o desvio padrão)
     minimo: float
     maximo: float
     pico_a_pico: float
-    pico: float                   # o maior valor absoluto
-    f1_hz: float | None           # a fundamental pelos cruzamentos por zero; None sem uma fundamental no trecho
-    problema_f1: str = ""         # por que não há f1 ('' se há)
+    pico: float  # o maior valor absoluto
+    f1_hz: float | None  # a fundamental pelos cruzamentos por zero; None sem uma fundamental no trecho
+    problema_f1: str = ""  # por que não há f1 ('' se há)
 
 
-def medir_regiao(captura: Captura, canal: int, inicio: int, fim: int, *, corrigir_sonda: bool = False,
-                 ganho: float = 1.0, offset: float = 0.0, freq_min: float = FREQ_MIN_FUNDAMENTAL,
-                 freq_max: float = FREQ_MAX_FUNDAMENTAL, fundamental: bool = True) -> MedidasDaRegiao:
+def medir_regiao(
+    captura: Captura,
+    canal: int,
+    inicio: int,
+    fim: int,
+    *,
+    corrigir_sonda: bool = False,
+    ganho: float = 1.0,
+    offset: float = 0.0,
+    freq_min: float = FREQ_MIN_FUNDAMENTAL,
+    freq_max: float = FREQ_MAX_FUNDAMENTAL,
+    fundamental: bool = True,
+) -> MedidasDaRegiao:
     """As medidas das amostras ``[inicio, fim)`` de ``canal`` (nunca do desenho): a média, os RMS, os extremos e a
     fundamental, pelas mesmas contas da CLI (``metricas_captura.calcular_basicas`` e
     ``fundamental.cruzamentos_da_fundamental``, a busca do ``--fft``). ``ganho`` e ``offset`` são os do traço,
@@ -735,8 +838,14 @@ def medir_regiao(captura: Captura, canal: int, inicio: int, fim: int, *, corrigi
     return medir_sinal(sinal, c.taxa_hz, freq_min=freq_min, freq_max=freq_max, fundamental=fundamental)
 
 
-def medir_sinal(sinal, taxa_hz: float, *, freq_min: float = FREQ_MIN_FUNDAMENTAL,
-                freq_max: float = FREQ_MAX_FUNDAMENTAL, fundamental: bool = True) -> MedidasDaRegiao:
+def medir_sinal(
+    sinal,
+    taxa_hz: float,
+    *,
+    freq_min: float = FREQ_MIN_FUNDAMENTAL,
+    freq_max: float = FREQ_MAX_FUNDAMENTAL,
+    fundamental: bool = True,
+) -> MedidasDaRegiao:
     """As medidas de :func:`medir_regiao` sobre um sinal já na unidade física (o de um traço com a sua cadeia de
     transformações, por exemplo). Levanta ``ErroSHAN`` com menos de 2 amostras."""
     sinal = np.asarray(sinal, dtype=np.float64)
@@ -749,9 +858,18 @@ def medir_sinal(sinal, taxa_hz: float, *, freq_min: float = FREQ_MIN_FUNDAMENTAL
         except ErroSHAN as e:
             f1, problema = None, str(e)
     return MedidasDaRegiao(
-        n_amostras=basicas.n_amostras, duracao_s=basicas.duracao_s, media=basicas.media, rms=basicas.rms_total,
-        rms_ac=basicas.rms_ac, minimo=basicas.minimo, maximo=basicas.maximo, pico_a_pico=basicas.pico_a_pico,
-        pico=max(abs(basicas.minimo), abs(basicas.maximo)), f1_hz=f1, problema_f1=problema)
+        n_amostras=basicas.n_amostras,
+        duracao_s=basicas.duracao_s,
+        media=basicas.media,
+        rms=basicas.rms_total,
+        rms_ac=basicas.rms_ac,
+        minimo=basicas.minimo,
+        maximo=basicas.maximo,
+        pico_a_pico=basicas.pico_a_pico,
+        pico=max(abs(basicas.minimo), abs(basicas.maximo)),
+        f1_hz=f1,
+        problema_f1=problema,
+    )
 
 
 _aquecido = threading.Event()
@@ -775,6 +893,7 @@ def aquecer() -> None:
         import scipy.optimize  # noqa: F401
         import scipy.signal  # noqa: F401
         import scipy.signal.windows  # noqa: F401
+
         _aquecido.set()
 
 
@@ -782,11 +901,11 @@ def aquecer() -> None:
 # A frequência: o espectro, os picos, o espectrograma, as bandas IEC e os harmônicos
 # ---------------------------------------------------------------------------
 
-KAISER_BETA_PADRAO = 8.6          # o padrão do --kaiser-beta
+KAISER_BETA_PADRAO = 8.6  # o padrão do --kaiser-beta
 METODOS_DO_ESPECTRO = ("fft", "welch")
 MODOS_DO_ESPECTRO = ("tom", "ruido")
 ESCALAS_DO_ESPECTRO = ("db", "linear", "rms", "dbc")
-ORDEM_MAXIMA_IEC = 40             # a IEC 61000-4-7 define o THD até a ordem 40
+ORDEM_MAXIMA_IEC = 40  # a IEC 61000-4-7 define o THD até a ordem 40
 
 Progresso = Callable[[float], None]
 Cancelar = Callable[[], bool]
@@ -798,8 +917,9 @@ def _sinal_float(sinal) -> np.ndarray:
 
 def _validar_fundamental(freq_min: float, freq_max: float) -> None:
     if not (math.isfinite(freq_min) and math.isfinite(freq_max) and 0 < freq_min < freq_max):
-        raise ErroSHAN(f"a busca da fundamental precisa de 0 < mínimo < máximo (recebido {freq_min:g} a "
-                       f"{freq_max:g} Hz).")
+        raise ErroSHAN(
+            f"a busca da fundamental precisa de 0 < mínimo < máximo (recebido {freq_min:g} a {freq_max:g} Hz)."
+        )
 
 
 def _validar_taxa(taxa_hz: float) -> None:
@@ -853,8 +973,10 @@ class ParametrosEspectro:
         if not 0.0 <= self.sobreposicao < 1.0:
             raise ErroSHAN(f"a sobreposição do Welch precisa estar em [0, 1) (recebido {self.sobreposicao:g}).")
         if taxa_hz / self.resolucao_hz < 16:
-            raise ErroSHAN(f"a resolução de {self.resolucao_hz:g} Hz dá um segmento de Welch menor que 16 "
-                           f"amostras a {taxa_hz:g} Hz: use uma resolução menor.")
+            raise ErroSHAN(
+                f"a resolução de {self.resolucao_hz:g} Hz dá um segmento de Welch menor que 16 "
+                f"amostras a {taxa_hz:g} Hz: use uma resolução menor."
+            )
 
     def validar(self, taxa_hz: float) -> None:
         """Confere os parâmetros para um sinal amostrado a ``taxa_hz``; levanta ``ErroSHAN`` com o motivo."""
@@ -872,8 +994,9 @@ class ParametrosEspectro:
             _validar_fundamental(self.freq_min_fundamental, self.freq_max_fundamental)
             if self.n_ciclos is not None and self.n_ciclos < 1:
                 raise ErroSHAN(f"o número de ciclos da FFT precisa ser >= 1 (recebido {self.n_ciclos}).")
-        if self.largura_bandas_hz is not None and not (math.isfinite(self.largura_bandas_hz)
-                                                      and self.largura_bandas_hz > 0):
+        if self.largura_bandas_hz is not None and not (
+            math.isfinite(self.largura_bandas_hz) and self.largura_bandas_hz > 0
+        ):
             raise ErroSHAN(f"a largura das bandas precisa ser positiva (recebido {self.largura_bandas_hz:g} Hz).")
 
 
@@ -886,16 +1009,16 @@ class Espectro:
     db: np.ndarray
     parametros: ParametrosEspectro
     taxa_hz: float
-    janela: str                   # o nome canônico da janela usada
-    rotulo_janela: str            # o nome para mostrar ("Hann", "Kaiser (beta=8.6)")
-    n_amostras: int               # as amostras usadas (na FFT sincronizada, as dos ciclos inteiros)
-    inicio_local: int             # onde elas começam no sinal recebido (a FFT sincronizada pula até um cruzamento)
-    n_segmentos: int              # os segmentos médios (1 na FFT)
-    enbw_bins: float              # a largura de banda equivalente de ruído da janela, em bins
-    f0_hz: float | None = None    # a fundamental que sincronizou a FFT
-    n_ciclos: int | None = None   # os ciclos inteiros da FFT sincronizada
-    centros_bandas_hz: np.ndarray | None = None    # com ``largura_bandas_hz``: os centros das bandas
-    db_bandas: np.ndarray | None = None            # e o nível RMS de cada uma, em dB re 1 unidade
+    janela: str  # o nome canônico da janela usada
+    rotulo_janela: str  # o nome para mostrar ("Hann", "Kaiser (beta=8.6)")
+    n_amostras: int  # as amostras usadas (na FFT sincronizada, as dos ciclos inteiros)
+    inicio_local: int  # onde elas começam no sinal recebido (a FFT sincronizada pula até um cruzamento)
+    n_segmentos: int  # os segmentos médios (1 na FFT)
+    enbw_bins: float  # a largura de banda equivalente de ruído da janela, em bins
+    f0_hz: float | None = None  # a fundamental que sincronizou a FFT
+    n_ciclos: int | None = None  # os ciclos inteiros da FFT sincronizada
+    centros_bandas_hz: np.ndarray | None = None  # com ``largura_bandas_hz``: os centros das bandas
+    db_bandas: np.ndarray | None = None  # e o nível RMS de cada uma, em dB re 1 unidade
     avisos: tuple[Aviso, ...] = ()
 
     @property
@@ -952,8 +1075,14 @@ class Espectro:
         return self.db - referencia
 
 
-def espectro(sinal, taxa_hz: float, parametros: ParametrosEspectro = ParametrosEspectro(), *,
-             progresso: Progresso | None = None, cancelado: Cancelar | None = None) -> Espectro:
+def espectro(
+    sinal,
+    taxa_hz: float,
+    parametros: ParametrosEspectro = ParametrosEspectro(),
+    *,
+    progresso: Progresso | None = None,
+    cancelado: Cancelar | None = None,
+) -> Espectro:
     """O espectro de ``sinal`` (na unidade física, amostrado a ``taxa_hz``), pelas contas do ``adc_tool --fft`` e
     ``--welch`` (``espectro.calcular_espectro``, ``calcular_espectro_welch``).
 
@@ -970,22 +1099,46 @@ def espectro(sinal, taxa_hz: float, parametros: ParametrosEspectro = ParametrosE
             trecho = _sinal_float(sinal)
             if p.sincronizar:
                 trecho, inicio, _, f0, n_ciclos = recortar_ciclos_inteiros(
-                    trecho, taxa_hz, p.freq_min_fundamental, p.freq_max_fundamental, p.n_ciclos)
+                    trecho, taxa_hz, p.freq_min_fundamental, p.freq_max_fundamental, p.n_ciclos
+                )
             if len(trecho) < 2:
                 raise ErroSHAN(f"a FFT precisa de pelo menos 2 amostras (o trecho tem {len(trecho)}).")
             freqs, db = calcular_espectro(trecho, taxa_hz, janela, p.kaiser_beta, p.modo)
             n_amostras, n_segmentos, n_janela = len(trecho), 1, len(trecho)
         else:
             freqs, db, n_segmentos = calcular_espectro_welch(
-                sinal, taxa_hz, janela, p.kaiser_beta, p.resolucao_hz, p.sobreposicao, p.modo,
-                progresso=progresso, cancelado=cancelado)
+                sinal,
+                taxa_hz,
+                janela,
+                p.kaiser_beta,
+                p.resolucao_hz,
+                p.sobreposicao,
+                p.modo,
+                progresso=progresso,
+                cancelado=cancelado,
+            )
             n_amostras, n_janela = len(sinal), tamanho_segmento_welch(taxa_hz, p.resolucao_hz)
         enbw = enbw_bins(janela, n_janela, p.kaiser_beta)
         centros = db_bandas = None
         if p.largura_bandas_hz is not None:
             centros, db_bandas = agrupar_em_bandas(freqs, db, p.largura_bandas_hz, p.modo, enbw=enbw)
-    return Espectro(freqs, db, p, float(taxa_hz), janela, rotulo_janela_completo(janela, p.kaiser_beta), n_amostras,
-                    inicio, n_segmentos, enbw, f0, n_ciclos, centros, db_bandas, tuple(avisos))
+    return Espectro(
+        freqs,
+        db,
+        p,
+        float(taxa_hz),
+        janela,
+        rotulo_janela_completo(janela, p.kaiser_beta),
+        n_amostras,
+        inicio,
+        n_segmentos,
+        enbw,
+        f0,
+        n_ciclos,
+        centros,
+        db_bandas,
+        tuple(avisos),
+    )
 
 
 @dataclass(frozen=True)
@@ -996,9 +1149,16 @@ class Pico:
     db: float
 
 
-def picos(espectro_: Espectro, limiar_db: float, *, freq_min: float = CORTE_SUPRAHARMONICOS_PADRAO,
-          freq_max: float | None = None, distancia_minima_hz: float = DISTANCIA_MINIMA_PICOS_PADRAO,
-          maximo: int | None = None, proeminencia_db: float | None = None) -> tuple[Pico, ...]:
+def picos(
+    espectro_: Espectro,
+    limiar_db: float,
+    *,
+    freq_min: float = CORTE_SUPRAHARMONICOS_PADRAO,
+    freq_max: float | None = None,
+    distancia_minima_hz: float = DISTANCIA_MINIMA_PICOS_PADRAO,
+    maximo: int | None = None,
+    proeminencia_db: float | None = None,
+) -> tuple[Pico, ...]:
     """Os picos de ``espectro_`` acima de ``limiar_db`` entre ``freq_min`` e ``freq_max`` (a Nyquist, por padrão),
     afastados de pelo menos ``distancia_minima_hz``: o ``--picos`` da CLI (``espectro.encontrar_picos_espectro``),
     com os mesmos padrões. ``maximo``: só os N mais altos. ``proeminencia_db``: só os que sobem pelo menos isso acima do
@@ -1011,8 +1171,12 @@ def picos(espectro_: Espectro, limiar_db: float, *, freq_min: float = CORTE_SUPR
         raise ErroSHAN(f"a distância mínima entre os picos não pode ser negativa ({distancia_minima_hz:g} Hz).")
     if maximo is not None and maximo < 1:
         raise ErroSHAN(f"o número de picos precisa ser >= 1 (recebido {maximo}).")
-    achados = [Pico(a["frequencia_hz"], a["amplitude_db"]) for a in encontrar_picos_espectro(
-        espectro_.freqs_hz, espectro_.db, freq_min, freq_max, limiar_db, distancia_minima_hz, proeminencia_db)]
+    achados = [
+        Pico(a["frequencia_hz"], a["amplitude_db"])
+        for a in encontrar_picos_espectro(
+            espectro_.freqs_hz, espectro_.db, freq_min, freq_max, limiar_db, distancia_minima_hz, proeminencia_db
+        )
+    ]
     if maximo is not None and len(achados) > maximo:
         achados = sorted(sorted(achados, key=lambda pico: -pico.db)[:maximo], key=lambda pico: pico.frequencia_hz)
     return tuple(achados)
@@ -1035,8 +1199,9 @@ class ParametrosEspectrograma:
         return resolver_nome_janela(self.janela or JANELA_PADRAO_WELCH)
 
     def validar(self, taxa_hz: float) -> None:
-        ParametrosEspectro("welch", self.janela, self.kaiser_beta, self.modo, self.resolucao_hz,
-                           self.sobreposicao).validar(taxa_hz)
+        ParametrosEspectro(
+            "welch", self.janela, self.kaiser_beta, self.modo, self.resolucao_hz, self.sobreposicao
+        ).validar(taxa_hz)
         if self.max_colunas < 1:
             raise ErroSHAN(f"o espectrograma precisa de pelo menos 1 coluna (recebido {self.max_colunas}).")
 
@@ -1055,18 +1220,34 @@ class Espectrograma:
     rotulo_janela: str
 
 
-def espectrograma(sinal, taxa_hz: float, parametros: ParametrosEspectrograma = ParametrosEspectrograma(), *,
-                  progresso: Progresso | None = None, cancelado: Cancelar | None = None) -> Espectrograma:
+def espectrograma(
+    sinal,
+    taxa_hz: float,
+    parametros: ParametrosEspectrograma = ParametrosEspectrograma(),
+    *,
+    progresso: Progresso | None = None,
+    cancelado: Cancelar | None = None,
+) -> Espectrograma:
     """O espectro ao longo do tempo (``espectro.calcular_espectrograma``, o ``--espectrograma`` da CLI). Lê o sinal
     um lote de segmentos por vez (``sinal`` pode ser um memmap)."""
     p = parametros
     p.validar(taxa_hz)
     janela = p.janela_canonica
-    tempos, freqs, matriz = calcular_espectrograma(sinal, taxa_hz, janela, p.kaiser_beta, p.resolucao_hz,
-                                                   p.sobreposicao, p.modo, p.max_colunas,
-                                                   progresso=progresso, cancelado=cancelado)
-    return Espectrograma(tempos, freqs, matriz, p, float(taxa_hz), janela,
-                         rotulo_janela_completo(janela, p.kaiser_beta))
+    tempos, freqs, matriz = calcular_espectrograma(
+        sinal,
+        taxa_hz,
+        janela,
+        p.kaiser_beta,
+        p.resolucao_hz,
+        p.sobreposicao,
+        p.modo,
+        p.max_colunas,
+        progresso=progresso,
+        cancelado=cancelado,
+    )
+    return Espectrograma(
+        tempos, freqs, matriz, p, float(taxa_hz), janela, rotulo_janela_completo(janela, p.kaiser_beta)
+    )
 
 
 @dataclass(frozen=True)
@@ -1091,8 +1272,10 @@ class ParametrosBandasIEC:
         nyquist = taxa_hz / 2.0
         maximo = nyquist if self.freq_max is None else min(self.freq_max, nyquist)
         if self.freq_min < 0 or maximo - self.freq_min < self.largura_hz:
-            raise ErroSHAN(f"nenhuma banda de {self.largura_hz:g} Hz cabe entre {self.freq_min:g} e {maximo:g} Hz "
-                           f"(Nyquist: {nyquist:g} Hz).")
+            raise ErroSHAN(
+                f"nenhuma banda de {self.largura_hz:g} Hz cabe entre {self.freq_min:g} e {maximo:g} Hz "
+                f"(Nyquist: {nyquist:g} Hz)."
+            )
         if self.sincronizar:
             _validar_fundamental(self.freq_min_fundamental, self.freq_max_fundamental)
 
@@ -1104,12 +1287,19 @@ class ResultadoBandasIEC:
 
     bandas: BandasIEC
     parametros: ParametrosBandasIEC
-    janelas_descartadas: int = 0      # sincronizadas: as que não tinham os ciclos dentro de ±0,03 %
+    janelas_descartadas: int = 0  # sincronizadas: as que não tinham os ciclos dentro de ±0,03 %
     avisos: tuple[Aviso, ...] = ()
 
 
-def bandas_iec(sinal, taxa_hz: float, parametros: ParametrosBandasIEC = ParametrosBandasIEC(), *, referencia=None,
-               progresso: Progresso | None = None, cancelado: Cancelar | None = None) -> ResultadoBandasIEC:
+def bandas_iec(
+    sinal,
+    taxa_hz: float,
+    parametros: ParametrosBandasIEC = ParametrosBandasIEC(),
+    *,
+    referencia=None,
+    progresso: Progresso | None = None,
+    cancelado: Cancelar | None = None,
+) -> ResultadoBandasIEC:
     """As bandas de ``sinal`` pela IEC 61000-4-7, anexo B: as contas do ``adc_tool --bandas-iec``
     (``bandas_iec.calcular_bandas_iec`` e ``agregar_iec``).
 
@@ -1127,19 +1317,41 @@ def bandas_iec(sinal, taxa_hz: float, parametros: ParametrosBandasIEC = Parametr
             ciclos = ciclos_por_janela_iec(f0)
             limites, descartadas = janelas_dos_cruzamentos(cruzamentos, ciclos)
             if len(limites) < 1:
-                raise ErroSHAN(f"as bandas sincronizadas precisam de pelo menos {ciclos} ciclos completos e estáveis "
-                               f"da fundamental no trecho; há {len(cruzamentos) - 1} ciclo(s).")
+                raise ErroSHAN(
+                    f"as bandas sincronizadas precisam de pelo menos {ciclos} ciclos completos e estáveis "
+                    f"da fundamental no trecho; há {len(cruzamentos) - 1} ciclo(s)."
+                )
             if descartadas:
-                avisos.append(Aviso("aviso", f"{descartadas} janela(s) descartada(s) por não terem {ciclos} ciclos "
-                                             "dentro de ±0,03 % (a borda do trecho, ou um salto de fase ou uma falta "
-                                             "de tensão; a IEC 61000-4-30 manda sinalizar esses intervalos)."))
-        resultado = calcular_bandas_iec(sinal, taxa_hz, p.freq_min, p.freq_max, p.largura_hz, limites=limites,
-                                        ciclos_por_janela=ciclos, f0_hz=f0, progresso=progresso, cancelado=cancelado)
+                avisos.append(
+                    Aviso(
+                        "aviso",
+                        f"{descartadas} janela(s) descartada(s) por não terem {ciclos} ciclos "
+                        "dentro de ±0,03 % (a borda do trecho, ou um salto de fase ou uma falta "
+                        "de tensão; a IEC 61000-4-30 manda sinalizar esses intervalos).",
+                    )
+                )
+        resultado = calcular_bandas_iec(
+            sinal,
+            taxa_hz,
+            p.freq_min,
+            p.freq_max,
+            p.largura_hz,
+            limites=limites,
+            ciclos_por_janela=ciclos,
+            f0_hz=f0,
+            progresso=progresso,
+            cancelado=cancelado,
+        )
         if p.agregar:
             resultado = agregar_iec(resultado)
             if not resultado.agregados:
-                avisos.append(Aviso("aviso", f"o trecho tem {len(resultado.tempos_s)} janela(s); um intervalo de "
-                                             "150/180 ciclos (~3 s) precisa de 15. Nenhuma série agregada."))
+                avisos.append(
+                    Aviso(
+                        "aviso",
+                        f"o trecho tem {len(resultado.tempos_s)} janela(s); um intervalo de "
+                        "150/180 ciclos (~3 s) precisa de 15. Nenhuma série agregada.",
+                    )
+                )
     return ResultadoBandasIEC(resultado, p, descartadas, tuple(avisos))
 
 
@@ -1182,7 +1394,8 @@ def harmonicos(sinal, taxa_hz: float, parametros: ParametrosHarmonicos = Paramet
     p.validar(taxa_hz)
     with capturar_avisos() as avisos:
         trecho, inicio, fim, f0, n_ciclos = recortar_ciclos_inteiros(
-            _sinal_float(sinal), taxa_hz, p.freq_min_fundamental, p.freq_max_fundamental, p.n_ciclos)
+            _sinal_float(sinal), taxa_hz, p.freq_min_fundamental, p.freq_max_fundamental, p.n_ciclos
+        )
         tabela = calcular_harmonicos(trecho, taxa_hz, f0, n_ciclos, p.ordem_maxima)
     return ResultadoHarmonicos(tabela, p, inicio, fim, tuple(avisos))
 
@@ -1217,7 +1430,9 @@ def validar_filtro(tipo: str, cortes, ordem: int, taxa_hz: float) -> tuple[float
     if esperados == 2 and not cortes[0] < cortes[1]:
         raise ErroSHAN(f"o corte inferior ({cortes[0]:g} Hz) precisa ser menor que o superior ({cortes[1]:g} Hz).")
     if not (isinstance(ordem, int) and not isinstance(ordem, bool) and 1 <= ordem <= ORDEM_MAXIMA_DO_FILTRO):
-        raise ErroSHAN(f"a ordem do filtro precisa ser um inteiro de 1 a {ORDEM_MAXIMA_DO_FILTRO} (recebido {ordem!r}).")
+        raise ErroSHAN(
+            f"a ordem do filtro precisa ser um inteiro de 1 a {ORDEM_MAXIMA_DO_FILTRO} (recebido {ordem!r})."
+        )
     return cortes
 
 
@@ -1231,8 +1446,9 @@ def filtrar(sinal, taxa_hz: float, tipo: str, cortes, ordem: int = ORDEM_FILTRO_
     """``sinal`` filtrado pelo Butterworth de fase zero (``sosfiltfilt``), como o ``--filtro-passa-alta`` e o
     ``--filtro-passa-baixa`` do ``adc_tool`` (``filtros.aplicar_filtro_digital``) com ``--ordem-filtro``."""
     cortes = validar_filtro(tipo, cortes, ordem, taxa_hz)
-    return aplicar_filtro_digital(_sinal_float(sinal), taxa_hz, TIPOS_DE_FILTRO[tipo],
-                                  cortes[0] if len(cortes) == 1 else cortes, ordem)
+    return aplicar_filtro_digital(
+        _sinal_float(sinal), taxa_hz, TIPOS_DE_FILTRO[tipo], cortes[0] if len(cortes) == 1 else cortes, ordem
+    )
 
 
 def carregar_perfil(caminho: Path) -> PerfilSonda:

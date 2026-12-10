@@ -17,18 +17,18 @@ class Tema:
     """As cores de um tema (``#rrggbb``). Os nomes são os do CSS dos mockups, com ``_`` no lugar de ``-``."""
 
     nome: str
-    fundo: str            # a janela
-    superficie: str       # painéis
-    elevada: str          # menus, popovers, cartões em destaque
-    afundada: str         # a área dos dados (gráficos, terminal, campos)
+    fundo: str  # a janela
+    superficie: str  # painéis
+    elevada: str  # menus, popovers, cartões em destaque
+    afundada: str  # a área dos dados (gráficos, terminal, campos)
     borda: str
     borda_forte: str
     texto: str
-    texto2: str           # rótulos, unidades, eixos
-    mudo: str             # dicas e metadados
-    acento: str           # seleção, foco, ação principal
-    acento_texto: str     # texto sobre o acento
-    destaque: str         # cursores, marcadores, medidas destacadas
+    texto2: str  # rótulos, unidades, eixos
+    mudo: str  # dicas e metadados
+    acento: str  # seleção, foco, ação principal
+    acento_texto: str  # texto sobre o acento
+    destaque: str  # cursores, marcadores, medidas destacadas
     destaque_texto: str
     ok: str
     aviso: str
@@ -36,44 +36,102 @@ class Tema:
     grade: str
     grade_forte: str
     eixo: str
-    tracos: tuple[str, ...]   # as 6 cores dos traços, na ordem fixa (12.3)
-    ansi: tuple[str, ...]     # as 16 cores do terminal da placa (preto, vermelho, verde, amarelo, azul, magenta,
-                              # ciano, branco, e as 8 claras), legíveis sobre a ``afundada``
+    tracos: tuple[str, ...]  # as 6 cores dos traços, na ordem fixa (12.3)
+    ansi: tuple[str, ...]  # as 16 cores do terminal da placa (preto, vermelho, verde, amarelo, azul, magenta,
+    # ciano, branco, e as 8 claras), legíveis sobre a ``afundada``
     escuro: bool
 
     @property
     def tokens(self) -> dict[str, str]:
         """As cores como ``nome -> valor`` (sem os traços nem os campos que não são cores)."""
-        return {f.name: getattr(self, f.name) for f in fields(self) if f.name not in ("nome", "tracos", "ansi", "escuro")}
+        return {
+            f.name: getattr(self, f.name) for f in fields(self) if f.name not in ("nome", "tracos", "ansi", "escuro")
+        }
 
 
 ESCURO = Tema(
     nome="escuro",
-    fundo="#0f1a2e", superficie="#16243b", elevada="#1d2e4a", afundada="#0c1526",
-    borda="#2a3d5a", borda_forte="#3a5072",
-    texto="#e6edf6", texto2="#9fb0c8", mudo="#7d8fa9",
-    acento="#7dd3fc", acento_texto="#0c1526",
-    destaque="#fbbf24", destaque_texto="#1a1205",
-    ok="#4ade80", aviso="#fb923c", erro="#f87171",
-    grade="#1c2a42", grade_forte="#26385a", eixo="#9fb0c8",
+    fundo="#0f1a2e",
+    superficie="#16243b",
+    elevada="#1d2e4a",
+    afundada="#0c1526",
+    borda="#2a3d5a",
+    borda_forte="#3a5072",
+    texto="#e6edf6",
+    texto2="#9fb0c8",
+    mudo="#7d8fa9",
+    acento="#7dd3fc",
+    acento_texto="#0c1526",
+    destaque="#fbbf24",
+    destaque_texto="#1a1205",
+    ok="#4ade80",
+    aviso="#fb923c",
+    erro="#f87171",
+    grade="#1c2a42",
+    grade_forte="#26385a",
+    eixo="#9fb0c8",
     tracos=("#7dd3fc", "#fbbf24", "#fb7185", "#818cf8", "#34d399", "#e879f9"),
-    ansi=("#2a3d5a", "#f87171", "#4ade80", "#fbbf24", "#60a5fa", "#e879f9", "#22d3ee", "#cbd5e1",
-          "#7d8fa9", "#fca5a5", "#86efac", "#fde68a", "#93c5fd", "#f0abfc", "#67e8f9", "#f8fafc"),
+    ansi=(
+        "#2a3d5a",
+        "#f87171",
+        "#4ade80",
+        "#fbbf24",
+        "#60a5fa",
+        "#e879f9",
+        "#22d3ee",
+        "#cbd5e1",
+        "#7d8fa9",
+        "#fca5a5",
+        "#86efac",
+        "#fde68a",
+        "#93c5fd",
+        "#f0abfc",
+        "#67e8f9",
+        "#f8fafc",
+    ),
     escuro=True,
 )
 
 CLARO = Tema(
     nome="claro",
-    fundo="#f3f5f9", superficie="#ffffff", elevada="#ffffff", afundada="#ffffff",
-    borda="#d5dce6", borda_forte="#b8c3d3",
-    texto="#0f172a", texto2="#4b5b73", mudo="#64748b",
-    acento="#0369a1", acento_texto="#ffffff",
-    destaque="#b45309", destaque_texto="#ffffff",
-    ok="#15803d", aviso="#c2410c", erro="#b91c1c",
-    grade="#e9eef4", grade_forte="#d5dce6", eixo="#4b5b73",
+    fundo="#f3f5f9",
+    superficie="#ffffff",
+    elevada="#ffffff",
+    afundada="#ffffff",
+    borda="#d5dce6",
+    borda_forte="#b8c3d3",
+    texto="#0f172a",
+    texto2="#4b5b73",
+    mudo="#64748b",
+    acento="#0369a1",
+    acento_texto="#ffffff",
+    destaque="#b45309",
+    destaque_texto="#ffffff",
+    ok="#15803d",
+    aviso="#c2410c",
+    erro="#b91c1c",
+    grade="#e9eef4",
+    grade_forte="#d5dce6",
+    eixo="#4b5b73",
     tracos=("#0284c7", "#d97706", "#be123c", "#3730a3", "#047857", "#c026d3"),
-    ansi=("#0f172a", "#b91c1c", "#15803d", "#a16207", "#1d4ed8", "#a21caf", "#0e7490", "#cbd5e1",
-          "#64748b", "#dc2626", "#166534", "#92400e", "#2563eb", "#c026d3", "#155e75", "#f1f5f9"),
+    ansi=(
+        "#0f172a",
+        "#b91c1c",
+        "#15803d",
+        "#a16207",
+        "#1d4ed8",
+        "#a21caf",
+        "#0e7490",
+        "#cbd5e1",
+        "#64748b",
+        "#dc2626",
+        "#166534",
+        "#92400e",
+        "#2563eb",
+        "#c026d3",
+        "#155e75",
+        "#f1f5f9",
+    ),
     escuro=False,
 )
 
@@ -91,20 +149,52 @@ ACENTOS = {
 }
 """O acento de cada nome, ``((no escuro, o texto sobre ele), (no claro, o texto sobre ele))``; o céu é o da marca.
 Sem o âmbar: ele é a cor do destaque (os cursores e os marcadores)."""
-NOMES_DOS_ACENTOS = {"ceu": "Céu", "indigo": "Índigo", "violeta": "Violeta", "rosa": "Rosa", "esmeralda": "Esmeralda",
-                     "grafite": "Grafite"}
+NOMES_DOS_ACENTOS = {
+    "ceu": "Céu",
+    "indigo": "Índigo",
+    "violeta": "Violeta",
+    "rosa": "Rosa",
+    "esmeralda": "Esmeralda",
+    "grafite": "Grafite",
+}
 
 CONTRASTES = ("sistema", "normal", "alto")
 
 _ALTO_CONTRASTE = {
-    True: {"fundo": "#000000", "superficie": "#0a0a0a", "elevada": "#141414", "afundada": "#000000",
-           "borda": "#8a8a8a", "borda_forte": "#ffffff", "texto": "#ffffff", "texto2": "#f0f0f0", "mudo": "#d0d0d0",
-           "destaque_texto": "#000000", "aviso": "#fdba74", "erro": "#fca5a5",
-           "grade": "#333333", "grade_forte": "#5c5c5c", "eixo": "#ffffff"},
-    False: {"fundo": "#ffffff", "superficie": "#ffffff", "elevada": "#ffffff", "afundada": "#ffffff",
-            "borda": "#5c5c5c", "borda_forte": "#000000", "texto": "#000000", "texto2": "#1a1a1a", "mudo": "#333333",
-            "ok": "#166534", "aviso": "#9a3412", "erro": "#991b1b",
-            "grade": "#d0d0d0", "grade_forte": "#8a8a8a", "eixo": "#000000"},
+    True: {
+        "fundo": "#000000",
+        "superficie": "#0a0a0a",
+        "elevada": "#141414",
+        "afundada": "#000000",
+        "borda": "#8a8a8a",
+        "borda_forte": "#ffffff",
+        "texto": "#ffffff",
+        "texto2": "#f0f0f0",
+        "mudo": "#d0d0d0",
+        "destaque_texto": "#000000",
+        "aviso": "#fdba74",
+        "erro": "#fca5a5",
+        "grade": "#333333",
+        "grade_forte": "#5c5c5c",
+        "eixo": "#ffffff",
+    },
+    False: {
+        "fundo": "#ffffff",
+        "superficie": "#ffffff",
+        "elevada": "#ffffff",
+        "afundada": "#ffffff",
+        "borda": "#5c5c5c",
+        "borda_forte": "#000000",
+        "texto": "#000000",
+        "texto2": "#1a1a1a",
+        "mudo": "#333333",
+        "ok": "#166534",
+        "aviso": "#9a3412",
+        "erro": "#991b1b",
+        "grade": "#d0d0d0",
+        "grade_forte": "#8a8a8a",
+        "eixo": "#000000",
+    },
 }
 """O alto contraste: o fundo preto (ou branco), o texto branco (ou preto), as bordas e a grade bem marcadas; os
 traços e o acento ficam os do tema (sobre o fundo puro, o contraste deles só sobe)."""

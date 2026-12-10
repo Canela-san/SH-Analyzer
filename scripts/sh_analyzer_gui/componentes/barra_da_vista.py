@@ -41,9 +41,9 @@ from ..configuracao import gravar, ler_texto
 from ..tema.icones import IconeDoTema
 from ..tema.movimento import AparecerEsmaecendo
 
-LARGURA_MINIMA_DAS_ESCOLHAS = 200    # com menos que isso na primeira linha, as ferramentas ficam só com o ícone
+LARGURA_MINIMA_DAS_ESCOLHAS = 200  # com menos que isso na primeira linha, as ferramentas ficam só com o ícone
 CHAVE_DOS_NOMES = "aparencia/nomes_nas_ferramentas"
-FERRAMENTAS_A_VISTA = 3    # VIS-12: as primeiras (Voltar, Ajustar, Zoom) saem para o "Mais" depois das escolhas
+FERRAMENTAS_A_VISTA = 3  # VIS-12: as primeiras (Voltar, Ajustar, Zoom) saem para o "Mais" depois das escolhas
 
 
 def _largura(w: QWidget) -> int:
@@ -83,8 +83,7 @@ def acao_dos_nomes(dono: QObject) -> QAction:
     acao.setObjectName("nomes_nas_ferramentas")
     acao.setCheckable(True)
     acao.setChecked(nomes_nas_ferramentas())
-    acao.setToolTip(_tr("As ferramentas das vistas com o nome ao lado do ícone (o padrão: só o ícone, o nome na "
-                        "dica)"))
+    acao.setToolTip(_tr("As ferramentas das vistas com o nome ao lado do ícone (o padrão: só o ícone, o nome na dica)"))
     acao.triggered.connect(mudar_nomes_nas_ferramentas)
     avisos().nomesMudaram.connect(acao.setChecked)
     return acao
@@ -108,8 +107,12 @@ class MenuQueFica(AparecerEsmaecendo, QMenu):
 
     def keyPressEvent(self, evento) -> None:
         acao = self.activeAction()
-        if (evento.key() in (Qt.Key.Key_Space, Qt.Key.Key_Return, Qt.Key.Key_Enter) and acao is not None
-                and acao.isCheckable() and acao.isEnabled()):
+        if (
+            evento.key() in (Qt.Key.Key_Space, Qt.Key.Key_Return, Qt.Key.Key_Enter)
+            and acao is not None
+            and acao.isCheckable()
+            and acao.isEnabled()
+        ):
             acao.trigger()
             return
         super().keyPressEvent(evento)
@@ -124,7 +127,7 @@ class _LayoutDaBarra(QLayout):
         self._itens: list[QLayoutItem] = []
         self._direita: QWidgetItem | None = None
         self._espaco = espaco
-        self.largura_minima_da_direita = None          # a das ferramentas só com o ícone (a barra diz)
+        self.largura_minima_da_direita = None  # a das ferramentas só com o ícone (a barra diz)
 
     def definir_direita(self, widget: QWidget) -> None:
         self.addChildWidget(widget)
@@ -176,7 +179,7 @@ class _LayoutDaBarra(QLayout):
     def minimumSize(self) -> QSize:
         m = self.contentsMargins()
         direita = self._direita.sizeHint() if self._visivel(self._direita) else QSize(0, 0)
-        if self.largura_minima_da_direita is not None:     # o texto e o do meio saem antes de faltar espaço
+        if self.largura_minima_da_direita is not None:  # o texto e o do meio saem antes de faltar espaço
             direita = QSize(min(direita.width(), self.largura_minima_da_direita()), direita.height())
         largura = max([direita.width()] + [i.minimumSize().width() for i in self._itens if self._visivel(i)])
         altura = max([direita.height()] + [i.minimumSize().height() for i in self._itens if self._visivel(i)])
@@ -209,8 +212,9 @@ class _LayoutDaBarra(QLayout):
                 for item, tamanho, x in linha:
                     item.setGeometry(QRect(QPoint(x, y + (altura - tamanho.height()) // 2), tamanho))
                 if n == 0 and self._visivel(self._direita):
-                    self._direita.setGeometry(QRect(QPoint(area.right() - direita.width() + 1,
-                                                           y + (altura - direita.height()) // 2), direita))
+                    self._direita.setGeometry(
+                        QRect(QPoint(area.right() - direita.width() + 1, y + (altura - direita.height()) // 2), direita)
+                    )
             y += altura + (self._espaco // 2 if n + 1 < len(linhas) and linha else 0)
         return y - r.y() + m.bottom()
 
@@ -253,7 +257,7 @@ class BarraDaVista(QWidget):
         self._medir.setSingleShot(True)
         self._medir.setInterval(0)
         self._medir.timeout.connect(self._ajustar_textos)
-        self.mais = QToolButton()                       # VIS-12: o que não cabe na linha
+        self.mais = QToolButton()  # VIS-12: o que não cabe na linha
         self.mais.setObjectName("botao_mais")
         self.mais.setText(self.tr("Mais"))
         self.mais.setToolTip(self.tr("As ferramentas que não cabem na barra"))
@@ -277,11 +281,11 @@ class BarraDaVista(QWidget):
         self._acao_das_escolhas.setDefaultWidget(self.escolhas_de_fora)
         self.menu_mais.addAction(self._acao_das_escolhas)
         self._separador_do_mais = self.menu_mais.addSeparator()
-        self._do_mais: list[QAction] = []              # o que o _encher_o_mais pôs (refeito a cada abertura)
-        self._escolhas: list[QWidget] = []             # todas, na ordem da barra (as de fora também)
+        self._do_mais: list[QAction] = []  # o que o _encher_o_mais pôs (refeito a cada abertura)
+        self._escolhas: list[QWidget] = []  # todas, na ordem da barra (as de fora também)
         self.mais.hide()
         self._linha_das_ferramentas.addWidget(self.mais)
-        self._fora: list[QToolButton] = []             # as ferramentas que estão no "Mais", na ordem da barra
+        self._fora: list[QToolButton] = []  # as ferramentas que estão no "Mais", na ordem da barra
         self._ultima_assinatura: tuple = ()
 
     # ------------------------------------------------------------------ montar
@@ -296,8 +300,9 @@ class BarraDaVista(QWidget):
         self._meio.addWidget(widget)
         return widget
 
-    def adicionar_ferramenta(self, acao: QAction | QWidget, nome: str | None = None, *, menu: QMenu | None = None,
-                             com_texto: bool = True) -> QWidget:
+    def adicionar_ferramenta(
+        self, acao: QAction | QWidget, nome: str | None = None, *, menu: QMenu | None = None, com_texto: bool = True
+    ) -> QWidget:
         """Um botão de ferramenta à direita (ou o ``widget`` pronto). Com ícone e ``com_texto``, o texto vai ao lado
         dele enquanto couber; ``menu`` vira a setinha do botão (a grade: os três estados)."""
         if not isinstance(acao, QAction):
@@ -317,8 +322,11 @@ class BarraDaVista(QWidget):
             botao.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
         elif com_texto:
             self._com_texto.append(botao)
-            botao.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly if self._so_icones
-                                     else Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+            botao.setToolButtonStyle(
+                Qt.ToolButtonStyle.ToolButtonIconOnly
+                if self._so_icones
+                else Qt.ToolButtonStyle.ToolButtonTextBesideIcon
+            )
         else:
             botao.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
         self._linha_das_ferramentas.insertWidget(self._linha_das_ferramentas.indexOf(self.mais), botao)
@@ -363,8 +371,11 @@ class BarraDaVista(QWidget):
     def ligadas_no_exibir(self) -> int:
         if self.menu_exibir is None:
             return 0
-        return sum(1 for a in self.menu_exibir.actions()
-                   if a.isCheckable() and a.isChecked() != bool(a.property("ligada_por_padrao")))
+        return sum(
+            1
+            for a in self.menu_exibir.actions()
+            if a.isCheckable() and a.isChecked() != bool(a.property("ligada_por_padrao"))
+        )
 
     def _contar(self) -> None:
         if self.exibir is None:
@@ -372,11 +383,12 @@ class BarraDaVista(QWidget):
         n = self.ligadas_no_exibir
         if self._nomes and not self._so_icones:
             texto = self.tr("Exibir") if n == 0 else self.tr("Exibir · {}").format(n)
-        else:                                       # só o olho (e quantas estão ligadas); a setinha é do QSS
+        else:  # só o olho (e quantas estão ligadas); a setinha é do QSS
             texto = "" if n == 0 else str(n)
         self.exibir.setText(texto)
-        self.exibir.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon if texto
-                                       else Qt.ToolButtonStyle.ToolButtonIconOnly)
+        self.exibir.setToolButtonStyle(
+            Qt.ToolButtonStyle.ToolButtonTextBesideIcon if texto else Qt.ToolButtonStyle.ToolButtonIconOnly
+        )
 
     # ------------------------------------------------------------------ o texto das ferramentas
 
@@ -398,8 +410,9 @@ class BarraDaVista(QWidget):
                 w.setToolButtonStyle(estilo)
             elif w in self._com_texto:
                 estilo = w.toolButtonStyle()
-                w.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon if com_texto
-                                     else Qt.ToolButtonStyle.ToolButtonIconOnly)
+                w.setToolButtonStyle(
+                    Qt.ToolButtonStyle.ToolButtonTextBesideIcon if com_texto else Qt.ToolButtonStyle.ToolButtonIconOnly
+                )
                 total += w.sizeHint().width()
                 w.setToolButtonStyle(estilo)
             else:
@@ -411,13 +424,15 @@ class BarraDaVista(QWidget):
         meio = [self._meio.itemAt(i).widget() for i in range(self._meio.count())]
         meio = [w for w in meio if w is not None]
         largura_do_meio = sum(w.sizeHint().width() + 8 for w in meio)
-        cabe_o_meio = self.width() - 16 - largura_do_meio - self._largura_das_ferramentas(False) >= \
-            LARGURA_MINIMA_DAS_ESCOLHAS // 2
+        cabe_o_meio = (
+            self.width() - 16 - largura_do_meio - self._largura_das_ferramentas(False)
+            >= LARGURA_MINIMA_DAS_ESCOLHAS // 2
+        )
         for w in meio:
             if w.isHidden() == cabe_o_meio:
                 w.setVisible(cabe_o_meio)
         so_icones = True
-        if self._nomes:                              # com os nomes: o texto sai antes de apertar as escolhas
+        if self._nomes:  # com os nomes: o texto sai antes de apertar as escolhas
             livre = self.width() - 16 - (largura_do_meio if cabe_o_meio else 0) - self._largura_das_ferramentas(True)
             so_icones = livre < LARGURA_MINIMA_DAS_ESCOLHAS
         estilo = Qt.ToolButtonStyle.ToolButtonIconOnly if so_icones else Qt.ToolButtonStyle.ToolButtonTextBesideIcon
@@ -438,8 +453,13 @@ class BarraDaVista(QWidget):
         botoes = []
         for i in range(self._linha_das_ferramentas.count()):
             w = self._linha_das_ferramentas.itemAt(i).widget()
-            if isinstance(w, QToolButton) and w is not self.exibir and w is not self.mais \
-                    and w.defaultAction() is not None and not w.objectName().startswith("ajuda_"):
+            if (
+                isinstance(w, QToolButton)
+                and w is not self.exibir
+                and w is not self.mais
+                and w.defaultAction() is not None
+                and not w.objectName().startswith("ajuda_")
+            ):
                 botoes.append(w)
         return botoes
 
@@ -448,22 +468,29 @@ class BarraDaVista(QWidget):
         até sobrarem as de navegação (as :data:`FERRAMENTAS_A_VISTA` primeiras: Voltar, Ajustar, Zoom); depois as
         escolhas do fim (a primeira fica); por último, as de navegação."""
         candidatas = self._candidatas_ao_mais()
-        escolhas = [w for w in self._escolhas if not w.isHidden()]      # as escondidas pela vista não contam
+        escolhas = [w for w in self._escolhas if not w.isHidden()]  # as escondidas pela vista não contam
         largura_das_escolhas = sum(_largura(w) for w in escolhas) + 8 * len(escolhas)
-        meio = sum(_largura(w) + 8 for w in (self._meio.itemAt(k).widget() for k in range(self._meio.count()))
-                   if w is not None and not w.isHidden())
+        meio = sum(
+            _largura(w) + 8
+            for w in (self._meio.itemAt(k).widget() for k in range(self._meio.count()))
+            if w is not None and not w.isHidden()
+        )
         espaco = self._linha_das_ferramentas.spacing()
-        fixas = sum(_largura(w) + espaco for w in (self._linha_das_ferramentas.itemAt(k).widget()
-                                                   for k in range(self._linha_das_ferramentas.count()))
-                    if w is not None and w not in candidatas and w is not self.mais and not w.isHidden())
+        fixas = sum(
+            _largura(w) + espaco
+            for w in (
+                self._linha_das_ferramentas.itemAt(k).widget() for k in range(self._linha_das_ferramentas.count())
+            )
+            if w is not None and w not in candidatas and w is not self.mais and not w.isHidden()
+        )
         livre = self.width() - 16 - largura_das_escolhas - meio - fixas
         larguras = [_largura(b) + espaco for b in candidatas]
         das_escolhas = [_largura(w) + 8 for w in escolhas]
-        n, m = len(candidatas), 0                   # as ferramentas que ficam; as escolhas do fim que saem
+        n, m = len(candidatas), 0  # as ferramentas que ficam; as escolhas do fim que saem
 
         def falta() -> bool:
             mais = self.mais.sizeHint().width() + espaco if n < len(candidatas) or m else 0
-            return sum(larguras[:n]) + mais > livre + sum(das_escolhas[len(escolhas) - m:])
+            return sum(larguras[:n]) + mais > livre + sum(das_escolhas[len(escolhas) - m :])
 
         while falta() and n > min(FERRAMENTAS_A_VISTA, len(candidatas)):
             n -= 1
@@ -474,7 +501,7 @@ class BarraDaVista(QWidget):
             m += 1
         while falta() and n > 0:
             n -= 1
-        escolhas_fora = escolhas[len(escolhas) - m:] if m else []
+        escolhas_fora = escolhas[len(escolhas) - m :] if m else []
         self._fora = candidatas[n:]
         self._por_as_escolhas(escolhas_fora)
         for b in candidatas:
@@ -490,7 +517,7 @@ class BarraDaVista(QWidget):
         coluna = self.escolhas_de_fora.layout()
         for w in self._escolhas:
             esta_fora = w.parentWidget() is self.escolhas_de_fora
-            visivel = not w.isHidden()             # a troca de pai esconde: a escolha da vista volta logo depois
+            visivel = not w.isHidden()  # a troca de pai esconde: a escolha da vista volta logo depois
             if w in de_fora and not esta_fora:
                 self._layout.removeWidget(w)
                 coluna.addWidget(w)
@@ -506,7 +533,7 @@ class BarraDaVista(QWidget):
         for acao in self._do_mais:
             self.menu_mais.removeAction(acao)
             if acao.menu() is not None and acao.menu().parent() is self.menu_mais:
-                acao.menu().deleteLater()                  # o submenu que este método criou
+                acao.menu().deleteLater()  # o submenu que este método criou
         self._do_mais = []
         com_escolhas = self.escolhas_de_fora.layout().count() > 0
         self._acao_das_escolhas.setVisible(com_escolhas)

@@ -44,12 +44,25 @@ class PaineisDaJanela:
         solto por cima delas. O do Caderno nasce depois da área central da janela (:meth:`_criar_alfinete_do_caderno`).
         As ações de fixar e soltar vão para a paleta."""
         self.paineis: dict[str, PainelFixavel] = {
-            "projeto": PainelFixavel(self.dock_projeto, self.estudio, "esquerda", lados=("esquerda", "direita"),
-                                     tamanho_fixo=lambda: LARGURA_DO_PROJETO, titulo=self.dock_projeto.titulo),
-            "inspetor": PainelFixavel(self.dock_inspetor, self.estudio, "direita", lados=("direita", "esquerda"),
-                                      tamanho_fixo=lambda: LARGURA_DO_INSPETOR, titulo=self.dock_inspetor.titulo),
-            "inferior": PainelFixavel(self.dock_inferior, self.estudio, "baixo",
-                                      tamanho_fixo=lambda: ALTURA_DO_PAINEL_INFERIOR),
+            "projeto": PainelFixavel(
+                self.dock_projeto,
+                self.estudio,
+                "esquerda",
+                lados=("esquerda", "direita"),
+                tamanho_fixo=lambda: LARGURA_DO_PROJETO,
+                titulo=self.dock_projeto.titulo,
+            ),
+            "inspetor": PainelFixavel(
+                self.dock_inspetor,
+                self.estudio,
+                "direita",
+                lados=("direita", "esquerda"),
+                tamanho_fixo=lambda: LARGURA_DO_INSPETOR,
+                titulo=self.dock_inspetor.titulo,
+            ),
+            "inferior": PainelFixavel(
+                self.dock_inferior, self.estudio, "baixo", tamanho_fixo=lambda: ALTURA_DO_PAINEL_INFERIOR
+            ),
         }
         for nome, painel in self.paineis.items():
             self.acoes[f"fixar_{nome}"] = painel.acao_fixar
@@ -58,14 +71,22 @@ class PaineisDaJanela:
     def _criar_alfinete_do_caderno(self) -> None:
         """O Caderno nasce solto, por cima, à direita: a nota rápida não empurra o gráfico (quem quiser, fixa)."""
         caderno = self.paineis["caderno"] = PainelFixavel(
-            self.dock_caderno, self, "direita", lados=("direita", "esquerda"),
-            padrao=EstadoDoPainel("por_cima", "direita", LARGURA_DO_CADERNO), tamanho_fixo=lambda: LARGURA_DO_CADERNO,
-            titulo=self.dock_caderno.titulo)
+            self.dock_caderno,
+            self,
+            "direita",
+            lados=("direita", "esquerda"),
+            padrao=EstadoDoPainel("por_cima", "direita", LARGURA_DO_CADERNO),
+            tamanho_fixo=lambda: LARGURA_DO_CADERNO,
+            titulo=self.dock_caderno.titulo,
+        )
         self.dock_caderno.titulo.adicionar_botao(caderno.acao_fixar)
         fechar = QAction(self.tr("Fechar o caderno"), self.dock_caderno)
         fechar.setObjectName("fechar_caderno")
-        fechar.setToolTip(self.tr("Fechar o caderno ({})").format(
-            self.acoes["caderno"].shortcut().toString(QKeySequence.SequenceFormat.NativeText)))
+        fechar.setToolTip(
+            self.tr("Fechar o caderno ({})").format(
+                self.acoes["caderno"].shortcut().toString(QKeySequence.SequenceFormat.NativeText)
+            )
+        )
         fechar.triggered.connect(self.dock_caderno.hide)
         IconeDoTema(fechar, "x")
         self.dock_caderno.titulo.adicionar_botao(fechar)
@@ -76,8 +97,10 @@ class PaineisDaJanela:
         área central quando recolhido. Tudo passa pela ação de mostrar ou recolher do painel (Ctrl+B, Ctrl+I, Ctrl+J),
         e o trilho aparece e some com ela (também quando o layout salvo é restaurado)."""
         self.trilhos: dict[str, TrilhoDoPainel] = {}
-        for dock, lado, recolhe, abre in ((self.dock_projeto, "esquerda", "esquerda", "direita"),
-                                          (self.dock_inspetor, "direita", "direita", "esquerda")):
+        for dock, lado, recolhe, abre in (
+            (self.dock_projeto, "esquerda", "esquerda", "direita"),
+            (self.dock_inspetor, "direita", "direita", "esquerda"),
+        ):
             dock.titulo.adicionar_botao(self.paineis[dock.objectName()].acao_fixar)
             alternar = dock.toggleViewAction()
             atalho = alternar.shortcut().toString(QKeySequence.SequenceFormat.NativeText)
@@ -88,8 +111,12 @@ class PaineisDaJanela:
             IconeDoTema(recolher, recolhe)
             dock.titulo.adicionar_botao(recolher)
             trilho = TrilhoDoPainel(lado)
-            trilho.adicionar_aba_vertical(dock.windowTitle(), abre, dock.show,
-                                          self.tr("Abrir o painel: {} ({})").format(dock.windowTitle(), atalho))
+            trilho.adicionar_aba_vertical(
+                dock.windowTitle(),
+                abre,
+                dock.show,
+                self.tr("Abrir o painel: {} ({})").format(dock.windowTitle(), atalho),
+            )
             self.trilhos[lado] = trilho
         painel, dock = self.painel_inferior, self.dock_inferior
         atalho = dock.toggleViewAction().shortcut().toString(QKeySequence.SequenceFormat.NativeText)
@@ -98,26 +125,33 @@ class PaineisDaJanela:
         recolher.setToolTip(self.tr("Recolher o painel de baixo ({})").format(atalho))
         recolher.triggered.connect(self._painel_de_baixo_escolhido)
         recolher.triggered.connect(dock.hide)
-        dock.toggleViewAction().triggered.connect(self._painel_de_baixo_escolhido)       # o Ctrl+J
+        dock.toggleViewAction().triggered.connect(self._painel_de_baixo_escolhido)  # o Ctrl+J
         canto = QWidget()
         linha_do_canto = QHBoxLayout(canto)
         linha_do_canto.setContentsMargins(0, 0, 0, 0)
         linha_do_canto.setSpacing(0)
-        linha_do_canto.addWidget(botao_de_ajuda("medidas", qual=lambda: ("medidas", "janela", "janela", "anotacoes")[
-            min(max(painel.currentIndex(), 0), 3)]))
+        linha_do_canto.addWidget(
+            botao_de_ajuda(
+                "medidas",
+                qual=lambda: ("medidas", "janela", "janela", "anotacoes")[min(max(painel.currentIndex(), 0), 3)],
+            )
+        )
         alfinete = self.paineis["inferior"]
         botao_do_alfinete = botao_de_icone(alfinete.acao_fixar)
         botao_do_alfinete.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         botao_do_alfinete.customContextMenuRequested.connect(
-            lambda pos: alfinete.menu.popup(botao_do_alfinete.mapToGlobal(pos)))
+            lambda pos: alfinete.menu.popup(botao_do_alfinete.mapToGlobal(pos))
+        )
         linha_do_canto.addWidget(botao_do_alfinete)
         linha_do_canto.addWidget(botao_de_icone(recolher, "baixo"))
         painel.setCornerWidget(canto, Qt.Corner.TopRightCorner)
         trilho = TrilhoDoPainel("baixo")
         for i in range(painel.count()):
-            trilho.adicionar_aba(painel.tabText(i), lambda _=False, i=i: (self._painel_de_baixo_escolhido(),
-                                                                           self.abrir_painel_de_baixo(i)),
-                                 self.tr("Abrir o painel de baixo em {}").format(painel.tabText(i)))
+            trilho.adicionar_aba(
+                painel.tabText(i),
+                lambda _=False, i=i: (self._painel_de_baixo_escolhido(), self.abrir_painel_de_baixo(i)),
+                self.tr("Abrir o painel de baixo em {}").format(painel.tabText(i)),
+            )
             n, nivel = painel.contagens.get(i, (0, "neutro"))
             trilho.definir_contagem(i, n, nivel)
         painel.contagemMudou.connect(trilho.definir_contagem)
@@ -129,8 +163,11 @@ class PaineisDaJanela:
         self._grade_central.addWidget(self.trilhos["esquerda"], 0, 0, 2, 1)
         self._grade_central.addWidget(self.trilhos["direita"], 0, 2, 2, 1)
         self._grade_central.addWidget(self.trilhos["baixo"], 1, 1)
-        for dock, lado in ((self.dock_projeto, "esquerda"), (self.dock_inspetor, "direita"),
-                           (self.dock_inferior, "baixo")):
+        for dock, lado in (
+            (self.dock_projeto, "esquerda"),
+            (self.dock_inspetor, "direita"),
+            (self.dock_inferior, "baixo"),
+        ):
             alternar = dock.toggleViewAction()
             self.trilhos[lado].setVisible(not alternar.isChecked())
             alternar.toggled.connect(lambda aberto, t=self.trilhos[lado]: t.setVisible(not aberto))
@@ -155,8 +192,12 @@ class PaineisDaJanela:
             self.dock_inferior.hide()
 
     def _abrir_o_painel_de_baixo_sozinho(self, n: int) -> None:
-        if n > 0 and self._painel_de_baixo_automatico() and self.dock_inferior.isHidden() \
-                and not self.paineis["inferior"].solto:
+        if (
+            n > 0
+            and self._painel_de_baixo_automatico()
+            and self.dock_inferior.isHidden()
+            and not self.paineis["inferior"].solto
+        ):
             self.dock_inferior.show()
 
     def _criar_projeto(self) -> QWidget:
@@ -191,19 +232,28 @@ class PaineisDaJanela:
         if isValid(self.painel_inferior):
             self.painel_inferior.definir_contagem(ABA_TAREFAS, n, "acento")
             ativas = self.tarefas.visiveis
-            self.status_tarefa.setText(ativas[0].nome + (f" (+{len(ativas) - 1})" if len(ativas) > 1 else "")
-                                       if ativas else "")
+            self.status_tarefa.setText(
+                ativas[0].nome + (f" (+{len(ativas) - 1})" if len(ativas) > 1 else "") if ativas else ""
+            )
 
     def _contagem_de_avisos(self, n: int, nivel: str) -> None:
         if isValid(self.painel_inferior):
             self.painel_inferior.definir_contagem(ABA_AVISOS, n, {"info": "acento"}.get(nivel, nivel))
 
-    def _criar_dock(self, nome: str, titulo: str, corpo: QWidget, area: Qt.DockWidgetArea, nome_da_acao: str,
-                    *, com_titulo: bool = True) -> QDockWidget:
+    def _criar_dock(
+        self,
+        nome: str,
+        titulo: str,
+        corpo: QWidget,
+        area: Qt.DockWidgetArea,
+        nome_da_acao: str,
+        *,
+        com_titulo: bool = True,
+    ) -> QDockWidget:
         """Um painel fixo no seu lado: não flutua nem muda de lugar (o layout fica previsível), mas recolhe e muda
         de tamanho. A ação de recolher entra em ``self.acoes``."""
         dock = QDockWidget(titulo, self.estudio)
-        dock.setObjectName(nome)             # o saveState identifica os docks pelo nome
+        dock.setObjectName(nome)  # o saveState identifica os docks pelo nome
         # Só "fechável" (a ação de recolher fica desabilitada sem isso); o botão de fechar não aparece, porque o
         # título é nosso.
         dock.setFeatures(QDockWidget.DockWidgetFeature.DockWidgetClosable)
@@ -212,11 +262,16 @@ class PaineisDaJanela:
             dock.titulo = TituloDoPainel(titulo)
             dock.setTitleBarWidget(dock.titulo)
         else:
-            dock.setTitleBarWidget(QWidget())     # sem barra de título: as abas são o topo
+            dock.setTitleBarWidget(QWidget())  # sem barra de título: as abas são o topo
         dock.setWidget(corpo)
         self.estudio.addDockWidget(area, dock)
         atalhos = {"painel_projeto": "Ctrl+B", "painel_inspetor": "Ctrl+I", "painel_inferior": "Ctrl+J"}
-        acao = self._acao(nome_da_acao, self.tr("Mostrar ou recolher o painel: {}").format(titulo),
-                          atalho=atalhos[nome_da_acao], acao=dock.toggleViewAction(), da_analise=True)
+        acao = self._acao(
+            nome_da_acao,
+            self.tr("Mostrar ou recolher o painel: {}").format(titulo),
+            atalho=atalhos[nome_da_acao],
+            acao=dock.toggleViewAction(),
+            da_analise=True,
+        )
         acao.setText(self.tr("Mostrar ou recolher o painel: {}").format(titulo))
         return dock

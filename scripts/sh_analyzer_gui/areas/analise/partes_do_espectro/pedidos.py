@@ -34,12 +34,16 @@ class PedidosDaVistaDeEspectro:
 
     def _ligacoes(self):
         t = self._tempo
-        return ((t.regiaoMudou, self._regiao_de_la), (t.vista.tracoEntrou, self._tracos_de_la),
-                (t.vista.tracoSaiu, self._tracos_de_la), (t.vista.tracoMudou, self._traco_de_la))
+        return (
+            (t.regiaoMudou, self._regiao_de_la),
+            (t.vista.tracoEntrou, self._tracos_de_la),
+            (t.vista.tracoSaiu, self._tracos_de_la),
+            (t.vista.tracoMudou, self._traco_de_la),
+        )
 
     def _vistas_do_projeto(self, *_):
         if isValid(self):
-            QTimer.singleShot(0, self._pedir)       # o widget da vista nova nasce depois do sinal
+            QTimer.singleShot(0, self._pedir)  # o widget da vista nova nasce depois do sinal
 
     def _regiao_de_la(self, *_):
         if self.opcoes.trecho != "captura":
@@ -93,14 +97,19 @@ class PedidosDaVistaDeEspectro:
             if o.trecho == "captura" or regiao is None:
                 a, b = 0, n
             else:
-                inicio, fim = tempo.regiao_do_traco(traco, *regiao)        # o trecho dele na tela (tempo próprio)
+                inicio, fim = tempo.regiao_do_traco(traco, *regiao)  # o trecho dele na tela (tempo próprio)
                 a = int(min(max(round((inicio - r.deslocamento_s) * canal.taxa_hz), 0), n))
                 b = int(min(max(round((fim - r.deslocamento_s) * canal.taxa_hz), 0), n))
             estado = self.materializacoes.estado_de(traco)
             pronta = estado.pronta.amostras if estado is not None and estado.pronta is not None else None
             contexto = self.materializacoes.contexto(fonte, r.canal)
-            pedidos.append((traco, r.unidade_de(canal.unidade), esp.TrechoDoTraco(fonte.fonte.captura, r.canal, r.cadeia, contexto,
-                                                                    a, b, r.ganho, pronta)))
+            pedidos.append(
+                (
+                    traco,
+                    r.unidade_de(canal.unidade),
+                    esp.TrechoDoTraco(fonte.fonte.captura, r.canal, r.cadeia, contexto, a, b, r.ganho, pronta),
+                )
+            )
         return pedidos, nota
 
     def _calcular(self) -> None:
@@ -122,7 +131,7 @@ class PedidosDaVistaDeEspectro:
         faltam = [item for item in itens if item[4] not in self._desenhos]
         if not faltam:
             if self._esqueleto is not None:
-                self._esqueleto.terminar()          # a conta de antes, cancelada, não vai terminar
+                self._esqueleto.terminar()  # a conta de antes, cancelada, não vai terminar
             self._mostrar_resultados(o, itens, {}, {}, {})
             return
         prontos = dict(self._espectros)
@@ -136,8 +145,12 @@ class PedidosDaVistaDeEspectro:
                 espectro = prontos.get(chave)
                 if espectro is None:
                     try:
-                        espectro = esp.espectro_do_trecho(trecho, parametros, cancelado=cancelado,
-                                                          progresso=lambda f, k=k: progresso((k + f) / len(faltam)))
+                        espectro = esp.espectro_do_trecho(
+                            trecho,
+                            parametros,
+                            cancelado=cancelado,
+                            progresso=lambda f, k=k: progresso((k + f) / len(faltam)),
+                        )
                     except esp.AguardandoMaterializacao:
                         falhas[chave_do_desenho] = (True, "")
                         continue
@@ -149,9 +162,14 @@ class PedidosDaVistaDeEspectro:
             return o, itens, espectros, desenhos, falhas
 
         grande = sum(item[2].n_amostras for item in faltam) > AMOSTRAS_PARA_MOSTRAR_A_TAREFA
-        self._tarefa = self.tarefas.iniciar(self.tr("Espectro de {}").format(self.vista.nome), calcular,
-                                            f"espectro-{self.vista.id}", mostrar=grande, ao_terminar=self._terminou)
-        if not self.resultados:                     # MOV-07: só no primeiro espectro; um recálculo mantém o de antes
+        self._tarefa = self.tarefas.iniciar(
+            self.tr("Espectro de {}").format(self.vista.nome),
+            calcular,
+            f"espectro-{self.vista.id}",
+            mostrar=grande,
+            ao_terminar=self._terminou,
+        )
+        if not self.resultados:  # MOV-07: só no primeiro espectro; um recálculo mantém o de antes
             if self._esqueleto is None:
                 self._esqueleto = EsqueletoAdiado(self.grafico)
             self._esqueleto.comecar()
@@ -177,17 +195,27 @@ class PedidosDaVistaDeEspectro:
         resultados = []
         for traco, unidade, trecho, chave, chave_do_desenho in itens:
             if chave_do_desenho in self._desenhos:
-                resultados.append(ResultadoDoTraco(traco, self._espectros.get(chave), self._desenhos[chave_do_desenho],
-                                                   unidade=unidade, trecho=trecho))
+                resultados.append(
+                    ResultadoDoTraco(
+                        traco,
+                        self._espectros.get(chave),
+                        self._desenhos[chave_do_desenho],
+                        unidade=unidade,
+                        trecho=trecho,
+                    )
+                )
             else:
                 aguardando, erro = falhas.get(chave_do_desenho, (False, ""))
-                resultados.append(ResultadoDoTraco(traco, erro=erro, aguardando=aguardando, unidade=unidade,
-                                                   trecho=trecho))
+                resultados.append(
+                    ResultadoDoTraco(traco, erro=erro, aguardando=aguardando, unidade=unidade, trecho=trecho)
+                )
         if opcoes.diferenca and opcoes.escala != "rms" and sum(r.desenho is not None for r in resultados) > 1:
             # Comparar: os outros menos o primeiro (os espectros e os números da tabela continuam os de cada um).
             diferencas = esp.em_diferenca([r.desenho for r in resultados])
-            resultados = [ResultadoDoTraco(r.traco, r.espectro, d, r.erro, r.aguardando, r.unidade, r.trecho)
-                          for r, d in zip(resultados, diferencas)]
+            resultados = [
+                ResultadoDoTraco(r.traco, r.espectro, d, r.erro, r.aguardando, r.unidade, r.trecho)
+                for r, d in zip(resultados, diferencas)
+            ]
         self.opcoes_calculadas, self.resultados = opcoes, resultados
         self._desenhar()
         self.calculado.emit()

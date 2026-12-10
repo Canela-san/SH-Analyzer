@@ -22,6 +22,7 @@ from .fundamental import refinar_pico_parabolico
 # 6. Janelas espectrais
 # ---------------------------------------------------------------------------
 
+
 def _normalizar_nome_janela(nome: str) -> str:
     """Remove acentos, hifens, espaços e underscores, e converte para
     minúsculas -- 'Blackman-Harris', 'blackmanharris' e 'BLACKMAN_HARRIS'
@@ -47,7 +48,7 @@ def resolver_nome_janela(nome: str) -> str:
     return ALIASES_JANELA[chave]
 
 
-_JANELA_MAX_EM_CACHE = 1 << 23    # 8 Mi pontos (64 MB): acima disso a janela é refeita, para não prender memória
+_JANELA_MAX_EM_CACHE = 1 << 23  # 8 Mi pontos (64 MB): acima disso a janela é refeita, para não prender memória
 
 
 def obter_janela(nome_canonico: str, n: int, kaiser_beta: float) -> np.ndarray:
@@ -64,6 +65,7 @@ def obter_janela(nome_canonico: str, n: int, kaiser_beta: float) -> np.ndarray:
 
 def _calcular_janela(nome_canonico: str, n: int, kaiser_beta: float) -> np.ndarray:
     from scipy.signal import get_window  # sob demanda: só quem calcula paga o SciPy
+
     if nome_canonico == "kaiser":
         return cast(np.ndarray, get_window(("kaiser", kaiser_beta), n, fftbins=True))
     return cast(np.ndarray, get_window(nome_canonico, n, fftbins=True))
@@ -81,10 +83,10 @@ def enbw_bins(nome_canonico: str, n: int, kaiser_beta: float) -> float:
     ~1,5 para a Hann, ~3,8 para a flat-top). Um tom espalha a sua potência por ~ENBW bins de um espectro
     normalizado como 'tom' -- quem SOMA bins (bandas) precisa dividir por ela."""
     janela = obter_janela(nome_canonico, n, kaiser_beta)
-    return float(n * np.sum(janela ** 2) / np.sum(janela) ** 2)
+    return float(n * np.sum(janela**2) / np.sum(janela) ** 2)
 
 
-_VALORES_POR_LOTE = 1 << 21       # ~2 M valores por lote de segmentos (16 MB em float64, e o mesmo da FFT complexa)
+_VALORES_POR_LOTE = 1 << 21  # ~2 M valores por lote de segmentos (16 MB em float64, e o mesmo da FFT complexa)
 
 
 def _segmentos_por_lote(tamanho_segmento: int) -> int:
@@ -110,8 +112,10 @@ def rotulo_janela_completo(nome_canonico: str, kaiser_beta: float) -> str:
 # 7. Cálculo de espectro: FFT única, Welch, bandas e picos
 # ---------------------------------------------------------------------------
 
-def _normalizar_espectro(potencia: np.ndarray, fs: float, tamanho_fft: int,
-                          janela: np.ndarray, modo: str) -> np.ndarray:
+
+def _normalizar_espectro(
+    potencia: np.ndarray, fs: float, tamanho_fft: int, janela: np.ndarray, modo: str
+) -> np.ndarray:
     """Converte um espectro de potência bruto |X(f)|^2 (de 1 segmento, ou já
     somado/mediado entre vários) para dB, em uma de duas convenções:
 
@@ -128,7 +132,7 @@ def _normalizar_espectro(potencia: np.ndarray, fs: float, tamanho_fft: int,
     """
     # Espectro de UM lado: cada bin soma o seu par de frequência negativa (fator 2), menos o DC e,
     # com N par, o de Nyquist, que não têm par. (Com N ímpar o último bin TEM par e também dobra.)
-    um_lado = np.full(np.shape(potencia)[-1], 2.0)      # a última dimensão é a frequência (1 ou vários segmentos)
+    um_lado = np.full(np.shape(potencia)[-1], 2.0)  # a última dimensão é a frequência (1 ou vários segmentos)
     um_lado[0] = 1.0
     if tamanho_fft % 2 == 0:
         um_lado[-1] = 1.0
@@ -138,7 +142,7 @@ def _normalizar_espectro(potencia: np.ndarray, fs: float, tamanho_fft: int,
         amplitude_linear = (um_lado / (tamanho_fft * ganho_coerente)) * np.sqrt(potencia)
         return 20 * np.log10(np.maximum(amplitude_linear, 1e-12))
 
-    soma_quadrados_janela = np.sum(janela ** 2)
+    soma_quadrados_janela = np.sum(janela**2)
     psd = um_lado * potencia / (fs * soma_quadrados_janela)
     return 10 * np.log10(np.maximum(psd, 1e-20))
 
@@ -155,26 +159,35 @@ def _media_da_janela(sinal: np.ndarray, janela: np.ndarray) -> np.ndarray | floa
     return (sinal @ janela) / float(np.sum(janela))
 
 
-def calcular_espectro(sinal: np.ndarray, fs: float, nome_janela: str,
-                       kaiser_beta: float, modo: str = "tom"):
+def calcular_espectro(sinal: np.ndarray, fs: float, nome_janela: str, kaiser_beta: float, modo: str = "tom"):
     """FFT de um único segmento -- ver calcular_espectro_welch para o
     caminho com múltiplos segmentos médios. 'modo' escolhe a normalização
     (ver _normalizar_espectro)."""
     n = len(sinal)
     from scipy.fft import rfft, rfftfreq  # sob demanda: só quem calcula paga o SciPy
+
     janela = obter_janela(nome_janela, n, kaiser_beta)
     sinal = np.asarray(sinal, dtype=np.float64)
     sinal_janelado = (sinal - _media_da_janela(sinal, janela)) * janela
-    espectro = cast(np.ndarray, rfft(sinal_janelado))   # o SciPy 1.18 tipa o fft como tuple[Dispatchable]
+    espectro = cast(np.ndarray, rfft(sinal_janelado))  # o SciPy 1.18 tipa o fft como tuple[Dispatchable]
     freqs = rfftfreq(n, 1.0 / fs)
     potencia = np.abs(espectro) ** 2
     amplitude_db = _normalizar_espectro(potencia, fs, n, janela, modo)
     return freqs, amplitude_db
 
 
-def calcular_espectro_welch(sinal: np.ndarray, fs: float, nome_janela: str,
-                             kaiser_beta: float, resolucao_hz: float,
-                             sobreposicao: float, modo: str = "ruido", *, progresso=None, cancelado=None):
+def calcular_espectro_welch(
+    sinal: np.ndarray,
+    fs: float,
+    nome_janela: str,
+    kaiser_beta: float,
+    resolucao_hz: float,
+    sobreposicao: float,
+    modo: str = "ruido",
+    *,
+    progresso=None,
+    cancelado=None,
+):
     """Espectro médio por segmentação (Welch): reduz a variância da
     estimativa por segmentação + média de periodogramas, ao custo de
     resolução fixa em frequência (fs/resolucao_hz, não o comprimento total
@@ -194,6 +207,7 @@ def calcular_espectro_welch(sinal: np.ndarray, fs: float, nome_janela: str,
     50% de sobreposição pode gerar centenas de milhares de segmentos).
     """
     from scipy.fft import rfft, rfftfreq  # sob demanda: só quem calcula paga o SciPy
+
     tamanho_segmento = tamanho_segmento_welch(fs, resolucao_hz)
     passo = max(1, int(round(tamanho_segmento * (1.0 - sobreposicao))))
     n = len(sinal)
@@ -216,9 +230,9 @@ def calcular_espectro_welch(sinal: np.ndarray, fs: float, nome_janela: str,
     for inicio_lote in range(0, n_segmentos, por_lote):
         conferir_cancelamento(cancelado)
         indices_lote = np.arange(inicio_lote, min(inicio_lote + por_lote, n_segmentos))
-        lote = np.asarray(janela_deslizante[indices_lote * passo], dtype=np.float64)    # um memmap float32: em float64
+        lote = np.asarray(janela_deslizante[indices_lote * passo], dtype=np.float64)  # um memmap float32: em float64
         lote_janelado = (lote - cast(np.ndarray, _media_da_janela(lote, janela))[:, None]) * janela
-        espectros = cast(np.ndarray, rfft(lote_janelado, axis=1, workers=-1))   # o lote em todos os núcleos
+        espectros = cast(np.ndarray, rfft(lote_janelado, axis=1, workers=-1))  # o lote em todos os núcleos
         acumulador += np.sum(np.abs(espectros) ** 2, axis=0)
         if progresso is not None:
             progresso((indices_lote[-1] + 1) / n_segmentos)
@@ -228,10 +242,19 @@ def calcular_espectro_welch(sinal: np.ndarray, fs: float, nome_janela: str,
     return freqs, amplitude_db, n_segmentos
 
 
-def calcular_espectrograma(sinal: np.ndarray, fs: float, nome_janela: str, kaiser_beta: float,
-                           resolucao_hz: float, sobreposicao: float, modo: str = "tom",
-                           max_colunas: int = 600, *, progresso=None,
-                           cancelado=None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def calcular_espectrograma(
+    sinal: np.ndarray,
+    fs: float,
+    nome_janela: str,
+    kaiser_beta: float,
+    resolucao_hz: float,
+    sobreposicao: float,
+    modo: str = "tom",
+    max_colunas: int = 600,
+    *,
+    progresso=None,
+    cancelado=None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Espectro ao longo do tempo (STFT): os mesmos segmentos do Welch, mas sem tirar a média de todos.
 
     Numa captura longa há centenas de milhares de segmentos (10 min a 100 kS/s com 200 Hz de resolução: 243 mil),
@@ -242,14 +265,17 @@ def calcular_espectrograma(sinal: np.ndarray, fs: float, nome_janela: str, kaise
     Devolve ``(tempos_s, freqs_hz, matriz_db)``, com ``matriz_db`` de forma (colunas, frequências), na mesma
     normalização de :func:`calcular_espectro_welch` (``modo`` 'tom' ou 'ruido')."""
     from scipy.fft import rfft, rfftfreq  # sob demanda: só quem calcula paga o SciPy
+
     tamanho_segmento = tamanho_segmento_welch(fs, resolucao_hz)
     passo = max(1, int(round(tamanho_segmento * (1.0 - sobreposicao))))
     n = len(sinal)
     if n < tamanho_segmento:
-        raise ErroSHAN(f"sinal com {n} amostras insuficiente para 1 segmento de {tamanho_segmento} amostras "
-                       f"(--resolucao-welch {resolucao_hz:g} Hz).")
+        raise ErroSHAN(
+            f"sinal com {n} amostras insuficiente para 1 segmento de {tamanho_segmento} amostras "
+            f"(--resolucao-welch {resolucao_hz:g} Hz)."
+        )
     n_segmentos = (n - tamanho_segmento) // passo + 1
-    por_coluna = -(-n_segmentos // max(1, max_colunas))             # teto
+    por_coluna = -(-n_segmentos // max(1, max_colunas))  # teto
     n_colunas = -(-n_segmentos // por_coluna)
     janela = obter_janela(nome_janela, tamanho_segmento, kaiser_beta)
     freqs = rfftfreq(tamanho_segmento, 1.0 / fs)
@@ -261,8 +287,17 @@ def calcular_espectrograma(sinal: np.ndarray, fs: float, nome_janela: str, kaise
         conferir_cancelamento(cancelado)
         indices = np.arange(inicio_lote, min(inicio_lote + por_lote, n_segmentos))
         lote = np.asarray(deslizante[indices * passo], dtype=np.float64)
-        potencia = np.abs(cast(np.ndarray, rfft((lote - cast(np.ndarray, _media_da_janela(lote, janela))[:, None])
-                                                * janela, axis=1, workers=-1))) ** 2
+        potencia = (
+            np.abs(
+                cast(
+                    np.ndarray,
+                    rfft(
+                        (lote - cast(np.ndarray, _media_da_janela(lote, janela))[:, None]) * janela, axis=1, workers=-1
+                    ),
+                )
+            )
+            ** 2
+        )
         colunas = indices // por_coluna
         np.add.at(acumulado, colunas, potencia)
         np.add.at(contagem, colunas, 1)
@@ -275,8 +310,7 @@ def calcular_espectrograma(sinal: np.ndarray, fs: float, nome_janela: str, kaise
     return tempos, freqs, matriz_db
 
 
-def agrupar_em_bandas(freqs: np.ndarray, amplitude_db: np.ndarray,
-                       largura_hz: float, modo: str, enbw: float = 1.0):
+def agrupar_em_bandas(freqs: np.ndarray, amplitude_db: np.ndarray, largura_hz: float, modo: str, enbw: float = 1.0):
     """Resume um espectro fino em bandas de largura fixa (ex.: 200 Hz --
     convenção da literatura de supraharmônicos para tornar o resultado
     comparável entre capturas com resoluções em frequência diferentes, ao
@@ -299,8 +333,8 @@ def agrupar_em_bandas(freqs: np.ndarray, amplitude_db: np.ndarray,
         bordas = np.array([freqs[0]])
 
     if modo == "tom":
-        potencia_linear = 10 ** (amplitude_db / 10.0)          # amplitude de pico² por bin
-        potencia_linear[1:] /= 2.0                             # pico² -> RMS² (o DC já é o próprio nível)
+        potencia_linear = 10 ** (amplitude_db / 10.0)  # amplitude de pico² por bin
+        potencia_linear[1:] /= 2.0  # pico² -> RMS² (o DC já é o próprio nível)
         potencia_linear /= enbw
     else:
         potencia_linear = (10 ** (amplitude_db / 10.0)) * largura_bin  # PSD * Hz = RMS² por bin
@@ -318,9 +352,15 @@ def agrupar_em_bandas(freqs: np.ndarray, amplitude_db: np.ndarray,
     return np.array(centros), np.array(valores_db)
 
 
-def encontrar_picos_espectro(freqs: np.ndarray, amplitude_db: np.ndarray,
-                              freq_min: float, freq_max: float, limiar_db: float,
-                              distancia_minima_hz: float, proeminencia_db: float | None = None) -> list[dict]:
+def encontrar_picos_espectro(
+    freqs: np.ndarray,
+    amplitude_db: np.ndarray,
+    freq_min: float,
+    freq_max: float,
+    limiar_db: float,
+    distancia_minima_hz: float,
+    proeminencia_db: float | None = None,
+) -> list[dict]:
     """Localiza picos locais dentro de [freq_min, freq_max] acima de
     'limiar_db' (scipy.signal.find_peaks) e refina cada um por interpolação
     parabólica (refinar_pico_parabolico) -- entrega frequência e amplitude de
@@ -335,11 +375,11 @@ def encontrar_picos_espectro(freqs: np.ndarray, amplitude_db: np.ndarray,
     distancia_bins = max(1, int(round(distancia_minima_hz / largura_bin)))
 
     from scipy.signal import find_peaks  # sob demanda: só quem calcula paga o SciPy
+
     sub_espectro = amplitude_db[indices_banda]
     # A proeminência (opcional): quanto o pico sobe acima do vale mais alto que o separa de um pico maior. Sem ela, o
     # ombro de um pico ou uma flutuação do ruído (num espectro de milhões de bins, várias passam do limiar) contam.
-    indices_locais, _ = find_peaks(sub_espectro, height=limiar_db, distance=distancia_bins,
-                                   prominence=proeminencia_db)
+    indices_locais, _ = find_peaks(sub_espectro, height=limiar_db, distance=distancia_bins, prominence=proeminencia_db)
 
     picos = []
     for i_local in indices_locais:

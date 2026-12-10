@@ -27,7 +27,7 @@ def test_a_lista_mostra_esconde_agrupa_trava_e_leva_ate_a_anotacao(vista_aberta,
     (x0, x1), (y0, y1) = caixa.viewRange()
     largura = x1 - x0
     an = w.anotacoes
-    fora = x1 + 3 * largura                                # longe, à direita da janela visível
+    fora = x1 + 3 * largura  # longe, à direita da janela visível
     an.por(Anotacao(an.novo_id(), "texto", x0 + 0.2 * largura, (y0 + y1) / 2, texto="pico", faixa=faixa))
     an.por(Anotacao(an.novo_id(), "marcador", fora, 0.0, faixa=faixa))
     an.por(Anotacao(an.novo_id(), "regiao", x0 + 0.1 * largura, 0.0, x0 + 0.3 * largura, faixa=faixa))
@@ -86,7 +86,7 @@ def test_a_ponta_da_seta_e_o_marcador_grudam_na_amostra(vista_aberta, qtbot):  #
     xs, ys = w._candidatos_para_grudar(caixa, x0, x1)
     k = len(xs) // 2
     alvo = (float(xs[k]), float(ys[k]))
-    perto = (alvo[0] + 0.3 * (xs[1] - xs[0]), alvo[1] + 0.02 * (y1 - y0))     # um pouco fora do traço
+    perto = (alvo[0] + 0.3 * (xs[1] - xs[0]), alvo[1] + 0.02 * (y1 - y0))  # um pouco fora do traço
     w.acao_anotar.trigger()
     assert not an.grudar_sempre
     # O marcador sem o grudar fica onde o clique caiu; com o Ctrl, vai à amostra.

@@ -56,14 +56,23 @@ from .textos import traduzir
 GRANDEZAS = (("tensao", "tensão"), ("corrente", "corrente"), ("temperatura", "temperatura"))
 FAIXAS = tuple((v, f"±{v / 2:.2f} V".replace(".", ",")) for v in pd.FAIXAS_V)
 """As faixas do ADC da placa (``sh_placa/perfil_do_adc.py``), com o texto do pico."""
-MODOS_DO_SPI = (("rapido", "rápido, fase B (o padrão)"), ("rapido:a", "rápido, fase A"),
-                ("rapido:c", "rápido, fase C"), ("lenta", "lento (o de antes de 22/10/2026)"))
+MODOS_DO_SPI = (
+    ("rapido", "rápido, fase B (o padrão)"),
+    ("rapido:a", "rápido, fase A"),
+    ("rapido:c", "rápido, fase C"),
+    ("lenta", "lento (o de antes de 22/10/2026)"),
+)
 UNIDADES_DA_DURACAO = (("s", 1.0), ("min", 60.0), ("h", 3600.0))
 MODOS_DA_DURACAO = ("Tempo", "Blocos", "Até parar")
 MODOS_DO_BLOCO = ("Automático", "Personalizado")
 DESTINOS = ("computador", "cartao")
-CAMPOS_DAS_SECOES = {"cabecalho": ("titulo", "descricao"), "canais": ("canais", "grandeza", "sonda", "faixa", "ganho"),
-                     "taxa": ("taxa", "duracao", "bloco"), "destino": ("destino", "arquivo"), "avancado": ("spi", "atrasos")}
+CAMPOS_DAS_SECOES = {
+    "cabecalho": ("titulo", "descricao"),
+    "canais": ("canais", "grandeza", "sonda", "faixa", "ganho"),
+    "taxa": ("taxa", "duracao", "bloco"),
+    "destino": ("destino", "arquivo"),
+    "avancado": ("spi", "atrasos"),
+}
 LARGURA = 400
 
 
@@ -250,8 +259,12 @@ class LinhaDoCanal(QWidget):
         self.ganho = QLineEdit()
         self.ganho.setObjectName("ganho")
         self.ganho.setPlaceholderText(traduzir("ganho 1"))
-        self.ganho.setToolTip(traduzir("Unidades físicas por volt no pino (19,357 no divisor da tensão): vai para o "
-                                       "cabeçalho e vira o ganho da análise. Vazio: 1."))
+        self.ganho.setToolTip(
+            traduzir(
+                "Unidades físicas por volt no pino (19,357 no divisor da tensão): vai para o "
+                "cabeçalho e vira o ganho da análise. Vazio: 1."
+            )
+        )
         self.ganho.setMaximumWidth(84)
         self.sugerir = QToolButton()
         self.sugerir.setObjectName("sugerir_faixa")
@@ -314,8 +327,13 @@ class LinhaDoCanal(QWidget):
         if not self.ligado.isChecked():
             return None
         texto = self.ganho.text().strip()
-        return Canal(self.numero, self.grandeza.currentData(), self.sonda.currentText().strip(),
-                     self.faixa.currentData(), _numero(texto) if texto else None)
+        return Canal(
+            self.numero,
+            self.grandeza.currentData(),
+            self.sonda.currentText().strip(),
+            self.faixa.currentData(),
+            _numero(texto) if texto else None,
+        )
 
     def definir(self, ligado: Canal | None, guardado: Canal | None = None) -> None:
         """Põe ``ligado`` nos campos (ou, desligado, o que o canal tinha: ``guardado``), sem avisar."""
@@ -356,23 +374,35 @@ class LinhaDoCanal(QWidget):
     def sugerir_faixa(self, faixa_v: float | None) -> None:
         """A faixa que a última conferência sugere para o canal (``None``: nenhuma, ou a mesma)."""
         self._sugerida = faixa_v
-        mostra = faixa_v is not None and self.ligado.isChecked() and \
-            abs(faixa_v - self.faixa.currentData()) >= pd.TOLERANCIA_DA_FAIXA_V
+        mostra = (
+            faixa_v is not None
+            and self.ligado.isChecked()
+            and abs(faixa_v - self.faixa.currentData()) >= pd.TOLERANCIA_DA_FAIXA_V
+        )
         self.sugerir.setVisible(mostra)
         self.linha_da_sugestao.setVisible(mostra)
         if mostra:
             menor = faixa_v < self.faixa.currentData()
             self.sugerir.setText(traduzir("usar {}").format(texto_da_faixa(faixa_v)))
-            self.motivo_da_sugestao.setText(traduzir("pela conferência: mais resolução") if menor else
-                                            traduzir("pela conferência: não cabe nesta"))
-            self.sugerir.setToolTip(traduzir("A faixa que a última conferência sugere para o sinal deste canal: a menor "
-                                             "que o comporta com 15 % de folga, ou a maior, se ele saturou (o pico "
-                                             "cortado não diz qual cabe)."))
+            self.motivo_da_sugestao.setText(
+                traduzir("pela conferência: mais resolução") if menor else traduzir("pela conferência: não cabe nesta")
+            )
+            self.sugerir.setToolTip(
+                traduzir(
+                    "A faixa que a última conferência sugere para o sinal deste canal: a menor "
+                    "que o comporta com 15 % de folga, ou a maior, se ele saturou (o pico "
+                    "cortado não diz qual cabe)."
+                )
+            )
 
     def marcar(self, campos: set[str]) -> None:
         """Os campos com um erro ficam marcados."""
-        for nome, widget in (("grandeza", self.grandeza), ("sonda", self.sonda), ("faixa", self.faixa),
-                             ("ganho", self.ganho)):
+        for nome, widget in (
+            ("grandeza", self.grandeza),
+            ("sonda", self.sonda),
+            ("faixa", self.faixa),
+            ("ganho", self.ganho),
+        ):
             if bool(widget.property("invalido")) != (nome in campos):
                 widget.setProperty("invalido", nome in campos)
                 repolir(widget)
@@ -410,7 +440,7 @@ class FormularioDeCaptura(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self._pedido = PedidoDeCaptura()
         self._perfis: Mapping[str, PerfilDisponivel] = {}
-        self._guardados: dict[int, Canal] = {}            # o que cada canal desligado tinha
+        self._guardados: dict[int, Canal] = {}  # o que cada canal desligado tinha
         self._carregando = False
 
         rotulo = QLabel(traduzir("NOVA CAPTURA"))
@@ -429,9 +459,13 @@ class FormularioDeCaptura(QWidget):
         topo.addStretch(1)
         topo.addWidget(self.botao_do_modelo)
 
-        self.secoes = {"cabecalho": self._criar_cabecalho(), "canais": self._criar_canais(),
-                       "taxa": self._criar_taxa(), "destino": self._criar_destino(),
-                       "avancado": self._criar_avancado()}
+        self.secoes = {
+            "cabecalho": self._criar_cabecalho(),
+            "canais": self._criar_canais(),
+            "taxa": self._criar_taxa(),
+            "destino": self._criar_destino(),
+            "avancado": self._criar_avancado(),
+        }
         conteudo = QWidget()
         conteudo.setObjectName("conteudo_do_formulario")
         coluna = QVBoxLayout(conteudo)
@@ -482,8 +516,10 @@ class FormularioDeCaptura(QWidget):
         self.descricao.setTabChangesFocus(True)
         self.descricao.setFixedHeight(64)
         self.contador_da_descricao = self._derivado()
-        for nome, campo, contador in ((traduzir("Título"), self.titulo, self.contador_do_titulo),
-                                      (traduzir("Descrição"), self.descricao, self.contador_da_descricao)):
+        for nome, campo, contador in (
+            (traduzir("Título"), self.titulo, self.contador_do_titulo),
+            (traduzir("Descrição"), self.descricao, self.contador_da_descricao),
+        ):
             linha = QHBoxLayout()
             linha.addWidget(self._rotulo(nome))
             linha.addStretch(1)
@@ -503,8 +539,12 @@ class FormularioDeCaptura(QWidget):
             linha.sondaMudou.connect(lambda texto, linha=linha: self._sonda_mudou(linha, texto))
             secao.corpo.addWidget(linha)
         nota = self._derivado()
-        nota.setText(traduzir("O ADC varre os canais em ordem crescente, e cada um recebe a taxa total dividida pelo "
-                              "número de canais."))
+        nota.setText(
+            traduzir(
+                "O ADC varre os canais em ordem crescente, e cada um recebe a taxa total dividida pelo "
+                "número de canais."
+            )
+        )
         secao.corpo.addWidget(nota)
         return secao
 
@@ -544,15 +584,19 @@ class FormularioDeCaptura(QWidget):
 
         self.modo_do_bloco = Segmentado([traduzir(m) for m in MODOS_DO_BLOCO])
         self.modo_do_bloco.setObjectName("modo_do_bloco")
-        self.modo_do_bloco.setToolTip(traduzir(
-            "O bloco é o buffer da PRU: a captura chega ao computador (ou ao cartão) bloco a bloco, e nada aparece "
-            "antes do primeiro. O automático faz blocos de ~0,25 s em qualquer taxa; um bloco maior só atrasa o "
-            "primeiro."))
+        self.modo_do_bloco.setToolTip(
+            traduzir(
+                "O bloco é o buffer da PRU: a captura chega ao computador (ou ao cartão) bloco a bloco, e nada aparece "
+                "antes do primeiro. O automático faz blocos de ~0,25 s em qualquer taxa; um bloco maior só atrasa o "
+                "primeiro."
+            )
+        )
         self.amostras_por_bloco = QLineEdit(str(pd.AMOSTRAS_POR_BLOCO_MAXIMO))
         self.amostras_por_bloco.setObjectName("amostras_por_bloco")
         dica = traduzir("As amostras de cada bloco, as de todos os canais juntos: de {} a {}.")
-        self.amostras_por_bloco.setToolTip(dica.format(agrupado(pd.AMOSTRAS_POR_BLOCO_MINIMO),
-                                                       agrupado(pd.AMOSTRAS_POR_BLOCO_MAXIMO)))
+        self.amostras_por_bloco.setToolTip(
+            dica.format(agrupado(pd.AMOSTRAS_POR_BLOCO_MINIMO), agrupado(pd.AMOSTRAS_POR_BLOCO_MAXIMO))
+        )
         self.unidade_do_bloco = self._rotulo(traduzir("amostras"))
         campo = QHBoxLayout()
         campo.setSpacing(6)
@@ -585,8 +629,9 @@ class FormularioDeCaptura(QWidget):
 
     def _criar_destino(self) -> _Secao:
         secao = _Secao(traduzir("Destino"))
-        self.destino = Segmentado([traduzir("Direto no computador"), traduzir("No cartão da placa")],
-                                  icones=["baixar", "disco"])
+        self.destino = Segmentado(
+            [traduzir("Direto no computador"), traduzir("No cartão da placa")], icones=["baixar", "disco"]
+        )
         self.texto_do_destino = self._derivado()
         self.texto_do_destino.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.arquivo_no_cartao = QLineEdit()
@@ -624,8 +669,12 @@ class FormularioDeCaptura(QWidget):
         corpo.addWidget(self._rotulo(traduzir("SPI")))
         corpo.addWidget(self.spi)
         explicacao = self._derivado()
-        explicacao.setText(traduzir("O rápido (~15,4 MHz) lê o bit na fase B, a mesma latência do lento; as fases A e C "
-                                    "servem para conferir a janela do bit. O lento (~10,7 MHz) tem o teto mais baixo."))
+        explicacao.setText(
+            traduzir(
+                "O rápido (~15,4 MHz) lê o bit na fase B, a mesma latência do lento; as fases A e C "
+                "servem para conferir a janela do bit. O lento (~10,7 MHz) tem o teto mais baixo."
+            )
+        )
         corpo.addWidget(explicacao)
         self.atrasos = [QLineEdit(str(a)) for a in pd.ATRASOS_CS_PADRAO]
         linha = QHBoxLayout()
@@ -640,13 +689,15 @@ class FormularioDeCaptura(QWidget):
         corpo.addWidget(self._rotulo(traduzir("Esperas do CS")))
         corpo.addLayout(linha)
         explicacao = self._derivado()
-        explicacao.setText(traduzir("Em passos de 10 ns; o padrão (3, 1, 3) é o mínimo do ADC. Esperas maiores baixam o "
-                                    "teto da PRU."))
+        explicacao.setText(
+            traduzir("Em passos de 10 ns; o padrão (3, 1, 3) é o mínimo do ADC. Esperas maiores baixam o teto da PRU.")
+        )
         corpo.addWidget(explicacao)
         self.forcar_taxa = QCheckBox(traduzir("Aceitar uma taxa acima do teto da PRU"))
         self.forcar_taxa.setObjectName("forcar_taxa")
-        self.forcar_taxa.setToolTip(traduzir("Só para varrer o teto: as amostras atrasam, e a taxa real sai menor que "
-                                             "a do cabeçalho."))
+        self.forcar_taxa.setToolTip(
+            traduzir("Só para varrer o teto: as amostras atrasam, e a taxa real sai menor que a do cabeçalho.")
+        )
         corpo.addWidget(self.forcar_taxa)
         secao.corpo.addWidget(self.corpo_do_avancado)
         self.corpo_do_avancado.setVisible(False)
@@ -678,11 +729,19 @@ class FormularioDeCaptura(QWidget):
             blocos = 0
         destino = DESTINOS[max(0, self.destino.escolhida)]
         return PedidoDeCaptura(
-            canais=canais, taxa_hz=int(round(self.taxa.valor)), duracao_s=duracao, blocos=blocos,
-            titulo=self.titulo.text(), descricao=self.descricao.toPlainText(), destino=destino,
-            arquivo_no_cartao=self.arquivo_no_cartao.text().strip(), spi=self.spi.currentData(),
-            atrasos_cs=tuple(_inteiro(a.text()) for a in self.atrasos), forcar_taxa=self.forcar_taxa.isChecked(),
-            amostras_por_bloco=None if self.modo_do_bloco.escolhida == 0 else _inteiro(self.amostras_por_bloco.text()))
+            canais=canais,
+            taxa_hz=int(round(self.taxa.valor)),
+            duracao_s=duracao,
+            blocos=blocos,
+            titulo=self.titulo.text(),
+            descricao=self.descricao.toPlainText(),
+            destino=destino,
+            arquivo_no_cartao=self.arquivo_no_cartao.text().strip(),
+            spi=self.spi.currentData(),
+            atrasos_cs=tuple(_inteiro(a.text()) for a in self.atrasos),
+            forcar_taxa=self.forcar_taxa.isChecked(),
+            amostras_por_bloco=None if self.modo_do_bloco.escolhida == 0 else _inteiro(self.amostras_por_bloco.text()),
+        )
 
     def definir_pedido(self, pedido: PedidoDeCaptura) -> None:
         """Põe ``pedido`` nos campos (um modelo, o da última vez) e avisa (``pedidoMudou``)."""
@@ -725,7 +784,7 @@ class FormularioDeCaptura(QWidget):
     def _mudou(self) -> None:
         if self._carregando:
             return
-        for linha in self.linhas:                        # o que um canal desligado tinha
+        for linha in self.linhas:  # o que um canal desligado tinha
             if not linha.ligado.isChecked():
                 continue
             canal = linha.canal()
@@ -742,8 +801,7 @@ class FormularioDeCaptura(QWidget):
     def _sonda_mudou(self, linha: LinhaDoCanal, texto: str) -> None:
         """Uma sonda escolhida cujo perfil diz o ganho com que foi gerado preenche o ganho vazio do canal."""
         perfil = self._perfis.get(texto.strip())
-        if not self._carregando and perfil is not None and perfil.ganho is not None and \
-                not linha.ganho.text().strip():
+        if not self._carregando and perfil is not None and perfil.ganho is not None and not linha.ganho.text().strip():
             linha.ganho.setText(texto_do_numero(perfil.ganho))
         self._mudou()
 
@@ -769,9 +827,14 @@ class FormularioDeCaptura(QWidget):
         erros = {p.campo for p in problemas if p.impede and p.canal is None}
         for linha in self.linhas:
             linha.marcar({p.campo for p in problemas if p.impede and p.canal == linha.numero})
-        for campo, widget in (("titulo", self.titulo), ("descricao", self.descricao), ("taxa", self.taxa),
-                              ("arquivo", self.arquivo_no_cartao), ("spi", self.spi),
-                              ("bloco", self.amostras_por_bloco)):
+        for campo, widget in (
+            ("titulo", self.titulo),
+            ("descricao", self.descricao),
+            ("taxa", self.taxa),
+            ("arquivo", self.arquivo_no_cartao),
+            ("spi", self.spi),
+            ("bloco", self.amostras_por_bloco),
+        ):
             if bool(widget.property("invalido")) != (campo in erros):
                 widget.setProperty("invalido", campo in erros)
                 repolir(widget)
@@ -790,8 +853,10 @@ class FormularioDeCaptura(QWidget):
 
     def _mostrar_derivados(self) -> None:
         p = self._pedido
-        for texto, contador, limite in ((p.titulo, self.contador_do_titulo, pd.LIMITE_DO_TITULO),
-                                        (p.descricao, self.contador_da_descricao, pd.LIMITE_DA_DESCRICAO)):
+        for texto, contador, limite in (
+            (p.titulo, self.contador_do_titulo, pd.LIMITE_DO_TITULO),
+            (p.descricao, self.contador_da_descricao, pd.LIMITE_DA_DESCRICAO),
+        ):
             tamanho = len(texto.encode())
             contador.setText(traduzir("{} / {} bytes").format(tamanho, limite))
             contador.setObjectName("problema_erro" if tamanho > limite else "texto_mudo")
@@ -806,52 +871,70 @@ class FormularioDeCaptura(QWidget):
 
         taxa_ok = 1 <= p.taxa_hz <= pd.FREQUENCIA_MAXIMA_HZ
         if taxa_ok and p.canais:
-            self.texto_da_taxa.setText(traduzir("{} por canal · cada canal vai até {}").format(
-                formatar_si(p.taxa_por_canal_hz, "S/s", 4), formatar_si(p.nyquist_por_canal_hz, "Hz", 4)))
+            self.texto_da_taxa.setText(
+                traduzir("{} por canal · cada canal vai até {}").format(
+                    formatar_si(p.taxa_por_canal_hz, "S/s", 4), formatar_si(p.nyquist_por_canal_hz, "Hz", 4)
+                )
+            )
         else:
             self.texto_da_taxa.setText("")
         modo = self.modo_da_duracao.escolhida
         self.duracao.setVisible(modo == 0)
         self.unidade_da_duracao.setVisible(modo == 0)
         self.blocos.setVisible(modo == 1)
-        if taxa_ok and not (p.duracao_s is not None and not (math.isfinite(p.duracao_s) and p.duracao_s > 0)) \
-                and p.blocos >= 0:
+        if (
+            taxa_ok
+            and not (p.duracao_s is not None and not (math.isfinite(p.duracao_s) and p.duracao_s > 0))
+            and p.blocos >= 0
+        ):
             if p.ate_parar:
                 texto = traduzir("até o Parar · {} por segundo").format(formatar_bytes(p.bytes_por_segundo))
             else:
                 texto = traduzir("{} blocos inteiros · {} · {}").format(
-                    p.blocos_pedidos, formatar_duracao(p.duracao_real_s), formatar_bytes(p.bytes_do_arquivo))
+                    p.blocos_pedidos, formatar_duracao(p.duracao_real_s), formatar_bytes(p.bytes_do_arquivo)
+                )
             self.texto_da_duracao.setText(texto)
         else:
             self.texto_da_duracao.setText("")
         personalizado = self.modo_do_bloco.escolhida == 1
         self.amostras_por_bloco.setVisible(personalizado)
         self.unidade_do_bloco.setVisible(personalizado)
-        bloco_ok = p.bloco_automatico or (isinstance(p.amostras_por_bloco, int) and
-                                          pd.AMOSTRAS_POR_BLOCO_MINIMO <= p.amostras_por_bloco
-                                          <= pd.AMOSTRAS_POR_BLOCO_MAXIMO)
+        bloco_ok = p.bloco_automatico or (
+            isinstance(p.amostras_por_bloco, int)
+            and pd.AMOSTRAS_POR_BLOCO_MINIMO <= p.amostras_por_bloco <= pd.AMOSTRAS_POR_BLOCO_MAXIMO
+        )
         if taxa_ok and p.canais and bloco_ok:
             tempo = formatar_duracao(p.segundos_por_bloco)
-            self.texto_do_bloco.setText(traduzir("{} amostras · {} por bloco").format(agrupado(p.amostras_do_bloco),
-                                                                                    tempo))
-            self.blocos.setToolTip(traduzir("Blocos de {} amostras ({} cada).").format(agrupado(p.amostras_do_bloco),
-                                                                                   tempo))
+            self.texto_do_bloco.setText(
+                traduzir("{} amostras · {} por bloco").format(agrupado(p.amostras_do_bloco), tempo)
+            )
+            self.blocos.setToolTip(
+                traduzir("Blocos de {} amostras ({} cada).").format(agrupado(p.amostras_do_bloco), tempo)
+            )
         else:
             self.texto_do_bloco.setText("")
             self.blocos.setToolTip("")
-        avancado_ok = p.spi in pd.MODOS_SPI and len(p.atrasos_cs) == 3 and \
-            all(1 <= a <= pd.ATRASO_CS_MAXIMO for a in p.atrasos_cs)
+        avancado_ok = (
+            p.spi in pd.MODOS_SPI
+            and len(p.atrasos_cs) == 3
+            and all(1 <= a <= pd.ATRASO_CS_MAXIMO for a in p.atrasos_cs)
+        )
         if avancado_ok:
             maxima = pd.taxa_maxima_hz(p.spi, p.atrasos_cs)
             spi = traduzir("lento") if p.spi == "lenta" else traduzir("rápido")
             acima = taxa_ok and p.ticks < pd.teto_ticks_da_pru(p.spi, p.atrasos_cs)
-            self.teto.setText(traduzir("Teto da PRU: {} com o SPI {}{}").format(
-                formatar_si(maxima, "S/s", 6), spi, "" if acima else " ✓"))
+            self.teto.setText(
+                traduzir("Teto da PRU: {} com o SPI {}{}").format(
+                    formatar_si(maxima, "S/s", 6), spi, "" if acima else " ✓"
+                )
+            )
         else:
             self.teto.setText("")
         no_cartao = p.destino == "cartao"
         self.rotulo_do_arquivo.setVisible(no_cartao)
         self.arquivo_no_cartao.setVisible(no_cartao)
         spi = dict(MODOS_DO_SPI).get(p.spi, p.spi).split(" (")[0]
-        self.secoes["avancado"].lado.setText(traduzir("SPI {} · CS {}").format(
-            traduzir(spi), "/".join(str(a) for a in p.atrasos_cs)) + (traduzir(" · forçada") if p.forcar_taxa else ""))
+        self.secoes["avancado"].lado.setText(
+            traduzir("SPI {} · CS {}").format(traduzir(spi), "/".join(str(a) for a in p.atrasos_cs))
+            + (traduzir(" · forçada") if p.forcar_taxa else "")
+        )

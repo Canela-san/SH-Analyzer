@@ -28,8 +28,12 @@ from .estado import CapturasDaPlaca, EstadoDaPlaca, LogsDaPlaca, RelogioDaPlaca
 
 PROTOCOLO = 1
 """A versão do formato das respostas que este cliente entende (``PROTOCOLO`` do agente)."""
-AGENTE = (Path(getattr(sys, "_MEIPASS", "")) if getattr(sys, "frozen", False) else Path(__file__).resolve().parents[2]
-          ) / "firmware" / "agente" / "shan_agente.py"
+AGENTE = (
+    (Path(getattr(sys, "_MEIPASS", "")) if getattr(sys, "frozen", False) else Path(__file__).resolve().parents[2])
+    / "firmware"
+    / "agente"
+    / "shan_agente.py"
+)
 """O agente que vai para a placa: o do repositório, ou o do ``firmware/`` que vai no aplicativo empacotado."""
 TEMPO_LIMITE_S = 20.0
 PASTA_DO_FIRMWARE = "firmware"
@@ -49,8 +53,9 @@ class Transporte(Protocol):
 class Conexao(Protocol):
     """O que o :class:`TransporteSSH` usa da conexão (``sh_placa.conexao.ConexaoSSH``)."""
 
-    async def executar(self, comando: str, *, entrada: str | None = None, tempo_limite: float = ...,
-                       descricao: str = "") -> object: ...
+    async def executar(
+        self, comando: str, *, entrada: str | None = None, tempo_limite: float = ..., descricao: str = ""
+    ) -> object: ...
 
 
 class TransporteLocal:
@@ -61,15 +66,20 @@ class TransporteLocal:
         self.raiz, self.pasta_firmware, self.agente = raiz, pasta_firmware, Path(agente)
 
     async def executar(self, argv: list[str]) -> tuple[int, str, str]:
-        ambiente = {**os.environ, **como_python.ambiente()}     # no pacote, o executável vira um Python
+        ambiente = {**os.environ, **como_python.ambiente()}  # no pacote, o executável vira um Python
         if self.raiz is not None:
             ambiente["SHAN_RAIZ"] = str(self.raiz)
         if self.pasta_firmware is not None:
             ambiente["SHAN_PASTA"] = str(self.pasta_firmware)
         try:
             processo = await asyncio.create_subprocess_exec(
-                sys.executable, str(self.agente), *argv, stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE, env=ambiente)
+                sys.executable,
+                str(self.agente),
+                *argv,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+                env=ambiente,
+            )
         except OSError as e:
             raise ErroDaPlaca(f"não deu para rodar o agente: {e}") from e
         try:
@@ -77,7 +87,7 @@ class TransporteLocal:
         except TimeoutError as e:
             raise ErroDaPlaca(f"o agente não respondeu em {TEMPO_LIMITE_S:g} s") from e
         finally:
-            if processo.returncode is None:          # o tempo esgotou ou a chamada foi cancelada
+            if processo.returncode is None:  # o tempo esgotou ou a chamada foi cancelada
                 processo.kill()
                 await processo.wait()
         return processo.returncode, saida.decode("utf-8", "replace"), erro.decode("utf-8", "replace")
@@ -100,8 +110,9 @@ class TransporteSSH:
         return " ".join([f"SHAN_PASTA={pasta}", "python3", "-", *map(shlex.quote, argv)])
 
     async def executar(self, argv: list[str]) -> tuple[int, str, str]:
-        resultado = await self.conexao.executar(self.comando(argv), entrada=self._codigo, tempo_limite=TEMPO_LIMITE_S,
-                                                descricao=f"agente: {' '.join(argv)}")
+        resultado = await self.conexao.executar(
+            self.comando(argv), entrada=self._codigo, tempo_limite=TEMPO_LIMITE_S, descricao=f"agente: {' '.join(argv)}"
+        )
         return resultado.codigo, resultado.saida, resultado.erro
 
     async def seguir(self, argv: list[str], ao_ler: Callable[[str], None]) -> int | None:
@@ -142,13 +153,17 @@ class ClienteDoAgente:
             resposta = None
         if not isinstance(resposta, dict):
             if codigo == SEM_O_COMANDO:
-                raise ErroDaPlaca("a placa não tem o python3, que o agente usa (as imagens Debian da BeagleBoard têm): "
-                                  f"{(erro or saida).strip()[:200]}")
+                raise ErroDaPlaca(
+                    "a placa não tem o python3, que o agente usa (as imagens Debian da BeagleBoard têm): "
+                    f"{(erro or saida).strip()[:200]}"
+                )
             detalhe = (erro or saida).strip().splitlines()[-1:] or ["sem saída"]
             raise ErroDaPlaca(f"o agente respondeu algo que não é JSON (código {codigo}): {detalhe[0][:200]}")
         if resposta.get("protocolo") != PROTOCOLO:
-            raise ErroDaPlaca(f"o agente fala o protocolo {resposta.get('protocolo')!r}, e este cliente, o {PROTOCOLO}: "
-                              "o agente e o cliente são de versões diferentes do aplicativo")
+            raise ErroDaPlaca(
+                f"o agente fala o protocolo {resposta.get('protocolo')!r}, e este cliente, o {PROTOCOLO}: "
+                "o agente e o cliente são de versões diferentes do aplicativo"
+            )
         if "erro" in resposta:
             raise ErroDaPlaca(f"o agente recusou o comando: {resposta['erro']}")
         if codigo != 0:
@@ -201,8 +216,9 @@ class ClienteDoAgente:
             if not cabecalho:
                 cabecalho.append(dados)
                 if dados.get("protocolo") != PROTOCOLO:
-                    raise ErroDaPlaca(f"o agente fala o protocolo {dados.get('protocolo')!r}, e este cliente, o "
-                                      f"{PROTOCOLO}")
+                    raise ErroDaPlaca(
+                        f"o agente fala o protocolo {dados.get('protocolo')!r}, e este cliente, o {PROTOCOLO}"
+                    )
                 if "erro" in dados:
                     raise ErroDaPlaca(f"o agente recusou o comando: {dados['erro']}")
                 return

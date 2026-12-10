@@ -18,6 +18,7 @@ log = logging.getLogger(__name__)
 # 2. Suporte multi-canal
 # ---------------------------------------------------------------------------
 
+
 def analisar_lista_canais(texto: str, nome_flag: str = "--canais") -> list[int]:
     """Mesmas regras de validação usadas em firmware/ler_adc.c: canal 0-7,
     sem repetição. A ORDEM é preservada -- define a convenção de
@@ -47,10 +48,7 @@ def analisar_lista_canais(texto: str, nome_flag: str = "--canais") -> list[int]:
 def validar_subconjunto_canais(canais_exibir: list[int], canais: list[int]) -> None:
     faltando = [c for c in canais_exibir if c not in canais]
     if faltando:
-        raise ErroSHAN(
-            f"--canais-exibir pede o(s) canal(is) {faltando}, ausente(s) "
-            f"em --canais ({canais})."
-        )
+        raise ErroSHAN(f"--canais-exibir pede o(s) canal(is) {faltando}, ausente(s) em --canais ({canais}).")
 
 
 def analisar_lista_calibracao(texto: str, num_canais: int, nome_flag: str) -> list[float]:
@@ -61,7 +59,7 @@ def analisar_lista_calibracao(texto: str, num_canais: int, nome_flag: str) -> li
         valores = [float(p) for p in partes]
     except ValueError:
         raise ErroSHAN(f"valor inválido em {nome_flag}='{texto}'.")
-    if not all(math.isfinite(v) for v in valores):   # float() aceita 'nan'/'inf': viraria amplitude NaN em silêncio
+    if not all(math.isfinite(v) for v in valores):  # float() aceita 'nan'/'inf': viraria amplitude NaN em silêncio
         raise ErroSHAN(f"{nome_flag}='{texto}' precisa ter só números finitos.")
     if len(valores) == 1:
         return valores * num_canais
@@ -81,9 +79,13 @@ def faixa_cli_do_total_v(total_v: float, formato: str) -> float:
     return total_v / 2.0 if formato == "int16" else total_v
 
 
-def resolver_faixas(texto: str | None, canais: Sequence[int], formato: str,
-                    faixas_cabecalho_total_v: Sequence[float | None] | None = None,
-                    nome_flag: str = "--faixa") -> tuple[list[float], list[bool]]:
+def resolver_faixas(
+    texto: str | None,
+    canais: Sequence[int],
+    formato: str,
+    faixas_cabecalho_total_v: Sequence[float | None] | None = None,
+    nome_flag: str = "--faixa",
+) -> tuple[list[float], list[bool]]:
     """Resolve ``--faixa`` por canal: **valor digitado > cabeçalho v3 > padrão histórico**.
 
     - ``texto`` (``--faixa``) dado: vale para os canais (um valor para todos, ou
@@ -111,9 +113,11 @@ def resolver_faixas(texto: str | None, canais: Sequence[int], formato: str,
         legada = faixa_cli_do_total_v(FAIXA_LEGADA_V, formato)
         sem_registro = [c for c, v in zip(canais, do_cabecalho) if v is None]
         if sem_registro:
-            log.info(f"canal(is) {sem_registro}: a captura não registra a faixa do ADC (cabeçalho v1/v2 ou sem "
-                     f"cabeçalho); usando a de reset do ADS8688, ±10,24 V ({nome_flag} {legada:g}), conferida em "
-                     f"bancada. Até out/2026 as ferramentas assumiam 10.24, a metade.")
+            log.info(
+                f"canal(is) {sem_registro}: a captura não registra a faixa do ADC (cabeçalho v1/v2 ou sem "
+                f"cabeçalho); usando a de reset do ADS8688, ±10,24 V ({nome_flag} {legada:g}), conferida em "
+                f"bancada. Até out/2026 as ferramentas assumiam 10.24, a metade."
+            )
         faixas = [legada if v is None else v for v in do_cabecalho]
         return faixas, [v is not None for v in do_cabecalho]
 
@@ -152,8 +156,9 @@ def alinhar_ao_ciclo(inicio: int, num_canais: int, nome_flag: str = "--inicio") 
     return alinhado
 
 
-def desintercalar(amostras_brutas, canais: list[int],
-                   canais_selecionados: list[int] | None = None) -> dict[int, np.ndarray]:
+def desintercalar(
+    amostras_brutas, canais: list[int], canais_selecionados: list[int] | None = None
+) -> dict[int, np.ndarray]:
     """Desintercala via reshape(-1, num_canais) + seleção de coluna -- sem
     cópia (view), mesmo sobre um memmap de '.bin'. Trunca para um múltiplo de
     num_canais, descartando o resto no final (mantém todos os canais com o
@@ -167,10 +172,7 @@ def desintercalar(amostras_brutas, canais: list[int],
     n_truncado = n_ciclos * num_canais
 
     if n_truncado == 0:
-        raise ErroSHAN(
-            f"só {n} amostra(s) bruta(s), insuficiente para 1 ciclo de "
-            f"{num_canais} canais."
-        )
+        raise ErroSHAN(f"só {n} amostra(s) bruta(s), insuficiente para 1 ciclo de {num_canais} canais.")
     if n_truncado < n:
         log.warning(
             f"{n - n_truncado} amostra(s) no final do recorte não "
@@ -183,8 +185,9 @@ def desintercalar(amostras_brutas, canais: list[int],
     return {canal: matriz[:, indice_no_ciclo[canal]] for canal in canais_selecionados}
 
 
-def resolver_offsets_por_canal(offset_texto: str | None, faixas: list[float],
-                                formato: str, num_canais: int) -> list[float]:
+def resolver_offsets_por_canal(
+    offset_texto: str | None, faixas: list[float], formato: str, num_canais: int
+) -> list[float]:
     """Sem --offset explícito, aplica o padrão automático (faixa/2 para
     uint16, 0.0 para int16) individualmente para cada canal, a partir da
     própria --faixa desse canal."""

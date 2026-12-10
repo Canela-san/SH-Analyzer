@@ -58,8 +58,9 @@ class Envoltoria:
         return len(self.minimos)
 
 
-def consultar(piramide: Piramide, amostras: np.ndarray, inicio: float, fim: float,
-              colunas: int) -> Amostras | Envoltoria:
+def consultar(
+    piramide: Piramide, amostras: np.ndarray, inicio: float, fim: float, colunas: int
+) -> Amostras | Envoltoria:
     """O que desenhar para as amostras ``[inicio, fim)`` do canal em ``colunas`` colunas de pixel.
 
     ``amostras`` são as do canal (o vetor 1-D, ou a visão com passo dentro de um memmap intercalado), e
@@ -102,16 +103,18 @@ def _sem_repeticao(bordas: np.ndarray) -> np.ndarray:
     return bordas if distintas.all() else bordas[distintas]
 
 
-def _reduzir_em(minimos: np.ndarray, maximos: np.ndarray, inicios: np.ndarray,
-                flutuante: bool) -> tuple[np.ndarray, np.ndarray]:
+def _reduzir_em(
+    minimos: np.ndarray, maximos: np.ndarray, inicios: np.ndarray, flutuante: bool
+) -> tuple[np.ndarray, np.ndarray]:
     """Mínimo e máximo de cada fatia que começa em ``inicios`` (e vai até a próxima, ou até o fim)."""
     if flutuante:
         return np.fmin.reduceat(minimos, inicios), np.fmax.reduceat(maximos, inicios)
     return np.minimum.reduceat(minimos, inicios), np.maximum.reduceat(maximos, inicios)
 
 
-def aplicar_afim(consulta: Amostras | Envoltoria, escala: float = 1.0,
-                 deslocamento: float = 0.0) -> Amostras | Envoltoria:
+def aplicar_afim(
+    consulta: Amostras | Envoltoria, escala: float = 1.0, deslocamento: float = 0.0
+) -> Amostras | Envoltoria:
     """A consulta em outra unidade: ``valor * escala + deslocamento``, em ``float64``.
 
     É assim que os códigos do ADC viram volts, e que o ganho, o offset e a inversão de um traço agem direto na

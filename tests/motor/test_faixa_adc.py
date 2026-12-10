@@ -80,17 +80,19 @@ def contexto(caminho, *extra):
 
 
 def test_contexto_usa_a_faixa_do_cabecalho_por_canal_e_o_offset_acompanha(tmp_path):
-    p = escrever_bin(tmp_path / "v3.bin", [senoide(9.0), senoide(0.5)], (0, 1), (0, 1), ("", "s"),
-                     faixas_adc_total_v=(20.48, 5.12))
+    p = escrever_bin(
+        tmp_path / "v3.bin", [senoide(9.0), senoide(0.5)], (0, 1), (0, 1), ("", "s"), faixas_adc_total_v=(20.48, 5.12)
+    )
     ctx = contexto(p)
     assert ctx.faixas == [20.48, 5.12] and ctx.faixas_confiaveis == [True, True]
-    assert ctx.offsets == [10.24, 2.56]                      # offset automático = faixa/2 (uint16), por canal
+    assert ctx.offsets == [10.24, 2.56]  # offset automático = faixa/2 (uint16), por canal
 
 
 def test_amplitude_em_volts_correta_em_cada_faixa(tmp_path):
     """Sinais no pino: 9 V no canal 0 (±10,24 V) e 0,5 V no canal 1 (±2,56 V). Sem ``--faixa`` nenhuma."""
-    p = escrever_bin(tmp_path / "v3.bin", [senoide(9.0), senoide(0.5)], (0, 1), (0, 1), ("", "s"),
-                     faixas_adc_total_v=(20.48, 5.12))
+    p = escrever_bin(
+        tmp_path / "v3.bin", [senoide(9.0), senoide(0.5)], (0, 1), (0, 1), ("", "s"), faixas_adc_total_v=(20.48, 5.12)
+    )
     ctx = contexto(p)
     por_canal = desintercalar(carregar_amostras_bin(p, "uint16", offset=CABECALHO_TAMANHO_TOTAL), ctx.canais)
     for canal, esperado in ((0, 9.0), (1, 0.5)):
@@ -118,14 +120,16 @@ def test_menor_faixa_reduz_o_erro_de_quantizacao_na_mesma_proporcao():
     from capturas_sinteticas import volts_para_codigos
 
     rng = np.random.default_rng(7)
-    x = 0.01 * np.sin(2 * np.pi * rng.uniform(0, 1, 200_000)) + rng.uniform(-1, 1, 200_000) * 0.003   # ~10 mV, sem periodicidade
+    x = (
+        0.01 * np.sin(2 * np.pi * rng.uniform(0, 1, 200_000)) + rng.uniform(-1, 1, 200_000) * 0.003
+    )  # ~10 mV, sem periodicidade
     erros = {}
     for total_v in (20.48, 10.24, 5.12):
         v = converter_para_tensao(volts_para_codigos(x, "uint16", total_v), total_v, 1.0, "uint16", total_v / 2)
         erros[total_v] = np.std(v - x)
     assert erros[20.48] / erros[5.12] == pytest.approx(4.0, rel=0.1)
     assert erros[20.48] / erros[10.24] == pytest.approx(2.0, rel=0.1)
-    assert erros[5.12] == pytest.approx(5.12 / 65536 / np.sqrt(12), rel=0.1)       # = LSB/√12
+    assert erros[5.12] == pytest.approx(5.12 / 65536 / np.sqrt(12), rel=0.1)  # = LSB/√12
 
 
 # --------------------------------------------------------------------------------------
@@ -135,13 +139,22 @@ PARAMS = dict(tolerancia_pct=10.0, nome_janela="flattop", resolucao_hz=100.0, so
 
 
 def ponto(caminho, faixa_texto=None, **extra):
-    return processar_captura(caminho, 1000.0, "amplitude", None, 3, "uint16", faixa_texto, "1.0", None, **PARAMS, **extra)
+    return processar_captura(
+        caminho, 1000.0, "amplitude", None, 3, "uint16", faixa_texto, "1.0", None, **PARAMS, **extra
+    )
 
 
 def test_processar_captura_mede_a_amplitude_certa_em_qualquer_faixa(tmp_path):
     for total_v in (20.48, 10.24, 5.12):
-        p = escrever_bin(tmp_path / f"c_{total_v}.bin", [senoide(0.2)], (3,), (1,), ("x",), fs_total=int(FS),
-                         faixas_adc_total_v=total_v)
+        p = escrever_bin(
+            tmp_path / f"c_{total_v}.bin",
+            [senoide(0.2)],
+            (3,),
+            (1,),
+            ("x",),
+            fs_total=int(FS),
+            faixas_adc_total_v=total_v,
+        )
         pt = ponto(p)
         assert pt is not None
         assert pt.amplitude_sonda == pytest.approx(0.2, rel=2e-3)
@@ -164,30 +177,57 @@ def test_gerar_perfil_registra_a_faixa_e_se_ela_e_confiavel(tmp_path):
 
     pts = []
     for total_v in (5.12, 10.24):
-        p = escrever_bin(tmp_path / f"c_{total_v}.bin", [senoide(0.2)], (3,), (1,), ("x",), fs_total=int(FS),
-                         faixas_adc_total_v=total_v)
+        p = escrever_bin(
+            tmp_path / f"c_{total_v}.bin",
+            [senoide(0.2)],
+            (3,),
+            (1,),
+            ("x",),
+            fs_total=int(FS),
+            faixas_adc_total_v=total_v,
+        )
         pts.append(ponto(p))
     resumo = _resumir_faixas(pts)
-    assert resumo["sonda"] == 5.12 and resumo["sonda_confiavel"] is True      # a 1ª captura; todas confiáveis
+    assert resumo["sonda"] == 5.12 and resumo["sonda_confiavel"] is True  # a 1ª captura; todas confiáveis
     args = SimpleNamespace(
-        id="s", data_calibracao="2026-10-19", fabricante=None, modelo=None, numero_serie=None, tipo_saida=None,
-        incerteza_estimada_pct=None, faixa_freq_valida=None, calibrado_com=None, faixa=None, ganho="1.0", formato="uint16",
-        modo_referencia="amplitude", resistencia_shunt=None, faixas_resumo=resumo)
+        id="s",
+        data_calibracao="2026-10-19",
+        fabricante=None,
+        modelo=None,
+        numero_serie=None,
+        tipo_saida=None,
+        incerteza_estimada_pct=None,
+        faixa_freq_valida=None,
+        calibrado_com=None,
+        faixa=None,
+        ganho="1.0",
+        formato="uint16",
+        modo_referencia="amplitude",
+        resistencia_shunt=None,
+        faixas_resumo=resumo,
+    )
     perfil = montar_perfil_json([PontoPerfil(freq_hz=1000.0, ganho=1.0, n_amostras=2, desvio_pct=0.0)], args)
     cal = perfil["calibracao_adc"]
     assert cal["faixa_v"]["sonda"] == 5.12 and cal["faixa_v_confiavel"]["sonda"] is True
-    json.dumps(perfil)                                                           # serializável
+    json.dumps(perfil)  # serializável
 
 
 def perfil_com(calibracao_adc: dict) -> PerfilSonda:
-    return PerfilSonda("s", "resposta_frequencia", Path("s.json"), np.array([100.0, 1000.0]), np.array([1.0, 1.0]),
-                       calibracao_adc=calibracao_adc)
+    return PerfilSonda(
+        "s",
+        "resposta_frequencia",
+        Path("s.json"),
+        np.array([100.0, 1000.0]),
+        np.array([1.0, 1.0]),
+        calibracao_adc=calibracao_adc,
+    )
 
 
 def test_perfil_gerado_com_faixa_real_nao_acusa_faixa_diferente_na_producao(caplog):
     """Perfil medido em ±2,56 V e usado numa captura em ±10,24 V: ambos em Volts reais do pino -> sem alarme."""
-    perfil = perfil_com({"formato": "uint16", "faixa_v": {"sonda": 5.12}, "ganho": {"sonda": 1.0},
-                         "faixa_v_confiavel": {"sonda": True}})
+    perfil = perfil_com(
+        {"formato": "uint16", "faixa_v": {"sonda": 5.12}, "ganho": {"sonda": 1.0}, "faixa_v_confiavel": {"sonda": True}}
+    )
     with caplog.at_level(logging.WARNING):
         conferir_calibracao_perfil(perfil, 1, "uint16", 20.48, 1.0, faixa_confiavel=True)
     assert not caplog.records
@@ -196,6 +236,8 @@ def test_perfil_gerado_com_faixa_real_nao_acusa_faixa_diferente_na_producao(capl
 def test_perfil_antigo_ou_faixa_digitada_continua_avisando_da_diferenca(caplog):
     perfil = perfil_com({"formato": "uint16", "faixa_v": {"sonda": 10.24}, "ganho": {"sonda": 1.0}})
     with caplog.at_level(logging.WARNING):
-        conferir_calibracao_perfil(perfil, 1, "uint16", 20.48, 1.0, faixa_confiavel=True)   # perfil sem 'faixa_v_confiavel'
-        conferir_calibracao_perfil(perfil, 1, "uint16", 20.48, 1.0)                          # produção com --faixa digitada
+        conferir_calibracao_perfil(
+            perfil, 1, "uint16", 20.48, 1.0, faixa_confiavel=True
+        )  # perfil sem 'faixa_v_confiavel'
+        conferir_calibracao_perfil(perfil, 1, "uint16", 20.48, 1.0)  # produção com --faixa digitada
     assert sum("--faixa do canal" in r.getMessage() for r in caplog.records) == 2

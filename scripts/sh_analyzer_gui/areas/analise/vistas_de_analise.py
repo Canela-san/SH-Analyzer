@@ -48,10 +48,14 @@ from .vistas_de_mapa import VistaLigada
 def texto_da_tabela(tabela: QTableWidget, so_selecao: bool = False) -> str:
     """A tabela em texto com tabulações (o cabeçalho e as linhas), pronta para colar numa planilha."""
     linhas = sorted({i.row() for i in tabela.selectedIndexes()}) if so_selecao else range(tabela.rowCount())
-    cabecalho = [tabela.horizontalHeaderItem(c).text() if tabela.horizontalHeaderItem(c) else ""
-                 for c in range(tabela.columnCount())]
-    corpo = ["\t".join(tabela.item(r, c).text() if tabela.item(r, c) else "" for c in range(tabela.columnCount()))
-             for r in linhas]
+    cabecalho = [
+        tabela.horizontalHeaderItem(c).text() if tabela.horizontalHeaderItem(c) else ""
+        for c in range(tabela.columnCount())
+    ]
+    corpo = [
+        "\t".join(tabela.item(r, c).text() if tabela.item(r, c) else "" for c in range(tabela.columnCount()))
+        for r in linhas
+    ]
     return "\n".join(["\t".join(cabecalho), *corpo]) + "\n"
 
 
@@ -65,14 +69,19 @@ def _tabela(nome: str, colunas: int) -> QTableWidget:
     tabela.verticalHeader().hide()
     tabela.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
     tabela.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
-    for rotulo, so_selecao, atalho in (("Copiar a seleção", True, QKeySequence.StandardKey.Copy),
-                                       ("Copiar a tabela inteira", False, None)):
+    for rotulo, so_selecao, atalho in (
+        ("Copiar a seleção", True, QKeySequence.StandardKey.Copy),
+        ("Copiar a tabela inteira", False, None),
+    ):
         acao = QAction(tabela.tr(rotulo), tabela)
         if atalho is not None:
             acao.setShortcut(atalho)
             acao.setShortcutContext(Qt.ShortcutContext.WidgetShortcut)
-        acao.triggered.connect(lambda _=False, s=so_selecao: QGuiApplication.clipboard().setText(
-            texto_da_tabela(tabela, s and bool(tabela.selectedIndexes()))))
+        acao.triggered.connect(
+            lambda _=False, s=so_selecao: QGuiApplication.clipboard().setText(
+                texto_da_tabela(tabela, s and bool(tabela.selectedIndexes()))
+            )
+        )
         tabela.addAction(acao)
     return tabela
 
@@ -123,22 +132,33 @@ class _ComSegundoTraco:
         canal = fonte.canal(r.canal)
         meu = self.projeto.fonte(traco.receita.fonte).canal(traco.receita.canal)
         if canal.taxa_hz != meu.taxa_hz:
-            return ("taxa", indice), self.tr("os dois traços têm taxas diferentes ({} e {}): a conta precisa das "
-                                             "mesmas amostras no tempo").format(formatar_si(meu.taxa_hz, "S/s", 5),
-                                                                                formatar_si(canal.taxa_hz, "S/s", 5))
+            return ("taxa", indice), self.tr(
+                "os dois traços têm taxas diferentes ({} e {}): a conta precisa das mesmas amostras no tempo"
+            ).format(formatar_si(meu.taxa_hz, "S/s", 5), formatar_si(canal.taxa_hz, "S/s", 5))
         passo = round((traco.receita.deslocamento_s - r.deslocamento_s) * canal.taxa_hz)
         a, b = inicio + passo, fim + passo
-        descarte = max(0, -a)                  # o começo do primeiro que o segundo não tem
+        descarte = max(0, -a)  # o começo do primeiro que o segundo não tem
         a, b = max(a, 0), min(b, len(canal.amostras))
         if b - a < 2:
             return ("fora", indice, a, b), self.tr("os dois traços não se sobrepõem no tempo")
         estado = self.materializacoes.estado_de(outro)
         pronta = estado.pronta.amostras if estado is not None and estado.pronta is not None else None
-        trecho = esp.TrechoDoTraco(fonte.fonte.captura, r.canal, r.cadeia, self.materializacoes.contexto(fonte, r.canal),
-                                   a, b, r.ganho, pronta, r.offset)
+        trecho = esp.TrechoDoTraco(
+            fonte.fonte.captura,
+            r.canal,
+            r.cadeia,
+            self.materializacoes.contexto(fonte, r.canal),
+            a,
+            b,
+            r.ganho,
+            pronta,
+            r.offset,
+        )
         self._traco_y = outro
-        return (id(outro), r.fonte, r.canal, r.cadeia, r.ganho, r.offset, a, b, descarte, pronta is not None), \
-            (trecho, descarte)
+        return (id(outro), r.fonte, r.canal, r.cadeia, r.ganho, r.offset, a, b, descarte, pronta is not None), (
+            trecho,
+            descarte,
+        )
 
     def _os_dois(self, trecho: esp.TrechoDoTraco, extra) -> tuple[esp.TrechoDoTraco, esp.TrechoDoTraco]:
         """Os trechos dos dois traços, no mesmo instante e do mesmo tamanho."""
@@ -194,8 +214,9 @@ class VistaDeXY(_ComSegundoTraco, VistaLigada):
         self._novo_seletor_y(self.tr("O traço do eixo vertical (a corrente, na potência)"))
         self.com_potencia = QCheckBox(self.tr("Potência"))
         self.com_potencia.setObjectName("com_potencia")
-        self.com_potencia.setToolTip(self.tr("A potência pela IEEE 1459, com a tensão no eixo horizontal e a corrente "
-                                             "no vertical"))
+        self.com_potencia.setToolTip(
+            self.tr("A potência pela IEEE 1459, com a tensão no eixo horizontal e a corrente no vertical")
+        )
         self.com_potencia.toggled.connect(lambda v: self._mudar(potencia=bool(v)))
         for w in (QLabel(self.tr("contra")), self.seletor_y, self.com_potencia):
             self.barra.adicionar_escolha(w)
@@ -282,8 +303,11 @@ class VistaDeXY(_ComSegundoTraco, VistaLigada):
         if r.densidade is not None:
             partes.append(self.tr("a densidade (a persistência dos ciclos, em escala logarítmica)"))
         if r.potencia is not None:
-            partes.append(self.tr("P {} · FP {} · cos φ₁ {}").format(formatar_si(r.potencia.p, "W", 5),
-                                                                    _numero(r.potencia.fp), _numero(r.potencia.cos_fi1)))
+            partes.append(
+                self.tr("P {} · FP {} · cos φ₁ {}").format(
+                    formatar_si(r.potencia.p, "W", 5), _numero(r.potencia.fp), _numero(r.potencia.cos_fi1)
+                )
+            )
         return partes
 
     def medidas(self) -> MedidasDaVista | None:
@@ -304,8 +328,12 @@ class VistaDeHistograma(VistaLigada):
         self.colunas.setObjectName("colunas_do_histograma")
         self.colunas.setRange(2, 100_000)
         self.colunas.setKeyboardTracking(False)
-        self.colunas.setToolTip(self.tr("Quantas colunas, do mínimo ao máximo do trecho (sem cadeia, cada coluna junta "
-                                        "um número inteiro de códigos do ADC)"))
+        self.colunas.setToolTip(
+            self.tr(
+                "Quantas colunas, do mínimo ao máximo do trecho (sem cadeia, cada coluna junta "
+                "um número inteiro de códigos do ADC)"
+            )
+        )
         self.colunas.valueChanged.connect(lambda v: self._mudar(colunas=int(v)))
         self.escala = Segmentado([self.tr("Linear"), self.tr("Log")])
         self.escala.setToolTip(self.tr("A escala das contagens (a logarítmica mostra as caudas)"))
@@ -366,32 +394,45 @@ class VistaDeHistograma(VistaLigada):
         alturas = h.contagens.astype(float)
         if log:
             alturas = np.log10(np.maximum(alturas, 0.5))
-        self.barras.setData(h.bordas, alturas, stepMode="center", fillLevel=math.log10(0.5) if log else 0,
-                            pen=pg.mkPen(cor, width=1), brush=preenchimento)
+        self.barras.setData(
+            h.bordas,
+            alturas,
+            stepMode="center",
+            fillLevel=math.log10(0.5) if log else 0,
+            pen=pg.mkPen(cor, width=1),
+            brush=preenchimento,
+        )
         if self.opcoes.acumulada and len(alturas):
             topo = float(np.max(alturas)) if len(alturas) else 1.0
-            self.curva_acumulada.setData(h.bordas[1:], h.cdf() * topo,
-                                         pen=pg.mkPen(QColor(t.texto2), width=1, style=Qt.PenStyle.DashLine))
+            self.curva_acumulada.setData(
+                h.bordas[1:], h.cdf() * topo, pen=pg.mkPen(QColor(t.texto2), width=1, style=Qt.PenStyle.DashLine)
+            )
         else:
             self.curva_acumulada.setData([], [])
         self.grafico.setLabel("bottom", self.traco.nome, units=unidade)
         self.grafico.setLabel("left", self.tr("log₁₀ da contagem") if log else self.tr("amostras"))
         self.grafico.getViewBox().autoRange(padding=0.02)
         self.tabela.setHorizontalHeaderLabels([self.tr("Estatística"), self.tr("Valor")])
-        linhas = [(self.tr("Amostras"), str(e.n)), (self.tr("Média"), formatar_si(e.media, unidade, 6)),
-                  (self.tr("RMS"), formatar_si(e.rms, unidade, 6)),
-                  (self.tr("Desvio-padrão"), formatar_si(e.desvio, unidade, 6)),
-                  (self.tr("Assimetria"), _numero(e.assimetria)), (self.tr("Curtose (excesso)"), _numero(e.curtose)),
-                  (self.tr("Mínimo"), formatar_si(e.minimo, unidade, 6)),
-                  (self.tr("Máximo"), formatar_si(e.maximo, unidade, 6)),
-                  (self.tr("Pico a pico"), formatar_si(e.pico_a_pico, unidade, 6)),
-                  (self.tr("Fator de crista"), _numero(e.fator_de_crista))]
+        linhas = [
+            (self.tr("Amostras"), str(e.n)),
+            (self.tr("Média"), formatar_si(e.media, unidade, 6)),
+            (self.tr("RMS"), formatar_si(e.rms, unidade, 6)),
+            (self.tr("Desvio-padrão"), formatar_si(e.desvio, unidade, 6)),
+            (self.tr("Assimetria"), _numero(e.assimetria)),
+            (self.tr("Curtose (excesso)"), _numero(e.curtose)),
+            (self.tr("Mínimo"), formatar_si(e.minimo, unidade, 6)),
+            (self.tr("Máximo"), formatar_si(e.maximo, unidade, 6)),
+            (self.tr("Pico a pico"), formatar_si(e.pico_a_pico, unidade, 6)),
+            (self.tr("Fator de crista"), _numero(e.fator_de_crista)),
+        ]
         for p, v in e.percentis.items():
             linhas.append((self.tr("Percentil {}").format(decimal(f"{p:g}")), formatar_si(v, unidade, 6)))
         if h.codigos:
-            linhas += [(self.tr("Saturadas embaixo"), str(h.saturadas_baixo)),
-                       (self.tr("Saturadas em cima"), str(h.saturadas_alto)),
-                       (self.tr("Ocupação da faixa do ADC"), _numero(100 * h.ocupacao, 2) + " %")]
+            linhas += [
+                (self.tr("Saturadas embaixo"), str(h.saturadas_baixo)),
+                (self.tr("Saturadas em cima"), str(h.saturadas_alto)),
+                (self.tr("Ocupação da faixa do ADC"), _numero(100 * h.ocupacao, 2) + " %"),
+            ]
         _preencher(self.tabela, linhas)
 
     def _descricao(self) -> list[str]:
@@ -399,13 +440,19 @@ class VistaDeHistograma(VistaLigada):
         if r is None:
             return []
         e, h = r.estatisticas, r.histograma
-        partes = [self.tr("{} amostras · média {} · desvio {}").format(
-            e.n, formatar_si(e.media, self.traco_unidade(), 5), formatar_si(e.desvio, self.traco_unidade(), 5))]
+        partes = [
+            self.tr("{} amostras · média {} · desvio {}").format(
+                e.n, formatar_si(e.media, self.traco_unidade(), 5), formatar_si(e.desvio, self.traco_unidade(), 5)
+            )
+        ]
         if h.codigos and (h.saturadas_baixo or h.saturadas_alto):
             partes.append(self.tr("⚠ {} amostras saturadas").format(h.saturadas_baixo + h.saturadas_alto))
         if not e.percentis_exatos:
-            partes.append(self.tr("os percentis vêm do histograma fino (± {})").format(
-                formatar_si(e.resolucao_dos_percentis / 2, self.traco_unidade(), 3)))
+            partes.append(
+                self.tr("os percentis vêm do histograma fino (± {})").format(
+                    formatar_si(e.resolucao_dos_percentis / 2, self.traco_unidade(), 3)
+                )
+            )
         return partes
 
     def medidas(self) -> MedidasDaVista | None:
@@ -425,7 +472,7 @@ CONTAGENS = ("saturacao", "cabecalho")
 @dataclass(frozen=True)
 class ResultadoDosEventos:
     eventos: list
-    indices: object | None          # os índices de qualidade, quando os picos de supraharmônicos foram procurados
+    indices: object | None  # os índices de qualidade, quando os picos de supraharmônicos foram procurados
     aviso: str = ""
 
 
@@ -440,21 +487,33 @@ class VistaDeEventos(VistaLigada):
         self._linhas: list = []
         self.tensao = QCheckBox(self.tr("Tensão"))
         self.tensao.setObjectName("eventos_de_tensao")
-        self.tensao.setToolTip(self.tr("O traço é uma tensão: procura os afundamentos (abaixo de 90 % da referência), "
-                                       "as elevações (acima de 110 %) e as interrupções (abaixo de 5 %) no RMS de "
-                                       "meio ciclo (IEC 61000-4-30)"))
+        self.tensao.setToolTip(
+            self.tr(
+                "O traço é uma tensão: procura os afundamentos (abaixo de 90 % da referência), "
+                "as elevações (acima de 110 %) e as interrupções (abaixo de 5 %) no RMS de "
+                "meio ciclo (IEC 61000-4-30)"
+            )
+        )
         self.tensao.toggled.connect(lambda v: self._mudar(tensao=bool(v)))
         rotulo = QLabel(self.tr("Referência"))
-        rotulo.setToolTip(self.tr("A tensão de referência (RMS) dos afundamentos e das elevações; vazio ou 0: a "
-                                  "mediana do RMS de meio ciclo do trecho"))
+        rotulo.setToolTip(
+            self.tr(
+                "A tensão de referência (RMS) dos afundamentos e das elevações; vazio ou 0: a "
+                "mediana do RMS de meio ciclo do trecho"
+            )
+        )
         self.referencia = CampoComUnidade("", 0.0, minimo=0.0, maximo=1e12, digitos=5)
         self.referencia.setObjectName("referencia_dos_eventos")
         self.referencia.setMaximumWidth(110)
         self.referencia.valorMudou.connect(lambda v: self._mudar(referencia=float(v)))
         self.supra = QCheckBox(self.tr("Supraharmônicos"))
         self.supra.setObjectName("eventos_de_supraharmonicos")
-        self.supra.setToolTip(self.tr("Os picos do RMS de 2 a 9 kHz e de 9 a 150 kHz acima de 10 vezes (20 dB) a "
-                                      "mediana, nas janelas de 10/12 ciclos"))
+        self.supra.setToolTip(
+            self.tr(
+                "Os picos do RMS de 2 a 9 kHz e de 9 a 150 kHz acima de 10 vezes (20 dB) a "
+                "mediana, nas janelas de 10/12 ciclos"
+            )
+        )
         self.supra.toggled.connect(lambda v: self._mudar(supraharmonicos=bool(v)))
         self.filtro = QComboBox()
         self.filtro.setObjectName("filtro_dos_eventos")
@@ -465,16 +524,18 @@ class VistaDeEventos(VistaLigada):
         self.filtro.currentIndexChanged.connect(lambda _: self._desenhar() if self.resultado is not None else None)
         for w in (self.tensao, rotulo, self.referencia, self.supra, self.filtro):
             self.barra.adicionar_escolha(w)
-        self.grafico = pg.PlotWidget(axisItems={"bottom": EixoDoTema("bottom"),
-                                                "left": EixoDoTema("left", categorias=True)})
+        self.grafico = pg.PlotWidget(
+            axisItems={"bottom": EixoDoTema("bottom"), "left": EixoDoTema("left", categorias=True)}
+        )
         self.grafico.setObjectName("grafico_eventos")
         self.grafico.setMenuEnabled(False)
         self.grafico.hideButtons()
         self.grafico.showGrid(x=True, y=False, alpha=0.15)
         self.grafico.getViewBox().setMouseEnabled(x=True, y=False)
         self.grafico.setLabel("bottom", self.tr("tempo"), units="s")
-        self.grafico.getAxis("left").setTicks([[(k, self.tr(q.TIPOS_DE_EVENTO[t]))
-                                                for k, t in enumerate(LINHAS_DOS_EVENTOS)]])
+        self.grafico.getAxis("left").setTicks(
+            [[(k, self.tr(q.TIPOS_DE_EVENTO[t])) for k, t in enumerate(LINHAS_DOS_EVENTOS)]]
+        )
         self.grafico.setYRange(-0.6, len(LINHAS_DOS_EVENTOS) - 0.4, padding=0)
         self.grafico.getViewBox().invertY(True)
         self._itens: list = []
@@ -514,8 +575,14 @@ class VistaDeEventos(VistaLigada):
             except api.ErroSHAN as e:
                 aviso = self.tr("sem os picos de supraharmônicos: {}").format(e)
         resto = (lambda f: progresso(0.5 + 0.5 * f)) if progresso is not None and o.supraharmonicos else progresso
-        lista = q.eventos(trecho, q.CriteriosDosEventos(o.referencia or None, o.tensao), indices_prontos=indices,
-                          progresso=resto, cancelado=cancelado, numero=_numero)
+        lista = q.eventos(
+            trecho,
+            q.CriteriosDosEventos(o.referencia or None, o.tensao),
+            indices_prontos=indices,
+            progresso=resto,
+            cancelado=cancelado,
+            numero=_numero,
+        )
         return ResultadoDosEventos(lista, indices, aviso)
 
     def eventos_mostrados(self) -> list:
@@ -547,18 +614,31 @@ class VistaDeEventos(VistaLigada):
             duracoes = np.array([max(e.duracao_s, 0.0) for e in daqui])
             longos = duracoes > 0
             if longos.any():
-                barras = pg.BarGraphItem(x0=inicios[longos], width=duracoes[longos], y=np.full(longos.sum(), k),
-                                         height=0.6, brush=preenchimento, pen=pg.mkPen(cor, width=1))
+                barras = pg.BarGraphItem(
+                    x0=inicios[longos],
+                    width=duracoes[longos],
+                    y=np.full(longos.sum(), k),
+                    height=0.6,
+                    brush=preenchimento,
+                    pen=pg.mkPen(cor, width=1),
+                )
                 self.grafico.addItem(barras)
                 self._itens.append(barras)
-            marcas = pg.ScatterPlotItem(inicios, np.full(len(inicios), k), symbol="d", size=8,
-                                        brush=pg.mkBrush(cor), pen=pg.mkPen(QColor(aparencia().tema.afundada), width=1))
+            marcas = pg.ScatterPlotItem(
+                inicios,
+                np.full(len(inicios), k),
+                symbol="d",
+                size=8,
+                brush=pg.mkBrush(cor),
+                pen=pg.mkPen(QColor(aparencia().tema.afundada), width=1),
+            )
             self.grafico.addItem(marcas)
             self._itens.append(marcas)
         self._ligar_o_tempo(self.grafico.getViewBox())
         self.tabela.blockSignals(True)
-        self.tabela.setHorizontalHeaderLabels([self.tr("Tipo"), self.tr("Início"), self.tr("Duração"),
-                                               self.tr("Valor"), self.tr("Detalhe")])
+        self.tabela.setHorizontalHeaderLabels(
+            [self.tr("Tipo"), self.tr("Início"), self.tr("Duração"), self.tr("Valor"), self.tr("Detalhe")]
+        )
         linhas = []
         for e in self._linhas:
             inicio = formatar_si(t0 + e.inicio_s, "s", 7) if math.isfinite(e.inicio_s) else "—"
@@ -592,8 +672,11 @@ class VistaDeEventos(VistaLigada):
             contagem: dict[str, int] = {}
             for e in r.eventos:
                 contagem[e.tipo] = contagem.get(e.tipo, 0) + 1
-            partes = [self.tr("{} evento(s): {}").format(len(r.eventos), ", ".join(
-                f"{self.tr(q.TIPOS_DE_EVENTO[t])} {n}" for t, n in contagem.items()))]
+            partes = [
+                self.tr("{} evento(s): {}").format(
+                    len(r.eventos), ", ".join(f"{self.tr(q.TIPOS_DE_EVENTO[t])} {n}" for t, n in contagem.items())
+                )
+            ]
         if r.aviso:
             partes.append(r.aviso)
         return partes
@@ -618,7 +701,7 @@ def vao_do_indice(y: np.ndarray, relativo: float = VAO_MINIMO_RELATIVO) -> tuple
     if mx - mn < minimo:
         meio = (mn + mx) / 2
         mn, mx = meio - minimo / 2, meio + minimo / 2
-    if mx == mn:                                # tudo zero
+    if mx == mn:  # tudo zero
         mn, mx = mn - 1.0, mx + 1.0
     return mn, mx
 
@@ -640,21 +723,30 @@ class VistaDeQualidade(VistaLigada):
         self.indice.activated.connect(lambda i: self._mudar(indice=self.indice.itemData(i)))
         self.agregados = QCheckBox(self.tr("Agregados de 150/180 ciclos"))
         self.agregados.setObjectName("agregados_da_qualidade")
-        self.agregados.setToolTip(self.tr("Os agregados de ~3 s (15 janelas): o RMS dos índices de RMS, a média dos "
-                                          "outros (IEC 61000-4-30)"))
+        self.agregados.setToolTip(
+            self.tr("Os agregados de ~3 s (15 janelas): o RMS dos índices de RMS, a média dos outros (IEC 61000-4-30)")
+        )
         self.agregados.toggled.connect(lambda v: self._mudar(agregados=bool(v)))
         self.marcar = QCheckBox(self.tr("Marcar os eventos"))
         self.marcar.setObjectName("marcar_da_qualidade")
-        self.marcar.setToolTip(self.tr("Marca as janelas com um afundamento, uma elevação ou uma interrupção da tensão "
-                                       "(o RMS de meio ciclo fora de 90 % a 110 % da mediana) e as tira das "
-                                       "estatísticas e dos agregados, como a IEC 61000-4-30 manda; num traço de "
-                                       "corrente, desligue"))
+        self.marcar.setToolTip(
+            self.tr(
+                "Marca as janelas com um afundamento, uma elevação ou uma interrupção da tensão "
+                "(o RMS de meio ciclo fora de 90 % a 110 % da mediana) e as tira das "
+                "estatísticas e dos agregados, como a IEC 61000-4-30 manda; num traço de "
+                "corrente, desligue"
+            )
+        )
         self.marcar.toggled.connect(lambda v: self._mudar(marcar=bool(v)))
         for w in (self.indice, self.agregados, self.marcar):
             self.barra.adicionar_escolha(w)
-        _botao_de_copiar(self, "copiar_janelas_da_qualidade", self.tr("Copiar as janelas"),
-                         self.tr("Copia todos os índices de cada janela (uma linha por janela) para a planilha"),
-                         self.texto_das_janelas)
+        _botao_de_copiar(
+            self,
+            "copiar_janelas_da_qualidade",
+            self.tr("Copiar as janelas"),
+            self.tr("Copia todos os índices de cada janela (uma linha por janela) para a planilha"),
+            self.texto_das_janelas,
+        )
         self.grafico = pg.PlotWidget(axisItems={"bottom": EixoDoTema("bottom"), "left": EixoDoTema("left")})
         self.grafico.setObjectName("grafico_qualidade")
         self.grafico.setMenuEnabled(False)
@@ -735,33 +827,58 @@ class VistaDeQualidade(VistaLigada):
         cor = QColor(cor_do_traco(self.traco.receita.cor, t)[0])
         simbolo = "o" if r.n_janelas <= 400 else None
         x, y = t0 + r.inicios_s + duracoes / 2, fator * r.valores[nome]
-        self.curva.setData(x, np.where(marcadas, np.nan, y), connect="finite", pen=pg.mkPen(cor, width=1),
-                           symbol=simbolo, symbolSize=4, symbolBrush=cor, symbolPen=None)
+        self.curva.setData(
+            x,
+            np.where(marcadas, np.nan, y),
+            connect="finite",
+            pen=pg.mkPen(cor, width=1),
+            symbol=simbolo,
+            symbolSize=4,
+            symbolBrush=cor,
+            symbolPen=None,
+        )
         mudo = QColor(t.mudo)
-        self.curva_marcada.setData(x[marcadas], y[marcadas], pen=None, symbol="o", symbolSize=6,
-                                   symbolBrush=None, symbolPen=pg.mkPen(mudo, width=1))
+        self.curva_marcada.setData(
+            x[marcadas],
+            y[marcadas],
+            pen=None,
+            symbol="o",
+            symbolSize=6,
+            symbolBrush=None,
+            symbolPen=pg.mkPen(mudo, width=1),
+        )
         n_ag = len(r.agregados_s)
         if self.opcoes.agregados and n_ag:
             ultimo = np.arange(n_ag) * q.JANELAS_DA_AGREGACAO + q.JANELAS_DA_AGREGACAO - 1
             centros = (r.agregados_s + r.inicios_s[ultimo] + duracoes[ultimo]) / 2
             validos = ~r.agregados_marcados(marcadas)
-            self.curva_agregada.setData(t0 + centros[validos], fator * r.agregados[nome][validos], symbol="s",
-                                        symbolSize=6,
-                                        pen=pg.mkPen(QColor(t.texto), width=2, style=Qt.PenStyle.DashLine),
-                                        symbolBrush=QColor(t.texto), symbolPen=None)
+            self.curva_agregada.setData(
+                t0 + centros[validos],
+                fator * r.agregados[nome][validos],
+                symbol="s",
+                symbolSize=6,
+                pen=pg.mkPen(QColor(t.texto), width=2, style=Qt.PenStyle.DashLine),
+                symbolBrush=QColor(t.texto),
+                symbolPen=None,
+            )
         else:
             self.curva_agregada.setData([], [])
         self.grafico.setLabel("left", self.tr(q.NOMES_DOS_INDICES[nome]), units=unidade)
         self._enquadrar_y(y)
         self._ligar_o_tempo(self.grafico.getViewBox())
-        self.tabela.setHorizontalHeaderLabels([self.tr("Índice"), self.tr("Mínimo"), self.tr("Média"), "P95", "P99",
-                                               self.tr("Máximo")])
+        self.tabela.setHorizontalHeaderLabels(
+            [self.tr("Índice"), self.tr("Mínimo"), self.tr("Média"), "P95", "P99", self.tr("Máximo")]
+        )
         estatisticas = r.estatisticas_de(~marcadas) if marcadas.any() else r.estatisticas
         linhas = []
         for indice in esp.INDICES_DE_QUALIDADE:
             e = estatisticas[indice]
-            linhas.append((self.tr(q.NOMES_DOS_INDICES[indice]),
-                           *(self._texto(indice, v) for v in (e.minimo, e.media, e.p95, e.p99, e.maximo))))
+            linhas.append(
+                (
+                    self.tr(q.NOMES_DOS_INDICES[indice]),
+                    *(self._texto(indice, v) for v in (e.minimo, e.media, e.p95, e.p99, e.maximo)),
+                )
+            )
         _preencher(self.tabela, linhas)
 
     def texto_das_janelas(self) -> str:
@@ -772,28 +889,43 @@ class VistaDeQualidade(VistaLigada):
         cabecalho = [self.tr("Início (s)")]
         for nome in esp.INDICES_DE_QUALIDADE:
             _fator, unidade = self._escala(nome)
-            cabecalho.append(f"{self.tr(q.NOMES_DOS_INDICES[nome])} ({unidade})" if unidade
-                             else self.tr(q.NOMES_DOS_INDICES[nome]))
+            cabecalho.append(
+                f"{self.tr(q.NOMES_DOS_INDICES[nome])} ({unidade})" if unidade else self.tr(q.NOMES_DOS_INDICES[nome])
+            )
         cabecalho.append(self.tr("Marcada"))
         t0 = self.traco.receita.deslocamento_s
         marcadas = self.marcadas()
         linhas = ["\t".join(cabecalho)]
         for k in range(r.n_janelas):
-            linhas.append("\t".join([numero_para_planilha(t0 + float(r.inicios_s[k]))] + [
-                numero_para_planilha(self._escala(nome)[0] * float(r.valores[nome][k]))
-                for nome in esp.INDICES_DE_QUALIDADE] + ["1" if marcadas[k] else "0"]))
+            linhas.append(
+                "\t".join(
+                    [numero_para_planilha(t0 + float(r.inicios_s[k]))]
+                    + [
+                        numero_para_planilha(self._escala(nome)[0] * float(r.valores[nome][k]))
+                        for nome in esp.INDICES_DE_QUALIDADE
+                    ]
+                    + ["1" if marcadas[k] else "0"]
+                )
+            )
         return "\n".join(linhas) + "\n"
 
     def _descricao(self) -> list[str]:
         r = self.resultado
         if r is None:
             return []
-        partes = [self.tr("{} janelas de {} ciclos (IEC 61000-4-30) · {} agregados de {} ciclos").format(
-            r.n_janelas, r.ciclos_por_janela, len(r.agregados_s), q.JANELAS_DA_AGREGACAO * r.ciclos_por_janela)]
+        partes = [
+            self.tr("{} janelas de {} ciclos (IEC 61000-4-30) · {} agregados de {} ciclos").format(
+                r.n_janelas, r.ciclos_por_janela, len(r.agregados_s), q.JANELAS_DA_AGREGACAO * r.ciclos_por_janela
+            )
+        ]
         n_marcadas = int(np.sum(self.marcadas()))
         if n_marcadas:
-            partes.append(self.tr("{} janela(s) marcada(s) por um afundamento, uma elevação ou uma interrupção: fora "
-                                  "das estatísticas (os círculos vazios)").format(n_marcadas))
+            partes.append(
+                self.tr(
+                    "{} janela(s) marcada(s) por um afundamento, uma elevação ou uma interrupção: fora "
+                    "das estatísticas (os círculos vazios)"
+                ).format(n_marcadas)
+            )
         if r.trechos_sem_fundamental:
             partes.append(self.tr("⚠ {} pedaço(s) sem a fundamental ficaram de fora").format(r.trechos_sem_fundamental))
         return partes
@@ -820,14 +952,22 @@ class VistaDeTransferencia(_ComSegundoTraco, VistaLigada):
         self.resolucao = CampoComUnidade("Hz", 100.0, minimo=0.01, maximo=1e6, digitos=4)
         self.resolucao.setObjectName("resolucao_da_transferencia")
         self.resolucao.setMaximumWidth(100)
-        rotulo.setToolTip(self.tr("A largura de cada bin do Welch (Hann, 50 % de sobreposição): mais fina, menos "
-                                  "médias e um intervalo de confiança mais largo"))
+        rotulo.setToolTip(
+            self.tr(
+                "A largura de cada bin do Welch (Hann, 50 % de sobreposição): mais fina, menos "
+                "médias e um intervalo de confiança mais largo"
+            )
+        )
         self.resolucao.valorMudou.connect(lambda v: self._mudar(resolucao_hz=float(v)))
         for w in (QLabel("→"), self.seletor_y, rotulo, self.resolucao):
             self.barra.adicionar_escolha(w)
-        _botao_de_copiar(self, "copiar_transferencia", self.tr("Copiar os dados"),
-                         self.tr("Copia a frequência, |H| e o intervalo dele, a fase, a coerência e as densidades "
-                                 "para a planilha"), self.texto_dos_dados)
+        _botao_de_copiar(
+            self,
+            "copiar_transferencia",
+            self.tr("Copiar os dados"),
+            self.tr("Copia a frequência, |H| e o intervalo dele, a fase, a coerência e as densidades para a planilha"),
+            self.texto_dos_dados,
+        )
         self.graficos = []
         for nome in ("grafico_transferencia", "grafico_fase", "grafico_coerencia"):
             g = pg.PlotWidget(axisItems={"bottom": EixoDoTema("bottom"), "left": EixoDoTema("left")})
@@ -877,8 +1017,7 @@ class VistaDeTransferencia(_ComSegundoTraco, VistaLigada):
         dele, a fase, a meia largura dela e a coerência."""
         r = self.resultado
         baixo, alto, meia = r.intervalo(CONFIANCA)
-        return (r.frequencias[1:], r.magnitude_db[1:], baixo[1:], alto[1:], r.fase_graus[1:], meia[1:],
-                r.coerencia[1:])
+        return (r.frequencias[1:], r.magnitude_db[1:], baixo[1:], alto[1:], r.fase_graus[1:], meia[1:], r.coerencia[1:])
 
     def _desenhar(self) -> None:
         r = self.resultado
@@ -895,7 +1034,7 @@ class VistaDeTransferencia(_ComSegundoTraco, VistaLigada):
         f, mag, baixo, alto, fase, meia, coerencia = self._dados()
         finitos = mag[np.isfinite(mag)]
         piso = float(np.min(finitos)) - 20.0 if len(finitos) else -200.0
-        baixo = np.where(np.isfinite(baixo), baixo, piso)            # o círculo passa pela origem: até o piso
+        baixo = np.where(np.isfinite(baixo), baixo, piso)  # o círculo passa pela origem: até o piso
         sem_traco = pg.mkPen(None)
         for chave, (y, y0, y1) in (("mag", (mag, baixo, alto)), ("fase", (fase, fase - meia, fase + meia))):
             curva, item_baixo, item_alto, banda = self.curvas[chave]
@@ -906,8 +1045,9 @@ class VistaDeTransferencia(_ComSegundoTraco, VistaLigada):
         self.curva_coerencia.setData(f, coerencia, pen=pg.mkPen(cor, width=1))
         ux, uy = self.traco_unidade(), self._unidade_y()
         referencia = f"{uy or '1'}/{ux or '1'}" if (ux or uy) and ux != uy else ""
-        self.grafico.setLabel("left", self.tr("|H| (dB re 1 {})").format(referencia) if referencia
-                              else self.tr("|H| (dB)"))
+        self.grafico.setLabel(
+            "left", self.tr("|H| (dB re 1 {})").format(referencia) if referencia else self.tr("|H| (dB)")
+        )
         for g in (self.grafico, self.grafico_fase):
             g.getViewBox().autoRange(padding=0.02)
         self.grafico_coerencia.setYRange(0, 1.02, padding=0)
@@ -917,15 +1057,24 @@ class VistaDeTransferencia(_ComSegundoTraco, VistaLigada):
             return ""
         r = self.resultado
         colunas = self._dados() + (r.pxx[1:], r.pyy[1:])
-        cabecalho = ["f (Hz)", "|H| (dB)", self.tr("|H| mínimo (dB)"), self.tr("|H| máximo (dB)"), self.tr("fase (°)"),
-                     self.tr("± fase (°)"), self.tr("coerência"), "Pxx", "Pyy"]
+        cabecalho = [
+            "f (Hz)",
+            "|H| (dB)",
+            self.tr("|H| mínimo (dB)"),
+            self.tr("|H| máximo (dB)"),
+            self.tr("fase (°)"),
+            self.tr("± fase (°)"),
+            self.tr("coerência"),
+            "Pxx",
+            "Pyy",
+        ]
         linhas = ["\t".join(cabecalho)]
         for k in range(len(colunas[0])):
             linhas.append("\t".join(numero_para_planilha(float(c[k])) for c in colunas))
         return "\n".join(linhas) + "\n"
 
     def _texto_x(self, valor: float) -> str:
-        return formatar_si(10.0 ** valor, "Hz", 6)
+        return formatar_si(10.0**valor, "Hz", 6)
 
     def medidas(self) -> MedidasDaVista | None:
         """Nos cursores: a frequência, |H|, a fase e a coerência de cada um, e a diferença de ganho entre eles."""
@@ -934,15 +1083,27 @@ class VistaDeTransferencia(_ComSegundoTraco, VistaLigada):
         f, mag, _b, _a, fase, _m, coerencia = self._dados()
         pontos = []
         for posicao in self.cursores.posicoes:
-            fc = 10.0 ** posicao
-            pontos.append((fc, float(np.interp(fc, f, mag)), float(np.interp(fc, f, fase)),
-                           float(np.interp(fc, f, coerencia))))
+            fc = 10.0**posicao
+            pontos.append(
+                (fc, float(np.interp(fc, f, mag)), float(np.interp(fc, f, fase)), float(np.interp(fc, f, coerencia)))
+            )
         (f1, m1, p1, c1), (f2, m2, p2, c2) = pontos
         resumo = self.tr("Cursores: {} → {} · |H| {} → {} dB (Δ {} dB) · fase {}° → {}° · γ² {} → {}").format(
-            formatar_si(f1, "Hz", 5), formatar_si(f2, "Hz", 5), _numero(m1, 2), _numero(m2, 2), _numero(m2 - m1, 2),
-            _numero(p1, 1), _numero(p2, 1), _numero(c1, 3), _numero(c2, 3))
-        planilha = "\t".join(["f (Hz)", "|H| (dB)", "fase (°)", "γ²"]) + "\n" + "".join(
-            "\t".join(numero_para_planilha(v) for v in ponto) + "\n" for ponto in pontos)
+            formatar_si(f1, "Hz", 5),
+            formatar_si(f2, "Hz", 5),
+            _numero(m1, 2),
+            _numero(m2, 2),
+            _numero(m2 - m1, 2),
+            _numero(p1, 1),
+            _numero(p2, 1),
+            _numero(c1, 3),
+            _numero(c2, 3),
+        )
+        planilha = (
+            "\t".join(["f (Hz)", "|H| (dB)", "fase (°)", "γ²"])
+            + "\n"
+            + "".join("\t".join(numero_para_planilha(v) for v in ponto) + "\n" for ponto in pontos)
+        )
         return MedidasDaVista(resumo, planilha=planilha)
 
     def _descricao(self) -> list[str]:
@@ -950,7 +1111,10 @@ class VistaDeTransferencia(_ComSegundoTraco, VistaLigada):
         if r is None:
             return []
         coerencia = r.coerencia[1:]
-        return [self.tr("{} médias de {} amostras (Hann, 50 %) · resolução {} · a faixa: o intervalo de confiança de "
-                        "95 % de H₁ (Bendat e Piersol), com o ruído na saída").format(
-                            r.medias, r.amostras_por_segmento, formatar_si(r.frequencias[1], "Hz", 4)),
-                self.tr("coerência média {}").format(_numero(float(np.mean(coerencia)), 3) if len(coerencia) else "—")]
+        return [
+            self.tr(
+                "{} médias de {} amostras (Hann, 50 %) · resolução {} · a faixa: o intervalo de confiança de "
+                "95 % de H₁ (Bendat e Piersol), com o ruído na saída"
+            ).format(r.medias, r.amostras_por_segmento, formatar_si(r.frequencias[1], "Hz", 4)),
+            self.tr("coerência média {}").format(_numero(float(np.mean(coerencia)), 3) if len(coerencia) else "—"),
+        ]

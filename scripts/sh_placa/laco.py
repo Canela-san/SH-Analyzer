@@ -50,7 +50,7 @@ class Execucao:
         não faz nada."""
         try:
             self._laco.call_soon_threadsafe(self._cancelar_no_laco)
-        except RuntimeError:                 # o laço já fechou: o parar cancelou e esperou tudo
+        except RuntimeError:  # o laço já fechou: o parar cancelou e esperou tudo
             pass
 
     def feita(self) -> bool:
@@ -86,9 +86,8 @@ class Execucao:
         if self._ao_terminar is not None:
             try:
                 self._ao_terminar(self)
-            except Exception as e:           # o ouvinte falhou: o laço segue, e o defeito vai para o log
-                self._laco.call_exception_handler({"message": "o ao_terminar de uma execução falhou",
-                                                   "exception": e})
+            except Exception as e:  # o ouvinte falhou: o laço segue, e o defeito vai para o log
+                self._laco.call_exception_handler({"message": "o ao_terminar de uma execução falhou", "exception": e})
 
 
 class LacoAsyncio:
@@ -119,8 +118,9 @@ class LacoAsyncio:
             self._thread.start()
         pronto.wait()
 
-    def submeter(self, funcao: Callable[..., Awaitable], *args,
-                 ao_terminar: Callable[[Execucao], Any] | None = None) -> Execucao:
+    def submeter(
+        self, funcao: Callable[..., Awaitable], *args, ao_terminar: Callable[[Execucao], Any] | None = None
+    ) -> Execucao:
         """Agenda ``funcao(*args)`` no laço. A corrotina nasce já na thread dele; ``RuntimeError`` se o laço não
         está rodando."""
         with self._trava:
@@ -199,11 +199,19 @@ def _cancelar_e_esperar(laco: asyncio.AbstractEventLoop) -> None:
     laco.run_until_complete(asyncio.gather(*pendentes, return_exceptions=True))
     for tarefa in pendentes:
         if not tarefa.cancelled() and tarefa.exception() is not None:
-            laco.call_exception_handler({"message": "uma tarefa falhou ao ser cancelada no fim do laço",
-                                         "exception": tarefa.exception(), "task": tarefa})
+            laco.call_exception_handler(
+                {
+                    "message": "uma tarefa falhou ao ser cancelada no fim do laço",
+                    "exception": tarefa.exception(),
+                    "task": tarefa,
+                }
+            )
 
 
 def _registrar_no_log(_laco: asyncio.AbstractEventLoop, contexto: dict) -> None:
     excecao = contexto.get("exception")
-    log.error("no laço da placa: %s", contexto.get("message", "erro sem mensagem"),
-              exc_info=(type(excecao), excecao, excecao.__traceback__) if excecao is not None else None)
+    log.error(
+        "no laço da placa: %s",
+        contexto.get("message", "erro sem mensagem"),
+        exc_info=(type(excecao), excecao, excecao.__traceback__) if excecao is not None else None,
+    )

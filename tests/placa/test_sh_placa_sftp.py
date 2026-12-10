@@ -34,17 +34,23 @@ from sh_placa.sftp import (  # noqa: E402
 def captura(pasta, nome="rede.bin", amostras=1 << 20, versao=9):
     """Uma captura sintética de 2 canais (4 MiB com 2^20 amostras por canal)."""
     t = np.arange(amostras) / 200_000
-    return escrever_bin(pasta / nome, [np.sin(2 * np.pi * 60 * t), 0.3 * np.sin(2 * np.pi * 9e3 * t)],
-                        fs_total=400_000, versao=versao)
+    return escrever_bin(
+        pasta / nome, [np.sin(2 * np.pi * 60 * t), 0.3 * np.sin(2 * np.pi * 9e3 * t)], fs_total=400_000, versao=versao
+    )
 
 
 def conexao(tmp_path, placa, registro):
     async def confiar(_d, _i):
         return True
 
-    return ConexaoSSH(Destino("127.0.0.1", placa.porta), chave=ChaveDoAplicativo(tmp_path / "chaves"),
-                      hosts=HostsConhecidos(tmp_path / "chaves" / "known_hosts"), registro=registro,
-                      senha=placa.senha, confirmar_host=confiar)
+    return ConexaoSSH(
+        Destino("127.0.0.1", placa.porta),
+        chave=ChaveDoAplicativo(tmp_path / "chaves"),
+        hosts=HostsConhecidos(tmp_path / "chaves" / "known_hosts"),
+        registro=registro,
+        senha=placa.senha,
+        confirmar_host=confiar,
+    )
 
 
 def firmware(placa):
@@ -68,7 +74,7 @@ def test_baixar_e_conferir_a_v9(tmp_path):
     original, local, tamanho, progresso, resultado = asyncio.run(cenario())
     assert local.read_bytes() == original.read_bytes() and tamanho == original.stat().st_size
     assert progresso == sorted(progresso) and progresso[-1] == tamanho
-    assert int(local.stat().st_mtime) == int(original.stat().st_mtime)            # a data da placa
+    assert int(local.stat().st_mtime) == int(original.stat().st_mtime)  # a data da placa
     assert not list(local.parent.glob(f"*{SUFIXO_PARCIAL}*"))
     assert (resultado.ok, resultado.como) == (True, "crc32")
     (entrada,) = [e for e in registro.entradas if e.descricao.startswith("baixar rede.bin")]
@@ -81,8 +87,9 @@ def test_o_servidor_que_responde_menos_que_o_pedido(tmp_path, monkeypatch):
     import asyncssh
 
     ler = asyncssh.SFTPServer.read
-    monkeypatch.setattr(asyncssh.SFTPServer, "read", lambda self, f, deslocamento, n: ler(self, f, deslocamento,
-                                                                                         min(n, 10_000)))
+    monkeypatch.setattr(
+        asyncssh.SFTPServer, "read", lambda self, f, deslocamento, n: ler(self, f, deslocamento, min(n, 10_000))
+    )
 
     async def cenario():
         async with ServidorSSH(tmp_path / "placa") as placa:
@@ -102,29 +109,34 @@ def test_a_queda_no_meio_e_a_retomada(tmp_path):
 
     async def cenario():
         async with ServidorSSH(tmp_path / "placa") as placa:
-            original = captura(firmware(placa), amostras=1 << 21)          # 8 MiB
+            original = captura(firmware(placa), amostras=1 << 21)  # 8 MiB
             local = tmp_path / "copia" / "rede.bin"
             c = conexao(tmp_path, placa, registro)
             await c.conectar()
 
             def derrubar_no_meio(transferidos, total):
                 if transferidos > total // 3:
-                    placa.derrubar()                                        # o cabo que solta
+                    placa.derrubar()  # o cabo que solta
 
             with pytest.raises(ErroDeConexao, match="caiu"):
-                await baixar(OrigemSSH(c), str(original), local, ao_progredir=derrubar_no_meio, em_paralelo=2,
-                             bloco=64 * 1024)
+                await baixar(
+                    OrigemSSH(c), str(original), local, ao_progredir=derrubar_no_meio, em_paralelo=2, bloco=64 * 1024
+                )
             parcial = local.with_name(local.name + SUFIXO_PARCIAL)
             ja = parcial.stat().st_size
-            await c.conectar()                                              # o cabo voltou
+            await c.conectar()  # o cabo voltou
             primeiro = []
-            await baixar(OrigemSSH(c), str(original), local,
-                         ao_progredir=lambda t, n: primeiro.append(t) if not primeiro else None)
+            await baixar(
+                OrigemSSH(c),
+                str(original),
+                local,
+                ao_progredir=lambda t, n: primeiro.append(t) if not primeiro else None,
+            )
             await c.fechar()
             return original, local, ja, primeiro[0]
 
     original, local, ja, primeiro = asyncio.run(cenario())
-    assert 0 < ja < original.stat().st_size and primeiro > ja               # continuou de onde parou
+    assert 0 < ja < original.stat().st_size and primeiro > ja  # continuou de onde parou
     assert local.read_bytes() == original.read_bytes()
     descricoes = [e for e in registro.entradas if e.descricao.startswith("baixar rede.bin")]
     assert descricoes[0].codigo is None and "ficam para retomar" in descricoes[0].falha
@@ -161,7 +173,7 @@ def test_a_copia_corrompida_e_a_v8_pelo_sha256(tmp_path):
                 certa_v8 = await conferir(origem, str(v8), copia_v8)
                 for copia in (copia_v9, copia_v8):
                     dados = bytearray(copia.read_bytes())
-                    dados[-100] ^= 0xFF                                     # um bit trocado nas amostras
+                    dados[-100] ^= 0xFF  # um bit trocado nas amostras
                     copia.write_bytes(dados)
                 errada_v9 = await conferir(origem, str(v9), copia_v9)
                 errada_v8 = await conferir(origem, str(v8), copia_v8)
@@ -194,11 +206,13 @@ def test_a_transferencia_espera_a_captura(tmp_path):
                 async def esperar():
                     await esperar_sem_captura(origem, avisos.append, intervalo_s=0.1)
 
-                tarefa = asyncio.ensure_future(baixar(origem, str(original), tmp_path / "c.bin",
-                                                      esperar_a_captura=esperar))
+                tarefa = asyncio.ensure_future(
+                    baixar(origem, str(original), tmp_path / "c.bin", esperar_a_captura=esperar)
+                )
                 await asyncio.sleep(1.0)
-                comecou = (tmp_path / f"c.bin{SUFIXO_PARCIAL}").exists() and \
-                    (tmp_path / f"c.bin{SUFIXO_PARCIAL}").stat().st_size > 0
+                comecou = (tmp_path / f"c.bin{SUFIXO_PARCIAL}").exists() and (
+                    tmp_path / f"c.bin{SUFIXO_PARCIAL}"
+                ).stat().st_size > 0
                 captura_rodando.kill()
                 captura_rodando.wait()
                 await asyncio.wait_for(tarefa, 20)
@@ -233,8 +247,8 @@ def test_apagar_e_o_indice(tmp_path):
     assert indice.copia(chave, 10) is None
     indice.lembrar(chave, CopiaLocal(str(copia), True, "crc32", 1.0))
     assert indice.copia(chave, 10) == CopiaLocal(str(copia), True, "crc32", 1.0)
-    assert indice.copia(chave, 11) is None                                  # o tamanho não bate: não é ela
+    assert indice.copia(chave, 11) is None  # o tamanho não bate: não é ela
     copia.unlink()
-    assert indice.copia(chave, 10) is None                                  # a cópia sumiu do computador
+    assert indice.copia(chave, 10) is None  # a cópia sumiu do computador
     (tmp_path / "config" / "copias.json").write_text("estragado")
     assert indice.copia(chave, 10) is None

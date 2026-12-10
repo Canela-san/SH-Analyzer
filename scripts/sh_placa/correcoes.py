@@ -31,7 +31,7 @@ from typing import TYPE_CHECKING
 
 from .agente import ErroDaPlaca
 
-if TYPE_CHECKING:                       # só a anotação: a interface mostra os comandos sem carregar o asyncssh
+if TYPE_CHECKING:  # só a anotação: a interface mostra os comandos sem carregar o asyncssh
     from .conexao import ConexaoSSH
 
 MODOS_DA_PRU = {"P9_31": "pruout", "P9_29": "pruout", "P9_30": "pruin", "P9_28": "pruout"}
@@ -89,8 +89,8 @@ class ErroDoSudo(ErroDaPlaca):
 
 @dataclass(frozen=True)
 class RelogioAcertado:
-    erro_antes_s: float                   # quanto a placa estava adiantada (+) ou atrasada (-)
-    acertado_para: float                  # a hora posta (time.time() da placa)
+    erro_antes_s: float  # quanto a placa estava adiantada (+) ou atrasada (-)
+    acertado_para: float  # a hora posta (time.time() da placa)
 
 
 def validar_o_sudo() -> str:
@@ -125,14 +125,16 @@ def comando_dos_pinos(errados: Iterable[str]) -> str:
 async def corrigir_pinos(conexao: ConexaoSSH, errados: Iterable[str]) -> None:
     """Põe os pinos no modo da PRU (o ``config-pin``, sem sudo). ``ErroDaPlaca`` com a saída dele, se falhar."""
     errados = sorted(set(errados))
-    r = await conexao.executar(comando_dos_pinos(errados),
-                               descricao=f"pôr {', '.join(errados)} no modo da PRU (config-pin)")
+    r = await conexao.executar(
+        comando_dos_pinos(errados), descricao=f"pôr {', '.join(errados)} no modo da PRU (config-pin)"
+    )
     if r.codigo != 0:
         raise ErroDaPlaca(f"o config-pin falhou (código {r.codigo}): {(r.erro or r.saida).strip()[:300]}")
 
 
-async def acertar_relogio(conexao: ConexaoSSH, senha_do_sudo: str, meia_ida_e_volta_s: float = 0.0,
-                          tempo_limite_s: float = TEMPO_DO_SUDO_S) -> RelogioAcertado:
+async def acertar_relogio(
+    conexao: ConexaoSSH, senha_do_sudo: str, meia_ida_e_volta_s: float = 0.0, tempo_limite_s: float = TEMPO_DO_SUDO_S
+) -> RelogioAcertado:
     """Acerta o relógio da placa pelo deste computador (o sudo, com ``senha_do_sudo``). ``meia_ida_e_volta_s``: a
     metade da latência do enlace, somada à hora enviada (o tempo de ela chegar)."""
     descricao = "acertar o relógio da placa pelo do computador (sudo)"

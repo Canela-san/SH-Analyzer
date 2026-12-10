@@ -100,7 +100,7 @@ def test_a_cor_segue_o_traco_e_a_livre_volta_para_o_proximo(projeto):
         projeto.pilha.push(AdicionarTraco(vista, Traco(t.receita.com(cor=vista.proxima_cor()))))
     assert [t.receita.cor for t in vista.tracos] == [0, 1, 2]
     projeto.pilha.push(RemoverTracos(vista, [vista.tracos[1]]))
-    assert [t.receita.cor for t in vista.tracos] == [0, 2]          # os que ficam não mudam de cor
+    assert [t.receita.cor for t in vista.tracos] == [0, 2]  # os que ficam não mudam de cor
     assert vista.proxima_cor() == 1
 
 
@@ -142,7 +142,7 @@ def test_uma_mudanca_para_cada_traco_e_um_passo_so(projeto):
         MudarTracos({a: {"ganho": 2.0}}, cor=1)
     with pytest.raises(ValueError, match="o que muda"):
         MudarTracos({a: {}})
-    with pytest.raises(ReceitaInvalida, match="ganho"):              # um inválido recusa o comando inteiro
+    with pytest.raises(ReceitaInvalida, match="ganho"):  # um inválido recusa o comando inteiro
         MudarTracos({a: {"ganho": 2.0}, b: {"ganho": 0}})
     assert a.receita.ganho == 1.0
 
@@ -164,16 +164,16 @@ def test_mudancas_seguidas_se_juntam_quando_pedido(projeto):
     a = traco("A")
     projeto.pilha.push(AdicionarTraco(vista, a))
     contagem = projeto.pilha.count()
-    for ganho in (1.5, 2.0, 2.5):                                     # arrastar o ganho
+    for ganho in (1.5, 2.0, 2.5):  # arrastar o ganho
         projeto.pilha.push(MudarTracos([a], juntar=True, ganho=ganho))
     assert projeto.pilha.count() == contagem + 1 and a.receita.ganho == 2.5
-    projeto.pilha.push(MudarTracos([a], juntar=True, offset=1.0))      # outro campo: outro passo
+    projeto.pilha.push(MudarTracos([a], juntar=True, offset=1.0))  # outro campo: outro passo
     assert projeto.pilha.count() == contagem + 2
     projeto.pilha.undo()
     projeto.pilha.undo()
-    assert a.receita.ganho == 1.0                                     # um desfazer volta o arrasto inteiro
+    assert a.receita.ganho == 1.0  # um desfazer volta o arrasto inteiro
     projeto.pilha.redo()
-    projeto.pilha.push(MudarTracos([a], ganho=3.0))                    # sem juntar: passo próprio
+    projeto.pilha.push(MudarTracos([a], ganho=3.0))  # sem juntar: passo próprio
     projeto.pilha.push(MudarTracos([a], ganho=4.0))
     assert projeto.pilha.count() == contagem + 3
 
@@ -185,10 +185,13 @@ def test_vistas_entram_saem_e_mudam_de_nome(projeto):
     a = traco("A")
     projeto.pilha.push(AdicionarTraco(nova, a))
     projeto.pilha.push(RenomearVista(nova, "  Afundamento  "))
-    assert nova.nome == "Afundamento" and projeto.pilha.undoText() == "Renomear a vista Espectro? não, tempo para Afundamento"
+    assert (
+        nova.nome == "Afundamento"
+        and projeto.pilha.undoText() == "Renomear a vista Espectro? não, tempo para Afundamento"
+    )
     projeto.pilha.push(RemoverVista(projeto, nova))
     assert projeto.vistas == (projeto.vistas[0],) and nova.tracos == (a,)
-    projeto.pilha.push(MudarTracos([a], cor=2))                         # a vista fora do projeto não repassa mais
+    projeto.pilha.push(MudarTracos([a], cor=2))  # a vista fora do projeto não repassa mais
     assert g.nomes() == ["vistaEntrou", "vistaMudou", "vistaSaiu"]
     projeto.pilha.undo()
     projeto.pilha.undo()
@@ -196,7 +199,7 @@ def test_vistas_entram_saem_e_mudam_de_nome(projeto):
     with pytest.raises(ValueError):
         RenomearVista(nova, "  ")
     with pytest.raises(ValueError, match="tipo"):
-        Vista("x", tipo="radar")                                          # o xy existe desde a F7.2
+        Vista("x", tipo="radar")  # o xy existe desde a F7.2
 
 
 @pytest.fixture
@@ -238,7 +241,7 @@ def test_a_selecao_segue_o_projeto(projeto):
     selecao.somar(c)
     selecao.alternar(a)
     assert selecao.tracos == (b, c) and a not in selecao
-    selecao.definir([b, c])                                            # igual: não avisa de novo
+    selecao.definir([b, c])  # igual: não avisa de novo
     assert len(g.eventos) == 3
     projeto.pilha.push(RemoverTracos(vista, [b]))
     assert selecao.tracos == (c,)
@@ -262,14 +265,14 @@ def test_os_modelos_de_captura_entram_no_desfazer(projeto, tmp_path):
     nova = ModeloDeCaptura("Rede V + I", rede.pedido.com(duracao_s=600.0))
     projeto.pilha.push(GuardarModeloDeCaptura(projeto, nova))
     assert projeto.pilha.undoText() == "Atualizar o modelo Rede V + I"
-    assert projeto.modelos_de_captura == (nova, calibracao)          # no mesmo lugar
+    assert projeto.modelos_de_captura == (nova, calibracao)  # no mesmo lugar
     projeto.pilha.undo()
     assert projeto.modelo_de_captura("Rede V + I") == rede
 
     projeto.pilha.push(ApagarModeloDeCaptura(projeto, "Rede V + I"))
     assert projeto.modelos_de_captura == (calibracao,)
     projeto.pilha.undo()
-    assert projeto.modelos_de_captura == (rede, calibracao)           # de volta na posição dele
+    assert projeto.modelos_de_captura == (rede, calibracao)  # de volta na posição dele
     with pytest.raises(ValueError):
         ApagarModeloDeCaptura(projeto, "não existe")
     with pytest.raises(ValueError):
@@ -277,7 +280,7 @@ def test_os_modelos_de_captura_entram_no_desfazer(projeto, tmp_path):
 
     aberto, avisos = montar(descrever(projeto, tmp_path), None, tmp_path)
     assert aberto.modelos_de_captura == (rede, calibracao) and not avisos
-    assert not aberto.modificado                                       # abrir não entra no desfazer
+    assert not aberto.modificado  # abrir não entra no desfazer
 
 
 def test_o_projeto_avisa_quando_fica_modificado(projeto):
@@ -293,8 +296,13 @@ def test_o_projeto_avisa_quando_fica_modificado(projeto):
 
     projeto.definir_caminho(Path("/tmp/rede do bloco E.shproj"))
     assert projeto.nome == "rede do bloco E"
-    assert g.eventos == [("modificadoMudou", (True,)), ("modificadoMudou", (False,)), ("modificadoMudou", (True,)),
-                         ("modificadoMudou", (False,)), ("nomeMudou", ("rede do bloco E",))]
+    assert g.eventos == [
+        ("modificadoMudou", (True,)),
+        ("modificadoMudou", (False,)),
+        ("modificadoMudou", (True,)),
+        ("modificadoMudou", (False,)),
+        ("nomeMudou", ("rede do bloco E",)),
+    ]
 
 
 def test_a_janela_mostra_o_projeto_e_o_desfazer_dele(qapp, qtbot, config_limpa):
@@ -315,7 +323,7 @@ def test_a_janela_mostra_o_projeto_e_o_desfazer_dele(qapp, qtbot, config_limpa):
     janela.trocar_projeto(outro)
     assert janela.pilha is outro.pilha and not janela.acoes["desfazer"].isEnabled()
     assert not janela.isWindowModified() and janela.selecao is not None
-    projeto.pilha.push(AdicionarVista(projeto, Vista("Fora")))        # o projeto antigo não mexe mais na janela
+    projeto.pilha.push(AdicionarVista(projeto, Vista("Fora")))  # o projeto antigo não mexe mais na janela
     assert not janela.isWindowModified()
     janela.acoes["desfazer"].trigger()
     assert len(projeto.vistas) == 2

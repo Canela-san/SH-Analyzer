@@ -28,18 +28,18 @@ def N_(texto: str) -> str:
 
 @dataclass(frozen=True)
 class TipoDeVista:
-    id: str                          # o tipo gravado no projeto ("espectro")
-    nome: str                        # o nome curto de uma vista nova (as abas, a árvore)
-    icone: str                       # o da aba, da árvore e da ação
-    secao_da_ajuda: str              # a seção do guia (o "?" da vista e o F1 com ela à frente)
-    classe: str | type = ""          # o widget ("modulo:Classe"); vazio = a vista de tempo, que a área monta à parte
-    opcoes: str | type = ""          # a classe das opções (dados/espectros.py); vazio = sem opções
-    descricao: str = ""              # o que ela mostra, no inspetor
-    acao: str = ""                   # o texto da ação que a abre a partir da vista de tempo; vazio = sem ação
-    dica: str = ""                   # a dica da ação (vazio = o texto dela)
+    id: str  # o tipo gravado no projeto ("espectro")
+    nome: str  # o nome curto de uma vista nova (as abas, a árvore)
+    icone: str  # o da aba, da árvore e da ação
+    secao_da_ajuda: str  # a seção do guia (o "?" da vista e o F1 com ela à frente)
+    classe: str | type = ""  # o widget ("modulo:Classe"); vazio = a vista de tempo, que a área monta à parte
+    opcoes: str | type = ""  # a classe das opções (dados/espectros.py); vazio = sem opções
+    descricao: str = ""  # o que ela mostra, no inspetor
+    acao: str = ""  # o texto da ação que a abre a partir da vista de tempo; vazio = sem ação
+    dica: str = ""  # a dica da ação (vazio = o texto dela)
     atalho: str = ""
     grupo_do_menu: int | None = None  # o grupo no menu "Análises" das abas (0 a frequência, 1 as análises)
-    desenhista: str = ""             # quem a desenha nas figuras: "tempo", "espectro" ou "generico"; vazio = sem figura
+    desenhista: str = ""  # quem a desenha nas figuras: "tempo", "espectro" ou "generico"; vazio = sem figura
 
 
 _PACOTE = "sh_analyzer_gui"
@@ -86,7 +86,7 @@ class Ids(Sequence[str]):
     def _ids(self) -> tuple[str, ...]:
         return tuple(t.id for t in _REGISTRO.values() if self._filtro(t))
 
-    def __getitem__(self, i):                         # type: ignore[override]
+    def __getitem__(self, i):  # type: ignore[override]
         return self._ids()[i]
 
     def __len__(self) -> int:
@@ -159,10 +159,9 @@ class GruposDoMenu(Sequence[tuple[str, ...]]):
 
     def _grupos(self) -> tuple[tuple[str, ...], ...]:
         numeros = sorted({t.grupo_do_menu for t in _REGISTRO.values() if t.grupo_do_menu is not None})
-        return (*(tuple(t.id for t in _REGISTRO.values() if t.grupo_do_menu == n) for n in numeros),
-                self._ferramentas)
+        return (*(tuple(t.id for t in _REGISTRO.values() if t.grupo_do_menu == n) for n in numeros), self._ferramentas)
 
-    def __getitem__(self, i):                         # type: ignore[override]
+    def __getitem__(self, i):  # type: ignore[override]
         return self._grupos()[i]
 
     def __len__(self) -> int:
@@ -181,75 +180,204 @@ _OPCOES = ".dados.espectros"
 
 for _tipo in (
     TipoDeVista("tempo", N_("Tempo"), "onda", "tempo", opcoes=f"{_OPCOES}:OpcoesDoTempo", desenhista="tempo"),
-    TipoDeVista("espectro", N_("Espectro"), "espectro", "espectro", f"{_ANALISE}.vista_espectro:VistaDeEspectro",
-                f"{_OPCOES}:OpcoesDoEspectro", acao=N_("Abrir o espectro da vista"), atalho="Ctrl+E",
-                grupo_do_menu=0, desenhista="espectro"),
-    TipoDeVista("bandas", N_("Bandas IEC"), "grade", "bandas", f"{_ANALISE}.vistas_de_mapa:VistaDeBandas",
-                f"{_OPCOES}:OpcoesDasBandas",
-                N_("As bandas de 200 Hz de 2 a 150 kHz (IEC 61000-4-7, anexo B), em tabela e no tempo."),
-                N_("Abrir as bandas IEC da vista"), atalho="Ctrl+Shift+B", grupo_do_menu=0, desenhista="generico"),
-    TipoDeVista("espectrograma", N_("Espectrograma"), "camadas", "espectrograma",
-                f"{_ANALISE}.vistas_de_mapa:VistaDeEspectrograma", f"{_OPCOES}:OpcoesDoEspectrograma",
-                N_("O espectro ao longo do tempo, num mapa de cores perceptual; clique para ir ao instante."),
-                N_("Abrir o espectrograma da vista"), atalho="Ctrl+Shift+E", grupo_do_menu=0, desenhista="generico"),
-    TipoDeVista("harmonicos", N_("Harmônicos"), "pulso", "harmonicos", f"{_ANALISE}.vistas_de_mapa:VistaDeHarmonicos",
-                f"{_OPCOES}:OpcoesDosHarmonicos",
-                N_("Os grupos e subgrupos harmônicos da IEC 61000-4-7, a THD, a THDG e a THDS, em barras e tabela."),
-                N_("Abrir os harmônicos da vista"), atalho="Ctrl+Shift+H", grupo_do_menu=0, desenhista="generico"),
-    TipoDeVista("sonda", N_("Perfis de sonda"), "sonda", "perfis", f"{_ANALISE}.vista_sonda:VistaDePerfis",
-                f"{_OPCOES}:OpcoesDaSonda", desenhista="generico"),
-    TipoDeVista("xy", N_("XY"), "mira", "xy", f"{_ANALISE}.vistas_de_analise:VistaDeXY", f"{_OPCOES}:OpcoesDoXY",
-                N_("Um canal contra o outro (a tensão contra a corrente), com a potência ativa, o fator de potência e "
-                   "a defasagem."),
-                N_("Abrir o XY e a potência da vista"),
-                N_("Um traço contra outro (o laço V × I) e a potência pela IEEE 1459"), grupo_do_menu=1,
-                desenhista="generico"),
-    TipoDeVista("histograma", N_("Histograma"), "regua", "histograma",
-                f"{_ANALISE}.vistas_de_analise:VistaDeHistograma", f"{_OPCOES}:OpcoesDoHistograma",
-                N_("A distribuição das amostras do trecho, com as estatísticas (média, desvio, assimetria, "
-                   "curtose)."),
-                N_("Abrir o histograma e as estatísticas da vista"),
-                N_("A distribuição do traço, a saturação do ADC e as estatísticas do trecho"), grupo_do_menu=1,
-                desenhista="generico"),
-    TipoDeVista("eventos", N_("Eventos"), "alerta", "eventos", f"{_ANALISE}.vistas_de_analise:VistaDeEventos",
-                f"{_OPCOES}:OpcoesDosEventos",
-                N_("Os afundamentos, as elevações, as interrupções, os picos de supraharmônicos, a saturação e as "
-                   "descontinuidades achados na captura; um clique leva até o evento no tempo."),
-                N_("Abrir os eventos da vista"),
-                N_("Os afundamentos, as elevações e as interrupções da tensão, os picos de supraharmônicos, a "
-                   "saturação do ADC e os saltos; um clique mostra o evento no tempo"), grupo_do_menu=1,
-                desenhista="generico"),
-    TipoDeVista("qualidade", N_("Qualidade"), "raio", "qualidade", f"{_ANALISE}.vistas_de_analise:VistaDeQualidade",
-                f"{_OPCOES}:OpcoesDaQualidade",
-                N_("Os índices de 12 ciclos da IEC 61000-4-30 (frequência, RMS, THD, fatores, supraharmônicos), as "
-                   "janelas com evento marcadas e fora das estatísticas, e os agregados de 150/180 ciclos."),
-                N_("Abrir a qualidade de energia da vista"),
-                N_("A frequência, o RMS, o THD, o fator K, os fatores de crista e de forma e os supraharmônicos em "
-                   "janelas de 10/12 ciclos (IEC 61000-4-30), com as estatísticas"), grupo_do_menu=1,
-                desenhista="generico"),
-    TipoDeVista("transferencia", N_("Transferência"), "link", "transferencia",
-                f"{_ANALISE}.vistas_de_analise:VistaDeTransferencia", f"{_OPCOES}:OpcoesDaTransferencia",
-                N_("A função de transferência entre dois canais (o ganho e a fase), com a coerência e o intervalo de "
-                   "confiança."),
-                N_("Abrir a transferência entre dois traços"),
-                N_("A função de transferência H₁ de um traço para outro (o ganho e a fase com o intervalo de "
-                   "confiança) e a coerência"), grupo_do_menu=1, desenhista="generico"),
-    TipoDeVista("metricas", N_("Métricas"), "chip", "metricas", f"{_ANALISE}.vistas_de_bancada:VistaDeMetricas",
-                f"{_OPCOES}:OpcoesDasMetricas",
-                N_("As métricas de bancada do medir_captura: o ruído, a SNR, o SINAD, o ENOB, o SFDR e o jitter."),
-                N_("Abrir as métricas de bancada da vista"),
-                N_("O tom, o THD, o SINAD, o SNR, o ENOB, o SFDR, o ruído, o jitter e os saltos de fase: as contas do "
-                   "medir_captura (ME-05)"), grupo_do_menu=1, desenhista="generico"),
-    TipoDeVista("instrumento", N_("Instrumento"), "onda", "instrumento",
-                f"{_ANALISE}.vista_instrumento:VistaDeInstrumento", f"{_OPCOES}:OpcoesDoInstrumento",
-                N_("Os ciclos sobrepostos, como num osciloscópio, com o disparo no cruzamento por zero e a "
-                   "persistência."),
-                N_("Abrir o Instrumento da vista"),
-                N_("Os traços sobrepostos no disparo de um deles, como num osciloscópio: a escala por divisão, a "
-                   "persistência e o ciclo médio"), grupo_do_menu=1, desenhista="generico"),
+    TipoDeVista(
+        "espectro",
+        N_("Espectro"),
+        "espectro",
+        "espectro",
+        f"{_ANALISE}.vista_espectro:VistaDeEspectro",
+        f"{_OPCOES}:OpcoesDoEspectro",
+        acao=N_("Abrir o espectro da vista"),
+        atalho="Ctrl+E",
+        grupo_do_menu=0,
+        desenhista="espectro",
+    ),
+    TipoDeVista(
+        "bandas",
+        N_("Bandas IEC"),
+        "grade",
+        "bandas",
+        f"{_ANALISE}.vistas_de_mapa:VistaDeBandas",
+        f"{_OPCOES}:OpcoesDasBandas",
+        N_("As bandas de 200 Hz de 2 a 150 kHz (IEC 61000-4-7, anexo B), em tabela e no tempo."),
+        N_("Abrir as bandas IEC da vista"),
+        atalho="Ctrl+Shift+B",
+        grupo_do_menu=0,
+        desenhista="generico",
+    ),
+    TipoDeVista(
+        "espectrograma",
+        N_("Espectrograma"),
+        "camadas",
+        "espectrograma",
+        f"{_ANALISE}.vistas_de_mapa:VistaDeEspectrograma",
+        f"{_OPCOES}:OpcoesDoEspectrograma",
+        N_("O espectro ao longo do tempo, num mapa de cores perceptual; clique para ir ao instante."),
+        N_("Abrir o espectrograma da vista"),
+        atalho="Ctrl+Shift+E",
+        grupo_do_menu=0,
+        desenhista="generico",
+    ),
+    TipoDeVista(
+        "harmonicos",
+        N_("Harmônicos"),
+        "pulso",
+        "harmonicos",
+        f"{_ANALISE}.vistas_de_mapa:VistaDeHarmonicos",
+        f"{_OPCOES}:OpcoesDosHarmonicos",
+        N_("Os grupos e subgrupos harmônicos da IEC 61000-4-7, a THD, a THDG e a THDS, em barras e tabela."),
+        N_("Abrir os harmônicos da vista"),
+        atalho="Ctrl+Shift+H",
+        grupo_do_menu=0,
+        desenhista="generico",
+    ),
+    TipoDeVista(
+        "sonda",
+        N_("Perfis de sonda"),
+        "sonda",
+        "perfis",
+        f"{_ANALISE}.vista_sonda:VistaDePerfis",
+        f"{_OPCOES}:OpcoesDaSonda",
+        desenhista="generico",
+    ),
+    TipoDeVista(
+        "xy",
+        N_("XY"),
+        "mira",
+        "xy",
+        f"{_ANALISE}.vistas_de_analise:VistaDeXY",
+        f"{_OPCOES}:OpcoesDoXY",
+        N_(
+            "Um canal contra o outro (a tensão contra a corrente), com a potência ativa, o fator de potência e "
+            "a defasagem."
+        ),
+        N_("Abrir o XY e a potência da vista"),
+        N_("Um traço contra outro (o laço V × I) e a potência pela IEEE 1459"),
+        grupo_do_menu=1,
+        desenhista="generico",
+    ),
+    TipoDeVista(
+        "histograma",
+        N_("Histograma"),
+        "regua",
+        "histograma",
+        f"{_ANALISE}.vistas_de_analise:VistaDeHistograma",
+        f"{_OPCOES}:OpcoesDoHistograma",
+        N_("A distribuição das amostras do trecho, com as estatísticas (média, desvio, assimetria, curtose)."),
+        N_("Abrir o histograma e as estatísticas da vista"),
+        N_("A distribuição do traço, a saturação do ADC e as estatísticas do trecho"),
+        grupo_do_menu=1,
+        desenhista="generico",
+    ),
+    TipoDeVista(
+        "eventos",
+        N_("Eventos"),
+        "alerta",
+        "eventos",
+        f"{_ANALISE}.vistas_de_analise:VistaDeEventos",
+        f"{_OPCOES}:OpcoesDosEventos",
+        N_(
+            "Os afundamentos, as elevações, as interrupções, os picos de supraharmônicos, a saturação e as "
+            "descontinuidades achados na captura; um clique leva até o evento no tempo."
+        ),
+        N_("Abrir os eventos da vista"),
+        N_(
+            "Os afundamentos, as elevações e as interrupções da tensão, os picos de supraharmônicos, a "
+            "saturação do ADC e os saltos; um clique mostra o evento no tempo"
+        ),
+        grupo_do_menu=1,
+        desenhista="generico",
+    ),
+    TipoDeVista(
+        "qualidade",
+        N_("Qualidade"),
+        "raio",
+        "qualidade",
+        f"{_ANALISE}.vistas_de_analise:VistaDeQualidade",
+        f"{_OPCOES}:OpcoesDaQualidade",
+        N_(
+            "Os índices de 12 ciclos da IEC 61000-4-30 (frequência, RMS, THD, fatores, supraharmônicos), as "
+            "janelas com evento marcadas e fora das estatísticas, e os agregados de 150/180 ciclos."
+        ),
+        N_("Abrir a qualidade de energia da vista"),
+        N_(
+            "A frequência, o RMS, o THD, o fator K, os fatores de crista e de forma e os supraharmônicos em "
+            "janelas de 10/12 ciclos (IEC 61000-4-30), com as estatísticas"
+        ),
+        grupo_do_menu=1,
+        desenhista="generico",
+    ),
+    TipoDeVista(
+        "transferencia",
+        N_("Transferência"),
+        "link",
+        "transferencia",
+        f"{_ANALISE}.vistas_de_analise:VistaDeTransferencia",
+        f"{_OPCOES}:OpcoesDaTransferencia",
+        N_(
+            "A função de transferência entre dois canais (o ganho e a fase), com a coerência e o intervalo de "
+            "confiança."
+        ),
+        N_("Abrir a transferência entre dois traços"),
+        N_(
+            "A função de transferência H₁ de um traço para outro (o ganho e a fase com o intervalo de "
+            "confiança) e a coerência"
+        ),
+        grupo_do_menu=1,
+        desenhista="generico",
+    ),
+    TipoDeVista(
+        "metricas",
+        N_("Métricas"),
+        "chip",
+        "metricas",
+        f"{_ANALISE}.vistas_de_bancada:VistaDeMetricas",
+        f"{_OPCOES}:OpcoesDasMetricas",
+        N_("As métricas de bancada do medir_captura: o ruído, a SNR, o SINAD, o ENOB, o SFDR e o jitter."),
+        N_("Abrir as métricas de bancada da vista"),
+        N_(
+            "O tom, o THD, o SINAD, o SNR, o ENOB, o SFDR, o ruído, o jitter e os saltos de fase: as contas do "
+            "medir_captura (ME-05)"
+        ),
+        grupo_do_menu=1,
+        desenhista="generico",
+    ),
+    TipoDeVista(
+        "instrumento",
+        N_("Instrumento"),
+        "onda",
+        "instrumento",
+        f"{_ANALISE}.vista_instrumento:VistaDeInstrumento",
+        f"{_OPCOES}:OpcoesDoInstrumento",
+        N_("Os ciclos sobrepostos, como num osciloscópio, com o disparo no cruzamento por zero e a persistência."),
+        N_("Abrir o Instrumento da vista"),
+        N_(
+            "Os traços sobrepostos no disparo de um deles, como num osciloscópio: a escala por divisão, a "
+            "persistência e o ciclo médio"
+        ),
+        grupo_do_menu=1,
+        desenhista="generico",
+    ),
 ):
     registrar(_tipo)
 del _tipo
 
-__all__ = ["COM_FIGURA", "DESCRICOES", "GENERICOS", "ICONES", "IDS", "OPCOES", "SECOES_DA_AJUDA", "GruposDoMenu", "Ids",
-           "N_", "PorTipo", "TipoDeVista", "registrar", "remover", "resolver", "tipo", "tipos"]
+__all__ = [
+    "COM_FIGURA",
+    "DESCRICOES",
+    "GENERICOS",
+    "ICONES",
+    "IDS",
+    "OPCOES",
+    "SECOES_DA_AJUDA",
+    "GruposDoMenu",
+    "Ids",
+    "N_",
+    "PorTipo",
+    "TipoDeVista",
+    "registrar",
+    "remover",
+    "resolver",
+    "tipo",
+    "tipos",
+]

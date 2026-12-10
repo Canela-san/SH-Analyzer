@@ -31,8 +31,11 @@ def test_o_dicionario_cobre_todo_texto_do_codigo():
 
 def test_as_traducoes_guardam_as_marcas_de_formatacao():
     """O {} e o {0} de cada texto chegam iguais à tradução (um a menos quebraria o .format), e nada fica vazio."""
-    ruins = [(pt, en) for pt, en in _dicionario().items()
-             if not en.strip() or sorted(_MARCAS.findall(pt)) != sorted(_MARCAS.findall(en))]
+    ruins = [
+        (pt, en)
+        for pt, en in _dicionario().items()
+        if not en.strip() or sorted(_MARCAS.findall(pt)) != sorted(_MARCAS.findall(en))
+    ]
     # O <data> do nome das cópias do uEnv.txt vira <date>: o resto tem as mesmas marcas.
     assert not ruins, ruins[:5]
 
@@ -49,8 +52,10 @@ def test_o_ingles_traduz_e_o_que_falta_fica_em_portugues(ingles):
     assert QCoreApplication.translate("Qualquer", "Abrir projeto") == "Open project"
     assert idioma.t("Análise") == "Analysis" and idioma.idioma_atual() == "en"
     # Sem a tradução, o Qt mostra o original (o tradutor devolve o nulo: um "" apagaria o texto da janela).
-    assert QCoreApplication.translate("Qualquer", "um texto que o dicionário não tem") == \
-        "um texto que o dicionário não tem"
+    assert (
+        QCoreApplication.translate("Qualquer", "um texto que o dicionário não tem")
+        == "um texto que o dicionário não tem"
+    )
     assert idioma.t("outro texto sem tradução") == "outro texto sem tradução"
 
 
@@ -103,7 +108,7 @@ def _textos_visiveis(janela) -> dict[str, str]:
     def colunas(modelo, pai) -> int:
         try:
             return modelo.columnCount(pai)
-        except TypeError:           # o columnCount de um modelo de lista é privado no PySide6
+        except TypeError:  # o columnCount de um modelo de lista é privado no PySide6
             return 1
 
     def linhas(widget, modelo, pai, nivel=0) -> None:
@@ -159,12 +164,19 @@ def test_a_janela_em_ingles_sem_portugues(ingles, qtbot, config_limpa):
         j.abrir_o_exemplo()
         fonte = j.projeto.fontes[0]
         qtbot.waitUntil(lambda: fonte.integridade == "confere", timeout=20_000)
-        for canal in fonte.canais:                      # a corrente e a tensão (os rótulos dos eixos de cada uma)
+        for canal in fonte.canais:  # a corrente e a tensão (os rótulos dos eixos de cada uma)
             j.area.plotar_canal(fonte, canal.numero)
         j.area.abrir_espectro()
         cab = fonte.fonte.captura.cabecalho
-        dados = [str(fonte.caminho), fonte.caminho.name, fonte.caminho.stem, fonte.nome, cab.titulo, cab.descricao,
-                 f"ler_adc {cab.linha_de_comando}"]
+        dados = [
+            str(fonte.caminho),
+            fonte.caminho.name,
+            fonte.caminho.stem,
+            fonte.nome,
+            cab.titulo,
+            cab.descricao,
+            f"ler_adc {cab.linha_de_comando}",
+        ]
         en = _dicionario()
         traducoes = set(en.values())
         so_do_portugues = _palavras_so_do_portugues(en)
@@ -181,8 +193,9 @@ def test_a_janela_em_ingles_sem_portugues(ingles, qtbot, config_limpa):
                     achados.setdefault(texto, f"{onde}: {widget} {palavras[:3]}")
 
         espectro = next(v for v in j.projeto.vistas if v.tipo != "tempo")
-        qtbot.waitUntil(lambda: any(r.espectro is not None for r in j.area.widget_da_vista(espectro).resultados),
-                        timeout=20_000)
+        qtbot.waitUntil(
+            lambda: any(r.espectro is not None for r in j.area.widget_da_vista(espectro).resultados), timeout=20_000
+        )
         for vista in list(j.projeto.vistas):
             j.area.ativar_vista(vista)
             olhar(f"a vista {vista.nome}")
@@ -271,7 +284,7 @@ def test_o_separador_decimal_segue_o_idioma(qapp, config_limpa, monkeypatch):
     monkeypatch.setenv(idioma.VARIAVEL_DO_IDIOMA, "pt-BR")
     assert preferencias.separador_salvo() == ","
     try:
-        preferencias.mudar_separador(".")            # o gravado ganha do idioma
+        preferencias.mudar_separador(".")  # o gravado ganha do idioma
         assert preferencias.separador_salvo() == "."
     finally:
         preferencias.mudar_separador(",")

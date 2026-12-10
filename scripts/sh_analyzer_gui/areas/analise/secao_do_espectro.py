@@ -76,17 +76,25 @@ class SecaoDoEspectro(QWidget):
         self.janela.setObjectName("janela_espectro")
         for nome, rotulo in esp.JANELAS.items():
             self.janela.addItem(decimal(idioma.t(rotulo)), nome)
-        self.janela.setItemData(0, self.tr("A retangular na FFT sincronizada (os harmônicos caem exatamente nos bins); "
-                                           "a Hann no Welch e na FFT sem sincronizar"), Qt.ItemDataRole.ToolTipRole)
+        self.janela.setItemData(
+            0,
+            self.tr(
+                "A retangular na FFT sincronizada (os harmônicos caem exatamente nos bins); "
+                "a Hann no Welch e na FFT sem sincronizar"
+            ),
+            Qt.ItemDataRole.ToolTipRole,
+        )
         self.janela.activated.connect(self._janela_escolhida)
         aparencia().mudou.connect(self._reescrever)
         self.ciclos = QSpinBox()
         self.ciclos.setObjectName("ciclos_espectro")
         self.ciclos.setRange(0, esp.MAXIMO_DE_CICLOS)
-        self.ciclos.setSpecialValueText(self.tr("todos"))         # o 0: o trecho inteiro
+        self.ciclos.setSpecialValueText(self.tr("todos"))  # o 0: o trecho inteiro
         self.ciclos.setKeyboardTracking(False)
-        self._dica_dos_ciclos = self.tr("A FFT sincronizada só nos N primeiros ciclos inteiros do trecho, a partir do "
-                                        "primeiro cruzamento por zero (o --fft N da CLI)")
+        self._dica_dos_ciclos = self.tr(
+            "A FFT sincronizada só nos N primeiros ciclos inteiros do trecho, a partir do "
+            "primeiro cruzamento por zero (o --fft N da CLI)"
+        )
         self.ciclos.valueChanged.connect(self._ciclos_mudaram)
         campos = QGridLayout()
         campos.setContentsMargins(0, 0, 0, 0)
@@ -103,7 +111,7 @@ class SecaoDoEspectro(QWidget):
         campos.setColumnMinimumWidth(0, largura_do_rotulo)
         campos.setColumnStretch(1, 1)
         self.cartoes = [CartaoDoPreset(p) for p in esp.PRESETS_DO_ESPECTRO]
-        self.acoes: list[QAction] = []                 # para a paleta de comandos
+        self.acoes: list[QAction] = []  # para a paleta de comandos
         for cartao in self.cartoes:
             cartao.aplicar.clicked.connect(lambda _=False, p=cartao.preset: self.aplicar(p))
             acao = QAction(self.tr("Aplicar o preset {} ao espectro").format(cartao.preset.nome), self)
@@ -119,7 +127,9 @@ class SecaoDoEspectro(QWidget):
 
     # ------------------------------------------------------------------ a vista
 
-    def mostrar(self, projeto: Projeto | None, vista: Vista | None, f1: Callable[[], float | None] | None = None) -> None:
+    def mostrar(
+        self, projeto: Projeto | None, vista: Vista | None, f1: Callable[[], float | None] | None = None
+    ) -> None:
         """As opções de ``vista`` (de espectro); ``f1()`` dá a fundamental do último espectro dela (ou None)."""
         if self.vista is not vista:
             if self.vista is not None and isValid(self.vista):
@@ -164,13 +174,17 @@ class SecaoDoEspectro(QWidget):
 
     def _janela_escolhida(self, indice: int) -> None:
         if self.vista is not None:
-            self._mudar(self.vista.opcoes.com(janela=self.janela.itemData(indice)),
-                        self.tr("Janela {}").format(self.janela.itemText(indice)))
+            self._mudar(
+                self.vista.opcoes.com(janela=self.janela.itemData(indice)),
+                self.tr("Janela {}").format(self.janela.itemText(indice)),
+            )
 
     def _ciclos_mudaram(self, valor: int) -> None:
         if self.vista is not None:
-            self._mudar(self.vista.opcoes.com(ciclos=valor or None),
-                        self.tr("Ciclos da FFT: {}").format(valor or self.tr("todos")))
+            self._mudar(
+                self.vista.opcoes.com(ciclos=valor or None),
+                self.tr("Ciclos da FFT: {}").format(valor or self.tr("todos")),
+            )
 
     def aplicar(self, preset: esp.PresetDoEspectro) -> None:
         if self.vista is not None:

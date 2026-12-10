@@ -28,9 +28,19 @@ class VistaDeTeste(VistaDeHistograma):
 
 @pytest.fixture
 def tipo_registrado():
-    tipo = tipos_de_vista.registrar(tipos_de_vista.TipoDeVista(
-        ID, "Vista de teste", "regua", "histograma", VistaDeTeste, ".dados.espectros:OpcoesDoHistograma",
-        acao="Abrir a vista de teste", grupo_do_menu=1, desenhista="generico"))
+    tipo = tipos_de_vista.registrar(
+        tipos_de_vista.TipoDeVista(
+            ID,
+            "Vista de teste",
+            "regua",
+            "histograma",
+            VistaDeTeste,
+            ".dados.espectros:OpcoesDoHistograma",
+            acao="Abrir a vista de teste",
+            grupo_do_menu=1,
+            desenhista="generico",
+        )
+    )
     yield tipo
     tipos_de_vista.remover(ID)
 
@@ -51,9 +61,18 @@ def janela(qapp, config_limpa, tipo_registrado):
 def test_um_tipo_registrado_num_lugar_so_vai_do_menu_ao_projeto_e_a_figura(janela, qtbot, tmp_path):
     fs = 50_000.0
     t = np.arange(int(fs * 0.4)) / fs
-    (fonte,) = janela.controle.abrir_capturas([escrever_bin(tmp_path / "rede.bin", [3.0 * np.sin(2 * np.pi * 60 * t)],
-                                                            canais=(0,), grandezas=(0,), sondas=("",),
-                                                            versao=9)])
+    (fonte,) = janela.controle.abrir_capturas(
+        [
+            escrever_bin(
+                tmp_path / "rede.bin",
+                [3.0 * np.sin(2 * np.pi * 60 * t)],
+                canais=(0,),
+                grandezas=(0,),
+                sondas=("",),
+                versao=9,
+            )
+        ]
+    )
     janela.area.plotar_canal(fonte, 0)
 
     # O menu: a ação do tipo novo, no grupo das análises, com o nome e o ícone do registro.
@@ -89,5 +108,6 @@ def test_um_tipo_registrado_num_lugar_so_vai_do_menu_ao_projeto_e_a_figura(janel
 def test_sem_o_registro_o_tipo_nao_existe(qapp):
     """O registro de um teste não vaza: fora dele, o tipo é desconhecido para o projeto."""
     from sh_analyzer_gui.dados.projeto import TIPOS_DE_VISTA
+
     assert ID not in TIPOS_DE_VISTA and "histograma" in TIPOS_DE_VISTA
     assert tuple(TIPOS_DE_VISTA)[:2] == ("tempo", "espectro")

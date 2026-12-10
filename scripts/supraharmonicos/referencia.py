@@ -43,10 +43,18 @@ TIPO_RMS = "rms"
 
 _NUMERO = r"[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][+-]?\d+)?"
 _TIPOS = {
-    "pk-pk": TIPO_PICO_A_PICO, "pkpk": TIPO_PICO_A_PICO, "pico-a-pico": TIPO_PICO_A_PICO,
-    "p-p": TIPO_PICO_A_PICO, "p2p": TIPO_PICO_A_PICO, "pp": TIPO_PICO_A_PICO,
-    "peak": TIPO_PICO, "pico": TIPO_PICO, "pk": TIPO_PICO, "p": TIPO_PICO,
-    "rms": TIPO_RMS, "eficaz": TIPO_RMS,
+    "pk-pk": TIPO_PICO_A_PICO,
+    "pkpk": TIPO_PICO_A_PICO,
+    "pico-a-pico": TIPO_PICO_A_PICO,
+    "p-p": TIPO_PICO_A_PICO,
+    "p2p": TIPO_PICO_A_PICO,
+    "pp": TIPO_PICO_A_PICO,
+    "peak": TIPO_PICO,
+    "pico": TIPO_PICO,
+    "pk": TIPO_PICO,
+    "p": TIPO_PICO,
+    "rms": TIPO_RMS,
+    "eficaz": TIPO_RMS,
 }
 _RE_AMPLITUDE = re.compile(
     rf"^\s*(?P<num>{_NUMERO})\s*(?P<prefixo>(?-i:[nuµμmk])?)(?P<unidade>[VvAa]?)[\s_]*"
@@ -69,10 +77,11 @@ def _numero(texto: str) -> float:
 @dataclass(frozen=True)
 class Amplitude:
     """Amplitude de uma senoide: ``pico`` na unidade-base (V ou A), mais o texto original."""
+
     pico: float
-    unidade: str        # "V" ou "A"
-    tipo: str           # como foi dada: TIPO_PICO, TIPO_PICO_A_PICO ou TIPO_RMS
-    texto: str          # o que o operador escreveu (vai para os metadados e para o perfil)
+    unidade: str  # "V" ou "A"
+    tipo: str  # como foi dada: TIPO_PICO, TIPO_PICO_A_PICO ou TIPO_RMS
+    texto: str  # o que o operador escreveu (vai para os metadados e para o perfil)
 
     @property
     def pico_a_pico(self) -> float:
@@ -97,13 +106,15 @@ def analisar_amplitude(texto: str) -> Amplitude:
     original = (texto or "").strip()
     m = _RE_AMPLITUDE.match(original)
     if m is None:
-        raise ErroSHAN(f"amplitude '{original}' não entendida; use número + unidade + tipo (ex.: {EXEMPLOS_AMPLITUDE}).")
+        raise ErroSHAN(
+            f"amplitude '{original}' não entendida; use número + unidade + tipo (ex.: {EXEMPLOS_AMPLITUDE})."
+        )
     valor = _numero(m["num"])
     prefixo, unidade, tipo = m["prefixo"], m["unidade"].upper(), m["tipo"]
     if not math.isfinite(valor) or valor <= 0:
         raise ErroSHAN(f"amplitude '{original}': o valor precisa ser um número positivo.")
     if not prefixo and not unidade and not tipo:
-        return Amplitude(pico=valor, unidade="A", tipo=TIPO_PICO, texto=original)      # número puro: pico em A
+        return Amplitude(pico=valor, unidade="A", tipo=TIPO_PICO, texto=original)  # número puro: pico em A
     if not unidade:
         raise ErroSHAN(f"amplitude '{original}' sem unidade; diga se é V ou A (ex.: {EXEMPLOS_AMPLITUDE}).")
     if not tipo:
@@ -138,6 +149,7 @@ def pico_fisico(amplitude: Amplitude, ganho: float) -> float:
 @dataclass(frozen=True)
 class ReferenciaCaptura:
     """O que o operador injetou, como gravado nos metadados da captura (qualquer campo pode faltar)."""
+
     freq_hz: float | None = None
     amplitude: Amplitude | None = None
 

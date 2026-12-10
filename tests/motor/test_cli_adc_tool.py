@@ -15,15 +15,29 @@ def ambiente(tmp_path_factory):
     base = tmp_path_factory.mktemp("cli_adc")
     sondas = base / "sondas"
     sondas.mkdir()
-    perfil = {"id": "sonda_teste", "tipo": "resposta_frequencia",
-              "pontos": [{"freq_hz": float(f), "ganho": float(planta_h(f))} for f in FREQS_CAL]}
+    perfil = {
+        "id": "sonda_teste",
+        "tipo": "resposta_frequencia",
+        "pontos": [{"freq_hz": float(f), "ganho": float(planta_h(f))} for f in FREQS_CAL],
+    }
     (sondas / "sonda_teste.json").write_text(json.dumps(perfil), encoding="utf-8")
     captura_producao(base / "ok.bin", dur_s=0.3)
     return base
 
 
-ESPECTRO = ("--welch", "--resolucao-welch", "100", "--modo-espectro", "tom", "--picos", "-40",
-            "--freq-min-picos", "1000", "--filtro-passa-alta", "1000")
+ESPECTRO = (
+    "--welch",
+    "--resolucao-welch",
+    "100",
+    "--modo-espectro",
+    "tom",
+    "--picos",
+    "-40",
+    "--freq-min-picos",
+    "1000",
+    "--filtro-passa-alta",
+    "1000",
+)
 
 
 def test_help_sai_com_zero(cli):
@@ -33,21 +47,31 @@ def test_help_sai_com_zero(cli):
 
 def test_plotagem_completa_com_sonda_welch_e_picos(cli, ambiente):
     png = ambiente / "g.png"
-    rc, out, err = cli(main, ambiente / "ok.bin", "--ganho", "1,10", "--sondas-dir", ambiente / "sondas", *ESPECTRO,
-                       "-o", png)
+    rc, out, err = cli(
+        main, ambiente / "ok.bin", "--ganho", "1,10", "--sondas-dir", ambiente / "sondas", *ESPECTRO, "-o", png
+    )
     assert rc == 0, err
     assert png.stat().st_size > 1000
     # frequência e canais vieram do cabeçalho da captura
     assert "usando a frequência: 400000 Hz" in out
     assert "Canal 1: correção de sonda aplicada (perfil 'sonda_teste'" in out
     assert "Canal 1 [welch] pico: 40000" in out or "Canal 1 [welch] pico: 39" in out
-    assert "Aviso:" not in out                      # avisos NUNCA vão para o stdout
-    assert "acima de" in err and err.startswith("Aviso: ")   # faixa do perfil (80 kHz) < Nyquist (100 kHz)
+    assert "Aviso:" not in out  # avisos NUNCA vão para o stdout
+    assert "acima de" in err and err.startswith("Aviso: ")  # faixa do perfil (80 kHz) < Nyquist (100 kHz)
 
 
 def test_aviso_de_welch_sem_passa_alta_vai_para_stderr_com_prefixo(cli, ambiente):
-    rc, out, err = cli(main, ambiente / "ok.bin", "--ganho", "1,10", "--sondas-dir", ambiente / "sondas", "--welch",
-                       "-o", ambiente / "g2.png")
+    rc, out, err = cli(
+        main,
+        ambiente / "ok.bin",
+        "--ganho",
+        "1,10",
+        "--sondas-dir",
+        ambiente / "sondas",
+        "--welch",
+        "-o",
+        ambiente / "g2.png",
+    )
     assert rc == 0
     assert "Aviso: --welch/--picos sem --filtro-passa-alta" in err
 
@@ -63,11 +87,14 @@ def test_canal_invalido_codigo_1(cli, ambiente):
     assert rc == 1 and "Erro: canal 9 inválido em --canais -- ADS8688 só tem canais 0-7." in err
 
 
-@pytest.mark.parametrize("argv, trecho", [
-    (["-c", "{bin}"], "-o/--saida é obrigatório"),
-    (["{bin}", "--picos", "-40"], "--picos requer --fft e/ou --welch"),
-    (["{bin}", "--export-hdf5", "{tmp}/x.h5", "-c", "{bin}", "-o", "{tmp}/x.csv"], "não podem ser usados juntos"),
-])
+@pytest.mark.parametrize(
+    "argv, trecho",
+    [
+        (["-c", "{bin}"], "-o/--saida é obrigatório"),
+        (["{bin}", "--picos", "-40"], "--picos requer --fft e/ou --welch"),
+        (["{bin}", "--export-hdf5", "{tmp}/x.h5", "-c", "{bin}", "-o", "{tmp}/x.csv"], "não podem ser usados juntos"),
+    ],
+)
 def test_erros_de_uso_dao_codigo_2_com_usage(cli, ambiente, argv, trecho):
     argv = [a.replace("{bin}", str(ambiente / "ok.bin")).replace("{tmp}", str(ambiente)) for a in argv]
     rc, _, err = cli(main, *argv)
@@ -79,8 +106,9 @@ def test_captura_legada_sem_cabecalho_exige_frequencia(cli, tmp_path):
     p = escrever_bin(tmp_path / "legado.bin", [np.sin(2 * np.pi * 1000 * t)] * 2, com_cabecalho=False)
     rc, _, err = cli(main, p, "--canais", "0,1", "--welch", "-o", tmp_path / "g.png")
     assert rc == 2 and "-f/--frequencia é obrigatório" in err
-    rc, out, err = cli(main, p, "--canais", "0,1", "-f", "400000", "--welch", "--resolucao-welch", "1000",
-                       "-o", tmp_path / "g.png")
+    rc, out, err = cli(
+        main, p, "--canais", "0,1", "-f", "400000", "--welch", "--resolucao-welch", "1000", "-o", tmp_path / "g.png"
+    )
     assert rc == 0, err
 
 
@@ -92,9 +120,9 @@ def test_modo_conversao_bin_para_csv(cli, ambiente):
     with open(destino, newline="", encoding="utf-8") as f:
         linhas = list(csv.DictReader(f))
     assert list(linhas[0]) == ["amostra", "canal", "valor_bruto", "tensao_v"]
-    assert len(linhas) == 2 * 60_000                                     # 0,3 s x 200 kHz por canal, 2 canais
-    assert [ln["canal"] for ln in linhas[:4]] == ["0", "1", "0", "1"]    # intercalado, na ordem do cabeçalho
-    v0 = [float(ln["tensao_v"]) for ln in linhas[0::2]]                  # canal 0: 3,25 V de pico a 50 Hz
+    assert len(linhas) == 2 * 60_000  # 0,3 s x 200 kHz por canal, 2 canais
+    assert [ln["canal"] for ln in linhas[:4]] == ["0", "1", "0", "1"]  # intercalado, na ordem do cabeçalho
+    v0 = [float(ln["tensao_v"]) for ln in linhas[0::2]]  # canal 0: 3,25 V de pico a 50 Hz
     assert max(v0) == pytest.approx(3.25, abs=0.01) and min(v0) == pytest.approx(-3.25, abs=0.01)
 
 
@@ -107,6 +135,7 @@ def test_modo_exportacao_hdf5(cli, ambiente):
 
 def test_hdf5_inclui_o_perfil_da_sonda_registrada(cli, ambiente, tmp_path):
     import h5py
+
     destino = tmp_path / "com_sonda.h5"
     rc, out, err = cli(main, ambiente / "ok.bin", "--export-hdf5", destino, "--sondas-dir", ambiente / "sondas")
     assert rc == 0, err
@@ -130,7 +159,7 @@ def test_inicio_no_meio_do_ciclo_mantem_cada_canal_com_o_seu_rotulo(tmp_path):
     from supraharmonicos.contexto import resolver_contexto
     from supraharmonicos.modos import _carregar_sinal
 
-    p = escrever_bin(tmp_path / "dc.bin", [np.full(4000, 1.0), np.full(4000, -2.0)])   # canal 0 = +1 V, canal 1 = -2 V
+    p = escrever_bin(tmp_path / "dc.bin", [np.full(4000, 1.0), np.full(4000, -2.0)])  # canal 0 = +1 V, canal 1 = -2 V
     args = montar_parser().parse_args([str(p), "--inicio", "101"])
     sinal = _carregar_sinal(args, resolver_contexto(args))
     assert sinal.idx_inicio == 100
@@ -138,12 +167,18 @@ def test_inicio_no_meio_do_ciclo_mantem_cada_canal_com_o_seu_rotulo(tmp_path):
     assert np.mean(sinal.por_canal_tensao[1]) == pytest.approx(-2.0, abs=1e-3)
 
 
-@pytest.mark.parametrize("argv, trecho", [
-    (["-f", "0", "--welch"], "-f/--frequencia precisa ser um número positivo"),
-    (["-f", "nan", "--welch"], "-f/--frequencia precisa ser um número positivo"),
-    (["--tamanho-chunk", "0"], "--tamanho-chunk precisa ser >= 1"),
-    (["--welch", "--picos", "-40", "--distancia-minima-picos", "0"], "--distancia-minima-picos precisa ser positiva"),
-])
+@pytest.mark.parametrize(
+    "argv, trecho",
+    [
+        (["-f", "0", "--welch"], "-f/--frequencia precisa ser um número positivo"),
+        (["-f", "nan", "--welch"], "-f/--frequencia precisa ser um número positivo"),
+        (["--tamanho-chunk", "0"], "--tamanho-chunk precisa ser >= 1"),
+        (
+            ["--welch", "--picos", "-40", "--distancia-minima-picos", "0"],
+            "--distancia-minima-picos precisa ser positiva",
+        ),
+    ],
+)
 def test_valores_numericos_invalidos_sao_erro_de_uso(cli, ambiente, argv, trecho):
     rc, _, err = cli(main, ambiente / "ok.bin", *argv)
     assert rc == 2 and trecho in err
@@ -152,7 +187,7 @@ def test_valores_numericos_invalidos_sao_erro_de_uso(cli, ambiente, argv, trecho
 def test_cabecalho_com_lista_de_canais_corrompida_e_erro_claro(cli, tmp_path):
     p = escrever_bin(tmp_path / "corrompido.bin", [np.zeros(1000), np.zeros(1000)])
     bruto = bytearray(p.read_bytes())
-    bruto[33] = 0                     # lista_canais (offset 32) = [0, 0]: canal repetido, e o CRC deixa de conferir
+    bruto[33] = 0  # lista_canais (offset 32) = [0, 0]: canal repetido, e o CRC deixa de conferir
     p.write_bytes(bytes(bruto))
     rc, _, err = cli(main, p, "--welch")
     assert rc == 1 and "lista de canais do cabeçalho é inválida" in err and "CRC-32" in err
@@ -162,11 +197,14 @@ def test_espectro_de_canal_de_corrente_e_rotulado_em_dba():
     import argparse
 
     from supraharmonicos.modos import _rotulo_espectro
+
     tom = argparse.Namespace(agrupar_bandas=None, modo_espectro="tom")
     assert _rotulo_espectro(tom, {1: 1}) == "Magnitude (dBA)"
     assert _rotulo_espectro(tom, {0: 0}) == "Magnitude (dBV)"
-    assert _rotulo_espectro(argparse.Namespace(agrupar_bandas=200.0, modo_espectro="ruido"), {0: 0, 1: 1}) \
+    assert (
+        _rotulo_espectro(argparse.Namespace(agrupar_bandas=200.0, modo_espectro="ruido"), {0: 0, 1: 1})
         == "Nível RMS por banda de 200 Hz (dB re unidade do canal)"
+    )
 
 
 # --------------------------------------------------------------------------------------
@@ -185,7 +223,10 @@ def test_fft_em_ciclos_inteiros_mede_a_fundamental_e_os_harmonicos(cli, tmp_path
     rc, out, err = cli(main, p, "--fft", "--picos", "-60", "--freq-min-picos", "100", "-o", tmp_path / "g.png")
     assert rc == 0, err
     assert re.search(r"FFT \(ciclo\): f0 = 60\.00\d Hz \| 28 ciclo\(s\) completo\(s\)", out), out
-    picos = {round(float(f)): 10 ** (float(db) / 20) for f, db in re.findall(r"\[ciclo\] pico: ([\d.]+) Hz @ (-?[\d.]+) dB", out)}
+    picos = {
+        round(float(f)): 10 ** (float(db) / 20)
+        for f, db in re.findall(r"\[ciclo\] pico: ([\d.]+) Hz @ (-?[\d.]+) dB", out)
+    }
     assert set(picos) == {180, 300}
     assert picos[180] == pytest.approx(0.3, rel=2e-3) and picos[300] == pytest.approx(0.15, rel=2e-3)
     assert (tmp_path / "g.png").stat().st_size > 1000
@@ -203,20 +244,36 @@ def test_grafico_de_eixo_unico_com_fft_e_welch(cli, tmp_path, canais, extra):
 def test_grandeza_por_flag_vence_o_cabecalho(cli, ambiente):
     """O cabeçalho diz corrente com sonda no canal 1; --grandeza 1:temperatura manda, e temperatura não se corrige
     em frequência (com tensão a sonda REGISTRADA ainda seria aplicada -- ver contexto.aplicar_correcao_sondas)."""
-    rc, out, err = cli(main, ambiente / "ok.bin", "--grandeza", "1:temperatura", "--ganho", "1,10", "--sondas-dir",
-                       ambiente / "sondas", "--welch", "--fim", "20000", "-o", ambiente / "g3.png")
+    rc, out, err = cli(
+        main,
+        ambiente / "ok.bin",
+        "--grandeza",
+        "1:temperatura",
+        "--ganho",
+        "1,10",
+        "--sondas-dir",
+        ambiente / "sondas",
+        "--welch",
+        "--fim",
+        "20000",
+        "-o",
+        ambiente / "g3.png",
+    )
     assert rc == 0, err
     assert "canal 1 é de temperatura" in err and "correção de sonda aplicada" not in out
 
 
-@pytest.mark.parametrize("flag, valor, trecho", [
-    ("--grandeza", "1:xyz", "grandeza 'xyz' desconhecida"),
-    ("--grandeza", "1corrente", "precisa estar no formato 'canal:valor'"),
-    ("--grandeza", "x:corrente", "'x' não é um canal válido"),
-    ("--grandeza", "5:corrente", "--grandeza: canal 5 não está na captura (canais: 0, 1)"),
-    ("--sonda-perfil", "7:qualquer.json", "--sonda-perfil: canal 7 não está na captura"),
-    ("--sonda-perfil", "1:/nao/existe.json", "não encontrado"),
-])
+@pytest.mark.parametrize(
+    "flag, valor, trecho",
+    [
+        ("--grandeza", "1:xyz", "grandeza 'xyz' desconhecida"),
+        ("--grandeza", "1corrente", "precisa estar no formato 'canal:valor'"),
+        ("--grandeza", "x:corrente", "'x' não é um canal válido"),
+        ("--grandeza", "5:corrente", "--grandeza: canal 5 não está na captura (canais: 0, 1)"),
+        ("--sonda-perfil", "7:qualquer.json", "--sonda-perfil: canal 7 não está na captura"),
+        ("--sonda-perfil", "1:/nao/existe.json", "não encontrado"),
+    ],
+)
 def test_grandeza_e_sonda_perfil_invalidos_dao_erro_claro(cli, ambiente, flag, valor, trecho):
     rc, _, err = cli(main, ambiente / "ok.bin", flag, valor, "--welch", "-o", ambiente / "g4.png")
     assert rc == 1 and trecho in err, err
@@ -226,13 +283,14 @@ def test_avisa_o_transitorio_de_troca_de_faixa_sem_descartar_nada(cli, tmp_path)
     """F9(b): o adc_tool (que também converte) não pula amostras sozinho; só avisa e diz de onde começar."""
     from capturas_sinteticas import montar_cabecalho
     from test_canais_e_amostras import transitorio_de_troca_de_faixa
+
     codigos = transitorio_de_troca_de_faixa(n=1 << 15)
     caminho = tmp_path / "troca_de_faixa.bin"
     caminho.write_bytes(montar_cabecalho(len(codigos), (1,), (0,), ("",), 100_000, versao=3) + codigos.tobytes())
     rc, out, err = cli(main, caminho, "--sem-grafico")
     assert rc == 0, err
     assert "fogem do resto" in err and "--inicio 100" in err
-    assert "amostras 0.." in out                            # o trecho começa na 1ª amostra, como sempre
+    assert "amostras 0.." in out  # o trecho começa na 1ª amostra, como sempre
     rc, _, err = cli(main, caminho, "--sem-grafico", "--inicio", "100")
     assert rc == 0 and "fogem do resto" not in err
 
@@ -241,9 +299,16 @@ def test_frequencia_padrao_e_a_que_a_pru_gera(cli, tmp_path):
     """P4: o adc_tool analisa com clock ÷ ticks; --fs-pedida volta à taxa pedida."""
     import numpy as np
     from capturas_sinteticas import escrever_bin
+
     t = np.arange(1 << 16) / (200e6 / 1953)
-    caminho = escrever_bin(tmp_path / "f102k.bin", [np.sin(2 * np.pi * 10_000.0 * t)], canais=(1,), grandezas=(0,),
-                           sondas=("",), fs_total=102_400)
+    caminho = escrever_bin(
+        tmp_path / "f102k.bin",
+        [np.sin(2 * np.pi * 10_000.0 * t)],
+        canais=(1,),
+        grandezas=(0,),
+        sondas=("",),
+        fs_total=102_400,
+    )
     rc, out, err = cli(main, caminho, "--sem-grafico")
     assert rc == 0, err
     assert "usando a frequência: 102406.55 Hz (a que a PRU gera, clock ÷ 1953 ticks" in out
@@ -256,8 +321,17 @@ def test_frequencia_padrao_e_a_que_a_pru_gera(cli, tmp_path):
 # ---------------------------------------------------------------------------
 def _captura_v9_com_ganho(pasta, nome="v9.bin", versao=9):
     t = np.arange(20_000) / 100_000.0
-    return escrever_bin(pasta / nome, [1.0 * np.sin(2 * np.pi * 1000 * t)], canais=(1,), grandezas=(0,), sondas=("",),
-                        fs_total=100_000, faixas_adc_total_v=[5.12], versao=versao, extensao={"ganhos": [19.357]})
+    return escrever_bin(
+        pasta / nome,
+        [1.0 * np.sin(2 * np.pi * 1000 * t)],
+        canais=(1,),
+        grandezas=(0,),
+        sondas=("",),
+        fs_total=100_000,
+        faixas_adc_total_v=[5.12],
+        versao=versao,
+        extensao={"ganhos": [19.357]},
+    )
 
 
 def _pico_do_csv(caminho) -> float:
@@ -282,16 +356,16 @@ def test_v9_o_ganho_declarado_na_captura_e_o_padrao_do_ganho(cli, tmp_path):
 
 def test_info_mostra_a_extensao_da_v9_e_confere_o_crc_das_amostras(cli, tmp_path):
     from supraharmonicos.cli_info import main as info
+
     captura = _captura_v9_com_ganho(tmp_path)
     rc, out, err = cli(info, captura, "--estatisticas")
     assert rc == 0, err
     assert "CRC-32 das amostras: confere" in out and "Captura 00112233-" in out and "em 'beaglebone'" in out
     assert "Sinal do canal 1: de -1.0000 a +1.0000 V no pino (2.0000 Vpp" in out and "0 saturada(s)" in out
-    assert "RMS sem DC 0.7071" in out                          # 1 V de pico: lido a partir do byte 4096
+    assert "RMS sem DC 0.7071" in out  # 1 V de pico: lido a partir do byte 4096
     bruto = bytearray(captura.read_bytes())
-    bruto[4096 + 5000] ^= 0x40                                  # uma amostra alterada depois da captura
+    bruto[4096 + 5000] ^= 0x40  # uma amostra alterada depois da captura
     alterada = tmp_path / "alterada.bin"
     alterada.write_bytes(bytes(bruto))
     rc, out, err = cli(info, alterada)
     assert rc == 1 and "o CRC-32 das amostras NÃO confere" in err
-

@@ -34,7 +34,7 @@ from pyqtgraph import Point
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtGui import QTransform
 
-MINIMO_DA_CAIXA_PX = 4       # um lado do zoom em caixa menor que isto na tela não muda o zoom daquele eixo
+MINIMO_DA_CAIXA_PX = 4  # um lado do zoom em caixa menor que isto na tela não muda o zoom daquele eixo
 
 
 @dataclass(frozen=True)
@@ -78,7 +78,7 @@ class Afim:
         a, b = sorted(limites)
         largura = b - a
         if largura <= 0:
-            largura = max(abs(a), 1.0) * 1e-3          # um traço constante: no meio, com uma altura qualquer
+            largura = max(abs(a), 1.0) * 1e-3  # um traço constante: no meio, com uma altura qualquer
             a -= largura / 2
         a -= folga * largura
         largura *= 1 + 2 * folga
@@ -101,8 +101,10 @@ class Escala:
         return QTransform(self.x.k, 0.0, 0.0, self.y.k, self.x.c, self.y.c)
 
     def ampliada(self, fator_x: float | None, fator_y: float | None, centro: Point) -> Escala:
-        return Escala(self.x if fator_x is None else self.x.ampliada(fator_x, centro.x()),
-                      self.y if fator_y is None else self.y.ampliada(fator_y, centro.y()))
+        return Escala(
+            self.x if fator_x is None else self.x.ampliada(fator_x, centro.x()),
+            self.y if fator_y is None else self.y.ampliada(fator_y, centro.y()),
+        )
 
     def deslocada(self, dx: float | None, dy: float | None) -> Escala:
         return Escala(self.x if dx is None else self.x.deslocada(dx), self.y if dy is None else self.y.deslocada(dy))
@@ -145,11 +147,11 @@ class EscalasDaCaixa(QObject):
     def __init__(self, caixa: CaixaComEscalas, eixo=None, parent: QObject | None = None, *, com_tempo: bool = False):
         super().__init__(parent)
         self.caixa, self.eixo, self.com_tempo = caixa, eixo, com_tempo
-        self._itens: dict = {}                 # traço -> item, na ordem da vista
+        self._itens: dict = {}  # traço -> item, na ordem da vista
         self._escalas: dict = {}
-        self._soltos: set = set()              # os destravados
+        self._soltos: set = set()  # os destravados
         self._selecao: tuple = ()
-        self._junto: frozenset = frozenset()   # durante um gesto da caixa: os destravados que andam com ele
+        self._junto: frozenset = frozenset()  # durante um gesto da caixa: os destravados que andam com ele
         self._referencia = None
         (x0, x1), (y0, y1) = caixa.viewRange()
         self._x, self._y = (x0, x1), (y0, y1)
@@ -195,7 +197,7 @@ class EscalasDaCaixa(QObject):
         return bool(mudaram)
 
     def igualar(self, tracos: Iterable) -> bool:
-        """"Mesma escala": os ``tracos`` desta caixa voltam à escala comum, no tempo e no Y (o cadeado de cada um
+        """ "Mesma escala": os ``tracos`` desta caixa voltam à escala comum, no tempo e no Y (o cadeado de cada um
         fica). Devolve se algum mudou."""
         mudaram = [t for t in tracos if t in self._itens and not self._escalas[t].comum]
         for traco in mudaram:
@@ -327,8 +329,9 @@ class EscalasDaCaixa(QObject):
         """Depois de uma mudança nos dados: ``limites`` (traço -> mínimo e máximo no trecho visível, na unidade
         dele). Os travados juntos (:func:`manter_o_y`: a caixa anda se nenhum aparece); cada destravado sozinho (a
         escala dele anda, com a mesma altura, se ele sumiu)."""
-        travados = [self.limites_na_vista(t, lim) for t, lim in limites.items()
-                    if t in self._itens and t not in self._soltos]
+        travados = [
+            self.limites_na_vista(t, lim) for t, lim in limites.items() if t in self._itens and t not in self._soltos
+        ]
         if travados:
             manter_o_y(self.caixa, travados)
         _, (y0, y1) = self.caixa.viewRange()
@@ -346,7 +349,7 @@ def _finitos(limites) -> bool:
 
 def _aplicar(item, escala: Escala) -> None:
     item.setTransform(escala.transformacao())
-    item.informViewBoundsChanged()          # o ajuste automático da caixa mede o item de novo
+    item.informViewBoundsChanged()  # o ajuste automático da caixa mede o item de novo
 
 
 class CaixaComEscalas(pg.ViewBox):
@@ -357,7 +360,7 @@ class CaixaComEscalas(pg.ViewBox):
     escalas: EscalasDaCaixa | None = None
     zoom_em_caixa = False
     menuPedido = Signal(float, float, object)
-    caixaUsada = Signal()                           # um zoom em caixa terminou (quem armou desarma)
+    caixaUsada = Signal()  # um zoom em caixa terminou (quem armou desarma)
 
     def armar_zoom_em_caixa(self, armado: bool) -> None:
         """Arma (ou desarma) o zoom em caixa: o próximo arrasto com o botão esquerdo desenha a caixa."""
@@ -387,8 +390,9 @@ class CaixaComEscalas(pg.ViewBox):
             evento.accept()
             if evento.isFinish():
                 self.rbScaleBox.hide()
-                self.zoom_na_caixa(self.mapSceneToView(evento.buttonDownScenePos()),
-                                   self.mapSceneToView(evento.scenePos()))
+                self.zoom_na_caixa(
+                    self.mapSceneToView(evento.buttonDownScenePos()), self.mapSceneToView(evento.scenePos())
+                )
                 self.caixaUsada.emit()
             else:
                 self.updateScaleBox(evento.buttonDownPos(), evento.pos())
@@ -407,7 +411,7 @@ class CaixaComEscalas(pg.ViewBox):
         if s is not None:
             x, y = s[0], s[1]
         escalas = self.escalas
-        fator_x = x if escalas is not None and escalas.com_tempo else None     # a parte que um traço pode ter
+        fator_x = x if escalas is not None and escalas.com_tempo else None  # a parte que um traço pode ter
         if escalas is None or (y is None and fator_x is None):
             super().scaleBy(x=x, y=y, center=center)
             return

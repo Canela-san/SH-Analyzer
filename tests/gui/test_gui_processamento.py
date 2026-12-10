@@ -34,8 +34,9 @@ def janela(qapp, config_limpa, qtbot):
 @pytest.fixture
 def tracos(janela, tmp_path):
     t = np.arange(20_000) / 200_000
-    caminho = escrever_bin(tmp_path / "a.bin", [np.sin(2 * np.pi * 60 * t), np.cos(2 * np.pi * 60 * t)],
-                           grandezas=(0, 1), versao=9)
+    caminho = escrever_bin(
+        tmp_path / "a.bin", [np.sin(2 * np.pi * 60 * t), np.cos(2 * np.pi * 60 * t)], grandezas=(0, 1), versao=9
+    )
     (fonte,) = janela.controle.abrir_capturas([caminho])
     return janela.area.plotar_canal(fonte, 0), janela.area.plotar_canal(fonte, 1)
 
@@ -60,26 +61,26 @@ def test_cada_passo_da_cadeia_e_um_passo_de_desfazer(janela, tracos):
         assert a.receita.cadeia != historico[-1]
         historico.append(a.receita.cadeia)
 
-    sec.acoes[0].trigger()                                              # "Adicionar etapa: passa-altas"
+    sec.acoes[0].trigger()  # "Adicionar etapa: passa-altas"
     passo()
     assert a.receita.cadeia == Cadeia((Filtro("passa_altas", (2000.0,)),))
     (cartao,) = sec.cartoes
-    assert not cartao.parametros.isHidden()                             # a etapa nova abre os parâmetros
+    assert not cartao.parametros.isHidden()  # a etapa nova abre os parâmetros
     editar(cartao.cortes[0], "3k")
     passo()
     assert a.receita.cadeia.etapas[0].cortes == (3000.0,)
-    editar(sec.cartoes[0].cortes[0], "150k")                           # acima da Nyquist (100 kHz): não entra
+    editar(sec.cartoes[0].cortes[0], "150k")  # acima da Nyquist (100 kHz): não entra
     assert a.receita.cadeia == historico[-1] and sec.cartoes[0].cortes[0].property("invalido")
     assert "Nyquist" in sec.cartoes[0].cortes[0].toolTip()
     sec.adicionar("remover_dc")
     passo()
-    sec.adicionar("correcao_sonda")                                    # a sonda entra no começo da cadeia
+    sec.adicionar("correcao_sonda")  # a sonda entra no começo da cadeia
     passo()
     assert [type(e) for e in a.receita.cadeia.etapas] == [CorrecaoSonda, Filtro, RemoverDC]
     sec.cartoes[0].findChild(type(sec.botao_adicionar), "descer_etapa").click()
     passo()
     assert [type(e) for e in a.receita.cadeia.etapas] == [Filtro, CorrecaoSonda, RemoverDC]
-    sec.cartoes[0].chave.click()                                       # desliga o filtro
+    sec.cartoes[0].chave.click()  # desliga o filtro
     passo()
     assert not a.receita.cadeia.etapas[0].ligada and a.receita.cadeia.resumo() == "sonda · −DC"
     sec.cartoes[2].findChild(type(sec.botao_adicionar), "remover_etapa").click()
@@ -88,11 +89,11 @@ def test_cada_passo_da_cadeia_e_um_passo_de_desfazer(janela, tracos):
     chip = janela.area.widget_da_vista(janela.vista_ativa()).chips[a]
     assert "sonda" in chip.resumo
 
-    for esperada in reversed(historico[:-1]):                         # desfazer cada passo, um por um
+    for esperada in reversed(historico[:-1]):  # desfazer cada passo, um por um
         pilha.undo()
         assert a.receita.cadeia == esperada
-        assert len(sec.cartoes) == len(esperada.etapas)               # o inspetor acompanha o desfazer
-    assert pilha.text(pilha.index()).startswith("Adicionar passa-altas")    # o próximo a refazer
+        assert len(sec.cartoes) == len(esperada.etapas)  # o inspetor acompanha o desfazer
+    assert pilha.text(pilha.index()).startswith("Adicionar passa-altas")  # o próximo a refazer
 
 
 def test_o_tipo_e_a_ordem_do_filtro(janela, tracos):
@@ -104,10 +105,10 @@ def test_o_tipo_e_a_ordem_do_filtro(janela, tracos):
     indice = cartao.tipo.findData("passa_faixa")
     cartao.tipo.setCurrentIndex(indice)
     cartao.tipo.activated.emit(indice)
-    assert a.receita.cadeia.etapas[0] == Filtro("passa_faixa", (2000.0, 80_000.0))   # o superior abaixo da Nyquist
+    assert a.receita.cadeia.etapas[0] == Filtro("passa_faixa", (2000.0, 80_000.0))  # o superior abaixo da Nyquist
     sec.cartoes[0].ordem.setValue(3)
     assert a.receita.cadeia.etapas[0].ordem == 3
-    editar(sec.cartoes[0].cortes[1], "1k")                             # abaixo do inferior: recusado
+    editar(sec.cartoes[0].cortes[1], "1k")  # abaixo do inferior: recusado
     assert a.receita.cadeia.etapas[0].cortes == (2000.0, 80_000.0)
     assert "inferior" in sec.cartoes[0].cortes[1].toolTip()
 
@@ -120,7 +121,7 @@ def test_a_paleta_acha_adicionar_etapa(janela, tracos):
     primeiro.acao.trigger()
     assert a.receita.cadeia.etapas[0].filtro == "passa_altas"
     janela.selecao.limpar()
-    assert not buscar(janela.acoes_da_paleta(), "adicionar etapa")      # sem um traço no inspetor, nada
+    assert not buscar(janela.acoes_da_paleta(), "adicionar etapa")  # sem um traço no inspetor, nada
 
 
 def test_varios_tracos_mudam_juntos_e_cadeias_diferentes_pedem_um_so(janela, tracos):
@@ -139,14 +140,22 @@ def test_varios_tracos_mudam_juntos_e_cadeias_diferentes_pedem_um_so(janela, tra
 def test_a_calibracao_com_um_perfil_escolhido(janela, tracos, tmp_path):
     _, b = tracos
     perfil = tmp_path / "sonda_x.json"
-    perfil.write_text(json.dumps({"id": "sonda_x", "tipo": "resposta_frequencia", "data_calibracao": "2023-11-01",
-                                  "pontos": [{"freq_hz": float(f), "ganho": float(planta_h(f))} for f in FREQS_CAL]}),
-                      encoding="utf-8")
+    perfil.write_text(
+        json.dumps(
+            {
+                "id": "sonda_x",
+                "tipo": "resposta_frequencia",
+                "data_calibracao": "2023-11-01",
+                "pontos": [{"freq_hz": float(f), "ganho": float(planta_h(f))} for f in FREQS_CAL],
+            }
+        ),
+        encoding="utf-8",
+    )
     janela.selecao.definir([b])
     insp, sec = janela.inspetor.do_traco, secao(janela)
     assert "Nenhuma sonda registrada" in insp.calibracao.text() and insp.aplicar_correcao.isHidden()
     sec.adicionar("correcao_sonda")
-    assert "não tem o que aplicar" in insp.calibracao.text()           # automática, num canal sem sonda
+    assert "não tem o que aplicar" in insp.calibracao.text()  # automática, num canal sem sonda
     janela.controle.dialogos = DialogosFalsos(str(perfil))
     combo = sec.cartoes[0].perfil
     indice = combo.findData("escolher")
@@ -172,7 +181,7 @@ def test_mudar_o_ganho_nao_refaz_os_cartoes(janela, tracos):
     sec.adicionar("passa_altas")
     cartao = sec.cartoes[0]
     janela.projeto.pilha.push(MudarTracos([a], ganho=2.0))
-    assert sec.cartoes[0] is cartao                                    # o mesmo cartão (e o foco, se houver)
+    assert sec.cartoes[0] is cartao  # o mesmo cartão (e o foco, se houver)
     janela.projeto.pilha.push(MudarTracos([a], cadeia=Cadeia()))
     assert not sec.cartoes
 
@@ -187,7 +196,7 @@ def test_as_etapas_da_fase_7_no_cartao(janela, tracos, qtbot):
     corte = sec.cartoes[0].campos["corte_hz"]
     editar(corte, "10")
     assert a.receita.cadeia.etapas[0].corte_hz == 10.0 and a.receita.unidade_de("V") == "V·s"
-    editar(sec.cartoes[0].campos["corte_hz"], "0,001")                    # memória longa demais: recusado
+    editar(sec.cartoes[0].campos["corte_hz"], "0,001")  # memória longa demais: recusado
     assert a.receita.cadeia.etapas[0].corte_hz == 10.0
     sec.remover(0)
 
@@ -201,6 +210,7 @@ def test_as_etapas_da_fase_7_no_cartao(janela, tracos, qtbot):
     cartao.unidade_da_saida.setText("W")
     cartao.unidade_da_saida.editingFinished.emit()
     assert a.receita.cadeia.etapas[0].unidade_da_saida == "W" and a.receita.unidade_de("V") == "W"
+
     def pronta():
         estado = janela.materializacoes.estado_de(a)
         return estado.pronta if estado is not None else None
@@ -208,4 +218,4 @@ def test_as_etapas_da_fase_7_no_cartao(janela, tracos, qtbot):
     qtbot.waitUntil(lambda: pronta() is not None, timeout=20_000)
     t = np.arange(20_000) / 200_000
     esperado = np.sin(2 * np.pi * 60 * t) * np.cos(2 * np.pi * 60 * t)
-    np.testing.assert_allclose(pronta().amostras, esperado, atol=1e-3)     # o ADC de 16 bits nos dois canais
+    np.testing.assert_allclose(pronta().amostras, esperado, atol=1e-3)  # o ADC de 16 bits nos dois canais

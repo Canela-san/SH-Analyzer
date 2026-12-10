@@ -31,7 +31,7 @@ from supraharmonicos import cabecalho as cab
 pytestmark = pytest.mark.skipif(not tem_gcc(), reason="sem gcc no computador")
 
 TAMANHO_BLOCO = 2 * AMOSTRAS_POR_BLOCO
-CABECALHO = cab.CABECALHO_TAMANHO_V9          # o ler_adc grava a v9: 4096 bytes antes das amostras
+CABECALHO = cab.CABECALHO_TAMANHO_V9  # o ler_adc grava a v9: 4096 bytes antes das amostras
 
 
 @pytest.fixture(scope="module")
@@ -49,8 +49,13 @@ def capturar(ler_adc, placa, *args, pru=None, **opcoes_da_pru):
     saida = placa.pasta / "captura.bin"
     pru = pru or placa.pru(**opcoes_da_pru)
     try:
-        r = subprocess.run([str(ler_adc), *map(str, args), "-o", str(saida)], env=placa.ambiente, capture_output=True,
-                           text=True, timeout=60)
+        r = subprocess.run(
+            [str(ler_adc), *map(str, args), "-o", str(saida)],
+            env=placa.ambiente,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
     finally:
         pru.parar()
     return r, pru, saida
@@ -58,21 +63,37 @@ def capturar(ler_adc, placa, *args, pru=None, **opcoes_da_pru):
 
 def blocos_do_arquivo(caminho) -> list[np.ndarray]:
     dados = np.fromfile(caminho, dtype="<u2", offset=CABECALHO)
-    return [dados[i:i + AMOSTRAS_POR_BLOCO] for i in range(0, len(dados), AMOSTRAS_POR_BLOCO)]
+    return [dados[i : i + AMOSTRAS_POR_BLOCO] for i in range(0, len(dados), AMOSTRAS_POR_BLOCO)]
 
 
 def test_captura_inteira_o_que_a_pru_recebe_e_o_que_o_bin_guarda(ler_adc, placa):
     """3 blocos a 400 kS/s nos canais 1 e 0: a configuração que chega à PRU, os blocos na ordem em que encheram e o
     cabeçalho v8 que a análise lê."""
-    r, pru, saida = capturar(ler_adc, placa, 400000, "1,0", "--blocos", 3, "--faixa-adc", "0:5.12", "--grandeza",
-                             "0:corrente", "--sonda", "0:sct013_100a_sn001", "-t", "título é UTF-8", "-d", "ref: f=1000Hz")
+    r, pru, saida = capturar(
+        ler_adc,
+        placa,
+        400000,
+        "1,0",
+        "--blocos",
+        3,
+        "--faixa-adc",
+        "0:5.12",
+        "--grandeza",
+        "0:corrente",
+        "--sonda",
+        "0:sct013_100a_sn001",
+        "-t",
+        "título é UTF-8",
+        "-d",
+        "ref: f=1000Hz",
+    )
     assert r.returncode == 0, r.stdout + r.stderr
     assert "Captura concluída" in r.stdout and "tudo certo" in r.stdout and r.stderr == ""
 
     # O que o ARM escreveu antes de config_ready = 1 (o contrato de memoria_pru.h).
     c = pru.configuracao
-    assert c["sample_period_ticks"] == 500                     # 200 MHz / 400 kS/s
-    assert c["auto_seq_mask"] == 0b11 and c["range_sel"] == 0x02          # canal 0 em ±2,56 V (código 2), o 1 no padrão
+    assert c["sample_period_ticks"] == 500  # 200 MHz / 400 kS/s
+    assert c["auto_seq_mask"] == 0b11 and c["range_sel"] == 0x02  # canal 0 em ±2,56 V (código 2), o 1 no padrão
     assert (c["buffer_0_addr"], c["buffer_1_addr"]) == (DDR, DDR + TAMANHO_BLOCO)
     assert (c["atraso_cs_setup"], c["atraso_cs_hold"], c["atraso_cs_alto"]) == (3, 1, 3)
     assert c["modo_spi"] == 2 and c["buffer_0_ready"] == 0 and c["buffer_1_ready"] == 0
@@ -84,16 +105,16 @@ def test_captura_inteira_o_que_a_pru_recebe_e_o_que_o_bin_guarda(ler_adc, placa)
 
     h = cab.ler_cabecalho(saida)
     assert h.versao_cabecalho == 9 and h.frequencia_hz == 400000 and h.sample_period_ticks == 500
-    assert h.lista_canais[:2] == (0, 1) and h.num_canais == 2                 # ordem crescente: a da varredura
+    assert h.lista_canais[:2] == (0, 1) and h.num_canais == 2  # ordem crescente: a da varredura
     assert h.blocos_gravados == 3 and h.total_amostras_gravadas == 3 * AMOSTRAS_POR_BLOCO
     assert (h.amostras_atrasadas, h.buffers_sobrescritos, h.quadros_preambulo_ruim) == (0, 0, 0)
     assert h.folga_minima_ciclos == 18 and h.ciclos_rebase == 7 and h.versao_protocolo_pru == versao_do_protocolo()
     assert h.faixa_adc_codigo_por_canal[:2] == (2, 0) and h.sonda_id_por_canal[0] == "sct013_100a_sn001"
     assert h.titulo == "título é UTF-8" and h.descricao == "ref: f=1000Hz"
     assert h.versao_firmware == "teste-placa-falsa" and h.modo_spi == 2
-    assert h.kernel and h.disco_saida_total_kib and h.disco_saida_livre_fim_kib is not None    # o sistema, de verdade
+    assert h.kernel and h.disco_saida_total_kib and h.disco_saida_livre_fim_kib is not None  # o sistema, de verdade
     assert h.tamanho_cabecalho == CABECALHO and h.primeira_amostra_descartada is False
-    assert placa.remoteproc.read_text().startswith("stop")                    # a PRU não fica ligada depois
+    assert placa.remoteproc.read_text().startswith("stop")  # a PRU não fica ligada depois
 
 
 def test_firmware_de_outro_protocolo_na_pru_e_recusado_sem_criar_o_arquivo(ler_adc, placa):
@@ -130,7 +151,7 @@ def test_buffer_que_o_arm_nao_gravou_a_tempo_sai_com_o_codigo_3(ler_adc, placa):
     assert r.returncode == 3, r.stdout + r.stderr
     assert "Captura com amostras perdidas" in r.stdout and "PERDIDAS" in r.stderr
     assert cab.ler_cabecalho(saida).buffers_sobrescritos == 1
-    primeiro = blocos_do_arquivo(saida)[0]                    # o bloco misturado: o começo já é do bloco seguinte
+    primeiro = blocos_do_arquivo(saida)[0]  # o bloco misturado: o começo já é do bloco seguinte
     assert np.array_equal(primeiro[:3], bloco_esperado(2)[:3]) and np.array_equal(primeiro[3:], bloco_esperado(0)[3:])
 
 
@@ -167,15 +188,20 @@ def test_os_contadores_sao_os_dos_blocos_gravados_mesmo_com_o_disco_lento_no_ult
     leitor = threading.Thread(target=leitor_que_trava_no_ultimo_bloco, daemon=True)
     leitor.start()
     try:
-        r = subprocess.run([str(ler_adc), "--blocos", "2", "-o", str(pipe)], env=placa.ambiente, capture_output=True,
-                           text=True, timeout=60)
+        r = subprocess.run(
+            [str(ler_adc), "--blocos", "2", "-o", str(pipe)],
+            env=placa.ambiente,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
     finally:
         pru.parar()
     leitor.join(timeout=10)
     assert r.returncode == 0 and "Captura concluída, com avisos" in r.stdout, r.stdout + r.stderr
-    assert pru.blocos_prontos == 3                  # a troca seguinte saiu enquanto o ARM gravava o último bloco
+    assert pru.blocos_prontos == 3  # a troca seguinte saiu enquanto o ARM gravava o último bloco
     assert "10 amostras atrasadas, 0 buffers sobrescritos, 2 quadros com ruído no SDO" in r.stdout, r.stdout
-    assert r.stderr.count("Aviso: 5 amostra(s) fora da grade") == 2, r.stderr      # uma vez por bloco gravado
+    assert r.stderr.count("Aviso: 5 amostra(s) fora da grade") == 2, r.stderr  # uma vez por bloco gravado
 
 
 # --------------------------------------------------------------------------------------
@@ -186,8 +212,14 @@ def capturar_com_sinal(ler_adc, placa, sinal, *args, depois_de_blocos=2, ignorar
     saida = placa.pasta / "captura.bin"
     pru = placa.pru(**opcoes_da_pru)
     preparar = (lambda: signal.signal(signal.SIGHUP, signal.SIG_IGN)) if ignorar_hup else None
-    processo = subprocess.Popen([str(ler_adc), *map(str, args), "-o", str(saida)], env=placa.ambiente,
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, preexec_fn=preparar)
+    processo = subprocess.Popen(
+        [str(ler_adc), *map(str, args), "-o", str(saida)],
+        env=placa.ambiente,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        preexec_fn=preparar,
+    )
     try:
         limite = time.monotonic() + 30
         while pru.blocos_prontos < depois_de_blocos and time.monotonic() < limite and processo.poll() is None:
@@ -208,7 +240,7 @@ def test_captura_cortada_por_um_sinal_fecha_o_arquivo_e_sai_com_o_codigo_5(ler_a
     assert codigo == 5, stdout
     assert "Captura interrompida antes do fim" in stdout
     h = cab.ler_cabecalho(saida)
-    assert 1 <= h.blocos_gravados < 200          # a PRU já tinha enchido 2; o ARM pode estar 1 atrás
+    assert 1 <= h.blocos_gravados < 200  # a PRU já tinha enchido 2; o ARM pode estar 1 atrás
     assert saida.stat().st_size == CABECALHO + h.blocos_gravados * TAMANHO_BLOCO
     assert placa.remoteproc.read_text().startswith("stop")
 
@@ -253,7 +285,7 @@ def test_a_taxa_medida_nao_depende_de_quanto_o_disco_demora(ler_adc, placa, tmp_
     def leitor_lento():
         with open(pipe, "rb") as f:
             restam = CABECALHO + TAMANHO_BLOCO
-            while restam > 0:                                  # o cabeçalho e o 1º bloco, devagar
+            while restam > 0:  # o cabeçalho e o 1º bloco, devagar
                 restam -= len(f.read(min(restam, 262144)))
                 time.sleep(0.015)
             while f.read(1 << 20):
@@ -263,14 +295,19 @@ def test_a_taxa_medida_nao_depende_de_quanto_o_disco_demora(ler_adc, placa, tmp_
     leitor.start()
     pru = placa.pru(intervalo_s=0.25)
     try:
-        r = subprocess.run([str(ler_adc), "--blocos", "3", "-o", str(pipe)], env=placa.ambiente, capture_output=True,
-                           text=True, timeout=60)
+        r = subprocess.run(
+            [str(ler_adc), "--blocos", "3", "-o", str(pipe)],
+            env=placa.ambiente,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
     finally:
         pru.parar()
     leitor.join(timeout=10)
     medida = float(re.search(r"Taxa medida\s+(\d+) S/s", r.stdout).group(1))
     real = 2 * AMOSTRAS_POR_BLOCO / (pru.instantes_pronto[2] - pru.instantes_pronto[0])
-    assert medida == pytest.approx(real, rel=0.10), (medida, real)      # com o relógio de depois da gravação: +37 %
+    assert medida == pytest.approx(real, rel=0.10), (medida, real)  # com o relógio de depois da gravação: +37 %
 
 
 def test_erro_ao_fechar_o_arquivo_nao_passa_em_silencio(ler_adc, placa):
@@ -279,9 +316,14 @@ def test_erro_ao_fechar_o_arquivo_nao_passa_em_silencio(ler_adc, placa):
     4096 bytes a escrita já falha no cabeçalho; nos dois casos, é erro (código 1)."""
     if not os.path.exists("/dev/full"):
         pytest.skip("sem /dev/full")
-    pru = placa.pru(max_blocos=0)                              # nenhum bloco: só o cabeçalho é escrito
-    processo = subprocess.Popen([str(ler_adc), "--blocos", "0", "-o", "/dev/full"], env=placa.ambiente,
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    pru = placa.pru(max_blocos=0)  # nenhum bloco: só o cabeçalho é escrito
+    processo = subprocess.Popen(
+        [str(ler_adc), "--blocos", "0", "-o", "/dev/full"],
+        env=placa.ambiente,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
     try:
         limite = time.monotonic() + 30
         while not pru.configuracao and time.monotonic() < limite:
@@ -339,7 +381,7 @@ def test_v9_o_sinal_de_cada_canal_e_o_das_amostras_do_arquivo(ler_adc, placa, ca
         assert h.media_codigos_por_canal[i] == pytest.approx(canal.mean(), abs=1e-6)
         assert h.desvio_codigos_por_canal[i] == pytest.approx(canal.std(), rel=1e-9)
     assert h.amostras_saturadas_por_canal == (0,) * k and "SATUROU" not in r.stderr
-    assert r.stdout.count(" V no pino (") == k                 # uma linha de sinal por canal no resumo
+    assert r.stdout.count(" V no pino (") == k  # uma linha de sinal por canal no resumo
 
 
 def test_v9_a_saturacao_aparece_no_fim_da_captura_e_no_cabecalho(ler_adc, placa):
@@ -360,10 +402,23 @@ def test_v9_a_saturacao_aparece_no_fim_da_captura_e_no_cabecalho(ler_adc, placa)
 # --------------------------------------------------------------------------------------
 # O que muda entre duas capturas iguais (o instante, a máquina naquela hora, o disco) e o que muda com o destino.
 MUDA_DE_UMA_CAPTURA_PARA_OUTRA = {
-    "timestamp_unix", "timestamp_ns", "timestamp_fim_unix", "timestamp_fim_ns", "duracao_monotonica_s",
-    "pior_bloco_ms", "taxa_medida_hz", "id_captura", "header_crc32", "uptime_s", "carga_1min",
-    "memoria_disponivel_kib", "disco_programa_livre_kib", "linha_de_comando", "disco_saida_total_kib",
-    "disco_saida_livre_kib", "disco_saida_livre_fim_kib",
+    "timestamp_unix",
+    "timestamp_ns",
+    "timestamp_fim_unix",
+    "timestamp_fim_ns",
+    "duracao_monotonica_s",
+    "pior_bloco_ms",
+    "taxa_medida_hz",
+    "id_captura",
+    "header_crc32",
+    "uptime_s",
+    "carga_1min",
+    "memoria_disponivel_kib",
+    "disco_programa_livre_kib",
+    "linha_de_comando",
+    "disco_saida_total_kib",
+    "disco_saida_livre_kib",
+    "disco_saida_livre_fim_kib",
 }
 
 
@@ -371,8 +426,9 @@ def capturar_no_stdout(ler_adc, placa, *args, **opcoes_da_pru):
     """Roda o ler_adc com ``-o -`` até o fim. Devolve (código, o fluxo do stdout, o stderr, a PRU)."""
     pru = placa.pru(**opcoes_da_pru)
     try:
-        r = subprocess.run([str(ler_adc), *map(str, args), "-o", "-"], env=placa.ambiente, capture_output=True,
-                           timeout=60)
+        r = subprocess.run(
+            [str(ler_adc), *map(str, args), "-o", "-"], env=placa.ambiente, capture_output=True, timeout=60
+        )
     finally:
         pru.parar()
     return r.returncode, r.stdout, r.stderr.decode(), pru
@@ -414,8 +470,9 @@ def test_saida_continua_o_fluxo_remontado_e_o_arquivo_do_cartao(ler_adc, placa):
     assert r.returncode == 0, r.stdout + r.stderr
     cartao = cab.ler_cabecalho(no_cartao)
     assert remontar(fluxo)[CABECALHO:] == no_cartao.read_bytes()[CABECALHO:]
-    assert ({k: v for k, v in asdict(final).items() if k not in MUDA_DE_UMA_CAPTURA_PARA_OUTRA}
-            == {k: v for k, v in asdict(cartao).items() if k not in MUDA_DE_UMA_CAPTURA_PARA_OUTRA})
+    assert {k: v for k, v in asdict(final).items() if k not in MUDA_DE_UMA_CAPTURA_PARA_OUTRA} == {
+        k: v for k, v in asdict(cartao).items() if k not in MUDA_DE_UMA_CAPTURA_PARA_OUTRA
+    }
 
 
 def test_saida_continua_quem_recebe_e_para_no_meio_da_o_codigo_6(ler_adc, placa):
@@ -423,8 +480,12 @@ def test_saida_continua_quem_recebe_e_para_no_meio_da_o_codigo_6(ler_adc, placa)
     ler_adc com a PRU ligada. A captura para no bloco em que aconteceu, a PRU é parada, e o código é o 6: o arquivo
     do outro lado vai até o último bloco inteiro que chegou, sem o cabeçalho final (quem recebeu o fecha)."""
     pru = placa.pru()
-    processo = subprocess.Popen([str(ler_adc), "--blocos", "200", "--progresso-json", "-o", "-"], env=placa.ambiente,
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    processo = subprocess.Popen(
+        [str(ler_adc), "--blocos", "200", "--progresso-json", "-o", "-"],
+        env=placa.ambiente,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
     try:
         recebido = processo.stdout.read(CABECALHO + TAMANHO_BLOCO)
         processo.stdout.close()
@@ -446,9 +507,12 @@ def receber_e_parar_de_ler(ler_adc, placa, espera_s, depois=None):
     do ssh na placa; o EPIPE só viria quando o TCP desistisse, uns 15 min depois). ``depois(processo)`` roda com o
     leitor parado. Devolve (código, stderr, segundos do fim da leitura até o ler_adc sair)."""
     pru = placa.pru()
-    processo = subprocess.Popen([str(ler_adc), "--blocos", "200", "--progresso-json", "-o", "-"],
-                                env={**placa.ambiente, "FALSO_ESPERA_DA_SAIDA_S": str(espera_s)},
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    processo = subprocess.Popen(
+        [str(ler_adc), "--blocos", "200", "--progresso-json", "-o", "-"],
+        env={**placa.ambiente, "FALSO_ESPERA_DA_SAIDA_S": str(espera_s)},
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
     try:
         assert len(processo.stdout.read(CABECALHO + TAMANHO_BLOCO)) == CABECALHO + TAMANHO_BLOCO
         parou = time.monotonic()
@@ -478,6 +542,7 @@ def test_saida_continua_quem_recebe_e_some_sem_fechar_da_o_codigo_6(ler_adc, pla
 def test_saida_continua_parar_com_a_saida_travada_sai_em_2_s(ler_adc, placa):
     """O aplicativo que volta depois da queda pede a parada (SIGINT) do ler_adc que ficou: com a saída sem andar, ele
     sai em ESPERA_DA_SAIDA_PARANDO_S (2 s), e não na espera inteira (aqui 60 s)."""
+
     def parar(processo):
         time.sleep(0.5)
         os.kill(processo.pid, signal.SIGINT)
@@ -492,8 +557,9 @@ def test_saida_continua_parada_pelo_ctrl_c_fecha_o_fluxo(ler_adc, placa):
     """O "Parar" do aplicativo é um SIGINT: com --blocos 0 (até parar), o fluxo termina com o cabeçalho final dos
     blocos que saíram, e o código é 0."""
     pru = placa.pru()
-    processo = subprocess.Popen([str(ler_adc), "--blocos", "0", "-o", "-"], env=placa.ambiente,
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    processo = subprocess.Popen(
+        [str(ler_adc), "--blocos", "0", "-o", "-"], env=placa.ambiente, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+    )
     fluxo = bytearray()
     leitor = threading.Thread(target=lambda: fluxo.extend(processo.stdout.read()), daemon=True)
     leitor.start()
@@ -519,8 +585,14 @@ def test_saida_continua_num_terminal_e_recusada(ler_adc, placa):
     """Binário num terminal embaralha a tela e não serve a ninguém: é erro de uso, antes de mexer na placa."""
     mestre, escravo = os.openpty()
     try:
-        r = subprocess.run([str(ler_adc), "--blocos", "1", "-o", "-"], env=placa.ambiente, stdout=escravo,
-                           stderr=subprocess.PIPE, text=True, timeout=30)
+        r = subprocess.run(
+            [str(ler_adc), "--blocos", "1", "-o", "-"],
+            env=placa.ambiente,
+            stdout=escravo,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=30,
+        )
     finally:
         os.close(escravo)
         os.close(mestre)
@@ -533,8 +605,9 @@ def test_progresso_json_uma_linha_por_bloco_com_os_contadores(ler_adc, placa):
     (a configuração e o identificador da captura), cada bloco (os contadores acumulados até ele, como os do cabeçalho)
     e o fim (o código e o CRC das amostras). O texto para humanos continua no stderr, em linhas que não começam com
     '{', e a barra de progresso sai."""
-    codigo, fluxo, stderr, _ = capturar_no_stdout(ler_adc, placa, 400000, 1, "--blocos", 3, "--progresso-json",
-                                                  atrasadas_por_bloco=5, preambulo_por_bloco=1)
+    codigo, fluxo, stderr, _ = capturar_no_stdout(
+        ler_adc, placa, 400000, 1, "--blocos", 3, "--progresso-json", atrasadas_por_bloco=5, preambulo_por_bloco=1
+    )
     assert codigo == 0, stderr
     eventos = linhas_json(stderr)
     assert [e["evento"] for e in eventos] == ["inicio", "bloco", "bloco", "bloco", "fim"]
@@ -547,9 +620,12 @@ def test_progresso_json_uma_linha_por_bloco_com_os_contadores(ler_adc, placa):
     assert (inicio["frequencia_hz"], inicio["canais"], inicio["blocos"]) == (400000, [1], 3)
     assert inicio["taxa_real_hz"] == 400000.0 and inicio["segundos_por_bloco"] == pytest.approx(2.62144)
     assert inicio["versao_protocolo_pru"] == h.versao_protocolo_pru == versao_do_protocolo()
-    assert all(b["ciclos_rebase"] == h.ciclos_rebase == 7 for b in blocos)            # os da troca de cada bloco
+    assert all(b["ciclos_rebase"] == h.ciclos_rebase == 7 for b in blocos)  # os da troca de cada bloco
     assert (inicio["amostras_por_bloco"], inicio["bytes_por_bloco"], inicio["bytes_do_cabecalho"]) == (
-        AMOSTRAS_POR_BLOCO, TAMANHO_BLOCO, CABECALHO)
+        AMOSTRAS_POR_BLOCO,
+        TAMANHO_BLOCO,
+        CABECALHO,
+    )
     assert [b["bloco"] for b in blocos] == [1, 2, 3] and all(b["blocos"] == 3 for b in blocos)
     assert [b["amostras"] for b in blocos] == [AMOSTRAS_POR_BLOCO * k for k in (1, 2, 3)]
     assert [b["amostras_atrasadas"] for b in blocos] == [5, 10, 15]
@@ -583,24 +659,27 @@ def test_o_bloco_pedido_vai_para_a_pru_para_o_arquivo_e_para_o_cabecalho(ler_adc
     dados = np.fromfile(saida, dtype="<u2", offset=CABECALHO)
     assert len(dados) == 3 * 4096
     for k in range(3):
-        np.testing.assert_array_equal(dados[k * 4096:(k + 1) * 4096], bloco_esperado(k, n=4096))
+        np.testing.assert_array_equal(dados[k * 4096 : (k + 1) * 4096], bloco_esperado(k, n=4096))
     h = cab.ler_cabecalho(saida)
     assert h.samples_per_buffer == 4096 and h.blocos_gravados == 3 and h.total_amostras_gravadas == 3 * 4096
 
 
-@pytest.mark.parametrize(("taxa", "canais", "duracao", "amostras", "blocos"), [
-    (20000, "1", "10s", 5000, 40),             # a 20 kS/s, 10 s eram 1 bloco de 52 s
-    (400000, "0,1", "2s", 100000, 8),
-    (312500, "0,1", "1s", 78126, 4),           # quadros inteiros dos 2 canais
-    (1000, "1", "0.5s", 1024, 1),              # o mínimo
-])
+@pytest.mark.parametrize(
+    ("taxa", "canais", "duracao", "amostras", "blocos"),
+    [
+        (20000, "1", "10s", 5000, 40),  # a 20 kS/s, 10 s eram 1 bloco de 52 s
+        (400000, "0,1", "2s", 100000, 8),
+        (312500, "0,1", "1s", 78126, 4),  # quadros inteiros dos 2 canais
+        (1000, "1", "0.5s", 1024, 1),  # o mínimo
+    ],
+)
 def test_com_duracao_o_bloco_e_automatico_e_soma_a_duracao(ler_adc, placa, taxa, canais, duracao, amostras, blocos):
     r, pru, saida = capturar(ler_adc, placa, taxa, canais, "--duracao", duracao, "--forcar-taxa", "-v")
     assert r.returncode == 0, r.stdout + r.stderr
     assert pru.configuracao["amostras_por_buffer"] == amostras
     h = cab.ler_cabecalho(saida)
     assert (h.samples_per_buffer, h.blocos_gravados) == (amostras, blocos)
-    segundos = amostras / taxa                  # abaixo de 1 s, o bloco aparece em ms
+    segundos = amostras / taxa  # abaixo de 1 s, o bloco aparece em ms
     texto = f"{1e3 * segundos:.0f} ms" if segundos < 1 else f"{segundos:.3f} s"
     assert f"{amostras} amostras = {texto} (automático)" in r.stdout
     assert "a fila de gravação chegou a" in r.stdout and "folga de" in r.stdout
@@ -616,8 +695,9 @@ def test_sem_a_opcao_e_sem_duracao_o_bloco_e_o_de_antes(ler_adc, placa):
 
 @pytest.mark.parametrize("valor", ["100", "1048577", "-4096", "abc", "4096x", ""])
 def test_bloco_fora_dos_limites_e_recusado(ler_adc, placa, valor):
-    r = subprocess.run([str(ler_adc), "--amostras-por-bloco", valor], env=placa.ambiente, capture_output=True,
-                       text=True, timeout=30)
+    r = subprocess.run(
+        [str(ler_adc), "--amostras-por-bloco", valor], env=placa.ambiente, capture_output=True, text=True, timeout=30
+    )
     assert r.returncode == 2 and "--amostras-por-bloco" in r.stderr and "1024 a 1048576" in r.stderr, r.stderr
 
 
@@ -632,11 +712,14 @@ def test_a_gravacao_travada_nao_segura_a_copia(ler_adc, placa):
     PRU enche (a PRU falsa espera o ARM liberar o buffer anterior: sem a fila, ela ficaria parada junto com a
     gravação). Depois, tudo chega, na ordem, e o fim é limpo."""
     pru = placa.pru()
-    processo = subprocess.Popen([str(ler_adc), "400000", "1", "--blocos", "60", "--amostras-por-bloco", "4096",
-                                 "-o", "-", "--progresso-json"], env=placa.ambiente, stdout=subprocess.PIPE,
-                                stderr=subprocess.PIPE)
+    processo = subprocess.Popen(
+        [str(ler_adc), "400000", "1", "--blocos", "60", "--amostras-por-bloco", "4096", "-o", "-", "--progresso-json"],
+        env=placa.ambiente,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
     try:
-        primeiro = processo.stdout.read(CABECALHO + 2 * 4096)      # o cabeçalho e o 1º bloco; depois, ninguém lê
+        primeiro = processo.stdout.read(CABECALHO + 2 * 4096)  # o cabeçalho e o 1º bloco; depois, ninguém lê
         prontos_antes = pru.blocos_prontos
         time.sleep(1.5)
         prontos_durante = pru.blocos_prontos
@@ -649,9 +732,9 @@ def test_a_gravacao_travada_nao_segura_a_copia(ler_adc, placa):
     # o pipe guarda 64 KiB (~8 blocos de 8 KiB); a fila, o resto: a PRU andou bem mais que isso com a leitura parada
     assert prontos_durante - prontos_antes > 20, (prontos_antes, prontos_durante)
     fluxo = primeiro + resto
-    amostras = np.frombuffer(fluxo[CABECALHO:CABECALHO + 60 * 2 * 4096], dtype="<u2")
+    amostras = np.frombuffer(fluxo[CABECALHO : CABECALHO + 60 * 2 * 4096], dtype="<u2")
     for k in (0, 30, 59):
-        np.testing.assert_array_equal(amostras[k * 4096:(k + 1) * 4096], bloco_esperado(k, n=4096))
+        np.testing.assert_array_equal(amostras[k * 4096 : (k + 1) * 4096], bloco_esperado(k, n=4096))
     linhas = [json.loads(ln) for ln in stderr.decode().splitlines() if ln.startswith("{")]
     inicio = next(ln for ln in linhas if ln["evento"] == "inicio")
     assert inicio["amostras_por_bloco"] == 4096 and inicio["fila_blocos"] >= 60

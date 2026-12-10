@@ -94,29 +94,36 @@ class PerfilSonda:
     precisa de um perfil.
     """
 
-    def __init__(self, id: str, tipo: str, caminho: Path,
-                 pontos_freq_hz: np.ndarray, pontos_ganho: np.ndarray,
-                 faixa_freq_valida_hz: tuple[float, float] | None = None,
-                 calibracao_adc: dict | None = None, data_calibracao: datetime.date | None = None):
+    def __init__(
+        self,
+        id: str,
+        tipo: str,
+        caminho: Path,
+        pontos_freq_hz: np.ndarray,
+        pontos_ganho: np.ndarray,
+        faixa_freq_valida_hz: tuple[float, float] | None = None,
+        calibracao_adc: dict | None = None,
+        data_calibracao: datetime.date | None = None,
+    ):
         self.id = id
         self.tipo = tipo
         self.caminho = caminho
         self.faixa_freq_valida_hz = faixa_freq_valida_hz
-        self.data_calibracao = data_calibracao      # None: perfil sem data (escrito à mão) ou com data ilegível
-        self.texto_json: str | None = None          # o arquivo como foi lido (carregar_perfil_sonda): vai para o HDF5
+        self.data_calibracao = data_calibracao  # None: perfil sem data (escrito à mão) ou com data ilegível
+        self.texto_json: str | None = None  # o arquivo como foi lido (carregar_perfil_sonda): vai para o HDF5
         # Metadado gravado por gerar_perfil_sonda.py (formato/faixa/--ganho de
         # cada canal NA CALIBRAÇÃO) -- usado só por conferir_calibracao_perfil(),
         # nunca na matemática da correção. None em perfis escritos à mão.
         self.calibracao_adc = calibracao_adc
         self._avisou_fora_da_faixa = False  # emite o aviso de "fora da faixa calibrada" só 1x por perfil, não por bin
-        self._alcances: dict[tuple, int] = {}   # alcance_da_correcao por (fs, tolerância, teto): o perfil não muda
+        self._alcances: dict[tuple, int] = {}  # alcance_da_correcao por (fs, tolerância, teto): o perfil não muda
 
         if tipo == "resposta_frequencia":
             ordem = np.argsort(pontos_freq_hz)
             self._freqs_pontos = np.asarray(pontos_freq_hz, dtype=np.float64)[ordem]
             ganhos_ordenados = np.asarray(pontos_ganho, dtype=np.float64)[ordem]
             self._ganhos_pontos = ganhos_ordenados
-            self._interpolador_db = None    # PCHIP montado no 1º ganho_em(): carregar o perfil não paga o SciPy
+            self._interpolador_db = None  # PCHIP montado no 1º ganho_em(): carregar o perfil não paga o SciPy
             self._freq_min_pontos = float(self._freqs_pontos[0])
             self._freq_max_pontos = float(self._freqs_pontos[-1])
         else:  # "ganho_fixo"
@@ -170,7 +177,11 @@ class PerfilSonda:
             if np.any(abaixo) or np.any(acima):
                 partes = []
                 if np.any(abaixo):
-                    dica_rede = " -- inclui a fundamental da rede (50/60 Hz); calibre um ponto em ~50 Hz" if faixa_lo > 50.0 else ""
+                    dica_rede = (
+                        " -- inclui a fundamental da rede (50/60 Hz); calibre um ponto em ~50 Hz"
+                        if faixa_lo > 50.0
+                        else ""
+                    )
                     partes.append(f"{int(np.count_nonzero(abaixo))} abaixo de {faixa_lo:g} Hz{dica_rede}")
                 if np.any(acima):
                     partes.append(f"{int(np.count_nonzero(acima))} acima de {faixa_hi:g} Hz")
@@ -192,13 +203,14 @@ class PerfilSonda:
             # extrapolate=False -> PchipInterpolator devolve NaN fora do domínio dos pontos; o clamp acima já
             # garante que nada sai dele, então é só uma segunda trava de segurança.
             from scipy.interpolate import PchipInterpolator  # sob demanda: só quem calcula paga o SciPy
+
             self._interpolador_db = PchipInterpolator(
                 np.log10(self._freqs_pontos), 20.0 * np.log10(self._ganhos_pontos), extrapolate=False
             )
         log_f = np.log10(freqs_clampadas).reshape(-1)
         ganho_db = np.empty_like(log_f)
         for i in range(0, log_f.size, PONTOS_POR_AVALIACAO):
-            ganho_db[i:i + PONTOS_POR_AVALIACAO] = self._interpolador_db(log_f[i:i + PONTOS_POR_AVALIACAO])
+            ganho_db[i : i + PONTOS_POR_AVALIACAO] = self._interpolador_db(log_f[i : i + PONTOS_POR_AVALIACAO])
         return 10.0 ** (ganho_db.reshape(freqs_hz.shape) / 20.0)
 
 
@@ -254,21 +266,30 @@ def carregar_perfil_sonda(caminho: Path) -> PerfilSonda:
         # passava pelas validações abaixo e só estourava dentro do SciPy, com
         # um traceback de ValueError em vez de uma mensagem clara.
         if not (np.all(np.isfinite(freqs)) and np.all(np.isfinite(ganhos))):
-            raise ErroSHAN(f"'freq_hz'/'ganho' em '{caminho}' precisam ser números finitos (encontrado NaN ou infinito).")
+            raise ErroSHAN(
+                f"'freq_hz'/'ganho' em '{caminho}' precisam ser números finitos (encontrado NaN ou infinito)."
+            )
         if np.any(freqs <= 0):
-            raise ErroSHAN(f"'freq_hz' em '{caminho}' precisa ser positivo em todo ponto (DC não é calibrável por interpolação log-frequência).")
+            raise ErroSHAN(
+                f"'freq_hz' em '{caminho}' precisa ser positivo em todo ponto (DC não é calibrável por interpolação log-frequência)."
+            )
         if np.any(ganhos <= 0):
             raise ErroSHAN(f"'ganho' em '{caminho}' precisa ser positivo em todo ponto.")
         if len(set(freqs.tolist())) != len(freqs):
-            raise ErroSHAN(f"'freq_hz' repetida em algum ponto de '{caminho}' -- cada frequência deve aparecer uma única vez.")
+            raise ErroSHAN(
+                f"'freq_hz' repetida em algum ponto de '{caminho}' -- cada frequência deve aparecer uma única vez."
+            )
         faixa_bruta = dados.get("faixa_freq_valida_hz")
         if faixa_bruta is not None:
             try:
                 faixa_freq_valida_hz = (float(faixa_bruta[0]), float(faixa_bruta[1]))
             except (TypeError, ValueError, IndexError, KeyError):
                 raise ErroSHAN(f"'faixa_freq_valida_hz' em '{caminho}' precisa ser uma lista [min_hz, max_hz].")
-            if not (np.isfinite(faixa_freq_valida_hz[0]) and np.isfinite(faixa_freq_valida_hz[1])
-                    and 0 < faixa_freq_valida_hz[0] < faixa_freq_valida_hz[1]):
+            if not (
+                np.isfinite(faixa_freq_valida_hz[0])
+                and np.isfinite(faixa_freq_valida_hz[1])
+                and 0 < faixa_freq_valida_hz[0] < faixa_freq_valida_hz[1]
+            ):
                 raise ErroSHAN(f"'faixa_freq_valida_hz' em '{caminho}' precisa ter 0 < min < max (valores finitos).")
     else:  # "ganho_fixo"
         if "ganho" not in dados:
@@ -279,16 +300,21 @@ def carregar_perfil_sonda(caminho: Path) -> PerfilSonda:
             raise ErroSHAN(f"'ganho' inválido em '{caminho}' ({e}).")
         if not np.isfinite(ganho_unico) or ganho_unico <= 0:
             raise ErroSHAN(f"'ganho' em '{caminho}' precisa ser um número finito e positivo.")
-        freqs = np.array([1.0])       # não usado para ganho_fixo -- só para uma assinatura uniforme do construtor
+        freqs = np.array([1.0])  # não usado para ganho_fixo -- só para uma assinatura uniforme do construtor
         ganhos = np.array([ganho_unico])
 
     calibracao_adc = dados.get("calibracao_adc")
     if not isinstance(calibracao_adc, dict):
-        calibracao_adc = None  # ausente (perfil escrito à mão) ou malformado: a conferência em main() simplesmente não acontece
+        calibracao_adc = (
+            None  # ausente (perfil escrito à mão) ou malformado: a conferência em main() simplesmente não acontece
+        )
 
     perfil = PerfilSonda(
-        id=dados["id"], tipo=tipo, caminho=caminho,
-        pontos_freq_hz=freqs, pontos_ganho=ganhos,
+        id=dados["id"],
+        tipo=tipo,
+        caminho=caminho,
+        pontos_freq_hz=freqs,
+        pontos_ganho=ganhos,
         faixa_freq_valida_hz=faixa_freq_valida_hz,
         calibracao_adc=calibracao_adc,
         data_calibracao=_data_iso(dados.get("data_calibracao")),
@@ -309,8 +335,12 @@ def _data_iso(valor) -> datetime.date | None:
         return None
 
 
-def conferir_idade_perfil(perfil: PerfilSonda, canal: int, data_captura: datetime.date | None = None,
-                          limite_dias: int = IDADE_MAXIMA_PERFIL_DIAS) -> int | None:
+def conferir_idade_perfil(
+    perfil: PerfilSonda,
+    canal: int,
+    data_captura: datetime.date | None = None,
+    limite_dias: int = IDADE_MAXIMA_PERFIL_DIAS,
+) -> int | None:
     """Avisa (nunca aborta) se o perfil foi calibrado mais de ``limite_dias`` antes da captura (ou de hoje, sem a
     data da captura). Devolve a idade em dias, ou None se o perfil não diz quando foi calibrado."""
     if perfil.data_calibracao is None:
@@ -318,9 +348,11 @@ def conferir_idade_perfil(perfil: PerfilSonda, canal: int, data_captura: datetim
     referencia = data_captura or datetime.date.today()
     idade = (referencia - perfil.data_calibracao).days
     if idade > limite_dias:
-        log.warning(f"canal {canal}: o perfil '{perfil.id}' foi calibrado em {perfil.data_calibracao.isoformat()}, "
-                    f"{idade} dias antes da captura (mais de {limite_dias}): a sonda pode ter mudado; recalibre "
-                    f"(roteiro, T10) antes de usar o resultado num trabalho.")
+        log.warning(
+            f"canal {canal}: o perfil '{perfil.id}' foi calibrado em {perfil.data_calibracao.isoformat()}, "
+            f"{idade} dias antes da captura (mais de {limite_dias}): a sonda pode ter mudado; recalibre "
+            f"(roteiro, T10) antes de usar o resultado num trabalho."
+        )
     return idade
 
 
@@ -336,10 +368,7 @@ def analisar_overrides_por_canal(texto: str, nome_flag: str) -> dict[int, str]:
         if not token:
             continue
         if ":" not in token:
-            raise ErroSHAN(
-                f"'{token}' em {nome_flag} precisa estar no formato "
-                f"'canal:valor' (ex.: '1:corrente')."
-            )
+            raise ErroSHAN(f"'{token}' em {nome_flag} precisa estar no formato 'canal:valor' (ex.: '1:corrente').")
         canal_txt, valor_txt = token.split(":", 1)
         try:
             canal = int(canal_txt.strip())
@@ -373,8 +402,9 @@ def analisar_overrides_perfil(texto: str) -> dict[int, Path]:
     return {canal: Path(caminho_txt) for canal, caminho_txt in brutos.items()}
 
 
-def resolver_perfil_canal(canal: int, sonda_id: str, overrides_perfil: dict[int, Path],
-                           sondas_dir: Path) -> PerfilSonda | None:
+def resolver_perfil_canal(
+    canal: int, sonda_id: str, overrides_perfil: dict[int, Path], sondas_dir: Path
+) -> PerfilSonda | None:
     """Resolve o perfil de sonda para 'canal', na mesma hierarquia de 3
     níveis já usada em --canais/--faixa/--ganho: --sonda-perfil explícito
     (maior prioridade) > sonda_id do cabeçalho da captura + busca em
@@ -417,8 +447,9 @@ def resolver_perfil_canal(canal: int, sonda_id: str, overrides_perfil: dict[int,
     return None
 
 
-def conferir_calibracao_perfil(perfil: PerfilSonda, canal: int, formato: str,
-                                faixa: float, ganho: float, faixa_confiavel: bool = False) -> None:
+def conferir_calibracao_perfil(
+    perfil: PerfilSonda, canal: int, formato: str, faixa: float, ganho: float, faixa_confiavel: bool = False
+) -> None:
     """Avisa (nunca aborta) se o perfil foi gerado sob uma calibração de ADC
     diferente da usada AGORA para o canal. O ganho(f) de um perfil é
     RELATIVO ao --ganho (e depende de --faixa/--formato) com que foi medido
@@ -447,7 +478,11 @@ def conferir_calibracao_perfil(perfil: PerfilSonda, canal: int, formato: str,
             )
         faixa_perfil = cal.get("faixa_v", {}).get("sonda")
         ambas_reais = faixa_confiavel and bool(cal.get("faixa_v_confiavel", {}).get("sonda"))
-        if faixa_perfil is not None and not ambas_reais and not np.isclose(float(faixa_perfil), faixa, rtol=1e-3, atol=0.0):
+        if (
+            faixa_perfil is not None
+            and not ambas_reais
+            and not np.isclose(float(faixa_perfil), faixa, rtol=1e-3, atol=0.0)
+        ):
             problemas.append(
                 f"--faixa do canal = {faixa:g} V, mas o perfil foi gerado com "
                 f"{float(faixa_perfil):g} V -- as amplitudes saem "
@@ -465,8 +500,9 @@ def conferir_calibracao_perfil(perfil: PerfilSonda, canal: int, formato: str,
         )
 
 
-def alcance_da_correcao(perfil: PerfilSonda, fs: float, tolerancia: float = 1e-9,
-                        maximo_amostras: int = 1 << 21) -> int:
+def alcance_da_correcao(
+    perfil: PerfilSonda, fs: float, tolerancia: float = 1e-9, maximo_amostras: int = 1 << 21
+) -> int:
     """Até quantas amostras de distância a correção de :func:`aplicar_correcao_sonda` mistura o sinal: o alcance da
     sua resposta ao impulso (a IFFT de 1/ganho(f)), até ela ficar abaixo de ``tolerancia`` vezes o pico.
 
@@ -476,6 +512,7 @@ def alcance_da_correcao(perfil: PerfilSonda, fs: float, tolerancia: float = 1e-9
     aviso de "fora da faixa calibrada", que fica para a correção de verdade. Guardado no perfil por ``(fs,
     tolerancia, maximo_amostras)``: a conta custa ~10 ms, e a correção a pede a cada chamada (as bordas)."""
     from scipy.fft import irfft, rfftfreq  # sob demanda: só quem calcula paga o SciPy
+
     guardados = getattr(perfil, "_alcances", None)
     chave = (float(fs), float(tolerancia), int(maximo_amostras))
     if guardados is not None and chave in guardados:
@@ -485,7 +522,7 @@ def alcance_da_correcao(perfil: PerfilSonda, fs: float, tolerancia: float = 1e-9
         n = 1 << 16
         while True:
             h = np.abs(cast(np.ndarray, irfft(1.0 / perfil.ganho_em(rfftfreq(n, 1.0 / fs)), n)))
-            distancia = np.minimum(np.arange(n), n - np.arange(n))      # o atraso de cada ponto (a resposta é par)
+            distancia = np.minimum(np.arange(n), n - np.arange(n))  # o atraso de cada ponto (a resposta é par)
             alcance = int(distancia[h > tolerancia * h.max()].max())
             if alcance < n // 4 or n >= 2 * maximo_amostras:
                 alcance = min(alcance, maximo_amostras)
@@ -554,6 +591,7 @@ def aplicar_correcao_sonda(sinal: np.ndarray, fs: float, perfil: PerfilSonda) ->
     # completado com zeros até esse tamanho e o resultado recortado de volta
     # a N -- a divisão por ganho(f) acontece na grade do tamanho maior.
     from scipy.fft import irfft, next_fast_len, rfft, rfftfreq  # sob demanda: só quem calcula paga o SciPy
+
     n_fft = next_fast_len(len(estendido), real=True)
     espectro = rfft(estendido, n=n_fft)
     freqs = rfftfreq(n_fft, 1.0 / fs)
@@ -577,4 +615,4 @@ def aplicar_correcao_sonda(sinal: np.ndarray, fs: float, perfil: PerfilSonda) ->
             )
 
     espectro_corrigido = espectro / ganho
-    return cast(np.ndarray, irfft(espectro_corrigido, n=n_fft))[borda:borda + n]
+    return cast(np.ndarray, irfft(espectro_corrigido, n=n_fft))[borda : borda + n]

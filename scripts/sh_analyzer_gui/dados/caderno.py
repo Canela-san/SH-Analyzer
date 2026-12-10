@@ -68,7 +68,7 @@ def ler(caminho: Path) -> list[Entrada]:
 def ler_texto(texto: str) -> list[Entrada]:
     entradas: list[Entrada] = []
     atual: tuple[datetime.time, str, list[str]] | None = None
-    vazias = 0                                   # as linhas vazias depois da última da entrada, ainda sem dono
+    vazias = 0  # as linhas vazias depois da última da entrada, ainda sem dono
 
     def fechar() -> None:
         if atual is not None:
@@ -87,7 +87,7 @@ def ler_texto(texto: str) -> list[Entrada]:
             atual, vazias = (hora, autor, [primeira.rstrip()]), 0
         elif atual is not None and linha.startswith(RECUO) and linha.strip():
             atual[2].extend([""] * vazias)
-            atual[2].append(linha[len(RECUO):].rstrip())
+            atual[2].append(linha[len(RECUO) :].rstrip())
             vazias = 0
         elif atual is not None and not linha.strip():
             vazias += 1

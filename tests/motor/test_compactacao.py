@@ -33,7 +33,7 @@ precisa_zpaq = pytest.mark.skipif(shutil.which("zpaq") is None, reason="zpaq nã
 
 @pytest.fixture(autouse=True)
 def _console_largo(monkeypatch):
-    monkeypatch.setenv("COLUMNS", "250")     # tabelas do rich sem quebra de linha nos caminhos longos do tmp_path
+    monkeypatch.setenv("COLUMNS", "250")  # tabelas do rich sem quebra de linha nos caminhos longos do tmp_path
 
 
 def _sha(caminho: Path) -> str:
@@ -44,8 +44,16 @@ def _captura(caminho: Path, canais=(0, 1, 2), n=3001, cauda=b"", seed=0, **kw) -
     rng = np.random.default_rng(seed)
     t = np.arange(n) / 10_000
     sinais = [np.sin(2 * np.pi * (60 + 100 * i) * t) + 0.01 * rng.standard_normal(n) for i in range(len(canais))]
-    escrever_bin(caminho, sinais, canais=canais, grandezas=(0,) * len(canais), sondas=("",) * len(canais),
-                 fs_total=100_000, versao=3, **kw)
+    escrever_bin(
+        caminho,
+        sinais,
+        canais=canais,
+        grandezas=(0,) * len(canais),
+        sondas=("",) * len(canais),
+        fs_total=100_000,
+        versao=3,
+        **kw,
+    )
     if cauda:
         with open(caminho, "ab") as f:
             f.write(cauda)
@@ -69,8 +77,11 @@ def pasta(tmp_path) -> Path:
 
 
 def _arquivos(raiz: Path) -> dict[str, tuple[str, int, int]]:
-    return {str(p.relative_to(raiz)): (_sha(p), p.stat().st_mtime_ns, p.stat().st_mode & 0o7777)
-            for p in sorted(raiz.rglob("*")) if p.is_file()}
+    return {
+        str(p.relative_to(raiz)): (_sha(p), p.stat().st_mtime_ns, p.stat().st_mode & 0o7777)
+        for p in sorted(raiz.rglob("*"))
+        if p.is_file()
+    }
 
 
 def _compactar(pasta: Path, saida: Path, metodo=XZ, **kw) -> cp.Resultado:
@@ -83,16 +94,16 @@ def _compactar(pasta: Path, saida: Path, metodo=XZ, **kw) -> cp.Resultado:
 # ---------------------------------------------------------------------------
 @pytest.mark.parametrize("cortes", [[0, 7000, 20_011], [0, 1, 1025, 1026, 9999, 20_011], [0, 20_011]])
 def test_desentrelacar_e_voltar_e_exato_com_cortes_em_qualquer_byte(tmp_path, cortes):
-    arq = _captura(tmp_path / "c.bin", n=3164, cauda=b"\xff\xee\xdd")      # 1024 + 3*3164*2 + 3 = 20011 bytes
+    arq = _captura(tmp_path / "c.bin", n=3164, cauda=b"\xff\xee\xdd")  # 1024 + 3*3164*2 + 3 = 20011 bytes
     tamanho = arq.stat().st_size
     assert tamanho == cortes[-1]
     transf, resumo = cp.escolher_transformacao(arq, tamanho)
     assert transf == cp.Desentrelacamento(1024, 3, 3164) and resumo["canais"] == [0, 1, 2]
     fluxo = b"".join(cp.ler_fluxo(arq, transf, a, b) for a, b in zip(cortes, cortes[1:]))
     original = arq.read_bytes()
-    amostras = np.frombuffer(original[1024:1024 + 6 * 3164], "<u2").reshape(-1, 3)
+    amostras = np.frombuffer(original[1024 : 1024 + 6 * 3164], "<u2").reshape(-1, 3)
     assert fluxo[:1024] == original[:1024] and fluxo[-3:] == b"\xff\xee\xdd"
-    assert fluxo[1024:1024 + 2 * 3164] == amostras[:, 0].tobytes()            # o canal 0 inteiro, depois o 1...
+    assert fluxo[1024 : 1024 + 2 * 3164] == amostras[:, 0].tobytes()  # o canal 0 inteiro, depois o 1...
     (tmp_path / "fluxo").write_bytes(fluxo)
     cp.desfazer_transformacao(tmp_path / "fluxo", transf, tmp_path / "volta.bin", tamanho)
     assert (tmp_path / "volta.bin").read_bytes() == original
@@ -103,10 +114,15 @@ def test_receita_do_leiame_reconstroi_o_original_sem_o_programa(tmp_path):
     arq = _captura(tmp_path / "c.bin", canais=(0, 1, 2, 3, 4, 5, 6, 7), n=513, cauda=b"\x07")
     transf, _ = cp.escolher_transformacao(arq, arq.stat().st_size)
     (tmp_path / "fluxo").write_bytes(cp.ler_fluxo(arq, transf, 0, arq.stat().st_size))
-    trecho = cp.gerar_leiame({"criado_em": "x", "totais": {"arquivos": 1, "bytes": 1},
-                              "metodo": {"programa": "p", "nome": "max", "codec": "zpaq", "nivel": "5"}})
+    trecho = cp.gerar_leiame(
+        {
+            "criado_em": "x",
+            "totais": {"arquivos": 1, "bytes": 1},
+            "metodo": {"programa": "p", "nome": "max", "codec": "zpaq", "nivel": "5"},
+        }
+    )
     ini = trecho.rindex("\n", 0, trecho.index("import numpy")) + 1
-    codigo = textwrap.dedent(trecho[ini:trecho.index("4. Confira")])
+    codigo = textwrap.dedent(trecho[ini : trecho.index("4. Confira")])
     cwd = os.getcwd()
     os.chdir(tmp_path)
     try:
@@ -118,8 +134,8 @@ def test_receita_do_leiame_reconstroi_o_original_sem_o_programa(tmp_path):
 
 def test_so_captura_multicanal_e_desentrelacada(tmp_path):
     um = _captura(tmp_path / "um.bin", canais=(3,))
-    assert cp.escolher_transformacao(um, um.stat().st_size)[0] is None              # 1 canal: já é contínuo
-    assert cp.escolher_transformacao(um, um.stat().st_size)[1]["canais"] == [3]     # ...mas o resumo vai para o 'listar'
+    assert cp.escolher_transformacao(um, um.stat().st_size)[0] is None  # 1 canal: já é contínuo
+    assert cp.escolher_transformacao(um, um.stat().st_size)[1]["canais"] == [3]  # ...mas o resumo vai para o 'listar'
     lixo = tmp_path / "lixo.bin"
     lixo.write_bytes(os.urandom(5000))
     assert cp.escolher_transformacao(lixo, 5000) == (None, None)
@@ -157,8 +173,12 @@ def test_nome_para_o_zpaq_nao_vira_opcao_nem_curinga():
 # ---------------------------------------------------------------------------
 def test_descobrir_usa_nomes_relativos_a_pasta_mae_e_exclui(pasta, tmp_path):
     entradas, avisos = cp.descobrir_entradas([pasta], excluir=["*.txt"])
-    assert [e.nome for e in entradas] == ["ensaio/tres_canais.bin", "ensaio/vazio.dat", "ensaio/sub/legado.bin",
-                                          "ensaio/sub/um_canal.bin"]
+    assert [e.nome for e in entradas] == [
+        "ensaio/tres_canais.bin",
+        "ensaio/vazio.dat",
+        "ensaio/sub/legado.bin",
+        "ensaio/sub/um_canal.bin",
+    ]
     assert avisos == []
     (pasta / "link.bin").symlink_to(pasta / "tres_canais.bin")
     _, avisos = cp.descobrir_entradas([pasta])
@@ -178,8 +198,8 @@ def test_dois_arquivos_com_o_mesmo_nome_no_pacote_sao_recusados(tmp_path):
 def test_processos_cabem_na_memoria():
     assert cp.planejar_processos(ZPAQ, 64 * 2**20, 50, nucleos=8, memoria=2_000_000_000) == (2, 800_000_000)
     assert cp.planejar_processos(ZPAQ, 2 * 10**6, 50, nucleos=8, memoria=10**12)[0] == 8
-    assert cp.planejar_processos(ZPAQ, 2 * 10**6, 3, nucleos=8, memoria=10**12)[0] == 3      # não mais que as peças
-    assert cp.planejar_processos(ZPAQ, 64 * 2**20, 50, nucleos=8, memoria=1)[0] == 1           # nunca zero
+    assert cp.planejar_processos(ZPAQ, 2 * 10**6, 3, nucleos=8, memoria=10**12)[0] == 3  # não mais que as peças
+    assert cp.planejar_processos(ZPAQ, 64 * 2**20, 50, nucleos=8, memoria=1)[0] == 1  # nunca zero
     assert cp.planejar_processos(ZPAQ, 1, 1, pedidos=5)[0] == 5
 
 
@@ -188,7 +208,7 @@ def test_processos_cabem_na_memoria():
 # ---------------------------------------------------------------------------
 def test_ida_e_volta_devolve_bytes_datas_e_permissoes(pasta, tmp_path):
     saida = tmp_path / "p.xz.tar"
-    res = _compactar(pasta, saida, tamanho_peca=4000)            # força várias peças por arquivo
+    res = _compactar(pasta, saida, tamanho_peca=4000)  # força várias peças por arquivo
     assert res.segundos_verificacao is not None
     assert len(next(e for e in res.entradas if e.nome == "ensaio/tres_canais.bin").partes) > 1
     assert not list(tmp_path.glob(f"{cp.PREFIXO_TEMPORARIO}*")) and not list(tmp_path.glob("*.parcial"))
@@ -225,6 +245,7 @@ def test_pacote_e_um_tar_comum_com_leiame_e_manifesto_primeiro(pasta, tmp_path):
 
 def test_pecas_xz_se_abrem_com_o_xz_comum(pasta, tmp_path):
     import lzma
+
     _compactar(pasta, tmp_path / "p.xz.tar")
     pacote = cp.Pacote(tmp_path / "p.xz.tar")
     e = next(e for e in pacote.entradas if e.nome == "ensaio/notas.txt")
@@ -283,6 +304,7 @@ def test_falha_no_meio_nao_deixa_pacote_nem_temporarios(pasta, tmp_path, monkeyp
         if len(chamadas) == 3:
             raise ErroSHAN("disco cheio (simulado)")
         return original(*a, **k)
+
     original = cp._comprimir_peca
     monkeypatch.setattr(cp, "_comprimir_peca", quebrar)
     with pytest.raises(ErroSHAN, match="simulado"):
@@ -303,6 +325,7 @@ def test_original_modificado_durante_a_compactacao_e_recusado(pasta, tmp_path, m
     def mexer(*a, **k):
         os.utime(pasta / "notas.txt", ns=(1, 1))
         return original(*a, **k)
+
     monkeypatch.setattr(cp, "_comprimir_peca", mexer)
     with pytest.raises(ErroSHAN, match="modificado durante"):
         _compactar(pasta, tmp_path / "p.xz.tar")
@@ -338,7 +361,7 @@ def test_remover_originais_so_apaga_o_que_continua_identico(pasta, tmp_path):
     (pasta / "notas.txt").write_text("mudou depois\n", encoding="utf-8")
     apagados, liberados, avisos = cp.remover_originais(res.entradas, [pasta])
     assert apagados == 4 and len(avisos) == 1 and "notas.txt" in avisos[0]
-    assert sorted(p.name for p in pasta.rglob("*")) == ["notas.txt"]          # 'sub' ficou vazia e saiu; a raiz fica
+    assert sorted(p.name for p in pasta.rglob("*")) == ["notas.txt"]  # 'sub' ficou vazia e saiu; a raiz fica
     assert liberados == sum(e.tamanho for e in res.entradas if e.nome != "ensaio/notas.txt")
 
 
@@ -354,7 +377,7 @@ def test_cli_compactar_listar_verificar_extrair(cli, pasta, tmp_path):
     assert rc == 0 and "ensaio/sub/um_canal.bin" in out and "100 kS/s" in out and "canais 0,1,2" in out
     rc, out, _ = cli(main, "verificar", saida, "--rapido")
     assert rc == 0 and "íntegras" in out
-    rc, out, _ = cli(main, "extrair", saida, "-d", tmp_path / "volta", "um_canal.bin")   # padrão DEPOIS da opção
+    rc, out, _ = cli(main, "extrair", saida, "-d", tmp_path / "volta", "um_canal.bin")  # padrão DEPOIS da opção
     assert rc == 0 and "1 arquivo(s) restaurado(s)" in out
     assert [p.name for p in (tmp_path / "volta").rglob("*") if p.is_file()] == ["um_canal.bin"]
     rc, _, err = cli(main, "extrair", saida, "nada_casa")
@@ -372,7 +395,7 @@ def test_cli_recusa_combinacoes_e_saida_existente(cli, pasta, tmp_path):
 
 def test_cli_remover_originais_sem_terminal_exige_sim(cli, pasta, tmp_path):
     rc, _, err = cli(main, pasta, "--rapido", "-o", tmp_path / "p.xz.tar", "--remover-originais")
-    assert rc == 2 and "--sim" in err and (pasta / "notas.txt").exists()       # o pacote fica; nada é apagado
+    assert rc == 2 and "--sim" in err and (pasta / "notas.txt").exists()  # o pacote fica; nada é apagado
     rc, out, _ = cli(main, pasta, "--rapido", "-o", tmp_path / "q.xz.tar", "--remover-originais", "--sim")
     assert rc == 0 and "5 arquivo(s) apagado(s)" in out and not any(p.is_file() for p in pasta.rglob("*"))
     rc, _, _ = cli(main, "extrair", tmp_path / "q.xz.tar", "-d", tmp_path)
@@ -381,6 +404,7 @@ def test_cli_remover_originais_sem_terminal_exige_sim(cli, pasta, tmp_path):
 
 def test_formatacao_em_portugues():
     from supraharmonicos.cli_compactar import fmt_bytes, fmt_duracao, fmt_taxa
+
     assert fmt_bytes(391_234_567) == "391 MB" and fmt_bytes(41_300_000) == "41,3 MB" and fmt_bytes(12) == "12 B"
     assert fmt_duracao(5) == "5 s" and fmt_duracao(845) == "14 min 05 s" and fmt_duracao(7380) == "2 h 03 min"
     assert fmt_taxa(1000, 106) == "10,6 %  (9,4× menor)"
@@ -411,13 +435,24 @@ def test_ctrl_c_no_meio_nao_deixa_nada_nem_zpaq_orfao(tmp_path):
     pasta = tmp_path / "grande"
     pasta.mkdir()
     for i in range(3):
-        _captura(pasta / f"c{i}.bin", canais=(0, 1), n=400_000, seed=i)    # ~1,6 MB cada: segundos de zpaq -m5
-    proc = subprocess.Popen([sys.executable, str(RAIZ / "scripts" / "compactar_amostras.py"), str(pasta),
-                             "-o", str(tmp_path / "p.zpaq.tar"), "--sim"], cwd=tmp_path,
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        _captura(pasta / f"c{i}.bin", canais=(0, 1), n=400_000, seed=i)  # ~1,6 MB cada: segundos de zpaq -m5
+    proc = subprocess.Popen(
+        [
+            sys.executable,
+            str(RAIZ / "scripts" / "compactar_amostras.py"),
+            str(pasta),
+            "-o",
+            str(tmp_path / "p.zpaq.tar"),
+            "--sim",
+        ],
+        cwd=tmp_path,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
     limite = time.monotonic() + 60
     while not list(tmp_path.glob(f"{cp.PREFIXO_TEMPORARIO}*/*.d")) and time.monotonic() < limite:
-        time.sleep(0.05)                                                     # espera um zpaq começar
+        time.sleep(0.05)  # espera um zpaq começar
     proc.send_signal(signal.SIGINT)
     saida, _ = proc.communicate(timeout=60)
     assert proc.returncode == 130, saida
@@ -435,5 +470,5 @@ def test_pacote_padrao_fica_ao_lado_da_pasta_e_nao_na_pasta_atual(tmp_path, monk
     saida = _saida_padrao([dia], cp.METODOS["max"])
     assert saida.parent == dia.parent
     assert saida.name.startswith("2026-10-19_") and saida.name.endswith(".zpaq.tar")
-    saida.write_bytes(b"")                                          # já existe: o próximo ganha um sufixo
+    saida.write_bytes(b"")  # já existe: o próximo ganha um sufixo
     assert _saida_padrao([dia], cp.METODOS["max"]).name.endswith("_2.zpaq.tar")

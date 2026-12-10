@@ -50,9 +50,9 @@ class Acompanhamento:
     ``ler_adc`` e devolve o evento (ou ``None``, numa linha de texto)."""
 
     inicio: dict | None = None
-    blocos: dict[int, dict] = field(default_factory=dict)    # o evento de cada bloco, pelo número dele (1, 2, ...)
+    blocos: dict[int, dict] = field(default_factory=dict)  # o evento de cada bloco, pelo número dele (1, 2, ...)
     fim: dict | None = None
-    fila: dict | None = None                                 # a linha "fila": esperou outra captura (AQ-01)
+    fila: dict | None = None  # a linha "fila": esperou outra captura (AQ-01)
 
     @property
     def na_fila(self) -> bool:
@@ -93,17 +93,18 @@ class Fechamento:
     """Como :func:`fechar` deixou a captura."""
 
     cabecalho: cab.CabecalhoArquivo
-    pelo_computador: bool                 # a saída caiu: o fim (os campos [final]) é deste computador
-    bytes_descartados: int                # o pedaço do bloco que não chegou inteiro (0 no fluxo inteiro)
-    crc_confere: bool | None              # o CRC das amostras do arquivo é o do ler_adc? None: o fim é daqui
+    pelo_computador: bool  # a saída caiu: o fim (os campos [final]) é deste computador
+    bytes_descartados: int  # o pedaço do bloco que não chegou inteiro (0 no fluxo inteiro)
+    crc_confere: bool | None  # o CRC das amostras do arquivo é o do ler_adc? None: o fim é daqui
 
     @property
     def blocos(self) -> int:
         return self.cabecalho.blocos_gravados
 
 
-def fechar(caminho: Path, acompanhamento: Acompanhamento | None = None, *,
-           crc_das_amostras: int | None = None) -> Fechamento:
+def fechar(
+    caminho: Path, acompanhamento: Acompanhamento | None = None, *, crc_das_amostras: int | None = None
+) -> Fechamento:
     """Deixa em ``caminho`` a captura como o ``ler_adc`` a gravaria (ver o módulo) e a devolve conferida.
 
     ``acompanhamento``: as linhas de progresso que chegaram (só a queda as usa). ``crc_das_amostras``: o CRC-32 dos
@@ -117,8 +118,10 @@ def fechar(caminho: Path, acompanhamento: Acompanhamento | None = None, *,
     with open(caminho, "rb") as f:
         provisorio = f.read(cab.CABECALHO_TAMANHO_V9)
     if len(provisorio) < cab.CABECALHO_TAMANHO_V9:
-        raise CapturaVazia(f"'{caminho.name}': chegaram {len(provisorio)} bytes, e o cabeçalho tem "
-                           f"{cab.CABECALHO_TAMANHO_V9}: nada da captura chegou")
+        raise CapturaVazia(
+            f"'{caminho.name}': chegaram {len(provisorio)} bytes, e o cabeçalho tem "
+            f"{cab.CABECALHO_TAMANHO_V9}: nada da captura chegou"
+        )
     inicial = cab.interpretar_cabecalho(provisorio, caminho)
     if inicial is None or inicial.versao_cabecalho < 9 or not inicial.crc32_valido:
         raise ErroSHAN(f"'{caminho.name}' não começa com o cabeçalho de uma saída contínua (v9, com o CRC certo)")
@@ -144,14 +147,17 @@ def fechar(caminho: Path, acompanhamento: Acompanhamento | None = None, *,
 def _ja_fechada(caminho: Path, cabecalho: cab.CabecalhoArquivo, corpo: int, bloco: int) -> Fechamento:
     """O cabeçalho do começo já é o final (``fechar`` chamado de novo): nada muda, se os blocos são os dele."""
     if corpo != cabecalho.blocos_gravados * bloco:
-        raise ErroSHAN(f"'{caminho.name}': o cabeçalho diz {cabecalho.blocos_gravados} bloco(s), e o arquivo tem "
-                       f"{corpo} bytes de amostras")
+        raise ErroSHAN(
+            f"'{caminho.name}': o cabeçalho diz {cabecalho.blocos_gravados} bloco(s), e o arquivo tem "
+            f"{corpo} bytes de amostras"
+        )
     confere = None if cabecalho.fim_pelo_computador else cab.conferir_crc_das_amostras(caminho, cabecalho)
     return Fechamento(cabecalho, cabecalho.fim_pelo_computador, 0, confere)
 
 
-def _cabecalho_final(caminho: Path, inicial: cab.CabecalhoArquivo, corpo: int,
-                     bloco: int) -> tuple[bytes, cab.CabecalhoArquivo] | None:
+def _cabecalho_final(
+    caminho: Path, inicial: cab.CabecalhoArquivo, corpo: int, bloco: int
+) -> tuple[bytes, cab.CabecalhoArquivo] | None:
     """O cabeçalho final no fim do arquivo, se ele está lá: os últimos ``t`` bytes depois de blocos inteiros, com o CRC
     certo, da mesma captura e com os blocos que o arquivo tem."""
     t = inicial.tamanho_cabecalho
@@ -163,43 +169,66 @@ def _cabecalho_final(caminho: Path, inicial: cab.CabecalhoArquivo, corpo: int,
         bruto = f.read(t)
     final = cab.interpretar_cabecalho(bruto, caminho)
     if final is None or not final.crc32_valido:
-        return None                         # amostras de um bloco que não chegou inteiro, e não um cabeçalho
+        return None  # amostras de um bloco que não chegou inteiro, e não um cabeçalho
     if final.id_captura != inicial.id_captura:
-        raise ErroSHAN(f"'{caminho.name}': o cabeçalho do fim é de outra captura ({final.id_captura}; a do começo é "
-                       f"{inicial.id_captura})")
+        raise ErroSHAN(
+            f"'{caminho.name}': o cabeçalho do fim é de outra captura ({final.id_captura}; a do começo é "
+            f"{inicial.id_captura})"
+        )
     if final.blocos_gravados != blocos or final.total_amostras_gravadas != blocos * inicial.samples_per_buffer:
-        raise ErroSHAN(f"'{caminho.name}': o cabeçalho do fim diz {final.blocos_gravados} bloco(s), e chegaram "
-                       f"{blocos}")
+        raise ErroSHAN(
+            f"'{caminho.name}': o cabeçalho do fim diz {final.blocos_gravados} bloco(s), e chegaram {blocos}"
+        )
     return bruto, final
 
 
-def _fechar_parcial(caminho: Path, provisorio: bytes, inicial: cab.CabecalhoArquivo, corpo: int, bloco: int,
-                    acompanhamento: Acompanhamento) -> Fechamento:
+def _fechar_parcial(
+    caminho: Path,
+    provisorio: bytes,
+    inicial: cab.CabecalhoArquivo,
+    corpo: int,
+    bloco: int,
+    acompanhamento: Acompanhamento,
+) -> Fechamento:
     """A saída caiu: os blocos inteiros ficam, e o fim é calculado aqui."""
     blocos = corpo // bloco
     descartados = corpo - blocos * bloco
     os.truncate(caminho, inicial.tamanho_cabecalho + blocos * bloco)
-    fixa: dict[str, object] = {"blocos_gravados": blocos, "total_amostras_gravadas": blocos * inicial.samples_per_buffer}
+    fixa: dict[str, object] = {
+        "blocos_gravados": blocos,
+        "total_amostras_gravadas": blocos * inicial.samples_per_buffer,
+    }
     extensao: dict[str, object] = {}
     if blocos:
         crc, estatisticas = _medir_os_blocos(caminho, inicial, blocos)
         extensao.update(crc32_amostras=crc, **estatisticas)
         fixa.update(_do_progresso(acompanhamento, blocos))
-        extensao.update(_tempo_do_fim(inicial, acompanhamento, blocos, cast("float | None", fixa.get("taxa_medida_hz"))))
+        extensao.update(
+            _tempo_do_fim(inicial, acompanhamento, blocos, cast("float | None", fixa.get("taxa_medida_hz")))
+        )
     novo = cab.reescrever_campos(provisorio, fixa=fixa, extensao=extensao, reserva={"fim_pelo_computador": 1})
     with open(caminho, "r+b") as f:
         f.write(novo)
-    log.info(f"'{caminho.name}': a saída contínua caiu, e a captura foi fechada aqui com {blocos} bloco(s) inteiro(s)"
-             + (f" ({descartados} bytes do bloco seguinte descartados)" if descartados else ""))
+    log.info(
+        f"'{caminho.name}': a saída contínua caiu, e a captura foi fechada aqui com {blocos} bloco(s) inteiro(s)"
+        + (f" ({descartados} bytes do bloco seguinte descartados)" if descartados else "")
+    )
     fechado = cab.interpretar_cabecalho(novo, caminho)
     if fechado is None:
         raise ErroSHAN(f"'{caminho.name}': o cabeçalho reescrito no fechamento não se lê")
     return Fechamento(fechado, True, descartados, None)
 
 
-_CONTADORES_DO_PROGRESSO = ("amostras_atrasadas", "buffers_sobrescritos", "quadros_preambulo_ruim",
-                            "folga_minima_ciclos", "atraso_maximo_ciclos", "divergencias_fase_a",
-                            "divergencias_fase_c", "ciclos_rebase")
+_CONTADORES_DO_PROGRESSO = (
+    "amostras_atrasadas",
+    "buffers_sobrescritos",
+    "quadros_preambulo_ruim",
+    "folga_minima_ciclos",
+    "atraso_maximo_ciclos",
+    "divergencias_fase_a",
+    "divergencias_fase_c",
+    "ciclos_rebase",
+)
 
 
 def _do_progresso(acompanhamento: Acompanhamento, blocos: int) -> dict[str, object]:
@@ -222,8 +251,9 @@ def _do_progresso(acompanhamento: Acompanhamento, blocos: int) -> dict[str, obje
     return campos
 
 
-def _tempo_do_fim(inicial: cab.CabecalhoArquivo, acompanhamento: Acompanhamento, blocos: int,
-                  taxa_medida: float | None) -> dict[str, object]:
+def _tempo_do_fim(
+    inicial: cab.CabecalhoArquivo, acompanhamento: Acompanhamento, blocos: int, taxa_medida: float | None
+) -> dict[str, object]:
     """O fim da captura (o instante em que o último bloco foi visto pronto, do começo dela) e o pior bloco no ARM.
     Sem a linha do último bloco, o tempo dos que faltam é estimado pela taxa (a medida, ou a pedida)."""
     ultimo = acompanhamento.ate(blocos)
@@ -232,8 +262,12 @@ def _tempo_do_fim(inicial: cab.CabecalhoArquivo, acompanhamento: Acompanhamento,
     duracao += (blocos - vistos) * inicial.samples_per_buffer / taxa
     fim = inicial.timestamp_unix + (inicial.timestamp_ns or 0) * 1e-9 + duracao
     gravacoes = [float(e.get("gravacao_ms", 0.0)) for n, e in acompanhamento.blocos.items() if n <= blocos]
-    return {"timestamp_fim_unix": int(fim), "timestamp_fim_ns": min(int(round((fim % 1) * 1e9)), 999_999_999),
-            "duracao_monotonica_s": duracao, "pior_bloco_ms": int(round(max(gravacoes, default=0.0)))}
+    return {
+        "timestamp_fim_unix": int(fim),
+        "timestamp_fim_ns": min(int(round((fim % 1) * 1e9)), 999_999_999),
+        "duracao_monotonica_s": duracao,
+        "pior_bloco_ms": int(round(max(gravacoes, default=0.0))),
+    }
 
 
 def _medir_os_blocos(caminho: Path, inicial: cab.CabecalhoArquivo, blocos: int) -> tuple[int, dict[str, list]]:
@@ -257,7 +291,7 @@ def _medir_os_blocos(caminho: Path, inicial: cab.CabecalhoArquivo, blocos: int) 
             codigos = np.frombuffer(bruto, dtype="<u2")
             fase = (j * por_bloco) % k
             for p in range(k):
-                canal = codigos[(p - fase) % k::k]
+                canal = codigos[(p - fase) % k :: k]
                 if not len(canal):
                     continue
                 minimos[p] = min(minimos[p], int(canal.min()))
@@ -273,6 +307,10 @@ def _medir_os_blocos(caminho: Path, inicial: cab.CabecalhoArquivo, blocos: int) 
         media = somas[p] / n if n else 0.0
         medias.append(32768.0 + media if n else 0.0)
         desvios.append(float(np.sqrt(max(quadrados[p] / n - media * media, 0.0))) if n else 0.0)
-    return crc, {"codigo_minimo": [int(v) for v in minimos], "codigo_maximo": [int(v) for v in maximos],
-                 "amostras_saturadas": [int(v) for v in saturadas], "media_codigos": medias,
-                 "desvio_codigos": desvios}
+    return crc, {
+        "codigo_minimo": [int(v) for v in minimos],
+        "codigo_maximo": [int(v) for v in maximos],
+        "amostras_saturadas": [int(v) for v in saturadas],
+        "media_codigos": medias,
+        "desvio_codigos": desvios,
+    }

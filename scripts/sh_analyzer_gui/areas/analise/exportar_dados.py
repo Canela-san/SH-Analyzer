@@ -46,7 +46,7 @@ VALORES_NO_CSV_GRANDE = 20_000_000
 class PedidoDeDados:
     opcoes: OpcoesDosDados = field(default_factory=OpcoesDosDados)
     regiao: str = "janela"
-    transformacoes: bool = True          # False: os traços sem as transformações (os crus nunca as têm)
+    transformacoes: bool = True  # False: os traços sem as transformações (os crus nunca as têm)
 
     @property
     def valores(self) -> str:
@@ -70,8 +70,7 @@ class ColetaDaVista(QObject):
             fonte = self._fonte(traco)
             if fonte is not None and not traco.receita.cadeia.vazia:
                 r = traco.receita
-                self._estados[traco] = materializacoes.acompanhar((*self._usuario, traco.id), fonte, r.canal,
-                                                                  r.cadeia)
+                self._estados[traco] = materializacoes.acompanhar((*self._usuario, traco.id), fonte, r.canal, r.cadeia)
 
     @property
     def tracos(self) -> list[Traco]:
@@ -107,8 +106,13 @@ class ColetaDaVista(QObject):
         faltam = []
         for traco, estado in self._estados.items():
             if estado.pronta is None:
-                andamento = (f"erro: {estado.erro}" if estado.erro else "na fila" if estado.na_fila
-                             else f"{round(100 * (estado.progresso or 0))} %")
+                andamento = (
+                    f"erro: {estado.erro}"
+                    if estado.erro
+                    else "na fila"
+                    if estado.na_fila
+                    else f"{round(100 * (estado.progresso or 0))} %"
+                )
                 faltam.append(f"{traco.receita.nome} ({andamento})")
         return faltam
 
@@ -129,14 +133,33 @@ class ColetaDaVista(QObject):
                 if estado.pronta is None:
                     raise DadosInvalidos("esperando as transformações de " + ", ".join(self.esperando(pedido)))
                 escala, deslocamento = r.afim(1.0, 0.0)
-                colunas.append(ColunaDeDados(r.nome, estado.pronta.amostras, canal.taxa_hz, escala=escala,
-                                             deslocamento=deslocamento, codigos=False, receita=receita, **comum))
+                colunas.append(
+                    ColunaDeDados(
+                        r.nome,
+                        estado.pronta.amostras,
+                        canal.taxa_hz,
+                        escala=escala,
+                        deslocamento=deslocamento,
+                        codigos=False,
+                        receita=receita,
+                        **comum,
+                    )
+                )
             else:
-                if estado is not None:                  # a cadeia fica na proveniência, como não aplicada
+                if estado is not None:  # a cadeia fica na proveniência, como não aplicada
                     receita = {**receita, "etapas": [], "etapas_nao_aplicadas": receita["etapas"]}
                 escala, deslocamento = r.afim(canal.escala, canal.deslocamento)
-                colunas.append(ColunaDeDados(r.nome, canal.amostras, canal.taxa_hz, escala=escala,
-                                             deslocamento=deslocamento, receita=receita, **comum))
+                colunas.append(
+                    ColunaDeDados(
+                        r.nome,
+                        canal.amostras,
+                        canal.taxa_hz,
+                        escala=escala,
+                        deslocamento=deslocamento,
+                        receita=receita,
+                        **comum,
+                    )
+                )
         return colunas
 
     def regioes(self, regiao: str) -> list[tuple[float, float]] | None:
@@ -199,14 +222,20 @@ class DialogoDeExportarDados(AparecerEsmaecendo, QDialog):
         self.descricao.setObjectName("rotulo_da_propriedade")
         self.descricao.setWordWrap(True)
         self.regiao = Segmentado([self.tr("Janela"), self.tr("Cursores"), self.tr("Captura inteira")])
-        self.valores = Segmentado([self.tr("Como na tela"), self.tr("Sem transformações"),
-                                   self.tr("Códigos do ADC")])
-        self.valores.botao(2).setToolTip(self.tr("Os códigos do ADC no tipo da captura, com a escala e o "
-                                                 "deslocamento de cada coluna para chegar à unidade"))
+        self.valores = Segmentado([self.tr("Como na tela"), self.tr("Sem transformações"), self.tr("Códigos do ADC")])
+        self.valores.botao(2).setToolTip(
+            self.tr(
+                "Os códigos do ADC no tipo da captura, com a escala e o "
+                "deslocamento de cada coluna para chegar à unidade"
+            )
+        )
         self.separador = QComboBox()
         self.separador.setObjectName("separador_do_csv")
-        for sep, nome in ((";", self.tr("ponto e vírgula (;)")), (",", self.tr("vírgula (,)")),
-                          ("\t", self.tr("tabulação"))):
+        for sep, nome in (
+            (";", self.tr("ponto e vírgula (;)")),
+            (",", self.tr("vírgula (,)")),
+            ("\t", self.tr("tabulação")),
+        ):
             self.separador.addItem(nome, sep)
         self.decimal = QComboBox()
         self.decimal.setObjectName("decimal_do_csv")
@@ -231,8 +260,12 @@ class DialogoDeExportarDados(AparecerEsmaecendo, QDialog):
         grade = QGridLayout()
         grade.setHorizontalSpacing(10)
         grade.setVerticalSpacing(8)
-        linhas = [(self.tr("Formato"), self.formato), (None, self.descricao), (self.tr("Região"), self.regiao),
-                  (self.tr("Valores"), self.valores)]
+        linhas = [
+            (self.tr("Formato"), self.formato),
+            (None, self.descricao),
+            (self.tr("Região"), self.regiao),
+            (self.tr("Valores"), self.valores),
+        ]
         self._rotulos_do_csv = []
         for i, (texto, campo) in enumerate(linhas):
             if texto:
@@ -253,7 +286,7 @@ class DialogoDeExportarDados(AparecerEsmaecendo, QDialog):
         coluna.addWidget(self.resumo)
         coluna.addWidget(self.aviso)
         coluna.addWidget(botoes)
-        self.setMinimumWidth(self.fontMetrics().averageCharWidth() * 104)     # os 7 formatos sem cortar o nome
+        self.setMinimumWidth(self.fontMetrics().averageCharWidth() * 104)  # os 7 formatos sem cortar o nome
 
         if coleta.widget.cursores is None:
             self.regiao.habilitar(1, False, self.tr("Os cursores estão desligados (C na vista liga)"))
@@ -276,14 +309,18 @@ class DialogoDeExportarDados(AparecerEsmaecendo, QDialog):
     def pedido(self) -> PedidoDeDados:
         """O pedido como está escolhido (levanta ``DadosInvalidos``, se o separador e o decimal são o mesmo)."""
         valores = VALORES[self.valores.escolhida]
-        opcoes = OpcoesDosDados(list(ed.FORMATOS)[self.formato.escolhida], crus=valores == "crus",
-                                separador=self.separador.currentData(), decimal=self.decimal.currentData())
+        opcoes = OpcoesDosDados(
+            list(ed.FORMATOS)[self.formato.escolhida],
+            crus=valores == "crus",
+            separador=self.separador.currentData(),
+            decimal=self.decimal.currentData(),
+        )
         return PedidoDeDados(opcoes, REGIOES[self.regiao.escolhida], transformacoes=valores == "tela")
 
     def _atualizar(self) -> None:
         formato = list(ed.FORMATOS)[self.formato.escolhida]
         self.descricao.setText(ed.FORMATOS[formato].descricao)
-        for widget in (*self._rotulos_do_csv, self.separador, self.decimal):   # sempre ali: o diálogo não pula
+        for widget in (*self._rotulos_do_csv, self.separador, self.decimal):  # sempre ali: o diálogo não pula
             widget.setEnabled(formato == "csv")
             widget.setToolTip("" if formato == "csv" else self.tr("Só no CSV"))
         try:
@@ -292,26 +329,42 @@ class DialogoDeExportarDados(AparecerEsmaecendo, QDialog):
         except DadosInvalidos as erro:
             faltam = self.coleta.esperando(self._pedido_sem_conferir())
             self.resumo.setText("")
-            self._avisar(str(erro)[:1].upper() + str(erro)[1:] + ("…" if faltam else "."),
-                         "aviso" if faltam else "erro")
+            self._avisar(
+                str(erro)[:1].upper() + str(erro)[1:] + ("…" if faltam else "."), "aviso" if faltam else "erro"
+            )
             self.exportar.setEnabled(False)
             return
         t0 = trecho.t0_s
         ultima = t0 + (trecho.n - 1) / trecho.taxa_hz
-        self.resumo.setText(self.tr("{} coluna(s) × {} linhas, de {} a {} ({}) · ~{}").format(
-            len(trecho.colunas), _milhares(trecho.n), formatar_si(t0, "s", 6), formatar_si(ultima, "s", 6),
-            formatar_si(trecho.n / trecho.taxa_hz, "s", 4), formatar_bytes(tamanho_estimado(trecho, pedido.opcoes))))
+        self.resumo.setText(
+            self.tr("{} coluna(s) × {} linhas, de {} a {} ({}) · ~{}").format(
+                len(trecho.colunas),
+                _milhares(trecho.n),
+                formatar_si(t0, "s", 6),
+                formatar_si(ultima, "s", 6),
+                formatar_si(trecho.n / trecho.taxa_hz, "s", 4),
+                formatar_bytes(tamanho_estimado(trecho, pedido.opcoes)),
+            )
+        )
         if formato == "csv" and trecho.n * len(trecho.colunas) > VALORES_NO_CSV_GRANDE:
-            self._avisar(self.tr("Um CSV deste tamanho é lento de gravar e de abrir; o HDF5, o MAT e o NPZ saem em "
-                                 "segundos e menores."), "aviso")
+            self._avisar(
+                self.tr(
+                    "Um CSV deste tamanho é lento de gravar e de abrir; o HDF5, o MAT e o NPZ saem em "
+                    "segundos e menores."
+                ),
+                "aviso",
+            )
         else:
             self._avisar("", "info")
         self.exportar.setEnabled(True)
 
     def _pedido_sem_conferir(self) -> PedidoDeDados:
         valores = VALORES[self.valores.escolhida]
-        return PedidoDeDados(OpcoesDosDados(list(ed.FORMATOS)[self.formato.escolhida], crus=valores == "crus"),
-                             REGIOES[self.regiao.escolhida], transformacoes=valores == "tela")
+        return PedidoDeDados(
+            OpcoesDosDados(list(ed.FORMATOS)[self.formato.escolhida], crus=valores == "crus"),
+            REGIOES[self.regiao.escolhida],
+            transformacoes=valores == "tela",
+        )
 
     def _avisar(self, texto: str, nivel: str) -> None:
         self.aviso.setText(texto)

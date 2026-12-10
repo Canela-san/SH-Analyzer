@@ -56,7 +56,7 @@ from .correcoes import com_sudo
 from .tarefas import EstadoDaTarefa, TarefaNaPlaca, novo_id
 from .versao import ARQUIVO_DOS_EXECUTAVEIS, CAMINHOS_DO_FIRMWARE, RAIZ_DO_REPOSITORIO, pasta_do_pacote
 
-if TYPE_CHECKING:                       # só a anotação: este módulo não carrega o asyncssh
+if TYPE_CHECKING:  # só a anotação: este módulo não carrega o asyncssh
     from .conexao import ConexaoSSH
 
 log = logging.getLogger(__name__)
@@ -70,22 +70,35 @@ FIRMWARE_DA_PRU = "/lib/firmware/am335x-pru0-fw"
 PINOS = (("P9_31", "pruout"), ("P9_29", "pruout"), ("P9_30", "pruin"), ("P9_28", "pruout"))
 """Os pinos da PRU e os modos, na ordem do ``firmware/setup.sh`` (``tests/placa/test_sh_placa_atualizacao.py`` confere)."""
 TAXA_DA_CONFERENCIA = 400_000
-PASSOS = (("enviar", "Enviar os arquivos"), ("preparar", "Preparar"), ("compilar", "Compilar"),
-          ("guardar", "Guardar a cópia de segurança"), ("instalar", "Instalar"), ("carregar", "Carregar na PRU"),
-          ("conferir", "Conferir"), ("limpar", "Concluir"), ("voltar", "Voltar à versão anterior"))
+PASSOS = (
+    ("enviar", "Enviar os arquivos"),
+    ("preparar", "Preparar"),
+    ("compilar", "Compilar"),
+    ("guardar", "Guardar a cópia de segurança"),
+    ("instalar", "Instalar"),
+    ("carregar", "Carregar na PRU"),
+    ("conferir", "Conferir"),
+    ("limpar", "Concluir"),
+    ("voltar", "Voltar à versão anterior"),
+)
 """Os passos, na ordem, com o nome que a interface mostra (o ``enviar`` é do computador, antes da tarefa)."""
 ATUALIZADA, FALHOU_ANTES, VOLTOU, FALHOU_AO_VOLTAR = 0, 1, 2, 3
-DESFECHOS = {ATUALIZADA: "atualizada", FALHOU_ANTES: "falhou_antes", VOLTOU: "voltou",
-             FALHOU_AO_VOLTAR: "falhou_ao_voltar"}
+DESFECHOS = {
+    ATUALIZADA: "atualizada",
+    FALHOU_ANTES: "falhou_antes",
+    VOLTOU: "voltou",
+    FALHOU_AO_VOLTAR: "falhou_ao_voltar",
+}
 _COPIA = re.compile(r"^[A-Za-z0-9._-]{1,120}$")
 _VERSAO = re.compile(r"[^A-Za-z0-9._-]")
 
 
 # ------------------------------------------------------------------ o firmware que vai
 
+
 @dataclass(frozen=True)
 class ArquivoDoFirmware:
-    caminho: str                          # relativo à pasta do firmware, com "/"
+    caminho: str  # relativo à pasta do firmware, com "/"
     conteudo: bytes
     executavel: bool = False
 
@@ -105,8 +118,8 @@ class FirmwareParaEnviar:
     origem: str
     arquivos: tuple[ArquivoDoFirmware, ...] = ()
     mudancas: tuple[str, ...] = ()
-    pasta_na_placa: str | None = None            # "anterior" e "placa": de onde a placa copia (relativa ao home)
-    hashes_na_placa: tuple[tuple[str, str], ...] = ()     # (caminho no firmware, caminho na pasta de origem)
+    pasta_na_placa: str | None = None  # "anterior" e "placa": de onde a placa copia (relativa ao home)
+    hashes_na_placa: tuple[tuple[str, str], ...] = ()  # (caminho no firmware, caminho na pasta de origem)
 
     @property
     def sujo(self) -> bool:
@@ -131,23 +144,34 @@ def _ler_pasta(pasta: Path, executaveis: set[str] | None = None) -> tuple[Arquiv
     return tuple(arquivos)
 
 
-def firmware_do_aplicativo(raiz: Path = RAIZ_DO_REPOSITORIO, *, pacote: Path | None = None
-                           ) -> FirmwareParaEnviar | None:
+def firmware_do_aplicativo(
+    raiz: Path = RAIZ_DO_REPOSITORIO, *, pacote: Path | None = None
+) -> FirmwareParaEnviar | None:
     """O ``firmware/`` deste aplicativo (ver o módulo); ``None`` fora de um repositório e sem a pasta do pacote.
     ``pacote``: a pasta do aplicativo empacotado (padrão: :func:`~sh_placa.versao.pasta_do_pacote`)."""
     pacote = pacote if pacote is not None else pasta_do_pacote()
     if pacote is not None and (pacote / "firmware" / "VERSAO").is_file():
         lista = pacote / ARQUIVO_DOS_EXECUTAVEIS
         executaveis = set(lista.read_text(encoding="utf-8").split()) if lista.is_file() else None
-        return FirmwareParaEnviar((pacote / "firmware" / "VERSAO").read_text(encoding="utf-8").strip()
-                                  or "sem-versao", "pacote", _ler_pasta(pacote / "firmware", executaveis))
+        return FirmwareParaEnviar(
+            (pacote / "firmware" / "VERSAO").read_text(encoding="utf-8").strip() or "sem-versao",
+            "pacote",
+            _ler_pasta(pacote / "firmware", executaveis),
+        )
     try:
-        lista = subprocess.run(["git", "-C", str(raiz), "ls-files", "-z", "--", "firmware"], capture_output=True,
-                               timeout=10, check=True).stdout
-        descricao = subprocess.run(["git", "-C", str(raiz), "describe", "--always"], capture_output=True, text=True,
-                                   timeout=10, check=True).stdout.strip()
-        status = subprocess.run(["git", "-C", str(raiz), "status", "--porcelain", "--", *CAMINHOS_DO_FIRMWARE],
-                                capture_output=True, text=True, timeout=10, check=True).stdout
+        lista = subprocess.run(
+            ["git", "-C", str(raiz), "ls-files", "-z", "--", "firmware"], capture_output=True, timeout=10, check=True
+        ).stdout
+        descricao = subprocess.run(
+            ["git", "-C", str(raiz), "describe", "--always"], capture_output=True, text=True, timeout=10, check=True
+        ).stdout.strip()
+        status = subprocess.run(
+            ["git", "-C", str(raiz), "status", "--porcelain", "--", *CAMINHOS_DO_FIRMWARE],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=True,
+        ).stdout
     except (OSError, subprocess.SubprocessError) as e:
         log.info("sem o firmware do repositório (%s)", e)
         return None
@@ -156,11 +180,10 @@ def firmware_do_aplicativo(raiz: Path = RAIZ_DO_REPOSITORIO, *, pacote: Path | N
         caminho = raiz / nome
         rel = PurePosixPath(nome).relative_to("firmware").as_posix()
         if rel == "VERSAO" or not caminho.is_file():
-            continue                         # um arquivo apagado na árvore de trabalho não vai
+            continue  # um arquivo apagado na árvore de trabalho não vai
         arquivos.append(ArquivoDoFirmware(rel, caminho.read_bytes(), bool(caminho.stat().st_mode & 0o111)))
     mudancas = tuple(linha[3:] for linha in status.splitlines() if linha.strip())
-    return FirmwareParaEnviar(f"{descricao}-dirty" if mudancas else descricao, "repositorio", tuple(arquivos),
-                              mudancas)
+    return FirmwareParaEnviar(f"{descricao}-dirty" if mudancas else descricao, "repositorio", tuple(arquivos), mudancas)
 
 
 @dataclass(frozen=True)
@@ -172,15 +195,22 @@ class CopiaAnterior:
     bytes: int
     modificado: float | None
     arquivos: tuple[str, ...]
-    codigo: bool                          # tem o código para compilar (o ler_adc.c e o Makefile)
+    codigo: bool  # tem o código para compilar (o ler_adc.c e o Makefile)
     binarios: bool
     pru_instalada: bool
 
     @classmethod
     def do_agente(cls, d: dict) -> CopiaAnterior:
-        return cls(str(d["nome"]), d.get("versao"), int(d.get("bytes") or 0), d.get("modificado"),
-                   tuple(d.get("arquivos") or ()), bool(d.get("codigo")), bool(d.get("binarios")),
-                   bool(d.get("pru_instalada")))
+        return cls(
+            str(d["nome"]),
+            d.get("versao"),
+            int(d.get("bytes") or 0),
+            d.get("modificado"),
+            tuple(d.get("arquivos") or ()),
+            bool(d.get("codigo")),
+            bool(d.get("binarios")),
+            bool(d.get("pru_instalada")),
+        )
 
 
 async def copias_anteriores(cliente: ClienteDoAgente) -> list[CopiaAnterior]:
@@ -201,8 +231,9 @@ def firmware_da_copia(copia: CopiaAnterior, subpastas: dict[str, str] | None = N
             continue
         destino = subpastas.get(rel, rel) if "/" not in rel else rel
         pares.append((destino, rel))
-    return FirmwareParaEnviar(copia.versao or "sem-versao", "anterior", (), (),
-                              f"{PASTA_DAS_ANTERIORES}/{copia.nome}", tuple(sorted(pares)))
+    return FirmwareParaEnviar(
+        copia.versao or "sem-versao", "anterior", (), (), f"{PASTA_DAS_ANTERIORES}/{copia.nome}", tuple(sorted(pares))
+    )
 
 
 def subpastas_do_firmware(firmware: FirmwareParaEnviar | None) -> dict[str, str]:
@@ -214,17 +245,18 @@ def subpastas_do_firmware(firmware: FirmwareParaEnviar | None) -> dict[str, str]
 
 # ------------------------------------------------------------------ o plano
 
+
 @dataclass(frozen=True)
 class PlanoDeAtualizacao:
     firmware: FirmwareParaEnviar
     versao_da_placa: str | None
-    novos: tuple[str, ...]                # não estão na placa
+    novos: tuple[str, ...]  # não estão na placa
     mudados: tuple[str, ...]
     iguais: tuple[str, ...]
-    sobrando: tuple[str, ...]             # do código da placa, fora do firmware novo (ficam)
-    codigo_da_placa: tuple[str, ...]      # o que a cópia de segurança guarda
+    sobrando: tuple[str, ...]  # do código da placa, fora do firmware novo (ficam)
+    codigo_da_placa: tuple[str, ...]  # o que a cópia de segurança guarda
     bytes_a_enviar: int
-    pru_igual: bool | None                # o firmware instalado na PRU é o compilado na placa
+    pru_igual: bool | None  # o firmware instalado na PRU é o compilado na placa
 
     @property
     def nada_muda(self) -> bool:
@@ -243,8 +275,17 @@ async def planejar(cliente: ClienteDoAgente, firmware: FirmwareParaEnviar) -> Pl
     pru_igual = None if not instalada or not fw_pru else instalada == fw_pru
     if firmware.origem in ("anterior", "placa"):
         caminhos = firmware.caminhos
-        return PlanoDeAtualizacao(firmware, placa.get("versao"), (), (), caminhos,
-                                  tuple(sorted(set(dela) - set(caminhos))), tuple(sorted(dela)), 0, pru_igual)
+        return PlanoDeAtualizacao(
+            firmware,
+            placa.get("versao"),
+            (),
+            (),
+            caminhos,
+            tuple(sorted(set(dela) - set(caminhos))),
+            tuple(sorted(dela)),
+            0,
+            pru_igual,
+        )
     novos, mudados, iguais = [], [], []
     for a in firmware.arquivos:
         if a.caminho not in dela:
@@ -254,12 +295,21 @@ async def planejar(cliente: ClienteDoAgente, firmware: FirmwareParaEnviar) -> Pl
         else:
             iguais.append(a.caminho)
     vao = set(novos) | set(mudados)
-    return PlanoDeAtualizacao(firmware, placa.get("versao"), tuple(novos), tuple(mudados), tuple(iguais),
-                              tuple(sorted(set(dela) - {a.caminho for a in firmware.arquivos})), tuple(sorted(dela)),
-                              sum(len(a.conteudo) for a in firmware.arquivos if a.caminho in vao), pru_igual)
+    return PlanoDeAtualizacao(
+        firmware,
+        placa.get("versao"),
+        tuple(novos),
+        tuple(mudados),
+        tuple(iguais),
+        tuple(sorted(set(dela) - {a.caminho for a in firmware.arquivos})),
+        tuple(sorted(dela)),
+        sum(len(a.conteudo) for a in firmware.arquivos if a.caminho in vao),
+        pru_igual,
+    )
 
 
 # ------------------------------------------------------------------ o roteiro da placa
+
 
 def _lista(nome: str, itens: Iterable[str]) -> str:
     return f"{nome}=(" + " ".join(shlex.quote(i) for i in itens) + ")\n"
@@ -440,18 +490,39 @@ def roteiro_da_atualizacao(plano: PlanoDeAtualizacao, id_: str, carimbo: str | N
         origem = PASTA_DO_FIRMWARE
         hashes = [f"{a.sha256}  {a.caminho}" for a in f.arquivos]
     novos = [c for c in f.caminhos if c not in plano.codigo_da_placa]
-    pinos = "".join(f"    config-pin {pino} {modo} > /dev/null || {{ passo carregar falhou \"o config-pin {pino} "
-                    f"{modo} falhou\"; return 1; }}\n" for pino, modo in PINOS)
-    listas = (_lista("CODIGO", f.caminhos) + _lista("DESTINOS", [d for d, _o in pares])
-              + _lista("ORIGENS", [o for _d, o in pares]) + _lista("HASHES", hashes)
-              + _lista("DA_PLACA", plano.codigo_da_placa) + _lista("NOVOS", novos))
-    return _ROTEIRO.format(pasta=PASTA_DO_FIRMWARE, preparo=f"{PASTA_DA_PREPARACAO}/{id_}",
-                           anteriores=PASTA_DAS_ANTERIORES, origem=origem, firmware_da_pru=FIRMWARE_DA_PRU,
-                           versao_nova=shlex.quote(f.versao), versao_antiga=shlex.quote(plano.versao_da_placa or ""),
-                           listas=listas, binarios=" ".join(BINARIOS), pru_na_copia=PRU_INSTALADA_NA_COPIA,
-                           pinos=pinos, taxa=TAXA_DA_CONFERENCIA, atualizada=ATUALIZADA, falhou_antes=FALHOU_ANTES,
-                           voltou=VOLTOU, falhou_ao_voltar=FALHOU_AO_VOLTAR, carimbo=carimbo,
-                           prazo=PRAZO_DA_PRU_NO_BOOT_S)
+    pinos = "".join(
+        f'    config-pin {pino} {modo} > /dev/null || {{ passo carregar falhou "o config-pin {pino} '
+        f'{modo} falhou"; return 1; }}\n'
+        for pino, modo in PINOS
+    )
+    listas = (
+        _lista("CODIGO", f.caminhos)
+        + _lista("DESTINOS", [d for d, _o in pares])
+        + _lista("ORIGENS", [o for _d, o in pares])
+        + _lista("HASHES", hashes)
+        + _lista("DA_PLACA", plano.codigo_da_placa)
+        + _lista("NOVOS", novos)
+    )
+    return _ROTEIRO.format(
+        pasta=PASTA_DO_FIRMWARE,
+        preparo=f"{PASTA_DA_PREPARACAO}/{id_}",
+        anteriores=PASTA_DAS_ANTERIORES,
+        origem=origem,
+        firmware_da_pru=FIRMWARE_DA_PRU,
+        versao_nova=shlex.quote(f.versao),
+        versao_antiga=shlex.quote(plano.versao_da_placa or ""),
+        listas=listas,
+        binarios=" ".join(BINARIOS),
+        pru_na_copia=PRU_INSTALADA_NA_COPIA,
+        pinos=pinos,
+        taxa=TAXA_DA_CONFERENCIA,
+        atualizada=ATUALIZADA,
+        falhou_antes=FALHOU_ANTES,
+        voltou=VOLTOU,
+        falhou_ao_voltar=FALHOU_AO_VOLTAR,
+        carimbo=carimbo,
+        prazo=PRAZO_DA_PRU_NO_BOOT_S,
+    )
 
 
 async def enviar(conexao: ConexaoSSH, plano: PlanoDeAtualizacao, id_: str, ao_enviar=None) -> int:
@@ -461,11 +532,13 @@ async def enviar(conexao: ConexaoSSH, plano: PlanoDeAtualizacao, id_: str, ao_en
     if f.origem in ("anterior", "placa"):
         return 0
     preparo = f"{PASTA_DA_PREPARACAO}/{id_}"
-    r = await conexao.executar(f'rm -rf {shlex.quote(preparo)} && mkdir -p {shlex.quote(preparo)} && printf "%s" "$HOME"',
-                               descricao="preparar a pasta da atualização do firmware")
+    r = await conexao.executar(
+        f'rm -rf {shlex.quote(preparo)} && mkdir -p {shlex.quote(preparo)} && printf "%s" "$HOME"',
+        descricao="preparar a pasta da atualização do firmware",
+    )
     if r.codigo != 0 or not r.saida.startswith("/"):
         raise ErroDaPlaca(f"não deu para criar ~/{preparo} na placa: {(r.erro or r.saida).strip()[:200]}")
-    absoluta = f"{r.saida.rstrip('/')}/{preparo}"   # o SFTP com o caminho inteiro (o do simulador não começa no home)
+    absoluta = f"{r.saida.rstrip('/')}/{preparo}"  # o SFTP com o caminho inteiro (o do simulador não começa no home)
     vao = [a for a in f.arquivos if a.caminho in set(plano.novos) | set(plano.mudados)]
     sftp = await conexao.sftp()
     total = 0
@@ -483,17 +556,20 @@ async def enviar(conexao: ConexaoSSH, plano: PlanoDeAtualizacao, id_: str, ao_en
     return total
 
 
-async def atualizar(conexao: ConexaoSSH, plano: PlanoDeAtualizacao, senha_do_sudo: str, *, id_: str | None = None,
-                    ao_enviar=None) -> TarefaNaPlaca:
+async def atualizar(
+    conexao: ConexaoSSH, plano: PlanoDeAtualizacao, senha_do_sudo: str, *, id_: str | None = None, ao_enviar=None
+) -> TarefaNaPlaca:
     """Envia o que muda e lança a tarefa da atualização (destacada; acompanhe com :meth:`TarefaNaPlaca.acompanhar`
     e leia o desfecho com :func:`desfecho`)."""
     id_ = id_ or novo_id(TIPO)
     await enviar(conexao, plano, id_, ao_enviar)
-    titulo = {"anterior": f"Voltar o firmware a {plano.firmware.versao}",
-              "placa": "Compilar e carregar de novo o firmware da placa"}.get(
-        plano.firmware.origem, f"Atualizar o firmware para {plano.firmware.versao}")
-    return await TarefaNaPlaca.lancar(conexao, TIPO, titulo, roteiro_da_atualizacao(plano, id_),
-                                      senha_do_sudo=senha_do_sudo, id_=id_)
+    titulo = {
+        "anterior": f"Voltar o firmware a {plano.firmware.versao}",
+        "placa": "Compilar e carregar de novo o firmware da placa",
+    }.get(plano.firmware.origem, f"Atualizar o firmware para {plano.firmware.versao}")
+    return await TarefaNaPlaca.lancar(
+        conexao, TIPO, titulo, roteiro_da_atualizacao(plano, id_), senha_do_sudo=senha_do_sudo, id_=id_
+    )
 
 
 @dataclass(frozen=True)
@@ -515,9 +591,13 @@ def desfecho(e: EstadoDaTarefa) -> Desfecho:
     por_que = f"{dict(PASSOS).get(falha.nome, falha.nome)}: {falha.texto}" if falha else ""
     if e.interrompida:
         ultimo = e.passos[-1].nome if e.passos else "preparar"
-        return Desfecho("interrompida", versao, copia,
-                        f"a atualização foi interrompida no passo {dict(PASSOS).get(ultimo, ultimo)} (a placa "
-                        f"desligou ou reiniciou?)" + (f"; a cópia de segurança está em {copia}" if copia else ""))
+        return Desfecho(
+            "interrompida",
+            versao,
+            copia,
+            f"a atualização foi interrompida no passo {dict(PASSOS).get(ultimo, ultimo)} (a placa "
+            f"desligou ou reiniciou?)" + (f"; a cópia de segurança está em {copia}" if copia else ""),
+        )
     if not e.terminou:
         return Desfecho("rodando", versao, copia, "a atualização ainda roda na placa")
     estado = DESFECHOS.get(e.codigo, "falhou_antes")
@@ -526,8 +606,12 @@ def desfecho(e: EstadoDaTarefa) -> Desfecho:
     if estado == "voltou":
         return Desfecho(estado, versao, copia, f"o firmware novo falhou ({por_que}); a placa voltou a {versao}", aviso)
     if estado == "falhou_ao_voltar":
-        return Desfecho(estado, versao, copia, f"o firmware novo falhou e a placa não voltou sozinha ({por_que}); a "
-                                               f"cópia de segurança está em {copia}")
+        return Desfecho(
+            estado,
+            versao,
+            copia,
+            f"o firmware novo falhou e a placa não voltou sozinha ({por_que}); a cópia de segurança está em {copia}",
+        )
     return Desfecho(estado, versao, copia, f"nada mudou na placa ({por_que or f'código {e.codigo}'})")
 
 
@@ -556,15 +640,23 @@ def roteiro_de_recarregar() -> str:
     """O "Recarregar a PRU" do diagnóstico (o passo do ``setup.sh``): o ``fw_pru.out`` compilado da pasta instalado
     em ``/lib/firmware`` (o sudo), os pinos e a PRU ligada de novo."""
     pinos = "".join(f"config-pin {pino} {modo} > /dev/null || exit 1\n" for pino, modo in PINOS)
-    return com_sudo("true\n" + _RECARREGAR.format(pasta=PASTA_DO_FIRMWARE, firmware_da_pru=FIRMWARE_DA_PRU,
-                                                   pinos=pinos, prazo=PRAZO_DA_PRU_NO_BOOT_S))
+    return com_sudo(
+        "true\n"
+        + _RECARREGAR.format(
+            pasta=PASTA_DO_FIRMWARE, firmware_da_pru=FIRMWARE_DA_PRU, pinos=pinos, prazo=PRAZO_DA_PRU_NO_BOOT_S
+        )
+    )
 
 
 async def recarregar_a_pru(conexao: ConexaoSSH, senha_do_sudo: str) -> str:
     from .correcoes import SAIDA_SEM_DIRETORIO, SAIDA_SENHA_RECUSADA, ErroDoSudo
 
-    r = await conexao.executar(roteiro_de_recarregar(), entrada=senha_do_sudo + "\n", tempo_limite=60,
-                               descricao="recarregar o firmware da PRU0 (sudo)")
+    r = await conexao.executar(
+        roteiro_de_recarregar(),
+        entrada=senha_do_sudo + "\n",
+        tempo_limite=60,
+        descricao="recarregar o firmware da PRU0 (sudo)",
+    )
     if r.codigo == SAIDA_SENHA_RECUSADA:
         raise ErroDoSudo("a placa recusou a senha do sudo", senha_recusada=True)
     if r.codigo == SAIDA_SEM_DIRETORIO:
@@ -579,8 +671,10 @@ async def apagar_copia(conexao: ConexaoSSH, nome: str) -> None:
     if not _COPIA.match(nome) or nome in (".", ".."):
         raise ValueError(f"nome de cópia inválido: {nome!r}")
     alvo = f"{PASTA_DAS_ANTERIORES}/{nome}"
-    r = await conexao.executar(f"[ -d {shlex.quote(alvo)} ] && rm -rf -- {shlex.quote(alvo)}",
-                               descricao=f"apagar a cópia anterior do firmware {nome}")
+    r = await conexao.executar(
+        f"[ -d {shlex.quote(alvo)} ] && rm -rf -- {shlex.quote(alvo)}",
+        descricao=f"apagar a cópia anterior do firmware {nome}",
+    )
     if r.codigo != 0:
         raise ErroDaPlaca(f"não deu para apagar a cópia {nome} (código {r.codigo})")
 
@@ -588,5 +682,6 @@ async def apagar_copia(conexao: ConexaoSSH, nome: str) -> None:
 def firmware_da_placa(plano_codigo: Iterable[str], versao: str | None) -> FirmwareParaEnviar:
     """O próprio código da placa, para compilar e carregar de novo (o ``setup.sh`` pelo aplicativo)."""
     caminhos = tuple(sorted(plano_codigo))
-    return FirmwareParaEnviar(versao or "sem-versao", "placa", (), (), PASTA_DO_FIRMWARE,
-                              tuple((c, c) for c in caminhos))
+    return FirmwareParaEnviar(
+        versao or "sem-versao", "placa", (), (), PASTA_DO_FIRMWARE, tuple((c, c) for c in caminhos)
+    )

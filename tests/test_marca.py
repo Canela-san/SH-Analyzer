@@ -27,7 +27,8 @@ def test_svgs_commitados_sao_os_que_o_script_gera(gm):
         commitado = RAIZ / "docs" / "images" / nome
         assert commitado.exists(), f"{nome}: rode 'uv run report/gerar_marca.py' e commite o SVG"
         assert commitado.read_bytes() == conteudo.encode("utf-8"), (
-            f"{nome} difere do que report/gerar_marca.py gera: rode o script e commite o SVG")
+            f"{nome} difere do que report/gerar_marca.py gera: rode o script e commite o SVG"
+        )
 
 
 def test_svgs_sao_xml_valido_com_titulo_e_descricao(gm):
@@ -49,4 +50,5 @@ def test_a_interface_grafica_leva_o_icone_atual():
     for nome in ("app-icon.svg", "app-icon-small.svg"):
         copia = RAIZ / "scripts" / "sh_analyzer_gui" / "recursos" / nome
         assert copia.read_bytes() == (RAIZ / "docs" / "images" / nome).read_bytes(), (
-            f"{copia.relative_to(RAIZ)} difere de docs/images/{nome}: copie o de docs/images/")
+            f"{copia.relative_to(RAIZ)} difere de docs/images/{nome}: copie o de docs/images/"
+        )

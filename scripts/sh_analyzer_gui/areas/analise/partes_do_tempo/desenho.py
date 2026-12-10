@@ -44,12 +44,12 @@ class DesenhoDaVistaDeTempo:
             faixa = self.faixas.pop(numero)
             for item in list(self.itens.values()):
                 if item.getViewBox() is faixa.getViewBox():
-                    self._tirar_item(item)          # volta abaixo, na faixa nova
+                    self._tirar_item(item)  # volta abaixo, na faixa nova
             if faixa is principal_antes:
                 faixa.getViewBox().sigXRangeChanged.disconnect(self._tempo_mudou)
             self.grafico.removeItem(faixa)
             faixa.ligada_a = None
-            faixa.deleteLater()                     # fora da cena, ela não teria quem a apagasse
+            faixa.deleteLater()  # fora da cena, ela não teria quem a apagasse
         # 3. As que faltam entram; a ordem das linhas segue o número da faixa.
         ordem_antes = list(self.faixas)
         for numero in desejadas:
@@ -89,8 +89,9 @@ class DesenhoDaVistaDeTempo:
                 faixa.hideAxis("bottom")
                 faixa.rotulo_x = None
         for numero, faixa in self.faixas.items():
-            faixa.escalas.definir_itens({t: self.itens[t] for t in tracos if self.faixa_de(t) == numero and
-                                         t in self.itens})
+            faixa.escalas.definir_itens(
+                {t: self.itens[t] for t in tracos if self.faixa_de(t) == numero and t in self.itens}
+            )
         self._rotular_faixas()
         self._converter_o_tempo()
 
@@ -114,7 +115,7 @@ class DesenhoDaVistaDeTempo:
         self._espera_das_divisoes.start()
         self._selecao_mudou(self.selecao.tracos)
         self._por_cursores()
-        self.ferramentas.atualizar()                 # a grade e os valores nas faixas novas
+        self.ferramentas.atualizar()  # a grade e os valores nas faixas novas
         self.anotacoes.refazer()
         self._espera_da_medida.start()
 
@@ -138,7 +139,7 @@ class DesenhoDaVistaDeTempo:
         guardam a linha antiga, e uma nova cairia em cima de uma ocupada)."""
         ordem = list(self.faixas)
         layout = self.grafico.ci
-        if not compactar and ordem[:len(ordem_antes)] == ordem_antes:
+        if not compactar and ordem[: len(ordem_antes)] == ordem_antes:
             for linha in range(len(ordem_antes), len(ordem)):
                 layout.addItem(self.faixas[ordem[linha]], row=linha, col=0)
             return
@@ -172,7 +173,7 @@ class DesenhoDaVistaDeTempo:
         faixa.grade = grade
         faixa.ligada_a = None
         caixa.clicada.connect(self._clicou)
-        caixa.sigYRangeChanged.connect(self._pedir_divisoes)       # a escala por divisão do Y
+        caixa.sigYRangeChanged.connect(self._pedir_divisoes)  # a escala por divisão do Y
         caixa.sigResized.connect(self._pedir_divisoes)
         caixa.centroPedido.connect(self._centro_pedido)
         caixa.arrastoComAlt.connect(lambda x0, y0, x, fase, c=caixa: self._arrastar_no_tempo(c, x0, y0, x, fase))
@@ -201,8 +202,9 @@ class DesenhoDaVistaDeTempo:
             if traco is None or self._canal_do(traco) is None:
                 continue
             grandeza, unidade = self.grandeza_e_unidade(traco)
-            mistura = (len({self.grandeza_e_unidade(t)[1] for t in dela if self._canal_do(t) is not None}) > 1
-                       or any(not escalas.escala(t).comum for t in dela))
+            mistura = len({self.grandeza_e_unidade(t)[1] for t in dela if self._canal_do(t) is not None}) > 1 or any(
+                not escalas.escala(t).comum for t in dela
+            )
             cor = cor_do_traco(traco.receita.cor, tema)[0] if mistura else None
             rotulo = (idioma.t(grandeza) if grandeza else self.tr("valor"), unidade, cor)
             if faixa.rotulo_y != rotulo:
@@ -243,7 +245,7 @@ class DesenhoDaVistaDeTempo:
         return unidades.do_traco(traco.receita.unidade, canal.unidade, canal.nome_grandeza)
 
     def igualar_escalas(self) -> None:
-        """"Mesma escala": os selecionados (sem seleção, todos os traços) voltam à escala comum da faixa."""
+        """ "Mesma escala": os selecionados (sem seleção, todos os traços) voltam à escala comum da faixa."""
         tracos = self._tracos_selecionados_aqui() or list(self.itens)
         for faixa in self.faixas.values():
             faixa.escalas.igualar(tracos)
@@ -289,10 +291,13 @@ class DesenhoDaVistaDeTempo:
         for traco, chip in self.chips.items():
             chip.definir(escala=estado_do_chip(*self._travado_e_comum(traco)))
         selecionados = self._tracos_selecionados_aqui()
-        atualizar_acoes_da_escala(self.acao_destravar, self.acao_igualar,
-                                  [self._travado_e_comum(t) for t in selecionados],
-                                  [self._travado_e_comum(t) for t in (selecionados or list(self.itens))],
-                                  com_tempo=True)
+        atualizar_acoes_da_escala(
+            self.acao_destravar,
+            self.acao_igualar,
+            [self._travado_e_comum(t) for t in selecionados],
+            [self._travado_e_comum(t) for t in (selecionados or list(self.itens))],
+            com_tempo=True,
+        )
         self._rotular_faixas()
         self._converter_o_tempo()
         self._espera_das_divisoes.start()
@@ -316,9 +321,18 @@ class DesenhoDaVistaDeTempo:
         estado = self._acompanhar(traco)
         piramide, amostras, inicio = self._dados(traco, estado)
         escala, deslocamento = self._afim(traco)
-        item = TracoLOD(piramide, amostras, canal.taxa_hz, t0=r.deslocamento_s, escala=escala,
-                        deslocamento=deslocamento, cor=cor_do_traco(r.cor, aparencia().tema)[0], nome=r.nome,
-                        inicio=inicio, n_total=len(canal.amostras))
+        item = TracoLOD(
+            piramide,
+            amostras,
+            canal.taxa_hz,
+            t0=r.deslocamento_s,
+            escala=escala,
+            deslocamento=deslocamento,
+            cor=cor_do_traco(r.cor, aparencia().tema)[0],
+            nome=r.nome,
+            inicio=inicio,
+            n_total=len(canal.amostras),
+        )
         item.setVisible(r.visivel)
         com_dados = self._faixa_com_dados(faixa)
         faixa.addItem(item)
@@ -373,13 +387,16 @@ class DesenhoDaVistaDeTempo:
         if faixa is None:
             return
         escalas = faixa.escalas
-        limites = [escalas.limites_na_vista(traco, item.dataBounds(1)) for traco, item in self.itens.items()
-                   if self.faixa_de(traco) == numero_da_faixa and item.dados[0].n_amostras and escalas.travado(traco)]
+        limites = [
+            escalas.limites_na_vista(traco, item.dataBounds(1))
+            for traco, item in self.itens.items()
+            if self.faixa_de(traco) == numero_da_faixa and item.dados[0].n_amostras and escalas.travado(traco)
+        ]
         if limites:
             y0, y1 = min(a for a, _ in limites), max(b for _, b in limites)
             faixa.getViewBox().setYRange(y0, y1 if y1 > y0 else y0 + 1e-12, padding=0.05)
             pedido = self._ys_pedidos.pop(numero_da_faixa, None)
-            if pedido is not None:                   # o Y que o projeto guardou fica no lugar do ajuste
+            if pedido is not None:  # o Y que o projeto guardou fica no lugar do ajuste
                 faixa.getViewBox().setYRange(*pedido, padding=0)
 
     def ys_das_faixas(self) -> tuple[tuple[int, float, float], ...]:
@@ -393,8 +410,9 @@ class DesenhoDaVistaDeTempo:
             if not y1 > y0:
                 continue
             faixa = self.faixas.get(int(numero))
-            tem_dados = faixa is not None and any(self.faixa_de(t) == numero and i.dados[0].n_amostras
-                                                  for t, i in self.itens.items())
+            tem_dados = faixa is not None and any(
+                self.faixa_de(t) == numero and i.dados[0].n_amostras for t, i in self.itens.items()
+            )
             if tem_dados:
                 faixa.getViewBox().setYRange(y0, y1, padding=0)
             else:
@@ -410,8 +428,14 @@ class DesenhoDaVistaDeTempo:
         if modelo is None:
             self.minimapa.definir_traco(None)
             return
-        self.minimapa.definir_traco(modelo._piramide, modelo._amostras, modelo._taxa, t0=modelo._origem,
-                                    escala=modelo._escala, deslocamento=modelo._deslocamento)
+        self.minimapa.definir_traco(
+            modelo._piramide,
+            modelo._amostras,
+            modelo._taxa,
+            t0=modelo._origem,
+            escala=modelo._escala,
+            deslocamento=modelo._deslocamento,
+        )
         self._acompanhar_no_minimapa()
 
     def _janela_no_minimapa(self) -> tuple[float, float] | None:
@@ -445,7 +469,7 @@ class DesenhoDaVistaDeTempo:
         """A captura inteira no tempo, e cada faixa ajustada no Y (os traços de escala própria, cada um na altura
         inteira da faixa)."""
         faixas = list(self.faixas.values())
-        saltar([f.escalas.caixa for f in faixas], lambda: [f.escalas.ajustar(0.02) for f in faixas])   # MOV-06
+        saltar([f.escalas.caixa for f in faixas], lambda: [f.escalas.ajustar(0.02) for f in faixas])  # MOV-06
 
     def mostrar_tempo(self, inicio: float, fim: float, animar: bool = False) -> None:
         """Mostra ``[inicio, fim]`` (s) no tempo, sem mexer no Y (os eixos ligados da grade, a janela do projeto).
@@ -498,7 +522,7 @@ class DesenhoDaVistaDeTempo:
         self._cursores.aplicar_tema(t)
         self.anotacoes.refazer()
         for faixa in self.faixas.values():
-            faixa.rotulo_y = faixa.rotulo_x = None   # a cor do rótulo segue a do traço, que muda com o tema
+            faixa.rotulo_y = faixa.rotulo_x = None  # a cor do rótulo segue a do traço, que muda com o tema
         self._rotular_faixas()
         self._converter_o_tempo()
         # Os números escritos (o separador decimal pode ter mudado): a informação e o resumo dos chips.

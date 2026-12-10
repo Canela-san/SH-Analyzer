@@ -36,8 +36,8 @@ HISTERESE = 0.1
 PICO_A_PICO_MINIMO_CODIGOS = 16
 """Abaixo disto (em códigos do ADC), o sinal não tem frequência para medir."""
 SUBIDAS_MINIMAS = 4
-DISCO_QUASE_CHEIO_KIB = 204_800                # 200 MiB, o do conferir.sh
-PROTOCOLO_COM_A_ACOMODACAO = 5                 # a PRU de 11/11/2026 em diante espera o ADC acomodar a faixa
+DISCO_QUASE_CHEIO_KIB = 204_800  # 200 MiB, o do conferir.sh
+PROTOCOLO_COM_A_ACOMODACAO = 5  # a PRU de 11/11/2026 em diante espera o ADC acomodar a faixa
 
 
 def faixa_para_o_pico(pico_v: float) -> float:
@@ -54,14 +54,14 @@ class NivelDoCanal:
     """O sinal de um canal na conferência, em volts no pino do ADC."""
 
     canal: int
-    faixa_v: float                      # a faixa total com que a captura foi feita
+    faixa_v: float  # a faixa total com que a captura foi feita
     amostras: int
     minimo_v: float
     maximo_v: float
     media_v: float
-    rms_v: float                        # sem o DC
-    saturadas: int                      # as amostras no fundo de escala (o código 0 ou o 65535)
-    frequencia_hz: float | None         # None: sem um sinal periódico para medir
+    rms_v: float  # sem o DC
+    saturadas: int  # as amostras no fundo de escala (o código 0 ou o 65535)
+    frequencia_hz: float | None  # None: sem um sinal periódico para medir
 
     @property
     def vpp_v(self) -> float:
@@ -183,9 +183,9 @@ def frequencia_pelas_subidas(codigos: np.ndarray, taxa_hz: float) -> float | Non
         return None
     meio, h = (minimo + maximo) / 2, HISTERESE * pp
     anterior, atual = c[:-1], c[1:]
-    candidatas = np.flatnonzero((anterior < meio) & (atual >= meio)) + 1     # i: c[i-1] < meio <= c[i]
+    candidatas = np.flatnonzero((anterior < meio) & (atual >= meio)) + 1  # i: c[i-1] < meio <= c[i]
     marcas = np.where(anterior < meio - h, np.arange(c.size - 1), -1)
-    armada_desde = np.maximum.accumulate(marcas)                             # a última amostra k abaixo, até i-1
+    armada_desde = np.maximum.accumulate(marcas)  # a última amostra k abaixo, até i-1
     instantes = []
     ultima = 0
     for i in candidatas:
@@ -204,9 +204,17 @@ def medir_canal(codigos: np.ndarray, canal: int, faixa_v: float, taxa_hz: float)
         return NivelDoCanal(canal, faixa_v, 0, math.nan, math.nan, math.nan, math.nan, 0, None)
     lsb = faixa_v / 65536
     x = c.astype(np.float64)
-    return NivelDoCanal(canal, faixa_v, int(c.size), (float(x.min()) - 32768) * lsb, (float(x.max()) - 32768) * lsb,
-                        (float(x.mean()) - 32768) * lsb, float(x.std()) * lsb,
-                        int(np.count_nonzero((c == 0) | (c == 65535))), frequencia_pelas_subidas(c, taxa_hz))
+    return NivelDoCanal(
+        canal,
+        faixa_v,
+        int(c.size),
+        (float(x.min()) - 32768) * lsb,
+        (float(x.max()) - 32768) * lsb,
+        (float(x.mean()) - 32768) * lsb,
+        float(x.std()) * lsb,
+        int(np.count_nonzero((c == 0) | (c == 65535))),
+        frequencia_pelas_subidas(c, taxa_hz),
+    )
 
 
 def conferir_captura(caminho: Path) -> Conferencia:
@@ -223,9 +231,12 @@ def conferir_captura(caminho: Path) -> Conferencia:
     amostras = np.memmap(caminho, dtype="<u2", mode="r", offset=cabecalho.tamanho_cabecalho, shape=(n,))
     k = cabecalho.num_canais
     taxa_por_canal = cabecalho.pru_clock_hz / cabecalho.sample_period_ticks / k
-    faixas = [FAIXAS_ADC_TOTAL_V.get(codigo, FAIXA_LEGADA_V) for codigo in cabecalho.faixa_adc_codigo_por_canal] or \
-        [FAIXA_LEGADA_V] * k
-    canais = tuple(medir_canal(np.asarray(amostras[j::k]), canal, faixas[j], taxa_por_canal)
-                   for j, canal in enumerate(cabecalho.lista_canais))
+    faixas = [FAIXAS_ADC_TOTAL_V.get(codigo, FAIXA_LEGADA_V) for codigo in cabecalho.faixa_adc_codigo_por_canal] or [
+        FAIXA_LEGADA_V
+    ] * k
+    canais = tuple(
+        medir_canal(np.asarray(amostras[j::k]), canal, faixas[j], taxa_por_canal)
+        for j, canal in enumerate(cabecalho.lista_canais)
+    )
     del amostras
     return Conferencia(cabecalho, canais)

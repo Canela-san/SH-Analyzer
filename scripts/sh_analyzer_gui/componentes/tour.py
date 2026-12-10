@@ -29,7 +29,7 @@ from ..tema.aplicar import aparencia
 CHAVE_DO_TOUR = "ajuda/tour"
 VISTO = "visto"
 INTERVALO_MS = 400
-FOLGA = 6              # px entre o alvo e a borda do buraco
+FOLGA = 6  # px entre o alvo e a borda do buraco
 LARGURA_DO_CARTAO = 320
 
 
@@ -42,10 +42,10 @@ class EtapaDoTour:
     id: str
     titulo: str
     texto: str
-    alvo: Callable[[], QWidget | None]          # o que o buraco mostra (sem alvo à vista: o cartão no meio)
+    alvo: Callable[[], QWidget | None]  # o que o buraco mostra (sem alvo à vista: o cartão no meio)
     feito: Callable[[], bool] = lambda: False
     fazer: Callable[[], None] | None = None
-    botao: str = ""                             # o texto do botão que faz a etapa pelo usuário
+    botao: str = ""  # o texto do botão que faz a etapa pelo usuário
     preparar: Callable[[], None] | None = None  # antes de mostrar a etapa (trazer a vista do alvo à frente)
 
 
@@ -116,7 +116,7 @@ class CartaoDoTour(QFrame):
         self.proximo = QPushButton()
         self.proximo.setObjectName("proxima_etapa")
         self.proximo.setDefault(True)
-        botoes = QHBoxLayout()                    # o botão da etapa tem a linha dele: o texto cabe inteiro
+        botoes = QHBoxLayout()  # o botão da etapa tem a linha dele: o texto cabe inteiro
         botoes.setSpacing(6)
         botoes.addWidget(self.pular)
         botoes.addStretch(1)
@@ -141,7 +141,8 @@ class CartaoDoTour(QFrame):
             f"border-radius: 10px; }}"
             f"QLabel#contador_do_tour {{ color: {t.mudo}; }}"
             f"QLabel#titulo_do_tour {{ font-weight: 600; }}"
-            f"QLabel#texto_do_tour {{ color: {t.texto2}; }}")
+            f"QLabel#texto_do_tour {{ color: {t.texto2}; }}"
+        )
 
 
 class Tour(QObject):
@@ -237,7 +238,7 @@ class Tour(QObject):
     def _feita(etapa: EtapaDoTour) -> bool:
         try:
             return bool(etapa.feito())
-        except RuntimeError:              # um widget da janela que já se foi
+        except RuntimeError:  # um widget da janela que já se foi
             return False
 
     def _conferir(self) -> None:
@@ -245,7 +246,7 @@ class Tour(QObject):
         if etapa is None:
             return
         if not self._feita_no_comeco and self._feita(etapa):
-            self.proximo()                # o usuário fez o que a etapa pedia
+            self.proximo()  # o usuário fez o que a etapa pedia
             return
         self._posicionar()
 
@@ -269,13 +270,13 @@ class Tour(QObject):
         janela = self.janela.rect().adjusted(8, 8, -8, -8)
         if buraco.isNull():
             pos = janela.center() - QPoint(tamanho.width() // 2, tamanho.height() // 2)
-        elif janela.bottom() - buraco.bottom() >= tamanho.height() + 8:          # embaixo
+        elif janela.bottom() - buraco.bottom() >= tamanho.height() + 8:  # embaixo
             pos = QPoint(buraco.left(), buraco.bottom() + 8)
-        elif buraco.top() - janela.top() >= tamanho.height() + 8:                # em cima
+        elif buraco.top() - janela.top() >= tamanho.height() + 8:  # em cima
             pos = QPoint(buraco.left(), buraco.top() - 8 - tamanho.height())
-        elif janela.right() - buraco.right() >= tamanho.width() + 8:             # à direita
+        elif janela.right() - buraco.right() >= tamanho.width() + 8:  # à direita
             pos = QPoint(buraco.right() + 8, buraco.top())
-        else:                                                                    # à esquerda (ou por cima, no fim)
+        else:  # à esquerda (ou por cima, no fim)
             pos = QPoint(buraco.left() - 8 - tamanho.width(), buraco.top())
         pos.setX(max(janela.left(), min(pos.x(), janela.right() - tamanho.width())))
         pos.setY(max(janela.top(), min(pos.y(), janela.bottom() - tamanho.height())))
@@ -286,7 +287,7 @@ class Tour(QObject):
 
     def eventFilter(self, objeto, evento) -> bool:
         if objeto is self.janela and evento.type() == QEvent.Type.Resize and self.ativo:
-            QTimer.singleShot(0, self._posicionar)        # depois de o layout da janela se acomodar
+            QTimer.singleShot(0, self._posicionar)  # depois de o layout da janela se acomodar
         return False
 
 

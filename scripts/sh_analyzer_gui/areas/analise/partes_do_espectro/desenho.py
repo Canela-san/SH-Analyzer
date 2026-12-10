@@ -36,8 +36,13 @@ class DesenhoDaVistaDeEspectro:
                 regiao.setZValue(-20)
                 for linha in regiao.lines:
                     linha.setPen(pg.mkPen(None))
-                rotulo = pg.InfiniteLine(angle=90, movable=False, pen=pg.mkPen(None), label=nome,
-                                         labelOpts={"position": 0.96, "anchors": [(0.5, 0), (0.5, 0)]})
+                rotulo = pg.InfiniteLine(
+                    angle=90,
+                    movable=False,
+                    pen=pg.mkPen(None),
+                    label=nome,
+                    labelOpts={"position": 0.96, "anchors": [(0.5, 0), (0.5, 0)]},
+                )
                 rotulo.setZValue(-19)
                 self.grafico.addItem(regiao, ignoreBounds=True)
                 self.grafico.addItem(rotulo, ignoreBounds=True)
@@ -73,10 +78,10 @@ class DesenhoDaVistaDeEspectro:
         trocou_o_log = self._log_desenhado is not None and self._log_desenhado != o.frequencia_log
         if trocou_o_log:
             x0, x1 = vb.viewRange()[0]
-            faixa_hz = (10.0 ** x0, 10.0 ** x1) if self._log_desenhado else (x0, x1)
+            faixa_hz = (10.0**x0, 10.0**x1) if self._log_desenhado else (x0, x1)
         self.grafico.setLogMode(x=o.frequencia_log, y=False)
         if trocou_o_log or self._log_desenhado is None:
-            self.anotacoes.refazer()                  # as posições no eixo mudaram (o log10 da frequência)
+            self.anotacoes.refazer()  # as posições no eixo mudaram (o log10 da frequência)
         self._log_desenhado = o.frequencia_log
         if trocou_o_log:
             # O PyQtGraph liga o ajuste automático ao trocar a escala: a mesma faixa de frequências, na escala nova.
@@ -95,9 +100,9 @@ class DesenhoDaVistaDeEspectro:
         if self._ajustar and prontos:
             self._ajustar = self._ajustar_y = False
             vb.autoRange(padding=0.02)
-            if self._faixa_pedida is not None:              # a do projeto: o x dela, o y do ajuste
+            if self._faixa_pedida is not None:  # a do projeto: o x dela, o y do ajuste
                 self.mostrar_frequencias(*self._faixa_pedida)
-            if self._y_pedido is not None:                  # e o y dele, se guardou
+            if self._y_pedido is not None:  # e o y dele, se guardou
                 vb.setYRange(*self._y_pedido, padding=0)
                 self._y_pedido = None
         elif self._ajustar_y and prontos:
@@ -113,7 +118,7 @@ class DesenhoDaVistaDeEspectro:
         self._escalas_mudaram()
         self._mostrar_info()
         if self.cursores.ligados:
-            self.emitir_regiao()              # os níveis nos cursores mudaram com o espectro
+            self.emitir_regiao()  # os níveis nos cursores mudaram com o espectro
 
     def _faixa_no_eixo(self, faixa_hz: tuple[float, float], prontos) -> tuple[float, float]:
         """Uma faixa de frequências (Hz) no eixo x da escala atual; na log, a partir do primeiro bin acima de 0 Hz."""
@@ -122,12 +127,12 @@ class DesenhoDaVistaDeEspectro:
             return f0, f1
         menor = min((r.desenho.primeira_positiva for r in prontos), default=1.0)
         f0 = max(f0, menor)
-        return math.log10(f0), math.log10(f1 if f1 > f0 else f0 * 10)      # vazia (toda abaixo de 0 Hz): uma década
+        return math.log10(f0), math.log10(f1 if f1 > f0 else f0 * 10)  # vazia (toda abaixo de 0 Hz): uma década
 
     def _limites_y_visiveis(self, prontos) -> dict[Traco, tuple[float, float]]:
         """O mínimo e o máximo de cada espectro desenhado nas frequências visíveis (na unidade dele)."""
         x0, x1 = self.grafico.getViewBox().viewRange()[0]
-        f0, f1 = (10.0 ** x0, 10.0 ** x1) if self.opcoes.frequencia_log else (x0, x1)
+        f0, f1 = (10.0**x0, 10.0**x1) if self.opcoes.frequencia_log else (x0, x1)
         limites = {}
         for r in prontos:
             d = r.desenho
@@ -147,8 +152,15 @@ class DesenhoDaVistaDeEspectro:
             if not isinstance(item, TracoLOD):
                 if item is not None:
                     self.grafico.removeItem(item)
-                item = TracoLOD(d.piramide, d.niveis, 1.0 / d.df, t0=d.f0, cor=cor, nome=r.traco.nome,
-                                faixa_translucida=OPACIDADE_DA_FAIXA)
+                item = TracoLOD(
+                    d.piramide,
+                    d.niveis,
+                    1.0 / d.df,
+                    t0=d.f0,
+                    cor=cor,
+                    nome=r.traco.nome,
+                    faixa_translucida=OPACIDADE_DA_FAIXA,
+                )
                 self.grafico.addItem(item)
                 self.curvas[r.traco] = item
             elif item.dados[0] is not d.piramide:
@@ -172,7 +184,7 @@ class DesenhoDaVistaDeEspectro:
     def faixa_de_frequencia(self) -> tuple[float, float]:
         """A frequência visível (Hz), na escala linear ou na log."""
         x0, x1 = self.grafico.getViewBox().viewRange()[0]
-        return (10.0 ** x0, 10.0 ** x1) if self.opcoes.frequencia_log else (x0, x1)
+        return (10.0**x0, 10.0**x1) if self.opcoes.frequencia_log else (x0, x1)
 
     def mostrar_frequencias(self, f0: float, f1: float, animar: bool = False) -> None:
         """Mostra ``[f0, f1]`` (Hz) no eixo da frequência, sem mexer no Y (os eixos ligados da grade, a janela do
@@ -251,12 +263,18 @@ class DesenhoDaVistaDeEspectro:
         e, m, o, d = r.espectro, r.marcas, self.opcoes, r.desenho
         escala = self.escalas.escala(r.traco)
 
-        def nivel(f: float) -> float:                  # na vista: pela escala do traço
+        def nivel(f: float) -> float:  # na vista: pela escala do traço
             return escala.y.na_vista(d.nivel_em(f))
 
         if m.picos:
-            pontos = pg.ScatterPlotItem([self._x(p.frequencia_hz) for p in m.picos], [nivel(p.frequencia_hz)
-                                        for p in m.picos], symbol="t", size=9, brush=cor, pen=pg.mkPen(None))
+            pontos = pg.ScatterPlotItem(
+                [self._x(p.frequencia_hz) for p in m.picos],
+                [nivel(p.frequencia_hz) for p in m.picos],
+                symbol="t",
+                size=9,
+                brush=cor,
+                pen=pg.mkPen(None),
+            )
             pontos.setZValue(20)
             self.grafico.addItem(pontos, ignoreBounds=True)
             self._marcas_desenhadas.append(pontos)
@@ -268,10 +286,14 @@ class DesenhoDaVistaDeEspectro:
                     self._marcas_desenhadas.append(texto)
         if primeiro and math.isfinite(m.piso_db) and o.escala != "rms":
             piso = m.piso_db if o.escala == "db" else m.piso_db + float(d.niveis[0] - e.db[d.primeiro_bin])
-            linha = pg.InfiniteLine(pos=escala.y.na_vista(piso), angle=0, movable=False,
-                                    pen=pg.mkPen(QColor(t.mudo), width=1, style=Qt.PenStyle.DashLine),
-                                    label=self.tr("piso"), labelOpts={"position": 0.97, "color": t.mudo,
-                                                                      "anchors": [(1, 1), (1, 1)]})
+            linha = pg.InfiniteLine(
+                pos=escala.y.na_vista(piso),
+                angle=0,
+                movable=False,
+                pen=pg.mkPen(QColor(t.mudo), width=1, style=Qt.PenStyle.DashLine),
+                label=self.tr("piso"),
+                labelOpts={"position": 0.97, "color": t.mudo, "anchors": [(1, 1), (1, 1)]},
+            )
             self.grafico.addItem(linha, ignoreBounds=True)
             self._marcas_desenhadas.append(linha)
         if primeiro and o.harmonicos and m.harmonicos_hz:
@@ -280,11 +302,16 @@ class DesenhoDaVistaDeEspectro:
             cor_das_linhas = QColor(t.acento)
             cor_das_linhas.setAlphaF(0.55)
             xs = [self._x(f) for f in m.harmonicos_hz]
-            linhas = LinhasVerticais(xs, pg.mkPen(cor_das_linhas, width=1, style=Qt.PenStyle.DashLine),
-                                     rotulos=[str(h) for h in range(2, 2 + len(xs))], cor_do_texto=t.acento)
+            linhas = LinhasVerticais(
+                xs,
+                pg.mkPen(cor_das_linhas, width=1, style=Qt.PenStyle.DashLine),
+                rotulos=[str(h) for h in range(2, 2 + len(xs))],
+                cor_do_texto=t.acento,
+            )
             linhas.setZValue(5)
-            pontos = pg.ScatterPlotItem(xs, [nivel(f) for f in m.harmonicos_hz], symbol="o", size=6,
-                                        brush=QColor(t.acento), pen=pg.mkPen(None))
+            pontos = pg.ScatterPlotItem(
+                xs, [nivel(f) for f in m.harmonicos_hz], symbol="o", size=6, brush=QColor(t.acento), pen=pg.mkPen(None)
+            )
             pontos.setZValue(19)
             for item in (linhas, pontos):
                 self.grafico.addItem(item, ignoreBounds=True)
@@ -301,11 +328,18 @@ class DesenhoDaVistaDeEspectro:
             if faixa is not None:
                 fundo = QColor(cor)
                 fundo.setAlpha(22)
-                regiao = pg.LinearRegionItem([self._x(f) for f in faixa], movable=False, brush=fundo,
-                                             pen=pg.mkPen(cor, width=1, style=Qt.PenStyle.DashLine))
+                regiao = pg.LinearRegionItem(
+                    [self._x(f) for f in faixa],
+                    movable=False,
+                    brush=fundo,
+                    pen=pg.mkPen(cor, width=1, style=Qt.PenStyle.DashLine),
+                )
                 regiao.setZValue(-19)
-                regiao.setToolTip(self.tr("A faixa válida do perfil {} ({} a {})").format(
-                    perfil.id, formatar_si(faixa[0], "Hz", 3), formatar_si(faixa[1], "Hz", 3)))
+                regiao.setToolTip(
+                    self.tr("A faixa válida do perfil {} ({} a {})").format(
+                        perfil.id, formatar_si(faixa[0], "Hz", 3), formatar_si(faixa[1], "Hz", 3)
+                    )
+                )
                 self.grafico.addItem(regiao, ignoreBounds=True)
                 self._marcas_desenhadas.append(regiao)
 

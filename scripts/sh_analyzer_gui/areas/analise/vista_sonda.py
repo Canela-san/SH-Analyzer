@@ -53,35 +53,43 @@ from ...tema.aplicar import aparencia
 from ...tema.tokens import Tema, cor_do_traco
 from .vista_base import VistaBase
 
-PERTO_PX = 12                       # o mouse a até isto de um ponto mostra os valores dele
-ESPERA_MS = 0                       # as mudanças do projeto (um gesto pode trazer várias) refazem a vista uma vez
+PERTO_PX = 12  # o mouse a até isto de um ponto mostra os valores dele
+ESPERA_MS = 0  # as mudanças do projeto (um gesto pode trazer várias) refazem a vista uma vez
 COLUNAS = ("Captura", "Canal", "Sonda registrada", "Perfil", "Por quê", "Correção nos traços")
 
 
 class VistaDePerfis(VistaBase, QWidget):
-    tracoClicado = Signal(object, object)            # a interface das outras vistas (esta não tem traços)
+    tracoClicado = Signal(object, object)  # a interface das outras vistas (esta não tem traços)
     regiaoMudou = Signal(float, float, bool)
     semRegiao = Signal()
     medidasMudaram = Signal(object)
 
-    def __init__(self, vista: Vista, projeto: Projeto, selecao=None, parent: QWidget | None = None, *,
-                 pasta_das_sondas: Callable[[], Path] | None = None,
-                 escolher_arquivo: Callable[[], Path | None] | None = None, **_outros):
+    def __init__(
+        self,
+        vista: Vista,
+        projeto: Projeto,
+        selecao=None,
+        parent: QWidget | None = None,
+        *,
+        pasta_das_sondas: Callable[[], Path] | None = None,
+        escolher_arquivo: Callable[[], Path | None] | None = None,
+        **_outros,
+    ):
         super().__init__(parent)
         self.setObjectName("vista_sonda")
         self.vista, self.projeto = vista, projeto
         self.pasta_das_sondas = pasta_das_sondas or (lambda: ps.api.SONDAS_DIR_PADRAO)
         self.escolher_arquivo = escolher_arquivo or (lambda: None)
-        self.perfis: dict[str, ps.PerfilParaVer | str] = {}     # o caminho: o perfil, ou o motivo de não abrir
+        self.perfis: dict[str, ps.PerfilParaVer | str] = {}  # o caminho: o perfil, ou o motivo de não abrir
         self.ordem: list[str] = []
         self._itens_do_bode: list = []
-        self._pontos: list[tuple[str, int, float, float, float | None]] = []   # (caminho, i, log f, dB, graus)
+        self._pontos: list[tuple[str, int, float, float, float | None]] = []  # (caminho, i, log f, dB, graus)
 
         barra = self.barra = BarraDaVista()
         self.abrir = Botao(self.tr("Abrir um perfil…"), "secundario", "pasta")
         self.abrir.setObjectName("abrir_perfil")
         self.abrir.clicked.connect(self._abrir_um_perfil)
-        self.info = LinhaDeInformacao("info_sonda")          # VIS-06: uma linha, o resto na dica
+        self.info = LinhaDeInformacao("info_sonda")  # VIS-06: uma linha, o resto na dica
         self.info.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         barra.adicionar_escolha(self.abrir)
         barra.adicionar_no_meio(self.info)
@@ -105,10 +113,12 @@ class VistaDePerfis(VistaBase, QWidget):
         self.grafico = pg.GraphicsLayoutWidget()
         self.grafico.setObjectName("bode")
         self.eixos = {nome: (EixoDoTema("bottom"), EixoDoTema("left")) for nome in ("magnitude", "fase")}
-        self.magnitude = self.grafico.addPlot(row=0, col=0, axisItems={"bottom": self.eixos["magnitude"][0],
-                                                                      "left": self.eixos["magnitude"][1]})
-        self.fase = self.grafico.addPlot(row=1, col=0, axisItems={"bottom": self.eixos["fase"][0],
-                                                                 "left": self.eixos["fase"][1]})
+        self.magnitude = self.grafico.addPlot(
+            row=0, col=0, axisItems={"bottom": self.eixos["magnitude"][0], "left": self.eixos["magnitude"][1]}
+        )
+        self.fase = self.grafico.addPlot(
+            row=1, col=0, axisItems={"bottom": self.eixos["fase"][0], "left": self.eixos["fase"][1]}
+        )
         self.grades = []
         for plot, nome in ((self.magnitude, "magnitude"), (self.fase, "fase")):
             plot.setMenuEnabled(False)
@@ -130,12 +140,19 @@ class VistaDePerfis(VistaBase, QWidget):
         self.grafico.scene().sigMouseMoved.connect(self._mouse_moveu)
         # As ferramentas de todos os gráficos (a grade, os valores, as setas, o zoom): o ganho já mostra o ponto
         # perto do mouse sempre; o "Valores" lê a fase.
-        self.ferramentas = FerramentasDosGraficos(self, graficos=lambda: [self.magnitude, self.fase],
-                                                  ler=lambda plot, _x, _y: [] if plot is self.magnitude else None)
+        self.ferramentas = FerramentasDosGraficos(
+            self,
+            graficos=lambda: [self.magnitude, self.fase],
+            ler=lambda plot, _x, _y: [] if plot is self.magnitude else None,
+        )
         f = self.ferramentas
-        for acao, nome, menu in ((f.acao_voltar, "voltar", None), (f.acao_ajustar, "ajustar", None),
-                                 (f.acao_caixa, "caixa", None), (f.acao_grade, "grade", f.menu_da_grade),
-                                 (f.acao_valores, "valores", None)):
+        for acao, nome, menu in (
+            (f.acao_voltar, "voltar", None),
+            (f.acao_ajustar, "ajustar", None),
+            (f.acao_caixa, "caixa", None),
+            (f.acao_grade, "grade", f.menu_da_grade),
+            (f.acao_valores, "valores", None),
+        ):
             barra.adicionar_ferramenta(acao, nome, menu=menu)
         barra.adicionar_ajuda("perfis")
         esc = QAction(self)
@@ -178,9 +195,14 @@ class VistaDePerfis(VistaBase, QWidget):
         self._espera.setSingleShot(True)
         self._espera.setInterval(ESPERA_MS)
         self._espera.timeout.connect(self.refazer)
-        self._ligacoes = ((projeto.fonteEntrou, self._pedir), (projeto.fonteSaiu, self._pedir),
-                          (projeto.tracoEntrou, self._pedir), (projeto.tracoSaiu, self._pedir),
-                          (projeto.tracoMudou, self._traco_mudou), (vista.mudou, self._vista_mudou))
+        self._ligacoes = (
+            (projeto.fonteEntrou, self._pedir),
+            (projeto.fonteSaiu, self._pedir),
+            (projeto.tracoEntrou, self._pedir),
+            (projeto.tracoSaiu, self._pedir),
+            (projeto.tracoMudou, self._traco_mudou),
+            (vista.mudou, self._vista_mudou),
+        )
         for sinal, alvo in self._ligacoes:
             sinal.connect(alvo)
         aparencia().mudou.connect(self._tema_mudou)
@@ -197,7 +219,7 @@ class VistaDePerfis(VistaBase, QWidget):
                 pass
 
     def emitir_regiao(self) -> None:
-        self.semRegiao.emit()                 # nada a medir: a tabela de medidas fica vazia
+        self.semRegiao.emit()  # nada a medir: a tabela de medidas fica vazia
 
     # ------------------------------------------------------------------ o que mostrar
 
@@ -219,7 +241,8 @@ class VistaDePerfis(VistaBase, QWidget):
             for canal in fonte.canais:
                 if canal.perfil is not None:
                     usados.setdefault(str(Path(canal.perfil.caminho)), []).append(
-                        f"{fonte.nome} · canal {canal.numero}")
+                        f"{fonte.nome} · canal {canal.numero}"
+                    )
         for vista in self.projeto.vistas:
             for traco in vista.tracos:
                 for etapa in traco.receita.cadeia.ligadas:
@@ -268,8 +291,9 @@ class VistaDePerfis(VistaBase, QWidget):
             nome = perfil.id if isinstance(perfil, ps.PerfilParaVer) else Path(c).stem
             item = QListWidgetItem(nome if c not in usados else self.tr("{} (em uso)").format(nome))
             item.setData(Qt.ItemDataRole.UserRole, c)
-            item.setToolTip(c if isinstance(perfil, ps.PerfilParaVer) else self.tr("{}: não abre ({})").format(
-                c, perfil))
+            item.setToolTip(
+                c if isinstance(perfil, ps.PerfilParaVer) else self.tr("{}: não abre ({})").format(c, perfil)
+            )
             if isinstance(perfil, ps.PerfilParaVer):
                 item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
                 item.setCheckState(Qt.CheckState.Checked if c in marcados else Qt.CheckState.Unchecked)
@@ -304,7 +328,7 @@ class VistaDePerfis(VistaBase, QWidget):
         if caminho is None:
             return
         caminho = str(Path(caminho))
-        self.perfis.pop(caminho, None)                # lido de novo: o arquivo pode ter mudado
+        self.perfis.pop(caminho, None)  # lido de novo: o arquivo pode ter mudado
         marcados = self.marcados()
         if caminho not in marcados:
             marcados.append(caminho)
@@ -313,7 +337,7 @@ class VistaDePerfis(VistaBase, QWidget):
         if nova != self.vista.opcoes:
             self.projeto.pilha.push(MudarOpcoesDaVista(self.vista, nova))
         self._espera.stop()
-        self.refazer()                                # já, para escolher o perfil na lista
+        self.refazer()  # já, para escolher o perfil na lista
         for i in range(self.lista.count()):
             if self.lista.item(i).data(Qt.ItemDataRole.UserRole) == caminho:
                 self.lista.setCurrentRow(i)
@@ -343,9 +367,13 @@ class VistaDePerfis(VistaBase, QWidget):
         if not marcados:
             self.info.setText(self.tr("Marque um perfil na lista para ver o Bode dele."))
         else:
-            self.info.setText(self.tr("A curva é a que a correção divide (sólida na faixa válida; fora dela, o ganho "
-                                      "fica constante). A correção usa só o ganho: a fase não muda o sinal "
-                                      "corrigido."))
+            self.info.setText(
+                self.tr(
+                    "A curva é a que a correção divide (sólida na faixa válida; fora dela, o ganho "
+                    "fica constante). A correção usa só o ganho: a fase não muda o sinal "
+                    "corrigido."
+                )
+            )
 
     def _por(self, plot, item, limites: bool = True) -> None:
         plot.addItem(item, ignoreBounds=not limites)
@@ -356,31 +384,63 @@ class VistaDePerfis(VistaBase, QWidget):
             return
         fundo = QColor(cor)
         fundo.setAlphaF(0.07)
-        regiao = pg.LinearRegionItem(values=tuple(math.log10(f) for f in p.faixa_valida), movable=False,
-                                     brush=pg.mkBrush(fundo), pen=pg.mkPen(None))
+        regiao = pg.LinearRegionItem(
+            values=tuple(math.log10(f) for f in p.faixa_valida),
+            movable=False,
+            brush=pg.mkBrush(fundo),
+            pen=pg.mkPen(None),
+        )
         regiao.setZValue(-5)
         self._por(plot, regiao, limites=False)
 
     def _desenhar_magnitude(self, c: str, p: ps.PerfilParaVer, cor: QColor) -> None:
         self._faixa(self.magnitude, p, cor)
         f, db = p.curva()
-        dentro = np.ones(len(f), bool) if p.faixa_valida is None else (f >= p.faixa_valida[0]) & (
-            f <= p.faixa_valida[1])
-        self._por(self.magnitude, pg.PlotDataItem(f, np.where(dentro, db, np.nan), pen=pg.mkPen(cor, width=1.6),
-                                                  connect="finite"))
-        self._por(self.magnitude, pg.PlotDataItem(f, np.where(dentro, np.nan, db), connect="finite",
-                                                  pen=pg.mkPen(cor, width=1.2, style=Qt.PenStyle.DashLine)),
-                  limites=False)
+        dentro = (
+            np.ones(len(f), bool) if p.faixa_valida is None else (f >= p.faixa_valida[0]) & (f <= p.faixa_valida[1])
+        )
+        self._por(
+            self.magnitude,
+            pg.PlotDataItem(f, np.where(dentro, db, np.nan), pen=pg.mkPen(cor, width=1.6), connect="finite"),
+        )
+        self._por(
+            self.magnitude,
+            pg.PlotDataItem(
+                f,
+                np.where(dentro, np.nan, db),
+                connect="finite",
+                pen=pg.mkPen(cor, width=1.2, style=Qt.PenStyle.DashLine),
+            ),
+            limites=False,
+        )
         if p.tipo != "resposta_frequencia":
             return
         abaixo, acima = p.barras_db()
         tem = np.isfinite(abaixo) & np.isfinite(acima)
         if tem.any():
-            self._por(self.magnitude, pg.ErrorBarItem(x=np.log10(p.freq_hz[tem]), y=p.ganho_db[tem],
-                                                      top=acima[tem], bottom=abaixo[tem], beam=0.02,
-                                                      pen=pg.mkPen(cor, width=1)))
-        self._por(self.magnitude, pg.PlotDataItem(p.freq_hz, p.ganho_db, pen=None, symbol="o", symbolSize=6,
-                                                  symbolBrush=pg.mkBrush(cor), symbolPen=pg.mkPen(cor)))
+            self._por(
+                self.magnitude,
+                pg.ErrorBarItem(
+                    x=np.log10(p.freq_hz[tem]),
+                    y=p.ganho_db[tem],
+                    top=acima[tem],
+                    bottom=abaixo[tem],
+                    beam=0.02,
+                    pen=pg.mkPen(cor, width=1),
+                ),
+            )
+        self._por(
+            self.magnitude,
+            pg.PlotDataItem(
+                p.freq_hz,
+                p.ganho_db,
+                pen=None,
+                symbol="o",
+                symbolSize=6,
+                symbolBrush=pg.mkBrush(cor),
+                symbolPen=pg.mkPen(cor),
+            ),
+        )
         fases = p.fase_graus()
         for i, (f_i, g_i) in enumerate(zip(p.freq_hz, p.ganho_db)):
             self._pontos.append((c, i, math.log10(f_i), float(g_i), None if fases is None else float(fases[i])))
@@ -390,15 +450,34 @@ class VistaDePerfis(VistaBase, QWidget):
         if curva is None:
             return False
         self._faixa(self.fase, p, cor)
-        self._por(self.fase, pg.PlotDataItem(*curva, pen=pg.mkPen(cor, width=1.2, style=Qt.PenStyle.DashLine)),
-                  limites=False)
+        self._por(
+            self.fase, pg.PlotDataItem(*curva, pen=pg.mkPen(cor, width=1.2, style=Qt.PenStyle.DashLine)), limites=False
+        )
         graus, sigma = p.fase_graus(), np.degrees(p.sigma_fase_rad)
         tem = np.isfinite(sigma)
         if tem.any():
-            self._por(self.fase, pg.ErrorBarItem(x=np.log10(p.freq_hz[tem]), y=graus[tem], height=2 * sigma[tem],
-                                                 beam=0.02, pen=pg.mkPen(cor, width=1)))
-        self._por(self.fase, pg.PlotDataItem(p.freq_hz, graus, pen=None, symbol="o", symbolSize=6,
-                                             symbolBrush=pg.mkBrush(cor), symbolPen=pg.mkPen(cor)))
+            self._por(
+                self.fase,
+                pg.ErrorBarItem(
+                    x=np.log10(p.freq_hz[tem]),
+                    y=graus[tem],
+                    height=2 * sigma[tem],
+                    beam=0.02,
+                    pen=pg.mkPen(cor, width=1),
+                ),
+            )
+        self._por(
+            self.fase,
+            pg.PlotDataItem(
+                p.freq_hz,
+                graus,
+                pen=None,
+                symbol="o",
+                symbolSize=6,
+                symbolBrush=pg.mkBrush(cor),
+                symbolPen=pg.mkPen(cor),
+            ),
+        )
         return True
 
     def ponto_perto(self, posicao_na_cena) -> tuple | None:
@@ -419,8 +498,10 @@ class VistaDePerfis(VistaBase, QWidget):
         def numero(x: float, formato: str) -> str:
             return decimal(format(x, formato)).replace("-", "−")
 
-        partes = [f"{p.id}: {formatar_si(float(p.freq_hz[i]), 'Hz', 5)}",
-                  self.tr("ganho {} ({} dB)").format(numero(float(p.ganho[i]), ".6f"), numero(db, ".4f"))]
+        partes = [
+            f"{p.id}: {formatar_si(float(p.freq_hz[i]), 'Hz', 5)}",
+            self.tr("ganho {} ({} dB)").format(numero(float(p.ganho[i]), ".6f"), numero(db, ".4f")),
+        ]
         if math.isfinite(p.desvio_pct[i]):
             partes.append(self.tr("desvio {} %").format(numero(float(p.desvio_pct[i]), ".3g")))
         if graus is not None:
@@ -451,8 +532,11 @@ class VistaDePerfis(VistaBase, QWidget):
                     continue
                 etapa = next((e for e in r.cadeia.ligadas if isinstance(e, CorrecaoSonda)), None)
                 if etapa is not None:
-                    corrigem.append(f"{traco.nome} ({Path(etapa.perfil).stem})" if etapa.perfil
-                                    else self.tr("{} (o da captura)").format(traco.nome))
+                    corrigem.append(
+                        f"{traco.nome} ({Path(etapa.perfil).stem})"
+                        if etapa.perfil
+                        else self.tr("{} (o da captura)").format(traco.nome)
+                    )
         return corrigem
 
     def linhas_dos_canais(self) -> list[tuple[str, ...]]:
@@ -467,7 +551,8 @@ class VistaDePerfis(VistaBase, QWidget):
                 if canal.perfil is not None:
                     perfil, caminho = canal.perfil.id, str(Path(canal.perfil.caminho))
                     porque = self.tr("a captura registra a sonda {}, e o perfil dela está em {}").format(
-                        canal.sonda_id, Path(caminho).parent)
+                        canal.sonda_id, Path(caminho).parent
+                    )
                 elif canal.problema_sonda:
                     perfil, caminho, porque = "—", "", canal.problema_sonda
                 elif canal.sonda_id:
@@ -476,15 +561,14 @@ class VistaDePerfis(VistaBase, QWidget):
                 else:
                     perfil, caminho, porque = "—", "", self.tr("a captura não registra uma sonda para este canal")
                 correcao = ", ".join(corrigem) if corrigem else self.tr("nenhum traço corrige")
-                linhas.append((fonte.nome, str(canal.numero), canal.sonda_id or "—", perfil, porque, correcao,
-                               caminho))
+                linhas.append((fonte.nome, str(canal.numero), canal.sonda_id or "—", perfil, porque, correcao, caminho))
         return linhas
 
     def _refazer_os_canais(self) -> None:
         linhas = self.linhas_dos_canais()
         self.canais.setRowCount(len(linhas))
         for i, linha in enumerate(linhas):
-            for j, texto in enumerate(linha[:len(COLUNAS)]):
+            for j, texto in enumerate(linha[: len(COLUNAS)]):
                 item = QTableWidgetItem(texto)
                 item.setData(Qt.ItemDataRole.UserRole, linha[-1])
                 item.setToolTip(texto)

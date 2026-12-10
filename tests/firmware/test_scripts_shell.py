@@ -17,8 +17,17 @@ import pytest
 
 RAIZ = Path(__file__).resolve().parents[2]
 SCRIPT = RAIZ / "scripts" / "BeagleBone_Setup.sh"
-GIT = ["git", "-c", "user.name=Teste", "-c", "user.email=teste@exemplo", "-c", "commit.gpgsign=false",
-       "-c", "tag.gpgsign=false"]
+GIT = [
+    "git",
+    "-c",
+    "user.name=Teste",
+    "-c",
+    "user.email=teste@exemplo",
+    "-c",
+    "commit.gpgsign=false",
+    "-c",
+    "tag.gpgsign=false",
+]
 
 pytestmark = [
     pytest.mark.e2e,
@@ -51,15 +60,17 @@ def bancada(tmp_path):
     (repo / ".gitignore").write_text("firmware/VERSAO\nfirmware/ler_adc\n")
     (repo / "firmware" / "ler_adc.c").write_text("int main(void) { return 0; }\n")
     (repo / "firmware" / "Makefile").write_text("all:\n")
-    _executavel(repo / "firmware" / "setup.sh",
-                '#!/bin/bash\necho "setup rodou em $(basename "$PWD")"\n'
-                'echo "senha do sudo pelo askpass: $("$SUDO_ASKPASS")"\n'
-                'echo "PRU_C_DIR=${PRU_C_DIR:-}"\n')
+    _executavel(
+        repo / "firmware" / "setup.sh",
+        '#!/bin/bash\necho "setup rodou em $(basename "$PWD")"\n'
+        'echo "senha do sudo pelo askpass: $("$SUDO_ASKPASS")"\n'
+        'echo "PRU_C_DIR=${PRU_C_DIR:-}"\n',
+    )
     subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
     subprocess.run([*GIT, "add", "-A"], cwd=repo, check=True)
     subprocess.run([*GIT, "commit", "-q", "-m", "inicial"], cwd=repo, check=True)
-    subprocess.run([*GIT, "tag", "-a", "v9.9", "-m", "v9.9"], cwd=repo, check=True)   # anotada, como as do projeto
-    (repo / "firmware" / "ler_adc").write_text("binário compilado no PC: não pode ir\n")   # ignorado pelo git
+    subprocess.run([*GIT, "tag", "-a", "v9.9", "-m", "v9.9"], cwd=repo, check=True)  # anotada, como as do projeto
+    (repo / "firmware" / "ler_adc").write_text("binário compilado no PC: não pode ir\n")  # ignorado pelo git
     home = tmp_path / "home_bbb"
     home.mkdir()
     falsos = tmp_path / "falsos"
@@ -75,10 +86,23 @@ def bancada(tmp_path):
 
     def rodar(*args, **env_extra):
         env = {k: v for k, v in os.environ.items() if not k.startswith("BBB_")}
-        env.update({"PATH": f"{falsos}:{os.environ['PATH']}", "XDG_CONFIG_HOME": str(tmp_path / "config"),
-                    "SH_ANALYZER_RAM": str(b.ram), "NO_COLOR": "1", **env_extra})
-        return subprocess.run(["bash", str(repo / "scripts" / SCRIPT.name), *args], cwd=repo, env=env,
-                              capture_output=True, text=True, timeout=60)
+        env.update(
+            {
+                "PATH": f"{falsos}:{os.environ['PATH']}",
+                "XDG_CONFIG_HOME": str(tmp_path / "config"),
+                "SH_ANALYZER_RAM": str(b.ram),
+                "NO_COLOR": "1",
+                **env_extra,
+            }
+        )
+        return subprocess.run(
+            ["bash", str(repo / "scripts" / SCRIPT.name), *args],
+            cwd=repo,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
 
     def commit(mensagem):
         subprocess.run([*GIT, "commit", "-q", "-am", mensagem], cwd=repo, check=True)
@@ -91,27 +115,37 @@ def bancada(tmp_path):
 # Acesso: IP, usuário e senha informados uma vez
 # ---------------------------------------------------------------------------
 
+
 def test_askpass_responde_so_a_pedidos_de_senha():
     env = {**os.environ, "_SH_ANALYZER_ASKPASS": "1", "_SH_ANALYZER_SENHA": "s3nh@ com espaço"}
-    r = subprocess.run(["bash", str(SCRIPT), "debian@192.168.6.2's password: "], env=env, capture_output=True,
-                       text=True, timeout=30)
+    r = subprocess.run(
+        ["bash", str(SCRIPT), "debian@192.168.6.2's password: "], env=env, capture_output=True, text=True, timeout=30
+    )
     assert r.returncode == 0 and r.stdout == "s3nh@ com espaço\n"
-    r = subprocess.run(["bash", str(SCRIPT), "Enter passphrase for key '/home/x/.ssh/id_ed25519': "], env=env,
-                       capture_output=True, text=True, timeout=30)
-    assert r.returncode == 1 and r.stdout == ""                       # a frase de uma chave não é a senha da placa
+    r = subprocess.run(
+        ["bash", str(SCRIPT), "Enter passphrase for key '/home/x/.ssh/id_ed25519': "],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert r.returncode == 1 and r.stdout == ""  # a frase de uma chave não é a senha da placa
 
 
 def test_opcao_vence_variavel_que_vence_o_arquivo_do_configurar(bancada):
     registro = bancada.tmp / "ssh_chamado"
-    _executavel(bancada.falsos / "ssh", f'#!/bin/bash\nprintf "%s|%s\\n" "${{@: -2:1}}" "$_SH_ANALYZER_SENHA" >> "{registro}"\n'
-                                        'echo "ssh: connect to host x port 22: No route to host" >&2\nexit 255\n')
+    _executavel(
+        bancada.falsos / "ssh",
+        f'#!/bin/bash\nprintf "%s|%s\\n" "${{@: -2:1}}" "$_SH_ANALYZER_SENHA" >> "{registro}"\n'
+        'echo "ssh: connect to host x port 22: No route to host" >&2\nexit 255\n',
+    )
     config = bancada.tmp / "config" / "sh-analyzer" / "beaglebone.conf"
     config.parent.mkdir(parents=True)
     config.write_text("# comentário\nip=10.1.1.1\nusuario=fulano\nsenha=do arquivo\n")
 
     r = bancada.rodar("status")
     assert r.returncode == 1 and "não consegui entrar em fulano@10.1.1.1" in r.stderr
-    assert "192.168.7.2" in r.stderr                                  # a dica do outro endereço da USB
+    assert "192.168.7.2" in r.stderr  # a dica do outro endereço da USB
     assert registro.read_text().splitlines()[-1] == "fulano@10.1.1.1|do arquivo"
     bancada.rodar("status", BBB_IP="10.2.2.2", BBB_SENHA="da variável")
     assert registro.read_text().splitlines()[-1] == "fulano@10.2.2.2|da variável"
@@ -121,17 +155,23 @@ def test_opcao_vence_variavel_que_vence_o_arquivo_do_configurar(bancada):
 
 def test_padroes_da_imagem_debian(bancada):
     registro = bancada.tmp / "ssh_chamado"
-    _executavel(bancada.falsos / "ssh", f'#!/bin/bash\nprintf "%s|%s\\n" "${{@: -2:1}}" "$_SH_ANALYZER_SENHA" >> "{registro}"\n'
-                                        'exit 255\n')
+    _executavel(
+        bancada.falsos / "ssh",
+        f'#!/bin/bash\nprintf "%s|%s\\n" "${{@: -2:1}}" "$_SH_ANALYZER_SENHA" >> "{registro}"\nexit 255\n',
+    )
     bancada.rodar("hora")
     assert registro.read_text().splitlines()[0] == "debian@192.168.6.2|temppwd"
 
 
 def test_senha_recusada_e_chave_trocada_tem_dica(bancada):
-    _executavel(bancada.falsos / "ssh", '#!/bin/bash\necho "debian@192.168.6.2: Permission denied (password)." >&2\nexit 255\n')
+    _executavel(
+        bancada.falsos / "ssh", '#!/bin/bash\necho "debian@192.168.6.2: Permission denied (password)." >&2\nexit 255\n'
+    )
     r = bancada.rodar("setup")
     assert r.returncode == 1 and "configurar" in r.stderr
-    _executavel(bancada.falsos / "ssh", '#!/bin/bash\necho "WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!" >&2\nexit 255\n')
+    _executavel(
+        bancada.falsos / "ssh", '#!/bin/bash\necho "WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!" >&2\nexit 255\n'
+    )
     r = bancada.rodar("ssh")
     assert r.returncode == 1 and "ssh-keygen -R 192.168.6.2" in r.stderr
 
@@ -140,23 +180,28 @@ def test_senha_recusada_e_chave_trocada_tem_dica(bancada):
 # hora (o antigo set_date.sh)
 # ---------------------------------------------------------------------------
 
+
 def test_hora_desconta_o_tempo_do_sudo_e_diz_o_erro(bancada):
     """O sudo falso demora 1 s e o date falso anota a hora que seria gravada, em vez de mudar o relógio."""
     gravada = bancada.tmp / "hora_gravada"
     _executavel(bancada.falsos / "sudo", '#!/bin/bash\nwhile [ "$1" != bash ]; do shift; done\nsleep 1\nexec "$@"\n')
-    _executavel(bancada.falsos / "date", f'#!/bin/bash\nif [ "$1 $2" = "-u -s" ]; then echo "${{3#@}}" > "{gravada}"; '
-                                         'exit 0; fi\nexec /usr/bin/date "$@"\n')
+    _executavel(
+        bancada.falsos / "date",
+        f'#!/bin/bash\nif [ "$1 $2" = "-u -s" ]; then echo "${{3#@}}" > "{gravada}"; '
+        'exit 0; fi\nexec /usr/bin/date "$@"\n',
+    )
     antes = float(subprocess.run(["/usr/bin/date", "-u", "+%s.%N"], capture_output=True, text=True).stdout)
     r = bancada.rodar("hora")
     assert r.returncode == 0, r.stdout + r.stderr
-    assert 1.0 <= float(gravada.read_text()) - antes < 3.0    # a hora enviada mais o segundo gasto no sudo
-    assert "acertado:" in r.stdout and "já estava certo" in r.stdout   # o relógio "de lá" é o daqui
-    assert _senhas_na_ram(bancada) == []                       # a senha do sudo não ficou na RAM
+    assert 1.0 <= float(gravada.read_text()) - antes < 3.0  # a hora enviada mais o segundo gasto no sudo
+    assert "acertado:" in r.stdout and "já estava certo" in r.stdout  # o relógio "de lá" é o daqui
+    assert _senhas_na_ram(bancada) == []  # a senha do sudo não ficou na RAM
 
 
 # ---------------------------------------------------------------------------
 # enviar: só firmware/, com a versão e o plano B (sem copiar capturas)
 # ---------------------------------------------------------------------------
+
 
 def test_envia_so_o_firmware_versionado_com_a_versao(bancada):
     r = bancada.rodar("enviar")
@@ -164,7 +209,7 @@ def test_envia_so_o_firmware_versionado_com_a_versao(bancada):
     remoto = bancada.home / "firmware"
     assert sorted(p.name for p in remoto.iterdir()) == ["Makefile", "VERSAO", "ler_adc.c", "setup.sh"]
     assert (remoto / "VERSAO").read_text() == "v9.9\n"
-    assert (remoto / "setup.sh").stat().st_mode & 0o111                        # continua executável
+    assert (remoto / "setup.sh").stat().st_mode & 0o111  # continua executável
     assert not (bancada.home / "firmware-anteriores").exists()
     assert "primeira cópia" in r.stdout and "firmware v9.9 na BeagleBone" in r.stdout
     assert "Próximo passo" in r.stdout and "setup" in r.stdout
@@ -174,7 +219,7 @@ def test_segundo_envio_guarda_o_plano_b_sem_as_capturas(bancada):
     assert bancada.rodar("enviar").returncode == 0
     remoto = bancada.home / "firmware"
     (remoto / "ler_adc").write_text("binário compilado na BeagleBone\n")
-    (remoto / "T0.bin").write_bytes(b"\x00" * 4096)                             # uma captura na pasta do firmware
+    (remoto / "T0.bin").write_bytes(b"\x00" * 4096)  # uma captura na pasta do firmware
     (remoto / "capturas").mkdir()
     (remoto / "capturas" / "x.bin").write_bytes(b"\x00" * 16)
     (bancada.repo / "firmware" / "ler_adc.c").write_text("int main(void) { return 1; }\n")
@@ -184,10 +229,10 @@ def test_segundo_envio_guarda_o_plano_b_sem_as_capturas(bancada):
     (plano_b,) = (bancada.home / "firmware-anteriores").iterdir()
     assert plano_b.name.endswith("_v9.9")
     assert sorted(p.name for p in plano_b.iterdir()) == ["Makefile", "VERSAO", "ler_adc", "ler_adc.c", "setup.sh"]
-    assert "return 0" in (plano_b / "ler_adc.c").read_text()                     # o código antigo, inteiro
+    assert "return 0" in (plano_b / "ler_adc.c").read_text()  # o código antigo, inteiro
     assert "return 1" in (remoto / "ler_adc.c").read_text()
     assert (remoto / "VERSAO").read_text().startswith("v9.9-1-g")
-    assert (remoto / "T0.bin").stat().st_size == 4096 and (remoto / "capturas" / "x.bin").exists()   # nada apagado
+    assert (remoto / "T0.bin").stat().st_size == 4096 and (remoto / "capturas" / "x.bin").exists()  # nada apagado
 
 
 def test_o_plano_b_guarda_as_subpastas_e_compila_de_la(bancada):
@@ -227,25 +272,28 @@ def test_simular_nao_escreve_nem_envia(bancada):
 # setup e ssh: o sudo de lá sem perguntar, e sem deixar a senha para trás
 # ---------------------------------------------------------------------------
 
+
 def test_pasta_com_til_e_setup_com_a_senha_do_sudo(bancada):
     r = bancada.rodar("enviar", "--setup", BBB_PASTA="~/sh/firmware", BBB_SENHA="abc 123")
     assert r.returncode == 0, r.stderr
-    assert (bancada.home / "sh" / "firmware" / "VERSAO").exists()               # o '~/' vira o home, não uma pasta '~'
+    assert (bancada.home / "sh" / "firmware" / "VERSAO").exists()  # o '~/' vira o home, não uma pasta '~'
     assert "setup rodou em firmware" in r.stdout
-    assert "senha do sudo pelo askpass: abc 123" in r.stdout                   # o setup.sh não pergunta nada
+    assert "senha do sudo pelo askpass: abc 123" in r.stdout  # o setup.sh não pergunta nada
     assert _senhas_na_ram(bancada) == []
 
 
 def test_setup_traz_as_variaveis_do_compilador_do_shell_interativo(bancada):
     """A imagem da BeagleBone define o caminho do compilador da PRU só no shell interativo (~/.bashrc, depois do teste
     de interativo): o 'ssh comando' do setup não o via, e o clpru não achava o stdint.h."""
-    (bancada.home / ".bashrc").write_text('case $- in *i*) ;; *) return ;; esac\n'
-                                          'echo "bem-vindo à BeagleBone"\n'
-                                          'export PRU_C_DIR="/usr/share/ti/cgt-pru/include;/usr/share/ti/cgt-pru/lib"\n')
+    (bancada.home / ".bashrc").write_text(
+        "case $- in *i*) ;; *) return ;; esac\n"
+        'echo "bem-vindo à BeagleBone"\n'
+        'export PRU_C_DIR="/usr/share/ti/cgt-pru/include;/usr/share/ti/cgt-pru/lib"\n'
+    )
     r = bancada.rodar("enviar", "--setup", HOME=str(bancada.home))
     assert r.returncode == 0, r.stdout + r.stderr
     assert "PRU_C_DIR=/usr/share/ti/cgt-pru/include;/usr/share/ti/cgt-pru/lib" in r.stdout
-    assert "bem-vindo" not in r.stdout                                          # o que o .bashrc imprime não atrapalha
+    assert "bem-vindo" not in r.stdout  # o que o .bashrc imprime não atrapalha
 
 
 def test_setup_sem_firmware_la_diz_para_enviar(bancada):
@@ -260,12 +308,13 @@ def test_ssh_com_comando_roda_na_pasta_do_firmware(bancada):
     assert "em firmware" in r.stdout and "sudo: xyz" in r.stdout
     assert _senhas_na_ram(bancada) == []
     r = bancada.rodar("ssh", "exit 7")
-    assert r.returncode == 7                                                    # o código de saída de lá
+    assert r.returncode == 7  # o código de saída de lá
 
 
 # ---------------------------------------------------------------------------
 # status, montar e erros de uso
 # ---------------------------------------------------------------------------
+
 
 def test_status_mostra_o_painel(bancada):
     assert bancada.rodar("enviar").returncode == 0
@@ -274,9 +323,9 @@ def test_status_mostra_o_painel(bancada):
     assert r.returncode == 0, r.stderr
     assert "Relógio" in r.stdout and "(certo)" in r.stdout
     assert "v9.9" in r.stdout and "o mesmo do repositório" in r.stdout
-    assert "ler_adc não compilado" in r.stdout                                  # o envio não leva o binário
+    assert "ler_adc não compilado" in r.stdout  # o envio não leva o binário
     assert "1 arquivo(s) .bin" in r.stdout
-    sem_comando = bancada.rodar()                                               # sem comando = status
+    sem_comando = bancada.rodar()  # sem comando = status
     assert sem_comando.returncode == 0 and "Relógio" in sem_comando.stdout
 
 
@@ -292,7 +341,7 @@ def test_montar_recusa_pasta_no_repositorio_e_passa_as_opcoes(bancada):
     assert (alvo, pasta, o) == ("debian@192.168.6.2:", str(ponto), "-o")
     for opcao in ("reconnect", "ServerAliveInterval=15", "ServerAliveCountMax=3", "idmap=user", "ControlMaster=no"):
         assert opcao in opcoes.split(",")
-    assert askpass.endswith("BeagleBone_Setup.sh")                             # a senha também na reconexão
+    assert askpass.endswith("BeagleBone_Setup.sh")  # a senha também na reconexão
     r = bancada.rodar("desmontar", str(ponto))
     assert r.returncode == 0 and "não está montado" in r.stdout
 
@@ -308,11 +357,19 @@ def test_opcao_e_comando_desconhecidos_sao_erro(bancada):
 
 def test_preparar_acerta_a_hora_envia_e_roda_o_setup(bancada):
     _executavel(bancada.falsos / "sudo", '#!/bin/bash\nwhile [ "$1" != bash ]; do shift; done\nexec "$@"\n')
-    _executavel(bancada.falsos / "date", '#!/bin/bash\nif [ "$1 $2" = "-u -s" ]; then exit 0; fi\nexec /usr/bin/date "$@"\n')
+    _executavel(
+        bancada.falsos / "date", '#!/bin/bash\nif [ "$1 $2" = "-u -s" ]; then exit 0; fi\nexec /usr/bin/date "$@"\n'
+    )
     r = bancada.rodar("preparar")
     assert r.returncode == 0, r.stdout + r.stderr
-    for trecho in ("Relógio", "acertado:", "firmware v9.9 na BeagleBone", "setup rodou em firmware",
-                   "senha do sudo pelo askpass: temppwd", "Pronto."):
+    for trecho in (
+        "Relógio",
+        "acertado:",
+        "firmware v9.9 na BeagleBone",
+        "setup rodou em firmware",
+        "senha do sudo pelo askpass: temppwd",
+        "Pronto.",
+    ):
         assert trecho in r.stdout, trecho
     assert _senhas_na_ram(bancada) == []
 
@@ -320,6 +377,7 @@ def test_preparar_acerta_a_hora_envia_e_roda_o_setup(bancada):
 # ---------------------------------------------------------------------------
 # firmware/Makefile: o clpru acha o stdint.h mesmo sem a variável do shell interativo
 # ---------------------------------------------------------------------------
+
 
 def _make_pru(tmp_path, clpru_em: Path, **env_extra) -> subprocess.CompletedProcess:
     """'make -n pru' com um clpru falso em ``clpru_em`` (no PATH) e sem as variáveis do shell interativo."""
@@ -329,8 +387,9 @@ def _make_pru(tmp_path, clpru_em: Path, **env_extra) -> subprocess.CompletedProc
         (usr_bin / "clpru").symlink_to(clpru_em)
     env = {k: v for k, v in os.environ.items() if k not in ("PRU_CGT", "PRU_C_DIR", "C_DIR")}
     env.update({"PATH": f"{usr_bin}:{env['PATH']}", **env_extra})
-    return subprocess.run(["make", "-n", "pru"], cwd=RAIZ / "firmware", env=env, capture_output=True, text=True,
-                          timeout=30)
+    return subprocess.run(
+        ["make", "-n", "pru"], cwd=RAIZ / "firmware", env=env, capture_output=True, text=True, timeout=30
+    )
 
 
 def _instalacao_ti(raiz: Path) -> Path:
@@ -367,12 +426,12 @@ def test_makefile_nao_usa_o_usr_include_do_linux(tmp_path, com_make):
     (usr / "include" / "stdint.h").write_text("/* da glibc */\n")
     _executavel(usr / "bin" / "clpru", "#!/bin/sh\n")
     r = _make_pru(tmp_path, usr / "bin" / "clpru")
-    if "--include_path=" in r.stdout:                     # uma instalação da TI de verdade nesta máquina
+    if "--include_path=" in r.stdout:  # uma instalação da TI de verdade nesta máquina
         assert str(usr.resolve()) not in r.stdout
     else:
         assert "não foi achada" in r.stderr and "PRU_CGT" in r.stderr
     ti = _instalacao_ti(tmp_path / "opt" / "ti-cgt-pru")
-    r = _make_pru(tmp_path, usr / "bin" / "clpru", PRU_CGT=str(ti))   # a do ambiente vale primeiro
+    r = _make_pru(tmp_path, usr / "bin" / "clpru", PRU_CGT=str(ti))  # a do ambiente vale primeiro
     assert f"--include_path={ti}/include" in r.stdout and f"-i{ti}/lib" in r.stdout
     assert "não foi achada" not in r.stderr
 
@@ -381,7 +440,7 @@ def test_makefile_nao_usa_o_usr_include_do_linux(tmp_path, com_make):
 # ./coletar.sh bancada, calibrar, aliasing, ruido e teto (firmware/coleta/campanha.sh e teto.sh)
 # ---------------------------------------------------------------------------
 
-LER_ADC_FALSO = r'''#!/bin/bash
+LER_ADC_FALSO = r"""#!/bin/bash
 # ler_adc falso: a PRU alcança 200 MHz / (595 + 2 (S + H + A)); acima disso, conta amostras atrasadas. A folga da
 # grade de tempo (firmware de 22/10/2026) é o que sobra do período nesse quadro.
 taxa=$1; canais=$2; shift 2
@@ -447,7 +506,7 @@ if [ -n "${LER_ADC_REGISTRO:-}" ]; then
 fi
 # LER_ADC_CORTADA: um trecho do nome da captura que um sinal "cortou" (o ler_adc sai com 5, com o resumo impresso).
 case "$saida" in *"${LER_ADC_CORTADA:-@nenhuma@}"*) exit 5 ;; esac
-'''
+"""
 
 
 @pytest.fixture
@@ -460,15 +519,23 @@ def varredura(tmp_path):
     _executavel(pasta / "ler_adc", LER_ADC_FALSO)
     falsos = tmp_path / "falsos"
     falsos.mkdir()
-    _executavel(falsos / "sudo", '#!/bin/bash\nwhile [[ "${1:-}" == -* ]]; do shift; done\n'
-                                 '[ $# -gt 0 ] || exit 0\nexec "$@"\n')
+    _executavel(
+        falsos / "sudo", '#!/bin/bash\nwhile [[ "${1:-}" == -* ]]; do shift; done\n[ $# -gt 0 ] || exit 0\nexec "$@"\n'
+    )
 
     env = {k: v for k, v in os.environ.items() if k != "SUDO_ASKPASS"}
     env.update({"PATH": f"{falsos}:{os.environ['PATH']}", "LC_ALL": "C", "NO_COLOR": "1"})
 
     def rodar(*args, entrada=""):
-        r = subprocess.run(["bash", str(pasta / "coletar.sh"), *args], cwd=tmp_path, env=env, input=entrada,
-                           capture_output=True, text=True, timeout=120)
+        r = subprocess.run(
+            ["bash", str(pasta / "coletar.sh"), *args],
+            cwd=tmp_path,
+            env=env,
+            input=entrada,
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
         resultados = sorted(pasta.glob("T7e_*"))
         return r, (resultados[-1] if resultados else None)
 
@@ -478,25 +545,32 @@ def varredura(tmp_path):
 
 def _resumo(pasta: Path) -> list[dict]:
     import csv
+
     with open(pasta / "resumo.csv", newline="", encoding="utf-8") as f:
         return list(csv.DictReader(f))
 
 
 def test_coletar_bancada_captura_o_plano_inteiro_e_resume(varredura):
-    r, pasta = varredura("bancada", entrada="\np\n")                    # D: feita; C: pulada ("p")
+    r, pasta = varredura("bancada", entrada="\np\n")  # D: feita; C: pulada ("p")
     assert r.returncode == 0, r.stdout + r.stderr
     linhas = _resumo(pasta)
     partes = [linha["parte"] for linha in linhas]
     assert partes.count("A") == 26 and partes.count("B") == 52 and partes.count("D") == 5 and "C" not in partes
-    assert len({linha["arquivo"] for linha in linhas}) == len(linhas)          # nenhuma captura repetida no plano
+    assert len({linha["arquivo"] for linha in linhas}) == len(linhas)  # nenhuma captura repetida no plano
     por_nome = {linha["arquivo"]: linha for linha in linhas}
     assert por_nome["A_cs200-100-100_100000_tom.bin"]["amostras_atrasadas"] == "0"
-    lento = por_nome["B_cs200-100-100_500000_tom.bin"]                   # o padrão não chega a 500 kS/s
+    lento = por_nome["B_cs200-100-100_500000_tom.bin"]  # o padrão não chega a 500 kS/s
     assert lento["amostras_atrasadas"] == "123" and int(lento["taxa_arm_hz"]) < 150000
     assert por_nome["B_cs3-1-3_250000_tom.bin"]["amostras_atrasadas"] == "0"
     dois = pasta / "D_cs20-10-10_250000_tom_2canais.bin"
-    assert dois.read_text().split() == ["taxa=250000", "canais=0,1", "blocos=3", "cs=20,10,10", "faixa=0:5.12,1:5.12",
-                                      "spi=lenta"]
+    assert dois.read_text().split() == [
+        "taxa=250000",
+        "canais=0,1",
+        "blocos=3",
+        "cs=20,10,10",
+        "faixa=0:5.12,1:5.12",
+        "spi=lenta",
+    ]
     log = (pasta / "log.txt").read_text()
     assert "firmware v9.9" in log and "pausa" in log and "Integridade" in log
     assert "Pronto" in r.stdout and "trazer 'T7e_*'" in r.stdout
@@ -504,34 +578,34 @@ def test_coletar_bancada_captura_o_plano_inteiro_e_resume(varredura):
 
 def test_coletar_bancada_curto_com_1_bloco_e_simular(varredura):
     r, pasta = varredura("bancada", "--simular")
-    assert r.returncode == 0 and "101 capturas" in r.stdout and pasta is None   # nada capturado
+    assert r.returncode == 0 and "101 capturas" in r.stdout and pasta is None  # nada capturado
     r, pasta = varredura("bancada", "--partes", "C", entrada="\n")
     assert r.returncode == 0, r.stdout + r.stderr
     linhas = _resumo(pasta)
     assert len(linhas) == 18 and {linha["entrada"] for linha in linhas} == {"curto"}
-    assert all(linha["taxa_arm_hz"] == "?" for linha in linhas)          # 1 bloco: o ARM não mede a taxa
+    assert all(linha["taxa_arm_hz"] == "?" for linha in linhas)  # 1 bloco: o ARM não mede a taxa
     assert "blocos=1" in (pasta / "C_cs3-1-3_100000_curto.bin").read_text()
 
 
 def test_coletar_bancada_para_sem_terminal_na_pausa_e_continua_de_onde_parou(varredura):
     """Como em 21/10: a conexão caiu na pausa da parte D. Sem terminal, a varredura para ali, com o que
     foi feito salvo; --continuar pula o que tem linha no resumo e refaz a que o ler_adc não terminou."""
-    r, pasta = varredura("bancada", entrada="")                          # sem terminal: o read da pausa falha
+    r, pasta = varredura("bancada", entrada="")  # sem terminal: o read da pausa falha
     assert r.returncode == 0, r.stdout + r.stderr
     assert "Parado" in r.stdout and "--continuar" in r.stdout
     linhas = _resumo(pasta)
     assert len(linhas) == 78 and {linha["parte"] for linha in linhas} == {"A", "B"}
     assert "sem terminal" in (pasta / "log.txt").read_text()
 
-    texto = (pasta / "resumo.csv").read_text().splitlines()   # uma captura que o ler_adc não terminou: refeita
+    texto = (pasta / "resumo.csv").read_text().splitlines()  # uma captura que o ler_adc não terminou: refeita
     cortada = texto[5].split(",")
-    cortada[-14] = "?"                                        # amostras_atrasadas (folga, atraso, SPI e sinal vêm depois)
+    cortada[-14] = "?"  # amostras_atrasadas (folga, atraso, SPI e sinal vêm depois)
     texto[5] = ",".join(cortada)
     (pasta / "resumo.csv").write_text("\n".join(texto) + "\n")
 
     r, continuada = varredura("bancada", "--continuar", entrada="\n\n")
     assert r.returncode == 0, r.stdout + r.stderr
-    assert continuada == pasta                                # a mesma pasta, não uma nova
+    assert continuada == pasta  # a mesma pasta, não uma nova
     assert "77 de 101 já feitas" in r.stdout and "[ 79/101]" in r.stdout and "[  1/101]" not in r.stdout
     linhas = _resumo(pasta)
     nomes = [linha["arquivo"] for linha in linhas]
@@ -544,13 +618,20 @@ def test_coletar_bancada_para_sem_terminal_na_pausa_e_continua_de_onde_parou(var
 def test_coletar_bancada_nao_morre_com_a_queda_da_conexao(varredura):
     """SIGHUP (o ssh caiu) no meio das capturas: elas seguem até o fim da parte."""
     env = {**varredura.env, "LER_ADC_DEMORA": "0.05"}
-    proc = subprocess.Popen(["bash", str(varredura.pasta / "coletar.sh"), "bancada", "--partes", "A"],
-                            cwd=varredura.pasta.parent, env=env, stdin=subprocess.DEVNULL,
-                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    proc = subprocess.Popen(
+        ["bash", str(varredura.pasta / "coletar.sh"), "bancada", "--partes", "A"],
+        cwd=varredura.pasta.parent,
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
     import time
+
     limite = time.monotonic() + 60
-    while not list(varredura.pasta.glob("T7e_*/*.bin")) and time.monotonic() < limite:    # já nas capturas (e no trap),
-        time.sleep(0.02)                                                                  # e não um tempo fixo
+    while not list(varredura.pasta.glob("T7e_*/*.bin")) and time.monotonic() < limite:  # já nas capturas (e no trap),
+        time.sleep(0.02)  # e não um tempo fixo
     proc.send_signal(signal.SIGHUP)
     proc.communicate(timeout=120)
     assert proc.returncode == 0
@@ -561,13 +642,17 @@ def test_coletar_bancada_nao_morre_com_a_queda_da_conexao(varredura):
 def test_coletar_bancada_parte_e_valida_o_firmware_com_capturas_longas(varredura):
     """A parte E (só quando pedida): capturas que cruzam 2^31 ciclos da PRU várias vezes, com --duracao."""
     r, pasta = varredura("bancada", "--simular")
-    assert "E " not in r.stdout.replace("partes", "")                    # fora do padrão (ABDC)
+    assert "E " not in r.stdout.replace("partes", "")  # fora do padrão (ABDC)
     r, pasta = varredura("bancada", "--partes", "E")
     assert r.returncode == 0, r.stdout + r.stderr
     nomes = [linha["arquivo"] for linha in _resumo(pasta)]
-    assert nomes == ["E_cs200-100-100_100000_tom_35s.bin", "E_cs6-2-6_100000_tom_35s.bin",
-                     "E_cs6-2-6_250000_tom_35s.bin", "E_cs6-2-6_250000_tom_600s.bin"]
-    assert (pasta / nomes[-1]).read_text().split()[-2:] == ["duracao=600s", "spi=lenta"]   # o SPI das campanhas antigas
+    assert nomes == [
+        "E_cs200-100-100_100000_tom_35s.bin",
+        "E_cs6-2-6_100000_tom_35s.bin",
+        "E_cs6-2-6_250000_tom_35s.bin",
+        "E_cs6-2-6_250000_tom_600s.bin",
+    ]
+    assert (pasta / nomes[-1]).read_text().split()[-2:] == ["duracao=600s", "spi=lenta"]  # o SPI das campanhas antigas
 
 
 def test_coletar_bancada_validar_roda_so_a_parte_e_numa_pasta_sem_varredura_anterior(varredura):
@@ -590,8 +675,12 @@ def test_o_ler_adc_mais_velho_que_qualquer_fonte_dele_pede_para_compilar(tmp_pat
     comum = RAIZ / "firmware" / "coleta" / "comum.sh"
 
     def antigo() -> int:
-        return subprocess.run(["bash", "-c", f'source "{comum}" && ler_adc_antigo "$1"', "_", str(tmp_path)],
-                              capture_output=True, text=True, timeout=30).returncode
+        return subprocess.run(
+            ["bash", "-c", f'source "{comum}" && ler_adc_antigo "$1"', "_", str(tmp_path)],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        ).returncode
 
     assert antigo() == 1
     os.utime(tmp_path / mudado, (1_000_000_100, 1_000_000_100))
@@ -607,10 +696,10 @@ def test_coletar_bancada_validar_recusa_o_firmware_sem_a_correcao(varredura):
     assert r.returncode == 1 and "não tem a correção" in r.stderr and pasta is None
     asm.write_text("; [CORRIGIDO em 21/10/2026] o rebase zera o contador\n")
     fw.write_bytes(b"\x00")
-    os.utime(fw, (1_000_000_000, 1_000_000_000))                       # compilado antes da última mudança
+    os.utime(fw, (1_000_000_000, 1_000_000_000))  # compilado antes da última mudança
     r, pasta = varredura("bancada", "--validar")
     assert r.returncode == 1 and "mais antigo" in r.stderr and pasta is None
-    os.utime(fw, None)                                                  # compilado agora
+    os.utime(fw, None)  # compilado agora
     r, pasta = varredura("bancada", "--validar")
     assert r.returncode == 0, r.stdout + r.stderr
     assert len(_resumo(pasta)) == 4
@@ -627,13 +716,20 @@ def test_coletar_bancada_limite_varre_os_ticks_um_a_um_e_usa_o_padrao_do_firmwar
     por_parte = {p: [linha for linha in linhas if linha["parte"] == p] for p in "LMNQR"}
     assert [len(por_parte[p]) for p in "LMNQR"] == [122, 6, 1, 1, 2]
     taxas = [int(linha["taxa_pedida_hz"]) for linha in por_parte["L"][:61]]
-    assert [200_000_000 // t for t in taxas] == list(range(660, 599, -1))   # cada taxa é exatamente 1 tick a mais
+    assert [200_000_000 // t for t in taxas] == list(range(660, 599, -1))  # cada taxa é exatamente 1 tick a mais
     acima = [linha for linha in por_parte["L"] if linha["esperas_cs"] == "3,1,3" and linha["amostras_atrasadas"] != "0"]
     assert acima and min(200_000_000 // int(linha["taxa_pedida_hz"]) for linha in acima) == 600
-    assert max(200_000_000 // int(linha["taxa_pedida_hz"]) for linha in acima) == 608   # o quadro de 609 do falso
+    assert max(200_000_000 // int(linha["taxa_pedida_hz"]) for linha in acima) == 608  # o quadro de 609 do falso
     longa = (pasta / "N_cspadrao_312500_tom_600s.bin").read_text().split()
-    assert longa == ["taxa=312500", "canais=1", "blocos=9", "cs=", "faixa=1:5.12", "duracao=600s",
-                     "spi=lenta"]   # sem --atraso-cs
+    assert longa == [
+        "taxa=312500",
+        "canais=1",
+        "blocos=9",
+        "cs=",
+        "faixa=1:5.12",
+        "duracao=600s",
+        "spi=lenta",
+    ]  # sem --atraso-cs
     assert "blocos=2" in (pasta / por_parte["L"][0]["arquivo"]).read_text()
     assert por_parte["Q"][0]["canais"] == "0,1" and {linha["entrada"] for linha in por_parte["R"]} == {"curto"}
 
@@ -644,21 +740,34 @@ def test_coletar_bancada_grade_roda_a_campanha_t7f_no_padrao(varredura):
     r, pasta = varredura("bancada", "--grade", "--simular")
     assert r.returncode == 0 and "T7f" in r.stdout and "56 capturas" in r.stdout
     registro = varredura.pasta.parent / "registro.txt"
-    registro.touch()                  # sem carga nenhuma, o ler_adc falso não escreve nele
+    registro.touch()  # sem carga nenhuma, o ler_adc falso não escreve nele
     env = {**varredura.env, "LER_ADC_REGISTRO": str(registro)}
-    r = subprocess.run(["bash", str(varredura.pasta / "coletar.sh"), "bancada", "--grade"], cwd=varredura.pasta.parent,
-                       env=env, capture_output=True, text=True, timeout=120)
+    r = subprocess.run(
+        ["bash", str(varredura.pasta / "coletar.sh"), "bancada", "--grade"],
+        cwd=varredura.pasta.parent,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
     assert r.returncode == 0, r.stdout + r.stderr
     (pasta,) = varredura.pasta.glob("T7f_*")
     linhas = _resumo(pasta)
     assert [linha["parte"] for linha in linhas[:5]] == ["G", "G", "G", "H", "K"]
-    assert [linha["arquivo"] for linha in linhas[:3]] == ["G_cspadrao_312500_tom_60s.bin", "G_cspadrao_100000_tom_60s.bin",
-                                                         "G_cspadrao_312500_tom_300s.bin"]
+    assert [linha["arquivo"] for linha in linhas[:3]] == [
+        "G_cspadrao_312500_tom_60s.bin",
+        "G_cspadrao_100000_tom_60s.bin",
+        "G_cspadrao_312500_tom_300s.bin",
+    ]
     assert (pasta / "K_cspadrao_312500_tom_2canais_60s.bin").read_text().split()[:4] == [
-        "taxa=312500", "canais=0,1", "blocos=9", "cs="]
+        "taxa=312500",
+        "canais=0,1",
+        "blocos=9",
+        "cs=",
+    ]
     teto = [linha for linha in linhas if linha["parte"] == "J"]
     assert [200_000_000 // int(linha["taxa_pedida_hz"]) for linha in teto] == list(range(640, 589, -1))
-    assert linhas[0]["folga_ciclos"] == "31" and linhas[0]["atraso_max_ciclos"] == ""   # 640 - 609 do falso
+    assert linhas[0]["folga_ciclos"] == "31" and linhas[0]["atraso_max_ciclos"] == ""  # 640 - 609 do falso
     acima = [linha for linha in teto if linha["amostras_atrasadas"] != "0"]
     assert acima and all(linha["atraso_max_ciclos"] == "77" and linha["folga_ciclos"] == "" for linha in acima)
     assert "folga 31 ciclos" in r.stdout and "trazer 'T7f_*'" in r.stdout
@@ -672,9 +781,15 @@ def test_coletar_bancada_continuar_retoma_as_partes_da_varredura_anterior(varred
     assert r.returncode == 0, r.stdout + r.stderr
     (pasta,) = varredura.pasta.glob("T7f_*")
     texto = (pasta / "resumo.csv").read_text().splitlines()
-    (pasta / "resumo.csv").write_text("\n".join(texto[:-3]) + "\n")       # as 3 últimas não chegaram a ser gravadas
-    r = subprocess.run(["bash", str(varredura.pasta / "coletar.sh"), "bancada", "--continuar"], cwd=varredura.pasta.parent,
-                       env=varredura.env, capture_output=True, text=True, timeout=120)
+    (pasta / "resumo.csv").write_text("\n".join(texto[:-3]) + "\n")  # as 3 últimas não chegaram a ser gravadas
+    r = subprocess.run(
+        ["bash", str(varredura.pasta / "coletar.sh"), "bancada", "--continuar"],
+        cwd=varredura.pasta.parent,
+        env=varredura.env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
     assert r.returncode == 0, r.stdout + r.stderr
     assert "53 de 56 já feitas" in r.stdout and "T7f" in r.stdout
     assert len(_resumo(pasta)) == 56
@@ -697,7 +812,9 @@ def test_coletar_bancada_spi_compara_os_modos_e_mede_o_teto_do_rapido(varredura)
     teto = [linha for linha in linhas if linha["parte"] == "T"]
     assert [200_000_000 // int(linha["taxa_pedida_hz"]) for linha in teto] == list(range(520, 459, -1))
     acima = [linha for linha in teto if linha["amostras_atrasadas"] != "0"]
-    assert acima and max(200_000_000 // int(linha["taxa_pedida_hz"]) for linha in acima) == 466   # o quadro de 467 do falso
+    assert (
+        acima and max(200_000_000 // int(linha["taxa_pedida_hz"]) for linha in acima) == 466
+    )  # o quadro de 467 do falso
     assert [linha["spi"] for linha in linhas if linha["parte"] == "U"] == ["lenta", "rapido"]
     assert "divergências A 0, C 7" in r.stdout
 
@@ -716,7 +833,9 @@ def test_coletar_calibrar_pede_cada_quadrada_em_cada_taxa_e_faixa(varredura):
     # Todas as capturas saem: até 03/11/2026, o título das variantes (até 68 bytes) passava dos 63 do cabeçalho v7, e
     # o ler_adc recusava 17 das 34 de cada faixa.
     assert all(linha["codigo_saida"] == "0" for linha in linhas), [linha["arquivo"] for linha in linhas]
-    assert r.stdout.count("ONDA QUADRADA de") == 17 and "ONDA QUADRADA de 25344 Hz, 20 Vpp, High-Z, offset 0 V" in r.stdout
+    assert (
+        r.stdout.count("ONDA QUADRADA de") == 17 and "ONDA QUADRADA de 25344 Hz, 20 Vpp, High-Z, offset 0 V" in r.stdout
+    )
     assert "ONDA QUADRADA de 1280 Hz, 10 Vpp, High-Z, offset 0 V" in r.stdout
     assert "ONDA QUADRADA de 256 Hz, 16 Vpp, High-Z, offset -2 V" in r.stdout and "osciloscópio" not in r.stdout
     assert (pasta / "F_cspadrao_400000_quadrada20736Hz16Vpp+2V_f20.48_30s_spirapido.bin").exists()
@@ -736,14 +855,27 @@ def test_coletar_calibrar_com_a_entrada_no_osciloscopio_e_na_corrente(varredura)
     --entrada nos comandos; na corrente ela é obrigatória, as variantes não têm offset e a faixa padrão é a menor."""
     r, _ = varredura("calibrar", "--referencia", "--quadradas", "256,1280:10", "--faixa", "20.48", entrada="\n" * 2)
     assert r.returncode == 0, r.stdout + r.stderr
-    assert "a THDP0200 na entrada da sonda" in r.stdout and "salve a forma de onda como ref_quadrada1280Hz10Vpp.csv" in r.stdout
+    assert (
+        "a THDP0200 na entrada da sonda" in r.stdout
+        and "salve a forma de onda como ref_quadrada1280Hz10Vpp.csv" in r.stdout
+    )
     assert "--entrada $DIA/" in r.stdout and "Copie os ref_*.csv" in r.stdout
     r, _ = varredura("calibrar", "--grandeza", "corrente", "--canal", "0", "--sonda", "sct013_100a_sn001", "--simular")
     assert r.returncode == 0 and "26 capturas" in r.stdout and "canal 0 (corrente)" in r.stdout
     assert "faixas 5.12, com a entrada no osciloscópio" in r.stdout and "quadrada25344Hz14Vpp," in r.stdout
-    assert "Vpp+" not in r.stdout and "Vpp-" not in r.stdout                  # nenhum offset pelo TC
-    r, _ = varredura("calibrar", "--grandeza", "corrente", "--canal", "0", "--sonda", "sct013_100a_sn001",
-                     "--quadradas", "256", entrada="\n")
+    assert "Vpp+" not in r.stdout and "Vpp-" not in r.stdout  # nenhum offset pelo TC
+    r, _ = varredura(
+        "calibrar",
+        "--grandeza",
+        "corrente",
+        "--canal",
+        "0",
+        "--sonda",
+        "sct013_100a_sn001",
+        "--quadradas",
+        "256",
+        entrada="\n",
+    )
     assert r.returncode == 0, r.stdout + r.stderr
     (pasta,) = sorted(varredura.pasta.glob("CAL_*"))[-1:]
     captura = (pasta / "F_cspadrao_312500_quadrada256Hz_canais0_f5.12_30s_spilenta.bin").read_text()
@@ -753,26 +885,40 @@ def test_coletar_calibrar_com_a_entrada_no_osciloscopio_e_na_corrente(varredura)
 
 
 def test_coletar_calibrar_continuar_herda_as_opcoes_e_recusa_as_erradas(varredura):
-    r, _ = varredura("calibrar", "--faixa", "20.48", "--quadradas", "256,1280:10", "--taxas", "400000",
-                     "--segundos", "5", entrada="\n")
+    r, _ = varredura(
+        "calibrar",
+        "--faixa",
+        "20.48",
+        "--quadradas",
+        "256,1280:10",
+        "--taxas",
+        "400000",
+        "--segundos",
+        "5",
+        entrada="\n",
+    )
     assert r.returncode == 0 and "sem terminal na pausa da quadrada de 1280 Hz" in r.stdout
     (pasta,) = varredura.pasta.glob("CAL_*")
     assert [linha["arquivo"] for linha in _resumo(pasta)] == ["F_cspadrao_400000_quadrada256Hz_f20.48_5s_spirapido.bin"]
     r, _ = varredura("calibrar", "--continuar", entrada="\n")
     assert r.returncode == 0, r.stdout + r.stderr
     assert "1 de 2 já feitas" in r.stdout and r.stdout.count("ONDA QUADRADA de") == 1
-    assert [linha["arquivo"] for linha in _resumo(pasta)][1] == "F_cspadrao_400000_quadrada1280Hz10Vpp_f20.48_5s_spirapido.bin"
-    for opcoes, erro in ((("--taxas", "500000"), "passa do teto da PRU com o SPI rapido"),
-                         (("--taxas", "400000:lenta"), "passa do teto da PRU com o SPI lenta"),
-                         (("--taxas", "400000:meio"), "use rapido ou lenta"),
-                         (("--quadradas", "256:x"), "não é f₁[:Vpp[:offset]]"),
-                         (("--canal", "9"), "um canal de 0 a 7"),
-                         (("--grandeza", "temperatura"), "use tensao ou corrente"),
-                         (("--faixa", "3.3"), "use 20.48"),
-                         (("--repeticoes", "2"), "não vale no modo calibrar")):
+    assert [linha["arquivo"] for linha in _resumo(pasta)][
+        1
+    ] == "F_cspadrao_400000_quadrada1280Hz10Vpp_f20.48_5s_spirapido.bin"
+    for opcoes, erro in (
+        (("--taxas", "500000"), "passa do teto da PRU com o SPI rapido"),
+        (("--taxas", "400000:lenta"), "passa do teto da PRU com o SPI lenta"),
+        (("--taxas", "400000:meio"), "use rapido ou lenta"),
+        (("--quadradas", "256:x"), "não é f₁[:Vpp[:offset]]"),
+        (("--canal", "9"), "um canal de 0 a 7"),
+        (("--grandeza", "temperatura"), "use tensao ou corrente"),
+        (("--faixa", "3.3"), "use 20.48"),
+        (("--repeticoes", "2"), "não vale no modo calibrar"),
+    ):
         r, _ = varredura("calibrar", *opcoes, "--simular")
         assert r.returncode == 1 and erro in r.stderr, (opcoes, r.stderr)
-    r, _ = varredura("cadeia", "--simular")                     # o nome antigo
+    r, _ = varredura("cadeia", "--simular")  # o nome antigo
     assert r.returncode == 2 and "modo desconhecido" in r.stderr
 
 
@@ -780,18 +926,37 @@ def test_coletar_calibrar_com_canal_de_referencia_e_diafonia(varredura):
     """--canal-referencia: os dois canais juntos (o medido na faixa dele, a referência em ±10,24 V), sem forçar o
     osciloscópio na corrente (a razão cancela a forma da entrada); --diafonia acrescenta 3 quadradas com o condutor
     fora da garra (uma pausa para isso); o fim dá o medir_fase.py --canal-referencia com o resistor e as espiras."""
-    r, _ = varredura("calibrar", "--grandeza", "corrente", "--canal", "0", "--canal-referencia", "1", "--diafonia",
-                     "--simular")
+    r, _ = varredura(
+        "calibrar", "--grandeza", "corrente", "--canal", "0", "--canal-referencia", "1", "--diafonia", "--simular"
+    )
     assert r.returncode == 0 and "32 capturas" in r.stdout, r.stdout + r.stderr
     assert "referência no canal 1 (faixa 20.48)" in r.stdout and "com a entrada no osciloscópio" not in r.stdout
-    r, _ = varredura("calibrar", "--grandeza", "corrente", "--canal", "0", "--canal-referencia", "1", "--diafonia",
-                     "--quadradas", "256,6912", "--taxas", "400000", "--resistencia", "10.02", "--espiras", "20",
-                     entrada="\n" * 6)
+    r, _ = varredura(
+        "calibrar",
+        "--grandeza",
+        "corrente",
+        "--canal",
+        "0",
+        "--canal-referencia",
+        "1",
+        "--diafonia",
+        "--quadradas",
+        "256,6912",
+        "--taxas",
+        "400000",
+        "--resistencia",
+        "10.02",
+        "--espiras",
+        "20",
+        entrada="\n" * 6,
+    )
     assert r.returncode == 0, r.stdout + r.stderr
     (pasta,) = varredura.pasta.glob("CAL_*")
     nomes = [linha["arquivo"] for linha in _resumo(pasta)]
-    assert nomes[:2] == ["F_cspadrao_400000_quadrada256Hz_2canais_f5.12_30s_spirapido.bin",
-                         "F_cspadrao_400000_quadrada6912Hz_2canais_f5.12_30s_spirapido.bin"]
+    assert nomes[:2] == [
+        "F_cspadrao_400000_quadrada256Hz_2canais_f5.12_30s_spirapido.bin",
+        "F_cspadrao_400000_quadrada6912Hz_2canais_f5.12_30s_spirapido.bin",
+    ]
     assert nomes[2:] == [f"W_cspadrao_400000_quadrada{f}Hz_2canais_f5.12_30s_spirapido.bin" for f in (256, 6912, 20736)]
     captura = (pasta / nomes[0]).read_text()
     assert "canais=0,1" in captura and "faixa=0:5.12,1:20.48" in captura and "grandeza=0:corrente,1:tensao" in captura
@@ -804,10 +969,12 @@ def test_coletar_calibrar_com_canal_de_referencia_e_diafonia(varredura):
     assert "--ganho 19.65" in r.stdout and "16667" not in r.stdout
     assert "--esperado-vpp 0.34" in r.stdout and "±2,56 V satura acima de 50 A·espira de pico" in r.stdout
     assert "--diafonia $DIA/" + pasta.name + "/W_*_f5.12_*.bin" in r.stdout and "medir_shunt.py" in r.stdout
-    for opcoes, erro in ((("--diafonia",), "precisa de --canal-referencia"),
-                         (("--canal-referencia", "1"), "é o próprio canal medido"),
-                         (("--canal-referencia", "1", "--faixa-referencia", "3.3"), "--faixa-referencia '3.3'"),
-                         (("--canal-referencia", "2", "--espiras", "0"), "--espiras '0'")):
+    for opcoes, erro in (
+        (("--diafonia",), "precisa de --canal-referencia"),
+        (("--canal-referencia", "1"), "é o próprio canal medido"),
+        (("--canal-referencia", "1", "--faixa-referencia", "3.3"), "--faixa-referencia '3.3'"),
+        (("--canal-referencia", "2", "--espiras", "0"), "--espiras '0'"),
+    ):
         r, _ = varredura("calibrar", "--canal", "1", *opcoes, "--simular")
         assert r.returncode == 1 and erro in r.stderr, (opcoes, r.stderr)
 
@@ -838,9 +1005,17 @@ def test_coletar_calibrar_para_na_pausa_sem_terminal(varredura):
 
 
 def test_coletar_bancada_spi_recusa_o_firmware_sem_o_spi_rapido(varredura):
-    (varredura.pasta / "spi_core.asm").write_text("; [CORRIGIDO em 21/10/2026]\n; GRADE EXATA\n; QUADRO DE DURAÇÃO FIXA\n")
-    r = subprocess.run(["bash", str(varredura.pasta / "coletar.sh"), "bancada", "--spi"], cwd=varredura.pasta.parent,
-                       env=varredura.env, capture_output=True, text=True, timeout=120)
+    (varredura.pasta / "spi_core.asm").write_text(
+        "; [CORRIGIDO em 21/10/2026]\n; GRADE EXATA\n; QUADRO DE DURAÇÃO FIXA\n"
+    )
+    r = subprocess.run(
+        ["bash", str(varredura.pasta / "coletar.sh"), "bancada", "--spi"],
+        cwd=varredura.pasta.parent,
+        env=varredura.env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
     assert r.returncode == 1 and "não tem o SPI rápido" in r.stderr
     assert not list(varredura.pasta.glob("T7g_*"))
 
@@ -848,16 +1023,27 @@ def test_coletar_bancada_spi_recusa_o_firmware_sem_o_spi_rapido(varredura):
 def test_coletar_bancada_grade_recusa_o_firmware_sem_a_espera_de_precisao(varredura):
     asm = varredura.pasta / "spi_core.asm"
     asm.write_text("; [CORRIGIDO em 21/10/2026] o rebase zera o contador\n")
-    r = subprocess.run(["bash", str(varredura.pasta / "coletar.sh"), "bancada", "--grade"], cwd=varredura.pasta.parent,
-                       env=varredura.env, capture_output=True, text=True, timeout=120)
+    r = subprocess.run(
+        ["bash", str(varredura.pasta / "coletar.sh"), "bancada", "--grade"],
+        cwd=varredura.pasta.parent,
+        env=varredura.env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
     assert r.returncode == 1 and "não tem a grade exata" in r.stderr
     # o firmware do T7f (grade exata, mas o quadro ainda dependia do dado): medir de novo seria perder 16 min
     asm.write_text("; [CORRIGIDO em 21/10/2026] ...\n; REVISÃO DE 22/10/2026: GRADE EXATA\n")
-    r = subprocess.run(["bash", str(varredura.pasta / "coletar.sh"), "bancada", "--grade"], cwd=varredura.pasta.parent,
-                       env=varredura.env, capture_output=True, text=True, timeout=120)
+    r = subprocess.run(
+        ["bash", str(varredura.pasta / "coletar.sh"), "bancada", "--grade"],
+        cwd=varredura.pasta.parent,
+        env=varredura.env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
     assert r.returncode == 1 and "quadro de duração fixa" in r.stderr
     assert not list(varredura.pasta.glob("T7f_*"))
-
 
 
 # Um ler_adc falso que grava um .bin DE VERDADE (cabeçalho e amostras, pelo capturas_sinteticas): um seno de
@@ -928,13 +1114,22 @@ if blocos >= 2 or "--duracao" in opcoes:
 @pytest.fixture
 def coleta(varredura, tmp_path):
     """A mesma pasta de firmware falsa da varredura, com o ler_adc que grava .bin de verdade."""
-    _executavel(varredura.pasta / "ler_adc", LER_ADC_BINARIO.format(python=sys.executable, testes=str(RAIZ / "tests" / "apoio")))
+    _executavel(
+        varredura.pasta / "ler_adc", LER_ADC_BINARIO.format(python=sys.executable, testes=str(RAIZ / "tests" / "apoio"))
+    )
     registro = tmp_path / "chamadas.txt"
 
     def rodar(*args, entrada="", **env_extra):
         env = {**varredura.env, "FALSO_REGISTRO": str(registro), **{k: str(v) for k, v in env_extra.items()}}
-        r = subprocess.run(["bash", str(varredura.pasta / "coletar.sh"), *args], cwd=tmp_path, env=env, input=entrada,
-                           capture_output=True, text=True, timeout=300)
+        r = subprocess.run(
+            ["bash", str(varredura.pasta / "coletar.sh"), *args],
+            cwd=tmp_path,
+            env=env,
+            input=entrada,
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
         return r
 
     rodar.pasta, rodar.registro = varredura.pasta, registro
@@ -946,18 +1141,26 @@ def test_coletar_sem_modo_mostra_os_modos_e_recusa_modo_desconhecido(varredura):
     assert r.returncode == 0
     for modo in ("conferir", "calibrar", "sonda", "aliasing", "ruido", "teto", "bancada"):
         assert f"  {modo} " in r.stdout
-    r = subprocess.run(["bash", str(varredura.pasta / "coletar.sh"), "calibrar_sonda"], capture_output=True, text=True,
-                       env=varredura.env)
+    r = subprocess.run(
+        ["bash", str(varredura.pasta / "coletar.sh"), "calibrar_sonda"],
+        capture_output=True,
+        text=True,
+        env=varredura.env,
+    )
     assert r.returncode == 2 and "modo desconhecido" in r.stderr
     for modo in ("aliasing", "ruido", "calibrar", "bancada", "teto", "conferir"):
-        r = subprocess.run(["bash", str(varredura.pasta / "coletar.sh"), modo, "--help"], capture_output=True, text=True,
-                           env=varredura.env)
+        r = subprocess.run(
+            ["bash", str(varredura.pasta / "coletar.sh"), modo, "--help"],
+            capture_output=True,
+            text=True,
+            env=varredura.env,
+        )
         assert r.returncode == 0 and r.stdout.startswith("Uso: ./coletar.sh " + modo), modo
 
 
 def test_coletar_conferir_mede_o_sinal_e_sugere_a_faixa(coleta):
     """Um seno de 0,8 Vpp no pino em ±10,24 V: captura íntegra, o nível, o offset, e a sugestão de ±2,56 V."""
-    r = coleta("conferir", "--esperado-vpp", "0.8", SINAL_F="1220.703125")     # 100 ciclos inteiros: o offset sem viés
+    r = coleta("conferir", "--esperado-vpp", "0.8", SINAL_F="1220.703125")  # 100 ciclos inteiros: o offset sem viés
     assert r.returncode == 0, r.stdout + r.stderr
     assert "Pronto para capturar" in r.stdout and "captura íntegra, grade exata (folga 18 ciclos)" in r.stdout
     assert "canal 1: 0.80" in r.stdout and "offset +2.6" in r.stdout
@@ -993,22 +1196,42 @@ def test_coletar_aliasing_escolhe_a_faixa_e_captura_nas_3_taxas(coleta):
     assert all(linha["amostras_atrasadas"] == "0" and linha["spi"] == "rapido" for linha in linhas)
     assert "faixa automática: 5.12 V" in r.stdout and (pasta / "faixa_automatica.bin").exists()
     chamadas = coleta.registro.read_text().splitlines()
-    assert "--faixa-adc 1:20.48" in chamadas[0]                       # a captura curta da faixa automática
-    assert all("--faixa-adc 1:5.12" in c and "--duracao 10s" in c and "--forcar-taxa" not in c and
-               "--sonda 1:cadeia_tensao_fase" in c for c in chamadas[1:])
+    assert "--faixa-adc 1:20.48" in chamadas[0]  # a captura curta da faixa automática
+    assert all(
+        "--faixa-adc 1:5.12" in c
+        and "--duracao 10s" in c
+        and "--forcar-taxa" not in c
+        and "--sonda 1:cadeia_tensao_fase" in c
+        for c in chamadas[1:]
+    )
     assert "adc_tool.py aliasing" in r.stdout and "X_*_sinal_*.bin" in r.stdout
 
 
 def test_coletar_aliasing_com_opcoes_e_continuar(coleta):
-    r = coleta("aliasing", "--taxas", "400000,320000", "--segundos", "5", "--faixa", "20.48", "--repeticoes", "2",
-               "--canais", "0,1")
+    r = coleta(
+        "aliasing",
+        "--taxas",
+        "400000,320000",
+        "--segundos",
+        "5",
+        "--faixa",
+        "20.48",
+        "--repeticoes",
+        "2",
+        "--canais",
+        "0,1",
+    )
     assert r.returncode == 0, r.stdout + r.stderr
     (pasta,) = coleta.pasta.glob("ALS_*")
     nomes = [linha["arquivo"] for linha in _resumo(pasta)]
-    assert nomes == ["X_cspadrao_400000_sinal_r1_2canais_5s_spirapido.bin", "X_cspadrao_320000_sinal_r1_2canais_5s_spirapido.bin",
-                     "X_cspadrao_400000_sinal_r2_2canais_5s_spirapido.bin", "X_cspadrao_320000_sinal_r2_2canais_5s_spirapido.bin"]
+    assert nomes == [
+        "X_cspadrao_400000_sinal_r1_2canais_5s_spirapido.bin",
+        "X_cspadrao_320000_sinal_r1_2canais_5s_spirapido.bin",
+        "X_cspadrao_400000_sinal_r2_2canais_5s_spirapido.bin",
+        "X_cspadrao_320000_sinal_r2_2canais_5s_spirapido.bin",
+    ]
     assert "aliasing_r1.csv" in r.stdout and "aliasing_r2.csv" in r.stdout
-    r = coleta("aliasing", "--continuar")                     # as opções vêm do log.txt: o mesmo plano, já feito
+    r = coleta("aliasing", "--continuar")  # as opções vêm do log.txt: o mesmo plano, já feito
     assert "Nada a fazer" in r.stdout and "4 de 4 já feitas" in r.stdout
     r = coleta("aliasing", "--taxas", "500000")
     assert r.returncode == 1 and "teto da PRU" in r.stderr
@@ -1022,7 +1245,9 @@ def test_coletar_ruido_pede_o_curto_e_captura_cada_faixa(coleta):
     assert "CURTO" in r.stdout and "medir_captura.py" in r.stdout and "sinal" not in r.stdout
     (pasta,) = coleta.pasta.glob("RUIDO_*")
     linhas = _resumo(pasta)
-    assert [linha["arquivo"] for linha in linhas] == [f"Z_cspadrao_400000_curto_f{f}_spirapido.bin" for f in ("20.48", "10.24", "5.12")]
+    assert [linha["arquivo"] for linha in linhas] == [
+        f"Z_cspadrao_400000_curto_f{f}_spirapido.bin" for f in ("20.48", "10.24", "5.12")
+    ]
     chamadas = coleta.registro.read_text().splitlines()
     assert [c.split("--faixa-adc ")[1].split()[0] for c in chamadas] == ["1:20.48", "1:10.24", "1:5.12"]
     assert all("--blocos 4" in c for c in chamadas)
@@ -1031,14 +1256,19 @@ def test_coletar_ruido_pede_o_curto_e_captura_cada_faixa(coleta):
 # ---------------------------------------------------------------------------
 # [11/11/2026] A conferência do sinal de cada captura (o nível e a frequência, medidos no próprio .bin)
 # ---------------------------------------------------------------------------
-DIVISOR = 19.357                # o divisor do canal de tensão: 20 Vpp no gerador são 1,033 Vpp no pino
-F0_ADC = 22811.0                # os dois polos reais do filtro do ADS8688 (T3f)
+DIVISOR = 19.357  # o divisor do canal de tensão: 20 Vpp no gerador são 1,033 Vpp no pino
+F0_ADC = 22811.0  # os dois polos reais do filtro do ADS8688 (T3f)
 CALIBRAR_256 = ("calibrar", "--quadradas", "256", "--taxas", "400000", "--faixa", "5.12", "--segundos", "5")
 
 
 def _comum(pasta: Path, comando: str) -> str:
-    r = subprocess.run(["bash", "-c", f'source "{pasta}/coleta/comum.sh"; {comando}'], capture_output=True, text=True,
-                       env={**os.environ, "LC_ALL": "C", "NO_COLOR": "1"}, timeout=60)
+    r = subprocess.run(
+        ["bash", "-c", f'source "{pasta}/coleta/comum.sh"; {comando}'],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "LC_ALL": "C", "NO_COLOR": "1"},
+        timeout=60,
+    )
     assert r.returncode == 0, r.stderr
     return r.stdout.strip()
 
@@ -1053,6 +1283,7 @@ def _periodo_da_quadrada_filtrada(f1: float, amplitude: float = 1.0):
     A série inteira de uma vez por uma ``irfft``: o termo 4A/(nπ)·|h|·sin(2πnf₁t + ∠h) é Re(−j·a·e^{j2πnf₁t}), com
     a = 4A·h/(nπ). Somada harmônico por harmônico, a de 256 Hz (5 859 harmônicos) levava 2 min."""
     import numpy as np
+
     n = np.arange(1, int(3e6 / f1), 2)
     h = 1 / (1 + 1j * n * f1 / F0_ADC) ** 2
     espectro = np.zeros(PONTOS_POR_PERIODO // 2 + 1, complex)
@@ -1064,6 +1295,7 @@ def _quadrada_filtrada(f1: float, t, amplitude: float = 1.0):
     """A mesma quadrada nos instantes ``t``: o período interpolado (2¹⁸ pontos por período; a diferença para a série
     somada termo a termo fica abaixo de 1e-9)."""
     import numpy as np
+
     periodo = 1 / f1
     grade = np.arange(PONTOS_POR_PERIODO) * (periodo / PONTOS_POR_PERIODO)
     return np.interp(np.mod(t, periodo), grade, _periodo_da_quadrada_filtrada(f1, amplitude), period=periodo)
@@ -1075,16 +1307,24 @@ def test_medir_sinal_e_queda_da_quadrada_contra_a_quadrada_filtrada(varredura, t
     a pico (queda_da_quadrada); o medido vem do medir_sinal. Os dois contra uma quadrada filtrada de verdade."""
     import numpy as np
     from capturas_sinteticas import escrever_bin
+
     v = _periodo_da_quadrada_filtrada(f1)
     queda = (v.max() - v.min()) / 2
     assert float(_comum(varredura.pasta, f"queda_da_quadrada {f1}")) == pytest.approx(queda, rel=0.01)
     t = np.arange(65536) / 400e3
-    arquivo = escrever_bin(tmp_path / "q.bin", [_quadrada_filtrada(f1, t, 0.5) + 0.003], canais=(1,), grandezas=(0,),
-                           sondas=("",), fs_total=400000, faixas_adc_total_v=[5.12])
+    arquivo = escrever_bin(
+        tmp_path / "q.bin",
+        [_quadrada_filtrada(f1, t, 0.5) + 0.003],
+        canais=(1,),
+        grandezas=(0,),
+        sondas=("",),
+        fs_total=400000,
+        faixas_adc_total_v=[5.12],
+    )
     campos = _comum(varredura.pasta, f'medir_sinal "{arquivo}" 1 0 5.12 400000').split()
     vpp, saturadas, frequencia = float(campos[4]), int(campos[5]), float(campos[7])
     assert frequencia == pytest.approx(f1, rel=1e-3) and saturadas == 0
-    assert vpp == pytest.approx(queda, rel=0.03)                # ±0,5 V: 1 Vpp vezes a queda (as amostras não pegam o pico exato)
+    assert vpp == pytest.approx(queda, rel=0.03)  # ±0,5 V: 1 Vpp vezes a queda (as amostras não pegam o pico exato)
     assert float(campos[2]) == pytest.approx(0.003, abs=0.002)  # a média: o offset
 
 
@@ -1097,7 +1337,7 @@ def test_coletar_calibrar_confere_o_nivel_e_a_frequencia_e_grava_no_resumo(colet
     (pasta,) = coleta.pasta.glob("CAL_*")
     (linha,) = _resumo(pasta)
     assert linha["sinal"] == "ok" and float(linha["vpp_pino_v"]) == pytest.approx(1.033, abs=0.003)
-    assert f"· {float(linha['vpp_pino_v']):.3f} Vpp, 256.0 Hz" in r.stdout          # o que está na tela é o do resumo
+    assert f"· {float(linha['vpp_pino_v']):.3f} Vpp, 256.0 Hz" in r.stdout  # o que está na tela é o do resumo
     assert float(linha["freq_medida_hz"]) == pytest.approx(256, rel=1e-3)
 
 
@@ -1108,10 +1348,10 @@ def test_coletar_calibrar_para_no_gerador_com_a_amplitude_errada_e_repete_a_capt
     r = coleta(*CALIBRAR_256, entrada="\n\n", SINAL_VPP=f"{0.5 / DIVISOR},{20 / DIVISOR}", SINAL_F=256)
     assert r.returncode == 0, r.stdout + r.stderr
     assert "O sinal não é o esperado" in r.stdout and "esperado ~1.033 Vpp no pino, medido 0.026" in r.stdout
-    assert "(-97 %)" in r.stdout                               # 0,5 Vpp em vez de 20 Vpp: 40 vezes menos
+    assert "(-97 %)" in r.stdout  # 0,5 Vpp em vez de 20 Vpp: 40 vezes menos
     assert "confira a amplitude do gerador" in r.stdout and "fora do esperado" not in r.stdout
     (pasta,) = coleta.pasta.glob("CAL_*")
-    (linha,) = _resumo(pasta)                                  # uma linha só: a da captura repetida
+    (linha,) = _resumo(pasta)  # uma linha só: a da captura repetida
     assert linha["sinal"] == "ok" and float(linha["vpp_pino_v"]) == pytest.approx(1.033, abs=0.003)
     assert len(coleta.registro.read_text().splitlines()) == 2 and "sinal [nivel]" in (pasta / "log.txt").read_text()
 
@@ -1131,14 +1371,27 @@ def test_coletar_calibrar_acusa_a_frequencia_errada_e_p_pula_a_parte(coleta):
     assert r.returncode == 0, r.stdout + r.stderr
     assert "a frequência no canal 1: esperada 256 Hz, medida 1000.0 Hz" in r.stdout
     (pasta,) = coleta.pasta.glob("CAL_*")
-    assert _resumo(pasta) == [] and not list(pasta.glob("F_*.bin"))      # a captura errada não fica
+    assert _resumo(pasta) == [] and not list(pasta.glob("F_*.bin"))  # a captura errada não fica
 
 
 def test_coletar_calibrar_na_corrente_acusa_o_sinal_fraco_e_confere_o_esperado_vpp(coleta):
     """Na corrente o nível depende do laço: sem --esperado-vpp, o que dá para acusar é o sinal que mal sai do zero
     (o gerador em 0,5 Vpp dava ~0,2 % da faixa); com ele, o nível é conferido como na tensão."""
-    corrente = ("calibrar", "--grandeza", "corrente", "--canal", "0", "--sonda", "sct013_100a_sn001", "--quadradas",
-                "256", "--taxas", "400000", "--segundos", "5")
+    corrente = (
+        "calibrar",
+        "--grandeza",
+        "corrente",
+        "--canal",
+        "0",
+        "--sonda",
+        "sct013_100a_sn001",
+        "--quadradas",
+        "256",
+        "--taxas",
+        "400000",
+        "--segundos",
+        "5",
+    )
     r = coleta(*corrente, entrada="\ns\n", SINAL_VPP=0.0085, SINAL_F=256)
     assert r.returncode == 0 and "sinal fraco no canal 0" in r.stdout and "0.17 % da faixa" in r.stdout, r.stdout
     r = coleta(*corrente, "--esperado-vpp", "0.34", entrada="\n", SINAL_VPP=0.34, SINAL_F=256)
@@ -1182,10 +1435,12 @@ def test_coletar_conferir_mostra_o_sistema_do_cabecalho_v8(coleta):
     sem nunca terem rodado na BeagleBone: o conferir os lê da própria captura, e a 1ª ida ao laboratório já os vê."""
     r = coleta("conferir", FALSO_CABECALHO_V8=1)
     assert r.returncode == 0, r.stdout + r.stderr
-    assert ("placa A335BNLT 00C0 3714BBBK1234 · BeagleBoard.org Debian Bullseye IoT Image 2023-09-02 · kernel "
-            "5.10.168-ti-r72") in r.stdout
-    assert "relógio sincronizado (NTP): a captura é de 2023-11-14 22:13:20 UTC" in r.stdout      # 1 700 000 000 s
-    assert "disco das capturas: 1.8 GiB livres de 3.3: cabem ~40 min a 400000 S/s" in r.stdout   # 1,9 GiB / 0,8 MB/s
+    assert (
+        "placa A335BNLT 00C0 3714BBBK1234 · BeagleBoard.org Debian Bullseye IoT Image 2023-09-02 · kernel "
+        "5.10.168-ti-r72"
+    ) in r.stdout
+    assert "relógio sincronizado (NTP): a captura é de 2023-11-14 22:13:20 UTC" in r.stdout  # 1 700 000 000 s
+    assert "disco das capturas: 1.8 GiB livres de 3.3: cabem ~40 min a 400000 S/s" in r.stdout  # 1,9 GiB / 0,8 MB/s
     assert "!" not in r.stdout
 
 
@@ -1194,8 +1449,11 @@ def test_coletar_conferir_alerta_o_que_o_cabecalho_v8_nao_trouxe(coleta):
     a hora vem do 'BeagleBone_Setup.sh hora'), o disco quase cheio, o ler_adc de outra versão e a PRU sem a espera de
     acomodação. Nada disso impede as capturas: o conferir alerta e sai com 0."""
     import json
+
     sistema = json.dumps({"placa": "", "relogio": 0, "saida": [3_500_000, 2_000_000, 150_000]})
-    r = coleta("conferir", FALSO_CABECALHO_V8=1, FALSO_SISTEMA=sistema, FALSO_VERSAO="v9.8-3-gabc1234", FALSO_PROTOCOLO=4)
+    r = coleta(
+        "conferir", FALSO_CABECALHO_V8=1, FALSO_SISTEMA=sistema, FALSO_VERSAO="v9.8-3-gabc1234", FALSO_PROTOCOLO=4
+    )
     assert r.returncode == 0, r.stdout + r.stderr
     assert "o cabeçalho não identificou tudo: placa ''" in r.stdout
     assert "o relógio da placa não está sincronizado por NTP" in r.stdout and "BeagleBone_Setup.sh hora" in r.stdout
@@ -1207,8 +1465,9 @@ def test_coletar_conferir_alerta_o_que_o_cabecalho_v8_nao_trouxe(coleta):
 def test_coletar_le_as_amostras_depois_do_cabecalho_de_4096_bytes_da_v9(coleta):
     """O cabeçalho v9 tem 4096 bytes: os scripts leem o tamanho no próprio cabeçalho. Com os 1024 fixos de antes, as
     1536 primeiras "amostras" seriam bytes do cabeçalho (zeros da reserva: o canal pareceria saturado em 0)."""
-    r = coleta("conferir", "--esperado-vpp", "0.8", "--esperado-hz", "1220.703125", FALSO_CABECALHO_V8=9,
-               SINAL_F="1220.703125")
+    r = coleta(
+        "conferir", "--esperado-vpp", "0.8", "--esperado-hz", "1220.703125", FALSO_CABECALHO_V8=9, SINAL_F="1220.703125"
+    )
     assert r.returncode == 0, r.stdout + r.stderr
     assert "canal 1: 0.80" in r.stdout and "offset +2.6" in r.stdout and "saturou" not in r.stdout
     assert "placa A335BNLT 00C0 3714BBBK1234" in r.stdout and "a frequência bate com a esperada" in r.stdout
@@ -1222,11 +1481,18 @@ def test_coletar_teto_varre_em_frequencia_e_recomenda_a_taxa_de_trabalho(varredu
     """O ler_adc falso atrasa abaixo de 467 ticks no SPI rápido e de 609 no lento: a estimativa pela folga, a
     varredura de 1 tick e a confirmação longa acham os dois tetos, e a taxa de trabalho é a maior exata com 10 ticks
     de margem (400 e 320 kS/s)."""
-    r = subprocess.run(["bash", str(varredura.pasta / "coletar.sh"), "teto"], cwd=varredura.pasta.parent,
-                       env=varredura.env, capture_output=True, text=True, timeout=300)
+    r = subprocess.run(
+        ["bash", str(varredura.pasta / "coletar.sh"), "teto"],
+        cwd=varredura.pasta.parent,
+        env=varredura.env,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
     assert r.returncode == 0, r.stdout + r.stderr
     (pasta,) = varredura.pasta.glob("TETO_*")
     import csv
+
     with open(pasta / "teto.csv", newline="", encoding="utf-8") as f:
         resultado = {linha["spi"]: linha for linha in csv.DictReader(f)}
     assert resultado["rapido"]["teto_ticks"] == "467" and resultado["rapido"]["trabalho_hz"] == "400000"
@@ -1235,13 +1501,14 @@ def test_coletar_teto_varre_em_frequencia_e_recomenda_a_taxa_de_trabalho(varredu
     confirmacoes = [p for p in pontos if p["etapa"] == "confirmacao"]
     assert [p["ticks"] for p in confirmacoes] == ["467", "609"] and all(p["blocos"] == "10" for p in confirmacoes)
     varridos = [int(p["ticks"]) for p in pontos if p["etapa"] == "varredura" and p["spi"] == "rapido"]
-    assert varridos == sorted(varridos, reverse=True) and min(varridos) == 465       # 2 atrasadas seguidas e para
+    assert varridos == sorted(varridos, reverse=True) and min(varridos) == 465  # 2 atrasadas seguidas e para
     assert "teto 467 ticks" in r.stdout and "taxa de trabalho 400000 S/s" in r.stdout
 
 
 # ---------------------------------------------------------------------------
 # scripts/sessao_lab.sh: o alias 'lab' (fish e bash)
 # ---------------------------------------------------------------------------
+
 
 @pytest.fixture
 def sessao(tmp_path):
@@ -1253,14 +1520,25 @@ def sessao(tmp_path):
     (raiz / "docs" / "lab-notes-template.md").write_text("# Anotações da bancada: AAAA-MM-DD\n")
     _executavel(raiz / "scripts" / "BeagleBone_Setup.sh", '#!/bin/bash\necho "placa: $* | DIA=$DIA"\n')
     env = {k: v for k, v in os.environ.items() if k not in ("DIA", "DADOS", "SH_ANALYZER")}
-    env.update({"DADOS": str(tmp_path / "dados"), "BBB_IP": "192.0.2.1", "XDG_CONFIG_HOME": str(tmp_path / "cfg"),
-                "NO_COLOR": "1"})
+    env.update(
+        {
+            "DADOS": str(tmp_path / "dados"),
+            "BBB_IP": "192.0.2.1",
+            "XDG_CONFIG_HOME": str(tmp_path / "cfg"),
+            "NO_COLOR": "1",
+        }
+    )
     script = raiz / "scripts" / "sessao_lab.sh"
-    alias = f"eval \"$({script} --variaveis)\" && {script}"
+    alias = f'eval "$({script} --variaveis)" && {script}'
 
     def bash(comando: str, **extra):
-        return subprocess.run(["bash", "-c", f"shopt -s expand_aliases\nalias lab='{alias}'\n{comando}"],
-                              env={**env, **extra}, capture_output=True, text=True, timeout=60)
+        return subprocess.run(
+            ["bash", "-c", f"shopt -s expand_aliases\nalias lab='{alias}'\n{comando}"],
+            env={**env, **extra},
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
 
     bash.raiz, bash.alias, bash.env, bash.dados = raiz, alias, env, tmp_path / "dados"
     return bash
@@ -1268,17 +1546,20 @@ def sessao(tmp_path):
 
 def test_sessao_lab_define_as_variaveis_cria_o_dia_e_mostra_o_estado(sessao):
     import datetime
+
     hoje = datetime.date.today().isoformat()
     r = sessao('lab; echo "DIA=$DIA"; echo "SH=$SH_ANALYZER"; pwd')
     assert r.returncode == 0, r.stdout + r.stderr
     dia = sessao.dados / "lab" / hoje
     assert f"DIA={dia}" in r.stdout and f"SH={sessao.raiz}" in r.stdout and r.stdout.strip().endswith(str(sessao.raiz))
     assert (dia / "fotos").is_dir()
-    assert (dia / "anotacoes.md").read_text() == f"# Anotações da bancada: {hoje}\n"   # o título com a data
+    assert (dia / "anotacoes.md").read_text() == f"# Anotações da bancada: {hoje}\n"  # o título com a data
     assert "(nova)" in r.stderr and "criado do modelo" in r.stderr
-    assert "192.0.2.1 não responde" in r.stdout and "lab preparar" in r.stdout and "não é um repositório git" in r.stdout
+    assert (
+        "192.0.2.1 não responde" in r.stdout and "lab preparar" in r.stdout and "não é um repositório git" in r.stdout
+    )
     (dia / "anotacoes.md").write_text("o que já foi anotado\n")
-    r = sessao("lab")                                                         # de novo: não apaga nada
+    r = sessao("lab")  # de novo: não apaga nada
     assert "já existia" in r.stderr and (dia / "anotacoes.md").read_text() == "o que já foi anotado\n"
 
 
@@ -1290,8 +1571,13 @@ def test_sessao_lab_passa_os_argumentos_para_a_placa_sem_expandir_curingas(sessa
 
 @pytest.mark.skipif(shutil.which("fish") is None, reason="sem o fish")
 def test_sessao_lab_no_fish(sessao):
-    r = subprocess.run(["fish", "--no-config", "-c", f"alias lab='{sessao.alias}'; lab trazer 'T7*'; echo \"DIA=$DIA\"; pwd"],
-                       env=sessao.env, capture_output=True, text=True, timeout=60)
+    r = subprocess.run(
+        ["fish", "--no-config", "-c", f"alias lab='{sessao.alias}'; lab trazer 'T7*'; echo \"DIA=$DIA\"; pwd"],
+        env=sessao.env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
     assert r.returncode == 0, r.stdout + r.stderr
     assert "placa: trazer T7* | DIA=" in r.stdout and f"DIA={sessao.dados}/lab/" in r.stdout
     assert r.stdout.strip().endswith(str(sessao.raiz))
@@ -1302,12 +1588,12 @@ def test_sessao_lab_continua_a_sessao_que_passou_da_meia_noite(sessao):
     (ontem / "T7f_2026-10-21_2330").mkdir(parents=True)
     captura = ontem / "T7f_2026-10-21_2330" / "G.bin"
     captura.write_bytes(b"x")
-    r = sessao('lab > /dev/null; echo "DIA=$DIA"', DIA=str(ontem))          # mexida agora: a mesma sessão
+    r = sessao('lab > /dev/null; echo "DIA=$DIA"', DIA=str(ontem))  # mexida agora: a mesma sessão
     assert f"DIA={ontem}" in r.stdout and "sessão em andamento" in r.stderr
     antigo = 1_000_000_000
     for caminho in (captura, captura.parent, ontem / "anotacoes.md", ontem / "fotos", ontem):
         os.utime(caminho, (antigo, antigo))
-    r = sessao('lab > /dev/null; echo "DIA=$DIA"', DIA=str(ontem))          # parada há muito: o dia de hoje
+    r = sessao('lab > /dev/null; echo "DIA=$DIA"', DIA=str(ontem))  # parada há muito: o dia de hoje
     assert f"DIA={ontem}" not in r.stdout
 
 
@@ -1316,6 +1602,7 @@ def test_sessao_lab_para_se_nao_consegue_criar_o_dia(sessao, tmp_path):
     bloqueio.write_text("não é pasta")
     r = sessao('lab; echo "depois: $?"', DADOS=str(bloqueio))
     assert "não consegui criar" in r.stderr and "depois: 1" in r.stdout and "Próximo" not in r.stdout
-    direto = subprocess.run([str(sessao.raiz / "scripts" / "sessao_lab.sh")], env=sessao.env,
-                            capture_output=True, text=True, timeout=30)
+    direto = subprocess.run(
+        [str(sessao.raiz / "scripts" / "sessao_lab.sh")], env=sessao.env, capture_output=True, text=True, timeout=30
+    )
     assert direto.returncode == 1 and "rode pelo alias" in direto.stderr

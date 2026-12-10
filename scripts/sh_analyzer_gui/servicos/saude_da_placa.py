@@ -60,7 +60,7 @@ class Correcao:
     nome: str
     estado: str
     mensagem: str = ""
-    automatica: bool = False             # o relógio a cada conexão (o usuário não pediu agora)
+    automatica: bool = False  # o relógio a cada conexão (o usuário não pediu agora)
 
 
 def _antes(segundos: float) -> str:
@@ -83,10 +83,10 @@ def _agora(relogio) -> str:
 
 class SaudeDaPlaca(QObject):
     mudou = Signal()
-    atividade = Signal(object)                 # uma Entrada nova do registro de atividade
+    atividade = Signal(object)  # uma Entrada nova do registro de atividade
     correcaoMudou = Signal()
-    corrigiu = Signal(object)                  # a Correcao que terminou, feita ou não (o caderno)
-    _registrou = Signal(object)                # do laço (ou da interface): a Entrada
+    corrigiu = Signal(object)  # a Correcao que terminou, feita ou não (o caderno)
+    _registrou = Signal(object)  # do laço (ou da interface): a Entrada
 
     def __init__(self, conexao: ConexaoDaPlaca, parent: QObject | None = None):
         super().__init__(parent)
@@ -97,18 +97,18 @@ class SaudeDaPlaca(QObject):
         self.firmware_do_aplicativo: str | None = None
         self.conferida_em: float | None = None
         self.conferindo = False
-        self.erro = ""                          # a última conferência não deu certo (o motivo)
+        self.erro = ""  # a última conferência não deu certo (o motivo)
         self.correcao: Correcao | None = None
         self.relogio_acertado: RelogioAcertado | None = None
         self.relogio_acertado_em: float | None = None
-        self.aviso_do_relogio = ""              # o relógio a cada conexão não deu (falta a senha, por exemplo)
+        self.aviso_do_relogio = ""  # o relógio a cada conexão não deu (falta a senha, por exemplo)
         self._sessao = 0
-        self._reinicios = 0                        # os reinícios esperados desta conexão já vistos
+        self._reinicios = 0  # os reinícios esperados desta conexão já vistos
         self._estado_da_conexao = conexao.estado
         self._falta_ler = self._falta_o_relogio = False
         self._senha_do_sudo: str | None = None
         self._chamadas: set[Chamada] = set()
-        self._depois_do_boot = QTimer(self)                 # conferir de novo quando o boot terminar de subir
+        self._depois_do_boot = QTimer(self)  # conferir de novo quando o boot terminar de subir
         self._depois_do_boot.setSingleShot(True)
         self._depois_do_boot.timeout.connect(self._conferir_depois_do_boot)
         self.mudou.connect(self._acompanhar_a_pru)
@@ -124,7 +124,7 @@ class SaudeDaPlaca(QObject):
         if isValid(self):
             try:
                 self._registrou.emit(entrada)
-            except RuntimeError:                # apagado entre o isValid e o emit
+            except RuntimeError:  # apagado entre o isValid e o emit
                 pass
 
     def _ao_registrar(self, entrada: Entrada) -> None:
@@ -136,7 +136,7 @@ class SaudeDaPlaca(QObject):
         c = self.conexao
         anterior, self._estado_da_conexao = self._estado_da_conexao, c.estado
         if c.estado == "conectada" and c.sessoes != self._sessao:
-            self._sessao = c.sessoes                 # uma conexão nova: começa do que ela trouxe
+            self._sessao = c.sessoes  # uma conexão nova: começa do que ela trouxe
             self._reinicios = c.reinicios
             self._limpar()
             self.saude, self.conferida_em = c.estado_da_placa, time.time()
@@ -144,7 +144,7 @@ class SaudeDaPlaca(QObject):
             self._falta_o_relogio = c.conexao_ssh is not None and bool(c.lembrar_acertar_relogio())
             self.mudou.emit()
         elif c.estado == "conectada" and anterior == "reconectando":
-            self.saude, self.conferida_em = c.estado_da_placa, time.time()   # voltou de uma queda, com a saúde
+            self.saude, self.conferida_em = c.estado_da_placa, time.time()  # voltou de uma queda, com a saúde
             if c.reinicios != self._reinicios:
                 # voltou do reinício pedido: um boot novo (o relógio da placa sem bateria se perdeu, o firmware e as
                 # capturas podem ter mudado). Lê tudo de novo e acerta o relógio, se a placa deixou.
@@ -166,21 +166,30 @@ class SaudeDaPlaca(QObject):
 
     def _conferir_depois_do_boot(self) -> None:
         if self.conexao.estado == "conectada" and self._sessao:
-            self.conferir()                     # se uma leitura já roda, o fim dela traz a saúde nova (e a PRU)
+            self.conferir()  # se uma leitura já roda, o fim dela traz a saúde nova (e a PRU)
 
     def _acompanhar_a_pru(self) -> None:
         """A PRU0 que ainda sobe (o boot que não terminou): confere de novo daqui a pouco, até ela aparecer."""
         pru = self.saude.pru_indisponivel if self.saude is not None else None
         intervalo = int(CONFERIR_ENQUANTO_A_PRU_SOBE_S * 1000)
-        if pru is not None and pru.codigo == "pru_subindo" and self.conexao.estado == "conectada" \
-                and not 0 <= self._depois_do_boot.remainingTime() <= intervalo:
-            self._depois_do_boot.start(intervalo)   # o de depois do reinício (30 s) fica mais perto
+        if (
+            pru is not None
+            and pru.codigo == "pru_subindo"
+            and self.conexao.estado == "conectada"
+            and not 0 <= self._depois_do_boot.remainingTime() <= intervalo
+        ):
+            self._depois_do_boot.start(intervalo)  # o de depois do reinício (30 s) fica mais perto
 
     def _continuar(self) -> None:
         """O próximo passo depois de conectar, quando a placa está livre: as capturas e o firmware; depois, o relógio a
         cada conexão (a permissão lembrada com a placa)."""
-        if not self._sessao or self.conexao.estado != "conectada" or self.conexao.medindo_enlace \
-                or self.conferindo or self._corrigindo():
+        if (
+            not self._sessao
+            or self.conexao.estado != "conectada"
+            or self.conexao.medindo_enlace
+            or self.conferindo
+            or self._corrigindo()
+        ):
             return
         if self._falta_ler:
             self._falta_ler = False
@@ -206,7 +215,7 @@ class SaudeDaPlaca(QObject):
 
     def _terminou(self, chamada: Chamada, ao_terminar) -> None:
         if chamada not in self._chamadas:
-            return                                   # de uma conexão anterior
+            return  # de uma conexão anterior
         self._chamadas.discard(chamada)
         ao_terminar(chamada)
 
@@ -219,8 +228,15 @@ class SaudeDaPlaca(QObject):
             return
         self.conferindo = True
         versao = self.saude.versao_do_firmware if self.saude is not None else None
-        self._chamar("ler as capturas e o firmware", self._ler_no_laco, cliente, versao, False,
-                     self.conexao.simulada, ao_terminar=self._leu)
+        self._chamar(
+            "ler as capturas e o firmware",
+            self._ler_no_laco,
+            cliente,
+            versao,
+            False,
+            self.conexao.simulada,
+            ao_terminar=self._leu,
+        )
 
     def conferir(self) -> Chamada | None:
         """Lê de novo a saúde, as capturas e o firmware (o "conferir de novo")."""
@@ -230,8 +246,9 @@ class SaudeDaPlaca(QObject):
         self.conferindo, self.erro = True, ""
         self.mudou.emit()
         versao = self.saude.versao_do_firmware if self.saude is not None else None
-        return self._chamar("conferir a placa", self._ler_no_laco, cliente, versao, True, self.conexao.simulada,
-                            ao_terminar=self._leu)
+        return self._chamar(
+            "conferir a placa", self._ler_no_laco, cliente, versao, True, self.conexao.simulada, ao_terminar=self._leu
+        )
 
     @staticmethod
     async def _ler_no_laco(cliente, versao: str | None, com_a_saude: bool, simulada: bool):
@@ -242,8 +259,9 @@ class SaudeDaPlaca(QObject):
         saude = await cliente.saude() if com_a_saude else None
         capturas = await cliente.capturas()
         versao = saude.versao_do_firmware if saude is not None else versao
-        if simulada:                          # o do simulador; ou o do repositório, se a placa simulada o recebeu
+        if simulada:  # o do simulador; ou o do repositório, se a placa simulada o recebeu
             from sh_placa.simulador import VERSAO_SIMULADA
+
             do_repositorio = await asyncio.to_thread(firmware_do_aplicativo, versao)
             firmware = versao if versao is not None and versao == do_repositorio else VERSAO_SIMULADA
         else:
@@ -276,8 +294,9 @@ class SaudeDaPlaca(QObject):
         if conexao_ssh is None or not errados or self._corrigindo():
             return
         self._mudar_a_correcao(Correcao("pinos", "rodando"))
-        self._chamar("corrigir os pinos", self._pinos_no_laco, conexao_ssh, cliente, errados,
-                     ao_terminar=self._corrigiu_pinos)
+        self._chamar(
+            "corrigir os pinos", self._pinos_no_laco, conexao_ssh, cliente, errados, ao_terminar=self._corrigiu_pinos
+        )
 
     async def _pinos_no_laco(self, conexao_ssh, cliente, errados: list[str]) -> EstadoDaPlaca:
         from sh_placa.correcoes import corrigir_pinos
@@ -289,8 +308,11 @@ class SaudeDaPlaca(QObject):
         if chamada.estado == "concluida":
             self.saude, self.conferida_em = chamada.resultado, time.time()
             restam = self.saude.pinos_errados
-            mensagem = ("Os pinos estão no modo da PRU." if not restam else
-                        f"O config-pin rodou, e {', '.join(restam)} continua(m) fora do modo da PRU.")
+            mensagem = (
+                "Os pinos estão no modo da PRU."
+                if not restam
+                else f"O config-pin rodou, e {', '.join(restam)} continua(m) fora do modo da PRU."
+            )
             self._mudar_a_correcao(Correcao("pinos", "feita" if not restam else "falhou", mensagem))
             self.mudou.emit()
         elif chamada.estado == "falhou":
@@ -322,8 +344,17 @@ class SaudeDaPlaca(QObject):
         meia = enlace.latencia_ms / 2000 if enlace is not None else 0.0
         self.aviso_do_relogio = ""
         self._mudar_a_correcao(Correcao("relogio", "rodando", automatica=automatica))
-        self._chamar("acertar o relógio", self._relogio_no_laco, conexao_ssh, cliente, senha, guardar, meia,
-                     self.conexao.cofre, ao_terminar=lambda ch: self._acertou(ch, automatica))
+        self._chamar(
+            "acertar o relógio",
+            self._relogio_no_laco,
+            conexao_ssh,
+            cliente,
+            senha,
+            guardar,
+            meia,
+            self.conexao.cofre,
+            ao_terminar=lambda ch: self._acertou(ch, automatica),
+        )
 
     @staticmethod
     async def _relogio_no_laco(conexao_ssh, cliente, senha: str | None, guardar: bool, meia: float, obter_o_cofre):
@@ -350,8 +381,10 @@ class SaudeDaPlaca(QObject):
             acertado, saude, extra = chamada.resultado
             if acertado is None:
                 if automatica:
-                    self.aviso_do_relogio = ("O relógio não foi acertado sozinho: falta a senha do sudo (dê a senha "
-                                             "no \"Acertar\" do relógio e guarde-a no cofre).")
+                    self.aviso_do_relogio = (
+                        "O relógio não foi acertado sozinho: falta a senha do sudo (dê a senha "
+                        'no "Acertar" do relógio e guarde-a no cofre).'
+                    )
                     self._mudar_a_correcao(None)
                     self.mudou.emit()
                 else:
@@ -375,8 +408,10 @@ class SaudeDaPlaca(QObject):
             if isinstance(e, ErroDoSudo) and e.senha_recusada:
                 self._senha_do_sudo = None
                 if automatica:
-                    self.aviso_do_relogio = ("O relógio não foi acertado sozinho: a placa recusou a senha do sudo "
-                                             "guardada (dê a certa no \"Acertar\" do relógio).")
+                    self.aviso_do_relogio = (
+                        "O relógio não foi acertado sozinho: a placa recusou a senha do sudo "
+                        'guardada (dê a certa no "Acertar" do relógio).'
+                    )
                     self._mudar_a_correcao(None)
                     self.mudou.emit()
                 else:
@@ -394,8 +429,16 @@ class SaudeDaPlaca(QObject):
             return
         senha = senha or self._senha_do_sudo or self.conexao.senha_da_placa()
         self._mudar_a_correcao(Correcao("pru", "rodando"))
-        self._chamar("recarregar a PRU", self._pru_no_laco, conexao_ssh, cliente, senha, guardar, self.conexao.cofre,
-                     ao_terminar=self._recarregou)
+        self._chamar(
+            "recarregar a PRU",
+            self._pru_no_laco,
+            conexao_ssh,
+            cliente,
+            senha,
+            guardar,
+            self.conexao.cofre,
+            ao_terminar=self._recarregou,
+        )
 
     @staticmethod
     async def _pru_no_laco(conexao_ssh, cliente, senha: str | None, guardar: bool, obter_o_cofre):
@@ -462,7 +505,8 @@ class SaudeDaPlaca(QObject):
 
             try:
                 preferencias.mudar_placas_conhecidas(
-                    conhecidas.definir_relogio(preferencias.placas_conhecidas(), serie, permitir))
+                    conhecidas.definir_relogio(preferencias.placas_conhecidas(), serie, permitir)
+                )
             except KeyError:
                 log.warning("a placa %s não está entre as conhecidas: a permissão do relógio não foi lembrada", serie)
         self.mudou.emit()

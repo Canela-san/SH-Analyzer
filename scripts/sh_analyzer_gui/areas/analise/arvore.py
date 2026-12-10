@@ -47,17 +47,17 @@ from ...tema.aplicar import aparencia
 from ...tema.icones import IconeDoTema, icone
 from ...tema.tokens import TAMANHOS, Tema, cor_do_traco
 
-PAPEL_TIPO = Qt.ItemDataRole.UserRole + 1         # "grupo", "fonte", "canal", "vista" ou "nota"
-PAPEL_OBJETO = Qt.ItemDataRole.UserRole + 2       # a FonteDoProjeto, a Vista, (fonte, número do canal) ou o Path
-PAPEL_DETALHE = Qt.ItemDataRole.UserRole + 3      # o texto discreto à direita
-PAPEL_CORES = Qt.ItemDataRole.UserRole + 4        # as posições na paleta dos traços do canal
-PAPEL_CHIP = Qt.ItemDataRole.UserRole + 5         # o chip curto do papel do canal ("V", "I"), com o nome na dica
-PAPEL_ALCA = Qt.ItemDataRole.UserRole + 6         # a alça de arrastar à direita (a lista das vistas nas Figuras)
+PAPEL_TIPO = Qt.ItemDataRole.UserRole + 1  # "grupo", "fonte", "canal", "vista" ou "nota"
+PAPEL_OBJETO = Qt.ItemDataRole.UserRole + 2  # a FonteDoProjeto, a Vista, (fonte, número do canal) ou o Path
+PAPEL_DETALHE = Qt.ItemDataRole.UserRole + 3  # o texto discreto à direita
+PAPEL_CORES = Qt.ItemDataRole.UserRole + 4  # as posições na paleta dos traços do canal
+PAPEL_CHIP = Qt.ItemDataRole.UserRole + 5  # o chip curto do papel do canal ("V", "I"), com o nome na dica
+PAPEL_ALCA = Qt.ItemDataRole.UserRole + 6  # a alça de arrastar à direita (a lista das vistas nas Figuras)
 
 #: O símbolo da grandeza de cada canal, no chip da árvore (VIS-03): o nome inteiro ("corrente") não cabia a 1 280 px.
 SIMBOLOS_DAS_GRANDEZAS = {GRANDEZA_TENSAO: "V", GRANDEZA_CORRENTE: "I", GRANDEZA_TEMPERATURA: "T"}
 ALTURA_DA_LINHA = 26
-_RAIZ = QModelIndex()          # o índice inválido (a raiz), como padrão dos argumentos
+_RAIZ = QModelIndex()  # o índice inválido (a raiz), como padrão dos argumentos
 
 
 class _No:
@@ -111,7 +111,7 @@ class ArvoreDoProjeto(QAbstractItemModel):
         self._vistas = _No("grupo", "Vistas", self._raiz)
         self._notas = _No("grupo", "Diário de bancada", self._raiz)
         self._raiz.filhos = [self._fontes, self._vistas, self._notas]
-        self._entradas: dict[Path, int] = {}      # o número de entradas de cada caderno, lido em atualizar_as_notas
+        self._entradas: dict[Path, int] = {}  # o número de entradas de cada caderno, lido em atualizar_as_notas
         for fonte in projeto.fontes:
             self._fontes.filhos.append(self._no_da_fonte(fonte))
         for vista in projeto.vistas:
@@ -198,7 +198,7 @@ class ArvoreDoProjeto(QAbstractItemModel):
         if not indice.isValid():
             return Qt.ItemFlag.NoItemFlags
         bandeiras = Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable
-        if indice.internalPointer().tipo == "vista":         # a vista arrasta até a página de uma figura
+        if indice.internalPointer().tipo == "vista":  # a vista arrasta até a página de uma figura
             bandeiras |= Qt.ItemFlag.ItemIsDragEnabled
         return bandeiras
 
@@ -221,8 +221,10 @@ class ArvoreDoProjeto(QAbstractItemModel):
         if papel == PAPEL_OBJETO:
             return no.objeto
         if no.tipo == "grupo":
-            return {Qt.ItemDataRole.DisplayRole: idioma.t(no.objeto),
-                    PAPEL_DETALHE: str(len(no.filhos)) if no.filhos else ""}.get(papel)
+            return {
+                Qt.ItemDataRole.DisplayRole: idioma.t(no.objeto),
+                PAPEL_DETALHE: str(len(no.filhos)) if no.filhos else "",
+            }.get(papel)
         if no.tipo == "fonte":
             fonte: FonteDoProjeto = no.objeto
             if papel == Qt.ItemDataRole.DisplayRole:
@@ -232,8 +234,9 @@ class ArvoreDoProjeto(QAbstractItemModel):
             if papel == Qt.ItemDataRole.ToolTipRole:
                 dica = f"{fonte.caminho}\n{_meta_da_fonte(fonte)}"
                 if fonte.esta_ausente:
-                    dica += "\n" + idioma.t("O arquivo não foi achado: clique com o botão direito e "
-                                             "\"Localizar a captura…\"")
+                    dica += "\n" + idioma.t(
+                        'O arquivo não foi achado: clique com o botão direito e "Localizar a captura…"'
+                    )
                 return dica
             return None
         if no.tipo == "canal":
@@ -249,7 +252,8 @@ class ArvoreDoProjeto(QAbstractItemModel):
                 return self.projeto.cores_do_canal(fonte.id, numero)
             if papel == Qt.ItemDataRole.ToolTipRole:
                 return idioma.t("{}, canal {}: {}, {}. Duplo clique plota na vista ativa.").format(
-                    fonte.nome, numero, idioma.t(canal.nome_grandeza), formatar_si(canal.taxa_hz, "S/s"))
+                    fonte.nome, numero, idioma.t(canal.nome_grandeza), formatar_si(canal.taxa_hz, "S/s")
+                )
             return None
         if no.tipo == "nota":
             arquivo: Path = no.objeto
@@ -259,15 +263,17 @@ class ArvoreDoProjeto(QAbstractItemModel):
                 n = self._entradas.get(arquivo, 0)
                 return idioma.t("{} entrada" if n == 1 else "{} entradas").format(n)
             if papel == Qt.ItemDataRole.ToolTipRole:
-                return f"{arquivo}\n" + idioma.t("O diário de bancada da sessão (o anotacoes.md): um clique o mostra, o "
-                                                 "duplo clique o abre no editor.")
+                return f"{arquivo}\n" + idioma.t(
+                    "O diário de bancada da sessão (o anotacoes.md): um clique o mostra, o "
+                    "duplo clique o abre no editor."
+                )
             return None
         vista: Vista = no.objeto
         if papel == Qt.ItemDataRole.DisplayRole:
             return vista.nome
         if papel == PAPEL_DETALHE:
             origem = self._vista_de_tempo_de(vista)
-            if origem is not None:                  # uma vista derivada: os traços são os da vista de tempo dela
+            if origem is not None:  # uma vista derivada: os traços são os da vista de tempo dela
                 return f"← {origem.nome}"
             n = len(vista.tracos)
             return idioma.t("{} traço" if n == 1 else "{} traços").format(n)
@@ -275,7 +281,7 @@ class ArvoreDoProjeto(QAbstractItemModel):
             origem = self._vista_de_tempo_de(vista)
             if origem is None:
                 return idioma.t("{}: um clique abre a aba dela.").format(vista.nome)
-            return idioma.t("{}: um clique abre a aba dela. Mostra os traços de \"{}\".").format(vista.nome, origem.nome)
+            return idioma.t('{}: um clique abre a aba dela. Mostra os traços de "{}".').format(vista.nome, origem.nome)
         return None
 
     def _vista_de_tempo_de(self, vista: Vista) -> Vista | None:
@@ -388,17 +394,19 @@ class ArvoreDoProjeto(QAbstractItemModel):
 ICONES = {"fonte": "arquivo", "vista": "onda", "nota": "livro"}
 ICONE_DO_TIPO_DE_VISTA = tipos_de_vista.ICONES
 """O ícone de cada tipo de vista: o mesmo na aba e na árvore do projeto."""
-INTEGRIDADE = {"confere": ("ok", "ok", "CRC das amostras conferido"),
-               "nao_confere": ("alerta", "erro", "o CRC das amostras NÃO confere: o arquivo foi alterado"),
-               "erro": ("alerta", "aviso", "não foi possível conferir o CRC"),
-               "conferindo": ("relogio", "mudo", "conferindo o CRC das amostras…")}
+INTEGRIDADE = {
+    "confere": ("ok", "ok", "CRC das amostras conferido"),
+    "nao_confere": ("alerta", "erro", "o CRC das amostras NÃO confere: o arquivo foi alterado"),
+    "erro": ("alerta", "aviso", "não foi possível conferir o CRC"),
+    "conferindo": ("relogio", "mudo", "conferindo o CRC das amostras…"),
+}
 
 
 class DelegadoDaArvore(QStyledItemDelegate):
     """Desenha cada linha da árvore com o tema (o mockup A1)."""
 
     def sizeHint(self, opcao: QStyleOptionViewItem, indice: QModelIndex) -> QSize:
-        compacta = aparencia().densidade == "compacta"         # GE-05: mais linhas na tela
+        compacta = aparencia().densidade == "compacta"  # GE-05: mais linhas na tela
         return QSize(super().sizeHint(opcao, indice).width(), ALTURA_DA_LINHA - (4 if compacta else 0))
 
     @staticmethod
@@ -464,13 +472,19 @@ class DelegadoDaArvore(QStyledItemDelegate):
             detalhe = metricas_menor.elidedText(detalhe, Qt.TextElideMode.ElideRight, int(espaco - largura_nome - 12))
             p.setFont(menor)
             p.setPen(QColor(t.mudo))
-            p.drawText(QRectF(x, caixa.top(), direita - x, caixa.height()),
-                       Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, detalhe)
+            p.drawText(
+                QRectF(x, caixa.top(), direita - x, caixa.height()),
+                Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight,
+                detalhe,
+            )
             espaco -= metricas_menor.horizontalAdvance(detalhe) + 12
         p.setFont(fonte_texto)
         p.setPen(QColor(t.texto))
-        p.drawText(QRectF(x, caixa.top(), max(0.0, espaco), caixa.height()), Qt.AlignmentFlag.AlignVCenter,
-                   metricas.elidedText(nome, Qt.TextElideMode.ElideMiddle, int(max(0.0, espaco))))
+        p.drawText(
+            QRectF(x, caixa.top(), max(0.0, espaco), caixa.height()),
+            Qt.AlignmentFlag.AlignVCenter,
+            metricas.elidedText(nome, Qt.TextElideMode.ElideMiddle, int(max(0.0, espaco))),
+        )
         p.restore()
 
     @staticmethod
@@ -540,8 +554,8 @@ class PainelDoProjeto(QWidget):
     vistaAtivada = Signal(object)
     selecaoMudou = Signal(str, object)
     fecharFontePedido = Signal(object)
-    localizarFontePedido = Signal(object)          # uma captura ausente: "Localizar…"
-    notaAtivada = Signal(object)                   # o Path do anotacoes.md: abrir no editor
+    localizarFontePedido = Signal(object)  # uma captura ausente: "Localizar…"
+    notaAtivada = Signal(object)  # o Path do anotacoes.md: abrir no editor
 
     def __init__(self, acao_abrir: QAction, parent: QWidget | None = None):
         super().__init__(parent)
@@ -555,9 +569,12 @@ class PainelDoProjeto(QWidget):
         lupa = QAction(self.filtro)
         IconeDoTema(lupa, "busca", "mudo")
         self.filtro.addAction(lupa, QLineEdit.ActionPosition.LeadingPosition)
-        self.vazio = EstadoVazio(self.tr("Nenhuma captura aberta"),
-                                 self.tr("Abra uma captura (Ctrl+O) ou arraste um .bin, .csv ou .h5 para a janela."),
-                                 icone_nome="arquivo", compacto=True)
+        self.vazio = EstadoVazio(
+            self.tr("Nenhuma captura aberta"),
+            self.tr("Abra uma captura (Ctrl+O) ou arraste um .bin, .csv ou .h5 para a janela."),
+            icone_nome="arquivo",
+            compacto=True,
+        )
         self.arvore = QTreeView()
         self.arvore.setObjectName("arvore_projeto")
         self.arvore.setHeaderHidden(True)
@@ -565,14 +582,14 @@ class PainelDoProjeto(QWidget):
         self.arvore.setMouseTracking(True)
         self.arvore.setIndentation(14)
         self.arvore.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
-        self.arvore.setDragEnabled(True)                     # as vistas, até a página de uma figura
+        self.arvore.setDragEnabled(True)  # as vistas, até a página de uma figura
         self.arvore.setDragDropMode(QAbstractItemView.DragDropMode.DragOnly)
         self.arvore.setItemDelegate(DelegadoDaArvore(self.arvore))
         self.arvore.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.arvore.customContextMenuRequested.connect(self._menu)
         self.arvore.doubleClicked.connect(self._duplo_clique)
         self.arvore.clicked.connect(self._clique)
-        self.arvore.activated.connect(self._clique)          # o Enter (e, em alguns sistemas, o clique)
+        self.arvore.activated.connect(self._clique)  # o Enter (e, em alguns sistemas, o clique)
         self.pilha = QStackedWidget()
         self.pilha.addWidget(self.vazio)
         self.pilha.addWidget(self.arvore)
@@ -663,4 +680,3 @@ class PainelDoProjeto(QWidget):
         else:
             menu.addAction(self._acao_abrir)
         menu.exec(self.arvore.viewport().mapToGlobal(ponto))
-

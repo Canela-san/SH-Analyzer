@@ -36,8 +36,13 @@ def test_sem_fila_sai_na_hora_com_o_codigo_7_sem_tocar_na_pru(ler_adc, placa):
     trava = TravaDeOutro(placa)
     try:
         inicio = time.monotonic()
-        r = subprocess.run([str(ler_adc), "--blocos", "1", "--sem-fila", "-o", str(placa.pasta / "a.bin")],
-                           env=placa.ambiente, capture_output=True, text=True, timeout=30)
+        r = subprocess.run(
+            [str(ler_adc), "--blocos", "1", "--sem-fila", "-o", str(placa.pasta / "a.bin")],
+            env=placa.ambiente,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
     finally:
         trava.soltar()
     assert r.returncode == SAIDA_OCUPADA, r.stderr
@@ -50,8 +55,22 @@ def test_esperar_no_maximo_desiste_com_o_codigo_7(ler_adc, placa):
     trava = TravaDeOutro(placa)
     try:
         inicio = time.monotonic()
-        r = subprocess.run([str(ler_adc), "--blocos", "1", "--esperar-no-maximo", "0.6", "--progresso-json", "-o",
-                            str(placa.pasta / "a.bin")], env=placa.ambiente, capture_output=True, text=True, timeout=30)
+        r = subprocess.run(
+            [
+                str(ler_adc),
+                "--blocos",
+                "1",
+                "--esperar-no-maximo",
+                "0.6",
+                "--progresso-json",
+                "-o",
+                str(placa.pasta / "a.bin"),
+            ],
+            env=placa.ambiente,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
         espera = time.monotonic() - inicio
     finally:
         trava.soltar()
@@ -62,8 +81,13 @@ def test_esperar_no_maximo_desiste_com_o_codigo_7(ler_adc, placa):
 
 
 def test_esperar_no_maximo_invalido_e_erro_de_uso(ler_adc, placa):
-    r = subprocess.run([str(ler_adc), "--esperar-no-maximo", "logo", "-o", str(placa.pasta / "a.bin")],
-                       env=placa.ambiente, capture_output=True, text=True, timeout=30)
+    r = subprocess.run(
+        [str(ler_adc), "--esperar-no-maximo", "logo", "-o", str(placa.pasta / "a.bin")],
+        env=placa.ambiente,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
     assert r.returncode == 2 and "--esperar-no-maximo" in r.stderr
 
 
@@ -71,11 +95,16 @@ def test_a_fila_espera_sem_tocar_na_pru_e_captura_quando_a_trava_solta(ler_adc, 
     trava = TravaDeOutro(placa)
     saida = placa.pasta / "a.bin"
     pru = placa.pru()
-    processo = subprocess.Popen([str(ler_adc), "--blocos", "2", "-o", str(saida)], env=placa.ambiente,
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    processo = subprocess.Popen(
+        [str(ler_adc), "--blocos", "2", "-o", str(saida)],
+        env=placa.ambiente,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
     try:
         time.sleep(0.8)
-        assert processo.poll() is None                                  # na fila
+        assert processo.poll() is None  # na fila
         assert _estado_da_pru(placa) == "offline" and not saida.exists()
         trava.soltar()
         _, erro = processo.communicate(timeout=60)
@@ -95,15 +124,23 @@ def test_dois_ler_adc_juntos_gravam_um_depois_do_outro(ler_adc, placa):
     pru = placa.pru()
     saidas = [placa.pasta / "a.bin", placa.pasta / "b.bin"]
     try:
-        processos = [subprocess.Popen([str(ler_adc), "--blocos", "2", "-o", str(s)], env=placa.ambiente,
-                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for s in saidas]
+        processos = [
+            subprocess.Popen(
+                [str(ler_adc), "--blocos", "2", "-o", str(s)],
+                env=placa.ambiente,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            for s in saidas
+        ]
         resultados = [p.communicate(timeout=120) for p in processos]
     finally:
         pru.parar()
     for p, (_, erro) in zip(processos, resultados):
         assert p.returncode == 0, erro
-    assert sum("esperando ela terminar" in erro for _, erro in resultados) == 1      # o segundo esperou na fila
-    for s in saidas:                                                                  # cada um com os seus 2 blocos
+    assert sum("esperando ela terminar" in erro for _, erro in resultados) == 1  # o segundo esperou na fila
+    for s in saidas:  # cada um com os seus 2 blocos
         dados = np.fromfile(s, dtype="<u2", offset=CABECALHO)
         assert len(dados) == 2 * AMOSTRAS_POR_BLOCO
         lido = cab.ler_cabecalho(s)

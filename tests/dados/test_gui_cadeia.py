@@ -23,8 +23,11 @@ FS = 200_000.0
 @pytest.fixture(scope="module")
 def perfil(tmp_path_factory):
     pasta = tmp_path_factory.mktemp("cadeia")
-    dados = {"id": "sonda_teste", "tipo": "resposta_frequencia",
-             "pontos": [{"freq_hz": float(f), "ganho": float(planta_h(f))} for f in FREQS_CAL]}
+    dados = {
+        "id": "sonda_teste",
+        "tipo": "resposta_frequencia",
+        "pontos": [{"freq_hz": float(f), "ganho": float(planta_h(f))} for f in FREQS_CAL],
+    }
     (pasta / "sonda_teste.json").write_text(json.dumps(dados), encoding="utf-8")
     return api.carregar_perfil(pasta / "sonda_teste.json")
 
@@ -34,8 +37,13 @@ def sinal():
     """2 s de rede (50 Hz), supraharmônicos e ruído, com 0,3 de DC."""
     rng = np.random.default_rng(7)
     t = np.arange(int(2 * FS)) / FS
-    return (0.3 + 3.0 * np.sin(2 * np.pi * 50 * t) + 0.05 * np.sin(2 * np.pi * 9_000 * t + 1.0)
-            + 0.02 * np.sin(2 * np.pi * 41_000 * t) + rng.normal(0, 1e-3, len(t)))
+    return (
+        0.3
+        + 3.0 * np.sin(2 * np.pi * 50 * t)
+        + 0.05 * np.sin(2 * np.pi * 9_000 * t + 1.0)
+        + 0.02 * np.sin(2 * np.pi * 41_000 * t)
+        + rng.normal(0, 1e-3, len(t))
+    )
 
 
 def ler_de(sinal):
@@ -46,35 +54,46 @@ def ler_de(sinal):
 # As etapas
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize("criar, trecho", [
-    (lambda: Filtro("passa_tudo"), "desconhecido"),
-    (lambda: Filtro("passa_altas", (1000.0, 2000.0)), "1 corte"),
-    (lambda: Filtro("passa_faixa", (2000.0,)), "2 corte"),
-    (lambda: Filtro("passa_faixa", (3000.0, 2000.0)), "inferior"),
-    (lambda: Filtro("passa_baixas", (-5.0,)), "cortes inválidos"),
-    (lambda: Filtro("passa_baixas", (float("nan"),)), "cortes inválidos"),
-    (lambda: Filtro("passa_baixas", (1000.0,), 0), "ordem"),
-    (lambda: Filtro("passa_baixas", (1000.0,), 11), "ordem"),
-    (lambda: Filtro(ligada="sim"), "ligada"),
-    (lambda: CorrecaoSonda(perfil=""), "perfil"),
-    (lambda: Cadeia((Filtro(), "−DC")), "só aceita etapas"),
-])
+
+@pytest.mark.parametrize(
+    "criar, trecho",
+    [
+        (lambda: Filtro("passa_tudo"), "desconhecido"),
+        (lambda: Filtro("passa_altas", (1000.0, 2000.0)), "1 corte"),
+        (lambda: Filtro("passa_faixa", (2000.0,)), "2 corte"),
+        (lambda: Filtro("passa_faixa", (3000.0, 2000.0)), "inferior"),
+        (lambda: Filtro("passa_baixas", (-5.0,)), "cortes inválidos"),
+        (lambda: Filtro("passa_baixas", (float("nan"),)), "cortes inválidos"),
+        (lambda: Filtro("passa_baixas", (1000.0,), 0), "ordem"),
+        (lambda: Filtro("passa_baixas", (1000.0,), 11), "ordem"),
+        (lambda: Filtro(ligada="sim"), "ligada"),
+        (lambda: CorrecaoSonda(perfil=""), "perfil"),
+        (lambda: Cadeia((Filtro(), "−DC")), "só aceita etapas"),
+    ],
+)
 def test_cada_etapa_invalida_e_recusada_com_o_motivo(criar, trecho):
     with pytest.raises(EtapaInvalida, match=trecho):
         criar()
 
 
 def test_o_que_depende_do_canal_e_conferido_na_hora_de_aplicar():
-    cadeia = Cadeia((Filtro("passa_baixas", (150_000.0,)),))           # acima da Nyquist de 100 kHz
+    cadeia = Cadeia((Filtro("passa_baixas", (150_000.0,)),))  # acima da Nyquist de 100 kHz
     with pytest.raises(api.ErroSHAN, match="Nyquist"):
         cadeia.aplicar(np.zeros(1000), ContextoDaCadeia(FS))
-    assert Cadeia((Filtro("passa_baixas", 1000),)).etapas[0].cortes == (1000.0,)    # um número vira a tupla
+    assert Cadeia((Filtro("passa_baixas", 1000),)).etapas[0].cortes == (1000.0,)  # um número vira a tupla
 
 
 def test_ida_e_volta_pelo_dicionario_e_o_resumo():
-    cadeia = Cadeia((CorrecaoSonda(), Filtro("passa_altas", (2000.0,), 4), Filtro("rejeita_faixa", (59.0, 61.0)),
-                     RemoverDC(), Filtro("passa_baixas", (50_000.0,), ligada=False),
-                     CorrecaoSonda(perfil="sondas/SCT013.json")))
+    cadeia = Cadeia(
+        (
+            CorrecaoSonda(),
+            Filtro("passa_altas", (2000.0,), 4),
+            Filtro("rejeita_faixa", (59.0, 61.0)),
+            RemoverDC(),
+            Filtro("passa_baixas", (50_000.0,), ligada=False),
+            CorrecaoSonda(perfil="sondas/SCT013.json"),
+        )
+    )
     lista = cadeia.para_lista()
     assert json.loads(json.dumps(lista)) == lista
     assert Cadeia.de_lista(lista) == cadeia
@@ -83,12 +102,15 @@ def test_ida_e_volta_pelo_dicionario_e_o_resumo():
     assert cadeia.tem_memoria and not Cadeia((RemoverDC(),)).tem_memoria
 
 
-@pytest.mark.parametrize("dados, trecho", [
-    ({"tipo": "derivada"}, "desconhecida"),
-    ({"tipo": "filtro", "filtro": "passa_altas", "cortes": [2000], "polos": 3}, "campos desconhecidos"),
-    ({"tipo": "filtro", "filtro": "passa_altas", "cortes": "2000"}, "cortes"),
-    ("remover_dc", "objeto"),
-])
+@pytest.mark.parametrize(
+    "dados, trecho",
+    [
+        ({"tipo": "derivada"}, "desconhecida"),
+        ({"tipo": "filtro", "filtro": "passa_altas", "cortes": [2000], "polos": 3}, "campos desconhecidos"),
+        ({"tipo": "filtro", "filtro": "passa_altas", "cortes": "2000"}, "cortes"),
+        ("remover_dc", "objeto"),
+    ],
+)
 def test_etapas_estragadas_no_arquivo_sao_recusadas(dados, trecho):
     with pytest.raises(EtapaInvalida, match=trecho):
         etapa_de_dict(dados)
@@ -98,17 +120,24 @@ def test_etapas_estragadas_no_arquivo_sao_recusadas(dados, trecho):
 # O vetor inteiro: as contas do motor
 # ---------------------------------------------------------------------------
 
+
 def test_o_vetor_inteiro_e_a_conta_do_motor_na_ordem_da_cadeia(sinal, perfil):
     ctx = ContextoDaCadeia(FS, perfil_do_canal=perfil)
     cadeia = Cadeia((CorrecaoSonda(), Filtro("passa_altas", (2000.0,), 4), Filtro("passa_baixas", (45_000.0,), 4)))
-    esperado = api.filtrar(api.filtrar(api.aplicar_correcao_sonda(sinal, FS, perfil), FS, "passa_altas", 2000, 4),
-                           FS, "passa_baixas", 45_000, 4)
+    esperado = api.filtrar(
+        api.filtrar(api.aplicar_correcao_sonda(sinal, FS, perfil), FS, "passa_altas", 2000, 4),
+        FS,
+        "passa_baixas",
+        45_000,
+        4,
+    )
     np.testing.assert_array_equal(cadeia.aplicar(sinal, ctx).valores, esperado)
     # Desligada, a etapa fica na cadeia e não é aplicada.
     sem_sonda = Cadeia((CorrecaoSonda(ligada=False), *cadeia.etapas[1:]))
-    np.testing.assert_array_equal(sem_sonda.aplicar(sinal, ctx).valores,
-                                  api.filtrar(api.filtrar(sinal, FS, "passa_altas", 2000, 4), FS, "passa_baixas",
-                                              45_000, 4))
+    np.testing.assert_array_equal(
+        sem_sonda.aplicar(sinal, ctx).valores,
+        api.filtrar(api.filtrar(sinal, FS, "passa_altas", 2000, 4), FS, "passa_baixas", 45_000, 4),
+    )
     np.testing.assert_array_equal(Cadeia().aplicar(sinal, ctx).valores, sinal)
 
 
@@ -123,7 +152,7 @@ def test_a_sonda_escolhida_e_a_automatica_sem_sonda_registrada(sinal, perfil):
     escolhida = Cadeia((CorrecaoSonda(perfil="sondas/sonda_teste.json"),)).aplicar(sinal, ctx)
     np.testing.assert_array_equal(escolhida.valores, api.aplicar_correcao_sonda(sinal, FS, perfil))
     assert carregados and carregados[0] == "sondas/sonda_teste.json"
-    automatica = Cadeia((CorrecaoSonda(),)).aplicar(sinal, ctx)            # o canal não registra uma sonda
+    automatica = Cadeia((CorrecaoSonda(),)).aplicar(sinal, ctx)  # o canal não registra uma sonda
     np.testing.assert_array_equal(automatica.valores, sinal)
     assert any("não registra uma sonda" in a.texto for a in automatica.avisos)
 
@@ -150,11 +179,12 @@ def test_remover_o_dc_usa_a_media_do_canal_passada_pelas_etapas_de_antes(sinal, 
 # A prévia e os blocos: o vetor inteiro, longe das bordas
 # ---------------------------------------------------------------------------
 
+
 def test_a_margem_de_um_filtro_sai_da_sua_resposta_ao_impulso():
     ctx = ContextoDaCadeia(FS)
     alto, baixo = Filtro("passa_altas", (2000.0,), 4).margem(ctx), Filtro("passa_altas", (20.0,), 4).margem(ctx)
-    assert 100 < alto < 2_000 and 50 * alto < baixo                 # o corte 100 vezes mais baixo demora ~100 vezes
-    assert Filtro("passa_altas", (2000.0,), 8).margem(ctx) > alto     # mais polos, mais perto do círculo
+    assert 100 < alto < 2_000 and 50 * alto < baixo  # o corte 100 vezes mais baixo demora ~100 vezes
+    assert Filtro("passa_altas", (2000.0,), 8).margem(ctx) > alto  # mais polos, mais perto do círculo
     assert RemoverDC().margem(ctx) == 0
     cadeia = Cadeia((Filtro("passa_altas", (2000.0,), 4), RemoverDC(), Filtro("passa_baixas", (45_000.0,), 4)))
     assert cadeia.margem(ctx) == alto + Filtro("passa_baixas", (45_000.0,), 4).margem(ctx)
@@ -174,8 +204,8 @@ def test_a_previa_dos_filtros_e_o_vetor_inteiro(sinal, inicio, fim):
 
     previa = cadeia.previa(ler, len(sinal), inicio, fim, ctx).valores
     np.testing.assert_allclose(previa, inteiro[inicio:fim], rtol=1e-9, atol=1e-9 * np.max(np.abs(inteiro)))
-    (a, b), = lidos
-    assert b - a <= (fim - inicio) + 2 * cadeia.margem(ctx)       # leu só a janela e a margem
+    ((a, b),) = lidos
+    assert b - a <= (fim - inicio) + 2 * cadeia.margem(ctx)  # leu só a janela e a margem
 
 
 def test_os_blocos_dos_filtros_sao_o_vetor_inteiro(sinal):
@@ -208,4 +238,3 @@ def test_os_blocos_param_quando_cancelados(sinal):
     blocos = cadeia.em_blocos(ler_de(sinal), len(sinal), ContextoDaCadeia(FS), bloco=100_000, cancelado=lambda: True)
     with pytest.raises(api.Cancelado):
         next(blocos)
-

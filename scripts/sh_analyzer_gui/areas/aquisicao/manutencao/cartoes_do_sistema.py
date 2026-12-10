@@ -17,11 +17,19 @@ from ..textos import frase, traduzir
 from .comuns import texto
 
 MINIMO_PARA_EXPANDIR = 64 * 1024 * 1024
-LIMPEZAS = (("apt", "Os pacotes que o apt baixou", "/var/cache/apt/archives: o apt baixa de novo se precisar."),
-            ("diario", "O diário do systemd guardado no cartão",
-             "/var/log/journal: fica com 16 MB (o deste boot inteiro, e o mais recente de antes)."),
-            ("tarefas", "As tarefas terminadas da manutenção",
-             "~/.sh-analyzer/tarefas: os passos e o log das atualizações que já terminaram."))
+LIMPEZAS = (
+    ("apt", "Os pacotes que o apt baixou", "/var/cache/apt/archives: o apt baixa de novo se precisar."),
+    (
+        "diario",
+        "O diário do systemd guardado no cartão",
+        "/var/log/journal: fica com 16 MB (o deste boot inteiro, e o mais recente de antes).",
+    ),
+    (
+        "tarefas",
+        "As tarefas terminadas da manutenção",
+        "~/.sh-analyzer/tarefas: os passos e o log das atualizações que já terminaram.",
+    ),
+)
 
 
 class _Cartao(QFrame):
@@ -103,8 +111,11 @@ class CartaoDoCartao(_Cartao):
         if total and livre is not None:
             self.uso.setRange(0, 1000)
             self.uso.setValue(int(1000 * (total - livre) / total))
-            self.resumo.setText(traduzir("{} livres de {} na partição da raiz.").format(
-                formatar_bytes(livre * 1024), formatar_bytes(total * 1024)))
+            self.resumo.setText(
+                traduzir("{} livres de {} na partição da raiz.").format(
+                    formatar_bytes(livre * 1024), formatar_bytes(total * 1024)
+                )
+            )
         else:
             self.resumo.setText(traduzir("Não deu para ler o espaço do cartão.") if d else "")
         self.uso.setVisible(bool(total))
@@ -116,14 +127,24 @@ class CartaoDoCartao(_Cartao):
                 botao.setEnabled(self.livre)
                 botao.clicked.connect(lambda: self.confirmar.emit("expandir", None))
                 self.botoes["expandir"] = botao
-                self._linha(traduzir("A partição não ocupa o cartão todo: {} sobrando").format(formatar_bytes(fora)),
-                            traduzir("O cartão tem {}; a partição {} ({}). Expandir a deixa até o fim do cartão "
-                                     "(vale depois de reiniciar).").format(
-                                formatar_bytes(cartao["bytes"]), cartao.get("particao") or "",
-                                formatar_bytes(cartao.get("particao_bytes") or 0)), botao, "linha_da_particao")
+                self._linha(
+                    traduzir("A partição não ocupa o cartão todo: {} sobrando").format(formatar_bytes(fora)),
+                    traduzir(
+                        "O cartão tem {}; a partição {} ({}). Expandir a deixa até o fim do cartão "
+                        "(vale depois de reiniciar)."
+                    ).format(
+                        formatar_bytes(cartao["bytes"]),
+                        cartao.get("particao") or "",
+                        formatar_bytes(cartao.get("particao_bytes") or 0),
+                    ),
+                    botao,
+                    "linha_da_particao",
+                )
             else:
-                self._linha(traduzir("A partição ocupa o cartão todo ({})").format(formatar_bytes(cartao["bytes"])),
-                            traduzir("{} em {}.").format(cartao.get("particao") or "", cartao.get("disco") or ""))
+                self._linha(
+                    traduzir("A partição ocupa o cartão todo ({})").format(formatar_bytes(cartao["bytes"])),
+                    traduzir("{} em {}.").format(cartao.get("particao") or "", cartao.get("disco") or ""),
+                )
         for qual, titulo, detalhe in LIMPEZAS:
             tamanho = ocupacao.get(qual)
             if not tamanho:
@@ -136,14 +157,21 @@ class CartaoDoCartao(_Cartao):
             self._linha(f"{traduzir(titulo)}: {formatar_bytes(tamanho)}", traduzir(detalhe), botao, f"limpeza_{qual}")
         outras = []
         if ocupacao.get("anteriores"):
-            outras.append(traduzir("as cópias do firmware ({}, na página Firmware)").format(
-                formatar_bytes(ocupacao["anteriores"])))
+            outras.append(
+                traduzir("as cópias do firmware ({}, na página Firmware)").format(
+                    formatar_bytes(ocupacao["anteriores"])
+                )
+            )
         if ocupacao.get("capturas"):
-            outras.append(traduzir("as capturas ({}, na seção Arquivos: só as conferidas no computador)").format(
-                formatar_bytes(ocupacao["capturas"])))
+            outras.append(
+                traduzir("as capturas ({}, na seção Arquivos: só as conferidas no computador)").format(
+                    formatar_bytes(ocupacao["capturas"])
+                )
+            )
         if ocupacao.get("diario_na_ram"):
-            outras.append(traduzir("o diário na RAM ({}, some no reinício)").format(
-                formatar_bytes(ocupacao["diario_na_ram"])))
+            outras.append(
+                traduzir("o diário na RAM ({}, some no reinício)").format(formatar_bytes(ocupacao["diario_na_ram"]))
+            )
         if outras:
             self._linha(traduzir("Também ocupam"), "; ".join(outras) + ".")
 
@@ -155,8 +183,13 @@ class CartaoDosServicos(_Cartao):
 
     def __init__(self, sistema: SistemaDaPlaca, parent: QWidget | None = None):
         super().__init__(traduzir("Serviços da imagem"), sistema, parent)
-        self.explicacao = texto(traduzir("Os opcionais não servem ao SH-Analyzer e disputam o núcleo único com a "
-                                         "captura: desligá-los vale agora e nos próximos boots."), "resumo_do_item")
+        self.explicacao = texto(
+            traduzir(
+                "Os opcionais não servem ao SH-Analyzer e disputam o núcleo único com a "
+                "captura: desligá-los vale agora e nos próximos boots."
+            ),
+            "resumo_do_item",
+        )
         self.coluna.addWidget(self.explicacao)
         self.botoes: dict[str, Botao] = {}
         self.atualizar()
@@ -164,8 +197,11 @@ class CartaoDosServicos(_Cartao):
     def atualizar(self) -> None:
         self._limpar()
         self.botoes = {}
-        sockets = {s.get("unidade", "").removesuffix(".socket") for s in self.sistema.servicos
-                   if s.get("unidade", "").endswith(".socket") and s.get("ativo") is not None}
+        sockets = {
+            s.get("unidade", "").removesuffix(".socket")
+            for s in self.sistema.servicos
+            if s.get("unidade", "").endswith(".socket") and s.get("ativo") is not None
+        }
         for s in self.sistema.servicos:
             unidade = s.get("unidade") or ""
             pelo_socket = unidade.endswith(".service") and unidade.removesuffix(".service") in sockets
@@ -190,8 +226,12 @@ class CartaoDosServicos(_Cartao):
                 self.botoes[unidade] = botao
             elif s.get("papel") == "necessario":
                 estado.append(traduzir("necessário"))
-            self._linha(f"{unidade} · {' · '.join(estado)}", traduzir(s.get("texto") or s.get("descricao") or ""),
-                        botao, f"servico_{unidade}")
+            self._linha(
+                f"{unidade} · {' · '.join(estado)}",
+                traduzir(s.get("texto") or s.get("descricao") or ""),
+                botao,
+                f"servico_{unidade}",
+            )
 
 
 class CartaoDaRede(_Cartao):
@@ -218,10 +258,13 @@ class CartaoDaRede(_Cartao):
             if i.get("estado") != "up":
                 desligadas.append(i.get("nome") or "")
                 continue
-            self._linha(f"{i.get('nome')} · {', '.join(i.get('enderecos') or []) or traduzir('sem endereço')}",
-                        traduzir("recebidos {} · enviados {} · {}").format(
-                            formatar_bytes(i.get("rx_bytes") or 0), formatar_bytes(i.get("tx_bytes") or 0),
-                            i.get("mac") or ""), nome=f"interface_{i.get('nome')}")
+            self._linha(
+                f"{i.get('nome')} · {', '.join(i.get('enderecos') or []) or traduzir('sem endereço')}",
+                traduzir("recebidos {} · enviados {} · {}").format(
+                    formatar_bytes(i.get("rx_bytes") or 0), formatar_bytes(i.get("tx_bytes") or 0), i.get("mac") or ""
+                ),
+                nome=f"interface_{i.get('nome')}",
+            )
         if desligadas:
             self._linha(traduzir("Desligadas: {}").format(", ".join(desligadas)))
         self.testar.setEnabled(not s.testando_internet and s.conexao.estado == "conectada")
@@ -229,13 +272,15 @@ class CartaoDaRede(_Cartao):
         if s.testando_internet:
             self.internet.setText(traduzir("Testando a internet da placa…"))
         elif r is None:
-            self.internet.setText(traduzir("A internet serve ao apt e ao relógio pelo NTP; a captura não precisa "
-                                           "dela."))
+            self.internet.setText(
+                traduzir("A internet serve ao apt e ao relógio pelo NTP; a captura não precisa dela.")
+            )
         elif r.get("erro"):
             self.internet.setText(frase(r["erro"]))
         elif r.get("alcanca"):
-            self.internet.setText(traduzir("A placa alcança a internet ({} ms até o deb.debian.org).").format(
-                int(r.get("ms") or 0)))
+            self.internet.setText(
+                traduzir("A placa alcança a internet ({} ms até o deb.debian.org).").format(int(r.get("ms") or 0))
+            )
         elif r.get("dns"):
             self.internet.setText(traduzir("A placa resolve nomes, mas não alcança a internet."))
         else:
@@ -261,10 +306,13 @@ class CartaoDaSenha(_Cartao):
     def atualizar(self) -> None:
         c = self.sistema.conexao.conexao_ssh
         usuario = c.destino.usuario if c is not None else "debian"
-        texto_ = traduzir("A senha do usuário {} na placa: a do SSH e a do sudo. O aplicativo entra pela chave dele; a "
-                          "senha vale no sudo e para quem entrar sem a chave.").format(usuario)
+        texto_ = traduzir(
+            "A senha do usuário {} na placa: a do SSH e a do sudo. O aplicativo entra pela chave dele; a "
+            "senha vale no sudo e para quem entrar sem a chave."
+        ).format(usuario)
         if self.senha_padrao():
-            texto_ += " " + traduzir("A placa ainda usa a senha padrão da imagem: troque-a se ela fica numa rede "
-                                     "compartilhada.")
+            texto_ += " " + traduzir(
+                "A placa ainda usa a senha padrão da imagem: troque-a se ela fica numa rede compartilhada."
+            )
         self.explicacao.setText(texto_)
         self.trocar.setEnabled(self.livre)

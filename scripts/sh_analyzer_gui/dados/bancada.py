@@ -36,7 +36,7 @@ from supraharmonicos.api import (
 from .espectros import TrechoDoTraco
 from .qualidade import ler
 
-al, mc = api.aliasing, api.metricas_captura           # as contas do assistente de aliasing e do medir_captura
+al, mc = api.aliasing, api.metricas_captura  # as contas do assistente de aliasing e do medir_captura
 
 MAXIMO_DE_AMOSTRAS = 1 << 22
 """As amostras analisadas (≈ 10 s a 400 kS/s), o ``--max-amostras`` padrão do ``medir_captura``."""
@@ -68,21 +68,24 @@ class MetricasDeBancada:
     avisos: tuple[str, ...] = ()
 
 
-def medir(trecho: TrechoDoTraco, *, harmonicos: int = mc.HARMONICOS_PADRAO,
-          cancelado: Callable[[], bool] | None = None) -> MetricasDeBancada:
+def medir(
+    trecho: TrechoDoTraco, *, harmonicos: int = mc.HARMONICOS_PADRAO, cancelado: Callable[[], bool] | None = None
+) -> MetricasDeBancada:
     """As métricas de bancada do trecho (ver o começo do módulo). Levanta ``api.ErroSHAN`` num trecho curto."""
     canal = trecho.captura.canal(trecho.numero)
     fs = canal.taxa_hz
     inicio = trecho.inicio
     if inicio == 0:
-        inicio = min(trecho.fim, math.ceil(DURACAO_TRANSITORIO_FAIXA_S * fs))     # o transitório da troca de faixa
+        inicio = min(trecho.fim, math.ceil(DURACAO_TRANSITORIO_FAIXA_S * fs))  # o transitório da troca de faixa
     fim = min(trecho.fim, inicio + MAXIMO_DE_AMOSTRAS)
     if fim - inicio < mc.AMOSTRAS_MINIMAS:
         raise api.ErroSHAN(f"o trecho tem {fim - inicio} amostras: as métricas pedem pelo menos {mc.AMOSTRAS_MINIMAS}")
     avisos = []
     if trecho.fim > fim:
-        avisos.append(f"só os primeiros {(fim - inicio) / fs:.3g} s do trecho ({MAXIMO_DE_AMOSTRAS} amostras, o "
-                      "limite do medir_captura)")
+        avisos.append(
+            f"só os primeiros {(fim - inicio) / fs:.3g} s do trecho ({MAXIMO_DE_AMOSTRAS} amostras, o "
+            "limite do medir_captura)"
+        )
     x = ler(trecho, inicio, fim)
     if cancelado is not None and cancelado():
         raise api.Cancelado()
@@ -92,11 +95,15 @@ def medir(trecho: TrechoDoTraco, *, harmonicos: int = mc.HARMONICOS_PADRAO,
         saturacao = mc.fracao_saturada(np.asarray(canal.amostras[inicio:fim]), canal.formato)
     else:
         saturacao = math.nan
-        avisos.append("o traço passa por uma cadeia: o ruído, o SINAD e o ENOB descrevem o traço, não o ADC (para o "
-                      "ADC, meça o canal sem cadeia)")
+        avisos.append(
+            "o traço passa por uma cadeia: o ruído, o SINAD e o ENOB descrevem o traço, não o ADC (para o "
+            "ADC, meça o canal sem cadeia)"
+        )
     if saturacao > SATURACAO_AVISO:
-        avisos.append(f"{saturacao * 100:.3f} % das amostras no fundo de escala: a captura saturou, e a amplitude, o "
-                      "THD e o SINAD não são confiáveis")
+        avisos.append(
+            f"{saturacao * 100:.3f} % das amostras no fundo de escala: a captura saturou, e a amplitude, o "
+            "THD e o SINAD não são confiáveis"
+        )
     basicas = mc.calcular_basicas(x, fs, lsb)
     espectro = mc.analisar_espectro(x, fs, None, harmonicos, fundo)
     if cancelado is not None and cancelado():
@@ -114,17 +121,37 @@ def medir(trecho: TrechoDoTraco, *, harmonicos: int = mc.HARMONICOS_PADRAO,
         jitter = mc.estimar_jitter(x, fs, espectro.freq_tom_hz)
         if por_buffer > 0:
             n = len(x)
-            degraus_trocas = mc.medir_degraus_de_tempo(x, fs, espectro.freq_tom_hz,
-                                                       mc.posicoes_das_trocas(por_buffer, n_canais, inicio, n))
+            degraus_trocas = mc.medir_degraus_de_tempo(
+                x, fs, espectro.freq_tom_hz, mc.posicoes_das_trocas(por_buffer, n_canais, inicio, n)
+            )
             if getattr(cab, "versao_cabecalho", 0) >= 4:
                 degraus_rebases = mc.medir_degraus_de_tempo(
-                    x, fs, espectro.freq_tom_hz,
-                    mc.posicoes_dos_rebases(cab.pru_clock_hz, cab.sample_period_ticks, n_canais, inicio, n))
+                    x,
+                    fs,
+                    espectro.freq_tom_hz,
+                    mc.posicoes_dos_rebases(cab.pru_clock_hz, cab.sample_period_ticks, n_canais, inicio, n),
+                )
     elif espectro.tem_tom:
-        avisos.append(f"o jitter não foi medido: o tom está só {espectro.snr_db:.0f} dB acima do ruído (precisa de "
-                      f"{mc.SNR_MINIMO_GRADE_DB:.0f})")
-    return MetricasDeBancada(basicas, espectro, cont, trocas, jitter, degraus_trocas, degraus_rebases, lsb, fundo,
-                             saturacao, inicio, len(x), fs, tuple(avisos))
+        avisos.append(
+            f"o jitter não foi medido: o tom está só {espectro.snr_db:.0f} dB acima do ruído (precisa de "
+            f"{mc.SNR_MINIMO_GRADE_DB:.0f})"
+        )
+    return MetricasDeBancada(
+        basicas,
+        espectro,
+        cont,
+        trocas,
+        jitter,
+        degraus_trocas,
+        degraus_rebases,
+        lsb,
+        fundo,
+        saturacao,
+        inicio,
+        len(x),
+        fs,
+        tuple(avisos),
+    )
 
 
 # ------------------------------------------------------------------ a zona das imagens
@@ -178,17 +205,24 @@ class ResultadoDoAliasing:
 
     @property
     def reais(self) -> int:
-        return sum(1 for c in self.componentes if c.frequencia_entrada_hz is not None
-                   and all(r for r, p in zip(c.reais, c.picos) if p is not None))
+        return sum(
+            1
+            for c in self.componentes
+            if c.frequencia_entrada_hz is not None and all(r for r, p in zip(c.reais, c.picos) if p is not None)
+        )
 
     @property
     def sem_par(self) -> int:
         return sum(1 for c in self.componentes if c.frequencia_entrada_hz is None)
 
 
-def aliasing(capturas: list[tuple[api.Captura, int]], p: ParametrosDoAliasing = ParametrosDoAliasing(), *,
-             progresso: Callable[[float], None] | None = None,
-             cancelado: Callable[[], bool] | None = None) -> ResultadoDoAliasing:
+def aliasing(
+    capturas: list[tuple[api.Captura, int]],
+    p: ParametrosDoAliasing = ParametrosDoAliasing(),
+    *,
+    progresso: Callable[[float], None] | None = None,
+    cancelado: Callable[[], bool] | None = None,
+) -> ResultadoDoAliasing:
     """O pareamento das capturas ``(captura, canal)`` (ver o começo do módulo). Levanta ``api.ErroSHAN`` com o
     motivo: menos de duas, mais de :data:`aliasing.LETRAS`, duas na mesma taxa, curtas demais."""
     if not 2 <= len(capturas) <= len(al.LETRAS):
@@ -198,9 +232,11 @@ def aliasing(capturas: list[tuple[api.Captura, int]], p: ParametrosDoAliasing = 
     for i in range(len(taxas)):
         for j in range(i + 1, len(taxas)):
             if abs(taxas[i] - taxas[j]) <= p.tolerancia_hz:
-                raise api.ErroSHAN(f"as capturas {al.LETRAS[i]} e {al.LETRAS[j]} têm a mesma taxa por canal "
-                                   f"({taxas[i]:.0f} S/s): cada captura tem de estar numa taxa (ex.: 400000, 390625 e "
-                                   "320000)")
+                raise api.ErroSHAN(
+                    f"as capturas {al.LETRAS[i]} e {al.LETRAS[j]} têm a mesma taxa por canal "
+                    f"({taxas[i]:.0f} S/s): cada captura tem de estar numa taxa (ex.: 400000, 390625 e "
+                    "320000)"
+                )
     em_volts = all(c.faixa_confiavel for c in canais)
     faixas, picos, pisos = [], [], []
     for k, (c, fs) in enumerate(zip(canais, taxas)):
@@ -209,16 +245,22 @@ def aliasing(capturas: list[tuple[api.Captura, int]], p: ParametrosDoAliasing = 
         inicio = int(round(p.inicio_s * fs))
         fim = min(len(c.amostras), inicio + int(p.max_segundos * fs))
         if fim - inicio < 4 * fs / p.resolucao_hz:
-            raise api.ErroSHAN(f"a captura {al.LETRAS[k]} é curta demais para a resolução de {p.resolucao_hz:g} Hz "
-                               f"({max(fim - inicio, 0)} amostras)")
+            raise api.ErroSHAN(
+                f"a captura {al.LETRAS[k]} é curta demais para a resolução de {p.resolucao_hz:g} Hz "
+                f"({max(fim - inicio, 0)} amostras)"
+            )
         codigos = np.asarray(c.amostras[inicio:fim])
-        sinal = (converter_para_tensao(codigos, c.faixa_v, 1.0, c.formato, c.offset_v) if em_volts
-                 else codigos.astype(np.float64))
+        sinal = (
+            converter_para_tensao(codigos, c.faixa_v, 1.0, c.formato, c.offset_v)
+            if em_volts
+            else codigos.astype(np.float64)
+        )
         f_max = min(p.freq_max_hz or math.inf, FRACAO_DA_NYQUIST * fs / 2)
         if f_max <= p.freq_min_hz:
             raise api.ErroSHAN(f"captura {al.LETRAS[k]}: a faixa analisada é vazia ({p.freq_min_hz:g} a {f_max:g} Hz)")
-        achados, piso = al.picos_do_sinal(sinal, fs, p.freq_min_hz, f_max, p.acima_do_piso_db, p.resolucao_hz,
-                                          DISTANCIA_MINIMA_PICOS_PADRAO)
+        achados, piso = al.picos_do_sinal(
+            sinal, fs, p.freq_min_hz, f_max, p.acima_do_piso_db, p.resolucao_hz, DISTANCIA_MINIMA_PICOS_PADRAO
+        )
         faixas.append((p.freq_min_hz, f_max))
         picos.append(achados)
         pisos.append(piso)
@@ -226,5 +268,12 @@ def aliasing(capturas: list[tuple[api.Captura, int]], p: ParametrosDoAliasing = 
             progresso((k + 1) / (len(canais) + 1))
     componentes = al.parear_varias(picos, taxas, faixas, p.tolerancia_hz, p.tolerancia_db, p.f_max_entrada_hz)
     ambiguas = al.entradas_ambiguas_em_todas(taxas, min(f[1] for f in faixas), p.f_max_entrada_hz, p.tolerancia_hz)
-    return ResultadoDoAliasing(componentes, taxas, faixas, pisos, [len(x) for x in picos], ambiguas,
-                               "dBV no pino do ADC" if em_volts else "dB re 1 LSB")
+    return ResultadoDoAliasing(
+        componentes,
+        taxas,
+        faixas,
+        pisos,
+        [len(x) for x in picos],
+        ambiguas,
+        "dBV no pino do ADC" if em_volts else "dB re 1 LSB",
+    )

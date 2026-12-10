@@ -34,16 +34,17 @@ class ConferenciaDaPlaca(QObject):
     """``pasta``: onde a captura curta fica enquanto é medida (a temporária do sistema; os testes passam outra)."""
 
     mudou = Signal()
-    terminou = Signal()                          # uma conferência acabou: o resultado ou o erro (o caderno)
-    _progrediu = Signal(object)                  # do laço para a thread da interface
+    terminou = Signal()  # uma conferência acabou: o resultado ou o erro (o caderno)
+    _progrediu = Signal(object)  # do laço para a thread da interface
 
-    def __init__(self, conexao: ConexaoDaPlaca, saude: SaudeDaPlaca, *, pasta: Path | None = None,
-                 parent: QObject | None = None):
+    def __init__(
+        self, conexao: ConexaoDaPlaca, saude: SaudeDaPlaca, *, pasta: Path | None = None, parent: QObject | None = None
+    ):
         super().__init__(parent)
         self.conexao, self.saude = conexao, saude
         self.pasta = Path(pasta) if pasta is not None else Path(tempfile.gettempdir()) / "sh-analyzer-conferencias"
         self.estado: str | None = None
-        self.resultado = None                    # a ConferenciaFeita da última que deu certo
+        self.resultado = None  # a ConferenciaFeita da última que deu certo
         self.erro = ""
         self.pedido: PedidoDeCaptura | None = None
         self.progresso: Progresso | None = None
@@ -69,8 +70,16 @@ class ConferenciaDaPlaca(QObject):
         self.pedido, self.progresso, self.erro = pedido, None, ""
         self._mudar("rodando")
         self._chamada = self.conexao.servico.chamar(
-            "conferir antes de capturar", self._no_laco, conexao_ssh, pedido, senha, guardar, self.conexao.cofre,
-            self.pasta, ao_terminar=self._terminou)
+            "conferir antes de capturar",
+            self._no_laco,
+            conexao_ssh,
+            pedido,
+            senha,
+            guardar,
+            self.conexao.cofre,
+            self.pasta,
+            ao_terminar=self._terminou,
+        )
         return self._chamada
 
     def cancelar(self) -> None:
@@ -103,7 +112,7 @@ class ConferenciaDaPlaca(QObject):
         if isValid(self):
             try:
                 self._progrediu.emit(progresso)
-            except RuntimeError:                 # apagado entre o isValid e o emit
+            except RuntimeError:  # apagado entre o isValid e o emit
                 pass
 
     def _ao_progredir(self, progresso: Progresso) -> None:

@@ -35,8 +35,8 @@ from ..tema.fontes import fonte_mono
 from ..tema.tokens import RAIOS, TAMANHOS
 
 _SO_O_NUMERO = re.compile(r"^[+-]?[0-9.,]*[0-9][0-9.,]*(?:[eE][+-]?[0-9]+)?$")
-ALTURA = 24          # px: a de um campo compacto
-FOLGA = 2            # px entre o campo e a borda do eixo
+ALTURA = 24  # px: a de um campo compacto
+FOLGA = 2  # px entre o campo e a borda do eixo
 
 
 class LimitesInvalidos(ValueError):
@@ -61,7 +61,7 @@ def unidade_mostrada(eixo) -> str:
 def limites_mostrados(eixo) -> tuple[float, float]:
     """Os limites do eixo agora, no valor do traço (sem o prefixo; no logarítmico, a frequência, e não o log10)."""
     a, b = sorted(float(v) for v in eixo.range)
-    return (10.0 ** a, 10.0 ** b) if eixo.logMode else (a, b)
+    return (10.0**a, 10.0**b) if eixo.logMode else (a, b)
 
 
 def texto_do_limite(eixo, valor: float) -> str:
@@ -114,19 +114,22 @@ class _Ponta(QFrame):
         self.setStyleSheet(
             f"#ponta_do_eixo {{ background: {t.elevada}; border: 1px solid {t.acento}; "
             f"border-radius: {RAIOS['campo']}px; }}"
-            f"#ponta_do_eixo[invalida=\"true\"] {{ border-color: {t.erro}; }}"
+            f'#ponta_do_eixo[invalida="true"] {{ border-color: {t.erro}; }}'
             f"#ponta_do_eixo QLineEdit {{ background: transparent; border: none; color: {t.texto}; padding: 0; }}"
-            f"#ponta_do_eixo QLabel {{ background: transparent; color: {t.texto2}; }}")
+            f"#ponta_do_eixo QLabel {{ background: transparent; color: {t.texto2}; }}"
+        )
         linha = QHBoxLayout(self)
         linha.setContentsMargins(6, 0, 6, 0)
         linha.setSpacing(3)
         self.campo = QLineEdit(texto)
         self.campo.setFont(fonte_mono(TAMANHOS["legenda"]))
-        self.campo.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)   # junto da unidade
+        self.campo.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)  # junto da unidade
         self.campo.setToolTip(dica)
         self.campo.setAccessibleName(dica)
         medida = QFontMetrics(self.campo.font())
-        self.campo.setFixedWidth(min(150, max(medida.horizontalAdvance(texto), medida.horizontalAdvance("−000,000")) + 8))
+        self.campo.setFixedWidth(
+            min(150, max(medida.horizontalAdvance(texto), medida.horizontalAdvance("−000,000")) + 8)
+        )
         linha.addWidget(self.campo)
         self.unidade = QLabel(unidade)
         self.unidade.setVisible(bool(unidade))
@@ -252,7 +255,7 @@ class EdicaoDosLimites(QObject):
 
     def _foco_mudou(self, _antes, depois) -> None:
         if depois is None or depois in self.campos:
-            return                               # outra janela do sistema, ou o Tab entre os dois: continua
+            return  # outra janela do sistema, ou o Tab entre os dois: continua
         if self._ler() is not None:
             self.aplicar()
         else:
@@ -261,7 +264,7 @@ class EdicaoDosLimites(QObject):
     def eventFilter(self, objeto, evento) -> bool:
         tipo = evento.type()
         if objeto is self.area and tipo == QEvent.Type.Resize:
-            self.fechar()                        # as pontas sairiam do lugar
+            self.fechar()  # as pontas sairiam do lugar
         elif objeto in self.campos and tipo == QEvent.Type.KeyPress:
             if evento.key() == Qt.Key.Key_Escape:
                 self.fechar()

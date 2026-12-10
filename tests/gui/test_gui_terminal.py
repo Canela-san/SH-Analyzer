@@ -77,23 +77,26 @@ def distancia(a: QColor, b) -> int:
 
 def test_as_sequencias_mais_comuns_na_tela(terminal):
     tema = TEMAS["escuro"]
-    mostrar(terminal, "\x1b[2J\x1b[H"                                  # limpa, cursor no canto
-                      "\x1b[31mH\x1b[0m \x1b[1;32mN\x1b[0m"              # vermelho; verde em negrito
-                      "\x1b[3;5H\x1b[44m  \x1b[0m"                       # fundo azul na linha 3, coluna 5
-                      "\x1b[5;1H\x1b[7mREV\x1b[0m"                       # vídeo reverso
-                      "\x1b[6;1H\x1b[38;5;196mH\x1b[38;2;10;200;30mH\x1b[0m"   # 256 cores e 24 bits
-                      "\x1b[8;1Happagar\x1b[8;3H\x1b[K"                  # apaga até o fim da linha
-                      "\x1b[10;1Hfim")
+    mostrar(
+        terminal,
+        "\x1b[2J\x1b[H"  # limpa, cursor no canto
+        "\x1b[31mH\x1b[0m \x1b[1;32mN\x1b[0m"  # vermelho; verde em negrito
+        "\x1b[3;5H\x1b[44m  \x1b[0m"  # fundo azul na linha 3, coluna 5
+        "\x1b[5;1H\x1b[7mREV\x1b[0m"  # vídeo reverso
+        "\x1b[6;1H\x1b[38;5;196mH\x1b[38;2;10;200;30mH\x1b[0m"  # 256 cores e 24 bits
+        "\x1b[8;1Happagar\x1b[8;3H\x1b[K"  # apaga até o fim da linha
+        "\x1b[10;1Hfim",
+    )
     linhas = terminal.linhas_visiveis()
     assert linhas[0] == "H N" and linhas[4] == "REV" and linhas[5] == "HH" and linhas[7] == "ap" and linhas[9] == "fim"
-    assert distancia(tinta(terminal, 0, 0), tema.ansi[1]) < 40                     # a cor do tema, e não a do xterm
+    assert distancia(tinta(terminal, 0, 0), tema.ansi[1]) < 40  # a cor do tema, e não a do xterm
     assert distancia(tinta(terminal, 2, 0), tema.ansi[2]) < 40
     assert terminal.tela.buffer[0][2].bold
     assert fundo(terminal, 4, 2) == QColor(tema.ansi[4]).name()
-    assert fundo(terminal, 3, 2) == QColor(tema.afundada).name()             # o fundo do terminal
-    assert fundo(terminal, 0, 4) == QColor(tema.texto).name()                # reverso: o texto vira o fundo
-    assert distancia(tinta(terminal, 0, 5), tema.ansi[9]) < 40                     # o 196 é o vermelho claro do tema
-    assert distancia(tinta(terminal, 1, 5), "#0ac81e") < 40                        # 24 bits: a cor pedida
+    assert fundo(terminal, 3, 2) == QColor(tema.afundada).name()  # o fundo do terminal
+    assert fundo(terminal, 0, 4) == QColor(tema.texto).name()  # reverso: o texto vira o fundo
+    assert distancia(tinta(terminal, 0, 5), tema.ansi[9]) < 40  # o 196 é o vermelho claro do tema
+    assert distancia(tinta(terminal, 1, 5), "#0ac81e") < 40  # 24 bits: a cor pedida
     assert (terminal.tela.cursor.x, terminal.tela.cursor.y) == (3, 9)
 
 
@@ -102,8 +105,8 @@ def test_o_cursor_segue_o_foco_e_o_modo(terminal, qtbot):
     mostrar(terminal, "ab")
     terminal.setFocus()
     qtbot.waitUntil(terminal.hasFocus)
-    assert fundo(terminal, 2, 0) == QColor(tema.destaque).name()            # o bloco do cursor
-    mostrar(terminal, "\x1b[?25l")                                                  # escondido (o vim, o htop)
+    assert fundo(terminal, 2, 0) == QColor(tema.destaque).name()  # o bloco do cursor
+    mostrar(terminal, "\x1b[?25l")  # escondido (o vim, o htop)
     assert fundo(terminal, 2, 0) == QColor(tema.afundada).name()
 
 
@@ -119,12 +122,12 @@ def test_a_rolagem_guarda_o_que_sobe(terminal):
     assert terminal.linhas_visiveis()[-1] == "linha 29" and len(terminal.tela.historico) == 20
     terminal.rolar(5)
     assert terminal.linhas_visiveis()[0] == "linha 15"
-    mostrar(terminal, "\r\nmais uma")                                               # rolado: a vista fica parada
+    mostrar(terminal, "\r\nmais uma")  # rolado: a vista fica parada
     assert terminal.linhas_visiveis()[0] == "linha 15" and terminal.rolagem == 6
-    terminal.escrever("x")                                                          # digitar volta para o fim
+    terminal.escrever("x")  # digitar volta para o fim
     assert terminal.rolagem == 0 and terminal.linhas_visiveis()[-1] == "mais uma"
     assert terminal.verticalScrollBar().maximum() == 21
-    mostrar(terminal, "\x1b[H\x1b[2J\x1b[3J")                                       # o clear do Debian
+    mostrar(terminal, "\x1b[H\x1b[2J\x1b[3J")  # o clear do Debian
     assert len(terminal.tela.historico) == 0 and terminal.linhas_visiveis() == [""] * 10
 
 
@@ -132,14 +135,14 @@ def test_a_tela_alternativa_devolve_a_principal(terminal):
     mostrar(terminal, "\r\n".join(f"antes {i}" for i in range(12)))
     guardadas = len(terminal.tela.historico)
     mostrar(terminal, "\x1b[?1049h\x1b[H\x1b[2Jo less mostra isto" + "\r\n" * 15)
-    assert terminal.linhas_visiveis()[0] == "" and len(terminal.tela.historico) == guardadas   # nada vai à rolagem
+    assert terminal.linhas_visiveis()[0] == "" and len(terminal.tela.historico) == guardadas  # nada vai à rolagem
     mostrar(terminal, "\x1b[?1049l")
     assert terminal.linhas_visiveis()[-1] == "antes 11"
     assert (terminal.tela.cursor.x, terminal.tela.cursor.y) == (8, 9)
 
 
 def test_encolher_guarda_o_prompt_e_crescer_traz_de_volta(terminal, qtbot):
-    mostrar(terminal, "\r\n".join(f"saida {i}" for i in range(9)) + "\r\n$ ")      # a tela cheia, o prompt embaixo
+    mostrar(terminal, "\r\n".join(f"saida {i}" for i in range(9)) + "\r\n$ ")  # a tela cheia, o prompt embaixo
     terminal.resize(terminal.tamanho_para(40, 6))
     assert terminal.linhas == 6 and terminal.linhas_visiveis()[-1] == "$"
     assert (terminal.tela.cursor.x, terminal.tela.cursor.y) == (2, 5)
@@ -147,9 +150,9 @@ def test_encolher_guarda_o_prompt_e_crescer_traz_de_volta(terminal, qtbot):
     terminal.resize(terminal.tamanho_para(40, 10))
     assert terminal.linhas_visiveis()[0] == "saida 0" and terminal.tela.cursor.y == 9
 
-    mostrar(terminal, "\x1b[H\x1b[2J\x1b[3J$ ")                                     # o prompt no alto
+    mostrar(terminal, "\x1b[H\x1b[2J\x1b[3J$ ")  # o prompt no alto
     terminal.resize(terminal.tamanho_para(30, 4))
-    assert terminal.linhas_visiveis()[0] == "$" and not terminal.tela.historico     # saem as vazias de baixo
+    assert terminal.linhas_visiveis()[0] == "$" and not terminal.tela.historico  # saem as vazias de baixo
     with qtbot.waitSignal(terminal.tamanhoMudou) as sinal:
         pass
     assert sinal.args == [30, 4]
@@ -158,14 +161,14 @@ def test_encolher_guarda_o_prompt_e_crescer_traz_de_volta(terminal, qtbot):
 def test_a_busca_para_cima_e_para_baixo(terminal):
     mostrar(terminal, "\r\n".join(["erro: um", "ok", "ERRO: dois", *[f"x{i}" for i in range(20)], "$ "]))
     assert terminal.buscar("erro")
-    assert terminal.selecionado() == "ERRO" and terminal.linhas_visiveis()[0] != "x14"   # à vista
+    assert terminal.selecionado() == "ERRO" and terminal.linhas_visiveis()[0] != "x14"  # à vista
     assert terminal.buscar("erro", de_novo=True)
     assert terminal.selecionado() == "erro"
-    assert terminal.buscar("erro", de_novo=True)                                    # dá a volta
+    assert terminal.buscar("erro", de_novo=True)  # dá a volta
     assert terminal.selecionado() == "ERRO"
     assert terminal.buscar("erro", para_tras=False, de_novo=True)
     assert terminal.selecionado() == "erro"
-    assert terminal.buscar("erro:")                                                 # o texto crescendo: a mesma
+    assert terminal.buscar("erro:")  # o texto crescendo: a mesma
     assert terminal.selecionado() == "erro:"
     assert not terminal.buscar("não tem")
 
@@ -180,7 +183,7 @@ def test_selecionar_com_o_mouse_e_copiar(terminal, qtbot):
     assert terminal.copiar() and QGuiApplication.clipboard().text() == "debian@192.168.6.2 ls\nsegund"
     r = terminal.retangulo_da_celula(9, 0)
     qtbot.mouseDClick(terminal.viewport(), Qt.MouseButton.LeftButton, pos=r.center())
-    assert terminal.selecionado() == "debian@192.168.6.2"                           # a palavra inteira
+    assert terminal.selecionado() == "debian@192.168.6.2"  # a palavra inteira
 
 
 def test_as_teclas_do_xterm():
@@ -197,10 +200,10 @@ def test_as_teclas_do_xterm():
     assert sequencia_da_tecla(K.Key_Tab, M.NoModifier, "\t") == b"\t"
     assert sequencia_da_tecla(K.Key_Backtab, M.ShiftModifier, "") == b"\x1b[Z"
     assert sequencia_da_tecla(K.Key_Ccedilla, M.NoModifier, "ç") == "ç".encode()
-    assert sequencia_da_tecla(K.Key_Q, M.ControlModifier | M.AltModifier, "/") == b"/"   # o AltGr do Windows
-    assert tecla_do_terminal(K.Key_Z, M.ControlModifier)                            # o Ctrl+Z é do shell
-    assert not tecla_do_terminal(K.Key_C, M.ControlModifier | M.ShiftModifier)      # o copiar é da tela
-    assert not tecla_do_terminal(K.Key_PageDown, M.ControlModifier)                 # trocar de aba
+    assert sequencia_da_tecla(K.Key_Q, M.ControlModifier | M.AltModifier, "/") == b"/"  # o AltGr do Windows
+    assert tecla_do_terminal(K.Key_Z, M.ControlModifier)  # o Ctrl+Z é do shell
+    assert not tecla_do_terminal(K.Key_C, M.ControlModifier | M.ShiftModifier)  # o copiar é da tela
+    assert not tecla_do_terminal(K.Key_PageDown, M.ControlModifier)  # trocar de aba
 
 
 def test_digitar_e_os_atalhos_da_tela(terminal, qtbot):
@@ -210,7 +213,7 @@ def test_digitar_e_os_atalhos_da_tela(terminal, qtbot):
     qtbot.keyClick(terminal, K.Key_C, M.ControlModifier)
     assert b"".join(terminal.enviados) == b"ls\r\x03"
     mostrar(terminal, "\r\n".join(str(i) for i in range(30)))
-    qtbot.keyClick(terminal, K.Key_PageUp, M.ShiftModifier)                         # rola, sem mandar nada
+    qtbot.keyClick(terminal, K.Key_PageUp, M.ShiftModifier)  # rola, sem mandar nada
     assert terminal.rolagem == 9 and b"".join(terminal.enviados) == b"ls\r\x03"
     with qtbot.waitSignal(terminal.buscaPedida):
         qtbot.keyClick(terminal, K.Key_F, M.ControlModifier | M.ShiftModifier)
@@ -221,7 +224,7 @@ def test_escrever_nao_aperta_o_enter_e_colar_usa_as_marcas(terminal):
     assert terminal.enviados == [b"./coletar.sh conferir"]
     terminal.colar("um\ndois\n")
     assert terminal.enviados[-1] == b"um\rdois\r"
-    mostrar(terminal, "\x1b[?2004h")                                                # o bash liga as marcas
+    mostrar(terminal, "\x1b[?2004h")  # o bash liga as marcas
     terminal.colar("um\ndois")
     assert terminal.enviados[-1] == b"\x1b[200~um\rdois\x1b[201~"
 
@@ -230,13 +233,13 @@ def test_as_respostas_ao_programa_e_o_titulo(terminal, qtbot):
     with qtbot.waitSignal(terminal.tituloMudou) as titulo:
         mostrar(terminal, "\x1b]0;debian@beaglebone: ~\x07ab\x1b[6n")
     assert titulo.args == ["debian@beaglebone: ~"]
-    assert terminal.enviados == [b"\x1b[1;3R"]                                      # a posição do cursor
+    assert terminal.enviados == [b"\x1b[1;3R"]  # a posição do cursor
 
 
 def test_a_saida_grande_nao_trava_a_interface(terminal, qtbot, monkeypatch):
     monkeypatch.setattr(modulo, "MAXIMO_NA_FILA", 256 * 1024)
     terminal.alimentar(b"".join(b"linha %d de uma saida bem grande\r\n" % i for i in range(20_000)))
-    assert terminal.puladas > 0                                                     # a fila cheia pulou o começo
+    assert terminal.puladas > 0  # a fila cheia pulou o começo
     qtbot.waitUntil(lambda: not terminal._fila, timeout=20_000)
     visiveis = terminal.linhas_visiveis()
     assert visiveis[-2] == "linha 19999 de uma saida bem grande"

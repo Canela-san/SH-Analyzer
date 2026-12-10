@@ -26,17 +26,27 @@ CADEIA = Cadeia((CorrecaoSonda(), Filtro("passa_altas", (2000.0,), 4), RemoverDC
 
 
 def exemplo() -> ProjetoSalvo:
-    fontes = (FonteSalva("f1", "dados/a.bin", "/lab/dados/a.bin", 1024, 0xDEADBEEF),
-              FonteSalva("f2", "b.bin", "/lab/b.bin", 2048, None, "int16", ParametrosSemCabecalho(4e5, (3, 1))))
+    fontes = (
+        FonteSalva("f1", "dados/a.bin", "/lab/dados/a.bin", 1024, 0xDEADBEEF),
+        FonteSalva("f2", "b.bin", "/lab/b.bin", 2048, None, "int16", ParametrosSemCabecalho(4e5, (3, 1))),
+    )
     r1 = ReceitaDoTraco("f1", 0, "V_A · 09h30", 0, ganho=-1.5, offset=0.25, deslocamento_s=0.004, cadeia=CADEIA)
     r2 = ReceitaDoTraco("f2", 3, "I_A", 1, visivel=False, faixa=1)
-    vistas = (VistaSalva("v1", "Afundamento", "tempo", (TracoSalvo("t1", r1), TracoSalvo("t2", r2)),
-                         {"sobrepor": True}),
-              VistaSalva("v2", "Vazia", "tempo", opcoes={"sobrepor": False}))
-    modelos = (ModeloDeCaptura("Rede V + I", PedidoDeCaptura((Canal(0, "corrente", "sct013_100a_sn001", 5.12, 19.65),
-                                                              Canal(1, ganho=19.357)), duracao_s=3600.0,
-                                                             titulo="Rede de casa")),
-               ModeloDeCaptura("Calibração da tensão", PedidoDeCaptura(blocos=4, destino="cartao")))
+    vistas = (
+        VistaSalva("v1", "Afundamento", "tempo", (TracoSalvo("t1", r1), TracoSalvo("t2", r2)), {"sobrepor": True}),
+        VistaSalva("v2", "Vazia", "tempo", opcoes={"sobrepor": False}),
+    )
+    modelos = (
+        ModeloDeCaptura(
+            "Rede V + I",
+            PedidoDeCaptura(
+                (Canal(0, "corrente", "sct013_100a_sn001", 5.12, 19.65), Canal(1, ganho=19.357)),
+                duracao_s=3600.0,
+                titulo="Rede de casa",
+            ),
+        ),
+        ModeloDeCaptura("Calibração da tensão", PedidoDeCaptura(blocos=4, destino="cartao")),
+    )
     return ProjetoSalvo(fontes, vistas, {"janela": "AAEC"}, "0.8.0", modelos)
 
 
@@ -47,12 +57,14 @@ def test_ida_e_volta_pelo_json():
     assert arq.de_dict(dados) == p
     assert [m["nome"] for m in dados["modelos_de_captura"]] == ["Rede V + I", "Calibração da tensão"]
     assert dados["modelos_de_captura"][0]["pedido"]["canais"][0]["sonda"] == "sct013_100a_sn001"
-    assert "sem_cabecalho" not in dados["fontes"][0]                     # só nas sem o cabeçalho
+    assert "sem_cabecalho" not in dados["fontes"][0]  # só nas sem o cabeçalho
     assert dados["fontes"][1]["sem_cabecalho"] == {"taxa_total_hz": 400_000.0, "canais": [3, 1]}
     t1, t2 = dados["vistas"][0]["tracos"]
-    assert t1["etapas"] == [{"tipo": "correcao_sonda", "ligada": True, "perfil": None},
-                            {"tipo": "filtro", "ligada": True, "filtro": "passa_altas", "cortes": [2000.0], "ordem": 4},
-                            {"tipo": "remover_dc", "ligada": False}]
+    assert t1["etapas"] == [
+        {"tipo": "correcao_sonda", "ligada": True, "perfil": None},
+        {"tipo": "filtro", "ligada": True, "filtro": "passa_altas", "cortes": [2000.0], "ordem": 4},
+        {"tipo": "remover_dc", "ligada": False},
+    ]
     assert t2["etapas"] == [] and "cadeia" not in t1
 
 
@@ -100,40 +112,43 @@ def test_salvar_e_abrir_o_arquivo(tmp_path):
     assert arq.automatico(caminho).is_file()
     arq.salvar(exemplo(), caminho)
     assert arq.abrir(caminho) == exemplo()
-    assert not arq.automatico(caminho).exists()                  # salvar apaga o automático, que ficou velho
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["rede.shproj"]   # nenhum temporário sobrando
-    assert "V_A · 09h30" in caminho.read_text(encoding="utf-8")   # legível, sem escapar os acentos
+    assert not arq.automatico(caminho).exists()  # salvar apaga o automático, que ficou velho
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["rede.shproj"]  # nenhum temporário sobrando
+    assert "V_A · 09h30" in caminho.read_text(encoding="utf-8")  # legível, sem escapar os acentos
 
 
-@pytest.mark.parametrize("mexer, trecho", [
-    (lambda d: d.update(formato="outro"), "não é um projeto"),
-    (lambda d: d.update(versao=arq.VERSAO + 1), "versão mais nova"),
-    (lambda d: d.update(versao="1"), "versao"),
-    (lambda d: d.pop("fontes"), "fontes"),
-    (lambda d: d["fontes"][0].pop("tamanho"), "tamanho"),
-    (lambda d: d["fontes"][0].update(crc32_amostras="abc"), "CRC"),
-    (lambda d: d["fontes"][1].update(id="f1"), "mesmo id"),
-    (lambda d: d["vistas"][0]["tracos"][0].update(ganho=0), "ganho"),
-    (lambda d: d["vistas"][0]["tracos"][0].update(fonte="f9"), "fonte que não está"),
-    (lambda d: d["vistas"][0]["tracos"][0].update(brilho=3), "desconhecidos: brilho"),
-    (lambda d: d["vistas"][0]["tracos"][0].pop("nome"), "incompleto"),
-    (lambda d: d["vistas"][0]["tracos"][0].update(etapas={"tipo": "remover_dc"}), "etapas são uma lista"),
-    (lambda d: d["vistas"][0]["tracos"][0]["etapas"].append({"tipo": "derivada"}), "etapa desconhecida"),
-    (lambda d: d["vistas"][0]["tracos"][0]["etapas"][1].update(ordem=40), "ordem do filtro"),
-    (lambda d: d["vistas"][0].update(tipo="polar"), "tipo que esta versão não abre"),
-    (lambda d: d["vistas"][0].update(nome=" "), "sem nome"),
-    (lambda d: d["vistas"][0]["opcoes"].update(sobrepor="sim"), "sobrepor"),
-    (lambda d: d["fontes"][1]["sem_cabecalho"].pop("canais"), "a taxa e os canais de a fonte 2 estão incompletos"),
-    (lambda d: d["fontes"][1]["sem_cabecalho"].update(canais=["3"]), "incompletos"),
-    (lambda d: d["fontes"][1]["sem_cabecalho"].update(taxa_total_hz=-1), "taxa total"),
-    (lambda d: d["fontes"][1]["sem_cabecalho"].update(canais=[3, 3]), "repetido"),
-    (lambda d: d["vistas"][0]["opcoes"].update(cor=1), "desconhecidas: cor"),
-    (lambda d: d.update(modelos_de_captura={}), "não são uma lista"),
-    (lambda d: d["modelos_de_captura"][1].update(nome="Rede V + I"), "dois modelos de captura com o nome"),
-    (lambda d: d["modelos_de_captura"][0].update(nome="  "), "sem nome"),
-    (lambda d: d["modelos_de_captura"][0].pop("pedido"), "pedido"),
-    (lambda d: d["modelos_de_captura"][0]["pedido"].update(taxa_hz="400k"), "'Rede V \\+ I': o campo 'taxa_hz'"),
-])
+@pytest.mark.parametrize(
+    "mexer, trecho",
+    [
+        (lambda d: d.update(formato="outro"), "não é um projeto"),
+        (lambda d: d.update(versao=arq.VERSAO + 1), "versão mais nova"),
+        (lambda d: d.update(versao="1"), "versao"),
+        (lambda d: d.pop("fontes"), "fontes"),
+        (lambda d: d["fontes"][0].pop("tamanho"), "tamanho"),
+        (lambda d: d["fontes"][0].update(crc32_amostras="abc"), "CRC"),
+        (lambda d: d["fontes"][1].update(id="f1"), "mesmo id"),
+        (lambda d: d["vistas"][0]["tracos"][0].update(ganho=0), "ganho"),
+        (lambda d: d["vistas"][0]["tracos"][0].update(fonte="f9"), "fonte que não está"),
+        (lambda d: d["vistas"][0]["tracos"][0].update(brilho=3), "desconhecidos: brilho"),
+        (lambda d: d["vistas"][0]["tracos"][0].pop("nome"), "incompleto"),
+        (lambda d: d["vistas"][0]["tracos"][0].update(etapas={"tipo": "remover_dc"}), "etapas são uma lista"),
+        (lambda d: d["vistas"][0]["tracos"][0]["etapas"].append({"tipo": "derivada"}), "etapa desconhecida"),
+        (lambda d: d["vistas"][0]["tracos"][0]["etapas"][1].update(ordem=40), "ordem do filtro"),
+        (lambda d: d["vistas"][0].update(tipo="polar"), "tipo que esta versão não abre"),
+        (lambda d: d["vistas"][0].update(nome=" "), "sem nome"),
+        (lambda d: d["vistas"][0]["opcoes"].update(sobrepor="sim"), "sobrepor"),
+        (lambda d: d["fontes"][1]["sem_cabecalho"].pop("canais"), "a taxa e os canais de a fonte 2 estão incompletos"),
+        (lambda d: d["fontes"][1]["sem_cabecalho"].update(canais=["3"]), "incompletos"),
+        (lambda d: d["fontes"][1]["sem_cabecalho"].update(taxa_total_hz=-1), "taxa total"),
+        (lambda d: d["fontes"][1]["sem_cabecalho"].update(canais=[3, 3]), "repetido"),
+        (lambda d: d["vistas"][0]["opcoes"].update(cor=1), "desconhecidas: cor"),
+        (lambda d: d.update(modelos_de_captura={}), "não são uma lista"),
+        (lambda d: d["modelos_de_captura"][1].update(nome="Rede V + I"), "dois modelos de captura com o nome"),
+        (lambda d: d["modelos_de_captura"][0].update(nome="  "), "sem nome"),
+        (lambda d: d["modelos_de_captura"][0].pop("pedido"), "pedido"),
+        (lambda d: d["modelos_de_captura"][0]["pedido"].update(taxa_hz="400k"), "'Rede V \\+ I': o campo 'taxa_hz'"),
+    ],
+)
 def test_um_projeto_invalido_e_recusado_com_a_mensagem(mexer, trecho):
     dados = arq.para_dict(exemplo())
     mexer(dados)
@@ -165,11 +180,11 @@ def test_recuperacao_pendente(tmp_path):
     auto = arq.salvar_automatico(exemplo(), caminho)
     agora = time.time()
     os.utime(caminho, (agora - 10, agora - 10))
-    assert arq.recuperacao_pendente(caminho) == auto              # o automático é mais novo: houve uma queda
+    assert arq.recuperacao_pendente(caminho) == auto  # o automático é mais novo: houve uma queda
     os.utime(auto, (agora - 20, agora - 20))
-    assert arq.recuperacao_pendente(caminho) is None              # o principal foi salvo depois
+    assert arq.recuperacao_pendente(caminho) is None  # o principal foi salvo depois
     caminho.unlink()
-    assert arq.recuperacao_pendente(caminho) == auto              # sem o principal, só resta o automático
+    assert arq.recuperacao_pendente(caminho) == auto  # sem o principal, só resta o automático
 
 
 def test_caminho_relativo(tmp_path):
@@ -200,7 +215,7 @@ def test_localizar_pelo_crc_quando_a_captura_mudou_de_lugar(tmp_path):
     fonte = FonteSalva("f1", "../antigo/a.bin", antigo.as_posix(), len(conteudo), 7)
     projeto = tmp_path / "projeto"
     (projeto / "dados" / "sub").mkdir(parents=True)
-    impostor = projeto / "dados" / "a.bin"                         # mesmo nome e tamanho, outro CRC
+    impostor = projeto / "dados" / "a.bin"  # mesmo nome e tamanho, outro CRC
     impostor.write_bytes(conteudo)
     movido = projeto / "dados" / "sub" / "renomeado.bin"
     movido.write_bytes(conteudo)
@@ -215,9 +230,9 @@ def test_localizar_pelo_crc_quando_a_captura_mudou_de_lugar(tmp_path):
         return crcs[p]
 
     assert localizar_fonte(fonte, projeto, crc_de) == movido
-    assert "outro.bin" not in lidos                                 # o tamanho filtra antes de ler o cabeçalho
+    assert "outro.bin" not in lidos  # o tamanho filtra antes de ler o cabeçalho
     sem_crc = FonteSalva("f1", "../antigo/a.bin", antigo.as_posix(), len(conteudo), None)
-    assert localizar_fonte(sem_crc, projeto, crc_de) is None        # sem CRC, o tamanho sozinho não basta
+    assert localizar_fonte(sem_crc, projeto, crc_de) is None  # sem CRC, o tamanho sozinho não basta
     assert localizar_fonte(fonte, tmp_path / "vazio", crc_de) is None
 
 
@@ -227,7 +242,7 @@ def test_a_janela_e_os_cursores_de_cada_vista_vao_e_voltam():
     from dataclasses import replace
 
     p = exemplo()
-    vista = replace(p.vistas[0], janela=(0.01, 0.06), cursores=(0.04, 0.02))     # C1 à direita de C2 vale
+    vista = replace(p.vistas[0], janela=(0.01, 0.06), cursores=(0.04, 0.02))  # C1 à direita de C2 vale
     p = replace(p, vistas=(vista, *p.vistas[1:]))
     dados = json.loads(json.dumps(arq.para_dict(p)))
     assert dados["vistas"][0]["janela"] == [0.01, 0.06] and dados["vistas"][0]["cursores"] == [0.04, 0.02]

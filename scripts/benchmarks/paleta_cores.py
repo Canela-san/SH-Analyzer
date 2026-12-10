@@ -10,7 +10,7 @@ reprovar.
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))     # scripts/, para importar o pacote da interface
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # scripts/, para importar o pacote da interface
 
 from sh_analyzer_gui.tema.cores import CONTRASTE_GRAFICO, CONTRASTE_TEXTO, contraste, regras_da_paleta  # noqa: E402
 from sh_analyzer_gui.tema.tokens import TEMAS  # noqa: E402
@@ -32,8 +32,9 @@ def conferir(tema) -> list[str]:
         if c < CONTRASTE_TEXTO:
             falhas.append(f"{tema.nome}: {papel} com contraste {c:.1f}:1 (< {CONTRASTE_TEXTO:g}:1)")
     for nome, d, minimo, (a, b, v) in regras_da_paleta(tema.tracos):
-        escrever(f"  {nome:44} pior ΔE {d:5.1f} ({a} × {b}, {v}); mínimo {minimo:g}: "
-                 f"{'ok' if d >= minimo else 'REPROVA'}\n")
+        escrever(
+            f"  {nome:44} pior ΔE {d:5.1f} ({a} × {b}, {v}); mínimo {minimo:g}: {'ok' if d >= minimo else 'REPROVA'}\n"
+        )
         if d < minimo:
             falhas.append(f"{tema.nome}: {nome}: ΔE {d:.1f} < {minimo:g}")
     return falhas

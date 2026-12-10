@@ -86,7 +86,7 @@ def relatar(excecao: BaseException, onde: str = "", pilha: TracebackType | None 
     entre = f" ({onde})" if onde else ""
     if vezes == 1:
         log.error("erro inesperado%s", entre, exc_info=(type(excecao), excecao, pilha))
-    elif vezes & (vezes - 1) == 0:                 # uma potência de 2
+    elif vezes & (vezes - 1) == 0:  # uma potência de 2
         log.error("o mesmo erro inesperado%s, %dª vez: %s", entre, vezes, erro.resumo)
     if _relator is not None:
         _relator.erroInesperado.emit(erro)
@@ -100,7 +100,7 @@ def instalar_ganchos() -> Callable[[], None]:
     sys_antes, thread_antes = sys.excepthook, threading.excepthook
 
     def gancho(tipo, valor, pilha) -> None:
-        if issubclass(tipo, KeyboardInterrupt):        # o Ctrl+C no terminal sai como sempre
+        if issubclass(tipo, KeyboardInterrupt):  # o Ctrl+C no terminal sai como sempre
             sys_antes(tipo, valor, pilha)
             return
         relatar(valor, "na thread da interface", pilha)

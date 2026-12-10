@@ -36,7 +36,8 @@ def _fechar(j):
 def janela(qapp, config_limpa, qtbot):
     from sh_analyzer_gui.configuracao import gravar
     from sh_analyzer_gui.janela import CHAVE_DO_PAINEL_DE_BAIXO
-    gravar(CHAVE_DO_PAINEL_DE_BAIXO, "do_usuario")          # o painel de baixo aberto (o VIS-05 tem o teste dele)
+
+    gravar(CHAVE_DO_PAINEL_DE_BAIXO, "do_usuario")  # o painel de baixo aberto (o VIS-05 tem o teste dele)
     j = _nova_janela(qtbot)
     yield j
     _fechar(j)
@@ -122,9 +123,8 @@ def test_o_tamanho_pela_borda_o_lado_pelo_titulo_e_a_memoria(janela, qtbot):
         assert p.solto and outra.dock_projeto.parentWidget() is p.moldura
         # O layout padrão volta tudo: fixo, na casa dele.
         outra.acoes["layout_padrao"].trigger()
-        assert not p.solto and outra.estudio.dockWidgetArea(outra.dock_projeto) == \
-            Qt.DockWidgetArea.LeftDockWidgetArea
-        assert outra.paineis["caderno"].solto                 # o do Caderno é solto
+        assert not p.solto and outra.estudio.dockWidgetArea(outra.dock_projeto) == Qt.DockWidgetArea.LeftDockWidgetArea
+        assert outra.paineis["caderno"].solto  # o do Caderno é solto
     finally:
         _fechar(outra)
 
@@ -155,7 +155,7 @@ def test_o_caderno_nasce_solto_por_cima_a_direita(janela, qtbot):
     janela.acoes["caderno"].trigger()
     moldura = caderno.moldura
     assert dock.isVisible() and moldura.isVisible()
-    assert janela.paginas.width() == largura_das_paginas            # não empurra a área
+    assert janela.paginas.width() == largura_das_paginas  # não empurra a área
     assert moldura.geometry().right() == janela.paginas.geometry().right()
     assert moldura.width() == LARGURA_DO_CADERNO + SOMBRA
     # O botão de fechar do título; o alfinete o fixa ao lado (e a área diminui).
@@ -169,11 +169,11 @@ def test_o_caderno_nasce_solto_por_cima_a_direita(janela, qtbot):
 
 def test_o_layout_do_projeto_nao_prende_o_painel_solto(janela, qtbot):
     inspetor = janela.paineis["inspetor"]
-    estado_fixo = janela.estado()                    # o Inspetor fixo, no estado guardado
+    estado_fixo = janela.estado()  # o Inspetor fixo, no estado guardado
     inspetor.definir_modo("por_cima")
     assert janela.restaurar_estado(estado_fixo)
     assert inspetor.solto and janela.dock_inspetor.parentWidget() is inspetor.moldura
-    estado_solto = janela.estado()                   # sem o Inspetor: o restoreState o deixa onde está
+    estado_solto = janela.estado()  # sem o Inspetor: o restoreState o deixa onde está
     inspetor.definir_modo("fixo")
     assert janela.restaurar_estado(estado_solto) and not inspetor.solto
 
@@ -182,7 +182,7 @@ def test_o_layout_do_projeto_nao_prende_o_painel_solto(janela, qtbot):
 
 
 def test_o_modo_foco_esconde_tudo_e_volta_como_estava(janela, qtbot):
-    janela.dock_inferior.hide()                         # recolhido antes: volta recolhido
+    janela.dock_inferior.hide()  # recolhido antes: volta recolhido
     assert janela.trilhos["baixo"].isVisible()
     foco = janela.acoes["modo_foco"]
     assert foco.shortcut().toString() == "F11"
@@ -212,7 +212,7 @@ def test_as_disposicoes_guardadas_pelo_nome(janela, qtbot):
     medicao = janela.salvar_disposicao()
     assert medicao is not None and [d.nome for d in disposicoes.ler()] == ["Medição"]
     assert medicao.paineis["inspetor"]["modo"] == "recolhe" and medicao.paineis["inferior"]["aberto"] is False
-    assert janela.salvar_disposicao() is None                       # cancelado: nada muda
+    assert janela.salvar_disposicao() is None  # cancelado: nada muda
     # Outra janela de agora; depois, a guardada volta pelo menu.
     janela.layout_padrao(com_os_modos=True)
     assert not janela.paineis["inspetor"].solto and janela.dock_inferior.isVisible()

@@ -57,41 +57,66 @@ class AreaDeAquisicao(QWidget):
     ``mostrar_na_analise(caminhos)``: a Análise com elas (as que faltam entram). ``abrir_url``: o gerenciador de
     arquivos do sistema, e ``executar_programa``: o terminal do sistema (os testes passam uns que não abrem nada)."""
 
-    def __init__(self, conexao: ConexaoDaPlaca, saude: SaudeDaPlaca, dialogos_de=None,
-                 transferencias: TransferenciasDaPlaca | None = None, abrir_na_analise=None, abrir_url=None,
-                 executar_programa=None, conferencia: ConferenciaDaPlaca | None = None,
-                 opcoes_da_captura: dict | None = None, captura: CapturaDaPlaca | None = None,
-                 abrir_no_projeto=None, mostrar_na_analise=None, caderno: CadernoDaSessao | None = None,
-                 manutencao: ManutencaoDaPlaca | None = None, sistema: SistemaDaPlaca | None = None,
-                 parent: QWidget | None = None):
+    def __init__(
+        self,
+        conexao: ConexaoDaPlaca,
+        saude: SaudeDaPlaca,
+        dialogos_de=None,
+        transferencias: TransferenciasDaPlaca | None = None,
+        abrir_na_analise=None,
+        abrir_url=None,
+        executar_programa=None,
+        conferencia: ConferenciaDaPlaca | None = None,
+        opcoes_da_captura: dict | None = None,
+        captura: CapturaDaPlaca | None = None,
+        abrir_no_projeto=None,
+        mostrar_na_analise=None,
+        caderno: CadernoDaSessao | None = None,
+        manutencao: ManutencaoDaPlaca | None = None,
+        sistema: SistemaDaPlaca | None = None,
+        parent: QWidget | None = None,
+    ):
         super().__init__(parent)
         self.setObjectName("area_aquisicao")
         self.conexao, self.saude = conexao, saude
         self._dialogo: DialogoDeConexao | None = None
         self.dialogo_de_correcao: DialogoDeCorrecao | None = None
-        self._avisada = None                 # a correção cujo resultado já foi avisado
+        self._avisada = None  # a correção cujo resultado já foi avisado
         self.lateral = BarraLateral(conexao)
         self.secoes = QStackedWidget()
         self.secoes.setObjectName("secoes_aquisicao")
-        aparencia().adormecidas.acompanhar(self.secoes)        # as seções escondidas fora da troca de tema
-        self.transferencias = transferencias if transferencias is not None else TransferenciasDaPlaca(conexao, saude,
-                                                                                                    parent=self)
+        aparencia().adormecidas.acompanhar(self.secoes)  # as seções escondidas fora da troca de tema
+        self.transferencias = (
+            transferencias if transferencias is not None else TransferenciasDaPlaca(conexao, saude, parent=self)
+        )
         opcoes = dict(opcoes_da_captura or {})
-        self.caderno = caderno if caderno is not None else CadernoDaSessao(
-            opcoes.get("pasta_do_destino", preferencias.pasta_da_sessao), parent=self)
+        self.caderno = (
+            caderno
+            if caderno is not None
+            else CadernoDaSessao(opcoes.get("pasta_do_destino", preferencias.pasta_da_sessao), parent=self)
+        )
         self.visao_geral = VisaoGeral(conexao, saude, self.transferencias)
         self.diagnostico = Diagnostico(conexao, saude, dialogos_de, caderno=self.caderno)
         extras = {"abrir_url": abrir_url} if abrir_url is not None else {}
-        self.arquivos = Arquivos(conexao, saude, self.transferencias, abrir_na_analise=abrir_na_analise,
-                                 dialogos_de=dialogos_de, **extras)
+        self.arquivos = Arquivos(
+            conexao, saude, self.transferencias, abrir_na_analise=abrir_na_analise, dialogos_de=dialogos_de, **extras
+        )
         if executar_programa is not None:
             extras["executar_programa"] = executar_programa
         self.terminal = Terminal(conexao, dialogos_de=dialogos_de, **extras)
         self.conferencia = conferencia if conferencia is not None else ConferenciaDaPlaca(conexao, saude, parent=self)
         self.dialogos_de = dialogos_de
-        self.captura = captura if captura is not None else CapturaDaPlaca(
-            conexao, saude, self.transferencias, parent=self,
-            **({"pasta_do_destino": opcoes["pasta_do_destino"]} if "pasta_do_destino" in opcoes else {}))
+        self.captura = (
+            captura
+            if captura is not None
+            else CapturaDaPlaca(
+                conexao,
+                saude,
+                self.transferencias,
+                parent=self,
+                **({"pasta_do_destino": opcoes["pasta_do_destino"]} if "pasta_do_destino" in opcoes else {}),
+            )
+        )
         self.ao_vivo = AoVivo(self, sondas_dir=opcoes["pasta_das_sondas"]() if "pasta_das_sondas" in opcoes else None)
         if abrir_no_projeto is not None:
             opcoes.setdefault("abrir_no_projeto", lambda caminho: abrir_no_projeto([caminho]))
@@ -99,26 +124,49 @@ class AreaDeAquisicao(QWidget):
             opcoes.setdefault("abrir_na_analise", lambda caminho: mostrar_na_analise([caminho]))
         if abrir_url is not None:
             opcoes.setdefault("abrir_url", abrir_url)
-        self.capturar = Capturar(conexao, saude, self.conferencia, captura=self.captura, ao_vivo=self.ao_vivo,
-                                 caderno=self.caderno, **opcoes)
-        self.rotinas = Rotinas(conexao, pedido_atual=lambda: self.capturar.formulario.pedido,
-                               rodar_no_terminal=self.rodar_no_terminal, pasta_firmware=self.captura.pasta_firmware)
-        self.servico_da_manutencao = manutencao if manutencao is not None else ManutencaoDaPlaca(conexao, saude,
-                                                                                                 parent=self)
+        self.capturar = Capturar(
+            conexao, saude, self.conferencia, captura=self.captura, ao_vivo=self.ao_vivo, caderno=self.caderno, **opcoes
+        )
+        self.rotinas = Rotinas(
+            conexao,
+            pedido_atual=lambda: self.capturar.formulario.pedido,
+            rodar_no_terminal=self.rodar_no_terminal,
+            pasta_firmware=self.captura.pasta_firmware,
+        )
+        self.servico_da_manutencao = (
+            manutencao if manutencao is not None else ManutencaoDaPlaca(conexao, saude, parent=self)
+        )
         self.servico_do_sistema = sistema if sistema is not None else SistemaDaPlaca(conexao, saude, parent=self)
         self.servico_do_monitor = MonitorDaPlaca(conexao, parent=self)
-        self.manutencao = Manutencao(conexao, self.servico_da_manutencao, self.servico_do_sistema,
-                                     self.servico_do_monitor, dialogos_de, captura_rodando=lambda: self.captura.rodando,
-                                     registrar_no_caderno=self.caderno.registrar,
-                                     senha_padrao=lambda: SENHA_PADRAO_DA_IMAGEM in (conexao.senha_da_placa(),
-                                                                                    saude.senha_do_sudo))
-        entradas_do_caderno.ligar(self.caderno, captura=self.captura, conferencia=self.conferencia,
-                                  transferencias=self.transferencias, saude=saude, rotinas=self.rotinas,
-                                  manutencao=self.servico_da_manutencao, sistema=self.servico_do_sistema)
-        self.paginas: dict[str, QWidget] = {"visao_geral": self.visao_geral, "diagnostico": self.diagnostico,
-                                            "arquivos": self.arquivos, "terminal": self.terminal,
-                                            "capturar": self.capturar, "rotinas": self.rotinas,
-                                            "manutencao": self.manutencao}
+        self.manutencao = Manutencao(
+            conexao,
+            self.servico_da_manutencao,
+            self.servico_do_sistema,
+            self.servico_do_monitor,
+            dialogos_de,
+            captura_rodando=lambda: self.captura.rodando,
+            registrar_no_caderno=self.caderno.registrar,
+            senha_padrao=lambda: SENHA_PADRAO_DA_IMAGEM in (conexao.senha_da_placa(), saude.senha_do_sudo),
+        )
+        entradas_do_caderno.ligar(
+            self.caderno,
+            captura=self.captura,
+            conferencia=self.conferencia,
+            transferencias=self.transferencias,
+            saude=saude,
+            rotinas=self.rotinas,
+            manutencao=self.servico_da_manutencao,
+            sistema=self.servico_do_sistema,
+        )
+        self.paginas: dict[str, QWidget] = {
+            "visao_geral": self.visao_geral,
+            "diagnostico": self.diagnostico,
+            "arquivos": self.arquivos,
+            "terminal": self.terminal,
+            "capturar": self.capturar,
+            "rotinas": self.rotinas,
+            "manutencao": self.manutencao,
+        }
         for nome, _titulo, _icone in SECOES:
             if nome not in self.paginas:
                 self.paginas[nome] = SecaoQueChega(nome)
@@ -175,10 +223,13 @@ class AreaDeAquisicao(QWidget):
             return True
         resposta = self.dialogos_de().perguntar(
             traduzir("Uma captura está rodando"),
-            traduzir("A captura {} vem direto para este computador: fechar a janela a interrompe agora. O que chegou "
-                     "fica num .parcial, que a seção Capturar fecha da próxima vez. Fechar mesmo assim?").format(
-                c.nome),
-            {"fechar": traduzir("Fechar e interromper")}, "fechar")
+            traduzir(
+                "A captura {} vem direto para este computador: fechar a janela a interrompe agora. O que chegou "
+                "fica num .parcial, que a seção Capturar fecha da próxima vez. Fechar mesmo assim?"
+            ).format(c.nome),
+            {"fechar": traduzir("Fechar e interromper")},
+            "fechar",
+        )
         if resposta != "fechar":
             return False
         c.cancelar()
@@ -218,13 +269,17 @@ class AreaDeAquisicao(QWidget):
             Toast.mostrar(self.window(), correcao.mensagem, "sucesso")
         elif correcao.estado == "falhou" and correcao.automatica:
             self._avisada = correcao
-            Toast.mostrar(self.window(), traduzir("O relógio não foi acertado: {}").format(frase(correcao.mensagem)),
-                          "aviso")
+            Toast.mostrar(
+                self.window(), traduzir("O relógio não foi acertado: {}").format(frase(correcao.mensagem)), "aviso"
+            )
 
     def _conexao_mudou(self) -> None:
         c = self.conexao
-        precisa = c.estado in ESPERANDO_O_USUARIO or (c.estado == "bloqueada" and c.pedida_pelo_usuario) or \
-            (c.estado == "conectada" and c.primeira_conexao is not None)
+        precisa = (
+            c.estado in ESPERANDO_O_USUARIO
+            or (c.estado == "bloqueada" and c.pedida_pelo_usuario)
+            or (c.estado == "conectada" and c.primeira_conexao is not None)
+        )
         if precisa and not self.dialogo.isVisible():
             self.dialogo.acompanhar()
 

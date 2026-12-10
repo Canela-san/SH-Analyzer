@@ -37,8 +37,11 @@ Tentar = Callable[[Callable[[], Figura], str, bool], None]
 
 def local() -> QLocale:
     """Os números dos campos com o separador decimal do aplicativo."""
-    loc = QLocale(QLocale.Language.Portuguese, QLocale.Country.Brazil) if separador_decimal() == "," \
+    loc = (
+        QLocale(QLocale.Language.Portuguese, QLocale.Country.Brazil)
+        if separador_decimal() == ","
         else QLocale(QLocale.Language.English, QLocale.Country.UnitedStates)
+    )
     loc.setNumberOptions(QLocale.NumberOption.OmitGroupSeparator)
     return loc
 
@@ -133,8 +136,9 @@ def secao(titulo: str | QLabel, linhas, chave: str | None = None) -> QFrame:
     externa.addWidget(corpo)
     quadro.corpo = corpo
     quadro.rotulos = {}
-    tornar_recolhivel(quadro, cabecalho, rotulo_do_titulo, corpo,
-                      chave or (titulo if isinstance(titulo, str) else "painel"))
+    tornar_recolhivel(
+        quadro, cabecalho, rotulo_do_titulo, corpo, chave or (titulo if isinstance(titulo, str) else "painel")
+    )
     for i, (nome, campo) in enumerate(linhas):
         rotulo = QLabel(nome)
         rotulo.setObjectName("rotulo_da_propriedade")
@@ -178,13 +182,16 @@ class CampoDoLimite(CampoComUnidade):
             return
         self._limite = valor
         if valor is None:
-            self.definir_varios(formatar_si(automatico, self.unidade) if automatico is not None
-                                and math.isfinite(automatico) else self.tr("automático"))
+            self.definir_varios(
+                formatar_si(automatico, self.unidade)
+                if automatico is not None and math.isfinite(automatico)
+                else self.tr("automático")
+            )
         else:
             self.definir_valor(valor)
 
     def _confirmar(self) -> None:
-        if not self.text().strip():                     # apagado: volta ao automático
+        if not self.text().strip():  # apagado: volta ao automático
             if self._limite is not None:
                 self._limite = None
                 self.definir_varios(self.tr("automático"))
@@ -212,7 +219,7 @@ class CampoDeTexto(QLineEdit):
         self.editingFinished.connect(self._confirmar)
 
     def definir(self, valor: str | None, automatico: str = "") -> None:
-        if self.hasFocus() and self.isModified():           # o usuário está escrevendo nele
+        if self.hasFocus() and self.isModified():  # o usuário está escrevendo nele
             return
         self._valor = valor
         self.setText(valor or "")
@@ -236,4 +243,3 @@ class CampoDeTexto(QLineEdit):
         if valor != self._valor:
             self._valor = valor
             self.textoMudou.emit(valor)
-

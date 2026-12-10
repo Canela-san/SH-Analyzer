@@ -41,8 +41,13 @@ def secao(qapp, config_limpa, qtbot, tmp_path):
         conexao = ConexaoDaPlaca(servico, descoberta=Descoberta([]), pasta=tmp_path / "aplicativo", cofre=CofreFalso())
         saude = SaudeDaPlaca(conexao)
         conferencia = ConferenciaDaPlaca(conexao, saude, pasta=tmp_path / "conferencias")
-        opcoes = {"pasta_das_sondas": lambda: SONDAS, "pasta_do_destino": lambda: tmp_path / "dados",
-                  "livre": lambda _pasta: 10 * 10**9, "lembrar": False, **opcoes}
+        opcoes = {
+            "pasta_das_sondas": lambda: SONDAS,
+            "pasta_do_destino": lambda: tmp_path / "dados",
+            "livre": lambda _pasta: 10 * 10**9,
+            "lembrar": False,
+            **opcoes,
+        }
         s = Capturar(conexao, saude, conferencia, **opcoes)
         s.resize(1280, 900)
         s.show()
@@ -61,25 +66,28 @@ def secao(qapp, config_limpa, qtbot, tmp_path):
 def test_o_formulario_monta_o_pedido_e_o_comando(secao, qtbot):
     s = secao()
     f = s.formulario
-    assert f.pedido == PedidoDeCaptura()                                         # o padrão do ler_adc
+    assert f.pedido == PedidoDeCaptura()  # o padrão do ler_adc
     assert s.comando.rotulo.text() == "sudo ./ler_adc 400000 1 --blocos 1 --amostras-por-bloco auto -o -"
     f.linhas[0].ligado.setChecked(True)
     f.linhas[0].grandeza.setCurrentIndex(f.linhas[0].grandeza.findData("corrente"))
     f.linhas[0].sonda.setEditText("sct013_100a_sn001")
-    assert f.linhas[0].ganho.text() == "19,65"                                   # o ganho do perfil
+    assert f.linhas[0].ganho.text() == "19,65"  # o ganho do perfil
     f.linhas[0].faixa.setCurrentIndex(f.linhas[0].faixa.findData(5.12))
     qtbot.keyClicks(f.titulo, "Rede de casa")
     f.modo_da_duracao.escolher(0)
     f.duracao.setText("10")
     f.duracao.textEdited.emit("10")
-    assert f.pedido == PedidoDeCaptura((Canal(0, "corrente", "sct013_100a_sn001", 5.12, 19.65), Canal(1)),
-                                       duracao_s=600.0, titulo="Rede de casa")
-    assert s.comando.rotulo.text() == ("sudo ./ler_adc 400000 0,1 --duracao 10m -t 'Rede de casa' --grandeza "
-                                       "0:corrente,1:tensao --sonda 0:sct013_100a_sn001 --ganho 0:19.65 "
-                                       "--faixa-adc 0:5.12,1:20.48 -o -")
+    assert f.pedido == PedidoDeCaptura(
+        (Canal(0, "corrente", "sct013_100a_sn001", 5.12, 19.65), Canal(1)), duracao_s=600.0, titulo="Rede de casa"
+    )
+    assert s.comando.rotulo.text() == (
+        "sudo ./ler_adc 400000 0,1 --duracao 10m -t 'Rede de casa' --grandeza "
+        "0:corrente,1:tensao --sonda 0:sct013_100a_sn001 --ganho 0:19.65 "
+        "--faixa-adc 0:5.12,1:20.48 -o -"
+    )
     assert f.contador_do_titulo.text() == "12 / 127 bytes"
     assert f.linhas[0].lsb.text() == "LSB 78,12 µV"
-    assert "2400 blocos inteiros" in f.texto_da_duracao.text()                     # de 0,25 s, o automático
+    assert "2400 blocos inteiros" in f.texto_da_duracao.text()  # de 0,25 s, o automático
     assert "100 kHz" in f.texto_da_taxa.text()
     assert f.secoes["canais"].lado.text() == "2 de 8"
     assert s.subtitulo.text() == resumo_do_pedido(f.pedido)
@@ -103,7 +111,7 @@ def test_o_bloco_automatico_ou_personalizado(secao, qtbot):
     assert s.comando.rotulo.text() == "sudo ./ler_adc 20000 1 --blocos 1 --amostras-por-bloco 5000 -o -"
     f.amostras_por_bloco.setText("1048576")
     f.amostras_por_bloco.textEdited.emit("1048576")
-    assert s.comando.rotulo.text() == "sudo ./ler_adc 20000 1 --blocos 1 -o -"         # o bloco de antes
+    assert s.comando.rotulo.text() == "sudo ./ler_adc 20000 1 --blocos 1 -o -"  # o bloco de antes
     assert any("nada aparece antes do primeiro" in t for t in f.secoes["taxa"].problemas.textos)
     f.amostras_por_bloco.setText("100")
     f.amostras_por_bloco.textEdited.emit("100")
@@ -118,7 +126,7 @@ def test_o_bloco_automatico_ou_personalizado(secao, qtbot):
 def test_os_erros_ficam_no_campo_e_impedem(secao, qtbot):
     s = secao()
     f = s.formulario
-    f.titulo.setText("ç" * 64)                                                   # 128 bytes
+    f.titulo.setText("ç" * 64)  # 128 bytes
     f.titulo.textEdited.emit(f.titulo.text())
     assert f.titulo.property("invalido") and f.contador_do_titulo.objectName() == "problema_erro"
     assert s.estado.text() == "1 problema impede a captura"
@@ -149,15 +157,25 @@ def test_um_canal_desligado_volta_como_estava(secao):
     assert f.pedido.canal(3) == Canal(3, "temperatura", ganho=2.5)
 
 
-@pytest.mark.parametrize("pedido", [
-    PedidoDeCaptura(),
-    PedidoDeCaptura((Canal(0, "corrente", "sct013_100a_sn001", 5.12, 19.65), Canal(5, faixa_v=10.24)), 250_000,
-                    duracao_s=2.5, titulo="Rede", descricao="duas linhas\nde descrição", spi="rapido:c",
-                    atrasos_cs=(4, 2, 12), forcar_taxa=True),
-    PedidoDeCaptura((Canal(2, "temperatura"),), 50_000, blocos=0, destino="cartao", arquivo_no_cartao="noite.bin"),
-    PedidoDeCaptura((Canal(7, ganho=1e-3),), 400_000, blocos=12, spi="lenta"),
-    PedidoDeCaptura(duracao_s=7200.0),
-])
+@pytest.mark.parametrize(
+    "pedido",
+    [
+        PedidoDeCaptura(),
+        PedidoDeCaptura(
+            (Canal(0, "corrente", "sct013_100a_sn001", 5.12, 19.65), Canal(5, faixa_v=10.24)),
+            250_000,
+            duracao_s=2.5,
+            titulo="Rede",
+            descricao="duas linhas\nde descrição",
+            spi="rapido:c",
+            atrasos_cs=(4, 2, 12),
+            forcar_taxa=True,
+        ),
+        PedidoDeCaptura((Canal(2, "temperatura"),), 50_000, blocos=0, destino="cartao", arquivo_no_cartao="noite.bin"),
+        PedidoDeCaptura((Canal(7, ganho=1e-3),), 400_000, blocos=12, spi="lenta"),
+        PedidoDeCaptura(duracao_s=7200.0),
+    ],
+)
 def test_um_pedido_posto_no_formulario_volta_igual(secao, pedido):
     f = secao().formulario
     f.definir_pedido(pedido)
@@ -168,12 +186,12 @@ def test_o_destino_no_cartao_e_o_espaco(secao):
     s = secao(livre=lambda _pasta: 100 * 2**20)
     f = s.formulario
     assert "100 MiB livres aqui" in f.texto_do_destino.text() and not f.arquivo_no_cartao.isVisible()
-    f.definir_pedido(PedidoDeCaptura(duracao_s=600.0))                           # 458 MiB
+    f.definir_pedido(PedidoDeCaptura(duracao_s=600.0))  # 458 MiB
     assert s.estado.text() == "1 problema impede a captura"
     assert any("Não cabe no computador" in t for t in f.secoes["destino"].problemas.textos)
     f.destino.escolher(1)
     assert f.arquivo_no_cartao.isVisible() and "Conecte a placa" in f.texto_do_destino.text()
-    assert s.estado.text() == "O pedido está certo para capturar"               # o cartão sem placa: não confere
+    assert s.estado.text() == "O pedido está certo para capturar"  # o cartão sem placa: não confere
     f.arquivo_no_cartao.setText("x/y.bin")
     f.arquivo_no_cartao.textEdited.emit("x/y.bin")
     assert f.arquivo_no_cartao.property("invalido")
@@ -183,7 +201,7 @@ def test_os_modelos_ficam_no_projeto_com_o_desfazer(secao):
     nomes = iter(["Rede V + I"])
     s = secao(pedir_nome=lambda _t, _r, _texto: next(nomes))
     f = s.formulario
-    assert not f.botao_do_modelo.isEnabled()                                    # sem projeto
+    assert not f.botao_do_modelo.isEnabled()  # sem projeto
     projeto = Projeto()
     s.acompanhar(projeto)
     assert f.botao_do_modelo.text() == "Modelo: nenhum"
@@ -223,19 +241,31 @@ def area(qapp, config_limpa, qtbot, tmp_path, monkeypatch):
     monkeypatch.setenv("DADOS", str(tmp_path / "dados"))
     criar_aplicacao([], tema="escuro")
     servico = ServicoDaPlaca()
-    conexao = ConexaoDaPlaca(servico, descoberta=Descoberta([FonteSimulador()]), pasta=tmp_path / "aplicativo",
-                             cofre=CofreFalso())
+    conexao = ConexaoDaPlaca(
+        servico, descoberta=Descoberta([FonteSimulador()]), pasta=tmp_path / "aplicativo", cofre=CofreFalso()
+    )
     saude = SaudeDaPlaca(conexao)
     conferencia = ConferenciaDaPlaca(conexao, saude, pasta=tmp_path / "conferencias")
-    a = AreaDeAquisicao(conexao, saude, conferencia=conferencia,
-                        opcoes_da_captura={"pasta_das_sondas": lambda: SONDAS, "lembrar": False})
+    a = AreaDeAquisicao(
+        conexao,
+        saude,
+        conferencia=conferencia,
+        opcoes_da_captura={"pasta_das_sondas": lambda: SONDAS, "lembrar": False},
+    )
     a.resize(1440, 900)
     a.show()
     qtbot.waitExposed(a)
     qtbot.waitUntil(lambda: len(conexao.placas) == 1, timeout=ESPERA_MS)
     conexao.conectar(conexao.placas[0])
-    qtbot.waitUntil(lambda: conexao.estado == "conectada" and saude.saude is not None and saude.capturas is not None
-                    and not saude.conferindo, timeout=ESPERA_MS)
+    qtbot.waitUntil(
+        lambda: (
+            conexao.estado == "conectada"
+            and saude.saude is not None
+            and saude.capturas is not None
+            and not saude.conferindo
+        ),
+        timeout=ESPERA_MS,
+    )
     a.mostrar_secao("capturar")
     yield a
     a.close()
@@ -248,8 +278,9 @@ def test_conferir_antes_na_placa_simulada_sugere_a_faixa(area, qtbot, tmp_path):
     """A corrente da bancada simulada (~0,7 V de pico no pino) cabe em ±2,56 V; a tomada (~9 V) fica em ±10,24 V. A
     senha do sudo é a da sessão: nada pergunta. Depois de usar a faixa sugerida, a conferência pede outra."""
     s, f = area.capturar, area.capturar.formulario
-    f.definir_pedido(PedidoDeCaptura((Canal(0, "corrente", ganho=19.65), Canal(1, ganho=19.357)), 400_000,
-                                     duracao_s=3600.0))
+    f.definir_pedido(
+        PedidoDeCaptura((Canal(0, "corrente", ganho=19.65), Canal(1, ganho=19.357)), 400_000, duracao_s=3600.0)
+    )
     assert s.conferir.isEnabled()
     qtbot.mouseClick(s.conferir, Qt.MouseButton.LeftButton)
     qtbot.waitUntil(lambda: area.conferencia.estado in ("feita", "falhou", "precisa_da_senha"), timeout=ESPERA_MS)
@@ -268,7 +299,7 @@ def test_conferir_antes_na_placa_simulada_sugere_a_faixa(area, qtbot, tmp_path):
     s.usar_as_faixas.click()
     assert f.pedido.canal(0).faixa_v == 5.12 and not f.linhas[0].sugerir.isVisible()
     assert s.lista_da_conferencia.textos[0].startswith("O pedido mudou depois da conferência")
-    assert not list((tmp_path / "conferencias").iterdir())                      # o arquivo da conferência não fica
+    assert not list((tmp_path / "conferencias").iterdir())  # o arquivo da conferência não fica
 
 
 def test_conferir_com_a_faixa_pequena_demais_mostra_a_saturacao(area, qtbot):
@@ -281,20 +312,24 @@ def test_conferir_com_a_faixa_pequena_demais_mostra_a_saturacao(area, qtbot):
     assert "1 problema(s)" in s.titulo_da_conferencia.text()
     # O pico cortado não diz qual faixa cabe: a conferência manda para a maior, a um clique.
     assert feita.faixas_sugeridas == {1: 20.48}
-    assert any("fundo de escala em ±2,56 V (saturou): confira em ±10,24 V, a maior faixa" in t
-               for t in s.lista_da_conferencia.textos)
+    assert any(
+        "fundo de escala em ±2,56 V (saturou): confira em ±10,24 V, a maior faixa" in t
+        for t in s.lista_da_conferencia.textos
+    )
     assert s.usar_as_faixas.isVisibleTo(s) and f.linhas[1].sugerir.text() == "usar ±10,24 V"
     assert f.linhas[1].motivo_da_sugestao.text() == "pela conferência: não cabe nesta"
-    assert f.linhas[1].minimumSizeHint().width() <= LARGURA - 28                # a sugestão não alarga a coluna
+    assert f.linhas[1].minimumSizeHint().width() <= LARGURA - 28  # a sugestão não alarga a coluna
     qtbot.mouseClick(s.usar_as_faixas, Qt.MouseButton.LeftButton)
     assert f.pedido.canal(1).faixa_v == 20.48 and not s.usar_as_faixas.isVisibleTo(s)
     # Nela, a tomada da placa simulada (±9 V no pino) cabe, sem os 15 % de folga: pronto, com o aviso.
     s.conferir_antes()
-    qtbot.waitUntil(lambda: area.conferencia.estado == "feita" and area.conferencia.resultado is not feita,
-                    timeout=ESPERA_MS)
+    qtbot.waitUntil(
+        lambda: area.conferencia.estado == "feita" and area.conferencia.resultado is not feita, timeout=ESPERA_MS
+    )
     assert area.conferencia.resultado.pronta and s.titulo_da_conferencia.text().endswith("pronto para capturar")
-    assert any(t.startswith("Canal 1: o pico") and "a maior faixa: um surto de" in t
-               for t in s.lista_da_conferencia.textos), s.lista_da_conferencia.textos
+    assert any(
+        t.startswith("Canal 1: o pico") and "a maior faixa: um surto de" in t for t in s.lista_da_conferencia.textos
+    ), s.lista_da_conferencia.textos
 
 
 def test_sem_a_senha_da_sessao_a_conferencia_pergunta(area, qtbot):
@@ -338,8 +373,15 @@ def test_o_firmware_de_antes_da_saida_continua_pede_a_atualizacao(area, qtbot):
     c = area.conexao
     sessao = c.sessoes
     c.trocar_cenario("firmware_antigo")
-    qtbot.waitUntil(lambda: c.sessoes != sessao and c.estado == "conectada" and area.saude.saude is not None
-                    and not area.saude.conferindo, timeout=ESPERA_MS)
+    qtbot.waitUntil(
+        lambda: (
+            c.sessoes != sessao
+            and c.estado == "conectada"
+            and area.saude.saude is not None
+            and not area.saude.conferindo
+        ),
+        timeout=ESPERA_MS,
+    )
     s = area.capturar
     qtbot.waitUntil(s.conferir.isEnabled, timeout=ESPERA_MS)
     s.conferir_antes()

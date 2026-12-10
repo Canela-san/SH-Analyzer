@@ -21,7 +21,9 @@ def bin_de_teste(tmp_path):
 def test_bin_csv_bin_preserva_os_codigos_brutos(tmp_path):
     original = bin_de_teste(tmp_path)
     csv = tmp_path / "c.csv"
-    converter_arquivo(original, csv, "uint16", 0, None, False, **PAR, tamanho_chunk=777, offset_amostras=CABECALHO_TAMANHO_TOTAL)
+    converter_arquivo(
+        original, csv, "uint16", 0, None, False, **PAR, tamanho_chunk=777, offset_amostras=CABECALHO_TAMANHO_TOTAL
+    )
     volta = tmp_path / "volta.bin"
     converter_arquivo(csv, volta, "uint16", 0, None, False, **PAR, tamanho_chunk=1234)
     esperado = np.fromfile(original, dtype="<u2", offset=CABECALHO_TAMANHO_TOTAL)
@@ -30,25 +32,50 @@ def test_bin_csv_bin_preserva_os_codigos_brutos(tmp_path):
 
 def test_csv_com_tensao_tem_a_coluna_convertida(tmp_path):
     csv = tmp_path / "c.csv"
-    converter_arquivo(bin_de_teste(tmp_path), csv, "uint16", 0, 10, True, **PAR, tamanho_chunk=4,
-                      offset_amostras=CABECALHO_TAMANHO_TOTAL)
+    converter_arquivo(
+        bin_de_teste(tmp_path),
+        csv,
+        "uint16",
+        0,
+        10,
+        True,
+        **PAR,
+        tamanho_chunk=4,
+        offset_amostras=CABECALHO_TAMANHO_TOTAL,
+    )
     linhas = csv.read_text(encoding="utf-8").splitlines()
     assert "tensao_v" in linhas[0] and len(linhas) == 11
 
 
 def test_extensao_desconhecida_e_erro_de_dominio(tmp_path):
     with pytest.raises(ErroSHAN, match="extensão '.txt' não reconhecida"):
-        converter_arquivo(bin_de_teste(tmp_path), tmp_path / "x.txt", "uint16", 0, None, False, **PAR, tamanho_chunk=100)
+        converter_arquivo(
+            bin_de_teste(tmp_path), tmp_path / "x.txt", "uint16", 0, None, False, **PAR, tamanho_chunk=100
+        )
 
 
 def test_exportacao_hdf5_grava_metadados_e_dados(tmp_path):
     p = bin_de_teste(tmp_path)
     cab = ler_cabecalho(p)
     destino = tmp_path / "c.h5"
-    n_linhas, n_canais = exportar_hdf5(p, destino, "uint16", [0, 1], cab, PAR["faixas"], PAR["ganhos"], PAR["offsets"],
-                                       True, CABECALHO_TAMANHO_TOTAL, 0, None, tamanho_chunk=999,
-                                       grandeza_por_canal=[0, 1], sonda_id_por_canal=["", "sonda_x"],
-                                       versao_codigo="v1.2-3-gabc")
+    n_linhas, n_canais = exportar_hdf5(
+        p,
+        destino,
+        "uint16",
+        [0, 1],
+        cab,
+        PAR["faixas"],
+        PAR["ganhos"],
+        PAR["offsets"],
+        True,
+        CABECALHO_TAMANHO_TOTAL,
+        0,
+        None,
+        tamanho_chunk=999,
+        grandeza_por_canal=[0, 1],
+        sonda_id_por_canal=["", "sonda_x"],
+        versao_codigo="v1.2-3-gabc",
+    )
     assert (n_linhas, n_canais) == (5000, 2)
     with h5py.File(destino, "r") as f:
         bruto = f["amostras"][()]
@@ -70,13 +97,24 @@ def test_exportacao_hdf5_grava_metadados_e_dados(tmp_path):
 
 
 def test_exportacao_hdf5_com_inicio_no_meio_do_ciclo_nao_troca_os_canais(tmp_path):
-    p = escrever_bin(tmp_path / "dc.bin", [np.full(1000, 1.0), np.full(1000, -2.0)])   # canal 0 = +1 V, canal 1 = -2 V
+    p = escrever_bin(tmp_path / "dc.bin", [np.full(1000, 1.0), np.full(1000, -2.0)])  # canal 0 = +1 V, canal 1 = -2 V
     destino = tmp_path / "dc.h5"
-    exportar_hdf5(p, destino, "uint16", [0, 1], ler_cabecalho(p), **{k: PAR[k] for k in ("faixas", "offsets")},
-                  ganhos=[1.0, 1.0], incluir_tensao=True, offset_amostras=CABECALHO_TAMANHO_TOTAL, inicio=1, fim=None)
+    exportar_hdf5(
+        p,
+        destino,
+        "uint16",
+        [0, 1],
+        ler_cabecalho(p),
+        **{k: PAR[k] for k in ("faixas", "offsets")},
+        ganhos=[1.0, 1.0],
+        incluir_tensao=True,
+        offset_amostras=CABECALHO_TAMANHO_TOTAL,
+        inicio=1,
+        fim=None,
+    )
     with h5py.File(destino, "r") as f:
         tensao = f["tensao_v"][()]
-    np.testing.assert_allclose(tensao[:, 0], 1.0, atol=1e-3)    # sem o alinhamento, a coluna 0 seria o canal 1
+    np.testing.assert_allclose(tensao[:, 0], 1.0, atol=1e-3)  # sem o alinhamento, a coluna 0 seria o canal 1
     np.testing.assert_allclose(tensao[:, 1], -2.0, atol=1e-3)
 
 
@@ -90,7 +128,6 @@ def test_csv_com_valor_invalido_e_erro_claro_e_nao_deixa_bin_pela_metade(tmp_pat
     assert not destino.exists()
 
 
-
 def test_hdf5_leva_o_perfil_da_sonda_e_o_cabecalho_bruto_sem_mexer_nas_amostras(tmp_path):
     """O perfil vai inteiro para /sondas/canalN e o cabeçalho de 1024 bytes para /cabecalho_bruto; /amostras continua
     idêntico ao .bin."""
@@ -98,26 +135,55 @@ def test_hdf5_leva_o_perfil_da_sonda_e_o_cabecalho_bruto_sem_mexer_nas_amostras(
     import json
 
     from supraharmonicos.sonda import carregar_perfil_sonda
+
     p = bin_de_teste(tmp_path)
     perfil_json = tmp_path / "sonda_x.json"
-    perfil_json.write_text(json.dumps({"id": "sonda_x", "tipo": "resposta_frequencia", "data_calibracao": "2026-10-19",
-                                       "faixa_freq_valida_hz": [100, 20000],
-                                       "pontos": [{"freq_hz": 1000, "ganho": 0.9}, {"freq_hz": 100, "ganho": 1.0},
-                                                  {"freq_hz": 20000, "ganho": 0.5}]}, indent=2), encoding="utf-8")
+    perfil_json.write_text(
+        json.dumps(
+            {
+                "id": "sonda_x",
+                "tipo": "resposta_frequencia",
+                "data_calibracao": "2026-10-19",
+                "faixa_freq_valida_hz": [100, 20000],
+                "pontos": [
+                    {"freq_hz": 1000, "ganho": 0.9},
+                    {"freq_hz": 100, "ganho": 1.0},
+                    {"freq_hz": 20000, "ganho": 0.5},
+                ],
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
     perfil = carregar_perfil_sonda(perfil_json)
     destino = tmp_path / "s.h5"
-    exportar_hdf5(p, destino, "uint16", [0, 1], ler_cabecalho(p), PAR["faixas"], PAR["ganhos"], PAR["offsets"],
-                  True, CABECALHO_TAMANHO_TOTAL, 0, None, tamanho_chunk=999, perfis_por_canal={1: perfil})
+    exportar_hdf5(
+        p,
+        destino,
+        "uint16",
+        [0, 1],
+        ler_cabecalho(p),
+        PAR["faixas"],
+        PAR["ganhos"],
+        PAR["offsets"],
+        True,
+        CABECALHO_TAMANHO_TOTAL,
+        0,
+        None,
+        tamanho_chunk=999,
+        perfis_por_canal={1: perfil},
+    )
     with h5py.File(destino, "r") as f:
-        np.testing.assert_array_equal(f["amostras"][()].ravel(),
-                                      np.fromfile(p, dtype="<u2", offset=CABECALHO_TAMANHO_TOTAL))
+        np.testing.assert_array_equal(
+            f["amostras"][()].ravel(), np.fromfile(p, dtype="<u2", offset=CABECALHO_TAMANHO_TOTAL)
+        )
         assert f["cabecalho_bruto"][()].tobytes() == p.read_bytes()[:CABECALHO_TAMANHO_TOTAL]
         g = f["sondas/canal1"]
         assert g.attrs["id"] == "sonda_x" and g.attrs["tipo"] == "resposta_frequencia"
         assert g.attrs["aplicado_em_tensao_v"] == 0 and g.attrs["data_calibracao"] == "2026-10-19"
-        assert g.attrs["perfil_json"] == perfil_json.read_text(encoding="utf-8")       # o arquivo, como estava
+        assert g.attrs["perfil_json"] == perfil_json.read_text(encoding="utf-8")  # o arquivo, como estava
         assert g.attrs["sha256"] == hashlib.sha256(perfil_json.read_bytes()).hexdigest()
-        np.testing.assert_array_equal(g["freq_hz"][()], [100, 1000, 20000])           # em ordem de frequência
+        np.testing.assert_array_equal(g["freq_hz"][()], [100, 1000, 20000])  # em ordem de frequência
         np.testing.assert_array_equal(g["ganho"][()], [1.0, 0.9, 0.5])
         assert list(g.attrs["faixa_freq_valida_hz"]) == [100, 20000] and "PCHIP" in g.attrs["como_aplicar"]
         assert "sondas/canal0" not in f

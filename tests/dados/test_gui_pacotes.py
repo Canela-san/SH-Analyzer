@@ -46,7 +46,7 @@ def test_a_segunda_vez_usa_o_cache(tmp_path, monkeypatch):
     primeira = cache.extrair(pacote)
     monkeypatch.setattr(cp.Pacote, "restaurar", lambda *a, **k: pytest.fail("extraiu de novo"))
     assert cache.extrair(pacote) == primeira
-    primeira[0].write_bytes(b"cortado")                   # um arquivo mexido: extrai de novo
+    primeira[0].write_bytes(b"cortado")  # um arquivo mexido: extrai de novo
     monkeypatch.undo()
     with pytest.raises(api.ErroSHAN, match="DIFERENTE|diferente"):
         cache.extrair(pacote)
@@ -59,7 +59,7 @@ def test_o_cancelamento_nao_deixa_a_marca(tmp_path):
         cache.extrair(pacote, cancelado=lambda: True)
     destino = cache.pasta_do_pacote(pacote)
     assert not (destino / pc.MARCA_COMPLETA).exists()
-    assert cache.extrair(pacote)[0].is_file()             # e a próxima vez extrai inteiro
+    assert cache.extrair(pacote)[0].is_file()  # e a próxima vez extrai inteiro
 
 
 def test_um_arquivo_que_nao_e_pacote(tmp_path):
@@ -79,7 +79,7 @@ def test_limpar_e_aparar(tmp_path):
     pa, pb = cache.pasta_de(ca), cache.pasta_de(cb)
     assert pa == cache.pasta_do_pacote(a) and cache.tamanho_bytes > 0
     cache.limite_bytes = 1
-    cache.aparar(manter={cb})                              # a captura aberta segura a pasta dela
+    cache.aparar(manter={cb})  # a captura aberta segura a pasta dela
     assert not pa.exists() and pb.exists()
     assert cache.limpar(manter={cb}) == 0 and pb.exists()
     assert cache.limpar() > 0 and not pb.exists()

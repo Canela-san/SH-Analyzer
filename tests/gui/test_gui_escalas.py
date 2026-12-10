@@ -47,8 +47,14 @@ def separados(janela, qtbot, tmp_path):
     """Uma tensão de 3 V e uma corrente pequena (0,2 A: 20 mV no pino, com o ganho de 10 A/V declarado), cada uma na
     sua faixa (o plotar separa as unidades)."""
     t = np.arange(N) / FS
-    caminho = escrever_bin(tmp_path / "c.bin", [3.0 * np.sin(2 * np.pi * 50 * t), 0.02 * np.cos(2 * np.pi * 50 * t)],
-                           grandezas=(0, 1), fs_total=int(2 * FS), versao=9, extensao={"ganhos": [1.0, 10.0]})
+    caminho = escrever_bin(
+        tmp_path / "c.bin",
+        [3.0 * np.sin(2 * np.pi * 50 * t), 0.02 * np.cos(2 * np.pi * 50 * t)],
+        grandezas=(0, 1),
+        fs_total=int(2 * FS),
+        versao=9,
+        extensao={"ganhos": [1.0, 10.0]},
+    )
     (fonte,) = janela.controle.abrir_capturas([caminho])
     qtbot.waitUntil(lambda: fonte.piramides is not None, timeout=10_000)
     v = janela.area.plotar_canal(fonte, 0)
@@ -73,9 +79,19 @@ def roda(grafico, caixa, modificadores=Qt.KeyboardModifier.ControlModifier, pass
     porta = grafico.viewport()
     centro = grafico.mapFromScene(caixa.sceneBoundingRect().center())
     for _ in range(passos):
-        QApplication.sendEvent(porta, QWheelEvent(QPointF(centro), QPointF(porta.mapToGlobal(centro)), QPoint(0, 0),
-                                                  QPoint(0, 120), Qt.MouseButton.NoButton, modificadores,
-                                                  Qt.ScrollPhase.NoScrollPhase, False))
+        QApplication.sendEvent(
+            porta,
+            QWheelEvent(
+                QPointF(centro),
+                QPointF(porta.mapToGlobal(centro)),
+                QPoint(0, 0),
+                QPoint(0, 120),
+                Qt.MouseButton.NoButton,
+                modificadores,
+                Qt.ScrollPhase.NoScrollPhase,
+                False,
+            ),
+        )
 
 
 def na_tela(caixa, escala: Escala, valor: float) -> float:
@@ -89,6 +105,7 @@ def no_tempo_da_tela(caixa, escala: Escala, t: float) -> float:
 
 
 # ------------------------------------------------------------------ a conta
+
 
 def test_as_contas_da_escala():
     e = Afim(2.0, 1.0)
@@ -111,7 +128,7 @@ def test_as_contas_da_escala():
 def test_a_escala_tem_os_dois_eixos():
     assert COMUM.comum and COMUM.transformacao().isIdentity()
     e = Escala(Afim(0.5, 2.0), Afim(3.0, -1.0))
-    ponto = e.transformacao().map(QPointF(4.0, 1.0))                # o item desenhado: x = 0,5·t + 2, y = 3·v − 1
+    ponto = e.transformacao().map(QPointF(4.0, 1.0))  # o item desenhado: x = 0,5·t + 2, y = 3·v − 1
     assert (ponto.x(), ponto.y()) == pytest.approx((4.0, 2.0)) and not e.comum
     # Um eixo sem fator (None) fica como está: o zoom só do Y não mexe no tempo, e o pan só do tempo não mexe no Y.
     so_y = e.ampliada(None, 0.5, QPointF(0.0, 0.0))
@@ -122,6 +139,7 @@ def test_a_escala_tem_os_dois_eixos():
 
 # ------------------------------------------------------------------ a vista de tempo
 
+
 def test_o_eixo_mostra_a_unidade_do_traco_selecionado(janela, juntos):
     fonte, v, a, tempo = juntos
     faixa = tempo.faixas[v.receita.faixa]
@@ -131,7 +149,7 @@ def test_o_eixo_mostra_a_unidade_do_traco_selecionado(janela, juntos):
     assert eixo.rotulo == "tensão (V)" and faixa.rotulo_y[2] == cor_do_traco(v.receita.cor, tema)[0]
     janela.selecao.definir([a])
     assert eixo.rotulo == "corrente (A)" and faixa.rotulo_y[2] == cor_do_traco(a.receita.cor, tema)[0]
-    janela.selecao.definir([v, a])                                 # o último selecionado
+    janela.selecao.definir([v, a])  # o último selecionado
     assert eixo.rotulo == "corrente (A)"
     janela.selecao.limpar()
     assert eixo.rotulo == "tensão (V)"
@@ -141,7 +159,7 @@ def test_o_cadeado_da_ao_traco_uma_escala_so_dele(janela, qtbot, juntos):
     fonte, v, a, tempo = juntos
     faixa = tempo.faixas[v.receita.faixa]
     caixa, eixo, escalas = faixa.getViewBox(), faixa.getAxis("left"), faixa.escalas
-    assert not tempo.acao_destravar.isEnabled()                     # sem seleção, nada a destravar
+    assert not tempo.acao_destravar.isEnabled()  # sem seleção, nada a destravar
     janela.selecao.definir([a])
     assert tempo.acao_destravar.isEnabled() and not tempo.acao_destravar.isChecked()
     tempo.acao_destravar.trigger()
@@ -150,7 +168,7 @@ def test_o_cadeado_da_ao_traco_uma_escala_so_dele(janela, qtbot, juntos):
     valores_antes = tempo.itens[a].limites_y_em(x0, x1)
     y_antes = caixa.viewRange()[1]
 
-    roda(tempo.grafico, caixa)                                      # Ctrl + roda: o zoom do Y, só na corrente
+    roda(tempo.grafico, caixa)  # Ctrl + roda: o zoom do Y, só na corrente
     assert caixa.viewRange()[1] == pytest.approx(y_antes)
     e = escalas.escala(a)
     assert e.y.k == pytest.approx(1.2) and e.x.comum and tempo.itens[v].transform().isIdentity()
@@ -183,15 +201,15 @@ def test_mesma_escala_e_travar_de_novo(janela, qtbot, juntos):
     tempo.acao_destravar.trigger()
     roda(tempo.grafico, caixa, passos=3)
     assert not escalas.escala(a).comum
-    tempo.acao_igualar.trigger()                                    # "Mesma escala": a comum; o cadeado fica aberto
+    tempo.acao_igualar.trigger()  # "Mesma escala": a comum; o cadeado fica aberto
     assert escalas.escala(a).comum and not escalas.travado(a) and not tempo.acao_igualar.isEnabled()
 
     roda(tempo.grafico, caixa, passos=3)
     propria = escalas.escala(a)
-    tempo.acao_destravar.trigger()                                  # travar de novo: a escala que ganhou fica
+    tempo.acao_destravar.trigger()  # travar de novo: a escala que ganhou fica
     assert escalas.travado(a) and escalas.escala(a) == propria and tempo.chips[a].escala == "propria"
     y_antes = caixa.viewRange()[1]
-    roda(tempo.grafico, caixa)                                      # travada, ela anda com a faixa
+    roda(tempo.grafico, caixa)  # travada, ela anda com a faixa
     assert caixa.viewRange()[1] != pytest.approx(y_antes) and escalas.escala(a) == propria
 
     # Sem seleção, "Mesma escala" vale para todos.
@@ -209,7 +227,7 @@ def test_ajustar_poe_o_traco_destravado_na_altura_inteira(janela, qtbot, juntos)
     tempo.acao_destravar.trigger()
     tempo.ajustar()
     (y0, y1) = caixa.viewRange()[1]
-    assert (y0, y1) == pytest.approx((-3.0 * 1.04, 3.0 * 1.04), rel=0.02)     # a tensão (travada) ajusta a faixa
+    assert (y0, y1) == pytest.approx((-3.0 * 1.04, 3.0 * 1.04), rel=0.02)  # a tensão (travada) ajusta a faixa
     baixo, alto = escalas.limites_na_vista(a, tempo.itens[a].dataBounds(1))
     assert (baixo, alto) == pytest.approx((y0 + 0.02 / 1.04 * (y1 - y0), y1 - 0.02 / 1.04 * (y1 - y0)), rel=0.02)
 
@@ -221,12 +239,12 @@ def test_alt_roda_e_o_botao_do_meio_com_o_traco_destravado(janela, qtbot, juntos
     janela.selecao.definir([a])
     tempo.acao_destravar.trigger()
     x, y = caixa.viewRange()
-    roda(tempo.grafico, caixa, Qt.KeyboardModifier.AltModifier)    # o tempo e o Y, os dois só da corrente
+    roda(tempo.grafico, caixa, Qt.KeyboardModifier.AltModifier)  # o tempo e o Y, os dois só da corrente
     assert caixa.viewRange() == [pytest.approx(x), pytest.approx(y)]
     assert escalas.escala(a).x.k == pytest.approx(1.2) and escalas.escala(a).y.k == pytest.approx(1.2)
-    caixa.translateBy(y=0.5)                                        # o pan do meio: só ela anda
+    caixa.translateBy(y=0.5)  # o pan do meio: só ela anda
     assert caixa.viewRange()[1] == pytest.approx(y)
-    caixa.centralizar_no_zero()                                     # o clique do meio: o 0 dela no meio da faixa
+    caixa.centralizar_no_zero()  # o clique do meio: o 0 dela no meio da faixa
     assert escalas.escala(a).y.na_vista(0.0) == pytest.approx(sum(y) / 2) and caixa.viewRange()[1] == pytest.approx(y)
 
 
@@ -241,20 +259,21 @@ def test_mudar_a_faixa_volta_o_traco_a_escala_comum(janela, qtbot, juntos):
     janela.projeto.pilha.undo()
     faixa = tempo.faixas[v.receita.faixa]
     assert faixa.escalas.escala(a).comum
-    assert tempo.itens[a].getViewBox() is faixa.getViewBox() and tempo.itens[a] in faixa.items      # de volta nela
+    assert tempo.itens[a].getViewBox() is faixa.getViewBox() and tempo.itens[a] in faixa.items  # de volta nela
 
 
 # ------------------------------------------------------------------ o tempo próprio
+
 
 def test_o_traco_destravado_tem_o_seu_tempo(janela, qtbot, juntos):
     fonte, v, a, tempo = juntos
     faixa = tempo.faixas[v.receita.faixa]
     caixa, escalas, eixo_t = faixa.getViewBox(), faixa.escalas, faixa.getAxis("bottom")
     janela.selecao.definir([a])
-    assert "tempo" in tempo.acao_destravar.toolTip()               # a dica diz que o tempo também fica só dele
+    assert "tempo" in tempo.acao_destravar.toolTip()  # a dica diz que o tempo também fica só dele
     tempo.acao_destravar.trigger()
     x, y = caixa.viewRange()
-    roda(tempo.grafico, caixa, Qt.KeyboardModifier.NoModifier)     # a roda: o zoom do tempo, só no da corrente
+    roda(tempo.grafico, caixa, Qt.KeyboardModifier.NoModifier)  # a roda: o zoom do tempo, só no da corrente
     assert caixa.viewRange() == [pytest.approx(x), pytest.approx(y)]
     e = escalas.escala(a)
     assert e.x.k == pytest.approx(1.2) and e.y.comum and tempo.itens[v].transform().isIdentity()
@@ -294,7 +313,7 @@ def test_o_tempo_proprio_numa_vista_de_varias_faixas(janela, qtbot, separados):
     janela.selecao.definir([a])
     tempo.acao_destravar.trigger()
     x = da_tensao.viewRange()[0]
-    roda(tempo.grafico, da_corrente, Qt.KeyboardModifier.NoModifier)   # na faixa dela: só o tempo dela muda
+    roda(tempo.grafico, da_corrente, Qt.KeyboardModifier.NoModifier)  # na faixa dela: só o tempo dela muda
     assert da_tensao.viewRange()[0] == pytest.approx(x) and da_corrente.viewRange()[0] == pytest.approx(x)
     propria = tempo.regiao_do_traco(a, *x)
     assert propria[1] - propria[0] == pytest.approx((x[1] - x[0]) / 1.2)
@@ -352,13 +371,13 @@ def test_ajustar_poe_o_traco_destravado_no_tempo_inteiro(janela, qtbot, juntos):
     assert not tempo.faixas[v.receita.faixa].escalas.escala(a).x.comum
     tempo.ajustar()
     x = caixa.viewRange()[0]
-    assert tempo.regiao_do_traco(a, *x) == pytest.approx(x, rel=1e-6, abs=1e-9)   # a captura inteira, como a tensão
+    assert tempo.regiao_do_traco(a, *x) == pytest.approx(x, rel=1e-6, abs=1e-9)  # a captura inteira, como a tensão
 
 
 def test_o_minimapa_segue_o_tempo_do_traco_dele(janela, qtbot, juntos):
     fonte, v, a, tempo = juntos
     caixa = tempo.faixas[v.receita.faixa].getViewBox()
-    assert tempo._modelo_do_minimapa is tempo.itens[v]              # o minimapa é o do primeiro traço
+    assert tempo._modelo_do_minimapa is tempo.itens[v]  # o minimapa é o do primeiro traço
     janela.selecao.definir([v])
     tempo.acao_destravar.trigger()
     roda(tempo.grafico, caixa, Qt.KeyboardModifier.NoModifier, passos=3)
@@ -374,11 +393,13 @@ def test_o_minimapa_segue_o_tempo_do_traco_dele(janela, qtbot, juntos):
     tempo.acao_destravar.trigger()
     alvo = (alvo[0] - 0.02, alvo[1] - 0.02)
     tempo.minimapa.janelaPedida.emit(*alvo)
-    assert caixa.viewRange()[0] != pytest.approx(x) and tempo.regiao_do_traco(v, *caixa.viewRange()[0]) == \
-        pytest.approx(alvo)
+    assert caixa.viewRange()[0] != pytest.approx(x) and tempo.regiao_do_traco(
+        v, *caixa.viewRange()[0]
+    ) == pytest.approx(alvo)
 
 
 # ------------------------------------------------------------------ a vista de espectro
+
 
 def test_no_espectro_o_eixo_e_o_cadeado_seguem_o_traco(janela, qtbot, juntos):
     fonte, v, a, tempo = juntos
@@ -396,11 +417,11 @@ def test_no_espectro_o_eixo_e_o_cadeado_seguem_o_traco(janela, qtbot, juntos):
     espectro.acao_destravar.trigger()
     assert not escalas.travado(a) and espectro.chips[a].escala == "solta"
     y = vb.viewRange()[1]
-    vb.scaleBy(y=0.5)                                               # o zoom do Y (como a roda): só na corrente
+    vb.scaleBy(y=0.5)  # o zoom do Y (como a roda): só na corrente
     assert vb.viewRange()[1] == pytest.approx(y) and escalas.escala(a).y.k == pytest.approx(2.0)
     assert espectro.curvas[v].transform().isIdentity()
     x = vb.viewRange()[0]
-    vb.scaleBy(x=0.5)                                               # a frequência é uma só: o zoom dela é da caixa
+    vb.scaleBy(x=0.5)  # a frequência é uma só: o zoom dela é da caixa
     assert vb.viewRange()[0] != pytest.approx(x) and escalas.escala(a).x.comum
     # As marcas da tensão (o piso, do primeiro traço) ficam; destravada e ampliada, a tensão as leva junto.
     janela.selecao.definir([v])

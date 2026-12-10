@@ -28,14 +28,20 @@ def _perfil(pasta, nome, *, fase=True, faixa=(100.0, 50_000.0)):
     pontos = []
     for i, (fi, gi) in enumerate(zip(f, ganho)):
         p = {"freq_hz": float(fi), "ganho": float(gi), "n": 3}
-        if i != 4:                                        # um ponto sem a barra
+        if i != 4:  # um ponto sem a barra
             p["desvio_pct"] = 0.5
         if fase:
             p["fase_rad"] = float(-np.arctan(fi / 30_000))
             p["sigma_fase_rad"] = 0.002
         pontos.append(p)
-    dados = {"id": nome, "tipo": "resposta_frequencia", "data_calibracao": "2026-10-01",
-             "calibrado_com": "gerador e osciloscópio", "pontos": pontos, "faixa_freq_valida_hz": list(faixa)}
+    dados = {
+        "id": nome,
+        "tipo": "resposta_frequencia",
+        "data_calibracao": "2026-10-01",
+        "calibrado_com": "gerador e osciloscópio",
+        "pontos": pontos,
+        "faixa_freq_valida_hz": list(faixa),
+    }
     caminho = pasta / f"{nome}.json"
     caminho.write_text(json.dumps(dados), encoding="utf-8")
     return caminho
@@ -50,7 +56,7 @@ def test_o_perfil_para_ver_e_a_curva_do_motor(tmp_path):
     f, db = p.curva()
     motor = api.carregar_perfil(caminho)
     assert np.allclose(db, 20 * np.log10(motor.ganho_em(f)), rtol=0, atol=1e-12)
-    assert db[0] == pytest.approx(p.ganho_db[0]) and db[-1] == pytest.approx(p.ganho_db[-1])   # constante fora
+    assert db[0] == pytest.approx(p.ganho_db[0]) and db[-1] == pytest.approx(p.ganho_db[-1])  # constante fora
     # As barras de erro: o desvio em % vira dB, assimétrico; o ponto sem desvio fica sem barra.
     abaixo, acima = p.barras_db()
     assert abaixo[0] == pytest.approx(-20 * np.log10(0.995)) and acima[0] == pytest.approx(20 * np.log10(1.005))
@@ -75,8 +81,14 @@ def _janela_com_sonda(janela, qtbot, tmp_path):  # noqa: F811
     preferencias.mudar_pasta("sondas", sondas)
     t = np.arange(40_000) / 200_000
     v = 0.1 * np.sin(2 * np.pi * 60 * t)
-    caminho = escrever_bin(tmp_path / "c.bin", [v, v], grandezas=(0, 1), sondas=("", "sonda_a"), versao=9,
-                           extensao={"ganhos": [10.0, 20.0]})
+    caminho = escrever_bin(
+        tmp_path / "c.bin",
+        [v, v],
+        grandezas=(0, 1),
+        sondas=("", "sonda_a"),
+        versao=9,
+        extensao={"ganhos": [10.0, 20.0]},
+    )
     fonte = abrir(janela, qtbot, caminho)
     return fonte, a, sondas
 
@@ -108,8 +120,12 @@ def test_a_vista_dos_perfis(janela, qtbot, tmp_path):  # noqa: F811
     assert texto.startswith("sonda_a: ") and "desvio 0,5 %" in texto and "fase −" in texto and "± 0,115°" in texto
     # Os canais: qual perfil cada um usa e por quê, e a correção nos traços.
     linhas = {(linha[0], linha[1]): linha for linha in w.linhas_dos_canais()}
-    assert linhas[(fonte.nome, "0")][2:6] == ("—", "—", "a captura não registra uma sonda para este canal",
-                                       "nenhum traço corrige")
+    assert linhas[(fonte.nome, "0")][2:6] == (
+        "—",
+        "—",
+        "a captura não registra uma sonda para este canal",
+        "nenhum traço corrige",
+    )
     assert linhas[(fonte.nome, "1")][3] == "sonda_a" and "registra a sonda sonda_a" in linhas[(fonte.nome, "1")][4]
     janela.projeto.pilha.push(MudarTracos([traco], cadeia=Cadeia((CorrecaoSonda(),))))
     qtbot.waitUntil(lambda: "o da captura" in w.linhas_dos_canais()[1][5], timeout=5_000)
@@ -118,7 +134,7 @@ def test_a_vista_dos_perfis(janela, qtbot, tmp_path):  # noqa: F811
     assert vista.opcoes.perfis == (str(a), str(sondas / "sonda_b.json"))
     qtbot.waitUntil(lambda: len(w._pontos) == 24, timeout=5_000)
     w.lista.item(0).setCheckState(Qt.CheckState.Unchecked)
-    qtbot.waitUntil(lambda: not w.fase.isVisible(), timeout=5_000)       # o b não traz a fase
+    qtbot.waitUntil(lambda: not w.fase.isVisible(), timeout=5_000)  # o b não traz a fase
     janela.acoes["desfazer"].trigger()
     qtbot.waitUntil(lambda: w.fase.isVisible(), timeout=5_000)
     # O perfil escolhido num traço entra na lista como em uso.

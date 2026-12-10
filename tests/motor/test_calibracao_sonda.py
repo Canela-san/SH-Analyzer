@@ -145,11 +145,11 @@ class TestReferenciaExterna:
     def test_tensao_de_entrada_da_cadeia_vale_como_esta_e_ignora_o_shunt(self, tmp_path):
         p = self.escrever(tmp_path, "arquivo,tensao_rms_V\na.bin,7.0712\n")
         assert ler_referencia_externa(p, None) == {"a.bin": pytest.approx(7.0712)}
-        assert ler_referencia_externa(p, 0.5) == {"a.bin": pytest.approx(7.0712)}   # não é tensão de shunt: R não entra
+        assert ler_referencia_externa(p, 0.5) == {"a.bin": pytest.approx(7.0712)}  # não é tensão de shunt: R não entra
 
     def test_ultima_linha_vale_e_comentarios_e_vazias_sao_ignorados(self, tmp_path):
         p = self.escrever(tmp_path, "# leituras\narquivo,v_shunt_rms_V\n\na.bin,0.1\nb.bin,\na.bin,0.3\n")
-        assert ler_referencia_externa(p, 1.0) == {"a.bin": 0.3}   # b.bin sem valor = sem leitura
+        assert ler_referencia_externa(p, 1.0) == {"a.bin": 0.3}  # b.bin sem valor = sem leitura
 
     def test_linha_sem_valor_anula_a_leitura_anterior(self, tmp_path):
         p = self.escrever(tmp_path, "arquivo,v_shunt_rms_V\na.bin,0.1\nb.bin,0.2\na.bin,\n")
@@ -159,15 +159,18 @@ class TestReferenciaExterna:
         p = self.escrever(tmp_path, "arquivo;v_shunt_rms_V\na.bin;0,125\n")
         assert ler_referencia_externa(p, 1.0) == {"a.bin": pytest.approx(0.125)}
 
-    @pytest.mark.parametrize("texto,trecho", [
-        ("arquivo,v_shunt_rms_V\na.bin,abc\n", "não é um número"),
-        ("arquivo,v_shunt_rms_V\na.bin,-1\n", "número positivo"),
-        ("arquivo,v_shunt_rms_V\na.bin,0\n", "número positivo"),
-        ("arquivo,v_shunt_rms_V\na.bin,nan\n", "número positivo"),
-        ("nome,v_shunt_rms_V\na.bin,1\n", "coluna 'arquivo'"),
-        ("arquivo,outra\na.bin,1\n", "v_shunt_rms_V"),
-        ("# só comentário\n", "vazio"),
-    ])
+    @pytest.mark.parametrize(
+        "texto,trecho",
+        [
+            ("arquivo,v_shunt_rms_V\na.bin,abc\n", "não é um número"),
+            ("arquivo,v_shunt_rms_V\na.bin,-1\n", "número positivo"),
+            ("arquivo,v_shunt_rms_V\na.bin,0\n", "número positivo"),
+            ("arquivo,v_shunt_rms_V\na.bin,nan\n", "número positivo"),
+            ("nome,v_shunt_rms_V\na.bin,1\n", "coluna 'arquivo'"),
+            ("arquivo,outra\na.bin,1\n", "v_shunt_rms_V"),
+            ("# só comentário\n", "vazio"),
+        ],
+    )
     def test_conteudo_invalido_e_erro_claro(self, tmp_path, texto, trecho):
         with pytest.raises(ErroSHAN, match=trecho):
             ler_referencia_externa(self.escrever(tmp_path, texto), 1.0)
@@ -183,9 +186,16 @@ class TestReferenciaExterna:
 
 class TestAgregacao:
     def pontos(self, ganhos_e_freqs, alvo=1000.0):
-        return [PontoMedido(arquivo=__import__("pathlib").Path(f"calibracao_{int(alvo)}Hz_rep{i}.bin"), freq_alvo_hz=alvo,
-                            freq_medida_hz=f, amplitude_sonda=g * 1.0, amplitude_referencia=1.0 * R_SHUNT)
-                for i, (g, f) in enumerate(ganhos_e_freqs, 1)]
+        return [
+            PontoMedido(
+                arquivo=__import__("pathlib").Path(f"calibracao_{int(alvo)}Hz_rep{i}.bin"),
+                freq_alvo_hz=alvo,
+                freq_medida_hz=f,
+                amplitude_sonda=g * 1.0,
+                amplitude_referencia=1.0 * R_SHUNT,
+            )
+            for i, (g, f) in enumerate(ganhos_e_freqs, 1)
+        ]
 
     def test_media_das_repeticoes_do_mesmo_alvo(self):
         [p] = agregar_por_frequencia(self.pontos([(0.50, 990.0), (0.52, 1010.0)]), "shunt", R_SHUNT)
@@ -219,7 +229,10 @@ class TestAgregacao:
 def test_descobrir_capturas_filtra_pelo_padrao_de_nome(tmp_path):
     for nome in ["calibracao_100Hz_rep1.bin", "calibracao_100Hz_rep2_v2.bin", "outra.bin", "calibracao_x.bin"]:
         (tmp_path / nome).write_bytes(b"")
-    assert [p.name for p in descobrir_capturas(tmp_path)] == ["calibracao_100Hz_rep1.bin", "calibracao_100Hz_rep2_v2.bin"]
+    assert [p.name for p in descobrir_capturas(tmp_path)] == [
+        "calibracao_100Hz_rep1.bin",
+        "calibracao_100Hz_rep2_v2.bin",
+    ]
     with pytest.raises(ErroSHAN, match="nenhum arquivo"):
         descobrir_capturas(tmp_path / "vazia") if (tmp_path / "vazia").mkdir() is None else None
     with pytest.raises(ErroSHAN, match="não é uma pasta"):
@@ -246,12 +259,15 @@ class TestCli:
         rc, _, err = cli(main, pasta, "--resistencia-shunt", 0, "-o", tmp_path / "p.json")
         assert rc == 2 and "--resistencia-shunt precisa ser positiva" in err
 
-    @pytest.mark.parametrize("extra, trecho", [
-        (["--resolucao-welch", "0"], "--resolucao-welch precisa ser positiva"),
-        (["--sobreposicao-welch", "1"], "--sobreposicao-welch estar em [0, 1)"),
-        (["--tolerancia-freq-pct", "-5"], "--tolerancia-freq-pct precisa ser positiva"),
-        (["-f", "0"], "-f/--frequencia precisa ser um número positivo"),
-    ])
+    @pytest.mark.parametrize(
+        "extra, trecho",
+        [
+            (["--resolucao-welch", "0"], "--resolucao-welch precisa ser positiva"),
+            (["--sobreposicao-welch", "1"], "--sobreposicao-welch estar em [0, 1)"),
+            (["--tolerancia-freq-pct", "-5"], "--tolerancia-freq-pct precisa ser positiva"),
+            (["-f", "0"], "-f/--frequencia precisa ser um número positivo"),
+        ],
+    )
     def test_parametros_numericos_invalidos_sao_erro_de_uso(self, cli, pasta, tmp_path, extra, trecho):
         rc, _, err = cli(main, pasta, "--resistencia-shunt", R_SHUNT, *extra, "-o", tmp_path / "p.json")
         assert rc == 2 and trecho in err
@@ -266,15 +282,19 @@ class TestCli:
         copia.mkdir()
         for p in pasta.glob("*.bin"):
             (copia / p.name).write_bytes(p.read_bytes())
-        (copia / "calibracao_3000Hz_rep1.bin").write_bytes(b"\x00" * 7)          # lixo
-        rc, out, err = cli(main, copia, "--resistencia-shunt", R_SHUNT, "--ganho", "1,10", "--id", "x", "-o", tmp_path / "p.json")
+        (copia / "calibracao_3000Hz_rep1.bin").write_bytes(b"\x00" * 7)  # lixo
+        rc, out, err = cli(
+            main, copia, "--resistencia-shunt", R_SHUNT, "--ganho", "1,10", "--id", "x", "-o", tmp_path / "p.json"
+        )
         assert rc == 0
         assert "Aviso: pulando 'calibracao_3000Hz_rep1.bin' --" in err and "Erro:" not in err
 
 
 @pytest.fixture(scope="module")
 def pasta_1canal(tmp_path_factory):
-    return criar_pasta_calibracao_1canal(tmp_path_factory.mktemp("cal1") / "sonda_teste", freqs=[1000, 5000, 20000, 80000])
+    return criar_pasta_calibracao_1canal(
+        tmp_path_factory.mktemp("cal1") / "sonda_teste", freqs=[1000, 5000, 20000, 80000]
+    )
 
 
 class TestCliUmCanal:
@@ -282,11 +302,15 @@ class TestCliUmCanal:
 
     def test_referencia_externa_recupera_a_planta(self, cli, pasta_1canal, tmp_path):
         saida = tmp_path / "perfil.json"
-        rc, out, err = cli(main, pasta_1canal, "--referencia-externa", "--resistencia-shunt", R_SHUNT,
-                           "--ganho", "10", "-o", saida)
+        rc, out, err = cli(
+            main, pasta_1canal, "--referencia-externa", "--resistencia-shunt", R_SHUNT, "--ganho", "10", "-o", saida
+        )
         assert rc == 0, err
         d = json.loads(saida.read_text(encoding="utf-8"))
-        assert d["calibracao_adc"]["modo_referencia"] == "externa" and d["calibracao_adc"]["resistencia_shunt_ohms"] == R_SHUNT
+        assert (
+            d["calibracao_adc"]["modo_referencia"] == "externa"
+            and d["calibracao_adc"]["resistencia_shunt_ohms"] == R_SHUNT
+        )
         assert [p["freq_hz"] for p in d["pontos"]] == pytest.approx([1000, 5000, 20000, 80000], rel=5e-3)
         for p in d["pontos"]:
             assert p["ganho"] == pytest.approx(float(planta_h(p["freq_hz"])), rel=2e-3)
@@ -296,8 +320,9 @@ class TestCliUmCanal:
         "a captura não registra a faixa do ADC" (43 vezes no T3 de 22/10), embora a da sonda viesse do cabeçalho."""
         pasta = criar_pasta_calibracao_1canal(tmp_path / "c", freqs=[1000, 5000], faixa_adc_total_v=10.24)
         saida = tmp_path / "perfil.json"
-        rc, out, err = cli(main, pasta, "--referencia-externa", "--resistencia-shunt", R_SHUNT, "--ganho", "10",
-                           "-o", saida)
+        rc, out, err = cli(
+            main, pasta, "--referencia-externa", "--resistencia-shunt", R_SHUNT, "--ganho", "10", "-o", saida
+        )
         assert rc == 0, err
         assert "não registra a faixa" not in out + err
         adc = json.loads(saida.read_text(encoding="utf-8"))["calibracao_adc"]
@@ -316,7 +341,9 @@ class TestCliUmCanal:
 
     def test_csv_em_outro_caminho_e_em_corrente(self, cli, pasta_1canal, tmp_path):
         csv_a = tmp_path / "scope.csv"
-        linhas = ["arquivo,corrente_rms_A"] + [f"{p.name},{1 / np.sqrt(2):.6f}" for p in sorted(pasta_1canal.glob("*.bin"))]
+        linhas = ["arquivo,corrente_rms_A"] + [
+            f"{p.name},{1 / np.sqrt(2):.6f}" for p in sorted(pasta_1canal.glob("*.bin"))
+        ]
         csv_a.write_text("\n".join(linhas) + "\n", encoding="utf-8")
         rc, _, err = cli(main, pasta_1canal, "--referencia-externa", csv_a, "--ganho", "10", "-o", tmp_path / "p.json")
         assert rc == 0, err
@@ -328,8 +355,19 @@ class TestCliUmCanal:
             (copia / p.name).write_bytes(p.read_bytes())
         linhas = (copia / "referencia_externa.csv").read_text().splitlines()
         (copia / "referencia_externa.csv").write_text("\n".join(ln for ln in linhas if "5000Hz" not in ln) + "\n")
-        rc, _, err = cli(main, copia, "--referencia-externa", "--resistencia-shunt", R_SHUNT, "--ganho", "10",
-                         "--id", "x", "-o", tmp_path / "p.json")
+        rc, _, err = cli(
+            main,
+            copia,
+            "--referencia-externa",
+            "--resistencia-shunt",
+            R_SHUNT,
+            "--ganho",
+            "10",
+            "--id",
+            "x",
+            "-o",
+            tmp_path / "p.json",
+        )
         assert rc == 0
         assert "pulando 'calibracao_5000Hz_rep1.bin' -- sem leitura do instrumento externo" in err
 
@@ -342,9 +380,13 @@ class TestCliUmCanal:
         assert rc == 2 and "informe a referência da grandeza injetada" in err and "ref: amp=" in err
 
     def test_referencias_incompativeis_sao_erro_de_uso(self, cli, pasta_1canal, tmp_path):
-        rc, _, err = cli(main, pasta_1canal, "--referencia-externa", "--amplitude-referencia", "1", "-o", tmp_path / "p.json")
+        rc, _, err = cli(
+            main, pasta_1canal, "--referencia-externa", "--amplitude-referencia", "1", "-o", tmp_path / "p.json"
+        )
         assert rc == 2 and "não podem ser combinados" in err
-        rc, _, err = cli(main, pasta_1canal, "--resistencia-shunt", "0.1", "--amplitude-referencia", "1", "-o", tmp_path / "p.json")
+        rc, _, err = cli(
+            main, pasta_1canal, "--resistencia-shunt", "0.1", "--amplitude-referencia", "1", "-o", tmp_path / "p.json"
+        )
         assert rc == 2 and "não pode ser combinado" in err
 
     def test_csv_ausente_e_erro_de_dominio(self, cli, tmp_path):
@@ -383,8 +425,15 @@ class TestIdentificarCaptura:
     def test_metadado_ilegivel_vale_como_ausente_com_aviso(self, tmp_path, caplog):
         pasta = tmp_path / "s"
         pasta.mkdir()
-        escrever_bin(pasta / "calibracao_1000Hz_rep1.bin", [np.zeros(1000)], (3,), (1,), ("x",), fs_total=200_000,
-                     descricao="ref: f=1000Hz amp=500mV")
+        escrever_bin(
+            pasta / "calibracao_1000Hz_rep1.bin",
+            [np.zeros(1000)],
+            (3,),
+            (1,),
+            ("x",),
+            fs_total=200_000,
+            descricao="ref: f=1000Hz amp=500mV",
+        )
         with caplog.at_level(logging.WARNING):
             assert identificar_captura(pasta / "calibracao_1000Hz_rep1.bin") == (1000.0, None)
         assert any("ilegíveis" in r.getMessage() for r in caplog.records)
@@ -409,7 +458,9 @@ class TestResumoDaResposta:
     def test_passa_baixa_de_primeira_ordem_da_6_db_por_oitava(self):
         pts = [PontoPerfil(f, float(planta_h(f, 30e3, 1e-3)), 1, 0.0) for f in FREQS_CONJUNTO + [120000, 160000]]
         r = resumir_resposta(pts)
-        assert r.freq_menos3db_hz == pytest.approx(30e3, rel=0.06) and r.inclinacao_db_oitava == pytest.approx(-6.0, abs=0.7)
+        assert r.freq_menos3db_hz == pytest.approx(30e3, rel=0.06) and r.inclinacao_db_oitava == pytest.approx(
+            -6.0, abs=0.7
+        )
 
     def test_resposta_plana_nao_tem_queda(self):
         r = resumir_resposta([PontoPerfil(f, 0.98, 1, 0.0) for f in (100, 1000, 10000, 50000)])
@@ -427,8 +478,9 @@ def pasta_meta(tmp_path_factory):
 @pytest.fixture(scope="module")
 def pasta_osc(tmp_path_factory):
     """O gerador entrega 2 % menos que o mostrador (500 mVpp): só o osciloscópio vê isso."""
-    return criar_pasta_amplitude_conhecida(tmp_path_factory.mktemp("osc") / "sonda_teste", freqs=FREQS_OSC,
-                                           erro_gerador=0.98, osciloscopio=True)
+    return criar_pasta_amplitude_conhecida(
+        tmp_path_factory.mktemp("osc") / "sonda_teste", freqs=FREQS_OSC, erro_gerador=0.98, osciloscopio=True
+    )
 
 
 FREQS_OSC = [100, 470, 1000, 4700, 15000, 33000, 80000]
@@ -483,8 +535,11 @@ class TestCliAmplitudeConhecida:
 
     def test_amplitude_diferente_a_cada_ponto(self, cli, tmp_path):
         """O gerador tem a amplitude regulada a cada frequência; cada captura usa a sua."""
-        pasta = criar_pasta_amplitude_conhecida(tmp_path / "s", freqs=FREQS_CONJUNTO,
-                                                amplitudes=lambda f: "1Vpp" if f < 1000 else ("400mVrms" if f < 20000 else "250mVpk"))
+        pasta = criar_pasta_amplitude_conhecida(
+            tmp_path / "s",
+            freqs=FREQS_CONJUNTO,
+            amplitudes=lambda f: "1Vpp" if f < 1000 else ("400mVrms" if f < 20000 else "250mVpk"),
+        )
         rc, _, err = cli(main, pasta, "-o", tmp_path / "p.json")
         assert rc == 0, err
         d = ler_json(tmp_path / "p.json")
@@ -495,7 +550,9 @@ class TestCliAmplitudeConhecida:
         rc, _, err = cli(main, pasta_meta, "--amplitude-referencia", "400mVpp", "-o", tmp_path / "p.json")
         assert rc == 0
         assert "os metadados dizem 500mVpp, mas --amplitude-referencia 400mVpp vale" in err
-        assert ler_json(tmp_path / "p.json")["pontos"][0]["ganho"] == pytest.approx(float(esperado(100)) * 1.25, rel=3e-3)
+        assert ler_json(tmp_path / "p.json")["pontos"][0]["ganho"] == pytest.approx(
+            float(esperado(100)) * 1.25, rel=3e-3
+        )
 
     def test_captura_sem_amplitude_e_pulada_com_aviso(self, cli, tmp_path):
         pasta = criar_pasta_amplitude_conhecida(tmp_path / "s", freqs=FREQS_CONJUNTO)
@@ -509,7 +566,7 @@ class TestCliAmplitudeConhecida:
         pasta = criar_pasta_amplitude_conhecida(tmp_path / "s", freqs=[1000, 2000, 5000])
         errado = pasta / "calibracao_2000Hz_rep1.bin"
         dados = errado.read_bytes()
-        dados = dados.replace(b"f=2000Hz", b"f=2100Hz")                                 # metadado diz 2100, a captura é 2000
+        dados = dados.replace(b"f=2000Hz", b"f=2100Hz")  # metadado diz 2100, a captura é 2000
         errado.write_bytes(dados)
         regravar_crc(errado)
         rc, _, err = cli(main, pasta, "--id", "x", "-o", tmp_path / "p.json")
@@ -532,14 +589,16 @@ class TestCliOsciloscopio:
         for p in osc["pontos"]:
             assert p["ganho"] == pytest.approx(float(esperado(p["freq_hz"])), rel=4e-3)
 
-        rc, _, err = cli(main, pasta_osc, "-o", tmp_path / "amp.json")           # só o mostrador do gerador: 2 % de erro
+        rc, _, err = cli(main, pasta_osc, "-o", tmp_path / "amp.json")  # só o mostrador do gerador: 2 % de erro
         assert rc == 0, err
         for p in ler_json(tmp_path / "amp.json")["pontos"]:
             assert p["ganho"] == pytest.approx(float(esperado(p["freq_hz"])) * 0.98, rel=4e-3)
 
     def test_mostra_a_frequencia_do_adc_contra_a_do_osciloscopio(self, cli, pasta_osc, tmp_path):
         rc, out, err = cli(main, pasta_osc, "--referencia-osciloscopio", "-o", tmp_path / "p.json")
-        assert re.search(r"calibracao_1000Hz_rep1.bin: osciloscópio \d+\.\d+ Hz, [\d.]+ Vpp \(ADC: [+-]\d+ ppm na frequência\)", out), out
+        assert re.search(
+            r"calibracao_1000Hz_rep1.bin: osciloscópio \d+\.\d+ Hz, [\d.]+ Vpp \(ADC: [+-]\d+ ppm na frequência\)", out
+        ), out
 
     def test_com_ganho_o_valor_do_osciloscopio_em_volts_vira_grandeza_fisica(self, cli, pasta_osc, tmp_path):
         rc, _, err = cli(main, pasta_osc, "--referencia-osciloscopio", "--ganho", "10", "-o", tmp_path / "p.json")
@@ -548,11 +607,24 @@ class TestCliOsciloscopio:
 
     def test_unidade_a_com_escala_para_osciloscopio_no_shunt(self, cli, pasta_osc, tmp_path):
         """Osciloscópio no shunt de 0,1 ohm: V/0,1 = A, e A não é multiplicado pelo --ganho."""
-        rc, _, err = cli(main, pasta_osc, "--referencia-osciloscopio", "--osc-escala", "10", "--osc-unidade", "A",
-                         "--ganho", "0.1", "-o", tmp_path / "p.json")
+        rc, _, err = cli(
+            main,
+            pasta_osc,
+            "--referencia-osciloscopio",
+            "--osc-escala",
+            "10",
+            "--osc-unidade",
+            "A",
+            "--ganho",
+            "0.1",
+            "-o",
+            tmp_path / "p.json",
+        )
         assert rc == 0, err
         # A_real = 10 * V_osc; ADC mede V*H -> fisico = 0.1 * V*H ; ganho = 0.1*H*V / (10*V) = H/100
-        assert ler_json(tmp_path / "p.json")["pontos"][0]["ganho"] == pytest.approx(float(esperado(100)) / 100, rel=4e-3)
+        assert ler_json(tmp_path / "p.json")["pontos"][0]["ganho"] == pytest.approx(
+            float(esperado(100)) / 100, rel=4e-3
+        )
 
     def test_captura_sem_arquivo_do_osciloscopio_e_pulada(self, cli, pasta_osc, tmp_path):
         copia = tmp_path / "c"
@@ -581,21 +653,27 @@ class TestCliOsciloscopio:
         (copia / "calibracao_1000Hz_rep1.m").write_text("nada util aqui = 'texto';\n")
         rc, _, err = cli(main, copia, "--referencia-osciloscopio", "--id", "x", "-o", tmp_path / "p.json")
         assert rc == 0
-        assert "pulando 'calibracao_1000Hz_rep1.bin' -- osciloscópio 'calibracao_1000Hz_rep1.m': não achei nenhuma forma de onda" in err
+        assert (
+            "pulando 'calibracao_1000Hz_rep1.bin' -- osciloscópio 'calibracao_1000Hz_rep1.m': não achei nenhuma forma de onda"
+            in err
+        )
 
     def test_opcoes_osc_sem_o_modo_sao_erro_de_uso(self, cli, pasta_osc, tmp_path):
         rc, _, err = cli(main, pasta_osc, "--osc-fs", "1e6", "-o", tmp_path / "p.json")
         assert rc == 2 and "--osc-*" in err
 
     def test_osciloscopio_nao_combina_com_resistencia_shunt(self, cli, pasta_osc, tmp_path):
-        rc, _, err = cli(main, pasta_osc, "--referencia-osciloscopio", "--resistencia-shunt", "0.1", "-o", tmp_path / "p.json")
+        rc, _, err = cli(
+            main, pasta_osc, "--referencia-osciloscopio", "--resistencia-shunt", "0.1", "-o", tmp_path / "p.json"
+        )
         assert rc == 2 and "--osc-escala" in err
 
 
 def test_plot_grava_o_grafico_de_diagnostico_ao_lado_do_json(cli, tmp_path):
     pasta = criar_pasta_calibracao(tmp_path / "c", freqs=[470, 1000, 2200, 4700], reps=1)
-    rc, out, err = cli(main, pasta, "--resistencia-shunt", R_SHUNT, "--ganho", "1,10", "--id", "x",
-                       "-o", tmp_path / "p.json", "--plot")
+    rc, out, err = cli(
+        main, pasta, "--resistencia-shunt", R_SHUNT, "--ganho", "1,10", "--id", "x", "-o", tmp_path / "p.json", "--plot"
+    )
     assert rc == 0, err
     png = tmp_path / "p.png"
     assert png.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n" and "Gráfico de diagnóstico salvo" in out
@@ -605,18 +683,23 @@ def test_captura_com_amostras_perdidas_ou_atrasadas_sai_do_perfil(cli, tmp_path,
     """Cabeçalho v4: a PRU contou buffer sobrescrito (amostras perdidas) ou amostras fora do instante -- o ganho
     medido nessa captura não vale. Ruído no SDO só avisa."""
     pasta = criar_pasta_calibracao(tmp_path / "c", freqs=[470, 1000, 2200, 4700], reps=1)
-    for nome, integridade in (("calibracao_1000Hz_rep2.bin", (0, 1, 0)), ("calibracao_2200Hz_rep2.bin", (900, 0, 0)),
-                              ("calibracao_4700Hz_rep2.bin", (0, 0, 5))):
+    for nome, integridade in (
+        ("calibracao_1000Hz_rep2.bin", (0, 1, 0)),
+        ("calibracao_2200Hz_rep2.bin", (900, 0, 0)),
+        ("calibracao_4700Hz_rep2.bin", (0, 0, 5)),
+    ):
         vr, vs = captura_calibracao(float(nome.split("_")[1][:-2]), seed=7)
         escrever_bin(pasta / nome, [vr, vs], (0, 1), (0, 1), ("", "sonda_teste"), versao=4, integridade=integridade)
-    rc, _, err = cli(main, pasta, "--resistencia-shunt", R_SHUNT, "--ganho", "1,10", "--id", "x", "-o", tmp_path / "p.json")
+    rc, _, err = cli(
+        main, pasta, "--resistencia-shunt", R_SHUNT, "--ganho", "1,10", "--id", "x", "-o", tmp_path / "p.json"
+    )
     assert rc == 0, err
     assert "pulando 'calibracao_1000Hz_rep2.bin' -- 1 buffer(s) sobrescrito(s)" in err
     assert "pulando 'calibracao_2200Hz_rep2.bin' -- 900 amostra(s)" in err
     assert "'calibracao_4700Hz_rep2.bin': 5 quadro(s) SPI com ruído" in err
     pontos = ler_json(tmp_path / "p.json")["pontos"]
     n = {alvo: next(p["n"] for p in pontos if abs(p["freq_hz"] / alvo - 1) < 0.03) for alvo in (1000, 2200, 4700)}
-    assert n == {1000: 1, 2200: 1, 4700: 2}                 # as duas primeiras saíram do perfil, a 3ª ficou
+    assert n == {1000: 1, 2200: 1, 4700: 2}  # as duas primeiras saíram do perfil, a 3ª ficou
 
 
 class TestValidacao:
@@ -637,9 +720,16 @@ class TestValidacao:
     def test_comparar_com_outro_perfil_da_o_erro_de_cada_ponto(self, cli, pasta_meta, tmp_path):
         outro = tmp_path / "outro.json"
         f = np.geomspace(50, 1e5, 60)
-        outro.write_text(json.dumps({"id": "quadradas", "tipo": "resposta_frequencia",
-                                     "pontos": [{"freq_hz": float(x), "ganho": float(1.01 * esperado(x))} for x in f]}),
-                         encoding="utf-8")
+        outro.write_text(
+            json.dumps(
+                {
+                    "id": "quadradas",
+                    "tipo": "resposta_frequencia",
+                    "pontos": [{"freq_hz": float(x), "ganho": float(1.01 * esperado(x))} for x in f],
+                }
+            ),
+            encoding="utf-8",
+        )
         rc, out, err = cli(main, pasta_meta, "-o", tmp_path / "p.json", "--comparar-com", outro)
         assert rc == 0, err
         m = re.search(r"Contra 'quadradas': erro rms ([0-9.]+) %", out)

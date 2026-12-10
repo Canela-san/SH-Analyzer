@@ -36,8 +36,13 @@ class CadernoDaSessao(QObject):
 
     mudou = Signal()
 
-    def __init__(self, pasta_da_sessao: Callable[[], Path] = preferencias.pasta_da_sessao, *,
-                 relogio: Callable[[], datetime.datetime] = datetime.datetime.now, parent: QObject | None = None):
+    def __init__(
+        self,
+        pasta_da_sessao: Callable[[], Path] = preferencias.pasta_da_sessao,
+        *,
+        relogio: Callable[[], datetime.datetime] = datetime.datetime.now,
+        parent: QObject | None = None,
+    ):
         super().__init__(parent)
         self.pasta_da_sessao, self.relogio = pasta_da_sessao, relogio
         self.entradas: list[Entrada] = []

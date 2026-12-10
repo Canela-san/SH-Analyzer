@@ -209,6 +209,20 @@ def textos_do_codigo(raiz: Path | None = None) -> dict[str, list[str]]:
     return saida
 
 
-__all__ = ["CHAVE_DO_IDIOMA", "IDIOMAS", "N_", "PSEUDO", "TradutorDoDicionario", "dicionario", "escolha_gravada",
-           "idioma_atual", "idioma_efetivo", "idioma_salvo", "instalar", "muda_ao_reabrir", "mudar_idioma", "t",
-           "textos_do_codigo"]
+__all__ = [
+    "CHAVE_DO_IDIOMA",
+    "IDIOMAS",
+    "N_",
+    "PSEUDO",
+    "TradutorDoDicionario",
+    "dicionario",
+    "escolha_gravada",
+    "idioma_atual",
+    "idioma_efetivo",
+    "idioma_salvo",
+    "instalar",
+    "muda_ao_reabrir",
+    "mudar_idioma",
+    "t",
+    "textos_do_codigo",
+]

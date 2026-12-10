@@ -36,8 +36,9 @@ MAX_PONTOS_COM_MARCADOR = 400
 plt.rcParams["agg.path.chunksize"] = 20_000
 
 
-def pontos_para_plot(y: np.ndarray, fs: float, fator_tempo: float,
-                     max_pontos: int | None = None) -> tuple[np.ndarray, np.ndarray]:
+def pontos_para_plot(
+    y: np.ndarray, fs: float, fator_tempo: float, max_pontos: int | None = None
+) -> tuple[np.ndarray, np.ndarray]:
     """(tempo, valores) para desenhar ``y``. Sem ``max_pontos``, ou até ele, o próprio sinal. Acima, a envoltória: o
     sinal é dividido em ``max_pontos // 2`` colunas e cada uma vira dois pontos, o mínimo e o máximo, ligados por uma
     linha (como no modo de pico de um osciloscópio: nenhum pico some). As amostras que sobram no fim (menos que uma
@@ -52,7 +53,7 @@ def pontos_para_plot(y: np.ndarray, fs: float, fator_tempo: float,
     minimos, maximos = cheias.min(axis=1), cheias.max(axis=1)
     inicios = np.arange(colunas) * por_coluna
     if colunas * por_coluna < n:
-        resto = y[colunas * por_coluna:]
+        resto = y[colunas * por_coluna :]
         minimos, maximos = np.append(minimos, resto.min()), np.append(maximos, resto.max())
         inicios = np.append(inicios, colunas * por_coluna)
     tempo = np.repeat(inicios / fs * fator_tempo, 2)
@@ -69,15 +70,13 @@ def trecho_visivel(n: int, fs: float, fator_tempo: float, x0: float, x1: float) 
     return i0, max(i1, i0)
 
 
-def desenhar_forma_de_onda(ax, y: np.ndarray, fs: float, fator_tempo: float, max_pontos: int | None = None,
-                           **estilo):
+def desenhar_forma_de_onda(ax, y: np.ndarray, fs: float, fator_tempo: float, max_pontos: int | None = None, **estilo):
     """Desenha ``y`` em ``ax`` (todas as amostras, ou a envoltória com ``max_pontos``) e liga o zoom da janela ao
     trecho visível. A cada mudança dos limites do eixo X (zoom, arrasto, "casa"): com a envoltória, o trecho é
     refeito, com as amostras de verdade quando cabem em ``max_pontos``; e, com até MAX_PONTOS_COM_MARCADOR amostras
     visíveis, cada uma ganha um marcador (numa linha à parte, só com elas: marcar milhões de pontos seria lento)."""
-    linha, = ax.plot(*pontos_para_plot(y, fs, fator_tempo, max_pontos), **estilo)
-    marcas, = ax.plot([], [], linestyle="none", marker="o", markersize=3, color=linha.get_color(),
-                      label="_nolegend_")
+    (linha,) = ax.plot(*pontos_para_plot(y, fs, fator_tempo, max_pontos), **estilo)
+    (marcas,) = ax.plot([], [], linestyle="none", marker="o", markersize=3, color=linha.get_color(), label="_nolegend_")
     envoltoria = max_pontos is not None and len(y) > max_pontos
 
     def redesenhar(eixo):
@@ -115,13 +114,20 @@ def rotulo_eixo_grandeza(canais: list[int], grandeza_por_canal: dict[int, int]) 
     return "Valor (unidades mistas -- ver rótulo de cada canal)"
 
 
-def plotar_multicanal(tensoes_por_canal: dict[int, np.ndarray], fs_efetiva: float,
-                       idx_inicio_arquivo: int, infos_espectro: dict | None,
-                       titulo_arquivo: str, caminho_saida: Path | None,
-                       layout: str, rotulo_espectro_y: str,
-                       limite_inferior_db: float | None,
-                       grandeza_por_canal: dict[int, int] | None = None,
-                       idx_fim_arquivo: int | None = None, max_pontos: int | None = None) -> None:
+def plotar_multicanal(
+    tensoes_por_canal: dict[int, np.ndarray],
+    fs_efetiva: float,
+    idx_inicio_arquivo: int,
+    infos_espectro: dict | None,
+    titulo_arquivo: str,
+    caminho_saida: Path | None,
+    layout: str,
+    rotulo_espectro_y: str,
+    limite_inferior_db: float | None,
+    grandeza_por_canal: dict[int, int] | None = None,
+    idx_fim_arquivo: int | None = None,
+    max_pontos: int | None = None,
+) -> None:
     """Plota forma de onda e, se disponível, espectro(s) de 1+ canais. Um
     canal pode ter até 2 espectros simultâneos (--fft e --welch, chaves
     "ciclo"/"welch" em infos_espectro[canal]) -- plotados como curvas
@@ -149,12 +155,16 @@ def plotar_multicanal(tensoes_por_canal: dict[int, np.ndarray], fs_efetiva: floa
         idx_fim_arquivo = idx_inicio_arquivo + n
     fator_tempo, rotulo_tempo = escolher_unidade_tempo(n / fs_efetiva)
     if max_pontos is not None and n > max_pontos:
-        log.info(f"Forma de onda: {n} amostras por canal desenhadas como envoltória mín/máx de {max_pontos} pontos "
-                 f"(nenhum pico some). Na janela, o zoom mostra as amostras de verdade; sem --simplificar/--max-pontos, "
-                 f"todas são desenhadas.")
+        log.info(
+            f"Forma de onda: {n} amostras por canal desenhadas como envoltória mín/máx de {max_pontos} pontos "
+            f"(nenhum pico some). Na janela, o zoom mostra as amostras de verdade; sem --simplificar/--max-pontos, "
+            f"todas são desenhadas."
+        )
     elif n > AVISO_PONTOS:
-        log.info(f"Forma de onda: desenhando todas as {n} amostras por canal, o que pode demorar e usar muita memória; "
-                 f"--simplificar desenha a envoltória mín/máx (rápida, nenhum pico some).")
+        log.info(
+            f"Forma de onda: desenhando todas as {n} amostras por canal, o que pode demorar e usar muita memória; "
+            f"--simplificar desenha a envoltória mín/máx (rápida, nenhum pico some)."
+        )
 
     cores = plt.rcParams["axes.prop_cycle"].by_key()["color"]
     usar_eixo_unico = (n_canais == 1) or (layout == "sobrepostos")
@@ -170,8 +180,16 @@ def plotar_multicanal(tensoes_por_canal: dict[int, np.ndarray], fs_efetiva: floa
         for i, canal in enumerate(canais):
             cor_tempo = "tab:green" if n_canais == 1 else cores[i % len(cores)]
             rotulo = None if n_canais == 1 else f"Canal {canal}"
-            desenhar_forma_de_onda(ax_tempo, tensoes_por_canal[canal], fs_efetiva, fator_tempo, max_pontos,
-                                   color=cor_tempo, linewidth=1.0, label=rotulo)
+            desenhar_forma_de_onda(
+                ax_tempo,
+                tensoes_por_canal[canal],
+                fs_efetiva,
+                fator_tempo,
+                max_pontos,
+                color=cor_tempo,
+                linewidth=1.0,
+                label=rotulo,
+            )
 
         titulo_base = f"Forma de onda -- amostras {idx_inicio_arquivo}..{idx_fim_arquivo} de '{titulo_arquivo}'"
         ax_tempo.set_title(titulo_base if n_canais == 1 else f"{titulo_base} (canais {canais}, sobrepostos)")
@@ -189,7 +207,8 @@ def plotar_multicanal(tensoes_por_canal: dict[int, np.ndarray], fs_efetiva: floa
                 ini_janela = info_ciclo["idx_inicio_local"] / fs_efetiva * fator_tempo
                 fim_janela = info_ciclo["idx_fim_local"] / fs_efetiva * fator_tempo
                 rotulo_sombra = (
-                    f"Janela do ciclo ({info_ciclo['n_ciclos']} ciclo(s))" if n_canais == 1
+                    f"Janela do ciclo ({info_ciclo['n_ciclos']} ciclo(s))"
+                    if n_canais == 1
                     else f"Janela ciclo canal {canal}"
                 )
                 ax_tempo.axvspan(ini_janela, fim_janela, color=cor_sombra, alpha=0.20, label=rotulo_sombra)
@@ -197,7 +216,7 @@ def plotar_multicanal(tensoes_por_canal: dict[int, np.ndarray], fs_efetiva: floa
             if houve_sombra:
                 ax_tempo.legend(loc="upper right", fontsize=9 if n_canais == 1 else 8)
 
-            assert ax_espectro is not None                       # com o espectro, o segundo eixo existe
+            assert ax_espectro is not None  # com o espectro, o segundo eixo existe
             for i, canal in enumerate(canais):
                 metodos_canal = infos_espectro[canal]
                 for metodo, info in metodos_canal.items():
@@ -206,8 +225,14 @@ def plotar_multicanal(tensoes_por_canal: dict[int, np.ndarray], fs_efetiva: floa
                         rotulo_linha = metodo if len(metodos_canal) > 1 else None
                     else:
                         rotulo_linha = f"Canal {canal} ({metodo})"
-                    ax_espectro.plot(info["freqs"], info["amplitude_db"], color=cor_linha, linewidth=1.2,
-                                      linestyle=estilo_metodo[metodo], label=rotulo_linha)
+                    ax_espectro.plot(
+                        info["freqs"],
+                        info["amplitude_db"],
+                        color=cor_linha,
+                        linewidth=1.2,
+                        linestyle=estilo_metodo[metodo],
+                        label=rotulo_linha,
+                    )
 
             metodos_canal0 = infos_espectro[canais[0]]
             if n_canais == 1 and len(metodos_canal0) == 1:
@@ -242,8 +267,9 @@ def plotar_multicanal(tensoes_por_canal: dict[int, np.ndarray], fs_efetiva: floa
         for i, canal in enumerate(canais):
             cor = cores[i % len(cores)]
             ax_tempo = eixos[i, 0]
-            desenhar_forma_de_onda(ax_tempo, tensoes_por_canal[canal], fs_efetiva, fator_tempo, max_pontos,
-                                   color=cor, linewidth=1.0)
+            desenhar_forma_de_onda(
+                ax_tempo, tensoes_por_canal[canal], fs_efetiva, fator_tempo, max_pontos, color=cor, linewidth=1.0
+            )
             ax_tempo.set_title(f"Canal {canal} -- amostras brutas {idx_inicio_arquivo}..{idx_fim_arquivo}")
             ax_tempo.set_xlabel(rotulo_tempo)
             ax_tempo.set_ylabel(rotulo_eixo_grandeza([canal], grandeza_por_canal))
@@ -257,14 +283,24 @@ def plotar_multicanal(tensoes_por_canal: dict[int, np.ndarray], fs_efetiva: floa
                 if info_ciclo is not None:
                     ini_janela = info_ciclo["idx_inicio_local"] / fs_efetiva * fator_tempo
                     fim_janela = info_ciclo["idx_fim_local"] / fs_efetiva * fator_tempo
-                    ax_tempo.axvspan(ini_janela, fim_janela, color=cor, alpha=0.20,
-                                      label=f"Janela do ciclo ({info_ciclo['n_ciclos']} ciclo(s))")
+                    ax_tempo.axvspan(
+                        ini_janela,
+                        fim_janela,
+                        color=cor,
+                        alpha=0.20,
+                        label=f"Janela do ciclo ({info_ciclo['n_ciclos']} ciclo(s))",
+                    )
                     ax_tempo.legend(loc="upper right", fontsize=8)
 
                 for metodo, info in metodos_canal.items():
-                    ax_espectro.plot(info["freqs"], info["amplitude_db"], color=cor, linewidth=1.2,
-                                      linestyle=estilo_metodo[metodo],
-                                      label=metodo if len(metodos_canal) > 1 else None)
+                    ax_espectro.plot(
+                        info["freqs"],
+                        info["amplitude_db"],
+                        color=cor,
+                        linewidth=1.2,
+                        linestyle=estilo_metodo[metodo],
+                        label=metodo if len(metodos_canal) > 1 else None,
+                    )
                 if len(metodos_canal) > 1:
                     ax_espectro.legend(loc="upper right", fontsize=8)
 
@@ -287,7 +323,9 @@ def plotar_multicanal(tensoes_por_canal: dict[int, np.ndarray], fs_efetiva: floa
         log.info(f"Gráfico salvo em '{caminho_saida}'.")
     else:
         plt.show()
-    plt.close(fig)     # o pyplot guarda toda figura aberta: sem isto, quem chama várias vezes (notebook, testes) acumula memória
+    plt.close(
+        fig
+    )  # o pyplot guarda toda figura aberta: sem isto, quem chama várias vezes (notebook, testes) acumula memória
 
 
 def _salvar_ou_mostrar(fig, caminho_saida: Path | None) -> None:
@@ -299,17 +337,30 @@ def _salvar_ou_mostrar(fig, caminho_saida: Path | None) -> None:
     plt.close(fig)
 
 
-def plotar_espectrogramas(dados_por_canal: dict[int, dict], titulo_arquivo: str, caminho_saida: Path | None,
-                          rotulo_nivel: str, rotulo_janela: str | None) -> None:
+def plotar_espectrogramas(
+    dados_por_canal: dict[int, dict],
+    titulo_arquivo: str,
+    caminho_saida: Path | None,
+    rotulo_nivel: str,
+    rotulo_janela: str | None,
+) -> None:
     """Um espectrograma por canal (tempo × frequência, cor = nível em dB), um abaixo do outro."""
     canais = list(dados_por_canal)
     fig, eixos = plt.subplots(len(canais), 1, figsize=(11, 3.6 * len(canais)), squeeze=False)
     for ax, canal in zip(eixos[:, 0], canais):
         d = dados_por_canal[canal]
         nivel = d["db"]
-        piso = np.percentile(nivel, 5)                                      # o piso de ruído não vira uma cor saturada
-        malha = ax.pcolormesh(d["t"], d["f"] / 1000.0, nivel.T, shading="nearest", cmap="viridis",
-                              vmin=piso, vmax=float(nivel.max()), rasterized=True)
+        piso = np.percentile(nivel, 5)  # o piso de ruído não vira uma cor saturada
+        malha = ax.pcolormesh(
+            d["t"],
+            d["f"] / 1000.0,
+            nivel.T,
+            shading="nearest",
+            cmap="viridis",
+            vmin=piso,
+            vmax=float(nivel.max()),
+            rasterized=True,
+        )
         fig.colorbar(malha, ax=ax, label=rotulo_nivel)
         ax.set_ylabel("Frequência (kHz)")
         ax.set_title(f"Canal {canal}" if len(canais) > 1 else f"Espectrograma -- '{titulo_arquivo}'")
@@ -320,8 +371,9 @@ def plotar_espectrogramas(dados_por_canal: dict[int, dict], titulo_arquivo: str,
     _salvar_ou_mostrar(fig, caminho_saida)
 
 
-def plotar_bandas_iec(bandas_por_canal: dict, unidade_por_canal: dict[int, str], titulo_arquivo: str,
-                      caminho_saida: Path | None) -> None:
+def plotar_bandas_iec(
+    bandas_por_canal: dict, unidade_por_canal: dict[int, str], titulo_arquivo: str, caminho_saida: Path | None
+) -> None:
     """Para cada canal: o máximo, o P95 e o RMS de cada banda de 200 Hz (dB re 1 unidade, RMS), e a série no tempo
     das bandas como mapa de cor."""
     canais = list(bandas_por_canal)
@@ -337,16 +389,30 @@ def plotar_bandas_iec(bandas_por_canal: dict, unidade_por_canal: dict[int, str],
         for nome, estilo in (("3s", "--"), ("10min", ":")):
             if nome in b.agregados:
                 p95 = 20 * np.log10(np.maximum(b.estatisticas(nome)["p95"], 1e-12))
-                ax_est.step(b.centros_hz / 1000.0, p95, where="mid", label=f"P95 dos valores de {nome}",
-                            color="tab:purple", linestyle=estilo)
+                ax_est.step(
+                    b.centros_hz / 1000.0,
+                    p95,
+                    where="mid",
+                    label=f"P95 dos valores de {nome}",
+                    color="tab:purple",
+                    linestyle=estilo,
+                )
         ax_est.set_xlabel("Centro da banda (kHz)")
         ax_est.set_ylabel(f"Nível por banda (dB{u}, RMS)")
         ax_est.grid(True, alpha=0.4)
         ax_est.legend(fontsize=8)
         ax_est.set_title(f"Canal {canal}: bandas de {b.largura_hz:g} Hz, {b.descricao_janelas()}", fontsize=9)
         nivel = 20 * np.log10(np.maximum(b.niveis, 1e-12))
-        malha = ax_tempo.pcolormesh(b.tempos_s, b.centros_hz / 1000.0, nivel.T, shading="nearest", cmap="viridis",
-                                    vmin=np.percentile(nivel, 5), vmax=float(nivel.max()), rasterized=True)
+        malha = ax_tempo.pcolormesh(
+            b.tempos_s,
+            b.centros_hz / 1000.0,
+            nivel.T,
+            shading="nearest",
+            cmap="viridis",
+            vmin=np.percentile(nivel, 5),
+            vmax=float(nivel.max()),
+            rasterized=True,
+        )
         fig.colorbar(malha, ax=ax_tempo, label=f"dB{u}")
         ax_tempo.set_xlabel("Tempo (s)")
         ax_tempo.set_ylabel("Centro da banda (kHz)")

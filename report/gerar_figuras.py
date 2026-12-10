@@ -93,7 +93,7 @@ from supraharmonicos.sonda import SONDAS_DIR_PADRAO, carregar_perfil_sonda  # no
 log = logging.getLogger("supraharmonicos.relatorio")
 
 PASTA_FIGURAS = Path(__file__).resolve().parent / "figures"
-CM = 1 / 2.54   # polegadas por centímetro (o matplotlib mede figuras em polegadas)
+CM = 1 / 2.54  # polegadas por centímetro (o matplotlib mede figuras em polegadas)
 
 
 # =====================================================================================================
@@ -102,11 +102,12 @@ CM = 1 / 2.54   # polegadas por centímetro (o matplotlib mede figuras em polega
 @dataclass(frozen=True)
 class Formato:
     """Onde a figura vai morar. ``largura_cm`` é a largura FINAL da figura no documento."""
+
     largura_cm: float
-    fonte_pt: float          # rótulos dos eixos e legenda
-    fonte_ticks_pt: float    # números dos eixos
-    marcador_pt: float       # diâmetro dos pontos medidos
-    linha_pt: float          # curvas
+    fonte_pt: float  # rótulos dos eixos e legenda
+    fonte_ticks_pt: float  # números dos eixos
+    marcador_pt: float  # diâmetro dos pontos medidos
+    linha_pt: float  # curvas
 
 
 FORMATOS = {
@@ -119,11 +120,11 @@ FORMATOS = {
 # Paleta qualitativa de Paul Tol ("bright"), segura para daltonismo e legível em P&B. As cores marcam
 # IDENTIDADE (medido x modelo); o texto fica sempre em TINTA.
 COR = {
-    "tinta": "#222222",       # texto, eixos e dados medidos
+    "tinta": "#222222",  # texto, eixos e dados medidos
     "secundaria": "#666666",  # anotações
-    "grade": "#DDDDDD",       # grade: linha fina e contínua, um tom acima do fundo
-    "modelo": "#4477AA",      # curvas ajustadas/teóricas
-    "destaque": "#EE6677",    # reservado para o 2º conjunto de dados de uma figura
+    "grade": "#DDDDDD",  # grade: linha fina e contínua, um tom acima do fundo
+    "modelo": "#4477AA",  # curvas ajustadas/teóricas
+    "destaque": "#EE6677",  # reservado para o 2º conjunto de dados de uma figura
     "terceira": "#228833",
 }
 
@@ -242,7 +243,7 @@ class Estilo:
     def aplicar(self) -> None:
         f = self.formato
         marcador_decimal = "{,}" if self.idioma == "pt" else "."
-        preambulo = [   # o mesmo que o documento deve carregar, para os números e as fontes baterem
+        preambulo = [  # o mesmo que o documento deve carregar, para os números e as fontes baterem
             r"\usepackage[T1]{fontenc}",
             r"\usepackage{lmodern}",
             r"\usepackage{amsmath}",
@@ -251,55 +252,57 @@ class Estilo:
             rf"\sisetup{{output-decimal-marker={marcador_decimal}, group-minimum-digits=4}}",
         ]
         plt.rcdefaults()
-        plt.rcParams.update({
-            "text.usetex": self.usar_latex,
-            "text.latex.preamble": "\n".join(preambulo),
-            "font.family": "serif",
-            "font.serif": ["Latin Modern Roman", "Computer Modern Roman", "DejaVu Serif"],
-            "mathtext.fontset": "cm",
-            "font.size": f.fonte_pt,
-            "axes.labelsize": f.fonte_pt,
-            "legend.fontsize": f.fonte_ticks_pt,
-            "xtick.labelsize": f.fonte_ticks_pt,
-            "ytick.labelsize": f.fonte_ticks_pt,
-            "axes.unicode_minus": True,
-            "axes.formatter.use_mathtext": True,
-            "axes.edgecolor": COR["tinta"],
-            "axes.labelcolor": COR["tinta"],
-            "axes.linewidth": 0.6,
-            "axes.grid": True,
-            "axes.grid.which": "major",
-            "axes.axisbelow": True,
-            "grid.color": COR["grade"],
-            "grid.linewidth": 0.4,
-            "grid.linestyle": "-",
-            "xtick.color": COR["tinta"],
-            "ytick.color": COR["tinta"],
-            "xtick.direction": "in",
-            "ytick.direction": "in",
-            "xtick.top": True,
-            "ytick.right": True,
-            "xtick.major.width": 0.6,
-            "ytick.major.width": 0.6,
-            "xtick.minor.width": 0.4,
-            "ytick.minor.width": 0.4,
-            "xtick.major.size": 3.0,
-            "ytick.major.size": 3.0,
-            "xtick.minor.size": 1.6,
-            "ytick.minor.size": 1.6,
-            "lines.linewidth": f.linha_pt,
-            "lines.markersize": f.marcador_pt,
-            "legend.frameon": True,
-            "legend.framealpha": 0.92,
-            "legend.edgecolor": COR["grade"],
-            "legend.fancybox": False,
-            "legend.borderpad": 0.4,
-            "legend.handlelength": 2.4,
-            "figure.dpi": 150,
-            "savefig.dpi": 300,
-            "pdf.fonttype": 42,       # fontes embutidas como TrueType (exigência comum de revistas) quando sem LaTeX
-            "savefig.transparent": False,
-        })
+        plt.rcParams.update(
+            {
+                "text.usetex": self.usar_latex,
+                "text.latex.preamble": "\n".join(preambulo),
+                "font.family": "serif",
+                "font.serif": ["Latin Modern Roman", "Computer Modern Roman", "DejaVu Serif"],
+                "mathtext.fontset": "cm",
+                "font.size": f.fonte_pt,
+                "axes.labelsize": f.fonte_pt,
+                "legend.fontsize": f.fonte_ticks_pt,
+                "xtick.labelsize": f.fonte_ticks_pt,
+                "ytick.labelsize": f.fonte_ticks_pt,
+                "axes.unicode_minus": True,
+                "axes.formatter.use_mathtext": True,
+                "axes.edgecolor": COR["tinta"],
+                "axes.labelcolor": COR["tinta"],
+                "axes.linewidth": 0.6,
+                "axes.grid": True,
+                "axes.grid.which": "major",
+                "axes.axisbelow": True,
+                "grid.color": COR["grade"],
+                "grid.linewidth": 0.4,
+                "grid.linestyle": "-",
+                "xtick.color": COR["tinta"],
+                "ytick.color": COR["tinta"],
+                "xtick.direction": "in",
+                "ytick.direction": "in",
+                "xtick.top": True,
+                "ytick.right": True,
+                "xtick.major.width": 0.6,
+                "ytick.major.width": 0.6,
+                "xtick.minor.width": 0.4,
+                "ytick.minor.width": 0.4,
+                "xtick.major.size": 3.0,
+                "ytick.major.size": 3.0,
+                "xtick.minor.size": 1.6,
+                "ytick.minor.size": 1.6,
+                "lines.linewidth": f.linha_pt,
+                "lines.markersize": f.marcador_pt,
+                "legend.frameon": True,
+                "legend.framealpha": 0.92,
+                "legend.edgecolor": COR["grade"],
+                "legend.fancybox": False,
+                "legend.borderpad": 0.4,
+                "legend.handlelength": 2.4,
+                "figure.dpi": 150,
+                "savefig.dpi": 300,
+                "pdf.fonttype": 42,  # fontes embutidas como TrueType (exigência comum de revistas) quando sem LaTeX
+                "savefig.transparent": False,
+            }
+        )
 
     def t(self, chave: str) -> str:
         return TEXTOS[self.idioma][chave]
@@ -326,6 +329,7 @@ class Estilo:
 
     def formatador(self, casas: int | None = None) -> FuncFormatter:
         """Ticks lineares com o separador decimal do idioma (``casas=None``: o mínimo que distingue os ticks)."""
+
         def formatar(valor, _pos):
             if casas is None:
                 n = 0
@@ -334,6 +338,7 @@ class Estilo:
             else:
                 n = casas
             return self.num(0.0 if abs(valor) < 1e-12 else valor, n)
+
         return FuncFormatter(formatar)
 
 
@@ -343,8 +348,8 @@ class Estilo:
 @dataclass
 class Resultado:
     figura: plt.Figure
-    macros: dict[str, str] = field(default_factory=dict)        # nome da macro LaTeX -> conteúdo
-    comentarios: list[str] = field(default_factory=list)        # vão no topo do .tex (rastreabilidade)
+    macros: dict[str, str] = field(default_factory=dict)  # nome da macro LaTeX -> conteúdo
+    comentarios: list[str] = field(default_factory=list)  # vão no topo do .tex (rastreabilidade)
     # Figura de TELA (README), não de documento: vai para este arquivo fixo, fora do --formato/--idioma, e é salva
     # com estes rcParams sobre os padrões do matplotlib (os rótulos dos eixos só são criados no savefig).
     destino: Path | None = None
@@ -358,6 +363,7 @@ def figura(nome: str, descricao: str):
     def registrar(funcao: Callable[[Estilo], Resultado]):
         FIGURAS[nome] = (funcao, descricao)
         return funcao
+
     return registrar
 
 
@@ -383,7 +389,7 @@ def mag_db_ordem1(f, k, fc):
 def mag_db_ordem2(f, k, f0, q):
     """|H(j2πf)| em dB de H(s) = K ω0² / (s² + (ω0/Q) s + ω0²)."""
     x = f / f0
-    return 20 * np.log10(k) - 10 * np.log10((1 - x ** 2) ** 2 + (x / q) ** 2)
+    return 20 * np.log10(k) - 10 * np.log10((1 - x**2) ** 2 + (x / q) ** 2)
 
 
 def mag_db_ordem2_polo(f, k, f0, q, fp):
@@ -394,13 +400,14 @@ def mag_db_ordem2_polo(f, k, f0, q, fp):
 @dataclass
 class Ajuste:
     """Resultado de um ajuste por mínimos quadrados em dB."""
+
     nome: str
     parametros: np.ndarray
     covariancia: np.ndarray
     residuos_db: np.ndarray
-    sigma_residuo_db: float    # desvio-padrão dos resíduos (com graus de liberdade descontados)
+    sigma_residuo_db: float  # desvio-padrão dos resíduos (com graus de liberdade descontados)
     bic: float
-    pesos_medidos: bool        # True: incerteza por ponto veio das repetições; False: estimada pelos resíduos
+    pesos_medidos: bool  # True: incerteza por ponto veio das repetições; False: estimada pelos resíduos
 
     @property
     def incertezas(self) -> np.ndarray:
@@ -413,15 +420,17 @@ class Ajuste:
 
 
 def _ajustar(nome, modelo, f, y_db, p0, limites, sigma_db) -> Ajuste:
-    parametros, cov = curve_fit(modelo, f, y_db, p0=p0, bounds=limites, sigma=sigma_db,
-                                absolute_sigma=sigma_db is not None, maxfev=50_000)
+    parametros, cov = curve_fit(
+        modelo, f, y_db, p0=p0, bounds=limites, sigma=sigma_db, absolute_sigma=sigma_db is not None, maxfev=50_000
+    )
     residuos = y_db - modelo(f, *parametros)
     n, k = len(f), len(parametros)
-    rss = float(np.sum(residuos ** 2)) if sigma_db is None else float(np.sum((residuos / sigma_db) ** 2))
+    rss = float(np.sum(residuos**2)) if sigma_db is None else float(np.sum((residuos / sigma_db) ** 2))
     # BIC gaussiano: com pesos medidos, o termo de ajuste é o χ²; sem eles, n·ln(RSS/n).
     bic = (rss if sigma_db is not None else n * math.log(rss / n)) + k * math.log(n)
-    return Ajuste(nome, parametros, cov, residuos, float(np.sqrt(np.sum(residuos ** 2) / (n - k))), bic,
-                  sigma_db is not None)
+    return Ajuste(
+        nome, parametros, cov, residuos, float(np.sqrt(np.sum(residuos**2) / (n - k))), bic, sigma_db is not None
+    )
 
 
 def ajustar_passa_baixa(f: np.ndarray, ganho: np.ndarray, sigma_db: np.ndarray | None = None) -> dict[str, Ajuste]:
@@ -429,22 +438,30 @@ def ajustar_passa_baixa(f: np.ndarray, ganho: np.ndarray, sigma_db: np.ndarray |
     constante tem o mesmo peso em toda a faixa). Sem ``sigma_db``, todos os pontos pesam igual e a incerteza
     dos parâmetros vem da dispersão dos resíduos (supõe o modelo correto)."""
     y = 20 * np.log10(ganho)
-    k0 = float(np.median(ganho[f <= f.min() * 20]))                  # patamar de baixa frequência
+    k0 = float(np.median(ganho[f <= f.min() * 20]))  # patamar de baixa frequência
     abaixo = np.nonzero(y <= 20 * np.log10(k0) - 3)[0]
-    f3 = float(f[abaixo[0]]) if len(abaixo) else float(f.max())       # estimativa grosseira de f-3dB
+    f3 = float(f[abaixo[0]]) if len(abaixo) else float(f.max())  # estimativa grosseira de f-3dB
     fmax = float(f.max())
     return {
         "ordem1": _ajustar("1ª ordem", mag_db_ordem1, f, y, [k0, f3], ([0.1, f.min()], [10, 100 * fmax]), sigma_db),
-        "ordem2": _ajustar("2ª ordem", mag_db_ordem2, f, y, [k0, f3 / 0.7, 0.6],
-                           ([0.1, f.min(), 0.05], [10, 100 * fmax, 20]), sigma_db),
-        "ordem2_polo": _ajustar("2ª ordem + polo real", mag_db_ordem2_polo, f, y, [k0, f3 / 0.7, 0.6, 3 * fmax],
-                                ([0.1, f.min(), 0.05, f.min()], [10, 100 * fmax, 20, 1e4 * fmax]), sigma_db),
+        "ordem2": _ajustar(
+            "2ª ordem", mag_db_ordem2, f, y, [k0, f3 / 0.7, 0.6], ([0.1, f.min(), 0.05], [10, 100 * fmax, 20]), sigma_db
+        ),
+        "ordem2_polo": _ajustar(
+            "2ª ordem + polo real",
+            mag_db_ordem2_polo,
+            f,
+            y,
+            [k0, f3 / 0.7, 0.6, 3 * fmax],
+            ([0.1, f.min(), 0.05, f.min()], [10, 100 * fmax, 20, 1e4 * fmax]),
+            sigma_db,
+        ),
     }
 
 
 def freq_menos_3db(f0: float, q: float) -> float:
     """Frequência em que o 2ª ordem cai 3 dB abaixo do patamar K: |H|²/K² = 1/2 -> u² + (1/Q² − 2)u − 1 = 0, u = (f/f0)²."""
-    b = 1 / q ** 2 - 2
+    b = 1 / q**2 - 2
     return f0 * math.sqrt((-b + math.sqrt(b * b + 4)) / 2)
 
 
@@ -472,24 +489,24 @@ def com_incerteza(valor: float, sigma: float, escala: float = 1.0) -> str:
     if not (sigma > 0 and math.isfinite(sigma)):
         return f"{valor:.6g}"
     casas = max(0, 1 - math.floor(math.log10(sigma)))
-    digitos = round(sigma * 10 ** casas)
-    if digitos >= 100 and casas > 0:   # 0,0996 arredonda para "100": vira 0,10, com dois algarismos de novo
+    digitos = round(sigma * 10**casas)
+    if digitos >= 100 and casas > 0:  # 0,0996 arredonda para "100": vira 0,10, com dois algarismos de novo
         casas -= 1
-        digitos = round(sigma * 10 ** casas)
+        digitos = round(sigma * 10**casas)
     return f"{valor:.{casas}f}({digitos})"
 
 
 # =====================================================================================================
 # Figuras
 # =====================================================================================================
-PERFIL_CADEIA_TENSAO = SONDAS_DIR_PADRAO / "cadeia_tensao.json"            # T3 de 19/10: 100 kS/s, até 45 kHz
+PERFIL_CADEIA_TENSAO = SONDAS_DIR_PADRAO / "cadeia_tensao.json"  # T3 de 19/10: 100 kS/s, até 45 kHz
 PERFIL_CADEIA_TENSAO_312K = SONDAS_DIR_PADRAO / "cadeia_tensao_312k.json"  # T3 de 22/10: 312,5 kS/s, até 140 kHz
 PERFIL_CADEIA_TENSAO_FASE = SONDAS_DIR_PADRAO / "cadeia_tensao_fase.json"  # T3f de 22/10: ondas quadradas, com a fase
 
 
 def _cadeia_tensao(caminho: Path = PERFIL_CADEIA_TENSAO):
     """Pontos do perfil da cadeia de tensão e os ajustes de passa-baixa: (perfil, f, ganho, ajustes)."""
-    perfil = carregar_perfil_sonda(caminho)                        # valida o arquivo como o adc_tool.py faria
+    perfil = carregar_perfil_sonda(caminho)  # valida o arquivo como o adc_tool.py faria
     dados = json.loads(caminho.read_text(encoding="utf-8"))
     pontos = sorted(dados["pontos"], key=lambda p: p["freq_hz"])
     f = np.array([p["freq_hz"] for p in pontos], dtype=float)
@@ -503,7 +520,9 @@ def _cadeia_tensao(caminho: Path = PERFIL_CADEIA_TENSAO):
     return perfil, f, g, ajustar_passa_baixa(f, g, sigma_db)
 
 
-@figura("perfil_cadeia_tensao", "Resposta em frequência da cadeia de tensão (T3) com o ajuste de um passa-baixa de 2ª ordem")
+@figura(
+    "perfil_cadeia_tensao", "Resposta em frequência da cadeia de tensão (T3) com o ajuste de um passa-baixa de 2ª ordem"
+)
 def perfil_cadeia_tensao(estilo: Estilo) -> Resultado:
     perfil, f, g, ajustes = _cadeia_tensao()
     aj = ajustes["ordem2"]
@@ -515,37 +534,68 @@ def perfil_cadeia_tensao(estilo: Estilo) -> Resultado:
 
     melhor = min(ajustes.values(), key=lambda a: a.bic)
     for a in ajustes.values():
-        log.info(f"  {a.nome:22s} BIC = {a.bic:8.1f}   (ΔBIC = {a.bic - aj.bic:+7.1f} em relação à 2ª ordem)   "
-                 f"resíduo = {a.sigma_residuo_db:.3f} dB")
+        log.info(
+            f"  {a.nome:22s} BIC = {a.bic:8.1f}   (ΔBIC = {a.bic - aj.bic:+7.1f} em relação à 2ª ordem)   "
+            f"resíduo = {a.sigma_residuo_db:.3f} dB"
+        )
     if melhor is not aj and aj.bic - melhor.bic > 10:
         log.warning(f"o modelo '{melhor.nome}' explica os dados decisivamente melhor que a 2ª ordem (ΔBIC > 10).")
-    log.info(f"  2ª ordem: K = {k:.5f} ± {sk:.5f}; f0 = {f0:.1f} ± {sf0:.1f} Hz; Q = {q:.4f} ± {sq:.4f}; "
-             f"f-3dB = {f3:.1f} ± {sf3:.1f} Hz; corr(f0, Q) = {aj.correlacao[1, 2]:+.2f}")
+    log.info(
+        f"  2ª ordem: K = {k:.5f} ± {sk:.5f}; f0 = {f0:.1f} ± {sf0:.1f} Hz; Q = {q:.4f} ± {sq:.4f}; "
+        f"f-3dB = {f3:.1f} ± {sf3:.1f} Hz; corr(f0, Q) = {aj.correlacao[1, 2]:+.2f}"
+    )
 
     # ---- figura: ganho (com o modelo tracejado ao fundo) e resíduos ---------------------------------
     fig = estilo.nova_figura(0.66)
     eixo, eixo_res = fig.subplots(2, 1, sharex=True, gridspec_kw={"height_ratios": [3.2, 1], "hspace": 0.04})
-    xmin, xmax = f.min() / 1.25, f.max() * 1.12     # o modelo vai um pouco além dos pontos, sem extrapolar longe
+    xmin, xmax = f.min() / 1.25, f.max() * 1.12  # o modelo vai um pouco além dos pontos, sem extrapolar longe
     fm = np.geomspace(xmin, xmax, 600)
     y = 20 * np.log10(g)
     ym = mag_db_ordem2(fm, *aj.parametros)
 
-    curva_modelo, = eixo.plot(fm, ym, color=COR["modelo"], linestyle=(0, (5, 3)), alpha=0.6, zorder=2,
-                              label=estilo.t("ajuste_2a"))
-    pontos_medidos, = eixo.plot(f, y, linestyle="none", marker="o", color=COR["tinta"], markeredgecolor="white",
-                                markeredgewidth=0.5, zorder=3, label=estilo.t("medido"))
+    (curva_modelo,) = eixo.plot(
+        fm, ym, color=COR["modelo"], linestyle=(0, (5, 3)), alpha=0.6, zorder=2, label=estilo.t("ajuste_2a")
+    )
+    (pontos_medidos,) = eixo.plot(
+        f,
+        y,
+        linestyle="none",
+        marker="o",
+        color=COR["tinta"],
+        markeredgecolor="white",
+        markeredgewidth=0.5,
+        zorder=3,
+        label=estilo.t("medido"),
+    )
 
     # Frequência de -3 dB do modelo: guia fina até a curva, com o valor ao lado.
     y3 = 20 * np.log10(k) - 3
     eixo.plot([f3, f3], [-100, y3], color=COR["secundaria"], linewidth=0.5, linestyle=(0, (1, 1.5)), zorder=1)
-    eixo.plot([f3], [y3], marker="o", markersize=estilo.formato.marcador_pt * 0.9, markerfacecolor="white",
-              markeredgecolor=COR["modelo"], markeredgewidth=0.8, linestyle="none", zorder=4)
+    eixo.plot(
+        [f3],
+        [y3],
+        marker="o",
+        markersize=estilo.formato.marcador_pt * 0.9,
+        markerfacecolor="white",
+        markeredgecolor=COR["modelo"],
+        markeredgewidth=0.8,
+        linestyle="none",
+        zorder=4,
+    )
     rotulo_f3 = r"$f_{-3\,\mathrm{dB}}$ = " + estilo.qty(f3 / 1e3, 1, r"\kilo\hertz", "kHz")
-    eixo.annotate(rotulo_f3, xy=(f3, y3), xytext=(-6, -4), textcoords="offset points", ha="right", va="top",
-                  color=COR["secundaria"], fontsize=estilo.formato.fonte_ticks_pt)
+    eixo.annotate(
+        rotulo_f3,
+        xy=(f3, y3),
+        xytext=(-6, -4),
+        textcoords="offset points",
+        ha="right",
+        va="top",
+        color=COR["secundaria"],
+        fontsize=estilo.formato.fonte_ticks_pt,
+    )
 
     eixo.set_ylim(min(y.min(), ym.min()) - 0.8, max(1.0, y.max() + 0.6))
-    eixo.yaxis.set_major_locator(MultipleLocator(3))     # passos de 3 dB: a linha de -3 dB cai na grade
+    eixo.yaxis.set_major_locator(MultipleLocator(3))  # passos de 3 dB: a linha de -3 dB cai na grade
     eixo.yaxis.set_minor_locator(MultipleLocator(1))
     eixo.yaxis.set_major_formatter(estilo.formatador(0))
     eixo.set_ylabel(estilo.t("ganho_norm"))
@@ -553,8 +603,17 @@ def perfil_cadeia_tensao(estilo: Estilo) -> Resultado:
 
     lim = max(0.3, 1.25 * float(np.max(np.abs(aj.residuos_db))))
     eixo_res.axhline(0, color=COR["modelo"], linewidth=0.6, alpha=0.8, zorder=2)
-    eixo_res.plot(f, aj.residuos_db, linestyle="none", marker="o", color=COR["tinta"], markeredgecolor="white",
-                  markeredgewidth=0.5, markersize=estilo.formato.marcador_pt * 0.8, zorder=3)
+    eixo_res.plot(
+        f,
+        aj.residuos_db,
+        linestyle="none",
+        marker="o",
+        color=COR["tinta"],
+        markeredgecolor="white",
+        markeredgewidth=0.5,
+        markersize=estilo.formato.marcador_pt * 0.8,
+        zorder=3,
+    )
     eixo_res.set_ylim(-lim, lim)
     eixo_res.yaxis.set_major_locator(MaxNLocator(nbins=3, symmetric=True, steps=[1, 2, 2.5, 5, 10]))
     eixo_res.yaxis.set_major_formatter(estilo.formatador())
@@ -588,8 +647,11 @@ def perfil_cadeia_tensao(estilo: Estilo) -> Resultado:
     comentarios = [
         f"Perfil: {PERFIL_CADEIA_TENSAO.relative_to(RAIZ)} ({perfil.id}; {len(f)} pontos)",
         "Modelo: |H(j2πf)| de H(s) = K ω0² / (s² + (ω0/Q) s + ω0²), mínimos quadrados em dB "
-        + ("ponderados pelo desvio entre repetições" if aj.pesos_medidos
-           else "com pesos iguais (n = 1 por ponto: incertezas estimadas pela dispersão dos resíduos)"),
+        + (
+            "ponderados pelo desvio entre repetições"
+            if aj.pesos_medidos
+            else "com pesos iguais (n = 1 por ponto: incertezas estimadas pela dispersão dos resíduos)"
+        ),
         f"K = {k:.6f} ± {sk:.6f}; f0 = {f0:.2f} ± {sf0:.2f} Hz; Q = {q:.5f} ± {sq:.5f}; f-3dB = {f3:.2f} ± {sf3:.2f} Hz",
         f"Polos/(2π): {p1.real:.1f} ± j{abs(p1.imag):.1f} Hz; corr(f0, Q) = {aj.correlacao[1, 2]:+.3f}",
         "BIC: " + "; ".join(f"{a.nome} {a.bic:.1f}" for a in ajustes.values()),
@@ -614,8 +676,8 @@ def perfil_cadeia_tensao_comparacao(estilo: Estilo) -> Resultado:
         log.warning(f"o modelo '{melhor.nome}' explica os dados decisivamente melhor que a 2ª ordem (ΔBIC > 10).")
 
     ya, yn = 20 * np.log10(ga), 20 * np.log10(gn)
-    dif = ya - np.interp(np.log(fa), np.log(fn), yn)              # antigo - novo, nas frequências do antigo (em comum)
-    dif_rms = float(np.sqrt(np.mean(dif ** 2)))
+    dif = ya - np.interp(np.log(fa), np.log(fn), yn)  # antigo - novo, nas frequências do antigo (em comum)
+    dif_rms = float(np.sqrt(np.mean(dif**2)))
     disp_a = float(np.std(ga[fa < 1000], ddof=1) / np.mean(ga[fa < 1000]))
     disp_n = float(np.std(gn[fn < 1000], ddof=1) / np.mean(gn[fn < 1000]))
 
@@ -623,12 +685,37 @@ def perfil_cadeia_tensao_comparacao(estilo: Estilo) -> Resultado:
     eixo, eixo_dif = fig.subplots(2, 1, sharex=True, gridspec_kw={"height_ratios": [3.2, 1.1], "hspace": 0.04})
     xmin, xmax = min(fa.min(), fn.min()) / 1.25, fn.max() * 1.15
     fm = np.geomspace(xmin, xmax, 600)
-    curva, = eixo.plot(fm, mag_db_ordem2(fm, *aj.parametros), color=COR["modelo"], linestyle=(0, (5, 3)), alpha=0.6,
-                       zorder=2, label=estilo.t("ajuste_2a_novo"))
-    novo, = eixo.plot(fn, yn, linestyle="none", marker="o", color=COR["tinta"], markeredgecolor="white",
-                      markeredgewidth=0.5, zorder=3, label=estilo.t("perfil_novo"))
-    antigo, = eixo.plot(fa, ya, linestyle="none", marker="s", markerfacecolor="none", markeredgecolor=COR["destaque"],
-                        markeredgewidth=0.9, zorder=4, label=estilo.t("perfil_antigo"))
+    (curva,) = eixo.plot(
+        fm,
+        mag_db_ordem2(fm, *aj.parametros),
+        color=COR["modelo"],
+        linestyle=(0, (5, 3)),
+        alpha=0.6,
+        zorder=2,
+        label=estilo.t("ajuste_2a_novo"),
+    )
+    (novo,) = eixo.plot(
+        fn,
+        yn,
+        linestyle="none",
+        marker="o",
+        color=COR["tinta"],
+        markeredgecolor="white",
+        markeredgewidth=0.5,
+        zorder=3,
+        label=estilo.t("perfil_novo"),
+    )
+    (antigo,) = eixo.plot(
+        fa,
+        ya,
+        linestyle="none",
+        marker="s",
+        markerfacecolor="none",
+        markeredgecolor=COR["destaque"],
+        markeredgewidth=0.9,
+        zorder=4,
+        label=estilo.t("perfil_antigo"),
+    )
     eixo.axvline(fa.max(), color=COR["secundaria"], linewidth=0.5, linestyle=(0, (1, 1.5)), zorder=1)
     eixo.set_ylim(min(yn.min(), ya.min()) - 2, 2)
     eixo.yaxis.set_major_locator(MultipleLocator(6))
@@ -638,8 +725,17 @@ def perfil_cadeia_tensao_comparacao(estilo: Estilo) -> Resultado:
     eixo.legend(handles=[novo, antigo, curva], loc="lower left")
 
     eixo_dif.axhline(0, color=COR["modelo"], linewidth=0.6, alpha=0.8, zorder=2)
-    eixo_dif.plot(fa, dif, linestyle="none", marker="s", markerfacecolor="none", markeredgecolor=COR["destaque"],
-                  markeredgewidth=0.9, markersize=estilo.formato.marcador_pt * 0.9, zorder=3)
+    eixo_dif.plot(
+        fa,
+        dif,
+        linestyle="none",
+        marker="s",
+        markerfacecolor="none",
+        markeredgecolor=COR["destaque"],
+        markeredgewidth=0.9,
+        markersize=estilo.formato.marcador_pt * 0.9,
+        zorder=3,
+    )
     lim = max(0.3, 1.25 * float(np.max(np.abs(dif))))
     eixo_dif.set_ylim(-lim, lim)
     eixo_dif.yaxis.set_major_locator(MaxNLocator(nbins=3, symmetric=True, steps=[1, 2, 2.5, 5, 10]))
@@ -653,10 +749,14 @@ def perfil_cadeia_tensao_comparacao(estilo: Estilo) -> Resultado:
     eixo_dif.set_xlabel(estilo.t("frequencia"))
     fig.align_ylabels([eixo, eixo_dif])
 
-    log.info(f"  novo: K = {k:.5f} ± {sk:.5f}; f0 = {f0:.1f} ± {sf0:.1f} Hz; Q = {q:.4f} ± {sq:.4f}; "
-             f"f-3dB = {f3:.1f} ± {sf3:.1f} Hz; resíduo {aj.sigma_residuo_db:.3f} dB; em {fn.max():.0f} Hz: {yn[-1]:.1f} dB")
-    log.info(f"  antigo - novo: {dif_rms:.3f} dB rms, pior {dif[np.argmax(np.abs(dif))]:+.3f} dB; dispersão abaixo de "
-             f"1 kHz: {100 * disp_a:.2f} % (antigo) e {100 * disp_n:.2f} % (novo)")
+    log.info(
+        f"  novo: K = {k:.5f} ± {sk:.5f}; f0 = {f0:.1f} ± {sf0:.1f} Hz; Q = {q:.4f} ± {sq:.4f}; "
+        f"f-3dB = {f3:.1f} ± {sf3:.1f} Hz; resíduo {aj.sigma_residuo_db:.3f} dB; em {fn.max():.0f} Hz: {yn[-1]:.1f} dB"
+    )
+    log.info(
+        f"  antigo - novo: {dif_rms:.3f} dB rms, pior {dif[np.argmax(np.abs(dif))]:+.3f} dB; dispersão abaixo de "
+        f"1 kHz: {100 * disp_a:.2f} % (antigo) e {100 * disp_n:.2f} % (novo)"
+    )
     macros = {
         "CadeiaTensaoNovaNpontos": str(len(fn)),
         "CadeiaTensaoNovaFmax": rf"\qty{{{fn.max() / 1e3:.0f}}}{{\kilo\hertz}}",
@@ -670,10 +770,12 @@ def perfil_cadeia_tensao_comparacao(estilo: Estilo) -> Resultado:
         "CadeiaTensaoDispersaoAntiga": rf"\qty{{{100 * disp_a:.2f}}}{{\percent}}",
         "CadeiaTensaoDispersaoNova": rf"\qty{{{100 * disp_n:.2f}}}{{\percent}}",
     }
-    comentarios = [f"Perfis: {PERFIL_CADEIA_TENSAO.relative_to(RAIZ)} (19/10, 100 kS/s, ±10,24 V) e "
-                   f"{PERFIL_CADEIA_TENSAO_312K.relative_to(RAIZ)} ({perfil.id}: 22/10, 312,5 kS/s, ±2,56 V)",
-                   "Diferença: o perfil novo interpolado em log f, nas frequências do antigo (50 Hz a 45 kHz).",
-                   "BIC do novo: " + "; ".join(f"{a.nome} {a.bic:.1f}" for a in ajustes.values())]
+    comentarios = [
+        f"Perfis: {PERFIL_CADEIA_TENSAO.relative_to(RAIZ)} (19/10, 100 kS/s, ±10,24 V) e "
+        f"{PERFIL_CADEIA_TENSAO_312K.relative_to(RAIZ)} ({perfil.id}: 22/10, 312,5 kS/s, ±2,56 V)",
+        "Diferença: o perfil novo interpolado em log f, nas frequências do antigo (50 Hz a 45 kHz).",
+        "BIC do novo: " + "; ".join(f"{a.nome} {a.bic:.1f}" for a in ajustes.values()),
+    ]
     return Resultado(fig, macros, comentarios)
 
 
@@ -699,8 +801,13 @@ def _cadeia_tensao_fase(caminho: Path = PERFIL_CADEIA_TENSAO_FASE):
         k = float(achado.group(1))
     else:
         baixos = f < 2000
-        k = float(np.exp(np.average(np.log(g[baixos] / np.abs(h_segunda_ordem(f[baixos], f0, q, polo))),
-                                    weights=1 / s_ln[baixos] ** 2)))
+        k = float(
+            np.exp(
+                np.average(
+                    np.log(g[baixos] / np.abs(h_segunda_ordem(f[baixos], f0, q, polo))), weights=1 / s_ln[baixos] ** 2
+                )
+            )
+        )
     return perfil, dados, f, g / k, s_ln, fase, s_fase, k, (f0, q, polo)
 
 
@@ -719,7 +826,9 @@ def _eixo_log_frequencia(eixo, estilo: Estilo, xmin: float, xmax: float) -> None
     eixo.set_xlabel(estilo.t("frequencia"))
 
 
-@figura("perfil_cadeia_tensao_fase", "T3f: magnitude e fase da cadeia de tensão por ondas quadradas (Bode, com o ajuste)")
+@figura(
+    "perfil_cadeia_tensao_fase", "T3f: magnitude e fase da cadeia de tensão por ondas quadradas (Bode, com o ajuste)"
+)
 def perfil_cadeia_tensao_fase(estilo: Estilo) -> Resultado:
     perfil, dados, f, g, s_ln, fase, s_fase, k, (f0, q, polo) = _cadeia_tensao_fase()
     modelo = dados["resposta_fase"]["segunda_ordem"]
@@ -727,26 +836,59 @@ def perfil_cadeia_tensao_fase(estilo: Estilo) -> Resultado:
     capturas = dados["resposta_fase"]["capturas"]
 
     fig = estilo.nova_figura(1.05)
-    mag, res_mag, ang, res_ang = fig.subplots(4, 1, sharex=True,
-                                              gridspec_kw={"height_ratios": [3, 1.15, 3, 1.15], "hspace": 0.05})
+    mag, res_mag, ang, res_ang = fig.subplots(
+        4, 1, sharex=True, gridspec_kw={"height_ratios": [3, 1.15, 3, 1.15], "hspace": 0.05}
+    )
     xmin, xmax = f.min() / 1.3, f.max() * 1.25
     fm = np.geomspace(xmin, xmax, 600)
     hm = h_segunda_ordem(fm, f0, q, polo)
-    estilo_pontos = dict(linestyle="none", marker="o", color=COR["tinta"], markeredgecolor="white",
-                         markeredgewidth=0.5, zorder=3)
-    estilo_barras = dict(fmt="o", color=COR["tinta"], ecolor=COR["tinta"], elinewidth=0.6, capsize=1.2,
-                         markeredgecolor="white", markeredgewidth=0.5, markersize=estilo.formato.marcador_pt * 0.8,
-                         zorder=3)
+    estilo_pontos = dict(
+        linestyle="none", marker="o", color=COR["tinta"], markeredgecolor="white", markeredgewidth=0.5, zorder=3
+    )
+    estilo_barras = dict(
+        fmt="o",
+        color=COR["tinta"],
+        ecolor=COR["tinta"],
+        elinewidth=0.6,
+        capsize=1.2,
+        markeredgecolor="white",
+        markeredgewidth=0.5,
+        markersize=estilo.formato.marcador_pt * 0.8,
+        zorder=3,
+    )
 
-    curva, = mag.plot(fm, DB_POR_NEPER * np.log(np.abs(hm)), color=COR["modelo"], linestyle=(0, (5, 3)), alpha=0.7,
-                      zorder=2, label=estilo.t("ajuste_2a_polo"))
-    medidos, = mag.plot(f, DB_POR_NEPER * np.log(g), label=estilo.t("medido_quadradas"), **estilo_pontos)
+    (curva,) = mag.plot(
+        fm,
+        DB_POR_NEPER * np.log(np.abs(hm)),
+        color=COR["modelo"],
+        linestyle=(0, (5, 3)),
+        alpha=0.7,
+        zorder=2,
+        label=estilo.t("ajuste_2a_polo"),
+    )
+    (medidos,) = mag.plot(f, DB_POR_NEPER * np.log(g), label=estilo.t("medido_quadradas"), **estilo_pontos)
     mag.plot([f3, f3], [-100, -3], color=COR["secundaria"], linewidth=0.5, linestyle=(0, (1, 1.5)), zorder=1)
-    mag.plot([f3], [-3], marker="o", markersize=estilo.formato.marcador_pt * 0.9, markerfacecolor="white",
-             markeredgecolor=COR["modelo"], markeredgewidth=0.8, linestyle="none", zorder=4)
-    mag.annotate(r"$f_{-3\,\mathrm{dB}}$ = " + estilo.qty(f3 / 1e3, 2, r"\kilo\hertz", "kHz"), xy=(f3, -3),
-                 xytext=(-6, -4), textcoords="offset points", ha="right", va="top", color=COR["secundaria"],
-                 fontsize=estilo.formato.fonte_ticks_pt)
+    mag.plot(
+        [f3],
+        [-3],
+        marker="o",
+        markersize=estilo.formato.marcador_pt * 0.9,
+        markerfacecolor="white",
+        markeredgecolor=COR["modelo"],
+        markeredgewidth=0.8,
+        linestyle="none",
+        zorder=4,
+    )
+    mag.annotate(
+        r"$f_{-3\,\mathrm{dB}}$ = " + estilo.qty(f3 / 1e3, 2, r"\kilo\hertz", "kHz"),
+        xy=(f3, -3),
+        xytext=(-6, -4),
+        textcoords="offset points",
+        ha="right",
+        va="top",
+        color=COR["secundaria"],
+        fontsize=estilo.formato.fonte_ticks_pt,
+    )
     mag.set_ylim(DB_POR_NEPER * np.log(g.min()) - 3, 2)
     mag.yaxis.set_major_locator(MultipleLocator(10))
     mag.yaxis.set_minor_locator(MultipleLocator(5))
@@ -757,15 +899,16 @@ def perfil_cadeia_tensao_fase(estilo: Estilo) -> Resultado:
     r_db = DB_POR_NEPER * (np.log(g) - np.log(np.abs(h_segunda_ordem(f, f0, q, polo))))
     res_mag.axhline(0, color=COR["modelo"], linewidth=0.6, alpha=0.8, zorder=2)
     res_mag.errorbar(f, r_db, yerr=DB_POR_NEPER * s_ln, **estilo_barras)
-    visiveis = f < 120e3          # acima disso a barra de incerteza cresce (harmônicos de poucos LSB) e esmagaria o resto
+    visiveis = f < 120e3  # acima disso a barra de incerteza cresce (harmônicos de poucos LSB) e esmagaria o resto
     lim = max(0.01, 1.3 * float(np.max(np.abs(r_db[visiveis]) + DB_POR_NEPER * s_ln[visiveis])))
     res_mag.set_ylim(-lim, lim)
     res_mag.yaxis.set_major_locator(MaxNLocator(nbins=3, symmetric=True, steps=[1, 2, 2.5, 5, 10]))
     res_mag.yaxis.set_major_formatter(estilo.formatador())
     res_mag.set_ylabel(estilo.t("residuo"))
 
-    ang.plot(fm, np.degrees(fase_do_modelo(fm, f0, q, polo)), color=COR["modelo"], linestyle=(0, (5, 3)), alpha=0.7,
-             zorder=2)
+    ang.plot(
+        fm, np.degrees(fase_do_modelo(fm, f0, q, polo)), color=COR["modelo"], linestyle=(0, (5, 3)), alpha=0.7, zorder=2
+    )
     ang.plot(f, np.degrees(fase), **estilo_pontos)
     ang.set_ylim(-185, 5)
     ang.yaxis.set_major_locator(MultipleLocator(45))
@@ -784,9 +927,11 @@ def perfil_cadeia_tensao_fase(estilo: Estilo) -> Resultado:
     _eixo_log_frequencia(res_ang, estilo, xmin, xmax)
     fig.align_ylabels([mag, res_mag, ang, res_ang])
 
-    log.info(f"  f0 = {f0:.1f} Hz, Q = {q:.5f}, polo = {polo / 1e3:.0f} kHz, f-3dB = {f3:.1f} Hz, K = {k:.5f}; "
-             f"{len(f)} faixas; resíduo da grade {np.sqrt(np.mean(r_db ** 2)):.4f} dB e "
-             f"{np.sqrt(np.mean(r_graus ** 2)):.3f}° rms")
+    log.info(
+        f"  f0 = {f0:.1f} Hz, Q = {q:.5f}, polo = {polo / 1e3:.0f} kHz, f-3dB = {f3:.1f} Hz, K = {k:.5f}; "
+        f"{len(f)} faixas; resíduo da grade {np.sqrt(np.mean(r_db**2)):.4f} dB e "
+        f"{np.sqrt(np.mean(r_graus**2)):.3f}° rms"
+    )
     macros = {
         "CadeiaFaseNcapturas": str(len(capturas)),
         "CadeiaFaseNfaixas": str(len(f)),
@@ -817,12 +962,16 @@ def perfil_cadeia_tensao_fase(estilo: Estilo) -> Resultado:
     return Resultado(fig, macros, comentarios)
 
 
-REFERENCIA_T3_312K = Path(os.environ.get("DADOS", Path.home() / "Documents" / "sh-analyzer-data")) / \
-    "lab/2026-10-22/capturas/cadeia_tensao_312k/referencia_externa.csv"
+REFERENCIA_T3_312K = (
+    Path(os.environ.get("DADOS", Path.home() / "Documents" / "sh-analyzer-data"))
+    / "lab/2026-10-22/capturas/cadeia_tensao_312k/referencia_externa.csv"
+)
 
 
-@figura("perfil_cadeia_tensao_referencia", "T3 por senoides menos T3f por quadradas, contra a queda da referência do "
-        "osciloscópio")
+@figura(
+    "perfil_cadeia_tensao_referencia",
+    "T3 por senoides menos T3f por quadradas, contra a queda da referência do osciloscópio",
+)
 def perfil_cadeia_tensao_referencia(estilo: Estilo) -> Resultado:
     """O perfil por senoides (referência: o RMS que o osciloscópio leu na entrada do divisor) dividido pelo por
     quadradas (sem referência nenhuma) é a queda dessa referência: a varredura por senoides, com o gerador (de
@@ -841,19 +990,34 @@ def perfil_cadeia_tensao_referencia(estilo: Estilo) -> Resultado:
     dif = DB_POR_NEPER * (np.log(gs) - np.interp(np.log(fs), np.log(fq), np.log(k * gq)))
     queda = -DB_POR_NEPER * np.log(np.interp(np.log(fs), np.log(fr), vr) / np.median(vr[fr < 300]))
     sobra = dif - queda
-    rms_sobra = float(np.sqrt(np.mean(sobra ** 2)))
+    rms_sobra = float(np.sqrt(np.mean(sobra**2)))
     alto = fs > 40e3
 
     fig = estilo.nova_figura(0.62)
     eixo, eixo_sobra = fig.subplots(2, 1, sharex=True, gridspec_kw={"height_ratios": [3, 1.1], "hspace": 0.04})
     xmin, xmax = fs.min() / 1.3, fs.max() * 1.3
-    linha_ref, = eixo.plot(fr[(fr >= fs.min() / 1.01) & (fr <= fs.max() * 1.01)],
-                           -DB_POR_NEPER * np.log(vr / np.median(vr[fr < 300]))[(fr >= fs.min() / 1.01)
-                                                                               & (fr <= fs.max() * 1.01)],
-                           color=COR["destaque"], marker="s", markerfacecolor="none", markeredgewidth=0.9,
-                           linewidth=0.8, zorder=2, label=estilo.t("queda_referencia"))
-    pontos, = eixo.plot(fs, dif, linestyle="none", marker="o", color=COR["tinta"], markeredgecolor="white",
-                        markeredgewidth=0.5, zorder=3, label=estilo.t("senoide_menos_quadrada"))
+    (linha_ref,) = eixo.plot(
+        fr[(fr >= fs.min() / 1.01) & (fr <= fs.max() * 1.01)],
+        -DB_POR_NEPER * np.log(vr / np.median(vr[fr < 300]))[(fr >= fs.min() / 1.01) & (fr <= fs.max() * 1.01)],
+        color=COR["destaque"],
+        marker="s",
+        markerfacecolor="none",
+        markeredgewidth=0.9,
+        linewidth=0.8,
+        zorder=2,
+        label=estilo.t("queda_referencia"),
+    )
+    (pontos,) = eixo.plot(
+        fs,
+        dif,
+        linestyle="none",
+        marker="o",
+        color=COR["tinta"],
+        markeredgecolor="white",
+        markeredgewidth=0.5,
+        zorder=3,
+        label=estilo.t("senoide_menos_quadrada"),
+    )
     eixo.axhline(0, color=COR["secundaria"], linewidth=0.5, zorder=1)
     eixo.set_ylim(-0.15, max(1.5, 1.1 * float(dif.max())))
     eixo.yaxis.set_major_locator(MultipleLocator(0.5))
@@ -862,8 +1026,17 @@ def perfil_cadeia_tensao_referencia(estilo: Estilo) -> Resultado:
     eixo.legend(handles=[pontos, linha_ref], loc="upper left")
 
     eixo_sobra.axhline(0, color=COR["modelo"], linewidth=0.6, alpha=0.8, zorder=2)
-    eixo_sobra.plot(fs, sobra, linestyle="none", marker="o", color=COR["tinta"], markeredgecolor="white",
-                    markeredgewidth=0.5, markersize=estilo.formato.marcador_pt * 0.8, zorder=3)
+    eixo_sobra.plot(
+        fs,
+        sobra,
+        linestyle="none",
+        marker="o",
+        color=COR["tinta"],
+        markeredgecolor="white",
+        markeredgewidth=0.5,
+        markersize=estilo.formato.marcador_pt * 0.8,
+        zorder=3,
+    )
     lim = max(0.05, 1.3 * float(np.max(np.abs(sobra))))
     eixo_sobra.set_ylim(-lim, lim)
     eixo_sobra.yaxis.set_major_locator(MaxNLocator(nbins=3, symmetric=True, steps=[1, 2, 2.5, 5, 10]))
@@ -872,8 +1045,10 @@ def perfil_cadeia_tensao_referencia(estilo: Estilo) -> Resultado:
     _eixo_log_frequencia(eixo_sobra, estilo, xmin, xmax)
     fig.align_ylabels([eixo, eixo_sobra])
 
-    log.info(f"  senoide − quadrada acima de 40 kHz: {dif[alto].mean():+.3f} dB; queda da referência "
-             f"{queda[alto].mean():+.3f} dB; sobra {rms_sobra:.4f} dB rms (correlação {np.corrcoef(dif, queda)[0, 1]:.4f})")
+    log.info(
+        f"  senoide − quadrada acima de 40 kHz: {dif[alto].mean():+.3f} dB; queda da referência "
+        f"{queda[alto].mean():+.3f} dB; sobra {rms_sobra:.4f} dB rms (correlação {np.corrcoef(dif, queda)[0, 1]:.4f})"
+    )
     macros = {
         "CadeiaRefDifAlta": rf"\qty{{{dif[alto].mean():.2f}}}{{\decibel}}",
         "CadeiaRefQuedaAlta": rf"\qty{{{queda[alto].mean():.2f}}}{{\decibel}}",
@@ -881,10 +1056,11 @@ def perfil_cadeia_tensao_referencia(estilo: Estilo) -> Resultado:
         "CadeiaRefSobraRms": rf"\qty{{{rms_sobra:.3f}}}{{\decibel}}",
         "CadeiaRefCorrelacao": rf"\num{{{np.corrcoef(dif, queda)[0, 1]:.3f}}}",
     }
-    comentarios = [f"Senoides: {PERFIL_CADEIA_TENSAO_312K.relative_to(RAIZ)} e a referência digitada em cada ponto "
-                   f"({REFERENCIA_T3_312K.name}); quadradas: {PERFIL_CADEIA_TENSAO_FASE.relative_to(RAIZ)} (× K)",
-                   "Sobra = (senoide − quadrada) − queda da referência: a senoide com o gerador como referência menos a "
-                   "quadrada."]
+    comentarios = [
+        f"Senoides: {PERFIL_CADEIA_TENSAO_312K.relative_to(RAIZ)} e a referência digitada em cada ponto "
+        f"({REFERENCIA_T3_312K.name}); quadradas: {PERFIL_CADEIA_TENSAO_FASE.relative_to(RAIZ)} (× K)",
+        "Sobra = (senoide − quadrada) − queda da referência: a senoide com o gerador como referência menos a quadrada.",
+    ]
     return Resultado(fig, macros, comentarios)
 
 
@@ -892,19 +1068,18 @@ def perfil_cadeia_tensao_referencia(estilo: Estilo) -> Resultado:
 # T7f: a grade de tempo (22/10/2026) -- lê as capturas em $DADOS (fora do repositório)
 # =====================================================================================================
 DADOS = Path(os.environ.get("DADOS", Path.home() / "Documents" / "sh-analyzer-data"))
-CAPTURA_ANTES_GRADE = DADOS / "lab/2026-10-21/T7e_2026-10-21_1731/B_cs3-1-3_312500_tom.bin"   # firmware v0.7
+CAPTURA_ANTES_GRADE = DADOS / "lab/2026-10-21/T7e_2026-10-21_1731/B_cs3-1-3_312500_tom.bin"  # firmware v0.7
 PASTA_T7F = DADOS / "lab/2026-10-22/T7f_2026-10-22_0435"
 CAPTURA_DEPOIS_GRADE = PASTA_T7F / "G_cspadrao_312500_tom_60s.bin"
 CAPTURA_LONGA_GRADE = PASTA_T7F / "G_cspadrao_312500_tom_300s.bin"
 TOM_GRADE_HZ = 10_000.0
-AMOSTRAS_10S = 3_145_728        # 10 s a 312,5 kS/s: a duração das capturas de 21/10
+AMOSTRAS_10S = 3_145_728  # 10 s a 312,5 kS/s: a duração das capturas de 21/10
 
 
 def _exigir(*caminhos: Path) -> None:
     faltam = [c for c in caminhos if not c.exists()]
     if faltam:
-        raise FileNotFoundError("faltam as capturas (defina DADOS ou traga-as): "
-                                + ", ".join(str(c) for c in faltam))
+        raise FileNotFoundError("faltam as capturas (defina DADOS ou traga-as): " + ", ".join(str(c) for c in faltam))
 
 
 def _canal_do_tom(caminho: Path, max_amostras: int | None = None):
@@ -913,7 +1088,7 @@ def _canal_do_tom(caminho: Path, max_amostras: int | None = None):
     cab = ler_cabecalho(caminho)
     bruto = np.memmap(caminho, dtype="<u2", mode="r", offset=cab.tamanho_cabecalho)
     nc = cab.num_canais
-    sinal = bruto[nc - 1::nc] if nc > 1 else bruto
+    sinal = bruto[nc - 1 :: nc] if nc > 1 else bruto
     if max_amostras is not None:
         sinal = sinal[:max_amostras]
     return sinal, cab.pru_clock_hz / cab.sample_period_ticks / nc, cab
@@ -926,10 +1101,10 @@ def _freq_do_tom(sinal, fs: float) -> float:
 def _ruido_fora_do_tom(sinal, fs: float, f0: float, exclusao_hz: float = 50.0) -> float:
     """Ruído RMS (LSB) fora de ±``exclusao_hz`` do tom e dos harmônicos até o 9º, extrapolado para a banda toda: o
     ruído de banda larga, sem o ruído de fase do gerador (que fica colado no tom)."""
-    x = np.asarray(sinal[64: 64 + (1 << 21)], dtype=np.float64)
+    x = np.asarray(sinal[64 : 64 + (1 << 21)], dtype=np.float64)
     x -= x.mean()
     janela = np.kaiser(len(x), 14)
-    p = 2 * np.abs(np.fft.rfft(x * janela)) ** 2 / (len(x) * np.sum(janela ** 2))
+    p = 2 * np.abs(np.fft.rfft(x * janela)) ** 2 / (len(x) * np.sum(janela**2))
     f = np.fft.rfftfreq(len(x), 1 / fs)
     fora = f > 50
     for h in range(1, 10):
@@ -944,28 +1119,49 @@ def grade_jitter(estilo: Estilo) -> Resultado:
     fig = estilo.nova_figura(0.55)
     eixo = fig.subplots()
     macros, comentarios = {}, []
-    for chave, caminho, cor, marcador in (("Antes", CAPTURA_ANTES_GRADE, COR["destaque"], "o"),
-                                          ("Depois", CAPTURA_DEPOIS_GRADE, COR["tinta"], "s")):
+    for chave, caminho, cor, marcador in (
+        ("Antes", CAPTURA_ANTES_GRADE, COR["destaque"], "o"),
+        ("Depois", CAPTURA_DEPOIS_GRADE, COR["tinta"], "s"),
+    ):
         sinal, fs, cab = _canal_do_tom(caminho, AMOSTRAS_10S)
         f0 = _freq_do_tom(sinal, fs)
         jitter = estimar_jitter(sinal, fs, f0)
         inclinacao, ruido = ruido_por_inclinacao(sinal, fs, f0)
-        s = inclinacao * 1e-9                                         # LSB/ns
+        s = inclinacao * 1e-9  # LSB/ns
         largo = _ruido_fora_do_tom(sinal, fs, f0)
         rotulo = estilo.t("antes_sondagem" if chave == "Antes" else "depois_precisao")
-        eixo.plot(s, ruido, linestyle="none", marker=marcador, color=cor, markeredgecolor="white",
-                  markeredgewidth=0.5, zorder=3, label=rotulo)
+        eixo.plot(
+            s,
+            ruido,
+            linestyle="none",
+            marker=marcador,
+            color=cor,
+            markeredgecolor="white",
+            markeredgewidth=0.5,
+            zorder=3,
+            label=rotulo,
+        )
         sm = np.linspace(0, s.max() * 1.05, 200)
-        eixo.plot(sm, np.sqrt(jitter.ruido_plano ** 2 + (sm * jitter.rms_ns) ** 2), color=cor, alpha=0.55,
-                  linestyle=(0, (5, 3)), zorder=2)
-        log.info(f"  {chave.lower()}: jitter {jitter.rms_ns:.2f} ns, ruído plano {jitter.ruido_plano:.2f} LSB, "
-                 f"ruído de banda larga {largo:.2f} LSB ({caminho.name}, {cab.versao_firmware or 'firmware antigo'})")
+        eixo.plot(
+            sm,
+            np.sqrt(jitter.ruido_plano**2 + (sm * jitter.rms_ns) ** 2),
+            color=cor,
+            alpha=0.55,
+            linestyle=(0, (5, 3)),
+            zorder=2,
+        )
+        log.info(
+            f"  {chave.lower()}: jitter {jitter.rms_ns:.2f} ns, ruído plano {jitter.ruido_plano:.2f} LSB, "
+            f"ruído de banda larga {largo:.2f} LSB ({caminho.name}, {cab.versao_firmware or 'firmware antigo'})"
+        )
         macros[f"GradeJitter{chave}"] = rf"\qty{{{jitter.rms_ns:.1f}}}{{\nano\second}}"
         macros[f"GradeRuidoPlano{chave}"] = rf"\num{{{jitter.ruido_plano:.2f}}}"
         macros[f"GradeRuidoLargo{chave}"] = rf"\num{{{largo:.2f}}}"
-        comentarios.append(f"{chave}: {caminho.relative_to(DADOS)} (primeiros 10 s), f0 = {f0:.4f} Hz, "
-                           f"jitter = {jitter.rms_ns:.3f} ns, ruído plano = {jitter.ruido_plano:.3f} LSB, "
-                           f"banda larga fora de ±50 Hz = {largo:.3f} LSB")
+        comentarios.append(
+            f"{chave}: {caminho.relative_to(DADOS)} (primeiros 10 s), f0 = {f0:.4f} Hz, "
+            f"jitter = {jitter.rms_ns:.3f} ns, ruído plano = {jitter.ruido_plano:.3f} LSB, "
+            f"banda larga fora de ±50 Hz = {largo:.3f} LSB"
+        )
     eixo.set_xlim(0, None)
     eixo.set_ylim(0, None)
     eixo.xaxis.set_major_formatter(estilo.formatador())
@@ -973,8 +1169,10 @@ def grade_jitter(estilo: Estilo) -> Resultado:
     eixo.set_xlabel(estilo.t("inclinacao"))
     eixo.set_ylabel(estilo.t("ruido_residuo"))
     eixo.legend(loc="upper left", title=estilo.t("modelo_jitter"), title_fontsize=estilo.formato.fonte_ticks_pt)
-    comentarios.append("Tom de 10 kHz em ±2,56 V, 312,5 kS/s; o modelo tracejado é sqrt(σ0² + (s σt)²) com o σt "
-                       "de estimar_jitter (mediana entre blocos de 2000 amostras).")
+    comentarios.append(
+        "Tom de 10 kHz em ±2,56 V, 312,5 kS/s; o modelo tracejado é sqrt(σ0² + (s σt)²) com o σt "
+        "de estimar_jitter (mediana entre blocos de 2000 amostras)."
+    )
     return Resultado(fig, macros, comentarios)
 
 
@@ -994,13 +1192,38 @@ def grade_degraus(estilo: Estilo) -> Resultado:
     eixo.axhspan(-2.5, 2.5, color=COR["modelo"], alpha=0.10, linewidth=0, zorder=1, label=estilo.t("meio_ciclo"))
     eixo.axhline(0, color=COR["modelo"], linewidth=0.6, alpha=0.8, zorder=2)
     controle_t = [m / fs for m in meios if 4000 <= m <= len(sinal) - 4000][: len(trocas.controle_ns)]
-    eixo.plot(controle_t, trocas.controle_ns[: len(controle_t)], linestyle="none", marker=".",
-              color=COR["secundaria"], alpha=0.6, zorder=2, label=estilo.t("controle"))
-    eixo.plot(np.array(pos_trocas[: len(trocas.eventos_ns)]) / fs, trocas.eventos_ns, linestyle="none", marker="o",
-              color=COR["tinta"], markeredgecolor="white", markeredgewidth=0.5, zorder=3, label=estilo.t("trocas"))
-    eixo.plot(np.array(pos_rebases[: len(rebases.eventos_ns)]) / fs, rebases.eventos_ns, linestyle="none",
-              marker="D", color=COR["destaque"], markeredgecolor="white", markeredgewidth=0.5, zorder=4,
-              label=estilo.t("rebases"))
+    eixo.plot(
+        controle_t,
+        trocas.controle_ns[: len(controle_t)],
+        linestyle="none",
+        marker=".",
+        color=COR["secundaria"],
+        alpha=0.6,
+        zorder=2,
+        label=estilo.t("controle"),
+    )
+    eixo.plot(
+        np.array(pos_trocas[: len(trocas.eventos_ns)]) / fs,
+        trocas.eventos_ns,
+        linestyle="none",
+        marker="o",
+        color=COR["tinta"],
+        markeredgecolor="white",
+        markeredgewidth=0.5,
+        zorder=3,
+        label=estilo.t("trocas"),
+    )
+    eixo.plot(
+        np.array(pos_rebases[: len(rebases.eventos_ns)]) / fs,
+        rebases.eventos_ns,
+        linestyle="none",
+        marker="D",
+        color=COR["destaque"],
+        markeredgecolor="white",
+        markeredgewidth=0.5,
+        zorder=4,
+        label=estilo.t("rebases"),
+    )
     eixo.set_ylim(-4, 4)
     eixo.yaxis.set_major_locator(MultipleLocator(2))
     eixo.yaxis.set_major_formatter(estilo.formatador(0))
@@ -1013,11 +1236,14 @@ def grade_degraus(estilo: Estilo) -> Resultado:
     def media_erro(d):
         v = np.asarray(d.eventos_ns)
         return float(v.mean()), float(v.std(ddof=1) / math.sqrt(len(v)))
+
     mt, et = media_erro(trocas)
     mr, er = media_erro(rebases)
     pior = max([*trocas.eventos_ns, *rebases.eventos_ns], key=abs)
-    log.info(f"  {len(trocas.eventos_ns)} trocas: {mt:+.3f} ± {et:.3f} ns; {len(rebases.eventos_ns)} rebases: "
-             f"{mr:+.3f} ± {er:.3f} ns; pior {pior:+.2f} ns; controle ±{trocas.dispersao_controle_ns:.2f} ns")
+    log.info(
+        f"  {len(trocas.eventos_ns)} trocas: {mt:+.3f} ± {et:.3f} ns; {len(rebases.eventos_ns)} rebases: "
+        f"{mr:+.3f} ± {er:.3f} ns; pior {pior:+.2f} ns; controle ±{trocas.dispersao_controle_ns:.2f} ns"
+    )
     macros = {
         "GradeTrocasN": str(len(trocas.eventos_ns)),
         "GradeTrocasMedia": rf"\qty{{{mt:.2f}({round(et * 100):d})}}{{\nano\second}}",
@@ -1028,9 +1254,11 @@ def grade_degraus(estilo: Estilo) -> Resultado:
         "GradeCiclosRebase": str(cab.ciclos_rebase),
         "GradeDuracaoLonga": rf"\qty{{{len(sinal) / fs / 60:.0f}}}{{\minute}}",
     }
-    comentarios = [f"Captura: {CAPTURA_LONGA_GRADE.relative_to(DADOS)} ({cab.versao_firmware}), f0 = {f0:.4f} Hz",
-                   "Degrau = fase do tom ajustada 4000 amostras depois menos 4000 antes, em ns; na PRU, um degrau "
-                   "só pode valer múltiplos de 5 ns (1 ciclo)."]
+    comentarios = [
+        f"Captura: {CAPTURA_LONGA_GRADE.relative_to(DADOS)} ({cab.versao_firmware}), f0 = {f0:.4f} Hz",
+        "Degrau = fase do tom ajustada 4000 amostras depois menos 4000 antes, em ns; na PRU, um degrau "
+        "só pode valer múltiplos de 5 ns (1 ciclo).",
+    ]
     return Resultado(fig, macros, comentarios)
 
 
@@ -1040,8 +1268,11 @@ def grade_teto(estilo: Estilo) -> Resultado:
     _exigir(resumo)
     with open(resumo, newline="", encoding="utf-8") as arquivo:
         linhas = list(csv.DictReader(arquivo))
-    teto = sorted((int(round(200e6 / int(li["taxa_pedida_hz"]))), int(li["amostras_atrasadas"]),
-                   li["folga_ciclos"]) for li in linhas if li["parte"] == "J")
+    teto = sorted(
+        (int(round(200e6 / int(li["taxa_pedida_hz"]))), int(li["amostras_atrasadas"]), li["folga_ciclos"])
+        for li in linhas
+        if li["parte"] == "J"
+    )
     ticks = np.array([x[0] for x in teto])
     atrasadas = np.array([x[1] for x in teto])
     taxa = 200e6 / ticks / 1e3
@@ -1054,19 +1285,35 @@ def grade_teto(estilo: Estilo) -> Resultado:
     fig = estilo.nova_figura(0.45)
     eixo = fig.subplots()
     eixo.set_yscale("symlog", linthresh=1, linscale=0.6)
-    eixo.plot(taxa, atrasadas, marker="o", color=COR["tinta"], markeredgecolor="white", markeredgewidth=0.5,
-              linewidth=0.6, zorder=3)
+    eixo.plot(
+        taxa,
+        atrasadas,
+        marker="o",
+        color=COR["tinta"],
+        markeredgecolor="white",
+        markeredgewidth=0.5,
+        linewidth=0.6,
+        zorder=3,
+    )
     eixo.axvline(312.5, color=COR["modelo"], linewidth=0.8, linestyle=(0, (5, 3)), zorder=2)
-    eixo.annotate(f"{estilo.t('padrao')} ({estilo.num(312.5, 1)} kS/s)",
-                  xy=(312.5, 1e5), xytext=(4, 0), textcoords="offset points", color=COR["modelo"],
-                  fontsize=estilo.formato.fonte_ticks_pt, va="center")
+    eixo.annotate(
+        f"{estilo.t('padrao')} ({estilo.num(312.5, 1)} kS/s)",
+        xy=(312.5, 1e5),
+        xytext=(4, 0),
+        textcoords="offset points",
+        color=COR["modelo"],
+        fontsize=estilo.formato.fonte_ticks_pt,
+        va="center",
+    )
     eixo.set_xlabel(estilo.t("taxa_ks"))
     eixo.set_ylabel(estilo.t("atrasadas"))
     eixo.xaxis.set_major_formatter(estilo.formatador(0))
     eixo.set_ylim(-0.3, 4e6)
-    log.info(f"  sem nenhuma atrasada até {ultimo_exato_seguido} ticks ({200e3 / ultimo_exato_seguido:.2f} kS/s); "
-             f"amostras comuns atrasadas a partir de {comuns} ticks ({200e3 / comuns:.1f} kS/s); todas a partir de "
-             f"{todas} ticks ({200e3 / todas:.1f} kS/s); folga mínima no padrão: {min(folgas)} ciclos")
+    log.info(
+        f"  sem nenhuma atrasada até {ultimo_exato_seguido} ticks ({200e3 / ultimo_exato_seguido:.2f} kS/s); "
+        f"amostras comuns atrasadas a partir de {comuns} ticks ({200e3 / comuns:.1f} kS/s); todas a partir de "
+        f"{todas} ticks ({200e3 / todas:.1f} kS/s); folga mínima no padrão: {min(folgas)} ciclos"
+    )
     macros = {
         "GradeFolgaMin": str(min(folgas)),
         "GradeFolgaMinNs": rf"\qty{{{5 * min(folgas)}}}{{\nano\second}}",
@@ -1075,14 +1322,18 @@ def grade_teto(estilo: Estilo) -> Resultado:
         "GradeTetoComuns": rf"\num{{{200e3 / comuns:.1f}}}",
         "GradeTetoTodas": rf"\num{{{200e3 / todas:.1f}}}",
     }
-    comentarios = [f"Dados: {resumo.relative_to(DADOS)} (parte J: 2 blocos por taxa, 1 troca de buffer cada)",
-                   f"Taxas em kS/s; folga mínima das capturas G/H/K no padrão: {sorted(folgas)} ciclos; "
-                   f"a 1ª taxa sem atrasada depois de outra com atrasada é {200e3 / exato:.2f} kS/s (aleatório)."]
+    comentarios = [
+        f"Dados: {resumo.relative_to(DADOS)} (parte J: 2 blocos por taxa, 1 troca de buffer cada)",
+        f"Taxas em kS/s; folga mínima das capturas G/H/K no padrão: {sorted(folgas)} ciclos; "
+        f"a 1ª taxa sem atrasada depois de outra com atrasada é {200e3 / exato:.2f} kS/s (aleatório).",
+    ]
     return Resultado(fig, macros, comentarios)
 
 
-@figura("grade_bits", "T7f: a fração de amostras atrasadas segue a fração de amostras com tantos bits 1 (quadro de "
-                      "605 + bits 1 ciclos)")
+@figura(
+    "grade_bits",
+    "T7f: a fração de amostras atrasadas segue a fração de amostras com tantos bits 1 (quadro de 605 + bits 1 ciclos)",
+)
 def grade_bits(estilo: Estilo) -> Resultado:
     """A descoberta de 22/10/2026: no firmware do T7f, um bit 1 lido esticava o SCLK em 1 ciclo, e o quadro durava
     B + (bits 1 da amostra) ciclos. Uma amostra sai atrasada quando o quadro da anterior passa do período T:
@@ -1096,41 +1347,72 @@ def grade_bits(estilo: Estilo) -> Resultado:
     cab = ler_cabecalho(referencia)
     codigos = np.memmap(referencia, dtype="<u2", mode="r", offset=cab.tamanho_cabecalho)
     bits = np.unpackbits(np.asarray(codigos[1:]).view(np.uint8)).reshape(-1, 16).sum(axis=1)
-    cauda = np.array([(bits >= m).mean() for m in range(18)])         # P(bits 1 >= m), m = 0..17
+    cauda = np.array([(bits >= m).mean() for m in range(18)])  # P(bits 1 >= m), m = 0..17
     n = np.array([int(li["amostras_atrasadas"]) for li in linhas])
     fracao = n / (2 * cab.samples_per_buffer)
 
     def prevista(base: int, t):
         m = np.clip(np.asarray(t) - base + 1, 0, 17)
         return cauda[m]
+
     # B pelo melhor acordo (em log) onde a contagem é limpa: só amostras comuns, poucas seguidas (fração < 5 %)
     usar = (n > 2) & (fracao < 0.05)
-    base = min(range(590, 620), key=lambda b: float(np.sum((np.log10(prevista(b, ticks[usar]) + 1e-12)
-                                                             - np.log10(fracao[usar])) ** 2)))
+    base = min(
+        range(590, 620),
+        key=lambda b: float(np.sum((np.log10(prevista(b, ticks[usar]) + 1e-12) - np.log10(fracao[usar])) ** 2)),
+    )
     razao = fracao[usar] / prevista(base, ticks[usar])
 
     fig = estilo.nova_figura(0.5)
     eixo = fig.subplots()
     ordem = np.argsort(ticks)
     tm = np.arange(ticks.min(), ticks.max() + 1)
-    eixo.plot(tm, prevista(base, tm), drawstyle="steps-mid", color=COR["modelo"], linewidth=estilo.formato.linha_pt,
-              alpha=0.8, zorder=2, label=estilo.t("bits_prevista").format(base=base))
+    eixo.plot(
+        tm,
+        prevista(base, tm),
+        drawstyle="steps-mid",
+        color=COR["modelo"],
+        linewidth=estilo.formato.linha_pt,
+        alpha=0.8,
+        zorder=2,
+        label=estilo.t("bits_prevista").format(base=base),
+    )
     # A partir de B + 15 ciclos só 0xFFFF (16 bits 1) atrasaria: as 1 ou 2 atrasadas são a troca de buffer (1 por captura).
     tk, fr, nn = ticks[ordem], fracao[ordem], n[ordem]
     so_troca = (nn > 0) & (tk >= base + 15)
     comuns = (nn > 0) & ~so_troca
-    eixo.plot(tk[comuns], fr[comuns], linestyle="none", marker="o", color=COR["tinta"], markeredgecolor="white",
-              markeredgewidth=0.5, zorder=3, label=estilo.t("bits_medida"))
-    eixo.plot(tk[so_troca], fr[so_troca], linestyle="none", marker="s", markerfacecolor="none",
-              markeredgecolor=COR["destaque"], markeredgewidth=0.9, zorder=3, label=estilo.t("bits_troca"))
+    eixo.plot(
+        tk[comuns],
+        fr[comuns],
+        linestyle="none",
+        marker="o",
+        color=COR["tinta"],
+        markeredgecolor="white",
+        markeredgewidth=0.5,
+        zorder=3,
+        label=estilo.t("bits_medida"),
+    )
+    eixo.plot(
+        tk[so_troca],
+        fr[so_troca],
+        linestyle="none",
+        marker="s",
+        markerfacecolor="none",
+        markeredgecolor=COR["destaque"],
+        markeredgewidth=0.9,
+        zorder=3,
+        label=estilo.t("bits_troca"),
+    )
     eixo.set_yscale("log")
     eixo.set_ylim(1e-7, 2)
     eixo.invert_xaxis()
     eixo.set_xlabel(estilo.t("periodo_ciclos"))
     eixo.set_ylabel(estilo.t("fracao_atrasadas"))
     eixo.legend(loc="upper left")
-    log.info(f"  quadro = {base} + bits 1 ciclos; medida/prevista nos {int(usar.sum())} períodos com contagem limpa: "
-             f"{razao.min():.2f} a {razao.max():.2f}")
+    log.info(
+        f"  quadro = {base} + bits 1 ciclos; medida/prevista nos {int(usar.sum())} períodos com contagem limpa: "
+        f"{razao.min():.2f} a {razao.max():.2f}"
+    )
     i619 = int(np.nonzero(ticks == base + 14)[0][0]) if np.any(ticks == base + 14) else None
     macros = {
         "GradeBitsBase": str(base),
@@ -1141,10 +1423,12 @@ def grade_bits(estilo: Estilo) -> Resultado:
         macros["GradeBitsPeriodoEx"] = str(base + 14)
         macros["GradeBitsMedidaEx"] = rf"\num{{{fracao[i619]:.2e}}}"
         macros["GradeBitsPrevistaEx"] = rf"\num{{{float(prevista(base, base + 14)):.2e}}}"
-    comentarios = [f"Dados: {resumo.relative_to(DADOS)} (parte J) e a distribuição de bits 1 de {referencia.name} "
-                   f"({cab.versao_firmware})",
-                   "Prevista: fração de amostras com bits 1 >= T - B + 1; B ajustado onde só há amostras comuns "
-                   "isoladas atrasadas (fração < 5 %)."]
+    comentarios = [
+        f"Dados: {resumo.relative_to(DADOS)} (parte J) e a distribuição de bits 1 de {referencia.name} "
+        f"({cab.versao_firmware})",
+        "Prevista: fração de amostras com bits 1 >= T - B + 1; B ajustado onde só há amostras comuns "
+        "isoladas atrasadas (fração < 5 %).",
+    ]
     return Resultado(fig, macros, comentarios)
 
 
@@ -1158,10 +1442,11 @@ PASTA_SH = DADOS / "lab/2026-10-23/SH_2026-10-23"
 class TomConhecido:
     """Uma captura do 60 Hz de 16 Vpp somado a um tom de amplitude conhecida: a do gerador em High-Z, sem
     osciloscópio. ``f_hz`` é a frequência real; acima da Nyquist da captura, o tom aparece dobrado."""
+
     arquivo: str
     f_hz: float
     vpp: float
-    modo: str = "tom"   # "tom"; "am" (só a portadora); "fm" (a potência em ±3,5 kHz, cada bin corrigido pelo modelo)
+    modo: str = "tom"  # "tom"; "am" (só a portadora); "fm" (a potência em ±3,5 kHz, cada bin corrigido pelo modelo)
 
 
 TONS_SH = (
@@ -1177,9 +1462,9 @@ TONS_SH = (
     TomConhecido("S4c_270k_400k.bin", 270e3, 0.5),
     TomConhecido("S4c_270k_320k.bin", 270e3, 0.5),
 )
-MEIA_BANDA_TOM_HZ = 2.0         # a potência de um tom: ±2 Hz em volta do pico (as bandas laterais da AM ficam a 120 Hz)
-BUSCA_TOM_HZ = 50.0             # o pico, procurado a ±50 Hz do nominal: o relógio do ADC erra ~−43 ppm (T4), 12 Hz em 270 kHz
-MEIA_BANDA_FM_HZ = 3500.0       # a FM de ±2 kHz a 100 Hz tem 99 % da potência em ±2,2 kHz (Carson)
+MEIA_BANDA_TOM_HZ = 2.0  # a potência de um tom: ±2 Hz em volta do pico (as bandas laterais da AM ficam a 120 Hz)
+BUSCA_TOM_HZ = 50.0  # o pico, procurado a ±50 Hz do nominal: o relógio do ADC erra ~−43 ppm (T4), 12 Hz em 270 kHz
+MEIA_BANDA_FM_HZ = 3500.0  # a FM de ±2 kHz a 100 Hz tem 99 % da potência em ±2,2 kHz (Carson)
 
 
 def _pico(f: np.ndarray, p: np.ndarray, f_nominal: float) -> float:
@@ -1205,7 +1490,7 @@ def _espectro_de_potencia(x: np.ndarray, fs: float, janela: str = "hann") -> tup
     flat-top, o pico de um tom é o quadrado do RMS dele, a menos de 0,01 dB (para desenhar)."""
     if janela == "hann":
         w = np.hanning(len(x))
-        p = 2 * np.abs(np.fft.rfft(x * w)) ** 2 / (len(x) * np.sum(w ** 2))
+        p = 2 * np.abs(np.fft.rfft(x * w)) ** 2 / (len(x) * np.sum(w**2))
     else:
         from scipy.signal.windows import flattop
 
@@ -1225,8 +1510,8 @@ class ComparacaoTom:
     tom: TomConhecido
     fs: float
     firmware: str
-    ganho: float            # medido, no eixo do perfil: RMS no pino ÷ RMS nominal na entrada × ganho nominal ÷ K
-    ganho_modelo: float     # |H(f)| do modelo do T3f na frequência real (1 em baixa frequência)
+    ganho: float  # medido, no eixo do perfil: RMS no pino ÷ RMS nominal na entrada × ganho nominal ÷ K
+    ganho_modelo: float  # |H(f)| do modelo do T3f na frequência real (1 em baixa frequência)
 
     @property
     def dobrado(self) -> bool:
@@ -1243,6 +1528,7 @@ def _modelo_t3f():
 
     def h(f):
         return np.abs(h_segunda_ordem(np.maximum(f, 1e-6), f0, q, polo))
+
     return h, k, float(dados["calibracao_adc"]["ganho"]["sonda"]), (f0, q, polo)
 
 
@@ -1260,17 +1546,20 @@ def _comparar_tons() -> list[ComparacaoTom]:
             # a FM espalha a potência por ±2 kHz, onde o ganho varia ~1 dB: cada bin corrigido na sua frequência
             banda = np.abs(f - fa) <= MEIA_BANDA_FM_HZ
             rms = math.sqrt(float(np.sum(p[banda] / h(f[banda]) ** 2))) * float(h(tom.f_hz))
-        else:   # ±2 Hz numa captura de 30 s; numa curta, ao menos os 3 bins de cada lado do lóbulo da Hann
+        else:  # ±2 Hz numa captura de 30 s; numa curta, ao menos os 3 bins de cada lado do lóbulo da Hann
             meia = max(MEIA_BANDA_TOM_HZ, 3 * fs / len(x))
             rms = math.sqrt(float(np.sum(p[np.abs(f - _pico(f, p, fa)) <= meia])))
         rms_nominal = tom.vpp / (2 * math.sqrt(2))
-        comparacoes.append(ComparacaoTom(tom, fs, cab.versao_firmware, rms * gv / (rms_nominal * k),
-                                         float(h(tom.f_hz))))
+        comparacoes.append(
+            ComparacaoTom(tom, fs, cab.versao_firmware, rms * gv / (rms_nominal * k), float(h(tom.f_hz)))
+        )
     return comparacoes
 
 
-@figura("validacao_cadeia_senoides", "T8/T9 (23/10): senoides de amplitude conhecida contra o modelo do T3f, até "
-        "270 kHz (acima da Nyquist, dobradas)")
+@figura(
+    "validacao_cadeia_senoides",
+    "T8/T9 (23/10): senoides de amplitude conhecida contra o modelo do T3f, até 270 kHz (acima da Nyquist, dobradas)",
+)
 def validacao_cadeia_senoides(estilo: Estilo) -> Resultado:
     tons = _comparar_tons()
     _, _, f_q, g_q, _, _, _, k, (f0, q, polo) = _cadeia_tensao_fase()
@@ -1286,22 +1575,60 @@ def validacao_cadeia_senoides(estilo: Estilo) -> Resultado:
     fm = np.geomspace(xmin, xmax, 800)
     hm_db = DB_POR_NEPER * np.log(np.abs(h_segunda_ordem(fm, f0, q, polo)))
     medida = fm <= f_q.max()
-    curva, = mag.plot(fm[medida], hm_db[medida], color=COR["modelo"], linestyle=(0, (5, 3)), alpha=0.8, zorder=2,
-                      label=estilo.t("modelo_t3f"))
-    extrapolada, = mag.plot(fm[~medida], hm_db[~medida], color=COR["modelo"], linestyle=(0, (1, 1.5)), alpha=0.8,
-                            zorder=2, label=estilo.t("extrapolado"))
-    quadradas, = mag.plot(f_q, DB_POR_NEPER * np.log(g_q), linestyle="none", marker="s", markersize=marcador * 0.7,
-                          color=COR["secundaria"], markerfacecolor="white", markeredgewidth=0.6, zorder=3,
-                          label=estilo.t("quadradas_t3f"))
-    estilo_direta = dict(linestyle="none", marker="D", markersize=marcador * 1.05, color=COR["destaque"],
-                         markeredgecolor="white", markeredgewidth=0.5, zorder=4)
-    estilo_dobrada = dict(linestyle="none", marker="D", markersize=marcador * 1.05, markerfacecolor="white",
-                          markeredgecolor=COR["destaque"], markeredgewidth=0.9, zorder=4)
+    (curva,) = mag.plot(
+        fm[medida],
+        hm_db[medida],
+        color=COR["modelo"],
+        linestyle=(0, (5, 3)),
+        alpha=0.8,
+        zorder=2,
+        label=estilo.t("modelo_t3f"),
+    )
+    (extrapolada,) = mag.plot(
+        fm[~medida],
+        hm_db[~medida],
+        color=COR["modelo"],
+        linestyle=(0, (1, 1.5)),
+        alpha=0.8,
+        zorder=2,
+        label=estilo.t("extrapolado"),
+    )
+    (quadradas,) = mag.plot(
+        f_q,
+        DB_POR_NEPER * np.log(g_q),
+        linestyle="none",
+        marker="s",
+        markersize=marcador * 0.7,
+        color=COR["secundaria"],
+        markerfacecolor="white",
+        markeredgewidth=0.6,
+        zorder=3,
+        label=estilo.t("quadradas_t3f"),
+    )
+    estilo_direta = dict(
+        linestyle="none",
+        marker="D",
+        markersize=marcador * 1.05,
+        color=COR["destaque"],
+        markeredgecolor="white",
+        markeredgewidth=0.5,
+        zorder=4,
+    )
+    estilo_dobrada = dict(
+        linestyle="none",
+        marker="D",
+        markersize=marcador * 1.05,
+        markerfacecolor="white",
+        markeredgecolor=COR["destaque"],
+        markeredgewidth=0.9,
+        zorder=4,
+    )
     alcas = [quadradas, curva, extrapolada]
     for dobrado, est, chave in ((False, estilo_direta, "senoide_direta"), (True, estilo_dobrada, "senoide_dobrada")):
         grupo = [c for c in validos if c.dobrado == dobrado]
-        alca, = mag.plot([c.tom.f_hz for c in grupo], [DB_POR_NEPER * math.log(c.ganho) for c in grupo],
-                         label=estilo.t(chave), **est)
+        (alca,) = mag.plot(
+            [c.tom.f_hz for c in grupo], [DB_POR_NEPER * math.log(c.ganho) for c in grupo], label=estilo.t(chave), **est
+        )
         alcas.append(alca)
         res.plot([c.tom.f_hz for c in grupo], [c.diferenca_db for c in grupo], **est)
     mag.set_ylim(float(hm_db.min()) - 3, 3)
@@ -1310,22 +1637,38 @@ def validacao_cadeia_senoides(estilo: Estilo) -> Resultado:
     mag.yaxis.set_major_formatter(estilo.formatador(0))
     mag.set_ylabel(estilo.t("ganho_norm"))
     mag.legend(handles=alcas, loc="lower left")
-    mag.text(math.sqrt(nyquist * xmax), -2, estilo.t("dobrado"), ha="center", va="top", rotation=90,
-             color=COR["secundaria"], fontsize=estilo.formato.fonte_ticks_pt)
+    mag.text(
+        math.sqrt(nyquist * xmax),
+        -2,
+        estilo.t("dobrado"),
+        ha="center",
+        va="top",
+        rotation=90,
+        color=COR["secundaria"],
+        fontsize=estilo.formato.fonte_ticks_pt,
+    )
 
     # o que as senoides mostrariam se o polo real fosse a borda da quadrada do gerador, e não da cadeia
     se_gerador = 10 * np.log10(1 + (fm / polo) ** 2)
     rotulo_polo = estilo.t("polo_no_gerador").format(polo=estilo.qty(polo / 1e3, 0, r"\kilo\hertz", "kHz"))
-    pologer, = res.plot(fm, se_gerador, color=COR["secundaria"], linestyle=(0, (4, 2)), linewidth=0.8, zorder=2,
-                        label=rotulo_polo)
+    (pologer,) = res.plot(
+        fm, se_gerador, color=COR["secundaria"], linestyle=(0, (4, 2)), linewidth=0.8, zorder=2, label=rotulo_polo
+    )
     res.axhline(0, color=COR["modelo"], linewidth=0.6, alpha=0.8, zorder=2)
     piso, teto = -0.25, 0.65
     res.set_ylim(piso, teto)
-    for c in fm_:      # a FM ficou fora da escala: a seta diz onde e quanto
-        res.annotate("FM: " + estilo.qty(c.diferenca_db, 1, r"\decibel", "dB"), xy=(c.tom.f_hz, piso),
-                     xytext=(3, 14), textcoords="offset points", ha="left", va="bottom", color=COR["destaque"],
-                     fontsize=estilo.formato.fonte_ticks_pt,
-                     arrowprops=dict(arrowstyle="->", color=COR["destaque"], linewidth=0.7))
+    for c in fm_:  # a FM ficou fora da escala: a seta diz onde e quanto
+        res.annotate(
+            "FM: " + estilo.qty(c.diferenca_db, 1, r"\decibel", "dB"),
+            xy=(c.tom.f_hz, piso),
+            xytext=(3, 14),
+            textcoords="offset points",
+            ha="left",
+            va="bottom",
+            color=COR["destaque"],
+            fontsize=estilo.formato.fonte_ticks_pt,
+            arrowprops=dict(arrowstyle="->", color=COR["destaque"], linewidth=0.7),
+        )
     res.yaxis.set_major_locator(MultipleLocator(0.2))
     res.yaxis.set_major_formatter(estilo.formatador(1))
     res.set_ylabel(estilo.t("senoide_menos_modelo"))
@@ -1342,13 +1685,15 @@ def validacao_cadeia_senoides(estilo: Estilo) -> Resultado:
         return DB_POR_NEPER * math.log(abs(complex(h_segunda_ordem(f, f0, q, polo))))
 
     f_max = max(c.tom.f_hz for c in validos)
-    log.info(f"  {len(validos)} tons: diferença máxima {np.max(np.abs(difs)):.3f} dB, rms {np.sqrt(np.mean(difs ** 2)):.3f}"
-             f" dB; sem o polo, {sem_polo(f_max):+.2f} dB em {f_max / 1e3:.0f} kHz"
-             + "".join(f"; FM {c.diferenca_db:+.2f} dB" for c in fm_))
+    log.info(
+        f"  {len(validos)} tons: diferença máxima {np.max(np.abs(difs)):.3f} dB, rms {np.sqrt(np.mean(difs**2)):.3f}"
+        f" dB; sem o polo, {sem_polo(f_max):+.2f} dB em {f_max / 1e3:.0f} kHz"
+        + "".join(f"; FM {c.diferenca_db:+.2f} dB" for c in fm_)
+    )
     macros = {
         "SenoidesN": str(len(validos)),
         "SenoidesDifMax": rf"\qty{{{np.max(np.abs(difs)):.2f}}}{{\decibel}}",
-        "SenoidesDifRms": rf"\qty{{{np.sqrt(np.mean(difs ** 2)):.3f}}}{{\decibel}}",
+        "SenoidesDifRms": rf"\qty{{{np.sqrt(np.mean(difs**2)):.3f}}}{{\decibel}}",
         "SenoidesFmax": rf"\qty{{{f_max / 1e3:.0f}}}{{\kilo\hertz}}",
         "SenoidesSemPolo": rf"\qty{{{sem_polo(f_max):.2f}}}{{\decibel}}",
         "SenoidesSemPoloMeio": rf"\qty{{{sem_polo(130e3):.2f}}}{{\decibel}}",
@@ -1359,11 +1704,16 @@ def validacao_cadeia_senoides(estilo: Estilo) -> Resultado:
     }
     for c in fm_:
         macros["SenoidesFmDif"] = rf"\qty{{{c.diferenca_db:.1f}}}{{\decibel}}"
-    comentarios = [f"Capturas: {_em_dados(PASTA_SH)} (60 Hz de 16 Vpp + o tom, ±2,56 V, 30 s a 400 kS/s, salvo "
-                   "indicação); a referência é a amplitude nominal do gerador (High-Z), sem osciloscópio",
-                   f"Modelo do T3f: f0 = {f0:.1f} Hz, Q = {q:.5f}, polo = {polo:.0f} Hz, K = {k:.5f}"]
-    comentarios += [f"{c.tom.arquivo} ({c.fs / 1e3:g} kS/s, {c.firmware}): {c.tom.f_hz / 1e3:g} kHz, {c.tom.vpp:g} Vpp, "
-                    f"{c.tom.modo}{' (dobrado)' if c.dobrado else ''}: {c.diferenca_db:+.3f} dB" for c in tons]
+    comentarios = [
+        f"Capturas: {_em_dados(PASTA_SH)} (60 Hz de 16 Vpp + o tom, ±2,56 V, 30 s a 400 kS/s, salvo "
+        "indicação); a referência é a amplitude nominal do gerador (High-Z), sem osciloscópio",
+        f"Modelo do T3f: f0 = {f0:.1f} Hz, Q = {q:.5f}, polo = {polo:.0f} Hz, K = {k:.5f}",
+    ]
+    comentarios += [
+        f"{c.tom.arquivo} ({c.fs / 1e3:g} kS/s, {c.firmware}): {c.tom.f_hz / 1e3:g} kHz, {c.tom.vpp:g} Vpp, "
+        f"{c.tom.modo}{' (dobrado)' if c.dobrado else ''}: {c.diferenca_db:+.3f} dB"
+        for c in tons
+    ]
     return Resultado(fig, macros, comentarios)
 
 
@@ -1403,8 +1753,11 @@ def _espectro_s1(n_faixas: int = 1500):
     return fb, db_bruto, fc, db_corr, tom, tom_bruto, fs / n
 
 
-@figura("espectro_supraharmonicos", "T9 (23/10): 60 Hz forte e supraharmônicos fracos, sem e com a correção da "
-        "cadeia (S1 inteiro; S5, AM e FM de perto)")
+@figura(
+    "espectro_supraharmonicos",
+    "T9 (23/10): 60 Hz forte e supraharmônicos fracos, sem e com a correção da "
+    "cadeia (S1 inteiro; S5, AM e FM de perto)",
+)
 def espectro_supraharmonicos(estilo: Estilo) -> Resultado:
     nomes = ("S1_25k.bin", "S5_9k_5mV.bin", "S2_40k_AM.bin", "S3_75k_FM.bin", "S0_60Hz.bin")
     _exigir(*(PASTA_SH / n for n in nomes))
@@ -1419,16 +1772,33 @@ def espectro_supraharmonicos(estilo: Estilo) -> Resultado:
     for z in zooms[1:]:
         z.sharey(zooms[0])
 
-    bruto, = topo.plot(fb, db_bruto, color=COR["secundaria"], alpha=0.55, linewidth=fino, zorder=2,
-                       label=estilo.t("sem_correcao"))
-    corrigido, = topo.plot(fc, db_corr, color=COR["tinta"], linewidth=fino, zorder=3, label=estilo.t("com_perfil"))
+    (bruto,) = topo.plot(
+        fb, db_bruto, color=COR["secundaria"], alpha=0.55, linewidth=fino, zorder=2, label=estilo.t("sem_correcao")
+    )
+    (corrigido,) = topo.plot(fc, db_corr, color=COR["tinta"], linewidth=fino, zorder=3, label=estilo.t("com_perfil"))
     nominal_s1 = 20 * math.log10(0.16 / 16)
-    nominal, = topo.plot([25e3], [nominal_s1], linestyle="none", marker="o", markersize=estilo.formato.marcador_pt * 1.6,
-                         markerfacecolor="none", markeredgecolor=COR["modelo"], markeredgewidth=0.9, zorder=4,
-                         label=estilo.t("nominal"))
-    topo.annotate(estilo.qty(25, 0, r"\kilo\hertz", "kHz") + ": " + estilo.qty(tom_s1, 1, "dBc", "dBc"),
-                  xy=(25e3, tom_s1), xytext=(-7, 0), textcoords="offset points", ha="right", va="center",
-                  color=COR["tinta"], fontsize=estilo.formato.fonte_ticks_pt)
+    (nominal,) = topo.plot(
+        [25e3],
+        [nominal_s1],
+        linestyle="none",
+        marker="o",
+        markersize=estilo.formato.marcador_pt * 1.6,
+        markerfacecolor="none",
+        markeredgecolor=COR["modelo"],
+        markeredgewidth=0.9,
+        zorder=4,
+        label=estilo.t("nominal"),
+    )
+    topo.annotate(
+        estilo.qty(25, 0, r"\kilo\hertz", "kHz") + ": " + estilo.qty(tom_s1, 1, "dBc", "dBc"),
+        xy=(25e3, tom_s1),
+        xytext=(-7, 0),
+        textcoords="offset points",
+        ha="right",
+        va="center",
+        color=COR["tinta"],
+        fontsize=estilo.formato.fonte_ticks_pt,
+    )
     topo.set_xscale("log")
     topo.set_xlim(20, fb.max())
     topo.xaxis.set_major_locator(LogLocator(base=10))
@@ -1442,9 +1812,17 @@ def espectro_supraharmonicos(estilo: Estilo) -> Resultado:
     topo.legend(handles=[corrigido, bruto, nominal], loc="upper center", bbox_to_anchor=(0.47, 1.0))
 
     def letra(eixo, texto: str) -> None:
-        eixo.text(0.02, 0.97, texto, transform=eixo.transAxes, ha="left", va="top", color=COR["tinta"],
-                  fontsize=estilo.formato.fonte_ticks_pt,
-                  bbox=dict(boxstyle="square,pad=0.15", facecolor="white", edgecolor="none"))
+        eixo.text(
+            0.02,
+            0.97,
+            texto,
+            transform=eixo.transAxes,
+            ha="left",
+            va="top",
+            color=COR["tinta"],
+            fontsize=estilo.formato.fonte_ticks_pt,
+            bbox=dict(boxstyle="square,pad=0.15", facecolor="white", edgecolor="none"),
+        )
 
     letra(topo, "(a)")
     for eixo, texto in zip(zooms, ("(b)", "(c)", "(d)")):
@@ -1452,8 +1830,15 @@ def espectro_supraharmonicos(estilo: Estilo) -> Resultado:
 
     # de perto, numa FFT da captura inteira (0,03 Hz por bin): S5 (−70 dBc), a AM e a FM, com o esperado em azul
     macros = {}
-    estilo_teoria = dict(linestyle="none", marker="o", markersize=estilo.formato.marcador_pt * 1.1, markerfacecolor="none",
-                         markeredgecolor=COR["modelo"], markeredgewidth=0.8, zorder=4)
+    estilo_teoria = dict(
+        linestyle="none",
+        marker="o",
+        markersize=estilo.formato.marcador_pt * 1.1,
+        markerfacecolor="none",
+        markeredgecolor=COR["modelo"],
+        markeredgewidth=0.8,
+        zorder=4,
+    )
     casos = (("S5_9k_5mV.bin", 9e3, 40.0), ("S2_40k_AM.bin", 40e3, 400.0), ("S3_75k_FM.bin", 75e3, 3000.0))
     for eixo, (nome, fcentro, meia) in zip(zooms, casos):
         x, fs, _ = _volts_no_pino(PASTA_SH / nome)
@@ -1505,21 +1890,26 @@ def espectro_supraharmonicos(estilo: Estilo) -> Resultado:
     for fd in (9e3, 180e3):
         perto = (np.abs(f - fd) < 1000) & (np.abs(f - fd) > 50)
         rms_pino = math.sqrt(10 * 3 * float(np.median(p[perto])))
-        deteccao[fd] = rms_pino * gv / (k * float(h(fd))) * math.sqrt(2)      # V de pico na entrada do divisor
-    log.info(f"  S1: 25 kHz em {tom_s1:.2f} dBc (nominal {nominal_s1:.2f}; sem correção {tom_s1_bruto:.2f}); menor tom "
-             f"detectável {deteccao[9e3] * 1e6:.1f} µV (9 kHz) a {deteccao[180e3] * 1e6:.0f} µV (180 kHz) de pico")
-    macros.update({
-        "EspectroResolucao": rf"\qty{{{resolucao:.0f}}}{{\hertz}}",
-        "EspectroTomDbc": rf"\qty{{{tom_s1:.1f}}}{{\decibel}}",
-        "EspectroTomDbcBruto": rf"\qty{{{tom_s1_bruto:.1f}}}{{\decibel}}",
-        "EspectroDeteccaoBaixa": rf"\qty{{{deteccao[9e3] * 1e6:.0f}}}{{\micro\volt}}",
-        "EspectroDeteccaoAlta": rf"\qty{{{deteccao[180e3] * 1e6:.0f}}}{{\micro\volt}}",
-    })
-    comentarios = [f"Capturas: {_em_dados(PASTA_SH)}; correção pelo modelo do T3f (|H|); dBc relativos ao 60 Hz "
-                   "da mesma captura",
-                   f"Topo: S1, Welch flat-top de {resolucao:.0f} Hz; embaixo: FFT flat-top da captura inteira",
-                   "Menor tom detectável: potência 10 vezes a do ruído em 3 bins (Hann) de S0, 30 s; V de pico na "
-                   "entrada do divisor"]
+        deteccao[fd] = rms_pino * gv / (k * float(h(fd))) * math.sqrt(2)  # V de pico na entrada do divisor
+    log.info(
+        f"  S1: 25 kHz em {tom_s1:.2f} dBc (nominal {nominal_s1:.2f}; sem correção {tom_s1_bruto:.2f}); menor tom "
+        f"detectável {deteccao[9e3] * 1e6:.1f} µV (9 kHz) a {deteccao[180e3] * 1e6:.0f} µV (180 kHz) de pico"
+    )
+    macros.update(
+        {
+            "EspectroResolucao": rf"\qty{{{resolucao:.0f}}}{{\hertz}}",
+            "EspectroTomDbc": rf"\qty{{{tom_s1:.1f}}}{{\decibel}}",
+            "EspectroTomDbcBruto": rf"\qty{{{tom_s1_bruto:.1f}}}{{\decibel}}",
+            "EspectroDeteccaoBaixa": rf"\qty{{{deteccao[9e3] * 1e6:.0f}}}{{\micro\volt}}",
+            "EspectroDeteccaoAlta": rf"\qty{{{deteccao[180e3] * 1e6:.0f}}}{{\micro\volt}}",
+        }
+    )
+    comentarios = [
+        f"Capturas: {_em_dados(PASTA_SH)}; correção pelo modelo do T3f (|H|); dBc relativos ao 60 Hz da mesma captura",
+        f"Topo: S1, Welch flat-top de {resolucao:.0f} Hz; embaixo: FFT flat-top da captura inteira",
+        "Menor tom detectável: potência 10 vezes a do ruído em 3 bins (Hann) de S0, 30 s; V de pico na "
+        "entrada do divisor",
+    ]
     return Resultado(fig, macros, comentarios)
 
 
@@ -1552,7 +1942,7 @@ README_RC = {
     "figure.facecolor": "none",
     "savefig.facecolor": "none",
     "svg.fonttype": "path",
-    "svg.hashsalt": "sh-analyzer",      # ids fixos: gerar de novo, com os mesmos dados, não muda o arquivo
+    "svg.hashsalt": "sh-analyzer",  # ids fixos: gerar de novo, com os mesmos dados, não muda o arquivo
 }
 PASTA_IMAGENS_README = RAIZ / "docs" / "images"
 
@@ -1586,8 +1976,10 @@ def _readme_eixo_x(eixo, xmin: float, xmax: float) -> None:
     eixo.set_xlabel("Frequência")
 
 
-@figura("readme_cadeia_tensao", "O Bode da cadeia de tensão por ondas quadradas (T3f), para o README (SVG transparente, "
-        "tema claro e escuro)")
+@figura(
+    "readme_cadeia_tensao",
+    "O Bode da cadeia de tensão por ondas quadradas (T3f), para o README (SVG transparente, tema claro e escuro)",
+)
 def readme_cadeia_tensao(_estilo: Estilo) -> Resultado:
     """Os dados e o modelo de ``perfil_cadeia_tensao_fase``, desenhados para a tela (não usa o Estilo do documento)."""
     _, dados, f, g, _, fase, _, _, (f0, q, polo) = _cadeia_tensao_fase()
@@ -1603,14 +1995,38 @@ def readme_cadeia_tensao(_estilo: Estilo) -> Resultado:
         fig = plt.figure(figsize=(9, 6.2), layout="constrained")
         mag, ang = fig.subplots(2, 1, sharex=True, gridspec_kw={"height_ratios": [1.5, 1]})
         _readme_eixos(fig, mag, ang)
-        curva, = mag.plot(fm, DB_POR_NEPER * np.log(np.abs(hm)), color=cor["modelo"], linewidth=2.2, zorder=2,
-                          label="Modelo: 2ª ordem × polo real")
-        medidos, = mag.plot(f, DB_POR_NEPER * np.log(g), label=f"Medido: harmônicos de {capturas} capturas de ondas quadradas", **pontos)
+        (curva,) = mag.plot(
+            fm,
+            DB_POR_NEPER * np.log(np.abs(hm)),
+            color=cor["modelo"],
+            linewidth=2.2,
+            zorder=2,
+            label="Modelo: 2ª ordem × polo real",
+        )
+        (medidos,) = mag.plot(
+            f, DB_POR_NEPER * np.log(g), label=f"Medido: harmônicos de {capturas} capturas de ondas quadradas", **pontos
+        )
         mag.plot([f3, f3], [-100, -3], color=cor["texto"], linewidth=1, linestyle=(0, (1.5, 2.5)), zorder=1)
-        mag.plot([f3], [-3], marker="o", markersize=8, markerfacecolor="none", markeredgecolor=cor["modelo"],
-                 markeredgewidth=1.8, linestyle="none", zorder=4)
-        mag.annotate(f"−3 dB em {f3 / 1e3:.1f} kHz".replace(".", ","), xy=(f3, -3), xytext=(-12, -6),
-                     textcoords="offset points", ha="right", va="top", fontsize=12)
+        mag.plot(
+            [f3],
+            [-3],
+            marker="o",
+            markersize=8,
+            markerfacecolor="none",
+            markeredgecolor=cor["modelo"],
+            markeredgewidth=1.8,
+            linestyle="none",
+            zorder=4,
+        )
+        mag.annotate(
+            f"−3 dB em {f3 / 1e3:.1f} kHz".replace(".", ","),
+            xy=(f3, -3),
+            xytext=(-12, -6),
+            textcoords="offset points",
+            ha="right",
+            va="top",
+            fontsize=12,
+        )
         mag.set_ylim(DB_POR_NEPER * math.log(g.min()) - 3, 3)
         mag.yaxis.set_major_locator(MultipleLocator(10))
         mag.yaxis.set_major_formatter(_virgula(0))
@@ -1628,8 +2044,11 @@ def readme_cadeia_tensao(_estilo: Estilo) -> Resultado:
     return Resultado(fig, destino=PASTA_IMAGENS_README / "voltage-chain-response.svg", rc=README_RC)
 
 
-@figura("readme_espectro", "Um supraharmônico de 25 kHz a −40 dBc do 60 Hz, sem e com a correção da cadeia, para o "
-        "README (lê as capturas de 23/10)")
+@figura(
+    "readme_espectro",
+    "Um supraharmônico de 25 kHz a −40 dBc do 60 Hz, sem e com a correção da cadeia, para o "
+    "README (lê as capturas de 23/10)",
+)
 def readme_espectro(_estilo: Estilo) -> Resultado:
     fb, db_bruto, fc, db_corr, tom, _, _ = _espectro_s1(n_faixas=900)
     cor = README_COR
@@ -1638,16 +2057,36 @@ def readme_espectro(_estilo: Estilo) -> Resultado:
         fig = plt.figure(figsize=(9, 4.6), layout="constrained")
         eixo = fig.subplots()
         _readme_eixos(fig, eixo)
-        bruto, = eixo.plot(fb, db_bruto, color=cor["texto"], alpha=0.75, linewidth=1.0, zorder=2,
-                           label="Sem correção (o que o ADC vê)")
-        corrigido, = eixo.plot(fc, db_corr, color=cor["medido"], linewidth=1.2, zorder=3,
-                               label="Com o perfil da cadeia")
-        nominal, = eixo.plot([25e3], [-40.0], linestyle="none", marker="o", markersize=11, markerfacecolor="none",
-                             markeredgecolor=cor["modelo"], markeredgewidth=1.8, zorder=4, label="Nominal do gerador")
-        eixo.annotate(f"25 kHz: {tom:.1f} dBc".replace(".", ",").replace("-", "−"), xy=(25e3, tom), xytext=(10, 0),
-                      textcoords="offset points", ha="left", va="center", fontsize=12)
-        eixo.annotate("60 Hz, 16 Vpp", xy=(60, 0), xytext=(10, -4), textcoords="offset points", ha="left", va="top",
-                      fontsize=12)
+        (bruto,) = eixo.plot(
+            fb, db_bruto, color=cor["texto"], alpha=0.75, linewidth=1.0, zorder=2, label="Sem correção (o que o ADC vê)"
+        )
+        (corrigido,) = eixo.plot(
+            fc, db_corr, color=cor["medido"], linewidth=1.2, zorder=3, label="Com o perfil da cadeia"
+        )
+        (nominal,) = eixo.plot(
+            [25e3],
+            [-40.0],
+            linestyle="none",
+            marker="o",
+            markersize=11,
+            markerfacecolor="none",
+            markeredgecolor=cor["modelo"],
+            markeredgewidth=1.8,
+            zorder=4,
+            label="Nominal do gerador",
+        )
+        eixo.annotate(
+            f"25 kHz: {tom:.1f} dBc".replace(".", ",").replace("-", "−"),
+            xy=(25e3, tom),
+            xytext=(10, 0),
+            textcoords="offset points",
+            ha="left",
+            va="center",
+            fontsize=12,
+        )
+        eixo.annotate(
+            "60 Hz, 16 Vpp", xy=(60, 0), xytext=(10, -4), textcoords="offset points", ha="left", va="top", fontsize=12
+        )
         eixo.set_ylim(-125, 8)
         eixo.yaxis.set_major_locator(MultipleLocator(20))
         eixo.yaxis.set_major_formatter(_virgula(0))
@@ -1665,8 +2104,10 @@ def _relativo(caminho: Path) -> Path:
 
 
 def escrever_macros(caminho: Path, nome: str, resultado: Resultado) -> None:
-    linhas = [f"% Gerado por report/gerar_figuras.py ({nome}) -- não edite à mão: rode o script de novo.",
-              r"% Requer siunitx >= 3 (\qty, \num e incerteza entre parênteses)."]
+    linhas = [
+        f"% Gerado por report/gerar_figuras.py ({nome}) -- não edite à mão: rode o script de novo.",
+        r"% Requer siunitx >= 3 (\qty, \num e incerteza entre parênteses).",
+    ]
     linhas += [f"% {c}" for c in resultado.comentarios]
     linhas += [rf"\providecommand{{\{m}}}{{}}\renewcommand{{\{m}}}{{{v}}}" for m, v in resultado.macros.items()]
     caminho.write_text("\n".join(linhas) + "\n", encoding="utf-8")
@@ -1676,14 +2117,25 @@ def montar_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="gerar_figuras.py", description="Gera as figuras do relatório (PDF vetorial).")
     p.add_argument("nomes", nargs="*", help="Figuras a gerar (padrão: todas). Veja --listar.")
     p.add_argument("--listar", action="store_true", help="Lista as figuras disponíveis e sai.")
-    p.add_argument("--formato", choices=sorted(FORMATOS), default="relatorio",
-                   help="Largura e tamanhos de fonte (padrão: relatorio, 15 cm; artigo = uma coluna IEEE).")
+    p.add_argument(
+        "--formato",
+        choices=sorted(FORMATOS),
+        default="relatorio",
+        help="Largura e tamanhos de fonte (padrão: relatorio, 15 cm; artigo = uma coluna IEEE).",
+    )
     p.add_argument("--idioma", choices=sorted(TEXTOS), default="pt", help="Rótulos e separador decimal (padrão: pt).")
-    p.add_argument("--sem-latex", action="store_true",
-                   help="Não usa o LaTeX para o texto (mais rápido; fonte parecida, mas não idêntica à do documento).")
+    p.add_argument(
+        "--sem-latex",
+        action="store_true",
+        help="Não usa o LaTeX para o texto (mais rápido; fonte parecida, mas não idêntica à do documento).",
+    )
     p.add_argument("--png", action="store_true", help="Também salva uma prévia PNG (300 dpi) ao lado do PDF.")
-    p.add_argument("--saida", type=Path, default=None,
-                   help="Pasta de saída (padrão: report/figures/; as figuras do README vão direto para docs/images/).")
+    p.add_argument(
+        "--saida",
+        type=Path,
+        default=None,
+        help="Pasta de saída (padrão: report/figures/; as figuras do README vão direto para docs/images/).",
+    )
     return p
 
 
@@ -1713,11 +2165,11 @@ def main(argv: list[str] | None = None) -> int:
         log.info(f"{nome}:")
         try:
             resultado = funcao(estilo)
-        except FileNotFoundError as erro:          # figura de bancada sem as capturas aqui: as outras seguem
+        except FileNotFoundError as erro:  # figura de bancada sem as capturas aqui: as outras seguem
             log.warning(f"{nome}: {erro}")
             faltaram.append(nome)
             continue
-        if resultado.destino is not None:       # figura do README: arquivo fixo, sem data (não muda à toa no git)
+        if resultado.destino is not None:  # figura do README: arquivo fixo, sem data (não muda à toa no git)
             destino = args.saida / resultado.destino.name if args.saida else resultado.destino
             destino.parent.mkdir(parents=True, exist_ok=True)
             with rc_sobre_padroes(resultado.rc):

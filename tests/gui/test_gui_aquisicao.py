@@ -40,14 +40,18 @@ def abrir(qapp, config_limpa, qtbot, tmp_path):
 
     def _abrir(*fontes, cofre=None):
         servico = ServicoDaPlaca()
-        conexao = ConexaoDaPlaca(servico, descoberta=Descoberta([*fontes, FonteSimulador()]),
-                                 pasta=tmp_path / "aplicativo", cofre=cofre if cofre is not None else CofreFalso())
+        conexao = ConexaoDaPlaca(
+            servico,
+            descoberta=Descoberta([*fontes, FonteSimulador()]),
+            pasta=tmp_path / "aplicativo",
+            cofre=cofre if cofre is not None else CofreFalso(),
+        )
         saude = SaudeDaPlaca(conexao)
         area = AreaDeAquisicao(conexao, saude)
         area.resize(1200, 800)
         area.show()
         qtbot.waitExposed(area)
-        qtbot.waitUntil(lambda: len(conexao.placas) == len(fontes) + 1, timeout=ESPERA_MS)   # a busca, ao aparecer
+        qtbot.waitUntil(lambda: len(conexao.placas) == len(fontes) + 1, timeout=ESPERA_MS)  # a busca, ao aparecer
         abertas.append((area, conexao, servico))
         return area
 
@@ -81,28 +85,34 @@ def lado(area, nome):
 
 
 def esperar_pagina(qtbot, area, pagina):
-    qtbot.waitUntil(lambda: area._dialogo is not None and area._dialogo.isVisible()
-                    and area._dialogo.pagina == pagina, timeout=ESPERA_MS)
+    qtbot.waitUntil(
+        lambda: area._dialogo is not None and area._dialogo.isVisible() and area._dialogo.pagina == pagina,
+        timeout=ESPERA_MS,
+    )
     return area._dialogo
 
 
 def espremidos(janela):
     """Os botões visíveis mais estreitos que o texto (a regra do ``test_gui_textos.py``)."""
-    return [(b.text(), b.width(), b.minimumSizeHint().width()) for b in janela.findChildren(QAbstractButton)
-            if b.isVisibleTo(janela) and b.text().strip() and b.width() < b.minimumSizeHint().width() - 1]
+    return [
+        (b.text(), b.width(), b.minimumSizeHint().width())
+        for b in janela.findChildren(QAbstractButton)
+        if b.isVisibleTo(janela) and b.text().strip() and b.width() < b.minimumSizeHint().width() - 1
+    ]
 
 
 def test_a_lista_e_o_simulador(qtbot, abrir):
     area = abrir()
     c = area.conexao
-    assert lado(area, "Simulador") == "demonstração" and area.visao_geral.paginas.currentWidget() is \
-        area.visao_geral.vazia
+    assert (
+        lado(area, "Simulador") == "demonstração" and area.visao_geral.paginas.currentWidget() is area.visao_geral.vazia
+    )
     assert area.lateral.cartao.titulo.text() == "Nenhuma placa conectada" and not area.lateral.rodape.isVisible()
     clicar_na_placa(qtbot, area, "Simulador")
     qtbot.waitUntil(lambda: c.estado == "conectada", timeout=ESPERA_MS)
-    assert area._dialogo is None                                  # nada a perguntar: nenhum diálogo
+    assert area._dialogo is None  # nada a perguntar: nenhum diálogo
     assert area.lateral.cartao.titulo.text() == "Simulador" and lado(area, "Simulador") == "conectada"
-    assert area.lateral.cartao.linhas[0].text() == "Rede de 60 Hz com supraharmônicos"          # o cenário
+    assert area.lateral.cartao.linhas[0].text() == "Rede de 60 Hz com supraharmônicos"  # o cenário
     assert area.lateral.cartao.linhas[1].text().startswith("neste computador · desde as ")
     assert area.visao_geral.cenario.isVisible() and area.visao_geral.cenario.currentData() == "normal"
     assert area.visao_geral.paginas.currentWidget() is area.visao_geral.conectada
@@ -112,7 +122,7 @@ def test_a_lista_e_o_simulador(qtbot, abrir):
     assert area.terminal.paginas.currentWidget() is area.terminal.simulador and not area.terminal.abas.count()
     area.mostrar_secao("capturar")
     assert area.secoes.currentWidget() is area.capturar and area.capturar.conferir.isEnabled()
-    clicar_na_placa(qtbot, area, "Simulador")                     # a conectada leva à visão geral
+    clicar_na_placa(qtbot, area, "Simulador")  # a conectada leva à visão geral
     assert area.secao == "visao_geral" and c.estado == "conectada"
     area.lateral.desconectar.click()
     assert c.estado == "desconectada" and lado(area, "Simulador") == "demonstração"
@@ -137,7 +147,7 @@ def test_a_primeira_conexao_inteira_e_a_segunda_sem_dialogo(qtbot, placas, abrir
     assert SENHA_PADRAO_DA_IMAGEM in dialogo.dica_da_senha.text() and not dialogo.conectar_com_senha.isEnabled()
     qtbot.keyClicks(dialogo.campo_senha, SENHA_PADRAO_DA_IMAGEM)
     dialogo.conectar_com_senha.click()
-    assert dialogo.campo_senha.text() == ""                       # a senha não fica no campo
+    assert dialogo.campo_senha.text() == ""  # a senha não fica no campo
 
     esperar_pagina(qtbot, area, "pronta")
     itens = [i.texto.text() for i in dialogo.itens if i.isVisibleTo(dialogo)]
@@ -162,7 +172,7 @@ def test_a_primeira_conexao_inteira_e_a_segunda_sem_dialogo(qtbot, placas, abrir
     qtbot.waitUntil(lambda: lado(area, "bbb-teste") == "LAN", timeout=ESPERA_MS)
     clicar_na_placa(qtbot, area, "bbb-teste")
     qtbot.waitUntil(lambda: c.estado == "conectada", timeout=ESPERA_MS)
-    assert not dialogo.isVisible() and c.autenticada_com == "chave"   # a chave, sem diálogo nenhum
+    assert not dialogo.isVisible() and c.autenticada_com == "chave"  # a chave, sem diálogo nenhum
 
 
 def test_conectar_por_ip_e_a_chave_trocada_como_bloqueio(qtbot, placas, abrir):
@@ -181,15 +191,17 @@ def test_conectar_por_ip_e_a_chave_trocada_como_bloqueio(qtbot, placas, abrir):
     qtbot.keyClicks(dialogo.campo_host, f"debian@127.0.0.1:{servidor.porta}")
     dialogo.findChild(QAbstractButton, "conectar_ao_destino").click()
     esperar_pagina(qtbot, area, "impressao").findChild(QAbstractButton, "confiar").click()
-    esperar_pagina(qtbot, area, "pronta")                         # a senha do cofre: sem a página da senha
+    esperar_pagina(qtbot, area, "pronta")  # a senha do cofre: sem a página da senha
     assert [i.texto.text().split(":")[0] for i in dialogo.itens if i.isVisibleTo(dialogo)] == [
-        "A impressão digital da placa ficou guardada", "A chave do aplicativo não foi instalada"]
+        "A impressão digital da placa ficou guardada",
+        "A chave do aplicativo não foi instalada",
+    ]
     dialogo.nao_acertar.click()
     assert c.estado == "conectada" and preferencias.placas_conhecidas()[0].acertar_relogio is False
     area.lateral.desconectar.click()
 
     antiga = servidor.impressao
-    placas.rodar(servidor.trocar_chave_do_host)                   # a placa regravada
+    placas.rodar(servidor.trocar_chave_do_host)  # a placa regravada
     area.lateral.por_ip.click()
     esperar_pagina(qtbot, area, "destino")
     assert dialogo.campo_host.text() == "127.0.0.1" and dialogo.campo_porta.value() == servidor.porta
@@ -198,15 +210,17 @@ def test_conectar_por_ip_e_a_chave_trocada_como_bloqueio(qtbot, placas, abrir):
     assert (dialogo.conhecida.rotulo.text(), dialogo.apresentada.rotulo.text()) == (antiga, servidor.impressao)
     assert "Nada foi enviado" in dialogo.texto_do_bloqueio.text() and not dialogo.esquecer.isEnabled()
     assert not espremidos(dialogo)
-    qtbot.keyClick(dialogo, Qt.Key.Key_Escape)                    # fechar não desbloqueia nada
+    qtbot.keyClick(dialogo, Qt.Key.Key_Escape)  # fechar não desbloqueia nada
     assert not dialogo.isVisible() and c.estado == "bloqueada"
     assert area.lateral.cartao.titulo.text() == "Conexão bloqueada"
-    assert area.visao_geral.falha.titulo.text() == "Conexão bloqueada" and \
-        area.visao_geral.botao_de_tentar.text() == "Ver o que fazer"
+    assert (
+        area.visao_geral.falha.titulo.text() == "Conexão bloqueada"
+        and area.visao_geral.botao_de_tentar.text() == "Ver o que fazer"
+    )
     area.visao_geral.botao_de_tentar.click()
     esperar_pagina(qtbot, area, "bloqueada")
     qtbot.keyClick(dialogo, Qt.Key.Key_Escape)
-    area.lateral.cartao.botao_principal.click()                   # "Ver", no cartão
+    area.lateral.cartao.botao_principal.click()  # "Ver", no cartão
     esperar_pagina(qtbot, area, "bloqueada")
     dialogo.conferi.setChecked(True)
     dialogo.esquecer.click()
@@ -214,7 +228,7 @@ def test_conectar_por_ip_e_a_chave_trocada_como_bloqueio(qtbot, placas, abrir):
     assert dialogo.impressao.rotulo.text() == servidor.impressao  # a nova, para conferir
     dialogo.findChild(QAbstractButton, "confiar").click()
     esperar_pagina(qtbot, area, "pronta")
-    assert not dialogo.pergunta.isVisibleTo(dialogo)              # o relógio já foi respondido
+    assert not dialogo.pergunta.isVisibleTo(dialogo)  # o relógio já foi respondido
     dialogo.concluir.click()
     assert not dialogo.isVisible() and c.estado == "conectada"
 

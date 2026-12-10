@@ -25,8 +25,9 @@ class PaletaDaJanela:
     def acoes_da_paleta(self) -> list[QAction]:
         """As ações que a paleta busca: as da janela, as da vista aberta (ajustar, voltar, cursores) e, com um traço no
         inspetor, as de adicionar uma etapa à cadeia dele."""
-        acoes = [a for nome, a in self.acoes.items()
-                 if nome not in self._acoes_da_analise or self.area_atual == AREA_ANALISE]
+        acoes = [
+            a for nome, a in self.acoes.items() if nome not in self._acoes_da_analise or self.area_atual == AREA_ANALISE
+        ]
         acoes += self._acoes_das_disposicoes()
         if self.area_atual != AREA_ANALISE:
             return acoes
@@ -34,10 +35,10 @@ class PaletaDaJanela:
         if vista is not None:
             acoes += [a for a in vista.actions() if a.text()]
         if self.inspetor.currentWidget() is self.inspetor.do_traco:
-            acoes += self.inspetor.do_traco.processamento.acoes      # "Adicionar etapa: passa-altas"...
+            acoes += self.inspetor.do_traco.processamento.acoes  # "Adicionar etapa: passa-altas"...
         ativa = self.inspetor.vista_ativa
         if ativa is not None and ativa.tipo == "espectro":
-            acoes += self.inspetor.da_vista.espectro.acoes           # "Aplicar o preset IEC 61000-4-7"
+            acoes += self.inspetor.da_vista.espectro.acoes  # "Aplicar o preset IEC 61000-4-7"
         return acoes
 
     def abrir_paleta(self) -> None:
@@ -60,18 +61,21 @@ class PaletaDaJanela:
             itens.append(a)
 
         projeto = self.projeto
-        for vista in (projeto.vistas if projeto is not None else ()):
+        for vista in projeto.vistas if projeto is not None else ():
             item(self.tr("Vista: {}").format(vista.nome), partial(self.ir_para_a_vista, vista))
             for traco in vista.tracos:
-                item(self.tr("Traço: {} ({})").format(traco.nome, vista.nome), partial(self.ir_para_o_traco, vista,
-                                                                                      traco))
+                item(
+                    self.tr("Traço: {} ({})").format(traco.nome, vista.nome),
+                    partial(self.ir_para_o_traco, vista, traco),
+                )
             for a in vista.anotacoes:
                 texto = a.texto or rotulo(a, frequencia=vista.tipo != "tempo")
-                item(self.tr("Anotação: {} ({})").format(texto, vista.nome), partial(self.ir_para_a_anotacao, vista,
-                                                                                   a.id))
+                item(
+                    self.tr("Anotação: {} ({})").format(texto, vista.nome),
+                    partial(self.ir_para_a_anotacao, vista, a.id),
+                )
         for pagina in self.caderno.todas_as_paginas():
-            item(self.tr("Página do caderno: {}").format(pagina.titulo), partial(self.ir_para_a_pagina,
-                                                                                 pagina.caminho))
+            item(self.tr("Página do caderno: {}").format(pagina.titulo), partial(self.ir_para_a_pagina, pagina.caminho))
         self._itens_da_paleta = itens
         return itens
 
@@ -87,8 +91,15 @@ class PaletaDaJanela:
         if trecho is None:
             self.ir_para_a_vista(vista)
             return
-        self.ir_para_referencia(Referencia(vista.id, float(trecho[0]), float(trecho[1]), nome=vista.nome,
-                                           dominio="f" if vista.tipo == "espectro" else "t"))
+        self.ir_para_referencia(
+            Referencia(
+                vista.id,
+                float(trecho[0]),
+                float(trecho[1]),
+                nome=vista.nome,
+                dominio="f" if vista.tipo == "espectro" else "t",
+            )
+        )
 
     def ir_para_o_traco(self, vista: Vista, traco, *_a) -> None:
         if self.ir_para_a_vista(vista) and self.selecao is not None:
@@ -123,8 +134,9 @@ class PaletaDaJanela:
         """A pasta e os limites do cache das configurações, nos três serviços (o limite menor apaga na hora os
         menos usados, nunca o que está aberto)."""
         self.servico_de_fontes.definir_cache(preferencias.pasta_do_cache("piramides"), preferencias.limite("piramides"))
-        self.materializacoes.definir_cache(preferencias.pasta_do_cache("materializacoes"),
-                                           preferencias.limite("materializacoes"))
+        self.materializacoes.definir_cache(
+            preferencias.pasta_do_cache("materializacoes"), preferencias.limite("materializacoes")
+        )
         self.pacotes.definir_cache(preferencias.pasta_do_cache("pacotes"), preferencias.limite("pacotes"))
 
     def mostrar_atalhos(self) -> DialogoDeAtalhos:

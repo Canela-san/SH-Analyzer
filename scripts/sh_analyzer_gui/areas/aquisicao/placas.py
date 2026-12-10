@@ -34,9 +34,9 @@ ALTURA_DA_LINHA = 32
 LADO_DO_PONTO = 8
 
 PAPEL_DA_PLACA = Qt.ItemDataRole.UserRole + 1
-PAPEL_DO_LADO = Qt.ItemDataRole.UserRole + 2         # o texto da direita
-PAPEL_DO_PONTO = Qt.ItemDataRole.UserRole + 3        # (papel da cor no tema, cheio?)
-PAPEL_APAGADA = Qt.ItemDataRole.UserRole + 4         # o nome em cor de metadado (a ausente)
+PAPEL_DO_LADO = Qt.ItemDataRole.UserRole + 2  # o texto da direita
+PAPEL_DO_PONTO = Qt.ItemDataRole.UserRole + 3  # (papel da cor no tema, cheio?)
+PAPEL_APAGADA = Qt.ItemDataRole.UserRole + 4  # o nome em cor de metadado (a ausente)
 
 CONECTANDO = ("conectando", "confirmar_host", "pedir_senha")
 
@@ -79,8 +79,11 @@ class Ponto(QWidget):
 def _lado_da_conectada(conexao: ConexaoDaPlaca) -> tuple[str, str, bool]:
     """O texto e o ponto da placa conectada: conectada, reconectando, reiniciando ou desligando."""
     if conexao.estado == "reconectando":
-        return (traduzir("reiniciando…") if conexao.queda_esperada == "reinicio" else traduzir("reconectando…"),
-                "aviso", True)
+        return (
+            traduzir("reiniciando…") if conexao.queda_esperada == "reinicio" else traduzir("reconectando…"),
+            "aviso",
+            True,
+        )
     if conexao.estado == "desligando":
         return traduzir("desligando…"), "aviso", True
     return traduzir("conectada"), "ok", True
@@ -122,8 +125,11 @@ def dica_da_placa(placa, conexao: ConexaoDaPlaca) -> str:
     if placa.impressao:
         linhas.append(traduzir("chave de host {}").format(placa.impressao))
     if placa.estado == "ausente":
-        linhas.append(traduzir("Não respondeu agora (vista pela última vez {}). Clique para tentar assim mesmo.").format(
-            ha_quanto(placa.vista_em)))
+        linhas.append(
+            traduzir("Não respondeu agora (vista pela última vez {}). Clique para tentar assim mesmo.").format(
+                ha_quanto(placa.vista_em)
+            )
+        )
     elif placa.estado == "so_serial":
         linhas.append(traduzir("Está no USB, mas a rede dela ainda não respondeu: ligando? Espere uns segundos."))
     elif conexao.e_a_conectada(placa):
@@ -149,8 +155,15 @@ class ModeloDasPlacas(QAbstractListModel):
         self.atualizar()
 
     def _linha(self, placa) -> tuple:
-        return (placa.chave, placa.nome, placa.estado, placa.caminhos, placa.impressao, placa.vista_em,
-                *lado_e_ponto(placa, self.conexao))
+        return (
+            placa.chave,
+            placa.nome,
+            placa.estado,
+            placa.caminhos,
+            placa.impressao,
+            placa.vista_em,
+            *lado_e_ponto(placa, self.conexao),
+        )
 
     def atualizar(self) -> None:
         """Refaz o modelo só quando algo que se vê mudou (a busca de 5 em 5 s não pisca a lista)."""
@@ -172,7 +185,9 @@ class ModeloDasPlacas(QAbstractListModel):
         if not indice.isValid():
             return Qt.ItemFlag.NoItemFlags
         placa = self._placas[indice.row()]
-        return Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable if conectavel(placa) else Qt.ItemFlag.NoItemFlags
+        return (
+            Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable if conectavel(placa) else Qt.ItemFlag.NoItemFlags
+        )
 
     def data(self, indice: QModelIndex, papel: int = Qt.ItemDataRole.DisplayRole):
         if not indice.isValid():
@@ -206,8 +221,9 @@ class DelegadoDasPlacas(QStyledItemDelegate):
         r: QRect = opcao.rect.adjusted(8, 1, -8, -1)
         pintor.save()
         pintor.setRenderHint(QPainter.RenderHint.Antialiasing)
-        foco = bool(opcao.state & QStyle.StateFlag.State_HasFocus) and opcao.widget is not None \
-            and opcao.widget.hasFocus()
+        foco = (
+            bool(opcao.state & QStyle.StateFlag.State_HasFocus) and opcao.widget is not None and opcao.widget.hasFocus()
+        )
         if opcao.state & QStyle.StateFlag.State_MouseOver and indice.flags() & Qt.ItemFlag.ItemIsEnabled or foco:
             pintor.setPen(QPen(QColor(tema.acento), 1) if foco else Qt.PenStyle.NoPen)
             pintor.setBrush(QColor(tema.elevada))
@@ -223,8 +239,11 @@ class DelegadoDasPlacas(QStyledItemDelegate):
         direita = r.right() - 10
         pintor.setFont(fonte_lado)
         pintor.setPen(QColor(tema.mudo if papel != "erro" else tema.erro))
-        pintor.drawText(QRect(direita - largura_do_lado, r.top(), largura_do_lado, r.height()),
-                        int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight), lado)
+        pintor.drawText(
+            QRect(direita - largura_do_lado, r.top(), largura_do_lado, r.height()),
+            int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight),
+            lado,
+        )
         pintor.setFont(opcao.font)
         pintor.setPen(QColor(tema.mudo if indice.data(PAPEL_APAGADA) else tema.texto))
         espaco = max(0, direita - largura_do_lado - 10 - x)
@@ -302,8 +321,9 @@ class ListaDePlacas(QListView):
             for nome, c in CENARIOS.items():
                 if c.grupo == "configuracao" and nome == next(n for n, x in CENARIOS.items() if x.grupo == c.grupo):
                     cenarios.addSeparator()
-                acao = cenarios.addAction(traduzir(c.titulo),
-                                          lambda _=False, n=nome: self.conexao.conectar(placa, cenario=n))
+                acao = cenarios.addAction(
+                    traduzir(c.titulo), lambda _=False, n=nome: self.conexao.conectar(placa, cenario=n)
+                )
                 acao.setCheckable(True)
                 acao.setChecked(nome == atual)
                 acao.setToolTip(traduzir(c.descricao))
@@ -312,8 +332,9 @@ class ListaDePlacas(QListView):
         if len(caminhos) > 1:
             por = menu.addMenu(traduzir("Conectar por"))
             for c in caminhos:
-                por.addAction(f"{c.detalhe} · {c.destino}",
-                              lambda _=False, d=c.destino: self.conexao.conectar(placa, destino=d))
+                por.addAction(
+                    f"{c.detalhe} · {c.destino}", lambda _=False, d=c.destino: self.conexao.conectar(placa, destino=d)
+                )
         if placa.conhecida is not None:
             menu.addSeparator()
             menu.addAction(traduzir("Esquecer esta placa"), lambda: self.conexao.esquecer_placa(placa.serie))

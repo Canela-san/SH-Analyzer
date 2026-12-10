@@ -29,10 +29,10 @@ def _t(texto: str) -> str:
 
 @dataclass(frozen=True)
 class Dependencia:
-    modulo: str          # o nome do import
-    pacote: str          # o nome no pip
-    funcao: str          # o que não funciona sem ela (para a tela)
-    essencial: bool      # sem ela, uma função principal para (a conexão com a placa)
+    modulo: str  # o nome do import
+    pacote: str  # o nome no pip
+    funcao: str  # o que não funciona sem ela (para a tela)
+    essencial: bool  # sem ela, uma função principal para (a conexão com a placa)
 
 
 def opcionais() -> tuple[Dependencia, ...]:
@@ -66,8 +66,10 @@ def aviso_das_faltas(faltas: list[Dependencia]) -> Aviso | None:
     nivel = "erro" if any(d.essencial for d in faltas) else "aviso"
     pacotes = ", ".join(d.pacote for d in faltas)
     funcoes = "; ".join(dict.fromkeys(d.funcao for d in faltas))
-    texto = _t("Faltam bibliotecas neste Python ({}), e não funcionam: {}. Instale-as com {} (no código-fonte, {}); "
-               "os instaladores do SH-Analyzer já as trazem.").format(pacotes, funcoes, COMANDO, COMANDO_DO_CODIGO)
+    texto = _t(
+        "Faltam bibliotecas neste Python ({}), e não funcionam: {}. Instale-as com {} (no código-fonte, {}); "
+        "os instaladores do SH-Analyzer já as trazem."
+    ).format(pacotes, funcoes, COMANDO, COMANDO_DO_CODIGO)
     return Aviso(nivel, texto)
 
 

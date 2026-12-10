@@ -20,8 +20,9 @@ def rede(t):
     return np.sin(2 * np.pi * 60 * t) + 0.2 * np.sin(2 * np.pi * 180 * t + 0.3) + 0.05 * np.sin(2 * np.pi * 5e3 * t)
 
 
-def _par(atraso, *, ruido=0.0, taxa_do_traco=TAXA, fase_da_grade=0.0, a=0.02, b=0.12, busca=0.02, semente=1,
-         sinal=rede):
+def _par(
+    atraso, *, ruido=0.0, taxa_do_traco=TAXA, fase_da_grade=0.0, a=0.02, b=0.12, busca=0.02, semente=1, sinal=rede
+):
     """A referência em [a, b] e o traço (a mesma rede ``atraso`` segundos depois) em [a − busca, b + busca]."""
     gerador = np.random.default_rng(semente)
     tr = np.arange(round(a * TAXA), round(b * TAXA)) / TAXA
@@ -48,14 +49,14 @@ def test_com_ruido_os_erros_sao_os_do_ruido():
         zero = alinhar("zero", referencia, traco)
         assert abs(correlacao.atraso_s - 0.8e-3) * TAXA < 0.1 and correlacao.qualidade > 0.999
         assert abs(zero.atraso_s - 0.8e-3) * TAXA < 0.5 and zero.casados == 6
-        assert 0 < zero.qualidade * TAXA < 2          # o desvio dos cruzamentos casados, em amostras
+        assert 0 < zero.qualidade * TAXA < 2  # o desvio dos cruzamentos casados, em amostras
 
 
 def test_o_ruido_branco_tem_o_pico_estreito_e_sai_igual():
     """Um sinal de banda larga: o pico da correlação tem uma amostra de largura (a parábola erraria ~0,1)."""
     gerador = np.random.default_rng(7)
     x = gerador.standard_normal(40_000)
-    atraso = 37.3                                     # amostras, fracionário: pela FFT (o atraso de banda limitada)
+    atraso = 37.3  # amostras, fracionário: pela FFT (o atraso de banda limitada)
     f = np.fft.rfftfreq(len(x))
     y = np.fft.irfft(np.fft.rfft(x) * np.exp(-2j * np.pi * f * atraso), len(x))
     feito = alinhar("correlacao", Trecho(x[4000:24000], 4000 / TAXA, TAXA), Trecho(y[2000:26000], 2000 / TAXA, TAXA))
@@ -73,6 +74,7 @@ def test_o_sinal_periodico_vale_o_menor_atraso():
     """O traço 0,7 período atrasado: o casamento do período seguinte, mais perto, vale (um sinal periódico de verdade:
     a ondulação é a 83ª harmônica, não os 5 kHz, que não repetem a cada período da rede)."""
     periodo = 1 / 60
+
     def periodica(t):
         return np.sin(2 * np.pi * 60 * t) + 0.2 * np.sin(2 * np.pi * 180 * t) + 0.05 * np.sin(2 * np.pi * 60 * 83 * t)
 
@@ -104,7 +106,7 @@ def test_os_trechos_que_nao_dao_um_atraso():
     with pytest.raises(AlinhamentoImpossivel, match="poucas amostras"):
         alinhar("zero", referencia, Trecho(np.zeros(3), 0.0, TAXA))
     with pytest.raises(AlinhamentoImpossivel, match="não cruza"):
-        alinhar("zero", referencia, Trecho(np.linspace(1, -1, 1000), 0.0, TAXA))        # só desce
+        alinhar("zero", referencia, Trecho(np.linspace(1, -1, 1000), 0.0, TAXA))  # só desce
     with pytest.raises(AlinhamentoImpossivel, match="não finitos"):
         alinhar("zero", referencia, Trecho(np.full(100, np.nan), 0.0, TAXA))
     with pytest.raises(ValueError, match="desconhecido"):

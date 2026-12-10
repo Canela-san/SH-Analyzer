@@ -73,13 +73,15 @@ def _plano_do_tempo(painel: Painel, vista: VistaSalva, dados: DadosDaFigura) -> 
     for t in vista.tracos:
         if t.receita.visivel and (s := dados.tempo(vista, t.receita)) is not None and s.piramide.n_amostras:
             por_faixa.setdefault(0 if sobrepor else t.receita.faixa, []).append(
-                s if s.traco == t.id else replace(s, traco=t.id))
+                s if s.traco == t.id else replace(s, traco=t.id)
+            )
     if not por_faixa:
         return _Plano(painel, "sem_dados")
     todas = [s for series in por_faixa.values() for s in series]
     janela = _janela_da_vista(painel, vista, dados) or (
         min(s.t0 + s.inicio / s.taxa_hz for s in todas),
-        max(s.t0 + (s.inicio + s.piramide.n_amostras - 1) / s.taxa_hz for s in todas))
+        max(s.t0 + (s.inicio + s.piramide.n_amostras - 1) / s.taxa_hz for s in todas),
+    )
     faixas = []
     for numero in sorted(por_faixa):
         series = por_faixa[numero]
@@ -97,7 +99,7 @@ def _plano_do_tempo(painel: Painel, vista: VistaSalva, dados: DadosDaFigura) -> 
 def _limites_do_tempo(series: list[SerieDoTempo], janela: tuple[float, float]) -> tuple[float, float]:
     mn, mx = math.inf, -math.inf
     for s in series:
-        a = math.ceil((janela[0] - s.t0) * s.taxa_hz) - s.inicio           # só as de dentro da janela
+        a = math.ceil((janela[0] - s.t0) * s.taxa_hz) - s.inicio  # só as de dentro da janela
         z = math.floor((janela[1] - s.t0) * s.taxa_hz) - s.inicio + 1
         e = extremos(s.piramide, s.amostras, max(0, a), min(s.piramide.n_amostras, z))
         if e is not None:
@@ -122,10 +124,19 @@ def _plano_do_espectro(painel: Painel, vista: VistaSalva, dados: DadosDaFigura) 
     direita = [s for s in series if s.rotulo_y != series[0].rotulo_y]
     limites_y = painel.limites_y or _limites_do_espectro(esquerda, janela)
     rotulo_y2 = " · ".join(dict.fromkeys(s.rotulo_y for s in direita))
-    return _Plano(painel, "espectro", janela, espectros=esquerda, log=log, limites_y=limites_y,
-                  rotulo_y=series[0].rotulo_y, anotacoes=tuple(a for a in vista.anotacoes if not a.oculta),
-                  direita=direita,
-                  limites_y2=_limites_do_espectro(direita, janela) if direita else None, rotulo_y2=rotulo_y2)
+    return _Plano(
+        painel,
+        "espectro",
+        janela,
+        espectros=esquerda,
+        log=log,
+        limites_y=limites_y,
+        rotulo_y=series[0].rotulo_y,
+        anotacoes=tuple(a for a in vista.anotacoes if not a.oculta),
+        direita=direita,
+        limites_y2=_limites_do_espectro(direita, janela) if direita else None,
+        rotulo_y2=rotulo_y2,
+    )
 
 
 def _limites_do_espectro(series: list[SerieDoEspectro], janela: tuple[float, float]) -> tuple[float, float]:
@@ -148,8 +159,10 @@ def pontos(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFigur
     total = 0
     for plano in planos:
         inset = plano.painel.inset if plano.tipo in ("tempo", "espectro") else None
-        for janela, faixas in ((plano.janela, plano.faixas),
-                               *(((inset.limites_x, [_faixa_do_inset(plano, inset)]),) if inset else ())):
+        for janela, faixas in (
+            (plano.janela, plano.faixas),
+            *(((inset.limites_x, [_faixa_do_inset(plano, inset)]),) if inset else ()),
+        ):
             for faixa in faixas:
                 for s in faixa.series:
                     a = math.ceil((janela[0] - s.t0) * s.taxa_hz) - s.inicio

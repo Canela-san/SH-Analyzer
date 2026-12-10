@@ -45,23 +45,31 @@ class Linha:
 
     @property
     def mais_memoria(self) -> bool:
-        return (not math.isnan(self.variacao_mb) and self.variacao_mb > LIMITE
-                and self.depois_mb - self.antes_mb > PISO_MB)
+        return (
+            not math.isnan(self.variacao_mb) and self.variacao_mb > LIMITE and self.depois_mb - self.antes_mb > PISO_MB
+        )
 
 
 def comparar(antes: dict[str, dict], depois: dict[str, dict]) -> list[Linha]:
     """As linhas dos casos medidos nos dois lados (``{caso: {"s": ..., "pico_mb": ...}}``), na ordem do depois."""
-    return [Linha(caso, antes[caso]["s"], m["s"], antes[caso].get("pico_mb", math.nan), m.get("pico_mb", math.nan))
-            for caso, m in depois.items() if caso in antes]
+    return [
+        Linha(caso, antes[caso]["s"], m["s"], antes[caso].get("pico_mb", math.nan), m.get("pico_mb", math.nan))
+        for caso, m in depois.items()
+        if caso in antes
+    ]
 
 
 def tabela(linhas: list[Linha], nome_antes: str = "antes", nome_depois: str = "depois") -> str:
-    saida = [f"| Caso | {nome_antes} | {nome_depois} | Δ | pico {nome_antes} | pico {nome_depois} | |",
-             "|---|---:|---:|---:|---:|---:|---|"]
+    saida = [
+        f"| Caso | {nome_antes} | {nome_depois} | Δ | pico {nome_antes} | pico {nome_depois} | |",
+        "|---|---:|---:|---:|---:|---:|---|",
+    ]
     for x in linhas:
         alerta = " ".join(a for a, sim in (("⚠ tempo", x.mais_lento), ("⚠ memória", x.mais_memoria)) if sim)
-        saida.append(f"| {x.caso} | {x.antes_s * 1e3:.1f} ms | {x.depois_s * 1e3:.1f} ms | {x.variacao:+.1%} "
-                     f"| {x.antes_mb:.0f} MB | {x.depois_mb:.0f} MB | {alerta} |")
+        saida.append(
+            f"| {x.caso} | {x.antes_s * 1e3:.1f} ms | {x.depois_s * 1e3:.1f} ms | {x.variacao:+.1%} "
+            f"| {x.antes_mb:.0f} MB | {x.depois_mb:.0f} MB | {alerta} |"
+        )
     return "\n".join(saida) + "\n"
 
 
@@ -94,8 +102,11 @@ def main(argv: list[str] | None = None) -> int:
     linhas = comparar(antes, depois)
     alertas = [x.caso for x in linhas if x.mais_lento or x.mais_memoria]
     texto = f"### Os benchmarks: {nome_depois} contra {nome_antes}\n\n" + tabela(linhas, nome_antes, nome_depois)
-    texto += (f"\n**Acima de {LIMITE:.0%}:** {', '.join(alertas)}.\n" if alertas
-              else f"\nNenhum caso passou de {LIMITE:.0%}.\n")
+    texto += (
+        f"\n**Acima de {LIMITE:.0%}:** {', '.join(alertas)}.\n"
+        if alertas
+        else f"\nNenhum caso passou de {LIMITE:.0%}.\n"
+    )
     falhas = _erros(args.medidas)
     if falhas:
         texto += f"\n**Não medidos** (o caso falhou nesse lado): {', '.join(falhas)}.\n"

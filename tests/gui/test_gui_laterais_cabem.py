@@ -23,8 +23,11 @@ def lingua(request, qapp):
 
 def _medir(rolagem: RolagemVertical) -> tuple[int, int, int]:
     """O que o conteúdo pede de largura, o que a área tem e o quanto rola de lado."""
-    return (rolagem.widget().layout().minimumSize().width(), rolagem.viewport().width(),
-            rolagem.horizontalScrollBar().maximum())
+    return (
+        rolagem.widget().layout().minimumSize().width(),
+        rolagem.viewport().width(),
+        rolagem.horizontalScrollBar().maximum(),
+    )
 
 
 def test_as_propriedades_das_figuras_cabem_na_lateral(lingua, janela, qtbot, tmp_path):  # noqa: F811

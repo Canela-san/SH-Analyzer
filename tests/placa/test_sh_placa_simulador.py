@@ -38,13 +38,20 @@ from supraharmonicos import cabecalho as motor  # noqa: E402
 def entrar(placa: ServidorDoSimulador, registro=None, **kw) -> ConexaoSSH:
     """A conexão do aplicativo com a placa simulada, como a interface a faz: a chave e o known_hosts dela."""
     chave, hosts = placa.acesso()
-    return ConexaoSSH(placa.destino, chave=chave, hosts=hosts, registro=registro or RegistroDeAtividade(),
-                      senha=placa.senha_do_sudo, **kw)
+    return ConexaoSSH(
+        placa.destino,
+        chave=chave,
+        hosts=hosts,
+        registro=registro or RegistroDeAtividade(),
+        senha=placa.senha_do_sudo,
+        **kw,
+    )
 
 
 def test_so_a_chave_do_simulador_entra(tmp_path):
     """Só a chave gerada para ele, no 127.0.0.1: sem senha pelo SSH (ninguém daqui entra com uma senha conhecida), e
     sem terminal (o shell seria o deste computador). O agente de verdade responde pela conexão."""
+
     async def cenario():
         async with ServidorDoSimulador(tmp_path / "placa", vazao_bytes_s=None) as placa:
             async with entrar(placa) as c:
@@ -53,8 +60,13 @@ def test_so_a_chave_do_simulador_entra(tmp_path):
                 terminal = await c.abrir_terminal(80, 24)
                 erro = await terminal.stderr.read()
                 await terminal.wait_closed()
-            outra_chave = ConexaoSSH(placa.destino, chave=simulador_chave(tmp_path), hosts=placa.acesso()[1],
-                                     registro=RegistroDeAtividade(), senha=SENHA_PADRAO_DA_IMAGEM)
+            outra_chave = ConexaoSSH(
+                placa.destino,
+                chave=simulador_chave(tmp_path),
+                hosts=placa.acesso()[1],
+                registro=RegistroDeAtividade(),
+                senha=SENHA_PADRAO_DA_IMAGEM,
+            )
             with pytest.raises(ErroDeAutenticacao):
                 await outra_chave.conectar()
             return placa, saude, autenticada, terminal.exit_status, erro
@@ -68,6 +80,7 @@ def test_so_a_chave_do_simulador_entra(tmp_path):
 
 def simulador_chave(tmp_path):
     from sh_placa.chaves import ChaveDoAplicativo
+
     return ChaveDoAplicativo(tmp_path / "outra")
 
 
@@ -91,6 +104,7 @@ def test_no_windows_nao_ha_simulador(monkeypatch):
 
 def test_a_vazao_do_usb(tmp_path):
     """O SFTP do simulador passa na vazão pedida (a do USB, na interface): os blocos em paralelo a dividem."""
+
     async def cenario():
         async with ServidorDoSimulador(tmp_path / "placa", vazao_bytes_s=2_000_000) as placa:
             arquivo = placa.home / "firmware" / "grande.bin"
@@ -108,14 +122,16 @@ def test_a_conexao_que_cai_no_meio_da_transferencia_e_a_retomada(tmp_path):
     """No cenário da conexão que cai: a transferência é cortada perto de 40 % do arquivo (a parte baixada fica), a
     conexão volta, e a retomada continua dali, sem cair de novo, com a cópia conferida. Os pedidos de leitura em voo
     na queda terminam todos (nenhuma tarefa com a exceção sem dono, que o asyncio só acusaria no coletor de lixo)."""
+
     async def cenario():
         sem_dono = []
         asyncio.get_running_loop().set_exception_handler(lambda _laco, contexto: sem_dono.append(contexto["message"]))
         async with ServidorDoSimulador(tmp_path / "placa", "conexao_instavel", vazao_bytes_s=None) as placa:
             (captura,) = [f for f in (placa.home / "firmware").glob("rede_bloco_A_*.bin")]
-            captura.write_bytes(captura.read_bytes()[:4096])                     # a v9 inteira, de 1 MiB
-            gravar_captura(captura, inicio=time.time() - 60, blocos=2, sistema=Sistema("k", "s", "p"),
-                           amostras_por_bloco=1 << 18)
+            captura.write_bytes(captura.read_bytes()[:4096])  # a v9 inteira, de 1 MiB
+            gravar_captura(
+                captura, inicio=time.time() - 60, blocos=2, sistema=Sistema("k", "s", "p"), amostras_por_bloco=1 << 18
+            )
             local = tmp_path / "copia.bin"
             quedas = []
             c = entrar(placa, ao_cair=quedas.append)
@@ -125,7 +141,7 @@ def test_a_conexao_que_cai_no_meio_da_transferencia_e_a_retomada(tmp_path):
             await asyncio.sleep(0.1)
             gc.collect()
             parcial = local.with_name(local.name + SUFIXO_PARCIAL).stat().st_size
-            await c.conectar()                                                   # o cabo voltou
+            await c.conectar()  # o cabo voltou
             await baixar(OrigemSSH(c), str(captura), local, bloco=32 * 1024)
             resultado = await conferir(OrigemSSH(c), str(captura), local)
             await c.fechar()
@@ -135,7 +151,7 @@ def test_a_conexao_que_cai_no_meio_da_transferencia_e_a_retomada(tmp_path):
     total, parcial, quedas, resultado, sem_dono = asyncio.run(cenario())
     assert sem_dono == []
     assert len(quedas) == 1 and "caiu" in quedas[0]
-    assert FRACAO_DA_QUEDA * total * 0.5 <= parcial < total                       # parou no meio, e a parte ficou
+    assert FRACAO_DA_QUEDA * total * 0.5 <= parcial < total  # parou no meio, e a parte ficou
     assert resultado.ok and resultado.como == "crc32"
 
 
@@ -143,22 +159,24 @@ def test_a_leitura_cancelada_e_a_queda_logo_depois(tmp_path):
     """Um pedido de leitura cancelado com a resposta ainda a caminho (o :func:`baixar` cancela os outros quando um
     falha) e a conexão que cai logo depois: nada fica rodando nem falha sem dono. O leitor paralelo do asyncssh (o
     ``block_size`` padrão do ``open``) deixava as tarefas dele para trás no cancelamento, e elas falhavam na queda."""
+
     async def cenario():
         sem_dono = []
         asyncio.get_running_loop().set_exception_handler(lambda _laco, contexto: sem_dono.append(contexto["message"]))
         async with ServidorDoSimulador(tmp_path / "placa", vazao_bytes_s=100_000) as placa:
             captura = placa.home / "firmware" / "longa.bin"
-            gravar_captura(captura, inicio=time.time() - 60, blocos=2, sistema=Sistema("k", "s", "p"),
-                           amostras_por_bloco=1 << 18)
+            gravar_captura(
+                captura, inicio=time.time() - 60, blocos=2, sistema=Sistema("k", "s", "p"), amostras_por_bloco=1 << 18
+            )
             c = entrar(placa, ao_cair=lambda _motivo: None)
             await c.conectar()
             leitor = await OrigemSSH(c).abrir(str(captura))
-            pedido = asyncio.ensure_future(leitor.ler(0, 256 * 1024))       # ~2,6 s no "cabo" lento
+            pedido = asyncio.ensure_future(leitor.ler(0, 256 * 1024))  # ~2,6 s no "cabo" lento
             await asyncio.sleep(0.3)
             pedido.cancel()
             await asyncio.gather(pedido, return_exceptions=True)
             cancelado = pedido.cancelled()
-            del pedido                                                          # e o que ele ainda segurava
+            del pedido  # e o que ele ainda segurava
             placa.derrubar()
             await asyncio.sleep(0.3)
             await leitor.fechar()
@@ -192,7 +210,7 @@ def test_a_conexao_que_cai_de_tempos_em_tempos(tmp_path, monkeypatch):
             # O servidor lê o período quando a conexão abre: uma que já tenha voltado antes da troca ainda cairia em
             # 1 s (no meio do comando). Fechar e abrir garante uma conexão com o período longo.
             await c.fechar()
-            await c.conectar()                                                    # e volta
+            await c.conectar()  # e volta
             r = await c.executar("echo de volta")
             await c.fechar()
             return quedas, r.saida
@@ -203,6 +221,7 @@ def test_a_conexao_que_cai_de_tempos_em_tempos(tmp_path, monkeypatch):
 
 def test_o_cartao_cheio_e_apagar_as_capturas(tmp_path):
     """O cartão cheio é um erro do diagnóstico; apagar capturas da placa libera o espaço delas."""
+
     async def cenario():
         async with ServidorDoSimulador(tmp_path / "placa", "disco_cheio", vazao_bytes_s=None) as placa:
             async with entrar(placa) as c:
@@ -225,6 +244,7 @@ def test_o_cartao_cheio_e_apagar_as_capturas(tmp_path):
 def test_o_relogio_errado_e_o_acerto(tmp_path):
     """A placa dois dias atrasada, sem NTP; o acerto pelo computador (o sudo dela, com a senha da imagem) a deixa
     com a hora daqui, sem tocar no relógio deste computador."""
+
     async def cenario():
         async with ServidorDoSimulador(tmp_path / "placa", "relogio_errado", vazao_bytes_s=None) as placa:
             async with entrar(placa) as c:
@@ -254,8 +274,14 @@ def test_o_adc_mudo(tmp_path):
 
 
 def test_os_cenarios_tem_titulo_e_descricao():
-    assert list(simulador.CENARIOS)[:6] == ["normal", "adc_mudo", "disco_cheio", "conexao_instavel",
-                                            "firmware_antigo", "relogio_errado"]
+    assert list(simulador.CENARIOS)[:6] == [
+        "normal",
+        "adc_mudo",
+        "disco_cheio",
+        "conexao_instavel",
+        "firmware_antigo",
+        "relogio_errado",
+    ]
     for c in simulador.CENARIOS.values():
         assert c.titulo and c.descricao.endswith(".") and c.grupo in ("uso", "configuracao")
     with pytest.raises(ValueError, match="cenário desconhecido"):
@@ -265,17 +291,26 @@ def test_os_cenarios_tem_titulo_e_descricao():
 def test_a_captura_simulada_e_a_rede_com_supraharmonicos(tmp_path):
     """Um bloco do firmware (1 048 576 amostras): o motor lê o cabeçalho (o CRC, o ganho, os dois canais), e a tensão
     tem os 127 V de 60 Hz e as emissões de 16 kHz, perto de 40 kHz e de 72 kHz acima do ruído."""
-    caminho = gravar_captura(tmp_path / "rede.bin", inicio=1_794_000_000.25, blocos=1, titulo="Rede da casa",
-                             sistema=Sistema("4.19.94-ti-r42", "Debian", "A335BNLT 00C0 3714BBBK1234"),
-                             amostras_por_bloco=AMOSTRAS_POR_BLOCO_DO_FIRMWARE)
+    caminho = gravar_captura(
+        tmp_path / "rede.bin",
+        inicio=1_794_000_000.25,
+        blocos=1,
+        titulo="Rede da casa",
+        sistema=Sistema("4.19.94-ti-r42", "Debian", "A335BNLT 00C0 3714BBBK1234"),
+        amostras_por_bloco=AMOSTRAS_POR_BLOCO_DO_FIRMWARE,
+    )
     h = motor.ler_cabecalho(caminho)
     assert h.versao_cabecalho == 9 and h.crc32_valido and h.titulo == "Rede da casa"
-    assert (h.frequencia_hz, h.lista_canais, h.total_amostras_gravadas) == (400_000, (0, 1), AMOSTRAS_POR_BLOCO_DO_FIRMWARE)
+    assert (h.frequencia_hz, h.lista_canais, h.total_amostras_gravadas) == (
+        400_000,
+        (0, 1),
+        AMOSTRAS_POR_BLOCO_DO_FIRMWARE,
+    )
     assert h.ganho_por_canal == (10.0, GANHO_DA_TENSAO) and h.grandeza_por_canal == (1, 0)
     assert h.timestamp_unix == 1_794_000_000 and caminho.stat().st_mtime == pytest.approx(1_794_000_002.87, abs=0.01)
     codigos = np.fromfile(caminho, dtype="<u2", offset=4096)
     tensao = (codigos[1::2].astype(np.float64) - 32768) * 20.48 / 65536 * GANHO_DA_TENSAO
-    assert np.sqrt(np.mean(tensao ** 2)) == pytest.approx(127, rel=0.03)
+    assert np.sqrt(np.mean(tensao**2)) == pytest.approx(127, rel=0.03)
     espectro = np.abs(np.fft.rfft(tensao * np.hanning(len(tensao))))
     f = np.fft.rfftfreq(len(tensao), 1 / 200_000)
 
@@ -286,23 +321,29 @@ def test_a_captura_simulada_e_a_rede_com_supraharmonicos(tmp_path):
     ruido = np.median(espectro[(f > 50_000) & (f < 60_000)])
     for f0 in (16_000, 40_000, 72_000):
         assert pico(f0, 1_600 if f0 == 40_000 else 300) > 30 * ruido, f0
-    assert 100 < pico(60, 5) / pico(16_000) < 1000                 # ~0,6 V na tomada: 50 dB abaixo da fundamental
+    assert 100 < pico(60, 5) / pico(16_000) < 1000  # ~0,6 V na tomada: 50 dB abaixo da fundamental
 
 
 # --- A captura contínua na placa simulada (F4.2) ------------------------------------------------------------------------
+
 
 def capturar_na_placa(tmp_path, argumentos, *, cenario="normal", ao_progresso=None, nome="ao_vivo.bin"):
     """Uma captura contínua na placa simulada, pelo SSH, como a interface a faz (``sh_placa.captura``). Devolve o
     resultado (ou a exceção) e a placa."""
     from sh_placa.captura import CapturaContinua
+
     (tmp_path / "capturas").mkdir(parents=True, exist_ok=True)
 
     async def cenario_():
         async with ServidorDoSimulador(tmp_path / "placa", cenario, vazao_bytes_s=None) as placa:
             async with entrar(placa) as c:
-                captura = CapturaContinua(c, argumentos, tmp_path / "capturas" / nome,
-                                          senha_do_sudo=SENHA_PADRAO_DA_IMAGEM,
-                                          ao_progresso=ao_progresso and (lambda p: ao_progresso(captura, p, placa)))
+                captura = CapturaContinua(
+                    c,
+                    argumentos,
+                    tmp_path / "capturas" / nome,
+                    senha_do_sudo=SENHA_PADRAO_DA_IMAGEM,
+                    ao_progresso=ao_progresso and (lambda p: ao_progresso(captura, p, placa)),
+                )
                 try:
                     return await captura.rodar(), placa
                 except Exception as e:
@@ -316,12 +357,26 @@ def test_a_captura_continua_na_placa_simulada(tmp_path):
     num canal), no ritmo da taxa. O arquivo daqui abre no motor, com o CRC conferido, o título, os canais, a grandeza
     e o ganho pedidos, e o sinal de cada canal é o das amostras."""
     from supraharmonicos import api
-    r, placa = capturar_na_placa(tmp_path, ["400000", "0,1,2", "--blocos", "3", "-t", "Ao vivo", "--grandeza",
-                                            "0:corrente,2:corrente", "--ganho", "0:10,1:19.357"])
+
+    r, placa = capturar_na_placa(
+        tmp_path,
+        [
+            "400000",
+            "0,1,2",
+            "--blocos",
+            "3",
+            "-t",
+            "Ao vivo",
+            "--grandeza",
+            "0:corrente,2:corrente",
+            "--ganho",
+            "0:10,1:19.357",
+        ],
+    )
     assert not isinstance(r, Exception), r
     assert (r.codigo, r.motivo, r.caiu, r.blocos, r.fechamento.crc_confere) == (0, "ok", False, 3, True)
     bloco = simulador.capturas_simuladas.BLOCO_DAS_CAPTURAS
-    assert r.duracao_s >= 3 * bloco / 400_000                 # no ritmo da taxa
+    assert r.duracao_s >= 3 * bloco / 400_000  # no ritmo da taxa
     c = motor.ler_cabecalho(r.arquivo)
     assert (c.titulo, c.lista_canais, c.blocos_gravados, c.samples_per_buffer) == ("Ao vivo", (0, 1, 2), 3, bloco)
     assert c.grandeza_por_canal == (1, 0, 1) and c.ganho_por_canal == (10.0, 19.357, None)
@@ -334,18 +389,25 @@ def test_a_captura_continua_na_placa_simulada(tmp_path):
     assert api.conferir_integridade(captura) is True
     tensao = np.fromfile(r.arquivo, dtype="<u2", offset=c.tamanho_cabecalho)[1::3]
     assert c.codigo_minimo_por_canal[1] == tensao.min() and c.codigo_maximo_por_canal[1] == tensao.max()
-    assert (tensao.max() - 32768) * 20.48 / 65536 * 19.357 == pytest.approx(127 * 2 ** 0.5, rel=0.1)   # a tomada
+    assert (tensao.max() - 32768) * 20.48 / 65536 * 19.357 == pytest.approx(127 * 2**0.5, rel=0.1)  # a tomada
     assert any("Captura concluída" in linha for linha in r.texto)
 
 
 def test_parar_e_a_queda_na_placa_simulada(tmp_path):
     """Até o Parar (o SIGINT no ler_adc simulado: o cabeçalho final dele) e o cabo que solta (o fim escrito aqui)."""
-    r, _ = capturar_na_placa(tmp_path, ["400000", "1", "--blocos", "0"],
-                             ao_progresso=lambda captura, p, placa: p.blocos >= 3 and captura.parar())
+    r, _ = capturar_na_placa(
+        tmp_path,
+        ["400000", "1", "--blocos", "0"],
+        ao_progresso=lambda captura, p, placa: p.blocos >= 3 and captura.parar(),
+    )
     assert (r.codigo, r.motivo, r.caiu, r.parada_pedida) == (0, "ok", False, True) and r.blocos >= 3
     assert r.fechamento.crc_confere is True
-    r, _ = capturar_na_placa(tmp_path / "queda", ["400000", "1", "--blocos", "0"], nome="caiu.bin",
-                             ao_progresso=lambda captura, p, placa: p.blocos >= 3 and placa.derrubar())
+    r, _ = capturar_na_placa(
+        tmp_path / "queda",
+        ["400000", "1", "--blocos", "0"],
+        nome="caiu.bin",
+        ao_progresso=lambda captura, p, placa: p.blocos >= 3 and placa.derrubar(),
+    )
     assert (r.motivo, r.caiu) == ("conexao_caiu", True) and r.blocos >= 3
     c = motor.ler_cabecalho(r.arquivo)
     assert c.fim_pelo_computador and motor.conferir_crc_das_amostras(r.arquivo, c) is True
@@ -355,6 +417,7 @@ def test_a_captura_continua_nos_cenarios(tmp_path):
     """O ADC mudo (um bloco em 0, o código 4), o firmware de antes da saída contínua (o aviso para atualizar) e a PRU
     com falha (o erro do ler_adc, antes de qualquer amostra)."""
     from sh_placa.captura import ErroDaCaptura, FirmwareSemSaidaContinua
+
     r, _ = capturar_na_placa(tmp_path / "mudo", ["400000", "0,1", "--blocos", "5"], cenario="adc_mudo")
     assert (r.codigo, r.motivo, r.blocos) == (4, "adc_mudo", 1)
     assert any("o ADC não está respondendo" in linha for linha in r.texto)
@@ -371,13 +434,20 @@ def test_o_ler_adc_simulado_grava_no_cartao_e_recusa_o_que_o_de_verdade_recusa(t
     erros de uso do ``ler_adc`` (o código 2, com a mensagem dele); e a ajuda, com o ``-o -`` (a do firmware antigo,
     sem)."""
     import subprocess
+
     pasta = tmp_path / "placa"
     raiz, firmware = simulador.montar_sistema_falso(pasta)
     ambiente = {"PATH": os.environ["PATH"], "HOME": str(firmware.parent), "SHAN_RAIZ": str(raiz)}
 
     def ler_adc(*argumentos, cwd=firmware):
-        return subprocess.run(["sh", str(firmware / "ler_adc"), *argumentos], cwd=cwd, env=ambiente,
-                              capture_output=True, text=True, timeout=60)
+        return subprocess.run(
+            ["sh", str(firmware / "ler_adc"), *argumentos],
+            cwd=cwd,
+            env=ambiente,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
 
     r = ler_adc("400000", "0,1", "--blocos", "2", "-o", "no_cartao.bin", "-t", "No cartão")
     assert r.returncode == 0, r.stderr
@@ -390,20 +460,41 @@ def test_o_ler_adc_simulado_grava_no_cartao_e_recusa_o_que_o_de_verdade_recusa(t
     assert gasto == pytest.approx((firmware / "no_cartao.bin").stat().st_size / 1024, abs=2)
     # A faixa, a sonda, a grandeza, o SPI e as esperas de CS vão para o cabeçalho, como no de verdade; o canal da
     # tomada (±9 V no pino) satura em ±2,56 V.
-    r = ler_adc("300000", "1,0", "--blocos", "1", "-o", "opcoes.bin", "--faixa-adc", "1:5.12",
-                "--grandeza", "0:corrente,1:temperatura", "--sonda", "0:sct013_100a_sn001", "--ganho", "0:19.65",
-                "--spi", "lenta", "--atraso-cs", "4,1,3")
+    r = ler_adc(
+        "300000",
+        "1,0",
+        "--blocos",
+        "1",
+        "-o",
+        "opcoes.bin",
+        "--faixa-adc",
+        "1:5.12",
+        "--grandeza",
+        "0:corrente,1:temperatura",
+        "--sonda",
+        "0:sct013_100a_sn001",
+        "--ganho",
+        "0:19.65",
+        "--spi",
+        "lenta",
+        "--atraso-cs",
+        "4,1,3",
+    )
     assert r.returncode == 0, r.stderr
     c = motor.ler_cabecalho(firmware / "opcoes.bin")
     assert c.lista_canais == (0, 1) and c.faixa_adc_codigo_por_canal == (0, 2)
     assert c.grandeza_por_canal == (1, 2) and c.sonda_id_por_canal == ("sct013_100a_sn001", "")
     assert c.ganho_por_canal == (19.65, None) and c.modo_spi == 0 and c.atraso_cs_iteracoes == (4, 1, 3)
     assert c.amostras_saturadas_por_canal[0] == 0 < c.amostras_saturadas_por_canal[1]
-    for argumentos, mensagem in ((["400k"], "frequência inválida"), (["400000", "0,9"], "canal '9' inválido"),
-                                 (["400000", "1", "--blocos", "-1"], "--blocos"),
-                                 (["400000", "1", "--nada"], "opção desconhecida '--nada'"),
-                                 (["400000", "1", "--blocos", "1", "--duracao", "1s"], "não podem ser usados juntos"),
-                                 (["420000"], "teto da PRU"), (["--faixa-adc", "1:5"], "faixa '5'")):
+    for argumentos, mensagem in (
+        (["400k"], "frequência inválida"),
+        (["400000", "0,9"], "canal '9' inválido"),
+        (["400000", "1", "--blocos", "-1"], "--blocos"),
+        (["400000", "1", "--nada"], "opção desconhecida '--nada'"),
+        (["400000", "1", "--blocos", "1", "--duracao", "1s"], "não podem ser usados juntos"),
+        (["420000"], "teto da PRU"),
+        (["--faixa-adc", "1:5"], "faixa '5'"),
+    ):
         r = ler_adc(*argumentos)
         assert r.returncode == 2 and mensagem in r.stderr, (argumentos, r.stderr)
     assert "--progresso-json" in ler_adc("--help").stdout
@@ -421,14 +512,25 @@ def test_o_ler_adc_simulado_uma_captura_por_vez(tmp_path):
     import signal
     import subprocess
     import time
+
     raiz, firmware = simulador.montar_sistema_falso(tmp_path / "placa")
-    ambiente = {"PATH": os.environ["PATH"], "HOME": str(firmware.parent), "SHAN_RAIZ": str(raiz),
-                "SHAN_AMOSTRAS_POR_BLOCO": "4096"}
+    ambiente = {
+        "PATH": os.environ["PATH"],
+        "HOME": str(firmware.parent),
+        "SHAN_RAIZ": str(raiz),
+        "SHAN_AMOSTRAS_POR_BLOCO": "4096",
+    }
     trava = raiz / "run/lock/ler_adc.lock"
 
     def ler_adc(*argumentos):
-        return subprocess.Popen(["sh", str(firmware / "ler_adc"), *argumentos, "--progresso-json"], cwd=firmware,
-                                env=ambiente, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        return subprocess.Popen(
+            ["sh", str(firmware / "ler_adc"), *argumentos, "--progresso-json"],
+            cwd=firmware,
+            env=ambiente,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
 
     def ate_a_fila(processo) -> str:
         """O stderr até a linha ``fila`` (a captura está esperando)."""
@@ -477,6 +579,7 @@ def test_a_captura_no_cartao_na_placa_simulada_e_a_transferencia(tmp_path):
     progresso pelo tail, a captura no cartão listada pelo agente, como as outras, e trazida pelo SFTP com o SHA-256
     conferido. A pasta em curso some quando recolhida."""
     from sh_placa.captura_no_cartao import CapturaNoCartao, em_curso
+
     progressos = []
 
     async def cenario():
@@ -547,11 +650,11 @@ def test_o_sudo_em_segundo_plano_de_um_shell_que_saiu_pede_a_senha(tmp_path):
         async with ServidorDoSimulador(tmp_path / "placa", "normal", vazao_bytes_s=None) as placa:
             async with entrar(placa) as c:
                 for roteiro in (
-                        "sudo -n setsid sh -c 'sleep 0.3; touch \"$HOME/fundo\"' </dev/null 2>\"$HOME/fundo.erro\" "
-                        ">/dev/null &",
-                        "sudo -n sh -c 'setsid sh -c \"sleep 0.3; touch $HOME/root\" </dev/null >/dev/null 2>&1 &'"):
-                    r = await c.executar(com_sudo("true\n" + roteiro + "\necho ok"),
-                                         entrada=placa.senha_do_sudo + "\n")
+                    'sudo -n setsid sh -c \'sleep 0.3; touch "$HOME/fundo"\' </dev/null 2>"$HOME/fundo.erro" '
+                    ">/dev/null &",
+                    "sudo -n sh -c 'setsid sh -c \"sleep 0.3; touch $HOME/root\" </dev/null >/dev/null 2>&1 &'",
+                ):
+                    r = await c.executar(com_sudo("true\n" + roteiro + "\necho ok"), entrada=placa.senha_do_sudo + "\n")
                     assert r.codigo == 0
                 for _ in range(50):
                     if (placa.home / "root").exists() and (placa.home / "fundo.erro").stat().st_size:
@@ -578,16 +681,22 @@ def test_a_pru_aparece_depois_do_ssh_no_boot(tmp_path):
     async def cenario():
         # 5 s de folga até a PRU subir: com a suíte inteira em paralelo, a saúde logo depois do reinício já levou
         # mais de 2 s, e a PRU estava de pé antes da pergunta (o teste falhava sem defeito nenhum).
-        async with ServidorDoSimulador(tmp_path / "placa", "normal", vazao_bytes_s=None, tempo_do_boot_s=0.2,
-                                       atraso_da_pru_s=5.0) as placa:
+        async with ServidorDoSimulador(
+            tmp_path / "placa", "normal", vazao_bytes_s=None, tempo_do_boot_s=0.2, atraso_da_pru_s=5.0
+        ) as placa:
             antes = await saude(placa)
             await placa.reiniciar()
             subindo = await saude(placa)
             ambiente = {"PATH": os.environ["PATH"], "HOME": str(placa.home), "SHAN_RAIZ": str(placa.raiz)}
-            r = await asyncio.to_thread(subprocess.run, ["sh", str(placa.home / "firmware" / "ler_adc"), "400000",
-                                                         "0", "--blocos", "1", "-o", "x.bin"],
-                                        cwd=placa.home / "firmware", env=ambiente, capture_output=True, text=True,
-                                        timeout=60)
+            r = await asyncio.to_thread(
+                subprocess.run,
+                ["sh", str(placa.home / "firmware" / "ler_adc"), "400000", "0", "--blocos", "1", "-o", "x.bin"],
+                cwd=placa.home / "firmware",
+                env=ambiente,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
             await asyncio.sleep(5.5)
             depois = await saude(placa)
             return antes, subindo, r, depois

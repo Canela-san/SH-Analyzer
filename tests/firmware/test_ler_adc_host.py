@@ -39,7 +39,7 @@ IOMEM_SEM_RESERVA = """4a310000-4a312fff : 4a300000.pruss shrdram
 IOMEM_SEM_ROOT = """00000000-00000000 : 4a300000.pruss shrdram
 00000000-00000000 : System RAM
 """
-INICIO, FIM = 0x9F000000, 0x9F400000                  # DDR_RESERVED_PHYS + 2 buffers de 2 MB
+INICIO, FIM = 0x9F000000, 0x9F400000  # DDR_RESERVED_PHYS + 2 buffers de 2 MB
 
 
 @pytest.fixture(scope="module")
@@ -51,6 +51,7 @@ def conferir(tmp_path_factory):
         arquivo = pasta / "iomem"
         arquivo.write_text(iomem)
         return subprocess.run([str(binario), str(arquivo), hex(INICIO), hex(FIM)], capture_output=True, text=True)
+
     return rodar
 
 
@@ -77,7 +78,7 @@ def test_ler_adc_trata_sigterm_e_sighup_como_o_ctrl_c_e_para_a_pru_no_fim():
     for sinal in ("SIGINT", "SIGTERM", "SIGHUP"):
         assert f"signal({sinal}, lidar_interrupcao)" in fonte
     assert "signal(SIGPIPE, SIG_IGN);" in fonte
-    captura = fonte[fonte.index("int executar_captura("):]
+    captura = fonte[fonte.index("int executar_captura(") :]
     assert captura.index("capturar(&c, ") < captura.index('escrever_estado_remoteproc("stop")')
 
 
@@ -114,39 +115,60 @@ def taxa(tmp_path_factory):
 
     def rodar(*args) -> subprocess.CompletedProcess:
         return subprocess.run([str(binario), *map(str, args)], capture_output=True, text=True)
+
     return rodar
 
 
-@pytest.mark.parametrize("texto, esperado", [("400000", "0 400000"), ("1", "0 1"), ("500000", "0 500000"),
-                                             ("400k", "-1 0"), ("4e5", "-1 0"), ("0", "-1 0"), ("500001", "-1 0"),
-                                             ("", "-1 0"), ("99999999999999999999", "-1 0")])
+@pytest.mark.parametrize(
+    "texto, esperado",
+    [
+        ("400000", "0 400000"),
+        ("1", "0 1"),
+        ("500000", "0 500000"),
+        ("400k", "-1 0"),
+        ("4e5", "-1 0"),
+        ("0", "-1 0"),
+        ("500001", "-1 0"),
+        ("", "-1 0"),
+        ("99999999999999999999", "-1 0"),
+    ],
+)
 def test_a_frequencia_e_lida_inteira(taxa, texto, esperado):
     """O atoi de antes lia '400k' como 400 Hz e '4e5' como 4 Hz, sem erro."""
     assert taxa("freq", texto).stdout.split() == esperado.split()
 
 
 @pytest.mark.parametrize("modo", [0, 2])
-@pytest.mark.parametrize("atrasos", [(3, 1, 3), (1, 1, 1), (10, 1, 3), (3, 5, 3), (3, 1, 9), (3, 1, 10), (3, 1, 20),
-                                     (200, 100, 100)])
+@pytest.mark.parametrize(
+    "atrasos", [(3, 1, 3), (1, 1, 1), (10, 1, 3), (3, 5, 3), (3, 1, 9), (3, 1, 10), (3, 1, 20), (200, 100, 100)]
+)
 def test_o_teto_do_ler_adc_e_o_do_simulador_menos_o_tick_medido_na_placa(taxa, modo, atrasos):
     """Na placa, o teto com as esperas padrão foi 1 tick abaixo do simulador nos dois SPI (477 contra 478 no rápido,
     T7g; 610 contra 611 no lento, T7f). A conta do ler_adc para outras esperas tem de seguir o simulador."""
     import test_pru_asm as t
     from pru_sim import LATENCIAS_PRU_REAL
+
     periodo = 3000
-    pru = t.executar_com_arm(t.pru_laco(periodo=periodo, atrasos=atrasos, modo_spi=modo, latencias=LATENCIAS_PRU_REAL,
-                                        adc=t.ModeloADC(0x7FFF, atraso_ciclos=9)))
+    pru = t.executar_com_arm(
+        t.pru_laco(
+            periodo=periodo,
+            atrasos=atrasos,
+            modo_spi=modo,
+            latencias=LATENCIAS_PRU_REAL,
+            adc=t.ModeloADC(0x7FFF, atraso_ciclos=9),
+        )
+    )
     teto_simulador = periodo - pru.regs[12]
     assert int(taxa("teto", modo, *atrasos).stdout) == teto_simulador - 1
 
 
 def test_taxa_acima_do_teto_e_recusada_a_nao_ser_com_forcar(taxa):
-    assert taxa("conferir", 2, 3, 1, 3, 419287, 0).returncode == 0            # 477 ticks: o teto do SPI rápido
+    assert taxa("conferir", 2, 3, 1, 3, 419287, 0).returncode == 0  # 477 ticks: o teto do SPI rápido
     r = taxa("conferir", 2, 3, 1, 3, 419288, 0)
     assert r.returncode == 9 and "419287 Hz" in r.stderr and "--forcar-taxa" in r.stderr
     r = taxa("conferir", 2, 3, 1, 3, 500000, 1)
     assert r.returncode == 0 and "Aviso" in r.stderr
-    assert taxa("conferir", 0, 3, 1, 3, 400000, 0).returncode == 9            # o SPI lento não chega a 400 kS/s
+    assert taxa("conferir", 0, 3, 1, 3, 400000, 0).returncode == 9  # o SPI lento não chega a 400 kS/s
     assert taxa("conferir", 0, 3, 1, 3, 312500, 0).returncode == 0
 
 
@@ -154,15 +176,21 @@ def test_inicio_sem_corrida_a_pru_avisa_que_esta_pronta_depois_de_zerar_config_r
     """O ler_adc zera config_ready e escreve a marca com a PRU parada, e só configura depois de a PRU trocar a marca
     por 0, que o pru_main.c escreve DEPOIS de zerar config_ready (o config_ready = 1 do ARM nunca é apagado)."""
     pru_main = (FIRMWARE / "pru_main.c").read_text(encoding="utf-8")
-    assert pru_main.index("ctrl->config_ready = 0;") < pru_main.index("ctrl->versao_protocolo_pru = 0;") \
+    assert (
+        pru_main.index("ctrl->config_ready = 0;")
+        < pru_main.index("ctrl->versao_protocolo_pru = 0;")
         < pru_main.index("ler_ads8688_asm(ctrl);")
+    )
     fonte = texto_do_ler_adc()
-    reinicio = fonte[re.search(r"^int reiniciar_pru_antes_da_captura\([^;{]*\{", fonte, re.M).start():]
-    assert reinicio.index("ctrl->versao_protocolo_pru = PRU_AINDA_NAO_INICIOU;") \
-        < reinicio.index('escrever_estado_remoteproc("start")') < reinicio.index("ctrl->versao_protocolo_pru != 0")
-    captura = fonte[fonte.index("static void soltar_a_pru("):]
-    assert "ctrl->config_ready = 1;" in captura[:captura.index("\n}\n")]
-    executar = captura[captura.index("int executar_captura("):]
+    reinicio = fonte[re.search(r"^int reiniciar_pru_antes_da_captura\([^;{]*\{", fonte, re.M).start() :]
+    assert (
+        reinicio.index("ctrl->versao_protocolo_pru = PRU_AINDA_NAO_INICIOU;")
+        < reinicio.index('escrever_estado_remoteproc("start")')
+        < reinicio.index("ctrl->versao_protocolo_pru != 0")
+    )
+    captura = fonte[fonte.index("static void soltar_a_pru(") :]
+    assert "ctrl->config_ready = 1;" in captura[: captura.index("\n}\n")]
+    executar = captura[captura.index("int executar_captura(") :]
     assert executar.index("reiniciar_pru_antes_da_captura(c.placa.ctrl)") < executar.index("soltar_a_pru(&c);")
     assert "ctrl->versao_protocolo_pru = 0;" not in captura
 
@@ -171,15 +199,16 @@ def test_erro_depois_de_ligar_a_pru_para_a_pru():
     """Depois de soltar a PRU, o executar_captura tem um caminho só até o "stop": nenhum return no meio, e os passos da
     captura ficam numa função à parte. (Cada falha, com o programa rodando: tests/firmware/test_ler_adc_captura.py.)"""
     fonte = texto_do_ler_adc()
-    executar = fonte[fonte.index("int executar_captura("):]
-    com_a_pru_ligada = executar[executar.index("soltar_a_pru(&c);"):executar.index('escrever_estado_remoteproc("stop")')]
+    executar = fonte[fonte.index("int executar_captura(") :]
+    com_a_pru_ligada = executar[
+        executar.index("soltar_a_pru(&c);") : executar.index('escrever_estado_remoteproc("stop")')
+    ]
     assert "capturar(&c, " in com_a_pru_ligada and "return" not in com_a_pru_ligada
     # O verificar (uma captura curta por taxa): depois de ligar a PRU, todo retorno passa por um "stop".
-    curta = fonte[fonte.index("static int capturar_um_bloco"):]
-    curta = curta[curta.index("escrever_configuracao_da_pru("):curta.index("\n}\n")]
+    curta = fonte[fonte.index("static int capturar_um_bloco") :]
+    curta = curta[curta.index("escrever_configuracao_da_pru(") : curta.index("\n}\n")]
     retornos = curta.count("return ")
     assert retornos == 4 and curta.count('escrever_estado_remoteproc("stop");') == retornos
-
 
 
 # --------------------------------------------------------------------------------------
@@ -229,8 +258,13 @@ def saida(tmp_path_factory):
     binario = compilar(tmp_path_factory.mktemp("harness_saida"), HARNESS_SAIDA)
 
     def rodar(*args) -> subprocess.CompletedProcess:
-        return subprocess.run([str(binario), *map(str, args)], capture_output=True, text=True,
-                              env={"PATH": "/usr/bin:/bin", "TERM": "dumb"})
+        return subprocess.run(
+            [str(binario), *map(str, args)],
+            capture_output=True,
+            text=True,
+            env={"PATH": "/usr/bin:/bin", "TERM": "dumb"},
+        )
+
     return rodar
 
 
@@ -300,8 +334,10 @@ def _seds_do_coletar() -> dict[str, str]:
 
 
 def _ler_como_o_coletar(texto: str) -> dict[str, str]:
-    return {nome: subprocess.run(["sed", "-n", script], input=texto, capture_output=True, text=True).stdout.strip()
-            for nome, script in _seds_do_coletar().items()}
+    return {
+        nome: subprocess.run(["sed", "-n", script], input=texto, capture_output=True, text=True).stdout.strip()
+        for nome, script in _seds_do_coletar().items()
+    }
 
 
 def test_o_coletar_le_o_resumo_do_ler_adc(saida):
@@ -309,7 +345,12 @@ def test_o_coletar_le_o_resumo_do_ler_adc(saida):
     amostras atrasadas e divergências (no singular e no plural)."""
     limpo = saida("resultado", 0, 0, 0, 12, "ler_adc", "400000", "1", "--blocos", "12")
     assert _ler_como_o_coletar(limpo.stdout + limpo.stderr) == {
-        "integridade": "0 0 0", "taxa_arm": "399931 -0.02", "folga": "18", "pior": "", "divergencias": "0 0"}
+        "integridade": "0 0 0",
+        "taxa_arm": "399931 -0.02",
+        "folga": "18",
+        "pior": "",
+        "divergencias": "0 0",
+    }
     atrasado = saida("resultado", 1, 1, 7, 2, "ler_adc", "400000", "1", "--blocos", "2")
     lido = _ler_como_o_coletar(atrasado.stdout + atrasado.stderr)
     assert lido["integridade"] == "1 0 0" and lido["pior"] == "77" and lido["folga"] == ""
@@ -338,10 +379,14 @@ def test_titulo_e_descricao_cabem_no_cabecalho_v8(ler_adc):
     era recusado."""
     titulo = "CAL F cs padrao 400000 quadrada256Hz16Vpp+2V 30s spi rapido f20.48"
     assert len(titulo.encode()) == 66
-    for t, d, aceito in ((titulo, "d", True), ("t" * 127, "d" * 271, True), ("t" * 128, "d", False),
-                         ("t", "d" * 272, False)):
+    for t, d, aceito in (
+        (titulo, "d", True),
+        ("t" * 127, "d" * 271, True),
+        ("t" * 128, "d", False),
+        ("t", "d" * 272, False),
+    ):
         r = subprocess.run([str(ler_adc), "400000", "1", "-t", t, "-d", d], capture_output=True, text=True)
-        if aceito:      # passa da validação e só para no root (ou, como root, no hardware que não existe aqui)
+        if aceito:  # passa da validação e só para no root (ou, como root, no hardware que não existe aqui)
             assert r.returncode != 2, r.stderr
         else:
             assert r.returncode == 2 and ("o limite é 127" in r.stderr or "o limite é 271" in r.stderr), r.stderr
@@ -387,6 +432,7 @@ def sistema(tmp_path_factory):
         r = subprocess.run([str(binario), *map(str, args)], capture_output=True, text=True)
         assert r.returncode == 0, r.stderr
         return r.stdout.strip()
+
     return rodar
 
 
@@ -397,12 +443,12 @@ def test_placa_pela_eeprom_ou_pelo_modelo(sistema, tmp_path):
     modelo.write_bytes(b"TI AM335x BeagleBone Black\x00")
     assert sistema("placa", tmp_path / "nao_existe", eeprom, modelo) == "[A335BNLT 00C0 3714BBBK1234]"
     lixo = tmp_path / "lixo"
-    lixo.write_bytes(b"\xff" * 64)                                        # EEPROM apagada: sem o cabeçalho 0xAA5533EE
+    lixo.write_bytes(b"\xff" * 64)  # EEPROM apagada: sem o cabeçalho 0xAA5533EE
     assert sistema("placa", lixo, modelo) == "[TI AM335x BeagleBone Black]"
     assert sistema("placa", lixo, tmp_path / "sem_modelo") == "[]"
     estranha = tmp_path / "estranha"
     estranha.write_bytes(b"\xaa\x55\x33\xee" + b"A335\x01NLT" + b"00C0" + b"3714BBBK\xff234" + b"\x00" * 40)
-    assert sistema("placa", estranha, modelo) == "[A335?NLT 00C0 3714BBBK?234]"   # o que não é imprimível vira '?'
+    assert sistema("placa", estranha, modelo) == "[A335?NLT 00C0 3714BBBK?234]"  # o que não é imprimível vira '?'
 
 
 def test_sistema_pelo_dogtag_ou_pelo_os_release(sistema, tmp_path):
@@ -415,7 +461,7 @@ def test_sistema_pelo_dogtag_ou_pelo_os_release(sistema, tmp_path):
     assert sistema("so", tmp_path / "sem_dogtag", tmp_path / "sem_os_release") == "[]"
     longo = tmp_path / "longo"
     longo.write_text("x" * 100 + "\n")
-    assert sistema("so", longo, os_release) == "[" + "x" * 63 + "]"     # cabe no campo de 64 bytes, com o '\0'
+    assert sistema("so", longo, os_release) == "[" + "x" * 63 + "]"  # cabe no campo de 64 bytes, com o '\0'
 
 
 def test_disco_memoria_e_a_maquina_de_verdade(sistema, tmp_path):
@@ -440,11 +486,15 @@ def test_o_bin_pode_passar_de_2_gib_na_placa_de_32_bits():
     _FILE_OFFSET_BITS=64 definido ANTES do primeiro #include (POSIX, lfcompile(7)); sem isso, o write devolve EFBIG
     em 2 GiB - 1 e a captura para. Confere o que o pré-processador vê com as opções do Makefile."""
     opcoes = re.search(r"^CFLAGS_ARM\s*=\s*(.*)$", (FIRMWARE / "Makefile").read_text(encoding="utf-8"), re.M).group(1)
-    assert "-D_FILE_OFFSET_BITS=64" in opcoes.split()         # na linha de comando: igual em todos os módulos
+    assert "-D_FILE_OFFSET_BITS=64" in opcoes.split()  # na linha de comando: igual em todos os módulos
     for fonte in (FIRMWARE / "ler_adc.c", *MODULOS):
-        r = subprocess.run(["gcc", "-std=gnu11", *opcoes.split(), "-dM", "-E", str(fonte)], capture_output=True, text=True)
+        r = subprocess.run(
+            ["gcc", "-std=gnu11", *opcoes.split(), "-dM", "-E", str(fonte)], capture_output=True, text=True
+        )
         assert r.returncode == 0, r.stderr
-        assert re.search(r"^#define _FILE_OFFSET_BITS 64$", r.stdout, re.M), f"{fonte.name} compila com off_t de 32 bits"
+        assert re.search(r"^#define _FILE_OFFSET_BITS 64$", r.stdout, re.M), (
+            f"{fonte.name} compila com off_t de 32 bits"
+        )
     # E a garantia em tempo de compilação, na própria placa: o gcc de lá recusa um off_t de 32 bits.
     assert "_Static_assert(sizeof(off_t) >= 8" in texto_do_ler_adc()
 
@@ -454,9 +504,14 @@ def test_ler_adc_compila_para_32_bits_com_off_t_de_64(compilador, tmp_path):
     """Com um compilador de 32 bits no computador (não há na CI: pulado), o _Static_assert do off_t tem de passar."""
     teste = tmp_path / "t.c"
     teste.write_text("#include <stdio.h>\nint main(void) { return 0; }\n")
-    if shutil.which(compilador[0]) is None or subprocess.run([*compilador, "-fsyntax-only", str(teste)],
-                                                             capture_output=True).returncode != 0:
+    if (
+        shutil.which(compilador[0]) is None
+        or subprocess.run([*compilador, "-fsyntax-only", str(teste)], capture_output=True).returncode != 0
+    ):
         pytest.skip(f"sem {' '.join(compilador)} com os cabeçalhos de 32 bits")
-    r = subprocess.run([*compilador, *OPCOES, "-fsyntax-only", *map(str, (FIRMWARE / "ler_adc.c", *MODULOS))],
-                       capture_output=True, text=True)
+    r = subprocess.run(
+        [*compilador, *OPCOES, "-fsyntax-only", *map(str, (FIRMWARE / "ler_adc.c", *MODULOS))],
+        capture_output=True,
+        text=True,
+    )
     assert r.returncode == 0, r.stderr

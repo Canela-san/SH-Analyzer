@@ -26,8 +26,9 @@ class AjudaDaJanela:
     def redesenhar_graficos(self) -> int:
         """Refaz e repinta inteiros os gráficos abertos (``graficos/diagnostico.py``)."""
         n = diagnostico.redesenhar()
-        Toast.mostrar(self, self.tr("{} gráficos redesenhados").format(n) if n != 1
-                      else self.tr("1 gráfico redesenhado"))
+        Toast.mostrar(
+            self, self.tr("{} gráficos redesenhados").format(n) if n != 1 else self.tr("1 gráfico redesenhado")
+        )
         return n
 
     def registrar_estado_dos_graficos(self) -> Path | None:
@@ -46,8 +47,9 @@ class AjudaDaJanela:
 
         if destino is None:
             sugestao = f"relato-sh-analyzer-{datetime.now():%Y-%m-%d-%H%M}.zip"
-            destino = self.controle.dialogos.salvar_arquivo(self.tr("Relatar um problema"),
-                                                            self.tr("Arquivo zip (*.zip)"), sugestao)
+            destino = self.controle.dialogos.salvar_arquivo(
+                self.tr("Relatar um problema"), self.tr("Arquivo zip (*.zip)"), sugestao
+            )
             if destino is None:
                 return None
         try:
@@ -56,8 +58,9 @@ class AjudaDaJanela:
             Toast.mostrar(self, self.tr("Não deu para gravar o relato: {}").format(erro), "erro")
             return None
         log.info("o relato de um problema foi gravado em %s", caminho)
-        Toast.mostrar(self, self.tr("O relato foi gravado em {}: mande-o com o que você fazia.").format(caminho),
-                      "sucesso")
+        Toast.mostrar(
+            self, self.tr("O relato foi gravado em {}: mande-o com o que você fazia.").format(caminho), "sucesso"
+        )
         return caminho
 
     # ------------------------------------------------------------------ o histórico do desfazer

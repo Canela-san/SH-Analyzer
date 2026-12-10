@@ -28,8 +28,17 @@ from supraharmonicos.api import (
 
 from .cache import chave_do_arquivo
 
-__all__ = ["Aviso", "CanalDaCaptura", "Captura", "CapturaSemCabecalho", "ErroSHAN", "Fonte", "ParametrosSemCabecalho",
-           "abrir_fonte", "crc_das_amostras"]
+__all__ = [
+    "Aviso",
+    "CanalDaCaptura",
+    "Captura",
+    "CapturaSemCabecalho",
+    "ErroSHAN",
+    "Fonte",
+    "ParametrosSemCabecalho",
+    "abrir_fonte",
+    "crc_das_amostras",
+]
 
 
 @dataclass(frozen=True, eq=False)
@@ -52,8 +61,13 @@ class Fonte:
         return self.captura.canais
 
 
-def abrir_fonte(caminho: Path, *, formato: str | None = None, sondas_dir: Path | None = None,
-                parametros: ParametrosSemCabecalho | None = None) -> Fonte:
+def abrir_fonte(
+    caminho: Path,
+    *,
+    formato: str | None = None,
+    sondas_dir: Path | None = None,
+    parametros: ParametrosSemCabecalho | None = None,
+) -> Fonte:
     """Abre uma captura pela ``api`` (o ``.bin`` sem ler as amostras; ``parametros``: a taxa e os canais de uma sem
     o cabeçalho) e calcula a chave do cache: o CRC das amostras do ``.bin`` v9, ou o caminho, o tamanho e a data nos
     outros. Levanta ``ErroSHAN`` (``CapturaSemCabecalho`` quando faltam os ``parametros``)."""

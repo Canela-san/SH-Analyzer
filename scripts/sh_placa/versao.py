@@ -38,13 +38,16 @@ como executáveis (no Windows, o arquivo não tem o bit de execução)."""
 def pasta_do_pacote() -> Path | None:
     """A pasta dos dados do aplicativo empacotado (o ``_MEIPASS`` do PyInstaller), ou ``None`` fora dele."""
     return Path(getattr(sys, "_MEIPASS", "")) if getattr(sys, "frozen", False) else None
+
+
 _COMMIT = re.compile(r"(?:^|-g)([0-9a-f]{7,40})(?:-dirty)?$")
 
 
 def _git(raiz: Path, *argumentos: str) -> subprocess.CompletedProcess | None:
     try:
-        return subprocess.run(["git", "-C", str(raiz), *argumentos], capture_output=True, text=True,
-                              timeout=TEMPO_DO_GIT_S, check=False)
+        return subprocess.run(
+            ["git", "-C", str(raiz), *argumentos], capture_output=True, text=True, timeout=TEMPO_DO_GIT_S, check=False
+        )
     except (OSError, subprocess.TimeoutExpired) as e:
         log.info("o git não respondeu (%s): sem a versão do firmware do aplicativo", e)
         return None
@@ -57,8 +60,9 @@ def commit_da_versao(versao: str) -> str | None:
     return m.group(1) if m else None
 
 
-def firmware_do_aplicativo(versao_da_placa: str | None, raiz: Path = RAIZ_DO_REPOSITORIO, *,
-                           pacote: Path | None = None) -> str | None:
+def firmware_do_aplicativo(
+    versao_da_placa: str | None, raiz: Path = RAIZ_DO_REPOSITORIO, *, pacote: Path | None = None
+) -> str | None:
     """A versão do firmware deste aplicativo, para comparar com ``versao_da_placa`` (ver o módulo). ``pacote``: a
     pasta do aplicativo empacotado (padrão: :func:`pasta_do_pacote`)."""
     pacote = pacote if pacote is not None else pasta_do_pacote()
@@ -77,7 +81,7 @@ def firmware_do_aplicativo(versao_da_placa: str | None, raiz: Path = RAIZ_DO_REP
     if commit is not None:
         igual = _git(raiz, "diff", "--quiet", commit, "HEAD", "--", *CAMINHOS_DO_FIRMWARE)
         if igual is not None and igual.returncode == 0:
-            return versao_da_placa                 # o mesmo código, enviado de um commit anterior
+            return versao_da_placa  # o mesmo código, enviado de um commit anterior
     return atual
 
 
@@ -87,5 +91,5 @@ def _do_pacote(versao_da_placa: str | None, pacote: Path) -> str:
     commits = lista.read_text(encoding="utf-8").split() if lista.is_file() else []
     commit = commit_da_versao(versao_da_placa) if versao_da_placa and not versao_da_placa.endswith("-dirty") else None
     if commit is not None and any(c.startswith(commit) for c in commits):
-        return versao_da_placa                     # o mesmo código, enviado de outro commit
+        return versao_da_placa  # o mesmo código, enviado de outro commit
     return versao

@@ -16,7 +16,7 @@ from supraharmonicos import api
 from supraharmonicos.cli_adc_tool import main
 
 RTOL = 1e-12
-INICIO, FIM = 20_000, 1_580_000          # amostras intercaladas (2 canais): 10 000 a 790 000 de cada canal (3,9 s)
+INICIO, FIM = 20_000, 1_580_000  # amostras intercaladas (2 canais): 10 000 a 790 000 de cada canal (3,9 s)
 
 
 @pytest.fixture(scope="module")
@@ -24,10 +24,13 @@ def ambiente(tmp_path_factory):
     base = tmp_path_factory.mktemp("api_frequencia")
     sondas = base / "sondas"
     sondas.mkdir()
-    perfil = {"id": "sonda_teste", "tipo": "resposta_frequencia",
-              "pontos": [{"freq_hz": float(f), "ganho": float(planta_h(f))} for f in FREQS_CAL]}
+    perfil = {
+        "id": "sonda_teste",
+        "tipo": "resposta_frequencia",
+        "pontos": [{"freq_hz": float(f), "ganho": float(planta_h(f))} for f in FREQS_CAL],
+    }
     (sondas / "sonda_teste.json").write_text(json.dumps(perfil), encoding="utf-8")
-    captura_producao(base / "ok.bin", dur_s=4.0)          # 19 janelas de 200 ms no trecho: uma série agregada de ~3 s
+    captura_producao(base / "ok.bin", dur_s=4.0)  # 19 janelas de 200 ms no trecho: uma série agregada de ~3 s
     return base
 
 
@@ -41,8 +44,21 @@ def rodar_cli(ambiente, nome, *flags):
     from scipy.io import loadmat
 
     saida = ambiente / f"{nome}.mat"
-    rc = main([str(ambiente / "ok.bin"), "--sondas-dir", str(ambiente / "sondas"), "--inicio", str(INICIO),
-               "--fim", str(FIM), "--sem-grafico", "--exportar-mat", str(saida), *flags])
+    rc = main(
+        [
+            str(ambiente / "ok.bin"),
+            "--sondas-dir",
+            str(ambiente / "sondas"),
+            "--inicio",
+            str(INICIO),
+            "--fim",
+            str(FIM),
+            "--sem-grafico",
+            "--exportar-mat",
+            str(saida),
+            *flags,
+        ]
+    )
     assert rc in (0, None)
     return loadmat(saida, squeeze_me=True, struct_as_record=False)["sh"]
 
@@ -57,31 +73,38 @@ def mesmo(obtido, esperado):
 
 def picos_da_cli(sh, canal, metodo):
     todos = np.atleast_1d(sh.picos)
-    return [(float(p.frequencia_hz), float(p.amplitude_db)) for p in todos
-            if int(p.canal) == canal and p.metodo == metodo]
+    return [
+        (float(p.frequencia_hz), float(p.amplitude_db)) for p in todos if int(p.canal) == canal and p.metodo == metodo
+    ]
 
 
 # ---------------------------------------------------------------------------
 # A paridade com a CLI
 # ---------------------------------------------------------------------------
 
+
 def test_fft_sincronizada_bandas_picos_e_harmonicos_iguais_aos_da_cli(ambiente, captura):
     sh = rodar_cli(ambiente, "fft", "--fft", "--harmonicos", "25", "--picos", "-70", "--agrupar-bandas", "200")
     for canal in (0, 1):
         cli = getattr(sh, f"canal{canal}")
-        esp = api.espectro(trecho(captura, canal), captura.canal(canal).taxa_hz,
-                           api.ParametrosEspectro("fft", largura_bandas_hz=200))
+        esp = api.espectro(
+            trecho(captura, canal), captura.canal(canal).taxa_hz, api.ParametrosEspectro("fft", largura_bandas_hz=200)
+        )
         mesmo(esp.freqs_hz, cli.fft.f)
         mesmo(esp.db, cli.fft.db)
         assert (esp.f0_hz, esp.n_ciclos, esp.n_amostras, esp.inicio_local) == (
-            cli.fft.f0_hz, cli.fft.n_ciclos, cli.fft.amostras, cli.fft.inicio_local)
+            cli.fft.f0_hz,
+            cli.fft.n_ciclos,
+            cli.fft.amostras,
+            cli.fft.inicio_local,
+        )
         assert esp.janela == "boxcar" and esp.n_segmentos == 1
         mesmo(esp.centros_bandas_hz, cli.fft_bandas.f)
         mesmo(esp.db_bandas, cli.fft_bandas.db)
 
         achados = api.picos(esp, -70)
         esperados = picos_da_cli(sh, canal, "ciclo")
-        assert len(achados) == len(esperados) and (canal == 0 or achados)    # a tensão não tem tons acima de 2 kHz
+        assert len(achados) == len(esperados) and (canal == 0 or achados)  # a tensão não tem tons acima de 2 kHz
         mesmo([p.frequencia_hz for p in achados], [f for f, _ in esperados])
         mesmo([p.db for p in achados], [d for _, d in esperados])
 
@@ -89,21 +112,45 @@ def test_fft_sincronizada_bandas_picos_e_harmonicos_iguais_aos_da_cli(ambiente, 
         tab, esperado = h.tabela, cli.harmonicos
         assert (tab.f0_hz, tab.n_ciclos) == (esperado.f0_hz, esperado.n_ciclos)
         assert (h.inicio_local, h.fim_local - h.inicio_local) == (cli.fft.inicio_local, cli.fft.amostras)
-        for campo, coluna in (("rms", "rms"), ("rms_grupo", "rms_grupo"), ("rms_subgrupo", "rms_subgrupo"),
-                              ("pct_fundamental", "pct_fundamental"), ("fase_graus", "fase_graus"),
-                              ("frequencia_hz", "f")):
+        for campo, coluna in (
+            ("rms", "rms"),
+            ("rms_grupo", "rms_grupo"),
+            ("rms_subgrupo", "rms_subgrupo"),
+            ("pct_fundamental", "pct_fundamental"),
+            ("fase_graus", "fase_graus"),
+            ("frequencia_hz", "f"),
+        ):
             mesmo([getattr(x, campo) for x in tab.harmonicos], getattr(esperado, coluna))
-        mesmo([tab.thd_pct, tab.thdg_pct, tab.thds_pct, tab.rms_total],
-              [esperado.thd_pct, esperado.thdg_pct, esperado.thds_pct, esperado.rms_total])
+        mesmo(
+            [tab.thd_pct, tab.thdg_pct, tab.thds_pct, tab.rms_total],
+            [esperado.thd_pct, esperado.thdg_pct, esperado.thds_pct, esperado.rms_total],
+        )
 
 
 def test_welch_com_janela_modo_ruido_bandas_e_picos_igual_ao_da_cli(ambiente, captura):
-    flags = ("--welch", "--resolucao-welch", "50", "--sobreposicao-welch", "0.25", "--janela", "flat-top",
-             "--modo-espectro", "ruido", "--agrupar-bandas", "500", "--picos", "-120", "--freq-min-picos", "1000",
-             "--distancia-minima-picos", "300")
+    flags = (
+        "--welch",
+        "--resolucao-welch",
+        "50",
+        "--sobreposicao-welch",
+        "0.25",
+        "--janela",
+        "flat-top",
+        "--modo-espectro",
+        "ruido",
+        "--agrupar-bandas",
+        "500",
+        "--picos",
+        "-120",
+        "--freq-min-picos",
+        "1000",
+        "--distancia-minima-picos",
+        "300",
+    )
     sh = rodar_cli(ambiente, "welch", *flags)
-    parametros = api.ParametrosEspectro("welch", janela="flat-top", modo="ruido", resolucao_hz=50, sobreposicao=0.25,
-                                        largura_bandas_hz=500)
+    parametros = api.ParametrosEspectro(
+        "welch", janela="flat-top", modo="ruido", resolucao_hz=50, sobreposicao=0.25, largura_bandas_hz=500
+    )
     for canal in (0, 1):
         cli = getattr(sh, f"canal{canal}")
         esp = api.espectro(trecho(captura, canal), captura.canal(canal).taxa_hz, parametros)
@@ -119,11 +166,23 @@ def test_welch_com_janela_modo_ruido_bandas_e_picos_igual_ao_da_cli(ambiente, ca
 
 
 def test_espectrograma_igual_ao_da_cli(ambiente, captura):
-    sh = rodar_cli(ambiente, "espectrograma", "--espectrograma", "--resolucao-welch", "400", "--janela", "kaiser",
-                   "--kaiser-beta", "6")
+    sh = rodar_cli(
+        ambiente,
+        "espectrograma",
+        "--espectrograma",
+        "--resolucao-welch",
+        "400",
+        "--janela",
+        "kaiser",
+        "--kaiser-beta",
+        "6",
+    )
     cli = sh.canal1.espectrograma
-    esp = api.espectrograma(trecho(captura, 1), captura.canal(1).taxa_hz,
-                            api.ParametrosEspectrograma(janela="kaiser", kaiser_beta=6, resolucao_hz=400))
+    esp = api.espectrograma(
+        trecho(captura, 1),
+        captura.canal(1).taxa_hz,
+        api.ParametrosEspectrograma(janela="kaiser", kaiser_beta=6, resolucao_hz=400),
+    )
     mesmo(esp.tempos_s, cli.t)
     mesmo(esp.freqs_hz, cli.f)
     mesmo(esp.db, cli.db)
@@ -134,7 +193,9 @@ def test_bandas_iec_fixas_iguais_as_da_cli(ambiente, captura):
     sh = rodar_cli(ambiente, "bandas", "--bandas-iec", "--bandas-iec-max", "20000")
     for canal in (0, 1):
         cli = getattr(sh, f"canal{canal}").bandas_iec
-        r = api.bandas_iec(trecho(captura, canal), captura.canal(canal).taxa_hz, api.ParametrosBandasIEC(freq_max=20_000))
+        r = api.bandas_iec(
+            trecho(captura, canal), captura.canal(canal).taxa_hz, api.ParametrosBandasIEC(freq_max=20_000)
+        )
         mesmo(r.bandas.centros_hz, cli.centros_hz)
         mesmo(r.bandas.tempos_s, cli.tempos_s)
         mesmo(r.bandas.niveis, cli.niveis)
@@ -145,25 +206,35 @@ def test_bandas_iec_fixas_iguais_as_da_cli(ambiente, captura):
 
 def test_bandas_iec_sincronizadas_e_agregadas_iguais_as_da_cli(ambiente, captura):
     """A CLI sincroniza as janelas de todos os canais pela tensão (o canal 0); a API, pela ``referencia`` dada."""
-    sh = rodar_cli(ambiente, "bandas_sinc", "--bandas-iec", "--bandas-iec-max", "9000", "--bandas-iec-sincronizar",
-                   "--bandas-iec-agregar")
+    sh = rodar_cli(
+        ambiente,
+        "bandas_sinc",
+        "--bandas-iec",
+        "--bandas-iec-max",
+        "9000",
+        "--bandas-iec-sincronizar",
+        "--bandas-iec-agregar",
+    )
     tensao = trecho(captura, 0)
     parametros = api.ParametrosBandasIEC(freq_max=9000, sincronizar=True, agregar=True)
     for canal in (0, 1):
         cli = getattr(sh, f"canal{canal}").bandas_iec
         r = api.bandas_iec(trecho(captura, canal), captura.canal(canal).taxa_hz, parametros, referencia=tensao)
-        assert r.bandas.sincronizada and (r.bandas.ciclos_por_janela, r.bandas.f0_hz) == (cli.ciclos_por_janela,
-                                                                                          cli.f0_hz)
+        assert r.bandas.sincronizada and (r.bandas.ciclos_por_janela, r.bandas.f0_hz) == (
+            cli.ciclos_por_janela,
+            cli.f0_hz,
+        )
         mesmo(r.bandas.tempos_s, cli.tempos_s)
         mesmo(r.bandas.niveis, cli.niveis)
         assert set(r.bandas.agregados) == {"3s"}
         agregada = r.bandas.agregados["3s"].niveis
-        mesmo(agregada, np.reshape(cli.agregado_3s.niveis, agregada.shape))     # o .mat achata 1 intervalo
+        mesmo(agregada, np.reshape(cli.agregado_3s.niveis, agregada.shape))  # o .mat achata 1 intervalo
 
 
 # ---------------------------------------------------------------------------
 # O que a CLI não tem: a FFT sem sincronizar, as escalas, os N maiores picos
 # ---------------------------------------------------------------------------
+
 
 def tom(n=20_000, fs=100_000.0, f=1_000.0, amplitude=2.0, dc=0.0):
     t = np.arange(n) / fs
@@ -175,11 +246,11 @@ def test_fft_sem_sincronizar_usa_o_trecho_inteiro_e_a_hann():
     esp = api.espectro(sinal, fs, api.ParametrosEspectro("fft", sincronizar=False))
     assert esp.janela == "hann" and esp.n_amostras == len(sinal) and esp.inicio_local == 0 and esp.f0_hz is None
     assert esp.resolucao_hz == pytest.approx(fs / len(sinal))
-    assert esp.nivel_em(1_000.0) == pytest.approx(20 * np.log10(2.0), abs=1e-9)    # bin exato: a amplitude de pico
+    assert esp.nivel_em(1_000.0) == pytest.approx(20 * np.log10(2.0), abs=1e-9)  # bin exato: a amplitude de pico
 
 
 def test_sem_a_fundamental_a_fft_sincronizada_explica_por_que():
-    sinal, fs = tom()                                       # 1 kHz, sem nada entre 45 e 65 Hz
+    sinal, fs = tom()  # 1 kHz, sem nada entre 45 e 65 Hz
     with pytest.raises(api.ErroSHAN):
         api.espectro(sinal, fs, api.ParametrosEspectro("fft"))
     with pytest.raises(api.ErroSHAN):
@@ -192,8 +263,8 @@ def test_as_escalas_do_espectro():
     i = int(np.argmin(np.abs(esp.freqs_hz - 1_000.0)))
     assert esp.niveis("linear")[i] == pytest.approx(2.0, rel=1e-9)
     assert esp.niveis("rms")[i] == pytest.approx(2.0 / np.sqrt(2), rel=1e-9)
-    assert esp.niveis("rms")[0] == esp.niveis("linear")[0]                   # o DC não tem par: o próprio nível
-    dbc = esp.niveis("dbc")                                                  # sem f0: o bin mais alto fora do DC
+    assert esp.niveis("rms")[0] == esp.niveis("linear")[0]  # o DC não tem par: o próprio nível
+    dbc = esp.niveis("dbc")  # sem f0: o bin mais alto fora do DC
     assert dbc[i] == 0.0 and dbc.max() == 0.0
     assert esp.niveis("dbc", referencia_hz=1_000.0)[i] == 0.0
     np.testing.assert_array_equal(esp.niveis(), esp.db)
@@ -210,7 +281,7 @@ def test_as_escalas_do_espectro():
 
 def test_a_fundamental_e_a_referencia_do_dbc_na_fft_sincronizada(captura):
     esp = api.espectro(trecho(captura, 0), captura.canal(0).taxa_hz, api.ParametrosEspectro("fft"))
-    assert esp.niveis("dbc")[esp.n_ciclos] == 0.0           # a fundamental cai no bin n_ciclos
+    assert esp.niveis("dbc")[esp.n_ciclos] == 0.0  # a fundamental cai no bin n_ciclos
 
 
 def test_os_n_maiores_picos_em_ordem_de_frequencia(captura):
@@ -227,18 +298,21 @@ def test_pedir_mais_ciclos_do_que_ha_vira_um_aviso(captura):
     assert esp.n_ciclos < 10_000 and any("10000 ciclos" in a.texto for a in esp.avisos)
 
 
-@pytest.mark.parametrize("parametros, trecho_da_mensagem", [
-    (api.ParametrosEspectro("periodograma"), "método"),
-    (api.ParametrosEspectro(modo="pico"), "modo"),
-    (api.ParametrosEspectro(janela="triangular"), "janela"),
-    (api.ParametrosEspectro(janela="kaiser", kaiser_beta=-1), "beta"),
-    (api.ParametrosEspectro(resolucao_hz=0), "resolução"),
-    (api.ParametrosEspectro(resolucao_hz=20_000), "16 amostras"),
-    (api.ParametrosEspectro(sobreposicao=1.0), "sobreposição"),
-    (api.ParametrosEspectro("fft", n_ciclos=0), "ciclos"),
-    (api.ParametrosEspectro("fft", freq_min_fundamental=70), "fundamental"),
-    (api.ParametrosEspectro(largura_bandas_hz=-200), "largura"),
-])
+@pytest.mark.parametrize(
+    "parametros, trecho_da_mensagem",
+    [
+        (api.ParametrosEspectro("periodograma"), "método"),
+        (api.ParametrosEspectro(modo="pico"), "modo"),
+        (api.ParametrosEspectro(janela="triangular"), "janela"),
+        (api.ParametrosEspectro(janela="kaiser", kaiser_beta=-1), "beta"),
+        (api.ParametrosEspectro(resolucao_hz=0), "resolução"),
+        (api.ParametrosEspectro(resolucao_hz=20_000), "16 amostras"),
+        (api.ParametrosEspectro(sobreposicao=1.0), "sobreposição"),
+        (api.ParametrosEspectro("fft", n_ciclos=0), "ciclos"),
+        (api.ParametrosEspectro("fft", freq_min_fundamental=70), "fundamental"),
+        (api.ParametrosEspectro(largura_bandas_hz=-200), "largura"),
+    ],
+)
 def test_parametros_invalidos_do_espectro_sao_recusados_com_o_motivo(parametros, trecho_da_mensagem):
     sinal, fs = tom()
     with pytest.raises(api.ErroSHAN, match=trecho_da_mensagem):
@@ -267,6 +341,7 @@ def test_parametros_invalidos_das_outras_contas():
 # ---------------------------------------------------------------------------
 # As contas longas: um memmap, o progresso e o cancelamento
 # ---------------------------------------------------------------------------
+
 
 @pytest.fixture(scope="module")
 def longo(tmp_path_factory):
@@ -308,7 +383,7 @@ def test_as_contas_longas_param_quando_canceladas(longo, conta):
     with pytest.raises(api.Cancelado):
         CONTAS_LONGAS[conta](sinal, fs, progresso=fracoes.append, cancelado=lambda: len(fracoes) >= 1)
     assert len(fracoes) == 1
-    assert not issubclass(api.Cancelado, api.ErroSHAN)       # cancelar não é um erro para mostrar
+    assert not issubclass(api.Cancelado, api.ErroSHAN)  # cancelar não é um erro para mostrar
 
 
 def test_bandas_sincronizadas_dao_o_progresso_e_param_quando_canceladas(captura):
@@ -349,14 +424,25 @@ def test_os_avisos_de_cada_thread_ficam_com_ela():
 # Os filtros da cadeia de transformações
 # ---------------------------------------------------------------------------
 
+
 def test_filtros_iguais_aos_da_cli(ambiente, captura):
     """O --filtro-passa-alta e o --filtro-passa-baixa (com --ordem-filtro) do adc_tool, depois da correção de sonda:
     o Welch do canal filtrado pela API é o da CLI."""
-    sh = rodar_cli(ambiente, "filtros", "--welch", "--filtro-passa-alta", "2000", "--filtro-passa-baixa", "45000",
-                   "--ordem-filtro", "4")
+    sh = rodar_cli(
+        ambiente,
+        "filtros",
+        "--welch",
+        "--filtro-passa-alta",
+        "2000",
+        "--filtro-passa-baixa",
+        "45000",
+        "--ordem-filtro",
+        "4",
+    )
     taxa = captura.canal(1).taxa_hz
-    filtrado = api.filtrar(api.filtrar(trecho(captura, 1), taxa, "passa_altas", 2000, 4), taxa, "passa_baixas",
-                           45_000, 4)
+    filtrado = api.filtrar(
+        api.filtrar(trecho(captura, 1), taxa, "passa_altas", 2000, 4), taxa, "passa_baixas", 45_000, 4
+    )
     esp = api.espectro(filtrado, taxa)
     mesmo(esp.db, sh.canal1.welch.db)
 
@@ -375,20 +461,23 @@ def test_passa_faixa_e_rejeita_faixa():
     assert amplitude(faixa, 10_000) == pytest.approx(0, abs=0.05) and amplitude(faixa, 1_000) < -60
     assert amplitude(rejeita, 1_000) == pytest.approx(0, abs=0.05) and amplitude(rejeita, 10_000) < -60
     sos = api.projetar_filtro("passa_faixa", (5_000, 20_000), 4, fs)
-    assert sos.shape == (4, 6)                                 # a faixa tem o dobro de polos: 2 x 4 = 8, 4 seções
+    assert sos.shape == (4, 6)  # a faixa tem o dobro de polos: 2 x 4 = 8, 4 seções
 
 
-@pytest.mark.parametrize("tipo, cortes, ordem, trecho_da_mensagem", [
-    ("passa_tudo", 1000, 4, "desconhecido"),
-    ("passa_altas", (1000, 2000), 4, "1 corte"),
-    ("passa_faixa", 1000, 4, "2 corte"),
-    ("passa_baixas", 0, 4, "entre 0 e a Nyquist"),
-    ("passa_baixas", 50_000, 4, "entre 0 e a Nyquist"),
-    ("passa_faixa", (2000, 1000), 4, "inferior"),
-    ("passa_baixas", 1000, 0, "ordem"),
-    ("passa_baixas", 1000, 4.0, "ordem"),
-    ("passa_baixas", "mil", 4, "cortes inválidos"),
-])
+@pytest.mark.parametrize(
+    "tipo, cortes, ordem, trecho_da_mensagem",
+    [
+        ("passa_tudo", 1000, 4, "desconhecido"),
+        ("passa_altas", (1000, 2000), 4, "1 corte"),
+        ("passa_faixa", 1000, 4, "2 corte"),
+        ("passa_baixas", 0, 4, "entre 0 e a Nyquist"),
+        ("passa_baixas", 50_000, 4, "entre 0 e a Nyquist"),
+        ("passa_faixa", (2000, 1000), 4, "inferior"),
+        ("passa_baixas", 1000, 0, "ordem"),
+        ("passa_baixas", 1000, 4.0, "ordem"),
+        ("passa_baixas", "mil", 4, "cortes inválidos"),
+    ],
+)
 def test_filtros_invalidos_sao_recusados_com_o_motivo(tipo, cortes, ordem, trecho_da_mensagem):
     with pytest.raises(api.ErroSHAN, match=trecho_da_mensagem):
         api.filtrar(np.zeros(1000), 100_000.0, tipo, cortes, ordem)
@@ -415,7 +504,7 @@ def test_a_margem_da_correcao_de_sonda_e_o_alcance_da_resposta_ao_impulso(ambien
 
 def test_a_faixa_valida_do_perfil(ambiente):
     perfil = api.carregar_perfil(ambiente / "sondas" / "sonda_teste.json")
-    assert perfil.faixa_valida == (100.0, 80_000.0)              # os pontos de calibração (FREQS_CAL)
+    assert perfil.faixa_valida == (100.0, 80_000.0)  # os pontos de calibração (FREQS_CAL)
 
 
 def test_o_piso_de_ruido_e_a_mediana_e_nao_sente_os_tons():
@@ -426,8 +515,8 @@ def test_o_piso_de_ruido_e_a_mediana_e_nao_sente_os_tons():
     com_tons = ruido + sum(0.5 * np.sin(2 * np.pi * f * t) for f in (5_000, 20_000, 60_000))
     so_ruido = api.espectro(ruido, fs, api.ParametrosEspectro(modo="ruido"))
     tons = api.espectro(com_tons, fs, api.ParametrosEspectro(modo="ruido"))
-    assert tons.piso() == pytest.approx(so_ruido.piso(), abs=0.5)        # três tons fortes: o piso quase não muda
-    assert so_ruido.piso() == pytest.approx(10 * np.log10(2 * 1e-6 / fs), abs=1.0)   # a PSD do ruído branco
+    assert tons.piso() == pytest.approx(so_ruido.piso(), abs=0.5)  # três tons fortes: o piso quase não muda
+    assert so_ruido.piso() == pytest.approx(10 * np.log10(2 * 1e-6 / fs), abs=1.0)  # a PSD do ruído branco
     assert np.isnan(tons.piso(150_000, 160_000))
 
 
@@ -435,11 +524,12 @@ def test_uma_banda_fraca_ao_lado_da_fundamental_guarda_a_precisao():
     """A banda soma só os seus bins: com 3 V de rede e um tom de 1 µV numa banda, o nível do tom sai com a precisão
     do float64 (a soma acumulada de antes perdia ~1e-6 relativo no cancelamento)."""
     fs = 200_000.0
-    t = np.arange(40_000) / fs                                      # uma janela de 200 ms: bins de 5 Hz
-    tom = 1e-6 * np.sqrt(2) * np.sin(2 * np.pi * 9_000 * t)         # 1 µV RMS, no bin de 9000 Hz
+    t = np.arange(40_000) / fs  # uma janela de 200 ms: bins de 5 Hz
+    tom = 1e-6 * np.sqrt(2) * np.sin(2 * np.pi * 9_000 * t)  # 1 µV RMS, no bin de 9000 Hz
     so_o_tom = api.bandas_iec(tom, fs, api.ParametrosBandasIEC(freq_max=20_000)).bandas
-    com_a_rede = api.bandas_iec(tom + 3.0 * np.sin(2 * np.pi * 50 * t), fs,
-                                api.ParametrosBandasIEC(freq_max=20_000)).bandas
+    com_a_rede = api.bandas_iec(
+        tom + 3.0 * np.sin(2 * np.pi * 50 * t), fs, api.ParametrosBandasIEC(freq_max=20_000)
+    ).bandas
     k = int(np.argmin(np.abs(so_o_tom.centros_hz - 9_000)))
     assert so_o_tom.niveis[0, k] == pytest.approx(1e-6, rel=1e-9)
     assert com_a_rede.niveis[0, k] == pytest.approx(so_o_tom.niveis[0, k], rel=1e-7)
@@ -456,7 +546,7 @@ def test_a_proeminencia_separa_os_tons_do_ruido():
     piso = esp.piso()
     sem = api.picos(esp, piso + 10)
     com = api.picos(esp, piso + 20, proeminencia_db=10)
-    assert len(sem) > 10                                              # o ruído passa do piso + 10 dB
+    assert len(sem) > 10  # o ruído passa do piso + 10 dB
     assert [round(p.frequencia_hz / 1000) for p in com] == [40, 130]
 
 
@@ -465,7 +555,7 @@ def test_um_tom_sem_a_rede_nao_tem_fundamental_para_sincronizar():
     de ~66 Hz e uma FFT sincronizada a nada; agora a sincronização recusa, e a FFT sem sincronizar acha o tom."""
     fs = 400_000.0
     t = np.arange(400_000) / fs
-    tom = np.round(np.sin(2 * np.pi * 130_000 * t) * 3200) / 3200          # quantizado como um ADC
+    tom = np.round(np.sin(2 * np.pi * 130_000 * t) * 3200) / 3200  # quantizado como um ADC
     with pytest.raises(api.ErroSHAN, match="não tem uma fundamental"):
         api.espectro(tom, fs, api.ParametrosEspectro("fft"))
     livre = api.espectro(tom, fs, api.ParametrosEspectro("fft", sincronizar=False))

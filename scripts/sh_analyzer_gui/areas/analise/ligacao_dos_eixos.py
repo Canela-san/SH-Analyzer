@@ -69,7 +69,7 @@ class LigacaoDosEixos(QObject):
             try:
                 sinal.disconnect(alvo)
             except (RuntimeError, TypeError):
-                pass                          # a vista já saiu
+                pass  # a vista já saiu
         self._conexoes = []
         ligados = self.ligados()
         for w in ligados:
@@ -89,7 +89,7 @@ class LigacaoDosEixos(QObject):
     def _mudou(self, origem, inicio: float, fim: float) -> None:
         if self._propagando or not isValid(origem) or not origem.tem_dados:
             return
-        self._propagando = True                # as outras mudam e avisam: o aviso delas não volta para cá
+        self._propagando = True  # as outras mudam e avisam: o aviso delas não volta para cá
         try:
             grupo = grupo_de(origem)
             for w in self.ligados():

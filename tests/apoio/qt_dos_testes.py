@@ -62,16 +62,26 @@ def _apagar_os_widgets_do_teste():
         gc.collect()
         _apagar_o_que_o_qt_adiou()
     qtw = sys.modules["PySide6.QtWidgets"]
-    sobraram = [w for w in qtw.QApplication.topLevelWidgets()
-                if type(w).__module__.startswith("sh_analyzer_gui") and id(w) not in antes] if sobraram else []
+    sobraram = (
+        [
+            w
+            for w in qtw.QApplication.topLevelWidgets()
+            if type(w).__module__.startswith("sh_analyzer_gui") and id(w) not in antes
+        ]
+        if sobraram
+        else []
+    )
     if sobraram:
         nomes = ", ".join(sorted({type(w).__name__ for w in sobraram}))
-        for w in sobraram:          # o teste falha, mas os seguintes não pagam por ele
+        for w in sobraram:  # o teste falha, mas os seguintes não pagam por ele
             w.close()
             w.deleteLater()
         _apagar_o_que_o_qt_adiou()
-        pytest.fail(f"o teste deixou {len(sobraram)} janela(s) viva(s): {nomes}. Feche-a(s) com deleteLater() "
-                    "(ou registre com qtbot.addWidget)", pytrace=False)
+        pytest.fail(
+            f"o teste deixou {len(sobraram)} janela(s) viva(s): {nomes}. Feche-a(s) com deleteLater() "
+            "(ou registre com qtbot.addWidget)",
+            pytrace=False,
+        )
 
 
 @pytest.fixture

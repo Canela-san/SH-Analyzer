@@ -49,28 +49,28 @@ from .erros import ErroSHAN
 
 log = logging.getLogger(__name__)
 
-F0_PADRAO_HZ = 24165.0          # o 2ª ordem do T3 de 22/10/2026 (cadeia_tensao_312k): só o ponto de partida
+F0_PADRAO_HZ = 24165.0  # o 2ª ordem do T3 de 22/10/2026 (cadeia_tensao_312k): só o ponto de partida
 Q_PADRAO = 0.5288
-POLO_INICIAL_HZ = 1e6           # o polo real a mais (--polo): o ponto de partida; o T3f de 22/10/2026 deu ~800 kHz
-POLO_MINIMO_HZ = 2e4            # abaixo disso não é "um polo a mais", é outro filtro
-PASSA_ALTA_INICIAL_HZ = 1.0     # o passa-alta a mais (--passa-alta): o ponto de partida (um TC: ~1 Hz)
-FRACAO_DA_NYQUIST = 0.95        # harmônicos até 95 % da Nyquist
-CONTAMINACAO_MAX_DB = -60.0     # aliasing previsto acima disso, relativo ao harmônico: fora (~0,06° de erro)
-SNR_MINIMO_DB = 30.0            # harmônico menos de 30 dB acima do ruído vizinho: fora
-FATOR_DUTY_MINIMO = 0.3         # |cos(π n ε)| abaixo disso (perto de um nulo do duty): fora
-SIGMA_LN_MINIMO = 2e-4          # piso da incerteza da magnitude (0,002 dB) e da fase (0,01°)
+POLO_INICIAL_HZ = 1e6  # o polo real a mais (--polo): o ponto de partida; o T3f de 22/10/2026 deu ~800 kHz
+POLO_MINIMO_HZ = 2e4  # abaixo disso não é "um polo a mais", é outro filtro
+PASSA_ALTA_INICIAL_HZ = 1.0  # o passa-alta a mais (--passa-alta): o ponto de partida (um TC: ~1 Hz)
+FRACAO_DA_NYQUIST = 0.95  # harmônicos até 95 % da Nyquist
+CONTAMINACAO_MAX_DB = -60.0  # aliasing previsto acima disso, relativo ao harmônico: fora (~0,06° de erro)
+SNR_MINIMO_DB = 30.0  # harmônico menos de 30 dB acima do ruído vizinho: fora
+FATOR_DUTY_MINIMO = 0.3  # |cos(π n ε)| abaixo disso (perto de um nulo do duty): fora
+SIGMA_LN_MINIMO = 2e-4  # piso da incerteza da magnitude (0,002 dB) e da fase (0,01°)
 SIGMA_FASE_MINIMO = 2e-4
-AMOSTRAS_POR_BLOCO = 1 << 20    # ~3,4 s a 312,5 kS/s: a média coerente entre blocos dá a incerteza medida
-BLOCOS_MINIMOS = 4              # captura curta: dividida em 4 blocos (a dispersão entre eles é a incerteza)
+AMOSTRAS_POR_BLOCO = 1 << 20  # ~3,4 s a 312,5 kS/s: a média coerente entre blocos dá a incerteza medida
+BLOCOS_MINIMOS = 4  # captura curta: dividida em 4 blocos (a dispersão entre eles é a incerteza)
 # Piso sistemático por harmônico, em LSB: o INL do ADC (até ±0,75 LSB no datasheet) faz, a cada borda da quadrada que
 # atravessa a escala, um erro que espalha uns centésimos de LSB por harmônico. Um harmônico fraco (o 567º de uma
 # quadrada de 256 Hz, a 145 kHz, tem ~0,4 LSB) ganha incerteza de alguns graus que o ruído não mostra; as quadradas de
 # f₁ alta, com harmônicos de dezenas de LSB ali, ficam com o peso. Ajustável no medir_fase.py (--piso-sistematico).
 PISO_SISTEMATICO_LSB = 0.02
-PARES_PARA_O_DUTY = 4           # o duty sai dos harmônicos 2, 4, 6 e 8
-PERIODOS_POR_BLOCO = 16         # blocos com menos períodos que isso (registros do osciloscópio, a MS/s) crescem até aqui
+PARES_PARA_O_DUTY = 4  # o duty sai dos harmônicos 2, 4, 6 e 8
+PERIODOS_POR_BLOCO = 16  # blocos com menos períodos que isso (registros do osciloscópio, a MS/s) crescem até aqui
 PERIODOS_MINIMOS_POR_BLOCO = 5  # abaixo disso, a janela não separa um harmônico do vizinho (o lóbulo tem ±4 raias)
-TOLERANCIA_F1_ENTRADA = 2e-3    # a f₁ da entrada e a da saída (relógios do osciloscópio e da PRU: ~100 ppm)
+TOLERANCIA_F1_ENTRADA = 2e-3  # a f₁ da entrada e a da saída (relógios do osciloscópio e da PRU: ~100 ppm)
 
 
 def h_segunda_ordem(f, f0: float, q: float, polo: float = math.inf, passa_alta: float = 0.0) -> np.ndarray:
@@ -82,11 +82,15 @@ def h_segunda_ordem(f, f0: float, q: float, polo: float = math.inf, passa_alta: 
     return h if passa_alta <= 0 else h / (1.0 - 1j * passa_alta / f)
 
 
-def fase_relativa_modelo(f, f1: float, f0: float, q: float, polo: float = math.inf, passa_alta: float = 0.0) -> np.ndarray:
+def fase_relativa_modelo(
+    f, f1: float, f0: float, q: float, polo: float = math.inf, passa_alta: float = 0.0
+) -> np.ndarray:
     """ψ(f) − (f/f₁)·ψ(f₁) do 2ª ordem, com ψ contínua (desenrolada a partir de 0 Hz)."""
     f = np.asarray(f, dtype=np.float64)
-    return (fase_do_modelo(f, f0, q, polo, passa_alta)
-            - (f / f1) * fase_do_modelo(np.array([f1]), f0, q, polo, passa_alta)[0])
+    return (
+        fase_do_modelo(f, f0, q, polo, passa_alta)
+        - (f / f1) * fase_do_modelo(np.array([f1]), f0, q, polo, passa_alta)[0]
+    )
 
 
 def fase_do_modelo(f, f0: float, q: float, polo: float = math.inf, passa_alta: float = 0.0) -> np.ndarray:
@@ -108,24 +112,24 @@ class RespostaQuadrada:
 
     f1_hz: float
     fs_hz: float
-    duty_desvio: float                  # |ε| (D = 0,5 ± ε), estimado pelos harmônicos pares
+    duty_desvio: float  # |ε| (D = 0,5 ± ε), estimado pelos harmônicos pares
     sigma_duty: float
-    blocos: int                         # quantos blocos entraram na média coerente
-    n: np.ndarray                       # ordens ímpares medidas (todas, usadas ou não)
+    blocos: int  # quantos blocos entraram na média coerente
+    n: np.ndarray  # ordens ímpares medidas (todas, usadas ou não)
     freq_hz: np.ndarray
-    ganho_rel: np.ndarray               # |H(n f₁)| / |H(f₁)|, corrigido do duty
-    sigma_ln_ganho: np.ndarray          # incerteza de ln(ganho_rel)
-    fase_rel_rad: np.ndarray            # M_n − θ_n, desenrolada pelo modelo de partida
+    ganho_rel: np.ndarray  # |H(n f₁)| / |H(f₁)|, corrigido do duty
+    sigma_ln_ganho: np.ndarray  # incerteza de ln(ganho_rel)
+    fase_rel_rad: np.ndarray  # M_n − θ_n, desenrolada pelo modelo de partida
     sigma_fase_rad: np.ndarray
-    amplitude: np.ndarray               # amplitude de pico do harmônico, na unidade do sinal (LSB na CLI)
-    z_medio: np.ndarray                 # Z_n = X_n·e^{−jn arg X₁}, média coerente dos blocos (complexo; Z_1 real)
-    sigma_rel: np.ndarray               # incerteza de Z_n relativa a |Z_n| (o ruído e o piso), sem o duty
-    nivel_medio: float                  # o nível médio da captura (o offset): as variantes de offset mudam os códigos
-    snr_db: np.ndarray                  # o harmônico sobre o ruído (a dispersão entre os blocos)
-    contaminacao_db: np.ndarray         # o aliasing previsto sobre ele, relativo a ele
-    usado: np.ndarray                   # passou nos critérios
-    motivo: list[str] = field(default_factory=list)   # vazio = usado
-    entrada: str = ""                   # a referência da entrada que dividiu a medida (vazio = a quadrada ideal)
+    amplitude: np.ndarray  # amplitude de pico do harmônico, na unidade do sinal (LSB na CLI)
+    z_medio: np.ndarray  # Z_n = X_n·e^{−jn arg X₁}, média coerente dos blocos (complexo; Z_1 real)
+    sigma_rel: np.ndarray  # incerteza de Z_n relativa a |Z_n| (o ruído e o piso), sem o duty
+    nivel_medio: float  # o nível médio da captura (o offset): as variantes de offset mudam os códigos
+    snr_db: np.ndarray  # o harmônico sobre o ruído (a dispersão entre os blocos)
+    contaminacao_db: np.ndarray  # o aliasing previsto sobre ele, relativo a ele
+    usado: np.ndarray  # passou nos critérios
+    motivo: list[str] = field(default_factory=list)  # vazio = usado
+    entrada: str = ""  # a referência da entrada que dividiu a medida (vazio = a quadrada ideal)
 
     def __len__(self) -> int:
         return len(self.n)
@@ -133,6 +137,7 @@ class RespostaQuadrada:
 
 def _janela_bh(n: int) -> np.ndarray:
     from scipy.signal.windows import blackmanharris
+
     return blackmanharris(n)
 
 
@@ -160,8 +165,12 @@ def estimar_f1(sinal: np.ndarray, fs: float, f_dica: float | None = None) -> flo
     k = int(np.flatnonzero(busca)[np.argmax(espectro[busca])])
     passo = fs / len(x)
     soma = float(np.sum(w))
-    resultado = minimize_scalar(lambda f: -abs(_dtft(xw, f, fs, soma)), bounds=(freqs[k] - passo, freqs[k] + passo),
-                                method="bounded", options={"xatol": passo * 1e-5})
+    resultado = minimize_scalar(
+        lambda f: -abs(_dtft(xw, f, fs, soma)),
+        bounds=(freqs[k] - passo, freqs[k] + passo),
+        method="bounded",
+        options={"xatol": passo * 1e-5},
+    )
     return float(resultado.x)
 
 
@@ -169,8 +178,17 @@ def _dobrada(f: np.ndarray, fs: float) -> np.ndarray:
     return np.abs((f + fs / 2) % fs - fs / 2)
 
 
-def contaminacao_por_aliasing(f1: float, fs: float, n_alvo: np.ndarray, duty_desvio: float, f0: float, q: float,
-                              resolucao_hz: float, ate_vezes_fs: float = 8.0, polo: float = math.inf) -> np.ndarray:
+def contaminacao_por_aliasing(
+    f1: float,
+    fs: float,
+    n_alvo: np.ndarray,
+    duty_desvio: float,
+    f0: float,
+    q: float,
+    resolucao_hz: float,
+    ate_vezes_fs: float = 8.0,
+    polo: float = math.inf,
+) -> np.ndarray:
     """Para cada harmônico ímpar ``n_alvo``, a soma (em amplitude) dos componentes da quadrada, filtrados pelo modelo,
     que dobram para menos de ``resolucao_hz`` dele, relativa a ele mesmo (dB; −inf = nenhum)."""
     k = np.arange(1, int(ate_vezes_fs * fs / f1) + 1)
@@ -186,8 +204,9 @@ def contaminacao_por_aliasing(f1: float, fs: float, n_alvo: np.ndarray, duty_des
     return saida
 
 
-def _harmonicos_do_bloco(xw: np.ndarray, fs: float, f1: float, m_impares: int, m_pares: int,
-                         soma: float) -> tuple[np.ndarray, np.ndarray]:
+def _harmonicos_do_bloco(
+    xw: np.ndarray, fs: float, f1: float, m_impares: int, m_pares: int, soma: float
+) -> tuple[np.ndarray, np.ndarray]:
     """Amplitudes complexas (de pico) dos harmônicos ímpares 1, 3, 5... e pares 2, 4... de um bloco janelado, pela
     transformada chirp-z: todos de uma vez, em O(N log N) (conferida contra o DTFT direto: 1e-7 de erro relativo)."""
     from scipy.signal import czt
@@ -202,21 +221,33 @@ def comprimento_do_bloco(n_amostras: int, fs: float, f1: float, amostras_por_blo
     """Amostras de cada bloco da média coerente: ``amostras_por_bloco`` (ou 1/4 da captura, se ela for curta), no
     mínimo ``PERIODOS_POR_BLOCO`` períodos; recusa blocos de menos de 4096 amostras ou de menos de
     ``PERIODOS_MINIMOS_POR_BLOCO`` períodos."""
-    comprimento = amostras_por_bloco if n_amostras >= BLOCOS_MINIMOS * amostras_por_bloco else n_amostras // BLOCOS_MINIMOS
+    comprimento = (
+        amostras_por_bloco if n_amostras >= BLOCOS_MINIMOS * amostras_por_bloco else n_amostras // BLOCOS_MINIMOS
+    )
     comprimento = min(max(comprimento, int(math.ceil(PERIODOS_POR_BLOCO * fs / f1))), n_amostras // BLOCOS_MINIMOS)
     if comprimento < 4096:
         raise ErroSHAN(f"captura curta demais ({n_amostras} amostras): são precisos {BLOCOS_MINIMOS} blocos de 4096.")
     if comprimento * f1 / fs < PERIODOS_MINIMOS_POR_BLOCO:
-        raise ErroSHAN(f"captura curta demais ({n_amostras / fs * 1e3:.1f} ms): cada um dos {BLOCOS_MINIMOS} blocos teria "
-                       f"{comprimento * f1 / fs:.1f} períodos da quadrada, e são precisos {PERIODOS_MINIMOS_POR_BLOCO} "
-                       f"(um registro de pelo menos {BLOCOS_MINIMOS * PERIODOS_MINIMOS_POR_BLOCO / f1 * 1e3:.0f} ms).")
+        raise ErroSHAN(
+            f"captura curta demais ({n_amostras / fs * 1e3:.1f} ms): cada um dos {BLOCOS_MINIMOS} blocos teria "
+            f"{comprimento * f1 / fs:.1f} períodos da quadrada, e são precisos {PERIODOS_MINIMOS_POR_BLOCO} "
+            f"(um registro de pelo menos {BLOCOS_MINIMOS * PERIODOS_MINIMOS_POR_BLOCO / f1 * 1e3:.0f} ms)."
+        )
     return comprimento
 
 
-def medir_quadrada(sinal: np.ndarray, fs: float, f_dica: float | None = None, f0: float = F0_PADRAO_HZ,
-                   q: float = Q_PADRAO, freq_max_hz: float | None = None, amostras_por_bloco: int = AMOSTRAS_POR_BLOCO,
-                   piso_sistematico: float = PISO_SISTEMATICO_LSB, polo: float = math.inf,
-                   prever_aliasing: bool = True) -> RespostaQuadrada:
+def medir_quadrada(
+    sinal: np.ndarray,
+    fs: float,
+    f_dica: float | None = None,
+    f0: float = F0_PADRAO_HZ,
+    q: float = Q_PADRAO,
+    freq_max_hz: float | None = None,
+    amostras_por_bloco: int = AMOSTRAS_POR_BLOCO,
+    piso_sistematico: float = PISO_SISTEMATICO_LSB,
+    polo: float = math.inf,
+    prever_aliasing: bool = True,
+) -> RespostaQuadrada:
     """Mede os harmônicos ímpares de uma captura de quadrada e devolve a resposta da cadeia relativa a f₁.
 
     A captura é dividida em blocos (``amostras_por_bloco``; em capturas curtas, 4 blocos). Em cada bloco, o invariante
@@ -235,8 +266,10 @@ def medir_quadrada(sinal: np.ndarray, fs: float, f_dica: float | None = None, f0
     limite = FRACAO_DA_NYQUIST * fs / 2 if freq_max_hz is None else min(freq_max_hz, FRACAO_DA_NYQUIST * fs / 2)
     n = np.arange(1, int(limite / f1) + 1, 2)
     if len(n) < 3:
-        raise ErroSHAN(f"f₁ = {f1:.1f} Hz deixa só {len(n)} harmônico(s) ímpar(es) abaixo de {limite:.0f} Hz: use uma "
-                       "quadrada mais lenta.")
+        raise ErroSHAN(
+            f"f₁ = {f1:.1f} Hz deixa só {len(n)} harmônico(s) ímpar(es) abaixo de {limite:.0f} Hz: use uma "
+            "quadrada mais lenta."
+        )
     pares_k = np.arange(1, PARES_PARA_O_DUTY + 1)
     pares_k = pares_k[2 * pares_k * f1 < limite] if np.any(2 * pares_k * f1 < limite) else pares_k[:1]
 
@@ -247,10 +280,10 @@ def medir_quadrada(sinal: np.ndarray, fs: float, f_dica: float | None = None, f0
     z = np.empty((n_blocos, len(n)), dtype=complex)
     zp = np.empty((n_blocos, len(pares_k)), dtype=complex)
     for b in range(n_blocos):
-        bloco = x[b * comprimento:(b + 1) * comprimento]
+        bloco = x[b * comprimento : (b + 1) * comprimento]
         impares, pares = _harmonicos_do_bloco((bloco - bloco.mean()) * w, fs, f1, len(n), len(pares_k), soma)
         rotacao = np.exp(-1j * np.angle(impares[0]))
-        z[b] = impares * rotacao ** n
+        z[b] = impares * rotacao**n
         zp[b] = pares * rotacao ** (2 * pares_k)
     zm = z.mean(axis=0)
     a1 = abs(zm[0])
@@ -266,24 +299,34 @@ def medir_quadrada(sinal: np.ndarray, fs: float, f_dica: float | None = None, f0
     r = np.abs(zp.mean(axis=0)) / a1 / np.abs(h_segunda_ordem(2 * pares_k * f1, f0, q, polo) / h1)
     eps_k = np.arcsin(np.minimum(1.0, 2 * pares_k * r)) / (2 * np.pi * pares_k)
     eps = float(np.median(eps_k))
-    sigma_r = np.std(zp, axis=0, ddof=1) / math.sqrt(2 * n_blocos) / a1 / np.abs(h_segunda_ordem(2 * pares_k * f1, f0, q, polo) / h1)
-    sigma_eps = float(max(np.std(eps_k) / math.sqrt(len(eps_k)) if len(eps_k) > 1 else 0.0,
-                          float(np.min(sigma_r / (np.pi * np.maximum(np.cos(2 * np.pi * pares_k * eps), 0.1)))), 1e-7))
+    sigma_r = (
+        np.std(zp, axis=0, ddof=1)
+        / math.sqrt(2 * n_blocos)
+        / a1
+        / np.abs(h_segunda_ordem(2 * pares_k * f1, f0, q, polo) / h1)
+    )
+    sigma_eps = float(
+        max(
+            np.std(eps_k) / math.sqrt(len(eps_k)) if len(eps_k) > 1 else 0.0,
+            float(np.min(sigma_r / (np.pi * np.maximum(np.cos(2 * np.pi * pares_k * eps), 0.1)))),
+            1e-7,
+        )
+    )
 
-    fator_duty = np.cos(np.pi * n * eps)                     # sin(π n D) / sin(π n/2), para n ímpar
+    fator_duty = np.cos(np.pi * n * eps)  # sin(π n D) / sin(π n/2), para n ímpar
     ganho_rel = np.abs(zm) / a1 * n * abs(fator_duty[0]) / np.maximum(np.abs(fator_duty), 1e-12)
     teta = np.where(np.sin(np.pi * n / 2) * np.sign(fator_duty) * np.sign(fator_duty[0]) > 0, 0.0, np.pi)
     m_bruta = np.angle(zm) - teta
     previsto = fase_relativa_modelo(n * f1, f1, f0, q, polo)
-    fase_rel = previsto + np.angle(np.exp(1j * (m_bruta - previsto)))      # desenrola pelo modelo de partida
+    fase_rel = previsto + np.angle(np.exp(1j * (m_bruta - previsto)))  # desenrola pelo modelo de partida
 
     amplitude = np.abs(zm)
     sistematico = piso_sistematico / np.maximum(amplitude, 1e-300)
     duty_ln = np.abs(np.pi * n * np.tan(np.pi * n * eps)) * sigma_eps
-    sigma_fase = np.sqrt(rel_ruido ** 2 + sistematico ** 2 + SIGMA_FASE_MINIMO ** 2)
-    sigma_ln = np.sqrt(rel_ruido ** 2 + rel_ruido[0] ** 2 + sistematico ** 2 + duty_ln ** 2 + SIGMA_LN_MINIMO ** 2)
+    sigma_fase = np.sqrt(rel_ruido**2 + sistematico**2 + SIGMA_FASE_MINIMO**2)
+    sigma_ln = np.sqrt(rel_ruido**2 + rel_ruido[0] ** 2 + sistematico**2 + duty_ln**2 + SIGMA_LN_MINIMO**2)
 
-    resolucao = 4.0 * fs / comprimento                       # ~2 lóbulos da Blackman-Harris
+    resolucao = 4.0 * fs / comprimento  # ~2 lóbulos da Blackman-Harris
     if prever_aliasing:
         contam = contaminacao_por_aliasing(f1, fs, n, eps, f0, q, resolucao, polo=polo)
     else:
@@ -292,7 +335,7 @@ def medir_quadrada(sinal: np.ndarray, fs: float, f_dica: float | None = None, f0
     motivos = []
     for i in range(len(n)):
         if i == 0:
-            motivos.append("")                               # a fundamental: a referência (R = 1, M = 0)
+            motivos.append("")  # a fundamental: a referência (R = 1, M = 0)
         elif abs(fator_duty[i]) < FATOR_DUTY_MINIMO:
             motivos.append(f"perto de um nulo do duty (cos(πnε) = {fator_duty[i]:.2f})")
         elif contam[i] > CONTAMINACAO_MAX_DB:
@@ -303,13 +346,37 @@ def medir_quadrada(sinal: np.ndarray, fs: float, f_dica: float | None = None, f0
             motivos.append("")
     usado = np.array([m == "" for m in motivos])
     log.debug(f"f₁ = {f1:.4f} Hz, ε = {eps:.5f}, {n_blocos} blocos, {usado.sum()} de {len(n)} harmônicos usados")
-    return RespostaQuadrada(f1, fs, eps, sigma_eps, n_blocos, n, n * f1, ganho_rel, sigma_ln, fase_rel, sigma_fase,
-                            amplitude, zm, np.sqrt(rel_ruido ** 2 + sistematico ** 2), nivel_medio, snr_db, contam, usado,
-                            motivos)
+    return RespostaQuadrada(
+        f1,
+        fs,
+        eps,
+        sigma_eps,
+        n_blocos,
+        n,
+        n * f1,
+        ganho_rel,
+        sigma_ln,
+        fase_rel,
+        sigma_fase,
+        amplitude,
+        zm,
+        np.sqrt(rel_ruido**2 + sistematico**2),
+        nivel_medio,
+        snr_db,
+        contam,
+        usado,
+        motivos,
+    )
 
 
-def dividir_pela_entrada(saida: RespostaQuadrada, entrada: RespostaQuadrada, f0: float = F0_PADRAO_HZ,
-                         q: float = Q_PADRAO, polo: float = math.inf, nome: str = "entrada") -> RespostaQuadrada:
+def dividir_pela_entrada(
+    saida: RespostaQuadrada,
+    entrada: RespostaQuadrada,
+    f0: float = F0_PADRAO_HZ,
+    q: float = Q_PADRAO,
+    polo: float = math.inf,
+    nome: str = "entrada",
+) -> RespostaQuadrada:
     """A medida da saída (o ADC) dividida, harmônico a harmônico, pela da entrada (o osciloscópio na entrada da
     sonda), em vez de supor a quadrada ideal: ``Z_n(saída) / Z_n(entrada)``, com Z_n = X_n·e^{−jn arg X₁}, normalizado
     pela fundamental, é H(n f₁) / H(f₁)·e^{−j n arg H(f₁)} -- o mesmo M_n e o mesmo R_n de antes, sem o duty, a borda
@@ -317,8 +384,10 @@ def dividir_pela_entrada(saida: RespostaQuadrada, entrada: RespostaQuadrada, f0:
     fase se desenrola pelo modelo (``f0``, ``q``, ``polo``), como na medida. Um harmônico fica de fora se a entrada não
     o mediu, ou se tem SNR baixa nela; os critérios da saída (o aliasing previsto, a SNR) continuam valendo."""
     if abs(entrada.f1_hz / saida.f1_hz - 1) > TOLERANCIA_F1_ENTRADA:
-        raise ErroSHAN(f"a entrada '{nome}' tem f₁ = {entrada.f1_hz:.3f} Hz, e a saída, {saida.f1_hz:.3f} Hz: não são "
-                       "a mesma quadrada.")
+        raise ErroSHAN(
+            f"a entrada '{nome}' tem f₁ = {entrada.f1_hz:.3f} Hz, e a saída, {saida.f1_hz:.3f} Hz: não são "
+            "a mesma quadrada."
+        )
     posicao = {int(k): i for i, k in enumerate(entrada.n)}
     i_ent = np.array([posicao.get(int(k), -1) for k in saida.n])
     tem = i_ent >= 0
@@ -329,13 +398,13 @@ def dividir_pela_entrada(saida: RespostaQuadrada, entrada: RespostaQuadrada, f0:
     s_ent = np.where(tem, entrada.sigma_rel[j], 0.0)
     snr_ent = np.where(tem, entrada.snr_db[j], np.inf)
     razao = saida.z_medio / z_ent
-    razao = razao / razao[0]                                 # Z_1 é real e positivo nas duas: a fundamental vira 1
+    razao = razao / razao[0]  # Z_1 é real e positivo nas duas: a fundamental vira 1
     ganho_rel = np.abs(razao)
     previsto = fase_relativa_modelo(saida.freq_hz, saida.f1_hz, f0, q, polo)
     fase_rel = previsto + np.angle(np.exp(1j * (np.angle(razao) - previsto)))
     s_sai = saida.sigma_rel
-    sigma_ln = np.sqrt(s_sai ** 2 + s_sai[0] ** 2 + s_ent ** 2 + s_ent[0] ** 2 + SIGMA_LN_MINIMO ** 2)
-    sigma_fase = np.sqrt(s_sai ** 2 + s_ent ** 2 + SIGMA_FASE_MINIMO ** 2)
+    sigma_ln = np.sqrt(s_sai**2 + s_sai[0] ** 2 + s_ent**2 + s_ent[0] ** 2 + SIGMA_LN_MINIMO**2)
+    sigma_fase = np.sqrt(s_sai**2 + s_ent**2 + SIGMA_FASE_MINIMO**2)
     snr_db = -10 * np.log10(10 ** (-saida.snr_db / 10) + 10 ** (-snr_ent / 10))
     motivos = []
     for i in range(len(saida.n)):
@@ -351,8 +420,17 @@ def dividir_pela_entrada(saida: RespostaQuadrada, entrada: RespostaQuadrada, f0:
             motivos.append(f"SNR de {snr_ent[i]:.0f} dB na entrada")
         else:
             motivos.append("")
-    return replace(saida, ganho_rel=ganho_rel, sigma_ln_ganho=sigma_ln, fase_rel_rad=fase_rel, sigma_fase_rad=sigma_fase,
-                   snr_db=snr_db, usado=np.array([m == "" for m in motivos]), motivo=motivos, entrada=nome)
+    return replace(
+        saida,
+        ganho_rel=ganho_rel,
+        sigma_ln_ganho=sigma_ln,
+        fase_rel_rad=fase_rel,
+        sigma_fase_rad=sigma_fase,
+        snr_db=snr_db,
+        usado=np.array([m == "" for m in motivos]),
+        motivo=motivos,
+        entrada=nome,
+    )
 
 
 def desvio_da_quadrada_ideal(entrada: RespostaQuadrada) -> tuple[float, float, float]:
@@ -366,8 +444,11 @@ def desvio_da_quadrada_ideal(entrada: RespostaQuadrada) -> tuple[float, float, f
     fase = entrada.fase_rel_rad[u]
     w = 1 / entrada.sigma_fase_rad[u] ** 2
     fase = fase - n * float(np.sum(w * n * fase) / np.sum(w * n * n))
-    return (float(np.max(np.abs(20 * np.log10(entrada.ganho_rel[u])))), float(np.degrees(np.max(np.abs(fase)))),
-            float(entrada.freq_hz[u][-1]))
+    return (
+        float(np.max(np.abs(20 * np.log10(entrada.ganho_rel[u])))),
+        float(np.degrees(np.max(np.abs(fase)))),
+        float(entrada.freq_hz[u][-1]),
+    )
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -375,25 +456,27 @@ def desvio_da_quadrada_ideal(entrada: RespostaQuadrada) -> tuple[float, float, f
 # ---------------------------------------------------------------------------------------------------------------
 @dataclass
 class AjusteFase:
-    nome: str                   # "conjunto", "só magnitude", "só fase"
+    nome: str  # "conjunto", "só magnitude", "só fase"
     f0_hz: float
     q: float
     sigma_f0_hz: float
     sigma_q: float
-    residuo_db: float           # rms dos resíduos de magnitude (dB)
-    residuo_graus: float        # rms dos resíduos de fase (°)
+    residuo_db: float  # rms dos resíduos de magnitude (dB)
+    residuo_graus: float  # rms dos resíduos de fase (°)
     chi2_reduzido: float
     n_pontos: int
-    polo_hz: float = math.inf   # o polo real a mais (Hz); infinito = só o 2ª ordem
+    polo_hz: float = math.inf  # o polo real a mais (Hz); infinito = só o 2ª ordem
     sigma_polo_hz: float = math.nan
-    n_parametros: int = 2       # do modelo e, na fase, um erro da fundamental por captura
+    n_parametros: int = 2  # do modelo e, na fase, um erro da fundamental por captura
     passa_alta_hz: float = 0.0  # o passa-alta de 1ª ordem (Hz); 0 = nenhum
     sigma_passa_alta_hz: float = math.nan
 
     @property
     def bic(self) -> float:
         """χ² + k·ln N: o critério que decide se o polo a mais se paga (diferenças acima de ~10 são decisivas)."""
-        return self.chi2_reduzido * max(self.n_pontos - self.n_parametros, 1) + self.n_parametros * math.log(self.n_pontos)
+        return self.chi2_reduzido * max(self.n_pontos - self.n_parametros, 1) + self.n_parametros * math.log(
+            self.n_pontos
+        )
 
 
 def _polo_do_parametro(inverso_mhz: float) -> float:
@@ -401,8 +484,9 @@ def _polo_do_parametro(inverso_mhz: float) -> float:
     return 1e6 / inverso_mhz if inverso_mhz > 0 else math.inf
 
 
-def _erro_da_fundamental(r: RespostaQuadrada, f0: float, q: float, polo: float,
-                         passa_alta: float = 0.0) -> tuple[np.ndarray, np.ndarray, float]:
+def _erro_da_fundamental(
+    r: RespostaQuadrada, f0: float, q: float, polo: float, passa_alta: float = 0.0
+) -> tuple[np.ndarray, np.ndarray, float]:
     """(resíduo, σ, δ) da fase relativa contra o modelo nos harmônicos usados acima da fundamental, em rad, já sem o
     erro δ da fase medida da fundamental. Um erro em arg X₁ entra em arg Xₙ − n·arg X₁ multiplicado por n: no T3f de
     22/10/2026, ~1 LSB em quadratura com a fundamental (o INL do ADC: muda com a amplitude e o offset, não com a taxa),
@@ -413,14 +497,17 @@ def _erro_da_fundamental(r: RespostaQuadrada, f0: float, q: float, polo: float,
     if not np.any(u):
         return np.empty(0), np.empty(0), 0.0
     n = r.n[u].astype(float)
-    res = np.angle(np.exp(1j * (r.fase_rel_rad[u] - fase_relativa_modelo(r.freq_hz[u], r.f1_hz, f0, q, polo, passa_alta))))
+    res = np.angle(
+        np.exp(1j * (r.fase_rel_rad[u] - fase_relativa_modelo(r.freq_hz[u], r.f1_hz, f0, q, polo, passa_alta)))
+    )
     w = 1 / r.sigma_fase_rad[u] ** 2
     delta = float(np.sum(w * n * res) / np.sum(w * n * n))
     return res - n * delta, r.sigma_fase_rad[u], delta
 
 
-def _residuos(p, medidas: list[RespostaQuadrada], usar_mag: bool, usar_fase: bool,
-              com_passa_alta: bool = False) -> np.ndarray:
+def _residuos(
+    p, medidas: list[RespostaQuadrada], usar_mag: bool, usar_fase: bool, com_passa_alta: bool = False
+) -> np.ndarray:
     f0, q = p[0], p[1]
     passa_alta = p[-1] if com_passa_alta else 0.0
     polo = _polo_do_parametro(p[2]) if len(p) > (3 if com_passa_alta else 2) else math.inf
@@ -428,8 +515,9 @@ def _residuos(p, medidas: list[RespostaQuadrada], usar_mag: bool, usar_fase: boo
     for r in medidas:
         u = r.usado
         if usar_mag:
-            modelo = (np.abs(h_segunda_ordem(r.freq_hz[u], f0, q, polo, passa_alta))
-                      / abs(h_segunda_ordem(r.f1_hz, f0, q, polo, passa_alta)))
+            modelo = np.abs(h_segunda_ordem(r.freq_hz[u], f0, q, polo, passa_alta)) / abs(
+                h_segunda_ordem(r.f1_hz, f0, q, polo, passa_alta)
+            )
             saida.append((np.log(r.ganho_rel[u]) - np.log(modelo)) / r.sigma_ln_ganho[u])
         if usar_fase:
             res, sigma, _ = _erro_da_fundamental(r, f0, q, polo, passa_alta)
@@ -437,10 +525,17 @@ def _residuos(p, medidas: list[RespostaQuadrada], usar_mag: bool, usar_fase: boo
     return np.concatenate(saida)
 
 
-def ajustar_segunda_ordem(medidas: list[RespostaQuadrada], usar_mag: bool = True, usar_fase: bool = True,
-                          f0_inicial: float = F0_PADRAO_HZ, q_inicial: float = Q_PADRAO, com_polo: bool = False,
-                          polo_inicial: float = POLO_INICIAL_HZ, com_passa_alta: bool = False,
-                          passa_alta_inicial: float = PASSA_ALTA_INICIAL_HZ) -> AjusteFase:
+def ajustar_segunda_ordem(
+    medidas: list[RespostaQuadrada],
+    usar_mag: bool = True,
+    usar_fase: bool = True,
+    f0_inicial: float = F0_PADRAO_HZ,
+    q_inicial: float = Q_PADRAO,
+    com_polo: bool = False,
+    polo_inicial: float = POLO_INICIAL_HZ,
+    com_passa_alta: bool = False,
+    passa_alta_inicial: float = PASSA_ALTA_INICIAL_HZ,
+) -> AjusteFase:
     """Mínimos quadrados ponderados de (f0, Q) aos pontos usados e, com ``com_polo``, de um polo real a mais. Na fase,
     cada captura tem ainda o erro da fase da fundamental (``_erro_da_fundamental``), que conta nos graus de liberdade. As
     incertezas vêm do jacobiano, escaladas por sqrt(χ²_red) quando ele passa de 1 (o modelo ou as incertezas não
@@ -461,12 +556,13 @@ def ajustar_segunda_ordem(medidas: list[RespostaQuadrada], usar_mag: bool = True
         baixo.append(0.0)
         alto.append(min(r.f1_hz for r in medidas) / 2)
         escala.append(max(passa_alta_inicial, 1.0))
-    res = least_squares(_residuos, x0, args=(medidas, usar_mag, usar_fase, com_passa_alta), bounds=(baixo, alto),
-                        x_scale=escala)
+    res = least_squares(
+        _residuos, x0, args=(medidas, usar_mag, usar_fase, com_passa_alta), bounds=(baixo, alto), x_scale=escala
+    )
     n_res, k = len(res.fun), len(x0)
     incomodos = sum(1 for r in medidas if np.any(r.usado & (r.n > 1))) if usar_fase else 0
     gl = max(n_res - k - incomodos, 1)
-    chi2 = float(np.sum(res.fun ** 2) / gl)
+    chi2 = float(np.sum(res.fun**2) / gl)
     try:
         cov = np.linalg.inv(res.jac.T @ res.jac) * max(chi2, 1.0)
         sigmas = np.sqrt(np.diag(cov))
@@ -476,20 +572,33 @@ def ajustar_segunda_ordem(medidas: list[RespostaQuadrada], usar_mag: bool = True
     polo, sigma_polo = math.inf, math.nan
     if com_polo:
         polo = _polo_do_parametro(res.x[2])
-        sigma_polo = polo * sigmas[2] / res.x[2] if res.x[2] > 0 else math.nan     # σ(1/p)/(1/p) = σp/p
+        sigma_polo = polo * sigmas[2] / res.x[2] if res.x[2] > 0 else math.nan  # σ(1/p)/(1/p) = σp/p
     passa_alta, sigma_passa_alta = (float(res.x[-1]), float(sigmas[-1])) if com_passa_alta else (0.0, math.nan)
     mag_db, fase_g = [], []
     for r in medidas:
         u = r.usado
-        modelo = (np.abs(h_segunda_ordem(r.freq_hz[u], f0, q, polo, passa_alta))
-                  / abs(h_segunda_ordem(r.f1_hz, f0, q, polo, passa_alta)))
+        modelo = np.abs(h_segunda_ordem(r.freq_hz[u], f0, q, polo, passa_alta)) / abs(
+            h_segunda_ordem(r.f1_hz, f0, q, polo, passa_alta)
+        )
         mag_db.append(20 * np.log10(r.ganho_rel[u] / modelo))
         fase_g.append(np.degrees(_erro_da_fundamental(r, f0, q, polo, passa_alta)[0]))
     nome = "conjunto" if usar_mag and usar_fase else ("só magnitude" if usar_mag else "só fase")
-    return AjusteFase(nome, float(f0), float(q), float(sigmas[0]), float(sigmas[1]),
-                      float(np.sqrt(np.mean(np.concatenate(mag_db) ** 2))),
-                      float(np.sqrt(np.mean(np.concatenate(fase_g) ** 2))), chi2, n_res, polo, float(sigma_polo),
-                      k + incomodos, passa_alta, sigma_passa_alta)
+    return AjusteFase(
+        nome,
+        float(f0),
+        float(q),
+        float(sigmas[0]),
+        float(sigmas[1]),
+        float(np.sqrt(np.mean(np.concatenate(mag_db) ** 2))),
+        float(np.sqrt(np.mean(np.concatenate(fase_g) ** 2))),
+        chi2,
+        n_res,
+        polo,
+        float(sigma_polo),
+        k + incomodos,
+        passa_alta,
+        sigma_passa_alta,
+    )
 
 
 def fase_absoluta(r: RespostaQuadrada, f0: float, q: float, polo: float = math.inf) -> np.ndarray:
@@ -511,7 +620,7 @@ class PontosAbsolutos:
     sigma_ln: np.ndarray
     fase_rad: np.ndarray
     sigma_fase: np.ndarray
-    ancora: str                         # "modelo" (a captura de f₁ mais baixa) ou "f₁ = ... Hz" (a que a mediu)
+    ancora: str  # "modelo" (a captura de f₁ mais baixa) ou "f₁ = ... Hz" (a que a mediu)
 
 
 def _residuos_da_base_em(base: PontosAbsolutos, f: np.ndarray, f0: float, q: float, polo: float = math.inf):
@@ -525,7 +634,9 @@ def _residuos_da_base_em(base: PontosAbsolutos, f: np.ndarray, f0: float, q: flo
     k = np.clip(np.searchsorted(lf, alvo), 1, len(lf) - 1)
     a = np.clip((alvo - lf[k - 1]) / (lf[k] - lf[k - 1]), 0.0, 1.0)
     s_ln = np.where(a < 0.5, base.sigma_ln[k - 1], base.sigma_ln[k]) * np.where((a > 1e-6) & (a < 1 - 1e-6), 1.5, 1.0)
-    s_f = np.where(a < 0.5, base.sigma_fase[k - 1], base.sigma_fase[k]) * np.where((a > 1e-6) & (a < 1 - 1e-6), 1.5, 1.0)
+    s_f = np.where(a < 0.5, base.sigma_fase[k - 1], base.sigma_fase[k]) * np.where(
+        (a > 1e-6) & (a < 1 - 1e-6), 1.5, 1.0
+    )
     return (1 - a) * r_ln[k - 1] + a * r_ln[k], s_ln, (1 - a) * r_f[k - 1] + a * r_f[k], s_f, dentro
 
 
@@ -545,9 +656,15 @@ def costurar(medidas: list[RespostaQuadrada], f0: float, q: float, polo: float =
     r = medidas[base_i]
     u = r.usado
     delta = _erro_da_fundamental(r, f0, q, polo)[2]
-    base = PontosAbsolutos(r, r.freq_hz[u], np.log(r.ganho_rel[u]) + math.log(abs(h_segunda_ordem(r.f1_hz, f0, q, polo))),
-                           r.sigma_ln_ganho[u], (fase_absoluta(r, f0, q, polo) - r.n * delta * (r.n > 1))[u],
-                           r.sigma_fase_rad[u], f"modelo (δ = {math.degrees(delta):+.4f}°)")
+    base = PontosAbsolutos(
+        r,
+        r.freq_hz[u],
+        np.log(r.ganho_rel[u]) + math.log(abs(h_segunda_ordem(r.f1_hz, f0, q, polo))),
+        r.sigma_ln_ganho[u],
+        (fase_absoluta(r, f0, q, polo) - r.n * delta * (r.n > 1))[u],
+        r.sigma_fase_rad[u],
+        f"modelo (δ = {math.degrees(delta):+.4f}°)",
+    )
     saida[base_i] = base
     for i in ordem[1:]:
         r = medidas[i]
@@ -576,11 +693,16 @@ def costurar(medidas: list[RespostaQuadrada], f0: float, q: float, polo: float =
             psi_f1 = float(fase_do_modelo(np.array([r.f1_hz]), f0, q, polo)[0])
             s_ln = s_f = 0.0
             ancora = "modelo"
-        fora_da_fundamental = n > 1                            # a fundamental é só a âncora (R = 1, M = 0)
-        saida[i] = PontosAbsolutos(r, f[fora_da_fundamental], (ln_rel + ln_f1)[fora_da_fundamental],
-                                   np.hypot(r.sigma_ln_ganho[u], s_ln)[fora_da_fundamental],
-                                   (r.fase_rel_rad[u] + n * psi_f1)[fora_da_fundamental],
-                                   np.hypot(r.sigma_fase_rad[u], n * s_f)[fora_da_fundamental], ancora)
+        fora_da_fundamental = n > 1  # a fundamental é só a âncora (R = 1, M = 0)
+        saida[i] = PontosAbsolutos(
+            r,
+            f[fora_da_fundamental],
+            (ln_rel + ln_f1)[fora_da_fundamental],
+            np.hypot(r.sigma_ln_ganho[u], s_ln)[fora_da_fundamental],
+            (r.fase_rel_rad[u] + n * psi_f1)[fora_da_fundamental],
+            np.hypot(r.sigma_fase_rad[u], n * s_f)[fora_da_fundamental],
+            ancora,
+        )
     return [s for s in saida if s is not None]
 
 
@@ -610,8 +732,9 @@ class CurvaEmPontos(Protocol):
     sigma_fase: np.ndarray
 
 
-def combinar_em_grade(absolutos: Sequence[CurvaEmPontos], f0: float, q: float, por_decada: int = 20,
-                      polo: float = math.inf) -> RespostaCombinada:
+def combinar_em_grade(
+    absolutos: Sequence[CurvaEmPontos], f0: float, q: float, por_decada: int = 20, polo: float = math.inf
+) -> RespostaCombinada:
     f = np.concatenate([a.freq_hz for a in absolutos])
     ln = np.concatenate([a.ln_ganho for a in absolutos])
     s_ln = np.concatenate([a.sigma_ln for a in absolutos])
@@ -634,9 +757,17 @@ def combinar_em_grade(absolutos: Sequence[CurvaEmPontos], f0: float, q: float, p
         npts = int(sel.sum())
         chi_ln = float(np.sum(w_ln * (r_ln[sel] - m_ln) ** 2) / (npts - 1)) if npts > 1 else math.nan
         chi_fa = float(np.sum(w_fa * (r_fa[sel] - m_fa) ** 2) / (npts - 1)) if npts > 1 else math.nan
-        linhas.append((centro, math.log(abs(h_segunda_ordem(centro, f0, q, polo))) + m_ln, 1 / math.sqrt(np.sum(w_ln)),
-                       float(fase_do_modelo(np.array([centro]), f0, q, polo)[0]) + m_fa, 1 / math.sqrt(np.sum(w_fa)), npts,
-                       chi_ln, chi_fa))
+        linhas.append(
+            (
+                centro,
+                math.log(abs(h_segunda_ordem(centro, f0, q, polo))) + m_ln,
+                1 / math.sqrt(np.sum(w_ln)),
+                float(fase_do_modelo(np.array([centro]), f0, q, polo)[0]) + m_fa,
+                1 / math.sqrt(np.sum(w_fa)),
+                npts,
+                chi_ln,
+                chi_fa,
+            )
+        )
     colunas = list(zip(*linhas))
     return RespostaCombinada(*(np.array(c) for c in colunas))
-

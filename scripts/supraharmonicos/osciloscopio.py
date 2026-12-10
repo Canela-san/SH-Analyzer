@@ -39,20 +39,64 @@ from .erros import ErroSHAN
 log = logging.getLogger(__name__)
 
 EXTENSOES_OSCILOSCOPIO = (".m", ".mat", ".csv", ".txt")
-MIN_AMOSTRAS = 64                    # abaixo disso não é uma forma de onda
-MAX_COLUNAS_MATRIZ = 8               # matriz mais larga que tempo + 4 canais é um vetor quebrado em linhas: vira vetor
-MAX_AMOSTRAS_LEITURA = 1 << 24       # ~16 M amostras: o resto do registro não muda a medida e custaria só memória
+MIN_AMOSTRAS = 64  # abaixo disso não é uma forma de onda
+MAX_COLUNAS_MATRIZ = 8  # matriz mais larga que tempo + 4 canais é um vetor quebrado em linhas: vira vetor
+MAX_AMOSTRAS_LEITURA = 1 << 24  # ~16 M amostras: o resto do registro não muda a medida e custaria só memória
 MAX_AMOSTRAS_FFT = 1 << 23
-MAX_AMOSTRAS_AJUSTE = 1 << 20        # pontos usados no ajuste de mínimos quadrados (registros maiores são decimados por passo)
-CICLOS_MINIMOS = 3.0                 # com menos ciclos a frequência vem pouco confiável sem uma dica
+MAX_AMOSTRAS_AJUSTE = (
+    1 << 20
+)  # pontos usados no ajuste de mínimos quadrados (registros maiores são decimados por passo)
+CICLOS_MINIMOS = 3.0  # com menos ciclos a frequência vem pouco confiável sem uma dica
 
 NOMES_TEMPO = {"t", "time", "tempo", "x", "xdata", "xvalues", "tvec", "timevector", "timevec", "tempos", "horizontal"}
-NOMES_PASSO = {"tinterval", "dt", "ts", "xincrement", "xinc", "sampleinterval", "deltat", "tstep", "timestep",
-               "horizontalinterval", "samplingperiod", "sampleperiod", "tincrement"}
-NOMES_TAXA = {"fs", "fsample", "samplerate", "samplingrate", "samplingfrequency", "samplefrequency", "srate",
-              "samplefreq", "samplingfreq", "sampfreq", "sa", "sarate", "taxa", "taxaamostragem"}
-NOMES_PREFERIDOS = ["y", "ch1", "channel1", "c1", "canal1", "volts", "voltage", "v", "signal", "data", "dados",
-                    "wave", "waveform", "forma", "valores"]
+NOMES_PASSO = {
+    "tinterval",
+    "dt",
+    "ts",
+    "xincrement",
+    "xinc",
+    "sampleinterval",
+    "deltat",
+    "tstep",
+    "timestep",
+    "horizontalinterval",
+    "samplingperiod",
+    "sampleperiod",
+    "tincrement",
+}
+NOMES_TAXA = {
+    "fs",
+    "fsample",
+    "samplerate",
+    "samplingrate",
+    "samplingfrequency",
+    "samplefrequency",
+    "srate",
+    "samplefreq",
+    "samplingfreq",
+    "sampfreq",
+    "sa",
+    "sarate",
+    "taxa",
+    "taxaamostragem",
+}
+NOMES_PREFERIDOS = [
+    "y",
+    "ch1",
+    "channel1",
+    "c1",
+    "canal1",
+    "volts",
+    "voltage",
+    "v",
+    "signal",
+    "data",
+    "dados",
+    "wave",
+    "waveform",
+    "forma",
+    "valores",
+]
 
 
 def _normalizar(nome: str) -> str:
@@ -62,10 +106,11 @@ def _normalizar(nome: str) -> str:
 @dataclass
 class FormaDeOnda:
     """Valores (na unidade salva pelo osciloscópio, já multiplicados por ``escala``) e taxa de amostragem."""
+
     valores: np.ndarray
     fs: float
-    origem: str            # texto humano: 'variável "Y" de x.m (1 canal)'
-    n_total: int           # amostras do registro (``valores`` pode ter só as primeiras MAX_AMOSTRAS_LEITURA)
+    origem: str  # texto humano: 'variável "Y" de x.m (1 canal)'
+    n_total: int  # amostras do registro (``valores`` pode ter só as primeiras MAX_AMOSTRAS_LEITURA)
 
     @property
     def duracao_s(self) -> float:
@@ -132,7 +177,7 @@ def ler_m(texto: str) -> dict[str, np.ndarray]:
     trechos_soltos: list[str] = []
     pos = 0
     while (achado := _RE_ATRIBUICAO.search(texto, pos)) is not None:
-        trechos_soltos.append(texto[pos:achado.start()])
+        trechos_soltos.append(texto[pos : achado.start()])
         inicio = achado.end()
         matriz = _RE_INICIO_MATRIZ.match(texto, inicio)
         if matriz is not None:
@@ -140,7 +185,7 @@ def ler_m(texto: str) -> dict[str, np.ndarray]:
             if fecha < 0:
                 pos = len(texto)
                 break
-            variaveis[achado.group(1)] = _como_matriz(texto[matriz.end():fecha])
+            variaveis[achado.group(1)] = _como_matriz(texto[matriz.end() : fecha])
             pos = fecha + 1
         else:
             fim = len(texto)
@@ -162,6 +207,7 @@ def ler_m(texto: str) -> dict[str, np.ndarray]:
 def ler_mat(caminho: Path) -> dict[str, np.ndarray]:
     """Variáveis numéricas de um ``.mat`` (MATLAB v5/v7, via scipy). O v7.3 (HDF5) não é aberto aqui."""
     from scipy.io import loadmat
+
     try:
         bruto = loadmat(str(caminho), squeeze_me=True)
     except NotImplementedError:
@@ -171,9 +217,13 @@ def ler_mat(caminho: Path) -> dict[str, np.ndarray]:
         ) from None
     except Exception as e:
         raise ErroSHAN(f"não consegui ler '{caminho.name}' como .mat: {e}") from e
-    return {k: np.atleast_1d(np.asarray(v)) for k, v in bruto.items()
-            if not k.startswith("__") and isinstance(v, (np.ndarray, int, float, np.number))
-            and np.asarray(v).dtype.kind in "fiu"}
+    return {
+        k: np.atleast_1d(np.asarray(v))
+        for k, v in bruto.items()
+        if not k.startswith("__")
+        and isinstance(v, (np.ndarray, int, float, np.number))
+        and np.asarray(v).dtype.kind in "fiu"
+    }
 
 
 def _rotulo_com_numero(partes: list[str]) -> dict[str, np.ndarray]:
@@ -191,7 +241,11 @@ def _colunas(bloco: list[list[float]], cabecalho: list[str]) -> dict[str, np.nda
     número e não repete nome; senão ``coluna0``, ``coluna1``..."""
     largura = len(bloco[0])
     matriz = np.array([b for b in bloco if len(b) == largura], dtype=np.float64)
-    nomes = cabecalho if len(cabecalho) == largura and len(set(cabecalho)) == largura else [f"coluna{i}" for i in range(largura)]
+    nomes = (
+        cabecalho
+        if len(cabecalho) == largura and len(set(cabecalho)) == largura
+        else [f"coluna{i}" for i in range(largura)]
+    )
     return {nome: matriz[:, i] for i, nome in enumerate(nomes)}
 
 
@@ -223,7 +277,7 @@ def ler_csv(texto: str) -> dict[str, np.ndarray]:
             bloco.append(valores)
             continue
         if bloco:
-            break                                       # terminou o bloco de dados
+            break  # terminou o bloco de dados
         cabecalho = campos(linha)
         variaveis.update(_rotulo_com_numero(cabecalho))
     if bloco:
@@ -249,6 +303,7 @@ def ler_variaveis(caminho: Path) -> dict[str, np.ndarray]:
 # ---------------------------------------------------------------------------
 # Escolha da forma de onda e da taxa de amostragem
 # ---------------------------------------------------------------------------
+
 
 def _crescente_uniforme(v: np.ndarray) -> bool:
     d = np.diff(v[: min(len(v), 100_000)])
@@ -294,13 +349,24 @@ def _procurar(variaveis: dict[str, np.ndarray], nome: str, o_que: str) -> str:
 
 def _escalar(variaveis: dict[str, np.ndarray], nomes: set[str]) -> tuple[str, float] | None:
     for nome, v in variaveis.items():
-        if v.size == 1 and _normalizar(nome) in nomes and math.isfinite(float(v.ravel()[0])) and float(v.ravel()[0]) > 0:
+        if (
+            v.size == 1
+            and _normalizar(nome) in nomes
+            and math.isfinite(float(v.ravel()[0]))
+            and float(v.ravel()[0]) > 0
+        ):
             return nome, float(v.ravel()[0])
     return None
 
 
-def montar_forma_de_onda(variaveis: dict[str, np.ndarray], origem: str, variavel: str | None = None,
-                         variavel_tempo: str | None = None, fs: float | None = None, escala: float = 1.0) -> FormaDeOnda:
+def montar_forma_de_onda(
+    variaveis: dict[str, np.ndarray],
+    origem: str,
+    variavel: str | None = None,
+    variavel_tempo: str | None = None,
+    fs: float | None = None,
+    escala: float = 1.0,
+) -> FormaDeOnda:
     """Escolhe a forma de onda e a taxa de amostragem entre as ``variaveis`` lidas (ver o docstring do módulo).
     ``variavel`` pode ser ``nome`` ou ``nome:coluna`` (coluna a partir de 0, para matrizes com vários canais)."""
     tempo: np.ndarray | None = None
@@ -320,18 +386,24 @@ def montar_forma_de_onda(variaveis: dict[str, np.ndarray], origem: str, variavel
         else:
             candidatos = _candidatos({nome: v})
             if not candidatos:
-                raise ErroSHAN(f"'{nome}' tem só {v.size} ponto(s); uma forma de onda precisa de pelo menos {MIN_AMOSTRAS}.")
+                raise ErroSHAN(
+                    f"'{nome}' tem só {v.size} ponto(s); uma forma de onda precisa de pelo menos {MIN_AMOSTRAS}."
+                )
             if len(candidatos) != 1:
-                raise ErroSHAN(f"'{nome}' tem vários canais; escolha um com '{nome}:COLUNA' (a primeira coluna é 0). "
-                               f"Variáveis: {_descrever({nome: v})}.")
+                raise ErroSHAN(
+                    f"'{nome}' tem vários canais; escolha um com '{nome}:COLUNA' (a primeira coluna é 0). "
+                    f"Variáveis: {_descrever({nome: v})}."
+                )
             _, _, valores, tempo = candidatos[0]
             rotulo = f'variável "{nome}"'
     else:
         candidatos = _candidatos(variaveis)
         if not candidatos:
-            raise ErroSHAN(f"não achei nenhuma forma de onda (vetor com ao menos {MIN_AMOSTRAS} pontos) no arquivo. "
-                           f"Variáveis: {_descrever(variaveis)}. Se os dados estão em contagens ou numa variável "
-                           f"com outro formato, me mande as primeiras linhas do arquivo.")
+            raise ErroSHAN(
+                f"não achei nenhuma forma de onda (vetor com ao menos {MIN_AMOSTRAS} pontos) no arquivo. "
+                f"Variáveis: {_descrever(variaveis)}. Se os dados estão em contagens ou numa variável "
+                f"com outro formato, me mande as primeiras linhas do arquivo."
+            )
         if len(candidatos) > 1:
             sem_tempo = [c for c in candidatos if _normalizar(c[0]) not in NOMES_TEMPO]
             candidatos = sem_tempo or candidatos
@@ -340,17 +412,24 @@ def montar_forma_de_onda(variaveis: dict[str, np.ndarray], origem: str, variavel
             if len(preferidos) == 1:
                 candidatos = preferidos
         if len(candidatos) > 1:
-            lista = ", ".join(f"{n}" + (f":{c}" if c is not None else "") + f" ({len(v)} pts)" for n, c, v, _ in candidatos)
-            raise ErroSHAN(f"há mais de uma forma de onda no arquivo ({lista}); escolha uma com --osc-var NOME "
-                           f"(ou NOME:COLUNA para matrizes).")
+            lista = ", ".join(
+                f"{n}" + (f":{c}" if c is not None else "") + f" ({len(v)} pts)" for n, c, v, _ in candidatos
+            )
+            raise ErroSHAN(
+                f"há mais de uma forma de onda no arquivo ({lista}); escolha uma com --osc-var NOME "
+                f"(ou NOME:COLUNA para matrizes)."
+            )
         nome, coluna, valores, tempo = candidatos[0]
         rotulo = f'variável "{nome}"' + (f" coluna {coluna}" if coluna is not None else "")
 
     if variavel_tempo:
         tempo = variaveis[_procurar(variaveis, variavel_tempo, "tempo")].ravel()
     elif tempo is None:
-        iguais = [v.ravel() for k, v in variaveis.items()
-                  if _normalizar(k) in NOMES_TEMPO and v.size == len(valores) and _crescente_uniforme(v.ravel())]
+        iguais = [
+            v.ravel()
+            for k, v in variaveis.items()
+            if _normalizar(k) in NOMES_TEMPO and v.size == len(valores) and _crescente_uniforme(v.ravel())
+        ]
         tempo = iguais[0] if iguais else None
 
     taxa, de_onde = fs, "--osc-fs"
@@ -365,18 +444,29 @@ def montar_forma_de_onda(variaveis: dict[str, np.ndarray], origem: str, variavel
     if taxa is None and (achado := _escalar(variaveis, NOMES_PASSO)):
         taxa, de_onde = 1.0 / achado[1], f'1/"{achado[0]}"'
     if taxa is None or not math.isfinite(taxa) or taxa <= 0:
-        raise ErroSHAN(f"não achei a taxa de amostragem do osciloscópio no arquivo (variáveis: {_descrever(variaveis)}). "
-                       f"Informe com --osc-fs HZ (= 1/intervalo entre amostras).")
+        raise ErroSHAN(
+            f"não achei a taxa de amostragem do osciloscópio no arquivo (variáveis: {_descrever(variaveis)}). "
+            f"Informe com --osc-fs HZ (= 1/intervalo entre amostras)."
+        )
     valores = np.asarray(valores, dtype=np.float64) * escala
     n_total = len(valores)
     if not np.all(np.isfinite(valores[:MAX_AMOSTRAS_LEITURA])):
         raise ErroSHAN(f"{origem}: a forma de onda tem NaN/Inf.")
-    return FormaDeOnda(valores[:MAX_AMOSTRAS_LEITURA], float(taxa),
-                       f"{rotulo} de {origem}, {n_total} pts a {taxa:.6g} Hz (taxa: {de_onde})", n_total)
+    return FormaDeOnda(
+        valores[:MAX_AMOSTRAS_LEITURA],
+        float(taxa),
+        f"{rotulo} de {origem}, {n_total} pts a {taxa:.6g} Hz (taxa: {de_onde})",
+        n_total,
+    )
 
 
-def ler_forma_de_onda(caminho: Path, variavel: str | None = None, variavel_tempo: str | None = None,
-                      fs: float | None = None, escala: float = 1.0) -> FormaDeOnda:
+def ler_forma_de_onda(
+    caminho: Path,
+    variavel: str | None = None,
+    variavel_tempo: str | None = None,
+    fs: float | None = None,
+    escala: float = 1.0,
+) -> FormaDeOnda:
     """Lê o arquivo do osciloscópio e devolve a forma de onda (valores * ``escala``) com a taxa de amostragem."""
     return montar_forma_de_onda(ler_variaveis(caminho), caminho.name, variavel, variavel_tempo, fs, escala)
 
@@ -396,14 +486,15 @@ def localizar_arquivo_osciloscopio(captura: Path, pasta: Path | None = None) -> 
 # Medida da senoide: mínimos quadrados com busca de frequência
 # ---------------------------------------------------------------------------
 
+
 @dataclass
 class TomMedido:
     freq_hz: float
     amplitude_pico: float
     offset: float
-    residuo_rms: float       # o que sobra depois de tirar a senoide (ruído + distorção + quantização)
-    n_amostras: int          # amostras do registro analisado
-    ciclos: float            # ciclos do tom no registro
+    residuo_rms: float  # o que sobra depois de tirar a senoide (ruído + distorção + quantização)
+    n_amostras: int  # amostras do registro analisado
+    ciclos: float  # ciclos do tom no registro
 
     @property
     def amplitude_pico_a_pico(self) -> float:
@@ -428,7 +519,7 @@ def _frequencia_inicial(y: np.ndarray, fs: float, freq_dica: float | None) -> fl
     k = int(np.argmax(np.where(valido, espectro, 0.0)))
     delta = 0.0
     if 0 < k < len(espectro) - 1 and min(espectro[k - 1], espectro[k], espectro[k + 1]) > 0:
-        a, b, c = np.log(espectro[k - 1: k + 2])
+        a, b, c = np.log(espectro[k - 1 : k + 2])
         denominador = a - 2 * b + c
         delta = 0.5 * (a - c) / denominador if denominador != 0 else 0.0
     return float((k + max(-0.5, min(0.5, delta))) * fs / n)
@@ -462,54 +553,93 @@ def medir_senoide(valores: np.ndarray, fs: float, freq_dica: float | None = None
         raise ErroSHAN("taxa de amostragem inválida.")
     y = y[:MAX_AMOSTRAS_FFT]
     if freq_dica is not None and len(y) / fs * freq_dica < CICLOS_MINIMOS:
-        f0 = freq_dica                                   # sem ciclos para a FFT achar o pico: confia na dica
+        f0 = freq_dica  # sem ciclos para a FFT achar o pico: confia na dica
     else:
         f0 = _frequencia_inicial(y, fs, freq_dica)
     ciclos = len(y) / fs * f0
     if ciclos < 1.0:
-        raise ErroSHAN(f"o registro do osciloscópio tem menos de 1 ciclo do tom ({ciclos:.2f}); grave um trecho mais longo.")
+        raise ErroSHAN(
+            f"o registro do osciloscópio tem menos de 1 ciclo do tom ({ciclos:.2f}); grave um trecho mais longo."
+        )
     if ciclos < CICLOS_MINIMOS:
-        log.warning(f"só {ciclos:.1f} ciclo(s) no registro do osciloscópio; a amplitude é boa, mas a "
-                    f"frequência fica pouco confiável (grave um trecho mais longo).")
-    passo = max(1, math.ceil(len(y) / MAX_AMOSTRAS_AJUSTE))   # só decima se o registro passa do limite
+        log.warning(
+            f"só {ciclos:.1f} ciclo(s) no registro do osciloscópio; a amplitude é boa, mas a "
+            f"frequência fica pouco confiável (grave um trecho mais longo)."
+        )
+    passo = max(1, math.ceil(len(y) / MAX_AMOSTRAS_AJUSTE))  # só decima se o registro passa do limite
     while abs(f0 * passo / fs - round(f0 * passo / fs)) < 1e-3 and passo > 1:
-        passo += 1                                               # passo síncrono com o tom: todas as amostras na mesma fase
+        passo += 1  # passo síncrono com o tom: todas as amostras na mesma fase
     amostras = len(y) // passo
     indices = np.arange(amostras) * passo
     ys = y[indices]
-    t = (indices - indices.mean()) / fs                     # centrado: desacopla fase e frequência
+    t = (indices - indices.mean()) / fs  # centrado: desacopla fase e frequência
     duracao = amostras * passo / fs
-    largura = 1.0 / duracao                                 # ±1 bin da duração analisada
+    largura = 1.0 / duracao  # ±1 bin da duração analisada
     from scipy.optimize import minimize_scalar  # sob demanda: só quem calcula paga o SciPy
-    resultado: Any = minimize_scalar(lambda f: _ajuste_linear(ys, t, 2 * math.pi * f)[3],
-                                bounds=(max(f0 - largura, 1e-9), min(f0 + largura, fs / 2.0)),
-                                method="bounded", options={"xatol": 1e-6 * largura})
+
+    resultado: Any = minimize_scalar(
+        lambda f: _ajuste_linear(ys, t, 2 * math.pi * f)[3],
+        bounds=(max(f0 - largura, 1e-9), min(f0 + largura, fs / 2.0)),
+        method="bounded",
+        options={"xatol": 1e-6 * largura},
+    )
     freq = float(resultado.x)
     a, b, c, soma = _ajuste_linear(ys, t, 2 * math.pi * freq)
-    return TomMedido(freq_hz=freq, amplitude_pico=math.hypot(a, b), offset=c,
-                     residuo_rms=math.sqrt(soma / len(ys)), n_amostras=len(y), ciclos=len(y) / fs * freq)
+    return TomMedido(
+        freq_hz=freq,
+        amplitude_pico=math.hypot(a, b),
+        offset=c,
+        residuo_rms=math.sqrt(soma / len(ys)),
+        n_amostras=len(y),
+        ciclos=len(y) / fs * freq,
+    )
 
 
 # ---------------------------------------------------------------------------
 # Flags compartilhadas pelas linhas de comando
 # ---------------------------------------------------------------------------
 
+
 def adicionar_argumentos_osciloscopio(grupo) -> None:
     """Acrescenta ao grupo de argumentos ``--osc-*`` (os mesmos em ``medir_captura`` e ``gerar_perfil_sonda``)."""
-    grupo.add_argument("--osc-var", type=str, default=None, metavar="NOME[:COL]",
-                       help="Variável do arquivo do osciloscópio com a forma de onda (ou NOME:COLUNA para matrizes com "
-                            "vários canais; a primeira coluna é 0). Padrão: detectada.")
-    grupo.add_argument("--osc-tempo", type=str, default=None, metavar="NOME",
-                       help="Variável com o vetor de tempo (padrão: detectada; serve para deduzir a taxa de amostragem).")
-    grupo.add_argument("--osc-fs", type=float, default=None, metavar="HZ",
-                       help="Taxa de amostragem do osciloscópio, se o arquivo não a traz (= 1/intervalo entre amostras).")
-    grupo.add_argument("--osc-escala", type=float, default=1.0, metavar="FATOR",
-                       help="Multiplica os valores do osciloscópio (ex.: 10 para uma ponta 10x não compensada no "
-                            "instrumento; padrão 1).")
-    grupo.add_argument("--osc-unidade", choices=["V", "A"], default="V",
-                       help="Unidade dos valores do osciloscópio depois de --osc-escala: 'V' (padrão) é a tensão no ponto "
-                            "onde o --ganho do canal é aplicado (a grandeza física é V * ganho); 'A' já é a grandeza "
-                            "física do canal (ex.: tensão no shunt dividida pela resistência, via --osc-escala).")
+    grupo.add_argument(
+        "--osc-var",
+        type=str,
+        default=None,
+        metavar="NOME[:COL]",
+        help="Variável do arquivo do osciloscópio com a forma de onda (ou NOME:COLUNA para matrizes com "
+        "vários canais; a primeira coluna é 0). Padrão: detectada.",
+    )
+    grupo.add_argument(
+        "--osc-tempo",
+        type=str,
+        default=None,
+        metavar="NOME",
+        help="Variável com o vetor de tempo (padrão: detectada; serve para deduzir a taxa de amostragem).",
+    )
+    grupo.add_argument(
+        "--osc-fs",
+        type=float,
+        default=None,
+        metavar="HZ",
+        help="Taxa de amostragem do osciloscópio, se o arquivo não a traz (= 1/intervalo entre amostras).",
+    )
+    grupo.add_argument(
+        "--osc-escala",
+        type=float,
+        default=1.0,
+        metavar="FATOR",
+        help="Multiplica os valores do osciloscópio (ex.: 10 para uma ponta 10x não compensada no "
+        "instrumento; padrão 1).",
+    )
+    grupo.add_argument(
+        "--osc-unidade",
+        choices=["V", "A"],
+        default="V",
+        help="Unidade dos valores do osciloscópio depois de --osc-escala: 'V' (padrão) é a tensão no ponto "
+        "onde o --ganho do canal é aplicado (a grandeza física é V * ganho); 'A' já é a grandeza "
+        "física do canal (ex.: tensão no shunt dividida pela resistência, via --osc-escala).",
+    )
 
 
 def ler_forma_de_onda_dos_args(caminho: Path, args) -> FormaDeOnda:

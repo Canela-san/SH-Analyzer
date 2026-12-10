@@ -43,26 +43,26 @@ JUNTO = ("pdf", "png", "svg")
 
 
 class SecaoDeExportacao(QFrame):
-    exportarPedido = Signal(object)          # OpcoesDeExportacao
+    exportarPedido = Signal(object)  # OpcoesDeExportacao
     copiarPedido = Signal()
-    empacotarPedido = Signal(object)         # OpcoesDeExportacao: o pacote reproduzível, com a figura nelas
-    manterPedido = Signal(bool)              # ligar (pergunta o arquivo) ou desligar o "Manter exportada"
-    exportarVariasPedido = Signal(object)    # list[OpcoesDeExportacao]: a figura em vários arquivos, numa pasta
-    exportarTodasPedido = Signal()           # as figuras do projeto, numa pasta
-    opcoesMudaram = Signal()                 # o formato, o dpi, o perfil… (a conferência da figura refaz o raster)
+    empacotarPedido = Signal(object)  # OpcoesDeExportacao: o pacote reproduzível, com a figura nelas
+    manterPedido = Signal(bool)  # ligar (pergunta o arquivo) ou desligar o "Manter exportada"
+    exportarVariasPedido = Signal(object)  # list[OpcoesDeExportacao]: a figura em vários arquivos, numa pasta
+    exportarTodasPedido = Signal()  # as figuras do projeto, numa pasta
+    opcoesMudaram = Signal()  # o formato, o dpi, o perfil… (a conferência da figura refaz o raster)
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self.setObjectName("secao_da_figura")
         self.figura: Figura | None = None
-        self.contar_pontos: Callable[[], int] | None = None      # a área dá (os dados vêm do projeto)
+        self.contar_pontos: Callable[[], int] | None = None  # a área dá (os dados vêm do projeto)
         self._ocupada = False
         self._dpi_por_formato = {f: ex.FORMATOS[f].dpi_padrao for f in FORMATOS}
 
         titulo = QLabel(self.tr("Exportar"))
         titulo.setObjectName("titulo_da_secao_da_figura")
         self.formato = Segmentado([ex.FORMATOS[f].nome for f in FORMATOS], colunas=4)
-        self.formato.setProperty("compacto", True)          # os sete formatos, em duas linhas, na largura da lateral
+        self.formato.setProperty("compacto", True)  # os sete formatos, em duas linhas, na largura da lateral
         self.formato.escolhaMudou.connect(self._formato_mudou)
         self.descricao = QLabel()
         self.descricao.setObjectName("rotulo_da_propriedade")
@@ -80,8 +80,12 @@ class SecaoDeExportacao(QFrame):
         self.texto_editavel.setToolTip(self.tr("O texto como texto (editável no Inkscape); desmarcado, como curvas"))
         self.rasterizar = QCheckBox(self.tr("Rasterizar as curvas densas"))
         self.rasterizar.setObjectName("rasterizar_curvas")
-        self.rasterizar.setToolTip(self.tr("As curvas como imagem no dpi escolhido; os eixos e o texto continuam "
-                                           "vetoriais (o arquivo de uma captura longa fica leve)"))
+        self.rasterizar.setToolTip(
+            self.tr(
+                "As curvas como imagem no dpi escolhido; os eixos e o texto continuam "
+                "vetoriais (o arquivo de uma captura longa fica leve)"
+            )
+        )
         self.todos = QCheckBox(self.tr("Todos os pontos"))
         self.todos.setObjectName("todos_os_pontos")
         self.todos.setToolTip(self.tr("Sem a redução pelo M4: cada amostra da janela vira um ponto"))
@@ -93,9 +97,13 @@ class SecaoDeExportacao(QFrame):
         self.perfil.addItem(self.tr("O do modelo da página"), "modelo")
         for perfil in perfis.PERFIS.values():
             self.perfil.addItem(self.tr(perfil.nome), perfil.id)
-            self.perfil.setItemData(self.perfil.count() - 1, self.tr(perfil.descricao), 3)   # a dica (ToolTipRole)
-        self.perfil.setToolTip(self.tr("O que o destino pede: o IEEE, a Elsevier, o relatório FAPESP, o slide, ou o "
-                                       "perfil do modelo da página de cada figura"))
+            self.perfil.setItemData(self.perfil.count() - 1, self.tr(perfil.descricao), 3)  # a dica (ToolTipRole)
+        self.perfil.setToolTip(
+            self.tr(
+                "O que o destino pede: o IEEE, a Elsevier, o relatório FAPESP, o slide, ou o "
+                "perfil do modelo da página de cada figura"
+            )
+        )
         self.perfil.currentIndexChanged.connect(self._atualizar)
         self.saidas_do_perfil = QLabel()
         self.saidas_do_perfil.setObjectName("rotulo_da_propriedade")
@@ -109,8 +117,9 @@ class SecaoDeExportacao(QFrame):
         for formato in JUNTO:
             caixa = QCheckBox(ex.FORMATOS[formato].nome)
             caixa.setObjectName(f"junto_{formato}")
-            caixa.setToolTip(self.tr("Sai também em {} (no dpi dele), na mesma pasta").format(
-                ex.FORMATOS[formato].nome))
+            caixa.setToolTip(
+                self.tr("Sai também em {} (no dpi dele), na mesma pasta").format(ex.FORMATOS[formato].nome)
+            )
             caixa.toggled.connect(self._atualizar)
             linha_do_junto.addWidget(caixa)
             self.junto[formato] = caixa
@@ -118,8 +127,10 @@ class SecaoDeExportacao(QFrame):
         self.nome = QLineEdit()
         self.nome.setObjectName("modelo_do_nome")
         self.nome.setPlaceholderText(perfis.MODELO_PADRAO)
-        self.nome.setToolTip(self.tr("O nome dos arquivos que saem juntos (e de todas as figuras): ") + ", ".join(
-            f"{{{c}}} ({self.tr(d)})" for c, d in perfis.CAMPOS_DO_NOME.items()))
+        self.nome.setToolTip(
+            self.tr("O nome dos arquivos que saem juntos (e de todas as figuras): ")
+            + ", ".join(f"{{{c}}} ({self.tr(d)})" for c, d in perfis.CAMPOS_DO_NOME.items())
+        )
         self.nome.textChanged.connect(self._atualizar)
         self.aviso = QLabel()
         self.aviso.setObjectName("aviso_da_exportacao")
@@ -129,8 +140,9 @@ class SecaoDeExportacao(QFrame):
         self.exportar.clicked.connect(self._pedir_a_exportacao)
         self.exportar_todas = Botao(self.tr("Exportar todas as figuras…"), "secundario", "pasta")
         self.exportar_todas.setObjectName("exportar_todas_as_figuras")
-        self.exportar_todas.setToolTip(self.tr("As figuras do projeto numa pasta, pelas escolhas daqui (o perfil, os "
-                                               "formatos juntos e o nome)"))
+        self.exportar_todas.setToolTip(
+            self.tr("As figuras do projeto numa pasta, pelas escolhas daqui (o perfil, os formatos juntos e o nome)")
+        )
         self.exportar_todas.clicked.connect(self.exportarTodasPedido)
         self.copiar = Botao("", "secundario", "copiar")
         self.copiar.setObjectName("copiar_figura")
@@ -138,13 +150,18 @@ class SecaoDeExportacao(QFrame):
         self.copiar.clicked.connect(self.copiarPedido)
         self.empacotar = Botao(self.tr("Pacote reproduzível…"), "secundario", "pacote")
         self.empacotar.setObjectName("empacotar_figura")
-        self.empacotar.setToolTip(self.tr("Um .zip com a figura, os dados dela, um script em Python que a refaz e a "
-                                          "proveniência"))
+        self.empacotar.setToolTip(
+            self.tr("Um .zip com a figura, os dados dela, um script em Python que a refaz e a proveniência")
+        )
         self.empacotar.clicked.connect(lambda: (o := self.opcoes()) is not None and self.empacotarPedido.emit(o))
         self.manter = QCheckBox(self.tr("Manter exportada"))
         self.manter.setObjectName("manter_exportada")
-        self.manter.setToolTip(self.tr("A figura ligada a um arquivo (o PDF que o LaTeX do artigo inclui): ele é "
-                                       "gravado de novo, sozinho, a cada mudança da figura ou da vista ligada a ela"))
+        self.manter.setToolTip(
+            self.tr(
+                "A figura ligada a um arquivo (o PDF que o LaTeX do artigo inclui): ele é "
+                "gravado de novo, sozinho, a cada mudança da figura ou da vista ligada a ela"
+            )
+        )
         self.manter.clicked.connect(self.manterPedido)
         self.arquivo_mantido = QLabel()
         self.arquivo_mantido.setObjectName("rotulo_da_propriedade")
@@ -187,8 +204,11 @@ class SecaoDeExportacao(QFrame):
         grade.setColumnStretch(1, 1)
         self._sem_latex = ex.sistema_do_latex() is None
         if self._sem_latex:
-            self.formato.habilitar(FORMATOS.index("pgf"), False,
-                                   self.tr("O PGF precisa de um LaTeX instalado (xelatex, lualatex ou pdflatex)"))
+            self.formato.habilitar(
+                FORMATOS.index("pgf"),
+                False,
+                self.tr("O PGF precisa de um LaTeX instalado (xelatex, lualatex ou pdflatex)"),
+            )
         self._formato_mudou(0)
 
     # ------------------------------------------------------------------ o estado
@@ -204,9 +224,13 @@ class SecaoDeExportacao(QFrame):
         self.arquivo_mantido.setVisible(mantida is not None)
         if mantida is not None:
             caminho = Path(mantida.caminho)
-            self.arquivo_mantido.setText(self.tr("Em {} ({}, {} dpi)").format(
-                caminho.name, ex.FORMATOS[mantida.formato].nome if mantida.formato in ex.FORMATOS else mantida.formato,
-                f"{mantida.dpi:g}"))
+            self.arquivo_mantido.setText(
+                self.tr("Em {} ({}, {} dpi)").format(
+                    caminho.name,
+                    ex.FORMATOS[mantida.formato].nome if mantida.formato in ex.FORMATOS else mantida.formato,
+                    f"{mantida.dpi:g}",
+                )
+            )
             self.arquivo_mantido.setToolTip(str(caminho))
         self._atualizar()
 
@@ -220,10 +244,13 @@ class SecaoDeExportacao(QFrame):
     def opcoes(self, conferir: bool = True) -> OpcoesDeExportacao | None:
         """O pedido como está (``None``: um que não vale, com a razão no aviso)."""
         try:
-            opcoes = OpcoesDeExportacao(self.id_do_formato, float(self.dpi.value()),
-                                        texto_editavel=self.texto_editavel.isChecked(),
-                                        rasterizar_curvas=self.rasterizar.isChecked(),
-                                        todos_os_pontos=self.todos.isChecked())
+            opcoes = OpcoesDeExportacao(
+                self.id_do_formato,
+                float(self.dpi.value()),
+                texto_editavel=self.texto_editavel.isChecked(),
+                rasterizar_curvas=self.rasterizar.isChecked(),
+                todos_os_pontos=self.todos.isChecked(),
+            )
             if self.figura is not None and conferir:
                 ex.conferir(self.figura, opcoes)
         except OpcoesInvalidas as erro:
@@ -246,16 +273,24 @@ class SecaoDeExportacao(QFrame):
         if base is None:
             return None
         if self.id_do_perfil:
-            perfil = (perfis.perfil_do_modelo(figura.modelo) if self.id_do_perfil == "modelo"
-                      else perfis.PERFIS[self.id_do_perfil])
+            perfil = (
+                perfis.perfil_do_modelo(figura.modelo)
+                if self.id_do_perfil == "modelo"
+                else perfis.PERFIS[self.id_do_perfil]
+            )
             return perfis.opcoes_do_perfil(perfil, base)
         saidas = [base]
         for formato, caixa in self.junto.items():
             if caixa.isChecked() and formato != base.formato:
-                saidas.append(OpcoesDeExportacao(formato, self._dpi_por_formato[formato],
-                                                 texto_editavel=base.texto_editavel,
-                                                 rasterizar_curvas=base.rasterizar_curvas,
-                                                 todos_os_pontos=base.todos_os_pontos))
+                saidas.append(
+                    OpcoesDeExportacao(
+                        formato,
+                        self._dpi_por_formato[formato],
+                        texto_editavel=base.texto_editavel,
+                        rasterizar_curvas=base.rasterizar_curvas,
+                        todos_os_pontos=base.todos_os_pontos,
+                    )
+                )
         return saidas
 
     def _pedir_a_exportacao(self) -> None:
@@ -273,8 +308,11 @@ class SecaoDeExportacao(QFrame):
         if not self.id_do_perfil or self.figura is None:
             self.saidas_do_perfil.hide()
             return
-        perfil = (perfis.perfil_do_modelo(self.figura.modelo) if self.id_do_perfil == "modelo"
-                  else perfis.PERFIS[self.id_do_perfil])
+        perfil = (
+            perfis.perfil_do_modelo(self.figura.modelo)
+            if self.id_do_perfil == "modelo"
+            else perfis.PERFIS[self.id_do_perfil]
+        )
         saidas = " + ".join(f"{ex.FORMATOS[f].nome} {d:g} dpi" for f, d in perfil.saidas)
         prefixo = self.tr("{}: ").format(self.tr(perfil.nome)) if self.id_do_perfil == "modelo" else ""
         self.saidas_do_perfil.setText(f"{prefixo}{saidas} · {self.tr(perfil.descricao)}")
@@ -287,9 +325,14 @@ class SecaoDeExportacao(QFrame):
         self.dpi.setMinimum(int(f.dpi_minimo))
         self.dpi.setValue(int(self._dpi_por_formato[f.id]))
         self.dpi.blockSignals(False)
-        self.dpi.setToolTip(self.tr("O dpi da imagem") if not f.vetorial else self.tr(
-            "A resolução do dispositivo final: as curvas são reduzidas nela (2 colunas por pixel), e as rasterizadas "
-            "saem nela"))
+        self.dpi.setToolTip(
+            self.tr("O dpi da imagem")
+            if not f.vetorial
+            else self.tr(
+                "A resolução do dispositivo final: as curvas são reduzidas nela (2 colunas por pixel), e as rasterizadas "
+                "saem nela"
+            )
+        )
         self._atualizar()
 
     def _dpi_mudou(self, valor: int) -> None:
@@ -329,8 +372,9 @@ class SecaoDeExportacao(QFrame):
             n = self.contar_pontos()
             texto = self.tr("{} pontos na figura").format(formatar_si(n, "", 3))
             if n > ex.LIMITE_DE_PONTOS:
-                self._avisar(texto + self.tr(": o arquivo fica grande e lento de abrir (rasterizar as curvas "
-                                             "resolve)"), "aviso")
+                self._avisar(
+                    texto + self.tr(": o arquivo fica grande e lento de abrir (rasterizar as curvas resolve)"), "aviso"
+                )
             else:
                 self._avisar(texto, "info")
 

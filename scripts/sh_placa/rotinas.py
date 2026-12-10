@@ -63,76 +63,164 @@ _CONTINUAR = "--continuar"
 _SIMULAR = "--simular"
 
 ROTINAS: tuple[Rotina, ...] = (
-    Rotina("conferir", "Conferir a bancada",
-           "~10 s: o firmware, os pinos e o ADC respondendo; o nível, o offset, o ruído e a faixa certa para o sinal.",
-           (_CANAIS,
-            Opcao("--faixa", "Faixa total (V)", "20.48 (padrão: não satura com nada), 10.24 ou 5.12", "escolha",
-                  FAIXAS, do_pedido="faixa"),
+    Rotina(
+        "conferir",
+        "Conferir a bancada",
+        "~10 s: o firmware, os pinos e o ADC respondendo; o nível, o offset, o ruído e a faixa certa para o sinal.",
+        (
+            _CANAIS,
+            Opcao(
+                "--faixa",
+                "Faixa total (V)",
+                "20.48 (padrão: não satura com nada), 10.24 ou 5.12",
+                "escolha",
+                FAIXAS,
+                do_pedido="faixa",
+            ),
             Opcao("--taxa", "Taxa total (S/s)", "padrão: 400000", do_pedido="taxa"),
-            _SPI, _ESPERADO_VPP,
-            Opcao("--esperado-hz", "Frequência esperada (Hz)", "a do sinal na entrada, para conferir"))),
-    Rotina("calibrar", "Calibração por quadradas",
-           "A cadeia (sonda + frontend + ADC) em magnitude e fase, por ondas quadradas: o script pede cada quadrada "
-           "no gerador.",
-           (Opcao("--grandeza", "Grandeza", "tensao (padrão) ou corrente", "escolha", ("tensao", "corrente"),
-                  do_pedido="grandeza"),
+            _SPI,
+            _ESPERADO_VPP,
+            Opcao("--esperado-hz", "Frequência esperada (Hz)", "a do sinal na entrada, para conferir"),
+        ),
+    ),
+    Rotina(
+        "calibrar",
+        "Calibração por quadradas",
+        "A cadeia (sonda + frontend + ADC) em magnitude e fase, por ondas quadradas: o script pede cada quadrada "
+        "no gerador.",
+        (
+            Opcao(
+                "--grandeza",
+                "Grandeza",
+                "tensao (padrão) ou corrente",
+                "escolha",
+                ("tensao", "corrente"),
+                do_pedido="grandeza",
+            ),
             Opcao("--canal", "Canal", "o canal com a sonda (padrão: 1)", do_pedido="canal"),
             Opcao("--sonda", "Sonda", "o id da sonda, gravado no cabeçalho", do_pedido="sonda"),
-            Opcao("--referencia", "Entrada pelo osciloscópio",
-                  "pede, em cada quadrada, a forma de onda da entrada (na corrente, obrigatória)", "marca"),
-            Opcao("--canal-referencia", "Canal de referência",
-                  "dois canais juntos: a tensão num resistor do laço, a fase pela razão (sem o osciloscópio)"),
+            Opcao(
+                "--referencia",
+                "Entrada pelo osciloscópio",
+                "pede, em cada quadrada, a forma de onda da entrada (na corrente, obrigatória)",
+                "marca",
+            ),
+            Opcao(
+                "--canal-referencia",
+                "Canal de referência",
+                "dois canais juntos: a tensão num resistor do laço, a fase pela razão (sem o osciloscópio)",
+            ),
             _ESPERADO_VPP,
             Opcao("--faixas", "Faixas totais (V)", "separadas por vírgula (padrão: 20.48,5.12; na corrente, 5.12)"),
-            Opcao("--segundos", "Segundos por captura", "padrão: 30")),
-           pausas=True, simulavel=True, retomavel=True),
-    Rotina("sonda", "Sonda por senoides",
-           "A calibração ponto a ponto, por senoides: o ganho em baixa frequência (o K) e a conferência da curva do "
-           "calibrar. O script pede cada frequência no gerador.",
-           (Opcao("--taxa", "Taxa total (S/s)", "a taxa do ADC (1 a 500000), ex.: 102400 ou 400000", do_pedido="taxa"),
-            Opcao("--canal-sonda", "Canal da sonda", "o canal calibrado (0 a 7); sem ele, o script pergunta",
-                  do_pedido="canal"),
-            Opcao("--grandeza", "Grandeza", "corrente (padrão) ou tensao", "escolha", ("corrente", "tensao"),
-                  do_pedido="grandeza"),
+            Opcao("--segundos", "Segundos por captura", "padrão: 30"),
+        ),
+        pausas=True,
+        simulavel=True,
+        retomavel=True,
+    ),
+    Rotina(
+        "sonda",
+        "Sonda por senoides",
+        "A calibração ponto a ponto, por senoides: o ganho em baixa frequência (o K) e a conferência da curva do "
+        "calibrar. O script pede cada frequência no gerador.",
+        (
+            Opcao("--taxa", "Taxa total (S/s)", "a taxa do ADC (1 a 500000), ex.: 102400 ou 400000", do_pedido="taxa"),
+            Opcao(
+                "--canal-sonda",
+                "Canal da sonda",
+                "o canal calibrado (0 a 7); sem ele, o script pergunta",
+                do_pedido="canal",
+            ),
+            Opcao(
+                "--grandeza",
+                "Grandeza",
+                "corrente (padrão) ou tensao",
+                "escolha",
+                ("corrente", "tensao"),
+                do_pedido="grandeza",
+            ),
             Opcao("--sonda", "Sonda", "o id da sonda (até 31 caracteres)", do_pedido="sonda"),
             Opcao("--pontos", "Pontos", "as frequências do plano (padrão: 20)"),
-            Opcao("--ref-externa", "Referência no osciloscópio", "um canal: a cada ponto, o script pede a leitura RMS",
-                  "marca"),
+            Opcao(
+                "--ref-externa",
+                "Referência no osciloscópio",
+                "um canal: a cada ponto, o script pede a leitura RMS",
+                "marca",
+            ),
             Opcao("--canal-referencia", "Canal de referência", "dois canais: o segundo mede a tensão no shunt"),
-            Opcao("--amplitude", "Amplitude", "a do gerador, com a unidade e o tipo (ex.: 500mVpp, 2Arms)")),
-           pausas=True),
-    Rotina("aliasing", "Aliasing em 3 taxas",
-           "O mesmo sinal em 3 taxas, para separar os componentes reais das imagens.",
-           (_CANAIS,
-            Opcao("--grandeza", "Grandeza por canal", "C:G (ex.: 1:tensao), gravada no cabeçalho",
-                  do_pedido="grandezas"),
-            Opcao("--sonda", "Sonda por canal", "C:ID (ex.: 1:cadeia_tensao_fase), gravada no cabeçalho",
-                  do_pedido="sondas"),
-            Opcao("--faixa", "Faixa total (V)", "auto (padrão: a menor que comporta o pico), 20.48, 10.24 ou 5.12",
-                  "escolha", ("auto", *FAIXAS)),
+            Opcao("--amplitude", "Amplitude", "a do gerador, com a unidade e o tipo (ex.: 500mVpp, 2Arms)"),
+        ),
+        pausas=True,
+    ),
+    Rotina(
+        "aliasing",
+        "Aliasing em 3 taxas",
+        "O mesmo sinal em 3 taxas, para separar os componentes reais das imagens.",
+        (
+            _CANAIS,
+            Opcao(
+                "--grandeza", "Grandeza por canal", "C:G (ex.: 1:tensao), gravada no cabeçalho", do_pedido="grandezas"
+            ),
+            Opcao(
+                "--sonda",
+                "Sonda por canal",
+                "C:ID (ex.: 1:cadeia_tensao_fase), gravada no cabeçalho",
+                do_pedido="sondas",
+            ),
+            Opcao(
+                "--faixa",
+                "Faixa total (V)",
+                "auto (padrão: a menor que comporta o pico), 20.48, 10.24 ou 5.12",
+                "escolha",
+                ("auto", *FAIXAS),
+            ),
             Opcao("--taxas", "Taxas totais (S/s)", "separadas por vírgula (padrão: 400000,390625,320000)"),
-            Opcao("--segundos", "Segundos por captura", "padrão: 10"), _SPI),
-           simulavel=True, retomavel=True),
-    Rotina("ruido", "Piso de ruído",
-           "O ruído com a entrada em curto, nas 3 faixas do ADC: o script pede o curto antes de começar.",
-           (_CANAIS,
+            Opcao("--segundos", "Segundos por captura", "padrão: 10"),
+            _SPI,
+        ),
+        simulavel=True,
+        retomavel=True,
+    ),
+    Rotina(
+        "ruido",
+        "Piso de ruído",
+        "O ruído com a entrada em curto, nas 3 faixas do ADC: o script pede o curto antes de começar.",
+        (
+            _CANAIS,
             Opcao("--faixas", "Faixas totais (V)", "separadas por vírgula (padrão: 20.48,10.24,5.12)"),
-            Opcao("--blocos", "Blocos por captura", "padrão: 4, ~10 s a 400 kS/s"), _SPI),
-           pausas=True, simulavel=True, retomavel=True),
-    Rotina("teto", "Teto da taxa",
-           "A maior taxa com toda amostra na grade, por varredura, e a taxa de trabalho.",
-           (_CANAIS,
+            Opcao("--blocos", "Blocos por captura", "padrão: 4, ~10 s a 400 kS/s"),
+            _SPI,
+        ),
+        pausas=True,
+        simulavel=True,
+        retomavel=True,
+    ),
+    Rotina(
+        "teto",
+        "Teto da taxa",
+        "A maior taxa com toda amostra na grade, por varredura, e a taxa de trabalho.",
+        (
+            _CANAIS,
             Opcao("--spi", "Modos do SPI", "separados por vírgula: rapido, lenta (padrão: os dois)"),
-            Opcao("--blocos-confirmacao", "Blocos da confirmação", "a captura longa no teto (padrão: 10)")),
-           simulavel=True),
-    Rotina("bancada", "Campanha de bancada (T7)",
-           "As varreduras de hardware: as esperas do CS, a taxa, a grade e o SPI; o script pede o curto e o gerador.",
-           (Opcao("--validar", "Validar (E)", "capturas longas que cruzam 2³¹ ciclos da PRU", "marca"),
+            Opcao("--blocos-confirmacao", "Blocos da confirmação", "a captura longa no teto (padrão: 10)"),
+        ),
+        simulavel=True,
+    ),
+    Rotina(
+        "bancada",
+        "Campanha de bancada (T7)",
+        "As varreduras de hardware: as esperas do CS, a taxa, a grade e o SPI; o script pede o curto e o gerador.",
+        (
+            Opcao("--validar", "Validar (E)", "capturas longas que cruzam 2³¹ ciclos da PRU", "marca"),
             Opcao("--limite", "Limite (L, M, N, Q, R)", "o limite com o SPI lento, 1 tick por vez", "marca"),
             Opcao("--grade", "Grade (G, H, K, J)", "a grade de tempo: longas, com o ARM ocupado, 2 canais", "marca"),
             Opcao("--spi", "SPI rápido (P, S, T, U)", "as fases A, B e C, 400 kS/s, o teto, o curto", "marca"),
-            Opcao("--faixa", "Faixa total (V)", "20.48, 10.24 ou 5.12 (padrão: 5.12)", "escolha", FAIXAS)),
-           pausas=True, simulavel=True, retomavel=True),
+            Opcao("--faixa", "Faixa total (V)", "20.48, 10.24 ou 5.12 (padrão: 5.12)", "escolha", FAIXAS),
+        ),
+        pausas=True,
+        simulavel=True,
+        retomavel=True,
+    ),
 )
 """Os modos do ``coletar.sh``, na ordem da ajuda dele."""
 
@@ -184,8 +272,9 @@ def valores_do_pedido(r: Rotina, pedido: PedidoDeCaptura) -> dict[str, str]:
     return valores
 
 
-def argumentos(r: Rotina, valores: Mapping[str, str], *, outras: str = "", simular: bool = False,
-               continuar: bool = False) -> list[str]:
+def argumentos(
+    r: Rotina, valores: Mapping[str, str], *, outras: str = "", simular: bool = False, continuar: bool = False
+) -> list[str]:
     """Os argumentos do ``coletar.sh`` (o modo primeiro): as opções com valor, na ordem da tabela, as marcas ligadas
     (um valor qualquer não vazio), as ``outras`` (o texto do usuário, lido como o shell lê) e o ``--continuar`` e o
     ``--simular`` (só nos modos que os aceitam). :class:`ErroDeUso` se um valor não serve."""
@@ -215,8 +304,15 @@ def argumentos(r: Rotina, valores: Mapping[str, str], *, outras: str = "", simul
     return args
 
 
-def comando(r: Rotina, valores: Mapping[str, str], *, outras: str = "", simular: bool = False,
-            continuar: bool = False, pasta_firmware: str = PASTA_DO_FIRMWARE) -> str:
+def comando(
+    r: Rotina,
+    valores: Mapping[str, str],
+    *,
+    outras: str = "",
+    simular: bool = False,
+    continuar: bool = False,
+    pasta_firmware: str = PASTA_DO_FIRMWARE,
+) -> str:
     """A linha do terminal: ``cd ~/firmware && ./coletar.sh MODO ...``, cada argumento com as aspas do shell."""
     args = argumentos(r, valores, outras=outras, simular=simular, continuar=continuar)
     return f"cd ~/{shlex.quote(pasta_firmware)} && ./coletar.sh {shlex.join(args)}"

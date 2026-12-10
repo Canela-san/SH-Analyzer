@@ -45,7 +45,7 @@ class Aparencia(QObject):
         self.acento = "ceu"
         self.contraste = "sistema"
         self._com_fusion = False
-        self.adormecidas = PaginasAdormecidas(self)     # as páginas escondidas fora da troca (adormecidas.py)
+        self.adormecidas = PaginasAdormecidas(self)  # as páginas escondidas fora da troca (adormecidas.py)
 
     def aplicar(self, modo: str = "sistema") -> Tema:
         """Aplica ``modo`` (``"sistema"``, ``"escuro"`` ou ``"claro"``) e devolve o tema em uso."""
@@ -177,16 +177,26 @@ def tema_do_sistema() -> Tema:
 def gerar_paleta(t: Tema) -> QPalette:
     p = QPalette()
     papeis = {
-        QPalette.ColorRole.Window: t.fundo, QPalette.ColorRole.WindowText: t.texto,
-        QPalette.ColorRole.Base: t.afundada, QPalette.ColorRole.AlternateBase: t.superficie,
-        QPalette.ColorRole.ToolTipBase: t.elevada, QPalette.ColorRole.ToolTipText: t.texto,
-        QPalette.ColorRole.PlaceholderText: t.mudo, QPalette.ColorRole.Text: t.texto,
-        QPalette.ColorRole.Button: t.elevada, QPalette.ColorRole.ButtonText: t.texto,
-        QPalette.ColorRole.BrightText: t.erro, QPalette.ColorRole.Highlight: t.acento,
-        QPalette.ColorRole.HighlightedText: t.acento_texto, QPalette.ColorRole.Link: t.acento,
-        QPalette.ColorRole.LinkVisited: t.acento, QPalette.ColorRole.Light: t.borda_forte,
-        QPalette.ColorRole.Midlight: t.borda, QPalette.ColorRole.Mid: t.borda,
-        QPalette.ColorRole.Dark: t.afundada, QPalette.ColorRole.Shadow: "#000000",
+        QPalette.ColorRole.Window: t.fundo,
+        QPalette.ColorRole.WindowText: t.texto,
+        QPalette.ColorRole.Base: t.afundada,
+        QPalette.ColorRole.AlternateBase: t.superficie,
+        QPalette.ColorRole.ToolTipBase: t.elevada,
+        QPalette.ColorRole.ToolTipText: t.texto,
+        QPalette.ColorRole.PlaceholderText: t.mudo,
+        QPalette.ColorRole.Text: t.texto,
+        QPalette.ColorRole.Button: t.elevada,
+        QPalette.ColorRole.ButtonText: t.texto,
+        QPalette.ColorRole.BrightText: t.erro,
+        QPalette.ColorRole.Highlight: t.acento,
+        QPalette.ColorRole.HighlightedText: t.acento_texto,
+        QPalette.ColorRole.Link: t.acento,
+        QPalette.ColorRole.LinkVisited: t.acento,
+        QPalette.ColorRole.Light: t.borda_forte,
+        QPalette.ColorRole.Midlight: t.borda,
+        QPalette.ColorRole.Mid: t.borda,
+        QPalette.ColorRole.Dark: t.afundada,
+        QPalette.ColorRole.Shadow: "#000000",
     }
     for papel, cor in papeis.items():
         p.setColor(papel, QColor(cor))
@@ -219,14 +229,16 @@ def _metade(valor: str) -> str:
 def compactar(qss: str) -> str:
     """A densidade compacta: o espaço interno de cima e de baixo de cada controle pela metade (no mínimo 1 px); o
     dos lados fica, para o texto não encostar. Os tamanhos fixos (as barras de rolagem, os ícones) não mudam."""
+
     def menor(m: re.Match) -> str:
         partes = m[1].split()
-        if len(partes) == 1:                     # os quatro lados: a vertical pela metade, a horizontal como está
+        if len(partes) == 1:  # os quatro lados: a vertical pela metade, a horizontal como está
             partes = [partes[0], partes[0]]
         partes[0] = _metade(partes[0])
-        if len(partes) >= 3:                     # cima, lados, baixo (e o lado esquerdo)
+        if len(partes) >= 3:  # cima, lados, baixo (e o lado esquerdo)
             partes[2] = _metade(partes[2])
         return "padding: " + " ".join(partes)
+
     return _PADDING.sub(menor, qss)
 
 

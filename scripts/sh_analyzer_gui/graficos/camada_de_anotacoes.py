@@ -42,36 +42,60 @@ from ..dados.anotacoes import COTAS, FORMAS, Anotacao
 from ..tema.fontes import fonte_da_interface
 from ..tema.tokens import TAMANHOS
 
-Z_DA_CAMADA = 30                 # por cima dos traços (0 e 10) e dos cursores (20)
-PERTO_PX = 7.0                   # o clique a até isto de uma linha é nela
+Z_DA_CAMADA = 30  # por cima dos traços (0 e 10) e dos cursores (20)
+PERTO_PX = 7.0  # o clique a até isto de uma linha é nela
 LADO_DA_ALCA = 9.0
-MINIMO_DO_ARRASTO_PX = 5.0       # um arrasto menor que isto, com uma ferramenta de forma, é um clique
-PASSO_DO_DESENHO_PX = 1.5        # o desenho guarda um ponto a cada isto da tela
+MINIMO_DO_ARRASTO_PX = 5.0  # um arrasto menor que isto, com uma ferramenta de forma, é um clique
+PASSO_DO_DESENHO_PX = 1.5  # o desenho guarda um ponto a cada isto da tela
 RAIO_DA_BORRACHA_PX = 9.0
-RAIO_DO_GRUDAR_PX = 24.0         # a ponta da seta e o marcador grudam no ponto do dado a até isto do mouse
-GRUDAM = ("seta", "marcador")    # os tipos cujo ponto (x0, y0) gruda no dado
+RAIO_DO_GRUDAR_PX = 24.0  # a ponta da seta e o marcador grudam no ponto do dado a até isto do mouse
+GRUDAM = ("seta", "marcador")  # os tipos cujo ponto (x0, y0) gruda no dado
 TAMANHO_PADRAO_PX = (110.0, 70.0)  # a forma posta com um clique (a seta e a linha: na diagonal)
 FONTE_PADRAO_PX = TAMANHOS["corpo"]
-_PONTO_POR_PIXEL = 4.0 / 3.0     # a fonte em pt na tela (96 dpi)
+_PONTO_POR_PIXEL = 4.0 / 3.0  # a fonte em pt na tela (96 dpi)
 
 FERRAMENTAS_DE_FORMA = ("texto", "seta", "linha", "regiao", "cota", "retangulo", "elipse", "nivel", "marcador")
 FERRAMENTAS_DE_DESENHO = ("caneta", "marca_texto")
 FERRAMENTAS = ("selecionar",) + FERRAMENTAS_DE_FORMA + FERRAMENTAS_DE_DESENHO + ("borracha",)
 NO_CLIQUE = ("texto", "marcador", "nivel")
 
-_TRACOS_DO_QT = {"solido": Qt.PenStyle.SolidLine, "tracejado": Qt.PenStyle.DashLine,
-                 "pontilhado": Qt.PenStyle.DotLine, "traco_ponto": Qt.PenStyle.DashDotLine}
-ESPESSURA_DO_TIPO = {"texto": 1.5, "seta": 1.6, "linha": 1.6, "regiao": 1.0, "cota": 1.3, "medida": 1.3, "retangulo": 1.6,
-                     "elipse": 1.6, "nivel": 1.4, "marcador": 2.0, "desenho": 2.4}
+_TRACOS_DO_QT = {
+    "solido": Qt.PenStyle.SolidLine,
+    "tracejado": Qt.PenStyle.DashLine,
+    "pontilhado": Qt.PenStyle.DotLine,
+    "traco_ponto": Qt.PenStyle.DashDotLine,
+}
+ESPESSURA_DO_TIPO = {
+    "texto": 1.5,
+    "seta": 1.6,
+    "linha": 1.6,
+    "regiao": 1.0,
+    "cota": 1.3,
+    "medida": 1.3,
+    "retangulo": 1.6,
+    "elipse": 1.6,
+    "nivel": 1.4,
+    "marcador": 2.0,
+    "desenho": 2.4,
+}
 """A espessura (px) de cada tipo quando a da anotação é 0."""
 
-CURSORES_DAS_ALCAS = {"p0": Qt.CursorShape.CrossCursor, "p1": Qt.CursorShape.CrossCursor,
-                      "x0": Qt.CursorShape.SizeHorCursor, "x1": Qt.CursorShape.SizeHorCursor,
-                      "e": Qt.CursorShape.SizeHorCursor, "d": Qt.CursorShape.SizeHorCursor,
-                      "c": Qt.CursorShape.SizeVerCursor, "b": Qt.CursorShape.SizeVerCursor,
-                      "ce": Qt.CursorShape.SizeFDiagCursor, "bd": Qt.CursorShape.SizeFDiagCursor,
-                      "cd": Qt.CursorShape.SizeBDiagCursor, "be": Qt.CursorShape.SizeBDiagCursor,
-                      "fonte": Qt.CursorShape.SizeFDiagCursor, "nivel": Qt.CursorShape.SizeAllCursor}
+CURSORES_DAS_ALCAS = {
+    "p0": Qt.CursorShape.CrossCursor,
+    "p1": Qt.CursorShape.CrossCursor,
+    "x0": Qt.CursorShape.SizeHorCursor,
+    "x1": Qt.CursorShape.SizeHorCursor,
+    "e": Qt.CursorShape.SizeHorCursor,
+    "d": Qt.CursorShape.SizeHorCursor,
+    "c": Qt.CursorShape.SizeVerCursor,
+    "b": Qt.CursorShape.SizeVerCursor,
+    "ce": Qt.CursorShape.SizeFDiagCursor,
+    "bd": Qt.CursorShape.SizeFDiagCursor,
+    "cd": Qt.CursorShape.SizeBDiagCursor,
+    "be": Qt.CursorShape.SizeBDiagCursor,
+    "fonte": Qt.CursorShape.SizeFDiagCursor,
+    "nivel": Qt.CursorShape.SizeAllCursor,
+}
 
 
 def espessura(a: Anotacao) -> float:
@@ -125,8 +149,9 @@ class Mesa(QObject):
             self._quando = time.monotonic()
             try:
                 from PySide6.QtGui import QPointingDevice
+
                 self.borracha = evento.pointerType() == QPointingDevice.PointerType.Eraser
-            except (AttributeError, ImportError):            # pragma: no cover - Qt sem o tipo
+            except (AttributeError, ImportError):  # pragma: no cover - Qt sem o tipo
                 self.borracha = False
         return False
 
@@ -192,9 +217,9 @@ class Geometria:
     p1: QPointF | None = None
     texto: str = ""
     retangulo_do_texto: QRectF | None = None
-    linha_x: np.ndarray | None = None        # a linha para o clique (seta, linha, cota, desenho, contornos)
+    linha_x: np.ndarray | None = None  # a linha para o clique (seta, linha, cota, desenho, contornos)
     linha_y: np.ndarray | None = None
-    area: QRectF | None = None               # o que conta como dentro (as formas cheias, o texto)
+    area: QRectF | None = None  # o que conta como dentro (as formas cheias, o texto)
     ocupa: QRectF = field(default_factory=QRectF)
     alcas: list[tuple[str, QPointF]] = field(default_factory=list)
 
@@ -218,9 +243,16 @@ def _retangulo_do_texto(texto: str, fonte: QFont, ancora: QPointF, onde: str, fo
 
 def _caixa_das_alcas(r: QRectF) -> list[tuple[str, QPointF]]:
     cx, cy = r.center().x(), r.center().y()
-    return [("ce", r.topLeft()), ("c", QPointF(cx, r.top())), ("cd", r.topRight()), ("d", QPointF(r.right(), cy)),
-            ("bd", r.bottomRight()), ("b", QPointF(cx, r.bottom())), ("be", r.bottomLeft()),
-            ("e", QPointF(r.left(), cy))]
+    return [
+        ("ce", r.topLeft()),
+        ("c", QPointF(cx, r.top())),
+        ("cd", r.topRight()),
+        ("d", QPointF(r.right(), cy)),
+        ("bd", r.bottomRight()),
+        ("b", QPointF(cx, r.bottom())),
+        ("be", r.bottomLeft()),
+        ("e", QPointF(r.left(), cy)),
+    ]
 
 
 def geometria(a: Anotacao, t: QTransform, para_eixo: Callable, tela: QRectF, texto: str) -> Geometria:
@@ -293,7 +325,7 @@ def geometria(a: Anotacao, t: QTransform, para_eixo: Callable, tela: QRectF, tex
             g.retangulo_do_texto = _retangulo_do_texto(texto, fonte, QPointF(p0.x() + 4, p0.y() - 2), "be", folga)
             g.ocupa = g.ocupa.united(g.retangulo_do_texto)
         g.alcas = [("nivel", p0)]
-    else:                                                       # o marcador
+    else:  # o marcador
         raio = 4.0 + espessura(a)
         g.area = QRectF(p0.x() - raio, p0.y() - raio, 2 * raio, 2 * raio)
         g.ocupa = QRectF(g.area)
@@ -317,10 +349,13 @@ def distancia(a: Anotacao, g: Geometria, ponto: QPointF, escolhida: bool) -> flo
         return max(0.0, math.hypot(ponto.x() - g.p0.x(), ponto.y() - g.p0.y()) - g.area.width() / 2)
     if g.linha_x is not None:
         xs, ys = g.linha_x, g.linha_y
-        if np.isnan(xs).any():                      # trechos separados (as bordas da região)
+        if np.isnan(xs).any():  # trechos separados (as bordas da região)
             partes = np.split(np.arange(len(xs)), np.flatnonzero(np.isnan(xs)))
-            return min(distancia_a_segmentos(ponto.x(), ponto.y(), xs[i[~np.isnan(xs[i])]], ys[i[~np.isnan(xs[i])]])
-                       for i in partes if (~np.isnan(xs[i])).any())
+            return min(
+                distancia_a_segmentos(ponto.x(), ponto.y(), xs[i[~np.isnan(xs[i])]], ys[i[~np.isnan(xs[i])]])
+                for i in partes
+                if (~np.isnan(xs[i])).any()
+            )
         d = distancia_a_segmentos(ponto.x(), ponto.y(), xs, ys)
         return max(0.0, d - espessura(a) / 2)
     return math.inf
@@ -340,8 +375,12 @@ def mover(a: Anotacao, dx_no_eixo: float, dy: float, para_eixo: Callable, do_eix
         novos = np.column_stack([x(pontos[:, 0]), pontos[:, 1] + dy])
         return a.com(pontos=tuple(map(tuple, novos.tolist())))
     novos_x = x([a.x0] + ([a.x1] if a.x1 is not None else []))
-    return a.com(x0=float(novos_x[0]), y0=a.y0 + dy, x1=float(novos_x[1]) if a.x1 is not None else None,
-                 y1=None if a.y1 is None else a.y1 + dy)
+    return a.com(
+        x0=float(novos_x[0]),
+        y0=a.y0 + dy,
+        x1=float(novos_x[1]) if a.x1 is not None else None,
+        y1=None if a.y1 is None else a.y1 + dy,
+    )
 
 
 # ---------------------------------------------------------------------- o desenho
@@ -389,8 +428,9 @@ def _ponta(p: QPainter, ponta: QPointF, de: QPointF, tamanho: float, estilo: str
     return QPointF(ponta.x() - ux * tamanho * 0.7, ponta.y() - uy * tamanho * 0.7)
 
 
-def _escrever(p: QPainter, a: Anotacao, r: QRectF, texto: str, cor: QColor, cores: Cores,
-              alinhar=Qt.AlignmentFlag.AlignLeft) -> None:
+def _escrever(
+    p: QPainter, a: Anotacao, r: QRectF, texto: str, cor: QColor, cores: Cores, alinhar=Qt.AlignmentFlag.AlignLeft
+) -> None:
     if a.caixa:
         fundo = _qcor(a.preenchimento or cores.fundo, a.opacidade_do_fundo if a.preenchimento else 0.92)
         p.setPen(QPen(cor, 1.0))
@@ -415,8 +455,9 @@ def _desenho_com_pressao(p: QPainter, xs, ys, pressoes, w: float, cor: QColor) -
         y = np.empty(2 * len(i))
         x[0::2], x[1::2] = xs[i], xs[i + 1]
         y[0::2], y[1::2] = ys[i], ys[i + 1]
-        caneta = QPen(cor, max(0.5, w * grupo / 3), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap,
-                      Qt.PenJoinStyle.RoundJoin)
+        caneta = QPen(
+            cor, max(0.5, w * grupo / 3), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin
+        )
         p.setPen(caneta)
         p.drawPath(fn.arrayToQPath(x, y, connect="pairs", finiteCheck=False))
 
@@ -424,8 +465,9 @@ def _desenho_com_pressao(p: QPainter, xs, ys, pressoes, w: float, cor: QColor) -
 def pintar(p: QPainter, a: Anotacao, g: Geometria, tela: QRectF, cores: Cores) -> None:
     """Desenha a anotação (já em pixels: ``g``) no pintor sem transformação."""
     w = espessura(a)
-    cor = _qcor(a.cor or (cores.marca_texto if a.tipo == "desenho" and a.espessura >= 10 and not a.cor
-                          else cores.texto), 1.0)
+    cor = _qcor(
+        a.cor or (cores.marca_texto if a.tipo == "desenho" and a.espessura >= 10 and not a.cor else cores.texto), 1.0
+    )
     p.setOpacity(a.opacidade)
     caneta = QPen(cor, w, _TRACOS_DO_QT[a.traco], Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
     p.setPen(caneta)
@@ -486,7 +528,7 @@ def pintar(p: QPainter, a: Anotacao, g: Geometria, tela: QRectF, cores: Cores) -
         _marcador(p, a, g.p0, g.area.width() / 2, cor, w)
         if g.retangulo_do_texto is not None:
             _escrever(p, a, g.retangulo_do_texto, g.texto, cor, cores)
-    else:                                                       # o desenho
+    else:  # o desenho
         xs, ys = g.linha_x, g.linha_y
         if len(xs) == 1:
             p.setPen(Qt.PenStyle.NoPen)
@@ -519,9 +561,10 @@ def _marcador(p: QPainter, a: Anotacao, c: QPointF, raio: float, cor: QColor, w:
     elif a.forma == "losango":
         p.drawPolygon(QPolygonF([QPointF(x, y - r), QPointF(x + r, y), QPointF(x, y + r), QPointF(x - r, y)]))
     elif a.forma == "triangulo":
-        p.drawPolygon(QPolygonF([QPointF(x, y - r), QPointF(x + r * 0.95, y + r * 0.7),
-                                 QPointF(x - r * 0.95, y + r * 0.7)]))
-    else:                                                        # a estrela
+        p.drawPolygon(
+            QPolygonF([QPointF(x, y - r), QPointF(x + r * 0.95, y + r * 0.7), QPointF(x - r * 0.95, y + r * 0.7)])
+        )
+    else:  # a estrela
         pontos = []
         for k in range(10):
             raio = r if k % 2 == 0 else r * 0.45
@@ -544,9 +587,9 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
         self.cores = Cores()
         self.setZValue(Z_DA_CAMADA)
         self._na_vista = QRectF()
-        self._previas: dict[str, Anotacao] = {}      # o id -> a anotação como está no meio de um arrasto
-        self._escondidas: set[str] = set()           # as que a borracha está apagando
-        self._nova: Anotacao | None = None           # a que uma ferramenta está criando
+        self._previas: dict[str, Anotacao] = {}  # o id -> a anotação como está no meio de um arrasto
+        self._escondidas: set[str] = set()  # as que a borracha está apagando
+        self._nova: Anotacao | None = None  # a que uma ferramenta está criando
         self._gesto: dict | None = None
         self.pinturas = 0
 
@@ -629,7 +672,7 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawRect(g.ocupa.adjusted(-4, -4, 4, 4))
         if not sozinha or a.travada:
-            if a.travada:                                       # um cadeado pequeno no canto
+            if a.travada:  # um cadeado pequeno no canto
                 canto = g.ocupa.topRight() + QPointF(6, -12)
                 p.setPen(QPen(cor, 1.2))
                 p.setBrush(cor)
@@ -660,8 +703,10 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
                 if a.id in escolhidas and not a.travada:
                     g = self._geometria(a, t, tela)
                     for nome, centro in g.alcas:
-                        if abs(centro.x() - ponto_na_cena.x()) <= LADO_DA_ALCA * 0.75 and \
-                                abs(centro.y() - ponto_na_cena.y()) <= LADO_DA_ALCA * 0.75:
+                        if (
+                            abs(centro.x() - ponto_na_cena.x()) <= LADO_DA_ALCA * 0.75
+                            and abs(centro.y() - ponto_na_cena.y()) <= LADO_DA_ALCA * 0.75
+                        ):
                             return a, nome
         ordem = sorted(reversed(visiveis), key=lambda a: a.id not in escolhidas)
         for a in ordem:
@@ -717,15 +762,19 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
             self.setCursor(Qt.CursorShape.PointingHandCursor)
             return
         evento.acceptDrags(Qt.MouseButton.LeftButton)
-        self.setCursor(CURSORES_DAS_ALCAS.get(alca, Qt.CursorShape.SizeAllCursor) if alca
-                       else Qt.CursorShape.SizeAllCursor)
+        self.setCursor(
+            CURSORES_DAS_ALCAS.get(alca, Qt.CursorShape.SizeAllCursor) if alca else Qt.CursorShape.SizeAllCursor
+        )
 
     def mouseClickEvent(self, evento) -> None:
         botao, ferramenta = evento.button(), self.dono.ferramenta
         if botao == Qt.MouseButton.LeftButton and ferramenta != "selecionar":
             evento.accept()
-            x, y = self.no_dado(evento.scenePos(), evento.modifiers()) if ferramenta in GRUDAM \
+            x, y = (
+                self.no_dado(evento.scenePos(), evento.modifiers())
+                if ferramenta in GRUDAM
                 else self._dados(evento.scenePos())
+            )
             if ferramenta in FERRAMENTAS_DE_DESENHO:
                 self._comecar_desenho(evento.scenePos())
                 self._terminar_desenho()
@@ -748,7 +797,7 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
             return
         if botao == Qt.MouseButton.RightButton and a is not None and a.id not in self.dono.selecionadas:
             self.dono.escolher((a.id,))
-        evento.ignore()                                # o menu é o da caixa
+        evento.ignore()  # o menu é o da caixa
 
     def mouseDragEvent(self, evento) -> None:
         if evento.button() != Qt.MouseButton.LeftButton:
@@ -789,10 +838,16 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
         if a.id not in self.dono.selecionadas:
             somar = bool(evento.modifiers() & Qt.KeyboardModifier.ShiftModifier)
             self.dono.escolher((a.id,), somar=somar)
-        movidas = [b for b in self.anotacoes if b.id in self.dono.selecionadas and not b.travada] if alca is None \
-            else [a]
-        self._gesto = {"modo": "alca" if alca else "mover", "alca": alca, "comeco": comeco,
-                       "originais": {b.id: b for b in movidas}, "alvo": a.id}
+        movidas = (
+            [b for b in self.anotacoes if b.id in self.dono.selecionadas and not b.travada] if alca is None else [a]
+        )
+        self._gesto = {
+            "modo": "alca" if alca else "mover",
+            "alca": alca,
+            "comeco": comeco,
+            "originais": {b.id: b for b in movidas},
+            "alvo": a.id,
+        }
         return True
 
     def _continuar(self, agora: QPointF, modificadores) -> None:
@@ -809,8 +864,8 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
             self._esticar_a_nova(agora, modificadores)
         elif modo == "mover":
             v0, v = self.mapFromScene(g["comeco"]), self.mapFromScene(agora)
-            dx, dy = v.x() - v0.x(), v.y() - v0.y()          # no eixo (o x do espectro em log: o log10)
-            if modificadores & Qt.KeyboardModifier.ShiftModifier:         # só na direção maior
+            dx, dy = v.x() - v0.x(), v.y() - v0.y()  # no eixo (o x do espectro em log: o log10)
+            if modificadores & Qt.KeyboardModifier.ShiftModifier:  # só na direção maior
                 tela = agora - g["comeco"]
                 if abs(tela.x()) >= abs(tela.y()):
                     dy = 0.0
@@ -818,8 +873,8 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
                     dx = 0.0
             self._previas = {i: self._mover(b, dx, dy) for i, b in g["originais"].items()}
             if len(self._previas) == 1 and self.dono.deve_grudar(modificadores):
-                (i, b), = self._previas.items()
-                if b.tipo == "marcador":            # o marcador movido sozinho gruda onde cair
+                ((i, b),) = self._previas.items()
+                if b.tipo == "marcador":  # o marcador movido sozinho gruda onde cair
                     ponto = self.mapToScene(QPointF(float(self.dono.para_eixo_np(np.array([b.x0]))[0]), b.y0))
                     x, y = self.no_dado(ponto, modificadores)
                     self._previas = {i: b.com(x0=x, y0=y)}
@@ -852,7 +907,9 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
             previas, self._previas = self._previas, {}
             mudadas = [b for i, b in previas.items() if b != g["originais"].get(i)]
             if mudadas:
-                texto = self.dono.tr("Mover a anotação") if modo == "mover" else self.dono.tr("Mudar a forma da anotação")
+                texto = (
+                    self.dono.tr("Mover a anotação") if modo == "mover" else self.dono.tr("Mudar a forma da anotação")
+                )
                 if modo == "mover" and len(mudadas) > 1:
                     texto = self.dono.tr("Mover {} anotações").format(len(mudadas))
                 self.dono.mudar(mudadas, texto)
@@ -941,8 +998,11 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
         if arrastando:
             fim = na_cena + QPointF(1e-3, -1e-3)
         else:
-            fim = na_cena + QPointF(largura, -altura) if tipo not in ("seta",) else na_cena + QPointF(-largura * 0.7,
-                                                                                                      -altura * 0.8)
+            fim = (
+                na_cena + QPointF(largura, -altura)
+                if tipo not in ("seta",)
+                else na_cena + QPointF(-largura * 0.7, -altura * 0.8)
+            )
         x1, y1 = self._dados(fim)
         if tipo in ("texto", "marcador", "nivel"):
             return Anotacao(self.dono.novo_id(), tipo, x, y, faixa=self.faixa, **estilo)
@@ -968,10 +1028,10 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
                     x, y = self.no_dado(agora, modificadores)
                 self._nova = a.com(x0=x, y0=y)
             elif a.tipo in ("seta", "linha"):
-                if modificadores & Qt.KeyboardModifier.ShiftModifier:       # na horizontal ou na vertical
+                if modificadores & Qt.KeyboardModifier.ShiftModifier:  # na horizontal ou na vertical
                     tela = agora - g["comeco"]
                     x, y = (x, g["y"]) if abs(tela.x()) >= abs(tela.y()) else (g["x"], y)
-                if a.tipo == "seta":       # a seta aponta para onde o arrasto começou: o alvo é o primeiro clique
+                if a.tipo == "seta":  # a seta aponta para onde o arrasto começou: o alvo é o primeiro clique
                     self._nova = a.com(x0=g["x"], y0=g["y"], x1=x, y1=y)
                 else:
                     self._nova = a.com(x1=x, y1=y)
@@ -979,10 +1039,12 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
                 if x != g["x"]:
                     self._nova = a.com(x0=g["x"], x1=x)
             elif x != g["x"] and y != g["y"]:
-                if modificadores & Qt.KeyboardModifier.ShiftModifier:       # o quadrado e o círculo, na tela
+                if modificadores & Qt.KeyboardModifier.ShiftModifier:  # o quadrado e o círculo, na tela
                     tela = agora - g["comeco"]
                     lado = max(abs(tela.x()), abs(tela.y()))
-                    canto = g["comeco"] + QPointF(math.copysign(lado, tela.x() or 1), math.copysign(lado, tela.y() or 1))
+                    canto = g["comeco"] + QPointF(
+                        math.copysign(lado, tela.x() or 1), math.copysign(lado, tela.y() or 1)
+                    )
                     x, y = self._dados(canto)
                 self._nova = a.com(x0=g["x"], y0=g["y"], x1=x, y1=y)
         except ValueError:
@@ -994,8 +1056,12 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
         x, y = self._dados(comeco)
         estilo = self.dono.estilo_novo(self.dono.ferramenta)
         pressao = mesa().pressao()
-        self._gesto = {"modo": "desenho", "pontos": [(x, y)], "tela": comeco,
-                       "pressoes": [pressao] if pressao is not None else None}
+        self._gesto = {
+            "modo": "desenho",
+            "pontos": [(x, y)],
+            "tela": comeco,
+            "pressoes": [pressao] if pressao is not None else None,
+        }
         self._nova = Anotacao(self.dono.novo_id(), "desenho", x, y, faixa=self.faixa, pontos=((x, y),), **estilo)
 
     def _seguir_desenho(self, agora: QPointF) -> None:
@@ -1007,8 +1073,9 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
         if g["pressoes"] is not None:
             pressao = mesa().pressao()
             g["pressoes"].append(pressao if pressao is not None else g["pressoes"][-1])
-        self._nova = self._nova.com(pontos=tuple(g["pontos"]),
-                                    pressoes=tuple(g["pressoes"]) if g["pressoes"] is not None else ())
+        self._nova = self._nova.com(
+            pontos=tuple(g["pontos"]), pressoes=tuple(g["pressoes"]) if g["pressoes"] is not None else ()
+        )
 
     def _terminar_desenho(self) -> None:
         nova, self._nova, self._gesto = self._nova, None, None
@@ -1026,15 +1093,16 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
             if a.tipo != "desenho" or a.travada or a.id in self._escondidas:
                 continue
             g = self._geometria(a, t, tela)
-            if not g.ocupa.adjusted(-RAIO_DA_BORRACHA_PX, -RAIO_DA_BORRACHA_PX, RAIO_DA_BORRACHA_PX,
-                                    RAIO_DA_BORRACHA_PX).intersects(QRectF(de, para).normalized()
-                                                                     .adjusted(-1, -1, 1, 1)):
+            if not g.ocupa.adjusted(
+                -RAIO_DA_BORRACHA_PX, -RAIO_DA_BORRACHA_PX, RAIO_DA_BORRACHA_PX, RAIO_DA_BORRACHA_PX
+            ).intersects(QRectF(de, para).normalized().adjusted(-1, -1, 1, 1)):
                 continue
             # A distância entre o trecho da borracha e a linha: dos pontos de uma até a outra, nos dois sentidos.
-            perto = min(distancia_a_segmentos(de.x(), de.y(), g.linha_x, g.linha_y),
-                        distancia_a_segmentos(para.x(), para.y(), g.linha_x, g.linha_y),
-                        min((distancia_a_segmentos(px, py, xs, ys) for px, py in zip(g.linha_x, g.linha_y)),
-                            default=math.inf))
+            perto = min(
+                distancia_a_segmentos(de.x(), de.y(), g.linha_x, g.linha_y),
+                distancia_a_segmentos(para.x(), para.y(), g.linha_x, g.linha_y),
+                min((distancia_a_segmentos(px, py, xs, ys) for px, py in zip(g.linha_x, g.linha_y)), default=math.inf),
+            )
             if perto <= RAIO_DA_BORRACHA_PX + espessura(a) / 2:
                 self._escondidas.add(a.id)
         self.update()
@@ -1045,5 +1113,17 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
         self.update()
 
 
-__all__ = ["FERRAMENTAS", "FERRAMENTAS_DE_DESENHO", "FERRAMENTAS_DE_FORMA", "CamadaDeAnotacoes", "Cores",
-           "Geometria", "Mesa", "distancia", "geometria", "mesa", "mover", "pintar"]
+__all__ = [
+    "FERRAMENTAS",
+    "FERRAMENTAS_DE_DESENHO",
+    "FERRAMENTAS_DE_FORMA",
+    "CamadaDeAnotacoes",
+    "Cores",
+    "Geometria",
+    "Mesa",
+    "distancia",
+    "geometria",
+    "mesa",
+    "mover",
+    "pintar",
+]

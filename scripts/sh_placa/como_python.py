@@ -71,14 +71,14 @@ def rodar(argv: list[str]) -> int:
             if i + 1 >= len(argv):
                 sys.stderr.write("Argument expected for the -c option\n" + USO + "\n")
                 return 2
-            sys.argv = ["-c", *argv[i + 2:]]
+            sys.argv = ["-c", *argv[i + 2 :]]
             _executar(argv[i + 1], "<string>")
             return 0
         elif opcao == "-m":
             if i + 1 >= len(argv):
                 sys.stderr.write("Argument expected for the -m option\n" + USO + "\n")
                 return 2
-            sys.argv = [argv[i + 1], *argv[i + 2:]]
+            sys.argv = [argv[i + 1], *argv[i + 2 :]]
             runpy.run_module(argv[i + 1], run_name="__main__", alter_sys=True)
             return 0
         elif opcao not in OPCOES_SEM_EFEITO:

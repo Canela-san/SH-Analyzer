@@ -19,7 +19,7 @@ from sh_analyzer_gui.tema.tokens import TEMAS  # noqa: E402
 def ap(qapp):
     a = aparencia(qapp)
     yield a
-    a.aplicar("escuro")                      # a QApplication é a mesma em toda a sessão de testes
+    a.aplicar("escuro")  # a QApplication é a mesma em toda a sessão de testes
 
 
 @pytest.mark.parametrize("nome", ["escuro", "claro"])
@@ -53,7 +53,7 @@ def test_a_seta_das_caixas_de_escolha_e_a_do_tema():
         seta = arquivo_svg("baixo", tema.texto2)
         assert seta.as_posix() in gerar_qss(tema)
         assert f'stroke="{tema.texto2}"' in seta.read_text(encoding="utf-8")
-    assert arquivo_svg("baixo", "#ABCDEF") == arquivo_svg("baixo", "#abcdef")       # o mesmo arquivo
+    assert arquivo_svg("baixo", "#ABCDEF") == arquivo_svg("baixo", "#abcdef")  # o mesmo arquivo
     with pytest.raises(ValueError, match="cor"):
         arquivo_svg("baixo", "red")
     with pytest.raises(KeyError):
@@ -67,7 +67,7 @@ def test_cada_icone_e_desenhado_na_cor_pedida(qapp, nome):
     pintados = [imagem.pixelColor(x, y) for x in range(24) for y in range(24) if imagem.pixelColor(x, y).alpha() > 200]
     assert pintados, f"o ícone {nome} saiu transparente"
     assert all(c.red() > 200 and c.green() < 60 for c in pintados)
-    assert icones.icone(nome, "#ff0000", 24) is icone          # do cache
+    assert icones.icone(nome, "#ff0000", 24) is icone  # do cache
 
 
 def test_icone_desconhecido():
@@ -108,12 +108,12 @@ def test_fontes_embutidas_registram_e_se_escolhem(qapp):
 
     familias = registrar_fontes()
     for familia in ("Inter", "JetBrains Mono", "Atkinson Hyperlegible Next"):
-        assert familia in familias                                     # mesmo sem elas instaladas no sistema
+        assert familia in familias  # mesmo sem elas instaladas no sistema
     # Três famílias, no máximo (VIS-08): uma sans, uma mono e a opção de acessibilidade.
     assert len({f.familia for f in fontes.EMBUTIDAS}) <= 3
     assert fontes.familias_disponiveis("interface") == ["Inter", "Atkinson Hyperlegible Next"]
     assert fontes.familias_disponiveis("mono") == ["JetBrains Mono"]
-    for familia in ("Atkinson Hyperlegible Next",):                    # os quatro pesos que a interface usa
+    for familia in ("Atkinson Hyperlegible Next",):  # os quatro pesos que a interface usa
         assert {"Regular", "Medium", "SemiBold", "Bold"} <= set(fontes.QFontDatabase.styles(familia)), familia
     assert fonte_mono().family() == "JetBrains Mono" and fonte_da_interface().family() == "Inter"
     sistema = fontes.QFontDatabase.systemFont(fontes.QFontDatabase.SystemFont.GeneralFont).family()

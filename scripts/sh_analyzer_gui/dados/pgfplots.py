@@ -38,11 +38,34 @@ if TYPE_CHECKING:
 COMPAT = "1.18"
 MACRO_DA_PASTA = r"\shpastadosdados"
 _TRACEJADOS = {"-": "solid", "--": "dashed", ":": "dotted", "-.": "dashdotted"}
-_MARCADORES = {"o": "*", ".": "*", "s": "square*", "^": "triangle*", "v": "triangle*, mark options={rotate=180}",
-               "D": "diamond*", "d": "diamond*", "x": "x", "+": "+", "*": "asterisk"}
-_UNICODE = {"µ": r"\textmu{}", "μ": r"\textmu{}", "Ω": r"$\Omega$", "Δ": r"$\Delta$", "°": r"\textdegree{}",
-            "−": "-", "\u2009": r"\,", "\u202f": r"\,", "\u00a0": "~", "±": r"$\pm$", "×": r"$\times$",
-            "≈": r"$\approx$", "φ": r"$\varphi$", "θ": r"$\theta$"}
+_MARCADORES = {
+    "o": "*",
+    ".": "*",
+    "s": "square*",
+    "^": "triangle*",
+    "v": "triangle*, mark options={rotate=180}",
+    "D": "diamond*",
+    "d": "diamond*",
+    "x": "x",
+    "+": "+",
+    "*": "asterisk",
+}
+_UNICODE = {
+    "µ": r"\textmu{}",
+    "μ": r"\textmu{}",
+    "Ω": r"$\Omega$",
+    "Δ": r"$\Delta$",
+    "°": r"\textdegree{}",
+    "−": "-",
+    "\u2009": r"\,",
+    "\u202f": r"\,",
+    "\u00a0": "~",
+    "±": r"$\pm$",
+    "×": r"$\times$",
+    "≈": r"$\approx$",
+    "φ": r"$\varphi$",
+    "θ": r"$\theta$",
+}
 _ESPECIAIS = {"%": r"\%", "&": r"\&", "#": r"\#", "_": r"\_", "^": r"\^{}"}
 
 
@@ -51,8 +74,14 @@ def pasta_dos_dados(destino: Path) -> Path:
     return destino.with_name(destino.stem + "-dados")
 
 
-def gravar(pagina: PaginaDesenhada, figura: Figura, destino: Path | BinaryIO, *, criador: str = "SH-Analyzer",
-           proveniencia: Mapping | None = None) -> list[Path]:
+def gravar(
+    pagina: PaginaDesenhada,
+    figura: Figura,
+    destino: Path | BinaryIO,
+    *,
+    criador: str = "SH-Analyzer",
+    proveniencia: Mapping | None = None,
+) -> list[Path]:
     """Grava o ``.tex`` (num caminho: com a pasta das tabelas ao lado; num arquivo aberto: com os dados dentro).
     Devolve os arquivos gravados."""
     if isinstance(destino, (str, Path)):
@@ -73,8 +102,15 @@ def gravar(pagina: PaginaDesenhada, figura: Figura, destino: Path | BinaryIO, *,
     return []
 
 
-def codigo(pagina: PaginaDesenhada, figura: Figura, *, tabelas: dict[str, str] | None, pasta: str = "",
-           criador: str = "SH-Analyzer", proveniencia: Mapping | None = None) -> str:
+def codigo(
+    pagina: PaginaDesenhada,
+    figura: Figura,
+    *,
+    tabelas: dict[str, str] | None,
+    pasta: str = "",
+    criador: str = "SH-Analyzer",
+    proveniencia: Mapping | None = None,
+) -> str:
     """O ``.tex`` da página. ``tabelas`` (nome -> CSV) recebe os dados das curvas, citados pela pasta; ``None``:
     os dados dentro do código."""
     with no_estilo(pagina.rc):
@@ -113,6 +149,7 @@ def _mm(v: float) -> str:
 
 def _cor(cor) -> str:
     from matplotlib.colors import to_rgba
+
     r, g, b, _a = to_rgba(cor)
     return f"{{rgb,1:red,{r:.4f};green,{g:.4f};blue,{b:.4f}}}"
 
@@ -144,7 +181,7 @@ class _Escritor:
 
     def escrever(self) -> str:
         e = self.linhas.append
-        e(f"% {self.criador}: a figura \"{self.figura.nome}\" em pgfplots ({self.largura:g} x {self.altura:g} mm).")
+        e(f'% {self.criador}: a figura "{self.figura.nome}" em pgfplots ({self.largura:g} x {self.altura:g} mm).')
         e(f"% No preâmbulo: \\usepackage{{pgfplots}} \\pgfplotsset{{compat={COMPAT}}}")
         if self.tabelas is not None:
             e(f"% Os dados de cada curva: {self.pasta}/*.csv (x,y). De outra pasta, defina antes do \\input:")
@@ -176,6 +213,7 @@ class _Escritor:
 
     def _eixo(self, ax, nome: str) -> None:
         from matplotlib.collections import PolyCollection
+
         e = self.linhas.append
         if not ax.get_visible():
             return
@@ -183,8 +221,13 @@ class _Escritor:
             e(f"% {nome}: o painel de imagem fica de fora (ponha a imagem com \\includegraphics)")
             return
         x0, y0, largura, altura = self._posicao(ax)
-        opcoes = [f"at={{({_mm(x0)},{_mm(y0)})}}", "anchor=south west", "scale only axis",
-                  f"width={_mm(largura)}", f"height={_mm(altura)}"]
+        opcoes = [
+            f"at={{({_mm(x0)},{_mm(y0)})}}",
+            "anchor=south west",
+            "scale only axis",
+            f"width={_mm(largura)}",
+            f"height={_mm(altura)}",
+        ]
         (xmin, xmax), (ymin, ymax) = ax.get_xlim(), ax.get_ylim()
         opcoes += [f"xmin={_num(xmin)}", f"xmax={_num(xmax)}", f"ymin={_num(ymin)}", f"ymax={_num(ymax)}"]
         rc = self.pagina.rc
@@ -197,14 +240,16 @@ class _Escritor:
                 opcoes.append("minor grid style={densely dashed, gray!15}")
         if rc.get("xtick.minor.visible"):
             opcoes.append("minor tick num=1")
-        opcoes += ["unbounded coords=jump", "clip mode=individual"]    # os textos podem sair do eixo
+        opcoes += ["unbounded coords=jump", "clip mode=individual"]  # os textos podem sair do eixo
         for letra, eixo, limites in (("x", ax.xaxis, (xmin, xmax)), ("y", ax.yaxis, (ymin, ymax))):
             log = eixo.get_scale() == "log"
             if log:
                 opcoes.append(f"{letra}mode=log")
             else:
                 lo, hi = sorted(limites)
-                marcas = [v for v in eixo.get_majorticklocs() if lo - 1e-12 * abs(hi - lo) <= v <= hi + 1e-12 * abs(hi - lo)]
+                marcas = [
+                    v for v in eixo.get_majorticklocs() if lo - 1e-12 * abs(hi - lo) <= v <= hi + 1e-12 * abs(hi - lo)
+                ]
                 if marcas:
                     opcoes.append(f"{letra}tick={{{','.join(_num(v) for v in marcas)}}}")
             if not any(r.get_visible() and r.get_text() for r in eixo.get_ticklabels()):
@@ -223,7 +268,7 @@ class _Escritor:
             if all(n in disponiveis for n in nomes):
                 nomes_na_legenda = nomes
                 opcoes += self._opcoes_da_legenda(legenda, ax)
-            else:                                   # a legenda única, com os traços de outros painéis: na página
+            else:  # a legenda única, com os traços de outros painéis: na página
                 self.legendas_da_pagina.append(legenda)
         e(f"% {nome}")
         e(r"\begin{axis}[" + ",\n  ".join(opcoes) + "]")
@@ -285,8 +330,11 @@ class _Escritor:
         marcador = linha.get_marker()
         indices = self._marcadores(linha, ax, x, y) if marcador not in ("None", "none", "", " ", None) else None
         if indices is not None and len(indices):
-            estilo += [f"mark={_MARCADORES.get(marcador, '*')}", f"mark size={linha.get_markersize() / 2:.3g}pt",
-                       "mark options={solid}"]
+            estilo += [
+                f"mark={_MARCADORES.get(marcador, '*')}",
+                f"mark size={linha.get_markersize() / 2:.3g}pt",
+                "mark options={solid}",
+            ]
             if len(indices) < len(x):
                 estilo.append(f"mark indices={{{','.join(str(i + 1) for i in indices)}}}")
         else:
@@ -338,13 +386,14 @@ class _Escritor:
 
     def _retangulo(self, patch, ax) -> None:
         from matplotlib.patches import Rectangle
+
         if not isinstance(patch, Rectangle) or not patch.get_visible():
             return
         ymin, ymax = ax.get_ylim()
         x0, largura = patch.get_x(), patch.get_width()
         y0, altura = patch.get_y(), patch.get_height()
         transformacao = patch.get_transform()
-        if transformacao != ax.transData:              # a região (o axvspan): o x nos dados, o y no eixo todo
+        if transformacao != ax.transData:  # a região (o axvspan): o x nos dados, o y no eixo todo
             y0, altura = ymin, ymax - ymin
         cor_de_dentro = patch.get_facecolor()
         estilo = []
@@ -355,8 +404,10 @@ class _Escritor:
             estilo += [f"draw={_cor(borda)}", f"line width={patch.get_linewidth():.3g}pt"]
         if not estilo:
             return
-        self.linhas.append(f"\\path[{', '.join(estilo)}] (axis cs:{_num(x0)},{_num(y0)}) rectangle "
-                           f"(axis cs:{_num(x0 + largura)},{_num(y0 + altura)});")
+        self.linhas.append(
+            f"\\path[{', '.join(estilo)}] (axis cs:{_num(x0)},{_num(y0)}) rectangle "
+            f"(axis cs:{_num(x0 + largura)},{_num(y0 + altura)});"
+        )
 
     def _area(self, colecao: PolyCollection, nome: str) -> None:
         cores = colecao.get_facecolor()
@@ -369,11 +420,13 @@ class _Escritor:
             if len(v) < 3:
                 continue
             tabela = self._tabela(nome, ("x", "y"), (v[:, 0], v[:, 1]))
-            self.linhas.append(f"\\addplot[draw=none, fill={_cor(cor)}, fill opacity={alfa:.3g}, forget plot]\n"
-                               f"  {tabela} -- cycle;")
+            self.linhas.append(
+                f"\\addplot[draw=none, fill={_cor(cor)}, fill opacity={alfa:.3g}, forget plot]\n  {tabela} -- cycle;"
+            )
 
     def _texto(self, texto, ax) -> None:
         from matplotlib.text import Annotation
+
         if not texto.get_visible() or not texto.get_text().strip():
             return
         ha, va = texto.get_horizontalalignment(), texto.get_verticalalignment()
@@ -385,27 +438,32 @@ class _Escritor:
             if texto.arrow_patch is not None and texto.xyann is not None:
                 saida = self._lugar(texto.xyann, texto.anncoords, ax, base=alvo)
                 if saida is not None:
-                    dupla = type(texto.arrow_patch.get_arrowstyle()).__name__.endswith("AB")   # "<|-|>", "<->"
+                    dupla = type(texto.arrow_patch.get_arrowstyle()).__name__.endswith("AB")  # "<|-|>", "<->"
                     seta = "<->" if dupla else "->"
                     self.linhas.append(f"\\draw[{seta}, color={cor}] {saida} -- {alvo};")
                     alvo = saida
             elif texto.anncoords == "offset points" and texto.xyann is not None:
                 dx, dy = texto.xyann
-                self.linhas.append(f"\\node[anchor={_ancora(ha, va)}, text={cor}, xshift={dx:.3g}pt, "
-                                   f"yshift={dy:.3g}pt, inner sep=1pt] at {alvo} {{{self.t(texto.get_text())}}};")
+                self.linhas.append(
+                    f"\\node[anchor={_ancora(ha, va)}, text={cor}, xshift={dx:.3g}pt, "
+                    f"yshift={dy:.3g}pt, inner sep=1pt] at {alvo} {{{self.t(texto.get_text())}}};"
+                )
                 return
-            self.linhas.append(f"\\node[anchor={_ancora(ha, va)}, text={cor}, inner sep=1pt] at {alvo} "
-                               f"{{{self.t(texto.get_text())}}};")
+            self.linhas.append(
+                f"\\node[anchor={_ancora(ha, va)}, text={cor}, inner sep=1pt] at {alvo} {{{self.t(texto.get_text())}}};"
+            )
             return
-        lugar = self._lugar(texto.get_position(), "axes fraction" if texto.get_transform() == ax.transAxes
-                            else "data", ax)
-        self.linhas.append(f"\\node[anchor={_ancora(ha, va)}, text={cor}, inner sep=1pt] at {lugar} "
-                           f"{{{self.t(texto.get_text())}}};")
+        lugar = self._lugar(
+            texto.get_position(), "axes fraction" if texto.get_transform() == ax.transAxes else "data", ax
+        )
+        self.linhas.append(
+            f"\\node[anchor={_ancora(ha, va)}, text={cor}, inner sep=1pt] at {lugar} {{{self.t(texto.get_text())}}};"
+        )
 
     def _lugar(self, xy, coordenadas, ax, base: str | None = None) -> str | None:
         """Um ponto do Matplotlib no sistema do pgfplots (``None``: um sistema que não se traduz)."""
         x, y = xy
-        if isinstance(coordenadas, tuple):              # ("data", "axes fraction"): a região, no alto do eixo
+        if isinstance(coordenadas, tuple):  # ("data", "axes fraction"): a região, no alto do eixo
             (ymin, ymax) = ax.get_ylim()
             if coordenadas == ("data", "axes fraction"):
                 return f"(axis cs:{_num(x)},{_num(ymin + y * (ymax - ymin))})"
@@ -427,13 +485,16 @@ class _Escritor:
         if not texto.get_visible() or not texto.get_text().strip():
             return
         x, y = texto.get_position()
-        self.linhas.append(f"\\node[anchor={_ancora(texto.get_horizontalalignment(), texto.get_verticalalignment())}, "
-                           f"text={_cor(texto.get_color())}, inner sep=1pt] at ({_mm(x * self.largura)},"
-                           f"{_mm(y * self.altura)}) {{{self.t(texto.get_text())}}};")
+        self.linhas.append(
+            f"\\node[anchor={_ancora(texto.get_horizontalalignment(), texto.get_verticalalignment())}, "
+            f"text={_cor(texto.get_color())}, inner sep=1pt] at ({_mm(x * self.largura)},"
+            f"{_mm(y * self.altura)}) {{{self.t(texto.get_text())}}};"
+        )
 
     def _legenda_da_pagina(self, legenda) -> None:
         """A legenda única da figura: uma tabela de amostras e nomes, no lugar dela."""
         from matplotlib.lines import Line2D
+
         if not legenda.get_visible():
             return
         caixa = legenda.get_window_extent(self.renderizador)
@@ -449,11 +510,13 @@ class _Escritor:
             else:
                 desenho = ""
             entradas.append(f"{desenho} & {self.t(rotulo.get_text())}")
-        linhas = [" & ".join(entradas[i:i + colunas]) for i in range(0, len(entradas), colunas)]
+        linhas = [" & ".join(entradas[i : i + colunas]) for i in range(0, len(entradas), colunas)]
         formato = "@{}" + "l@{\\ }l@{\\quad}" * colunas + "@{}"
         corpo = " ".join(linha + r" \\" for linha in linhas)
-        self.linhas.append(f"\\node[anchor=center, inner sep=0pt] at ({_mm(x)},{_mm(y)}) "
-                           f"{{\\begin{{tabular}}{{{formato}}}{corpo}\\end{{tabular}}}};")
+        self.linhas.append(
+            f"\\node[anchor=center, inner sep=0pt] at ({_mm(x)},{_mm(y)}) "
+            f"{{\\begin{{tabular}}{{{formato}}}{corpo}\\end{{tabular}}}};"
+        )
 
 
 __all__ = ["COMPAT", "MACRO_DA_PASTA", "codigo", "gravar", "pasta_dos_dados", "texto_para_o_latex"]

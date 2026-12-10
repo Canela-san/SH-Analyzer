@@ -113,6 +113,7 @@ def test_o_painel_solto_translucido(janela):  # noqa: F811
 
 # ------------------------------------------------------------------ a paleta, os atalhos e as novidades
 
+
 def test_a_paleta_busca_as_vistas_os_tracos_as_anotacoes_e_as_paginas(janela, tmp_path, monkeypatch):  # noqa: F811
     from dataclasses import replace as substituir
 
@@ -120,7 +121,9 @@ def test_a_paleta_busca_as_vistas_os_tracos_as_anotacoes_e_as_paginas(janela, tm
     from sh_analyzer_gui.modelo.comandos import MudarAnotacoes
 
     (v,) = _vistas(janela, "Rede de casa")
-    janela.projeto.pilha.push(MudarAnotacoes(v, (Anotacao("n1", "texto", 0.01, 1.0, texto="o pico estranho"),), texto="Anotar"))
+    janela.projeto.pilha.push(
+        MudarAnotacoes(v, (Anotacao("n1", "texto", 0.01, 1.0, texto="o pico estranho"),), texto="Anotar")
+    )
     pasta = tmp_path / "caderno"
     pasta.mkdir()
     (pasta / "bancada.md").write_text("# Medição de quinta\n\nnotas\n", encoding="utf-8")
@@ -196,7 +199,7 @@ def test_o_que_ha_de_novo(janela, monkeypatch):  # noqa: F811
     preferencias.trocar_a_versao_aberta("0.9.1")
     janela._novidades_da_atualizacao()
     cartao = janela.cartao_de_novidades
-    abertura = secao.splitlines()[0][:30]   # o começo das novidades, que mudam a cada versão
+    abertura = secao.splitlines()[0][:30]  # o começo das novidades, que mudam a cada versão
     assert cartao.isVisible() and "0.10.0" in cartao.titulo.text() and abertura in cartao.texto.toPlainText()
     assert preferencias.trocar_a_versao_aberta("0.10.0") == "0.10.0"
     cartao.fechar.click()
@@ -206,6 +209,7 @@ def test_o_que_ha_de_novo(janela, monkeypatch):  # noqa: F811
 
 
 # ------------------------------------------------------------------ a vista numa janela própria
+
 
 def test_a_vista_numa_janela_propria_e_de_volta(janela, qtbot):  # noqa: F811
     from PySide6.QtCore import QPoint, QPointF, Qt
@@ -236,11 +240,18 @@ def test_a_vista_numa_janela_propria_e_de_volta(janela, qtbot):  # noqa: F811
     # A aba solta longe da barra também abre a janela; a vista que sai do projeto a fecha.
     barra = janela.vistas.tabBar()
     centro = barra.tabRect(1).center()
-    for tipo, ponto in ((QMouseEvent.Type.MouseButtonPress, centro), (QMouseEvent.Type.MouseButtonRelease,
-                                                                        QPoint(centro.x(), barra.height() + 120))):
-        evento = QMouseEvent(tipo, QPointF(ponto), QPointF(barra.mapToGlobal(ponto)), Qt.MouseButton.LeftButton,
-                             Qt.MouseButton.LeftButton if tipo == QMouseEvent.Type.MouseButtonPress
-                             else Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier)
+    for tipo, ponto in (
+        (QMouseEvent.Type.MouseButtonPress, centro),
+        (QMouseEvent.Type.MouseButtonRelease, QPoint(centro.x(), barra.height() + 120)),
+    ):
+        evento = QMouseEvent(
+            tipo,
+            QPointF(ponto),
+            QPointF(barra.mapToGlobal(ponto)),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton if tipo == QMouseEvent.Type.MouseButtonPress else Qt.MouseButton.NoButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
         janela.vistas.eventFilter(barra, evento)
     qtbot.waitUntil(lambda: area.em_janela(b), timeout=2000)
     propria_b = area._janelas[area.widget_da_vista(b)]

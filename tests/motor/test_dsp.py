@@ -62,12 +62,14 @@ class TestFundamental:
         return np.sin(2 * np.pi * f0 * t) + 0.1 * np.sin(2 * np.pi * 3000 * t)
 
     def test_estima_a_frequencia_com_precisao(self):
-        assert estimar_frequencia_fundamental(self.sinal_50hz(49.8), FS, 40, 70) == pytest.approx(49.8, abs=0.05)  # estimador FFT + parábola: ~0,02 Hz de erro em 1 s de captura
+        assert estimar_frequencia_fundamental(self.sinal_50hz(49.8), FS, 40, 70) == pytest.approx(
+            49.8, abs=0.05
+        )  # estimador FFT + parábola: ~0,02 Hz de erro em 1 s de captura
 
     def test_corte_em_ciclos_inteiros(self):
         sinal, i0, i1, f0, n = recortar_ciclos_inteiros(self.sinal_50hz(), FS, 40, 70, 10)
         assert n == 10 and f0 == pytest.approx(50.0, abs=0.01)
-        assert len(sinal) == i1 - i0                      # sinal[i0:i1]: o fim é exclusivo
+        assert len(sinal) == i1 - i0  # sinal[i0:i1]: o fim é exclusivo
         assert len(sinal) / FS == pytest.approx(10 / f0, rel=1e-3)
 
     def test_poucos_dados_viram_erro_de_dominio(self):
@@ -77,7 +79,7 @@ class TestFundamental:
     def test_refino_parabolico_recupera_pico_entre_bins(self):
         n = 20_000
         t = np.arange(n) / FS
-        f_real = 10_037.0                                     # cai entre dois bins (resolução 10 Hz)
+        f_real = 10_037.0  # cai entre dois bins (resolução 10 Hz)
         _, db = calcular_espectro(np.sin(2 * np.pi * f_real * t), FS, "hann", 8.6, "tom")
         i = int(np.argmax(db))
         delta, amp_db = refinar_pico_parabolico(db, i)
@@ -125,7 +127,7 @@ class TestEspectro:
         assert db[1:6].max() < np.median(db[10:2000]) + 20
         _, db, _ = calcular_espectro_welch(y, FS, janela, 8.6, 100.0, 0.5, "tom")
         assert db[1:3].max() < np.median(db[5:200]) + 20
-        assert db[395] > -20                                          # o tom de 39,5 kHz continua lá
+        assert db[395] > -20  # o tom de 39,5 kHz continua lá
 
     def test_welch_modo_ruido_psd_nao_depende_da_resolucao(self):
         x = np.random.default_rng(3).normal(0, 1.0, int(FS * 2))
@@ -133,7 +135,7 @@ class TestEspectro:
         for res in (200.0, 800.0):
             _, db, _ = calcular_espectro_welch(x, FS, "hann", 8.6, res, 0.5, "ruido")
             medias.append(np.mean(db[5:-5]))
-        assert medias[0] == pytest.approx(medias[1], abs=0.5)         # PSD de ruído branco é plana e invariante
+        assert medias[0] == pytest.approx(medias[1], abs=0.5)  # PSD de ruído branco é plana e invariante
 
     def test_agrupar_em_bandas(self):
         freqs = np.arange(0, 10_000, 10.0)
@@ -145,9 +147,9 @@ class TestEspectro:
     def test_limiar_de_picos_e_distancia_minima(self):
         freqs = np.arange(0, 20_000, 10.0)
         db = np.full_like(freqs, -100.0)
-        db[500] = -20.0     # 5 kHz
-        db[510] = -30.0     # 5,1 kHz, a menos de 500 Hz do maior -> suprimido
-        db[1500] = -50.0    # 15 kHz
+        db[500] = -20.0  # 5 kHz
+        db[510] = -30.0  # 5,1 kHz, a menos de 500 Hz do maior -> suprimido
+        db[1500] = -50.0  # 15 kHz
         picos = encontrar_picos_espectro(freqs, db, 1000.0, 19_000.0, -60.0, 500.0)
         assert [round(p["frequencia_hz"]) for p in picos] == [5000, 15000]
 
@@ -157,14 +159,14 @@ class TestNiveisPorBanda:
 
     @pytest.mark.parametrize("janela", ["boxcar", "hann", "flattop", "blackmanharris"])
     def test_tom_e_ruido_dao_o_rms_do_seno_com_qualquer_janela(self, janela):
-        fs, n, f0, amp = 100_000.0, 1 << 16, 5_013.7, 1.0      # tom fora do centro do bin, de propósito
+        fs, n, f0, amp = 100_000.0, 1 << 16, 5_013.7, 1.0  # tom fora do centro do bin, de propósito
         t = np.arange(n) / fs
         sinal = amp * np.sin(2 * np.pi * f0 * t)
-        esperado = 20 * np.log10(amp / np.sqrt(2))              # -3,01 dB: RMS de um seno de pico 1
+        esperado = 20 * np.log10(amp / np.sqrt(2))  # -3,01 dB: RMS de um seno de pico 1
         for modo in ("tom", "ruido"):
             freqs, db = calcular_espectro(sinal, fs, janela, 8.6, modo)
             f_b, db_b = agrupar_em_bandas(freqs, db, 1000.0, modo, enbw=enbw_bins(janela, n, 8.6))
-            banda = int(np.argmin(np.abs(f_b - 5_500.0)))       # a banda [5 kHz, 6 kHz)
+            banda = int(np.argmin(np.abs(f_b - 5_500.0)))  # a banda [5 kHz, 6 kHz)
             assert db_b[banda] == pytest.approx(esperado, abs=0.05), (janela, modo)
 
     def test_welch_em_tom_tambem_bate_com_o_rms(self):
@@ -172,8 +174,9 @@ class TestNiveisPorBanda:
         t = np.arange(400_000) / fs
         sinal = 0.5 * np.sin(2 * np.pi * f0 * t)
         freqs, db, _ = calcular_espectro_welch(sinal, fs, "flattop", 8.6, 100.0, 0.5, "tom")
-        f_b, db_b = agrupar_em_bandas(freqs, db, 2000.0, "tom",
-                                      enbw=enbw_bins("flattop", tamanho_segmento_welch(fs, 100.0), 8.6))
+        f_b, db_b = agrupar_em_bandas(
+            freqs, db, 2000.0, "tom", enbw=enbw_bins("flattop", tamanho_segmento_welch(fs, 100.0), 8.6)
+        )
         banda = int(np.argmin(np.abs(f_b - 13_000.0)))
         assert db_b[banda] == pytest.approx(20 * np.log10(0.5 / np.sqrt(2)), abs=0.05)
 

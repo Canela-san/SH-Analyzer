@@ -11,7 +11,7 @@ from test_gui_vistas_de_analise import janela, tracos  # noqa: E402,F401
 
 
 def test_o_nome_que_a_dica_da():
-    assert nome_da_dica("Ajustar tudo (F)") == "Ajustar tudo (F)"            # só os atalhos com tecla de controle
+    assert nome_da_dica("Ajustar tudo (F)") == "Ajustar tudo (F)"  # só os atalhos com tecla de controle
     assert nome_da_dica("Copiar a tabela (Ctrl+C)") == "Copiar a tabela"
     assert nome_da_dica("<b>Cursores</b>\nLiga os dois cursores") == "Cursores"
     assert nome_da_dica("") == ""
@@ -19,8 +19,11 @@ def test_o_nome_que_a_dica_da():
 
 def test_os_botoes_so_com_icone_tem_nome(janela, tracos, qtbot):  # noqa: F811
     qtbot.wait(50)
-    mudos = [b for b in janela.findChildren(QAbstractButton)
-             if b.isVisible() and not b.text().strip() and b.toolTip().strip() and not b.accessibleName()]
+    mudos = [
+        b
+        for b in janela.findChildren(QAbstractButton)
+        if b.isVisible() and not b.text().strip() and b.toolTip().strip() and not b.accessibleName()
+    ]
     assert not mudos, [b.toolTip() for b in mudos][:5]
     botao = QToolButton(janela)
     botao.setAccessibleName("Meu nome")

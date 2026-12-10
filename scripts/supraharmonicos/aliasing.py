@@ -34,13 +34,13 @@ class Pico:
 class Componente:
     """Um componente de entrada visto nas duas capturas (ou só numa, quando ``em_a``/``em_b`` é ``None``)."""
 
-    frequencia_entrada_hz: float | None   # None: sem par na outra captura, a entrada não pôde ser deduzida
+    frequencia_entrada_hz: float | None  # None: sem par na outra captura, a entrada não pôde ser deduzida
     em_a: Pico | None
     em_b: Pico | None
-    real_em_a: bool = False               # a entrada está onde o pico aparece em A (não é imagem em A)
+    real_em_a: bool = False  # a entrada está onde o pico aparece em A (não é imagem em A)
     real_em_b: bool = False
-    ambiguas_hz: list[float] = field(default_factory=list)   # outras entradas que explicam o mesmo par
-    amplitudes_batem: bool = True         # a diferença de amplitude entre A e B está dentro da tolerância
+    ambiguas_hz: list[float] = field(default_factory=list)  # outras entradas que explicam o mesmo par
+    amplitudes_batem: bool = True  # a diferença de amplitude entre A e B está dentro da tolerância
 
     @property
     def diferenca_db(self) -> float | None:
@@ -88,20 +88,30 @@ def entradas_possiveis(f_observada_hz: float, fs_hz: float, f_max_entrada_hz: fl
     return candidatas
 
 
-def picos_do_sinal(sinal: np.ndarray, fs_hz: float, f_min_hz: float, f_max_hz: float, acima_do_piso_db: float,
-                   resolucao_hz: float, distancia_minima_hz: float, janela: str = "hann",
-                   kaiser_beta: float = 8.6) -> tuple[list[Pico], float]:
+def picos_do_sinal(
+    sinal: np.ndarray,
+    fs_hz: float,
+    f_min_hz: float,
+    f_max_hz: float,
+    acima_do_piso_db: float,
+    resolucao_hz: float,
+    distancia_minima_hz: float,
+    janela: str = "hann",
+    kaiser_beta: float = 8.6,
+) -> tuple[list[Pico], float]:
     """Picos do espectro médio (Welch, amplitude de tom) entre ``f_min_hz`` e ``f_max_hz`` que passam
     ``acima_do_piso_db`` da mediana do espectro nessa faixa (o piso: não depende da unidade nem da faixa do ADC).
     Devolve os picos e o piso, em dB."""
-    freqs, amplitude_db, _ = calcular_espectro_welch(np.asarray(sinal, dtype=np.float64), fs_hz, janela, kaiser_beta,
-                                                      resolucao_hz, 0.5, modo="tom")
+    freqs, amplitude_db, _ = calcular_espectro_welch(
+        np.asarray(sinal, dtype=np.float64), fs_hz, janela, kaiser_beta, resolucao_hz, 0.5, modo="tom"
+    )
     faixa = (freqs >= f_min_hz) & (freqs <= f_max_hz)
     if not np.any(faixa):
         return [], float("nan")
     piso = float(np.median(amplitude_db[faixa]))
-    achados = encontrar_picos_espectro(freqs, amplitude_db, f_min_hz, f_max_hz, piso + acima_do_piso_db,
-                                       distancia_minima_hz)
+    achados = encontrar_picos_espectro(
+        freqs, amplitude_db, f_min_hz, f_max_hz, piso + acima_do_piso_db, distancia_minima_hz
+    )
     return [Pico(p["frequencia_hz"], p["amplitude_db"]) for p in achados], piso
 
 
@@ -111,9 +121,17 @@ def _mais_proximo(picos: list[Pico], f_hz: float) -> int | None:
     return int(np.argmin([abs(p.frequencia_hz - f_hz) for p in picos]))
 
 
-def parear(picos_a: list[Pico], fs_a_hz: float, faixa_a: tuple[float, float],
-           picos_b: list[Pico], fs_b_hz: float, faixa_b: tuple[float, float],
-           tolerancia_hz: float, tolerancia_db: float, f_max_entrada_hz: float) -> list[Componente]:
+def parear(
+    picos_a: list[Pico],
+    fs_a_hz: float,
+    faixa_a: tuple[float, float],
+    picos_b: list[Pico],
+    fs_b_hz: float,
+    faixa_b: tuple[float, float],
+    tolerancia_hz: float,
+    tolerancia_db: float,
+    f_max_entrada_hz: float,
+) -> list[Componente]:
     """Explica cada pico de A e de B por uma frequência de entrada.
 
     Para cada pico de A, cada entrada possível (k·fs_A ± f, até ``f_max_entrada_hz``) prevê onde ela apareceria em
@@ -132,8 +150,10 @@ def parear(picos_a: list[Pico], fs_a_hz: float, faixa_a: tuple[float, float],
             if j is None or abs(picos_b[j].frequencia_hz - previsto_b) > tolerancia_hz:
                 continue
             # A entrada pelo lado de B (a candidata de B mais perto da de A), e a média das duas.
-            pelo_b = min(entradas_possiveis(picos_b[j].frequencia_hz, fs_b_hz, f_max_entrada_hz + fs_b_hz),
-                         key=lambda f: abs(f - f_entrada))
+            pelo_b = min(
+                entradas_possiveis(picos_b[j].frequencia_hz, fs_b_hz, f_max_entrada_hz + fs_b_hz),
+                key=lambda f: abs(f - f_entrada),
+            )
             diferenca = abs(a.amplitude_db - picos_b[j].amplitude_db)
             hipoteses.append((diferenca > tolerancia_db, f_entrada, i, j, 0.5 * (f_entrada + pelo_b)))
     hipoteses.sort(key=lambda h: (h[0], h[1]))
@@ -147,20 +167,31 @@ def parear(picos_a: list[Pico], fs_a_hz: float, faixa_a: tuple[float, float],
         usados_a.add(i)
         usados_b.add(j)
         outras = sorted({h[4] for h in hipoteses if h[2] == i and h[3] == j and abs(h[4] - f_entrada) > tolerancia_hz})
-        componentes.append(Componente(f_entrada, picos_a[i], picos_b[j],
-                                      real_em_a=abs(f_entrada - picos_a[i].frequencia_hz) <= tolerancia_hz,
-                                      real_em_b=abs(f_entrada - picos_b[j].frequencia_hz) <= tolerancia_hz,
-                                      ambiguas_hz=outras, amplitudes_batem=not amplitude_difere))
+        componentes.append(
+            Componente(
+                f_entrada,
+                picos_a[i],
+                picos_b[j],
+                real_em_a=abs(f_entrada - picos_a[i].frequencia_hz) <= tolerancia_hz,
+                real_em_b=abs(f_entrada - picos_b[j].frequencia_hz) <= tolerancia_hz,
+                ambiguas_hz=outras,
+                amplitudes_batem=not amplitude_difere,
+            )
+        )
     componentes += [Componente(None, a, None) for i, a in enumerate(picos_a) if i not in usados_a]
     componentes += [Componente(None, None, b) for j, b in enumerate(picos_b) if j not in usados_b]
-    componentes.sort(key=lambda c: (c.frequencia_entrada_hz is None,
-                                    c.frequencia_entrada_hz if c.frequencia_entrada_hz is not None
-                                    else (c.em_a or c.em_b).frequencia_hz))
+    componentes.sort(
+        key=lambda c: (
+            c.frequencia_entrada_hz is None,
+            c.frequencia_entrada_hz if c.frequencia_entrada_hz is not None else (c.em_a or c.em_b).frequencia_hz,
+        )
+    )
     return componentes
 
 
-def entradas_ambiguas(fs_a_hz: float, fs_b_hz: float, f_max_hz: float, f_max_entrada_hz: float,
-                      tolerancia_hz: float) -> list[tuple[float, float]]:
+def entradas_ambiguas(
+    fs_a_hz: float, fs_b_hz: float, f_max_hz: float, f_max_entrada_hz: float, tolerancia_hz: float
+) -> list[tuple[float, float]]:
     """Os pares (onde aparece, entrada) em que uma entrada cai no MESMO lugar x nas duas taxas, com x abaixo de
     ``f_max_hz`` e das duas Nyquist: ali as duas capturas não separam a imagem de um componente real em x. Vêm de
     f = k_a·fs_a + x = k_b·fs_b − x (ou o contrário), isto é, f = (k_a·fs_a + k_b·fs_b)/2 e x = |k_a·fs_a − k_b·fs_b|/2.
@@ -173,7 +204,10 @@ def entradas_ambiguas(fs_a_hz: float, fs_b_hz: float, f_max_hz: float, f_max_ent
             x = abs(k_a * fs_a_hz - k_b * fs_b_hz) / 2
             if entrada > f_max_entrada_hz or not 0 < x <= min(f_max_hz, nyquist) or entrada - x <= tolerancia_hz:
                 continue
-            if abs(dobrar(entrada, fs_a_hz) - x) <= tolerancia_hz and abs(dobrar(entrada, fs_b_hz) - x) <= tolerancia_hz:
+            if (
+                abs(dobrar(entrada, fs_a_hz) - x) <= tolerancia_hz
+                and abs(dobrar(entrada, fs_b_hz) - x) <= tolerancia_hz
+            ):
                 achados.add((round(x, 3), round(entrada, 3)))
     return sorted(achados)
 
@@ -186,11 +220,11 @@ class ComponenteMulti:
     """Um componente de entrada visto em N >= 2 capturas (a 1ª é a referência dos pares)."""
 
     frequencia_entrada_hz: float | None
-    picos: list[Pico | None]                 # um por captura; None = sem pico ali
-    reais: list[bool]                        # o pico de cada captura está na própria entrada (não é imagem)
+    picos: list[Pico | None]  # um por captura; None = sem pico ali
+    reais: list[bool]  # o pico de cada captura está na própria entrada (não é imagem)
     ambiguas_hz: list[float] = field(default_factory=list)
     amplitudes_batem: bool = True
-    taxas_discordam: bool = False            # os pares apontaram entradas diferentes (a emissão mudou?)
+    taxas_discordam: bool = False  # os pares apontaram entradas diferentes (a emissão mudou?)
 
     @property
     def diagnostico(self) -> str:
@@ -228,8 +262,9 @@ class ComponenteMulti:
 def _aceitas_por_todos(hipoteses: list[list[float]], tolerancia_hz: float) -> tuple[list[float], bool]:
     """As entradas da 1ª hipótese que todos os pares aceitam, em ordem; sem nenhuma, todas as da 1ª, e ``True``: as
     taxas discordam."""
-    aceitas = sorted(f for f in hipoteses[0]
-                     if all(any(abs(f - g) <= tolerancia_hz for g in outras) for outras in hipoteses[1:]))
+    aceitas = sorted(
+        f for f in hipoteses[0] if all(any(abs(f - g) <= tolerancia_hz for g in outras) for outras in hipoteses[1:])
+    )
     if aceitas:
         return aceitas, False
     return sorted(hipoteses[0]), True
@@ -238,18 +273,32 @@ def _aceitas_por_todos(hipoteses: list[list[float]], tolerancia_hz: float) -> tu
 def _os_que_sobraram(picos: list[list[Pico]], usados: list[set[int]]) -> list[ComponenteMulti]:
     """Os picos das outras capturas que nenhum par usou: um componente sozinho cada."""
     n = len(picos)
-    return [ComponenteMulti(None, [p if m == k else None for m in range(n)], [False] * n)
-            for k in range(1, n) for j, p in enumerate(picos[k]) if j not in usados[k]]
+    return [
+        ComponenteMulti(None, [p if m == k else None for m in range(n)], [False] * n)
+        for k in range(1, n)
+        for j, p in enumerate(picos[k])
+        if j not in usados[k]
+    ]
 
 
-def parear_varias(picos: list[list[Pico]], fs_hz: list[float], faixas: list[tuple[float, float]],
-                  tolerancia_hz: float, tolerancia_db: float, f_max_entrada_hz: float) -> list[ComponenteMulti]:
+def parear_varias(
+    picos: list[list[Pico]],
+    fs_hz: list[float],
+    faixas: list[tuple[float, float]],
+    tolerancia_hz: float,
+    tolerancia_db: float,
+    f_max_entrada_hz: float,
+) -> list[ComponenteMulti]:
     """Pareia N >= 2 capturas: cada uma contra a 1ª (``parear``), e a entrada de cada pico da 1ª é a que TODOS os
     pares aceitam (a de cada par mais as ambíguas dele): uma 3ª taxa desfaz o que duas deixam ambíguo. Os picos das
     outras capturas que nenhum par usou saem sozinhos."""
     n = len(picos)
-    pares = [parear(picos[0], fs_hz[0], faixas[0], picos[k], fs_hz[k], faixas[k], tolerancia_hz, tolerancia_db,
-                    f_max_entrada_hz) for k in range(1, n)]
+    pares = [
+        parear(
+            picos[0], fs_hz[0], faixas[0], picos[k], fs_hz[k], faixas[k], tolerancia_hz, tolerancia_db, f_max_entrada_hz
+        )
+        for k in range(1, n)
+    ]
     usados: list[set[int]] = [set() for _ in range(n)]
     componentes = []
     for i, a in enumerate(picos[0]):
@@ -269,20 +318,31 @@ def parear_varias(picos: list[list[Pico]], fs_hz: list[float], faixas: list[tupl
         for k, comp in enumerate(nos_pares, start=1):
             if comp is not None:
                 usados[k].add(next(j for j, p in enumerate(picos[k]) if p is comp.em_b))
-        componentes.append(ComponenteMulti(
-            f_entrada, lista, [p is not None and abs(f_entrada - p.frequencia_hz) <= tolerancia_hz for p in lista],
-            ambiguas_hz=[f for f in aceitas[1:] if abs(f - f_entrada) > tolerancia_hz],
-            amplitudes_batem=all(c.amplitudes_batem for c in nos_pares if c is not None),
-            taxas_discordam=discordam))
+        componentes.append(
+            ComponenteMulti(
+                f_entrada,
+                lista,
+                [p is not None and abs(f_entrada - p.frequencia_hz) <= tolerancia_hz for p in lista],
+                ambiguas_hz=[f for f in aceitas[1:] if abs(f - f_entrada) > tolerancia_hz],
+                amplitudes_batem=all(c.amplitudes_batem for c in nos_pares if c is not None),
+                taxas_discordam=discordam,
+            )
+        )
     componentes += _os_que_sobraram(picos, usados)
-    componentes.sort(key=lambda c: (c.frequencia_entrada_hz is None,
-                                    c.frequencia_entrada_hz if c.frequencia_entrada_hz is not None
-                                    else next(p for p in c.picos if p is not None).frequencia_hz))
+    componentes.sort(
+        key=lambda c: (
+            c.frequencia_entrada_hz is None,
+            c.frequencia_entrada_hz
+            if c.frequencia_entrada_hz is not None
+            else next(p for p in c.picos if p is not None).frequencia_hz,
+        )
+    )
     return componentes
 
 
-def entradas_ambiguas_em_todas(fs_hz: list[float], f_max_hz: float, f_max_entrada_hz: float,
-                               tolerancia_hz: float) -> list[tuple[float, float]]:
+def entradas_ambiguas_em_todas(
+    fs_hz: list[float], f_max_hz: float, f_max_entrada_hz: float, tolerancia_hz: float
+) -> list[tuple[float, float]]:
     """As posições (onde aparece, entrada) em que uma imagem cai no MESMO lugar em todas as taxas: ali nem o conjunto
     separa a imagem de um componente real. Com duas taxas, as de ``entradas_ambiguas``; cada taxa a mais elimina as
     que ela desloca."""

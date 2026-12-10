@@ -15,12 +15,30 @@ from sh_analyzer_gui.dados.piramide import BLOCO_BASE, FATOR, MIN_BLOCOS, Cancel
 def forca_bruta(x: np.ndarray, bloco: int) -> tuple[np.ndarray, np.ndarray]:
     """O mínimo e o máximo de cada bloco, um por um (o último pode ser incompleto), ignorando NaN."""
     n = -(-len(x) // bloco)
-    mn = np.array([np.nanmin(x[i * bloco:(i + 1) * bloco]) if not np.all(np.isnan(x[i * bloco:(i + 1) * bloco]))
-                   else np.nan for i in range(n)]) if x.dtype.kind == "f" else \
-        np.array([x[i * bloco:(i + 1) * bloco].min() for i in range(n)], dtype=x.dtype)
-    mx = np.array([np.nanmax(x[i * bloco:(i + 1) * bloco]) if not np.all(np.isnan(x[i * bloco:(i + 1) * bloco]))
-                   else np.nan for i in range(n)]) if x.dtype.kind == "f" else \
-        np.array([x[i * bloco:(i + 1) * bloco].max() for i in range(n)], dtype=x.dtype)
+    mn = (
+        np.array(
+            [
+                np.nanmin(x[i * bloco : (i + 1) * bloco])
+                if not np.all(np.isnan(x[i * bloco : (i + 1) * bloco]))
+                else np.nan
+                for i in range(n)
+            ]
+        )
+        if x.dtype.kind == "f"
+        else np.array([x[i * bloco : (i + 1) * bloco].min() for i in range(n)], dtype=x.dtype)
+    )
+    mx = (
+        np.array(
+            [
+                np.nanmax(x[i * bloco : (i + 1) * bloco])
+                if not np.all(np.isnan(x[i * bloco : (i + 1) * bloco]))
+                else np.nan
+                for i in range(n)
+            ]
+        )
+        if x.dtype.kind == "f"
+        else np.array([x[i * bloco : (i + 1) * bloco].max() for i in range(n)], dtype=x.dtype)
+    )
     return mn, mx
 
 
@@ -72,7 +90,7 @@ def test_canais_intercalados(n_canais):
     """A amostra i é do canal i % n_canais; um quadro final incompleto (arquivo cortado) é ignorado."""
     canais = [sinal_com_extremos(5_000 + 7, np.uint16, semente=c) for c in range(n_canais)]
     intercaladas = np.stack(canais, axis=1).reshape(-1)
-    cortado = intercaladas[:-1]                 # o último quadro fica incompleto
+    cortado = intercaladas[:-1]  # o último quadro fica incompleto
     piramides = construir(cortado, n_canais, amostras_por_leitura=128)
     assert len(piramides) == n_canais
     for c, p in enumerate(piramides):
@@ -82,8 +100,8 @@ def test_canais_intercalados(n_canais):
 def test_ponto_flutuante_ignora_nan():
     rng = np.random.default_rng(5)
     x = rng.normal(size=3_000)
-    x[10] = np.nan                               # um NaN no meio de um bloco: o bloco usa o resto
-    x[64:96] = np.nan                            # um bloco inteiro de NaN: fica NaN
+    x[10] = np.nan  # um NaN no meio de um bloco: o bloco usa o resto
+    x[64:96] = np.nan  # um bloco inteiro de NaN: fica NaN
     x[500] = 1e6
     (p,) = construir(x)
     conferir(p, x)
@@ -132,7 +150,7 @@ def test_progresso_e_cancelamento():
 
 def test_nivel_para_a_janela():
     (p,) = construir(np.zeros(1_000_000, np.int16))
-    assert p.nivel_para(10) is None                         # < 2 blocos de 32 por coluna: amostras cruas
+    assert p.nivel_para(10) is None  # < 2 blocos de 32 por coluna: amostras cruas
     assert p.nivel_para(64).bloco == 32
     assert p.nivel_para(511).bloco == 32 and p.nivel_para(512).bloco == 256
     assert p.nivel_para(1e12).bloco == p.niveis[-1].bloco
@@ -141,6 +159,7 @@ def test_nivel_para_a_janela():
 
 # ------------------------------------------------------------------ o arquivo .shpir e o cache
 
+
 def test_gravar_e_abrir_devolve_a_mesma_piramide_em_memmap(tmp_path):
     x = sinal_com_extremos(50_000, np.uint16)
     (p,) = construir(x)
@@ -148,7 +167,7 @@ def test_gravar_e_abrir_devolve_a_mesma_piramide_em_memmap(tmp_path):
     q = abrir(tmp_path / "p.shpir")
     assert isinstance(q.niveis[0].minimos, np.memmap)
     conferir(q, x)
-    assert list(tmp_path.iterdir()) == [tmp_path / "p.shpir"]       # nenhum temporário sobrando
+    assert list(tmp_path.iterdir()) == [tmp_path / "p.shpir"]  # nenhum temporário sobrando
 
 
 def test_piramide_vazia_no_disco(tmp_path):
@@ -169,7 +188,7 @@ def test_arquivo_estragado_e_recusado(tmp_path, estrago):
     elif estrago == "magico":
         dados = b"XXXXXXXX" + dados[8:]
     elif estrago == "cortado":
-        dados = dados[:len(dados) // 2]
+        dados = dados[: len(dados) // 2]
     elif estrago == "json":
         dados = dados[:12] + b"#" + dados[13:]
     elif estrago == "formato":
@@ -215,11 +234,11 @@ def test_cache_refaz_quando_o_arquivo_nao_bate(tmp_path):
     cache = CacheDePiramides(tmp_path)
     x = sinal_com_extremos(10_000, np.int16)
     cache.obter("k", x)
-    cache.caminho("k", 0).write_bytes(b"lixo")                       # estragado: apagado e refeito
+    cache.caminho("k", 0).write_bytes(b"lixo")  # estragado: apagado e refeito
     conferir(cache.obter("k", x)[0], x)
-    y = sinal_com_extremos(12_000, np.int16)                         # outro tamanho com a mesma chave: refeito
+    y = sinal_com_extremos(12_000, np.int16)  # outro tamanho com a mesma chave: refeito
     conferir(cache.obter("k", y)[0], y)
-    z = y.astype(np.uint16)                                          # outro tipo: refeito
+    z = y.astype(np.uint16)  # outro tipo: refeito
     assert cache.obter("k", z)[0].dtype == np.uint16
 
 
@@ -238,7 +257,7 @@ def test_limite_apaga_as_menos_usadas(tmp_path):
         cache.obter(chave, x)
     tamanho = cache.caminho("a", 0).stat().st_size
     agora = time.time()
-    for i, chave in enumerate(("b", "a", "c")):                       # "b" é a menos usada
+    for i, chave in enumerate(("b", "a", "c")):  # "b" é a menos usada
         os.utime(cache.caminho(chave, 0), (agora - 100 + i, agora - 100 + i))
     cache.limite_bytes = 2 * tamanho
     cache.aparar()
@@ -259,12 +278,12 @@ def test_chave_do_arquivo(tmp_path):
     copia = tmp_path / "sub" / "c.bin"
     copia.parent.mkdir()
     copia.write_bytes(b"1234")
-    assert chave_do_arquivo(copia, 0xDEADBEEF) == chave_do_arquivo(arquivo, 0xDEADBEEF)   # o CRC segue a captura
+    assert chave_do_arquivo(copia, 0xDEADBEEF) == chave_do_arquivo(arquivo, 0xDEADBEEF)  # o CRC segue a captura
     sem_crc = chave_do_arquivo(arquivo)
     assert sem_crc.startswith("arq") and sem_crc == chave_do_arquivo(arquivo)
-    assert chave_do_arquivo(copia) != sem_crc                                           # sem CRC, o caminho conta
+    assert chave_do_arquivo(copia) != sem_crc  # sem CRC, o caminho conta
     os.utime(arquivo, ns=(10**18, 10**18))
-    assert chave_do_arquivo(arquivo) != sem_crc                                         # mudou o arquivo, muda a chave
+    assert chave_do_arquivo(arquivo) != sem_crc  # mudou o arquivo, muda a chave
     assert CacheDePiramides(tmp_path).caminho("a/b:c", 2).name.startswith("a_b_c-c2-")
 
 

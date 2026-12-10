@@ -37,9 +37,14 @@ def conexao(tmp_path, placa: ServidorSSH, registro: RegistroDeAtividade) -> Cone
     async def confiar(_destino, _impressao):
         return True
 
-    return ConexaoSSH(Destino("127.0.0.1", placa.porta), chave=ChaveDoAplicativo(tmp_path / "chaves"),
-                      hosts=HostsConhecidos(tmp_path / "chaves" / "known_hosts"), registro=registro,
-                      senha=placa.senha, confirmar_host=confiar)
+    return ConexaoSSH(
+        Destino("127.0.0.1", placa.porta),
+        chave=ChaveDoAplicativo(tmp_path / "chaves"),
+        hosts=HostsConhecidos(tmp_path / "chaves" / "known_hosts"),
+        registro=registro,
+        senha=placa.senha,
+        confirmar_host=confiar,
+    )
 
 
 def test_os_pinos_sao_os_do_setup():
@@ -66,7 +71,7 @@ def test_corrigir_os_pinos(tmp_path):
 
     antes, depois, placa = asyncio.run(cenario())
     assert "pinos" in antes and "pinos" not in depois
-    assert placa.comandos_de_root == []                               # o config-pin não precisa do sudo
+    assert placa.comandos_de_root == []  # o config-pin não precisa do sudo
     (pinos,) = [e for e in registro.entradas if e.descricao.startswith("pôr P9_28, P9_31 no modo da PRU")]
     assert pinos.comando == "config-pin P9_31 pruout && config-pin P9_28 pruout" and pinos.codigo == 0
 
@@ -84,9 +89,9 @@ def test_acertar_o_relogio_pelo_sudo(tmp_path, caplog):
             return acertado, enviado, depois, placa
 
     acertado, enviado, depois, placa = asyncio.run(cenario())
-    assert abs(acertado.erro_antes_s) < 0.5                           # o mesmo relógio: a placa simulada estava certa
+    assert abs(acertado.erro_antes_s) < 0.5  # o mesmo relógio: a placa simulada estava certa
     assert enviado <= acertado.acertado_para <= depois + 0.01
-    desvio = float((placa.raiz / ARQUIVO_DO_RELOGIO_SIMULADO).read_text())     # o relógio dela, agora o daqui
+    desvio = float((placa.raiz / ARQUIVO_DO_RELOGIO_SIMULADO).read_text())  # o relógio dela, agora o daqui
     assert abs(desvio) < 0.05
     (como_root,) = placa.comandos_de_root
     assert como_root.startswith("python3 -u -c import json, os, sys, time")
@@ -94,8 +99,8 @@ def test_acertar_o_relogio_pelo_sudo(tmp_path, caplog):
     assert entrada.comando == roteiro_do_relogio() and entrada.codigo == 0
     for texto in (registro.em_texto(), caplog.text, *placa.comandos, *placa.comandos_de_root):
         assert SENHA_DO_SUDO not in texto
-    assert list(placa.ram.iterdir()) == []                            # o askpass e a senha saíram da RAM
-    assert not (placa.home / ".sudo-validado").exists()               # o sudo -k no fim
+    assert list(placa.ram.iterdir()) == []  # o askpass e a senha saíram da RAM
+    assert not (placa.home / ".sudo-validado").exists()  # o sudo -k no fim
 
 
 def test_a_senha_errada_do_sudo(tmp_path):
@@ -110,7 +115,7 @@ def test_a_senha_errada_do_sudo(tmp_path):
             return placa, erro.value
 
     placa, erro = asyncio.run(cenario())
-    assert erro.senha_recusada and placa.comandos_de_root == []      # nada rodou como root
+    assert erro.senha_recusada and placa.comandos_de_root == []  # nada rodou como root
     assert not (placa.raiz / ARQUIVO_DO_RELOGIO_SIMULADO).exists()
     assert list(placa.ram.iterdir()) == []
     (entrada,) = [e for e in registro.entradas if e.tipo == "comando"]

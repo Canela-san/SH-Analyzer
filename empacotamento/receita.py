@@ -53,8 +53,9 @@ def fica_de_fora(destino: str) -> bool:
 
 
 def _git(*argumentos: str, raiz: Path = RAIZ) -> str:
-    return subprocess.run(["git", "-C", str(raiz), *argumentos], capture_output=True, text=True, check=True,
-                          timeout=60).stdout
+    return subprocess.run(
+        ["git", "-C", str(raiz), *argumentos], capture_output=True, text=True, check=True, timeout=60
+    ).stdout
 
 
 def firmware(raiz: Path = RAIZ):
@@ -70,8 +71,9 @@ def firmware(raiz: Path = RAIZ):
 def executaveis(raiz: Path = RAIZ) -> list[str]:
     """Os arquivos do ``firmware/`` com o modo 100755 no Git, relativos a ele."""
     saida = _git("ls-files", "-s", "--", "firmware", raiz=raiz)
-    return sorted(linha.split("\t", 1)[1].removeprefix("firmware/") for linha in saida.splitlines()
-                  if linha.startswith("100755 "))
+    return sorted(
+        linha.split("\t", 1)[1].removeprefix("firmware/") for linha in saida.splitlines() if linha.startswith("100755 ")
+    )
 
 
 def commits_com_o_mesmo_firmware(raiz: Path = RAIZ) -> list[str]:
@@ -84,12 +86,14 @@ def commits_com_o_mesmo_firmware(raiz: Path = RAIZ) -> list[str]:
     ultimo = _git("log", "-1", "--format=%H", "--", *CAMINHOS_DO_FIRMWARE, raiz=raiz).strip()
     if not ultimo:
         return []
-    candidatos = [ultimo, *_git("rev-list", f"--max-count={MAXIMO_DE_COMMITS}", f"{ultimo}..HEAD",
-                                raiz=raiz).split()]
+    candidatos = [ultimo, *_git("rev-list", f"--max-count={MAXIMO_DE_COMMITS}", f"{ultimo}..HEAD", raiz=raiz).split()]
     iguais = []
     for commit in candidatos:
-        diferenca = subprocess.run(["git", "-C", str(raiz), "diff", "--quiet", commit, "HEAD", "--",
-                                    *CAMINHOS_DO_FIRMWARE], capture_output=True, timeout=60)
+        diferenca = subprocess.run(
+            ["git", "-C", str(raiz), "diff", "--quiet", commit, "HEAD", "--", *CAMINHOS_DO_FIRMWARE],
+            capture_output=True,
+            timeout=60,
+        )
         if diferenca.returncode == 0:
             iguais.append(commit)
     return iguais
@@ -103,13 +107,16 @@ def preparar_firmware(destino: Path, raiz: Path = RAIZ) -> list[tuple[str, str]]
     fw = firmware(raiz)
     destino.mkdir(parents=True, exist_ok=True)
     (destino / "VERSAO").write_text(fw.versao + "\n", encoding="utf-8")
-    (destino / ARQUIVO_DOS_COMMITS).write_text("".join(c + "\n" for c in commits_com_o_mesmo_firmware(raiz)),
-                                               encoding="utf-8")
+    (destino / ARQUIVO_DOS_COMMITS).write_text(
+        "".join(c + "\n" for c in commits_com_o_mesmo_firmware(raiz)), encoding="utf-8"
+    )
     (destino / ARQUIVO_DOS_EXECUTAVEIS).write_text("".join(c + "\n" for c in executaveis(raiz)), encoding="utf-8")
     datas = [(str(raiz / "firmware" / a.caminho), str(Path("firmware", a.caminho).parent)) for a in fw.arquivos]
-    return datas + [(str(destino / "VERSAO"), "firmware"), (str(destino / ARQUIVO_DOS_COMMITS), "."),
-                    (str(destino / ARQUIVO_DOS_EXECUTAVEIS), ".")]
-
+    return datas + [
+        (str(destino / "VERSAO"), "firmware"),
+        (str(destino / ARQUIVO_DOS_COMMITS), "."),
+        (str(destino / ARQUIVO_DOS_EXECUTAVEIS), "."),
+    ]
 
 
 def _importados(texto: str) -> set[str]:
@@ -132,10 +139,12 @@ def modulos_dos_programas(raiz: Path = RAIZ) -> list[str]:
     """Os módulos que o agente e os programas da placa simulada importam (todos da biblioteca padrão)."""
     from sh_placa import correcoes, servidor_do_simulador, simulador
 
-    textos = [(raiz / "firmware" / "agente" / "shan_agente.py").read_text(encoding="utf-8"),
-              correcoes.CODIGO_DO_RELOGIO,
-              servidor_do_simulador.PGREP.format(python="python3", pgrep="pgrep"),
-              *(t for t in simulador.programas_da_placa().values() if t.startswith(f"#!{sys.executable}\n"))]
+    textos = [
+        (raiz / "firmware" / "agente" / "shan_agente.py").read_text(encoding="utf-8"),
+        correcoes.CODIGO_DO_RELOGIO,
+        servidor_do_simulador.PGREP.format(python="python3", pgrep="pgrep"),
+        *(t for t in simulador.programas_da_placa().values() if t.startswith(f"#!{sys.executable}\n")),
+    ]
     nomes = set()
     for texto in textos:
         nomes |= _importados(texto)
@@ -149,7 +158,7 @@ def _pngs(lados_por_svg, pasta_das_svgs: Path | None = None) -> list[tuple[int, 
     from PySide6.QtSvg import QSvgRenderer
 
     if QGuiApplication.instance() is None:
-        _app = QGuiApplication(["receita", "-platform", "offscreen"])     # noqa: F841 (o QPainter pede uma)
+        _app = QGuiApplication(["receita", "-platform", "offscreen"])  # noqa: F841 (o QPainter pede uma)
     pasta = pasta_das_svgs or RAIZ / "scripts" / "sh_analyzer_gui" / "recursos"
     imagens = []
     for nome, lados in lados_por_svg:
@@ -193,8 +202,9 @@ def gerar_icns(destino: Path, pasta_das_svgs: Path | None = None) -> Path:
     """O ícone do macOS: um ``.icns`` com o PNG da marca em cada tamanho de :data:`TIPOS_DO_ICNS` (o formato é o
     cabeçalho ``icns`` e, de cada imagem, o tipo, o tamanho com os 8 bytes dele e o PNG)."""
     imagens = dict(_pngs((("app-icon.svg", tuple(lado for _, lado in TIPOS_DO_ICNS)),), pasta_das_svgs))
-    corpo = b"".join(tipo.encode("ascii") + struct.pack(">I", 8 + len(imagens[lado])) + imagens[lado]
-                     for tipo, lado in TIPOS_DO_ICNS)
+    corpo = b"".join(
+        tipo.encode("ascii") + struct.pack(">I", 8 + len(imagens[lado])) + imagens[lado] for tipo, lado in TIPOS_DO_ICNS
+    )
     destino.parent.mkdir(parents=True, exist_ok=True)
     destino.write_bytes(b"icns" + struct.pack(">I", 8 + len(corpo)) + corpo)
     return destino
@@ -224,21 +234,27 @@ def info_do_mac(versao: str) -> dict:
         "CFBundleVersion": versao,
         "LSMinimumSystemVersion": "12.0",
         "NSHighResolutionCapable": True,
-        "NSRequiresAquaSystemAppearance": False,          # o tema escuro do sistema vale
+        "NSRequiresAquaSystemAppearance": False,  # o tema escuro do sistema vale
         "LSApplicationCategoryType": "public.app-category.developer-tools",
-        "CFBundleDocumentTypes": [{
-            "CFBundleTypeName": "Projeto do SH-Analyzer",
-            "CFBundleTypeRole": "Editor",
-            "LSHandlerRank": "Owner",
-            "LSItemContentTypes": [tipo],
-        }],
-        "UTExportedTypeDeclarations": [{
-            "UTTypeIdentifier": tipo,
-            "UTTypeDescription": "Projeto do SH-Analyzer",
-            "UTTypeConformsTo": ["public.data", "public.content"],
-            "UTTypeTagSpecification": {"public.filename-extension": ["shproj"],
-                                       "public.mime-type": ["application/x-sh-analyzer-projeto"]},
-        }],
+        "CFBundleDocumentTypes": [
+            {
+                "CFBundleTypeName": "Projeto do SH-Analyzer",
+                "CFBundleTypeRole": "Editor",
+                "LSHandlerRank": "Owner",
+                "LSItemContentTypes": [tipo],
+            }
+        ],
+        "UTExportedTypeDeclarations": [
+            {
+                "UTTypeIdentifier": tipo,
+                "UTTypeDescription": "Projeto do SH-Analyzer",
+                "UTTypeConformsTo": ["public.data", "public.content"],
+                "UTTypeTagSpecification": {
+                    "public.filename-extension": ["shproj"],
+                    "public.mime-type": ["application/x-sh-analyzer-projeto"],
+                },
+            }
+        ],
     }
 
 
@@ -270,7 +286,7 @@ def distribuicoes(raiz: Path = RAIZ) -> list[str]:
         try:
             dist = metadata.distribution(pedido.name)
         except metadata.PackageNotFoundError:
-            continue                                # uma dependência de outra plataforma
+            continue  # uma dependência de outra plataforma
         vistas[chave] = dist.metadata["Name"]
         fila += [Requirement(r) for r in dist.requires or ()]
     return sorted(vistas.values(), key=str.lower)

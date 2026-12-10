@@ -67,8 +67,14 @@ class BarraDaVistaDeTempo:
         self.acao_anotar.setShortcut(QKeySequence("A"))
         self.acao_anotar.setToolTip(self.tr("Anotar no gráfico: as formas, os textos e a caneta (A)"))
         self.acao_anotar.toggled.connect(self.mostrar_anotacao)
-        for acao in (self.acao_ajustar, self.acao_voltar, self.acao_caixa, desarmar, self.acao_cursores,
-                     self.acao_anotar):
+        for acao in (
+            self.acao_ajustar,
+            self.acao_voltar,
+            self.acao_caixa,
+            desarmar,
+            self.acao_cursores,
+            self.acao_anotar,
+        ):
             acao.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
             self.addAction(acao)
         IconeDoTema(self.acao_ajustar, "expandir")
@@ -77,12 +83,17 @@ class BarraDaVistaDeTempo:
         IconeDoTema(self.acao_sobrepor, "camadas", papel_ligado="acento")
         IconeDoTema(self.acao_cursores, "cursores", papel_ligado="acento")
         IconeDoTema(self.acao_anotar, "caneta", papel_ligado="acento")
-        self.acao_destravar, self.acao_igualar = acoes_da_escala(self, self.destravar_selecionados, self.igualar_escalas,
-                                                                 com_tempo=True)
+        self.acao_destravar, self.acao_igualar = acoes_da_escala(
+            self, self.destravar_selecionados, self.igualar_escalas, com_tempo=True
+        )
         # A grade, os valores e as setas (graficos/ferramentas.py): o F, o Backspace e o Z são os desta vista.
-        self.ferramentas = FerramentasDosGraficos(self, graficos=lambda: list(self.faixas.values()),
-                                                  andar=self._andar_escolhido, ler=self._valores_em,
-                                                  criar=("valores",))
+        self.ferramentas = FerramentasDosGraficos(
+            self,
+            graficos=lambda: list(self.faixas.values()),
+            andar=self._andar_escolhido,
+            ler=self._valores_em,
+            criar=("valores",),
+        )
         self.acao_valores = self.ferramentas.acao_valores
         sobrepor = QToolButton()
         sobrepor.setObjectName("botao_sobrepor")
@@ -92,11 +103,15 @@ class BarraDaVistaDeTempo:
         sobrepor.setAutoRaise(True)
         sobrepor.setProperty("variante", "fantasma")
         self._barra.adicionar_escolha(sobrepor)
-        for acao, nome, menu in ((self.acao_voltar, "voltar", None), (self.acao_ajustar, "ajustar", None),
-                                 (self.acao_caixa, "caixa", None),
-                                 (self.ferramentas.acao_grade, "grade", self.ferramentas.menu_da_grade),
-                                 (self.acao_valores, "valores", None), (self.acao_cursores, "cursores", None),
-                                 (self.acao_anotar, "anotar", None)):
+        for acao, nome, menu in (
+            (self.acao_voltar, "voltar", None),
+            (self.acao_ajustar, "ajustar", None),
+            (self.acao_caixa, "caixa", None),
+            (self.ferramentas.acao_grade, "grade", self.ferramentas.menu_da_grade),
+            (self.acao_valores, "valores", None),
+            (self.acao_cursores, "cursores", None),
+            (self.acao_anotar, "anotar", None),
+        ):
             self._barra.adicionar_ferramenta(acao, nome, menu=menu)
         for acao, nome in ((self.acao_destravar, "destravar"), (self.acao_igualar, "igualar")):
             self._barra.adicionar_ferramenta(acao, nome, com_texto=False)
@@ -113,8 +128,11 @@ class BarraDaVistaDeTempo:
             self.acao_sobrepor.setChecked(self.sobrepor)
             return
         texto = self.tr("Sobrepor os traços de {}") if sobrepor else self.tr("Separar os traços de {} em faixas")
-        self.projeto.pilha.push(MudarOpcoesDaVista(self.vista, self.vista.opcoes.com(sobrepor=sobrepor),
-                                                   texto=texto.format(self.vista.nome)))
+        self.projeto.pilha.push(
+            MudarOpcoesDaVista(
+                self.vista, self.vista.opcoes.com(sobrepor=sobrepor), texto=texto.format(self.vista.nome)
+            )
+        )
 
     # ------------------------------------------------------------------ a legenda
 
@@ -155,8 +173,13 @@ class BarraDaVistaDeTempo:
             progresso = fonte.progresso_da_piramide if fonte is not None else None
             if progresso is None and estado is not None:
                 progresso = estado.progresso
-            chip.definir(visivel=r.visivel, selecionado=traco in self.selecao.tracos, progresso=progresso,
-                         avisos=self._avisos(traco), escala=estado_do_chip(*self._travado_e_comum(traco)))
+            chip.definir(
+                visivel=r.visivel,
+                selecionado=traco in self.selecao.tracos,
+                progresso=progresso,
+                avisos=self._avisos(traco),
+                escala=estado_do_chip(*self._travado_e_comum(traco)),
+            )
             chip.clicado.connect(lambda t=traco: self.tracoClicado.emit(t, Qt.KeyboardModifier.NoModifier))
             self._fluxo_da_legenda.addWidget(chip)
             self.chips[traco] = chip

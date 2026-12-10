@@ -57,7 +57,7 @@ def test_o_duplo_clique_nos_numeros_abre_as_pontas_na_unidade_do_eixo(grafico, q
     edicao = eixo.edicao
     assert edicao is not None and edicao.inicio.isVisible() and edicao.fim.isVisible()
     assert [c.text() for c in edicao.campos] == ["0", "235"] and edicao.inicio.unidade.text() == "kHz"
-    assert edicao.fim.campo.hasFocus()                              # a ponta mais perto do clique
+    assert edicao.fim.campo.hasFocus()  # a ponta mais perto do clique
     # Nas pontas do eixo: o começo à esquerda, o fim à direita, sobre os números.
     r = grafico.mapFromScene(eixo.mapRectToScene(eixo.rect())).boundingRect()
     assert edicao.inicio.x() <= r.left() + 1 and edicao.fim.geometry().right() >= r.right() - 2
@@ -66,7 +66,7 @@ def test_o_duplo_clique_nos_numeros_abre_as_pontas_na_unidade_do_eixo(grafico, q
     _digitar(qtbot, edicao.fim.campo, "900 Hz")
     qtbot.keyClick(edicao.fim.campo, Qt.Key.Key_Return)
     assert eixo.edicao is None and _x(grafico) == pytest.approx((100.0, 900.0))
-    assert _y(grafico) == pytest.approx((-2.0, 2.0))                # o outro eixo fica
+    assert _y(grafico) == pytest.approx((-2.0, 2.0))  # o outro eixo fica
 
 
 def test_o_y_tem_o_fim_em_cima_e_o_esc_desiste(grafico, qtbot):
@@ -82,12 +82,12 @@ def test_o_y_tem_o_fim_em_cima_e_o_esc_desiste(grafico, qtbot):
 def test_um_limite_errado_marca_a_ponta_e_fica_aberto(grafico, qtbot):
     eixo = grafico.getAxis("left")
     edicao = lim.editar_os_limites(eixo)
-    _digitar(qtbot, edicao.inicio.campo, "3")                     # o começo depois do fim
+    _digitar(qtbot, edicao.inicio.campo, "3")  # o começo depois do fim
     qtbot.keyClick(edicao.inicio.campo, Qt.Key.Key_Return)
     assert eixo.edicao is edicao and edicao.inicio.property("invalida") == "true"
     assert "menor" in edicao.inicio.campo.toolTip()
     _digitar(qtbot, edicao.inicio.campo, "abc")
-    assert edicao.inicio.property("invalida") == "false"           # digitar tira a marca
+    assert edicao.inicio.property("invalida") == "false"  # digitar tira a marca
     qtbot.keyClick(edicao.inicio.campo, Qt.Key.Key_Return)
     assert eixo.edicao is edicao and edicao.inicio.property("invalida") == "true"
     _digitar(qtbot, edicao.inicio.campo, "-1.5")
@@ -115,14 +115,14 @@ def test_a_escala_propria_do_traco_e_o_eixo_log(grafico, qtbot):
     eixo_y = grafico.getAxis("left")
     eixo_y.definir_conversao(2.0, 1.0)
     edicao = lim.editar_os_limites(eixo_y)
-    assert [c.text() for c in edicao.campos] == [decimal("−1.5"), decimal("0.5")]     # o separador de agora
+    assert [c.text() for c in edicao.campos] == [decimal("−1.5"), decimal("0.5")]  # o separador de agora
     _digitar(qtbot, edicao.inicio.campo, "0")
     _digitar(qtbot, edicao.fim.campo, "10")
     qtbot.keyClick(edicao.fim.campo, Qt.Key.Key_Return)
     assert _y(grafico) == pytest.approx((1.0, 21.0))
     assert tuple(sorted(eixo_y.range)) == pytest.approx((0.0, 10.0))
     grafico.setLogMode(x=True, y=False)
-    grafico.setXRange(1.0, 5.0, padding=0)                         # de 10 Hz a 100 kHz
+    grafico.setXRange(1.0, 5.0, padding=0)  # de 10 Hz a 100 kHz
     eixo_x = grafico.getAxis("bottom")
     edicao = lim.editar_os_limites(eixo_x)
     assert [c.text() for c in edicao.campos] == ["10", "100k"] and edicao.inicio.unidade.text() == "Hz"
@@ -145,13 +145,13 @@ def test_no_espectro_de_100_a_900_hz_e_o_voltar(janela, qtbot, aberto):  # noqa:
     """O exemplo do pedido: o x do espectro de 100 Hz a 900 Hz, digitados; o "Voltar" devolve o zoom de antes."""
     _fonte, _traco, _tempo, w = aberto
     caixa = w.grafico.getViewBox()
-    qtbot.waitUntil(lambda: len(w.ferramentas.historico) >= 1, timeout=5_000)   # o zoom de antes, guardado
+    qtbot.waitUntil(lambda: len(w.ferramentas.historico) >= 1, timeout=5_000)  # o zoom de antes, guardado
     antes = tuple(caixa.viewRange()[0])
     edicao = lim.editar_os_limites(w.eixo_x)
     _digitar(qtbot, edicao.inicio.campo, "100 Hz")
     _digitar(qtbot, edicao.fim.campo, "900 Hz")
     qtbot.keyClick(edicao.fim.campo, Qt.Key.Key_Return)
     assert tuple(caixa.viewRange()[0]) == pytest.approx((100.0, 900.0))
-    qtbot.waitUntil(lambda: len(w.ferramentas.historico) >= 2, timeout=5_000)   # guarda o zoom depois de parar
+    qtbot.waitUntil(lambda: len(w.ferramentas.historico) >= 2, timeout=5_000)  # guarda o zoom depois de parar
     assert w.ferramentas.historico[-2][caixa][0] == pytest.approx(antes) and w.ferramentas.voltar()
     assert tuple(caixa.viewRange()[0]) == pytest.approx(antes)

@@ -184,7 +184,7 @@ class DialogoDeConexao(AparecerEsmaecendo, QDialog):
         elif estado == "conectada":
             self.accept()
         elif estado == "reconectando" or self.pagina != "destino":
-            super().reject()                         # desconectada (sem estar digitando um endereço), ou caiu
+            super().reject()  # desconectada (sem estar digitando um endereço), ou caiu
 
     def reject(self) -> None:
         """Fechar é a resposta segura da página: não confiar, cancelar, deixar o relógio para a próxima vez."""
@@ -204,9 +204,15 @@ class DialogoDeConexao(AparecerEsmaecendo, QDialog):
             widget.setVisible(pagina == nome)
         for pagina, botao in self._padrao.items():
             botao.setDefault(pagina == nome)
-        self.setWindowTitle({"destino": traduzir("Conectar por IP"), "impressao": traduzir("Confira a placa"),
-                             "senha": traduzir("A senha"), "bloqueada": traduzir("Conexão bloqueada"),
-                             "pronta": traduzir("Conectada")}.get(nome, traduzir("Conectar à placa")))
+        self.setWindowTitle(
+            {
+                "destino": traduzir("Conectar por IP"),
+                "impressao": traduzir("Confira a placa"),
+                "senha": traduzir("A senha"),
+                "bloqueada": traduzir("Conexão bloqueada"),
+                "pronta": traduzir("Conectada"),
+            }.get(nome, traduzir("Conectar à placa"))
+        )
         foco = {"destino": self.campo_host, "senha": self.campo_senha}.get(nome)
         if foco is not None:
             foco.setFocus()
@@ -249,9 +255,13 @@ class DialogoDeConexao(AparecerEsmaecendo, QDialog):
         formulario.addRow(traduzir("Endereço"), self.campo_host)
         formulario.addRow(traduzir("Porta"), self.campo_porta)
         formulario.addRow(traduzir("Usuário"), self.campo_usuario)
-        salto, self.usar_salto = _opcao(traduzir("Passar por um salto (ProxyJump)"),
-                                        traduzir("Quando a placa só é alcançada através de outra máquina (o servidor do "
-                                                 "laboratório, por exemplo)."), "usar_salto")
+        salto, self.usar_salto = _opcao(
+            traduzir("Passar por um salto (ProxyJump)"),
+            traduzir(
+                "Quando a placa só é alcançada através de outra máquina (o servidor do laboratório, por exemplo)."
+            ),
+            "usar_salto",
+        )
         self.campo_host_do_salto = QLineEdit()
         self.campo_host_do_salto.setObjectName("campo_host_do_salto")
         self.campo_host_do_salto.setPlaceholderText(traduzir("gateway.do.laboratorio ou usuario@host:porta"))
@@ -279,10 +289,19 @@ class DialogoDeConexao(AparecerEsmaecendo, QDialog):
         conectar.clicked.connect(self._conectar_ao_destino)
         return self._pagina(
             _titulo(traduzir("Conectar por IP")),
-            _texto(traduzir("Para uma placa que a busca não acha sozinha: em outra rede (por uma VPN, por exemplo) ou "
-                            "atrás de outra máquina.")),
-            formulario, salto, self.caixa_do_salto, self.erro_do_destino,
-            botoes=[cancelar, conectar], padrao=conectar)
+            _texto(
+                traduzir(
+                    "Para uma placa que a busca não acha sozinha: em outra rede (por uma VPN, por exemplo) ou "
+                    "atrás de outra máquina."
+                )
+            ),
+            formulario,
+            salto,
+            self.caixa_do_salto,
+            self.erro_do_destino,
+            botoes=[cancelar, conectar],
+            padrao=conectar,
+        )
 
     @staticmethod
     def _porta() -> QSpinBox:
@@ -297,12 +316,16 @@ class DialogoDeConexao(AparecerEsmaecendo, QDialog):
         salto = None
         if self.usar_salto.isChecked():
             try:
-                salto = Destino.de_texto(self.campo_host_do_salto.text(), self.campo_porta_do_salto.value(),
-                                         self.campo_usuario_do_salto.text() or "debian")
+                salto = Destino.de_texto(
+                    self.campo_host_do_salto.text(),
+                    self.campo_porta_do_salto.value(),
+                    self.campo_usuario_do_salto.text() or "debian",
+                )
             except ValueError as e:
                 raise ValueError(traduzir("Salto: {}").format(frase(str(e)))) from None
-        return Destino.de_texto(self.campo_host.text(), self.campo_porta.value(),
-                                self.campo_usuario.text().strip() or "debian", salto)
+        return Destino.de_texto(
+            self.campo_host.text(), self.campo_porta.value(), self.campo_usuario.text().strip() or "debian", salto
+        )
 
     def _conectar_ao_destino(self) -> None:
         try:
@@ -330,10 +353,16 @@ class DialogoDeConexao(AparecerEsmaecendo, QDialog):
 
     def _preencher_conectando(self) -> None:
         destino = self.conexao.destino
-        self.titulo_conectando.setText(traduzir("Conectando a {}…").format(destino.conta) if destino is not None
-                                       else traduzir("Conectando ao simulador…"))
-        self.texto_conectando.setText(traduzir("Pelo salto {}.").format(destino.salto) if destino is not None
-                                      and destino.salto is not None else "")
+        self.titulo_conectando.setText(
+            traduzir("Conectando a {}…").format(destino.conta)
+            if destino is not None
+            else traduzir("Conectando ao simulador…")
+        )
+        self.texto_conectando.setText(
+            traduzir("Pelo salto {}.").format(destino.salto)
+            if destino is not None and destino.salto is not None
+            else ""
+        )
         self.texto_conectando.setVisible(bool(self.texto_conectando.text()))
 
     def _criar_falhou(self) -> QWidget:
@@ -345,8 +374,12 @@ class DialogoDeConexao(AparecerEsmaecendo, QDialog):
         tentar = Botao(traduzir("Tentar de novo"), "primario")
         tentar.setObjectName("tentar_de_novo")
         tentar.clicked.connect(self.conexao.tentar_de_novo)
-        return self._pagina(_titulo(traduzir("Não deu para conectar")), self.texto_da_falha,
-                            botoes=[self.mudar_endereco, fechar, tentar], padrao=tentar)
+        return self._pagina(
+            _titulo(traduzir("Não deu para conectar")),
+            self.texto_da_falha,
+            botoes=[self.mudar_endereco, fechar, tentar],
+            padrao=tentar,
+        )
 
     def _preencher_falhou(self) -> None:
         self.texto_da_falha.setText(frase(self.conexao.motivo))
@@ -358,27 +391,50 @@ class DialogoDeConexao(AparecerEsmaecendo, QDialog):
         self.texto_da_impressao = _texto()
         self.impressao = BlocoDeComando(tamanho="corpo")
         self.impressao.setObjectName("impressao_digital")
-        como = _texto(traduzir("Para conferir, rode na placa (pelo console serial, ou por uma conexão em que você já "
-                               "confia) e compare:"))
+        como = _texto(
+            traduzir(
+                "Para conferir, rode na placa (pelo console serial, ou por uma conexão em que você já "
+                "confia) e compare:"
+            )
+        )
         comando = BlocoDeComando(COMANDO_DA_IMPRESSAO, tamanho="corpo")
-        cabo = _texto(traduzir("Num cabo USB ligado direto entre este computador e a placa, ninguém fica no meio: dá "
-                               "para confiar sem conferir."), "texto_mudo")
+        cabo = _texto(
+            traduzir(
+                "Num cabo USB ligado direto entre este computador e a placa, ninguém fica no meio: dá "
+                "para confiar sem conferir."
+            ),
+            "texto_mudo",
+        )
         nao = Botao(traduzir("Não confiar"), "secundario")
         nao.setObjectName("nao_confiar")
         nao.clicked.connect(self.reject)
         sim = Botao(traduzir("Confiar e conectar"), "primario")
         sim.setObjectName("confiar")
         sim.clicked.connect(lambda: self.conexao.confirmar_host(True))
-        return self._pagina(_titulo(traduzir("Confira a placa")), self.texto_da_impressao, self.impressao, como,
-                            comando, cabo, botoes=[nao, sim], padrao=sim)
+        return self._pagina(
+            _titulo(traduzir("Confira a placa")),
+            self.texto_da_impressao,
+            self.impressao,
+            como,
+            comando,
+            cabo,
+            botoes=[nao, sim],
+            padrao=sim,
+        )
 
     def _preencher_impressao(self) -> None:
         c = self.conexao
         pedido = c.destino_pedido or c.destino
         salto = c.destino is not None and c.destino.salto is not None and pedido == c.destino.salto
-        modelo = traduzir("É a primeira conexão com {} (o salto). Ele se identificou com esta impressão digital da "
-                          "chave de host:") if salto else \
-            traduzir("É a primeira conexão com {}. A placa se identificou com esta impressão digital da chave de host:")
+        modelo = (
+            traduzir(
+                "É a primeira conexão com {} (o salto). Ele se identificou com esta impressão digital da chave de host:"
+            )
+            if salto
+            else traduzir(
+                "É a primeira conexão com {}. A placa se identificou com esta impressão digital da chave de host:"
+            )
+        )
         self.texto_da_impressao.setText(modelo.format(pedido.conta if pedido is not None else ""))
         self.impressao.definir(c.impressao_pedida or "")
 
@@ -394,17 +450,24 @@ class DialogoDeConexao(AparecerEsmaecendo, QDialog):
         self.mostrar_senha.setCheckable(True)
         self.mostrar_senha.setToolTip(traduzir("Mostrar a senha"))
         IconeDoTema(self.mostrar_senha, "olho", "texto2", papel_ligado="acento")
-        self.mostrar_senha.toggled.connect(lambda ligado: self.campo_senha.setEchoMode(
-            QLineEdit.EchoMode.Normal if ligado else QLineEdit.EchoMode.Password))
+        self.mostrar_senha.toggled.connect(
+            lambda ligado: self.campo_senha.setEchoMode(
+                QLineEdit.EchoMode.Normal if ligado else QLineEdit.EchoMode.Password
+            )
+        )
         self.campo_senha.addAction(self.mostrar_senha, QLineEdit.ActionPosition.TrailingPosition)
         self.dica_da_senha = _texto("", "texto_mudo")
         self.opcao_da_chave, self.instalar_chave = _opcao(
             traduzir("Instalar a chave do aplicativo na placa"),
-            traduzir("As próximas conexões entram com a chave, sem pedir a senha."), "instalar_chave")
+            traduzir("As próximas conexões entram com a chave, sem pedir a senha."),
+            "instalar_chave",
+        )
         self.instalar_chave.setChecked(True)
         opcao_do_cofre, self.guardar_senha = _opcao(
             traduzir("Guardar a senha no cofre do sistema"),
-            traduzir("O sudo da placa (no diagnóstico) a usa, e ela vale se a chave sumir da placa."), "guardar_senha")
+            traduzir("O sudo da placa (no diagnóstico) a usa, e ela vale se a chave sumir da placa."),
+            "guardar_senha",
+        )
         cancelar = Botao(traduzir("Cancelar"), "secundario")
         cancelar.clicked.connect(self.reject)
         self.conectar_com_senha = Botao(traduzir("Conectar"), "primario")
@@ -412,9 +475,16 @@ class DialogoDeConexao(AparecerEsmaecendo, QDialog):
         self.conectar_com_senha.clicked.connect(self._informar_senha)
         self.campo_senha.textChanged.connect(lambda t: self.conectar_com_senha.setEnabled(bool(t)))
         self.campo_senha.returnPressed.connect(self._informar_senha)
-        return self._pagina(self.titulo_da_senha, self.motivo_da_senha, self.campo_senha, self.dica_da_senha,
-                            self.opcao_da_chave, opcao_do_cofre, botoes=[cancelar, self.conectar_com_senha],
-                            padrao=self.conectar_com_senha)
+        return self._pagina(
+            self.titulo_da_senha,
+            self.motivo_da_senha,
+            self.campo_senha,
+            self.dica_da_senha,
+            self.opcao_da_chave,
+            opcao_do_cofre,
+            botoes=[cancelar, self.conectar_com_senha],
+            padrao=self.conectar_com_senha,
+        )
 
     def _preencher_senha(self) -> None:
         c = self.conexao
@@ -427,18 +497,23 @@ class DialogoDeConexao(AparecerEsmaecendo, QDialog):
         self.mostrar_senha.setChecked(False)
         self.conectar_com_senha.setEnabled(False)
         self.dica_da_senha.setText(
-            traduzir("A placa não aceitou a chave do aplicativo (ainda não está nela). Numa placa nova, a senha do "
-                     "usuário debian é a da imagem: {}.").format(SENHA_PADRAO_DA_IMAGEM) if not salto else
-            traduzir("A senha do seu usuário no salto ({}).").format(pedido.host))
+            traduzir(
+                "A placa não aceitou a chave do aplicativo (ainda não está nela). Numa placa nova, a senha do "
+                "usuário debian é a da imagem: {}."
+            ).format(SENHA_PADRAO_DA_IMAGEM)
+            if not salto
+            else traduzir("A senha do seu usuário no salto ({}).").format(pedido.host)
+        )
         self.opcao_da_chave.setVisible(not salto)
 
     def _informar_senha(self) -> None:
         senha = self.campo_senha.text()
         if not senha:
             return
-        self.campo_senha.clear()                     # a senha não fica no campo (nem na memória do widget)
-        self.conexao.informar_senha(senha, guardar=self.guardar_senha.isChecked(),
-                                    instalar_chave=self.instalar_chave.isChecked())
+        self.campo_senha.clear()  # a senha não fica no campo (nem na memória do widget)
+        self.conexao.informar_senha(
+            senha, guardar=self.guardar_senha.isChecked(), instalar_chave=self.instalar_chave.isChecked()
+        )
 
     # ------------------------------------------------------------------ o bloqueio
 
@@ -453,13 +528,18 @@ class DialogoDeConexao(AparecerEsmaecendo, QDialog):
         impressoes.addSpacing(4)
         impressoes.addWidget(_texto(traduzir("A de agora:"), "texto_mudo"))
         impressoes.addWidget(self.apresentada)
-        explicacao = _texto(traduzir(
-            "Se a placa foi regravada (a imagem reinstalada, outro cartão SD), a chave nova é esperada: confira a "
-            "impressão nova na própria placa, pelo console ({}). Se ela não foi regravada, alguém pode estar no meio "
-            "da conexão: não continue.").format(COMANDO_DA_IMPRESSAO))
-        conferi, self.conferi = _opcao(traduzir("Conferi na própria placa"),
-                                       traduzir("Ela foi regravada, e a impressão de agora é a que o comando mostra "
-                                                "nela."), "conferi_na_placa")
+        explicacao = _texto(
+            traduzir(
+                "Se a placa foi regravada (a imagem reinstalada, outro cartão SD), a chave nova é esperada: confira a "
+                "impressão nova na própria placa, pelo console ({}). Se ela não foi regravada, alguém pode estar no meio "
+                "da conexão: não continue."
+            ).format(COMANDO_DA_IMPRESSAO)
+        )
+        conferi, self.conferi = _opcao(
+            traduzir("Conferi na própria placa"),
+            traduzir("Ela foi regravada, e a impressão de agora é a que o comando mostra nela."),
+            "conferi_na_placa",
+        )
         fechar = Botao(traduzir("Fechar"), "secundario")
         fechar.clicked.connect(self.reject)
         self.esquecer = Botao(traduzir("Esquecer a chave antiga e conectar"), "perigo")
@@ -471,18 +551,23 @@ class DialogoDeConexao(AparecerEsmaecendo, QDialog):
         topo.setSpacing(10)
         topo.addWidget(RotuloDeIcone("alerta", "erro", 20))
         topo.addWidget(_titulo(traduzir("Conexão bloqueada")), 1)
-        return self._pagina(topo, self.texto_do_bloqueio, impressoes, explicacao, conferi,
-                            botoes=[fechar, self.esquecer], padrao=fechar)
+        return self._pagina(
+            topo, self.texto_do_bloqueio, impressoes, explicacao, conferi, botoes=[fechar, self.esquecer], padrao=fechar
+        )
 
     def _preencher_bloqueada(self) -> None:
         bloqueio = self.conexao.bloqueio
         conta = bloqueio.destino.conta if bloqueio is not None else ""
-        self.texto_do_bloqueio.setText(traduzir(
-            "A placa em {} apresentou uma chave de host diferente da que este computador conhece. Nada foi enviado: "
-            "nem a senha, nem a chave do aplicativo.").format(conta))
+        self.texto_do_bloqueio.setText(
+            traduzir(
+                "A placa em {} apresentou uma chave de host diferente da que este computador conhece. Nada foi enviado: "
+                "nem a senha, nem a chave do aplicativo."
+            ).format(conta)
+        )
         self.conhecida.definir(bloqueio.conhecida if bloqueio is not None else "")
-        self.apresentada.definir((bloqueio.apresentada if bloqueio is not None else None)
-                                 or traduzir("não deu para ler"))
+        self.apresentada.definir(
+            (bloqueio.apresentada if bloqueio is not None else None) or traduzir("não deu para ler")
+        )
         self.conferi.setChecked(False)
 
     def _esquecer_a_chave(self) -> None:
@@ -504,9 +589,12 @@ class DialogoDeConexao(AparecerEsmaecendo, QDialog):
         fonte = titulo.font()
         fonte.setWeight(QFont.Weight.DemiBold)
         titulo.setFont(fonte)
-        texto = _texto(traduzir(
-            "A BeagleBone não tem bateria no relógio: desligada, ela volta com a hora errada, e essa hora vai no "
-            "cabeçalho de cada captura. Acertar usa a hora deste computador e o sudo da placa."))
+        texto = _texto(
+            traduzir(
+                "A BeagleBone não tem bateria no relógio: desligada, ela volta com a hora errada, e essa hora vai no "
+                "cabeçalho de cada captura. Acertar usa a hora deste computador e o sudo da placa."
+            )
+        )
         caixa = QVBoxLayout(self.pergunta)
         caixa.setContentsMargins(14, 12, 14, 12)
         caixa.setSpacing(4)
@@ -521,8 +609,9 @@ class DialogoDeConexao(AparecerEsmaecendo, QDialog):
         self.concluir = Botao(traduzir("Concluir"), "primario")
         self.concluir.setObjectName("concluir_primeira_conexao")
         self.concluir.clicked.connect(self.reject)
-        return self._pagina(self.titulo_pronta, lista, self.pergunta,
-                            botoes=[self.nao_acertar, self.acertar, self.concluir])
+        return self._pagina(
+            self.titulo_pronta, lista, self.pergunta, botoes=[self.nao_acertar, self.acertar, self.concluir]
+        )
 
     def _preencher_pronta(self) -> None:
         c = self.conexao
@@ -531,21 +620,38 @@ class DialogoDeConexao(AparecerEsmaecendo, QDialog):
         frases: list[tuple[str, bool]] = []
         if primeira is not None:
             if primeira.host_confirmado:
-                frases.append((traduzir("A impressão digital da placa ficou guardada: se ela mudar, a conexão é "
-                                        "bloqueada."), False))
+                frases.append(
+                    (
+                        traduzir("A impressão digital da placa ficou guardada: se ela mudar, a conexão é bloqueada."),
+                        False,
+                    )
+                )
             if primeira.chave_instalada is True:
-                frases.append((traduzir("A chave do aplicativo foi instalada na placa: as próximas conexões não pedem "
-                                        "a senha."), False))
+                frases.append(
+                    (
+                        traduzir(
+                            "A chave do aplicativo foi instalada na placa: as próximas conexões não pedem a senha."
+                        ),
+                        False,
+                    )
+                )
             elif primeira.chave_instalada is False:
                 frases.append((traduzir("A chave do aplicativo já estava na placa."), False))
             elif primeira.sem_a_chave:
-                frases.append((traduzir("A chave do aplicativo não foi instalada: cada conexão vai pedir a senha."),
-                               True))
+                frases.append(
+                    (traduzir("A chave do aplicativo não foi instalada: cada conexão vai pedir a senha."), True)
+                )
             if primeira.senha_padrao:
-                frases.append((traduzir(
-                    "A placa usa a senha padrão da imagem ({}), que todo mundo conhece: qualquer um na mesma rede entra "
-                    "nela. Troque-a no terminal da placa, com o comando passwd (a chave do aplicativo continua "
-                    "valendo).").format(SENHA_PADRAO_DA_IMAGEM), True))
+                frases.append(
+                    (
+                        traduzir(
+                            "A placa usa a senha padrão da imagem ({}), que todo mundo conhece: qualquer um na mesma rede entra "
+                            "nela. Troque-a no terminal da placa, com o comando passwd (a chave do aplicativo continua "
+                            "valendo)."
+                        ).format(SENHA_PADRAO_DA_IMAGEM),
+                        True,
+                    )
+                )
             if primeira.aviso_do_cofre:
                 frases.append((frase(primeira.aviso_do_cofre), True))
         for item, par in zip(self.itens, (*frases, *([None] * len(self.itens))), strict=False):

@@ -15,8 +15,13 @@ VISTAS = {"v": _vista("v", TENSAO, replace(CORRENTE, canal=0, nome="V_B"), sobre
 
 
 def _figura(**do_painel) -> Figura:
-    return Figura("f", "F", "ieee_1", altura_mm=80.0, paineis=(
-        Painel("a", 0, 0, vista="v", inset=Inset((0.002, 0.003)), **do_painel),))
+    return Figura(
+        "f",
+        "F",
+        "ieee_1",
+        altura_mm=80.0,
+        paineis=(Painel("a", 0, 0, vista="v", inset=Inset((0.002, 0.003)), **do_painel),),
+    )
 
 
 def _desenhada(f: Figura):
@@ -40,13 +45,18 @@ def test_o_que_o_retoque_aceita():
     assert not so_retoque(f, replace(f, estilo=replace(Estilo(), texto_pt=9.0)))
 
 
-@pytest.mark.parametrize("mudar", [
-    lambda p: p.com_estilo_do_traco("t0", EstiloDoTraco(cor="#aa0000", espessura_pt=1.5, tracejado="--",
-                                                        nome="rede")),
-    lambda p: replace(p, legenda="livre", legenda_xy=(0.3, 0.35)),
-    lambda p: replace(p, legenda="inf_esq"),
-    lambda p: replace(p, deslocamentos=(("rotulo", 6.0, -3.0), ("nome_y", -4.0, 0.0))),
-], ids=["traco", "legenda_livre", "legenda_no_canto", "deslocamentos"])
+@pytest.mark.parametrize(
+    "mudar",
+    [
+        lambda p: p.com_estilo_do_traco(
+            "t0", EstiloDoTraco(cor="#aa0000", espessura_pt=1.5, tracejado="--", nome="rede")
+        ),
+        lambda p: replace(p, legenda="livre", legenda_xy=(0.3, 0.35)),
+        lambda p: replace(p, legenda="inf_esq"),
+        lambda p: replace(p, deslocamentos=(("rotulo", 6.0, -3.0), ("nome_y", -4.0, 0.0))),
+    ],
+    ids=["traco", "legenda_livre", "legenda_no_canto", "deslocamentos"],
+)
 def test_a_pagina_retocada_e_a_desenhada_do_zero(mudar):
     antes = _figura(rotulo="(a)")
     depois = replace(antes, paineis=(mudar(antes.paineis[0]),))

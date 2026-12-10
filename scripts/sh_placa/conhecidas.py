@@ -29,15 +29,20 @@ DESTINOS_GUARDADOS = 5
 class PlacaConhecida:
     serie: str
     nome: str
-    impressao: str | None                 # a chave de host (SHA256:…), a mesma por qualquer caminho
+    impressao: str | None  # a chave de host (SHA256:…), a mesma por qualquer caminho
     destinos: tuple[Destino, ...]
-    vista_em: float                       # time.time() da última conexão
-    acertar_relogio: bool | None = None   # a resposta da primeira conexão (None: ainda não perguntado)
+    vista_em: float  # time.time() da última conexão
+    acertar_relogio: bool | None = None  # a resposta da primeira conexão (None: ainda não perguntado)
 
     def para_dict(self) -> dict:
-        return {"serie": self.serie, "nome": self.nome, "impressao": self.impressao,
-                "destinos": [d.para_dict() for d in self.destinos], "vista_em": self.vista_em,
-                "acertar_relogio": self.acertar_relogio}
+        return {
+            "serie": self.serie,
+            "nome": self.nome,
+            "impressao": self.impressao,
+            "destinos": [d.para_dict() for d in self.destinos],
+            "vista_em": self.vista_em,
+            "acertar_relogio": self.acertar_relogio,
+        }
 
     @classmethod
     def de_dict(cls, d: dict) -> PlacaConhecida:
@@ -45,25 +50,38 @@ class PlacaConhecida:
         if not isinstance(serie, str) or not serie:
             raise ValueError(f"nº de série inválido: {serie!r}")
         relogio = d.get("acertar_relogio")
-        return cls(serie, str(d.get("nome") or serie), d.get("impressao") or None,
-                   tuple(Destino.de_dict(x) for x in d.get("destinos") or ()), float(d.get("vista_em") or 0.0),
-                   relogio if isinstance(relogio, bool) else None)
+        return cls(
+            serie,
+            str(d.get("nome") or serie),
+            d.get("impressao") or None,
+            tuple(Destino.de_dict(x) for x in d.get("destinos") or ()),
+            float(d.get("vista_em") or 0.0),
+            relogio if isinstance(relogio, bool) else None,
+        )
 
 
-def lembrar(conhecidas: Sequence[PlacaConhecida], serie: str, nome: str, impressao: str | None,
-            destino: Destino, quando: float | None = None) -> tuple[PlacaConhecida, ...]:
+def lembrar(
+    conhecidas: Sequence[PlacaConhecida],
+    serie: str,
+    nome: str,
+    impressao: str | None,
+    destino: Destino,
+    quando: float | None = None,
+) -> tuple[PlacaConhecida, ...]:
     """A lista com a placa de ``serie`` lembrada (ou atualizada): o nome, a chave de host, ``destino`` na frente dos
     outros endereços dela, e a hora."""
     quando = time.time() if quando is None else quando
     anterior = next((p for p in conhecidas if p.serie == serie), None)
     destinos = (destino, *(d for d in (anterior.destinos if anterior else ()) if d != destino))[:DESTINOS_GUARDADOS]
-    nova = PlacaConhecida(serie, nome, impressao, destinos, quando) if anterior is None else \
-        replace(anterior, nome=nome, impressao=impressao or anterior.impressao, destinos=destinos, vista_em=quando)
+    nova = (
+        PlacaConhecida(serie, nome, impressao, destinos, quando)
+        if anterior is None
+        else replace(anterior, nome=nome, impressao=impressao or anterior.impressao, destinos=destinos, vista_em=quando)
+    )
     return (nova, *(p for p in conhecidas if p.serie != serie))
 
 
-def definir_relogio(conhecidas: Sequence[PlacaConhecida], serie: str,
-                    acertar: bool) -> tuple[PlacaConhecida, ...]:
+def definir_relogio(conhecidas: Sequence[PlacaConhecida], serie: str, acertar: bool) -> tuple[PlacaConhecida, ...]:
     """A lista com a resposta da placa de ``serie``: acertar ou não o relógio dela a cada conexão. ``KeyError`` se ela
     não é conhecida (a pergunta vem depois de ela ser lembrada)."""
     if not any(p.serie == serie for p in conhecidas):

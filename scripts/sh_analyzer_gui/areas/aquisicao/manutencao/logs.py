@@ -57,7 +57,7 @@ class PaginaDosLogs(QWidget):
         super().__init__(parent)
         self.setObjectName("pagina_dos_logs")
         self.monitor, self.dialogos_de = monitor, dialogos_de
-        self.linhas: list = []                    # as lidas e as que chegaram ao vivo, em ordem
+        self.linhas: list = []  # as lidas e as que chegaram ao vivo, em ordem
         self.visiveis: list = []
         self.titulo = QLabel(traduzir("Logs"))
         self.titulo.setFont(fonte("tela", QFont.Weight.DemiBold))
@@ -76,8 +76,12 @@ class PaginaDosLogs(QWidget):
         # os filtros
         self.escopo = Segmentado([traduzir("O que importa"), traduzir("Tudo")])
         self.escopo.setProperty("compacto", True)
-        self.escopo.setToolTip(traduzir("O que importa: a PRU, os pinos, o firmware, o ler_adc, o USB, o cartão e os "
-                                        "erros. Tudo: as últimas mil linhas do kernel e do sistema."))
+        self.escopo.setToolTip(
+            traduzir(
+                "O que importa: a PRU, os pinos, o firmware, o ler_adc, o USB, o cartão e os "
+                "erros. Tudo: as últimas mil linhas do kernel e do sistema."
+            )
+        )
         self.escopo.escolhaMudou.connect(lambda i: monitor.ler_logs(todos=i == 1))
         self.nivel = QComboBox()
         self.nivel.setObjectName("nivel_dos_logs")
@@ -109,8 +113,9 @@ class PaginaDosLogs(QWidget):
         # a tabela
         self.tabela = QTableWidget(0, 4)
         self.tabela.setObjectName("tabela_dos_logs")
-        self.tabela.setHorizontalHeaderLabels([traduzir("Hora"), traduzir("Nível"), traduzir("Origem"),
-                                               traduzir("Mensagem")])
+        self.tabela.setHorizontalHeaderLabels(
+            [traduzir("Hora"), traduzir("Nível"), traduzir("Origem"), traduzir("Mensagem")]
+        )
         self.tabela.verticalHeader().hide()
         self.tabela.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.tabela.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
@@ -128,8 +133,9 @@ class PaginaDosLogs(QWidget):
         self.salvar.clicked.connect(self._salvar)
         self.caderno = Botao(traduzir("Para o diário"), "secundario", "livro")
         self.caderno.setObjectName("logs_para_o_caderno")
-        self.caderno.setToolTip(traduzir("As últimas {} linhas à vista vão para o diário de bancada da sessão.").format(
-            LINHAS_NO_CADERNO))
+        self.caderno.setToolTip(
+            traduzir("As últimas {} linhas à vista vão para o diário de bancada da sessão.").format(LINHAS_NO_CADERNO)
+        )
         self.caderno.clicked.connect(self._para_o_caderno)
         rodape = QHBoxLayout()
         rodape.addWidget(self.contagem, 1)
@@ -160,7 +166,7 @@ class PaginaDosLogs(QWidget):
 
     def hideEvent(self, evento) -> None:
         super().hideEvent(evento)
-        self.monitor.ligar_ao_vivo(False)          # o journalctl -f só roda com a página à vista
+        self.monitor.ligar_ao_vivo(False)  # o journalctl -f só roda com a página à vista
 
     def _ao_vivo(self, ligado: bool) -> None:
         if self.isVisible():
@@ -183,10 +189,14 @@ class PaginaDosLogs(QWidget):
         elif m.logs is None:
             texto_ = ""
         else:
-            sem = [nome for nome, parte in ((traduzir("o kernel"), m.logs.kernel), (traduzir("o diário"), m.logs.diario))
-                   if parte is None]
+            sem = [
+                nome
+                for nome, parte in ((traduzir("o kernel"), m.logs.kernel), (traduzir("o diário"), m.logs.diario))
+                if parte is None
+            ]
             texto_ = traduzir("O kernel e o diário do systemd deste boot.") + (
-                " " + traduzir("A placa não deixou ler {}.").format(" nem ".join(sem)) if sem else "")
+                " " + traduzir("A placa não deixou ler {}.").format(" nem ".join(sem)) if sem else ""
+            )
         if m.ao_vivo:
             texto_ += " " + traduzir("Ao vivo: as linhas novas entram no fim.")
         elif m.erro_do_ao_vivo:
@@ -210,7 +220,7 @@ class PaginaDosLogs(QWidget):
     def _linha_nova(self, linha) -> None:
         self.linhas.append(linha)
         if len(self.linhas) > LINHAS_GUARDADAS:
-            del self.linhas[:len(self.linhas) - LINHAS_GUARDADAS]
+            del self.linhas[: len(self.linhas) - LINHAS_GUARDADAS]
             self.filtrar()
             return
         if self._passa(linha):
@@ -265,8 +275,9 @@ class PaginaDosLogs(QWidget):
 
     def _contar(self) -> None:
         n, total = len(self.visiveis), len(self.linhas)
-        self.contagem.setText(traduzir("{} linha(s)").format(n) + (traduzir(" de {}").format(total) if n != total
-                                                                    else ""))
+        self.contagem.setText(
+            traduzir("{} linha(s)").format(n) + (traduzir(" de {}").format(total) if n != total else "")
+        )
         self.salvar.setEnabled(bool(n))
         self.caderno.setEnabled(bool(n))
 
@@ -280,8 +291,9 @@ class PaginaDosLogs(QWidget):
         if self.dialogos_de is None or not self.visiveis:
             return None
         sugestao = time.strftime("logs-da-placa-%Y%m%d-%H%M%S.txt")
-        caminho = self.dialogos_de().salvar_arquivo(traduzir("Salvar os logs da placa"),
-                                                    traduzir("Texto (*.txt *.log)"), sugestao)
+        caminho = self.dialogos_de().salvar_arquivo(
+            traduzir("Salvar os logs da placa"), traduzir("Texto (*.txt *.log)"), sugestao
+        )
         if caminho is None:
             return None
         Path(caminho).write_text(self.texto_a_vista() + "\n", encoding="utf-8")
@@ -291,11 +303,19 @@ class PaginaDosLogs(QWidget):
     def _para_o_caderno(self) -> None:
         if not self.visiveis:
             return
-        filtros = [traduzir("tudo") if self.monitor.todos else traduzir("o que importa"),
-                   traduzir(NIVEIS[self.nivel.currentIndex()][1]).lower(),
-                   traduzir(ORIGENS[self.origem.currentIndex()][1]).lower()]
+        filtros = [
+            traduzir("tudo") if self.monitor.todos else traduzir("o que importa"),
+            traduzir(NIVEIS[self.nivel.currentIndex()][1]).lower(),
+            traduzir(ORIGENS[self.origem.currentIndex()][1]).lower(),
+        ]
         if self.busca.text().strip():
             filtros.append(traduzir("“{}”").format(self.busca.text().strip()))
         n = min(LINHAS_NO_CADERNO, len(self.visiveis))
-        self.paraOCaderno.emit(traduzir("Logs da placa ({}; as últimas {} de {} linha(s)):").format(
-            ", ".join(filtros), n, len(self.visiveis)) + "\n```\n" + self.texto_a_vista(n) + "\n```")
+        self.paraOCaderno.emit(
+            traduzir("Logs da placa ({}; as últimas {} de {} linha(s)):").format(
+                ", ".join(filtros), n, len(self.visiveis)
+            )
+            + "\n```\n"
+            + self.texto_a_vista(n)
+            + "\n```"
+        )

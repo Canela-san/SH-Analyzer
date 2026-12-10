@@ -19,6 +19,7 @@ from .erros import ErroSHAN
 # 1. Leitura e escrita de amostras
 # ---------------------------------------------------------------------------
 
+
 def detectar_tipo_arquivo(caminho: Path) -> str:
     """Detecta '.bin' ou '.csv' pela extensão -- qualquer outra é erro do
     usuário (ex.: caminho de saída digitado errado)."""
@@ -27,10 +28,7 @@ def detectar_tipo_arquivo(caminho: Path) -> str:
         return "bin"
     if sufixo == ".csv":
         return "csv"
-    raise ErroSHAN(
-        f"extensão '{sufixo or '(nenhuma)'}' não reconhecida em "
-        f"'{caminho}'. Use '.bin' ou '.csv'."
-    )
+    raise ErroSHAN(f"extensão '{sufixo or '(nenhuma)'}' não reconhecida em '{caminho}'. Use '.bin' ou '.csv'.")
 
 
 def carregar_amostras_bin(caminho: Path, formato: str, offset: int = 0) -> np.memmap:
@@ -54,10 +52,7 @@ def carregar_amostras_bin(caminho: Path, formato: str, offset: int = 0) -> np.me
         raise ErroSHAN(f"falha ao abrir '{caminho}' (offset={offset} byte(s)): {e}") from e
 
     if amostras.size == 0:
-        raise ErroSHAN(
-            f"'{caminho}' está vazio (0 amostras) após pular "
-            f"{offset} byte(s) de cabeçalho."
-        )
+        raise ErroSHAN(f"'{caminho}' está vazio (0 amostras) após pular {offset} byte(s) de cabeçalho.")
     return amostras
 
 
@@ -72,13 +67,12 @@ def carregar_amostras_csv(caminho: Path, formato: str) -> np.ndarray:
                 raise ErroSHAN(f"'{caminho}' está vazio.")
             cabecalho = primeira_linha.strip().split(",")
             if "valor_bruto" not in cabecalho:
-                raise ErroSHAN(
-                    f"'{caminho}' não tem coluna 'valor_bruto' "
-                    f"(colunas encontradas: {cabecalho})."
-                )
+                raise ErroSHAN(f"'{caminho}' não tem coluna 'valor_bruto' (colunas encontradas: {cabecalho}).")
             indice_coluna = cabecalho.index("valor_bruto")
             amostras = np.loadtxt(
-                f, delimiter=",", usecols=(indice_coluna,),
+                f,
+                delimiter=",",
+                usecols=(indice_coluna,),
                 dtype=FORMATOS_NUMPY[formato],
             )
     except FileNotFoundError:
@@ -116,8 +110,13 @@ def carregar_colunas_csv(caminho: Path, formato: str) -> ColunasDoCsv:
             if not primeira.strip():
                 raise ErroSHAN(f"'{caminho}' não tem linhas de dados.")
             try:
-                tabela = np.loadtxt(itertools.chain([primeira], f), delimiter=",",
-                                    usecols=[colunas.index(n) for n in nomes], dtype=np.int64, ndmin=2)
+                tabela = np.loadtxt(
+                    itertools.chain([primeira], f),
+                    delimiter=",",
+                    usecols=[colunas.index(n) for n in nomes],
+                    dtype=np.int64,
+                    ndmin=2,
+                )
             except ValueError as e:
                 raise ErroSHAN(f"'{caminho}': {e}") from None
     except FileNotFoundError:
@@ -126,8 +125,10 @@ def carregar_colunas_csv(caminho: Path, formato: str) -> ColunasDoCsv:
     valores = por_nome["valor_bruto"]
     limites = np.iinfo(tipo)
     if valores.min() < limites.min or valores.max() > limites.max:
-        raise ErroSHAN(f"'{caminho}': 'valor_bruto' vai de {valores.min()} a {valores.max()}, fora do que o formato "
-                       f"{formato} guarda ({limites.min} a {limites.max}). Confira o formato.")
+        raise ErroSHAN(
+            f"'{caminho}': 'valor_bruto' vai de {valores.min()} a {valores.max()}, fora do que o formato "
+            f"{formato} guarda ({limites.min} a {limites.max}). Confira o formato."
+        )
     return ColunasDoCsv(valores.astype(tipo), por_nome.get("canal"), por_nome.get("amostra"))
 
 
@@ -149,14 +150,14 @@ def selecionar_intervalo(amostras, inicio: int, fim: int | None):
 
     if inicio >= fim:
         raise ErroSHAN(
-            f"intervalo inválido (--inicio {inicio} >= --fim {fim}). "
-            f"O arquivo tem {total} amostras no total."
+            f"intervalo inválido (--inicio {inicio} >= --fim {fim}). O arquivo tem {total} amostras no total."
         )
     return np.asarray(amostras[inicio:fim]), inicio, fim, total
 
 
-def detectar_transitorio_inicial(codigos: np.ndarray, procurar: int = 64, referencia: int = 4096,
-                                 limite_lsb: float = 8.0) -> tuple[int, float]:
+def detectar_transitorio_inicial(
+    codigos: np.ndarray, procurar: int = 64, referencia: int = 4096, limite_lsb: float = 8.0
+) -> tuple[int, float]:
     """(quantas amostras do começo destoam do resto, maior desvio em LSB), num canal em códigos brutos (F9).
 
     Compara as ``procurar`` primeiras amostras com a mediana das ``referencia`` seguintes: destoa a que se afasta
@@ -166,7 +167,7 @@ def detectar_transitorio_inicial(codigos: np.ndarray, procurar: int = 64, refere
     ruído e de DC."""
     if len(codigos) < procurar + 256:
         return 0, 0.0
-    resto = np.asarray(codigos[procurar:procurar + referencia], dtype=np.float64)
+    resto = np.asarray(codigos[procurar : procurar + referencia], dtype=np.float64)
     mediana = float(np.median(resto))
     desvio_robusto = 1.4826 * float(np.median(np.abs(resto - mediana)))
     limiar = max(limite_lsb, 8.0 * desvio_robusto)
@@ -177,8 +178,9 @@ def detectar_transitorio_inicial(codigos: np.ndarray, procurar: int = 64, refere
     return int(acima[-1]) + 1, float(np.max(desvios))
 
 
-def converter_para_tensao(codigos: np.ndarray, faixa: float | np.ndarray, ganho: float | np.ndarray,
-                           formato: str, offset: float | np.ndarray) -> np.ndarray:
+def converter_para_tensao(
+    codigos: np.ndarray, faixa: float | np.ndarray, ganho: float | np.ndarray, formato: str, offset: float | np.ndarray
+) -> np.ndarray:
     """codigo -> Volts: unipolar (uint16, 0..+faixa) ou bipolar (int16,
     -faixa..+faixa). 'offset' remove o nível DC antes do ganho -- para
     uint16, o padrão é faixa/2, recuperando a onda CA centrada em 0 V.

@@ -35,22 +35,23 @@ def tecla(widget, codigo):
 
 def test_normalizar_e_pontuar():
     assert normalizar("&Ação Única") == "acao unica"
-    assert pontuar("salv", "salvar o projeto") == 4                      # começa com
-    assert pontuar("proj", "salvar o projeto") == 3                      # uma palavra começa com
-    assert pontuar("jeto", "salvar o projeto") == 2                      # contém
-    assert pontuar("svpj", "salvar o projeto") == 1                      # as letras em ordem
+    assert pontuar("salv", "salvar o projeto") == 4  # começa com
+    assert pontuar("proj", "salvar o projeto") == 3  # uma palavra começa com
+    assert pontuar("jeto", "salvar o projeto") == 2  # contém
+    assert pontuar("svpj", "salvar o projeto") == 1  # as letras em ordem
     assert pontuar("xyz", "salvar o projeto") is None
     assert pontuar("", "qualquer") == 1
 
 
 def test_buscar_ordena_e_nao_repete(qapp):
-    acoes = [QAction(t) for t in ("Abrir projeto…", "Salvar o projeto como…", "Salvar o projeto", "Ação sem atalho",
-                                  "")]
-    acoes.append(acoes[0])                                                # a mesma ação duas vezes
+    acoes = [
+        QAction(t) for t in ("Abrir projeto…", "Salvar o projeto como…", "Salvar o projeto", "Ação sem atalho", "")
+    ]
+    acoes.append(acoes[0])  # a mesma ação duas vezes
     assert [r.texto for r in buscar(acoes, "salv")] == ["Salvar o projeto", "Salvar o projeto como…"]
     assert [r.texto for r in buscar(acoes, "PROJETO")][0] == "Abrir projeto…"
     assert [r.texto for r in buscar(acoes, "acao")] == ["Ação sem atalho"]
-    assert len(buscar(acoes, "")) == 4                                    # sem a vazia e sem a repetida
+    assert len(buscar(acoes, "")) == 4  # sem a vazia e sem a repetida
 
 
 def test_achar_e_rodar_uma_acao_pela_paleta(janela):
@@ -61,7 +62,7 @@ def test_achar_e_rodar_uma_acao_pela_paleta(janela):
     assert paleta.lista.currentItem().text() == "Nova vista"
     tecla(paleta.campo, Qt.Key.Key_Return)
     assert not paleta.isVisible() and [v.nome for v in janela.projeto.vistas] == ["Tempo"]
-    janela.abrir_paleta()                                                 # a vista aberta traz as ações dela
+    janela.abrir_paleta()  # a vista aberta traz as ações dela
     paleta.campo.setText("cursor")
     assert paleta.lista.currentItem().text() == "Cursores"
     tecla(paleta.campo, Qt.Key.Key_Return)
@@ -70,7 +71,7 @@ def test_achar_e_rodar_uma_acao_pela_paleta(janela):
     janela.abrir_paleta()
     paleta.campo.setText("painel")
     primeira = paleta.lista.currentRow()
-    tecla(paleta.campo, Qt.Key.Key_Down)                                  # as setas andam na lista
+    tecla(paleta.campo, Qt.Key.Key_Down)  # as setas andam na lista
     assert paleta.lista.currentRow() == primeira + 1
     tecla(paleta.campo, Qt.Key.Key_Escape)
     assert not paleta.isVisible()

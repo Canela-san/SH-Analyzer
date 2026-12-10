@@ -34,15 +34,17 @@ def test_o_csv_generico_com_o_assistente(tmp_path):
     lido = imp.ler_csv(caminho, [1, 2], coluna_de_tempo=0)
     assert lido.taxa_hz == pytest.approx(TAXA) and [c.unidade for c in lido.canais] == ["V", "A"]
     captura = _abrir(lido, tmp_path)
-    assert captura.canais[0].taxa_hz == pytest.approx(TAXA) and captura.parametros.taxa_total_hz == pytest.approx(2 * TAXA)
+    assert captura.canais[0].taxa_hz == pytest.approx(TAXA) and captura.parametros.taxa_total_hz == pytest.approx(
+        2 * TAXA
+    )
     tensao, corrente = (api.sinal_do_canal(captura, c.numero) for c in captura.canais)
     assert np.max(np.abs(tensao - v)) < 1e-4 * 180 and np.max(np.abs(corrente - i)) < 1e-4 * 7
     assert [c.nome_grandeza for c in captura.canais] == ["tensão", "corrente"]
-    assert all(c.faixa_confiavel for c in captura.canais)                  # a calibração exata, sem "suposta"
+    assert all(c.faixa_confiavel for c in captura.canais)  # a calibração exata, sem "suposta"
     secoes = dict(api.descrever_cabecalho(captura))
     assert dict(secoes["Captura"])["Importado de"].startswith("CSV: rede.csv")
     with pytest.raises(api.ErroSHAN, match="taxa"):
-        imp.ler_csv(caminho, [1])                                          # sem o tempo nem a taxa
+        imp.ler_csv(caminho, [1])  # sem o tempo nem a taxa
 
 
 def test_o_wav_de_16_bits_passa_sem_perda(tmp_path):
@@ -55,7 +57,7 @@ def test_o_wav_de_16_bits_passa_sem_perda(tmp_path):
     assert lido.taxa_hz == 48_000 and len(lido.canais) == 2 and lido.avisos
     captura = _abrir(lido.com(escalas=[2.0, 1.0]), tmp_path)
     primeiro = api.sinal_do_canal(captura, captura.canais[0].numero)
-    assert np.max(np.abs(primeiro - 2.0 * pcm[:, 0] / 32768)) < 2.0 * 1.3 / 32768        # meio código, no máximo
+    assert np.max(np.abs(primeiro - 2.0 * pcm[:, 0] / 32768)) < 2.0 * 1.3 / 32768  # meio código, no máximo
 
 
 def test_o_osciloscopio_com_dois_canais(tmp_path):
@@ -72,7 +74,7 @@ def test_o_comtrade_vai_e_volta(tmp_path):
     assert cfg.is_file() and dat.stat().st_size == 3000 * (8 + 2 * 2)
     lido = imp.ler(cfg)
     assert lido.taxa_hz == TAXA and [c.unidade for c in lido.canais] == ["V", "A"]
-    assert np.max(np.abs(lido.canais[0].valores - v)) < 180 / 32767 * 1.01          # kV para V, um código
+    assert np.max(np.abs(lido.canais[0].valores - v)) < 180 / 32767 * 1.01  # kV para V, um código
     assert np.max(np.abs(lido.canais[1].valores - i)) < 7 / 32767 * 1.01
 
 

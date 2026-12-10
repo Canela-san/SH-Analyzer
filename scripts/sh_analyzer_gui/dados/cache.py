@@ -64,8 +64,16 @@ def gravar(piramide: Piramide, caminho: Path) -> None:
         inicio_max = _alinhar(inicio_min + tamanho)
         posicao = _alinhar(inicio_max + tamanho)
         niveis.append({"bloco": nivel.bloco, "n": len(nivel), "min": inicio_min, "max": inicio_max})
-    cabecalho = json.dumps({"formato": FORMATO_ARQUIVO, "n_amostras": piramide.n_amostras, "dtype": dtype.str,
-                            "bloco_base": BLOCO_BASE, "fator": FATOR, "niveis": niveis}).encode("utf-8")
+    cabecalho = json.dumps(
+        {
+            "formato": FORMATO_ARQUIVO,
+            "n_amostras": piramide.n_amostras,
+            "dtype": dtype.str,
+            "bloco_base": BLOCO_BASE,
+            "fator": FATOR,
+            "niveis": niveis,
+        }
+    ).encode("utf-8")
     inicio_dados = _alinhar(len(MAGICO) + 4 + len(cabecalho))
     caminho.parent.mkdir(parents=True, exist_ok=True)
     descritor, temporario = tempfile.mkstemp(prefix=caminho.name + ".", suffix=".tmp", dir=caminho.parent)
@@ -94,9 +102,9 @@ def abrir(caminho: Path) -> Piramide:
         tamanho_arquivo = caminho.stat().st_size
         with open(caminho, "rb") as f:
             inicio = f.read(len(MAGICO) + 4)
-            if len(inicio) < len(MAGICO) + 4 or inicio[:len(MAGICO)] != MAGICO:
+            if len(inicio) < len(MAGICO) + 4 or inicio[: len(MAGICO)] != MAGICO:
                 raise PiramideInvalida(f"{caminho.name}: não é uma pirâmide do SH-Analyzer")
-            (tamanho_cabecalho,) = struct.unpack("<I", inicio[len(MAGICO):])
+            (tamanho_cabecalho,) = struct.unpack("<I", inicio[len(MAGICO) :])
             if tamanho_cabecalho > 1 << 20:
                 raise PiramideInvalida(f"{caminho.name}: cabeçalho de {tamanho_cabecalho} bytes")
             info = json.loads(f.read(tamanho_cabecalho).decode("utf-8"))
@@ -112,8 +120,10 @@ def abrir(caminho: Path) -> Piramide:
             fim = inicio_dados + max(nv["min"], nv["max"]) + nv["n"] * dtype.itemsize
             if fim > tamanho_arquivo:
                 raise PiramideInvalida(f"{caminho.name}: o arquivo acaba antes do nível de bloco {nv['bloco']}")
-            vetores = [np.memmap(caminho, dtype=dtype, mode="r", offset=inicio_dados + nv[k], shape=(nv["n"],))
-                       for k in ("min", "max")]
+            vetores = [
+                np.memmap(caminho, dtype=dtype, mode="r", offset=inicio_dados + nv[k], shape=(nv["n"],))
+                for k in ("min", "max")
+            ]
             niveis.append(Nivel(int(nv["bloco"]), *vetores))
         return Piramide(int(info["n_amostras"]), dtype, tuple(niveis))
     except (KeyError, TypeError, ValueError) as e:
@@ -146,6 +156,7 @@ def pasta_padrao() -> Path:
     if pasta:
         return Path(pasta) / "piramides"
     from platformdirs import user_cache_dir
+
     return Path(user_cache_dir("sh-analyzer", appauthor=False)) / "piramides"
 
 
@@ -168,7 +179,7 @@ class EmConstrucao:
         finally:
             with self._trava:
                 self._contagem.subtract(entradas)
-                self._contagem = +self._contagem          # sem as que zeraram
+                self._contagem = +self._contagem  # sem as que zeraram
 
     def atuais(self) -> set:
         with self._trava:
@@ -202,18 +213,24 @@ class CacheDePiramides:
             _apagar(caminho)
             return None
         if piramide.n_amostras != n_amostras or piramide.dtype != np.dtype(dtype):
-            del piramide           # solta o memmap antes de apagar (no Windows, um arquivo mapeado não se apaga)
+            del piramide  # solta o memmap antes de apagar (no Windows, um arquivo mapeado não se apaga)
             _apagar(caminho)
             return None
         try:
-            os.utime(caminho)      # a data de uso: o limite de tamanho apaga as menos usadas
+            os.utime(caminho)  # a data de uso: o limite de tamanho apaga as menos usadas
         except OSError:
             pass
         return piramide
 
-    def obter(self, chave: str, amostras: np.ndarray, n_canais: int = 1, *,
-              progresso: Callable[[float], None] | None = None,
-              cancelado: Callable[[], bool] | None = None) -> list[Piramide]:
+    def obter(
+        self,
+        chave: str,
+        amostras: np.ndarray,
+        n_canais: int = 1,
+        *,
+        progresso: Callable[[float], None] | None = None,
+        cancelado: Callable[[], bool] | None = None,
+    ) -> list[Piramide]:
         """As pirâmides de todos os canais: do cache, se estiverem todas lá; senão, construídas numa passada,
         gravadas e devolvidas (já abertas do disco, em ``np.memmap``)."""
         n = len(amostras) // n_canais

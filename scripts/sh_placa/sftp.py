@@ -71,8 +71,9 @@ class Origem(Protocol):
     async def sha256(self, caminho: str) -> str: ...
     async def apagar(self, caminho: str) -> None: ...
     async def captura_rodando(self) -> bool: ...
-    def registrar(self, descricao: str, comando: str, inicio: float, duracao_s: float, codigo: int | None,
-                  falha: str = "") -> None: ...
+    def registrar(
+        self, descricao: str, comando: str, inicio: float, duracao_s: float, codigo: int | None, falha: str = ""
+    ) -> None: ...
 
 
 def _erro_da_rede(e: BaseException, o_que: str) -> ErroDeConexao:
@@ -108,7 +109,7 @@ class _LeitorSFTP:
         dados = bytearray()
         for (_d, n), parte in zip(pedacos, partes):
             dados += parte
-            if len(parte) < n:                      # o fim do arquivo
+            if len(parte) < n:  # o fim do arquivo
                 break
         return bytes(dados)
 
@@ -170,8 +171,11 @@ class OrigemSSH:
             raise _erro_da_rede(e, f"a abertura de {caminho}") from e
 
     async def sha256(self, caminho: str) -> str:
-        r = await self.conexao.executar(f"sha256sum -- {shlex.quote(caminho)}", tempo_limite=TEMPO_DO_SHA256_S,
-                                        descricao=f"o SHA-256 de {Path(caminho).name} na placa")
+        r = await self.conexao.executar(
+            f"sha256sum -- {shlex.quote(caminho)}",
+            tempo_limite=TEMPO_DO_SHA256_S,
+            descricao=f"o SHA-256 de {Path(caminho).name} na placa",
+        )
         if r.codigo != 0 or not r.saida.strip():
             raise ErroDaPlaca(f"o sha256sum da placa falhou (código {r.codigo}): {(r.erro or r.saida).strip()[:200]}")
         return r.saida.split()[0]
@@ -183,18 +187,26 @@ class OrigemSSH:
         try:
             await (await self._sftp()).remove(caminho)
         except (asyncssh.Error, OSError) as e:
-            self.registrar(f"apagar {Path(caminho).name} da placa (SFTP)", f"sftp rm {caminho}", inicio,
-                           time.monotonic() - t0, None, str(getattr(e, "reason", None) or e))
+            self.registrar(
+                f"apagar {Path(caminho).name} da placa (SFTP)",
+                f"sftp rm {caminho}",
+                inicio,
+                time.monotonic() - t0,
+                None,
+                str(getattr(e, "reason", None) or e),
+            )
             raise ErroDaPlaca(f"a placa não apagou {caminho}: {getattr(e, 'reason', None) or e}") from e
-        self.registrar(f"apagar {Path(caminho).name} da placa (SFTP)", f"sftp rm {caminho}", inicio,
-                       time.monotonic() - t0, 0)
+        self.registrar(
+            f"apagar {Path(caminho).name} da placa (SFTP)", f"sftp rm {caminho}", inicio, time.monotonic() - t0, 0
+        )
 
     async def captura_rodando(self) -> bool:
         r = await self.conexao.executar("pgrep -x ler_adc", descricao="há captura rodando? (pgrep -x ler_adc)")
         return r.codigo == 0
 
-    def registrar(self, descricao: str, comando: str, inicio: float, duracao_s: float, codigo: int | None,
-                  falha: str = "") -> None:
+    def registrar(
+        self, descricao: str, comando: str, inicio: float, duracao_s: float, codigo: int | None, falha: str = ""
+    ) -> None:
         self.conexao.registrar_comando(descricao, comando, inicio, duracao_s, codigo, falha)
 
 
@@ -210,8 +222,9 @@ def _mib(n: int) -> str:
     return f"{n / 2**20:.1f}".replace(".", ",") + " MiB"
 
 
-async def esperar_sem_captura(origem: Origem, ao_esperar: Callable[[bool], object] | None = None,
-                              intervalo_s: float = 2.0) -> None:
+async def esperar_sem_captura(
+    origem: Origem, ao_esperar: Callable[[bool], object] | None = None, intervalo_s: float = 2.0
+) -> None:
     """Volta quando não há captura rodando na placa; enquanto há, avisa ``ao_esperar(True)`` e confere de novo a cada
     ``intervalo_s`` (no fim, ``ao_esperar(False)``)."""
     if not await origem.captura_rodando():
@@ -237,10 +250,16 @@ def _de_onde_retomar(parcial: Path, marca: Path, da_origem: dict, total: int) ->
     return parcial.stat().st_size if mesma and parcial.stat().st_size <= total else 0
 
 
-async def baixar(origem: Origem, remoto: str, local: Path, *,
-                 ao_progredir: Callable[[int, int], object] | None = None,
-                 esperar_a_captura: Callable[[], Awaitable[None]] | None = None,
-                 em_paralelo: int = EM_PARALELO, bloco: int = BLOCO) -> int:
+async def baixar(
+    origem: Origem,
+    remoto: str,
+    local: Path,
+    *,
+    ao_progredir: Callable[[int, int], object] | None = None,
+    esperar_a_captura: Callable[[], Awaitable[None]] | None = None,
+    em_paralelo: int = EM_PARALELO,
+    bloco: int = BLOCO,
+) -> int:
     """Baixa ``remoto`` para ``local`` (ver o módulo) e devolve o tamanho. ``ao_progredir(transferidos, total)`` a
     cada bloco; ``esperar_a_captura()`` no começo e a cada :data:`INTERVALO_DA_CAPTURA_S`, que só volta sem captura
     rodando. ``ErroDeConexao`` na queda: a parte baixada fica, para retomar."""
@@ -256,8 +275,9 @@ async def baixar(origem: Origem, remoto: str, local: Path, *,
     if esperar_a_captura is not None:
         await esperar_a_captura()
     inicio, t0 = time.time(), time.monotonic()
-    descricao = (f"baixar {Path(remoto).name} ({_mib(total)}) {origem.meio}" +
-                 (f", retomando de {_mib(inicio_parcial)}" if inicio_parcial else ""))
+    descricao = f"baixar {Path(remoto).name} ({_mib(total)}) {origem.meio}" + (
+        f", retomando de {_mib(inicio_parcial)}" if inicio_parcial else ""
+    )
     leitor = await origem.abrir(remoto)
     pendentes: deque[tuple[int, int, asyncio.Future]] = deque()
     transferidos = inicio_parcial
@@ -272,8 +292,10 @@ async def baixar(origem: Origem, remoto: str, local: Path, *,
                 deslocamento, n, pedido = pendentes.popleft()
                 dados = await pedido
                 if len(dados) != n:
-                    raise ErroDaPlaca(f"{remoto} mudou na placa durante a transferência (leu {len(dados)} bytes em "
-                                      f"{deslocamento}, e não {n}): baixe de novo")
+                    raise ErroDaPlaca(
+                        f"{remoto} mudou na placa durante a transferência (leu {len(dados)} bytes em "
+                        f"{deslocamento}, e não {n}): baixe de novo"
+                    )
                 destino.write(dados)
                 transferidos = deslocamento + n
                 if ao_progredir is not None:
@@ -289,8 +311,14 @@ async def baixar(origem: Origem, remoto: str, local: Path, *,
             pedido.cancel()
         await asyncio.gather(*(p for _d, _n, p in pendentes), return_exceptions=True)
         falha = "cancelada" if isinstance(e, asyncio.CancelledError) else str(e)[:200]
-        origem.registrar(descricao, f"sftp get {remoto}", inicio, time.monotonic() - t0, None,
-                         f"{falha}; {_mib(transferidos)} de {_mib(total)} ficam para retomar")
+        origem.registrar(
+            descricao,
+            f"sftp get {remoto}",
+            inicio,
+            time.monotonic() - t0,
+            None,
+            f"{falha}; {_mib(transferidos)} de {_mib(total)} ficam para retomar",
+        )
         raise
     finally:
         await leitor.fechar()
@@ -304,12 +332,13 @@ async def baixar(origem: Origem, remoto: str, local: Path, *,
 @dataclass(frozen=True)
 class Conferencia:
     ok: bool
-    como: str                 # "crc32" (o das amostras, no cabeçalho v9) ou "sha256" (dos dois lados)
+    como: str  # "crc32" (o das amostras, no cabeçalho v9) ou "sha256" (dos dois lados)
     detalhe: str
 
 
-async def conferir(origem: Origem, remoto: str, local: Path, *,
-                   ao_progredir: Callable[[float], object] | None = None) -> Conferencia:
+async def conferir(
+    origem: Origem, remoto: str, local: Path, *, ao_progredir: Callable[[float], object] | None = None
+) -> Conferencia:
     """Confere a cópia ``local`` contra a placa: o tamanho e, na v9, o CRC das amostras contra o do cabeçalho; até a
     v8, o SHA-256 dos dois lados."""
     total, _modificado = await origem.tamanho(remoto)
@@ -318,12 +347,22 @@ async def conferir(origem: Origem, remoto: str, local: Path, *,
         return Conferencia(False, "tamanho", f"a cópia tem {tamanho_local} bytes, e a placa, {total}")
     crc = await asyncio.to_thread(_crc_das_amostras, local, ao_progredir)
     if crc is not None:
-        return Conferencia(crc, "crc32", "o CRC das amostras confere com o do cabeçalho" if crc else
-                           "o CRC das amostras não confere com o do cabeçalho: a cópia está corrompida")
+        return Conferencia(
+            crc,
+            "crc32",
+            "o CRC das amostras confere com o do cabeçalho"
+            if crc
+            else "o CRC das amostras não confere com o do cabeçalho: a cópia está corrompida",
+        )
     no_computador, na_placa = await asyncio.gather(asyncio.to_thread(_sha256_local, local), origem.sha256(remoto))
     igual = no_computador == na_placa
-    return Conferencia(igual, "sha256", "o SHA-256 é o mesmo dos dois lados" if igual else
-                       f"o SHA-256 da cópia ({no_computador[:12]}…) não é o da placa ({na_placa[:12]}…)")
+    return Conferencia(
+        igual,
+        "sha256",
+        "o SHA-256 é o mesmo dos dois lados"
+        if igual
+        else f"o SHA-256 da cópia ({no_computador[:12]}…) não é o da placa ({na_placa[:12]}…)",
+    )
 
 
 def _crc_das_amostras(local: Path, ao_progredir) -> bool | None:
@@ -332,7 +371,7 @@ def _crc_das_amostras(local: Path, ao_progredir) -> bool | None:
 
     try:
         captura = api.abrir_captura(local)
-    except Exception as e:                     # um arquivo que o motor não lê: o SHA-256 decide
+    except Exception as e:  # um arquivo que o motor não lê: o SHA-256 decide
         log.info("a cópia %s não abriu no motor (%s): conferida pelo SHA-256", local, e)
         return None
     return api.conferir_integridade(captura, progresso=ao_progredir)
@@ -344,12 +383,13 @@ async def apagar(origem: Origem, remoto: str) -> None:
 
 # ------------------------------------------------------------------ o índice das cópias
 
+
 @dataclass(frozen=True)
 class CopiaLocal:
     """Onde está a cópia de uma captura da placa no computador, e se ela foi conferida (e como)."""
 
     local: str
-    conferida: bool | None                  # None: ainda não conferida
+    conferida: bool | None  # None: ainda não conferida
     como: str = ""
     em: float = 0.0
 
@@ -384,8 +424,12 @@ class IndiceDeCopias:
         except OSError:
             return None
         conferida = d.get("conferida")
-        return CopiaLocal(str(local), conferida if isinstance(conferida, bool) else None, str(d.get("como") or ""),
-                          float(d.get("em") or 0.0))
+        return CopiaLocal(
+            str(local),
+            conferida if isinstance(conferida, bool) else None,
+            str(d.get("como") or ""),
+            float(d.get("em") or 0.0),
+        )
 
     def lembrar(self, chave: str, copia: CopiaLocal) -> None:
         dados = self._ler()

@@ -33,14 +33,19 @@ class CursoresDaVista(QObject):
 
     mudou = Signal()
 
-    def __init__(self, *, para_eixo: Callable[[float], float] = _identidade,
-                 do_eixo: Callable[[float], float] = _identidade, parent: QObject | None = None):
+    def __init__(
+        self,
+        *,
+        para_eixo: Callable[[float], float] = _identidade,
+        do_eixo: Callable[[float], float] = _identidade,
+        parent: QObject | None = None,
+    ):
         super().__init__(parent)
         self.para_eixo, self.do_eixo = para_eixo, do_eixo
-        self.posicoes: list[float] | None = None          # na unidade dos dados; None: desligados
-        self.ativo = 1                                     # o último mexido (as setas movem ele)
-        self.escolhido = False                             # as setas andam o cursor (o Esc solta: andam o gráfico)
-        self.linhas: list[list[pg.InfiniteLine]] = []      # por cursor, uma linha por caixa
+        self.posicoes: list[float] | None = None  # na unidade dos dados; None: desligados
+        self.ativo = 1  # o último mexido (as setas movem ele)
+        self.escolhido = False  # as setas andam o cursor (o Esc solta: andam o gráfico)
+        self.linhas: list[list[pg.InfiniteLine]] = []  # por cursor, uma linha por caixa
         self._caixas: list[pg.ViewBox] = []
         self._sincronizando = False
 
@@ -73,7 +78,7 @@ class CursoresDaVista(QObject):
         """Tira as linhas e, ligados, põe de novo, uma por cursor em cada caixa (as faixas mudaram, ou o eixo)."""
         for linhas in self.linhas:
             for linha in linhas:
-                caixa = linha.getViewBox() if isValid(linha) else None     # numa faixa apagada, foi junto
+                caixa = linha.getViewBox() if isValid(linha) else None  # numa faixa apagada, foi junto
                 if caixa is not None:
                     caixa.removeItem(linha)
         self.linhas = []
@@ -84,8 +89,13 @@ class CursoresDaVista(QObject):
         for k, posicao in enumerate(self.posicoes):
             linhas = []
             for caixa in self._caixas:
-                linha = pg.InfiniteLine(self.para_eixo(posicao), angle=90, movable=True, label=f"C{k + 1}",
-                                        labelOpts={"position": 0.96, "movable": False})
+                linha = pg.InfiniteLine(
+                    self.para_eixo(posicao),
+                    angle=90,
+                    movable=True,
+                    label=f"C{k + 1}",
+                    labelOpts={"position": 0.96, "movable": False},
+                )
                 linha.indice_do_cursor = k
                 linha.setZValue(20)
                 self._pintar(linha, t)

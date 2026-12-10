@@ -9,12 +9,12 @@ from sh_analyzer_gui.dados import tabela_markdown as tm
 def test_alinhar_as_colunas_com_o_alinhamento_da_separacao():
     linhas = ["| Grandeza | Valor |", "|:-|-:|", "| THD | 3,2 % |", "| f | 60 Hz | a mais |"]
     a = tm.alinhar(linhas)
-    assert len({len(linha) for linha in a}) == 1                          # todas da mesma largura
+    assert len({len(linha) for linha in a}) == 1  # todas da mesma largura
     assert a[1] == "| :------- | ----: | ------ |"
-    assert a[2] == "| THD      | 3,2 % |        |"                         # a coluna à direita
+    assert a[2] == "| THD      | 3,2 % |        |"  # a coluna à direita
     assert a[3] == "| f        | 60 Hz | a mais |"
-    assert tm.celulas(r"| a \| b | c") == [r"a \| b", "c"]                # o | escapado fica na célula
-    assert tm.alinhar(["  |x|y|"]) == ["  | x   | y   |"]                  # o recuo da primeira linha
+    assert tm.celulas(r"| a \| b | c") == [r"a \| b", "c"]  # o | escapado fica na célula
+    assert tm.alinhar(["  |x|y|"]) == ["  | x   | y   |"]  # o recuo da primeira linha
     centro = tm.alinhar(["|a|", "|:-:|", "|b|"])
     assert centro[1] == "| :-: |" and centro[2] == "|  b  |"
 
@@ -55,29 +55,38 @@ def test_o_tab_e_o_enter_na_tabela(editor):
     cursor = editor.textCursor()
     cursor.setPosition(len("Antes\n|Gr"))
     editor.setTextCursor(cursor)
-    qtbot.keyClick(editor, Qt.Key.Key_Tab)                    # alinha e vai ao "Valor", selecionado
-    assert editor.toPlainText().splitlines()[1:4] == ["| Grandeza | Valor |", "| -------- | ----- |",
-                                                      "| THD      | 3 %   |"]
+    qtbot.keyClick(editor, Qt.Key.Key_Tab)  # alinha e vai ao "Valor", selecionado
+    assert editor.toPlainText().splitlines()[1:4] == [
+        "| Grandeza | Valor |",
+        "| -------- | ----- |",
+        "| THD      | 3 %   |",
+    ]
     assert editor.textCursor().selectedText() == "Valor"
-    qtbot.keyClick(editor, Qt.Key.Key_Tab)                    # pula a separação: a primeira da linha de baixo
+    qtbot.keyClick(editor, Qt.Key.Key_Tab)  # pula a separação: a primeira da linha de baixo
     assert editor.textCursor().selectedText() == "THD"
     qtbot.keyClick(editor, Qt.Key.Key_Backtab)
     assert editor.textCursor().selectedText() == "Valor"
     qtbot.keyClick(editor, Qt.Key.Key_Tab)
     qtbot.keyClick(editor, Qt.Key.Key_Tab)
-    qtbot.keyClicks(editor, "3,2 %")                          # escrever troca o selecionado
-    qtbot.keyClick(editor, Qt.Key.Key_Tab)                    # da última célula: uma linha nova
+    qtbot.keyClicks(editor, "3,2 %")  # escrever troca o selecionado
+    qtbot.keyClick(editor, Qt.Key.Key_Tab)  # da última célula: uma linha nova
     linhas = editor.toPlainText().splitlines()
     assert linhas[3] == "| THD      | 3,2 % |" and linhas[4] == "|          |       |" and linhas[5] == "Depois"
     qtbot.keyClicks(editor, "f")
     qtbot.keyClick(editor, Qt.Key.Key_Tab)
     qtbot.keyClicks(editor, "60 Hz")
-    qtbot.keyClick(editor, Qt.Key.Key_Return)                 # o Enter: outra linha, no começo dela
-    qtbot.keyClick(editor, Qt.Key.Key_Return)                 # na linha vazia: acaba a tabela
+    qtbot.keyClick(editor, Qt.Key.Key_Return)  # o Enter: outra linha, no começo dela
+    qtbot.keyClick(editor, Qt.Key.Key_Return)  # na linha vazia: acaba a tabela
     qtbot.keyClicks(editor, "fim")
     assert editor.toPlainText().splitlines() == [
-        "Antes", "| Grandeza | Valor |", "| -------- | ----- |", "| THD      | 3,2 % |", "| f        | 60 Hz |",
-        "fim", "Depois"]
+        "Antes",
+        "| Grandeza | Valor |",
+        "| -------- | ----- |",
+        "| THD      | 3,2 % |",
+        "| f        | 60 Hz |",
+        "fim",
+        "Depois",
+    ]
     # Um passo do desfazer por alinhamento, e fora da tabela o Tab é o de sempre.
     editor.moveCursor(QTextCursor.MoveOperation.Start)
     qtbot.keyClick(editor, Qt.Key.Key_Tab)

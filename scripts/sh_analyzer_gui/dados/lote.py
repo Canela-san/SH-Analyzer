@@ -28,7 +28,7 @@ from . import qualidade as q
 from .cadeia import Cadeia, ContextoDaCadeia
 
 EXTENSOES = (".bin", ".h5", ".hdf5")
-GRANDEZA_TENSAO = 0                    # a de constantes.GRANDEZA_TENSAO (o canal sem informação também é tensão)
+GRANDEZA_TENSAO = 0  # a de constantes.GRANDEZA_TENSAO (o canal sem informação também é tensão)
 SEM_VALOR = float("nan")
 
 
@@ -46,7 +46,7 @@ class LinhaDoLote:
     marcadas: int = 0
     frequencia_hz: float = SEM_VALOR
     rms: float = SEM_VALOR
-    thd_p95: float = SEM_VALOR                  # fração (0,04 = 4 %)
+    thd_p95: float = SEM_VALOR  # fração (0,04 = 4 %)
     supra_2_9k_p95: float = SEM_VALOR
     supra_9_150k_p95: float = SEM_VALOR
     banda_maior_hz: float = SEM_VALOR
@@ -56,9 +56,15 @@ class LinhaDoLote:
 
 
 COLUNAS_NUMERICAS = {
-    "frequencia_hz": ("Frequência média", "Hz"), "rms": ("RMS médio", None), "thd_p95": ("THD (P95)", "%"),
-    "supra_2_9k_p95": ("RMS de 2 a 9 kHz (P95)", None), "supra_9_150k_p95": ("RMS de 9 a 150 kHz (P95)", None),
-    "banda_maior_p95": ("A maior banda IEC (P95)", None), "eventos": ("Eventos", ""), "marcadas": ("Janelas marcadas", "")}
+    "frequencia_hz": ("Frequência média", "Hz"),
+    "rms": ("RMS médio", None),
+    "thd_p95": ("THD (P95)", "%"),
+    "supra_2_9k_p95": ("RMS de 2 a 9 kHz (P95)", None),
+    "supra_9_150k_p95": ("RMS de 9 a 150 kHz (P95)", None),
+    "banda_maior_p95": ("A maior banda IEC (P95)", None),
+    "eventos": ("Eventos", ""),
+    "marcadas": ("Janelas marcadas", ""),
+}
 """As colunas que viram tendência: o nome e a unidade (None: a do canal)."""
 
 
@@ -66,8 +72,11 @@ def capturas_da_pasta(pasta: Path, *, recursivo: bool = True) -> list[Path]:
     """As capturas da pasta (``.bin`` e ``.h5``), pela ordem do nome; um ``.h5`` com o ``.bin`` do mesmo nome ao lado
     fica de fora (é a exportação dele)."""
     pasta = Path(pasta)
-    achadas = sorted(c for c in (pasta.rglob("*") if recursivo else pasta.glob("*"))
-                     if c.is_file() and c.suffix.lower() in EXTENSOES and not c.name.endswith(".parcial"))
+    achadas = sorted(
+        c
+        for c in (pasta.rglob("*") if recursivo else pasta.glob("*"))
+        if c.is_file() and c.suffix.lower() in EXTENSOES and not c.name.endswith(".parcial")
+    )
     binarios = {c.with_suffix("") for c in achadas if c.suffix.lower() == ".bin"}
     return [c for c in achadas if c.suffix.lower() == ".bin" or c.with_suffix("") not in binarios]
 
@@ -94,10 +103,16 @@ def _integridade(captura: api.Captura, cancelado) -> str:
     return {True: "confere", False: "não confere", None: "sem CRC"}[r]
 
 
-def calcular_captura(caminho: Path, *, canais: Sequence[int] | None = None, limite_s: float | None = None,
-                     sondas_dir: Path | None = None, numero: Callable[[float, int], str] = q._numero,
-                     progresso: Callable[[float], None] | None = None,
-                     cancelado: Callable[[], bool] | None = None) -> list[LinhaDoLote]:
+def calcular_captura(
+    caminho: Path,
+    *,
+    canais: Sequence[int] | None = None,
+    limite_s: float | None = None,
+    sondas_dir: Path | None = None,
+    numero: Callable[[float, int], str] = q._numero,
+    progresso: Callable[[float], None] | None = None,
+    cancelado: Callable[[], bool] | None = None,
+) -> list[LinhaDoLote]:
     """As linhas de uma captura (uma por canal; ``canais``: só estes, quando ela os tem). Uma captura que não abre
     vira uma linha com o erro."""
     caminho = Path(caminho)
@@ -116,27 +131,44 @@ def calcular_captura(caminho: Path, *, canais: Sequence[int] | None = None, limi
         if limite_s is not None:
             fim = min(fim, int(round(limite_s * canal.taxa_hz)))
         trecho = esp.TrechoDoTraco(captura, canal.numero, Cadeia(), ContextoDaCadeia(canal.taxa_hz), 0, fim)
-        base = dict(arquivo=caminho.name, caminho=str(caminho), inicio=inicio, duracao_s=fim / canal.taxa_hz,
-                    canal=canal.numero, grandeza=canal.nome_grandeza, unidade=canal.unidade, integridade=integridade)
-        parte = (lambda a, b, k=k: (lambda f: progresso((k + a + (b - a) * f) / len(escolhidos)))) \
-            if progresso is not None else (lambda a, b: None)
+        base = dict(
+            arquivo=caminho.name,
+            caminho=str(caminho),
+            inicio=inicio,
+            duracao_s=fim / canal.taxa_hz,
+            canal=canal.numero,
+            grandeza=canal.nome_grandeza,
+            unidade=canal.unidade,
+            integridade=integridade,
+        )
+        parte = (
+            (lambda a, b, k=k: lambda f: progresso((k + a + (b - a) * f) / len(escolhidos)))
+            if progresso is not None
+            else (lambda a, b: None)
+        )
         valores, erros = {}, []
         indices = None
         try:
             indices = q.indices(trecho, progresso=parte(0.0, 0.5), cancelado=cancelado)
             marcadas = indices.marcadas()
-            est = (indices.estatisticas_de(~marcadas) if marcadas.any() and not marcadas.all()
-                   else indices.estatisticas)
-            valores.update(janelas=indices.n_janelas, marcadas=int(marcadas.sum()),
-                           frequencia_hz=est["frequencia"].media, rms=est["rms"].media, thd_p95=est["thd"].p95,
-                           supra_2_9k_p95=est["supra_2_9k"].p95, supra_9_150k_p95=est["supra_9_150k"].p95)
+            est = indices.estatisticas_de(~marcadas) if marcadas.any() and not marcadas.all() else indices.estatisticas
+            valores.update(
+                janelas=indices.n_janelas,
+                marcadas=int(marcadas.sum()),
+                frequencia_hz=est["frequencia"].media,
+                rms=est["rms"].media,
+                thd_p95=est["thd"].p95,
+                supra_2_9k_p95=est["supra_2_9k"].p95,
+                supra_9_150k_p95=est["supra_9_150k"].p95,
+            )
         except api.Cancelado:
             break
         except api.ErroSHAN as e:
             erros.append(f"índices: {e}")
         try:
-            bandas = esp.bandas_do_trecho(trecho, esp.OpcoesDasBandas().parametros, progresso=parte(0.5, 0.85),
-                                          cancelado=cancelado).bandas
+            bandas = esp.bandas_do_trecho(
+                trecho, esp.OpcoesDasBandas().parametros, progresso=parte(0.5, 0.85), cancelado=cancelado
+            ).bandas
             p95 = bandas.estatisticas()["p95"]
             if len(p95):
                 i = int(np.argmax(p95))
@@ -146,8 +178,14 @@ def calcular_captura(caminho: Path, *, canais: Sequence[int] | None = None, limi
         except api.ErroSHAN as e:
             erros.append(f"bandas: {e}")
         try:
-            eventos = q.eventos(trecho, q.CriteriosDosEventos(tensao=canal.grandeza == GRANDEZA_TENSAO), indices_prontos=indices,
-                                progresso=parte(0.85, 1.0), cancelado=cancelado, numero=numero)
+            eventos = q.eventos(
+                trecho,
+                q.CriteriosDosEventos(tensao=canal.grandeza == GRANDEZA_TENSAO),
+                indices_prontos=indices,
+                progresso=parte(0.85, 1.0),
+                cancelado=cancelado,
+                numero=numero,
+            )
             valores["eventos"] = sum(1 for e in eventos if not math.isnan(e.inicio_s))
         except api.Cancelado:
             break

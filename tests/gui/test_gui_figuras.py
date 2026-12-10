@@ -81,8 +81,11 @@ def projeto(qapp, tmp_path):
     caminho = escrever_bin(tmp_path / "a.bin", [np.zeros(4096), np.ones(4096)], canais=(1, 3), versao=9)
     fonte = FonteDoProjeto(abrir_fonte(caminho))
     vista = Vista("V e I", id="v1")
-    for comando in (AdicionarFonte(p, fonte), AdicionarVista(p, vista),
-                    AdicionarTraco(vista, Traco(ReceitaDoTraco(fonte.id, 1, "V", 0)))):
+    for comando in (
+        AdicionarFonte(p, fonte),
+        AdicionarVista(p, vista),
+        AdicionarTraco(vista, Traco(ReceitaDoTraco(fonte.id, 1, "V", 0))),
+    ):
         p.pilha.push(comando)
     yield p
     p.pilha.clear()
@@ -100,7 +103,9 @@ def test_a_figura_nova_mudada_e_apagada_com_desfazer(projeto, tmp_path):
     # Girar a altura: os passos seguidos viram um; o desfazer volta ao começo.
     for altura in (70.0, 80.0, 90.0):
         p.pilha.push(MudarFigura(p, p.figura("f1").com(altura_mm=altura), "Mudar a altura", juntar=True))
-    assert p.figura("f1").altura_mm == 90.0 and p.pilha.count() == 5 and p.pilha.text(4) == "Mudar a altura (Afundamento)"
+    assert (
+        p.figura("f1").altura_mm == 90.0 and p.pilha.count() == 5 and p.pilha.text(4) == "Mudar a altura (Afundamento)"
+    )
     p.pilha.undo()
     assert p.figura("f1") == f
     p.pilha.redo()
@@ -119,12 +124,13 @@ def test_fechar_a_vista_congela_o_painel_e_o_desfazer_o_religa(projeto, tmp_path
     p = projeto
     vista = p.vista("v1")
     f = fig.acrescentar_painel(fig.nova("f1", "F", vista="v1", id_do_painel="a"), "b").com(
-        paineis=(Painel("a", vista="v1"), Painel("b", 1, 0, vista="v1", limites_x=(0.0, 0.001))), linhas=2)
+        paineis=(Painel("a", vista="v1"), Painel("b", 1, 0, vista="v1", limites_x=(0.0, 0.001))), linhas=2
+    )
     p.pilha.push(AdicionarFigura(p, f))
     p.pilha.push(RemoverVista(p, vista, janela=(0.002, 0.004)))
     a, b = p.figura("f1").paineis
     assert a.congelado == persistencia.descrever_vista(vista) and a.limites_x == (0.002, 0.004)
-    assert b.congelado is not None and b.limites_x == (0.0, 0.001)          # os limites próprios ficam
+    assert b.congelado is not None and b.limites_x == (0.0, 0.001)  # os limites próprios ficam
     assert p.figura("f1").vistas_ligadas() == set()
     salvo = _salvavel(p, tmp_path)
     assert salvo.figuras[0].paineis[0].congelado.tracos == a.congelado.tracos

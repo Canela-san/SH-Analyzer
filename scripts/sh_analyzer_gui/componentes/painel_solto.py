@@ -46,13 +46,16 @@ MODOS = ("fixo", "por_cima", "recolhe")
 LADOS = ("esquerda", "direita", "baixo")
 OPACIDADES = (100, 95, 90, 85)
 """A opacidade do painel solto, em %: abaixo de 100, o gráfico aparece por trás."""
-MENOS_NO_GRAFICO = 0.3      # com o mouse no gráfico, o painel translúcido fica 30 pontos mais transparente
-SOMBRA = 10                 # px: a sombra pintada na borda de dentro (e a alça do tamanho, por cima dela)
-TAMANHO_MINIMO = 180        # px: o menor painel solto
-FOLGA_DO_GRAFICO = 160      # px: o que sobra, no mínimo, da área por baixo de um painel solto
-ARRASTO_MINIMO = 8          # px: o arrasto do título que muda o lado (menos que isso é um clique)
-_AREAS = {"esquerda": Qt.DockWidgetArea.LeftDockWidgetArea, "direita": Qt.DockWidgetArea.RightDockWidgetArea,
-          "baixo": Qt.DockWidgetArea.BottomDockWidgetArea}
+MENOS_NO_GRAFICO = 0.3  # com o mouse no gráfico, o painel translúcido fica 30 pontos mais transparente
+SOMBRA = 10  # px: a sombra pintada na borda de dentro (e a alça do tamanho, por cima dela)
+TAMANHO_MINIMO = 180  # px: o menor painel solto
+FOLGA_DO_GRAFICO = 160  # px: o que sobra, no mínimo, da área por baixo de um painel solto
+ARRASTO_MINIMO = 8  # px: o arrasto do título que muda o lado (menos que isso é um clique)
+_AREAS = {
+    "esquerda": Qt.DockWidgetArea.LeftDockWidgetArea,
+    "direita": Qt.DockWidgetArea.RightDockWidgetArea,
+    "baixo": Qt.DockWidgetArea.BottomDockWidgetArea,
+}
 
 
 @dataclass(frozen=True)
@@ -129,18 +132,21 @@ class MolduraSolta(QFrame):
 
     def ajustar_ao_lado(self, lado: str) -> None:
         m = SOMBRA
-        self.caixa.setContentsMargins(m if lado == "direita" else 0, m if lado == "baixo" else 0,
-                                      m if lado == "esquerda" else 0, 0)
+        self.caixa.setContentsMargins(
+            m if lado == "direita" else 0, m if lado == "baixo" else 0, m if lado == "esquerda" else 0, 0
+        )
         self.alca.ajustar_cursor(lado)
         self.setProperty("lado", lado)
         self._posicionar_alca()
 
     def _posicionar_alca(self) -> None:
         r, lado = self.rect(), self._painel.lado
-        faixa = SOMBRA + 3            # a alça pega a sombra e o começo do painel
-        geometria = {"direita": QRect(0, 0, faixa, r.height()),
-                     "esquerda": QRect(r.width() - faixa, 0, faixa, r.height()),
-                     "baixo": QRect(0, 0, r.width(), faixa)}[lado]
+        faixa = SOMBRA + 3  # a alça pega a sombra e o começo do painel
+        geometria = {
+            "direita": QRect(0, 0, faixa, r.height()),
+            "esquerda": QRect(r.width() - faixa, 0, faixa, r.height()),
+            "baixo": QRect(0, 0, r.width(), faixa),
+        }[lado]
         self.alca.setGeometry(geometria)
         self.alca.raise_()
 
@@ -196,9 +202,18 @@ class PainelFixavel(QObject):
 
     mudou = Signal()
 
-    def __init__(self, dock: QDockWidget, janela: QMainWindow, casa: str, *, lados: tuple[str, ...] | None = None,
-                 padrao: EstadoDoPainel | None = None, tamanho_fixo: Callable[[], int] | None = None,
-                 titulo: QWidget | None = None, parent: QObject | None = None):
+    def __init__(
+        self,
+        dock: QDockWidget,
+        janela: QMainWindow,
+        casa: str,
+        *,
+        lados: tuple[str, ...] | None = None,
+        padrao: EstadoDoPainel | None = None,
+        tamanho_fixo: Callable[[], int] | None = None,
+        titulo: QWidget | None = None,
+        parent: QObject | None = None,
+    ):
         super().__init__(parent or dock)
         self.dock, self.janela, self.casa = dock, janela, casa
         self.lados = lados or (casa,)
@@ -227,9 +242,11 @@ class PainelFixavel(QObject):
         self.menu.setObjectName(f"menu_do_alfinete_{dock.objectName()}")
         grupo = QActionGroup(self.menu)
         self.acoes_dos_modos: dict[str, QAction] = {}
-        for modo, texto in (("fixo", self.tr("Fixo ao lado (divide o espaço)")),
-                            ("por_cima", self.tr("Por cima, aberto até fechar")),
-                            ("recolhe", self.tr("Por cima, recolhe ao clicar fora"))):
+        for modo, texto in (
+            ("fixo", self.tr("Fixo ao lado (divide o espaço)")),
+            ("por_cima", self.tr("Por cima, aberto até fechar")),
+            ("recolhe", self.tr("Por cima, recolhe ao clicar fora")),
+        ):
             a = self.menu.addAction(texto)
             a.setCheckable(True)
             a.setActionGroup(grupo)
@@ -238,8 +255,11 @@ class PainelFixavel(QObject):
         self.acoes_dos_lados: dict[str, QAction] = {}
         if len(self.lados) > 1:
             self.menu.addSeparator()
-            nomes = {"esquerda": self.tr("Solto à esquerda"), "direita": self.tr("Solto à direita"),
-                     "baixo": self.tr("Solto embaixo")}
+            nomes = {
+                "esquerda": self.tr("Solto à esquerda"),
+                "direita": self.tr("Solto à direita"),
+                "baixo": self.tr("Solto embaixo"),
+            }
             grupo_dos_lados = QActionGroup(self.menu)
             for lado in self.lados:
                 a = self.menu.addAction(nomes[lado])
@@ -253,7 +273,9 @@ class PainelFixavel(QObject):
         grupo_das_opacidades = QActionGroup(submenu)
         self.acoes_das_opacidades: dict[int, QAction] = {}
         for opacidade in OPACIDADES:
-            texto = self.tr("Opaco") if opacidade == 100 else self.tr("{} % (o gráfico aparece atrás)").format(opacidade)
+            texto = (
+                self.tr("Opaco") if opacidade == 100 else self.tr("{} % (o gráfico aparece atrás)").format(opacidade)
+            )
             a = submenu.addAction(texto)
             a.setCheckable(True)
             a.setActionGroup(grupo_das_opacidades)
@@ -340,8 +362,10 @@ class PainelFixavel(QObject):
             dica = self.tr("Soltar o painel por cima do gráfico (o clique direito mostra os modos)")
         else:
             self.acao_fixar.setText(self.tr("Fixar o painel ao lado: {}").format(nome))
-            dica = self.tr("Fixar o painel ao lado do gráfico (o clique direito mostra os modos; o duplo clique no "
-                           "título também fixa)")
+            dica = self.tr(
+                "Fixar o painel ao lado do gráfico (o clique direito mostra os modos; o duplo clique no "
+                "título também fixa)"
+            )
         self.acao_fixar.setToolTip(dica)
         self._icone.trocar("alfinete" if fixo else "alfinete_solto", "texto2" if fixo else "acento")
         self.acoes_dos_modos[self._estado.modo].setChecked(True)
@@ -401,8 +425,10 @@ class PainelFixavel(QObject):
     def _soltar(self) -> None:
         if not self._solto:
             visivel = not self.dock.isHidden()
-            if self.dock.parentWidget() is self.janela and self.janela.dockWidgetArea(self.dock) != \
-                    Qt.DockWidgetArea.NoDockWidgetArea:
+            if (
+                self.dock.parentWidget() is self.janela
+                and self.janela.dockWidgetArea(self.dock) != Qt.DockWidgetArea.NoDockWidgetArea
+            ):
                 medida = self.dock.height() if self.casa == "baixo" else self.dock.width()
                 if visivel and medida > 0:
                     self._tamanho_quando_fixo = medida
@@ -527,9 +553,11 @@ class PainelFixavel(QObject):
             self._guia.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
             self._guia.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         area, tamanho = self._area(), self.tamanho_solto()
-        geometria = {"direita": QRect(area.right() + 1 - tamanho, area.top(), tamanho, area.height()),
-                     "esquerda": QRect(area.left(), area.top(), tamanho, area.height()),
-                     "baixo": QRect(area.left(), area.bottom() + 1 - tamanho, area.width(), tamanho)}[lado]
+        geometria = {
+            "direita": QRect(area.right() + 1 - tamanho, area.top(), tamanho, area.height()),
+            "esquerda": QRect(area.left(), area.top(), tamanho, area.height()),
+            "baixo": QRect(area.left(), area.bottom() + 1 - tamanho, area.width(), tamanho),
+        }[lado]
         self._guia.setGeometry(geometria)
         self._guia.show()
         self._guia.raise_()
@@ -548,10 +576,10 @@ class PainelFixavel(QObject):
         if not isinstance(obj, QWidget) or not self.moldura.isVisible():
             return
         if obj.window() is not self.moldura.window():
-            return                       # um menu, uma caixa de escolha aberta, um diálogo
+            return  # um menu, uma caixa de escolha aberta, um diálogo
         if obj is self.moldura or self.moldura.isAncestorOf(obj):
             return
         alternar = self.dock.toggleViewAction()
         if isinstance(obj, QAbstractButton) and getattr(obj, "defaultAction", lambda: None)() is alternar:
-            return                       # o botão do próprio painel: ele mesmo fecha
+            return  # o botão do próprio painel: ele mesmo fecha
         self.dock.hide()

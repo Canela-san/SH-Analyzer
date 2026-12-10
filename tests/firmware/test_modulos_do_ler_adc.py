@@ -54,6 +54,7 @@ def test_cada_h_se_basta(cabecalho, tmp_path):
 
 def test_os_modulos_nao_se_incluem_em_ciclo():
     """docs/software-architecture.md, 4.6: com um ciclo, dois módulos viram um só, partido em dois arquivos."""
+
     def incluidos(m: Path) -> set[str]:
         texto = m.read_text(encoding="utf-8") + m.with_suffix(".h").read_text(encoding="utf-8")
         return set(re.findall(r'^#include "(\w+)\.h"$', texto, re.M)) - {m.stem, "constantes"}
@@ -75,9 +76,25 @@ def test_de_host(teste, modulos, tmp_path):
 @pytest.mark.parametrize("alvo", ["parsing", "resumo"])
 def test_o_alvo_do_fuzzer_com_as_sementes(alvo, modulos, tmp_path):
     sementes.escrever(tmp_path)
-    gcc("-O1", *SANITIZERS, TESTES_EM_C / f"fuzz_{alvo}.c", TESTES_EM_C / "sem_libfuzzer.c", *modulos, "-lm", "-pthread",
-         "-o", tmp_path / "fuzz")
+    gcc(
+        "-O1",
+        *SANITIZERS,
+        TESTES_EM_C / f"fuzz_{alvo}.c",
+        TESTES_EM_C / "sem_libfuzzer.c",
+        *modulos,
+        "-lm",
+        "-pthread",
+        "-o",
+        tmp_path / "fuzz",
+    )
     entradas = sorted((tmp_path / alvo).iterdir())
-    r = subprocess.run([str(tmp_path / "fuzz"), str(RODADAS_POR_SEMENTE), *map(str, entradas)], cwd=tmp_path,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors="replace", timeout=120)
+    r = subprocess.run(
+        [str(tmp_path / "fuzz"), str(RODADAS_POR_SEMENTE), *map(str, entradas)],
+        cwd=tmp_path,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+        errors="replace",
+        timeout=120,
+    )
     assert r.returncode == 0, r.stderr[-3000:]

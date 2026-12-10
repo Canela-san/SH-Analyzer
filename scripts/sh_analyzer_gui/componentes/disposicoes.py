@@ -21,8 +21,8 @@ LIMITE = 20
 @dataclass(frozen=True)
 class Disposicao:
     nome: str
-    estado: str = ""                                          # o saveState do estúdio, em base64
-    paineis: dict[str, dict] = field(default_factory=dict)    # nome -> {"modo", "lado", "tamanho", "aberto"}
+    estado: str = ""  # o saveState do estúdio, em base64
+    paineis: dict[str, dict] = field(default_factory=dict)  # nome -> {"modo", "lado", "tamanho", "aberto"}
     vistas: str = "uma"
 
     @classmethod
@@ -30,8 +30,11 @@ class Disposicao:
         if not isinstance(d, dict) or not isinstance(d.get("nome"), str) or not d["nome"].strip():
             return None
         paineis = d.get("paineis")
-        paineis = {k: v for k, v in paineis.items() if isinstance(k, str) and isinstance(v, dict)} \
-            if isinstance(paineis, dict) else {}
+        paineis = (
+            {k: v for k, v in paineis.items() if isinstance(k, str) and isinstance(v, dict)}
+            if isinstance(paineis, dict)
+            else {}
+        )
         estado = d.get("estado") if isinstance(d.get("estado"), str) else ""
         vistas = d.get("vistas") if isinstance(d.get("vistas"), str) else "uma"
         return cls(d["nome"].strip(), estado, paineis, vistas)

@@ -22,7 +22,7 @@ from pathlib import Path
 
 import supraharmonicos.api as api
 
-cp = api.compactacao                                   # os pacotes do compactar (o manifesto, a extração conferida)
+cp = api.compactacao  # os pacotes do compactar (o manifesto, a extração conferida)
 
 LIMITE_PADRAO_BYTES = 20 * 1024**3
 MARCA_COMPLETA = ".completo"
@@ -80,11 +80,17 @@ class CacheDePacotes:
         nome = re.sub(r"[^A-Za-z0-9._-]", "_", caminho.name.removesuffix(".tar").removesuffix(".zpaq"))[:60]
         return self.pasta / f"{nome}-{resumo}"
 
-    def extrair(self, caminho: Path, *, progresso: Callable[[float], None] | None = None,
-                cancelado: Callable[[], bool] | None = None, processos: int | None = None) -> list[Path]:
+    def extrair(
+        self,
+        caminho: Path,
+        *,
+        progresso: Callable[[float], None] | None = None,
+        cancelado: Callable[[], bool] | None = None,
+        processos: int | None = None,
+    ) -> list[Path]:
         """As capturas do pacote, extraídas (ou já no cache), em ordem do manifesto. Levanta ``api.ErroSHAN`` se o
         pacote não se lê, não tem capturas ou alguma não confere."""
-        pacote = cp.Pacote(Path(caminho))                # um pacote que não se lê levanta ErroSHAN
+        pacote = cp.Pacote(Path(caminho))  # um pacote que não se lê levanta ErroSHAN
         indices = [i for i, e in enumerate(pacote.entradas) if e.nome.lower().endswith(EXTENSOES_DE_CAPTURA)]
         if not indices:
             raise api.ErroSHAN(f"o pacote {Path(caminho).name} não tem capturas ({', '.join(EXTENSOES_DE_CAPTURA)})")
@@ -98,20 +104,24 @@ class CacheDePacotes:
         (destino / MARCA_COMPLETA).unlink(missing_ok=True)
         self.extraindo.add(destino)
         try:
-            relatorio = pacote.restaurar(indices, destino, processos or max(1, (os.cpu_count() or 2) // 2),
-                                         _Observador(progresso, cancelado))
+            relatorio = pacote.restaurar(
+                indices, destino, processos or max(1, (os.cpu_count() or 2) // 2), _Observador(progresso, cancelado)
+            )
         except KeyboardInterrupt:
             raise api.Cancelado() from None
         finally:
             self.extraindo.discard(destino)
         if relatorio.falhas:
             nome, motivo = relatorio.falhas[0]
-            raise api.ErroSHAN(f"{nome}: {motivo}" + (f" (e mais {len(relatorio.falhas) - 1})"
-                                                       if len(relatorio.falhas) > 1 else ""))
+            raise api.ErroSHAN(
+                f"{nome}: {motivo}" + (f" (e mais {len(relatorio.falhas) - 1})" if len(relatorio.falhas) > 1 else "")
+            )
         diferentes = [nome for nome, motivo in relatorio.pulados if "DIFERENTE" in motivo]
         if diferentes:
-            raise api.ErroSHAN(f"{diferentes[0]} já estava no cache e é diferente do pacote: limpe o cache dos "
-                               "pacotes nas Configurações")
+            raise api.ErroSHAN(
+                f"{diferentes[0]} já estava no cache e é diferente do pacote: limpe o cache dos "
+                "pacotes nas Configurações"
+            )
         (destino / MARCA_COMPLETA).touch()
         self.aparar(manter=set(alvos))
         return alvos

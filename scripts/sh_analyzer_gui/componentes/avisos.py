@@ -31,19 +31,22 @@ class ListaDeAvisos(QStackedWidget):
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self.setObjectName("lista_de_avisos")
-        self.vazio = EstadoVazio(self.tr("Nenhum aviso"),
-                                 self.tr("Os avisos das capturas abertas (sonda, faixa, integridade) aparecem aqui."),
-                                 icone_nome="alerta", compacto=True)
+        self.vazio = EstadoVazio(
+            self.tr("Nenhum aviso"),
+            self.tr("Os avisos das capturas abertas (sonda, faixa, integridade) aparecem aqui."),
+            icone_nome="alerta",
+            compacto=True,
+        )
         self.lista = QListWidget()
         self.lista.setObjectName("avisos")
         self.lista.setWordWrap(True)
         self.lista.setAlternatingRowColors(False)
         self.addWidget(self.vazio)
         self.addWidget(self.lista)
-        self._avisos: list[tuple[Aviso, str, int]] = []       # o aviso, a origem e a ordem de chegada
+        self._avisos: list[tuple[Aviso, str, int]] = []  # o aviso, a origem e a ordem de chegada
         self._rotulos: dict[str, str] = {}
-        self._chegados = 0                # quantos avisos já chegaram (a ordem do próximo)
-        self._vistos_ate = 0              # os de ordem menor já foram vistos
+        self._chegados = 0  # quantos avisos já chegaram (a ordem do próximo)
+        self._vistos_ate = 0  # os de ordem menor já foram vistos
         aparencia().mudou.connect(self._tema_mudou)
 
     @property
@@ -63,7 +66,7 @@ class ListaDeAvisos(QStackedWidget):
 
     def showEvent(self, evento) -> None:
         super().showEvent(evento)
-        self.marcar_como_vistos()           # a aba (ou o painel) abriu: o usuário está vendo a lista
+        self.marcar_como_vistos()  # a aba (ou o painel) abriu: o usuário está vendo a lista
 
     def adicionar(self, avisos, origem: str = "", rotulo: str = "") -> None:
         """``origem`` agrupa os avisos (para tirá-los juntos); ``rotulo`` (o nome do arquivo) vai na frente do
@@ -101,7 +104,7 @@ class ListaDeAvisos(QStackedWidget):
         for aviso, origem, _ in self._avisos:
             nome_icone, papel = ICONES[aviso.nivel]
             rotulo = self._rotulos.get(origem, "")
-            frase = para_a_tela(aviso, separador_decimal()).texto     # as palavras da interface, não as da CLI
+            frase = para_a_tela(aviso, separador_decimal()).texto  # as palavras da interface, não as da CLI
             texto = f"{rotulo}: {frase}" if rotulo else frase
             item = QListWidgetItem(icone(nome_icone, getattr(tema, papel)), texto)
             item.setToolTip(texto)

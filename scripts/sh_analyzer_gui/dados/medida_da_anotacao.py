@@ -49,8 +49,9 @@ def medir(valores, taxa_hz: float, medida: str, unidade_do_traco: str = "") -> V
         return ValorDaMedida(None, unidade, "o trecho não tem amostras do traço")
     try:
         if medida == "thd":
-            return ValorDaMedida(float(harmonicos(np.asarray(valores, dtype=np.float64), taxa_hz).tabela.thd_pct),
-                                 unidade)
+            return ValorDaMedida(
+                float(harmonicos(np.asarray(valores, dtype=np.float64), taxa_hz).tabela.thd_pct), unidade
+            )
         m = medir_sinal(valores, taxa_hz, fundamental=medida == "f1")
     except ErroSHAN as erro:
         return ValorDaMedida(None, unidade, str(erro))
@@ -66,11 +67,12 @@ def valores_da_serie(serie, inicio: float, fim: float) -> np.ndarray:
     i1 = math.floor((fim - serie.t0) * serie.taxa_hz + 1e-9) + 1 - serie.inicio
     n = len(serie.amostras)
     i0, i1 = min(max(i0, 0), n), min(max(i1, 0), n)
-    return np.asarray(serie.amostras[i0:max(i1, i0)], dtype=np.float64) * serie.escala + serie.deslocamento
+    return np.asarray(serie.amostras[i0 : max(i1, i0)], dtype=np.float64) * serie.escala + serie.deslocamento
 
 
-def texto_da_medida(a: Anotacao, resultado: ValorDaMedida | None, *, separador: str = ",",
-                    matematica: bool = False) -> str:
+def texto_da_medida(
+    a: Anotacao, resultado: ValorDaMedida | None, *, separador: str = ",", matematica: bool = False
+) -> str:
     """O texto da anotação de medida: o nome (o texto do usuário, ou o da medida) e o valor ("RMS = 1,23 V");
     sem o valor, o traço (o motivo fica na dica da Análise)."""
     nome = a.texto or (_NA_FIGURA.get(a.medida, MEDIDAS[a.medida]) if matematica else MEDIDAS[a.medida])
@@ -83,5 +85,12 @@ def texto_da_medida(a: Anotacao, resultado: ValorDaMedida | None, *, separador: 
     return f"{nome} = {formatar(resultado.valor, resultado.unidade, separador)}".rstrip()
 
 
-__all__ = ["LIMITE_DE_AMOSTRAS", "SEM_VALOR", "ValorDaMedida", "medir", "texto_da_medida", "unidade_da_medida",
-           "valores_da_serie"]
+__all__ = [
+    "LIMITE_DE_AMOSTRAS",
+    "SEM_VALOR",
+    "ValorDaMedida",
+    "medir",
+    "texto_da_medida",
+    "unidade_da_medida",
+    "valores_da_serie",
+]

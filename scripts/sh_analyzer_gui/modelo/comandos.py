@@ -28,10 +28,15 @@ ID_MUDAR_TRACOS = 1001
 """O ``id()`` das mudanças que se juntam (arrastar um valor gera uma mudança por passo; o desfazer volta tudo)."""
 ID_MUDAR_FIGURA = 1002
 
-_CAMPOS = {"nome": idioma.N_("Mudar o nome de {}"), "cor": idioma.N_("Mudar a cor de {}"),
-           "ganho": idioma.N_("Mudar o ganho de {}"), "offset": idioma.N_("Mudar o offset de {}"),
-           "deslocamento_s": idioma.N_("Mudar o deslocamento no tempo de {}"), "faixa": idioma.N_("Mudar a faixa de {}"),
-           "unidade": idioma.N_("Mudar a unidade de {}")}
+_CAMPOS = {
+    "nome": idioma.N_("Mudar o nome de {}"),
+    "cor": idioma.N_("Mudar a cor de {}"),
+    "ganho": idioma.N_("Mudar o ganho de {}"),
+    "offset": idioma.N_("Mudar o offset de {}"),
+    "deslocamento_s": idioma.N_("Mudar o deslocamento no tempo de {}"),
+    "faixa": idioma.N_("Mudar a faixa de {}"),
+    "unidade": idioma.N_("Mudar a unidade de {}"),
+}
 """O texto do desfazer de cada campo do traço (no idioma da interface, pelo :func:`idioma.t`)."""
 
 _t = idioma.t
@@ -117,7 +122,7 @@ class MudarTracos(QUndoCommand):
             raise ValueError("diga quais traços e o que muda")
         tracos = list(de_cada)
         antes = [t.receita for t in tracos]
-        depois = [r.com(**de_cada[t]) for t, r in zip(tracos, antes)]      # valida aqui, antes do push
+        depois = [r.com(**de_cada[t]) for t, r in zip(tracos, antes)]  # valida aqui, antes do push
         juntas: dict = {}
         for m in de_cada.values():
             juntas.update(m)
@@ -146,8 +151,13 @@ class MudarTracos(QUndoCommand):
         return any(a != d for a, d in zip(self.antes, self.depois))
 
     def mergeWith(self, outro: QUndoCommand) -> bool:
-        if not (isinstance(outro, MudarTracos) and outro.juntar and outro.juntar == self.juntar
-                and outro.campos == self.campos and outro.tracos == self.tracos):
+        if not (
+            isinstance(outro, MudarTracos)
+            and outro.juntar
+            and outro.juntar == self.juntar
+            and outro.campos == self.campos
+            and outro.tracos == self.tracos
+        ):
             return False
         self.depois = outro.depois
         return True
@@ -200,8 +210,14 @@ class RemoverVista(QUndoCommand):
         self.projeto, self.vista = projeto, vista
         self.indice = projeto.vistas.index(vista)
         copia = descrever_vista(vista)
-        self.figuras = _trocas_de_figuras(projeto, lambda p: replace(
-            p, congelado=copia, limites_x=p.limites_x or janela) if p.vista == vista.id and p.congelado is None else p)
+        self.figuras = _trocas_de_figuras(
+            projeto,
+            lambda p: (
+                replace(p, congelado=copia, limites_x=p.limites_x or janela)
+                if p.vista == vista.id and p.congelado is None
+                else p
+            ),
+        )
 
     def redo(self) -> None:
         _trocar(self.projeto, self.figuras, desfazer=False)
@@ -334,9 +350,19 @@ class RemoverFonte(QUndoCommand):
         self.indice = projeto.fontes.index(fonte)
         # Os painéis congelados guardam os traços dela na cópia: eles saem dali também (o projeto salvo não pode
         # apontar para uma captura que não está nele).
-        self.figuras = _trocas_de_figuras(projeto, lambda p: replace(p, congelado=replace(
-            p.congelado, tracos=tuple(t for t in p.congelado.tracos if t.receita.fonte != fonte.id)))
-            if p.congelado is not None and any(t.receita.fonte == fonte.id for t in p.congelado.tracos) else p)
+        self.figuras = _trocas_de_figuras(
+            projeto,
+            lambda p: (
+                replace(
+                    p,
+                    congelado=replace(
+                        p.congelado, tracos=tuple(t for t in p.congelado.tracos if t.receita.fonte != fonte.id)
+                    ),
+                )
+                if p.congelado is not None and any(t.receita.fonte == fonte.id for t in p.congelado.tracos)
+                else p
+            ),
+        )
 
     def redo(self) -> None:
         for remocao in self.remocoes:
@@ -390,6 +416,7 @@ class ApagarModeloDeCaptura(QUndoCommand):
 
 # ------------------------------------------------------------------ as figuras (a área Figuras, F5.3)
 
+
 def _trocas_de_figuras(projeto: Projeto, mudar_painel) -> list[tuple[Figura, Figura]]:
     """As figuras que ``mudar_painel`` (painel -> painel) muda: ``(antes, depois)`` de cada uma."""
     trocas = []
@@ -409,8 +436,9 @@ def _conferir_as_vistas(projeto: Projeto, figura: Figura) -> None:
     """Uma figura só entra no projeto com os painéis ligados a vistas que estão nele (como o arquivo exige)."""
     soltas = figura.vistas_ligadas() - {v.id for v in projeto.vistas}
     if soltas:
-        raise ValueError(f"a figura {figura.nome!r} aponta para uma vista que não está no projeto: "
-                         f"{', '.join(sorted(soltas))}")
+        raise ValueError(
+            f"a figura {figura.nome!r} aponta para uma vista que não está no projeto: {', '.join(sorted(soltas))}"
+        )
 
 
 class AdicionarFigura(QUndoCommand):
@@ -472,8 +500,13 @@ class MudarFigura(QUndoCommand):
         return ID_MUDAR_FIGURA if self.juntar else -1
 
     def mergeWith(self, outro: QUndoCommand) -> bool:
-        if not (isinstance(outro, MudarFigura) and outro.juntar and outro.projeto is self.projeto
-                and outro.depois.id == self.depois.id and outro.text() == self.text()):
+        if not (
+            isinstance(outro, MudarFigura)
+            and outro.juntar
+            and outro.projeto is self.projeto
+            and outro.depois.id == self.depois.id
+            and outro.text() == self.text()
+        ):
             return False
         self.depois = outro.depois
         self.setObsolete(self.depois == self.antes)

@@ -29,11 +29,11 @@ from sh_analyzer_gui.app import criar_aplicacao  # noqa: E402
 from sh_analyzer_gui.janela import JanelaPrincipal  # noqa: E402
 
 FS = 200_000.0
-N = 1_200_000                                     # 6 s: a janela de tempo anda por trechos de tamanhos diferentes
+N = 1_200_000  # 6 s: a janela de tempo anda por trechos de tamanhos diferentes
 SEQUENCIAS = int(os.environ.get("SH_PINTURA_SEQUENCIAS", "3"))
 PASSOS = 18
-LIMITE = 0.001                                    # a fração dos pixels que pode diferir (a borda de um texto)
-PERSISTENCIA_S = 0.3                              # quanto a diferença tem de durar para ser tela velha
+LIMITE = 0.001  # a fração dos pixels que pode diferir (a borda de um texto)
+PERSISTENCIA_S = 0.3  # quanto a diferença tem de durar para ser tela velha
 
 
 @pytest.fixture
@@ -55,8 +55,11 @@ def aberto(janela, qtbot, tmp_path):
     """Uma rede de 60 Hz com ±9 V (a faixa do ADC vai a ±10,24 V) e supraharmônicos, no tempo e no espectro (o
     espectro segue a janela de tempo)."""
     t = np.arange(N) / FS
-    v = 9 * np.sin(2 * np.pi * 60 * t) + 0.1 * np.sin(2 * np.pi * 9_000 * t) \
+    v = (
+        9 * np.sin(2 * np.pi * 60 * t)
+        + 0.1 * np.sin(2 * np.pi * 9_000 * t)
         + np.random.default_rng(3).normal(0, 0.003, N)
+    )
     caminho = escrever_bin(tmp_path / "rede.bin", [v, 0.1 * v], grandezas=(0, 0), versao=9)
     (fonte,) = janela.controle.abrir_capturas([caminho])
     qtbot.waitUntil(lambda: fonte.piramides is not None, timeout=10_000)
@@ -66,14 +69,14 @@ def aberto(janela, qtbot, tmp_path):
     janela.acoes["espectro"].trigger()
     espectro = janela.area.widget_da_vista(janela.vista_ativa())
     qtbot.waitUntil(lambda: bool(espectro.resultados), timeout=10_000)
-    espectro.trecho.botao(0).click()              # o trecho é a janela visível do tempo: muda com ela
+    espectro.trecho.botao(0).click()  # o trecho é a janela visível do tempo: muda com ela
     return janela, vista_tempo, tempo, espectro
 
 
 def _rgb(imagem: QImage) -> np.ndarray:
     imagem = imagem.convertToFormat(QImage.Format.Format_RGB32)
     bruto = np.frombuffer(imagem.constBits(), np.uint8).reshape(imagem.height(), imagem.bytesPerLine())
-    return bruto[:, :imagem.width() * 4].reshape(imagem.height(), imagem.width(), 4)[:, :, :3].astype(np.int16)
+    return bruto[:, : imagem.width() * 4].reshape(imagem.height(), imagem.width(), 4)[:, :, :3].astype(np.int16)
 
 
 def diferenca(grafico) -> float:
@@ -116,8 +119,12 @@ def tracos_mal_pintados(grafico) -> list[str]:
             continue
         r = item.boundingRect()
         folga_x, folga_y = 1e-9 * max(visivel.width(), 1e-30), 1e-9 * max(visivel.height(), 1e-30)
-        if not (r.left() <= visivel.left() + folga_x and r.right() >= visivel.right() - folga_x
-                and r.top() <= visivel.top() + folga_y and r.bottom() >= visivel.bottom() - folga_y):
+        if not (
+            r.left() <= visivel.left() + folga_x
+            and r.right() >= visivel.right() - folga_x
+            and r.top() <= visivel.top() + folga_y
+            and r.bottom() >= visivel.bottom() - folga_y
+        ):
             problemas.append(f"{item.nome}: o retângulo {r} não cobre o visível {visivel}")
         elif item.pinturas == antes[item]:
             problemas.append(f"{item.nome}: não foi pintado")
@@ -133,9 +140,15 @@ def itens_orfaos(vista) -> list[str]:
     if conhecidos is None:
         return []
     cenas = {vista.grafico.scene()}
-    soltos = [i for c in cenas for i in c.items()
-              if isinstance(i, (TracoLOD, pg.PlotDataItem)) and i not in conhecidos and i.parentItem() is not None
-              and i.getViewBox() is vista.grafico.getViewBox()]
+    soltos = [
+        i
+        for c in cenas
+        for i in c.items()
+        if isinstance(i, (TracoLOD, pg.PlotDataItem))
+        and i not in conhecidos
+        and i.parentItem() is not None
+        and i.getViewBox() is vista.grafico.getViewBox()
+    ]
     return [type(i).__name__ for i in soltos]
 
 
@@ -154,15 +167,18 @@ def gestos_do_tempo(tempo, rng: random.Random):
         caixa.setXRange(x0, x0 + largura, padding=0)
 
     return {
-        "roda": lambda: caixa.scaleBy(x=rng.choice([0.5, 0.8, 1.25, 2.0]), y=rng.choice([None, 0.7, 1.4]),
-                                      center=_no_grafico(rng, caixa)),
+        "roda": lambda: caixa.scaleBy(
+            x=rng.choice([0.5, 0.8, 1.25, 2.0]), y=rng.choice([None, 0.7, 1.4]), center=_no_grafico(rng, caixa)
+        ),
         "x digitado": janela_qualquer,
-        "um período": lambda: caixa.setXRange(*(lambda x0: (x0, x0 + 1 / 60))(rng.uniform(0, duracao - 0.02)),
-                                              padding=0),
+        "um período": lambda: caixa.setXRange(
+            *(lambda x0: (x0, x0 + 1 / 60))(rng.uniform(0, duracao - 0.02)), padding=0
+        ),
         "y digitado": lambda: caixa.setYRange(*sorted(rng.uniform(-11, 11) for _ in range(2)), padding=0),
         "y cabe": lambda: caixa.setYRange(-10.5, 10.5, padding=0),
-        "arrasto": lambda: caixa.translateBy(x=caixa.viewRect().width() * rng.uniform(-0.6, 0.6),
-                                             y=caixa.viewRect().height() * rng.uniform(-0.6, 0.6)),
+        "arrasto": lambda: caixa.translateBy(
+            x=caixa.viewRect().width() * rng.uniform(-0.6, 0.6), y=caixa.viewRect().height() * rng.uniform(-0.6, 0.6)
+        ),
         "ajustar": tempo.acao_ajustar.trigger,
         "voltar": tempo.acao_voltar.trigger,
     }
@@ -180,10 +196,12 @@ def gestos_do_espectro(tempo, espectro, rng: random.Random):
             QTest.mouseMove(area, QPoint(rng.randrange(20, area.width() - 20), rng.randrange(20, area.height() - 20)))
 
     return {
-        "roda": lambda: caixa.scaleBy(x=rng.choice([0.5, 0.8, 1.25, 2.0]), y=rng.choice([None, 0.7, 1.4]),
-                                      center=_no_grafico(rng, caixa)),
-        "arrasto": lambda: caixa.translateBy(x=caixa.viewRect().width() * rng.uniform(-0.5, 0.5),
-                                             y=caixa.viewRect().height() * rng.uniform(-0.5, 0.5)),
+        "roda": lambda: caixa.scaleBy(
+            x=rng.choice([0.5, 0.8, 1.25, 2.0]), y=rng.choice([None, 0.7, 1.4]), center=_no_grafico(rng, caixa)
+        ),
+        "arrasto": lambda: caixa.translateBy(
+            x=caixa.viewRect().width() * rng.uniform(-0.5, 0.5), y=caixa.viewRect().height() * rng.uniform(-0.5, 0.5)
+        ),
         "ajustar": espectro.acao_ajustar.trigger,
         "log": espectro.log.trigger,
         "método": lambda: espectro.metodo.botao(rng.randrange(2)).click(),
@@ -225,10 +243,17 @@ def test_a_vista_de_tempo_mostra_o_desenho_de_agora(aberto, qtbot, semente):
 def test_a_vista_de_espectro_mostra_o_desenho_de_agora(aberto, qtbot, semente):
     _janela, _vista_tempo, tempo, espectro = aberto
     assert espectro.isVisible()
-    pronto = lambda: espectro.opcoes_calculadas == espectro.opcoes and not any(  # noqa: E731
-        r.aguardando for r in espectro.resultados)
-    _rodar(qtbot, espectro.grafico, gestos_do_espectro(tempo, espectro, random.Random(semente)), 200 + semente,
-           esperar=pronto, vista=espectro)
+    pronto = lambda: (  # noqa: E731
+        espectro.opcoes_calculadas == espectro.opcoes and not any(r.aguardando for r in espectro.resultados)
+    )
+    _rodar(
+        qtbot,
+        espectro.grafico,
+        gestos_do_espectro(tempo, espectro, random.Random(semente)),
+        200 + semente,
+        esperar=pronto,
+        vista=espectro,
+    )
 
 
 def test_a_comparacao_pega_a_tela_velha(qapp, qtbot):
@@ -256,7 +281,7 @@ def test_a_comparacao_pega_a_tela_velha(qapp, qtbot):
     grafico.setRange(xRange=(-1, 2), yRange=(-1, 2), padding=0)
     qtbot.wait(50)
     assert diferenca(grafico) <= LIMITE
-    item.cor = QColor("#000000")              # sem update()
+    item.cor = QColor("#000000")  # sem update()
     qtbot.wait(50)
     assert tela_velha(qtbot, grafico) > 0.05
     item.update()
@@ -283,14 +308,16 @@ def test_o_projeto_reaberto_perto_nao_perde_o_traco(aberto, qtbot, tmp_path):
     qtbot.wait(100)
     caixa = next(iter(tempo.faixas.values())).getViewBox()
     (x0, x1), (y0, y1) = caixa.viewRange()
-    assert x0 == pytest.approx(2.0) and x1 == pytest.approx(2.05)                     # o tempo do projeto
-    assert y0 < -8.5 and y1 > 8.5, (y0, y1)                                            # e o Y dos dados, não o 0 a 1
-    passos = {"ajustar": tempo.acao_ajustar.trigger,
-              "um período": lambda: caixa.setXRange(0.0, 1 / 60, padding=0),
-              "y cabe": lambda: caixa.setYRange(-10.5, 10.5, padding=0),
-              "y no pico": lambda: caixa.setYRange(5, 10, padding=0),
-              "zoom": lambda: caixa.scaleBy(x=0.5, y=0.5, center=caixa.targetRect().center()),
-              "zoom de novo": lambda: caixa.scaleBy(x=0.5, y=0.5, center=caixa.targetRect().center())}
+    assert x0 == pytest.approx(2.0) and x1 == pytest.approx(2.05)  # o tempo do projeto
+    assert y0 < -8.5 and y1 > 8.5, (y0, y1)  # e o Y dos dados, não o 0 a 1
+    passos = {
+        "ajustar": tempo.acao_ajustar.trigger,
+        "um período": lambda: caixa.setXRange(0.0, 1 / 60, padding=0),
+        "y cabe": lambda: caixa.setYRange(-10.5, 10.5, padding=0),
+        "y no pico": lambda: caixa.setYRange(5, 10, padding=0),
+        "zoom": lambda: caixa.scaleBy(x=0.5, y=0.5, center=caixa.targetRect().center()),
+        "zoom de novo": lambda: caixa.scaleBy(x=0.5, y=0.5, center=caixa.targetRect().center()),
+    }
     feitos = []
     for nome, passo in passos.items():
         passo()
@@ -321,7 +348,7 @@ def test_redesenhar_e_registrar_o_estado_dos_graficos(aberto, qtbot, tmp_path, m
     (arquivo,) = (tmp_path / "log").glob("graficos-*.txt")
     texto = arquivo.read_text(encoding="utf-8")
     assert "TracoLOD" in texto and "OpenGL" in texto and "PyQtGraph" in texto
-    assert "x=(1000, 20000)" in texto                    # a faixa de agora, e ela no histórico das faixas
+    assert "x=(1000, 20000)" in texto  # a faixa de agora, e ela no histórico das faixas
     assert "as últimas" in texto and texto.count("#") > 2
 
 
@@ -339,7 +366,7 @@ def test_os_graficos_sem_o_indice_bsp(aberto):
         assert g.viewportUpdateMode() == QGraphicsView.ViewportUpdateMode.MinimalViewportUpdate
     g = graficos[0]
 
-    class ViewportDoOpenGL(pg.QtWidgets.QWidget):     # o nome da classe é o que diz que é outro viewport
+    class ViewportDoOpenGL(pg.QtWidgets.QWidget):  # o nome da classe é o que diz que é outro viewport
         pass
 
     g.setViewport(ViewportDoOpenGL())

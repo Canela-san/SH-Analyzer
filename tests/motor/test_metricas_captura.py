@@ -57,6 +57,7 @@ def rng():
 # Tom, ruído, estatísticas
 # ---------------------------------------------------------------------------
 
+
 class TestTomERuido:
     def test_frequencia_e_amplitude_do_tom_fora_do_bin(self, rng):
         sinal = seno(12_345.6, 2.0) + 0.5 + rng.normal(0, 1e-3, N)
@@ -72,7 +73,7 @@ class TestTomERuido:
         assert e.densidade_ruido == pytest.approx(sigma * math.sqrt(2.0 / FS), rel=0.03)
         assert e.ruido_rms == pytest.approx(sigma, rel=0.02)
         # SNR = potência do tom / potência do ruído
-        assert e.snr_db == pytest.approx(10 * math.log10((1.0 / 2) / sigma ** 2), abs=0.3)
+        assert e.snr_db == pytest.approx(10 * math.log10((1.0 / 2) / sigma**2), abs=0.3)
 
     def test_sem_tom_so_mede_o_piso(self, rng):
         ruido = rng.normal(0, 2e-3, N)
@@ -110,23 +111,28 @@ class TestTomERuido:
 # Distorção
 # ---------------------------------------------------------------------------
 
+
 class TestDistorcao:
     def test_harmonicos_e_thd_contra_niveis_injetados(self, rng):
         f0 = 12_345.6
-        sinal = (seno(f0, 2.0) + seno(2 * f0, 2.0 * 10 ** (-70 / 20)) + seno(3 * f0, 2.0 * 10 ** (-60 / 20))
-                 + rng.normal(0, 1e-3, N))
+        sinal = (
+            seno(f0, 2.0)
+            + seno(2 * f0, 2.0 * 10 ** (-70 / 20))
+            + seno(3 * f0, 2.0 * 10 ** (-60 / 20))
+            + rng.normal(0, 1e-3, N)
+        )
         e = analisar_espectro(sinal, FS)
         niveis = {h.ordem: h for h in e.harmonicos}
         assert niveis[2].nivel_dbc == pytest.approx(-70.0, abs=0.3)
         assert niveis[3].nivel_dbc == pytest.approx(-60.0, abs=0.3)
         assert niveis[3].freq_hz == pytest.approx(3 * f0, abs=0.5)
-        assert math.isinf(niveis[5].nivel_dbc)                      # abaixo do piso de ruído
+        assert math.isinf(niveis[5].nivel_dbc)  # abaixo do piso de ruído
         assert e.thd_db == pytest.approx(10 * math.log10(1e-6 + 1e-7), abs=0.3)
         assert e.thd_pct == pytest.approx(100 * math.sqrt(1.1e-6), rel=0.05)
         assert e.sfdr_dbc == pytest.approx(60.0, abs=0.5) and e.ordem_espurio == 3
 
     def test_harmonico_acima_de_nyquist_e_medido_dobrado(self, rng):
-        f0 = 120_000.0                                  # 2f0 = 240 kHz > Nyquist (200 kHz) -> aparece em 160 kHz
+        f0 = 120_000.0  # 2f0 = 240 kHz > Nyquist (200 kHz) -> aparece em 160 kHz
         e = analisar_espectro(seno(f0, 2.0) + seno(160_000.0, 2.0 * 10 ** (-60 / 20)) + rng.normal(0, 1e-3, N), FS)
         h2 = next(h for h in e.harmonicos if h.ordem == 2)
         assert h2.aliasado and h2.freq_hz == pytest.approx(160_000.0, abs=1.0)
@@ -167,6 +173,7 @@ class TestDistorcao:
 # Continuidade e acoplamento
 # ---------------------------------------------------------------------------
 
+
 class TestContinuidade:
     def test_captura_limpa_nao_tem_salto(self, rng):
         c = verificar_continuidade(seno(12_345.6, 2.0) + rng.normal(0, 1e-3, N), FS, 12_345.6)
@@ -205,8 +212,8 @@ class TestTrocasDeBuffer:
     def test_posicoes_das_trocas_contam_do_inicio_do_trecho(self):
         assert posicoes_das_trocas(1_048_576, 1, 0, 3_000_000) == [1_048_576, 2_097_152]
         assert posicoes_das_trocas(1_048_576, 2, 100, 1_100_000) == [524_288 - 100, 1_048_576 - 100]
-        assert posicoes_das_trocas(1_048_576, 1, 1_048_576, 1_048_576) == []           # a troca no começo não é fronteira
-        tres = posicoes_das_trocas(1_048_576, 3, 0, 700_000)                           # 3 canais: a troca cai no meio do ciclo
+        assert posicoes_das_trocas(1_048_576, 1, 1_048_576, 1_048_576) == []  # a troca no começo não é fronteira
+        tres = posicoes_das_trocas(1_048_576, 3, 0, 700_000)  # 3 canais: a troca cai no meio do ciclo
         assert tres == pytest.approx([1_048_576 / 3, 2 * 1_048_576 / 3])
         assert posicoes_das_trocas(0, 1, 0, 10) == []
 
@@ -216,14 +223,14 @@ class TestTrocasDeBuffer:
         sinal = seno_com_atraso_nas_trocas(1000.0, 2.0, 6.97e-6, a_cada, fs=fs_canal) + rng.normal(0, 1e-3, N)
         c = verificar_continuidade(sinal, fs_canal, 1000.0)
         t = comparar_trocas_de_buffer(c, fs_canal, posicoes_das_trocas(a_cada * canais, canais, 0, N))
-        esperado = 6.97e-6 * fs_canal                                                  # 0,697 / 0,349 / 0,087 amostra
+        esperado = 6.97e-6 * fs_canal  # 0,697 / 0,349 / 0,087 amostra
         assert t.trocas == 7 and t.destoam
         assert t.salto_mediano_amostras == pytest.approx(esperado, rel=0.02)
         assert t.salto_tipico_amostras < esperado / 20
-        assert (c.saltos_acima_do_limite == 0) == (esperado < 0.5)                    # o critério antigo só pega 1 canal
+        assert (c.saltos_acima_do_limite == 0) == (esperado < 0.5)  # o critério antigo só pega 1 canal
 
     def test_troca_no_meio_do_segmento_mede_o_salto_inteiro(self, rng):
-        primeira = 300_000                                                             # longe de uma fronteira de 65536
+        primeira = 300_000  # longe de uma fronteira de 65536
         sinal = seno_com_atraso_nas_trocas(10_000.0, 2.0, 6.97e-6, 1 << 30, primeira=primeira) + rng.normal(0, 1e-3, N)
         c = verificar_continuidade(sinal, FS, 10_000.0)
         t = comparar_trocas_de_buffer(c, FS, [float(primeira)])
@@ -243,9 +250,9 @@ class TestTrocasDeBuffer:
         assert t.trocas == 0 and not t.destoam and math.isnan(t.salto_mediano_amostras)
 
     def test_sem_fronteiras_limpas_so_destoa_acima_de_meia_amostra(self, rng):
-        n = 4 * 65_536                                       # 3 fronteiras, 2 delas a menos de 1 segmento de uma troca
+        n = 4 * 65_536  # 3 fronteiras, 2 delas a menos de 1 segmento de uma troca
         posicoes = [1.5 * 65_536, 2.5 * 65_536]
-        for atraso, destoa in ((6.97e-6, True), (0.5e-6, False)):                     # 2,8 e 0,2 amostra a 400 kS/s
+        for atraso, destoa in ((6.97e-6, True), (0.5e-6, False)):  # 2,8 e 0,2 amostra a 400 kS/s
             sinal = seno_com_atraso_nas_trocas(1000.0, 2.0, atraso, 65_536, n=n, primeira=int(posicoes[0]))
             c = verificar_continuidade(sinal + rng.normal(0, 1e-3, n), FS, 1000.0)
             t = comparar_trocas_de_buffer(c, FS, posicoes)
@@ -256,13 +263,15 @@ class TestAcoplamento:
     def test_projecao_recupera_amplitude_e_fase(self):
         amplitude, fase = projetar_tom(seno(10_000.0, 1.5, fase=0.7), FS, 10_000.0)
         assert amplitude == pytest.approx(1.5, rel=1e-3)
-        assert fase == pytest.approx(0.7 - math.pi / 2, abs=1e-3)          # sin(x+φ) = cos(x+φ-π/2)
+        assert fase == pytest.approx(0.7 - math.pi / 2, abs=1e-3)  # sin(x+φ) = cos(x+φ-π/2)
 
     def test_atraso_entre_canais_multiplexados(self):
-        fs_total, f = 2 * FS, 25_000.0                                        # 2 canais -> 400 kS/s por canal... fs_canal = FS
+        fs_total, f = 2 * FS, 25_000.0  # 2 canais -> 400 kS/s por canal... fs_canal = FS
         n = 1 << 18
         a = seno(f, 1.0, n=n)
-        b = np.sin(2 * np.pi * f * (np.arange(n) / FS + 1.0 / fs_total))      # canal na posição 1: amostrado 1/fs_total depois
+        b = np.sin(
+            2 * np.pi * f * (np.arange(n) / FS + 1.0 / fs_total)
+        )  # canal na posição 1: amostrado 1/fs_total depois
         tons = {0: projetar_tom(a, FS, f), 1: projetar_tom(b, FS, f)}
         (acopl,) = calcular_acoplamento(tons, {0: 0, 1: 1}, f, fs_total)
         assert acopl.atraso_esperado_us == pytest.approx(1e6 / fs_total)
@@ -271,8 +280,10 @@ class TestAcoplamento:
 
     def test_diafonia_de_um_canal_em_curto(self, rng):
         n = 1 << 19
-        tons = {0: projetar_tom(seno(10_000.0, 2.0, n=n), FS, 10_000.0),
-                1: projetar_tom(seno(10_000.0, 2e-3, n=n) + rng.normal(0, 1e-5, n), FS, 10_000.0)}
+        tons = {
+            0: projetar_tom(seno(10_000.0, 2.0, n=n), FS, 10_000.0),
+            1: projetar_tom(seno(10_000.0, 2e-3, n=n) + rng.normal(0, 1e-5, n), FS, 10_000.0),
+        }
         (acopl,) = calcular_acoplamento(tons, {0: 0, 1: 1}, 10_000.0, 2 * FS)
         assert acopl.canal == 1 and acopl.canal_agressor == 0
         assert acopl.diafonia_db == pytest.approx(-60.0, abs=0.3)
@@ -285,6 +296,7 @@ class TestAcoplamento:
 # CLI (mesmo processo)
 # ---------------------------------------------------------------------------
 
+
 def ler_csv(caminho):
     with open(caminho, newline="", encoding="utf-8") as f:
         return list(csv.DictReader(f))
@@ -296,25 +308,56 @@ def pasta(tmp_path_factory):
     rng = np.random.default_rng(7)
     f0 = 12_345.6
     um = seno(f0, 2.0) + seno(3 * f0, 2.0 * 10 ** (-60 / 20)) + rng.normal(0, 5e-4, N)
-    escrever_bin(base / "um_canal.bin", [um], canais=(3,), grandezas=(0,), sondas=("",), fs_total=int(FS), titulo="T3 senoide")
+    escrever_bin(
+        base / "um_canal.bin", [um], canais=(3,), grandezas=(0,), sondas=("",), fs_total=int(FS), titulo="T3 senoide"
+    )
     # 2 canais intercalados: tom no 0, canal 1 em curto (ruído + 0,1 % de diafonia); fs_total = 2·FS
     n = 1 << 19
     agressor = seno(f0, 2.0, n=n, fs=FS) + rng.normal(0, 5e-4, n)
     vitima = seno(f0, 2e-3, n=n, fs=FS) + rng.normal(0, 5e-4, n)
-    escrever_bin(base / "dois_canais.bin", [agressor, vitima], canais=(0, 1), grandezas=(0, 0), sondas=("", ""),
-                 fs_total=int(2 * FS))
-    escrever_bin(base / "sem_cabecalho.bin", [um[:1 << 18]], canais=(1,), grandezas=(0,), sondas=("",),
-                 com_cabecalho=False)
+    escrever_bin(
+        base / "dois_canais.bin",
+        [agressor, vitima],
+        canais=(0, 1),
+        grandezas=(0, 0),
+        sondas=("", ""),
+        fs_total=int(2 * FS),
+    )
+    escrever_bin(
+        base / "sem_cabecalho.bin", [um[: 1 << 18]], canais=(1,), grandezas=(0,), sondas=("",), com_cabecalho=False
+    )
     # trocas de buffer a cada 262.144 amostras com o defeito do firmware antigo: 6,97 µs = 2,8 amostras a 400 kS/s
     # (versão 3) e 0,35 amostra, abaixo do limite de 0,5, a 50 kS/s (como 2 canais a 100 kS/s)
     atrasada = seno_com_atraso_nas_trocas(10_000.0, 2.0, 6.97e-6, 1 << 18) + rng.normal(0, 5e-4, N)
-    escrever_bin(base / "trocas_400k.bin", [atrasada], canais=(1,), grandezas=(0,), sondas=("",), fs_total=int(FS),
-                 versao=3, amostras_por_buffer=1 << 18)
+    escrever_bin(
+        base / "trocas_400k.bin",
+        [atrasada],
+        canais=(1,),
+        grandezas=(0,),
+        sondas=("",),
+        fs_total=int(FS),
+        versao=3,
+        amostras_por_buffer=1 << 18,
+    )
     lenta = seno_com_atraso_nas_trocas(1000.0, 2.0, 6.97e-6, 1 << 18, fs=50_000.0) + rng.normal(0, 5e-4, N)
-    escrever_bin(base / "trocas_50k.bin", [lenta], canais=(1,), grandezas=(0,), sondas=("",), fs_total=50_000,
-                 versao=4, amostras_por_buffer=1 << 18)
-    escrever_bin(base / "ceifado.bin", [np.clip(seno(f0, 0.6 * FAIXA, n=1 << 18), -FAIXA / 2, FAIXA / 2 - 1e-3)], canais=(1,),
-                 grandezas=(0,), sondas=("",), fs_total=int(FS))
+    escrever_bin(
+        base / "trocas_50k.bin",
+        [lenta],
+        canais=(1,),
+        grandezas=(0,),
+        sondas=("",),
+        fs_total=50_000,
+        versao=4,
+        amostras_por_buffer=1 << 18,
+    )
+    escrever_bin(
+        base / "ceifado.bin",
+        [np.clip(seno(f0, 0.6 * FAIXA, n=1 << 18), -FAIXA / 2, FAIXA / 2 - 1e-3)],
+        canais=(1,),
+        grandezas=(0,),
+        sondas=("",),
+        fs_total=int(FS),
+    )
     return base
 
 
@@ -323,8 +366,15 @@ class TestCli:
         saida = pasta / "r1.csv"
         rc, out, err = cli(main, pasta / "um_canal.bin", "--csv", saida)
         assert rc == 0, err
-        for trecho in ("T3 senoide", "Canal 3", "THD (H2..H9)", "SINAD / SNR / ENOB", "SFDR", "continuidade          : OK",
-                       "Nyquist por canal 200000"):
+        for trecho in (
+            "T3 senoide",
+            "Canal 3",
+            "THD (H2..H9)",
+            "SINAD / SNR / ENOB",
+            "SFDR",
+            "continuidade          : OK",
+            "Nyquist por canal 200000",
+        ):
             assert trecho in out, trecho
         (linha,) = ler_csv(saida)
         assert list(linha) == COLUNAS_CSV
@@ -333,11 +383,13 @@ class TestCli:
         assert float(linha["amplitude_pico"]) == pytest.approx(2.0, rel=2e-3)
         assert float(linha["thd_db"]) == pytest.approx(-60.0, abs=0.5)
         assert float(linha["ruido_rms_lsb"]) == pytest.approx(5e-4 / (FAIXA / 65536), rel=0.1)
-        assert linha["diafonia_db"] == ""                                  # 1 canal só: não há acoplamento
+        assert linha["diafonia_db"] == ""  # 1 canal só: não há acoplamento
 
     def test_salto_nas_trocas_de_buffer_e_acusado_em_us(self, cli, pasta, tmp_path):
         saida = tmp_path / "trocas.csv"
-        rc, out, err = cli(main, pasta / "trocas_50k.bin", pasta / "trocas_400k.bin", pasta / "um_canal.bin", "--csv", saida)
+        rc, out, err = cli(
+            main, pasta / "trocas_50k.bin", pasta / "trocas_400k.bin", pasta / "um_canal.bin", "--csv", saida
+        )
         assert rc == 0, err
         lenta, rapida, limpa = ler_csv(saida)
         # 50 kS/s: 0,35 amostra passa no limite de 0,5, mas as trocas destoam do resto
@@ -349,8 +401,8 @@ class TestCli:
         # a captura limpa tem 1 bloco só (o buffer de 1.048.576 = a captura inteira): diz que não testou a troca
         assert limpa["trocas_buffer"] == "0" and limpa["trocas_destoam"] == ""
         assert "SALTO NAS TROCAS DE BUFFER" in out and "DESTOAM" in out
-        assert "contador de ciclos ali" in out                                        # versão 3: a causa conhecida
-        assert "confira os contadores de integridade" in out                          # versão 4: outra causa
+        assert "contador de ciclos ali" in out  # versão 3: a causa conhecida
+        assert "confira os contadores de integridade" in out  # versão 4: outra causa
         assert "esta captura não testa a troca" in out
 
     def test_degrau_a_cada_2_elevado_a_31_ciclos_nao_e_culpa_da_troca_de_buffer(self, cli, tmp_path):
@@ -362,8 +414,16 @@ class TestCli:
         atraso = np.where(t >= 2**31 / 200e6, 8.8e-6, 0.0)
         sinal = 2.0 * np.sin(2 * np.pi * 1000.0 * (t - atraso)) + np.random.default_rng(3).normal(0, 5e-4, n)
         caminho = tmp_path / "rebase.bin"
-        escrever_bin(caminho, [sinal], canais=(1,), grandezas=(0,), sondas=("",), fs_total=int(fs), versao=5,
-                     amostras_por_buffer=buffer)
+        escrever_bin(
+            caminho,
+            [sinal],
+            canais=(1,),
+            grandezas=(0,),
+            sondas=("",),
+            fs_total=int(fs),
+            versao=5,
+            amostras_por_buffer=buffer,
+        )
         rc, out, err = cli(main, caminho, "--freq", "1000")
         assert rc == 0, err
         assert "2^31 ciclos da PRU" in out and "confira os contadores de integridade" not in out
@@ -371,6 +431,7 @@ class TestCli:
     def test_pula_o_transitorio_de_troca_de_faixa_por_padrao(self, cli, tmp_path):
         """F9(b): o medir_captura começa depois de 200 µs; --inicio 0 mede desde a 1ª amostra, e avisa."""
         from test_canais_e_amostras import transitorio_de_troca_de_faixa
+
         codigos = transitorio_de_troca_de_faixa(n=1 << 16)
         caminho = tmp_path / "troca_de_faixa.bin"
         caminho.write_bytes(montar_cabecalho(len(codigos), (1,), (0,), ("",), 100_000, versao=3) + codigos.tobytes())
@@ -384,16 +445,19 @@ class TestCli:
         assert (padrao["inicio_por_canal"], tudo["inicio_por_canal"]) == ("20", "0")
         lsb = FAIXA / 65536
         assert float(padrao["rms_ca"]) / lsb == pytest.approx(0.7, rel=0.1)
-        assert float(tudo["rms_ca"]) > 5 * float(padrao["rms_ca"])         # o RMS CA é o que o começo infla
+        assert float(tudo["rms_ca"]) > 5 * float(padrao["rms_ca"])  # o RMS CA é o que o começo infla
 
     def test_varias_capturas_terminam_com_uma_tabela_resumo(self, cli, pasta):
         rc, out, err = cli(main, pasta / "um_canal.bin", pasta / "dois_canais.bin")
         assert rc == 0, err
-        resumo = out[out.index("Resumo (3 canais medidos"):].splitlines()
+        resumo = out[out.index("Resumo (3 canais medidos") :].splitlines()
         assert "SINAD dB" in resumo[1] and "salto (amostras)" in resumo[1]
-        assert [linha.split()[:2] for linha in resumo[2:5]] == [["um_canal.bin", "3"], ["dois_canais.bin", "0"],
-                                                                ["dois_canais.bin", "1"]]
-        assert float(resumo[2].split()[2]) == pytest.approx(12_345.6, abs=0.01)    # o tom, com 4 casas
+        assert [linha.split()[:2] for linha in resumo[2:5]] == [
+            ["um_canal.bin", "3"],
+            ["dois_canais.bin", "0"],
+            ["dois_canais.bin", "1"],
+        ]
+        assert float(resumo[2].split()[2]) == pytest.approx(12_345.6, abs=0.01)  # o tom, com 4 casas
 
     def test_uma_captura_so_nao_tem_tabela_resumo(self, cli, pasta):
         rc, out, _ = cli(main, pasta / "um_canal.bin")
@@ -422,7 +486,7 @@ class TestCli:
         assert set(por_canal) == {"0", "1"}
         assert float(por_canal["1"]["diafonia_db"]) == pytest.approx(-60.0, abs=0.5)
         assert float(por_canal["1"]["atraso_esperado_us"]) == pytest.approx(1e6 / (2 * FS))
-        assert por_canal["0"]["diafonia_db"] == ""                         # o agressor não tem diafonia
+        assert por_canal["0"]["diafonia_db"] == ""  # o agressor não tem diafonia
 
     def test_canais_medir_escolhe_um_subconjunto(self, cli, pasta, tmp_path):
         saida = tmp_path / "r3.csv"
@@ -441,15 +505,21 @@ class TestCli:
         sai em 10 kHz com o padrão e 64 ppm abaixo com --fs-pedida (o que o T4 de 19/10 mediu)."""
         fs_pru = 200e6 / (200_000_000 // 102_400)
         n = 1 << 18
-        base = escrever_bin(tmp_path / "pedida_102k.bin", [seno(10_000.0, 1.0, n=n, fs=fs_pru)], canais=(1,),
-                            grandezas=(0,), sondas=("",), fs_total=102_400)
+        base = escrever_bin(
+            tmp_path / "pedida_102k.bin",
+            [seno(10_000.0, 1.0, n=n, fs=fs_pru)],
+            canais=(1,),
+            grandezas=(0,),
+            sondas=("",),
+            fs_total=102_400,
+        )
         saida = tmp_path / "pru.csv"
         rc, out, err = cli(main, base, "--csv", saida)
         assert rc == 0, err
         assert "102406.55 Hz (a que a PRU gera, clock ÷ ticks; a pedida era 102400 Hz, +64.0 ppm" in out
         rc, out, _ = cli(main, base, "--fs-pedida", "--csv", saida)
         assert rc == 0 and "102400 Hz (a pedida; a PRU gera 102406.55 Hz = +64.0 ppm)" in out
-        rc, _, _ = cli(main, base, "--fs-pru", "--csv", saida)                  # a opção antiga continua aceita
+        rc, _, _ = cli(main, base, "--fs-pru", "--csv", saida)  # a opção antiga continua aceita
         assert rc == 0
         padrao, pedida, antiga = ler_csv(saida)
         assert float(padrao["freq_tom_hz"]) == pytest.approx(10_000.0, abs=0.01)
@@ -499,12 +569,19 @@ def ambiente_sonda(tmp_path_factory):
     base = tmp_path_factory.mktemp("sonda")
     sondas = base / "sondas"
     sondas.mkdir()
-    perfil = {"id": "sonda_teste", "tipo": "resposta_frequencia",
-              "pontos": [{"freq_hz": float(f), "ganho": float(planta_h(f))} for f in FREQS_CAL]}
+    perfil = {
+        "id": "sonda_teste",
+        "tipo": "resposta_frequencia",
+        "pontos": [{"freq_hz": float(f), "ganho": float(planta_h(f))} for f in FREQS_CAL],
+    }
     (sondas / "sonda_teste.json").write_text(json.dumps(perfil), encoding="utf-8")
     n = 1 << 18
-    saida_sonda = SENS_NOMINAL * planta_h(FREQ_SONDA) * CORRENTE_A * np.sin(2 * np.pi * FREQ_SONDA * tempo(n, 200_000.0))
-    escrever_bin(base / "corrente.bin", [saida_sonda], canais=(1,), grandezas=(1,), sondas=("sonda_teste",), fs_total=200_000)
+    saida_sonda = (
+        SENS_NOMINAL * planta_h(FREQ_SONDA) * CORRENTE_A * np.sin(2 * np.pi * FREQ_SONDA * tempo(n, 200_000.0))
+    )
+    escrever_bin(
+        base / "corrente.bin", [saida_sonda], canais=(1,), grandezas=(1,), sondas=("sonda_teste",), fs_total=200_000
+    )
     return base
 
 
@@ -526,7 +603,9 @@ class TestCliSondaEReferencia:
 
     def test_sem_correcao_a_amplitude_fica_abaixo_do_real(self, cli, ambiente_sonda, tmp_path):
         saida = tmp_path / "s.csv"
-        rc, _, err = cli(main, ambiente_sonda / "corrente.bin", *args_sonda(ambiente_sonda, "--sem-correcao-sonda", "--csv", saida))
+        rc, _, err = cli(
+            main, ambiente_sonda / "corrente.bin", *args_sonda(ambiente_sonda, "--sem-correcao-sonda", "--csv", saida)
+        )
         assert rc == 0, err
         (linha,) = ler_csv(saida)
         assert linha["correcao_sonda"] == ""
@@ -535,12 +614,17 @@ class TestCliSondaEReferencia:
     def test_erro_de_amplitude_contra_o_osciloscopio(self, cli, ambiente_sonda, tmp_path):
         saida = tmp_path / "ref.csv"
         i_rms = CORRENTE_A / math.sqrt(2)
-        rc, out, err = cli(main, ambiente_sonda / "corrente.bin",
-                           *args_sonda(ambiente_sonda, "--referencia-rms", i_rms * 0.99, "--csv", saida))
+        rc, out, err = cli(
+            main,
+            ambiente_sonda / "corrente.bin",
+            *args_sonda(ambiente_sonda, "--referencia-rms", i_rms * 0.99, "--csv", saida),
+        )
         assert rc == 0, err
         assert "vs referência (amplitude)" in out
         (linha,) = ler_csv(saida)
-        assert float(linha["erro_amplitude_pct"]) == pytest.approx(1.0, abs=1.0)    # ADC vs "0,99 do real": ~+1 %, ± interpolação
+        assert float(linha["erro_amplitude_pct"]) == pytest.approx(
+            1.0, abs=1.0
+        )  # ADC vs "0,99 do real": ~+1 %, ± interpolação
         assert float(linha["referencia_rms"]) == pytest.approx(i_rms * 0.99)
 
     def test_erro_de_frequencia_em_ppm(self, cli, pasta, tmp_path):
@@ -548,7 +632,9 @@ class TestCliSondaEReferencia:
         rc, out, err = cli(main, pasta / "um_canal.bin", "--referencia-freq", 12_345.0, "--csv", saida)
         assert rc == 0, err
         assert "vs referência (frequência)" in out
-        assert float(ler_csv(saida)[0]["erro_freq_ppm"]) == pytest.approx((12_345.6 - 12_345.0) / 12_345.0 * 1e6, rel=0.01)
+        assert float(ler_csv(saida)[0]["erro_freq_ppm"]) == pytest.approx(
+            (12_345.6 - 12_345.0) / 12_345.0 * 1e6, rel=0.01
+        )
 
     def test_referencia_sem_tom_avisa(self, cli, pasta):
         rc, _, err = cli(main, pasta / "um_canal.bin", "--sem-tom", "--referencia-rms", 1.0)
@@ -560,9 +646,9 @@ class TestCliSondaEReferencia:
 # ---------------------------------------------------------------------------
 
 F_REF = 5000.0
-PICO_MOSTRADOR = 0.25            # 500 mVpp no mostrador do gerador
-ERRO_GERADOR = 0.98              # o gerador entrega 2 % menos que o mostrador
-GANHO_CADEIA = 0.9               # atenuação do conjunto (sonda + frontend + filtro do ADC) nessa frequência
+PICO_MOSTRADOR = 0.25  # 500 mVpp no mostrador do gerador
+ERRO_GERADOR = 0.98  # o gerador entrega 2 % menos que o mostrador
+GANHO_CADEIA = 0.9  # atenuação do conjunto (sonda + frontend + filtro do ADC) nessa frequência
 
 
 @pytest.fixture(scope="module")
@@ -573,14 +659,20 @@ def ambiente_ref(tmp_path_factory):
     rng = np.random.default_rng(11)
     real = PICO_MOSTRADOR * ERRO_GERADOR
     descricao = formatar_referencia(F_REF, "500mVpp")
-    adc = GANHO_CADEIA * real * np.sin(2 * np.pi * F_REF * tempo(1 << 18, 200_000.0) + 0.4) + rng.normal(0, 5e-4, 1 << 18)
-    escrever_bin(base / "um.bin", [adc], canais=(3,), grandezas=(0,), sondas=("",), fs_total=200_000, descricao=descricao)
+    adc = GANHO_CADEIA * real * np.sin(2 * np.pi * F_REF * tempo(1 << 18, 200_000.0) + 0.4) + rng.normal(
+        0, 5e-4, 1 << 18
+    )
+    escrever_bin(
+        base / "um.bin", [adc], canais=(3,), grandezas=(0,), sondas=("",), fs_total=200_000, descricao=descricao
+    )
     fs_osc = 200.0 * F_REF
     osc = real * np.sin(2 * np.pi * F_REF * np.arange(8000) / fs_osc + 0.1) + rng.normal(0, 2e-3, 8000)
     escrever_m_osciloscopio(base / "um.m", osc, fs_osc)
     # 60 Hz da rede 20x maior que o tom: só a frequência dos metadados faz o tom ser achado
     com_rede = adc * 0.2 + 1.0 * np.sin(2 * np.pi * 60.0 * tempo(1 << 18, 200_000.0))
-    escrever_bin(base / "rede.bin", [com_rede], canais=(3,), grandezas=(0,), sondas=("",), fs_total=200_000, descricao=descricao)
+    escrever_bin(
+        base / "rede.bin", [com_rede], canais=(3,), grandezas=(0,), sondas=("",), fs_total=200_000, descricao=descricao
+    )
     escrever_bin(base / "sem_meta.bin", [adc], canais=(3,), grandezas=(0,), sondas=("",), fs_total=200_000)
     return base
 
@@ -616,7 +708,9 @@ class TestAmplitudeInjetadaEOsciloscopio:
         rc, out, err, linha = self.medir(cli, ambiente_ref, tmp_path, "--amplitude-referencia", "400mVpp")
         assert rc == 0, err
         assert "linha de comando" in out
-        assert float(linha["razao_vs_amplitude_ref"]) == pytest.approx(GANHO_CADEIA * ERRO_GERADOR * 0.25 / 0.2, rel=3e-3)
+        assert float(linha["razao_vs_amplitude_ref"]) == pytest.approx(
+            GANHO_CADEIA * ERRO_GERADOR * 0.25 / 0.2, rel=3e-3
+        )
 
     def test_o_ganho_converte_volts_em_grandeza_fisica_e_a_razao_nao_muda(self, cli, ambiente_ref, tmp_path):
         rc, _, err, linha = self.medir(cli, ambiente_ref, tmp_path, "--ganho", "10", "--osciloscopio")
@@ -638,13 +732,29 @@ class TestAmplitudeInjetadaEOsciloscopio:
 
     def test_canal_corrigido_pelo_perfil_volta_a_razao_um(self, cli, ambiente_sonda, tmp_path):
         """A checagem do método: 3 A injetados; sem correção a razão é o ganho do conjunto, com correção é 1."""
-        escrever_m_osciloscopio(ambiente_sonda / "corrente.m", CORRENTE_A * np.sin(2 * np.pi * FREQ_SONDA * np.arange(6000) / (100 * FREQ_SONDA)),
-                                100 * FREQ_SONDA)
+        escrever_m_osciloscopio(
+            ambiente_sonda / "corrente.m",
+            CORRENTE_A * np.sin(2 * np.pi * FREQ_SONDA * np.arange(6000) / (100 * FREQ_SONDA)),
+            100 * FREQ_SONDA,
+        )
         razoes = {}
         for nome, extra in (("com", ()), ("sem", ("--sem-correcao-sonda",))):
             saida = tmp_path / f"{nome}.csv"
-            rc, _, err = cli(main, ambiente_sonda / "corrente.bin", *args_sonda(ambiente_sonda, "--amplitude-referencia", "3Apk",
-                                                                               "--osciloscopio", "--osc-unidade", "A", "--csv", saida, *extra))
+            rc, _, err = cli(
+                main,
+                ambiente_sonda / "corrente.bin",
+                *args_sonda(
+                    ambiente_sonda,
+                    "--amplitude-referencia",
+                    "3Apk",
+                    "--osciloscopio",
+                    "--osc-unidade",
+                    "A",
+                    "--csv",
+                    saida,
+                    *extra,
+                ),
+            )
             assert rc == 0, err
             linha = ler_csv(saida)[0]
             razoes[nome] = (float(linha["razao_vs_amplitude_ref"]), float(linha["razao_vs_osc"]))
@@ -661,7 +771,9 @@ class TestAmplitudeInjetadaEOsciloscopio:
         assert cli(main, ambiente_ref / "um.bin", "--osc-fs", "1e6")[0] == 2
         rc, _, err = cli(main, ambiente_ref / "um.bin", "--amplitude-referencia", "500mV")
         assert rc == 2 and "sem tipo" in err
-        rc, _, err = cli(main, ambiente_ref / "um.bin", ambiente_ref / "rede.bin", "--osciloscopio", ambiente_ref / "um.m")
+        rc, _, err = cli(
+            main, ambiente_ref / "um.bin", ambiente_ref / "rede.bin", "--osciloscopio", ambiente_ref / "um.m"
+        )
         assert rc == 2 and "uma captura só" in err
 
 
@@ -671,22 +783,28 @@ def test_salto_numa_troca_de_buffer_aponta_o_bug_do_firmware_antigo(cli, tmp_pat
     from capturas_sinteticas import escrever_bin, regravar_crc
     from supraharmonicos.cli_medir_captura import main
 
-    fs, f, spb = 100_000.0, 1_000.0, 1 << 18                     # 4 segmentos por buffer (o real tem 16)
+    fs, f, spb = 100_000.0, 1_000.0, 1 << 18  # 4 segmentos por buffer (o real tem 16)
     n = 3 * spb
     t = np.arange(n) / fs
-    t[spb:] += 7e-6                                              # 7 µs a mais a cada troca de buffer
-    t[2 * spb:] += 7e-6
+    t[spb:] += 7e-6  # 7 µs a mais a cada troca de buffer
+    t[2 * spb :] += 7e-6
     v = 3.0 * np.sin(2 * np.pi * f * t)
-    p = escrever_bin(tmp_path / "antigo.bin", [v], canais=(1,), grandezas=(0,), sondas=("",), fs_total=int(fs),
-                     faixas_adc_total_v=20.48)
+    p = escrever_bin(
+        tmp_path / "antigo.bin",
+        [v],
+        canais=(1,),
+        grandezas=(0,),
+        sondas=("",),
+        fs_total=int(fs),
+        faixas_adc_total_v=20.48,
+    )
     bruto = bytearray(p.read_bytes())
-    bruto[40:44] = spb.to_bytes(4, "little")                     # samples_per_buffer
+    bruto[40:44] = spb.to_bytes(4, "little")  # samples_per_buffer
     p.write_bytes(bytes(bruto))
     regravar_crc(p)
     rc, out, err = cli(main, p, "--freq", "1000")
     assert rc == 0, err
     assert "DESCONTINUIDADE" in out and "trocas de buffer da PRU: é o defeito do firmware anterior" in out
-
 
 
 # --------------------------------------------------------------------------------------
@@ -695,8 +813,14 @@ def test_salto_numa_troca_de_buffer_aponta_o_bug_do_firmware_antigo(cli, tmp_pat
 FS_312K, F_TOM = 312_500.0, 10_000.0
 
 
-def tom_com_jitter(jitter_rms_ns: float, n: int = 1 << 20, amplitude: float = 5500.0, deriva: float = 2e-6,
-                   degraus: dict[int, float] | None = None, semente: int = 7) -> np.ndarray:
+def tom_com_jitter(
+    jitter_rms_ns: float,
+    n: int = 1 << 20,
+    amplitude: float = 5500.0,
+    deriva: float = 2e-6,
+    degraus: dict[int, float] | None = None,
+    semente: int = 7,
+) -> np.ndarray:
     """Um tom de 10 kHz amostrado com erro de tempo uniforme (o da sondagem antiga da PRU), deriva lenta de fase
     (a do gerador), degraus de tempo (amostra -> s) e o ruído do ADC (0,8 LSB), em códigos arredondados."""
     rng = np.random.default_rng(semente)
@@ -733,7 +857,7 @@ def test_degraus_de_tempo_medidos_em_ns():
     """A deriva de fase daqui (1e-7 rad por amostra) é a das capturas de 21/10 a 312,5 kS/s, onde o controle deu
     ±0,11 ns; a 20x maior do teste do jitter erraria cada degrau em ~1-2 ns (o controle mostra isso)."""
     sinal = tom_com_jitter(0.0, deriva=1e-7, degraus={400_000: 7e-9, 700_000: -3e-9})
-    d = medir_degraus_de_tempo(sinal, FS_312K, F_TOM, [400_000, 700_000, 1_048_000])   # a última não tem janela
+    d = medir_degraus_de_tempo(sinal, FS_312K, F_TOM, [400_000, 700_000, 1_048_000])  # a última não tem janela
     assert len(d.eventos_ns) == 2
     assert d.eventos_ns[0] == pytest.approx(7.0, abs=0.6) and d.eventos_ns[1] == pytest.approx(-3.0, abs=0.6)
     assert len(d.controle_ns) == 3 and d.dispersao_controle_ns < 0.5
@@ -754,9 +878,20 @@ def test_medir_captura_mostra_o_jitter_e_os_degraus_e_a_grade_da_pru(cli, tmp_pa
     buffer = 1 << 18
     sinal = tom_com_jitter(8.66, n=3 * buffer, deriva=1e-7, degraus={2 * buffer: 10e-9})
     caminho = tmp_path / "grade.bin"
-    caminho.write_bytes(montar_cabecalho(3 * buffer, (1,), (0,), ("",), int(FS_312K), versao=6, blocos=3,
-                                         amostras_por_buffer=buffer, grade=(25, 0, 2, 2))
-                        + sinal.astype("<u2").tobytes())
+    caminho.write_bytes(
+        montar_cabecalho(
+            3 * buffer,
+            (1,),
+            (0,),
+            ("",),
+            int(FS_312K),
+            versao=6,
+            blocos=3,
+            amostras_por_buffer=buffer,
+            grade=(25, 0, 2, 2),
+        )
+        + sinal.astype("<u2").tobytes()
+    )
     saida = tmp_path / "grade.csv"
     rc, out, err = cli(main, caminho, "--csv", saida)
     assert rc == 0, err
@@ -764,7 +899,7 @@ def test_medir_captura_mostra_o_jitter_e_os_degraus_e_a_grade_da_pru(cli, tmp_pa
     assert "jitter de amostragem  : 8." in out and "degraus de tempo      : trocas de buffer +" in out
     (linha,) = ler_csv(saida)
     assert float(linha["jitter_ns"]) == pytest.approx(8.66, abs=0.5)
-    assert float(linha["degrau_trocas_ns"]) == pytest.approx(5.0, abs=2.5)     # mediana de 0 e 10 ns
+    assert float(linha["degrau_trocas_ns"]) == pytest.approx(5.0, abs=2.5)  # mediana de 0 e 10 ns
     assert linha["folga_minima_ciclos"] == "25" and linha["atraso_maximo_ciclos"] == "0"
     assert set(COLUNAS_CSV) >= {"jitter_ns", "degrau_rebases_ns", "folga_minima_ciclos"}
 
@@ -774,17 +909,30 @@ def test_medir_captura_mostra_o_spi_rapido_e_as_divergencias(cli, tmp_path):
     bloco, a folga já vale (desde a v7 a PRU a publica com a troca)."""
     sinal = tom_com_jitter(0.0, n=1 << 16, deriva=1e-7)
     caminho = tmp_path / "rapido.bin"
-    caminho.write_bytes(montar_cabecalho(1 << 16, (1,), (0,), ("",), 400_000, versao=7, blocos=1,
-                                         amostras_por_buffer=1 << 16, grade=(22, 0, 7, 3), spi=(2, 0, 4))
-                        + sinal.astype("<u2").tobytes())
+    caminho.write_bytes(
+        montar_cabecalho(
+            1 << 16,
+            (1,),
+            (0,),
+            ("",),
+            400_000,
+            versao=7,
+            blocos=1,
+            amostras_por_buffer=1 << 16,
+            grade=(22, 0, 7, 3),
+            spi=(2, 0, 4),
+        )
+        + sinal.astype("<u2").tobytes()
+    )
     saida = tmp_path / "rapido.csv"
     rc, out, err = cli(main, caminho, "--csv", saida)
     assert rc == 0, err
-    assert "SPI: rápido (~15,4 MHz), leitura da fase B (75 ns) gravada; 0 quadro(s) com a fase A diferente da B e 4" in out
+    assert (
+        "SPI: rápido (~15,4 MHz), leitura da fase B (75 ns) gravada; 0 quadro(s) com a fase A diferente da B e 4" in out
+    )
     (linha,) = ler_csv(saida)
     assert (linha["modo_spi"], linha["divergencias_fase_a"], linha["divergencias_fase_c"]) == ("2", "0", "4")
     assert linha["folga_minima_ciclos"] == "22"
-
 
 
 def test_medir_captura_nao_estima_jitter_num_tom_fraco(cli, tmp_path):
@@ -792,8 +940,10 @@ def test_medir_captura_nao_estima_jitter_num_tom_fraco(cli, tmp_path):
     para medir o tempo: o jitter e os degraus ficam de fora, com o motivo."""
     sinal = tom_com_jitter(0.0, n=1 << 19, amplitude=0.3, deriva=0.0)
     caminho = tmp_path / "fraco.bin"
-    caminho.write_bytes(montar_cabecalho(1 << 19, (1,), (0,), ("",), int(FS_312K), versao=6, blocos=2,
-                                         amostras_por_buffer=1 << 18) + sinal.astype("<u2").tobytes())
+    caminho.write_bytes(
+        montar_cabecalho(1 << 19, (1,), (0,), ("",), int(FS_312K), versao=6, blocos=2, amostras_por_buffer=1 << 18)
+        + sinal.astype("<u2").tobytes()
+    )
     saida = tmp_path / "fraco.csv"
     rc, out, err = cli(main, caminho, "--freq", str(F_TOM), "--csv", saida)
     assert rc == 0, err

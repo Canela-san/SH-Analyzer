@@ -25,9 +25,11 @@ from supraharmonicos.api import Cancelado
 from test_gui_desenho_da_figura import CORRENTE, TENSAO, Dados, DadosMistos, _vista
 from test_gui_exportar_figura import FIGURA, PROVENIENCIA, VISTAS
 
-SEM_O_APLICATIVO = ("import runpy, sys; sys.modules.update(dict.fromkeys(['sh_analyzer_gui', 'supraharmonicos'])); "
-                    "sys.argv = ['refazer_figura.py', *sys.argv[1:]]; runpy.run_path('refazer_figura.py', "
-                    "run_name='__main__')")
+SEM_O_APLICATIVO = (
+    "import runpy, sys; sys.modules.update(dict.fromkeys(['sh_analyzer_gui', 'supraharmonicos'])); "
+    "sys.argv = ['refazer_figura.py', *sys.argv[1:]]; runpy.run_path('refazer_figura.py', "
+    "run_name='__main__')"
+)
 
 
 def _espectro(log: bool):
@@ -50,22 +52,34 @@ def _espectro_misto():
 
 CASOS = {
     "tempo": lambda: (FIGURA, VISTAS, Dados(200_000)),
-    "legenda": lambda: (Figura("f", "Legenda", "ieee_1", paineis=(Painel("a", vista="v"),)),
-                        {"v": _vista("v", TENSAO, replace(TENSAO, nome="V_B", cor=2))}, Dados(50_000)),
+    "legenda": lambda: (
+        Figura("f", "Legenda", "ieee_1", paineis=(Painel("a", vista="v"),)),
+        {"v": _vista("v", TENSAO, replace(TENSAO, nome="V_B", cor=2))},
+        Dados(50_000),
+    ),
     "espectro_em_log": lambda: _espectro(True),
     "espectro_com_duas_grandezas": _espectro_misto,
     "paineis_sem_desenho_e_inter": lambda: (
-        Figura("f", "Grade", "ieee_2", colunas=3, estilo=Estilo("Inter"), paineis=(
-            Painel("a", 0, 0, vista="b"), Painel("b", 0, 1), Painel("c", 0, 2, vista="v"))),
-        {"b": _vista("b", TENSAO, tipo="bandas"), "v": _vista("v", TENSAO, CORRENTE)}, Dados(20_000)),
+        Figura(
+            "f",
+            "Grade",
+            "ieee_2",
+            colunas=3,
+            estilo=Estilo("Inter"),
+            paineis=(Painel("a", 0, 0, vista="b"), Painel("b", 0, 1), Painel("c", 0, 2, vista="v")),
+        ),
+        {"b": _vista("b", TENSAO, tipo="bandas"), "v": _vista("v", TENSAO, CORRENTE)},
+        Dados(20_000),
+    ),
 }
 
 
 def _empacotar(tmp_path, caso, formato="pdf", **kw):
     figura, vistas, dados = CASOS[caso]()
     destino = tmp_path / f"{figura.nome}.zip"
-    pacote.empacotar(figura, vistas, dados, destino, OpcoesDeExportacao(formato, **kw), proveniencia=PROVENIENCIA,
-                     aplicativo="0.8.0")
+    pacote.empacotar(
+        figura, vistas, dados, destino, OpcoesDeExportacao(formato, **kw), proveniencia=PROVENIENCIA, aplicativo="0.8.0"
+    )
     assert not list(tmp_path.glob("*.parcial"))
     with zipfile.ZipFile(destino) as z:
         nomes = z.namelist()
@@ -75,8 +89,13 @@ def _empacotar(tmp_path, caso, formato="pdf", **kw):
 
 def _refazer(pasta, *argumentos):
     """O script num processo isolado (``-I``), com o SH-Analyzer bloqueado: um ``import`` dele falharia."""
-    return subprocess.run([sys.executable, "-I", "-c", SEM_O_APLICATIVO, *argumentos], cwd=pasta,
-                          capture_output=True, text=True, timeout=120)
+    return subprocess.run(
+        [sys.executable, "-I", "-c", SEM_O_APLICATIVO, *argumentos],
+        cwd=pasta,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
 
 
 def guardar_se_mudou(resultado, pasta, config, nome: str) -> None:
@@ -106,8 +125,10 @@ def _rgb(caminho):
 @pytest.mark.parametrize("caso", list(CASOS))
 def test_o_script_refaz_a_figura_com_os_mesmos_pixels(tmp_path, caso, pytestconfig):
     figura, pasta, nomes = _empacotar(tmp_path, caso)
-    base = {f"{figura.nome}/{n}" for n in ("figura.pdf", "figura.png", "dados.h5", "refazer_figura.py",
-                                           "proveniencia.json", "LEIA-ME.md")}
+    base = {
+        f"{figura.nome}/{n}"
+        for n in ("figura.pdf", "figura.png", "dados.h5", "refazer_figura.py", "proveniencia.json", "LEIA-ME.md")
+    }
     assert base <= set(nomes)
     resultado = _refazer(pasta)
     assert resultado.returncode == 0, resultado.stderr
@@ -115,13 +136,13 @@ def test_o_script_refaz_a_figura_com_os_mesmos_pixels(tmp_path, caso, pytestconf
     assert "os mesmos pixels da figura.png" in resultado.stdout
     original, refeita = _rgb(pasta / "figura.png"), _rgb(pasta / "figura_refeita.png")
     assert original.shape == refeita.shape and np.array_equal(original, refeita)
-    assert np.count_nonzero(original.min(axis=-1) < 128) > 1000          # a figura tem o que comparar
+    assert np.count_nonzero(original.min(axis=-1) < 128) > 1000  # a figura tem o que comparar
 
 
 def test_o_conteudo_do_pacote(tmp_path):
     figura, pasta, nomes = _empacotar(tmp_path, "tempo", dpi=300)
     assert all(n.startswith(f"{figura.nome}/") for n in nomes)
-    assert not any("/fontes/" in n for n in nomes)                         # a STIX vem com o Matplotlib
+    assert not any("/fontes/" in n for n in nomes)  # a STIX vem com o Matplotlib
     assert json.loads((pasta / "proveniencia.json").read_text(encoding="utf-8")) == PROVENIENCIA
     leia = (pasta / "LEIA-ME.md").read_text(encoding="utf-8")
     assert "python refazer_figura.py" in leia and "300 dpi" in leia and "## English" in leia
@@ -129,12 +150,12 @@ def test_o_conteudo_do_pacote(tmp_path):
     assert imagem.info["dpi"] == pytest.approx((300, 300), abs=0.05)
     with h5py.File(pasta / "dados.h5") as f5:
         assert f5.attrs["formato"] == pacote.FORMATO and f5.attrs["dpi"] == 300
-        assert len(f5["eixos"]) == 3                                        # (a) com as duas faixas, e (b)
+        assert len(f5["eixos"]) == 3  # (a) com as duas faixas, e (b)
         tensao = f5["eixos/00/linhas/00"]
         assert tensao.attrs["rotulo"] == "V_A" and f5["eixos/00"].attrs["rotulo_y"] == "Tensão (kV)"
         x = tensao["x"][:]
-        assert np.all(np.diff(x) >= 0) and 100 < len(x) < 4 * 2 * 1100       # o M4: até 4 pontos por coluna
-        assert json.loads(f5["eixos/00"].attrs["eixo"])["legenda"] is None       # um traço por faixa
+        assert np.all(np.diff(x) >= 0) and 100 < len(x) < 4 * 2 * 1100  # o M4: até 4 pontos por coluna
+        assert json.loads(f5["eixos/00"].attrs["eixo"])["legenda"] is None  # um traço por faixa
 
 
 def test_a_legenda_no_lugar_que_o_desenho_achou(tmp_path):
@@ -185,14 +206,16 @@ def test_o_que_a_descricao_nao_conhece_e_recusado():
 def test_o_cancelar_nao_deixa_arquivo(tmp_path):
     destino = tmp_path / "p.zip"
     with pytest.raises(Cancelado):
-        pacote.empacotar(FIGURA, VISTAS, Dados(200_000), destino, OpcoesDeExportacao("pdf"), proveniencia={},
-                         cancelado=lambda: True)
+        pacote.empacotar(
+            FIGURA, VISTAS, Dados(200_000), destino, OpcoesDeExportacao("pdf"), proveniencia={}, cancelado=lambda: True
+        )
     assert list(tmp_path.iterdir()) == []
 
 
 def _rodar_o_notebook(caminho, pasta, ate=None):
     """As células de código do notebook, em ordem, na pasta do pacote (como o Jupyter faria)."""
     import os
+
     caderno = json.loads(caminho.read_text(encoding="utf-8"))
     assert caderno["nbformat"] == 4 and len({c["id"] for c in caderno["cells"]}) == len(caderno["cells"])
     codigos = ["".join(c["source"]) for c in caderno["cells"] if c["cell_type"] == "code"][:ate]
@@ -217,20 +240,38 @@ def test_o_notebook_refaz_a_figura_e_os_sinais(tmp_path):
 
     figura, pasta, nomes = _empacotar(tmp_path, "tempo")
     assert f"{figura.nome}/analise.ipynb" in nomes
-    espaco = _rodar_o_notebook(pasta / "analise.ipynb", pasta)               # a figura e os pontos dela
+    espaco = _rodar_o_notebook(pasta / "analise.ipynb", pasta)  # a figura e os pontos dela
     assert len(espaco["figura"].axes) == 3 and ("00", "V_A") in espaco["curvas"]
     # A seção 3 com uma captura de verdade: o filtro da cadeia, o ganho e o espectro com os parâmetros da vista.
     fs, n = 200_000.0, 200_000
     t = np.arange(n) / fs
-    captura = escrever_bin(tmp_path / "rede.bin", [np.sin(2 * np.pi * 60 * t) + 0.01 * np.sin(2 * np.pi * 9e3 * t),
-                                                  0.5 * np.sin(2 * np.pi * 60 * t)], grandezas=(0, 1), versao=9)
-    receita = {"fonte": "f1", "canal": 0, "nome": "V", "ganho": 2.0, "offset": 0.0,
-               "etapas": [{"tipo": "filtro", "ligada": True, "filtro": "passa_altas", "cortes": [2000.0], "ordem": 4},
-                          {"tipo": "derivar", "ligada": True}]}
-    proveniencia = {"aplicativo": {"versao": "teste"}, "fontes": [{"id": "f1", "nome": "rede.bin",
-                                                                      "caminho": str(captura)}],
-                    "paineis": [{"rotulo": "(a)", "vista": {"nome": "Espectro", "tipo": "espectro",
-                                                            "opcoes": {"metodo": "welch"}, "tracos": [receita]}}]}
+    captura = escrever_bin(
+        tmp_path / "rede.bin",
+        [np.sin(2 * np.pi * 60 * t) + 0.01 * np.sin(2 * np.pi * 9e3 * t), 0.5 * np.sin(2 * np.pi * 60 * t)],
+        grandezas=(0, 1),
+        versao=9,
+    )
+    receita = {
+        "fonte": "f1",
+        "canal": 0,
+        "nome": "V",
+        "ganho": 2.0,
+        "offset": 0.0,
+        "etapas": [
+            {"tipo": "filtro", "ligada": True, "filtro": "passa_altas", "cortes": [2000.0], "ordem": 4},
+            {"tipo": "derivar", "ligada": True},
+        ],
+    }
+    proveniencia = {
+        "aplicativo": {"versao": "teste"},
+        "fontes": [{"id": "f1", "nome": "rede.bin", "caminho": str(captura)}],
+        "paineis": [
+            {
+                "rotulo": "(a)",
+                "vista": {"nome": "Espectro", "tipo": "espectro", "opcoes": {"metodo": "welch"}, "tracos": [receita]},
+            }
+        ],
+    }
     caderno = tmp_path / "secao3.ipynb"
     caderno.write_text(jupyter.notebook(proveniencia, "teste"), encoding="utf-8")
     assert "'derivar' é da interface" in caderno.read_text(encoding="utf-8")

@@ -15,8 +15,13 @@ from .tarefas import GerenciadorDeTarefas, Tarefa
 
 
 class ServicoDePacotes(QObject):
-    def __init__(self, tarefas: GerenciadorDeTarefas, cache: CacheDePacotes | None = None,
-                 abertas: Callable[[], set[Path]] | None = None, parent: QObject | None = None):
+    def __init__(
+        self,
+        tarefas: GerenciadorDeTarefas,
+        cache: CacheDePacotes | None = None,
+        abertas: Callable[[], set[Path]] | None = None,
+        parent: QObject | None = None,
+    ):
         super().__init__(parent)
         self.tarefas = tarefas
         self.cache = cache or CacheDePacotes()
@@ -54,5 +59,10 @@ class ServicoDePacotes(QObject):
             else:
                 ao_terminar(None, "")
 
-        return self.tarefas.iniciar(self.tr("Extraindo {}").format(Path(caminho).name), trabalho,
-                                    f"pacote-{Path(caminho).name}", pesada=True, ao_terminar=terminou)
+        return self.tarefas.iniciar(
+            self.tr("Extraindo {}").format(Path(caminho).name),
+            trabalho,
+            f"pacote-{Path(caminho).name}",
+            pesada=True,
+            ao_terminar=terminou,
+        )

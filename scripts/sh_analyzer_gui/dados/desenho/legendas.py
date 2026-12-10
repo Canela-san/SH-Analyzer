@@ -39,6 +39,7 @@ def deslocar_o_texto(mpl, texto, dx: float, dy: float) -> None:
     from matplotlib.transforms import (
         ScaledTranslation,  # sob demanda (EST-04): importar o desenho não carrega o Matplotlib
     )
+
     base = getattr(texto, "_sh_base", None)
     if base is None:
         base = texto._sh_base = texto.get_transform()
@@ -46,7 +47,7 @@ def deslocar_o_texto(mpl, texto, dx: float, dy: float) -> None:
         texto.set_transform(base + ScaledTranslation(dx / 72.0, dy / 72.0, mpl.dpi_scale_trans))
     else:
         texto.set_transform(base)
-    texto._sh_deslocamento = (dx, dy)                  # o pacote reproduzível o refaz
+    texto._sh_deslocamento = (dx, dy)  # o pacote reproduzível o refaz
 
 
 def titulo_do_eixo(ax):
@@ -82,7 +83,7 @@ def _legenda_unica(mpl, figura: Figura, grupos: list[list]) -> None:
     for eixos in grupos:
         for ax in eixos:
             legenda = ax.get_legend()
-            if legenda is not None and any(getattr(legenda, "_sh_tracos", ())):     # a dos traços (a genérica fica)
+            if legenda is not None and any(getattr(legenda, "_sh_tracos", ())):  # a dos traços (a genérica fica)
                 legenda.remove()
             for linha in ax.lines:
                 nome, traco = linha.get_label(), getattr(linha, "_sh_traco", None)
@@ -98,10 +99,17 @@ def _legenda_unica(mpl, figura: Figura, grupos: list[list]) -> None:
     colunas = min(len(alcas), 4)
     linhas = -(-len(alcas) // colunas)
     altura = (linhas * 1.5 * figura.estilo.legenda_pt + 6.0) / 72.0 / mpl.get_figheight()
-    if mpl.get_layout_engine() is not None:          # na prancheta, o lugar dela é o que os painéis deixam
+    if mpl.get_layout_engine() is not None:  # na prancheta, o lugar dela é o que os painéis deixam
         mpl.get_layout_engine().set(rect=(0.0, min(altura, 0.4), 1.0, 1.0 - min(altura, 0.4)))
-    legenda = grupos[0][0].legend(handles=alcas, labels=nomes, loc="lower center", bbox_to_anchor=(0.5, 0.0),
-                                  bbox_transform=mpl.transFigure, ncols=colunas, borderaxespad=0.2)
+    legenda = grupos[0][0].legend(
+        handles=alcas,
+        labels=nomes,
+        loc="lower center",
+        bbox_to_anchor=(0.5, 0.0),
+        bbox_transform=mpl.transFigure,
+        ncols=colunas,
+        borderaxespad=0.2,
+    )
     legenda.set_in_layout(False)
     legenda._sh_unica = True
     legenda._sh_tracos = [getattr(a, "_sh_traco", "") for a in alcas]
@@ -114,14 +122,31 @@ def _textos_livres(ax, figura: Figura) -> None:
         if not t.texto.strip() and t.seta is None:
             continue
         cor = t.cor or "#000000"
-        estilo = {"fontsize": t.tamanho_pt or figura.estilo.texto_pt, "fontweight": "bold" if t.negrito else "normal",
-                  "color": cor, "ha": "center", "va": "center", "annotation_clip": False}
+        estilo = {
+            "fontsize": t.tamanho_pt or figura.estilo.texto_pt,
+            "fontweight": "bold" if t.negrito else "normal",
+            "color": cor,
+            "ha": "center",
+            "va": "center",
+            "annotation_clip": False,
+        }
         if t.seta is not None:
-            a = ax.annotate(_seguro(t.texto), xy=t.seta, xycoords="figure fraction", xytext=(t.x, t.y),
-                            textcoords="figure fraction",
-                            arrowprops={"arrowstyle": "-|>", "color": cor, "linewidth": figura.estilo.eixo_pt * 1.4,
-                                        "shrinkA": 3.0, "shrinkB": 2.0,
-                                        "mutation_scale": 0.9 * figura.estilo.texto_pt}, **estilo)
+            a = ax.annotate(
+                _seguro(t.texto),
+                xy=t.seta,
+                xycoords="figure fraction",
+                xytext=(t.x, t.y),
+                textcoords="figure fraction",
+                arrowprops={
+                    "arrowstyle": "-|>",
+                    "color": cor,
+                    "linewidth": figura.estilo.eixo_pt * 1.4,
+                    "shrinkA": 3.0,
+                    "shrinkB": 2.0,
+                    "mutation_scale": 0.9 * figura.estilo.texto_pt,
+                },
+                **estilo,
+            )
         else:
             a = ax.annotate(_seguro(t.texto), xy=(t.x, t.y), xycoords="figure fraction", **estilo)
         a.set_in_layout(False)
@@ -166,11 +191,11 @@ def _legenda(eixo, painel: Painel, linhas: list) -> None:
     if painel.legenda_fundo:
         lugar["facecolor"] = painel.legenda_fundo
     legenda = eixo.legend(handles=linhas, **lugar)
-    legenda._sh_melhor = painel.legenda == "melhor"     # o canto sai depois dos dados: _assentar_as_legendas
+    legenda._sh_melhor = painel.legenda == "melhor"  # o canto sai depois dos dados: _assentar_as_legendas
     if painel.legenda == "livre":
         legenda._sh_livre = painel.legenda_xy or (0.5, 0.5)
-        legenda.set_in_layout(False)          # arrastada para fora do eixo, ela não encolhe o painel
-    legenda._sh_tracos = [getattr(linha, "_sh_traco", "") for linha in linhas]   # o mapa da página: as entradas
+        legenda.set_in_layout(False)  # arrastada para fora do eixo, ela não encolhe o painel
+    legenda._sh_tracos = [getattr(linha, "_sh_traco", "") for linha in linhas]  # o mapa da página: as entradas
 
 
 def _ocupacao(pontos: np.ndarray, colunas: int, linhas: int) -> np.ndarray:
@@ -208,7 +233,7 @@ def _assentar_as_legendas(mpl) -> None:
             continue
         posicao = eixo.get_position().bounds
         grade = np.zeros((linhas, colunas), dtype=bool)
-        for outro in mpl.axes:                    # o eixo e o gêmeo dele (o twinx do espectro)
+        for outro in mpl.axes:  # o eixo e o gêmeo dele (o twinx do espectro)
             if outro.get_position().bounds != posicao:
                 continue
             para_o_eixo = outro.transScale + outro.transLimits

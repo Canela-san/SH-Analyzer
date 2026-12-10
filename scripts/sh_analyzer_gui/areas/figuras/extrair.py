@@ -35,11 +35,29 @@ from ...dados.grafico_generico import (
 from ...tema.aplicar import aparencia
 from ...tema.tokens import CLARO, Tema
 
-TRACEJADOS = {Qt.PenStyle.SolidLine: "-", Qt.PenStyle.DashLine: "--", Qt.PenStyle.DotLine: ":",
-              Qt.PenStyle.DashDotLine: "-.", Qt.PenStyle.DashDotDotLine: "-.", Qt.PenStyle.CustomDashLine: "--",
-              Qt.PenStyle.NoPen: ""}
-SIMBOLOS = {"o": "o", "s": "s", "t": "v", "t1": "^", "t2": ">", "t3": "<", "d": "D", "+": "+", "x": "x", "star": "*",
-            "p": "p", "h": "h"}
+TRACEJADOS = {
+    Qt.PenStyle.SolidLine: "-",
+    Qt.PenStyle.DashLine: "--",
+    Qt.PenStyle.DotLine: ":",
+    Qt.PenStyle.DashDotLine: "-.",
+    Qt.PenStyle.DashDotDotLine: "-.",
+    Qt.PenStyle.CustomDashLine: "--",
+    Qt.PenStyle.NoPen: "",
+}
+SIMBOLOS = {
+    "o": "o",
+    "s": "s",
+    "t": "v",
+    "t1": "^",
+    "t2": ">",
+    "t3": "<",
+    "d": "D",
+    "+": "+",
+    "x": "x",
+    "star": "*",
+    "p": "p",
+    "h": "h",
+}
 
 
 def _para_o_claro(tema: Tema) -> dict[str, str]:
@@ -136,9 +154,22 @@ def _linha(item: pg.PlotDataItem, cores: _Cores) -> list:
     largura = pg.mkPen(o.get("pen")).widthF() if o.get("pen") is not None else 1.0
     preencher = o.get("fillLevel")
     cor_fundo, alfa = cores.do_pincel(o.get("fillBrush")) if preencher is not None else ("", 0.3)
-    return [Linha(x, y, cor, tracejado, largura >= 2.0, item.name() or "", marcador, cor_do_marcador,
-                  float(o.get("symbolSize") or 0.0), float(preencher) if preencher is not None else None, cor_fundo,
-                  alfa)]
+    return [
+        Linha(
+            x,
+            y,
+            cor,
+            tracejado,
+            largura >= 2.0,
+            item.name() or "",
+            marcador,
+            cor_do_marcador,
+            float(o.get("symbolSize") or 0.0),
+            float(preencher) if preencher is not None else None,
+            cor_fundo,
+            alfa,
+        )
+    ]
 
 
 def _pontos(item: pg.ScatterPlotItem, cores: _Cores) -> list:
@@ -149,8 +180,19 @@ def _pontos(item: pg.ScatterPlotItem, cores: _Cores) -> list:
     cor, _alfa = cores.do_pincel(o.get("brush"))
     simbolo = o.get("symbol")
     marcador = SIMBOLOS.get(simbolo, "o") if isinstance(simbolo, str) else "o"
-    return [Linha(np.asarray(x, dtype=float), np.asarray(y, dtype=float), cor, "", False, item.name() or "",
-                  marcador, cor, float(o.get("size") or 6.0))]
+    return [
+        Linha(
+            np.asarray(x, dtype=float),
+            np.asarray(y, dtype=float),
+            cor,
+            "",
+            False,
+            item.name() or "",
+            marcador,
+            cor,
+            float(o.get("size") or 6.0),
+        )
+    ]
 
 
 def _barras_de_erro(item: pg.ErrorBarItem, log_x: bool, log_y: bool, cores: _Cores) -> list:
@@ -163,15 +205,17 @@ def _barras_de_erro(item: pg.ErrorBarItem, log_x: bool, log_y: bool, cores: _Cor
         abaixo = acima = np.broadcast_to(np.asarray(o["height"], dtype=float) / 2, y.shape)
     elif o.get("top") is not None or o.get("bottom") is not None:
         acima = np.broadcast_to(np.asarray(o.get("top") if o.get("top") is not None else 0.0, dtype=float), y.shape)
-        abaixo = np.broadcast_to(np.asarray(o.get("bottom") if o.get("bottom") is not None else 0.0, dtype=float),
-                                 y.shape)
+        abaixo = np.broadcast_to(
+            np.asarray(o.get("bottom") if o.get("bottom") is not None else 0.0, dtype=float), y.shape
+        )
     else:
         return []
-    if log_y:                                      # as pontas no log10: de volta aos valores
-        y, abaixo, acima = 10.0 ** y, 10.0 ** y - 10.0 ** (y - abaixo), 10.0 ** (y + acima) - 10.0 ** y
+    if log_y:  # as pontas no log10: de volta aos valores
+        y, abaixo, acima = 10.0**y, 10.0**y - 10.0 ** (y - abaixo), 10.0 ** (y + acima) - 10.0**y
     cor, _tracejado = cores.da_caneta(o.get("pen"))
-    return [BarrasDeErro(10.0 ** x if log_x else x, y, np.asarray(abaixo, dtype=float), np.asarray(acima, dtype=float),
-                         cor)]
+    return [
+        BarrasDeErro(10.0**x if log_x else x, y, np.asarray(abaixo, dtype=float), np.asarray(acima, dtype=float), cor)
+    ]
 
 
 def _barras(item: pg.BarGraphItem, cores: _Cores) -> list:
@@ -221,7 +265,7 @@ def _imagem(item: pg.ImageItem, plot: pg.PlotItem, log_x: bool, cores: _Cores) -
         return []
     valores = np.asarray(valores, dtype=float)
     if item.axisOrder == "col-major":
-        valores = valores.T                                   # [x, y] -> [y, x]
+        valores = valores.T  # [x, y] -> [y, x]
     caixa = plot.vb.mapFromItemToView(item, item.boundingRect()).boundingRect()
     bordas_x, bordas_y = (caixa.left(), caixa.right()), (caixa.top(), caixa.bottom())
     if bordas_y[0] > bordas_y[1]:
@@ -248,7 +292,7 @@ def _eixo(plot: pg.PlotItem, cores: _Cores) -> EixoGenerico:
     log_x, log_y = bool(eixo_x.logMode), bool(eixo_y.logMode)
     artistas: list = []
     for item in plot.items:
-        if not item.isVisible() or getattr(item, "so_na_tela", False):     # os valores sob o mouse, a grade
+        if not item.isVisible() or getattr(item, "so_na_tela", False):  # os valores sob o mouse, a grade
             continue
         if isinstance(item, pg.ErrorBarItem):
             artistas += _barras_de_erro(item, log_x, log_y, cores)
@@ -265,13 +309,13 @@ def _eixo(plot: pg.PlotItem, cores: _Cores) -> EixoGenerico:
             vertical = abs(item.angle % 180 - 90) < 1
             valor = float(valor if np.isscalar(valor) else (valor[0] if vertical else valor[1]))
             if vertical and log_x or not vertical and log_y:
-                valor = 10.0 ** valor
+                valor = 10.0**valor
             cor, tracejado = cores.da_caneta(item.pen)
             artistas.append(Reta(valor, vertical, cor, tracejado or "--"))
         elif isinstance(item, pg.LinearRegionItem):
             x0, x1 = item.getRegion()
             if log_x:
-                x0, x1 = 10.0 ** x0, 10.0 ** x1
+                x0, x1 = 10.0**x0, 10.0**x1
             cor, alfa = cores.do_pincel(item.brush)
             artistas.append(Regiao(float(x0), float(x1), cor, max(0.08, min(alfa, 0.4))))
         elif isinstance(item, pg.TextItem):
@@ -279,8 +323,7 @@ def _eixo(plot: pg.PlotItem, cores: _Cores) -> EixoGenerico:
             if texto:
                 p = item.pos()
                 x, y = p.x(), p.y()
-                artistas.append(Texto(10.0 ** x if log_x else x, 10.0 ** y if log_y else y, texto,
-                                      cores(item.color)))
+                artistas.append(Texto(10.0**x if log_x else x, 10.0**y if log_y else y, texto, cores(item.color)))
         elif isinstance(item, pg.FillBetweenItem):
             curvas = [c for c in (getattr(item, "curves", None) or ()) if c is not None]
             if len(curvas) == 2:
@@ -289,8 +332,8 @@ def _eixo(plot: pg.PlotItem, cores: _Cores) -> EixoGenerico:
                     cor, alfa = cores.do_pincel(item.opts.get("brush") if hasattr(item, "opts") else None)
                     artistas.append(Preenchimento(xa, ya, yb, cor, max(0.1, min(alfa, 0.5))))
     (vx0, vx1), (vy0, vy1) = plot.vb.viewRange()
-    limites_x = (10.0 ** vx0, 10.0 ** vx1) if log_x else (vx0, vx1)
-    limites_y = (10.0 ** vy0, 10.0 ** vy1) if log_y else (vy0, vy1)
+    limites_x = (10.0**vx0, 10.0**vx1) if log_x else (vx0, vx1)
+    limites_y = (10.0**vy0, 10.0**vy1) if log_y else (vy0, vy1)
     nome_x, unidade_x = _rotulo(eixo_x)
     nome_y, unidade_y = _rotulo(eixo_y)
     return EixoGenerico(tuple(artistas), nome_x, unidade_x, nome_y, unidade_y, limites_x, limites_y, log_x, log_y)

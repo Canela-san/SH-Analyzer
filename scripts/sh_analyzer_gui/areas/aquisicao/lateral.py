@@ -29,12 +29,21 @@ from .placas import ListaDePlacas, Ponto
 from .textos import caminho_curto, frase, hora, nome_da_placa, texto_do_enlace, titulo_do_cenario, traduzir
 
 LARGURA = 248
-SECOES = (("visao_geral", "Visão geral", "pulso"), ("capturar", "Capturar", "play"), ("rotinas", "Rotinas", "livro"),
-          ("arquivos", "Arquivos", "pasta"),
-          ("terminal", "Terminal", "terminal"), ("diagnostico", "Diagnóstico", "escudo"),
-          ("manutencao", "Manutenção", "chave"))
-NOMES_DAS_FONTES = {"USB": "o USB", "mDNS": "a rede local (mDNS)", "conhecidas": "as placas conhecidas",
-                    "simulador": "o simulador"}
+SECOES = (
+    ("visao_geral", "Visão geral", "pulso"),
+    ("capturar", "Capturar", "play"),
+    ("rotinas", "Rotinas", "livro"),
+    ("arquivos", "Arquivos", "pasta"),
+    ("terminal", "Terminal", "terminal"),
+    ("diagnostico", "Diagnóstico", "escudo"),
+    ("manutencao", "Manutenção", "chave"),
+)
+NOMES_DAS_FONTES = {
+    "USB": "o USB",
+    "mDNS": "a rede local (mDNS)",
+    "conhecidas": "as placas conhecidas",
+    "simulador": "o simulador",
+}
 
 
 def _fonte(tamanho: str, peso: QFont.Weight | None = None) -> QFont:
@@ -135,9 +144,15 @@ class CartaoDaPlaca(QFrame):
             # na visão geral).
             serie = c.estado_da_placa.serie if c.estado_da_placa is not None else None
             curto = caminho_curto(c)
-            primeira = " · ".join(x for x in (traduzir("nº {}").format(serie) if serie else "", curto,
-                                              c.destino.host if c.destino is not None and c.destino.host != curto
-                                              else "") if x)
+            primeira = " · ".join(
+                x
+                for x in (
+                    traduzir("nº {}").format(serie) if serie else "",
+                    curto,
+                    c.destino.host if c.destino is not None and c.destino.host != curto else "",
+                )
+                if x
+            )
             segunda = [texto_do_enlace(c)]
             if c.quedas:
                 segunda.append(traduzir("caiu {}× e voltou").format(c.quedas))
@@ -149,25 +164,37 @@ class CartaoDaPlaca(QFrame):
             return
         elif estado in ("confirmar_host", "pedir_senha"):
             pedido = (c.destino_pedido or c.destino).conta
-            texto = traduzir("Confira a impressão digital de {}.") if estado == "confirmar_host" else \
-                traduzir("{} pede a senha.")
+            texto = (
+                traduzir("Confira a impressão digital de {}.")
+                if estado == "confirmar_host"
+                else traduzir("{} pede a senha.")
+            )
             self._mostrar("acento", True, traduzir("Esperando a sua resposta"), texto.format(pedido))
             self._botoes((traduzir("Responder"), "responder"), (traduzir("Cancelar"), "cancelar"))
             return
         elif estado == "reconectando" and c.queda_esperada == "reinicio":
             self._mostrar("aviso", True, nome_da_placa(c), traduzir("Reiniciando: a conexão volta sozinha."))
         elif estado == "reconectando":
-            self._mostrar("aviso", True, nome_da_placa(c), traduzir("A conexão caiu: tentando de novo sozinho."),
-                          frase(c.motivo))
+            self._mostrar(
+                "aviso", True, nome_da_placa(c), traduzir("A conexão caiu: tentando de novo sozinho."), frase(c.motivo)
+            )
         elif estado == "desligando":
             self._mostrar("aviso", True, nome_da_placa(c), traduzir("Desligando: ainda não a tire da tomada."))
         elif estado == "desconectada" and c.desligada:
-            self._mostrar("mudo", False, traduzir("A placa desligou"),
-                          frase(c.aviso_do_desligamento) or traduzir("Já pode tirar da tomada."))
+            self._mostrar(
+                "mudo",
+                False,
+                traduzir("A placa desligou"),
+                frase(c.aviso_do_desligamento) or traduzir("Já pode tirar da tomada."),
+            )
         elif estado == "bloqueada":
             conta = c.bloqueio.destino.conta if c.bloqueio is not None else alvo
-            self._mostrar("erro", True, traduzir("Conexão bloqueada"),
-                          traduzir("A chave de host de {} mudou. Nada foi enviado.").format(conta))
+            self._mostrar(
+                "erro",
+                True,
+                traduzir("Conexão bloqueada"),
+                traduzir("A chave de host de {} mudou. Nada foi enviado.").format(conta),
+            )
             self._botoes((traduzir("Ver"), "responder"), (traduzir("Fechar"), "cancelar"))
             return
         elif estado == "falhou":
@@ -175,8 +202,12 @@ class CartaoDaPlaca(QFrame):
             self._botoes((traduzir("Tentar de novo"), "tentar"), (traduzir("Fechar"), "cancelar"))
             return
         else:
-            self._mostrar("mudo", False, traduzir("Nenhuma placa conectada"),
-                          traduzir("Escolha uma placa na lista abaixo, ou conecte por IP."))
+            self._mostrar(
+                "mudo",
+                False,
+                traduzir("Nenhuma placa conectada"),
+                traduzir("Escolha uma placa na lista abaixo, ou conecte por IP."),
+            )
         self._botoes()
 
     def _mostrar(self, papel: str, cheio: bool, titulo: str, *linhas: str) -> None:
@@ -203,8 +234,7 @@ class NavegacaoDaAquisicao(QListWidget):
             item.setData(Qt.ItemDataRole.UserRole, nome)
             item.setSizeHint(QSize(0, 34))
             self.addItem(item)
-        self.currentRowChanged.connect(lambda linha: self.secaoEscolhida.emit(SECOES[linha][0]) if linha >= 0
-                                       else None)
+        self.currentRowChanged.connect(lambda linha: self.secaoEscolhida.emit(SECOES[linha][0]) if linha >= 0 else None)
         self.setFixedHeight(len(SECOES) * 34 + 2 * self.frameWidth() + 2)
         aparencia().mudou.connect(self._tema_mudou)
         self._tema_mudou()
@@ -263,8 +293,9 @@ class BarraLateral(QWidget):
         self.por_ip = QToolButton()
         self.por_ip.setObjectName("conectar_por_ip")
         self.por_ip.setText(traduzir("Conectar por IP…"))
-        self.por_ip.setToolTip(traduzir("Conectar a uma placa pelo endereço (host, porta, usuário e, se precisar, "
-                                        "um salto)"))
+        self.por_ip.setToolTip(
+            traduzir("Conectar a uma placa pelo endereço (host, porta, usuário e, se precisar, um salto)")
+        )
         self.por_ip.setProperty("variante", "fantasma")
         self.por_ip.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.por_ip.setIconSize(QSize(16, 16))
@@ -318,23 +349,28 @@ class BarraLateral(QWidget):
     def _placas_mudaram(self) -> None:
         c = self.conexao
         if not c.placas:
-            texto = traduzir("Procurando…") if c.procurando or not c.falhas_da_busca else \
-                traduzir("Nenhuma placa achada.")
+            texto = (
+                traduzir("Procurando…") if c.procurando or not c.falhas_da_busca else traduzir("Nenhuma placa achada.")
+            )
         else:
             texto = ""
         if c.sem_a_biblioteca:
-            texto = traduzir("Sem o asyncssh, a biblioteca da conexão, este Python não procura nem conecta a placa "
-                             "(o instalador do SH-Analyzer a traz).")
+            texto = traduzir(
+                "Sem o asyncssh, a biblioteca da conexão, este Python não procura nem conecta a placa "
+                "(o instalador do SH-Analyzer a traz)."
+            )
         elif c.falhas_da_busca:
             nomes = [NOMES_DAS_FONTES.get(f.split(":")[0], f.split(":")[0]) for f in c.falhas_da_busca]
-            texto = " ".join(x for x in (texto, traduzir("Não deu para procurar por {}.").format(", ".join(nomes)))
-                             if x)
+            texto = " ".join(
+                x for x in (texto, traduzir("Não deu para procurar por {}.").format(", ".join(nomes))) if x
+            )
         self.aviso_da_lista.setText(texto)
         self.aviso_da_lista.setToolTip("\n".join(c.falhas_da_busca))
         self.aviso_da_lista.setVisible(bool(texto))
         self.lista.setVisible(bool(c.placas))
-        self.botao_procurar.setToolTip(traduzir("Procurando as placas…") if c.procurando
-                                       else traduzir("Procurar as placas de novo"))
+        self.botao_procurar.setToolTip(
+            traduzir("Procurando as placas…") if c.procurando else traduzir("Procurar as placas de novo")
+        )
 
     def _conexao_mudou(self) -> None:
         self.rodape.setVisible(self.conexao.estado in ("conectada", "reconectando"))

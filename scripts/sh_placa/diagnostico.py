@@ -25,15 +25,41 @@ from .registro import Entrada
 TAXA_DE_REFERENCIA_HZ = 400_000
 CATEGORIAS = (
     ("relogio", "Relógio", ("relogio", "relogio_sem_ntp")),
-    ("firmware", "Firmware", ("firmware_diferente", "nao_compilado", "compilacao_antiga", "pru_desatualizada",
-                              "versao_desconhecida")),
-    ("pru", "PRU0", ("pru_em_outro_remoteproc", "pru_ausente", "pru_subindo", "pru_outro_nucleo", "pru_com_falha",
-                     "pru_outro_firmware")),
-    ("memoria_dos_buffers", "Memória dos buffers", ("mem_496m", "mem_desconhecida", "mem_496m_no_proximo_boot",
-                                                    "ram_sobre_os_buffers")),
+    (
+        "firmware",
+        "Firmware",
+        ("firmware_diferente", "nao_compilado", "compilacao_antiga", "pru_desatualizada", "versao_desconhecida"),
+    ),
+    (
+        "pru",
+        "PRU0",
+        (
+            "pru_em_outro_remoteproc",
+            "pru_ausente",
+            "pru_subindo",
+            "pru_outro_nucleo",
+            "pru_com_falha",
+            "pru_outro_firmware",
+        ),
+    ),
+    (
+        "memoria_dos_buffers",
+        "Memória dos buffers",
+        ("mem_496m", "mem_desconhecida", "mem_496m_no_proximo_boot", "ram_sobre_os_buffers"),
+    ),
     ("pinos", "Pinos da PRU", ("pinos", "pinos_desconhecidos")),
-    ("overlays", "Overlays e uEnv.txt", ("overlay_da_pru", "audio_hdmi", "audio_hdmi_no_proximo_boot", "uenv_ausente",
-                                         "kernel_trocado", "uenv_estranho")),
+    (
+        "overlays",
+        "Overlays e uEnv.txt",
+        (
+            "overlay_da_pru",
+            "audio_hdmi",
+            "audio_hdmi_no_proximo_boot",
+            "uenv_ausente",
+            "kernel_trocado",
+            "uenv_estranho",
+        ),
+    ),
     ("aquisicao", "Placa de aquisição", ("adc_mudo", "sinal_parado")),
     ("disco", "Cartão", ("disco_cheio", "disco", "capturas")),
     ("sistema", "Sistema", ("temperatura", "carga", "memoria")),
@@ -42,21 +68,33 @@ CATEGORIAS = (
 """``(chave, título, códigos)``, na ordem da tabela 11.9. ``tests/placa/test_sh_placa_diagnostico.py`` confere que todo
 código que o agente pode emitir tem um item."""
 NIVEIS_DOS_ITENS = ("erro", "aviso", "info", "ok")
-CODIGOS_DO_UENV = {"pru_ausente", "pru_em_outro_remoteproc", "mem_496m", "mem_496m_no_proximo_boot",
-                   "ram_sobre_os_buffers", "overlay_da_pru", "audio_hdmi", "audio_hdmi_no_proximo_boot"}
+CODIGOS_DO_UENV = {
+    "pru_ausente",
+    "pru_em_outro_remoteproc",
+    "mem_496m",
+    "mem_496m_no_proximo_boot",
+    "ram_sobre_os_buffers",
+    "overlay_da_pru",
+    "audio_hdmi",
+    "audio_hdmi_no_proximo_boot",
+}
 """Os problemas que o assistente do ``uEnv.txt`` (``uenv.py``) corrige, com o reinício."""
-ESTADOS_DA_PRU = {"running": "rodando", "offline": "parada (o normal entre capturas)", "crashed": "parada com falha",
-                  "suspended": "suspensa"}
+ESTADOS_DA_PRU = {
+    "running": "rodando",
+    "offline": "parada (o normal entre capturas)",
+    "crashed": "parada com falha",
+    "suspended": "suspensa",
+}
 
 
 @dataclass(frozen=True)
 class ItemDoDiagnostico:
     chave: str
     titulo: str
-    nivel: str                              # "ok", "info", "aviso" ou "erro"
-    resumo: str                             # os fatos lidos, numa linha
+    nivel: str  # "ok", "info", "aviso" ou "erro"
+    resumo: str  # os fatos lidos, numa linha
     problemas: tuple[Problema, ...] = ()
-    correcao: str | None = None             # o "Corrigir" daqui: "relogio", "pinos", "pru", "firmware" ou "uenv"
+    correcao: str | None = None  # o "Corrigir" daqui: "relogio", "pinos", "pru", "firmware" ou "uenv"
 
 
 def _decimal(valor: float, casas: int) -> str:
@@ -64,7 +102,7 @@ def _decimal(valor: float, casas: int) -> str:
 
 
 def _bytes(n: float) -> str:
-    """"512 MiB", "1,1 GiB": as unidades binárias, com até três algarismos (como a interface)."""
+    """ "512 MiB", "1,1 GiB": as unidades binárias, com até três algarismos (como a interface)."""
     unidades, i = ("B", "KiB", "MiB", "GiB", "TiB"), 0
     while abs(n) >= 1024 and i < len(unidades) - 1:
         n /= 1024
@@ -73,7 +111,7 @@ def _bytes(n: float) -> str:
 
 
 def duracao(segundos: float) -> str:
-    """"40 s", "12 min", "2 h 14", "3 dias"."""
+    """ "40 s", "12 min", "2 h 14", "3 dias"."""
     if segundos < 60:
         return f"{segundos:.0f} s"
     if segundos < 3600:
@@ -96,7 +134,7 @@ def _resumo_do_relogio(e: EstadoDaPlaca, agora: float | None) -> str:
         partes = [f"{_decimal(diferenca, 2).replace('-', '−')} s do computador"]
         if relogio.incerteza_s is not None:
             partes[0] += f" (±{_decimal(relogio.incerteza_s, 2)} s)"
-    else:                                     # dias de diferença: o tempo legível, e os segundos para quem confere
+    else:  # dias de diferença: o tempo legível, e os segundos para quem confere
         partes = [f"{texto_do_desvio(diferenca)} ({_milhares(diferenca)} s)"]
     partes.append(f"sincronizado ({relogio.fonte})" if relogio.sincronizado else "sem NTP")
     return " · ".join(partes)
@@ -108,8 +146,9 @@ def _resumo_do_firmware(e: EstadoDaPlaca, versao_do_aplicativo: str | None) -> s
         return "sem o VERSAO na pasta do firmware"
     partes = [versao]
     if versao_do_aplicativo:
-        partes.append("o deste aplicativo" if versao == versao_do_aplicativo
-                      else f"o deste aplicativo é {versao_do_aplicativo}")
+        partes.append(
+            "o deste aplicativo" if versao == versao_do_aplicativo else f"o deste aplicativo é {versao_do_aplicativo}"
+        )
     compilado = e.firmware_compilado
     if compilado is not None:
         partes.append("ler_adc compilado" if compilado else "ler_adc sem compilar")
@@ -160,7 +199,7 @@ def _resumo_dos_overlays(e: EstadoDaPlaca) -> str:
 
 
 def _milhares(segundos: float) -> str:
-    """"−191 607": o número inteiro, com o espaço fino dos milhares e o menos tipográfico."""
+    """ "−191 607": o número inteiro, com o espaço fino dos milhares e o menos tipográfico."""
     return f"{segundos:,.0f}".replace(",", "\u2009").replace("-", "−")
 
 
@@ -175,7 +214,7 @@ def _resumo_da_aquisicao(e: EstadoDaPlaca) -> str:
     n = len(ultima.canais)
     if not parados:
         return f"sinal {'no canal' if n == 1 else f'nos {n} canais'} da captura mais recente ({nome})"
-    if ultima.adc_mudo:                             # o problema diz o que é; o resumo, o que se viu
+    if ultima.adc_mudo:  # o problema diz o que é; o resumo, o que se viu
         return f"{'o canal' if n == 1 else f'os {n} canais'} em 0 na captura mais recente ({nome})"
     lista = _lista([f"o canal {canal} parado em 0x{codigo:04X}" for canal, codigo in parados])
     return f"{lista} na captura mais recente ({nome})"
@@ -217,9 +256,16 @@ def _resumo_das_ferramentas(e: EstadoDaPlaca) -> str:
     return _lista(list(ferramentas)) if ferramentas else "não conferidas"
 
 
-RESUMOS = {"pru": _resumo_da_pru, "memoria_dos_buffers": _resumo_da_memoria, "pinos": _resumo_dos_pinos,
-           "overlays": _resumo_dos_overlays, "aquisicao": _resumo_da_aquisicao, "disco": _resumo_do_disco,
-           "sistema": _resumo_do_sistema, "ferramentas": _resumo_das_ferramentas}
+RESUMOS = {
+    "pru": _resumo_da_pru,
+    "memoria_dos_buffers": _resumo_da_memoria,
+    "pinos": _resumo_dos_pinos,
+    "overlays": _resumo_dos_overlays,
+    "aquisicao": _resumo_da_aquisicao,
+    "disco": _resumo_do_disco,
+    "sistema": _resumo_do_sistema,
+    "ferramentas": _resumo_das_ferramentas,
+}
 """O resumo de cada item; o do relógio e o do firmware precisam da hora e da versão do aplicativo."""
 
 
@@ -239,8 +285,9 @@ def _correcao(chave: str, dela: list[Problema], estado: EstadoDaPlaca) -> str | 
     return None
 
 
-def itens_do_diagnostico(estado: EstadoDaPlaca, versao_do_aplicativo: str | None = None,
-                         agora: float | None = None) -> list[ItemDoDiagnostico]:
+def itens_do_diagnostico(
+    estado: EstadoDaPlaca, versao_do_aplicativo: str | None = None, agora: float | None = None
+) -> list[ItemDoDiagnostico]:
     """Os itens da tabela 11.9 para a ``saude`` ``estado``: cada um com o pior nível dos problemas dele (ou "ok"),
     os fatos numa linha e o "Corrigir" que cabe. ``ValueError`` na resposta do ``estado`` (sem as conferências)."""
     problemas = estado.diagnostico(versao_do_aplicativo, agora)
@@ -261,9 +308,15 @@ def itens_do_diagnostico(estado: EstadoDaPlaca, versao_do_aplicativo: str | None
             resumo = RESUMOS[chave](estado)
         itens.append(ItemDoDiagnostico(chave, titulo, _pior(dela), resumo, tuple(dela), _correcao(chave, dela, estado)))
     if outros:
-        itens.append(ItemDoDiagnostico("outros", "Outras conferências", _pior(outros),
-                                       f"{len(outros)} conferência(s) que este aplicativo não conhece",
-                                       tuple(outros)))
+        itens.append(
+            ItemDoDiagnostico(
+                "outros",
+                "Outras conferências",
+                _pior(outros),
+                f"{len(outros)} conferência(s) que este aplicativo não conhece",
+                tuple(outros),
+            )
+        )
     return itens
 
 
@@ -275,8 +328,15 @@ def _pior(problemas: Iterable[Problema]) -> str:
 ROTULOS = {"ok": "OK", "info": "Info", "aviso": "Aviso", "erro": "Erro"}
 
 
-def relatorio(estado: EstadoDaPlaca, versao_do_aplicativo: str | None = None, *, conexao: str = "",
-              registro: Iterable[Entrada] = (), agora: float | None = None, aplicativo: str = "") -> str:
+def relatorio(
+    estado: EstadoDaPlaca,
+    versao_do_aplicativo: str | None = None,
+    *,
+    conexao: str = "",
+    registro: Iterable[Entrada] = (),
+    agora: float | None = None,
+    aplicativo: str = "",
+) -> str:
     """O relatório do diagnóstico em Markdown: o cabeçalho da placa, o resumo, cada item, os problemas com a correção
     e o registro de atividade (``registro``; os últimos 50 comandos e fatos). ``conexao``: o caminho e o enlace, como
     a interface os escreve; ``aplicativo``: o nome e a versão de quem gerou; ``agora``: a hora do "Conferido em" (o
@@ -299,7 +359,9 @@ def relatorio(estado: EstadoDaPlaca, versao_do_aplicativo: str | None = None, *,
     if erros:
         linhas.append(f"**Não está pronta para capturar:** {len(erros)} erro(s) e {len(avisos)} aviso(s).")
     else:
-        linhas.append(f"**Pronta para capturar**, com {len(avisos)} aviso(s)." if avisos else "**Pronta para capturar.**")
+        linhas.append(
+            f"**Pronta para capturar**, com {len(avisos)} aviso(s)." if avisos else "**Pronta para capturar.**"
+        )
     linhas += ["", "| | Item | O que foi lido |", "|---|---|---|"]
     for item in itens:
         linhas.append(f"| {ROTULOS[item.nivel]} | {item.titulo} | {item.resumo.replace('|', '/')} |")

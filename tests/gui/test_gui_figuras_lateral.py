@@ -42,6 +42,7 @@ def test_a_pagina_no_caber_os_modelos_no_mais_e_as_abas(janela, qtbot, tmp_path)
     assert eixos.aberta()
     eixos.alternar()
     assert not eixos.aberta() and "Eixos" in secoes_fechadas()
-    qtbot.mouseClick(eixos.findChild(type(props.titulo_do_painel), "titulo_da_secao_da_figura"),
-                     Qt.MouseButton.LeftButton)
+    qtbot.mouseClick(
+        eixos.findChild(type(props.titulo_do_painel), "titulo_da_secao_da_figura"), Qt.MouseButton.LeftButton
+    )
     assert eixos.aberta() and "Eixos" not in secoes_fechadas()

@@ -113,8 +113,14 @@ def pyproject() -> dict:
 
 def test_os_scripts_executaveis_foram_encontrados():
     nomes = {p.name for p in EXECUTAVEIS}
-    assert {"adc_tool.py", "gerar_perfil_sonda.py", "medir_captura.py", "compactar_amostras.py",
-            "gerar_figuras.py", "ler_adc_falso.py"} <= nomes
+    assert {
+        "adc_tool.py",
+        "gerar_perfil_sonda.py",
+        "medir_captura.py",
+        "compactar_amostras.py",
+        "gerar_figuras.py",
+        "ler_adc_falso.py",
+    } <= nomes
 
 
 @pytest.mark.parametrize("script", EXECUTAVEIS, ids=IDS)
@@ -136,17 +142,21 @@ def test_script_declara_tudo_o_que_importa(script):
 @pytest.mark.parametrize("script", EXECUTAVEIS, ids=IDS)
 def test_versoes_do_script_batem_com_o_pyproject(pyproject, script):
     projeto = pyproject["project"]
-    extras = [r for extra in projeto["optional-dependencies"].values() for r in extra if not r.startswith(projeto["name"])]
+    extras = [
+        r for extra in projeto["optional-dependencies"].values() for r in extra if not r.startswith(projeto["name"])
+    ]
     declaradas = por_nome([*projeto["dependencies"], *extras])
     for nome, specs in dependencias_pep723(script).items():
         assert nome in declaradas, f"{script.name} declara '{nome}', ausente do pyproject.toml"
-        assert specs == declaradas[nome], f"{script.name}: '{nome}' {sorted(specs)} difere do pyproject ({sorted(declaradas[nome])})"
+        assert specs == declaradas[nome], (
+            f"{script.name}: '{nome}' {sorted(specs)} difere do pyproject ({sorted(declaradas[nome])})"
+        )
 
 
 def test_detector_de_imports_enxerga_o_pacote_e_ignora_imports_sob_demanda():
     """Sanidade do próprio teste: o fecho do adc_tool passa pelo pacote (o numpy vem de lá, não da entrada) e não
     inclui o que só é importado dentro de uma função -- SciPy, matplotlib e h5py são carregados sob demanda."""
-    assert "numpy" in _externos_ao_carregar(SCRIPTS / "medir_captura.py")      # o detector segue o pacote
+    assert "numpy" in _externos_ao_carregar(SCRIPTS / "medir_captura.py")  # o detector segue o pacote
     for script in ("adc_tool.py", "medir_captura.py", "gerar_perfil_sonda.py"):
         externos = _externos_ao_carregar(SCRIPTS / script)
         assert not externos & {"scipy", "matplotlib", "h5py", "rich"}, (script, externos)

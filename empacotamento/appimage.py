@@ -77,7 +77,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--appimagetool", type=Path, required=True)
     parser.add_argument("--versao", required=True)
     args = parser.parse_args(argv)
-    sys.stdout.write(f"{construir(args.pasta_do_app.resolve(), args.saida.resolve(), args.appimagetool, args.versao)}\n")
+    sys.stdout.write(
+        f"{construir(args.pasta_do_app.resolve(), args.saida.resolve(), args.appimagetool, args.versao)}\n"
+    )
     return 0
 
 

@@ -22,8 +22,9 @@ from .tarefas import GerenciadorDeTarefas, Tarefa
 
 
 class ServicoDeFontes(QObject):
-    def __init__(self, tarefas: GerenciadorDeTarefas, cache: CacheDePiramides | None = None,
-                 parent: QObject | None = None):
+    def __init__(
+        self, tarefas: GerenciadorDeTarefas, cache: CacheDePiramides | None = None, parent: QObject | None = None
+    ):
         super().__init__(parent)
         self.tarefas = tarefas
         self.cache = cache or CacheDePiramides()
@@ -50,8 +51,12 @@ class ServicoDeFontes(QObject):
         """Os arquivos das pirâmides das capturas abertas no projeto (no cache de agora)."""
         if self.projeto is None:
             return set()
-        return {self.cache.caminho(f.fonte.chave, c) for f in self.projeto.fontes if not f.esta_ausente
-                for c in range(len(f.canais))}
+        return {
+            self.cache.caminho(f.fonte.chave, c)
+            for f in self.projeto.fontes
+            if not f.esta_ausente
+            for c in range(len(f.canais))
+        }
 
     def definir_cache(self, pasta: Path, limite_bytes: int) -> None:
         """A pasta e o limite do cache das pirâmides. Passar do limite apaga as menos usadas na hora (nunca as
@@ -75,12 +80,14 @@ class ServicoDeFontes(QObject):
             origem, cache = fonte.fonte, self.cache
 
             def construir(progresso, cancelado):
-                return cache.obter(origem.chave, origem.captura.amostras, len(origem.canais), progresso=progresso,
-                                   cancelado=cancelado)
+                return cache.obter(
+                    origem.chave, origem.captura.amostras, len(origem.canais), progresso=progresso, cancelado=cancelado
+                )
 
             fonte.definir_progresso_da_piramide(0.0)
-            self._iniciar(fonte, self.tr("Pirâmide de {}").format(fonte.nome), construir, self._piramide_terminou,
-                          self._progresso)
+            self._iniciar(
+                fonte, self.tr("Pirâmide de {}").format(fonte.nome), construir, self._piramide_terminou, self._progresso
+            )
         elif fonte.integridade == "pendente":
             self._conferir(fonte)
 

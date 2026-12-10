@@ -20,8 +20,15 @@ SINAL = [np.sin(2 * np.pi * 1000 * T), 0.5 * np.sin(2 * np.pi * 2000 * T)]
 
 
 def test_v2_le_metadados_grandeza_e_sonda(tmp_path):
-    p = escrever_bin(tmp_path / "a.bin", SINAL, (0, 3), (GRANDEZA_TENSAO, GRANDEZA_CORRENTE), ("", "fluke_i30"),
-                     titulo="Ensaio 1", descricao="bancada")
+    p = escrever_bin(
+        tmp_path / "a.bin",
+        SINAL,
+        (0, 3),
+        (GRANDEZA_TENSAO, GRANDEZA_CORRENTE),
+        ("", "fluke_i30"),
+        titulo="Ensaio 1",
+        descricao="bancada",
+    )
     c = ler_cabecalho(p)
     assert c is not None and c.crc32_valido
     assert c.versao_cabecalho == 2
@@ -51,13 +58,14 @@ def test_crc_errado_e_sinalizado_com_aviso(tmp_path, caplog):
         c = ler_cabecalho(p)
         imprimir_resumo_cabecalho(c)
     assert c is not None and not c.crc32_valido
-    assert any("CRC-32 do cabeçalho NÃO confere" in r.getMessage() and r.levelno == logging.WARNING
-               for r in caplog.records)
+    assert any(
+        "CRC-32 do cabeçalho NÃO confere" in r.getMessage() and r.levelno == logging.WARNING for r in caplog.records
+    )
 
 
 def test_arquivo_menor_que_o_cabecalho_nao_quebra(tmp_path):
     p = tmp_path / "curto.bin"
-    p.write_bytes(b"SHAN" + b"\x00" * 10)          # tem o magic, mas não cabe um cabeçalho inteiro
+    p.write_bytes(b"SHAN" + b"\x00" * 10)  # tem o magic, mas não cabe um cabeçalho inteiro
     assert ler_cabecalho(p) is None
 
 
@@ -83,13 +91,19 @@ def test_consistencia_avisa_quando_canais_cli_divergem_do_cabecalho(tmp_path, ca
 # v3: faixa de entrada do ADC por canal
 # --------------------------------------------------------------------------------------
 def test_v3_le_a_faixa_de_cada_canal_e_o_crc(tmp_path):
-    p = escrever_bin(tmp_path / "v3.bin", SINAL, (0, 3), (GRANDEZA_TENSAO, GRANDEZA_CORRENTE), ("", "fluke_i30"),
-                     faixas_adc_total_v=(20.48, 5.12))
+    p = escrever_bin(
+        tmp_path / "v3.bin",
+        SINAL,
+        (0, 3),
+        (GRANDEZA_TENSAO, GRANDEZA_CORRENTE),
+        ("", "fluke_i30"),
+        faixas_adc_total_v=(20.48, 5.12),
+    )
     c = ler_cabecalho(p)
     assert c is not None and c.versao_cabecalho == 3 and c.crc32_valido
     assert c.faixa_adc_codigo_por_canal == (0, 2)
     assert c.faixa_adc_total_v_por_canal == (20.48, 5.12)
-    assert list(c.lista_canais) == [0, 3] and c.sonda_id_por_canal[1] == "fluke_i30"    # os campos antigos seguem certos
+    assert list(c.lista_canais) == [0, 3] and c.sonda_id_por_canal[1] == "fluke_i30"  # os campos antigos seguem certos
 
 
 def test_v3_com_crc_errado_e_sinalizado(tmp_path):
@@ -127,9 +141,10 @@ def test_codigo_de_faixa_desconhecido_vira_none_sem_quebrar(tmp_path):
 def test_versao_futura_avisa_e_e_lida_como_v9(tmp_path, caplog):
     from capturas_sinteticas import montar_cabecalho
 
-    bruto = bytearray(montar_cabecalho(1000, (0, 1), (0, 1), ("", ""), 400_000, versao=9, versao_firmware="v9",
-                                       spi=(2, 5, 0)))
-    bruto[4:8] = (10).to_bytes(4, "little")                     # "versão 10": formato que este código ainda não conhece
+    bruto = bytearray(
+        montar_cabecalho(1000, (0, 1), (0, 1), ("", ""), 400_000, versao=9, versao_firmware="v9", spi=(2, 5, 0))
+    )
+    bruto[4:8] = (10).to_bytes(4, "little")  # "versão 10": formato que este código ainda não conhece
     p = tmp_path / "futuro.bin"
     p.write_bytes(bytes(bruto))
     with caplog.at_level(logging.WARNING):
@@ -144,18 +159,22 @@ def test_versao_futura_avisa_e_e_lida_como_v9(tmp_path, caplog):
 # v7: o modo do SPI e as divergências entre as fases de leitura (22/10/2026)
 # --------------------------------------------------------------------------------------
 def test_v7_le_o_spi_rapido_e_as_divergencias(tmp_path, caplog):
-    p = escrever_bin(tmp_path / "v7.bin", SINAL, fs_total=400_000, versao=7, grade=(22, 0, 7, 3), blocos=1,
-                     spi=(2, 0, 13))
+    p = escrever_bin(
+        tmp_path / "v7.bin", SINAL, fs_total=400_000, versao=7, grade=(22, 0, 7, 3), blocos=1, spi=(2, 0, 13)
+    )
     c = ler_cabecalho(p)
     assert c.crc32_valido and c.versao_cabecalho == 7 and c.sample_period_ticks == 500
     assert (c.modo_spi, c.divergencias_fase_a, c.divergencias_fase_c) == (2, 0, 13) and c.spi_rapido
-    assert c.grade_exata is True                     # desde a v7, 1 bloco já tem a folga (com a troca de buffer)
+    assert c.grade_exata is True  # desde a v7, 1 bloco já tem a folga (com a troca de buffer)
     attrs = c.para_attrs_hdf5()
     assert attrs["modo_spi"] == 2 and attrs["divergencias_fase_c"] == 13
     with caplog.at_level(logging.INFO):
         imprimir_resumo_cabecalho(c)
     texto = "\n".join(r.getMessage() for r in caplog.records)
-    assert "SPI: rápido (~15,4 MHz), leitura da fase B (75 ns) gravada; 0 quadro(s) com a fase A diferente da B e 13 com a C" in texto
+    assert (
+        "SPI: rápido (~15,4 MHz), leitura da fase B (75 ns) gravada; 0 quadro(s) com a fase A diferente da B e 13 com a C"
+        in texto
+    )
 
 
 def test_v7_com_o_spi_lento_e_v6_sem_o_campo(tmp_path, caplog):
@@ -188,13 +207,18 @@ def test_v6_le_a_grade_de_tempo(tmp_path, caplog):
         imprimir_resumo_cabecalho(c)
     texto = "\n".join(r.getMessage() for r in caplog.records)
     # 200 MHz / (640 - 23) = 324,1 kS/s: a maior taxa em que a mesma folga ainda daria período constante
-    assert ("Grade de tempo (PRU): exata -- toda amostra no ciclo da grade, folga mínima 23 ciclos (115 ns); "
-            "período constante até ~324.1 kS/s") in texto
+    assert (
+        "Grade de tempo (PRU): exata -- toda amostra no ciclo da grade, folga mínima 23 ciclos (115 ns); "
+        "período constante até ~324.1 kS/s"
+    ) in texto
 
 
 def test_v6_com_amostras_atrasadas_ou_um_bloco_so_nao_garante_a_grade(tmp_path):
-    atrasada = ler_cabecalho(escrever_bin(tmp_path / "a.bin", SINAL, fs_total=312_500, versao=6, blocos=3,
-                                          integridade=(5, 0, 0), grade=(0, 40, 2, 2)))
+    atrasada = ler_cabecalho(
+        escrever_bin(
+            tmp_path / "a.bin", SINAL, fs_total=312_500, versao=6, blocos=3, integridade=(5, 0, 0), grade=(0, 40, 2, 2)
+        )
+    )
     assert atrasada.grade_exata is False
     assert atrasada.descrever_grade() == "5 amostra(s) fora da grade, a pior 40 ciclos (200 ns) atrasada"
     um_bloco = ler_cabecalho(escrever_bin(tmp_path / "b.bin", SINAL, fs_total=312_500, versao=6, grade=(640, 0, 2, 2)))
@@ -208,11 +232,22 @@ def test_v6_com_amostras_atrasadas_ou_um_bloco_so_nao_garante_a_grade(tmp_path):
 # v5: versão do firmware e taxa medida pelo ARM (F5)
 # --------------------------------------------------------------------------------------
 def test_v8_le_titulo_e_descricao_maiores_e_o_sistema(tmp_path, caplog):
-    titulo = "CAL F cs padrao 312500 quadrada256Hz16Vpp+2V 30s spi lenta f20.48 " + "x" * 61    # 127 bytes
+    titulo = "CAL F cs padrao 312500 quadrada256Hz16Vpp+2V 30s spi lenta f20.48 " + "x" * 61  # 127 bytes
     descricao = "d" * 271
-    p = escrever_bin(tmp_path / "v8.bin", SINAL, (0, 3), (GRANDEZA_TENSAO, GRANDEZA_CORRENTE), ("", "fluke_i30"),
-                     versao=8, titulo=titulo, descricao=descricao, codigos_faixa_adc=(2, 0), integridade=(0, 1, 0),
-                     versao_firmware="v0.7-18-gabcdef0", spi=(2, 0, 3))
+    p = escrever_bin(
+        tmp_path / "v8.bin",
+        SINAL,
+        (0, 3),
+        (GRANDEZA_TENSAO, GRANDEZA_CORRENTE),
+        ("", "fluke_i30"),
+        versao=8,
+        titulo=titulo,
+        descricao=descricao,
+        codigos_faixa_adc=(2, 0),
+        integridade=(0, 1, 0),
+        versao_firmware="v0.7-18-gabcdef0",
+        spi=(2, 0, 3),
+    )
     c = ler_cabecalho(p)
     assert c.crc32_valido and c.versao_cabecalho == 8
     assert len(titulo.encode()) == 127 and c.titulo == titulo and c.descricao == descricao
@@ -223,11 +258,16 @@ def test_v8_le_titulo_e_descricao_maiores_e_o_sistema(tmp_path, caplog):
     assert c.sistema_operacional == "BeagleBoard.org Debian Bullseye IoT Image 2023-09-02"
     assert c.timestamp_ns == 123456789 and c.relogio_sincronizado is True and c.uptime_s == 3600
     assert c.carga_1min == 0.25 and c.memoria_disponivel_kib == 300_000
-    assert (c.disco_saida_total_kib, c.disco_saida_livre_kib, c.disco_saida_livre_fim_kib) == (3_500_000, 2_000_000,
-                                                                                               1_900_000)
+    assert (c.disco_saida_total_kib, c.disco_saida_livre_kib, c.disco_saida_livre_fim_kib) == (
+        3_500_000,
+        2_000_000,
+        1_900_000,
+    )
     assert (c.disco_programa_total_kib, c.disco_programa_livre_kib) == (3_500_000, 2_000_000)
     attrs = c.para_attrs_hdf5()
-    assert attrs["placa"] == c.placa and attrs["relogio_sincronizado"] == 1 and attrs["disco_saida_livre_kib"] == 2_000_000
+    assert (
+        attrs["placa"] == c.placa and attrs["relogio_sincronizado"] == 1 and attrs["disco_saida_livre_kib"] == 2_000_000
+    )
     with caplog.at_level(logging.INFO):
         imprimir_resumo_cabecalho(c)
     texto = "\n".join(r.getMessage() for r in caplog.records)
@@ -238,9 +278,20 @@ def test_v8_le_titulo_e_descricao_maiores_e_o_sistema(tmp_path, caplog):
 
 def test_v8_sem_o_que_o_ler_adc_nao_leu_e_relogio_sem_ntp(tmp_path, caplog):
     desconhecido = 0xFFFFFFFF
-    p = escrever_bin(tmp_path / "v8.bin", SINAL, versao=8,
-                     sistema={"kernel": "", "placa": "", "relogio": 0, "uptime": desconhecido, "carga": desconhecido,
-                              "memoria": desconhecido, "saida": (desconhecido, desconhecido, desconhecido)})
+    p = escrever_bin(
+        tmp_path / "v8.bin",
+        SINAL,
+        versao=8,
+        sistema={
+            "kernel": "",
+            "placa": "",
+            "relogio": 0,
+            "uptime": desconhecido,
+            "carga": desconhecido,
+            "memoria": desconhecido,
+            "saida": (desconhecido, desconhecido, desconhecido),
+        },
+    )
     c = ler_cabecalho(p)
     assert c.crc32_valido and c.kernel == "" and c.placa == "" and c.relogio_sincronizado is False
     assert c.uptime_s is None and c.carga_1min is None and c.memoria_disponivel_kib is None
@@ -260,8 +311,9 @@ def test_v7_nao_tem_o_sistema(tmp_path):
 
 
 def test_v5_le_a_versao_do_firmware_e_a_taxa_medida(tmp_path, caplog):
-    p = escrever_bin(tmp_path / "v5.bin", SINAL, versao=5, versao_firmware="v0.6-3-g1234abc-dirty",
-                     taxa_medida_hz=399_990.0)
+    p = escrever_bin(
+        tmp_path / "v5.bin", SINAL, versao=5, versao_firmware="v0.6-3-g1234abc-dirty", taxa_medida_hz=399_990.0
+    )
     c = ler_cabecalho(p)
     assert c.crc32_valido and c.versao_cabecalho == 5
     assert c.versao_firmware == "v0.6-3-g1234abc-dirty" and c.taxa_medida_hz == 399_990.0 and c.buffers_ping_pong == 2
@@ -271,11 +323,14 @@ def test_v5_le_a_versao_do_firmware_e_a_taxa_medida(tmp_path, caplog):
         imprimir_resumo_cabecalho(c)
     texto = "\n".join(r.getMessage() for r in caplog.records)
     assert "Firmware: v0.6-3-g1234abc-dirty" in texto and "Taxa medida pelo ARM: 399990 Hz (-0.003 %" in texto
-    assert "Ping-pong: 2 buffers de 1048576 amostras brutas (2.0 MiB cada; 524288 por canal; cada bloco dura 2.621 s)" in texto
+    assert (
+        "Ping-pong: 2 buffers de 1048576 amostras brutas (2.0 MiB cada; 524288 por canal; cada bloco dura 2.621 s)"
+        in texto
+    )
 
 
 def test_v5_sem_taxa_medida_e_v4_sem_versao(tmp_path):
-    v5 = ler_cabecalho(escrever_bin(tmp_path / "um_bloco.bin", SINAL, versao=5))       # 1 bloco: o ARM não mede
+    v5 = ler_cabecalho(escrever_bin(tmp_path / "um_bloco.bin", SINAL, versao=5))  # 1 bloco: o ARM não mede
     assert v5.taxa_medida_hz is None and v5.para_attrs_hdf5()["taxa_medida_hz"] == -1.0
     v4 = ler_cabecalho(escrever_bin(tmp_path / "v4.bin", SINAL, versao=4))
     assert v4.versao_firmware == "" and v4.taxa_medida_hz is None and "versao_firmware" not in v4.para_attrs_hdf5()
@@ -286,8 +341,15 @@ def test_v5_sem_taxa_medida_e_v4_sem_versao(tmp_path):
 # v4: integridade da captura (contada pela PRU) e atrasos de CS
 # --------------------------------------------------------------------------------------
 def test_v4_le_os_contadores_e_os_atrasos(tmp_path):
-    p = escrever_bin(tmp_path / "v4.bin", SINAL, (0, 3), versao=4, faixas_adc_total_v=(20.48, 5.12),
-                     integridade=(7, 1, 2), atrasos_cs=(20, 10, 10))
+    p = escrever_bin(
+        tmp_path / "v4.bin",
+        SINAL,
+        (0, 3),
+        versao=4,
+        faixas_adc_total_v=(20.48, 5.12),
+        integridade=(7, 1, 2),
+        atrasos_cs=(20, 10, 10),
+    )
     c = ler_cabecalho(p)
     assert c.versao_cabecalho == 4 and c.crc32_valido and c.faixa_adc_codigo_por_canal == (0, 2)
     assert (c.amostras_atrasadas, c.buffers_sobrescritos, c.quadros_preambulo_ruim) == (7, 1, 2)
@@ -302,7 +364,7 @@ def test_v4_sem_problemas_e_v3_desconhecido_nao_avisam(tmp_path, caplog):
     v4 = ler_cabecalho(escrever_bin(tmp_path / "ok.bin", SINAL, versao=4))
     v3 = ler_cabecalho(escrever_bin(tmp_path / "v3.bin", SINAL, faixas_adc_total_v=10.24))
     assert v4.problemas_integridade == [] and v4.atraso_cs_iteracoes == (200, 100, 100)
-    assert v3.amostras_atrasadas is None and v3.problemas_integridade == []        # desconhecido, não zero
+    assert v3.amostras_atrasadas is None and v3.problemas_integridade == []  # desconhecido, não zero
     with caplog.at_level(logging.WARNING):
         imprimir_resumo_cabecalho(v4)
         imprimir_resumo_cabecalho(v3)
@@ -334,6 +396,7 @@ def test_tabela_de_faixas_cobre_os_tres_codigos_do_ads8688():
 def _captura_v9(tmp_path, nome="v9.bin", **kw):
     import numpy as np
     from capturas_sinteticas import escrever_bin
+
     t = np.arange(4000) / 200_000.0
     sinais = [3.0 * np.sin(2 * np.pi * 1000 * t), 0.5 * np.sin(2 * np.pi * 1000 * t) + 0.1]
     return escrever_bin(tmp_path / nome, sinais, versao=9, faixas_adc_total_v=[20.48, 5.12], **kw), sinais
@@ -346,6 +409,7 @@ def test_v9_tem_4096_bytes_e_nada_da_v8_mudou_de_lugar(tmp_path):
 
     import numpy as np
     from capturas_sinteticas import montar_cabecalho
+
     v8 = montar_cabecalho(1000, (0, 1), (0, 1), ("", "s"), 400_000, versao=8, titulo="t", descricao="d")
     v9 = montar_cabecalho(1000, (0, 1), (0, 1), ("", "s"), 400_000, versao=9, titulo="t", descricao="d")
     assert len(v8) == 1024 and len(v9) == 4096
@@ -359,7 +423,7 @@ def test_v9_tem_4096_bytes_e_nada_da_v8_mudou_de_lugar(tmp_path):
     assert c.primeira_amostra_descartada is False
     codigos = np.fromfile(p, dtype="<u2", offset=c.tamanho_cabecalho)
     assert len(codigos) == 2 * 4000 == c.total_amostras_gravadas
-    assert codigos[0] == 32768                                  # a 1ª amostra do canal 0: seno em zero, meio da escala
+    assert codigos[0] == 32768  # a 1ª amostra do canal 0: seno em zero, meio da escala
 
 
 def test_v9_extensao_o_crc_das_amostras_e_o_sinal_de_cada_canal(tmp_path):
@@ -367,6 +431,7 @@ def test_v9_extensao_o_crc_das_amostras_e_o_sinal_de_cada_canal(tmp_path):
     identificador, a máquina, o comando, o ganho declarado e o sinal de cada canal, medido em todas as amostras."""
     import numpy as np
     from supraharmonicos.cabecalho import conferir_crc_das_amostras
+
     p, sinais = _captura_v9(tmp_path, extensao={"ganhos": [19.357], "comando": "400000 0,1 --ganho 0:19.357"})
     c = ler_cabecalho(p)
     assert conferir_crc_das_amostras(p, c) is True
@@ -379,7 +444,9 @@ def test_v9_extensao_o_crc_das_amostras_e_o_sinal_de_cada_canal(tmp_path):
         assert (c.codigo_maximo_por_canal[i] - 32768) * lsb[i] == pytest.approx(offset + pico, abs=2 * lsb[i])
         assert (c.codigo_minimo_por_canal[i] - 32768) * lsb[i] == pytest.approx(offset - pico, abs=2 * lsb[i])
         assert (c.media_codigos_por_canal[i] - 32768) * lsb[i] == pytest.approx(offset, abs=2 * lsb[i])
-        assert c.desvio_codigos_por_canal[i] * lsb[i] == pytest.approx(pico / np.sqrt(2), rel=1e-3)   # RMS de uma senoide
+        assert c.desvio_codigos_por_canal[i] * lsb[i] == pytest.approx(
+            pico / np.sqrt(2), rel=1e-3
+        )  # RMS de uma senoide
     assert c.amostras_saturadas_por_canal == (0, 0)
     linhas = c.descrever_sinal_por_canal()
     assert "canal 0: de -3.0000 a +3.0000 V no pino (6.0000 Vpp = 116.14 pico a pico com o ganho 19.357)" in linhas[0]
@@ -389,10 +456,11 @@ def test_v9_extensao_o_crc_das_amostras_e_o_sinal_de_cada_canal(tmp_path):
 
 def test_v9_amostra_alterada_ou_arquivo_cortado_nao_confere_com_o_crc(tmp_path):
     from supraharmonicos.cabecalho import conferir_crc_das_amostras
+
     p, _ = _captura_v9(tmp_path)
     c = ler_cabecalho(p)
     bruto = bytearray(p.read_bytes())
-    bruto[4096 + 2000] ^= 0x01                                  # um bit de uma amostra, no meio do arquivo
+    bruto[4096 + 2000] ^= 0x01  # um bit de uma amostra, no meio do arquivo
     alterado = tmp_path / "alterado.bin"
     alterado.write_bytes(bytes(bruto))
     assert ler_cabecalho(alterado).crc32_valido and conferir_crc_das_amostras(alterado, c) is False
@@ -401,6 +469,7 @@ def test_v9_amostra_alterada_ou_arquivo_cortado_nao_confere_com_o_crc(tmp_path):
     assert conferir_crc_das_amostras(cortado, c) is False
     # até a v8 não há CRC das amostras: nada a conferir
     from capturas_sinteticas import escrever_bin
+
     v8 = escrever_bin(tmp_path / "v8b.bin", SINAL, versao=8)
     assert conferir_crc_das_amostras(v8, ler_cabecalho(v8)) is None
 
@@ -409,6 +478,7 @@ def test_v9_sem_o_cabecalho_final_os_campos_finais_ficam_desconhecidos(tmp_path)
     """Uma captura que não chegou ao cabeçalho final (0 blocos) tem a extensão zerada: o CRC e o sinal são
     desconhecidos (None e ()), e não um CRC 0 ou um sinal de 0 V."""
     from capturas_sinteticas import montar_cabecalho
+
     p = tmp_path / "sem_final.bin"
     p.write_bytes(montar_cabecalho(1000, (1,), (0,), ("",), 400_000, versao=9, blocos=0, total_amostras=0))
     c = ler_cabecalho(p)
@@ -421,6 +491,7 @@ def test_v9_o_fim_escrito_pelo_computador_na_reserva(tmp_path):
     ler_adc grava 0 (um cabeçalho sem a marca, ou de um leitor que não a conhece, é o do ler_adc)."""
     import struct
     import zlib
+
     p, _ = _captura_v9(tmp_path)
     assert ler_cabecalho(p).fim_pelo_computador is False
     bruto = bytearray(p.read_bytes())
@@ -436,7 +507,7 @@ def test_v9_o_fim_escrito_pelo_computador_na_reserva(tmp_path):
 def test_v9_cabecalho_cortado_e_acusado_pelo_crc(tmp_path):
     p, _ = _captura_v9(tmp_path)
     cortado = tmp_path / "cabecalho_cortado.bin"
-    cortado.write_bytes(p.read_bytes()[:3000])                  # o arquivo acaba dentro do cabeçalho
+    cortado.write_bytes(p.read_bytes()[:3000])  # o arquivo acaba dentro do cabeçalho
     c = ler_cabecalho(cortado)
     assert c is not None and not c.crc32_valido
 
@@ -448,9 +519,18 @@ def test_os_canais_saem_em_sequencia_e_o_atraso_de_cada_um_vai_para_as_exportaco
     import numpy as np
     from capturas_sinteticas import escrever_bin
     from supraharmonicos.cabecalho import imprimir_resumo_cabecalho
+
     t = np.arange(3000) / 100_000.0
-    p = escrever_bin(tmp_path / "tres.bin", [np.sin(2 * np.pi * 1000 * t)] * 3, canais=(0, 1, 5), grandezas=(1, 0, 0),
-                     sondas=("", "", ""), fs_total=250_000, versao=9, faixas_adc_total_v=[5.12] * 3)
+    p = escrever_bin(
+        tmp_path / "tres.bin",
+        [np.sin(2 * np.pi * 1000 * t)] * 3,
+        canais=(0, 1, 5),
+        grandezas=(1, 0, 0),
+        sondas=("", "", ""),
+        fs_total=250_000,
+        versao=9,
+        faixas_adc_total_v=[5.12] * 3,
+    )
     c = ler_cabecalho(p)
     assert c.atraso_de_amostragem_por_canal_s == pytest.approx((0.0, 4e-6, 8e-6))
     assert c.para_attrs_hdf5()["atraso_de_amostragem_por_canal_s"] == pytest.approx([0.0, 4e-6, 8e-6])
@@ -458,8 +538,16 @@ def test_os_canais_saem_em_sequencia_e_o_atraso_de_cada_um_vai_para_as_exportaco
         imprimir_resumo_cabecalho(c)
     texto = " ".join(r.getMessage() for r in caplog.records)
     assert "canal 1 a +4.000 µs" in texto and "canal 5 a +8.000 µs" in texto
-    um = escrever_bin(tmp_path / "um.bin", [np.sin(2 * np.pi * 1000 * t)], canais=(1,), grandezas=(0,), sondas=("",),
-                      fs_total=100_000, versao=9, faixas_adc_total_v=[5.12])
+    um = escrever_bin(
+        tmp_path / "um.bin",
+        [np.sin(2 * np.pi * 1000 * t)],
+        canais=(1,),
+        grandezas=(0,),
+        sondas=("",),
+        fs_total=100_000,
+        versao=9,
+        faixas_adc_total_v=[5.12],
+    )
     assert ler_cabecalho(um).atraso_de_amostragem_por_canal_s == (0.0,)
 
 
@@ -468,31 +556,52 @@ def test_reescrever_campos_troca_pelo_nome_e_refaz_o_crc(tmp_path):
     campos do cabeçalho pelo nome da struct do ler_adc.c: os escalares, os por canal (o que falta fica zerado, como o
     ler_adc deixa os canais que não usa) e a reserva, com o CRC do cabeçalho refeito."""
     from supraharmonicos.cabecalho import interpretar_cabecalho, reescrever_campos
+
     p, _ = _captura_v9(tmp_path)
     bruto = p.read_bytes()[:4096]
-    assert reescrever_campos(bruto) == bruto                 # nada trocado: os mesmos bytes, o mesmo CRC
-    novo = reescrever_campos(bruto, fixa={"blocos_gravados": 7, "amostras_atrasadas": 3, "taxa_medida_hz": 399_998.5},
-                             extensao={"crc32_amostras": 0x1234ABCD, "codigo_minimo": [10], "media_codigos": [1.5, 2.5],
-                                       "duracao_monotonica_s": 18.25},
-                             reserva={"fim_pelo_computador": 1})
+    assert reescrever_campos(bruto) == bruto  # nada trocado: os mesmos bytes, o mesmo CRC
+    novo = reescrever_campos(
+        bruto,
+        fixa={"blocos_gravados": 7, "amostras_atrasadas": 3, "taxa_medida_hz": 399_998.5},
+        extensao={
+            "crc32_amostras": 0x1234ABCD,
+            "codigo_minimo": [10],
+            "media_codigos": [1.5, 2.5],
+            "duracao_monotonica_s": 18.25,
+        },
+        reserva={"fim_pelo_computador": 1},
+    )
     c, antes = interpretar_cabecalho(novo, "novo"), interpretar_cabecalho(bruto, "antes")
     assert c.crc32_valido and len(novo) == 4096
     assert (c.blocos_gravados, c.amostras_atrasadas, c.taxa_medida_hz) == (7, 3, 399_998.5)
     assert c.crc32_amostras == 0x1234ABCD and c.duracao_monotonica_s == 18.25 and c.fim_pelo_computador is True
     assert c.codigo_minimo_por_canal == (10, 0) and c.media_codigos_por_canal == (1.5, 2.5)
-    trocados = {"blocos_gravados", "amostras_atrasadas", "taxa_medida_hz", "crc32_amostras", "codigo_minimo_por_canal",
-                "media_codigos_por_canal", "duracao_monotonica_s", "fim_pelo_computador", "header_crc32"}
-    assert ({k: v for k, v in asdict(c).items() if k not in trocados}
-            == {k: v for k, v in asdict(antes).items() if k not in trocados})       # o resto, intocado
+    trocados = {
+        "blocos_gravados",
+        "amostras_atrasadas",
+        "taxa_medida_hz",
+        "crc32_amostras",
+        "codigo_minimo_por_canal",
+        "media_codigos_por_canal",
+        "duracao_monotonica_s",
+        "fim_pelo_computador",
+        "header_crc32",
+    }
+    assert {k: v for k, v in asdict(c).items() if k not in trocados} == {
+        k: v for k, v in asdict(antes).items() if k not in trocados
+    }  # o resto, intocado
 
 
 def test_reescrever_campos_recusa_o_que_nao_e_v9_e_o_campo_que_nao_existe(tmp_path):
     from capturas_sinteticas import montar_cabecalho
     from supraharmonicos.cabecalho import reescrever_campos
+
     p, _ = _captura_v9(tmp_path)
     bruto = p.read_bytes()[:4096]
     with pytest.raises(ValueError, match="não é v9"):
-        reescrever_campos(montar_cabecalho(1000, (0, 1), (0, 1), ("", ""), 400_000, versao=8), fixa={"blocos_gravados": 1})
+        reescrever_campos(
+            montar_cabecalho(1000, (0, 1), (0, 1), ("", ""), 400_000, versao=8), fixa={"blocos_gravados": 1}
+        )
     with pytest.raises(ValueError, match="desconhecido 'blocos'"):
         reescrever_campos(bruto, fixa={"blocos": 1})
     with pytest.raises(ValueError, match="8 valores, e vieram 9"):
@@ -510,7 +619,7 @@ def test_um_num_canais_corrompido_na_v1_nao_trava_a_leitura():
     from supraharmonicos.cabecalho import interpretar_cabecalho
 
     bruto = bytearray(montar_cabecalho(100, [0, 1], [0, 0], ["", ""], 400_000, versao=1))
-    struct.pack_into("<I", bruto, 28, 10_000_000)            # num_canais, sem refazer o CRC
+    struct.pack_into("<I", bruto, 28, 10_000_000)  # num_canais, sem refazer o CRC
     inicio = time.perf_counter()
     c = interpretar_cabecalho(bytes(bruto), "corrompido")
     assert time.perf_counter() - inicio < 0.5

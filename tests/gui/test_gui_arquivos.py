@@ -43,8 +43,13 @@ def placas(tmp_path):
 
 def captura(servidor, nome="rede.bin", amostras=1 << 18):
     t = np.arange(amostras) / 200_000
-    return escrever_bin(servidor.home / "firmware" / nome, [np.sin(2 * np.pi * 60 * t), 0.1 * np.sin(2e4 * t)],
-                        fs_total=400_000, versao=9, titulo=f"Teste {nome}")
+    return escrever_bin(
+        servidor.home / "firmware" / nome,
+        [np.sin(2 * np.pi * 60 * t), 0.1 * np.sin(2e4 * t)],
+        fs_total=400_000,
+        versao=9,
+        titulo=f"Teste {nome}",
+    )
 
 
 @pytest.fixture
@@ -56,12 +61,21 @@ def abrir(qapp, config_limpa, qtbot, tmp_path, monkeypatch):
 
     def _abrir(servidor, dialogos=None):
         servico = ServicoDaPlaca()
-        conexao = ConexaoDaPlaca(servico, descoberta=Descoberta([FonteSimulador()]), pasta=tmp_path / "aplicativo",
-                                 cofre=CofreFalso(**{f"debian@127.0.0.1:{servidor.porta}": servidor.senha}))
+        conexao = ConexaoDaPlaca(
+            servico,
+            descoberta=Descoberta([FonteSimulador()]),
+            pasta=tmp_path / "aplicativo",
+            cofre=CofreFalso(**{f"debian@127.0.0.1:{servidor.porta}": servidor.senha}),
+        )
         saude = SaudeDaPlaca(conexao)
         abertos, urls = [], []
-        area = AreaDeAquisicao(conexao, saude, (lambda: dialogos) if dialogos is not None else None,
-                               abrir_na_analise=abertos.extend, abrir_url=urls.append)
+        area = AreaDeAquisicao(
+            conexao,
+            saude,
+            (lambda: dialogos) if dialogos is not None else None,
+            abrir_na_analise=abertos.extend,
+            abrir_url=urls.append,
+        )
         area.abertos, area.urls = abertos, urls
         area.resize(1400, 860)
         area.show()
@@ -97,8 +111,13 @@ def selecionar(area, nome):
 
 def esperar_conferida(qtbot, area, nome):
     t = area.transferencias
-    qtbot.waitUntil(lambda: (item := next((i for i in t.itens if i.captura.arquivo == nome), None)) is not None
-                    and item.estado in ("conferida", "corrompida", "falhou"), timeout=ESPERA_MS)
+    qtbot.waitUntil(
+        lambda: (
+            (item := next((i for i in t.itens if i.captura.arquivo == nome), None)) is not None
+            and item.estado in ("conferida", "corrompida", "falhou")
+        ),
+        timeout=ESPERA_MS,
+    )
     return next(i for i in t.itens if i.captura.arquivo == nome)
 
 
@@ -114,16 +133,17 @@ def test_transferir_conferir_e_abrir_na_analise(qtbot, placas, abrir):
     assert (item.estado, item.como) == ("conferida", "crc32")
     destino = preferencias.pasta_da_sessao() / "rede.bin"
     assert item.local == destino and destino.read_bytes() == original.read_bytes()
-    assert str(destino).startswith(str(preferencias.pasta_da_sessao().parents[1]))       # $DADOS/lab/AAAA-MM-DD
+    assert str(destino).startswith(str(preferencias.pasta_da_sessao().parents[1]))  # $DADOS/lab/AAAA-MM-DD
     selecionar(area, "rede.bin")
     assert arquivos.abrir.isEnabled() and arquivos.apagar.isEnabled()
     selo = arquivos.tabela.cellWidget(linha_de(area, "rede.bin"), arquivos.tabela.columnCount() - 1)
     assert selo.text() == "no computador"
     arquivos.abrir.click()
     assert area.abertos == [destino]
-    linha = next(r for r in range(area.visao_geral.tabela.rowCount())
-                 if area.visao_geral.tabela.item(r, 0).text() == "rede.bin")
-    assert area.visao_geral.tabela.cellWidget(linha, 5).text() == "no computador"         # e na visão geral
+    linha = next(
+        r for r in range(area.visao_geral.tabela.rowCount()) if area.visao_geral.tabela.item(r, 0).text() == "rede.bin"
+    )
+    assert area.visao_geral.tabela.cellWidget(linha, 5).text() == "no computador"  # e na visão geral
 
 
 def test_o_titulo_embaixo_do_nome_e_a_largura_da_coluna(qtbot, placas, abrir):
@@ -142,16 +162,25 @@ def test_o_titulo_embaixo_do_nome_e_a_largura_da_coluna(qtbot, placas, abrir):
     assert item.toolTip() == "rede_da_bancada_com_um_nome_comprido.bin\nTeste rede_da_bancada_com_um_nome_comprido.bin"
     cabeca = tabela.horizontalHeader()
     area.resize(1800, 860)
-    qtbot.waitUntil(lambda: sum(cabeca.sectionSize(c) for c in range(len(COLUNAS))) == tabela.viewport().width(),
-                    timeout=ESPERA_MS)
+    qtbot.waitUntil(
+        lambda: sum(cabeca.sectionSize(c) for c in range(len(COLUNAS))) == tabela.viewport().width(), timeout=ESPERA_MS
+    )
     assert cabeca.sectionSize(0) > tabela.sizeHintForColumn(0) and tabela.horizontalScrollBar().maximum() == 0
     celula = tabela.visualRect(tabela.model().index(linha, 0))
     imagem = tabela.viewport().grab(celula).toImage()
     mudo = QColor(aparencia().tema.mudo)
-    perto = [(x, y) for y in range(imagem.height()) for x in range(imagem.width())
-             if max(abs(imagem.pixelColor(x, y).red() - mudo.red()), abs(imagem.pixelColor(x, y).green() - mudo.green()),
-                    abs(imagem.pixelColor(x, y).blue() - mudo.blue())) <= 12]
-    assert perto and min(y for _x, y in perto) > imagem.height() / 2            # o título, na metade de baixo
+    perto = [
+        (x, y)
+        for y in range(imagem.height())
+        for x in range(imagem.width())
+        if max(
+            abs(imagem.pixelColor(x, y).red() - mudo.red()),
+            abs(imagem.pixelColor(x, y).green() - mudo.green()),
+            abs(imagem.pixelColor(x, y).blue() - mudo.blue()),
+        )
+        <= 12
+    ]
+    assert perto and min(y for _x, y in perto) > imagem.height() / 2  # o título, na metade de baixo
     area.resize(900, 860)
     qtbot.waitUntil(lambda: cabeca.sectionSize(0) == tabela.sizeHintForColumn(0), timeout=ESPERA_MS)
     assert tabela.horizontalScrollBar().maximum() > 0
@@ -164,19 +193,19 @@ def test_apagar_so_o_conferido_e_com_confirmacao(qtbot, placas, abrir):
     area = abrir(servidor, dialogos)
     arquivos = area.arquivos
     selecionar(area, "rede.bin")
-    arquivos.apagar_selecionadas()                                            # não conferida: nada
+    arquivos.apagar_selecionadas()  # não conferida: nada
     assert original.exists() and dialogos.perguntas == []
     area.transferencias.transferir(arquivos.selecionadas())
     esperar_conferida(qtbot, area, "rede.bin")
     selecionar(area, "rede.bin")
-    arquivos.apagar.click()                                                   # "Cancelar" na pergunta
+    arquivos.apagar.click()  # "Cancelar" na pergunta
     assert original.exists() and dialogos.perguntas == ["Apagar da placa"]
     selecionar(area, "rede.bin")
-    arquivos.apagar.click()                                                   # agora sim
+    arquivos.apagar.click()  # agora sim
     qtbot.waitUntil(lambda: not original.exists(), timeout=ESPERA_MS)
     qtbot.waitUntil(lambda: all(c.arquivo != "rede.bin" for c in arquivos._capturas), timeout=ESPERA_MS)
     assert any(e.descricao == "apagar rede.bin da placa (SFTP)" for e in area.conexao.registro.entradas)
-    assert (preferencias.pasta_da_sessao() / "rede.bin").exists()             # a cópia fica
+    assert (preferencias.pasta_da_sessao() / "rede.bin").exists()  # a cópia fica
 
 
 def test_a_interface_nao_trava_durante_a_transferencia(qtbot, placas, abrir):
@@ -209,7 +238,7 @@ def test_a_fila_espera_a_captura_terminar(qtbot, placas, abrir, tmp_path):
     area = abrir(servidor)
     ler_adc = tmp_path / "ler_adc"
     shutil.copy(shutil.which("sleep"), ler_adc)
-    rodando = subprocess.Popen([str(ler_adc), "30"])                         # a captura "na placa" (aqui)
+    rodando = subprocess.Popen([str(ler_adc), "30"])  # a captura "na placa" (aqui)
     try:
         area.transferencias.transferir([c for c in area.arquivos._capturas if c.arquivo == "rede.bin"])
         qtbot.waitUntil(lambda: area.transferencias.itens[0].estado == "esperando_a_captura", timeout=ESPERA_MS)

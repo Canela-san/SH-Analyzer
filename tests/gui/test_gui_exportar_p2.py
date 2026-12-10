@@ -29,23 +29,29 @@ def test_os_perfis_o_modelo_do_nome_e_o_plano():
     pdf = OpcoesDeExportacao("pdf")
     assert perfis.nome_pelo_modelo("", figura, pdf, agora=AGORA) == "Tensão_ rede_casa.pdf"
     assert perfis.nome_pelo_modelo("{figura}_{data}", figura, pdf, agora=AGORA) == "Tensão_ rede_casa_2026-11-28.pdf"
-    assert perfis.nome_pelo_modelo("fig{n}_{formato}_{dpi}_{hora}", figura, OpcoesDeExportacao("png"), n=3,
-                                   agora=AGORA) == "fig3_png_300_1432.png"
+    assert (
+        perfis.nome_pelo_modelo("fig{n}_{formato}_{dpi}_{hora}", figura, OpcoesDeExportacao("png"), n=3, agora=AGORA)
+        == "fig3_png_300_1432.png"
+    )
     for ruim in ("{figurra}", "{figura", "{0}"):
         with pytest.raises(OpcoesInvalidas):
             perfis.nome_pelo_modelo(ruim, figura, pdf)
-    outra = Figura("g", "Tensão: rede/casa", "ieee_1", paineis=(Painel("p"),))      # o mesmo nome
-    plano = perfis.plano_da_exportacao([(figura, pdf), (outra, pdf), (figura, OpcoesDeExportacao("png"))],
-                                       "/tmp/saida", "{figura}", agora=AGORA)
-    assert [c.name for _f, _o, c in plano] == ["Tensão_ rede_casa.pdf", "Tensão_ rede_casa-2.pdf",
-                                               "Tensão_ rede_casa.png"]
+    outra = Figura("g", "Tensão: rede/casa", "ieee_1", paineis=(Painel("p"),))  # o mesmo nome
+    plano = perfis.plano_da_exportacao(
+        [(figura, pdf), (outra, pdf), (figura, OpcoesDeExportacao("png"))], "/tmp/saida", "{figura}", agora=AGORA
+    )
+    assert [c.name for _f, _o, c in plano] == [
+        "Tensão_ rede_casa.pdf",
+        "Tensão_ rede_casa-2.pdf",
+        "Tensão_ rede_casa.png",
+    ]
 
 
 def test_varios_formatos_o_nome_e_exportar_todas(janela, qtbot, tmp_path):  # noqa: F811
     area = _figura_com_dois_tracos(janela, qtbot, tmp_path)
     secao = area.exportacao
     # O PDF e a PNG juntos, com o nome pelo modelo.
-    secao.formato.escolher(0)                                            # o PDF
+    secao.formato.escolher(0)  # o PDF
     secao.junto["png"].setChecked(True)
     assert not secao.junto["pdf"].isVisible() or not secao.junto["pdf"].isVisibleTo(secao)
     secao.nome.setText("{figura}_{formato}")
@@ -55,7 +61,7 @@ def test_varios_formatos_o_nome_e_exportar_todas(janela, qtbot, tmp_path):  # no
     secao.exportarVariasPedido.connect(pedidos.append)
     pasta = tmp_path / "artigo"
     pasta.mkdir()
-    janela.controle.dialogos.respostas.append(str(pasta))               # a pasta que o diálogo pergunta
+    janela.controle.dialogos.respostas.append(str(pasta))  # a pasta que o diálogo pergunta
     with qtbot.waitSignal(area.loteExportado, timeout=4 * ESPERA_MS) as feito:
         secao.exportar.click()
     assert [[o.formato for o in p] for p in pedidos] == [["pdf", "png"]]
@@ -79,11 +85,11 @@ def test_varios_formatos_o_nome_e_exportar_todas(janela, qtbot, tmp_path):  # no
         area.exportar_todas(todas)
     arquivos, falhas = feito.args
     assert falhas == []
-    assert sorted(p.suffix for p in arquivos) == [".pdf", ".png"]                # o IEEE e o slide
+    assert sorted(p.suffix for p in arquivos) == [".pdf", ".png"]  # o IEEE e o slide
     # O perfil de um destino só, pelo botão: sai pela pasta (o perfil, mesmo de um arquivo, usa o nome do modelo).
     secao.perfil.setCurrentIndex(secao.perfil.findData("ieee"))
     pedidos.clear()
-    janela.controle.dialogos.respostas.append(None)                       # e desiste na pasta
+    janela.controle.dialogos.respostas.append(None)  # e desiste na pasta
     secao.exportar.click()
     assert [[(o.formato, o.dpi) for o in p] for p in pedidos] == [[("pdf", 600.0)]]
     assert not janela.controle.dialogos.respostas

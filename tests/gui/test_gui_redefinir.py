@@ -61,11 +61,16 @@ def test_o_mouse_nao_muda_as_propriedades_apagadas(janela, qtbot):  # noqa: F811
     props = janela.figuras.propriedades
     qtbot.waitUntil(props._veu.isVisible)
     qtbot.wait(100)
-    campos = [w for w in props.currentWidget().findChildren(QLineEdit) + props.currentWidget().findChildren(QComboBox)
-              + props.currentWidget().findChildren(QAbstractSpinBox) if w.isVisible()]
+    campos = [
+        w
+        for w in props.currentWidget().findChildren(QLineEdit)
+        + props.currentWidget().findChildren(QComboBox)
+        + props.currentWidget().findChildren(QAbstractSpinBox)
+        if w.isVisible()
+    ]
     assert len(campos) >= 4
 
-    def coluna():                     # o que está de fato na janela (a imagem dela), e não um grab() novo
+    def coluna():  # o que está de fato na janela (a imagem dela), e não um grab() novo
         imagem = janela.screen().grabWindow(janela.winId()).toImage()
         r = props.rect().translated(props.mapTo(janela, QPoint(0, 0)))
         razao = imagem.devicePixelRatio()
@@ -84,8 +89,15 @@ def test_voltar_ao_padrao_cada_opcao(janela):  # noqa: F811
     dialogo = janela.abrir_configuracoes("aparencia")
     try:
         botoes = {b.objectName(): b for b, _p in dialogo._padroes}
-        assert {"voltar_tema", "voltar_acento", "voltar_escala", "voltar_separador", "voltar_limite_piramides",
-                "voltar_procurar_versoes_novas", "voltar_reabrir_o_ultimo_projeto"} <= set(botoes)
+        assert {
+            "voltar_tema",
+            "voltar_acento",
+            "voltar_escala",
+            "voltar_separador",
+            "voltar_limite_piramides",
+            "voltar_procurar_versoes_novas",
+            "voltar_reabrir_o_ultimo_projeto",
+        } <= set(botoes)
         assert botoes["voltar_escala"].isHidden() and botoes["voltar_acento"].isHidden()
         # Fora do padrão, o botão aparece (também pela mudança feita fora da tela, como o Ctrl+=); o clique volta.
         janela.mudar_a_escala(+1)
@@ -131,7 +143,7 @@ def test_as_configuracoes_de_fabrica(config_limpa):
 
 def test_o_pedido_espera_a_janela_fechar(janela):  # noqa: F811
     dialogo = janela.abrir_configuracoes("redefinir")
-    janela.controle.dialogos.respostas.extend([None])           # a pergunta, cancelada
+    janela.controle.dialogos.respostas.extend([None])  # a pergunta, cancelada
     assert not dialogo.restaurar_de_fabrica() and redefinir.pedido() is None and janela.isVisible()
     gravar("aparencia/acento", "rosa")
     janela.controle.dialogos.respostas.extend(["restaurar"])
@@ -150,8 +162,14 @@ def test_apagar_os_dados(config_limpa, tmp_path, monkeypatch):
     padrao = tmp_path / "cache_do_sistema" / "sh-analyzer"
     log = tmp_path / "estado" / "sh-analyzer" / "log"
     temporaria = tmp_path / "tmp"
-    for pasta in (cache_escolhido / "piramides", cache_escolhido / "materializacoes", padrao / "pacotes", log,
-                  temporaria / "sh-analyzer-icones-x", temporaria / "outro-programa"):
+    for pasta in (
+        cache_escolhido / "piramides",
+        cache_escolhido / "materializacoes",
+        padrao / "pacotes",
+        log,
+        temporaria / "sh-analyzer-icones-x",
+        temporaria / "outro-programa",
+    ):
         pasta.mkdir(parents=True)
         (pasta / "f.bin").write_bytes(b"0" * 10)
     (cache_escolhido / "minhas_coisas.txt").write_text("fica")
@@ -180,8 +198,8 @@ def test_apagar_os_dados(config_limpa, tmp_path, monkeypatch):
     assert not (config_limpa / "SH-Analyzer.ini").exists() and not (config_limpa / "placa").exists()
     assert not (config_limpa / "recuperacao").exists()
     assert not (cache_escolhido / "piramides").exists() and not (cache_escolhido / "materializacoes").exists()
-    assert (cache_escolhido / "minhas_coisas.txt").exists()                  # a pasta escolhida fica
-    assert not padrao.exists() and not log.exists() and not log.parent.exists()     # as vazias do aplicativo saem
+    assert (cache_escolhido / "minhas_coisas.txt").exists()  # a pasta escolhida fica
+    assert not padrao.exists() and not log.exists() and not log.parent.exists()  # as vazias do aplicativo saem
     assert not (temporaria / "sh-analyzer-icones-x").exists() and (temporaria / "outro-programa").exists()
     assert projeto.exists()
-    assert esquecidas == []                                     # nenhuma placa conhecida
+    assert esquecidas == []  # nenhuma placa conhecida

@@ -73,8 +73,14 @@ NOME_DA_RETANGULAR_DO_MOTOR = N_("Retangular (sem janela)")
 """O rótulo da janela retangular no ``supraharmonicos`` (``constantes.NOMES_EXIBICAO_JANELA``), que chega na
 ``rotulo_janela`` do espectro: a interface o traduz na hora de mostrar."""
 
-JANELAS = {None: N_("Padrão do método"), "retangular": N_("Retangular"), "hann": "Hann", "blackmanharris": "Blackman-Harris",
-           "flattop": "Flat-top", "kaiser": f"Kaiser (β = {api.KAISER_BETA_PADRAO:g})"}
+JANELAS = {
+    None: N_("Padrão do método"),
+    "retangular": N_("Retangular"),
+    "hann": "Hann",
+    "blackmanharris": "Blackman-Harris",
+    "flattop": "Flat-top",
+    "kaiser": f"Kaiser (β = {api.KAISER_BETA_PADRAO:g})",
+}
 """As janelas da ``api`` (os nomes canônicos), com o nome para mostrar (o número, com o ponto: quem mostra põe o
 separador das configurações, ``componentes.numeros.decimal``)."""
 MAXIMO_DE_CICLOS = 100_000
@@ -98,18 +104,18 @@ class OpcoesDoEspectro:
 
     metodo: str = "fft"
     resolucao_hz: float = api.RESOLUCAO_WELCH_PADRAO
-    janela: str | None = None                  # o nome canônico (JANELAS); None: a padrão do método
-    ciclos: int | None = None                  # a FFT sincronizada só nos N primeiros ciclos do trecho; None: todos
+    janela: str | None = None  # o nome canônico (JANELAS); None: a padrão do método
+    ciclos: int | None = None  # a FFT sincronizada só nos N primeiros ciclos do trecho; None: todos
     modo: str = "tom"
     escala: str = "db"
     frequencia_log: bool = False
-    trecho: str = "cursores"                   # os cursores da vista de tempo; sem eles, a janela visível
-    vista_de_tempo: str | None = None          # o id da vista de tempo ligada (None: a primeira do projeto)
+    trecho: str = "cursores"  # os cursores da vista de tempo; sem eles, a janela visível
+    vista_de_tempo: str | None = None  # o id da vista de tempo ligada (None: a primeira do projeto)
     picos: int = 5
-    harmonicos: bool = False                  # as linhas dos harmônicos de f₁ (desligadas ao abrir: v1.1)
-    diferenca: bool = False                    # os outros traços menos o primeiro, em dB (comparar capturas)
-    faixas_cenelec: bool = False               # marca as faixas A a D da EN 50065-1 (só no desenho)
-    faixa_da_sonda: bool = True                # sombreia a faixa válida do perfil de cada traço com a sonda (idem)
+    harmonicos: bool = False  # as linhas dos harmônicos de f₁ (desligadas ao abrir: v1.1)
+    diferenca: bool = False  # os outros traços menos o primeiro, em dB (comparar capturas)
+    faixas_cenelec: bool = False  # marca as faixas A a D da EN 50065-1 (só no desenho)
+    faixa_da_sonda: bool = True  # sombreia a faixa válida do perfil de cada traço com a sonda (idem)
 
     def __post_init__(self) -> None:
         for nome, aceitos in (("metodo", METODOS), ("escala", ESCALAS), ("trecho", TRECHOS), ("modo", MODOS)):
@@ -126,15 +132,17 @@ class OpcoesDoEspectro:
         self._conferir_os_ciclos_e_a_vista()
 
     def _conferir_a_resolucao_e_os_picos(self) -> None:
-        if not (isinstance(self.resolucao_hz, (int, float)) and math.isfinite(self.resolucao_hz)
-                and self.resolucao_hz > 0):
+        if not (
+            isinstance(self.resolucao_hz, (int, float)) and math.isfinite(self.resolucao_hz) and self.resolucao_hz > 0
+        ):
             raise OpcoesInvalidas(f"resolução inválida: {self.resolucao_hz!r} (Hz, positiva)")
         if not (isinstance(self.picos, int) and not isinstance(self.picos, bool) and 0 <= self.picos <= 50):
             raise OpcoesInvalidas(f"número de picos inválido: {self.picos!r} (de 0 a 50)")
 
     def _conferir_os_ciclos_e_a_vista(self) -> None:
-        if self.ciclos is not None and not (isinstance(self.ciclos, int) and not isinstance(self.ciclos, bool)
-                                            and 1 <= self.ciclos <= MAXIMO_DE_CICLOS):
+        if self.ciclos is not None and not (
+            isinstance(self.ciclos, int) and not isinstance(self.ciclos, bool) and 1 <= self.ciclos <= MAXIMO_DE_CICLOS
+        ):
             raise OpcoesInvalidas(f"ciclos inválidos: {self.ciclos!r} (de 1 a {MAXIMO_DE_CICLOS}, ou todos)")
         if self.vista_de_tempo is not None and not isinstance(self.vista_de_tempo, str):
             raise OpcoesInvalidas(f"vista de tempo inválida: {self.vista_de_tempo!r}")
@@ -144,15 +152,20 @@ class OpcoesDoEspectro:
 
     @property
     def parametros(self) -> api.ParametrosEspectro:
-        return api.ParametrosEspectro(self.metodo, self.janela, modo=self.modo, resolucao_hz=float(self.resolucao_hz),
-                                      n_ciclos=self.ciclos if self.metodo == "fft" else None)
+        return api.ParametrosEspectro(
+            self.metodo,
+            self.janela,
+            modo=self.modo,
+            resolucao_hz=float(self.resolucao_hz),
+            n_ciclos=self.ciclos if self.metodo == "fft" else None,
+        )
 
     def para_dict(self) -> dict:
         dados = {f.name: getattr(self, f.name) for f in fields(self)}
         for nome in ("diferenca", "faixas_cenelec"):
-            if not dados[nome]:                # só quando ligadas: um projeto sem elas abre na v0.9
+            if not dados[nome]:  # só quando ligadas: um projeto sem elas abre na v0.9
                 del dados[nome]
-        if dados["faixa_da_sonda"]:            # só quando escondida: um projeto com ela à mostra abre na v1.1.1
+        if dados["faixa_da_sonda"]:  # só quando escondida: um projeto com ela à mostra abre na v1.1.1
             del dados["faixa_da_sonda"]
         return dados
 
@@ -174,7 +187,7 @@ class PresetDoEspectro:
     se ainda não se sabe)."""
 
     nome: str
-    descricao: Callable[..., str]               # (f1_hz, traduzir=o mesmo texto) -> a descrição, já traduzida
+    descricao: Callable[..., str]  # (f1_hz, traduzir=o mesmo texto) -> a descrição, já traduzida
     aplicar: Callable[[OpcoesDoEspectro, float | None], OpcoesDoEspectro]
     segue: Callable[[OpcoesDoEspectro, float | None], bool]
     dica: str = ""
@@ -201,16 +214,21 @@ def _segue_a_iec(opcoes: OpcoesDoEspectro, f1_hz: float | None) -> bool:
 
 def _descrever_iec(f1_hz: float | None, traduzir: Callable[[str], str] = _o_mesmo) -> str:
     n = ciclos_da_iec(f1_hz)
-    return traduzir(N_("{} ciclos de {} Hz (~200 ms), janela retangular sincronizada")).format(
-        n, 50 if n == 10 else 60)
+    return traduzir(N_("{} ciclos de {} Hz (~200 ms), janela retangular sincronizada")).format(n, 50 if n == 10 else 60)
 
 
 IEC_61000_4_7 = PresetDoEspectro(
-    "IEC 61000-4-7", _descrever_iec, _aplicar_iec, _segue_a_iec,
-    dica=N_("A janela de medição da IEC 61000-4-7 (a mesma da IEC 61000-4-30 classe A): 10 ciclos numa rede de 50 "
-            "Hz, 12 numa de 60 Hz (~200 ms), retangular e sincronizada com a fundamental, a partir do começo do "
-            "trecho. Sem sincronismo, a norma admite a Hann, e é o que a FFT faz quando não acha a fundamental (com "
-            "um aviso)."))
+    "IEC 61000-4-7",
+    _descrever_iec,
+    _aplicar_iec,
+    _segue_a_iec,
+    dica=N_(
+        "A janela de medição da IEC 61000-4-7 (a mesma da IEC 61000-4-30 classe A): 10 ciclos numa rede de 50 "
+        "Hz, 12 numa de 60 Hz (~200 ms), retangular e sincronizada com a fundamental, a partir do começo do "
+        "trecho. Sem sincronismo, a norma admite a Hann, e é o que a FFT faz quando não acha a fundamental (com "
+        "um aviso)."
+    ),
+)
 PRESETS_DO_ESPECTRO = (IEC_61000_4_7,)
 
 
@@ -225,8 +243,8 @@ class TrechoDoTraco:
     inicio: int
     fim: int
     ganho: float = 1.0
-    materializada: np.ndarray | None = None     # as amostras transformadas do canal inteiro, se já prontas
-    offset: float = 0.0                          # o do traço (as contas lineares o ignoram; as estatísticas, não)
+    materializada: np.ndarray | None = None  # as amostras transformadas do canal inteiro, se já prontas
+    offset: float = 0.0  # o do traço (as contas lineares o ignoram; as estatísticas, não)
 
     @property
     def n_amostras(self) -> int:
@@ -249,9 +267,13 @@ def _subir(espectro: api.Espectro, fator: float) -> api.Espectro:
     return replace(espectro, db=db, db_bandas=bandas)
 
 
-def espectro_do_trecho(trecho: TrechoDoTraco, parametros: api.ParametrosEspectro, *,
-                       progresso: Callable[[float], None] | None = None,
-                       cancelado: Callable[[], bool] | None = None) -> api.Espectro:
+def espectro_do_trecho(
+    trecho: TrechoDoTraco,
+    parametros: api.ParametrosEspectro,
+    *,
+    progresso: Callable[[float], None] | None = None,
+    cancelado: Callable[[], bool] | None = None,
+) -> api.Espectro:
     """O espectro do traço no trecho (ver o começo do módulo). A FFT sincronizada num trecho sem a fundamental vira a
     FFT do trecho inteiro, sem sincronizar (com um aviso). Levanta ``api.ErroSHAN`` com o motivo, e
     :class:`AguardandoMaterializacao`."""
@@ -262,9 +284,12 @@ def espectro_do_trecho(trecho: TrechoDoTraco, parametros: api.ParametrosEspectro
             raise
     livre = replace(parametros, sincronizar=False)
     espectro = _espectro_do_trecho(trecho, livre, progresso=progresso, cancelado=cancelado)
-    aviso = api.Aviso("aviso", f"sem a fundamental de {parametros.freq_min_fundamental:g} a "
-                               f"{parametros.freq_max_fundamental:g} Hz no trecho para sincronizar: a FFT do trecho "
-                               f"inteiro, com a janela {espectro.rotulo_janela}")
+    aviso = api.Aviso(
+        "aviso",
+        f"sem a fundamental de {parametros.freq_min_fundamental:g} a "
+        f"{parametros.freq_max_fundamental:g} Hz no trecho para sincronizar: a FFT do trecho "
+        f"inteiro, com a janela {espectro.rotulo_janela}",
+    )
     return replace(espectro, avisos=(*espectro.avisos, aviso))
 
 
@@ -280,18 +305,24 @@ def _espectro_do_trecho(trecho: TrechoDoTraco, parametros: api.ParametrosEspectr
     if n < 2:
         raise api.ErroSHAN(f"o trecho tem {n} amostra(s): aproxime menos o zoom ou afaste os cursores")
     if parametros.metodo == "fft" and n > LIMITE_DA_FFT:
-        raise api.ErroSHAN(f"a FFT de {n} amostras não cabe na memória (até {LIMITE_DA_FFT}): use o Welch ou um "
-                           "trecho menor")
+        raise api.ErroSHAN(
+            f"a FFT de {n} amostras não cabe na memória (até {LIMITE_DA_FFT}): use o Welch ou um trecho menor"
+        )
     a, b = trecho.inicio, trecho.fim
     if trecho.cadeia.vazia:
         if parametros.metodo == "welch":
             esp = api.espectro(canal.amostras[a:b], canal.taxa_hz, parametros, progresso=progresso, cancelado=cancelado)
             return _subir(esp, canal.escala * trecho.ganho)
-        return api.espectro(api.sinal_do_canal(trecho.captura, trecho.numero, a, b) * trecho.ganho, canal.taxa_hz,
-                            parametros)
+        return api.espectro(
+            api.sinal_do_canal(trecho.captura, trecho.numero, a, b) * trecho.ganho, canal.taxa_hz, parametros
+        )
     if n <= LIMITE_DA_CADEIA:
-        sinal = trecho.cadeia.previa(leitor_do_canal(trecho.captura, trecho.numero), len(canal.amostras), a, b,
-                                     trecho.contexto).valores * trecho.ganho
+        sinal = (
+            trecho.cadeia.previa(
+                leitor_do_canal(trecho.captura, trecho.numero), len(canal.amostras), a, b, trecho.contexto
+            ).valores
+            * trecho.ganho
+        )
         return api.espectro(sinal, canal.taxa_hz, parametros, progresso=progresso, cancelado=cancelado)
     if trecho.materializada is None:
         raise AguardandoMaterializacao()
@@ -315,7 +346,9 @@ def marcas(espectro: api.Espectro, n_picos: int, harmonicos: bool, ordem_maxima:
     piso = espectro.piso(CORTE_DOS_PICOS) if nyquist > CORTE_DOS_PICOS else espectro.piso(0.0)
     achados: tuple[api.Pico, ...] = ()
     if n_picos and math.isfinite(piso) and nyquist > CORTE_DOS_PICOS:
-        achados = api.picos(espectro, piso + ACIMA_DO_PISO_DB, maximo=n_picos, proeminencia_db=PROEMINENCIA_DOS_PICOS_DB)
+        achados = api.picos(
+            espectro, piso + ACIMA_DO_PISO_DB, maximo=n_picos, proeminencia_db=PROEMINENCIA_DOS_PICOS_DB
+        )
     f0 = espectro.f0_hz
     frequencias = tuple(h * f0 for h in range(2, ordem_maxima + 1) if h * f0 < nyquist) if harmonicos and f0 else ()
     return Marcas(achados, piso, frequencias)
@@ -324,6 +357,7 @@ def marcas(espectro: api.Espectro, n_picos: int, harmonicos: bool, ordem_maxima:
 # ---------------------------------------------------------------------------
 # O desenho de um espectro: os níveis na escala, a pirâmide e as marcas, preparados fora da tela
 # ---------------------------------------------------------------------------
+
 
 @dataclass(frozen=True, eq=False)
 class Desenho:
@@ -363,8 +397,9 @@ def preparar_desenho(espectro: api.Espectro, escala: str, n_picos: int, harmonic
     primeiro = 1 if len(freqs) > 1 and freqs[0] <= 0.0 else 0
     niveis = np.ascontiguousarray(espectro.niveis(escala)[primeiro:], dtype=np.float64)
     df = float(freqs[1] - freqs[0]) if len(freqs) > 1 else 1.0
-    return Desenho(niveis, construir(niveis)[0], marcas(espectro, n_picos, harmonicos), float(freqs[primeiro]), df,
-                   primeiro)
+    return Desenho(
+        niveis, construir(niveis)[0], marcas(espectro, n_picos, harmonicos), float(freqs[primeiro]), df, primeiro
+    )
 
 
 def envoltoria_log(desenho: Desenho, f_min: float, f_max: float, colunas: int) -> tuple[np.ndarray, np.ndarray]:
@@ -378,8 +413,8 @@ def envoltoria_log(desenho: Desenho, f_min: float, f_max: float, colunas: int) -
     bordas = np.unique(bordas)
     if len(bordas) < 2:
         i = desenho.indice(f_min)
-        return np.array([desenho.f0 + i * desenho.df]), desenho.niveis[i:i + 1].copy()
-    trecho = desenho.niveis[bordas[0]:bordas[-1]]
+        return np.array([desenho.f0 + i * desenho.df]), desenho.niveis[i : i + 1].copy()
+    trecho = desenho.niveis[bordas[0] : bordas[-1]]
     relativas = bordas[:-1] - bordas[0]
     minimos = np.minimum.reduceat(trecho, relativas)
     maximos = np.maximum.reduceat(trecho, relativas)
@@ -461,8 +496,9 @@ class OpcoesDasBandas(_OpcoesComDicionario):
 
     @property
     def parametros(self) -> api.ParametrosBandasIEC:
-        return api.ParametrosBandasIEC(float(self.freq_min), None if self.freq_max is None else float(self.freq_max),
-                                       sincronizar=self.sincronizar)
+        return api.ParametrosBandasIEC(
+            float(self.freq_min), None if self.freq_max is None else float(self.freq_max), sincronizar=self.sincronizar
+        )
 
     def para_dict(self) -> dict:
         dados = super().para_dict()
@@ -530,8 +566,11 @@ class OpcoesDosHarmonicos(_OpcoesComDicionario):
             raise OpcoesInvalidas(f"grandeza inválida: {self.grandeza!r} (use {', '.join(GRANDEZAS_HARMONICAS)})")
         if self.escala not in ESCALAS_HARMONICAS:
             raise OpcoesInvalidas(f"escala inválida: {self.escala!r} (use {', '.join(ESCALAS_HARMONICAS)})")
-        if not (isinstance(self.ordem_maxima, int) and not isinstance(self.ordem_maxima, bool)
-                and 2 <= self.ordem_maxima <= 200):
+        if not (
+            isinstance(self.ordem_maxima, int)
+            and not isinstance(self.ordem_maxima, bool)
+            and 2 <= self.ordem_maxima <= 200
+        ):
             raise OpcoesInvalidas(f"ordem máxima inválida: {self.ordem_maxima!r} (de 2 a 200)")
 
     @property
@@ -546,8 +585,10 @@ def harmonicos_do_trecho(trecho: TrechoDoTraco, parametros: api.ParametrosHarmon
     if trecho.ganho == 0:
         raise api.ErroSHAN("o ganho do traço é zero")
     if trecho.n_amostras > LIMITE_DA_FFT:
-        raise api.ErroSHAN(f"os harmônicos são uma FFT do trecho inteiro, na memória: até {LIMITE_DA_FFT} amostras "
-                           f"(o trecho tem {trecho.n_amostras}); use a janela visível ou os cursores")
+        raise api.ErroSHAN(
+            f"os harmônicos são uma FFT do trecho inteiro, na memória: até {LIMITE_DA_FFT} amostras "
+            f"(o trecho tem {trecho.n_amostras}); use a janela visível ou os cursores"
+        )
     canal = trecho.captura.canal(trecho.numero)
     if trecho.cadeia.vazia:
         volts = api.sinal_do_canal(trecho.captura, trecho.numero, trecho.inicio, trecho.fim) * trecho.ganho
@@ -634,8 +675,12 @@ class OpcoesDoHistograma(_OpcoesComDicionario):
 
 
 def _numero_em(valor, minimo: float, maximo: float, nome: str) -> None:
-    if isinstance(valor, bool) or not isinstance(valor, (int, float)) or not math.isfinite(valor) \
-            or not minimo <= valor <= maximo:
+    if (
+        isinstance(valor, bool)
+        or not isinstance(valor, (int, float))
+        or not math.isfinite(valor)
+        or not minimo <= valor <= maximo
+    ):
         raise OpcoesInvalidas(f"{nome} inválido: {valor!r} (de {minimo:g} a {maximo:g})")
 
 
@@ -795,15 +840,17 @@ def _sinal_do_trecho(trecho: TrechoDoTraco, progresso, cancelado):
     if trecho.cadeia.vazia:
         return canal.amostras[a:b], canal.escala * trecho.ganho
     if trecho.n_amostras <= LIMITE_DA_CADEIA:
-        return trecho.cadeia.previa(leitor_do_canal(trecho.captura, trecho.numero), len(canal.amostras), a, b,
-                                    trecho.contexto).valores, trecho.ganho
+        return trecho.cadeia.previa(
+            leitor_do_canal(trecho.captura, trecho.numero), len(canal.amostras), a, b, trecho.contexto
+        ).valores, trecho.ganho
     if trecho.materializada is None:
         raise AguardandoMaterializacao()
     return trecho.materializada[a:b], trecho.ganho
 
 
-def bandas_do_trecho(trecho: TrechoDoTraco, parametros: api.ParametrosBandasIEC, *, progresso=None,
-                     cancelado=None) -> api.ResultadoBandasIEC:
+def bandas_do_trecho(
+    trecho: TrechoDoTraco, parametros: api.ParametrosBandasIEC, *, progresso=None, cancelado=None
+) -> api.ResultadoBandasIEC:
     """As bandas IEC do traço no trecho (``api.bandas_iec``, a do ``adc_tool --bandas-iec``). Sem cadeia, em cima dos
     códigos do ADC, multiplicadas pela escala (as bandas são lineares: a média de cada janela sai antes da FFT).
     Sincronizadas, as janelas seguem a fundamental do próprio traço, nos volts do trecho (até
@@ -813,22 +860,26 @@ def bandas_do_trecho(trecho: TrechoDoTraco, parametros: api.ParametrosBandasIEC,
     canal = trecho.captura.canal(trecho.numero)
     if parametros.sincronizar:
         if trecho.n_amostras > LIMITE_DA_SINCRONIZACAO:
-            raise api.ErroSHAN(f"as bandas sincronizadas acham a fundamental no trecho inteiro, na memória: até "
-                               f"{LIMITE_DA_SINCRONIZACAO} amostras (o trecho tem {trecho.n_amostras}); use as "
-                               "janelas fixas ou um trecho menor")
-        if trecho.cadeia.vazia:        # os volts de verdade (o código uint16 tem o zero em 32 768)
+            raise api.ErroSHAN(
+                f"as bandas sincronizadas acham a fundamental no trecho inteiro, na memória: até "
+                f"{LIMITE_DA_SINCRONIZACAO} amostras (o trecho tem {trecho.n_amostras}); use as "
+                "janelas fixas ou um trecho menor"
+            )
+        if trecho.cadeia.vazia:  # os volts de verdade (o código uint16 tem o zero em 32 768)
             volts = api.sinal_do_canal(trecho.captura, trecho.numero, trecho.inicio, trecho.fim) * trecho.ganho
         else:
             sinal, fator = _sinal_do_trecho(trecho, progresso, cancelado)
             volts = np.asarray(sinal, dtype=np.float64) * fator
         return api.bandas_iec(volts, canal.taxa_hz, parametros, progresso=progresso, cancelado=cancelado)
     sinal, fator = _sinal_do_trecho(trecho, progresso, cancelado)
-    return _escalar_bandas(api.bandas_iec(sinal, canal.taxa_hz, parametros, progresso=progresso,
-                                          cancelado=cancelado), fator)
+    return _escalar_bandas(
+        api.bandas_iec(sinal, canal.taxa_hz, parametros, progresso=progresso, cancelado=cancelado), fator
+    )
 
 
-def espectrograma_do_trecho(trecho: TrechoDoTraco, parametros: api.ParametrosEspectrograma, *, progresso=None,
-                            cancelado=None) -> api.Espectrograma:
+def espectrograma_do_trecho(
+    trecho: TrechoDoTraco, parametros: api.ParametrosEspectrograma, *, progresso=None, cancelado=None
+) -> api.Espectrograma:
     """O espectrograma do traço no trecho (``api.espectrograma``, o ``adc_tool --espectrograma``). Sem cadeia, em
     cima dos códigos, subindo ``20·log10|escala|`` (com o piso do motor)."""
     if trecho.ganho == 0:

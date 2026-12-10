@@ -50,15 +50,15 @@ from .captura import (
 )
 from .correcoes import validar_o_sudo
 
-if TYPE_CHECKING:                       # só a anotação: este módulo não carrega o asyncssh
+if TYPE_CHECKING:  # só a anotação: este módulo não carrega o asyncssh
     from .conexao import ConexaoSSH
 
 log = logging.getLogger(__name__)
 
 PASTA_EM_CURSO = ".em_curso"
-SAIDA_SEM_PASTA = 92                    # a pasta da captura em .em_curso não foi criada
-SAIDA_NAO_LANCOU = 91                   # o ler_adc não deu o PID a tempo
-SAIDA_SEM_CAPTURA = 90                  # acompanhar ou parar uma captura que não está em .em_curso
+SAIDA_SEM_PASTA = 92  # a pasta da captura em .em_curso não foi criada
+SAIDA_NAO_LANCOU = 91  # o ler_adc não deu o PID a tempo
+SAIDA_SEM_CAPTURA = 90  # acompanhar ou parar uma captura que não está em .em_curso
 TEMPO_PARA_INICIAR_S = 60.0
 TEMPO_PARA_PARAR_S = 30.0
 MARCA_DO_FIM = "shan-fim"
@@ -141,8 +141,11 @@ done
 
 def _pasta(pasta_firmware: str) -> str:
     """A pasta do firmware no shell da placa (uma relativa é a partir do ``$HOME``, como a do agente)."""
-    return shlex.quote(pasta_firmware) if pasta_firmware.startswith("/") else (
-        '"$HOME"/' + shlex.quote(pasta_firmware.lstrip("~/") or "."))
+    return (
+        shlex.quote(pasta_firmware)
+        if pasta_firmware.startswith("/")
+        else ('"$HOME"/' + shlex.quote(pasta_firmware.lstrip("~/") or "."))
+    )
 
 
 def roteiro_de_inicio(nome: str, argumentos: Sequence[str], pasta_firmware: str = PASTA_DO_FIRMWARE) -> str:
@@ -156,12 +159,21 @@ def roteiro_de_inicio(nome: str, argumentos: Sequence[str], pasta_firmware: str 
         raise ValueError("a captura no cartão precisa dos argumentos do ler_adc (a taxa e os canais)")
     _conferir_o_nome(nome)
     completos = [*argumentos, "-o", nome, "--progresso-json"]
-    return _INICIAR.format(pasta=_pasta(pasta_firmware), sem_ler_adc=SAIDA_SEM_LER_ADC,
-                           sem_progresso=SAIDA_SEM_SAIDA_CONTINUA, sem_bloco=SAIDA_SEM_BLOCO_CONFIGURAVEL,
-                           nome_existe=SAIDA_NOME_EXISTE,
-                           outra=SAIDA_OUTRA_CAPTURA, em_curso=PASTA_EM_CURSO, nome=shlex.quote(nome),
-                           sem_pasta=SAIDA_SEM_PASTA, validar=validar_o_sudo(), lancar=shlex.quote(_LANCAR),
-                           argumentos=" ".join(map(shlex.quote, completos)), nao_lancou=SAIDA_NAO_LANCOU)
+    return _INICIAR.format(
+        pasta=_pasta(pasta_firmware),
+        sem_ler_adc=SAIDA_SEM_LER_ADC,
+        sem_progresso=SAIDA_SEM_SAIDA_CONTINUA,
+        sem_bloco=SAIDA_SEM_BLOCO_CONFIGURAVEL,
+        nome_existe=SAIDA_NOME_EXISTE,
+        outra=SAIDA_OUTRA_CAPTURA,
+        em_curso=PASTA_EM_CURSO,
+        nome=shlex.quote(nome),
+        sem_pasta=SAIDA_SEM_PASTA,
+        validar=validar_o_sudo(),
+        lancar=shlex.quote(_LANCAR),
+        argumentos=" ".join(map(shlex.quote, completos)),
+        nao_lancou=SAIDA_NAO_LANCOU,
+    )
 
 
 def _conferir_o_nome(nome: str) -> None:
@@ -182,14 +194,14 @@ class CapturaEmCurso:
 class CapturaGravadaNoCartao:
     """O fim de uma captura no cartão: como o ``ler_adc`` terminou, a linha ``fim`` dele e o texto."""
 
-    nome: str                             # na pasta do firmware (a transferência acha pela lista do agente)
+    nome: str  # na pasta do firmware (a transferência acha pela lista do agente)
     codigo: int | None
     motivo: str
-    fim: dict | None                      # a linha "fim" do --progresso-json (o CRC, a integridade)
+    fim: dict | None  # a linha "fim" do --progresso-json (o CRC, a integridade)
     blocos: int
     parada_pedida: bool
     texto: tuple[str, ...]
-    duracao_s: float                      # o tempo da captura (o t_s do último bloco)
+    duracao_s: float  # o tempo da captura (o t_s do último bloco)
 
     @property
     def gravou(self) -> bool:
@@ -201,22 +213,26 @@ class CapturaGravadaNoCartao:
         """As amostras atrasadas, os buffers sobrescritos e os quadros com ruído no SDO do fim (None sem ele)."""
         if self.fim is None:
             return None
-        return tuple(int(self.fim.get(c) or 0) for c in ("amostras_atrasadas", "buffers_sobrescritos",
-                                                          "quadros_preambulo_ruim"))
+        return tuple(
+            int(self.fim.get(c) or 0) for c in ("amostras_atrasadas", "buffers_sobrescritos", "quadros_preambulo_ruim")
+        )
 
 
 async def em_curso(conexao: ConexaoSSH, pasta_firmware: str = PASTA_DO_FIRMWARE) -> list[CapturaEmCurso]:
     """As capturas no cartão que a placa tem em :data:`PASTA_EM_CURSO` (as que rodam e as que ninguém recolheu)."""
-    r = await conexao.executar(_EM_CURSO.format(pasta=_pasta(pasta_firmware), em_curso=PASTA_EM_CURSO),
-                               descricao="as capturas no cartão em curso")
+    r = await conexao.executar(
+        _EM_CURSO.format(pasta=_pasta(pasta_firmware), em_curso=PASTA_EM_CURSO),
+        descricao="as capturas no cartão em curso",
+    )
     capturas = []
     for linha in r.saida.splitlines():
         partes = linha.split("\t")
         if len(partes) != 3 or not partes[0]:
             continue
         nome, rodando, codigo = partes
-        capturas.append(CapturaEmCurso(nome, rodando == "1", int(codigo) if codigo.strip().lstrip("-").isdigit()
-                                       else None))
+        capturas.append(
+            CapturaEmCurso(nome, rodando == "1", int(codigo) if codigo.strip().lstrip("-").isdigit() else None)
+        )
     return capturas
 
 
@@ -227,9 +243,15 @@ class CapturaNoCartao:
     ``ao_progresso`` recebe um :class:`~sh_placa.captura.Progresso` a cada linha de progresso (os ``bytes_recebidos``
     são os do arquivo no cartão), e ``ao_texto``, cada linha do texto do ``ler_adc``."""
 
-    def __init__(self, conexao: ConexaoSSH, nome: str, *, pasta_firmware: str = PASTA_DO_FIRMWARE,
-                 ao_progresso: Callable[[Progresso], object] | None = None,
-                 ao_texto: Callable[[str], object] | None = None):
+    def __init__(
+        self,
+        conexao: ConexaoSSH,
+        nome: str,
+        *,
+        pasta_firmware: str = PASTA_DO_FIRMWARE,
+        ao_progresso: Callable[[Progresso], object] | None = None,
+        ao_texto: Callable[[str], object] | None = None,
+    ):
         _conferir_o_nome(nome)
         self.conexao, self.nome, self.pasta_firmware = conexao, nome, pasta_firmware
         self.ao_progresso, self.ao_texto = ao_progresso, ao_texto
@@ -238,8 +260,13 @@ class CapturaNoCartao:
         self._texto: deque[str] = deque(maxlen=LINHAS_DE_TEXTO)
 
     def _formatar(self, modelo: str, **extras) -> str:
-        return modelo.format(pasta=_pasta(self.pasta_firmware), em_curso=PASTA_EM_CURSO,
-                             nome=shlex.quote(self.nome), sem_captura=SAIDA_SEM_CAPTURA, **extras)
+        return modelo.format(
+            pasta=_pasta(self.pasta_firmware),
+            em_curso=PASTA_EM_CURSO,
+            nome=shlex.quote(self.nome),
+            sem_captura=SAIDA_SEM_CAPTURA,
+            **extras,
+        )
 
     async def iniciar(self, argumentos: Sequence[str], senha_do_sudo: str) -> None:
         """Lança a captura na placa e volta com o ``ler_adc`` rodando (o PID dele dado). Os erros do roteiro:
@@ -248,17 +275,21 @@ class CapturaNoCartao:
         ``ErroDoSudo``, :class:`~sh_placa.captura.ErroDaCaptura` (o nome que existe, outra captura rodando) e
         ``ErroDeConexao``. O ``ler_adc`` que recusa o pedido aparece no :meth:`acompanhar`."""
         roteiro = roteiro_de_inicio(self.nome, argumentos, self.pasta_firmware)
-        r = await self.conexao.executar(roteiro, entrada=senha_do_sudo + "\n", tempo_limite=TEMPO_PARA_INICIAR_S,
-                                        descricao=f"começar a captura no cartão: ler_adc {' '.join(argumentos)} -o "
-                                                  f"{self.nome}")
+        r = await self.conexao.executar(
+            roteiro,
+            entrada=senha_do_sudo + "\n",
+            tempo_limite=TEMPO_PARA_INICIAR_S,
+            descricao=f"começar a captura no cartão: ler_adc {' '.join(argumentos)} -o {self.nome}",
+        )
         if r.codigo == 0:
             log.info("captura no cartão '%s' lançada", self.nome)
             return
         if r.codigo == SAIDA_NAO_LANCOU:
             raise ErroDaCaptura("o ler_adc não começou na placa (nenhum PID em 10 s)", r.codigo)
         if r.codigo == SAIDA_SEM_PASTA:
-            raise ErroDaCaptura(f"a placa não deixou criar a pasta {PASTA_EM_CURSO} na pasta do firmware (o disco "
-                                "cheio?)", r.codigo)
+            raise ErroDaCaptura(
+                f"a placa não deixou criar a pasta {PASTA_EM_CURSO} na pasta do firmware (o disco cheio?)", r.codigo
+            )
         raise erro_antes_de_comecar(r.codigo, (r.erro or r.saida).splitlines())
 
     async def acompanhar(self) -> CapturaGravadaNoCartao:
@@ -271,13 +302,16 @@ class CapturaNoCartao:
         sem_captura = False
         descricao = f"acompanhar a captura no cartão {self.nome}"
         async with self.conexao.canal(self._formatar(_ACOMPANHAR, marca=MARCA_DO_FIM), descricao) as (
-                processo, desfecho):
+            processo,
+            desfecho,
+        ):
             processo.stdin.write_eof()
-            resultados = await asyncio.gather(self._ler_o_progresso(processo.stdout),
-                                              self._ler_o_texto(processo.stderr))
+            resultados = await asyncio.gather(
+                self._ler_o_progresso(processo.stdout), self._ler_o_texto(processo.stderr)
+            )
             codigo = resultados[0]
             await processo.wait()
-            self.conexao.concluir(processo, desfecho, descricao)      # sem o código: ErroDeConexao (a queda)
+            self.conexao.concluir(processo, desfecho, descricao)  # sem o código: ErroDeConexao (a queda)
             sem_captura = desfecho.codigo == SAIDA_SEM_CAPTURA
         if sem_captura:
             raise ErroDaCaptura(f"a placa não tem a captura {self.nome} em curso ({PASTA_EM_CURSO})", SAIDA_SEM_CAPTURA)
@@ -286,12 +320,14 @@ class CapturaNoCartao:
             raise erro_antes_de_comecar(codigo, self._texto)
         ultimo = a.ate(max(a.blocos)) if a.blocos else None
         fim = a.fim
-        blocos = int(fim["blocos"]) if fim and fim.get("blocos") is not None else (int(ultimo["bloco"]) if ultimo
-                                                                                    else 0)
+        blocos = (
+            int(fim["blocos"]) if fim and fim.get("blocos") is not None else (int(ultimo["bloco"]) if ultimo else 0)
+        )
         motivo = (fim or {}).get("motivo") or MOTIVOS.get(codigo, f"codigo_{codigo}")
         parada = self.parada_pedida or motivo == "interrompida"
-        gravada = CapturaGravadaNoCartao(self.nome, codigo, motivo, fim, blocos, parada,
-                                         tuple(self._texto), float(ultimo["t_s"]) if ultimo else 0.0)
+        gravada = CapturaGravadaNoCartao(
+            self.nome, codigo, motivo, fim, blocos, parada, tuple(self._texto), float(ultimo["t_s"]) if ultimo else 0.0
+        )
         log.info("captura no cartão '%s': %d bloco(s), %s", self.nome, blocos, motivo)
         return gravada
 
@@ -303,12 +339,12 @@ class CapturaNoCartao:
                 return codigo
             linha = bruta.rstrip("\r\n") if isinstance(bruta, str) else bruta.decode("utf-8", "replace").rstrip()
             if linha.startswith(MARCA_DO_FIM):
-                resto = linha[len(MARCA_DO_FIM):].strip()
+                resto = linha[len(MARCA_DO_FIM) :].strip()
                 codigo = int(resto) if resto.lstrip("-").isdigit() else None
                 continue
             if self.acompanhamento.receber(linha) is not None:
                 self._avisar()
-            else:                             # no modo arquivo, os erros e avisos do ler_adc vão para o stderr
+            else:  # no modo arquivo, os erros e avisos do ler_adc vão para o stderr
                 self._guardar_texto(linha)
 
     async def _ler_o_texto(self, stderr) -> None:
@@ -316,8 +352,9 @@ class CapturaNoCartao:
             bruta = await stderr.readline()
             if not bruta:
                 return
-            self._guardar_texto(bruta.rstrip("\r\n") if isinstance(bruta, str)
-                                else bruta.decode("utf-8", "replace").rstrip())
+            self._guardar_texto(
+                bruta.rstrip("\r\n") if isinstance(bruta, str) else bruta.decode("utf-8", "replace").rstrip()
+            )
 
     def _guardar_texto(self, linha: str) -> None:
         if linha.strip():
@@ -335,18 +372,30 @@ class CapturaNoCartao:
         cabecalho = int(inicio.get("bytes_do_cabecalho") or 0)
         no_arquivo = cabecalho + blocos * int(inicio.get("bytes_por_bloco") or 0) if inicio else 0
         segundos = float(ultimo["t_s"]) if ultimo else 0.0
-        self.ao_progresso(Progresso(
-            blocos=blocos, blocos_pedidos=int(inicio.get("blocos") or 0), bytes_recebidos=no_arquivo,
-            segundos=segundos, vazao_bytes_s=(no_arquivo - cabecalho) / segundos if segundos > 0 else 0.0,
-            inicio=a.inicio, ultimo_bloco=ultimo, parada_pedida=self.parada_pedida, na_fila=a.na_fila))
+        self.ao_progresso(
+            Progresso(
+                blocos=blocos,
+                blocos_pedidos=int(inicio.get("blocos") or 0),
+                bytes_recebidos=no_arquivo,
+                segundos=segundos,
+                vazao_bytes_s=(no_arquivo - cabecalho) / segundos if segundos > 0 else 0.0,
+                inicio=a.inicio,
+                ultimo_bloco=ultimo,
+                parada_pedida=self.parada_pedida,
+                na_fila=a.na_fila,
+            )
+        )
 
     async def parar(self, senha_do_sudo: str) -> None:
         """O Ctrl+C do ``ler_adc`` na placa. O acompanhamento vê o fim."""
         self.parada_pedida = True
-        r = await self.conexao.executar(self._formatar(_PARAR, validar=validar_o_sudo()),
-                                        entrada=senha_do_sudo + "\n", tempo_limite=TEMPO_PARA_PARAR_S,
-                                        descricao=f"parar a captura no cartão {self.nome} (kill -INT)")
-        if r.codigo not in (0, 1):            # 1: o ler_adc já tinha terminado entre o cat e o kill
+        r = await self.conexao.executar(
+            self._formatar(_PARAR, validar=validar_o_sudo()),
+            entrada=senha_do_sudo + "\n",
+            tempo_limite=TEMPO_PARA_PARAR_S,
+            descricao=f"parar a captura no cartão {self.nome} (kill -INT)",
+        )
+        if r.codigo not in (0, 1):  # 1: o ler_adc já tinha terminado entre o cat e o kill
             raise erro_antes_de_comecar(r.codigo, (r.erro or r.saida).splitlines())
 
     async def limpar(self) -> None:

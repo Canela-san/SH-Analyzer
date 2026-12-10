@@ -46,7 +46,7 @@ class MedidaDoTraco:
     fim_s: float
     medidas: MedidasDaRegiao | None
     erro: str = ""
-    delta_y: float | None = None         # o valor no cursor 2 menos o do cursor 1 (só com os cursores)
+    delta_y: float | None = None  # o valor no cursor 2 menos o do cursor 1 (só com os cursores)
     unidade: str = ""
 
 
@@ -76,7 +76,7 @@ class ServicoDeMedidas(QObject):
     def __init__(self, tarefas: GerenciadorDeTarefas, parent: QObject | None = None, materializacoes=None):
         super().__init__(parent)
         self.tarefas = tarefas
-        self.materializacoes = materializacoes         # o contexto das cadeias (a média do canal), se houver
+        self.materializacoes = materializacoes  # o contexto das cadeias (a média do canal), se houver
         self._atual: Tarefa | None = None
         self._pedido: PedidoDeMedida | None = None
 
@@ -100,8 +100,9 @@ class ServicoDeMedidas(QObject):
             inicio, fim = pedido.regiao_de(traco)
             i0 = _indice(inicio, r.deslocamento_s, canal.taxa_hz, n)
             i1 = _indice(fim, r.deslocamento_s, canal.taxa_hz, n)
-            planos.append((traco, fonte.fonte.captura, r, i0, i1, n, r.unidade_de(canal.unidade),
-                           self._contexto(fonte, r)))
+            planos.append(
+                (traco, fonte.fonte.captura, r, i0, i1, n, r.unidade_de(canal.unidade), self._contexto(fonte, r))
+            )
         if not planos:
             self._atual = None
             self.prontas.emit(pedido, [])
@@ -119,8 +120,9 @@ class ServicoDeMedidas(QObject):
                     com_f1 = pedido.dos_cursores or i1 - i0 <= LIMITE_DA_F1_NA_JANELA
                     try:
                         if ctx is None:
-                            medidas = medir_regiao(captura, r.canal, i0, i1, ganho=r.ganho, offset=r.offset,
-                                                   fundamental=com_f1)
+                            medidas = medir_regiao(
+                                captura, r.canal, i0, i1, ganho=r.ganho, offset=r.offset, fundamental=com_f1
+                            )
                         else:
                             sinal = r.cadeia.previa(mat.leitor_do_canal(captura, r.canal), n, i0, i1, ctx).valores
                             medidas = medir_sinal(sinal * r.ganho + r.offset, ctx.taxa_hz, fundamental=com_f1)
@@ -139,8 +141,9 @@ class ServicoDeMedidas(QObject):
             return resultados
 
         pesada = any(ctx is not None and i1 - i0 > LIMITE_DA_PREVIA for _t, _c, _r, i0, i1, _n, _u, ctx in planos)
-        tarefa = self.tarefas.iniciar("Medidas", medir_todos, "medidas", mostrar=False, pesada=pesada,
-                                      ao_terminar=self._terminou)
+        tarefa = self.tarefas.iniciar(
+            "Medidas", medir_todos, "medidas", mostrar=False, pesada=pesada, ao_terminar=self._terminou
+        )
         self._atual = tarefa
         return tarefa
 
@@ -154,7 +157,7 @@ class ServicoDeMedidas(QObject):
 
     def _terminou(self, tarefa: Tarefa) -> None:
         if tarefa is not self._atual:
-            return                                # um pedido antigo: o mais recente vale
+            return  # um pedido antigo: o mais recente vale
         self._atual = None
         if tarefa.estado == "concluida" and tarefa.resultado is not None:
             self.prontas.emit(self._pedido, tarefa.resultado)
@@ -167,8 +170,11 @@ def medir_pontos(captura, receita, indices, contexto=None, n_amostras: int | Non
     def valor(i: int) -> float:
         if contexto is None:
             return float(sinal_do_canal(captura, receita.canal, i, i + 1)[0])
-        return float(receita.cadeia.previa(mat.leitor_do_canal(captura, receita.canal), n_amostras, i, i + 1,
-                                           contexto).valores[0])
+        return float(
+            receita.cadeia.previa(mat.leitor_do_canal(captura, receita.canal), n_amostras, i, i + 1, contexto).valores[
+                0
+            ]
+        )
 
     return [valor(i) * receita.ganho + receita.offset if i >= 0 else math.nan for i in indices]
 

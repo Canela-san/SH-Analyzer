@@ -57,16 +57,19 @@ def unidade_do_ganho(unidade: str, unidade_do_canal: str) -> str:
 class DialogoDeDoisPontos(AparecerEsmaecendo, QDialog):
     """Pergunta os dois pontos; ``escala()`` dá ``(unidade, ganho, offset)`` depois do ``accepted``."""
 
-    def __init__(self, unidade_do_canal: str, unidade: str, ganho: float, offset: float,
-                 parent: QWidget | None = None):
+    def __init__(self, unidade_do_canal: str, unidade: str, ganho: float, offset: float, parent: QWidget | None = None):
         super().__init__(parent)
         self.setObjectName("dialogo_dois_pontos")
         self.setWindowTitle(self.tr("Calibrar por dois pontos"))
         self.unidade_do_canal = unidade_do_canal
         self._unidade = unidade or unidade_do_canal
 
-        explicacao = QLabel(self.tr("Dois valores conhecidos do sensor: em cada ponto, a entrada (o que o canal mede, "
-                                    "depois do processamento) e o valor que ela representa."))
+        explicacao = QLabel(
+            self.tr(
+                "Dois valores conhecidos do sensor: em cada ponto, a entrada (o que o canal mede, "
+                "depois do processamento) e o valor que ela representa."
+            )
+        )
         explicacao.setWordWrap(True)
         self.seletor = SeletorDeUnidade()
         self.seletor.definir(self._unidade)
@@ -134,16 +137,19 @@ class DialogoDeDoisPontos(AparecerEsmaecendo, QDialog):
             self.resultado.setText(self.tr("Não dá para aplicar: {}.").format(e))
             self.aplicar.setEnabled(False)
             return
-        self.resultado.setText(self.tr("Ganho {} · offset {}").format(
-            formatar_si(ganho, unidade_do_ganho(self._unidade, self.unidade_do_canal), DIGITOS),
-            formatar_si(offset, self._unidade, DIGITOS)))
+        self.resultado.setText(
+            self.tr("Ganho {} · offset {}").format(
+                formatar_si(ganho, unidade_do_ganho(self._unidade, self.unidade_do_canal), DIGITOS),
+                formatar_si(offset, self._unidade, DIGITOS),
+            )
+        )
         self.aplicar.setEnabled(True)
 
     def _unidade_mudou(self, nova: str) -> None:
         c, d = unidades.conversao(self._unidade, nova) or (1.0, 0.0)
         for campo in self.valores:
             try:
-                valor = _escrito(campo)          # lido na unidade de antes (o digitado e não confirmado também)
+                valor = _escrito(campo)  # lido na unidade de antes (o digitado e não confirmado também)
             except ValueError:
                 valor = campo.valor
             campo.unidade = nova
@@ -155,7 +161,7 @@ class DialogoDeDoisPontos(AparecerEsmaecendo, QDialog):
         try:
             self.escala()
         except ValueError:
-            return                                  # o motivo já está embaixo; o diálogo fica
+            return  # o motivo já está embaixo; o diálogo fica
         super().accept()
 
 

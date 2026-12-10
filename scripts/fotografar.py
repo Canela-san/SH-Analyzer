@@ -43,8 +43,8 @@ ALTURAS = {1280: 800, 1920: 1080}
 TEMAS = {"claro": ("claro", "normal"), "escuro": ("escuro", "normal"), "contraste": ("escuro", "alto")}
 IDIOMAS = {"pt": "pt-BR", "en": "en"}
 
-BLOCO = 16                  # pixels
-LIMITE_DO_BLOCO = 4.0       # a média da diferença de cor do bloco, em níveis de 0 a 255, no canal que mais mudou
+BLOCO = 16  # pixels
+LIMITE_DO_BLOCO = 4.0  # a média da diferença de cor do bloco, em níveis de 0 a 255, no canal que mais mudou
 VERMELHO = (230, 40, 40)
 SAIDA_MUDOU = 3
 
@@ -55,8 +55,8 @@ class Comparacao:
     """Uma foto contra a de antes. ``blocos``: o mapa dos que mudaram, ou None quando o tamanho é outro."""
 
     nome: str
-    estado: str             # "igual", "mudou", "outro tamanho", "nova" ou "sumiu"
-    fracao: float = 0.0     # dos blocos
+    estado: str  # "igual", "mudou", "outro tamanho", "nova" ou "sumiu"
+    fracao: float = 0.0  # dos blocos
     blocos: np.ndarray | None = None
 
 
@@ -124,7 +124,9 @@ def comparar_pastas(antes: Path, depois: Path, diferencas: Path | None = None) -
         resultado.append(comparacao)
         if diferencas is not None and comparacao.blocos is not None and comparacao.estado == "mudou":
             diferencas.mkdir(parents=True, exist_ok=True)
-            gravar_foto(diferencas / f"{nome}.png", np.concatenate([velha, nova, marcar(nova, comparacao.blocos)], axis=1))
+            gravar_foto(
+                diferencas / f"{nome}.png", np.concatenate([velha, nova, marcar(nova, comparacao.blocos)], axis=1)
+            )
     return sorted(resultado, key=lambda c: -c.fracao)
 
 
@@ -132,7 +134,12 @@ def em_markdown(comparacoes: list[Comparacao]) -> str:
     mudaram = [c for c in comparacoes if c.estado != "igual"]
     if not mudaram:
         return f"As {len(comparacoes)} fotos são iguais às de antes."
-    linhas = [f"{len(mudaram)} de {len(comparacoes)} fotos mudaram.", "", "| Foto | O que houve | Blocos |", "|---|---|---|"]
+    linhas = [
+        f"{len(mudaram)} de {len(comparacoes)} fotos mudaram.",
+        "",
+        "| Foto | O que houve | Blocos |",
+        "|---|---|---|",
+    ]
     return "\n".join(linhas + [f"| {c.nome} | {c.estado} | {100 * c.fracao:.2f} % |" for c in mudaram])
 
 
@@ -149,7 +156,7 @@ class Fotografo:
 
         self.app = criar_aplicacao([], tema="claro")
         self.janela = JanelaPrincipal()
-        self.janela.conexao_da_placa.descoberta = Descoberta([FonteSimulador()])       # nem o USB, nem a rede daqui
+        self.janela.conexao_da_placa.descoberta = Descoberta([FonteSimulador()])  # nem o USB, nem a rede daqui
         self.janela.resize(1280, ALTURAS[1280])
         self.janela.show()
         self.vistas = self._abrir_o_exemplo()
@@ -179,7 +186,7 @@ class Fotografo:
         fonte = janela.projeto.fontes[0]
         janela.area.plotar_canal(fonte, fonte.canais[0].numero)
         tempo = janela.vista_ativa()
-        self.assentar()             # a vista de tempo se enquadra antes: o espectro segue a janela dela
+        self.assentar()  # a vista de tempo se enquadra antes: o espectro segue a janela dela
         vistas = {"tempo": tempo}
         for tipo in TIPOS_DE_VISTA:
             if tipo != "tempo":
@@ -247,11 +254,18 @@ def _ambiente(pasta: Path, idioma: str) -> dict[str, str]:
     for nova in ("config", "dados"):
         (pasta / nova).mkdir(parents=True, exist_ok=True)
     (pasta / "config" / "SH-Analyzer.ini").write_text("[ajuda]\nprimeiros_passos=vistos\n", encoding="utf-8")
-    env = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "SH_ANALYZER_SEM_MOVIMENTO": "1", "PYTHONDONTWRITEBYTECODE": "1",
-           "PYTHONWARNINGS": "ignore::UserWarning",      # os avisos das bibliotecas (o DSA do asyncssh) não são daqui
-           "SH_ANALYZER_CONFIG": str(pasta / "config"), "SH_ANALYZER_CACHE": str(pasta / "cache"),
-           "SH_ANALYZER_LOG": str(pasta / "log"), "SH_ANALYZER_IDIOMA": IDIOMAS[idioma],
-           "DADOS": "dados"}             # relativo: o caminho do diário aparece na Capturar, e tem de ser sempre o mesmo
+    env = {
+        **os.environ,
+        "QT_QPA_PLATFORM": "offscreen",
+        "SH_ANALYZER_SEM_MOVIMENTO": "1",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONWARNINGS": "ignore::UserWarning",  # os avisos das bibliotecas (o DSA do asyncssh) não são daqui
+        "SH_ANALYZER_CONFIG": str(pasta / "config"),
+        "SH_ANALYZER_CACHE": str(pasta / "cache"),
+        "SH_ANALYZER_LOG": str(pasta / "log"),
+        "SH_ANALYZER_IDIOMA": IDIOMAS[idioma],
+        "DADOS": "dados",
+    }  # relativo: o caminho do diário aparece na Capturar, e tem de ser sempre o mesmo
     for var in ("XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"):
         env[var] = str(pasta / var.lower())
     return env
@@ -262,9 +276,22 @@ def tirar(args: argparse.Namespace) -> int:
     args.pasta.mkdir(parents=True, exist_ok=True)
     for idioma in args.idiomas.split(","):
         with tempfile.TemporaryDirectory(prefix="fotos-") as temporaria:
-            comando = [sys.executable, __file__, "_tirar", str(args.pasta.resolve()), "--larguras", args.larguras,
-                       "--temas", args.temas, "--idiomas", idioma, "--so", args.so,
-                       "--codigo", str(args.codigo.resolve())]
+            comando = [
+                sys.executable,
+                __file__,
+                "_tirar",
+                str(args.pasta.resolve()),
+                "--larguras",
+                args.larguras,
+                "--temas",
+                args.temas,
+                "--idiomas",
+                idioma,
+                "--so",
+                args.so,
+                "--codigo",
+                str(args.codigo.resolve()),
+            ]
             r = subprocess.run(comando, env=_ambiente(Path(temporaria), idioma), cwd=temporaria)
             if r.returncode != 0:
                 return r.returncode
@@ -286,8 +313,13 @@ def _tirar(args: argparse.Namespace) -> int:
     _usar_o_codigo(args.codigo.resolve())
     inicio = time.monotonic()
     fotografo = Fotografo()
-    n = fotografo.fotografar(args.pasta, [int(x) for x in args.larguras.split(",")], args.temas.split(","),
-                             args.idiomas, tuple(args.so.split(",")))
+    n = fotografo.fotografar(
+        args.pasta,
+        [int(x) for x in args.larguras.split(",")],
+        args.temas.split(","),
+        args.idiomas,
+        tuple(args.so.split(",")),
+    )
     fotografo.fechar()
     sys.stdout.write(f"{n} fotos em {args.idiomas}, {time.monotonic() - inicio:.0f} s\n")
     return 0
@@ -309,7 +341,9 @@ def main(argv: list[str] | None = None) -> int:
         s.add_argument("--larguras", default=",".join(map(str, ALTURAS)))
         s.add_argument("--temas", default=",".join(TEMAS))
         s.add_argument("--idiomas", default=",".join(IDIOMAS))
-        s.add_argument("--so", default="", metavar="COMEÇOS", help="só as cenas que começam assim (figuras,analise-tempo-...)")
+        s.add_argument(
+            "--so", default="", metavar="COMEÇOS", help="só as cenas que começam assim (figuras,analise-tempo-...)"
+        )
         s.set_defaults(funcao=funcao)
     s = sub.add_parser("comparar", help="compara as fotos de duas pastas, pelo nome")
     s.add_argument("antes", type=Path)

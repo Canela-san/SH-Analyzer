@@ -72,45 +72,61 @@ from .partes_do_espectro.pedidos import PedidosDaVistaDeEspectro
 from .vista_base import VistaBase
 
 
-class VistaDeEspectro(BarraDaVistaDeEspectro, InteracaoDaVistaDeEspectro, PedidosDaVistaDeEspectro, DesenhoDaVistaDeEspectro, VistaBase, QWidget):
+class VistaDeEspectro(
+    BarraDaVistaDeEspectro,
+    InteracaoDaVistaDeEspectro,
+    PedidosDaVistaDeEspectro,
+    DesenhoDaVistaDeEspectro,
+    VistaBase,
+    QWidget,
+):
     tracoClicado = Signal(object, object)
-    regiaoMudou = Signal(float, float, bool)      # a vista de espectro não é medida pela tabela
+    regiaoMudou = Signal(float, float, bool)  # a vista de espectro não é medida pela tabela
     semRegiao = Signal()
-    calculado = Signal()                          # um resultado novo chegou (os testes esperam por ele)
-    medidasMudaram = Signal(object)               # MedidasDaVista dos cursores (ou None): a tabela de Medidas
-    frequenciaMudou = Signal(float, float)        # a faixa de frequência visível (Hz), a cada passo (a grade)
+    calculado = Signal()  # um resultado novo chegou (os testes esperam por ele)
+    medidasMudaram = Signal(object)  # MedidasDaVista dos cursores (ou None): a tabela de Medidas
+    frequenciaMudou = Signal(float, float)  # a faixa de frequência visível (Hz), a cada passo (a grade)
 
-    def __init__(self, vista: Vista, projeto: Projeto, selecao: Selecao, *, tarefas, materializacoes,
-                 vista_de_tempo: Callable[[str | None], object], parent: QWidget | None = None):
+    def __init__(
+        self,
+        vista: Vista,
+        projeto: Projeto,
+        selecao: Selecao,
+        *,
+        tarefas,
+        materializacoes,
+        vista_de_tempo: Callable[[str | None], object],
+        parent: QWidget | None = None,
+    ):
         super().__init__(parent)
         self.setObjectName("vista_espectro")
         self.vista, self.projeto, self.selecao = vista, projeto, selecao
         self.tarefas, self.materializacoes, self._achar_vista_de_tempo = tarefas, materializacoes, vista_de_tempo
         self.resultados: list[ResultadoDoTraco] = []
-        self.opcoes_calculadas: esp.OpcoesDoEspectro | None = None     # as opções que deram os resultados mostrados
+        self.opcoes_calculadas: esp.OpcoesDoEspectro | None = None  # as opções que deram os resultados mostrados
         self.curvas: dict[Traco, pg.PlotDataItem] = {}
         self.chips: dict[Traco, ChipDeTraco] = {}
         self._fontes_ouvidas: set = set()
         self._tempo = None
         self._tarefa = None
-        self._esqueleto: EsqueletoAdiado | None = None     # MOV-07: o esqueleto do gráfico, no primeiro espectro
+        self._esqueleto: EsqueletoAdiado | None = None  # MOV-07: o esqueleto do gráfico, no primeiro espectro
         self._marcas_desenhadas: list = []
-        self._prontos_desenhados: list[ResultadoDoTraco] = []      # os que têm curva (para refazer as marcas)
-        self._espectros: dict[tuple, api.Espectro] = {}      # a conta de cada trecho, para não refazer
-        self._desenhos: dict[tuple, esp.Desenho] = {}        # e o desenho de cada escala
+        self._prontos_desenhados: list[ResultadoDoTraco] = []  # os que têm curva (para refazer as marcas)
+        self._espectros: dict[tuple, api.Espectro] = {}  # a conta de cada trecho, para não refazer
+        self._desenhos: dict[tuple, esp.Desenho] = {}  # e o desenho de cada escala
         self._itens: list = []
-        self._ajustar = True                                  # o próximo desenho ajusta a vista (o primeiro)
-        self._ajustar_y = False                               # só o Y (a unidade dele mudou)
-        self._log_desenhado: bool | None = None               # a escala da frequência do último desenho
-        self._opcoes_vistas = vista.opcoes                    # as da última mudança vista (para saber o que mudou)
+        self._ajustar = True  # o próximo desenho ajusta a vista (o primeiro)
+        self._ajustar_y = False  # só o Y (a unidade dele mudou)
+        self._log_desenhado: bool | None = None  # a escala da frequência do último desenho
+        self._opcoes_vistas = vista.opcoes  # as da última mudança vista (para saber o que mudou)
         self._faixa_pedida: tuple[float, float] | None = None
-        self._y_pedido: tuple[float, float] | None = None     # o Y do projeto (vale no primeiro desenho)
+        self._y_pedido: tuple[float, float] | None = None  # o Y do projeto (vale no primeiro desenho)
         self._montar()
         self._espera_da_envoltoria = QTimer(self)
         self._espera_da_envoltoria.setSingleShot(True)
         self._espera_da_envoltoria.setInterval(ESPERA_DA_ENVOLTORIA_MS)
         self._espera_da_envoltoria.timeout.connect(self._atualizar_envoltorias)
-        self._espera_das_marcas = QTimer(self)          # as marcas seguem a escala de um traço (um gesto: várias)
+        self._espera_das_marcas = QTimer(self)  # as marcas seguem a escala de um traço (um gesto: várias)
         self._espera_das_marcas.setSingleShot(True)
         self._espera_das_marcas.setInterval(0)
         self._espera_das_marcas.timeout.connect(self._redesenhar_marcas)
@@ -122,7 +138,7 @@ class VistaDeEspectro(BarraDaVistaDeEspectro, InteracaoDaVistaDeEspectro, Pedido
         self._espera.setInterval(ESPERA_MS)
         self._espera.timeout.connect(self._calcular)
         vista.mudou.connect(self._vista_mudou)
-        projeto.vistaEntrou.connect(self._vistas_do_projeto)      # a vista de tempo ligada pode chegar depois
+        projeto.vistaEntrou.connect(self._vistas_do_projeto)  # a vista de tempo ligada pode chegar depois
         projeto.vistaSaiu.connect(self._vistas_do_projeto)
         materializacoes.mudou.connect(self._materializacao_mudou)
         aparencia().mudou.connect(self._tema_mudou)

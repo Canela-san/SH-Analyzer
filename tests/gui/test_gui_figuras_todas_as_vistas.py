@@ -24,13 +24,14 @@ def _pagina(janela, vista):  # noqa: F811
     return desenhar(figura, vistas, colhidos, dpi=60)
 
 
-@pytest.mark.parametrize("acao, artista", [("espectrograma", Imagem), ("bandas", Imagem), ("harmonicos", Barras),
-                                           ("histograma", Barras)])
+@pytest.mark.parametrize(
+    "acao, artista", [("espectrograma", Imagem), ("bandas", Imagem), ("harmonicos", Barras), ("histograma", Barras)]
+)
 def test_a_vista_de_analise_vira_figura(janela, qtbot, plotado, acao, artista):  # noqa: F811
     w = abrir(janela, qtbot, acao)
     vista = janela.vista_ativa()
     assert janela.acoes["figura_da_vista"].isEnabled()
-    janela.mostrar_area(AREA_FIGURAS)                      # a Análise escondida: a vista ainda diz o que mostra
+    janela.mostrar_area(AREA_FIGURAS)  # a Análise escondida: a vista ainda diz o que mostra
     grafico = grafico_da_vista(w)
     assert grafico is not None and any(isinstance(a, artista) for e in grafico.eixos for a in e.artistas)
     pagina = _pagina(janela, vista)
@@ -38,7 +39,7 @@ def test_a_vista_de_analise_vira_figura(janela, qtbot, plotado, acao, artista): 
     assert not [t for t in eixo.texts if t.get_text() in ("Sem dados", "Painel vazio")]
     if artista is Imagem:
         assert any(isinstance(a, AxesImage | QuadMesh) for a in eixo.get_children())
-        assert len(pagina.mpl.axes) == 2                   # a barra de cores
+        assert len(pagina.mpl.axes) == 2  # a barra de cores
     elif artista is Barras:
         assert sum(isinstance(p, Rectangle) for p in eixo.patches) >= 3
     assert eixo.get_xlabel() and eixo.get_ylabel()
@@ -51,10 +52,15 @@ def test_as_cores_do_tema_escuro_viram_as_do_claro(janela, qtbot, plotado):  # n
     aparencia().aplicar("escuro")
     w = abrir(janela, qtbot, "histograma")
     escuro = aparencia().tema
-    cores = {a.cores[0] if isinstance(a, Barras) else a.cor for e in grafico_da_vista(w).eixos for a in e.artistas
-             if isinstance(a, Barras | Linha)}
-    assert cores and not cores & {c.lower() for c in escuro.tracos if c.lower() not in
-                                  {x.lower() for x in CLARO.tracos}}
+    cores = {
+        a.cores[0] if isinstance(a, Barras) else a.cor
+        for e in grafico_da_vista(w).eixos
+        for a in e.artistas
+        if isinstance(a, Barras | Linha)
+    }
+    assert cores and not cores & {
+        c.lower() for c in escuro.tracos if c.lower() not in {x.lower() for x in CLARO.tracos}
+    }
 
 
 def test_os_outros_tipos_desenham_sem_erro(janela, qtbot, plotado):  # noqa: F811
@@ -69,7 +75,7 @@ def test_os_outros_tipos_desenham_sem_erro(janela, qtbot, plotado):  # noqa: F81
         janela.acoes[acao].trigger()
         vista = janela.vista_ativa()
         if vista is tempo:
-            continue                                       # a análise pede outra coisa (um diálogo): fica de fora
+            continue  # a análise pede outra coisa (um diálogo): fica de fora
         w = janela.area.widget_da_vista(vista)
         qtbot.waitUntil(lambda w=w: getattr(w, "resultado", True) is not None, timeout=10_000)
         qtbot.wait(20)
@@ -95,8 +101,9 @@ def test_o_pacote_refaz_a_figura_das_barras(janela, qtbot, plotado, tmp_path):  
     figura = area.figura_da_vista(janela.vista_ativa())
     vistas, colhidos = area._colher(figura)
     destino = tmp_path / "harmonicos.zip"
-    pacote.empacotar(figura, vistas, colhidos, destino, OpcoesDeExportacao("pdf"), proveniencia=PROVENIENCIA,
-                     aplicativo="0.9.1")
+    pacote.empacotar(
+        figura, vistas, colhidos, destino, OpcoesDeExportacao("pdf"), proveniencia=PROVENIENCIA, aplicativo="0.9.1"
+    )
     with zipfile.ZipFile(destino) as z:
         z.extractall(tmp_path / "aberto")
     (pasta,) = (tmp_path / "aberto").iterdir()
@@ -109,5 +116,12 @@ def test_o_pacote_refaz_a_figura_das_barras(janela, qtbot, plotado, tmp_path):  
     figura = area.figura_da_vista(janela.vista_ativa())
     vistas, colhidos = area._colher(figura)
     with pytest.raises(pacote.PacoteInvalido, match="ainda não descreve"):
-        pacote.empacotar(figura, vistas, colhidos, tmp_path / "mapa.zip", OpcoesDeExportacao("pdf"),
-                         proveniencia=PROVENIENCIA, aplicativo="0.9.1")
+        pacote.empacotar(
+            figura,
+            vistas,
+            colhidos,
+            tmp_path / "mapa.zip",
+            OpcoesDeExportacao("pdf"),
+            proveniencia=PROVENIENCIA,
+            aplicativo="0.9.1",
+        )

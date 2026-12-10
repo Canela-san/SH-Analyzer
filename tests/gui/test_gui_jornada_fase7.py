@@ -35,7 +35,12 @@ def _campo(pasta):
     w = 2 * np.pi * 60
     amplitude = np.where((t >= AFUNDAMENTO[0]) & (t < AFUNDAMENTO[1]), 4.0, 8.0)
     surto = np.where((t >= SURTO[0]) & (t < SURTO[1]), 1.0 * np.sin(2 * np.pi * 20_000 * t), 0.0)
-    v = amplitude * np.sin(w * t) + 0.4 * np.sin(5 * w * t) + surto + 0.05 * np.random.default_rng(7).standard_normal(len(t))
+    v = (
+        amplitude * np.sin(w * t)
+        + 0.4 * np.sin(5 * w * t)
+        + surto
+        + 0.05 * np.random.default_rng(7).standard_normal(len(t))
+    )
     b, a = scipy.signal.butter(1, CORTE_HZ, fs=FS)
     i = 0.5 * scipy.signal.lfilter(b, a, v)
     return escrever_bin(pasta / "campo.bin", [v, i], versao=9), (b, a)
@@ -92,13 +97,17 @@ def test_da_captura_de_campo_ao_evento_a_qualidade_e_a_transferencia(janela, qtb
     f, mag, baixo, alto, *_ = transferencia._dados()
     faixa = slice(int(np.searchsorted(f, 3_000)), int(np.searchsorted(f, 15_000)))
     _, h = scipy.signal.freqz(b, a, worN=f[faixa], fs=FS)
-    assert np.max(np.abs(mag[faixa] - 20 * np.log10(0.5 * np.abs(h)))) < 0.3          # a mesma folga do teste da vista
+    assert np.max(np.abs(mag[faixa] - 20 * np.log10(0.5 * np.abs(h)))) < 0.3  # a mesma folga do teste da vista
     assert np.min(transferencia.resultado.coerencia[faixa]) > 0.98
     assert janela.secao_da_ajuda() == "transferencia"
 
     # 6. O projeto salvo e aberto de novo: as quatro análises, com as opções e os mesmos números.
-    antes = {"eventos": [(e.tipo, round(e.inicio_s, 6)) for e in eventos.eventos_mostrados()],
-             "marcadas": list(marcadas), "periodo": disparo.periodo_s, "mag": mag[faixa].copy()}
+    antes = {
+        "eventos": [(e.tipo, round(e.inicio_s, 6)) for e in eventos.eventos_mostrados()],
+        "marcadas": list(marcadas),
+        "periodo": disparo.periodo_s,
+        "mag": mag[faixa].copy(),
+    }
     caminho_do_projeto = tmp_path / "jornada7.shproj"
     assert janela.controle.salvar_como(caminho_do_projeto)
     assert janela.controle.abrir(caminho_do_projeto)
@@ -107,8 +116,10 @@ def test_da_captura_de_campo_ao_evento_a_qualidade_e_a_transferencia(janela, qtb
     vistas = {v.tipo: v for v in janela.projeto.vistas}
     assert {"tempo", "eventos", "qualidade", "instrumento", "transferencia"} <= set(vistas)
     assert vistas["qualidade"].opcoes.indice == "supra_9_150k" and vistas["instrumento"].opcoes.rejeitar_af
-    widgets = {tipo: janela.area.widget_da_vista(vistas[tipo])
-               for tipo in ("eventos", "qualidade", "instrumento", "transferencia")}
+    widgets = {
+        tipo: janela.area.widget_da_vista(vistas[tipo])
+        for tipo in ("eventos", "qualidade", "instrumento", "transferencia")
+    }
     for tipo, widget in widgets.items():
         janela.area.ativar_vista(vistas[tipo])
         qtbot.waitUntil(lambda w=widget: w.resultado is not None, timeout=ESPERA_MS)

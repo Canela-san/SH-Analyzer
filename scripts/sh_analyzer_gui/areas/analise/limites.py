@@ -54,11 +54,15 @@ class DialogoDosLimites(AparecerEsmaecendo, QDialog):
         self.setWindowTitle(self.tr("Curvas de limite"))
         self.resize(820, 520)
         self.pasta = Path(pasta)
-        self._caminho: Path | None = None           # o arquivo da curva aberta (None: nova, ainda não gravada)
+        self._caminho: Path | None = None  # o arquivo da curva aberta (None: nova, ainda não gravada)
 
-        aviso = QLabel(self.tr("O SH-Analyzer não traz os valores das normas (IEC 61000-2-2, IEC 61000-2-12, CISPR, "
-                               "EN 50065-1): são publicações pagas. Digite os pontos da sua cópia, ou cole de uma "
-                               "planilha (frequência e nível por linha), e diga na fonte a norma, a edição e a tabela."))
+        aviso = QLabel(
+            self.tr(
+                "O SH-Analyzer não traz os valores das normas (IEC 61000-2-2, IEC 61000-2-12, CISPR, "
+                "EN 50065-1): são publicações pagas. Digite os pontos da sua cópia, ou cole de uma "
+                "planilha (frequência e nível por linha), e diga na fonte a norma, a edição e a tabela."
+            )
+        )
         aviso.setWordWrap(True)
         aviso.setObjectName("subtitulo_inspetor")
 
@@ -109,8 +113,12 @@ class DialogoDosLimites(AparecerEsmaecendo, QDialog):
         menos.clicked.connect(self._tirar_pontos)
         colar = Botao(self.tr("Colar da planilha"), "fantasma", "copiar")
         colar.setObjectName("colar_pontos")
-        colar.setToolTip(self.tr("Troca os pontos pelos da área de transferência: uma linha por ponto, a frequência e "
-                                 "o nível separados por tabulação, ponto e vírgula ou espaço (9k vale 9000)"))
+        colar.setToolTip(
+            self.tr(
+                "Troca os pontos pelos da área de transferência: uma linha por ponto, a frequência e "
+                "o nível separados por tabulação, ponto e vírgula ou espaço (9k vale 9000)"
+            )
+        )
         colar.clicked.connect(lambda: self.colar())
         botoes_dos_pontos = QHBoxLayout()
         for b in (mais, menos, colar):
@@ -126,7 +134,7 @@ class DialogoDosLimites(AparecerEsmaecendo, QDialog):
         self.grafico.setLabel("left", self.tr("nível (dB)"))
         self.grafico.setMinimumHeight(150)
         self.curva = self.grafico.plot([], [])
-        self.marcas = self.grafico.plot([], [], pen=None, symbol="o", symbolSize=6)   # o PlotDataItem segue o log
+        self.marcas = self.grafico.plot([], [], pen=None, symbol="o", symbolSize=6)  # o PlotDataItem segue o log
 
         self.estado = QLabel()
         self.estado.setObjectName("estado_do_limite")
@@ -178,8 +186,11 @@ class DialogoDosLimites(AparecerEsmaecendo, QDialog):
         alvo = 0
         for k in range(self.lista.count()):
             caminho, curva = self.lista.item(k).data(Qt.ItemDataRole.UserRole)
-            if escolher is not None and (caminho == escolher or curva == escolher or
-                                         (isinstance(escolher, lim.CurvaLimite) and curva.nome == escolher.nome)):
+            if escolher is not None and (
+                caminho == escolher
+                or curva == escolher
+                or (isinstance(escolher, lim.CurvaLimite) and curva.nome == escolher.nome)
+            ):
                 alvo = k
         if self.lista.count():
             self.lista.setCurrentRow(alvo)
@@ -219,10 +230,17 @@ class DialogoDosLimites(AparecerEsmaecendo, QDialog):
         if self._caminho is None:
             self.nova()
             return False
-        if perguntar and QMessageBox.question(
-                self, self.tr("Apagar a curva"),
-                self.tr("Apagar a curva \"{}\" ({})? Os projetos que a usam guardam uma cópia dela.").format(
-                    self.nome.text(), self._caminho.name)) != QMessageBox.StandardButton.Yes:
+        if (
+            perguntar
+            and QMessageBox.question(
+                self,
+                self.tr("Apagar a curva"),
+                self.tr('Apagar a curva "{}" ({})? Os projetos que a usam guardam uma cópia dela.').format(
+                    self.nome.text(), self._caminho.name
+                ),
+            )
+            != QMessageBox.StandardButton.Yes
+        ):
             return False
         self._caminho.unlink(missing_ok=True)
         self._caminho = None
@@ -239,8 +257,9 @@ class DialogoDosLimites(AparecerEsmaecendo, QDialog):
         self.fonte.setText(curva.fonte)
         self.grandeza.setCurrentIndex(max(self.grandeza.findData(curva.grandeza), 0))
         self._pontos_na_tabela(curva.pontos)
-        self.estado.setText(lim.resumo(curva) if curva.fonte else
-                            self.tr("{} · sem a fonte dos valores").format(lim.resumo(curva)))
+        self.estado.setText(
+            lim.resumo(curva) if curva.fonte else self.tr("{} · sem a fonte dos valores").format(lim.resumo(curva))
+        )
 
     def _pontos_na_tabela(self, pontos) -> None:
         self.pontos.blockSignals(True)
@@ -264,8 +283,9 @@ class DialogoDosLimites(AparecerEsmaecendo, QDialog):
         return tuple(pontos)
 
     def curva_do_formulario(self) -> lim.CurvaLimite:
-        return lim.CurvaLimite(self.nome.text(), self.pontos_da_tabela(), self.grandeza.currentData(),
-                               self.fonte.text())
+        return lim.CurvaLimite(
+            self.nome.text(), self.pontos_da_tabela(), self.grandeza.currentData(), self.fonte.text()
+        )
 
     def _mais_um_ponto(self) -> None:
         linha = self.pontos.currentRow() + 1 if self.pontos.currentRow() >= 0 else self.pontos.rowCount()

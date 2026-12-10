@@ -34,7 +34,7 @@ def test_ligar_troca_os_abertos_e_os_novos(qtbot, config_limpa, desligar_no_fim)
     novo = pg.GraphicsLayoutWidget()
     qtbot.addWidget(novo)
     assert isinstance(novo.viewport(), GL)
-    assert opengl.definir_opengl(True) == 0                    # já ligados: nada troca
+    assert opengl.definir_opengl(True) == 0  # já ligados: nada troca
     preferencias.mudar_opengl(False)
     assert not isinstance(aberto.viewport(), GL) and not isinstance(novo.viewport(), GL)
     assert not preferencias.opengl_salvo()
@@ -43,8 +43,8 @@ def test_ligar_troca_os_abertos_e_os_novos(qtbot, config_limpa, desligar_no_fim)
 def test_a_linha_das_configuracoes_vale_na_hora(janela, qtbot, desligar_no_fim):  # noqa: F811
     dialogo = janela.abrir_configuracoes("numeros")
     assert dialogo.opengl.escolhida == 0
-    assert dialogo.opengl.isEnabled() == opengl.opengl_disponivel()          # sem contexto: a linha explica e espera
-    aberto = pg.PlotWidget()                     # um gráfico aberto (a janela vazia ainda não tem vistas)
+    assert dialogo.opengl.isEnabled() == opengl.opengl_disponivel()  # sem contexto: a linha explica e espera
+    aberto = pg.PlotWidget()  # um gráfico aberto (a janela vazia ainda não tem vistas)
     qtbot.addWidget(aberto)
     dialogo.opengl.escolher(1)
     assert isinstance(aberto.viewport(), GL) and preferencias.opengl_salvo()

@@ -35,8 +35,8 @@ class CentroDaJanela:
         self.vistas = AbasEmGrade()
         self.vistas.setObjectName("vistas")
         self.vistas.setDocumentMode(True)
-        self.vistas.setTabsClosable(False)    # o botão de fechar de cada aba é nosso (areas.analise.area)
-        self.vistas.setMovable(True)          # arrastar uma aba muda a ordem das vistas no projeto (um passo)
+        self.vistas.setTabsClosable(False)  # o botão de fechar de cada aba é nosso (areas.analise.area)
+        self.vistas.setMovable(True)  # arrastar uma aba muda a ordem das vistas no projeto (um passo)
         canto = QWidget()
         botoes_do_canto = QHBoxLayout(canto)
         botoes_do_canto.setContentsMargins(0, 0, 0, 0)
@@ -67,7 +67,7 @@ class CentroDaJanela:
         self.menu_das_disposicoes.aboutToShow.connect(self._montar_menu_das_disposicoes)
         menu.addAction(self.acoes["modo_foco"])
         menu.addSeparator()
-        menu.addAction(acao_dos_nomes(menu))         # os nomes ao lado dos ícones das ferramentas das vistas
+        menu.addAction(acao_dos_nomes(menu))  # os nomes ao lado dos ícones das ferramentas das vistas
         self.botao_disposicao.setMenu(menu)
         botoes_do_canto.addWidget(self.botao_disposicao)
         self.botao_analises = QToolButton()
@@ -77,8 +77,9 @@ class CentroDaJanela:
         self.botao_analises.setIconSize(QSize(16, 16))
         self.botao_analises.setFixedSize(QSize(28, 28))
         self.botao_analises.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        self.botao_analises.setToolTip(self.tr("As análises da vista de tempo: o espectro, as bandas, os harmônicos, "
-                                               "o XY, o histograma…"))
+        self.botao_analises.setToolTip(
+            self.tr("As análises da vista de tempo: o espectro, as bandas, os harmônicos, o XY, o histograma…")
+        )
         IconeDoTema(self.botao_analises, "pulso", "texto2")
         self.menu_de_analises = QMenu(self.botao_analises)
         for grupo in ANALISES_DO_MENU:
@@ -89,8 +90,7 @@ class CentroDaJanela:
         self.botao_analises.setMenu(self.menu_de_analises)
         botoes_do_canto.addWidget(self.botao_analises)
         botoes_do_canto.addWidget(botao_de_icone(self.acoes["nova_vista"]))
-        self.vistas.celulasMudaram.connect(
-            lambda: self.acoes[f"disposicao_{self.vistas.disposicao}"].setChecked(True))
+        self.vistas.celulasMudaram.connect(lambda: self.acoes[f"disposicao_{self.vistas.disposicao}"].setChecked(True))
         self.vistas.setCornerWidget(canto, Qt.Corner.TopRightCorner)
         self.vistas.currentChanged.connect(self._acoes_da_vista)
         self.acoes["figura_da_vista"].setEnabled(False)
@@ -103,8 +103,12 @@ class CentroDaJanela:
         self.acoes["abrir"].enabledChanged.connect(abrir.setEnabled)
         exemplo = Botao(self.tr("Abrir o exemplo"), "secundario")
         exemplo.setObjectName("botao_exemplo_central")
-        exemplo.setToolTip(self.tr("Uma captura da placa simulada: a rede de 60 Hz com supraharmônicos de 16, 40 e "
-                                   "72 kHz (gerada na pasta do cache)"))
+        exemplo.setToolTip(
+            self.tr(
+                "Uma captura da placa simulada: a rede de 60 Hz com supraharmônicos de 16, 40 e "
+                "72 kHz (gerada na pasta do cache)"
+            )
+        )
         exemplo.clicked.connect(self.abrir_o_exemplo)
         botoes = QWidget()
         linha = QHBoxLayout(botoes)
@@ -116,10 +120,15 @@ class CentroDaJanela:
         app = QApplication.instance()
         self.vazio_central = EstadoVazio(
             self.tr("Abra uma captura para começar"),
-            self.tr("Escolha uma captura (.bin, ou o .csv e o .h5 do adc_tool) ou um pacote .zpaq.tar, ou arraste-os "
-                    "para esta janela. As capturas abertas aparecem no painel do projeto, com os canais prontos para "
-                    "plotar. Primeira vez? Abra o exemplo, e o F1 abre o guia."),
-            imagem=app.windowIcon().pixmap(LADO_DA_MARCA, LADO_DA_MARCA), botao=botoes, largura_do_texto=440)
+            self.tr(
+                "Escolha uma captura (.bin, ou o .csv e o .h5 do adc_tool) ou um pacote .zpaq.tar, ou arraste-os "
+                "para esta janela. As capturas abertas aparecem no painel do projeto, com os canais prontos para "
+                "plotar. Primeira vez? Abra o exemplo, e o F1 abre o guia."
+            ),
+            imagem=app.windowIcon().pixmap(LADO_DA_MARCA, LADO_DA_MARCA),
+            botao=botoes,
+            largura_do_texto=440,
+        )
         self.vazio_central.simbolo.setObjectName("marca")
 
         self.centro = QStackedWidget()

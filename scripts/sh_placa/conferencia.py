@@ -42,8 +42,15 @@ def pedido_da_conferencia(pedido: PedidoDeCaptura) -> PedidoDeCaptura:
     """O pedido de ``pedido`` para a conferência: os mesmos canais, a taxa e o avançado, com :data:`DURACAO_S` em
     blocos automáticos, direto no computador, e o título ``conferência`` (uma captura que alguém ache depois diz o
     que ela foi)."""
-    return pedido.com(duracao_s=DURACAO_S, blocos=1, amostras_por_bloco=None, titulo=TITULO, descricao="",
-                      destino="computador", arquivo_no_cartao="")
+    return pedido.com(
+        duracao_s=DURACAO_S,
+        blocos=1,
+        amostras_por_bloco=None,
+        titulo=TITULO,
+        descricao="",
+        destino="computador",
+        arquivo_no_cartao="",
+    )
 
 
 def segundos_da_conferencia(pedido: PedidoDeCaptura) -> float:
@@ -80,16 +87,28 @@ class ConferenciaFeita:
         return {n.canal: n.faixa_sugerida_v for n in self.conferencia.canais if n.faixa_sugerida_v is not None}
 
 
-async def conferir(conexao: ConexaoSSH, pedido: PedidoDeCaptura, pasta: Path, *, senha_do_sudo: str,
-                   pasta_firmware: str = PASTA_DO_FIRMWARE,
-                   ao_progresso: Callable[[Progresso], object] | None = None) -> ConferenciaFeita:
+async def conferir(
+    conexao: ConexaoSSH,
+    pedido: PedidoDeCaptura,
+    pasta: Path,
+    *,
+    senha_do_sudo: str,
+    pasta_firmware: str = PASTA_DO_FIRMWARE,
+    ao_progresso: Callable[[Progresso], object] | None = None,
+) -> ConferenciaFeita:
     """Confere ``pedido`` na placa de ``conexao``: a captura curta em ``pasta`` (um nome que não existe), a medida e o
     arquivo apagado. Os erros são os da captura (``ErroDaCaptura``, ``ErroDoSudo``, ``ErroDeConexao``)."""
     conferido = pedido_da_conferencia(pedido)
     Path(pasta).mkdir(parents=True, exist_ok=True)
     arquivo = Path(pasta) / f"conferencia_{uuid.uuid4().hex[:12]}.bin"
-    captura = CapturaContinua(conexao, conferido.argumentos(), arquivo, senha_do_sudo=senha_do_sudo,
-                              pasta_firmware=pasta_firmware, ao_progresso=ao_progresso)
+    captura = CapturaContinua(
+        conexao,
+        conferido.argumentos(),
+        arquivo,
+        senha_do_sudo=senha_do_sudo,
+        pasta_firmware=pasta_firmware,
+        ao_progresso=ao_progresso,
+    )
     try:
         recebida = await captura.rodar()
         conferencia = await asyncio.to_thread(conferir_captura, recebida.arquivo)

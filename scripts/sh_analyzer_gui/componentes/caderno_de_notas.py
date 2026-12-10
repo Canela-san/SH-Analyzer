@@ -108,8 +108,16 @@ class RealceDoMarkdown(QSyntaxHighlighter):
     def _formatos(self) -> None:
         t = aparencia().tema
 
-        def formato(cor: str | None = None, *, negrito=False, italico=False, fonte: QFont | None = None,
-                    fundo: str | None = None, sublinhado=False, tachado=False) -> QTextCharFormat:
+        def formato(
+            cor: str | None = None,
+            *,
+            negrito=False,
+            italico=False,
+            fonte: QFont | None = None,
+            fundo: str | None = None,
+            sublinhado=False,
+            tachado=False,
+        ) -> QTextCharFormat:
             f = QTextCharFormat()
             if fonte is not None:
                 f.setFont(fonte, QTextCharFormat.FontPropertiesInheritanceBehavior.FontPropertiesSpecifiedOnly)
@@ -158,7 +166,7 @@ class RealceDoMarkdown(QSyntaxHighlighter):
             self.setFormat(0, len(texto), self.codigo)
             self.setCurrentBlockState(0 if anterior == 1 else 1)
             return
-        if anterior == 1:                                   # dentro de um bloco de código
+        if anterior == 1:  # dentro de um bloco de código
             self.setFormat(0, len(texto), self.codigo)
             self.setCurrentBlockState(1)
             return
@@ -228,11 +236,18 @@ class EditorDeMarkdown(QPlainTextEdit):
     """O texto da página: o Markdown com o realce, as listas que continuam, os atalhos de marcação, o Ctrl+clique nos
     links e nas referências e as imagens coladas (``gravar_imagem``: quem sabe onde guardá-las)."""
 
-    linkPedido = Signal(str)                      # o endereço de um link (Ctrl+clique)
+    linkPedido = Signal(str)  # o endereço de um link (Ctrl+clique)
 
-    ATALHOS = {(Qt.Key.Key_B, False): "negrito", (Qt.Key.Key_I, False): "italico", (Qt.Key.Key_K, False): "link",
-               (Qt.Key.Key_X, True): "tachado", (Qt.Key.Key_1, False): "h1", (Qt.Key.Key_2, False): "h2",
-               (Qt.Key.Key_3, False): "h3", (Qt.Key.Key_L, True): "tarefa"}
+    ATALHOS = {
+        (Qt.Key.Key_B, False): "negrito",
+        (Qt.Key.Key_I, False): "italico",
+        (Qt.Key.Key_K, False): "link",
+        (Qt.Key.Key_X, True): "tachado",
+        (Qt.Key.Key_1, False): "h1",
+        (Qt.Key.Key_2, False): "h2",
+        (Qt.Key.Key_3, False): "h3",
+        (Qt.Key.Key_L, True): "tarefa",
+    }
     """(a tecla, com Shift) com o Ctrl -> a marcação. Ganham dos atalhos da janela enquanto o editor tem o foco."""
 
     def __init__(self, parent: QWidget | None = None):
@@ -241,9 +256,13 @@ class EditorDeMarkdown(QPlainTextEdit):
         self.setFont(fonte_da_interface(TAMANHOS["corpo"] + 1))
         self.setTabChangesFocus(False)
         self.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
-        self.setPlaceholderText(self.tr("# Título\n\nEscreva à vontade: o Markdown vale (# títulos, **negrito**, "
-                                        "- listas, - [ ] tarefas…). O clique direito num gráfico põe aqui uma "
-                                        "referência a ele."))
+        self.setPlaceholderText(
+            self.tr(
+                "# Título\n\nEscreva à vontade: o Markdown vale (# títulos, **negrito**, "
+                "- listas, - [ ] tarefas…). O clique direito num gráfico põe aqui uma "
+                "referência a ele."
+            )
+        )
         self.realce = RealceDoMarkdown(self.document(), self.font())
         self.gravar_imagem: Callable[[object], str | None] | None = None
         self.viewport().setMouseTracking(True)
@@ -290,8 +309,7 @@ class EditorDeMarkdown(QPlainTextEdit):
             if todos:
                 novo = texto.replace(prefixo, "", 1)
             else:
-                novo = (f"{k + 1}. " if numerar else prefixo) + novo.lstrip() if not novo.startswith(prefixo) \
-                    else novo
+                novo = (f"{k + 1}. " if numerar else prefixo) + novo.lstrip() if not novo.startswith(prefixo) else novo
             c = QTextCursor(bloco)
             c.select(QTextCursor.SelectionType.LineUnderCursor)
             c.insertText(novo)
@@ -326,8 +344,9 @@ class EditorDeMarkdown(QPlainTextEdit):
         elif nome == "regua":
             self.inserir_linhas("---")
         elif nome == "tabela":
-            self.inserir_linhas("\n".join(tabela_markdown.alinhar(
-                [self.tr("| Coluna | Coluna |"), "| --- | --- |", "|  |  |"])))   # o Tab anda nas células
+            self.inserir_linhas(
+                "\n".join(tabela_markdown.alinhar([self.tr("| Coluna | Coluna |"), "| --- | --- |", "|  |  |"]))
+            )  # o Tab anda nas células
         elif nome == "bloco":
             self.inserir_linhas("```\n\n```", recuar=4)
         elif nome == "hora":
@@ -357,11 +376,10 @@ class EditorDeMarkdown(QPlainTextEdit):
     # -- o teclado
 
     def event(self, evento) -> bool:
-        if evento.type() == QEvent.Type.ShortcutOverride and \
-                evento.modifiers() & Qt.KeyboardModifier.ControlModifier:
+        if evento.type() == QEvent.Type.ShortcutOverride and evento.modifiers() & Qt.KeyboardModifier.ControlModifier:
             shift = bool(evento.modifiers() & Qt.KeyboardModifier.ShiftModifier)
             if (Qt.Key(evento.key()), shift) in self.ATALHOS:
-                evento.accept()                 # o atalho é do editor, não da janela (o Ctrl+B do painel...)
+                evento.accept()  # o atalho é do editor, não da janela (o Ctrl+B do painel...)
                 return True
         return super().event(evento)
 
@@ -376,11 +394,12 @@ class EditorDeMarkdown(QPlainTextEdit):
             if self._enter_na_tabela() or self._continuar_a_lista():
                 return
         if evento.key() in (Qt.Key.Key_Tab, Qt.Key.Key_Backtab) and self._tab_na_tabela(
-                evento.key() == Qt.Key.Key_Backtab or bool(evento.modifiers() & Qt.KeyboardModifier.ShiftModifier)):
+            evento.key() == Qt.Key.Key_Backtab or bool(evento.modifiers() & Qt.KeyboardModifier.ShiftModifier)
+        ):
             return
-        if evento.key() in (Qt.Key.Key_Tab, Qt.Key.Key_Backtab) and self._recuar(evento.key() == Qt.Key.Key_Backtab
-                                                                                 or bool(evento.modifiers() &
-                                                                                         Qt.KeyboardModifier.ShiftModifier)):
+        if evento.key() in (Qt.Key.Key_Tab, Qt.Key.Key_Backtab) and self._recuar(
+            evento.key() == Qt.Key.Key_Backtab or bool(evento.modifiers() & Qt.KeyboardModifier.ShiftModifier)
+        ):
             return
         super().keyPressEvent(evento)
 
@@ -405,11 +424,12 @@ class EditorDeMarkdown(QPlainTextEdit):
             b = b.next()
         return primeiro, linhas, bloco.blockNumber() - primeiro.blockNumber()
 
-    def _trocar_a_tabela(self, primeiro: QTextBlock, antigas: list[str], novas: list[str], linha: int,
-                         celula: int | None) -> None:
+    def _trocar_a_tabela(
+        self, primeiro: QTextBlock, antigas: list[str], novas: list[str], linha: int, celula: int | None
+    ) -> None:
         """Troca as linhas da tabela por ``novas`` (um passo do desfazer) e põe o cursor no texto da ``celula`` da
         ``linha`` (selecionado; ``None``: no começo da linha)."""
-        inicio, numero = primeiro.position(), primeiro.blockNumber()      # o bloco não vale depois da troca
+        inicio, numero = primeiro.position(), primeiro.blockNumber()  # o bloco não vale depois da troca
         cursor = self.textCursor()
         cursor.beginEditBlock()
         cursor.setPosition(inicio)
@@ -446,7 +466,7 @@ class EditorDeMarkdown(QPlainTextEdit):
         else:
             k = ordem.index((r, min(c, n - 1)))
             alvo = max(0, k - 1) if para_tras else k + 1
-        if alvo >= len(ordem):                       # depois da última célula: uma linha nova
+        if alvo >= len(ordem):  # depois da última célula: uma linha nova
             alinhadas = tabela_markdown.alinhar(linhas + [tabela_markdown.linha_vazia(linhas, n)])
             self._trocar_a_tabela(primeiro, linhas, alinhadas, len(alinhadas) - 1, 0)
             return True
@@ -467,8 +487,9 @@ class EditorDeMarkdown(QPlainTextEdit):
             return True
         n = max(len(tabela_markdown.celulas(linha)) for linha in linhas)
         depois = r + 1 if r + 1 < len(linhas) and tabela_markdown.e_separacao(linhas[r + 1]) else r
-        novas = tabela_markdown.alinhar(linhas[:depois + 1] + [tabela_markdown.linha_vazia(linhas, n)]
-                                        + linhas[depois + 1:])
+        novas = tabela_markdown.alinhar(
+            linhas[: depois + 1] + [tabela_markdown.linha_vazia(linhas, n)] + linhas[depois + 1 :]
+        )
         self._trocar_a_tabela(primeiro, linhas, novas, depois + 1, 0)
         return True
 
@@ -481,8 +502,8 @@ class EditorDeMarkdown(QPlainTextEdit):
         linha = cursor.block().text()
         m = _LISTA.match(linha)
         if m is not None and cursor.positionInBlock() >= m.end():
-            if not linha[m.end():].strip():
-                cursor.select(QTextCursor.SelectionType.LineUnderCursor)       # o item vazio acaba a lista
+            if not linha[m.end() :].strip():
+                cursor.select(QTextCursor.SelectionType.LineUnderCursor)  # o item vazio acaba a lista
                 cursor.insertText("")
                 return True
             marcador = m.group(2)
@@ -546,13 +567,13 @@ class EditorDeMarkdown(QPlainTextEdit):
 
     def mouseMoveEvent(self, evento) -> None:
         super().mouseMoveEvent(evento)
-        sobre = evento.modifiers() & Qt.KeyboardModifier.ControlModifier and \
-            self.endereco_em(evento.position().toPoint())
+        sobre = evento.modifiers() & Qt.KeyboardModifier.ControlModifier and self.endereco_em(
+            evento.position().toPoint()
+        )
         self.viewport().setCursor(Qt.CursorShape.PointingHandCursor if sobre else Qt.CursorShape.IBeamCursor)
 
     def mouseReleaseEvent(self, evento) -> None:
-        if evento.button() == Qt.MouseButton.LeftButton and \
-                evento.modifiers() & Qt.KeyboardModifier.ControlModifier:
+        if evento.button() == Qt.MouseButton.LeftButton and evento.modifiers() & Qt.KeyboardModifier.ControlModifier:
             endereco = self.endereco_em(evento.position().toPoint())
             if endereco:
                 self.linkPedido.emit(endereco)
@@ -571,7 +592,7 @@ class EditorDeMarkdown(QPlainTextEdit):
                 self.inserir_linhas(markdown)
                 return
         if fonte.hasText():
-            self.insertPlainText(fonte.text())         # só o texto: o caderno é Markdown
+            self.insertPlainText(fonte.text())  # só o texto: o caderno é Markdown
             return
         super().insertFromMimeData(fonte)
 
@@ -585,13 +606,25 @@ def _para_a_lixeira(caminho: Path) -> bool:
 
 
 BOTOES_DE_MARCACAO = (
-    ("h1", "H1", "Título (Ctrl+1)"), ("h2", "H2", "Subtítulo (Ctrl+2)"), ("h3", "H3", "Seção (Ctrl+3)"), None,
-    ("negrito", "B", "Negrito (Ctrl+B)"), ("italico", "I", "Itálico (Ctrl+I)"),
-    ("tachado", "S", "Tachado (Ctrl+Shift+X)"), ("codigo", "</>", "Código"), None,
-    ("lista", "•", "Lista"), ("numerada", "1.", "Lista numerada"), ("tarefa", "☐", "Tarefa (Ctrl+Shift+L)"),
-    ("citacao", "❝", "Citação"), None,
-    ("link", "↗", "Link (Ctrl+K)"), ("tabela", "▦", "Tabela"), ("bloco", "{ }", "Bloco de código"),
-    ("regua", "—", "Linha horizontal"), ("hora", "◷", "A hora de agora"),
+    ("h1", "H1", "Título (Ctrl+1)"),
+    ("h2", "H2", "Subtítulo (Ctrl+2)"),
+    ("h3", "H3", "Seção (Ctrl+3)"),
+    None,
+    ("negrito", "B", "Negrito (Ctrl+B)"),
+    ("italico", "I", "Itálico (Ctrl+I)"),
+    ("tachado", "S", "Tachado (Ctrl+Shift+X)"),
+    ("codigo", "</>", "Código"),
+    None,
+    ("lista", "•", "Lista"),
+    ("numerada", "1.", "Lista numerada"),
+    ("tarefa", "☐", "Tarefa (Ctrl+Shift+L)"),
+    ("citacao", "❝", "Citação"),
+    None,
+    ("link", "↗", "Link (Ctrl+K)"),
+    ("tabela", "▦", "Tabela"),
+    ("bloco", "{ }", "Bloco de código"),
+    ("regua", "—", "Linha horizontal"),
+    ("hora", "◷", "A hora de agora"),
 )
 
 
@@ -608,7 +641,7 @@ class PaginaFormatada(QTextBrowser):
         return super().loadResource(tipo, nome)
 
 
-COR_DO_PAPEL = "#111111"           # as fórmulas da página exportada (no tema escuro, as da tela são claras)
+COR_DO_PAPEL = "#111111"  # as fórmulas da página exportada (no tema escuro, as da tela são claras)
 
 
 def _arejar(documento: QTextDocument, centrar) -> None:
@@ -625,7 +658,7 @@ def _arejar(documento: QTextDocument, centrar) -> None:
             formato.setBottomMargin(2)
         else:
             formato.setBottomMargin(8)
-        formato.setLineHeight(118, 1)                   # proporcional (QTextBlockFormat.ProportionalHeight)
+        formato.setLineHeight(118, 1)  # proporcional (QTextBlockFormat.ProportionalHeight)
         c = QTextCursor(bloco)
         c.setBlockFormat(formato)
         centrar(bloco)
@@ -665,6 +698,7 @@ def _imagens_do_documento(documento: QTextDocument) -> list[str]:
 
 def _html_com_as_imagens(html: str, imagens: dict, titulo: str) -> str:
     """O HTML do documento num arquivo só: cada imagem como ``data:`` (o PNG dela), e o título da página."""
+
     def png(imagem) -> str:
         dados = QByteArray()
         memoria = QBuffer(dados)
@@ -679,15 +713,18 @@ def _html_com_as_imagens(html: str, imagens: dict, titulo: str) -> str:
         return f'src="{codificadas[nome]}"' if nome in codificadas else m.group(0)
 
     html = re.sub(r'src="([^"]*)"', trocar, html)
-    return re.sub(r"<title>.*?</title>", f"<title>{html_escape(titulo)}</title>", html, count=1, flags=re.S) \
-        if "<title>" in html else html.replace("<head>", f"<head><title>{html_escape(titulo)}</title>", 1)
+    return (
+        re.sub(r"<title>.*?</title>", f"<title>{html_escape(titulo)}</title>", html, count=1, flags=re.S)
+        if "<title>" in html
+        else html.replace("<head>", f"<head><title>{html_escape(titulo)}</title>", 1)
+    )
 
 
 class CadernoDeNotas(QWidget):
     """As páginas da ``pasta`` (criada na primeira página), uma aberta no editor. ``referencia_da_vista()`` e
     ``imagem_da_vista()``: o que os botões da vista à frente põem (quem sabe da vista é a janela)."""
 
-    gravado = Signal(object)                       # o Path da página gravada
+    gravado = Signal(object)  # o Path da página gravada
 
     def __init__(self, pasta: Path | Callable[[], Path], parent: QWidget | None = None):
         super().__init__(parent)
@@ -698,9 +735,9 @@ class CadernoDeNotas(QWidget):
         self.imagem_da_vista: Callable[[], tuple[object, str] | None] = lambda: None
         # O projeto aberto (o caminho do .shproj, ou None antes do primeiro "Salvar", e o nome): as notas dele.
         self.projeto: Callable[[], tuple[Path | None, str]] = lambda: (None, "")
-        self.pedir_destino: Callable[[str], Path | None] = self._pedir_destino      # os testes trocam
+        self.pedir_destino: Callable[[str], Path | None] = self._pedir_destino  # os testes trocam
         self._carregando = False
-        self.lixeira: Callable[[Path], bool] = _para_a_lixeira      # os testes trocam (a lixeira de verdade)
+        self.lixeira: Callable[[Path], bool] = _para_a_lixeira  # os testes trocam (a lixeira de verdade)
         self._espera = QTimer(self)
         self._espera.setSingleShot(True)
         self._espera.setInterval(ESPERA_DA_GRAVACAO_MS)
@@ -782,7 +819,9 @@ class CadernoDeNotas(QWidget):
         self.ref_da_vista = QToolButton()
         self.ref_da_vista.setObjectName("referencia_da_vista")
         self.ref_da_vista.setText(self.tr("Referência à vista"))
-        self.ref_da_vista.setToolTip(self.tr("Um link para o que a vista à frente mostra (o clique nele volta até ali)"))
+        self.ref_da_vista.setToolTip(
+            self.tr("Um link para o que a vista à frente mostra (o clique nele volta até ali)")
+        )
         self.ref_da_vista.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.ref_da_vista.setAutoRaise(True)
         IconeDoTema(self.ref_da_vista, "link")
@@ -886,7 +925,7 @@ class CadernoDeNotas(QWidget):
 
     def _item_do_projeto(self) -> None:
         caminho, nome = self.projeto()
-        if caminho is None:                    # o projeto sem arquivo: as notas esperam o "Salvar"
+        if caminho is None:  # o projeto sem arquivo: as notas esperam o "Salvar"
             return
         pagina = notas.pagina_do_projeto(caminho)
         termo = self.busca.text().strip()
@@ -913,15 +952,23 @@ class CadernoDeNotas(QWidget):
             for pagina in notas.buscar(self.pasta, self.busca.text()):
                 item = QListWidgetItem(pagina.titulo)
                 item.setData(Qt.ItemDataRole.UserRole, str(pagina.caminho))
-                item.setToolTip(f"{pagina.caminho.name} · " + datetime.datetime.fromtimestamp(pagina.mudou_em)
-                                .strftime(self.tr("mudada em %d/%m/%Y, %H:%M")))
+                item.setToolTip(
+                    f"{pagina.caminho.name} · "
+                    + datetime.datetime.fromtimestamp(pagina.mudou_em).strftime(self.tr("mudada em %d/%m/%Y, %H:%M"))
+                )
                 self.lista.addItem(item)
                 if self.pagina is not None and pagina.caminho == self.pagina:
                     self.lista.setCurrentItem(item)
         finally:
             self.lista.blockSignals(False)
-        primeira = next((self.lista.item(i) for i in range(self.lista.count())
-                         if self.lista.item(i).data(Qt.ItemDataRole.UserRole + 1) != "projeto"), None)
+        primeira = next(
+            (
+                self.lista.item(i)
+                for i in range(self.lista.count())
+                if self.lista.item(i).data(Qt.ItemDataRole.UserRole + 1) != "projeto"
+            ),
+            None,
+        )
         if self.pagina is None and primeira is not None:
             self.abrir(Path(primeira.data(Qt.ItemDataRole.UserRole)))
         self._mostrar_situacao()
@@ -1013,23 +1060,32 @@ class CadernoDeNotas(QWidget):
         menu = QMenu(self)
         if item is not None and item.data(Qt.ItemDataRole.UserRole + 1) == "projeto":
             caminho = Path(item.data(Qt.ItemDataRole.UserRole))
-            menu.addAction(self.tr("Abrir a pasta do projeto"),
-                           lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(caminho.parent))))
+            menu.addAction(
+                self.tr("Abrir a pasta do projeto"),
+                lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(caminho.parent))),
+            )
         elif item is not None:
             caminho = Path(item.data(Qt.ItemDataRole.UserRole))
             menu.addAction(self.tr("Pôr na lixeira…"), lambda: self.para_a_lixeira(caminho))
         menu.addAction(self.tr("Nova página"), lambda: self.nova_pagina())
-        menu.addAction(self.tr("Abrir a pasta do caderno"),
-                       lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.pasta))))
+        menu.addAction(
+            self.tr("Abrir a pasta do caderno"), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.pasta)))
+        )
         menu.exec(self.lista.viewport().mapToGlobal(ponto))
 
     def para_a_lixeira(self, caminho: Path, *, perguntar: bool = True) -> bool:
         """Põe a página na lixeira do sistema (dá para recuperar de lá), depois de perguntar."""
-        if perguntar and QMessageBox.question(
-                self, self.tr("Pôr na lixeira"),
+        if (
+            perguntar
+            and QMessageBox.question(
+                self,
+                self.tr("Pôr na lixeira"),
                 self.tr("Pôr a página “{}” na lixeira do sistema? Dá para recuperá-la de lá.").format(
-                    notas.titulo_do_texto(caminho.read_text(encoding="utf-8"), caminho.stem))) \
-                != QMessageBox.StandardButton.Yes:
+                    notas.titulo_do_texto(caminho.read_text(encoding="utf-8"), caminho.stem)
+                ),
+            )
+            != QMessageBox.StandardButton.Yes
+        ):
             return False
         if caminho == self.pagina:
             self.gravar()
@@ -1086,8 +1142,9 @@ class CadernoDeNotas(QWidget):
         densidade = self.vista_formatada.devicePixelRatioF() or 1.0
 
         def desenhar(expressao: str, exibida: bool):
-            return matematica.imagem_da_formula(expressao, tamanho * (matematica.ESCALA_DA_EXIBIDA if exibida else 1),
-                                                cor, densidade)
+            return matematica.imagem_da_formula(
+                expressao, tamanho * (matematica.ESCALA_DA_EXIBIDA if exibida else 1), cor, densidade
+            )
 
         texto, self.vista_formatada.formulas = matematica.trocar_por_imagens(self.editor.toPlainText(), desenhar)
         self.vista_formatada.setMarkdown(texto)
@@ -1128,8 +1185,9 @@ class CadernoDeNotas(QWidget):
         tamanho = TAMANHOS["corpo"] + 1
 
         def desenhar(expressao: str, exibida: bool):
-            return matematica.imagem_da_formula(expressao, tamanho * (matematica.ESCALA_DA_EXIBIDA if exibida else 1),
-                                                COR_DO_PAPEL, 3.0)
+            return matematica.imagem_da_formula(
+                expressao, tamanho * (matematica.ESCALA_DA_EXIBIDA if exibida else 1), COR_DO_PAPEL, 3.0
+            )
 
         texto, formulas = matematica.trocar_por_imagens(texto, desenhar)
         documento = _DocumentoExportado(formulas)
@@ -1157,7 +1215,7 @@ class CadernoDeNotas(QWidget):
                 escritor.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
                 escritor.setPageMargins(QMarginsF(20, 20, 20, 20), QPageLayout.Unit.Millimeter)
                 documento.print_(escritor)
-                del escritor                                  # fecha o arquivo
+                del escritor  # fecha o arquivo
             else:
                 notas.gravar(destino, _html_com_as_imagens(documento.toHtml(), imagens, titulo))
         except OSError as erro:
@@ -1173,6 +1231,7 @@ class CadernoDeNotas(QWidget):
         self._garantir_pagina()
         self.mostrar_formatada(False)
         from ..componentes.numeros import separador_decimal
+
         self.editor.inserir(referencia.markdown(separador_decimal()) + " ")
         self.editor.setFocus()
 

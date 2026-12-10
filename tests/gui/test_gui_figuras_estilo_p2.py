@@ -22,13 +22,24 @@ VISTAS = {"v": _vista("v", TENSAO, CORRENTE, sobrepor=True)}
 
 
 def _completa(**campos) -> Figura:
-    p1 = Painel("a", 0, 0, vista="v", titulo="Rede de casa", estilos_dos_textos=(("titulo", 11.0, "negrito"),
-                                                                                  ("nome_y", 0.0, "negrito")),
-                legenda="sup_dir", legenda_colunas=2, legenda_moldura="sim", legenda_fundo="#ffeecc",
-                legenda_ordem=("t1",))
+    p1 = Painel(
+        "a",
+        0,
+        0,
+        vista="v",
+        titulo="Rede de casa",
+        estilos_dos_textos=(("titulo", 11.0, "negrito"), ("nome_y", 0.0, "negrito")),
+        legenda="sup_dir",
+        legenda_colunas=2,
+        legenda_moldura="sim",
+        legenda_fundo="#ffeecc",
+        legenda_ordem=("t1",),
+    )
     p2 = Painel("b", 0, 1, vista="v", legenda_escondidas=("t0",), legenda="sup_dir")
-    textos = (TextoLivre("n", "Nota: 60 Hz", 0.5, 0.03, tamanho_pt=7.0),
-              TextoLivre("s", "pico", 0.45, 0.55, negrito=True, seta=(0.62, 0.8)))
+    textos = (
+        TextoLivre("n", "Nota: 60 Hz", 0.5, 0.03, tamanho_pt=7.0),
+        TextoLivre("s", "pico", 0.45, 0.55, negrito=True, seta=(0.62, 0.8)),
+    )
     return Figura("f", "Estilo", "ieee_2", colunas=2, paineis=(p1, p2), textos=textos, **campos)
 
 
@@ -36,10 +47,17 @@ def test_os_campos_novos_vao_e_voltam_e_o_que_o_modelo_recusa():
     f = _completa(legenda_unica=True)
     assert fig.de_dict(fig.para_dict(f, lambda v: {}), "f", lambda d, o: None) == f
     assert f.paineis[0].estilo_do_texto("titulo") == (11.0, "negrito") and f.paineis[0].estilo_do_texto("rotulo") == (
-        0.0, "")
-    for ruim in ({"estilos_dos_textos": (("legenda", 10.0, ""),)}, {"estilos_dos_textos": (("titulo", 2.0, ""),)},
-                 {"legenda_colunas": 9}, {"legenda_moldura": "talvez"}, {"legenda_fundo": "azul"},
-                 {"legenda_ordem": ("t1", "t1")}):
+        0.0,
+        "",
+    )
+    for ruim in (
+        {"estilos_dos_textos": (("legenda", 10.0, ""),)},
+        {"estilos_dos_textos": (("titulo", 2.0, ""),)},
+        {"legenda_colunas": 9},
+        {"legenda_moldura": "talvez"},
+        {"legenda_fundo": "azul"},
+        {"legenda_ordem": ("t1", "t1")},
+    ):
         with pytest.raises(FiguraInvalida):
             Painel("a", **ruim)
     with pytest.raises(FiguraInvalida):
@@ -49,7 +67,7 @@ def test_os_campos_novos_vao_e_voltam_e_o_que_o_modelo_recusa():
     # O modelo de figura: sem os dados, e uma figura nova dele com ids novos e a vista no primeiro painel.
     modelo = fig.modelo_de_figura(f)
     assert all(p.vista is None and p.legenda_ordem == () for p in modelo.paineis) and modelo.textos == f.textos
-    (nome, lido), = fig.modelos_de_figura_de_json(fig.modelos_de_figura_para_json([("Artigo", f)]))
+    ((nome, lido),) = fig.modelos_de_figura_de_json(fig.modelos_de_figura_para_json([("Artigo", f)]))
     assert nome == "Artigo" and lido == modelo
     contador = iter(f"id{k}" for k in range(10))
     nova = fig.figura_do_modelo(lido, "g", "Nova", lambda: next(contador), "v9")
@@ -66,15 +84,16 @@ def test_o_desenho_o_mapa_e_a_edicao_na_pagina():
     legenda = a.get_legend()
     assert [t.get_text() for t in legenda.get_texts()] == ["I_A", "V_A"] and legenda._ncols == 2
     assert legenda.get_frame_on()
-    assert [t.get_text() for t in b.get_legend().get_texts()] == ["I_A"]          # a V_A escondida no (b)
+    assert [t.get_text() for t in b.get_legend().get_texts()] == ["I_A"]  # a V_A escondida no (b)
     assert [t.get_text() for t in a.texts][-2:] == ["Nota: 60 Hz", "pico"]
     elementos = pagina.elementos()
     tipos = {(e.tipo, e.chave) for e in elementos}
     assert ("titulo", "") in tipos and ("texto_livre", "n") in tipos and ("texto_livre", "s") in tipos
     figura = _completa()
     livre = next(e for e in elementos if e.tipo == "texto_livre" and e.chave == "n")
-    m = edicao.arrastar(figura, livre, 50.0, -20.0, "mover", dpi=100, pagina_px=(500.0, 200.0),
-                        anotacoes_de=lambda _p: ())
+    m = edicao.arrastar(
+        figura, livre, 50.0, -20.0, "mover", dpi=100, pagina_px=(500.0, 200.0), anotacoes_de=lambda _p: ()
+    )
     nota = m.figura.textos[0]
     assert (nota.x, nota.y) == pytest.approx((0.6, 0.13))
     assert edicao.editar_texto(figura, livre, "Rodapé", lambda _p: ()).figura.textos[0].texto == "Rodapé"

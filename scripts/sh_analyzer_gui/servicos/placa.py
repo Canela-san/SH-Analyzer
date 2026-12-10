@@ -42,7 +42,7 @@ class Chamada(QObject):
     """Uma chamada à placa: o nome (para o registro e as mensagens), o estado, o resultado ou o erro."""
 
     terminou = Signal(object)
-    _acabou = Signal()                       # do laço para a thread da interface (a chamada mora nela)
+    _acabou = Signal()  # do laço para a thread da interface (a chamada mora nela)
 
     def __init__(self, nome: str):
         super().__init__()
@@ -51,7 +51,7 @@ class Chamada(QObject):
         self.resultado = None
         self.erro = ""
         self.excecao: BaseException | None = None
-        self.inesperado = False              # falhou por um defeito, e não pela placa, pela rede ou pelo tempo
+        self.inesperado = False  # falhou por um defeito, e não pela placa, pela rede ou pelo tempo
         self._execucao: Execucao | None = None
         self._acabou.connect(self._ao_acabar)
 
@@ -69,7 +69,7 @@ class Chamada(QObject):
         if isValid(self):
             try:
                 self._acabou.emit()
-            except RuntimeError:             # apagada entre o isValid e o emit
+            except RuntimeError:  # apagada entre o isValid e o emit
                 pass
 
     def _ao_acabar(self) -> None:
@@ -86,8 +86,11 @@ class Chamada(QObject):
             self.excecao = excecao
         else:
             relatar(excecao, f"na chamada {self.nome!r} à placa")
-            self.erro = f"erro inesperado ({type(excecao).__name__}: {excecao})" if str(excecao) \
+            self.erro = (
+                f"erro inesperado ({type(excecao).__name__}: {excecao})"
+                if str(excecao)
                 else f"erro inesperado ({type(excecao).__name__})"
+            )
             self.estado, self.inesperado, self.excecao = "falhou", True, excecao
         self.terminou.emit(self)
 
@@ -112,8 +115,9 @@ class ServicoDaPlaca(QObject):
     def ativas(self) -> tuple[Chamada, ...]:
         return tuple(self._ativas)
 
-    def chamar(self, nome: str, funcao: Callable[..., Awaitable], *args,
-               ao_terminar: Callable[[Chamada], object] | None = None) -> Chamada:
+    def chamar(
+        self, nome: str, funcao: Callable[..., Awaitable], *args, ao_terminar: Callable[[Chamada], object] | None = None
+    ) -> Chamada:
         """Roda ``funcao(*args)`` no laço e devolve a :class:`Chamada`. **O ouvinte vai aqui** (``ao_terminar``),
         ligado antes de a corrotina começar, e depois do serviço: quando ele roda, a chamada já saiu de
         :attr:`ativas`. Depois do :meth:`encerrar`, nada roda: a chamada volta ``cancelada``, sem sinal."""

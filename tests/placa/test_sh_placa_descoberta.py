@@ -29,17 +29,29 @@ from sh_placa.destino import Destino  # noqa: E402
 from sh_placa.simulador import SERIE_SIMULADA  # noqa: E402
 
 SERIE = "2017BBBK382A"
-IPS = {"127.0.0.1": "ECM", "127.0.0.2": "RNDIS"}         # os dois IPs do gadget, no loopback
+IPS = {"127.0.0.1": "ECM", "127.0.0.2": "RNDIS"}  # os dois IPs do gadget, no loopback
 
 
 def gadget(device="/dev/ttyACM0", serie=SERIE):
     """A porta serial do gadget, como o pyserial a mostrou na placa de verdade (15/11/2026)."""
-    return SimpleNamespace(device=device, vid=0x1D6B, pid=0x0104, serial_number=serie,
-                           manufacturer="BeagleBoard.org", product="BeagleBoneBlack")
+    return SimpleNamespace(
+        device=device,
+        vid=0x1D6B,
+        pid=0x0104,
+        serial_number=serie,
+        manufacturer="BeagleBoard.org",
+        product="BeagleBoneBlack",
+    )
 
 
-OUTRA_SERIAL = SimpleNamespace(device="/dev/ttyUSB0", vid=0x0403, pid=0x6001, serial_number="A50285BI",
-                               manufacturer="FTDI", product="FT232R USB UART")
+OUTRA_SERIAL = SimpleNamespace(
+    device="/dev/ttyUSB0",
+    vid=0x0403,
+    pid=0x6001,
+    serial_number="A50285BI",
+    manufacturer="FTDI",
+    product="FT232R USB UART",
+)
 SEM_USB = SimpleNamespace(device="/dev/ttyS0", vid=None, pid=None, serial_number=None, manufacturer=None, product=None)
 
 
@@ -49,9 +61,15 @@ def descoberta(porta, portas=(), mdns=None, sonda=None):
     async def consultar(_nomes):
         return mdns or {}
 
-    return Descoberta([FonteUSB(sonda, lambda: list(portas), ips=IPS, porta=porta),
-                       FonteMDNS(sonda, consultar, ips_do_usb=IPS, porta=porta),
-                       FonteConhecidas(sonda, ips_do_usb=IPS), FonteSimulador()], sonda=sonda)
+    return Descoberta(
+        [
+            FonteUSB(sonda, lambda: list(portas), ips=IPS, porta=porta),
+            FonteMDNS(sonda, consultar, ips_do_usb=IPS, porta=porta),
+            FonteConhecidas(sonda, ips_do_usb=IPS),
+            FonteSimulador(),
+        ],
+        sonda=sonda,
+    )
 
 
 def rodar(corrotina):
@@ -61,43 +79,54 @@ def rodar(corrotina):
 def test_a_placa_pelo_usb_pelos_dois_ips_e_pelo_mdns_aparece_uma_vez(tmp_path):
     async def cenario():
         async with ServidorSSH(tmp_path / "placa", enderecos=tuple(IPS)) as placa:
-            d = descoberta(placa.porta, [SEM_USB, OUTRA_SERIAL, gadget()],
-                           mdns={"beaglebone.local.": ["127.0.0.1", "127.0.0.2"]})
+            d = descoberta(
+                placa.porta, [SEM_USB, OUTRA_SERIAL, gadget()], mdns={"beaglebone.local.": ["127.0.0.1", "127.0.0.2"]}
+            )
             primeira = await d.varrer()
             trocas = d.sonda.trocas_de_chaves
-            segunda = await d.varrer()                    # a chave de host guardada: a placa não é cansada de novo
+            segunda = await d.varrer()  # a chave de host guardada: a placa não é cansada de novo
             return placa, d, primeira, segunda, trocas
 
     placa, d, placas, segunda, trocas = rodar(cenario())
     bbb, simulador = placas
     assert (bbb.estado, bbb.serie, bbb.impressao, bbb.nome, bbb.porta_serial) == (
-        "disponivel", SERIE, placa.impressao, "BeagleBone Black", "/dev/ttyACM0")
+        "disponivel",
+        SERIE,
+        placa.impressao,
+        "BeagleBone Black",
+        "/dev/ttyACM0",
+    )
     assert {c.destino.host if c.destino else None: c.detalhe for c in bbb.caminhos} == {
-        "127.0.0.1": "USB (ECM) · beaglebone.local (mDNS)", "127.0.0.2": "USB (RNDIS) · beaglebone.local (mDNS)",
-        None: "porta serial /dev/ttyACM0"}
+        "127.0.0.1": "USB (ECM) · beaglebone.local (mDNS)",
+        "127.0.0.2": "USB (RNDIS) · beaglebone.local (mDNS)",
+        None: "porta serial /dev/ttyACM0",
+    }
     assert bbb.caminhos[-1].destino is None and bbb.melhor.destino.porta == placa.porta and bbb.latencia_ms > 0
     assert bbb.chave == f"serie:{SERIE}" and bbb.vista_em is not None and bbb.conhecida is None
     assert (simulador.estado, simulador.serie) == ("simulador", SERIE_SIMULADA)
-    assert trocas == 2 and d.sonda.trocas_de_chaves == 2   # uma por endereço (o mDNS usou a sonda do USB)
+    assert trocas == 2 and d.sonda.trocas_de_chaves == 2  # uma por endereço (o mDNS usou a sonda do USB)
     assert [p.chave for p in segunda] == [p.chave for p in placas] and d.falhas == []
-    assert placa.autenticacoes == []                       # a sonda nunca autentica
+    assert placa.autenticacoes == []  # a sonda nunca autentica
 
 
 def test_duas_placas_diferentes_ficam_separadas(tmp_path):
     async def cenario():
         async with ServidorSSH(tmp_path / "usb", enderecos=("127.0.0.1",)) as usb:
             outra = ServidorSSH(tmp_path / "lan", enderecos=("127.0.0.3",))
-            outra.porta = usb.porta                          # a 22 das duas, em endereços diferentes
+            outra.porta = usb.porta  # a 22 das duas, em endereços diferentes
             async with outra:
-                d = descoberta(usb.porta, [gadget()],
-                               mdns={"beaglebone.local.": ["127.0.0.1"], "lab-bbb.local.": ["127.0.0.3"]})
+                d = descoberta(
+                    usb.porta, [gadget()], mdns={"beaglebone.local.": ["127.0.0.1"], "lab-bbb.local.": ["127.0.0.3"]}
+                )
                 return usb, outra, await d.varrer()
 
     usb, outra, placas = rodar(cenario())
     estados = {p.nome: (p.estado, p.serie, p.impressao) for p in placas}
-    assert estados == {"BeagleBone Black": ("disponivel", SERIE, usb.impressao),
-                       "lab-bbb": ("disponivel", None, outra.impressao),
-                       "Simulador": ("simulador", SERIE_SIMULADA, None)}
+    assert estados == {
+        "BeagleBone Black": ("disponivel", SERIE, usb.impressao),
+        "lab-bbb": ("disponivel", None, outra.impressao),
+        "Simulador": ("simulador", SERIE_SIMULADA, None),
+    }
     lab = next(p for p in placas if p.nome == "lab-bbb")
     assert lab.chave == f"impressao:{outra.impressao}" and lab.melhor.tipo == "lan"
     assert lab.melhor.detalhe == "lab-bbb.local (mDNS)"
@@ -126,34 +155,43 @@ def test_as_conhecidas_dao_o_nome_e_as_ausentes_aparecem(tmp_path):
 
     lab, placas = rodar(cenario())
     por_nome = {p.nome: p for p in placas}
-    assert set(por_nome) == {"Placa do laboratório", "A de casa", "A do DHCP", "A do campus",
-                             "Simulador"}
+    assert set(por_nome) == {"Placa do laboratório", "A de casa", "A do DHCP", "A do campus", "Simulador"}
     laboratorio = por_nome["Placa do laboratório"]
     assert (laboratorio.estado, laboratorio.serie, laboratorio.vista_em) == ("disponivel", "3714BBBK0001", 9_000.0)
     assert laboratorio.conhecida is not None and laboratorio.melhor.detalhe == "conhecida"
     assert (por_nome["A de casa"].estado, por_nome["A de casa"].vista_em) == ("ausente", 2_000.0)
-    assert por_nome["A do DHCP"].estado == "ausente"         # o endereço é da do laboratório agora
+    assert por_nome["A do DHCP"].estado == "ausente"  # o endereço é da do laboratório agora
     campus = por_nome["A do campus"]
-    assert (campus.estado, campus.serie, campus.melhor.detalhe) == ("pelo_salto", "3714BBBK0004",
-                                                                    "pelo salto canela@gateway.lab")
+    assert (campus.estado, campus.serie, campus.melhor.detalhe) == (
+        "pelo_salto",
+        "3714BBBK0004",
+        "pelo salto canela@gateway.lab",
+    )
     assert [p.estado for p in placas] == ["disponivel", "pelo_salto", "ausente", "ausente", "simulador"]
 
 
 def test_a_chave_de_uma_conhecida_liga_o_mdns_ao_numero_de_serie():
     """A placa achada só pelo mDNS mostra a chave de host; a conhecida diz de que placa ela é."""
-    achados = [Achado(Caminho("lan", Destino("192.168.0.40"), "bbb.local (mDNS)", 3.0), impressao="SHA256:a",
-                      nome="bbb")]
+    achados = [
+        Achado(Caminho("lan", Destino("192.168.0.40"), "bbb.local (mDNS)", 3.0), impressao="SHA256:a", nome="bbb")
+    ]
     conhecida = PlacaConhecida("3714BBBK0001", "Placa do laboratório", "SHA256:a", (), 1.0)
     (placa,) = agrupar(achados, [conhecida], agora=5.0)
-    assert (placa.serie, placa.nome, placa.chave, placa.estado) == ("3714BBBK0001", "Placa do laboratório",
-                                                                    "serie:3714BBBK0001", "disponivel")
+    assert (placa.serie, placa.nome, placa.chave, placa.estado) == (
+        "3714BBBK0001",
+        "Placa do laboratório",
+        "serie:3714BBBK0001",
+        "disponivel",
+    )
 
 
 def test_o_ip_do_usb_de_outra_placa_nao_e_ligado_ao_gadget():
     """Com um gadget só, os IPs do USB são dele, a não ser que uma conhecida diga que a chave neles é de outra placa
     (um gadget que acabou de trocar, a rede da anterior ainda de pé)."""
-    achados = [Achado(Caminho("usb", None, "porta serial /dev/ttyACM0"), serie=SERIE, porta_serial="/dev/ttyACM0"),
-               Achado(Caminho("usb", Destino("192.168.6.2"), "USB (ECM)", 1.0), impressao="SHA256:da-outra")]
+    achados = [
+        Achado(Caminho("usb", None, "porta serial /dev/ttyACM0"), serie=SERIE, porta_serial="/dev/ttyACM0"),
+        Achado(Caminho("usb", Destino("192.168.6.2"), "USB (ECM)", 1.0), impressao="SHA256:da-outra"),
+    ]
     outra = PlacaConhecida("3714BBBK9999", "A outra", "SHA256:da-outra", (), 1.0)
     assert len(agrupar(achados, [outra], agora=2.0)) == 2
     assert len(agrupar(achados, [], agora=2.0)) == 1
@@ -183,7 +221,7 @@ def test_a_sonda_so_aceita_um_ssh(tmp_path):
         porta_http = servidor_http.sockets[0].getsockname()[1]
         async with servidor_http, ServidorSSH(tmp_path / "placa") as placa:
             resultados = (await sonda.sondar("127.0.0.1", porta_http), await sonda.sondar("127.0.0.1", placa.porta))
-        sonda.nova_varredura()                                   # senão, a resposta desta varredura valeria
+        sonda.nova_varredura()  # senão, a resposta desta varredura valeria
         return placa, resultados, await sonda.sondar("127.0.0.1", placa.porta)
 
     placa, (http_, ssh), fechada = rodar(cenario())
@@ -199,7 +237,11 @@ def test_as_placas_conhecidas_lembradas_e_gravadas():
     lista = conhecidas.lembrar(lista, "3714BBBK0002", "Outra", "SHA256:b", usb, quando=3.0)
     (outra, placa) = lista
     assert (placa.nome, placa.impressao, placa.destinos, placa.vista_em) == (
-        "Placa do laboratório", "SHA256:a", (casa, usb), 2.0)          # a chave fica; o endereço novo na frente
+        "Placa do laboratório",
+        "SHA256:a",
+        (casa, usb),
+        2.0,
+    )  # a chave fica; o endereço novo na frente
     assert outra.serie == "3714BBBK0002"
     gravada = conhecidas.de_lista(conhecidas.para_lista(lista))
     assert gravada == lista
@@ -215,8 +257,12 @@ def test_as_placas_conhecidas_lembradas_e_gravadas():
 def test_o_simulador_nunca_se_junta_a_uma_placa():
     """O nº de série do simulador é inventado: uma placa com o mesmo (o servidor SSH dos testes roda a árvore dele)
     fica numa linha própria, com o nome e o estado dela, e a conhecida com esse nº não vira o simulador."""
-    placa = Achado(Caminho("lan", Destino("10.0.0.7"), "bbb.local (mDNS)", 0.5), serie=SERIE_SIMULADA,
-                   impressao="SHA256:x", nome="bbb")
+    placa = Achado(
+        Caminho("lan", Destino("10.0.0.7"), "bbb.local (mDNS)", 0.5),
+        serie=SERIE_SIMULADA,
+        impressao="SHA256:x",
+        nome="bbb",
+    )
     simulador = Achado(Caminho("simulador", None, "neste computador", 0.0), serie=SERIE_SIMULADA, nome="Simulador")
     conhecida = PlacaConhecida(SERIE_SIMULADA, "Placa do teste", "SHA256:x", (Destino("10.0.0.7"),), 1.0)
     lista = {p.estado: p for p in agrupar([placa, simulador], [conhecida])}
@@ -224,7 +270,7 @@ def test_o_simulador_nunca_se_junta_a_uma_placa():
     assert lista["disponivel"].nome == "Placa do teste" and lista["disponivel"].conhecida == conhecida
     assert lista["simulador"].nome == "Simulador" and lista["simulador"].conhecida is None
     so_o_simulador = agrupar([simulador], [conhecida])
-    assert [p.estado for p in so_o_simulador] == ["ausente", "simulador"]       # a de verdade não respondeu
+    assert [p.estado for p in so_o_simulador] == ["ausente", "simulador"]  # a de verdade não respondeu
 
 
 def test_o_relogio_lembrado_por_placa():

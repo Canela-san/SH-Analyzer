@@ -75,20 +75,28 @@ from .partes_do_tempo.pedidos import PedidosDaVistaDeTempo
 from .vista_base import VistaBase
 
 
-class VistaDeTempo(BarraDaVistaDeTempo, InteracaoDaVistaDeTempo, PedidosDaVistaDeTempo, DesenhoDaVistaDeTempo, VistaBase, QWidget):
+class VistaDeTempo(
+    BarraDaVistaDeTempo, InteracaoDaVistaDeTempo, PedidosDaVistaDeTempo, DesenhoDaVistaDeTempo, VistaBase, QWidget
+):
     """O conteúdo de uma aba de vista de tempo. ``tracoClicado(traco | None, modificadores)``: um clique no
     gráfico (perto de um traço, ou no vazio) ou num chip."""
 
     tracoClicado = Signal(object, object)
-    regiaoMudou = Signal(float, float, bool)      # início, fim (s), se é a dos cursores
-    semRegiao = Signal()                          # nenhum traço desenhado: nada a medir
-    tempoMudou = Signal(float, float)             # a janela de tempo (s), a cada passo do zoom e do pan (a grade)
-    abrirCapturaPedida = Signal()                 # o botão do estado vazio
-    miraMudou = Signal(float)                     # o instante sob o mouse (s; NaN: o mouse saiu): a mira ligada
-    divisoesMudaram = Signal(str)                 # a escala por divisão ("50 ms/div · 100 V/div"): a das Medidas
+    regiaoMudou = Signal(float, float, bool)  # início, fim (s), se é a dos cursores
+    semRegiao = Signal()  # nenhum traço desenhado: nada a medir
+    tempoMudou = Signal(float, float)  # a janela de tempo (s), a cada passo do zoom e do pan (a grade)
+    abrirCapturaPedida = Signal()  # o botão do estado vazio
+    miraMudou = Signal(float)  # o instante sob o mouse (s; NaN: o mouse saiu): a mira ligada
+    divisoesMudaram = Signal(str)  # a escala por divisão ("50 ms/div · 100 V/div"): a das Medidas
 
-    def __init__(self, vista: Vista, projeto: Projeto, selecao: Selecao, parent: QWidget | None = None,
-                 materializacoes: ServicoDeMaterializacao | None = None):
+    def __init__(
+        self,
+        vista: Vista,
+        projeto: Projeto,
+        selecao: Selecao,
+        parent: QWidget | None = None,
+        materializacoes: ServicoDeMaterializacao | None = None,
+    ):
         super().__init__(parent)
         self.setObjectName("vista_tempo")
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -100,16 +108,16 @@ class VistaDeTempo(BarraDaVistaDeTempo, InteracaoDaVistaDeTempo, PedidosDaVistaD
         self._navegando = False
         self._fontes_esperadas: set[FonteDoProjeto] = set()
         self._fontes_ouvidas: set[FonteDoProjeto] = set()
-        self._cursores = CursoresDaVista(parent=self)       # os de todas as vistas (graficos/cursores.py)
+        self._cursores = CursoresDaVista(parent=self)  # os de todas as vistas (graficos/cursores.py)
         self._cursores.mudou.connect(self._cursores_mudaram)
-        if materializacoes is None:          # sem a janela (os testes): um serviço só desta vista
+        if materializacoes is None:  # sem a janela (os testes): um serviço só desta vista
             materializacoes = ServicoDeMaterializacao(GerenciadorDeTarefas(parent=self), parent=self)
         self.materializacoes = materializacoes
         self._previas: dict[Traco, Previa] = {}
-        self._ajustar_y_de: set[Traco] = set()       # traços cuja faixa ajusta o Y quando os dados novos chegarem
-        self._conferir_y_de: set[Traco] = set()      # e os que só conferem se ainda aparecem (graficos.escalas.manter)
-        self._estados_da_escala: dict[Traco, tuple[bool, bool]] = {}   # (travado, na comum) mostrado de cada traço
-        self._tempos_proprios: dict[Traco, Afim] = {}                   # o tempo de cada traço, da última vez
+        self._ajustar_y_de: set[Traco] = set()  # traços cuja faixa ajusta o Y quando os dados novos chegarem
+        self._conferir_y_de: set[Traco] = set()  # e os que só conferem se ainda aparecem (graficos.escalas.manter)
+        self._estados_da_escala: dict[Traco, tuple[bool, bool]] = {}  # (travado, na comum) mostrado de cada traço
+        self._tempos_proprios: dict[Traco, Afim] = {}  # o tempo de cada traço, da última vez
         self._modelo_do_minimapa: TracoLOD | None = None
         self._acompanhados: set[Traco] = set()
         materializacoes.mudou.connect(self._materializacao_mudou)
@@ -139,10 +147,16 @@ class VistaDeTempo(BarraDaVistaDeTempo, InteracaoDaVistaDeTempo, PedidosDaVistaD
         abrir = Botao(self.tr("Abrir uma captura…"), "secundario", "pasta")
         abrir.setObjectName("abrir_captura_da_vista")
         abrir.clicked.connect(self.abrirCapturaPedida)
-        self.vazio = EstadoVazio(self.tr("Nenhum traço nesta vista"),
-                                 self.tr("Dê um duplo clique num canal do painel do projeto, ou abra uma captura (Ctrl+O; "
-                                         "também dá para arrastar o arquivo para a janela)."),
-                                 icone_nome="onda", botao=abrir, largura_do_texto=360)
+        self.vazio = EstadoVazio(
+            self.tr("Nenhum traço nesta vista"),
+            self.tr(
+                "Dê um duplo clique num canal do painel do projeto, ou abra uma captura (Ctrl+O; "
+                "também dá para arrastar o arquivo para a janela)."
+            ),
+            icone_nome="onda",
+            botao=abrir,
+            largura_do_texto=360,
+        )
         self.vazio.setObjectName("vazio_vista")
 
         coluna = QVBoxLayout(self)
@@ -154,9 +168,9 @@ class VistaDeTempo(BarraDaVistaDeTempo, InteracaoDaVistaDeTempo, PedidosDaVistaD
         coluna.addWidget(self.vazio, 1)
         coluna.addWidget(self.minimapa)
 
-        self._arrasto: tuple | None = None     # Alt + arrastar: o traço, o deslocamento no começo e a marca do gesto
-        self._janela_pedida: tuple[float, float] | None = None   # a do projeto, antes de haver o que desenhar
-        self._ys_pedidos: dict[int, tuple[float, float]] = {}      # o Y de cada faixa no projeto (vale no ajuste)
+        self._arrasto: tuple | None = None  # Alt + arrastar: o traço, o deslocamento no começo e a marca do gesto
+        self._janela_pedida: tuple[float, float] | None = None  # a do projeto, antes de haver o que desenhar
+        self._ys_pedidos: dict[int, tuple[float, float]] = {}  # o Y de cada faixa no projeto (vale no ajuste)
         self._parada = QTimer(self)
         self._parada.setSingleShot(True)
         self._parada.setInterval(PARADA_DO_HISTORICO_MS)
@@ -179,9 +193,15 @@ class VistaDeTempo(BarraDaVistaDeTempo, InteracaoDaVistaDeTempo, PedidosDaVistaD
         self._espera_da_previa.setInterval(ESPERA_DA_PREVIA_MS)
         self._espera_da_previa.timeout.connect(self._pedir_previas)
 
-        self.anotacoes = AnotacoesDaVista(vista, projeto, self._caixa_da_faixa, separador=separador_decimal,
-                                          caixas=self._caixas_das_anotacoes,
-                                          unidade_da_faixa=self._unidade_da_faixa, parent=self)
+        self.anotacoes = AnotacoesDaVista(
+            vista,
+            projeto,
+            self._caixa_da_faixa,
+            separador=separador_decimal,
+            caixas=self._caixas_das_anotacoes,
+            unidade_da_faixa=self._unidade_da_faixa,
+            parent=self,
+        )
         self.anotacoes.candidatos = self._candidatos_para_grudar
         self.anotacoes.medir = self._medir_anotacao
         self.anotacoes.tracos_da_faixa = self._tracos_da_faixa
@@ -202,10 +222,10 @@ class VistaDeTempo(BarraDaVistaDeTempo, InteracaoDaVistaDeTempo, PedidosDaVistaD
         if "opcoes" in campos:
             self.acao_sobrepor.setChecked(self.sobrepor)
             self.reconstruir()
-            for numero in self.faixas:               # os traços mudaram de faixa: o Y de cada uma, nos dela
+            for numero in self.faixas:  # os traços mudaram de faixa: o Y de cada uma, nos dela
                 self._ajustar_y(numero)
 
     def eventFilter(self, objeto, evento) -> bool:
         if evento.type() == QEvent.Type.Leave and objeto is self.grafico.viewport():
-            self._mira_movida(None)                  # o mouse saiu do gráfico: a mira some
+            self._mira_movida(None)  # o mouse saiu do gráfico: a mira some
         return super().eventFilter(objeto, evento)

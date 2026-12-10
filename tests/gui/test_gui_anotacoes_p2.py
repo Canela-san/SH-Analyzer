@@ -29,7 +29,7 @@ from test_gui_jornada_estilo import janela  # noqa: E402,F401
 
 def test_a_anotacao_de_medida_no_modelo_e_o_texto():
     a = Anotacao("m", "medida", 0.2, 1.0, 0.1, do_traco="t0")
-    assert (a.x0, a.x1, a.medida) == (0.1, 0.2, "rms")                # da esquerda para a direita; o RMS
+    assert (a.x0, a.x1, a.medida) == (0.1, 0.2, "rms")  # da esquerda para a direita; o RMS
     assert anot.de_dict(anot.para_dict(a), "a medida") == a
     assert anot.rotulo(a) == "Medida: RMS"
     with pytest.raises(AnotacaoInvalida, match="medida desconhecido"):
@@ -40,10 +40,10 @@ def test_a_anotacao_de_medida_no_modelo_e_o_texto():
         Anotacao("m", "medida", 0.1, 1.0, 0.1)
 
     taxa = 10_000.0
-    t = np.arange(int(taxa * 0.1)) / taxa                                 # 6 ciclos de 60 Hz
+    t = np.arange(int(taxa * 0.1)) / taxa  # 6 ciclos de 60 Hz
     v = 2.0 * np.sin(2 * np.pi * 60 * t) + 0.1 * np.sin(2 * np.pi * 180 * t)
     rms = med.medir(v, taxa, "rms", "V")
-    assert rms.valor == pytest.approx(np.sqrt(2.0 ** 2 / 2 + 0.1 ** 2 / 2), rel=1e-3) and rms.unidade == "V"
+    assert rms.valor == pytest.approx(np.sqrt(2.0**2 / 2 + 0.1**2 / 2), rel=1e-3) and rms.unidade == "V"
     assert med.medir(v, taxa, "f1", "V").valor == pytest.approx(60.0, rel=1e-3)
     thd = med.medir(v, taxa, "thd", "V")
     assert thd.unidade == "%" and thd.valor == pytest.approx(5.0, rel=1e-2)
@@ -52,8 +52,7 @@ def test_a_anotacao_de_medida_no_modelo_e_o_texto():
     assert med.texto_da_medida(a.com(medida="thd"), thd).endswith(" %")
     assert med.texto_da_medida(a.com(texto="V ef."), rms, separador=".") == "V ef. = 1.416 V"
     assert med.texto_da_medida(a, None) == "RMS = —"
-    assert med.texto_da_medida(a.com(medida="f1"), med.ValorDaMedida(60.0, "Hz"), matematica=True) == \
-        "$f_1$ = 60 Hz"
+    assert med.texto_da_medida(a.com(medida="f1"), med.ValorDaMedida(60.0, "Hz"), matematica=True) == "$f_1$ = 60 Hz"
 
 
 def test_a_medida_na_figura_e_a_da_serie_que_o_painel_desenha():
@@ -68,7 +67,7 @@ def test_a_medida_na_figura_e_a_da_serie_que_o_painel_desenha():
     esperado = float(np.sqrt(np.mean((dados.canais[1][:40_001] * 1e-5) ** 2)))
     assert f"RMS = {anot.formatar(esperado, 'A')}" in textos
     linha = next(t for t in corrente.texts if t.get_text() == "")
-    assert linha.arrowprops["arrowstyle"] == "<|-|>"                  # desenhada como a cota
+    assert linha.arrowprops["arrowstyle"] == "<|-|>"  # desenhada como a cota
 
 
 # ------------------------------------------------------------------ a medida na Análise
@@ -87,17 +86,17 @@ def _acao(acoes, texto):
 
 def test_a_medida_pelo_menu_e_refeita_quando_o_traco_muda(vista_aberta, qtbot):  # noqa: F811
     jan, vista, w, caixa, faixa = vista_aberta
-    w.cursores = [0.0, 0.05]                                            # 3 ciclos de 60 Hz
+    w.cursores = [0.0, 0.05]  # 3 ciclos de 60 Hz
     regiao = w._cursores.regiao()
     acoes = w.anotacoes.acoes(caixa, faixa, 0.02, 1.0, regiao)
-    assert _acao(acoes, "Medir o trecho entre os cursores") is None      # o submenu tem o nome, e as medidas dentro
+    assert _acao(acoes, "Medir o trecho entre os cursores") is None  # o submenu tem o nome, e as medidas dentro
     rms = _acao(acoes, "RMS")
     assert rms is not None
     rms.trigger()
     (a,) = [b for b in vista.anotacoes if b.tipo == "medida"]
     assert (a.x0, a.x1) == pytest.approx((0.0, 0.05)) and a.do_traco == vista.tracos[0].id
     valor = w.anotacoes.medir(a)
-    assert valor.valor == pytest.approx(np.sqrt(3.0 ** 2 / 2 + 0.3 ** 2 / 2), rel=2e-3)
+    assert valor.valor == pytest.approx(np.sqrt(3.0**2 / 2 + 0.3**2 / 2), rel=2e-3)
     assert w.anotacoes.texto_de(a).startswith("RMS = 2,13")
     # O ganho do traço muda: a medida se refaz (o mesmo trecho, a receita nova).
     jan.projeto.pilha.push(MudarTracos([vista.tracos[0]], ganho=2.0))
@@ -121,7 +120,7 @@ def test_os_carimbos_salvam_o_estilo_e_o_aplicam(vista_aberta, qtbot):  # noqa: 
     controle.pedir_texto = lambda *_: "Destaque"
     assert w.barra_de_anotacao.salvar_carimbo() == "Destaque"
     assert carimbos.carimbos() == [("Destaque", {**carimbos._valido(controle.estilo_mostrado())})]
-    carimbos.salvar("Destaque", {**controle.estilo_mostrado(), "cor": "#22c55e"})   # o mesmo nome: troca
+    carimbos.salvar("Destaque", {**controle.estilo_mostrado(), "cor": "#22c55e"})  # o mesmo nome: troca
     assert [n for n, _e in carimbos.carimbos()] == ["Destaque"]
     with pytest.raises(ValueError):
         carimbos.salvar("Ruim", {"cor": "vermelho"})
@@ -136,7 +135,7 @@ def test_os_carimbos_salvam_o_estilo_e_o_aplicam(vista_aberta, qtbot):  # noqa: 
     aplicar.trigger()
     nota = next(a for a in vista.anotacoes if a.id == "t1")
     assert (nota.cor, nota.espessura, nota.negrito) == ("#22c55e", 3.0, True)
-    assert _acao(controle._acoes_da_anotacao(nota, controle), "Destaque") is not None   # e no menu da anotação
+    assert _acao(controle._acoes_da_anotacao(nota, controle), "Destaque") is not None  # e no menu da anotação
     carimbos.apagar("Destaque")
     assert carimbos.carimbos() == []
 
@@ -151,7 +150,7 @@ def test_copiar_e_colar_as_anotacoes_entre_vistas(vista_aberta, qtbot):  # noqa:
     controle.por(Anotacao("m1", "medida", 0.0, 1.0, 0.05, faixa=faixa, do_traco=vista.tracos[0].id))
     controle.escolher(("s1", "m1"))
     assert controle.copiar() == 2
-    assert f'"formato": "{FORMATO_DA_COPIA}"' in QGuiApplication.clipboard().text()     # o JSON delas, em texto
+    assert f'"formato": "{FORMATO_DA_COPIA}"' in QGuiApplication.clipboard().text()  # o JSON delas, em texto
     antes = len(vista.anotacoes)
     assert controle.colar() == 2
     coladas = vista.anotacoes[antes:]

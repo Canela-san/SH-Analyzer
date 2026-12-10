@@ -78,12 +78,15 @@ class Somar(QUndoCommand):
 
 def test_a_janela_tem_cada_regiao(janela):
     assert isinstance(janela.menuWidget(), BarraSuperior)
-    lados = {"projeto": Qt.DockWidgetArea.LeftDockWidgetArea, "inspetor": Qt.DockWidgetArea.RightDockWidgetArea,
-             "inferior": Qt.DockWidgetArea.BottomDockWidgetArea}
+    lados = {
+        "projeto": Qt.DockWidgetArea.LeftDockWidgetArea,
+        "inspetor": Qt.DockWidgetArea.RightDockWidgetArea,
+        "inferior": Qt.DockWidgetArea.BottomDockWidgetArea,
+    }
     for nome, lado in lados.items():
         dock = janela.findChild(QDockWidget, nome)
         assert dock is not None and dock.isVisible(), nome
-        assert janela.estudio.dockWidgetArea(dock) == lado          # os painéis são da Análise (o Estúdio)
+        assert janela.estudio.dockWidgetArea(dock) == lado  # os painéis são da Análise (o Estúdio)
     # O Projeto e o Inspetor têm a altura inteira; o painel de baixo fica só embaixo das vistas.
     assert janela.dock_projeto.geometry().bottom() > janela.dock_inferior.geometry().top()
     assert janela.dock_inferior.geometry().left() >= janela.dock_projeto.geometry().right()
@@ -106,8 +109,8 @@ def test_as_areas_e_as_paginas(janela, qtbot):
     areas = janela.barra.areas
     assert areas.escolhida == AREA_ANALISE and areas.botao(AREA_ANALISE).isEnabled()
     assert areas.botao(AREA_AQUISICAO).isEnabled() and areas.botao(AREA_FIGURAS).isEnabled()
-    janela.conexao_da_placa.descoberta = Descoberta([FonteSimulador()])   # sem sondar a rede de verdade
-    janela.acoes["painel_inspetor"].trigger()                     # um painel recolhido na Análise
+    janela.conexao_da_placa.descoberta = Descoberta([FonteSimulador()])  # sem sondar a rede de verdade
+    janela.acoes["painel_inspetor"].trigger()  # um painel recolhido na Análise
     areas.botao(AREA_AQUISICAO).click()
     assert janela.area_atual == AREA_AQUISICAO and janela.aquisicao.isVisible()
     assert not janela.dock_projeto.isVisible() and janela.status_por_area.currentWidget() is janela.status_da_placa
@@ -126,15 +129,17 @@ def test_as_areas_e_as_paginas(janela, qtbot):
     assert areas.escolhida == AREA_ANALISE and janela.dock_projeto.isVisible()
     assert not janela.dock_inspetor.isVisible() and janela.status_fonte.isVisible()
     assert any(w.isVisible() for w in janela.acoes["espectro"].associatedObjects() if isinstance(w, QWidget))
-    janela.barra.chip_placa.click()                               # o chip da placa leva à Aquisição
+    janela.barra.chip_placa.click()  # o chip da placa leva à Aquisição
     assert janela.area_atual == AREA_AQUISICAO
     qtbot.waitUntil(lambda: [p.estado for p in janela.conexao_da_placa.placas] == ["simulador"], timeout=10_000)
 
 
 def test_os_paineis_recolhem_pelas_acoes_com_os_atalhos(janela):
-    for nome, atalho, dock in (("painel_projeto", "Ctrl+B", janela.dock_projeto),
-                               ("painel_inspetor", "Ctrl+I", janela.dock_inspetor),
-                               ("painel_inferior", "Ctrl+J", janela.dock_inferior)):
+    for nome, atalho, dock in (
+        ("painel_projeto", "Ctrl+B", janela.dock_projeto),
+        ("painel_inspetor", "Ctrl+I", janela.dock_inspetor),
+        ("painel_inferior", "Ctrl+J", janela.dock_inferior),
+    ):
         acao = janela.acoes[nome]
         assert acao.shortcut() == QKeySequence(atalho) and acao in janela.estudio.actions()
         acao.trigger()
@@ -163,7 +168,7 @@ def test_um_layout_invalido_ou_de_outra_versao_cai_no_padrao(app, qtbot):
     assert not janela._layout_restaurado
     assert all(d.isVisible() for d in (janela.dock_projeto, janela.dock_inspetor, janela.dock_inferior))
 
-    gravar(CHAVE_DO_ESTADO, janela.estudio.saveState(0))   # um layout de outra versão
+    gravar(CHAVE_DO_ESTADO, janela.estudio.saveState(0))  # um layout de outra versão
     outra = JanelaPrincipal()
     qtbot.addWidget(outra)
     assert not outra.restaurar_layout()
@@ -196,7 +201,7 @@ def test_o_botao_de_ajustes_abre_as_configuracoes(janela):
     janela.barra.botao_ajustes.click()
     dialogo = janela.dialogo_de_configuracoes
     assert dialogo.isVisible() and dialogo.secao == "aparencia"
-    assert janela.abrir_configuracoes("cache") is dialogo and dialogo.secao == "cache"   # uma só, na seção pedida
+    assert janela.abrir_configuracoes("cache") is dialogo and dialogo.secao == "cache"  # uma só, na seção pedida
 
 
 def test_as_preferencias_gravadas_valem_na_partida(app):
@@ -206,7 +211,7 @@ def test_as_preferencias_gravadas_valem_na_partida(app):
     assert preferencias.tema_salvo() == "claro"
     preferencias.aplicar_fontes_salvas()
     assert fonte_escolhida("interface") == "Atkinson Hyperlegible Next"
-    assert fonte_escolhida("mono") == FONTE_MONO                 # a que sumiu fica no padrão
+    assert fonte_escolhida("mono") == FONTE_MONO  # a que sumiu fica no padrão
     gravar("aparencia/tema", "roxo")
     assert preferencias.tema_salvo() == "sistema"
 
@@ -245,7 +250,7 @@ def test_os_contadores_das_abas(janela):
     assert barra_de_abas.tabRect(1).width() > largura
     painel.definir_contagem(1, 0)
     assert barra_de_abas.tabButton(1, barra_de_abas.ButtonPosition.RightSide) is None
-    assert barra_de_abas.tabRect(1).width() == largura                  # sem vão no zero
+    assert barra_de_abas.tabRect(1).width() == largura  # sem vão no zero
     with pytest.raises(ValueError):
         painel.definir_contagem(2, 1, "roxo")
 

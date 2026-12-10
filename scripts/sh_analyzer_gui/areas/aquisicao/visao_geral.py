@@ -57,12 +57,16 @@ from .textos import frase, hora, nome_da_placa, traduzir
 
 LARGURA_DO_TEXTO_VAZIO = 440
 ATIVIDADE_MAXIMA = 200
-ESTADOS_DA_PRU = {"running": ("Rodando", "ok"), "offline": ("Parada", ""), "crashed": ("Com falha", "erro"),
-                  "suspended": ("Suspensa", "aviso")}
+ESTADOS_DA_PRU = {
+    "running": ("Rodando", "ok"),
+    "offline": ("Parada", ""),
+    "crashed": ("Com falha", "erro"),
+    "suspended": ("Suspensa", "aviso"),
+}
 
 
 def texto_da_diferenca(segundos: float) -> str:
-    """"+1,14 s", "−0,02 s" (o sinal de menos tipográfico, como no B1); de um minuto em diante, o tempo legível:
+    """ "+1,14 s", "−0,02 s" (o sinal de menos tipográfico, como no B1); de um minuto em diante, o tempo legível:
     "−2 dias e 5 h"."""
     if abs(segundos) < 60:
         return decimal(f"{segundos:+.2f}").replace("-", "−") + " s"
@@ -86,9 +90,14 @@ class LinhaDaSaude(QWidget):
         self.resumo.setObjectName("resumo_da_linha")
         self.resumo.setFont(fonte("secundario"))
         self.resumo.setWordWrap(True)
-        self.setToolTip("\n".join([f"{item.titulo}: {item.resumo}",
-                                   *(f"• {p.texto}" + (f"\n  Correção: {p.correcao}" if p.correcao else "")
-                                     for p in item.problemas)]))
+        self.setToolTip(
+            "\n".join(
+                [
+                    f"{item.titulo}: {item.resumo}",
+                    *(f"• {p.texto}" + (f"\n  Correção: {p.correcao}" if p.correcao else "") for p in item.problemas),
+                ]
+            )
+        )
         textos = QVBoxLayout()
         textos.setSpacing(1)
         textos.addWidget(self.titulo)
@@ -116,8 +125,9 @@ class VisaoGeral(QWidget):
     verBloqueio = Signal()
     corrigir = Signal(str)
 
-    def __init__(self, conexao: ConexaoDaPlaca, saude: SaudeDaPlaca, transferencias=None,
-                 parent: QWidget | None = None):
+    def __init__(
+        self, conexao: ConexaoDaPlaca, saude: SaudeDaPlaca, transferencias=None, parent: QWidget | None = None
+    ):
         super().__init__(parent)
         self.setObjectName("visao_geral")
         self.conexao, self.saude, self.transferencias = conexao, saude, transferencias
@@ -128,18 +138,29 @@ class VisaoGeral(QWidget):
         por_ip.clicked.connect(self.conectarPorIp)
         self.vazia = EstadoVazio(
             traduzir("Nenhuma placa conectada"),
-            traduzir("Escolha uma placa na lista à esquerda: as do USB e da rede local aparecem sozinhas, e o "
-                     "simulador está sempre lá. Para uma placa em outra rede, conecte pelo endereço."),
-            icone_nome="chip", botao=por_ip, largura_do_texto=LARGURA_DO_TEXTO_VAZIO)
+            traduzir(
+                "Escolha uma placa na lista à esquerda: as do USB e da rede local aparecem sozinhas, e o "
+                "simulador está sempre lá. Para uma placa em outra rede, conecte pelo endereço."
+            ),
+            icone_nome="chip",
+            botao=por_ip,
+            largura_do_texto=LARGURA_DO_TEXTO_VAZIO,
+        )
         cancelar = Botao(traduzir("Cancelar"), "secundario")
         cancelar.clicked.connect(conexao.cancelar)
-        self.conectando = EstadoVazio(traduzir("Conectando…"), "", icone_nome="usb", botao=cancelar,
-                                      largura_do_texto=LARGURA_DO_TEXTO_VAZIO)
+        self.conectando = EstadoVazio(
+            traduzir("Conectando…"), "", icone_nome="usb", botao=cancelar, largura_do_texto=LARGURA_DO_TEXTO_VAZIO
+        )
         self.botao_de_tentar = Botao(traduzir("Tentar de novo"), "primario", "girar")
         self.botao_de_tentar.setObjectName("tentar_de_novo_vazio")
         self.botao_de_tentar.clicked.connect(self._agir_na_falha)
-        self.falha = EstadoVazio(traduzir("Sem conexão"), "", icone_nome="alerta", botao=self.botao_de_tentar,
-                                 largura_do_texto=LARGURA_DO_TEXTO_VAZIO)
+        self.falha = EstadoVazio(
+            traduzir("Sem conexão"),
+            "",
+            icone_nome="alerta",
+            botao=self.botao_de_tentar,
+            largura_do_texto=LARGURA_DO_TEXTO_VAZIO,
+        )
         self.conectada = self._criar_conectada()
         for pagina in (self.vazia, self.conectando, self.falha, self.conectada):
             self.paginas.addWidget(pagina)
@@ -212,7 +233,7 @@ class VisaoGeral(QWidget):
         self.conferida.setObjectName("conferida_em")
         self.conferida.setFont(fonte("secundario"))
         self.painel_da_saude.lado.addWidget(self.conferida)
-        self.linhas: dict[str, LinhaDaSaude] = {}          # as linhas de agora, pela chave do item
+        self.linhas: dict[str, LinhaDaSaude] = {}  # as linhas de agora, pela chave do item
         self.linhas_da_saude = QVBoxLayout()
         self.linhas_da_saude.setContentsMargins(0, 0, 0, 0)
         self.linhas_da_saude.setSpacing(0)
@@ -226,8 +247,9 @@ class VisaoGeral(QWidget):
         self.painel_das_capturas.lado.addWidget(self.pasta_das_capturas)
         self.tabela = QTableWidget(0, 6)
         self.tabela.setObjectName("capturas_na_placa")
-        self.tabela.setHorizontalHeaderLabels([traduzir(t) for t in ("Arquivo", "Início", "Duração", "Taxa", "Tamanho",
-                                                                     "Estado")])
+        self.tabela.setHorizontalHeaderLabels(
+            [traduzir(t) for t in ("Arquivo", "Início", "Duração", "Taxa", "Tamanho", "Estado")]
+        )
         self.tabela.verticalHeader().hide()
         self.tabela.setShowGrid(False)
         self.tabela.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -237,7 +259,7 @@ class VisaoGeral(QWidget):
         cabeca.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         for coluna in range(1, 5):
             cabeca.setSectionResizeMode(coluna, QHeaderView.ResizeMode.ResizeToContents)
-        cabeca.setSectionResizeMode(5, QHeaderView.ResizeMode.Fixed)      # o selo é um widget: o Qt não o mede
+        cabeca.setSectionResizeMode(5, QHeaderView.ResizeMode.Fixed)  # o selo é um widget: o Qt não o mede
         cabeca.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         self.sem_capturas = QLabel(traduzir("Nenhuma captura na pasta do firmware."))
         self.sem_capturas.setObjectName("texto_mudo")
@@ -256,7 +278,7 @@ class VisaoGeral(QWidget):
         self.atividade.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         self.atividade.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.atividade.setWordWrap(False)
-        self.atividade.setTextElideMode(Qt.TextElideMode.ElideRight)            # a linha inteira fica na dica
+        self.atividade.setTextElideMode(Qt.TextElideMode.ElideRight)  # a linha inteira fica na dica
         self.atividade.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.painel_da_atividade.corpo.addWidget(self.atividade, 1)
         self.painel_da_atividade.setMinimumHeight(150)
@@ -288,16 +310,22 @@ class VisaoGeral(QWidget):
             self.paginas.setCurrentWidget(self.conectada)
         elif estado in ("conectando", "confirmar_host", "pedir_senha"):
             alvo = str(c.destino) if c.destino is not None else traduzir("o simulador")
-            self.conectando.texto.setText(traduzir("A caminho de {}.").format(alvo) if estado == "conectando" else
-                                          traduzir("A conexão espera a sua resposta, no diálogo da conexão."))
+            self.conectando.texto.setText(
+                traduzir("A caminho de {}.").format(alvo)
+                if estado == "conectando"
+                else traduzir("A conexão espera a sua resposta, no diálogo da conexão.")
+            )
             self.conectando.texto.show()
             self.paginas.setCurrentWidget(self.conectando)
         elif estado == "bloqueada":
             conta = c.bloqueio.destino.conta if c.bloqueio is not None else ""
             self.falha.titulo.setText(traduzir("Conexão bloqueada"))
-            self.falha.texto.setText(traduzir(
-                "A placa em {} apresentou uma chave de host diferente da que este computador conhece, e nada foi "
-                "enviado a ela. Pode ser uma placa regravada, ou alguém no meio da conexão.").format(conta))
+            self.falha.texto.setText(
+                traduzir(
+                    "A placa em {} apresentou uma chave de host diferente da que este computador conhece, e nada foi "
+                    "enviado a ela. Pode ser uma placa regravada, ou alguém no meio da conexão."
+                ).format(conta)
+            )
             self.falha.texto.show()
             self.botao_de_tentar.setText(traduzir("Ver o que fazer"))
             self.paginas.setCurrentWidget(self.falha)
@@ -337,7 +365,9 @@ class VisaoGeral(QWidget):
             elif versao == s.firmware_do_aplicativo:
                 partes.append(traduzir("firmware {} (o deste aplicativo)").format(versao))
             else:
-                partes.append(traduzir("firmware {} (o deste aplicativo é {})").format(versao, s.firmware_do_aplicativo))
+                partes.append(
+                    traduzir("firmware {} (o deste aplicativo é {})").format(versao, s.firmware_do_aplicativo)
+                )
         self.subtitulo.setText(" · ".join(partes))
         simulada = c.simulada
         self.rotulo_do_cenario.setVisible(simulada)
@@ -381,8 +411,10 @@ class VisaoGeral(QWidget):
             self.pru.definir(traduzir("Ausente"), traduzir("sem a PRU0 no remoteproc"), "erro")
         else:
             texto, nivel = ESTADOS_DA_PRU.get(pru.get("estado"), (str(pru.get("estado") or "?"), "aviso"))
-            detalhes = [traduzir("protocolo {}").format(e.protocolo_da_pru) if e.protocolo_da_pru else "",
-                        str(pru.get("firmware") or "")]
+            detalhes = [
+                traduzir("protocolo {}").format(e.protocolo_da_pru) if e.protocolo_da_pru else "",
+                str(pru.get("firmware") or ""),
+            ]
             self.pru.definir(traduzir(texto), " · ".join(x for x in detalhes if x), nivel)
         disco = e.disco_bytes
         if disco is None:
@@ -393,8 +425,9 @@ class VisaoGeral(QWidget):
             detalhe = traduzir("livres de {}").format(formatar_bytes(total))
             if minutos is not None:
                 detalhe += " · " + traduzir("≈ {} a 400 kS/s").format(formatar_duracao(round(minutos) * 60))
-            self.cartao.definir(formatar_bytes(livre), detalhe, "aviso" if livre < 0.1 * total else "",
-                                uso=1 - livre / total)
+            self.cartao.definir(
+                formatar_bytes(livre), detalhe, "aviso" if livre < 0.1 * total else "", uso=1 - livre / total
+            )
         # A temperatura, se a placa tem o sensor (a imagem da BeagleBone Black não expõe um); senão, a carga.
         temperatura, carga = e.temperatura_c, e.carga
         detalhes = []
@@ -408,8 +441,9 @@ class VisaoGeral(QWidget):
             valor = traduzir("carga {}").format(decimal(f"{carga:.2f}"))
         else:
             valor = "—"
-        self.processador.definir(valor, " · ".join(detalhes),
-                                 "aviso" if temperatura is not None and temperatura >= 75 else "")
+        self.processador.definir(
+            valor, " · ".join(detalhes), "aviso" if temperatura is not None and temperatura >= 75 else ""
+        )
         self._preencher_a_aquisicao()
 
     def _preencher_a_aquisicao(self) -> None:
@@ -421,32 +455,45 @@ class VisaoGeral(QWidget):
             nome = PurePosixPath(ultima.arquivo).name
             quando = time.strftime("%d/%m %H:%M", time.localtime(ultima.inicio))
             if ultima.adc_mudo:
-                self.aquisicao.definir(traduzir("ADC mudo"), traduzir("em 0 na captura mais recente ({}, {})").format(
-                    nome, quando), "aviso")
+                self.aquisicao.definir(
+                    traduzir("ADC mudo"),
+                    traduzir("em 0 na captura mais recente ({}, {})").format(nome, quando),
+                    "aviso",
+                )
             elif ultima.canais_parados:
                 canais = ", ".join(str(canal) for canal, _codigo in ultima.canais_parados)
-                self.aquisicao.definir(traduzir("Sinal parado"), traduzir("canal {} na captura mais recente ({})").format(
-                    canais, nome), "aviso")
+                self.aquisicao.definir(
+                    traduzir("Sinal parado"),
+                    traduzir("canal {} na captura mais recente ({})").format(canais, nome),
+                    "aviso",
+                )
             else:
-                self.aquisicao.definir(traduzir("Com sinal"), traduzir("na captura mais recente ({}, {})").format(
-                    nome, quando))
+                self.aquisicao.definir(
+                    traduzir("Com sinal"), traduzir("na captura mais recente ({}, {})").format(nome, quando)
+                )
             self.aquisicao.setToolTip(" · ".join(ultima.problemas) or traduzir("O sinal mexeu em todos os canais."))
             return
         self.aquisicao.setToolTip("")
         capturas = self.saude.capturas
-        conferencias = [c for c in (capturas.capturas if capturas is not None else ())
-                        if PurePosixPath(c.arquivo).name.startswith("conferir")]
+        conferencias = [
+            c
+            for c in (capturas.capturas if capturas is not None else ())
+            if PurePosixPath(c.arquivo).name.startswith("conferir")
+        ]
         if capturas is None:
             self.aquisicao.definir("…", traduzir("lendo as capturas"))
         elif not conferencias:
-            self.aquisicao.definir("—", traduzir("nenhuma conferência na placa; a conferência curta do ADC chega com "
-                                                 "o Capturar"))
+            self.aquisicao.definir(
+                "—", traduzir("nenhuma conferência na placa; a conferência curta do ADC chega com o Capturar")
+            )
         else:
             ultima = max(conferencias, key=lambda c: c.inicio)
             nivel = "aviso" if ultima.problemas else ""
-            self.aquisicao.definir(time.strftime("%d/%m %H:%M", time.localtime(ultima.inicio)),
-                                   traduzir("a última conferência ({})").format(PurePosixPath(ultima.arquivo).name),
-                                   nivel)
+            self.aquisicao.definir(
+                time.strftime("%d/%m %H:%M", time.localtime(ultima.inicio)),
+                traduzir("a última conferência ({})").format(PurePosixPath(ultima.arquivo).name),
+                nivel,
+            )
 
     def _preencher_a_saude(self, e) -> None:
         s = self.saude
@@ -456,17 +503,18 @@ class VisaoGeral(QWidget):
             self.conferida.setText(traduzir("a conferência falhou"))
             self.conferida.setToolTip(frase(s.erro))
         elif s.conferida_em is not None:
-            self.conferida.setText(traduzir("conferida às {}").format(time.strftime("%H:%M:%S",
-                                                                                   time.localtime(s.conferida_em))))
+            self.conferida.setText(
+                traduzir("conferida às {}").format(time.strftime("%H:%M:%S", time.localtime(s.conferida_em)))
+            )
         while self.linhas_da_saude.count():
             widget = self.linhas_da_saude.takeAt(0).widget()
             if widget is not None:
-                widget.hide()                          # já fora da tela; o Qt o apaga na volta do laço
+                widget.hide()  # já fora da tela; o Qt o apaga na volta do laço
                 widget.deleteLater()
         self.linhas = {}
         for item in itens_da_placa(self.conexao, self.saude):
             if item.nivel == "ok" and item.chave in ("ferramentas", "overlays"):
-                continue                               # o detalhe disso fica no diagnóstico
+                continue  # o detalhe disso fica no diagnóstico
             self.linhas[item.chave] = LinhaDaSaude(item, self.corrigir.emit)
             self.linhas_da_saude.addWidget(self.linhas[item.chave])
 
@@ -476,9 +524,13 @@ class VisaoGeral(QWidget):
         self.tabela.setRowCount(len(lista))
         largura_do_selo = self.tabela.horizontalHeader().sectionSizeHint(5)
         for linha, c in enumerate(lista):
-            valores = [c.arquivo, time.strftime("%d/%m %H:%M", time.localtime(c.inicio)),
-                       formatar_duracao(c.duracao_s) if c.duracao_s else "—",
-                       formatar_si(c.taxa_hz, "S/s", 3) if c.taxa_hz else "—", formatar_bytes(c.bytes)]
+            valores = [
+                c.arquivo,
+                time.strftime("%d/%m %H:%M", time.localtime(c.inicio)),
+                formatar_duracao(c.duracao_s) if c.duracao_s else "—",
+                formatar_si(c.taxa_hz, "S/s", 3) if c.taxa_hz else "—",
+                formatar_bytes(c.bytes),
+            ]
             for coluna, valor in enumerate(valores):
                 item = QTableWidgetItem(valor)
                 item.setToolTip(c.titulo or c.arquivo)
@@ -486,12 +538,16 @@ class VisaoGeral(QWidget):
                     item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                 self.tabela.setItem(linha, coluna, item)
             n = len(c.problemas)
-            if self.transferencias is not None:              # onde ela está (como no B1), com a integridade na dica
+            if self.transferencias is not None:  # onde ela está (como no B1), com a integridade na dica
                 texto, nivel = estado_no_computador(self.transferencias, c)
                 selo = Selo("aviso" if n and nivel == "ok" else nivel, texto)
             else:
-                selo = Selo("aviso" if n else "ok", (traduzir("1 problema") if n == 1 else
-                                                     traduzir("{} problemas").format(n)) if n else traduzir("íntegra"))
+                selo = Selo(
+                    "aviso" if n else "ok",
+                    (traduzir("1 problema") if n == 1 else traduzir("{} problemas").format(n))
+                    if n
+                    else traduzir("íntegra"),
+                )
             selo.setToolTip("\n".join(c.problemas) or traduzir("íntegra"))
             selo.setAlignment(Qt.AlignmentFlag.AlignCenter)
             self.tabela.setCellWidget(linha, 5, selo)
@@ -502,8 +558,11 @@ class VisaoGeral(QWidget):
         if capturas is None:
             self.pasta_das_capturas.setText(traduzir("lendo…"))
         else:
-            self.pasta_das_capturas.setText(traduzir("{} · {}").format(
-                traduzir("{} captura(s)").format(capturas.total), formatar_bytes(capturas.bytes)))
+            self.pasta_das_capturas.setText(
+                traduzir("{} · {}").format(
+                    traduzir("{} captura(s)").format(capturas.total), formatar_bytes(capturas.bytes)
+                )
+            )
 
     def _nova_atividade(self, entrada: Entrada) -> None:
         texto = f"{entrada.hora}  {entrada.descricao}"
@@ -520,9 +579,13 @@ class VisaoGeral(QWidget):
 
 
 SECOES_QUE_CHEGAM = {
-    "manutencao": ("Manutenção", "chave", "v1.0",
-                   "Atualizar o firmware, o assistente de pinos e overlays, os logs filtrados, reiniciar e desligar "
-                   "com segurança."),
+    "manutencao": (
+        "Manutenção",
+        "chave",
+        "v1.0",
+        "Atualizar o firmware, o assistente de pinos e overlays, os logs filtrados, reiniciar e desligar "
+        "com segurança.",
+    ),
 }
 
 
@@ -531,6 +594,11 @@ class SecaoQueChega(EstadoVazio):
 
     def __init__(self, nome: str, parent: QWidget | None = None):
         titulo, nome_do_icone, versao, texto = SECOES_QUE_CHEGAM[nome]
-        super().__init__(traduzir("{}: chega na {}").format(traduzir(titulo), versao), traduzir(texto),
-                         icone_nome=nome_do_icone, largura_do_texto=LARGURA_DO_TEXTO_VAZIO, parent=parent)
+        super().__init__(
+            traduzir("{}: chega na {}").format(traduzir(titulo), versao),
+            traduzir(texto),
+            icone_nome=nome_do_icone,
+            largura_do_texto=LARGURA_DO_TEXTO_VAZIO,
+            parent=parent,
+        )
         self.setObjectName(f"secao_{nome}")

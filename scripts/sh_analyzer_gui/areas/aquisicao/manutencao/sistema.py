@@ -31,8 +31,14 @@ class PaginaDoSistema(QWidget):
 
     confirmar = Signal(str, object)
 
-    def __init__(self, sistema: SistemaDaPlaca, monitor: MonitorDaPlaca, captura_rodando=None, senha_padrao=None,
-                 parent: QWidget | None = None):
+    def __init__(
+        self,
+        sistema: SistemaDaPlaca,
+        monitor: MonitorDaPlaca,
+        captura_rodando=None,
+        senha_padrao=None,
+        parent: QWidget | None = None,
+    ):
         super().__init__(parent)
         self.setObjectName("pagina_do_sistema")
         self.sistema = sistema
@@ -53,16 +59,22 @@ class PaginaDoSistema(QWidget):
         self.cartao_da_acao = CartaoDaAcao(sistema, ACOES_DA_PAGINA)
         self.monitor = CartaoDoMonitor(monitor, captura_rodando)
         self.ligada_ha: QLabel | None = None
-        monitor.amostraNova.connect(self._andar_a_ligada)     # a "Ligada há" anda com o monitor (uma vez por s)
+        monitor.amostraNova.connect(self._andar_a_ligada)  # a "Ligada há" anda com o monitor (uma vez por s)
         self.monitor.pararCaptura.connect(lambda: self.confirmar.emit("parar_ler_adc", None))
 
         self.cartao_da_placa, self.corpo_da_placa = cartao(traduzir("A placa"))
         self.fatos: list[QWidget] = []
 
         self.cartao_da_energia, energia = cartao(traduzir("Energia"))
-        energia.addWidget(texto(traduzir(
-            "Desligar da tomada com o sistema ligado pode corromper o cartão. Desligue por aqui e espere o aviso de "
-            "que a placa sumiu; reiniciar faz o mesmo e volta sozinha, com a conexão (cerca de 1 min)."), "resumo_do_item"))
+        energia.addWidget(
+            texto(
+                traduzir(
+                    "Desligar da tomada com o sistema ligado pode corromper o cartão. Desligue por aqui e espere o aviso de "
+                    "que a placa sumiu; reiniciar faz o mesmo e volta sozinha, com a conexão (cerca de 1 min)."
+                ),
+                "resumo_do_item",
+            )
+        )
         self.reiniciar = Botao(traduzir("Reiniciar…"), "secundario", "girar")
         self.reiniciar.setObjectName("reiniciar_a_placa")
         self.reiniciar.clicked.connect(lambda: self.confirmar.emit("reiniciar", None))
@@ -87,8 +99,16 @@ class PaginaDoSistema(QWidget):
         self.senha = CartaoDaSenha(sistema, senha_padrao)
         for c in (self.cartao, self.servicos, self.rede, self.senha):
             c.confirmar.connect(self.confirmar.emit)
-        for w in (self.cartao_da_acao, self.cartao_da_placa, self.monitor, self.cartao, self.servicos, self.rede,
-                  self.senha, self.cartao_da_energia):
+        for w in (
+            self.cartao_da_acao,
+            self.cartao_da_placa,
+            self.monitor,
+            self.cartao,
+            self.servicos,
+            self.rede,
+            self.senha,
+            self.cartao_da_energia,
+        ):
             self.coluna.addWidget(w)
         self.coluna.addStretch(1)
         fora = QVBoxLayout(self)
@@ -115,8 +135,9 @@ class PaginaDoSistema(QWidget):
         if d is None:
             self.subtitulo.setText(traduzir("Lendo o sistema da placa…") if s.lendo else frase(s.erro))
         else:
-            self.subtitulo.setText(traduzir("O Linux da placa: o que roda, o cartão, os serviços, a rede, a senha e "
-                                            "a energia."))
+            self.subtitulo.setText(
+                traduzir("O Linux da placa: o que roda, o cartão, os serviços, a rede, a senha e a energia.")
+            )
             self._fatos(d)
         self._acao_mudou()
 
@@ -132,9 +153,12 @@ class PaginaDoSistema(QWidget):
             (traduzir("Kernel"), d.get("kernel") or ""),
             (traduzir("Ligada há"), ha_quanto_tempo(self.sistema.ligada_s)),
             (traduzir("Fuso horário"), d.get("fuso") or traduzir("não configurado (UTC)")),
-            (traduzir("Memória"), traduzir("{} disponível de {}").format(formatar_bytes(livre * 1024),
-                                                                       formatar_bytes(total * 1024))
-             if total and livre is not None else ""),
+            (
+                traduzir("Memória"),
+                traduzir("{} disponível de {}").format(formatar_bytes(livre * 1024), formatar_bytes(total * 1024))
+                if total and livre is not None
+                else "",
+            ),
         ]
         self.fatos = [fato(nome, valor) for nome, valor in fatos]
         self.ligada_ha = self.fatos[3].findChild(QLabel, "valor_do_fato")
@@ -152,4 +176,4 @@ class PaginaDoSistema(QWidget):
         self.monitor.parar.setEnabled(livre)
         a = self.sistema.acao
         if a is not None and a.nome == "parar_ler_adc" and a.estado == "feita":
-            self.monitor.monitor.ler_processos()        # o ler_adc parado some da lista
+            self.monitor.monitor.ler_processos()  # o ler_adc parado some da lista

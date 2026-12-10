@@ -69,14 +69,14 @@ class ContextoDaCadeia:
     um perfil escolhido."""
 
     taxa_hz: float
-    perfil_do_canal: object | None = None          # um api.PerfilSonda
+    perfil_do_canal: object | None = None  # um api.PerfilSonda
     media: float | None = None
-    problema_sonda: str = ""                       # por que a sonda registrada não pôde ser usada ('' se não houve)
+    problema_sonda: str = ""  # por que a sonda registrada não pôde ser usada ('' se não houve)
     carregar_perfil: Callable[[str], object] = field(default=api.carregar_perfil, repr=False, compare=False)
     ler_canal: Callable[[int, int, int], np.ndarray] | None = field(default=None, repr=False, compare=False)
     """``ler_canal(numero, a, b)``: as amostras ``[a, b)`` de outro canal da mesma captura, na unidade física (a
     :class:`Expressao`); None sem a captura."""
-    n_canais: int = 0                              # quantos canais a captura tem (os ``c0``… da expressão)
+    n_canais: int = 0  # quantos canais a captura tem (os ``c0``… da expressão)
 
 
 def _finito(valor) -> bool:
@@ -88,7 +88,7 @@ class Etapa:
     """Uma etapa da cadeia. ``ligada`` falsa: a etapa fica na cadeia, mas não é aplicada."""
 
     tipo: ClassVar[str] = ""
-    classe: ClassVar[str] = "afim"        # "afim" ou "memoria" (docs/gui-plan.md, 7.2)
+    classe: ClassVar[str] = "afim"  # "afim" ou "memoria" (docs/gui-plan.md, 7.2)
     ligada: bool = field(default=True, kw_only=True)
 
     def __post_init__(self) -> None:
@@ -111,8 +111,9 @@ class Etapa:
         se não se sabe)."""
         raise NotImplementedError
 
-    def aplicar_em(self, sinal: np.ndarray, contexto: ContextoDaCadeia, media: float | None,
-                   inicio: int | None) -> np.ndarray:
+    def aplicar_em(
+        self, sinal: np.ndarray, contexto: ContextoDaCadeia, media: float | None, inicio: int | None
+    ) -> np.ndarray:
         """:meth:`aplicar`, sabendo que ``sinal[0]`` é a amostra ``inicio`` do canal (None: não se sabe). Só a
         :class:`Expressao` precisa: ela lê os outros canais no mesmo lugar."""
         return self.aplicar(sinal, contexto, media)
@@ -157,12 +158,18 @@ class Filtro(Etapa):
         if len(self.cortes) != esperados:
             raise EtapaInvalida(f"o filtro {self.nome} tem {esperados} corte(s), não {len(self.cortes)}")
         if esperados == 2 and not self.cortes[0] < self.cortes[1]:
-            raise EtapaInvalida(f"o corte inferior ({self.cortes[0]:g} Hz) precisa ser menor que o superior "
-                                f"({self.cortes[1]:g} Hz)")
-        if not (isinstance(self.ordem, int) and not isinstance(self.ordem, bool)
-                and 1 <= self.ordem <= api.ORDEM_MAXIMA_DO_FILTRO):
-            raise EtapaInvalida(f"a ordem do filtro precisa ser um inteiro de 1 a {api.ORDEM_MAXIMA_DO_FILTRO} "
-                                f"(recebido {self.ordem!r})")
+            raise EtapaInvalida(
+                f"o corte inferior ({self.cortes[0]:g} Hz) precisa ser menor que o superior ({self.cortes[1]:g} Hz)"
+            )
+        if not (
+            isinstance(self.ordem, int)
+            and not isinstance(self.ordem, bool)
+            and 1 <= self.ordem <= api.ORDEM_MAXIMA_DO_FILTRO
+        ):
+            raise EtapaInvalida(
+                f"a ordem do filtro precisa ser um inteiro de 1 a {api.ORDEM_MAXIMA_DO_FILTRO} "
+                f"(recebido {self.ordem!r})"
+            )
 
     @property
     def nome(self) -> str:
@@ -209,7 +216,7 @@ def _margem_do_filtro(filtro: str, cortes: tuple[float, ...], ordem: int, taxa_h
     h = np.abs(sosfiltfilt(sos, impulso))
     # A soma de |h| a partir de cada distância do centro (os dois lados juntos).
     por_distancia = h[meio:].copy()
-    por_distancia[1:] += h[meio - 1::-1]
+    por_distancia[1:] += h[meio - 1 :: -1]
     cauda = np.cumsum(por_distancia[::-1])[::-1]
     dentro = np.nonzero(cauda <= TOLERANCIA_DO_FILTRO * cauda[0])[0]
     return int(min(dentro[0] if len(dentro) else meio, MARGEM_MAXIMA))
@@ -252,10 +259,14 @@ class CorrecaoSonda(Etapa):
         if self.perfil_usado(contexto) is not None:
             return None
         if contexto.problema_sonda:
-            return ("a correção de sonda automática não muda nada: a sonda registrada no canal não pôde ser usada "
-                    "(escolha um perfil)")
-        return ("a correção de sonda automática não tem o que aplicar: a captura não registra uma sonda para este "
-                "canal (escolha um perfil)")
+            return (
+                "a correção de sonda automática não muda nada: a sonda registrada no canal não pôde ser usada "
+                "(escolha um perfil)"
+            )
+        return (
+            "a correção de sonda automática não tem o que aplicar: a captura não registra uma sonda para este "
+            "canal (escolha um perfil)"
+        )
 
     def aplicar(self, sinal, contexto, media):
         perfil = self.perfil_usado(contexto)
@@ -346,12 +357,16 @@ class Integrar(Etapa):
 
     def validar(self, contexto: ContextoDaCadeia) -> None:
         if self.corte_hz >= contexto.taxa_hz / 2:
-            raise api.ErroSHAN(f"o corte do integrador ({_hz(self.corte_hz)}) tem de ficar abaixo da Nyquist "
-                               f"({_hz(contexto.taxa_hz / 2)})")
+            raise api.ErroSHAN(
+                f"o corte do integrador ({_hz(self.corte_hz)}) tem de ficar abaixo da Nyquist "
+                f"({_hz(contexto.taxa_hz / 2)})"
+            )
         if self._margem(contexto.taxa_hz) > MARGEM_MAXIMA:
             minimo = INTEGRAL_DECAIMENTO * contexto.taxa_hz / (2 * math.pi * MARGEM_MAXIMA)
-            raise api.ErroSHAN(f"o corte do integrador é baixo demais para esta taxa: o mínimo é {minimo:.3g} Hz (a "
-                               "memória dele passaria de 10 s de amostras)")
+            raise api.ErroSHAN(
+                f"o corte do integrador é baixo demais para esta taxa: o mínimo é {minimo:.3g} Hz (a "
+                "memória dele passaria de 10 s de amostras)"
+            )
 
     def _margem(self, taxa_hz: float) -> int:
         return math.ceil(INTEGRAL_DECAIMENTO * taxa_hz / (2 * math.pi * self.corte_hz)) + 1
@@ -464,7 +479,9 @@ class Envoltoria(Etapa):
     def __post_init__(self) -> None:
         super().__post_init__()
         if not _finito(self.freq_min_hz) or self.freq_min_hz <= 0:
-            raise EtapaInvalida(f"a frequência mínima da envoltória precisa ser positiva (recebido {self.freq_min_hz!r})")
+            raise EtapaInvalida(
+                f"a frequência mínima da envoltória precisa ser positiva (recebido {self.freq_min_hz!r})"
+            )
         object.__setattr__(self, "freq_min_hz", float(self.freq_min_hz))
 
     def meio(self, taxa_hz: float) -> int:
@@ -472,11 +489,14 @@ class Envoltoria(Etapa):
 
     def validar(self, contexto: ContextoDaCadeia) -> None:
         if self.freq_min_hz >= contexto.taxa_hz / 4:
-            raise api.ErroSHAN(f"a frequência mínima da envoltória ({_hz(self.freq_min_hz)}) tem de ficar abaixo de um "
-                               f"quarto da taxa ({_hz(contexto.taxa_hz / 4)})")
+            raise api.ErroSHAN(
+                f"a frequência mínima da envoltória ({_hz(self.freq_min_hz)}) tem de ficar abaixo de um "
+                f"quarto da taxa ({_hz(contexto.taxa_hz / 4)})"
+            )
         if self.meio(contexto.taxa_hz) > MARGEM_MAXIMA:
-            raise api.ErroSHAN("a frequência mínima da envoltória é baixa demais para esta taxa (o FIR passaria de "
-                               "10 s de amostras)")
+            raise api.ErroSHAN(
+                "a frequência mínima da envoltória é baixa demais para esta taxa (o FIR passaria de 10 s de amostras)"
+            )
 
     def margem(self, contexto: ContextoDaCadeia) -> int:
         self.validar(contexto)
@@ -541,7 +561,7 @@ class FrequenciaInstantanea(Etapa):
         if len(subidas) < 2:
             return np.full(n, self.nominal_hz)
         y0, y1 = x[subidas], x[subidas + 1]
-        instantes = subidas + y0 / (y0 - y1)                  # em amostras: a reta entre as duas
+        instantes = subidas + y0 / (y0 - y1)  # em amostras: a reta entre as duas
         periodos = np.diff(instantes)
         meios = instantes[:-1] + periodos / 2
         f = float(contexto.taxa_hz) / periodos
@@ -595,8 +615,10 @@ class Expressao(Etapa):
             raise api.ErroSHAN("a expressão usa outros canais, e aqui não há a captura para lê-los")
         fora = [c for c in self.canais if c >= contexto.n_canais]
         if fora:
-            raise api.ErroSHAN(f"a expressão usa c{fora[0]}, e a captura tem {contexto.n_canais} canal(is) "
-                               f"(c0 a c{contexto.n_canais - 1})")
+            raise api.ErroSHAN(
+                f"a expressão usa c{fora[0]}, e a captura tem {contexto.n_canais} canal(is) "
+                f"(c0 a c{contexto.n_canais - 1})"
+            )
 
     def ganho_dc(self, contexto: ContextoDaCadeia) -> float:
         return self._conta.ganho_em_a
@@ -618,8 +640,10 @@ class Expressao(Etapa):
         ruins = ~np.isfinite(y)
         if ruins.any():
             y = np.where(ruins, 0.0, y)
-            _avisar(f"a expressão {self.expressao} não deu número em {int(ruins.sum())} amostra(s) (uma divisão por "
-                    "zero, o log de um negativo): ficaram em 0")
+            _avisar(
+                f"a expressão {self.expressao} não deu número em {int(ruins.sum())} amostra(s) (uma divisão por "
+                "zero, o log de um negativo): ficaram em 0"
+            )
         return y
 
     def unidade(self, entrada: str) -> str:
@@ -632,8 +656,20 @@ class Expressao(Etapa):
         return {**super().para_dict(), "expressao": self.expressao, "unidade_da_saida": self.unidade_da_saida}
 
 
-TIPOS_DE_ETAPA: dict[str, type[Etapa]] = {c.tipo: c for c in (Filtro, CorrecaoSonda, RemoverDC, Derivar, Integrar,
-                                                               RMSMovel, Envoltoria, FrequenciaInstantanea, Expressao)}
+TIPOS_DE_ETAPA: dict[str, type[Etapa]] = {
+    c.tipo: c
+    for c in (
+        Filtro,
+        CorrecaoSonda,
+        RemoverDC,
+        Derivar,
+        Integrar,
+        RMSMovel,
+        Envoltoria,
+        FrequenciaInstantanea,
+        Expressao,
+    )
+}
 
 
 def etapa_de_dict(dados) -> Etapa:
@@ -705,13 +741,18 @@ class Cadeia:
         (um corte acima da Nyquist, um perfil que falta)."""
         x = np.asarray(sinal, dtype=np.float64)
         media = contexto.media
-        nao_linear = None                       # a primeira etapa sem ganho em DC (a média do canal se perde nela)
+        nao_linear = None  # a primeira etapa sem ganho em DC (a média do canal se perde nela)
         with api.capturar_avisos() as avisos:
             for etapa in self.ligadas:
                 etapa.validar(contexto)
                 if isinstance(etapa, RemoverDC) and nao_linear is not None:
-                    avisos.append(api.Aviso("aviso", f"o −DC depois de {nao_linear} tira a média do trecho, e não a "
-                                                     "do canal inteiro: ela muda com o trecho"))
+                    avisos.append(
+                        api.Aviso(
+                            "aviso",
+                            f"o −DC depois de {nao_linear} tira a média do trecho, e não a "
+                            "do canal inteiro: ela muda com o trecho",
+                        )
+                    )
                 x = etapa.aplicar_em(x, contexto, media, inicio)
                 ganho = etapa.ganho_dc(contexto)
                 if not math.isfinite(ganho) and nao_linear is None:
@@ -728,8 +769,9 @@ class Cadeia:
             entrada = etapa.unidade(entrada)
         return entrada
 
-    def previa(self, ler: Callable[[int, int], np.ndarray], n_total: int, inicio: int, fim: int,
-               contexto: ContextoDaCadeia) -> SinalTransformado:
+    def previa(
+        self, ler: Callable[[int, int], np.ndarray], n_total: int, inicio: int, fim: int, contexto: ContextoDaCadeia
+    ) -> SinalTransformado:
         """As amostras ``[inicio, fim)`` depois da cadeia, lendo só a janela com a margem de cada lado:
         ``ler(a, b)`` dá as amostras ``[a, b)`` do canal, na unidade física."""
         if not 0 <= inicio <= fim <= n_total:
@@ -737,11 +779,18 @@ class Cadeia:
         m = self.margem(contexto)
         a, b = max(0, inicio - m), min(n_total, fim + m)
         r = self.aplicar(ler(a, b), contexto, a)
-        return SinalTransformado(r.valores[inicio - a:fim - a], r.avisos)
+        return SinalTransformado(r.valores[inicio - a : fim - a], r.avisos)
 
-    def em_blocos(self, ler: Callable[[int, int], np.ndarray], n_total: int, contexto: ContextoDaCadeia, *,
-                  bloco: int = BLOCO_PADRAO, progresso: Callable[[float], None] | None = None,
-                  cancelado: Callable[[], bool] | None = None) -> Iterator[tuple[int, np.ndarray]]:
+    def em_blocos(
+        self,
+        ler: Callable[[int, int], np.ndarray],
+        n_total: int,
+        contexto: ContextoDaCadeia,
+        *,
+        bloco: int = BLOCO_PADRAO,
+        progresso: Callable[[float], None] | None = None,
+        cancelado: Callable[[], bool] | None = None,
+    ) -> Iterator[tuple[int, np.ndarray]]:
         """O sinal inteiro depois da cadeia, bloco a bloco: ``(início, valores)`` de ``bloco`` amostras (o último,
         o que sobrar), cada um lido com a margem da cadeia e com as bordas descartadas. ``cancelado()`` é conferido
         antes de cada bloco (cancelado, levanta ``api.Cancelado``)."""

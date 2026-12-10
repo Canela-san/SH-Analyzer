@@ -62,11 +62,11 @@ class UenvEstranho(ValueError):
 
 @dataclass(frozen=True)
 class Linha:
-    texto: str                              # a linha como está, sem o fim
-    tipo: str                               # "vazia", "comentario", "chave"
+    texto: str  # a linha como está, sem o fim
+    tipo: str  # "vazia", "comentario", "chave"
     chave: str = ""
     valor: str = ""
-    comentada: str = ""                     # num comentário "#chave=valor": a chave (para descomentar)
+    comentada: str = ""  # num comentário "#chave=valor": a chave (para descomentar)
 
 
 def _ler_linha(texto: str) -> Linha:
@@ -118,13 +118,14 @@ def overlay_sugerido(dtbos: list[str], kernel: str | None) -> str | None:
 
 @dataclass(frozen=True)
 class Mudanca:
-    nome: str                               # ORDEM
+    nome: str  # ORDEM
     titulo: str
     porque: str
-    necessaria: bool = True                 # marcada de saída; a opcional, desmarcada
+    necessaria: bool = True  # marcada de saída; a opcional, desmarcada
 
 
 # ------------------------------------------------------------------ as mudanças, linha a linha
+
 
 def _ativas(linhas: list[Linha], chave: str) -> list[int]:
     return [i for i, linha in enumerate(linhas) if linha.tipo == "chave" and linha.chave == chave]
@@ -141,9 +142,12 @@ def _comentadas(linhas: list[Linha], chave: str, valor: str | None = None) -> li
 
 def _inserir_perto(linhas: list[Linha], nova: Linha, vizinhas: tuple[str, ...]) -> None:
     """Põe ``nova`` depois da última linha (ativa ou comentada) de uma das chaves ``vizinhas``; sem nenhuma, no fim."""
-    perto = [i for i, linha in enumerate(linhas)
-             if (linha.tipo == "chave" and linha.chave in vizinhas) or (linha.tipo == "comentario"
-                                                                         and linha.comentada in vizinhas)]
+    perto = [
+        i
+        for i, linha in enumerate(linhas)
+        if (linha.tipo == "chave" and linha.chave in vizinhas)
+        or (linha.tipo == "comentario" and linha.comentada in vizinhas)
+    ]
     if perto:
         linhas.insert(perto[-1] + 1, nova)
     else:
@@ -171,8 +175,13 @@ def _comentar(linhas: list[Linha], i: int) -> None:
     linhas[i] = Linha("#" + linha.texto, "comentario", comentada=linha.chave)
 
 
-VIZINHAS_DOS_OVERLAYS = ("disable_uboot_overlay_emmc", "disable_uboot_overlay_video", "disable_uboot_overlay_audio",
-                         "disable_uboot_overlay_wireless", "disable_uboot_overlay_adc")
+VIZINHAS_DOS_OVERLAYS = (
+    "disable_uboot_overlay_emmc",
+    "disable_uboot_overlay_video",
+    "disable_uboot_overlay_audio",
+    "disable_uboot_overlay_wireless",
+    "disable_uboot_overlay_adc",
+)
 
 
 def _mudar(linhas: list[Linha], nome: str, contexto: dict) -> None:
@@ -216,35 +225,72 @@ def propor(texto: str, kernel: str | None, dtbos: list[str]) -> list[Mudanca]:
     """As mudanças que a PRU precisa neste ``uEnv.txt`` (as necessárias) e a opcional do vídeo (ver o módulo).
     ``UenvEstranho`` num arquivo que o assistente não reconhece."""
     linhas = ler_o_uenv(texto)
-    for chave in ("enable_uboot_overlays", "disable_uboot_overlay_audio", "disable_uboot_overlay_video",
-                  "uboot_overlay_pru", "enable_uboot_cape_universal", "optargs", "cmdline"):
+    for chave in (
+        "enable_uboot_overlays",
+        "disable_uboot_overlay_audio",
+        "disable_uboot_overlay_video",
+        "uboot_overlay_pru",
+        "enable_uboot_cape_universal",
+        "optargs",
+        "cmdline",
+    ):
         if len(_ativas(linhas, chave)) > 1:
             raise UenvEstranho(f"a chave {chave} está ativa em mais de uma linha (o assistente não escolhe qual vale)")
     u = chaves(linhas)
     mudancas = []
     if u.get("enable_uboot_overlays") != "1":
-        mudancas.append(Mudanca("overlays", "Ligar os overlays do u-boot (enable_uboot_overlays=1)",
-                                "Sem ele, o u-boot não aplica overlay nenhum: nem o da PRU."))
+        mudancas.append(
+            Mudanca(
+                "overlays",
+                "Ligar os overlays do u-boot (enable_uboot_overlays=1)",
+                "Sem ele, o u-boot não aplica overlay nenhum: nem o da PRU.",
+            )
+        )
     if u.get("disable_uboot_overlay_audio") != "1":
-        mudancas.append(Mudanca("audio", "Desligar o áudio do HDMI (disable_uboot_overlay_audio=1)",
-                                "O áudio do HDMI usa o McASP0, que disputa P9_28, P9_29 e P9_31 com a PRU."))
+        mudancas.append(
+            Mudanca(
+                "audio",
+                "Desligar o áudio do HDMI (disable_uboot_overlay_audio=1)",
+                "O áudio do HDMI usa o McASP0, que disputa P9_28, P9_29 e P9_31 com a PRU.",
+            )
+        )
     sugerido = overlay_sugerido(dtbos, kernel)
     if sugerido is not None and u.get("uboot_overlay_pru") != f"/lib/firmware/{sugerido}.dtbo":
         atual = u.get("uboot_overlay_pru")
-        mudancas.append(Mudanca("pru", f"O overlay da PRU do kernel {kernel} ({sugerido})",
-                                "O ler_adc usa o remoteproc da PRU0; hoje o uEnv.txt "
-                                + (f"carrega {atual.rsplit('/', 1)[-1]}." if atual else "não carrega overlay da PRU.")))
+        mudancas.append(
+            Mudanca(
+                "pru",
+                f"O overlay da PRU do kernel {kernel} ({sugerido})",
+                "O ler_adc usa o remoteproc da PRU0; hoje o uEnv.txt "
+                + (f"carrega {atual.rsplit('/', 1)[-1]}." if atual else "não carrega overlay da PRU."),
+            )
+        )
     if u.get("enable_uboot_cape_universal") != "1":
-        mudancas.append(Mudanca("cape", "Ligar o cape universal (enable_uboot_cape_universal=1)",
-                                "É ele que deixa o config-pin pôr os pinos no modo da PRU."))
+        mudancas.append(
+            Mudanca(
+                "cape",
+                "Ligar o cape universal (enable_uboot_cape_universal=1)",
+                "É ele que deixa o config-pin pôr os pinos no modo da PRU.",
+            )
+        )
     if not _tem_mem(u):
-        mudancas.append(Mudanca("mem", "Reservar a memória dos buffers (mem=496M)",
-                                "Os 16 MB do fim da DDR (0x9F000000) ficam fora do Linux, para a PRU escrever as "
-                                "amostras; sem isso, ela escreveria por cima do sistema."))
+        mudancas.append(
+            Mudanca(
+                "mem",
+                "Reservar a memória dos buffers (mem=496M)",
+                "Os 16 MB do fim da DDR (0x9F000000) ficam fora do Linux, para a PRU escrever as "
+                "amostras; sem isso, ela escreveria por cima do sistema.",
+            )
+        )
     if u.get("disable_uboot_overlay_video") != "1":
-        mudancas.append(Mudanca("video", "Desligar o vídeo do HDMI (disable_uboot_overlay_video=1)",
-                                "Opcional: libera P8_27 a P8_46, se um dia a PRU precisar deles (a placa fica sem o "
-                                "vídeo do HDMI).", necessaria=False))
+        mudancas.append(
+            Mudanca(
+                "video",
+                "Desligar o vídeo do HDMI (disable_uboot_overlay_video=1)",
+                "Opcional: libera P8_27 a P8_46, se um dia a PRU precisar deles (a placa fica sem o vídeo do HDMI).",
+                necessaria=False,
+            )
+        )
     return mudancas
 
 
@@ -287,8 +333,11 @@ def aplicar(texto: str, nomes, kernel: str | None, dtbos: list[str]) -> str:
 
 def diff(antes: str, depois: str) -> str:
     """O diff unificado (para mostrar e para o registro)."""
-    return "".join(difflib.unified_diff(antes.splitlines(keepends=True), depois.splitlines(keepends=True),
-                                        CAMINHO, CAMINHO + " (novo)", n=1))
+    return "".join(
+        difflib.unified_diff(
+            antes.splitlines(keepends=True), depois.splitlines(keepends=True), CAMINHO, CAMINHO + " (novo)", n=1
+        )
+    )
 
 
 def sha256(texto: str) -> str:
@@ -313,26 +362,36 @@ def roteiro_de_gravar(sha_lido: str, carimbo: str | None = None) -> str:
     senha. ``carimbo``: a data da cópia, do relógio deste computador (o da placa pode estar errado)."""
     carimbo = carimbo or time.strftime("%Y%m%d-%H%M%S")
     raiz = '"${SHAN_RAIZ:-}"'
-    root = _GRAVAR_COMO_ROOT.replace("{mudou}", str(SAIDA_MUDOU)).replace("{sem_copia}", str(SAIDA_SEM_COPIA)) \
+    root = (
+        _GRAVAR_COMO_ROOT.replace("{mudou}", str(SAIDA_MUDOU))
+        .replace("{sem_copia}", str(SAIDA_SEM_COPIA))
         .replace("{sem_gravar}", str(SAIDA_SEM_GRAVAR))
-    return com_sudo(f"sh -c {shlex.quote(root)} sh {raiz}{CAMINHO} {shlex.quote(sha_lido)} "
-                    f"{raiz}{shlex.quote(CAMINHO.rsplit('/', 1)[0] + '/' + PREFIXO_DAS_COPIAS + carimbo)}")
+    )
+    return com_sudo(
+        f"sh -c {shlex.quote(root)} sh {raiz}{CAMINHO} {shlex.quote(sha_lido)} "
+        f"{raiz}{shlex.quote(CAMINHO.rsplit('/', 1)[0] + '/' + PREFIXO_DAS_COPIAS + carimbo)}"
+    )
 
 
 @dataclass(frozen=True)
 class Gravado:
-    copia: str                              # o caminho da cópia de segurança na placa
+    copia: str  # o caminho da cópia de segurança na placa
     sha256: str
 
 
-async def gravar(conexao: ConexaoSSH, novo: str, sha_lido: str, senha_do_sudo: str,
-                 carimbo: str | None = None) -> Gravado:
+async def gravar(
+    conexao: ConexaoSSH, novo: str, sha_lido: str, senha_do_sudo: str, carimbo: str | None = None
+) -> Gravado:
     """Grava ``novo`` no ``/boot/uEnv.txt`` da placa (ver o módulo). ``ErroDaPlaca`` se ele mudou depois de lido,
     se a cópia ou a gravação falharam, ou se o que ficou não é o texto novo."""
-    ler_o_uenv(novo)                        # nunca grava o que o próprio assistente não reconheceria
+    ler_o_uenv(novo)  # nunca grava o que o próprio assistente não reconheceria
     carimbo = carimbo or time.strftime("%Y%m%d-%H%M%S")
-    r = await conexao.executar(roteiro_de_gravar(sha_lido, carimbo), entrada=senha_do_sudo + "\n" + novo,
-                               tempo_limite=60, descricao="gravar o /boot/uEnv.txt (sudo, com a cópia de segurança)")
+    r = await conexao.executar(
+        roteiro_de_gravar(sha_lido, carimbo),
+        entrada=senha_do_sudo + "\n" + novo,
+        tempo_limite=60,
+        descricao="gravar o /boot/uEnv.txt (sudo, com a cópia de segurança)",
+    )
     if r.codigo == SAIDA_SENHA_RECUSADA:
         raise ErroDoSudo("a placa recusou a senha do sudo", senha_recusada=True)
     if r.codigo == SAIDA_SEM_DIRETORIO:
@@ -340,12 +399,14 @@ async def gravar(conexao: ConexaoSSH, novo: str, sha_lido: str, senha_do_sudo: s
     if r.codigo == SAIDA_MUDOU:
         raise ErroDaPlaca("o /boot/uEnv.txt mudou na placa depois de lido: leia de novo antes de gravar")
     if r.codigo != 0:
-        raise ErroDaPlaca(f"o /boot/uEnv.txt não foi gravado (código {r.codigo}): "
-                          f"{(r.erro or r.saida).strip()[-300:] or 'sem saída'}")
+        raise ErroDaPlaca(
+            f"o /boot/uEnv.txt não foi gravado (código {r.codigo}): {(r.erro or r.saida).strip()[-300:] or 'sem saída'}"
+        )
     gravado = r.saida.strip().splitlines()[-1] if r.saida.strip() else ""
     if gravado != sha256(novo):
-        raise ErroDaPlaca("o /boot/uEnv.txt gravado não é o texto novo (o hash não bate): confira-o antes de "
-                          "reiniciar a placa")
+        raise ErroDaPlaca(
+            "o /boot/uEnv.txt gravado não é o texto novo (o hash não bate): confira-o antes de reiniciar a placa"
+        )
     return Gravado(f"{CAMINHO.rsplit('/', 1)[0]}/{PREFIXO_DAS_COPIAS}{carimbo}", gravado)
 
 

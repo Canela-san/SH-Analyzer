@@ -68,10 +68,10 @@ class Traco(QObject):
 class Vista(QObject):
     """Um gráfico (por enquanto, o de tempo) com os seus traços, em ordem (a da legenda)."""
 
-    tracoEntrou = Signal(object, object, int)     # vista, traço, posição
+    tracoEntrou = Signal(object, object, int)  # vista, traço, posição
     tracoSaiu = Signal(object, object, int)
-    tracoMudou = Signal(object, object)           # traço, campos (o repasse do Traco.mudou)
-    mudou = Signal(object, object)                # vista, campos
+    tracoMudou = Signal(object, object)  # traço, campos (o repasse do Traco.mudou)
+    mudou = Signal(object, object)  # vista, campos
 
     def __init__(self, nome: str, tipo: str = "tempo", id: str | None = None, opcoes=None):
         super().__init__()
@@ -85,7 +85,7 @@ class Vista(QObject):
         self._opcoes = (opcoes or OPCOES_DO_TIPO[tipo]()) if tipo in OPCOES_DO_TIPO else None
         self._nome = nome.strip()
         self._tracos: list[Traco] = []
-        self._anotacoes: tuple = ()             # ``dados.anotacoes.Anotacao``: o texto, a seta, a região, a cota
+        self._anotacoes: tuple = ()  # ``dados.anotacoes.Anotacao``: o texto, a seta, a região, a cota
 
     @property
     def nome(self) -> str:
@@ -157,8 +157,8 @@ class FonteDoProjeto(QObject):
     achado. Os traços dela ficam no projeto, sem desenho, e voltam quando a captura for localizada; ao salvar, ela
     é gravada como estava."""
 
-    piramidesProntas = Signal(object)            # a fonte
-    estadoMudou = Signal(object)                 # a fonte: a pirâmide andou, a integridade foi conferida
+    piramidesProntas = Signal(object)  # a fonte
+    estadoMudou = Signal(object)  # a fonte: a pirâmide andou, a integridade foi conferida
 
     INTEGRIDADES = ("pendente", "conferindo", "confere", "nao_confere", "sem_crc", "erro")
 
@@ -170,12 +170,13 @@ class FonteDoProjeto(QObject):
         self.fonte = fonte
         self.origem = origem
         self.piramides: list | None = None
-        self.progresso_da_piramide: float | None = None     # None: sem construção em andamento
+        self.progresso_da_piramide: float | None = None  # None: sem construção em andamento
         self.integridade = "pendente"
         # O pacote .zpaq.tar de onde a captura foi extraída (o caminho dele e o nome dela lá dentro), ou None: o
         # projeto o guarda, e a reextrai quando o cache dos pacotes foi limpo.
-        self.pacote: tuple[str, str] | None = (origem.pacote, origem.membro) if origem is not None and \
-            getattr(origem, "pacote", "") else None
+        self.pacote: tuple[str, str] | None = (
+            (origem.pacote, origem.membro) if origem is not None and getattr(origem, "pacote", "") else None
+        )
 
     @classmethod
     def ausente(cls, origem: FonteSalva) -> FonteDoProjeto:
@@ -237,15 +238,15 @@ class Projeto(QObject):
     fonteSaiu = Signal(object, int)
     vistaEntrou = Signal(object, int)
     vistaSaiu = Signal(object, int)
-    vistaMoveu = Signal(object, int, int)         # vista, de onde, para onde (a ordem das abas)
-    tracoEntrou = Signal(object, object, int)     # vista, traço, posição
+    vistaMoveu = Signal(object, int, int)  # vista, de onde, para onde (a ordem das abas)
+    tracoEntrou = Signal(object, object, int)  # vista, traço, posição
     tracoSaiu = Signal(object, object, int)
-    tracoMudou = Signal(object, object)           # traço, campos
-    vistaMudou = Signal(object, object)           # vista, campos
+    tracoMudou = Signal(object, object)  # traço, campos
+    vistaMudou = Signal(object, object)  # vista, campos
     modificadoMudou = Signal(bool)
     nomeMudou = Signal(str)
-    modelosMudaram = Signal()                     # os modelos de captura da Aquisição
-    figurasMudaram = Signal()                     # as figuras (a área Figuras)
+    modelosMudaram = Signal()  # os modelos de captura da Aquisição
+    figurasMudaram = Signal()  # as figuras (a área Figuras)
 
     def __init__(self, caminho: Path | None = None):
         super().__init__()
@@ -420,8 +421,12 @@ class Projeto(QObject):
         return indice
 
     def _repasses(self, vista: Vista):
-        return ((vista.tracoEntrou, self.tracoEntrou), (vista.tracoSaiu, self.tracoSaiu),
-                (vista.tracoMudou, self.tracoMudou), (vista.mudou, self.vistaMudou))
+        return (
+            (vista.tracoEntrou, self.tracoEntrou),
+            (vista.tracoSaiu, self.tracoSaiu),
+            (vista.tracoMudou, self.tracoMudou),
+            (vista.mudou, self.vistaMudou),
+        )
 
     def _limpo_mudou(self, limpo: bool) -> None:
         # A pilha se limpa ao ser destruída, com o projeto já no meio da destruição.

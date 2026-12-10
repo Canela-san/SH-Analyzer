@@ -104,7 +104,7 @@ def validar_simbolo(simbolo: str) -> str:
         raise UnidadeInvalida(f"a unidade tem mais de {TAMANHO_MAXIMO} caracteres")
     if any(unicodedata.category(c).startswith("C") for c in limpo):
         raise UnidadeInvalida("a unidade tem um caractere de controle")
-    if any(c.isspace() for c in limpo):     # os campos leem "1,5 kPa" sem os espaços: a unidade não pode ter um
+    if any(c.isspace() for c in limpo):  # os campos leem "1,5 kPa" sem os espaços: a unidade não pode ter um
         raise UnidadeInvalida("a unidade não pode ter espaços (use N·m, m/s)")
     return limpo
 
@@ -167,8 +167,9 @@ def _procurar_em(lista: tuple[Unidade, ...], simbolo: str) -> Unidade | None:
     base = next((u for u in lista if u.simbolo == simbolo[1:]), None)
     if base is None or not base.prefixos:
         return None
-    return Unidade(simbolo, base.grandeza, base.familia, base.a * 10.0 ** PREFIXOS_DO_SI[simbolo[0]], base.b,
-                   prefixos=False)
+    return Unidade(
+        simbolo, base.grandeza, base.familia, base.a * 10.0 ** PREFIXOS_DO_SI[simbolo[0]], base.b, prefixos=False
+    )
 
 
 def da_mesma_familia(simbolo: str) -> tuple[str, ...]:

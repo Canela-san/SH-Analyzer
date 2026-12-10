@@ -38,8 +38,8 @@ class SerieDoTempo:
     deslocamento: float = 0.0
     inicio: int = 0
     tracejado: bool = False
-    grandeza: str = ""                  # a do canal ("tensão"), quando a unidade não a diz (uma unidade digitada)
-    traco: str = ""                     # o id do traço na vista (o estilo dele no painel)
+    grandeza: str = ""  # a do canal ("tensão"), quando a unidade não a diz (uma unidade digitada)
+    traco: str = ""  # o id do traço na vista (o estilo dele no painel)
 
     def __post_init__(self) -> None:
         if not (self.taxa_hz > 0 and math.isfinite(self.taxa_hz)):
@@ -59,7 +59,7 @@ class SerieDoEspectro:
     rotulo_y: str = ""
     frequencia_log: bool = False
     tracejado: bool = False
-    traco: str = ""                     # o id do traço de tempo de que ele veio (o estilo dele no painel)
+    traco: str = ""  # o id do traço de tempo de que ele veio (o estilo dele no painel)
 
 
 class DadosDaFigura(Protocol):
@@ -81,18 +81,25 @@ class DadosColhidos:
         self._espectros: dict[int, list[SerieDoEspectro]] = {}
         self._janela: dict[int, tuple[float, float] | None] = {}
         self._generico: dict[int, GraficoGenerico | None] = {}
-        self._ids: dict[int, str] = {}                 # id(vista) -> vista.id (a assinatura)
+        self._ids: dict[int, str] = {}  # id(vista) -> vista.id (a assinatura)
 
     def assinatura(self) -> tuple:
         """O que identifica os dados colhidos, com os vetores pela identidade: dois desenhos com a mesma assinatura
         leem os mesmos números (o retoque da página, ``dados/retoque.py``, só vale assim). O gráfico genérico,
         lido de novo da vista a cada vez, nunca se repete."""
+
         def chave(k):
             return (self._ids.get(k[0], k[0]), *k[1:]) if isinstance(k, tuple) else self._ids.get(k, k)
 
-        return tuple((nome, tuple(sorted(((repr(chave(k)), _assinar(v)) for k, v in d.items()), key=lambda c: c[0])))
-                     for nome, d in (("tempo", self._tempo), ("espectros", self._espectros),
-                                     ("janela", self._janela), ("generico", self._generico)))
+        return tuple(
+            (nome, tuple(sorted(((repr(chave(k)), _assinar(v)) for k, v in d.items()), key=lambda c: c[0])))
+            for nome, d in (
+                ("tempo", self._tempo),
+                ("espectros", self._espectros),
+                ("janela", self._janela),
+                ("generico", self._generico),
+            )
+        )
 
     def tempo(self, vista: VistaSalva, receita: ReceitaDoTraco) -> SerieDoTempo | None:
         return self._tempo.get((id(vista), receita))

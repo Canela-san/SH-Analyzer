@@ -88,9 +88,14 @@ class ProjetoDaJanela:
     def _preencher_recentes(self) -> None:
         """Os projetos e as capturas recentes que ainda existem; um menu sem nenhum fica desabilitado."""
         for menu, recentes, abrir, nome in (
-                (self.menu_recentes, self.controle.recentes(), self.controle.abrir, lambda c: c.stem),
-                (self.menu_capturas_recentes, self.controle.recentes_capturas(),
-                 lambda c: self.controle.abrir_arquivos([c]), lambda c: c.name)):
+            (self.menu_recentes, self.controle.recentes(), self.controle.abrir, lambda c: c.stem),
+            (
+                self.menu_capturas_recentes,
+                self.controle.recentes_capturas(),
+                lambda c: self.controle.abrir_arquivos([c]),
+                lambda c: c.name,
+            ),
+        ):
             menu.clear()
             existentes = [c for c in recentes if c.is_file()]
             for caminho in existentes:
@@ -125,8 +130,7 @@ class ProjetoDaJanela:
         Devolve o diálogo."""
         from ..areas.analise.lote import DialogoDoLote
 
-        dialogo = DialogoDoLote(self.tarefas, self.controle.dialogos, self,
-                                pasta=pasta or preferencias.pasta("dados"))
+        dialogo = DialogoDoLote(self.tarefas, self.controle.dialogos, self, pasta=pasta or preferencias.pasta("dados"))
         dialogo.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         dialogo.abrirCaptura.connect(lambda caminho: self._na_analise(self.controle.abrir_capturas([caminho])))
         dialogo.show()

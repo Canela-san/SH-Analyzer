@@ -86,8 +86,8 @@ from .elementos import TracoDoPainel
 from .pagina import PaginaDaFigura
 from .propriedades import PropriedadesDaFigura
 
-ESPERA_MS = 120                 # junta os pedidos de desenho de uma rajada (girar a altura, o zoom da vista)
-ESPERA_DA_MANTIDA_MS = 1500     # a exportação mantida espera a rajada de mudanças acabar
+ESPERA_MS = 120  # junta os pedidos de desenho de uma rajada (girar a altura, o zoom da vista)
+ESPERA_DA_MANTIDA_MS = 1500  # a exportação mantida espera a rajada de mudanças acabar
 LARGURA_DAS_LATERAIS = 260
 LADO_DA_COPIA_PX = 6000
 LARGURA_DAS_PROPRIEDADES = 340
@@ -115,8 +115,10 @@ def miniatura_da_pagina(largura_mm: float, altura_mm: float, lado: int = 32) -> 
     p.drawRect(folha)
     p.setPen(QPen(QColor(t.acento), 1.2))
     m = min(w, h) * 0.2
-    pontos = [QPointF(folha.left() + m + k * (w - 2 * m) / 6, folha.center().y() + (m * 0.8 if k % 2 else -m * 0.8))
-              for k in range(7)]
+    pontos = [
+        QPointF(folha.left() + m + k * (w - 2 * m) / 6, folha.center().y() + (m * 0.8 if k % 2 else -m * 0.8))
+        for k in range(7)
+    ]
     p.drawPolyline(pontos)
     p.end()
     return QIcon(imagem)
@@ -129,13 +131,13 @@ def dpi_da_copia(f: Figura) -> float:
 
 
 def descricao_da_pagina(f: Figura) -> str:
-    """"IEEE, 1 coluna · 2 painéis"."""
+    """ "IEEE, 1 coluna · 2 painéis"."""
     n = len(f.paineis)
     return f"{f.pagina.nome} · {n} {'painel' if n == 1 else 'painéis'}"
 
 
-TIPOS_COM_FIGURA = tipos_de_vista.COM_FIGURA   # os do registro com desenhista: o tempo, o espectro e os genéricos
-DPI_MINIMO_DA_PREVIA = 48.0           # a primeira passada não desce disto (o dpi da tela dividido por 2)
+TIPOS_COM_FIGURA = tipos_de_vista.COM_FIGURA  # os do registro com desenhista: o tempo, o espectro e os genéricos
+DPI_MINIMO_DA_PREVIA = 48.0  # a primeira passada não desce disto (o dpi da tela dividido por 2)
 
 CHAVE_DOS_MODELOS_DE_FIGURA = "figuras/modelos_de_figura"
 
@@ -148,8 +150,9 @@ def miniatura_dos_pixels(pixels, lado: int = LADO_DA_MINIATURA, razao: float = 1
     altura, largura = pixels.shape[:2]
     imagem = QImage(pixels.data, largura, altura, 4 * largura, QImage.Format.Format_RGBA8888)
     n = max(1, round(lado * razao))
-    pequena = imagem.scaled(n - 2, n - 2, Qt.AspectRatioMode.KeepAspectRatio,
-                            Qt.TransformationMode.SmoothTransformation)
+    pequena = imagem.scaled(
+        n - 2, n - 2, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
+    )
     quadro = QPixmap(n, n)
     quadro.fill(Qt.GlobalColor.transparent)
     p = QPainter(quadro)
@@ -165,7 +168,7 @@ def miniatura_dos_pixels(pixels, lado: int = LADO_DA_MINIATURA, razao: float = 1
 class ListaDeFiguras(QListWidget):
     """As figuras do projeto: a miniatura da última página desenhada de cada uma, e a ordem arrastando (5.7)."""
 
-    figuraMovida = Signal(str, int)          # o id e a posição nova
+    figuraMovida = Signal(str, int)  # o id e a posição nova
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -209,14 +212,15 @@ class ListaDeVistas(QListWidget):
 
     def encher(self, projeto: Projeto | None) -> None:
         self.clear()
-        for vista in (projeto.vistas if projeto is not None else ()):
+        for vista in projeto.vistas if projeto is not None else ():
             item = QListWidgetItem(vista.nome)
             item.setData(Qt.ItemDataRole.UserRole, vista.id)
             item.setData(PAPEL_TIPO, "vista")
             item.setData(PAPEL_OBJETO, vista)
             item.setData(PAPEL_ALCA, True)
-            item.setToolTip(self.tr("Arraste até a página: numa célula vazia vira um painel; num painel, troca a "
-                                    "vista dele"))
+            item.setToolTip(
+                self.tr("Arraste até a página: numa célula vazia vira um painel; num painel, troca a vista dele")
+            )
             self.addItem(item)
 
     def mimeTypes(self) -> list[str]:
@@ -230,17 +234,24 @@ class ListaDeVistas(QListWidget):
 
 
 class AreaDeFiguras(QWidget):
-    resumoMudou = Signal(str)            # a linha da barra de status
-    desenhada = Signal()                 # uma página nova apareceu (os testes esperam por ela)
-    exportada = Signal(object)           # o caminho da figura exportada
-    empacotada = Signal(object)          # o caminho do pacote reproduzível
+    resumoMudou = Signal(str)  # a linha da barra de status
+    desenhada = Signal()  # uma página nova apareceu (os testes esperam por ela)
+    exportada = Signal(object)  # o caminho da figura exportada
+    empacotada = Signal(object)  # o caminho do pacote reproduzível
     copiada = Signal()
-    vistaPedida = Signal(str, object)    # "Ir para a vista": o id dela e o trecho do painel (ou None)
-    loteExportado = Signal(object, object)   # os arquivos feitos e os que falharam ((caminho, erro))
-    analisePedida = Signal()                 # o "Ir para a Análise" da página vazia
+    vistaPedida = Signal(str, object)  # "Ir para a vista": o id dela e o trecho do painel (ou None)
+    loteExportado = Signal(object, object)  # os arquivos feitos e os que falharam ((caminho, erro))
+    analisePedida = Signal()  # o "Ir para a Análise" da página vazia
 
-    def __init__(self, analise, tarefas, materializacoes, vista_ativa=lambda: None, dialogos_de=lambda: None,
-                 parent: QWidget | None = None):
+    def __init__(
+        self,
+        analise,
+        tarefas,
+        materializacoes,
+        vista_ativa=lambda: None,
+        dialogos_de=lambda: None,
+        parent: QWidget | None = None,
+    ):
         super().__init__(parent)
         self.setObjectName("area_figuras")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
@@ -252,18 +263,18 @@ class AreaDeFiguras(QWidget):
         self.figura_id: str | None = None
         self.painel_id: str | None = None
         self._geracao = 0
-        self._desenhando = None             # a tarefa em curso
+        self._desenhando = None  # a tarefa em curso
         self._de_novo = False
         self._pendente = False
         self._fontes_ouvidas: set = set()
-        self._mudadas: set[str] = set()       # as figuras cujo conteúdo mudou desde o último desenho
-        self._ultima_vista: dict[str, Figura] = {}   # cada figura como foi desenhada pela última vez
-        self._guardada = None                         # (a figura, a assinatura, a PaginaDesenhada): o retoque
-        self._continua = False                        # a última mudança foi um ajuste contínuo (as duas passadas)
-        self.passadas: list[str] = []                 # "meia" ou "inteira", de cada desenho (os testes leem)
+        self._mudadas: set[str] = set()  # as figuras cujo conteúdo mudou desde o último desenho
+        self._ultima_vista: dict[str, Figura] = {}  # cada figura como foi desenhada pela última vez
+        self._guardada = None  # (a figura, a assinatura, a PaginaDesenhada): o retoque
+        self._continua = False  # a última mudança foi um ajuste contínuo (as duas passadas)
+        self.passadas: list[str] = []  # "meia" ou "inteira", de cada desenho (os testes leem)
         self._caminhos: dict[str, Path] = {}  # o último arquivo exportado de cada figura (o Ctrl+E repete)
         self._pasta_do_arrasto: Path | None = None
-        self.iniciar_arrasto = self._iniciar_arrasto        # os testes trocam (o QDrag espera o mouse soltar)
+        self.iniciar_arrasto = self._iniciar_arrasto  # os testes trocam (o QDrag espera o mouse soltar)
         self.espera_da_mantida = QTimer(self)
         self.espera_da_mantida.setSingleShot(True)
         self.espera_da_mantida.setInterval(ESPERA_DA_MANTIDA_MS)
@@ -290,17 +301,21 @@ class AreaDeFiguras(QWidget):
         self.menu_de_modelos = QMenu(self.nova)
         self.menu_de_modelos.setObjectName("modelos_de_pagina")
         # As receitas (docs/gui-plano-v1.1.md, C.2): as figuras mais comuns num clique.
-        self.menu_de_modelos.addAction(self.tr("Receita: o tempo e o espectro, um embaixo do outro"),
-                                       lambda: self.receita_tempo_e_espectro())
-        self.menu_de_modelos.addAction(self.tr("Receita: as vistas abertas numa grade"),
-                                       lambda: self.receita_das_vistas())
+        self.menu_de_modelos.addAction(
+            self.tr("Receita: o tempo e o espectro, um embaixo do outro"), lambda: self.receita_tempo_e_espectro()
+        )
+        self.menu_de_modelos.addAction(
+            self.tr("Receita: as vistas abertas numa grade"), lambda: self.receita_das_vistas()
+        )
         self.menu_de_modelos.addSeparator()
         for m in fig.MODELOS:
-            a = self.menu_de_modelos.addAction(miniatura_da_pagina(m.largura_mm, m.altura_mm), self.tr(
-                "Nova figura: {} ({} mm)").format(idioma.t(m.nome), decimal(f"{m.largura_mm:g}")))
+            a = self.menu_de_modelos.addAction(
+                miniatura_da_pagina(m.largura_mm, m.altura_mm),
+                self.tr("Nova figura: {} ({} mm)").format(idioma.t(m.nome), decimal(f"{m.largura_mm:g}")),
+            )
             a.setData(m.id)
             a.triggered.connect(lambda _=False, i=m.id: self.nova_figura(i))
-        self._do_modelo: list = []                       # as ações dos modelos de figura (refeitas ao abrir)
+        self._do_modelo: list = []  # as ações dos modelos de figura (refeitas ao abrir)
         self.menu_de_modelos.aboutToShow.connect(self._encher_os_modelos_de_figura)
         self.nova.setMenu(self.menu_de_modelos)
         self.nova.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
@@ -310,16 +325,19 @@ class AreaDeFiguras(QWidget):
         self.lista.setObjectName("lista_de_figuras")
         self.lista.currentRowChanged.connect(self._lista_mudou)
         self.lista.figuraMovida.connect(self.mover_figura)
-        self._miniaturas: dict[str, QIcon] = {}             # a da última página desenhada de cada figura
+        self._miniaturas: dict[str, QIcon] = {}  # a da última página desenhada de cada figura
         coluna = QVBoxLayout(lateral)
         coluna.setContentsMargins(0, 0, 0, 0)
         coluna.setSpacing(0)
         coluna.addWidget(titulo)
         coluna.addWidget(self.lista, 1)
         # Sem figura, o estado vazio no lugar da lista, só com a altura dele (VIS-04: sem a metade vazia).
-        self.sem_figuras = EstadoVazio(self.tr("Nenhuma figura"), self.tr(
-            "O + cria uma com a vista aberta na Análise; a seta dele, de um modelo ou de uma receita."),
-            icone_nome="pagina", compacto=True)
+        self.sem_figuras = EstadoVazio(
+            self.tr("Nenhuma figura"),
+            self.tr("O + cria uma com a vista aberta na Análise; a seta dele, de um modelo ou de uma receita."),
+            icone_nome="pagina",
+            compacto=True,
+        )
         self.sem_figuras.setObjectName("sem_figuras")
         coluna.addWidget(self.sem_figuras)
         # As vistas do projeto, que se arrastam até a página (uma célula vazia, ou o painel que troca de vista).
@@ -327,8 +345,12 @@ class AreaDeFiguras(QWidget):
         self.lista_de_vistas = ListaDeVistas()
         self.lista_de_vistas.setObjectName("vistas_para_a_figura")
         coluna.addWidget(self.lista_de_vistas, 1)
-        self.sem_vistas = EstadoVazio(self.tr("Nenhuma vista"), self.tr(
-            "As vistas da Análise aparecem aqui, para arrastar até a página."), icone_nome="onda", compacto=True)
+        self.sem_vistas = EstadoVazio(
+            self.tr("Nenhuma vista"),
+            self.tr("As vistas da Análise aparecem aqui, para arrastar até a página."),
+            icone_nome="onda",
+            compacto=True,
+        )
         self.sem_vistas.setObjectName("sem_vistas")
         coluna.addWidget(self.sem_vistas, 1)
         self._coluna_da_lateral = coluna
@@ -352,11 +374,16 @@ class AreaDeFiguras(QWidget):
         self.pagina.analisePedida.connect(self.analisePedida)
         # O teclado da página (docs/gui-plano-v1.1.md, C.2): duplicar e tirar o painel, copiar e colar o estilo.
         self._estilo_copiado: dict | None = None
-        for tecla, texto, fazer in (("Ctrl+D", self.tr("Duplicar o painel"), self.duplicar_painel),
-                                    (QKeySequence.StandardKey.Delete, self.tr("Tirar o painel (ou esconder o elemento)"),
-                                     self.tirar_o_escolhido),
-                                    ("Ctrl+Shift+C", self.tr("Copiar o estilo do painel"), self.copiar_estilo),
-                                    ("Ctrl+Shift+V", self.tr("Colar o estilo no painel"), self.colar_estilo)):
+        for tecla, texto, fazer in (
+            ("Ctrl+D", self.tr("Duplicar o painel"), self.duplicar_painel),
+            (
+                QKeySequence.StandardKey.Delete,
+                self.tr("Tirar o painel (ou esconder o elemento)"),
+                self.tirar_o_escolhido,
+            ),
+            ("Ctrl+Shift+C", self.tr("Copiar o estilo do painel"), self.copiar_estilo),
+            ("Ctrl+Shift+V", self.tr("Colar o estilo no painel"), self.colar_estilo),
+        ):
             acao = QAction(texto, self.pagina)
             acao.setShortcut(QKeySequence(tecla))
             acao.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
@@ -374,7 +401,7 @@ class AreaDeFiguras(QWidget):
         self.propriedades.salvarModeloPedido.connect(lambda: self.salvar_modelo_de_figura())
         self.propriedades.imagemPedida.connect(lambda id_, por: self.imagem_no_painel(id_, None if por else ""))
         self.propriedades.pranchetaPedida.connect(self.compor_livre)
-        self.pedir_nome = self._pedir_nome                  # os testes trocam (o diálogo do sistema)
+        self.pedir_nome = self._pedir_nome  # os testes trocam (o diálogo do sistema)
         self.propriedades.tracos_de = self.tracos_do_painel
         self.propriedades.secao_das_anotacoes.anotacoes_de = self.anotacoes_do_painel
         self.propriedades.secao_das_anotacoes.mudar_anotacoes = self.mudar_anotacoes
@@ -390,8 +417,12 @@ class AreaDeFiguras(QWidget):
         self.acao_exportar = QAction(self.tr("Exportar a figura de novo"), self)
         self.acao_exportar.setObjectName("exportar_a_figura_de_novo")
         self.acao_exportar.setShortcut(QKeySequence("Ctrl+E"))
-        self.acao_exportar.setToolTip(self.tr("Exportar a figura no último formato e na última pasta, sem o diálogo "
-                                              "(Ctrl+E; a primeira vez pergunta onde)"))
+        self.acao_exportar.setToolTip(
+            self.tr(
+                "Exportar a figura no último formato e na última pasta, sem o diálogo "
+                "(Ctrl+E; a primeira vez pergunta onde)"
+            )
+        )
         self.acao_exportar.triggered.connect(lambda: self.exportar_de_novo())
         self.addAction(self.acao_exportar)
         self.acao_opcoes = QAction(self.tr("As opções da exportação da figura"), self)
@@ -401,9 +432,13 @@ class AreaDeFiguras(QWidget):
         self.addAction(self.acao_opcoes)
         self.pagina.botao_exportar.setToolTip(self.acao_exportar.toolTip())
         self.pagina.botao_exportar.clicked.connect(lambda: self.exportar_de_novo())
-        self.pagina.alca_do_arrasto.setToolTip(self.tr("Arraste para fora do aplicativo (o gerenciador de arquivos, o "
-                                                       "Inkscape, o LibreOffice, o Overleaf): leva a figura em PDF, "
-                                                       "ou no formato vetorial escolhido na exportação"))
+        self.pagina.alca_do_arrasto.setToolTip(
+            self.tr(
+                "Arraste para fora do aplicativo (o gerenciador de arquivos, o "
+                "Inkscape, o LibreOffice, o Overleaf): leva a figura em PDF, "
+                "ou no formato vetorial escolhido na exportação"
+            )
+        )
         self.pagina.alca_do_arrasto.arrastoPedido.connect(self.arrastar_para_fora)
         self.exportacao.contar_pontos = self._contar_pontos
         # 5.6: a conferência embaixo da página (refeita a cada desenho inteiro, e o raster quando a exportação muda).
@@ -437,7 +472,7 @@ class AreaDeFiguras(QWidget):
         if isValid(self):
             ids = {m.id for m in fig.MODELOS}
             for a in self.menu_de_modelos.actions():
-                if a.data() in ids:                    # os modelos de página (os de figura não têm miniatura)
+                if a.data() in ids:  # os modelos de página (os de figura não têm miniatura)
                     m = fig.modelo(a.data())
                     a.setIcon(miniatura_da_pagina(m.largura_mm, m.altura_mm))
 
@@ -462,11 +497,17 @@ class AreaDeFiguras(QWidget):
         self._figuras_mudaram()
 
     def _ligacoes(self, projeto: Projeto):
-        return [(projeto.figurasMudaram, self._figuras_mudaram), (projeto.vistaEntrou, self._vistas_mudaram),
-                (projeto.vistaSaiu, self._vistas_mudaram), (projeto.vistaMudou, self._vistas_mudaram),
-                (projeto.tracoEntrou, self._tracos_mudaram), (projeto.tracoSaiu, self._tracos_mudaram),
-                (projeto.tracoMudou, self._traco_mudou), (projeto.fonteEntrou, self._fonte_entrou),
-                (projeto.vistaMoveu, self._vistas_mudaram)]
+        return [
+            (projeto.figurasMudaram, self._figuras_mudaram),
+            (projeto.vistaEntrou, self._vistas_mudaram),
+            (projeto.vistaSaiu, self._vistas_mudaram),
+            (projeto.vistaMudou, self._vistas_mudaram),
+            (projeto.tracoEntrou, self._tracos_mudaram),
+            (projeto.tracoSaiu, self._tracos_mudaram),
+            (projeto.tracoMudou, self._traco_mudou),
+            (projeto.fonteEntrou, self._fonte_entrou),
+            (projeto.vistaMoveu, self._vistas_mudaram),
+        ]
 
     def _fonte_entrou(self, fonte, _indice: int) -> None:
         self._ouvir_a_fonte(fonte)
@@ -499,9 +540,10 @@ class AreaDeFiguras(QWidget):
         for f in figuras:
             item = QListWidgetItem(f"{f.nome}\n{descricao_da_pagina(f)}")
             item.setData(Qt.ItemDataRole.UserRole, f.id)
-            item.setIcon(self._miniaturas.get(f.id) or miniatura_da_pagina(f.largura_mm, f.altura_mm,
-                                                                         LADO_DA_MINIATURA))
-            item.setToolTip(self.tr("Arraste para mudar a ordem (a do \"Exportar todas\")"))
+            item.setIcon(
+                self._miniaturas.get(f.id) or miniatura_da_pagina(f.largura_mm, f.altura_mm, LADO_DA_MINIATURA)
+            )
+            item.setToolTip(self.tr('Arraste para mudar a ordem (a do "Exportar todas")'))
             self.lista.addItem(item)
         ids = [f.id for f in figuras]
         self.lista.setCurrentRow(ids.index(self.figura_id) if self.figura_id in ids else -1)
@@ -524,7 +566,7 @@ class AreaDeFiguras(QWidget):
 
     def _tracos_mudaram(self, vista: Vista, _traco, _posicao: int) -> None:
         if self.figura is None:
-            self._mostrar_o_vazio()                  # o primeiro gráfico: a página vazia oferece a figura
+            self._mostrar_o_vazio()  # o primeiro gráfico: a página vazia oferece a figura
         if self._usa(vista.id):
             self._conteudo_mudou()
 
@@ -610,14 +652,14 @@ class AreaDeFiguras(QWidget):
         self.projeto.pilha.push(comando)
 
     def _mudar(self, nova: Figura, texto: str, juntar: bool) -> None:
-        self._continua = juntar          # um ajuste contínuo (girar um número, arrastar): a prévia em duas passadas
+        self._continua = juntar  # um ajuste contínuo (girar um número, arrastar): a prévia em duas passadas
         self._empilhar(MudarFigura(self.projeto, nova, texto, juntar=juntar))
 
     def figura_da_vista(self, vista: Vista, id_do_modelo: str = "ieee_1") -> Figura:
         """FG-01: a vista vira uma figura (de uma coluna da IEEE, um painel ligado a ela), que fica escolhida."""
         figura = fig.nova(novo_id(), vista.nome, id_do_modelo, vista=vista.id, id_do_painel=novo_id())
         grade = self.analise.grade_da_vista(vista) if self.analise is not None else 0
-        if grade:                                       # a figura herda a grade de leitura da vista
+        if grade:  # a figura herda a grade de leitura da vista
             figura = figura.com(estilo=replace(figura.estilo, grade=True, grade_secundaria=grade == 2))
         self._empilhar(AdicionarFigura(self.projeto, figura))
         self.escolher_figura(figura.id)
@@ -665,8 +707,9 @@ class AreaDeFiguras(QWidget):
         nome = nome.strip()
         modelos = [(n, m) for n, m in self.modelos_de_figura() if n != nome] + [(nome, fig.modelo_de_figura(figura))]
         self._gravar_os_modelos(modelos)
-        Toast.mostrar(self.window(), self.tr("Modelo de figura “{}” salvo: o + das figuras o oferece.").format(nome),
-                      "sucesso")
+        Toast.mostrar(
+            self.window(), self.tr("Modelo de figura “{}” salvo: o + das figuras o oferece.").format(nome), "sucesso"
+        )
         return nome
 
     def apagar_modelo_de_figura(self, nome: str) -> None:
@@ -715,15 +758,34 @@ class AreaDeFiguras(QWidget):
         if caminho is None:
             dialogos = self.dialogos_de()
             inicio = self.projeto.caminho.parent if self.projeto is not None and self.projeto.caminho else Path.home()
-            caminho = dialogos.abrir_arquivo(self.tr("A imagem do painel"),
-                                             self.tr("Imagens (*.png *.jpg *.jpeg *.tif *.tiff)"),
-                                             str(inicio)) if dialogos else None
+            caminho = (
+                dialogos.abrir_arquivo(
+                    self.tr("A imagem do painel"), self.tr("Imagens (*.png *.jpg *.jpeg *.tif *.tiff)"), str(inicio)
+                )
+                if dialogos
+                else None
+            )
             if caminho is None:
                 return
-        novo = replace(painel, imagem=str(caminho), vista=None, congelado=None, limites_x=None, limites_y=None,
-                       tracos=(), inset=None) if caminho else replace(painel, imagem="")
-        self._mudar(fig.trocar_painel(figura, novo), self.tr("Pôr uma imagem no painel") if caminho
-                    else self.tr("Tirar a imagem do painel"), False)
+        novo = (
+            replace(
+                painel,
+                imagem=str(caminho),
+                vista=None,
+                congelado=None,
+                limites_x=None,
+                limites_y=None,
+                tracos=(),
+                inset=None,
+            )
+            if caminho
+            else replace(painel, imagem="")
+        )
+        self._mudar(
+            fig.trocar_painel(figura, novo),
+            self.tr("Pôr uma imagem no painel") if caminho else self.tr("Tirar a imagem do painel"),
+            False,
+        )
 
     def _vistas_de_dados(self) -> list:
         """As vistas que viram painel (a dos perfis de sonda ainda não: o desenho da figura não faz o Bode)."""
@@ -747,12 +809,20 @@ class AreaDeFiguras(QWidget):
         n = len(vistas)
         linhas = max(1, math.ceil(n / colunas))
         pagina = fig.modelo("ieee_1")
-        altura = min(max(pagina.altura_mm, pagina.altura_mm * linhas * (0.8 if colunas == 1 else 1.0)),
-                     pagina.altura_maxima_mm)
+        altura = min(
+            max(pagina.altura_mm, pagina.altura_mm * linhas * (0.8 if colunas == 1 else 1.0)), pagina.altura_maxima_mm
+        )
         paineis = tuple(fig.Painel(novo_id(), i // colunas, i % colunas, vista=v.id) for i, v in enumerate(vistas))
-        figura = fig.Figura(novo_id(), nome, "ieee_1", altura_mm=altura, linhas=linhas, colunas=colunas,
-                            paineis=paineis, eixos_x_compartilhados=colunas == 1 and n > 1 and
-                            len({v.tipo for v in vistas}) == 1)
+        figura = fig.Figura(
+            novo_id(),
+            nome,
+            "ieee_1",
+            altura_mm=altura,
+            linhas=linhas,
+            colunas=colunas,
+            paineis=paineis,
+            eixos_x_compartilhados=colunas == 1 and n > 1 and len({v.tipo for v in vistas}) == 1,
+        )
         self._empilhar(AdicionarFigura(self.projeto, figura))
         self.escolher_figura(figura.id)
         return figura
@@ -763,14 +833,24 @@ class AreaDeFiguras(QWidget):
         if self.projeto is None:
             return None
         ativa = self.vista_ativa()
-        tempo = ativa if ativa is not None and ativa.tipo == "tempo" else \
-            next((v for v in self.projeto.vistas if v.tipo == "tempo" and v.tracos), None)
+        tempo = (
+            ativa
+            if ativa is not None and ativa.tipo == "tempo"
+            else next((v for v in self.projeto.vistas if v.tipo == "tempo" and v.tracos), None)
+        )
         if tempo is None:
             Toast.mostrar(self.window(), self.tr("Plote um canal na Análise primeiro."), "aviso")
             return None
         primeira = next((v for v in self.projeto.vistas if v.tipo == "tempo"), None)
-        espectro = next((v for v in self.projeto.vistas if v.tipo == "espectro" and (
-            v.opcoes.vista_de_tempo == tempo.id or (v.opcoes.vista_de_tempo is None and tempo is primeira))), None)
+        espectro = next(
+            (
+                v
+                for v in self.projeto.vistas
+                if v.tipo == "espectro"
+                and (v.opcoes.vista_de_tempo == tempo.id or (v.opcoes.vista_de_tempo is None and tempo is primeira))
+            ),
+            None,
+        )
         if espectro is None and self.analise is not None:
             self.analise.ativar_vista(tempo)
             espectro = self.analise.abrir_espectro()
@@ -812,8 +892,11 @@ class AreaDeFiguras(QWidget):
             viva = next((v for v in self.projeto.vistas if v.id == painel.vista), None)
             if viva is None:
                 return
-            novo = replace(painel, congelado=descrever_vista(viva),
-                           limites_x=painel.limites_x or self.analise.janela_da_vista(viva))
+            novo = replace(
+                painel,
+                congelado=descrever_vista(viva),
+                limites_x=painel.limites_x or self.analise.janela_da_vista(viva),
+            )
             texto = self.tr("Congelar o painel")
         else:
             if painel.vista not in {v.id for v in self.projeto.vistas}:
@@ -853,8 +936,11 @@ class AreaDeFiguras(QWidget):
         if vista is None:
             return []
         if vista.tipo == "espectro":
-            return [TracoDoPainel(s.traco, s.nome, s.cor, s.tracejado) for s in self.dados.espectros(vista)] \
-                if self.dados is not None and painel.congelado is None else []
+            return (
+                [TracoDoPainel(s.traco, s.nome, s.cor, s.tracejado) for s in self.dados.espectros(vista)]
+                if self.dados is not None and painel.congelado is None
+                else []
+            )
         tracos = []
         for t in vista.tracos:
             if t.receita.visivel:
@@ -980,8 +1066,16 @@ class AreaDeFiguras(QWidget):
         if figura is None:
             return
         try:
-            m = edicao.arrastar(figura, e, dx, dy, modo, dpi=self._dpi_da_previa, pagina_px=self._pagina_px(),
-                                anotacoes_de=self.anotacoes_do_painel)
+            m = edicao.arrastar(
+                figura,
+                e,
+                dx,
+                dy,
+                modo,
+                dpi=self._dpi_da_previa,
+                pagina_px=self._pagina_px(),
+                anotacoes_de=self.anotacoes_do_painel,
+            )
         except (fig.FiguraInvalida, ValueError) as erro:
             Toast.mostrar(self.window(), str(erro), "erro")
             return
@@ -1018,17 +1112,23 @@ class AreaDeFiguras(QWidget):
         menu.setObjectName("menu_do_elemento")
         if e is not None:
             menu.addAction(self.tr("O estilo…"), lambda: self._elemento_escolhido(e))
-            esconder = menu.addAction(self.tr("Esconder"), lambda: self._aplicar(
-                edicao.esconder(self.figura, e, self.anotacoes_do_painel)))
+            esconder = menu.addAction(
+                self.tr("Esconder"), lambda: self._aplicar(edicao.esconder(self.figura, e, self.anotacoes_do_painel))
+            )
             esconder.setEnabled(edicao.pode_esconder(figura, e))
-            voltar = menu.addAction(self.tr("Como na vista"), lambda: self._aplicar(edicao.como_na_vista(self.figura, e)))
+            voltar = menu.addAction(
+                self.tr("Como na vista"), lambda: self._aplicar(edicao.como_na_vista(self.figura, e))
+            )
             voltar.setEnabled(edicao.pode_voltar(figura, e))
             voltar.setToolTip(self.tr("Volta ao automático: o que vem da vista"))
             if e.tipo == "entrada":
                 self._menu_da_curva(menu, e)
         painel = next((p for p in figura.paineis if p.id == id_do_painel), None)
-        vista = next((v for v in self.projeto.vistas if painel is not None and v.id == painel.vista), None) \
-            if self.projeto is not None else None
+        vista = (
+            next((v for v in self.projeto.vistas if painel is not None and v.id == painel.vista), None)
+            if self.projeto is not None
+            else None
+        )
         if menu.actions():
             menu.addSeparator()
         ir = menu.addAction(self.tr("Ir para a vista"), lambda: self.ir_para_a_vista(id_do_painel))
@@ -1096,8 +1196,11 @@ class AreaDeFiguras(QWidget):
             return
         id_ = novo_id()
         try:
-            m = (edicao.soltar_vista_na_prancheta(figura, vista_id, fx, fy, id_) if figura.livre
-                 else edicao.soltar_vista(figura, vista_id, edicao.celula_em(figura, fx, fy), id_))
+            m = (
+                edicao.soltar_vista_na_prancheta(figura, vista_id, fx, fy, id_)
+                if figura.livre
+                else edicao.soltar_vista(figura, vista_id, edicao.celula_em(figura, fx, fy), id_)
+            )
         except fig.FiguraInvalida as erro:
             Toast.mostrar(self.window(), str(erro), "aviso")
             return
@@ -1112,8 +1215,11 @@ class AreaDeFiguras(QWidget):
             return
         celula = edicao.celula_em(figura, fx, fy)
         try:
-            m = edicao.esticar_painel(figura, id_do_painel, celula) if modo == "esticar" \
+            m = (
+                edicao.esticar_painel(figura, id_do_painel, celula)
+                if modo == "esticar"
                 else edicao.levar_painel(figura, id_do_painel, celula)
+            )
         except fig.FiguraInvalida as erro:
             Toast.mostrar(self.window(), str(erro), "aviso")
             return
@@ -1136,8 +1242,9 @@ class AreaDeFiguras(QWidget):
         figura = self.figura
         if figura is None or figura.livre == ligada:
             return
-        self._aplicar(edicao.para_a_prancheta(figura, self.areas_dos_dados()) if ligada
-                      else edicao.para_a_grade(figura))
+        self._aplicar(
+            edicao.para_a_prancheta(figura, self.areas_dos_dados()) if ligada else edicao.para_a_grade(figura)
+        )
 
     def areas_dos_dados(self) -> dict[str, tuple[float, float, float, float]]:
         """A área dos dados de cada painel na página desenhada agora (a união dos eixos dele, sem os números e os
@@ -1153,8 +1260,10 @@ class AreaDeFiguras(QWidget):
             x0, y0, x1, y1 = e.caixa
             u = uniao.setdefault(e.painel, [x0, y0, x1, y1])
             u[:] = [min(u[0], x0), min(u[1], y0), max(u[2], x1), max(u[3], y1)]
-        return {pid: (x0 / largura, y0 / altura, (x1 - x0) / largura, (y1 - y0) / altura)
-                for pid, (x0, y0, x1, y1) in uniao.items()}
+        return {
+            pid: (x0 / largura, y0 / altura, (x1 - x0) / largura, (y1 - y0) / altura)
+            for pid, (x0, y0, x1, y1) in uniao.items()
+        }
 
     def _contar_pontos(self) -> int:
         figura = self.figura
@@ -1207,8 +1316,9 @@ class AreaDeFiguras(QWidget):
         pasta = Path(pasta)
         numeros = {f.id: k + 1 for k, f in enumerate(self.projeto.figuras)}
         try:
-            plano = plano_da_exportacao(pedidos, pasta, self.exportacao.modelo_do_nome(), projeto=self.projeto.nome,
-                                        numeros=numeros)
+            plano = plano_da_exportacao(
+                pedidos, pasta, self.exportacao.modelo_do_nome(), projeto=self.projeto.nome, numeros=numeros
+            )
         except OpcoesInvalidas as erro:
             Toast.mostrar(self.window(), str(erro).capitalize(), "erro")
             return []
@@ -1221,8 +1331,16 @@ class AreaDeFiguras(QWidget):
                 tarefas.append(tarefa)
         return tarefas
 
-    def _exportar(self, opcoes: OpcoesDeExportacao, caminho: Path | None, *, pacote: bool,
-                  automatica: bool = False, figura: Figura | None = None, lote: dict | None = None) -> Tarefa | None:
+    def _exportar(
+        self,
+        opcoes: OpcoesDeExportacao,
+        caminho: Path | None,
+        *,
+        pacote: bool,
+        automatica: bool = False,
+        figura: Figura | None = None,
+        lote: dict | None = None,
+    ) -> Tarefa | None:
         figura = figura or self.figura
         if figura is None:
             return None
@@ -1232,8 +1350,11 @@ class AreaDeFiguras(QWidget):
             pasta = self._pasta_da_exportacao or (self.projeto.caminho.parent if self.projeto.caminho else Path.home())
             dialogos = self.dialogos_de()
             sugestao = nome_do_arquivo(figura, opcoes).removesuffix(formato.extensao) + extensao
-            titulo, filtro = ((self.tr("Exportar o pacote reproduzível"), self.tr("Pacote reproduzível (*.zip)"))
-                              if pacote else (self.tr("Exportar a figura"), f"{formato.nome} (*{formato.extensao})"))
+            titulo, filtro = (
+                (self.tr("Exportar o pacote reproduzível"), self.tr("Pacote reproduzível (*.zip)"))
+                if pacote
+                else (self.tr("Exportar a figura"), f"{formato.nome} (*{formato.extensao})")
+            )
             caminho = dialogos.salvar_arquivo(titulo, filtro, str(pasta / sugestao)) if dialogos else None
             if caminho is None:
                 return None
@@ -1251,16 +1372,30 @@ class AreaDeFiguras(QWidget):
 
         def trabalho(progresso, cancelado):
             gravar = empacotar_figura if pacote else exportar_figura
-            gravar(figura, vistas, colhidos, caminho, opcoes, proveniencia=proveniencia, aplicativo=_versao(),
-                   progresso=progresso, cancelado=cancelado)
+            gravar(
+                figura,
+                vistas,
+                colhidos,
+                caminho,
+                opcoes,
+                proveniencia=proveniencia,
+                aplicativo=_versao(),
+                progresso=progresso,
+                cancelado=cancelado,
+            )
             return caminho
 
         nome = (self.tr("Empacotar a figura {} ({})") if pacote else self.tr("Exportar a figura {} ({})")).format(
-            figura.nome, formato.nome)
+            figura.nome, formato.nome
+        )
         return self.tarefas.iniciar(
-            nome, trabalho, "figuras", pesada=True,
+            nome,
+            trabalho,
+            "figuras",
+            pesada=True,
             ao_progredir=lambda _t, f: self._exportando(f"{andamento} {round(100 * f)} %"),
-            ao_terminar=lambda tarefa: self._exportou(tarefa, pacote, automatica, lote, caminho))
+            ao_terminar=lambda tarefa: self._exportou(tarefa, pacote, automatica, lote, caminho),
+        )
 
     def _exportando(self, texto: str) -> None:
         """O andamento de uma exportação; a tarefa pode avisar depois de a janela fechar (a "Manter exportada" que
@@ -1268,8 +1403,14 @@ class AreaDeFiguras(QWidget):
         if isValid(self) and isValid(self.exportacao):
             self.exportacao.definir_ocupada(True, texto)
 
-    def _exportou(self, tarefa: Tarefa, pacote: bool, automatica: bool = False, lote: dict | None = None,
-                  caminho: Path | None = None) -> None:
+    def _exportou(
+        self,
+        tarefa: Tarefa,
+        pacote: bool,
+        automatica: bool = False,
+        lote: dict | None = None,
+        caminho: Path | None = None,
+    ) -> None:
         if not isValid(self):
             return
         if lote is not None:
@@ -1294,12 +1435,10 @@ class AreaDeFiguras(QWidget):
             texto = self.tr("Pacote reproduzível: {} ({})") if pacote else self.tr("Figura exportada: {} ({})")
             if automatica:
                 texto = self.tr("Figura atualizada em {} ({})")
-            Toast.mostrar(self.window(), texto.format(caminho.name, formatar_bytes(caminho.stat().st_size)),
-                          "sucesso")
+            Toast.mostrar(self.window(), texto.format(caminho.name, formatar_bytes(caminho.stat().st_size)), "sucesso")
             (self.empacotada if pacote else self.exportada).emit(caminho)
         elif tarefa.estado == "falhou":
-            texto = (self.tr("O pacote não foi feito: {}") if pacote
-                     else self.tr("A figura não foi exportada: {}"))
+            texto = self.tr("O pacote não foi feito: {}") if pacote else self.tr("A figura não foi exportada: {}")
             Toast.mostrar(self.window(), texto.format(tarefa.erro), "erro")
 
     # ------------------------------------------------------------------ o vetorial num gesto
@@ -1331,8 +1470,11 @@ class AreaDeFiguras(QWidget):
     def _opcoes_do_arrasto(self) -> OpcoesDeExportacao:
         """O arquivo que o arrasto leva: o do formato escolhido, se for vetorial; senão, o PDF."""
         escolhidas = self.exportacao.opcoes()
-        if escolhidas is not None and escolhidas.dados_do_formato.vetorial and escolhidas.formato not in ("pgf",
-                                                                                                         "pgfplots"):
+        if (
+            escolhidas is not None
+            and escolhidas.dados_do_formato.vetorial
+            and escolhidas.formato not in ("pgf", "pgfplots")
+        ):
             return escolhidas
         return OpcoesDeExportacao("pdf")
 
@@ -1350,9 +1492,8 @@ class AreaDeFiguras(QWidget):
         proveniencia = da_figura(figura, vistas, self.dados.fontes_da_proveniencia(), aplicativo=_versao())
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            exportar_figura(figura, vistas, colhidos, caminho, opcoes, proveniencia=proveniencia,
-                            aplicativo=_versao())
-        except Exception as erro:                     # noqa: BLE001 -- o arrasto falha com o aviso, sem cair
+            exportar_figura(figura, vistas, colhidos, caminho, opcoes, proveniencia=proveniencia, aplicativo=_versao())
+        except Exception as erro:  # noqa: BLE001 -- o arrasto falha com o aviso, sem cair
             Toast.mostrar(self.window(), self.tr("A figura não foi gravada para o arrasto: {}").format(erro), "erro")
             return None
         finally:
@@ -1397,16 +1538,26 @@ class AreaDeFiguras(QWidget):
         if caminho is None:
             dialogos = self.dialogos_de()
             pasta = self._pasta_da_exportacao or (self.projeto.caminho.parent if self.projeto.caminho else Path.home())
-            caminho = dialogos.salvar_arquivo(self.tr("Manter a figura exportada em"),
-                                              f"{opcoes.dados_do_formato.nome} (*{opcoes.dados_do_formato.extensao})",
-                                              str(pasta / nome_do_arquivo(figura, opcoes))) if dialogos else None
+            caminho = (
+                dialogos.salvar_arquivo(
+                    self.tr("Manter a figura exportada em"),
+                    f"{opcoes.dados_do_formato.nome} (*{opcoes.dados_do_formato.extensao})",
+                    str(pasta / nome_do_arquivo(figura, opcoes)),
+                )
+                if dialogos
+                else None
+            )
             if caminho is None:
-                self.exportacao.mostrar(figura)                    # a caixa volta a desmarcada
+                self.exportacao.mostrar(figura)  # a caixa volta a desmarcada
                 return False
-        mantida = fig.ExportacaoMantida(str(Path(caminho)), opcoes.formato, float(opcoes.dpi), opcoes.texto_editavel,
-                                        opcoes.rasterizar_curvas)
-        self._mudar(replace(figura, mantida=mantida), self.tr("Manter a figura exportada em {}").format(
-            Path(caminho).name), False)
+        mantida = fig.ExportacaoMantida(
+            str(Path(caminho)), opcoes.formato, float(opcoes.dpi), opcoes.texto_editavel, opcoes.rasterizar_curvas
+        )
+        self._mudar(
+            replace(figura, mantida=mantida),
+            self.tr("Manter a figura exportada em {}").format(Path(caminho).name),
+            False,
+        )
         self.exportar_a_mantida()
         return True
 
@@ -1416,9 +1567,10 @@ class AreaDeFiguras(QWidget):
             return None
         m = figura.mantida
         try:
-            opcoes = OpcoesDeExportacao(m.formato, m.dpi, texto_editavel=m.texto_editavel,
-                                        rasterizar_curvas=m.rasterizar_curvas)
-        except Exception as erro:                     # noqa: BLE001 -- um projeto editado à mão
+            opcoes = OpcoesDeExportacao(
+                m.formato, m.dpi, texto_editavel=m.texto_editavel, rasterizar_curvas=m.rasterizar_curvas
+            )
+        except Exception as erro:  # noqa: BLE001 -- um projeto editado à mão
             Toast.mostrar(self.window(), self.tr("A exportação mantida não vale: {}").format(erro), "erro")
             return None
         return self._exportar(opcoes, Path(m.caminho), pacote=False, automatica=True)
@@ -1434,17 +1586,30 @@ class AreaDeFiguras(QWidget):
 
         def trabalho(progresso, cancelado):
             kw = {"proveniencia": proveniencia, "aplicativo": _versao(), "cancelado": cancelado}
-            png = em_bytes(figura, vistas, colhidos, OpcoesDeExportacao("png", dpi_da_copia(figura)),
-                           progresso=lambda f: progresso(f / 3), **kw)
-            svg = em_bytes(figura, vistas, colhidos, OpcoesDeExportacao("svg"),
-                           progresso=lambda f: progresso(1 / 3 + f / 3), **kw)
-            pdf = em_bytes(figura, vistas, colhidos, OpcoesDeExportacao("pdf"),
-                           progresso=lambda f: progresso(2 / 3 + f / 3), **kw)
+            png = em_bytes(
+                figura,
+                vistas,
+                colhidos,
+                OpcoesDeExportacao("png", dpi_da_copia(figura)),
+                progresso=lambda f: progresso(f / 3),
+                **kw,
+            )
+            svg = em_bytes(
+                figura, vistas, colhidos, OpcoesDeExportacao("svg"), progresso=lambda f: progresso(1 / 3 + f / 3), **kw
+            )
+            pdf = em_bytes(
+                figura, vistas, colhidos, OpcoesDeExportacao("pdf"), progresso=lambda f: progresso(2 / 3 + f / 3), **kw
+            )
             return png, svg, pdf
 
         self.exportacao.definir_ocupada(True, self.tr("Copiando…"))
-        return self.tarefas.iniciar(self.tr("Copiar a figura {}").format(figura.nome), trabalho, "figuras",
-                                    pesada=True, ao_terminar=self._copiou)
+        return self.tarefas.iniciar(
+            self.tr("Copiar a figura {}").format(figura.nome),
+            trabalho,
+            "figuras",
+            pesada=True,
+            ao_terminar=self._copiou,
+        )
 
     def _copiou(self, tarefa: Tarefa) -> None:
         if not isValid(self):
@@ -1456,8 +1621,9 @@ class AreaDeFiguras(QWidget):
             return
         png, svg, pdf = tarefa.resultado
         # O PDF é o que o LibreOffice e o Inkscape colam como vetor (o SVG, o Inkscape também).
-        area_de_transferencia.copiar({"image/png": png, "image/svg+xml": svg, "application/pdf": pdf},
-                                     QImage.fromData(png, "PNG"))
+        area_de_transferencia.copiar(
+            {"image/png": png, "image/svg+xml": svg, "application/pdf": pdf}, QImage.fromData(png, "PNG")
+        )
         Toast.mostrar(self.window(), self.tr("Figura copiada (PNG, SVG e PDF)"), "sucesso")
         self.copiada.emit()
 
@@ -1481,10 +1647,11 @@ class AreaDeFiguras(QWidget):
         assinatura = (dpi, vistas, colhidos.assinatura())
         # 5.8: a página guardada só é retocada com os mesmos dados, no mesmo dpi, e só no que muda os artistas.
         guardada = self._guardada
-        if guardada is not None and (guardada[0].id != figura.id or guardada[1] != assinatura
-                                     or not so_retoque(guardada[0], figura)):
+        if guardada is not None and (
+            guardada[0].id != figura.id or guardada[1] != assinatura or not so_retoque(guardada[0], figura)
+        ):
             guardada = None
-        self._guardada = None              # até o desenho voltar: a página guardada está com a thread
+        self._guardada = None  # até o desenho voltar: a página guardada está com a thread
         # 5.8, as duas passadas: num ajuste contínuo que não se retoca, primeiro na metade do dpi (logo), depois no
         # dpi da tela.
         meia = getattr(self, "_continua", False) and guardada is None and dpi >= 2 * DPI_MINIMO_DA_PREVIA
@@ -1502,9 +1669,13 @@ class AreaDeFiguras(QWidget):
             avisos = None if meia else _conferir(pagina, figura, *conferir)
             return pixels, pagina.paineis, pagina.eixos, pagina.elementos(), avisos, (figura, assinatura, pagina)
 
-        self._desenhando = self.tarefas.iniciar(self.tr("Desenhar a figura {}").format(figura.nome), trabalho,
-                                                "figuras", mostrar=False,
-                                                ao_terminar=lambda t: self._desenhou(t, geracao, dpi, meia))
+        self._desenhando = self.tarefas.iniciar(
+            self.tr("Desenhar a figura {}").format(figura.nome),
+            trabalho,
+            "figuras",
+            mostrar=False,
+            ao_terminar=lambda t: self._desenhou(t, geracao, dpi, meia),
+        )
 
     def _desenhou(self, tarefa, geracao: int, dpi: float, meia: bool = False) -> None:
         if not isValid(self):
@@ -1516,9 +1687,9 @@ class AreaDeFiguras(QWidget):
             self._de_novo = False
             self.pedir_desenho()
         elif meia and geracao == self._geracao and tarefa.estado == "concluida":
-            self.espera.start()                  # a segunda passada, no dpi da tela
+            self.espera.start()  # a segunda passada, no dpi da tela
         if tarefa.estado == "concluida":
-            self._guardada = tarefa.resultado[-1]        # a página do último desenho, para o próximo retoque
+            self._guardada = tarefa.resultado[-1]  # a página do último desenho, para o próximo retoque
         if geracao != self._geracao or tarefa.estado != "concluida":
             return
         pixels, caixas, eixos, elementos, avisos, _guardada = tarefa.resultado
@@ -1574,7 +1745,7 @@ class AreaDeFiguras(QWidget):
             return
         if aviso.conserto == "exportacao":
             self.propriedades.abrir_aba("exportar")
-            if self.exportacao.id_do_perfil:                 # o perfil manda no dpi: volta ao pedido à mão
+            if self.exportacao.id_do_perfil:  # o perfil manda no dpi: volta ao pedido à mão
                 self.exportacao.perfil.setCurrentIndex(max(0, self.exportacao.perfil.findData("")))
             self.exportacao.dpi.setValue(max(self.exportacao.dpi.value(), int(aviso.dados[0])))
             return
@@ -1592,5 +1763,5 @@ def _conferir(pagina, figura: Figura, saidas: list, perfil: str) -> list[Aviso]:
     """O verificador, sem derrubar a prévia: um erro nele vira um aviso só."""
     try:
         return verificar(pagina, figura, saidas, perfil)
-    except Exception as erro:            # noqa: BLE001 — a conferência é um extra da página
+    except Exception as erro:  # noqa: BLE001 — a conferência é um extra da página
         return [Aviso("erro", QCoreApplication.translate("AreaDeFiguras", "A conferência falhou: {}").format(erro))]

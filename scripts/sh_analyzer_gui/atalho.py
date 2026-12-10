@@ -31,7 +31,7 @@ TIPO_DO_PROJETO = "application/x-sh-analyzer-projeto"
 ATALHO_DO_SISTEMA = Path("/usr/share/applications") / f"{ID_DO_APLICATIVO}.desktop"
 """Onde o pacote ``.deb`` põe o atalho."""
 
-_RESERVADOS = set(' \t\n"\'\\><~|&;$*?#()`')
+_RESERVADOS = set(" \t\n\"'\\><~|&;$*?#()`")
 
 
 def pasta_de_dados() -> Path:
@@ -42,8 +42,10 @@ def pasta_de_dados() -> Path:
 def caminhos(dados: Path | None = None) -> tuple[Path, Path]:
     """Onde ficam o ``.desktop`` e o ícone."""
     dados = pasta_de_dados() if dados is None else Path(dados)
-    return (dados / "applications" / f"{ID_DO_APLICATIVO}.desktop",
-            dados / "icons" / "hicolor" / "scalable" / "apps" / f"{ID_DO_APLICATIVO}.svg")
+    return (
+        dados / "applications" / f"{ID_DO_APLICATIVO}.desktop",
+        dados / "icons" / "hicolor" / "scalable" / "apps" / f"{ID_DO_APLICATIVO}.svg",
+    )
 
 
 def executavel_do_pacote() -> str:
@@ -80,36 +82,40 @@ def _argumento(texto: str) -> str:
 def conteudo(comando: list[str], icone: Path) -> str:
     """O texto do ``.desktop``. ``%f``: o projeto que o sistema mandar abrir."""
     exec_ = " ".join(_argumento(a) for a in comando) + " %f"
-    return "\n".join([
-        "[Desktop Entry]",
-        "Type=Application",
-        "Version=1.5",
-        "Name=SH-Analyzer",
-        "GenericName=Analisador de supraharmônicos",
-        "Comment=Abre e analisa as capturas da placa SH-Analyzer",
-        f"Exec={exec_}",
-        f"Icon={icone}",
-        "Terminal=false",
-        "Categories=Science;Engineering;",
-        "Keywords=supraharmônicos;osciloscópio;captura;espectro;",
-        "StartupWMClass=SH-Analyzer",
-        f"MimeType={TIPO_DO_PROJETO};",
-        "",
-    ])
+    return "\n".join(
+        [
+            "[Desktop Entry]",
+            "Type=Application",
+            "Version=1.5",
+            "Name=SH-Analyzer",
+            "GenericName=Analisador de supraharmônicos",
+            "Comment=Abre e analisa as capturas da placa SH-Analyzer",
+            f"Exec={exec_}",
+            f"Icon={icone}",
+            "Terminal=false",
+            "Categories=Science;Engineering;",
+            "Keywords=supraharmônicos;osciloscópio;captura;espectro;",
+            "StartupWMClass=SH-Analyzer",
+            f"MimeType={TIPO_DO_PROJETO};",
+            "",
+        ]
+    )
 
 
 def tipo_mime() -> str:
     """O ``shared-mime-info`` dos projetos: ``*.shproj`` é um :data:`TIPO_DO_PROJETO`, que o atalho abre."""
-    return "\n".join([
-        '<?xml version="1.0" encoding="UTF-8"?>',
-        '<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">',
-        f'  <mime-type type="{TIPO_DO_PROJETO}">',
-        "    <comment>Projeto do SH-Analyzer</comment>",
-        '    <glob pattern="*.shproj"/>',
-        "  </mime-type>",
-        "</mime-info>",
-        "",
-    ])
+    return "\n".join(
+        [
+            '<?xml version="1.0" encoding="UTF-8"?>',
+            '<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">',
+            f'  <mime-type type="{TIPO_DO_PROJETO}">',
+            "    <comment>Projeto do SH-Analyzer</comment>",
+            '    <glob pattern="*.shproj"/>',
+            "  </mime-type>",
+            "</mime-info>",
+            "",
+        ]
+    )
 
 
 def do_sistema(caminho: Path = ATALHO_DO_SISTEMA) -> Path | None:

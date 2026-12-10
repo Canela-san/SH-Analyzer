@@ -30,8 +30,8 @@ from ...tema.tokens import CLARO, cor_do_traco
 class DadosDoProjeto:
     def __init__(self, projeto: Projeto, analise, materializacoes):
         self.projeto, self.analise, self.materializacoes = projeto, analise, materializacoes
-        self.esperando = False                  # um traço ficou de fora à espera da materialização
-        self._acompanhadas: set = set()         # as materializações que as figuras usam (o serviço as segura)
+        self.esperando = False  # um traço ficou de fora à espera da materialização
+        self._acompanhadas: set = set()  # as materializações que as figuras usam (o serviço as segura)
         self._usadas: set = set()
 
     def comecar(self) -> None:
@@ -57,12 +57,24 @@ class DadosDoProjeto:
             return None
         grandeza, unidade = unidades.do_traco(receita.unidade, canal.unidade, canal.nome_grandeza)
         cor, tracejado = cor_do_traco(receita.cor, CLARO)
-        comum = {"nome": receita.nome, "cor": cor, "unidade": unidade, "t0": receita.deslocamento_s,
-                 "tracejado": tracejado, "grandeza": grandeza}
+        comum = {
+            "nome": receita.nome,
+            "cor": cor,
+            "unidade": unidade,
+            "t0": receita.deslocamento_s,
+            "tracejado": tracejado,
+            "grandeza": grandeza,
+        }
         if Cadeia(receita.cadeia.ligadas).vazia:
             escala, deslocamento = receita.afim(canal.escala, canal.deslocamento)
-            return SerieDoTempo(fonte.piramides[fonte.posicao_do_canal(receita.canal)], canal.amostras,
-                                canal.taxa_hz, escala=escala, deslocamento=deslocamento, **comum)
+            return SerieDoTempo(
+                fonte.piramides[fonte.posicao_do_canal(receita.canal)],
+                canal.amostras,
+                canal.taxa_hz,
+                escala=escala,
+                deslocamento=deslocamento,
+                **comum,
+            )
         usuario = ("figura", fonte.id, receita.canal, Cadeia(receita.cadeia.ligadas))
         estado = self.materializacoes.acompanhar(usuario, fonte, receita.canal, receita.cadeia)
         self._usadas.add(usuario)
@@ -71,8 +83,14 @@ class DadosDoProjeto:
             self.esperando = True
             return None
         escala, deslocamento = receita.afim(1.0, 0.0)
-        return SerieDoTempo(estado.pronta.piramide, estado.pronta.amostras, canal.taxa_hz, escala=escala,
-                            deslocamento=deslocamento, **comum)
+        return SerieDoTempo(
+            estado.pronta.piramide,
+            estado.pronta.amostras,
+            canal.taxa_hz,
+            escala=escala,
+            deslocamento=deslocamento,
+            **comum,
+        )
 
     def espectros(self, vista: VistaSalva) -> list[SerieDoEspectro]:
         """Os espectros que a vista calculou (os dos traços da vista de tempo ligada a ela), na ordem dela."""
@@ -85,12 +103,20 @@ class DadosDoProjeto:
             if r.desenho is None:
                 continue
             rotulo = {"rms": r.unidade, "dbc": "dBc"}.get(opcoes.escala) or _unidade_em_db(r.espectro, r.unidade)
-            if widget._em_diferenca():                # os outros menos o primeiro: uma razão, sem unidade
+            if widget._em_diferenca():  # os outros menos o primeiro: uma razão, sem unidade
                 rotulo = "dB, diferença"
             cor, tracejado = cor_do_traco(r.traco.receita.cor, CLARO)
-            series.append(SerieDoEspectro(r.desenho, r.traco.receita.nome, cor, rotulo,
-                                          frequencia_log=opcoes.frequencia_log, tracejado=tracejado,
-                                          traco=r.traco.id))
+            series.append(
+                SerieDoEspectro(
+                    r.desenho,
+                    r.traco.receita.nome,
+                    cor,
+                    rotulo,
+                    frequencia_log=opcoes.frequencia_log,
+                    tracejado=tracejado,
+                    traco=r.traco.id,
+                )
+            )
         return series
 
     def generico(self, vista: VistaSalva):
@@ -117,4 +143,4 @@ def _unidade_em_db(espectro, unidade: str) -> str:
     """A unidade do eixo y de um espectro em dB (a figura escreve o nome, "Nível (dBV)"): a do rótulo do motor sem o
     nome da grandeza ("Magnitude (dBV)" dá "dBV"; "PSD (dB re V²/Hz)", "dB re V²/Hz")."""
     rotulo = espectro.rotulo(unidade)
-    return rotulo[rotulo.index("(") + 1:-1] if rotulo.endswith(")") and "(" in rotulo else rotulo
+    return rotulo[rotulo.index("(") + 1 : -1] if rotulo.endswith(")") and "(" in rotulo else rotulo

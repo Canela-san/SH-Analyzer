@@ -46,12 +46,12 @@ class EstadoDaMaterializacao:
     def __init__(self, fonte: FonteDoProjeto, numero: int, cadeia: Cadeia):
         self.fonte, self.numero, self.cadeia = fonte, numero, cadeia
         self.pronta: mat.Materializacao | None = None
-        self.parcial: tuple[np.ndarray, Piramide] | None = None    # o começo já feito
-        self.progresso: float | None = 0.0                          # None: parada (pronta, com erro ou cancelada)
+        self.parcial: tuple[np.ndarray, Piramide] | None = None  # o começo já feito
+        self.progresso: float | None = 0.0  # None: parada (pronta, com erro ou cancelada)
         self.erro = ""
         self.tarefa: Tarefa | None = None
         self.usuarios: set[Hashable] = set()
-        self._parcial_novo: tuple[np.ndarray, Piramide] | None = None   # escrito pela thread de trabalho
+        self._parcial_novo: tuple[np.ndarray, Piramide] | None = None  # escrito pela thread de trabalho
 
     @property
     def n_amostras(self) -> int:
@@ -80,10 +80,14 @@ class Previa:
 
 
 class ServicoDeMaterializacao(QObject):
-    mudou = Signal(object)            # EstadoDaMaterializacao
+    mudou = Signal(object)  # EstadoDaMaterializacao
 
-    def __init__(self, tarefas: GerenciadorDeTarefas, cache: mat.CacheDeMaterializacoes | None = None,
-                 parent: QObject | None = None):
+    def __init__(
+        self,
+        tarefas: GerenciadorDeTarefas,
+        cache: mat.CacheDeMaterializacoes | None = None,
+        parent: QObject | None = None,
+    ):
         super().__init__(parent)
         self.tarefas = tarefas
         self.cache = cache or mat.CacheDeMaterializacoes()
@@ -99,16 +103,18 @@ class ServicoDeMaterializacao(QObject):
 
     def contexto(self, fonte: FonteDoProjeto, numero: int) -> ContextoDaCadeia:
         """O contexto da cadeia de um traço deste canal (com a média, se já foi calculada)."""
-        return mat.contexto_do_canal(fonte.canal(numero), self._medias.get((fonte.id, numero)), self._carregar,
-                                     captura=fonte.fonte.captura)
+        return mat.contexto_do_canal(
+            fonte.canal(numero), self._medias.get((fonte.id, numero)), self._carregar, captura=fonte.fonte.captura
+        )
 
     def media_conhecida(self, fonte: FonteDoProjeto, numero: int) -> float | None:
         return self._medias.get((fonte.id, numero))
 
     # ------------------------------------------------------------------ a materialização
 
-    def acompanhar(self, usuario: Hashable, fonte: FonteDoProjeto, numero: int,
-                   cadeia: Cadeia) -> EstadoDaMaterializacao | None:
+    def acompanhar(
+        self, usuario: Hashable, fonte: FonteDoProjeto, numero: int, cadeia: Cadeia
+    ) -> EstadoDaMaterializacao | None:
         """O estado da materialização de ``cadeia`` neste canal, para ``usuario`` (um traço): começa a conta se for
         a primeira vez. ``None`` se a cadeia não tem etapa ligada (o traço é o canal como ele é). O que ``usuario``
         acompanhava antes é largado."""
@@ -178,8 +184,7 @@ class ServicoDeMaterializacao(QObject):
             return (Aviso("erro", e.args[0]),)
         estado = self.estado_de(traco)
         erro = erro or (estado.erro if estado is not None else "")
-        return avisos_do_traco(canal, r.cadeia, self.contexto(fonte, r.canal), integridade=fonte.integridade,
-                               erro=erro)
+        return avisos_do_traco(canal, r.cadeia, self.contexto(fonte, r.canal), integridade=fonte.integridade, erro=erro)
 
     def _iniciar(self, estado: EstadoDaMaterializacao) -> None:
         fonte, numero, cadeia = estado.fonte, estado.numero, estado.cadeia
@@ -194,7 +199,7 @@ class ServicoDeMaterializacao(QObject):
             nonlocal media
             parte = 0.0
             if precisa:
-                parte = 0.1                       # a média: uma passada só de leitura, mais rápida que a cadeia
+                parte = 0.1  # a média: uma passada só de leitura, mais rápida que a cadeia
                 media = mat.media_do_canal(canal, progresso=lambda f: progresso(parte * f), cancelado=cancelado)
             ctx = mat.contexto_do_canal(canal, media, carregar, captura=captura)
             chave = mat.chave_da_materializacao(origem.chave, numero, cadeia, ctx)
@@ -202,14 +207,27 @@ class ServicoDeMaterializacao(QObject):
             def parcial(amostras, piramide):
                 estado._parcial_novo = (amostras, piramide)
 
-            pronta = cache.obter(chave, cadeia, mat.leitor_do_canal(captura, numero), n, ctx,
-                                 progresso=lambda f: progresso(parte + (1 - parte) * f), cancelado=cancelado,
-                                 parcial=parcial)
+            pronta = cache.obter(
+                chave,
+                cadeia,
+                mat.leitor_do_canal(captura, numero),
+                n,
+                ctx,
+                progresso=lambda f: progresso(parte + (1 - parte) * f),
+                cancelado=cancelado,
+                parcial=parcial,
+            )
             return pronta, media
 
-        estado.tarefa = self.tarefas.iniciar(self.tr("Transformar {} (canal {}: {})").format(
-            fonte.nome, numero, cadeia.resumo()), trabalho, fonte.id, pesada=True, ao_comecar=self._comecou,
-            ao_terminar=self._terminou, ao_progredir=self._progrediu)
+        estado.tarefa = self.tarefas.iniciar(
+            self.tr("Transformar {} (canal {}: {})").format(fonte.nome, numero, cadeia.resumo()),
+            trabalho,
+            fonte.id,
+            pesada=True,
+            ao_comecar=self._comecou,
+            ao_terminar=self._terminou,
+            ao_progredir=self._progrediu,
+        )
         self._estado_da_tarefa[estado.tarefa] = estado
 
     def _comecou(self, tarefa: Tarefa) -> None:
@@ -242,8 +260,16 @@ class ServicoDeMaterializacao(QObject):
 
     # ------------------------------------------------------------------ a prévia
 
-    def previa(self, usuario: Hashable, fonte: FonteDoProjeto, numero: int, cadeia: Cadeia, inicio: int, fim: int,
-               ao_terminar: Callable[[Previa | None, str], None]) -> bool:
+    def previa(
+        self,
+        usuario: Hashable,
+        fonte: FonteDoProjeto,
+        numero: int,
+        cadeia: Cadeia,
+        inicio: int,
+        fim: int,
+        ao_terminar: Callable[[Previa | None, str], None],
+    ) -> bool:
         """Calcula a cadeia na janela ``[inicio, fim)`` do canal (com a margem) e chama ``ao_terminar(previa, erro)``
         na thread da interface; um pedido novo de ``usuario`` cancela o anterior. Não pede nada (e devolve False)
         numa janela maior que :data:`LIMITE_DA_PREVIA`."""
@@ -280,4 +306,3 @@ class ServicoDeMaterializacao(QObject):
 
     def encerrar(self, espera_ms: int = 10_000) -> bool:
         return self.previas.encerrar(espera_ms)
-

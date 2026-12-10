@@ -43,18 +43,20 @@ CHAVE_DA_TAXA_E_DOS_CANAIS = "capturas/sem_cabecalho"
 """A última taxa e os últimos canais de uma captura sem o cabeçalho: a sugestão da próxima."""
 NOME_SEM_TITULO = "sem-titulo" + arquivo.EXTENSAO
 FILTRO = "Projetos do SH-Analyzer (*.shproj)"
-FILTRO_DE_ABRIR = ("Capturas, pacotes e projetos (*.bin *.csv *.h5 *.hdf5 *.tar *.shproj);;"
-                   "Capturas do SH-Analyzer (*.bin);;Pacotes do compactar (*.zpaq.tar *.tar);;"
-                   "Exportadas pelo adc_tool (*.csv *.h5 *.hdf5);;Projetos do SH-Analyzer (*.shproj);;"
-                   "Dados de fora, para importar (*.wav *.cfg *.m *.mat *.txt *.csv);;Todos os arquivos (*)")
+FILTRO_DE_ABRIR = (
+    "Capturas, pacotes e projetos (*.bin *.csv *.h5 *.hdf5 *.tar *.shproj);;"
+    "Capturas do SH-Analyzer (*.bin);;Pacotes do compactar (*.zpaq.tar *.tar);;"
+    "Exportadas pelo adc_tool (*.csv *.h5 *.hdf5);;Projetos do SH-Analyzer (*.shproj);;"
+    "Dados de fora, para importar (*.wav *.cfg *.m *.mat *.txt *.csv);;Todos os arquivos (*)"
+)
 ORIGEM_DO_PROJETO = "projeto"
 """A origem dos avisos da abertura do projeto no painel de avisos (saem juntos ao abrir outro)."""
-
 
 
 EXTENSOES_SO_DE_IMPORTAR = (".wav", ".cfg", ".m", ".mat", ".txt")
 """O que não é uma captura do SH-Analyzer e só entra pelo "Importar dados de fora…" (o ``.csv`` pode ser uma do
 ``adc_tool``: ele é aberto; um que não for diz para importar)."""
+
 
 class DialogoSemTela(RuntimeError):
     """Um diálogo modal pedido sem tela: nos testes, um diálogo que o teste não previu."""
@@ -90,8 +92,9 @@ class Dialogos:
         caminho = QFileDialog.getExistingDirectory(self.pai, titulo, pasta)
         return Path(caminho) if caminho else None
 
-    def parametros_da_captura(self, caminho: Path, pedido: CapturaSemCabecalho,
-                              sugestao: ParametrosSemCabecalho | None) -> ParametrosSemCabecalho | None:
+    def parametros_da_captura(
+        self, caminho: Path, pedido: CapturaSemCabecalho, sugestao: ParametrosSemCabecalho | None
+    ) -> ParametrosSemCabecalho | None:
         """A taxa e os canais de uma captura sem o cabeçalho (``pedido``: o que o arquivo diz)."""
         self._conferir_tela(f"a taxa e os canais de {caminho.name}")
         dialogo = DialogoSemCabecalho(caminho.name, pedido.tipo, pedido.canais, pedido.n_amostras, sugestao, self.pai)
@@ -109,8 +112,7 @@ class Dialogos:
         """``opcoes``: a chave da resposta -> o texto do botão. A tecla Esc devolve ``None``."""
         self._conferir_tela(f"a pergunta {titulo!r}")
         caixa = QMessageBox(QMessageBox.Icon.Question, titulo, texto, parent=self.pai)
-        botoes = {caixa.addButton(rotulo, QMessageBox.ButtonRole.ActionRole): chave
-                  for chave, rotulo in opcoes.items()}
+        botoes = {caixa.addButton(rotulo, QMessageBox.ButtonRole.ActionRole): chave for chave, rotulo in opcoes.items()}
         cancelar = caixa.addButton(self.pai.tr("Cancelar"), QMessageBox.ButtonRole.RejectRole)
         for botao, chave in botoes.items():
             if chave == padrao:
@@ -153,9 +155,12 @@ class ControleDoProjeto(QObject):
             return True
         resposta = self.dialogos.perguntar(
             self.tr("Mudanças não salvas"),
-            self.tr("O projeto “{}” tem mudanças que não foram salvas. Salvar antes de continuar?")
-            .format(self.projeto.nome),
-            {"salvar": self.tr("Salvar"), "descartar": self.tr("Descartar")}, "salvar")
+            self.tr("O projeto “{}” tem mudanças que não foram salvas. Salvar antes de continuar?").format(
+                self.projeto.nome
+            ),
+            {"salvar": self.tr("Salvar"), "descartar": self.tr("Descartar")},
+            "salvar",
+        )
         if resposta == "salvar":
             return self.salvar()
         if resposta == "descartar":
@@ -188,9 +193,13 @@ class ControleDoProjeto(QObject):
         if pendente is not None:
             resposta = self.dialogos.perguntar(
                 self.tr("Recuperar o projeto"),
-                self.tr("O SH-Analyzer fechou sem salvar as últimas mudanças de “{}”. Recuperar a versão salva "
-                        "automaticamente?").format(caminho.stem),
-                {"recuperar": self.tr("Recuperar"), "descartar": self.tr("Abrir a última salva")}, "recuperar")
+                self.tr(
+                    "O SH-Analyzer fechou sem salvar as últimas mudanças de “{}”. Recuperar a versão salva "
+                    "automaticamente?"
+                ).format(caminho.stem),
+                {"recuperar": self.tr("Recuperar"), "descartar": self.tr("Abrir a última salva")},
+                "recuperar",
+            )
             if resposta is None:
                 return False
             if resposta == "recuperar" or not caminho.is_file():
@@ -205,11 +214,16 @@ class ControleDoProjeto(QObject):
                 esquecer(CHAVE_DOS_RECENTES, str(caminho.resolve()))
             return False
         projeto, avisos = montar(salvo, caminho, caminho.parent, abrir=self._abrir_fonte)
-        log.info("projeto aberto: %s%s (%d fonte(s), %d vista(s))", ler_de, " (recuperado)" if recuperado else "",
-                 len(projeto.fontes), len(projeto.vistas))
+        log.info(
+            "projeto aberto: %s%s (%d fonte(s), %d vista(s))",
+            ler_de,
+            " (recuperado)" if recuperado else "",
+            len(projeto.fontes),
+            len(projeto.vistas),
+        )
         self._mostrar(projeto, salvo, avisos)
         if recuperado:
-            projeto.pilha.resetClean()                # o recuperado ainda não está no arquivo principal
+            projeto.pilha.resetClean()  # o recuperado ainda não está no arquivo principal
         self._lembrar(caminho)
         return True
 
@@ -252,7 +266,7 @@ class ControleDoProjeto(QObject):
             lembrar(CHAVE_DAS_CAPTURAS_RECENTES, str(caminho.resolve()))
             abertas = self.abrir_capturas(capturas, lembrar_recentes=False)
             pasta = self.janela.pacotes.cache.pasta_do_pacote(caminho)
-            for fonte in abertas:                   # o projeto lembra de onde ela veio, e a reextrai se sumir
+            for fonte in abertas:  # o projeto lembra de onde ela veio, e a reextrai se sumir
                 with contextlib.suppress(ValueError):
                     fonte.pacote = (caminho.resolve().as_posix(), fonte.caminho.resolve().relative_to(pasta).as_posix())
             log.info("pacote aberto: %s (%d captura(s), %d nova(s) no projeto)", caminho, len(capturas), len(abertas))
@@ -266,8 +280,10 @@ class ControleDoProjeto(QObject):
         nos recentes (entra o pacote)."""
         abertas = []
         for caminho in map(Path, caminhos):
-            ja = next((f for f in self.projeto.fontes if not f.esta_ausente and
-                       f.caminho.resolve() == caminho.resolve()), None)
+            ja = next(
+                (f for f in self.projeto.fontes if not f.esta_ausente and f.caminho.resolve() == caminho.resolve()),
+                None,
+            )
             if ja is not None:
                 self._aviso(self.tr("{} já está aberta").format(caminho.name))
                 continue
@@ -286,9 +302,14 @@ class ControleDoProjeto(QObject):
             fonte = FonteDoProjeto(aberta)
             self.projeto.pilha.push(AdicionarFonte(self.projeto, fonte))
             cab = aberta.captura.cabecalho
-            log.info("captura aberta: %s (%s, %s, %d canal(is) a %g Hz)", caminho, aberta.captura.tipo,
-                     f"cabeçalho v{cab.versao_cabecalho}" if cab is not None else "sem cabeçalho",
-                     len(fonte.canais), fonte.canais[0].taxa_hz if fonte.canais else 0.0)
+            log.info(
+                "captura aberta: %s (%s, %s, %d canal(is) a %g Hz)",
+                caminho,
+                aberta.captura.tipo,
+                f"cabeçalho v{cab.versao_cabecalho}" if cab is not None else "sem cabeçalho",
+                len(fonte.canais),
+                fonte.canais[0].taxa_hz if fonte.canais else 0.0,
+            )
             if lembrar_recentes:
                 lembrar(CHAVE_DAS_CAPTURAS_RECENTES, str(caminho.resolve()))
             abertas.append(fonte)
@@ -304,8 +325,10 @@ class ControleDoProjeto(QObject):
             if parametros is None:
                 return None
             aberta = self._abrir_fonte(caminho, parametros=parametros)
-            gravar(CHAVE_DA_TAXA_E_DOS_CANAIS, json.dumps({"taxa_total_hz": parametros.taxa_total_hz,
-                                                           "canais": list(parametros.canais)}))
+            gravar(
+                CHAVE_DA_TAXA_E_DOS_CANAIS,
+                json.dumps({"taxa_total_hz": parametros.taxa_total_hz, "canais": list(parametros.canais)}),
+            )
             return aberta
 
     @staticmethod
@@ -336,7 +359,9 @@ class ControleDoProjeto(QObject):
         resposta = self.dialogos.perguntar(
             self.tr("Recuperar o projeto"),
             self.tr("O SH-Analyzer fechou sem salvar um projeto sem título. Recuperá-lo?"),
-            {"recuperar": self.tr("Recuperar"), "descartar": self.tr("Descartar")}, "recuperar")
+            {"recuperar": self.tr("Recuperar"), "descartar": self.tr("Descartar")},
+            "recuperar",
+        )
         if resposta != "recuperar":
             if resposta == "descartar":
                 pendente.unlink(missing_ok=True)
@@ -360,8 +385,9 @@ class ControleDoProjeto(QObject):
         if not fonte.esta_ausente:
             return None
         if caminho is None:
-            escolhido = self.dialogos.abrir_arquivo(self.tr("Localizar {}").format(fonte.nome), FILTRO_DE_ABRIR,
-                                                    self._pasta_inicial())
+            escolhido = self.dialogos.abrir_arquivo(
+                self.tr("Localizar {}").format(fonte.nome), FILTRO_DE_ABRIR, self._pasta_inicial()
+            )
             if not escolhido:
                 return None
             caminho = Path(escolhido)
@@ -373,8 +399,11 @@ class ControleDoProjeto(QObject):
             return None
         crc = aberta.captura.crc32_amostras
         if origem.crc32_amostras is not None and crc is not None and crc != origem.crc32_amostras:
-            self._erro(self.tr("{} não é a captura que o projeto procura (o CRC das amostras é outro)").format(
-                Path(caminho).name))
+            self._erro(
+                self.tr("{} não é a captura que o projeto procura (o CRC das amostras é outro)").format(
+                    Path(caminho).name
+                )
+            )
             return None
         nova = FonteDoProjeto(aberta, fonte.id)
         nova.pacote = fonte.pacote
@@ -390,6 +419,7 @@ class ControleDoProjeto(QObject):
                 por_pacote.setdefault(fonte.pacote[0], []).append(fonte)
         tarefas = []
         for pacote, fontes in por_pacote.items():
+
             def terminou(capturas, erro: str, fontes=fontes, pacote=Path(pacote)) -> None:
                 if capturas is None:
                     if erro:
@@ -399,6 +429,7 @@ class ControleDoProjeto(QObject):
                 for fonte in fontes:
                     if fonte in self.projeto.fontes and fonte.esta_ausente:
                         self.localizar_fonte(fonte, pasta / fonte.pacote[1])
+
             tarefas.append(self.janela.pacotes.abrir(Path(pacote), terminou))
         return tarefas
 
@@ -406,17 +437,19 @@ class ControleDoProjeto(QObject):
         self.janela.trocar_projeto(projeto)
         self.janela.avisos.remover_origem(ORIGEM_DO_PROJETO)
         self.janela.avisos.adicionar(avisos, ORIGEM_DO_PROJETO)
-        self.reextrair_dos_pacotes()                   # as capturas de um pacote, com o cache limpo, voltam
+        self.reextrair_dos_pacotes()  # as capturas de um pacote, com o cache limpo, voltam
         estado = salvo.layout.get("janela")
         if estado:
             try:
                 self.janela.restaurar_estado(QByteArray(base64.b64decode(estado, validate=True)))
             except ValueError:
-                pass                                   # o layout é só conforto: estragado, fica o atual
-        self.janela.area.restaurar_janelas({v.id: v.janela for v in salvo.vistas if v.janela is not None},
-                                           {v.id: v.cursores for v in salvo.vistas if v.cursores is not None},
-                                           {v.id: v.grade for v in salvo.vistas if v.grade},
-                                           {v.id: v.ys for v in salvo.vistas if v.ys})
+                pass  # o layout é só conforto: estragado, fica o atual
+        self.janela.area.restaurar_janelas(
+            {v.id: v.janela for v in salvo.vistas if v.janela is not None},
+            {v.id: v.cursores for v in salvo.vistas if v.cursores is not None},
+            {v.id: v.grade for v in salvo.vistas if v.grade},
+            {v.id: v.ys for v in salvo.vistas if v.ys},
+        )
         grade = salvo.layout.get("grade")
         if grade:
             try:
@@ -462,10 +495,16 @@ class ControleDoProjeto(QObject):
     def _descrever(self, pasta: Path) -> arquivo.ProjetoSalvo:
         estado = base64.b64encode(bytes(self.janela.estado())).decode("ascii")
         grade = json.dumps(self.janela.area.estado_da_grade())
-        return descrever(self.projeto, pasta, layout={"janela": estado, "grade": grade},
-                         janelas=self.janela.area.janela_da_vista, cursores=self.janela.area.cursores_da_vista,
-                         grades=self.janela.area.grade_da_vista, ys=self.janela.area.ys_da_vista,
-                         versao_do_aplicativo=QApplication.instance().applicationVersion())
+        return descrever(
+            self.projeto,
+            pasta,
+            layout={"janela": estado, "grade": grade},
+            janelas=self.janela.area.janela_da_vista,
+            cursores=self.janela.area.cursores_da_vista,
+            grades=self.janela.area.grade_da_vista,
+            ys=self.janela.area.ys_da_vista,
+            versao_do_aplicativo=QApplication.instance().applicationVersion(),
+        )
 
     # ------------------------------------------------------------------ automático
 

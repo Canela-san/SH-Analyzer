@@ -20,8 +20,8 @@ LARGURA_DA_LISTA = 460
 
 
 class ConferenciaDaFigura(QFrame):
-    corrigirPedido = Signal(object)          # o Aviso
-    mostrarPedido = Signal(str)              # o painel do aviso
+    corrigirPedido = Signal(object)  # o Aviso
+    mostrarPedido = Signal(str)  # o painel do aviso
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -31,9 +31,13 @@ class ConferenciaDaFigura(QFrame):
         self.cabeca.setObjectName("abrir_a_conferencia")
         self.cabeca.setAutoRaise(True)
         self.cabeca.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        self.cabeca.setToolTip(self.tr("O que a revista recusa ou o leitor não enxerga: a letra pequena, a linha fina, "
-                                       "o raster baixo, as cores que se confundem, os textos sobrepostos e o eixo sem "
-                                       "a unidade. O clique abre a lista"))
+        self.cabeca.setToolTip(
+            self.tr(
+                "O que a revista recusa ou o leitor não enxerga: a letra pequena, a linha fina, "
+                "o raster baixo, as cores que se confundem, os textos sobrepostos e o eixo sem "
+                "a unidade. O clique abre a lista"
+            )
+        )
         self._icone = IconeDoTema(self.cabeca, "ok")
         self.cabeca.clicked.connect(self.abrir)
         # A lista: uma janela por cima (Qt.Popup), filha desta linha (fecha no clique fora, e some com ela).
@@ -57,9 +61,13 @@ class ConferenciaDaFigura(QFrame):
             if item.widget() is not None:
                 item.widget().deleteLater()
         n = len(self.avisos)
-        self.cabeca.setText(self.tr("Conferência: nada a acusar") if not n else
-                            self.tr("Conferência: 1 aviso") if n == 1 else
-                            self.tr("Conferência: {} avisos").format(n))
+        self.cabeca.setText(
+            self.tr("Conferência: nada a acusar")
+            if not n
+            else self.tr("Conferência: 1 aviso")
+            if n == 1
+            else self.tr("Conferência: {} avisos").format(n)
+        )
         self._icone.trocar("alerta" if n else "ok")
         for aviso in self.avisos[:MAXIMO_NA_LISTA]:
             self.linhas.addWidget(self._linha(aviso))

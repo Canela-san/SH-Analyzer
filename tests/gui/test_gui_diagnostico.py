@@ -45,8 +45,12 @@ def conectar(qapp, config_limpa, qtbot, tmp_path):
     def _conectar(servidor, dialogos=None):
         servico = ServicoDaPlaca()
         conta = f"debian@127.0.0.1:{servidor.porta}"
-        conexao = ConexaoDaPlaca(servico, descoberta=Descoberta([FonteSimulador()]), pasta=tmp_path / "aplicativo",
-                                 cofre=CofreFalso(**{conta: servidor.senha}))
+        conexao = ConexaoDaPlaca(
+            servico,
+            descoberta=Descoberta([FonteSimulador()]),
+            pasta=tmp_path / "aplicativo",
+            cofre=CofreFalso(**{conta: servidor.senha}),
+        )
         saude = SaudeDaPlaca(conexao)
         area = AreaDeAquisicao(conexao, saude, (lambda: dialogos) if dialogos is not None else None)
         area.resize(1400, 860)
@@ -60,8 +64,10 @@ def conectar(qapp, config_limpa, qtbot, tmp_path):
         conexao.dispensar_primeira_conexao()
         if area._dialogo is not None:
             area._dialogo.done(0)
-        qtbot.waitUntil(lambda: saude.capturas is not None and not saude.conferindo and conexao.enlace is not None,
-                        timeout=ESPERA_MS)
+        qtbot.waitUntil(
+            lambda: saude.capturas is not None and not saude.conferindo and conexao.enlace is not None,
+            timeout=ESPERA_MS,
+        )
         return area
 
     yield _conectar
@@ -83,12 +89,15 @@ def niveis(area) -> dict[str, str]:
     return {chave: cartao.item.nivel for chave, cartao in area.diagnostico.cartoes.items()}
 
 
-@pytest.mark.parametrize("cenario, esperado", [
-    ("normal", {"pinos": "ok", "pru": "ok", "memoria_dos_buffers": "ok"}),
-    ("pinos_errados", {"pinos": "erro", "pru": "ok"}),
-    ("sem_overlay_da_pru", {"pru": "erro", "pinos": "ok"}),
-    ("sem_mem_496m", {"memoria_dos_buffers": "erro"}),
-])
+@pytest.mark.parametrize(
+    "cenario, esperado",
+    [
+        ("normal", {"pinos": "ok", "pru": "ok", "memoria_dos_buffers": "ok"}),
+        ("pinos_errados", {"pinos": "erro", "pru": "ok"}),
+        ("sem_overlay_da_pru", {"pru": "erro", "pinos": "ok"}),
+        ("sem_mem_496m", {"memoria_dos_buffers": "erro"}),
+    ],
+)
 def test_os_itens_de_cada_cenario_na_tela(qtbot, placas, conectar, cenario, esperado):
     area = conectar(placas.nova(cenario=cenario))
     area.mostrar_secao("diagnostico")
@@ -108,9 +117,9 @@ def test_o_corrigir_dos_pinos_so_roda_depois_de_confirmar(qtbot, placas, conecta
     assert dialogo.isVisible() and dialogo.confirmar.text() == "Pôr P9_28 e P9_31 no modo da PRU"
     dialogo.ver.setChecked(True)
     assert dialogo.comando.rotulo.text() == "config-pin P9_31 pruout && config-pin P9_28 pruout"
-    assert not any("config-pin" in c for c in servidor.comandos)            # nada rodou antes de confirmar
+    assert not any("config-pin" in c for c in servidor.comandos)  # nada rodou antes de confirmar
     dialogo.reject()
-    assert not any("config-pin" in c for c in servidor.comandos)            # nem depois de cancelar
+    assert not any("config-pin" in c for c in servidor.comandos)  # nem depois de cancelar
 
     area.corrigir("pinos").confirmar.click()
     qtbot.waitUntil(lambda: not area.dialogo_de_correcao.isVisible(), timeout=ESPERA_MS)
@@ -139,22 +148,27 @@ def test_o_texto_dos_pinos_cabe_inteiro_com_os_quatro_errados(qtbot, placas, con
 
 def test_o_relogio_pede_a_senha_do_sudo_e_ela_nao_aparece(qtbot, placas, conectar, caplog):
     caplog.set_level(logging.DEBUG)
-    servidor = placas.nova(senha_do_sudo=SENHA_DO_SUDO)                   # outra senha que a do SSH
+    servidor = placas.nova(senha_do_sudo=SENHA_DO_SUDO)  # outra senha que a do SSH
     area = conectar(servidor)
     dialogo = area.corrigir("relogio")
     assert not dialogo.caixa_da_senha.isVisible() and dialogo.a_cada_conexao.isVisible()
     assert servidor.comandos_de_root == []
-    dialogo.confirmar.click()                                              # a da sessão (a do SSH): recusada
+    dialogo.confirmar.click()  # a da sessão (a do SSH): recusada
     qtbot.waitUntil(lambda: dialogo.caixa_da_senha.isVisible(), timeout=ESPERA_MS)
     assert "recusou a senha do sudo" in dialogo.mensagem.text() and servidor.comandos_de_root == []
     dialogo.campo_senha.setText(SENHA_DO_SUDO)
     dialogo.confirmar.click()
-    assert dialogo.campo_senha.text() == ""                                # não fica no campo
+    assert dialogo.campo_senha.text() == ""  # não fica no campo
     qtbot.waitUntil(lambda: not dialogo.isVisible(), timeout=ESPERA_MS)
     assert len(servidor.comandos_de_root) == 1 and (servidor.raiz / ARQUIVO_DO_RELOGIO_SIMULADO).exists()
     assert "acertado pelo computador às " in area.visao_geral.relogio.detalhe.text()
-    for texto in (area.conexao.registro.em_texto(), caplog.text, *servidor.comandos, *servidor.comandos_de_root,
-                  area.diagnostico.relatorio()):
+    for texto in (
+        area.conexao.registro.em_texto(),
+        caplog.text,
+        *servidor.comandos,
+        *servidor.comandos_de_root,
+        area.diagnostico.relatorio(),
+    ):
         assert SENHA_DO_SUDO not in texto
 
 

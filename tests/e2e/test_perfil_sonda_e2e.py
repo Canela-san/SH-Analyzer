@@ -52,32 +52,79 @@ def _env():
 
 
 def gerar(pasta, saida, *extra, ganho="1,10"):
-    r = subprocess.run([sys.executable, str(GERAR), str(pasta), "--resistencia-shunt", str(R_SHUNT), "--ganho", ganho,
-                        "--id", "sonda_teste", "-o", str(saida), *extra], capture_output=True, text=True, env=_env())
+    r = subprocess.run(
+        [
+            sys.executable,
+            str(GERAR),
+            str(pasta),
+            "--resistencia-shunt",
+            str(R_SHUNT),
+            "--ganho",
+            ganho,
+            "--id",
+            "sonda_teste",
+            "-o",
+            str(saida),
+            *extra,
+        ],
+        capture_output=True,
+        text=True,
+        env=_env(),
+    )
     return r.returncode, r.stdout, r.stderr
 
 
-ESPECTRO = ("--welch", "--resolucao-welch", "100", "--modo-espectro", "tom", "--picos", "-40",
-            "--freq-min-picos", "1000", "--filtro-passa-alta", "1000")
-CURTA = ("--fim", "80000")      # 0,2 s de captura: basta para os testes que só olham um aviso ou um erro
+ESPECTRO = (
+    "--welch",
+    "--resolucao-welch",
+    "100",
+    "--modo-espectro",
+    "tom",
+    "--picos",
+    "-40",
+    "--freq-min-picos",
+    "1000",
+    "--filtro-passa-alta",
+    "1000",
+)
+CURTA = ("--fim", "80000")  # 0,2 s de captura: basta para os testes que só olham um aviso ou um erro
 
 
 def adc_tool(arquivo, sondas_dir, png, *extra, ganho="1,10"):
-    r = subprocess.run([sys.executable, str(ADC_TOOL), str(arquivo), "--ganho", ganho, "--sondas-dir", str(sondas_dir),
-                        *ESPECTRO, "-o", str(png), *extra], capture_output=True, text=True, env=_env())
+    r = subprocess.run(
+        [
+            sys.executable,
+            str(ADC_TOOL),
+            str(arquivo),
+            "--ganho",
+            ganho,
+            "--sondas-dir",
+            str(sondas_dir),
+            *ESPECTRO,
+            "-o",
+            str(png),
+            *extra,
+        ],
+        capture_output=True,
+        text=True,
+        env=_env(),
+    )
     return r.returncode, r.stdout, r.stderr
 
 
 def gerar_aqui(cli, pasta, saida, *extra, ganho="1,10"):
     """``gerar_perfil_sonda`` no mesmo processo (ver o docstring do módulo)."""
-    return cli(gerar_main, pasta, "--resistencia-shunt", R_SHUNT, "--ganho", ganho, "--id", "sonda_teste",
-               "-o", saida, *extra)
+    return cli(
+        gerar_main, pasta, "--resistencia-shunt", R_SHUNT, "--ganho", ganho, "--id", "sonda_teste", "-o", saida, *extra
+    )
 
 
 def picos_canal1(saida):
     """[(freq_hz, amplitude_linear)] dos picos reportados para o canal 1."""
-    return [(float(m.group(1)), 10 ** (float(m.group(2)) / 20))
-            for m in re.finditer(r"Canal 1 \[welch\] pico: ([\d.]+) Hz @ (-?[\d.]+) dB", saida)]
+    return [
+        (float(m.group(1)), 10 ** (float(m.group(2)) / 20))
+        for m in re.finditer(r"Canal 1 \[welch\] pico: ([\d.]+) Hz @ (-?[\d.]+) dB", saida)
+    ]
 
 
 class Ambiente:
@@ -128,7 +175,9 @@ def test_correcao_restaura_amplitude_dos_tons(e):
     assert set(achados) == set(verdade), achados
     for f, a in verdade.items():
         assert abs(achados[f] / a - 1) < 5e-3, f"{f} Hz: {achados[f]:.4f} vs {a}"
-    assert "foi gerado com" not in err and "declara id" not in err, "perfil coerente não deveria gerar avisos de calibração/id"
+    assert "foi gerado com" not in err and "declara id" not in err, (
+        "perfil coerente não deveria gerar avisos de calibração/id"
+    )
     assert "acima de" in err, "Nyquist (100 kHz) > último ponto (80 kHz): deve avisar da faixa"
 
 
@@ -143,7 +192,9 @@ def test_sonda_registrada_em_canal_de_tensao_e_aplicada(e, cli):
     captura_producao(e.prod / "tensao_com_sonda.bin", grandeza_canal1=0)
     rc, out, err = e.adc_aqui(cli, e.prod / "tensao_com_sonda.bin")
     assert rc == 0, err
-    assert "Canal 1: correção de sonda aplicada" in out, "antes da auditoria, canal de tensão com sonda era ignorado em silêncio"
+    assert "Canal 1: correção de sonda aplicada" in out, (
+        "antes da auditoria, canal de tensão com sonda era ignorado em silêncio"
+    )
     assert abs(picos_canal1(out)[-1][1] - 0.1) < 5e-4
 
 
@@ -164,7 +215,7 @@ def test_id_de_sonda_inseguro_formas_absolutas_e_relativas(e):
     for sid in ("/etc/passwd", "../x", "a/b", "a\\b", "..", ".oculto", "x..y", "com espaço"):
         with pytest.raises(ErroSHAN, match="nome de arquivo seguro"):
             resolver_perfil_canal(1, sid, {}, e.sondas)
-    for sid in ("fluke_i30_01", "sonda-2", "i30s.v2"):    # ids que calibrar_sonda.sh gera: passam e caem em 'não existe'
+    for sid in ("fluke_i30_01", "sonda-2", "i30s.v2"):  # ids que calibrar_sonda.sh gera: passam e caem em 'não existe'
         with pytest.raises(ErroSHAN, match="não existe um perfil"):
             resolver_perfil_canal(1, sid, {}, e.sondas)
 
@@ -184,7 +235,7 @@ def test_nan_e_infinito_no_perfil_dao_erro_limpo(e, cli):
     for nome, (campo, valor) in casos.items():
         d = json.loads(json.dumps(base))
         d["pontos"][3][campo] = valor
-        (e.sondas / f"sonda_{nome}.json").write_text(json.dumps(d), encoding="utf-8")   # json.dumps escreve NaN/Infinity
+        (e.sondas / f"sonda_{nome}.json").write_text(json.dumps(d), encoding="utf-8")  # json.dumps escreve NaN/Infinity
         captura_producao(e.prod / f"{nome}.bin", sonda_id=f"sonda_{nome}")
         rc, out, err = e.adc_aqui(cli, e.prod / f"{nome}.bin", *CURTA)
         assert rc == 1 and "números finitos" in err, (nome, err[-200:])
@@ -200,22 +251,30 @@ def test_calibracao_divergente_avisa(e, cli):
 
 
 def test_sobrescrita_cria_backup_e_falha_preserva_perfil(e, cli):
-    pasta = criar_pasta_calibracao(e.base / "capt_pequena", freqs=[470, 1000, 2200, 4700], reps=1)   # o que importa é o arquivo, não a curva
+    pasta = criar_pasta_calibracao(
+        e.base / "capt_pequena", freqs=[470, 1000, 2200, 4700], reps=1
+    )  # o que importa é o arquivo, não a curva
     saida = e.base / "perfil_sobrescrita.json"
     assert gerar_aqui(cli, pasta, saida)[0] == 0
     rc, out, err = gerar_aqui(cli, pasta, saida)
     assert rc == 0 and Path(str(saida) + ".bak").exists() and "já existia" in err
     antes = saida.read_bytes()
-    rc, out, err = gerar_aqui(cli, pasta, saida, "--faixa-freq-valida", "5000", "500")   # min > max: round-trip tem que falhar
+    rc, out, err = gerar_aqui(
+        cli, pasta, saida, "--faixa-freq-valida", "5000", "500"
+    )  # min > max: round-trip tem que falhar
     assert rc == 1 and "NÃO carrega" in (out + err)
-    assert saida.read_bytes() == antes and not Path(str(saida) + ".tmp").exists(), "perfil bom foi destruído/tmp ficou para trás"
+    assert saida.read_bytes() == antes and not Path(str(saida) + ".tmp").exists(), (
+        "perfil bom foi destruído/tmp ficou para trás"
+    )
 
 
 def test_captura_saturada_e_descartada(e, cli):
     pasta = e.base / "capt_sat"
     criar_pasta_calibracao(pasta, freqs=[470, 1000, 2200])
     vr, vs = captura_calibracao(1000.0, seed=9)
-    escrever_bin(pasta / "calibracao_1000Hz_rep2.bin", [vr, vs * 400], (0, 1), (0, 1), ("", "sonda_teste"))  # ±40 V: estoura o ADC
+    escrever_bin(
+        pasta / "calibracao_1000Hz_rep2.bin", [vr, vs * 400], (0, 1), (0, 1), ("", "sonda_teste")
+    )  # ±40 V: estoura o ADC
     saida = e.base / "perfil_sat.json"
     rc, out, err = gerar_aqui(cli, pasta, saida)
     assert rc == 0 and "saturou o ADC" in err and "calibracao_1000Hz_rep2.bin" in err
@@ -226,11 +285,17 @@ def test_captura_saturada_e_descartada(e, cli):
 def test_captura_com_3_canais_e_canais_forcados(e, cli):
     pasta = e.base / "capt_3ch"
     pasta.mkdir()
-    for f in FREQS_CAL[::3]:                       # 7 pontos: o que se confere é o ganho EM cada ponto, não a curva
+    for f in FREQS_CAL[::3]:  # 7 pontos: o que se confere é o ganho EM cada ponto, não a curva
         vr, vs = captura_calibracao(f * 1.003, seed=f)
-        ruido = np.random.default_rng(3).normal(0, 0.5, len(vr))      # canal 1 = ruído forte
-        escrever_bin(pasta / f"calibracao_{f}Hz_rep1.bin", [vr, ruido, vs], (0, 1, 2), (0, 0, 1), ("", "", "sonda_teste"),
-                     fs_total=600_000)
+        ruido = np.random.default_rng(3).normal(0, 0.5, len(vr))  # canal 1 = ruído forte
+        escrever_bin(
+            pasta / f"calibracao_{f}Hz_rep1.bin",
+            [vr, ruido, vs],
+            (0, 1, 2),
+            (0, 0, 1),
+            ("", "", "sonda_teste"),
+            fs_total=600_000,
+        )
     saida = e.base / "perfil_3ch.json"
     rc, out, err = gerar_aqui(cli, pasta, saida, "--canal-referencia", "0", "--canal-sonda", "2")
     assert rc == 0, err[-300:]

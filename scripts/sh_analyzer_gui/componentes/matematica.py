@@ -23,8 +23,11 @@ from PySide6.QtGui import QImage
 
 ESQUEMA = "matematica"
 _CODIGO = re.compile(r"```.*?(?:```|\Z)|`[^`\n]*`", re.S)
-_FORMULA = re.compile(r"(?<!\\)\$\$(?P<exibida>.+?)(?<!\\)\$\$"
-                      r"|(?<![\\$\w])\$(?=[^\s$])(?P<linha>[^\n$]*?[^\s\\$])\$(?![\d$])", re.S)
+_FORMULA = re.compile(
+    r"(?<!\\)\$\$(?P<exibida>.+?)(?<!\\)\$\$"
+    r"|(?<![\\$\w])\$(?=[^\s$])(?P<linha>[^\n$]*?[^\s\\$])\$(?![\d$])",
+    re.S,
+)
 ESCALA_DA_EXIBIDA = 1.25
 
 
@@ -69,8 +72,9 @@ def imagem_do_texto(texto: str, tamanho_px: float, cor: str, densidade: float = 
     saida = io.BytesIO()
     try:
         with TRAVA_DO_MATPLOTLIB:
-            mathtext.math_to_image(texto, saida, prop=FontProperties(size=tamanho_px),
-                                   dpi=72.0 * densidade, format="png", color=cor)
+            mathtext.math_to_image(
+                texto, saida, prop=FontProperties(size=tamanho_px), dpi=72.0 * densidade, format="png", color=cor
+            )
     except (ValueError, RuntimeError):
         return None
     imagem = QImage.fromData(saida.getvalue(), "PNG")

@@ -68,8 +68,9 @@ def registrar_as_fontes(pasta: Path) -> None:
 def montar(dados: h5py.File) -> Figure:
     """A figura do ``dados.h5`` (chame dentro do ``rc_context`` dele: o Matplotlib lê parte do estilo ao desenhar)."""
     atributos = dados.attrs
-    figura = Figure(figsize=(float(atributos["largura_pol"]), float(atributos["altura_pol"])),
-                    dpi=float(atributos["dpi"]))
+    figura = Figure(
+        figsize=(float(atributos["largura_pol"]), float(atributos["altura_pol"])), dpi=float(atributos["dpi"])
+    )
     FigureCanvasAgg(figura)
     eixos, legendas = [], []
     for nome in sorted(dados["eixos"]):
@@ -78,11 +79,21 @@ def montar(dados: h5py.File) -> Figure:
         legendas.append(legenda)
     for ax, legenda in zip(eixos, legendas):
         if legenda:
-            moldura = {k: legenda[c] for k, c in (("frameon", "moldura"), ("facecolor", "fundo"),
-                                                   ("edgecolor", "borda")) if c in legenda}
-            ax.legend([eixos[i].lines[j] for i, j in legenda["linhas"]], legenda["textos"], loc="lower left",
-                      bbox_to_anchor=legenda["canto"], bbox_transform=ax.transAxes, borderaxespad=0.0,
-                      ncols=legenda.get("colunas", 1), **moldura)
+            moldura = {
+                k: legenda[c]
+                for k, c in (("frameon", "moldura"), ("facecolor", "fundo"), ("edgecolor", "borda"))
+                if c in legenda
+            }
+            ax.legend(
+                [eixos[i].lines[j] for i, j in legenda["linhas"]],
+                legenda["textos"],
+                loc="lower left",
+                bbox_to_anchor=legenda["canto"],
+                bbox_transform=ax.transAxes,
+                borderaxespad=0.0,
+                ncols=legenda.get("colunas", 1),
+                **moldura,
+            )
     return figura
 
 
@@ -112,8 +123,9 @@ def _deslocar(texto, deslocamento) -> None:
     """Um texto arrastado na página da figura: o deslocamento (dx, dy) em pt."""
     if deslocamento and any(deslocamento):
         dx, dy = deslocamento
-        texto.set_transform(texto.get_transform() + ScaledTranslation(dx / 72.0, dy / 72.0,
-                                                                      texto.figure.dpi_scale_trans))
+        texto.set_transform(
+            texto.get_transform() + ScaledTranslation(dx / 72.0, dy / 72.0, texto.figure.dpi_scale_trans)
+        )
 
 
 def _coordenadas(valor):
@@ -126,7 +138,9 @@ def _montar(ax, grupo: h5py.Group, e: dict) -> None:
     ax.set_yscale(e["y"]["escala"])
     for nome in sorted(grupo["linhas"]):
         dados_da_linha = grupo["linhas"][nome]
-        ax.plot(dados_da_linha["x"][:], dados_da_linha["y"][:], **_estilo_da_linha(_json(dados_da_linha.attrs["estilo"])))
+        ax.plot(
+            dados_da_linha["x"][:], dados_da_linha["y"][:], **_estilo_da_linha(_json(dados_da_linha.attrs["estilo"]))
+        )
     for k, eixo in (("x", ax.xaxis), ("y", ax.yaxis)):
         d = e[k]
         eixo.set_major_locator(FixedLocator(d["marcas"]))
@@ -150,24 +164,38 @@ def _montar(ax, grupo: h5py.Group, e: dict) -> None:
     for onde, titulo in e["titulos"].items():
         if titulo:
             ax.set_title(titulo, loc=onde, **e.get("estilos_dos_titulos", {}).get(onde, {}))
-    _deslocar(next((t for t in (ax._left_title, ax.title, ax._right_title) if t.get_text()), ax.title),
-              e.get("deslocamento_do_titulo"))
+    _deslocar(
+        next((t for t in (ax._left_title, ax.title, ax._right_title) if t.get_text()), ax.title),
+        e.get("deslocamento_do_titulo"),
+    )
     for f in e.get("faixas", []):
-        if "poligono" in f:                       # o fundo de um retângulo ou de uma elipse das anotações
+        if "poligono" in f:  # o fundo de um retângulo ou de uma elipse das anotações
             ax.fill(*zip(*f["poligono"]), **f["estilo"])
-        elif "retangulo" in f:                    # uma barra (as vistas de análise: os harmônicos, o histograma)
+        elif "retangulo" in f:  # uma barra (as vistas de análise: os harmônicos, o histograma)
             x, y, largura, altura = f["retangulo"]
             ax.add_patch(Rectangle((x, y), largura, altura, **f["estilo"]))
         else:
             ax.axvspan(f["x0"], f["x1"], **f["estilo"])
     for t in e["textos"]:
         if t.get("tipo") == "anotacao":
-            ax.annotate(t["texto"], t["xy"], xytext=t["xytext"], xycoords=_coordenadas(t["xycoords"]),
-                        textcoords=_coordenadas(t["textcoords"]), arrowprops=t["seta"],
-                        annotation_clip=t["recorte"], **t["estilo"])
+            ax.annotate(
+                t["texto"],
+                t["xy"],
+                xytext=t["xytext"],
+                xycoords=_coordenadas(t["xycoords"]),
+                textcoords=_coordenadas(t["textcoords"]),
+                arrowprops=t["seta"],
+                annotation_clip=t["recorte"],
+                **t["estilo"],
+            )
         else:
-            ax.text(t["x"], t["y"], t["texto"], transform=ax.transAxes if t["em"] == "eixos" else ax.transData,
-                    **t["estilo"])
+            ax.text(
+                t["x"],
+                t["y"],
+                t["texto"],
+                transform=ax.transAxes if t["em"] == "eixos" else ax.transData,
+                **t["estilo"],
+            )
 
 
 def comparar(refeita: Path, original: Path) -> str:

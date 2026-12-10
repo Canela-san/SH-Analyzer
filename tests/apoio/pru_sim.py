@@ -47,8 +47,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 MASCARA32 = 0xFFFFFFFF
-LIMITE_DESVIO_QB = 511          # QB*: deslocamento de 10 bits com sinal, em instruções
-INSTRUCOES_IMEM_PRU = 2048      # 8 KB / 4 bytes
+LIMITE_DESVIO_QB = 511  # QB*: deslocamento de 10 bits com sinal, em instruções
+INSTRUCOES_IMEM_PRU = 2048  # 8 KB / 4 bytes
 
 PINO_SCLK = 0
 PINO_MOSI = 1
@@ -66,11 +66,11 @@ class Latencias:
     ``efeito_escrita`` não pode passar de ``1 + escrita + amostra_leitura``: a leitura seguinte do contador tem de ver
     o zero (no hardware, uma escrita e uma leitura no mesmo registrador saem em ordem)."""
 
-    leitura: int = 0              # ciclos a mais de todo LBBO
-    amostra_leitura: int = 0      # em que ciclo de um LBBO o contador é lido (0 = o 1º)
-    escrita: int = 0              # ciclos a mais de todo SBBO fora da DDR
-    efeito_escrita: int = 0       # ciclos depois do começo do SBBO em que o zero do contador passa a valer
-    ddr: Callable[[], int] | None = None    # ciclos a mais de cada SBBO na DDR (None = ``escrita``)
+    leitura: int = 0  # ciclos a mais de todo LBBO
+    amostra_leitura: int = 0  # em que ciclo de um LBBO o contador é lido (0 = o 1º)
+    escrita: int = 0  # ciclos a mais de todo SBBO fora da DDR
+    efeito_escrita: int = 0  # ciclos depois do começo do SBBO em que o zero do contador passa a valer
+    ddr: Callable[[], int] | None = None  # ciclos a mais de cada SBBO na DDR (None = ``escrita``)
     # Na RAM compartilhada (shared_control), se diferente dos registradores de controle (None = ``leitura``/``escrita``)
     leitura_compartilhada: int | None = None
     escrita_compartilhada: int | None = None
@@ -184,7 +184,7 @@ def _expandir(texto: str) -> list[tuple[int, str]]:
     contador = 0
     for numero, linha in saida_bruta:
         if linha.startswith("."):
-            continue                                   # .global, .sect...
+            continue  # .global, .sect...
         if linha in macros:
             contador += 1
             for n_macro, l_macro in macros[linha]:
@@ -223,8 +223,14 @@ _CAMPOS = {"b0": (0, 8), "b1": (8, 8), "b2": (16, 8), "b3": (24, 8), "w0": (0, 1
 
 
 class PRU:
-    def __init__(self, caminho_asm: Path, memoria_inicial: dict[int, int] | None = None, adc: ModeloADC | None = None,
-                 latencias: Latencias | None = None, atalho_nas_esperas: bool = True):
+    def __init__(
+        self,
+        caminho_asm: Path,
+        memoria_inicial: dict[int, int] | None = None,
+        adc: ModeloADC | None = None,
+        latencias: Latencias | None = None,
+        atalho_nas_esperas: bool = True,
+    ):
         self.instrucoes, self.rotulos = carregar_programa(caminho_asm)
         self._esperas = self._lacos_de_espera() if atalho_nas_esperas else {}
         self.regs = [0] * 32
@@ -232,22 +238,22 @@ class PRU:
         self.latencias = latencias or Latencias()
         self.ciclo = 0
         self.base_contador = 0
-        self._zero_em: int | None = None                 # ciclo em que um zero do contador já pedido passa a valer
+        self._zero_em: int | None = None  # ciclo em que um zero do contador já pedido passa a valer
         self._custo = 1
         for endereco, valor32 in (memoria_inicial or {}).items():
             self.escrever_mem(endereco, valor32, 4)
-        self.regs[14] = ENDERECO_SHARED_RAM            # ABI do C: 1º argumento em r14
+        self.regs[14] = ENDERECO_SHARED_RAM  # ABI do C: 1º argumento em r14
         self.pc = self.rotulos.get("ler_ads8688_asm", 0)
         self.adc = adc or ModeloADC()
         self.transacoes: list[Transacao] = []
-        self.instantes_cs: list[int] = []               # ciclo de cada descida do CS (o instante da amostra)
-        self.instantes_cs_sobe: list[int] = []          # ciclo de cada subida do CS (fim da transação)
+        self.instantes_cs: list[int] = []  # ciclo de cada descida do CS (o instante da amostra)
+        self.instantes_cs_sobe: list[int] = []  # ciclo de cada subida do CS (fim da transação)
         self.escritas_ddr: list[tuple[int, int]] = []
-        self.acessos_compartilhada: list[int] = []      # ciclo de cada LBBO/SBBO no shared_control
+        self.acessos_compartilhada: list[int] = []  # ciclo de cada LBBO/SBBO no shared_control
         self._atual: Transacao | None = None
         self._r30_anterior = 0
         self._clocks_quadro = 0
-        self._bordas_quadro: list[int] = []             # ciclo de cada descida do SCLK no quadro atual
+        self._bordas_quadro: list[int] = []  # ciclo de cada descida do SCLK no quadro atual
         self.violacoes_desvio: list[str] = []
         self._verificar_estaticamente()
 
@@ -265,7 +271,8 @@ class PRU:
                 distancia = self.rotulos[alvo] - indice
                 if abs(distancia) > LIMITE_DESVIO_QB:
                     self.violacoes_desvio.append(
-                        f"linha {ins.linha}: '{ins.texto}' salta {distancia:+d} instruções (limite +-{LIMITE_DESVIO_QB}); use JMP")
+                        f"linha {ins.linha}: '{ins.texto}' salta {distancia:+d} instruções (limite +-{LIMITE_DESVIO_QB}); use JMP"
+                    )
 
     def _lacos_de_espera(self) -> dict[int, int]:
         """Índice do SUB -> número do registrador, para cada laço ``X: SUB r, r, 1`` / ``QBNE X, r, 0``."""
@@ -274,8 +281,12 @@ class PRU:
             if sub.mnemonico != "SUB" or qbne.mnemonico != "QBNE":
                 continue
             m = re.fullmatch(r"r(\d+)", sub.operandos[0], re.IGNORECASE)
-            if (m and sub.operandos[1:] == [sub.operandos[0], "1"] and qbne.operandos[1:] == [sub.operandos[0], "0"]
-                    and self.rotulos.get(qbne.operandos[0]) == indice):
+            if (
+                m
+                and sub.operandos[1:] == [sub.operandos[0], "1"]
+                and qbne.operandos[1:] == [sub.operandos[0], "0"]
+                and self.rotulos.get(qbne.operandos[0]) == indice
+            ):
                 lacos[indice] = int(m.group(1))
         return lacos
 
@@ -320,12 +331,12 @@ class PRU:
     def ler_mem(self, endereco: int, n: int) -> int:
         if endereco == ENDERECO_CONTADOR_CICLOS:
             instante = self.ciclo + self.latencias.amostra_leitura
-            return min(max(instante - self._base(instante), 0), MASCARA32)     # trava em 0xFFFFFFFF, como na PRU
+            return min(max(instante - self._base(instante), 0), MASCARA32)  # trava em 0xFFFFFFFF, como na PRU
         return sum(self.memoria.get(endereco + i, 0) << (8 * i) for i in range(n))
 
     def escrever_mem(self, endereco: int, valor: int, n: int) -> None:
         if endereco == ENDERECO_CONTADOR_CICLOS:
-            self._zero_em = self.ciclo + self.latencias.efeito_escrita   # zera, qualquer que seja o valor (ver o topo)
+            self._zero_em = self.ciclo + self.latencias.efeito_escrita  # zera, qualquer que seja o valor (ver o topo)
             return
         for i in range(n):
             self.memoria[endereco + i] = (valor >> (8 * i)) & 0xFF
@@ -338,7 +349,7 @@ class PRU:
             cs_antes = (self._r30_anterior >> PINO_CS) & 1
             cs_agora = (r30 >> PINO_CS) & 1
             if mudou & (1 << PINO_CS):
-                if cs_antes == 1 and cs_agora == 0:           # CS desceu: começa a transação
+                if cs_antes == 1 and cs_agora == 0:  # CS desceu: começa a transação
                     self.instantes_cs.append(self.ciclo)
                     self._atual = Transacao()
                     self._clocks_quadro = 0
@@ -349,7 +360,7 @@ class PRU:
                     self.transacoes.append(self._atual)
                     self._atual = None
             if mudou & (1 << PINO_SCLK) and not (r30 >> PINO_SCLK) & 1 and self._atual is not None:
-                self._atual.bits_mosi.append((r30 >> PINO_MOSI) & 1)    # SDI é lido na borda de descida
+                self._atual.bits_mosi.append((r30 >> PINO_MOSI) & 1)  # SDI é lido na borda de descida
                 self._clocks_quadro += 1
                 self._bordas_quadro.append(self.ciclo)
         self._r30_anterior = r30
@@ -385,7 +396,7 @@ def _alvo(maq: PRU, nome: str) -> int:
 
 def _ex_ldi(m: PRU, i: Instrucao):
     destino, valor = i.operandos
-    if m._decodificar(destino)[2] == 32:                 # LDI sem subcampo zera o resto do registrador
+    if m._decodificar(destino)[2] == 32:  # LDI sem subcampo zera o resto do registrador
         m._escrever(destino, int(valor, 0) & 0xFFFF)
     else:
         m._escrever(destino, int(valor, 0))
@@ -399,6 +410,7 @@ def _aritmetica(operacao):
     def executor(m: PRU, i: Instrucao):
         destino, a, b = i.operandos
         m._escrever(destino, operacao(m._ler(a), m._ler(b)) & MASCARA32)
+
     return executor
 
 
@@ -431,11 +443,14 @@ def _ex_lbbo(m: PRU, i: Instrucao):
     lat = m.latencias
     if _compartilhada(endereco):
         m.acessos_compartilhada.append(m.ciclo)
-    m._custo += lat.leitura_compartilhada if _compartilhada(endereco) and lat.leitura_compartilhada is not None \
-        else lat.leitura
-    if quantidade > 4:                                   # vários registradores seguidos (LBBO &r9, ..., 12)
+    m._custo += (
+        lat.leitura_compartilhada if _compartilhada(endereco) and lat.leitura_compartilhada is not None else lat.leitura
+    )
+    if quantidade > 4:  # vários registradores seguidos (LBBO &r9, ..., 12)
         if inicio or quantidade % 4:
-            raise ErroSimulacao(f"linha {i.linha}: LBBO de vários registradores precisa de registrador inteiro e n múltiplo de 4")
+            raise ErroSimulacao(
+                f"linha {i.linha}: LBBO de vários registradores precisa de registrador inteiro e n múltiplo de 4"
+            )
         for k in range(quantidade // 4):
             m.regs[numero + k] = m.ler_mem(endereco + 4 * k, 4)
         return
@@ -461,9 +476,11 @@ def _ex_sbbo(m: PRU, i: Instrucao):
         m._custo += lat.escrita_compartilhada
     else:
         m._custo += lat.escrita
-    if quantidade > 4:                                   # vários registradores seguidos (SBBO &r6, ..., 12)
+    if quantidade > 4:  # vários registradores seguidos (SBBO &r6, ..., 12)
         if inicio or quantidade % 4:
-            raise ErroSimulacao(f"linha {i.linha}: SBBO de vários registradores precisa de registrador inteiro e n múltiplo de 4")
+            raise ErroSimulacao(
+                f"linha {i.linha}: SBBO de vários registradores precisa de registrador inteiro e n múltiplo de 4"
+            )
         for k in range(quantidade // 4):
             m.escrever_mem(endereco + 4 * k, m.regs[numero + k], 4)
         return
@@ -478,6 +495,7 @@ def _desvio_se(condicao):
         alvo, a, b = i.operandos
         if condicao(m._ler(a), m._ler(b)):
             return _alvo(m, alvo)
+
     return executor
 
 
@@ -515,7 +533,7 @@ _EXECUTORES = {
     "QBBS": _desvio_se(lambda valor, bit: (valor >> bit) & 1),
     "QBEQ": _desvio_se(lambda a, b: a == b),
     "QBNE": _desvio_se(lambda a, b: a != b),
-    "QBGT": _desvio_se(lambda reg, op: op > reg),       # SPRUIJ2: if (OP > REG1) goto
+    "QBGT": _desvio_se(lambda reg, op: op > reg),  # SPRUIJ2: if (OP > REG1) goto
     "QBGE": _desvio_se(lambda reg, op: op >= reg),
     "QBLT": _desvio_se(lambda reg, op: op < reg),
     "QBLE": _desvio_se(lambda reg, op: op <= reg),
@@ -535,15 +553,15 @@ OFFSET_RANGE_SEL = 32
 OFFSET_AMOSTRAS_ATRASADAS = 36
 OFFSET_BUFFERS_SOBRESCRITOS = 40
 OFFSET_QUADROS_PREAMBULO_RUIM = 44
-OFFSET_ATRASO_CS_SETUP = 48     # + 4 = hold, + 8 = alto
-OFFSET_FOLGA_MINIMA = 60        # grade de tempo (PRU -> ARM, 22/10/2026)
+OFFSET_ATRASO_CS_SETUP = 48  # + 4 = hold, + 8 = alto
+OFFSET_FOLGA_MINIMA = 60  # grade de tempo (PRU -> ARM, 22/10/2026)
 OFFSET_ATRASO_MAXIMO = 64
 OFFSET_CICLOS_REBASE = 68
 OFFSET_VERSAO_PROTOCOLO = 72
-OFFSET_MODO_SPI = 76            # SPI rápido (22/10/2026, protocolo 3)
+OFFSET_MODO_SPI = 76  # SPI rápido (22/10/2026, protocolo 3)
 OFFSET_DIVERGENCIAS_FASE_A = 80
 OFFSET_DIVERGENCIAS_FASE_C = 84
-OFFSET_AMOSTRAS_POR_BUFFER = 88   # o tamanho do buffer, do ARM (05/12/2026, protocolo 6); 0 = o máximo
+OFFSET_AMOSTRAS_POR_BUFFER = 88  # o tamanho do buffer, do ARM (05/12/2026, protocolo 6); 0 = o máximo
 OFFSET_BUFFER_0_READY = 8
 OFFSET_BUFFER_1_READY = 12
 

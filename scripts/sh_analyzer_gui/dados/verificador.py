@@ -44,21 +44,52 @@ DIFERENCA_MINIMA = 12.0
 TIPOS = ("letra", "linha", "raster", "cores", "sobreposicao", "unidade", "latex")
 
 _COM_UNIDADE = re.compile(r"\(.+\)\s*$|\[.+\]\s*$|/\s*\S+\s*$|\$.*\\mathrm.*\$")
-_SEM_DIMENSAO = ("ordem", "harmônic", "harmonic", "order", "índice", "indice", "index", "amostra", "sample",
-                 "contagem", "count", "ocorrência", "occurrence", "fator", "factor", "p.u.", "(pu)", "razão", "ratio")
-_TIPOS_DE_TEXTO = {"marcas": "os números das marcas", "nomes": "os nomes dos eixos", "legenda": "a legenda",
-                   "rotulos": "os rótulos dos painéis", "titulos": "os títulos dos painéis", "textos": "os textos"}
-_CAMPO_DO_TIPO = {"marcas": "marcas_pt", "nomes": "texto_pt", "legenda": "legenda_pt",
-                  "rotulos": "rotulo_do_painel_pt", "textos": "texto_pt", "titulos": "texto_pt"}
+_SEM_DIMENSAO = (
+    "ordem",
+    "harmônic",
+    "harmonic",
+    "order",
+    "índice",
+    "indice",
+    "index",
+    "amostra",
+    "sample",
+    "contagem",
+    "count",
+    "ocorrência",
+    "occurrence",
+    "fator",
+    "factor",
+    "p.u.",
+    "(pu)",
+    "razão",
+    "ratio",
+)
+_TIPOS_DE_TEXTO = {
+    "marcas": "os números das marcas",
+    "nomes": "os nomes dos eixos",
+    "legenda": "a legenda",
+    "rotulos": "os rótulos dos painéis",
+    "titulos": "os títulos dos painéis",
+    "textos": "os textos",
+}
+_CAMPO_DO_TIPO = {
+    "marcas": "marcas_pt",
+    "nomes": "texto_pt",
+    "legenda": "legenda_pt",
+    "rotulos": "rotulo_do_painel_pt",
+    "textos": "texto_pt",
+    "titulos": "texto_pt",
+}
 
 
 @dataclass(frozen=True)
 class Aviso:
-    tipo: str                       # TIPOS
+    tipo: str  # TIPOS
     texto: str
-    painel: str | None = None       # o painel do aviso (None: a figura toda)
-    conserto: str = ""              # "figura", "exportacao" ou "" (só mostrar onde)
-    dados: tuple = ()               # o que o conserto precisa (o mínimo, a paleta, os traços)
+    painel: str | None = None  # o painel do aviso (None: a figura toda)
+    conserto: str = ""  # "figura", "exportacao" ou "" (só mostrar onde)
+    dados: tuple = ()  # o que o conserto precisa (o mínimo, a paleta, os traços)
 
 
 def perfil_da_figura(figura: Figura, perfil: str | None = None) -> str:
@@ -67,8 +98,9 @@ def perfil_da_figura(figura: Figura, perfil: str | None = None) -> str:
     return perfil if perfil is not None and perfil in PERFIS else perfil_do_modelo(figura.modelo).id
 
 
-def verificar(pagina: PaginaDesenhada, figura: Figura, saidas: Sequence[OpcoesDeExportacao] = (),
-              perfil: str | None = None) -> list[Aviso]:
+def verificar(
+    pagina: PaginaDesenhada, figura: Figura, saidas: Sequence[OpcoesDeExportacao] = (), perfil: str | None = None
+) -> list[Aviso]:
     """Os avisos da ``pagina`` (já desenhada: :meth:`PaginaDesenhada.pixels`), para o ``perfil`` (``None``: o do
     modelo da página) e as ``saidas`` da exportação."""
     perfil = perfil_da_figura(figura, perfil)
@@ -84,17 +116,21 @@ def verificar(pagina: PaginaDesenhada, figura: Figura, saidas: Sequence[OpcoesDe
         avisos += _sobreposicoes(textos, renderizador, rotulos)
         avisos += _unidades(pagina, figura, rotulos)
     if pagina.aviso_do_latex:
-        avisos.append(Aviso("latex", f"LaTeX de verdade: {pagina.aviso_do_latex}. O Corrigir volta ao mathtext",
-                            conserto="figura"))
+        avisos.append(
+            Aviso(
+                "latex", f"LaTeX de verdade: {pagina.aviso_do_latex}. O Corrigir volta ao mathtext", conserto="figura"
+            )
+        )
     return avisos
 
 
 # ------------------------------------------------------------------ os textos da página
 
+
 @dataclass(frozen=True)
 class _Texto:
     artista: object
-    tipo: str                       # _TIPOS_DE_TEXTO
+    tipo: str  # _TIPOS_DE_TEXTO
     painel: str | None
 
 
@@ -104,8 +140,8 @@ def _visivel(t) -> bool:
 
 def _marcas_desenhadas(eixo) -> list:
     try:
-        marcas = eixo._update_ticks()             # as que o Matplotlib desenha (dentro dos limites)
-    except AttributeError:                        # um Matplotlib sem ela: as principais
+        marcas = eixo._update_ticks()  # as que o Matplotlib desenha (dentro dos limites)
+    except AttributeError:  # um Matplotlib sem ela: as principais
         marcas = eixo.get_major_ticks()
     return [r for m in marcas for r in (m.label1, m.label2) if _visivel(r)]
 
@@ -161,6 +197,7 @@ def _paineis_de(itens: Iterable) -> str | None:
 
 # ------------------------------------------------------------------ as letras
 
+
 def _letras(textos: list[_Texto], figura: Figura, perfil: str) -> list[Aviso]:
     from .perfis_de_exportacao import PERFIS
 
@@ -174,9 +211,16 @@ def _letras(textos: list[_Texto], figura: Figura, perfil: str) -> list[Aviso]:
     avisos = []
     for tipo, lista in pequenos.items():
         menor = min(t.artista.get_fontsize() for t in lista)
-        avisos.append(Aviso("letra", f"{_TIPOS_DE_TEXTO[tipo][0].upper()}{_TIPOS_DE_TEXTO[tipo][1:]} têm "
-                            f"{_pt(menor)} pt: {PERFIS[perfil].nome} pede pelo menos {_pt(minimo)} pt",
-                            _paineis_de(lista), "figura", (minimo, tipo)))
+        avisos.append(
+            Aviso(
+                "letra",
+                f"{_TIPOS_DE_TEXTO[tipo][0].upper()}{_TIPOS_DE_TEXTO[tipo][1:]} têm "
+                f"{_pt(menor)} pt: {PERFIS[perfil].nome} pede pelo menos {_pt(minimo)} pt",
+                _paineis_de(lista),
+                "figura",
+                (minimo, tipo),
+            )
+        )
     return avisos
 
 
@@ -186,38 +230,66 @@ def _pt(valor: float) -> str:
 
 # ------------------------------------------------------------------ as linhas
 
+
 def _linhas_dos_dados(pagina: PaginaDesenhada) -> list:
     """Os traços dos dados: as curvas da redução e as linhas com nome na legenda (as vistas genéricas)."""
     vistas = {id(c) for c in pagina.curvas}
     linhas = list(pagina.curvas)
     for eixos in pagina.grupos.values():
         for ax in eixos:
-            linhas += [lin for lin in ax.get_lines() if id(lin) not in vistas and lin.get_visible()
-                       and (hasattr(lin, "_sh_traco") or not str(lin.get_label()).startswith("_"))]
+            linhas += [
+                lin
+                for lin in ax.get_lines()
+                if id(lin) not in vistas
+                and lin.get_visible()
+                and (hasattr(lin, "_sh_traco") or not str(lin.get_label()).startswith("_"))
+            ]
     return [lin for lin in linhas if lin.get_visible() and lin.get_linestyle() not in ("None", "", " ")]
 
 
 def _linhas(pagina: PaginaDesenhada, figura: Figura, do_eixo: dict) -> list[Aviso]:
     finas = [lin for lin in _linhas_dos_dados(pagina) if lin.get_linewidth() < LINHA_MINIMA_PT - 1e-6]
-    molduras = [(ax, s) for eixos in pagina.grupos.values() for ax in eixos if ax.axison
-                for s in ax.spines.values() if s.get_visible() and s.get_linewidth() < LINHA_MINIMA_PT - 1e-6]
+    molduras = [
+        (ax, s)
+        for eixos in pagina.grupos.values()
+        for ax in eixos
+        if ax.axison
+        for s in ax.spines.values()
+        if s.get_visible() and s.get_linewidth() < LINHA_MINIMA_PT - 1e-6
+    ]
     avisos = []
     if finas:
         menor = min(lin.get_linewidth() for lin in finas)
         paineis = {do_eixo.get(id(lin.axes)) for lin in finas}
-        avisos.append(Aviso("linha", f"Os traços têm {_pt(menor)} pt: abaixo de {_pt(LINHA_MINIMA_PT)} pt, somem na "
-                            "impressão", next(iter(paineis)) if len(paineis) == 1 else None, "figura", ("tracos",)))
+        avisos.append(
+            Aviso(
+                "linha",
+                f"Os traços têm {_pt(menor)} pt: abaixo de {_pt(LINHA_MINIMA_PT)} pt, somem na impressão",
+                next(iter(paineis)) if len(paineis) == 1 else None,
+                "figura",
+                ("tracos",),
+            )
+        )
     if molduras:
         menor = min(s.get_linewidth() for _ax, s in molduras)
-        avisos.append(Aviso("linha", f"A moldura e as marcas têm {_pt(menor)} pt: abaixo de "
-                            f"{_pt(LINHA_MINIMA_PT)} pt, somem na impressão", None, "figura", ("moldura",)))
+        avisos.append(
+            Aviso(
+                "linha",
+                f"A moldura e as marcas têm {_pt(menor)} pt: abaixo de {_pt(LINHA_MINIMA_PT)} pt, somem na impressão",
+                None,
+                "figura",
+                ("moldura",),
+            )
+        )
     return avisos
 
 
 # ------------------------------------------------------------------ o raster
 
-def _raster(pagina: PaginaDesenhada, figura: Figura, saidas: Sequence[OpcoesDeExportacao], perfil: str,
-            renderizador) -> list[Aviso]:
+
+def _raster(
+    pagina: PaginaDesenhada, figura: Figura, saidas: Sequence[OpcoesDeExportacao], perfil: str, renderizador
+) -> list[Aviso]:
     if perfil in PERFIS_SEM_DPI_MINIMO:
         return []
     avisos = []
@@ -225,8 +297,15 @@ def _raster(pagina: PaginaDesenhada, figura: Figura, saidas: Sequence[OpcoesDeEx
     if baixas:
         o = min(baixas, key=lambda o: o.dpi_efetivo)
         parte = "as curvas rasterizadas" if o.dados_do_formato.vetorial else f"o {o.dados_do_formato.nome}"
-        avisos.append(Aviso("raster", f"A exportação sai com {parte} em {o.dpi_efetivo:g} dpi: a revista pede pelo "
-                            f"menos {DPI_MINIMO:g} dpi", None, "exportacao", (DPI_MINIMO,)))
+        avisos.append(
+            Aviso(
+                "raster",
+                f"A exportação sai com {parte} em {o.dpi_efetivo:g} dpi: a revista pede pelo menos {DPI_MINIMO:g} dpi",
+                None,
+                "exportacao",
+                (DPI_MINIMO,),
+            )
+        )
     for p in figura.paineis:
         if not p.imagem:
             continue
@@ -238,12 +317,19 @@ def _raster(pagina: PaginaDesenhada, figura: Figura, saidas: Sequence[OpcoesDeEx
                     continue
                 dpi = dados.shape[1] / largura_pol
                 if dpi < DPI_MINIMO - 1e-6:
-                    avisos.append(Aviso("raster", f"A imagem do painel tem {dpi:.0f} dpi no tamanho dela na página: "
-                                        f"use um arquivo com mais pixels (pelo menos {DPI_MINIMO:g} dpi)", p.id))
+                    avisos.append(
+                        Aviso(
+                            "raster",
+                            f"A imagem do painel tem {dpi:.0f} dpi no tamanho dela na página: "
+                            f"use um arquivo com mais pixels (pelo menos {DPI_MINIMO:g} dpi)",
+                            p.id,
+                        )
+                    )
     return avisos
 
 
 # ------------------------------------------------------------------ as cores
+
 
 def _lab(rgb: np.ndarray) -> np.ndarray:
     """sRGB (0–1, ``n × 3``) → CIELAB (D65)."""
@@ -278,8 +364,7 @@ def _cores(pagina: PaginaDesenhada, figura: Figura, perfil: str, do_eixo: dict, 
         nome = str(lin.get_label())
         chave = (str(lin.get_linestyle()), str(lin.get_marker()))
         cor = to_hex(lin.get_color())
-        por_painel.setdefault(painel, {}).setdefault(chave, {}).setdefault(cor, (nome, getattr(lin, "_sh_traco",
-                                                                                                 None)))
+        por_painel.setdefault(painel, {}).setdefault(chave, {}).setdefault(cor, (nome, getattr(lin, "_sh_traco", None)))
     avisos = []
     for painel, grupos in por_painel.items():
         achadas: dict[tuple, list[str]] = {}
@@ -296,12 +381,20 @@ def _cores(pagina: PaginaDesenhada, figura: Figura, perfil: str, do_eixo: dict, 
         mais = f" (e mais {len(achadas) - 1} pares)" if len(achadas) > 1 else ""
         paleta = "cinza" if "cinza" in todas else "okabe_ito"
         tracos = tuple(sorted({t for par in achadas for _n, t in par if t}))
-        avisos.append(Aviso("cores", f"{_onde(painel, rotulos).capitalize()}, «{a[0]}» e «{b[0]}» se confundem em "
-                            f"{nomes}{mais}", painel, "figura", (paleta, tracos)))
+        avisos.append(
+            Aviso(
+                "cores",
+                f"{_onde(painel, rotulos).capitalize()}, «{a[0]}» e «{b[0]}» se confundem em {nomes}{mais}",
+                painel,
+                "figura",
+                (paleta, tracos),
+            )
+        )
     return avisos
 
 
 # ------------------------------------------------------------------ os textos sobrepostos
+
 
 def _sobreposicoes(textos: list[_Texto], renderizador, rotulos: dict, maximo: int = 4) -> list[Aviso]:
     caixas = []
@@ -315,7 +408,7 @@ def _sobreposicoes(textos: list[_Texto], renderizador, rotulos: dict, maximo: in
     if len(caixas) < 2:
         return []
     m = np.array([[c.x0, c.y0, c.x1, c.y1] for _t, c in caixas])
-    folga = 1.0                                     # px: o encosto não conta
+    folga = 1.0  # px: o encosto não conta
     dx = np.minimum(m[:, None, 2], m[None, :, 2]) - np.maximum(m[:, None, 0], m[None, :, 0])
     dy = np.minimum(m[:, None, 3], m[None, :, 3]) - np.maximum(m[:, None, 1], m[None, :, 1])
     i, j = np.nonzero(np.triu((dx > folga) & (dy > folga), k=1))
@@ -323,8 +416,13 @@ def _sobreposicoes(textos: list[_Texto], renderizador, rotulos: dict, maximo: in
     for a, b in zip(i, j, strict=True):
         ta, tb = caixas[a][0], caixas[b][0]
         painel = ta.painel if ta.painel == tb.painel else (ta.painel or tb.painel)
-        avisos.append(Aviso("sobreposicao", f"{_onde(painel, rotulos).capitalize()}, «{_curto(ta)}» está por cima de "
-                            f"«{_curto(tb)}»", painel))
+        avisos.append(
+            Aviso(
+                "sobreposicao",
+                f"{_onde(painel, rotulos).capitalize()}, «{_curto(ta)}» está por cima de «{_curto(tb)}»",
+                painel,
+            )
+        )
         if len(avisos) == maximo:
             resto = len(i) - maximo
             if resto:
@@ -335,10 +433,11 @@ def _sobreposicoes(textos: list[_Texto], renderizador, rotulos: dict, maximo: in
 
 def _curto(t: _Texto, n: int = 24) -> str:
     texto = " ".join(t.artista.get_text().split())
-    return texto if len(texto) <= n else texto[:n - 1] + "…"
+    return texto if len(texto) <= n else texto[: n - 1] + "…"
 
 
 # ------------------------------------------------------------------ as unidades
+
 
 def _unidades(pagina: PaginaDesenhada, figura: Figura, rotulos: dict) -> list[Aviso]:
     avisos = []
@@ -353,15 +452,26 @@ def _unidades(pagina: PaginaDesenhada, figura: Figura, rotulos: dict) -> list[Av
                     continue
                 nome = " ".join(eixo.label.get_text().split()) if eixo.label.get_visible() else ""
                 if not nome:
-                    avisos.append(Aviso("unidade", f"{_onde(p.id, rotulos).capitalize()}, o eixo {letra} não tem o "
-                                        "nome nem a unidade", p.id))
+                    avisos.append(
+                        Aviso(
+                            "unidade",
+                            f"{_onde(p.id, rotulos).capitalize()}, o eixo {letra} não tem o nome nem a unidade",
+                            p.id,
+                        )
+                    )
                 elif not _COM_UNIDADE.search(nome) and not any(s in nome.lower() for s in _SEM_DIMENSAO):
-                    avisos.append(Aviso("unidade", f"{_onde(p.id, rotulos).capitalize()}, o nome do eixo {letra} "
-                                        f"(«{nome}») não tem a unidade", p.id))
+                    avisos.append(
+                        Aviso(
+                            "unidade",
+                            f"{_onde(p.id, rotulos).capitalize()}, o nome do eixo {letra} («{nome}») não tem a unidade",
+                            p.id,
+                        )
+                    )
     return avisos
 
 
 # ------------------------------------------------------------------ o conserto
+
 
 def corrigir(figura: Figura, aviso: Aviso) -> Figura | None:
     """A figura com o ``aviso`` consertado (só os de ``conserto == "figura"``; os outros: ``None``)."""
@@ -371,30 +481,64 @@ def corrigir(figura: Figura, aviso: Aviso) -> Figura | None:
     if aviso.tipo == "letra":
         minimo, _tipo = aviso.dados
         campos = {n: max(getattr(estilo, n), minimo) for n in set(_CAMPO_DO_TIPO.values())}
-        paineis = tuple(replace(p, estilos_dos_textos=tuple((k, max(t, minimo) if t else t, peso)
-                                                            for k, t, peso in p.estilos_dos_textos))
-                        for p in figura.paineis)
-        textos = tuple(replace(t, tamanho_pt=max(t.tamanho_pt, minimo)) if t.tamanho_pt else t
-                       for t in figura.textos)
+        paineis = tuple(
+            replace(
+                p,
+                estilos_dos_textos=tuple((k, max(t, minimo) if t else t, peso) for k, t, peso in p.estilos_dos_textos),
+            )
+            for p in figura.paineis
+        )
+        textos = tuple(replace(t, tamanho_pt=max(t.tamanho_pt, minimo)) if t.tamanho_pt else t for t in figura.textos)
         return figura.com(estilo=replace(estilo, **campos), paineis=paineis, textos=textos)
     if aviso.tipo == "linha":
         if aviso.dados == ("moldura",):
             return figura.com(estilo=replace(estilo, eixo_pt=max(estilo.eixo_pt, LINHA_MINIMA_PT)))
-        paineis = tuple(replace(p, tracos=tuple(
-            (i, replace(e, espessura_pt=max(e.espessura_pt, LINHA_MINIMA_PT)) if e.espessura_pt is not None else e)
-            for i, e in p.tracos)) for p in figura.paineis)
+        paineis = tuple(
+            replace(
+                p,
+                tracos=tuple(
+                    (
+                        i,
+                        replace(e, espessura_pt=max(e.espessura_pt, LINHA_MINIMA_PT))
+                        if e.espessura_pt is not None
+                        else e,
+                    )
+                    for i, e in p.tracos
+                ),
+            )
+            for p in figura.paineis
+        )
         return figura.com(estilo=replace(estilo, linha_pt=max(estilo.linha_pt, LINHA_MINIMA_PT)), paineis=paineis)
     if aviso.tipo == "cores":
         paleta, tracos = aviso.dados
         tracejado = paleta == "cinza"
-        paineis = tuple(replace(p, tracos=tuple(
-            (i, replace(e, cor=None, tracejado=None if tracejado else e.tracejado)) if i in tracos else (i, e)
-            for i, e in p.tracos)) if p.id == aviso.painel else p for p in figura.paineis)
+        paineis = tuple(
+            replace(
+                p,
+                tracos=tuple(
+                    (i, replace(e, cor=None, tracejado=None if tracejado else e.tracejado)) if i in tracos else (i, e)
+                    for i, e in p.tracos
+                ),
+            )
+            if p.id == aviso.painel
+            else p
+            for p in figura.paineis
+        )
         return figura.com(estilo=replace(estilo, paleta=paleta), paineis=paineis)
     if aviso.tipo == "latex":
         return figura.com(estilo=replace(estilo, latex=False))
     return None
 
 
-__all__ = ["DIFERENCA_MINIMA", "DPI_MINIMO", "LINHA_MINIMA_PT", "MINIMO_DA_LETRA_PT", "TIPOS", "Aviso", "confundem",
-           "corrigir", "perfil_da_figura", "verificar"]
+__all__ = [
+    "DIFERENCA_MINIMA",
+    "DPI_MINIMO",
+    "LINHA_MINIMA_PT",
+    "MINIMO_DA_LETRA_PT",
+    "TIPOS",
+    "Aviso",
+    "confundem",
+    "corrigir",
+    "perfil_da_figura",
+    "verificar",
+]

@@ -25,12 +25,15 @@ class TestListaDeCanais:
     def test_preserva_a_ordem_informada(self):
         assert analisar_lista_canais("3, 1,0") == [3, 1, 0]
 
-    @pytest.mark.parametrize("texto, trecho", [
-        ("1,1", "repetido"),
-        ("8", "só tem canais 0-7"),
-        ("a", "não é um canal válido"),
-        ("", "lista de canais vazia"),
-    ])
+    @pytest.mark.parametrize(
+        "texto, trecho",
+        [
+            ("1,1", "repetido"),
+            ("8", "só tem canais 0-7"),
+            ("a", "não é um canal válido"),
+            ("", "lista de canais vazia"),
+        ],
+    )
     def test_entradas_invalidas(self, texto, trecho):
         with pytest.raises(ErroSHAN, match=trecho):
             analisar_lista_canais(texto)
@@ -143,13 +146,14 @@ class TestTransitorioInicial:
 
     def test_acha_o_transitorio_de_uma_troca_de_faixa(self):
         n, desvio = detectar_transitorio_inicial(transitorio_de_troca_de_faixa())
-        assert 5 <= n <= 12                                        # τ = 16 µs: ~11 amostras a 100 kS/s até 8 LSB
+        assert 5 <= n <= 12  # τ = 16 µs: ~11 amostras a 100 kS/s até 8 LSB
         assert desvio == pytest.approx(4600, rel=0.01)
 
     def test_depois_do_tempo_padrao_nao_sobra_transitorio(self):
         from supraharmonicos.constantes import DURACAO_TRANSITORIO_FAIXA_S
+
         codigos = transitorio_de_troca_de_faixa()
-        assert detectar_transitorio_inicial(codigos[round(DURACAO_TRANSITORIO_FAIXA_S * 100_000):]) == (0, 0.0)
+        assert detectar_transitorio_inicial(codigos[round(DURACAO_TRANSITORIO_FAIXA_S * 100_000) :]) == (0, 0.0)
 
     @pytest.mark.parametrize("amplitude_lsb", [5.0, 3000.0, 30_000.0])
     def test_tom_e_ruido_nao_disparam(self, amplitude_lsb):

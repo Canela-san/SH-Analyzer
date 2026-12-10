@@ -57,7 +57,7 @@ ALTURA_DO_ESPECTRO = 230
 
 
 def relogio(segundos: float | None) -> str:
-    """"03:12", "1:02:05": o tempo da captura."""
+    """ "03:12", "1:02:05": o tempo da captura."""
     if segundos is None or segundos != segundos:
         return "—"
     s = max(0, int(segundos))
@@ -67,8 +67,9 @@ def relogio(segundos: float | None) -> str:
 
 
 def _nome_da_grandeza(grandeza: str) -> str:
-    return {"tensao": traduzir("tensão"), "corrente": traduzir("corrente"),
-            "temperatura": traduzir("temperatura")}.get(grandeza, grandeza)
+    return {"tensao": traduzir("tensão"), "corrente": traduzir("corrente"), "temperatura": traduzir("temperatura")}.get(
+        grandeza, grandeza
+    )
 
 
 class BarraDaCaptura(QFrame):
@@ -145,10 +146,16 @@ class BarraDaCaptura(QFrame):
     def definir_numeros(self, recebido: str, fluxo: str, atrasadas: int | None, sobrescritos: int | None) -> None:
         self.recebido.setText(self._par(traduzir("recebido"), recebido))
         self.fluxo.setText(self._par(traduzir("fluxo"), fluxo))
-        self.atrasadas.setText(self._par(traduzir("atrasadas"), "—" if atrasadas is None else str(atrasadas),
-                                         "aviso" if atrasadas else ""))
-        self.sobrescritos.setText(self._par(traduzir("sobrescritos"), "—" if sobrescritos is None else
-                                            str(sobrescritos), "erro" if sobrescritos else ""))
+        self.atrasadas.setText(
+            self._par(traduzir("atrasadas"), "—" if atrasadas is None else str(atrasadas), "aviso" if atrasadas else "")
+        )
+        self.sobrescritos.setText(
+            self._par(
+                traduzir("sobrescritos"),
+                "—" if sobrescritos is None else str(sobrescritos),
+                "erro" if sobrescritos else "",
+            )
+        )
 
 
 class _Grafico(pg.GraphicsLayoutWidget):
@@ -184,7 +191,7 @@ class SinalAoVivo(QWidget):
         self.titulo.setObjectName("texto_mudo")
         self.titulo.setFont(fonte("secundario"))
         self.grafico = _Grafico()
-        self._plots: dict[int, tuple] = {}            # o número do canal: (plot, curva, eixo_x, eixo_y, grade)
+        self._plots: dict[int, tuple] = {}  # o número do canal: (plot, curva, eixo_x, eixo_y, grade)
         coluna = QVBoxLayout(self)
         coluna.setContentsMargins(0, 0, 0, 0)
         coluna.setSpacing(4)
@@ -202,8 +209,9 @@ class SinalAoVivo(QWidget):
         bloco."""
         self.grafico.clear()
         self._plots.clear()
-        self.grafico.setFixedHeight(min(ALTURA_MAXIMA_DO_SINAL, max(ALTURA_MINIMA_DO_SINAL,
-                                                                     ALTURA_POR_CANAL * len(canais))))
+        self.grafico.setFixedHeight(
+            min(ALTURA_MAXIMA_DO_SINAL, max(ALTURA_MINIMA_DO_SINAL, ALTURA_POR_CANAL * len(canais)))
+        )
         primeiro = None
         for i, (numero, grandeza, unidade) in enumerate(canais):
             plot, eixo_x, eixo_y, grade = _Grafico.novo_plot(rotulo_x=i == len(canais) - 1)
@@ -260,8 +268,10 @@ class SinalAoVivo(QWidget):
             eixo_y.definir_rotulo(eixo_y.labelText, eixo_y.labelUnits)
             # O traço na cor do canal leva a identidade; o nome fica na cor do texto (12.3).
             etiqueta.fill = pg.mkBrush(fundo)
-            etiqueta.setHtml(f"<span style='color:{cor}'>&#9473;&#9473;</span>&nbsp;"
-                             f"<span style='color:{t.texto2}'>{html.escape(nome)}</span>")
+            etiqueta.setHtml(
+                f"<span style='color:{cor}'>&#9473;&#9473;</span>&nbsp;"
+                f"<span style='color:{t.texto2}'>{html.escape(nome)}</span>"
+            )
 
 
 class EspectroAoVivo(QWidget):
@@ -276,7 +286,7 @@ class EspectroAoVivo(QWidget):
         self.media = QLabel()
         self.media.setObjectName("texto_mudo")
         self.media.setFont(fonte("secundario"))
-        self.media.setWordWrap(True)                 # quebra no centro estreito, em vez de alargá-lo
+        self.media.setWordWrap(True)  # quebra no centro estreito, em vez de alargá-lo
         topo = QHBoxLayout()
         topo.setSpacing(8)
         rotulo = QLabel(traduzir("espectro ao vivo"))
@@ -297,8 +307,9 @@ class EspectroAoVivo(QWidget):
         self.grafico.getViewBox().addItem(self.grade, ignoreBounds=True)
         self.eixo_x.definir_rotulo(traduzir("frequência"), "Hz")
         self.eixo_y.definir_rotulo(traduzir("nível"), "dB")
-        self.faixa = pg.LinearRegionItem([pd.BANDA_DOS_SUPRAHARMONICOS_HZ[0], pd.BANDA_DOS_SUPRAHARMONICOS_HZ[1]],
-                                         movable=False)
+        self.faixa = pg.LinearRegionItem(
+            [pd.BANDA_DOS_SUPRAHARMONICOS_HZ[0], pd.BANDA_DOS_SUPRAHARMONICOS_HZ[1]], movable=False
+        )
         self.faixa.setZValue(-50)
         self.grafico.addItem(self.faixa)
         self.curva = self.grafico.plot()
@@ -347,8 +358,9 @@ class EspectroAoVivo(QWidget):
             topo = float(np.max(validos))
             self.grafico.setYRange(max(float(np.percentile(validos, 2)) - 10, topo - 140), topo + 8, padding=0)
         self.eixo_y.definir_rotulo(traduzir("nível"), traduzir("dB re 1 {}").format(canal.unidade))
-        self.media.setText(traduzir("média de {} bloco(s) · até {}").format(canal.na_media,
-                                                                            formatar_si(nyquist, "Hz", 4)))
+        self.media.setText(
+            traduzir("média de {} bloco(s) · até {}").format(canal.na_media, formatar_si(nyquist, "Hz", 4))
+        )
 
     def _tema_mudou(self, t: Tema) -> None:
         if not isValid(self):
@@ -373,9 +385,13 @@ class BlocosNoCartao(QFrame):
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self.setObjectName("blocos_no_cartao")
-        self.nota = QLabel(traduzir("No cartão, as amostras ficam na placa até virem para o computador: aqui, o "
-                                    "progresso e a integridade de cada bloco. A captura segue mesmo se a conexão "
-                                    "cair; o aplicativo volta a acompanhá-la quando a placa volta."))
+        self.nota = QLabel(
+            traduzir(
+                "No cartão, as amostras ficam na placa até virem para o computador: aqui, o "
+                "progresso e a integridade de cada bloco. A captura segue mesmo se a conexão "
+                "cair; o aplicativo volta a acompanhá-la quando a placa volta."
+            )
+        )
         self.nota.setObjectName("texto_mudo")
         self.nota.setWordWrap(True)
         self.ultimo = QLabel(traduzir("Esperando o primeiro bloco…"))
@@ -392,8 +408,11 @@ class BlocosNoCartao(QFrame):
         if not bloco:
             return
         saturadas = bloco.get("saturadas") or []
-        partes = [traduzir("Bloco {} em {} (gravado em {} ms)").format(
-            bloco.get("bloco"), relogio(bloco.get("t_s")), f"{float(bloco.get('gravacao_ms') or 0):.0f}")]
+        partes = [
+            traduzir("Bloco {} em {} (gravado em {} ms)").format(
+                bloco.get("bloco"), relogio(bloco.get("t_s")), f"{float(bloco.get('gravacao_ms') or 0):.0f}"
+            )
+        ]
         if bloco.get("folga_minima_ciclos") is not None:
             partes.append(traduzir("folga mínima da PRU: {} ciclos").format(bloco["folga_minima_ciclos"]))
         if any(saturadas):
@@ -429,7 +448,7 @@ class PainelDoFim(Painel):
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(traduzir("A captura"), parent)
-        self.titulo.setWordWrap(True)                # o título comprido (a queda, o disco) quebra, ao lado do botão
+        self.titulo.setWordWrap(True)  # o título comprido (a queda, o disco) quebra, ao lado do botão
         self.lista = ListaDeProblemas()
         self.abrir = Botao(traduzir("Abrir na Análise"), "primario", "onda")
         self.abrir.setObjectName("abrir_a_captura")
@@ -515,9 +534,18 @@ class Cockpit(QWidget):
         ``inicio``."""
         c = self.captura
         if c.pedido is not None:
-            return [(canal.numero, canal.grandeza, "A" if canal.grandeza == "corrente" and canal.ganho else
-                     "°C" if canal.grandeza == "temperatura" and canal.ganho else
-                     "V") for canal in c.pedido.canais]
+            return [
+                (
+                    canal.numero,
+                    canal.grandeza,
+                    "A"
+                    if canal.grandeza == "corrente" and canal.ganho
+                    else "°C"
+                    if canal.grandeza == "temperatura" and canal.ganho
+                    else "V",
+                )
+                for canal in c.pedido.canais
+            ]
         inicio = c.progresso.inicio if c.progresso is not None else None
         return [(int(n), "tensao", "V") for n in (inicio or {}).get("canais", [])]
 
@@ -541,6 +569,7 @@ class Cockpit(QWidget):
             self._preparar()
             if not c.no_cartao and c.arquivo is not None:
                 from sh_placa.captura import caminho_parcial
+
                 self.ao_vivo.comecar(caminho_parcial(c.arquivo))
         if c.rodando:
             self._relogio.start()
@@ -548,22 +577,26 @@ class Cockpit(QWidget):
             self._relogio.stop()
             f = c.fim
             if f is not None and f.arquivo is not None and f.gravou and f.arquivo.exists():
-                self.ao_vivo.terminar(f.arquivo, f.blocos)       # o último bloco fica na tela
+                self.ao_vivo.terminar(f.arquivo, f.blocos)  # o último bloco fica na tela
             else:
                 self.ao_vivo.parar()
-        textos = {"comecando": (traduzir("Começando: o sudo e a PRU…"), "aviso"),
-                  "capturando": (traduzir("Gravando") if not c.retomada else traduzir("Gravando (retomada)"),
-                                 "gravando"),
-                  "parando": (traduzir("Parando: o ler_adc fecha o bloco em curso…"), "aviso"),
-                  "sem_conexao": (traduzir("Sem conexão: a captura segue na placa"), "aviso"),
-                  "feita": (traduzir("Terminada"), "ok"), "falhou": (traduzir("Não deu"), "erro")}
+        textos = {
+            "comecando": (traduzir("Começando: o sudo e a PRU…"), "aviso"),
+            "capturando": (traduzir("Gravando") if not c.retomada else traduzir("Gravando (retomada)"), "gravando"),
+            "parando": (traduzir("Parando: o ler_adc fecha o bloco em curso…"), "aviso"),
+            "sem_conexao": (traduzir("Sem conexão: a captura segue na placa"), "aviso"),
+            "feita": (traduzir("Terminada"), "ok"),
+            "falhou": (traduzir("Não deu"), "erro"),
+        }
         texto, nivel = textos.get(c.estado, ("", "ok"))
         self.barra.definir_estado(texto, nivel)
         self.barra.parar.setEnabled(c.pode_parar)
         self.barra.parar.setVisible(c.rodando)
-        self.barra.parar.setToolTip(traduzir("O ler_adc fecha a captura no último bloco inteiro, com o cabeçalho "
-                                             "final certo.") if c.estado != "sem_conexao" else
-                                    traduzir("Sem a conexão, o Parar não chega à placa: ele volta com ela."))
+        self.barra.parar.setToolTip(
+            traduzir("O ler_adc fecha a captura no último bloco inteiro, com o cabeçalho final certo.")
+            if c.estado != "sem_conexao"
+            else traduzir("Sem a conexão, o Parar não chega à placa: ele volta com ela.")
+        )
         erro = c.erro if c.estado in ("falhou", "capturando") else ""
         self.aviso.setText(erro)
         self.aviso.setVisible(bool(erro))
@@ -573,10 +606,10 @@ class Cockpit(QWidget):
     def _progrediu(self) -> None:
         c = self.captura
         p = c.progresso
-        if c.estado == "comecando" and p is not None and p.na_fila:      # o aviso com o dono está na saída
+        if c.estado == "comecando" and p is not None and p.na_fila:  # o aviso com o dono está na saída
             self.barra.definir_estado(traduzir("Na fila: outra captura está com a placa (veja quem abaixo)"), "aviso")
         if p is not None and p.inicio is not None and c.pedido is None:
-            self._preparar()                    # a captura retomada: os canais vieram com a linha inicio
+            self._preparar()  # a captura retomada: os canais vieram com a linha inicio
         pedidos = p.blocos_pedidos if p is not None else (c.pedido.blocos_pedidos if c.pedido is not None else 0)
         segundos_por_bloco = float(p.inicio.get("segundos_por_bloco") or 0) if p is not None and p.inicio else 0.0
         if pedidos and segundos_por_bloco:
@@ -587,14 +620,16 @@ class Cockpit(QWidget):
             self.barra.total.setText(traduzir("/ até o Parar") if pedidos == 0 and p is not None else "")
             self.barra.barra.setVisible(False)
         ultimo = p.ultimo_bloco if p is not None else None
-        self.barra.definir_numeros(formatar_bytes(p.bytes_recebidos) if p is not None else "—",
-                                   (formatar_bytes(p.vazao_bytes_s) + "/s") if p is not None and p.vazao_bytes_s
-                                   else "—",
-                                   int(ultimo["amostras_atrasadas"]) if ultimo else None,
-                                   int(ultimo["buffers_sobrescritos"]) if ultimo else None)
+        self.barra.definir_numeros(
+            formatar_bytes(p.bytes_recebidos) if p is not None else "—",
+            (formatar_bytes(p.vazao_bytes_s) + "/s") if p is not None and p.vazao_bytes_s else "—",
+            int(ultimo["amostras_atrasadas"]) if ultimo else None,
+            int(ultimo["buffers_sobrescritos"]) if ultimo else None,
+        )
         if c.no_cartao:
-            self.barra.recebido.setText(self.barra._par(traduzir("no cartão"), formatar_bytes(p.bytes_recebidos)
-                                                        if p is not None else "—"))
+            self.barra.recebido.setText(
+                self.barra._par(traduzir("no cartão"), formatar_bytes(p.bytes_recebidos) if p is not None else "—")
+            )
             self.no_cartao.mostrar(ultimo)
         elif p is not None and p.blocos:
             self.ao_vivo.bloco(p.blocos)
@@ -610,8 +645,9 @@ class Cockpit(QWidget):
             if desde is None or desde[0] != p.blocos:
                 self._visto_em = (p.blocos, time.monotonic(), p.segundos)
             _, quando, segundos = self._visto_em
-            self.barra.tempo.setText(relogio(segundos + (time.monotonic() - quando if c.estado == "capturando"
-                                                         else 0.0)))
+            self.barra.tempo.setText(
+                relogio(segundos + (time.monotonic() - quando if c.estado == "capturando" else 0.0))
+            )
         elif c.fim is not None:
             self.barra.tempo.setText(relogio(c.fim.duracao_s))
         elif not c.rodando:
@@ -641,8 +677,9 @@ class Cockpit(QWidget):
         no_computador = local is not None and local.exists()
         self.fim.abrir.setVisible(no_computador)
         self.fim.pasta.setVisible(no_computador)
-        self.fim.trazer.setVisible(f.destino == "cartao" and f.gravou and c.transferencias is not None
-                                   and c.transferencia_do_fim() is None)
+        self.fim.trazer.setVisible(
+            f.destino == "cartao" and f.gravou and c.transferencias is not None and c.transferencia_do_fim() is None
+        )
 
 
 def titulo_do_fim(f: FimDaCaptura) -> str:
@@ -651,8 +688,11 @@ def titulo_do_fim(f: FimDaCaptura) -> str:
     if not f.gravou:
         return traduzir("A captura terminou sem nenhum bloco")
     if f.caiu:
-        return traduzir("A captura parou: {}").format(traduzir("a conexão caiu") if f.motivo == "conexao_caiu" else
-                                                      traduzir("o disco deste computador recusou a gravação"))
+        return traduzir("A captura parou: {}").format(
+            traduzir("a conexão caiu")
+            if f.motivo == "conexao_caiu"
+            else traduzir("o disco deste computador recusou a gravação")
+        )
     if f.motivo == "adc_mudo":
         return traduzir("A captura parou: o ADC não está respondendo")
     if f.motivo == "sobrescrito":
@@ -666,17 +706,17 @@ def _linhas_da_transferencia(captura: CapturaDaPlaca) -> list[pd.Problema]:
     """Onde está a cópia da captura do cartão para o computador (nenhuma linha se ela não vem)."""
     item = captura.transferencia_do_fim()
     if item is not None:
-        texto = {"na_fila": traduzir("na fila para vir para o computador"),
-                 "esperando_a_captura": traduzir("esperando a placa ficar livre para vir"),
-                 "baixando": traduzir("vindo para o computador: {} %").format(round(100 * item.fracao)),
-                 "conferindo": traduzir("conferindo a cópia no computador"),
-                 "conferida": traduzir("no computador, conferida: {}").format(item.local)}.get(
-            item.estado, traduzir("a transferência: {}").format(item.erro or item.estado))
+        texto = {
+            "na_fila": traduzir("na fila para vir para o computador"),
+            "esperando_a_captura": traduzir("esperando a placa ficar livre para vir"),
+            "baixando": traduzir("vindo para o computador: {} %").format(round(100 * item.fracao)),
+            "conferindo": traduzir("conferindo a cópia no computador"),
+            "conferida": traduzir("no computador, conferida: {}").format(item.local),
+        }.get(item.estado, traduzir("a transferência: {}").format(item.erro or item.estado))
         nivel = "erro" if item.estado in ("corrompida", "falhou") else "info"
         return [pd.Problema("transferencia", nivel, texto)]
     if captura.pedido is not None and captura.pedido.trazer_no_fim and captura.transferencias is not None:
-        return [pd.Problema("transferencia", "info", traduzir("procurando a captura na lista da placa para "
-                                                              "trazê-la"))]
+        return [pd.Problema("transferencia", "info", traduzir("procurando a captura na lista da placa para trazê-la"))]
     return []
 
 
@@ -684,33 +724,72 @@ def linhas_do_fim(f: FimDaCaptura, captura: CapturaDaPlaca) -> list[pd.Problema]
     """O resumo do fim, como linhas (o ✓, o ! e o ✗)."""
     linhas: list[pd.Problema] = []
     tamanho = formatar_bytes(f.arquivo.stat().st_size) if f.arquivo is not None and f.arquivo.exists() else None
-    onde = (traduzir("em {}").format(f.arquivo) if f.arquivo is not None else
-            traduzir("no cartão da placa ({})").format(f.nome))
-    linhas.append(pd.Problema("arquivo", "info", traduzir("{} bloco(s), {}{}, {}").format(
-        f.blocos, formatar_duracao(f.duracao_s), f" · {tamanho}" if tamanho else "", onde)))
+    onde = (
+        traduzir("em {}").format(f.arquivo)
+        if f.arquivo is not None
+        else traduzir("no cartão da placa ({})").format(f.nome)
+    )
+    linhas.append(
+        pd.Problema(
+            "arquivo",
+            "info",
+            traduzir("{} bloco(s), {}{}, {}").format(
+                f.blocos, formatar_duracao(f.duracao_s), f" · {tamanho}" if tamanho else "", onde
+            ),
+        )
+    )
     if f.destino == "computador" and f.gravou:
         if f.crc_confere is True:
             linhas.append(pd.Problema("crc", "info", traduzir("o CRC das amostras confere com o do ler_adc")))
         elif f.crc_confere is False:
-            linhas.append(pd.Problema("crc", "erro", traduzir("o CRC das amostras NÃO confere com o do ler_adc: algo "
-                                                              "mudou no caminho")))
+            linhas.append(
+                pd.Problema(
+                    "crc", "erro", traduzir("o CRC das amostras NÃO confere com o do ler_adc: algo mudou no caminho")
+                )
+            )
         elif f.caiu:
-            linhas.append(pd.Problema("crc", "aviso", traduzir(
-                "fechada aqui com os blocos inteiros que chegaram (o CRC é o deste computador): o que vinha depois "
-                "se perdeu{}").format(f" ({f.falha})" if f.falha else "")))
+            linhas.append(
+                pd.Problema(
+                    "crc",
+                    "aviso",
+                    traduzir(
+                        "fechada aqui com os blocos inteiros que chegaram (o CRC é o deste computador): o que vinha depois "
+                        "se perdeu{}"
+                    ).format(f" ({f.falha})" if f.falha else ""),
+                )
+            )
     if f.integridade is not None:
         atrasadas, sobrescritos, sdo = f.integridade
         if not any(f.integridade):
-            linhas.append(pd.Problema("integridade", "info", traduzir("integridade: nenhuma amostra atrasada, nenhum "
-                                                                      "buffer sobrescrito, nenhum ruído no SDO")))
+            linhas.append(
+                pd.Problema(
+                    "integridade",
+                    "info",
+                    traduzir("integridade: nenhuma amostra atrasada, nenhum buffer sobrescrito, nenhum ruído no SDO"),
+                )
+            )
         else:
-            linhas.append(pd.Problema("integridade", "erro" if sobrescritos else "aviso", traduzir(
-                "integridade: {} amostras atrasadas, {} buffers sobrescritos, {} quadros com ruído no SDO").format(
-                atrasadas, sobrescritos, sdo)))
+            linhas.append(
+                pd.Problema(
+                    "integridade",
+                    "erro" if sobrescritos else "aviso",
+                    traduzir(
+                        "integridade: {} amostras atrasadas, {} buffers sobrescritos, {} quadros com ruído no SDO"
+                    ).format(atrasadas, sobrescritos, sdo),
+                )
+            )
     if f.motivo == "adc_mudo":
-        linhas.append(pd.Problema("adc", "erro", traduzir("o ADC não está respondendo (amostras todas iguais): a "
-                                                          "placa de aquisição sem alimentação ou os pinos da PRU sem "
-                                                          "configuração")))
+        linhas.append(
+            pd.Problema(
+                "adc",
+                "erro",
+                traduzir(
+                    "o ADC não está respondendo (amostras todas iguais): a "
+                    "placa de aquisição sem alimentação ou os pinos da PRU sem "
+                    "configuração"
+                ),
+            )
+        )
     if f.destino == "cartao" and f.gravou:
         linhas += _linhas_da_transferencia(captura)
     return linhas

@@ -29,8 +29,8 @@ from .traco_lod import retangulo_da_vista
 
 DESLIGADA, HORIZONTAIS, COMPLETA = 0, 1, 2
 MODOS = (DESLIGADA, HORIZONTAIS, COMPLETA)
-DECADAS_COM_SECUNDARIA = 8          # mais décadas que isso à vista: as linhas de 2 a 9 viram um borrão
-LINHAS_NO_MAXIMO = 400               # por eixo e por nível (um eixo de 1 a 10⁹ não trava a pintura)
+DECADAS_COM_SECUNDARIA = 8  # mais décadas que isso à vista: as linhas de 2 a 9 viram um borrão
+LINHAS_NO_MAXIMO = 400  # por eixo e por nível (um eixo de 1 a 10⁹ não trava a pintura)
 
 
 def _niveis_lineares(eixo: pg.AxisItem, inicio: float, fim: float, pixels: float) -> tuple[np.ndarray, np.ndarray]:
@@ -87,8 +87,8 @@ class GradeDeLeitura(pg.GraphicsObject):
         self._chave = None
         self._principais: list[QLineF] = []
         self._secundarias: list[QLineF] = []
-        self.setZValue(-90)                   # acima da grade do tema (-100), atrás das curvas
-        self.so_na_tela = True                # a figura tem a grade dela (o estilo)
+        self.setZValue(-90)  # acima da grade do tema (-100), atrás das curvas
+        self.so_na_tela = True  # a figura tem a grade dela (o estilo)
         self.hide()
         for eixo in (eixo_x, eixo_y):
             sinal = getattr(eixo, "conversaoMudou", None)
@@ -134,7 +134,7 @@ class GradeDeLeitura(pg.GraphicsObject):
         py, sy = niveis_do_eixo(self._eixo_y, y0, y1, vb.height())
         self._principais = [QLineF(x0, y, x1, y) for y in py]
         self._secundarias = [QLineF(x0, y, x1, y) for y in sy]
-        if self.modo == COMPLETA:                     # as verticais só no segundo estado (nem calculadas antes)
+        if self.modo == COMPLETA:  # as verticais só no segundo estado (nem calculadas antes)
             px, sx = niveis_do_eixo(self._eixo_x, x0, x1, vb.width())
             self._principais += [QLineF(x, y0, x, y1) for x in px]
             self._secundarias += [QLineF(x, y0, x, y1) for x in sx]

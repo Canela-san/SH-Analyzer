@@ -30,12 +30,12 @@ from typing import Any, cast
 import numpy as np
 
 METODOS = ("correlacao", "zero")
-EMPATE = 0.1                  # do que falta ao maior coeficiente para 1: os picos assim perto dele empatam
-EMPATE_MINIMO = 1e-4          # (um sinal periódico: os períodos só diferem pelo ruído; a ondulação de uma harmônica
-                              # em volta do pico perde mais que isso, e não empata)
-HISTERESE = 0.1               # do RMS: o cruzamento por zero só conta depois de sair dessa faixa em volta do zero
+EMPATE = 0.1  # do que falta ao maior coeficiente para 1: os picos assim perto dele empatam
+EMPATE_MINIMO = 1e-4  # (um sinal periódico: os períodos só diferem pelo ruído; a ondulação de uma harmônica
+# em volta do pico perde mais que isso, e não empata)
+HISTERESE = 0.1  # do RMS: o cruzamento por zero só conta depois de sair dessa faixa em volta do zero
 MINIMO_DE_AMOSTRAS = 16
-NOS_DO_REFINO = 13           # os nós de Chebyshev da correlação entre as amostras, em volta do pico
+NOS_DO_REFINO = 13  # os nós de Chebyshev da correlação entre as amostras, em volta do pico
 MAXIMO_DE_AMOSTRAS = 1 << 23  # por traço: 8 Mi amostras (~64 MB em float64), a conta cabe e não prende a tela
 
 
@@ -47,6 +47,7 @@ class AlinhamentoImpossivel(ValueError):
 class Trecho:
     """Os valores de um traço (na unidade dele, com a cadeia, o ganho e o offset), o tempo da primeira amostra na
     vista (s) e a taxa (Hz)."""
+
     valores: np.ndarray
     t0: float
     taxa: float
@@ -58,11 +59,11 @@ class Trecho:
 @dataclass(frozen=True)
 class Alinhamento:
     metodo: str
-    atraso_s: float            # τ: o traço é a referência τ segundos depois (o deslocamento que alinha: −τ)
-    qualidade: float           # o coeficiente de correlação no pico, ou o desvio dos cruzamentos casados (s)
-    amostras: int              # da referência usadas
+    atraso_s: float  # τ: o traço é a referência τ segundos depois (o deslocamento que alinha: −τ)
+    qualidade: float  # o coeficiente de correlação no pico, ou o desvio dos cruzamentos casados (s)
+    amostras: int  # da referência usadas
     aviso: str = ""
-    casados: int = 0           # os cruzamentos casados (no cruzamento por zero)
+    casados: int = 0  # os cruzamentos casados (no cruzamento por zero)
 
 
 def alinhar(metodo: str, referencia: Trecho, traco: Trecho) -> Alinhamento:
@@ -72,8 +73,9 @@ def alinhar(metodo: str, referencia: Trecho, traco: Trecho) -> Alinhamento:
         if len(t.valores) < MINIMO_DE_AMOSTRAS:
             raise AlinhamentoImpossivel(f"{nome} tem poucas amostras no trecho ({len(t.valores)})")
         if len(t.valores) > MAXIMO_DE_AMOSTRAS:
-            raise AlinhamentoImpossivel(f"trecho grande demais ({len(t.valores)} amostras em {nome}): aproxime o "
-                                        "zoom ou use os cursores")
+            raise AlinhamentoImpossivel(
+                f"trecho grande demais ({len(t.valores)} amostras em {nome}): aproxime o zoom ou use os cursores"
+            )
         if not np.all(np.isfinite(t.valores)):
             raise AlinhamentoImpossivel(f"{nome} tem valores não finitos no trecho")
     aviso = ""
@@ -82,8 +84,13 @@ def alinhar(metodo: str, referencia: Trecho, traco: Trecho) -> Alinhamento:
         aviso = "taxas diferentes: o traço foi interpolado nos instantes da referência"
     feito = _por_correlacao(referencia, traco) if metodo == "correlacao" else _por_zero(referencia, traco)
     if aviso:
-        feito = Alinhamento(feito.metodo, feito.atraso_s, feito.qualidade, feito.amostras,
-                            "; ".join(a for a in (feito.aviso, aviso) if a))
+        feito = Alinhamento(
+            feito.metodo,
+            feito.atraso_s,
+            feito.qualidade,
+            feito.amostras,
+            "; ".join(a for a in (feito.aviso, aviso) if a),
+        )
     return feito
 
 
@@ -106,8 +113,9 @@ def _por_correlacao(referencia: Trecho, traco: Trecho) -> Alinhamento:
     s = traco.valores - traco.valores.mean()
     n = len(r)
     if len(s) < n:
-        raise AlinhamentoImpossivel("o traço não cobre o trecho da referência: escolha um trecho onde os dois têm "
-                                    "dados")
+        raise AlinhamentoImpossivel(
+            "o traço não cobre o trecho da referência: escolha um trecho onde os dois têm dados"
+        )
     energia_r = float(np.dot(r, r))
     if energia_r <= 0.0:
         raise AlinhamentoImpossivel("a referência é constante no trecho")
@@ -115,7 +123,7 @@ def _por_correlacao(referencia: Trecho, traco: Trecho) -> Alinhamento:
     # sobreposição inteira) são os primeiros pontos da correlação circular.
     tamanho = cast(int, next_fast_len(len(s) + n - 1, real=True))
     cruzado = cast(np.ndarray, rfft(s, tamanho)) * np.conj(cast(np.ndarray, rfft(r, tamanho)))
-    c = irfft(cruzado, tamanho)[:len(s) - n + 1]
+    c = irfft(cruzado, tamanho)[: len(s) - n + 1]
     soma = np.concatenate(([0.0], np.cumsum(s)))
     soma2 = np.concatenate(([0.0], np.cumsum(s * s)))
     janela, janela2 = soma[n:] - soma[:-n], soma2[n:] - soma2[:-n]
@@ -130,23 +138,26 @@ def _por_correlacao(referencia: Trecho, traco: Trecho) -> Alinhamento:
     tolerancia = max(EMPATE_MINIMO, EMPATE * (1.0 - melhor))
     acima = np.concatenate(([0], (rho >= melhor - tolerancia).astype(np.int8), [0]))
     bordas = np.diff(acima)
-    picos = np.array([c_ + int(np.argmax(rho[c_:f]))
-                      for c_, f in zip(np.nonzero(bordas == 1)[0], np.nonzero(bordas == -1)[0])])
+    picos = np.array(
+        [c_ + int(np.argmax(rho[c_:f])) for c_, f in zip(np.nonzero(bordas == 1)[0], np.nonzero(bordas == -1)[0])]
+    )
     base = traco.t0 - referencia.t0
     deslocamentos = base + picos / referencia.taxa
     k = int(picos[np.argmin(np.abs(deslocamentos))])
     fracao, pico = _refinar(cruzado, tamanho, variancia, energia_r, k, float(rho[k]))
     aviso = ""
     if len(picos) > 1:
-        outros = sorted({round(float(x) * 1e3, 3) for x in np.delete(deslocamentos, np.where(picos == k)[0])},
-                        key=abs)
-        aviso = (f"o sinal se repete no trecho: valeu o menor atraso que alinha (outros: "
-                 f"{', '.join(f'{x:g} ms' for x in outros[:3])})")
+        outros = sorted({round(float(x) * 1e3, 3) for x in np.delete(deslocamentos, np.where(picos == k)[0])}, key=abs)
+        aviso = (
+            f"o sinal se repete no trecho: valeu o menor atraso que alinha (outros: "
+            f"{', '.join(f'{x:g} ms' for x in outros[:3])})"
+        )
     return Alinhamento("correlacao", base + (k + fracao) / referencia.taxa, pico, n, aviso)
 
 
-def _refinar(cruzado: np.ndarray, tamanho: int, variancia: np.ndarray, energia_r: float, k: int,
-             no_pico: float) -> tuple[float, float]:
+def _refinar(
+    cruzado: np.ndarray, tamanho: int, variancia: np.ndarray, energia_r: float, k: int, no_pico: float
+) -> tuple[float, float]:
     """A fração de amostra (−1 a 1) do pico do coeficiente perto de ``k``, e o coeficiente lá.
 
     A correlação entre as amostras é a de banda limitada, exata: a soma de Fourier do espectro cruzado no instante
@@ -158,7 +169,7 @@ def _refinar(cruzado: np.ndarray, tamanho: int, variancia: np.ndarray, energia_r
     from scipy.optimize import minimize_scalar
 
     if not 0 < k < len(variancia) - 1:
-        return 0.0, no_pico                     # o pico na ponta da busca: sem vizinhos, fica a amostra
+        return 0.0, no_pico  # o pico na ponta da busca: sem vizinhos, fica a amostra
     f = np.arange(len(cruzado), dtype=np.float64)
     peso = np.full(len(cruzado), 2.0)
     peso[0] = 1.0
@@ -168,7 +179,7 @@ def _refinar(cruzado: np.ndarray, tamanho: int, variancia: np.ndarray, energia_r
     nos = np.cos(np.pi * (np.arange(NOS_DO_REFINO) + 0.5) / NOS_DO_REFINO)
     no_no = [float(np.real(np.dot(base, np.exp(2j * np.pi * f * (d / tamanho))))) for d in nos]
     polinomio = np.polynomial.Chebyshev.fit(nos, no_no, NOS_DO_REFINO - 1, domain=[-1.0, 1.0])
-    v = variancia[k - 1:k + 2]
+    v = variancia[k - 1 : k + 2]
 
     def menos_rho(d: float) -> float:
         energia = v[1] + d * ((v[2] - v[1]) if d >= 0 else (v[1] - v[0]))
@@ -213,13 +224,13 @@ def _subidas(x: np.ndarray, h: float, refinar: bool = True) -> np.ndarray:
     # O estado de cada amostra é o do último marcado antes dela (o "segurar" da histerese).
     ultimo = np.maximum.accumulate(np.where(estado != 0, np.arange(len(x)), -1))
     seguro = np.where(ultimo >= 0, estado[np.maximum(ultimo, 0)], 0)
-    subidas = np.nonzero((seguro[:-1] == -1) & (seguro[1:] == 1))[0] + 1      # a primeira acima de +h
+    subidas = np.nonzero((seguro[:-1] == -1) & (seguro[1:] == 1))[0] + 1  # a primeira acima de +h
     baixas = np.nonzero(estado == -1)[0]
     grossos, larguras = [], []
     for u in subidas:
-        d = int(baixas[np.searchsorted(baixas, u) - 1])                         # a última abaixo de −h
-        n = np.arange(d - u, 1, dtype=np.float64)                              # em volta de u: a conta não perde
-        inclinacao, corte = np.polyfit(n, x[d:u + 1], 1)                        # dígitos no índice grande
+        d = int(baixas[np.searchsorted(baixas, u) - 1])  # a última abaixo de −h
+        n = np.arange(d - u, 1, dtype=np.float64)  # em volta de u: a conta não perde
+        inclinacao, corte = np.polyfit(n, x[d : u + 1], 1)  # dígitos no índice grande
         if inclinacao > 0:
             grossos.append(u - corte / inclinacao)
             larguras.append(u - d)
@@ -265,6 +276,8 @@ def _por_zero(referencia: Trecho, traco: Trecho) -> Alinhamento:
     desvio = float(np.std(bons)) if len(bons) > 1 else 0.0
     aviso = ""
     if math.isfinite(periodo):
-        aviso = (f"o sinal se repete a cada {periodo * 1e3:.4g} ms: valeu o cruzamento mais perto (o atraso fica "
-                 "dentro de meio período)")
+        aviso = (
+            f"o sinal se repete a cada {periodo * 1e3:.4g} ms: valeu o cruzamento mais perto (o atraso fica "
+            "dentro de meio período)"
+        )
     return Alinhamento("zero", float(np.mean(bons)), desvio, len(referencia.valores), aviso, len(bons))

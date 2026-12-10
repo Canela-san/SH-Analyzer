@@ -87,13 +87,14 @@ def janela(qapp, config_limpa, qtbot):
 
 @pytest.fixture
 def plotado(janela, qtbot, tmp_path):
-    t = np.arange(FS // 5) / FS                                          # 0,2 s de 60 Hz
-    caminho = escrever_bin(tmp_path / "a.bin", [np.sin(2 * np.pi * 60 * t), 0.5 * np.sin(2 * np.pi * 60 * t)],
-                           grandezas=(0, 0), versao=9)
+    t = np.arange(FS // 5) / FS  # 0,2 s de 60 Hz
+    caminho = escrever_bin(
+        tmp_path / "a.bin", [np.sin(2 * np.pi * 60 * t), 0.5 * np.sin(2 * np.pi * 60 * t)], grandezas=(0, 0), versao=9
+    )
     (fonte,) = janela.controle.abrir_capturas([caminho])
     qtbot.waitUntil(lambda: fonte.piramides is not None, timeout=10_000)
     a = janela.area.plotar_canal(fonte, 0)
-    b = janela.area.plotar_canal(fonte, 1)                               # a mesma faixa (as duas em V)
+    b = janela.area.plotar_canal(fonte, 1)  # a mesma faixa (as duas em V)
     vista = janela.area.widget_da_vista(janela.vista_ativa())
     caixa = vista.faixas[0].getViewBox()
     caixa.setXRange(0.05, 0.06, padding=0)
@@ -111,19 +112,19 @@ def test_arrastar_move_a_vista_sem_mudar_a_escala_nem_os_tracos(janela, plotado,
     fonte, a, b, vista, caixa = plotado
     (x0, x1), (y0, y1) = caixa.viewRange()
     if onde == "em cima do traço":
-        x, y = ponto_no_traco(fonte, 0, 0.05 + 1 / 240)          # o pico de 60 Hz do canal 0
+        x, y = ponto_no_traco(fonte, 0, 0.05 + 1 / 240)  # o pico de 60 Hz do canal 0
         assert vista.traco_em(caixa, x, y) is a
     else:
-        x, y = 0.055, y0 * 0.9                     # embaixo; ali os dois traços estão perto do pico, lá em cima
+        x, y = 0.055, y0 * 0.9  # embaixo; ali os dois traços estão perto do pico, lá em cima
         assert vista.traco_em(caixa, x, y) is None
     contagem = janela.projeto.pilha.count()
     arrastar(caixa, [(x, y), (x + 0.001, y - 0.2), (x + 0.002, y - 0.4)])
     (n0, n1), (m0, m1) = caixa.viewRange()
-    assert (n1 - n0, m1 - m0) == pytest.approx((x1 - x0, y1 - y0))               # a mesma escala
+    assert (n1 - n0, m1 - m0) == pytest.approx((x1 - x0, y1 - y0))  # a mesma escala
     assert n0 == pytest.approx(x0 - 0.002, abs=1e-6) and m0 == pytest.approx(y0 + 0.4, abs=1e-6)  # andou
-    assert janela.projeto.pilha.count() == contagem                              # a vista, não os dados
+    assert janela.projeto.pilha.count() == contagem  # a vista, não os dados
     assert (a.receita.offset, a.receita.deslocamento_s, b.receita.offset) == (0, 0, 0)
-    for faixa in vista.faixas.values():                                          # o tempo, em todas as faixas
+    for faixa in vista.faixas.values():  # o tempo, em todas as faixas
         assert faixa.getViewBox().viewRange()[0] == pytest.approx([n0, n1])
 
 
@@ -133,16 +134,16 @@ def test_o_clique_rapido_poe_o_zero_no_meio(janela, plotado):
     janela.projeto.pilha.push(MudarTracos([b], offset=-0.4))
     caixa.setYRange(0.5, 3.5, padding=0)
     tempo = caixa.viewRange()[0]
-    caixa.mouseClickEvent(Clique(caixa, (0.055, 3.4)))                             # no vazio, nada selecionado
+    caixa.mouseClickEvent(Clique(caixa, (0.055, 3.4)))  # no vazio, nada selecionado
     _, (y0, y1) = caixa.viewRange()
     assert (y0, y1) == pytest.approx((-1.5, 1.5)) and caixa.viewRange()[0] == pytest.approx(tempo)
-    assert (a.receita.offset, b.receita.offset) == (0.7, -0.4)                     # sem alvo: só a vista
+    assert (a.receita.offset, b.receita.offset) == (0.7, -0.4)  # sem alvo: só a vista
     x, y = ponto_no_traco(fonte, 0, 0.05 + 1 / 240)
-    caixa.mouseClickEvent(Clique(caixa, (x, y + 0.7)))                             # em cima do traço a
+    caixa.mouseClickEvent(Clique(caixa, (x, y + 0.7)))  # em cima do traço a
     assert a.receita.offset == 0 and b.receita.offset == -0.4
     assert janela.projeto.pilha.undoText() == f"Centralizar {a.nome}"
     janela.selecao.definir([b])
-    caixa.mouseClickEvent(Clique(caixa, (0.055, 1.4)))                             # no vazio, com b selecionado
+    caixa.mouseClickEvent(Clique(caixa, (0.055, 1.4)))  # no vazio, com b selecionado
     assert b.receita.offset == 0
 
 
@@ -158,10 +159,11 @@ def test_com_eventos_de_mouse_de_verdade(janela, plotado, qtbot):
     def evento(tipo, ponto: QPoint, botoes):
         global_ = porta.mapToGlobal(ponto)
         botao = Qt.MouseButton.MiddleButton if tipo != QEvent.Type.MouseMove else Qt.MouseButton.NoButton
-        QApplication.sendEvent(porta, QMouseEvent(tipo, QPointF(ponto), QPointF(global_), botao, botoes,
-                                                  Qt.KeyboardModifier.NoModifier))
+        QApplication.sendEvent(
+            porta, QMouseEvent(tipo, QPointF(ponto), QPointF(global_), botao, botoes, Qt.KeyboardModifier.NoModifier)
+        )
 
-    x, y = ponto_no_traco(fonte, 0, 0.05 + 1 / 720)                # a 30°: 0,5 V (o b está em 0,25 V)
+    x, y = ponto_no_traco(fonte, 0, 0.05 + 1 / 720)  # a 30°: 0,5 V (o b está em 0,25 V)
     assert vista.traco_em(caixa, x, y) is a
     (x0, x1), (y0, y1) = caixa.viewRange()
     contagem = janela.projeto.pilha.count()
@@ -171,9 +173,9 @@ def test_com_eventos_de_mouse_de_verdade(janela, plotado, qtbot):
         evento(QEvent.Type.MouseMove, inicio + QPoint(0, -8 * k), Qt.MouseButton.MiddleButton)
     evento(QEvent.Type.MouseButtonRelease, inicio + QPoint(0, -40), Qt.MouseButton.NoButton)
     (n0, n1), (m0, m1) = caixa.viewRange()
-    assert m0 < y0 and m1 - m0 == pytest.approx(y1 - y0)                         # a vista desceu: os dados subiram
+    assert m0 < y0 and m1 - m0 == pytest.approx(y1 - y0)  # a vista desceu: os dados subiram
     assert (n0, n1) == pytest.approx((x0, x1))
-    assert janela.projeto.pilha.count() == contagem and a.receita.offset == 0     # o traço não mudou
+    assert janela.projeto.pilha.count() == contagem and a.receita.offset == 0  # o traço não mudou
     # Um clique rápido em cima de um traço com offset: o offset volta a 0.
     janela.projeto.pilha.push(MudarTracos([a], offset=0.3))
     qtbot.waitUntil(lambda: vista.traco_em(caixa, x, y + 0.3) is a)
@@ -197,20 +199,33 @@ def test_em_cima_dos_eixos_a_roda_e_o_arrasto_mexem_so_naquele_eixo(janela, plot
         return vista.grafico.mapFromScene(eixo.mapToScene(eixo.boundingRect().center()))
 
     def roda(ponto: QPoint, passos=1):
-        QApplication.sendEvent(porta, QWheelEvent(QPointF(ponto), QPointF(porta.mapToGlobal(ponto)), QPoint(0, 0),
-                                                  QPoint(0, 120 * passos), Qt.MouseButton.NoButton,
-                                                  Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase,
-                                                  False))
+        QApplication.sendEvent(
+            porta,
+            QWheelEvent(
+                QPointF(ponto),
+                QPointF(porta.mapToGlobal(ponto)),
+                QPoint(0, 0),
+                QPoint(0, 120 * passos),
+                Qt.MouseButton.NoButton,
+                Qt.KeyboardModifier.NoModifier,
+                Qt.ScrollPhase.NoScrollPhase,
+                False,
+            ),
+        )
 
     def mouse(tipo, ponto: QPoint, botao, botoes):
-        QApplication.sendEvent(porta, QMouseEvent(tipo, QPointF(ponto), QPointF(porta.mapToGlobal(ponto)), botao,
-                                                  botoes, Qt.KeyboardModifier.NoModifier))
+        QApplication.sendEvent(
+            porta,
+            QMouseEvent(
+                tipo, QPointF(ponto), QPointF(porta.mapToGlobal(ponto)), botao, botoes, Qt.KeyboardModifier.NoModifier
+            ),
+        )
 
     (x0, x1), (y0, y1) = caixa.viewRange()
-    roda(no_eixo("left"))                                        # no Y: zoom só no Y, sem o Ctrl
+    roda(no_eixo("left"))  # no Y: zoom só no Y, sem o Ctrl
     (n0, n1), (m0, m1) = caixa.viewRange()
     assert (n0, n1) == pytest.approx((x0, x1)) and m1 - m0 == pytest.approx((y1 - y0) / 1.2)
-    roda(no_eixo("bottom"))                                      # no tempo: zoom só no tempo
+    roda(no_eixo("bottom"))  # no tempo: zoom só no tempo
     (p0, p1), (q0, q1) = caixa.viewRange()
     assert p1 - p0 == pytest.approx((x1 - x0) / 1.2) and (q0, q1) == pytest.approx((m0, m1))
 
@@ -219,10 +234,12 @@ def test_em_cima_dos_eixos_a_roda_e_o_arrasto_mexem_so_naquele_eixo(janela, plot
     inicio = no_eixo("left")
     mouse(QEvent.Type.MouseButtonPress, inicio, Qt.MouseButton.MiddleButton, Qt.MouseButton.MiddleButton)
     for k in range(1, 6):
-        mouse(QEvent.Type.MouseMove, inicio + QPoint(6 * k, -8 * k), Qt.MouseButton.NoButton,
-              Qt.MouseButton.MiddleButton)
-    mouse(QEvent.Type.MouseButtonRelease, inicio + QPoint(30, -40), Qt.MouseButton.MiddleButton,
-          Qt.MouseButton.NoButton)
+        mouse(
+            QEvent.Type.MouseMove, inicio + QPoint(6 * k, -8 * k), Qt.MouseButton.NoButton, Qt.MouseButton.MiddleButton
+        )
+    mouse(
+        QEvent.Type.MouseButtonRelease, inicio + QPoint(30, -40), Qt.MouseButton.MiddleButton, Qt.MouseButton.NoButton
+    )
     (r0, r1), (s0, s1) = caixa.viewRange()
     assert (r0, r1) == pytest.approx((p0, p1)) and s0 < q0 and s1 - s0 == pytest.approx(q1 - q0)
     assert janela.projeto.pilha.count() == contagem

@@ -47,7 +47,7 @@ _TITULO = re.compile(r"^## (.+?)\s*\{#([a-z0-9-]+)\}\s*$")
 class Secao:
     id: str
     titulo: str
-    texto: str          # o Markdown da seção, com o título (sem o identificador)
+    texto: str  # o Markdown da seção, com o título (sem o identificador)
 
 
 def caminho_do_guia(idioma_do_guia: str | None = None) -> Path:
@@ -69,7 +69,7 @@ def ler_guia(caminho: Path | None = None) -> list[Secao]:
     def fechar():
         corpo = "\n".join(linhas).strip()
         if corpo:
-            titulo = atual_titulo or idioma.t("Sobre o guia")                 # a introdução, antes da primeira seção
+            titulo = atual_titulo or idioma.t("Sobre o guia")  # a introdução, antes da primeira seção
             secoes.append(Secao(atual_id, titulo, corpo))
 
     for linha in texto.splitlines():
@@ -107,7 +107,8 @@ class LeitorDoGuia(AparecerEsmaecendo, QDialog):
             item.setData(Qt.ItemDataRole.UserRole, s.id)
             self.lista.addItem(item)
         self.lista.currentItemChanged.connect(
-            lambda item, _anterior: self.mostrar(item.data(Qt.ItemDataRole.UserRole)) if item is not None else None)
+            lambda item, _anterior: self.mostrar(item.data(Qt.ItemDataRole.UserRole)) if item is not None else None
+        )
         self.texto = QTextBrowser()
         self.texto.setObjectName("texto_do_guia")
         self.texto.setOpenExternalLinks(True)
@@ -120,8 +121,9 @@ class LeitorDoGuia(AparecerEsmaecendo, QDialog):
         # UX-02: o tour guiado se reabre daqui (a janela que o tem).
         self.botao_tour = QPushButton(self.tr("Fazer o tour guiado"))
         self.botao_tour.setObjectName("tour_pela_ajuda")
-        self.botao_tour.setToolTip(self.tr("Cinco marcas sobre a interface: abrir, plotar, o espectro, os cursores e "
-                                           "exportar"))
+        self.botao_tour.setToolTip(
+            self.tr("Cinco marcas sobre a interface: abrir, plotar, o espectro, os cursores e exportar")
+        )
         self.botao_tour.clicked.connect(self._fazer_o_tour)
         self.botao_tour.setVisible(callable(getattr(parent, "iniciar_tour", None)))
         coluna.addWidget(self.botao_tour)
@@ -170,8 +172,9 @@ def abrir_ajuda(widget: QWidget, secao_id: str) -> LeitorDoGuia:
     return leitor
 
 
-def botao_de_ajuda(secao_id: str, dica: str = "", parent: QWidget | None = None, *,
-                   qual: Callable[[], str] | None = None) -> QToolButton:
+def botao_de_ajuda(
+    secao_id: str, dica: str = "", parent: QWidget | None = None, *, qual: Callable[[], str] | None = None
+) -> QToolButton:
     """O "?" de um painel ou de uma vista: abre o guia na seção ``secao_id`` (ou na que ``qual()`` disser na hora:
     a da aba à frente, num painel com abas)."""
     botao = QToolButton(parent)

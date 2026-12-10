@@ -58,8 +58,12 @@ class PerfilComplexo:
         entre os pontos; fora da faixa do perfil, o valor da borda)."""
         lf = np.log(np.asarray(f, dtype=np.float64))
         base = np.log(self.freq_hz)
-        return (np.exp(np.interp(lf, base, np.log(self.ganho))), np.interp(lf, base, self.fase_rad),
-                np.interp(lf, base, self.sigma_ln), np.interp(lf, base, self.sigma_fase))
+        return (
+            np.exp(np.interp(lf, base, np.log(self.ganho))),
+            np.interp(lf, base, self.fase_rad),
+            np.interp(lf, base, self.sigma_ln),
+            np.interp(lf, base, self.sigma_fase),
+        )
 
     def cobre(self, f) -> np.ndarray:
         f = np.asarray(f, dtype=np.float64)
@@ -78,7 +82,9 @@ def ler_perfil_complexo(caminho: Path) -> PerfilComplexo:
     if not pontos or len(pontos) < 2:
         raise ErroSHAN(f"'{caminho}' não tem os pontos de um perfil de resposta em frequência.")
     if any("fase_rad" not in p for p in pontos):
-        raise ErroSHAN(f"'{caminho}' não tem a fase (fase_rad) em todo ponto: use um perfil gravado pelo medir_fase.py.")
+        raise ErroSHAN(
+            f"'{caminho}' não tem a fase (fase_rad) em todo ponto: use um perfil gravado pelo medir_fase.py."
+        )
     pontos = sorted(pontos, key=lambda p: float(p["freq_hz"]))
     try:
         f = np.array([float(p["freq_hz"]) for p in pontos])

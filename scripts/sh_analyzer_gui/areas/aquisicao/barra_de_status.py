@@ -44,8 +44,11 @@ class StatusDaPlaca(QWidget):
         self.estado.style().unpolish(self.estado)
         self.estado.style().polish(self.estado)
         conectada = c.estado in ("conectada", "reconectando") and not c.simulada
-        self.autenticacao.setText(("SSH · " + (traduzir("chave do aplicativo") if c.autenticada_com == "chave"
-                                               else traduzir("senha"))) if conectada else "")
+        self.autenticacao.setText(
+            ("SSH · " + (traduzir("chave do aplicativo") if c.autenticada_com == "chave" else traduzir("senha")))
+            if conectada
+            else ""
+        )
         self.enlace.setText(texto_do_enlace(c) if conectada else "")
         for rotulo in (self.autenticacao, self.enlace):
             rotulo.setVisible(bool(rotulo.text()))

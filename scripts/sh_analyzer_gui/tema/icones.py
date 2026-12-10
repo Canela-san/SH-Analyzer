@@ -44,12 +44,16 @@ class MotorSvg(QIconEngine):
     ``availableSizes`` anuncia (o X11 manda ao sistema os ícones da janela nesses tamanhos). O modo ou o estado que faltam
     seguem o ``QIcon`` de pixmaps: o desabilitado e o selecionado sem desenho próprio saem do normal, pelo estilo."""
 
-    def __init__(self, desenhos: dict[tuple, bytes | Callable[[int], bytes]], tamanho: int | None = None,
-                 tamanhos: tuple[int, ...] = ()):
+    def __init__(
+        self,
+        desenhos: dict[tuple, bytes | Callable[[int], bytes]],
+        tamanho: int | None = None,
+        tamanhos: tuple[int, ...] = (),
+    ):
         super().__init__()
         self._desenhos, self._tamanho, self._tamanhos = desenhos, tamanho, tamanhos
         self._feitos: dict[tuple, QPixmap] = {}
-        if len(_VIVOS) % 128 == 127:       # os de ícones que o Qt já apagou (uma troca de tema) saem da lista
+        if len(_VIVOS) % 128 == 127:  # os de ícones que o Qt já apagou (uma troca de tema) saem da lista
             _VIVOS[:] = [m for m in _VIVOS if shiboken6.isValid(m)]
         _VIVOS.append(self)
 
@@ -94,9 +98,16 @@ class MotorSvg(QIconEngine):
         outro_estado = _Estado.On if state == _Estado.Off else _Estado.Off
         if mode in (_Modo.Disabled, _Modo.Selected):
             outro_modo = _Modo.Selected if mode == _Modo.Disabled else _Modo.Disabled
-            ordem = [(mode, state), (_Modo.Normal, state), (_Modo.Active, state), (mode, outro_estado),
-                     (_Modo.Normal, outro_estado), (_Modo.Active, outro_estado), (outro_modo, state),
-                     (outro_modo, outro_estado)]
+            ordem = [
+                (mode, state),
+                (_Modo.Normal, state),
+                (_Modo.Active, state),
+                (mode, outro_estado),
+                (_Modo.Normal, outro_estado),
+                (_Modo.Active, outro_estado),
+                (outro_modo, state),
+                (outro_modo, outro_estado),
+            ]
         else:
             outro_modo = _Modo.Active if mode == _Modo.Normal else _Modo.Normal
             ordem = [(mode, state), (outro_modo, state), (mode, outro_estado), (outro_modo, outro_estado)]
@@ -150,16 +161,21 @@ def icone(nome: str, cor: str, tamanho: int = 16) -> QIcon:
 
 
 @lru_cache(maxsize=256)
-def icone_com_estados(nome: str, cor: str, cor_ligado: str, cor_desabilitado: str, tamanho: int = 16,
-                      nome_ligado: str | None = None) -> QIcon:
+def icone_com_estados(
+    nome: str, cor: str, cor_ligado: str, cor_desabilitado: str, tamanho: int = 16, nome_ligado: str | None = None
+) -> QIcon:
     """O ícone com uma cor para o estado normal, outra para o ligado (``checked``) e outra para o desabilitado. Com
     ``nome_ligado``, o ligado é outro desenho (o cadeado aberto)."""
     ligado = nome_ligado or nome
     desenhos = {}
-    for modo, estado, c in ((_Modo.Normal, _Estado.Off, cor), (_Modo.Normal, _Estado.On, cor_ligado),
-                            (_Modo.Active, _Estado.Off, cor), (_Modo.Active, _Estado.On, cor_ligado),
-                            (_Modo.Disabled, _Estado.Off, cor_desabilitado),
-                            (_Modo.Disabled, _Estado.On, cor_desabilitado)):
+    for modo, estado, c in (
+        (_Modo.Normal, _Estado.Off, cor),
+        (_Modo.Normal, _Estado.On, cor_ligado),
+        (_Modo.Active, _Estado.Off, cor),
+        (_Modo.Active, _Estado.On, cor_ligado),
+        (_Modo.Disabled, _Estado.Off, cor_desabilitado),
+        (_Modo.Disabled, _Estado.On, cor_desabilitado),
+    ):
         desenhos[(modo, estado)] = _bytes(ligado if estado == _Estado.On else nome, c)
     return _icone_svg(desenhos, tamanho)
 
@@ -168,8 +184,10 @@ def icone_com_estados(nome: str, cor: str, cor_ligado: str, cor_desabilitado: st
 def icone_de_lista(nome: str, cor: str, cor_selecionado: str, tamanho: int = 16) -> QIcon:
     """O ícone de um item de lista: ``cor`` no item normal e ``cor_selecionado`` no escolhido (a navegação lateral, em
     que o item escolhido fica na cor do acento)."""
-    desenhos = {(modo, _Estado.Off): _bytes(nome, c)
-                for modo, c in ((_Modo.Normal, cor), (_Modo.Active, cor), (_Modo.Selected, cor_selecionado))}
+    desenhos = {
+        (modo, _Estado.Off): _bytes(nome, c)
+        for modo, c in ((_Modo.Normal, cor), (_Modo.Active, cor), (_Modo.Selected, cor_selecionado))
+    }
     return _icone_svg(desenhos, tamanho)
 
 
@@ -180,8 +198,16 @@ class IconeDoTema(QObject):
 
     ``IconeDoTema(botao, "sol")``; para trocar o desenho depois, :meth:`trocar`."""
 
-    def __init__(self, alvo: QObject, nome: str, papel: str = "texto2", *, papel_ligado: str | None = None,
-                 tamanho: int = 16, nome_ligado: str | None = None):
+    def __init__(
+        self,
+        alvo: QObject,
+        nome: str,
+        papel: str = "texto2",
+        *,
+        papel_ligado: str | None = None,
+        tamanho: int = 16,
+        nome_ligado: str | None = None,
+    ):
         super().__init__(alvo)
         self._alvo, self.nome, self.papel, self.papel_ligado, self.tamanho = alvo, nome, papel, papel_ligado, tamanho
         self.nome_ligado = nome_ligado
@@ -199,5 +225,8 @@ class IconeDoTema(QObject):
         if self.papel_ligado is None:
             self._alvo.setIcon(icone(self.nome, cor, self.tamanho))
         else:
-            self._alvo.setIcon(icone_com_estados(self.nome, cor, getattr(tema, self.papel_ligado), tema.mudo,
-                                                 self.tamanho, self.nome_ligado))
+            self._alvo.setIcon(
+                icone_com_estados(
+                    self.nome, cor, getattr(tema, self.papel_ligado), tema.mudo, self.tamanho, self.nome_ligado
+                )
+            )

@@ -80,8 +80,11 @@ PASTAS = ("dados", "sondas", "cache")
 CHAVES_DAS_PASTAS = {nome: f"pastas/{nome}" for nome in PASTAS}
 CACHES = ("piramides", "materializacoes", "pacotes")
 CHAVES_DOS_LIMITES = {nome: f"cache/limite_{nome}_bytes" for nome in CACHES}
-LIMITES_PADRAO = {"piramides": cache_de_piramides.LIMITE_PADRAO_BYTES,
-                  "materializacoes": materializacao.LIMITE_PADRAO_BYTES, "pacotes": pacotes.LIMITE_PADRAO_BYTES}
+LIMITES_PADRAO = {
+    "piramides": cache_de_piramides.LIMITE_PADRAO_BYTES,
+    "materializacoes": materializacao.LIMITE_PADRAO_BYTES,
+    "pacotes": pacotes.LIMITE_PADRAO_BYTES,
+}
 LIMITE_MINIMO_BYTES = 256 * 1024**2
 """O menor limite aceito: abaixo dele, o cache quase não guardaria nada entre uma sessão e outra (o que está aberto
 fica sempre, mesmo acima do limite)."""
@@ -89,6 +92,7 @@ VARIAVEL_DOS_DADOS = "DADOS"
 
 
 # ------------------------------------------------------------------ o tema e as fontes
+
 
 def tema_salvo() -> str:
     """O modo de tema gravado (``"sistema"``, ``"escuro"`` ou ``"claro"``); ``"sistema"`` se não houver um válido."""
@@ -152,6 +156,7 @@ def voltar_fonte(papel: str) -> None:
 
 
 # ------------------------------------------------------------------ o movimento e os números
+
 
 def movimento_salvo() -> str:
     """``"sistema"`` (o padrão), ``"reduzido"`` ou ``"normal"``."""
@@ -333,6 +338,7 @@ def mudar_opengl(ligado: bool) -> int:
 
 # ------------------------------------------------------------------ o aviso de versão nova
 
+
 def procurar_versoes_novas() -> bool:
     """Se a janela procura uma versão nova ao abrir (uma vez por dia; o padrão: sim)."""
     return ler_texto(CHAVE_DAS_VERSOES_NOVAS, "sim") != "nao"
@@ -378,11 +384,14 @@ def guardar_versao_disponivel(lancamento) -> None:
     """Guarda a versão nova achada (``None``: não há uma)."""
     from .servicos import versao_nova
 
-    gravar(CHAVE_DA_VERSAO_DISPONIVEL, "" if lancamento is None else
-           json.dumps(versao_nova.lancamento_para_dict(lancamento), ensure_ascii=False))
+    gravar(
+        CHAVE_DA_VERSAO_DISPONIVEL,
+        "" if lancamento is None else json.dumps(versao_nova.lancamento_para_dict(lancamento), ensure_ascii=False),
+    )
 
 
 # ------------------------------------------------------------------ as unidades próprias
+
 
 def unidades_salvas() -> list[unidades.Unidade]:
     """As unidades próprias gravadas; uma inválida (ou que entrou no catálogo numa versão nova) fica de fora."""
@@ -402,8 +411,13 @@ def unidades_salvas() -> list[unidades.Unidade]:
 def mudar_unidades(lista: Iterable[unidades.Unidade]) -> None:
     """Troca as unidades próprias, grava e avisa quem escreve números e rótulos com elas."""
     unidades.definir_proprias(lista)
-    gravar(CHAVE_DAS_UNIDADES, json.dumps([{"simbolo": u.simbolo, "grandeza": u.grandeza, "prefixos": u.prefixos}
-                                           for u in unidades.proprias()], ensure_ascii=False))
+    gravar(
+        CHAVE_DAS_UNIDADES,
+        json.dumps(
+            [{"simbolo": u.simbolo, "grandeza": u.grandeza, "prefixos": u.prefixos} for u in unidades.proprias()],
+            ensure_ascii=False,
+        ),
+    )
     aparencia().avisar()
 
 
@@ -441,6 +455,7 @@ def apagar_modelo_de_estilo(nome: str) -> None:
 
 
 # ------------------------------------------------------------------ as placas conhecidas
+
 
 def placas_conhecidas() -> tuple[conhecidas.PlacaConhecida, ...]:
     """As placas gravadas; uma estragada (um arquivo editado à mão, de outra versão) fica de fora, e as outras valem."""
@@ -505,6 +520,7 @@ def pasta_da_placa() -> Path:
 
 # ------------------------------------------------------------------ as pastas
 
+
 def pasta_padrao(nome: str) -> Path:
     """A pasta usada sem uma escolhida: a dos dados é a da variável ``$DADOS`` (se existir) ou a pessoal; a das
     sondas, a do SH-Analyzer; a do cache, a do sistema (``platformdirs``)."""
@@ -567,6 +583,7 @@ def pasta_do_cache(nome: str) -> Path:
 
 # ------------------------------------------------------------------ os limites do cache
 
+
 def limite(nome: str) -> int:
     """O limite do cache ``nome`` em bytes (o gravado, ou o padrão se não houver um válido)."""
     if nome not in CHAVES_DOS_LIMITES:
@@ -592,6 +609,7 @@ def mudar_limite(nome: str, limite_bytes: int) -> None:
 
 
 # ------------------------------------------------------------------ a partida
+
 
 def aplicar_na_partida(app: QApplication | None = None) -> None:
     """O que vale antes da janela abrir: as fontes, a cor de acento e o contraste, o movimento, o separador decimal, os prefixos dos eixos, o OpenGL

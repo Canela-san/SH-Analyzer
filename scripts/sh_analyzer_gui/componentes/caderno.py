@@ -39,8 +39,9 @@ def html_da_linha(linha: str, familia_mono: str, cores: dict[str, str] | None = 
         marca = corpo[:1]
         if marca in MARCAS and corpo[1:2] == " ":
             cor = (cores or {}).get(MARCAS[marca])
-            inicio = (f"<span style='color:{cor}'>{html.escape(marca)}</span>" if cor else html.escape(marca)) + \
-                "&nbsp;"
+            inicio = (
+                f"<span style='color:{cor}'>{html.escape(marca)}</span>" if cor else html.escape(marca)
+            ) + "&nbsp;"
             corpo = corpo[2:]
         else:
             inicio = "•&nbsp;"
@@ -90,7 +91,8 @@ class ListaDoCaderno(QTextBrowser):
                 f"<p style='margin-top:{0 if i == 0 else 12}px; margin-bottom:2px; color:{t.mudo}; "
                 f"font-size:{TAMANHOS['legenda']}px'>{e.hora_em_texto} · "
                 f"<span style='color:{cor_do_autor}'>{html.escape(e.autor)}</span></p>"
-                f"<p style='margin-top:0; margin-bottom:0; color:{t.texto}'>{corpo}</p>")
+                f"<p style='margin-top:0; margin-bottom:0; color:{t.texto}'>{corpo}</p>"
+            )
         rolagem = self.verticalScrollBar().value()
         self.setHtml("".join(partes))
         self.verticalScrollBar().setValue(rolagem)

@@ -105,9 +105,9 @@ def test_cli_separa_reais_e_imagens_e_grava_o_csv(tmp_path, capsys):
     assert float(por_entrada[270]["b_hz"]) == pytest.approx(50e3, abs=30)
     assert por_entrada[170]["real_em_a"] == "1" and por_entrada[170]["real_em_b"] == "0"
     assert float(por_entrada[170]["b_hz"]) == pytest.approx(150e3, abs=30)
-    for r in linhas:                                    # mesma entrada, mesma atenuação: a amplitude bate
+    for r in linhas:  # mesma entrada, mesma atenuação: a amplitude bate
         assert abs(float(r["a_db"]) - float(r["b_db"])) < 0.5
-    assert "40 kHz (de 360)" in capsys.readouterr().out          # o aviso das frequências que as duas taxas não separam
+    assert "40 kHz (de 360)" in capsys.readouterr().out  # o aviso das frequências que as duas taxas não separam
 
 
 def test_cli_recusa_duas_capturas_na_mesma_taxa(tmp_path):
@@ -134,6 +134,7 @@ def test_uma_terceira_taxa_desfaz_a_ambiguidade_de_duas():
     """Em 40 kHz, 400 e 320 kS/s não separam um real de 40 kHz da imagem de 360 kHz; a 390,625 kS/s a imagem cairia
     em 30,6 kHz, e o pico em 40 kHz fica: é real, sem ambiguidade."""
     from supraharmonicos.aliasing import entradas_ambiguas_em_todas, parear_varias
+
     a, b, c = [Pico(40e3, -30.0)], [Pico(40e3, -30.1)], [Pico(40e3, -30.0)]
     (duas,) = parear_varias([a, b], [FS_A, FS_B], [FAIXA_A, FAIXA_B], 100.0, 3.0, 1e6)
     assert duas.diagnostico.startswith("real") and duas.ambiguas_hz
@@ -145,6 +146,7 @@ def test_uma_terceira_taxa_desfaz_a_ambiguidade_de_duas():
 
 def test_imagem_em_tres_taxas_e_pico_que_falta_numa_delas():
     from supraharmonicos.aliasing import parear_varias
+
     a, b = [Pico(130e3, -40.0)], [Pico(50e3, -40.0)]
     c = [Pico(dobrar(270e3, FS_C), -40.1)]
     (comp,) = parear_varias([a, b, c], [FS_A, FS_B, FS_C], [FAIXA_A, FAIXA_B, FAIXA_C], 100.0, 3.0, 1e6)

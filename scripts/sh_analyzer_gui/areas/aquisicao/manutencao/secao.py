@@ -21,16 +21,30 @@ from .logs import PaginaDosLogs
 from .resgate import PaginaDoResgate
 from .sistema import PaginaDoSistema
 
-PAGINAS = (("firmware", "Firmware", "chave"), ("inicializacao", "Inicialização", "chip"),
-           ("sistema", "Sistema", "energia"), ("logs", "Logs", "pagina"))
+PAGINAS = (
+    ("firmware", "Firmware", "chave"),
+    ("inicializacao", "Inicialização", "chip"),
+    ("sistema", "Sistema", "energia"),
+    ("logs", "Logs", "pagina"),
+)
 
 
 class Manutencao(QWidget):
     """A seção Manutenção: as páginas (:data:`PAGINAS`) no alto e a escolhida embaixo; sem placa, o estado vazio."""
 
-    def __init__(self, conexao: ConexaoDaPlaca, manutencao: ManutencaoDaPlaca, sistema: SistemaDaPlaca,
-                 monitor: MonitorDaPlaca, dialogos_de=None, captura_rodando=None, registrar_no_caderno=None,
-                 senha_padrao=None, opcoes_do_resgate: dict | None = None, parent: QWidget | None = None):
+    def __init__(
+        self,
+        conexao: ConexaoDaPlaca,
+        manutencao: ManutencaoDaPlaca,
+        sistema: SistemaDaPlaca,
+        monitor: MonitorDaPlaca,
+        dialogos_de=None,
+        captura_rodando=None,
+        registrar_no_caderno=None,
+        senha_padrao=None,
+        opcoes_do_resgate: dict | None = None,
+        parent: QWidget | None = None,
+    ):
         super().__init__(parent)
         self.setObjectName("secao_manutencao")
         self.conexao, self.manutencao, self.sistema, self.dialogos_de = conexao, manutencao, sistema, dialogos_de
@@ -46,8 +60,12 @@ class Manutencao(QWidget):
         self.logs = PaginaDosLogs(monitor, dialogos_de)
         if registrar_no_caderno is not None:
             self.logs.paraOCaderno.connect(registrar_no_caderno)
-        self.paginas: dict[str, QWidget] = {"firmware": self.firmware, "inicializacao": self.inicializacao,
-                                            "sistema": self.sistema_, "logs": self.logs}
+        self.paginas: dict[str, QWidget] = {
+            "firmware": self.firmware,
+            "inicializacao": self.inicializacao,
+            "sistema": self.sistema_,
+            "logs": self.logs,
+        }
         self.escolha = Segmentado([traduzir(t) for _n, t, _i in PAGINAS], icones=[i for _n, _t, i in PAGINAS])
         self.escolha.setObjectName("paginas_da_manutencao")
         self.pilha = QStackedWidget()
@@ -66,15 +84,22 @@ class Manutencao(QWidget):
         coluna.addWidget(self.pilha, 1)
         self.abrir_o_resgate = Botao(traduzir("Console serial (resgate)…"), "secundario", "terminal")
         self.abrir_o_resgate.setObjectName("abrir_o_resgate")
-        self.abrir_o_resgate.setToolTip(traduzir("Quando a placa liga mas o SSH não responde: o login pela porta serial "
-                                                 "do mesmo cabo USB."))
+        self.abrir_o_resgate.setToolTip(
+            traduzir("Quando a placa liga mas o SSH não responde: o login pela porta serial do mesmo cabo USB.")
+        )
         self.abrir_o_resgate.clicked.connect(self.mostrar_o_resgate)
-        self.vazio = EstadoVazio(traduzir("Nenhuma placa conectada"),
-                                 traduzir("A manutenção cuida da placa conectada: o firmware (atualizar com a volta "
-                                          "sozinha, voltar a uma versão anterior), a inicialização (o uEnv.txt), o "
-                                          "sistema (o monitor, reiniciar e desligar com segurança) e os logs. Sem a "
-                                          "rede, o console serial resgata."),
-                                 icone_nome="chave", largura_do_texto=440, botao=self.abrir_o_resgate)
+        self.vazio = EstadoVazio(
+            traduzir("Nenhuma placa conectada"),
+            traduzir(
+                "A manutenção cuida da placa conectada: o firmware (atualizar com a volta "
+                "sozinha, voltar a uma versão anterior), a inicialização (o uEnv.txt), o "
+                "sistema (o monitor, reiniciar e desligar com segurança) e os logs. Sem a "
+                "rede, o console serial resgata."
+            ),
+            icone_nome="chave",
+            largura_do_texto=440,
+            botao=self.abrir_o_resgate,
+        )
         self.resgate = PaginaDoResgate(**(opcoes_do_resgate or {}))
         self.resgate.voltar.connect(lambda: self.estados.setCurrentIndex(0))
         self.estados = QStackedWidget()
@@ -89,7 +114,7 @@ class Manutencao(QWidget):
 
     def _conexao_mudou(self) -> None:
         conectada = self.conexao.estado in ("conectada", "reconectando")
-        if conectada or self.estados.currentIndex() != 2:           # o resgate aberto fica até o "Voltar"
+        if conectada or self.estados.currentIndex() != 2:  # o resgate aberto fica até o "Voltar"
             self.estados.setCurrentIndex(1 if conectada else 0)
         if self.isVisible():
             self.manutencao.ler_se_preciso()
@@ -97,7 +122,7 @@ class Manutencao(QWidget):
 
     def showEvent(self, evento) -> None:
         super().showEvent(evento)
-        self.manutencao.ler_se_preciso()           # o firmware é lido quando a seção aparece (o git, o plano)
+        self.manutencao.ler_se_preciso()  # o firmware é lido quando a seção aparece (o git, o plano)
         self.sistema.ler_se_preciso()
 
     def mostrar_o_resgate(self) -> PaginaDoResgate:
@@ -149,101 +174,194 @@ class Manutencao(QWidget):
                     return None
                 titulos = [traduzir(m.titulo) for m in s.propostas if m.nome in nomes]
                 janela, titulo = traduzir("Gravar o uEnv.txt"), traduzir("Gravar o /boot/uEnv.txt da placa")
-                explicacao = traduzir("Muda: {}. Antes, a placa guarda o de agora em "
-                                      "/boot/uEnv.txt.sh-analyzer-<data> (a página mostra a cópia, com Restaurar…); "
-                                      "a gravação é atômica e conferida pelo hash.").format("; ".join(titulos))
+                explicacao = traduzir(
+                    "Muda: {}. Antes, a placa guarda o de agora em "
+                    "/boot/uEnv.txt.sh-analyzer-<data> (a página mostra a cópia, com Restaurar…); "
+                    "a gravação é atômica e conferida pelo hash."
+                ).format("; ".join(titulos))
 
                 def comecar(senha, guardar, reiniciar, mesmo):
                     return s.gravar_mudancas(nomes, "reiniciar" if reiniciar else None, senha, guardar, mesmo)
             else:
                 nome, novo = argumento
                 janela, titulo = traduzir("Restaurar o uEnv.txt"), traduzir("Restaurar a cópia {}").format(nome)
-                explicacao = traduzir("O /boot/uEnv.txt volta a ser a cópia /boot/{} (o de agora também vira uma "
-                                      "cópia). Abaixo, o que muda.").format(nome)
+                explicacao = traduzir(
+                    "O /boot/uEnv.txt volta a ser a cópia /boot/{} (o de agora também vira uma "
+                    "cópia). Abaixo, o que muda."
+                ).format(nome)
 
                 def comecar(senha, guardar, reiniciar, mesmo):
                     return s.restaurar(nome, novo, "reiniciar" if reiniciar else None, senha, guardar, mesmo)
+
             comando = uenv.roteiro_de_gravar(sha, "<data>") + "\n# e, se marcado, o reinício:\n" + comando_do_reinicio
-            return self._abrir(DialogoDaAcao(
-                s, janela=janela, titulo=titulo, explicacao=explicacao, confirmar=traduzir("Gravar"),
-                comecar=comecar, diff=uenv.diff(antes, novo), comando=comando, reiniciar_depois=True,
-                captura_rodando=capturando, parent=self.window()))
+            return self._abrir(
+                DialogoDaAcao(
+                    s,
+                    janela=janela,
+                    titulo=titulo,
+                    explicacao=explicacao,
+                    confirmar=traduzir("Gravar"),
+                    comecar=comecar,
+                    diff=uenv.diff(antes, novo),
+                    comando=comando,
+                    reiniciar_depois=True,
+                    captura_rodando=capturando,
+                    parent=self.window(),
+                )
+            )
         if tipo == "reiniciar":
-            return self._abrir(DialogoDaAcao(
-                s, janela=traduzir("Reiniciar a placa"), titulo=traduzir("Reiniciar a placa"),
-                explicacao=traduzir("O sistema para (os programas fecham, o cartão é desmontado) e a placa liga de "
-                                    "novo. A conexão cai e volta sozinha, com o boot novo (cerca de 1 min); o relógio "
-                                    "é acertado de novo, se a placa deixou."),
-                confirmar=traduzir("Reiniciar"), comando=comando_do_reinicio, captura_rodando=capturando,
-                comecar=lambda senha, guardar, _r, mesmo: s.reiniciar(senha, guardar, mesmo),
-                parent=self.window()))
+            return self._abrir(
+                DialogoDaAcao(
+                    s,
+                    janela=traduzir("Reiniciar a placa"),
+                    titulo=traduzir("Reiniciar a placa"),
+                    explicacao=traduzir(
+                        "O sistema para (os programas fecham, o cartão é desmontado) e a placa liga de "
+                        "novo. A conexão cai e volta sozinha, com o boot novo (cerca de 1 min); o relógio "
+                        "é acertado de novo, se a placa deixou."
+                    ),
+                    confirmar=traduzir("Reiniciar"),
+                    comando=comando_do_reinicio,
+                    captura_rodando=capturando,
+                    comecar=lambda senha, guardar, _r, mesmo: s.reiniciar(senha, guardar, mesmo),
+                    parent=self.window(),
+                )
+            )
         if tipo == "desligar":
-            return self._abrir(DialogoDaAcao(
-                s, janela=traduzir("Desligar a placa"), titulo=traduzir("Desligar a placa"),
-                explicacao=traduzir("O sistema para e a placa desliga: para ligá-la de novo, alguém precisa estar na "
-                                    "bancada (tirar e pôr na tomada, ou o botão POWER). O aplicativo avisa quando ela "
-                                    "sumir: aí já pode tirar da tomada."),
-                confirmar=traduzir("Desligar"), comando=sh_sistema.roteiro_de_energia("poweroff"),
-                captura_rodando=capturando, perigo=True,
-                comecar=lambda senha, guardar, _r, mesmo: s.desligar(senha, guardar, mesmo),
-                parent=self.window()))
+            return self._abrir(
+                DialogoDaAcao(
+                    s,
+                    janela=traduzir("Desligar a placa"),
+                    titulo=traduzir("Desligar a placa"),
+                    explicacao=traduzir(
+                        "O sistema para e a placa desliga: para ligá-la de novo, alguém precisa estar na "
+                        "bancada (tirar e pôr na tomada, ou o botão POWER). O aplicativo avisa quando ela "
+                        "sumir: aí já pode tirar da tomada."
+                    ),
+                    confirmar=traduzir("Desligar"),
+                    comando=sh_sistema.roteiro_de_energia("poweroff"),
+                    captura_rodando=capturando,
+                    perigo=True,
+                    comecar=lambda senha, guardar, _r, mesmo: s.desligar(senha, guardar, mesmo),
+                    parent=self.window(),
+                )
+            )
         if tipo == "parar_ler_adc":
             capturas = self.monitor.capturas
-            return self._abrir(DialogoDaAcao(
-                s, janela=traduzir("Parar o ler_adc"), titulo=traduzir("Parar o ler_adc que roda na placa"),
-                explicacao=traduzir("{} Ele recebe o INT, como o Ctrl+C: fecha o arquivo da captura (o que ela "
-                                    "gravou até ali fica) e para a PRU; só se não sair em 10 s, o TERM.").format(
-                    "; ".join(f"PID {c.pid}: {c.linha}" for c in capturas) or traduzir("Nenhum ler_adc à vista agora.")),
-                confirmar=traduzir("Parar"), comando=sh_sistema.roteiro_de_parar_ler_adc(), perigo=True,
-                comecar=lambda senha, guardar, _r, _m: s.parar_ler_adc(senha, guardar), parent=self.window()))
+            return self._abrir(
+                DialogoDaAcao(
+                    s,
+                    janela=traduzir("Parar o ler_adc"),
+                    titulo=traduzir("Parar o ler_adc que roda na placa"),
+                    explicacao=traduzir(
+                        "{} Ele recebe o INT, como o Ctrl+C: fecha o arquivo da captura (o que ela "
+                        "gravou até ali fica) e para a PRU; só se não sair em 10 s, o TERM."
+                    ).format(
+                        "; ".join(f"PID {c.pid}: {c.linha}" for c in capturas)
+                        or traduzir("Nenhum ler_adc à vista agora.")
+                    ),
+                    confirmar=traduzir("Parar"),
+                    comando=sh_sistema.roteiro_de_parar_ler_adc(),
+                    perigo=True,
+                    comecar=lambda senha, guardar, _r, _m: s.parar_ler_adc(senha, guardar),
+                    parent=self.window(),
+                )
+            )
         if tipo == "servico":
             unidade, ligar = argumento
             servico = next((x for x in s.servicos if x.get("unidade") == unidade), {})
             memoria = servico.get("memoria_kib")
-            explicacao = traduzir(servico.get("texto") or "") + " " + (
-                traduzir("Ele volta a rodar agora e sobe nos próximos boots.") if ligar else
-                traduzir("Ele para agora e não sobe mais no boot{}; dá para ligar de novo por aqui.").format(
-                    traduzir(" (libera {} de memória)").format(formatar_bytes(memoria * 1024)) if memoria else ""))
-            return self._abrir(DialogoDaAcao(
-                s, janela=traduzir("Serviços da imagem"),
-                titulo=(traduzir("Ligar o {}") if ligar else traduzir("Desligar o {}")).format(unidade),
-                explicacao=explicacao.strip(), confirmar=traduzir("Ligar") if ligar else traduzir("Desligar"),
-                comando=sh_sistema.roteiro_do_servico(unidade, ligar),
-                comecar=lambda senha, guardar, _r, _m: s.ligar_servico(unidade, ligar, senha, guardar),
-                parent=self.window()))
+            explicacao = (
+                traduzir(servico.get("texto") or "")
+                + " "
+                + (
+                    traduzir("Ele volta a rodar agora e sobe nos próximos boots.")
+                    if ligar
+                    else traduzir("Ele para agora e não sobe mais no boot{}; dá para ligar de novo por aqui.").format(
+                        traduzir(" (libera {} de memória)").format(formatar_bytes(memoria * 1024)) if memoria else ""
+                    )
+                )
+            )
+            return self._abrir(
+                DialogoDaAcao(
+                    s,
+                    janela=traduzir("Serviços da imagem"),
+                    titulo=(traduzir("Ligar o {}") if ligar else traduzir("Desligar o {}")).format(unidade),
+                    explicacao=explicacao.strip(),
+                    confirmar=traduzir("Ligar") if ligar else traduzir("Desligar"),
+                    comando=sh_sistema.roteiro_do_servico(unidade, ligar),
+                    comecar=lambda senha, guardar, _r, _m: s.ligar_servico(unidade, ligar, senha, guardar),
+                    parent=self.window(),
+                )
+            )
         if tipo == "limpar":
             qual = argumento
             tamanho = ((s.detalhe or {}).get("ocupacao") or {}).get(qual) or 0
-            textos = {"apt": traduzir("Os pacotes que o apt baixou ({}) saem de /var/cache/apt/archives; o apt baixa de "
-                                      "novo se um dia precisar."),
-                      "diario": traduzir("O diário do systemd guardado no cartão ({}) fica com 16 MB: o mais antigo "
-                                         "sai; o deste boot fica inteiro."),
-                      "tarefas": traduzir("As pastas das tarefas da manutenção que terminaram ({}) saem de "
-                                          "~/.sh-analyzer/tarefas; a que roda fica.")}
-            return self._abrir(DialogoDaAcao(
-                s, janela=traduzir("Limpar o cartão"), titulo=traduzir("Limpar {}").format(
-                    traduzir(sh_sistema.LIMPEZAS[qual])),
-                explicacao=textos[qual].format(formatar_bytes(tamanho)), confirmar=traduzir("Limpar"),
-                comando="" if qual == "tarefas" else sh_sistema.roteiro_de_limpar(qual),
-                comecar=lambda senha, guardar, _r, _m: s.limpar(qual, senha, guardar), parent=self.window()))
+            textos = {
+                "apt": traduzir(
+                    "Os pacotes que o apt baixou ({}) saem de /var/cache/apt/archives; o apt baixa de "
+                    "novo se um dia precisar."
+                ),
+                "diario": traduzir(
+                    "O diário do systemd guardado no cartão ({}) fica com 16 MB: o mais antigo "
+                    "sai; o deste boot fica inteiro."
+                ),
+                "tarefas": traduzir(
+                    "As pastas das tarefas da manutenção que terminaram ({}) saem de "
+                    "~/.sh-analyzer/tarefas; a que roda fica."
+                ),
+            }
+            return self._abrir(
+                DialogoDaAcao(
+                    s,
+                    janela=traduzir("Limpar o cartão"),
+                    titulo=traduzir("Limpar {}").format(traduzir(sh_sistema.LIMPEZAS[qual])),
+                    explicacao=textos[qual].format(formatar_bytes(tamanho)),
+                    confirmar=traduzir("Limpar"),
+                    comando="" if qual == "tarefas" else sh_sistema.roteiro_de_limpar(qual),
+                    comecar=lambda senha, guardar, _r, _m: s.limpar(qual, senha, guardar),
+                    parent=self.window(),
+                )
+            )
         if tipo == "expandir":
             cartao = (s.detalhe or {}).get("cartao") or {}
-            return self._abrir(DialogoDaAcao(
-                s, janela=traduzir("Expandir a partição"), titulo=traduzir("Expandir a partição até o fim do cartão"),
-                explicacao=traduzir("O script da imagem ({}) muda a tabela de partições: a {} passa a ir até o fim do "
-                                    "cartão, ganhando {}. O sistema de arquivos cresce no boot seguinte. Faça antes "
-                                    "de encher o cartão, com as capturas já no computador.").format(
-                    cartao.get("script_de_expandir"), cartao.get("particao"),
-                    formatar_bytes(cartao.get("fora_bytes") or 0)),
-                confirmar=traduzir("Expandir"),
-                comando=sh_sistema.roteiro_de_expandir(cartao.get("script_de_expandir") or "/opt/x") + "\n" +
-                comando_do_reinicio, reiniciar_depois=True, rotulo_do_reinicio=traduzir(
-                    "Reiniciar a placa logo depois (o sistema de arquivos só cresce no boot)"),
-                captura_rodando=capturando,
-                comecar=lambda senha, guardar, reiniciar, _m: s.expandir_a_particao(
-                    "reiniciar" if reiniciar else None, senha, guardar), parent=self.window()))
+            return self._abrir(
+                DialogoDaAcao(
+                    s,
+                    janela=traduzir("Expandir a partição"),
+                    titulo=traduzir("Expandir a partição até o fim do cartão"),
+                    explicacao=traduzir(
+                        "O script da imagem ({}) muda a tabela de partições: a {} passa a ir até o fim do "
+                        "cartão, ganhando {}. O sistema de arquivos cresce no boot seguinte. Faça antes "
+                        "de encher o cartão, com as capturas já no computador."
+                    ).format(
+                        cartao.get("script_de_expandir"),
+                        cartao.get("particao"),
+                        formatar_bytes(cartao.get("fora_bytes") or 0),
+                    ),
+                    confirmar=traduzir("Expandir"),
+                    comando=sh_sistema.roteiro_de_expandir(cartao.get("script_de_expandir") or "/opt/x")
+                    + "\n"
+                    + comando_do_reinicio,
+                    reiniciar_depois=True,
+                    rotulo_do_reinicio=traduzir(
+                        "Reiniciar a placa logo depois (o sistema de arquivos só cresce no boot)"
+                    ),
+                    captura_rodando=capturando,
+                    comecar=lambda senha, guardar, reiniciar, _m: s.expandir_a_particao(
+                        "reiniciar" if reiniciar else None, senha, guardar
+                    ),
+                    parent=self.window(),
+                )
+            )
         if tipo == "trocar_senha":
-            return self._abrir(DialogoDaSenhaNova(s, comando=sh_sistema.roteiro_da_senha(
-                s.conexao.conexao_ssh.destino.usuario if s.conexao.conexao_ssh is not None else "debian"),
-                parent=self.window()))
+            return self._abrir(
+                DialogoDaSenhaNova(
+                    s,
+                    comando=sh_sistema.roteiro_da_senha(
+                        s.conexao.conexao_ssh.destino.usuario if s.conexao.conexao_ssh is not None else "debian"
+                    ),
+                    parent=self.window(),
+                )
+            )
         raise ValueError(f"ação desconhecida: {tipo!r}")

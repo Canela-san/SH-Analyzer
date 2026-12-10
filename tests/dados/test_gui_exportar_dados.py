@@ -25,33 +25,83 @@ N = 50_000
 @pytest.fixture(scope="module")
 def captura(tmp_path_factory):
     t = np.arange(N) / 200_000
-    caminho = escrever_bin(tmp_path_factory.mktemp("captura") / "rede.bin",
-                           [3.0 * np.sin(2 * np.pi * 60 * t), 1.0 * np.cos(2 * np.pi * 60 * t)], canais=(1, 3),
-                           versao=9)
+    caminho = escrever_bin(
+        tmp_path_factory.mktemp("captura") / "rede.bin",
+        [3.0 * np.sin(2 * np.pi * 60 * t), 1.0 * np.cos(2 * np.pi * 60 * t)],
+        canais=(1, 3),
+        versao=9,
+    )
     return api.abrir_captura(caminho)
 
 
 def _colunas(captura, transformada: bool = False):
     v, i = captura.canais
-    colunas = [ColunaDeDados("V_A", v.amostras, v.taxa_hz, 0.0, v.escala * -1.5, v.deslocamento * -1.5 + 0.25, "V",
-                             "tensão", fonte="f1", receita={"canal": 1, "ganho": -1.5, "offset": 0.25}),
-               ColunaDeDados("I_A", i.amostras, i.taxa_hz, 0.001, i.escala, i.deslocamento, "A", "corrente",
-                             fonte="f1", receita={"canal": 3})]
+    colunas = [
+        ColunaDeDados(
+            "V_A",
+            v.amostras,
+            v.taxa_hz,
+            0.0,
+            v.escala * -1.5,
+            v.deslocamento * -1.5 + 0.25,
+            "V",
+            "tensão",
+            fonte="f1",
+            receita={"canal": 1, "ganho": -1.5, "offset": 0.25},
+        ),
+        ColunaDeDados(
+            "I_A",
+            i.amostras,
+            i.taxa_hz,
+            0.001,
+            i.escala,
+            i.deslocamento,
+            "A",
+            "corrente",
+            fonte="f1",
+            receita={"canal": 3},
+        ),
+    ]
     if transformada:
         filtrado = np.convolve(v.amostras.astype(np.float64) * v.escala, np.ones(5) / 5, mode="same")
-        colunas.append(ColunaDeDados("V_A filtrada", filtrado, v.taxa_hz, 0.0, 1.0, 0.0, "V", "tensão", codigos=False,
-                                     fonte="f1", receita={"canal": 1, "etapas": [{"tipo": "media", "n": 5}]}))
+        colunas.append(
+            ColunaDeDados(
+                "V_A filtrada",
+                filtrado,
+                v.taxa_hz,
+                0.0,
+                1.0,
+                0.0,
+                "V",
+                "tensão",
+                codigos=False,
+                fonte="f1",
+                receita={"canal": 1, "etapas": [{"tipo": "media", "n": 5}]},
+            )
+        )
     return colunas
 
 
 def _esperado(trecho):
-    return np.column_stack([np.asarray(c.amostras[i:i + trecho.n], np.float64) * c.escala + c.deslocamento
-                            for c, i in zip(trecho.colunas, trecho.inicios, strict=True)])
+    return np.column_stack(
+        [
+            np.asarray(c.amostras[i : i + trecho.n], np.float64) * c.escala + c.deslocamento
+            for c, i in zip(trecho.colunas, trecho.inicios, strict=True)
+        ]
+    )
 
 
 def _fontes(captura):
-    return {"f1": prov.FonteDaProveniencia("f1", "rede.bin", str(captura.caminho), 1234,
-                                           captura.cabecalho.crc32_amostras, api.cabecalho_em_dict(captura))}
+    return {
+        "f1": prov.FonteDaProveniencia(
+            "f1",
+            "rede.bin",
+            str(captura.caminho),
+            1234,
+            captura.cabecalho.crc32_amostras,
+            api.cabecalho_em_dict(captura),
+        )
+    }
 
 
 def _exportar(tmp_path, trecho, opcoes, origem, **kw):
@@ -63,6 +113,7 @@ def _exportar(tmp_path, trecho, opcoes, origem, **kw):
 
 
 # ------------------------------------------------------------------ o trecho
+
 
 def test_o_trecho_de_cada_traco_e_as_recusas(captura):
     colunas = _colunas(captura)
@@ -87,6 +138,7 @@ def test_o_trecho_de_cada_traco_e_as_recusas(captura):
 
 # ------------------------------------------------------------------ os formatos, lidos de volta
 
+
 def _ler_csv(caminho, separador=";", decimal=","):
     linhas = caminho.read_text(encoding="utf-8").splitlines()
     comentarios = [x for x in linhas if x.startswith("#")]
@@ -98,13 +150,16 @@ def _ler_csv(caminho, separador=";", decimal=","):
 @pytest.mark.parametrize(("separador", "decimal"), [(";", ","), (",", "."), ("\t", ",")])
 def test_o_csv(tmp_path, captura, separador, decimal):
     trecho = ed.recortar(_colunas(captura, True), [(0.01, 0.03)] * 3)
-    destino = _exportar(tmp_path, trecho, OpcoesDosDados("csv", separador=separador, decimal=decimal), captura,
-                        linhas_por_bloco=1000)
+    destino = _exportar(
+        tmp_path, trecho, OpcoesDosDados("csv", separador=separador, decimal=decimal), captura, linhas_por_bloco=1000
+    )
     comentarios, cabecalho, tabela = _ler_csv(destino, separador, decimal)
     assert cabecalho == ["tempo_s", "V_A (V)", "I_A (A)", "V_A filtrada (V)"]
     assert tabela[:, 0] == pytest.approx(0.01 + np.arange(trecho.n) / trecho.taxa_hz, rel=1e-14, abs=1e-15)
     np.testing.assert_allclose(tabela[:, 1:], _esperado(trecho), rtol=1e-14, atol=1e-15)
-    assert any("transformações" in c for c in comentarios) and comentarios[-1] == "# proveniência: dados.proveniencia.json"
+    assert (
+        any("transformações" in c for c in comentarios) and comentarios[-1] == "# proveniência: dados.proveniencia.json"
+    )
 
 
 def test_o_csv_crus(tmp_path, captura):
@@ -118,8 +173,9 @@ def test_o_csv_crus(tmp_path, captura):
 def test_o_hdf5(tmp_path, captura):
     trecho = ed.recortar(_colunas(captura, True), [(0.0, 0.1)] * 3)
     atributos, bruto = api.cabecalho_para_hdf5(captura)
-    destino = _exportar(tmp_path, trecho, OpcoesDosDados("hdf5"), captura, linhas_por_bloco=7_000,
-                        captura=(atributos, bruto))
+    destino = _exportar(
+        tmp_path, trecho, OpcoesDosDados("hdf5"), captura, linhas_por_bloco=7_000, captura=(atributos, bruto)
+    )
     with h5py.File(destino) as f5:
         np.testing.assert_array_equal(f5["valores"][:], _esperado(trecho))
         assert list(f5.attrs["nomes"]) == ["V_A", "I_A", "V_A filtrada"] and f5.attrs["taxa_hz"] == trecho.taxa_hz
@@ -134,8 +190,9 @@ def test_o_hdf5_crus_no_tipo_da_captura(tmp_path, captura):
     with h5py.File(_exportar(tmp_path, trecho, OpcoesDosDados("hdf5", crus=True), captura)) as f5:
         codigos = f5["amostras"][:]
         assert codigos.dtype == captura.canais[0].amostras.dtype
-        np.testing.assert_array_equal(codigos * f5.attrs["escala_por_coluna"] + f5.attrs["deslocamento_por_coluna"],
-                                      _esperado(trecho))
+        np.testing.assert_array_equal(
+            codigos * f5.attrs["escala_por_coluna"] + f5.attrs["deslocamento_por_coluna"], _esperado(trecho)
+        )
 
 
 def test_o_npz(tmp_path, captura):
@@ -175,7 +232,7 @@ def test_a_captura_derivada_abre_como_fonte(tmp_path, captura):
     assert derivada.canal(0).taxa_hz == pytest.approx(trecho.taxa_hz)
     esperado = _esperado(trecho)
     for j in range(2):
-        um_codigo = (esperado[:, j].max() - esperado[:, j].min()) / 52_428          # 80 % dos 65 536 códigos
+        um_codigo = (esperado[:, j].max() - esperado[:, j].min()) / 52_428  # 80 % dos 65 536 códigos
         assert np.max(np.abs(api.sinal_do_canal(derivada, j) - esperado[:, j])) <= um_codigo
     with pytest.raises(ed.DadosInvalidos, match="na unidade"):
         ed.conferir(trecho, OpcoesDosDados("captura", crus=True))
@@ -213,8 +270,9 @@ def test_o_mat_crus_lido_pelo_scipy(tmp_path, captura):
     trecho = ed.recortar(_colunas(captura))
     m = scipy.io.loadmat(_exportar(tmp_path, trecho, OpcoesDosDados("mat", crus=True), captura))
     assert m["amostras"].dtype == captura.canais[0].amostras.dtype
-    np.testing.assert_array_equal(m["amostras"] * m["escala_por_coluna"] + m["deslocamento_por_coluna"],
-                                  _esperado(trecho))
+    np.testing.assert_array_equal(
+        m["amostras"] * m["escala_por_coluna"] + m["deslocamento_por_coluna"], _esperado(trecho)
+    )
 
 
 def test_o_mat_v73_acima_do_limite(tmp_path, captura, monkeypatch):
@@ -238,6 +296,7 @@ def test_o_mat_v73_acima_do_limite(tmp_path, captura, monkeypatch):
 
 # ------------------------------------------------------------------ a memória, o progresso, o cancelar
 
+
 @pytest.mark.parametrize("formato", ["hdf5", "npz", "mat", "csv"])
 def test_a_memoria_nao_cresce_com_o_trecho(tmp_path, formato):
     """4 M linhas de duas colunas (64 MB em float64), em blocos de 64 k: o pico fica no tamanho dos blocos (o CSV,
@@ -254,7 +313,7 @@ def test_a_memoria_nao_cresce_com_o_trecho(tmp_path, formato):
         _, pico = tracemalloc.get_traced_memory()
     finally:
         tracemalloc.stop()
-    limite = 0.25 * n * 2 * 8 if formato != "csv" else 0.5 * destino.stat().st_size    # o texto não se acumula
+    limite = 0.25 * n * 2 * 8 if formato != "csv" else 0.5 * destino.stat().st_size  # o texto não se acumula
     assert pico < limite, f"pico de {pico / 1e6:.2f} MB"
 
 
@@ -266,8 +325,15 @@ def test_o_progresso_e_o_cancelar(tmp_path, captura):
     lidas = []
     destino = tmp_path / "cancelada.h5"
     with pytest.raises(Cancelado):
-        ed.exportar(trecho, destino, OpcoesDosDados("hdf5"), proveniencia={}, linhas_por_bloco=5_000,
-                    progresso=lidas.append, cancelado=lambda: len(lidas) >= 3)
+        ed.exportar(
+            trecho,
+            destino,
+            OpcoesDosDados("hdf5"),
+            proveniencia={},
+            linhas_por_bloco=5_000,
+            progresso=lidas.append,
+            cancelado=lambda: len(lidas) >= 3,
+        )
     assert not destino.exists() and not ed.caminho_da_proveniencia(destino).exists()
     assert not list(tmp_path.glob("*.parcial"))
 
@@ -282,13 +348,20 @@ def test_a_proveniencia_e_os_comandos_da_cli(tmp_path, captura):
     (fonte,) = p["fontes"]
     assert fonte["crc32_amostras"] == captura.cabecalho.crc32_amostras and fonte["cabecalho"]["num_canais"] == 2
     (comando,) = p["comandos_da_cli"]
-    assert comando["comando"] is None and "transformações" in comando["nota"]       # a filtrada não tem
-    sem_filtro = prov.dos_dados(ed.recortar(_colunas(captura), [(0.01, 0.02)] * 2), OpcoesDosDados("hdf5"),
-                                _fontes(captura), aplicativo="0.8.0", regiao="janela")
+    assert comando["comando"] is None and "transformações" in comando["nota"]  # a filtrada não tem
+    sem_filtro = prov.dos_dados(
+        ed.recortar(_colunas(captura), [(0.01, 0.02)] * 2),
+        OpcoesDosDados("hdf5"),
+        _fontes(captura),
+        aplicativo="0.8.0",
+        regiao="janela",
+    )
     (comando,) = sem_filtro["comandos_da_cli"]
     inicio = round(0.01 * trecho.taxa_hz) * 2
-    assert comando["comando"] == (f"adc_tool.py {captura.caminho} --export-hdf5 saida.h5 --inicio {inicio} "
-                                  f"--fim {inicio + 2 * trecho.n} --incluir-tensao")
+    assert comando["comando"] == (
+        f"adc_tool.py {captura.caminho} --export-hdf5 saida.h5 --inicio {inicio} "
+        f"--fim {inicio + 2 * trecho.n} --incluir-tensao"
+    )
 
 
 def test_o_npz_e_um_zip_sem_compressao(tmp_path, captura):

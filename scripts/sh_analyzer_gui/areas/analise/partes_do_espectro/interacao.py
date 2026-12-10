@@ -62,7 +62,7 @@ class InteracaoDaVistaDeEspectro:
         self._escalas_mudaram()
 
     def igualar_escalas(self) -> None:
-        """"Mesma escala": os selecionados (sem seleção, todos os traços) voltam à escala comum."""
+        """ "Mesma escala": os selecionados (sem seleção, todos os traços) voltam à escala comum."""
         self.escalas.igualar(self._selecionados_aqui() or list(self.curvas))
         self._escalas_mudaram()
 
@@ -86,9 +86,12 @@ class InteracaoDaVistaDeEspectro:
         for traco, chip in self.chips.items():
             chip.definir(escala=estado_do_chip(*self._travado_e_comum(traco)))
         selecionados = self._selecionados_aqui()
-        atualizar_acoes_da_escala(self.acao_destravar, self.acao_igualar,
-                                  [self._travado_e_comum(t) for t in selecionados],
-                                  [self._travado_e_comum(t) for t in (selecionados or list(self.curvas))])
+        atualizar_acoes_da_escala(
+            self.acao_destravar,
+            self.acao_igualar,
+            [self._travado_e_comum(t) for t in selecionados],
+            [self._travado_e_comum(t) for t in (selecionados or list(self.curvas))],
+        )
         self._rotular_y()
 
     def _selecao_mudou(self, selecionados) -> None:
@@ -124,11 +127,14 @@ class InteracaoDaVistaDeEspectro:
                 continue
             if isinstance(item, TracoLOD):
                 distancia = item.distancia_em_pixels(x, y)
-            else:                                   # a envoltória da frequência log: a linha que está desenhada
+            else:  # a envoltória da frequência log: a linha que está desenhada
                 xs, ys = item.getData()
                 e = self.escalas.escala(traco)
-                distancia = math.inf if xs is None else distancia_a_linha(x, y, e.x.k * xs + e.x.c, e.y.k * ys + e.y.c,
-                                                                          largura, altura)
+                distancia = (
+                    math.inf
+                    if xs is None
+                    else distancia_a_linha(x, y, e.x.k * xs + e.x.c, e.y.k * ys + e.y.c, largura, altura)
+                )
             candidatos.append((distancia, (item.zValue(), k), traco))
         return mais_perto(candidatos)
 
@@ -147,7 +153,7 @@ class InteracaoDaVistaDeEspectro:
         x0, x1 = vb.viewRange()[0]
         por_pixel = (x1 - x0) / max(vb.width(), 1.0)
         if self.opcoes.frequencia_log:
-            return f * (10 ** por_pixel - 1)
+            return f * (10**por_pixel - 1)
         return por_pixel
 
     def _mais_alto_perto(self, d: esp.Desenho, f: float, pixels: float) -> int:
@@ -197,20 +203,36 @@ class InteracaoDaVistaDeEspectro:
         if regiao is None:
             return None
         c1, c2 = regiao
-        resumo = self.tr("Cursores: {} → {} · Δf {}").format(formatar_si(c1, "Hz", 7), formatar_si(c2, "Hz", 7),
-                                                              formatar_si(c2 - c1, "Hz", 6))
+        resumo = self.tr("Cursores: {} → {} · Δf {}").format(
+            formatar_si(c1, "Hz", 7), formatar_si(c2, "Hz", 7), formatar_si(c2 - c1, "Hz", 6)
+        )
         colunas = (self.tr("Nível em C1"), self.tr("Nível em C2"), self.tr("Δ nível"))
-        linhas, planilha = [], ["\t".join(["Traço", "Unidade", "C1 (Hz)", "C2 (Hz)", "Nível em C1", "Nível em C2",
-                                             "Δ nível"])]
+        linhas, planilha = (
+            [],
+            ["\t".join(["Traço", "Unidade", "C1 (Hz)", "C2 (Hz)", "Nível em C1", "Nível em C2", "Δ nível"])],
+        )
         for r in prontos:
             d = r.desenho
             n1, n2 = d.nivel_em(c1), d.nivel_em(c2)
-            delta = (formatar_si(n2 - n1, r.unidade, 5) if self.opcoes.escala == "rms"
-                     else decimal(f"{n2 - n1:.2f} dB").replace("-", "−"))
+            delta = (
+                formatar_si(n2 - n1, r.unidade, 5)
+                if self.opcoes.escala == "rms"
+                else decimal(f"{n2 - n1:.2f} dB").replace("-", "−")
+            )
             linhas.append(LinhaDaTabela(r.traco, (self._texto_do_nivel(n1, r), self._texto_do_nivel(n2, r), delta)))
-            planilha.append("\t".join([r.traco.nome, self._unidade_do_nivel(r), numero_para_planilha(c1),
-                                        numero_para_planilha(c2), numero_para_planilha(n1), numero_para_planilha(n2),
-                                        numero_para_planilha(n2 - n1)]))
+            planilha.append(
+                "\t".join(
+                    [
+                        r.traco.nome,
+                        self._unidade_do_nivel(r),
+                        numero_para_planilha(c1),
+                        numero_para_planilha(c2),
+                        numero_para_planilha(n1),
+                        numero_para_planilha(n2),
+                        numero_para_planilha(n2 - n1),
+                    ]
+                )
+            )
         return MedidasDaVista(resumo, colunas, tuple(linhas), "\n".join(planilha) + "\n")
 
     def _ligar_valores(self, ligar: bool) -> None:
@@ -266,8 +288,9 @@ class InteracaoDaVistaDeEspectro:
 
     def fundamental(self) -> float | None:
         """A fundamental que sincronizou o primeiro espectro mostrado (None: Welch, ou sem sincronismo)."""
-        return next((r.espectro.f0_hz for r in self.resultados
-                     if r.espectro is not None and r.espectro.f0_hz is not None), None)
+        return next(
+            (r.espectro.f0_hz for r in self.resultados if r.espectro is not None and r.espectro.f0_hz is not None), None
+        )
 
     def mostrar_anotacao(self, aberta: bool = True) -> None:
         """Abre (ou fecha) a barra de anotação. Fechada, a ferramenta volta a ser a de escolher. Aberta, o V e o G

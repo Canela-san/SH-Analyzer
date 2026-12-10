@@ -53,20 +53,28 @@ from .agente import PASTA_DO_FIRMWARE, ErroDaPlaca
 from .correcoes import SAIDA_SEM_DIRETORIO, SAIDA_SENHA_RECUSADA, ErroDoSudo, validar_o_sudo
 from .erros import ErroDeConexao
 
-if TYPE_CHECKING:                       # só a anotação: este módulo não carrega o asyncssh
+if TYPE_CHECKING:  # só a anotação: este módulo não carrega o asyncssh
     from .conexao import ConexaoSSH
 
 log = logging.getLogger(__name__)
 
 SAIDA_SEM_LER_ADC = 95
 SAIDA_SEM_SAIDA_CONTINUA = 96
-SAIDA_SEM_BLOCO_CONFIGURAVEL = 89       # o ler_adc de antes do --amostras-por-bloco (05/12/2026)
-SAIDA_NOME_EXISTE = 94                  # no cartão: o arquivo pedido já existe na pasta do firmware
-SAIDA_OUTRA_CAPTURA = 93                # no cartão: já há um ler_adc rodando
+SAIDA_SEM_BLOCO_CONFIGURAVEL = 89  # o ler_adc de antes do --amostras-por-bloco (05/12/2026)
+SAIDA_NOME_EXISTE = 94  # no cartão: o arquivo pedido já existe na pasta do firmware
+SAIDA_OUTRA_CAPTURA = 93  # no cartão: já há um ler_adc rodando
 OPCOES_DO_RECEPTOR = ("-o", "--saida", "--progresso-json")
 """As opções do ``ler_adc`` que a captura contínua põe ela mesma (o pedido não as traz)."""
-MOTIVOS = {0: "ok", 1: "erro", 2: "uso", 3: "sobrescrito", 4: "adc_mudo", 5: "interrompida", 6: "saida_fechada",
-           7: "ocupada"}
+MOTIVOS = {
+    0: "ok",
+    1: "erro",
+    2: "uso",
+    3: "sobrescrito",
+    4: "adc_mudo",
+    5: "interrompida",
+    6: "saida_fechada",
+    7: "ocupada",
+}
 """Os códigos de saída do ``ler_adc`` (``imprimir_ajuda`` dele), pelos nomes do ``motivo`` da linha ``fim``."""
 LEITURA_BYTES = 256 * 1024
 INTERVALO_DO_PROGRESSO_S = 0.5
@@ -132,14 +140,14 @@ class Progresso:
     """Como a captura vai. ``blocos``: os inteiros já no arquivo (as amostras e a linha de progresso deles chegaram)."""
 
     blocos: int
-    blocos_pedidos: int                   # 0: até o Parar
+    blocos_pedidos: int  # 0: até o Parar
     bytes_recebidos: int
-    segundos: float                       # o tempo da captura no último bloco (o t_s dele), 0 antes do 1º
-    vazao_bytes_s: float                  # a média desde o começo do fluxo
-    inicio: dict | None                   # a linha "inicio" (a configuração, o tamanho do bloco)
-    ultimo_bloco: dict | None             # a linha do último bloco (os contadores de integridade)
+    segundos: float  # o tempo da captura no último bloco (o t_s dele), 0 antes do 1º
+    vazao_bytes_s: float  # a média desde o começo do fluxo
+    inicio: dict | None  # a linha "inicio" (a configuração, o tamanho do bloco)
+    ultimo_bloco: dict | None  # a linha do último bloco (os contadores de integridade)
     parada_pedida: bool
-    na_fila: bool = False                 # esperando outra captura soltar a PRU (o aviso diz de quem)
+    na_fila: bool = False  # esperando outra captura soltar a PRU (o aviso diz de quem)
 
 
 @dataclass(frozen=True)
@@ -148,11 +156,11 @@ class CapturaRecebida:
 
     arquivo: Path
     fechamento: saida_continua.Fechamento
-    codigo: int | None                    # o do ler_adc; None: a conexão caiu antes de ele terminar
-    motivo: str                           # o do ler_adc (MOTIVOS), "conexao_caiu" ou "gravacao_no_computador"
-    falha: str                            # o que interrompeu a captura deste lado (a queda, o disco); "" sem nada
+    codigo: int | None  # o do ler_adc; None: a conexão caiu antes de ele terminar
+    motivo: str  # o do ler_adc (MOTIVOS), "conexao_caiu" ou "gravacao_no_computador"
+    falha: str  # o que interrompeu a captura deste lado (a queda, o disco); "" sem nada
     parada_pedida: bool
-    texto: tuple[str, ...]                # as últimas linhas do texto do ler_adc (o stderr, sem as de progresso)
+    texto: tuple[str, ...]  # as últimas linhas do texto do ler_adc (o stderr, sem as de progresso)
     bytes_recebidos: int
     duracao_s: float
 
@@ -173,16 +181,25 @@ def roteiro_da_captura(argumentos: Sequence[str], pasta_firmware: str = PASTA_DO
     argumentos = [str(a) for a in argumentos]
     proprias = [a for a in argumentos if a in OPCOES_DO_RECEPTOR or a.startswith("--saida=")]
     if proprias:
-        raise ValueError(f"a captura contínua põe {', '.join(OPCOES_DO_RECEPTOR)} ela mesma: tire {proprias[0]} do "
-                         "pedido")
+        raise ValueError(
+            f"a captura contínua põe {', '.join(OPCOES_DO_RECEPTOR)} ela mesma: tire {proprias[0]} do pedido"
+        )
     if not argumentos:
         raise ValueError("a captura contínua precisa dos argumentos do ler_adc (a taxa e os canais)")
-    pasta = shlex.quote(pasta_firmware) if pasta_firmware.startswith("/") else (
-        '"$HOME"/' + shlex.quote(pasta_firmware.lstrip("~/") or "."))
-    return _ROTEIRO.format(pasta=pasta, sem_ler_adc=SAIDA_SEM_LER_ADC, sem_saida_continua=SAIDA_SEM_SAIDA_CONTINUA,
-                           sem_bloco=SAIDA_SEM_BLOCO_CONFIGURAVEL,
-                           validar=validar_o_sudo(), parar=shlex.quote(_PARAR_COMO_ROOT),
-                           argumentos=" ".join(map(shlex.quote, argumentos)))
+    pasta = (
+        shlex.quote(pasta_firmware)
+        if pasta_firmware.startswith("/")
+        else ('"$HOME"/' + shlex.quote(pasta_firmware.lstrip("~/") or "."))
+    )
+    return _ROTEIRO.format(
+        pasta=pasta,
+        sem_ler_adc=SAIDA_SEM_LER_ADC,
+        sem_saida_continua=SAIDA_SEM_SAIDA_CONTINUA,
+        sem_bloco=SAIDA_SEM_BLOCO_CONFIGURAVEL,
+        validar=validar_o_sudo(),
+        parar=shlex.quote(_PARAR_COMO_ROOT),
+        argumentos=" ".join(map(shlex.quote, argumentos)),
+    )
 
 
 def caminho_parcial(arquivo: Path) -> Path:
@@ -196,7 +213,7 @@ def recuperar(parcial: Path) -> saida_continua.Fechamento:
     parcial = Path(parcial)
     if not parcial.name.endswith(SUFIXO_PARCIAL):
         raise ValueError(f"'{parcial.name}' não é uma captura parcial ({SUFIXO_PARCIAL})")
-    final = parcial.with_name(parcial.name[:-len(SUFIXO_PARCIAL)])
+    final = parcial.with_name(parcial.name[: -len(SUFIXO_PARCIAL)])
     if final.exists():
         raise FileExistsError(f"'{final.name}' já existe: '{parcial.name}' fica como está")
     fechamento = saida_continua.fechar(parcial)
@@ -209,21 +226,32 @@ def erro_antes_de_comecar(codigo: int | None, texto: Sequence[str]) -> ErroDaPla
     outra captura rodando) ou pelo que o ``ler_adc`` escreveu (``texto``)."""
     texto = tuple(texto)
     if codigo == SAIDA_SEM_LER_ADC:
-        return FirmwareSemLerAdc("a pasta do firmware da placa não tem o ler_adc compilado (o setup da placa, ou a "
-                                 "atualização do firmware)", codigo, texto)
+        return FirmwareSemLerAdc(
+            "a pasta do firmware da placa não tem o ler_adc compilado (o setup da placa, ou a atualização do firmware)",
+            codigo,
+            texto,
+        )
     if codigo == SAIDA_SEM_SAIDA_CONTINUA:
-        return FirmwareSemSaidaContinua("o ler_adc da placa é de antes da captura direto no computador (sem o -o -): "
-                                        "atualize o firmware da placa", codigo, texto)
+        return FirmwareSemSaidaContinua(
+            "o ler_adc da placa é de antes da captura direto no computador (sem o -o -): atualize o firmware da placa",
+            codigo,
+            texto,
+        )
     if codigo == SAIDA_SEM_BLOCO_CONFIGURAVEL:
-        return FirmwareSemBlocoConfiguravel("o ler_adc da placa é de antes do bloco configurável (sem o "
-                                            "--amostras-por-bloco): atualize o firmware da placa", codigo, texto)
+        return FirmwareSemBlocoConfiguravel(
+            "o ler_adc da placa é de antes do bloco configurável (sem o "
+            "--amostras-por-bloco): atualize o firmware da placa",
+            codigo,
+            texto,
+        )
     if codigo == SAIDA_SENHA_RECUSADA:
         return ErroDoSudo("a placa recusou a senha do sudo", senha_recusada=True)
     if codigo == SAIDA_SEM_DIRETORIO:
         return ErroDoSudo("a placa não deixou criar o diretório temporário em /dev/shm (onde a senha fica, na RAM)")
     if codigo == SAIDA_NOME_EXISTE:
-        return ErroDaCaptura("já existe uma captura com esse nome na placa: escolha outro (nada é sobrescrito)", codigo,
-                             texto)
+        return ErroDaCaptura(
+            "já existe uma captura com esse nome na placa: escolha outro (nada é sobrescrito)", codigo, texto
+        )
     if codigo == SAIDA_OUTRA_CAPTURA:
         return ErroDaCaptura("já há uma captura rodando na placa (um ler_adc): espere ela terminar", codigo, texto)
     erros = [linha for linha in texto if "erro" in linha.lower()] or list(texto)
@@ -240,9 +268,17 @@ class CapturaContinua:
     ``FileExistsError`` se ``arquivo`` (ou o ``.parcial`` dele) já existe. Depois de chegar o começo da captura, ela
     sempre volta fechada, mesmo com a queda."""
 
-    def __init__(self, conexao: ConexaoSSH, argumentos: Sequence[str], arquivo: Path, *, senha_do_sudo: str,
-                 pasta_firmware: str = PASTA_DO_FIRMWARE, ao_progresso: Callable[[Progresso], object] | None = None,
-                 ao_texto: Callable[[str], object] | None = None):
+    def __init__(
+        self,
+        conexao: ConexaoSSH,
+        argumentos: Sequence[str],
+        arquivo: Path,
+        *,
+        senha_do_sudo: str,
+        pasta_firmware: str = PASTA_DO_FIRMWARE,
+        ao_progresso: Callable[[Progresso], object] | None = None,
+        ao_texto: Callable[[str], object] | None = None,
+    ):
         self.conexao = conexao
         self.argumentos = tuple(str(a) for a in argumentos)
         self.arquivo = Path(arquivo)
@@ -255,7 +291,7 @@ class CapturaContinua:
         self._texto: deque[str] = deque(maxlen=LINHAS_DE_TEXTO)
         self._stdin = None
         self._parar_enviado = False
-        self._crc = 0                          # o CRC-32 das amostras, menos os últimos bytes (o cabeçalho final?)
+        self._crc = 0  # o CRC-32 das amostras, menos os últimos bytes (o cabeçalho final?)
         self._cauda = bytearray()
         self._cabecalho = saida_continua.cab.CABECALHO_TAMANHO_V9
         self._blocos_por_bytes = 0
@@ -274,8 +310,8 @@ class CapturaContinua:
         self.parada_pedida = True
         self._enviar_o_parar()
         try:
-            asyncio.get_running_loop().call_soon(self._avisar)     # depois do aviso em curso, e não dentro dele
-        except RuntimeError:                                       # antes de rodar: o primeiro aviso dirá
+            asyncio.get_running_loop().call_soon(self._avisar)  # depois do aviso em curso, e não dentro dele
+        except RuntimeError:  # antes de rodar: o primeiro aviso dirá
             pass
 
     # ------------------------------------------------------------------ a captura
@@ -294,9 +330,8 @@ class CapturaContinua:
                     processo.stdin.write((self._senha + "\n").encode())
                     if self.parada_pedida:
                         self._enviar_o_parar()
-                    await asyncio.gather(self._receber_o_fluxo(processo.stdout, f),
-                                         self._ler_o_texto(processo.stderr))
-                    self._avisar()              # o último estado, que o limite de avisos por segundo pode ter segurado
+                    await asyncio.gather(self._receber_o_fluxo(processo.stdout, f), self._ler_o_texto(processo.stderr))
+                    self._avisar()  # o último estado, que o limite de avisos por segundo pode ter segurado
                     await processo.wait()
                     self.conexao.concluir(processo, desfecho, self.descricao)
                     codigo = desfecho.codigo
@@ -307,8 +342,11 @@ class CapturaContinua:
                     raise
                 falha = str(e)
                 motivo = "conexao_caiu" if isinstance(e, ErroDeConexao) else "gravacao_no_computador"
-                log.warning("captura interrompida deste lado (%s, %d bytes recebidos): fechando o que chegou", falha,
-                            self.bytes_recebidos)
+                log.warning(
+                    "captura interrompida deste lado (%s, %d bytes recebidos): fechando o que chegou",
+                    falha,
+                    self.bytes_recebidos,
+                )
             except BaseException:
                 if not self.bytes_recebidos:
                     f.close()
@@ -325,8 +363,9 @@ class CapturaContinua:
         # O CRC dos blocos, se o fim do fluxo for o cabeçalho final (o fechar confere isso e só então o usa).
         crc = self._crc if len(self._cauda) == self._cabecalho else None
         try:
-            fechamento = await asyncio.to_thread(saida_continua.fechar, parcial, self.acompanhamento,
-                                                 crc_das_amostras=crc)
+            fechamento = await asyncio.to_thread(
+                saida_continua.fechar, parcial, self.acompanhamento, crc_das_amostras=crc
+            )
         except saida_continua.CapturaVazia as e:
             parcial.unlink(missing_ok=True)
             raise ErroDaCaptura(f"a captura não chegou a começar: {e}", codigo, self._texto) from e
@@ -335,10 +374,24 @@ class CapturaContinua:
         os.rename(parcial, self.arquivo)
         if motivo is None:
             motivo = (self.acompanhamento.fim or {}).get("motivo") or MOTIVOS.get(codigo, f"codigo_{codigo}")
-        recebida = CapturaRecebida(self.arquivo, fechamento, codigo, motivo, falha, self.parada_pedida,
-                                   tuple(self._texto), self.bytes_recebidos, time.monotonic() - self._t0)
-        log.info("captura contínua em '%s': %d bloco(s), %s%s", self.arquivo.name, recebida.blocos, motivo,
-                 ", fechada pelo computador" if recebida.caiu else "")
+        recebida = CapturaRecebida(
+            self.arquivo,
+            fechamento,
+            codigo,
+            motivo,
+            falha,
+            self.parada_pedida,
+            tuple(self._texto),
+            self.bytes_recebidos,
+            time.monotonic() - self._t0,
+        )
+        log.info(
+            "captura contínua em '%s': %d bloco(s), %s%s",
+            self.arquivo.name,
+            recebida.blocos,
+            motivo,
+            ", fechada pelo computador" if recebida.caiu else "",
+        )
         return recebida
 
     def _erro_antes_de_comecar(self, codigo: int | None) -> ErroDaPlaca:
@@ -354,8 +407,10 @@ class CapturaContinua:
             try:
                 _gravar(f, dados)
             except OSError as e:
-                raise _GravacaoFalhou(f"o disco deste computador recusou a captura ({e.strerror or e}): ela parou "
-                                      "no que já estava gravado") from e
+                raise _GravacaoFalhou(
+                    f"o disco deste computador recusou a captura ({e.strerror or e}): ela parou "
+                    "no que já estava gravado"
+                ) from e
             self._contar(dados)
 
     def _contar(self, dados: bytes) -> None:
@@ -363,7 +418,7 @@ class CapturaContinua:
         blocos que chegaram inteiros."""
         antes = self.bytes_recebidos
         self.bytes_recebidos += len(dados)
-        corpo = memoryview(dados)[max(self._cabecalho - antes, 0):]
+        corpo = memoryview(dados)[max(self._cabecalho - antes, 0) :]
         self._cauda += corpo
         if len(self._cauda) > self._cabecalho:
             n = len(self._cauda) - self._cabecalho
@@ -409,7 +464,7 @@ class CapturaContinua:
         try:
             self._stdin.write(b"parar\n")
             self._parar_enviado = True
-        except OSError as e:                   # o canal já fechou (BrokenPipeError): a captura acabou
+        except OSError as e:  # o canal já fechou (BrokenPipeError): a captura acabou
             log.info("o Parar não foi enviado (%s): o canal já fechou", e)
 
     def _avisar(self) -> None:
@@ -419,12 +474,19 @@ class CapturaContinua:
         inicio = self.acompanhamento.inicio
         ultimo = self.acompanhamento.ate(self._blocos_por_bytes) if self._blocos_por_bytes else None
         decorrido = max(time.monotonic() - self._t0, 1e-9)
-        self.ao_progresso(Progresso(
-            blocos=int(ultimo["bloco"]) if ultimo else 0,
-            blocos_pedidos=int((inicio or {}).get("blocos") or 0),
-            bytes_recebidos=self.bytes_recebidos, segundos=float(ultimo["t_s"]) if ultimo else 0.0,
-            vazao_bytes_s=self.bytes_recebidos / decorrido, inicio=inicio, ultimo_bloco=ultimo,
-            parada_pedida=self.parada_pedida, na_fila=self.acompanhamento.na_fila))
+        self.ao_progresso(
+            Progresso(
+                blocos=int(ultimo["bloco"]) if ultimo else 0,
+                blocos_pedidos=int((inicio or {}).get("blocos") or 0),
+                bytes_recebidos=self.bytes_recebidos,
+                segundos=float(ultimo["t_s"]) if ultimo else 0.0,
+                vazao_bytes_s=self.bytes_recebidos / decorrido,
+                inicio=inicio,
+                ultimo_bloco=ultimo,
+                parada_pedida=self.parada_pedida,
+                na_fila=self.acompanhamento.na_fila,
+            )
+        )
 
 
 def _gravar(f, dados: bytes) -> None:

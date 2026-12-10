@@ -20,7 +20,7 @@ from sh_analyzer_gui.janela import JanelaPrincipal  # noqa: E402
 from supraharmonicos import api  # noqa: E402
 from supraharmonicos.cli_adc_tool import main  # noqa: E402
 
-TONS_HZ = (9_000.0, 20_000.0, 40_000.0)          # os tons da captura de produção acima de 2 kHz
+TONS_HZ = (9_000.0, 20_000.0, 40_000.0)  # os tons da captura de produção acima de 2 kHz
 
 
 @pytest.fixture
@@ -45,20 +45,26 @@ def janela(qapp, config_limpa, qtbot):
 
 
 def esperar_o_espectro(qtbot, espectro, cadeia):
-    qtbot.waitUntil(lambda: bool(espectro.resultados) and espectro.opcoes_calculadas == espectro.opcoes
-                    and espectro.resultados[0].trecho.cadeia == cadeia, timeout=20_000)
+    qtbot.waitUntil(
+        lambda: (
+            bool(espectro.resultados)
+            and espectro.opcoes_calculadas == espectro.opcoes
+            and espectro.resultados[0].trecho.cadeia == cadeia
+        ),
+        timeout=20_000,
+    )
     return espectro.resultados[0]
 
 
 def test_da_captura_ao_espectro_corrigido_pela_sonda_com_os_numeros_da_cli(janela, qtbot, campo, tmp_path):
     caminho, sondas = campo
-    preferencias.mudar_pasta("sondas", sondas)                          # as configurações: a pasta das sondas
+    preferencias.mudar_pasta("sondas", sondas)  # as configurações: a pasta das sondas
 
     # 1. Ctrl+O.
     janela.controle.dialogos = DialogosFalsos([caminho])
     janela.acoes["abrir"].trigger()
     (fonte,) = janela.projeto.fontes
-    assert fonte.canal(1).perfil.id == "sonda_teste"                   # a sonda registrada achou o perfil
+    assert fonte.canal(1).perfil.id == "sonda_teste"  # a sonda registrada achou o perfil
     qtbot.waitUntil(lambda: fonte.piramides is not None, timeout=10_000)
 
     # 2. O duplo clique na corrente, na árvore do projeto.
@@ -66,8 +72,8 @@ def test_da_captura_ao_espectro_corrigido_pela_sonda_com_os_numeros_da_cli(janel
     indice = painel.proxy.mapFromSource(painel.modelo.indice_do_canal(fonte, 1))
     painel.arvore.scrollTo(indice)
     ponto = painel.arvore.visualRect(indice).center()
-    QTest.mouseClick(painel.arvore.viewport(), Qt.MouseButton.LeftButton, pos=ponto)    # o primeiro clique...
-    QTest.mouseDClick(painel.arvore.viewport(), Qt.MouseButton.LeftButton, pos=ponto)   # ... e o segundo
+    QTest.mouseClick(painel.arvore.viewport(), Qt.MouseButton.LeftButton, pos=ponto)  # o primeiro clique...
+    QTest.mouseDClick(painel.arvore.viewport(), Qt.MouseButton.LeftButton, pos=ponto)  # ... e o segundo
     vista = janela.vista_ativa()
     (traco,) = vista.tracos
     assert traco.receita.canal == 1
@@ -90,20 +96,27 @@ def test_da_captura_ao_espectro_corrigido_pela_sonda_com_os_numeros_da_cli(janel
 
     # 5. Os números da CLI: o adc_tool --fft, que corrige a corrente pela mesma sonda.
     saida = tmp_path / "cli.mat"
-    assert main([str(caminho), "--sondas-dir", str(sondas), "--fft", "--sem-grafico",
-                 "--exportar-mat", str(saida)]) in (0, None)
+    assert main(
+        [str(caminho), "--sondas-dir", str(sondas), "--fft", "--sem-grafico", "--exportar-mat", str(saida)]
+    ) in (0, None)
     from scipy.io import loadmat
+
     cli = loadmat(saida, squeeze_me=True, struct_as_record=False)["sh"].canal1.fft
     e = r.espectro
-    assert (e.f0_hz, e.n_ciclos, e.n_amostras, e.inicio_local) == (cli.f0_hz, cli.n_ciclos, cli.amostras,
-                                                                   cli.inicio_local)
+    assert (e.f0_hz, e.n_ciclos, e.n_amostras, e.inicio_local) == (
+        cli.f0_hz,
+        cli.n_ciclos,
+        cli.amostras,
+        cli.inicio_local,
+    )
     np.testing.assert_allclose(e.freqs_hz, cli.f, rtol=1e-12, atol=0)
     np.testing.assert_allclose(e.db, cli.db, rtol=0, atol=1e-7)
 
     # O espectro está de fato corrigido: em cada tom, acima do espectro sem a sonda o que a sonda tira dele (o polo
     # em 30 kHz: 0,4 dB em 9 kHz, 4,4 dB em 40 kHz). No mesmo bin, a diferença não depende do bin cair no tom.
-    cru = api.espectro(api.sinal_do_canal(fonte.fonte.captura, 1), fonte.canal(1).taxa_hz,
-                       api.ParametrosEspectro("fft"))
+    cru = api.espectro(
+        api.sinal_do_canal(fonte.fonte.captura, 1), fonte.canal(1).taxa_hz, api.ParametrosEspectro("fft")
+    )
     for f in TONS_HZ:
         assert e.nivel_em(f) - cru.nivel_em(f) == pytest.approx(-20 * np.log10(planta_h(f)), abs=0.05), f
 

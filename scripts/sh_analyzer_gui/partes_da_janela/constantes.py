@@ -23,15 +23,15 @@ ATRASO_DA_CONSULTA_DE_VERSAO_MS = 4000
 ESPERA_PARA_MONTAR_MS = 150
 """Depois da primeira pintura, as Figuras e (o dobro) a Aquisição montam: a janela aparece antes delas."""
 TAMANHO_MINIMO = (960, 600)
-LADO_DA_MARCA = 72              # px da marca no estado vazio
+LADO_DA_MARCA = 72  # px da marca no estado vazio
 LARGURA_DO_PROJETO = 264
 LARGURA_MINIMA_DO_PROJETO = 220
-CHAVE_DO_PAINEL_DE_BAIXO = "interface/painel_de_baixo"   # "automatico" (VIS-05) ou "do_usuario"
+CHAVE_DO_PAINEL_DE_BAIXO = "interface/painel_de_baixo"  # "automatico" (VIS-05) ou "do_usuario"
 LARGURA_DO_INSPETOR = 380
 ALTURA_DO_PAINEL_INFERIOR = 200
-LARGURA_DO_CADERNO = 420      # o caderno solto, por cima, à direita (o padrão dele)
+LARGURA_DO_CADERNO = 420  # o caderno solto, por cima, à direita (o padrão dele)
 
-VERSAO_DO_LAYOUT = 2      # 2: o inspetor mais largo (um layout salvo da 1 tinha ele estreito demais)
+VERSAO_DO_LAYOUT = 2  # 2: o inspetor mais largo (um layout salvo da 1 tinha ele estreito demais)
 """Sobe quando os docks mudam: um layout salvo por outra versão é ignorado (o padrão vale), em vez de deixar um
 painel novo escondido ou fora do lugar."""
 CHAVE_DA_GEOMETRIA = "janela/geometria"

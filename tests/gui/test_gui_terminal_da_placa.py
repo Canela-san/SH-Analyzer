@@ -52,11 +52,20 @@ def abrir(qapp, config_limpa, qtbot, tmp_path, monkeypatch):
 
     def _abrir(servidor, dialogos=None):
         servico = ServicoDaPlaca()
-        conexao = ConexaoDaPlaca(servico, descoberta=Descoberta([FonteSimulador()]), pasta=tmp_path / "aplicativo",
-                                 cofre=CofreFalso(**{f"debian@127.0.0.1:{servidor.porta}": servidor.senha}))
+        conexao = ConexaoDaPlaca(
+            servico,
+            descoberta=Descoberta([FonteSimulador()]),
+            pasta=tmp_path / "aplicativo",
+            cofre=CofreFalso(**{f"debian@127.0.0.1:{servidor.porta}": servidor.senha}),
+        )
         programas = []
-        area = AreaDeAquisicao(conexao, SaudeDaPlaca(conexao), (lambda: dialogos) if dialogos is not None else None,
-                               abrir_url=lambda _url: None, executar_programa=lambda a: programas.append(a) or True)
+        area = AreaDeAquisicao(
+            conexao,
+            SaudeDaPlaca(conexao),
+            (lambda: dialogos) if dialogos is not None else None,
+            abrir_url=lambda _url: None,
+            executar_programa=lambda a: programas.append(a) or True,
+        )
         area.programas = programas
         area.resize(1300, 800)
         area.show()
@@ -97,8 +106,9 @@ def texto(a) -> str:
 
 def esperar(qtbot, a, padrao: str) -> re.Match:
     achou = []
-    qtbot.waitUntil(lambda: bool(achou.append(re.search(padrao, texto(a), re.MULTILINE)) or achou[-1]),
-                    timeout=ESPERA_MS)
+    qtbot.waitUntil(
+        lambda: bool(achou.append(re.search(padrao, texto(a), re.MULTILINE)) or achou[-1]), timeout=ESPERA_MS
+    )
     return achou[-1]
 
 
@@ -114,10 +124,10 @@ def test_o_tamanho_da_tela_chega_ao_pty(qtbot, placas, abrir):
     linhas, colunas = map(int, esperar(qtbot, a, r"^tamanho-1 (\d+) (\d+)$").groups())
     assert (colunas, linhas) == (a.tela.colunas, a.tela.linhas) and colunas > 80
     aberto = next(e.descricao for e in area.conexao.registro.entradas if e.descricao.startswith("terminal aberto"))
-    assert f"{colunas}×{linhas}" in aberto                                  # o PTY já abriu no tamanho da tela
-    area.resize(1000, 640)                                                  # a janela menor
+    assert f"{colunas}×{linhas}" in aberto  # o PTY já abriu no tamanho da tela
+    area.resize(1000, 640)  # a janela menor
     qtbot.waitUntil(lambda: a.tela.colunas < colunas)
-    qtbot.wait(150)                                                         # o aviso do tamanho, depois do arrastar
+    qtbot.wait(150)  # o aviso do tamanho, depois do arrastar
     digitar(qtbot, a, "echo tamanho-2 $(stty size)")
     assert esperar(qtbot, a, r"^tamanho-2 (\d+) (\d+)$").groups() == (str(a.tela.linhas), str(a.tela.colunas))
 
@@ -145,10 +155,10 @@ def test_o_atalho_escreve_e_nao_aperta_o_enter(qtbot, placas, abrir, monkeypatch
     atalho = next(b for b in area.terminal.atalhos if b.comando.startswith("pgrep"))
     monkeypatch.setattr(atalho, "comando", "echo atalho-$((40+2))")
     atalho.click()
-    esperar(qtbot, a, r"placa\$ echo atalho-\$\(\(40\+2\)\)$")              # escrito na linha do prompt...
+    esperar(qtbot, a, r"placa\$ echo atalho-\$\(\(40\+2\)\)$")  # escrito na linha do prompt...
     qtbot.wait(300)
-    assert "atalho-42" not in texto(a)                                      # ...e não rodou
-    assert area.focusWidget() is a.tela                                     # o Enter vai para o terminal
+    assert "atalho-42" not in texto(a)  # ...e não rodou
+    assert area.focusWidget() is a.tela  # o Enter vai para o terminal
     qtbot.keyClick(a.tela, Qt.Key.Key_Return)
     esperar(qtbot, a, r"^atalho-42$")
 
@@ -161,7 +171,7 @@ def test_a_queda_do_cabo_e_a_aba_que_reabre_sozinha(qtbot, placas, abrir, monkey
     digitar(qtbot, a, "echo antes-da-queda")
     esperar(qtbot, a, r"^antes-da-queda$")
     sessao = a.sessao
-    placas.laco.agendar(servidor.derrubar)                                  # o cabo que solta
+    placas.laco.agendar(servidor.derrubar)  # o cabo que solta
     qtbot.waitUntil(lambda: a.sessao is not sessao and a.aberta, timeout=ESPERA_MS)
     esperar(qtbot, a, r"── reaberto às \d\d:\d\d:\d\d ──\n(.*\n)*placa\$$")
     assert "antes-da-queda" in texto(a) and area.terminal.abas.count() == 1
@@ -177,7 +187,7 @@ def test_o_shell_que_sai_espera_o_reabrir(qtbot, placas, abrir):
     digitar(qtbot, a, "exit 3")
     qtbot.waitUntil(lambda: a.estado == "terminou", timeout=ESPERA_MS)
     assert a.codigo == 3 and a.aviso.isVisible() and "código 3" in a.texto_do_aviso.text()
-    assert not any(b.isEnabled() for b in area.terminal.atalhos)            # nenhuma aba aberta para escrever
+    assert not any(b.isEnabled() for b in area.terminal.atalhos)  # nenhuma aba aberta para escrever
     a.reabrir.click()
     esperar(qtbot, a, r"reaberto às .*\n(.*\n)*placa\$$")
     assert a.aberta and not a.aviso.isVisible()
@@ -186,18 +196,18 @@ def test_o_shell_que_sai_espera_o_reabrir(qtbot, placas, abrir):
 def test_fechar_a_aba_com_uma_captura_rodando_pergunta(qtbot, placas, abrir, tmp_path):
     dialogos = DialogosFalsos(None, "fechar")
     area = abrir(placas.nova(), dialogos)
-    area.terminal.pedir_para_fechar(aba(area))                              # nada rodando: fecha sem perguntar
+    area.terminal.pedir_para_fechar(aba(area))  # nada rodando: fecha sem perguntar
     qtbot.waitUntil(lambda: area.terminal.abas.count() == 0, timeout=ESPERA_MS)
     assert dialogos.perguntas == []
     a = area.terminal.nova_aba()
     esperar(qtbot, a, r"placa\$$")
     ler_adc = tmp_path / "ler_adc"
     shutil.copy(shutil.which("sleep"), ler_adc)
-    rodando = subprocess.Popen([str(ler_adc), "30"])                       # a captura "na placa" (aqui)
+    rodando = subprocess.Popen([str(ler_adc), "30"])  # a captura "na placa" (aqui)
     try:
         area.terminal.pedir_para_fechar(a)
         qtbot.waitUntil(lambda: dialogos.perguntas == ["Fechar o terminal"], timeout=ESPERA_MS)
-        assert area.terminal.abas.count() == 1                              # "Cancelar": a aba fica
+        assert area.terminal.abas.count() == 1  # "Cancelar": a aba fica
         area.terminal.pedir_para_fechar(a)
         qtbot.waitUntil(lambda: area.terminal.abas.count() == 0, timeout=ESPERA_MS)
     finally:
@@ -219,7 +229,7 @@ def test_abrir_no_terminal_do_sistema(qtbot, placas, abrir, monkeypatch):
     assert ("-i" in programa) == chave.exists()
     assert f"UserKnownHostsFile={area.conexao.conexao_ssh.hosts.arquivo}" in programa
 
-    monkeypatch.setattr(modulo, "terminal_do_sistema", lambda ssh: None)    # nenhum terminal conhecido
+    monkeypatch.setattr(modulo, "terminal_do_sistema", lambda ssh: None)  # nenhum terminal conhecido
     area.terminal.do_sistema.click()
     assert QGuiApplication.clipboard().text().startswith("ssh ") and len(area.programas) == 1
 
@@ -230,16 +240,23 @@ def test_os_terminais_de_cada_sistema(tmp_path):
     def so(*nomes):
         return lambda nome: f"/usr/bin/{nome}" if nome in nomes else None
 
-    assert terminal_do_sistema(ssh, "linux", so("xterm", "konsole"), {"XDG_CURRENT_DESKTOP": "KDE"}) == \
-        ["/usr/bin/konsole", "-e", *ssh]
-    assert terminal_do_sistema(ssh, "linux", so("gnome-terminal", "xterm"), {"XDG_CURRENT_DESKTOP": "ubuntu:GNOME"}) \
-        == ["/usr/bin/gnome-terminal", "--", *ssh]
+    assert terminal_do_sistema(ssh, "linux", so("xterm", "konsole"), {"XDG_CURRENT_DESKTOP": "KDE"}) == [
+        "/usr/bin/konsole",
+        "-e",
+        *ssh,
+    ]
+    assert terminal_do_sistema(
+        ssh, "linux", so("gnome-terminal", "xterm"), {"XDG_CURRENT_DESKTOP": "ubuntu:GNOME"}
+    ) == ["/usr/bin/gnome-terminal", "--", *ssh]
     assert terminal_do_sistema(ssh, "linux", so("xterm"), {}) == ["/usr/bin/xterm", "-e", *ssh]
     assert terminal_do_sistema(ssh, "linux", so(), {}) is None
-    alternativa = tmp_path / "x-terminal-emulator"                         # o do Debian: o programa que ele é
+    alternativa = tmp_path / "x-terminal-emulator"  # o do Debian: o programa que ele é
     alternativa.symlink_to(tmp_path / "xfce4-terminal.wrapper")
-    procurar = {"x-terminal-emulator": str(alternativa), "xfce4-terminal": "/usr/bin/xfce4-terminal",
-                "xterm": "/usr/bin/xterm"}.get
+    procurar = {
+        "x-terminal-emulator": str(alternativa),
+        "xfce4-terminal": "/usr/bin/xfce4-terminal",
+        "xterm": "/usr/bin/xterm",
+    }.get
     assert terminal_do_sistema(ssh, "linux", procurar, {}) == ["/usr/bin/xfce4-terminal", "-x", *ssh]
     assert terminal_do_sistema(ssh, "win32", so("wt"), {})[:4] == ["/usr/bin/wt", "new-tab", "--title", "BeagleBone"]
     assert terminal_do_sistema(ssh, "win32", so(), {"COMSPEC": "cmd.exe"}) == ["cmd.exe", "/c", "start", "", *ssh]

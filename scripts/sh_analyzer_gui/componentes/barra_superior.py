@@ -21,9 +21,9 @@ ALTURA = 44
 LADO_DA_MARCA = 22
 LARGURA_DA_BUSCA = 300
 LARGURA_COMPACTA = 1200
-MARGEM_DAS_AREAS = 12          # o mínimo entre as áreas e os vizinhos (o projeto, a busca)
-LARGURA_DO_CHIP = 190          # o texto do chip da placa, no máximo
-LARGURA_DO_NOME = 220          # o nome do projeto na barra, no máximo (o resto vira "…")
+MARGEM_DAS_AREAS = 12  # o mínimo entre as áreas e os vizinhos (o projeto, a busca)
+LARGURA_DO_CHIP = 190  # o texto do chip da placa, no máximo
+LARGURA_DO_NOME = 220  # o nome do projeto na barra, no máximo (o resto vira "…")
 """Abaixo desta largura (px), a barra encolhe: o chip da placa fica só com o ícone, a busca encurta e o rótulo
 "Projeto" sai. O seletor das áreas nunca encolhe."""
 AREAS = (N_("Análise"), N_("Figuras"), N_("Aquisição"))
@@ -81,8 +81,13 @@ class ChipDaPlaca(QToolButton):
     """O estado da BeagleBone, sempre à vista: sem placa, conectando, conectada, com atenção ou com erro. A cor vem do
     QSS pela propriedade ``estado``; o ícone, do tema. Um clique leva à Aquisição (quem usa a barra liga)."""
 
-    ESTADOS = {"sem_placa": ("usb", "mudo"), "conectando": ("usb", "acento"), "conectada": ("usb", "ok"),
-               "atencao": ("alerta", "aviso"), "erro": ("alerta", "erro")}
+    ESTADOS = {
+        "sem_placa": ("usb", "mudo"),
+        "conectando": ("usb", "acento"),
+        "conectada": ("usb", "ok"),
+        "atencao": ("alerta", "aviso"),
+        "erro": ("alerta", "erro"),
+    }
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -138,7 +143,7 @@ class BarraSuperior(QWidget):
         self.botao_projeto.setObjectName("botao_projeto")
         self.botao_projeto.setProperty("variante", "fantasma")
         self.botao_projeto.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        self.botao_projeto.setLayoutDirection(Qt.LayoutDirection.RightToLeft)     # a seta depois do nome
+        self.botao_projeto.setLayoutDirection(Qt.LayoutDirection.RightToLeft)  # a seta depois do nome
         self.botao_projeto.setIconSize(QSize(14, 14))
         self.botao_projeto.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         IconeDoTema(self.botao_projeto, "baixo", "texto2", tamanho=14)
@@ -191,8 +196,14 @@ class BarraSuperior(QWidget):
         lado_direito.addWidget(self.chip_placa)
         lado_direito.addSpacing(10)
         lado_direito.addWidget(self.botao_atualizacao)
-        for b in (self.botao_caderno, self.botao_desfazer, self.botao_refazer, self.botao_tema, self.botao_ajuda,
-                  self.botao_ajustes):
+        for b in (
+            self.botao_caderno,
+            self.botao_desfazer,
+            self.botao_refazer,
+            self.botao_tema,
+            self.botao_ajuda,
+            self.botao_ajustes,
+        ):
             lado_direito.addWidget(b)
         for lado in (self.esquerda, self.direita):
             lado.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
@@ -212,14 +223,15 @@ class BarraSuperior(QWidget):
         compacta = evento.size().width() < LARGURA_COMPACTA
         self.rotulo_projeto.setVisible(not compacta)
         for botao in (self.chip_placa, self.botao_atualizacao):
-            botao.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly if compacta
-                                     else Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+            botao.setToolButtonStyle(
+                Qt.ToolButtonStyle.ToolButtonIconOnly if compacta else Qt.ToolButtonStyle.ToolButtonTextBesideIcon
+            )
         super().resizeEvent(evento)
         self._ajustar_minimos()
 
     def _ajustar_minimos(self) -> None:
         """O mínimo de cada coluna é o do conteúdo dela (com a política Ignored, o layout não o veria sozinho)."""
-        if not hasattr(self, "direita"):          # um resize durante o __init__, antes das colunas
+        if not hasattr(self, "direita"):  # um resize durante o __init__, antes das colunas
             return
         for lado in (self.esquerda, self.direita):
             lado.setMinimumWidth(lado.layout().minimumSize().width())
@@ -252,8 +264,9 @@ class BarraSuperior(QWidget):
         abreviado no meio (o nome inteiro fica na dica): ele não empurra as áreas para fora do centro."""
         texto = self.botao_projeto.fontMetrics().elidedText(nome, Qt.TextElideMode.ElideMiddle, LARGURA_DO_NOME)
         self.botao_projeto.setText(f"{texto} •" if modificado else texto)
-        self.botao_projeto.setToolTip(self.tr("Projeto: {}{}").format(
-            nome, self.tr(" (com mudanças não salvas)") if modificado else ""))
+        self.botao_projeto.setToolTip(
+            self.tr("Projeto: {}{}").format(nome, self.tr(" (com mudanças não salvas)") if modificado else "")
+        )
         self._ajustar_minimos()
 
     def definir_menu_do_projeto(self, menu) -> None:

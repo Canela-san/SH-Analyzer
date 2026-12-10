@@ -47,11 +47,16 @@ def codigos_do_trecho(trecho: TrechoDoTraco) -> np.ndarray | None:
     """Os códigos do ADC do trecho (memmap, sem cópia), ou None num traço com cadeia (os valores não são códigos)."""
     if not trecho.cadeia.vazia:
         return None
-    return trecho.captura.canal(trecho.numero).amostras[trecho.inicio:trecho.fim]
+    return trecho.captura.canal(trecho.numero).amostras[trecho.inicio : trecho.fim]
 
 
-def blocos_do_trecho(trecho: TrechoDoTraco, *, bloco: int = BLOCO, cancelado: Callable[[], bool] | None = None,
-                     progresso: Callable[[float], None] | None = None) -> Iterator[np.ndarray]:
+def blocos_do_trecho(
+    trecho: TrechoDoTraco,
+    *,
+    bloco: int = BLOCO,
+    cancelado: Callable[[], bool] | None = None,
+    progresso: Callable[[float], None] | None = None,
+) -> Iterator[np.ndarray]:
     """Os valores do traço no trecho, em blocos de ``float64``. Levanta :class:`AguardandoMaterializacao` num trecho
     grande de um traço com cadeia que ainda não foi materializado."""
     canal = trecho.captura.canal(trecho.numero)
@@ -62,8 +67,9 @@ def blocos_do_trecho(trecho: TrechoDoTraco, *, bloco: int = BLOCO, cancelado: Ca
         escala, deslocamento = _afim(trecho)
         fonte = canal.amostras
     elif n <= LIMITE_DA_CADEIA:
-        valores = trecho.cadeia.previa(leitor_do_canal(trecho.captura, trecho.numero), len(canal.amostras), a, b,
-                                       trecho.contexto).valores
+        valores = trecho.cadeia.previa(
+            leitor_do_canal(trecho.captura, trecho.numero), len(canal.amostras), a, b, trecho.contexto
+        ).valores
         yield valores * trecho.ganho + getattr(trecho, "offset", 0.0)
         if progresso is not None:
             progresso(1.0)
@@ -110,8 +116,15 @@ class Momentos:
         media = float(np.mean(x))
         d = x - media
         d2 = d * d
-        return cls(n, media, float(np.sum(d2)), float(np.sum(d2 * d)), float(np.sum(d2 * d2)), float(np.min(x)),
-                   float(np.max(x)))
+        return cls(
+            n,
+            media,
+            float(np.sum(d2)),
+            float(np.sum(d2 * d)),
+            float(np.sum(d2 * d2)),
+            float(np.min(x)),
+            float(np.max(x)),
+        )
 
     def mais(self, o: Momentos) -> Momentos:
         if o.n == 0:
@@ -122,12 +135,22 @@ class Momentos:
         delta = o.media - self.media
         d_n = delta / n
         m2 = self.m2 + o.m2 + delta * d_n * self.n * o.n
-        m3 = (self.m3 + o.m3 + d_n * d_n * delta * self.n * o.n * (self.n - o.n)
-              + 3 * d_n * (self.n * o.m2 - o.n * self.m2))
-        m4 = (self.m4 + o.m4 + d_n ** 3 * delta * self.n * o.n * (self.n ** 2 - self.n * o.n + o.n ** 2)
-              + 6 * d_n * d_n * (self.n ** 2 * o.m2 + o.n ** 2 * self.m2) + 4 * d_n * (self.n * o.m3 - o.n * self.m3))
-        return Momentos(n, self.media + delta * o.n / n, m2, m3, m4, min(self.minimo, o.minimo),
-                        max(self.maximo, o.maximo))
+        m3 = (
+            self.m3
+            + o.m3
+            + d_n * d_n * delta * self.n * o.n * (self.n - o.n)
+            + 3 * d_n * (self.n * o.m2 - o.n * self.m2)
+        )
+        m4 = (
+            self.m4
+            + o.m4
+            + d_n**3 * delta * self.n * o.n * (self.n**2 - self.n * o.n + o.n**2)
+            + 6 * d_n * d_n * (self.n**2 * o.m2 + o.n**2 * self.m2)
+            + 4 * d_n * (self.n * o.m3 - o.n * self.m3)
+        )
+        return Momentos(
+            n, self.media + delta * o.n / n, m2, m3, m4, min(self.minimo, o.minimo), max(self.maximo, o.maximo)
+        )
 
 
 @dataclass(frozen=True)
@@ -166,7 +189,7 @@ class Histograma:
     saturadas_baixo: int | None = None
     saturadas_alto: int | None = None
     ocupacao: float | None = None
-    codigos: bool = False                      # as colunas são códigos do ADC (uma por código, ou juntando vários)
+    codigos: bool = False  # as colunas são códigos do ADC (uma por código, ou juntando vários)
 
     @property
     def total(self) -> int:
@@ -189,8 +212,9 @@ def _limites_do_codigo(dtype) -> tuple[int, int]:
     return int(info.min), int(info.max)
 
 
-def histograma_e_estatisticas(trecho: TrechoDoTraco, colunas: int = 200, *, progresso=None,
-                              cancelado=None) -> ResultadoDoHistograma:
+def histograma_e_estatisticas(
+    trecho: TrechoDoTraco, colunas: int = 200, *, progresso=None, cancelado=None
+) -> ResultadoDoHistograma:
     """O histograma (``colunas`` colunas do mínimo ao máximo do trecho) e as estatísticas do trecho. Sem cadeia, a
     contagem é a dos códigos do ADC (exata) e as estatísticas saem dela; com cadeia, duas passadas pelos valores."""
     if trecho.fim <= trecho.inicio:
@@ -210,7 +234,7 @@ def _dos_codigos(trecho, codigos, colunas, progresso, cancelado) -> ResultadoDoH
     for i in range(0, n, BLOCO):
         if cancelado is not None and cancelado():
             raise api.Cancelado()
-        parte = np.asarray(codigos[i:i + BLOCO]).astype(np.int64) - baixo
+        parte = np.asarray(codigos[i : i + BLOCO]).astype(np.int64) - baixo
         contagem += np.bincount(parte, minlength=len(contagem))
         if progresso is not None:
             progresso(min(1.0, (i + BLOCO) / n))
@@ -221,10 +245,10 @@ def _dos_codigos(trecho, codigos, colunas, progresso, cancelado) -> ResultadoDoH
     pesos = contagem.astype(np.float64)
     media = float(np.dot(pesos, valores) / n)
     d = valores - media
-    m2, m3, m4 = (float(np.dot(pesos, d ** k)) for k in (2, 3, 4))
+    m2, m3, m4 = (float(np.dot(pesos, d**k)) for k in (2, 3, 4))
     acumulada = np.cumsum(contagem)
     percentis = {}
-    for p in PERCENTIS:                                   # o np.percentile "linear" sobre os valores ordenados
+    for p in PERCENTIS:  # o np.percentile "linear" sobre os valores ordenados
         posicao = p / 100 * (n - 1)
         k0 = int(math.floor(posicao))
         i0 = int(np.searchsorted(acumulada, k0 + 1))
@@ -236,7 +260,7 @@ def _dos_codigos(trecho, codigos, colunas, progresso, cancelado) -> ResultadoDoH
     inicio = c_min
     fim = c_min + largura * math.ceil((c_max - c_min + 1) / largura)
     juntas = np.zeros(fim - inicio, dtype=np.int64)
-    juntas[:c_max - c_min + 1] = contagem[c_min:c_max + 1]
+    juntas[: c_max - c_min + 1] = contagem[c_min : c_max + 1]
     contagens = juntas.reshape(-1, largura).sum(axis=1)
     bordas = (np.arange(inicio, fim + 1, largura) - 0.5 + baixo) * escala + deslocamento
     if escala < 0:
@@ -248,13 +272,14 @@ def _dos_codigos(trecho, codigos, colunas, progresso, cancelado) -> ResultadoDoH
 def _estatisticas(n, media, m2, m3, m4, minimo, maximo, percentis, exatos, resolucao) -> Estatisticas:
     var = m2 / n if n else math.nan
     desvio = math.sqrt(var) if var >= 0 else math.nan
-    assimetria = (m3 / n) / var ** 1.5 if var > 0 else math.nan
-    curtose = (m4 / n) / var ** 2 - 3.0 if var > 0 else math.nan
+    assimetria = (m3 / n) / var**1.5 if var > 0 else math.nan
+    curtose = (m4 / n) / var**2 - 3.0 if var > 0 else math.nan
     rms = math.sqrt(var + media * media) if n else math.nan
     pico = max(abs(minimo), abs(maximo))
     crista = pico / rms if rms > 0 else math.nan
-    return Estatisticas(n, media, rms, desvio, assimetria, curtose, minimo, maximo, percentis, exatos, resolucao,
-                        crista)
+    return Estatisticas(
+        n, media, rms, desvio, assimetria, curtose, minimo, maximo, percentis, exatos, resolucao, crista
+    )
 
 
 def _dos_valores(trecho, colunas, progresso, cancelado) -> ResultadoDoHistograma:
@@ -289,12 +314,22 @@ def _dos_valores(trecho, colunas, progresso, cancelado) -> ResultadoDoHistograma
         juntar = COLUNAS_DO_HISTOGRAMA_FINO // math.gcd(COLUNAS_DO_HISTOGRAMA_FINO, colunas)
         if juntar * colunas == COLUNAS_DO_HISTOGRAMA_FINO:
             contagens = fino.reshape(colunas, -1).sum(axis=1)
-        else:                                            # colunas que não dividem o fino: refaz pela posição
+        else:  # colunas que não dividem o fino: refaz pela posição
             centros = (bordas_finas[:-1] + bordas_finas[1:]) / 2
             contagens = np.histogram(centros, bins=colunas, range=(lo, hi), weights=fino)[0].astype(np.int64)
         bordas = np.linspace(lo, hi, colunas + 1)
-    est = _estatisticas(momentos.n, momentos.media, momentos.m2, momentos.m3, momentos.m4, momentos.minimo,
-                        momentos.maximo, percentis, exato, resolucao)
+    est = _estatisticas(
+        momentos.n,
+        momentos.media,
+        momentos.m2,
+        momentos.m3,
+        momentos.m4,
+        momentos.minimo,
+        momentos.maximo,
+        percentis,
+        exato,
+        resolucao,
+    )
     return ResultadoDoHistograma(est, Histograma(bordas, contagens))
 
 
@@ -337,14 +372,20 @@ def _media_continua(y: np.ndarray, c0: float, c1: float):
     com as pontas interpoladas. Num número inteiro de ciclos que não cai em amostras inteiras, a média de um produto
     de senos não erra pelo pedaço de amostra que sobra (o erro fica o do trapézio, (ωΔt)²/12)."""
     i0, i1 = math.ceil(c0), math.floor(c1)
-    dentro = np.trapezoid(y[i0:i1 + 1]) if i1 > i0 else 0.0
+    dentro = np.trapezoid(y[i0 : i1 + 1]) if i1 > i0 else 0.0
     esquerda = y[i0 - 1] + (c0 - (i0 - 1)) * (y[i0] - y[i0 - 1]) if i0 > c0 else y[i0]
     direita = y[i1] + (c1 - i1) * (y[i1 + 1] - y[i1]) if c1 > i1 else y[i1]
     return (dentro + (i0 - c0) * (esquerda + y[i0]) / 2 + (c1 - i1) * (y[i1] + direita) / 2) / (c1 - c0)
 
 
-def potencia(v: np.ndarray, i: np.ndarray, taxa_hz: float, *, freq_min: float = api.FREQ_MIN_FUNDAMENTAL,
-             freq_max: float = api.FREQ_MAX_FUNDAMENTAL) -> Potencia:
+def potencia(
+    v: np.ndarray,
+    i: np.ndarray,
+    taxa_hz: float,
+    *,
+    freq_min: float = api.FREQ_MIN_FUNDAMENTAL,
+    freq_max: float = api.FREQ_MAX_FUNDAMENTAL,
+) -> Potencia:
     """A potência de ``v`` e ``i`` (as mesmas amostras no tempo, a mesma taxa). Os ciclos inteiros vão do primeiro
     ao último cruzamento por zero subindo da fundamental de ``v`` (o motor os acha). Levanta ``api.ErroSHAN`` sem
     uma fundamental ou com menos de um ciclo."""
@@ -364,7 +405,7 @@ def potencia(v: np.ndarray, i: np.ndarray, taxa_hz: float, *, freq_min: float = 
     vv, ii = v[a:b], i[a:b]
     c0, c1 = c0 - a, c1 - a
     giro = np.exp(-1j * 2 * np.pi * f1_exata * (np.arange(len(vv)) - c0) / taxa_hz)
-    v1f = complex(_media_continua(vv * giro, c0, c1)) * math.sqrt(2)      # o fasor RMS da fundamental
+    v1f = complex(_media_continua(vv * giro, c0, c1)) * math.sqrt(2)  # o fasor RMS da fundamental
     i1f = complex(_media_continua(ii * giro, c0, c1)) * math.sqrt(2)
     v_rms = math.sqrt(float(_media_continua(vv * vv, c0, c1)))
     i_rms = math.sqrt(float(_media_continua(ii * ii, c0, c1)))
@@ -374,13 +415,27 @@ def potencia(v: np.ndarray, i: np.ndarray, taxa_hz: float, *, freq_min: float = 
     theta = float(np.angle(v1f) - np.angle(i1f))
     theta = (theta + math.pi) % (2 * math.pi) - math.pi
     p1, q1, s1 = v1 * i1 * math.cos(theta), v1 * i1 * math.sin(theta), v1 * i1
-    vh = math.sqrt(max(v_rms ** 2 - v1 ** 2, 0.0))
-    ih = math.sqrt(max(i_rms ** 2 - i1 ** 2, 0.0))
-    return Potencia(f1_hz=float(f1_exata if math.isfinite(f1_exata) else f1), ciclos=ciclos, v_rms=v_rms,
-                    i_rms=i_rms, v1=v1, i1=i1, p=p, s=s, fp=p / s if s > 0 else math.nan, p1=p1, q1=q1, s1=s1,
-                    cos_fi1=math.cos(theta), fi1_graus=math.degrees(theta),
-                    sn=math.sqrt(max(s * s - s1 * s1, 0.0)), thd_v=vh / v1 if v1 > 0 else math.nan,
-                    thd_i=ih / i1 if i1 > 0 else math.nan)
+    vh = math.sqrt(max(v_rms**2 - v1**2, 0.0))
+    ih = math.sqrt(max(i_rms**2 - i1**2, 0.0))
+    return Potencia(
+        f1_hz=float(f1_exata if math.isfinite(f1_exata) else f1),
+        ciclos=ciclos,
+        v_rms=v_rms,
+        i_rms=i_rms,
+        v1=v1,
+        i1=i1,
+        p=p,
+        s=s,
+        fp=p / s if s > 0 else math.nan,
+        p1=p1,
+        q1=q1,
+        s1=s1,
+        cos_fi1=math.cos(theta),
+        fi1_graus=math.degrees(theta),
+        sn=math.sqrt(max(s * s - s1 * s1, 0.0)),
+        thd_v=vh / v1 if v1 > 0 else math.nan,
+        thd_i=ih / i1 if i1 > 0 else math.nan,
+    )
 
 
 # ------------------------------------------------------------------ o XY (F7.3)
@@ -401,8 +456,9 @@ class ResultadoDoXY:
     problema_da_potencia: str = ""
 
 
-def xy(vx: np.ndarray, vy: np.ndarray, taxa_hz: float, *, com_potencia: bool = True,
-       colunas: int = COLUNAS_DA_DENSIDADE) -> ResultadoDoXY:
+def xy(
+    vx: np.ndarray, vy: np.ndarray, taxa_hz: float, *, com_potencia: bool = True, colunas: int = COLUNAS_DA_DENSIDADE
+) -> ResultadoDoXY:
     """O XY de ``vx`` (horizontal) e ``vy`` (vertical), as mesmas amostras no tempo."""
     if len(vx) != len(vy):
         raise api.ErroSHAN(f"os dois traços têm tamanhos diferentes no trecho ({len(vx)} e {len(vy)} amostras)")
@@ -414,8 +470,9 @@ def xy(vx: np.ndarray, vy: np.ndarray, taxa_hz: float, *, com_potencia: bool = T
         r = ResultadoDoXY(np.asarray(vx), np.asarray(vy), None, limites, n)
     else:
         x0, x1, y0, y1 = limites
-        densidade, _bx, _by = np.histogram2d(vx, vy, bins=colunas,
-                                             range=((x0, x1 if x1 > x0 else x0 + 1), (y0, y1 if y1 > y0 else y0 + 1)))
+        densidade, _bx, _by = np.histogram2d(
+            vx, vy, bins=colunas, range=((x0, x1 if x1 > x0 else x0 + 1), (y0, y1 if y1 > y0 else y0 + 1))
+        )
         r = ResultadoDoXY(None, None, densidade, limites, n)
     if com_potencia:
         try:

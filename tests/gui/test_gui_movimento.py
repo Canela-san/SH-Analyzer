@@ -90,18 +90,19 @@ def test_a_pagina_nova_recebe_o_clique_no_primeiro_quadro(com_movimento, qtbot):
     pilha, (antiga, nova) = _pilha(qtbot)
     imagem = movimento.trocar_pagina(pilha, nova, direcao=1)
     assert isinstance(imagem, movimento.Instantaneo) and imagem.isVisible()
-    assert pilha.currentWidget() is nova                    # a pilha trocou na hora
-    assert pilha.childAt(QPoint(150, 100)) is nova          # e a imagem por cima não segura o mouse
+    assert pilha.currentWidget() is nova  # a pilha trocou na hora
+    assert pilha.childAt(QPoint(150, 100)) is nova  # e a imagem por cima não segura o mouse
     qtbot.waitUntil(lambda: not pilha.findChildren(movimento.Instantaneo), timeout=2000)
 
 
 def test_o_primeiro_clique_apaga_a_imagem_na_hora(com_movimento, qtbot):
     from PySide6.QtCore import Qt
+
     pilha, (antiga, nova) = _pilha(qtbot)
     cliques = []
     nova.clicked.connect(lambda: cliques.append(1))
     imagem = movimento.trocar_pagina(pilha, nova)
-    assert imagem.fundo is not None                         # opaca: a página de baixo não se repinta a cada quadro
+    assert imagem.fundo is not None  # opaca: a página de baixo não se repinta a cada quadro
     qtbot.mouseClick(nova, Qt.MouseButton.LeftButton)
     assert cliques == [1] and not imagem.isVisible() and movimento.em_andamento(imagem, "sumir") is None
 
@@ -109,8 +110,9 @@ def test_o_primeiro_clique_apaga_a_imagem_na_hora(com_movimento, qtbot):
 def test_a_imagem_da_tela_e_a_do_grab(com_movimento, qtbot):
     """A cópia do backing store (~1 ms) dá os mesmos pixels que o ``grab()`` (que pinta tudo de novo)."""
     from PySide6.QtGui import QImage
+
     pilha, (antiga, _nova) = _pilha(qtbot)
-    pilha.repaint()                                         # a tela em dia (a cópia é o que está nela)
+    pilha.repaint()  # a tela em dia (a cópia é o que está nela)
     copia = movimento.imagem_de(antiga).toImage().convertToFormat(QImage.Format.Format_RGB32)
     pintada = antiga.grab().toImage().convertToFormat(QImage.Format.Format_RGB32)
     assert copia.size() == pintada.size() and copia == pintada
@@ -125,6 +127,7 @@ def test_sem_animacao_a_troca_de_pagina_e_so_a_troca(qapp, qtbot):
 def test_o_toast_anima_pelo_modulo(com_movimento, qtbot):
     from PySide6.QtWidgets import QWidget
     from sh_analyzer_gui.componentes.toast import Toast
+
     pai = QWidget()
     qtbot.addWidget(pai)
     pai.resize(400, 300)
@@ -139,6 +142,7 @@ def janela(qapp, config_limpa, qtbot):
     from dialogos_falsos import DialogosFalsos
     from sh_analyzer_gui.app import criar_aplicacao
     from sh_analyzer_gui.janela import JanelaPrincipal
+
     criar_aplicacao([], tema="escuro")
     j = JanelaPrincipal()
     j.controle.dialogos = DialogosFalsos()
@@ -157,18 +161,20 @@ def _no_meio(pilha: QStackedWidget):
 
 def test_a_troca_de_area_deixa_a_nova_viva_no_primeiro_quadro(com_movimento, janela, qtbot):
     from sh_analyzer_gui.janela import AREA_ANALISE, AREA_FIGURAS
+
     janela.mostrar_area(AREA_FIGURAS)
     imagens = janela.paginas.findChildren(movimento.Instantaneo)
     assert len(imagens) == 1 and janela.area_atual == AREA_FIGURAS
     alvo = _no_meio(janela.paginas)
     assert alvo is not None and not isinstance(alvo, movimento.Instantaneo)
-    assert janela.paginas.currentWidget().isAncestorOf(alvo)        # o clique cai na página nova
-    janela.mostrar_area(AREA_ANALISE)                                # e outra troca no meio da primeira
+    assert janela.paginas.currentWidget().isAncestorOf(alvo)  # o clique cai na página nova
+    janela.mostrar_area(AREA_ANALISE)  # e outra troca no meio da primeira
     qtbot.waitUntil(lambda: not janela.paginas.findChildren(movimento.Instantaneo), timeout=2000)
 
 
 def test_com_o_reduzir_movimento_a_troca_de_area_e_instantanea(qapp, janela, monkeypatch):
     from sh_analyzer_gui.janela import AREA_FIGURAS
+
     monkeypatch.setattr(movimento, "desligado", False)
     monkeypatch.setattr(aparencia(), "movimento", "reduzido")
     janela.mostrar_area(AREA_FIGURAS)
@@ -181,6 +187,7 @@ def test_nenhum_efeito_grafico_na_janela(com_movimento, janela, qtbot):
     from PySide6.QtWidgets import QGraphicsDropShadowEffect, QGraphicsOpacityEffect, QWidget
     from sh_analyzer_gui.componentes.toast import Toast
     from sh_analyzer_gui.janela import AREA_ANALISE, AREA_AQUISICAO, AREA_FIGURAS
+
     janela.abrir_o_exemplo()
     fonte = janela.projeto.fontes[0]
     qtbot.waitUntil(lambda: fonte.integridade == "confere", timeout=20_000)
@@ -201,6 +208,7 @@ def test_a_troca_de_aba_da_vista_esmaece_a_que_sai(com_movimento, qtbot):
     from PySide6.QtGui import QIcon
     from PySide6.QtWidgets import QLabel
     from sh_analyzer_gui.componentes.grade_de_vistas import AbasEmGrade
+
     grade = AbasEmGrade()
     qtbot.addWidget(grade)
     vistas = [QLabel(f"vista {i}") for i in range(2)]
@@ -220,6 +228,7 @@ def test_a_troca_de_aba_da_vista_esmaece_a_que_sai(com_movimento, qtbot):
 
 def _segmentado(qtbot):
     from sh_analyzer_gui.componentes.basicos import Segmentado
+
     seg = Segmentado(["FFT", "Welch", "IEC 200 Hz"])
     qtbot.addWidget(seg)
     seg.show()
@@ -230,6 +239,7 @@ def _segmentado(qtbot):
 def test_a_pilula_do_segmentado_desliza_e_para_no_botao(com_movimento, qtbot):
     """MOV-03: a pílula sai do botão de antes e para exatamente no escolhido, sem nenhum quadro fora do controle."""
     from PySide6.QtCore import QRectF
+
     seg = _segmentado(qtbot)
     assert seg.pilula == QRectF(seg.botao(0).geometry())
     seg.escolher(2)
@@ -240,7 +250,7 @@ def test_a_pilula_do_segmentado_desliza_e_para_no_botao(com_movimento, qtbot):
     qtbot.waitUntil(lambda: movimento.em_andamento(seg, "pilula") is None, timeout=2000)
     assert quadros and all(QRectF(seg.rect()).contains(r) for r in quadros)
     assert seg.pilula == QRectF(seg.botao(2).geometry())
-    seg.escolher(1)                                         # e de novo, do meio do caminho
+    seg.escolher(1)  # e de novo, do meio do caminho
     seg.escolher(0)
     qtbot.waitUntil(lambda: movimento.em_andamento(seg, "pilula") is None, timeout=2000)
     assert seg.pilula == QRectF(seg.botao(0).geometry())
@@ -248,6 +258,7 @@ def test_a_pilula_do_segmentado_desliza_e_para_no_botao(com_movimento, qtbot):
 
 def test_sem_animacao_a_pilula_salta(qtbot):
     from PySide6.QtCore import QRectF
+
     seg = _segmentado(qtbot)
     seg.escolher(1)
     assert movimento.em_andamento(seg, "pilula") is None and seg.pilula == QRectF(seg.botao(1).geometry())
@@ -256,6 +267,7 @@ def test_sem_animacao_a_pilula_salta(qtbot):
 def _grafico(qtbot):
     import numpy as np
     import pyqtgraph as pg
+
     grafico = pg.PlotWidget()
     qtbot.addWidget(grafico)
     grafico.plot(np.linspace(0, 10, 200), np.sin(np.linspace(0, 10, 200)))
@@ -270,9 +282,10 @@ def _grafico(qtbot):
 def test_o_ajustar_desliza_e_chega_ao_intervalo_exato(com_movimento, qtbot):
     """MOV-06: o salto parte de onde está (nada muda no mesmo passo) e termina no intervalo do salto sem animação."""
     from sh_analyzer_gui.graficos.saltos import saltando, saltar
+
     _grafico_, vb = _grafico(qtbot)
     antes = vb.viewRange()
-    vb.autoRange(padding=0.02)                              # o mesmo salto, na hora, do mesmo começo
+    vb.autoRange(padding=0.02)  # o mesmo salto, na hora, do mesmo começo
     esperado = vb.viewRange()
     vb.setRange(xRange=antes[0], yRange=antes[1], padding=0)
     saltar([vb], lambda: vb.autoRange(padding=0.02))
@@ -286,6 +299,7 @@ def test_a_roda_e_as_setas_nao_passam_pelo_movimento(com_movimento, qtbot, monke
     from PySide6.QtCore import QPoint, QPointF, Qt
     from PySide6.QtGui import QWheelEvent
     from PySide6.QtWidgets import QApplication
+
     chamadas = []
     monkeypatch.setattr(movimento, "variar", lambda *a, **k: chamadas.append(a))
     monkeypatch.setattr(movimento, "animar", lambda *a, **k: chamadas.append(a))
@@ -293,12 +307,20 @@ def test_a_roda_e_as_setas_nao_passam_pelo_movimento(com_movimento, qtbot, monke
     antes = vb.viewRange()
     vp = grafico.viewport()
     centro = QPointF(vp.rect().center())
-    roda = QWheelEvent(centro, QPointF(vp.mapToGlobal(centro.toPoint())), QPoint(), QPoint(0, 120),
-                       Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False)
+    roda = QWheelEvent(
+        centro,
+        QPointF(vp.mapToGlobal(centro.toPoint())),
+        QPoint(),
+        QPoint(0, 120),
+        Qt.MouseButton.NoButton,
+        Qt.KeyboardModifier.NoModifier,
+        Qt.ScrollPhase.NoScrollPhase,
+        False,
+    )
     QApplication.sendEvent(vp, roda)
     assert vb.viewRange() != antes and not chamadas
     antes = vb.viewRange()
-    vb.translateBy(x=0.1)                                   # o que o arrasto e as setas fazem
+    vb.translateBy(x=0.1)  # o que o arrasto e as setas fazem
     assert vb.viewRange() != antes and not chamadas
 
 
@@ -319,9 +341,10 @@ def test_os_dialogos_esmaecem_ao_abrir(com_movimento, qtbot, monkeypatch):
     from sh_analyzer_gui.componentes.barra_da_vista import MenuQueFica
     from sh_analyzer_gui.componentes.dialogo_de_erro import DialogoDeErro
     from sh_analyzer_gui.componentes.paleta import DialogoDeAtalhos, PaletaDeComandos
+
     for classe in (DialogoDeErro, DialogoDeAtalhos, PaletaDeComandos, MenuQueFica):
         assert issubclass(classe, movimento.AparecerEsmaecendo), classe
-    monkeypatch.setattr(movimento, "PLATAFORMAS_COM_OPACIDADE", frozenset())     # o Wayland: aparece na hora
+    monkeypatch.setattr(movimento, "PLATAFORMAS_COM_OPACIDADE", frozenset())  # o Wayland: aparece na hora
     dialogo = DialogoDeAtalhos([])
     qtbot.addWidget(dialogo)
     dialogo.show()
@@ -333,6 +356,7 @@ def test_o_esqueleto_so_aparece_depois_de_300_ms(com_movimento, qtbot):
     resultado o substitui sem mudar nada de lugar."""
     from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
     from sh_analyzer_gui.componentes.esqueleto import Esqueleto, EsqueletoAdiado
+
     pai = QWidget()
     qtbot.addWidget(pai)
     coluna = QVBoxLayout(pai)
@@ -344,16 +368,16 @@ def test_o_esqueleto_so_aparece_depois_de_300_ms(com_movimento, qtbot):
     qtbot.waitExposed(pai)
     adiado = EsqueletoAdiado(alvo, atraso_ms=60)
     adiado.comecar()
-    adiado.terminar()                                       # a conta rápida
+    adiado.terminar()  # a conta rápida
     qtbot.wait(120)
     assert not alvo.findChildren(Esqueleto)
     antes = (alvo.geometry(), embaixo.geometry())
-    adiado.comecar()                                        # a lenta
+    adiado.comecar()  # a lenta
     qtbot.waitUntil(lambda: bool(alvo.findChildren(Esqueleto)), timeout=2000)
     esqueleto = adiado.esqueleto
     assert esqueleto.geometry() == alvo.rect() and esqueleto.isVisible()
     fases = {esqueleto.fase}
-    qtbot.waitUntil(lambda: fases.add(esqueleto.fase) or len(fases) > 3, timeout=2000)   # o brilho varre
+    qtbot.waitUntil(lambda: fases.add(esqueleto.fase) or len(fases) > 3, timeout=2000)  # o brilho varre
     pai.resize(600, 320)
     qtbot.waitUntil(lambda: esqueleto.geometry() == alvo.rect(), timeout=1000)
     pai.resize(500, 300)
@@ -365,6 +389,7 @@ def test_o_esqueleto_so_aparece_depois_de_300_ms(com_movimento, qtbot):
 def test_sem_animacao_o_esqueleto_fica_parado(qtbot):
     from PySide6.QtWidgets import QLabel
     from sh_analyzer_gui.componentes.esqueleto import Esqueleto
+
     alvo = QLabel("x")
     qtbot.addWidget(alvo)
     alvo.show()
@@ -380,6 +405,7 @@ def test_a_conta_lenta_mostra_o_esqueleto_e_o_anel(com_movimento, janela, qtbot,
 
     from sh_analyzer_gui.areas.analise.vistas_de_mapa import VistaDeEspectrograma
     from sh_analyzer_gui.componentes.esqueleto import Esqueleto
+
     original = VistaDeEspectrograma._conta_com
 
     def lenta(self, *args, **kwargs):
@@ -409,5 +435,6 @@ def test_a_troca_de_pagina_e_rapida():
     transparente com um quarto do tempo (a página nova legível em ~30 ms)."""
     from PySide6.QtCore import QEasingCurve
     from sh_analyzer_gui.tema import movimento
+
     assert movimento.TROCA_MS <= 150
     assert QEasingCurve(movimento.CURVA_DA_TROCA).valueForProgress(0.25) > 0.5

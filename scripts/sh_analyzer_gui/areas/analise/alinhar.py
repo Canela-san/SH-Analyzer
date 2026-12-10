@@ -21,8 +21,8 @@ from ...dados.alinhamento import METODOS, Alinhamento
 from ...modelo.objetos import Traco
 from ...tema.movimento import AparecerEsmaecendo
 
-ESPERA_MS = 150                    # depois da última mudança: digitar o alcance não mede a cada tecla
-FRACAO_DA_BUSCA = 0.1              # do trecho: a busca padrão, para cada lado (um atraso maior pede mais)
+ESPERA_MS = 150  # depois da última mudança: digitar o alcance não mede a cada tecla
+FRACAO_DA_BUSCA = 0.1  # do trecho: a busca padrão, para cada lado (um atraso maior pede mais)
 
 
 class DialogoDeAlinhar(AparecerEsmaecendo, QDialog):
@@ -30,8 +30,14 @@ class DialogoDeAlinhar(AparecerEsmaecendo, QDialog):
     :class:`Alinhamento`, ou o motivo, em texto, de não haver um); ``trecho()`` diz o trecho de agora
     ``(inicio, fim, dos_cursores)``."""
 
-    def __init__(self, traco: Traco, candidatos: list[Traco], trecho: Callable[[], tuple[float, float, bool] | None],
-                 medir: Callable, parent: QWidget | None = None):
+    def __init__(
+        self,
+        traco: Traco,
+        candidatos: list[Traco],
+        trecho: Callable[[], tuple[float, float, bool] | None],
+        medir: Callable,
+        parent: QWidget | None = None,
+    ):
         super().__init__(parent)
         self.setObjectName("dialogo_alinhar")
         self.setWindowTitle(self.tr("Alinhar no tempo"))
@@ -39,8 +45,12 @@ class DialogoDeAlinhar(AparecerEsmaecendo, QDialog):
         self.alinhamento: Alinhamento | None = None
         self._tarefa = None
 
-        titulo = QLabel(self.tr("Alinhar <b>{}</b> a outro traço da vista: o deslocamento no tempo dele passa a "
-                                "desfazer o atraso medido.").format(traco.nome.replace("<", "&lt;")))
+        titulo = QLabel(
+            self.tr(
+                "Alinhar <b>{}</b> a outro traço da vista: o deslocamento no tempo dele passa a "
+                "desfazer o atraso medido."
+            ).format(traco.nome.replace("<", "&lt;"))
+        )
         titulo.setWordWrap(True)
         self.referencia = QComboBox()
         self.referencia.setObjectName("referencia_do_alinhamento")
@@ -48,8 +58,12 @@ class DialogoDeAlinhar(AparecerEsmaecendo, QDialog):
             self.referencia.addItem(t.nome, t)
         self.metodo = Segmentado([self.tr("Correlação cruzada"), self.tr("Cruzamento por zero")])
         self.metodo.setObjectName("metodo_do_alinhamento")
-        self.metodo.setToolTip(self.tr("A correlação usa o trecho inteiro (o mais preciso, e serve a qualquer sinal); "
-                                       "o cruzamento por zero, as subidas pelo zero (um sinal periódico, como a rede)"))
+        self.metodo.setToolTip(
+            self.tr(
+                "A correlação usa o trecho inteiro (o mais preciso, e serve a qualquer sinal); "
+                "o cruzamento por zero, as subidas pelo zero (um sinal periódico, como a rede)"
+            )
+        )
         self.trecho = QLabel()
         self.trecho.setObjectName("trecho_do_alinhamento")
         self.trecho.setWordWrap(True)
@@ -61,8 +75,14 @@ class DialogoDeAlinhar(AparecerEsmaecendo, QDialog):
         grade = QGridLayout()
         grade.setHorizontalSpacing(8)
         grade.setVerticalSpacing(6)
-        for i, (nome, campo) in enumerate(((self.tr("Referência"), self.referencia), (self.tr("Pelo"), self.metodo),
-                                           (self.tr("Trecho"), self.trecho), (self.tr("Procurar até ±"), self.busca))):
+        for i, (nome, campo) in enumerate(
+            (
+                (self.tr("Referência"), self.referencia),
+                (self.tr("Pelo"), self.metodo),
+                (self.tr("Trecho"), self.trecho),
+                (self.tr("Procurar até ±"), self.busca),
+            )
+        ):
             grade.addWidget(QLabel(nome), i, 0, Qt.AlignmentFlag.AlignVCenter)
             grade.addWidget(campo, i, 1)
         self.resultado = QLabel()
@@ -139,7 +159,7 @@ class DialogoDeAlinhar(AparecerEsmaecendo, QDialog):
 
     def _terminou(self, tarefa) -> None:
         if tarefa is not self._tarefa or not isValid(self):
-            return                              # uma medida antiga: a mais recente vale
+            return  # uma medida antiga: a mais recente vale
         self._tarefa = None
         if tarefa.estado == "concluida" and isinstance(tarefa.resultado, Alinhamento):
             self._mostrar(tarefa.resultado, "")
@@ -154,8 +174,9 @@ class DialogoDeAlinhar(AparecerEsmaecendo, QDialog):
             return
         a, b, dos_cursores = trecho
         onde = self.tr("entre os cursores") if dos_cursores else self.tr("a janela visível")
-        self.trecho.setText(f"{onde}: {formatar_si(a, 's', 6)} – {formatar_si(b, 's', 6)}".replace("-", "−")
-                            .replace(" − ", " – "))
+        self.trecho.setText(
+            f"{onde}: {formatar_si(a, 's', 6)} – {formatar_si(b, 's', 6)}".replace("-", "−").replace(" − ", " – ")
+        )
 
     def _mostrar(self, alinhamento: Alinhamento | None, erro: str) -> None:
         self.alinhamento = alinhamento
@@ -165,14 +186,19 @@ class DialogoDeAlinhar(AparecerEsmaecendo, QDialog):
             self.aviso.setText("")
             return
         atraso = formatar_si(alinhamento.atraso_s, "s", 6).replace("-", "−")
-        de, para = (formatar_si(x, "s", 6).replace("-", "−")
-                    for x in (self.traco.receita.deslocamento_s, self.novo_deslocamento()))
+        de, para = (
+            formatar_si(x, "s", 6).replace("-", "−")
+            for x in (self.traco.receita.deslocamento_s, self.novo_deslocamento())
+        )
         if alinhamento.metodo == "correlacao":
-            qualidade = self.tr("coeficiente de correlação {}").format(
-                formatar_si(alinhamento.qualidade, "", 5))
+            qualidade = self.tr("coeficiente de correlação {}").format(formatar_si(alinhamento.qualidade, "", 5))
         else:
             qualidade = self.tr("{} cruzamentos, desvio de {}").format(
-                alinhamento.casados, formatar_si(alinhamento.qualidade, "s", 3))
-        self.resultado.setText(self.tr("Atraso medido: <b>{}</b> ({}). O deslocamento vai de {} para {}.").format(
-            atraso, qualidade, de, para))
+                alinhamento.casados, formatar_si(alinhamento.qualidade, "s", 3)
+            )
+        self.resultado.setText(
+            self.tr("Atraso medido: <b>{}</b> ({}). O deslocamento vai de {} para {}.").format(
+                atraso, qualidade, de, para
+            )
+        )
         self.aviso.setText(alinhamento.aviso[:1].upper() + alinhamento.aviso[1:] + "." if alinhamento.aviso else "")

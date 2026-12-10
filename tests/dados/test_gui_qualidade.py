@@ -14,7 +14,7 @@ from sh_analyzer_gui.dados.espectros import TrechoDoTraco
 from sh_analyzer_gui.dados.materializacao import contexto_do_canal
 from supraharmonicos import api
 
-FS = FS_TOTAL_2CH / 2           # 200 kS/s por canal
+FS = FS_TOTAL_2CH / 2  # 200 kS/s por canal
 W = 2 * np.pi * 60
 
 
@@ -25,8 +25,14 @@ def abrir(tmp_path, canal0, canal1=None, nome="q.bin"):
 
 def trecho(captura, canal=0, inicio=0, fim=None):
     n = len(captura.canal(canal).amostras)
-    return TrechoDoTraco(captura, canal, Cadeia(), contexto_do_canal(captura.canal(canal), captura=captura), inicio,
-                         n if fim is None else fim)
+    return TrechoDoTraco(
+        captura,
+        canal,
+        Cadeia(),
+        contexto_do_canal(captura.canal(canal), captura=captura),
+        inicio,
+        n if fim is None else fim,
+    )
 
 
 @pytest.fixture
@@ -38,7 +44,7 @@ def rede(tmp_path):
 
 def test_os_indices_da_rede(rede):
     r = q.indices(trecho(rede))
-    assert r.ciclos_por_janela == 12 and r.n_janelas == 9                 # 2 s: 120 ciclos, 10 janelas menos a borda
+    assert r.ciclos_por_janela == 12 and r.n_janelas == 9  # 2 s: 120 ciclos, 10 janelas menos a borda
     assert np.allclose(r.valores["frequencia"], 60.0, atol=1e-3)
     assert np.allclose(r.valores["thd"], 0.05, rtol=2e-3)
     assert np.allclose(r.valores["rms"], math.sqrt((64 + 0.16 + 0.01) / 2), rtol=1e-3)
@@ -69,7 +75,7 @@ def test_a_fundamental_do_pedaco_anterior_nao_muda_os_instantes(rede, monkeypatc
 
     monkeypatch.setattr(q.api, "cruzamentos_da_fundamental", sem_a_anterior)
     lento = q.indices(trecho(rede), pedaco=50_000)
-    assert sum(p is not None for p in pedidas) >= len(pedidas) - 1 > 0          # só o primeiro pedaço estima
+    assert sum(p is not None for p in pedidas) >= len(pedidas) - 1 > 0  # só o primeiro pedaço estima
     np.testing.assert_allclose(rapido.inicios_s, lento.inicios_s, rtol=0, atol=1e-9)
     for nome in ("frequencia", "rms", "thd"):
         np.testing.assert_allclose(rapido.valores[nome], lento.valores[nome], rtol=1e-9)
@@ -78,9 +84,9 @@ def test_a_fundamental_do_pedaco_anterior_nao_muda_os_instantes(rede, monkeypatc
 def test_os_afundamentos_e_as_elevacoes(tmp_path):
     t = np.arange(int(FS * 3)) / FS
     amplitude = np.full(len(t), 8.0)
-    amplitude[(t >= 0.5) & (t < 0.6)] = 4.0                    # 50 %: um afundamento de 100 ms
-    amplitude[(t >= 1.5) & (t < 1.55)] = 9.6                   # 120 %: uma elevação de 50 ms
-    amplitude[(t >= 2.2) & (t < 2.3)] = 0.0                    # uma interrupção
+    amplitude[(t >= 0.5) & (t < 0.6)] = 4.0  # 50 %: um afundamento de 100 ms
+    amplitude[(t >= 1.5) & (t < 1.55)] = 9.6  # 120 %: uma elevação de 50 ms
+    amplitude[(t >= 2.2) & (t < 2.3)] = 0.0  # uma interrupção
     captura = abrir(tmp_path, amplitude * np.sin(W * t))
     eventos = [e for e in q.eventos(trecho(captura)) if e.tipo != "descontinuidade"]
     tipos = [e.tipo for e in eventos]
@@ -95,8 +101,8 @@ def test_os_afundamentos_e_as_elevacoes(tmp_path):
 def test_a_saturacao_e_o_salto(tmp_path):
     t = np.arange(int(FS * 0.5)) / FS
     x = 8 * np.sin(W * t)
-    x[30_000:30_010] = 12.0                                     # passa do fundo de escala: 10 amostras saturadas
-    x[60_000] += 3.0                                            # um salto de uma amostra
+    x[30_000:30_010] = 12.0  # passa do fundo de escala: 10 amostras saturadas
+    x[60_000] += 3.0  # um salto de uma amostra
     captura = abrir(tmp_path, x)
     eventos = q.eventos(trecho(captura), q.CriteriosDosEventos(tensao=False))
     saturacao = [e for e in eventos if e.tipo == "saturacao"]
@@ -110,12 +116,15 @@ def test_a_quantizacao_de_um_sinal_lento_nao_e_salto(tmp_path):
     de quantização virava um salto: 19 161 em 1 s). O piso do desvio é o degrau do ADC; o salto de verdade fica."""
     t = np.arange(int(FS)) / FS
     x = 0.8 * np.sin(W * t)
-    assert not [e for e in q.eventos(trecho(abrir(tmp_path, x)), q.CriteriosDosEventos(tensao=False))
-                if e.tipo == "descontinuidade"]
-    x[100_000] += 0.05                                          # 160 LSB
+    assert not [
+        e
+        for e in q.eventos(trecho(abrir(tmp_path, x)), q.CriteriosDosEventos(tensao=False))
+        if e.tipo == "descontinuidade"
+    ]
+    x[100_000] += 0.05  # 160 LSB
     eventos = q.eventos(trecho(abrir(tmp_path, x, nome="s.bin")), q.CriteriosDosEventos(tensao=False))
     saltos = [round(e.inicio_s * FS) for e in eventos if e.tipo == "descontinuidade"]
-    assert len(saltos) == 1 and abs(saltos[0] - 100_000) <= 2         # o mesmo de test_a_saturacao_e_o_salto
+    assert len(saltos) == 1 and abs(saltos[0] - 100_000) <= 2  # o mesmo de test_a_saturacao_e_o_salto
 
 
 def test_o_pico_de_supraharmonicos(tmp_path):
@@ -134,10 +143,10 @@ def test_a_transferencia_de_um_filtro_conhecido():
     y = scipy.signal.lfilter(b, a, x)
     r = q.transferencia(x, y, FS, 500.0)
     _, h = scipy.signal.freqz(b, a, worN=r.frequencias, fs=FS)
-    dentro = (r.frequencias > 0) & (r.frequencias < 20_000)          # o DC sai com o detrend do Welch
+    dentro = (r.frequencias > 0) & (r.frequencias < 20_000)  # o DC sai com o detrend do Welch
     assert np.max(np.abs(r.magnitude_db[dentro] - 20 * np.log10(np.abs(h[dentro])))) < 0.3
     assert np.max(np.abs(r.fase_graus[dentro] - np.degrees(np.angle(h[dentro])))) < 2.0
-    assert np.min(r.coerencia[dentro]) > 0.98          # o viés do Welch com segmentos curtos
+    assert np.min(r.coerencia[dentro]) > 0.98  # o viés do Welch com segmentos curtos
     f, c = scipy.signal.coherence(x, y, fs=FS, nperseg=400, noverlap=200)
     assert np.allclose(r.coerencia, c, atol=1e-9) and r.medias == 1999
 
@@ -167,8 +176,8 @@ def test_a_transferencia_entre_dois_canais(tmp_path):
     b, a = scipy.signal.butter(1, 2_000, fs=FS)
     captura = abrir(tmp_path, x, 0.5 * scipy.signal.lfilter(b, a, x))
     r = q.transferencia_do_trecho(trecho(captura, 0), trecho(captura, 1), 1_000.0, pedaco=20_000)
-    _, h = scipy.signal.freqz(b, a, worN=r.frequencias[2:40], fs=FS)          # o 1º bin: o vazamento da Hann
-    assert np.max(np.abs(r.magnitude_db[2:40] - 20 * np.log10(0.5 * np.abs(h)))) < 0.2   # com a quantização do ADC
+    _, h = scipy.signal.freqz(b, a, worN=r.frequencias[2:40], fs=FS)  # o 1º bin: o vazamento da Hann
+    assert np.max(np.abs(r.magnitude_db[2:40] - 20 * np.log10(0.5 * np.abs(h)))) < 0.2  # com a quantização do ADC
 
 
 def test_o_intervalo_de_confianca_da_transferencia_cobre_o_verdadeiro():
@@ -185,8 +194,9 @@ def test_o_intervalo_de_confianca_da_transferencia_cobre_o_verdadeiro():
     usados = slice(1, len(h) - 1)
     assert 0.9 <= np.mean(dentro[usados]) and 0.9 <= np.mean(fase_dentro[usados])
     assert np.all(alto[usados] > r.magnitude_db[usados]) and np.all(baixo[usados] < r.magnitude_db[usados])
-    assert np.median(alto - baixo) < np.median((lambda t: t[1] - t[0])(q.transferencia(
-        x[:20_000], y[:20_000], FS, 2_000.0).intervalo()))                     # mais médias, intervalo menor
+    assert np.median(alto - baixo) < np.median(
+        (lambda t: t[1] - t[0])(q.transferencia(x[:20_000], y[:20_000], FS, 2_000.0).intervalo())
+    )  # mais médias, intervalo menor
 
 
 def test_as_janelas_marcadas_pelos_eventos_de_tensao(tmp_path):
@@ -203,13 +213,13 @@ def test_as_janelas_marcadas_pelos_eventos_de_tensao(tmp_path):
     fins = r.inicios_s + r.ciclos_por_janela / r.valores["frequencia"]
     com_degrau = ((r.inicios_s < 0.6) & (fins > 0.5)) | ((r.inicios_s < 2.3) & (fins > 2.2))
     assert np.array_equal(marcadas, com_degrau), (marcadas, com_degrau)
-    assert r.estatisticas["frequencia"].maximo > 61                     # a janela da interrupção: sem a fundamental
+    assert r.estatisticas["frequencia"].maximo > 61  # a janela da interrupção: sem a fundamental
     limpas = r.estatisticas_de(~marcadas)
     assert limpas["frequencia"].maximo == pytest.approx(60.0, abs=0.01)
     assert limpas["thd"].p95 == pytest.approx(0.05, rel=2e-3)
     assert r.agregados_marcados(marcadas).tolist() == [True]
     assert not [e for e in q.eventos(tr, indices_prontos=r) if e.tipo == "supraharmonicos"]
-    rms = q.CriteriosDosEventos(tensao=False)                          # sem a tensão, nada é marcado
+    rms = q.CriteriosDosEventos(tensao=False)  # sem a tensão, nada é marcado
     assert [e for e in q.eventos(tr, rms, indices_prontos=r) if e.tipo == "supraharmonicos"]
 
 
@@ -224,7 +234,7 @@ def test_o_rms_de_meio_ciclo_vetorizado():
 def test_os_graus_de_liberdade_do_welch():
     hann = scipy.signal.get_window("hann", 2000)
     assert q.graus_de_liberdade_do_welch(hann, 1000, 500) == pytest.approx(2 * q.medias_equivalentes(500), rel=2e-3)
-    assert q.graus_de_liberdade_do_welch(np.ones(100), 100, 40) == pytest.approx(80)     # sem sobreposição: 2K
+    assert q.graus_de_liberdade_do_welch(np.ones(100), 100, 40) == pytest.approx(80)  # sem sobreposição: 2K
     assert q.graus_de_liberdade_do_welch(hann, 500, 500) < q.graus_de_liberdade_do_welch(hann, 1000, 500)
 
 

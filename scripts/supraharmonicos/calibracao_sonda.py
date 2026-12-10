@@ -95,7 +95,9 @@ TOLERANCIA_FREQ_PCT_PADRAO = 10.0
 RESOLUCAO_WELCH_CALIBRACAO_PADRAO = 100.0
 SOBREPOSICAO_WELCH_CALIBRACAO_PADRAO = 0.75  # mais alta que o padrão de adc_tool.py (0.5): aqui não há restrição de tempo real, e mais sobreposição reduz mais a variância da estimativa sobre a mesma captura
 JANELA_CALIBRACAO_PADRAO = "flattop"  # não é o padrão de adc_tool.py (retangular) -- flat-top é a escolha recomendada na literatura de metrologia especificamente para EXATIDÃO DE AMPLITUDE de um tom discreto isolado (ao custo de resolução em frequência, irrelevante aqui: já sabemos a frequência aproximada)
-MAX_AMOSTRAS_REFINO = 1 << 22  # amostras por canal usadas no refinamento por FFT única (limita a memória: ~10 s a 400 kS/s)
+MAX_AMOSTRAS_REFINO = (
+    1 << 22
+)  # amostras por canal usadas no refinamento por FFT única (limita a memória: ~10 s a 400 kS/s)
 SNR_MINIMO_DB_PADRAO = 20.0  # um 'tom' precisa se destacar do piso de ruído por pelo menos isso, senão é só o maior bin de ruído (ex.: sonda desconectada) -- ver medir_tom()
 DESVIO_ALERTA_PCT = 10.0  # coeficiente de variação do ganho entre repetições acima disso = aviso
 FRACAO_SATURACAO_MAXIMA = 0.0005  # fração de amostras brutas no fundo de escala do ADC (código mínimo/máximo) acima da qual a captura é descartada: uma senoide ceifada tem a amplitude subestimada e distorção harmônica, e o ganho medido dela é lixo
@@ -104,6 +106,7 @@ FRACAO_SATURACAO_MAXIMA = 0.0005  # fração de amostras brutas no fundo de esca
 # ---------------------------------------------------------------------------
 # Descoberta de arquivos e manifesto
 # ---------------------------------------------------------------------------
+
 
 def _referencia_gravada(cabecalho, nome: str, avisar: bool) -> ReferenciaCaptura | None:
     """Referência ``ref: f=.. amp=..`` do cabeçalho; metadado ilegível vale como ausente (com aviso, se pedido)."""
@@ -135,10 +138,15 @@ def descobrir_capturas(pasta: Path) -> list[Path]:
     if not pasta.is_dir():
         raise ErroSHAN(f"'{pasta}' não é uma pasta.")
     arquivos = sorted(
-        p for p in pasta.iterdir()
-        if p.is_file() and p.suffix.lower() == ".bin" and (
+        p
+        for p in pasta.iterdir()
+        if p.is_file()
+        and p.suffix.lower() == ".bin"
+        and (
             PADRAO_NOME_CAPTURA.match(p.name)
-            or ((r := _referencia_gravada(ler_cabecalho(p), p.name, avisar=False)) is not None and r.freq_hz is not None)
+            or (
+                (r := _referencia_gravada(ler_cabecalho(p), p.name, avisar=False)) is not None and r.freq_hz is not None
+            )
         )
     )
     if not arquivos:
@@ -178,6 +186,7 @@ def ler_status_manifesto(pasta: Path) -> dict[str, str]:
 # Medição de um tom conhecido dentro de uma captura
 # ---------------------------------------------------------------------------
 
+
 def resolucao_efetiva_hz(freq_alvo_hz: float, resolucao_welch_hz: float) -> float:
     """Resolução espectral usada para medir o tom em 'freq_alvo_hz'. A
     resolução PEDIDA pelo usuário (--resolucao-welch) é adequada perto do
@@ -194,9 +203,16 @@ def resolucao_efetiva_hz(freq_alvo_hz: float, resolucao_welch_hz: float) -> floa
     return min(resolucao_welch_hz, max(1.0, freq_alvo_hz / 10.0))
 
 
-def medir_tom(sinal: np.ndarray, fs: float, freq_alvo_hz: float, tolerancia_pct: float,
-              nome_janela: str, resolucao_hz: float, sobreposicao: float,
-              snr_minimo_db: float = SNR_MINIMO_DB_PADRAO) -> tuple[float, float] | None:
+def medir_tom(
+    sinal: np.ndarray,
+    fs: float,
+    freq_alvo_hz: float,
+    tolerancia_pct: float,
+    nome_janela: str,
+    resolucao_hz: float,
+    sobreposicao: float,
+    snr_minimo_db: float = SNR_MINIMO_DB_PADRAO,
+) -> tuple[float, float] | None:
     """Mede frequência e amplitude REAIS de um tom dentro de 'sinal' (já
     calibrado em Volts/Amperes), buscando o pico de maior amplitude numa
     janela [freq_alvo*(1-tol), freq_alvo*(1+tol)] em torno de
@@ -219,7 +235,13 @@ def medir_tom(sinal: np.ndarray, fs: float, freq_alvo_hz: float, tolerancia_pct:
     """
     resolucao_usada = resolucao_efetiva_hz(freq_alvo_hz, resolucao_hz)
     freqs, amplitude_db, _n_segmentos = calcular_espectro_welch(
-        sinal, fs, nome_janela, 8.6, resolucao_usada, sobreposicao, modo="tom",
+        sinal,
+        fs,
+        nome_janela,
+        8.6,
+        resolucao_usada,
+        sobreposicao,
+        modo="tom",
     )
     resolucao_bin = freqs[1] - freqs[0]
 
@@ -247,7 +269,7 @@ def medir_tom(sinal: np.ndarray, fs: float, freq_alvo_hz: float, tolerancia_pct:
     # largo em janelas como flat-top). DC (bin 0) também fica de fora.
     guarda_bins = 10
     fora_do_pico = np.ones(len(freqs), dtype=bool)
-    fora_do_pico[max(0, idx_pico_global - guarda_bins): idx_pico_global + guarda_bins + 1] = False
+    fora_do_pico[max(0, idx_pico_global - guarda_bins) : idx_pico_global + guarda_bins + 1] = False
     fora_do_pico[0] = False
     if np.any(fora_do_pico):
         snr_db = float(amplitude_db[idx_pico_global] - np.median(amplitude_db[fora_do_pico]))
@@ -265,8 +287,9 @@ def medir_tom(sinal: np.ndarray, fs: float, freq_alvo_hz: float, tolerancia_pct:
     return freq_medida, amplitude_linear
 
 
-def _refinar_tom_por_fft(sinal: np.ndarray, fs: float, freq_aprox_hz: float,
-                         tolerancia_hz: float) -> tuple[float, float] | None:
+def _refinar_tom_por_fft(
+    sinal: np.ndarray, fs: float, freq_aprox_hz: float, tolerancia_hz: float
+) -> tuple[float, float] | None:
     """(freq, amplitude de pico) do tom perto de 'freq_aprox_hz' por FFT ÚNICA sobre a captura inteira
     (janela Kaiser beta=14, energia do lóbulo somada: ``metricas_captura.analisar_espectro``), ou None
     se não der para refinar (captura curta, tom perto demais do DC, ou o pico achado não é o mesmo
@@ -293,15 +316,20 @@ def _refinar_tom_por_fft(sinal: np.ndarray, fs: float, freq_aprox_hz: float,
 # Processamento de uma captura individual
 # ---------------------------------------------------------------------------
 
+
 @dataclass
 class PontoMedido:
     arquivo: Path
-    freq_alvo_hz: float          # só a "dica" (nome do arquivo/manifesto) -- não é a frequência de verdade
-    freq_medida_hz: float        # medida de verdade, ver medir_tom()
-    amplitude_sonda: float       # já na grandeza física do canal (--ganho aplicado -- ver docstring do módulo)
+    freq_alvo_hz: float  # só a "dica" (nome do arquivo/manifesto) -- não é a frequência de verdade
+    freq_medida_hz: float  # medida de verdade, ver medir_tom()
+    amplitude_sonda: float  # já na grandeza física do canal (--ganho aplicado -- ver docstring do módulo)
     amplitude_referencia: float | None  # idem, canal de referência; None se não foi lido (modos de 1 canal)
-    referencia_pico: float | None = None  # modos de 1 canal: amplitude REAL do tom (pico), na grandeza física do canal da sonda; preenchida pelo CLI
-    referencia_gravada: ReferenciaCaptura | None = None  # o que o cabeçalho da captura diz que foi injetado (ref: f=.. amp=..); preenchida pelo CLI
+    referencia_pico: float | None = (
+        None  # modos de 1 canal: amplitude REAL do tom (pico), na grandeza física do canal da sonda; preenchida pelo CLI
+    )
+    referencia_gravada: ReferenciaCaptura | None = (
+        None  # o que o cabeçalho da captura diz que foi injetado (ref: f=.. amp=..); preenchida pelo CLI
+    )
     # --faixa efetivamente usada em cada papel (None = não lido) e se cada uma é a faixa REAL do ADC gravada
     # no cabeçalho v3 da captura -- vira rastreabilidade no JSON do perfil (calibracao_adc.faixa_v[_confiavel]).
     faixa_referencia: float | None = None
@@ -309,8 +337,9 @@ class PontoMedido:
     faixas_confiaveis: tuple[bool, bool] = (False, False)  # (referência, sonda)
 
 
-def resolver_canais(cabecalho, canal_referencia_cli: int | None, canal_sonda_cli: int | None,
-                    exige_referencia: bool = True) -> tuple[int | None, int]:
+def resolver_canais(
+    cabecalho, canal_referencia_cli: int | None, canal_sonda_cli: int | None, exige_referencia: bool = True
+) -> tuple[int | None, int]:
     """Decide qual canal é referência e qual é sonda. Prioridade: flags
     explícitas > detecção automática pelo cabeçalho v2.
 
@@ -327,14 +356,12 @@ def resolver_canais(cabecalho, canal_referencia_cli: int | None, canal_sonda_cli
         if canal_sonda_cli is not None:
             return canal_referencia_cli, canal_sonda_cli
         if cabecalho is None or cabecalho.versao_cabecalho < 2:
-            raise ErroSHAN(
-                "captura sem cabeçalho v2 (com grandeza por canal) -- "
-                "informe --canal-sonda explicitamente."
-            )
+            raise ErroSHAN("captura sem cabeçalho v2 (com grandeza por canal) -- informe --canal-sonda explicitamente.")
         if cabecalho.num_canais == 1:
             return canal_referencia_cli, cabecalho.lista_canais[0]
-        indices_corrente = [i for i, g in enumerate(cabecalho.grandeza_por_canal[:cabecalho.num_canais])
-                            if g == GRANDEZA_CORRENTE]
+        indices_corrente = [
+            i for i, g in enumerate(cabecalho.grandeza_por_canal[: cabecalho.num_canais]) if g == GRANDEZA_CORRENTE
+        ]
         if len(indices_corrente) != 1:
             raise ErroSHAN(
                 f"captura com {cabecalho.num_canais} canais e {len(indices_corrente)} marcado(s) como "
@@ -368,12 +395,24 @@ def resolver_canais(cabecalho, canal_referencia_cli: int | None, canal_sonda_cli
     return cabecalho.lista_canais[idx_referencia], cabecalho.lista_canais[idx_sonda]
 
 
-def processar_captura(caminho: Path, freq_alvo_hz: float, modo_referencia: str,
-                       canal_referencia_cli: int | None, canal_sonda_cli: int | None,
-                       formato: str, faixa_texto: str | None, ganho_texto: str, offset_texto: str | None,
-                       tolerancia_pct: float, nome_janela: str, resolucao_hz: float,
-                       sobreposicao: float, snr_minimo_db: float = SNR_MINIMO_DB_PADRAO,
-                       frequencia_cli: float | None = None, fs_pedida: bool = False) -> PontoMedido | None:
+def processar_captura(
+    caminho: Path,
+    freq_alvo_hz: float,
+    modo_referencia: str,
+    canal_referencia_cli: int | None,
+    canal_sonda_cli: int | None,
+    formato: str,
+    faixa_texto: str | None,
+    ganho_texto: str,
+    offset_texto: str | None,
+    tolerancia_pct: float,
+    nome_janela: str,
+    resolucao_hz: float,
+    sobreposicao: float,
+    snr_minimo_db: float = SNR_MINIMO_DB_PADRAO,
+    frequencia_cli: float | None = None,
+    fs_pedida: bool = False,
+) -> PontoMedido | None:
     """Carrega 'caminho', calibra o(s) canal(is) em Volts/Amperes e mede o
     tom em cada um (sonda e, no modo ``shunt``, referência). Devolve None (com
     aviso já impresso) em vez de lançar exceção, para um arquivo ruim não
@@ -390,8 +429,9 @@ def processar_captura(caminho: Path, freq_alvo_hz: float, modo_referencia: str,
 
     usa_referencia = modo_referencia == "shunt"
     try:
-        canal_ref, canal_sonda = resolver_canais(cabecalho, canal_referencia_cli, canal_sonda_cli,
-                                                 exige_referencia=usa_referencia)
+        canal_ref, canal_sonda = resolver_canais(
+            cabecalho, canal_referencia_cli, canal_sonda_cli, exige_referencia=usa_referencia
+        )
     except ErroSHAN as e:
         log.warning(f"pulando '{caminho.name}' -- {e}")
         return None
@@ -416,12 +456,14 @@ def processar_captura(caminho: Path, freq_alvo_hz: float, modo_referencia: str,
         return None
     papeis = [("referência", canal_ref), ("sonda", canal_sonda)] if canal_ref is not None else [("sonda", canal_sonda)]
     if cabecalho is not None and cabecalho.num_canais > 0:
-        canais = list(cabecalho.lista_canais[:cabecalho.num_canais])
+        canais = list(cabecalho.lista_canais[: cabecalho.num_canais])
     else:
         canais = sorted(c for _, c in papeis)
     ausentes = [c for _, c in papeis if c not in canais]
     if ausentes:
-        log.warning(f"pulando '{caminho.name}' -- canal(is) {ausentes} não está(ão) na lista de canais da captura {canais}.")
+        log.warning(
+            f"pulando '{caminho.name}' -- canal(is) {ausentes} não está(ão) na lista de canais da captura {canais}."
+        )
         return None
     # --faixa por PAPEL [referencia, sonda]: digitada > faixa gravada no cabeçalho v3 (do canal que faz
     # esse papel) > 20.48, a faixa de reset do ADC (capturas v1/v2). Sem canal de referência (1 canal lido), o papel
@@ -430,12 +472,14 @@ def processar_captura(caminho: Path, freq_alvo_hz: float, modo_referencia: str,
     faixas_cabecalho_papel = None
     if cabecalho is not None and cabecalho.faixa_adc_codigo_por_canal and len(cabecalho.lista_canais) >= len(canais):
         total_por_canal = dict(zip(cabecalho.lista_canais, cabecalho.faixa_adc_total_v_por_canal))
-        faixas_cabecalho_papel = [total_por_canal.get(canal_ref if canal_ref is not None else canal_sonda),
-                                  total_por_canal.get(canal_sonda)]
+        faixas_cabecalho_papel = [
+            total_por_canal.get(canal_ref if canal_ref is not None else canal_sonda),
+            total_por_canal.get(canal_sonda),
+        ]
     faixas, faixas_confiaveis = resolver_faixas(
-        faixa_texto, [canal_ref if canal_ref is not None else canal_sonda, canal_sonda], formato,
-        faixas_cabecalho_papel)                                        # [referencia, sonda]
-    ganhos = analisar_lista_calibracao(ganho_texto, 2, "--ganho")      # [referencia, sonda]
+        faixa_texto, [canal_ref if canal_ref is not None else canal_sonda, canal_sonda], formato, faixas_cabecalho_papel
+    )  # [referencia, sonda]
+    ganhos = analisar_lista_calibracao(ganho_texto, 2, "--ganho")  # [referencia, sonda]
     offsets = resolver_offsets_por_canal(offset_texto, faixas, formato, 2)  # [referencia, sonda]
 
     try:
@@ -466,7 +510,9 @@ def processar_captura(caminho: Path, freq_alvo_hz: float, modo_referencia: str,
     limite_inf, limite_sup = (0, 65535) if formato == "uint16" else (-32768, 32767)
     for papel, canal_papel in papeis:
         codigos = por_canal_bruto[canal_papel]
-        fracao_saturada = float(np.count_nonzero((codigos <= limite_inf) | (codigos >= limite_sup))) / max(1, len(codigos))
+        fracao_saturada = float(np.count_nonzero((codigos <= limite_inf) | (codigos >= limite_sup))) / max(
+            1, len(codigos)
+        )
         if fracao_saturada > FRACAO_SATURACAO_MAXIMA:
             log.warning(
                 f"pulando '{caminho.name}' -- o canal de {papel} "
@@ -478,15 +524,12 @@ def processar_captura(caminho: Path, freq_alvo_hz: float, modo_referencia: str,
 
     sinal_ref_v = None
     if canal_ref is not None:
-        sinal_ref_v = converter_para_tensao(
-            por_canal_bruto[canal_ref], faixas[0], ganhos[0], formato, offsets[0]
-        )
-    sinal_sonda_v = converter_para_tensao(
-        por_canal_bruto[canal_sonda], faixas[1], ganhos[1], formato, offsets[1]
-    )
+        sinal_ref_v = converter_para_tensao(por_canal_bruto[canal_ref], faixas[0], ganhos[0], formato, offsets[0])
+    sinal_sonda_v = converter_para_tensao(por_canal_bruto[canal_sonda], faixas[1], ganhos[1], formato, offsets[1])
 
-    resultado_sonda = medir_tom(sinal_sonda_v, fs_efetiva, freq_alvo_hz, tolerancia_pct,
-                                 nome_janela, resolucao_hz, sobreposicao, snr_minimo_db)
+    resultado_sonda = medir_tom(
+        sinal_sonda_v, fs_efetiva, freq_alvo_hz, tolerancia_pct, nome_janela, resolucao_hz, sobreposicao, snr_minimo_db
+    )
     if resultado_sonda is None:
         log.warning(
             f"pulando '{caminho.name}' -- nenhum tom claro (SNR >= "
@@ -499,9 +542,17 @@ def processar_captura(caminho: Path, freq_alvo_hz: float, modo_referencia: str,
     amplitude_referencia = None
     freq_medida = freq_medida_sonda
     if usa_referencia:
-        assert sinal_ref_v is not None                     # com a referência, o canal dela foi lido
-        resultado_ref = medir_tom(sinal_ref_v, fs_efetiva, freq_alvo_hz, tolerancia_pct,
-                                   nome_janela, resolucao_hz, sobreposicao, snr_minimo_db)
+        assert sinal_ref_v is not None  # com a referência, o canal dela foi lido
+        resultado_ref = medir_tom(
+            sinal_ref_v,
+            fs_efetiva,
+            freq_alvo_hz,
+            tolerancia_pct,
+            nome_janela,
+            resolucao_hz,
+            sobreposicao,
+            snr_minimo_db,
+        )
         if resultado_ref is None:
             log.warning(
                 f"pulando '{caminho.name}' -- nenhum tom claro (SNR >= "
@@ -516,9 +567,13 @@ def processar_captura(caminho: Path, freq_alvo_hz: float, modo_referencia: str,
         freq_medida = (freq_medida_sonda + freq_medida_ref) / 2.0
 
     return PontoMedido(
-        arquivo=caminho, freq_alvo_hz=freq_alvo_hz, freq_medida_hz=freq_medida,
-        amplitude_sonda=amplitude_sonda, amplitude_referencia=amplitude_referencia,
-        faixa_referencia=faixas[0] if usa_referencia else None, faixa_sonda=faixas[1],
+        arquivo=caminho,
+        freq_alvo_hz=freq_alvo_hz,
+        freq_medida_hz=freq_medida,
+        amplitude_sonda=amplitude_sonda,
+        amplitude_referencia=amplitude_referencia,
+        faixa_referencia=faixas[0] if usa_referencia else None,
+        faixa_sonda=faixas[1],
         faixas_confiaveis=(faixas_confiaveis[0] if usa_referencia else False, faixas_confiaveis[1]),
     )
 
@@ -526,6 +581,7 @@ def processar_captura(caminho: Path, freq_alvo_hz: float, modo_referencia: str,
 # ---------------------------------------------------------------------------
 # Referência externa (modo 'externa'): leituras do osciloscópio/multímetro
 # ---------------------------------------------------------------------------
+
 
 def ler_referencia_externa(caminho: Path, resistencia_shunt: float | None) -> dict[str, float]:
     """Lê ``referencia_externa.csv`` e devolve ``{nome_do_arquivo: RMS_da_grandeza_física_injetada}``.
@@ -544,8 +600,11 @@ def ler_referencia_externa(caminho: Path, resistencia_shunt: float | None) -> di
             f"'./coletar.sh sonda --ref-externa' (uma linha por captura: arquivo,v_shunt_rms_V) "
             f"ou pode ser criado à mão com esse formato."
         )
-    linhas = [ln for ln in caminho.read_text(encoding="utf-8-sig").splitlines()
-              if ln.strip() and not ln.lstrip().startswith("#")]
+    linhas = [
+        ln
+        for ln in caminho.read_text(encoding="utf-8-sig").splitlines()
+        if ln.strip() and not ln.lstrip().startswith("#")
+    ]
     if not linhas:
         raise ErroSHAN(f"'{caminho.name}' está vazio.")
     delimitador = ";" if ";" in linhas[0] else ","
@@ -557,7 +616,7 @@ def ler_referencia_externa(caminho: Path, resistencia_shunt: float | None) -> di
     if "corrente_rms_A" in colunas:
         coluna, converter = "corrente_rms_A", lambda v: v
     elif "tensao_rms_V" in colunas:
-        coluna, converter = "tensao_rms_V", lambda v: v   # cadeia de tensão: a leitura já é a grandeza física
+        coluna, converter = "tensao_rms_V", lambda v: v  # cadeia de tensão: a leitura já é a grandeza física
     elif "v_shunt_rms_V" in colunas:
         if resistencia_shunt is None or resistencia_shunt <= 0:
             raise ErroSHAN(
@@ -579,7 +638,7 @@ def ler_referencia_externa(caminho: Path, resistencia_shunt: float | None) -> di
         if not arquivo:
             continue
         if not texto:
-            correntes.pop(arquivo, None)   # linha em branco = leitura anulada (ponto refeito sem nova leitura)
+            correntes.pop(arquivo, None)  # linha em branco = leitura anulada (ponto refeito sem nova leitura)
             continue
         try:
             valor = float(texto.replace(",", ".")) if delimitador == ";" else float(texto)
@@ -595,6 +654,7 @@ def ler_referencia_externa(caminho: Path, resistencia_shunt: float | None) -> di
 # Agregação por frequência (múltiplas repetições) e montagem do perfil
 # ---------------------------------------------------------------------------
 
+
 @dataclass
 class PontoPerfil:
     freq_hz: float
@@ -603,8 +663,9 @@ class PontoPerfil:
     desvio_pct: float  # coeficiente de variação (%) do ganho entre repetições -- 0 se n_amostras==1
 
 
-def agregar_por_frequencia(pontos: list[PontoMedido], modo_referencia: str,
-                            resistencia_shunt: float | None) -> list[PontoPerfil]:
+def agregar_por_frequencia(
+    pontos: list[PontoMedido], modo_referencia: str, resistencia_shunt: float | None
+) -> list[PontoPerfil]:
     """Agrupa 'pontos' pela frequência-ALVO nominal (freq_alvo_hz, herdada
     do nome do arquivo/--redundancia no ./coletar.sh sonda) -- essa
     é a chave de "mesmo ponto de calibração, repetido N vezes", não a
@@ -630,7 +691,7 @@ def agregar_por_frequencia(pontos: list[PontoMedido], modo_referencia: str,
         ganhos, freqs_medidas, nomes = [], [], []
         for p in grupo:
             if modo_referencia == "shunt":
-                assert p.amplitude_referencia is not None and resistencia_shunt is not None   # o modo do shunt
+                assert p.amplitude_referencia is not None and resistencia_shunt is not None  # o modo do shunt
                 corrente_real = p.amplitude_referencia / resistencia_shunt
             else:
                 corrente_real = p.referencia_pico
@@ -656,8 +717,9 @@ def agregar_por_frequencia(pontos: list[PontoMedido], modo_referencia: str,
                     f"si (limiar: {DESVIO_ALERTA_PCT:g}%) -- considere remedir. "
                     f"Arquivos: {', '.join(nomes)}"
                 )
-        perfil_pontos.append(PontoPerfil(freq_hz=freq_media, ganho=ganho_medio,
-                                          n_amostras=len(ganhos), desvio_pct=desvio_pct))
+        perfil_pontos.append(
+            PontoPerfil(freq_hz=freq_media, ganho=ganho_medio, n_amostras=len(ganhos), desvio_pct=desvio_pct)
+        )
 
     return perfil_pontos
 
@@ -667,18 +729,21 @@ def agregar_por_frequencia(pontos: list[PontoMedido], modo_referencia: str,
 # ---------------------------------------------------------------------------
 
 LIMIAR_QUEDA_DB = -3.0
-LIMIAR_INCLINACAO_DB = -6.0   # só mede a inclinação final em pontos pelo menos tão atenuados quanto isso
+LIMIAR_INCLINACAO_DB = -6.0  # só mede a inclinação final em pontos pelo menos tão atenuados quanto isso
 PONTOS_INCLINACAO = 4
 
 
 @dataclass
 class ResumoResposta:
     """Números-resumo do perfil (todos em relação ao ganho de baixa frequência)."""
-    ganho_baixa_frequencia: float          # mediana dos pontos até 3x a menor frequência medida: o "0 dB"
-    freq_menos3db_hz: float | None         # onde o ganho cai 3 dB (interpolado em log f); None se não cai na faixa medida
-    inclinacao_db_oitava: float | None     # regressão dB x log2(f) nos últimos pontos já atenuados >= 6 dB; None se há poucos
+
+    ganho_baixa_frequencia: float  # mediana dos pontos até 3x a menor frequência medida: o "0 dB"
+    freq_menos3db_hz: float | None  # onde o ganho cai 3 dB (interpolado em log f); None se não cai na faixa medida
+    inclinacao_db_oitava: (
+        float | None
+    )  # regressão dB x log2(f) nos últimos pontos já atenuados >= 6 dB; None se há poucos
     freq_final_hz: float
-    ganho_final_db: float                  # no ponto de maior frequência
+    ganho_final_db: float  # no ponto de maior frequência
 
 
 def resumir_resposta(pontos: list[PontoPerfil]) -> ResumoResposta | None:

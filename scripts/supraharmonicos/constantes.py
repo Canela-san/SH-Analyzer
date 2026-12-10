@@ -7,7 +7,6 @@ cada execução do pytest.
 
 Camada 0: não importa nenhum outro módulo do pacote."""
 
-
 import numpy as np
 
 # ---------------------------------------------------------------------------
@@ -17,7 +16,7 @@ import numpy as np
 TAMANHO_CHUNK_PADRAO = 500_000
 
 FORMATOS_NUMPY = {
-    "int16": np.dtype("<i2"),   # complemento de dois, bipolar
+    "int16": np.dtype("<i2"),  # complemento de dois, bipolar
     "uint16": np.dtype("<u2"),  # binário deslocado: 0 = -fundo de escala, 32768 = 0 V (o que o ADS8688 entrega)
 }
 

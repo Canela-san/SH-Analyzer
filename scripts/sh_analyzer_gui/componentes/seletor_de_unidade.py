@@ -29,8 +29,8 @@ from ..tema.aplicar import aparencia
 from .basicos import _repolir
 
 PAPEL_DA_GRANDEZA = Qt.ItemDataRole.UserRole + 1
-_SEPARADOR = "separator"     # a marca que o QComboBox.insertSeparator põe na linha
-_ESPACO_DA_GRANDEZA = 24     # entre o símbolo e a grandeza, na lista
+_SEPARADOR = "separator"  # a marca que o QComboBox.insertSeparator põe na linha
+_ESPACO_DA_GRANDEZA = 24  # entre o símbolo e a grandeza, na lista
 
 
 class _ComAGrandeza(QStyledItemDelegate):
@@ -56,8 +56,9 @@ class _ComAGrandeza(QStyledItemDelegate):
             selecionada = bool(option.state & QStyle.StateFlag.State_Selected)
             painter.setPen(QColor(t.texto2 if selecionada else t.mudo))
             painter.setFont(option.font)
-            painter.drawText(option.rect.adjusted(0, 0, -8, 0),
-                             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, grandeza)
+            painter.drawText(
+                option.rect.adjusted(0, 0, -8, 0), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, grandeza
+            )
             painter.restore()
 
     def sizeHint(self, option: QStyleOptionViewItem, index: QModelIndex) -> QSize:
@@ -99,8 +100,11 @@ class SeletorDeUnidade(QComboBox):
         self._versao = unidades.versao()
         texto = self.lineEdit().text()
         principais = [unidades.procurar(s) for s in unidades.PRINCIPAIS]
-        grupos = (principais, [u for u in unidades.CATALOGO if u.simbolo not in unidades.PRINCIPAIS],
-                  list(unidades.proprias()))
+        grupos = (
+            principais,
+            [u for u in unidades.CATALOGO if u.simbolo not in unidades.PRINCIPAIS],
+            list(unidades.proprias()),
+        )
         self.blockSignals(True)
         self.clear()
         for grupo in (g for g in grupos if g):
@@ -143,19 +147,21 @@ class SeletorDeUnidade(QComboBox):
         if self._versao != unidades.versao():
             self.preencher()
         vista = self.view()
-        vista.setMinimumWidth(vista.sizeHintForColumn(0) + vista.verticalScrollBar().sizeHint().width()
-                              + 2 * vista.frameWidth())
+        vista.setMinimumWidth(
+            vista.sizeHintForColumn(0) + vista.verticalScrollBar().sizeHint().width() + 2 * vista.frameWidth()
+        )
         super().showPopup()
 
     def _mostrar(self, texto: str) -> None:
-        self.setCurrentIndex(self.findText(texto, Qt.MatchFlag.MatchExactly | Qt.MatchFlag.MatchCaseSensitive)
-                             if texto else -1)
+        self.setCurrentIndex(
+            self.findText(texto, Qt.MatchFlag.MatchExactly | Qt.MatchFlag.MatchCaseSensitive) if texto else -1
+        )
         self.setEditText(texto)
 
     def _digitada(self) -> None:
         texto = self.lineEdit().text()
         if self._mostrada is None and not texto.strip():
-            return                                  # "vários" e nada digitado: nada muda
+            return  # "vários" e nada digitado: nada muda
         try:
             simbolo = unidades.validar_simbolo(texto)
         except unidades.UnidadeInvalida as e:

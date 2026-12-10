@@ -24,17 +24,17 @@ from typing import Any
 # Os campos por canal têm uma posição para cada canal do ADC: o ADS8688_MAX_CANAIS do C e da constantes.py. A tabela é
 # uma fundação (camada 0, sem importar nada do pacote): o cabecalho.py confere que os dois são o mesmo número.
 N = 8
-TAMANHO_DA_PARTE_FIXA = 1024        # até a v8, o cabeçalho inteiro; desde a v9, os campos da v8
+TAMANHO_DA_PARTE_FIXA = 1024  # até a v8, o cabeçalho inteiro; desde a v9, os campos da v8
 VERSAO_MAIS_NOVA = 9
 
 
 @dataclass(frozen=True)
 class Campo:
-    nome: str                       # o da struct do ler_adc.c
-    tipo: str                       # o do struct do Python: "I", "Q", "d", "B", "H", "32s"...
-    rotulo: str                     # o que é (o resumo e a especificação)
-    contagem: int = 1               # quantos valores (os por canal: N)
-    desde: int = 1                  # a versão do cabeçalho em que entrou
+    nome: str  # o da struct do ler_adc.c
+    tipo: str  # o do struct do Python: "I", "Q", "d", "B", "H", "32s"...
+    rotulo: str  # o que é (o resumo e a especificação)
+    contagem: int = 1  # quantos valores (os por canal: N)
+    desde: int = 1  # a versão do cabeçalho em que entrou
 
     @property
     def formato(self) -> str:
@@ -70,8 +70,9 @@ _TITULO_V1 = Campo("titulo", "64s", "o título (UTF-8, terminado em nulo)")
 _DESCRICAO_V1 = Campo("descricao", "256s", "a descrição (UTF-8, terminada em nulo)")
 _CRC = Campo("header_crc32", "I", "o CRC-32 (zlib) do cabeçalho inteiro, com este campo zerado")
 _V2 = (
-    Campo("grandeza_por_canal", "B", "a grandeza de cada canal: 0 tensão, 1 corrente, 2 temperatura; 0xFF sem uso",
-          N, 2),
+    Campo(
+        "grandeza_por_canal", "B", "a grandeza de cada canal: 0 tensão, 1 corrente, 2 temperatura; 0xFF sem uso", N, 2
+    ),
     Campo("sonda_id_por_canal", "32s", "o id da sonda de cada canal (ASCII; vazio = nenhuma)", N, 2),
 )
 _V3 = (Campo("faixa_adc_por_canal", "B", "a faixa de cada canal: 0 = ±10,24 V, 1 = ±5,12 V, 2 = ±2,56 V", N, 3),)
@@ -144,8 +145,12 @@ EXTENSAO_V9 = (
 """A extensão da v9, do byte 1024 em diante. Os campos [final] só valem com blocos gravados."""
 
 RESERVA_V9 = (
-    Campo("fim_pelo_computador", "I", "1: a saída contínua caiu, e o computador fechou a captura com o que chegou",
-          desde=9),
+    Campo(
+        "fim_pelo_computador",
+        "I",
+        "1: a saída contínua caiu, e o computador fechou a captura com o que chegou",
+        desde=9,
+    ),
 )
 """O começo da reserva da v9, logo depois da extensão: campos que entram sem mudar a versão (um leitor que não os
 conhece os vê zerados, e zero é o que o ler_adc grava)."""
@@ -187,7 +192,7 @@ def ler(campos: Sequence[Campo], bruto: bytes | bytearray, inicio: int = 0) -> d
     valores = struct.unpack_from(formato(campos), bruto, inicio)
     lidos, i = {}, 0
     for c in campos:
-        lidos[c.nome] = valores[i] if c.contagem == 1 else tuple(valores[i:i + c.contagem])
+        lidos[c.nome] = valores[i] if c.contagem == 1 else tuple(valores[i : i + c.contagem])
         i += c.contagem
     return lidos
 
@@ -214,5 +219,20 @@ def escrever(campos: Sequence[Campo], valores: Mapping[str, Any]) -> bytes:
     return struct.pack(formato(campos), *achatar(campos, valores))
 
 
-__all__ = ["EXTENSAO_V9", "LEIAUTES", "N", "RESERVA_V9", "TAMANHO_DA_PARTE_FIXA", "VERSAO_MAIS_NOVA", "Campo",
-           "achatar", "contagens", "escrever", "formato", "leiaute", "ler", "posicao", "tamanho"]
+__all__ = [
+    "EXTENSAO_V9",
+    "LEIAUTES",
+    "N",
+    "RESERVA_V9",
+    "TAMANHO_DA_PARTE_FIXA",
+    "VERSAO_MAIS_NOVA",
+    "Campo",
+    "achatar",
+    "contagens",
+    "escrever",
+    "formato",
+    "leiaute",
+    "ler",
+    "posicao",
+    "tamanho",
+]

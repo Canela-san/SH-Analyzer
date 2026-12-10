@@ -33,8 +33,11 @@ class LinhaDeInformacao(QLabel):
 
     def _cortar(self) -> None:
         largura = self.contentsRect().width()
-        cortado = (self.fontMetrics().elidedText(self._texto, Qt.TextElideMode.ElideRight, largura)
-                   if largura > 0 else self._texto)
+        cortado = (
+            self.fontMetrics().elidedText(self._texto, Qt.TextElideMode.ElideRight, largura)
+            if largura > 0
+            else self._texto
+        )
         super().setText(cortado)
         self.setToolTip(self._texto if cortado != self._texto else "")
 

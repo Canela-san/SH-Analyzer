@@ -28,8 +28,10 @@ def _git(*argumentos: str) -> str:
 
 def test_o_firmware_vai_com_a_versao_os_commits_e_os_executaveis(tmp_path):
     datas = receita.preparar_firmware(tmp_path)
-    destinos = {Path(origem).relative_to(RAIZ).as_posix() if Path(origem).is_relative_to(RAIZ) else Path(origem).name:
-                destino for origem, destino in datas}
+    destinos = {
+        Path(origem).relative_to(RAIZ).as_posix() if Path(origem).is_relative_to(RAIZ) else Path(origem).name: destino
+        for origem, destino in datas
+    }
     for nome in ("ler_adc.c", "modulos/captura.c", "pru_main.c", "Makefile", "coletar.sh", "coleta/comum.sh"):
         assert destinos[f"firmware/{nome}"] == str(Path("firmware", nome).parent)
     assert destinos["firmware/agente/shan_agente.py"] == str(Path("firmware", "agente"))
@@ -49,8 +51,12 @@ def test_os_commits_com_o_mesmo_firmware():
     commits = receita.commits_com_o_mesmo_firmware()
     assert _git("rev-parse", "HEAD").strip() in commits
     for commit in commits[:5]:
-        assert subprocess.run(["git", "-C", str(RAIZ), "diff", "--quiet", commit, "HEAD", "--",
-                               *CAMINHOS_DO_FIRMWARE]).returncode == 0
+        assert (
+            subprocess.run(
+                ["git", "-C", str(RAIZ), "diff", "--quiet", commit, "HEAD", "--", *CAMINHOS_DO_FIRMWARE]
+            ).returncode
+            == 0
+        )
 
 
 def test_os_modulos_do_agente_e_da_placa_simulada():
@@ -66,8 +72,8 @@ def test_os_modulos_do_agente_e_da_placa_simulada():
 def test_as_distribuicoes_com_as_licencas():
     nomes = {n.lower() for n in receita.distribuicoes()}
     assert {"numpy", "scipy", "matplotlib", "h5py"} <= nomes
-    assert {"asyncssh", "zeroconf", "pyte", "keyring"} <= nomes            # o extra placa
-    assert not {"pytest", "ruff", "pytest-qt"} & nomes                     # o dev não vai
+    assert {"asyncssh", "zeroconf", "pyte", "keyring"} <= nomes  # o extra placa
+    assert not {"pytest", "ruff", "pytest-qt"} & nomes  # o dev não vai
     if importlib.util.find_spec("PySide6") is not None:
         assert {"pyside6", "shiboken6", "pyqtgraph", "platformdirs"} <= nomes
 
@@ -83,9 +89,11 @@ def test_o_icone_do_windows(tmp_path, request):
     lados = [lado for _, lados in receita.LADOS_DO_ICONE for lado in lados]
     assert (reservado, tipo, quantos) == (0, 1, len(lados))
     for i, lado in enumerate(lados):
-        largura, altura, _, _, planos, bits, tamanho, inicio = struct.unpack("<BBBBHHII", icone[6 + 16 * i:22 + 16 * i])
+        largura, altura, _, _, planos, bits, tamanho, inicio = struct.unpack(
+            "<BBBBHHII", icone[6 + 16 * i : 22 + 16 * i]
+        )
         assert (largura, altura) == (lado % 256, lado % 256) and (planos, bits) == (1, 32)
-        assert icone[inicio:inicio + 8] == b"\x89PNG\r\n\x1a\n" and inicio + tamanho <= len(icone)
+        assert icone[inicio : inicio + 8] == b"\x89PNG\r\n\x1a\n" and inicio + tamanho <= len(icone)
 
 
 def test_o_icone_do_mac(tmp_path, request):
@@ -97,9 +105,9 @@ def test_o_icone_do_mac(tmp_path, request):
     assert icone[:4] == b"icns" and struct.unpack(">I", icone[4:8])[0] == len(icone)
     posicao, tipos = 8, []
     while posicao < len(icone):
-        tipo, tamanho = icone[posicao:posicao + 4].decode(), struct.unpack(">I", icone[posicao + 4:posicao + 8])[0]
-        assert icone[posicao + 8:posicao + 16] == b"\x89PNG\r\n\x1a\n"
-        largura = struct.unpack(">I", icone[posicao + 24:posicao + 28])[0]          # o IHDR do PNG
+        tipo, tamanho = icone[posicao : posicao + 4].decode(), struct.unpack(">I", icone[posicao + 4 : posicao + 8])[0]
+        assert icone[posicao + 8 : posicao + 16] == b"\x89PNG\r\n\x1a\n"
+        largura = struct.unpack(">I", icone[posicao + 24 : posicao + 28])[0]  # o IHDR do PNG
         tipos.append((tipo, largura))
         posicao += tamanho
     assert posicao == len(icone) and tipos == list(receita.TIPOS_DO_ICNS)
@@ -110,7 +118,7 @@ def test_o_info_plist_do_mac():
     import plistlib
 
     info = receita.info_do_mac("1.1.0")
-    plistlib.loads(plistlib.dumps(info))                                    # vira um plist válido
+    plistlib.loads(plistlib.dumps(info))  # vira um plist válido
     assert info["CFBundleShortVersionString"] == "1.1.0" and info["NSHighResolutionCapable"] is True
     (documento,) = info["CFBundleDocumentTypes"]
     (tipo,) = info["UTExportedTypeDeclarations"]
@@ -133,7 +141,9 @@ def test_a_appdir_do_appimage(tmp_path):
     appdir = tmp_path / "SH-Analyzer.AppDir"
     appimage.montar(app, appdir)
     apprun = appdir / "AppRun"
-    assert apprun.stat().st_mode & 0o111 and 'exec "$AQUI/usr/lib/sh-analyzer/sh-analyzer-gui" "$@"' in apprun.read_text()
+    assert (
+        apprun.stat().st_mode & 0o111 and 'exec "$AQUI/usr/lib/sh-analyzer/sh-analyzer-gui" "$@"' in apprun.read_text()
+    )
     assert (appdir / "usr/lib/sh-analyzer" / appimage.EXECUTAVEL).is_file()
     desktop = (appdir / f"{atalho.ID_DO_APLICATIVO}.desktop").read_text()
     assert "Exec=sh-analyzer %f" in desktop and "Icon=sh-analyzer\n" in desktop
@@ -164,7 +174,7 @@ def test_os_dados_que_a_receita_e_o_instalador_nomeiam():
     assert (RAIZ / "empacotamento" / "AVISOS.txt").is_file() and (RAIZ / "LICENSE").is_file()
     assert {p.name for p in (RAIZ / "empacotamento" / "licencas").glob("*.txt")} == {"LGPL-3.0.txt", "GPL-3.0.txt"}
     instalador = (RAIZ / "empacotamento" / "sh-analyzer-gui.iss").read_text()
-    assert r"{app}\_internal\AVISOS.txt" in instalador                      # o atalho dos avisos e das licenças
+    assert r"{app}\_internal\AVISOS.txt" in instalador  # o atalho dos avisos e das licenças
     assert "SHAnalyzer.Projeto" in instalador and ".shproj" in instalador
     # Para leigos: o atalho na área de trabalho vem marcado, e a atualização calada reabre o aplicativo.
     assert 'Name: "atalho"' in instalador and "unchecked" not in instalador
@@ -196,7 +206,7 @@ def test_o_pacote_deb(tmp_path):
     controle = (raiz / "DEBIAN/control").read_text()
     assert "Package: sh-analyzer\nVersion: 0.9.0\n" in controle and "libxcb-cursor0" in controle
     for caminho in [raiz, *raiz.rglob("*")]:
-        assert not caminho.stat().st_mode & 0o022, caminho                  # o root é o único que escreve
+        assert not caminho.stat().st_mode & 0o022, caminho  # o root é o único que escreve
 
 
 def test_cada_formato_das_figuras_tem_o_backend_no_pacote():
@@ -208,7 +218,7 @@ def test_cada_formato_das_figuras_tem_o_backend_no_pacote():
     from sh_analyzer_gui.dados.exportar_figura import FORMATOS
 
     for formato in FORMATOS:
-        if formato == "pgfplots":                     # o código do pgfplots e o CSV, escritos à mão
+        if formato == "pgfplots":  # o código do pgfplots e o CSV, escritos à mão
             continue
         assert _default_backends[formato] in receita.BACKENDS_DO_MATPLOTLIB, formato
 
@@ -224,8 +234,10 @@ def test_a_versao_do_pacote():
     assert "+" not in versao or versao.split("+")[1].startswith("git")
 
 
-@pytest.mark.skipif(not all(shutil.which(p) for p in ("apt-ftparchive", "gpg", "gpgv", "dpkg-deb")),
-                    reason="sem o apt-ftparchive, o gpg ou o dpkg-deb")
+@pytest.mark.skipif(
+    not all(shutil.which(p) for p in ("apt-ftparchive", "gpg", "gpgv", "dpkg-deb")),
+    reason="sem o apt-ftparchive, o gpg ou o dpkg-deb",
+)
 def test_o_repositorio_apt(tmp_path, monkeypatch):
     """O repositório de um ``.deb`` mínimo, assinado por uma chave de teste: a lista, o ``InRelease`` que o ``gpgv``
     aceita com a chave publicada, e a fonte igual à do pacote. A instalação e o upgrade pelo apt são conferidos em
@@ -236,25 +248,36 @@ def test_o_repositorio_apt(tmp_path, monkeypatch):
     gnupg = tmp_path / "gnupg"
     gnupg.mkdir(mode=0o700)
     monkeypatch.setenv("GNUPGHOME", str(gnupg))
-    monkeypatch.setattr(deb, "chave_binaria", lambda: None)            # a chave de teste, e não a do projeto
-    subprocess.run(["gpg", "--batch", "--passphrase", "", "--quick-gen-key", "teste", "ed25519", "sign", "never"],
-                   check=True, capture_output=True)
+    monkeypatch.setattr(deb, "chave_binaria", lambda: None)  # a chave de teste, e não a do projeto
+    subprocess.run(
+        ["gpg", "--batch", "--passphrase", "", "--quick-gen-key", "teste", "ed25519", "sign", "never"],
+        check=True,
+        capture_output=True,
+    )
     raiz = tmp_path / "raiz" / "DEBIAN"
     raiz.mkdir(parents=True)
-    (raiz / "control").write_text("Package: sh-analyzer\nVersion: 0.9.0\nArchitecture: amd64\n"
-                                  "Maintainer: x <x@x>\nDescription: x\n x\n")
+    (raiz / "control").write_text(
+        "Package: sh-analyzer\nVersion: 0.9.0\nArchitecture: amd64\nMaintainer: x <x@x>\nDescription: x\n x\n"
+    )
     debs = tmp_path / "debs"
     debs.mkdir()
-    subprocess.run(["dpkg-deb", "--root-owner-group", "--build", str(raiz.parent),
-                    str(debs / "sh-analyzer_0.9.0_amd64.deb")], check=True, capture_output=True)
+    subprocess.run(
+        ["dpkg-deb", "--root-owner-group", "--build", str(raiz.parent), str(debs / "sh-analyzer_0.9.0_amd64.deb")],
+        check=True,
+        capture_output=True,
+    )
     saida = tmp_path / "repo"
     inrelease = repositorio_apt.montar(sorted(debs.glob("*.deb")), saida)
     assert inrelease == saida / "dists/stable/InRelease"
     pacotes = (saida / "dists/stable/main/binary-amd64/Packages").read_text()
     assert "Package: sh-analyzer" in pacotes and "Filename: pool/main/s/sh-analyzer/sh-analyzer_0.9.0" in pacotes
     assert "Suite: stable" in (saida / "dists/stable/Release").read_text()
-    assert subprocess.run(["gpgv", "--keyring", str(saida / "sh-analyzer.gpg"), str(inrelease)],
-                          capture_output=True).returncode == 0
+    assert (
+        subprocess.run(
+            ["gpgv", "--keyring", str(saida / "sh-analyzer.gpg"), str(inrelease)], capture_output=True
+        ).returncode
+        == 0
+    )
     assert (saida / "sh-analyzer.sources").read_text() == deb.fonte_do_apt()
     assert "sudo apt install sh-analyzer" in (saida / "index.html").read_text()
 
@@ -262,28 +285,73 @@ def test_o_repositorio_apt(tmp_path, monkeypatch):
 def test_o_que_fica_fora_do_pacote():
     """O teclado virtual (com o Qt Quick e o Qml), o Qt Pdf, as plataformas sem janelas e as traduções do Qt ficam de
     fora, no Linux e no Windows; o resto do Qt (o xcb, o Wayland, o offscreen das conferências, o OpenGL), não."""
-    fora = ["libQt6VirtualKeyboard.so.6", "libQt6Quick.so.6", "libQt6QmlModels.so.6", "PySide6/Qt6Qml.dll",
-            "PySide6/Qt/plugins/platforminputcontexts/libqtvirtualkeyboardplugin.so",
-            "PySide6/plugins/platforminputcontexts/qtvirtualkeyboardplugin.dll", "libQt6Pdf.so.6", "PySide6/Qt6Pdf.dll",
-            "PySide6/Qt/plugins/imageformats/libqpdf.so", "PySide6/plugins/imageformats/qpdf.dll",
-            "PySide6/Qt/plugins/platforms/libqeglfs.so", "PySide6/Qt/plugins/platforms/libqvnc.so",
-            "libQt6EglFSDeviceIntegration.so.6", "PySide6/Qt/plugins/egldeviceintegrations/libqeglfs-kms-integration.so",
-            "PySide6/Qt/translations/qtbase_de.qm", "PySide6\\translations\\qt_pt_BR.qm"]
-    dentro = ["libQt6Core.so.6", "libQt6OpenGL.so.6", "libQt6OpenGLWidgets.so.6", "libQt6WaylandClient.so.6",
-              "PySide6/Qt/plugins/platforms/libqxcb.so", "PySide6/Qt/plugins/platforms/libqwayland.so",
-              "PySide6/Qt/plugins/platforms/libqoffscreen.so", "PySide6/plugins/platforms/qwindows.dll",
-              "PySide6/Qt/plugins/platforminputcontexts/libibusplatforminputcontextplugin.so",
-              "PySide6/Qt/plugins/imageformats/libqjpeg.so", "PySide6/QtOpenGL.abi3.so",
-              "sh_analyzer_gui/recursos/traducoes.json", "matplotlib/mpl-data/fonts/ttf/DejaVuSans.ttf"]
+    fora = [
+        "libQt6VirtualKeyboard.so.6",
+        "libQt6Quick.so.6",
+        "libQt6QmlModels.so.6",
+        "PySide6/Qt6Qml.dll",
+        "PySide6/Qt/plugins/platforminputcontexts/libqtvirtualkeyboardplugin.so",
+        "PySide6/plugins/platforminputcontexts/qtvirtualkeyboardplugin.dll",
+        "libQt6Pdf.so.6",
+        "PySide6/Qt6Pdf.dll",
+        "PySide6/Qt/plugins/imageformats/libqpdf.so",
+        "PySide6/plugins/imageformats/qpdf.dll",
+        "PySide6/Qt/plugins/platforms/libqeglfs.so",
+        "PySide6/Qt/plugins/platforms/libqvnc.so",
+        "libQt6EglFSDeviceIntegration.so.6",
+        "PySide6/Qt/plugins/egldeviceintegrations/libqeglfs-kms-integration.so",
+        "PySide6/Qt/translations/qtbase_de.qm",
+        "PySide6\\translations\\qt_pt_BR.qm",
+    ]
+    dentro = [
+        "libQt6Core.so.6",
+        "libQt6OpenGL.so.6",
+        "libQt6OpenGLWidgets.so.6",
+        "libQt6WaylandClient.so.6",
+        "PySide6/Qt/plugins/platforms/libqxcb.so",
+        "PySide6/Qt/plugins/platforms/libqwayland.so",
+        "PySide6/Qt/plugins/platforms/libqoffscreen.so",
+        "PySide6/plugins/platforms/qwindows.dll",
+        "PySide6/Qt/plugins/platforminputcontexts/libibusplatforminputcontextplugin.so",
+        "PySide6/Qt/plugins/imageformats/libqjpeg.so",
+        "PySide6/QtOpenGL.abi3.so",
+        "sh_analyzer_gui/recursos/traducoes.json",
+        "matplotlib/mpl-data/fonts/ttf/DejaVuSans.ttf",
+    ]
     assert [d for d in fora if not receita.fica_de_fora(d)] == []
     assert [d for d in dentro if receita.fica_de_fora(d)] == []
 
 
 SO_DO_POSIX = {"fcntl", "termios", "pwd", "grp", "resource", "pty", "tty"}
-ATRIBUTOS_SO_DO_POSIX = {"signal": {"SIGHUP", "SIGKILL", "SIGQUIT", "SIGUSR1", "SIGUSR2", "SIGALRM", "SIGCHLD",
-                                    "SIGPIPE", "SIGTSTP", "SIGCONT", "SIGWINCH"},
-                         "os": {"getuid", "geteuid", "getgid", "fork", "setsid", "getpgid", "killpg", "O_CLOEXEC",
-                                "O_NONBLOCK", "WNOHANG", "sysconf", "uname"}}
+ATRIBUTOS_SO_DO_POSIX = {
+    "signal": {
+        "SIGHUP",
+        "SIGKILL",
+        "SIGQUIT",
+        "SIGUSR1",
+        "SIGUSR2",
+        "SIGALRM",
+        "SIGCHLD",
+        "SIGPIPE",
+        "SIGTSTP",
+        "SIGCONT",
+        "SIGWINCH",
+    },
+    "os": {
+        "getuid",
+        "geteuid",
+        "getgid",
+        "fork",
+        "setsid",
+        "getpgid",
+        "killpg",
+        "O_CLOEXEC",
+        "O_NONBLOCK",
+        "WNOHANG",
+        "sysconf",
+        "uname",
+    },
+}
 
 
 def _no_topo(arvore: ast.Module):
@@ -312,12 +380,21 @@ def test_nada_do_posix_no_topo_dos_modulos_do_aplicativo():
         for arquivo in sorted((RAIZ / "scripts" / pacote).rglob("*.py")):
             arvore = ast.parse(arquivo.read_text(encoding="utf-8"))
             for no in arvore.body:
-                nomes = ([a.name for a in no.names] if isinstance(no, ast.Import) else
-                         [no.module or ""] if isinstance(no, ast.ImportFrom) else [])
-                achados += [f"{arquivo.relative_to(RAIZ)}:{no.lineno} {n}" for n in nomes
-                            if n.split(".")[0] in SO_DO_POSIX]
+                nomes = (
+                    [a.name for a in no.names]
+                    if isinstance(no, ast.Import)
+                    else [no.module or ""]
+                    if isinstance(no, ast.ImportFrom)
+                    else []
+                )
+                achados += [
+                    f"{arquivo.relative_to(RAIZ)}:{no.lineno} {n}" for n in nomes if n.split(".")[0] in SO_DO_POSIX
+                ]
             for no in _no_topo(arvore):
-                if (isinstance(no, ast.Attribute) and isinstance(no.value, ast.Name)
-                        and no.attr in ATRIBUTOS_SO_DO_POSIX.get(no.value.id, ())):
+                if (
+                    isinstance(no, ast.Attribute)
+                    and isinstance(no.value, ast.Name)
+                    and no.attr in ATRIBUTOS_SO_DO_POSIX.get(no.value.id, ())
+                ):
                     achados.append(f"{arquivo.relative_to(RAIZ)}:{no.lineno} {no.value.id}.{no.attr}")
     assert not achados, achados

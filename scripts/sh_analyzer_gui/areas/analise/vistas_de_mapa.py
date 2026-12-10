@@ -81,29 +81,38 @@ class VistaLigada(VistaBase, QWidget):
     regiaoMudou = Signal(float, float, bool)
     semRegiao = Signal()
     calculado = Signal()
-    medidasMudaram = Signal(object)          # MedidasDaVista dos cursores (ou None): a tabela de Medidas
+    medidasMudaram = Signal(object)  # MedidasDaVista dos cursores (ou None): a tabela de Medidas
 
     nome_da_conta = "Conta"
-    unidade_x = "s"                 # a unidade do eixo x (o tempo; nos harmônicos, a ordem)
+    unidade_x = "s"  # a unidade do eixo x (o tempo; nos harmônicos, a ordem)
     opcoes_do_desenho: tuple[str, ...] = ()
     """Os campos das opções que só mudam o desenho: trocá-los redesenha o resultado, sem refazer a conta (a subclasse
     redesenha em ``_mostrar_opcoes_proprias``)."""
 
-    def __init__(self, vista: Vista, projeto: Projeto, selecao: Selecao, *, tarefas, materializacoes,
-                 vista_de_tempo: Callable[[str | None], object], parent: QWidget | None = None):
+    def __init__(
+        self,
+        vista: Vista,
+        projeto: Projeto,
+        selecao: Selecao,
+        *,
+        tarefas,
+        materializacoes,
+        vista_de_tempo: Callable[[str | None], object],
+        parent: QWidget | None = None,
+    ):
         super().__init__(parent)
         self.vista, self.projeto, self.selecao = vista, projeto, selecao
         self.tarefas, self.materializacoes, self._achar_vista_de_tempo = tarefas, materializacoes, vista_de_tempo
         self.resultado = None
-        self.opcoes_calculadas = None          # as opções que deram o resultado mostrado
-        self._chave_calculada = None           # o traço, o trecho e as opções do resultado (para não refazer)
+        self.opcoes_calculadas = None  # as opções que deram o resultado mostrado
+        self._chave_calculada = None  # o traço, o trecho e as opções do resultado (para não refazer)
         self.traco: Traco | None = None
         self.trecho_atual: esp.TrechoDoTraco | None = None
         self.erro = ""
         self.aguardando = False
         self._tempo = None
         self._tarefa = None
-        self._esqueleto: EsqueletoAdiado | None = None     # MOV-07: o esqueleto do gráfico, na primeira conta
+        self._esqueleto: EsqueletoAdiado | None = None  # MOV-07: o esqueleto do gráfico, na primeira conta
         self._caixa_ligada = None
         self._mira = None
         coluna = QVBoxLayout(self)
@@ -117,8 +126,9 @@ class VistaLigada(VistaBase, QWidget):
         self.seletor.setToolTip(self.tr("O traço da vista de tempo"))
         self.seletor.activated.connect(lambda i: self._mudar(traco=int(self.seletor.itemData(i))))
         self.trecho = Segmentado([self.tr("Captura"), self.tr("Janela"), self.tr("Cursores")])
-        self.trecho.setToolTip(self.tr("O trecho: a captura inteira, a janela visível da vista de tempo ou a região "
-                                       "dos cursores dela"))
+        self.trecho.setToolTip(
+            self.tr("O trecho: a captura inteira, a janela visível da vista de tempo ou a região dos cursores dela")
+        )
         self.trecho.escolhaMudou.connect(lambda i: self._mudar(trecho=TRECHOS[i]))
         barra.adicionar_escolha(self.seletor)
         barra.adicionar_escolha(self.trecho)
@@ -143,12 +153,17 @@ class VistaLigada(VistaBase, QWidget):
         esc.triggered.connect(lambda _=False: self.ferramentas.esc() or self.cursores.soltar())
         self.addAction(esc)
         f = self.ferramentas
-        for acao, nome, menu in ((f.acao_voltar, "voltar", None), (f.acao_ajustar, "ajustar", None),
-                                 (f.acao_caixa, "caixa", None), (f.acao_grade, "grade", f.menu_da_grade),
-                                 (f.acao_valores, "valores", None), (self.acao_cursores, "cursores", None)):
+        for acao, nome, menu in (
+            (f.acao_voltar, "voltar", None),
+            (f.acao_ajustar, "ajustar", None),
+            (f.acao_caixa, "caixa", None),
+            (f.acao_grade, "grade", f.menu_da_grade),
+            (f.acao_valores, "valores", None),
+            (self.acao_cursores, "cursores", None),
+        ):
             barra.adicionar_ferramenta(acao, nome, menu=menu)
         barra.adicionar_ajuda(SECAO_DO_TIPO.get(vista.tipo, "janela"))
-        self.info = LinhaDeInformacao("info_vista")          # VIS-06: uma linha, o resto na dica
+        self.info = LinhaDeInformacao("info_vista")  # VIS-06: uma linha, o resto na dica
         self.info.setContentsMargins(10, 2, 10, 4)
         coluna.addWidget(self.info)
         self._espera = QTimer(self)
@@ -191,8 +206,9 @@ class VistaLigada(VistaBase, QWidget):
         return self._conta(trecho, progresso, cancelado)
 
     def _novo_grafico(self) -> pg.PlotWidget:
-        grafico = pg.PlotWidget(axisItems={"bottom": EixoDoTema("bottom", expoente_maximo=0),
-                                           "left": EixoDoTema("left")})
+        grafico = pg.PlotWidget(
+            axisItems={"bottom": EixoDoTema("bottom", expoente_maximo=0), "left": EixoDoTema("left")}
+        )
         grafico.setMenuEnabled(False)
         grafico.hideButtons()
         grafico.setLabel("bottom", self.tr("tempo"), units="s")
@@ -213,8 +229,13 @@ class VistaLigada(VistaBase, QWidget):
             return False
         if nova == self.opcoes:
             return False
-        self.projeto.pilha.push(MudarOpcoesDaVista(self.vista, nova, juntar=bool(set(mudancas) & {
-            "resolucao_hz", "faixa_dinamica_db", "freq_min", "freq_max"})))
+        self.projeto.pilha.push(
+            MudarOpcoesDaVista(
+                self.vista,
+                nova,
+                juntar=bool(set(mudancas) & {"resolucao_hz", "faixa_dinamica_db", "freq_min", "freq_max"}),
+            )
+        )
         return True
 
     def _mostrar_opcoes(self) -> None:
@@ -247,9 +268,13 @@ class VistaLigada(VistaBase, QWidget):
 
     def _ligacoes(self):
         t = self._tempo
-        return ((t.regiaoMudou, self._regiao_de_la), (t.vista.tracoEntrou, self._tracos_de_la),
-                (t.vista.tracoSaiu, self._tracos_de_la), (t.vista.tracoMudou, self._traco_de_la),
-                (t.miraMudou, self._mira_de_la))
+        return (
+            (t.regiaoMudou, self._regiao_de_la),
+            (t.vista.tracoEntrou, self._tracos_de_la),
+            (t.vista.tracoSaiu, self._tracos_de_la),
+            (t.vista.tracoMudou, self._traco_de_la),
+            (t.miraMudou, self._mira_de_la),
+        )
 
     def _mira_de_la(self, x: float) -> None:
         """A mira ligada: o instante do mouse na vista de tempo, nas vistas com o tempo ligado ao dela."""
@@ -312,7 +337,7 @@ class VistaLigada(VistaBase, QWidget):
         if campos & {"cadeia", "ganho", "visivel", "nome", "deslocamento_s", "fonte"}:
             self._pedir()
         elif "unidade" in campos and traco is self.traco and self.resultado is not None:
-            self._desenhar()                     # os mesmos números, com a unidade nova
+            self._desenhar()  # os mesmos números, com a unidade nova
             self._mostrar_info()
             self.emitir_regiao()
 
@@ -378,22 +403,42 @@ class VistaLigada(VistaBase, QWidget):
                 else:
                     regiao = tuple(sorted(tempo.cursores))
             if regiao is not None:
-                inicio, fim = tempo.regiao_do_traco(traco, *regiao)        # o trecho dele na tela (tempo próprio)
+                inicio, fim = tempo.regiao_do_traco(traco, *regiao)  # o trecho dele na tela (tempo próprio)
                 a = int(min(max(round((inicio - r.deslocamento_s) * canal.taxa_hz), 0), n))
                 b = int(min(max(round((fim - r.deslocamento_s) * canal.taxa_hz), 0), n))
         estado = self.materializacoes.estado_de(traco)
         pronta = estado.pronta.amostras if estado is not None and estado.pronta is not None else None
-        trecho = esp.TrechoDoTraco(fonte.fonte.captura, r.canal, r.cadeia, self.materializacoes.contexto(fonte, r.canal),
-                                   a, b, r.ganho, pronta, r.offset)
+        trecho = esp.TrechoDoTraco(
+            fonte.fonte.captura,
+            r.canal,
+            r.cadeia,
+            self.materializacoes.contexto(fonte, r.canal),
+            a,
+            b,
+            r.ganho,
+            pronta,
+            r.offset,
+        )
         self._nota = nota
         opcoes = self.opcoes
         chave_extra, extra = self._extras(tempo, tracos, traco, a, b)
         da_conta = opcoes.com(**{c: getattr(type(opcoes)(), c) for c in self.opcoes_do_desenho})
-        chave = (id(traco), r.fonte, r.canal, r.cadeia, r.ganho, r.offset, a, b, da_conta, pronta is not None,
-                 chave_extra)
+        chave = (
+            id(traco),
+            r.fonte,
+            r.canal,
+            r.cadeia,
+            r.ganho,
+            r.offset,
+            a,
+            b,
+            da_conta,
+            pronta is not None,
+            chave_extra,
+        )
         if chave == self._chave_calculada and not self.aguardando:
             self._terminar_o_esqueleto()
-            self.opcoes_calculadas = opcoes    # o mesmo trecho com as mesmas opções da conta: nada a refazer
+            self.opcoes_calculadas = opcoes  # o mesmo trecho com as mesmas opções da conta: nada a refazer
             self._mostrar_info()
             return
 
@@ -423,13 +468,17 @@ class VistaLigada(VistaBase, QWidget):
             self._desenhar()
             self._mostrar_info()
             if self.cursores.ligados:
-                self.emitir_regiao()          # os valores nos cursores mudaram com o resultado
+                self.emitir_regiao()  # os valores nos cursores mudaram com o resultado
             self.calculado.emit()
 
         grande = trecho.n_amostras > AMOSTRAS_PARA_MOSTRAR_A_TAREFA
-        self._tarefa = self.tarefas.iniciar(self.tr("{} de {}").format(self.nome_da_conta, traco.nome), calcular,
-                                            f"{self.vista.tipo}-{self.vista.id}", mostrar=grande,
-                                            ao_terminar=terminou)
+        self._tarefa = self.tarefas.iniciar(
+            self.tr("{} de {}").format(self.nome_da_conta, traco.nome),
+            calcular,
+            f"{self.vista.tipo}-{self.vista.id}",
+            mostrar=grande,
+            ao_terminar=terminou,
+        )
         if self.resultado is None:
             self._comecar_o_esqueleto()
 
@@ -484,10 +533,15 @@ class VistaLigada(VistaBase, QWidget):
         c1, c2 = self.cursores.posicoes
         dt = c2 - c1
         inverso = formatar_si(1.0 / abs(dt), "Hz", 5) if dt else "—"
-        resumo = self.tr("Cursores: {} → {} · Δt {} · 1/Δt {}").format(self._texto_x(c1), self._texto_x(c2),
-                                                                         self._texto_x(dt), inverso)
-        planilha = "\t".join(["C1 (s)", "C2 (s)", "Δt (s)"]) + "\n" + "\t".join(
-            numero_para_planilha(v) for v in (c1, c2, dt)) + "\n"
+        resumo = self.tr("Cursores: {} → {} · Δt {} · 1/Δt {}").format(
+            self._texto_x(c1), self._texto_x(c2), self._texto_x(dt), inverso
+        )
+        planilha = (
+            "\t".join(["C1 (s)", "C2 (s)", "Δt (s)"])
+            + "\n"
+            + "\t".join(numero_para_planilha(v) for v in (c1, c2, dt))
+            + "\n"
+        )
         return MedidasDaVista(resumo, planilha=planilha)
 
     def emitir_regiao(self) -> None:
@@ -519,7 +573,7 @@ class VistaLigada(VistaBase, QWidget):
 
 def _imagem_com_barra(grafico: pg.PlotWidget, rotulo: str) -> tuple[pg.ImageItem, pg.ColorBarItem]:
     imagem = pg.ImageItem(axisOrder="col-major")
-    imagem.setAutoDownsample(True)        # o mapa de 1 h de bandas tem 18 000 janelas × 490 bandas: reduzido à tela
+    imagem.setAutoDownsample(True)  # o mapa de 1 h de bandas tem 18 000 janelas × 490 bandas: reduzido à tela
     grafico.addItem(imagem)
     barra = pg.ColorBarItem(colorMap=pg.colormap.get(MAPA_DE_CORES), interactive=False, label=rotulo, width=14)
     barra.setImageItem(imagem, insert_in=grafico.getPlotItem())
@@ -533,18 +587,30 @@ class VistaDeBandas(VistaLigada):
     def _montar_conteudo(self, coluna: QVBoxLayout) -> None:
         self.setObjectName("vista_bandas")
         self.estatistica = Segmentado(["P95", "RMS", self.tr("Máximo"), self.tr("Mínimo")])
-        self.estatistica.setToolTip(self.tr("A ordem da tabela: as bandas de maior P95 primeiro (como no adc_tool), ou "
-                                            "da estatística escolhida; com um limite, a margem é dela"))
+        self.estatistica.setToolTip(
+            self.tr(
+                "A ordem da tabela: as bandas de maior P95 primeiro (como no adc_tool), ou "
+                "da estatística escolhida; com um limite, a margem é dela"
+            )
+        )
         self.estatistica.escolhaMudou.connect(lambda i: self._mudar(estatistica=("p95", "rms", "maximo", "minimo")[i]))
         self.sincronizar = QCheckBox(self.tr("Sincronizar"))
         self.sincronizar.setObjectName("sincronizar_bandas")
-        self.sincronizar.setToolTip(self.tr("Janelas de 10 ciclos (50 Hz) ou 12 (60 Hz) da fundamental medida, em vez "
-                                            "de 200 ms fixos (IEC 61000-4-30)"))
+        self.sincronizar.setToolTip(
+            self.tr(
+                "Janelas de 10 ciclos (50 Hz) ou 12 (60 Hz) da fundamental medida, em vez "
+                "de 200 ms fixos (IEC 61000-4-30)"
+            )
+        )
         self.sincronizar.clicked.connect(lambda marcado: self._mudar(sincronizar=bool(marcado)))
         self.limite = QComboBox()
         self.limite.setObjectName("limite_bandas")
-        self.limite.setToolTip(self.tr("Uma curva de limite (as suas, digitadas da norma): a margem de cada banda na "
-                                       "tabela e o perfil com o limite"))
+        self.limite.setToolTip(
+            self.tr(
+                "Uma curva de limite (as suas, digitadas da norma): a margem de cada banda na "
+                "tabela e o perfil com o limite"
+            )
+        )
         self.limite.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.limite.setMinimumContentsLength(22)
         self.limite.activated.connect(self._limite_escolhido)
@@ -602,7 +668,7 @@ class VistaDeBandas(VistaLigada):
     def _limite_escolhido(self, indice: int) -> None:
         dado = self.limite.itemData(indice)
         if dado == "editar":
-            self._refazer_limites()                  # volta a mostrar a escolhida enquanto o editor abre
+            self._refazer_limites()  # volta a mostrar a escolhida enquanto o editor abre
             self.editar_limites()
             return
         self._mudar(limite=dado)
@@ -658,8 +724,10 @@ class VistaDeBandas(VistaLigada):
         cabecalho = [self.tr("banda"), "P95", "RMS", self.tr("máximo"), self.tr("mínimo")]
         if curva is not None:
             nome = {"p95": "P95", "rms": "RMS", "maximo": self.tr("máximo"), "minimo": self.tr("mínimo")}
-            cabecalho += [self.tr("limite ({})").format(curva.unidade),
-                          self.tr("margem do {} (dB)").format(nome[self.opcoes.estatistica])]
+            cabecalho += [
+                self.tr("limite ({})").format(curva.unidade),
+                self.tr("margem do {} (dB)").format(nome[self.opcoes.estatistica]),
+            ]
         self.tabela.setColumnCount(len(cabecalho))
         self.tabela.setHorizontalHeaderLabels(cabecalho)
         linhas = self.linhas()
@@ -671,11 +739,14 @@ class VistaDeBandas(VistaLigada):
         fundo_acima = QColor(aparencia().tema.erro)
         fundo_acima.setAlpha(46)
         for k, (centro, est) in enumerate(linhas):
-            valores = [formatar_si(centro, "Hz", 5)] + [formatar_si(est[nome], unidade, 4)
-                                                        for nome in ("p95", "rms", "maximo", "minimo")]
+            valores = [formatar_si(centro, "Hz", 5)] + [
+                formatar_si(est[nome], unidade, 4) for nome in ("p95", "rms", "maximo", "minimo")
+            ]
             if curva is not None:
-                valores += ["—" if not np.isfinite(limites[k]) else decimal(f"{limites[k]:.1f}"),
-                            "—" if not np.isfinite(margens[k]) else decimal(f"{margens[k]:+.1f}")]
+                valores += [
+                    "—" if not np.isfinite(limites[k]) else decimal(f"{limites[k]:.1f}"),
+                    "—" if not np.isfinite(margens[k]) else decimal(f"{margens[k]:+.1f}"),
+                ]
             acima = curva is not None and np.isfinite(margens[k]) and margens[k] < 0
             for c, texto in enumerate(valores):
                 item = celula(texto)
@@ -735,9 +806,15 @@ class VistaDeBandas(VistaLigada):
         if self.resultado is None:
             return []
         b = self.resultado.bandas
-        partes = [self.tr("{} bandas de {} ({} a {}), {}").format(
-            len(b.centros_hz), formatar_si(b.largura_hz, "Hz", 3), formatar_si(b.centros_hz[0], "Hz", 4),
-            formatar_si(b.centros_hz[-1], "Hz", 4), b.descricao_janelas())]
+        partes = [
+            self.tr("{} bandas de {} ({} a {}), {}").format(
+                len(b.centros_hz),
+                formatar_si(b.largura_hz, "Hz", 3),
+                formatar_si(b.centros_hz[0], "Hz", 4),
+                formatar_si(b.centros_hz[-1], "Hz", 4),
+                b.descricao_janelas(),
+            )
+        ]
         partes += self._descricao_do_limite()
         partes += [a.texto for a in self.resultado.avisos]
         return partes
@@ -747,17 +824,26 @@ class VistaDeBandas(VistaLigada):
         if curva is None:
             return []
         if self.limite_aplicavel() is None:
-            return [self.tr("o limite {} é de {} ({}); o traço está em {}").format(
-                curva.nome, self.tr("tensão") if curva.grandeza == "tensao" else self.tr("corrente"), curva.unidade,
-                self.traco_unidade() or self.tr("sem unidade"))]
+            return [
+                self.tr("o limite {} é de {} ({}); o traço está em {}").format(
+                    curva.nome,
+                    self.tr("tensão") if curva.grandeza == "tensao" else self.tr("corrente"),
+                    curva.unidade,
+                    self.traco_unidade() or self.tr("sem unidade"),
+                )
+            ]
         m = self.margens()
         avaliadas = int(np.count_nonzero(np.isfinite(m)))
         if not avaliadas:
             return [self.tr("o limite {} não cobre as bandas desta faixa").format(curva.nome)]
         pior = int(np.nanargmin(m))
         texto = self.tr("{}: {} de {} bandas acima do limite, a pior margem {} dB em {}").format(
-            curva.nome, lim.passam(m), avaliadas, decimal(f"{m[pior]:+.1f}"),
-            formatar_si(self.resultado.bandas.centros_hz[pior], "Hz", 5))
+            curva.nome,
+            lim.passam(m),
+            avaliadas,
+            decimal(f"{m[pior]:+.1f}"),
+            formatar_si(self.resultado.bandas.centros_hz[pior], "Hz", 5),
+        )
         if not curva.fonte:
             texto += self.tr(" (a curva não diz a fonte dos valores)")
         return [texto]
@@ -820,22 +906,31 @@ class VistaDeEspectrograma(VistaLigada):
         if e is None:
             return []
         passo = e.tempos_s[1] - e.tempos_s[0] if len(e.tempos_s) > 1 else math.nan
-        return [self.tr("{} colunas de {} × {} frequências (resolução {}, janela {})").format(
-            len(e.tempos_s), formatar_si(passo, "s", 3), len(e.freqs_hz),
-            formatar_si(e.freqs_hz[1] - e.freqs_hz[0], "Hz", 3), idioma.t(e.rotulo_janela))]
-
+        return [
+            self.tr("{} colunas de {} × {} frequências (resolução {}, janela {})").format(
+                len(e.tempos_s),
+                formatar_si(passo, "s", 3),
+                len(e.freqs_hz),
+                formatar_si(e.freqs_hz[1] - e.freqs_hz[0], "Hz", 3),
+                idioma.t(e.rotulo_janela),
+            )
+        ]
 
 
 class VistaDeHarmonicos(VistaLigada):
     nome_da_conta = "Harmônicos"
-    unidade_x = ""                  # a ordem harmônica
+    unidade_x = ""  # a ordem harmônica
     GRANDEZAS = ("subgrupo", "grupo", "componente")
 
     def _montar_conteudo(self, coluna: QVBoxLayout) -> None:
         self.setObjectName("vista_harmonicos")
         self.grandeza = Segmentado([self.tr("Subgrupo"), self.tr("Grupo"), self.tr("Componente")])
-        self.grandeza.setToolTip(self.tr("Subgrupo: o harmônico e os bins a até 5 Hz dele (a IEC 61000-4-30 classe A). "
-                                         "Grupo: também o conteúdo entre harmônicos. Componente: só o bin"))
+        self.grandeza.setToolTip(
+            self.tr(
+                "Subgrupo: o harmônico e os bins a até 5 Hz dele (a IEC 61000-4-30 classe A). "
+                "Grupo: também o conteúdo entre harmônicos. Componente: só o bin"
+            )
+        )
         self.grandeza.escolhaMudou.connect(lambda i: self._mudar(grandeza=self.GRANDEZAS[i]))
         self.escala = Segmentado(["% h1", "RMS"])
         self.escala.escolhaMudou.connect(lambda i: self._mudar(escala=("pct", "rms")[i]))
@@ -852,7 +947,7 @@ class VistaDeHarmonicos(VistaLigada):
         self.grafico.setLabel("bottom", self.tr("ordem"))
         self.grafico.showGrid(x=False, y=True, alpha=0.15)
         self.barras = pg.BarGraphItem(x=[], height=[], width=0.7)
-        self._rotulo_desenhado: str | None = None     # o do eixo Y no último desenho (outro: a vista se ajusta)
+        self._rotulo_desenhado: str | None = None  # o do eixo Y no último desenho (outro: a vista se ajusta)
         self.grafico.addItem(self.barras)
         self.tabela = QTableWidget(0, 7)
         self.tabela.setObjectName("tabela_harmonicos")
@@ -867,7 +962,10 @@ class VistaDeHarmonicos(VistaLigada):
 
     def _mostrar_opcoes_proprias(self) -> None:
         o = self.opcoes
-        for seg, indice in ((self.grandeza, self.GRANDEZAS.index(o.grandeza)), (self.escala, ("pct", "rms").index(o.escala))):
+        for seg, indice in (
+            (self.grandeza, self.GRANDEZAS.index(o.grandeza)),
+            (self.escala, ("pct", "rms").index(o.escala)),
+        ):
             seg.blockSignals(True)
             seg.escolher(indice)
             seg.blockSignals(False)
@@ -881,7 +979,7 @@ class VistaDeHarmonicos(VistaLigada):
         return esp.harmonicos_do_trecho(trecho, self.opcoes.parametros)
 
     def _passo_do_cursor(self) -> float:
-        return 1.0                                 # uma ordem
+        return 1.0  # uma ordem
 
     def medidas(self) -> MedidasDaVista | None:
         """As ordens de C1 e de C2 (a barra mais perto de cada um) e o valor das barras, na grandeza e na escala da
@@ -902,9 +1000,22 @@ class VistaDeHarmonicos(VistaLigada):
         resumo = self.tr("Cursores: ordem {} → ordem {} · Δ {} ordens").format(h1, h2, h2 - h1)
         colunas = (self.tr("Ordem {}").format(h1), self.tr("Ordem {}").format(h2), self.tr("Δ"))
         linha = LinhaDaTabela(self.traco, (texto(v1), texto(v2), texto(v2 - v1)))
-        planilha = "\t".join(["Traço", "Unidade", "Ordem C1", "Ordem C2", "Valor C1", "Valor C2", "Δ"]) + "\n" + \
-            "\t".join([self.traco.nome, unidade, str(h1), str(h2), numero_para_planilha(v1), numero_para_planilha(v2),
-                       numero_para_planilha(v2 - v1)]) + "\n"
+        planilha = (
+            "\t".join(["Traço", "Unidade", "Ordem C1", "Ordem C2", "Valor C1", "Valor C2", "Δ"])
+            + "\n"
+            + "\t".join(
+                [
+                    self.traco.nome,
+                    unidade,
+                    str(h1),
+                    str(h2),
+                    numero_para_planilha(v1),
+                    numero_para_planilha(v2),
+                    numero_para_planilha(v2 - v1),
+                ]
+            )
+            + "\n"
+        )
         return MedidasDaVista(resumo, colunas, (linha,), planilha)
 
     def valores(self) -> tuple[np.ndarray, np.ndarray]:
@@ -926,20 +1037,29 @@ class VistaDeHarmonicos(VistaLigada):
         ordens, alturas = self.valores()
         self.barras.setOpts(x=ordens, height=alturas, width=0.7, brush=cor, pen=pg.mkPen(None))
         unidade = self.traco_unidade()
-        rotulo = self.tr("% da fundamental") if self.opcoes.escala == "pct" else self.tr("valor RMS ({})").format(unidade)
+        rotulo = (
+            self.tr("% da fundamental") if self.opcoes.escala == "pct" else self.tr("valor RMS ({})").format(unidade)
+        )
         # A vista fica onde o usuário a pôs (outra grandeza, outra ordem máxima, outro trecho); ela se ajusta só no
         # primeiro desenho e quando o eixo Y passa a medir outra coisa (% ou o valor RMS).
         ajustar = rotulo != self._rotulo_desenhado
         self._rotulo_desenhado = rotulo
         self.grafico.setLabel("left", rotulo)
         tab = self.resultado.tabela
-        self.tabela.setHorizontalHeaderLabels(["h", "f", "RMS", self.tr("subgrupo"), self.tr("grupo"), "% h1",
-                                               self.tr("fase (°)")])
+        self.tabela.setHorizontalHeaderLabels(
+            ["h", "f", "RMS", self.tr("subgrupo"), self.tr("grupo"), "% h1", self.tr("fase (°)")]
+        )
         self.tabela.setRowCount(len(tab.harmonicos))
         for k, h in enumerate(tab.harmonicos):
-            textos = [str(h.ordem), formatar_si(h.frequencia_hz, "Hz", 6), formatar_si(h.rms, unidade, 5),
-                      formatar_si(h.rms_subgrupo, unidade, 5), formatar_si(h.rms_grupo, unidade, 5),
-                      decimal(f"{h.pct_fundamental:.4f}"), decimal(f"{h.fase_graus:.2f}").replace("-", "−")]
+            textos = [
+                str(h.ordem),
+                formatar_si(h.frequencia_hz, "Hz", 6),
+                formatar_si(h.rms, unidade, 5),
+                formatar_si(h.rms_subgrupo, unidade, 5),
+                formatar_si(h.rms_grupo, unidade, 5),
+                decimal(f"{h.pct_fundamental:.4f}"),
+                decimal(f"{h.fase_graus:.2f}").replace("-", "−"),
+            ]
             for c, texto in enumerate(textos):
                 self.tabela.setItem(k, c, celula(texto))
         if ajustar:
@@ -949,8 +1069,14 @@ class VistaDeHarmonicos(VistaLigada):
         if self.resultado is None:
             return []
         tab = self.resultado.tabela
-        return [self.tr("f₁ = {} · {} ciclos (janela retangular síncrona)").format(formatar_si(tab.f0_hz, "Hz", 7),
-                                                                                    tab.n_ciclos),
-                self.tr("THDS {} % · THDG {} % · THD {} % (até a ordem {})").format(
-                    decimal(f"{tab.thds_pct:.4f}"), decimal(f"{tab.thdg_pct:.4f}"),
-                    decimal(f"{tab.thd_pct:.4f}"), tab.harmonicos[-1].ordem)]
+        return [
+            self.tr("f₁ = {} · {} ciclos (janela retangular síncrona)").format(
+                formatar_si(tab.f0_hz, "Hz", 7), tab.n_ciclos
+            ),
+            self.tr("THDS {} % · THDG {} % · THD {} % (até a ordem {})").format(
+                decimal(f"{tab.thds_pct:.4f}"),
+                decimal(f"{tab.thdg_pct:.4f}"),
+                decimal(f"{tab.thd_pct:.4f}"),
+                tab.harmonicos[-1].ordem,
+            ),
+        ]

@@ -23,10 +23,14 @@ def test_o_relato_junta_as_versoes_os_graficos_e_o_log(janela, plotado, tmp_path
     assert caminho == tmp_path / "saida" / "relato.zip" and caminho.is_file()
     with zipfile.ZipFile(caminho) as z:
         nomes = set(z.namelist())
-        assert {"relato/LEIA-ME.txt", "relato/versoes.txt", "relato/graficos.txt",
-                "relato/log/sh-analyzer.log"} <= nomes
+        assert {
+            "relato/LEIA-ME.txt",
+            "relato/versoes.txt",
+            "relato/graficos.txt",
+            "relato/log/sh-analyzer.log",
+        } <= nomes
         assert "PySide6" in z.read("relato/versoes.txt").decode()
-        assert "TracoLOD" in z.read("relato/graficos.txt").decode()             # a vista de tempo aberta
+        assert "TracoLOD" in z.read("relato/graficos.txt").decode()  # a vista de tempo aberta
         registro_lido = z.read("relato/log/sh-analyzer.log")
         assert registro_lido.endswith(b"o fim do registro\n") and len(registro_lido) <= 2_000_000
         assert not [n for n in nomes if n.endswith((".bin", ".shproj", ".h5"))]
@@ -38,7 +42,7 @@ def test_o_estado_vazio_abre_uma_captura(janela, qtbot):  # noqa: F811
     from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QPushButton
 
-    janela.controle.dialogos = DialogosFalsos([])          # a pergunta do arquivo, cancelada
+    janela.controle.dialogos = DialogosFalsos([])  # a pergunta do arquivo, cancelada
     vista = janela.area.nova_vista()
     w = janela.area.widget_da_vista(vista)
     assert w.vazio.isVisible()
@@ -67,10 +71,12 @@ def test_a_mira_ligada_nas_outras_faixas_e_no_espectrograma(janela, qtbot, plota
     x = primeira.getViewBox().mapSceneToView(centro).x()
     linha = tempo.mira._linhas[segunda.getViewBox()]
     assert linha.isVisible() and linha.value() == pytest.approx(x)
-    assert not tempo.mira._linhas.get(primeira.getViewBox(), linha).isVisible() or \
-        primeira.getViewBox() not in tempo.mira._linhas
+    assert (
+        not tempo.mira._linhas.get(primeira.getViewBox(), linha).isVisible()
+        or primeira.getViewBox() not in tempo.mira._linhas
+    )
     assert vistos[-1] == pytest.approx(x)
-    if espectrograma._caixa_ligada is not None:                    # o espectrograma segue o tempo da vista
+    if espectrograma._caixa_ligada is not None:  # o espectrograma segue o tempo da vista
         (linha_dela,) = espectrograma._mira._linhas.values()
         assert linha_dela.isVisible() and linha_dela.value() == pytest.approx(x)
     tempo._mira_movida(None)

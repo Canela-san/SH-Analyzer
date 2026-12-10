@@ -34,11 +34,14 @@ class AreasDaJanela:
             from ..areas.aquisicao.area import AreaDeAquisicao
 
             area = AreaDeAquisicao(
-                self.conexao_da_placa, self.saude_da_placa, lambda: self.controle.dialogos,
+                self.conexao_da_placa,
+                self.saude_da_placa,
+                lambda: self.controle.dialogos,
                 self.transferencias_da_placa,
                 abrir_na_analise=lambda caminhos: self._na_analise(self.controle.abrir_capturas(caminhos)),
                 abrir_no_projeto=lambda caminhos: self.controle.abrir_capturas(caminhos),
-                mostrar_na_analise=self._mostrar_na_analise)
+                mostrar_na_analise=self._mostrar_na_analise,
+            )
             area.caderno.mudou.connect(self.area.cadernos_mudaram)
             self._aquisicao = area
             self._trocar_a_pagina(AREA_AQUISICAO, area)
@@ -51,8 +54,13 @@ class AreasDaJanela:
         if self._figuras is None:
             from ..areas.figuras.area import AreaDeFiguras
 
-            area = AreaDeFiguras(self.area, self.tarefas, self.materializacoes, vista_ativa=self.vista_ativa,
-                                 dialogos_de=lambda: self.controle.dialogos)
+            area = AreaDeFiguras(
+                self.area,
+                self.tarefas,
+                self.materializacoes,
+                vista_ativa=self.vista_ativa,
+                dialogos_de=lambda: self.controle.dialogos,
+            )
             area.resumoMudou.connect(self.status_da_figura.setText)
             area.vistaPedida.connect(self._ir_da_figura)
             area.analisePedida.connect(lambda: self.mostrar_area(AREA_ANALISE))
@@ -77,7 +85,7 @@ class AreasDaJanela:
         pronta). Com ``SH_ANALYZER_AREAS_SO_NO_USO``, como nos testes, só no primeiro uso."""
         if os.environ.get("SH_ANALYZER_AREAS_SO_NO_USO"):
             return
-        for area in (lambda: self.figuras, lambda: self.aquisicao):     # as propriedades montam na primeira leitura
+        for area in (lambda: self.figuras, lambda: self.aquisicao):  # as propriedades montam na primeira leitura
             area()
 
     def montar_as_areas(self) -> None:
@@ -103,9 +111,9 @@ class AreasDaJanela:
         """Mostra a área ``indice`` (``AREA_ANALISE``, ``AREA_FIGURAS``, ``AREA_AQUISICAO``): a página dela, a parte
         dela na barra de status e o seletor da barra superior."""
         if indice == AREA_FIGURAS:
-            self.figuras                       # noqa: B018 -- monta, se ainda não montou
+            self.figuras  # noqa: B018 -- monta, se ainda não montou
         elif indice == AREA_AQUISICAO:
-            self.aquisicao                     # noqa: B018
+            self.aquisicao  # noqa: B018
         pagina = self._paginas_das_areas.get(indice)
         if pagina is None:
             return
@@ -113,7 +121,7 @@ class AreasDaJanela:
             self.barra.areas.blockSignals(True)
             self.barra.areas.escolher(indice)
             self.barra.areas.blockSignals(False)
-        movimento.trocar_pagina(self.paginas, pagina, direcao=indice - self.area_atual)     # MOV-02
+        movimento.trocar_pagina(self.paginas, pagina, direcao=indice - self.area_atual)  # MOV-02
         self.status_por_area.setCurrentIndex({AREA_ANALISE: 0, AREA_AQUISICAO: 1, AREA_FIGURAS: 2}[indice])
         if indice == AREA_AQUISICAO:
             self._visitou_a_aquisicao = True
@@ -148,7 +156,7 @@ class AreasDaJanela:
         r = resumo(self.conexao_da_placa)
         nivel, detalhe = r.nivel, r.detalhe
         if self.conexao_da_placa.estado != "desconectada" and self._aquisicao is None:
-            self.aquisicao                     # noqa: B018 -- a placa em uso: a área (o caderno, a conferência) já ouve
+            self.aquisicao  # noqa: B018 -- a placa em uso: a área (o caderno, a conferência) já ouve
         saude = self.saude_da_placa.saude
         if nivel == "conectada" and saude is not None and saude.tem_diagnostico:
             erros = [p for p in saude.diagnostico(self.saude_da_placa.firmware_do_aplicativo) if p.nivel == "erro"]

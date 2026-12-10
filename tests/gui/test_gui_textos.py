@@ -44,7 +44,7 @@ def janela(qapp, config_limpa, qtbot, tmp_path):
 
 def test_o_menu_do_projeto_afasta_o_atalho_do_rotulo(janela):
     menu = janela.barra.botao_projeto.menu()
-    assert menu.layoutDirection() == Qt.LayoutDirection.LeftToRight      # o botão é RTL (a seta), o menu não
+    assert menu.layoutDirection() == Qt.LayoutDirection.LeftToRight  # o botão é RTL (a seta), o menu não
     fm = menu.fontMetrics()
     com_atalho = [a for a in menu.actions() if not a.shortcut().isEmpty()]
     assert com_atalho
@@ -75,7 +75,7 @@ def test_as_areas_no_centro_da_janela(janela, qtbot):
     janela.barra.definir_projeto("um projeto com um nome bem comprido de verdade", True)
     qtbot.wait(20)
     centro = areas.mapTo(janela, areas.rect().center()).x()
-    assert abs(centro - janela.width() / 2) <= 3                       # o nome do projeto não o empurra
+    assert abs(centro - janela.width() / 2) <= 3  # o nome do projeto não o empurra
 
 
 def test_o_inspetor_tem_a_largura_do_conteudo(janela):

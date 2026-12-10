@@ -115,29 +115,40 @@ class Capturar(QWidget):
     gerenciador de arquivos (os testes passam uns que não abrem nada). ``caderno``: o caderno da sessão (sem ele, a
     seção não tem a coluna)."""
 
-    _recuperou = Signal(object, object)          # da thread do recuperar: (o arquivo, o erro ou None)
+    _recuperou = Signal(object, object)  # da thread do recuperar: (o arquivo, o erro ou None)
 
-    def __init__(self, conexao: ConexaoDaPlaca, saude: SaudeDaPlaca, conferencia: ConferenciaDaPlaca, *,
-                 pasta_das_sondas: Callable[[], Path] = lambda: preferencias.pasta("sondas"),
-                 pasta_do_destino: Callable[[], Path] = preferencias.pasta_da_sessao,
-                 livre: Callable[[Path], int | None] = livre_em,
-                 pedir_nome: Callable[[str, str, str], str | None] | None = None,
-                 lembrar: bool = True, captura: CapturaDaPlaca | None = None, ao_vivo: AoVivo | None = None,
-                 abrir_no_projeto: Callable[[Path], object] | None = None,
-                 abrir_na_analise: Callable[[Path], object] | None = None,
-                 abrir_url: Callable[[QUrl], object] = QDesktopServices.openUrl,
-                 caderno: CadernoDaSessao | None = None, parent: QWidget | None = None):
+    def __init__(
+        self,
+        conexao: ConexaoDaPlaca,
+        saude: SaudeDaPlaca,
+        conferencia: ConferenciaDaPlaca,
+        *,
+        pasta_das_sondas: Callable[[], Path] = lambda: preferencias.pasta("sondas"),
+        pasta_do_destino: Callable[[], Path] = preferencias.pasta_da_sessao,
+        livre: Callable[[Path], int | None] = livre_em,
+        pedir_nome: Callable[[str, str, str], str | None] | None = None,
+        lembrar: bool = True,
+        captura: CapturaDaPlaca | None = None,
+        ao_vivo: AoVivo | None = None,
+        abrir_no_projeto: Callable[[Path], object] | None = None,
+        abrir_na_analise: Callable[[Path], object] | None = None,
+        abrir_url: Callable[[QUrl], object] = QDesktopServices.openUrl,
+        caderno: CadernoDaSessao | None = None,
+        parent: QWidget | None = None,
+    ):
         super().__init__(parent)
         self.setObjectName("secao_capturar")
         self.conexao, self.saude, self.conferencia = conexao, saude, conferencia
         self.pasta_das_sondas, self.pasta_do_destino, self.livre = pasta_das_sondas, pasta_do_destino, livre
-        self.captura = captura if captura is not None else CapturaDaPlaca(conexao, saude,
-                                                                          pasta_do_destino=pasta_do_destino,
-                                                                          parent=self)
+        self.captura = (
+            captura
+            if captura is not None
+            else CapturaDaPlaca(conexao, saude, pasta_do_destino=pasta_do_destino, parent=self)
+        )
         self.ao_vivo = ao_vivo if ao_vivo is not None else AoVivo(self, sondas_dir=pasta_das_sondas())
         self.abrir_no_projeto, self.abrir_na_analise, self.abrir_url = abrir_no_projeto, abrir_na_analise, abrir_url
-        self._senha_para = "conferir"            # quem o campo da senha atende: "conferir" ou "capturar"
-        self._no_projeto: Path | None = None     # a captura que já foi posta no projeto
+        self._senha_para = "conferir"  # quem o campo da senha atende: "conferir" ou "capturar"
+        self._no_projeto: Path | None = None  # a captura que já foi posta no projeto
         self.parciais: list[Path] = []
         self._recuperando: Path | None = None
         self.pedir_nome = pedir_nome or self._pedir_nome
@@ -263,9 +274,13 @@ class Capturar(QWidget):
         painel = Painel(traduzir("O comando"))
         self.comando = BlocoDeComando()
         self.comando.setObjectName("comando_da_captura")
-        self.nota_do_comando = QLabel(traduzir("Na pasta ~/firmware da placa. Na captura direto no computador, o -o - "
-                                               "manda as amostras pelo SSH; o aplicativo grava o arquivo e, no fim, "
-                                               "ele é byte a byte o que o ler_adc gravaria no cartão."))
+        self.nota_do_comando = QLabel(
+            traduzir(
+                "Na pasta ~/firmware da placa. Na captura direto no computador, o -o - "
+                "manda as amostras pelo SSH; o aplicativo grava o arquivo e, no fim, "
+                "ele é byte a byte o que o ler_adc gravaria no cartão."
+            )
+        )
         self.nota_do_comando.setObjectName("texto_mudo")
         self.nota_do_comando.setFont(fonte("secundario"))
         self.nota_do_comando.setWordWrap(True)
@@ -390,8 +405,9 @@ class Capturar(QWidget):
         menu.addAction(traduzir("Guardar como modelo…"), self.guardar_como_modelo)
         atual = self.projeto.modelo_de_captura(self.modelo_atual) if self.modelo_atual else None
         if atual is not None:
-            atualizar = menu.addAction(traduzir("Atualizar «{}»").format(atual.nome),
-                                       lambda: self.guardar_modelo(atual.nome))
+            atualizar = menu.addAction(
+                traduzir("Atualizar «{}»").format(atual.nome), lambda: self.guardar_modelo(atual.nome)
+            )
             atualizar.setEnabled(atual.pedido != self.formulario.pedido)
             menu.addAction(traduzir("Apagar «{}»").format(atual.nome), lambda: self.apagar_modelo(atual.nome))
 
@@ -437,12 +453,14 @@ class Capturar(QWidget):
         disco = estado.disco_bytes if estado is not None else None
         capturas = self.saude.capturas if conectada else None
         enlace = self.conexao.enlace if conectada else None
-        return Contexto(perfis=self.perfis, pasta_das_sondas=self.pasta_das_sondas(),
-                        livre_no_computador=self.livre(self.pasta_do_destino()),
-                        livre_no_cartao=disco[0] if disco is not None else None,
-                        vazao_do_enlace=enlace.vazao_bytes_s if enlace is not None and not self.conexao.simulada
-                        else None,
-                        capturas_no_cartao=frozenset(c.arquivo for c in capturas.capturas) if capturas else frozenset())
+        return Contexto(
+            perfis=self.perfis,
+            pasta_das_sondas=self.pasta_das_sondas(),
+            livre_no_computador=self.livre(self.pasta_do_destino()),
+            livre_no_cartao=disco[0] if disco is not None else None,
+            vazao_do_enlace=enlace.vazao_bytes_s if enlace is not None and not self.conexao.simulada else None,
+            capturas_no_cartao=frozenset(c.arquivo for c in capturas.capturas) if capturas else frozenset(),
+        )
 
     def _pedido_mudou(self, _pedido: PedidoDeCaptura) -> None:
         self.validar()
@@ -466,12 +484,18 @@ class Capturar(QWidget):
         avisos = [p for p in self.problemas if p.nivel == "aviso"]
         if erros:
             nivel = "erro"
-            texto = traduzir("1 problema impede a captura") if len(erros) == 1 else \
-                traduzir("{} problemas impedem a captura").format(len(erros))
+            texto = (
+                traduzir("1 problema impede a captura")
+                if len(erros) == 1
+                else traduzir("{} problemas impedem a captura").format(len(erros))
+            )
         elif avisos:
             nivel = "aviso"
-            texto = traduzir("Pode capturar, com 1 aviso") if len(avisos) == 1 else \
-                traduzir("Pode capturar, com {} avisos").format(len(avisos))
+            texto = (
+                traduzir("Pode capturar, com 1 aviso")
+                if len(avisos) == 1
+                else traduzir("Pode capturar, com {} avisos").format(len(avisos))
+            )
         else:
             nivel, texto = "ok", traduzir("O pedido está certo para capturar")
         self.icone_do_estado.definir(nivel)
@@ -488,23 +512,42 @@ class Capturar(QWidget):
         if pru is None:
             return []
         if pru.codigo == "pru_subindo":
-            return [Problema("placa", "erro", traduzir(
-                "A placa ainda está terminando o boot: a PRU0 aparece perto de 70 s depois de ligar, e a captura "
-                "fica livre sozinha quando ela aparecer."))]
-        return [Problema("placa", "erro", traduzir(
-            "A PRU0 não aparece no remoteproc (o overlay da PRU no /boot/uEnv.txt): veja o Diagnóstico."))]
+            return [
+                Problema(
+                    "placa",
+                    "erro",
+                    traduzir(
+                        "A placa ainda está terminando o boot: a PRU0 aparece perto de 70 s depois de ligar, e a captura "
+                        "fica livre sozinha quando ela aparecer."
+                    ),
+                )
+            ]
+        return [
+            Problema(
+                "placa",
+                "erro",
+                traduzir("A PRU0 não aparece no remoteproc (o overlay da PRU no /boot/uEnv.txt): veja o Diagnóstico."),
+            )
+        ]
 
     def _texto_do_destino(self, p: PedidoDeCaptura, ctx: Contexto) -> str:
         if p.destino == "computador":
-            livre = traduzir(" {} livres aqui.").format(formatar_bytes(ctx.livre_no_computador)) \
-                if ctx.livre_no_computador is not None else ""
-            return traduzir("Sem o limite do cartão. Vai para {}; se a conexão cair, a captura para, e o que chegou "
-                            "fica válido.{}").format(self.pasta_do_destino(), livre)
+            livre = (
+                traduzir(" {} livres aqui.").format(formatar_bytes(ctx.livre_no_computador))
+                if ctx.livre_no_computador is not None
+                else ""
+            )
+            return traduzir(
+                "Sem o limite do cartão. Vai para {}; se a conexão cair, a captura para, e o que chegou fica válido.{}"
+            ).format(self.pasta_do_destino(), livre)
         if ctx.livre_no_cartao is None:
-            return traduzir("Fica na pasta do firmware da placa; depois, a seção Arquivos a traz. Conecte a placa para "
-                            "ver o espaço no cartão.")
-        return traduzir("Fica na pasta do firmware da placa ({} livres no cartão); depois, a seção Arquivos a "
-                        "traz.").format(formatar_bytes(ctx.livre_no_cartao))
+            return traduzir(
+                "Fica na pasta do firmware da placa; depois, a seção Arquivos a traz. Conecte a placa para "
+                "ver o espaço no cartão."
+            )
+        return traduzir(
+            "Fica na pasta do firmware da placa ({} livres no cartão); depois, a seção Arquivos a traz."
+        ).format(formatar_bytes(ctx.livre_no_cartao))
 
     # ------------------------------------------------------------------ conferir antes
 
@@ -604,8 +647,9 @@ class Capturar(QWidget):
         painel = self.painel_do_parcial
         painel.setVisible(bool(self.parciais) or self._recuperando is not None)
         if self._recuperando is not None:
-            self.texto_do_parcial.setText(traduzir("Fechando {}: os blocos inteiros e o CRC deles…").format(
-                self._recuperando.name))
+            self.texto_do_parcial.setText(
+                traduzir("Fechando {}: os blocos inteiros e o CRC deles…").format(self._recuperando.name)
+            )
             self.fechar_o_parcial.setEnabled(False)
             return
         if not self.parciais:
@@ -616,11 +660,14 @@ class Capturar(QWidget):
         except OSError:
             tamanho = "?"
         mais = len(self.parciais) - 1
-        self.texto_do_parcial.setText(traduzir(
-            "{} ({}) parou no meio: o aplicativo fechou durante a captura. Fechá-la guarda os blocos inteiros que "
-            "chegaram, com a marca do fim escrito por este computador, e a põe no projeto.{}").format(
-            primeiro.name[:-len(SUFIXO_PARCIAL)], tamanho,
-            traduzir(" (E mais {}.)").format(mais) if mais else ""))
+        self.texto_do_parcial.setText(
+            traduzir(
+                "{} ({}) parou no meio: o aplicativo fechou durante a captura. Fechá-la guarda os blocos inteiros que "
+                "chegaram, com a marca do fim escrito por este computador, e a põe no projeto.{}"
+            ).format(
+                primeiro.name[: -len(SUFIXO_PARCIAL)], tamanho, traduzir(" (E mais {}.)").format(mais) if mais else ""
+            )
+        )
         self.fechar_o_parcial.setEnabled(True)
 
     def recuperar_o_parcial(self) -> None:
@@ -634,18 +681,18 @@ class Capturar(QWidget):
             try:
                 recuperar(parcial)
                 erro = None
-            except Exception as e:                             # o motor diz ErroSHAN; o disco, OSError
+            except Exception as e:  # o motor diz ErroSHAN; o disco, OSError
                 erro = e
             try:
                 self._recuperou.emit(parcial, erro)
-            except RuntimeError:                               # a seção já foi apagada
+            except RuntimeError:  # a seção já foi apagada
                 pass
 
         threading.Thread(target=fechar, name="recuperar_parcial", daemon=True).start()
 
     def _ao_recuperar(self, parcial: Path, erro) -> None:
         self._recuperando = None
-        final = parcial.with_name(parcial.name[:-len(SUFIXO_PARCIAL)])
+        final = parcial.with_name(parcial.name[: -len(SUFIXO_PARCIAL)])
         if erro is not None:
             self.texto_do_parcial.setText(traduzir("{} não fechou: {}").format(parcial.name, frase(str(erro))))
             self.parciais = [p for p in self.parciais if p != parcial]
@@ -683,8 +730,9 @@ class Capturar(QWidget):
         elif rodando:
             self.capturar.setToolTip(traduzir("Espere a conferência terminar."))
         else:
-            self.capturar.setToolTip(traduzir("Começa a captura com este pedido ({}).").format(
-                resumo_do_pedido(self.formulario.pedido)))
+            self.capturar.setToolTip(
+                traduzir("Começa a captura com este pedido ({}).").format(resumo_do_pedido(self.formulario.pedido))
+            )
         if not self.conexao.conectada:
             dica = traduzir("Conecte uma placa para conferir.")
         elif pd.impede(self.problemas):
@@ -692,9 +740,10 @@ class Capturar(QWidget):
         elif rodando:
             dica = traduzir("Conferindo…")
         else:
-            dica = traduzir("Uma captura curta com este pedido (um bloco, ~{}): o ADC, a integridade e, em cada "
-                            "canal, o nível, a frequência e a faixa que o comporta.").format(
-                formatar_duracao(segundos_da_conferencia(self.formulario.pedido)))
+            dica = traduzir(
+                "Uma captura curta com este pedido (um bloco, ~{}): o ADC, a integridade e, em cada "
+                "canal, o nível, a frequência e a faixa que o comporta."
+            ).format(formatar_duracao(segundos_da_conferencia(self.formulario.pedido)))
         self.conferir.setToolTip(dica)
 
     def _mostrar_a_senha(self) -> None:
@@ -715,9 +764,13 @@ class Capturar(QWidget):
         if c.rodando:
             progresso = c.progresso
             blocos = progresso.bytes_recebidos if progresso is not None else 0
-            self.andamento.setText(traduzir("Conferindo: um bloco a {} (~{}){}").format(
-                formatar_si(c.pedido.taxa_hz, "S/s", 6), formatar_duracao(segundos_da_conferencia(c.pedido)),
-                traduzir(" · {} recebidos").format(formatar_bytes(blocos)) if blocos else "…"))
+            self.andamento.setText(
+                traduzir("Conferindo: um bloco a {} (~{}){}").format(
+                    formatar_si(c.pedido.taxa_hz, "S/s", 6),
+                    formatar_duracao(segundos_da_conferencia(c.pedido)),
+                    traduzir(" · {} recebidos").format(formatar_bytes(blocos)) if blocos else "…",
+                )
+            )
         elif c.estado in ("falhou", "cancelada"):
             self.andamento.setText(frase(c.erro) if c.estado == "falhou" else traduzir("Conferência cancelada."))
         else:
@@ -736,13 +789,22 @@ class Capturar(QWidget):
             self.formulario.definir_sugestoes({})
             return
         self.titulo_da_conferencia.setText(
-            traduzir("Conferência das {}: pronto para capturar").format(hora(feita.feita_em)) if feita.pronta else
-            traduzir("Conferência das {}: {} problema(s)").format(hora(feita.feita_em), max(1, feita.problemas)))
+            traduzir("Conferência das {}: pronto para capturar").format(hora(feita.feita_em))
+            if feita.pronta
+            else traduzir("Conferência das {}: {} problema(s)").format(hora(feita.feita_em), max(1, feita.problemas))
+        )
         linhas = linhas_da_conferencia(feita)
         if _o_que_a_conferencia_mede(feita.pedido) != _o_que_a_conferencia_mede(self.formulario.pedido):
-            linhas.insert(0, Problema("conferencia", "aviso", traduzir("o pedido mudou depois da conferência (os "
-                                                                       "canais, as faixas, a taxa ou o SPI): confira "
-                                                                       "de novo")))
+            linhas.insert(
+                0,
+                Problema(
+                    "conferencia",
+                    "aviso",
+                    traduzir(
+                        "o pedido mudou depois da conferência (os canais, as faixas, a taxa ou o SPI): confira de novo"
+                    ),
+                ),
+            )
         self.lista_da_conferencia.definir(linhas)
         sugeridas = {n: f for n, f in feita.faixas_sugeridas.items() if n in self.formulario.pedido.numeros}
         self.formulario.definir_sugestoes(sugeridas)
@@ -757,28 +819,51 @@ def linhas_da_conferencia(feita: ConferenciaFeita) -> list[Problema]:
     cab = conf.cabecalho
     linhas: list[Problema] = []
     if feita.adc_mudo:
-        linhas.append(Problema("adc", "erro", traduzir("o ADC não está respondendo (amostras todas iguais): a placa de "
-                                                       "aquisição sem alimentação (pelo USB, ela fica desligada: a "
-                                                       "BeagleBone tem de estar na fonte de 5 V) ou os pinos da PRU "
-                                                       "sem configuração")))
+        linhas.append(
+            Problema(
+                "adc",
+                "erro",
+                traduzir(
+                    "o ADC não está respondendo (amostras todas iguais): a placa de "
+                    "aquisição sem alimentação (pelo USB, ela fica desligada: a "
+                    "BeagleBone tem de estar na fonte de 5 V) ou os pinos da PRU "
+                    "sem configuração"
+                ),
+            )
+        )
     atrasadas, sobrescritos, sdo = conf.integridade
     if conf.integra:
         folga = cab.folga_minima_ciclos
-        texto = traduzir("captura íntegra") + (traduzir(", grade exata (folga de {} ciclos)").format(folga)
-                                               if folga is not None else "")
+        texto = traduzir("captura íntegra") + (
+            traduzir(", grade exata (folga de {} ciclos)").format(folga) if folga is not None else ""
+        )
         linhas.append(Problema("integridade", "info", texto))
     else:
-        linhas.append(Problema("integridade", "erro", traduzir("integridade: {} amostras atrasadas, {} buffers "
-                                                               "sobrescritos, {} quadros com ruído no SDO").format(
-            atrasadas, sobrescritos, sdo)))
+        linhas.append(
+            Problema(
+                "integridade",
+                "erro",
+                traduzir(
+                    "integridade: {} amostras atrasadas, {} buffers sobrescritos, {} quadros com ruído no SDO"
+                ).format(atrasadas, sobrescritos, sdo),
+            )
+        )
     divergencias = conf.divergencias
     if divergencias is not None and any(divergencias):
-        linhas.append(Problema("spi", "aviso", traduzir("divergências de leitura no SPI rápido: {} na fase A e {} na "
-                                                        "C").format(*divergencias)))
+        linhas.append(
+            Problema(
+                "spi",
+                "aviso",
+                traduzir("divergências de leitura no SPI rápido: {} na fase A e {} na C").format(*divergencias),
+            )
+        )
     for n in conf.canais:
         if n.parado:
-            linhas.append(Problema("nivel", "erro", traduzir("todas as amostras iguais (o ADC mudo ou a entrada "
-                                                             "saturada)"), n.canal))
+            linhas.append(
+                Problema(
+                    "nivel", "erro", traduzir("todas as amostras iguais (o ADC mudo ou a entrada saturada)"), n.canal
+                )
+            )
             continue
         partes = [traduzir("{}pp no pino").format(formatar_si(n.vpp_v, "V", 4))]
         if n.frequencia_hz is not None:
@@ -788,36 +873,84 @@ def linhas_da_conferencia(feita: ConferenciaFeita) -> list[Problema]:
         partes.append(traduzir("usa {} % da faixa").format(round(100 * n.uso_da_faixa)))
         sugerida = n.faixa_sugerida_v
         if n.satura:
-            texto = traduzir("{} amostras no fundo de escala em {} (saturou)").format(n.saturadas,
-                                                                                     texto_da_faixa(n.faixa_v))
-            texto += (traduzir(": confira em {}, a maior faixa (o pico cortado não diz qual cabe)").format(
-                texto_da_faixa(sugerida)) if sugerida is not None else
-                traduzir(", a maior faixa: o sinal passa do que o ADC lê; reduza-o na sonda ou no divisor"))
+            texto = traduzir("{} amostras no fundo de escala em {} (saturou)").format(
+                n.saturadas, texto_da_faixa(n.faixa_v)
+            )
+            texto += (
+                traduzir(": confira em {}, a maior faixa (o pico cortado não diz qual cabe)").format(
+                    texto_da_faixa(sugerida)
+                )
+                if sugerida is not None
+                else traduzir(", a maior faixa: o sinal passa do que o ADC lê; reduza-o na sonda ou no divisor")
+            )
             linhas.append(Problema("nivel", "erro", texto, n.canal))
             continue
         linhas.append(Problema("nivel", "info", " · ".join(partes), n.canal))
         pico, uso = formatar_si(n.pico_v, "V", 3), round(100 * n.uso_da_faixa)
         if sugerida is not None and sugerida < n.faixa_v:
-            linhas.append(Problema("faixa", "info", traduzir("o pico ({}) cabe em {}: mais resolução").format(
-                pico, texto_da_faixa(sugerida)), n.canal))
+            linhas.append(
+                Problema(
+                    "faixa",
+                    "info",
+                    traduzir("o pico ({}) cabe em {}: mais resolução").format(pico, texto_da_faixa(sugerida)),
+                    n.canal,
+                )
+            )
         elif sugerida is not None:
-            linhas.append(Problema("faixa", "aviso", traduzir("o pico ({}) usa {} % de {}: {} dá a folga de 15 %").format(
-                pico, uso, texto_da_faixa(n.faixa_v), texto_da_faixa(sugerida)), n.canal))
+            linhas.append(
+                Problema(
+                    "faixa",
+                    "aviso",
+                    traduzir("o pico ({}) usa {} % de {}: {} dá a folga de 15 %").format(
+                        pico, uso, texto_da_faixa(n.faixa_v), texto_da_faixa(sugerida)
+                    ),
+                    n.canal,
+                )
+            )
         elif n.sem_folga:
-            linhas.append(Problema("faixa", "aviso", traduzir("o pico ({}) usa {} % de {}, a maior faixa: um surto de "
-                                                              "{} % satura").format(
-                pico, uso, texto_da_faixa(n.faixa_v), max(1, round(100 / n.uso_da_faixa - 100))), n.canal))
+            linhas.append(
+                Problema(
+                    "faixa",
+                    "aviso",
+                    traduzir("o pico ({}) usa {} % de {}, a maior faixa: um surto de {} % satura").format(
+                        pico, uso, texto_da_faixa(n.faixa_v), max(1, round(100 / n.uso_da_faixa - 100))
+                    ),
+                    n.canal,
+                )
+            )
         if n.so_ruido:
-            linhas.append(Problema("nivel", "aviso", traduzir("quase só ruído (menos de 3 LSB rms): o sinal chegou?"),
-                                   n.canal))
+            linhas.append(
+                Problema("nivel", "aviso", traduzir("quase só ruído (menos de 3 LSB rms): o sinal chegou?"), n.canal)
+            )
     if cab.relogio_sincronizado is False:
-        linhas.append(Problema("relogio", "aviso", traduzir("o relógio da placa não está sincronizado por NTP: o "
-                                                            "cabeçalho diz {}").format(
-            time.strftime("%d/%m/%Y %H:%M:%S", time.localtime(cab.timestamp_unix)))))
+        linhas.append(
+            Problema(
+                "relogio",
+                "aviso",
+                traduzir("o relógio da placa não está sincronizado por NTP: o cabeçalho diz {}").format(
+                    time.strftime("%d/%m/%Y %H:%M:%S", time.localtime(cab.timestamp_unix))
+                ),
+            )
+        )
     if conf.disco_quase_cheio:
-        linhas.append(Problema("disco", "aviso", traduzir("o cartão da placa está quase cheio: {} livres").format(
-            formatar_bytes(cab.disco_saida_livre_fim_kib * 1024))))
+        linhas.append(
+            Problema(
+                "disco",
+                "aviso",
+                traduzir("o cartão da placa está quase cheio: {} livres").format(
+                    formatar_bytes(cab.disco_saida_livre_fim_kib * 1024)
+                ),
+            )
+        )
     if conf.pru_sem_acomodacao:
-        linhas.append(Problema("pru", "aviso", traduzir("a PRU é de antes de 11/11/2026 (sem a espera de acomodação do "
-                                                        "ADC): pule o começo das capturas depois de trocar a faixa")))
+        linhas.append(
+            Problema(
+                "pru",
+                "aviso",
+                traduzir(
+                    "a PRU é de antes de 11/11/2026 (sem a espera de acomodação do "
+                    "ADC): pule o começo das capturas depois de trocar a faixa"
+                ),
+            )
+        )
     return linhas

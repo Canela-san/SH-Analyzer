@@ -18,7 +18,7 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass, field
 
-TAXA_DE_REFERENCIA_BYTES_S = 800_000     # 400 kS/s x 2 bytes: quanto disco uma captura gasta por segundo
+TAXA_DE_REFERENCIA_BYTES_S = 800_000  # 400 kS/s x 2 bytes: quanto disco uma captura gasta por segundo
 DIFERENCA_DE_RELOGIO_S = 2.0
 NIVEIS = ("erro", "aviso", "info")
 
@@ -38,7 +38,7 @@ class Problema:
 
     @classmethod
     def de_json(cls, d: dict) -> Problema:
-        nivel = d.get("nivel") if d.get("nivel") in NIVEIS else "aviso"     # um nível novo de um agente mais novo
+        nivel = d.get("nivel") if d.get("nivel") in NIVEIS else "aviso"  # um nível novo de um agente mais novo
         return cls(nivel, str(d.get("codigo") or "desconhecido"), str(d.get("texto") or ""), d.get("correcao") or None)
 
 
@@ -89,7 +89,9 @@ class EstadoDaPlaca:
     enviado_em: float | None = None
 
     @classmethod
-    def de_json(cls, resposta: dict, recebido_em: float | None = None, enviado_em: float | None = None) -> EstadoDaPlaca:
+    def de_json(
+        cls, resposta: dict, recebido_em: float | None = None, enviado_em: float | None = None
+    ) -> EstadoDaPlaca:
         return cls(resposta, recebido_em, enviado_em)
 
     def _campo(self, *chaves):
@@ -163,8 +165,11 @@ class EstadoDaPlaca:
     def pinos(self) -> dict[str, tuple[str | None, str | None]]:
         """Cada pino da PRU: ``(modo de agora, modo que a PRU pede)``."""
         pinos = self._campo("pinos")
-        return {p: (v.get("modo"), v.get("esperado")) for p, v in pinos.items() if isinstance(v, dict)} \
-            if isinstance(pinos, dict) else {}
+        return (
+            {p: (v.get("modo"), v.get("esperado")) for p, v in pinos.items() if isinstance(v, dict)}
+            if isinstance(pinos, dict)
+            else {}
+        )
 
     @property
     def pinos_errados(self) -> list[str]:
@@ -233,8 +238,9 @@ class EstadoDaPlaca:
     def conferencias(self) -> list[Problema]:
         """As conferências que a placa fez (a ``saude``), na ordem dela."""
         if not self.tem_diagnostico:
-            raise ValueError("o diagnóstico vem da saúde da placa: esta é a resposta do estado "
-                             "(use ClienteDoAgente.saude)")
+            raise ValueError(
+                "o diagnóstico vem da saúde da placa: esta é a resposta do estado (use ClienteDoAgente.saude)"
+            )
         return [Problema.de_json(c) for c in self.bruto["conferencias"] if isinstance(c, dict)]
 
     def diagnostico(self, versao_do_aplicativo: str | None = None, agora: float | None = None) -> list[Problema]:
@@ -243,14 +249,27 @@ class EstadoDaPlaca:
         problemas = self.conferencias()
         versao = self.versao_do_firmware
         if versao is not None and versao_do_aplicativo and versao != versao_do_aplicativo:
-            problemas.append(Problema("aviso", "firmware_diferente", f"O firmware da placa ({versao}) não é o deste "
-                                      f"aplicativo ({versao_do_aplicativo}).", "Atualizar o firmware (Manutenção)."))
+            problemas.append(
+                Problema(
+                    "aviso",
+                    "firmware_diferente",
+                    f"O firmware da placa ({versao}) não é o deste aplicativo ({versao_do_aplicativo}).",
+                    "Atualizar o firmware (Manutenção).",
+                )
+            )
         relogio = self.relogio
         diferenca = None if relogio is None else relogio.diferenca_s(agora)
         if diferenca is not None and abs(diferenca) > DIFERENCA_DE_RELOGIO_S:
-            problemas.append(Problema("aviso", "relogio", f"O relógio da placa está {texto_do_desvio(diferenca)} em "
-                                      "relação ao do computador (ela não tem bateria de RTC): a hora gravada nas "
-                                      "capturas sai errada.", "Acertar o relógio pelo do computador."))
+            problemas.append(
+                Problema(
+                    "aviso",
+                    "relogio",
+                    f"O relógio da placa está {texto_do_desvio(diferenca)} em "
+                    "relação ao do computador (ela não tem bateria de RTC): a hora gravada nas "
+                    "capturas sai errada.",
+                    "Acertar o relógio pelo do computador.",
+                )
+            )
         return _ordenar(problemas)
 
     def pronta_para_capturar(self, versao_do_aplicativo: str | None = None, agora: float | None = None) -> bool:
@@ -270,13 +289,20 @@ class RelogioDaPlaca:
     desde_o_inicio_s: float | None = None
 
     @classmethod
-    def de_json(cls, dados: dict, recebido_em: float | None = None,
-                enviado_em: float | None = None) -> RelogioDaPlaca | None:
+    def de_json(
+        cls, dados: dict, recebido_em: float | None = None, enviado_em: float | None = None
+    ) -> RelogioDaPlaca | None:
         if not isinstance(dados.get("utc"), (int, float)):
             return None
         desde = dados.get("desde_o_inicio_s")
-        return cls(float(dados["utc"]), dados.get("sincronizado"), dados.get("fonte"), recebido_em, enviado_em,
-                   float(desde) if isinstance(desde, (int, float)) else None)
+        return cls(
+            float(dados["utc"]),
+            dados.get("sincronizado"),
+            dados.get("fonte"),
+            recebido_em,
+            enviado_em,
+            float(desde) if isinstance(desde, (int, float)) else None,
+        )
 
     @property
     def limites_s(self) -> tuple[float, float] | None:
@@ -318,8 +344,12 @@ class CapturaNaPlaca:
     @classmethod
     def de_json(cls, dados: dict) -> CapturaNaPlaca:
         cabecalho = dados.get("cabecalho")
-        return cls(str(dados.get("arquivo")), int(dados.get("bytes") or 0), float(dados.get("modificado") or 0.0),
-                   cabecalho if isinstance(cabecalho, dict) else None)
+        return cls(
+            str(dados.get("arquivo")),
+            int(dados.get("bytes") or 0),
+            float(dados.get("modificado") or 0.0),
+            cabecalho if isinstance(cabecalho, dict) else None,
+        )
 
     @property
     def titulo(self) -> str | None:
@@ -371,8 +401,9 @@ class CapturaNaPlaca:
             problemas.append("sem o cabeçalho final: a captura foi interrompida, ou ainda está gravando")
         elif c.get("completa") is False:
             esperado = c.get("bytes_esperados")
-            problemas.append(f"o arquivo tem {self.bytes} bytes, e o cabeçalho diz {esperado}: cortado, ou com outro "
-                             "grudado")
+            problemas.append(
+                f"o arquivo tem {self.bytes} bytes, e o cabeçalho diz {esperado}: cortado, ou com outro grudado"
+            )
         if c.get("buffers_sobrescritos"):
             problemas.append(f"{c['buffers_sobrescritos']} buffer(s) sobrescrito(s): amostras perdidas")
         if c.get("amostras_atrasadas"):
@@ -399,9 +430,13 @@ class ColetaNaPlaca:
 
     @classmethod
     def de_json(cls, dados: dict) -> ColetaNaPlaca:
-        return cls(str(dados.get("arquivo")), tuple(dados.get("colunas") or ()),
-                   tuple(tuple(linha) for linha in dados.get("linhas") or ()), bool(dados.get("cortado")),
-                   dados.get("modificado"))
+        return cls(
+            str(dados.get("arquivo")),
+            tuple(dados.get("colunas") or ()),
+            tuple(tuple(linha) for linha in dados.get("linhas") or ()),
+            bool(dados.get("cortado")),
+            dados.get("modificado"),
+        )
 
     @property
     def pasta(self) -> str:
@@ -422,9 +457,12 @@ class CapturasDaPlaca:
 
     @classmethod
     def de_json(cls, resposta: dict) -> CapturasDaPlaca:
-        return cls(str(resposta.get("pasta")), resposta.get("total"),
-                   tuple(CapturaNaPlaca.de_json(c) for c in resposta.get("capturas") or () if isinstance(c, dict)),
-                   tuple(ColetaNaPlaca.de_json(c) for c in resposta.get("coletas") or () if isinstance(c, dict)))
+        return cls(
+            str(resposta.get("pasta")),
+            resposta.get("total"),
+            tuple(CapturaNaPlaca.de_json(c) for c in resposta.get("capturas") or () if isinstance(c, dict)),
+            tuple(ColetaNaPlaca.de_json(c) for c in resposta.get("coletas") or () if isinstance(c, dict)),
+        )
 
     @property
     def existe(self) -> bool:
@@ -439,8 +477,8 @@ class CapturasDaPlaca:
 @dataclass(frozen=True)
 class LinhaDeLog:
     utc: float | None
-    nivel: int | None                     # o do syslog: 0 (emerg) a 7 (debug); 3 e menos são erros
-    origem: str | None                    # "kernel", ou o programa
+    nivel: int | None  # o do syslog: 0 (emerg) a 7 (debug); 3 e menos são erros
+    origem: str | None  # "kernel", ou o programa
     texto: str
 
     @classmethod

@@ -28,14 +28,18 @@ def cadeia_do_g1():
     """A cadeia do G1 com a cadeia ligada: a correção de sonda (o perfil que a captura registra) e um passa-altas de
     2 kHz, de 4ª ordem (a jornada típica dos supraharmônicos)."""
     from ..dados.cadeia import Cadeia, CorrecaoSonda, Filtro
+
     return Cadeia((CorrecaoSonda(), Filtro("passa_altas", (2000.0,), 4)))
 
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("--cadeia", action="store_true",
-                   help="liga em cada traço a correção de sonda e um passa-altas de 2 kHz, e mede durante e depois "
-                        "das materializações")
+    p.add_argument(
+        "--cadeia",
+        action="store_true",
+        help="liga em cada traço a correção de sonda e um passa-altas de 2 kHz, e mede durante e depois "
+        "das materializações",
+    )
     args = p.parse_args(argv)
     pasta = Path(tempfile.mkdtemp(prefix="sh-analyzer-g1-"))
     os.environ["SH_ANALYZER_CONFIG"] = str(pasta / "config")
@@ -60,8 +64,13 @@ def main(argv: list[str] | None = None) -> int:
     t = np.arange(n) / 200_000
     sys.stderr.write("gerando a captura de 1 minuto...\n")
     sondas = ("sonda_teste", "sonda_teste") if args.cadeia else ("", "")
-    caminho = escrever_bin(pasta / "um_minuto.bin", [np.sin(2 * np.pi * 60 * t), np.cos(2 * np.pi * 60 * t)],
-                           grandezas=(0, 1), sondas=sondas, versao=9)
+    caminho = escrever_bin(
+        pasta / "um_minuto.bin",
+        [np.sin(2 * np.pi * 60 * t), np.cos(2 * np.pi * 60 * t)],
+        grandezas=(0, 1),
+        sondas=sondas,
+        versao=9,
+    )
     if args.cadeia:
         preferencias.mudar_pasta("sondas", escrever_perfil_sonda(pasta / "sondas").parent)
     janela = JanelaPrincipal()
@@ -90,7 +99,7 @@ def main(argv: list[str] | None = None) -> int:
     def em_curso() -> tuple[int, int]:
         """As materializações dos traços que rodam e as que esperam a vez (rodam uma de cada vez)."""
         v = vista()
-        estados = {v.materializacoes.estado_de(t) for t in v.itens} - {None}     # uma por canal e cadeia
+        estados = {v.materializacoes.estado_de(t) for t in v.itens} - {None}  # uma por canal e cadeia
         pendentes = [e for e in estados if e.pronta is None and not e.erro]
         na_fila = sum(1 for e in pendentes if e.na_fila)
         return len(pendentes) - na_fila, na_fila
@@ -102,11 +111,14 @@ def main(argv: list[str] | None = None) -> int:
         if aquecer:
             navegar.percorrer_zoom(app, v.grafico, item, len(canal.amostras), canal.taxa_hz)
         mediana, p95 = navegar.resumo_dos_quadros(
-            navegar.percorrer_zoom(app, v.grafico, item, len(canal.amostras), canal.taxa_hz))
+            navegar.percorrer_zoom(app, v.grafico, item, len(canal.amostras), canal.taxa_hz)
+        )
         dpr = v.grafico.devicePixelRatioF()
-        sys.stdout.write(f"vista de tempo, 8 faixas{como}, área de {v.grafico.width()} x {v.grafico.height()} px "
-                         f"(escala {dpr:g}): mediana {mediana * 1e3:.1f} ms, p95 {p95 * 1e3:.1f} ms -> "
-                         f"G1 {'aprovado' if p95 <= 0.016 else 'REPROVADO'}\n")
+        sys.stdout.write(
+            f"vista de tempo, 8 faixas{como}, área de {v.grafico.width()} x {v.grafico.height()} px "
+            f"(escala {dpr:g}): mediana {mediana * 1e3:.1f} ms, p95 {p95 * 1e3:.1f} ms -> "
+            f"G1 {'aprovado' if p95 <= 0.016 else 'REPROVADO'}\n"
+        )
 
     def percorrer():
         if not args.cadeia:

@@ -63,9 +63,11 @@ GESTOS = (
     ("Ligar os cursores; mover o ativo", "C; setas (Shift: 10 amostras); Esc solta e as setas andam o gráfico"),
     ("Plotar um canal", "Duplo clique no canal, no painel do projeto"),
     ("Abrir a barra de anotação (as formas, os textos, a caneta)", "A"),
-    ("As ferramentas de anotação (com a barra aberta)",
-     "V escolher, T texto, S seta, L linha, R retângulo, O elipse, G região, D cota, H nível, M marcador, P caneta, "
-     "K marca-texto, E borracha"),
+    (
+        "As ferramentas de anotação (com a barra aberta)",
+        "V escolher, T texto, S seta, L linha, R retângulo, O elipse, G região, D cota, H nível, M marcador, P caneta, "
+        "K marca-texto, E borracha",
+    ),
     ("Mover, esticar e mudar o texto de uma anotação", "Arrastar ela ou as alças; duplo clique no texto"),
     ("Duplicar, mudar a ordem, tirar a anotação escolhida", "Ctrl+D; Ctrl+] e Ctrl+[; Del"),
     ("Abrir o caderno de notas", "Ctrl+Shift+N"),
@@ -206,8 +208,9 @@ class PaletaDeComandos(AparecerEsmaecendo, QFrame):
             if not r.acao.isEnabled():
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEnabled)
             self.lista.addItem(item)
-        primeira = next((i for i in range(self.lista.count())
-                         if self.lista.item(i).flags() & Qt.ItemFlag.ItemIsEnabled), None)
+        primeira = next(
+            (i for i in range(self.lista.count()) if self.lista.item(i).flags() & Qt.ItemFlag.ItemIsEnabled), None
+        )
         if primeira is not None:
             self.lista.setCurrentRow(primeira)
         altura = self.lista.sizeHintForRow(0) if self.lista.count() else 24
@@ -234,7 +237,7 @@ class PaletaDeComandos(AparecerEsmaecendo, QFrame):
         if objeto is self.campo and evento.type() == QEvent.Type.KeyPress:
             tecla = evento.key()
             if tecla in (Qt.Key.Key_Down, Qt.Key.Key_Up, Qt.Key.Key_PageDown, Qt.Key.Key_PageUp):
-                self.lista.keyPressEvent(evento)          # as setas andam na lista sem tirar o foco do campo
+                self.lista.keyPressEvent(evento)  # as setas andam na lista sem tirar o foco do campo
                 return True
             if tecla in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
                 self.executar()
@@ -255,8 +258,10 @@ class DialogoDeAtalhos(AparecerEsmaecendo, QDialog):
         super().__init__(parent)
         self.setWindowTitle(self.tr("Atalhos do teclado e do mouse"))
         self.resize(560, 520)
-        linhas = sorted(((r.texto, atalho_de(r.acao)) for r in buscar(acoes, "") if atalho_de(r.acao)),
-                        key=lambda par: normalizar(par[0]))
+        linhas = sorted(
+            ((r.texto, atalho_de(r.acao)) for r in buscar(acoes, "") if atalho_de(r.acao)),
+            key=lambda par: normalizar(par[0]),
+        )
         linhas += [(self.tr(a), self.tr(g)) for a, g in GESTOS]
         self.tabela = QTableWidget(len(linhas), 2)
         self.tabela.setObjectName("tabela_de_atalhos")

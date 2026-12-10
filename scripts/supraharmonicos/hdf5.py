@@ -33,16 +33,26 @@ log = logging.getLogger(__name__)
 # 4.1 Modo de exportação HDF5
 # ---------------------------------------------------------------------------
 
-def exportar_hdf5(caminho_bin: Path, caminho_h5: Path, formato: str,
-                   canais: list[int], cabecalho: CabecalhoArquivo | None,
-                   faixas: list[float], ganhos: list[float], offsets: list[float],
-                   incluir_tensao: bool, offset_amostras: int,
-                   inicio: int, fim: int | None,
-                   tamanho_chunk: int = TAMANHO_CHUNK_PADRAO,
-                   grandeza_por_canal: list[int] | None = None,
-                   sonda_id_por_canal: list[str] | None = None,
-                   versao_codigo: str | None = None,
-                   perfis_por_canal: dict[int, PerfilSonda] | None = None) -> tuple[int, int]:
+
+def exportar_hdf5(
+    caminho_bin: Path,
+    caminho_h5: Path,
+    formato: str,
+    canais: list[int],
+    cabecalho: CabecalhoArquivo | None,
+    faixas: list[float],
+    ganhos: list[float],
+    offsets: list[float],
+    incluir_tensao: bool,
+    offset_amostras: int,
+    inicio: int,
+    fim: int | None,
+    tamanho_chunk: int = TAMANHO_CHUNK_PADRAO,
+    grandeza_por_canal: list[int] | None = None,
+    sonda_id_por_canal: list[str] | None = None,
+    versao_codigo: str | None = None,
+    perfis_por_canal: dict[int, PerfilSonda] | None = None,
+) -> tuple[int, int]:
     """Converte 'caminho_bin' para HDF5 em 'caminho_h5'.
 
     'grandeza_por_canal'/'sonda_id_por_canal' (opcionais, na mesma ordem de
@@ -167,7 +177,10 @@ def exportar_hdf5(caminho_bin: Path, caminho_h5: Path, formato: str,
             _gravar_perfil(f5, canal, perfil)
 
         dataset_bruto = f5.create_dataset(
-            "amostras", shape=(n_linhas_total, num_canais), dtype=dtype, chunks=True,
+            "amostras",
+            shape=(n_linhas_total, num_canais),
+            dtype=dtype,
+            chunks=True,
         )
         dataset_bruto.attrs["descricao"] = (
             "Amostras brutas (códigos do ADC, sem calibração). Linha = 1 "
@@ -178,7 +191,10 @@ def exportar_hdf5(caminho_bin: Path, caminho_h5: Path, formato: str,
         dataset_tensao = None
         if incluir_tensao:
             dataset_tensao = f5.create_dataset(
-                "tensao_v", shape=(n_linhas_total, num_canais), dtype=np.float32, chunks=True,
+                "tensao_v",
+                shape=(n_linhas_total, num_canais),
+                dtype=np.float32,
+                chunks=True,
             )
             dataset_tensao.attrs["descricao"] = (
                 "Amostras calibradas em Volts (faixa/ganho/offset por canal "
@@ -214,22 +230,21 @@ def exportar_hdf5(caminho_bin: Path, caminho_h5: Path, formato: str,
             n_linhas_bloco = len(bloco_bruto) // num_canais
             matriz_bloco = bloco_bruto.reshape(n_linhas_bloco, num_canais)
 
-            dataset_bruto[linha_atual: linha_atual + n_linhas_bloco, :] = matriz_bloco
+            dataset_bruto[linha_atual : linha_atual + n_linhas_bloco, :] = matriz_bloco
 
             if incluir_tensao:
-                assert dataset_tensao is not None                     # criado acima, com a tensão
+                assert dataset_tensao is not None  # criado acima, com a tensão
                 tensao_bloco = np.empty((n_linhas_bloco, num_canais), dtype=np.float32)
                 for i in range(num_canais):
                     tensao_bloco[:, i] = converter_para_tensao(
                         matriz_bloco[:, i], faixas[i], ganhos[i], formato, offsets[i]
                     )
-                dataset_tensao[linha_atual: linha_atual + n_linhas_bloco, :] = tensao_bloco
+                dataset_tensao[linha_atual : linha_atual + n_linhas_bloco, :] = tensao_bloco
 
             linha_atual += n_linhas_bloco
 
         assert linha_atual == n_linhas_total, (
-            "número de linhas escritas não bate com n_linhas_total -- bug na "
-            "lógica de particionamento em blocos"
+            "número de linhas escritas não bate com n_linhas_total -- bug na lógica de particionamento em blocos"
         )
 
     return n_linhas_total, num_canais
@@ -272,8 +287,13 @@ LIMITE_DO_HDF5_EM_MEMORIA = 2 << 30
 """Bytes de amostras que :func:`ler_hdf5` aceita: o ``/amostras`` é em blocos (``chunks``), sem um mapa direto no
 arquivo como o memmap do ``.bin``, e vai inteiro para a memória. Um maior pede o ``.bin`` de origem."""
 
-_ATRIBUTOS_DA_EXPORTACAO = ("canais_ordem", "formato_amostra", "faixa_v_por_canal", "ganho_por_canal",
-                            "offset_v_por_canal")
+_ATRIBUTOS_DA_EXPORTACAO = (
+    "canais_ordem",
+    "formato_amostra",
+    "faixa_v_por_canal",
+    "ganho_por_canal",
+    "offset_v_por_canal",
+)
 
 
 @dataclass(frozen=True)
@@ -281,19 +301,19 @@ class ConteudoHdf5:
     """O que um ``.h5`` de :func:`exportar_hdf5` traz para usar as amostras de novo, como foi gravado: as listas por
     canal vão na ordem de ``canais`` (a da intercalação)."""
 
-    amostras: np.ndarray           # (n_linhas * n_canais,): intercaladas como no .bin, em memória
+    amostras: np.ndarray  # (n_linhas * n_canais,): intercaladas como no .bin, em memória
     formato: str
     canais: list[int]
-    faixas: list[float]            # o --faixa, o --ganho e o --offset com que as amostras foram exportadas
+    faixas: list[float]  # o --faixa, o --ganho e o --offset com que as amostras foram exportadas
     ganhos: list[float]
     offsets: list[float]
-    grandezas: list[int] | None    # as resolvidas na exportação (None num .h5 que não as grava)
+    grandezas: list[int] | None  # as resolvidas na exportação (None num .h5 que não as grava)
     cabecalho_bruto: bytes | None  # o cabeçalho do .bin de origem, byte a byte (None num exportado de um legado)
     arquivo_origem: str
-    trecho: tuple[int, int]        # [início, fim) em amostras brutas do .bin de origem
+    trecho: tuple[int, int]  # [início, fim) em amostras brutas do .bin de origem
     versao_codigo: str | None
-    taxa_total_hz: float | None = None   # a taxa gravada (os dados importados, importacao.gravar_como_captura)
-    importado_de: str | None = None      # a origem dos dados importados (osciloscópio, WAV, COMTRADE...)
+    taxa_total_hz: float | None = None  # a taxa gravada (os dados importados, importacao.gravar_como_captura)
+    importado_de: str | None = None  # a origem dos dados importados (osciloscópio, WAV, COMTRADE...)
 
 
 def ler_cabecalho_bruto(caminho: Path) -> bytes | None:
@@ -317,8 +337,9 @@ def ler_hdf5(caminho: Path, *, limite_bytes: int = LIMITE_DO_HDF5_EM_MEMORIA) ->
             dataset = f5.get("amostras")
             faltam = [nome for nome in _ATRIBUTOS_DA_EXPORTACAO if nome not in f5.attrs]
             if not isinstance(dataset, h5py.Dataset) or dataset.ndim != 2 or faltam:
-                falta = ", ".join((["/amostras"] if not isinstance(dataset, h5py.Dataset) or dataset.ndim != 2
-                                   else []) + faltam)
+                falta = ", ".join(
+                    (["/amostras"] if not isinstance(dataset, h5py.Dataset) or dataset.ndim != 2 else []) + faltam
+                )
                 raise ErroSHAN(f"'{caminho}' não é um .h5 do adc_tool --export-hdf5 (falta: {falta}).")
             attrs = f5.attrs
             formato = str(attrs["formato_amostra"])
@@ -326,18 +347,23 @@ def ler_hdf5(caminho: Path, *, limite_bytes: int = LIMITE_DO_HDF5_EM_MEMORIA) ->
                 raise ErroSHAN(f"'{caminho}': as amostras são {dataset.dtype}, e o formato gravado é {formato!r}.")
             # O h5py tipa os atributos com o Empty dele; os do adc_tool são sempre números ou listas deles.
             canais = [int(c) for c in np.atleast_1d(cast(np.ndarray, attrs["canais_ordem"]))]
-            por_canal = {nome: [float(v) for v in np.atleast_1d(cast(np.ndarray, attrs[nome]))]
-                         for nome in ("faixa_v_por_canal", "ganho_por_canal", "offset_v_por_canal")}
+            por_canal = {
+                nome: [float(v) for v in np.atleast_1d(cast(np.ndarray, attrs[nome]))]
+                for nome in ("faixa_v_por_canal", "ganho_por_canal", "offset_v_por_canal")
+            }
             n_linhas, n_colunas = dataset.shape
             if len(canais) != n_colunas or any(len(v) != n_colunas for v in por_canal.values()):
-                raise ErroSHAN(f"'{caminho}': {n_colunas} coluna(s) em /amostras, mas {len(canais)} canal(is) em "
-                               f"'canais_ordem'.")
+                raise ErroSHAN(
+                    f"'{caminho}': {n_colunas} coluna(s) em /amostras, mas {len(canais)} canal(is) em 'canais_ordem'."
+                )
             if n_linhas == 0:
                 raise ErroSHAN(f"'{caminho}' não tem amostras.")
             if dataset.size * dataset.dtype.itemsize > limite_bytes:
-                raise ErroSHAN(f"'{caminho}': {dataset.size * dataset.dtype.itemsize / 1e9:.1f} GB de amostras, mais "
-                               f"do que cabe abrir na memória ({limite_bytes / 1e9:.1f} GB). Abra o .bin de origem "
-                               f"('{attrs.get('arquivo_origem', '?')}').")
+                raise ErroSHAN(
+                    f"'{caminho}': {dataset.size * dataset.dtype.itemsize / 1e9:.1f} GB de amostras, mais "
+                    f"do que cabe abrir na memória ({limite_bytes / 1e9:.1f} GB). Abra o .bin de origem "
+                    f"('{attrs.get('arquivo_origem', '?')}')."
+                )
             grandezas = attrs.get("grandeza_por_canal")
             bruto = f5.get("cabecalho_bruto")
             inicio = int(attrs.get("trecho_inicio_amostra_bruta", 0))
@@ -349,8 +375,9 @@ def ler_hdf5(caminho: Path, *, limite_bytes: int = LIMITE_DO_HDF5_EM_MEMORIA) ->
                 ganhos=por_canal["ganho_por_canal"],
                 offsets=por_canal["offset_v_por_canal"],
                 grandezas=None if grandezas is None else [int(g) for g in np.atleast_1d(grandezas)],
-                cabecalho_bruto=(np.asarray(bruto[()], dtype=np.uint8).tobytes() if isinstance(bruto, h5py.Dataset)
-                                 else None),
+                cabecalho_bruto=(
+                    np.asarray(bruto[()], dtype=np.uint8).tobytes() if isinstance(bruto, h5py.Dataset) else None
+                ),
                 arquivo_origem=str(attrs.get("arquivo_origem", "")),
                 trecho=(inicio, int(attrs.get("trecho_fim_amostra_bruta", inicio + n_linhas * n_colunas))),
                 versao_codigo=str(attrs["versao_codigo"]) if "versao_codigo" in attrs else None,
@@ -363,8 +390,18 @@ def ler_hdf5(caminho: Path, *, limite_bytes: int = LIMITE_DO_HDF5_EM_MEMORIA) ->
         raise ErroSHAN(f"'{caminho}' não é um HDF5 legível ({e}).") from None
 
 
-def gravar_amostras_importadas(destino: Path, codigos: np.ndarray, *, faixas, offsets, grandezas,
-                               taxa_total_hz: float, nomes, origem: str, versao_codigo: str = "") -> Path:
+def gravar_amostras_importadas(
+    destino: Path,
+    codigos: np.ndarray,
+    *,
+    faixas,
+    offsets,
+    grandezas,
+    taxa_total_hz: float,
+    nomes,
+    origem: str,
+    versao_codigo: str = "",
+) -> Path:
     """O ``.h5`` dos dados de fora (``importacao.gravar_como_captura``): os ``codigos`` ``int16`` (uma coluna por
     canal) no leiaute do ``--export-hdf5``, com a calibração de cada canal (ganho 1), a taxa total e a origem nos
     atributos (:func:`ler_hdf5` os devolve em ``taxa_total_hz`` e ``importado_de``). Gravado inteiro ou nada (um

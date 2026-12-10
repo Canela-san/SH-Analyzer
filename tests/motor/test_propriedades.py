@@ -91,7 +91,7 @@ def test_qualquer_bit_trocado_no_cabecalho_e_percebido(campos, dados):
     bruto[posicao] ^= 1 << dados.draw(st.integers(0, 7))
     try:
         trocado = interpretar_cabecalho(bytes(bruto), "propriedade")
-    except Exception:                                 # noqa: BLE001 (recusar o arquivo também percebe a troca)
+    except Exception:  # noqa: BLE001 (recusar o arquivo também percebe a troca)
         return
     assert trocado is None or not trocado.crc32_valido
 
@@ -109,13 +109,17 @@ def _valor_do_campo(campo):
 
 @st.composite
 def _campos_da_tabela(draw, campos):
-    return {c.nome: draw(_valor_do_campo(c)) if c.contagem == 1
-            else tuple(draw(st.lists(_valor_do_campo(c), min_size=c.contagem, max_size=c.contagem)))
-            for c in campos}
+    return {
+        c.nome: draw(_valor_do_campo(c))
+        if c.contagem == 1
+        else tuple(draw(st.lists(_valor_do_campo(c), min_size=c.contagem, max_size=c.contagem)))
+        for c in campos
+    }
 
 
 def _partes_do_formato():
     from supraharmonicos import formato_shan as shan
+
     return [*shan.LEIAUTES.values(), shan.EXTENSAO_V9, shan.RESERVA_V9]
 
 
@@ -123,6 +127,7 @@ def _partes_do_formato():
 def test_a_tabela_do_formato_le_o_que_escreve(parte):
     """EST-05: cada versão (e a extensão e a reserva da v9) escrita pela tabela e lida de volta dá os mesmos campos."""
     from supraharmonicos import formato_shan as shan
+
     indice, valores = parte
     campos = _partes_do_formato()[indice]
     bruto = shan.escrever(campos, valores)
@@ -135,6 +140,7 @@ def test_os_bytes_de_qualquer_cabecalho_voltam_iguais(indice, dados):
     """E o contrário: quaisquer bytes, lidos pela tabela e escritos de novo, voltam iguais, bit a bit (nada se perde
     na leitura, nem um NaN de um campo de ponto flutuante)."""
     from supraharmonicos import formato_shan as shan
+
     campos = _partes_do_formato()[indice]
     bruto = dados.draw(st.binary(min_size=shan.tamanho(campos), max_size=shan.tamanho(campos)))
     assert shan.escrever(campos, shan.ler(campos, bruto)) == bruto
@@ -145,6 +151,7 @@ def test_o_cabecalho_escrito_pela_tabela_e_lido_pelo_aplicativo(versao, dados):
     """Um cabeçalho de qualquer versão montado pela tabela, com o CRC certo, é lido pelo ``interpretar_cabecalho`` com
     os mesmos números (os campos que não são texto nem convertidos)."""
     from supraharmonicos import formato_shan as shan
+
     campos = shan.leiaute(versao)
     valores = dados.draw(_campos_da_tabela(campos))
     valores.update(magic=b"SHAN", versao_cabecalho=versao, num_canais=dados.draw(st.integers(0, 8)), header_crc32=0)
@@ -157,8 +164,17 @@ def test_o_cabecalho_escrito_pela_tabela_e_lido_pelo_aplicativo(versao, dados):
     c = interpretar_cabecalho(bytes(bruto), "propriedade")
     assert c is not None and c.crc32_valido and c.versao_cabecalho == versao
     k = valores["num_canais"]
-    for nome in ("timestamp_unix", "frequencia_hz", "auto_seq_mask", "samples_per_buffer", "bytes_por_amostra",
-                 "pru_clock_hz", "sample_period_ticks", "blocos_gravados", "total_amostras_gravadas"):
+    for nome in (
+        "timestamp_unix",
+        "frequencia_hz",
+        "auto_seq_mask",
+        "samples_per_buffer",
+        "bytes_por_amostra",
+        "pru_clock_hz",
+        "sample_period_ticks",
+        "blocos_gravados",
+        "total_amostras_gravadas",
+    ):
         assert getattr(c, nome) == valores[nome], nome
     assert c.lista_canais == tuple(valores["lista_canais"][:k])
     if versao >= 2:
@@ -166,8 +182,9 @@ def test_o_cabecalho_escrito_pela_tabela_e_lido_pelo_aplicativo(versao, dados):
 
 
 # ---------------------------------------------------------------------------------------------------- a conversão
-@given(st.sampled_from(("uint16", "int16")), st.integers(0, 2**32 - 1), st.integers(1, 3000),
-       st.sampled_from((1, 2, 3, 8)))
+@given(
+    st.sampled_from(("uint16", "int16")), st.integers(0, 2**32 - 1), st.integers(1, 3000), st.sampled_from((1, 2, 3, 8))
+)
 def test_bin_para_csv_e_de_volta_da_os_mesmos_bytes(formato, semente, n, canais):
     tipo = np.uint16 if formato == "uint16" else np.int16
     info = np.iinfo(tipo)
@@ -176,14 +193,29 @@ def test_bin_para_csv_e_de_volta_da_os_mesmos_bytes(formato, semente, n, canais)
         original, csv, volta = Path(pasta) / "a.bin", Path(pasta) / "a.csv", Path(pasta) / "b.bin"
         codigos.tofile(original)
         lista = list(range(canais))
-        bin_para_csv(original, csv, formato, 0, None, True, lista, [20.48] * canais, [1.0] * canais,
-                     [10.24 if formato == "uint16" else 0.0] * canais, tamanho_chunk=777)
+        bin_para_csv(
+            original,
+            csv,
+            formato,
+            0,
+            None,
+            True,
+            lista,
+            [20.48] * canais,
+            [1.0] * canais,
+            [10.24 if formato == "uint16" else 0.0] * canais,
+            tamanho_chunk=777,
+        )
         csv_para_bin(csv, volta, formato, 0, None, tamanho_chunk=555)
         assert volta.read_bytes() == original.read_bytes()
 
 
-@given(st.sampled_from(("uint16", "int16")), st.integers(0, 2**32 - 1), st.sampled_from((5.12, 10.24, 20.48)),
-       st.floats(1e-3, 1e3))
+@given(
+    st.sampled_from(("uint16", "int16")),
+    st.integers(0, 2**32 - 1),
+    st.sampled_from((5.12, 10.24, 20.48)),
+    st.floats(1e-3, 1e3),
+)
 def test_codigos_para_volts_e_de_volta_dao_os_mesmos_codigos(formato, semente, faixa, ganho):
     tipo = np.uint16 if formato == "uint16" else np.int16
     info = np.iinfo(tipo)
@@ -194,7 +226,7 @@ def test_codigos_para_volts_e_de_volta_dao_os_mesmos_codigos(formato, semente, f
     de_volta = np.rint((volts / ganho + offset) * escala).astype(np.int64)
     assert np.array_equal(de_volta, codigos.astype(np.int64))
     ordem = np.argsort(codigos, kind="stable")
-    assert np.all(np.diff(volts[ordem]) >= 0)                 # monótona: mais código, mais tensão
+    assert np.all(np.diff(volts[ordem]) >= 0)  # monótona: mais código, mais tensão
 
 
 # ---------------------------------------------------------------------------------------------------- o espectro
@@ -202,8 +234,9 @@ def _psd(db: np.ndarray) -> np.ndarray:
     return 10.0 ** (db / 10.0)
 
 
-@given(st.integers(0, 2**32 - 1), st.integers(16, 4096), st.floats(1e-2, 1e3), st.floats(-1e3, 1e3),
-       st.floats(1e3, 1e6))
+@given(
+    st.integers(0, 2**32 - 1), st.integers(16, 4096), st.floats(1e-2, 1e3), st.floats(-1e3, 1e3), st.floats(1e3, 1e6)
+)
 def test_parseval_na_fft_retangular(semente, n, escala, media, fs):
     """A soma da densidade (modo ruído) vezes a resolução é a variância do sinal: a energia não some nem aparece."""
     x = _sinal(semente, n, escala, media)
@@ -224,8 +257,12 @@ def test_parseval_com_qualquer_janela(semente, n, janela, beta):
     assert np.sum(_psd(db)) * fs / n == pytest.approx(np.sum(janelado**2) / np.sum(w**2), rel=1e-9)
 
 
-@given(st.integers(0, 2**32 - 1), st.integers(64, 6000), st.sampled_from((500.0, 1000.0, 2500.0)),
-       st.sampled_from((0.0, 0.25, 0.5, 0.75)))
+@given(
+    st.integers(0, 2**32 - 1),
+    st.integers(64, 6000),
+    st.sampled_from((500.0, 1000.0, 2500.0)),
+    st.sampled_from((0.0, 0.25, 0.5, 0.75)),
+)
 def test_parseval_no_welch(semente, n, resolucao, sobreposicao):
     """No Welch retangular: a média das variâncias dos segmentos que ele de fato usou."""
     fs = 100_000.0
@@ -234,13 +271,19 @@ def test_parseval_no_welch(semente, n, resolucao, sobreposicao):
     assume(n >= segmento)
     _, db, n_segmentos = calcular_espectro_welch(x, fs, "boxcar", 0.0, resolucao, sobreposicao, modo="ruido")
     passo = max(1, int(round(segmento * (1.0 - sobreposicao))))
-    variancias = [np.var(x[i * passo:i * passo + segmento]) for i in range(n_segmentos)]
+    variancias = [np.var(x[i * passo : i * passo + segmento]) for i in range(n_segmentos)]
     assert n_segmentos == (n - segmento) // passo + 1
     assert np.sum(_psd(db)) * fs / segmento == pytest.approx(np.mean(variancias), rel=1e-9)
 
 
-@given(st.integers(0, 2**32 - 1), st.integers(16, 2048), st.floats(1e-3, 1e3), st.booleans(),
-       st.sampled_from(JANELAS), st.sampled_from(("tom", "ruido")))
+@given(
+    st.integers(0, 2**32 - 1),
+    st.integers(16, 2048),
+    st.floats(1e-3, 1e3),
+    st.booleans(),
+    st.sampled_from(JANELAS),
+    st.sampled_from(("tom", "ruido")),
+)
 def test_o_espectro_e_linear_na_amplitude(semente, n, fator, negativo, janela, modo):
     """Multiplicar o sinal por a soma 20·log10|a| dB em cada bin (fora do piso numérico)."""
     x = _sinal(semente, n, 1.0)
@@ -286,8 +329,14 @@ def test_o_filtro_projetado_e_estavel(filtro):
 
 
 # ---------------------------------------------------------------------------------------------------- a compactação
-@given(st.integers(0, 4096), st.integers(2, 8), st.integers(1, 3000), st.integers(0, 300), st.integers(0, 2**32 - 1),
-       st.data())
+@given(
+    st.integers(0, 4096),
+    st.integers(2, 8),
+    st.integers(1, 3000),
+    st.integers(0, 300),
+    st.integers(0, 2**32 - 1),
+    st.data(),
+)
 def test_desentrelacar_e_voltar_da_o_mesmo_arquivo(prefixo, canais, quadros, cauda, semente, dados):
     """As transformações que o ``escolher_transformacao`` faz (2 canais ou mais, um quadro ou mais), em qualquer
     arquivo: o fluxo é uma permutação dos bytes, lido em pedaços dá o mesmo, e a volta é exata."""
@@ -300,7 +349,7 @@ def test_desentrelacar_e_voltar_da_o_mesmo_arquivo(prefixo, canais, quadros, cau
         caminho.write_bytes(original)
         inteiro = ler_fluxo(caminho, transf, 0, tamanho)
         assert ler_fluxo(caminho, transf, 0, corte) + ler_fluxo(caminho, transf, corte, tamanho) == inteiro
-        assert sorted(inteiro) == sorted(original)        # só uma permutação dos bytes
+        assert sorted(inteiro) == sorted(original)  # só uma permutação dos bytes
         fluxo.write_bytes(inteiro)
         desfazer_transformacao(fluxo, transf, volta, tamanho)
         assert volta.read_bytes() == original
@@ -310,11 +359,18 @@ def test_desentrelacar_e_voltar_da_o_mesmo_arquivo(prefixo, canais, quadros, cau
 @st.composite
 def _pedidos(draw):
     from sh_placa.pedido import FAIXAS_V, GRANDEZAS, MODOS_SPI, Canal, PedidoDeCaptura
+
     numeros = draw(st.sets(st.integers(0, 7), min_size=1, max_size=8))
-    canais = tuple(Canal(n, grandeza=draw(st.sampled_from(GRANDEZAS)), sonda=draw(_ID_DE_SONDA),
-                         faixa_v=draw(st.sampled_from(FAIXAS_V)),
-                         ganho=draw(st.none() | st.floats(1e-3, 1e4, allow_nan=False)))
-                   for n in sorted(numeros))
+    canais = tuple(
+        Canal(
+            n,
+            grandeza=draw(st.sampled_from(GRANDEZAS)),
+            sonda=draw(_ID_DE_SONDA),
+            faixa_v=draw(st.sampled_from(FAIXAS_V)),
+            ganho=draw(st.none() | st.floats(1e-3, 1e4, allow_nan=False)),
+        )
+        for n in sorted(numeros)
+    )
     duracao = draw(st.none() | st.sampled_from((0.5, 1.0, 2.5, 10.0, 60.0, 120.0, 3600.0, 7200.0)))
     return PedidoDeCaptura(
         canais=canais,
@@ -335,6 +391,7 @@ def test_a_linha_de_comando_do_pedido_e_um_ponto_fixo(pedido):
     placa. (O primeiro texto pode mudar: um ``--amostras-por-bloco`` fora dos quadros dos canais é arredondado para
     cima, como o C faz, e o pedido já o usava arredondado: ``amostras_do_bloco``.)"""
     from sh_placa.pedido import ErroDeUso, ler_argumentos
+
     argumentos = pedido.argumentos()
     try:
         lida = ler_argumentos(argumentos)
@@ -352,7 +409,5 @@ def test_a_linha_de_comando_do_pedido_e_um_ponto_fixo(pedido):
 
 def test_ha_pelo_menos_dez_propriedades():
     """O pronto-quando do QLD-04: dez propriedades ou mais na suíte."""
-    propriedades = [nome for nome, f in globals().items()
-                    if nome.startswith("test_") and hasattr(f, "hypothesis")]
+    propriedades = [nome for nome, f in globals().items() if nome.startswith("test_") and hasattr(f, "hypothesis")]
     assert len(propriedades) >= 10, propriedades
-

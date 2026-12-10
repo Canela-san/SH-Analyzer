@@ -23,16 +23,35 @@ from pathlib import Path
 
 import numpy as np
 
-FAIXA = 20.48            # V (ADS8688 +-FAIXA/2 em uint16): a faixa de reset, a que as ferramentas assumem sem cabeçalho v3
-FS_TOTAL_2CH = 400_000   # Hz, total -> 200 kHz por canal com 2 canais
-R_SHUNT = 0.1            # ohm
-SENS_NOMINAL = 0.1       # V/A (sonda 100 mV/A -> --ganho 10)
+FAIXA = 20.48  # V (ADS8688 +-FAIXA/2 em uint16): a faixa de reset, a que as ferramentas assumem sem cabeçalho v3
+FS_TOTAL_2CH = 400_000  # Hz, total -> 200 kHz por canal com 2 canais
+R_SHUNT = 0.1  # ohm
+SENS_NOMINAL = 0.1  # V/A (sonda 100 mV/A -> --ganho 10)
 
 # 19 pontos ~log-espaçados: com poucos pontos o erro de INTERPOLAÇÃO (PCHIP)
 # domina -- medido na auditoria para esta sonda de 1 polo: 7 pts -> 1,9 %,
 # 12 -> 0,6 %, 18 -> 0,17 %, 25 -> 0,06 % (docs/probe-profile-audit.md).
-FREQS_CAL = [100, 150, 220, 330, 470, 680, 1000, 1500, 2200, 3300, 4700, 6800,
-             10000, 15000, 22000, 33000, 47000, 68000, 80000]
+FREQS_CAL = [
+    100,
+    150,
+    220,
+    330,
+    470,
+    680,
+    1000,
+    1500,
+    2200,
+    3300,
+    4700,
+    6800,
+    10000,
+    15000,
+    22000,
+    33000,
+    47000,
+    68000,
+    80000,
+]
 TONS_PRODUCAO = [(50.0, 10.0), (2500.0, 0.2), (9000.0, 0.1), (20000.0, 0.1), (40000.0, 0.1)]
 
 FMT_V1 = "<4sIIQIII8BIIIIIdQQ64s256sI"
@@ -44,13 +63,30 @@ FMT_V6 = FMT_V5[:-1] + "IIIII"
 FMT_V7 = FMT_V6[:-1] + "IIII"
 # v8: a descrição (272) e parte do sistema no lugar do título e da descrição antigos; o título (128) e o resto do
 # sistema no lugar do padding; do byte 404 ao 771, como na v7; o CRC no byte 1020.
-FMT_V8 = ("<4sIIQIII8BIIIIIdQQ" + "272s32sIIII" + "8B" + "32s" * 8 + "8BIII3I32sdI" + "IIII" + "III"
-          + "128s64s32sIIIIII" + "I")
-SISTEMA_PADRAO = {"kernel": "5.10.168-ti-r72", "ns": 123456789, "relogio": 1, "uptime": 3600, "carga": 250,
-                  "sistema": "BeagleBoard.org Debian Bullseye IoT Image 2023-09-02",
-                  "placa": "A335BNLT 00C0 3714BBBK1234", "saida": (3_500_000, 2_000_000, 1_900_000),
-                  "programa": (3_500_000, 2_000_000), "memoria": 300_000}
-CODIGO_DA_FAIXA = {20.48: 0, 10.24: 1, 5.12: 2}   # fundo de escala total (V) -> código RANGE_SELn
+FMT_V8 = (
+    "<4sIIQIII8BIIIIIdQQ"
+    + "272s32sIIII"
+    + "8B"
+    + "32s" * 8
+    + "8BIII3I32sdI"
+    + "IIII"
+    + "III"
+    + "128s64s32sIIIIII"
+    + "I"
+)
+SISTEMA_PADRAO = {
+    "kernel": "5.10.168-ti-r72",
+    "ns": 123456789,
+    "relogio": 1,
+    "uptime": 3600,
+    "carga": 250,
+    "sistema": "BeagleBoard.org Debian Bullseye IoT Image 2023-09-02",
+    "placa": "A335BNLT 00C0 3714BBBK1234",
+    "saida": (3_500_000, 2_000_000, 1_900_000),
+    "programa": (3_500_000, 2_000_000),
+    "memoria": 300_000,
+}
+CODIGO_DA_FAIXA = {20.48: 0, 10.24: 1, 5.12: 2}  # fundo de escala total (V) -> código RANGE_SELn
 
 
 def planta_h(f, fc_lp: float = 30e3, fc_hp: float = 5.0):
@@ -64,8 +100,11 @@ def escrever_perfil_sonda(pasta: Path, nome: str = "sonda_teste") -> Path:
     o gravaria; ``pasta`` é a pasta das sondas (``--sondas-dir``)."""
     pasta = Path(pasta)
     pasta.mkdir(parents=True, exist_ok=True)
-    perfil = {"id": nome, "tipo": "resposta_frequencia",
-              "pontos": [{"freq_hz": float(f), "ganho": float(planta_h(f))} for f in FREQS_CAL]}
+    perfil = {
+        "id": nome,
+        "tipo": "resposta_frequencia",
+        "pontos": [{"freq_hz": float(f), "ganho": float(planta_h(f))} for f in FREQS_CAL],
+    }
     caminho = pasta / f"{nome}.json"
     caminho.write_text(json.dumps(perfil), encoding="utf-8")
     return caminho
@@ -79,20 +118,47 @@ def volts_para_codigos(v: np.ndarray, formato: str = "uint16", faixa: float = FA
 
 # v9: os 1024 bytes da v8 e, do byte 1024 em diante, a extensão (o resto dos 4096 bytes é reserva, zerada).
 FMT_EXTENSAO_V9 = "<IQIId16s32s512s8d8H8H8Q8d8d"
-EXTENSAO_PADRAO = {"fim": (1_700_000_010, 500_000_000), "pior_bloco_ms": 160, "duracao": 10.5,
-                   "id": "00112233445566778899aabbccddeeff", "hostname": "beaglebone",
-                   "comando": "400000 1 --blocos 4 -o teste.bin", "ganhos": [], "minimos": [], "maximos": [],
-                   "saturadas": [], "medias": [], "desvios": []}
+EXTENSAO_PADRAO = {
+    "fim": (1_700_000_010, 500_000_000),
+    "pior_bloco_ms": 160,
+    "duracao": 10.5,
+    "id": "00112233445566778899aabbccddeeff",
+    "hostname": "beaglebone",
+    "comando": "400000 1 --blocos 4 -o teste.bin",
+    "ganhos": [],
+    "minimos": [],
+    "maximos": [],
+    "saturadas": [],
+    "medias": [],
+    "desvios": [],
+}
 
 
-def montar_cabecalho(n_por_canal: int, canais, grandezas, sondas, fs_total: int,
-                     versao: int = 2, titulo: str = "teste", descricao: str = "sintetico",
-                     crc_valido: bool = True, total_amostras: int | None = None,
-                     codigos_faixa_adc=None, integridade=(0, 0, 0), atrasos_cs=(200, 100, 100),
-                     amostras_por_buffer: int = 1048576, versao_firmware: str = "v0.0-teste",
-                     taxa_medida_hz: float = 0.0, grade=(20, 0, 2, 2), blocos: int = 1, spi=(0, 0, 0),
-                     sistema: dict | None = None, crc_amostras: int = 0, extensao: dict | None = None,
-                     timestamp_unix: int = 1_700_000_000) -> bytes:
+def montar_cabecalho(
+    n_por_canal: int,
+    canais,
+    grandezas,
+    sondas,
+    fs_total: int,
+    versao: int = 2,
+    titulo: str = "teste",
+    descricao: str = "sintetico",
+    crc_valido: bool = True,
+    total_amostras: int | None = None,
+    codigos_faixa_adc=None,
+    integridade=(0, 0, 0),
+    atrasos_cs=(200, 100, 100),
+    amostras_por_buffer: int = 1048576,
+    versao_firmware: str = "v0.0-teste",
+    taxa_medida_hz: float = 0.0,
+    grade=(20, 0, 2, 2),
+    blocos: int = 1,
+    spi=(0, 0, 0),
+    sistema: dict | None = None,
+    crc_amostras: int = 0,
+    extensao: dict | None = None,
+    timestamp_unix: int = 1_700_000_000,
+) -> bytes:
     """Cabeçalho de 1024 bytes (v1 a v8) com CRC-32 correto (ou propositalmente errado).
 
     ``codigos_faixa_adc`` (v3+): um código de faixa por canal (padrão: 0 = ±10,24 V em todos).
@@ -109,9 +175,26 @@ def montar_cabecalho(n_por_canal: int, canais, grandezas, sondas, fs_total: int,
     lista = list(canais) + [0xFF] * (8 - k)
     mascara = sum(1 << c for c in canais)
     total = k * n_por_canal if total_amostras is None else total_amostras
-    comuns = [b"SHAN", versao, 1024, int(timestamp_unix), int(fs_total), mascara, k, *lista,
-              amostras_por_buffer, 2, 200_000_000, 200_000_000 // int(fs_total), 0, n_por_canal / (fs_total / k), blocos, total,
-              titulo.encode("utf-8"), descricao.encode("utf-8")]
+    comuns = [
+        b"SHAN",
+        versao,
+        1024,
+        int(timestamp_unix),
+        int(fs_total),
+        mascara,
+        k,
+        *lista,
+        amostras_por_buffer,
+        2,
+        200_000_000,
+        200_000_000 // int(fs_total),
+        0,
+        n_por_canal / (fs_total / k),
+        blocos,
+        total,
+        titulo.encode("utf-8"),
+        descricao.encode("utf-8"),
+    ]
     if versao >= 3:
         gr = list(grandezas) + [0xFF] * (8 - k)
         ids = [s.encode("ascii") for s in sondas] + [b""] * (8 - k)
@@ -119,20 +202,86 @@ def montar_cabecalho(n_por_canal: int, canais, grandezas, sondas, fs_total: int,
         if versao >= 8:
             s = {**SISTEMA_PADRAO, **(sistema or {})}
             prefixo, (titulo_b, descricao_b) = comuns[:-2], comuns[-2:]
-            fmt, vals = FMT_V8, [*prefixo, descricao_b, s["kernel"].encode(), s["ns"], s["relogio"], s["uptime"],
-                                 s["carga"], *gr, *ids, *codigos, *integridade, *atrasos_cs,
-                                 versao_firmware.encode("ascii"), float(taxa_medida_hz), 2, *grade, *spi,
-                                 titulo_b, s["sistema"].encode(), s["placa"].encode(), *s["saida"], *s["programa"],
-                                 s["memoria"], 0]
+            fmt, vals = (
+                FMT_V8,
+                [
+                    *prefixo,
+                    descricao_b,
+                    s["kernel"].encode(),
+                    s["ns"],
+                    s["relogio"],
+                    s["uptime"],
+                    s["carga"],
+                    *gr,
+                    *ids,
+                    *codigos,
+                    *integridade,
+                    *atrasos_cs,
+                    versao_firmware.encode("ascii"),
+                    float(taxa_medida_hz),
+                    2,
+                    *grade,
+                    *spi,
+                    titulo_b,
+                    s["sistema"].encode(),
+                    s["placa"].encode(),
+                    *s["saida"],
+                    *s["programa"],
+                    s["memoria"],
+                    0,
+                ],
+            )
         elif versao >= 7:
-            fmt, vals = FMT_V7, [*comuns, *gr, *ids, *codigos, *integridade, *atrasos_cs,
-                                 versao_firmware.encode("ascii"), float(taxa_medida_hz), 2, *grade, *spi, 0]
+            fmt, vals = (
+                FMT_V7,
+                [
+                    *comuns,
+                    *gr,
+                    *ids,
+                    *codigos,
+                    *integridade,
+                    *atrasos_cs,
+                    versao_firmware.encode("ascii"),
+                    float(taxa_medida_hz),
+                    2,
+                    *grade,
+                    *spi,
+                    0,
+                ],
+            )
         elif versao >= 6:
-            fmt, vals = FMT_V6, [*comuns, *gr, *ids, *codigos, *integridade, *atrasos_cs,
-                                 versao_firmware.encode("ascii"), float(taxa_medida_hz), 2, *grade, 0]
+            fmt, vals = (
+                FMT_V6,
+                [
+                    *comuns,
+                    *gr,
+                    *ids,
+                    *codigos,
+                    *integridade,
+                    *atrasos_cs,
+                    versao_firmware.encode("ascii"),
+                    float(taxa_medida_hz),
+                    2,
+                    *grade,
+                    0,
+                ],
+            )
         elif versao >= 5:
-            fmt, vals = FMT_V5, [*comuns, *gr, *ids, *codigos, *integridade, *atrasos_cs,
-                                 versao_firmware.encode("ascii"), float(taxa_medida_hz), 2, 0]
+            fmt, vals = (
+                FMT_V5,
+                [
+                    *comuns,
+                    *gr,
+                    *ids,
+                    *codigos,
+                    *integridade,
+                    *atrasos_cs,
+                    versao_firmware.encode("ascii"),
+                    float(taxa_medida_hz),
+                    2,
+                    0,
+                ],
+            )
         elif versao >= 4:
             fmt, vals = FMT_V4, [*comuns, *gr, *ids, *codigos, *integridade, *atrasos_cs, 0]
         else:
@@ -146,17 +295,29 @@ def montar_cabecalho(n_por_canal: int, canais, grandezas, sondas, fs_total: int,
     bruto = bytearray(struct.pack(fmt, *vals))
     deslocamento_crc = struct.calcsize(fmt) - 4
     bruto += b"\x00" * (1024 - len(bruto))
-    if versao >= 9:                                   # os 1024 bytes da v8 e a extensão, até 4096 bytes
+    if versao >= 9:  # os 1024 bytes da v8 e a extensão, até 4096 bytes
         x = {**EXTENSAO_PADRAO, **(extensao or {})}
 
         def oito(valores, vazio=0):
             return [*valores, *[vazio] * (8 - len(valores))]
 
         struct.pack_into("<I", bruto, 8, 4096)
-        bruto += struct.pack(FMT_EXTENSAO_V9, crc_amostras, *x["fim"], x["pior_bloco_ms"], x["duracao"],
-                             bytes.fromhex(x["id"]), x["hostname"].encode(), x["comando"].encode(),
-                             *oito(x["ganhos"], 0.0), *oito(x["minimos"]), *oito(x["maximos"]), *oito(x["saturadas"]),
-                             *oito(x["medias"], 0.0), *oito(x["desvios"], 0.0))
+        bruto += struct.pack(
+            FMT_EXTENSAO_V9,
+            crc_amostras,
+            *x["fim"],
+            x["pior_bloco_ms"],
+            x["duracao"],
+            bytes.fromhex(x["id"]),
+            x["hostname"].encode(),
+            x["comando"].encode(),
+            *oito(x["ganhos"], 0.0),
+            *oito(x["minimos"]),
+            *oito(x["maximos"]),
+            *oito(x["saturadas"]),
+            *oito(x["medias"], 0.0),
+            *oito(x["desvios"], 0.0),
+        )
         bruto += b"\x00" * (4096 - len(bruto))
     crc = zlib.crc32(bytes(bruto))
     if not crc_valido:
@@ -170,8 +331,23 @@ def regravar_crc(caminho: Path) -> None:
     o teste confira só o efeito da edição -- e não o de um CRC quebrado."""
     bruto = bytearray(Path(caminho).read_bytes())
     versao = struct.unpack_from("<I", bruto, 4)[0]
-    fmt = (FMT_V8 if versao >= 8 else FMT_V7 if versao == 7 else FMT_V6 if versao == 6 else FMT_V5 if versao == 5 else FMT_V4 if versao == 4 else FMT_V3 if versao == 3
-           else FMT_V2 if versao == 2 else FMT_V1)
+    fmt = (
+        FMT_V8
+        if versao >= 8
+        else FMT_V7
+        if versao == 7
+        else FMT_V6
+        if versao == 6
+        else FMT_V5
+        if versao == 5
+        else FMT_V4
+        if versao == 4
+        else FMT_V3
+        if versao == 3
+        else FMT_V2
+        if versao == 2
+        else FMT_V1
+    )
     deslocamento_crc = struct.calcsize(fmt) - 4
     struct.pack_into("<I", bruto, deslocamento_crc, 0)
     tamanho = struct.unpack_from("<I", bruto, 8)[0] if versao >= 9 else 1024
@@ -179,9 +355,18 @@ def regravar_crc(caminho: Path) -> None:
     Path(caminho).write_bytes(bytes(bruto))
 
 
-def escrever_bin(caminho: Path, canais_v, canais=(0, 1), grandezas=(0, 1), sondas=("", ""),
-                 fs_total: int = FS_TOTAL_2CH, formato: str = "uint16", com_cabecalho: bool = True,
-                 faixas_adc_total_v=None, **kw_cabecalho) -> Path:
+def escrever_bin(
+    caminho: Path,
+    canais_v,
+    canais=(0, 1),
+    grandezas=(0, 1),
+    sondas=("", ""),
+    fs_total: int = FS_TOTAL_2CH,
+    formato: str = "uint16",
+    com_cabecalho: bool = True,
+    faixas_adc_total_v=None,
+    **kw_cabecalho,
+) -> Path:
     """Grava um '.bin'. ``canais_v``: um array de Volts por canal, na ordem de ``canais``.
 
     ``faixas_adc_total_v``: fundo de escala total (V) de cada canal -- 20.48, 10.24 ou 5.12 (um valor por canal,
@@ -190,7 +375,10 @@ def escrever_bin(caminho: Path, canais_v, canais=(0, 1), grandezas=(0, 1), sonda
     k = len(canais)
     n = min(len(c) for c in canais_v)
     if faixas_adc_total_v is not None:
-        faixas = [float(f) for f in (faixas_adc_total_v if hasattr(faixas_adc_total_v, "__len__") else [faixas_adc_total_v] * k)]
+        faixas = [
+            float(f)
+            for f in (faixas_adc_total_v if hasattr(faixas_adc_total_v, "__len__") else [faixas_adc_total_v] * k)
+        ]
         kw_cabecalho.setdefault("versao", 3)
         kw_cabecalho.setdefault("codigos_faixa_adc", [CODIGO_DA_FAIXA[f] for f in faixas])
     else:
@@ -200,12 +388,18 @@ def escrever_bin(caminho: Path, canais_v, canais=(0, 1), grandezas=(0, 1), sonda
         codigos[i::k] = volts_para_codigos(np.asarray(c[:n], dtype=np.float64), formato, faixas[i])
     with open(caminho, "wb") as f:
         if com_cabecalho:
-            if kw_cabecalho.get("versao", 2) >= 9:    # o que o ler_adc mede e grava na extensão: o CRC e o sinal por canal
+            if (
+                kw_cabecalho.get("versao", 2) >= 9
+            ):  # o que o ler_adc mede e grava na extensão: o CRC e o sinal por canal
                 kw_cabecalho.setdefault("crc_amostras", zlib.crc32(codigos.tobytes()))
                 por_canal = [codigos[i::k].astype(np.float64) for i in range(k)]
-                medido = {"minimos": [int(c.min()) for c in por_canal], "maximos": [int(c.max()) for c in por_canal],
-                          "saturadas": [int(np.count_nonzero((c == 0) | (c == 65535))) for c in por_canal],
-                          "medias": [float(c.mean()) for c in por_canal], "desvios": [float(c.std()) for c in por_canal]}
+                medido = {
+                    "minimos": [int(c.min()) for c in por_canal],
+                    "maximos": [int(c.max()) for c in por_canal],
+                    "saturadas": [int(np.count_nonzero((c == 0) | (c == 65535))) for c in por_canal],
+                    "medias": [float(c.mean()) for c in por_canal],
+                    "desvios": [float(c.std()) for c in por_canal],
+                }
                 kw_cabecalho["extensao"] = {**medido, **kw_cabecalho.get("extensao", {})}
             f.write(montar_cabecalho(n, canais, grandezas, sondas, fs_total, **kw_cabecalho))
         f.write(codigos.tobytes())
@@ -232,21 +426,31 @@ def criar_pasta_calibracao(pasta: Path, freqs=FREQS_CAL, reps: int = 2, nome_son
     return pasta
 
 
-def captura_producao(caminho: Path, sonda_id: str = "sonda_teste", grandeza_canal1: int = 1, dur_s: float = 1.0) -> Path:
+def captura_producao(
+    caminho: Path, sonda_id: str = "sonda_teste", grandeza_canal1: int = 1, dur_s: float = 1.0
+) -> Path:
     """Canal 0 = tensão (50 Hz); canal 1 = saída da sonda para a corrente ``TONS_PRODUCAO``."""
     fs, rng = 200_000.0, np.random.default_rng(5)
     n = int(dur_s * fs)
     t = np.arange(n) / fs
-    v_sonda = sum(SENS_NOMINAL * planta_h(f) * a * np.sin(2 * np.pi * f * t + rng.uniform(0, 6.28))
-                  for f, a in TONS_PRODUCAO)
+    v_sonda = sum(
+        SENS_NOMINAL * planta_h(f) * a * np.sin(2 * np.pi * f * t + rng.uniform(0, 6.28)) for f, a in TONS_PRODUCAO
+    )
     v_sonda = v_sonda + rng.normal(0, 5e-4, n)
     v_tensao = 3.25 * np.sin(2 * np.pi * 50 * t) + rng.normal(0, 5e-4, n)
     return escrever_bin(caminho, [v_tensao, v_sonda], (0, 1), (0, grandeza_canal1), ("", sonda_id))
 
 
-def criar_pasta_calibracao_1canal(pasta: Path, freqs=FREQS_CAL, canal: int = 3, corrente_a: float = 1.0,
-                                  nome_sonda: str = "sonda_teste", com_referencia_externa: bool = True,
-                                  fs_total: int = 200_000, faixa_adc_total_v: float | None = None) -> Path:
+def criar_pasta_calibracao_1canal(
+    pasta: Path,
+    freqs=FREQS_CAL,
+    canal: int = 3,
+    corrente_a: float = 1.0,
+    nome_sonda: str = "sonda_teste",
+    com_referencia_externa: bool = True,
+    fs_total: int = 200_000,
+    faixa_adc_total_v: float | None = None,
+) -> Path:
     """Pasta no formato de ``coletar.sh sonda`` com UM canal só (a sonda) e, opcionalmente, o
     ``referencia_externa.csv`` com a tensão RMS lida "no osciloscópio" sobre o shunt (``R_SHUNT``).
     ``faixa_adc_total_v``: grava a faixa do ADC no cabeçalho (v3+), como o ``ler_adc --faixa-adc``."""
@@ -255,8 +459,15 @@ def criar_pasta_calibracao_1canal(pasta: Path, freqs=FREQS_CAL, canal: int = 3, 
     for k, f in enumerate(freqs):
         _, v_sonda = captura_calibracao(f, seed=2000 + k, fs_canal=float(fs_total))
         nome = f"calibracao_{f}Hz_rep1.bin"
-        escrever_bin(pasta / nome, [v_sonda * corrente_a], (canal,), (1,), (nome_sonda,), fs_total=fs_total,
-                     faixas_adc_total_v=faixa_adc_total_v)
+        escrever_bin(
+            pasta / nome,
+            [v_sonda * corrente_a],
+            (canal,),
+            (1,),
+            (nome_sonda,),
+            fs_total=fs_total,
+            faixas_adc_total_v=faixa_adc_total_v,
+        )
         linhas.append(f"{nome},{R_SHUNT * corrente_a / np.sqrt(2):.6f}")
     if com_referencia_externa:
         (pasta / "referencia_externa.csv").write_text("\n".join(linhas) + "\n", encoding="utf-8")
@@ -271,14 +482,27 @@ def passa_baixa_2a_ordem(f, fc: float = 15e3):
 def escrever_m_osciloscopio(caminho: Path, valores: np.ndarray, fs: float) -> Path:
     """``.m`` no estilo de um osciloscópio: escalares do tempo + um vetor ``Y``."""
     corpo = " ".join(f"{x:.9g}" for x in valores)
-    Path(caminho).write_text(f"% forma de onda sintetica\nTinterval = {1.0 / fs:.12g};\nTstart = 0;\nY = [{corpo}];\n", encoding="utf-8")
+    Path(caminho).write_text(
+        f"% forma de onda sintetica\nTinterval = {1.0 / fs:.12g};\nTstart = 0;\nY = [{corpo}];\n", encoding="utf-8"
+    )
     return Path(caminho)
 
 
-def criar_pasta_amplitude_conhecida(pasta: Path, freqs=FREQS_CAL, canal: int = 3, amplitudes=lambda f: "500mVpp",
-                                    fc: float = 15e3, fs_total: int = 200_000, dur_s: float = 0.5,
-                                    nome_sonda: str = "sonda_teste", metadados: bool = True, erro_gerador: float = 1.0,
-                                    nomes_livres: bool = False, osciloscopio: bool = False, ganho_nominal: float = 1.0) -> Path:
+def criar_pasta_amplitude_conhecida(
+    pasta: Path,
+    freqs=FREQS_CAL,
+    canal: int = 3,
+    amplitudes=lambda f: "500mVpp",
+    fc: float = 15e3,
+    fs_total: int = 200_000,
+    dur_s: float = 0.5,
+    nome_sonda: str = "sonda_teste",
+    metadados: bool = True,
+    erro_gerador: float = 1.0,
+    nomes_livres: bool = False,
+    osciloscopio: bool = False,
+    ganho_nominal: float = 1.0,
+) -> Path:
     """Pasta de calibração com 1 canal, injetando uma senoide de amplitude CONHECIDA e medindo o conjunto
     (passa-baixa de 2ª ordem em ``fc``). ``amplitudes(f)`` dá o texto ajustado no gerador (vai para ``ref: amp=``);
     o que o gerador de fato entrega é ``erro_gerador`` vezes isso (o ADC e o osciloscópio veem o valor real, o
@@ -292,15 +516,17 @@ def criar_pasta_amplitude_conhecida(pasta: Path, freqs=FREQS_CAL, canal: int = 3
     for k, f in enumerate(freqs):
         texto = amplitudes(f)
         pico_real = analisar_amplitude(texto).pico * erro_gerador
-        f_real = f * (1 + rng.uniform(-0.004, 0.004))                  # o gerador nunca acerta a frequência do mostrador
+        f_real = f * (1 + rng.uniform(-0.004, 0.004))  # o gerador nunca acerta a frequência do mostrador
         fase = rng.uniform(0, 2 * np.pi)
         t = np.arange(n) / fs_total
-        v_adc = pico_real * float(passa_baixa_2a_ordem(f_real, fc)) * np.sin(2 * np.pi * f_real * t + fase) + rng.normal(0, 5e-4, n)
+        v_adc = pico_real * float(passa_baixa_2a_ordem(f_real, fc)) * np.sin(
+            2 * np.pi * f_real * t + fase
+        ) + rng.normal(0, 5e-4, n)
         nome = f"medicao_{k:02d}.bin" if nomes_livres else f"calibracao_{f}Hz_rep1.bin"
         descricao = formatar_referencia(f, texto) if metadados else "sem metadados"
         escrever_bin(pasta / nome, [v_adc], (canal,), (1,), (nome_sonda,), fs_total=fs_total, descricao=descricao)
         if osciloscopio:
-            fs_osc = 200.0 * f_real                                       # 20 ciclos, 200 amostras por ciclo
+            fs_osc = 200.0 * f_real  # 20 ciclos, 200 amostras por ciclo
             v_osc = pico_real * np.sin(2 * np.pi * f_real * np.arange(4000) / fs_osc + fase) + rng.normal(0, 2e-3, 4000)
             escrever_m_osciloscopio(pasta / (Path(nome).stem + ".m"), v_osc, fs_osc)
     return pasta
@@ -315,24 +541,38 @@ def serie_harmonica(coeficientes, f1: float, t0: float, fs: float, n: int, bloco
     float64 perde a precisão, e a diferença para a soma termo a termo fica em ~1e-6 LSB. Termo a termo, a quadrada de
     256 Hz até 700 kHz (2 734 harmônicos) custava ~6 s por canal de 60 mil amostras."""
     from scipy.signal import czt
+
     c = np.asarray(coeficientes, dtype=complex)
     k = np.arange(1, len(c) + 1)
-    giro = 2 * np.pi * f1 / fs                       # a fase do 1º harmônico de uma amostra para a outra
+    giro = 2 * np.pi * f1 / fs  # a fase do 1º harmônico de uma amostra para a outra
     x = np.empty(n)
     for m0 in range(0, n, bloco):
         b = min(bloco, n - m0)
         a = c * np.exp(2j * np.pi * k * f1 * (t0 + m0 / fs))
         j = np.arange(b)
         # czt(a, b, w)[j] = Σᵢ aᵢ₊₁·w^{i·j}, com w = e^{j·giro}; o e^{j·giro·j} leva o índice i ao harmônico i + 1.
-        x[m0:m0 + b] = np.real(np.exp(1j * giro * j) * czt(a, b, np.exp(1j * giro)))
+        x[m0 : m0 + b] = np.real(np.exp(1j * giro * j) * czt(a, b, np.exp(1j * giro)))
     return x
 
 
-def quadrada_pela_cadeia(fs: float, f1: float, dur_s: float, duty: float = 0.5, f0: float = 24165.0, q: float = 0.5288,
-                         atraso_s: float = 3e-6, ppm: float = 43.0, amplitude_lsb: float = 6600.0,
-                         ruido_lsb: float = 0.79, ate_hz: float = 7e5, seed: int = 0,
-                         polo_hz: float | None = None, inl_lsb: float = 0.0, offset_lsb: float = 0.0,
-                         passa_alta_hz: float | None = None) -> np.ndarray:
+def quadrada_pela_cadeia(
+    fs: float,
+    f1: float,
+    dur_s: float,
+    duty: float = 0.5,
+    f0: float = 24165.0,
+    q: float = 0.5288,
+    atraso_s: float = 3e-6,
+    ppm: float = 43.0,
+    amplitude_lsb: float = 6600.0,
+    ruido_lsb: float = 0.79,
+    ate_hz: float = 7e5,
+    seed: int = 0,
+    polo_hz: float | None = None,
+    inl_lsb: float = 0.0,
+    offset_lsb: float = 0.0,
+    passa_alta_hz: float | None = None,
+) -> np.ndarray:
     """Códigos uint16 de uma quadrada (±``amplitude_lsb``, duty ``duty``) vista pelo ADC depois de um passa-baixa de
     2ª ordem (f0, Q) e de um atraso puro, com o relógio do gerador ``ppm`` acima do da PRU, o aliasing dos harmônicos
     até ``ate_hz``, o ruído e a quantização. É o que o ``medir_fase.py`` recebe da bancada (S2). ``polo_hz``: um polo
@@ -346,7 +586,7 @@ def quadrada_pela_cadeia(fs: float, f1: float, dur_s: float, duty: float = 0.5, 
     t0 = rng.uniform(0, 1 / f1)
     k = np.arange(1, int(ate_hz / f1) + 1)
     c = 4 * amplitude_lsb / (np.pi * k) * np.sin(np.pi * k * duty)
-    c[np.abs(c) < 1e-9] = 0.0                        # os harmônicos que o duty anula
+    c[np.abs(c) < 1e-9] = 0.0  # os harmônicos que o duty anula
     s = 1j * k * f1 / f0
     h = 1 / (s * s + s / q + 1)
     if polo_hz is not None:
@@ -355,14 +595,28 @@ def quadrada_pela_cadeia(fs: float, f1: float, dur_s: float, duty: float = 0.5, 
         h /= 1 - 1j * passa_alta_hz / (k * f1)
     codigo = 32768 + offset_lsb + serie_harmonica(c * h, f1, t0 - atraso_s, fs, n)
     if inl_lsb:
-        codigo = codigo + inl_lsb * (0.7 * np.sin(2 * np.pi * codigo / 4096 + 0.3) + 0.3 * np.sin(2 * np.pi * codigo / 977))
+        codigo = codigo + inl_lsb * (
+            0.7 * np.sin(2 * np.pi * codigo / 4096 + 0.3) + 0.3 * np.sin(2 * np.pi * codigo / 977)
+        )
     return np.clip(np.round(codigo + rng.normal(0, ruido_lsb, n)), 0, 65535).astype("<u2")
 
 
-def quadrada_em_dois_canais(fs_total: float, f1: float, dur_s: float, h_a, h_b, amplitude_a_lsb: float = 40.0,
-                            amplitude_b_lsb: float = 1500.0, duty: float = 0.5, borda_hz: float | None = None,
-                            ppm: float = 43.0, ruido_lsb: float = 0.75, ate_hz: float = 7e5, seed: int = 0,
-                            vazamento=None) -> tuple[np.ndarray, np.ndarray]:
+def quadrada_em_dois_canais(
+    fs_total: float,
+    f1: float,
+    dur_s: float,
+    h_a,
+    h_b,
+    amplitude_a_lsb: float = 40.0,
+    amplitude_b_lsb: float = 1500.0,
+    duty: float = 0.5,
+    borda_hz: float | None = None,
+    ppm: float = 43.0,
+    ruido_lsb: float = 0.75,
+    ate_hz: float = 7e5,
+    seed: int = 0,
+    vazamento=None,
+) -> tuple[np.ndarray, np.ndarray]:
     """Códigos uint16 de dois canais da varredura do ADS8688 (o a primeiro, o b 1/``fs_total`` depois; cada um a
     ``fs_total``/2), com a MESMA onda quadrada (``duty``; a borda arredondada por um polo em ``borda_hz``) passando
     por duas cadeias, ``h_a(f)`` e ``h_b(f)`` (complexas). ``vazamento(f)``: a fração do sinal do canal b que vaza no
@@ -374,7 +628,7 @@ def quadrada_em_dois_canais(fs_total: float, f1: float, dur_s: float, h_a, h_b, 
     t0_a = rng.uniform(0, 1 / f1)
     k = np.arange(1, int(ate_hz / f1) + 1)
     c = 4 / (np.pi * k) * np.sin(np.pi * k * duty)
-    c[np.abs(c) < 1e-9] = 0.0                        # os harmônicos que o duty anula
+    c[np.abs(c) < 1e-9] = 0.0  # os harmônicos que o duty anula
     f = k * f1
     borda = 1 / (1 + 1j * f / borda_hz) if borda_hz else np.ones(len(k))
     ha = np.array([complex(h_a(fi)) for fi in f]) * borda

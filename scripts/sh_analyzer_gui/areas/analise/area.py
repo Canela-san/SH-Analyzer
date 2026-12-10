@@ -79,12 +79,21 @@ def nome_do_traco(fonte: FonteDoProjeto, numero: int) -> str:
 
 
 class AreaDeAnalise(QObject):
-    exibicaoMudou = Signal(object)        # a vista: a janela que ela mostra ou o espectro dela (a figura acompanha)
-    dadosExportados = Signal(object)      # o caminho do arquivo (a F5.5)
-    relatorioGerado = Signal(object)      # o caminho do relatório da captura
+    exibicaoMudou = Signal(object)  # a vista: a janela que ela mostra ou o espectro dela (a figura acompanha)
+    dadosExportados = Signal(object)  # o caminho do arquivo (a F5.5)
+    relatorioGerado = Signal(object)  # o caminho do relatório da captura
 
-    def __init__(self, janela, painel: PainelDoProjeto, inspetor: Inspetor, avisos: ListaDeAvisos,
-                 status_fonte: QLabel, status_integridade: QLabel, abas: QTabWidget, medidas: TabelaDeMedidas):
+    def __init__(
+        self,
+        janela,
+        painel: PainelDoProjeto,
+        inspetor: Inspetor,
+        avisos: ListaDeAvisos,
+        status_fonte: QLabel,
+        status_integridade: QLabel,
+        abas: QTabWidget,
+        medidas: TabelaDeMedidas,
+    ):
         super().__init__(janela)
         self.tabela_de_medidas = medidas
         self.servico_de_medidas = ServicoDeMedidas(janela.tarefas, self, materializacoes=janela.materializacoes)
@@ -95,7 +104,7 @@ class AreaDeAnalise(QObject):
         self.status_fonte, self.status_integridade, self.abas = status_fonte, status_integridade, abas
         self.projeto: Projeto | None = None
         self.dialogo_de_dados: DialogoDeExportarDados | None = None
-        self._pedido_de_dados: PedidoDeDados | None = None       # o último: o diálogo abre com ele
+        self._pedido_de_dados: PedidoDeDados | None = None  # o último: o diálogo abre com ele
         self._pasta_dos_dados: Path | None = None
         self.fonte_ativa: FonteDoProjeto | None = None
         painel.canalAtivado.connect(self.plotar_canal)
@@ -107,11 +116,11 @@ class AreaDeAnalise(QObject):
         inspetor.do_caderno.abrirPedido.connect(self.abrir_no_editor)
         inspetor.do_traco.alinharPedido.connect(self.alinhar)
         self.dialogo_de_alinhar: DialogoDeAlinhar | None = None
-        self.abrir_url = QDesktopServices.openUrl            # os testes trocam por um que não abre nada
-        aparencia().mudou.connect(self._estado_da_ativa)      # a taxa e a duração, com o separador de agora
+        self.abrir_url = QDesktopServices.openUrl  # os testes trocam por um que não abre nada
+        aparencia().mudou.connect(self._estado_da_ativa)  # a taxa e a duração, com o separador de agora
         abas.abaMovida.connect(self._aba_movida)
         abas.abaParaFora.connect(lambda w: self.abrir_em_janela(getattr(w, "vista", None)))
-        self._janelas: dict[QWidget, JanelaDaVista] = {}      # as vistas em janelas próprias
+        self._janelas: dict[QWidget, JanelaDaVista] = {}  # as vistas em janelas próprias
         barra = abas.tabBar()
         barra.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         barra.customContextMenuRequested.connect(self._menu_da_aba)
@@ -131,7 +140,7 @@ class AreaDeAnalise(QObject):
         for sinal, alvo in self._ligacoes(projeto):
             sinal.connect(alvo)
         self.janela.selecao.mudou.connect(self._tracos_selecionados)
-        self.abas.definir_disposicao("uma")           # um projeto começa com uma vista; o salvo traz a grade dele
+        self.abas.definir_disposicao("uma")  # um projeto começa com uma vista; o salvo traz a grade dele
         self._refazer_abas()
         self.inspetor.mostrar("", None)
         for fonte in projeto.fontes:
@@ -140,9 +149,14 @@ class AreaDeAnalise(QObject):
             self._ativar(projeto.fontes[-1])
 
     def _ligacoes(self, projeto: Projeto):
-        return ((projeto.fonteEntrou, self._fonte_entrou), (projeto.fonteSaiu, self._fonte_saiu),
-                (projeto.vistaEntrou, self._vista_entrou), (projeto.vistaSaiu, self._vista_saiu),
-                (projeto.vistaMudou, self._vista_mudou), (projeto.vistaMoveu, self._vista_moveu))
+        return (
+            (projeto.fonteEntrou, self._fonte_entrou),
+            (projeto.fonteSaiu, self._fonte_saiu),
+            (projeto.vistaEntrou, self._vista_entrou),
+            (projeto.vistaSaiu, self._vista_saiu),
+            (projeto.vistaMudou, self._vista_mudou),
+            (projeto.vistaMoveu, self._vista_moveu),
+        )
 
     # ------------------------------------------------------------------ as abas das vistas
 
@@ -168,12 +182,18 @@ class AreaDeAnalise(QObject):
         widget = self.widget_da_vista(vista) if vista is not None else None
         if not isinstance(widget, VistaDeTempo):
             return None
-        presentes = [t for t in vista.tracos
-                     if t is not traco and t.receita.visivel and self._fonte_presente(t.receita.fonte)]
+        presentes = [
+            t for t in vista.tracos if t is not traco and t.receita.visivel and self._fonte_presente(t.receita.fonte)
+        ]
         if self.dialogo_de_alinhar is not None and isValid(self.dialogo_de_alinhar):
             self.dialogo_de_alinhar.close()
-        dialogo = DialogoDeAlinhar(traco, presentes, lambda: widget.regiao() if isValid(widget) else None,
-                                   lambda *a: self._medir_o_atraso(widget, traco, *a), self.janela)
+        dialogo = DialogoDeAlinhar(
+            traco,
+            presentes,
+            lambda: widget.regiao() if isValid(widget) else None,
+            lambda *a: self._medir_o_atraso(widget, traco, *a),
+            self.janela,
+        )
         widget.regiaoMudou.connect(dialogo.pedir)
         dialogo.finished.connect(lambda _r: isValid(widget) and widget.regiaoMudou.disconnect(dialogo.pedir))
         dialogo.accepted.connect(lambda: self._aplicar_o_alinhamento(dialogo))
@@ -187,8 +207,9 @@ class AreaDeAnalise(QObject):
         except KeyError:
             return False
 
-    def _medir_o_atraso(self, widget: VistaDeTempo, traco: Traco, metodo: str, referencia: Traco, busca: float,
-                        ao_terminar):
+    def _medir_o_atraso(
+        self, widget: VistaDeTempo, traco: Traco, metodo: str, referencia: Traco, busca: float, ao_terminar
+    ):
         """A tarefa que lê os dois trechos (o da referência; o do traço, com a busca dos dois lados) e mede o atraso.
         O resultado é um ``Alinhamento`` ou o motivo (texto) de não haver um."""
         trecho = widget.regiao()
@@ -196,11 +217,13 @@ class AreaDeAnalise(QObject):
         if trecho is None:
             problema = self.tr("a vista ainda não tem um trecho desenhado")
         elif widget.tem_tempo_proprio(traco) or widget.tem_tempo_proprio(referencia):
-            problema = self.tr("um dos traços tem o tempo próprio (a escala do tempo destravada): trave a escala do "
-                               "tempo para alinhar")
+            problema = self.tr(
+                "um dos traços tem o tempo próprio (a escala do tempo destravada): trave a escala do tempo para alinhar"
+            )
         planos, encolhida = [], ""
         if problema is None:
             a, b, _ = trecho
+
             # A referência só onde o traço tem dados dos dois lados da busca (e onde ela mesma tem): com a captura
             # inteira à vista, ela encolhe a busca de cada lado.
             def tempo_de(t):
@@ -210,19 +233,23 @@ class AreaDeAnalise(QObject):
             (r0, r1), (t0, t1) = tempo_de(referencia), tempo_de(traco)
             a2, b2 = max(a, r0, t0 + busca), min(b, r1, t1 - busca)
             if b2 - a2 <= 0:
-                problema = self.tr("o trecho não cabe na busca: os dois traços precisam de dados no trecho, e o traço "
-                                   "também {} para cada lado (diminua a busca)").format(formatar_si(busca, "s", 3))
+                problema = self.tr(
+                    "o trecho não cabe na busca: os dois traços precisam de dados no trecho, e o traço "
+                    "também {} para cada lado (diminua a busca)"
+                ).format(formatar_si(busca, "s", 3))
             elif (a2, b2) != (a, b):
-                encolhida = self.tr("a referência foi lida de {} a {}, onde o traço tem dados para a busca dos dois "
-                                    "lados").format(formatar_si(a2, "s", 6), formatar_si(b2, "s", 6))
+                encolhida = self.tr(
+                    "a referência foi lida de {} a {}, onde o traço tem dados para a busca dos dois lados"
+                ).format(formatar_si(a2, "s", 6), formatar_si(b2, "s", 6))
             a, b = a2, b2
         if problema is None:
             for t, inicio, fim in ((referencia, a, b), (traco, a - busca, b + busca)):
                 fonte = self.projeto.fonte(t.receita.fonte)
                 taxa = fonte.canal(t.receita.canal).taxa_hz
                 if (fim - inicio) * taxa > al.MAXIMO_DE_AMOSTRAS:
-                    problema = self.tr("trecho grande demais ({} amostras): aproxime o zoom, use os cursores ou "
-                                       "diminua a busca").format(int((fim - inicio) * taxa))
+                    problema = self.tr(
+                        "trecho grande demais ({} amostras): aproxime o zoom, use os cursores ou diminua a busca"
+                    ).format(int((fim - inicio) * taxa))
                     break
                 planos.append((fonte, t.receita, inicio, fim, self.servico_de_medidas._contexto(fonte, t.receita)))
 
@@ -238,16 +265,18 @@ class AreaDeAnalise(QObject):
                 feito = replace(feito, aviso="; ".join(x for x in (feito.aviso, encolhida) if x))
             return feito
 
-        return self.janela.tarefas.iniciar(self.tr("Alinhar"), trabalho, "alinhar", mostrar=False,
-                                           ao_terminar=ao_terminar)
+        return self.janela.tarefas.iniciar(
+            self.tr("Alinhar"), trabalho, "alinhar", mostrar=False, ao_terminar=ao_terminar
+        )
 
     def _aplicar_o_alinhamento(self, dialogo: DialogoDeAlinhar) -> None:
         novo, referencia = dialogo.novo_deslocamento(), dialogo.referencia_escolhida()
         traco = dialogo.traco
         if novo is None or referencia is None or not any(traco in v.tracos for v in self.projeto.vistas):
             return
-        comando = MudarTracos([traco], texto=self.tr("Alinhar {} a {}").format(traco.nome, referencia.nome),
-                              deslocamento_s=novo)
+        comando = MudarTracos(
+            [traco], texto=self.tr("Alinhar {} a {}").format(traco.nome, referencia.nome), deslocamento_s=novo
+        )
         if comando.muda_algo:
             self.projeto.pilha.push(comando)
 
@@ -264,8 +293,11 @@ class AreaDeAnalise(QObject):
 
     def estado_da_grade(self) -> dict:
         """A disposição, a vista de cada célula (pelo id; ``None``: vazia) e os eixos ligados, para o projeto."""
-        return {"disposicao": self.abas.disposicao, "ligar": self.ligacao.ligada,
-                "celulas": [getattr(getattr(c.widget, "vista", None), "id", None) for c in self.abas.celulas]}
+        return {
+            "disposicao": self.abas.disposicao,
+            "ligar": self.ligacao.ligada,
+            "celulas": [getattr(getattr(c.widget, "vista", None), "id", None) for c in self.abas.celulas],
+        }
 
     def restaurar_grade(self, estado: dict) -> bool:
         """A grade guardada no projeto (:meth:`estado_da_grade`). A grade é só conforto: um estado estragado, ou de
@@ -299,7 +331,7 @@ class AreaDeAnalise(QObject):
         if widget is None:
             return False
         if widget is self.abas.currentWidget():
-            self._inspetor_da_vista(trocou_de_aba=True)     # já aberta: o inspetor mostra a vista, como na troca
+            self._inspetor_da_vista(trocou_de_aba=True)  # já aberta: o inspetor mostra a vista, como na troca
         else:
             self.abas.setCurrentWidget(widget)
         return True
@@ -318,7 +350,9 @@ class AreaDeAnalise(QObject):
         de frequência aberta segue)."""
         ativa = self.janela.vista_ativa()
         if ativa is not None and ativa.tipo != "tempo":
-            ativa = next((v for v in self.projeto.vistas if v.id == getattr(ativa.opcoes, "vista_de_tempo", None)), None)
+            ativa = next(
+                (v for v in self.projeto.vistas if v.id == getattr(ativa.opcoes, "vista_de_tempo", None)), None
+            )
         if ativa is None:
             ativa = next((v for v in self.projeto.vistas if v.tipo == "tempo"), None)
         if ativa is None:
@@ -373,11 +407,19 @@ class AreaDeAnalise(QObject):
         dialogos = self.janela.controle.dialogos
 
         def escolher():
-            return dialogos.abrir_arquivo(self.tr("Abrir um perfil de sonda"), self.tr("Perfis de sonda (*.json)"),
-                                          str(preferencias.pasta("sondas")))
+            return dialogos.abrir_arquivo(
+                self.tr("Abrir um perfil de sonda"),
+                self.tr("Perfis de sonda (*.json)"),
+                str(preferencias.pasta("sondas")),
+            )
 
-        widget = VistaDePerfis(vista, self.projeto, self.janela.selecao,
-                               pasta_das_sondas=lambda: preferencias.pasta("sondas"), escolher_arquivo=escolher)
+        widget = VistaDePerfis(
+            vista,
+            self.projeto,
+            self.janela.selecao,
+            pasta_das_sondas=lambda: preferencias.pasta("sondas"),
+            escolher_arquivo=escolher,
+        )
         widget.semRegiao.connect(self._sem_regiao)
         self.abas.insertTab(i, widget, icone("sonda", aparencia().tema.texto2), vista.nome)
         self._por_botao_de_fechar(i, widget)
@@ -389,8 +431,14 @@ class AreaDeAnalise(QObject):
             return
         classe = tipos_de_vista.resolver(tipos_de_vista.tipo(vista.tipo).classe)
         nome_do_icone = ICONE_DO_TIPO_DE_VISTA[vista.tipo]
-        widget = classe(vista, self.projeto, self.janela.selecao, tarefas=self.janela.tarefas,
-                        materializacoes=self.janela.materializacoes, vista_de_tempo=self._vista_de_tempo_por_id)
+        widget = classe(
+            vista,
+            self.projeto,
+            self.janela.selecao,
+            tarefas=self.janela.tarefas,
+            materializacoes=self.janela.materializacoes,
+            vista_de_tempo=self._vista_de_tempo_por_id,
+        )
         widget.tracoClicado.connect(self._traco_clicado)
         widget.semRegiao.connect(self._sem_regiao)
         widget.medidasMudaram.connect(self._medidas_da_vista)
@@ -455,7 +503,7 @@ class AreaDeAnalise(QObject):
         janela = self._janelas.get(widget)
         if janela is None:
             return False
-        janela.close()                                # o fechar traz de volta (_janela_fechada)
+        janela.close()  # o fechar traz de volta (_janela_fechada)
         return True
 
     def em_janela(self, vista: Vista) -> bool:
@@ -489,8 +537,9 @@ class AreaDeAnalise(QObject):
         else:
             menu.addAction(self.tr("Abrir numa janela própria")).triggered.connect(lambda: self.abrir_em_janela(vista))
         menu.addSeparator()
-        menu.addAction(self.tr("Fechar a vista")).triggered.connect(lambda: self._fechar_aba(self.abas.indexOf(
-            self.widget_da_vista(vista))))
+        menu.addAction(self.tr("Fechar a vista")).triggered.connect(
+            lambda: self._fechar_aba(self.abas.indexOf(self.widget_da_vista(vista)))
+        )
         menu.popup(barra.mapToGlobal(pos))
 
     def _vista_saiu(self, vista: Vista, _i: int) -> None:
@@ -523,10 +572,10 @@ class AreaDeAnalise(QObject):
         espectro = vista if vista is not None and vista.tipo == "espectro" else None
         self.inspetor.definir_vista_ativa(self.projeto, vista, widget.fundamental if espectro else None)
         atual = self.inspetor.currentWidget()
-        selecao = self.janela.selecao                     # None enquanto a janela se monta
+        selecao = self.janela.selecao  # None enquanto a janela se monta
         if (selecao is not None and selecao.tracos) or (atual is self.inspetor.da_fonte and not trocou_de_aba):
             return
-        if self.inspetor.mostra_a_vista(vista):     # as derivadas (as opções e a ajuda), e as citadas no caderno
+        if self.inspetor.mostra_a_vista(vista):  # as derivadas (as opções e a ajuda), e as citadas no caderno
             self.inspetor.mostrar_vista()
         elif atual is self.inspetor.da_vista:
             self.inspetor.mostrar("", None)
@@ -544,10 +593,11 @@ class AreaDeAnalise(QObject):
 
     def _regiao_mudou(self, inicio: float, fim: float, dos_cursores: bool) -> None:
         widget = self.sender()
-        if widget is self.abas.currentWidget():          # só a vista aberta é medida
-            proprias = widget.regioes_proprias(inicio, fim)       # os traços com o tempo próprio: o trecho deles
-            self.servico_de_medidas.medir(self.projeto, PedidoDeMedida(widget.vista, inicio, fim, dos_cursores,
-                                                                       proprias))
+        if widget is self.abas.currentWidget():  # só a vista aberta é medida
+            proprias = widget.regioes_proprias(inicio, fim)  # os traços com o tempo próprio: o trecho deles
+            self.servico_de_medidas.medir(
+                self.projeto, PedidoDeMedida(widget.vista, inicio, fim, dos_cursores, proprias)
+            )
 
     def _divisoes_mudaram(self, texto: str) -> None:
         """A escala por divisão da vista de tempo aberta, na linha de cima das Medidas."""
@@ -588,10 +638,13 @@ class AreaDeAnalise(QObject):
         if vista is not None:
             self.projeto.pilha.push(RemoverVista(self.projeto, vista, self.janela_da_vista(vista)))
 
-    def restaurar_janelas(self, janelas: dict[str, tuple[float, float]],
-                          cursores: dict[str, tuple[float, float]] | None = None,
-                          grades: dict[str, int] | None = None,
-                          ys: dict[str, tuple] | None = None) -> None:
+    def restaurar_janelas(
+        self,
+        janelas: dict[str, tuple[float, float]],
+        cursores: dict[str, tuple[float, float]] | None = None,
+        grades: dict[str, int] | None = None,
+        ys: dict[str, tuple] | None = None,
+    ) -> None:
         """O x que cada vista mostrava quando o projeto foi salvo, os cursores ligados e a grade de leitura (pelo
         id): a de tempo e a de espectro mostram a janela assim que tiverem os dados."""
         cursores, grades, ys = cursores or {}, grades or {}, ys or {}
@@ -642,7 +695,7 @@ class AreaDeAnalise(QObject):
             return widget.janela_de_tempo()
         if isinstance(widget, VistaDeEspectro) and widget.resultados:
             x0, x1 = widget.grafico.getViewBox().viewRange()[0]
-            return (10.0 ** x0, 10.0 ** x1) if widget.opcoes.frequencia_log else (max(0.0, x0), x1)
+            return (10.0**x0, 10.0**x1) if widget.opcoes.frequencia_log else (max(0.0, x0), x1)
         return None
 
     def nova_vista(self) -> Vista:
@@ -657,8 +710,9 @@ class AreaDeAnalise(QObject):
 
     # ------------------------------------------------------------------ a exportação dos dados (F5.5)
 
-    def exportar_dados(self, vista: Vista | None = None, pedido: PedidoDeDados | None = None,
-                       caminho: Path | None = None):
+    def exportar_dados(
+        self, vista: Vista | None = None, pedido: PedidoDeDados | None = None, caminho: Path | None = None
+    ):
         """FG-07: os dados da vista de tempo (a ativa, sem ``vista``). Sem ``pedido``, abre o diálogo (sem bloquear),
         e o "Exportar…" dele pergunta onde gravar; com ``pedido``, exporta direto (pergunta onde, sem ``caminho``).
         Devolve o diálogo, a tarefa ou ``None`` (com o aviso do porquê)."""
@@ -703,8 +757,10 @@ class AreaDeAnalise(QObject):
         if caminho is None:
             pasta = self._pasta_dos_dados or (self.projeto.caminho.parent if self.projeto.caminho else Path.home())
             caminho = self.janela.controle.dialogos.salvar_arquivo(
-                self.tr("Exportar os dados da vista"), f"{formato.nome} (*{formato.extensao})",
-                str(pasta / ed.nome_do_arquivo(coleta.vista.nome, regiao, pedido.opcoes)))
+                self.tr("Exportar os dados da vista"),
+                f"{formato.nome} (*{formato.extensao})",
+                str(pasta / ed.nome_do_arquivo(coleta.vista.nome, regiao, pedido.opcoes)),
+            )
             if caminho is None:
                 self._largar_coleta(coleta)
                 return None
@@ -713,20 +769,35 @@ class AreaDeAnalise(QObject):
             caminho = caminho.with_name(caminho.name + formato.extensao)
         self._pasta_dos_dados = caminho.parent
         fontes = coleta.fontes_usadas(trecho)
-        proveniencia = dos_dados(trecho, pedido.opcoes, fontes_da_proveniencia(self.projeto),
-                                 aplicativo=QCoreApplication.applicationVersion() or "dev", regiao=regiao)
+        proveniencia = dos_dados(
+            trecho,
+            pedido.opcoes,
+            fontes_da_proveniencia(self.projeto),
+            aplicativo=QCoreApplication.applicationVersion() or "dev",
+            regiao=regiao,
+        )
         # O cabeçalho da captura vai no HDF5 quando os traços vêm de uma só (o grupo /captura).
         captura = fontes[0].fonte.captura if len(fontes) == 1 and formato.id == "hdf5" else None
 
         def trabalho(progresso, cancelado):
-            ed.exportar(trecho, caminho, pedido.opcoes, proveniencia=proveniencia,
-                        captura=api.cabecalho_para_hdf5(captura) if captura is not None else None,
-                        progresso=progresso, cancelado=cancelado)
+            ed.exportar(
+                trecho,
+                caminho,
+                pedido.opcoes,
+                proveniencia=proveniencia,
+                captura=api.cabecalho_para_hdf5(captura) if captura is not None else None,
+                progresso=progresso,
+                cancelado=cancelado,
+            )
             return caminho
 
         return self.janela.tarefas.iniciar(
-            self.tr("Exportar os dados de {} ({})").format(coleta.vista.nome, formato.nome), trabalho, "dados",
-            pesada=True, ao_terminar=lambda tarefa: self._dados_exportados(tarefa, coleta))
+            self.tr("Exportar os dados de {} ({})").format(coleta.vista.nome, formato.nome),
+            trabalho,
+            "dados",
+            pesada=True,
+            ao_terminar=lambda tarefa: self._dados_exportados(tarefa, coleta),
+        )
 
     def gerar_relatorio(self, caminho: Path | None = None, *, notas: str = ""):
         """O relatório da captura (HTML ou PDF) dos traços da vista de tempo: ``areas/analise/relatorio.py``."""
@@ -746,12 +817,18 @@ class AreaDeAnalise(QObject):
         if tarefa.estado == "concluida":
             caminho = tarefa.resultado
             if caminho.name.endswith(".h5") and self._pedido_de_dados.opcoes.formato == "captura":
-                self.janela.controle.abrir_capturas([caminho])             # a fonte derivada entra no projeto
-                Toast.mostrar(self.janela, self.tr("A captura derivada {} entrou no projeto").format(caminho.name),
-                              "sucesso")
+                self.janela.controle.abrir_capturas([caminho])  # a fonte derivada entra no projeto
+                Toast.mostrar(
+                    self.janela, self.tr("A captura derivada {} entrou no projeto").format(caminho.name), "sucesso"
+                )
             else:
-                Toast.mostrar(self.janela, self.tr("Dados exportados: {} ({}), com a proveniência ao lado").format(
-                    caminho.name, formatar_bytes(caminho.stat().st_size)), "sucesso")
+                Toast.mostrar(
+                    self.janela,
+                    self.tr("Dados exportados: {} ({}), com a proveniência ao lado").format(
+                        caminho.name, formatar_bytes(caminho.stat().st_size)
+                    ),
+                    "sucesso",
+                )
             self.dadosExportados.emit(caminho)
         elif tarefa.estado == "falhou":
             Toast.mostrar(self.janela, self.tr("Os dados não foram exportados: {}").format(tarefa.erro), "erro")
@@ -830,7 +907,7 @@ class AreaDeAnalise(QObject):
 
     def _selecao_mudou(self, tipo: str, objeto) -> None:
         if tipo == "vista":
-            return                   # o clique abre a aba dela (ativar_vista), e o inspetor segue a aba
+            return  # o clique abre a aba dela (ativar_vista), e o inspetor segue a aba
         self.inspetor.mostrar(tipo, objeto)
         if tipo == "fonte":
             self._ativar(objeto)
@@ -869,23 +946,30 @@ class AreaDeAnalise(QObject):
             return
         canais = fonte.canais
         captura = fonte.fonte.captura
-        partes = [fonte.nome, formatar_si(canais[0].taxa_hz * len(canais), "S/s", 3),
-                  quantos_canais(len(canais))]
+        partes = [fonte.nome, formatar_si(canais[0].taxa_hz * len(canais), "S/s", 3), quantos_canais(len(canais))]
         if captura.tipo != "bin":
             partes.append({"csv": "CSV", "h5": "HDF5"}[captura.tipo])
-        partes.append(self.tr("cabeçalho v{}").format(captura.cabecalho.versao_cabecalho)
-                      if captura.cabecalho is not None else self.tr("sem cabeçalho (taxa informada)"))
+        partes.append(
+            self.tr("cabeçalho v{}").format(captura.cabecalho.versao_cabecalho)
+            if captura.cabecalho is not None
+            else self.tr("sem cabeçalho (taxa informada)")
+        )
         if fonte.progresso_da_piramide is not None:
             partes.append(self.tr("pirâmide {:.0%}").format(fonte.progresso_da_piramide))
         elif fonte.piramides:
             partes.append(self.tr("pirâmide pronta · {} níveis").format(len(fonte.piramides[0].niveis)))
         self.status_fonte.setText(" · ".join(partes))
-        self.status_integridade.setText({"confere": self.tr("✓ integridade"),
-                                         "nao_confere": self.tr("✗ CRC não confere"),
-                                         "conferindo": self.tr("conferindo o CRC…")}.get(fonte.integridade, ""))
+        self.status_integridade.setText(
+            {
+                "confere": self.tr("✓ integridade"),
+                "nao_confere": self.tr("✗ CRC não confere"),
+                "conferindo": self.tr("conferindo o CRC…"),
+            }.get(fonte.integridade, "")
+        )
         self.status_integridade.setToolTip(self.tr(TEXTOS_DA_INTEGRIDADE[fonte.integridade][2]))
-        self.status_integridade.setProperty("nivel", {"confere": "ok", "nao_confere": "erro"}.get(fonte.integridade,
-                                                                                                   ""))
+        self.status_integridade.setProperty(
+            "nivel", {"confere": "ok", "nao_confere": "erro"}.get(fonte.integridade, "")
+        )
         self.status_integridade.style().unpolish(self.status_integridade)
         self.status_integridade.style().polish(self.status_integridade)
 
@@ -896,18 +980,27 @@ class AreaDeAnalise(QObject):
         desfazer, mesmo quando cria a vista."""
         projeto = self.projeto
         vista = vista or self.janela.vista_ativa()
-        if vista is not None and vista.tipo != "tempo":       # o espectro segue uma vista de tempo: o traço vai nela
+        if vista is not None and vista.tipo != "tempo":  # o espectro segue uma vista de tempo: o traço vai nela
             tempos = [v for v in projeto.vistas if v.tipo == "tempo"]
-            vista = next((v for v in tempos if v.id == getattr(vista.opcoes, "vista_de_tempo", None)),
-                         tempos[0] if tempos else None)
+            vista = next(
+                (v for v in tempos if v.id == getattr(vista.opcoes, "vista_de_tempo", None)),
+                tempos[0] if tempos else None,
+            )
         nome = nome_do_traco(fonte, numero)
         projeto.pilha.beginMacro(self.tr("Plotar {}").format(nome))
         try:
             if vista is None:
                 vista = Vista(idioma.t(NOME_DA_PRIMEIRA_VISTA))
                 projeto.pilha.push(AdicionarVista(projeto, vista))
-            traco = Traco(ReceitaDoTraco(fonte.id, numero, nome, vista.proxima_cor(),
-                                         faixa=self._faixa_para(vista, fonte.canal(numero).unidade)))
+            traco = Traco(
+                ReceitaDoTraco(
+                    fonte.id,
+                    numero,
+                    nome,
+                    vista.proxima_cor(),
+                    faixa=self._faixa_para(vista, fonte.canal(numero).unidade),
+                )
+            )
             projeto.pilha.push(AdicionarTraco(vista, traco))
         finally:
             projeto.pilha.endMacro()

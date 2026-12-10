@@ -77,8 +77,12 @@ def amostra_de_linha(espessura: float, estilo: Qt.PenStyle, cor: str, tamanho: i
     return QIcon(mapa)
 
 
-_ESTILOS_DO_QT = {"solido": Qt.PenStyle.SolidLine, "tracejado": Qt.PenStyle.DashLine,
-                  "pontilhado": Qt.PenStyle.DotLine, "traco_ponto": Qt.PenStyle.DashDotLine}
+_ESTILOS_DO_QT = {
+    "solido": Qt.PenStyle.SolidLine,
+    "tracejado": Qt.PenStyle.DashLine,
+    "pontilhado": Qt.PenStyle.DotLine,
+    "traco_ponto": Qt.PenStyle.DashDotLine,
+}
 
 
 class BarraDeAnotacao(QFrame):
@@ -119,20 +123,32 @@ class BarraDeAnotacao(QFrame):
         fluxo.addWidget(self._separador())
 
         self.cor = self._botao_de_menu("cor_da_anotacao", self.tr("A cor"))
-        self.fundo = self._botao_de_menu("preenchimento_da_anotacao", self.tr("O preenchimento (o fundo das formas e "
-                                                                              "do quadro do texto)"))
+        self.fundo = self._botao_de_menu(
+            "preenchimento_da_anotacao", self.tr("O preenchimento (o fundo das formas e do quadro do texto)")
+        )
         self.espessura = self._botao_de_menu("espessura_da_anotacao", self.tr("A espessura"))
         self.traco = self._botao_de_menu("traco_da_anotacao", self.tr("O traço"))
         self.opacidade = self._botao_de_menu("opacidade_da_anotacao", self.tr("A opacidade"), texto="100 %")
         self.fonte = self._botao_de_menu("fonte_da_anotacao", self.tr("A fonte do texto"), texto="Aa")
         self.ponta = self._botao_de_menu("ponta_da_seta", self.tr("A ponta da seta"), texto="→")
         self.forma = self._botao_de_menu("forma_do_marcador", self.tr("A forma do marcador"), texto="●")
-        self.carimbos = self._botao_de_menu("carimbos_da_anotacao", self.tr("Os carimbos: um estilo salvo com nome, "
-                                                                            "aplicado às escolhidas e às próximas"),
-                                            texto=self.tr("Carimbos"))
+        self.carimbos = self._botao_de_menu(
+            "carimbos_da_anotacao",
+            self.tr("Os carimbos: um estilo salvo com nome, aplicado às escolhidas e às próximas"),
+            texto=self.tr("Carimbos"),
+        )
         self.carimbos.menu().aboutToShow.connect(self._encher_os_carimbos)
-        for botao in (self.cor, self.fundo, self.espessura, self.traco, self.opacidade, self.fonte, self.ponta,
-                      self.forma, self.carimbos):
+        for botao in (
+            self.cor,
+            self.fundo,
+            self.espessura,
+            self.traco,
+            self.opacidade,
+            self.fonte,
+            self.ponta,
+            self.forma,
+            self.carimbos,
+        ):
             fluxo.addWidget(botao)
         fluxo.addWidget(self._separador())
 
@@ -145,25 +161,45 @@ class BarraDeAnotacao(QFrame):
             fluxo.addWidget(self._botao(a))
             return a
 
-        self.acao_duplicar = acao("duplicar_anotacao", self.tr("Duplicar"), "copiar", self.anotacoes.duplicar,
-                                  "Ctrl+D")
-        self.acao_frente = acao("anotacao_para_frente", self.tr("Trazer para a frente"), "frente",
-                                lambda: self.anotacoes.ordenar(True), "Ctrl+]")
-        self.acao_tras = acao("anotacao_para_tras", self.tr("Mandar para trás"), "tras",
-                              lambda: self.anotacoes.ordenar(False), "Ctrl+[")
-        self.acao_travar = acao("travar_anotacao", self.tr("Travar (não se move nem muda pelo mouse)"), "cadeado",
-                                lambda: self.anotacoes.travar())
+        self.acao_duplicar = acao("duplicar_anotacao", self.tr("Duplicar"), "copiar", self.anotacoes.duplicar, "Ctrl+D")
+        self.acao_frente = acao(
+            "anotacao_para_frente",
+            self.tr("Trazer para a frente"),
+            "frente",
+            lambda: self.anotacoes.ordenar(True),
+            "Ctrl+]",
+        )
+        self.acao_tras = acao(
+            "anotacao_para_tras", self.tr("Mandar para trás"), "tras", lambda: self.anotacoes.ordenar(False), "Ctrl+["
+        )
+        self.acao_travar = acao(
+            "travar_anotacao",
+            self.tr("Travar (não se move nem muda pelo mouse)"),
+            "cadeado",
+            lambda: self.anotacoes.travar(),
+        )
         self.acao_travar.setCheckable(True)
         self.acao_tirar = acao("tirar_anotacao", self.tr("Tirar"), "lixeira", self.anotacoes.tirar_escolhidas, "Del")
         fluxo.addWidget(self._separador())
-        self.acao_grudar = acao("grudar_no_dado", self.tr("Grudar no dado: a ponta da seta e o marcador vão à amostra "
-                                                          "do traço (ou ao pico do espectro) mais perto; o Ctrl "
-                                                          "inverte"), "mira", lambda: None)
+        self.acao_grudar = acao(
+            "grudar_no_dado",
+            self.tr(
+                "Grudar no dado: a ponta da seta e o marcador vão à amostra "
+                "do traço (ou ao pico do espectro) mais perto; o Ctrl "
+                "inverte"
+            ),
+            "mira",
+            lambda: None,
+        )
         self.acao_grudar.setCheckable(True)
         self.acao_grudar.setChecked(self.anotacoes.grudar_sempre)
         self.acao_grudar.toggled.connect(self.anotacoes.definir_grudar)
-        self.acao_caderno = acao("anotacao_ao_caderno", self.tr("Referenciar no caderno de notas (as escolhidas ou a "
-                                                                "janela visível)"), "caderno", self._ao_caderno)
+        self.acao_caderno = acao(
+            "anotacao_ao_caderno",
+            self.tr("Referenciar no caderno de notas (as escolhidas ou a janela visível)"),
+            "caderno",
+            self._ao_caderno,
+        )
         fluxo.addWidget(botao_de_ajuda("anotacoes"))
 
         # Por métodos (não lambdas): o Qt desliga sozinho quando a barra some com a vista.
@@ -258,8 +294,9 @@ class BarraDeAnotacao(QFrame):
         self.fonte.setText(f"{estilo['fonte']:g} pt" if estilo["fonte"] else "Aa")
         self.ponta.setVisible(bool(tipos & {"seta"}))
         self.forma.setVisible(bool(tipos & {"marcador"}))
-        self.fundo.setVisible(bool(tipos & {"retangulo", "elipse", "regiao", "marcador", "texto", "seta", "linha",
-                                            "selecionar"}))
+        self.fundo.setVisible(
+            bool(tipos & {"retangulo", "elipse", "regiao", "marcador", "texto", "seta", "linha", "selecionar"})
+        )
         self._encher_os_menus(estilo, t.texto)
         tem = bool(escolhidas)
         for acao in (self.acao_duplicar, self.acao_frente, self.acao_tras, self.acao_travar, self.acao_tirar):
@@ -269,13 +306,17 @@ class BarraDeAnotacao(QFrame):
     def _encher_os_menus(self, estilo: dict, cor_do_texto: str) -> None:
         def paleta(menu: QMenu, campo: str, vazio: str) -> None:
             menu.clear()
-            a = menu.addAction(amostra_de_cor("", cor_do_texto), vazio,
-                               lambda: self.anotacoes.aplicar_estilo(**{campo: ""}))
+            a = menu.addAction(
+                amostra_de_cor("", cor_do_texto), vazio, lambda: self.anotacoes.aplicar_estilo(**{campo: ""})
+            )
             a.setCheckable(True)
             a.setChecked(estilo[campo] == "")
             for cor, nome in CORES_RAPIDAS.items():
-                a = menu.addAction(amostra_de_cor(cor, cor_do_texto), self.tr(nome),
-                                   lambda c=cor: self.anotacoes.aplicar_estilo(**{campo: c}))
+                a = menu.addAction(
+                    amostra_de_cor(cor, cor_do_texto),
+                    self.tr(nome),
+                    lambda c=cor: self.anotacoes.aplicar_estilo(**{campo: c}),
+                )
                 a.setCheckable(True)
                 a.setChecked(estilo[campo] == cor)
             menu.addSeparator()
@@ -283,8 +324,10 @@ class BarraDeAnotacao(QFrame):
             if campo == "preenchimento":
                 menu.addSeparator()
                 for o in (0.1, 0.2, 0.35, 0.5, 0.75, 1.0):
-                    a = menu.addAction(self.tr("Fundo a {} %").format(round(o * 100)),
-                                       lambda v=o: self.anotacoes.aplicar_estilo(opacidade_do_fundo=v))
+                    a = menu.addAction(
+                        self.tr("Fundo a {} %").format(round(o * 100)),
+                        lambda v=o: self.anotacoes.aplicar_estilo(opacidade_do_fundo=v),
+                    )
                     a.setCheckable(True)
                     a.setChecked(abs(estilo["opacidade_do_fundo"] - o) < 1e-9)
 
@@ -296,15 +339,21 @@ class BarraDeAnotacao(QFrame):
         a.setCheckable(True)
         a.setChecked(estilo["espessura"] == 0)
         for e in ESPESSURAS:
-            a = menu.addAction(amostra_de_linha(e, Qt.PenStyle.SolidLine, cor_do_texto), f"{e:g} px",
-                               lambda v=e: self.anotacoes.aplicar_estilo(espessura=v))
+            a = menu.addAction(
+                amostra_de_linha(e, Qt.PenStyle.SolidLine, cor_do_texto),
+                f"{e:g} px",
+                lambda v=e: self.anotacoes.aplicar_estilo(espessura=v),
+            )
             a.setCheckable(True)
             a.setChecked(estilo["espessura"] == e)
         menu = self.traco.menu()
         menu.clear()
         for chave, nome in TRACOS.items():
-            a = menu.addAction(amostra_de_linha(1.6, _ESTILOS_DO_QT[chave], cor_do_texto), self.tr(nome),
-                               lambda v=chave: self.anotacoes.aplicar_estilo(traco=v))
+            a = menu.addAction(
+                amostra_de_linha(1.6, _ESTILOS_DO_QT[chave], cor_do_texto),
+                self.tr(nome),
+                lambda v=chave: self.anotacoes.aplicar_estilo(traco=v),
+            )
             a.setCheckable(True)
             a.setChecked(estilo["traco"] == chave)
         menu = self.opacidade.menu()
@@ -323,8 +372,11 @@ class BarraDeAnotacao(QFrame):
             a.setCheckable(True)
             a.setChecked(estilo["fonte"] == f)
         menu.addSeparator()
-        for campo, nome in (("negrito", self.tr("Negrito")), ("italico", self.tr("Itálico")),
-                            ("caixa", self.tr("Texto num quadro"))):
+        for campo, nome in (
+            ("negrito", self.tr("Negrito")),
+            ("italico", self.tr("Itálico")),
+            ("caixa", self.tr("Texto num quadro")),
+        ):
             a = menu.addAction(nome, lambda c=campo, v=not estilo[campo]: self.anotacoes.aplicar_estilo(**{c: v}))
             a.setCheckable(True)
             a.setChecked(bool(estilo[campo]))

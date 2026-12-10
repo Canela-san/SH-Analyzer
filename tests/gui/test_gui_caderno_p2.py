@@ -28,7 +28,7 @@ def test_a_pagina_do_projeto_as_referencias_como_texto_e_as_citacoes(tmp_path):
     assert notas.garantir_pagina_do_projeto(projeto, "medicao") == pagina
     assert pagina.read_text(encoding="utf-8") == "# Notas do projeto medicao\n\n"
     pagina.write_text("# Mexida\n", encoding="utf-8")
-    notas.garantir_pagina_do_projeto(projeto, "medicao")                   # a que existe fica como está
+    notas.garantir_pagina_do_projeto(projeto, "medicao")  # a que existe fica como está
     assert pagina.read_text(encoding="utf-8") == "# Mexida\n"
 
     ref = Referencia("v1", 0.01, 0.02, nome="Tempo 1", projeto=str(projeto))
@@ -44,8 +44,8 @@ def test_a_pagina_do_projeto_as_referencias_como_texto_e_as_citacoes(tmp_path):
     notas.gravar(b, f"# B\n\n{sem_projeto.markdown()}\n")
     paginas = notas.paginas(caderno)
     assert [p.titulo for p in notas.citacoes(paginas, "v1", projeto)] == ["A"]
-    assert notas.citacoes(paginas, "v1", tmp_path / "outro.shproj") == []         # a referência é de outro projeto
-    assert [p.titulo for p in notas.citacoes(paginas, "v2", None)] == ["B"]       # sem o projeto, vale para todos
+    assert notas.citacoes(paginas, "v1", tmp_path / "outro.shproj") == []  # a referência é de outro projeto
+    assert [p.titulo for p in notas.citacoes(paginas, "v2", None)] == ["B"]  # sem o projeto, vale para todos
     # A página que muda: as referências dela são lidas de novo (pela hora do arquivo).
     notas.gravar(b, f"# B\n\n{ref.markdown()}\n")
     os.utime(b, (b.stat().st_atime, b.stat().st_mtime + 5))
@@ -65,7 +65,7 @@ def caderno(janela, tmp_path, monkeypatch):  # noqa: F811
 
 
 def test_as_notas_do_projeto_ficam_ao_lado_do_shproj(janela, caderno, tmp_path):  # noqa: F811
-    assert caderno.lista.count() == 0                       # o projeto sem arquivo ainda não tem notas
+    assert caderno.lista.count() == 0  # o projeto sem arquivo ainda não tem notas
     pasta_do_projeto = tmp_path / "bancada"
     pasta_do_projeto.mkdir()
     janela.projeto.definir_caminho(pasta_do_projeto / "medicao.shproj")
@@ -83,8 +83,7 @@ def test_as_notas_do_projeto_ficam_ao_lado_do_shproj(janela, caderno, tmp_path):
     assert markdown.startswith("![sonda](imagens/") and any((pasta_do_projeto / "imagens").glob("*.png"))
     # As páginas soltas continuam abaixo, e a do projeto aparece na paleta também.
     caderno.nova_pagina("Solta")
-    assert [caderno.lista.item(i).text() for i in range(caderno.lista.count())] == ["Notas do projeto medicao",
-                                                                                   "Solta"]
+    assert [caderno.lista.item(i).text() for i in range(caderno.lista.count())] == ["Notas do projeto medicao", "Solta"]
     janela.itens_da_paleta()
     assert any(i.text() == "Página do caderno: Notas do projeto medicao" for i in janela._itens_da_paleta)
     # Outro projeto: a página do anterior fecha.
@@ -106,7 +105,7 @@ def test_exportar_a_pagina_em_html_e_em_pdf(caderno, tmp_path):
     assert caderno.exportar(html)
     conteudo = html.read_text(encoding="utf-8")
     assert "<title>Relatório</title>" in conteudo
-    assert conteudo.count("data:image/png;base64,") >= 2                    # a fórmula e a imagem, dentro
+    assert conteudo.count("data:image/png;base64,") >= 2  # a fórmula e a imagem, dentro
     assert "shanalyzer:" not in conteudo and "Tempo 1" in conteudo and "imagens/" not in conteudo
     pdf = tmp_path / "saida" / "relatorio.pdf"
     assert caderno.exportar(pdf)
@@ -121,15 +120,15 @@ def test_o_inspetor_mostra_as_paginas_que_citam_a_vista(janela, caderno, qtbot):
     (vista,) = janela.projeto.vistas
     janela.ir_para_a_vista(vista)
     inspetor = janela.inspetor
-    assert inspetor.currentWidget() is not inspetor.da_vista            # a vista de tempo sem citação: como antes
+    assert inspetor.currentWidget() is not inspetor.da_vista  # a vista de tempo sem citação: como antes
     caderno.nova_pagina("Medição de quinta")
     caderno.inserir_referencia(Referencia(vista.id, 0.0, 0.01, nome=vista.nome))
-    caderno.gravar()                                                    # gravada: o inspetor vê a citação
+    caderno.gravar()  # gravada: o inspetor vê a citação
     assert inspetor.currentWidget() is inspetor.da_vista
     citada = inspetor.da_vista.citada
     assert citada.isVisibleTo(inspetor.da_vista) and "Citada em 1 página do caderno" in citada.text()
     assert "Medição de quinta" in citada.text()
-    caderno.nova_pagina("Outra")                                        # a página aberta troca
+    caderno.nova_pagina("Outra")  # a página aberta troca
     with qtbot.waitSignal(inspetor.da_vista.paginaPedida):
         citada.linkActivated.emit("0")
     assert caderno.pagina.name == "medicao-de-quinta.md"

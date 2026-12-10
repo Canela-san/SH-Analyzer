@@ -30,11 +30,11 @@ def test_a_lupa_vira_o_inset_do_painel():
     f = _figura_de_dois()
     eixo = MapaDoEixo((100.0, 50.0, 300.0, 250.0), (0.0, 2.0), (-1.0, 1.0), arrasta_x=True, arrasta_y=True)
     e = Elemento("eixo", eixo.caixa, "a", "0", eixo=eixo)
-    m = edicao.lupa(f, e, 150.0, 100.0, 200.0, 150.0)           # de 0,5 a 1,0 s e de 0 a 0,5 V
+    m = edicao.lupa(f, e, 150.0, 100.0, 200.0, 150.0)  # de 0,5 a 1,0 s e de 0 a 0,5 V
     inset = next(p for p in m.figura.paineis if p.id == "a").inset
     assert inset.limites_x == pytest.approx((0.5, 1.0)) and inset.limites_y == pytest.approx((0.0, 0.5))
     assert inset.ligacoes and m.texto == "Pôr a lupa"
-    assert edicao.lupa(f, e, 150.0, 100.0, 150.0, 150.0) is None   # sem largura, nada
+    assert edicao.lupa(f, e, 150.0, 100.0, 150.0, 150.0) is None  # sem largura, nada
 
 
 def test_duplicar_tirar_e_o_estilo_do_painel():
@@ -49,7 +49,7 @@ def test_duplicar_tirar_e_o_estilo_do_painel():
     copiado = edicao.estilo_do_painel(next(p for p in f.paineis if p.id == "a"))
     colado = edicao.colar_estilo(f, "b", copiado)
     b = next(p for p in colado.figura.paineis if p.id == "b")
-    assert b.legenda == "fora_dir" and dict(b.tracos)["t1"] == estilo and b.limites_x is None    # os limites ficam
+    assert b.legenda == "fora_dir" and dict(b.tracos)["t1"] == estilo and b.limites_x is None  # os limites ficam
     sem = edicao.tirar_o_painel(f, "b")
     assert [p.id for p in sem.figura.paineis] == ["a"]
 
@@ -64,8 +64,10 @@ def test_a_lupa_pelo_mouse_e_o_duplo_clique(janela, qtbot, tmp_path):  # noqa: F
     folha, pilha = area.pagina.folha, janela.projeto.pilha
     eixo = next(e for e in folha.elementos if e.tipo == "eixo")
     r = folha.retangulo(eixo)
-    de, ate = r.topLeft() + QPointF(0.3 * r.width(), 0.3 * r.height()), \
-        r.topLeft() + QPointF(0.5 * r.width(), 0.6 * r.height())
+    de, ate = (
+        r.topLeft() + QPointF(0.3 * r.width(), 0.3 * r.height()),
+        r.topLeft() + QPointF(0.5 * r.width(), 0.6 * r.height()),
+    )
     passos = pilha.index()
     with qtbot.waitSignal(area.desenhada, timeout=ESPERA_MS):
         esquerdo = Qt.MouseButton.LeftButton
@@ -103,8 +105,7 @@ def test_as_receitas_e_o_teclado_da_pagina(janela, qtbot, tmp_path):  # noqa: F8
     area.tirar_o_escolhido()
     assert len(area.figura.paineis) == 2 and novo not in {p.id for p in area.figura.paineis}
     primeiro = area.figura.paineis[0]
-    area._mudar(fig.trocar_painel(area.figura, replace(primeiro, legenda="fora_dir")),
-                "a legenda", False)
+    area._mudar(fig.trocar_painel(area.figura, replace(primeiro, legenda="fora_dir")), "a legenda", False)
     area.painel_id = primeiro.id
     area.copiar_estilo()
     area.painel_id = area.figura.paineis[1].id

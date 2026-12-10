@@ -23,11 +23,20 @@ from test_gui_jornada_estilo import janela  # noqa: E402,F401
 
 
 def test_a_referencia_vai_e_volta_pelo_endereco_e_tem_um_texto_legivel():
-    ponto = Referencia(vista="v1", nome="Tempo 1", x0=0.01, x1=0.02, tipo="ponto", px=0.0125, py=-1.5, faixa=2,
-                       projeto="/tmp/meu projeto/p.shproj")
+    ponto = Referencia(
+        vista="v1",
+        nome="Tempo 1",
+        x0=0.01,
+        x1=0.02,
+        tipo="ponto",
+        px=0.0125,
+        py=-1.5,
+        faixa=2,
+        projeto="/tmp/meu projeto/p.shproj",
+    )
     assert Referencia.de_url(ponto.url()) == ponto and ponto.url().startswith("shanalyzer:ref?")
     assert ponto.texto() == "● Tempo 1 · t = 12,5 ms"
-    trecho = Referencia(vista="v1", x0=0.02, x1=0.0125, dominio="t")           # em ordem
+    trecho = Referencia(vista="v1", x0=0.02, x1=0.0125, dominio="t")  # em ordem
     assert (trecho.x0, trecho.x1) == (0.0125, 0.02)
     assert trecho.texto(".") == "↔ 12.5 ms → 20 ms, Δt = 7.5 ms"
     espectro = Referencia(vista="e", x0=2000.0, x1=9000.0, dominio="f")
@@ -35,8 +44,12 @@ def test_a_referencia_vai_e_volta_pelo_endereco_e_tem_um_texto_legivel():
     md = trecho.markdown()
     ((inicio, fim, texto, achada),) = notas.referencias_em(f"antes {md} depois")
     assert achada == trecho and texto == trecho.texto() and fim - inicio == len(md)
-    for errado in ("https://x", "shanalyzer:ref?vista=v&x0=a&x1=1", "shanalyzer:ref?x0=0&x1=1",
-                   "shanalyzer:ref?vista=v&x0=0&x1=1&tipo=ponto"):
+    for errado in (
+        "https://x",
+        "shanalyzer:ref?vista=v&x0=a&x1=1",
+        "shanalyzer:ref?x0=0&x1=1",
+        "shanalyzer:ref?vista=v&x0=0&x1=1&tipo=ponto",
+    ):
         with pytest.raises(ReferenciaInvalida):
             Referencia.de_url(errado)
     with pytest.raises(ReferenciaInvalida):
@@ -55,7 +68,7 @@ def test_as_paginas_na_pasta_o_titulo_e_a_busca(tmp_path):
     assert notas.titulo_do_texto("# [link](x) e `código`") == "link e código"
     assert {p.titulo for p in notas.paginas(pasta)} == {"Ensaio de bancada", "Depois"}
     assert [p.caminho for p in notas.buscar(pasta, "FUGA")] == [b]
-    assert {p.caminho for p in notas.buscar(pasta, "bancáda")} == {a}             # sem os acentos
+    assert {p.caminho for p in notas.buscar(pasta, "bancáda")} == {a}  # sem os acentos
 
 
 # ------------------------------------------------------------------ na janela
@@ -88,7 +101,7 @@ def test_o_atalho_de_qualquer_area_a_gravacao_as_listas_e_as_marcacoes(janela, q
     caderno, acao = _caderno_so_do_teste(janela, tmp_path), janela.acoes["caderno"]
     assert not janela.dock_caderno.isVisible()
     assert acao.shortcut().toString() == "Ctrl+Shift+N"
-    for area in (AREA_FIGURAS, AREA_ANALISE):            # o caderno é da janela: vale em qualquer área
+    for area in (AREA_FIGURAS, AREA_ANALISE):  # o caderno é da janela: vale em qualquer área
         janela.mostrar_area(area)
         acao.trigger()
         assert janela.dock_caderno.isVisible()
@@ -103,7 +116,7 @@ def test_o_atalho_de_qualquer_area_a_gravacao_as_listas_e_as_marcacoes(janela, q
     editor.setFocus()
     _escrever(qtbot, editor, "- primeiro\nsegundo")
     qtbot.keyClick(editor, Qt.Key.Key_Return)
-    qtbot.keyClick(editor, Qt.Key.Key_Return)          # o item vazio acaba a lista (a linha fica, limpa)
+    qtbot.keyClick(editor, Qt.Key.Key_Return)  # o item vazio acaba a lista (a linha fica, limpa)
     _escrever(qtbot, editor, "1. um\ndois\n\n- [ ] tarefa\noutra")
     texto = editor.toPlainText()
     assert texto == "# Ensaio\n\n- primeiro\n- segundo\n1. um\n2. dois\n- [ ] tarefa\n- [ ] outra"
@@ -127,7 +140,7 @@ def test_o_atalho_de_qualquer_area_a_gravacao_as_listas_e_as_marcacoes(janela, q
     # A página formatada: o Markdown de verdade (o título vira um título).
     caderno.ver.setChecked(True)
     assert caderno.pilha.currentWidget() is caderno.vista_formatada
-    assert caderno.vista_formatada.toPlainText().splitlines()[0] == "Ensaio"          # sem o "# "
+    assert caderno.vista_formatada.toPlainText().splitlines()[0] == "Ensaio"  # sem o "# "
     caderno.ver.setChecked(False)
     # A lista das páginas e a busca.
     segunda = caderno.nova_pagina("Outra coisa")
@@ -135,12 +148,15 @@ def test_o_atalho_de_qualquer_area_a_gravacao_as_listas_e_as_marcacoes(janela, q
     caderno.busca.setText("Ensaio")
     assert caderno.lista.count() == 1
     caderno.busca.clear()
-    caderno.lixeira = lambda c: c.unlink() is None                # não a lixeira do sistema
+    caderno.lixeira = lambda c: c.unlink() is None  # não a lixeira do sistema
     assert caderno.para_a_lixeira(segunda, perguntar=False) and not segunda.exists() and caderno.lista.count() == 1
 
 
-def test_a_referencia_do_grafico_vai_ao_caderno_e_o_clique_volta_a_vista(vista_aberta, qtbot,  # noqa: F811
-                                                                         tmp_path):
+def test_a_referencia_do_grafico_vai_ao_caderno_e_o_clique_volta_a_vista(
+    vista_aberta,  # noqa: F811
+    qtbot,
+    tmp_path,
+):
     janela, vista, w, caixa, faixa = vista_aberta  # noqa: F811
     (x0, x1), (y0, y1) = caixa.viewRange()
     caderno = _caderno_so_do_teste(janela, tmp_path)
@@ -156,8 +172,11 @@ def test_a_referencia_do_grafico_vai_ao_caderno_e_o_clique_volta_a_vista(vista_a
     # O ponto clicado, com o zoom de agora.
     next(a for a in acoes if a.text() == "Referenciar este ponto no caderno").trigger()
     ponto = notas.referencias_em(caderno.editor.toPlainText())[-1][3]
-    assert ponto.tipo == "ponto" and ponto.px == pytest.approx((x0 + x1) / 2) and (ponto.x0, ponto.x1) == \
-        pytest.approx((x0, x1))
+    assert (
+        ponto.tipo == "ponto"
+        and ponto.px == pytest.approx((x0 + x1) / 2)
+        and (ponto.x0, ponto.x1) == pytest.approx((x0, x1))
+    )
 
     # O clique na referência (Ctrl+clique no editor; aqui, pelo endereço) leva a vista até o trecho, com folga.
     w.mostrar_tempo(x0, x0 + 0.1 * (x1 - x0))
@@ -165,7 +184,7 @@ def test_a_referencia_do_grafico_vai_ao_caderno_e_o_clique_volta_a_vista(vista_a
     largura = c2 - c1
     qtbot.waitUntil(lambda: w.janela_de_tempo()[0] == pytest.approx(c1 - 0.15 * largura, rel=1e-6), timeout=2000)
     assert w.janela_de_tempo()[1] == pytest.approx(c2 + 0.15 * largura)
-    qtbot.waitUntil(lambda: bool(w.anotacoes._destaques), timeout=2000)       # o trecho destacado por um instante
+    qtbot.waitUntil(lambda: bool(w.anotacoes._destaques), timeout=2000)  # o trecho destacado por um instante
     # A referência à vista e a imagem dela, pelos botões do caderno.
     caderno.ref_da_vista.click()
     ultima = notas.referencias_em(caderno.editor.toPlainText())[-1][3]
@@ -191,9 +210,11 @@ def test_a_central_leva_a_referencia_mesmo_com_o_caderno_fechado(janela, qtbot, 
 def test_a_matematica_das_paginas_fora_do_codigo():
     from sh_analyzer_gui.componentes.matematica import formulas
 
-    texto = (r"A banda de $\Delta f = 200\,$Hz e a potência $$P = V I \cos\varphi$$ "
-             r"custa $5 e $10; `$x$` é código, \$ é o cifrão, e $ a $ não é fórmula."
-             "\n```\n$$y$$\n```\n")
+    texto = (
+        r"A banda de $\Delta f = 200\,$Hz e a potência $$P = V I \cos\varphi$$ "
+        r"custa $5 e $10; `$x$` é código, \$ é o cifrão, e $ a $ não é fórmula."
+        "\n```\n$$y$$\n```\n"
+    )
     achadas = [(e, exibida) for _i, _f, e, exibida in formulas(texto)]
     assert achadas == [(r"\Delta f = 200\,", False), (r"P = V I \cos\varphi", True)]
 
@@ -206,7 +227,7 @@ def test_a_matematica_desenhada_na_pagina_formatada(janela, qtbot, tmp_path):  #
     caderno.editor.setPlainText("# Fórmulas\n\nA banda $\\Delta f$ e\n\n$$\\frac{1}{2}$$\n\nE $\\frac{$ errada.")
     caderno.ver.setChecked(True)
     pagina = caderno.vista_formatada
-    assert len(pagina.formulas) == 2                                     # a errada fica como texto
+    assert len(pagina.formulas) == 2  # a errada fica como texto
     for nome, imagem in pagina.formulas.items():
         assert nome.startswith("matematica:") and not imagem.isNull() and imagem.width() > 4
     from sh_analyzer_gui.componentes.caderno_de_notas import _imagens_do_documento

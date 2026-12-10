@@ -55,24 +55,47 @@ class PrimeirosPassosDaJanela:
             return widget is not None and getattr(widget, "cursores", None) is not None
 
         return [
-            Passo("abrir", self.tr("Abrir uma captura"),
-                  self.tr("A de exemplo é a bancada do projeto: a rede de 60 Hz com supraharmônicos."),
-                  self.tr("Abrir o exemplo"), lambda: bool(self.projeto.fontes), self.abrir_o_exemplo),
-            Passo("plotar", self.tr("Plotar um canal"),
-                  self.tr("Duplo clique num canal do painel do projeto, ou o botão."),
-                  self.tr("Plotar a tensão"),
-                  lambda: any(v.tipo == "tempo" and v.tracos for v in self.projeto.vistas), plotar),
-            Passo("medir", self.tr("Medir com os cursores"),
-                  self.tr("C liga os cursores; a tabela de Medidas, embaixo, traz o RMS e a frequência."),
-                  self.tr("Ligar os cursores"), cursores_ligados, ligar_os_cursores),
-            Passo("espectro", self.tr("Ver o espectro"),
-                  self.tr("Ctrl+E: os supraharmônicos de 16, 40 e 72 kHz do exemplo."),
-                  self.tr("Abrir o espectro"), lambda: any(v.tipo == "espectro" for v in self.projeto.vistas),
-                  lambda: self.acoes["espectro"].trigger()),
-            Passo("aquisicao", self.tr("Experimentar a aquisição"),
-                  self.tr("Na área Aquisição, conecte a placa simulada e faça uma captura."),
-                  self.tr("Ir para a Aquisição"), lambda: self._visitou_a_aquisicao,
-                  lambda: self.mostrar_area(AREA_AQUISICAO), opcional=True),
+            Passo(
+                "abrir",
+                self.tr("Abrir uma captura"),
+                self.tr("A de exemplo é a bancada do projeto: a rede de 60 Hz com supraharmônicos."),
+                self.tr("Abrir o exemplo"),
+                lambda: bool(self.projeto.fontes),
+                self.abrir_o_exemplo,
+            ),
+            Passo(
+                "plotar",
+                self.tr("Plotar um canal"),
+                self.tr("Duplo clique num canal do painel do projeto, ou o botão."),
+                self.tr("Plotar a tensão"),
+                lambda: any(v.tipo == "tempo" and v.tracos for v in self.projeto.vistas),
+                plotar,
+            ),
+            Passo(
+                "medir",
+                self.tr("Medir com os cursores"),
+                self.tr("C liga os cursores; a tabela de Medidas, embaixo, traz o RMS e a frequência."),
+                self.tr("Ligar os cursores"),
+                cursores_ligados,
+                ligar_os_cursores,
+            ),
+            Passo(
+                "espectro",
+                self.tr("Ver o espectro"),
+                self.tr("Ctrl+E: os supraharmônicos de 16, 40 e 72 kHz do exemplo."),
+                self.tr("Abrir o espectro"),
+                lambda: any(v.tipo == "espectro" for v in self.projeto.vistas),
+                lambda: self.acoes["espectro"].trigger(),
+            ),
+            Passo(
+                "aquisicao",
+                self.tr("Experimentar a aquisição"),
+                self.tr("Na área Aquisição, conecte a placa simulada e faça uma captura."),
+                self.tr("Ir para a Aquisição"),
+                lambda: self._visitou_a_aquisicao,
+                lambda: self.mostrar_area(AREA_AQUISICAO),
+                opcional=True,
+            ),
         ]
 
     # UX-02: o tour guiado (componentes/tour.py), com os passos do cartão dos primeiros passos.
@@ -94,26 +117,41 @@ class PrimeirosPassosDaJanela:
         passos = {p.id: p for p in self.primeiros_passos.passos}
 
         def etapa(passo: Passo, alvo, preparar=None) -> EtapaDoTour:
-            return EtapaDoTour(passo.id, passo.titulo, passo.texto, alvo, passo.feito, passo.fazer, passo.botao,
-                               preparar)
+            return EtapaDoTour(
+                passo.id, passo.titulo, passo.texto, alvo, passo.feito, passo.fazer, passo.botao, preparar
+            )
 
         return [
             etapa(passos["abrir"], self._alvo_de_abrir),
             etapa(passos["plotar"], lambda: self.painel_projeto.arvore),
             etapa(passos["espectro"], lambda: self.vistas if self.vistas.count() else None),
             etapa(passos["medir"], self._alvo_dos_cursores, self._tempo_a_frente),
-            EtapaDoTour("exportar", self.tr("Exportar"),
-                        self.tr("Este botão leva os dados da vista para CSV, HDF5, MAT, NPZ, WAV ou COMTRADE; a "
-                                "figura para o relatório sai pela área Figuras."),
-                        lambda: self.botao_exportar_dados),
+            EtapaDoTour(
+                "exportar",
+                self.tr("Exportar"),
+                self.tr(
+                    "Este botão leva os dados da vista para CSV, HDF5, MAT, NPZ, WAV ou COMTRADE; a "
+                    "figura para o relatório sai pela área Figuras."
+                ),
+                lambda: self.botao_exportar_dados,
+            ),
         ]
 
     def _alvo_de_abrir(self) -> QWidget | None:
         central = self.findChild(QWidget, "botao_exemplo_central")
         if central is not None and central.isVisible():
             return central
-        return next((b for b in self.dock_projeto.findChildren(QToolButton)
-                     if b.defaultAction() is self.acoes["abrir"] and b.isVisible()), None) or self.painel_projeto
+        return (
+            next(
+                (
+                    b
+                    for b in self.dock_projeto.findChildren(QToolButton)
+                    if b.defaultAction() is self.acoes["abrir"] and b.isVisible()
+                ),
+                None,
+            )
+            or self.painel_projeto
+        )
 
     def _vista_de_tempo_do_tour(self):
         vista = next((v for v in self.projeto.vistas if v.tipo == "tempo" and v.tracos), None)

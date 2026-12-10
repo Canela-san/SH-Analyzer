@@ -73,16 +73,19 @@ def explicar_o_motor(texto: str) -> str:
     """O motivo que o motor deu (sem a f₁, ou sem a medida) com as palavras da interface e na língua dela: o motor fala
     do terminal (``--inicio``, ``--welch``). Um texto que não é um dos conhecidos passa pelo catálogo."""
     if texto == SEM_CICLOS:
-        return idioma.t("Sem f₁: o trecho não tem dois cruzamentos por zero da fundamental. Aumente a janela (menos "
-                        "zoom) ou afaste os cursores.")
+        return idioma.t(
+            "Sem f₁: o trecho não tem dois cruzamentos por zero da fundamental. Aumente a janela (menos "
+            "zoom) ou afaste os cursores."
+        )
     if texto == FUNDAMENTAL_NAO_CALCULADA:
         return idioma.t("Sem f₁: a fundamental não foi calculada neste trecho.")
     if texto == AVISO_DA_F1:
         return idioma.t(AVISO_DA_F1)
     achado = _SEM_FUNDAMENTAL.match(texto)
     if achado:
-        return idioma.t("Sem f₁: o trecho não tem uma fundamental entre {} e {} Hz (um sinal sem a rede, ou "
-                        "filtrado acima dela?).").format(*achado.groups())
+        return idioma.t(
+            "Sem f₁: o trecho não tem uma fundamental entre {} e {} Hz (um sinal sem a rede, ou filtrado acima dela?)."
+        ).format(*achado.groups())
     return idioma.t(texto)
 
 
@@ -108,7 +111,7 @@ def _numero_para_planilha(valor: float | None) -> str:
 
 
 class TabelaDeMedidas(QStackedWidget):
-    medidasMostradas = Signal(int)            # quantas linhas a tabela mostra agora (VIS-05: o painel abre na 1ª)
+    medidasMostradas = Signal(int)  # quantas linhas a tabela mostra agora (VIS-05: o painel abre na 1ª)
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -125,8 +128,12 @@ class TabelaDeMedidas(QStackedWidget):
         # A escala por divisão da vista de tempo, como a de um osciloscópio ("50 ms/div · 100 V/div").
         self.divisoes = QLabel()
         self.divisoes.setObjectName("divisoes_medidas")
-        self.divisoes.setToolTip(self.tr("A escala por divisão: quanto vale cada divisão da grade (o espaço entre as "
-                                         "linhas principais), no tempo e no Y de cada faixa"))
+        self.divisoes.setToolTip(
+            self.tr(
+                "A escala por divisão: quanto vale cada divisão da grade (o espaço entre as "
+                "linhas principais), no tempo e no Y de cada faixa"
+            )
+        )
         topo.addWidget(self.divisoes)
         self.botao_copiar = Botao(self.tr("Copiar"), "fantasma", "copiar")
         self.botao_copiar.setToolTip(self.tr("Copiar a tabela para uma planilha (Ctrl+C)"))
@@ -170,8 +177,9 @@ class TabelaDeMedidas(QStackedWidget):
         super().keyPressEvent(evento)
 
     def _colunas(self, colunas) -> None:
-        if self.tabela.columnCount() != len(colunas) or \
-                [self.tabela.horizontalHeaderItem(i).text() for i in range(len(colunas))] != list(colunas):
+        if self.tabela.columnCount() != len(colunas) or [
+            self.tabela.horizontalHeaderItem(i).text() for i in range(len(colunas))
+        ] != list(colunas):
             self.tabela.setColumnCount(len(colunas))
             self.tabela.setHorizontalHeaderLabels(list(colunas))
             self.tabela.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
@@ -206,10 +214,13 @@ class TabelaDeMedidas(QStackedWidget):
         if tipo == "espectro":
             return self.tr("Ligue os cursores do espectro (C): os níveis neles e a diferença entre eles aparecem aqui.")
         if tipo not in (None, "tempo"):
-            return self.tr("Os números desta vista estão na tabela dela. As medidas do tempo (RMS, pico, f₁) aparecem "
-                           "aqui com uma vista de tempo à frente.")
-        return self.tr("Plote um canal: as medidas da janela visível aparecem aqui; ligue os cursores (C) para medir "
-                       "entre eles.")
+            return self.tr(
+                "Os números desta vista estão na tabela dela. As medidas do tempo (RMS, pico, f₁) aparecem "
+                "aqui com uma vista de tempo à frente."
+            )
+        return self.tr(
+            "Plote um canal: as medidas da janela visível aparecem aqui; ligue os cursores (C) para medir entre eles."
+        )
 
     def explicar_o_vazio(self, tipo: str | None) -> None:
         """O texto do estado vazio para a vista à frente (``tipo``)."""
@@ -226,19 +237,27 @@ class TabelaDeMedidas(QStackedWidget):
         dt = pedido.fim_s - pedido.inicio_s
         if pedido.dos_cursores:
             inverso = formatar_si(1 / dt, "Hz", 5) if dt else "—"
-            self.resumo.setText(self.tr("Cursores: {} → {} · Δt {} · 1/Δt {}").format(
-                formatar_si(pedido.inicio_s, "s", 7), formatar_si(pedido.fim_s, "s", 7), formatar_si(dt, "s", 5),
-                inverso))
-        else:                       # a janela não é uma medida: os algarismos que se leem (os cursores, todos)
-            self.resumo.setText(self.tr("Janela visível: {} → {} · {}").format(
-                formatar_si(pedido.inicio_s, "s", 5), formatar_si(pedido.fim_s, "s", 5), formatar_si(dt, "s", 4)))
+            self.resumo.setText(
+                self.tr("Cursores: {} → {} · Δt {} · 1/Δt {}").format(
+                    formatar_si(pedido.inicio_s, "s", 7),
+                    formatar_si(pedido.fim_s, "s", 7),
+                    formatar_si(dt, "s", 5),
+                    inverso,
+                )
+            )
+        else:  # a janela não é uma medida: os algarismos que se leem (os cursores, todos)
+            self.resumo.setText(
+                self.tr("Janela visível: {} → {} · {}").format(
+                    formatar_si(pedido.inicio_s, "s", 5), formatar_si(pedido.fim_s, "s", 5), formatar_si(dt, "s", 4)
+                )
+            )
         t = aparencia().tema
         self.tabela.setUpdatesEnabled(False)
         self.tabela.setRowCount(len(medidas))
         for linha, m in enumerate(medidas):
             self.tabela.setItem(linha, 0, self._celula_do_traco(m.traco))
             regiao = self.tr("cursores") if pedido.dos_cursores else self.tr("janela")
-            propria = m.traco in pedido.por_traco               # o tempo próprio: o trecho dele, na dica
+            propria = m.traco in pedido.por_traco  # o tempo próprio: o trecho dele, na dica
             if propria:
                 regiao = self.tr("{} · tempo próprio").format(regiao)
             valores = [regiao]
@@ -247,17 +266,25 @@ class TabelaDeMedidas(QStackedWidget):
             else:
                 x = m.medidas
                 u = m.unidade
-                valores += [formatar_si(x.media, u, 4), formatar_si(x.rms, u, 4), formatar_si(x.pico, u, 4),
-                            formatar_si(x.pico_a_pico, u, 4),
-                            formatar_si(x.f1_hz, "Hz", 6) if x.f1_hz is not None else "—"]
+                valores += [
+                    formatar_si(x.media, u, 4),
+                    formatar_si(x.rms, u, 4),
+                    formatar_si(x.pico, u, 4),
+                    formatar_si(x.pico_a_pico, u, 4),
+                    formatar_si(x.f1_hz, "Hz", 6) if x.f1_hz is not None else "—",
+                ]
             valores.append(formatar_si(m.delta_y, m.unidade, 4) if m.delta_y is not None else "—")
             for coluna, texto in enumerate(valores, start=1):
                 item = QTableWidgetItem(texto)
                 item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                 if coluna == 1 and propria:
-                    item.setToolTip(self.tr("O trecho deste traço (o tempo dele é próprio): {} → {} · {}").format(
-                        formatar_si(m.inicio_s, "s", 7), formatar_si(m.fim_s, "s", 7),
-                        formatar_si(m.fim_s - m.inicio_s, "s", 5)))
+                    item.setToolTip(
+                        self.tr("O trecho deste traço (o tempo dele é próprio): {} → {} · {}").format(
+                            formatar_si(m.inicio_s, "s", 7),
+                            formatar_si(m.fim_s, "s", 7),
+                            formatar_si(m.fim_s - m.inicio_s, "s", 5),
+                        )
+                    )
                 if m.erro and coluna > 1:
                     item.setToolTip(explicar_o_motor(m.erro))
                     item.setForeground(QColor(t.mudo))
@@ -272,8 +299,22 @@ class TabelaDeMedidas(QStackedWidget):
         """A tabela em texto separado por tabulação, com os números completos (vírgula decimal)."""
         if self.da_vista is not None:
             return self.da_vista.planilha
-        cabecalho = ["Traço", "Unidade", "Início (s)", "Fim (s)", "Média", "RMS", "RMS sem DC", "Pico", "Pico a pico",
-                     "Mínimo", "Máximo", "f1 (Hz)", "Δy", "Amostras"]
+        cabecalho = [
+            "Traço",
+            "Unidade",
+            "Início (s)",
+            "Fim (s)",
+            "Média",
+            "RMS",
+            "RMS sem DC",
+            "Pico",
+            "Pico a pico",
+            "Mínimo",
+            "Máximo",
+            "f1 (Hz)",
+            "Δy",
+            "Amostras",
+        ]
         linhas = ["\t".join(cabecalho)]
         for m in self.medidas:
             x = m.medidas
@@ -281,8 +322,10 @@ class TabelaDeMedidas(QStackedWidget):
             if x is None:
                 campos += [""] * 8
             else:
-                campos += [_numero_para_planilha(v) for v in (x.media, x.rms, x.rms_ac, x.pico, x.pico_a_pico,
-                                                               x.minimo, x.maximo, x.f1_hz)]
+                campos += [
+                    _numero_para_planilha(v)
+                    for v in (x.media, x.rms, x.rms_ac, x.pico, x.pico_a_pico, x.minimo, x.maximo, x.f1_hz)
+                ]
             campos += [_numero_para_planilha(m.delta_y), str(x.n_amostras) if x is not None else ""]
             linhas.append("\t".join(campos))
         return "\n".join(linhas) + "\n"

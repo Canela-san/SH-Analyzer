@@ -16,7 +16,7 @@ from sh_analyzer_gui.areas.aquisicao.manutencao.comuns import ha_quanto_tempo  #
 from sh_placa.correcoes import com_sudo  # noqa: E402
 from test_gui_simulador import ESPERA_MS  # noqa: E402
 
-abrir = test_gui_simulador.abrir        # a fixture que conecta ao simulador
+abrir = test_gui_simulador.abrir  # a fixture que conecta ao simulador
 
 
 def escrever_no_diario(conexao, **entrada):
@@ -44,10 +44,10 @@ def test_os_logs_filtram_e_seguem_ao_vivo(qtbot, abrir, tmp_path):
     qtbot.waitUntil(lambda: m.logs is not None and not m.lendo_logs, timeout=ESPERA_MS)
     importam = len(pagina.visiveis)
     assert importam == pagina.tabela.rowCount() > 0 and "linha(s)" in pagina.contagem.text()
-    pagina.nivel.setCurrentIndex(2)                                    # só erros
+    pagina.nivel.setCurrentIndex(2)  # só erros
     assert pagina.visiveis and all(linha.nivel is not None and linha.nivel <= 3 for linha in pagina.visiveis)
     pagina.nivel.setCurrentIndex(0)
-    pagina.origem.setCurrentIndex(1)                                   # só o kernel
+    pagina.origem.setCurrentIndex(1)  # só o kernel
     assert all(linha.origem == "kernel" for linha in pagina.visiveis)
     pagina.origem.setCurrentIndex(0)
     pagina.busca.setText("sudo")
@@ -65,13 +65,15 @@ def test_os_logs_filtram_e_seguem_ao_vivo(qtbot, abrir, tmp_path):
     pagina.ao_vivo.setChecked(True)
     qtbot.waitUntil(lambda: m.ao_vivo, timeout=ESPERA_MS)
     antes = len(pagina.linhas)
-    qtbot.wait(800)                                                    # o journalctl -f já está lendo
-    escrever_no_diario(c, PRIORITY="6", SYSLOG_IDENTIFIER="systemd", MESSAGE="Started Session 99 of user debian.",
-                       _TRANSPORT="journal")
-    escrever_no_diario(c, PRIORITY="3", SYSLOG_IDENTIFIER="kernel", MESSAGE="musb-hdrc musb-hdrc.0: VBUS_ERROR",
-                       _TRANSPORT="kernel")
+    qtbot.wait(800)  # o journalctl -f já está lendo
+    escrever_no_diario(
+        c, PRIORITY="6", SYSLOG_IDENTIFIER="systemd", MESSAGE="Started Session 99 of user debian.", _TRANSPORT="journal"
+    )
+    escrever_no_diario(
+        c, PRIORITY="3", SYSLOG_IDENTIFIER="kernel", MESSAGE="musb-hdrc musb-hdrc.0: VBUS_ERROR", _TRANSPORT="kernel"
+    )
     qtbot.waitUntil(lambda: any("VBUS_ERROR" in x.texto for x in pagina.linhas), timeout=ESPERA_MS)
-    assert len(pagina.linhas) == antes + 1                             # a sessão nova não importa
+    assert len(pagina.linhas) == antes + 1  # a sessão nova não importa
     assert "VBUS_ERROR" in pagina.tabela.item(pagina.tabela.rowCount() - 1, 3).text()
     assert "Ao vivo" in pagina.subtitulo.text()
 
@@ -81,8 +83,10 @@ def test_os_logs_filtram_e_seguem_ao_vivo(qtbot, abrir, tmp_path):
     salvo = (tmp_path / "logs.txt").read_text()
     assert "VBUS_ERROR" in salvo and len(salvo.splitlines()) == len(pagina.visiveis)
     pagina.caderno.click()
-    assert any(e.texto.startswith("Logs da placa (o que importa") and "VBUS_ERROR" in e.texto and "```" in e.texto
-               for e in area.caderno.entradas)
+    assert any(
+        e.texto.startswith("Logs da placa (o que importa") and "VBUS_ERROR" in e.texto and "```" in e.texto
+        for e in area.caderno.entradas
+    )
 
     # a página some: o journalctl -f para
     area.manutencao.mostrar_pagina("firmware")
@@ -101,7 +105,7 @@ def test_o_monitor_anda_e_para_o_ler_adc_esquecido(qtbot, abrir):
         grafico = cartao.graficos[nome]
         assert grafico.pontos and grafico.texto_do_valor(grafico.valor_atual) != "—", nome
         assert not grafico.aviso
-    cartao.graficos["cpu"].definir([], time.monotonic())           # o desenho, com e sem pontos, não quebra
+    cartao.graficos["cpu"].definir([], time.monotonic())  # o desenho, com e sem pontos, não quebra
     cartao.graficos["cpu"].aviso = "sem dados"
     cartao.graficos["cpu"].grab()
     assert cartao.processos.rowCount() > 0 and not cartao.captura.isVisible()
@@ -111,15 +115,18 @@ def test_o_monitor_anda_e_para_o_ler_adc_esquecido(qtbot, abrir):
     qtbot.waitUntil(lambda: s.detalhe is not None and not s.lendo, timeout=ESPERA_MS)
     pagina = area.manutencao.sistema_
     ligada = s.ligada_s
-    s.detalhe_lido_em -= 3600                                           # como se a leitura fosse de 1 h atrás
+    s.detalhe_lido_em -= 3600  # como se a leitura fosse de 1 h atrás
     n = len(m.amostras)
     qtbot.waitUntil(lambda: len(m.amostras) > n, timeout=ESPERA_MS)
     assert s.ligada_s >= ligada + 3600 and pagina.ligada_ha.text() == ha_quanto_tempo(s.ligada_s)
 
     # um ler_adc que esta janela não começou (do terminal, de um coletar.sh)
     simulador = c._sessao.simulador
-    roteiro = com_sudo("true\ncd \"$HOME\"/firmware && sudo -n sh -c 'setsid ./ler_adc 102400 0 --blocos 0 -o - "
-                       "< /dev/null > /dev/null 2>&1 &'")
+    roteiro = com_sudo(
+        'true\ncd "$HOME"/firmware && sudo -n sh -c \'setsid ./ler_adc 102400 0 --blocos 0 -o - '
+        "< /dev/null > /dev/null 2>&1 &'"
+    )
+
     async def lancar():
         return await c.conexao_ssh.executar(roteiro, entrada=simulador.senha_do_sudo + "\n")
 

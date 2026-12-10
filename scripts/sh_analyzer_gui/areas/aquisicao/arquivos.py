@@ -118,7 +118,7 @@ class DelegadoDoArquivo(QStyledItemDelegate):
         self.initStyleOption(o, indice)
         nome, o.text = o.text, ""
         estilo = o.widget.style() if o.widget is not None else QApplication.style()
-        estilo.drawControl(QStyle.ControlElement.CE_ItemViewItem, o, pintor, o.widget)     # o fundo e a seleção
+        estilo.drawControl(QStyle.ControlElement.CE_ItemViewItem, o, pintor, o.widget)  # o fundo e a seleção
         r: QRect = estilo.subElementRect(QStyle.SubElement.SE_ItemViewItemText, o, o.widget)
         fonte_do_titulo = self.fonte_do_titulo(o.font)
         m_nome, m_titulo = QFontMetrics(o.font), QFontMetrics(fonte_do_titulo)
@@ -126,21 +126,29 @@ class DelegadoDoArquivo(QStyledItemDelegate):
         tema = aparencia().tema
         pintor.save()
         pintor.setFont(o.font)
-        pintor.setPen(QColor(tema.texto))                   # também na seleção (o fundo dela é um tom do acento)
-        pintor.drawText(QRect(r.left(), topo, r.width(), m_nome.height()), int(Qt.AlignmentFlag.AlignLeft),
-                        m_nome.elidedText(nome, Qt.TextElideMode.ElideMiddle, r.width()))
+        pintor.setPen(QColor(tema.texto))  # também na seleção (o fundo dela é um tom do acento)
+        pintor.drawText(
+            QRect(r.left(), topo, r.width(), m_nome.height()),
+            int(Qt.AlignmentFlag.AlignLeft),
+            m_nome.elidedText(nome, Qt.TextElideMode.ElideMiddle, r.width()),
+        )
         pintor.setFont(fonte_do_titulo)
         pintor.setPen(QColor(tema.mudo))
-        pintor.drawText(QRect(r.left(), topo + m_nome.height() + ENTRE_AS_LINHAS, r.width(), m_titulo.height()),
-                        int(Qt.AlignmentFlag.AlignLeft), m_titulo.elidedText(titulo, Qt.TextElideMode.ElideRight,
-                                                                              r.width()))
+        pintor.drawText(
+            QRect(r.left(), topo + m_nome.height() + ENTRE_AS_LINHAS, r.width(), m_titulo.height()),
+            int(Qt.AlignmentFlag.AlignLeft),
+            m_titulo.elidedText(titulo, Qt.TextElideMode.ElideRight, r.width()),
+        )
         pintor.restore()
 
 
 def texto_do_item(item: ItemDaFila) -> str:
     """O que a fila diz de um item: "62 % · 5,2 MB/s · faltam 12 s", "conferida (CRC das amostras)"…"""
     if item.estado == "baixando":
-        partes = [f"{round(100 * item.fracao)} %", f"{formatar_bytes(item.transferidos)} de {formatar_bytes(item.total)}"]
+        partes = [
+            f"{round(100 * item.fracao)} %",
+            f"{formatar_bytes(item.transferidos)} de {formatar_bytes(item.total)}",
+        ]
         if item.vazao_bytes_s:
             partes.append(texto_da_vazao(item.vazao_bytes_s))
         if item.restante_s is not None:
@@ -150,8 +158,9 @@ def texto_do_item(item: ItemDaFila) -> str:
         "na_fila": traduzir("na fila"),
         "esperando_a_captura": traduzir("esperando a captura terminar: a medição tem prioridade"),
         "conferindo": traduzir("conferindo a cópia"),
-        "conferida": traduzir("conferida ({})").format(traduzir("o CRC das amostras") if item.como == "crc32"
-                                                       else traduzir("o SHA-256 dos dois lados")),
+        "conferida": traduzir("conferida ({})").format(
+            traduzir("o CRC das amostras") if item.como == "crc32" else traduzir("o SHA-256 dos dois lados")
+        ),
         "corrompida": frase(item.erro),
         "interrompida": traduzir("interrompida: continua de onde parou quando a placa voltar"),
         "falhou": frase(item.erro),
@@ -221,9 +230,17 @@ class Arquivos(QWidget):
     """A seção Arquivos. ``abrir_na_analise(caminhos)``, ``dialogos_de()`` (onde salvar, as perguntas) e
     ``abrir_url(url)`` (o gerenciador de arquivos; os testes passam um que não abre nada) vêm da janela."""
 
-    def __init__(self, conexao: ConexaoDaPlaca, saude: SaudeDaPlaca, transferencias: TransferenciasDaPlaca, *,
-                 abrir_na_analise: Callable[[list[Path]], object] | None = None, dialogos_de=None,
-                 abrir_url: Callable[[QUrl], object] = QDesktopServices.openUrl, parent: QWidget | None = None):
+    def __init__(
+        self,
+        conexao: ConexaoDaPlaca,
+        saude: SaudeDaPlaca,
+        transferencias: TransferenciasDaPlaca,
+        *,
+        abrir_na_analise: Callable[[list[Path]], object] | None = None,
+        dialogos_de=None,
+        abrir_url: Callable[[QUrl], object] = QDesktopServices.openUrl,
+        parent: QWidget | None = None,
+    ):
         super().__init__(parent)
         self.setObjectName("arquivos")
         self.conexao, self.saude, self.transferencias = conexao, saude, transferencias
@@ -231,9 +248,12 @@ class Arquivos(QWidget):
         self._capturas: list = []
         self._linhas_da_fila: dict[int, LinhaDaFila] = {}
         self.paginas = QStackedWidget()
-        self.vazio = EstadoVazio(traduzir("Nenhuma placa conectada"),
-                                 traduzir("Conecte uma placa para ver as capturas dela, trazê-las para o computador e "
-                                          "abri-las na Análise."), icone_nome="pasta", largura_do_texto=440)
+        self.vazio = EstadoVazio(
+            traduzir("Nenhuma placa conectada"),
+            traduzir("Conecte uma placa para ver as capturas dela, trazê-las para o computador e abri-las na Análise."),
+            icone_nome="pasta",
+            largura_do_texto=440,
+        )
         self.paginas.addWidget(self.vazio)
         self.paginas.addWidget(self._criar_conectada())
         coluna = QVBoxLayout(self)
@@ -286,7 +306,9 @@ class Arquivos(QWidget):
         for coluna in range(len(COLUNAS)):
             cabeca.setSectionResizeMode(coluna, QHeaderView.ResizeMode.ResizeToContents)
         cabeca.setSectionResizeMode(0, QHeaderView.ResizeMode.Interactive)
-        cabeca.sectionResized.connect(lambda coluna, _antes, _agora: coluna != 0 and self._ajustar_a_coluna_do_arquivo())
+        cabeca.sectionResized.connect(
+            lambda coluna, _antes, _agora: coluna != 0 and self._ajustar_a_coluna_do_arquivo()
+        )
         self.tabela.viewport().installEventFilter(self)
         self.delegado_do_arquivo = DelegadoDoArquivo(self.tabela)
         self.tabela.setItemDelegateForColumn(0, self.delegado_do_arquivo)
@@ -380,8 +402,12 @@ class Arquivos(QWidget):
             resumo = traduzir("lendo as capturas da placa…")
         else:
             resumo = traduzir("{} na placa ({}): {} captura(s), {}; {} ainda não no computador.").format(
-                capturas.pasta, self.conexao.destino.conta if self.conexao.destino else traduzir("o simulador"),
-                len(self._capturas), formatar_bytes(capturas.bytes), len(so_na_placa))
+                capturas.pasta,
+                self.conexao.destino.conta if self.conexao.destino else traduzir("o simulador"),
+                len(self._capturas),
+                formatar_bytes(capturas.bytes),
+                len(so_na_placa),
+            )
         self.subtitulo.setText(resumo + " " + traduzir("Destino: {}").format(self.transferencias.pasta_de_destino))
         self.transferir_novas.setEnabled(bool(so_na_placa))
         self._preencher_a_tabela()
@@ -396,10 +422,15 @@ class Arquivos(QWidget):
         self.tabela.setRowCount(len(self._capturas))
         for linha, c in enumerate(self._capturas):
             integridade = "; ".join(c.problemas) if c.problemas else traduzir("íntegra")
-            valores = [c.arquivo, time.strftime("%d/%m %H:%M", time.localtime(c.inicio)),
-                       formatar_duracao(c.duracao_s) if c.duracao_s else "—",
-                       formatar_si(c.taxa_hz, "S/s", 3) if c.taxa_hz else "—",
-                       ", ".join(str(n) for n in c.canais) or "—", formatar_bytes(c.bytes), integridade]
+            valores = [
+                c.arquivo,
+                time.strftime("%d/%m %H:%M", time.localtime(c.inicio)),
+                formatar_duracao(c.duracao_s) if c.duracao_s else "—",
+                formatar_si(c.taxa_hz, "S/s", 3) if c.taxa_hz else "—",
+                ", ".join(str(n) for n in c.canais) or "—",
+                formatar_bytes(c.bytes),
+                integridade,
+            ]
             for coluna, valor in enumerate(valores):
                 item = QTableWidgetItem(valor)
                 item.setToolTip(valor if coluna != 6 else "\n".join(c.problemas) or integridade)
@@ -505,8 +536,11 @@ class Arquivos(QWidget):
         self.abrir.setEnabled(bool(conferidas) and self.abrir_na_analise_de is not None)
         self.mostrar.setEnabled(bool(conferidas))
         self.apagar.setEnabled(conectada and bool(selecionadas) and len(conferidas) == len(selecionadas))
-        self.apagar.setToolTip(traduzir("Só o que já está no computador, conferido, pode sair da placa.")
-                               if len(conferidas) < len(selecionadas) else "")
+        self.apagar.setToolTip(
+            traduzir("Só o que já está no computador, conferido, pode sair da placa.")
+            if len(conferidas) < len(selecionadas)
+            else ""
+        )
 
     def _duplo_clique(self, linha: int, _coluna: int) -> None:
         captura = self._capturas[linha]
@@ -518,12 +552,18 @@ class Arquivos(QWidget):
     def _transferir_novas(self) -> None:
         n = self.transferencias.transferir(self._capturas)
         if n:
-            Toast.mostrar(self.window(), traduzir("{} captura(s) na fila, para {}.").format(
-                n, self.transferencias.pasta_de_destino), "info")
+            Toast.mostrar(
+                self.window(),
+                traduzir("{} captura(s) na fila, para {}.").format(n, self.transferencias.pasta_de_destino),
+                "info",
+            )
 
     def abrir_selecionadas(self, capturas=None) -> None:
-        caminhos = [Path(self.transferencias.copia(c).local) for c in (capturas or self.selecionadas())
-                    if self.transferencias.conferida(c)]
+        caminhos = [
+            Path(self.transferencias.copia(c).local)
+            for c in (capturas or self.selecionadas())
+            if self.transferencias.conferida(c)
+        ]
         if caminhos and self.abrir_na_analise_de is not None:
             self.abrir_na_analise_de(caminhos)
 
@@ -535,22 +575,28 @@ class Arquivos(QWidget):
     def apagar_selecionadas(self) -> None:
         """Apaga da placa as selecionadas, todas conferidas, depois de o usuário confirmar."""
         selecionadas = self.selecionadas()
-        if not selecionadas or not all(self.transferencias.conferida(c) for c in selecionadas) \
-                or self.dialogos_de is None:
+        if (
+            not selecionadas
+            or not all(self.transferencias.conferida(c) for c in selecionadas)
+            or self.dialogos_de is None
+        ):
             return
         nomes = ", ".join(c.arquivo for c in selecionadas[:5]) + ("…" if len(selecionadas) > 5 else "")
-        texto = traduzir("{} captura(s) ({}) saem da placa: {}. As cópias no computador estão conferidas. Isto não se "
-                         "desfaz.").format(len(selecionadas), formatar_bytes(sum(c.bytes for c in selecionadas)), nomes)
-        resposta = self.dialogos_de().perguntar(traduzir("Apagar da placa"), texto,
-                                                {"apagar": traduzir("Apagar da placa")}, "apagar")
+        texto = traduzir(
+            "{} captura(s) ({}) saem da placa: {}. As cópias no computador estão conferidas. Isto não se desfaz."
+        ).format(len(selecionadas), formatar_bytes(sum(c.bytes for c in selecionadas)), nomes)
+        resposta = self.dialogos_de().perguntar(
+            traduzir("Apagar da placa"), texto, {"apagar": traduzir("Apagar da placa")}, "apagar"
+        )
         if resposta == "apagar":
             self.transferencias.apagar_da_placa(selecionadas)
 
     def _mudar_destino(self) -> None:
         if self.dialogos_de is None:
             return
-        pasta = self.dialogos_de().escolher_pasta(traduzir("Para onde vêm as capturas"),
-                                                  str(self.transferencias.pasta_de_destino))
+        pasta = self.dialogos_de().escolher_pasta(
+            traduzir("Para onde vêm as capturas"), str(self.transferencias.pasta_de_destino)
+        )
         if pasta is not None:
             self.transferencias.destino = pasta
             self.atualizar()
@@ -569,8 +615,11 @@ class Arquivos(QWidget):
         if destino is None:
             return
         if destino.salto is not None:
-            Toast.mostrar(self.window(), traduzir("Pelo salto, o gerenciador de arquivos não chega à placa: use a lista "
-                                                  "daqui, ou o terminal."), "aviso")
+            Toast.mostrar(
+                self.window(),
+                traduzir("Pelo salto, o gerenciador de arquivos não chega à placa: use a lista daqui, ou o terminal."),
+                "aviso",
+            )
             return
         if sys.platform == "win32":
             self._abrir_no_windows(destino, capturas.pasta)
@@ -589,10 +638,19 @@ class Arquivos(QWidget):
 
     def _abrir_no_windows(self, destino, pasta: str) -> None:
         if not SSHFS_WIN.exists() and shutil.which("sshfs") is None:
-            Toast.mostrar(self.window(), traduzir("O Explorer não fala SFTP. Com o SSHFS-Win (e o WinFsp) instalado, "
-                                                  "este botão abre a pasta da placa nele."), "aviso")
+            Toast.mostrar(
+                self.window(),
+                traduzir(
+                    "O Explorer não fala SFTP. Com o SSHFS-Win (e o WinFsp) instalado, "
+                    "este botão abre a pasta da placa nele."
+                ),
+                "aviso",
+            )
             return
-        relativo = str(PurePosixPath(pasta).relative_to(f"/home/{destino.usuario}")) \
-            if pasta.startswith(f"/home/{destino.usuario}/") else ""
+        relativo = (
+            str(PurePosixPath(pasta).relative_to(f"/home/{destino.usuario}"))
+            if pasta.startswith(f"/home/{destino.usuario}/")
+            else ""
+        )
         unc = rf"\\sshfs\{destino.usuario}@{destino.host}!{destino.porta}" + (rf"\{relativo}" if relativo else "")
         self.abrir_url(QUrl.fromLocalFile(unc))

@@ -17,7 +17,7 @@ from sh_placa import atualizacao  # noqa: E402
 from sh_placa.simulador import VERSAO_ANTIGA  # noqa: E402
 from test_gui_simulador import ESPERA_MS  # noqa: E402
 
-abrir = test_gui_simulador.abrir        # a fixture que conecta ao simulador
+abrir = test_gui_simulador.abrir  # a fixture que conecta ao simulador
 
 ESPERA_DA_ATUALIZACAO_MS = 90_000
 FIRMWARE = atualizacao.firmware_do_aplicativo()
@@ -37,8 +37,10 @@ def firmware_limpo(monkeypatch):
 
 
 def com_marca(firmware, nome, marca):
-    arquivos = tuple(replace(a, conteudo=a.conteudo + f"\n// {marca}\n".encode()) if a.caminho == nome else a
-                     for a in firmware.arquivos)
+    arquivos = tuple(
+        replace(a, conteudo=a.conteudo + f"\n// {marca}\n".encode()) if a.caminho == nome else a
+        for a in firmware.arquivos
+    )
     return replace(firmware, arquivos=arquivos, mudancas=())
 
 
@@ -52,11 +54,12 @@ def atualizar_pela_tela(qtbot, area, botao):
     m = area.servico_da_manutencao
     botao.click()
     dialogo = area.manutencao.dialogo
-    assert dialogo.isVisible() and not dialogo.caixa_da_senha.isVisible()     # a sessão conhece a senha do sudo
+    assert dialogo.isVisible() and not dialogo.caixa_da_senha.isVisible()  # a sessão conhece a senha do sudo
     dialogo.confirmar.click()
     qtbot.waitUntil(lambda: not dialogo.isVisible(), timeout=ESPERA_MS)
-    qtbot.waitUntil(lambda: m.atualizacao is not None and m.atualizacao.estado == "terminou",
-                    timeout=ESPERA_DA_ATUALIZACAO_MS)
+    qtbot.waitUntil(
+        lambda: m.atualizacao is not None and m.atualizacao.estado == "terminou", timeout=ESPERA_DA_ATUALIZACAO_MS
+    )
     qtbot.waitUntil(lambda: not m.lendo and not area.saude.conferindo and m.plano is not None, timeout=ESPERA_MS)
     return m.atualizacao
 
@@ -81,7 +84,7 @@ def test_o_firmware_antigo_atualizado_pela_tela(qtbot, abrir, firmware_limpo):
     assert not pagina.linhas_dos_passos["voltar"].isVisible()
     assert "o ler_adc capturou um bloco" in pagina.linhas_dos_passos["conferir"].detalhe.text()
     assert "Captura concluída" in pagina.log.toPlainText() or "clpru" in pagina.log.toPlainText()
-    assert m.plano.nada_muda and not pagina.atualizar_placa.isEnabled()          # a placa já tem este firmware
+    assert m.plano.nada_muda and not pagina.atualizar_placa.isEnabled()  # a placa já tem este firmware
     assert [c.versao for c in m.copias] == [VERSAO_ANTIGA] and len(pagina.linhas_das_copias) == 1
     assert any("Firmware da placa atualizado" in e.texto for e in area.caderno.entradas)
     area.mostrar_secao("diagnostico")
@@ -111,7 +114,7 @@ def test_a_pru_que_nao_sobe_volta_sozinha_na_tela(qtbot, abrir, firmware_limpo):
     assert pagina.linhas_dos_passos["voltar"].icone.property("nivel") == "ok"
     assert any("voltou à versão anterior" in e.texto for e in area.caderno.entradas)
     area.mostrar_secao("diagnostico")
-    assert area.diagnostico.cartoes["firmware"].item.nivel == "ok"            # como estava
+    assert area.diagnostico.cartoes["firmware"].item.nivel == "ok"  # como estava
 
 
 def test_as_mudancas_nao_commitadas_e_recarregar_a_pru(qtbot, abrir, firmware_limpo):

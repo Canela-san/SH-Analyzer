@@ -74,7 +74,7 @@ def _mantissa(texto: str) -> float:
     expoente = ""
     m = re.search(r"[eE][+-]?[0-9]+$", texto)
     if m:
-        texto, expoente = texto[:m.start()], m.group(0)
+        texto, expoente = texto[: m.start()], m.group(0)
     virgulas, pontos = texto.count(","), texto.count(".")
     if virgulas and pontos:
         decimal = "," if texto.rfind(",") > texto.rfind(".") else "."
@@ -96,7 +96,7 @@ def ler_numero(texto: str, unidade: str = "") -> float:
     if not m:
         raise NumeroInvalido(f"'{texto}' não é um número")
     numero, prefixo, resto = m.groups()
-    if unidade and prefixo + resto == unidade:      # "5 m" num campo em metros: a unidade, não mili
+    if unidade and prefixo + resto == unidade:  # "5 m" num campo em metros: a unidade, não mili
         prefixo, resto = "", unidade
     if resto and resto != unidade:
         raise NumeroInvalido(f"unidade '{resto}' não é a do campo ({unidade or 'sem unidade'})")
@@ -124,12 +124,12 @@ def formatar_si(valor: float, unidade: str = "", digitos: int = 4, decimal: str 
     if unidade and not aceita_prefixos(unidade):
         return f"{_sem_prefixo(valor, digitos, decimal)} {unidade}"
     expoente = expoente_de_engenharia(valor)
-    mantissa = valor / 10.0 ** expoente
+    mantissa = valor / 10.0**expoente
     casas = max(0, digitos - 1 - int(math.floor(math.log10(abs(mantissa)))))
     texto = f"{mantissa:.{casas}f}"
-    if abs(float(texto)) >= 1000 and expoente < 9:          # o arredondamento passou de 999,95 para 1000
+    if abs(float(texto)) >= 1000 and expoente < 9:  # o arredondamento passou de 999,95 para 1000
         expoente += 3
-        mantissa = valor / 10.0 ** expoente
+        mantissa = valor / 10.0**expoente
         casas = max(0, digitos - 1 - int(math.floor(math.log10(abs(mantissa)))))
         texto = f"{mantissa:.{casas}f}"
     if "." in texto:

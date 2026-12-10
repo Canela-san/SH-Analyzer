@@ -18,17 +18,26 @@ from ..pecas import fonte
 from ..textos import frase, traduzir
 from .comuns import texto
 
-ATALHOS = (("As redes", "ip -br addr", "As interfaces e os endereços: o usb0 e o usb1 têm de ter o 192.168.7.2 e o "
-                                         "192.168.6.2."),
-           ("O SSH e o DHCP do USB", "systemctl --no-pager status ssh dnsmasq",
-            "Se o SSH e o dnsmasq (o endereço do computador pelo USB) estão rodando."),
-           ("Ligar o SSH e o DHCP", "sudo systemctl restart ssh dnsmasq", "Sobe os dois de novo."),
-           ("As cópias do uEnv.txt", "ls -l /boot/uEnv.txt*",
-            "As cópias que o assistente fez antes de cada gravação."),
-           ("Restaurar o uEnv.txt", "sudo cp /boot/uEnv.txt.sh-analyzer-", "Complete com a data da cópia, um espaço e "
-                                                                          "/boot/uEnv.txt; depois, sudo reboot."),
-           ("Os erros deste boot", "journalctl -b -p err --no-pager | tail -n 30",
-            "As últimas mensagens de erro do sistema."))
+ATALHOS = (
+    (
+        "As redes",
+        "ip -br addr",
+        "As interfaces e os endereços: o usb0 e o usb1 têm de ter o 192.168.7.2 e o 192.168.6.2.",
+    ),
+    (
+        "O SSH e o DHCP do USB",
+        "systemctl --no-pager status ssh dnsmasq",
+        "Se o SSH e o dnsmasq (o endereço do computador pelo USB) estão rodando.",
+    ),
+    ("Ligar o SSH e o DHCP", "sudo systemctl restart ssh dnsmasq", "Sobe os dois de novo."),
+    ("As cópias do uEnv.txt", "ls -l /boot/uEnv.txt*", "As cópias que o assistente fez antes de cada gravação."),
+    (
+        "Restaurar o uEnv.txt",
+        "sudo cp /boot/uEnv.txt.sh-analyzer-",
+        "Complete com a data da cópia, um espaço e /boot/uEnv.txt; depois, sudo reboot.",
+    ),
+    ("Os erros deste boot", "journalctl -b -p err --no-pager | tail -n 30", "As últimas mensagens de erro do sistema."),
+)
 
 
 class LeitorSerial(QThread):
@@ -46,7 +55,7 @@ class LeitorSerial(QThread):
         while not self.isInterruptionRequested():
             try:
                 dados = self.console.ler()
-            except Exception as e:                # o SerialException do pyserial, o OSError do sistema
+            except Exception as e:  # o SerialException do pyserial, o OSError do sistema
                 self.caiu.emit(str(e) or type(e).__name__)
                 return
             if dados:
@@ -59,15 +68,19 @@ class PaginaDoResgate(QWidget):
 
     voltar = Signal()
 
-    def __init__(self, listar_portas=console_serial.portas, abrir_console=console_serial.ConsoleSerial,
-                 parent: QWidget | None = None):
+    def __init__(
+        self,
+        listar_portas=console_serial.portas,
+        abrir_console=console_serial.ConsoleSerial,
+        parent: QWidget | None = None,
+    ):
         super().__init__(parent)
         self.setObjectName("pagina_do_resgate")
         self.listar_portas, self.abrir_console = listar_portas, abrir_console
         self.portas: list[console_serial.PortaSerial] = []
         self.console: console_serial.ConsoleSerial | None = None
         self.leitor: LeitorSerial | None = None
-        self.tela = None                          # o terminal: criado ao abrir (o pyte entra só aí)
+        self.tela = None  # o terminal: criado ao abrir (o pyte entra só aí)
         titulo = QLabel(traduzir("Resgate pela serial"))
         titulo.setFont(fonte("tela", QFont.Weight.DemiBold))
         self.voltar_ = Botao(traduzir("Voltar"), "fantasma")
@@ -76,11 +89,15 @@ class PaginaDoResgate(QWidget):
         cabecalho = QHBoxLayout()
         cabecalho.addWidget(titulo, 1)
         cabecalho.addWidget(self.voltar_, 0, Qt.AlignmentFlag.AlignTop)
-        explicacao = texto(traduzir(
-            "Quando a placa liga mas o SSH não responde, o mesmo cabo USB também é uma porta serial com o login da "
-            "imagem (o usuário debian e a senha dele). Dali dá para ver o que falhou e desfazer: ligar o SSH, "
-            "restaurar o uEnv.txt de antes. (O console do u-boot e do kernel é outro: o de três pinos da placa, com "
-            "um cabo serial de 3,3 V, que aparece aqui como ttyUSB.)"), "resumo_do_item")
+        explicacao = texto(
+            traduzir(
+                "Quando a placa liga mas o SSH não responde, o mesmo cabo USB também é uma porta serial com o login da "
+                "imagem (o usuário debian e a senha dele). Dali dá para ver o que falhou e desfazer: ligar o SSH, "
+                "restaurar o uEnv.txt de antes. (O console do u-boot e do kernel é outro: o de três pinos da placa, com "
+                "um cabo serial de 3,3 V, que aparece aqui como ttyUSB.)"
+            ),
+            "resumo_do_item",
+        )
 
         self.escolha = QComboBox()
         self.escolha.setObjectName("porta_serial")
@@ -111,11 +128,15 @@ class PaginaDoResgate(QWidget):
         caixa.addWidget(self.porque)
         caixa.addWidget(self.comando)
         self.situacao = texto("", "texto_mudo")
-        self.pelo_cartao_sd = texto(traduzir(
-            "Se nem a porta serial aparece (o boot parou antes do Linux): ligue a placa pelo cartão microSD com uma "
-            "imagem Debian da BeagleBone, segurando o botão S2 (o do lado do cartão) até os LEDs piscarem. Entre pela "
-            "serial ou pelo SSH; o eMMC é o /dev/mmcblk1p1: sudo mount /dev/mmcblk1p1 /mnt, e sudo cp "
-            "/mnt/boot/uEnv.txt.sh-analyzer-<data> /mnt/boot/uEnv.txt. Tire o cartão e ligue de novo."), "texto_mudo")
+        self.pelo_cartao_sd = texto(
+            traduzir(
+                "Se nem a porta serial aparece (o boot parou antes do Linux): ligue a placa pelo cartão microSD com uma "
+                "imagem Debian da BeagleBone, segurando o botão S2 (o do lado do cartão) até os LEDs piscarem. Entre pela "
+                "serial ou pelo SSH; o eMMC é o /dev/mmcblk1p1: sudo mount /dev/mmcblk1p1 /mnt, e sudo cp "
+                "/mnt/boot/uEnv.txt.sh-analyzer-<data> /mnt/boot/uEnv.txt. Tire o cartão e ligue de novo."
+            ),
+            "texto_mudo",
+        )
         self.pelo_cartao_sd.setObjectName("resgate_pelo_cartao_sd")
 
         # o console e os atalhos
@@ -147,7 +168,7 @@ class PaginaDoResgate(QWidget):
         coluna.addWidget(self.situacao)
         coluna.addWidget(self.pelo_cartao_sd)
         coluna.addWidget(self.area_do_console, 1)
-        coluna.addStretch(0)                      # sem o console, o espaço fica embaixo (com ele, é dele)
+        coluna.addStretch(0)  # sem o console, o espaço fica embaixo (com ele, é dele)
         self.atualizar()
 
     # ------------------------------------------------------------------ as portas
@@ -161,7 +182,7 @@ class PaginaDoResgate(QWidget):
         anterior = self.porta.caminho if self.porta is not None else None
         try:
             self.portas = self.listar_portas()
-        except Exception as e:                    # o pyserial que falta, o sysfs que não se lê
+        except Exception as e:  # o pyserial que falta, o sysfs que não se lê
             self.portas = []
             self.situacao.setText(traduzir("Não deu para listar as portas seriais: {}").format(e))
         self.escolha.blockSignals(True)
@@ -191,11 +212,19 @@ class PaginaDoResgate(QWidget):
         if aberto:
             return
         if not self.portas:
-            self.situacao.setText(traduzir("Nenhuma porta serial USB. A placa está no cabo? Ela leva uns 30 s depois de "
-                                           "ligar para a porta aparecer."))
+            self.situacao.setText(
+                traduzir(
+                    "Nenhuma porta serial USB. A placa está no cabo? Ela leva uns 30 s depois de "
+                    "ligar para a porta aparecer."
+                )
+            )
         elif p is not None and not p.da_placa:
-            self.situacao.setText(traduzir("Esta porta não é a do gadget da BeagleBone: um cabo serial (o console do "
-                                           "u-boot e do kernel, 115200 8N1), ou outro aparelho."))
+            self.situacao.setText(
+                traduzir(
+                    "Esta porta não é a do gadget da BeagleBone: um cabo serial (o console do "
+                    "u-boot e do kernel, 115200 8N1), ou outro aparelho."
+                )
+            )
         else:
             self.situacao.setText("")
 
@@ -217,8 +246,11 @@ class PaginaDoResgate(QWidget):
             self.tela.setObjectName("console_serial")
             self.tela.digitou.connect(self._digitou)
             self.coluna_do_console.insertWidget(0, self.tela, 1)
-        self.tela.alimentar(("\r\n" + traduzir("— {} aberta (115200 8N1). Tecle Enter para o login. —").format(
-            p.caminho) + "\r\n").encode())
+        self.tela.alimentar(
+            (
+                "\r\n" + traduzir("— {} aberta (115200 8N1). Tecle Enter para o login. —").format(p.caminho) + "\r\n"
+            ).encode()
+        )
         self.area_do_console.show()
         self.leitor = LeitorSerial(self.console, self)
         self.leitor.chegou.connect(self.tela.alimentar)
@@ -244,8 +276,9 @@ class PaginaDoResgate(QWidget):
 
     def _caiu(self, motivo: str) -> None:
         self.fechar_o_console()
-        self.situacao.setText(traduzir("A porta caiu ({}): o cabo saiu, ou a placa reiniciou. Procure de novo.").format(
-            motivo))
+        self.situacao.setText(
+            traduzir("A porta caiu ({}): o cabo saiu, ou a placa reiniciou. Procure de novo.").format(motivo)
+        )
         self.atualizar()
 
     def fechar_o_console(self) -> None:
@@ -268,7 +301,7 @@ class PaginaDoResgate(QWidget):
     def hideEvent(self, evento) -> None:
         super().hideEvent(evento)
         if not self.isVisibleTo(self.window()):
-            self.fechar_o_console()                # a porta não fica aberta com a página fora de vista
+            self.fechar_o_console()  # a porta não fica aberta com a página fora de vista
 
     def closeEvent(self, evento) -> None:
         self.fechar_o_console()

@@ -43,11 +43,13 @@ def saude(cenario: str) -> EstadoDaPlaca:
 
 
 def test_todo_codigo_do_agente_tem_um_item():
-    emitidos = set(re.findall(r'\bitem\(\s*"(?:erro|aviso|info)",\s*"([a-z_0-9]+)"', AGENTE.read_text(encoding="utf-8")))
+    emitidos = set(
+        re.findall(r'\bitem\(\s*"(?:erro|aviso|info)",\s*"([a-z_0-9]+)"', AGENTE.read_text(encoding="utf-8"))
+    )
     assert len(emitidos) > 20
     com_item = {codigo for _chave, _titulo, codigos in CATEGORIAS for codigo in codigos}
     assert emitidos - com_item == set()
-    assert {"relogio", "firmware_diferente"} <= com_item                  # os dois do computador
+    assert {"relogio", "firmware_diferente"} <= com_item  # os dois do computador
 
 
 @pytest.mark.parametrize("cenario", CENARIOS)
@@ -59,7 +61,7 @@ def test_os_itens_de_cada_cenario(cenario):
     pinos = next(i for i in itens if i.chave == "pinos")
     assert pinos.correcao == ("pinos" if cenario in ("pinos_errados", "audio_hdmi") else None)
     relogio = next(i for i in itens if i.chave == "relogio")
-    assert relogio.correcao == ("relogio" if cenario == "relogio_errado" else None)   # os outros, sincronizados
+    assert relogio.correcao == ("relogio" if cenario == "relogio_errado" else None)  # os outros, sincronizados
 
 
 def test_os_resumos_dizem_o_que_foi_lido():
@@ -77,17 +79,24 @@ def test_os_resumos_dizem_o_que_foi_lido():
 
 def test_o_relogio_sem_ntp_e_o_codigo_desconhecido():
     agora = 2_000_000_000.0
-    estado = EstadoDaPlaca({"conferencias": [
-        {"nivel": "info", "codigo": "relogio_sem_ntp", "texto": "Sem NTP."},
-        {"nivel": "aviso", "codigo": "de_um_agente_mais_novo", "texto": "?"}],
-        "relogio": {"utc": agora - 41.7, "sincronizado": False}}, recebido_em=agora)
+    estado = EstadoDaPlaca(
+        {
+            "conferencias": [
+                {"nivel": "info", "codigo": "relogio_sem_ntp", "texto": "Sem NTP."},
+                {"nivel": "aviso", "codigo": "de_um_agente_mais_novo", "texto": "?"},
+            ],
+            "relogio": {"utc": agora - 41.7, "sincronizado": False},
+        },
+        recebido_em=agora,
+    )
     itens = {i.chave: i for i in itens_do_diagnostico(estado, agora=agora)}
     assert itens["relogio"].nivel == "aviso" and itens["relogio"].correcao == "relogio"
     assert [p.codigo for p in itens["relogio"].problemas] == ["relogio", "relogio_sem_ntp"]
     assert itens["relogio"].resumo.startswith("−41,70 s do computador")
     # Dias de diferença (a placa que ficou desligada sem a bateria do RTC): o tempo legível, e os segundos ao lado.
-    estado = EstadoDaPlaca({"conferencias": [], "relogio": {"utc": agora - 191_607.5, "sincronizado": False}},
-                           recebido_em=agora)
+    estado = EstadoDaPlaca(
+        {"conferencias": [], "relogio": {"utc": agora - 191_607.5, "sincronizado": False}}, recebido_em=agora
+    )
     (relogio,) = [i for i in itens_do_diagnostico(estado, agora=agora) if i.chave == "relogio"]
     assert relogio.resumo == "2 dias e 5 h atrasado (−191\u2009608 s) · sem NTP"
     assert "está 2 dias e 5 h atrasado em relação ao do computador" in relogio.problemas[0].texto
@@ -98,35 +107,51 @@ def test_o_relogio_sem_ntp_e_o_codigo_desconhecido():
 
 def test_a_placa_de_aquisicao_pela_captura_mais_recente():
     """O item da placa de aquisição: o sinal da captura mais recente (o ADC que não respondeu fica em 0)."""
+
     def item(ultima, conferencias=()):
         estado = EstadoDaPlaca({"conferencias": list(conferencias), "ultima_captura": ultima})
         return next(i for i in itens_do_diagnostico(estado) if i.chave == "aquisicao")
 
     def captura(parados, canais=(0, 1)):
-        return {"arquivo": "conferir_1015.bin", "bytes": 1, "modificado": 0.0,
-                "cabecalho": {"canais": list(canais), "canais_parados": parados}}
+        return {
+            "arquivo": "conferir_1015.bin",
+            "bytes": 1,
+            "modificado": 0.0,
+            "cabecalho": {"canais": list(canais), "canais_parados": parados},
+        }
 
     assert item(None).resumo.startswith("nenhuma captura na placa") and item(None).nivel == "ok"
     assert item(captura([])).resumo == "sinal nos 2 canais da captura mais recente (conferir_1015.bin)"
     assert item(captura([], canais=(3,))).resumo == "sinal no canal da captura mais recente (conferir_1015.bin)"
     assert "não traz o sinal de cada canal" in item(captura(None)).resumo
-    mudo = item(captura([{"canal": 0, "codigo": 0}, {"canal": 1, "codigo": 0}]),
-                [{"nivel": "aviso", "codigo": "adc_mudo", "texto": "O ADC não respondeu."}])
+    mudo = item(
+        captura([{"canal": 0, "codigo": 0}, {"canal": 1, "codigo": 0}]),
+        [{"nivel": "aviso", "codigo": "adc_mudo", "texto": "O ADC não respondeu."}],
+    )
     assert mudo.nivel == "aviso" and mudo.resumo == "os 2 canais em 0 na captura mais recente (conferir_1015.bin)"
     assert [p.codigo for p in mudo.problemas] == ["adc_mudo"]
     saturado = item(captura([{"canal": 1, "codigo": 65535}]))
     assert saturado.resumo == "o canal 1 parado em 0xFFFF na captura mais recente (conferir_1015.bin)"
     dois = item(captura([{"canal": 0, "codigo": 32768}, {"canal": 1, "codigo": 65535}]))
-    assert dois.resumo == ("o canal 0 parado em 0x8000 e o canal 1 parado em 0xFFFF na captura mais recente "
-                           "(conferir_1015.bin)")
+    assert dois.resumo == (
+        "o canal 0 parado em 0x8000 e o canal 1 parado em 0xFFFF na captura mais recente (conferir_1015.bin)"
+    )
 
 
 def test_o_relatorio():
     agora = time.time()
-    registro = [Entrada(agora - 5, "debian@192.168.6.2", "comando", "agente: saude", "python3 - saude", 0.6, 0),
-                Entrada(agora - 4, "debian@192.168.6.2", "conexao", "conectado, com a chave do aplicativo")]
-    texto = relatorio(saude("pinos_errados"), VERSAO_SIMULADA, conexao="USB (ECM) · latência 1,1 ms",
-                      registro=registro, agora=agora, aplicativo="SH-Analyzer 0.8.0")
+    registro = [
+        Entrada(agora - 5, "debian@192.168.6.2", "comando", "agente: saude", "python3 - saude", 0.6, 0),
+        Entrada(agora - 4, "debian@192.168.6.2", "conexao", "conectado, com a chave do aplicativo"),
+    ]
+    texto = relatorio(
+        saude("pinos_errados"),
+        VERSAO_SIMULADA,
+        conexao="USB (ECM) · latência 1,1 ms",
+        registro=registro,
+        agora=agora,
+        aplicativo="SH-Analyzer 0.8.0",
+    )
     assert texto.startswith("# Diagnóstico da placa\n")
     assert "- **Placa:** BeagleBone Black, nº 3714BBBK1234" in texto
     assert "- **Conexão:** USB (ECM) · latência 1,1 ms" in texto and "pelo SH-Analyzer 0.8.0" in texto
@@ -166,20 +191,20 @@ def repositorio(tmp_path):
 
 
 def test_a_versao_do_firmware_muda_so_com_o_firmware(repositorio):
-    enviada = _git(repositorio, "describe", "--always").strip()        # o que o enviar gravou na placa
+    enviada = _git(repositorio, "describe", "--always").strip()  # o que o enviar gravou na placa
     (repositorio / "firmware" / "VERSAO").write_text(enviada + "\n")
     (repositorio / "README.md").write_text("a interface mudou\n")
     (repositorio / "firmware" / "agente" / "shan_agente.py").write_text("# o agente, de outro jeito\n")
     _git(repositorio, "add", "-A")
     _git(repositorio, "commit", "-qm", "a interface e o agente")
-    assert firmware_do_aplicativo(enviada, repositorio) == enviada      # o mesmo código: a mesma versão
+    assert firmware_do_aplicativo(enviada, repositorio) == enviada  # o mesmo código: a mesma versão
 
     (repositorio / "firmware" / "ler_adc.c").write_text("int main(void) { return 1; }\n")
     assert firmware_do_aplicativo(enviada, repositorio).endswith("-dirty")
     _git(repositorio, "commit", "-qam", "o firmware mudou")
     agora = _git(repositorio, "describe", "--always").strip()
     assert firmware_do_aplicativo(enviada, repositorio) == agora != enviada
-    assert firmware_do_aplicativo("v9.9-1-gdeadbee", repositorio) == agora   # um commit que este repositório não tem
+    assert firmware_do_aplicativo("v9.9-1-gdeadbee", repositorio) == agora  # um commit que este repositório não tem
     assert firmware_do_aplicativo(f"{enviada}-dirty", repositorio) == agora  # o da placa tinha mudanças
     assert firmware_do_aplicativo(None, repositorio) == agora
 

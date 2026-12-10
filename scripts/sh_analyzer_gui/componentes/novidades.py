@@ -87,8 +87,10 @@ class CartaoDeNovidades(QFrame):
         self.hide()
 
     def _tema_mudou(self, t) -> None:
-        self.setStyleSheet(f"#novidades {{ background: {t.elevada}; border: 1px solid {t.borda_forte}; "
-                           f"border-radius: 8px; }} #novidades QLabel {{ background: transparent; }}")
+        self.setStyleSheet(
+            f"#novidades {{ background: {t.elevada}; border: 1px solid {t.borda_forte}; "
+            f"border-radius: 8px; }} #novidades QLabel {{ background: transparent; }}"
+        )
 
     def mostrar(self, versao: str, markdown: str, url_das_notas: str | None = None) -> None:
         self.titulo.setText(self.tr("<b>O que há de novo na v{}</b>").format(versao))

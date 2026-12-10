@@ -110,16 +110,27 @@ class Diagnostico(QWidget):
 
     corrigir = Signal(str)
 
-    def __init__(self, conexao: ConexaoDaPlaca, saude: SaudeDaPlaca, dialogos_de=None, caderno=None,
-                 parent: QWidget | None = None):
+    def __init__(
+        self,
+        conexao: ConexaoDaPlaca,
+        saude: SaudeDaPlaca,
+        dialogos_de=None,
+        caderno=None,
+        parent: QWidget | None = None,
+    ):
         super().__init__(parent)
         self.setObjectName("diagnostico")
         self.conexao, self.saude, self.dialogos_de, self.caderno = conexao, saude, dialogos_de, caderno
         self.paginas = QStackedWidget()
-        self.vazio = EstadoVazio(traduzir("Nenhuma placa conectada"),
-                                 traduzir("O diagnóstico confere a placa conectada: o relógio, o firmware, a PRU, a "
-                                          "memória dos buffers, os pinos, os overlays, o cartão e o sistema."),
-                                 icone_nome="escudo", largura_do_texto=440)
+        self.vazio = EstadoVazio(
+            traduzir("Nenhuma placa conectada"),
+            traduzir(
+                "O diagnóstico confere a placa conectada: o relógio, o firmware, a PRU, a "
+                "memória dos buffers, os pinos, os overlays, o cartão e o sistema."
+            ),
+            icone_nome="escudo",
+            largura_do_texto=440,
+        )
         self.paginas.addWidget(self.vazio)
         self.paginas.addWidget(self._criar_conectada())
         coluna = QVBoxLayout(self)
@@ -158,7 +169,7 @@ class Diagnostico(QWidget):
         cabecalho.addLayout(textos, 1)
         for botao in (self.conferir, self.copiar, self.para_o_caderno, self.salvar):
             cabecalho.addWidget(botao, 0, Qt.AlignmentFlag.AlignTop)
-        self.cartoes: dict[str, CartaoDoItem] = {}         # os itens de agora, pela chave
+        self.cartoes: dict[str, CartaoDoItem] = {}  # os itens de agora, pela chave
         self.lista = QVBoxLayout()
         self.lista.setSpacing(10)
         conteudo = QWidget()
@@ -170,7 +181,7 @@ class Diagnostico(QWidget):
         coluna.addLayout(cabecalho)
         coluna.addLayout(self.lista)
         coluna.addStretch(1)
-        centro = QWidget()                                 # a coluna no meio, como um documento
+        centro = QWidget()  # a coluna no meio, como um documento
         centro.setObjectName("conteudo_do_diagnostico")
         linha = QHBoxLayout(centro)
         linha.setContentsMargins(0, 0, 0, 0)
@@ -196,18 +207,20 @@ class Diagnostico(QWidget):
         if erros:
             resumo = traduzir("Não está pronta para capturar: {} erro(s) e {} aviso(s).").format(erros, avisos)
         else:
-            resumo = traduzir("Pronta para capturar") + (traduzir(", com {} aviso(s).").format(avisos) if avisos
-                                                         else ".")
+            resumo = traduzir("Pronta para capturar") + (
+                traduzir(", com {} aviso(s).").format(avisos) if avisos else "."
+            )
         quando = time.strftime("%H:%M:%S", time.localtime(s.conferida_em)) if s.conferida_em else "—"
-        self.subtitulo.setText(f"{nome_da_placa(self.conexao)} · {resumo} " +
-                               traduzir("Conferida às {}.").format(quando) +
-                               (" " + traduzir("A última conferência falhou: {}").format(frase(s.erro)) if s.erro
-                                else ""))
+        self.subtitulo.setText(
+            f"{nome_da_placa(self.conexao)} · {resumo} "
+            + traduzir("Conferida às {}.").format(quando)
+            + (" " + traduzir("A última conferência falhou: {}").format(frase(s.erro)) if s.erro else "")
+        )
         self.conferir.setEnabled(not s.conferindo and self.conexao.estado == "conectada")
         while self.lista.count():
             widget = self.lista.takeAt(0).widget()
             if widget is not None:
-                widget.hide()                          # já fora da tela; o Qt o apaga na volta do laço
+                widget.hide()  # já fora da tela; o Qt o apaga na volta do laço
                 widget.deleteLater()
         self.cartoes = {}
         for item in itens:
@@ -222,9 +235,14 @@ class Diagnostico(QWidget):
             return ""
         app = QApplication.instance()
         aplicativo = f"{app.applicationName() or 'SH-Analyzer'} {app.applicationVersion() or 'dev'}"
-        return relatorio(e, self.saude.firmware_do_aplicativo, conexao=resumo_da_conexao(self.conexao),
-                         registro=self.conexao.registro.entradas, agora=self.saude.conferida_em,
-                         aplicativo=aplicativo)
+        return relatorio(
+            e,
+            self.saude.firmware_do_aplicativo,
+            conexao=resumo_da_conexao(self.conexao),
+            registro=self.conexao.registro.entradas,
+            agora=self.saude.conferida_em,
+            aplicativo=aplicativo,
+        )
 
     def copiar_relatorio(self) -> None:
         QGuiApplication.clipboard().setText(self.relatorio())
@@ -236,8 +254,9 @@ class Diagnostico(QWidget):
         if self.caderno is None or not texto:
             return
         if self.caderno.registrar(frase_do_relatorio(texto)):
-            Toast.mostrar(self.window(), traduzir("O relatório do diagnóstico foi para o diário de bancada."),
-                          "sucesso")
+            Toast.mostrar(
+                self.window(), traduzir("O relatório do diagnóstico foi para o diário de bancada."), "sucesso"
+            )
         else:
             Toast.mostrar(self.window(), self.caderno.erro, "erro")
 
@@ -246,13 +265,16 @@ class Diagnostico(QWidget):
             return
         e = self.saude.saude
         sugestao = f"diagnostico_{e.serie or 'placa'}_{time.strftime('%Y-%m-%d_%H%M')}.md" if e is not None else ""
-        caminho = self.dialogos_de().salvar_arquivo(traduzir("Salvar o relatório do diagnóstico"),
-                                               traduzir("Markdown (*.md)"), sugestao)
+        caminho = self.dialogos_de().salvar_arquivo(
+            traduzir("Salvar o relatório do diagnóstico"), traduzir("Markdown (*.md)"), sugestao
+        )
         if caminho is None:
             return
         try:
             caminho.write_text(self.relatorio(), encoding="utf-8")
         except OSError as erro:
-            Toast.mostrar(self.window(), traduzir("O relatório não foi salvo: {}").format(erro.strerror or erro), "erro")
+            Toast.mostrar(
+                self.window(), traduzir("O relatório não foi salvo: {}").format(erro.strerror or erro), "erro"
+            )
             return
         Toast.mostrar(self.window(), traduzir("Relatório salvo em {}.").format(caminho.name), "sucesso")

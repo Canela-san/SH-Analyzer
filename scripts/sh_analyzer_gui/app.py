@@ -66,7 +66,7 @@ def criar_aplicacao(argv: list[str] | None = None, tema: str = "sistema") -> QAp
     ``"escuro"`` ou ``"claro"``). Reaproveita a que já existir (o Qt só admite uma por processo; nos testes, a do
     pytest-qt)."""
     if QApplication.instance() is None:
-        preferencias.aplicar_escala_salva()       # o Qt só lê a escala antes de criar a aplicação
+        preferencias.aplicar_escala_salva()  # o Qt só lê a escala antes de criar a aplicação
     app = QApplication.instance() or QApplication(sys.argv if argv is None else argv)
     app.setApplicationName(NOME)
     app.setOrganizationName(ORGANIZACAO)
@@ -74,12 +74,12 @@ def criar_aplicacao(argv: list[str] | None = None, tema: str = "sistema") -> QAp
     app.setWindowIcon(icone_do_aplicativo())
     # O app_id da janela no Wayland: é por ele que o painel acha o .desktop e o ícone (atalho.py). Antes das janelas.
     app.setDesktopFileName(atalho.ID_DO_APLICATIVO)
-    idioma.instalar(app)                        # antes de qualquer janela: os textos passam pelo tradutor ao nascer
+    idioma.instalar(app)  # antes de qualquer janela: os textos passam pelo tradutor ao nascer
     registrar_fontes()
     app.setFont(fonte_da_interface())
     aparencia(app).aplicar(tema)
     ligar_coleta_na_thread_da_interface(app)
-    acessibilidade.instalar(app)                # os botões só com ícone com o nome da dica
+    acessibilidade.instalar(app)  # os botões só com ícone com o nome da dica
     return app
 
 
@@ -104,16 +104,28 @@ def ler_opcoes(argv: list[str]) -> tuple[argparse.Namespace, list[str]]:
     como argumento posicional, ele engoliria o valor de uma opção do Qt (o ``offscreen`` de ``-platform``)."""
     projetos = [a for a in argv[1:] if a.lower().endswith(".shproj")]
     resto_bruto = [a for a in argv[1:] if a not in projetos]
-    p = argparse.ArgumentParser(prog="sh-analyzer-gui", usage="%(prog)s [opções] [PROJETO.shproj]",
-                                description="A interface gráfica do SH-Analyzer.")
-    p.add_argument("--tema", choices=("sistema", "escuro", "claro"),
-                   help="o tema da interface (padrão: o último escolhido, ou o do sistema)")
+    p = argparse.ArgumentParser(
+        prog="sh-analyzer-gui",
+        usage="%(prog)s [opções] [PROJETO.shproj]",
+        description="A interface gráfica do SH-Analyzer.",
+    )
+    p.add_argument(
+        "--tema",
+        choices=("sistema", "escuro", "claro"),
+        help="o tema da interface (padrão: o último escolhido, ou o do sistema)",
+    )
     p.add_argument("--versao", action="store_true", help="mostra a versão e sai")
-    p.add_argument(OPCAO_SAIR_AO_ABRIR, action="store_true",
-                   help="abre a janela, pinta o primeiro quadro e sai (o teste de partida do instalador)")
-    p.add_argument("--instalar-atalho", action="store_true",
-                   help="Linux: põe o atalho (.desktop) e o ícone em ~/.local/share, para o ícone aparecer na barra "
-                        "de aplicativos e no menu, e sai")
+    p.add_argument(
+        OPCAO_SAIR_AO_ABRIR,
+        action="store_true",
+        help="abre a janela, pinta o primeiro quadro e sai (o teste de partida do instalador)",
+    )
+    p.add_argument(
+        "--instalar-atalho",
+        action="store_true",
+        help="Linux: põe o atalho (.desktop) e o ícone em ~/.local/share, para o ícone aparecer na barra "
+        "de aplicativos e no menu, e sai",
+    )
     p.add_argument("--remover-atalho", action="store_true", help="Linux: tira o atalho e o ícone, e sai")
     opcoes, resto = p.parse_known_args(resto_bruto)
     opcoes.arquivo = Path(projetos[0]) if projetos else None
@@ -143,8 +155,9 @@ def _atalho(remover: bool) -> int:
         sys.stdout.write(f"O SH-Analyzer instalado pelo sistema já tem o atalho ({do_sistema}); nada a fazer.\n")
         return 0
     desktop, icone = atalho.instalar()
-    sys.stdout.write(f"atalho: {desktop}\nícone: {icone}\n"
-                     "Feche e abra o SH-Analyzer de novo para o ícone aparecer na barra.\n")
+    sys.stdout.write(
+        f"atalho: {desktop}\nícone: {icone}\nFeche e abra o SH-Analyzer de novo para o ícone aparecer na barra.\n"
+    )
     return 0
 
 
@@ -189,7 +202,7 @@ def main(argv: list[str] | None = None, *, carregamento=None) -> int:
     instalar_ganchos()
     preferencias.aplicar_na_partida(app)
     janela = JanelaPrincipal()
-    filtro = AbrirPeloSistema(janela, app)                         # filho da aplicação: vive com ela
+    filtro = AbrirPeloSistema(janela, app)  # filho da aplicação: vive com ela
     app.installEventFilter(filtro)
     if carregamento is not None:
         janela.montar_antes_de_abrir()
@@ -199,7 +212,7 @@ def main(argv: list[str] | None = None, *, carregamento=None) -> int:
             aquecer()
     janela.show()
     if carregamento is not None:
-        app.processEvents()                     # o primeiro quadro da janela, e então a tela esmaece por cima dela
+        app.processEvents()  # o primeiro quadro da janela, e então a tela esmaece por cima dela
         QTimer.singleShot(100, carregamento.terminar)
     if opcoes.sair_ao_abrir:
         QTimer.singleShot(0, app.quit)

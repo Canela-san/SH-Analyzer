@@ -46,12 +46,12 @@ class BarraDeStatusDaJanela:
         self.status_por_area.addWidget(self.status_da_placa)
         self.status_por_area.addWidget(self.status_da_figura)
         barra.addWidget(self.status_por_area, 1)
-        self.anel_das_tarefas = AnelDeProgresso(self.tarefas)      # MOV-07
+        self.anel_das_tarefas = AnelDeProgresso(self.tarefas)  # MOV-07
         barra.addPermanentWidget(self.anel_das_tarefas)
         self.status_tarefa = QLabel()
         self.status_tarefa.setObjectName("status_tarefa")
         barra.addPermanentWidget(self.status_tarefa)
-        self.pilula_dos_passos = QToolButton()          # os primeiros passos, recolhidos (componentes/primeiros_passos.py)
+        self.pilula_dos_passos = QToolButton()  # os primeiros passos, recolhidos (componentes/primeiros_passos.py)
         barra.addPermanentWidget(self.pilula_dos_passos)
         app = QApplication.instance()
         # A versão no canto: o clique abre o "Sobre" (os créditos, o repositório, as notas da versão).
@@ -78,6 +78,10 @@ class BarraDeStatusDaJanela:
         if escala == preferencias.escala_em_uso():
             Toast.mostrar(self, self.tr("A interface em {} %").format(escala))
         else:
-            Toast.mostrar(self, self.tr("A interface em {} % ao reabrir (\"Reabrir o aplicativo\", na paleta ou nas "
-                                        "Configurações)").format(escala))
+            Toast.mostrar(
+                self,
+                self.tr(
+                    'A interface em {} % ao reabrir ("Reabrir o aplicativo", na paleta ou nas Configurações)'
+                ).format(escala),
+            )
         return escala

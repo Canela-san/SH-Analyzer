@@ -28,7 +28,7 @@ from pathlib import Path
 
 import numpy as np
 
-CORES = ["#7dd3fc", "#fbbf24", "#fb7185", "#818cf8", "#34d399", "#e879f9"]   # a paleta do plano, seção 12.3
+CORES = ["#7dd3fc", "#fbbf24", "#fb7185", "#818cf8", "#34d399", "#e879f9"]  # a paleta do plano, seção 12.3
 FUNDO, EIXO = "#0c1526", "#9fb0c8"
 
 
@@ -44,7 +44,7 @@ class CanalProto:
 @dataclass
 class FonteProto:
     nome: str
-    amostras: np.ndarray       # todas, intercaladas
+    amostras: np.ndarray  # todas, intercaladas
     n_canais: int
     canais: list[CanalProto]
     chave: str
@@ -70,16 +70,21 @@ def gerar_sintetico(minutos: float, n_canais: int, taxa_total: int = 400_000) ->
                     quadros[:, c] = np.clip(y + rng.normal(0, 40, len(t)), -32768, 32767)
                 f.write(quadros.tobytes())
     amostras = np.memmap(caminho, dtype=np.int16, mode="r")
-    canais = [CanalProto(f"canal {c}", amostras[c::n_canais] if n_canais > 1 else amostras, taxa, 20.48 / 65536)
-              for c in range(n_canais)]
+    canais = [
+        CanalProto(f"canal {c}", amostras[c::n_canais] if n_canais > 1 else amostras, taxa, 20.48 / 65536)
+        for c in range(n_canais)
+    ]
     return FonteProto(caminho.name, amostras, n_canais, canais, f"sintetico-{minutos:g}-{n_canais}")
 
 
 def abrir(caminho: Path) -> FonteProto:
     from ..dados.captura import abrir_fonte
+
     fonte = abrir_fonte(caminho)
-    canais = [CanalProto(f"canal {c.numero} · {c.nome_grandeza}", c.amostras, c.taxa_hz, c.escala, c.deslocamento)
-              for c in fonte.canais]
+    canais = [
+        CanalProto(f"canal {c.numero} · {c.nome_grandeza}", c.amostras, c.taxa_hz, c.escala, c.deslocamento)
+        for c in fonte.canais
+    ]
     return FonteProto(fonte.nome, fonte.captura.amostras, len(canais), canais, fonte.chave)
 
 
@@ -99,9 +104,16 @@ def montar_faixas(layout, fonte: FonteProto, piramides) -> list:
         if i == len(fonte.canais) - 1:
             item.setLabel("bottom", "tempo (s)")
         else:
-            item.hideAxis("bottom")        # o tempo é um só (as faixas estão ligadas): o eixo fica só na última
-        traco = TracoLOD(piramide, canal.amostras, canal.taxa_hz, escala=canal.escala,
-                         deslocamento=canal.deslocamento, cor=CORES[i % len(CORES)], nome=canal.nome)
+            item.hideAxis("bottom")  # o tempo é um só (as faixas estão ligadas): o eixo fica só na última
+        traco = TracoLOD(
+            piramide,
+            canal.amostras,
+            canal.taxa_hz,
+            escala=canal.escala,
+            deslocamento=canal.deslocamento,
+            cor=CORES[i % len(CORES)],
+            nome=canal.nome,
+        )
         item.addItem(traco)
         if primeiro is None:
             primeiro = item
@@ -115,15 +127,15 @@ def percorrer_zoom(app, widget, traco, n_amostras: int, taxa_hz: float) -> list[
     """O percurso dos portões G1/G2: zoom da captura inteira até ~50 amostras e de volta, com pan junto, pintando cada
     quadro de forma síncrona. Devolve o tempo de cada quadro (s): as consultas agendadas + a pintura inteira."""
     vb = traco.getViewBox()
-    janelas = [n_amostras / 1.35 ** k for k in range(0, 60) if n_amostras / 1.35 ** k > 50]
+    janelas = [n_amostras / 1.35**k for k in range(0, 60) if n_amostras / 1.35**k > 50]
     janelas += janelas[::-1]
     tempos = []
     for k, largura in enumerate(janelas):
         centro = n_amostras * (0.3 + 0.4 * k / len(janelas))
         t = time.perf_counter()
         vb.setXRange((centro - largura / 2) / taxa_hz, (centro + largura / 2) / taxa_hz, padding=0)
-        app.processEvents()                                 # as consultas agendadas
-        widget.repaint()                                    # a pintura, síncrona
+        app.processEvents()  # as consultas agendadas
+        widget.repaint()  # a pintura, síncrona
         tempos.append(time.perf_counter() - t)
     return tempos
 
@@ -168,13 +180,17 @@ def main(argv: list[str] | None = None) -> int:
 
         def run(self):
             try:
-                piramides = CacheDePiramides().obter(fonte.chave, fonte.amostras, fonte.n_canais,
-                                                     progresso=self.sinais.progresso.emit,
-                                                     cancelado=self.cancelar.is_set)
+                piramides = CacheDePiramides().obter(
+                    fonte.chave,
+                    fonte.amostras,
+                    fonte.n_canais,
+                    progresso=self.sinais.progresso.emit,
+                    cancelado=self.cancelar.is_set,
+                )
                 self.sinais.pronto.emit(piramides)
             except Cancelado:
                 pass
-            except Exception as e:      # o protótipo mostra qualquer erro na barra de status
+            except Exception as e:  # o protótipo mostra qualquer erro na barra de status
                 self.sinais.erro.emit(f"{type(e).__name__}: {e}")
 
     janela = QMainWindow()
@@ -194,8 +210,9 @@ def main(argv: list[str] | None = None) -> int:
         progresso.hide()
         tracos.extend(montar_faixas(layout, fonte, piramides))
         duracao = len(fonte.canais[0].amostras) / fonte.canais[0].taxa_hz
-        rotulo.setText(f"{fonte.nome}: {fonte.n_canais} canais, {duracao / 60:.1f} min, "
-                       f"{len(fonte.amostras) / 1e6:.0f} M amostras")
+        rotulo.setText(
+            f"{fonte.nome}: {fonte.n_canais} canais, {duracao / 60:.1f} min, {len(fonte.amostras) / 1e6:.0f} M amostras"
+        )
         if a.medir:
             QTimer.singleShot(200, medir)
 
@@ -225,9 +242,11 @@ def main(argv: list[str] | None = None) -> int:
         canal = fonte.canais[0]
         mediana, p95 = resumo_dos_quadros(percorrer_zoom(app, layout, tracos[0], len(canal.amostras), canal.taxa_hz))
         dpr = layout.devicePixelRatioF()
-        sys.stdout.write(f"{fonte.n_canais} traços, área de {layout.width()} x {layout.height()} px (escala {dpr:g}): "
-                         f"mediana {mediana * 1e3:.1f} ms, p95 {p95 * 1e3:.1f} ms -> "
-                         f"G1 {'aprovado' if p95 <= 0.016 else 'REPROVADO'}\n")
+        sys.stdout.write(
+            f"{fonte.n_canais} traços, área de {layout.width()} x {layout.height()} px (escala {dpr:g}): "
+            f"mediana {mediana * 1e3:.1f} ms, p95 {p95 * 1e3:.1f} ms -> "
+            f"G1 {'aprovado' if p95 <= 0.016 else 'REPROVADO'}\n"
+        )
         app.quit()
 
     janela.show()

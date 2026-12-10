@@ -29,8 +29,21 @@ if TYPE_CHECKING:
     from matplotlib.transforms import Bbox
 
 
-TIPOS = ("texto_livre", "entrada", "legenda", "rotulo", "titulo", "nome_x", "nome_y", "anotacao", "inset",
-         "divisao_linha", "divisao_coluna", "fundo", "eixo")
+TIPOS = (
+    "texto_livre",
+    "entrada",
+    "legenda",
+    "rotulo",
+    "titulo",
+    "nome_x",
+    "nome_y",
+    "anotacao",
+    "inset",
+    "divisao_linha",
+    "divisao_coluna",
+    "fundo",
+    "eixo",
+)
 """Os tipos, na ordem em que o clique os prefere (a entrada antes da legenda, o texto antes do eixo)."""
 EDITAVEIS = ("rotulo", "titulo", "nome_x", "nome_y", "anotacao", "entrada", "texto_livre")
 MOVEIS = ("legenda", "rotulo", "nome_x", "nome_y", "anotacao", "inset", "texto_livre")
@@ -57,7 +70,7 @@ class MapaDoEixo:
 
     @staticmethod
     def _volta(v: float, log: bool) -> float:
-        return 10.0 ** v if log else v
+        return 10.0**v if log else v
 
     def fracao(self, px: float, py: float) -> tuple[float, float]:
         """O ponto em fração do eixo (0 a 1, da esquerda para a direita e de baixo para cima)."""
@@ -76,8 +89,10 @@ class MapaDoEixo:
     def mover(self, x: float, y: float, dx_px: float, dy_px: float) -> tuple[float, float]:
         """``(x, y)`` andado ``(dx_px, dy_px)`` pixels (o y para baixo), nas unidades do eixo."""
         x0, y0, x1, y1 = self.caixa
-        return (self._andar(x, dx_px / max(x1 - x0, 1e-9), self.x, self.log_x),
-                self._andar(y, -dy_px / max(y1 - y0, 1e-9), self.y, self.log_y))
+        return (
+            self._andar(x, dx_px / max(x1 - x0, 1e-9), self.x, self.log_x),
+            self._andar(y, -dy_px / max(y1 - y0, 1e-9), self.y, self.log_y),
+        )
 
     def _andar(self, v: float, f: float, limites: tuple[float, float], log: bool) -> float:
         if log and v <= 0:
@@ -87,8 +102,10 @@ class MapaDoEixo:
 
     def arrastado(self, dx_px: float, dy_px: float) -> tuple[tuple[float, float], tuple[float, float]]:
         """Os limites depois de arrastar os dados ``(dx_px, dy_px)`` pixels: eles andam ao contrário da mão."""
-        return ((self._andar(self.x[0], *self._passo(-dx_px, 0)), self._andar(self.x[1], *self._passo(-dx_px, 0))),
-                (self._andar(self.y[0], *self._passo(dy_px, 1)), self._andar(self.y[1], *self._passo(dy_px, 1))))
+        return (
+            (self._andar(self.x[0], *self._passo(-dx_px, 0)), self._andar(self.x[1], *self._passo(-dx_px, 0))),
+            (self._andar(self.y[0], *self._passo(dy_px, 1)), self._andar(self.y[1], *self._passo(dy_px, 1))),
+        )
 
     def _passo(self, d_px: float, qual: int):
         x0, y0, x1, y1 = self.caixa
@@ -140,16 +157,29 @@ def _mapa_do_eixo(ax, altura: float) -> MapaDoEixo:
     fator_x, fator_y, arrasta_x, arrasta_y = getattr(ax, "_sh_eixo", (1.0, 1.0, False, False))
     x0, x1 = ax.get_xlim()
     y0, y1 = ax.get_ylim()
-    return MapaDoEixo(_caixa(ax.bbox, altura), (x0 / fator_x, x1 / fator_x), (y0 / fator_y, y1 / fator_y),
-                      ax.get_xscale() == "log", ax.get_yscale() == "log", arrasta_x, arrasta_y)
+    return MapaDoEixo(
+        _caixa(ax.bbox, altura),
+        (x0 / fator_x, x1 / fator_x),
+        (y0 / fator_y, y1 / fator_y),
+        ax.get_xscale() == "log",
+        ax.get_yscale() == "log",
+        arrasta_x,
+        arrasta_y,
+    )
 
 
-def mapear(mpl, grupos: dict[str, list], celulas: dict[str, tuple[int, int, int, int]], grade: tuple[int, int],
-           caixas: dict[str, tuple[float, float, float, float]]) -> list[Elemento]:
+def mapear(
+    mpl,
+    grupos: dict[str, list],
+    celulas: dict[str, tuple[int, int, int, int]],
+    grade: tuple[int, int],
+    caixas: dict[str, tuple[float, float, float, float]],
+) -> list[Elemento]:
     """Os elementos da página ``mpl`` já desenhada (no dpi dela): ``grupos``, os eixos de cada painel (de cima para
     baixo); ``celulas``, onde cada painel fica na grade; ``caixas``, a caixa de cada painel (as divisões da grade
     ficam no meio do vão entre elas)."""
     from matplotlib.transforms import Bbox
+
     renderizador = mpl.canvas.get_renderer()
     altura, largura = float(mpl.bbox.height), float(mpl.bbox.width)
     saida: list[Elemento] = []
@@ -170,8 +200,9 @@ def mapear(mpl, grupos: dict[str, list], celulas: dict[str, tuple[int, int, int,
                     if alca is not None:
                         partes.append(alca.get_window_extent(renderizador))
                     caixa = Bbox.union([b for b in partes if _valida(b)])
-                    saida.append(Elemento("entrada", _caixa(caixa, altura), id_, traco, texto.get_text(), mapa,
-                                          editavel=True))
+                    saida.append(
+                        Elemento("entrada", _caixa(caixa, altura), id_, traco, texto.get_text(), mapa, editavel=True)
+                    )
             por_anotacao: dict[str, list] = {}
             for artista in ax.get_children():
                 livre = getattr(artista, "_sh_texto_livre", None)
@@ -181,8 +212,9 @@ def mapear(mpl, grupos: dict[str, list], celulas: dict[str, tuple[int, int, int,
                     except (RuntimeError, ValueError):
                         b = None
                     if b is not None and _valida(b) and b.width > 0:
-                        saida.append(Elemento("texto_livre", _caixa(b, altura), "", livre, artista.get_text(),
-                                              editavel=True))
+                        saida.append(
+                            Elemento("texto_livre", _caixa(b, altura), "", livre, artista.get_text(), editavel=True)
+                        )
                     continue
                 dono = getattr(artista, "_sh_anotacao", None)
                 if dono is not None and artista.get_visible():
@@ -193,27 +225,64 @@ def mapear(mpl, grupos: dict[str, list], celulas: dict[str, tuple[int, int, int,
                     if _valida(b) and (b.width > 0 or b.height > 0):
                         por_anotacao.setdefault(dono, []).append(b)
             for dono, partes in por_anotacao.items():
-                saida.append(Elemento("anotacao", _caixa(Bbox.union(partes), altura), id_, dono, eixo=mapa,
-                                      editavel=True))
+                saida.append(
+                    Elemento("anotacao", _caixa(Bbox.union(partes), altura), id_, dono, eixo=mapa, editavel=True)
+                )
             for dentro in ax.child_axes:
                 if getattr(dentro, "_sh_e_inset", False):
                     saida.append(Elemento("inset", _caixa(dentro.bbox, altura), id_, str(k), eixo=mapa))
             rotulo_y = ax.yaxis.label
             if rotulo_y.get_visible() and rotulo_y.get_text():
-                saida.append(Elemento("nome_y", _caixa(rotulo_y.get_window_extent(renderizador), altura), id_,
-                                      str(k), rotulo_y.get_text(), mapa, editavel=um))
+                saida.append(
+                    Elemento(
+                        "nome_y",
+                        _caixa(rotulo_y.get_window_extent(renderizador), altura),
+                        id_,
+                        str(k),
+                        rotulo_y.get_text(),
+                        mapa,
+                        editavel=um,
+                    )
+                )
         titulo = titulo_do_eixo(eixos[0])
         if titulo.get_visible() and titulo.get_text():
-            saida.append(Elemento("rotulo", _caixa(titulo.get_window_extent(renderizador), altura), id_, "",
-                                  titulo.get_text(), mapas[0], editavel=True))
+            saida.append(
+                Elemento(
+                    "rotulo",
+                    _caixa(titulo.get_window_extent(renderizador), altura),
+                    id_,
+                    "",
+                    titulo.get_text(),
+                    mapas[0],
+                    editavel=True,
+                )
+            )
         do_meio = eixos[0].title
         if do_meio.get_visible() and do_meio.get_text():
-            saida.append(Elemento("titulo", _caixa(do_meio.get_window_extent(renderizador), altura), id_, "",
-                                  do_meio.get_text(), mapas[0], editavel=True))
+            saida.append(
+                Elemento(
+                    "titulo",
+                    _caixa(do_meio.get_window_extent(renderizador), altura),
+                    id_,
+                    "",
+                    do_meio.get_text(),
+                    mapas[0],
+                    editavel=True,
+                )
+            )
         rotulo_x = eixos[-1].xaxis.label
         if rotulo_x.get_visible() and rotulo_x.get_text():
-            saida.append(Elemento("nome_x", _caixa(rotulo_x.get_window_extent(renderizador), altura), id_, "",
-                                  rotulo_x.get_text(), mapas[-1], editavel=True))
+            saida.append(
+                Elemento(
+                    "nome_x",
+                    _caixa(rotulo_x.get_window_extent(renderizador), altura),
+                    id_,
+                    "",
+                    rotulo_x.get_text(),
+                    mapas[-1],
+                    editavel=True,
+                )
+            )
     linhas, colunas = grade
     for r in range(1, linhas):
         de_cima = [caixas[i][3] for i, c in celulas.items() if i in caixas and c[0] + c[2] == r]

@@ -76,12 +76,18 @@ class Bancada:
         async def confiar(_destino, _impressao):
             return True
 
-        return ConexaoSSH(Destino("127.0.0.1", self.servidor.porta), chave=ChaveDoAplicativo(self.tmp_path / "chaves"),
-                          hosts=HostsConhecidos(self.tmp_path / "chaves" / "known_hosts"), registro=self.registro,
-                          senha=self.servidor.senha, confirmar_host=confiar)
+        return ConexaoSSH(
+            Destino("127.0.0.1", self.servidor.porta),
+            chave=ChaveDoAplicativo(self.tmp_path / "chaves"),
+            hosts=HostsConhecidos(self.tmp_path / "chaves" / "known_hosts"),
+            registro=self.registro,
+            senha=self.servidor.senha,
+            confirmar_host=confiar,
+        )
 
-    def capturar(self, argumentos, *, senha=SENHA_DO_SUDO, nome="captura.bin", antes=None, ao_progresso=None,
-                 com_pru=True):
+    def capturar(
+        self, argumentos, *, senha=SENHA_DO_SUDO, nome="captura.bin", antes=None, ao_progresso=None, com_pru=True
+    ):
         """Roda a captura até o fim. ``antes(captura)``: no laço, antes de ela começar; ``ao_progresso(captura,
         progresso)``: a cada aviso. Devolve (o resultado ou a exceção, a captura, os progressos)."""
         progressos = []
@@ -91,9 +97,13 @@ class Bancada:
             try:
                 async with self.servidor:
                     async with self.conexao() as c:
-                        captura = CapturaContinua(c, argumentos, self.destino / nome, senha_do_sudo=senha,
-                                                  ao_progresso=lambda p: (progressos.append(p),
-                                                                          ao_progresso and ao_progresso(captura, p)))
+                        captura = CapturaContinua(
+                            c,
+                            argumentos,
+                            self.destino / nome,
+                            senha_do_sudo=senha,
+                            ao_progresso=lambda p: (progressos.append(p), ao_progresso and ao_progresso(captura, p)),
+                        )
                         if antes is not None:
                             antes(captura)
                         try:
@@ -112,7 +122,7 @@ def conferir_blocos(arquivo: Path, blocos: int) -> None:
     dados = np.fromfile(arquivo, dtype="<u2", offset=T)
     assert len(dados) == blocos * pru_falsa.AMOSTRAS_POR_BLOCO
     for k in range(blocos):
-        bloco = dados[k * pru_falsa.AMOSTRAS_POR_BLOCO:(k + 1) * pru_falsa.AMOSTRAS_POR_BLOCO]
+        bloco = dados[k * pru_falsa.AMOSTRAS_POR_BLOCO : (k + 1) * pru_falsa.AMOSTRAS_POR_BLOCO]
         assert np.array_equal(bloco, pru_falsa.bloco_esperado(k)), f"bloco {k}"
 
 
@@ -139,10 +149,11 @@ def test_a_captura_inteira_chega_como_o_arquivo_do_cartao(tmp_path, ler_adc):
     assert entrada.codigo == 0 and "-o - --progresso-json" in entrada.comando
     for onde in (entrada.comando, *b.servidor.comandos, *b.servidor.comandos_de_root):
         assert SENHA_DO_SUDO not in onde
-    (como_root,) = b.servidor.comandos_de_root                        # o shell de root do Parar, com o ler_adc
+    (como_root,) = b.servidor.comandos_de_root  # o shell de root do Parar, com o ler_adc
     assert como_root.startswith("sh -c ") and como_root.endswith(
-        " ler_adc ./ler_adc 400000 0,1 --blocos 3 -t pelo SSH -o - --progresso-json")
-    assert list((b.servidor.ram).iterdir()) == []                         # nada do askpass ficou na RAM
+        " ler_adc ./ler_adc 400000 0,1 --blocos 3 -t pelo SSH -o - --progresso-json"
+    )
+    assert list((b.servidor.ram).iterdir()) == []  # nada do askpass ficou na RAM
 
 
 def test_parar_fecha_a_captura_com_o_cabecalho_do_ler_adc(tmp_path, ler_adc):
@@ -164,8 +175,9 @@ def test_parar_fecha_a_captura_com_o_cabecalho_do_ler_adc(tmp_path, ler_adc):
 
 def test_parar_com_os_blocos_contados_e_o_codigo_5(tmp_path, ler_adc):
     b = Bancada(tmp_path, ler_adc, intervalo_s=0.15)
-    r, _, _ = b.capturar(["400000", "1", "--blocos", "50"],
-                         ao_progresso=lambda captura, p: p.blocos >= 1 and captura.parar())
+    r, _, _ = b.capturar(
+        ["400000", "1", "--blocos", "50"], ao_progresso=lambda captura, p: p.blocos >= 1 and captura.parar()
+    )
     assert (r.codigo, r.motivo, r.caiu) == (5, "interrompida", False) and 1 <= r.blocos < 50
 
 
@@ -183,8 +195,9 @@ def test_a_queda_da_conexao_fecha_o_que_chegou(tmp_path, ler_adc):
     """O cabo que solta no meio: a captura volta fechada aqui, com os blocos inteiros que chegaram, o CRC e o sinal
     de cada canal medidos neles e a marca do fim escrito pelo computador."""
     b = Bancada(tmp_path, ler_adc, intervalo_s=0.1)
-    r, _, _ = b.capturar(["400000", "0,1,2", "--blocos", "0"],
-                         ao_progresso=lambda captura, p: p.blocos >= 2 and b.servidor.derrubar())
+    r, _, _ = b.capturar(
+        ["400000", "0,1,2", "--blocos", "0"], ao_progresso=lambda captura, p: p.blocos >= 2 and b.servidor.derrubar()
+    )
     assert isinstance(r, cap.CapturaRecebida), r
     assert (r.codigo, r.motivo, r.caiu) == (None, "conexao_caiu", True) and "caiu" in r.falha
     assert r.blocos >= 2 and not caminho_parcial(r.arquivo).exists()
@@ -213,6 +226,7 @@ def test_o_disco_daqui_que_falha_para_a_captura_e_fecha_o_que_foi_gravado(tmp_pa
 
 
 # --- O que impede a captura de começar ---------------------------------------------------------------------------------
+
 
 def test_o_ler_adc_de_antes_da_saida_continua_pede_o_firmware_novo(tmp_path, ler_adc):
     b = Bancada(tmp_path, ler_adc)
@@ -287,8 +301,9 @@ def test_parar_na_fila_sai_sem_tocar_na_placa(tmp_path, ler_adc):
     b = Bancada(tmp_path, ler_adc)
     trava = pru_falsa.TravaDeOutro(b.placa_falsa)
     try:
-        r, _, progressos = b.capturar(["400000", "1", "--blocos", "0"],
-                                      ao_progresso=lambda captura, p: p.na_fila and captura.parar())
+        r, _, progressos = b.capturar(
+            ["400000", "1", "--blocos", "0"], ao_progresso=lambda captura, p: p.na_fila and captura.parar()
+        )
     finally:
         trava.soltar()
     assert any(p.na_fila for p in progressos)
@@ -307,8 +322,12 @@ def test_uma_captura_que_existe_nao_e_sobrescrita(tmp_path, ler_adc):
 
 
 def test_o_roteiro_nao_aceita_as_opcoes_do_receptor():
-    for argumentos in (["400000", "1", "-o", "x.bin"], ["400000", "1", "--progresso-json"], [],
-                       ["400000", "1", "--saida=x.bin"]):
+    for argumentos in (
+        ["400000", "1", "-o", "x.bin"],
+        ["400000", "1", "--progresso-json"],
+        [],
+        ["400000", "1", "--saida=x.bin"],
+    ):
         with pytest.raises(ValueError):
             roteiro_da_captura(argumentos)
     roteiro = roteiro_da_captura(["400000", "0,1", "-t", "título com espaço; e $(nada)"], "/opt/firmware")
@@ -319,8 +338,10 @@ def test_o_roteiro_nao_aceita_as_opcoes_do_receptor():
 def test_recuperar_um_parcial_que_ficou(tmp_path):
     """O aplicativo fechou no meio da captura: o ``.parcial`` é fechado com os blocos inteiros e renomeado."""
     from capturas_sinteticas import montar_cabecalho
-    provisorio = montar_cabecalho(1000, (0,), (0,), ("",), 400_000, versao=9, blocos=0, total_amostras=0,
-                                  amostras_por_buffer=1000)
+
+    provisorio = montar_cabecalho(
+        1000, (0,), (0,), ("",), 400_000, versao=9, blocos=0, total_amostras=0, amostras_por_buffer=1000
+    )
     parcial = tmp_path / "captura.bin.parcial"
     parcial.write_bytes(provisorio + np.arange(2500, dtype="<u2").tobytes())
     f = recuperar(parcial)
@@ -337,11 +358,26 @@ def test_o_conferir_antes_mede_1_s_do_pedido_e_apaga_o_arquivo(tmp_path, ler_adc
     from sh_placa.pedido import Canal, PedidoDeCaptura
 
     b = Bancada(tmp_path, ler_adc)
-    pedido = PedidoDeCaptura((Canal(0, faixa_v=5.12), Canal(3, "corrente")), 400_000, duracao_s=3600.0,
-                             titulo="Rede", destino="cartao", arquivo_no_cartao="rede.bin")
-    assert pedido_da_conferencia(pedido).argumentos() == ["400000", "0,3", "--duracao", "1s", "-t", "conferência",
-                                                          "--grandeza", "0:tensao,3:corrente",
-                                                          "--faixa-adc", "0:5.12,3:20.48"]
+    pedido = PedidoDeCaptura(
+        (Canal(0, faixa_v=5.12), Canal(3, "corrente")),
+        400_000,
+        duracao_s=3600.0,
+        titulo="Rede",
+        destino="cartao",
+        arquivo_no_cartao="rede.bin",
+    )
+    assert pedido_da_conferencia(pedido).argumentos() == [
+        "400000",
+        "0,3",
+        "--duracao",
+        "1s",
+        "-t",
+        "conferência",
+        "--grandeza",
+        "0:tensao,3:corrente",
+        "--faixa-adc",
+        "0:5.12,3:20.48",
+    ]
     assert segundos_da_conferencia(pedido) == pytest.approx(1.0)
     assert segundos_da_conferencia(pedido.com(taxa_hz=20_000, amostras_por_bloco=1 << 20)) == pytest.approx(1.0)
     pasta = tmp_path / "conferencias"
@@ -360,7 +396,7 @@ def test_o_conferir_antes_mede_1_s_do_pedido_e_apaga_o_arquivo(tmp_path, ler_adc
     assert [n.canal for n in feita.conferencia.canais] == [0, 3]
     assert [n.faixa_v for n in feita.conferencia.canais] == [5.12, 20.48]
     assert feita.conferencia.integra and feita.conferencia.cabecalho.titulo == "conferência"
-    assert all(n.amostras == 400_000 // 2 for n in feita.conferencia.canais)       # 4 blocos de 0,25 s
+    assert all(n.amostras == 400_000 // 2 for n in feita.conferencia.canais)  # 4 blocos de 0,25 s
     assert list(pasta.iterdir()) == []
     for onde in (*(e.comando for e in b.registro.entradas), *b.servidor.comandos, *b.servidor.comandos_de_root):
         assert SENHA_DO_SUDO not in onde
@@ -368,8 +404,10 @@ def test_o_conferir_antes_mede_1_s_do_pedido_e_apaga_o_arquivo(tmp_path, ler_adc
 
 # --- No cartão (a F4.4) ------------------------------------------------------------------------------------------------
 
+
 def no_cartao(b: Bancada, cenario, *, com_pru=True):
     """Roda ``cenario()`` com o servidor e a PRU falsa de pé; no fim, nenhum ler_adc lançado por ele fica rodando."""
+
     async def tudo():
         pru = b.placa_falsa.pru(**b.opcoes_da_pru) if com_pru else None
         try:
@@ -425,7 +463,8 @@ def test_no_cartao_a_captura_fica_na_placa_e_o_progresso_vem_pelo_tail(tmp_path,
     assert depois == [] and not (b.servidor.home / "firmware" / PASTA_EM_CURSO).exists()
     (como_root,) = b.servidor.comandos_de_root
     assert como_root.startswith("setsid sh -c ") and como_root.endswith(
-        "./ler_adc 400000 0,1 --blocos 3 -t no cartão -o no_cartao.bin --progresso-json")
+        "./ler_adc 400000 0,1 --blocos 3 -t no cartão -o no_cartao.bin --progresso-json"
+    )
     for onde in (*(e.comando for e in b.registro.entradas), *b.servidor.comandos, *b.servidor.comandos_de_root):
         assert SENHA_DO_SUDO not in onde
     assert list((b.servidor.ram).iterdir()) == []
@@ -480,7 +519,7 @@ def test_no_cartao_a_queda_nao_para_a_captura_e_a_conexao_seguinte_volta_a_acomp
         return achada, vistos, gravada
 
     achada, vistos, gravada = no_cartao(b, cenario)
-    assert achada.nome == "sem_cabo.bin" and progressos[vistos].blocos <= 1         # relido desde o começo
+    assert achada.nome == "sem_cabo.bin" and progressos[vistos].blocos <= 1  # relido desde o começo
     assert (gravada.codigo, gravada.motivo, gravada.blocos) == (0, "ok", 8)
     conferir_blocos(b.servidor.home / "firmware" / "sem_cabo.bin", 8)
 

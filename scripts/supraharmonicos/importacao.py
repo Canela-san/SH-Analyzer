@@ -42,8 +42,8 @@ from .erros import ErroSHAN
 from .hdf5 import gravar_amostras_importadas
 
 EXTENSOES_IMPORTAVEIS = (".csv", ".txt", ".m", ".mat", ".wav", ".cfg")
-MAX_CANAIS = 8                       # os canais de uma captura (os do ADC)
-OCUPACAO = 0.8                       # a fração dos códigos que o maior valor de um canal ocupa
+MAX_CANAIS = 8  # os canais de uma captura (os do ADC)
+OCUPACAO = 0.8  # a fração dos códigos que o maior valor de um canal ocupa
 CODIGOS = 32768.0
 
 
@@ -83,8 +83,14 @@ class Importado:
     def n_amostras(self) -> int:
         return len(self.canais[0].valores)
 
-    def com(self, *, taxa_hz: float | None = None, unidades: list[str] | None = None,
-            escalas: list[float] | None = None, canais: list[int] | None = None) -> Importado:
+    def com(
+        self,
+        *,
+        taxa_hz: float | None = None,
+        unidades: list[str] | None = None,
+        escalas: list[float] | None = None,
+        canais: list[int] | None = None,
+    ) -> Importado:
         """Uma cópia com a taxa dita, as unidades e as escalas (o valor × escala) de cada canal, e só os ``canais``
         escolhidos (pela posição)."""
         escolhidos = list(range(len(self.canais))) if canais is None else list(canais)
@@ -98,6 +104,7 @@ class Importado:
 
 
 # ------------------------------------------------------------------ ler
+
 
 def ler(caminho: Path, *, taxa_hz: float | None = None) -> Importado:
     """O arquivo ``caminho`` pela extensão (ver o começo do módulo); ``taxa_hz`` vale no lugar da que o arquivo diz
@@ -196,8 +203,7 @@ def previa_do_csv(caminho: Path, linhas: int = 12) -> PreviaDoCsv:
     if pular >= len(tabela):
         raise ErroSHAN(f"{Path(caminho).name}: nenhuma linha numérica.")
     cabecalho = tabela[pular - 1] if pular else ()
-    nomes = tuple((cabecalho[i] if i < len(cabecalho) and cabecalho[i] else f"coluna {i + 1}")
-                  for i in range(largura))
+    nomes = tuple((cabecalho[i] if i < len(cabecalho) and cabecalho[i] else f"coluna {i + 1}") for i in range(largura))
     dados = tabela[pular:]
     tempo = None
     for i in range(largura):
@@ -231,9 +237,17 @@ def _taxa_da_coluna_de_tempo(tempos: list[float] | None) -> float:
     return 1.0 / float(np.mean(passos))
 
 
-def ler_csv(caminho: Path, colunas: list[int], *, coluna_de_tempo: int | None = None, taxa_hz: float | None = None,
-            separador: str | None = None, decimal: str | None = None, pular: int | None = None,
-            unidades: list[str] | None = None) -> Importado:
+def ler_csv(
+    caminho: Path,
+    colunas: list[int],
+    *,
+    coluna_de_tempo: int | None = None,
+    taxa_hz: float | None = None,
+    separador: str | None = None,
+    decimal: str | None = None,
+    pular: int | None = None,
+    unidades: list[str] | None = None,
+) -> Importado:
     """As ``colunas`` (a partir de 0) de um CSV qualquer como canais; a taxa vem de ``taxa_hz`` ou da
     ``coluna_de_tempo`` (o passo médio, que precisa ser uniforme). O que ``previa_do_csv`` acha vale para o que
     não for dito."""
@@ -247,12 +261,15 @@ def ler_csv(caminho: Path, colunas: list[int], *, coluna_de_tempo: int | None = 
         raise ErroSHAN(f"no máximo {MAX_CANAIS} canais por captura (escolhidas {len(colunas)}).")
     texto = Path(caminho).read_text(encoding="utf-8-sig", errors="replace")
     linhas = [linha for linha in texto.splitlines() if linha.strip()][pular:]
-    if decimal == ",":                         # "1.234,5" vira "1234.5"; só nos números, depois de separar
+    if decimal == ",":  # "1.234,5" vira "1234.5"; só nos números, depois de separar
+
         def ler_campo(c):
             return c.replace(".", "").replace(",", ".")
     else:
+
         def ler_campo(c):
             return c
+
     leitor = csv.reader(io.StringIO("\n".join(linhas)), delimiter=separador)
     pedidas = list(colunas) + ([coluna_de_tempo] if coluna_de_tempo is not None else [])
     valores = _colunas_numericas(leitor, pedidas, ler_campo)
@@ -262,14 +279,19 @@ def ler_csv(caminho: Path, colunas: list[int], *, coluna_de_tempo: int | None = 
     if taxa_hz is None:
         taxa_hz = _taxa_da_coluna_de_tempo(valores[coluna_de_tempo] if coluna_de_tempo is not None else None)
     nomes = [previa.colunas[c] if c < len(previa.colunas) else f"coluna {c + 1}" for c in colunas]
-    canais = tuple(CanalImportado(nome, np.asarray(valores[c], dtype=np.float64),
-                                  unidades[i] if unidades is not None else _unidade_do_nome(nome))
-                   for i, (nome, c) in enumerate(zip(nomes, colunas)))
+    canais = tuple(
+        CanalImportado(
+            nome,
+            np.asarray(valores[c], dtype=np.float64),
+            unidades[i] if unidades is not None else _unidade_do_nome(nome),
+        )
+        for i, (nome, c) in enumerate(zip(nomes, colunas))
+    )
     return Importado(canais, float(taxa_hz), f"CSV: {Path(caminho).name}")
 
 
 def _unidade_do_nome(nome: str) -> str:
-    """"Corrente (A)", "I_a [A]" → A; o resto → V."""
+    """ "Corrente (A)", "I_a [A]" → A; o resto → V."""
     m = re.search(r"[\[(]\s*(m?A|k?V|mV)\s*[\])]", nome)
     if m:
         return "A" if m[1].endswith("A") else "V"
@@ -289,7 +311,7 @@ def ler_wav(caminho: Path) -> Importado:
         dados = dados[:, None]
     if dados.shape[1] > MAX_CANAIS:
         raise ErroSHAN(f"{Path(caminho).name}: {dados.shape[1]} canais (no máximo {MAX_CANAIS}).")
-    if dados.dtype.kind == "u":                                  # o PCM de 8 bits é sem sinal
+    if dados.dtype.kind == "u":  # o PCM de 8 bits é sem sinal
         escala = 2.0 ** (8 * dados.dtype.itemsize - 1)
         valores = (dados.astype(np.float64) - escala) / escala
     elif dados.dtype.kind == "i":
@@ -341,31 +363,31 @@ def ler_comtrade(caminho_cfg: Path) -> Importado:
         raise ErroSHAN(f"{caminho_cfg.name}: o .dat do mesmo nome não está na pasta.")
     if tipo == "ascii":
         tabela = np.loadtxt(dat, delimiter=",", ndmin=2)
-        brutos = tabela[:, 2:2 + n_analogicos]
+        brutos = tabela[:, 2 : 2 + n_analogicos]
         tempos = tabela[:, 1]
     elif tipo in _TIPOS_DO_DAT:
         formato, _largura = _TIPOS_DO_DAT[tipo]
         palavras = math.ceil(n_digitais / 16)
-        registro = np.dtype([("n", "<u4"), ("t", "<u4"), ("a", formato, (n_analogicos,)),
-                             ("d", "<u2", (palavras,))])
+        registro = np.dtype([("n", "<u4"), ("t", "<u4"), ("a", formato, (n_analogicos,)), ("d", "<u2", (palavras,))])
         tabela = np.fromfile(dat, dtype=registro)
         brutos, tempos = tabela["a"].astype(np.float64), tabela["t"].astype(np.float64)
     else:
         raise ErroSHAN(f"{caminho_cfg.name}: o tipo de .dat {tipo!r} não é ASCII, BINARY, BINARY32 nem FLOAT32.")
     taxa = taxas[0][0] if taxas and taxas[0][0] > 0 else 0.0
-    if taxa <= 0:                                   # sem taxa fixa: o passo dos instantes (µs × o multiplicador)
+    if taxa <= 0:  # sem taxa fixa: o passo dos instantes (µs × o multiplicador)
         passos = np.diff(tempos) * multiplicador * 1e-6
         if len(passos) == 0 or not np.all(passos > 0):
             raise ErroSHAN(f"{caminho_cfg.name}: sem a taxa no .cfg e sem instantes crescentes no .dat.")
         taxa = 1.0 / float(np.mean(passos))
     avisos = []
     if n_taxas > 1:
-        avisos.append(f"o registro tem {n_taxas} faixas de amostragem; todas foram lidas na taxa da primeira "
-                      f"({taxa:g} Hz)")
+        avisos.append(
+            f"o registro tem {n_taxas} faixas de amostragem; todas foram lidas na taxa da primeira ({taxa:g} Hz)"
+        )
     canais = []
     for i, (nome, unidade, a, b, primario, secundario, ps) in enumerate(analogicos[:MAX_CANAIS]):
         valores = a * brutos[:, i] + b
-        if ps == "s" and secundario:                   # o .cfg em valores secundários: o primário é × P/S
+        if ps == "s" and secundario:  # o .cfg em valores secundários: o primário é × P/S
             valores = valores * (primario / secundario)
         u = unidade.strip()
         fator = 1e3 if u.lower().startswith("k") else 1e-3 if u.startswith("m") else 1.0
@@ -375,9 +397,17 @@ def ler_comtrade(caminho_cfg: Path) -> Importado:
     return Importado(tuple(canais), float(taxa), f"COMTRADE: {caminho_cfg.name} ({inicio})", tuple(avisos))
 
 
-def gravar_comtrade(destino_cfg: Path, nomes: list[str], unidades: list[str], valores: list[np.ndarray],
-                    taxa_hz: float, *, estacao: str = "SH-Analyzer", inicio: datetime | None = None,
-                    frequencia_da_rede: float = 60.0) -> tuple[Path, Path]:
+def gravar_comtrade(
+    destino_cfg: Path,
+    nomes: list[str],
+    unidades: list[str],
+    valores: list[np.ndarray],
+    taxa_hz: float,
+    *,
+    estacao: str = "SH-Analyzer",
+    inicio: datetime | None = None,
+    frequencia_da_rede: float = 60.0,
+) -> tuple[Path, Path]:
     """Os canais em COMTRADE 1999, ``.cfg`` e ``.dat`` BINARY: cada canal em ``int16`` com o ``a`` que ocupa a
     faixa dele (o ``b`` no meio), os valores primários. Devolve os dois caminhos."""
     destino_cfg = Path(destino_cfg).with_suffix(".cfg")
@@ -395,8 +425,18 @@ def gravar_comtrade(destino_cfg: Path, nomes: list[str], unidades: list[str], va
         nome_limpo = re.sub(r"[,\r\n]", " ", nome)[:64]
         linhas_dos_canais.append(f"{i},{nome_limpo},,,{unidade},{a:.9g},{b:.9g},0,-32767,32767,1,1,P")
     data = inicio.strftime("%d/%m/%Y,%H:%M:%S.%f")
-    cfg = [f"{estacao},SH-Analyzer,1999", f"{len(valores)},{len(valores)}A,0D", *linhas_dos_canais,
-           f"{frequencia_da_rede:g}", "1", f"{taxa_hz:.9g},{n}", data, data, "BINARY", "1"]
+    cfg = [
+        f"{estacao},SH-Analyzer,1999",
+        f"{len(valores)},{len(valores)}A,0D",
+        *linhas_dos_canais,
+        f"{frequencia_da_rede:g}",
+        "1",
+        f"{taxa_hz:.9g},{n}",
+        data,
+        data,
+        "BINARY",
+        "1",
+    ]
     destino_cfg.write_text("\r\n".join(cfg) + "\r\n", encoding="ascii", errors="replace")
     registro = np.dtype([("n", "<u4"), ("t", "<u4"), ("a", "<i2", (len(valores),))])
     tabela = np.zeros(n, dtype=registro)
@@ -409,6 +449,7 @@ def gravar_comtrade(destino_cfg: Path, nomes: list[str], unidades: list[str], va
 
 
 # ------------------------------------------------------------------ gravar como captura
+
 
 def gravar_como_captura(importado: Importado, destino: Path, *, versao_codigo: str = "") -> Path:
     """O ``.h5`` de ``importado`` (ver o começo do módulo), que :func:`api.abrir_captura` abre com a taxa e a
@@ -427,8 +468,15 @@ def gravar_como_captura(importado: Importado, destino: Path, *, versao_codigo: s
         codigos = np.round(np.nan_to_num(v - centro) * (CODIGOS / faixa))
         colunas.append(np.clip(codigos, -32768, 32767).astype("<i2"))
         faixas.append(faixa)
-        offsets.append(-centro)              # volts = código · faixa / 32 768 − offset (amostras.converter_para_tensao)
+        offsets.append(-centro)  # volts = código · faixa / 32 768 − offset (amostras.converter_para_tensao)
     return gravar_amostras_importadas(
-        destino, np.stack(colunas, axis=1), faixas=faixas, offsets=offsets,
-        grandezas=[c.grandeza for c in importado.canais], taxa_total_hz=importado.taxa_hz * k,
-        nomes=[c.nome for c in importado.canais], origem=importado.origem, versao_codigo=versao_codigo)
+        destino,
+        np.stack(colunas, axis=1),
+        faixas=faixas,
+        offsets=offsets,
+        grandezas=[c.grandeza for c in importado.canais],
+        taxa_total_hz=importado.taxa_hz * k,
+        nomes=[c.nome for c in importado.canais],
+        origem=importado.origem,
+        versao_codigo=versao_codigo,
+    )

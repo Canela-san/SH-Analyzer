@@ -59,9 +59,9 @@ class Tarefa(QObject):
         self.progresso = 0.0
         self.resultado = None
         self.erro = ""
-        self.inesperado = False             # falhou por um defeito, e não por um motivo do motor ou de arquivo
+        self.inesperado = False  # falhou por um defeito, e não por um motivo do motor ou de arquivo
         self.mostrar = True
-        self.pesada = False                 # na fila das pesadas (GerenciadorDeTarefas.iniciar)
+        self.pesada = False  # na fila das pesadas (GerenciadorDeTarefas.iniciar)
         self._funcao = funcao
         self._cancelar = threading.Event()
         self._ultimo_aviso = 0.0
@@ -97,12 +97,14 @@ class Tarefa(QObject):
                 self.estado = "cancelada" if self.cancelada() else "concluida"
             except Cancelado:
                 self.estado = "cancelada"
-            except (ErroSHAN, OSError) as e:     # o motivo vai para quem pediu, no lugar certo
+            except (ErroSHAN, OSError) as e:  # o motivo vai para quem pediu, no lugar certo
                 log.warning("a tarefa %r falhou: %s", self.nome, e)
                 self.erro, self.estado = str(e) or type(e).__name__, "falhou"
-            except Exception as e:               # um defeito: a tarefa falha sozinha, e o aplicativo segue
+            except Exception as e:  # um defeito: a tarefa falha sozinha, e o aplicativo segue
                 relatar(e, f"na tarefa {self.nome!r}")
-                self.erro = f"erro inesperado ({type(e).__name__}: {e})" if str(e) else f"erro inesperado ({type(e).__name__})"
+                self.erro = (
+                    f"erro inesperado ({type(e).__name__}: {e})" if str(e) else f"erro inesperado ({type(e).__name__})"
+                )
                 self.estado, self.inesperado = "falhou", True
         self._avisar(self.terminou, self)
 
@@ -112,7 +114,7 @@ class Tarefa(QObject):
         if isValid(self):
             try:
                 sinal.emit(*argumentos)
-            except RuntimeError:          # apagada entre o isValid e o emit
+            except RuntimeError:  # apagada entre o isValid e o emit
                 pass
 
     def __repr__(self) -> str:
@@ -122,7 +124,7 @@ class Tarefa(QObject):
 class _Executor(QRunnable):
     def __init__(self, tarefa: Tarefa):
         super().__init__()
-        self.tarefa = tarefa                 # segura a tarefa viva até o fim do run
+        self.tarefa = tarefa  # segura a tarefa viva até o fim do run
 
     def run(self) -> None:
         self.tarefa._rodar()
@@ -148,9 +150,18 @@ class GerenciadorDeTarefas(QObject):
     def ativas(self) -> tuple[Tarefa, ...]:
         return tuple(self._ativas)
 
-    def iniciar(self, nome: str, funcao: Callable, grupo: str = "", *, mostrar: bool = True, pesada: bool = False,
-                ao_terminar: Callable | None = None, ao_progredir: Callable | None = None,
-                ao_comecar: Callable | None = None) -> Tarefa:
+    def iniciar(
+        self,
+        nome: str,
+        funcao: Callable,
+        grupo: str = "",
+        *,
+        mostrar: bool = True,
+        pesada: bool = False,
+        ao_terminar: Callable | None = None,
+        ao_progredir: Callable | None = None,
+        ao_comecar: Callable | None = None,
+    ) -> Tarefa:
         """Põe a tarefa na fila e a devolve. **Os ouvintes vão aqui** (``ao_terminar(tarefa)``,
         ``ao_progredir(tarefa, fração)``, ``ao_comecar(tarefa)``), ligados antes de a tarefa começar: ligados depois do ``iniciar``, uma
         tarefa rápida pode terminar antes, e o sinal sai para ninguém (o erro apareceu num teste em paralelo: a
@@ -191,8 +202,10 @@ class GerenciadorDeTarefas(QObject):
         for tarefa in self._ativas:
             tarefa.cancelar()
         prazo = time.monotonic() + espera_ms / 1000
-        pararam = [pool.waitForDone(max(0, round((prazo - time.monotonic()) * 1000)))
-                   for pool in (self.pool, self.pool_das_pesadas)]
+        pararam = [
+            pool.waitForDone(max(0, round((prazo - time.monotonic()) * 1000)))
+            for pool in (self.pool, self.pool_das_pesadas)
+        ]
         return all(pararam)
 
     @property

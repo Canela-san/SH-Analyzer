@@ -43,12 +43,13 @@ def test_o_resultado_chega_na_thread_da_interface(servico, qtbot):
         await asyncio.sleep(0)
         return threading.current_thread().name, x
 
-    assert not threads_do_laco()                          # a thread nasce na primeira chamada
+    assert not threads_do_laco()  # a thread nasce na primeira chamada
     vistos = []
 
     def ao_terminar(chamada):
-        vistos.append((threading.current_thread() is threading.main_thread(), chamada.estado,
-                       chamada in servico.ativas))
+        vistos.append(
+            (threading.current_thread() is threading.main_thread(), chamada.estado, chamada in servico.ativas)
+        )
 
     entraram = []
     servico.chamadaEntrou.connect(entraram.append)
@@ -56,17 +57,18 @@ def test_o_resultado_chega_na_thread_da_interface(servico, qtbot):
         chamada = servico.chamar("versão", onde_rodou, 7, ao_terminar=ao_terminar)
         assert chamada.ativa and servico.ativas == (chamada,) and entraram == [chamada]
     assert chamada.resultado == (NOME_DA_THREAD, 7) and chamada.estado == "concluida"
-    assert vistos == [(True, "concluida", False)]         # na thread da interface, já fora das ativas
+    assert vistos == [(True, "concluida", False)]  # na thread da interface, já fora das ativas
 
 
 def test_o_estado_so_muda_quando_o_aviso_chega(servico, qtbot):
     """A corrotina terminou no laço, mas a chamada continua ``rodando`` até a fila de eventos da interface andar:
     ninguém a vê terminada antes do ``terminou``."""
+
     async def rapida():
         return "pronto"
 
     chamada = servico.chamar("rápida", rapida)
-    chamada._execucao.resultado(5)                         # pronta no laço; a fila da interface ainda não andou
+    chamada._execucao.resultado(5)  # pronta no laço; a fila da interface ainda não andou
     assert chamada.estado == "rodando" and chamada.resultado is None
     qtbot.waitUntil(lambda: chamada.estado == "concluida", timeout=5000)
     assert chamada.resultado == "pronto"
@@ -100,7 +102,7 @@ def test_cancelar_termina_depois_da_limpeza(servico, qtbot):
         try:
             await asyncio.Event().wait()
         finally:
-            await asyncio.sleep(0.05)                     # o arquivo pela metade, apagado
+            await asyncio.sleep(0.05)  # o arquivo pela metade, apagado
             passos.append("limpou")
 
     chamada = servico.chamar("transferir", transferencia)
@@ -108,7 +110,7 @@ def test_cancelar_termina_depois_da_limpeza(servico, qtbot):
     with qtbot.waitSignal(chamada.terminou, timeout=5000):
         chamada.cancelar()
     assert chamada.estado == "cancelada" and passos == ["limpou"] and not servico.ativas
-    chamada.cancelar()                                     # depois do fim, não faz nada
+    chamada.cancelar()  # depois do fim, não faz nada
 
 
 def test_encerrar_cancela_e_nao_deixa_thread(qapp, qtbot):
@@ -130,7 +132,7 @@ def test_encerrar_cancela_e_nao_deixa_thread(qapp, qtbot):
     async def marca():
         rodou.append(True)
 
-    depois = servico.chamar("depois", marca)               # depois de encerrar, nada roda
+    depois = servico.chamar("depois", marca)  # depois de encerrar, nada roda
     qtbot.wait(50)
     assert depois.estado == "cancelada" and rodou == [] and not threads_do_laco()
 

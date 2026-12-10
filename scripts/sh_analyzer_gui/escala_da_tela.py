@@ -82,12 +82,16 @@ def _ler_no_windows() -> tuple[float, float] | None:
     user32.MonitorFromPoint.restype = ctypes.c_void_p
     user32.MonitorFromPoint.argtypes = [wintypes.POINT, wintypes.DWORD]
     shcore.GetDpiForMonitor.restype = ctypes.c_long
-    shcore.GetDpiForMonitor.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(wintypes.UINT),
-                                        ctypes.POINTER(wintypes.UINT)]
-    por_monitor_v2 = ctypes.c_void_p(-4)            # DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
+    shcore.GetDpiForMonitor.argtypes = [
+        ctypes.c_void_p,
+        ctypes.c_int,
+        ctypes.POINTER(wintypes.UINT),
+        ctypes.POINTER(wintypes.UINT),
+    ]
+    por_monitor_v2 = ctypes.c_void_p(-4)  # DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
     if not user32.SetThreadDpiAwarenessContext(por_monitor_v2):
         return None
-    monitor = user32.MonitorFromPoint(wintypes.POINT(0, 0), 1)        # MONITOR_DEFAULTTOPRIMARY
+    monitor = user32.MonitorFromPoint(wintypes.POINT(0, 0), 1)  # MONITOR_DEFAULTTOPRIMARY
     if not monitor:
         return None
 
@@ -97,7 +101,7 @@ def _ler_no_windows() -> tuple[float, float] | None:
             return None
         return float(x.value)
 
-    efetivo, fisico = dpi(0), dpi(2)                # MDT_EFFECTIVE_DPI, MDT_RAW_DPI
+    efetivo, fisico = dpi(0), dpi(2)  # MDT_EFFECTIVE_DPI, MDT_RAW_DPI
     if efetivo is None or fisico is None:
         return None
     return efetivo / 96.0, fisico
@@ -112,8 +116,12 @@ def fator_do_qt(escala_em_porcento: int, seguir_o_sistema: bool, leitura=None) -
         lida = (leitura or ler_a_tela_do_windows)()
         correcao = fator_de_compensacao(lida)
         if lida is not None:
-            log.info("a tela principal no Windows: a escala em %.0f %%, %.0f dpi físicos; a correção, %.3g",
-                     lida[0] * 100, lida[1], correcao)
+            log.info(
+                "a tela principal no Windows: a escala em %.0f %%, %.0f dpi físicos; a correção, %.3g",
+                lida[0] * 100,
+                lida[1],
+                correcao,
+            )
         fator *= correcao
     return fator
 

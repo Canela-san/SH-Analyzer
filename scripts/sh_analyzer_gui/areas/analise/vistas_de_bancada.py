@@ -55,15 +55,27 @@ CARTOES = (
     ("thd", "THD", "A distorção harmônica total: a soma dos harmônicos sobre a fundamental (dBc)"),
     ("sinad", "SINAD", "O tom sobre tudo o mais (o ruído e os harmônicos), em dB"),
     ("snr", "SNR", "O tom sobre o ruído, sem os harmônicos, em dB"),
-    ("enob", "ENOB", "Os bits efetivos, (SINAD − 1,76) ÷ 6,02, corrigidos pela amplitude do tom em relação ao fundo "
-                     "de escala do ADC"),
+    (
+        "enob",
+        "ENOB",
+        "Os bits efetivos, (SINAD − 1,76) ÷ 6,02, corrigidos pela amplitude do tom em relação ao fundo "
+        "de escala do ADC",
+    ),
     ("sfdr", "SFDR", "A faixa dinâmica livre de espúrios: o tom sobre o maior espúrio (dBc)"),
     ("ruido", "Ruído", "O ruído RMS sem o tom e os harmônicos, em LSB do ADC (o de quantização ideal é 0,29 LSB)"),
     ("densidade", "Densidade do ruído", "A densidade espectral do ruído (a mediana do espectro), por √Hz"),
-    ("jitter", "Jitter", "O jitter da amostragem: a parte do ruído que cresce com a inclinação do tom (precisa do tom "
-                         "30 dB acima do ruído)"),
-    ("salto", "Salto de fase", "O maior salto de fase do tom entre segmentos, em amostras: perto de 1, uma amostra "
-                               "perdida ou duplicada pela PRU ou pelo disco"),
+    (
+        "jitter",
+        "Jitter",
+        "O jitter da amostragem: a parte do ruído que cresce com a inclinação do tom (precisa do tom "
+        "30 dB acima do ruído)",
+    ),
+    (
+        "salto",
+        "Salto de fase",
+        "O maior salto de fase do tom entre segmentos, em amostras: perto de 1, uma amostra "
+        "perdida ou duplicada pela PRU ou pelo disco",
+    ),
     ("saturacao", "Saturação", "A fração das amostras no código mínimo ou máximo do ADC (só sem cadeia)"),
 )
 
@@ -143,12 +155,17 @@ class VistaDeMetricas(VistaLigada):
             "tom": (e.freq_tom_hz if e.tem_tom else math.nan, "Hz"),
             "amplitude": (e.amplitude_pico if e.tem_tom else math.nan, unidade),
             "thd": (e.thd_db if e.tem_tom and math.isfinite(e.thd_db) else math.nan, "dB"),
-            "sinad": (e.sinad_db, "dB"), "snr": (e.snr_db, "dB"), "enob": (e.enob_bits, "bits"),
-            "sfdr": (e.sfdr_dbc, "dBc"), "ruido": (e.ruido_rms / m.lsb if m.lsb > 0 else math.nan, "LSB"),
+            "sinad": (e.sinad_db, "dB"),
+            "snr": (e.snr_db, "dB"),
+            "enob": (e.enob_bits, "bits"),
+            "sfdr": (e.sfdr_dbc, "dBc"),
+            "ruido": (e.ruido_rms / m.lsb if m.lsb > 0 else math.nan, "LSB"),
             "densidade": (e.densidade_ruido, f"{unidade}/√Hz"),
             "jitter": (m.jitter.rms_ns * 1e-9 if m.jitter is not None else math.nan, "s"),
-            "salto": (m.continuidade.salto_max_amostras if m.continuidade is not None else math.nan,
-                      self.tr("amostra")),
+            "salto": (
+                m.continuidade.salto_max_amostras if m.continuidade is not None else math.nan,
+                self.tr("amostra"),
+            ),
             "saturacao": (100 * m.saturacao, "%"),
         }
         for chave, (valor, u) in valores.items():
@@ -168,15 +185,21 @@ class VistaDeMetricas(VistaLigada):
         for dobrados in (False, True):
             grupo = [h for h in separaveis if h.aliasado == dobrados]
             if grupo:
-                barras = pg.BarGraphItem(x=[h.ordem for h in grupo], height=[h.nivel_dbc - piso for h in grupo],
-                                         y0=piso, width=0.6, brush=None if dobrados else pg.mkBrush(cor),
-                                         pen=pg.mkPen(cor, width=1.5))
+                barras = pg.BarGraphItem(
+                    x=[h.ordem for h in grupo],
+                    height=[h.nivel_dbc - piso for h in grupo],
+                    y0=piso,
+                    width=0.6,
+                    brush=None if dobrados else pg.mkBrush(cor),
+                    pen=pg.mkPen(cor, width=1.5),
+                )
                 self.grafico.addItem(barras)
                 self._barras.append(barras)
         abaixo = [h.ordem for h in e.harmonicos if h.nivel_dbc is not None and not math.isfinite(h.nivel_dbc)]
         if abaixo:
-            marcas = pg.ScatterPlotItem(abaixo, [piso] * len(abaixo), symbol="_", size=14,
-                                        pen=pg.mkPen(QColor(aparencia().tema.mudo), width=2))
+            marcas = pg.ScatterPlotItem(
+                abaixo, [piso] * len(abaixo), symbol="_", size=14, pen=pg.mkPen(QColor(aparencia().tema.mudo), width=2)
+            )
             self.grafico.addItem(marcas)
             self._barras.append(marcas)
         ordens = [h.ordem for h in e.harmonicos] or [2]
@@ -192,19 +215,28 @@ class VistaDeMetricas(VistaLigada):
         else:
             valor = _numero(h.nivel_dbc, 1) + " dBc"
         onde = formatar_si(h.freq_hz, "Hz", 5)
-        return (f"H{h.ordem}", valor, self.tr("em {} (dobrado pela Nyquist)").format(onde) if h.aliasado
-                else self.tr("em {}").format(onde))
+        return (
+            f"H{h.ordem}",
+            valor,
+            self.tr("em {} (dobrado pela Nyquist)").format(onde) if h.aliasado else self.tr("em {}").format(onde),
+        )
 
     def _linhas(self, m: bc.MetricasDeBancada, unidade: str) -> list[tuple[str, str, str]]:
         e, b = m.espectro, m.basicas
         linhas = [
-            (self.tr("Amostras"), str(m.n_amostras), self.tr("a partir da amostra {} ({})").format(
-                m.inicio, formatar_si(m.n_amostras / m.taxa_hz, "s", 4))),
+            (
+                self.tr("Amostras"),
+                str(m.n_amostras),
+                self.tr("a partir da amostra {} ({})").format(m.inicio, formatar_si(m.n_amostras / m.taxa_hz, "s", 4)),
+            ),
             (self.tr("Média (DC)"), formatar_si(b.media, unidade, 6), ""),
             (self.tr("RMS CA"), formatar_si(b.rms_ac, unidade, 6), self.tr("{} LSB").format(_numero(b.rms_ac_lsb, 2))),
             (self.tr("Pico a pico"), formatar_si(b.pico_a_pico, unidade, 6), ""),
-            ("LSB", formatar_si(m.lsb, unidade, 4), self.tr("o fundo de escala de {} ÷ 65 536").format(
-                formatar_si(m.fundo_de_escala, unidade, 4))),
+            (
+                "LSB",
+                formatar_si(m.lsb, unidade, 4),
+                self.tr("o fundo de escala de {} ÷ 65 536").format(formatar_si(m.fundo_de_escala, unidade, 4)),
+            ),
             (self.tr("Resolução da FFT"), formatar_si(e.resolucao_hz, "Hz", 4), self.tr("Kaiser β = 14, uma FFT")),
         ]
         dicas = {chave: self.tr(dica) for chave, _nome, dica in CARTOES}
@@ -213,27 +245,57 @@ class VistaDeMetricas(VistaLigada):
             linhas.append((self.tr(nome), cartao.texto, dicas[chave]))
         if e.tem_tom and math.isfinite(e.freq_espurio_hz):
             ordem = self.tr(" (o harmônico {})").format(e.ordem_espurio) if e.ordem_espurio else ""
-            linhas.append((self.tr("Maior espúrio"), formatar_si(e.freq_espurio_hz, "Hz", 6),
-                           self.tr("{} dB acima do piso{}").format(_numero(e.espurio_sobre_piso_db, 1), ordem)))
+            linhas.append(
+                (
+                    self.tr("Maior espúrio"),
+                    formatar_si(e.freq_espurio_hz, "Hz", 6),
+                    self.tr("{} dB acima do piso{}").format(_numero(e.espurio_sobre_piso_db, 1), ordem),
+                )
+            )
         linhas += [self._linha_do_harmonico(h) for h in e.harmonicos]
         c = m.continuidade
         if c is not None:
-            linhas.append((self.tr("Saltos acima do limite"), str(c.saltos_acima_do_limite),
-                           self.tr("{} segmentos de {} amostras; a amplitude varia {} %").format(
-                               c.segmentos, c.amostras_por_segmento, _numero(c.variacao_amplitude_pct, 3))))
+            linhas.append(
+                (
+                    self.tr("Saltos acima do limite"),
+                    str(c.saltos_acima_do_limite),
+                    self.tr("{} segmentos de {} amostras; a amplitude varia {} %").format(
+                        c.segmentos, c.amostras_por_segmento, _numero(c.variacao_amplitude_pct, 3)
+                    ),
+                )
+            )
         if m.trocas is not None and m.trocas.trocas:
-            linhas.append((self.tr("Salto nas trocas de buffer"), _numero(m.trocas.salto_mediano_amostras, 3) + " " +
-                           self.tr("amostra"), self.tr("a mediana em {} trocas").format(m.trocas.trocas)))
-        for nome, d in ((self.tr("Degrau nas trocas"), m.degraus_trocas),
-                        (self.tr("Degrau nos rebases"), m.degraus_rebases)):
+            linhas.append(
+                (
+                    self.tr("Salto nas trocas de buffer"),
+                    _numero(m.trocas.salto_mediano_amostras, 3) + " " + self.tr("amostra"),
+                    self.tr("a mediana em {} trocas").format(m.trocas.trocas),
+                )
+            )
+        for nome, d in (
+            (self.tr("Degrau nas trocas"), m.degraus_trocas),
+            (self.tr("Degrau nos rebases"), m.degraus_rebases),
+        ):
             if d is not None and d.eventos_ns:
-                linhas.append((nome, formatar_si(d.mediana_ns * 1e-9, "s", 3),
-                               self.tr("o maior {} em {} posições").format(formatar_si(d.maior_ns * 1e-9, "s", 3),
-                                                                            len(d.eventos_ns))))
+                linhas.append(
+                    (
+                        nome,
+                        formatar_si(d.mediana_ns * 1e-9, "s", 3),
+                        self.tr("o maior {} em {} posições").format(
+                            formatar_si(d.maior_ns * 1e-9, "s", 3), len(d.eventos_ns)
+                        ),
+                    )
+                )
         if m.jitter is not None:
-            linhas.append((self.tr("Ruído onde o tom é plano"), formatar_si(m.jitter.ruido_plano, unidade, 4),
-                           self.tr("o do ADC, sem o do jitter ({} LSB)").format(
-                               _numero(m.jitter.ruido_plano / m.lsb, 2) if m.lsb > 0 else "—")))
+            linhas.append(
+                (
+                    self.tr("Ruído onde o tom é plano"),
+                    formatar_si(m.jitter.ruido_plano, unidade, 4),
+                    self.tr("o do ADC, sem o do jitter ({} LSB)").format(
+                        _numero(m.jitter.ruido_plano / m.lsb, 2) if m.lsb > 0 else "—"
+                    ),
+                )
+            )
         return linhas
 
     def texto(self) -> str:
@@ -243,8 +305,11 @@ class VistaDeMetricas(VistaLigada):
         m = self.resultado
         if m is None:
             return []
-        partes = [self.tr("{} amostras ({}) · as contas do medir_captura").format(
-            m.n_amostras, formatar_si(m.n_amostras / m.taxa_hz, "s", 4))]
+        partes = [
+            self.tr("{} amostras ({}) · as contas do medir_captura").format(
+                m.n_amostras, formatar_si(m.n_amostras / m.taxa_hz, "s", 4)
+            )
+        ]
         if not m.espectro.tem_tom:
             partes.append(self.tr("sem um tom: só o piso de ruído"))
         partes += [self.tr("⚠ {}").format(a) for a in m.avisos]
@@ -271,11 +336,14 @@ class DialogoDeAliasing(AparecerEsmaecendo, QDialog):
         self.fontes, self.tarefas = [f for f in fontes if not f.esta_ausente], tarefas
         self.resultado: bc.ResultadoDoAliasing | None = None
         self._tarefa = None
-        explicacao = QLabel(self.tr(
-            "O único anti-aliasing da cadeia é o passa-baixa do ADS8688 (~15 kHz, 2ª ordem): um pico perto da Nyquist "
-            "pode ser a imagem de uma entrada acima dela. Escolha <b>de duas a quatro capturas do mesmo sinal em taxas "
-            "diferentes</b> (ex.: 400, 390,625 e 320 kS/s): um componente real fica no mesmo lugar em todas; uma "
-            "imagem muda de lugar, e as posições dizem de onde ela veio."))
+        explicacao = QLabel(
+            self.tr(
+                "O único anti-aliasing da cadeia é o passa-baixa do ADS8688 (~15 kHz, 2ª ordem): um pico perto da Nyquist "
+                "pode ser a imagem de uma entrada acima dela. Escolha <b>de duas a quatro capturas do mesmo sinal em taxas "
+                "diferentes</b> (ex.: 400, 390,625 e 320 kS/s): um componente real fica no mesmo lugar em todas; uma "
+                "imagem muda de lugar, e as posições dizem de onde ela veio."
+            )
+        )
         explicacao.setWordWrap(True)
         self.lista = QListWidget()
         self.lista.setObjectName("capturas_do_aliasing")
@@ -345,8 +413,9 @@ class DialogoDeAliasing(AparecerEsmaecendo, QDialog):
             self.canal.setCurrentIndex(comuns.index(atual))
         n = len(self.escolhidas())
         self.analisar.setEnabled(2 <= n <= 4 and bool(comuns))
-        self.analisar.setToolTip("" if self.analisar.isEnabled() else
-                                 self.tr("Marque de duas a quatro capturas com um canal em comum"))
+        self.analisar.setToolTip(
+            "" if self.analisar.isEnabled() else self.tr("Marque de duas a quatro capturas com um canal em comum")
+        )
 
     def parametros(self) -> bc.ParametrosDoAliasing:
         return bc.ParametrosDoAliasing(**{nome: campo.valor for nome, campo in self.campos.items()})
@@ -366,8 +435,9 @@ class DialogoDeAliasing(AparecerEsmaecendo, QDialog):
             except api.ErroSHAN as e:
                 return str(e)
 
-        self._tarefa = self.tarefas.iniciar(self.tr("Aliasing"), trabalho, "aliasing", mostrar=True,
-                                            ao_terminar=self._terminou)
+        self._tarefa = self.tarefas.iniciar(
+            self.tr("Aliasing"), trabalho, "aliasing", mostrar=True, ao_terminar=self._terminou
+        )
         return self._tarefa
 
     def _terminou(self, tarefa) -> None:
@@ -398,23 +468,36 @@ class DialogoDeAliasing(AparecerEsmaecendo, QDialog):
         for c in r.componentes:
             linha = [formatar_si(c.frequencia_entrada_hz, "Hz", 6) if c.frequencia_entrada_hz is not None else "—"]
             for pico in c.picos:
-                linha += [formatar_si(pico.frequencia_hz, "Hz", 6) if pico is not None else "—",
-                          _numero(pico.amplitude_db, 1) if pico is not None else "—"]
+                linha += [
+                    formatar_si(pico.frequencia_hz, "Hz", 6) if pico is not None else "—",
+                    _numero(pico.amplitude_db, 1) if pico is not None else "—",
+                ]
             linha.append(decimal_no_texto(c.diagnostico))
             linhas.append(tuple(linha))
         _preencher(self.tabela, linhas)
-        partes = [self.tr("{} componente(s): {} real(is), {} com imagem em ao menos uma captura, {} sem par").format(
-            len(r.componentes), r.reais, len(r.componentes) - r.reais - r.sem_par, r.sem_par)]
-        partes.append(" · ".join(f"{letra}: {formatar_si(fs, 'S/s', 5)}, {k} pico(s), piso {_numero(piso, 1)}"
-                                 for letra, fs, k, piso in zip(letras, r.taxas_hz, r.n_picos, r.pisos_db)))
+        partes = [
+            self.tr("{} componente(s): {} real(is), {} com imagem em ao menos uma captura, {} sem par").format(
+                len(r.componentes), r.reais, len(r.componentes) - r.reais - r.sem_par, r.sem_par
+            )
+        ]
+        partes.append(
+            " · ".join(
+                f"{letra}: {formatar_si(fs, 'S/s', 5)}, {k} pico(s), piso {_numero(piso, 1)}"
+                for letra, fs, k, piso in zip(letras, r.taxas_hz, r.n_picos, r.pisos_db)
+            )
+        )
         if r.ambiguas:
-            partes.append(self.tr("Uma imagem cai no mesmo lugar em todas as taxas em: {}. Ali, uma taxa a mais "
-                                  "decide.").format(", ".join(self.tr("{} (de {})").format(
-                                      formatar_si(x, "Hz", 4), formatar_si(e, "Hz", 4)) for x, e in r.ambiguas)))
+            partes.append(
+                self.tr("Uma imagem cai no mesmo lugar em todas as taxas em: {}. Ali, uma taxa a mais decide.").format(
+                    ", ".join(
+                        self.tr("{} (de {})").format(formatar_si(x, "Hz", 4), formatar_si(e, "Hz", 4))
+                        for x, e in r.ambiguas
+                    )
+                )
+            )
         self.resumo.setText("\n".join(partes))
 
 
 def decimal_no_texto(texto: str) -> str:
     """O diagnóstico do motor (com números "12.34 kHz") com o separador decimal das configurações."""
     return re.sub(r"\d+\.\d+", lambda m: decimal(m.group(0)), texto)
-

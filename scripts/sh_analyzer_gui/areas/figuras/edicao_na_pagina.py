@@ -26,13 +26,21 @@ from ...dados.anotacoes import Anotacao
 from ...dados.figura import ALTURA_MINIMA_MM, DESLOCAVEIS, Figura, Painel
 from ...dados.mapa_da_pagina import Elemento, MapaDoEixo, pesos_arrastados
 
-ONDE = {"eixo": ("painel", "minimo_do_x"), "rotulo": ("painel", "rotulo_do_painel"),
-        "titulo": ("painel", "campo_do_titulo"), "texto_livre": ("figura", "textos_da_figura"),
-        "nome_x": ("painel", "nome_do_x"), "nome_y": ("painel", "nome_do_y"),
-        "legenda": ("painel", "legenda_do_painel"), "entrada": ("painel", "traco_do_painel"),
-        "anotacao": ("elemento", "anotacoes_do_painel"), "inset": ("elemento", "inset_ligado"),
-        "divisao_linha": ("figura", "altura_da_figura"), "divisao_coluna": ("figura", "largura_da_figura"),
-        "fundo": ("figura", "altura_da_figura")}
+ONDE = {
+    "eixo": ("painel", "minimo_do_x"),
+    "rotulo": ("painel", "rotulo_do_painel"),
+    "titulo": ("painel", "campo_do_titulo"),
+    "texto_livre": ("figura", "textos_da_figura"),
+    "nome_x": ("painel", "nome_do_x"),
+    "nome_y": ("painel", "nome_do_y"),
+    "legenda": ("painel", "legenda_do_painel"),
+    "entrada": ("painel", "traco_do_painel"),
+    "anotacao": ("elemento", "anotacoes_do_painel"),
+    "inset": ("elemento", "inset_ligado"),
+    "divisao_linha": ("figura", "altura_da_figura"),
+    "divisao_coluna": ("figura", "largura_da_figura"),
+    "fundo": ("figura", "altura_da_figura"),
+}
 """A aba das propriedades e o campo que o clique num elemento mostra."""
 _UNIDADE = re.compile(r"\s*\([^()]*\)\s*$")
 
@@ -40,8 +48,8 @@ _UNIDADE = re.compile(r"\s*\([^()]*\)\s*$")
 @dataclass(frozen=True)
 class Mudanca:
     texto: str
-    figura: Figura | None = None          # a figura nova
-    painel: Painel | None = None          # ou as anotações novas deste painel
+    figura: Figura | None = None  # a figura nova
+    painel: Painel | None = None  # ou as anotações novas deste painel
     anotacoes: tuple[Anotacao, ...] = ()
 
 
@@ -74,8 +82,17 @@ def mover_anotacao(a: Anotacao, mapa: MapaDoEixo, dx: float, dy: float) -> Anota
     return replace(a, **campos)
 
 
-def arrastar(figura: Figura, e: Elemento, dx: float, dy: float, modo: str, *, dpi: float,
-             pagina_px: tuple[float, float], anotacoes_de: Callable[[Painel], tuple]) -> Mudanca | None:
+def arrastar(
+    figura: Figura,
+    e: Elemento,
+    dx: float,
+    dy: float,
+    modo: str,
+    *,
+    dpi: float,
+    pagina_px: tuple[float, float],
+    anotacoes_de: Callable[[Painel], tuple],
+) -> Mudanca | None:
     """O que soltar o elemento ``e`` arrastado ``(dx, dy)`` pixels da página (no ``dpi`` dela; o y para baixo)
     grava; ``None``: nada muda (a anotação travada, um eixo sem limites que andem). ``pagina_px``: a largura e a
     altura da página, em pixels."""
@@ -85,7 +102,7 @@ def arrastar(figura: Figura, e: Elemento, dx: float, dy: float, modo: str, *, dp
     if e.tipo == "divisao_coluna":
         pesos = pesos_arrastados(figura.pesos_das_colunas, figura.colunas, int(e.chave), dx, pagina_px[0])
         return Mudanca("Mudar a largura das colunas", figura=replace(figura, pesos_das_colunas=pesos))
-    if e.tipo == "texto_livre":                 # anda na fração da página (a ponta da seta fica onde estava)
+    if e.tipo == "texto_livre":  # anda na fração da página (a ponta da seta fica onde estava)
         t = _texto_livre(figura, e)
         if t is None:
             return None
@@ -101,8 +118,9 @@ def arrastar(figura: Figura, e: Elemento, dx: float, dy: float, modo: str, *, dp
     if e.tipo == "legenda":
         cx, cy = (e.caixa[0] + e.caixa[2]) / 2 + dx, (e.caixa[1] + e.caixa[3]) / 2 + dy
         fx, fy = mapa.fracao(cx, cy)
-        return _no_painel(figura, replace(painel, legenda="livre", legenda_xy=(round(fx, 4), round(fy, 4))),
-                          "Mover a legenda")
+        return _no_painel(
+            figura, replace(painel, legenda="livre", legenda_xy=(round(fx, 4), round(fy, 4))), "Mover a legenda"
+        )
     if e.tipo in DESLOCAVEIS:
         pt = 72.0 / dpi
         atuais = {nome: (x, y) for nome, x, y in painel.deslocamentos}
@@ -116,8 +134,9 @@ def arrastar(figura: Figura, e: Elemento, dx: float, dy: float, modo: str, *, dp
         if a is None or a.travada:
             return None
         movida = mover_anotacao(a, mapa, dx, dy)
-        return Mudanca("Mover a anotação", painel=painel,
-                       anotacoes=tuple(movida if b.id == a.id else b for b in anotacoes))
+        return Mudanca(
+            "Mover a anotação", painel=painel, anotacoes=tuple(movida if b.id == a.id else b for b in anotacoes)
+        )
     if e.tipo == "inset" and painel.inset is not None:
         largura, altura = mapa.caixa[2] - mapa.caixa[0], mapa.caixa[3] - mapa.caixa[1]
         x0, y0, w, h = painel.inset.posicao
@@ -138,8 +157,11 @@ def arrastar(figura: Figura, e: Elemento, dx: float, dy: float, modo: str, *, dp
 
 
 def _com_limites(painel: Painel, mapa: MapaDoEixo, lx, ly) -> Painel:
-    return replace(painel, limites_x=lx if mapa.arrasta_x else painel.limites_x,
-                   limites_y=ly if mapa.arrasta_y else painel.limites_y)
+    return replace(
+        painel,
+        limites_x=lx if mapa.arrasta_x else painel.limites_x,
+        limites_y=ly if mapa.arrasta_y else painel.limites_y,
+    )
 
 
 def ampliar(figura: Figura, e: Elemento, px: float, py: float, fator: float) -> Mudanca | None:
@@ -163,17 +185,32 @@ def lupa(figura: Figura, e: Elemento, px0: float, py0: float, px1: float, py1: f
     if not lx[1] > lx[0]:
         return None
     antes = painel.inset
-    inset = fig.Inset(lx, ly if ly[1] > ly[0] else None, canto=antes.canto if antes is not None else "sup_dir",
-                      tamanho=antes.tamanho if antes is not None else 0.4,
-                      faixa=int(e.chave) if e.chave.isdigit() else 0)
+    inset = fig.Inset(
+        lx,
+        ly if ly[1] > ly[0] else None,
+        canto=antes.canto if antes is not None else "sup_dir",
+        tamanho=antes.tamanho if antes is not None else 0.4,
+        faixa=int(e.chave) if e.chave.isdigit() else 0,
+    )
     return _no_painel(figura, replace(painel, inset=inset), "Pôr a lupa")
 
 
 # ------------------------------------------------------------------ o teclado da página (C.2, item 6)
 
-CAMPOS_DO_ESTILO_DO_PAINEL = ("legenda", "legenda_colunas", "legenda_moldura", "legenda_fundo", "escala_x",
-                              "escala_y", "numeros_y", "eixo_de_cima", "estilos_dos_textos", "prefixo_x",
-                              "prefixo_y", "tracos")
+CAMPOS_DO_ESTILO_DO_PAINEL = (
+    "legenda",
+    "legenda_colunas",
+    "legenda_moldura",
+    "legenda_fundo",
+    "escala_x",
+    "escala_y",
+    "numeros_y",
+    "eixo_de_cima",
+    "estilos_dos_textos",
+    "prefixo_x",
+    "prefixo_y",
+    "tracos",
+)
 """O que o Ctrl+Shift+C copia de um painel e o Ctrl+Shift+V cola em outro: a legenda, as escalas, os números, os
 tamanhos dos textos e o estilo dos traços (os de mesmo id; os outros ficam)."""
 _LUGAR_DO_PAINEL = frozenset({"id", "linha", "coluna", "linhas", "colunas", "caixa"})
@@ -237,8 +274,7 @@ def texto_para_editar(figura: Figura, e: Elemento, anotacoes_de: Callable[[Paine
     return e.texto
 
 
-def editar_texto(figura: Figura, e: Elemento, texto: str,
-                 anotacoes_de: Callable[[Painel], tuple]) -> Mudanca | None:
+def editar_texto(figura: Figura, e: Elemento, texto: str, anotacoes_de: Callable[[Painel], tuple]) -> Mudanca | None:
     """O texto do elemento trocado por ``texto`` (``None``: não mudou)."""
     if texto == texto_para_editar(figura, e, anotacoes_de):
         return None
@@ -258,8 +294,11 @@ def editar_texto(figura: Figura, e: Elemento, texto: str,
         anotacoes = tuple(anotacoes_de(painel))
         if not any(b.id == e.chave for b in anotacoes):
             return None
-        return Mudanca("Mudar o texto da anotação", painel=painel,
-                       anotacoes=tuple(replace(b, texto=texto) if b.id == e.chave else b for b in anotacoes))
+        return Mudanca(
+            "Mudar o texto da anotação",
+            painel=painel,
+            anotacoes=tuple(replace(b, texto=texto) if b.id == e.chave else b for b in anotacoes),
+        )
     if e.tipo == "entrada":
         estilo = replace(painel.estilo_do_traco(e.chave), nome=texto)
         return _no_painel(figura, painel.com_estilo_do_traco(e.chave, estilo), "Mudar o nome do traço")
@@ -282,8 +321,9 @@ def esconder(figura: Figura, e: Elemento, anotacoes_de: Callable[[Painel], tuple
     if not pode_esconder(figura, e):
         return None
     if e.tipo == "texto_livre":
-        return Mudanca("Tirar o texto livre", figura=replace(figura, textos=tuple(
-            t for t in figura.textos if t.id != e.chave)))
+        return Mudanca(
+            "Tirar o texto livre", figura=replace(figura, textos=tuple(t for t in figura.textos if t.id != e.chave))
+        )
     painel = _painel(figura, e)
     if painel is None:
         return None
@@ -300,8 +340,11 @@ def esconder(figura: Figura, e: Elemento, anotacoes_de: Callable[[Painel], tuple
     anotacoes = tuple(anotacoes_de(painel))
     if not any(b.id == e.chave for b in anotacoes):
         return None
-    return Mudanca("Esconder a anotação", painel=painel,
-                   anotacoes=tuple(replace(b, oculta=True) if b.id == e.chave else b for b in anotacoes))
+    return Mudanca(
+        "Esconder a anotação",
+        painel=painel,
+        anotacoes=tuple(replace(b, oculta=True) if b.id == e.chave else b for b in anotacoes),
+    )
 
 
 def _sem_deslocamento(painel: Painel, nome: str) -> tuple:
@@ -350,6 +393,7 @@ def como_na_vista(figura: Figura, e: Elemento) -> Mudanca | None:
 def celula_em(figura: Figura, fx: float, fy: float) -> tuple[int, int]:
     """A célula da grade na fração ``(fx, fy)`` da página (de cima para baixo), pelos pesos das linhas e das
     colunas: o alvo de uma vista ou de um painel solto ali."""
+
     def indice(fracao: float, pesos: tuple[float, ...], n: int) -> int:
         pesos = pesos or (1.0,) * n
         total, acumulado = sum(pesos), 0.0
@@ -375,8 +419,9 @@ def soltar_vista(figura: Figura, vista: str, celula: tuple[int, int], id_novo: s
     if alvo is not None:
         if alvo.vista == vista and alvo.congelado is None:
             return None
-        novo = replace(alvo, vista=vista, congelado=None, limites_x=None, limites_y=None, tracos=(), inset=None,
-                       imagem="")
+        novo = replace(
+            alvo, vista=vista, congelado=None, limites_x=None, limites_y=None, tracos=(), inset=None, imagem=""
+        )
         return _no_painel(figura, novo, "Trocar a vista do painel")
     painel = Painel(id_novo, celula[0], celula[1], vista=vista)
     return Mudanca("Pôr a vista na figura", figura=replace(figura, paineis=figura.paineis + (painel,)))
@@ -416,8 +461,11 @@ def esticar_painel(figura: Figura, id_do_painel: str, celula: tuple[int, int]) -
     colunas = max(celula[1] - painel.coluna + 1, 1)
     if (linhas, colunas) == (painel.linhas, painel.colunas):
         return None
-    celulas = {(i, j) for i in range(painel.linha, painel.linha + linhas)
-               for j in range(painel.coluna, painel.coluna + colunas)}
+    celulas = {
+        (i, j)
+        for i in range(painel.linha, painel.linha + linhas)
+        for j in range(painel.coluna, painel.coluna + colunas)
+    }
     if not _livre(figura, celulas, menos=painel.id):
         raise fig.FiguraInvalida("o painel esticado cobriria outro painel: tire-o ou mova-o antes")
     return _no_painel(figura, replace(painel, linhas=linhas, colunas=colunas), "Mudar o tamanho do painel")
@@ -426,6 +474,7 @@ def esticar_painel(figura: Figura, id_do_painel: str, celula: tuple[int, int]) -
 def celulas_vazias(figura: Figura) -> list[tuple[float, float, float, float]]:
     """As células da grade sem painel, cada uma em fração da página ``(x0, y0, x1, y1)``, de cima para baixo, pelos
     pesos: a página as mostra tracejadas (só na tela), à espera de uma vista."""
+
     def bordas(pesos: tuple[float, ...], n: int) -> list[float]:
         pesos = pesos or (1.0,) * n
         total, saida = sum(pesos), [0.0]
@@ -435,8 +484,12 @@ def celulas_vazias(figura: Figura) -> list[tuple[float, float, float, float]]:
 
     ocupadas = set().union(*(p.celulas for p in figura.paineis)) if figura.paineis else set()
     ys, xs = bordas(figura.pesos_das_linhas, figura.linhas), bordas(figura.pesos_das_colunas, figura.colunas)
-    return [(xs[j], ys[i], xs[j + 1], ys[i + 1]) for i in range(figura.linhas) for j in range(figura.colunas)
-            if (i, j) not in ocupadas]
+    return [
+        (xs[j], ys[i], xs[j + 1], ys[i + 1])
+        for i in range(figura.linhas)
+        for j in range(figura.colunas)
+        if (i, j) not in ocupadas
+    ]
 
 
 # ------------------------------------------------------------------ a composição livre (a prancheta)
@@ -448,8 +501,10 @@ TAMANHO_DO_PAINEL_NOVO = (0.4, 0.35)
 def para_a_prancheta(figura: Figura, caixas: dict[str, tuple[float, float, float, float]]) -> Mudanca:
     """A figura na composição livre, cada painel onde está agora (``caixas``: a área dos dados de cada painel na
     página desenhada, em fração, o y de cima para baixo; o que faltar vem da célula)."""
-    paineis = tuple(replace(p, caixa=tuple(round(v, 4) for v in caixas[p.id]) if p.id in caixas
-                            else fig.caixa_da_celula(figura, p)) for p in figura.paineis)
+    paineis = tuple(
+        replace(p, caixa=tuple(round(v, 4) for v in caixas[p.id]) if p.id in caixas else fig.caixa_da_celula(figura, p))
+        for p in figura.paineis
+    )
     return Mudanca("Compor livre", figura=replace(figura, livre=True, paineis=paineis))
 
 
@@ -493,13 +548,16 @@ def soltar_vista_na_prancheta(figura: Figura, vista: str, fx: float, fy: float, 
     if alvo is not None:
         if alvo.vista == vista and alvo.congelado is None:
             return None
-        novo = replace(alvo, vista=vista, congelado=None, limites_x=None, limites_y=None, tracos=(), inset=None,
-                       imagem="")
+        novo = replace(
+            alvo, vista=vista, congelado=None, limites_x=None, limites_y=None, tracos=(), inset=None, imagem=""
+        )
         return _no_painel(figura, novo, "Trocar a vista do painel")
-    com_o_novo = fig.acrescentar_painel(figura, id_novo, vista)        # uma célula, para a volta à grade
+    com_o_novo = fig.acrescentar_painel(figura, id_novo, vista)  # uma célula, para a volta à grade
     largura, altura = TAMANHO_DO_PAINEL_NOVO
     x = min(max(fx - largura / 2, 0.0), 1.0 - largura)
     y = min(max(fy - altura / 2, 0.0), 1.0 - altura)
-    paineis = tuple(replace(p, caixa=(round(x, 4), round(y, 4), largura, altura)) if p.id == id_novo else p
-                    for p in com_o_novo.paineis)
+    paineis = tuple(
+        replace(p, caixa=(round(x, 4), round(y, 4), largura, altura)) if p.id == id_novo else p
+        for p in com_o_novo.paineis
+    )
     return Mudanca("Pôr a vista na figura", figura=replace(com_o_novo, paineis=paineis, altura_mm=figura.altura_mm))

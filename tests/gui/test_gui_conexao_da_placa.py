@@ -35,8 +35,12 @@ def criar(qapp, config_limpa, tmp_path):
 
     def _criar(*fontes, cofre=None):
         servico = ServicoDaPlaca()
-        conexao = ConexaoDaPlaca(servico, descoberta=Descoberta([*fontes, FonteSimulador()]),
-                                 pasta=tmp_path / "aplicativo", cofre=cofre if cofre is not None else CofreFalso())
+        conexao = ConexaoDaPlaca(
+            servico,
+            descoberta=Descoberta([*fontes, FonteSimulador()]),
+            pasta=tmp_path / "aplicativo",
+            cofre=cofre if cofre is not None else CofreFalso(),
+        )
         estados = []
         conexao.mudou.connect(lambda: estados.append(conexao.estado) if estados[-1:] != [conexao.estado] else None)
         conexao.estados = estados
@@ -70,15 +74,15 @@ def test_a_lista_e_o_simulador(qtbot, placas, criar):
     esperar(qtbot, conexao, "conectada")
     assert conexao.simulada and conexao.tipo_do_caminho == "simulador" and conexao.detalhe_do_caminho
     assert conexao.estado_da_placa.serie == SERIE_SIMULADA and conexao.enlace is None
-    assert conexao.primeira_conexao is None                       # o simulador não pergunta nem é lembrado
+    assert conexao.primeira_conexao is None  # o simulador não pergunta nem é lembrado
     assert conexao.e_a_conectada(lista["Simulador"]) and not conexao.e_a_conectada(lista["bbb-teste"])
-    assert conexao.cenario == "normal" and conexao.autenticada_com == "chave"     # pelo SSH, com a chave dele
-    assert conexao.senha_da_placa() == SENHA_PADRAO_DA_IMAGEM                     # a do sudo dela
+    assert conexao.cenario == "normal" and conexao.autenticada_com == "chave"  # pelo SSH, com a chave dele
+    assert conexao.senha_da_placa() == SENHA_PADRAO_DA_IMAGEM  # a do sudo dela
     pasta = conexao._sessao.simulador.pasta
     assert pasta.is_dir()
     conexao.desconectar()
     assert conexao.estado == "desconectada" and conexao.estado_da_placa is None
-    qtbot.waitUntil(lambda: not pasta.exists(), timeout=ESPERA_MS)          # a placa simulada some
+    qtbot.waitUntil(lambda: not pasta.exists(), timeout=ESPERA_MS)  # a placa simulada some
     assert preferencias.placas_conhecidas() == ()
 
 
@@ -91,13 +95,19 @@ def test_a_primeira_conexao_inteira_e_a_segunda_sem_perguntar(qtbot, placas, cri
     esperar(qtbot, conexao, "confirmar_host")
     assert conexao.impressao_pedida == servidor.impressao and conexao.destino_pedido == placa.melhor.destino
     conexao.confirmar_host(True)
-    esperar(qtbot, conexao, "pedir_senha")                       # a chave do aplicativo ainda não está na placa
+    esperar(qtbot, conexao, "pedir_senha")  # a chave do aplicativo ainda não está na placa
     assert conexao.motivo == "" and conexao.destino_pedido == placa.melhor.destino
     conexao.informar_senha(SENHA_PADRAO_DA_IMAGEM, guardar=True, instalar_chave=True)
     esperar(qtbot, conexao, "conectada")
     primeira = conexao.primeira_conexao
-    assert (primeira.host_confirmado, primeira.chave_instalada, primeira.sem_a_chave, primeira.senha_padrao,
-            primeira.perguntar_relogio, primeira.aviso_do_cofre) == (True, True, False, True, True, "")
+    assert (
+        primeira.host_confirmado,
+        primeira.chave_instalada,
+        primeira.sem_a_chave,
+        primeira.senha_padrao,
+        primeira.perguntar_relogio,
+        primeira.aviso_do_cofre,
+    ) == (True, True, False, True, True, "")
     assert conexao.autenticada_com == "senha" and conexao.tipo_do_caminho == "lan"
     assert cofre.guardadas == [f"debian@127.0.0.1:{servidor.porta}"]
     assert servidor.authorized_keys.read_text().count("ssh-ed25519") == 1
@@ -107,14 +117,13 @@ def test_a_primeira_conexao_inteira_e_a_segunda_sem_perguntar(qtbot, placas, cri
     assert conexao.enlace.latencia_ms > 0 and conexao.enlace.vazao_bytes_s > 0 and not conexao.medindo_enlace
     conexao.responder_relogio(True)
     assert conexao.primeira_conexao is None and preferencias.placas_conhecidas()[0].acertar_relogio is True
-    assert conexao.estados == ["conectando", "confirmar_host", "conectando", "pedir_senha", "conectando",
-                               "conectada"]
+    assert conexao.estados == ["conectando", "confirmar_host", "conectando", "pedir_senha", "conectando", "conectada"]
 
     conexao.desconectar()
     conexao.estados.clear()
     conexao.conectar(procurar(qtbot, conexao)["bbb-teste"])
     esperar(qtbot, conexao, "conectada")
-    assert conexao.estados == ["conectando", "conectada"]        # a chave, sem senha e sem pergunta nenhuma
+    assert conexao.estados == ["conectando", "conectada"]  # a chave, sem senha e sem pergunta nenhuma
     assert conexao.autenticada_com == "chave" and conexao.primeira_conexao is None
     assert servidor.autenticacoes.count(("senha", True)) == 1
 
@@ -122,12 +131,18 @@ def test_a_primeira_conexao_inteira_e_a_segunda_sem_perguntar(qtbot, placas, cri
 def test_a_chave_de_uma_placa_conhecida_por_outro_endereco_passa_sem_perguntar(qtbot, placas, criar):
     """A mesma placa nos dois IPs do USB: confirmada num, é aceita no outro, e o registro diz por quê."""
     servidor = placas.nova(enderecos=("127.0.0.1", "127.0.0.2"))
-    conexao = criar(cofre=CofreFalso(**{f"debian@127.0.0.1:{servidor.porta}": servidor.senha,
-                                        f"debian@127.0.0.2:{servidor.porta}": servidor.senha}))
+    conexao = criar(
+        cofre=CofreFalso(
+            **{
+                f"debian@127.0.0.1:{servidor.porta}": servidor.senha,
+                f"debian@127.0.0.2:{servidor.porta}": servidor.senha,
+            }
+        )
+    )
     conexao.conectar(destino=Destino("127.0.0.1", servidor.porta))
     esperar(qtbot, conexao, "confirmar_host")
     conexao.confirmar_host(True)
-    esperar(qtbot, conexao, "conectada")                         # a senha do cofre, sem perguntar
+    esperar(qtbot, conexao, "conectada")  # a senha do cofre, sem perguntar
     assert conexao.primeira_conexao.chave_instalada is None and conexao.primeira_conexao.sem_a_chave
     conexao.dispensar_primeira_conexao()
     conexao.estados.clear()
@@ -148,17 +163,17 @@ def test_a_chave_de_host_trocada_e_um_bloqueio(qtbot, placas, criar):
     esperar(qtbot, conexao, "conectada")
     conexao.desconectar()
 
-    placas.rodar(servidor.trocar_chave_do_host)                  # a placa regravada (ou alguém no meio)
+    placas.rodar(servidor.trocar_chave_do_host)  # a placa regravada (ou alguém no meio)
     tentativas = len(servidor.autenticacoes)
     conexao.conectar(destino=destino)
     esperar(qtbot, conexao, "bloqueada")
     assert (conexao.bloqueio.conhecida, conexao.bloqueio.apresentada) == (antiga, servidor.impressao)
     assert "bloqueada antes de qualquer senha" in conexao.motivo
-    assert len(servidor.autenticacoes) == tentativas             # nada saiu daqui
+    assert len(servidor.autenticacoes) == tentativas  # nada saiu daqui
 
-    conexao.esquecer_chave_do_host()                             # o usuário conferiu: a placa foi regravada
+    conexao.esquecer_chave_do_host()  # o usuário conferiu: a placa foi regravada
     esperar(qtbot, conexao, "confirmar_host")
-    assert conexao.impressao_pedida == servidor.impressao        # a nova, para conferir (a conhecida não a aceita)
+    assert conexao.impressao_pedida == servidor.impressao  # a nova, para conferir (a conhecida não a aceita)
     conexao.confirmar_host(True)
     esperar(qtbot, conexao, "conectada")
     assert preferencias.placas_conhecidas()[0].impressao == servidor.impressao
@@ -176,8 +191,10 @@ def test_nao_confiar_cancelar_e_a_senha_errada(qtbot, placas, criar):
     esperar(qtbot, conexao, "confirmar_host")
     conexao.cancelar()
     assert conexao.estado == "desconectada"
-    assert not (conexao._pasta / "known_hosts").exists() or str(servidor.porta) not in \
-        (conexao._pasta / "known_hosts").read_text()            # nada fixado
+    assert (
+        not (conexao._pasta / "known_hosts").exists()
+        or str(servidor.porta) not in (conexao._pasta / "known_hosts").read_text()
+    )  # nada fixado
     conexao.conectar(destino=destino)
     esperar(qtbot, conexao, "confirmar_host")
     conexao.confirmar_host(True)
@@ -209,7 +226,7 @@ def test_pelo_salto_com_a_senha_dele(qtbot, placas, criar):
     assert conexao.destino_pedido == destino
     conexao.informar_senha(servidor.senha)
     esperar(qtbot, conexao, "conectada")
-    assert servidor.authorized_keys.exists() and not salto.authorized_keys.exists()   # a chave só na placa
+    assert servidor.authorized_keys.exists() and not salto.authorized_keys.exists()  # a chave só na placa
 
 
 def test_a_queda_e_a_volta_sozinha(qtbot, placas, criar, monkeypatch):
@@ -222,11 +239,11 @@ def test_a_queda_e_a_volta_sozinha(qtbot, placas, criar, monkeypatch):
     esperar(qtbot, conexao, "conectada")
     qtbot.waitUntil(lambda: conexao.enlace is not None, timeout=ESPERA_MS)
     conexao.estados.clear()
-    placas.laco.agendar(servidor.derrubar)                       # o cabo USB que solta e volta
+    placas.laco.agendar(servidor.derrubar)  # o cabo USB que solta e volta
     qtbot.waitUntil(lambda: conexao.estados[-2:] == ["reconectando", "conectada"], timeout=ESPERA_MS)
     assert conexao.quedas == 1 and conexao.motivo == "" and conexao.estado_da_placa is not None
 
-    placas.parar(servidor)                                       # agora a placa some de vez
+    placas.parar(servidor)  # agora a placa some de vez
     qtbot.waitUntil(lambda: conexao.estado == "falhou", timeout=ESPERA_MS)
     assert "não voltou" in conexao.motivo and conexao.estados[-2:] == ["reconectando", "falhou"]
 

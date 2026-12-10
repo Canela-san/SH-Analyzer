@@ -55,16 +55,31 @@ from .pecas import Painel, fonte
 from .textos import frase, traduzir
 
 ATALHOS = (
-    ("Conferir a placa", "cd ~/firmware && ./coletar.sh conferir",
-     "~10 s: o firmware, os pinos e o ADC respondendo; o nível, o offset e o ruído do sinal."),
-    ("Os modos de coleta", "cd ~/firmware && ./coletar.sh --help",
-     "A ajuda do coletar.sh: conferir, calibrar, sonda, aliasing, ruído, teto e bancada."),
-    ("Captura rodando?", "pgrep -a ler_adc || echo 'nenhuma captura rodando'",
-     "O ler_adc em execução, com os argumentos."),
-    ("Estado da PRU0", "cat /sys/class/remoteproc/remoteproc1/{state,firmware}",
-     "O remoteproc da PRU0 (4a334000.pru): rodando ou parada, e o firmware carregado."),
-    ("Pinos da PRU", "for p in P9_28 P9_29 P9_30 P9_31; do config-pin -q $p; done",
-     "O modo de cada pino (pruout e pruin)."),
+    (
+        "Conferir a placa",
+        "cd ~/firmware && ./coletar.sh conferir",
+        "~10 s: o firmware, os pinos e o ADC respondendo; o nível, o offset e o ruído do sinal.",
+    ),
+    (
+        "Os modos de coleta",
+        "cd ~/firmware && ./coletar.sh --help",
+        "A ajuda do coletar.sh: conferir, calibrar, sonda, aliasing, ruído, teto e bancada.",
+    ),
+    (
+        "Captura rodando?",
+        "pgrep -a ler_adc || echo 'nenhuma captura rodando'",
+        "O ler_adc em execução, com os argumentos.",
+    ),
+    (
+        "Estado da PRU0",
+        "cat /sys/class/remoteproc/remoteproc1/{state,firmware}",
+        "O remoteproc da PRU0 (4a334000.pru): rodando ou parada, e o firmware carregado.",
+    ),
+    (
+        "Pinos da PRU",
+        "for p in P9_28 P9_29 P9_30 P9_31; do config-pin -q $p; done",
+        "O modo de cada pino (pruout e pruin).",
+    ),
     ("Mensagens do kernel", "dmesg | tail -n 30", "As 30 últimas mensagens: a PRU, o USB, os erros."),
     ("Capturas e espaço", "ls -lh ~/firmware/*.bin; df -h ~", "Os .bin na pasta do firmware e o espaço no cartão."),
     ("Memória e carga", "free -h; uptime", "A memória livre, a carga e o tempo ligada."),
@@ -72,18 +87,33 @@ ATALHOS = (
 """(título, comando, o que ele mostra). Os comandos do dia a dia no laboratório (os do ``lab`` e do ``setup.sh``)."""
 
 EMULADORES = {
-    "cosmic-term": ["--"], "gnome-terminal": ["--"], "ptyxis": ["--"], "kgx": ["--"], "konsole": ["-e"],
-    "xfce4-terminal": ["-x"], "terminator": ["-x"], "kitty": [], "alacritty": ["-e"], "wezterm": ["start", "--"],
-    "foot": [], "xterm": ["-e"],
+    "cosmic-term": ["--"],
+    "gnome-terminal": ["--"],
+    "ptyxis": ["--"],
+    "kgx": ["--"],
+    "konsole": ["-e"],
+    "xfce4-terminal": ["-x"],
+    "terminator": ["-x"],
+    "kitty": [],
+    "alacritty": ["-e"],
+    "wezterm": ["start", "--"],
+    "foot": [],
+    "xterm": ["-e"],
 }
 """Os terminais do Linux e o que vem antes do comando em cada um, na ordem de procura."""
 
-DA_AREA_DE_TRABALHO = {"COSMIC": "cosmic-term", "GNOME": "gnome-terminal", "UBUNTU": "gnome-terminal",
-                       "KDE": "konsole", "XFCE": "xfce4-terminal"}
+DA_AREA_DE_TRABALHO = {
+    "COSMIC": "cosmic-term",
+    "GNOME": "gnome-terminal",
+    "UBUNTU": "gnome-terminal",
+    "KDE": "konsole",
+    "XFCE": "xfce4-terminal",
+}
 
 
-def terminal_do_sistema(ssh: list[str], plataforma: str = sys.platform, procurar=shutil.which,
-                        ambiente=os.environ) -> list[str] | None:
+def terminal_do_sistema(
+    ssh: list[str], plataforma: str = sys.platform, procurar=shutil.which, ambiente=os.environ
+) -> list[str] | None:
     """O programa e os argumentos que abrem ``ssh`` num terminal da área de trabalho; ``None`` sem nenhum conhecido.
     No Linux: o da área de trabalho (``XDG_CURRENT_DESKTOP``), o ``x-terminal-emulator`` do Debian (pelo programa que
     ele é: cada terminal recebe o comando de um jeito) e os outros de :data:`EMULADORES`."""
@@ -93,10 +123,18 @@ def terminal_do_sistema(ssh: list[str], plataforma: str = sys.platform, procurar
         return [ambiente.get("COMSPEC", "cmd.exe"), "/c", "start", "", *ssh]
     if plataforma == "darwin":
         comando = shlex.join(ssh).replace("\\", "\\\\").replace('"', '\\"')
-        return ["osascript", "-e", f'tell application "Terminal" to do script "{comando}"',
-                "-e", 'tell application "Terminal" to activate']
-    preferidos = [DA_AREA_DE_TRABALHO[n.upper()] for n in ambiente.get("XDG_CURRENT_DESKTOP", "").split(":")
-                  if n.upper() in DA_AREA_DE_TRABALHO]
+        return [
+            "osascript",
+            "-e",
+            f'tell application "Terminal" to do script "{comando}"',
+            "-e",
+            'tell application "Terminal" to activate',
+        ]
+    preferidos = [
+        DA_AREA_DE_TRABALHO[n.upper()]
+        for n in ambiente.get("XDG_CURRENT_DESKTOP", "").split(":")
+        if n.upper() in DA_AREA_DE_TRABALHO
+    ]
     if (alternativa := procurar("x-terminal-emulator")) is not None:
         nome = Path(os.path.realpath(alternativa)).name.removesuffix(".wrapper")
         if nome in EMULADORES:
@@ -116,6 +154,7 @@ def iniciar_destacado(argumentos: list[str]) -> bool:
 
 
 # Uma aba ------------------------------------------------------------------------------------------------------------
+
 
 class BarraDeBusca(QFrame):
     """A busca na rolagem da aba: a cada tecla (a mesma achada, enquanto ela ainda serve), o Enter procura a anterior,
@@ -183,17 +222,24 @@ class AbaDeTerminal(QWidget):
     ``estado``: ``novo``, ``aberto``, ``terminou`` (saiu, com o ``codigo``), ``caiu`` (a conexão acabou antes) ou
     ``falhou`` (não abriu, com o ``erro``)."""
 
-    mudou = Signal(object)                   # a própria aba: o estado ou o título mudou
-    _chegou = Signal(object)                 # os bytes da placa, do laço para a thread da interface
+    mudou = Signal(object)  # a própria aba: o estado ou o título mudou
+    _chegou = Signal(object)  # os bytes da placa, do laço para a thread da interface
 
-    def __init__(self, conexao: ConexaoDaPlaca, numero: int, parent: QWidget | None = None, *, rotulo: str = "",
-                 comando: str = ""):
+    def __init__(
+        self,
+        conexao: ConexaoDaPlaca,
+        numero: int,
+        parent: QWidget | None = None,
+        *,
+        rotulo: str = "",
+        comando: str = "",
+    ):
         super().__init__(parent)
         from ...componentes.terminal import TelaDeTerminal
 
         self.setObjectName("aba_do_terminal")
         self.conexao, self.numero, self.rotulo = conexao, numero, rotulo
-        self._comando = comando              # roda uma vez, quando o shell abre (não de novo quando a aba reabre)
+        self._comando = comando  # roda uma vez, quando o shell abre (não de novo quando a aba reabre)
         self.estado, self.codigo, self.erro = "novo", None, ""
         self.sessao = self.chamada = None
         self.caiu_em: float | None = None
@@ -247,16 +293,25 @@ class AbaDeTerminal(QWidget):
         ssh = self.conexao.conexao_ssh
         if ssh is None or self.conexao.estado != "conectada" or self.conexao.simulada or self.aberta:
             return False
-        if self.estado != "novo":            # a mesma aba de novo: uma linha separa o que era do que vem
+        if self.estado != "novo":  # a mesma aba de novo: uma linha separa o que era do que vem
             quando = time.strftime("%H:%M:%S")
-            self.tela.alimentar(f"\x1b[0m\r\n\x1b[2m── {traduzir('reaberto às {}').format(quando)} ──\x1b[0m\r\n".encode())
+            self.tela.alimentar(
+                f"\x1b[0m\r\n\x1b[2m── {traduzir('reaberto às {}').format(quando)} ──\x1b[0m\r\n".encode()
+            )
         entrada = (self._comando + "\n").encode() if self._comando else b""
         self._comando = ""
-        self.sessao = SessaoDeTerminal(ssh, self.tela.colunas, self.tela.linhas, ao_receber=self._receber,
-                                       gravacao=self.gravacao, entrada_inicial=entrada)
+        self.sessao = SessaoDeTerminal(
+            ssh,
+            self.tela.colunas,
+            self.tela.linhas,
+            ao_receber=self._receber,
+            gravacao=self.gravacao,
+            entrada_inicial=entrada,
+        )
         self.estado, self.codigo, self.erro, self.caiu_em = "aberto", None, "", None
-        self.chamada = self.conexao.servico.chamar(traduzir("terminal da placa"), self.sessao.rodar,
-                                                   ao_terminar=self._terminou)
+        self.chamada = self.conexao.servico.chamar(
+            traduzir("terminal da placa"), self.sessao.rodar, ao_terminar=self._terminou
+        )
         self._atualizar()
         self.mudou.emit(self)
         return True
@@ -277,7 +332,7 @@ class AbaDeTerminal(QWidget):
         if isValid(self):
             try:
                 self._chegou.emit(dados)
-            except RuntimeError:             # apagada entre o isValid e o emit
+            except RuntimeError:  # apagada entre o isValid e o emit
                 pass
 
     def _digitou(self, dados: bytes) -> None:
@@ -301,7 +356,7 @@ class AbaDeTerminal(QWidget):
         self._atualizar()
         self.mudou.emit(self)
         if self.estado == "caiu" and sessao is not None and self.conexao.conexao_ssh not in (None, sessao.conexao):
-            self.abrir()                     # a placa já voltou, numa conexão nova
+            self.abrir()  # a placa já voltou, numa conexão nova
 
     def _atualizar(self) -> None:
         if self.estado in ("novo", "aberto"):
@@ -311,8 +366,11 @@ class AbaDeTerminal(QWidget):
         if self.estado == "terminou":
             texto = traduzir("O shell terminou (código {}). A saída ficou em {}.").format(self.codigo, self.gravacao)
         elif self.estado == "caiu":
-            texto = traduzir("A conexão com a placa caiu: o terminal reabre sozinho quando ela voltar.") \
-                if not conectada else traduzir("O terminal fechou sem o código de saída.")
+            texto = (
+                traduzir("A conexão com a placa caiu: o terminal reabre sozinho quando ela voltar.")
+                if not conectada
+                else traduzir("O terminal fechou sem o código de saída.")
+            )
         else:
             texto = traduzir("O terminal não abriu: {}").format(frase(self.erro))
         self.texto_do_aviso.setText(texto)
@@ -325,6 +383,7 @@ class AbaDeTerminal(QWidget):
 
 # A seção ------------------------------------------------------------------------------------------------------------
 
+
 class BotaoDeAtalho(QPushButton):
     """Um atalho: o título e, embaixo, o comando em mono. Clicar escreve o comando na aba."""
 
@@ -334,7 +393,9 @@ class BotaoDeAtalho(QPushButton):
 
         self.setObjectName("atalho_do_terminal")
         self.comando = comando
-        self.setToolTip(f"{traduzir(descricao)}\n\n{comando}\n\n" + traduzir("Escreve o comando na aba; o Enter é seu."))
+        self.setToolTip(
+            f"{traduzir(descricao)}\n\n{comando}\n\n" + traduzir("Escreve o comando na aba; o Enter é seu.")
+        )
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         nome = QLabel(traduzir(titulo))
         nome.setFont(fonte("corpo", QFont.Weight.DemiBold))
@@ -343,7 +404,7 @@ class BotaoDeAtalho(QPushButton):
         texto.setFont(fonte_mono())
         for rotulo in (nome, texto):
             rotulo.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        texto.setMinimumWidth(1)              # o comando comprido não alarga o painel: ele é cortado
+        texto.setMinimumWidth(1)  # o comando comprido não alarga o painel: ele é cortado
         coluna = QVBoxLayout(self)
         coluna.setContentsMargins(12, 6, 12, 6)
         coluna.setSpacing(2)
@@ -356,22 +417,38 @@ class Terminal(QWidget):
     """A seção Terminal. ``executar_programa(argumentos)`` abre o terminal do sistema; ``abrir_url`` mostra a pasta
     da gravação; ``dialogos_de()`` pergunta antes de fechar uma aba com uma captura rodando (os testes passam falsos)."""
 
-    def __init__(self, conexao: ConexaoDaPlaca, *, dialogos_de=None,
-                 executar_programa: Callable[[list[str]], bool] = iniciar_destacado,
-                 abrir_url: Callable[[QUrl], object] = QDesktopServices.openUrl, parent: QWidget | None = None):
+    def __init__(
+        self,
+        conexao: ConexaoDaPlaca,
+        *,
+        dialogos_de=None,
+        executar_programa: Callable[[list[str]], bool] = iniciar_destacado,
+        abrir_url: Callable[[QUrl], object] = QDesktopServices.openUrl,
+        parent: QWidget | None = None,
+    ):
         super().__init__(parent)
         self.setObjectName("terminal_da_placa")
         self.conexao, self.dialogos_de = conexao, dialogos_de
         self.executar_programa, self.abrir_url = executar_programa, abrir_url
         self.paginas = QStackedWidget()
-        self.vazio = EstadoVazio(traduzir("Nenhuma placa conectada"),
-                                 traduzir("Conecte uma placa para abrir um terminal nela. A saída de cada aba fica "
-                                          "gravada na pasta da sessão do dia."), icone_nome="terminal",
-                                 largura_do_texto=440)
-        self.simulador = EstadoVazio(traduzir("O simulador não tem terminal"),
-                                     traduzir("A placa simulada roda neste computador: um terminal nela seria o "
-                                              "deste computador. O terminal é o da placa de verdade."),
-                                     icone_nome="terminal", largura_do_texto=440)
+        self.vazio = EstadoVazio(
+            traduzir("Nenhuma placa conectada"),
+            traduzir(
+                "Conecte uma placa para abrir um terminal nela. A saída de cada aba fica "
+                "gravada na pasta da sessão do dia."
+            ),
+            icone_nome="terminal",
+            largura_do_texto=440,
+        )
+        self.simulador = EstadoVazio(
+            traduzir("O simulador não tem terminal"),
+            traduzir(
+                "A placa simulada roda neste computador: um terminal nela seria o "
+                "deste computador. O terminal é o da placa de verdade."
+            ),
+            icone_nome="terminal",
+            largura_do_texto=440,
+        )
         self.paginas.addWidget(self.vazio)
         self.paginas.addWidget(self.simulador)
         self.paginas.addWidget(self._criar_conectada())
@@ -394,8 +471,9 @@ class Terminal(QWidget):
         self.subtitulo.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.mostrar_gravacao = Botao(traduzir("Mostrar a gravação"), "fantasma", "pasta")
         self.mostrar_gravacao.setObjectName("mostrar_a_gravacao")
-        self.mostrar_gravacao.clicked.connect(lambda: self.abrir_url(
-            QUrl.fromLocalFile(str(preferencias.pasta_da_sessao()))))
+        self.mostrar_gravacao.clicked.connect(
+            lambda: self.abrir_url(QUrl.fromLocalFile(str(preferencias.pasta_da_sessao())))
+        )
         self.do_sistema = Botao(traduzir("Abrir no terminal do sistema"), "secundario", "terminal")
         self.do_sistema.setObjectName("abrir_no_terminal_do_sistema")
         self.do_sistema.clicked.connect(self.abrir_no_terminal_do_sistema)
@@ -409,10 +487,10 @@ class Terminal(QWidget):
             cabecalho.addWidget(botao, 0, Qt.AlignmentFlag.AlignTop)
 
         self.abas = QTabWidget()
-        self.abas.setTabBar(BarraDeAbas())          # o texto acompanha a aba arrastada
+        self.abas.setTabBar(BarraDeAbas())  # o texto acompanha a aba arrastada
         self.abas.setObjectName("abas_do_terminal")
         self.abas.setDocumentMode(True)
-        self.abas.setMovable(True)                  # o × de cada aba é nosso (o mesmo das vistas da Análise)
+        self.abas.setMovable(True)  # o × de cada aba é nosso (o mesmo das vistas da Análise)
         self.abas.currentChanged.connect(lambda _i: self._focar())
         self.nova = Botao("", "fantasma", "mais")
         self.nova.setObjectName("nova_aba_do_terminal")
@@ -440,9 +518,13 @@ class Terminal(QWidget):
         self.abrir_um = Botao(traduzir("Abrir um terminal"), "primario", "terminal")
         self.abrir_um.setObjectName("abrir_um_terminal")
         self.abrir_um.clicked.connect(self.nova_aba)
-        self.sem_abas = EstadoVazio(traduzir("Nenhum terminal aberto"),
-                                    traduzir("Cada aba é um shell na placa, gravado na pasta da sessão do dia."),
-                                    icone_nome="terminal", botao=self.abrir_um, largura_do_texto=360)
+        self.sem_abas = EstadoVazio(
+            traduzir("Nenhum terminal aberto"),
+            traduzir("Cada aba é um shell na placa, gravado na pasta da sessão do dia."),
+            icone_nome="terminal",
+            botao=self.abrir_um,
+            largura_do_texto=360,
+        )
         self.corpo = QStackedWidget()
         self.corpo.addWidget(self.abas)
         self.corpo.addWidget(self.sem_abas)
@@ -462,9 +544,12 @@ class Terminal(QWidget):
 
     def _criar_acoes(self) -> None:
         contexto = Qt.ShortcutContext.WidgetWithChildrenShortcut
-        for atalho, funcao in (("Ctrl+Shift+T", self.nova_aba),
-                               ("Ctrl+Shift+W", lambda: self.pedir_para_fechar(self.abas.currentWidget())),
-                               ("Ctrl+PgDown", lambda: self._trocar(1)), ("Ctrl+PgUp", lambda: self._trocar(-1))):
+        for atalho, funcao in (
+            ("Ctrl+Shift+T", self.nova_aba),
+            ("Ctrl+Shift+W", lambda: self.pedir_para_fechar(self.abas.currentWidget())),
+            ("Ctrl+PgDown", lambda: self._trocar(1)),
+            ("Ctrl+PgUp", lambda: self._trocar(-1)),
+        ):
             acao = QAction(self)
             acao.setShortcut(QKeySequence(atalho))
             acao.setShortcutContext(contexto)
@@ -498,8 +583,11 @@ class Terminal(QWidget):
             situacao = traduzir("{}: reconectando…").format(conta)
         else:
             situacao = traduzir("sem conexão")
-        self.subtitulo.setText(traduzir("{} · a saída de cada aba fica gravada na pasta da sessão do dia "
-                                        "(terminal_bbb.txt)").format(situacao))
+        self.subtitulo.setText(
+            traduzir("{} · a saída de cada aba fica gravada na pasta da sessão do dia (terminal_bbb.txt)").format(
+                situacao
+            )
+        )
         self.subtitulo.setToolTip(str(preferencias.pasta_da_sessao()))
         pode = self._pode_abrir()
         chegou, self._conectada_antes = pode and not self._conectada_antes, pode
@@ -509,7 +597,7 @@ class Terminal(QWidget):
         self.do_sistema.setEnabled(c.conexao_ssh is not None)
         for botao in self.atalhos:
             botao.setEnabled(any(a.aberta for a in self.abas_abertas))
-        if chegou:                           # a placa (re)conectou: as abas que caíram (ou nem abriram) voltam
+        if chegou:  # a placa (re)conectou: as abas que caíram (ou nem abriram) voltam
             for aba in self.abas_abertas:
                 if aba.estado in ("novo", "caiu"):
                     aba.abrir()
@@ -579,8 +667,11 @@ class Terminal(QWidget):
             return
         from sh_placa.sftp import OrigemSSH
 
-        self.conexao.servico.chamar(traduzir("conferir se há captura rodando"), OrigemSSH(ssh).captura_rodando,
-                                    ao_terminar=lambda chamada, a=aba: self._fechar_se_puder(a, chamada))
+        self.conexao.servico.chamar(
+            traduzir("conferir se há captura rodando"),
+            OrigemSSH(ssh).captura_rodando,
+            ao_terminar=lambda chamada, a=aba: self._fechar_se_puder(a, chamada),
+        )
 
     def _fechar_se_puder(self, aba: AbaDeTerminal, chamada) -> None:
         if not isValid(aba) or self.abas.indexOf(aba) < 0:
@@ -589,8 +680,13 @@ class Terminal(QWidget):
         if rodando:
             resposta = self.dialogos_de().perguntar(
                 traduzir("Fechar o terminal"),
-                traduzir("Uma captura (o ler_adc) está rodando na placa. Se ela começou nesta aba, fechar a aba a "
-                         "interrompe."), {"fechar": traduzir("Fechar a aba")}, None)
+                traduzir(
+                    "Uma captura (o ler_adc) está rodando na placa. Se ela começou nesta aba, fechar a aba a "
+                    "interrompe."
+                ),
+                {"fechar": traduzir("Fechar a aba")},
+                None,
+            )
             if resposta != "fechar":
                 return
         self.fechar_aba(aba)
@@ -641,7 +737,9 @@ class Terminal(QWidget):
         if programa is not None and self.executar_programa(programa):
             return True
         QGuiApplication.clipboard().setText(shlex.join(ssh))
-        Toast.mostrar(self.window(), traduzir("Nenhum terminal do sistema abriu: o comando do ssh foi copiado para a "
-                                              "área de transferência."), "aviso")
+        Toast.mostrar(
+            self.window(),
+            traduzir("Nenhum terminal do sistema abriu: o comando do ssh foi copiado para a área de transferência."),
+            "aviso",
+        )
         return False
-

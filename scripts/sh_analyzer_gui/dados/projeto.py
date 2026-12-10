@@ -73,14 +73,14 @@ class ProjetoInvalido(ValueError):
 @dataclass(frozen=True)
 class FonteSalva:
     id: str
-    caminho: str                       # relativo à pasta do projeto (com /), ou absoluto se não der
+    caminho: str  # relativo à pasta do projeto (com /), ou absoluto se não der
     caminho_absoluto: str
-    tamanho: int                       # bytes do arquivo
+    tamanho: int  # bytes do arquivo
     crc32_amostras: int | None = None  # o do cabeçalho v9; None nas versões anteriores
     formato: str = "uint16"
-    sem_cabecalho: ParametrosSemCabecalho | None = None   # a taxa e os canais informados ao abrir, sem o cabeçalho
-    pacote: str = ""                   # o .zpaq.tar de onde ela foi extraída (absoluto), ou ""; opcional: a v0.9 o ignora
-    membro: str = ""                   # o nome dela dentro do pacote
+    sem_cabecalho: ParametrosSemCabecalho | None = None  # a taxa e os canais informados ao abrir, sem o cabeçalho
+    pacote: str = ""  # o .zpaq.tar de onde ela foi extraída (absoluto), ou ""; opcional: a v0.9 o ignora
+    membro: str = ""  # o nome dela dentro do pacote
 
     @property
     def nome(self) -> str:
@@ -99,12 +99,12 @@ class VistaSalva:
     nome: str
     tipo: str
     tracos: tuple[TracoSalvo, ...] = ()
-    opcoes: dict = field(default_factory=dict)     # as do tipo (``espectros.OPCOES_DO_TIPO``); {}: as padrão
-    anotacoes: tuple[Anotacao, ...] = ()          # ``dados/anotacoes.py`` (a versão 6)
-    janela: tuple[float, float] | None = None     # o x que a vista mostrava (s ou Hz; a versão 7)
-    cursores: tuple[float, float] | None = None   # os cursores da vista de tempo, ligados (s; a versão 7)
-    grade: int = 0                                # a grade de leitura: 0 desligada, 1 principal, 2 + secundária
-    ys: tuple[tuple[int, float, float], ...] = ()   # o Y de cada faixa (a de tempo) ou o do espectro (v1.1)
+    opcoes: dict = field(default_factory=dict)  # as do tipo (``espectros.OPCOES_DO_TIPO``); {}: as padrão
+    anotacoes: tuple[Anotacao, ...] = ()  # ``dados/anotacoes.py`` (a versão 6)
+    janela: tuple[float, float] | None = None  # o x que a vista mostrava (s ou Hz; a versão 7)
+    cursores: tuple[float, float] | None = None  # os cursores da vista de tempo, ligados (s; a versão 7)
+    grade: int = 0  # a grade de leitura: 0 desligada, 1 principal, 2 + secundária
+    ys: tuple[tuple[int, float, float], ...] = ()  # o Y de cada faixa (a de tempo) ou o do espectro (v1.1)
 
 
 @dataclass(frozen=True)
@@ -119,7 +119,7 @@ class ModeloDeCaptura:
 class ProjetoSalvo:
     fontes: tuple[FonteSalva, ...] = ()
     vistas: tuple[VistaSalva, ...] = ()
-    layout: dict[str, str] = field(default_factory=dict)    # o estado da janela (base64), por nome
+    layout: dict[str, str] = field(default_factory=dict)  # o estado da janela (base64), por nome
     versao_do_aplicativo: str = ""
     modelos_de_captura: tuple[ModeloDeCaptura, ...] = ()
     figuras: tuple[Figura, ...] = ()
@@ -166,21 +166,26 @@ def para_dict(projeto: ProjetoSalvo) -> dict:
         "fontes": [_fonte_para_dict(f) for f in projeto.fontes],
         "vistas": [_vista_para_dict(v) for v in projeto.vistas],
         "layout": dict(projeto.layout),
-        "modelos_de_captura": [{"nome": m.nome, "pedido": pedido_de_captura.para_dict(m.pedido)}
-                               for m in projeto.modelos_de_captura],
+        "modelos_de_captura": [
+            {"nome": m.nome, "pedido": pedido_de_captura.para_dict(m.pedido)} for m in projeto.modelos_de_captura
+        ],
         "figuras": [fig.para_dict(f, _vista_para_dict) for f in projeto.figuras],
     }
 
 
 def _vista_para_dict(v: VistaSalva) -> dict:
-    return {"id": v.id, "nome": v.nome, "tipo": v.tipo,
-            "tracos": [{"id": t.id, **t.receita.para_dict()} for t in v.tracos],
-            **({"opcoes": dict(v.opcoes)} if v.opcoes else {}),
-            **({"anotacoes": [anot.para_dict(a) for a in v.anotacoes]} if v.anotacoes else {}),
-            **({"janela": list(v.janela)} if v.janela is not None else {}),
-            **({"cursores": list(v.cursores)} if v.cursores is not None else {}),
-            **({"grade": v.grade} if v.grade else {}),
-            **({"y": [list(y) for y in v.ys]} if v.ys else {})}
+    return {
+        "id": v.id,
+        "nome": v.nome,
+        "tipo": v.tipo,
+        "tracos": [{"id": t.id, **t.receita.para_dict()} for t in v.tracos],
+        **({"opcoes": dict(v.opcoes)} if v.opcoes else {}),
+        **({"anotacoes": [anot.para_dict(a) for a in v.anotacoes]} if v.anotacoes else {}),
+        **({"janela": list(v.janela)} if v.janela is not None else {}),
+        **({"cursores": list(v.cursores)} if v.cursores is not None else {}),
+        **({"grade": v.grade} if v.grade else {}),
+        **({"y": [list(y) for y in v.ys]} if v.ys else {}),
+    }
 
 
 def _fonte_para_dict(fonte: FonteSalva) -> dict:
@@ -199,9 +204,12 @@ def _sem_cabecalho(dados, onde: str) -> ParametrosSemCabecalho | None:
     """A taxa e os canais de uma fonte sem o cabeçalho (a versão 3), validados com as regras do ``adc_tool``."""
     if dados is None:
         return None
-    if not isinstance(dados, dict) or set(dados) != {"taxa_total_hz", "canais"} or \
-            not isinstance(dados["canais"], list) or not all(isinstance(c, int) and not isinstance(c, bool)
-                                                              for c in dados["canais"]):
+    if (
+        not isinstance(dados, dict)
+        or set(dados) != {"taxa_total_hz", "canais"}
+        or not isinstance(dados["canais"], list)
+        or not all(isinstance(c, int) and not isinstance(c, bool) for c in dados["canais"])
+    ):
         raise ProjetoInvalido(f"a taxa e os canais de {onde} estão incompletos: {dados!r}")
     try:
         return ParametrosSemCabecalho(dados["taxa_total_hz"], tuple(dados["canais"]))
@@ -225,12 +233,17 @@ def _fonte_de_dict(f, onde: str) -> FonteSalva:
     crc = f.get("crc32_amostras")
     if crc is not None and (not isinstance(crc, int) or isinstance(crc, bool)):
         raise ProjetoInvalido(f"o CRC de {onde} é inválido: {crc!r}")
-    return FonteSalva(id=_campo(f, "id", str, onde), caminho=_campo(f, "caminho", str, onde),
-                      caminho_absoluto=_campo(f, "caminho_absoluto", str, onde),
-                      tamanho=_campo(f, "tamanho", int, onde), crc32_amostras=crc,
-                      formato=f.get("formato", "uint16"),
-                      sem_cabecalho=_sem_cabecalho(f.get("sem_cabecalho"), onde),
-                      pacote=str(f.get("pacote", "")), membro=str(f.get("membro", "")))
+    return FonteSalva(
+        id=_campo(f, "id", str, onde),
+        caminho=_campo(f, "caminho", str, onde),
+        caminho_absoluto=_campo(f, "caminho_absoluto", str, onde),
+        tamanho=_campo(f, "tamanho", int, onde),
+        crc32_amostras=crc,
+        formato=f.get("formato", "uint16"),
+        sem_cabecalho=_sem_cabecalho(f.get("sem_cabecalho"), onde),
+        pacote=str(f.get("pacote", "")),
+        membro=str(f.get("membro", "")),
+    )
 
 
 def _traco_de_dict(t, onde: str, ids: list[str], campos_da_receita: set[str]) -> TracoSalvo:
@@ -257,8 +270,10 @@ def de_dict(dados) -> ProjetoSalvo:
         raise ProjetoInvalido("este arquivo não é um projeto do SH-Analyzer")
     versao = _campo(dados, "versao", int, "o projeto")
     if versao > VERSAO:
-        raise ProjetoInvalido(f"o projeto foi salvo por uma versão mais nova do SH-Analyzer (formato {versao}; esta "
-                              f"abre até o {VERSAO}): atualize o aplicativo")
+        raise ProjetoInvalido(
+            f"o projeto foi salvo por uma versão mais nova do SH-Analyzer (formato {versao}; esta "
+            f"abre até o {VERSAO}): atualize o aplicativo"
+        )
     if versao < 1:
         raise ProjetoInvalido(f"versão de projeto inválida: {versao}")
 
@@ -279,7 +294,7 @@ def de_dict(dados) -> ProjetoSalvo:
     vistas = [vista_de_dict(v, f"a vista {i + 1}") for i, v in enumerate(_campo(dados, "vistas", list, "o projeto"))]
     layout = dados.get("layout", {})
     if not isinstance(layout, dict) or not all(isinstance(k, str) and isinstance(x, str) for k, x in layout.items()):
-        layout = {}                                       # o layout é só conforto: inválido, vale o padrão
+        layout = {}  # o layout é só conforto: inválido, vale o padrão
     modelos = _modelos_de_captura(dados.get("modelos_de_captura", [])) if versao >= 4 else ()
     figuras = _figuras(dados.get("figuras", []), {v.id for v in vistas}, vista_de_dict) if versao >= 5 else ()
     return ProjetoSalvo(tuple(fontes), tuple(vistas), layout, str(dados.get("aplicativo", "")), modelos, figuras)
@@ -299,6 +314,7 @@ def _vista_de_dict(v, onde: str, ids: list[str], campos_da_receita: set[str]) ->
         raise ProjetoInvalido(f"{onde} é de um tipo que esta versão não abre ({tipo!r}): atualize o aplicativo")
     opcoes = v.get("opcoes", {})
     from .espectros import OPCOES_DO_TIPO, OpcoesInvalidas
+
     try:
         opcoes = OPCOES_DO_TIPO[tipo].de_dict(opcoes).para_dict()
     except (OpcoesInvalidas, TypeError) as e:
@@ -307,9 +323,18 @@ def _vista_de_dict(v, onde: str, ids: list[str], campos_da_receita: set[str]) ->
         anotacoes = anot.lista_de_dict(v.get("anotacoes", []), onde)
     except AnotacaoInvalida as e:
         raise ProjetoInvalido(str(e)) from None
-    return VistaSalva(id=_campo(v, "id", str, onde), nome=nome, tipo=tipo, tracos=tuple(tracos), opcoes=opcoes,
-                      anotacoes=anotacoes, janela=_par(v.get("janela"), ordenado=True),
-                      cursores=_par(v.get("cursores")), grade=_grade(v.get("grade", 0)), ys=_ys(v.get("y")))
+    return VistaSalva(
+        id=_campo(v, "id", str, onde),
+        nome=nome,
+        tipo=tipo,
+        tracos=tuple(tracos),
+        opcoes=opcoes,
+        anotacoes=anotacoes,
+        janela=_par(v.get("janela"), ordenado=True),
+        cursores=_par(v.get("cursores")),
+        grade=_grade(v.get("grade", 0)),
+        ys=_ys(v.get("y")),
+    )
 
 
 def _ys(valor) -> tuple[tuple[int, float, float], ...]:
@@ -318,8 +343,9 @@ def _ys(valor) -> tuple[tuple[int, float, float], ...]:
         return ()
     saida = []
     for item in valor:
-        if not (isinstance(item, list) and len(item) == 3 and isinstance(item[0], int)
-                and not isinstance(item[0], bool)):
+        if not (
+            isinstance(item, list) and len(item) == 3 and isinstance(item[0], int) and not isinstance(item[0], bool)
+        ):
             continue
         par = _par(item[1:], ordenado=True)
         if par is not None:
@@ -462,8 +488,9 @@ def _candidatos(pastas: Iterable[Path], tamanho: int, nome: str) -> list[Path]:
     return sorted(achados, key=lambda p: p.name != nome)
 
 
-def localizar_fonte(fonte: FonteSalva, pasta_do_projeto: Path, crc_de: Callable[[Path], int | None],
-                    pastas_extras: Iterable[Path] = ()) -> Path | None:
+def localizar_fonte(
+    fonte: FonteSalva, pasta_do_projeto: Path, crc_de: Callable[[Path], int | None], pastas_extras: Iterable[Path] = ()
+) -> Path | None:
     """Onde está a captura de ``fonte``: o caminho relativo, o absoluto e, se os dois falham, a busca na pasta do
     projeto, na pasta antiga da captura e nas ``pastas_extras``, por um arquivo de mesmo tamanho e mesmo CRC
     (``crc_de`` lê o CRC do cabeçalho; quem chama passa a função da ``api``). Sem CRC no projeto (cabeçalho
@@ -475,7 +502,7 @@ def localizar_fonte(fonte: FonteSalva, pasta_do_projeto: Path, crc_de: Callable[
             if not caminho.is_file() or caminho.stat().st_size != fonte.tamanho:
                 return False
             return fonte.crc32_amostras is None or crc_de(caminho) == fonte.crc32_amostras
-        except Exception:      # um arquivo que não se lê (sem cabeçalho, sem permissão) não é a captura procurada
+        except Exception:  # um arquivo que não se lê (sem cabeçalho, sem permissão) não é a captura procurada
             return False
 
     for caminho in (pasta_do_projeto / fonte.caminho, Path(fonte.caminho_absoluto)):

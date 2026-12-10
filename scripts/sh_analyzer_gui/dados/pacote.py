@@ -60,11 +60,39 @@ FORMATO = "sh-analyzer-figura"
 VERSAO = 2
 DPI_DA_REFERENCIA = 600.0
 SCRIPT = Path(__file__).resolve().parents[1] / "recursos" / "refazer_figura.py"
-ESTILO_DA_LINHA = ("color", "linestyle", "linewidth", "alpha", "antialiased", "rasterized", "zorder", "label",
-                   "marker", "markersize", "markevery", "markerfacecolor", "markeredgecolor", "markeredgewidth",
-                   "fillstyle", "drawstyle", "dash_capstyle", "dash_joinstyle", "solid_capstyle", "solid_joinstyle")
-ESTILO_DO_TEXTO = ("color", "fontsize", "fontweight", "fontstyle", "horizontalalignment", "verticalalignment",
-                   "rotation", "zorder", "alpha")
+ESTILO_DA_LINHA = (
+    "color",
+    "linestyle",
+    "linewidth",
+    "alpha",
+    "antialiased",
+    "rasterized",
+    "zorder",
+    "label",
+    "marker",
+    "markersize",
+    "markevery",
+    "markerfacecolor",
+    "markeredgecolor",
+    "markeredgewidth",
+    "fillstyle",
+    "drawstyle",
+    "dash_capstyle",
+    "dash_joinstyle",
+    "solid_capstyle",
+    "solid_joinstyle",
+)
+ESTILO_DO_TEXTO = (
+    "color",
+    "fontsize",
+    "fontweight",
+    "fontstyle",
+    "horizontalalignment",
+    "verticalalignment",
+    "rotation",
+    "zorder",
+    "alpha",
+)
 ESTILO_DA_FAIXA = ("facecolor", "edgecolor", "alpha", "linewidth", "zorder")
 
 
@@ -73,6 +101,7 @@ class PacoteInvalido(ErroSHAN, ValueError):
 
 
 # ------------------------------------------------------------------ a descrição da figura desenhada
+
 
 def descrever(pagina: PaginaDesenhada) -> list[tuple[dict, list, list]]:
     """Cada eixo da página **depois de desenhada** (as posições são as do leiaute desse desenho): a descrição dele,
@@ -92,8 +121,12 @@ def descrever(pagina: PaginaDesenhada) -> list[tuple[dict, list, list]]:
         for dentro in ax.child_axes:
             d, curvas = _descrever_o_eixo(dentro, mpl.axes, renderizador)
             pai, filho = ax.get_position(), dentro.get_position()
-            d["no_eixo"] = [(filho.x0 - pai.x0) / pai.width, (filho.y0 - pai.y0) / pai.height,
-                            filho.width / pai.width, filho.height / pai.height]
+            d["no_eixo"] = [
+                (filho.x0 - pai.x0) / pai.width,
+                (filho.y0 - pai.y0) / pai.height,
+                filho.width / pai.width,
+                filho.height / pai.height,
+            ]
             d["ligacoes"] = _ligacoes(ax, dentro)
             insets.append((d, curvas))
         saida.append((descricao, linhas, insets))
@@ -102,20 +135,35 @@ def descrever(pagina: PaginaDesenhada) -> list[tuple[dict, list, list]]:
 
 def _descrever_o_eixo(ax, eixos, renderizador) -> tuple[dict, list]:
     _conferir_os_artistas(ax)
-    linhas = [(np.asarray(linha.get_xdata(), dtype=np.float64), np.asarray(linha.get_ydata(), dtype=np.float64),
-               _estilo(linha, ESTILO_DA_LINHA)) for linha in ax.lines]
+    linhas = [
+        (
+            np.asarray(linha.get_xdata(), dtype=np.float64),
+            np.asarray(linha.get_ydata(), dtype=np.float64),
+            _estilo(linha, ESTILO_DA_LINHA),
+        )
+        for linha in ax.lines
+    ]
     return {
         "x": _eixo(ax.xaxis, ax.get_xlim(), ax.get_xscale()),
         "y": _eixo(ax.yaxis, ax.get_ylim(), ax.get_yscale()),
         "titulos": {onde: ax.get_title(loc=onde) for onde in ("left", "center", "right")},
-        "estilos_dos_titulos": {onde: _fonte_do_texto(t) for onde, t in (("left", ax._left_title), ("center", ax.title),
-                                                                          ("right", ax._right_title)) if t.get_text()},
-        "deslocamento_do_titulo": next((list(t._sh_deslocamento) for t in (ax._left_title, ax.title, ax._right_title)
-                                        if hasattr(t, "_sh_deslocamento")), [0.0, 0.0]),
+        "estilos_dos_titulos": {
+            onde: _fonte_do_texto(t)
+            for onde, t in (("left", ax._left_title), ("center", ax.title), ("right", ax._right_title))
+            if t.get_text()
+        },
+        "deslocamento_do_titulo": next(
+            (
+                list(t._sh_deslocamento)
+                for t in (ax._left_title, ax.title, ax._right_title)
+                if hasattr(t, "_sh_deslocamento")
+            ),
+            [0.0, 0.0],
+        ),
         "textos": [_texto(t, ax) for t in ax.texts],
         "faixas": [_faixa(r) for r in ax.patches],
         "legenda": _legenda(ax, eixos, renderizador),
-        "fundo": bool(ax.patch.get_visible()),             # o twinx não tem fundo (senão cobriria o da esquerda)
+        "fundo": bool(ax.patch.get_visible()),  # o twinx não tem fundo (senão cobriria o da esquerda)
         "molduras": {nome: bool(m.get_visible()) for nome, m in ax.spines.items()},
     }, linhas
 
@@ -124,11 +172,16 @@ def _ligacoes(ax, dentro) -> dict | None:
     """As linhas de ligação de um inset (o ``indicate_inset_zoom``): o estilo do retângulo, que elas repetem."""
     from matplotlib.colors import to_hex
     from matplotlib.inset import InsetIndicator
+
     for artista in ax.artists:
         if isinstance(artista, InsetIndicator) and getattr(artista, "_inset_ax", None) is dentro:
             r = artista.rectangle
-            return {"edgecolor": to_hex(r.get_edgecolor(), keep_alpha=True), "linewidth": float(r.get_linewidth()),
-                    "alpha": _json_simples(r.get_alpha()), "zorder": float(artista.get_zorder())}
+            return {
+                "edgecolor": to_hex(r.get_edgecolor(), keep_alpha=True),
+                "linewidth": float(r.get_linewidth()),
+                "alpha": _json_simples(r.get_alpha()),
+                "zorder": float(artista.get_zorder()),
+            }
     return None
 
 
@@ -136,13 +189,15 @@ def _faixa(r) -> dict:
     """Uma região (o ``axvspan``: do x0 ao x1, da altura inteira do eixo) ou um polígono cheio nos dados (o fundo de
     um retângulo ou de uma elipse das anotações)."""
     from matplotlib.patches import Polygon, Rectangle
+
     if isinstance(r, Polygon) and r.get_transform() == r.axes.transData:
-        return {"poligono": [[float(x), float(y)] for x, y in r.get_xy()],
-                "estilo": _estilo(r, ESTILO_DA_FAIXA)}
+        return {"poligono": [[float(x), float(y)] for x, y in r.get_xy()], "estilo": _estilo(r, ESTILO_DA_FAIXA)}
     if isinstance(r, Rectangle) and r.get_data_transform() == r.axes.transData:
         # Uma barra (os harmônicos, o histograma, as métricas: o gráfico das vistas de análise), nos dados.
-        return {"retangulo": [float(r.get_x()), float(r.get_y()), float(r.get_width()), float(r.get_height())],
-                "estilo": _estilo(r, ESTILO_DA_FAIXA)}
+        return {
+            "retangulo": [float(r.get_x()), float(r.get_y()), float(r.get_width()), float(r.get_height())],
+            "estilo": _estilo(r, ESTILO_DA_FAIXA),
+        }
     if not isinstance(r, Rectangle) or r.get_y() != 0 or r.get_height() != 1:
         raise PacoteInvalido(f"o pacote ainda não descreve {type(r).__name__} num eixo")
     return {"x0": float(r.get_x()), "x1": float(r.get_x() + r.get_width()), "estilo": _estilo(r, ESTILO_DA_FAIXA)}
@@ -150,11 +205,26 @@ def _faixa(r) -> dict:
 
 def _conferir_os_artistas(ax) -> None:
     from matplotlib.inset import InsetIndicator
-    conhecidos = {id(a) for a in (*ax.lines, *ax.texts, *ax.patches, *ax.child_axes, ax.patch, ax.xaxis, ax.yaxis,
-                                  *ax.spines.values(), ax.title, getattr(ax, "_left_title", None),
-                                  getattr(ax, "_right_title", None))}
-    conhecidos |= {id(a) for a in ax.artists
-                   if isinstance(a, InsetIndicator) and getattr(a, "_inset_ax", None) in ax.child_axes}
+
+    conhecidos = {
+        id(a)
+        for a in (
+            *ax.lines,
+            *ax.texts,
+            *ax.patches,
+            *ax.child_axes,
+            ax.patch,
+            ax.xaxis,
+            ax.yaxis,
+            *ax.spines.values(),
+            ax.title,
+            getattr(ax, "_left_title", None),
+            getattr(ax, "_right_title", None),
+        )
+    }
+    conhecidos |= {
+        id(a) for a in ax.artists if isinstance(a, InsetIndicator) and getattr(a, "_inset_ax", None) in ax.child_axes
+    }
     legenda = ax.get_legend()
     for artista in ax.get_children():
         if id(artista) in conhecidos or artista is legenda or not artista.get_visible():
@@ -173,6 +243,7 @@ def _json_simples(valor):
 
 def _estilo(artista, nomes) -> dict:
     from matplotlib.colors import to_hex
+
     estilo = {}
     for nome in nomes:
         valor = getattr(artista, f"get_{nome}")()
@@ -186,19 +257,22 @@ def _eixo(eixo, limites, escala: str) -> dict:
     marcas = eixo.get_majorticklocs()
     menores = eixo.get_minorticklocs()
     return {
-        "escala": escala, "limites": [float(limites[0]), float(limites[1])],
+        "escala": escala,
+        "limites": [float(limites[0]), float(limites[1])],
         "marcas": [float(v) for v in marcas],
         "textos": [t.label1.get_text() for t in eixo.get_major_ticks(len(marcas))],
         "marcas_menores": [float(v) for v in menores],
         "textos_menores": [t.label1.get_text() for t in eixo.get_minor_ticks(len(menores))],
         "deslocamento": eixo.get_offset_text().get_text(),
-        "parametros": {qual: {k: _json_simples(v) for k, v in eixo.get_tick_params(which=qual).items()}
-                       for qual in ("major", "minor")},
+        "parametros": {
+            qual: {k: _json_simples(v) for k, v in eixo.get_tick_params(which=qual).items()}
+            for qual in ("major", "minor")
+        },
         "rotulo": eixo.get_label_text(),
-        "estilo_do_rotulo": _fonte_do_texto(eixo.label),       # o tamanho e o peso (o estilo de um texto só)
-        "deslocamento_do_rotulo": list(getattr(eixo.label, "_sh_deslocamento", (0.0, 0.0))),   # em pt
-        "lado_do_rotulo": eixo.get_label_position(),      # o eixo da direita (o twinx de outra grandeza): "right"
-        "visivel": bool(eixo.get_visible()),              # o x do twinx é o do eixo da esquerda: escondido
+        "estilo_do_rotulo": _fonte_do_texto(eixo.label),  # o tamanho e o peso (o estilo de um texto só)
+        "deslocamento_do_rotulo": list(getattr(eixo.label, "_sh_deslocamento", (0.0, 0.0))),  # em pt
+        "lado_do_rotulo": eixo.get_label_position(),  # o eixo da direita (o twinx de outra grandeza): "right"
+        "visivel": bool(eixo.get_visible()),  # o x do twinx é o do eixo da esquerda: escondido
     }
 
 
@@ -217,19 +291,30 @@ def _coordenadas(valor, texto: str):
 def _texto(t, ax) -> dict:
     from matplotlib.colors import to_hex
     from matplotlib.text import Annotation
+
     if isinstance(t, Annotation):
         estilo = _estilo(t, ESTILO_DO_TEXTO)
         estilo["ha"], estilo["va"] = estilo.pop("horizontalalignment"), estilo.pop("verticalalignment")
         caixa = t.get_bbox_patch()
-        if caixa is not None:                       # o texto num quadro (as anotações com "caixa")
-            estilo["bbox"] = {"boxstyle": "round,pad=0.25", "facecolor": to_hex(caixa.get_facecolor(), keep_alpha=True),
-                              "edgecolor": to_hex(caixa.get_edgecolor(), keep_alpha=True),
-                              "linewidth": float(caixa.get_linewidth())}
+        if caixa is not None:  # o texto num quadro (as anotações com "caixa")
+            estilo["bbox"] = {
+                "boxstyle": "round,pad=0.25",
+                "facecolor": to_hex(caixa.get_facecolor(), keep_alpha=True),
+                "edgecolor": to_hex(caixa.get_edgecolor(), keep_alpha=True),
+                "linewidth": float(caixa.get_linewidth()),
+            }
         seta = {k: _json_simples(v) for k, v in t.arrowprops.items()} if t.arrowprops else None
-        return {"tipo": "anotacao", "texto": t.get_text(), "xy": [float(v) for v in t.xy],
-                "xytext": [float(v) for v in t.xyann], "xycoords": _coordenadas(t.xycoords, t.get_text()),
-                "textcoords": _coordenadas(t.anncoords, t.get_text()), "seta": seta,
-                "recorte": t.get_annotation_clip(), "estilo": estilo}
+        return {
+            "tipo": "anotacao",
+            "texto": t.get_text(),
+            "xy": [float(v) for v in t.xy],
+            "xytext": [float(v) for v in t.xyann],
+            "xycoords": _coordenadas(t.xycoords, t.get_text()),
+            "textcoords": _coordenadas(t.anncoords, t.get_text()),
+            "seta": seta,
+            "recorte": t.get_annotation_clip(),
+            "estilo": estilo,
+        }
     transformacao = t.get_transform()
     if transformacao is ax.transAxes:
         em = "eixos"
@@ -248,6 +333,7 @@ def _legenda(ax, eixos, renderizador) -> dict | None:
     de fora do eixo junta as curvas de todas as faixas do painel), as colunas e o canto de baixo à esquerda dela, em
     fração do eixo (onde o ``loc`` a pôs neste desenho)."""
     from matplotlib.colors import to_hex
+
     legenda = ax.get_legend()
     if legenda is None or not legenda.get_visible():
         return None
@@ -265,13 +351,20 @@ def _legenda(ax, eixos, renderizador) -> dict | None:
         livres.remove(par)
         indices.append(list(par))
     moldura = legenda.get_frame()
-    return {"textos": textos, "linhas": indices, "colunas": int(legenda._ncols), "canto": [float(x0), float(y0)],
-            "moldura": bool(legenda.get_frame_on()), "fundo": to_hex(moldura.get_facecolor()),
-            "borda": to_hex(moldura.get_edgecolor())}
+    return {
+        "textos": textos,
+        "linhas": indices,
+        "colunas": int(legenda._ncols),
+        "canto": [float(x0), float(y0)],
+        "moldura": bool(legenda.get_frame_on()),
+        "fundo": to_hex(moldura.get_facecolor()),
+        "borda": to_hex(moldura.get_edgecolor()),
+    }
 
 
-def dados_h5(descricao, rc: Mapping, *, largura_pol: float, altura_pol: float, dpi: float, figura: Figura,
-             aplicativo: str) -> bytes:
+def dados_h5(
+    descricao, rc: Mapping, *, largura_pol: float, altura_pol: float, dpi: float, figura: Figura, aplicativo: str
+) -> bytes:
     """O ``dados.h5`` da descrição."""
     import h5py
     import matplotlib
@@ -285,9 +378,11 @@ def dados_h5(descricao, rc: Mapping, *, largura_pol: float, altura_pol: float, d
         a["matplotlib"] = matplotlib.__version__
         a["aplicativo"] = f"SH-Analyzer {aplicativo}".strip()
         a["figura"] = figura.nome
-        a["descricao"] = ("A figura como o SH-Analyzer a desenhou, já com o leiaute feito; o refazer_figura.py a "
-                          "refaz. /eixos/NN: o atributo 'eixo' (JSON) e /eixos/NN/linhas/MM com x, y e o 'estilo'; "
-                          "/eixos/NN/insets/KK: os insets do eixo, do mesmo jeito.")
+        a["descricao"] = (
+            "A figura como o SH-Analyzer a desenhou, já com o leiaute feito; o refazer_figura.py a "
+            "refaz. /eixos/NN: o atributo 'eixo' (JSON) e /eixos/NN/linhas/MM com x, y e o 'estilo'; "
+            "/eixos/NN/insets/KK: os insets do eixo, do mesmo jeito."
+        )
         eixos = f5.create_group("eixos")
         for i, (eixo, linhas, insets) in enumerate(descricao):
             g = _grupo_do_eixo(eixos, f"{i:02d}", eixo, linhas)
@@ -316,44 +411,62 @@ def fontes_da_figura(rc: Mapping) -> list[Path]:
     """As fontes do aplicativo que o estilo usa (a família de ``font.family``) e as licenças delas; nenhuma para as
     que vêm com o Matplotlib."""
     from matplotlib import font_manager
-    registrar_as_fontes()                    # a lista do Matplotlib com as do aplicativo (já, se houve um desenho)
+
+    registrar_as_fontes()  # a lista do Matplotlib com as do aplicativo (já, se houve um desenho)
     familias = rc.get("font.family")
     familias = {familias} if isinstance(familias, str) else set(familias or ())
     pasta = PASTA_DAS_FONTES.resolve()
-    arquivos = sorted({Path(f.fname).resolve() for f in font_manager.fontManager.ttflist
-                       if f.name in familias and Path(f.fname).resolve().parent == pasta})
-    licencas = [t for t in sorted(pasta.glob("*.txt"))
-                if any(a.stem.startswith(t.stem.split("-")[0]) for a in arquivos)]
+    arquivos = sorted(
+        {
+            Path(f.fname).resolve()
+            for f in font_manager.fontManager.ttflist
+            if f.name in familias and Path(f.fname).resolve().parent == pasta
+        }
+    )
+    licencas = [
+        t for t in sorted(pasta.glob("*.txt")) if any(a.stem.startswith(t.stem.split("-")[0]) for a in arquivos)
+    ]
     return arquivos + licencas
 
 
 # ------------------------------------------------------------------ o pacote
 
-def empacotar(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFigura, destino: Path,
-              opcoes: OpcoesDeExportacao, *, proveniencia: Mapping, aplicativo: str = "",
-              progresso: Callable[[float], None] | None = None,
-              cancelado: Callable[[], bool] | None = None) -> Path:
+
+def empacotar(
+    figura: Figura,
+    vistas: Mapping[str, VistaSalva],
+    dados: DadosDaFigura,
+    destino: Path,
+    opcoes: OpcoesDeExportacao,
+    *,
+    proveniencia: Mapping,
+    aplicativo: str = "",
+    progresso: Callable[[float], None] | None = None,
+    cancelado: Callable[[], bool] | None = None,
+) -> Path:
     """Desenha ``figura`` uma vez e grava o pacote em ``destino`` (inteiro, ou nada: um ``.parcial`` renomeado no
     fim). O progresso: o desenho até 0,8, os arquivos depois."""
     conferir(figura, opcoes)
     destino = Path(destino)
     if figura.estilo.latex:
-        raise PacoteInvalido("o pacote reproduzível ainda não refaz o texto composto pelo LaTeX de verdade: desligue-o "
-                             "no estilo da figura para empacotar")
-    pagina = desenhar_para_exportar(figura, vistas, dados, opcoes, progresso=parte_do_progresso(progresso, 0.0, 0.8),
-                                    cancelado=cancelado)
+        raise PacoteInvalido(
+            "o pacote reproduzível ainda não refaz o texto composto pelo LaTeX de verdade: desligue-o "
+            "no estilo da figura para empacotar"
+        )
+    pagina = desenhar_para_exportar(
+        figura, vistas, dados, opcoes, progresso=parte_do_progresso(progresso, 0.0, 0.8), cancelado=cancelado
+    )
     formato = opcoes.dados_do_formato
     arquivos: dict[str, bytes] = {}
     with TemporaryDirectory(prefix="sh-analyzer-pacote-") as tmp:
         principal = Path(tmp) / f"figura{formato.extensao}"
         gravar(pagina, figura, principal, opcoes, proveniencia=proveniencia, aplicativo=aplicativo)
-        for arquivo in sorted(Path(tmp).iterdir()):          # o PGF com as curvas rasterizadas tem as imagens
+        for arquivo in sorted(Path(tmp).iterdir()):  # o PGF com as curvas rasterizadas tem as imagens
             arquivos[arquivo.name] = arquivo.read_bytes()
     if progresso is not None:
         progresso(0.85)
     # A referência dos pixels: o último desenho (a descrição é lida dele).
-    dpi = opcoes.dpi_efetivo if formato.id == "png" else min(opcoes.dpi_efetivo, DPI_DA_REFERENCIA,
-                                                               dpi_maximo(figura))
+    dpi = opcoes.dpi_efetivo if formato.id == "png" else min(opcoes.dpi_efetivo, DPI_DA_REFERENCIA, dpi_maximo(figura))
     pagina.mpl.set_dpi(dpi)
     referencia = OpcoesDeExportacao("png", dpi)
     png = io.BytesIO()
@@ -361,10 +474,11 @@ def empacotar(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFi
     arquivos["figura.png"] = png.getvalue()
     largura, altura = (float(v) for v in pagina.mpl.get_size_inches())
     rc = parametros_da_gravacao(pagina, figura, referencia)
-    with no_estilo(rc):              # as marcas dependem do estilo (o tamanho dos números): leia-as com ele
+    with no_estilo(rc):  # as marcas dependem do estilo (o tamanho dos números): leia-as com ele
         descricao = descrever(pagina)
-    arquivos["dados.h5"] = dados_h5(descricao, rc, largura_pol=largura, altura_pol=altura, dpi=dpi, figura=figura,
-                                    aplicativo=aplicativo)
+    arquivos["dados.h5"] = dados_h5(
+        descricao, rc, largura_pol=largura, altura_pol=altura, dpi=dpi, figura=figura, aplicativo=aplicativo
+    )
     if progresso is not None:
         progresso(0.95)
     arquivos["refazer_figura.py"] = SCRIPT.read_bytes()
@@ -392,9 +506,11 @@ def _nome_da_pasta(nome: str) -> str:
     return "".join(c if c.isalnum() or c in " -_." else "_" for c in nome).strip(" .") or "figura"
 
 
-def leia_me(figura: Figura, extensao: str, dpi: float, aplicativo: str, arquivos: list[str],
-            momento: datetime | None = None) -> str:
+def leia_me(
+    figura: Figura, extensao: str, dpi: float, aplicativo: str, arquivos: list[str], momento: datetime | None = None
+) -> str:
     import matplotlib
+
     momento = momento or datetime.now(UTC).astimezone()
     versao = f"SH-Analyzer {aplicativo}".strip()
     fontes = sorted(a.removeprefix("fontes/") for a in arquivos if a.startswith("fontes/"))
@@ -443,5 +559,15 @@ continues the analysis in Jupyter.
 """
 
 
-__all__ = ["DPI_DA_REFERENCIA", "FORMATO", "PacoteInvalido", "SCRIPT", "VERSAO", "dados_h5", "descrever",
-           "empacotar", "fontes_da_figura", "leia_me"]
+__all__ = [
+    "DPI_DA_REFERENCIA",
+    "FORMATO",
+    "PacoteInvalido",
+    "SCRIPT",
+    "VERSAO",
+    "dados_h5",
+    "descrever",
+    "empacotar",
+    "fontes_da_figura",
+    "leia_me",
+]

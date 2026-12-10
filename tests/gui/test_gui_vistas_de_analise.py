@@ -63,7 +63,7 @@ def test_o_xy_e_a_potencia(janela, tracos, qtbot):
     texto = texto_da_tabela(widget.tabela)
     assert texto.splitlines()[0].split("\t")[0] == "Grandeza" and "cos φ₁" in texto and "THD I" in texto
     assert r.potencia.thd_i == pytest.approx(0.25, rel=1e-3)
-    widget.com_potencia.setChecked(False)                       # sem a potência: a conta refaz, sem ela
+    widget.com_potencia.setChecked(False)  # sem a potência: a conta refaz, sem ela
     qtbot.waitUntil(lambda: widget.resultado.potencia is None, timeout=ESPERA_MS)
     janela.projeto.pilha.undo()
     qtbot.waitUntil(lambda: widget.resultado.potencia is not None, timeout=ESPERA_MS)
@@ -74,13 +74,13 @@ def test_o_histograma_e_as_estatisticas(janela, tracos, qtbot):
     e, h = widget.resultado.estatisticas, widget.resultado.histograma
     assert h.codigos and e.n > 0 and widget.tabela.rowCount() >= 15
     widget.tabela.selectAll()
-    widget.tabela.actions()[0].trigger()                         # Ctrl+C: a seleção para a planilha
+    widget.tabela.actions()[0].trigger()  # Ctrl+C: a seleção para a planilha
     copiado = QApplication.clipboard().text()
     assert copiado.startswith("Estatística\tValor") and "Assimetria" in copiado
     widget.colunas.setValue(50)
     qtbot.waitUntil(lambda: len(widget.resultado.histograma.contagens) <= 50, timeout=ESPERA_MS)
     calculado = widget.resultado
-    widget.acumulada.setChecked(True)                            # só o desenho: a conta não refaz
+    widget.acumulada.setChecked(True)  # só o desenho: a conta não refaz
     widget.escala.escolher(1)
     assert len(widget.curva_acumulada.getData()[0]) > 0 and widget.resultado is calculado
     assert widget.opcoes.escala == "log" and widget.opcoes.acumulada
@@ -113,7 +113,7 @@ def test_os_eventos_e_o_clique_que_mostra_no_tempo(janela, rede_com_afundamento,
     assert "afundamento" in tipos, tipos
     k = tipos.index("afundamento")
     assert widget.tabela.item(k, 0).text() == "Afundamento"
-    e = widget.eventos_mostrados()[k]                             # o RMS de ½ ciclo: até um ciclo de atraso
+    e = widget.eventos_mostrados()[k]  # o RMS de ½ ciclo: até um ciclo de atraso
     assert e.inicio_s == pytest.approx(0.2, abs=1 / 60) and e.inicio_s + e.duracao_s == pytest.approx(0.3, abs=1.5 / 60)
     # Sob carga, a pirâmide da vista de tempo chega depois dos eventos: sem os dados, o clique fica pedido (vale quando
     # eles chegam) e a janela ainda não mudou.
@@ -122,13 +122,14 @@ def test_os_eventos_e_o_clique_que_mostra_no_tempo(janela, rede_com_afundamento,
     # do último evento de teclado do processo, e um teste anterior que deixou um deles fazia a seleção sair vazia.
     widget.tabela.selectionModel().select(
         widget.tabela.model().index(k, 0),
-        QItemSelectionModel.SelectionFlag.ClearAndSelect | QItemSelectionModel.SelectionFlag.Rows)
+        QItemSelectionModel.SelectionFlag.ClearAndSelect | QItemSelectionModel.SelectionFlag.Rows,
+    )
     tempo = widget.vista_de_tempo()
     inicio, fim = tempo.janela_de_tempo()
     margem = max(0.5 * e.duracao_s, 0.05)
     assert inicio == pytest.approx(e.inicio_s - margem, abs=1e-6)
     assert fim == pytest.approx(e.inicio_s + e.duracao_s + margem, abs=1e-6)
-    tempo.mostrar_tempo(0.0, 0.1)                                 # o tempo andou; o clique na mesma linha volta
+    tempo.mostrar_tempo(0.0, 0.1)  # o tempo andou; o clique na mesma linha volta
     widget.tabela.cellClicked.emit(k, 0)
     assert tempo.janela_de_tempo() == pytest.approx((inicio, fim), abs=1e-6)
     calculado = widget.resultado
@@ -145,10 +146,10 @@ def test_a_qualidade_de_energia(janela, rede, qtbot):
     assert r.ciclos_por_janela == 12 and r.n_janelas >= 2
     assert widget.tabela.rowCount() == 8 and widget.tabela.item(2, 0).text() == "THD"
     thd = widget.curva.getData()[1]
-    assert thd[0] == pytest.approx(5.0, rel=1e-2)               # em %: 0,4 / 8
+    assert thd[0] == pytest.approx(5.0, rel=1e-2)  # em %: 0,4 / 8
     widget.indice.setCurrentIndex(widget.indice.findData("rms"))
     widget.indice.activated.emit(widget.indice.currentIndex())
-    assert widget.opcoes.indice == "rms" and widget.resultado is r     # só o desenho
+    assert widget.opcoes.indice == "rms" and widget.resultado is r  # só o desenho
     assert widget.curva.getData()[1][0] == pytest.approx(math.sqrt((64 + 0.16) / 2), rel=1e-2)
     botao = [b for b in widget.findChildren(QToolButton) if b.objectName() == "copiar_janelas_da_qualidade"][0]
     botao.click()
@@ -202,11 +203,12 @@ def tom_e_imagem(janela, tmp_path):
     x = 9 * np.sin(2 * np.pi * 1000 * t) + 9e-3 * np.sin(2 * np.pi * 3000 * t) + 2e-3 * rng.standard_normal(len(t))
     y = 0.5 * np.sin(2 * np.pi * 250_000 * t) + 1e-3 * rng.standard_normal(len(t))
     caminhos = [escrever_bin(tmp_path / "t400.bin", [x, y], fs_total=2 * fs, faixas_adc_total_v=20.48)]
-    fs2 = 312_500                    # 200 MHz ÷ 320 ticks por par de canais: a taxa do cabeçalho é exata
+    fs2 = 312_500  # 200 MHz ÷ 320 ticks por par de canais: a taxa do cabeçalho é exata
     t2 = np.arange(int(fs2 * 0.5)) / fs2
     y2 = 0.5 * np.sin(2 * np.pi * 250_000 * t2) + 1e-3 * rng.standard_normal(len(t2))
-    caminhos.append(escrever_bin(tmp_path / "t312.bin", [np.zeros_like(y2), y2], fs_total=2 * fs2,
-                                 faixas_adc_total_v=20.48))
+    caminhos.append(
+        escrever_bin(tmp_path / "t312.bin", [np.zeros_like(y2), y2], fs_total=2 * fs2, faixas_adc_total_v=20.48)
+    )
     fontes = janela.controle.abrir_capturas(caminhos)
     janela.area.plotar_canal(fontes[0], 0)
     janela.area.plotar_canal(fontes[0], 1)
@@ -218,7 +220,11 @@ def test_as_metricas_de_bancada(janela, tom_e_imagem, qtbot):
     m = widget.resultado
     assert widget.vista.tipo == "metricas" and m.espectro.tem_tom
     assert m.espectro.freq_tom_hz == pytest.approx(1000, abs=0.01) and m.espectro.thd_db == pytest.approx(-60, abs=0.5)
-    assert widget.cartoes["tom"].texto.endswith("Hz") and widget.cartoes["thd"].texto.startswith("−60") and widget.cartoes["thd"].texto.endswith(" dB")
+    assert (
+        widget.cartoes["tom"].texto.endswith("Hz")
+        and widget.cartoes["thd"].texto.startswith("−60")
+        and widget.cartoes["thd"].texto.endswith(" dB")
+    )
     assert widget.cartoes["ruido"].texto.endswith(" LSB") and "m" not in widget.cartoes["ruido"].texto
     assert widget.cartoes["enob"].texto.endswith("bits") and len(widget._barras) >= 1
     texto = texto_da_tabela(widget.tabela)
@@ -232,7 +238,7 @@ def test_o_aviso_de_imagem_no_espectro(janela, tom_e_imagem, qtbot):
     espectro = janela.area.widget_da_vista(janela.vista_ativa())
     espectro.acao_picos.setChecked(True)
     qtbot.waitUntil(lambda: "podem ser imagens" in espectro.info.text(), timeout=ESPERA_MS)
-    assert "1 pico(s) acima de 96,1 kHz" in espectro.info.text()             # o de 150 kHz; o de 3 kHz, não
+    assert "1 pico(s) acima de 96,1 kHz" in espectro.info.text()  # o de 150 kHz; o de 3 kHz, não
 
 
 def test_o_assistente_de_aliasing(janela, tom_e_imagem, qtbot):
@@ -259,13 +265,13 @@ def test_o_instrumento(janela, tracos, qtbot):
     widget = abrir(janela, qtbot, "instrumento")
     r = widget.resultado
     assert widget.vista.tipo == "instrumento" and r.disparo.n >= 20
-    assert r.tempo_por_divisao == pytest.approx(0.005)                  # 2 ciclos de 60 Hz em 10 div: 3,3 ms → 5 ms
+    assert r.tempo_por_divisao == pytest.approx(0.005)  # 2 ciclos de 60 Hz em 10 div: 3,3 ms → 5 ms
     v, i = r.canais
-    assert v.por_divisao == pytest.approx(5.0) and v.persistencia.amostras > 0   # 9 V de pico: 2,25 V por div → 5
+    assert v.por_divisao == pytest.approx(5.0) and v.persistencia.amostras > 0  # 9 V de pico: 2,25 V por div → 5
     assert np.interp(0.0, v.ciclo.tempos_s, v.ciclo.media) == pytest.approx(0.0, abs=0.05)
     assert v.ciclo.rms == pytest.approx(9 / math.sqrt(2), rel=0.01)
     assert widget.tabela.rowCount() == 3 and widget.tabela.item(2, 0).text() == "Disparo"
-    widget.borda.escolher(1)                                            # descendo: o ciclo médio começa no pico
+    widget.borda.escolher(1)  # descendo: o ciclo médio começa no pico
     qtbot.waitUntil(lambda: widget.opcoes.borda == "descendo" and widget.resultado is not r, timeout=ESPERA_MS)
     v2 = widget.resultado.canais[0]
     assert np.interp(-1 / 240, v2.ciclo.tempos_s, v2.ciclo.media) == pytest.approx(9.0, rel=0.02)
@@ -285,7 +291,7 @@ def test_o_vao_minimo_do_eixo_da_qualidade():
 
     mn, mx = vao_do_indice(np.array([3.9857, np.nan, 3.9867]))
     assert mx - mn == pytest.approx(0.039867) and (mn + mx) / 2 == pytest.approx(3.9862)
-    assert vao_do_indice(np.array([1.0, 5.0])) == (1.0, 5.0)            # variação de verdade: como está
+    assert vao_do_indice(np.array([1.0, 5.0])) == (1.0, 5.0)  # variação de verdade: como está
     assert vao_do_indice(np.array([0.0, 0.0])) == (-1.0, 1.0)
     assert vao_do_indice(np.array([np.nan])) is None
 
@@ -293,7 +299,10 @@ def test_o_vao_minimo_do_eixo_da_qualidade():
 def test_os_nomes_dos_eventos_na_fonte_da_interface(janela, tracos, qtbot):
     eventos = abrir(janela, qtbot, "eventos")
     eixo = eventos.grafico.getAxis("left")
-    assert eixo.categorias and eixo.style["tickFont"].family() != eventos.grafico.getAxis("bottom").style["tickFont"].family()
+    assert (
+        eixo.categorias
+        and eixo.style["tickFont"].family() != eventos.grafico.getAxis("bottom").style["tickFont"].family()
+    )
 
 
 def test_o_inspetor_das_vistas_derivadas(janela, tracos, qtbot):

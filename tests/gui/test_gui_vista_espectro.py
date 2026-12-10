@@ -41,8 +41,11 @@ def janela(qapp, config_limpa, qtbot):
 @pytest.fixture
 def aberto(janela, qtbot, tmp_path):
     t = np.arange(N) / FS
-    v = 3.0 * np.sin(2 * np.pi * 50 * t) + 0.05 * np.sin(2 * np.pi * 9_000 * t) \
+    v = (
+        3.0 * np.sin(2 * np.pi * 50 * t)
+        + 0.05 * np.sin(2 * np.pi * 9_000 * t)
         + np.random.default_rng(8).normal(0, 1e-3, N)
+    )
     caminho = escrever_bin(tmp_path / "c.bin", [v, 0.5 * v], grandezas=(0, 1), versao=9)
     (fonte,) = janela.controle.abrir_capturas([caminho])
     qtbot.waitUntil(lambda: fonte.piramides is not None, timeout=10_000)
@@ -57,14 +60,16 @@ def aberto(janela, qtbot, tmp_path):
 def espectro_indice(metodo):
     """A posição do método no seletor da barra."""
     from sh_analyzer_gui.areas.analise.vista_espectro import METODOS
+
     return METODOS.index(metodo)
 
 
 def recalcular(qtbot, espectro, mexer, quando=None):
     """Mexe e espera o resultado das opções novas (um resultado pedido antes pode chegar depois da mudança)."""
     mexer()
-    qtbot.waitUntil(lambda: espectro.opcoes_calculadas == espectro.opcoes and (quando is None or quando()),
-                    timeout=10_000)
+    qtbot.waitUntil(
+        lambda: espectro.opcoes_calculadas == espectro.opcoes and (quando is None or quando()), timeout=10_000
+    )
 
 
 def trecho_da_janela(tempo, traco):
@@ -83,12 +88,12 @@ def test_abrir_o_espectro_segue_a_vista_de_tempo_com_os_numeros_da_api(janela, a
     a, b = trecho_da_janela(tempo, traco)
     esperado = api.espectro(api.sinal_do_canal(fonte.fonte.captura, 0, a, b), FS, api.ParametrosEspectro("fft"))
     np.testing.assert_allclose(r.espectro.db, esperado.db, rtol=0, atol=1e-9)
-    _, desenhados, _ = espectro.curvas[traco].dados            # o TracoLOD sobre a pirâmide do espectro
-    np.testing.assert_allclose(desenhados, esperado.db[1:], rtol=0, atol=1e-9)    # sem o 0 Hz (o piso do motor)
+    _, desenhados, _ = espectro.curvas[traco].dados  # o TracoLOD sobre a pirâmide do espectro
+    np.testing.assert_allclose(desenhados, esperado.db[1:], rtol=0, atol=1e-9)  # sem o 0 Hz (o piso do motor)
     assert r.espectro.parametros.metodo == "fft" and r.espectro.f0_hz == pytest.approx(50, abs=0.01)  # o padrão
-    assert r.marcas.harmonicos_hz == () and not espectro.harmonicos.isChecked()     # desligados ao abrir (v1.1)
+    assert r.marcas.harmonicos_hz == () and not espectro.harmonicos.isChecked()  # desligados ao abrir (v1.1)
     assert "FFT" in espectro.info.text() and "ciclos" in espectro.info.text()
-    recalcular(qtbot, espectro, lambda: espectro.harmonicos.trigger())                # o "Exibir" os liga
+    recalcular(qtbot, espectro, lambda: espectro.harmonicos.trigger())  # o "Exibir" os liga
     (r,) = espectro.resultados
     assert r.marcas.harmonicos_hz[0] == pytest.approx(2 * r.espectro.f0_hz)
     assert espectro.barra.exibir.text() == "1"
@@ -101,20 +106,20 @@ def test_abrir_o_espectro_segue_a_vista_de_tempo_com_os_numeros_da_api(janela, a
     linhas = [i for i in espectro._marcas_desenhadas if isinstance(i, LinhasVerticais)]
     assert len(linhas) == 1 and linhas[0].zValue() > max(c.zValue() for c in espectro.curvas.values())
     assert linhas[0]._rotulos[:2] == ["2", "3"] and len(linhas[0]._rotulos) == len(r.marcas.harmonicos_hz)
-    espectro.grafico.grab()                                         # a pintura com os números não falha
+    espectro.grafico.grab()  # a pintura com os números não falha
 
 
 def test_a_escala_o_metodo_e_o_trecho_cada_um_um_passo_de_desfazer(janela, qtbot, aberto):
     fonte, traco, tempo, espectro = aberto
     pilha = janela.projeto.pilha
-    recalcular(qtbot, espectro, lambda: espectro.escala.botao(1).click())          # RMS
+    recalcular(qtbot, espectro, lambda: espectro.escala.botao(1).click())  # RMS
     assert espectro.opcoes.escala == "rms"
     np.testing.assert_allclose(espectro.curvas[traco].dados[1], espectro.resultados[0].espectro.niveis("rms")[1:])
     assert "valor RMS (V)" in espectro.grafico.getAxis("left").rotulo
-    recalcular(qtbot, espectro, lambda: espectro.metodo.botao(espectro_indice("welch")).click())   # o segundo
+    recalcular(qtbot, espectro, lambda: espectro.metodo.botao(espectro_indice("welch")).click())  # o segundo
     e = espectro.resultados[0].espectro
     assert e.parametros.metodo == "welch" and e.n_segmentos > 1 and "segmentos" in espectro.info.text()
-    recalcular(qtbot, espectro, lambda: espectro.trecho.botao(2).click())          # a captura inteira
+    recalcular(qtbot, espectro, lambda: espectro.trecho.botao(2).click())  # a captura inteira
     assert espectro.resultados[0].espectro.n_amostras <= N and espectro.opcoes.trecho == "captura"
     recalcular(qtbot, espectro, pilha.undo)
     recalcular(qtbot, espectro, pilha.undo)
@@ -125,7 +130,7 @@ def test_a_escala_o_metodo_e_o_trecho_cada_um_um_passo_de_desfazer(janela, qtbot
 
 def test_os_cursores_da_vista_de_tempo(janela, qtbot, aberto):
     fonte, traco, tempo, espectro = aberto
-    assert espectro.opcoes.trecho == "cursores"                  # o padrão: sem os cursores, a janela visível
+    assert espectro.opcoes.trecho == "cursores"  # o padrão: sem os cursores, a janela visível
     tempo.ligar_cursores(True)
     a, b = (int(round(c * FS)) for c in sorted(tempo.cursores))
     recalcular(qtbot, espectro, lambda: None, quando=lambda: espectro.resultados[0].trecho.inicio == a)
@@ -137,17 +142,21 @@ def test_a_cadeia_da_vista_de_tempo_muda_o_espectro(janela, qtbot, aberto):
     fonte, traco, tempo, espectro = aberto
     antes = espectro.resultados[0].espectro.nivel_em(50)
     cadeia = Cadeia((Filtro("passa_altas", (2000.0,), 4),))
-    recalcular(qtbot, espectro, lambda: janela.projeto.pilha.push(MudarTracos([traco], cadeia=cadeia)),
-               quando=lambda: espectro.resultados[0].trecho.cadeia == cadeia)
+    recalcular(
+        qtbot,
+        espectro,
+        lambda: janela.projeto.pilha.push(MudarTracos([traco], cadeia=cadeia)),
+        quando=lambda: espectro.resultados[0].trecho.cadeia == cadeia,
+    )
     depois = espectro.resultados[0].espectro.nivel_em(50)
-    assert depois < antes - 60                                       # o passa-altas tirou os 50 Hz
+    assert depois < antes - 60  # o passa-altas tirou os 50 Hz
     assert "PA 2 kHz" in espectro.chips[traco].resumo
 
 
 def test_a_frequencia_log_tira_o_dc_e_as_opcoes_vao_para_o_projeto(janela, qtbot, aberto, tmp_path):
     fonte, traco, tempo, espectro = aberto
     recalcular(qtbot, espectro, lambda: espectro.log.trigger())
-    x, _ = espectro.curvas[traco].getData()                     # já em log10 (o DC, log10(0), não está)
+    x, _ = espectro.curvas[traco].getData()  # já em log10 (o DC, log10(0), não está)
     assert np.all(np.isfinite(x)) and espectro.grafico.getPlotItem().ctrl.logXCheck.isChecked()
     salvo = arq.de_dict(arq.para_dict(descrever(janela.projeto, tmp_path)))
     (vista_salva,) = [v for v in salvo.vistas if v.tipo == "espectro"]
@@ -175,20 +184,28 @@ def test_um_trecho_de_outro_tamanho_redesenha_na_grade_certa(janela, qtbot, aber
         item = espectro.curvas[traco]
         d = espectro.resultados[0].desenho
         x0, x1 = item.dataBounds(0)
-        assert x0 == pytest.approx(d.df) and x1 == pytest.approx(FS / 2, rel=1e-3)       # do 1º bin à Nyquist
+        assert x0 == pytest.approx(d.df) and x1 == pytest.approx(FS / 2, rel=1e-3)  # do 1º bin à Nyquist
         assert item.tempo_da_amostra(d.indice(9_000.0)) == pytest.approx(9_000.0, abs=d.df)
-        i = int(np.argmax(d.niveis[d.indice(2_000.0):])) + d.indice(2_000.0)
-        assert item.tempo_da_amostra(i) == pytest.approx(9_000.0, abs=2 * d.df)          # o tom no lugar dele
+        i = int(np.argmax(d.niveis[d.indice(2_000.0) :])) + d.indice(2_000.0)
+        assert item.tempo_da_amostra(i) == pytest.approx(9_000.0, abs=2 * d.df)  # o tom no lugar dele
 
 
 def test_os_picos_desligados_ao_abrir_e_sem_o_ruido(janela, qtbot, aberto):
     fonte, traco, tempo, espectro = aberto
     assert not espectro.acao_picos.isChecked() and espectro.resultados[0].marcas.picos == ()
-    recalcular(qtbot, espectro, lambda: espectro.acao_picos.setChecked(True),
-               quando=lambda: bool(espectro.resultados[0].marcas.picos))
-    assert [round(p.frequencia_hz / 1000) for p in espectro.resultados[0].marcas.picos] == [9]   # só o tom
-    recalcular(qtbot, espectro, lambda: espectro.acao_picos.setChecked(False),
-               quando=lambda: espectro.resultados[0].marcas.picos == ())
+    recalcular(
+        qtbot,
+        espectro,
+        lambda: espectro.acao_picos.setChecked(True),
+        quando=lambda: bool(espectro.resultados[0].marcas.picos),
+    )
+    assert [round(p.frequencia_hz / 1000) for p in espectro.resultados[0].marcas.picos] == [9]  # só o tom
+    recalcular(
+        qtbot,
+        espectro,
+        lambda: espectro.acao_picos.setChecked(False),
+        quando=lambda: espectro.resultados[0].marcas.picos == (),
+    )
 
 
 def test_os_valores_sob_o_mouse(janela, qtbot, aberto):
@@ -199,16 +216,17 @@ def test_os_valores_sob_o_mouse(janela, qtbot, aberto):
     d = espectro.resultados[0].desenho
     cena = vb.mapViewToScene(QPointF(9_000.0, 0.0))
     espectro._mouse_movido(cena)
-    assert not espectro.valor_no_mouse.isVisible()                    # desligado ao abrir
+    assert not espectro.valor_no_mouse.isVisible()  # desligado ao abrir
     espectro.acao_valores.setChecked(True)
     vb.setXRange(8_000.0, 10_000.0, padding=0)
     espectro._mouse_movido(vb.mapViewToScene(QPointF(9_000.0, 0.0)))
     assert espectro.valor_no_mouse.isVisible()
     (y,) = espectro.ponto_no_mouse.getData()[1]
-    assert y == pytest.approx(d.nivel_em(9_000.0), abs=1e-9)          # o bin do tom, sob o mouse
+    assert y == pytest.approx(d.nivel_em(9_000.0), abs=1e-9)  # o bin do tom, sob o mouse
     import re
+
     texto = espectro.valor_no_mouse.textItem.toPlainText()
-    assert re.fullmatch(r"−?\d+,\d{2} dB em [\d,]+ k?Hz", texto), texto        # só "−39,66 dB em 130,0052 kHz"
+    assert re.fullmatch(r"−?\d+,\d{2} dB em [\d,]+ k?Hz", texto), texto  # só "−39,66 dB em 130,0052 kHz"
     espectro.acao_valores.setChecked(False)
     assert not espectro.valor_no_mouse.isVisible()
 
@@ -221,12 +239,12 @@ def test_os_cursores_do_espectro_sao_os_do_tempo_e_vao_para_as_medidas(janela, q
     assert not espectro.cursores.ligados
     espectro.acao_cursores.setChecked(True)
     assert espectro.cursores.ligados and [len(linhas) for linhas in espectro.cursores.linhas] == [1, 1]
-    assert type(espectro.cursores) is type(tempo._cursores)                     # o mesmo componente
+    assert type(espectro.cursores) is type(tempo._cursores)  # o mesmo componente
     assert espectro.cursores.linhas[0][0].label.toPlainText() == "C1"
     d = espectro.resultados[0].desenho
     espectro.cursores.mover(0, 9_000.0)
     espectro.cursores.mover(1, 8_500.0)
-    assert espectro.andar_cursor(+2)                                             # o ativo (C2) anda 2 bins
+    assert espectro.andar_cursor(+2)  # o ativo (C2) anda 2 bins
     assert espectro.cursores.posicoes[1] == pytest.approx(8_500.0 + 2 * d.df)
     assert tabela.da_vista is not None and "Δf" in tabela.resumo.text()
     assert tabela.tabela.rowCount() == 1 and tabela.tabela.item(0, 0).text() == traco.nome
@@ -241,8 +259,15 @@ def test_sem_a_fundamental_a_fft_e_do_trecho_inteiro(janela, qtbot, tmp_path):
     tom no lugar dele (não além da Nyquist)."""
     fs = 400_000.0
     t = np.arange(400_000) / fs
-    caminho = escrever_bin(tmp_path / "tom.bin", [np.sin(2 * np.pi * 130_000 * t)], canais=(0,), grandezas=(0,),
-                           sondas=("",), fs_total=400_000, versao=9)
+    caminho = escrever_bin(
+        tmp_path / "tom.bin",
+        [np.sin(2 * np.pi * 130_000 * t)],
+        canais=(0,),
+        grandezas=(0,),
+        sondas=("",),
+        fs_total=400_000,
+        versao=9,
+    )
     (fonte,) = janela.controle.abrir_capturas([caminho])
     qtbot.waitUntil(lambda: fonte.piramides is not None, timeout=10_000)
     traco = janela.area.plotar_canal(fonte, 0)
@@ -269,7 +294,7 @@ def test_o_duplo_clique_nao_mexe_no_zoom_e_o_f_ajusta(janela, aberto):
     assert espectro.findChild(QToolButton, "botao_ajustar").defaultAction() is espectro.acao_ajustar
     espectro.acao_ajustar.trigger()
     (x0, x1), _ = caixa.viewRange()
-    assert x0 < 1_000.0 and x1 > 50_000.0                               # o espectro inteiro
+    assert x0 < 1_000.0 and x1 > 50_000.0  # o espectro inteiro
 
 
 def test_a_diferenca_entre_dois_tracos(janela, qtbot, aberto):
@@ -278,17 +303,21 @@ def test_a_diferenca_entre_dois_tracos(janela, qtbot, aberto):
     fonte, traco, tempo, espectro = aberto
     janela.area.plotar_canal(fonte, 1, tempo.vista)
     qtbot.waitUntil(lambda: len([r for r in espectro.resultados if r.desenho is not None]) == 2, timeout=10_000)
-    recalcular(qtbot, espectro, lambda: espectro.diferenca.trigger(),
-               quando=lambda: espectro.resultados[0].desenho.niveis.max() == 0)
+    recalcular(
+        qtbot,
+        espectro,
+        lambda: espectro.diferenca.trigger(),
+        quando=lambda: espectro.resultados[0].desenho.niveis.max() == 0,
+    )
     primeiro, segundo = espectro.resultados
     assert np.all(primeiro.desenho.niveis == 0)
-    pico = int(np.argmax(primeiro.espectro.db)) - primeiro.desenho.primeiro_bin    # o tom de 50 Hz: a metade, −6,02 dB
+    pico = int(np.argmax(primeiro.espectro.db)) - primeiro.desenho.primeiro_bin  # o tom de 50 Hz: a metade, −6,02 dB
     assert segundo.desenho.niveis[pico] == pytest.approx(20 * np.log10(0.5), abs=0.01)
     assert "diferença para" in espectro._rotulo_y()
     assert espectro.vista.opcoes.para_dict()["diferenca"] is True
     janela.projeto.pilha.undo()
     qtbot.waitUntil(lambda: espectro.resultados[0].desenho.niveis.max() > 0, timeout=10_000)
-    assert "diferenca" not in espectro.vista.opcoes.para_dict()          # desligada, o projeto abre na v0.9
+    assert "diferenca" not in espectro.vista.opcoes.para_dict()  # desligada, o projeto abre na v0.9
 
 
 def test_a_faixa_da_sonda_some_pelo_exibir(janela, qtbot, aberto):
@@ -307,7 +336,7 @@ def test_a_faixa_da_sonda_some_pelo_exibir(janela, qtbot, aberto):
     janela.projeto.pilha.push(MudarTracos([traco], cadeia=Cadeia((CorrecaoSonda(perfil=str(perfil)),))))
     qtbot.waitUntil(lambda: len(regioes()) == 1, timeout=10_000)
     assert w.faixa_da_sonda.isChecked() and w.barra.ligadas_no_exibir == 0
-    assert "faixa_da_sonda" not in w.opcoes.para_dict()                 # à mostra, o projeto abre na v1.1.1
+    assert "faixa_da_sonda" not in w.opcoes.para_dict()  # à mostra, o projeto abre na v1.1.1
     w.faixa_da_sonda.trigger()
     qtbot.waitUntil(lambda: not regioes(), timeout=10_000)
     assert w.opcoes.para_dict()["faixa_da_sonda"] is False and w.barra.ligadas_no_exibir == 1
@@ -324,7 +353,7 @@ def test_as_faixas_cenelec_no_espectro(janela, qtbot, aberto):
     regioes = [r for r, _ in w._faixas]
     assert all(r.isVisible() for r in regioes) and regioes[0].getRegion() == (3e3, 95e3)
     assert [rotulo.label.toPlainText() for _, rotulo in w._faixas] == ["A", "B", "C", "D"]
-    recalcular(qtbot, w, lambda: w.log.trigger(), quando=lambda: w._log_desenhado is True)   # no log: o log10
+    recalcular(qtbot, w, lambda: w.log.trigger(), quando=lambda: w._log_desenhado is True)  # no log: o log10
     assert regioes[3].getRegion() == pytest.approx((np.log10(140e3), np.log10(148.5e3)))
     janela.projeto.pilha.undo()
     janela.projeto.pilha.undo()

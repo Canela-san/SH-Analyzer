@@ -49,7 +49,7 @@ def test_campo_aceita_prefixo_e_recusa_o_que_nao_e_numero(app, qtbot):
     campo.setText("abc")
     campo.editingFinished.emit()
     assert campo.property("invalido") is True and campo.valor == 2500
-    campo.setText("1 MHz")                       # fora da faixa
+    campo.setText("1 MHz")  # fora da faixa
     campo.editingFinished.emit()
     assert campo.property("invalido") is True and "fora da faixa" in campo.toolTip()
     campo.definir_valor(400_000)
@@ -93,10 +93,10 @@ def test_chip_de_traco(app, qtbot):
     with qtbot.waitSignal(chip.clicado):
         qtbot.mouseClick(chip, Qt.MouseButton.LeftButton)
     assert chip.cor.name() == TEMAS["escuro"].tracos[0]
-    aparencia().aplicar("claro")                 # a posição na paleta segue o tema: o mesmo matiz, outro tom
+    aparencia().aplicar("claro")  # a posição na paleta segue o tema: o mesmo matiz, outro tom
     assert chip.cor.name() == TEMAS["claro"].tracos[0]
     assert ChipDeTraco("x", "#123456").cor.name() == "#123456"
-    chip.grab()                                   # pinta sem erro nos dois estados
+    chip.grab()  # pinta sem erro nos dois estados
     chip.definir(selecionado=True, visivel=False, progresso=0.5)
     chip.grab()
 
@@ -113,6 +113,7 @@ def test_cartao_de_medida(app, qtbot):
 
 def test_toast_aparece_e_some(app, qtbot, monkeypatch):
     from PySide6.QtWidgets import QWidget
+
     pai = QWidget()
     pai.resize(400, 300)
     qtbot.addWidget(pai)
@@ -120,9 +121,9 @@ def test_toast_aparece_e_some(app, qtbot, monkeypatch):
     t = toast_mod.Toast.mostrar(pai, "Figura exportada", "sucesso", duracao_ms=50)
     assert t.isVisible() and t.parent() is pai and t.y() > 200
     qtbot.waitUntil(lambda: not pai.findChildren(toast_mod.Toast), timeout=2000)
-    monkeypatch.setattr(aparencia(), "movimento", "reduzido")       # a configuração "reduzir movimento"
+    monkeypatch.setattr(aparencia(), "movimento", "reduzido")  # a configuração "reduzir movimento"
     t = toast_mod.Toast.mostrar(pai, "sem animação", "aviso", duracao_ms=20)
-    assert t._opacidade.opacity() == 1.0                            # já inteiro, sem a animação de entrada
+    assert t._opacidade.opacity() == 1.0  # já inteiro, sem a animação de entrada
     qtbot.waitUntil(lambda: not pai.findChildren(toast_mod.Toast), timeout=1000)
     with pytest.raises(ValueError):
         toast_mod.Toast(pai, "x", "roxo")

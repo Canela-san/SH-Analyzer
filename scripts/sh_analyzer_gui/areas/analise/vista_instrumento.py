@@ -37,14 +37,14 @@ DIVISOES_DE_VALOR = 8
 COLUNAS_DA_PERSISTENCIA = 500
 LINHAS_DA_PERSISTENCIA = 256
 MAXIMO_DE_CICLOS = 2000
-HISTERESE_AUTOMATICA = 0.02          # da faixa do traço de disparo
-AMOSTRAS_DA_ESCALA = 1 << 20         # o começo do trecho: a faixa e o período para as escalas automáticas
+HISTERESE_AUTOMATICA = 0.02  # da faixa do traço de disparo
+AMOSTRAS_DA_ESCALA = 1 << 20  # o começo do trecho: a faixa e o período para as escalas automáticas
 
 
 @dataclass(frozen=True)
 class CanalDoInstrumento:
     nome: str
-    cor: object                 # a cor da receita do traço (a do tema sai na hora de desenhar)
+    cor: object  # a cor da receita do traço (a do tema sai na hora de desenhar)
     unidade: str
     por_divisao: float
     offset: float
@@ -79,20 +79,24 @@ class VistaDeInstrumento(VistaLigada):
         self.tempo_por_divisao = CampoComUnidade("s/div", 0.0, minimo=0.0, maximo=3600.0, digitos=4)
         self.tempo_por_divisao.setObjectName("tempo_por_divisao")
         self.tempo_por_divisao.setMaximumWidth(110)
-        self.tempo_por_divisao.setToolTip(self.tr("O tempo por divisão (10 na tela); vazio ou 0: dois ciclos do "
-                                                  "disparo"))
+        self.tempo_por_divisao.setToolTip(
+            self.tr("O tempo por divisão (10 na tela); vazio ou 0: dois ciclos do disparo")
+        )
         self.tempo_por_divisao.valorMudou.connect(lambda v: self._mudar(tempo_por_divisao=float(v)))
         self.rejeitar_af = QCheckBox(self.tr("Rejeitar AF"))
         self.rejeitar_af.setObjectName("rejeitar_af")
-        self.rejeitar_af.setToolTip(self.tr(
-            "O disparo procurado no traço de disparo por um passa-baixa de {} (2ª ordem, de ida e volta: sem atraso). "
-            "A rede dispara uma vez por ciclo mesmo com supraharmônicos por cima; os traços na tela não mudam"
-        ).format(formatar_si(ins.CORTE_DO_REJEITAR_AF_HZ, "Hz", 3)))
+        self.rejeitar_af.setToolTip(
+            self.tr(
+                "O disparo procurado no traço de disparo por um passa-baixa de {} (2ª ordem, de ida e volta: sem atraso). "
+                "A rede dispara uma vez por ciclo mesmo com supraharmônicos por cima; os traços na tela não mudam"
+            ).format(formatar_si(ins.CORTE_DO_REJEITAR_AF_HZ, "Hz", 3))
+        )
         self.rejeitar_af.toggled.connect(lambda v: self._mudar(rejeitar_af=bool(v)))
         self.persistencia = QCheckBox(self.tr("Persistência"))
         self.persistencia.setObjectName("persistencia")
-        self.persistencia.setToolTip(self.tr("O \"fósforo\": cada traço mais forte onde mais amostras dos ciclos "
-                                             "passaram (escala logarítmica)"))
+        self.persistencia.setToolTip(
+            self.tr('O "fósforo": cada traço mais forte onde mais amostras dos ciclos passaram (escala logarítmica)')
+        )
         self.persistencia.toggled.connect(lambda v: self._mudar(persistencia=bool(v)))
         self.traco_da_escala = QComboBox()
         self.traco_da_escala.setObjectName("traco_da_escala")
@@ -108,10 +112,19 @@ class VistaDeInstrumento(VistaLigada):
         self.offset.setMaximumWidth(100)
         self.offset.setToolTip(self.tr("O valor no centro da tela"))
         self.offset.valorMudou.connect(lambda v: self._mudar_a_escala(offset=float(v)))
-        for w in (self.borda, QLabel(self.tr("Nível")), self.nivel, self.rejeitar_af, self.tempo_por_divisao,
-                  self.persistencia,
-                  QLabel(self.tr("Escala de")), self.traco_da_escala, self.por_divisao, QLabel(self.tr("offset")),
-                  self.offset):
+        for w in (
+            self.borda,
+            QLabel(self.tr("Nível")),
+            self.nivel,
+            self.rejeitar_af,
+            self.tempo_por_divisao,
+            self.persistencia,
+            QLabel(self.tr("Escala de")),
+            self.traco_da_escala,
+            self.por_divisao,
+            QLabel(self.tr("offset")),
+            self.offset,
+        ):
             self.barra.adicionar_escolha(w)
         self.grafico = pg.PlotWidget(axisItems={"bottom": EixoDoTema("bottom"), "left": EixoDoTema("left")})
         self.grafico.setObjectName("tela_do_instrumento")
@@ -182,8 +195,9 @@ class VistaDeInstrumento(VistaLigada):
         self._unidades = []
         for t in tracos:
             try:
-                self._unidades.append(t.receita.unidade_de(
-                    self.projeto.fonte(t.receita.fonte).canal(t.receita.canal).unidade))
+                self._unidades.append(
+                    t.receita.unidade_de(self.projeto.fonte(t.receita.fonte).canal(t.receita.canal).unidade)
+                )
             except KeyError:
                 self._unidades.append("")
         self._mostrar_a_escala()
@@ -200,9 +214,17 @@ class VistaDeInstrumento(VistaLigada):
             canal = fonte.canal(r.canal)
             estado = self.materializacoes.estado_de(t)
             pronta = estado.pronta.amostras if estado is not None and estado.pronta is not None else None
-            trecho = esp.TrechoDoTraco(fonte.fonte.captura, r.canal, r.cadeia,
-                                       self.materializacoes.contexto(fonte, r.canal), 0, len(canal.amostras),
-                                       r.ganho, pronta, r.offset)
+            trecho = esp.TrechoDoTraco(
+                fonte.fonte.captura,
+                r.canal,
+                r.cadeia,
+                self.materializacoes.contexto(fonte, r.canal),
+                0,
+                len(canal.amostras),
+                r.ganho,
+                pronta,
+                r.offset,
+            )
             unidade = r.unidade_de(canal.unidade)
             lista.append((t.nome, r.cor, unidade, trecho, traco.receita.deslocamento_s - r.deslocamento_s))
             chave.append((id(t), r.fonte, r.canal, r.cadeia, r.ganho, r.offset, r.deslocamento_s, pronta is not None))
@@ -215,7 +237,7 @@ class VistaDeInstrumento(VistaLigada):
         amostra = ler(trecho, trecho.inicio, min(trecho.fim, trecho.inicio + AMOSTRAS_DA_ESCALA))
         if len(amostra) < 4:
             raise api.ErroSHAN("o trecho é curto demais para o Instrumento")
-        amostra = ins.sinal_de_disparo(amostra, taxa, corte)        # a histerese e os dois ciclos: no sinal do disparo
+        amostra = ins.sinal_de_disparo(amostra, taxa, corte)  # a histerese e os dois ciclos: no sinal do disparo
         histerese = o.histerese or HISTERESE_AUTOMATICA * float(np.ptp(amostra))
         tempo_por_divisao = o.tempo_por_divisao
         if not tempo_por_divisao > 0:
@@ -224,15 +246,25 @@ class VistaDeInstrumento(VistaLigada):
             tempo_por_divisao = ins.passo_125(2 * periodo / DIVISOES_DE_TEMPO)
         largura = DIVISOES_DE_TEMPO * tempo_por_divisao
         antes, depois = o.posicao_do_disparo * largura, (1 - o.posicao_do_disparo) * largura
-        disparo = ins.disparos_do_trecho(trecho, o.nivel, o.borda, histerese, antes, depois, rejeitar_af_hz=corte,
-                                         maximo=MAXIMO_DE_CICLOS, cancelado=cancelado)
+        disparo = ins.disparos_do_trecho(
+            trecho,
+            o.nivel,
+            o.borda,
+            histerese,
+            antes,
+            depois,
+            rejeitar_af_hz=corte,
+            maximo=MAXIMO_DE_CICLOS,
+            cancelado=cancelado,
+        )
         if disparo.n == 0:
-            raise api.ErroSHAN(f"nenhum disparo: o traço de disparo não cruza {o.nivel:g} na borda "
-                               f"{o.borda} (com a histerese de {histerese:.3g}) com a janela inteira no trecho")
+            raise api.ErroSHAN(
+                f"nenhum disparo: o traço de disparo não cruza {o.nivel:g} na borda "
+                f"{o.borda} (com a histerese de {histerese:.3g}) com a janela inteira no trecho"
+            )
         canais = []
         for k, (nome, cor, unidade, trecho_k, deslocamento) in enumerate(extra):
-            ciclo = ins.ciclo_medio(trecho_k, disparo, antes, depois, deslocamento_s=deslocamento,
-                                    cancelado=cancelado)
+            ciclo = ins.ciclo_medio(trecho_k, disparo, antes, depois, deslocamento_s=deslocamento, cancelado=cancelado)
             por_divisao, offset = o.escala(k)
             if not por_divisao > 0:
                 alcance = max(abs(ciclo.maximo - offset), abs(ciclo.minimo - offset))
@@ -240,9 +272,17 @@ class VistaDeInstrumento(VistaLigada):
             meia = DIVISOES_DE_VALOR / 2 * por_divisao
             persistencia = None
             if o.persistencia:
-                persistencia = ins.densidade(trecho_k, disparo, antes, depois, (offset - meia, offset + meia),
-                                             colunas=COLUNAS_DA_PERSISTENCIA, linhas=LINHAS_DA_PERSISTENCIA,
-                                             deslocamento_s=deslocamento, cancelado=cancelado)
+                persistencia = ins.densidade(
+                    trecho_k,
+                    disparo,
+                    antes,
+                    depois,
+                    (offset - meia, offset + meia),
+                    colunas=COLUNAS_DA_PERSISTENCIA,
+                    linhas=LINHAS_DA_PERSISTENCIA,
+                    deslocamento_s=deslocamento,
+                    cancelado=cancelado,
+                )
             canais.append(CanalDoInstrumento(nome, cor, unidade, por_divisao, offset, ciclo, persistencia))
             if progresso is not None:
                 progresso((k + 1) / len(extra))
@@ -265,15 +305,15 @@ class VistaDeInstrumento(VistaLigada):
             self._itens.append(linha)
         for k in range(-3, 4):
             self._itens.append(pg.InfiniteLine(k, angle=0, pen=grade))
-        self._itens.append(pg.InfiniteLine(0.0, angle=90, pen=pg.mkPen(QColor(t.texto2), width=1,
-                                                                        style=Qt.PenStyle.DashLine)))
+        self._itens.append(
+            pg.InfiniteLine(0.0, angle=90, pen=pg.mkPen(QColor(t.texto2), width=1, style=Qt.PenStyle.DashLine))
+        )
         for canal in r.canais:
             cor = QColor(cor_do_traco(canal.cor, t)[0])
             if canal.persistencia is not None and canal.persistencia.amostras:
                 self._itens.append(self._fosforo(canal, cor, r))
             y = (canal.ciclo.media - canal.offset) / canal.por_divisao
-            self._itens.append(pg.PlotDataItem(canal.ciclo.tempos_s, np.clip(y, -6, 6),
-                                               pen=pg.mkPen(cor, width=1.5)))
+            self._itens.append(pg.PlotDataItem(canal.ciclo.tempos_s, np.clip(y, -6, 6), pen=pg.mkPen(cor, width=1.5)))
         for item in self._itens:
             self.grafico.addItem(item)
         self.grafico.setXRange(-r.antes_s, r.depois_s, padding=0)
@@ -292,32 +332,53 @@ class VistaDeInstrumento(VistaLigada):
         return imagem
 
     def _preencher_a_tabela(self, r: ResultadoDoInstrumento) -> None:
-        self.tabela.setHorizontalHeaderLabels([self.tr("Traço"), self.tr("Escala"), "RMS", self.tr("Pico a pico"),
-                                               self.tr("Média"), self.tr("Ciclos")])
+        self.tabela.setHorizontalHeaderLabels(
+            [self.tr("Traço"), self.tr("Escala"), "RMS", self.tr("Pico a pico"), self.tr("Média"), self.tr("Ciclos")]
+        )
         linhas = []
         for c in r.canais:
             u = c.unidade
-            linhas.append((c.nome, formatar_si(c.por_divisao, f"{u}/div", 3), formatar_si(c.ciclo.rms, u, 5),
-                           formatar_si(c.ciclo.pico_a_pico, u, 5), formatar_si(c.ciclo.valor_medio, u, 5),
-                           str(c.ciclo.ciclos)))
+            linhas.append(
+                (
+                    c.nome,
+                    formatar_si(c.por_divisao, f"{u}/div", 3),
+                    formatar_si(c.ciclo.rms, u, 5),
+                    formatar_si(c.ciclo.pico_a_pico, u, 5),
+                    formatar_si(c.ciclo.valor_medio, u, 5),
+                    str(c.ciclo.ciclos),
+                )
+            )
         d = r.disparo
         periodo = d.periodo_s
-        linhas.append((self.tr("Disparo"), formatar_si(r.tempo_por_divisao, "s/div", 3),
-                       formatar_si(1 / periodo, "Hz", 7) if periodo > 0 else "—",
-                       self.tr("período {}").format(formatar_si(periodo, "s", 6)),
-                       self.tr("desvio {}").format(formatar_si(d.desvio_do_periodo_s, "s", 3)), str(d.n)))
+        linhas.append(
+            (
+                self.tr("Disparo"),
+                formatar_si(r.tempo_por_divisao, "s/div", 3),
+                formatar_si(1 / periodo, "Hz", 7) if periodo > 0 else "—",
+                self.tr("período {}").format(formatar_si(periodo, "s", 6)),
+                self.tr("desvio {}").format(formatar_si(d.desvio_do_periodo_s, "s", 3)),
+                str(d.n),
+            )
+        )
         _preencher(self.tabela, linhas)
 
     def _descricao(self) -> list[str]:
         r = self.resultado
         if r is None:
             return []
-        partes = [self.tr("{} disparos · {} · histerese {}").format(
-            r.disparo.n, formatar_si(r.tempo_por_divisao, "s/div", 3), _numero(r.histerese, 4))]
+        partes = [
+            self.tr("{} disparos · {} · histerese {}").format(
+                r.disparo.n, formatar_si(r.tempo_por_divisao, "s/div", 3), _numero(r.histerese, 4)
+            )
+        ]
         if self.opcoes.rejeitar_af:
             partes.append(self.tr("rejeitar AF em {}").format(formatar_si(ins.CORTE_DO_REJEITAR_AF_HZ, "Hz", 3)))
-        partes += [self.tr("{}: {}, offset {}").format(c.nome, formatar_si(c.por_divisao, f"{c.unidade}/div", 3),
-                                                       formatar_si(c.offset, c.unidade, 4)) for c in r.canais]
+        partes += [
+            self.tr("{}: {}, offset {}").format(
+                c.nome, formatar_si(c.por_divisao, f"{c.unidade}/div", 3), formatar_si(c.offset, c.unidade, 4)
+            )
+            for c in r.canais
+        ]
         if r.disparo.n >= MAXIMO_DE_CICLOS:
             partes.append(self.tr("os primeiros {} ciclos").format(MAXIMO_DE_CICLOS))
         return partes

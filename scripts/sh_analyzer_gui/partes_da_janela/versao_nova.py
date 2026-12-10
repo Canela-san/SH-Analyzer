@@ -24,8 +24,11 @@ class VersaoNovaDaJanela:
         """Procura uma versão nova numa tarefa sem painel (uma vez por dia, se ligado nas configurações e fora do
         código; ``forcar``: agora, pelo botão das configurações, avisando também quando não há). Devolve a tarefa, ou
         ``None`` se não procurou."""
-        if not forcar and (self.modo_de_instalacao == "dev" or not preferencias.procurar_versoes_novas()
-                           or not versao_nova.deve_consultar(preferencias.ultima_consulta(), time.time())):
+        if not forcar and (
+            self.modo_de_instalacao == "dev"
+            or not preferencias.procurar_versoes_novas()
+            or not versao_nova.deve_consultar(preferencias.ultima_consulta(), time.time())
+        ):
             return None
         preferencias.marcar_consulta(time.time())
         local = self._versao_local()
@@ -33,26 +36,34 @@ class VersaoNovaDaJanela:
         def consultar(_progresso, _cancelado):
             try:
                 return versao_nova.consultar(local)
-            except Exception as erro:         # sem rede, o GitHub fora, uma resposta estranha: fica para amanhã
+            except Exception as erro:  # sem rede, o GitHub fora, uma resposta estranha: fica para amanhã
                 log.info("a consulta de versão nova falhou: %s", erro)
                 return erro
 
-        return self.tarefas.iniciar(self.tr("Procurar versão nova"), consultar, "versao_nova", mostrar=False,
-                                    ao_terminar=partial(self._versao_consultada, forcar))
+        return self.tarefas.iniciar(
+            self.tr("Procurar versão nova"),
+            consultar,
+            "versao_nova",
+            mostrar=False,
+            ao_terminar=partial(self._versao_consultada, forcar),
+        )
 
     def _versao_consultada(self, forcar: bool, tarefa) -> None:
         if not isValid(self) or tarefa.estado != "concluida":
             return
         resultado = tarefa.resultado
-        if not isinstance(resultado, Exception):                  # sem rede, fica o que se sabia
+        if not isinstance(resultado, Exception):  # sem rede, fica o que se sabia
             preferencias.guardar_versao_disponivel(resultado)
             self._mostrar_o_aviso_de_versao()
         if isinstance(resultado, versao_nova.Lancamento):
             if forcar or resultado.versao != preferencias.versao_pulada():
                 self.versao_nova.mostrar(resultado, self._versao_local(), self.modo_de_instalacao)
         elif forcar:
-            texto = (self.tr("Não deu para procurar agora (sem internet?).") if isinstance(resultado, Exception)
-                     else self.tr("Você já tem a versão mais nova ({0}).").format(self._versao_local()))
+            texto = (
+                self.tr("Não deu para procurar agora (sem internet?).")
+                if isinstance(resultado, Exception)
+                else self.tr("Você já tem a versão mais nova ({0}).").format(self._versao_local())
+            )
             Toast.mostrar(self, texto)
 
     def _pular_versao(self) -> None:
@@ -64,9 +75,12 @@ class VersaoNovaDaJanela:
         """A versão nova que o botão amarelo anuncia: a guardada da última consulta, se for mais nova que esta e não
         tiver sido pulada (fora do código: no desenvolvimento, nunca)."""
         guardada = preferencias.versao_disponivel()
-        if (self.modo_de_instalacao == "dev" or guardada is None
-                or not versao_nova.mais_nova(guardada.versao, self._versao_local())
-                or guardada.versao == preferencias.versao_pulada()):
+        if (
+            self.modo_de_instalacao == "dev"
+            or guardada is None
+            or not versao_nova.mais_nova(guardada.versao, self._versao_local())
+            or guardada.versao == preferencias.versao_pulada()
+        ):
             return None
         return guardada
 
@@ -90,7 +104,7 @@ class VersaoNovaDaJanela:
     def _atualizar_o_aplicativo(self) -> None:
         """O Atualizar agora (só no Windows): baixa e confere o instalador numa tarefa do painel; no fim, fecha a
         janela (que oferece salvar o projeto) e o instalador roda no closeEvent."""
-        if self.instalador_ao_fechar is not None:       # já baixado; o fechar tinha sido cancelado
+        if self.instalador_ao_fechar is not None:  # já baixado; o fechar tinha sido cancelado
             self._fechar_para_instalar()
             return
         lancamento, local = self.versao_nova.lancamento, self._versao_local()
@@ -106,9 +120,13 @@ class VersaoNovaDaJanela:
                 return erro
 
         self.versao_nova.baixando(0.0)
-        self.tarefas.iniciar(self.tr("Baixar o SH-Analyzer {0}").format(lancamento.versao), baixar, "versao_nova",
-                             ao_progredir=lambda _t, fracao: self.versao_nova.baixando(fracao),
-                             ao_terminar=self._instalador_baixado)
+        self.tarefas.iniciar(
+            self.tr("Baixar o SH-Analyzer {0}").format(lancamento.versao),
+            baixar,
+            "versao_nova",
+            ao_progredir=lambda _t, fracao: self.versao_nova.baixando(fracao),
+            ao_terminar=self._instalador_baixado,
+        )
 
     def _instalador_baixado(self, tarefa) -> None:
         if not isValid(self):
@@ -124,5 +142,5 @@ class VersaoNovaDaJanela:
         self._fechar_para_instalar()
 
     def _fechar_para_instalar(self) -> None:
-        if not self.close():                            # o usuário cancelou (o projeto não salvo)
+        if not self.close():  # o usuário cancelou (o projeto não salvo)
             self.versao_nova.esperando_fechar()

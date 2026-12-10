@@ -73,7 +73,7 @@ class PaginasAdormecidas(QObject):
                 pagina = pilha.widget(i)
                 if pagina is None or pagina is atual or id(pagina) in vistos:
                     continue
-                widgets = [pagina, *pagina.findChildren(QWidget)]          # os pais antes dos filhos
+                widgets = [pagina, *pagina.findChildren(QWidget)]  # os pais antes dos filhos
                 polidos = [w for w in widgets if w.testAttribute(POLIDO)]
                 for w in polidos:
                     w.setAttribute(POLIDO, False)

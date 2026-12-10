@@ -42,7 +42,7 @@ def test_uma_celula_e_como_as_abas(qtbot):
     assert grade.tabText(2) == "Outra" and grade.indexOf(c) == 2
     grade.removeTab(2)
     assert grade.count() == 2 and grade.currentWidget() in (a, b) and _nas_celulas(grade) == [grade.currentWidget()]
-    assert not grade.celulas[0].nome.isVisible()           # sozinha, o nome da vista é o da aba
+    assert not grade.celulas[0].nome.isVisible()  # sozinha, o nome da vista é o da aba
 
 
 def test_a_grade_preenche_as_celulas_e_segue_a_aba(qtbot):
@@ -101,6 +101,7 @@ def test_no_2x2_as_colunas_andam_juntas(qtbot):
 
 # ---------------------------------------------------------------------- na janela
 
+
 def _duas_vistas_de_tempo(janela, qtbot, tmp_path):  # noqa: F811
     f1 = abrir(janela, qtbot, captura(tmp_path / "a"))
     f2 = abrir(janela, qtbot, captura(tmp_path / "b", n=60_000))
@@ -134,7 +135,7 @@ def test_as_vistas_de_tempo_da_grade_andam_juntas(janela, qtbot, tmp_path):  # n
     w1.mostrar_tempo(0.03, 0.05)
     assert w2.janela_de_tempo() != pytest.approx((0.03, 0.05))
     janela.acoes["ligar_eixos"].trigger()
-    assert w2.janela_de_tempo() == pytest.approx((0.03, 0.05))       # religadas: a ativa manda
+    assert w2.janela_de_tempo() == pytest.approx((0.03, 0.05))  # religadas: a ativa manda
 
 
 def test_os_espectros_andam_juntos_na_frequencia_em_hz(janela, qtbot, tmp_path):  # noqa: F811
@@ -146,7 +147,7 @@ def test_os_espectros_andam_juntos_na_frequencia_em_hz(janela, qtbot, tmp_path):
     w1, w2 = janela.area.widget_da_vista(e1), janela.area.widget_da_vista(e2)
     for w in (w1, w2):
         qtbot.waitUntil(lambda w=w: w.tem_dados, timeout=10_000)
-    w2.log.trigger()                                       # uma na escala log, a outra na linear: a ligação é em Hz
+    w2.log.trigger()  # uma na escala log, a outra na linear: a ligação é em Hz
     qtbot.waitUntil(lambda: w2._log_desenhado is True, timeout=10_000)
     janela.area.restaurar_grade({"disposicao": "lado_a_lado", "celulas": [e1.id, e2.id], "ligar": True})
     assert janela.vistas.visiveis() == [w1, w2]
@@ -164,8 +165,11 @@ def test_a_grade_volta_com_o_projeto(janela, qtbot, tmp_path):  # noqa: F811
     janela.area.definir_disposicao("uma")
     assert janela.controle.abrir(caminho)
     vistas = {v.nome: v.id for v in janela.projeto.vistas}
-    assert janela.area.estado_da_grade() == {"disposicao": "empilhadas", "ligar": False,
-                                             "celulas": [vistas[v1.nome], vistas[v2.nome]]}
+    assert janela.area.estado_da_grade() == {
+        "disposicao": "empilhadas",
+        "ligar": False,
+        "celulas": [vistas[v1.nome], vistas[v2.nome]],
+    }
     assert janela.acoes["disposicao_empilhadas"].isChecked()
     # Estragada ou de vistas que não existem: fica o que estava, ou a célula vazia.
     assert not janela.area.restaurar_grade({"disposicao": "três"})

@@ -34,8 +34,12 @@ from ...dados.figura import Estilo, Figura, FiguraInvalida, ModeloDeEstilo
 from ...tema.icones import IconeDoTema
 from .secoes import Tentar, campo_decimal, secao
 
-TAMANHOS = (("texto_pt", "Textos"), ("marcas_pt", "Números"), ("rotulo_do_painel_pt", "Rótulo (a)"),
-            ("legenda_pt", "Legenda"))
+TAMANHOS = (
+    ("texto_pt", "Textos"),
+    ("marcas_pt", "Números"),
+    ("rotulo_do_painel_pt", "Rótulo (a)"),
+    ("legenda_pt", "Legenda"),
+)
 
 
 class SecaoDoEstilo(QWidget):
@@ -44,7 +48,7 @@ class SecaoDoEstilo(QWidget):
         self.tentar = tentar
         self.figura: Figura | None = None
         self._enchendo = False
-        self.pedir_nome = self._pedir_nome            # os testes trocam (o diálogo do sistema)
+        self.pedir_nome = self._pedir_nome  # os testes trocam (o diálogo do sistema)
 
         self.modelo = QComboBox()
         self.modelo.setObjectName("modelo_de_estilo")
@@ -69,16 +73,20 @@ class SecaoDoEstilo(QWidget):
         self.familia = QComboBox()
         self.familia.setObjectName("familia_da_figura")
         self.familia.addItems(list(fig.FAMILIAS))
-        self.familia.activated.connect(lambda _i: self._mudar(familia=self.familia.currentText(),
-                                                              texto=self.tr("Trocar a fonte")))
+        self.familia.activated.connect(
+            lambda _i: self._mudar(familia=self.familia.currentText(), texto=self.tr("Trocar a fonte"))
+        )
         self.tamanhos = {}
         linhas = [(self.tr("Modelo"), self.modelo), ("", botoes), (self.tr("Fonte"), self.familia)]
         for nome, rotulo in TAMANHOS:
             campo = campo_decimal("pt", *fig.TAMANHO_PT, 0.5)
             campo.setObjectName(f"estilo_{nome}")
             campo.setFixedWidth(84)
-            campo.valueChanged.connect(lambda v, n=nome, r=rotulo: self._mudar(
-                juntar=True, texto=self.tr("Mudar o tamanho: {}").format(r.lower()), **{n: v}))
+            campo.valueChanged.connect(
+                lambda v, n=nome, r=rotulo: self._mudar(
+                    juntar=True, texto=self.tr("Mudar o tamanho: {}").format(r.lower()), **{n: v}
+                )
+            )
             self.tamanhos[nome] = campo
             linhas.append((self.tr(rotulo), _sozinho(campo)))
         self.tamanhos["texto_pt"].setObjectName("texto_da_figura")
@@ -88,11 +96,14 @@ class SecaoDoEstilo(QWidget):
         self.eixo_pt.setObjectName("estilo_eixo_pt")
         espessuras = QHBoxLayout()
         espessuras.setSpacing(6)
-        for rotulo, campo, nome in ((self.tr("traços"), self.linha_pt, "linha_pt"),
-                                    (self.tr("eixos"), self.eixo_pt, "eixo_pt")):
+        for rotulo, campo, nome in (
+            (self.tr("traços"), self.linha_pt, "linha_pt"),
+            (self.tr("eixos"), self.eixo_pt, "eixo_pt"),
+        ):
             campo.setFixedWidth(84)
-            campo.valueChanged.connect(lambda v, n=nome: self._mudar(juntar=True, texto=self.tr("Mudar a espessura"),
-                                                                     **{n: v}))
+            campo.valueChanged.connect(
+                lambda v, n=nome: self._mudar(juntar=True, texto=self.tr("Mudar a espessura"), **{n: v})
+            )
             dica = QLabel(rotulo)
             dica.setObjectName("rotulo_da_propriedade")
             coluna = QVBoxLayout()
@@ -104,12 +115,14 @@ class SecaoDoEstilo(QWidget):
         self.marcas = Segmentado([self.tr("Para dentro"), self.tr("Para fora")])
         self.marcas.setObjectName("marcas_da_figura")
         self.marcas.setProperty("compacto", True)
-        self.marcas.escolhaMudou.connect(lambda i: self._mudar(marcas_para_dentro=i == 0,
-                                                               texto=self.tr("Mudar as marcas")))
+        self.marcas.escolhaMudou.connect(
+            lambda i: self._mudar(marcas_para_dentro=i == 0, texto=self.tr("Mudar as marcas"))
+        )
         self.moldura = QCheckBox(self.tr("Os quatro lados"))
         self.moldura.setObjectName("moldura_da_figura")
-        self.moldura.setToolTip(self.tr("A moldura inteira, com as marcas nos quatro lados; desligada, só os eixos "
-                                        "de baixo e da esquerda"))
+        self.moldura.setToolTip(
+            self.tr("A moldura inteira, com as marcas nos quatro lados; desligada, só os eixos de baixo e da esquerda")
+        )
         self.moldura.toggled.connect(lambda v: self._mudar(moldura=v, texto=self.tr("Mudar a moldura")))
         self.grade = QCheckBox(self.tr("Principal"))
         self.grade.setObjectName("grade_da_figura")
@@ -120,7 +133,7 @@ class SecaoDoEstilo(QWidget):
         self.grade_secundaria.setToolTip(self.tr("A grade também nas marcas menores, tracejada"))
         self.grade_secundaria.toggled.connect(lambda v: self._mudar(grade_secundaria=v, texto=self.tr("Mudar a grade")))
         self.grade.toggled.connect(self.grade_secundaria.setEnabled)
-        grade = QHBoxLayout()                       # numa linha própria: a da moldura não cabia na lateral
+        grade = QHBoxLayout()  # numa linha própria: a da moldura não cabia na lateral
         grade.addWidget(self.grade)
         grade.addWidget(self.grade_secundaria)
         grade.addStretch(1)
@@ -130,9 +143,13 @@ class SecaoDoEstilo(QWidget):
         self.menores.toggled.connect(lambda v: self._mudar(marcas_menores=v, texto=self.tr("Mudar as marcas")))
         self.latex = QCheckBox(self.tr("LaTeX de verdade no texto"))
         self.latex.setObjectName("latex_da_figura")
-        self.latex.setToolTip(self.tr("O texto inteiro composto pelo LaTeX instalado (o usetex), com os comandos dele "
-                                      "e a letra do documento (Times ou Helvetica). É mais lento; sem o LaTeX, a "
-                                      "figura sai pelo mathtext, e a conferência avisa"))
+        self.latex.setToolTip(
+            self.tr(
+                "O texto inteiro composto pelo LaTeX instalado (o usetex), com os comandos dele "
+                "e a letra do documento (Times ou Helvetica). É mais lento; sem o LaTeX, a "
+                "figura sai pelo mathtext, e a conferência avisa"
+            )
+        )
         self.latex.toggled.connect(lambda v: self._mudar(latex=v, texto=self.tr("Mudar o LaTeX do texto")))
         self.sem_latex = QLabel()
         self.sem_latex.setObjectName("sem_latex")
@@ -152,14 +169,24 @@ class SecaoDoEstilo(QWidget):
         self.paleta.setObjectName("paleta_da_figura")
         for id_, nome in fig.PALETAS.items():
             self.paleta.addItem(self.tr(nome), id_)
-        self.paleta.setToolTip(self.tr("As cores dos traços de todos os painéis; a de cinza também muda o tracejado, "
-                                       "para a impressão em preto e branco"))
-        self.paleta.activated.connect(lambda _i: self._mudar(paleta=self.paleta.currentData(),
-                                                             texto=self.tr("Trocar a paleta dos traços")))
-        linhas += [(self.tr("Paleta"), self.paleta), (self.tr("Espessuras"), espessuras),
-                   (self.tr("Marcas"), marcas), (self.tr("Moldura"), self.moldura), (self.tr("Grade"), grade),
-                   (self.tr("Texto"), texto_do_latex)]
-        for caixa in (self.modelo, self.familia, self.paleta):                     # os nomes longos não alargam o painel
+        self.paleta.setToolTip(
+            self.tr(
+                "As cores dos traços de todos os painéis; a de cinza também muda o tracejado, "
+                "para a impressão em preto e branco"
+            )
+        )
+        self.paleta.activated.connect(
+            lambda _i: self._mudar(paleta=self.paleta.currentData(), texto=self.tr("Trocar a paleta dos traços"))
+        )
+        linhas += [
+            (self.tr("Paleta"), self.paleta),
+            (self.tr("Espessuras"), espessuras),
+            (self.tr("Marcas"), marcas),
+            (self.tr("Moldura"), self.moldura),
+            (self.tr("Grade"), grade),
+            (self.tr("Texto"), texto_do_latex),
+        ]
+        for caixa in (self.modelo, self.familia, self.paleta):  # os nomes longos não alargam o painel
             caixa.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
             caixa.setMinimumContentsLength(8)
         self.quadro: QFrame = secao(self.tr("Estilo"), linhas)
@@ -189,8 +216,11 @@ class SecaoDoEstilo(QWidget):
             self.menores.setChecked(e.marcas_menores)
             self.latex.setChecked(e.latex)
             falta = latex_instalado() if e.latex else None
-            self.sem_latex.setText(self.tr("O LaTeX não está instalado (falta: {}): a figura sai pelo mathtext.")
-                                   .format(falta) if falta else "")
+            self.sem_latex.setText(
+                self.tr("O LaTeX não está instalado (falta: {}): a figura sai pelo mathtext.").format(falta)
+                if falta
+                else ""
+            )
             self.sem_latex.setVisible(bool(falta))
             self.paleta.setCurrentIndex(max(0, self.paleta.findData(e.paleta)))
             self._mostrar_os_modelos()

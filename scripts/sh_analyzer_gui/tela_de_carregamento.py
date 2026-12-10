@@ -64,8 +64,13 @@ def N_(texto: str) -> str:
     return texto
 
 
-NOMES = {"espectro": N_("Espectro"), "ciclo": N_("Ciclo"), "lissajous": "Lissajous", "aleatoria": N_("Aleatória"),
-         "nenhuma": N_("Nenhuma")}
+NOMES = {
+    "espectro": N_("Espectro"),
+    "ciclo": N_("Ciclo"),
+    "lissajous": "Lissajous",
+    "aleatoria": N_("Aleatória"),
+    "nenhuma": N_("Nenhuma"),
+}
 VARIAVEL_PARA_DESLIGAR = "SH_ANALYZER_SEM_TELA_DE_CARREGAMENTO"
 """Com ela no ambiente, a partida não lança a tela (quem roda o aplicativo por script, ou depura a partida)."""
 MAXIMO_S = 90.0
@@ -77,12 +82,12 @@ pacote e os testes: a animação andou enquanto o aplicativo carregava)."""
 SO_DO_APLICATIVO = ("SHAN_COMO_PYTHON", "XDG_ACTIVATION_TOKEN", "DESKTOP_STARTUP_ID")
 """As variáveis do ambiente que o processo da tela não herda."""
 
-LARGURA, ALTURA = 520, 320            # o cartão, em pixels lógicos
-SOMBRA = 18                           # a margem da sombra em volta dele
+LARGURA, ALTURA = 520, 320  # o cartão, em pixels lógicos
+SOMBRA = 18  # a margem da sombra em volta dele
 RAIO = 18
-QUADRO_MS = 16                        # ~60 quadros por segundo
-ENTRADA_S = 0.35                      # o esmaecer da entrada
-SAIDA_S = 0.28                        # e o da saída
+QUADRO_MS = 16  # ~60 quadros por segundo
+ENTRADA_S = 0.35  # o esmaecer da entrada
+SAIDA_S = 0.28  # e o da saída
 
 
 def estilo_salvo() -> str:
@@ -100,6 +105,7 @@ def sortear(estilo: str) -> str:
 # As cores e as contas comuns
 # ---------------------------------------------------------------------------
 
+
 def _cor(hexa: str, alfa: float = 1.0) -> QColor:
     c = QColor(hexa)
     c.setAlphaF(max(0.0, min(1.0, alfa)))
@@ -110,8 +116,11 @@ def _misturar(a: str, b: str, f: float, alfa: float = 1.0) -> QColor:
     """A cor entre ``a`` e ``b`` (``f`` de 0 a 1), com ``alfa``."""
     ca, cb = QColor(a), QColor(b)
     f = max(0.0, min(1.0, f))
-    c = QColor.fromRgbF(ca.redF() + (cb.redF() - ca.redF()) * f, ca.greenF() + (cb.greenF() - ca.greenF()) * f,
-                        ca.blueF() + (cb.blueF() - ca.blueF()) * f)
+    c = QColor.fromRgbF(
+        ca.redF() + (cb.redF() - ca.redF()) * f,
+        ca.greenF() + (cb.greenF() - ca.greenF()) * f,
+        ca.blueF() + (cb.blueF() - ca.blueF()) * f,
+    )
     c.setAlphaF(max(0.0, min(1.0, alfa)))
     return c
 
@@ -133,7 +142,7 @@ def onda_da_marca(x: float) -> float:
 
 
 _PONTOS_DA_ONDA = 360
-_PARADAS = 96                          # as paradas do degradê do ciclo (a cor e o rastro)
+_PARADAS = 96  # as paradas do degradê do ciclo (a cor e o rastro)
 _ONDA = [(i / (_PONTOS_DA_ONDA - 1), onda_da_marca(i / (_PONTOS_DA_ONDA - 1))) for i in range(_PONTOS_DA_ONDA)]
 
 
@@ -177,6 +186,7 @@ def _brilho(p: QPainter, centro: QPointF, raio: float, cor: QColor, intensidade:
 # Os desenhos: cada um pinta ``area`` no instante ``tempo`` (s); ``parado``, o quadro do movimento reduzido
 # ---------------------------------------------------------------------------
 
+
 def desenhar_ciclo(p: QPainter, area: QRectF, t: Tema, tempo: float, parado: bool = False) -> None:
     """O feixe varre o ciclo da marca da esquerda para a direita, a cada 2,4 s; o que ele acabou de passar brilha, e o
     rastro esmaece como o fósforo (um fantasma do ciclo inteiro fica sempre à vista)."""
@@ -185,8 +195,10 @@ def desenhar_ciclo(p: QPainter, area: QRectF, t: Tema, tempo: float, parado: boo
     margem = area.width() * 0.06
 
     def ponto(x: float, y: float) -> QPointF:
-        return QPointF(area.left() + margem + x * (area.width() - 2 * margem),
-                       area.top() + (topo - y) / (topo - base) * area.height())
+        return QPointF(
+            area.left() + margem + x * (area.width() - 2 * margem),
+            area.top() + (topo - y) / (topo - base) * area.height(),
+        )
 
     cabeca = None if parado else (tempo / 2.4) % 1.0
     linha = QPolygonF([ponto(x, y) for x, y in _ONDA])
@@ -194,16 +206,17 @@ def desenhar_ciclo(p: QPainter, area: QRectF, t: Tema, tempo: float, parado: boo
     p.setBrush(Qt.BrushStyle.NoBrush)
     # O x só cresce ao longo do ciclo: a cor e o rastro cabem num degradê horizontal, e o ciclo é uma linha só (sem
     # as emendas de segmentos semitransparentes, que deixavam contas ao longo do traço).
-    for largura, fator in ((9.0, 0.14 if t.escuro else 0.09), (2.6, 1.0)):   # o halo, depois o traço
+    for largura, fator in ((9.0, 0.14 if t.escuro else 0.09), (2.6, 1.0)):  # o halo, depois o traço
         degrade = QLinearGradient(ponto(0.0, 0.0), ponto(1.0, 0.0))
         for k in range(_PARADAS + 1):
             x = k / _PARADAS
             intensidade = 1.0 if cabeca is None else math.exp(-((cabeca - x) % 1.0) / 0.30)
             degrade.setColorAt(x, _cor_da_onda(t, x, (0.10 + 0.90 * intensidade) * fator))
-        if cabeca is not None:                                       # a borda exata do feixe (o salto do rastro)
+        if cabeca is not None:  # a borda exata do feixe (o salto do rastro)
             degrade.setColorAt(cabeca, _cor_da_onda(t, cabeca, fator))
-            degrade.setColorAt(min(1.0, cabeca + 1e-3),
-                               _cor_da_onda(t, cabeca, (0.10 + 0.90 * math.exp(-1 / 0.30)) * fator))
+            degrade.setColorAt(
+                min(1.0, cabeca + 1e-3), _cor_da_onda(t, cabeca, (0.10 + 0.90 * math.exp(-1 / 0.30)) * fator)
+            )
         caneta = QPen(QBrush(degrade), largura)
         caneta.setCapStyle(Qt.PenCapStyle.RoundCap)
         caneta.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
@@ -223,14 +236,16 @@ def nivel_do_espectro(i: int, tempo: float) -> float:
     fundamental, uma emissão em dois picos (como a de um conversor) que respira e um tom estreito."""
     f = i / (_BINS - 1)
     a, b, c = _FASES[i]
-    nivel = 0.11 + 0.035 * (math.sin(1.7 * tempo + a) + 0.6 * math.sin(2.9 * tempo + b)
-                            + 0.8 * math.sin(0.8 * tempo + c)) / 2.4
+    nivel = (
+        0.11
+        + 0.035 * (math.sin(1.7 * tempo + a) + 0.6 * math.sin(2.9 * tempo + b) + 0.8 * math.sin(0.8 * tempo + c)) / 2.4
+    )
     for k in range(1, 8):
-        nivel += 0.78 / k ** 0.8 * math.exp(-((f - 0.02 * k) / 0.0045) ** 2)
+        nivel += 0.78 / k**0.8 * math.exp(-(((f - 0.02 * k) / 0.0045) ** 2))
     respira = 1.0 + 0.18 * math.sin(0.9 * tempo)
-    nivel += 0.42 * respira * (math.exp(-((f - 0.30) / 0.009) ** 2) + math.exp(-((f - 0.327) / 0.009) ** 2))
-    nivel += 0.5 * (1.0 + 0.1 * math.sin(1.3 * tempo + 1.0)) * math.exp(-((f - 0.56) / 0.005) ** 2)
-    nivel += 0.12 * math.exp(-((f - 0.78) / 0.05) ** 2)
+    nivel += 0.42 * respira * (math.exp(-(((f - 0.30) / 0.009) ** 2)) + math.exp(-(((f - 0.327) / 0.009) ** 2)))
+    nivel += 0.5 * (1.0 + 0.1 * math.sin(1.3 * tempo + 1.0)) * math.exp(-(((f - 0.56) / 0.005) ** 2))
+    nivel += 0.12 * math.exp(-(((f - 0.78) / 0.05) ** 2))
     return min(nivel, 0.95)
 
 
@@ -272,7 +287,7 @@ def desenhar_espectro(p: QPainter, area: QRectF, t: Tema, tempo: float, parado: 
         p.fillRect(QRectF(xc - 34, area.top(), 68, area.height()), faixa)
         p.setPen(QPen(_cor(t.acento, 0.55), 1.0))
         p.drawLine(QPointF(xc, area.top()), QPointF(xc, area.bottom()))
-    for i in range(1, _BINS - 1):                                  # os picos acima do piso
+    for i in range(1, _BINS - 1):  # os picos acima do piso
         if niveis[i] > 0.34 and niveis[i] >= niveis[i - 1] and niveis[i] >= niveis[i + 1]:
             _brilho(p, QPointF(xs[i], base - niveis[i] * altura), 9.0, QColor(t.destaque), 0.9)
     p.restore()
@@ -296,7 +311,9 @@ def desenhar_lissajous(p: QPainter, area: QRectF, t: Tema, tempo: float, parado:
         th = 2 * math.pi * i / n
         x = math.sin(3 * th + fase)
         y = math.sin(2 * th)
-        pontos.append(QPointF(quadro.center().x() + x * quadro.width() / 2, quadro.center().y() - y * quadro.height() / 2))
+        pontos.append(
+            QPointF(quadro.center().x() + x * quadro.width() / 2, quadro.center().y() - y * quadro.height() / 2)
+        )
         if cabeca is None:
             intensidade = 1.0
         else:
@@ -307,7 +324,7 @@ def desenhar_lissajous(p: QPainter, area: QRectF, t: Tema, tempo: float, parado:
         for i in range(n):
             mistura, intensidade = cores[i]
             caneta = QPen(_misturar(t.acento, t.destaque, mistura, (0.16 + 0.84 * intensidade) * fator), largura)
-            caneta.setCapStyle(Qt.PenCapStyle.FlatCap)                # sem as contas das pontas sobrepostas
+            caneta.setCapStyle(Qt.PenCapStyle.FlatCap)  # sem as contas das pontas sobrepostas
             p.setPen(caneta)
             p.drawLine(pontos[i], pontos[i + 1])
     if cabeca is not None:
@@ -325,13 +342,14 @@ DESENHOS = {"ciclo": desenhar_ciclo, "espectro": desenhar_espectro, "lissajous":
 # O cartão
 # ---------------------------------------------------------------------------
 
+
 def pintar(p: QPainter, cartao: QRectF, t: Tema, estilo: str, tempo: float, versao: str, parado: bool = False) -> None:
     """O cartão inteiro em ``cartao``: a sombra, o fundo, o desenho do ``estilo`` e a marca com a versão."""
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
     p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
     p.save()
     p.setPen(Qt.PenStyle.NoPen)
-    for k in range(SOMBRA, 0, -1):                                  # a sombra macia, um pouco para baixo
+    for k in range(SOMBRA, 0, -1):  # a sombra macia, um pouco para baixo
         p.setBrush(QColor(0, 0, 0, 3 if t.escuro else 2))
         p.drawRoundedRect(cartao.adjusted(-k, -k + 5, k, k + 5), RAIO + k, RAIO + k)
     fundo = QLinearGradient(cartao.topLeft(), cartao.bottomRight())
@@ -357,8 +375,9 @@ def pintar(p: QPainter, cartao: QRectF, t: Tema, estilo: str, tempo: float, vers
     nome.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 102)
     p.setFont(nome)
     p.setPen(QColor(t.texto))
-    p.drawText(QRectF(cartao.left(), area.bottom() + 18, cartao.width(), 32), Qt.AlignmentFlag.AlignCenter,
-               "SH-Analyzer")
+    p.drawText(
+        QRectF(cartao.left(), area.bottom() + 18, cartao.width(), 32), Qt.AlignmentFlag.AlignCenter, "SH-Analyzer"
+    )
     if versao:
         pequena = QFont(FONTE_MONO)
         pequena.setPixelSize(11)
@@ -376,8 +395,16 @@ class TelaDeCarregamento(QWidget):
 
     terminou = Signal()
 
-    def __init__(self, estilo: str, tema: Tema, versao: str = "", *, parado: bool = False, previa: bool = False,
-                 parent: QWidget | None = None):
+    def __init__(
+        self,
+        estilo: str,
+        tema: Tema,
+        versao: str = "",
+        *,
+        parado: bool = False,
+        previa: bool = False,
+        parent: QWidget | None = None,
+    ):
         # Sem o foco: o compositor não a marca como a janela ativa (o contorno colorido que o COSMIC e outros desenham
         # em volta da janela inteira, a margem da sombra junto). A prévia é uma dica presa à janela das Configurações
         # (no Wayland, um popup dela, que não é uma janela à parte); no X11, nenhuma das duas passa pelo gerenciador.
@@ -454,8 +481,7 @@ class TelaDeCarregamento(QWidget):
     def paintEvent(self, _evento) -> None:
         p = QPainter(self)
         p.setOpacity(self.opacidade())
-        pintar(p, QRectF(SOMBRA, SOMBRA, LARGURA, ALTURA), self.tema, self.estilo, self.tempo, self.versao,
-               self.parado)
+        pintar(p, QRectF(SOMBRA, SOMBRA, LARGURA, ALTURA), self.tema, self.estilo, self.tempo, self.versao, self.parado)
         p.end()
         self.quadros_pintados += 1
 
@@ -474,8 +500,9 @@ def mostrar_previa(estilo: str, janela: QWidget | None = None, segundos: float =
     from .app import versao
     from .tema.aplicar import aparencia
 
-    tela = TelaDeCarregamento(estilo, aparencia().tema, versao(), parado=aparencia().movimento_reduzido,
-                              previa=True, parent=janela)
+    tela = TelaDeCarregamento(
+        estilo, aparencia().tema, versao(), parado=aparencia().movimento_reduzido, previa=True, parent=janela
+    )
     sobre = QRectF(janela.frameGeometry()) if janela is not None and janela.isVisible() else None
     tela.mostrar(sobre)
     QTimer.singleShot(int(segundos * 1000), tela, tela.terminar)
@@ -485,6 +512,7 @@ def mostrar_previa(estilo: str, janela: QWidget | None = None, segundos: float =
 # ---------------------------------------------------------------------------
 # O processo da tela e o aplicativo que a lança
 # ---------------------------------------------------------------------------
+
 
 def _tema_salvo(modo: str = "") -> tuple[Tema, bool]:
     """O tema das Configurações (ou o ``modo`` do ``--tema`` de quem abriu o aplicativo), resolvido (o do sistema, o
@@ -528,7 +556,7 @@ def _pelo_xwayland() -> bool:
         return False
     if not (os.environ.get("WAYLAND_DISPLAY") and os.environ.get("DISPLAY")):
         return False
-    os.environ["QT_QPA_PLATFORM"] = "xcb;wayland"         # o Wayland se o X11 não subir
+    os.environ["QT_QPA_PLATFORM"] = "xcb;wayland"  # o Wayland se o X11 não subir
     return True
 
 
@@ -564,7 +592,7 @@ def _sem_icone_no_dock() -> None:
         envio.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
         app = envio(objc.objc_getClass(b"NSApplication"), objc.sel_registerName(b"sharedApplication"))
         envio.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_long]
-        envio(app, objc.sel_registerName(b"setActivationPolicy:"), 1)     # NSApplicationActivationPolicyAccessory
+        envio(app, objc.sel_registerName(b"setActivationPolicy:"), 1)  # NSApplicationActivationPolicyAccessory
     except Exception:  # noqa: BLE001 (sem o ajuste, só aparece o ícone)
         pass
 
@@ -589,6 +617,7 @@ def _ouvir_a_entrada(aviso: _Aviso) -> None:
 def rodar(argv: list[str]) -> int:
     """O processo da tela: ``OPCAO ESTILO [--versao V] [--tema MODO] [--por SEGUNDOS]``. Termina com o "fim" na
     entrada, com o fim dela, depois de ``--por`` (a conferência do pacote) ou de :data:`MAXIMO_S`."""
+
     def valor(opcao: str, padrao: str = "") -> str:
         return argv[argv.index(opcao) + 1] if opcao in argv[:-1] else padrao
 
@@ -596,10 +625,10 @@ def rodar(argv: list[str]) -> int:
     _escala_salva()
     pelo_x11 = _pelo_xwayland()
     if sys.platform == "darwin":
-        QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_PluginApplication, True)    # sem a barra de menus
+        QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_PluginApplication, True)  # sem a barra de menus
     app = QApplication.instance() or QApplication([argv[0] if argv else "sh-analyzer-gui"])
     app.setApplicationName("SH-Analyzer")
-    app.setDesktopFileName("sh-analyzer")          # o app_id do Wayland: o mesmo .desktop e o mesmo ícone (atalho.py)
+    app.setDesktopFileName("sh-analyzer")  # o app_id do Wayland: o mesmo .desktop e o mesmo ícone (atalho.py)
     _sem_icone_no_dock()
     from .tema.fontes import registrar_fontes
 
@@ -637,7 +666,7 @@ class Carregamento:
             entrada.close()
         except (OSError, ValueError):
             pass
-        threading.Thread(target=self.processo.wait, daemon=True).start()      # recolhe o processo quando sair
+        threading.Thread(target=self.processo.wait, daemon=True).start()  # recolhe o processo quando sair
 
 
 def comando(estilo: str, versao: str, tema: str = "") -> list[str]:
@@ -647,8 +676,9 @@ def comando(estilo: str, versao: str, tema: str = "") -> list[str]:
     if getattr(sys, "frozen", False):
         return [sys.executable, *opcoes]
     pasta = str(Path(__file__).resolve().parents[1])
-    codigo = (f"import sys; sys.path.insert(0, {pasta!r}); from sh_analyzer_gui.inicio import main; "
-              "raise SystemExit(main())")
+    codigo = (
+        f"import sys; sys.path.insert(0, {pasta!r}); from sh_analyzer_gui.inicio import main; raise SystemExit(main())"
+    )
     return [sys.executable, "-c", codigo, *opcoes]
 
 
@@ -664,8 +694,15 @@ def iniciar(versao: str = "", tema: str = "") -> Carregamento | None:
     # No Windows, o python.exe de fora do pacote abriria um console junto (o pacote não tem console).
     sem_console = getattr(subprocess, "CREATE_NO_WINDOW", 0) if not getattr(sys, "frozen", False) else 0
     try:
-        processo = subprocess.Popen(comando(sortear(estilo), versao, tema), stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
-                                    stderr=erros, env=ambiente, close_fds=True, creationflags=sem_console)
+        processo = subprocess.Popen(
+            comando(sortear(estilo), versao, tema),
+            stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=erros,
+            env=ambiente,
+            close_fds=True,
+            creationflags=sem_console,
+        )
     except OSError:
         return None
     return Carregamento(processo)

@@ -55,11 +55,14 @@ def _passo(vb: pg.ViewBox, de, para) -> Callable[[float], None]:
     def passo(t: float) -> None:
         if not isValid(vb):
             return
-        if t >= 1.0:                       # o fim exato, sem o erro de arredondamento da interpolação
+        if t >= 1.0:  # o fim exato, sem o erro de arredondamento da interpolação
             vb.setRange(xRange=(bx0, bx1), yRange=(by0, by1), padding=0)
             return
-        vb.setRange(xRange=(ax0 + (bx0 - ax0) * t, ax1 + (bx1 - ax1) * t),
-                    yRange=(ay0 + (by0 - ay0) * t, ay1 + (by1 - ay1) * t), padding=0)
+        vb.setRange(
+            xRange=(ax0 + (bx0 - ax0) * t, ax1 + (bx1 - ax1) * t),
+            yRange=(ay0 + (by0 - ay0) * t, ay1 + (by1 - ay1) * t),
+            padding=0,
+        )
 
     return passo
 

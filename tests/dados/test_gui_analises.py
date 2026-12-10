@@ -31,7 +31,7 @@ def test_a_carga_indutiva():
     i = 10 * math.sqrt(2) * np.sin(W * T - math.radians(30))
     p = an.potencia(v, i, FS)
     assert p.p == pytest.approx(2300 * math.cos(math.radians(30)), rel=1e-5)
-    assert p.q1 == pytest.approx(2300 * math.sin(math.radians(30)), rel=1e-5)        # positiva: a corrente atrasa
+    assert p.q1 == pytest.approx(2300 * math.sin(math.radians(30)), rel=1e-5)  # positiva: a corrente atrasa
     assert p.fi1_graus == pytest.approx(30, abs=1e-3) and p.cos_fi1 == pytest.approx(math.cos(math.radians(30)))
     assert p.s == pytest.approx(2300, rel=1e-6) and p.sn == pytest.approx(0, abs=0.5)
 
@@ -56,15 +56,15 @@ def test_a_potencia_sem_fundamental_diz_por_que():
 
 
 def test_os_momentos_combinados_bloco_a_bloco():
-    x = np.random.default_rng(1).gamma(2.0, 3.0, 100_003) + 1e6      # assimétrica, longe do zero
+    x = np.random.default_rng(1).gamma(2.0, 3.0, 100_003) + 1e6  # assimétrica, longe do zero
     m = an.Momentos()
     for parte in np.array_split(x, 7):
         m = m.mais(an.Momentos.de(parte))
     assert m.n == len(x) and m.media == pytest.approx(np.mean(x), rel=1e-15)
     var = m.m2 / m.n
     assert var == pytest.approx(np.var(x), rel=1e-9)
-    assert (m.m3 / m.n) / var ** 1.5 == pytest.approx(scipy.stats.skew(x), rel=1e-7)
-    assert (m.m4 / m.n) / var ** 2 - 3 == pytest.approx(scipy.stats.kurtosis(x), rel=1e-7)
+    assert (m.m3 / m.n) / var**1.5 == pytest.approx(scipy.stats.skew(x), rel=1e-7)
+    assert (m.m4 / m.n) / var**2 - 3 == pytest.approx(scipy.stats.kurtosis(x), rel=1e-7)
 
 
 @pytest.fixture
@@ -72,15 +72,24 @@ def captura(tmp_path):
     t = np.arange(200_000) / (FS_TOTAL_2CH / 2)
     rng = np.random.default_rng(3)
     v = 9.0 * np.sin(2 * np.pi * 60 * t) + 0.05 * rng.standard_normal(len(t))
-    satura = np.clip(12.0 * np.sin(2 * np.pi * 60 * t), -11.0, 11.0)          # passa da faixa de ±10,24 V
+    satura = np.clip(12.0 * np.sin(2 * np.pi * 60 * t), -11.0, 11.0)  # passa da faixa de ±10,24 V
     return api.abrir_captura(escrever_bin(tmp_path / "c.bin", [v, satura], versao=9))
 
 
 def trecho(captura, canal, cadeia=None, ganho=1.0, offset=0.0, inicio=0, fim=None):
     n = len(captura.canal(canal).amostras)
     cadeia = Cadeia() if cadeia is None else cadeia
-    return TrechoDoTraco(captura, canal, cadeia, contexto_do_canal(captura.canal(canal), captura=captura), inicio,
-                         n if fim is None else fim, ganho, None, offset)
+    return TrechoDoTraco(
+        captura,
+        canal,
+        cadeia,
+        contexto_do_canal(captura.canal(canal), captura=captura),
+        inicio,
+        n if fim is None else fim,
+        ganho,
+        None,
+        offset,
+    )
 
 
 def test_as_estatisticas_dos_codigos(captura):
@@ -114,7 +123,7 @@ def test_as_estatisticas_com_cadeia_e_o_histograma_fino(captura, monkeypatch):
     assert exato.estatisticas.percentis_exatos and not exato.histograma.codigos
     assert exato.estatisticas.media == pytest.approx(0, abs=1e-9)
     assert np.array_equal(exato.histograma.contagens, np.histogram(x, 64, (x.min(), x.max()))[0])
-    monkeypatch.setattr(an, "LIMITE_EXATO", 1000)                 # o caminho das capturas longas
+    monkeypatch.setattr(an, "LIMITE_EXATO", 1000)  # o caminho das capturas longas
     monkeypatch.setattr(an, "BLOCO", 30_000)
     fino = an.histograma_e_estatisticas(t, 64).estatisticas
     assert not fino.percentis_exatos and fino.resolucao_dos_percentis > 0

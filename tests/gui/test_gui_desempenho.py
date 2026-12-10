@@ -16,7 +16,7 @@ from sh_analyzer_gui.dados.piramide import construir
 
 pytestmark = pytest.mark.desempenho
 
-N = 100_000_000          # 250 s de um canal a 400 kS/s, 200 MB em int16
+N = 100_000_000  # 250 s de um canal a 400 kS/s, 200 MB em int16
 
 
 @pytest.fixture(scope="module")
@@ -35,7 +35,7 @@ def sinal_grande(tmp_path_factory):
 
 def test_g3_piramide_a_200_milhoes_de_amostras_por_segundo(sinal_grande):
     """G3: a pirâmide de uma captura de 1 h (1,44 bilhão de amostras) em < 8 s pede >= 200 M amostras/s."""
-    construir(sinal_grande[:10_000_000])            # aquece o cache de páginas
+    construir(sinal_grande[:10_000_000])  # aquece o cache de páginas
     t = time.perf_counter()
     (p,) = construir(sinal_grande)
     taxa = N / (time.perf_counter() - t)
@@ -48,7 +48,7 @@ def test_consulta_em_menos_de_1_ms_em_qualquer_zoom(sinal_grande):
     (p,) = construir(sinal_grande)
     for largura in (N, 10_000_000, 1_000_000, 300_000, 5_000):
         inicio = (N - largura) // 2
-        consultar(p, sinal_grande, inicio, inicio + largura, 1600)        # aquece
+        consultar(p, sinal_grande, inicio, inicio + largura, 1600)  # aquece
         tempos = []
         for _ in range(20):
             t = time.perf_counter()
@@ -84,7 +84,8 @@ def test_g1_duas_faixas_sem_tela(request, tmp_path_factory, monkeypatch):
     canal = fonte.canais[0]
     navegar.percorrer_zoom(QApplication.instance(), layout, tracos[0], len(canal.amostras), canal.taxa_hz)  # aquece
     mediana, p95 = navegar.resumo_dos_quadros(
-        navegar.percorrer_zoom(QApplication.instance(), layout, tracos[0], len(canal.amostras), canal.taxa_hz))
+        navegar.percorrer_zoom(QApplication.instance(), layout, tracos[0], len(canal.amostras), canal.taxa_hz)
+    )
     assert p95 <= 0.016, f"mediana {mediana * 1e3:.1f} ms, p95 {p95 * 1e3:.1f} ms"
 
 
@@ -106,8 +107,9 @@ def test_g1_oito_faixas_na_vista_de_tempo(request, tmp_path, monkeypatch):
     monkeypatch.setenv("SH_ANALYZER_CONFIG", str(tmp_path / "config"))
     n = 60 * 200_000
     t = np.arange(n) / 200_000
-    caminho = escrever_bin(tmp_path / "um_minuto.bin", [np.sin(2 * np.pi * 60 * t), np.cos(2 * np.pi * 60 * t)],
-                           versao=9)
+    caminho = escrever_bin(
+        tmp_path / "um_minuto.bin", [np.sin(2 * np.pi * 60 * t), np.cos(2 * np.pi * 60 * t)], versao=9
+    )
     criar_aplicacao([], tema="escuro")
     janela = JanelaPrincipal()
     janela.controle.dialogos = DialogosFalsos()
@@ -125,12 +127,13 @@ def test_g1_oito_faixas_na_vista_de_tempo(request, tmp_path, monkeypatch):
     item = next(iter(vista.itens.values()))
     canal = fonte.canal(0)
     app = QApplication.instance()
-    navegar.percorrer_zoom(app, vista.grafico, item, len(canal.amostras), canal.taxa_hz)     # aquece
+    navegar.percorrer_zoom(app, vista.grafico, item, len(canal.amostras), canal.taxa_hz)  # aquece
     mediana, p95 = navegar.resumo_dos_quadros(
-        navegar.percorrer_zoom(app, vista.grafico, item, len(canal.amostras), canal.taxa_hz))
+        navegar.percorrer_zoom(app, vista.grafico, item, len(canal.amostras), canal.taxa_hz)
+    )
     janela.projeto.pilha.setClean()
     janela.close()
-    janela.deleteLater()                       # sem ele, o teardown acusava a janela viva (v1.1, a lista nova)
+    janela.deleteLater()  # sem ele, o teardown acusava a janela viva (v1.1, a lista nova)
     assert p95 <= 0.016, f"mediana {mediana * 1e3:.1f} ms, p95 {p95 * 1e3:.1f} ms"
 
 
@@ -155,8 +158,13 @@ def test_g1_oito_faixas_com_a_cadeia_durante_e_depois_das_materializacoes(reques
     monkeypatch.setenv("SH_ANALYZER_CONFIG", str(tmp_path / "config"))
     n = 60 * 200_000
     t = np.arange(n) / 200_000
-    caminho = escrever_bin(tmp_path / "um_minuto.bin", [np.sin(2 * np.pi * 60 * t), np.cos(2 * np.pi * 60 * t)],
-                           grandezas=(0, 1), sondas=("sonda_teste", "sonda_teste"), versao=9)
+    caminho = escrever_bin(
+        tmp_path / "um_minuto.bin",
+        [np.sin(2 * np.pi * 60 * t), np.cos(2 * np.pi * 60 * t)],
+        grandezas=(0, 1),
+        sondas=("sonda_teste", "sonda_teste"),
+        versao=9,
+    )
     preferencias.mudar_pasta("sondas", escrever_perfil_sonda(tmp_path / "sondas").parent)
     criar_aplicacao([], tema="escuro")
     janela = JanelaPrincipal()
@@ -174,23 +182,27 @@ def test_g1_oito_faixas_com_a_cadeia_durante_e_depois_das_materializacoes(reques
     qtbot.wait(300)
     janela.projeto.pilha.push(MudarTracos(tracos, cadeia=cadeia_do_g1()))
     estados = {vista.materializacoes.estado_de(t) for t in tracos}
-    assert len(estados) == 2                                          # uma por canal
+    assert len(estados) == 2  # uma por canal
     qtbot.wait(500)
     item = next(iter(vista.itens.values()))
     canal = fonte.canal(0)
     app = QApplication.instance()
-    assert any(e.pronta is None for e in estados)                    # o percurso pega as materializações rodando
+    assert any(e.pronta is None for e in estados)  # o percurso pega as materializações rodando
     durante = navegar.resumo_dos_quadros(
-        navegar.percorrer_zoom(app, vista.grafico, item, len(canal.amostras), canal.taxa_hz))
+        navegar.percorrer_zoom(app, vista.grafico, item, len(canal.amostras), canal.taxa_hz)
+    )
     qtbot.waitUntil(lambda: all(e.pronta is not None for e in estados), timeout=120_000)
-    navegar.percorrer_zoom(app, vista.grafico, item, len(canal.amostras), canal.taxa_hz)     # aquece
+    navegar.percorrer_zoom(app, vista.grafico, item, len(canal.amostras), canal.taxa_hz)  # aquece
     depois = navegar.resumo_dos_quadros(
-        navegar.percorrer_zoom(app, vista.grafico, item, len(canal.amostras), canal.taxa_hz))
+        navegar.percorrer_zoom(app, vista.grafico, item, len(canal.amostras), canal.taxa_hz)
+    )
     janela.projeto.pilha.setClean()
     janela.close()
     janela.deleteLater()
-    texto = ", ".join(f"{nome}: mediana {m * 1e3:.1f} ms, p95 {p * 1e3:.1f} ms"
-                      for nome, (m, p) in (("durante", durante), ("depois", depois)))
+    texto = ", ".join(
+        f"{nome}: mediana {m * 1e3:.1f} ms, p95 {p * 1e3:.1f} ms"
+        for nome, (m, p) in (("durante", durante), ("depois", depois))
+    )
     assert durante[1] <= 0.016 and depois[1] <= 0.016, texto
 
 
@@ -225,16 +237,18 @@ def test_o_espectro_de_milhoes_de_bins_arrasta_a_60_quadros(qapp, config_limpa, 
         j.area.plotar_canal(fonte, 0)
         j.acoes["espectro"].trigger()
         w = j.area.widget_da_vista(j.vista_ativa())
-        assert w.opcoes.metodo == "fft"                              # o método padrão
+        assert w.opcoes.metodo == "fft"  # o método padrão
         esperar(lambda: w.opcoes_calculadas == w.opcoes and w.resultados and w.resultados[0].desenho is not None)
         assert len(w.resultados[0].desenho.niveis) > 2_000_000
         w.acao_cursores.setChecked(True)
         w.acao_valores.setChecked(True)
         vb = w.grafico.getViewBox()
         x0, x1 = vb.viewRange()[0]
-        for nome, mexer in (("pan", lambda k: vb.setXRange(x0 + 100 * k, x1 + 100 * k, padding=0)),
-                            ("zoom", lambda k: vb.setXRange(9_000 + k, 10_000 + k, padding=0)),
-                            ("cursor", lambda k: w.cursores.linhas[0][0].setValue(5_000 + 1_000 * k))):
+        for nome, mexer in (
+            ("pan", lambda k: vb.setXRange(x0 + 100 * k, x1 + 100 * k, padding=0)),
+            ("zoom", lambda k: vb.setXRange(9_000 + k, 10_000 + k, padding=0)),
+            ("cursor", lambda k: w.cursores.linhas[0][0].setValue(5_000 + 1_000 * k)),
+        ):
             quadros = []
             for k in range(30):
                 inicio = time.perf_counter()
@@ -259,8 +273,13 @@ def captura_longa(tmp_path_factory):
 
     caminho = tmp_path_factory.mktemp("longa") / "placa_simulada.bin"
     # o bloco do firmware: o conftest diminui o das capturas simuladas para os outros testes
-    return gravar_captura(caminho, inicio=time.time(), blocos=BLOCOS_DA_CAPTURA_LONGA, sistema=Sistema("", "", ""),
-                          amostras_por_bloco=AMOSTRAS_POR_BLOCO_DO_FIRMWARE)
+    return gravar_captura(
+        caminho,
+        inicio=time.time(),
+        blocos=BLOCOS_DA_CAPTURA_LONGA,
+        sistema=Sistema("", "", ""),
+        amostras_por_bloco=AMOSTRAS_POR_BLOCO_DO_FIRMWARE,
+    )
 
 
 def _trecho(captura, canal):
@@ -306,10 +325,14 @@ def test_f7_as_analises_numa_captura_longa(request, captura_longa):
         return d
 
     assert medir("instrumento", instrumento).n == ins.MAXIMO_DE_CICLOS
-    medir("rejeitar_af", lambda: ins.disparos_do_trecho(v, 0.0, "subindo", 0.5, antes, depois,
-                                                         rejeitar_af_hz=ins.CORTE_DO_REJEITAR_AF_HZ))
+    medir(
+        "rejeitar_af",
+        lambda: ins.disparos_do_trecho(
+            v, 0.0, "subindo", 0.5, antes, depois, rejeitar_af_hz=ins.CORTE_DO_REJEITAR_AF_HZ
+        ),
+    )
     texto = ", ".join(f"{k}: {s:.2f} s" for k, s in medidas.items())
-    request.node.add_report_section("call", "tempos", f"{n} amostras por canal; {texto}")      # pytest -rP mostra
+    request.node.add_report_section("call", "tempos", f"{n} amostras por canal; {texto}")  # pytest -rP mostra
     assert indices.n_janelas > 700, texto
     assert n / medidas["indices"] > 4e6 and n / medidas["eventos"] > 4e6, texto
     assert n / medidas["transferencia"] > 12e6, texto
@@ -347,19 +370,22 @@ def test_f7_a_tela_leve_durante_a_qualidade(request, captura_longa, monkeypatch,
     item = next(iter(vista.itens.values()))
     canal = fonte.canal(1)
     app = QApplication.instance()
-    navegar.percorrer_zoom(app, vista.grafico, item, len(canal.amostras), canal.taxa_hz)     # aquece
+    navegar.percorrer_zoom(app, vista.grafico, item, len(canal.amostras), canal.taxa_hz)  # aquece
     captura = api.abrir_captura(captura_longa)
-    tarefa = janela.tarefas.iniciar("Qualidade", lambda progresso, cancelado: q.indices(
-        _trecho(captura, 1), progresso=progresso, cancelado=cancelado))
+    tarefa = janela.tarefas.iniciar(
+        "Qualidade",
+        lambda progresso, cancelado: q.indices(_trecho(captura, 1), progresso=progresso, cancelado=cancelado),
+    )
     qtbot.wait(200)
     durante = navegar.resumo_dos_quadros(
-        navegar.percorrer_zoom(app, vista.grafico, item, len(canal.amostras), canal.taxa_hz))
+        navegar.percorrer_zoom(app, vista.grafico, item, len(canal.amostras), canal.taxa_hz)
+    )
     rodando = tarefa.ativa
     qtbot.waitUntil(lambda: not tarefa.ativa, timeout=120_000)
     janela.projeto.pilha.setClean()
     janela.close()
     janela.deleteLater()
     texto = f"durante: mediana {durante[0] * 1e3:.1f} ms, p95 {durante[1] * 1e3:.1f} ms"
-    request.node.add_report_section("call", "quadros", texto)          # pytest -rP mostra
+    request.node.add_report_section("call", "quadros", texto)  # pytest -rP mostra
     assert rodando, "a conta terminou antes do percurso: a medida não vale"
     assert durante[1] <= 0.016, texto

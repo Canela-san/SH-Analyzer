@@ -80,7 +80,7 @@ def _cancelar(dono: QObject, nome: str) -> None:
     anterior = dono.findChild(QAbstractAnimation, _PREFIXO + nome, Qt.FindChildOption.FindDirectChildrenOnly)
     if anterior is not None:
         anterior.stop()
-        anterior.setObjectName("")                      # a próxima busca não a acha mais
+        anterior.setObjectName("")  # a próxima busca não a acha mais
         anterior.deleteLater()
 
 
@@ -92,8 +92,15 @@ def em_andamento(dono: QObject, nome: str) -> QAbstractAnimation | None:
     return None
 
 
-def _comecar(animacao: QVariantAnimation, nome: str, de: Any, para: Any, duracao: str | int,
-             curva: QEasingCurve.Type | QEasingCurve, ao_terminar: Callable[[], None] | None) -> QVariantAnimation:
+def _comecar(
+    animacao: QVariantAnimation,
+    nome: str,
+    de: Any,
+    para: Any,
+    duracao: str | int,
+    curva: QEasingCurve.Type | QEasingCurve,
+    ao_terminar: Callable[[], None] | None,
+) -> QVariantAnimation:
     animacao.setObjectName(_PREFIXO + nome)
     animacao.setDuration(_ms(duracao))
     animacao.setStartValue(de)
@@ -105,9 +112,15 @@ def _comecar(animacao: QVariantAnimation, nome: str, de: Any, para: Any, duracao
     return animacao
 
 
-def animar(obj: QObject, propriedade: str, de: Any, para: Any, duracao: str | int = "medio",
-           curva: QEasingCurve.Type | QEasingCurve = ENTRADA,
-           ao_terminar: Callable[[], None] | None = None) -> QPropertyAnimation | None:
+def animar(
+    obj: QObject,
+    propriedade: str,
+    de: Any,
+    para: Any,
+    duracao: str | int = "medio",
+    curva: QEasingCurve.Type | QEasingCurve = ENTRADA,
+    ao_terminar: Callable[[], None] | None = None,
+) -> QPropertyAnimation | None:
     """Leva a propriedade Qt ``propriedade`` de ``obj`` de ``de`` a ``para``. Sem animação (:func:`sem_animacao`),
     aplica ``para`` e chama ``ao_terminar`` na hora, e devolve ``None``. ``de=None`` parte do valor atual."""
     _cancelar(obj, propriedade)
@@ -117,13 +130,21 @@ def animar(obj: QObject, propriedade: str, de: Any, para: Any, duracao: str | in
             ao_terminar()
         return None
     animacao = QPropertyAnimation(obj, propriedade.encode(), obj)
-    return _comecar(animacao, propriedade, obj.property(propriedade) if de is None else de, para, duracao, curva,
-                    ao_terminar)
+    return _comecar(
+        animacao, propriedade, obj.property(propriedade) if de is None else de, para, duracao, curva, ao_terminar
+    )
 
 
-def variar(dono: QObject, nome: str, de: Any, para: Any, ao_mudar: Callable[[Any], None],
-           duracao: str | int = "medio", curva: QEasingCurve.Type | QEasingCurve = ENTRADA,
-           ao_terminar: Callable[[], None] | None = None) -> QVariantAnimation | None:
+def variar(
+    dono: QObject,
+    nome: str,
+    de: Any,
+    para: Any,
+    ao_mudar: Callable[[Any], None],
+    duracao: str | int = "medio",
+    curva: QEasingCurve.Type | QEasingCurve = ENTRADA,
+    ao_terminar: Callable[[], None] | None = None,
+) -> QVariantAnimation | None:
     """Como :func:`animar`, para o que não é uma propriedade Qt: ``ao_mudar(valor)`` a cada quadro (o intervalo de uma
     ``ViewBox``, a imagem do :class:`Instantaneo`). Sem animação, ``ao_mudar(para)`` e ``ao_terminar`` na hora."""
     _cancelar(dono, nome)
@@ -154,8 +175,12 @@ def imagem_de(widget: QWidget) -> QPixmap:
         if isinstance(tela, QImage) and not tela.isNull():
             dpr = tela.devicePixelRatio()
             canto = widget.mapTo(janela, QPoint(0, 0))
-            recorte = QRect(round(canto.x() * dpr), round(canto.y() * dpr), round(widget.width() * dpr),
-                            round(widget.height() * dpr))
+            recorte = QRect(
+                round(canto.x() * dpr),
+                round(canto.y() * dpr),
+                round(widget.width() * dpr),
+                round(widget.height() * dpr),
+            )
             if tela.rect().contains(recorte):
                 copia = QPixmap.fromImage(tela.copy(recorte))
                 copia.setDevicePixelRatio(dpr)
@@ -164,7 +189,7 @@ def imagem_de(widget: QWidget) -> QPixmap:
 
 
 def _tem_opengl(janela: QWidget) -> bool:
-    gl = sys.modules.get("PySide6.QtOpenGLWidgets")           # sem o módulo carregado, nenhum widget é de OpenGL
+    gl = sys.modules.get("PySide6.QtOpenGLWidgets")  # sem o módulo carregado, nenhum widget é de OpenGL
     return gl is not None and janela.findChild(gl.QOpenGLWidget) is not None
 
 
@@ -181,8 +206,8 @@ class AparecerEsmaecendo:
     QDialog)``. O ``showEvent`` chega antes de a janela ser mapeada, então ela nunca aparece opaca antes do esmaecer."""
 
     def showEvent(self, evento) -> None:
-        super().showEvent(evento)                       # type: ignore[misc]
-        aparecer(self)                                  # type: ignore[arg-type]
+        super().showEvent(evento)  # type: ignore[misc]
+        aparecer(self)  # type: ignore[arg-type]
 
 
 class Instantaneo(QWidget):
@@ -194,13 +219,16 @@ class Instantaneo(QWidget):
     1 920 px) e o widget de baixo não se repinta. Sem ele, o de baixo se repinta a cada quadro (~27 ms numa página com
     gráficos): só para widgets pequenos. Sem ``QGraphicsEffect`` nos dois casos."""
 
-    def __init__(self, alvo: QWidget, pai: QWidget | None = None, imagem: QPixmap | None = None,
-                 fundo: QPixmap | None = None):
+    def __init__(
+        self, alvo: QWidget, pai: QWidget | None = None, imagem: QPixmap | None = None, fundo: QPixmap | None = None
+    ):
         pai = pai or alvo.parentWidget()
         super().__init__(pai)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent if fundo is not None
-                          else Qt.WidgetAttribute.WA_NoSystemBackground, True)
+        self.setAttribute(
+            Qt.WidgetAttribute.WA_OpaquePaintEvent if fundo is not None else Qt.WidgetAttribute.WA_NoSystemBackground,
+            True,
+        )
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.imagem = imagem if imagem is not None else imagem_de(alvo)
         self.fundo = fundo
@@ -212,8 +240,12 @@ class Instantaneo(QWidget):
         self.show()
         self.raise_()
 
-    def sumir(self, deslocar: QPointF | None = None, duracao: str | int = TROCA_MS,
-              curva: QEasingCurve.Type | QEasingCurve = CURVA_DA_TROCA) -> None:
+    def sumir(
+        self,
+        deslocar: QPointF | None = None,
+        duracao: str | int = TROCA_MS,
+        curva: QEasingCurve.Type | QEasingCurve = CURVA_DA_TROCA,
+    ) -> None:
         """Esmaece até sumir, deslizando ``deslocar`` px, e se apaga."""
         alvo = QPointF() if deslocar is None else deslocar
 
@@ -257,7 +289,7 @@ def trocar_pagina(pilha: QStackedWidget, nova: QWidget, direcao: int = 0) -> Ins
         pilha.setCurrentWidget(nova)
         return None
     for anterior in pilha.findChildren(Instantaneo, options=Qt.FindChildOption.FindDirectChildrenOnly):
-        anterior.terminar()                     # uma troca no meio da outra: a de antes some
+        anterior.terminar()  # uma troca no meio da outra: a de antes some
     imagem = imagem_de(antiga)
     pilha.setCurrentWidget(nova)
     return esmaecer_a_que_saiu(imagem, nova, direcao)
@@ -269,7 +301,7 @@ def esmaecer_a_que_saiu(imagem: QPixmap, nova: QWidget, direcao: int = 0) -> Ins
     imagem (o ``grab()``) e não se repinta durante a animação."""
     pai = nova.parentWidget()
     if pai is not None and pai.layout() is not None:
-        pai.layout().activate()                     # a geometria final de ``nova`` antes da imagem dela
+        pai.layout().activate()  # a geometria final de ``nova`` antes da imagem dela
     cobertura = Instantaneo(nova, pai, imagem=imagem, fundo=nova.grab())
     passo = float(DESLOCAMENTO_DA_TROCA)
     cobertura.sumir(QPointF(-passo if direcao > 0 else passo if direcao < 0 else 0.0, 0.0 if direcao else passo))

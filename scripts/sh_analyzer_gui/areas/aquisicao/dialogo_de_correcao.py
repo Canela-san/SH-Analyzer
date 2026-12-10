@@ -75,8 +75,11 @@ class DialogoDeCorrecao(AparecerEsmaecendo, QDialog):
         mostrar.setCheckable(True)
         mostrar.setToolTip(traduzir("Mostrar a senha"))
         IconeDoTema(mostrar, "olho", "texto2", papel_ligado="acento")
-        mostrar.toggled.connect(lambda ligado: self.campo_senha.setEchoMode(
-            QLineEdit.EchoMode.Normal if ligado else QLineEdit.EchoMode.Password))
+        mostrar.toggled.connect(
+            lambda ligado: self.campo_senha.setEchoMode(
+                QLineEdit.EchoMode.Normal if ligado else QLineEdit.EchoMode.Password
+            )
+        )
         self.campo_senha.addAction(mostrar, QLineEdit.ActionPosition.TrailingPosition)
         self.guardar = QCheckBox(traduzir("Guardar a senha no cofre do sistema"))
         self.guardar.setObjectName("guardar_senha_do_sudo")
@@ -115,8 +118,15 @@ class DialogoDeCorrecao(AparecerEsmaecendo, QDialog):
         coluna.setContentsMargins(24, 20, 24, 18)
         coluna.setSpacing(12)
         coluna.setSizeConstraint(QVBoxLayout.SizeConstraint.SetFixedSize)
-        for widget in (self.titulo, self.explicacao, self.comando, self.caixa_da_senha, self.a_cada_conexao,
-                       self.mensagem, self.barra):
+        for widget in (
+            self.titulo,
+            self.explicacao,
+            self.comando,
+            self.caixa_da_senha,
+            self.a_cada_conexao,
+            self.mensagem,
+            self.barra,
+        ):
             widget.setFixedWidth(LARGURA - 48)
             coluna.addWidget(widget)
         coluna.addLayout(botoes)
@@ -129,30 +139,44 @@ class DialogoDeCorrecao(AparecerEsmaecendo, QDialog):
             errados = e.pinos_errados if e is not None else []
             self.setWindowTitle(traduzir("Os pinos da PRU"))
             self.titulo.setText(traduzir("Pôr os pinos no modo da PRU"))
-            self.explicacao.setText(traduzir(
-                "Roda o config-pin em {}, como o setup.sh faz. Não pede senha e não reinicia nada (o ler_adc também "
-                "tenta isso ao capturar).").format(_lista(errados)))
-            self.confirmar.setText(traduzir("Pôr {} no modo da PRU").format(_lista(errados)) if len(errados) <= 2
-                                   else traduzir("Pôr os {} pinos no modo da PRU").format(len(errados)))
+            self.explicacao.setText(
+                traduzir(
+                    "Roda o config-pin em {}, como o setup.sh faz. Não pede senha e não reinicia nada (o ler_adc também "
+                    "tenta isso ao capturar)."
+                ).format(_lista(errados))
+            )
+            self.confirmar.setText(
+                traduzir("Pôr {} no modo da PRU").format(_lista(errados))
+                if len(errados) <= 2
+                else traduzir("Pôr os {} pinos no modo da PRU").format(len(errados))
+            )
             return
         if self.nome == "pru":
             self.setWindowTitle(traduzir("O firmware da PRU"))
             self.titulo.setText(traduzir("Recarregar o firmware da PRU"))
-            self.explicacao.setText(traduzir(
-                "Instala o fw_pru.out compilado na pasta do firmware como o da PRU0 (/lib/firmware/am335x-pru0-fw), põe "
-                "os pinos no modo dela e a liga de novo, como o setup.sh faz, sem compilar. Roda como root, pelo sudo; "
-                "a senha vai só pelo stdin, para um arquivo na RAM da placa que some em seguida."))
+            self.explicacao.setText(
+                traduzir(
+                    "Instala o fw_pru.out compilado na pasta do firmware como o da PRU0 (/lib/firmware/am335x-pru0-fw), põe "
+                    "os pinos no modo dela e a liga de novo, como o setup.sh faz, sem compilar. Roda como root, pelo sudo; "
+                    "a senha vai só pelo stdin, para um arquivo na RAM da placa que some em seguida."
+                )
+            )
             self.confirmar.setText(traduzir("Recarregar a PRU"))
             return
         self.setWindowTitle(traduzir("O relógio da placa"))
         self.titulo.setText(traduzir("Acertar o relógio da placa"))
         relogio = e.relogio if e is not None else None
-        agora = traduzir(" Agora, ela está {} do computador.").format(texto_da_diferenca(relogio.diferenca_s())) \
-            if relogio is not None else ""
-        self.explicacao.setText(traduzir(
-            "A hora da placa passa a ser a deste computador, com a precisão do enlace (cerca de 1 ms no USB).{} Roda "
-            "como root, pelo sudo; a senha vai só pelo stdin, para um arquivo na RAM da placa que some em seguida.").format(
-            agora))
+        agora = (
+            traduzir(" Agora, ela está {} do computador.").format(texto_da_diferenca(relogio.diferenca_s()))
+            if relogio is not None
+            else ""
+        )
+        self.explicacao.setText(
+            traduzir(
+                "A hora da placa passa a ser a deste computador, com a precisão do enlace (cerca de 1 ms no USB).{} Roda "
+                "como root, pelo sudo; a senha vai só pelo stdin, para um arquivo na RAM da placa que some em seguida."
+            ).format(agora)
+        )
         self.confirmar.setText(traduzir("Acertar o relógio"))
 
     def _confirmar(self) -> None:
@@ -173,7 +197,7 @@ class DialogoDeCorrecao(AparecerEsmaecendo, QDialog):
         if self.caixa_da_senha.isVisible() and not senha:
             self.campo_senha.setFocus()
             return
-        self.campo_senha.clear()                         # a senha não fica no campo
+        self.campo_senha.clear()  # a senha não fica no campo
         self.saude.acertar_relogio(senha, guardar=self.guardar.isChecked())
 
     def _correcao_mudou(self) -> None:
@@ -193,8 +217,11 @@ class DialogoDeCorrecao(AparecerEsmaecendo, QDialog):
         if correcao.estado in ("senha_recusada", "falhou"):
             self.mensagem.setText(frase(correcao.mensagem))
         elif correcao.estado == "precisa_da_senha":
-            self.mensagem.setText(traduzir("A placa pede a senha do sudo (a do usuário dela): esta sessão e o cofre do "
-                                           "sistema não a têm."))
+            self.mensagem.setText(
+                traduzir(
+                    "A placa pede a senha do sudo (a do usuário dela): esta sessão e o cofre do sistema não a têm."
+                )
+            )
         self.mensagem.setVisible(correcao.estado in ("senha_recusada", "falhou", "precisa_da_senha"))
         self.mensagem.setObjectName("texto_mudo" if correcao.estado == "precisa_da_senha" else "erro_do_dialogo")
         repolir(self.mensagem)

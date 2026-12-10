@@ -24,7 +24,7 @@ from sh_placa import capturas_simuladas, chaves  # noqa: E402
 from sh_placa.descoberta import Descoberta, FonteSimulador  # noqa: E402
 
 ESPERA_MS = 30_000
-TENSAO = 1                                    # o canal 1 das capturas simuladas (o 0 é a corrente)
+TENSAO = 1  # o canal 1 das capturas simuladas (o 0 é a corrente)
 
 
 @pytest.fixture
@@ -33,7 +33,7 @@ def janela(qapp, config_limpa, qtbot, tmp_path, monkeypatch):
     de 2¹⁶ amostras por bloco: 0,33 s por canal nas de dois blocos, o bastante para o espectro."""
     monkeypatch.setenv("DADOS", str(tmp_path / "dados"))
     monkeypatch.setattr(capturas_simuladas, "BLOCO_DAS_CAPTURAS", 1 << 16)
-    monkeypatch.setattr(chaves, "CofreDeSenhas", CofreFalso)          # o cofre de quem desenvolve fica de fora
+    monkeypatch.setattr(chaves, "CofreDeSenhas", CofreFalso)  # o cofre de quem desenvolve fica de fora
     criar_aplicacao([], tema="escuro")
     j = JanelaPrincipal()
     j.controle.dialogos = DialogosFalsos()
@@ -61,8 +61,16 @@ def secao(area, nome) -> None:
 
 def esperar_a_placa(qtbot, janela, cenario) -> None:
     c, s = janela.conexao_da_placa, janela.saude_da_placa
-    qtbot.waitUntil(lambda: c.estado == "conectada" and c.cenario == cenario and s.saude is not None
-                    and s.capturas is not None and not s.conferindo, timeout=ESPERA_MS)
+    qtbot.waitUntil(
+        lambda: (
+            c.estado == "conectada"
+            and c.cenario == cenario
+            and s.saude is not None
+            and s.capturas is not None
+            and not s.conferindo
+        ),
+        timeout=ESPERA_MS,
+    )
 
 
 def test_da_placa_achada_a_captura_aberta_na_analise(janela, qtbot):
@@ -101,7 +109,7 @@ def test_da_placa_achada_a_captura_aberta_na_analise(janela, qtbot):
     v.linhas["relogio"].acao.click()
     dialogo = area.dialogo_de_correcao
     qtbot.waitUntil(dialogo.isVisible, timeout=ESPERA_MS)
-    assert not dialogo.caixa_da_senha.isVisible()                    # o sudo da placa simulada: a senha da imagem
+    assert not dialogo.caixa_da_senha.isVisible()  # o sudo da placa simulada: a senha da imagem
     dialogo.confirmar.click()
     qtbot.waitUntil(lambda: not dialogo.isVisible(), timeout=ESPERA_MS)
     qtbot.waitUntil(lambda: saude.relogio_acertado is not None and not saude.conferindo, timeout=ESPERA_MS)
@@ -117,8 +125,10 @@ def test_da_placa_achada_a_captura_aberta_na_analise(janela, qtbot):
     assert arquivos.selecionadas() == [rede] and arquivos.transferir.isEnabled()
     arquivos.transferir.click()
     t = area.transferencias
-    qtbot.waitUntil(lambda: (i := t.item_de(rede)) is not None and i.estado in ("conferida", "corrompida", "falhou"),
-                    timeout=ESPERA_MS)
+    qtbot.waitUntil(
+        lambda: (i := t.item_de(rede)) is not None and i.estado in ("conferida", "corrompida", "falhou"),
+        timeout=ESPERA_MS,
+    )
     item = t.item_de(rede)
     assert (item.estado, item.como) == ("conferida", "crc32")
     original = conexao._sessao.simulador.home / "firmware" / rede.arquivo
@@ -146,8 +156,9 @@ def test_da_placa_achada_a_captura_aberta_na_analise(janela, qtbot):
     janela.acoes["espectro"].trigger()
     espectro = janela.area.widget_da_vista(janela.vista_ativa())
     espectro.trecho.botao(2).click()
-    qtbot.waitUntil(lambda: bool(espectro.resultados) and espectro.opcoes_calculadas == espectro.opcoes,
-                    timeout=ESPERA_MS)
+    qtbot.waitUntil(
+        lambda: bool(espectro.resultados) and espectro.opcoes_calculadas == espectro.opcoes, timeout=ESPERA_MS
+    )
     e = espectro.resultados[0].espectro
     f, db = np.asarray(e.freqs_hz), np.asarray(e.db)
 
@@ -155,6 +166,6 @@ def test_da_placa_achada_a_captura_aberta_na_analise(janela, qtbot):
         return db[(f > f0 - largura) & (f < f0 + largura)].max()
 
     piso = np.median(db[(f > 50_000) & (f < 60_000)])
-    assert abs(f[np.argmax(db)] - 60.0) < 1.0                        # a rede é o maior pico
+    assert abs(f[np.argmax(db)] - 60.0) < 1.0  # a rede é o maior pico
     for f0, largura in ((16_000, 300), (40_000, 1_600), (72_000, 300)):
-        assert pico(f0, largura) - piso > 25, f0                     # os supraharmônicos da placa simulada
+        assert pico(f0, largura) - piso > 25, f0  # os supraharmônicos da placa simulada

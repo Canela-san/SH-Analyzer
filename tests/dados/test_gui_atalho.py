@@ -23,7 +23,7 @@ def test_instalar_grava_o_desktop_com_o_nome_do_app_id_e_o_icone(tmp_path):
     assert icone.read_bytes() == original
     campos = ler(desktop)
     assert campos["Type"] == "Application" and campos["Name"] == "SH-Analyzer"
-    assert campos["Icon"] == str(icone)                                  # o caminho completo: vale em qualquer painel
+    assert campos["Icon"] == str(icone)  # o caminho completo: vale em qualquer painel
     assert campos["Exec"] == "/opt/sh/python -m sh_analyzer_gui %f"
     assert not list(desktop.parent.glob("*.tmp"))
 
@@ -33,6 +33,7 @@ def test_a_classe_da_janela_e_o_nome_do_aplicativo(tmp_path):
     do Qt (o ``QSettings``). Só este teste depende dele."""
     pytest.importorskip("PySide6")
     from sh_analyzer_gui.configuracao import APLICATIVO
+
     desktop, _icone = atalho.instalar(tmp_path, ["/opt/sh/python", "-m", "sh_analyzer_gui"])
     assert ler(desktop)["StartupWMClass"] == APLICATIVO
 
@@ -47,8 +48,8 @@ def test_o_desktop_passa_no_validador(tmp_path):
 def test_os_argumentos_do_exec_seguem_a_especificacao():
     assert atalho._argumento("/usr/bin/uv") == "/usr/bin/uv"
     assert atalho._argumento("/caminho com espaço/uv") == '"/caminho com espaço/uv"'
-    assert atalho._argumento('a"b$c') == '"a\\\\"b\\\\$c"'                # escapado nas aspas, e de novo no arquivo
-    assert atalho._argumento("100%") == "100%%"                          # % é o começo de um código de campo
+    assert atalho._argumento('a"b$c') == '"a\\\\"b\\\\$c"'  # escapado nas aspas, e de novo no arquivo
+    assert atalho._argumento("100%") == "100%%"  # % é o começo de um código de campo
 
 
 def test_o_comando_desta_copia_abre_pelo_uv_com_a_interface(monkeypatch):
@@ -89,7 +90,7 @@ def test_o_tipo_dos_projetos(tmp_path):
 
 def test_com_o_atalho_do_sistema_o_do_usuario_nao_e_gravado(tmp_path, monkeypatch, capsys):
     """Instalado pelo ``.deb``, o ``--instalar-atalho`` não grava a cópia em ``~/.local`` (dois ícones no menu)."""
-    pytest.importorskip("PySide6")                                  # o app.py é o da interface
+    pytest.importorskip("PySide6")  # o app.py é o da interface
     from sh_analyzer_gui import app
 
     sistema = tmp_path / "sistema.desktop"

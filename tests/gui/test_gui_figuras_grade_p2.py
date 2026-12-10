@@ -40,15 +40,22 @@ def _foto(caminho, largura=60, altura=30):
 
 def test_o_vao_as_celulas_vazias_e_o_painel_de_imagem(tmp_path):
     foto = _foto(tmp_path / "bancada.png")
-    f = Figura("f", "Grade", "ieee_2", linhas=2, colunas=2, pesos_das_colunas=(2.0, 1.0), vao_mm=6.0,
-               paineis=(Painel("a", 0, 0, vista="t"), Painel("b", 0, 1, imagem=str(foto)), Painel("c", 1, 0,
-                                                                                              vista="t")))
+    f = Figura(
+        "f",
+        "Grade",
+        "ieee_2",
+        linhas=2,
+        colunas=2,
+        pesos_das_colunas=(2.0, 1.0),
+        vao_mm=6.0,
+        paineis=(Painel("a", 0, 0, vista="t"), Painel("b", 0, 1, imagem=str(foto)), Painel("c", 1, 0, vista="t")),
+    )
     assert fig.de_dict(fig.para_dict(f, lambda v: {}), "f", lambda d, o: None) == f
     for ruim in ({"vao_mm": -1.0}, {"vao_mm": 99.0}):
         with pytest.raises(FiguraInvalida):
             f.com(**ruim)
     with pytest.raises(FiguraInvalida):
-        Painel("x", imagem="foto.png", vista="v")                 # a imagem ou a vista
+        Painel("x", imagem="foto.png", vista="v")  # a imagem ou a vista
     # A célula vazia de propósito: a de baixo à direita, pelos pesos.
     assert edicao.celulas_vazias(f) == [pytest.approx((2 / 3, 0.5, 1.0, 1.0))]
     pagina = _desenhada(f)
@@ -56,12 +63,15 @@ def test_o_vao_as_celulas_vazias_e_o_painel_de_imagem(tmp_path):
     assert imagem_b.get_array().shape[:2] == (30, 60) and not pagina.grupos["b"][0].axison
     # O vão mais largo afasta os painéis.
     junto = _desenhada(f.com(vao_mm=0.0))
+
     def folga(p):
         return p.grupos["b"][0].get_position().x0 - p.grupos["a"][0].get_position().x1
+
     assert folga(pagina) > folga(junto)
     # Sem o arquivo: o aviso no painel, e a página sai.
-    sem = _desenhada(f.com(paineis=(*f.paineis[:1], Painel("b", 0, 1, imagem=str(tmp_path / "sumiu.png")),
-                                    f.paineis[2])))
+    sem = _desenhada(
+        f.com(paineis=(*f.paineis[:1], Painel("b", 0, 1, imagem=str(tmp_path / "sumiu.png")), f.paineis[2]))
+    )
     assert [t.get_text() for t in sem.grupos["b"][0].texts] == ["Imagem não encontrada: sumiu.png"]
 
 
@@ -75,31 +85,37 @@ def test_a_reducao_guardada(monkeypatch):
     dd.desenhar(f, VISTAS, dados, dpi=100).pixels()
     primeira = len(chamadas)
     assert primeira and dd._REDUZIDAS
-    dd.desenhar(f.com(nome="Outro nome"), VISTAS, dados, dpi=100).pixels()       # as mesmas colunas: da memória
+    dd.desenhar(f.com(nome="Outro nome"), VISTAS, dados, dpi=100).pixels()  # as mesmas colunas: da memória
     assert len(chamadas) == primeira
 
 
 def test_o_verificador_acusa_e_corrige():
     estilo = Estilo(marcas_pt=6.0, linha_pt=0.3, eixo_pt=0.3)
-    f = Figura("f", "Conferir", "ieee_2", colunas=2, estilo=estilo,
-               paineis=(Painel("a", 0, 0, vista="v"), Painel("b", 0, 1, vista="t")),
-               textos=(TextoLivre("n1", "Nota em cima", 0.3, 0.5), TextoLivre("n2", "Nota em cima", 0.3, 0.5)))
+    f = Figura(
+        "f",
+        "Conferir",
+        "ieee_2",
+        colunas=2,
+        estilo=estilo,
+        paineis=(Painel("a", 0, 0, vista="v"), Painel("b", 0, 1, vista="t")),
+        textos=(TextoLivre("n1", "Nota em cima", 0.3, 0.5), TextoLivre("n2", "Nota em cima", 0.3, 0.5)),
+    )
     avisos = vf.verificar(_desenhada(f), f, [OpcoesDeExportacao("png", 150.0)])
     tipos = {a.tipo for a in avisos}
     assert {"letra", "linha", "raster", "cores", "sobreposicao", "unidade"} <= tipos
     letra = next(a for a in avisos if a.tipo == "letra")
     assert "6 pt" in letra.texto and "8 pt" in letra.texto and letra.conserto == "figura"
     assert next(a for a in avisos if a.tipo == "raster").conserto == "exportacao"
-    assert any("«Valor»" in a.texto for a in avisos if a.tipo == "unidade")     # a tensão e a corrente num eixo
+    assert any("«Valor»" in a.texto for a in avisos if a.tipo == "unidade")  # a tensão e a corrente num eixo
     for aviso in avisos:
         f = vf.corrigir(f, aviso) or f
     assert (f.estilo.marcas_pt, f.estilo.linha_pt, f.estilo.eixo_pt) == (8.0, 0.5, 0.5)
-    assert f.estilo.paleta == "cinza"                    # o IEEE se imprime: os tons e os tracejados
+    assert f.estilo.paleta == "cinza"  # o IEEE se imprime: os tons e os tracejados
     depois = {a.tipo for a in vf.verificar(_desenhada(f), f)}
     assert not depois & {"letra", "linha", "raster", "cores"}
     # O slide: sem o mínimo de dpi e sem o cinza; a letra de 14 pt.
     slide = Figura("s", "Slide", "slide", paineis=(Painel("a", vista="v"),))
-    slide = slide.com(estilo=replace(slide.estilo, marcas_pt=12.0))           # o modelo do slide já sai em 14 pt
+    slide = slide.com(estilo=replace(slide.estilo, marcas_pt=12.0))  # o modelo do slide já sai em 14 pt
     avisos = vf.verificar(_desenhada(slide, dpi=50), slide, [OpcoesDeExportacao("png", 150.0)])
     assert not any(a.tipo in ("raster", "cores") for a in avisos)
     assert any("12 pt" in a.texto and "14 pt" in a.texto for a in avisos)
@@ -112,7 +128,7 @@ def test_a_foto_pequena_no_painel_de_imagem(tmp_path):
     avisos = vf.verificar(_desenhada(f), f)
     (raster,) = [a for a in avisos if a.tipo == "raster"]
     assert raster.painel == "a" and not raster.conserto
-    assert not any(a.tipo == "unidade" for a in avisos)              # a imagem não tem eixos
+    assert not any(a.tipo == "unidade" for a in avisos)  # a imagem não tem eixos
 
 
 def test_a_conferencia_as_passadas_a_imagem_e_a_lista(janela, qtbot, tmp_path):  # noqa: F811
@@ -122,7 +138,7 @@ def test_a_conferencia_as_passadas_a_imagem_e_a_lista(janela, qtbot, tmp_path): 
     assert conferencia.avisos and conferencia.cabeca.text().startswith("Conferência")
     letra = next(a for a in conferencia.avisos if a.tipo == "letra")
     altura = conferencia.height()
-    conferencia.abrir()                                   # a lista por cima: a linha não muda de altura
+    conferencia.abrir()  # a lista por cima: a linha não muda de altura
     assert conferencia.corpo.isVisible() and conferencia.height() == altura
     linha = conferencia.findChild(QWidget, f"aviso_{letra.tipo}")
     passos = pilha.index()

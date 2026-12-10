@@ -41,8 +41,14 @@ def _no_viewport(w, caixa, x, y) -> QPoint:
     return w.grafico.mapFromScene(caixa.mapViewToScene(QPointF(x, y)))
 
 
-def _mouse(w, tipo, ponto: QPoint, botoes=Qt.MouseButton.LeftButton, botao=Qt.MouseButton.LeftButton,
-           modificadores=Qt.KeyboardModifier.NoModifier):
+def _mouse(
+    w,
+    tipo,
+    ponto: QPoint,
+    botoes=Qt.MouseButton.LeftButton,
+    botao=Qt.MouseButton.LeftButton,
+    modificadores=Qt.KeyboardModifier.NoModifier,
+):
     viewport = w.grafico.viewport()
     evento = QMouseEvent(tipo, QPointF(ponto), QPointF(viewport.mapToGlobal(ponto)), botao, botoes, modificadores)
     QApplication.sendEvent(viewport, evento)
@@ -52,11 +58,15 @@ def _arrastar(qtbot, w, de: QPoint, para: QPoint, passos: int = 8, modificadores
     _mouse(w, QEvent.Type.MouseMove, de, botoes=Qt.MouseButton.NoButton, botao=Qt.MouseButton.NoButton)
     _mouse(w, QEvent.Type.MouseButtonPress, de, modificadores=modificadores)
     for k in range(1, passos + 1):
-        QTest.qWait(12)                      # o PyQtGraph ignora mais de 100 movimentos por segundo
+        QTest.qWait(12)  # o PyQtGraph ignora mais de 100 movimentos por segundo
         f = k / passos
-        _mouse(w, QEvent.Type.MouseMove, QPoint(round(de.x() + f * (para.x() - de.x())),
-                                                round(de.y() + f * (para.y() - de.y()))),
-               botao=Qt.MouseButton.NoButton, modificadores=modificadores)
+        _mouse(
+            w,
+            QEvent.Type.MouseMove,
+            QPoint(round(de.x() + f * (para.x() - de.x())), round(de.y() + f * (para.y() - de.y()))),
+            botao=Qt.MouseButton.NoButton,
+            modificadores=modificadores,
+        )
     _mouse(w, QEvent.Type.MouseButtonRelease, para, botoes=Qt.MouseButton.NoButton, modificadores=modificadores)
     qtbot.wait(10)
 
@@ -100,16 +110,29 @@ def test_mover_puxar_o_alvo_da_seta_e_esticar_pelas_alcas(vista_aberta, qtbot):
     antes, passos = vista.anotacoes, pilha.index()
     _arrastar(qtbot, w, _no_viewport(w, caixa, X(0.1), Y(0.2)), _no_viewport(w, caixa, X(0.05), Y(0.2)))
     assert vista.anotacoes == antes and pilha.index() == passos and caixa.viewRange()[0][0] > x0
-    _clicar(qtbot, w, _no_viewport(w, caixa, *(lambda v: (v[0][0] + 0.02 * (v[0][1] - v[0][0]),
-                                                          v[1][0] + 0.05 * (v[1][1] - v[1][0])))(caixa.viewRange())))
+    _clicar(
+        qtbot,
+        w,
+        _no_viewport(
+            w,
+            caixa,
+            *(lambda v: (v[0][0] + 0.02 * (v[0][1] - v[0][0]), v[1][0] + 0.05 * (v[1][1] - v[1][0])))(
+                caixa.viewRange()
+            ),
+        ),
+    )
     assert an.selecionadas == set()
 
     # A anotação travada não se move pelo mouse.
     an.escolher(("r",))
     an.travar(True)
     travado = vista.anotacoes[1]
-    _arrastar(qtbot, w, _no_viewport(w, caixa, (travado.x0 + travado.x1) / 2, (travado.y0 + travado.y1) / 2),
-              _no_viewport(w, caixa, travado.x0, travado.y0))
+    _arrastar(
+        qtbot,
+        w,
+        _no_viewport(w, caixa, (travado.x0 + travado.x1) / 2, (travado.y0 + travado.y1) / 2),
+        _no_viewport(w, caixa, travado.x0, travado.y0),
+    )
     assert vista.anotacoes[1] == travado
 
 
@@ -132,8 +155,9 @@ def test_as_ferramentas_criam_e_a_barra_fechada_nao_rabisca(vista_aberta, qtbot,
     assert an.ferramenta == "retangulo"
     _arrastar(qtbot, w, _no_viewport(w, caixa, X(0.2), Y(0.2)), _no_viewport(w, caixa, X(0.3), Y(0.4)))
     (r,) = vista.anotacoes
-    assert r.tipo == "retangulo" and (r.x0, r.x1, r.y0, r.y1) == pytest.approx((X(0.2), X(0.3), Y(0.2), Y(0.4)),
-                                                                               rel=0.03)
+    assert r.tipo == "retangulo" and (r.x0, r.x1, r.y0, r.y1) == pytest.approx(
+        (X(0.2), X(0.3), Y(0.2), Y(0.4)), rel=0.03
+    )
     assert an.selecionadas == {r.id} and an.ferramenta == "selecionar"
 
     # A seta: do alvo (o começo do arrasto) para o texto.
@@ -201,8 +225,13 @@ def test_o_estilo_pela_barra_o_texto_no_grafico_e_o_delete(vista_aberta, qtbot):
     assert vista.anotacoes[0].espessura == 0.0
 
     # O duplo clique no texto o escreve ali mesmo.
-    _mouse(w, QEvent.Type.MouseMove, _no_viewport(w, caixa, X(0.2) , Y(0.5)) + QPoint(8, -6),
-           botoes=Qt.MouseButton.NoButton, botao=Qt.MouseButton.NoButton)
+    _mouse(
+        w,
+        QEvent.Type.MouseMove,
+        _no_viewport(w, caixa, X(0.2), Y(0.5)) + QPoint(8, -6),
+        botoes=Qt.MouseButton.NoButton,
+        botao=Qt.MouseButton.NoButton,
+    )
     ponto = _no_viewport(w, caixa, X(0.2), Y(0.5)) + QPoint(8, -6)
     _clicar(qtbot, w, ponto)
     _mouse(w, QEvent.Type.MouseButtonDblClick, ponto)
@@ -227,16 +256,18 @@ def test_o_desenho_vai_e_volta_pelo_projeto_e_a_camada_desenha_todos(vista_abert
     X, Y = (lambda f: x0 + f * (x1 - x0)), (lambda f: y0 + f * (y1 - y0))
     an = w.anotacoes
     pontos = tuple((X(0.1 + 0.3 * t), Y(0.5 + 0.2 * np.sin(8 * t))) for t in np.linspace(0, 1, 40))
-    todas = [Anotacao("1", "texto", X(0.1), Y(0.9), texto="a", faixa=faixa, caixa=True, fonte=18),
-             Anotacao("2", "seta", X(0.2), Y(0.5), X(0.1), Y(0.7), faixa=faixa, ponta="aberta"),
-             Anotacao("3", "linha", X(0.3), Y(0.5), X(0.4), Y(0.7), faixa=faixa, traco="pontilhado"),
-             Anotacao("4", "regiao", X(0.4), 0.0, X(0.45), faixa=faixa, preenchimento="#22c55e"),
-             Anotacao("5", "cota", X(0.5), Y(0.2), X(0.6), faixa=faixa),
-             Anotacao("6", "retangulo", X(0.6), Y(0.6), X(0.7), Y(0.8), faixa=faixa),
-             Anotacao("7", "elipse", X(0.7), Y(0.6), X(0.8), Y(0.8), faixa=faixa, opacidade=0.5),
-             Anotacao("8", "nivel", X(0.8), Y(0.3), faixa=faixa),
-             Anotacao("9", "marcador", X(0.85), Y(0.5), faixa=faixa, forma="losango"),
-             Anotacao("10", "desenho", 0, 0, faixa=faixa, pontos=pontos, pressoes=(0.5,) * len(pontos))]
+    todas = [
+        Anotacao("1", "texto", X(0.1), Y(0.9), texto="a", faixa=faixa, caixa=True, fonte=18),
+        Anotacao("2", "seta", X(0.2), Y(0.5), X(0.1), Y(0.7), faixa=faixa, ponta="aberta"),
+        Anotacao("3", "linha", X(0.3), Y(0.5), X(0.4), Y(0.7), faixa=faixa, traco="pontilhado"),
+        Anotacao("4", "regiao", X(0.4), 0.0, X(0.45), faixa=faixa, preenchimento="#22c55e"),
+        Anotacao("5", "cota", X(0.5), Y(0.2), X(0.6), faixa=faixa),
+        Anotacao("6", "retangulo", X(0.6), Y(0.6), X(0.7), Y(0.8), faixa=faixa),
+        Anotacao("7", "elipse", X(0.7), Y(0.6), X(0.8), Y(0.8), faixa=faixa, opacidade=0.5),
+        Anotacao("8", "nivel", X(0.8), Y(0.3), faixa=faixa),
+        Anotacao("9", "marcador", X(0.85), Y(0.5), faixa=faixa, forma="losango"),
+        Anotacao("10", "desenho", 0, 0, faixa=faixa, pontos=pontos, pressoes=(0.5,) * len(pontos)),
+    ]
     for a in todas:
         an.por(a)
     camada = an.camada_da_caixa(caixa)

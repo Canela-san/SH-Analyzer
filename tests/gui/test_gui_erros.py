@@ -52,7 +52,7 @@ def test_o_log_fica_na_pasta_e_gira(tmp_path, monkeypatch):
     manipuladores = list(ligado._manipuladores)
     try:
         assert registro.caminho_do_log() == ligado.caminho == tmp_path / "log" / "sh-analyzer.log"
-        assert "Python" in ligado.caminho.read_text(encoding="utf-8")           # a linha do ambiente, no começo
+        assert "Python" in ligado.caminho.read_text(encoding="utf-8")  # a linha do ambiente, no começo
         interface = logging.getLogger("sh_analyzer_gui.teste")
         for i in range(400):
             interface.info("linha %d da interface", i)
@@ -73,7 +73,7 @@ def test_o_log_fica_na_pasta_e_gira(tmp_path, monkeypatch):
 def test_uma_pasta_que_nao_se_cria_nao_impede_de_abrir(tmp_path):
     arquivo = tmp_path / "um_arquivo"
     arquivo.write_text("")
-    ligado = registro.ligar_o_log(arquivo / "log", terminal=False, qt=False)     # dentro de um arquivo: não cria
+    ligado = registro.ligar_o_log(arquivo / "log", terminal=False, qt=False)  # dentro de um arquivo: não cria
     try:
         assert not ligado.no_arquivo and registro.caminho_do_log() is None
     finally:
@@ -91,7 +91,7 @@ def test_um_erro_repetido_nao_enche_o_log(caplog):
             except ZeroDivisionError as e:
                 erros.relatar(e, "num teste")
     registros = [r for r in caplog.records if r.name == erros.__name__]
-    assert [r.exc_info is not None for r in registros] == [True, False, False, False]   # a 1ª inteira; a 2ª, 4ª, 8ª
+    assert [r.exc_info is not None for r in registros] == [True, False, False, False]  # a 1ª inteira; a 2ª, 4ª, 8ª
     assert "8ª vez" in registros[-1].getMessage() and "divisão 7" in registros[-1].getMessage()
 
 
@@ -109,7 +109,7 @@ def test_um_erro_numa_tarefa_abre_o_dialogo_e_o_aplicativo_segue(janela, qtbot, 
     assert str(log_ligado.caminho) in d.log.text() and d.abrir_pasta.isVisible()
     d.copiar.click()
     assert QGuiApplication.clipboard().text() == d.texto() and "Python" in d.texto()
-    assert "chave que não existe" in log_ligado.caminho.read_text(encoding="utf-8")   # a pilha foi para o log
+    assert "chave que não existe" in log_ligado.caminho.read_text(encoding="utf-8")  # a pilha foi para o log
 
     # O mesmo erro de novo: conta, não abre outro diálogo.
     janela.tarefas.iniciar("Uma conta com defeito", quebrar)
@@ -139,7 +139,7 @@ def test_um_erro_esperado_fica_no_lugar_dele_sem_dialogo(janela, qtbot):
 
     tarefas = [janela.tarefas.iniciar("Motor", do_motor), janela.tarefas.iniciar("Arquivo", de_arquivo)]
     qtbot.waitUntil(lambda: all(t.estado == "falhou" for t in tarefas), timeout=5_000)
-    qtbot.wait(50)                                       # o que estivesse na fila de eventos já teria chegado
+    qtbot.wait(50)  # o que estivesse na fila de eventos já teria chegado
     assert janela.dialogo_de_erro is None
     assert tarefas[0].erro == "o corte de 300 kHz passa da Nyquist" and not tarefas[0].inesperado
     assert "sumiu.bin" in tarefas[1].erro and not tarefas[1].inesperado
@@ -149,6 +149,7 @@ def test_um_erro_esperado_fica_no_lugar_dele_sem_dialogo(janela, qtbot):
 def test_um_erro_num_slot_ou_noutra_thread_abre_o_dialogo(janela, qtbot):
     tirar = erros.instalar_ganchos()
     try:
+
         def slot_com_defeito():
             raise ValueError("um slot com defeito")
 

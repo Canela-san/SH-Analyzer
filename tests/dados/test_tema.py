@@ -41,8 +41,10 @@ def test_paleta_dos_tracos_passa_nas_regras(nome):
 
 def test_o_css_dos_mockups_e_igual_aos_tokens():
     texto = CSS.read_text(encoding="utf-8")
-    blocos = {"escuro": re.search(r':root,\s*\[data-tema="escuro"\]\s*\{(.*?)\n\}', texto, re.S).group(1),
-              "claro": re.search(r'\[data-tema="claro"\]\s*\{(.*?)\n\}', texto, re.S).group(1)}
+    blocos = {
+        "escuro": re.search(r':root,\s*\[data-tema="escuro"\]\s*\{(.*?)\n\}', texto, re.S).group(1),
+        "claro": re.search(r'\[data-tema="claro"\]\s*\{(.*?)\n\}', texto, re.S).group(1),
+    }
     for nome, bloco in blocos.items():
         css = dict(re.findall(r"--([a-z0-9-]+):\s*(#[0-9a-f]{6})\b", bloco))
         tema = TEMAS[nome]
@@ -62,7 +64,7 @@ def test_as_contas():
     assert contraste("#000000", "#ffffff") == pytest.approx(21.0)
     assert contraste("#777777", "#777777") == pytest.approx(1.0)
     assert distancia("#ff0000", "#ff0000") == pytest.approx(0.0, abs=1e-9)
-    assert distancia("#ff0000", "#00ff00", "deuteranopia") < distancia("#ff0000", "#00ff00")   # vermelho x verde
+    assert distancia("#ff0000", "#00ff00", "deuteranopia") < distancia("#ff0000", "#00ff00")  # vermelho x verde
     with pytest.raises(ValueError):
         rgb("red")
 

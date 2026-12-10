@@ -94,15 +94,16 @@ def _trechos_finitos(valores: np.ndarray, *outros: np.ndarray) -> list[tuple[int
 def _colunas_ligadas(minimos: np.ndarray, maximos: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """O trecho de cada coluna esticado até a anterior quando não encosta nela (ver :func:`_segmentos_de_coluna`)."""
     mn, mx = minimos.copy(), maximos.copy()
-    sobe = minimos[1:] > maximos[:-1]               # a coluna está toda acima da anterior
-    desce = maximos[1:] < minimos[:-1]              # toda abaixo
+    sobe = minimos[1:] > maximos[:-1]  # a coluna está toda acima da anterior
+    desce = maximos[1:] < minimos[:-1]  # toda abaixo
     mn[1:][sobe] = maximos[:-1][sobe]
     mx[1:][desce] = minimos[:-1][desce]
     return mn, mx
 
 
-def _segmentos_de_coluna(centros_x: np.ndarray, minimos: np.ndarray, maximos: np.ndarray,
-                         altura_pixel: float = 0.0) -> tuple[np.ndarray, np.ndarray]:
+def _segmentos_de_coluna(
+    centros_x: np.ndarray, minimos: np.ndarray, maximos: np.ndarray, altura_pixel: float = 0.0
+) -> tuple[np.ndarray, np.ndarray]:
     """Os pontos (aos pares) das linhas verticais da envoltória: a coluna ``c`` vai de ``minimos[c]`` a
     ``maximos[c]`` em ``centros_x[c]``. Colunas com ``NaN`` ficam de fora (um buraco no desenho).
 
@@ -123,6 +124,7 @@ def _segmentos_de_coluna(centros_x: np.ndarray, minimos: np.ndarray, maximos: np
     y[0::2], y[1::2] = mn[finitas], mx[finitas]
     return x, y
 
+
 class TracoLOD(pg.GraphicsObject):
     """Um canal desenhado pela pirâmide.
 
@@ -134,9 +136,21 @@ class TracoLOD(pg.GraphicsObject):
     ``n_total`` o tamanho do canal inteiro: os limites do tempo (o "ajustar tudo") são sempre os do canal.
     """
 
-    def __init__(self, piramide: Piramide, amostras: np.ndarray, taxa_hz: float, *, t0: float = 0.0,
-                 escala: float = 1.0, deslocamento: float = 0.0, cor: str | QColor = "#7dd3fc", nome: str = "",
-                 inicio: int = 0, n_total: int | None = None, faixa_translucida: float | None = None):
+    def __init__(
+        self,
+        piramide: Piramide,
+        amostras: np.ndarray,
+        taxa_hz: float,
+        *,
+        t0: float = 0.0,
+        escala: float = 1.0,
+        deslocamento: float = 0.0,
+        cor: str | QColor = "#7dd3fc",
+        nome: str = "",
+        inicio: int = 0,
+        n_total: int | None = None,
+        faixa_translucida: float | None = None,
+    ):
         super().__init__()
         if taxa_hz <= 0:
             raise ValueError(f"taxa_hz deve ser > 0 (recebido {taxa_hz}).")
@@ -151,21 +165,21 @@ class TracoLOD(pg.GraphicsObject):
         self.nome = nome
         self._cor = QColor(cor)
         self._consulta: Amostras | Envoltoria | None = None
-        self._colunas: QPainterPath | None = None   # as linhas verticais da envoltória (aos pares)
+        self._colunas: QPainterPath | None = None  # as linhas verticais da envoltória (aos pares)
         # O espectro (VIS-02): a faixa mín/máx com esta opacidade e, por cima, a linha dos máximos de cada coluna, em
         # cor cheia. Sem ela (o tempo), as colunas em cor cheia.
         self.faixa_translucida = faixa_translucida
         self._topo: QPainterPath | None = None
         # A linha das amostras, um trecho (x, y) por pedaço finito, nas unidades da vista: vai para pixels ao pintar.
         self._linhas: list[tuple[np.ndarray, np.ndarray]] = []
-        self._pontos = False                        # os pontos das amostras também
+        self._pontos = False  # os pontos das amostras também
         self._dpr = 1.0
-        self._sujo = False               # escondido quando a vista mudou: consulta ao aparecer
-        self.recalculos = 0              # quantas consultas foram feitas (para os testes e o medidor de quadros)
-        self.pinturas = 0                # quantas vezes foi pintado (o medidor de quadros por segundo)
+        self._sujo = False  # escondido quando a vista mudou: consulta ao aparecer
+        self.recalculos = 0  # quantas consultas foram feitas (para os testes e o medidor de quadros)
+        self.pinturas = 0  # quantas vezes foi pintado (o medidor de quadros por segundo)
         self._limites = self._calcular_limites()
         self._na_vista: QRectF | None = None  # o retângulo do item cortado na vista (ver o boundingRect)
-        self._agendador = QTimer(self)        # filho do item: some junto com ele
+        self._agendador = QTimer(self)  # filho do item: some junto com ele
         self._agendador.setSingleShot(True)
         self._agendador.setInterval(0)
         self._agendador.timeout.connect(self.recalcular)
@@ -198,8 +212,16 @@ class TracoLOD(pg.GraphicsObject):
         """A pirâmide, as amostras e o início (no canal) dos dados desenhados agora."""
         return self._piramide, self._amostras, self._inicio
 
-    def definir_dados(self, piramide: Piramide, amostras: np.ndarray, inicio: int = 0, *, taxa_hz: float | None = None,
-                      t0: float | None = None, n_total: int | None = None) -> None:
+    def definir_dados(
+        self,
+        piramide: Piramide,
+        amostras: np.ndarray,
+        inicio: int = 0,
+        *,
+        taxa_hz: float | None = None,
+        t0: float | None = None,
+        n_total: int | None = None,
+    ) -> None:
         """Troca os dados desenhados (a prévia, o começo materializado, o traço pronto) sem recriar o item: a cor, a
         conversão e a posição na faixa ficam. Dados com outra grade (o espectro de um trecho de outro tamanho tem outro
         espaçamento entre os bins, e outro número deles) trazem ``taxa_hz``, ``t0`` e ``n_total`` novos: sem eles, o
@@ -242,7 +264,7 @@ class TracoLOD(pg.GraphicsObject):
         if fim <= 0 or inicio >= self._piramide.n_amostras:
             return None
         c = aplicar_afim(consultar(self._piramide, self._amostras, inicio, fim, 1), self._escala, self._deslocamento)
-        valores = (np.concatenate([c.minimos, c.maximos]) if isinstance(c, Envoltoria) else np.asarray(c.valores))
+        valores = np.concatenate([c.minimos, c.maximos]) if isinstance(c, Envoltoria) else np.asarray(c.valores)
         valores = valores[np.isfinite(valores)]
         return (float(valores.min()), float(valores.max())) if len(valores) else None
 
@@ -294,17 +316,17 @@ class TracoLOD(pg.GraphicsObject):
     # ------------------------------------------------------------------ a vista mudou: agenda uma consulta
 
     def viewChanged(self, view, oldView):
-        self._agendador.start()             # entrou numa ViewBox: a primeira consulta
+        self._agendador.start()  # entrou numa ViewBox: a primeira consulta
 
     def viewRangeChanged(self):
-        self._cortar_na_vista()             # o retângulo na hora (barato); a consulta, no próximo ciclo
+        self._cortar_na_vista()  # o retângulo na hora (barato); a consulta, no próximo ciclo
         self._agendador.start()
         vb = self.getViewBox()
         if vb is not None:
-            anotar_faixa(vb)                # para o "Registrar o estado dos gráficos" (graficos/diagnostico.py)
+            anotar_faixa(vb)  # para o "Registrar o estado dos gráficos" (graficos/diagnostico.py)
 
     def viewTransformChanged(self):
-        super().viewTransformChanged()      # apaga a faixa guardada pelo PyQtGraph (o viewRect de quem a usa)
+        super().viewTransformChanged()  # apaga a faixa guardada pelo PyQtGraph (o viewRect de quem a usa)
         self._cortar_na_vista()
         self._agendador.start()
 
@@ -323,8 +345,8 @@ class TracoLOD(pg.GraphicsObject):
         if mudanca == self.GraphicsItemChange.ItemVisibleHasChanged and valor and self._sujo:
             self._agendador.start()
         elif mudanca == self.GraphicsItemChange.ItemTransformHasChanged:
-            self._cortar_na_vista()             # a escala própria mudou: a faixa visível no traço também
-            self._agendador.start()             # e a altura de um pixel, nos valores
+            self._cortar_na_vista()  # a escala própria mudou: a faixa visível no traço também
+            self._agendador.start()  # e a altura de um pixel, nos valores
         return resultado
 
     def _escala_propria(self) -> tuple[float, float, float, float]:
@@ -349,12 +371,13 @@ class TracoLOD(pg.GraphicsObject):
         self._cortar_na_vista()
         (x0, x1), (y0, y1) = vb.viewRange()
         _, _, ky, _ = self._escala_propria()
-        x0, x1 = self.janela_do_traco(x0, x1)         # a janela visível no tempo do traço
+        x0, x1 = self.janela_do_traco(x0, x1)  # a janela visível no tempo do traço
         colunas = self._colunas_visiveis()
         inicio = (x0 - self._origem) * self._taxa
         fim = (x1 - self._origem) * self._taxa + 1
-        consulta = aplicar_afim(consultar(self._piramide, self._amostras, inicio, fim, colunas),
-                                self._escala, self._deslocamento)
+        consulta = aplicar_afim(
+            consultar(self._piramide, self._amostras, inicio, fim, colunas), self._escala, self._deslocamento
+        )
         self.recalculos += 1
         self._consulta = consulta
         self._colunas, self._topo, self._linhas, self._pontos = None, None, [], False
@@ -382,7 +405,7 @@ class TracoLOD(pg.GraphicsObject):
         self.pinturas += 1
         if self._colunas is None and not self._linhas:
             return
-        caneta = QPen(self._cor, 1.0 / self._dpr)       # 1 pixel do dispositivo
+        caneta = QPen(self._cor, 1.0 / self._dpr)  # 1 pixel do dispositivo
         caneta.setCosmetic(True)
         if self._colunas is not None:
             # Sem antialiasing: cada linha cai no centro de um pixel e o pinta inteiro, sem borrar as vizinhas.
@@ -404,8 +427,9 @@ class TracoLOD(pg.GraphicsObject):
         # A linha e os pontos em pixels da tela (ver o começo do arquivo): a transformação da vista vai para o NumPy,
         # e o QPainter desenha sem ela. O recorte da caixa continua valendo (ele é da tela, não da transformação).
         t = p.transform()
-        poligonos = [_poligono(x * t.m11() + y * t.m21() + t.dx(), x * t.m12() + y * t.m22() + t.dy())
-                     for x, y in self._linhas]
+        poligonos = [
+            _poligono(x * t.m11() + y * t.m21() + t.dx(), x * t.m12() + y * t.m22() + t.dy()) for x, y in self._linhas
+        ]
         p.save()
         p.resetTransform()
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -478,7 +502,7 @@ class TracoLOD(pg.GraphicsObject):
         if c is None or not len(c) or vb is None:
             return math.inf
         largura_px, altura_px = vb.viewPixelSize()
-        kx, cx, ky, cy = self._escala_propria()           # o ponto e o pixel no tempo e na unidade do traço
+        kx, cx, ky, cy = self._escala_propria()  # o ponto e o pixel no tempo e na unidade do traço
         x, y = (x - cx) / kx, (y - cy) / ky
         largura_px, altura_px = largura_px / abs(kx), altura_px / abs(ky)
         if isinstance(c, Amostras):

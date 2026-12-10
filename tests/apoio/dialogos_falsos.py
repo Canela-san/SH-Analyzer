@@ -11,7 +11,7 @@ class DialogosFalsos:
     def __init__(self, *respostas):
         self.respostas = list(respostas)
         self.perguntas: list[str] = []
-        self.pedidos: list = []                      # (pedido, sugestão) de cada captura sem o cabeçalho
+        self.pedidos: list = []  # (pedido, sugestão) de cada captura sem o cabeçalho
 
     def _proxima(self, titulo: str):
         self.perguntas.append(titulo)

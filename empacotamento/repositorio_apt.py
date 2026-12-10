@@ -89,10 +89,18 @@ def montar(debs: list[Path], saida: Path, chave: str | None = None, *, do_gnupg:
     (lista / "Packages").write_bytes(pacotes)
     (lista / "Packages.gz").write_bytes(gzip.compress(pacotes, 9, mtime=0))
     (lista / "Packages.xz").write_bytes(lzma.compress(pacotes))
-    opcoes = [f"-oAPT::FTPArchive::Release::{campo}={valor}" for campo, valor in (
-        ("Origin", "SH-Analyzer"), ("Label", "SH-Analyzer"), ("Suite", SUITE), ("Codename", SUITE),
-        ("Architectures", "amd64"), ("Components", COMPONENTE),
-        ("Description", "O SH-Analyzer, analisador de supraharmônicos"))]
+    opcoes = [
+        f"-oAPT::FTPArchive::Release::{campo}={valor}"
+        for campo, valor in (
+            ("Origin", "SH-Analyzer"),
+            ("Label", "SH-Analyzer"),
+            ("Suite", SUITE),
+            ("Codename", SUITE),
+            ("Architectures", "amd64"),
+            ("Components", COMPONENTE),
+            ("Description", "O SH-Analyzer, analisador de supraharmônicos"),
+        )
+    ]
     dists = saida / "dists" / SUITE
     release = _rodar("apt-ftparchive", *opcoes, "release", ".", cwd=dists).stdout
     (dists / "Release").write_bytes(release)
@@ -111,7 +119,7 @@ def montar(debs: list[Path], saida: Path, chave: str | None = None, *, do_gnupg:
     _rodar("gpgv", "--keyring", str(saida / "sh-analyzer.gpg"), str(dists / "InRelease"))
     (saida / "sh-analyzer.sources").write_text(deb.fonte_do_apt(), encoding="utf-8")
     (saida / "index.html").write_text(pagina(), encoding="utf-8")
-    (saida / ".nojekyll").write_text("")                     # o Pages serve os arquivos como estão
+    (saida / ".nojekyll").write_text("")  # o Pages serve os arquivos como estão
     return dists / "InRelease"
 
 
@@ -120,8 +128,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("pasta_dos_debs", type=Path)
     p.add_argument("saida", type=Path)
     p.add_argument("--chave", help="a impressão digital da chave que assina (padrão: a do GNUPGHOME)")
-    p.add_argument("--chave-de-teste", action="store_true",
-                   help="publica a chave pública do GnuPG que assina, e não a do projeto (os testes da CI)")
+    p.add_argument(
+        "--chave-de-teste",
+        action="store_true",
+        help="publica a chave pública do GnuPG que assina, e não a do projeto (os testes da CI)",
+    )
     a = p.parse_args(argv)
     debs = sorted(a.pasta_dos_debs.glob(f"{deb.PACOTE}_*.deb"))
     sys.stdout.write(f"{montar(debs, a.saida.resolve(), a.chave, do_gnupg=a.chave_de_teste)}\n")

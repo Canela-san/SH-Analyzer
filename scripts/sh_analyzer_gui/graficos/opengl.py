@@ -39,7 +39,7 @@ def definir_opengl(ligado: bool) -> int:
     for widget in QApplication.allWidgets():
         if isinstance(widget, pg.GraphicsView):
             antes = widget.viewport()
-            widget.useOpenGL(_ligado)                  # o PyQtGraph só troca o viewport que não é o pedido
+            widget.useOpenGL(_ligado)  # o PyQtGraph só troca o viewport que não é o pedido
             trocados += widget.viewport() is not antes
     return trocados
 

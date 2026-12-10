@@ -23,8 +23,14 @@ from supraharmonicos.api import Cancelado
 from test_gui_desenho_da_figura import CORRENTE, TENSAO, Dados, _vista
 
 PROVENIENCIA = {"figura": {"nome": "Afundamento (a)"}, "fontes": [{"nome": "rede.bin", "crc32_amostras": 3735928559}]}
-FIGURA = Figura("f", "Afundamento", "ieee_1", altura_mm=100.0, linhas=2, paineis=(
-    Painel("a", 0, 0, vista="v"), Painel("b", 1, 0, vista="w")))
+FIGURA = Figura(
+    "f",
+    "Afundamento",
+    "ieee_1",
+    altura_mm=100.0,
+    linhas=2,
+    paineis=(Painel("a", 0, 0, vista="v"), Painel("b", 1, 0, vista="w")),
+)
 VISTAS = {"v": _vista("v", TENSAO, CORRENTE), "w": _vista("w", TENSAO)}
 PONTOS_POR_MM = 72 / 25.4
 
@@ -36,8 +42,15 @@ def dados():
 
 def _exportar(tmp_path, dados, formato, **opcoes):
     destino = tmp_path / f"figura{ex.FORMATOS[formato].extensao}"
-    ex.exportar(FIGURA, VISTAS, dados, destino, OpcoesDeExportacao(formato, **opcoes), proveniencia=PROVENIENCIA,
-                aplicativo="0.8.0")
+    ex.exportar(
+        FIGURA,
+        VISTAS,
+        dados,
+        destino,
+        OpcoesDeExportacao(formato, **opcoes),
+        proveniencia=PROVENIENCIA,
+        aplicativo="0.8.0",
+    )
     assert not list(tmp_path.glob("*.parcial"))
     return destino
 
@@ -52,9 +65,9 @@ def _string_do_pdf(conteudo: bytes, chave: bytes) -> str:
         if escape:
             bruto.append(c)
             escape = False
-        elif c == 0x5C:                       # \
+        elif c == 0x5C:  # \
             escape = True
-        elif c == 0x29:                       # )
+        elif c == 0x29:  # )
             break
         else:
             bruto.append(c)
@@ -66,7 +79,7 @@ def test_o_pdf(tmp_path, dados):
     conteudo = _exportar(tmp_path, dados, "pdf").read_bytes()
     caixa = [float(v) for v in re.search(rb"/MediaBox \[ ([^\]]*) \]", conteudo).group(1).split()]
     assert caixa == pytest.approx([0, 0, 88 * PONTOS_POR_MM, 100 * PONTOS_POR_MM])
-    assert b"/FontFile2" in conteudo and b"/Type3" not in conteudo          # TrueType embutida (Type 42)
+    assert b"/FontFile2" in conteudo and b"/Type3" not in conteudo  # TrueType embutida (Type 42)
     assert json.loads(_string_do_pdf(conteudo, b"Subject")) == PROVENIENCIA
     assert _string_do_pdf(conteudo, b"Title") == "Afundamento"
     assert _string_do_pdf(conteudo, b"Creator") == "SH-Analyzer 0.8.0"
@@ -101,10 +114,16 @@ def test_o_pgf_compila_no_latex(tmp_path, dados):
     primeira, segunda = conteudo.splitlines()[:2]
     assert primeira.startswith("%% SH-Analyzer") and json.loads(segunda.removeprefix("%% ")) == PROVENIENCIA
     assert "\\begin{pgfpicture}" in conteudo
-    (tmp_path / "doc.tex").write_text("\\documentclass{article}\n\\usepackage{pgf}\n\\begin{document}\n"
-                                      "\\input{figura.pgf}\n\\end{document}\n", encoding="utf-8")
-    r = subprocess.run([sistema, "-interaction=nonstopmode", "-halt-on-error", "doc.tex"], cwd=tmp_path,
-                       capture_output=True, timeout=120)
+    (tmp_path / "doc.tex").write_text(
+        "\\documentclass{article}\n\\usepackage{pgf}\n\\begin{document}\n\\input{figura.pgf}\n\\end{document}\n",
+        encoding="utf-8",
+    )
+    r = subprocess.run(
+        [sistema, "-interaction=nonstopmode", "-halt-on-error", "doc.tex"],
+        cwd=tmp_path,
+        capture_output=True,
+        timeout=120,
+    )
     assert r.returncode == 0 and (tmp_path / "doc.pdf").stat().st_size > 0
 
 
@@ -113,31 +132,47 @@ def test_as_imagens_no_dpi_pedido(tmp_path, dados, formato, dpi):
     imagem = Image.open(_exportar(tmp_path, dados, formato, dpi=dpi))
     assert imagem.mode == "RGB"
     assert imagem.size == (round(88 / 25.4 * dpi), round(100 / 25.4 * dpi))
-    assert imagem.info["dpi"] == pytest.approx((dpi, dpi), abs=0.05)        # o PNG guarda pixels por metro, inteiros
+    assert imagem.info["dpi"] == pytest.approx((dpi, dpi), abs=0.05)  # o PNG guarda pixels por metro, inteiros
     if formato == "png":
         assert json.loads(imagem.info["Description"]) == PROVENIENCIA and imagem.info["Software"] == "SH-Analyzer 0.8.0"
     else:
         assert imagem.info["compression"] == "tiff_lzw"
         assert json.loads(imagem.tag_v2[270]) == PROVENIENCIA and imagem.tag_v2[305] == "SH-Analyzer 0.8.0"
-    assert np.asarray(imagem).min() < 100                                   # há tinta
+    assert np.asarray(imagem).min() < 100  # há tinta
 
 
 def test_a_imagem_na_memoria_e_a_do_arquivo(tmp_path, dados):
     no_arquivo = _exportar(tmp_path, dados, "png", dpi=150).read_bytes()
-    assert ex.em_bytes(FIGURA, VISTAS, dados, OpcoesDeExportacao("png", dpi=150), proveniencia=PROVENIENCIA,
-                       aplicativo="0.8.0") == no_arquivo
+    assert (
+        ex.em_bytes(
+            FIGURA, VISTAS, dados, OpcoesDeExportacao("png", dpi=150), proveniencia=PROVENIENCIA, aplicativo="0.8.0"
+        )
+        == no_arquivo
+    )
 
 
-@pytest.mark.parametrize(("criar", "trecho"), [
-    (lambda: OpcoesDeExportacao("jpeg"), "formato desconhecido"),
-    (lambda: OpcoesDeExportacao("png", dpi=100), "de 150 a 1200 dpi"),
-    (lambda: OpcoesDeExportacao("tiff", dpi=200), "de 300 a 1200 dpi"),
-    (lambda: OpcoesDeExportacao("pdf", dpi=1300), "de 150 a 1200 dpi"),
-    (lambda: ex.conferir(Figura("p", "Pôster", "poster", altura_mm=1189.0), OpcoesDeExportacao("tiff", dpi=1200)),
-     r"passa de 300 M pixels: use até 439 dpi"),
-    (lambda: ex.conferir(Figura("p", "Pôster", "poster", altura_mm=1189.0),
-                         OpcoesDeExportacao("pdf", dpi=1200, rasterizar_curvas=True)), "use até 439 dpi"),
-])
+@pytest.mark.parametrize(
+    ("criar", "trecho"),
+    [
+        (lambda: OpcoesDeExportacao("jpeg"), "formato desconhecido"),
+        (lambda: OpcoesDeExportacao("png", dpi=100), "de 150 a 1200 dpi"),
+        (lambda: OpcoesDeExportacao("tiff", dpi=200), "de 300 a 1200 dpi"),
+        (lambda: OpcoesDeExportacao("pdf", dpi=1300), "de 150 a 1200 dpi"),
+        (
+            lambda: ex.conferir(
+                Figura("p", "Pôster", "poster", altura_mm=1189.0), OpcoesDeExportacao("tiff", dpi=1200)
+            ),
+            r"passa de 300 M pixels: use até 439 dpi",
+        ),
+        (
+            lambda: ex.conferir(
+                Figura("p", "Pôster", "poster", altura_mm=1189.0),
+                OpcoesDeExportacao("pdf", dpi=1200, rasterizar_curvas=True),
+            ),
+            "use até 439 dpi",
+        ),
+    ],
+)
 def test_o_que_nao_vale_e_recusado(criar, trecho):
     with pytest.raises(OpcoesInvalidas, match=trecho):
         criar()
@@ -174,31 +209,47 @@ def test_as_curvas_rasterizadas_e_todos_os_pontos(tmp_path, dados):
 
 def test_o_progresso_e_o_cancelar(tmp_path, dados, monkeypatch):
     monkeypatch.setattr(dd, "LOTE_DO_M4", 20_000)
-    dd._REDUZIDAS.clear()               # os outros testes já exportaram esta figura: ela sairia sem ler
+    dd._REDUZIDAS.clear()  # os outros testes já exportaram esta figura: ela sairia sem ler
     fracoes = []
     destino = tmp_path / "f.pdf"
     ex.exportar(FIGURA, VISTAS, dados, destino, OpcoesDeExportacao("pdf"), progresso=fracoes.append)
     assert fracoes == sorted(fracoes) and fracoes[-1] == 1.0 and len({round(f, 3) for f in fracoes if f < 0.8}) > 5
     cancelar = tmp_path / "cancelada.pdf"
     lidas = []
-    dd._REDUZIDAS.clear()               # a mesma figura sairia da redução guardada, sem ler (e sem o que cancelar)
+    dd._REDUZIDAS.clear()  # a mesma figura sairia da redução guardada, sem ler (e sem o que cancelar)
     with pytest.raises(Cancelado):
-        ex.exportar(FIGURA, VISTAS, dados, cancelar, OpcoesDeExportacao("pdf"), progresso=lidas.append,
-                    cancelado=lambda: len(lidas) >= 3)
+        ex.exportar(
+            FIGURA,
+            VISTAS,
+            dados,
+            cancelar,
+            OpcoesDeExportacao("pdf"),
+            progresso=lidas.append,
+            cancelado=lambda: len(lidas) >= 3,
+        )
     assert not cancelar.exists() and not list(tmp_path.glob("*.parcial"))
 
 
 def test_a_proveniencia_da_figura():
-    fontes = {"f1": prov.FonteDaProveniencia("f1", "rede.bin", "/lab/rede.bin", 2048, 0xDEADBEEF,
-                                             {"versao_cabecalho": 9, "versao_firmware": "0.9", "hostname": "bbb",
-                                              "lista_canais": [1, 3]}),
-              "f9": prov.FonteDaProveniencia("f9", "outra.bin", "/lab/outra.bin")}
+    fontes = {
+        "f1": prov.FonteDaProveniencia(
+            "f1",
+            "rede.bin",
+            "/lab/rede.bin",
+            2048,
+            0xDEADBEEF,
+            {"versao_cabecalho": 9, "versao_firmware": "0.9", "hostname": "bbb", "lista_canais": [1, 3]},
+        ),
+        "f9": prov.FonteDaProveniencia("f9", "outra.bin", "/lab/outra.bin"),
+    }
     p = prov.da_figura(FIGURA, VISTAS, fontes, aplicativo="0.8.0")
     assert (p["formato"], p["aplicativo"]["versao"], p["figura"]["largura_mm"]) == (prov.FORMATO, "0.8.0", 88.0)
     assert [(x["rotulo"], x["vista"]["nome"], len(x["vista"]["tracos"])) for x in p["paineis"]] == [
-        ("(a)", "v", 2), ("(b)", "w", 1)]
+        ("(a)", "v", 2),
+        ("(b)", "w", 1),
+    ]
     assert p["paineis"][0]["vista"]["tracos"][1] == CORRENTE.para_dict()
-    (fonte,) = p["fontes"]                                       # só a que algum painel usa
+    (fonte,) = p["fontes"]  # só a que algum painel usa
     assert fonte["crc32_amostras"] == 0xDEADBEEF
     assert fonte["cabecalho"] == {"versao_cabecalho": 9, "versao_firmware": "0.9", "lista_canais": [1, 3]}
     assert json.loads(prov.em_texto(p)) == p

@@ -28,8 +28,12 @@ class CadernoDeBancada(QFrame):
 
     esconderPedido = Signal()
 
-    def __init__(self, caderno: CadernoDaSessao, abrir_url: Callable[[QUrl], object] = QDesktopServices.openUrl,
-                 parent: QWidget | None = None):
+    def __init__(
+        self,
+        caderno: CadernoDaSessao,
+        abrir_url: Callable[[QUrl], object] = QDesktopServices.openUrl,
+        parent: QWidget | None = None,
+    ):
         super().__init__(parent)
         self.setObjectName("caderno_de_bancada")
         self.setFixedWidth(LARGURA_DO_CADERNO)
@@ -52,9 +56,12 @@ class CadernoDeBancada(QFrame):
         topo.addStretch(1)
         topo.addWidget(self.abrir)
         topo.addWidget(self.esconder)
-        self.lista = ListaDoCaderno(traduzir(
-            "Nada ainda nesta sessão. As capturas, as conferências, as transferências e as correções entram "
-            "sozinhas; escreva aqui o que mudou na bancada."))
+        self.lista = ListaDoCaderno(
+            traduzir(
+                "Nada ainda nesta sessão. As capturas, as conferências, as transferências e as correções entram "
+                "sozinhas; escreva aqui o que mudou na bancada."
+            )
+        )
         self.erro = QLabel()
         self.erro.setObjectName("problema_erro")
         self.erro.setWordWrap(True)

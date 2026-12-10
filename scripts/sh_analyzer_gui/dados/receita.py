@@ -40,17 +40,17 @@ def _finito(valor) -> bool:
 
 @dataclass(frozen=True)
 class ReceitaDoTraco:
-    fonte: str                  # o id da fonte no projeto
-    canal: int                  # o número do canal na captura (o do cabeçalho)
+    fonte: str  # o id da fonte no projeto
+    canal: int  # o número do canal na captura (o do cabeçalho)
     nome: str
-    cor: int                    # a posição na paleta (12.3): a cor segue o traço, não a ordem na legenda
-    ganho: float = 1.0          # multiplica o valor em unidade física; negativo inverte
-    offset: float = 0.0         # somado depois do ganho, na unidade do traço
+    cor: int  # a posição na paleta (12.3): a cor segue o traço, não a ordem na legenda
+    ganho: float = 1.0  # multiplica o valor em unidade física; negativo inverte
+    offset: float = 0.0  # somado depois do ganho, na unidade do traço
     deslocamento_s: float = 0.0  # o traço andado no tempo (positivo = para a direita)
     visivel: bool = True
-    faixa: int = 0              # em qual faixa da vista de tempo
-    cadeia: Cadeia = field(default_factory=Cadeia)    # as transformações, antes do ganho e do offset
-    unidade: str = ""           # a do traço (depois do ganho e do offset); vazia: a do canal
+    faixa: int = 0  # em qual faixa da vista de tempo
+    cadeia: Cadeia = field(default_factory=Cadeia)  # as transformações, antes do ganho e do offset
+    unidade: str = ""  # a do traço (depois do ganho e do offset); vazia: a do canal
 
     def __post_init__(self) -> None:
         if not isinstance(self.fonte, str) or not self.fonte:

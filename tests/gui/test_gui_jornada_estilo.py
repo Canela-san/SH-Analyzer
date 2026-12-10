@@ -66,12 +66,12 @@ def test_cada_propriedade_muda_a_previa_e_a_exportacao_com_desfazer(janela, qtbo
     area = _figura_com_dois_tracos(janela, qtbot, tmp_path)
     props = area.propriedades
     estilo, eixos, tracos = props.estilo, props.secao_dos_eixos, props.secao_dos_tracos
-    aba = props.aba("painel")                         # os eixos e os traços ficam na aba do painel
+    aba = props.aba("painel")  # os eixos e os traços ficam na aba do painel
     assert eixos.isVisibleTo(aba) and tracos.isVisibleTo(aba)
     assert [t.nome for t in tracos.tracos] == [t.receita.nome for t in janela.vista_ativa().tracos]
     # O que o desenho achou aparece apagado nos campos vazios.
     assert eixos.nome["x"].placeholderText() == "Tempo" and eixos.maximo["x"].placeholderText().endswith("ms")
-    assert eixos.nome["y"].isEnabled() and eixos.nome["y"].placeholderText() == "Tensão"   # os dois na faixa
+    assert eixos.nome["y"].isEnabled() and eixos.nome["y"].placeholderText() == "Tensão"  # os dois na faixa
     inicio = _pagina(area)
     pilha = janela.projeto.pilha
     passos = pilha.index()
@@ -99,9 +99,9 @@ def test_cada_propriedade_muda_a_previa_e_a_exportacao_com_desfazer(janela, qtbo
     anterior = inicio
     for gesto in gestos:
         pagina = _esperar_a_pagina(qtbot, area, gesto)
-        assert not np.array_equal(pagina, anterior)                  # cada propriedade muda a prévia
+        assert not np.array_equal(pagina, anterior)  # cada propriedade muda a prévia
         anterior = pagina
-    assert pilha.index() == passos + len(gestos)                     # um passo de desfazer cada
+    assert pilha.index() == passos + len(gestos)  # um passo de desfazer cada
 
     figura = janela.projeto.figuras[0]
     (painel,) = figura.paineis
@@ -136,8 +136,9 @@ def test_um_modelo_de_estilo_salvo_vale_em_outra_figura(janela, qtbot, tmp_path)
     estilo.pedir_nome = lambda _titulo, _rotulo, _texto: "Revista X"
     qtbot.mouseClick(estilo.salvar, Qt.MouseButton.LeftButton)
     assert [m.nome for m in preferencias.modelos_de_estilo()] == ["Revista X"]
-    assert estilo.modelo.findData("Revista X") > 0 and "✓" in estilo.modelo.itemText(estilo.modelo.findData(
-        "Revista X"))
+    assert estilo.modelo.findData("Revista X") > 0 and "✓" in estilo.modelo.itemText(
+        estilo.modelo.findData("Revista X")
+    )
 
     # Outra figura (nasce com o estilo da página): o modelo a muda, num passo de desfazer.
     _esperar_a_pagina(qtbot, area, lambda: area.nova_figura("ieee_2"))

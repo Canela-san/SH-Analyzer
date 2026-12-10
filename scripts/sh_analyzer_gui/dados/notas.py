@@ -99,7 +99,7 @@ class Referencia:
         prefixo = f"{ESQUEMA}:ref?"
         if not url.startswith(prefixo):
             raise ReferenciaInvalida(f"não é uma referência do SH-Analyzer: {url!r}")
-        campos = {k: v[0] for k, v in parse_qs(url[len(prefixo):], keep_blank_values=True).items()}
+        campos = {k: v[0] for k, v in parse_qs(url[len(prefixo) :], keep_blank_values=True).items()}
 
         def numero(nome, padrao=None):
             if nome not in campos:
@@ -115,10 +115,18 @@ class Referencia:
             faixa = int(campos.get("faixa", "0"))
         except ValueError:
             raise ReferenciaInvalida("a faixa da referência não é um número") from None
-        return cls(vista=campos.get("vista", ""), x0=numero("x0"), x1=numero("x1"), tipo=campos.get("tipo", "intervalo"),
-                   nome=campos.get("nome", ""),
-                   px=numero("px"), py=numero("py"), faixa=faixa, dominio=campos.get("dominio", "t"),
-                   projeto=campos.get("projeto", ""))
+        return cls(
+            vista=campos.get("vista", ""),
+            x0=numero("x0"),
+            x1=numero("x1"),
+            tipo=campos.get("tipo", "intervalo"),
+            nome=campos.get("nome", ""),
+            px=numero("px"),
+            py=numero("py"),
+            faixa=faixa,
+            dominio=campos.get("dominio", "t"),
+            projeto=campos.get("projeto", ""),
+        )
 
     # ------------------------------------------------------------------ o texto
 
@@ -129,8 +137,10 @@ class Referencia:
         vista = f"{self.nome} · " if self.nome else ""
         if self.tipo == "ponto":
             return f"● {vista}{simbolo} = {formatar(self.px, unidade, separador)}"
-        return (f"↔ {vista}{formatar(self.x0, unidade, separador)} → {formatar(self.x1, unidade, separador)}, "
-                f"{delta} = {formatar(self.x1 - self.x0, unidade, separador)}")
+        return (
+            f"↔ {vista}{formatar(self.x0, unidade, separador)} → {formatar(self.x1, unidade, separador)}, "
+            f"{delta} = {formatar(self.x1 - self.x0, unidade, separador)}"
+        )
 
     def markdown(self, separador: str = ",") -> str:
         texto = self.texto(separador).replace("[", "(").replace("]", ")")
@@ -236,6 +246,7 @@ def gravar(caminho: Path, texto: str) -> None:
 
 def buscar(pasta: Path, termo: str) -> list[Pagina]:
     """As páginas cujo título ou texto têm ``termo`` (sem diferença de maiúsculas e de acentos)."""
+
     def simples(t: str) -> str:
         return unicodedata.normalize("NFKD", t).encode("ascii", "ignore").decode("ascii").lower()
 
@@ -277,6 +288,7 @@ def garantir_pagina_do_projeto(caminho_do_projeto: Path, nome: str) -> Path:
 def referencias_como_texto(texto: str, separador: str = ",") -> str:
     """O Markdown com cada referência trocada pelo texto dela, em itálico (o endereço ``shanalyzer:`` só vale no
     aplicativo): a página exportada."""
+
     def legivel(m: re.Match) -> str:
         rotulo = m.group(1).strip()
         if not rotulo:

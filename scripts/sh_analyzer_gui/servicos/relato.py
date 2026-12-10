@@ -41,10 +41,12 @@ def versoes() -> str:
     from PySide6.QtCore import QCoreApplication, qVersion
     from PySide6.QtGui import QGuiApplication
 
-    linhas = [f"SH-Analyzer {QCoreApplication.applicationVersion() or '?'}",
-              f"Python {sys.version.split()[0]} ({platform.python_implementation()})",
-              f"Qt {qVersion()} · PySide6 {pyside} · plataforma {QGuiApplication.platformName()}",
-              f"Sistema: {platform.platform()} ({platform.machine()})"]
+    linhas = [
+        f"SH-Analyzer {QCoreApplication.applicationVersion() or '?'}",
+        f"Python {sys.version.split()[0]} ({platform.python_implementation()})",
+        f"Qt {qVersion()} · PySide6 {pyside} · plataforma {QGuiApplication.platformName()}",
+        f"Sistema: {platform.platform()} ({platform.machine()})",
+    ]
     for nome in ("pyqtgraph", "numpy", "scipy", "matplotlib", "h5py"):
         try:
             modulo = __import__(nome)
@@ -87,7 +89,7 @@ def montar_relato(destino: Path, *, raiz=None, pasta_do_log: Path | None = None)
         z.writestr("relato/versoes.txt", versoes())
         try:
             z.writestr("relato/graficos.txt", diagnostico.estado(raiz))
-        except RuntimeError as erro:                       # um gráfico apagado no meio: o resto do relato sai
+        except RuntimeError as erro:  # um gráfico apagado no meio: o resto do relato sai
             z.writestr("relato/graficos.txt", f"não deu para ler o estado dos gráficos: {erro}\n")
         for arquivo in _logs(pasta):
             try:

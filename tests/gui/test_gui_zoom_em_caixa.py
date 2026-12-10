@@ -36,9 +36,10 @@ def janela(qapp, config_limpa, qtbot):
 
 @pytest.fixture
 def plotado(janela, qtbot, tmp_path):
-    t = np.arange(FS // 5) / FS                                          # 0,2 s de 60 Hz
-    caminho = escrever_bin(tmp_path / "a.bin", [np.sin(2 * np.pi * 60 * t), 0.5 * np.sin(2 * np.pi * 60 * t)],
-                           grandezas=(0, 1), versao=9)
+    t = np.arange(FS // 5) / FS  # 0,2 s de 60 Hz
+    caminho = escrever_bin(
+        tmp_path / "a.bin", [np.sin(2 * np.pi * 60 * t), 0.5 * np.sin(2 * np.pi * 60 * t)], grandezas=(0, 1), versao=9
+    )
     (fonte,) = janela.controle.abrir_capturas([caminho])
     qtbot.waitUntil(lambda: fonte.piramides is not None, timeout=10_000)
     a = janela.area.plotar_canal(fonte, 0)
@@ -53,6 +54,7 @@ def plotado(janela, qtbot, tmp_path):
 
 def arrastar(vista, caixa, de, ate, botao=Qt.MouseButton.LeftButton):
     """O arrasto de verdade de ``de`` até ``ate``, nas unidades da vista."""
+
     def pixel(x, y) -> QPoint:
         return vista.grafico.mapFromScene(caixa.mapViewToScene(QPointF(x, y)))
 
@@ -64,15 +66,15 @@ def test_z_arma_e_o_arrasto_mostra_a_caixa(janela, plotado):
     outra = vista.faixas[b.receita.faixa].getViewBox()
     _, y_da_outra = outra.viewRange()
     assert not vista.acao_caixa.isChecked()
-    vista.acao_caixa.trigger()                                           # o Z
+    vista.acao_caixa.trigger()  # o Z
     assert all(f.getViewBox().zoom_em_caixa for f in vista.faixas.values())
     assert vista.grafico.cursor().shape() == Qt.CursorShape.CrossCursor
     arrastar(vista, caixa, (0.05, -0.5), (0.1, 0.75))
     (x0, x1), (y0, y1) = caixa.viewRange()
     assert (x0, x1) == pytest.approx((0.05, 0.1), abs=2e-4) and (y0, y1) == pytest.approx((-0.5, 0.75), abs=0.02)
-    assert outra.viewRange()[0] == pytest.approx([x0, x1])              # o tempo, em todas as faixas
-    assert outra.viewRange()[1] == pytest.approx(y_da_outra)            # o Y, só na da caixa
-    assert not vista.acao_caixa.isChecked()                              # um zoom feito desarma
+    assert outra.viewRange()[0] == pytest.approx([x0, x1])  # o tempo, em todas as faixas
+    assert outra.viewRange()[1] == pytest.approx(y_da_outra)  # o Y, só na da caixa
+    assert not vista.acao_caixa.isChecked()  # um zoom feito desarma
     assert not any(f.getViewBox().zoom_em_caixa for f in vista.faixas.values())
     assert vista.grafico.cursor().shape() != Qt.CursorShape.CrossCursor
     # Desarmado, o arrasto anda no tempo, como sempre.
@@ -86,7 +88,7 @@ def test_uma_caixa_baixa_e_zoom_so_no_tempo_e_esc_desarma(janela, plotado):
     _, (y0, y1) = caixa.viewRange()
     vista.armar_zoom_em_caixa()
     assert vista.acao_caixa.isChecked()
-    arrastar(vista, caixa, (0.02, 0.2), (0.12, 0.2 + 1e-4))              # menos de um pixel de altura
+    arrastar(vista, caixa, (0.02, 0.2), (0.12, 0.2 + 1e-4))  # menos de um pixel de altura
     (x0, x1), (m0, m1) = caixa.viewRange()
     assert (x0, x1) == pytest.approx((0.02, 0.12), abs=2e-4) and (m0, m1) == pytest.approx((y0, y1))
     vista.acao_caixa.trigger()
@@ -95,7 +97,7 @@ def test_uma_caixa_baixa_e_zoom_so_no_tempo_e_esc_desarma(janela, plotado):
     desarmar.trigger()
     assert not vista.acao_caixa.isChecked() and not caixa.zoom_em_caixa
     antes = caixa.viewRange()
-    arrastar(vista, caixa, (0.05, 0.1), (0.05, 0.1))                     # um clique parado: nada muda
+    arrastar(vista, caixa, (0.05, 0.1), (0.05, 0.1))  # um clique parado: nada muda
     assert all(eixo == pytest.approx(antes_do_eixo) for eixo, antes_do_eixo in zip(caixa.viewRange(), antes))
 
 
@@ -105,10 +107,10 @@ def test_o_duplo_clique_nao_mexe_no_zoom_e_seleciona_como_um_clique(janela, plot
     a, b, vista, caixa = plotado
     caixa.setRange(xRange=(0.02, 0.06), yRange=(-0.5, 1.2), padding=0)
     antes = caixa.viewRange()
-    no_traco = vista.itens[a].ponto_mais_proximo(0.04)                  # um ponto do traço a, na vista
+    no_traco = vista.itens[a].ponto_mais_proximo(0.04)  # um ponto do traço a, na vista
     ponto = vista.grafico.mapFromScene(caixa.mapViewToScene(no_traco))
     duplo_clique(vista.grafico.viewport(), ponto)
     assert caixa.viewRange() == antes
     assert janela.selecao.tracos == (a,)
-    vista.acao_ajustar.trigger()                                         # o F ainda ajusta tudo
+    vista.acao_ajustar.trigger()  # o F ainda ajusta tudo
     assert caixa.viewRange()[0][1] - caixa.viewRange()[0][0] > 0.15

@@ -26,9 +26,20 @@ CANAIS_MAXIMOS = 16
 EXPOENTE_MAXIMO = 64.0
 
 FUNCOES: dict[str, tuple[Callable, int]] = {
-    "abs": (np.abs, 1), "sqrt": (np.sqrt, 1), "exp": (np.exp, 1), "log": (np.log, 1), "log10": (np.log10, 1),
-    "sin": (np.sin, 1), "cos": (np.cos, 1), "tan": (np.tan, 1), "atan": (np.arctan, 1), "sign": (np.sign, 1),
-    "min": (np.minimum, 2), "max": (np.maximum, 2), "atan2": (np.arctan2, 2), "hypot": (np.hypot, 2),
+    "abs": (np.abs, 1),
+    "sqrt": (np.sqrt, 1),
+    "exp": (np.exp, 1),
+    "log": (np.log, 1),
+    "log10": (np.log10, 1),
+    "sin": (np.sin, 1),
+    "cos": (np.cos, 1),
+    "tan": (np.tan, 1),
+    "atan": (np.arctan, 1),
+    "sign": (np.sign, 1),
+    "min": (np.minimum, 2),
+    "max": (np.maximum, 2),
+    "atan2": (np.arctan2, 2),
+    "hypot": (np.hypot, 2),
 }
 """As funções que a expressão aceita: o nome, a função da NumPy e quantos argumentos."""
 CONSTANTES = {"pi": math.pi, "e": math.e}
@@ -121,8 +132,11 @@ class _Montador:
     def _binaria(self, no: ast.BinOp) -> Callable:
         esquerda, direita = self.montar(no.left), self.montar(no.right)
         if isinstance(no.op, ast.Pow):
-            if isinstance(no.right, ast.Constant) and isinstance(no.right.value, (int, float)) \
-                    and abs(float(no.right.value)) > EXPOENTE_MAXIMO:
+            if (
+                isinstance(no.right, ast.Constant)
+                and isinstance(no.right.value, (int, float))
+                and abs(float(no.right.value)) > EXPOENTE_MAXIMO
+            ):
                 raise ExpressaoInvalida(f"o expoente passa de {EXPOENTE_MAXIMO:g}{_onde(no)}")
             return lambda a, c: np.power(esquerda(a, c), direita(a, c))
         operacao = _OPERACOES.get(type(no.op))

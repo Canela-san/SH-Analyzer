@@ -35,8 +35,10 @@ def test_toda_vista_registrada_cumpre_o_contrato(janela, qtbot, tmp_path):  # no
     for tipo, vista in vistas.items():
         w = janela.area.widget_da_vista(vista)
         assert isinstance(w, VistaBase), tipo
-        assert all(hasattr(w, m) for m in MEMBROS_DO_CONTRATO), (tipo, [m for m in MEMBROS_DO_CONTRATO
-                                                                       if not hasattr(w, m)])
+        assert all(hasattr(w, m) for m in MEMBROS_DO_CONTRATO), (
+            tipo,
+            [m for m in MEMBROS_DO_CONTRATO if not hasattr(w, m)],
+        )
         assert w.vista is vista and w.tipo == vista.tipo == tipo
         assert isinstance(w.barra, BarraDaVista), tipo
         assert w.secao_da_ajuda == tipos_de_vista.SECOES_DA_AJUDA[tipo]
@@ -58,7 +60,11 @@ def test_as_vistas_de_tempo_e_de_espectro_ficaram_em_partes():
     import sh_analyzer_gui.areas.analise as analise
 
     pasta = Path(analise.__file__).parent
-    arquivos = [pasta / "vista_tempo.py", pasta / "vista_espectro.py",
-                *sorted((pasta / "partes_do_tempo").glob("*.py")), *sorted((pasta / "partes_do_espectro").glob("*.py"))]
+    arquivos = [
+        pasta / "vista_tempo.py",
+        pasta / "vista_espectro.py",
+        *sorted((pasta / "partes_do_tempo").glob("*.py")),
+        *sorted((pasta / "partes_do_espectro").glob("*.py")),
+    ]
     for arquivo in arquivos:
         assert len(arquivo.read_text(encoding="utf-8").splitlines()) <= 600, arquivo.name

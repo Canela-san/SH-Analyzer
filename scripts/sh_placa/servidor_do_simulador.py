@@ -153,11 +153,21 @@ class ServidorDoSimulador:
     executáveis que o ``pgrep`` dela vê (a dela, por padrão); ``vazao_bytes_s``: a do SFTP (``None``: sem limite).
     Para o que roda nela: :attr:`comandos` e :attr:`comandos_de_root`; :meth:`derrubar` (o cabo que solta)."""
 
-    def __init__(self, pasta: Path | None = None, cenario: str = "normal", *, usuario: str = "debian",
-                 senha: str | None = None, senha_do_sudo: str = SENHA_PADRAO_DA_IMAGEM,
-                 enderecos: tuple[str, ...] = ("127.0.0.1",), processos: Path | None = None,
-                 amostras_por_bloco: int | None = None, vazao_bytes_s: float | None = VAZAO_DO_USB_BYTES_S,
-                 tempo_do_boot_s: float | None = None, atraso_da_pru_s: float | None = None):
+    def __init__(
+        self,
+        pasta: Path | None = None,
+        cenario: str = "normal",
+        *,
+        usuario: str = "debian",
+        senha: str | None = None,
+        senha_do_sudo: str = SENHA_PADRAO_DA_IMAGEM,
+        enderecos: tuple[str, ...] = ("127.0.0.1",),
+        processos: Path | None = None,
+        amostras_por_bloco: int | None = None,
+        vazao_bytes_s: float | None = VAZAO_DO_USB_BYTES_S,
+        tempo_do_boot_s: float | None = None,
+        atraso_da_pru_s: float | None = None,
+    ):
         if sys.platform == "win32":
             raise RuntimeError("o simulador da placa precisa de um shell POSIX (/bin/sh): no Windows, não há")
         self._temporaria = pasta is None
@@ -173,18 +183,18 @@ class ServidorDoSimulador:
         self.home = firmware.parent
         self.comandos: list[str] = []
         self.conexoes: set[asyncssh.SSHServerConnection] = set()
-        self._rodando: set[asyncio.Task] = set()            # os comandos ainda rodando (o _rodar de cada um)
+        self._rodando: set[asyncio.Task] = set()  # os comandos ainda rodando (o _rodar de cada um)
         self._servidores: list[asyncssh.SSHAcceptor] = []
-        self._livre_em = 0.0                               # quando o "cabo" fica livre de novo (a vazão do SFTP)
-        self._ja_caiu: set[str] = set()                    # os arquivos que já cortaram uma transferência
+        self._livre_em = 0.0  # quando o "cabo" fica livre de novo (a vazão do SFTP)
+        self._ja_caiu: set[str] = set()  # os arquivos que já cortaram uma transferência
         self.tempo_do_boot_s = TEMPO_DO_BOOT_S if tempo_do_boot_s is None else tempo_do_boot_s
-        self.desligada = False                             # o systemctl poweroff: só volta com ligar()
-        self._cpu: list[int] | None = None                 # o /proc/stat que anda (_avancar_o_processador)
+        self.desligada = False  # o systemctl poweroff: só volta com ligar()
+        self._cpu: list[int] | None = None  # o /proc/stat que anda (_avancar_o_processador)
         self.atraso_da_pru_s = ATRASO_DA_PRU_S if atraso_da_pru_s is None else atraso_da_pru_s
-        self._ligada_em = self._ler_a_ligacao()            # o /proc/uptime que anda (_avancar_o_relogio_do_boot)
-        self._pru_aparece_em: float | None = None          # a PRU segurada depois de um boot (_segurar_a_pru)
+        self._ligada_em = self._ler_a_ligacao()  # o /proc/uptime que anda (_avancar_o_relogio_do_boot)
+        self._pru_aparece_em: float | None = None  # a PRU segurada depois de um boot (_segurar_a_pru)
         self.reinicios = 0
-        self._vigia: asyncio.Task | None = None            # o que atende os pedidos de reiniciar e desligar
+        self._vigia: asyncio.Task | None = None  # o que atende os pedidos de reiniciar e desligar
         self._reiniciando: asyncio.Task | None = None
         self.porta = 0
         self.chave_do_host = asyncssh.generate_private_key("ssh-ed25519")
@@ -196,13 +206,18 @@ class ServidorDoSimulador:
         for nome, roteiro in programas.items():
             (binarios / nome).write_text(roteiro)
             (binarios / nome).chmod(0o755)
-        self.ram = self.pasta / "ram"                    # a /dev/shm da placa (o SHAN_RAM do sudo)
+        self.ram = self.pasta / "ram"  # a /dev/shm da placa (o SHAN_RAM do sudo)
         self.ram.mkdir(exist_ok=True)
-        self.ambiente = {"HOME": str(self.home), "PATH": f"{binarios}{os.pathsep}{os.environ.get('PATH', '')}",
-                         "SHAN_RAIZ": str(self.raiz), "LANG": "C.UTF-8", "SHAN_SENHA_DO_SUDO": self.senha_do_sudo,
-                         "SHAN_RAM": str(self.ram),
-                         "SHAN_PROCESSOS": str(processos if processos is not None else self.pasta),
-                         **como_python.ambiente()}       # no pacote, o python3 dela é o executável como Python
+        self.ambiente = {
+            "HOME": str(self.home),
+            "PATH": f"{binarios}{os.pathsep}{os.environ.get('PATH', '')}",
+            "SHAN_RAIZ": str(self.raiz),
+            "LANG": "C.UTF-8",
+            "SHAN_SENHA_DO_SUDO": self.senha_do_sudo,
+            "SHAN_RAM": str(self.ram),
+            "SHAN_PROCESSOS": str(processos if processos is not None else self.pasta),
+            **como_python.ambiente(),
+        }  # no pacote, o python3 dela é o executável como Python
 
     @property
     def destino(self) -> Destino:
@@ -246,10 +261,16 @@ class ServidorDoSimulador:
         escolhida."""
         for endereco in self.enderecos:
             servidor = await asyncssh.create_server(
-                self._lado_do_servidor, endereco, self.porta, server_host_keys=self._chaves_do_host(),
-                process_factory=self._rodar, encoding=None, reuse_address=True,
+                self._lado_do_servidor,
+                endereco,
+                self.porta,
+                server_host_keys=self._chaves_do_host(),
+                process_factory=self._rodar,
+                encoding=None,
+                reuse_address=True,
                 sftp_factory=lambda canal: _SFTPDoSimulador(canal, self),
-                line_editor=False)               # o PTY é o do sistema, como o sshd da placa
+                line_editor=False,
+            )  # o PTY é o do sistema, como o sshd da placa
             self._servidores.append(servidor)
             self.porta = servidor.sockets[0].getsockname()[1]
         self.desligada = False
@@ -366,7 +387,7 @@ class ServidorDoSimulador:
             await asyncio.to_thread(aplicar_o_boot, self.raiz, self.tempo_do_boot_s)
             self._segurar_a_pru()
             await self.iniciar()
-            self.reinicios += 1                            # só depois de escutar: quem espera por ele já conecta
+            self.reinicios += 1  # só depois de escutar: quem espera por ele já conecta
         finally:
             self._reiniciando = None
 
@@ -422,8 +443,9 @@ class ServidorDoSimulador:
                 continue
             try:
                 pid = int(arquivo.read_text().strip())
-                saida = subprocess.run(["ps", "-o", "args=", "-p", str(pid)], capture_output=True, text=True,
-                                       timeout=5).stdout
+                saida = subprocess.run(
+                    ["ps", "-o", "args=", "-p", str(pid)], capture_output=True, text=True, timeout=5
+                ).stdout
             except (OSError, ValueError, subprocess.SubprocessError):
                 continue
             if "rodar.sh" in saida:
@@ -496,12 +518,22 @@ class ServidorDoSimulador:
         comando = processo.command
         self.comandos.append(comando)
         shell = await asyncio.create_subprocess_exec(
-            "/bin/sh", "-c", comando, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE, cwd=self.home, env=self.ambiente, start_new_session=True)
+            "/bin/sh",
+            "-c",
+            comando,
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            cwd=self.home,
+            env=self.ambiente,
+            start_new_session=True,
+        )
         entrada = asyncio.create_task(_bombear_entrada(processo, shell))
         vigia = asyncio.create_task(matar_quando_o_canal_fechar(processo, shell))
-        copias = [asyncio.create_task(_copiar(shell.stdout, processo.stdout)),
-                  asyncio.create_task(_copiar(shell.stderr, processo.stderr))]
+        copias = [
+            asyncio.create_task(_copiar(shell.stdout, processo.stdout)),
+            asyncio.create_task(_copiar(shell.stderr, processo.stderr)),
+        ]
         try:
             await asyncio.gather(*copias)
             processo.exit(await shell.wait())
@@ -561,14 +593,14 @@ class _LadoDoServidor(asyncssh.SSHServer):
 
     def begin_auth(self, username: str) -> bool:
         if self.dono.authorized_keys.exists():
-            self.conexao.set_authorized_keys(str(self.dono.authorized_keys))   # lido de novo a cada conexão
+            self.conexao.set_authorized_keys(str(self.dono.authorized_keys))  # lido de novo a cada conexão
         return True
 
     def password_auth_supported(self) -> bool:
         return self.dono.senha is not None
 
     def validate_password(self, username: str, password: str) -> bool:
-        trocada = self.dono.home / SENHA_TROCADA          # a do chpasswd da placa, se ela trocou
+        trocada = self.dono.home / SENHA_TROCADA  # a do chpasswd da placa, se ela trocou
         senha = trocada.read_text() if trocada.exists() else self.dono.senha
         return senha is not None and username == self.dono.usuario and password == senha
 
@@ -623,8 +655,9 @@ async def matar_quando_o_canal_fechar(processo: asyncssh.SSHServerProcess, shell
 def _grupo_do_ler_adc(pid: int) -> int | None:
     """O grupo do processo ``pid``, se ele é um ``ler_adc`` (o ``ps`` do POSIX: o Linux e o macOS)."""
     try:
-        saida = subprocess.run(["ps", "-o", "pgid=,args=", "-p", str(pid)], capture_output=True, text=True,
-                               timeout=5).stdout.strip()
+        saida = subprocess.run(
+            ["ps", "-o", "pgid=,args=", "-p", str(pid)], capture_output=True, text=True, timeout=5
+        ).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return None
     grupo, _, comando = saida.partition(" ")

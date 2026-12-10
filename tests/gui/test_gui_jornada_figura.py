@@ -60,7 +60,7 @@ def _pagina(area) -> np.ndarray:
     imagem = area.pagina.folha.imagem.convertToFormat(QImage.Format.Format_RGBA8888)
     largura, altura = imagem.width(), imagem.height()
     bits = np.frombuffer(imagem.constBits(), np.uint8).reshape(altura, imagem.bytesPerLine())
-    return bits[:, :4 * largura].reshape(altura, largura, 4).copy()
+    return bits[:, : 4 * largura].reshape(altura, largura, 4).copy()
 
 
 def _recorte(area, pixels: np.ndarray, id_do_painel: str) -> np.ndarray:
@@ -85,13 +85,14 @@ def test_da_vista_a_figura_e_de_volta_pelo_projeto(janela, qtbot, tmp_path):
     area = janela.figuras
 
     # 2. Um clique: a vista vira uma figura IEEE de uma coluna, e a janela vai para as Figuras.
-    pagina = _esperar_a_pagina(qtbot, area, lambda: qtbot.mouseClick(janela.botao_figura_da_vista,
-                                                                      Qt.MouseButton.LeftButton))
+    pagina = _esperar_a_pagina(
+        qtbot, area, lambda: qtbot.mouseClick(janela.botao_figura_da_vista, Qt.MouseButton.LeftButton)
+    )
     assert janela.area_atual == AREA_FIGURAS
     (figura,) = janela.projeto.figuras
     (primeiro,) = figura.paineis
     assert (figura.modelo, figura.nome, primeiro.vista) == ("ieee_1", vista.nome, vista.id)
-    assert area.figura is figura and area.lista.count() == 1 and pagina[..., :3].min() < 128     # há tinta
+    assert area.figura is figura and area.lista.count() == 1 and pagina[..., :3].min() < 128  # há tinta
     assert "88 × 66 mm" in janela.status_da_figura.text()
 
     # 3. O segundo painel: entra numa linha nova (a página cresce), ligado à mesma vista, e é congelado.
@@ -147,8 +148,7 @@ def test_o_espectro_vira_figura_com_o_que_a_vista_calculou(janela, qtbot, tmp_pa
     widget = janela.area.widget_da_vista(espectro)
     qtbot.waitUntil(lambda: any(r.desenho is not None for r in widget.resultados), timeout=ESPERA_MS)
     area = janela.figuras
-    _esperar_a_pagina(qtbot, area, lambda: qtbot.mouseClick(janela.botao_figura_da_vista,
-                                                             Qt.MouseButton.LeftButton))
+    _esperar_a_pagina(qtbot, area, lambda: qtbot.mouseClick(janela.botao_figura_da_vista, Qt.MouseButton.LeftButton))
     (figura,) = janela.projeto.figuras
     assert figura.paineis[0].vista == espectro.id
     from sh_analyzer_gui.modelo.persistencia import descrever_vista
@@ -157,7 +157,7 @@ def test_o_espectro_vira_figura_com_o_que_a_vista_calculou(janela, qtbot, tmp_pa
     (serie,) = area.dados.espectros(salva)
     (resultado,) = widget.resultados
     assert serie.desenho is resultado.desenho and serie.frequencia_log == espectro.opcoes.frequencia_log
-    assert serie.rotulo_y == "dB" + resultado.unidade          # a unidade: a figura escreve "Nível (dBV)"
+    assert serie.rotulo_y == "dB" + resultado.unidade  # a unidade: a figura escreve "Nível (dBV)"
     assert area.dados.janela(salva) == janela.area.janela_da_vista(espectro)
 
 
@@ -220,7 +220,7 @@ def test_exportar_e_copiar_pela_janela(janela, qtbot, tmp_path, monkeypatch):
     assert b"<svg" in bytes(mime.data("image/svg+xml"))
 
     # 5. O pôster em TIFF a 1 200 dpi não cabe: a razão aparece, e o botão espera.
-    modelo = area.propriedades.modelo                     # o campo "Modelo" da aba Figura
+    modelo = area.propriedades.modelo  # o campo "Modelo" da aba Figura
     modelo.setCurrentIndex(modelo.findData("poster"))
     modelo.activated.emit(modelo.currentIndex())
     area.propriedades.altura.setValue(1189.0)
@@ -253,7 +253,8 @@ def test_o_pacote_reproduzivel_pela_janela(janela, qtbot, tmp_path, pytestconfig
     assert sinal.args == [tmp_path / "pacote.zip"] and secao.empacotar.isEnabled()
     with zipfile.ZipFile(tmp_path / "pacote.zip") as z:
         assert {"pacote/figura.pdf", "pacote/figura.png", "pacote/dados.h5", "pacote/refazer_figura.py"} <= set(
-            z.namelist())
+            z.namelist()
+        )
         proveniencia = json.loads(z.read("pacote/proveniencia.json"))
         z.extractall(tmp_path / "aberto")
     assert proveniencia["fontes"][0]["crc32_amostras"] == fonte.fonte.captura.cabecalho.crc32_amostras

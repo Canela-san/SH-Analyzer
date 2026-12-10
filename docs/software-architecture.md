@@ -161,7 +161,7 @@ Para canais, calibração, grandeza e sonda vale sempre: **flag explícita na CL
 ```python
 from .erros import ErroSHAN, ErroUso
 
-raise ErroSHAN(f"arquivo '{caminho}' não encontrado.")        # SEM o prefixo "Erro: "
+raise ErroSHAN(f"arquivo '{caminho}' não encontrado.")  # SEM o prefixo "Erro: "
 raise ErroUso("-o/--saida é obrigatório junto com -c/--converter.")  # combinação inválida de flags
 ```
 
@@ -175,9 +175,10 @@ raise ErroUso("-o/--saida é obrigatório junto com -c/--converter.")  # combina
 
 ```python
 import logging
+
 log = logging.getLogger(__name__)
 
-log.info("Arquivo: ...")           # progresso/resultado → stdout, sem prefixo
+log.info("Arquivo: ...")  # progresso/resultado → stdout, sem prefixo
 log.warning("--welch sem filtro")  # aviso → stderr, o handler põe "Aviso: " na frente
 ```
 

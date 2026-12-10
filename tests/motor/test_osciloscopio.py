@@ -17,7 +17,7 @@ from supraharmonicos.osciloscopio import (
     montar_forma_de_onda,
 )
 
-FS = 2e6                # 6000 amostras = 3 ms = ~37 ciclos do tom de teste
+FS = 2e6  # 6000 amostras = 3 ms = ~37 ciclos do tom de teste
 N = 6000
 F_TOM = 12345.6
 AMP = 0.25
@@ -35,8 +35,16 @@ def vetor(a, sep=" "):
 
 
 class TestMedirSenoide:
-    @pytest.mark.parametrize("fs,f,n", [(1e8, 12345.6, 500_000), (1e9, 100e3, 4_000_000), (5e6, 50.0, 1_000_000),
-                                        (1e6, 1e3, 100_000), (2e5, 9876.5, 200_000)])
+    @pytest.mark.parametrize(
+        "fs,f,n",
+        [
+            (1e8, 12345.6, 500_000),
+            (1e9, 100e3, 4_000_000),
+            (5e6, 50.0, 1_000_000),
+            (1e6, 1e3, 100_000),
+            (2e5, 9876.5, 200_000),
+        ],
+    )
     def test_recupera_amplitude_frequencia_e_dc_com_ruido(self, fs, f, n):
         rng = np.random.default_rng(1)
         y = AMP * np.sin(2 * np.pi * f * np.arange(n) / fs + 0.3) + 0.01 + rng.normal(0, 0.005, n)
@@ -56,7 +64,7 @@ class TestMedirSenoide:
         assert r.amplitude_pico == pytest.approx(AMP, rel=1e-6) and r.freq_hz == pytest.approx(737.0, rel=1e-6)
 
     def test_poucos_ciclos_exigem_dica_e_avisam(self, caplog):
-        n, fs = 10_000, 1e6                                    # 2 ciclos de 200 Hz
+        n, fs = 10_000, 1e6  # 2 ciclos de 200 Hz
         y = AMP * np.sin(2 * np.pi * 200.0 * np.arange(n) / fs + 0.3)
         with caplog.at_level("WARNING"):
             r = medir_senoide(y, fs, freq_dica=195.0)
@@ -69,10 +77,12 @@ class TestMedirSenoide:
         y = 0.1 * np.sin(2 * np.pi * 1000 * t) + 0.5 * np.sin(2 * np.pi * 7000 * t)
         assert medir_senoide(y, fs).freq_hz == pytest.approx(7000, rel=1e-6)
         r = medir_senoide(y, fs, freq_dica=1050.0)
-        assert r.freq_hz == pytest.approx(1000, rel=1e-4) and r.amplitude_pico == pytest.approx(0.1, rel=1e-3)   # com outro tom forte presente a precisão é menor
+        assert r.freq_hz == pytest.approx(1000, rel=1e-4) and r.amplitude_pico == pytest.approx(
+            0.1, rel=1e-3
+        )  # com outro tom forte presente a precisão é menor
 
     def test_menos_de_um_ciclo_e_erro(self):
-        y = np.sin(2 * np.pi * 1000.0 * np.arange(500) / 1e6)             # meio ciclo
+        y = np.sin(2 * np.pi * 1000.0 * np.arange(500) / 1e6)  # meio ciclo
         with pytest.raises(ErroSHAN, match="menos de 1 ciclo"):
             medir_senoide(y, 1e6, freq_dica=1000.0)
 
@@ -150,7 +160,8 @@ class TestLerCsv:
 class TestMat:
     def test_mat_v73_da_erro_orientando_a_salvar_de_outro_jeito(self, tmp_path):
         import h5py
-        with h5py.File(tmp_path / "b.mat", "w") as f:        # HDF5 puro: o scipy não o reconhece como .mat v5
+
+        with h5py.File(tmp_path / "b.mat", "w") as f:  # HDF5 puro: o scipy não o reconhece como .mat v5
             f["Y"] = np.zeros(100)
         with pytest.raises(ErroSHAN, match="não consegui ler|v7.3"):
             ler_forma_de_onda(tmp_path / "b.mat")
@@ -209,7 +220,7 @@ def test_localizar_arquivo_irmao(tmp_path):
     assert localizar_arquivo_osciloscopio(captura) is None
     (tmp_path / "calibracao_1000Hz_rep1.csv").write_text("1\n")
     (tmp_path / "calibracao_1000Hz_rep1.m").write_text("Y=[1];")
-    assert localizar_arquivo_osciloscopio(captura).suffix == ".m"            # .m tem prioridade
+    assert localizar_arquivo_osciloscopio(captura).suffix == ".m"  # .m tem prioridade
     outra = tmp_path / "osc"
     outra.mkdir()
     assert localizar_arquivo_osciloscopio(captura, outra) is None

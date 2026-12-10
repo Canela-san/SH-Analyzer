@@ -16,7 +16,7 @@ from sh_analyzer_gui.servicos import conexao_da_placa, saude_da_placa  # noqa: E
 from sh_placa import servidor_do_simulador  # noqa: E402
 from test_gui_simulador import ESPERA_MS  # noqa: E402
 
-abrir = test_gui_simulador.abrir        # a fixture que conecta ao simulador
+abrir = test_gui_simulador.abrir  # a fixture que conecta ao simulador
 
 ESPERA_DO_REINICIO_MS = 60_000
 
@@ -48,8 +48,7 @@ def confirmar(qtbot, area, senha=None):
 
 def esperar_o_fim(qtbot, area):
     s = area.servico_do_sistema
-    qtbot.waitUntil(lambda: s.acao is not None and s.acao.estado in ("feita", "falhou"),
-                    timeout=ESPERA_DO_REINICIO_MS)
+    qtbot.waitUntil(lambda: s.acao is not None and s.acao.estado in ("feita", "falhou"), timeout=ESPERA_DO_REINICIO_MS)
     return s.acao
 
 
@@ -67,7 +66,7 @@ def test_o_uenv_ajustado_e_a_placa_reiniciada_pela_tela(qtbot, abrir):
     assert set(mudancas) == {"audio", "video"}
     assert mudancas["audio"].caixa.isChecked() and not mudancas["video"].caixa.isChecked()
     assert pagina.diff.linhas() == [("-", "#disable_uboot_overlay_audio=1"), ("+", "disable_uboot_overlay_audio=1")]
-    mudancas["video"].caixa.setChecked(True)                          # o diff acompanha a escolha
+    mudancas["video"].caixa.setChecked(True)  # o diff acompanha a escolha
     assert ("+", "disable_uboot_overlay_video=1") in pagina.diff.linhas()
     mudancas["video"].caixa.setChecked(False)
     assert not pagina.cartao_pendente.isVisible()
@@ -85,12 +84,12 @@ def test_o_uenv_ajustado_e_a_placa_reiniciada_pela_tela(qtbot, abrir):
     assert pagina.cartao_da_acao.isVisible() and "voltou" in pagina.cartao_da_acao.texto.text()
     assert "Os pinos da PRU voltam ao padrão" in pagina.cartao_da_acao.texto.text()
     entradas = [e.texto for e in area.caderno.entradas]
-    assert any("/boot/uEnv.txt da placa gravado" in e and "a placa reiniciou" in e and "```diff" in e
-               for e in entradas)
+    assert any("/boot/uEnv.txt da placa gravado" in e and "a placa reiniciou" in e and "```diff" in e for e in entradas)
 
     # depois do boot novo: nada mais a mudar, a cópia na lista, o diagnóstico verde
-    qtbot.waitUntil(lambda: s.inicializacao is not None and not s.lendo and not area.saude.conferindo,
-                    timeout=ESPERA_MS)
+    qtbot.waitUntil(
+        lambda: s.inicializacao is not None and not s.lendo and not area.saude.conferindo, timeout=ESPERA_MS
+    )
     assert [m.nome for m in s.propostas if m.necessaria] == [] and len(pagina.linhas_das_copias) == 1
     assert "disable_uboot_overlay_audio=1" in s.inicializacao["uenv"]["texto"].splitlines()
     area.mostrar_secao("diagnostico")
@@ -101,8 +100,9 @@ def test_o_uenv_ajustado_e_a_placa_reiniciada_pela_tela(qtbot, abrir):
     # restaurar a cópia, sem reiniciar: o diff ao contrário, e o diagnóstico avisa o próximo boot
     area.mostrar_secao("manutencao")
     pagina.linhas_das_copias[0].botao.click()
-    qtbot.waitUntil(lambda: area.manutencao.dialogo is not dialogo and area.manutencao.dialogo.isVisible(),
-                    timeout=ESPERA_MS)
+    qtbot.waitUntil(
+        lambda: area.manutencao.dialogo is not dialogo and area.manutencao.dialogo.isVisible(), timeout=ESPERA_MS
+    )
     dialogo = area.manutencao.dialogo
     assert dialogo.diff.linhas() == [("-", "disable_uboot_overlay_audio=1"), ("+", "#disable_uboot_overlay_audio=1")]
     dialogo.reiniciar_depois.setChecked(False)
@@ -130,7 +130,7 @@ def test_reiniciar_com_a_senha_errada_na_sessao(qtbot, abrir):
     pagina.reiniciar.click()
     dialogo = confirmar(qtbot, area)
     assert dialogo.isVisible() and dialogo.caixa_da_senha.isVisible() and s.acao.estado == "senha_recusada"
-    assert c.queda_esperada is None                                   # o pedido não foi: nenhuma queda esperada
+    assert c.queda_esperada is None  # o pedido não foi: nenhuma queda esperada
     confirmar(qtbot, area, senha=senha_certa)
     a = esperar_o_fim(qtbot, area)
     assert a.estado == "feita" and c.reinicios == 1
@@ -173,15 +173,22 @@ def test_a_captura_espera_a_pru_depois_do_reinicio(qtbot, abrir, monkeypatch):
     # A saúde do boot novo, com a conexão de volta: a de antes do reinício também podia ter a PRU subindo (a placa
     # simulada nasce com ela atrasada), e com ela, na CI lenta, a validação rodava com a conexão ainda voltando.
     c = area.conexao
-    qtbot.waitUntil(lambda: c.conectada and c.reinicios == 1 and area.saude.saude is not None
-                    and area.saude.saude.pru_indisponivel is not None, timeout=ESPERA_MS)
+    qtbot.waitUntil(
+        lambda: (
+            c.conectada
+            and c.reinicios == 1
+            and area.saude.saude is not None
+            and area.saude.saude.pru_indisponivel is not None
+        ),
+        timeout=ESPERA_MS,
+    )
     s.validar()
     assert not s.pode_capturar() and not s.capturar.isEnabled() and not s.conferir.isEnabled()
     assert any(p.campo == "placa" and "terminando o boot" in p.mensagem for p in s.problemas)
     area.mostrar_secao("diagnostico")
     assert area.diagnostico.cartoes["pru"].item.nivel == "aviso"
     area.mostrar_secao("capturar")
-    qtbot.waitUntil(s.pode_capturar, timeout=ESPERA_MS)                 # a PRU apareceu, sem ninguém pedir
+    qtbot.waitUntil(s.pode_capturar, timeout=ESPERA_MS)  # a PRU apareceu, sem ninguém pedir
     assert s.capturar.isEnabled() and not any(p.campo == "placa" for p in s.problemas)
     area.mostrar_secao("diagnostico")
     assert area.diagnostico.cartoes["pru"].item.nivel == "ok"
@@ -223,7 +230,7 @@ def test_o_cartao_cheio_limpo_e_expandido_pela_tela(qtbot, abrir):
         assert a.estado == "feita" and a.detalhes["qual"] == qual, a.mensagem
         qtbot.waitUntil(lambda: not s.lendo, timeout=ESPERA_MS)
         assert qual not in cartao.botoes or qual == "diario"
-    assert ((s.detalhe["ocupacao"]["diario"]) == 8 * 1024 * 1024 and "diario" in cartao.botoes)   # fica o de agora
+    assert (s.detalhe["ocupacao"]["diario"]) == 8 * 1024 * 1024 and "diario" in cartao.botoes  # fica o de agora
     assert "2 tarefa(s)" in area.manutencao.sistema_.cartao_da_acao.texto.text()
 
     cartao.botoes["expandir"].click()
@@ -233,8 +240,10 @@ def test_o_cartao_cheio_limpo_e_expandido_pela_tela(qtbot, abrir):
     a = esperar_o_fim(qtbot, area)
     assert a.estado == "feita" and c.reinicios == 1, a.mensagem
     qtbot.waitUntil(lambda: not s.lendo and s.detalhe["cartao"]["fora_bytes"] == 0, timeout=ESPERA_MS)
-    assert "expandir" not in cartao.botoes and "o sistema de arquivos cresceu" in \
-        area.manutencao.sistema_.cartao_da_acao.texto.text()
+    assert (
+        "expandir" not in cartao.botoes
+        and "o sistema de arquivos cresceu" in area.manutencao.sistema_.cartao_da_acao.texto.text()
+    )
     entradas = [e.texto for e in area.caderno.entradas]
     assert any("Partição da placa expandida" in e and "reiniciou" in e for e in entradas)
     assert sum("Cartão da placa:" in e for e in entradas) == 3
@@ -248,14 +257,16 @@ def test_um_servico_a_senha_e_a_internet_pela_tela(qtbot, abrir):
     area.manutencao.mostrar_pagina("sistema")
     esperar_a_leitura(qtbot, area)
     pagina = area.manutencao.sistema_
-    assert "ssh.service" not in pagina.servicos.botoes                    # o necessário não tem botão
+    assert "ssh.service" not in pagina.servicos.botoes  # o necessário não tem botão
     assert "cloud9.socket" in pagina.servicos.botoes and "cloud9.service" not in pagina.servicos.botoes
     pagina.servicos.botoes["bonescript-autorun.service"].click()
     assert area.manutencao.dialogo.confirmar.text() == "Desligar"
     confirmar(qtbot, area)
     assert esperar_o_fim(qtbot, area).estado == "feita"
-    qtbot.waitUntil(lambda: not s.lendo and pagina.servicos.botoes["bonescript-autorun.service"].text() == "Ligar…",
-                    timeout=ESPERA_MS)
+    qtbot.waitUntil(
+        lambda: not s.lendo and pagina.servicos.botoes["bonescript-autorun.service"].text() == "Ligar…",
+        timeout=ESPERA_MS,
+    )
 
     # a senha: as duas novas conferidas; a nova vale para o sudo e para o SSH da placa simulada
     nova = "outra senha, bem longa"

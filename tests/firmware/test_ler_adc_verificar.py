@@ -14,7 +14,7 @@ from pru_falsa import AMOSTRAS_POR_BLOCO, PlacaFalsa, compilar_ler_adc, tem_gcc
 
 pytestmark = pytest.mark.skipif(not tem_gcc(), reason="sem gcc no computador")
 
-LSB_20V = 20.48 / 65536          # V por código na faixa padrão (±10,24 V)
+LSB_20V = 20.48 / 65536  # V por código na faixa padrão (±10,24 V)
 
 
 @pytest.fixture(scope="module")
@@ -30,6 +30,7 @@ def placa(tmp_path):
 def sinal(tons: list[tuple[float, float]], ruido_lsb: float = 0.8, semente: int = 1):
     """Para a PRU falsa: a soma dos tons (frequência em Hz, amplitude de pico em códigos) com ruído branco, em torno
     do meio da escala, amostrada na taxa da captura e cortada no fundo de escala, como o ADC faria."""
+
     def gerar(taxa: float, mascara: int, k: int) -> np.ndarray:
         assert bin(mascara).count("1") == 1, "o verificar captura um canal só"
         gerador = np.random.default_rng(semente + k)
@@ -38,17 +39,23 @@ def sinal(tons: list[tuple[float, float]], ruido_lsb: float = 0.8, semente: int 
         for f, amplitude in tons:
             x += amplitude * np.sin(2 * np.pi * f * t + 0.3)
         return np.clip(np.round(x), 0, 65535)
+
     return gerar
 
 
-REDE = (60.0, 25000.0)           # a fundamental a ~76 % do fundo de escala, como a rede de 127 V pelo divisor
+REDE = (60.0, 25000.0)  # a fundamental a ~76 % do fundo de escala, como a rede de 127 V pelo divisor
 
 
 def verificar(ler_adc, placa, *args, **opcoes_da_pru) -> tuple[subprocess.CompletedProcess, object]:
     pru = placa.pru(**opcoes_da_pru)
     try:
-        r = subprocess.run([str(ler_adc), "verificar", *map(str, args)], env=placa.ambiente, capture_output=True,
-                           text=True, timeout=120)
+        r = subprocess.run(
+            [str(ler_adc), "verificar", *map(str, args)],
+            env=placa.ambiente,
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
     finally:
         pru.parar()
     return r, pru
@@ -108,12 +115,15 @@ def test_limiar_de_e_ate_mudam_o_que_conta(ler_adc, placa):
 
 
 def test_canal_e_faixa_chegam_a_pru(ler_adc, placa):
-    r, pru = verificar(ler_adc, placa, "--canal", "0", "--faixa-adc", "5.12", "--taxas", "400000,320000",
-                       sinal=sinal([(60.0, 2000.0)]))
+    r, pru = verificar(
+        ler_adc, placa, "--canal", "0", "--faixa-adc", "5.12", "--taxas", "400000,320000", sinal=sinal([(60.0, 2000.0)])
+    )
     assert r.returncode == 0, r.stderr
     assert r.stdout == "0\n" and "canal 0, ±2.56 V" in r.stderr
-    assert [(c["auto_seq_mask"], c["range_sel"], c["sample_period_ticks"]) for c in pru.configuracoes] == \
-        [(0b1, 0x2, 500), (0b1, 0x2, 625)]
+    assert [(c["auto_seq_mask"], c["range_sel"], c["sample_period_ticks"]) for c in pru.configuracoes] == [
+        (0b1, 0x2, 500),
+        (0b1, 0x2, 625),
+    ]
 
 
 def test_entrada_saturada_e_erro_sem_resultado(ler_adc, placa):
@@ -129,27 +139,32 @@ def test_adc_mudo(ler_adc, placa):
     assert "ADC não está respondendo" in r.stderr
 
 
-@pytest.mark.parametrize("args, trecho", [
-    (["--ate", "200k"], "Nyquist"),                         # 312,5 kS/s: Nyquist de 156,25 kHz
-    (["--taxas", "400000,400000"], "repetida"),
-    (["--taxas", "500001"], ""),
-    (["--faixa-adc", "7"], "20.48, 10.24 ou 5.12"),
-    (["--canal", "8"], "de 0 a 7"),
-    (["--de", "100"], "500 Hz"),
-    (["--limiar", "-3"], "positivo"),
-    (["--xyz", "1"], "desconhecida"),
-    (["400000"], "argumento a mais"),
-])
+@pytest.mark.parametrize(
+    "args, trecho",
+    [
+        (["--ate", "200k"], "Nyquist"),  # 312,5 kS/s: Nyquist de 156,25 kHz
+        (["--taxas", "400000,400000"], "repetida"),
+        (["--taxas", "500001"], ""),
+        (["--faixa-adc", "7"], "20.48, 10.24 ou 5.12"),
+        (["--canal", "8"], "de 0 a 7"),
+        (["--de", "100"], "500 Hz"),
+        (["--limiar", "-3"], "positivo"),
+        (["--xyz", "1"], "desconhecida"),
+        (["400000"], "argumento a mais"),
+    ],
+)
 def test_argumentos_invalidos(ler_adc, placa, args, trecho):
-    r = subprocess.run([str(ler_adc), "verificar", *args], env=placa.ambiente, capture_output=True, text=True,
-                       timeout=30)
+    r = subprocess.run(
+        [str(ler_adc), "verificar", *args], env=placa.ambiente, capture_output=True, text=True, timeout=30
+    )
     assert r.returncode == 2 and r.stdout == ""
     assert trecho in r.stderr
 
 
 def test_ajuda(ler_adc, placa):
-    r = subprocess.run([str(ler_adc), "verificar", "--help"], env=placa.ambiente, capture_output=True, text=True,
-                       timeout=30)
+    r = subprocess.run(
+        [str(ler_adc), "verificar", "--help"], env=placa.ambiente, capture_output=True, text=True, timeout=30
+    )
     assert r.returncode == 0 and "verificar [opções]" in r.stdout and "--limiar" in r.stdout
     geral = subprocess.run([str(ler_adc), "--help"], env=placa.ambiente, capture_output=True, text=True, timeout=30)
     assert "verificar" in geral.stdout

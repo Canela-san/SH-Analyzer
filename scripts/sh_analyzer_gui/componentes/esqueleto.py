@@ -60,7 +60,7 @@ class Esqueleto(QWidget):
         t = aparencia().tema
         p = QPainter(self)
         r = QRectF(self.rect())
-        p.fillRect(r, QColor(t.afundada))                # o fundo da área dos dados
+        p.fillRect(r, QColor(t.afundada))  # o fundo da área dos dados
         bloco = QColor(t.borda)
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(bloco)
@@ -72,8 +72,9 @@ class Esqueleto(QWidget):
             p.drawRoundedRect(QRectF(margem, area.top(), 24, area.height()), 4, 4)
             for k, (altura, largura) in enumerate(((0.55, 0.9), (0.3, 0.75), (0.7, 0.6))):
                 y = area.top() + area.height() * (0.2 + 0.25 * k)
-                p.drawRoundedRect(QRectF(area.left(), y, area.width() * largura, area.height() * 0.06 + 2 * altura),
-                                  4, 4)
+                p.drawRoundedRect(
+                    QRectF(area.left(), y, area.width() * largura, area.height() * 0.06 + 2 * altura), 4, 4
+                )
         if self._varredura is None:
             return
         largura = r.width() * LARGURA_DO_BRILHO

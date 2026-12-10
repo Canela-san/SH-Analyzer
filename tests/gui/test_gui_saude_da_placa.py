@@ -35,8 +35,12 @@ def criar(qapp, config_limpa, tmp_path):
 
     def _criar(cofre=None):
         servico = ServicoDaPlaca()
-        conexao = ConexaoDaPlaca(servico, descoberta=Descoberta([FonteSimulador()]), pasta=tmp_path / "aplicativo",
-                                 cofre=cofre if cofre is not None else CofreFalso())
+        conexao = ConexaoDaPlaca(
+            servico,
+            descoberta=Descoberta([FonteSimulador()]),
+            pasta=tmp_path / "aplicativo",
+            cofre=cofre if cofre is not None else CofreFalso(),
+        )
         saude = SaudeDaPlaca(conexao)
         saude.entradas = []
         saude.atividade.connect(saude.entradas.append)
@@ -74,8 +78,8 @@ def test_a_saude_as_capturas_a_atividade_e_os_pinos(qtbot, placas, criar):
     assert saude.saude is not None and saude.saude.tem_diagnostico and saude.conferida_em
     assert "pinos" in [p.codigo for p in saude.saude.diagnostico()]
     qtbot.waitUntil(lambda: saude.capturas is not None and not saude.conferindo, timeout=ESPERA_MS)
-    assert saude.capturas.total == 3 and saude.firmware_do_aplicativo                 # a conferência e duas da tomada
-    assert any(e.descricao == "agente: capturas" for e in saude.entradas)        # a atividade, ao vivo
+    assert saude.capturas.total == 3 and saude.firmware_do_aplicativo  # a conferência e duas da tomada
+    assert any(e.descricao == "agente: capturas" for e in saude.entradas)  # a atividade, ao vivo
 
     saude.corrigir_pinos()
     correcao = esperar_a_correcao(qtbot, saude, "feita", "falhou")
@@ -110,9 +114,9 @@ def test_o_relogio_pede_a_senha_e_a_guarda(qtbot, placas, criar):
     servidor = placas.nova(senha_do_sudo="a-do-sudo")
     cofre = CofreFalso()
     conexao, saude = criar(cofre)
-    conectar(qtbot, conexao, servidor, senha=servidor.senha)          # instala a chave
+    conectar(qtbot, conexao, servidor, senha=servidor.senha)  # instala a chave
     conexao.desconectar()
-    conectar(qtbot, conexao, servidor)                                # agora só com a chave
+    conectar(qtbot, conexao, servidor)  # agora só com a chave
     assert conexao.autenticada_com == "chave" and conexao.senha_da_placa() is None
     saude.acertar_relogio()
     assert esperar_a_correcao(qtbot, saude, "precisa_da_senha", "feita").estado == "precisa_da_senha"
@@ -122,7 +126,7 @@ def test_o_relogio_pede_a_senha_e_a_guarda(qtbot, placas, criar):
     saude.acertar_relogio("a-do-sudo", guardar=True)
     assert esperar_a_correcao(qtbot, saude, "feita", "falhou").estado == "feita"
     assert cofre.senhas == {f"debian@127.0.0.1:{servidor.porta}": "a-do-sudo"}
-    saude.acertar_relogio()                                          # a da sessão, agora
+    saude.acertar_relogio()  # a da sessão, agora
     qtbot.waitUntil(lambda: saude.correcao.estado != "rodando", timeout=ESPERA_MS)
     assert saude.correcao.estado == "feita" and len(servidor.comandos_de_root) >= 2
 
@@ -138,7 +142,7 @@ def test_o_relogio_a_cada_conexao(qtbot, placas, criar):
     preferencias.mudar_placas_conhecidas(conhecidas.definir_relogio(preferencias.placas_conhecidas(), serie, True))
     conexao.desconectar()
 
-    conectar(qtbot, conexao, servidor)                                # só a chave, e o cofre vazio
+    conectar(qtbot, conexao, servidor)  # só a chave, e o cofre vazio
     qtbot.waitUntil(lambda: bool(saude.aviso_do_relogio), timeout=ESPERA_MS)
     assert "falta a senha do sudo" in saude.aviso_do_relogio and servidor.comandos_de_root == []
     conexao.desconectar()

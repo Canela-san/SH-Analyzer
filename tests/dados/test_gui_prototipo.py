@@ -9,7 +9,7 @@ from sh_analyzer_gui.prototipos import navegar
 
 def test_sinal_sintetico_em_disco_e_reaproveitado(tmp_path, monkeypatch):
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
-    fonte = navegar.gerar_sintetico(0.01, 3, taxa_total=30_000)          # 0,6 s a 10 kS/s por canal
+    fonte = navegar.gerar_sintetico(0.01, 3, taxa_total=30_000)  # 0,6 s a 10 kS/s por canal
     assert fonte.n_canais == 3 and len(fonte.canais) == 3
     assert all(len(c.amostras) == 6_000 and c.taxa_hz == 10_000 for c in fonte.canais)
     assert fonte.amostras.dtype == np.int16 and isinstance(fonte.amostras, np.memmap)
@@ -17,7 +17,7 @@ def test_sinal_sintetico_em_disco_e_reaproveitado(tmp_path, monkeypatch):
     arquivos = list(tmp_path.iterdir())
     assert len(arquivos) == 1
     data = arquivos[0].stat().st_mtime_ns
-    navegar.gerar_sintetico(0.01, 3, taxa_total=30_000)                   # o mesmo: não regera
+    navegar.gerar_sintetico(0.01, 3, taxa_total=30_000)  # o mesmo: não regera
     assert arquivos[0].stat().st_mtime_ns == data
 
 

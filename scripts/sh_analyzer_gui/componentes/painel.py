@@ -87,9 +87,18 @@ class EstadoVazio(QWidget):
     """O que uma área mostra quando não há nada nela: um ícone (ou a marca), o título, uma frase do que fazer e,
     se houver, o botão da ação. Centralizado."""
 
-    def __init__(self, titulo: str, texto: str = "", *, icone_nome: str | None = None,
-                 imagem: QPixmap | None = None, botao: QWidget | None = None, compacto: bool = False,
-                 largura_do_texto: int | None = None, parent: QWidget | None = None):
+    def __init__(
+        self,
+        titulo: str,
+        texto: str = "",
+        *,
+        icone_nome: str | None = None,
+        imagem: QPixmap | None = None,
+        botao: QWidget | None = None,
+        compacto: bool = False,
+        largura_do_texto: int | None = None,
+        parent: QWidget | None = None,
+    ):
         super().__init__(parent)
         self.setObjectName("estado_vazio")
         self._icone_nome = icone_nome
@@ -252,8 +261,10 @@ class AbaVertical(QAbstractButton):
 
     def sizeHint(self) -> QSize:
         medida = QFontMetrics(self.font())
-        return QSize(medida.height() + 2 * MARGEM_DA_ABA,
-                     MARGEM_DA_ABA + ICONE_DA_ABA + 6 + medida.horizontalAdvance(self.text()) + MARGEM_DA_ABA)
+        return QSize(
+            medida.height() + 2 * MARGEM_DA_ABA,
+            MARGEM_DA_ABA + ICONE_DA_ABA + 6 + medida.horizontalAdvance(self.text()) + MARGEM_DA_ABA,
+        )
 
     def minimumSizeHint(self) -> QSize:
         return self.sizeHint()
@@ -276,15 +287,21 @@ class AbaVertical(QAbstractButton):
             p.setBrush(QColor(t.elevada))
             p.drawRoundedRect(QRectF(self.rect()).adjusted(3, 3, -3, -3), 6, 6)
         seta = icone(self._seta, t.texto if sob_o_mouse else t.texto2, ICONE_DA_ABA)
-        p.drawPixmap(int((self.width() - ICONE_DA_ABA) / 2), MARGEM_DA_ABA,
-                     seta.pixmap(QSize(ICONE_DA_ABA, ICONE_DA_ABA), self.devicePixelRatioF()))
+        p.drawPixmap(
+            int((self.width() - ICONE_DA_ABA) / 2),
+            MARGEM_DA_ABA,
+            seta.pixmap(QSize(ICONE_DA_ABA, ICONE_DA_ABA), self.devicePixelRatioF()),
+        )
         medida = QFontMetrics(self.font())
         p.setPen(QColor(t.texto if sob_o_mouse else t.mudo))
         p.setFont(self.font())
         p.translate(self.width() / 2, MARGEM_DA_ABA + ICONE_DA_ABA + 6)
-        p.rotate(90)                                     # de cima para baixo
-        p.drawText(QRectF(0, -medida.height() / 2, medida.horizontalAdvance(self.text()) + 2, medida.height()),
-                   Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, self.text())
+        p.rotate(90)  # de cima para baixo
+        p.drawText(
+            QRectF(0, -medida.height() / 2, medida.horizontalAdvance(self.text()) + 2, medida.height()),
+            Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
+            self.text(),
+        )
         p.end()
 
 
@@ -303,13 +320,16 @@ class TrilhoDoPainel(QWidget):
         self.abas: list[QAbstractButton] = []
         self.contadores: dict[int, QLabel] = {}
         vertical = lado != "baixo"
-        self._linha = QBoxLayout(QBoxLayout.Direction.TopToBottom if vertical else QBoxLayout.Direction.LeftToRight,
-                                 self)
+        self._linha = QBoxLayout(
+            QBoxLayout.Direction.TopToBottom if vertical else QBoxLayout.Direction.LeftToRight, self
+        )
         self._linha.setContentsMargins(*((0, 4, 0, 4) if vertical else (6, 0, 4, 0)))
         self._linha.setSpacing(2)
         self._linha.addStretch(1)
 
-    def adicionar_aba_vertical(self, titulo: str, seta: str, ao_clicar: Callable[[], None], dica: str = "") -> AbaVertical:
+    def adicionar_aba_vertical(
+        self, titulo: str, seta: str, ao_clicar: Callable[[], None], dica: str = ""
+    ) -> AbaVertical:
         aba = AbaVertical(titulo, seta)
         aba.setToolTip(dica)
         aba.clicked.connect(ao_clicar)

@@ -85,8 +85,9 @@ def _reduzir(blocos: np.ndarray, flutuante: bool) -> tuple[np.ndarray, np.ndarra
     return blocos.min(axis=1), blocos.max(axis=1)
 
 
-def _reduzir_com_sobra(valores_min: np.ndarray, valores_max: np.ndarray, tamanho: int,
-                       flutuante: bool) -> tuple[np.ndarray, np.ndarray]:
+def _reduzir_com_sobra(
+    valores_min: np.ndarray, valores_max: np.ndarray, tamanho: int, flutuante: bool
+) -> tuple[np.ndarray, np.ndarray]:
     """Junta grupos de ``tamanho`` valores; o grupo final incompleto (se houver) vira um bloco também."""
     cheios = len(valores_min) // tamanho * tamanho
     mn, _ = _reduzir(valores_min[:cheios].reshape(-1, tamanho), flutuante)
@@ -119,10 +120,14 @@ def _vetor_validado(amostras: np.ndarray | Sequence, n_canais: int, amostras_por
     return dados
 
 
-def construir(amostras: np.ndarray | Sequence, n_canais: int = 1, *,
-              progresso: Callable[[float], None] | None = None,
-              cancelado: Callable[[], bool] | None = None,
-              amostras_por_leitura: int = AMOSTRAS_POR_LEITURA) -> list[Piramide]:
+def construir(
+    amostras: np.ndarray | Sequence,
+    n_canais: int = 1,
+    *,
+    progresso: Callable[[float], None] | None = None,
+    cancelado: Callable[[], bool] | None = None,
+    amostras_por_leitura: int = AMOSTRAS_POR_LEITURA,
+) -> list[Piramide]:
     """As pirâmides de todos os canais de um sinal intercalado, numa passada só pelo arquivo.
 
     ``amostras`` é o vetor 1-D das amostras na ordem do arquivo (um ``np.memmap``, de preferência): com ``n_canais``
@@ -147,7 +152,7 @@ def construir(amostras: np.ndarray | Sequence, n_canais: int = 1, *,
         if cancelado is not None and cancelado():
             raise Cancelado("construção da pirâmide cancelada")
         fim = min(inicio + amostras_por_leitura, n)
-        lidas = np.asarray(dados[inicio * n_canais:fim * n_canais])
+        lidas = np.asarray(dados[inicio * n_canais : fim * n_canais])
         quadros = lidas.reshape(-1, n_canais)
         b0 = inicio // BLOCO_BASE
         cheios = (fim - inicio) // BLOCO_BASE * BLOCO_BASE
@@ -156,9 +161,9 @@ def construir(amostras: np.ndarray | Sequence, n_canais: int = 1, *,
             if cheios:
                 trecho = np.ascontiguousarray(canal[:cheios]).reshape(-1, BLOCO_BASE)
                 mn, mx = _reduzir(trecho, flutuante)
-                base_min[c][b0:b0 + len(mn)] = mn
-                base_max[c][b0:b0 + len(mx)] = mx
-            if cheios < len(canal):        # o bloco final incompleto (só na última leitura)
+                base_min[c][b0 : b0 + len(mn)] = mn
+                base_max[c][b0 : b0 + len(mx)] = mx
+            if cheios < len(canal):  # o bloco final incompleto (só na última leitura)
                 mn, mx = _reduzir(np.ascontiguousarray(canal[cheios:]).reshape(1, -1), flutuante)
                 base_min[c][-1], base_max[c][-1] = mn[0], mx[0]
         if progresso is not None:
@@ -189,13 +194,12 @@ class ConstrutorIncremental:
         if self.recebidas + len(valores) > self.n_amostras:
             raise ValueError(f"amostras demais: {self.recebidas + len(valores)} de {self.n_amostras}")
         if self.recebidas % BLOCO_BASE:
-            raise ValueError("só o último pedaço pode ter um número de amostras fora do múltiplo de "
-                             f"{BLOCO_BASE}")
+            raise ValueError(f"só o último pedaço pode ter um número de amostras fora do múltiplo de {BLOCO_BASE}")
         b0 = self.recebidas // BLOCO_BASE
         cheios = len(valores) // BLOCO_BASE * BLOCO_BASE
         if cheios:
             mn, mx = _reduzir(np.ascontiguousarray(valores[:cheios]).reshape(-1, BLOCO_BASE), self._flutuante)
-            self._min[b0:b0 + len(mn)], self._max[b0:b0 + len(mx)] = mn, mx
+            self._min[b0 : b0 + len(mn)], self._max[b0 : b0 + len(mx)] = mn, mx
         if cheios < len(valores):
             mn, mx = _reduzir(np.ascontiguousarray(valores[cheios:]).reshape(1, -1), self._flutuante)
             self._min[b0 + cheios // BLOCO_BASE], self._max[b0 + cheios // BLOCO_BASE] = mn[0], mx[0]

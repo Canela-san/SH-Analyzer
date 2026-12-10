@@ -121,9 +121,21 @@ from .servicos.transferencias import TransferenciasDaPlaca
 from .tema.aplicar import aparencia
 
 
-class JanelaPrincipal(AcoesDaJanela, PaletaDaJanela, AreasDaJanela, CentroDaJanela, PaineisDaJanela,
-                     DisposicoesDaJanela, CadernoDaJanela, AjudaDaJanela, PrimeirosPassosDaJanela,
-                     BarraDeStatusDaJanela, VersaoNovaDaJanela, ProjetoDaJanela, QMainWindow):
+class JanelaPrincipal(
+    AcoesDaJanela,
+    PaletaDaJanela,
+    AreasDaJanela,
+    CentroDaJanela,
+    PaineisDaJanela,
+    DisposicoesDaJanela,
+    CadernoDaJanela,
+    AjudaDaJanela,
+    PrimeirosPassosDaJanela,
+    BarraDeStatusDaJanela,
+    VersaoNovaDaJanela,
+    ProjetoDaJanela,
+    QMainWindow,
+):
     """A janela do aplicativo. As regiões ficam em atributos (``barra``, ``dock_projeto``, ``dock_inspetor``,
     ``dock_inferior``, ``vistas``, ``painel_inferior``) para as fases seguintes as preencherem."""
 
@@ -147,13 +159,24 @@ class JanelaPrincipal(AcoesDaJanela, PaletaDaJanela, AreasDaJanela, CentroDaJane
         # outra (a prévia dos traços transformados tem a sua, no serviço de materialização).
         self.tarefas = GerenciadorDeTarefas(threads=3, parent=self)
         # Os caches nas pastas e nos limites das configurações (a tela de configurações os troca na hora).
-        self.servico_de_fontes = ServicoDeFontes(self.tarefas, parent=self, cache=CacheDePiramides(
-            preferencias.pasta_do_cache("piramides"), preferencias.limite("piramides")))
-        self.materializacoes = ServicoDeMaterializacao(self.tarefas, parent=self, cache=CacheDeMaterializacoes(
-            preferencias.pasta_do_cache("materializacoes"), preferencias.limite("materializacoes")))
-        self.pacotes = ServicoDePacotes(self.tarefas, parent=self, abertas=self._capturas_abertas,
-                                        cache=CacheDePacotes(preferencias.pasta_do_cache("pacotes"),
-                                                             preferencias.limite("pacotes")))
+        self.servico_de_fontes = ServicoDeFontes(
+            self.tarefas,
+            parent=self,
+            cache=CacheDePiramides(preferencias.pasta_do_cache("piramides"), preferencias.limite("piramides")),
+        )
+        self.materializacoes = ServicoDeMaterializacao(
+            self.tarefas,
+            parent=self,
+            cache=CacheDeMaterializacoes(
+                preferencias.pasta_do_cache("materializacoes"), preferencias.limite("materializacoes")
+            ),
+        )
+        self.pacotes = ServicoDePacotes(
+            self.tarefas,
+            parent=self,
+            abertas=self._capturas_abertas,
+            cache=CacheDePacotes(preferencias.pasta_do_cache("pacotes"), preferencias.limite("pacotes")),
+        )
         # A placa: as chamadas no laço asyncio da thread própria, que nasce na primeira chamada (a Aquisição).
         self.placa = ServicoDaPlaca(parent=self)
         self.conexao_da_placa = ConexaoDaPlaca(self.placa, parent=self)
@@ -180,7 +203,8 @@ class JanelaPrincipal(AcoesDaJanela, PaletaDaJanela, AreasDaJanela, CentroDaJane
             botao.setPopupMode(QToolButton.ToolButtonPopupMode.DelayedPopup)
             botao.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
             botao.customContextMenuRequested.connect(
-                lambda pos, b=botao: self.menu_do_historico.popup(b.mapToGlobal(pos)))
+                lambda pos, b=botao: self.menu_do_historico.popup(b.mapToGlobal(pos))
+            )
         self.barra.botao_tema.setDefaultAction(self.acoes["alternar_tema"])
         self.barra.botao_ajuda.setDefaultAction(self.acoes["ajuda"])
         self.barra.botao_ajustes.setDefaultAction(self.acoes["configuracoes"])
@@ -190,25 +214,44 @@ class JanelaPrincipal(AcoesDaJanela, PaletaDaJanela, AreasDaJanela, CentroDaJane
         self.barra.chip_placa.clicked.connect(lambda: self.mostrar_area(AREA_AQUISICAO))
 
         self.estudio.setCentralWidget(self._criar_centro())
-        self.dock_projeto = self._criar_dock("projeto", self.tr("Projeto"), self._criar_projeto(),
-                                             Qt.DockWidgetArea.LeftDockWidgetArea, "painel_projeto")
+        self.dock_projeto = self._criar_dock(
+            "projeto", self.tr("Projeto"), self._criar_projeto(), Qt.DockWidgetArea.LeftDockWidgetArea, "painel_projeto"
+        )
         # VIS-03: o painel não encolhe abaixo de 220 px (a 1 280 px, as abas de mais vistas o apertavam e os nomes
         # saíam cortados); a largura escolhida fica no estado salvo de cada disposição.
         self.dock_projeto.widget().setMinimumWidth(LARGURA_MINIMA_DO_PROJETO)
         self.dock_projeto.titulo.adicionar_botao(self.acoes["abrir"])
         self.dock_projeto.titulo.adicionar_ajuda("projeto")
-        self.dock_inspetor = self._criar_dock("inspetor", self.tr("Inspetor"), self._criar_inspetor(),
-                                              Qt.DockWidgetArea.RightDockWidgetArea, "painel_inspetor")
+        self.dock_inspetor = self._criar_dock(
+            "inspetor",
+            self.tr("Inspetor"),
+            self._criar_inspetor(),
+            Qt.DockWidgetArea.RightDockWidgetArea,
+            "painel_inspetor",
+        )
         self.dock_inspetor.titulo.adicionar_ajuda("inspetor")
         self.painel_inferior = self._criar_painel_inferior()
-        self.dock_inferior = self._criar_dock("inferior", self.tr("Painel de baixo"), self.painel_inferior,
-                                              Qt.DockWidgetArea.BottomDockWidgetArea, "painel_inferior",
-                                              com_titulo=False)
+        self.dock_inferior = self._criar_dock(
+            "inferior",
+            self.tr("Painel de baixo"),
+            self.painel_inferior,
+            Qt.DockWidgetArea.BottomDockWidgetArea,
+            "painel_inferior",
+            com_titulo=False,
+        )
         self._criar_alfinetes()
         self._criar_recolher_e_trilhos()
         self._criar_barra_de_status()
-        self.area = AreaDeAnalise(self, self.painel_projeto, self.inspetor, self.avisos, self.status_fonte,
-                                  self.status_integridade, self.vistas, self.tabela_de_medidas)
+        self.area = AreaDeAnalise(
+            self,
+            self.painel_projeto,
+            self.inspetor,
+            self.avisos,
+            self.status_fonte,
+            self.status_integridade,
+            self.vistas,
+            self.tabela_de_medidas,
+        )
         # As Figuras e a Aquisição montam depois da primeira pintura (ou no primeiro uso): juntas, ~1,5 s da partida,
         # com o Matplotlib que só as figuras usam. Até lá, a página delas é um lugar vazio na pilha.
         self._aquisicao = self._figuras = None
@@ -218,7 +261,7 @@ class JanelaPrincipal(AcoesDaJanela, PaletaDaJanela, AreasDaJanela, CentroDaJane
         for pagina in self._paginas_das_areas.values():
             self.paginas.addWidget(pagina)
         self.setCentralWidget(self.paginas)
-        aparencia().adormecidas.acompanhar(self.paginas)      # as áreas escondidas fora da troca de tema
+        aparencia().adormecidas.acompanhar(self.paginas)  # as áreas escondidas fora da troca de tema
         self._criar_alfinete_do_caderno()
         self.conexao_da_placa.mudou.connect(self._placa_mudou)
         self.saude_da_placa.mudou.connect(self._placa_mudou)
@@ -230,13 +273,17 @@ class JanelaPrincipal(AcoesDaJanela, PaletaDaJanela, AreasDaJanela, CentroDaJane
         self.trocar_projeto(Projeto())
         self._visitou_a_aquisicao = False
         # VIS-01: o cartão no pé do painel do projeto (nunca por cima dos dados) e a pílula na barra de status.
-        self.primeiros_passos = PrimeirosPassos(self._passos_iniciais(), self.pilula_dos_passos, self.vistas,
-                                                self._abrir_os_primeiros_passos,
-                                                ao_pedir_o_tour=lambda: self.iniciar_tour())
+        self.primeiros_passos = PrimeirosPassos(
+            self._passos_iniciais(),
+            self.pilula_dos_passos,
+            self.vistas,
+            self._abrir_os_primeiros_passos,
+            ao_pedir_o_tour=lambda: self.iniciar_tour(),
+        )
         self.painel_projeto.adicionar_no_pe(self.primeiros_passos)
         if not primeiros_passos_vistos():
             QTimer.singleShot(0, self.primeiros_passos.mostrar)
-        QTimer.singleShot(0, self.conferir_as_bibliotecas)     # o que falta neste Python vira aviso, não silêncio
+        QTimer.singleShot(0, self.conferir_as_bibliotecas)  # o que falta neste Python vira aviso, não silêncio
         # O aviso de versão nova (servicos/versao_nova.py): consultado depois de a janela abrir.
         self.versao_nova = CartaoDeVersaoNova(self._centro_com_trilhos)
         self.versao_nova.atualizarPedido.connect(self._atualizar_o_aplicativo)
@@ -248,7 +295,7 @@ class JanelaPrincipal(AcoesDaJanela, PaletaDaJanela, AreasDaJanela, CentroDaJane
         self._mostrar_o_aviso_de_versao()
         self._layout_restaurado = self.restaurar_layout()
         self._recolher_o_painel_de_baixo_vazio()
-        for painel in self.paineis.values():          # os soltos saem do layout (o modo de cada um é das preferências)
+        for painel in self.paineis.values():  # os soltos saem do layout (o modo de cada um é das preferências)
             painel.aplicar()
         self._primeira_exibicao = True
         # Os erros inesperados de qualquer thread (servicos/erros.py). Pela fila sempre: um erro num paintEvent não
@@ -258,7 +305,7 @@ class JanelaPrincipal(AcoesDaJanela, PaletaDaJanela, AreasDaJanela, CentroDaJane
         # Os atalhos que o usuário mudou (componentes/atalhos.py), depois de todas as ações criadas.
         self.gerente_de_atalhos = GerenteDeAtalhos(self.acoes, self)
         self.gerente_de_atalhos.aplicar_salvos()
-        self.inspetor.da_vista.citacoes = self._citacoes_da_vista       # o caderno e o inspetor já existem
+        self.inspetor.da_vista.citacoes = self._citacoes_da_vista  # o caderno e o inspetor já existem
         self.inspetor.da_vista.paginaPedida.connect(self.ir_para_a_pagina)
         # O "O que há de novo" na primeira abertura depois de uma atualização.
         self.cartao_de_novidades = CartaoDeNovidades(self._centro_com_trilhos)
@@ -294,10 +341,10 @@ class JanelaPrincipal(AcoesDaJanela, PaletaDaJanela, AreasDaJanela, CentroDaJane
             return
         self.caderno.gravar()
         self.salvar_layout()
-        self.tarefas.encerrar()          # nenhuma thread rodando depois da janela
+        self.tarefas.encerrar()  # nenhuma thread rodando depois da janela
         self.materializacoes.encerrar()
         self.conexao_da_placa.encerrar()  # a conexão fechada (e a pasta do simulador apagada) antes do laço parar
-        self.placa.encerrar()            # nem a thread do laço da placa
+        self.placa.encerrar()  # nem a thread do laço da placa
         if self.instalador_ao_fechar is not None:
             # A atualização pedida no aviso: o instalador calado fecha o que restar e reabre o aplicativo.
             versao_nova.iniciar_instalador(self.instalador_ao_fechar)

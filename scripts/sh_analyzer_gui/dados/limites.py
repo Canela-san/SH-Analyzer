@@ -33,7 +33,7 @@ import numpy as np
 GRANDEZAS = ("tensao", "corrente")
 UNIDADE_DA_GRANDEZA = {"tensao": "dBµV", "corrente": "dBµA"}
 UNIDADE_DO_TRACO = {"tensao": "V", "corrente": "A"}
-REFERENCIA = 1e-6                     # 1 µV ou 1 µA
+REFERENCIA = 1e-6  # 1 µV ou 1 µA
 MAXIMO_DE_PONTOS = 500
 EXTENSAO = ".json"
 
@@ -71,9 +71,9 @@ def _pontos_validados(pontos) -> tuple[tuple[float, float], ...]:
 @dataclass(frozen=True)
 class CurvaLimite:
     nome: str
-    pontos: tuple[tuple[float, float], ...]    # (frequência em Hz, nível em dBµV ou dBµA)
+    pontos: tuple[tuple[float, float], ...]  # (frequência em Hz, nível em dBµV ou dBµA)
     grandeza: str = "tensao"
-    fonte: str = ""                            # a norma, a edição e a tabela de onde vêm os valores
+    fonte: str = ""  # a norma, a edição e a tabela de onde vêm os valores
 
     def __post_init__(self) -> None:
         if not isinstance(self.nome, str) or not self.nome.strip():
@@ -107,7 +107,7 @@ class CurvaLimite:
         with np.errstate(invalid="ignore", divide="ignore"):
             t = np.where(vao > 0, (lf - lfs[esquerda]) / np.where(vao > 0, vao, 1.0), 0.0)
         valor = ns[esquerda] + t * (ns[direita] - ns[esquerda])
-        for k in range(len(fs) - 1):                       # o degrau: na frequência dele, o menor dos dois
+        for k in range(len(fs) - 1):  # o degrau: na frequência dele, o menor dos dois
             if fs[k] == fs[k + 1]:
                 valor = np.where(f == fs[k], min(ns[k], ns[k + 1]), valor)
         valor = np.where(f == fs[-1], ns[-1] if fs[-1] != fs[-2] else min(ns[-1], ns[-2]), valor)
@@ -129,8 +129,12 @@ class CurvaLimite:
         pontos = dados.get("pontos")
         if not isinstance(pontos, list) or not all(isinstance(p, list) and len(p) == 2 for p in pontos):
             raise LimiteInvalido("os pontos são uma lista de pares [Hz, dB]")
-        return cls(dados.get("nome", ""), tuple(tuple(p) for p in pontos), dados.get("grandeza", "tensao"),
-                   dados.get("fonte", ""))
+        return cls(
+            dados.get("nome", ""),
+            tuple(tuple(p) for p in pontos),
+            dados.get("grandeza", "tensao"),
+            dados.get("fonte", ""),
+        )
 
 
 def em_db(niveis, referencia: float = REFERENCIA) -> np.ndarray:
@@ -161,7 +165,7 @@ def pontos_do_texto(texto: str) -> tuple[tuple[float, float], ...]:
     pontos = []
     for linha in texto.splitlines():
         partes = [p for p in _SEPARADORES.split(linha.strip()) if p]
-        if len(partes) == 1 and partes[0].count(",") == 1:          # "9000,66": a vírgula separa
+        if len(partes) == 1 and partes[0].count(",") == 1:  # "9000,66": a vírgula separa
             partes = partes[0].split(",")
         if len(partes) < 2:
             continue
@@ -185,6 +189,7 @@ def _numero(texto: str) -> float:
 
 
 # ---------------------------------------------------------------------- a pasta das curvas
+
 
 def _nome_do_arquivo(nome: str) -> str:
     limpo = re.sub(r"[^\w.-]+", "_", nome.strip(), flags=re.UNICODE).strip("._") or "limite"

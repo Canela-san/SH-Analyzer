@@ -41,19 +41,30 @@ class Galeria(QMainWindow):
         topo.addWidget(self.botao_tema)
         self._coluna.addLayout(topo)
 
-        self.botoes = [Botao("Nova captura", "primario", "play"), Botao("Exportar", "secundario", "baixar"),
-                       Botao("Cancelar", "fantasma"), Botao("Apagar da placa", "perigo", "x")]
+        self.botoes = [
+            Botao("Nova captura", "primario", "play"),
+            Botao("Exportar", "secundario", "baixar"),
+            Botao("Cancelar", "fantasma"),
+            Botao("Apagar da placa", "perigo", "x"),
+        ]
         self._secao("Botões", self.botoes)
 
-        self.campos = [CampoComUnidade("Hz", 400_000, minimo=1, maximo=500_000),
-                       CampoComUnidade("V", 1.2e-3), CampoComUnidade("s", 0.0105, digitos=3)]
+        self.campos = [
+            CampoComUnidade("Hz", 400_000, minimo=1, maximo=500_000),
+            CampoComUnidade("V", 1.2e-3),
+            CampoComUnidade("s", 0.0105, digitos=3),
+        ]
         self._secao("Campo numérico com unidade (aceita 2,5k, 2500, 1,2 mV)", self.campos)
 
         self.segmentados = [Segmentado(["Envoltória", "Densidade"]), Segmentado(["FFT", "Welch", "IEC 200 Hz"], 1)]
         self._secao("Seletor segmentado", self.segmentados)
 
-        self.chips = [ChipDeTraco("V_A · 09h30", 0, "sonda · −DC"), ChipDeTraco("V_A · 14h10", 3, "+4,2 ms"),
-                      ChipDeTraco("I_A · 09h30", 1), ChipDeTraco("V_A · supra", 2, "passa-altas 2 kHz")]
+        self.chips = [
+            ChipDeTraco("V_A · 09h30", 0, "sonda · −DC"),
+            ChipDeTraco("V_A · 14h10", 3, "+4,2 ms"),
+            ChipDeTraco("I_A · 09h30", 1),
+            ChipDeTraco("V_A · supra", 2, "passa-altas 2 kHz"),
+        ]
         self.chips[0].definir(selecionado=True)
         self.chips[2].definir(visivel=False)
         self.chips[3].definir(progresso=0.62)
@@ -61,13 +72,21 @@ class Galeria(QMainWindow):
             chip.clicado.connect(lambda c=chip: [x.definir(selecionado=x is c) for x in self.chips])
         self._secao("Chips de traço (clique para selecionar)", self.chips)
 
-        self.cartoes = [CartaoDeMedida("RMS", 98.7, "V"), CartaoDeMedida("f₁", 59.998, "Hz", digitos=5),
-                        CartaoDeMedida("Supra 2–150 kHz", 3.92, "V"), CartaoDeMedida("Potência ativa", 2214, "W")]
+        self.cartoes = [
+            CartaoDeMedida("RMS", 98.7, "V"),
+            CartaoDeMedida("f₁", 59.998, "Hz", digitos=5),
+            CartaoDeMedida("Supra 2–150 kHz", 3.92, "V"),
+            CartaoDeMedida("Potência ativa", 2214, "W"),
+        ]
         self._secao("Cartões de medida", self.cartoes)
 
         self.botoes_toast = []
-        for nivel, texto in (("info", "Pirâmide pronta"), ("sucesso", "Figura exportada"),
-                             ("aviso", "3 capturas não transferidas"), ("erro", "A placa não respondeu")):
+        for nivel, texto in (
+            ("info", "Pirâmide pronta"),
+            ("sucesso", "Figura exportada"),
+            ("aviso", "3 capturas não transferidas"),
+            ("erro", "A placa não respondeu"),
+        ):
             b = Botao(f"Toast: {nivel}", "secundario")
             b.clicked.connect(lambda _=False, n=nivel, x=texto: Toast.mostrar(self.centralWidget(), x, n))
             self.botoes_toast.append(b)

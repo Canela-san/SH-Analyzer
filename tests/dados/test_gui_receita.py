@@ -15,28 +15,31 @@ def test_padroes_e_mudanca():
     r = receita()
     assert (r.ganho, r.offset, r.deslocamento_s, r.visivel, r.faixa) == (1.0, 0.0, 0.0, True, 0)
     s = r.com(cor=3, nome="  V_B  ")
-    assert (s.cor, s.nome) == (3, "V_B") and r.cor == 0                 # imutável: r não mudou
+    assert (s.cor, s.nome) == (3, "V_B") and r.cor == 0  # imutável: r não mudou
     assert r.diferencas(s) == {"cor", "nome"} and r.diferencas(r) == frozenset()
 
 
-@pytest.mark.parametrize("campos, trecho", [
-    ({"fonte": ""}, "fonte"),
-    ({"canal": -1}, "canal"),
-    ({"canal": 1.0}, "canal"),
-    ({"nome": "   "}, "nome"),
-    ({"cor": -1}, "cor"),
-    ({"cor": True}, "cor"),
-    ({"ganho": 0}, "ganho"),
-    ({"ganho": math.nan}, "ganho"),
-    ({"offset": math.inf}, "offset"),
-    ({"offset": "1"}, "offset"),
-    ({"deslocamento_s": math.nan}, "deslocamento"),
-    ({"visivel": 1}, "visível"),
-    ({"faixa": -2}, "faixa"),
-    ({"unidade": "m s"}, "unidade"),
-    ({"unidade": "x" * 17}, "unidade"),
-    ({"unidade": 3}, "unidade"),
-])
+@pytest.mark.parametrize(
+    "campos, trecho",
+    [
+        ({"fonte": ""}, "fonte"),
+        ({"canal": -1}, "canal"),
+        ({"canal": 1.0}, "canal"),
+        ({"nome": "   "}, "nome"),
+        ({"cor": -1}, "cor"),
+        ({"cor": True}, "cor"),
+        ({"ganho": 0}, "ganho"),
+        ({"ganho": math.nan}, "ganho"),
+        ({"offset": math.inf}, "offset"),
+        ({"offset": "1"}, "offset"),
+        ({"deslocamento_s": math.nan}, "deslocamento"),
+        ({"visivel": 1}, "visível"),
+        ({"faixa": -2}, "faixa"),
+        ({"unidade": "m s"}, "unidade"),
+        ({"unidade": "x" * 17}, "unidade"),
+        ({"unidade": 3}, "unidade"),
+    ],
+)
 def test_campos_invalidos_sao_recusados_com_a_mensagem(campos, trecho):
     with pytest.raises(ReceitaInvalida, match=trecho):
         receita(**campos)
@@ -63,7 +66,7 @@ def test_afim_junta_a_calibracao_do_canal_e_o_ganho_do_traco():
 def test_proxima_cor_e_a_primeira_livre():
     assert proxima_cor([]) == 0
     assert proxima_cor([0, 1, 2]) == 3
-    assert proxima_cor([0, 2, 3]) == 1                  # o âmbar, liberado, volta para o próximo
+    assert proxima_cor([0, 2, 3]) == 1  # o âmbar, liberado, volta para o próximo
     assert proxima_cor(iter([1, 1, 0])) == 2
 
 
@@ -78,18 +81,19 @@ def test_a_cadeia_de_transformacoes_na_receita():
     with pytest.raises(ReceitaInvalida, match="Cadeia"):
         r.com(cadeia=[Filtro()])
     with pytest.raises(ReceitaInvalida, match="cadeia de transformações é inválida"):
-        ReceitaDoTraco.de_dict({**r.para_dict(), "etapas": [{"tipo": "filtro", "filtro": "passa_altas",
-                                                             "cortes": [2000.0, 3000.0]}]})
+        ReceitaDoTraco.de_dict(
+            {**r.para_dict(), "etapas": [{"tipo": "filtro", "filtro": "passa_altas", "cortes": [2000.0, 3000.0]}]}
+        )
 
 
 def test_a_unidade_do_traco():
     r = receita()
-    assert r.unidade == "" and r.unidade_de("V") == "V"               # sem uma, a do canal
+    assert r.unidade == "" and r.unidade_de("V") == "V"  # sem uma, a do canal
     s = r.com(unidade="  °C ", ganho=100.0)
     assert s.unidade == "°C" and s.unidade_de("V") == "°C" and r.diferencas(s) == {"unidade", "ganho"}
-    assert s.com(unidade="").unidade_de("A") == "A"                     # vazia volta à do canal
+    assert s.com(unidade="").unidade_de("A") == "A"  # vazia volta à do canal
     with pytest.raises(ReceitaInvalida, match="espaços"):
-        receita(unidade=" °C")                                         # na criação, já tem de vir limpa
+        receita(unidade=" °C")  # na criação, já tem de vir limpa
     assert ReceitaDoTraco.de_dict(s.para_dict()) == s
     antigo = {k: v for k, v in s.para_dict().items() if k != "unidade"}  # um projeto de antes da unidade
     assert ReceitaDoTraco.de_dict(antigo).unidade == ""

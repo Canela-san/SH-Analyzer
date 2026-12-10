@@ -14,8 +14,15 @@ from sh_analyzer_gui.tema.adormecidas import POLIDO  # noqa: E402
 from sh_analyzer_gui.tema.aplicar import aparencia  # noqa: E402
 from test_gui_configuracoes import app, janela  # noqa: E402,F401
 
-PAPEIS = (QPalette.ColorRole.Window, QPalette.ColorRole.WindowText, QPalette.ColorRole.Base, QPalette.ColorRole.Text,
-          QPalette.ColorRole.Button, QPalette.ColorRole.ButtonText, QPalette.ColorRole.Highlight)
+PAPEIS = (
+    QPalette.ColorRole.Window,
+    QPalette.ColorRole.WindowText,
+    QPalette.ColorRole.Base,
+    QPalette.ColorRole.Text,
+    QPalette.ColorRole.Button,
+    QPalette.ColorRole.ButtonText,
+    QPalette.ColorRole.Highlight,
+)
 
 
 def _widgets(raiz: QWidget) -> list[QWidget]:
@@ -25,26 +32,36 @@ def _widgets(raiz: QWidget) -> list[QWidget]:
 def _retrato(raiz: QWidget) -> list[tuple]:
     """O que o estilo decide em cada widget: as cores da paleta, a fonte, o tamanho pedido (as margens e as bordas do
     QSS) e se está polido."""
-    return [(type(w).__name__, w.objectName(), tuple(w.palette().color(p).name() for p in PAPEIS),
-             w.font().pointSizeF(), w.font().weight(), w.sizeHint().toTuple(), w.isHidden(), w.testAttribute(POLIDO))
-            for w in _widgets(raiz)]
+    return [
+        (
+            type(w).__name__,
+            w.objectName(),
+            tuple(w.palette().color(p).name() for p in PAPEIS),
+            w.font().pointSizeF(),
+            w.font().weight(),
+            w.sizeHint().toTuple(),
+            w.isHidden(),
+            w.testAttribute(POLIDO),
+        )
+        for w in _widgets(raiz)
+    ]
 
 
 def test_as_areas_escondidas_ficam_de_fora_e_acordam_no_tema_novo(janela, qtbot):  # noqa: F811
-    figuras, aquisicao = janela.figuras, janela.aquisicao          # montadas, e escondidas atrás da Análise
+    figuras, aquisicao = janela.figuras, janela.aquisicao  # montadas, e escondidas atrás da Análise
     adormecidas = aparencia().adormecidas
     janela.mostrar_area(AREA_ANALISE)
-    qtbot.wait(50)              # os pedidos de polir de quem acabou de nascer (no aplicativo, a área já está montada)
+    qtbot.wait(50)  # os pedidos de polir de quem acabou de nascer (no aplicativo, a área já está montada)
     escuro = aparencia().tema.escuro
     aparencia().alternar()
     assert aparencia().tema.escuro != escuro
     assert adormecidas.esperando(figuras) and adormecidas.esperando(aquisicao)
-    assert not any(w.testAttribute(POLIDO) for w in _widgets(figuras))       # o Qt não as repoliu
+    assert not any(w.testAttribute(POLIDO) for w in _widgets(figuras))  # o Qt não as repoliu
     assert janela.estudio.isVisible() and not adormecidas.esperando(janela.estudio)
     # A primeira visita repole as Figuras no tema novo; a referência é a troca de sempre, com elas à frente.
     janela.mostrar_area(AREA_FIGURAS)
     assert not adormecidas.esperando(figuras)
-    qtbot.wait(50)                              # a área termina de se mostrar (as linhas que aparecem ou somem)
+    qtbot.wait(50)  # a área termina de se mostrar (as linhas que aparecem ou somem)
     acordada = _retrato(figuras)
     assert all(polido for *_resto, polido in acordada)
     aparencia().alternar()

@@ -53,8 +53,12 @@ from ...dados.cadeia import (
 from ...modelo.comandos import MudarTracos
 from ...modelo.objetos import Projeto, Traco
 
-NOMES_DOS_FILTROS = {"passa_altas": "Passa-altas", "passa_baixas": "Passa-baixas", "passa_faixa": "Passa-faixa",
-                     "rejeita_faixa": "Rejeita-faixa"}
+NOMES_DOS_FILTROS = {
+    "passa_altas": "Passa-altas",
+    "passa_baixas": "Passa-baixas",
+    "passa_faixa": "Passa-faixa",
+    "rejeita_faixa": "Rejeita-faixa",
+}
 CORTE_DOS_SUPRAHARMONICOS = 2000.0
 TETO_DOS_SUPRAHARMONICOS = 150_000.0
 
@@ -74,7 +78,7 @@ def nova_etapa(chave: str, taxa_hz: float) -> Etapa:
     if chave == "passa_faixa":
         return Filtro("passa_faixa", (CORTE_DOS_SUPRAHARMONICOS, _abaixo_da_nyquist(taxa_hz)))
     if chave == "rejeita_faixa":
-        return Filtro("rejeita_faixa", (45.0, 65.0), 2)            # a fundamental da rede
+        return Filtro("rejeita_faixa", (45.0, 65.0), 2)  # a fundamental da rede
     if chave == "correcao_sonda":
         return CorrecaoSonda()
     if chave == "remover_dc":
@@ -94,36 +98,82 @@ def nova_etapa(chave: str, taxa_hz: float) -> Etapa:
     raise KeyError(chave)
 
 
-EXPRESSOES_PRONTAS = {"expressao": ("a", "Expressão…"), "a_menos_b": ("a - c1", "A − B (a diferença)"),
-                      "a_vezes_b": ("a * c1", "A × B (a potência instantânea)"),
-                      "a_sobre_b": ("a / c1", "A ÷ B (a razão)")}
+EXPRESSOES_PRONTAS = {
+    "expressao": ("a", "Expressão…"),
+    "a_menos_b": ("a - c1", "A − B (a diferença)"),
+    "a_vezes_b": ("a * c1", "A × B (a potência instantânea)"),
+    "a_sobre_b": ("a / c1", "A ÷ B (a razão)"),
+}
 """As expressões prontas do menu (a de c1; o canal muda no campo da etapa)."""
 
-ETAPAS_NOVAS = (("passa_altas", "Passa-altas"), ("passa_baixas", "Passa-baixas"), ("passa_faixa", "Passa-faixa"),
-                ("rejeita_faixa", "Rejeita-faixa"), ("correcao_sonda", "Correção de sonda"),
-                ("remover_dc", "Remover o DC"), ("derivar", "Derivar"), ("integrar", "Integrar"),
-                ("rms_movel", "RMS móvel"), ("envoltoria", "Envoltória (Hilbert)"),
-                ("frequencia_instantanea", "Frequência instantânea"),
-                *((chave, nome) for chave, (_e, nome) in EXPRESSOES_PRONTAS.items()))
+ETAPAS_NOVAS = (
+    ("passa_altas", "Passa-altas"),
+    ("passa_baixas", "Passa-baixas"),
+    ("passa_faixa", "Passa-faixa"),
+    ("rejeita_faixa", "Rejeita-faixa"),
+    ("correcao_sonda", "Correção de sonda"),
+    ("remover_dc", "Remover o DC"),
+    ("derivar", "Derivar"),
+    ("integrar", "Integrar"),
+    ("rms_movel", "RMS móvel"),
+    ("envoltoria", "Envoltória (Hilbert)"),
+    ("frequencia_instantanea", "Frequência instantânea"),
+    *((chave, nome) for chave, (_e, nome) in EXPRESSOES_PRONTAS.items()),
+)
 
-NOMES_DAS_ETAPAS = {Derivar: "Derivar", Integrar: "Integrar", RMSMovel: "RMS móvel", Envoltoria: "Envoltória",
-                    FrequenciaInstantanea: "Frequência instantânea", Expressao: "Expressão"}
+NOMES_DAS_ETAPAS = {
+    Derivar: "Derivar",
+    Integrar: "Integrar",
+    RMSMovel: "RMS móvel",
+    Envoltoria: "Envoltória",
+    FrequenciaInstantanea: "Frequência instantânea",
+    Expressao: "Expressão",
+}
 PARAMETROS_DAS_ETAPAS = {
-    Integrar: (("corte_hz", "Corte do passa-altas", "Hz", 1.0, "Abaixo de ~10× o corte, a integral perde amplitude e "
-                "fase (a 10×, 0,5 % e 5,7°); um corte baixo pede uma memória longa"),),
-    RMSMovel: (("janela_ms", "Janela", "s", 1e-3, "A janela centrada do RMS; use ciclos inteiros da fundamental "
-                "(16,667 ms a 60 Hz, 20 ms a 50 Hz)"),),
-    Envoltoria: (("freq_min_hz", "Frequência mínima", "Hz", 1.0, "A menor frequência que a envoltória acompanha "
-                  "sem erro (o FIR de Hilbert tem 8 períodos dela)"),),
-    FrequenciaInstantanea: (("nominal_hz", "Frequência nominal", "Hz", 1.0, "O passa-faixa em volta dela (de 0,5× a "
-                             "2×) tira os harmônicos antes dos cruzamentos por zero"),),
+    Integrar: (
+        (
+            "corte_hz",
+            "Corte do passa-altas",
+            "Hz",
+            1.0,
+            "Abaixo de ~10× o corte, a integral perde amplitude e "
+            "fase (a 10×, 0,5 % e 5,7°); um corte baixo pede uma memória longa",
+        ),
+    ),
+    RMSMovel: (
+        (
+            "janela_ms",
+            "Janela",
+            "s",
+            1e-3,
+            "A janela centrada do RMS; use ciclos inteiros da fundamental (16,667 ms a 60 Hz, 20 ms a 50 Hz)",
+        ),
+    ),
+    Envoltoria: (
+        (
+            "freq_min_hz",
+            "Frequência mínima",
+            "Hz",
+            1.0,
+            "A menor frequência que a envoltória acompanha sem erro (o FIR de Hilbert tem 8 períodos dela)",
+        ),
+    ),
+    FrequenciaInstantanea: (
+        (
+            "nominal_hz",
+            "Frequência nominal",
+            "Hz",
+            1.0,
+            "O passa-faixa em volta dela (de 0,5× a 2×) tira os harmônicos antes dos cruzamentos por zero",
+        ),
+    ),
 }
 """Os parâmetros numéricos de cada etapa: o campo, o rótulo, a unidade do campo, o fator do campo para a etapa e a
 dica."""
 EXPLICACOES = {
     Derivar: "A derivada no tempo, pela diferença central (× a taxa). A unidade vira a do canal por segundo.",
     RemoverDC: "Tira a média do canal inteiro (calculada uma vez, das amostras), passada pelas etapas de antes. O "
-               "traço não muda de altura a cada pan.",
+    "traço não muda de altura a cada pan.",
 }
 
 
@@ -152,8 +202,16 @@ class CartaoDeEtapa(QFrame):
     remover = Signal()
     abrir = Signal()
 
-    def __init__(self, etapa: Etapa, indice: int, total: int, aberto: bool, taxas: list[float],
-                 escolher_perfil: Callable[[], str | None], parent: QWidget | None = None):
+    def __init__(
+        self,
+        etapa: Etapa,
+        indice: int,
+        total: int,
+        aberto: bool,
+        taxas: list[float],
+        escolher_perfil: Callable[[], str | None],
+        parent: QWidget | None = None,
+    ):
         super().__init__(parent)
         self.setObjectName("cartao_etapa")
         self.setFrameShape(QFrame.Shape.StyledPanel)
@@ -167,12 +225,18 @@ class CartaoDeEtapa(QFrame):
         self.chave.setObjectName("chave_etapa")
         self.chave.setChecked(etapa.ligada)
         self.chave.setToolTip(self.tr("Ligar ou desligar a etapa (desligada, ela fica na cadeia sem ser aplicada)"))
-        self.chave.clicked.connect(lambda marcada: self.etapaMudou.emit(replace(etapa, ligada=bool(marcada)),
-                                                                   self.tr("Ligar") if marcada else self.tr("Desligar")))
+        self.chave.clicked.connect(
+            lambda marcada: self.etapaMudou.emit(
+                replace(etapa, ligada=bool(marcada)), self.tr("Ligar") if marcada else self.tr("Desligar")
+            )
+        )
         self.resumo = QToolButton()
         self.resumo.setObjectName("resumo_etapa")
-        self.resumo.setText(f"{nome_da_etapa(etapa)} · {etapa.resumo()}"
-                            if not isinstance(etapa, (RemoverDC, Derivar)) else nome_da_etapa(etapa))
+        self.resumo.setText(
+            f"{nome_da_etapa(etapa)} · {etapa.resumo()}"
+            if not isinstance(etapa, (RemoverDC, Derivar))
+            else nome_da_etapa(etapa)
+        )
         self.resumo.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
         self.resumo.setAutoRaise(True)
         self.resumo.setCheckable(True)
@@ -181,8 +245,10 @@ class CartaoDeEtapa(QFrame):
         self.resumo.clicked.connect(lambda _=False: self.abrir.emit())
         topo.addWidget(self.chave)
         topo.addWidget(self.resumo, 1)
-        for texto, dica, passo, habilitado in (("▲", self.tr("Subir na cadeia"), -1, indice > 0),
-                                               ("▼", self.tr("Descer na cadeia"), 1, indice < total - 1)):
+        for texto, dica, passo, habilitado in (
+            ("▲", self.tr("Subir na cadeia"), -1, indice > 0),
+            ("▼", self.tr("Descer na cadeia"), 1, indice < total - 1),
+        ):
             b = QToolButton()
             b.setObjectName("subir_etapa" if passo < 0 else "descer_etapa")
             b.setText(texto)
@@ -223,8 +289,9 @@ class CartaoDeEtapa(QFrame):
             grade.addWidget(QLabel(self.tr("Tipo")), 0, 0)
             grade.addWidget(self.tipo, 0, 1)
             self.cortes = []
-            rotulos = ([self.tr("Corte")] if len(etapa.cortes) == 1
-                       else [self.tr("Corte inferior"), self.tr("Corte superior")])
+            rotulos = (
+                [self.tr("Corte")] if len(etapa.cortes) == 1 else [self.tr("Corte inferior"), self.tr("Corte superior")]
+            )
             for i, (rotulo, corte) in enumerate(zip(rotulos, etapa.cortes)):
                 campo = CampoComUnidade("Hz", corte, minimo=0.0, digitos=5)
                 campo.setObjectName(f"corte_{i}")
@@ -237,8 +304,12 @@ class CartaoDeEtapa(QFrame):
             self.ordem.setRange(1, api.ORDEM_MAXIMA_DO_FILTRO)
             self.ordem.setValue(etapa.ordem)
             self.ordem.setKeyboardTracking(False)
-            self.ordem.setToolTip(self.tr("Butterworth de fase zero: o filtro passa duas vezes (ida e volta), e a "
-                                          "atenuação fora da banda é o dobro da desta ordem"))
+            self.ordem.setToolTip(
+                self.tr(
+                    "Butterworth de fase zero: o filtro passa duas vezes (ida e volta), e a "
+                    "atenuação fora da banda é o dobro da desta ordem"
+                )
+            )
             self.ordem.valueChanged.connect(lambda v: self._propor(replace(etapa, ordem=int(v)), self.ordem))
             grade.addWidget(QLabel(self.tr("Ordem")), 1 + len(etapa.cortes), 0)
             grade.addWidget(self.ordem, 1 + len(etapa.cortes), 1)
@@ -261,16 +332,20 @@ class CartaoDeEtapa(QFrame):
         elif isinstance(etapa, Expressao):
             self.expressao = QLineEdit(etapa.expressao)
             self.expressao.setObjectName("expressao_etapa")
-            self.expressao.setToolTip(self.tr(
-                "a é o traço; c0, c1… os canais da captura (na unidade física). Valem + − × ÷ ^, os parênteses, pi, e "
-                "e as funções abs, sqrt, exp, log, log10, sin, cos, tan, atan, sign, min, max, atan2 e hypot. Use o "
-                "ponto nos decimais."))
+            self.expressao.setToolTip(
+                self.tr(
+                    "a é o traço; c0, c1… os canais da captura (na unidade física). Valem + − × ÷ ^, os parênteses, pi, e "
+                    "e as funções abs, sqrt, exp, log, log10, sin, cos, tan, atan, sign, min, max, atan2 e hypot. Use o "
+                    "ponto nos decimais."
+                )
+            )
             self.expressao.editingFinished.connect(self._expressao_mudou)
             self.unidade_da_saida = QLineEdit(etapa.unidade_da_saida)
             self.unidade_da_saida.setObjectName("unidade_da_expressao")
             self.unidade_da_saida.setPlaceholderText(self.tr("a da entrada"))
-            self.unidade_da_saida.setToolTip(self.tr("A unidade do resultado (W para a × b com V e A); vazia, a da "
-                                                     "entrada"))
+            self.unidade_da_saida.setToolTip(
+                self.tr("A unidade do resultado (W para a × b com V e A); vazia, a da entrada")
+            )
             self.unidade_da_saida.editingFinished.connect(self._expressao_mudou)
             grade.addWidget(QLabel(self.tr("Conta")), 0, 0)
             grade.addWidget(self.expressao, 0, 1)
@@ -307,8 +382,9 @@ class CartaoDeEtapa(QFrame):
 
     def _expressao_mudou(self) -> None:
         try:
-            nova = replace(self.etapa, expressao=self.expressao.text(),
-                           unidade_da_saida=self.unidade_da_saida.text().strip())
+            nova = replace(
+                self.etapa, expressao=self.expressao.text(), unidade_da_saida=self.unidade_da_saida.text().strip()
+            )
         except EtapaInvalida as e:
             self.problema.setText(str(e))
             self.problema.show()
@@ -344,8 +420,11 @@ class CartaoDeEtapa(QFrame):
             return
         dois = novo in ("passa_faixa", "rejeita_faixa")
         if dois and len(etapa.cortes) == 1:
-            cortes = ((etapa.cortes[0], _abaixo_da_nyquist(min(self.taxas)))
-                      if etapa.cortes[0] < _abaixo_da_nyquist(min(self.taxas)) else (45.0, 65.0))
+            cortes = (
+                (etapa.cortes[0], _abaixo_da_nyquist(min(self.taxas)))
+                if etapa.cortes[0] < _abaixo_da_nyquist(min(self.taxas))
+                else (45.0, 65.0)
+            )
         elif not dois and len(etapa.cortes) == 2:
             cortes = (etapa.cortes[0] if novo == "passa_altas" else etapa.cortes[1],)
         else:
@@ -398,7 +477,7 @@ class SecaoDeProcessamento(QWidget):
         self.cartoes: list[CartaoDeEtapa] = []
         self._aberta: int | None = None
         self._mostrada: tuple | None = None
-        self.dialogos_de: Callable[[], object] | None = None      # a janela liga: os diálogos do controle
+        self.dialogos_de: Callable[[], object] | None = None  # a janela liga: os diálogos do controle
         coluna = QVBoxLayout(self)
         coluna.setContentsMargins(0, 0, 0, 0)
         coluna.setSpacing(6)
@@ -418,7 +497,7 @@ class SecaoDeProcessamento(QWidget):
             self.acoes.append(acao)
             self.menu.addAction(acao)
             if chave in ("rejeita_faixa", "remover_dc", "frequencia_instantanea"):
-                self.menu.addSeparator()          # os filtros · a sonda e o DC · as transformações · as contas
+                self.menu.addSeparator()  # os filtros · a sonda e o DC · as transformações · as contas
         self.botao_adicionar = QToolButton()
         self.botao_adicionar.setObjectName("adicionar_etapa")
         self.botao_adicionar.setText(self.tr("Adicionar etapa"))
@@ -451,7 +530,7 @@ class SecaoDeProcessamento(QWidget):
         self._guardar_o_mostrado()
         for cartao in self.cartoes:
             self._lista.removeWidget(cartao)
-            cartao.hide()                 # já: o deleteLater só apaga na volta do laço, e ele ficaria por cima
+            cartao.hide()  # já: o deleteLater só apaga na volta do laço, e ele ficaria por cima
             cartao.deleteLater()
         self.cartoes = []
         cadeia = self.cadeia

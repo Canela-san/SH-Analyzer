@@ -41,8 +41,12 @@ def montar_perfil_json(pontos: list[PontoPerfil], args) -> dict:
         # elas) são só rastreabilidade: carregar_perfil_sonda() lê apenas
         # freq_hz/ganho e ignora os demais campos do ponto.
         "pontos": [
-            {"freq_hz": round(p.freq_hz, 3), "ganho": round(p.ganho, 6),
-             "n": p.n_amostras, "desvio_pct": round(p.desvio_pct, 3)}
+            {
+                "freq_hz": round(p.freq_hz, 3),
+                "ganho": round(p.ganho, 6),
+                "n": p.n_amostras,
+                "desvio_pct": round(p.desvio_pct, 3),
+            }
             for p in pontos_ordenados
         ],
     }
@@ -92,8 +96,10 @@ def montar_perfil_json(pontos: list[PontoPerfil], args) -> dict:
         "n_pontos": len(pontos_ordenados),
     }
     if resumo_faixas is not None:
-        calibracao_adc["faixa_v_confiavel"] = {"referencia": resumo_faixas["referencia_confiavel"],
-                                               "sonda": resumo_faixas["sonda_confiavel"]}
+        calibracao_adc["faixa_v_confiavel"] = {
+            "referencia": resumo_faixas["referencia_confiavel"],
+            "sonda": resumo_faixas["sonda_confiavel"],
+        }
     if args.modo_referencia == "shunt":
         calibracao_adc["resistencia_shunt_ohms"] = args.resistencia_shunt
     elif args.modo_referencia == "externa":
@@ -102,13 +108,17 @@ def montar_perfil_json(pontos: list[PontoPerfil], args) -> dict:
             calibracao_adc["resistencia_shunt_ohms"] = args.resistencia_shunt
     referencia = getattr(args, "referencia_resumo", None)
     if referencia:
-        calibracao_adc["referencia"] = referencia       # modos 'amplitude' e 'osciloscopio': de onde veio a grandeza injetada
+        calibracao_adc["referencia"] = (
+            referencia  # modos 'amplitude' e 'osciloscopio': de onde veio a grandeza injetada
+        )
     resposta: ResumoResposta | None = getattr(args, "resposta_resumo", None)
     if resposta is not None:
         calibracao_adc["resposta_conjunto"] = {
             "ganho_baixa_frequencia": round(resposta.ganho_baixa_frequencia, 6),
             "freq_menos3db_hz": None if resposta.freq_menos3db_hz is None else round(resposta.freq_menos3db_hz, 1),
-            "inclinacao_db_por_oitava": None if resposta.inclinacao_db_oitava is None else round(resposta.inclinacao_db_oitava, 2),
+            "inclinacao_db_por_oitava": None
+            if resposta.inclinacao_db_oitava is None
+            else round(resposta.inclinacao_db_oitava, 2),
             "ganho_na_maior_frequencia_db": round(resposta.ganho_final_db, 2),
         }
     perfil["calibracao_adc"] = calibracao_adc
@@ -135,8 +145,7 @@ def gravar_perfil_validado(perfil_dict: dict, caminho_saida: Path, n_pontos: int
     except (ErroSHAN, ValueError) as e:
         caminho_tmp.unlink(missing_ok=True)
         raise ErroSHAN(
-            f"o perfil gerado NÃO carrega de volta via adc_tool.py -- {e} "
-            f"(o perfil anterior, se havia, foi mantido)."
+            f"o perfil gerado NÃO carrega de volta via adc_tool.py -- {e} (o perfil anterior, se havia, foi mantido)."
         ) from e
     if caminho_saida.exists():
         caminho_bak = caminho_saida.with_name(caminho_saida.name + ".bak")
@@ -161,8 +170,11 @@ def gerar_grafico(pontos: list[PontoPerfil], perfil_dict: dict, caminho_saida: P
     # p/ desenhar a curva interpolada exatamente como adc_tool.py vai
     # usá-la depois -- não uma reimplementação paralela da interpolação.
     perfil_tmp = PerfilSonda(
-        id=perfil_dict["id"], tipo="resposta_frequencia", caminho=caminho_saida,
-        pontos_freq_hz=freqs_pontos, pontos_ganho=ganhos_pontos,
+        id=perfil_dict["id"],
+        tipo="resposta_frequencia",
+        caminho=caminho_saida,
+        pontos_freq_hz=freqs_pontos,
+        pontos_ganho=ganhos_pontos,
     )
     # A grade da curva vai de min a max dos pontos; o erro de arredondamento de
     # 10**log10(x) pode deixar 1 ponto 1 ulp fora da faixa e disparar o aviso
@@ -172,7 +184,9 @@ def gerar_grafico(pontos: list[PontoPerfil], perfil_dict: dict, caminho_saida: P
     ganhos_curva = perfil_tmp.ganho_em(freqs_curva)
 
     fig, ax = plt.subplots(figsize=(9, 5))
-    ax.semilogx(freqs_curva, ganhos_curva, "-", color="tab:blue", linewidth=1.2, label="Interpolação PCHIP (uso em produção)")
+    ax.semilogx(
+        freqs_curva, ganhos_curva, "-", color="tab:blue", linewidth=1.2, label="Interpolação PCHIP (uso em produção)"
+    )
     ax.semilogx(freqs_pontos, ganhos_pontos, "o", color="tab:orange", markersize=6, label="Pontos medidos")
     ax.axhline(1.0, color="gray", linewidth=0.8, linestyle=":")
     ax.set_xlabel("Frequência (Hz)")
@@ -182,12 +196,19 @@ def gerar_grafico(pontos: list[PontoPerfil], perfil_dict: dict, caminho_saida: P
     ax.legend()
     fig.tight_layout()
     fig.savefig(caminho_saida, dpi=150)
-    plt.close(fig)     # o pyplot guarda toda figura aberta até ser fechada
+    plt.close(fig)  # o pyplot guarda toda figura aberta até ser fechada
     log.info(f"Gráfico de diagnóstico salvo em '{caminho_saida}'.")
 
 
-def gerar_grafico_bode(absolutos: list[PontosAbsolutos], combinada: RespostaCombinada, rotulos: list[str], f0: float,
-                       q: float, caminho_saida: Path, polo: float = math.inf) -> None:
+def gerar_grafico_bode(
+    absolutos: list[PontosAbsolutos],
+    combinada: RespostaCombinada,
+    rotulos: list[str],
+    f0: float,
+    q: float,
+    caminho_saida: Path,
+    polo: float = math.inf,
+) -> None:
     """O diagrama de Bode por ondas quadradas: os harmônicos de cada captura (claros, já costurados), a grade
     combinada (a média ponderada por faixa, com ±1σ) e o 2ª ordem ajustado (com o polo real a mais, se houver);
     embaixo de cada painel, os resíduos da grade contra ele."""
@@ -200,8 +221,15 @@ def gerar_grafico_bode(absolutos: list[PontosAbsolutos], combinada: RespostaComb
     fm = np.geomspace(fmin, fmax, 500)
     hm = h_segunda_ordem(fm, f0, q, polo)
     texto_polo = f", polo real em {polo / 1e3:.0f} kHz" if math.isfinite(polo) else ""
-    mag.semilogx(fm, 20 * np.log10(np.abs(hm)), "-", color="tab:blue", lw=1.0, alpha=0.8,
-                 label=f"2ª ordem ajustado: f0 = {f0 / 1e3:.3f} kHz, Q = {q:.4f}{texto_polo}")
+    mag.semilogx(
+        fm,
+        20 * np.log10(np.abs(hm)),
+        "-",
+        color="tab:blue",
+        lw=1.0,
+        alpha=0.8,
+        label=f"2ª ordem ajustado: f0 = {f0 / 1e3:.3f} kHz, Q = {q:.4f}{texto_polo}",
+    )
     fase.semilogx(fm, np.degrees(fase_do_modelo(fm, f0, q, polo)), "-", color="tab:blue", lw=1.0, alpha=0.8)
     db = 20 / np.log(10)
     # uma cor por f₁ (as variantes de amplitude/offset e as duas taxas juntas), na legenda uma vez só
@@ -235,8 +263,11 @@ def gerar_grafico_bode(absolutos: list[PontosAbsolutos], combinada: RespostaComb
     fase.set_ylabel("Fase (°)")
     res_fase.set_ylabel("Resíduo (°)")
     res_fase.set_xlabel("Frequência (Hz)")
-    mag.set_title("Resposta da cadeia por ondas quadradas (fase a menos de um atraso puro, supondo fase mínima)\n"
-                  f"{len(absolutos)} capturas ({', '.join(taxas)})", fontsize=10)
+    mag.set_title(
+        "Resposta da cadeia por ondas quadradas (fase a menos de um atraso puro, supondo fase mínima)\n"
+        f"{len(absolutos)} capturas ({', '.join(taxas)})",
+        fontsize=10,
+    )
     for eixo in eixos:
         eixo.grid(True, which="both", alpha=0.4)
     for eixo in (res_mag, res_fase):
@@ -248,8 +279,9 @@ def gerar_grafico_bode(absolutos: list[PontosAbsolutos], combinada: RespostaComb
     log.info(f"Diagrama de Bode salvo em '{caminho_saida}'.")
 
 
-def gerar_grafico_curva(curvas: list, combinada, rotulos: list[str], caminho_saida: Path, titulo: str,
-                        rotulo_ganho: str = "Ganho (dB)") -> None:
+def gerar_grafico_curva(
+    curvas: list, combinada, rotulos: list[str], caminho_saida: Path, titulo: str, rotulo_ganho: str = "Ganho (dB)"
+) -> None:
     """Bode de uma curva medida sem modelo (a razão de dois canais, a impedância de um shunt): os pontos de cada
     captura (claros, uma cor por rótulo) e a grade combinada (preta, com ±1σ). ``curvas``: objetos com ``freq_hz``,
     ``ln_ganho`` e ``fase_rad`` (como ``PontosCurva``); ``combinada``: a saída de ``combinar_em_grade``."""

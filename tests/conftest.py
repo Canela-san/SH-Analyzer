@@ -42,8 +42,8 @@ import shutil  # noqa: E402
 import tempfile  # noqa: E402
 
 os.environ["SH_ANALYZER_CONFIG"] = tempfile.mkdtemp(prefix="sh-analyzer-config-")
-os.environ["SH_ANALYZER_CACHE"] = tempfile.mkdtemp(prefix="sh-analyzer-cache-")     # as pirâmides, idem
-os.environ["SH_ANALYZER_LOG"] = tempfile.mkdtemp(prefix="sh-analyzer-log-")         # o log do aplicativo, idem
+os.environ["SH_ANALYZER_CACHE"] = tempfile.mkdtemp(prefix="sh-analyzer-cache-")  # as pirâmides, idem
+os.environ["SH_ANALYZER_LOG"] = tempfile.mkdtemp(prefix="sh-analyzer-log-")  # o log do aplicativo, idem
 
 # Os testes de propriedades (tests/motor/test_propriedades.py, QLD-04): na CI e aqui, as mesmas entradas a cada rodada
 # (derandomize: uma falha se repete, e ninguém vê um vermelho que some no rerun); na rodada noturna,
@@ -52,19 +52,35 @@ os.environ["SH_ANALYZER_LOG"] = tempfile.mkdtemp(prefix="sh-analyzer-log-")     
 try:
     from hypothesis import HealthCheck, settings  # noqa: E402
 
-    settings.register_profile("padrao", derandomize=True, deadline=None, max_examples=100, database=None,
-                              suppress_health_check=[HealthCheck.too_slow])
-    settings.register_profile("noturno", derandomize=False, deadline=None, max_examples=5000, database=None,
-                              suppress_health_check=[HealthCheck.too_slow])
+    settings.register_profile(
+        "padrao",
+        derandomize=True,
+        deadline=None,
+        max_examples=100,
+        database=None,
+        suppress_health_check=[HealthCheck.too_slow],
+    )
+    settings.register_profile(
+        "noturno",
+        derandomize=False,
+        deadline=None,
+        max_examples=5000,
+        database=None,
+        suppress_health_check=[HealthCheck.too_slow],
+    )
     settings.load_profile(os.environ.get("HYPOTHESIS_PROFILE", "padrao"))
-except ImportError:                                   # o Hypothesis é do extra dev
+except ImportError:  # o Hypothesis é do extra dev
     pass
 # Os dados do laboratório ($DADOS: a pasta da sessão do dia, com as capturas trazidas e o caderno de bancada), idem:
 # um teste que monta a Aquisição sem dizer a pasta nunca escreve no anotacoes.md de verdade de quem desenvolve.
 os.environ["DADOS"] = tempfile.mkdtemp(prefix="sh-analyzer-dados-")
 # E saem no fim do processo (cada um do pytest-xdist tem as suas): sem isso, cada rodada deixava quatro pastas no /tmp.
-for _pasta in (os.environ["SH_ANALYZER_CONFIG"], os.environ["SH_ANALYZER_CACHE"], os.environ["SH_ANALYZER_LOG"],
-               os.environ["DADOS"]):
+for _pasta in (
+    os.environ["SH_ANALYZER_CONFIG"],
+    os.environ["SH_ANALYZER_CACHE"],
+    os.environ["SH_ANALYZER_LOG"],
+    os.environ["DADOS"],
+):
     atexit.register(shutil.rmtree, _pasta, ignore_errors=True)
 
 import pytest  # noqa: E402
@@ -79,12 +95,19 @@ capturas_simuladas.BLOCO_DAS_CAPTURAS = 4096
 
 
 def pytest_addoption(parser):
-    parser.addoption("--desempenho", action="store_true",
-                     help="roda os testes marcados 'desempenho' (tempo e memória; lentos e dependentes da máquina)")
-    parser.addoption("--instaveis", action="store_true",
-                     help="roda também os testes em quarentena (o marcador instavel): a rodada noturna")
-    parser.addoption("--parte", metavar="K/N",
-                     help="roda só a parte K de N dos testes (a CI divide a interface em jobs paralelos)")
+    parser.addoption(
+        "--desempenho",
+        action="store_true",
+        help="roda os testes marcados 'desempenho' (tempo e memória; lentos e dependentes da máquina)",
+    )
+    parser.addoption(
+        "--instaveis",
+        action="store_true",
+        help="roda também os testes em quarentena (o marcador instavel): a rodada noturna",
+    )
+    parser.addoption(
+        "--parte", metavar="K/N", help="roda só a parte K de N dos testes (a CI divide a interface em jobs paralelos)"
+    )
 
 
 def _parte(texto: str) -> tuple[int, int]:

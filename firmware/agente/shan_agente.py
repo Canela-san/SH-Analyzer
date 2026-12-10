@@ -68,10 +68,10 @@ import zlib
 PROTOCOLO = 1
 AGENTE = "4"
 
-PINOS_DA_PRU = {"P9_28": "pruout", "P9_29": "pruout", "P9_30": "pruin", "P9_31": "pruout"}   # os do setup.sh
-REMOTEPROC_PRU0 = "/sys/class/remoteproc/remoteproc1"                                       # o do ler_adc.c
-ENDERECO_DA_PRU0 = "4a334000"                                       # o nome do remoteproc da PRU0: 4a334000.pru
-NOME_DO_FIRMWARE_DA_PRU = "am335x-pru0-fw"                          # o do setup.sh
+PINOS_DA_PRU = {"P9_28": "pruout", "P9_29": "pruout", "P9_30": "pruin", "P9_31": "pruout"}  # os do setup.sh
+REMOTEPROC_PRU0 = "/sys/class/remoteproc/remoteproc1"  # o do ler_adc.c
+ENDERECO_DA_PRU0 = "4a334000"  # o nome do remoteproc da PRU0: 4a334000.pru
+NOME_DO_FIRMWARE_DA_PRU = "am335x-pru0-fw"  # o do setup.sh
 FIRMWARE_INSTALADO = "/lib/firmware/" + NOME_DO_FIRMWARE_DA_PRU
 ESTADOS_NORMAIS_DA_PRU = ("running", "offline")
 """O remoteproc da PRU0 numa placa boa: ``running`` durante a captura e ``offline`` entre uma e outra (o ``ler_adc``
@@ -82,44 +82,66 @@ PRAZO_DA_PRU_NO_BOOT_S = 180
 aos 71 s, com o boot terminando aos 71 s e o SSH respondendo desde uns 45 s."""
 EEPROMS = ("/sys/bus/nvmem/devices/0-00500/nvmem", "/sys/bus/i2c/devices/0-0050/eeprom")
 BASE_PINMUX = "/sys/devices/platform/ocp"
-FAIXA_DOS_BUFFERS = (0x9F000000, 0x9F3FFFFF)                       # os 16 MB do fim da DDR (memoria_pru.h)
-FONTES_DO_LER_ADC = ("ler_adc.c", "memoria_pru.h")                  # com os MODULOS_DO_LER_ADC, as do ler_adc_antigo
-MODULOS_DO_LER_ADC = "modulos"                                      # da coleta/comum.sh: os .c e .h que ele inclui
+FAIXA_DOS_BUFFERS = (0x9F000000, 0x9F3FFFFF)  # os 16 MB do fim da DDR (memoria_pru.h)
+FONTES_DO_LER_ADC = ("ler_adc.c", "memoria_pru.h")  # com os MODULOS_DO_LER_ADC, as do ler_adc_antigo
+MODULOS_DO_LER_ADC = "modulos"  # da coleta/comum.sh: os .c e .h que ele inclui
 FONTES_DA_PRU = ("pru_main.c", "spi_core.asm", "memoria_pru.h")
 DIRETORIOS_DE_PROGRAMAS = ("/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin")
 FERRAMENTAS = ("make", "gcc", "clpru", "config-pin", "dtc", "journalctl")
-PACOTES = {"make": "build-essential", "gcc": "build-essential", "clpru": "ti-pru-cgt-installer",
-           "config-pin": "bb-cape-overlays", "dtc": "device-tree-compiler"}
+PACOTES = {
+    "make": "build-essential",
+    "gcc": "build-essential",
+    "clpru": "ti-pru-cgt-installer",
+    "config-pin": "bb-cape-overlays",
+    "dtc": "device-tree-compiler",
+}
 """O pacote de cada ferramenta na imagem da BeagleBoard (o ``dpkg -S`` da placa, 15/11/2026)."""
 FERRAMENTAS_DO_SETUP = ("make", "gcc", "clpru", "config-pin")
 
-TAXA_DE_REFERENCIA_BYTES_S = 800000      # 400 kS/s x 2 bytes: quanto disco uma captura gasta por segundo
-DISCO_POUCO_KIB = 1024 * 1024            # menos que 1 GiB livre (~22 min a 400 kS/s): aviso
-DISCO_MINIMO_KIB = 64 * 1024             # menos que 64 MiB (~1 min): erro
+TAXA_DE_REFERENCIA_BYTES_S = 800000  # 400 kS/s x 2 bytes: quanto disco uma captura gasta por segundo
+DISCO_POUCO_KIB = 1024 * 1024  # menos que 1 GiB livre (~22 min a 400 kS/s): aviso
+DISCO_MINIMO_KIB = 64 * 1024  # menos que 64 MiB (~1 min): erro
 TEMPERATURA_ALTA_C = 75.0
-CARGA_ALTA = 1.5                         # a carga média de 1 min num núcleo só: a cópia dos blocos disputa o ARM
+CARGA_ALTA = 1.5  # a carga média de 1 min num núcleo só: a cópia dos blocos disputa o ARM
 MEMORIA_POUCA_KIB = 32 * 1024
 
-TIME_ERROR = 5                           # o adjtimex: o relógio não está sincronizado
+TIME_ERROR = 5  # o adjtimex: o relógio não está sincronizado
 STA_UNSYNC = 0x0040
 
 CABECALHO_MAGICO = b"SHAN"
-CABECALHO_TAMANHO = 1024                 # o cabeçalho até a v8, e a parte fixa desde a v9
+CABECALHO_TAMANHO = 1024  # o cabeçalho até a v8, e a parte fixa desde a v9
 CABECALHO_TAMANHO_V9 = 4096
-CABECALHO_TAMANHO_MINIMO_V9 = 1024 + 876 # a parte fixa e a extensão da v9 (supraharmonicos/cabecalho.py)
-OFFSET_DO_CRC = {2: 668, 3: 676, 4: 700, 5: 744, 6: 760, 7: 772}    # até a v1, 404; desde a v8, 1020
+CABECALHO_TAMANHO_MINIMO_V9 = 1024 + 876  # a parte fixa e a extensão da v9 (supraharmonicos/cabecalho.py)
+OFFSET_DO_CRC = {2: 668, 3: 676, 4: 700, 5: 744, 6: 760, 7: 772}  # até a v1, 404; desde a v8, 1020
 VALOR_DESCONHECIDO = 0xFFFFFFFF
-OFFSET_DOS_MINIMOS_V9 = 1676             # [v9, final] o código mínimo e o máximo de cada canal, em todas as amostras
+OFFSET_DOS_MINIMOS_V9 = 1676  # [v9, final] o código mínimo e o máximo de cada canal, em todas as amostras
 OFFSET_DOS_MAXIMOS_V9 = 1692
-PROFUNDIDADE_DAS_COLETAS = 3             # coleta/, capturas/<sonda>/descartadas/
+PROFUNDIDADE_DAS_COLETAS = 3  # coleta/, capturas/<sonda>/descartadas/
 MANIFESTOS = ("resumo.csv", "pontos_coletados.csv", "teto.csv", "referencia_externa.csv")
 LIMITE_DE_CAPTURAS = 2000
 LIMITE_DE_LINHAS = 5000
 
-TERMOS_DOS_LOGS = ("remoteproc", "pru", "pinctrl", "pinmux", "mcasp", "capemgr", "uio", "ler_adc", "config-pin",
-                   "setup.sh", "coletar", "shan_agente", "usb", "musb", "gadget", "mmc", "ext4")
+TERMOS_DOS_LOGS = (
+    "remoteproc",
+    "pru",
+    "pinctrl",
+    "pinmux",
+    "mcasp",
+    "capemgr",
+    "uio",
+    "ler_adc",
+    "config-pin",
+    "setup.sh",
+    "coletar",
+    "shan_agente",
+    "usb",
+    "musb",
+    "gadget",
+    "mmc",
+    "ext4",
+)
 """O que é "o que importa" nos logs: a PRU, os pinos, o firmware, o USB (o cabo com mau contato) e o cartão."""
-PRIORIDADE_DE_ERRO = 3                   # err, crit, alert e emerg entram sempre
+PRIORIDADE_DE_ERRO = 3  # err, crit, alert e emerg entram sempre
 LINHAS_LIDAS_DO_DIARIO = 500
 FILTRO_DO_DIARIO = ("SYSLOG_IDENTIFIER=sudo", "+", "PRIORITY=0", "PRIORITY=1", "PRIORITY=2", "PRIORITY=3")
 """O que o ``journalctl`` já entrega filtrado, pelos índices do diário: o ``sudo`` (cada ``ler_adc`` e ``setup.sh``
@@ -193,6 +215,7 @@ def _mtime(caminho):
 
 # ------------------------------------------------------------------ as partes do estado
 
+
 def _campo_da_eeprom(e, inicio, fim):
     return e[inicio:fim].decode("ascii", "replace").strip("\x00 ").strip() or None
 
@@ -208,8 +231,9 @@ def placa():
         except OSError:
             continue
         if len(e) == 28 and e[:4] == b"\xaa\x55\x33\xee":
-            resultado.update(nome=_campo_da_eeprom(e, 4, 12), revisao=_campo_da_eeprom(e, 12, 16),
-                             serie=_campo_da_eeprom(e, 16, 28))
+            resultado.update(
+                nome=_campo_da_eeprom(e, 4, 12), revisao=_campo_da_eeprom(e, 12, 16), serie=_campo_da_eeprom(e, 16, 28)
+            )
             break
     return resultado
 
@@ -269,13 +293,19 @@ def _relogio_do_kernel():
     try:
         import ctypes
 
-        class Timex(ctypes.Structure):         # o começo da struct timex, e espaço de sobra para o resto
-            _fields_ = [("modes", ctypes.c_uint), ("offset", ctypes.c_long), ("freq", ctypes.c_long),
-                        ("maxerror", ctypes.c_long), ("esterror", ctypes.c_long), ("status", ctypes.c_int),
-                        ("resto", ctypes.c_byte * 512)]
+        class Timex(ctypes.Structure):  # o começo da struct timex, e espaço de sobra para o resto
+            _fields_ = [
+                ("modes", ctypes.c_uint),
+                ("offset", ctypes.c_long),
+                ("freq", ctypes.c_long),
+                ("maxerror", ctypes.c_long),
+                ("esterror", ctypes.c_long),
+                ("status", ctypes.c_int),
+                ("resto", ctypes.c_byte * 512),
+            ]
 
         try:
-            libc = ctypes.CDLL("libc.so.6", use_errno=True)    # a glibc; o ctypes.util custa ~0,2 s na placa
+            libc = ctypes.CDLL("libc.so.6", use_errno=True)  # a glibc; o ctypes.util custa ~0,2 s na placa
         except OSError:
             import ctypes.util
 
@@ -297,7 +327,7 @@ def _desde_o_inicio(boot):
     try:
         with open("/proc/self/stat") as f:
             stat = f.read()
-        inicio = int(stat[stat.rfind(")") + 2:].split()[19])
+        inicio = int(stat[stat.rfind(")") + 2 :].split()[19])
         return max(0.0, boot - (inicio + 1) / float(os.sysconf("SC_CLK_TCK")))
     except (OSError, ValueError, IndexError):
         return None
@@ -321,8 +351,12 @@ def relogio():
         boot = time.clock_gettime(time.CLOCK_BOOTTIME)
     except (AttributeError, OSError):
         boot = None
-    return {"utc": utc, "sincronizado": sincronizado, "fonte": fonte,
-            "desde_o_inicio_s": None if boot is None else _desde_o_inicio(boot)}
+    return {
+        "utc": utc,
+        "sincronizado": sincronizado,
+        "fonte": fonte,
+        "desde_o_inicio_s": None if boot is None else _desde_o_inicio(boot),
+    }
 
 
 def desvio_do_relogio_simulado():
@@ -344,8 +378,12 @@ def pru():
         if ENDERECO_DA_PRU0 in (ler_texto("/sys/class/remoteproc/" + entrada + "/name") or ""):
             pru0 = "/sys/class/remoteproc/" + entrada
             break
-    return {"estado": ler_texto(REMOTEPROC_PRU0 + "/state"), "firmware": ler_texto(REMOTEPROC_PRU0 + "/firmware"),
-            "nome": ler_texto(REMOTEPROC_PRU0 + "/name"), "remoteproc_da_pru0": pru0}
+    return {
+        "estado": ler_texto(REMOTEPROC_PRU0 + "/state"),
+        "firmware": ler_texto(REMOTEPROC_PRU0 + "/firmware"),
+        "nome": ler_texto(REMOTEPROC_PRU0 + "/name"),
+        "remoteproc_da_pru0": pru0,
+    }
 
 
 def pinos():
@@ -366,7 +404,7 @@ def ram_sobre_os_buffers():
     faixas, algum_endereco = [], False
     for linha in texto.splitlines():
         if linha.startswith(" "):
-            continue                           # só as faixas de cima (as de dentro são partes delas)
+            continue  # só as faixas de cima (as de dentro são partes delas)
         intervalo, _, nome = linha.partition(" : ")
         inicio, _, fim = intervalo.strip().partition("-")
         try:
@@ -384,8 +422,11 @@ def ram_sobre_os_buffers():
 def memoria_dos_buffers():
     """``mem=496M`` na linha do kernel: os 16 MB do fim da DDR ficam fora do Linux, para os buffers da PRU."""
     linha = ler_texto("/proc/cmdline")
-    return {"cmdline": linha, "mem_496m": None if linha is None else "mem=496M" in linha.split(),
-            "ram_sobre_os_buffers": ram_sobre_os_buffers()}
+    return {
+        "cmdline": linha,
+        "mem_496m": None if linha is None else "mem=496M" in linha.split(),
+        "ram_sobre_os_buffers": ram_sobre_os_buffers(),
+    }
 
 
 def _comparar(um, outro):
@@ -428,16 +469,23 @@ def firmware(pasta):
         return any(quando < t for t in (_mtime(os.path.join(pasta, f)) for f in fontes) if t is not None)
 
     try:
-        modulos = tuple(MODULOS_DO_LER_ADC + "/" + n for n in os.listdir(os.path.join(pasta, MODULOS_DO_LER_ADC))
-                        if n.endswith((".c", ".h")))
+        modulos = tuple(
+            MODULOS_DO_LER_ADC + "/" + n
+            for n in os.listdir(os.path.join(pasta, MODULOS_DO_LER_ADC))
+            if n.endswith((".c", ".h"))
+        )
     except OSError:
-        modulos = ()                                                # um firmware de antes da divisão (10/12/2026)
+        modulos = ()  # um firmware de antes da divisão (10/12/2026)
     tem_fw_pru = os.path.isfile(fw_pru)
-    return dict(versao(), compilado=os.access(ler_adc, os.X_OK),
-                ler_adc_antigo=mais_antigo(ler_adc, FONTES_DO_LER_ADC + modulos),
-                fw_pru=tem_fw_pru, fw_pru_antigo=mais_antigo(fw_pru, FONTES_DA_PRU),
-                fw_pru_instalado=_comparar(fw_pru, sistema(FIRMWARE_INSTALADO)) if tem_fw_pru else None,
-                protocolo_da_pru=protocolo_da_pru(pasta))
+    return dict(
+        versao(),
+        compilado=os.access(ler_adc, os.X_OK),
+        ler_adc_antigo=mais_antigo(ler_adc, FONTES_DO_LER_ADC + modulos),
+        fw_pru=tem_fw_pru,
+        fw_pru_antigo=mais_antigo(fw_pru, FONTES_DA_PRU),
+        fw_pru_instalado=_comparar(fw_pru, sistema(FIRMWARE_INSTALADO)) if tem_fw_pru else None,
+        protocolo_da_pru=protocolo_da_pru(pasta),
+    )
 
 
 def _varrer(pasta):
@@ -448,8 +496,11 @@ def _varrer(pasta):
     for atual, pastas, arquivos in os.walk(base):
         rel = os.path.relpath(atual, base)
         nivel = 0 if rel == "." else rel.count(os.sep) + 1
-        pastas[:] = [] if nivel >= PROFUNDIDADE_DAS_COLETAS else sorted(
-            p for p in pastas if not p.startswith(".") and not (nivel == 0 and p == "agente"))
+        pastas[:] = (
+            []
+            if nivel >= PROFUNDIDADE_DAS_COLETAS
+            else sorted(p for p in pastas if not p.startswith(".") and not (nivel == 0 and p == "agente"))
+        )
         for nome in arquivos:
             caminho = nome if rel == "." else os.path.join(rel, nome)
             if nome.endswith(".bin"):
@@ -479,11 +530,15 @@ def resumo_das_capturas(pasta):
     itens = _capturas_por_data(pasta)
     if itens is None:
         return None
-    return {"quantidade": len(itens), "bytes": sum(i[2] for i in itens),
-            "recentes": [{"nome": rel, "bytes": tamanho, "modificado": quando} for quando, rel, tamanho in itens[:20]]}
+    return {
+        "quantidade": len(itens),
+        "bytes": sum(i[2] for i in itens),
+        "recentes": [{"nome": rel, "bytes": tamanho, "modificado": quando} for quando, rel, tamanho in itens[:20]],
+    }
 
 
 # ------------------------------------------------------------------ o que só a saúde lê
+
 
 def uenv():
     """As chaves do ``/boot/uEnv.txt`` (a última vale, como no u-boot), as linhas que não são comentário nem
@@ -532,6 +587,7 @@ def ferramentas():
 
 # ------------------------------------------------------------------ as conferências
 
+
 def _versao_do_kernel(texto):
     m = re.match(r"(\d+)\.(\d+)", texto or "")
     return (int(m.group(1)), int(m.group(2))) if m else None
@@ -555,14 +611,20 @@ def _problema_do_overlay_da_pru(u, kernel, dtbos):
     chaves = u["chaves"]
     sugerido = _overlay_sugerido(dtbos, kernel)
     if sugerido:
-        trocar = (f"Pôr uboot_overlay_pru=/lib/firmware/{sugerido}.dtbo no /boot/uEnv.txt e reiniciar a placa (o "
-                  "assistente de pinos e overlays).")
+        trocar = (
+            f"Pôr uboot_overlay_pru=/lib/firmware/{sugerido}.dtbo no /boot/uEnv.txt e reiniciar a placa (o "
+            "assistente de pinos e overlays)."
+        )
     else:
-        trocar = (f"Pôr no uboot_overlay_pru do /boot/uEnv.txt o overlay AM335X-PRU-RPROC do kernel {kernel or 'da placa'}"
-                  " (em /lib/firmware) e reiniciar a placa.")
+        trocar = (
+            f"Pôr no uboot_overlay_pru do /boot/uEnv.txt o overlay AM335X-PRU-RPROC do kernel {kernel or 'da placa'}"
+            " (em /lib/firmware) e reiniciar a placa."
+        )
     if chaves.get("enable_uboot_overlays") != "1":
-        return ("Os overlays do u-boot estão desligados no /boot/uEnv.txt (enable_uboot_overlays): o da PRU não "
-                "carrega.", "Pôr enable_uboot_overlays=1 no /boot/uEnv.txt e reiniciar a placa.")
+        return (
+            "Os overlays do u-boot estão desligados no /boot/uEnv.txt (enable_uboot_overlays): o da PRU não carrega.",
+            "Pôr enable_uboot_overlays=1 no /boot/uEnv.txt e reiniciar a placa.",
+        )
     caminho = chaves.get("uboot_overlay_pru")
     if not caminho:
         return "O /boot/uEnv.txt não carrega o overlay da PRU (uboot_overlay_pru).", trocar
@@ -575,8 +637,10 @@ def _problema_do_overlay_da_pru(u, kernel, dtbos):
     m = re.search(r"RPROC-(\d+)-(\d+)-TI", nome.upper())
     versao_do_kernel = _versao_do_kernel(kernel)
     if m and versao_do_kernel and (int(m.group(1)), int(m.group(2))) != versao_do_kernel:
-        return (f"O overlay da PRU do /boot/uEnv.txt ({nome}) é o do kernel {m.group(1)}.{m.group(2)}, e a placa roda "
-                f"o {kernel}."), trocar
+        return (
+            f"O overlay da PRU do /boot/uEnv.txt ({nome}) é o do kernel {m.group(1)}.{m.group(2)}, e a placa roda "
+            f"o {kernel}."
+        ), trocar
     return None
 
 
@@ -609,31 +673,57 @@ def _conferir_a_pru(f, item):
     overlay = _problema_do_overlay_da_pru(u, kernel, f.get("dtbo_da_pru") or [])
     if p.get("estado") is None:
         if p.get("remoteproc_da_pru0"):
-            item("erro", "pru_em_outro_remoteproc",
-                 f"A PRU0 é a {p['remoteproc_da_pru0']}, e o ler_adc e o setup.sh usam a {REMOTEPROC_PRU0}: este kernel "
-                 "numera os remoteprocs de outro jeito.",
-                 "Usar a imagem da BeagleBoard com o kernel 4.19-ti (a do firmware), ou mudar o REMOTEPROC_PRU0 do "
-                 "ler_adc.c e o REMOTEPROC do setup.sh.")
+            item(
+                "erro",
+                "pru_em_outro_remoteproc",
+                f"A PRU0 é a {p['remoteproc_da_pru0']}, e o ler_adc e o setup.sh usam a {REMOTEPROC_PRU0}: este kernel "
+                "numera os remoteprocs de outro jeito.",
+                "Usar a imagem da BeagleBoard com o kernel 4.19-ti (a do firmware), ou mudar o REMOTEPROC_PRU0 do "
+                "ler_adc.c e o REMOTEPROC do setup.sh.",
+            )
         elif not overlay and (f.get("ligada_s") or PRAZO_DA_PRU_NO_BOOT_S) < PRAZO_DA_PRU_NO_BOOT_S:
-            item("aviso", "pru_subindo", "A placa ligou há {:.0f} s, e a PRU0 ainda não aparece no remoteproc: o driver "
-                 "dela sobe perto do fim do boot (uns 70 s depois de ligar). A captura espera por ela.".format(
-                     f["ligada_s"]))
+            item(
+                "aviso",
+                "pru_subindo",
+                "A placa ligou há {:.0f} s, e a PRU0 ainda não aparece no remoteproc: o driver "
+                "dela sobe perto do fim do boot (uns 70 s depois de ligar). A captura espera por ela.".format(
+                    f["ligada_s"]
+                ),
+            )
         else:
-            item("erro", "pru_ausente", "A PRU0 não aparece no remoteproc: o overlay da PRU não está carregado."
-                 + (" " + overlay[0] if overlay else ""),
-                 overlay[1] if overlay else "Conferir o overlay da PRU (uboot_overlay_pru) no /boot/uEnv.txt e "
-                 "reiniciar a placa (o assistente de pinos e overlays).")
+            item(
+                "erro",
+                "pru_ausente",
+                "A PRU0 não aparece no remoteproc: o overlay da PRU não está carregado."
+                + (" " + overlay[0] if overlay else ""),
+                overlay[1]
+                if overlay
+                else "Conferir o overlay da PRU (uboot_overlay_pru) no /boot/uEnv.txt e "
+                "reiniciar a placa (o assistente de pinos e overlays).",
+            )
     else:
         if ENDERECO_DA_PRU0 not in (p.get("nome") or ""):
-            item("erro", "pru_outro_nucleo", f"O {REMOTEPROC_PRU0} é o '{p.get('nome')}', e não a PRU0 "
-                 f"({ENDERECO_DA_PRU0}.pru): o ler_adc reiniciaria o núcleo errado.",
-                 "Conferir o overlay da PRU no /boot/uEnv.txt (o assistente de pinos e overlays).")
+            item(
+                "erro",
+                "pru_outro_nucleo",
+                f"O {REMOTEPROC_PRU0} é o '{p.get('nome')}', e não a PRU0 "
+                f"({ENDERECO_DA_PRU0}.pru): o ler_adc reiniciaria o núcleo errado.",
+                "Conferir o overlay da PRU no /boot/uEnv.txt (o assistente de pinos e overlays).",
+            )
         elif p["estado"] not in ESTADOS_NORMAIS_DA_PRU:
-            item("erro", "pru_com_falha", f"A PRU0 está '{p['estado']}' (o normal é 'running' durante a captura e "
-                 "'offline' entre uma e outra).", "Rodar o setup.sh (recompila e recarrega o firmware na PRU).")
+            item(
+                "erro",
+                "pru_com_falha",
+                f"A PRU0 está '{p['estado']}' (o normal é 'running' durante a captura e 'offline' entre uma e outra).",
+                "Rodar o setup.sh (recompila e recarrega o firmware na PRU).",
+            )
         if p.get("firmware") and p["firmware"] != NOME_DO_FIRMWARE_DA_PRU:
-            item("erro", "pru_outro_firmware", f"A PRU0 carrega o firmware '{p['firmware']}', e não o "
-                 f"{NOME_DO_FIRMWARE_DA_PRU} do setup.sh.", "Rodar o setup.sh (ele acerta o nome e recarrega).")
+            item(
+                "erro",
+                "pru_outro_firmware",
+                f"A PRU0 carrega o firmware '{p['firmware']}', e não o {NOME_DO_FIRMWARE_DA_PRU} do setup.sh.",
+                "Rodar o setup.sh (ele acerta o nome e recarrega).",
+            )
         if overlay:
             item("aviso", "overlay_da_pru", overlay[0] + " A PRU pode não aparecer no próximo boot.", overlay[1])
 
@@ -644,15 +734,29 @@ def _conferir_o_audio(f, item):
     chaves = (u or {}).get("chaves") or {}
     overlays = f.get("overlays") or []
     hdmi = [o for o in overlays if o.upper().startswith("BB-HDMI-")]
-    correcao_do_audio = ("Pôr disable_uboot_overlay_audio=1 no /boot/uEnv.txt e reiniciar a placa (o assistente de "
-                         "pinos e overlays).")
+    correcao_do_audio = (
+        "Pôr disable_uboot_overlay_audio=1 no /boot/uEnv.txt e reiniciar a placa (o assistente de pinos e overlays)."
+    )
     if hdmi:
-        item("erro", "audio_hdmi", f"O áudio do HDMI está ligado (o overlay {hdmi[0]}): o McASP0 dele usa os pinos "
-             "P9_28, P9_29 e P9_31, que são os da PRU.", correcao_do_audio)
-    elif u is not None and chaves.get("enable_uboot_overlays") == "1" \
-            and "1" not in (chaves.get("disable_uboot_overlay_audio"), chaves.get("disable_uboot_overlay_video")):
-        item("aviso", "audio_hdmi_no_proximo_boot", "O /boot/uEnv.txt não desliga o áudio do HDMI: no próximo boot, o "
-             "McASP0 pega os pinos P9_28, P9_29 e P9_31 da PRU.", correcao_do_audio)
+        item(
+            "erro",
+            "audio_hdmi",
+            f"O áudio do HDMI está ligado (o overlay {hdmi[0]}): o McASP0 dele usa os pinos "
+            "P9_28, P9_29 e P9_31, que são os da PRU.",
+            correcao_do_audio,
+        )
+    elif (
+        u is not None
+        and chaves.get("enable_uboot_overlays") == "1"
+        and "1" not in (chaves.get("disable_uboot_overlay_audio"), chaves.get("disable_uboot_overlay_video"))
+    ):
+        item(
+            "aviso",
+            "audio_hdmi_no_proximo_boot",
+            "O /boot/uEnv.txt não desliga o áudio do HDMI: no próximo boot, o "
+            "McASP0 pega os pinos P9_28, P9_29 e P9_31 da PRU.",
+            correcao_do_audio,
+        )
     return hdmi
 
 
@@ -664,15 +768,24 @@ def _conferir_os_pinos(f, hdmi, item):
     errados = sorted(n for n, info in estados_dos_pinos.items() if info.get("certo") is False)
     desconhecidos = sorted(n for n, info in estados_dos_pinos.items() if info.get("certo") is None)
     if errados:
-        item("erro", "pinos", f"Pinos fora do modo da PRU: {', '.join(errados)}.",
-             "Desligar o áudio do HDMI antes: com ele, o config-pin não consegue." if hdmi else
-             "config-pin (o setup.sh faz; o ler_adc também tenta na hora de capturar).")
+        item(
+            "erro",
+            "pinos",
+            f"Pinos fora do modo da PRU: {', '.join(errados)}.",
+            "Desligar o áudio do HDMI antes: com ele, o config-pin não consegue."
+            if hdmi
+            else "config-pin (o setup.sh faz; o ler_adc também tenta na hora de capturar).",
+        )
     elif desconhecidos:
-        item("aviso", "pinos_desconhecidos",
-             f"Não deu para conferir os pinos {', '.join(desconhecidos)} (sem o pinmux do config-pin).",
-             "Pôr enable_uboot_cape_universal=1 no /boot/uEnv.txt e reiniciar a placa (é ele que cria o pinmux do "
-             "config-pin)." if u is not None and chaves.get("enable_uboot_cape_universal") != "1" else
-             "Conferir se a imagem tem o cape universal (o config-pin precisa dele).")
+        item(
+            "aviso",
+            "pinos_desconhecidos",
+            f"Não deu para conferir os pinos {', '.join(desconhecidos)} (sem o pinmux do config-pin).",
+            "Pôr enable_uboot_cape_universal=1 no /boot/uEnv.txt e reiniciar a placa (é ele que cria o pinmux do "
+            "config-pin)."
+            if u is not None and chaves.get("enable_uboot_cape_universal") != "1"
+            else "Conferir se a imagem tem o cape universal (o config-pin precisa dele).",
+        )
 
 
 def _conferir_a_memoria(f, item):
@@ -681,18 +794,31 @@ def _conferir_a_memoria(f, item):
     m = f.get("memoria_dos_buffers") or {}
     mem_no_uenv = (u or {}).get("mem_496m")
     if m.get("mem_496m") is False:
-        item("erro", "mem_496m", "Falta 'mem=496M' na linha do kernel: a PRU escreveria por cima da memória do Linux.",
-             "O /boot/uEnv.txt já tem: reiniciar a placa." if mem_no_uenv else
-             "Pôr mem=496M na linha optargs= (ou na cmdline=) do /boot/uEnv.txt e reiniciar a placa.")
+        item(
+            "erro",
+            "mem_496m",
+            "Falta 'mem=496M' na linha do kernel: a PRU escreveria por cima da memória do Linux.",
+            "O /boot/uEnv.txt já tem: reiniciar a placa."
+            if mem_no_uenv
+            else "Pôr mem=496M na linha optargs= (ou na cmdline=) do /boot/uEnv.txt e reiniciar a placa.",
+        )
     elif m.get("mem_496m") is None:
         item("aviso", "mem_desconhecida", "Não deu para ler a linha do kernel (/proc/cmdline).")
     elif mem_no_uenv is False:
-        item("aviso", "mem_496m_no_proximo_boot", "A linha do kernel tem mem=496M, e o /boot/uEnv.txt não (nem no "
-             "optargs nem no cmdline): no próximo boot, a PRU escreveria por cima da memória do Linux.",
-             "Pôr mem=496M na linha optargs= do /boot/uEnv.txt.")
+        item(
+            "aviso",
+            "mem_496m_no_proximo_boot",
+            "A linha do kernel tem mem=496M, e o /boot/uEnv.txt não (nem no "
+            "optargs nem no cmdline): no próximo boot, a PRU escreveria por cima da memória do Linux.",
+            "Pôr mem=496M na linha optargs= do /boot/uEnv.txt.",
+        )
     if m.get("ram_sobre_os_buffers") is True:
-        item("erro", "ram_sobre_os_buffers", "A RAM do Linux cobre os buffers da PRU (0x9F000000 a 0x9F3FFFFF, no "
-             "/proc/iomem).", "Pôr mem=496M na linha optargs= do /boot/uEnv.txt e reiniciar a placa.")
+        item(
+            "erro",
+            "ram_sobre_os_buffers",
+            "A RAM do Linux cobre os buffers da PRU (0x9F000000 a 0x9F3FFFFF, no /proc/iomem).",
+            "Pôr mem=496M na linha optargs= do /boot/uEnv.txt e reiniciar a placa.",
+        )
 
 
 def _conferir_o_firmware(f, item):
@@ -700,23 +826,46 @@ def _conferir_o_firmware(f, item):
     fw = f.get("firmware") or {}
     faltam = [n for n, tem in (("ler_adc", fw.get("compilado")), ("fw_pru.out", fw.get("fw_pru"))) if tem is False]
     if faltam:
-        item("erro", "nao_compilado", f"O firmware não está compilado: {'faltam' if len(faltam) > 1 else 'falta'} "
-             f"{' e '.join(faltam)} na pasta dele.", "Rodar o setup.sh (compila e carrega na PRU).")
-    antigos = [n for n, antigo in (("ler_adc", fw.get("ler_adc_antigo")), ("fw_pru.out", fw.get("fw_pru_antigo")))
-               if antigo]
+        item(
+            "erro",
+            "nao_compilado",
+            f"O firmware não está compilado: {'faltam' if len(faltam) > 1 else 'falta'} "
+            f"{' e '.join(faltam)} na pasta dele.",
+            "Rodar o setup.sh (compila e carrega na PRU).",
+        )
+    antigos = [
+        n for n, antigo in (("ler_adc", fw.get("ler_adc_antigo")), ("fw_pru.out", fw.get("fw_pru_antigo"))) if antigo
+    ]
     if antigos:
-        item("erro", "compilacao_antiga", f"{' e '.join(antigos)} "
-             f"{'são mais antigos' if len(antigos) > 1 else 'é mais antigo'} que o código: o firmware mudou depois da "
-             "última compilação.", "Rodar o setup.sh (compila de novo e carrega na PRU).")
+        item(
+            "erro",
+            "compilacao_antiga",
+            f"{' e '.join(antigos)} "
+            f"{'são mais antigos' if len(antigos) > 1 else 'é mais antigo'} que o código: o firmware mudou depois da "
+            "última compilação.",
+            "Rodar o setup.sh (compila de novo e carrega na PRU).",
+        )
     if fw.get("fw_pru_instalado") == "diferente":
-        item("erro", "pru_desatualizada", f"A PRU carrega um firmware ({FIRMWARE_INSTALADO}) que não é o fw_pru.out "
-             "desta pasta.", "Rodar o setup.sh (instala o fw_pru.out e recarrega a PRU).")
+        item(
+            "erro",
+            "pru_desatualizada",
+            f"A PRU carrega um firmware ({FIRMWARE_INSTALADO}) que não é o fw_pru.out desta pasta.",
+            "Rodar o setup.sh (instala o fw_pru.out e recarrega a PRU).",
+        )
     elif fw.get("fw_pru_instalado") == "ausente":
-        item("erro", "pru_desatualizada", f"Não há o {FIRMWARE_INSTALADO}: a PRU não tem o que carregar.",
-             "Rodar o setup.sh (instala o fw_pru.out e recarrega a PRU).")
+        item(
+            "erro",
+            "pru_desatualizada",
+            f"Não há o {FIRMWARE_INSTALADO}: a PRU não tem o que carregar.",
+            "Rodar o setup.sh (instala o fw_pru.out e recarrega a PRU).",
+        )
     if "firmware" in fw and fw["firmware"] is None:
-        item("aviso", "versao_desconhecida", "A pasta do firmware não tem o arquivo VERSAO.",
-             "Enviar o firmware pelo aplicativo (ou pelo BeagleBone_Setup.sh enviar).")
+        item(
+            "aviso",
+            "versao_desconhecida",
+            "A pasta do firmware não tem o arquivo VERSAO.",
+            "Enviar o firmware pelo aplicativo (ou pelo BeagleBone_Setup.sh enviar).",
+        )
 
 
 def _conferir_o_uenv(f, item):
@@ -725,16 +874,27 @@ def _conferir_o_uenv(f, item):
     chaves = (u or {}).get("chaves") or {}
     kernel = f.get("kernel")
     if u is None and "uenv" in f:
-        item("aviso", "uenv_ausente", "Não deu para ler o /boot/uEnv.txt: não dá para conferir os overlays e o "
-             "mem=496M do próximo boot.")
+        item(
+            "aviso",
+            "uenv_ausente",
+            "Não deu para ler o /boot/uEnv.txt: não dá para conferir os overlays e o mem=496M do próximo boot.",
+        )
     elif u is not None:
         if chaves.get("uname_r") and kernel and chaves["uname_r"] != kernel:
-            item("aviso", "kernel_trocado", f"O /boot/uEnv.txt aponta o kernel {chaves['uname_r']}, e a placa roda o "
-                 f"{kernel}: o próximo boot troca de kernel (e o overlay da PRU é de cada versão).",
-                 "Reiniciar a placa e conferir de novo.")
+            item(
+                "aviso",
+                "kernel_trocado",
+                f"O /boot/uEnv.txt aponta o kernel {chaves['uname_r']}, e a placa roda o "
+                f"{kernel}: o próximo boot troca de kernel (e o overlay da PRU é de cada versão).",
+                "Reiniciar a placa e conferir de novo.",
+            )
         if u.get("linhas_estranhas"):
             linhas = ", ".join(f"a {n}" for n in u["linhas_estranhas"][:5])
-            item("info", "uenv_estranho", f"O /boot/uEnv.txt tem linhas que não são comentário nem chave=valor ({linhas}).")
+            item(
+                "info",
+                "uenv_estranho",
+                f"O /boot/uEnv.txt tem linhas que não são comentário nem chave=valor ({linhas}).",
+            )
 
 
 def _conferir_o_sistema(f, item):
@@ -743,19 +903,31 @@ def _conferir_o_sistema(f, item):
     if livre is not None:
         minutos = livre * 1024.0 / TAXA_DE_REFERENCIA_BYTES_S / 60
         if livre < DISCO_MINIMO_KIB:
-            item("erro", "disco_cheio", f"O cartão está cheio: {livre / 1024.0:.0f} MiB livres, ~{minutos * 60:.0f} s "
-                 "de captura a 400 kS/s.", "Transferir as capturas e apagar as já conferidas.")
+            item(
+                "erro",
+                "disco_cheio",
+                f"O cartão está cheio: {livre / 1024.0:.0f} MiB livres, ~{minutos * 60:.0f} s de captura a 400 kS/s.",
+                "Transferir as capturas e apagar as já conferidas.",
+            )
         elif livre < DISCO_POUCO_KIB:
-            item("aviso", "disco", f"Pouco espaço no cartão: ~{minutos:.0f} min de captura a 400 kS/s.",
-                 "Transferir as capturas e apagar as já conferidas.")
+            item(
+                "aviso",
+                "disco",
+                f"Pouco espaço no cartão: ~{minutos:.0f} min de captura a 400 kS/s.",
+                "Transferir as capturas e apagar as já conferidas.",
+            )
     temperatura = f.get("temperatura_c")
     if temperatura is not None and temperatura > TEMPERATURA_ALTA_C:
         item("aviso", "temperatura", f"O processador está a {temperatura:.0f} °C.")
     carga = f.get("carga")
     if carga and carga[0] >= CARGA_ALTA:
-        carga_no_texto = f"{carga[0]:.1f}".replace(".", ",")          # o texto é em português
-        item("aviso", "carga", f"A placa está ocupada (carga de {carga_no_texto} num núcleo só): uma captura pode "
-             "perder blocos.", "Ver o que está rodando (top) antes de capturar.")
+        carga_no_texto = f"{carga[0]:.1f}".replace(".", ",")  # o texto é em português
+        item(
+            "aviso",
+            "carga",
+            f"A placa está ocupada (carga de {carga_no_texto} num núcleo só): uma captura pode perder blocos.",
+            "Ver o que está rodando (top) antes de capturar.",
+        )
     memoria = f.get("memoria_disponivel_kib")
     if memoria is not None and memoria < MEMORIA_POUCA_KIB:
         item("aviso", "memoria", f"Pouca memória livre: {memoria / 1024.0:.0f} MiB.")
@@ -763,38 +935,57 @@ def _conferir_o_sistema(f, item):
     sem = [n for n in FERRAMENTAS_DO_SETUP if n in presentes and presentes[n] is None]
     if sem:
         pacotes = sorted({PACOTES[n] for n in sem})
-        item("aviso", "ferramentas", f"Faltam na placa: {', '.join(sem)}. Sem elas, o setup.sh não compila o firmware "
-             "nem configura os pinos.", "sudo apt install " + " ".join(pacotes))
+        item(
+            "aviso",
+            "ferramentas",
+            f"Faltam na placa: {', '.join(sem)}. Sem elas, o setup.sh não compila o firmware nem configura os pinos.",
+            "sudo apt install " + " ".join(pacotes),
+        )
 
 
 def _conferir_as_capturas(f, item):
     """O relógio, a captura mais recente e as capturas na placa."""
     if (f.get("relogio") or {}).get("sincronizado") is False:
-        item("info", "relogio_sem_ntp", "O NTP não sincronizou o relógio da placa (sem internet?): a hora das capturas "
-             "vem do acerto pelo computador.")
+        item(
+            "info",
+            "relogio_sem_ntp",
+            "O NTP não sincronizou o relógio da placa (sem internet?): a hora das capturas "
+            "vem do acerto pelo computador.",
+        )
     ultima = f.get("ultima_captura") or {}
     cabecalho = ultima.get("cabecalho") or {}
     parados = cabecalho.get("canais_parados")
     if parados:
         nome = ultima.get("arquivo")
         if len(parados) == len(cabecalho.get("canais") or ()) and all(p["codigo"] == 0 for p in parados):
-            item("aviso", "adc_mudo", f"A captura mais recente ({nome}) ficou em 0 em todas as amostras: o ADC não "
-                 "respondeu.", "Ligar a BeagleBone na fonte de 5 V (pelo USB, a placa de aquisição fica sem "
-                 "alimentação) e conferir os pinos da PRU; depois, uma captura de conferência.")
+            item(
+                "aviso",
+                "adc_mudo",
+                f"A captura mais recente ({nome}) ficou em 0 em todas as amostras: o ADC não respondeu.",
+                "Ligar a BeagleBone na fonte de 5 V (pelo USB, a placa de aquisição fica sem "
+                "alimentação) e conferir os pinos da PRU; depois, uma captura de conferência.",
+            )
         else:
             canais = _lista_de_canais(p["canal"] for p in parados)
             valores = sorted({f"0x{p['codigo']:04X}" for p in parados})
-            item("aviso", "sinal_parado", f"Na captura mais recente ({nome}), o sinal {canais} ficou parado em "
-                 f"{' e '.join(valores)}: a entrada saturada ou o ADC travado.",
-                 "Conferir a ligação e a faixa do canal antes de capturar de novo.")
+            item(
+                "aviso",
+                "sinal_parado",
+                f"Na captura mais recente ({nome}), o sinal {canais} ficou parado em "
+                f"{' e '.join(valores)}: a entrada saturada ou o ADC travado.",
+                "Conferir a ligação e a faixa do canal antes de capturar de novo.",
+            )
     resumo = f.get("capturas") or {}
     if resumo.get("quantidade"):
-        item("info", "capturas", f"{resumo['quantidade']} captura(s) na placa ({resumo.get('bytes', 0) / 1048576.0:.0f} "
-             "MiB).")
+        item(
+            "info",
+            "capturas",
+            f"{resumo['quantidade']} captura(s) na placa ({resumo.get('bytes', 0) / 1048576.0:.0f} MiB).",
+        )
 
 
 def _lista_de_canais(canais):
-    """"do canal 1", "dos canais 0 e 1"."""
+    """ "do canal 1", "dos canais 0 e 1"."""
     canais = [str(c) for c in canais]
     if len(canais) == 1:
         return "do canal " + canais[0]
@@ -803,8 +994,9 @@ def _lista_de_canais(canais):
 
 # ------------------------------------------------------------------ as capturas
 
+
 def _texto(bruto, inicio, tamanho):
-    return bruto[inicio:inicio + tamanho].split(b"\x00", 1)[0].decode("utf-8", "replace").strip() or None
+    return bruto[inicio : inicio + tamanho].split(b"\x00", 1)[0].decode("utf-8", "replace").strip() or None
 
 
 def resumo_do_cabecalho(caminho, tamanho_do_arquivo):
@@ -834,24 +1026,36 @@ def resumo_do_cabecalho(caminho, tamanho_do_arquivo):
     blocos, amostras = struct.unpack_from("<QQ", bruto, 68)
     offset_do_crc = 1020 if versao >= 8 else OFFSET_DO_CRC.get(versao, 404)
     (crc,) = struct.unpack_from("<I", bruto, offset_do_crc)
-    coberto = bruto[:tamanho if versao >= 9 else CABECALHO_TAMANHO]
-    crc_certo = zlib.crc32(coberto[:offset_do_crc] + b"\x00" * 4 + coberto[offset_do_crc + 4:]) & 0xFFFFFFFF
+    coberto = bruto[: tamanho if versao >= 9 else CABECALHO_TAMANHO]
+    crc_certo = zlib.crc32(coberto[:offset_do_crc] + b"\x00" * 4 + coberto[offset_do_crc + 4 :]) & 0xFFFFFFFF
     novo = versao >= 8
     resumo = {
-        "versao": versao, "crc_valido": inteiro and crc == crc_certo,
+        "versao": versao,
+        "crc_valido": inteiro and crc == crc_certo,
         "titulo": _texto(bruto, 772, 128) if novo else _texto(bruto, 84, 64),
         "descricao": _texto(bruto, 84, 272) if novo else _texto(bruto, 148, 256),
         "inicio_utc": inicio + (struct.unpack_from("<I", bruto, 388)[0] / 1e9 if novo else 0.0),
-        "taxa_hz": taxa, "canais": list(lista[:min(n_canais, 8)]), "bytes_por_amostra": bytes_por_amostra,
-        "blocos": blocos, "amostras": amostras, "duracao_s": amostras / float(taxa) if taxa else None,
-        "duracao_pedida_s": duracao_pedida, "final": amostras > 0,
-        "amostras_atrasadas": None, "buffers_sobrescritos": None, "quadros_sdo_ruido": None,
+        "taxa_hz": taxa,
+        "canais": list(lista[: min(n_canais, 8)]),
+        "bytes_por_amostra": bytes_por_amostra,
+        "blocos": blocos,
+        "amostras": amostras,
+        "duracao_s": amostras / float(taxa) if taxa else None,
+        "duracao_pedida_s": duracao_pedida,
+        "final": amostras > 0,
+        "amostras_atrasadas": None,
+        "buffers_sobrescritos": None,
+        "quadros_sdo_ruido": None,
         "versao_firmware": _texto(bruto, 700, 32) if versao >= 5 else None,
-        "relogio_sincronizado": None, "id": None, "maquina": None, "canais_parados": None,
+        "relogio_sincronizado": None,
+        "id": None,
+        "maquina": None,
+        "canais_parados": None,
     }
     if versao >= 4:
-        resumo["amostras_atrasadas"], resumo["buffers_sobrescritos"], resumo["quadros_sdo_ruido"] = \
-            struct.unpack_from("<III", bruto, 676)
+        resumo["amostras_atrasadas"], resumo["buffers_sobrescritos"], resumo["quadros_sdo_ruido"] = struct.unpack_from(
+            "<III", bruto, 676
+        )
     if novo:
         sincronizado = struct.unpack_from("<I", bruto, 392)[0]
         resumo["relogio_sincronizado"] = None if sincronizado == VALOR_DESCONHECIDO else sincronizado == 1
@@ -863,8 +1067,9 @@ def resumo_do_cabecalho(caminho, tamanho_do_arquivo):
             # máximo é um canal parado, o ADC que não respondeu (em 0) ou a entrada saturada.
             minimos = struct.unpack_from("<8H", bruto, OFFSET_DOS_MINIMOS_V9)
             maximos = struct.unpack_from("<8H", bruto, OFFSET_DOS_MAXIMOS_V9)
-            resumo["canais_parados"] = [{"canal": c, "codigo": minimos[i]} for i, c in enumerate(resumo["canais"])
-                                        if minimos[i] == maximos[i]]
+            resumo["canais_parados"] = [
+                {"canal": c, "codigo": minimos[i]} for i, c in enumerate(resumo["canais"]) if minimos[i] == maximos[i]
+            ]
     # Uma captura com o cabeçalho final tem exatamente as amostras dele; menos é um arquivo cortado (a transferência,
     # o disco), mais é outro arquivo grudado.
     esperado = tamanho + amostras * bytes_por_amostra if amostras and bytes_por_amostra else None
@@ -885,16 +1090,21 @@ def ler_manifesto(pasta, rel):
             linhas = list(itertools.islice(csv.reader(f), LIMITE_DE_LINHAS + 2))
     except (OSError, csv.Error):
         return resultado
-    resultado.update(colunas=linhas[0] if linhas else [], linhas=linhas[1:LIMITE_DE_LINHAS + 1],
-                     cortado=len(linhas) > LIMITE_DE_LINHAS + 1)
+    resultado.update(
+        colunas=linhas[0] if linhas else [],
+        linhas=linhas[1 : LIMITE_DE_LINHAS + 1],
+        cortado=len(linhas) > LIMITE_DE_LINHAS + 1,
+    )
     return resultado
 
 
 # ------------------------------------------------------------------ os logs
 
+
 def _relevante(texto, prioridade):
-    return (prioridade is not None and prioridade <= PRIORIDADE_DE_ERRO) or \
-        any(t in texto.lower() for t in TERMOS_DOS_LOGS)
+    return (prioridade is not None and prioridade <= PRIORIDADE_DE_ERRO) or any(
+        t in texto.lower() for t in TERMOS_DOS_LOGS
+    )
 
 
 def logs_do_kernel(quantas, todos=False):
@@ -912,9 +1122,9 @@ def logs_do_kernel(quantas, todos=False):
             try:
                 pedaco = os.read(fd, 1 << 16)
             except BlockingIOError:
-                break                          # o fim do que o kernel guardou
+                break  # o fim do que o kernel guardou
             except OSError as e:
-                if e.errno == errno.EPIPE:     # um registro sobrescrito enquanto lia: segue do próximo
+                if e.errno == errno.EPIPE:  # um registro sobrescrito enquanto lia: segue do próximo
                     continue
                 raise
             if not pedaco:
@@ -929,7 +1139,7 @@ def logs_do_kernel(quantas, todos=False):
     linhas = []
     for linha in b"".join(pedacos).decode("utf-8", "replace").splitlines():
         if not linha or linha[0] == " ":
-            continue                           # as linhas com espaço são do registro de cima (SUBSYSTEM=...)
+            continue  # as linhas com espaço são do registro de cima (SUBSYSTEM=...)
         cabeca, _, texto = linha.partition(";")
         partes = cabeca.split(",")
         try:
@@ -937,8 +1147,15 @@ def logs_do_kernel(quantas, todos=False):
         except (IndexError, ValueError):
             continue
         if todos or _relevante(texto, prioridade):
-            linhas.append({"utc": None if boot is None else boot + desde_o_boot, "desde_o_boot_s": desde_o_boot,
-                           "nivel": prioridade, "origem": "kernel", "texto": texto})
+            linhas.append(
+                {
+                    "utc": None if boot is None else boot + desde_o_boot,
+                    "desde_o_boot_s": desde_o_boot,
+                    "nivel": prioridade,
+                    "origem": "kernel",
+                    "texto": texto,
+                }
+            )
     return linhas[-quantas:]
 
 
@@ -950,7 +1167,7 @@ def _entrada_do_diario(linha, todos=False):
     except ValueError:
         return None
     if not isinstance(e, dict) or not isinstance(e.get("MESSAGE"), str):
-        return None                            # uma mensagem binária vem como lista de bytes
+        return None  # uma mensagem binária vem como lista de bytes
     texto = e["MESSAGE"]
     try:
         prioridade = int(e.get("PRIORITY"))
@@ -979,8 +1196,11 @@ def logs_do_diario(quantas, todos=False):
     filtro = [] if todos else list(FILTRO_DO_DIARIO)
     lidas = quantas if todos else LINHAS_LIDAS_DO_DIARIO
     try:
-        r = subprocess.run([sistema(journalctl), "-o", "json", "--no-pager", "-b", "-n", str(lidas)] + filtro,
-                           capture_output=True, timeout=20)
+        r = subprocess.run(
+            [sistema(journalctl), "-o", "json", "--no-pager", "-b", "-n", str(lidas)] + filtro,
+            capture_output=True,
+            timeout=20,
+        )
     except (OSError, subprocess.SubprocessError):
         return None
     if r.returncode != 0:
@@ -1000,7 +1220,7 @@ SUBPASTAS_DO_CODIGO = ("coleta", "agente", MODULOS_DO_LER_ADC)
 EXTENSOES_DA_COMPILACAO = (".bin", ".obj", ".o", ".map", ".out", ".tmp", ".parcial")
 """O que não é código na pasta do firmware: as capturas e o que o ``make`` gera."""
 BINARIOS = ("ler_adc", "fw_pru.out")
-LIMITE_DO_HASH = 8 << 20                 # um arquivo de código maior que isto não é código
+LIMITE_DO_HASH = 8 << 20  # um arquivo de código maior que isto não é código
 PRU_INSTALADA_NA_COPIA = "am335x-pru0-fw.instalado"
 """Na cópia de segurança de uma atualização: o firmware que estava instalado na PRU (o ``/lib/firmware``)."""
 UENV = "/boot/uEnv.txt"
@@ -1057,8 +1277,12 @@ def _sha256(caminho, limite=LIMITE_DO_HASH):
 
 
 def _e_codigo(nome):
-    return not nome.startswith(".") and not nome.endswith(EXTENSOES_DA_COMPILACAO) and nome not in BINARIOS \
+    return (
+        not nome.startswith(".")
+        and not nome.endswith(EXTENSOES_DA_COMPILACAO)
+        and nome not in BINARIOS
         and nome != "VERSAO"
+    )
 
 
 def arquivos_do_codigo(pasta):
@@ -1082,8 +1306,12 @@ def _descrever_arquivo(caminho):
         info = os.stat(caminho)
     except OSError:
         return None
-    return {"sha256": _sha256(caminho), "bytes": info.st_size, "modificado": info.st_mtime,
-            "executavel": bool(info.st_mode & 0o111)}
+    return {
+        "sha256": _sha256(caminho),
+        "bytes": info.st_size,
+        "modificado": info.st_mtime,
+        "executavel": bool(info.st_mode & 0o111),
+    }
 
 
 def firmware_arquivos(rels):
@@ -1094,10 +1322,14 @@ def firmware_arquivos(rels):
         if rel.startswith("/") or ".." in rel.split("/"):
             raise ErroDeUso(f"um caminho fora da pasta do firmware: {rel!r}")
     lista = list(rels) if rels else arquivos_do_codigo(pasta)
-    return {"pasta": pasta, "existe": os.path.isdir(pasta), "versao": versao()["firmware"],
-            "arquivos": {rel: _descrever_arquivo(os.path.join(pasta, rel)) for rel in lista},
-            "binarios": {nome: _descrever_arquivo(os.path.join(pasta, nome)) for nome in BINARIOS},
-            "pru_instalada": _descrever_arquivo(sistema(FIRMWARE_INSTALADO))}
+    return {
+        "pasta": pasta,
+        "existe": os.path.isdir(pasta),
+        "versao": versao()["firmware"],
+        "arquivos": {rel: _descrever_arquivo(os.path.join(pasta, rel)) for rel in lista},
+        "binarios": {nome: _descrever_arquivo(os.path.join(pasta, nome)) for nome in BINARIOS},
+        "pru_instalada": _descrever_arquivo(sistema(FIRMWARE_INSTALADO)),
+    }
 
 
 def _versao_da_copia(caminho, nome):
@@ -1107,7 +1339,7 @@ def _versao_da_copia(caminho, nome):
             texto = f.read(64).strip() or None
     except OSError:
         pass
-    if texto is None:                       # o nome do enviar: AAAA-MM-DD_HHMMSS_<versão>
+    if texto is None:  # o nome do enviar: AAAA-MM-DD_HHMMSS_<versão>
         partes = nome.split("_", 2)
         texto = partes[2] if len(partes) == 3 else None
     return texto
@@ -1137,11 +1369,18 @@ def anteriores():
                 except OSError:
                     continue
                 arquivos.append(os.path.relpath(completo, caminho).replace(os.sep, "/"))
-        copias.append({"nome": nome, "versao": _versao_da_copia(caminho, nome), "bytes": total,
-                       "modificado": _mtime(caminho), "arquivos": arquivos,
-                       "codigo": "ler_adc.c" in arquivos and "Makefile" in arquivos,
-                       "binarios": all(b in arquivos for b in BINARIOS),
-                       "pru_instalada": PRU_INSTALADA_NA_COPIA in arquivos})
+        copias.append(
+            {
+                "nome": nome,
+                "versao": _versao_da_copia(caminho, nome),
+                "bytes": total,
+                "modificado": _mtime(caminho),
+                "arquivos": arquivos,
+                "codigo": "ler_adc.c" in arquivos and "Makefile" in arquivos,
+                "binarios": all(b in arquivos for b in BINARIOS),
+                "pru_instalada": PRU_INSTALADA_NA_COPIA in arquivos,
+            }
+        )
     return {"pasta": base, "copias": copias}
 
 
@@ -1172,11 +1411,20 @@ def inicializacao():
             copias.append({"nome": nome, "bytes": info.st_size, "modificado": info.st_mtime})
     import hashlib
 
-    return {"uenv": {"caminho": UENV, "texto": texto, "bytes": None if bruto is None else len(bruto),
-                     "sha256": None if bruto is None else hashlib.sha256(bruto).hexdigest()},
-            "cmdline": ler_texto("/proc/cmdline"), "kernel": ler_texto("/proc/sys/kernel/osrelease"),
-            "overlays": overlays_carregados(), "dtbos_da_pru": dtbos_da_pru(), "copias": copias,
-            "pinos": pinos()}
+    return {
+        "uenv": {
+            "caminho": UENV,
+            "texto": texto,
+            "bytes": None if bruto is None else len(bruto),
+            "sha256": None if bruto is None else hashlib.sha256(bruto).hexdigest(),
+        },
+        "cmdline": ler_texto("/proc/cmdline"),
+        "kernel": ler_texto("/proc/sys/kernel/osrelease"),
+        "overlays": overlays_carregados(),
+        "dtbos_da_pru": dtbos_da_pru(),
+        "copias": copias,
+        "pinos": pinos(),
+    }
 
 
 def _rodar(argv, tempo=10, entrada=None):
@@ -1187,8 +1435,13 @@ def _rodar(argv, tempo=10, entrada=None):
     if caminho is None:
         return None
     try:
-        r = subprocess.run([sistema(caminho)] + list(argv[1:]), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                           input=entrada, timeout=tempo)
+        r = subprocess.run(
+            [sistema(caminho)] + list(argv[1:]),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            input=entrada,
+            timeout=tempo,
+        )
     except (OSError, subprocess.SubprocessError):
         return None
     return r.returncode, r.stdout.decode("utf-8", "replace")
@@ -1228,9 +1481,19 @@ def servicos():
                         memoria = int(linha.split()[1])
                     except (IndexError, ValueError):
                         pass
-        lista.append({"unidade": unidade, "papel": papel, "texto": texto, "descricao": b.get("Description"),
-                      "ativo": b.get("ActiveState"), "sub": b.get("SubState"), "no_boot": b.get("UnitFileState"),
-                      "pid": pid or None, "memoria_kib": memoria})
+        lista.append(
+            {
+                "unidade": unidade,
+                "papel": papel,
+                "texto": texto,
+                "descricao": b.get("Description"),
+                "ativo": b.get("ActiveState"),
+                "sub": b.get("SubState"),
+                "no_boot": b.get("UnitFileState"),
+                "pid": pid or None,
+                "memoria_kib": memoria,
+            }
+        )
     return lista
 
 
@@ -1253,10 +1516,16 @@ def rede():
         if nome in INTERFACES_IGNORADAS:
             continue
         caminho = "/sys/class/net/" + nome
-        lista.append({"nome": nome, "estado": ler_texto(caminho + "/operstate"), "mac": ler_texto(caminho + "/address"),
-                      "rx_bytes": ler_numero(caminho + "/statistics/rx_bytes", int),
-                      "tx_bytes": ler_numero(caminho + "/statistics/tx_bytes", int),
-                      "enderecos": enderecos.get(nome, [])})
+        lista.append(
+            {
+                "nome": nome,
+                "estado": ler_texto(caminho + "/operstate"),
+                "mac": ler_texto(caminho + "/address"),
+                "rx_bytes": ler_numero(caminho + "/statistics/rx_bytes", int),
+                "tx_bytes": ler_numero(caminho + "/statistics/tx_bytes", int),
+                "enderecos": enderecos.get(nome, []),
+            }
+        )
     return lista
 
 
@@ -1289,9 +1558,14 @@ def cartao():
     if setores is None or tamanho is None or inicio is None:
         return {"disco": disco_, "particao": particao, "bytes": None, "particao_bytes": None, "fora_bytes": None}
     script = "/opt/scripts/tools/grow_partition.sh"
-    return {"disco": disco_, "particao": particao, "bytes": setores * 512, "particao_bytes": tamanho * 512,
-            "fora_bytes": max(0, setores - inicio - tamanho) * 512,
-            "script_de_expandir": script if os.path.isfile(sistema(script)) else None}
+    return {
+        "disco": disco_,
+        "particao": particao,
+        "bytes": setores * 512,
+        "particao_bytes": tamanho * 512,
+        "fora_bytes": max(0, setores - inicio - tamanho) * 512,
+        "script_de_expandir": script if os.path.isfile(sistema(script)) else None,
+    }
 
 
 def ocupacao():
@@ -1300,12 +1574,14 @@ def ocupacao():
     com os Arquivos (só se apaga o conferido no computador)."""
     pasta = pasta_do_firmware()
     capturas = resumo_das_capturas(pasta)
-    return {"anteriores": _tamanho_da_pasta(pasta_das_anteriores()),
-            "tarefas": _tamanho_da_pasta(os.path.join(pasta_do_home(), ".sh-analyzer", "tarefas")),
-            "diario": _tamanho_da_pasta(sistema("/var/log/journal")),
-            "diario_na_ram": _tamanho_da_pasta(sistema("/run/log/journal")),
-            "apt": _tamanho_da_pasta(sistema("/var/cache/apt/archives")),
-            "capturas": None if capturas is None else capturas["bytes"]}
+    return {
+        "anteriores": _tamanho_da_pasta(pasta_das_anteriores()),
+        "tarefas": _tamanho_da_pasta(os.path.join(pasta_do_home(), ".sh-analyzer", "tarefas")),
+        "diario": _tamanho_da_pasta(sistema("/var/log/journal")),
+        "diario_na_ram": _tamanho_da_pasta(sistema("/run/log/journal")),
+        "apt": _tamanho_da_pasta(sistema("/var/cache/apt/archives")),
+        "capturas": None if capturas is None else capturas["bytes"],
+    }
 
 
 def _memoria():
@@ -1316,8 +1592,12 @@ def _memoria():
             campos[nome] = int(resto.split()[0])
         except (IndexError, ValueError):
             pass
-    return {"total_kib": campos.get("MemTotal"), "disponivel_kib": campos.get("MemAvailable"),
-            "swap_total_kib": campos.get("SwapTotal"), "swap_livre_kib": campos.get("SwapFree")}
+    return {
+        "total_kib": campos.get("MemTotal"),
+        "disponivel_kib": campos.get("MemAvailable"),
+        "swap_total_kib": campos.get("SwapTotal"),
+        "swap_livre_kib": campos.get("SwapFree"),
+    }
 
 
 def _fuso():
@@ -1335,10 +1615,19 @@ def sistema_detalhe():
     """A página Sistema da manutenção: o nome, o fuso, a memória, o cartão e a partição, a ocupação, a rede e os
     serviços da imagem."""
     pasta = pasta_do_firmware()
-    return {"nome": ler_texto("/etc/hostname"), "fuso": _fuso(), "kernel": ler_texto("/proc/sys/kernel/osrelease"),
-            "sistema": sistema_operacional(), "ligada_s": ler_numero("/proc/uptime"), "memoria": _memoria(),
-            "disco": disco(pasta), "cartao": cartao(), "ocupacao": ocupacao(), "rede": rede(),
-            "servicos": servicos()}
+    return {
+        "nome": ler_texto("/etc/hostname"),
+        "fuso": _fuso(),
+        "kernel": ler_texto("/proc/sys/kernel/osrelease"),
+        "sistema": sistema_operacional(),
+        "ligada_s": ler_numero("/proc/uptime"),
+        "memoria": _memoria(),
+        "disco": disco(pasta),
+        "cartao": cartao(),
+        "ocupacao": ocupacao(),
+        "rede": rede(),
+        "servicos": servicos(),
+    }
 
 
 def internet():
@@ -1400,8 +1689,8 @@ def _tempo_dos_processos():
         except (OSError, ValueError):
             continue
         fim = stat.rfind(")")
-        comando = stat[stat.find("(") + 1:fim]
-        campos = stat[fim + 2:].split()
+        comando = stat[stat.find("(") + 1 : fim]
+        campos = stat[fim + 2 :].split()
         try:
             tempos[int(nome)] = (int(campos[11]) + int(campos[12]), comando, uid, int(campos[21]), linha)
         except (IndexError, ValueError):
@@ -1423,17 +1712,28 @@ def processos(quantos, janela_s=0.5):
     eu = os.getpid()
     for pid, (tempo, comando, uid, rss, linha) in depois.items():
         if pid == eu:
-            continue                        # o próprio agente, que mede
+            continue  # o próprio agente, que mede
         anterior = antes.get(pid)
         uso = 100.0 * (tempo - anterior[0]) / decorrido if anterior and decorrido > 0 else 0.0
         try:
             dono = pwd.getpwuid(uid).pw_name if uid is not None and raiz() == "/" else None
         except KeyError:
             dono = None
-        lista.append({"pid": pid, "nome": comando, "dono": dono, "uid": uid, "cpu": uso, "memoria_kib": rss * pagina_kib,
-                      "linha": linha})
+        lista.append(
+            {
+                "pid": pid,
+                "nome": comando,
+                "dono": dono,
+                "uid": uid,
+                "cpu": uso,
+                "memoria_kib": rss * pagina_kib,
+                "linha": linha,
+            }
+        )
     lista.sort(key=lambda p: (-p["cpu"], -p["memoria_kib"]))
-    total = 100.0 * (1.0 - (cpu_depois[1] - cpu_antes[1]) / decorrido) if cpu_antes and cpu_depois and decorrido else None
+    total = (
+        100.0 * (1.0 - (cpu_depois[1] - cpu_antes[1]) / decorrido) if cpu_antes and cpu_depois and decorrido else None
+    )
     return {"cpu": total, "processos": lista[:quantos], "total": len(lista)}
 
 
@@ -1453,16 +1753,24 @@ def amostra(anterior):
         nomes = []
     for nome in nomes:
         if nome not in INTERFACES_IGNORADAS:
-            redes[nome] = [ler_numero(f"/sys/class/net/{nome}/statistics/rx_bytes", int),
-                           ler_numero(f"/sys/class/net/{nome}/statistics/tx_bytes", int)]
+            redes[nome] = [
+                ler_numero(f"/sys/class/net/{nome}/statistics/rx_bytes", int),
+                ler_numero(f"/sys/class/net/{nome}/statistics/tx_bytes", int),
+            ]
     memoria = _memoria()
     try:
         carga1 = float(carga[0])
     except (IndexError, ValueError):
         carga1 = None
-    return cpu, {"t": time.time(), "cpu": uso, "carga": carga1,
-                 "temperatura_c": None if temperatura is None else temperatura / 1000.0,
-                 "memoria_kib": memoria["total_kib"], "disponivel_kib": memoria["disponivel_kib"], "rede": redes}
+    return cpu, {
+        "t": time.time(),
+        "cpu": uso,
+        "carga": carga1,
+        "temperatura_c": None if temperatura is None else temperatura / 1000.0,
+        "memoria_kib": memoria["total_kib"],
+        "disponivel_kib": memoria["disponivel_kib"],
+        "rede": redes,
+    }
 
 
 def monitor(intervalo, quantas):
@@ -1490,8 +1798,11 @@ def seguir_logs():
     if journalctl is None:
         sys.stdout.write(json.dumps({"erro": "a placa não tem o journalctl"}) + "\n")
         return None
-    processo = subprocess.Popen([sistema(journalctl), "-f", "-o", "json", "-n", "0", "--no-pager"],
-                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    processo = subprocess.Popen(
+        [sistema(journalctl), "-f", "-o", "json", "-n", "0", "--no-pager"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    )
     try:
         for linha in processo.stdout:
             entrada = _entrada_do_diario(linha.decode("utf-8", "replace"), todos=True)
@@ -1506,6 +1817,7 @@ def seguir_logs():
 
 
 # ------------------------------------------------------------------ os comandos
+
 
 def versao():
     pasta = pasta_do_firmware()
@@ -1550,14 +1862,23 @@ def ultima_captura(pasta):
     if not itens:
         return None
     quando, rel, tamanho = itens[0]
-    return {"arquivo": rel, "bytes": tamanho, "modificado": quando,
-            "cabecalho": resumo_do_cabecalho(os.path.join(pasta, rel), tamanho)}
+    return {
+        "arquivo": rel,
+        "bytes": tamanho,
+        "modificado": quando,
+        "cabecalho": resumo_do_cabecalho(os.path.join(pasta, rel), tamanho),
+    }
 
 
 def saude():
     fatos = estado()
-    fatos.update(uenv=uenv(), overlays=overlays_carregados(), dtbo_da_pru=dtbos_da_pru(), ferramentas=ferramentas(),
-                 ultima_captura=ultima_captura(pasta_do_firmware()))
+    fatos.update(
+        uenv=uenv(),
+        overlays=overlays_carregados(),
+        dtbo_da_pru=dtbos_da_pru(),
+        ferramentas=ferramentas(),
+        ultima_captura=ultima_captura(pasta_do_firmware()),
+    )
     fatos["conferencias"] = conferir(fatos)
     return fatos
 
@@ -1569,15 +1890,29 @@ def capturas():
         return {"pasta": pasta, "total": None, "capturas": None, "coletas": None}
     lista = []
     for quando, rel, tamanho in itens[:LIMITE_DE_CAPTURAS]:
-        lista.append({"arquivo": rel, "bytes": tamanho, "modificado": quando,
-                      "cabecalho": resumo_do_cabecalho(os.path.join(pasta, rel), tamanho)})
-    return {"pasta": pasta, "total": len(itens), "capturas": lista,
-            "coletas": [ler_manifesto(pasta, rel) for rel in _varrer(pasta)[1]]}
+        lista.append(
+            {
+                "arquivo": rel,
+                "bytes": tamanho,
+                "modificado": quando,
+                "cabecalho": resumo_do_cabecalho(os.path.join(pasta, rel), tamanho),
+            }
+        )
+    return {
+        "pasta": pasta,
+        "total": len(itens),
+        "capturas": lista,
+        "coletas": [ler_manifesto(pasta, rel) for rel in _varrer(pasta)[1]],
+    }
 
 
 def logs(quantas=50, todos=False):
-    return {"kernel": logs_do_kernel(quantas, todos), "diario": logs_do_diario(quantas, todos),
-            "termos": list(TERMOS_DOS_LOGS), "todos": todos}
+    return {
+        "kernel": logs_do_kernel(quantas, todos),
+        "diario": logs_do_diario(quantas, todos),
+        "termos": list(TERMOS_DOS_LOGS),
+        "todos": todos,
+    }
 
 
 def _sem_argumentos(funcao):
@@ -1585,6 +1920,7 @@ def _sem_argumentos(funcao):
         if argumentos:
             raise ErroDeUso(f"o comando não leva argumentos: {' '.join(argumentos)}")
         return funcao()
+
     return comando
 
 
@@ -1631,11 +1967,20 @@ def _comando_seguir_logs(argumentos):
     return seguir_logs
 
 
-COMANDOS = {"versao": _sem_argumentos(versao), "estado": _sem_argumentos(estado), "saude": _sem_argumentos(saude),
-            "capturas": _sem_argumentos(capturas), "relogio": _sem_argumentos(relogio), "logs": _comando_logs,
-            "firmware_arquivos": firmware_arquivos, "anteriores": _sem_argumentos(anteriores),
-            "inicializacao": _sem_argumentos(inicializacao), "sistema": _sem_argumentos(sistema_detalhe),
-            "internet": _sem_argumentos(internet), "processos": _comando_processos}
+COMANDOS = {
+    "versao": _sem_argumentos(versao),
+    "estado": _sem_argumentos(estado),
+    "saude": _sem_argumentos(saude),
+    "capturas": _sem_argumentos(capturas),
+    "relogio": _sem_argumentos(relogio),
+    "logs": _comando_logs,
+    "firmware_arquivos": firmware_arquivos,
+    "anteriores": _sem_argumentos(anteriores),
+    "inicializacao": _sem_argumentos(inicializacao),
+    "sistema": _sem_argumentos(sistema_detalhe),
+    "internet": _sem_argumentos(internet),
+    "processos": _comando_processos,
+}
 FLUXOS = {"monitor": _comando_monitor, "seguir_logs": _comando_seguir_logs}
 """Os comandos que respondem uma linha JSON por vez, até o canal fechar (o monitor, os logs ao vivo): cada um confere
 os argumentos e devolve a função que escreve as linhas, chamada depois do cabeçalho."""
@@ -1650,8 +1995,15 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     comando = argv[0] if argv else ""
     if comando not in COMANDOS and comando not in FLUXOS:
-        return _responder({"protocolo": PROTOCOLO, "agente": AGENTE, "erro": f"comando desconhecido: {comando!r} (os "
-                           f"comandos: {', '.join(sorted(list(COMANDOS) + list(FLUXOS)))})"}, 2)
+        return _responder(
+            {
+                "protocolo": PROTOCOLO,
+                "agente": AGENTE,
+                "erro": f"comando desconhecido: {comando!r} (os "
+                f"comandos: {', '.join(sorted(list(COMANDOS) + list(FLUXOS)))})",
+            },
+            2,
+        )
     try:
         if comando in FLUXOS:
             fluxo = FLUXOS[comando](argv[1:])

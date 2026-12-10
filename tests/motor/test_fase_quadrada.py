@@ -62,7 +62,7 @@ def test_o_duty_e_estimado_e_corrigido_na_magnitude_e_nao_muda_a_fase():
     assert r.duty_desvio == pytest.approx(0.003, abs=2e-4)
     fase, mag = erros(r)
     assert np.max(np.abs(fase)) < 0.5 and np.max(np.abs(mag)) < 0.15
-    sem_correcao = r.ganho_rel * np.abs(np.cos(np.pi * r.n * r.duty_desvio))     # o que daria ignorar o duty
+    sem_correcao = r.ganho_rel * np.abs(np.cos(np.pi * r.n * r.duty_desvio))  # o que daria ignorar o duty
     rel = np.abs(fq.h_segunda_ordem(r.freq_hz, F0, Q)) / abs(fq.h_segunda_ordem(r.f1_hz, F0, Q))
     assert np.max(np.abs(20 * np.log10(sem_correcao / rel))) > 1.0
 
@@ -80,7 +80,7 @@ def test_aliasing_sobre_um_harmonico_e_previsto_e_descartado():
     ruim = medir(f1=1250.0, ppm=0.0, seed=4)
     assert any(m.startswith("aliasing") for m in ruim.motivo)
     fase, _ = erros(ruim)
-    assert np.max(np.abs(fase)) < 0.5                    # o que sobrou está limpo
+    assert np.max(np.abs(fase)) < 0.5  # o que sobrou está limpo
     bom = medir(f1=1280.0, ppm=0.0, seed=4)
     assert not any(m.startswith("aliasing") for m in bom.motivo)
 
@@ -96,8 +96,10 @@ def test_o_erro_da_fase_da_fundamental_nao_entra_no_ajuste():
     """Um erro δ em arg X₁ (o INL do ADC; ~0,01° no T3f) entra em arg Xₙ − n·arg X₁ como −n·δ: 6° no harmônico 100.
     O ajuste e a costura o tiram por captura e ficam com a curvatura; f0, Q, o χ² e a fase costurada não mudam."""
     limpas = [medir(f1=1280.0, seed=1), medir(f1=6400.0, seed=2)]
-    tortas = [dataclasses.replace(r, fase_rel_rad=r.fase_rel_rad - r.n * np.radians(d) * (r.n > 1))
-              for r, d in zip(limpas, (0.06, -0.03))]
+    tortas = [
+        dataclasses.replace(r, fase_rel_rad=r.fase_rel_rad - r.n * np.radians(d) * (r.n > 1))
+        for r, d in zip(limpas, (0.06, -0.03))
+    ]
     a, b = fq.ajustar_segunda_ordem(limpas, False, True), fq.ajustar_segunda_ordem(tortas, False, True)
     assert b.f0_hz == pytest.approx(a.f0_hz, rel=1e-6) and b.q == pytest.approx(a.q, rel=1e-6)
     assert b.chi2_reduzido == pytest.approx(a.chi2_reduzido, rel=1e-3) and b.chi2_reduzido < 2
@@ -106,13 +108,15 @@ def test_o_erro_da_fase_da_fundamental_nao_entra_no_ajuste():
         assert np.max(np.abs(torta.fase_rad - limpa.fase_rad)) < 1e-6
 
 
-
 def test_o_piso_das_variantes_nao_conta_o_erro_da_fundamental():
     """O erro de |X₁| e de arg X₁ de cada variante a costura já tira; o piso por harmônico não pode contá-lo (no T3f,
     contado, ele dobrava o piso)."""
     a, b = medir(f1=1280.0, seed=1), medir(f1=1280.0, seed=2)
-    torta = dataclasses.replace(b, fase_rel_rad=b.fase_rel_rad - b.n * np.radians(0.01) * (b.n > 1),
-                                ganho_rel=b.ganho_rel * np.where(b.n > 1, 1.001, 1.0))
+    torta = dataclasses.replace(
+        b,
+        fase_rel_rad=b.fase_rel_rad - b.n * np.radians(0.01) * (b.n > 1),
+        ganho_rel=b.ganho_rel * np.where(b.n > 1, 1.001, 1.0),
+    )
     assert _piso_das_variantes([a, torta]) == pytest.approx(_piso_das_variantes([a, b]), rel=0.02)
 
 
@@ -135,7 +139,7 @@ def test_a_costura_nao_depende_do_modelo_e_a_grade_e_coerente():
         assert len(comuns) >= 15
         ib = np.isin(np.round(base.freq_hz, 3), comuns)
         ir = np.isin(np.round(rapida.freq_hz, 3), comuns)
-        baixo = base.freq_hz[ib] < 60e3                      # onde os dois têm sinal de sobra
+        baixo = base.freq_hz[ib] < 60e3  # onde os dois têm sinal de sobra
         assert np.max(np.abs(base.ln_ganho[ib] - rapida.ln_ganho[ir])[baixo]) * 8.686 < 0.05
         assert np.max(np.abs(np.degrees(base.fase_rad[ib] - rapida.fase_rad[ir]))[baixo]) < 0.3
     grade = fq.combinar_em_grade(fq.costurar(medidas, F0, Q), F0, Q)
@@ -155,38 +159,56 @@ def test_quadrada_rapida_demais_e_recusada():
 def gravar(pasta, nome, fs, f1, spi=0, **kw):
     x = quadrada_pela_cadeia(float(fs), f1, 0.3, **kw)
     caminho = pasta / nome
-    caminho.write_bytes(montar_cabecalho(len(x), (1,), (0,), ("",), int(fs), versao=7,
-                                         descricao=f"quadrada f={f1:g}Hz", spi=(spi, 0, 0)) + x.tobytes())
+    caminho.write_bytes(
+        montar_cabecalho(
+            len(x), (1,), (0,), ("",), int(fs), versao=7, descricao=f"quadrada f={f1:g}Hz", spi=(spi, 0, 0)
+        )
+        + x.tobytes()
+    )
     return caminho
 
 
 @pytest.fixture
 def capturas(tmp_path):
-    return [gravar(tmp_path, "F_312500_q1280.bin", 312_500, 1280.0, seed=1),
-            gravar(tmp_path, "F_400000_q1280.bin", 400_000, 1280.0, spi=2, seed=2)]
+    return [
+        gravar(tmp_path, "F_312500_q1280.bin", 312_500, 1280.0, seed=1),
+        gravar(tmp_path, "F_400000_q1280.bin", 400_000, 1280.0, spi=2, seed=2),
+    ]
 
 
 def test_medir_fase_ajusta_grava_csv_grafico_e_perfil_com_fase(cli, capturas, tmp_path):
     saida = tmp_path / "cadeia_fase.json"
-    rc, out, err = cli(main, *capturas, "--csv", tmp_path / "fase.csv", "--plot", tmp_path / "bode.png",
-                       "--perfil-base", "scripts/sondas/cadeia_tensao_312k.json", "--saida-perfil", saida)
+    rc, out, err = cli(
+        main,
+        *capturas,
+        "--csv",
+        tmp_path / "fase.csv",
+        "--plot",
+        tmp_path / "bode.png",
+        "--perfil-base",
+        "scripts/sondas/cadeia_tensao_312k.json",
+        "--saida-perfil",
+        saida,
+    )
     assert rc == 0, err
     assert "400 kS/s (SPI rápido)" in out and "FASE MÍNIMA" in out
     assert "312.5 kS/s × 400 kS/s: diferença rms" in out and "Grade combinada" in out
     grade = list(csv.DictReader(open(tmp_path / "fase_grade.csv", encoding="utf-8")))
-    assert len(grade) > 20 and float(grade[-1]["freq_hz"]) > 170e3      # faixas sem harmônico ficam de fora
+    assert len(grade) > 20 and float(grade[-1]["freq_hz"]) > 170e3  # faixas sem harmônico ficam de fora
     linhas = list(csv.DictReader(open(tmp_path / "fase.csv", encoding="utf-8")))
     assert {linha["arquivo"] for linha in linhas} == {c.name for c in capturas}
     assert all(linha["usado"] in ("sim", "não") for linha in linhas)
     assert (tmp_path / "bode.png").read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
     perfil = json.loads(saida.read_text(encoding="utf-8"))
-    assert perfil["id"] == "cadeia_fase" and perfil["resposta_fase"]["segunda_ordem"]["f0_hz"] == pytest.approx(F0, rel=2e-3)
-    assert perfil["calibracao_adc"]["faixa_v"] == {"sonda": 20.48}        # a das capturas, não a do perfil base
+    assert perfil["id"] == "cadeia_fase" and perfil["resposta_fase"]["segunda_ordem"]["f0_hz"] == pytest.approx(
+        F0, rel=2e-3
+    )
+    assert perfil["calibracao_adc"]["faixa_v"] == {"sonda": 20.48}  # a das capturas, não a do perfil base
     assert perfil["resposta_fase"]["k_baixa_frequencia"] == pytest.approx(0.998, abs=1e-3)
     medidos = [p for p in perfil["pontos"] if "sigma_fase_rad" in p]
-    assert len(medidos) > 20 and all("fase_rad" in p for p in perfil["pontos"])     # a grade: 20 faixas por década
-    assert perfil["faixa_freq_valida_hz"][0] < 100 and perfil["faixa_freq_valida_hz"][1] > 170e3   # base + quadradas
-    carregado = carregar_perfil_sonda(saida)               # a correção de magnitude de sempre continua valendo
+    assert len(medidos) > 20 and all("fase_rad" in p for p in perfil["pontos"])  # a grade: 20 faixas por década
+    assert perfil["faixa_freq_valida_hz"][0] < 100 and perfil["faixa_freq_valida_hz"][1] > 170e3  # base + quadradas
+    carregado = carregar_perfil_sonda(saida)  # a correção de magnitude de sempre continua valendo
     alto = carregado.ganho_em(np.array([100e3]))[0]
     assert alto == pytest.approx(0.998 * abs(fq.h_segunda_ordem(100e3, F0, Q)), rel=0.01)
 
@@ -195,12 +217,19 @@ def test_polo_real_a_mais_e_achado_pelo_bic_e_sem_ele_ha_aviso(cli, tmp_path):
     """Com um polo real a 60 kHz a mais, o 2ª ordem sozinho não explica a cadeia: a magnitude e a fase pedem filtros
     diferentes, e o aviso diz para usar a fase medida (--polo nao). No automático, o BIC põe o polo, que sai no lugar,
     e a magnitude e a fase voltam a concordar."""
-    arquivos = [gravar(tmp_path, f"F_{f1}.bin", 312_500, f1, polo_hz=60e3, seed=s)
-                for f1, s in ((1280.0, 1), (6400.0, 2))]
+    arquivos = [
+        gravar(tmp_path, f"F_{f1}.bin", 312_500, f1, polo_hz=60e3, seed=s) for f1, s in ((1280.0, 1), (6400.0, 2))
+    ]
     rc, out, err = cli(main, *arquivos, "--polo", "nao")
     assert rc == 0 and "NÃO dão o mesmo filtro" in err
-    rc, out, err = cli(main, *arquivos, "--saida-perfil", tmp_path / "p.json",
-                       "--perfil-base", "scripts/sondas/cadeia_tensao_312k.json")
+    rc, out, err = cli(
+        main,
+        *arquivos,
+        "--saida-perfil",
+        tmp_path / "p.json",
+        "--perfil-base",
+        "scripts/sondas/cadeia_tensao_312k.json",
+    )
     assert rc == 0 and "→ COM o polo" in out and "NÃO dão" not in err
     so = json.loads((tmp_path / "p.json").read_text(encoding="utf-8"))["resposta_fase"]["segunda_ordem"]
     assert so["f0_hz"] == pytest.approx(F0, rel=2e-3) and so["q"] == pytest.approx(Q, rel=3e-3)
@@ -214,14 +243,26 @@ def test_ajuste_com_polo_o_recupera_e_sem_polo_na_cadeia_nao_o_inventa():
     assert fq.ajustar_segunda_ordem(com).bic - aj.bic > 100
     sem = [medir(f1=f1, seed=s) for f1, s in ((1280.0, 1), (6400.0, 2))]
     aj = fq.ajustar_segunda_ordem(sem, com_polo=True)
-    assert aj.polo_hz > 2e6 and fq.ajustar_segunda_ordem(sem).bic - aj.bic < 10      # não se paga
+    assert aj.polo_hz > 2e6 and fq.ajustar_segunda_ordem(sem).bic - aj.bic < 10  # não se paga
 
 
 def test_medir_fase_recusa_misturar_faixas_do_adc(cli, capturas, tmp_path):
     x = quadrada_pela_cadeia(312_500.0, 1280.0, 0.3, seed=5)
     outra = tmp_path / "F_faixa_5.bin"
-    outra.write_bytes(montar_cabecalho(len(x), (1,), (0,), ("",), 312_500, versao=7, descricao="quadrada f=1280Hz",
-                                       codigos_faixa_adc=(2,), spi=(0, 0, 0)) + x.tobytes())     # ±2,56 V
+    outra.write_bytes(
+        montar_cabecalho(
+            len(x),
+            (1,),
+            (0,),
+            ("",),
+            312_500,
+            versao=7,
+            descricao="quadrada f=1280Hz",
+            codigos_faixa_adc=(2,),
+            spi=(0, 0, 0),
+        )
+        + x.tobytes()
+    )  # ±2,56 V
     rc, _, err = cli(main, capturas[0], outra)
     assert rc == 2 and "faixas diferentes" in err
 
@@ -235,19 +276,39 @@ def test_medir_fase_saida_de_perfil_pede_o_perfil_base(cli, capturas, tmp_path):
 # A entrada medida (o osciloscópio na entrada da sonda): a forma real da entrada sai da medida
 # --------------------------------------------------------------------------------------
 FS_OSC = 1e6
-BORDA_HZ = 60e3          # a borda do gerador, exagerada (um RC de 2,7 µs) para aparecer em capturas de 0,3 s
+BORDA_HZ = 60e3  # a borda do gerador, exagerada (um RC de 2,7 µs) para aparecer em capturas de 0,3 s
 
 
 def entrada_no_osciloscopio(f1, dur=0.1, borda_hz=BORDA_HZ, duty=0.5, seed=0):
     """O que o osciloscópio vê na entrada: a quadrada com a borda do gerador (um polo), sem o filtro da cadeia, no
     relógio do osciloscópio (o do ADC anda 63 ppm à frente dele), a 1 MS/s, sem aliasing (o Hi Res)."""
-    return quadrada_pela_cadeia(FS_OSC, f1, dur, duty=duty, f0=1e12, atraso_s=0.0, ppm=-20.0, amplitude_lsb=20000.0,
-                                ruido_lsb=2.0, ate_hz=0.45 * FS_OSC, seed=seed, polo_hz=borda_hz).astype(float)
+    return quadrada_pela_cadeia(
+        FS_OSC,
+        f1,
+        dur,
+        duty=duty,
+        f0=1e12,
+        atraso_s=0.0,
+        ppm=-20.0,
+        amplitude_lsb=20000.0,
+        ruido_lsb=2.0,
+        ate_hz=0.45 * FS_OSC,
+        seed=seed,
+        polo_hz=borda_hz,
+    ).astype(float)
 
 
 def medir_entrada(f1, **kw):
-    return fq.medir_quadrada(entrada_no_osciloscopio(f1, **kw), FS_OSC, f1, 1e12, Q, fq.FRACAO_DA_NYQUIST * FS / 2,
-                             piso_sistematico=0.02, prever_aliasing=False)
+    return fq.medir_quadrada(
+        entrada_no_osciloscopio(f1, **kw),
+        FS_OSC,
+        f1,
+        1e12,
+        Q,
+        fq.FRACAO_DA_NYQUIST * FS / 2,
+        piso_sistematico=0.02,
+        prever_aliasing=False,
+    )
 
 
 def test_a_entrada_medida_tira_a_borda_do_gerador_e_o_duty_da_medida():
@@ -256,14 +317,14 @@ def test_a_entrada_medida_tira_a_borda_do_gerador_e_o_duty_da_medida():
     for f1, seed in ((1280.0, 1), (6400.0, 2)):
         saida = medir(f1=f1, duty=0.503, polo_hz=BORDA_HZ, seed=seed)
         _, mag = erros(saida)
-        assert np.max(np.abs(mag)) > 3.0                         # a borda: dB em 100 kHz
+        assert np.max(np.abs(mag)) > 3.0  # a borda: dB em 100 kHz
         r = fq.dividir_pela_entrada(saida, medir_entrada(f1, duty=0.503, seed=seed + 10), F0, Q, nome="ref.csv")
         fase, mag = erros(r)
         z_fase = fase / np.degrees(r.sigma_fase_rad[r.usado])
         z_mag = mag / (8.686 * r.sigma_ln_ganho[r.usado])
         assert r.usado.sum() >= 10 and r.entrada == "ref.csv"
         assert np.max(np.abs(z_fase)) < 5 and np.max(np.abs(z_mag)) < 5, (fase, mag)
-        baixo = r.freq_hz[r.usado] < BORDA_HZ                     # acima, a borda deixa os harmônicos fracos (ruído)
+        baixo = r.freq_hz[r.usado] < BORDA_HZ  # acima, a borda deixa os harmônicos fracos (ruído)
         assert np.max(np.abs(mag[baixo])) < 0.05 and np.max(np.abs(fase[baixo])) < 0.3
 
 
@@ -271,7 +332,7 @@ def test_o_desvio_da_entrada_contra_a_quadrada_ideal_mostra_a_borda():
     ideal = fq.desvio_da_quadrada_ideal(medir_entrada(1280.0, borda_hz=1e12, seed=3))
     borda = fq.desvio_da_quadrada_ideal(medir_entrada(1280.0, seed=3))
     assert ideal[0] < 0.01 and ideal[1] < 0.05
-    assert borda[0] > 5 and borda[1] > 5 and borda[2] > 140e3     # o polo de 60 kHz: -8 dB e dezenas de graus a 148 kHz
+    assert borda[0] > 5 and borda[1] > 5 and borda[2] > 140e3  # o polo de 60 kHz: -8 dB e dezenas de graus a 148 kHz
 
 
 def test_entrada_de_outra_quadrada_e_recusada():
@@ -282,8 +343,9 @@ def test_entrada_de_outra_quadrada_e_recusada():
 def test_registro_com_poucos_periodos_por_bloco_e_recusado():
     """Um registro curto do osciloscópio (8 períodos, 2 por bloco): a janela não separa os harmônicos vizinhos."""
     with pytest.raises(fq.ErroSHAN, match="2.0 períodos da quadrada"):
-        fq.medir_quadrada(entrada_no_osciloscopio(256.0, dur=8 / 256.0), FS_OSC, 256.0, 1e12, Q, 150e3,
-                          prever_aliasing=False)
+        fq.medir_quadrada(
+            entrada_no_osciloscopio(256.0, dur=8 / 256.0), FS_OSC, 256.0, 1e12, Q, 150e3, prever_aliasing=False
+        )
 
 
 def gravar_entrada(pasta, nome, f1, **kw):
@@ -293,15 +355,33 @@ def gravar_entrada(pasta, nome, f1, **kw):
 def test_medir_fase_com_a_entrada_medida_nao_inventa_o_polo_da_borda(cli, tmp_path):
     """Sem --entrada, a borda do gerador vira um polo real da cadeia (o BIC o põe, em 60 kHz); com ela, o 2ª ordem
     sozinho explica tudo, f0 e Q saem no lugar, e o perfil diz de onde veio a referência."""
-    arquivos = [gravar(tmp_path, f"F_cspadrao_312500_quadrada{f1:g}Hz_30s.bin", 312_500, f1, polo_hz=BORDA_HZ, seed=s)
-                for f1, s in ((1280.0, 1), (6400.0, 2))]
+    arquivos = [
+        gravar(tmp_path, f"F_cspadrao_312500_quadrada{f1:g}Hz_30s.bin", 312_500, f1, polo_hz=BORDA_HZ, seed=s)
+        for f1, s in ((1280.0, 1), (6400.0, 2))
+    ]
     refs = [gravar_entrada(tmp_path, f"ref_quadrada{f1:g}Hz.m", f1, seed=s) for f1, s in ((1280.0, 11), (6400.0, 12))]
-    rc, out, _ = cli(main, *arquivos, "--saida-perfil", tmp_path / "sem.json",
-                     "--perfil-base", "scripts/sondas/cadeia_tensao_312k.json")
+    rc, out, _ = cli(
+        main,
+        *arquivos,
+        "--saida-perfil",
+        tmp_path / "sem.json",
+        "--perfil-base",
+        "scripts/sondas/cadeia_tensao_312k.json",
+    )
     so = json.loads((tmp_path / "sem.json").read_text(encoding="utf-8"))["resposta_fase"]["segunda_ordem"]
     assert rc == 0 and "→ COM o polo" in out and so["polo_real_hz"] == pytest.approx(BORDA_HZ, rel=0.05)
-    rc, out, err = cli(main, *arquivos, "--entrada", *refs, "--csv", tmp_path / "fase.csv",
-                       "--saida-perfil", tmp_path / "com.json", "--perfil-base", "scripts/sondas/cadeia_tensao_312k.json")
+    rc, out, err = cli(
+        main,
+        *arquivos,
+        "--entrada",
+        *refs,
+        "--csv",
+        tmp_path / "fase.csv",
+        "--saida-perfil",
+        tmp_path / "com.json",
+        "--perfil-base",
+        "scripts/sondas/cadeia_tensao_312k.json",
+    )
     assert rc == 0, err
     assert "→ sem o polo" in out and "contra a quadrada ideal" in out and "÷ ref_quadrada1280Hz.m" in out
     perfil = json.loads((tmp_path / "com.json").read_text(encoding="utf-8"))
@@ -310,7 +390,9 @@ def test_medir_fase_com_a_entrada_medida_nao_inventa_o_polo_da_borda(cli, tmp_pa
     assert "polo_real_hz" not in so and "osciloscópio" in perfil["calibracao_adc"]["modo_referencia"]
     assert {c["entrada"] for c in perfil["resposta_fase"]["capturas"]} == {r.name for r in refs}
     linhas = list(csv.DictReader(open(tmp_path / "fase.csv", encoding="utf-8")))
-    assert {(linha["arquivo"], linha["entrada"]) for linha in linhas} == {(a.name, r.name) for a, r in zip(arquivos, refs)}
+    assert {(linha["arquivo"], linha["entrada"]) for linha in linhas} == {
+        (a.name, r.name) for a, r in zip(arquivos, refs)
+    }
 
 
 def test_medir_fase_casa_as_variantes_pelo_nome_e_pede_a_entrada_de_cada_captura(cli, tmp_path):
@@ -332,7 +414,9 @@ def test_medir_fase_casa_as_variantes_pelo_nome_e_pede_a_entrada_de_cada_captura
 def test_canal_de_corrente_sem_entrada_avisa(cli, tmp_path):
     x = quadrada_pela_cadeia(312_500.0, 1280.0, 0.3, seed=5)
     corrente = tmp_path / "F_corrente.bin"
-    corrente.write_bytes(montar_cabecalho(len(x), (1,), (1,), ("",), 312_500, versao=7, descricao="quadrada f=1280Hz",
-                                          spi=(0, 0, 0)) + x.tobytes())
+    corrente.write_bytes(
+        montar_cabecalho(len(x), (1,), (1,), ("",), 312_500, versao=7, descricao="quadrada f=1280Hz", spi=(0, 0, 0))
+        + x.tobytes()
+    )
     rc, _, err = cli(main, corrente, gravar(tmp_path, "F_6400.bin", 312_500, 6400.0, seed=6))
     assert rc == 0 and "CORRENTE sem --entrada" in err and "passa-alta" in err

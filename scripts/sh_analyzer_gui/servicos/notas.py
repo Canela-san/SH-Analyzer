@@ -8,9 +8,9 @@ from PySide6.QtCore import QObject, Signal
 
 
 class CentralDoCaderno(QObject):
-    referenciaPedida = Signal(object)        # dados.notas.Referencia: pôr no caderno, no cursor
-    textoPedido = Signal(str)                # um trecho de Markdown para pôr no caderno (a imagem de uma vista)
-    irPedido = Signal(object)                # Referencia: o clique numa referência do caderno
+    referenciaPedida = Signal(object)  # dados.notas.Referencia: pôr no caderno, no cursor
+    textoPedido = Signal(str)  # um trecho de Markdown para pôr no caderno (a imagem de uma vista)
+    irPedido = Signal(object)  # Referencia: o clique numa referência do caderno
 
 
 _central: CentralDoCaderno | None = None

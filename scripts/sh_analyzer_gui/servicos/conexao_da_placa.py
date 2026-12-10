@@ -89,8 +89,17 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-ESTADOS = ("desconectada", "conectando", "confirmar_host", "pedir_senha", "bloqueada", "conectada", "reconectando",
-           "desligando", "falhou")
+ESTADOS = (
+    "desconectada",
+    "conectando",
+    "confirmar_host",
+    "pedir_senha",
+    "bloqueada",
+    "conectada",
+    "reconectando",
+    "desligando",
+    "falhou",
+)
 ESPERANDO_O_USUARIO = ("confirmar_host", "pedir_senha")
 INTERVALO_DA_BUSCA_MS = 5_000
 INTERVALO_DA_BUSCA_CONECTADA_MS = 30_000
@@ -118,12 +127,12 @@ ESPERA_PELO_SALTO_S = 20
 class PrimeiraConexao:
     """O que a primeira conexão com uma placa (ou com um endereço novo dela) fez e o que falta perguntar."""
 
-    host_confirmado: bool                 # a impressão digital foi confirmada agora
-    chave_instalada: bool | None          # True: instalada agora; False: já estava; None: não foi instalada
-    sem_a_chave: bool                     # entrou com a senha, e a chave do aplicativo não ficou na placa
-    senha_padrao: bool                    # entrou com a senha padrão da imagem (temppwd)
-    perguntar_relogio: bool               # a placa ainda não disse se o relógio é acertado a cada conexão
-    aviso_do_cofre: str = ""              # o cofre do sistema não guardou a senha (o motivo)
+    host_confirmado: bool  # a impressão digital foi confirmada agora
+    chave_instalada: bool | None  # True: instalada agora; False: já estava; None: não foi instalada
+    sem_a_chave: bool  # entrou com a senha, e a chave do aplicativo não ficou na placa
+    senha_padrao: bool  # entrou com a senha padrão da imagem (temppwd)
+    perguntar_relogio: bool  # a placa ainda não disse se o relógio é acertado a cada conexão
+    aviso_do_cofre: str = ""  # o cofre do sistema não guardou a senha (o motivo)
 
 
 @dataclass
@@ -138,8 +147,8 @@ class _Tentativa:
     instalar_chave: bool = False
     host_confirmado: bool = False
     pedida_pelo_usuario: bool = True
-    confiaveis: frozenset[str] = frozenset()   # as impressões das placas conhecidas (aceitas sem perguntar)
-    cenario: str = "normal"                    # o do simulador (destino None)
+    confiaveis: frozenset[str] = frozenset()  # as impressões das placas conhecidas (aceitas sem perguntar)
+    cenario: str = "normal"  # o do simulador (destino None)
 
 
 @dataclass
@@ -181,15 +190,22 @@ class ConexaoDaPlaca(QObject):
 
     mudou = Signal()
     placasMudaram = Signal()
-    relogioRespondido = Signal(bool)                      # a resposta da primeira conexão (acertar a cada conexão?)
-    _pediuConfirmacao = Signal(object, str, object)       # do laço: (destino, impressão, futuro)
-    _caiu = Signal(object, str)                           # do laço: (conexão, motivo)
-    reiniciou = Signal()                                  # a placa voltou do reinício esperado (o boot novo)
-    desligou = Signal()                                   # a placa desligada sumiu da rede: pode tirar da tomada
-    quedaNaoVeio = Signal(str)                            # a queda esperada (o motivo) não veio, ou não terminou
+    relogioRespondido = Signal(bool)  # a resposta da primeira conexão (acertar a cada conexão?)
+    _pediuConfirmacao = Signal(object, str, object)  # do laço: (destino, impressão, futuro)
+    _caiu = Signal(object, str)  # do laço: (conexão, motivo)
+    reiniciou = Signal()  # a placa voltou do reinício esperado (o boot novo)
+    desligou = Signal()  # a placa desligada sumiu da rede: pode tirar da tomada
+    quedaNaoVeio = Signal(str)  # a queda esperada (o motivo) não veio, ou não terminou
 
-    def __init__(self, servico: ServicoDaPlaca, *, descoberta: Descoberta | None = None, pasta: Path | None = None,
-                 cofre: Any = None, parent: QObject | None = None):
+    def __init__(
+        self,
+        servico: ServicoDaPlaca,
+        *,
+        descoberta: Descoberta | None = None,
+        pasta: Path | None = None,
+        cofre: Any = None,
+        parent: QObject | None = None,
+    ):
         super().__init__(parent)
         self.servico = servico
         self.registro = RegistroDeAtividade()
@@ -197,7 +213,7 @@ class ConexaoDaPlaca(QObject):
         # Criada no laço, na primeira busca (o asyncssh fica fora da partida); os testes põem uma com fontes falsas.
         self.descoberta = descoberta
         self._cofre = cofre
-        self._chave = self._hosts = None         # idem, na primeira conexão
+        self._chave = self._hosts = None  # idem, na primeira conexão
         self.estado = "desconectada"
         self.destino: Destino | None = None
         self.placa: PlacaVista | None = None
@@ -212,15 +228,15 @@ class ConexaoDaPlaca(QObject):
         self.autenticada_com: str | None = None
         self.primeira_conexao: PrimeiraConexao | None = None
         self.conectada_em: float | None = None
-        self.sessoes = 0                                  # quantas conexões deram certo (a saúde vê uma nova)
-        self.queda_esperada: str | None = None            # QUEDAS_ESPERADAS: o reinício ou o desligamento pedido
-        self.reinicios = 0                                # os reinícios esperados que voltaram (a saúde lê de novo)
-        self.desligada = False                            # a última conexão acabou com a placa desligada
-        self.aviso_do_desligamento = ""                   # pelo salto: não deu para ver a placa sumir
+        self.sessoes = 0  # quantas conexões deram certo (a saúde vê uma nova)
+        self.queda_esperada: str | None = None  # QUEDAS_ESPERADAS: o reinício ou o desligamento pedido
+        self.reinicios = 0  # os reinícios esperados que voltaram (a saúde lê de novo)
+        self.desligada = False  # a última conexão acabou com a placa desligada
+        self.aviso_do_desligamento = ""  # pelo salto: não deu para ver a placa sumir
         self._boot_antes_da_queda: str | None = None
         self.placas: list[PlacaVista] = []
         self.falhas_da_busca: list[str] = []
-        self.sem_a_biblioteca = False            # o Python sem o asyncssh (o código rodado sem a parte placa)
+        self.sem_a_biblioteca = False  # o Python sem o asyncssh (o código rodado sem a parte placa)
         self.procurando = False
         self.encerrada = False
         self._tentativa: _Tentativa | None = None
@@ -268,7 +284,7 @@ class ConexaoDaPlaca(QObject):
 
     @property
     def detalhe_do_caminho(self) -> str:
-        """"USB (ECM)", "beaglebone.local (mDNS)", "neste computador"; vazio num destino digitado."""
+        """ "USB (ECM)", "beaglebone.local (mDNS)", "neste computador"; vazio num destino digitado."""
         t = self._tentativa if self._sessao is None else self._sessao.tentativa
         caminho = _caminho_de(t.placa, t.destino) if t is not None else None
         return caminho.detalhe if caminho is not None else ""
@@ -302,6 +318,7 @@ class ConexaoDaPlaca(QObject):
         """O cofre de senhas do sistema (criado na primeira vez, na thread do laço: o keyring fica fora da partida)."""
         if self._cofre is None:
             from sh_placa.chaves import CofreDeSenhas
+
             self._cofre = CofreDeSenhas()
         return self._cofre
 
@@ -311,7 +328,7 @@ class ConexaoDaPlaca(QObject):
         if sessao is None or self.estado not in ("conectada", "reconectando"):
             return False
         if (sessao.simulador is not None) != (placa.estado == "simulador"):
-            return False                         # o simulador e as placas de verdade nunca são a mesma
+            return False  # o simulador e as placas de verdade nunca são a mesma
         if sessao.simulador is not None:
             return True
         serie = self.estado_da_placa.serie if self.estado_da_placa is not None else None
@@ -343,6 +360,7 @@ class ConexaoDaPlaca(QObject):
         if self.descoberta is None:
             exigir_a_biblioteca_da_placa()
             from sh_placa.descoberta import Descoberta
+
             self.descoberta = Descoberta()
         placas = await self.descoberta.varrer(conhecidas)
         return placas, list(self.descoberta.falhas)
@@ -356,14 +374,15 @@ class ConexaoDaPlaca(QObject):
         self.sem_a_biblioteca = isinstance(chamada.excecao, SemABibliotecaDaPlaca)
         self.placasMudaram.emit()
         if self.sem_a_biblioteca:
-            return                    # sem o asyncssh, procurar de novo dá no mesmo: o aviso fica até reabrir
+            return  # sem o asyncssh, procurar de novo dá no mesmo: o aviso fica até reabrir
         if self._procurar_sempre and not self.encerrada:
             self._busca.start(INTERVALO_DA_BUSCA_CONECTADA_MS if self._sessao is not None else INTERVALO_DA_BUSCA_MS)
 
     # ------------------------------------------------------------------ conectar
 
-    def conectar(self, placa: PlacaVista | None = None, destino: Destino | None = None,
-                 cenario: str | None = None) -> None:
+    def conectar(
+        self, placa: PlacaVista | None = None, destino: Destino | None = None, cenario: str | None = None
+    ) -> None:
         """Conecta à ``placa`` da lista (pelo melhor caminho dela, ou por ``destino``, um dos caminhos dela) ou a um
         ``destino`` digitado. Uma placa conectada antes é desconectada; a mesma, já conectada, fica como está. No
         simulador, ``cenario`` (lembrado; sem ele, o último escolhido)."""
@@ -374,8 +393,11 @@ class ConexaoDaPlaca(QObject):
             if cenario is not None:
                 preferencias.mudar_cenario_do_simulador(cenario)
         else:
-            alvo = destino if destino is not None else (placa.melhor.destino if placa is not None and placa.melhor
-                                                         else None)
+            alvo = (
+                destino
+                if destino is not None
+                else (placa.melhor.destino if placa is not None and placa.melhor else None)
+            )
             if alvo is None:
                 raise ValueError("conectar: sem um endereço (a placa não tem um caminho pela rede)")
         cenario = cenario or preferencias.cenario_do_simulador()
@@ -383,12 +405,20 @@ class ConexaoDaPlaca(QObject):
         def a_mesma(t: _Tentativa) -> bool:
             return t.destino == alvo and (alvo is not None or t.cenario == cenario)
 
-        if self._sessao is not None and self.estado in ("conectada", "reconectando") \
-                and a_mesma(self._sessao.tentativa) and (alvo is not None or self.simulada):
+        if (
+            self._sessao is not None
+            and self.estado in ("conectada", "reconectando")
+            and a_mesma(self._sessao.tentativa)
+            and (alvo is not None or self.simulada)
+        ):
             return
-        if self._tentativa is not None and self._sessao is None and self.estado in ("conectando", *ESPERANDO_O_USUARIO) \
-                and a_mesma(self._tentativa):
-            return                                   # a mesma conexão já está a caminho (um clique duplo)
+        if (
+            self._tentativa is not None
+            and self._sessao is None
+            and self.estado in ("conectando", *ESPERANDO_O_USUARIO)
+            and a_mesma(self._tentativa)
+        ):
+            return  # a mesma conexão já está a caminho (um clique duplo)
         self._largar()
         confiaveis = frozenset(p.impressao for p in preferencias.placas_conhecidas() if p.impressao)
         self._comecar(_Tentativa(alvo, placa, confiaveis=confiaveis, cenario=cenario))
@@ -451,11 +481,13 @@ class ConexaoDaPlaca(QObject):
         self.desligada, self.aviso_do_desligamento = False, ""
         self._mudar("conectando")
         if tentativa.destino is None:
-            self._chamada_de_conexao = self.servico.chamar("conectar ao simulador", self._abrir_simulador, tentativa,
-                                                           ao_terminar=self._abriu)
+            self._chamada_de_conexao = self.servico.chamar(
+                "conectar ao simulador", self._abrir_simulador, tentativa, ao_terminar=self._abriu
+            )
         else:
-            self._chamada_de_conexao = self.servico.chamar(f"conectar a {tentativa.destino}", self._abrir_ssh,
-                                                           tentativa, ao_terminar=self._abriu)
+            self._chamada_de_conexao = self.servico.chamar(
+                f"conectar a {tentativa.destino}", self._abrir_ssh, tentativa, ao_terminar=self._abriu
+            )
 
     async def _abrir_ssh(self, t: _Tentativa) -> _Aberta:
         """Na thread do laço: a conexão, a chave do aplicativo (se o usuário quis), o ``estado`` do agente e a
@@ -470,14 +502,21 @@ class ConexaoDaPlaca(QObject):
         if self._hosts is None:
             self._hosts = HostsConhecidos(self._pasta / "known_hosts")
         self.cofre()
-        conexao = ConexaoSSH(t.destino, chave=self._chave, hosts=self._hosts, registro=self.registro, senha=t.senha,
-                             senha_do_salto=t.senha_do_salto,
-                             confirmar_host=lambda d, i: self._confirmar_no_laco(t, d, i))
+        conexao = ConexaoSSH(
+            t.destino,
+            chave=self._chave,
+            hosts=self._hosts,
+            registro=self.registro,
+            senha=t.senha,
+            senha_do_salto=t.senha_do_salto,
+            confirmar_host=lambda d, i: self._confirmar_no_laco(t, d, i),
+        )
         conexao.ao_cair = lambda motivo: self._caiu_no_laco(conexao, motivo)
         await self._conectar_com_o_cofre(conexao, t)
         try:
-            chave_instalada = await conexao.instalar_chave() \
-                if conexao.autenticada_com == "senha" and t.instalar_chave else None
+            chave_instalada = (
+                await conexao.instalar_chave() if conexao.autenticada_com == "senha" and t.instalar_chave else None
+            )
             cliente = ClienteDoAgente(TransporteSSH(conexao))
             estado = await cliente.saude()
             fixada = self._hosts.chave_de(t.destino.host, t.destino.porta)
@@ -492,9 +531,16 @@ class ConexaoDaPlaca(QObject):
         except BaseException:
             await conexao.fechar()
             raise
-        return _Aberta(cliente, estado, conexao=conexao, impressao=fixada.get_fingerprint() if fixada else None,
-                       autenticada_com=conexao.autenticada_com, chave_instalada=chave_instalada, aviso_do_cofre=aviso,
-                       senha=t.senha)
+        return _Aberta(
+            cliente,
+            estado,
+            conexao=conexao,
+            impressao=fixada.get_fingerprint() if fixada else None,
+            autenticada_com=conexao.autenticada_com,
+            chave_instalada=chave_instalada,
+            aviso_do_cofre=aviso,
+            senha=t.senha,
+        )
 
     async def _conectar_com_o_cofre(self, conexao: ConexaoSSH, t: _Tentativa) -> None:
         """Conecta; se a placa (ou o salto) recusar a chave do aplicativo e não houver senha para ela, tenta a do
@@ -533,8 +579,9 @@ class ConexaoDaPlaca(QObject):
         try:
             await servidor.iniciar()
             chave, hosts = await asyncio.to_thread(servidor.acesso)
-            conexao = ConexaoSSH(servidor.destino, chave=chave, hosts=hosts, registro=self.registro,
-                                 senha=servidor.senha_do_sudo)
+            conexao = ConexaoSSH(
+                servidor.destino, chave=chave, hosts=hosts, registro=self.registro, senha=servidor.senha_do_sudo
+            )
             conexao.ao_cair = lambda motivo: self._caiu_no_laco(conexao, motivo)
             await conexao.conectar()
             cliente = ClienteDoAgente(TransporteSSH(conexao))
@@ -557,7 +604,7 @@ class ConexaoDaPlaca(QObject):
             return False
         try:
             self._pediuConfirmacao.emit(destino, impressao, futuro)
-        except RuntimeError:                      # apagado entre o isValid e o emit (a janela fechou)
+        except RuntimeError:  # apagado entre o isValid e o emit (a janela fechou)
             return False
         return await futuro
 
@@ -566,7 +613,7 @@ class ConexaoDaPlaca(QObject):
 
     def _ao_pedir_confirmacao(self, destino: Destino, impressao: str, futuro: asyncio.Future) -> None:
         if self.estado != "conectando" or self._chamada_de_conexao is None:
-            self.servico.laco.agendar(_responder, futuro, False)      # uma tentativa que já foi largada
+            self.servico.laco.agendar(_responder, futuro, False)  # uma tentativa que já foi largada
             return
         self._futuro_da_confirmacao = futuro
         self.impressao_pedida, self.destino_pedido = impressao, destino
@@ -574,7 +621,7 @@ class ConexaoDaPlaca(QObject):
 
     def _abriu(self, chamada: Chamada) -> None:
         if chamada is not self._chamada_de_conexao:
-            if chamada.estado == "concluida":          # largada no caminho: fecha o que abriu
+            if chamada.estado == "concluida":  # largada no caminho: fecha o que abriu
                 self._fechar_em_segundo_plano(_sessao_de(chamada.resultado, self._tentativa))
             return
         self._chamada_de_conexao = None
@@ -611,10 +658,10 @@ class ConexaoDaPlaca(QObject):
         self.conectada_em = time.time()
         self.sessoes += 1
         self.primeira_conexao = self._lembrar(aberta, t)
-        medir = aberta.conexao is not None and aberta.simulador is None    # o simulador é este computador
-        self.medindo_enlace = medir                   # já à vista de quem espera a placa ficar livre
+        medir = aberta.conexao is not None and aberta.simulador is None  # o simulador é este computador
+        self.medindo_enlace = medir  # já à vista de quem espera a placa ficar livre
         self._mudar("conectada")
-        self.placasMudaram.emit()                     # a lista marca a conectada
+        self.placasMudaram.emit()  # a lista marca a conectada
         if medir:
             self._medir_enlace()
 
@@ -628,9 +675,15 @@ class ConexaoDaPlaca(QObject):
         if serie:
             todas = preferencias.placas_conhecidas()
             anterior = next((p for p in todas if p.serie == serie), None)
-            nome = anterior.nome if anterior is not None else (
-                t.placa.nome if t.placa is not None and t.placa.conhecida is None and t.placa.nome
-                else aberta.estado.nome_da_placa or serie)
+            nome = (
+                anterior.nome
+                if anterior is not None
+                else (
+                    t.placa.nome
+                    if t.placa is not None and t.placa.conhecida is None and t.placa.nome
+                    else aberta.estado.nome_da_placa or serie
+                )
+            )
             todas = lista_de_conhecidas.lembrar(todas, serie, nome, aberta.impressao, t.destino)
             preferencias.mudar_placas_conhecidas(todas)
             perguntar = todas[0].acertar_relogio is None
@@ -638,11 +691,21 @@ class ConexaoDaPlaca(QObject):
             log.warning("a placa em %s não disse o nº de série: não fica entre as conhecidas", t.destino)
         sem_a_chave = aberta.autenticada_com == "senha" and aberta.chave_instalada is None
         primeira = PrimeiraConexao(
-            host_confirmado=t.host_confirmado, chave_instalada=aberta.chave_instalada, sem_a_chave=sem_a_chave,
-            senha_padrao=aberta.senha == SENHA_PADRAO_DA_IMAGEM, perguntar_relogio=perguntar,
-            aviso_do_cofre=aberta.aviso_do_cofre)
-        if not (primeira.host_confirmado or primeira.chave_instalada is not None or primeira.sem_a_chave
-                or primeira.senha_padrao or primeira.perguntar_relogio or primeira.aviso_do_cofre):
+            host_confirmado=t.host_confirmado,
+            chave_instalada=aberta.chave_instalada,
+            sem_a_chave=sem_a_chave,
+            senha_padrao=aberta.senha == SENHA_PADRAO_DA_IMAGEM,
+            perguntar_relogio=perguntar,
+            aviso_do_cofre=aberta.aviso_do_cofre,
+        )
+        if not (
+            primeira.host_confirmado
+            or primeira.chave_instalada is not None
+            or primeira.sem_a_chave
+            or primeira.senha_padrao
+            or primeira.perguntar_relogio
+            or primeira.aviso_do_cofre
+        ):
             return None
         return primeira
 
@@ -652,7 +715,8 @@ class ConexaoDaPlaca(QObject):
         if serie:
             try:
                 preferencias.mudar_placas_conhecidas(
-                    lista_de_conhecidas.definir_relogio(preferencias.placas_conhecidas(), serie, acertar))
+                    lista_de_conhecidas.definir_relogio(preferencias.placas_conhecidas(), serie, acertar)
+                )
             except KeyError:
                 log.warning("a placa %s não está entre as conhecidas: a resposta do relógio não foi lembrada", serie)
         self.dispensar_primeira_conexao()
@@ -676,8 +740,9 @@ class ConexaoDaPlaca(QObject):
         if sessao is None or sessao.conexao is None:
             return
         self.medindo_enlace, self.erro_do_enlace = True, ""
-        self._chamada_do_enlace = self.servico.chamar("medir o enlace", sessao.conexao.medir_enlace,
-                                                      ao_terminar=self._mediu_enlace)
+        self._chamada_do_enlace = self.servico.chamar(
+            "medir o enlace", sessao.conexao.medir_enlace, ao_terminar=self._mediu_enlace
+        )
 
     def _mediu_enlace(self, chamada: Chamada) -> None:
         if chamada is not self._chamada_do_enlace:
@@ -713,17 +778,23 @@ class ConexaoDaPlaca(QObject):
             self._chamada_do_enlace, self.medindo_enlace = None, False
         if esperada == "desligamento":
             self._mudar("desligando")
-            self._chamada_de_reconexao = self.servico.chamar("esperar a placa desligar", self._esperar_sumir, sessao,
-                                                             ao_terminar=self._sumiu)
+            self._chamada_de_reconexao = self.servico.chamar(
+                "esperar a placa desligar", self._esperar_sumir, sessao, ao_terminar=self._sumiu
+            )
             return
         self._mudar("reconectando")
         if esperada == "reinicio":
-            self._chamada_de_reconexao = self.servico.chamar("esperar a placa reiniciar", self._voltar_do_reinicio,
-                                                             sessao, self._boot_antes_da_queda,
-                                                             ao_terminar=self._voltou_do_reinicio)
+            self._chamada_de_reconexao = self.servico.chamar(
+                "esperar a placa reiniciar",
+                self._voltar_do_reinicio,
+                sessao,
+                self._boot_antes_da_queda,
+                ao_terminar=self._voltou_do_reinicio,
+            )
         else:
-            self._chamada_de_reconexao = self.servico.chamar("reconectar", self._reconectar, sessao,
-                                                             ao_terminar=self._reconectou)
+            self._chamada_de_reconexao = self.servico.chamar(
+                "reconectar", self._reconectar, sessao, ao_terminar=self._reconectou
+            )
 
     def senha_trocada(self, nova: str) -> None:
         """A senha do usuário da placa mudou (a manutenção a trocou): a sessão passa a usar a nova (a reconexão por
@@ -785,8 +856,10 @@ class ConexaoDaPlaca(QObject):
                 return estado, False
             ultimo = ErroDeConexao("a placa ainda não tinha reiniciado (o mesmo boot)")
             await sessao.conexao.fechar()
-        raise ErroDeConexao(f"a placa não voltou do reinício em {ESPERA_DO_REINICIO_S // 60} min ({ultimo}). "
-                            "A serial mostra o boot dela (a Manutenção, Resgate)")
+        raise ErroDeConexao(
+            f"a placa não voltou do reinício em {ESPERA_DO_REINICIO_S // 60} min ({ultimo}). "
+            "A serial mostra o boot dela (a Manutenção, Resgate)"
+        )
 
     async def _esperar_sumir(self, sessao: _Sessao) -> bool | None:
         """Depois da queda do desligamento, espera a placa sumir: ``True`` quando sumiu, ``False`` se ainda responde
@@ -812,11 +885,11 @@ class ConexaoDaPlaca(QObject):
             try:
                 _, escritor = await asyncio.wait_for(asyncio.open_connection(destino.host, destino.porta), 2.0)
                 escritor.close()
-                sem_resposta = 0                     # o SSH ainda aceita: o sistema não parou
+                sem_resposta = 0  # o SSH ainda aceita: o sistema não parou
             except ConnectionRefusedError:
-                sem_resposta = 0                     # o kernel recusa: ainda de pé
+                sem_resposta = 0  # o kernel recusa: ainda de pé
             except (TimeoutError, OSError):
-                sem_resposta += 1                    # a interface sumiu, ou ninguém responde
+                sem_resposta += 1  # a interface sumiu, ou ninguém responde
                 if sem_resposta >= 2:
                     return True
             await asyncio.sleep(1.0)
@@ -831,15 +904,23 @@ class ConexaoDaPlaca(QObject):
         self._largar()
         if chamada.estado == "concluida" and chamada.resultado is not False:
             self.desligada, self.motivo = True, ""
-            self.aviso_do_desligamento = "" if chamada.resultado else (
-                "A placa está pelo salto: daqui não dá para ver quando ela some. Espere os LEDs dela apagarem antes "
-                "de tirar da tomada.")
+            self.aviso_do_desligamento = (
+                ""
+                if chamada.resultado
+                else (
+                    "A placa está pelo salto: daqui não dá para ver quando ela some. Espere os LEDs dela apagarem antes "
+                    "de tirar da tomada."
+                )
+            )
             self._mudar("desconectada")
             self.desligou.emit()
         else:
-            self.motivo = (chamada.erro if chamada.estado == "falhou" else
-                           f"a conexão caiu, mas a placa ainda responde depois de {ESPERA_DO_DESLIGAMENTO_S} s: o "
-                           "desligamento não terminou. Não a tire da tomada ainda")
+            self.motivo = (
+                chamada.erro
+                if chamada.estado == "falhou"
+                else f"a conexão caiu, mas a placa ainda responde depois de {ESPERA_DO_DESLIGAMENTO_S} s: o "
+                "desligamento não terminou. Não a tire da tomada ainda"
+            )
             self._mudar("falhou")
             self.quedaNaoVeio.emit("desligamento")
         self.placasMudaram.emit()
@@ -868,8 +949,9 @@ class ConexaoDaPlaca(QObject):
         else:
             self._reconectou(chamada)
 
-    def _reconectou(self, chamada: Chamada, *, estado: EstadoDaPlaca | None = None,
-                    reiniciou: bool | None = None) -> None:
+    def _reconectou(
+        self, chamada: Chamada, *, estado: EstadoDaPlaca | None = None, reiniciou: bool | None = None
+    ) -> None:
         """A volta da queda (``reiniciou``: ``None`` na queda do cabo; no reinício esperado, se o boot é novo)."""
         if chamada is not self._chamada_de_reconexao:
             return
@@ -886,7 +968,7 @@ class ConexaoDaPlaca(QObject):
             if reiniciou:
                 self.reiniciou.emit()
             elif reinicio:
-                self.quedaNaoVeio.emit("reinicio")       # voltou no mesmo boot: a placa não reiniciou
+                self.quedaNaoVeio.emit("reinicio")  # voltou no mesmo boot: a placa não reiniciou
             return
         sessao, self._sessao = self._sessao, None
         if sessao is not None:
@@ -918,12 +1000,14 @@ class ConexaoDaPlaca(QObject):
         if self.estado != "bloqueada" or self.bloqueio is None:
             return None
         destino = self.bloqueio.destino
-        return self.servico.chamar("esquecer a chave de host", self._esquecer_no_laco, destino,
-                                   ao_terminar=lambda _c: self.tentar_de_novo())
+        return self.servico.chamar(
+            "esquecer a chave de host", self._esquecer_no_laco, destino, ao_terminar=lambda _c: self.tentar_de_novo()
+        )
 
     async def _esquecer_no_laco(self, destino: Destino) -> bool:
         if self._hosts is None:
             from sh_placa.chaves import HostsConhecidos
+
             self._hosts = HostsConhecidos(self._pasta / "known_hosts")
         esquecida = await asyncio.to_thread(self._hosts.esquecer, destino.host, destino.porta)
         if esquecida:
@@ -945,7 +1029,7 @@ class ConexaoDaPlaca(QObject):
         if sessao is not None and self.servico.laco.rodando:
             try:
                 self.servico.laco.submeter(_fechar_sessao, sessao).resultado(espera_s)
-            except Exception as e:               # o fim da janela segue; o laço para logo depois
+            except Exception as e:  # o fim da janela segue; o laço para logo depois
                 log.warning("a conexão com a placa não fechou direito ao sair: %s", e)
 
     def _largar(self, fechar: bool = True) -> None:

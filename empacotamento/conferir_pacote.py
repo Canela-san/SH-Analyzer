@@ -36,11 +36,11 @@ def conferir_modulos() -> str:
         pacote = importlib.import_module(nome)
         for info in pkgutil.walk_packages(pacote.__path__, nome + "."):
             if ".prototipos" in info.name or info.name.endswith(".__main__"):
-                continue                              # as bancadas de quem desenvolve; o __main__ abriria a janela
+                continue  # as bancadas de quem desenvolve; o __main__ abriria a janela
             total += 1
             try:
                 importlib.import_module(info.name)
-            except Exception as e:                    # noqa: BLE001 (a lista do que falhou é o resultado)
+            except Exception as e:  # noqa: BLE001 (a lista do que falhou é o resultado)
                 falhas.append(f"{info.name}: {type(e).__name__}: {e}")
     if falhas:
         raise AssertionError("módulos que não importam:\n  " + "\n  ".join(falhas))
@@ -79,8 +79,9 @@ def conferir_dados() -> str:
     assert agente.AGENTE.is_file(), f"sem o agente em {agente.AGENTE}"
     import matplotlib
 
-    assert "sh-analyzer" in Path(matplotlib.get_cachedir()).parts, (     # e não a temporária do gancho do PyInstaller
-        f"o cache do Matplotlib numa pasta temporária: {matplotlib.get_cachedir()}")
+    assert "sh-analyzer" in Path(matplotlib.get_cachedir()).parts, (  # e não a temporária do gancho do PyInstaller
+        f"o cache do Matplotlib numa pasta temporária: {matplotlib.get_cachedir()}"
+    )
     return f"{len(secoes)} seções do guia, {len(sondas)} sondas, o firmware {fw.versao} ({len(fw.arquivos)} arquivos)"
 
 
@@ -108,11 +109,13 @@ def conferir_exemplo() -> str:
         medidas = api.medir_sinal(tensao, taxa)
         espectro = api.espectro(tensao, taxa)
         transferencia = qualidade.transferencia(corrente, tensao, taxa, 100.0)
-        del captura                                   # o memmap, antes de a pasta sumir (no Windows, ele a prende)
+        del captura  # o memmap, antes de a pasta sumir (no Windows, ele a prende)
     assert medidas.f1_hz is not None and abs(medidas.f1_hz - 60.0) < 0.05, f"a f1 do exemplo: {medidas.f1_hz}"
     assert len(espectro.freqs_hz) > 400 and len(transferencia.frequencias) > 900
-    return (f"o exemplo: {len(tensao)} amostras a {taxa:g} Hz, {integridade}, f1 = {medidas.f1_hz:.3f} Hz, "
-            f"{medidas.rms:.1f} V rms")
+    return (
+        f"o exemplo: {len(tensao)} amostras a {taxa:g} Hz, {integridade}, f1 = {medidas.f1_hz:.3f} Hz, "
+        f"{medidas.rms:.1f} V rms"
+    )
 
 
 def conferir_exportacoes() -> str:
@@ -134,7 +137,7 @@ def conferir_exportacoes() -> str:
     sinal = (3000 * np.sin(2 * np.pi * 60 * np.arange(40_000) / taxa)).astype(np.int16)
     piramide = construir(sinal)[0]
 
-    class Dados:                                      # o que a área Figuras dá ao desenho (dd.DadosDaFigura)
+    class Dados:  # o que a área Figuras dá ao desenho (dd.DadosDaFigura)
         def tempo(self, vista, receita):
             return dd.SerieDoTempo(piramide, sinal, taxa, receita.nome, "#1f77b4", "V", escala=0.1)
 
@@ -157,15 +160,19 @@ def conferir_exportacoes() -> str:
             ef.exportar(figura, vistas, Dados(), destino, ef.OpcoesDeExportacao(formato.id), aplicativo="conferência")
             assert destino.stat().st_size > 0, formato.id
             figuras.append(formato.id)
-        for formato in ("pdf", "svg", "eps"):          # o "copiar" e o arrastar: para a memória, e não para um arquivo
+        for formato in ("pdf", "svg", "eps"):  # o "copiar" e o arrastar: para a memória, e não para um arquivo
             memoria = io.BytesIO()
             ef.exportar(figura, vistas, Dados(), memoria, ef.OpcoesDeExportacao(formato), aplicativo="conferência")
             assert memoria.getvalue(), f"{formato} na memória"
         coluna = ed.ColunaDeDados("V_A", sinal, taxa, escala=0.1, unidade="V", grandeza="tensão", fonte="f1")
         trecho = ed.recortar([coluna])
         for formato in ed.FORMATOS.values():
-            saidas = ed.exportar(trecho, Path(pasta) / f"dados-{formato.id}{formato.extensao}",
-                                 ed.OpcoesDosDados(formato.id), proveniencia={"aplicativo": "conferência"})
+            saidas = ed.exportar(
+                trecho,
+                Path(pasta) / f"dados-{formato.id}{formato.extensao}",
+                ed.OpcoesDosDados(formato.id),
+                proveniencia={"aplicativo": "conferência"},
+            )
             assert saidas and all(Path(c).stat().st_size > 0 for c in saidas), formato.id
             dados.append(formato.id)
     return f"a figura em {', '.join(figuras)}; os dados em {', '.join(dados)}"
@@ -196,7 +203,7 @@ def conferir_qt() -> str:
         documento.setHtml("<h1>Conferência</h1><p>O relatório em PDF.</p><img src='figura-1.png'>")
         escritor = QPdfWriter(str(caminho))
         documento.print_(escritor)
-        del escritor                                  # fecha o arquivo
+        del escritor  # fecha o arquivo
         assert caminho.read_bytes()[:5] == b"%PDF-", "o PDF do Qt"
     del app
     return f"o PDF pelo Qt e as imagens ({', '.join(sorted(lidos & {'png', 'jpg', 'tif', 'svg'}))})"
@@ -245,8 +252,13 @@ def conferir_tela_de_carregamento() -> str:
     ambiente[tc.VARIAVEL_DO_RELATORIO] = "1"
     with tempfile.TemporaryDirectory() as pasta:
         ambiente["SH_ANALYZER_CONFIG"] = pasta
-        processo = subprocess.Popen(tc.comando("ciclo", "conferência"), stdin=subprocess.PIPE,
-                                    stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env=ambiente)
+        processo = subprocess.Popen(
+            tc.comando("ciclo", "conferência"),
+            stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            env=ambiente,
+        )
         time.sleep(2.0)
         processo.stdin.write(b"fim\n")
         processo.stdin.flush()
@@ -269,8 +281,9 @@ def conferir_placa_simulada() -> str:
     async def cenario(pasta: Path):
         async with ServidorDoSimulador(pasta / "placa", vazao_bytes_s=None) as placa:
             chave, hosts = placa.acesso()
-            async with ConexaoSSH(placa.destino, chave=chave, hosts=hosts, registro=RegistroDeAtividade(),
-                                  senha=placa.senha_do_sudo) as c:
+            async with ConexaoSSH(
+                placa.destino, chave=chave, hosts=hosts, registro=RegistroDeAtividade(), senha=placa.senha_do_sudo
+            ) as c:
                 pedido = PedidoDeCaptura((Canal(1, faixa_v=10.24),), 400_000, duracao_s=60.0)
                 return await conferir(c, pedido, pasta / "conferencias", senha_do_sudo=placa.senha_do_sudo)
 
@@ -291,8 +304,17 @@ def main() -> int:
         sys.stderr.write("rode no executável do pacote, com SHAN_COMO_PYTHON=1 (ver o começo deste arquivo)\n")
         return 2
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    conferencias = [conferir_modulos, conferir_bibliotecas, conferir_dados, conferir_agente, conferir_exemplo, conferir_exportacoes,
-                    conferir_qt, conferir_cofre, conferir_tela_de_carregamento]
+    conferencias = [
+        conferir_modulos,
+        conferir_bibliotecas,
+        conferir_dados,
+        conferir_agente,
+        conferir_exemplo,
+        conferir_exportacoes,
+        conferir_qt,
+        conferir_cofre,
+        conferir_tela_de_carregamento,
+    ]
     if sys.platform != "win32":
         conferencias.append(conferir_placa_simulada)
     falhas = 0
@@ -300,7 +322,7 @@ def main() -> int:
         inicio = time.perf_counter()
         try:
             resultado = conferencia()
-        except Exception:                             # noqa: BLE001
+        except Exception:  # noqa: BLE001
             falhas += 1
             _dizer(f"✗ {conferencia.__name__}\n{traceback.format_exc()}")
         else:

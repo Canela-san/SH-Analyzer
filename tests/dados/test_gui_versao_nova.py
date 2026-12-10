@@ -55,7 +55,7 @@ def github():
     servidor.fechar()
 
 
-INSTALADOR = b"MZ" + bytes(range(256)) * 4000           # ~1 MB: vários blocos do download
+INSTALADOR = b"MZ" + bytes(range(256)) * 4000  # ~1 MB: vários blocos do download
 
 
 def publicar(github, *, tag="v0.10", soma=None, draft=False):
@@ -64,12 +64,19 @@ def publicar(github, *, tag="v0.10", soma=None, draft=False):
     soma = soma or hashlib.sha256(INSTALADOR).hexdigest()
     github.rotas[f"/download/{nome}"] = INSTALADOR
     github.rotas["/download/SHA256SUMS"] = (f"{soma}  {nome}\n{'0' * 64}  sh-analyzer_0.10.0_amd64.deb\n").encode()
-    github.rotas["/api/latest"] = json.dumps({
-        "tag_name": tag, "draft": draft, "prerelease": False, "html_url": f"{github.url}/releases/{tag}",
-        "body": "As novidades.",
-        "assets": [{"name": nome, "browser_download_url": f"{github.url}/download/{nome}", "size": len(INSTALADOR)},
-                   {"name": "SHA256SUMS", "browser_download_url": f"{github.url}/download/SHA256SUMS", "size": 1}],
-    }).encode()
+    github.rotas["/api/latest"] = json.dumps(
+        {
+            "tag_name": tag,
+            "draft": draft,
+            "prerelease": False,
+            "html_url": f"{github.url}/releases/{tag}",
+            "body": "As novidades.",
+            "assets": [
+                {"name": nome, "browser_download_url": f"{github.url}/download/{nome}", "size": len(INSTALADOR)},
+                {"name": "SHA256SUMS", "browser_download_url": f"{github.url}/download/SHA256SUMS", "size": 1},
+            ],
+        }
+    ).encode()
     return f"{github.url}/api/latest"
 
 
@@ -97,8 +104,10 @@ def test_como_foi_instalado(tmp_path):
     assert vn.como_foi_instalado(congelado=True, plataforma="linux", executavel=no_opt, lista_do_dpkg=lista) == "pasta"
     lista.write_text("/opt/sh-analyzer\n")
     assert vn.como_foi_instalado(congelado=True, plataforma="linux", executavel=no_opt, lista_do_dpkg=lista) == "apt"
-    assert vn.como_foi_instalado(congelado=True, plataforma="linux", executavel=tmp_path / "x",
-                                 lista_do_dpkg=lista) == "pasta"
+    assert (
+        vn.como_foi_instalado(congelado=True, plataforma="linux", executavel=tmp_path / "x", lista_do_dpkg=lista)
+        == "pasta"
+    )
 
 
 def test_a_consulta(github):
@@ -107,8 +116,8 @@ def test_a_consulta(github):
     assert lancamento.versao == "0.10" and lancamento.notas == "As novidades."
     assert lancamento.instalador_do_windows.nome == "sh-analyzer-v0.10-windows-x64.exe"
     assert lancamento.somas.nome == "SHA256SUMS"
-    assert github.pedidos[-1]["User-Agent"] == "SH-Analyzer/0.9.0"          # nada do usuário vai junto
-    assert vn.consultar("0.10.0", url) is None                                # já é a última
+    assert github.pedidos[-1]["User-Agent"] == "SH-Analyzer/0.9.0"  # nada do usuário vai junto
+    assert vn.consultar("0.10.0", url) is None  # já é a última
     assert vn.consultar("0.9.0", publicar(github, draft=True)) is None
     github.rotas["/api/latest"] = 500
     with pytest.raises(OSError):
@@ -166,4 +175,4 @@ def test_uma_consulta_por_dia():
     assert vn.deve_consultar(None, 1000.0)
     assert not vn.deve_consultar(1000.0, 1000.0 + vn.INTERVALO_S - 1)
     assert vn.deve_consultar(1000.0, 1000.0 + vn.INTERVALO_S)
-    assert vn.deve_consultar(5000.0, 1000.0)                                  # o relógio voltou
+    assert vn.deve_consultar(5000.0, 1000.0)  # o relógio voltou

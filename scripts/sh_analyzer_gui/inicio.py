@@ -48,4 +48,4 @@ def main(argv: list[str] | None = None) -> int:
         return abrir(argv, carregamento=carregamento)
     finally:
         if carregamento is not None:
-            carregamento.terminar()           # um erro antes da janela: a tela não fica sozinha
+            carregamento.terminar()  # um erro antes da janela: a tela não fica sozinha

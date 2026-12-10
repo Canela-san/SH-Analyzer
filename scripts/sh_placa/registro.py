@@ -29,14 +29,14 @@ LIMITE = 2000
 class Entrada:
     """Um comando (``tipo="comando"``) ou um fato da conexão (``tipo="conexao"``, sem ``comando``)."""
 
-    inicio: float                 # time.time()
-    destino: str                  # "debian@192.168.6.2"
+    inicio: float  # time.time()
+    destino: str  # "debian@192.168.6.2"
     tipo: str
-    descricao: str                # para pessoas: "agente: estado"
-    comando: str = ""             # exatamente o que rodou na placa
+    descricao: str  # para pessoas: "agente: estado"
+    comando: str = ""  # exatamente o que rodou na placa
     duracao_s: float = 0.0
-    codigo: int | None = None     # None: não terminou (caiu, tempo esgotado, cancelado) ou não é um comando
-    falha: str = ""               # por que não terminou
+    codigo: int | None = None  # None: não terminou (caiu, tempo esgotado, cancelado) ou não é um comando
+    falha: str = ""  # por que não terminou
 
     @property
     def hora(self) -> str:
@@ -70,7 +70,7 @@ class RegistroDeAtividade:
         for ouvinte in ouvintes:
             try:
                 ouvinte(entrada)
-            except Exception:                    # um ouvinte com defeito não impede o registro nem os outros
+            except Exception:  # um ouvinte com defeito não impede o registro nem os outros
                 log.exception("um ouvinte do registro de atividade falhou")
 
     def ouvir(self, ouvinte: Callable[[Entrada], object]) -> Callable[[], None]:
@@ -82,6 +82,7 @@ class RegistroDeAtividade:
             with self._trava:
                 if ouvinte in self._ouvintes:
                     self._ouvintes.remove(ouvinte)
+
         return parar
 
     def em_texto(self) -> str:

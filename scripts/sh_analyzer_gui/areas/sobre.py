@@ -27,8 +27,9 @@ URL_DO_GITHUB = f"https://github.com/{USUARIO_DO_GITHUB}"
 URL_DO_REPOSITORIO = f"{URL_DO_GITHUB}/SH-Analyzer"
 URL_DOS_PROBLEMAS = f"{URL_DO_REPOSITORIO}/issues"
 LICENCA = "PolyForm Noncommercial 1.0.0"
-PROJETO = ("Iniciação Científica na Unicamp (FAPESP, processo 2025/22891-1), orientada pelo Prof. Dr. José Antenor "
-           "Pomilio.")
+PROJETO = (
+    "Iniciação Científica na Unicamp (FAPESP, processo 2025/22891-1), orientada pelo Prof. Dr. José Antenor Pomilio."
+)
 TITULO_DA_CITACAO = "SH-Analyzer: aquisição e análise de supraharmônicos com BeagleBone Black (PRU) e ADS8688"
 BIBLIOTECAS = ("PySide6", "pyqtgraph", "numpy", "scipy", "matplotlib", "h5py", "asyncssh")
 
@@ -59,24 +60,28 @@ def _versao_de(pacote: str) -> str:
 
 def informacoes_do_sistema(versao_: str) -> str:
     """As versões que um relato de problema precisa: o aplicativo, o sistema, o Python, o Qt e as bibliotecas."""
-    linhas = [f"SH-Analyzer {versao_}",
-              f"Sistema: {platform.system()} {platform.release()} ({platform.machine()})",
-              f"Python: {platform.python_version()} ({sys.executable})",
-              f"Qt: {qVersion()} (plataforma {QGuiApplication.platformName() or '—'})"]
+    linhas = [
+        f"SH-Analyzer {versao_}",
+        f"Sistema: {platform.system()} {platform.release()} ({platform.machine()})",
+        f"Python: {platform.python_version()} ({sys.executable})",
+        f"Qt: {qVersion()} (plataforma {QGuiApplication.platformName() or '—'})",
+    ]
     linhas += [f"{nome}: {_versao_de(nome)}" for nome in BIBLIOTECAS]
     return "\n".join(linhas)
 
 
-def _rotulo(texto: str, nome: str | None = None, *, tamanho: str | None = None, negrito: bool = False,
-            secundario: bool = False) -> QLabel:
+def _rotulo(
+    texto: str, nome: str | None = None, *, tamanho: str | None = None, negrito: bool = False, secundario: bool = False
+) -> QLabel:
     rotulo = QLabel(texto)
     if nome:
         rotulo.setObjectName(nome)
     elif secundario:
         rotulo.setObjectName("subtitulo_inspetor")
     rotulo.setWordWrap(True)
-    rotulo.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse
-                                   | Qt.TextInteractionFlag.LinksAccessibleByMouse)
+    rotulo.setTextInteractionFlags(
+        Qt.TextInteractionFlag.TextSelectableByMouse | Qt.TextInteractionFlag.LinksAccessibleByMouse
+    )
     if tamanho or negrito:
         fonte = rotulo.font()
         if tamanho:
@@ -102,9 +107,14 @@ class PaginaSobre(QWidget):
         icone.setFixedSize(64, 64)
         nome = _rotulo("SH-Analyzer", "nome_sobre", tamanho="tela", negrito=True)
         self.rotulo_versao = _rotulo(self.tr("Versão {}").format(self.versao), "versao_sobre", negrito=True)
-        resumo = _rotulo(self.tr("A aquisição e a análise de supraharmônicos (2 a 150 kHz) com a BeagleBone Black: "
-                                 "a captura pela PRU, as vistas de tempo e de frequência, a qualidade de energia e "
-                                 "as figuras para publicação."), secundario=True)
+        resumo = _rotulo(
+            self.tr(
+                "A aquisição e a análise de supraharmônicos (2 a 150 kHz) com a BeagleBone Black: "
+                "a captura pela PRU, as vistas de tempo e de frequência, a qualidade de energia e "
+                "as figuras para publicação."
+            ),
+            secundario=True,
+        )
         textos = QVBoxLayout()
         textos.setSpacing(2)
         textos.addWidget(nome)
@@ -123,12 +133,19 @@ class PaginaSobre(QWidget):
         self.creditos.setHorizontalSpacing(16)
         self.creditos.setVerticalSpacing(8)
         self.creditos.setColumnStretch(1, 1)
-        linhas = [(self.tr("Criado por"), AUTOR, "autor_sobre"),
-                  (self.tr("GitHub"), link(URL_DO_GITHUB, f"@{USUARIO_DO_GITHUB}"), "github_sobre"),
-                  (self.tr("Repositório"), link(URL_DO_REPOSITORIO), "repositorio_sobre"),
-                  (self.tr("Projeto"), self.tr(PROJETO), "projeto_sobre"),
-                  (self.tr("Licença"), self.tr("{} (livre para pesquisa, ensino e uso pessoal; o uso comercial pede a "
-                                               "licença do autor)").format(LICENCA), "licenca_sobre")]
+        linhas = [
+            (self.tr("Criado por"), AUTOR, "autor_sobre"),
+            (self.tr("GitHub"), link(URL_DO_GITHUB, f"@{USUARIO_DO_GITHUB}"), "github_sobre"),
+            (self.tr("Repositório"), link(URL_DO_REPOSITORIO), "repositorio_sobre"),
+            (self.tr("Projeto"), self.tr(PROJETO), "projeto_sobre"),
+            (
+                self.tr("Licença"),
+                self.tr(
+                    "{} (livre para pesquisa, ensino e uso pessoal; o uso comercial pede a licença do autor)"
+                ).format(LICENCA),
+                "licenca_sobre",
+            ),
+        ]
         self.rotulos: dict[str, QLabel] = {}
         for k, (titulo, texto, nome_do_rotulo) in enumerate(linhas):
             self.creditos.addWidget(_rotulo(titulo, secundario=True), k, 0, Qt.AlignmentFlag.AlignTop)
@@ -142,8 +159,9 @@ class PaginaSobre(QWidget):
         self.botao_repositorio.clicked.connect(lambda: self._abrir(URL_DO_REPOSITORIO))
         self.botao_problema = Botao(self.tr("Relatar um problema"), "secundario", "alerta")
         self.botao_problema.setObjectName("relatar_problema")
-        self.botao_problema.setToolTip(self.tr("Abre as issues do repositório; cole nelas as informações do sistema "
-                                               "(o botão ao lado as copia)"))
+        self.botao_problema.setToolTip(
+            self.tr("Abre as issues do repositório; cole nelas as informações do sistema (o botão ao lado as copia)")
+        )
         self.botao_problema.clicked.connect(lambda: self._abrir(URL_DOS_PROBLEMAS))
         self.botao_notas = Botao(self.tr("Notas desta versão"), "fantasma", "livro")
         self.botao_notas.setObjectName("notas_da_versao")
@@ -161,8 +179,12 @@ class PaginaSobre(QWidget):
         self.botao_citacao.clicked.connect(self.copiar_citacao)
         self.botao_informacoes = Botao(self.tr("Copiar as informações do sistema"), "fantasma", "copiar")
         self.botao_informacoes.setObjectName("copiar_informacoes")
-        self.botao_informacoes.setToolTip(self.tr("As versões do aplicativo, do sistema, do Python, do Qt e das "
-                                                  "bibliotecas, para colar num relato de problema"))
+        self.botao_informacoes.setToolTip(
+            self.tr(
+                "As versões do aplicativo, do sistema, do Python, do Qt e das "
+                "bibliotecas, para colar num relato de problema"
+            )
+        )
         self.botao_informacoes.clicked.connect(self.copiar_informacoes)
         segunda = QHBoxLayout()
         segunda.setSpacing(8)
@@ -178,8 +200,9 @@ class PaginaSobre(QWidget):
         coluna.addLayout(primeira)
         coluna.addLayout(segunda)
         coluna.addStretch(1)
-        rodape = _rotulo(self.tr("Feito com Python, Qt (PySide6), PyQtGraph, NumPy, SciPy e Matplotlib."),
-                         secundario=True)
+        rodape = _rotulo(
+            self.tr("Feito com Python, Qt (PySide6), PyQtGraph, NumPy, SciPy e Matplotlib."), secundario=True
+        )
         coluna.addWidget(rodape)
 
     def _abrir(self, url: str) -> None:

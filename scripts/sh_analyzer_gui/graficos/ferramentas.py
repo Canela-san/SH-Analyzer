@@ -44,7 +44,7 @@ PASSO, PASSO_DO_CTRL, PASSO_GRANDE = 0.05, 0.1, 0.5
 FATOR_DO_ZOOM = 0.8
 PARADA_DO_HISTORICO_MS = 400
 MAXIMO_DO_HISTORICO = 50
-ALCANCE_DOS_VALORES_PX = 40          # um ponto solto (o XY, a dispersão) só é lido se estiver perto do mouse
+ALCANCE_DOS_VALORES_PX = 40  # um ponto solto (o XY, a dispersão) só é lido se estiver perto do mouse
 
 
 @dataclass(frozen=True)
@@ -64,7 +64,7 @@ def unidade_do_eixo(eixo: pg.AxisItem) -> str:
 def valor_no_eixo(eixo: pg.AxisItem, v: float) -> float:
     """O número que o eixo escreve para a posição ``v`` da caixa (o log desfeito, a escala própria desfeita)."""
     if getattr(eixo, "logMode", False):
-        return 10.0 ** v
+        return 10.0**v
     k, c = getattr(eixo, "conversao", (1.0, 0.0))
     return (v - c) / k
 
@@ -82,7 +82,7 @@ def _cor_do_item(item) -> QColor | None:
             continue
         try:
             return QColor(fazer(valor).color())
-        except (TypeError, ValueError, Exception):     # o PyQtGraph aceita muita coisa; o que ele não aceita, passa
+        except (TypeError, ValueError, Exception):  # o PyQtGraph aceita muita coisa; o que ele não aceita, passa
             continue
     return None
 
@@ -127,8 +127,7 @@ def leituras_padrao(plot: pg.PlotItem, x: float, y: float) -> list[Leitura]:
                 continue
             nome = item.name() if hasattr(item, "name") and item.name() else ""
             texto = f"{texto_no_eixo(eixo_x, xs[i])}  {texto_no_eixo(eixo_y, ys[i])}"
-            saida.append(Leitura(float(xs[i]), float(ys[i]), f"{nome}: {texto}" if nome else texto,
-                                 _cor_do_item(item)))
+            saida.append(Leitura(float(xs[i]), float(ys[i]), f"{nome}: {texto}" if nome else texto, _cor_do_item(item)))
         elif isinstance(item, pg.BarGraphItem):
             o = item.opts
             xs = np.atleast_1d(np.asarray(o.get("x") if o.get("x") is not None else o.get("x0"), dtype=float))
@@ -141,8 +140,9 @@ def leituras_padrao(plot: pg.PlotItem, x: float, y: float) -> list[Leitura]:
                 continue
             i = int(dentro[0])
             altura = float(np.broadcast_to(alturas, xs.shape)[i])
-            saida.append(Leitura(float(xs[i]), altura,
-                                 f"{texto_no_eixo(eixo_x, xs[i])}  {texto_no_eixo(eixo_y, altura)}"))
+            saida.append(
+                Leitura(float(xs[i]), altura, f"{texto_no_eixo(eixo_x, xs[i])}  {texto_no_eixo(eixo_y, altura)}")
+            )
         elif isinstance(item, pg.ImageItem) and item.image is not None:
             leitura = leitura_da_imagem(item, x, y, eixo_x, eixo_y)
             if leitura is not None:
@@ -150,8 +150,9 @@ def leituras_padrao(plot: pg.PlotItem, x: float, y: float) -> list[Leitura]:
     return saida
 
 
-def leitura_do_traco(item: TracoLOD, x: float, eixo_x, eixo_y, nome: str = "", unidade: str | None = None
-                     ) -> Leitura | None:
+def leitura_do_traco(
+    item: TracoLOD, x: float, eixo_x, eixo_y, nome: str = "", unidade: str | None = None
+) -> Leitura | None:
     """O valor de um traço na coluna do mouse: de perto, a amostra; de longe, o mínimo e o máximo da coluna."""
     valor = item.valor_em(x)
     if valor is None:
@@ -169,7 +170,7 @@ def leitura_do_traco(item: TracoLOD, x: float, eixo_x, eixo_y, nome: str = "", u
 
 def leitura_da_imagem(item: pg.ImageItem, x: float, y: float, eixo_x, eixo_y) -> Leitura | None:
     imagem = np.asarray(item.image)
-    if imagem.ndim != 2:                 # uma imagem em cores (a persistência do instrumento) não tem um valor só
+    if imagem.ndim != 2:  # uma imagem em cores (a persistência do instrumento) não tem um valor só
         return None
     r = item.mapRectToParent(item.boundingRect())
     if r.width() <= 0 or r.height() <= 0 or not r.contains(QPointF(x, y)):
@@ -182,8 +183,12 @@ def leitura_da_imagem(item: pg.ImageItem, x: float, y: float, eixo_x, eixo_y) ->
     if not math.isfinite(valor):
         return None
     unidade = str(getattr(item, "unidade_do_valor", ""))
-    return Leitura(x, y, f"{texto_no_eixo(eixo_x, x)}  {texto_no_eixo(eixo_y, y)}  →  "
-                         f"{formatar_si(valor, unidade) if unidade not in ('dB',) else f'{valor:.1f} dB'}")
+    return Leitura(
+        x,
+        y,
+        f"{texto_no_eixo(eixo_x, x)}  {texto_no_eixo(eixo_y, y)}  →  "
+        f"{formatar_si(valor, unidade) if unidade not in ('dB',) else f'{valor:.1f} dB'}",
+    )
 
 
 class _Marcas:
@@ -195,8 +200,8 @@ class _Marcas:
         self.pontos = pg.ScatterPlotItem(size=7, pen=pg.mkPen(None))
         self.pontos.setZValue(59)
         for item in (self.texto, self.pontos):
-            item.sem_valores = True                    # nem os valores os leem,
-            item.so_na_tela = True                     # nem a figura os desenha
+            item.sem_valores = True  # nem os valores os leem,
+            item.so_na_tela = True  # nem a figura os desenha
         for item in (self.texto, self.pontos):
             item.hide()
             plot.addItem(item, ignoreBounds=True)
@@ -215,10 +220,16 @@ class FerramentasDosGraficos(QObject):
 
     gradeMudou = Signal(int)
 
-    def __init__(self, dono: QWidget, *, graficos: Callable[[], Iterable[pg.PlotItem]] | None = None,
-                 andar: Callable[[int, int, bool], bool] | None = None,
-                 ler: Callable[[pg.PlotItem, float, float], list[Leitura] | None] | None = None,
-                 criar: Iterable[str] = ("ajustar", "voltar", "caixa", "valores"), parent: QObject | None = None):
+    def __init__(
+        self,
+        dono: QWidget,
+        *,
+        graficos: Callable[[], Iterable[pg.PlotItem]] | None = None,
+        andar: Callable[[int, int, bool], bool] | None = None,
+        ler: Callable[[pg.PlotItem, float, float], list[Leitura] | None] | None = None,
+        criar: Iterable[str] = ("ajustar", "voltar", "caixa", "valores"),
+        parent: QObject | None = None,
+    ):
         super().__init__(parent or dono)
         self.dono = dono
         self._graficos = graficos
@@ -239,15 +250,22 @@ class FerramentasDosGraficos(QObject):
         self._teclas_cedidas: dict[QAction, list[QKeySequence]] = {}
         criar = set(criar)
 
-        self.acao_grade = self._acao(self.tr("Grade"), "G", marcavel=True, icone="grade",
-                                     dica=self.tr("A grade de leitura (G): as linhas horizontais, depois também as "
-                                                  "verticais, depois desligada"))
+        self.acao_grade = self._acao(
+            self.tr("Grade"),
+            "G",
+            marcavel=True,
+            icone="grade",
+            dica=self.tr("A grade de leitura (G): as linhas horizontais, depois também as verticais, depois desligada"),
+        )
         self.acao_grade.triggered.connect(lambda _=False: self.ciclar_grade())
         self.menu_da_grade = QMenu(dono)
         grupo = QActionGroup(self.menu_da_grade)
         self.acoes_da_grade: dict[int, QAction] = {}
-        for modo, texto in ((DESLIGADA, self.tr("Sem a grade")), (HORIZONTAIS, self.tr("Linhas horizontais")),
-                            (COMPLETA, self.tr("Horizontais e verticais"))):
+        for modo, texto in (
+            (DESLIGADA, self.tr("Sem a grade")),
+            (HORIZONTAIS, self.tr("Linhas horizontais")),
+            (COMPLETA, self.tr("Horizontais e verticais")),
+        ):
             a = self.menu_da_grade.addAction(texto)
             a.setCheckable(True)
             a.setChecked(modo == DESLIGADA)
@@ -257,23 +275,34 @@ class FerramentasDosGraficos(QObject):
 
         self.acao_valores = None
         if "valores" in criar:
-            self.acao_valores = self._acao(self.tr("Valores"), "V", marcavel=True, icone="mira",
-                                           dica=self.tr("Mostrar os valores sob o mouse (V)"))
+            self.acao_valores = self._acao(
+                self.tr("Valores"), "V", marcavel=True, icone="mira", dica=self.tr("Mostrar os valores sob o mouse (V)")
+            )
             self.acao_valores.toggled.connect(self.ligar_valores)
         self.acao_ajustar = None
         if "ajustar" in criar:
-            self.acao_ajustar = self._acao(self.tr("Ajustar tudo"), "F", icone="expandir",
-                                           dica=self.tr("Ajustar tudo (F)"))
+            self.acao_ajustar = self._acao(
+                self.tr("Ajustar tudo"), "F", icone="expandir", dica=self.tr("Ajustar tudo (F)")
+            )
             self.acao_ajustar.triggered.connect(lambda _=False: self.ajustar())
         self.acao_voltar = None
         if "voltar" in criar:
-            self.acao_voltar = self._acao(self.tr("Voltar o zoom"), Qt.Key.Key_Backspace, icone="desfazer",
-                                          dica=self.tr("Voltar ao zoom anterior (Backspace)"))
+            self.acao_voltar = self._acao(
+                self.tr("Voltar o zoom"),
+                Qt.Key.Key_Backspace,
+                icone="desfazer",
+                dica=self.tr("Voltar ao zoom anterior (Backspace)"),
+            )
             self.acao_voltar.triggered.connect(lambda _=False: self.voltar())
         self.acao_caixa = None
         if "caixa" in criar:
-            self.acao_caixa = self._acao(self.tr("Zoom em caixa"), "Z", marcavel=True, icone="zoom",
-                                         dica=self.tr("Zoom em caixa (Z e arrastar; Esc desarma)"))
+            self.acao_caixa = self._acao(
+                self.tr("Zoom em caixa"),
+                "Z",
+                marcavel=True,
+                icone="zoom",
+                dica=self.tr("Zoom em caixa (Z e arrastar; Esc desarma)"),
+            )
             self.acao_caixa.toggled.connect(self.armar_caixa)
 
         self.acoes_das_setas: list[QAction] = []
@@ -282,13 +311,21 @@ class FerramentasDosGraficos(QObject):
                 a = self._acao("", prefixo + seta)
                 a.triggered.connect(lambda _=False, x=dx, y=dy, g=grande, c=ctrl: self.seta(x, y, g, ctrl=c))
                 self.acoes_das_setas.append(a)
-        mais = [QKeySequence(Qt.Key.Key_Plus), QKeySequence(Qt.Key.Key_Equal),
-                QKeySequence(QKeyCombination(Qt.KeyboardModifier.KeypadModifier, Qt.Key.Key_Plus))]
-        menos = [QKeySequence(Qt.Key.Key_Minus),
-                 QKeySequence(QKeyCombination(Qt.KeyboardModifier.KeypadModifier, Qt.Key.Key_Minus))]
-        for teclas, fator, eixo in ((mais, FATOR_DO_ZOOM, "x"), (menos, 1 / FATOR_DO_ZOOM, "x"),
-                                    (["Alt++", "Alt+=", "Alt+Shift+="], FATOR_DO_ZOOM, "y"),
-                                    (["Alt+-"], 1 / FATOR_DO_ZOOM, "y")):
+        mais = [
+            QKeySequence(Qt.Key.Key_Plus),
+            QKeySequence(Qt.Key.Key_Equal),
+            QKeySequence(QKeyCombination(Qt.KeyboardModifier.KeypadModifier, Qt.Key.Key_Plus)),
+        ]
+        menos = [
+            QKeySequence(Qt.Key.Key_Minus),
+            QKeySequence(QKeyCombination(Qt.KeyboardModifier.KeypadModifier, Qt.Key.Key_Minus)),
+        ]
+        for teclas, fator, eixo in (
+            (mais, FATOR_DO_ZOOM, "x"),
+            (menos, 1 / FATOR_DO_ZOOM, "x"),
+            (["Alt++", "Alt+=", "Alt+Shift+="], FATOR_DO_ZOOM, "y"),
+            (["Alt+-"], 1 / FATOR_DO_ZOOM, "y"),
+        ):
             a = self._acao("")
             a.setShortcuts([QKeySequence(t) if isinstance(t, str) else t for t in teclas])
             a.triggered.connect(lambda _=False, f=fator, e=eixo: self.zoom(f, e))
@@ -298,8 +335,9 @@ class FerramentasDosGraficos(QObject):
 
     # ------------------------------------------------------------------ as ações
 
-    def _acao(self, texto: str, tecla=None, *, marcavel: bool = False, icone: str | None = None,
-              dica: str | None = None) -> QAction:
+    def _acao(
+        self, texto: str, tecla=None, *, marcavel: bool = False, icone: str | None = None, dica: str | None = None
+    ) -> QAction:
         a = QAction(texto, self.dono)
         if tecla is not None:
             a.setShortcut(QKeySequence(tecla))
@@ -437,8 +475,11 @@ class FerramentasDosGraficos(QObject):
             marcas.esconder()
             return []
         t = aparencia().tema
-        marcas.pontos.setData([lt.x for lt in leituras], [lt.y for lt in leituras],
-                              brush=[pg.mkBrush(lt.cor if lt.cor is not None else QColor(t.acento)) for lt in leituras])
+        marcas.pontos.setData(
+            [lt.x for lt in leituras],
+            [lt.y for lt in leituras],
+            brush=[pg.mkBrush(lt.cor if lt.cor is not None else QColor(t.acento)) for lt in leituras],
+        )
         marcas.texto.setText("\n".join(lt.texto for lt in leituras))
         (x0, x1), (y0, y1) = plot.getViewBox().viewRange()
         marcas.texto.setAnchor((1 if ponto.x() > (x0 + x1) / 2 else 0, 0 if ponto.y() > (y0 + y1) / 2 else 1))
@@ -468,7 +509,7 @@ class FerramentasDosGraficos(QObject):
 
     def ajustar(self) -> None:
         caixas = [plot.getViewBox() for plot in self.graficos()]
-        saltar(caixas, lambda: [vb.autoRange(padding=0.02) for vb in caixas])          # MOV-06
+        saltar(caixas, lambda: [vb.autoRange(padding=0.02) for vb in caixas])  # MOV-06
 
     def _faixa_mudou(self, *_) -> None:
         if isValid(self):
@@ -492,8 +533,13 @@ class FerramentasDosGraficos(QObject):
             return False
         self.historico.pop()
         anterior = {vb: faixas for vb, faixas in self.historico[-1].items() if isValid(vb)}
-        saltar(anterior, lambda: [vb.setRange(xRange=x, yRange=y, padding=0)                  # MOV-06
-                                  for vb, (x, y) in anterior.items()])
+        saltar(
+            anterior,
+            lambda: [
+                vb.setRange(xRange=x, yRange=y, padding=0)  # MOV-06
+                for vb, (x, y) in anterior.items()
+            ],
+        )
         self._parada.stop()
         return True
 
@@ -501,7 +547,7 @@ class FerramentasDosGraficos(QObject):
         """Arma o zoom em caixa nas caixas da vista (o próximo arrasto com o botão esquerdo desenha a caixa); um
         zoom feito desarma."""
         if self.acao_caixa is not None and self.acao_caixa.isChecked() != armado:
-            self.acao_caixa.setChecked(armado)           # volta aqui pelo toggled
+            self.acao_caixa.setChecked(armado)  # volta aqui pelo toggled
             return
         for vb in self._caixas_armadas:
             if not isValid(vb):
@@ -560,10 +606,17 @@ class FerramentasDosGraficos(QObject):
         (x0, x1), (y0, y1) = vb.viewRange()
         centro = pg.Point((x0 + x1) / 2, (y0 + y1) / 2)
         if eixo == "x":
-            saltar([vb], lambda: vb.scaleBy(x=fator, center=centro))                        # MOV-06
+            saltar([vb], lambda: vb.scaleBy(x=fator, center=centro))  # MOV-06
         else:
             saltar([vb], lambda: vb.scaleBy(y=fator, center=centro))
 
 
-__all__ = ["FerramentasDosGraficos", "Leitura", "leitura_da_imagem", "leitura_do_traco", "leituras_padrao",
-           "texto_no_eixo", "valor_no_eixo"]
+__all__ = [
+    "FerramentasDosGraficos",
+    "Leitura",
+    "leitura_da_imagem",
+    "leitura_do_traco",
+    "leituras_padrao",
+    "texto_no_eixo",
+    "valor_no_eixo",
+]

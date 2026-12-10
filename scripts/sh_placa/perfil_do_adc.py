@@ -25,13 +25,13 @@ class PerfilDoADC:
     nome: str
     bits: int
     canais: int
-    faixas_v: tuple[float, ...]            # as totais, na ordem dos códigos do firmware
+    faixas_v: tuple[float, ...]  # as totais, na ordem dos códigos do firmware
     faixa_padrao_v: float
-    taxa_maxima_total_hz: int              # o conversor inteiro (multiplexado: dividida entre os canais)
+    taxa_maxima_total_hz: int  # o conversor inteiro (multiplexado: dividida entre os canais)
     taxa_maxima_por_canal_hz: int
-    simultaneo: bool                       # todos os canais no mesmo instante (sem o atraso entre eles)
-    filtro_hz: tuple[float, ...]           # o anti-aliasing interno (as opções, quando há mais de uma)
-    no_firmware: bool                      # o ler_adc.c sabe ler este conversor
+    simultaneo: bool  # todos os canais no mesmo instante (sem o atraso entre eles)
+    filtro_hz: tuple[float, ...]  # o anti-aliasing interno (as opções, quando há mais de uma)
+    no_firmware: bool  # o ler_adc.c sabe ler este conversor
 
     def lsb_v(self, faixa_v: float) -> float:
         """O passo de um código na faixa total ``faixa_v``."""
@@ -45,22 +45,55 @@ class PerfilDoADC:
     @property
     def descricao(self) -> str:
         modo = "simultâneos" if self.simultaneo else "multiplexados"
-        taxa = (f"{self.taxa_maxima_por_canal_hz // 1000} kS/s por canal" if self.simultaneo
-                else f"{self.taxa_maxima_total_hz // 1000} kS/s no total")
+        taxa = (
+            f"{self.taxa_maxima_por_canal_hz // 1000} kS/s por canal"
+            if self.simultaneo
+            else f"{self.taxa_maxima_total_hz // 1000} kS/s no total"
+        )
         return f"{self.nome}: {self.bits} bits, {self.canais} canais {modo}, {taxa}"
 
 
 ADS8688 = PerfilDoADC(
-    "ads8688", "ADS8688", 16, 8, tuple(FAIXAS_ADC_TOTAL_V[k] for k in sorted(FAIXAS_ADC_TOTAL_V)), 20.48,
-    500_000, 500_000, False, (15_000.0,), True)
+    "ads8688",
+    "ADS8688",
+    16,
+    8,
+    tuple(FAIXAS_ADC_TOTAL_V[k] for k in sorted(FAIXAS_ADC_TOTAL_V)),
+    20.48,
+    500_000,
+    500_000,
+    False,
+    (15_000.0,),
+    True,
+)
 
 AD7606C_16 = PerfilDoADC(
-    "ad7606c-16", "AD7606C-16", 16, 8, (25.0, 20.0, 12.5, 10.0, 5.0), 20.0, 8_000_000, 1_000_000, True,
-    (25_000.0, 220_000.0), False)
+    "ad7606c-16",
+    "AD7606C-16",
+    16,
+    8,
+    (25.0, 20.0, 12.5, 10.0, 5.0),
+    20.0,
+    8_000_000,
+    1_000_000,
+    True,
+    (25_000.0, 220_000.0),
+    False,
+)
 
 AD7606C_18 = PerfilDoADC(
-    "ad7606c-18", "AD7606C-18", 18, 8, (25.0, 20.0, 12.5, 10.0, 5.0), 20.0, 8_000_000, 1_000_000, True,
-    (25_000.0, 220_000.0), False)
+    "ad7606c-18",
+    "AD7606C-18",
+    18,
+    8,
+    (25.0, 20.0, 12.5, 10.0, 5.0),
+    20.0,
+    8_000_000,
+    1_000_000,
+    True,
+    (25_000.0, 220_000.0),
+    False,
+)
 
 PERFIS = {p.id: p for p in (ADS8688, AD7606C_16, AD7606C_18)}
 PERFIL_DA_PLACA = ADS8688

@@ -20,15 +20,33 @@ if TYPE_CHECKING:
 def _eixos_do_plano(plano: _Plano, figura: Figura, textos: dict) -> EixosDoPainel | None:
     if plano.tipo == "tempo":
         um = plano.faixas[0] if len(plano.faixas) == 1 else None
-        por_faixa = tuple((f.numero, f.limites_y, f.unidade,
-                           _nome_da_grandeza(f.unidade, f.grandeza, figura.idioma, textos)) for f in plano.faixas)
-        return EixosDoPainel("tempo", plano.janela, "s", textos["tempo"], um.limites_y if um else None,
-                             um.unidade if um else "", por_faixa[0][3] if um else "", len(plano.faixas),
-                             por_faixa=por_faixa)
+        por_faixa = tuple(
+            (f.numero, f.limites_y, f.unidade, _nome_da_grandeza(f.unidade, f.grandeza, figura.idioma, textos))
+            for f in plano.faixas
+        )
+        return EixosDoPainel(
+            "tempo",
+            plano.janela,
+            "s",
+            textos["tempo"],
+            um.limites_y if um else None,
+            um.unidade if um else "",
+            por_faixa[0][3] if um else "",
+            len(plano.faixas),
+            por_faixa=por_faixa,
+        )
     if plano.tipo == "espectro":
-        return EixosDoPainel("espectro", plano.janela, "Hz", textos["frequencia"], plano.limites_y, plano.rotulo_y,
-                             textos["nivel"], log=plano.log,
-                             por_faixa=((0, plano.limites_y, plano.rotulo_y, textos["nivel"]),))
+        return EixosDoPainel(
+            "espectro",
+            plano.janela,
+            "Hz",
+            textos["frequencia"],
+            plano.limites_y,
+            plano.rotulo_y,
+            textos["nivel"],
+            log=plano.log,
+            por_faixa=((0, plano.limites_y, plano.rotulo_y, textos["nivel"]),),
+        )
     return None
 
 
@@ -62,7 +80,7 @@ def _extremos(e, eixo: str) -> tuple[float, float] | None:
         if isinstance(a, Linha):
             valores.append(np.asarray(a.x if eixo == "x" else a.y, dtype=float))
         elif isinstance(a, Barras) and not a.horizontais:
-            valores += ([a.x0, a.x0 + a.largura] if eixo == "x" else [a.base, a.base + a.altura])
+            valores += [a.x0, a.x0 + a.largura] if eixo == "x" else [a.base, a.base + a.altura]
     if not valores:
         return None
     tudo = np.concatenate([np.ravel(v) for v in valores])
@@ -120,5 +138,8 @@ def _eixo_de_cima(eixo, painel: Painel, fator_x: float, figura: Figura) -> None:
     em_cima.xaxis.set_major_formatter(_NumerosDoIdioma(figura.separador_decimal))
     eixo.tick_params(axis="x", which="both", top=False)
     ingles = figura.idioma == "en"
-    em_cima.set_xlabel(("Harmonic order ({} Hz)" if ingles else "Ordem harmônica ({} Hz)").format(
-        painel.eixo_de_cima.removeprefix("ordem_")))
+    em_cima.set_xlabel(
+        ("Harmonic order ({} Hz)" if ingles else "Ordem harmônica ({} Hz)").format(
+            painel.eixo_de_cima.removeprefix("ordem_")
+        )
+    )

@@ -39,8 +39,21 @@ from ...tema.movimento import AparecerEsmaecendo
 from ...tema.tokens import cor_do_traco
 
 TRECHOS = ((None, "A captura inteira"), (60.0, "Os primeiros 60 s"), (600.0, "Os primeiros 10 min"))
-COLUNAS = ("Início", "Arquivo", "Canal", "Duração", "Integridade", "Frequência", "RMS", "THD (P95)",
-           "2 a 9 kHz (P95)", "9 a 150 kHz (P95)", "Maior banda", "Eventos", "Marcadas")
+COLUNAS = (
+    "Início",
+    "Arquivo",
+    "Canal",
+    "Duração",
+    "Integridade",
+    "Frequência",
+    "RMS",
+    "THD (P95)",
+    "2 a 9 kHz (P95)",
+    "9 a 150 kHz (P95)",
+    "Maior banda",
+    "Eventos",
+    "Marcadas",
+)
 
 
 class DialogoDoLote(AparecerEsmaecendo, QDialog):
@@ -57,9 +70,13 @@ class DialogoDoLote(AparecerEsmaecendo, QDialog):
         self.linhas: list[lote.LinhaDoLote] = []
         self._tarefa = None
 
-        explicacao = QLabel(self.tr("Os mesmos índices em cada captura de uma pasta (e das subpastas: as sessões de "
-                                    "vários dias), no canal sem transformações: a qualidade da IEC 61000-4-30, a maior "
-                                    "banda da IEC 61000-4-7 e os eventos. Um duplo clique abre a captura."))
+        explicacao = QLabel(
+            self.tr(
+                "Os mesmos índices em cada captura de uma pasta (e das subpastas: as sessões de "
+                "vários dias), no canal sem transformações: a qualidade da IEC 61000-4-30, a maior "
+                "banda da IEC 61000-4-7 e os eventos. Um duplo clique abre a captura."
+            )
+        )
         explicacao.setWordWrap(True)
         explicacao.setObjectName("subtitulo_inspetor")
         self.pasta = QLineEdit(str(pasta) if pasta else "")
@@ -98,8 +115,9 @@ class DialogoDoLote(AparecerEsmaecendo, QDialog):
             self.coluna.addItem(self.tr(nome), chave)
         self.coluna.setCurrentIndex(self.coluna.findData("thd_p95"))
         self.coluna.currentIndexChanged.connect(lambda _i: self._desenhar())
-        self.grafico = pg.PlotWidget(axisItems={"bottom": pg.DateAxisItem(orientation="bottom"),
-                                                "left": EixoDoTema("left")})
+        self.grafico = pg.PlotWidget(
+            axisItems={"bottom": pg.DateAxisItem(orientation="bottom"), "left": EixoDoTema("left")}
+        )
         self.grafico.setObjectName("grafico_do_lote")
         self.grafico.setMenuEnabled(False)
         self.grafico.hideButtons()
@@ -174,8 +192,13 @@ class DialogoDoLote(AparecerEsmaecendo, QDialog):
         self.andamento.setValue(0)
         self.andamento.show()
         self._tarefa = self.tarefas.iniciar(
-            self.tr("Análise em lote de {}").format(pasta.name), trabalho, "lote", pesada=True,
-            ao_terminar=self._terminou, ao_progredir=lambda _t, f: self.andamento.setValue(int(1000 * f)))
+            self.tr("Análise em lote de {}").format(pasta.name),
+            trabalho,
+            "lote",
+            pesada=True,
+            ao_terminar=self._terminou,
+            ao_progredir=lambda _t, f: self.andamento.setValue(int(1000 * f)),
+        )
         return self._tarefa
 
     def _terminou(self, tarefa) -> None:
@@ -210,14 +233,22 @@ class DialogoDoLote(AparecerEsmaecendo, QDialog):
         for k, linha in enumerate(self.linhas):
             u = linha.unidade
             valores = [
-                linha.inicio.astimezone().strftime("%d/%m/%Y %H:%M:%S") if linha.inicio else "—", self._nome(linha),
+                linha.inicio.astimezone().strftime("%d/%m/%Y %H:%M:%S") if linha.inicio else "—",
+                self._nome(linha),
                 f"{linha.canal} ({linha.grandeza})" if linha.canal >= 0 else "—",
-                formatar_duracao(linha.duracao_s) if math.isfinite(linha.duracao_s) else "—", linha.integridade,
-                _si(linha.frequencia_hz, "Hz", 6), _si(linha.rms, u, 4), _si(100 * linha.thd_p95, "%", 3),
-                _si(linha.supra_2_9k_p95, u, 3), _si(linha.supra_9_150k_p95, u, 3),
-                "—" if math.isnan(linha.banda_maior_hz) else
-                f"{formatar_si(linha.banda_maior_hz, 'Hz', 4)}: {formatar_si(linha.banda_maior_p95, u, 3)}",
-                str(linha.eventos), str(linha.marcadas)]
+                formatar_duracao(linha.duracao_s) if math.isfinite(linha.duracao_s) else "—",
+                linha.integridade,
+                _si(linha.frequencia_hz, "Hz", 6),
+                _si(linha.rms, u, 4),
+                _si(100 * linha.thd_p95, "%", 3),
+                _si(linha.supra_2_9k_p95, u, 3),
+                _si(linha.supra_9_150k_p95, u, 3),
+                "—"
+                if math.isnan(linha.banda_maior_hz)
+                else f"{formatar_si(linha.banda_maior_hz, 'Hz', 4)}: {formatar_si(linha.banda_maior_p95, u, 3)}",
+                str(linha.eventos),
+                str(linha.marcadas),
+            ]
             for c, texto in enumerate(valores):
                 item = QTableWidgetItem(texto)
                 if c >= 5:
@@ -262,8 +293,16 @@ class DialogoDoLote(AparecerEsmaecendo, QDialog):
         t = aparencia().tema
         for k, (serie, (x, y)) in enumerate(self.series(chave).items()):
             cor = QColor(cor_do_traco(k, t)[0])
-            self.grafico.plot(x, y, name=serie, pen=pg.mkPen(cor, width=1.5), symbol="o", symbolSize=6,
-                              symbolBrush=cor, symbolPen=None)
+            self.grafico.plot(
+                x,
+                y,
+                name=serie,
+                pen=pg.mkPen(cor, width=1.5),
+                symbol="o",
+                symbolSize=6,
+                symbolBrush=cor,
+                symbolPen=None,
+            )
 
     def _abrir_linha(self, linha: int, _coluna: int) -> None:
         if 0 <= linha < len(self.linhas) and Path(self.linhas[linha].caminho).exists():
@@ -274,14 +313,16 @@ class DialogoDoLote(AparecerEsmaecendo, QDialog):
             return None
         if caminho is None:
             pasta = self.pasta.text().strip() or str(Path.home())
-            caminho = self.dialogos.salvar_arquivo(self.tr("Exportar o lote"), "CSV (*.csv)",
-                                                   str(Path(pasta) / f"lote-{datetime.date.today():%Y%m%d}.csv"))
+            caminho = self.dialogos.salvar_arquivo(
+                self.tr("Exportar o lote"), "CSV (*.csv)", str(Path(pasta) / f"lote-{datetime.date.today():%Y%m%d}.csv")
+            )
             if caminho is None:
                 return None
         caminho = Path(caminho)
         decimal = separador_decimal()
-        caminho.write_text(lote.em_csv(self.linhas, separador=";" if decimal == "," else ",", decimal=decimal),
-                           encoding="utf-8")
+        caminho.write_text(
+            lote.em_csv(self.linhas, separador=";" if decimal == "," else ",", decimal=decimal), encoding="utf-8"
+        )
         self.estado.setText(self.tr("Exportado: {}").format(caminho.name))
         return caminho
 

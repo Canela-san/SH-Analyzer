@@ -35,9 +35,9 @@ def frase(texto: str) -> str:
 
 @dataclass(frozen=True)
 class Resumo:
-    nivel: str          # o do chip da barra superior: sem_placa, conectando, conectada, atencao ou erro
-    titulo: str         # curto: "BeagleBone Black · USB", "Conectando…", "Sem conexão"
-    detalhe: str        # a frase do que está acontecendo
+    nivel: str  # o do chip da barra superior: sem_placa, conectando, conectada, atencao ou erro
+    titulo: str  # curto: "BeagleBone Black · USB", "Conectando…", "Sem conexão"
+    detalhe: str  # a frase do que está acontecendo
 
 
 def nome_da_placa(conexao: ConexaoDaPlaca) -> str:
@@ -50,7 +50,7 @@ def nome_da_placa(conexao: ConexaoDaPlaca) -> str:
 
 
 def caminho_curto(conexao: ConexaoDaPlaca) -> str:
-    """"USB", "LAN", "WAN", "simulador"; num endereço digitado, o host."""
+    """ "USB", "LAN", "WAN", "simulador"; num endereço digitado, o host."""
     tipo = conexao.tipo_do_caminho
     if tipo in CAMINHOS_CURTOS:
         return CAMINHOS_CURTOS[tipo]
@@ -64,40 +64,60 @@ def resumo(conexao: ConexaoDaPlaca) -> Resumo:
         return Resumo("conectando", traduzir("Conectando…"), traduzir("Conectando a {}…").format(alvo))
     if estado == "confirmar_host":
         pedido = conexao.destino_pedido or conexao.destino
-        return Resumo("conectando", traduzir("Conectando…"),
-                      traduzir("A primeira conexão com {}: confira a impressão digital.").format(pedido.conta))
+        return Resumo(
+            "conectando",
+            traduzir("Conectando…"),
+            traduzir("A primeira conexão com {}: confira a impressão digital.").format(pedido.conta),
+        )
     if estado == "pedir_senha":
         pedido = conexao.destino_pedido or conexao.destino
         return Resumo("conectando", traduzir("Conectando…"), traduzir("{} pede a senha.").format(pedido.conta))
     if estado == "conectada" and conexao.simulada:
-        return Resumo("conectada", traduzir("Simulador"), traduzir("Conectada ao simulador ({}), neste computador.").format(
-            titulo_do_cenario(conexao)))
+        return Resumo(
+            "conectada",
+            traduzir("Simulador"),
+            traduzir("Conectada ao simulador ({}), neste computador.").format(titulo_do_cenario(conexao)),
+        )
     if estado == "conectada":
         nome = nome_da_placa(conexao)
-        return Resumo("conectada", f"{nome} · {caminho_curto(conexao)}", traduzir("Conectada a {} ({}).").format(nome, alvo))
+        return Resumo(
+            "conectada", f"{nome} · {caminho_curto(conexao)}", traduzir("Conectada a {} ({}).").format(nome, alvo)
+        )
     if estado == "reconectando" and conexao.queda_esperada == "reinicio":
-        return Resumo("atencao", traduzir("Reiniciando…"),
-                      traduzir("{} está reiniciando: a conexão volta sozinha.").format(nome_da_placa(conexao)))
+        return Resumo(
+            "atencao",
+            traduzir("Reiniciando…"),
+            traduzir("{} está reiniciando: a conexão volta sozinha.").format(nome_da_placa(conexao)),
+        )
     if estado == "desligando":
-        return Resumo("atencao", traduzir("Desligando…"),
-                      traduzir("Esperando {} desligar: ainda não a tire da tomada.").format(nome_da_placa(conexao)))
+        return Resumo(
+            "atencao",
+            traduzir("Desligando…"),
+            traduzir("Esperando {} desligar: ainda não a tire da tomada.").format(nome_da_placa(conexao)),
+        )
     if estado == "desconectada" and conexao.desligada:
         return Resumo("sem_placa", traduzir("Desligada"), traduzir("A placa desligou: já pode tirar da tomada."))
     if estado == "reconectando":
-        return Resumo("atencao", traduzir("Reconectando…"),
-                      traduzir("A conexão com {} caiu; tentando de novo sozinho.").format(nome_da_placa(conexao)))
+        return Resumo(
+            "atencao",
+            traduzir("Reconectando…"),
+            traduzir("A conexão com {} caiu; tentando de novo sozinho.").format(nome_da_placa(conexao)),
+        )
     if estado == "bloqueada":
         bloqueio = conexao.bloqueio
         conta = bloqueio.destino.conta if bloqueio is not None else alvo
-        return Resumo("erro", traduzir("Bloqueada"),
-                      traduzir("A chave de host de {} mudou: a conexão foi bloqueada.").format(conta))
+        return Resumo(
+            "erro",
+            traduzir("Bloqueada"),
+            traduzir("A chave de host de {} mudou: a conexão foi bloqueada.").format(conta),
+        )
     if estado == "falhou":
         return Resumo("erro", traduzir("Sem conexão"), frase(conexao.motivo) or traduzir("A conexão falhou."))
     return Resumo("sem_placa", traduzir("Sem placa"), traduzir("Nenhuma placa conectada."))
 
 
 def titulo_do_cenario(conexao: ConexaoDaPlaca) -> str:
-    """"Rede de 60 Hz com supraharmônicos": o cenário do simulador conectado (vazio numa placa de verdade)."""
+    """ "Rede de 60 Hz com supraharmônicos": o cenário do simulador conectado (vazio numa placa de verdade)."""
     cenario = CENARIOS.get(conexao.cenario or "")
     return traduzir(cenario.titulo) if cenario is not None else ""
 
@@ -111,7 +131,7 @@ def texto_da_vazao(bytes_s: float) -> str:
 
 
 def texto_do_enlace(conexao: ConexaoDaPlaca) -> str:
-    """"latência 1 ms · 6,3 MB/s"; enquanto mede, "medindo o enlace…"; no simulador, "neste computador"."""
+    """ "latência 1 ms · 6,3 MB/s"; enquanto mede, "medindo o enlace…"; no simulador, "neste computador"."""
     if conexao.simulada:
         return traduzir("neste computador")
     if conexao.medindo_enlace:
@@ -144,7 +164,7 @@ def hora(instante: float) -> str:
 
 
 def ha_quanto(instante: float | None, agora: float | None = None) -> str:
-    """"agora", "há 5 min", "há 3 h", "há 2 dias", "em 12/11"; "nunca" sem instante."""
+    """ "agora", "há 5 min", "há 3 h", "há 2 dias", "em 12/11"; "nunca" sem instante."""
     if not instante:
         return traduzir("nunca")
     agora = time.time() if agora is None else agora

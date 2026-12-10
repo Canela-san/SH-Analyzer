@@ -73,16 +73,25 @@ def carregador_de_perfis() -> Callable[[str], object]:
     return carregar
 
 
-def contexto_do_canal(canal: api.CanalDaCaptura, media: float | None = None,
-                      carregar_perfil: Callable[[str], object] | None = None, *,
-                      captura: api.Captura | None = None) -> ContextoDaCadeia:
+def contexto_do_canal(
+    canal: api.CanalDaCaptura,
+    media: float | None = None,
+    carregar_perfil: Callable[[str], object] | None = None,
+    *,
+    captura: api.Captura | None = None,
+) -> ContextoDaCadeia:
     """O contexto da cadeia de um traço deste canal: a taxa, o perfil que a captura registra, a média do canal e,
     com a captura, como ler os outros canais dela (a expressão)."""
     ler = None if captura is None else (lambda numero, a, b: api.sinal_do_canal(captura, numero, a, b))
-    return ContextoDaCadeia(canal.taxa_hz, perfil_do_canal=canal.perfil, media=media,
-                            problema_sonda=canal.problema_sonda,
-                            carregar_perfil=carregar_perfil or carregador_de_perfis(),
-                            ler_canal=ler, n_canais=len(captura.canais) if captura is not None else 0)
+    return ContextoDaCadeia(
+        canal.taxa_hz,
+        perfil_do_canal=canal.perfil,
+        media=media,
+        problema_sonda=canal.problema_sonda,
+        carregar_perfil=carregar_perfil or carregador_de_perfis(),
+        ler_canal=ler,
+        n_canais=len(captura.canais) if captura is not None else 0,
+    )
 
 
 def leitor_do_canal(captura: api.Captura, numero: int) -> Callable[[int, int], np.ndarray]:
@@ -90,9 +99,13 @@ def leitor_do_canal(captura: api.Captura, numero: int) -> Callable[[int, int], n
     return lambda a, b: api.sinal_do_canal(captura, numero, a, b)
 
 
-def media_do_canal(canal: api.CanalDaCaptura, *, progresso: Callable[[float], None] | None = None,
-                   cancelado: Callable[[], bool] | None = None,
-                   amostras_por_leitura: int = AMOSTRAS_POR_LEITURA_DA_MEDIA) -> float:
+def media_do_canal(
+    canal: api.CanalDaCaptura,
+    *,
+    progresso: Callable[[float], None] | None = None,
+    cancelado: Callable[[], bool] | None = None,
+    amostras_por_leitura: int = AMOSTRAS_POR_LEITURA_DA_MEDIA,
+) -> float:
     """A média do canal inteiro na unidade física (o "remover o DC"): a soma exata dos códigos (inteiros, num
     acumulador ``float64``, exato até 2⁵³) pela conversão afim do canal. Uma passada pelo arquivo, em pedaços."""
     n = len(canal.amostras)
@@ -126,11 +139,20 @@ def _identidade_do_perfil(perfil) -> str:
 def chave_da_materializacao(chave_da_fonte: str, canal: int, cadeia: Cadeia, contexto: ContextoDaCadeia) -> str:
     """A chave do conteúdo (ver o começo do módulo). Levanta ``api.ErroSHAN`` se um perfil escolhido não abre."""
     ligadas = cadeia.ligadas
-    perfis = [None if (p := e.perfil_usado(contexto)) is None else _identidade_do_perfil(p)
-              for e in ligadas if isinstance(e, CorrecaoSonda)]
-    conteudo = {"formato": FORMATO, "fonte": chave_da_fonte, "canal": canal, "taxa": float(contexto.taxa_hz),
-                "etapas": Cadeia(ligadas).para_lista(), "perfis": perfis,
-                "media": float(contexto.media) if precisa_da_media(cadeia) and contexto.media is not None else None}
+    perfis = [
+        None if (p := e.perfil_usado(contexto)) is None else _identidade_do_perfil(p)
+        for e in ligadas
+        if isinstance(e, CorrecaoSonda)
+    ]
+    conteudo = {
+        "formato": FORMATO,
+        "fonte": chave_da_fonte,
+        "canal": canal,
+        "taxa": float(contexto.taxa_hz),
+        "etapas": Cadeia(ligadas).para_lista(),
+        "perfis": perfis,
+        "media": float(contexto.media) if precisa_da_media(cadeia) and contexto.media is not None else None,
+    }
     texto = json.dumps(conteudo, sort_keys=True, ensure_ascii=True)
     return hashlib.sha256(texto.encode("ascii")).hexdigest()[:32]
 
@@ -151,11 +173,19 @@ class Materializacao:
         return self.piramide.n_amostras
 
 
-def materializar(cadeia: Cadeia, ler: Callable[[int, int], np.ndarray], n_amostras: int,
-                 contexto: ContextoDaCadeia, destino: Path, *, bloco: int = BLOCO_PADRAO,
-                 progresso: Callable[[float], None] | None = None, cancelado: Callable[[], bool] | None = None,
-                 parcial: Callable[[np.ndarray, Piramide], None] | None = None,
-                 intervalo_parcial_s: float = 0.5) -> Piramide:
+def materializar(
+    cadeia: Cadeia,
+    ler: Callable[[int, int], np.ndarray],
+    n_amostras: int,
+    contexto: ContextoDaCadeia,
+    destino: Path,
+    *,
+    bloco: int = BLOCO_PADRAO,
+    progresso: Callable[[float], None] | None = None,
+    cancelado: Callable[[], bool] | None = None,
+    parcial: Callable[[np.ndarray, Piramide], None] | None = None,
+    intervalo_parcial_s: float = 0.5,
+) -> Piramide:
     """Passa o canal inteiro pela cadeia, bloco a bloco (``Cadeia.em_blocos``), gravando as amostras em
     ``destino`` (``float32``) e montando a pirâmide. ``parcial(amostras, piramide)`` recebe, a cada
     ``intervalo_parcial_s`` segundos, o que já está pronto (o começo do traço): o gráfico o mostra enquanto o resto
@@ -168,13 +198,17 @@ def materializar(cadeia: Cadeia, ler: Callable[[int, int], np.ndarray], n_amostr
     construtor = ConstrutorIncremental(n_amostras, DTYPE)
     ultimo_parcial = time.monotonic()
     try:
-        for inicio, valores in cadeia.em_blocos(ler, n_amostras, contexto, bloco=bloco, progresso=progresso,
-                                                cancelado=cancelado):
+        for inicio, valores in cadeia.em_blocos(
+            ler, n_amostras, contexto, bloco=bloco, progresso=progresso, cancelado=cancelado
+        ):
             convertidos = valores.astype(DTYPE)
-            saida[inicio:inicio + len(convertidos)] = convertidos
+            saida[inicio : inicio + len(convertidos)] = convertidos
             construtor.acrescentar(convertidos)
-            if parcial is not None and not construtor.completa and \
-                    time.monotonic() - ultimo_parcial >= intervalo_parcial_s:
+            if (
+                parcial is not None
+                and not construtor.completa
+                and time.monotonic() - ultimo_parcial >= intervalo_parcial_s
+            ):
                 saida.flush()
                 parcial(saida, construtor.piramide())
                 ultimo_parcial = time.monotonic()
@@ -215,15 +249,26 @@ class CacheDeMaterializacoes:
             return None
         for caminho in (dados, piramide_caminho):
             try:
-                os.utime(caminho)          # a data de uso: o limite apaga as menos usadas
+                os.utime(caminho)  # a data de uso: o limite apaga as menos usadas
             except OSError:
                 pass
-        return Materializacao(chave, np.memmap(dados, dtype=DTYPE, mode="r", shape=(max(n_amostras, 1),))[:n_amostras],
-                              piramide)
+        return Materializacao(
+            chave, np.memmap(dados, dtype=DTYPE, mode="r", shape=(max(n_amostras, 1),))[:n_amostras], piramide
+        )
 
-    def obter(self, chave: str, cadeia: Cadeia, ler: Callable[[int, int], np.ndarray], n_amostras: int,
-              contexto: ContextoDaCadeia, *, progresso=None, cancelado=None, parcial=None,
-              bloco: int = BLOCO_PADRAO) -> Materializacao:
+    def obter(
+        self,
+        chave: str,
+        cadeia: Cadeia,
+        ler: Callable[[int, int], np.ndarray],
+        n_amostras: int,
+        contexto: ContextoDaCadeia,
+        *,
+        progresso=None,
+        cancelado=None,
+        parcial=None,
+        bloco: int = BLOCO_PADRAO,
+    ) -> Materializacao:
         """A materialização de ``chave``: do cache, ou feita agora (:func:`materializar`), gravada e aberta."""
         with self.em_construcao.marcar([chave]):
             pronta = self.abrir(chave, n_amostras)
@@ -234,9 +279,18 @@ class CacheDeMaterializacoes:
             dados, piramide_caminho = self.caminhos(chave)
             piramide_caminho.unlink(missing_ok=True)
             try:
-                piramide = materializar(cadeia, ler, n_amostras, contexto, dados, bloco=bloco, progresso=progresso,
-                                        cancelado=cancelado, parcial=parcial)
-                arquivos.gravar(piramide, piramide_caminho)        # a marca de pronto
+                piramide = materializar(
+                    cadeia,
+                    ler,
+                    n_amostras,
+                    contexto,
+                    dados,
+                    bloco=bloco,
+                    progresso=progresso,
+                    cancelado=cancelado,
+                    parcial=parcial,
+                )
+                arquivos.gravar(piramide, piramide_caminho)  # a marca de pronto
             except BaseException:
                 self._apagar(chave)
                 raise
@@ -249,7 +303,7 @@ class CacheDeMaterializacoes:
         for caminho in self.caminhos(chave):
             try:
                 caminho.unlink(missing_ok=True)
-            except OSError:            # no Windows, um arquivo mapeado não se apaga: fica para a próxima vez
+            except OSError:  # no Windows, um arquivo mapeado não se apaga: fica para a próxima vez
                 pass
 
     def _por_chave(self) -> dict[str, tuple[float, int]]:

@@ -14,8 +14,12 @@ from ...tema.icones import IconeDoTema
 from ...tema.tokens import TAMANHOS
 from .textos import traduzir
 
-ICONES_DOS_NIVEIS = {"ok": ("ok", "ok"), "info": ("ok", "acento"), "aviso": ("alerta", "aviso"),
-                     "erro": ("alerta", "erro")}
+ICONES_DOS_NIVEIS = {
+    "ok": ("ok", "ok"),
+    "info": ("ok", "acento"),
+    "aviso": ("alerta", "aviso"),
+    "erro": ("alerta", "erro"),
+}
 ROTULOS_DOS_NIVEIS = {"ok": "ok", "info": "info", "aviso": "aviso", "erro": "erro"}
 
 
@@ -51,7 +55,7 @@ class Indicador(QFrame):
         self.detalhe.setObjectName("detalhe_do_indicador")
         self.detalhe.setFont(fonte("secundario"))
         self.detalhe.setWordWrap(True)
-        self.barra = QProgressBar(self)            # com o pai: sem ele, o setVisible a abriria como janela solta
+        self.barra = QProgressBar(self)  # com o pai: sem ele, o setVisible a abriria como janela solta
         self.barra.setObjectName("barra_de_uso")
         self.barra.setRange(0, 1000)
         self.barra.setTextVisible(False)

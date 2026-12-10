@@ -69,7 +69,7 @@ def _comum(valores):
 
 
 class InspetorDoTraco(QScrollArea):
-    alinharPedido = Signal(object)              # o traço: o "Alinhar…" (a Análise abre o diálogo, TR-07)
+    alinharPedido = Signal(object)  # o traço: o "Alinhar…" (a Análise abre o diálogo, TR-07)
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -116,9 +116,12 @@ class InspetorDoTraco(QScrollArea):
         self.canal = QLabel()
         self.canal.setWordWrap(True)
         self.taxa = QLabel()
-        coluna.addWidget(self._secao(self.tr("Identidade"), [(self.tr("Nome"), self.nome),
-                                                             (self.tr("Canal"), self.canal),
-                                                             (self.tr("Taxa e duração"), self.taxa)]))
+        coluna.addWidget(
+            self._secao(
+                self.tr("Identidade"),
+                [(self.tr("Nome"), self.nome), (self.tr("Canal"), self.canal), (self.tr("Taxa e duração"), self.taxa)],
+            )
+        )
 
         # Aparência
         cores = QWidget()
@@ -149,7 +152,7 @@ class InspetorDoTraco(QScrollArea):
         self.faixa = QSpinBox()
         self.faixa.setObjectName("campo_faixa")
         self.faixa.setRange(0, 64)
-        self.faixa.setSpecialValueText(self.tr("vários"))         # o 0: os traços estão em faixas diferentes
+        self.faixa.setSpecialValueText(self.tr("vários"))  # o 0: os traços estão em faixas diferentes
         self.faixa.setKeyboardTracking(False)
         self.faixa.valueChanged.connect(self._faixa_mudou)
         self.unidade = SeletorDeUnidade()
@@ -158,8 +161,9 @@ class InspetorDoTraco(QScrollArea):
         self.dois_pontos = QToolButton()
         self.dois_pontos.setObjectName("botao_dois_pontos")
         self.dois_pontos.setText(self.tr("Dois pontos…"))
-        self.dois_pontos.setToolTip(self.tr("A escala do sensor por dois valores conhecidos (4 mA → 0 bar, "
-                                            "20 mA → 10 bar)"))
+        self.dois_pontos.setToolTip(
+            self.tr("A escala do sensor por dois valores conhecidos (4 mA → 0 bar, 20 mA → 10 bar)")
+        )
         self.dois_pontos.clicked.connect(self.calibrar_por_dois_pontos)
         self.dialogo_dois_pontos: DialogoDeDoisPontos | None = None
         unidade = QWidget()
@@ -191,8 +195,12 @@ class InspetorDoTraco(QScrollArea):
         self.alinhar = QToolButton()
         self.alinhar.setObjectName("botao_alinhar")
         self.alinhar.setText(self.tr("Alinhar…"))
-        self.alinhar.setToolTip(self.tr("O deslocamento que alinha este traço a outro da vista, pela correlação "
-                                        "cruzada ou pelo cruzamento por zero (Alt + arrastar o traço também o anda)"))
+        self.alinhar.setToolTip(
+            self.tr(
+                "O deslocamento que alinha este traço a outro da vista, pela correlação "
+                "cruzada ou pelo cruzamento por zero (Alt + arrastar o traço também o anda)"
+            )
+        )
         self.alinhar.clicked.connect(lambda: self.tracos and self.alinharPedido.emit(self.tracos[0]))
         deslocamento = QWidget()
         linha = QHBoxLayout(deslocamento)
@@ -200,9 +208,18 @@ class InspetorDoTraco(QScrollArea):
         linha.setSpacing(6)
         linha.addWidget(self.deslocamento, 1)
         linha.addWidget(self.alinhar)
-        coluna.addWidget(self._secao(self.tr("Escala e tempo"), [
-            (self.tr("Faixa"), self.faixa), (self.tr("Unidade"), unidade), (self.tr("Ganho"), ganho),
-            (self.tr("Offset"), self.offset), (self.tr("Deslocamento"), deslocamento)]))
+        coluna.addWidget(
+            self._secao(
+                self.tr("Escala e tempo"),
+                [
+                    (self.tr("Faixa"), self.faixa),
+                    (self.tr("Unidade"), unidade),
+                    (self.tr("Ganho"), ganho),
+                    (self.tr("Offset"), self.offset),
+                    (self.tr("Deslocamento"), deslocamento),
+                ],
+            )
+        )
 
         # Processamento
         self.processamento = SecaoDeProcessamento()
@@ -216,7 +233,9 @@ class InspetorDoTraco(QScrollArea):
         self.aplicar_correcao = QToolButton()
         self.aplicar_correcao.setObjectName("aplicar_correcao")
         self.aplicar_correcao.setText(self.tr("Aplicar a correção de sonda"))
-        self.aplicar_correcao.setToolTip(self.tr("Põe a correção pelo perfil no começo da cadeia (como o adc_tool faz)"))
+        self.aplicar_correcao.setToolTip(
+            self.tr("Põe a correção pelo perfil no começo da cadeia (como o adc_tool faz)")
+        )
         self.aplicar_correcao.clicked.connect(lambda _=False: self.processamento.adicionar("correcao_sonda"))
         corpo = QWidget()
         linhas = QVBoxLayout(corpo)
@@ -234,8 +253,11 @@ class InspetorDoTraco(QScrollArea):
         que cabe, e se alarga sozinho quando entra uma etapa que pede mais (nada sai pela direita, em nenhuma fonte
         nem língua)."""
         conteudo = self.widget()
-        largura = (conteudo.minimumSizeHint().width() if conteudo is not None else 0) + \
-            self.verticalScrollBar().sizeHint().width() + 2 * self.frameWidth()
+        largura = (
+            (conteudo.minimumSizeHint().width() if conteudo is not None else 0)
+            + self.verticalScrollBar().sizeHint().width()
+            + 2 * self.frameWidth()
+        )
         return QSize(largura, super().minimumSizeHint().height())
 
     def _secao(self, titulo: str, linhas, corpo: QWidget | None = None) -> QWidget:
@@ -290,8 +312,7 @@ class InspetorDoTraco(QScrollArea):
 
     def _sobreposto(self, traco: Traco) -> bool:
         """Se o traço está numa vista de tempo que sobrepõe os traços (a faixa dele não vale ali)."""
-        return any(v.tipo == "tempo" and v.opcoes.sobrepor and traco in v.tracos
-                   for v in self.projeto.vistas)
+        return any(v.tipo == "tempo" and v.opcoes.sobrepor and traco in v.tracos for v in self.projeto.vistas)
 
     def definir_vista(self, projeto: Projeto | None, vista, f1=None) -> None:
         """A vista ativa: numa de espectro, a seção da análise dela aparece."""
@@ -341,8 +362,13 @@ class InspetorDoTraco(QScrollArea):
             b.setChecked(i == cor)
         visivel = _comum(r.visivel for r in receitas)
         self.visivel.setTristate(visivel is None)
-        self.visivel.setCheckState(Qt.CheckState.PartiallyChecked if visivel is None
-                                   else Qt.CheckState.Checked if visivel else Qt.CheckState.Unchecked)
+        self.visivel.setCheckState(
+            Qt.CheckState.PartiallyChecked
+            if visivel is None
+            else Qt.CheckState.Checked
+            if visivel
+            else Qt.CheckState.Unchecked
+        )
 
         self.faixa.blockSignals(True)
         faixa = _comum(r.faixa for r in receitas)
@@ -350,8 +376,11 @@ class InspetorDoTraco(QScrollArea):
         self.faixa.blockSignals(False)
         sobrepostos = self.projeto is not None and all(self._sobreposto(t) for t in tracos)
         self.faixa.setEnabled(not sobrepostos)
-        self.faixa.setToolTip(self.tr("A vista sobrepõe os traços numa faixa só; a faixa volta a valer ao "
-                                      "separá-los") if sobrepostos else "")
+        self.faixa.setToolTip(
+            self.tr("A vista sobrepõe os traços numa faixa só; a faixa volta a valer ao separá-los")
+            if sobrepostos
+            else ""
+        )
         do_canal = self._unidade_comum_dos_canais()
         unidade = _comum(self._unidade_do_traco(t, c) for t, (_, c) in zip(tracos, fontes_canais))
         self.unidade.definir(unidade)
@@ -360,9 +389,11 @@ class InspetorDoTraco(QScrollArea):
         self.alinhar.setEnabled(len(tracos) == 1)
         self.offset.unidade = unidade or ""
         self.ganho.unidade = unidade_do_ganho(unidade or "", do_canal or "")
-        for campo, valor in ((self.ganho, _comum(r.ganho for r in receitas)),
-                             (self.offset, _comum(r.offset for r in receitas)),
-                             (self.deslocamento, _comum(r.deslocamento_s for r in receitas))):
+        for campo, valor in (
+            (self.ganho, _comum(r.ganho for r in receitas)),
+            (self.offset, _comum(r.offset for r in receitas)),
+            (self.deslocamento, _comum(r.deslocamento_s for r in receitas)),
+        ):
             if valor is None:
                 campo.definir_varios()
             else:
@@ -370,7 +401,7 @@ class InspetorDoTraco(QScrollArea):
             campo.setToolTip("")
 
         self.processamento.mostrar(self.projeto, tracos, [c.taxa_hz for c in canais])
-        self.updateGeometry()                    # a largura mínima pode ter mudado (os cartões das etapas)
+        self.updateGeometry()  # a largura mínima pode ter mudado (os cartões das etapas)
         if um and canais:
             fonte = fontes_canais[0][0]
             linhas, falta_aplicar = self._calibracao(fonte, canais[0], receitas[0].cadeia)
@@ -411,34 +442,50 @@ class InspetorDoTraco(QScrollArea):
                 return [*linhas, self.tr("O perfil escolhido não abre: {}").format(e)], False
         if perfil is None:
             if etapa is not None and canal.problema_sonda:
-                linhas.append(self.tr("A correção automática não muda nada: a sonda registrada não pôde ser usada "
-                                      "(acima). Escolha um perfil na etapa."))
+                linhas.append(
+                    self.tr(
+                        "A correção automática não muda nada: a sonda registrada não pôde ser usada "
+                        "(acima). Escolha um perfil na etapa."
+                    )
+                )
             elif etapa is not None:
-                linhas.append(self.tr("A correção automática não tem o que aplicar: a captura não registra uma sonda "
-                                      "para este canal. Escolha um perfil na etapa."))
+                linhas.append(
+                    self.tr(
+                        "A correção automática não tem o que aplicar: a captura não registra uma sonda "
+                        "para este canal. Escolha um perfil na etapa."
+                    )
+                )
             elif not linhas:
                 linhas.append(self.tr("Nenhuma sonda registrada para este canal."))
             return linhas, False
         linhas.append(self.tr("Perfil {} ({}): {}").format(perfil.id, origem, Path(perfil.caminho).name))
         faixa = perfil.faixa_valida
         if faixa is not None:
-            linhas.append(self.tr("Faixa válida: {} a {}").format(formatar_si(faixa[0], "Hz", 3),
-                                                                  formatar_si(faixa[1], "Hz", 3)))
+            linhas.append(
+                self.tr("Faixa válida: {} a {}").format(formatar_si(faixa[0], "Hz", 3), formatar_si(faixa[1], "Hz", 3))
+            )
         if perfil.data_calibracao is not None:
             cabecalho = fonte.fonte.captura.cabecalho
             quando = ""
-            if cabecalho is not None:                    # sem ele, não se sabe quando a captura foi feita
+            if cabecalho is not None:  # sem ele, não se sabe quando a captura foi feita
                 try:
                     dia = datetime.datetime.fromtimestamp(cabecalho.timestamp_unix, tz=datetime.UTC).date()
                     dias = (dia - perfil.data_calibracao).days
-                    quando = self.tr(" ({} dias antes da captura)").format(dias) if dias >= 0 else \
-                        self.tr(" (depois da captura)")
+                    quando = (
+                        self.tr(" ({} dias antes da captura)").format(dias)
+                        if dias >= 0
+                        else self.tr(" (depois da captura)")
+                    )
                 except (OverflowError, OSError, ValueError):
                     pass
             linhas.append(self.tr("Calibrado em {}{}").format(perfil.data_calibracao.isoformat(), quando))
         if etapa is None:
-            linhas.append(self.tr("A correção não está na cadeia: o traço mostra a saída da sonda, sem corrigir a "
-                                  "resposta em frequência."))
+            linhas.append(
+                self.tr(
+                    "A correção não está na cadeia: o traço mostra a saída da sonda, sem corrigir a "
+                    "resposta em frequência."
+                )
+            )
         else:
             linhas.append(self.tr("A correção está na cadeia."))
         return linhas, etapa is None
@@ -455,7 +502,7 @@ class InspetorDoTraco(QScrollArea):
                 campo.marcar_invalido(str(e))
             return False
         if all(t.receita == d for t, d in zip(comando.tracos, comando.depois)):
-            return False                       # nada muda: nada entra na pilha
+            return False  # nada muda: nada entra na pilha
         self.projeto.pilha.push(comando)
         return True
 
@@ -485,8 +532,12 @@ class InspetorDoTraco(QScrollArea):
         if not self.tracos or self.projeto is None:
             return
         # Um passo só, mesmo com ganhos diferentes: cada traço troca o sinal do seu.
-        self.projeto.pilha.push(MudarTracos({t: {"ganho": -t.receita.ganho} for t in self.tracos},
-                                            texto=self.tr("Inverter {}").format(self._quais(self.tracos))))
+        self.projeto.pilha.push(
+            MudarTracos(
+                {t: {"ganho": -t.receita.ganho} for t in self.tracos},
+                texto=self.tr("Inverter {}").format(self._quais(self.tracos)),
+            )
+        )
 
     def _unidade_escolhida(self, nova: str) -> None:
         """Cada traço vai para ``nova``: convertendo o ganho e o offset dele quando a de agora se converte nela;
@@ -516,8 +567,12 @@ class InspetorDoTraco(QScrollArea):
         self.projeto.pilha.push(comando)
         if sem_conversao:
             de = ", ".join(dict.fromkeys(sem_conversao))
-            Toast.mostrar(self.window(), self.tr("De {} para {} não há conversão: a escala é a do ganho e do offset "
-                                                 "(ou dos dois pontos).").format(de, nova))
+            Toast.mostrar(
+                self.window(),
+                self.tr(
+                    "De {} para {} não há conversão: a escala é a do ganho e do offset (ou dos dois pontos)."
+                ).format(de, nova),
+            )
 
     def calibrar_por_dois_pontos(self) -> DialogoDeDoisPontos | None:
         """Abre o diálogo dos dois pontos (sem bloquear); o "Aplicar" muda a unidade, o ganho e o offset de todos os
@@ -528,9 +583,10 @@ class InspetorDoTraco(QScrollArea):
         receitas = [t.receita for t in self.tracos]
         unidade = _comum(r.unidade_de(do_canal) for r in receitas) or do_canal
         ganho, offset = _comum(r.ganho for r in receitas), _comum(r.offset for r in receitas)
-        dialogo = DialogoDeDoisPontos(do_canal, unidade, ganho if ganho is not None else 1.0,
-                                      offset if offset is not None else 0.0, self)
-        tracos = self.tracos                         # os de agora, mesmo que a seleção mude com o diálogo aberto
+        dialogo = DialogoDeDoisPontos(
+            do_canal, unidade, ganho if ganho is not None else 1.0, offset if offset is not None else 0.0, self
+        )
+        tracos = self.tracos  # os de agora, mesmo que a seleção mude com o diálogo aberto
         dialogo.accepted.connect(lambda: self._aplicar_dois_pontos(dialogo, do_canal, tracos))
         dialogo.finished.connect(lambda _r: self._dois_pontos_fechou(dialogo))
         self.dialogo_dois_pontos = dialogo
@@ -539,8 +595,13 @@ class InspetorDoTraco(QScrollArea):
 
     def _aplicar_dois_pontos(self, dialogo: DialogoDeDoisPontos, do_canal: str, tracos) -> None:
         unidade, ganho, offset = dialogo.escala()
-        comando = MudarTracos(tracos, unidade="" if unidade == do_canal else unidade, ganho=ganho, offset=offset,
-                              texto=self.tr("Dois pontos em {}").format(self._quais(tracos)))
+        comando = MudarTracos(
+            tracos,
+            unidade="" if unidade == do_canal else unidade,
+            ganho=ganho,
+            offset=offset,
+            texto=self.tr("Dois pontos em {}").format(self._quais(tracos)),
+        )
         if comando.muda_algo:
             self.projeto.pilha.push(comando)
 
@@ -559,5 +620,7 @@ class InspetorDoTraco(QScrollArea):
     def _pintar_cores(self, t: Tema) -> None:
         for i, b in enumerate(self.botoes_de_cor):
             cor = QColor(cor_do_traco(i, t)[0])
-            b.setStyleSheet(f"QToolButton#cor_da_paleta {{ background: {cor.name()}; border: 2px solid {t.superficie};"
-                            f" border-radius: 5px; }} QToolButton#cor_da_paleta:checked {{ border-color: {t.texto}; }}")
+            b.setStyleSheet(
+                f"QToolButton#cor_da_paleta {{ background: {cor.name()}; border: 2px solid {t.superficie};"
+                f" border-radius: 5px; }} QToolButton#cor_da_paleta:checked {{ border-color: {t.texto}; }}"
+            )

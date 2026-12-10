@@ -20,54 +20,79 @@ log = logging.getLogger(__name__)
 
 def _analisar(argv: list[str]) -> int:
     from .cli_adc_tool import main
+
     return main(argv)
 
 
 def _info(argv: list[str]) -> int:
     from .cli_info import main
+
     return main(argv)
 
 
 def _medir(argv: list[str]) -> int:
     from .cli_medir_captura import main
+
     return main(argv)
 
 
 def _perfil(argv: list[str]) -> int:
     from .cli_gerar_perfil import main
+
     return main(argv)
 
 
 def _compactar(argv: list[str]) -> int:
     from .cli_compactar import main
+
     return main(argv)
 
 
 def _aliasing(argv: list[str]) -> int:
     from .cli_aliasing import main
+
     return main(argv)
 
 
 SUBCOMANDOS: dict[str, tuple[Callable[[list[str]], int], str]] = {
-    "analisar": (_analisar, "(o padrão) forma de onda, FFT, Welch, harmônicos, bandas IEC, espectrograma, picos e "
-                            "exportação (CSV/JSON/MATLAB) de uma captura"),
-    "info": (_info, "o que cada captura é: cabeçalho, canais, faixa, integridade e, com --estatisticas, média, "
-                    "RMS, extremos e saturação por canal"),
-    "medir": (_medir, "métricas de bancada de uma ou várias capturas (ruído, THD, SINAD, ENOB, SFDR, continuidade, "
-                      "diafonia, erro contra um instrumento), em tabela e CSV -- o mesmo que medir_captura.py"),
-    "perfil": (_perfil, "gera o perfil de resposta em frequência de uma sonda a partir das capturas do "
-                        "coletar.sh sonda -- o mesmo que gerar_perfil_sonda.py"),
-    "compactar": (_compactar, "arquiva capturas sem perdas (.zpaq.tar, conferido bit a bit) e extrai, lista ou "
-                              "verifica pacotes -- o mesmo que compactar_amostras.py"),
-    "aliasing": (_aliasing, "separa componentes reais de imagens de aliasing com duas capturas do mesmo sinal em "
-                            "taxas diferentes"),
+    "analisar": (
+        _analisar,
+        "(o padrão) forma de onda, FFT, Welch, harmônicos, bandas IEC, espectrograma, picos e "
+        "exportação (CSV/JSON/MATLAB) de uma captura",
+    ),
+    "info": (
+        _info,
+        "o que cada captura é: cabeçalho, canais, faixa, integridade e, com --estatisticas, média, "
+        "RMS, extremos e saturação por canal",
+    ),
+    "medir": (
+        _medir,
+        "métricas de bancada de uma ou várias capturas (ruído, THD, SINAD, ENOB, SFDR, continuidade, "
+        "diafonia, erro contra um instrumento), em tabela e CSV -- o mesmo que medir_captura.py",
+    ),
+    "perfil": (
+        _perfil,
+        "gera o perfil de resposta em frequência de uma sonda a partir das capturas do "
+        "coletar.sh sonda -- o mesmo que gerar_perfil_sonda.py",
+    ),
+    "compactar": (
+        _compactar,
+        "arquiva capturas sem perdas (.zpaq.tar, conferido bit a bit) e extrai, lista ou "
+        "verifica pacotes -- o mesmo que compactar_amostras.py",
+    ),
+    "aliasing": (
+        _aliasing,
+        "separa componentes reais de imagens de aliasing com duas capturas do mesmo sinal em taxas diferentes",
+    ),
 }
 
 
 def texto_subcomandos() -> str:
     linhas = ["Subcomandos (adc_tool.py SUBCOMANDO --help para as opções de cada um):"]
     linhas += [f"  {nome:<10} {descricao}" for nome, (_, descricao) in SUBCOMANDOS.items()]
-    linhas.append("Sem subcomando, é a análise: 'adc_tool.py captura.bin --fft' = 'adc_tool.py analisar captura.bin --fft'.")
+    linhas.append(
+        "Sem subcomando, é a análise: 'adc_tool.py captura.bin --fft' = 'adc_tool.py analisar captura.bin --fft'."
+    )
     return "\n".join(linhas)
 
 

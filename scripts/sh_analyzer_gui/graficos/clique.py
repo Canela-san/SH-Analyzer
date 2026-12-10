@@ -19,8 +19,7 @@ ALCANCE_DO_CLIQUE_PX = 9.0
 EMPATE_PX = 1.0
 
 
-def distancia_a_linha(x: float, y: float, xs: np.ndarray, ys: np.ndarray, largura_px: float,
-                      altura_px: float) -> float:
+def distancia_a_linha(x: float, y: float, xs: np.ndarray, ys: np.ndarray, largura_px: float, altura_px: float) -> float:
     """A distância, em pixels, do ponto ``(x, y)`` à linha que liga os pontos ``(xs, ys)`` (tudo nas unidades da
     vista; ``largura_px`` e ``altura_px`` são quantas unidades cabem num pixel). ``NaN`` interrompe a linha.
     ``inf`` sem pontos."""
@@ -45,8 +44,15 @@ def distancia_a_linha(x: float, y: float, xs: np.ndarray, ys: np.ndarray, largur
     return melhor
 
 
-def distancia_a_colunas(x: float, y: float, centros: np.ndarray, minimos: np.ndarray, maximos: np.ndarray,
-                        largura_px: float, altura_px: float) -> float:
+def distancia_a_colunas(
+    x: float,
+    y: float,
+    centros: np.ndarray,
+    minimos: np.ndarray,
+    maximos: np.ndarray,
+    largura_px: float,
+    altura_px: float,
+) -> float:
     """A distância, em pixels, do ponto às linhas verticais da envoltória (a coluna ``c`` em ``centros[c]``, de
     ``minimos[c]`` a ``maximos[c]``), olhando só as colunas a até :data:`ALCANCE_DO_CLIQUE_PX` do clique."""
     largura_px, altura_px = max(abs(largura_px), 1e-300), max(abs(altura_px), 1e-300)
@@ -69,4 +75,4 @@ def mais_perto(candidatos: Iterable[tuple[float, float, object]]) -> object | No
         return None
     melhor = min(d for d, _, _ in dentro)
     empatados = [c for c in dentro if c[0] < melhor + EMPATE_PX]
-    return max(empatados, key=lambda c: (c[1], -c[0]))[2]       # o de cima; na mesma ordem, o mais perto
+    return max(empatados, key=lambda c: (c[1], -c[0]))[2]  # o de cima; na mesma ordem, o mais perto

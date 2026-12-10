@@ -37,7 +37,9 @@ def _ambiente(pasta: Path, codigo: Path) -> dict[str, str]:
     env["SH_ANALYZER_CONFIG"] = str(pasta / "config")
     for var in ("XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"):
         env[var] = str(pasta / var.lower())
-    env["PYTHONPATH"] = os.pathsep.join([str(codigo), str(AQUI)] + ([env["PYTHONPATH"]] if env.get("PYTHONPATH") else []))
+    env["PYTHONPATH"] = os.pathsep.join(
+        [str(codigo), str(AQUI)] + ([env["PYTHONPATH"]] if env.get("PYTHONPATH") else [])
+    )
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     return env
 
@@ -45,7 +47,7 @@ def _ambiente(pasta: Path, codigo: Path) -> dict[str, str]:
 def _preparar_pasta(pasta: Path) -> None:
     (pasta / "config").mkdir(parents=True, exist_ok=True)
     ini = pasta / "config" / "SH-Analyzer.ini"
-    if not ini.is_file():                          # sem o cartão dos primeiros passos
+    if not ini.is_file():  # sem o cartão dos primeiros passos
         ini.write_text("[ajuda]\nprimeiros_passos=vistos\n", encoding="utf-8")
 
 
@@ -54,12 +56,13 @@ def _rodar_filho(argumentos: list[str], env: dict[str, str]) -> tuple[dict, floa
     ``ru_maxrss`` do ``os.wait4``; ``nan`` onde ele não existe, no Windows). A saída vai para arquivos: um cano cheio
     não trava o filho."""
     with tempfile.TemporaryFile("w+") as saida, tempfile.TemporaryFile("w+") as erro:
-        processo = subprocess.Popen([sys.executable, "-u", __file__, *argumentos], env=env, stdout=saida, stderr=erro,
-                                    text=True)
+        processo = subprocess.Popen(
+            [sys.executable, "-u", __file__, *argumentos], env=env, stdout=saida, stderr=erro, text=True
+        )
         if hasattr(os, "wait4"):
             _, status, uso = os.wait4(processo.pid, 0)
             processo.returncode = codigo = os.waitstatus_to_exitcode(status)
-            pico_mb = uso.ru_maxrss / (1e6 if sys.platform == "darwin" else 1e3)   # bytes no macOS, KB no Linux
+            pico_mb = uso.ru_maxrss / (1e6 if sys.platform == "darwin" else 1e3)  # bytes no macOS, KB no Linux
         else:
             codigo, pico_mb = processo.wait(), float("nan")
         saida.seek(0)
@@ -96,8 +99,12 @@ def _escolher(pedidos: str | None, com_interface: bool) -> list[str]:
 
 
 def _maquina() -> dict[str, str | int]:
-    return {"sistema": platform.platform(), "python": platform.python_version(), "cpus": os.cpu_count() or 0,
-            "processador": platform.processor() or platform.machine()}
+    return {
+        "sistema": platform.platform(),
+        "python": platform.python_version(),
+        "cpus": os.cpu_count() or 0,
+        "processador": platform.processor() or platform.machine(),
+    }
 
 
 def rodar(codigos: dict[str, Path], nomes: list[str], rodadas: int, pasta: Path) -> tuple[dict, dict]:
@@ -125,16 +132,26 @@ def rodar(codigos: dict[str, Path], nomes: list[str], rodadas: int, pasta: Path)
                 medidas["pico_mb"] = pico_mb
                 brutos[lado][nome].append(medidas)
                 sys.stderr.write(f"  {lado:>6} {nome:<22} {medidas['s'] * 1e3:9.1f} ms  {pico_mb:7.0f} MB\n")
-    medianas = {lado: {nome: {chave: statistics.median(m[chave] for m in medidas) for chave in medidas[0]}
-                       for nome, medidas in casos.items() if medidas and nome not in erros[lado]}
-                for lado, casos in brutos.items()}
+    medianas = {
+        lado: {
+            nome: {chave: statistics.median(m[chave] for m in medidas) for chave in medidas[0]}
+            for nome, medidas in casos.items()
+            if medidas and nome not in erros[lado]
+        }
+        for lado, casos in brutos.items()
+    }
     return medianas, {lado: e for lado, e in erros.items() if e}
 
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--codigo", action="append", default=[], metavar="LADO=PASTA",
-                   help="a pasta scripts/ de um lado da comparação (padrão: hoje=a deste arquivo)")
+    p.add_argument(
+        "--codigo",
+        action="append",
+        default=[],
+        metavar="LADO=PASTA",
+        help="a pasta scripts/ de um lado da comparação (padrão: hoje=a deste arquivo)",
+    )
     p.add_argument("--casos", help="os casos, separados por vírgula (padrão: todos os não ocultos)")
     p.add_argument("--sem-interface", action="store_true", help="só os casos sem o Qt")
     p.add_argument("--rodadas", type=int, default=3, help="as rodadas de cada caso (a mediana; padrão 3)")

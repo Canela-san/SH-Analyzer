@@ -16,7 +16,7 @@ CAMINHOS = {
     "ponteiro": "M5 3l14 8-6 2-2 6z",
     "zoom": "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z M16 16l5 5 M11 8v6 M8 11h6",
     "mao": "M8 13V5.5a1.5 1.5 0 0 1 3 0V12 M11 11V4.5a1.5 1.5 0 0 1 3 0V12 M14 11.5V6a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 "
-           "6h-1a6 6 0 0 1-5-2.7L3.5 14a1.5 1.5 0 0 1 2.5-1.7L8 15",
+    "6h-1a6 6 0 0 1-5-2.7L3.5 14a1.5 1.5 0 0 1 2.5-1.7L8 15",
     "cursores": "M7 3v18 M17 3v18 M10 12h4 M10 12l1.6-1.6 M10 12l1.6 1.6 M14 12l-1.6-1.6 M14 12l-1.6 1.6",
     "regua": "M3 17L17 3l4 4L7 21z M7 13l2 2 M10 10l2 2 M13 7l2 2",
     "texto": "M4 7V5h16v2 M12 5v14 M9 19h6",
@@ -49,16 +49,16 @@ CAMINHOS = {
     "disco": "M3 13l3-8h12l3 8v5.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z M3 13h18 M17 16.5h.2",
     "chave": "M15 3.5a5 5 0 0 0-4.6 6.9L3.5 17.3V20.5h3.2l6.9-6.9A5 5 0 0 0 20.5 9l-3 1-2.5-2.5 1-3z",
     "sol": "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M12 2v2 M12 20v2 M4.9 4.9l1.4 1.4 M17.7 17.7l1.4 1.4 M2 12h2 M20 12h2 "
-           "M4.9 19.1l1.4-1.4 M17.7 6.3l1.4-1.4",
+    "M4.9 19.1l1.4-1.4 M17.7 6.3l1.4-1.4",
     "lua": "M20 14.5A8.5 8.5 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z",
     "baixo": "M6 9l6 6 6-6",
     "direita": "M9 6l6 6-6 6",
     "esquerda": "M15 6l-6 6 6 6",
     "cima": "M6 15l6-6 6 6",
     "cadeado": "M6 11h12a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 18 21H6a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 6 11z "
-               "M8 11V7.5a4 4 0 0 1 8 0V11",
+    "M8 11V7.5a4 4 0 0 1 8 0V11",
     "cadeado_aberto": "M6 11h12a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 18 21H6a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 6 "
-                      "11z M8 11V7.5a4 4 0 0 1 7.7-1.5",
+    "11z M8 11V7.5a4 4 0 0 1 7.7-1.5",
     "igualar": "M4 10h16 M4 14h16 M12 2v5 M9.5 4.5L12 7l2.5-2.5 M12 22v-5 M9.5 19.5L12 17l2.5 2.5",
     "filtro": "M3 5h18l-7 8v6l-4 2v-8z",
     "desfazer": "M9 14L4 9l5-5 M4 9h10.5a5.5 5.5 0 0 1 0 11H11",
@@ -92,7 +92,7 @@ CAMINHOS = {
     "frente": "M12 19V5 M5 12l7-7 7 7",
     "tras": "M12 5v14 M5 12l7 7 7-7",
     "paleta": "M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.8.7-1.5 1.5-1.5H16a5 "
-              "5 0 0 0 5-5c0-4.3-4-7.8-9-7.8z M7.5 11.5h.01 M10.5 7.5h.01 M15.5 8.5h.01",
+    "5 0 0 0 5-5c0-4.3-4-7.8-9-7.8z M7.5 11.5h.01 M10.5 7.5h.01 M15.5 8.5h.01",
 }
 
 _pasta_dos_arquivos: Path | None = None
@@ -102,8 +102,10 @@ def svg(nome: str, cor: str, espessura: float = 1.8) -> str:
     """O SVG do ícone ``nome`` na cor ``cor`` (``#rrggbb``)."""
     if nome not in CAMINHOS:
         raise KeyError(f"ícone desconhecido: {nome!r}")
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{cor}" '
-            f'stroke-width="{espessura}" stroke-linecap="round" stroke-linejoin="round"><path d="{CAMINHOS[nome]}"/></svg>')
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{cor}" '
+        f'stroke-width="{espessura}" stroke-linecap="round" stroke-linejoin="round"><path d="{CAMINHOS[nome]}"/></svg>'
+    )
 
 
 def arquivo_svg(nome: str, cor: str) -> Path:

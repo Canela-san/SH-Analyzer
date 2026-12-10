@@ -60,7 +60,7 @@ class LogDoAplicativo:
     """O log ligado: ``caminho`` é o arquivo atual. :meth:`desligar` desfaz tudo (os testes)."""
 
     caminho: Path
-    no_arquivo: bool = False                       # False: o arquivo não pôde ser criado (o log ficou no terminal)
+    no_arquivo: bool = False  # False: o arquivo não pôde ser criado (o log ficou no terminal)
     _manipuladores: list[logging.Handler] = field(default_factory=list, repr=False)
     _niveis: dict[str, int] = field(default_factory=dict, repr=False)
     _quedas: object | None = field(default=None, repr=False)
@@ -102,8 +102,9 @@ def ligar_o_log(pasta: Path | None = None, *, terminal: bool = True, qt: bool = 
     problema: OSError | None = None
     try:
         pasta.mkdir(parents=True, exist_ok=True)
-        arquivo = logging.handlers.RotatingFileHandler(ligado.caminho, maxBytes=TAMANHO_MAXIMO, backupCount=COPIAS,
-                                                       encoding="utf-8")
+        arquivo = logging.handlers.RotatingFileHandler(
+            ligado.caminho, maxBytes=TAMANHO_MAXIMO, backupCount=COPIAS, encoding="utf-8"
+        )
     except OSError as e:
         problema = e
     if arquivo is not None:
@@ -155,9 +156,11 @@ def descrever_o_ambiente() -> str:
         except metadata.PackageNotFoundError:
             return "?"
 
-    return (f"SH-Analyzer {versao('sh-analyzer')}; Python {platform.python_version()}; PySide6 {versao('PySide6')}; "
-            f"pyqtgraph {versao('pyqtgraph')}; NumPy {versao('numpy')}; SciPy {versao('scipy')}; "
-            f"{platform.platform()}")
+    return (
+        f"SH-Analyzer {versao('sh-analyzer')}; Python {platform.python_version()}; PySide6 {versao('PySide6')}; "
+        f"pyqtgraph {versao('pyqtgraph')}; NumPy {versao('numpy')}; SciPy {versao('scipy')}; "
+        f"{platform.platform()}"
+    )
 
 
 _NIVEIS_DO_QT: dict | None = None
@@ -169,9 +172,13 @@ def _mensagem_do_qt(tipo, contexto, mensagem: str) -> None:
     if _NIVEIS_DO_QT is None:
         from PySide6.QtCore import QtMsgType
 
-        _NIVEIS_DO_QT = {QtMsgType.QtDebugMsg: logging.DEBUG, QtMsgType.QtInfoMsg: logging.INFO,
-                         QtMsgType.QtWarningMsg: logging.WARNING, QtMsgType.QtCriticalMsg: logging.ERROR,
-                         QtMsgType.QtFatalMsg: logging.CRITICAL}
+        _NIVEIS_DO_QT = {
+            QtMsgType.QtDebugMsg: logging.DEBUG,
+            QtMsgType.QtInfoMsg: logging.INFO,
+            QtMsgType.QtWarningMsg: logging.WARNING,
+            QtMsgType.QtCriticalMsg: logging.ERROR,
+            QtMsgType.QtFatalMsg: logging.CRITICAL,
+        }
     categoria = getattr(contexto, "category", "") or ""
     texto = f"{categoria}: {mensagem}" if categoria and categoria != "default" else mensagem
     _log_do_qt.log(_NIVEIS_DO_QT.get(tipo, logging.WARNING), "%s", texto)

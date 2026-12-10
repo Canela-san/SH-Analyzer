@@ -42,11 +42,12 @@ class CadernoDaJanela:
     def _criar_caderno(self) -> None:
         """O caderno de notas (``componentes/caderno_de_notas.py``) no lado direito da janela, por cima de qualquer
         área: Ctrl+Shift+N (ou o botão da barra) o mostra e o recolhe."""
-        self.caderno = CadernoDeNotas(lambda: preferencias.pasta_do_caderno())      # lida a cada vez
+        self.caderno = CadernoDeNotas(lambda: preferencias.pasta_do_caderno())  # lida a cada vez
         self.caderno.referencia_da_vista = self._referencia_da_vista_ativa
         self.caderno.imagem_da_vista = self._imagem_da_vista_ativa
-        self.caderno.projeto = lambda: ((self.projeto.caminho, self.projeto.nome) if self.projeto is not None
-                                        else (None, ""))
+        self.caderno.projeto = lambda: (
+            (self.projeto.caminho, self.projeto.nome) if self.projeto is not None else (None, "")
+        )
         self.caderno.gravado.connect(lambda _p: self.area.citacoes_mudaram())
         self.dock_caderno = QDockWidget(self.tr("Caderno"), self)
         self.dock_caderno.setObjectName("caderno")
@@ -57,9 +58,14 @@ class CadernoDaJanela:
         self.dock_caderno.setWidget(self.caderno)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.dock_caderno)
         self.dock_caderno.hide()
-        acao = self._acao("caderno", self.tr("Caderno de notas"), atalho="Ctrl+Shift+N", icone="caderno",
-                          dica=self.tr("O caderno de notas: páginas em Markdown, com referências aos gráficos"),
-                          acao=self.dock_caderno.toggleViewAction())
+        acao = self._acao(
+            "caderno",
+            self.tr("Caderno de notas"),
+            atalho="Ctrl+Shift+N",
+            icone="caderno",
+            dica=self.tr("O caderno de notas: páginas em Markdown, com referências aos gráficos"),
+            acao=self.dock_caderno.toggleViewAction(),
+        )
         acao.setText(self.tr("Caderno de notas"))
         self.dock_caderno.titulo.adicionar_ajuda("caderno")
         self.dock_caderno.visibilityChanged.connect(self._caderno_visivel)
@@ -96,9 +102,15 @@ class CadernoDaJanela:
         faixa, caixa = caixas[0]
         v0, v1 = caixa.viewRange()[0]
         caminho = self.projeto.caminho
-        return Referencia(vista=vista.id, nome=vista.nome, x0=anotacoes.do_eixo(v0), x1=anotacoes.do_eixo(v1),
-                          faixa=faixa, dominio="f" if anotacoes.frequencia else "t",
-                          projeto=str(caminho) if caminho else "")
+        return Referencia(
+            vista=vista.id,
+            nome=vista.nome,
+            x0=anotacoes.do_eixo(v0),
+            x1=anotacoes.do_eixo(v1),
+            faixa=faixa,
+            dominio="f" if anotacoes.frequencia else "t",
+            projeto=str(caminho) if caminho else "",
+        )
 
     def _imagem_da_vista_ativa(self):
         vista, w = self._widget_ativo()
@@ -109,18 +121,22 @@ class CadernoDaJanela:
 
     def _abrir_o_projeto_da_referencia(self, referencia: Referencia) -> bool:
         """O projeto da referência aberto (perguntando, se é outro); ``False`` se ele não está lá ou não abriu."""
-        if not referencia.projeto or (self.projeto.caminho is not None
-                                      and Path(referencia.projeto) == Path(self.projeto.caminho)):
+        if not referencia.projeto or (
+            self.projeto.caminho is not None and Path(referencia.projeto) == Path(self.projeto.caminho)
+        ):
             return True
         caminho = Path(referencia.projeto)
         if not caminho.exists():
-            Toast.mostrar(self, self.tr("A referência é do projeto {}, que não está mais lá.").format(caminho.name),
-                          "aviso")
+            Toast.mostrar(
+                self, self.tr("A referência é do projeto {}, que não está mais lá.").format(caminho.name), "aviso"
+            )
             return False
         resposta = self.controle.dialogos.perguntar(
             self.tr("Ir à referência"),
             self.tr("A referência é do projeto “{}”. Abrir esse projeto?").format(caminho.stem),
-            {"abrir": self.tr("Abrir o projeto")}, "abrir")
+            {"abrir": self.tr("Abrir o projeto")},
+            "abrir",
+        )
         return resposta == "abrir" and bool(self.controle.abrir(caminho))
 
     def ir_para_referencia(self, referencia: Referencia) -> bool:

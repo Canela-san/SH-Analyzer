@@ -22,13 +22,18 @@ from sh_analyzer_gui.app import criar_aplicacao  # noqa: E402
 from sh_analyzer_gui.areas.aquisicao.manutencao.resgate import PaginaDoResgate  # noqa: E402
 from sh_placa import console_serial  # noqa: E402
 
-abrir = test_gui_simulador.abrir        # a fixture que conecta ao simulador
+abrir = test_gui_simulador.abrir  # a fixture que conecta ao simulador
 
 
 def porta_falsa(caminho, *, da_placa=True):
-    return SimpleNamespace(device=caminho, vid=0x1D6B if da_placa else 0x0403, pid=0x0104 if da_placa else 0x6001,
-                           product="BeagleBoneBlack" if da_placa else "FT232R", serial_number="2017BBBK382A",
-                           description="cabo serial")
+    return SimpleNamespace(
+        device=caminho,
+        vid=0x1D6B if da_placa else 0x0403,
+        pid=0x0104 if da_placa else 0x6001,
+        product="BeagleBoneBlack" if da_placa else "FT232R",
+        serial_number="2017BBBK382A",
+        description="cabo serial",
+    )
 
 
 def ler_tudo(fd, qtbot, contem: bytes, tempo_ms=5000) -> bytes:
@@ -69,19 +74,18 @@ def test_o_console_serial_num_pseudoterminal(qtbot, qapp, config_limpa, pseudote
     assert not pagina.permissao.isVisible()
     assert pagina.pelo_cartao_sd.isVisible() and "/dev/mmcblk1p1" in pagina.pelo_cartao_sd.text()
     assert pagina.abrir_o_console() and pagina.fechar.isVisible() and not pagina.escolha.isEnabled()
-    assert not pagina.pelo_cartao_sd.isVisible()                      # o caminho do cartão é para sem a serial
+    assert not pagina.pelo_cartao_sd.isVisible()  # o caminho do cartão é para sem a serial
 
     os.write(mestre, b"\r\nDebian GNU/Linux 10 beaglebone ttyGS0\r\n\r\nbeaglebone login: ")
-    qtbot.waitUntil(lambda: any("beaglebone login:" in linha for linha in pagina.tela.linhas_visiveis()),
-                    timeout=5000)
+    qtbot.waitUntil(lambda: any("beaglebone login:" in linha for linha in pagina.tela.linhas_visiveis()), timeout=5000)
     pagina.tela.digitou.emit(b"debian\r")
     assert b"debian\r" in ler_tudo(mestre, qtbot, b"debian\r")
-    pagina.atalhos[0].click()                                         # "As redes": o Enter é de quem lê
+    pagina.atalhos[0].click()  # "As redes": o Enter é de quem lê
     assert ler_tudo(mestre, qtbot, b"ip -br addr").endswith(b"ip -br addr")
 
     pagina.fechar.click()
     assert pagina.console is None and pagina.leitor is None and pagina.abrir.isVisible()
-    assert pagina.abrir_o_console()                                   # de novo, e a página some: a porta fecha
+    assert pagina.abrir_o_console()  # de novo, e a página some: a porta fecha
     pagina.hide()
     assert pagina.console is None
 

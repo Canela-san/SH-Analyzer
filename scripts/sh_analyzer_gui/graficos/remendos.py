@@ -64,9 +64,12 @@ def ajustar_grafico(grafico: pg.GraphicsView) -> None:
     cena = grafico.scene()
     if cena is not None and cena.itemIndexMethod() != QGraphicsScene.ItemIndexMethod.NoIndex:
         cena.setItemIndexMethod(QGraphicsScene.ItemIndexMethod.NoIndex)
-    com_opengl = type(grafico.viewport()).__name__ != "QWidget"          # o GraphicsViewGLWidget do PyQtGraph
-    grafico.setViewportUpdateMode(QGraphicsView.ViewportUpdateMode.FullViewportUpdate if com_opengl
-                                  else QGraphicsView.ViewportUpdateMode.MinimalViewportUpdate)
+    com_opengl = type(grafico.viewport()).__name__ != "QWidget"  # o GraphicsViewGLWidget do PyQtGraph
+    grafico.setViewportUpdateMode(
+        QGraphicsView.ViewportUpdateMode.FullViewportUpdate
+        if com_opengl
+        else QGraphicsView.ViewportUpdateMode.MinimalViewportUpdate
+    )
 
 
 _iniciar_original = pg.GraphicsView.__init__
@@ -80,7 +83,7 @@ def _iniciar(self, *args, **kwargs):
 
 def _usar_opengl(self, b=True):
     _usar_opengl_original(self, b)
-    if self.scene() is not None:                 # o __init__ chama antes de ter a cena: o ajuste vem depois dele
+    if self.scene() is not None:  # o __init__ chama antes de ter a cena: o ajuste vem depois dele
         ajustar_grafico(self)
 
 

@@ -47,8 +47,13 @@ def _repolir(widget: QWidget) -> None:
 class Botao(QPushButton):
     """Um botão com ``variante`` (primário, secundário, fantasma, perigo) e, se quiser, um ícone do tema."""
 
-    def __init__(self, texto: str = "", variante: str = "secundario", icone_nome: str | None = None,
-                 parent: QWidget | None = None):
+    def __init__(
+        self,
+        texto: str = "",
+        variante: str = "secundario",
+        icone_nome: str | None = None,
+        parent: QWidget | None = None,
+    ):
         super().__init__(texto, parent)
         if variante not in VARIANTES:
             raise ValueError(f"variante desconhecida: {variante!r} (use {', '.join(VARIANTES)})")
@@ -63,8 +68,9 @@ class Botao(QPushButton):
 
     def _recolorir(self, tema: Tema) -> None:
         if self.icone_nome:
-            cor = {"primario": tema.acento_texto, "fantasma": tema.texto2, "perigo": tema.erro}.get(self.variante,
-                                                                                                    tema.texto)
+            cor = {"primario": tema.acento_texto, "fantasma": tema.texto2, "perigo": tema.erro}.get(
+                self.variante, tema.texto
+            )
             self.setIcon(icone(self.icone_nome, cor))
 
 
@@ -84,8 +90,11 @@ class RotuloDeIcone(QLabel):
         self._tema_mudou(aparencia().tema)
 
     def _tema_mudou(self, tema: Tema) -> None:
-        self.setPixmap(icone(self.nome, getattr(tema, self.papel), self.tamanho).pixmap(
-            QSize(self.tamanho, self.tamanho), self.devicePixelRatioF()))
+        self.setPixmap(
+            icone(self.nome, getattr(tema, self.papel), self.tamanho).pixmap(
+                QSize(self.tamanho, self.tamanho), self.devicePixelRatioF()
+            )
+        )
 
 
 class CampoComUnidade(QLineEdit):
@@ -96,8 +105,16 @@ class CampoComUnidade(QLineEdit):
 
     valorMudou = Signal(float)
 
-    def __init__(self, unidade: str = "", valor: float = 0.0, *, minimo: float = -math.inf,
-                 maximo: float = math.inf, digitos: int = 4, parent: QWidget | None = None):
+    def __init__(
+        self,
+        unidade: str = "",
+        valor: float = 0.0,
+        *,
+        minimo: float = -math.inf,
+        maximo: float = math.inf,
+        digitos: int = 4,
+        parent: QWidget | None = None,
+    ):
         super().__init__(parent)
         self.unidade, self.minimo, self.maximo, self.digitos = unidade, minimo, maximo, digitos
         self._valor = float(valor)
@@ -152,8 +169,9 @@ class CampoComUnidade(QLineEdit):
             self._marcar(True)
             return
         if not self.minimo <= novo <= self.maximo:
-            self.setToolTip(f"fora da faixa ({formatar_si(self.minimo, self.unidade)} a "
-                            f"{formatar_si(self.maximo, self.unidade)})")
+            self.setToolTip(
+                f"fora da faixa ({formatar_si(self.minimo, self.unidade)} a {formatar_si(self.maximo, self.unidade)})"
+            )
             self._marcar(True)
             return
         self.setToolTip("")
@@ -174,8 +192,15 @@ class Segmentado(QWidget):
     escolhaMudou = Signal(int)
     DESLIZE_MS = 160
 
-    def __init__(self, opcoes: list[str], escolhida: int = 0, parent: QWidget | None = None, *,
-                 icones: list[str] | None = None, colunas: int | None = None):
+    def __init__(
+        self,
+        opcoes: list[str],
+        escolhida: int = 0,
+        parent: QWidget | None = None,
+        *,
+        icones: list[str] | None = None,
+        colunas: int | None = None,
+    ):
         super().__init__(parent)
         if not opcoes:
             raise ValueError("o seletor precisa de pelo menos uma opção")
@@ -207,7 +232,7 @@ class Segmentado(QWidget):
             else:
                 linha.addWidget(b, i // colunas, i % colunas)
         self._grupo.button(escolhida).setChecked(True)
-        self._pilula: QRectF | None = None               # só durante o deslize; parada, é a do botão escolhido
+        self._pilula: QRectF | None = None  # só durante o deslize; parada, é a do botão escolhido
         self._raio = 6.0
         self._antes = escolhida
         self._grupo.idToggled.connect(self._ao_marcar)
@@ -240,15 +265,22 @@ class Segmentado(QWidget):
         antes, self._antes = self._antes, indice
         botao_de_antes = self._grupo.button(antes)
         if self._pilula is not None:
-            origem = QRectF(self._pilula)                # do meio do caminho de um deslize anterior
+            origem = QRectF(self._pilula)  # do meio do caminho de um deslize anterior
         elif botao_de_antes is not None and antes != indice:
             origem = QRectF(botao_de_antes.geometry())
         else:
             return
         if not self.isVisible():
             return
-        movimento.animar(self, "pilula", origem, QRectF(self._grupo.button(indice).geometry()), self.DESLIZE_MS,
-                         movimento.ENTRADA, ao_terminar=self._assentar)
+        movimento.animar(
+            self,
+            "pilula",
+            origem,
+            QRectF(self._grupo.button(indice).geometry()),
+            self.DESLIZE_MS,
+            movimento.ENTRADA,
+            ao_terminar=self._assentar,
+        )
 
     def _assentar(self) -> None:
         self._pilula = None
@@ -297,7 +329,7 @@ class Interruptor(QCheckBox):
         aparencia().mudou.connect(self.update)
 
     def sizeHint(self) -> QSize:
-        return QSize(self.LARGURA + 4, self.ALTURA + 4)          # e o anel do foco
+        return QSize(self.LARGURA + 4, self.ALTURA + 4)  # e o anel do foco
 
     def minimumSizeHint(self) -> QSize:
         return self.sizeHint()
@@ -354,7 +386,7 @@ class BarraDeAbas(QTabBar):
     def initStyleOption(self, opcao: QStyleOptionTab, indice: int) -> None:  # noqa: N802 -- o nome do Qt
         super().initStyleOption(opcao, indice)
         if indice in self._deslizando:
-            opcao.text = ""                       # o texto desta, a barra pinta (paintEvent)
+            opcao.text = ""  # o texto desta, a barra pinta (paintEvent)
 
     def paintEvent(self, evento) -> None:
         deslizando = {}
@@ -404,8 +436,9 @@ class RolagemVertical(QScrollArea):
 class CartaoDeMedida(QFrame):
     """O cartão de uma medida: o rótulo, o valor (algarismos tabulares) e a unidade com o prefixo do SI."""
 
-    def __init__(self, rotulo: str, valor: float = math.nan, unidade: str = "", digitos: int = 4,
-                 parent: QWidget | None = None):
+    def __init__(
+        self, rotulo: str, valor: float = math.nan, unidade: str = "", digitos: int = 4, parent: QWidget | None = None
+    ):
         super().__init__(parent)
         self.setObjectName("cartao")
         self.unidade, self.digitos = unidade, digitos

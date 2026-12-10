@@ -40,34 +40,34 @@ FAIXAS_V = PERFIL_DA_PLACA.faixas_v
 """As faixas totais do ADC da placa (``perfil_do_adc.py``; o ADS8688: ±10,24, ±5,12 e ±2,56 V), na ordem dos códigos
 ``FAIXA_ADC_*`` do C."""
 FAIXA_PADRAO_V = PERFIL_DA_PLACA.faixa_padrao_v
-TOLERANCIA_DA_FAIXA_V = 0.005                  # a do analisar_lista_faixas
+TOLERANCIA_DA_FAIXA_V = 0.005  # a do analisar_lista_faixas
 MODOS_SPI = ("rapido", "rapido:a", "rapido:c", "lenta")
 """Os modos do ``--spi``: o rápido lendo na fase B (o padrão), na A ou na C, e o lento de antes de 22/10/2026."""
 _SINONIMOS_DO_SPI = {"rápido": "rapido", "rapido:b": "rapido", "lento": "lenta"}
 CODIGOS_DO_SPI = {"lenta": 0, "rapido:a": 1, "rapido": 2, "rapido:c": 3}
 """O ``modo_spi`` do cabeçalho de cada modo (``MODO_SPI_LENTO``, ``_RAPIDO_A``, ``_B`` e ``_C`` do memoria_pru.h)."""
 SPI_PADRAO = "rapido"
-ATRASOS_CS_PADRAO = (3, 1, 3)                  # ATRASO_CS_SETUP/HOLD/ALTO_PADRAO (memoria_pru.h)
+ATRASOS_CS_PADRAO = (3, 1, 3)  # ATRASO_CS_SETUP/HOLD/ALTO_PADRAO (memoria_pru.h)
 ATRASO_CS_MAXIMO = 10_000
 CANAL_PADRAO = 1
 NUM_CANAIS = PERFIL_DA_PLACA.canais
 FREQUENCIA_PADRAO_HZ = 400_000
-FREQUENCIA_MAXIMA_HZ = PERFIL_DA_PLACA.taxa_maxima_total_hz     # o ADS8688 converte até 500 kS/s no total
+FREQUENCIA_MAXIMA_HZ = PERFIL_DA_PLACA.taxa_maxima_total_hz  # o ADS8688 converte até 500 kS/s no total
 RELOGIO_DA_PRU_HZ = 200_000_000
-TETO_TICKS_SPI_RAPIDO = 477                    # 419 287 S/s com as esperas padrão (T7g)
-TETO_TICKS_SPI_LENTO = 610                     # 327 868 S/s (T7f)
-AMOSTRAS_POR_BLOCO_MAXIMO = 1_048_576          # SAMPLES_PER_BUFFER (memoria_pru.h): o buffer da PRU por inteiro
-AMOSTRAS_POR_BLOCO_MINIMO = 1_024              # AMOSTRAS_POR_BUFFER_MIN
+TETO_TICKS_SPI_RAPIDO = 477  # 419 287 S/s com as esperas padrão (T7g)
+TETO_TICKS_SPI_LENTO = 610  # 327 868 S/s (T7f)
+AMOSTRAS_POR_BLOCO_MAXIMO = 1_048_576  # SAMPLES_PER_BUFFER (memoria_pru.h): o buffer da PRU por inteiro
+AMOSTRAS_POR_BLOCO_MINIMO = 1_024  # AMOSTRAS_POR_BUFFER_MIN
 AMOSTRAS_POR_BLOCO = AMOSTRAS_POR_BLOCO_MAXIMO
 """O bloco do ``--blocos`` sem o ``--amostras-por-bloco`` (o de antes de 05/12/2026: os roteiros do coletar.sh)."""
 BYTES_POR_AMOSTRA = 2
 BYTES_DO_CABECALHO = 4096
 BLOCOS_PADRAO = 1
-DURACAO_MAXIMA_S = 31_536_000.0                # 8760 h, um ano (modulos/constantes.h)
-LIMITE_DO_TITULO = 127                         # bytes em UTF-8, sem o nulo (CABECALHO_TITULO_TAMANHO - 1)
+DURACAO_MAXIMA_S = 31_536_000.0  # 8760 h, um ano (modulos/constantes.h)
+LIMITE_DO_TITULO = 127  # bytes em UTF-8, sem o nulo (CABECALHO_TITULO_TAMANHO - 1)
 LIMITE_DA_DESCRICAO = 271
 LIMITE_DA_SONDA = 31
-TAMANHO_DO_PREFIXO = 40                       # o título no nome do arquivo, em caracteres ASCII
+TAMANHO_DO_PREFIXO = 40  # o título no nome do arquivo, em caracteres ASCII
 GANHO_MAXIMO = 1e12
 BANDA_DOS_SUPRAHARMONICOS_HZ = (2_000.0, 150_000.0)
 DESTINOS = ("computador", "cartao")
@@ -77,11 +77,11 @@ FOLGA_DO_ENLACE = 2.0
 """A vazão do enlace que deixa a captura contínua tranquila: o dobro da dela (o plano, 11.3)."""
 FOLGA_DO_DISCO = 0.9
 """Acima desta fração do espaço livre, o destino fica apertado (o aviso)."""
-TOLERANCIA_DA_CALIBRACAO = 1e-3               # a do conferir_calibracao_perfil
-_PADRAO_DO_ID_DE_SONDA = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")   # supraharmonicos.sonda.PADRAO_SONDA_ID
+TOLERANCIA_DA_CALIBRACAO = 1e-3  # a do conferir_calibracao_perfil
+_PADRAO_DO_ID_DE_SONDA = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")  # supraharmonicos.sonda.PADRAO_SONDA_ID
 _PADRAO_DO_ARQUIVO = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.+-]*\.bin$")
-_NUMERO_DO_C = re.compile(r"\s*[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?")   # o que o strtod lê de um decimal
-_INTEIRO_DO_C = re.compile(r"\s*[+-]?\d+")                            # o que o strtol lê
+_NUMERO_DO_C = re.compile(r"\s*[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?")  # o que o strtod lê de um decimal
+_INTEIRO_DO_C = re.compile(r"\s*[+-]?\d+")  # o que o strtol lê
 
 
 class ErroDeUso(ValueError):
@@ -119,11 +119,11 @@ class PedidoDeCaptura:
     titulo: str = ""
     descricao: str = ""
     destino: str = "computador"
-    arquivo_no_cartao: str = ""            # o -o no cartão; "" = o nome do ler_adc (captura_AAAAMMDD_HHMMSS.bin)
+    arquivo_no_cartao: str = ""  # o -o no cartão; "" = o nome do ler_adc (captura_AAAAMMDD_HHMMSS.bin)
     spi: str = SPI_PADRAO
     atrasos_cs: tuple[int, int, int] = ATRASOS_CS_PADRAO
     forcar_taxa: bool = False
-    trazer_no_fim: bool = True             # no cartão: a captura vem para o computador quando termina
+    trazer_no_fim: bool = True  # no cartão: a captura vem para o computador quando termina
     amostras_por_bloco: int | None = None  # o --amostras-por-bloco; None = o automático (~1/4 s por bloco)
 
     def __post_init__(self):
@@ -167,7 +167,11 @@ class PedidoDeCaptura:
         vazio no meio da edição, que a validação aponta)."""
         if self.duracao_s is not None:
             d = self.duracao_s
-            if not (isinstance(d, (int, float)) and math.isfinite(d) and d > 0) or not self.taxa_hz or self.taxa_hz <= 0:
+            if (
+                not (isinstance(d, (int, float)) and math.isfinite(d) and d > 0)
+                or not self.taxa_hz
+                or self.taxa_hz <= 0
+            ):
                 return -1
             return blocos_para_duracao(d, self.taxa_hz, self.amostras_do_bloco)
         return self.blocos
@@ -187,7 +191,7 @@ class PedidoDeCaptura:
             if not isinstance(n, int) or isinstance(n, bool):
                 return AMOSTRAS_POR_BLOCO_MAXIMO
             if self._opcao_do_bloco() is None:
-                return n            # o --blocos sem a opção: o bloco de antes, inteiro (o C não o ajusta aos canais)
+                return n  # o --blocos sem a opção: o bloco de antes, inteiro (o C não o ajusta aos canais)
             return bloco_nos_canais(n, canais)
         taxa = self.taxa_hz if isinstance(self.taxa_hz, int) and self.taxa_hz > 0 else FREQUENCIA_PADRAO_HZ
         d = self.duracao_s
@@ -243,8 +247,10 @@ class PedidoDeCaptura:
         if any(c.sonda for c in self.canais):
             args += ["--sonda", ",".join(f"{c.numero}:{c.sonda}" for c in self.canais if c.sonda)]
         if any(c.ganho is not None for c in self.canais):
-            args += ["--ganho", ",".join(f"{c.numero}:{_texto_do_numero(c.ganho)}" for c in self.canais
-                                         if c.ganho is not None)]
+            args += [
+                "--ganho",
+                ",".join(f"{c.numero}:{_texto_do_numero(c.ganho)}" for c in self.canais if c.ganho is not None),
+            ]
         if any(not _mesma_faixa(c.faixa_v, FAIXA_PADRAO_V) for c in self.canais):
             args += ["--faixa-adc", ",".join(f"{c.numero}:{_texto_da_faixa(c.faixa_v)}" for c in self.canais)]
         if self.spi != SPI_PADRAO:
@@ -405,11 +411,24 @@ class LinhaDeComando:
         return self.arquivo == "-"
 
 
-_COM_VALOR = {"--blocos": "blocos", "--duracao": "duracao", "-o": "arquivo", "--saida": "arquivo",
-              "-t": "titulo", "--titulo": "titulo", "-d": "descricao", "--descricao": "descricao",
-              "--grandeza": "grandeza", "--sonda": "sonda", "--ganho": "ganho", "--faixa-adc": "faixa",
-              "--atraso-cs": "atrasos", "--spi": "spi", "--amostras-por-bloco": "bloco",
-              "--esperar-no-maximo": "espera"}
+_COM_VALOR = {
+    "--blocos": "blocos",
+    "--duracao": "duracao",
+    "-o": "arquivo",
+    "--saida": "arquivo",
+    "-t": "titulo",
+    "--titulo": "titulo",
+    "-d": "descricao",
+    "--descricao": "descricao",
+    "--grandeza": "grandeza",
+    "--sonda": "sonda",
+    "--ganho": "ganho",
+    "--faixa-adc": "faixa",
+    "--atraso-cs": "atrasos",
+    "--spi": "spi",
+    "--amostras-por-bloco": "bloco",
+    "--esperar-no-maximo": "espera",
+}
 
 
 def ler_argumentos(argv: Sequence[str]) -> LinhaDeComando:
@@ -435,10 +454,20 @@ def ler_argumentos(argv: Sequence[str]) -> LinhaDeComando:
     arquivo = textos.get("arquivo")
     if arquivo == "":
         raise ErroDeUso("nome de arquivo vazio em -o.")
-    pedido = PedidoDeCaptura(canais, lida.frequencia, duracao, blocos, titulo, descricao,
-                             "computador" if arquivo == "-" else "cartao",
-                             arquivo if arquivo not in (None, "-") else "", spi, atrasos, lida.forcar,
-                             amostras_por_bloco=amostras_por_bloco)
+    pedido = PedidoDeCaptura(
+        canais,
+        lida.frequencia,
+        duracao,
+        blocos,
+        titulo,
+        descricao,
+        "computador" if arquivo == "-" else "cartao",
+        arquivo if arquivo not in (None, "-") else "",
+        spi,
+        atrasos,
+        lida.forcar,
+        amostras_por_bloco=amostras_por_bloco,
+    )
     return LinhaDeComando(pedido, arquivo, lida.progresso, lida.verboso, lida.sem_fila, espera)
 
 
@@ -447,7 +476,7 @@ class _LinhaSeparada:
     """A linha de comando separada em opções, antes de conferir os valores."""
 
     frequencia: int = FREQUENCIA_PADRAO_HZ
-    textos: dict[str, str] = field(default_factory=dict)     # o valor de cada opção com valor (a última vale)
+    textos: dict[str, str] = field(default_factory=dict)  # o valor de cada opção com valor (a última vale)
     texto_canais: str | None = None
     forcar: bool = False
     progresso: bool = False
@@ -455,8 +484,14 @@ class _LinhaSeparada:
     sem_fila: bool = False
 
 
-_SEM_VALOR = {"--forcar-taxa": "forcar", "-v": "verboso", "--verbose": "verboso", "--verboso": "verboso",
-              "--progresso-json": "progresso", "--sem-fila": "sem_fila"}
+_SEM_VALOR = {
+    "--forcar-taxa": "forcar",
+    "-v": "verboso",
+    "--verbose": "verboso",
+    "--verboso": "verboso",
+    "--progresso-json": "progresso",
+    "--sem-fila": "sem_fila",
+}
 
 
 def _separar_a_linha(argv: list[str]) -> _LinhaSeparada:
@@ -480,8 +515,9 @@ def _separar_a_linha(argv: list[str]) -> _LinhaSeparada:
         elif lida.texto_canais is None:
             lida.texto_canais = a
         else:
-            raise ErroDeUso(f"argumento a mais: '{a}' (os canais já são '{lida.texto_canais}'; a frequência vem "
-                            "antes deles).")
+            raise ErroDeUso(
+                f"argumento a mais: '{a}' (os canais já são '{lida.texto_canais}'; a frequência vem antes deles)."
+            )
         i += 1
     return lida
 
@@ -518,8 +554,7 @@ def _faixas_das_opcoes(texto: str | None, numeros: Sequence[int]) -> dict[int, f
         numero = _numero_do_c(valor)
         faixa = faixa_conhecida(numero) if numero is not None else None
         if faixa is None:
-            raise ErroDeUso(f"faixa '{valor}' em --faixa-adc: use 20.48 (±10,24 V), 10.24 (±5,12 V) ou 5.12 "
-                            "(±2,56 V).")
+            raise ErroDeUso(f"faixa '{valor}' em --faixa-adc: use 20.48 (±10,24 V), 10.24 (±5,12 V) ou 5.12 (±2,56 V).")
         faixas[canal] = faixa
     return faixas
 
@@ -534,10 +569,12 @@ def _spi_e_esperas(textos: Mapping[str, str], frequencia: int, forcar: bool) -> 
             raise ErroDeUso(f"--spi '{textos['spi']}': use rapido, rapido:a, rapido:c ou lenta.")
     teto = teto_ticks_da_pru(spi, atrasos)
     if RELOGIO_DA_PRU_HZ // frequencia < teto and not forcar:
-        raise ErroDeUso(f"{frequencia} Hz pedem {RELOGIO_DA_PRU_HZ // frequencia} ticks por amostra, abaixo do teto "
-                        f"da PRU com o SPI {'lento' if spi == 'lenta' else 'rápido'} e estas esperas de CS ({teto} "
-                        f"ticks): as amostras atrasariam e a taxa real sairia menor que a do cabeçalho. Use até "
-                        f"{RELOGIO_DA_PRU_HZ // teto} Hz, ou --forcar-taxa para varrer o teto.")
+        raise ErroDeUso(
+            f"{frequencia} Hz pedem {RELOGIO_DA_PRU_HZ // frequencia} ticks por amostra, abaixo do teto "
+            f"da PRU com o SPI {'lento' if spi == 'lenta' else 'rápido'} e estas esperas de CS ({teto} "
+            f"ticks): as amostras atrasariam e a taxa real sairia menor que a do cabeçalho. Use até "
+            f"{RELOGIO_DA_PRU_HZ // teto} Hz, ou --forcar-taxa para varrer o teto."
+        )
     return spi, atrasos
 
 
@@ -554,7 +591,7 @@ def _blocos_ou_duracao(textos: Mapping[str, str]) -> tuple[int, float | None]:
     return BLOCOS_PADRAO, None
 
 
-_INTEIRO_SEM_SINAL_DO_C = re.compile(r"[ \t\n\v\f\r]*\+?[0-9]+")         # o que o strtoull lê, sem o '-'
+_INTEIRO_SEM_SINAL_DO_C = re.compile(r"[ \t\n\v\f\r]*\+?[0-9]+")  # o que o strtoull lê, sem o '-'
 
 
 def _amostras_por_bloco(texto: str, num_canais: int) -> int | None:
@@ -562,17 +599,23 @@ def _amostras_por_bloco(texto: str, num_canais: int) -> int | None:
     quadros inteiros dos canais (o C só avisa do ajuste)."""
     if texto == "auto":
         return None
-    if not _INTEIRO_SEM_SINAL_DO_C.fullmatch(texto) or \
-            not AMOSTRAS_POR_BLOCO_MINIMO <= int(texto) <= AMOSTRAS_POR_BLOCO_MAXIMO:
-        raise ErroDeUso(f"--amostras-por-bloco '{texto}': use um inteiro de {AMOSTRAS_POR_BLOCO_MINIMO} a "
-                        f"{AMOSTRAS_POR_BLOCO_MAXIMO} (as amostras de todos os canais) ou auto.")
+    if (
+        not _INTEIRO_SEM_SINAL_DO_C.fullmatch(texto)
+        or not AMOSTRAS_POR_BLOCO_MINIMO <= int(texto) <= AMOSTRAS_POR_BLOCO_MAXIMO
+    ):
+        raise ErroDeUso(
+            f"--amostras-por-bloco '{texto}': use um inteiro de {AMOSTRAS_POR_BLOCO_MINIMO} a "
+            f"{AMOSTRAS_POR_BLOCO_MAXIMO} (as amostras de todos os canais) ou auto."
+        )
     return bloco_nos_canais(int(texto), num_canais)
 
 
 def _frequencia(texto: str) -> int:
     if not texto.isdigit() or not 1 <= int(texto) <= FREQUENCIA_MAXIMA_HZ:
-        raise ErroDeUso(f"frequência inválida '{texto}': use um inteiro em Hz, de 1 a {FREQUENCIA_MAXIMA_HZ} (ex.: "
-                        "400000; sufixos como '400k' não são aceitos).")
+        raise ErroDeUso(
+            f"frequência inválida '{texto}': use um inteiro em Hz, de 1 a {FREQUENCIA_MAXIMA_HZ} (ex.: "
+            "400000; sufixos como '400k' não são aceitos)."
+        )
     return int(texto)
 
 
@@ -622,8 +665,9 @@ def _espera_maxima(texto: str) -> float:
 def _atrasos(texto: str) -> tuple[int, int, int]:
     partes = texto.split(",")
     if len(partes) != 3 or not all(_INTEIRO_DO_C.fullmatch(p) and 1 <= int(p) <= ATRASO_CS_MAXIMO for p in partes):
-        raise ErroDeUso(f"--atraso-cs '{texto}': use três inteiros de 1 a {ATRASO_CS_MAXIMO} separados por vírgula "
-                        "(ex.: 3,1,3).")
+        raise ErroDeUso(
+            f"--atraso-cs '{texto}': use três inteiros de 1 a {ATRASO_CS_MAXIMO} separados por vírgula (ex.: 3,1,3)."
+        )
     return int(partes[0]), int(partes[1]), int(partes[2])
 
 
@@ -633,8 +677,9 @@ def _duracao(texto: str) -> float:
     numero, sufixo = (texto[:-1], texto[-1].lower()) if texto and texto[-1] in "sSmMhH" else (texto, "")
     valor = _numero_do_c(numero) if numero else None
     if valor is None or not 0.0 < valor * multiplicadores[sufixo] <= DURACAO_MAXIMA_S:
-        raise ErroDeUso(f"--duracao '{texto}': use um número positivo, com s, m ou h, de até 8760h (ex.: 600, 10m, "
-                        "1.5h).")
+        raise ErroDeUso(
+            f"--duracao '{texto}': use um número positivo, com s, m ou h, de até 8760h (ex.: 600, 10m, 1.5h)."
+        )
     return valor * multiplicadores[sufixo]
 
 
@@ -698,10 +743,9 @@ def perfis_de_sonda(pasta: Path) -> dict[str, PerfilDisponivel]:
             ganho = float(ganho) if ganho is not None else None
             faixa = float(faixa) if faixa is not None else None
         except (AttributeError, TypeError, ValueError):
-            ganho = faixa = None                     # um bloco malformado: a análise também não confere
+            ganho = faixa = None  # um bloco malformado: a análise também não confere
             confiavel = False
-        perfis[id_] = PerfilDisponivel(id_, caminho, ganho, faixa, confiavel, perfil.faixa_freq_valida_hz,
-                                       perfil.id)
+        perfis[id_] = PerfilDisponivel(id_, caminho, ganho, faixa, confiavel, perfil.faixa_freq_valida_hz, perfil.id)
     return perfis
 
 
@@ -745,14 +789,17 @@ def impede(problemas: Iterable[Problema]) -> bool:
 
 def _validar_textos(p: PedidoDeCaptura) -> list[Problema]:
     problemas = []
-    for campo, texto, limite, nome in (("titulo", p.titulo, LIMITE_DO_TITULO, "O título"),
-                                       ("descricao", p.descricao, LIMITE_DA_DESCRICAO, "A descrição")):
+    for campo, texto, limite, nome in (
+        ("titulo", p.titulo, LIMITE_DO_TITULO, "O título"),
+        ("descricao", p.descricao, LIMITE_DA_DESCRICAO, "A descrição"),
+    ):
         if "\x00" in texto:
             problemas.append(Problema(campo, "erro", f"{nome} tem um caractere nulo, que o cabeçalho não guarda"))
         tamanho = len(texto.encode())
         if tamanho > limite:
-            problemas.append(Problema(campo, "erro", f"{nome} tem {tamanho} bytes em UTF-8; o limite é {limite} "
-                                                     "(um acento ocupa 2)"))
+            problemas.append(
+                Problema(campo, "erro", f"{nome} tem {tamanho} bytes em UTF-8; o limite é {limite} (um acento ocupa 2)")
+            )
     return problemas
 
 
@@ -768,15 +815,23 @@ def _validar_canais(p: PedidoDeCaptura, ctx: Contexto) -> list[Problema]:
             problemas.append(Problema("canais", "erro", f"o canal {n} aparece duas vezes", n))
     for c in p.canais:
         if c.grandeza not in GRANDEZAS:
-            problemas.append(Problema("grandeza", "erro", f"a grandeza '{c.grandeza}' não existe: use tensão, "
-                                                          "corrente ou temperatura", c.numero))
+            problemas.append(
+                Problema(
+                    "grandeza",
+                    "erro",
+                    f"a grandeza '{c.grandeza}' não existe: use tensão, corrente ou temperatura",
+                    c.numero,
+                )
+            )
         faixa = faixa_conhecida(c.faixa_v) if isinstance(c.faixa_v, (int, float)) else None
         if faixa is None:
             problemas.append(Problema("faixa", "erro", "a faixa do ADC é ±10,24, ±5,12 ou ±2,56 V", c.numero))
-        if c.ganho is not None and not (isinstance(c.ganho, (int, float)) and math.isfinite(c.ganho)
-                                        and 0 < c.ganho <= GANHO_MAXIMO):
-            problemas.append(Problema("ganho", "erro", "o ganho é um número positivo (unidades por volt no pino)",
-                                      c.numero))
+        if c.ganho is not None and not (
+            isinstance(c.ganho, (int, float)) and math.isfinite(c.ganho) and 0 < c.ganho <= GANHO_MAXIMO
+        ):
+            problemas.append(
+                Problema("ganho", "erro", "o ganho é um número positivo (unidades por volt no pino)", c.numero)
+            )
         problemas += _validar_sonda(p, c, faixa, ctx)
     return problemas
 
@@ -785,15 +840,30 @@ def _validar_sonda(p: PedidoDeCaptura, c: Canal, faixa: float | None, ctx: Conte
     n = c.numero
     if not c.sonda:
         if c.grandeza == "corrente":
-            return [Problema("sonda", "aviso", "sem a sonda, a análise não corrige a resposta em frequência da "
-                                               "corrente: só o ganho escalar", n)]
+            return [
+                Problema(
+                    "sonda",
+                    "aviso",
+                    "sem a sonda, a análise não corrige a resposta em frequência da corrente: só o ganho escalar",
+                    n,
+                )
+            ]
         return []
     if len(c.sonda.encode()) > LIMITE_DA_SONDA:
-        return [Problema("sonda", "erro", f"o id da sonda tem {len(c.sonda.encode())} bytes; o limite é "
-                                          f"{LIMITE_DA_SONDA}", n)]
+        return [
+            Problema(
+                "sonda", "erro", f"o id da sonda tem {len(c.sonda.encode())} bytes; o limite é {LIMITE_DA_SONDA}", n
+            )
+        ]
     if not _PADRAO_DO_ID_DE_SONDA.match(c.sonda) or ".." in c.sonda:
-        return [Problema("sonda", "erro", "o id da sonda é o nome do perfil: letras, dígitos, '_', '-' e '.', "
-                                          "sem '..' (a análise recusa outro)", n)]
+        return [
+            Problema(
+                "sonda",
+                "erro",
+                "o id da sonda é o nome do perfil: letras, dígitos, '_', '-' e '.', sem '..' (a análise recusa outro)",
+                n,
+            )
+        ]
     if c.grandeza == "temperatura":
         return [Problema("sonda", "aviso", "a análise não aplica uma sonda a um canal de temperatura", n)]
     if ctx.perfis is None:
@@ -801,34 +871,77 @@ def _validar_sonda(p: PedidoDeCaptura, c: Canal, faixa: float | None, ctx: Conte
     perfil = ctx.perfis.get(c.sonda)
     onde = f" em {ctx.pasta_das_sondas}" if ctx.pasta_das_sondas is not None else ""
     if perfil is None:
-        return [Problema("sonda", "aviso", f"não há o perfil {c.sonda}.json{onde}: a análise não vai corrigir este "
-                                           "canal enquanto ele não existir", n)]
+        return [
+            Problema(
+                "sonda",
+                "aviso",
+                f"não há o perfil {c.sonda}.json{onde}: a análise não vai corrigir este canal enquanto ele não existir",
+                n,
+            )
+        ]
     if perfil.problema:
         return [Problema("sonda", "aviso", f"o perfil {c.sonda}.json não abre: {perfil.problema}", n)]
     problemas = []
     if perfil.id_declarado and perfil.id_declarado != c.sonda:
-        problemas.append(Problema("sonda", "aviso", f"o arquivo {c.sonda}.json declara o id "
-                                                    f"'{perfil.id_declarado}': é o perfil de outra sonda?", n))
+        problemas.append(
+            Problema(
+                "sonda",
+                "aviso",
+                f"o arquivo {c.sonda}.json declara o id '{perfil.id_declarado}': é o perfil de outra sonda?",
+                n,
+            )
+        )
     ganho = c.ganho if c.ganho is not None else 1.0
-    if perfil.ganho is not None and isinstance(ganho, (int, float)) and \
-            not math.isclose(perfil.ganho, ganho, rel_tol=TOLERANCIA_DA_CALIBRACAO):
-        problemas.append(Problema("ganho", "aviso", f"o perfil {c.sonda} foi gerado com o ganho "
-                                                    f"{_texto_do_numero(perfil.ganho)}, e este canal tem "
-                                                    f"{_texto_do_numero(ganho)}: a corrente corrigida sairia "
-                                                    f"{_vezes(ganho / perfil.ganho)}", n))
+    if (
+        perfil.ganho is not None
+        and isinstance(ganho, (int, float))
+        and not math.isclose(perfil.ganho, ganho, rel_tol=TOLERANCIA_DA_CALIBRACAO)
+    ):
+        problemas.append(
+            Problema(
+                "ganho",
+                "aviso",
+                f"o perfil {c.sonda} foi gerado com o ganho "
+                f"{_texto_do_numero(perfil.ganho)}, e este canal tem "
+                f"{_texto_do_numero(ganho)}: a corrente corrigida sairia "
+                f"{_vezes(ganho / perfil.ganho)}",
+                n,
+            )
+        )
     # A faixa só pesa quando o perfil não foi gerado em volts reais do pino (a captura nova sempre é: o cabeçalho
     # traz a faixa do ADC, e o conferir_calibracao_perfil dispensa a comparação).
-    if perfil.faixa_v is not None and faixa is not None and not perfil.faixa_confiavel and \
-            not math.isclose(perfil.faixa_v, faixa, rel_tol=TOLERANCIA_DA_CALIBRACAO):
-        problemas.append(Problema("faixa", "aviso", f"o perfil {c.sonda} foi gerado com a faixa "
-                                                    f"{_texto_da_faixa(perfil.faixa_v)} V: as amplitudes sairiam "
-                                                    f"{_vezes(faixa / perfil.faixa_v)}", n))
-    if perfil.faixa_de_frequencia_hz is not None and isinstance(p.taxa_hz, int) and \
-            1 <= p.taxa_hz <= FREQUENCIA_MAXIMA_HZ:
+    if (
+        perfil.faixa_v is not None
+        and faixa is not None
+        and not perfil.faixa_confiavel
+        and not math.isclose(perfil.faixa_v, faixa, rel_tol=TOLERANCIA_DA_CALIBRACAO)
+    ):
+        problemas.append(
+            Problema(
+                "faixa",
+                "aviso",
+                f"o perfil {c.sonda} foi gerado com a faixa "
+                f"{_texto_da_faixa(perfil.faixa_v)} V: as amplitudes sairiam "
+                f"{_vezes(faixa / perfil.faixa_v)}",
+                n,
+            )
+        )
+    if (
+        perfil.faixa_de_frequencia_hz is not None
+        and isinstance(p.taxa_hz, int)
+        and 1 <= p.taxa_hz <= FREQUENCIA_MAXIMA_HZ
+    ):
         _, maxima = perfil.faixa_de_frequencia_hz
         if p.nyquist_por_canal_hz > maxima * 1.001:
-            problemas.append(Problema("sonda", "info", f"o perfil {c.sonda} vale até {_decimal(maxima / 1e3, 1)} kHz: acima, "
-                                                       "a correção fica a do último ponto", n))
+            problemas.append(
+                Problema(
+                    "sonda",
+                    "info",
+                    f"o perfil {c.sonda} vale até {_decimal(maxima / 1e3, 1)} kHz: acima, "
+                    "a correção fica a do último ponto",
+                    n,
+                )
+            )
     return problemas
 
 
@@ -840,14 +953,32 @@ def _validar_taxa(p: PedidoDeCaptura, *, sem_teto: bool) -> list[Problema]:
             maxima = RELOGIO_DA_PRU_HZ // teto
             spi = "lento" if p.spi == "lenta" else "rápido"
             if p.forcar_taxa:
-                problemas.append(Problema("taxa", "aviso", f"acima do teto da PRU ({maxima} S/s com o SPI {spi}), "
-                                                           "forçada: a taxa real sai menor que a do cabeçalho"))
+                problemas.append(
+                    Problema(
+                        "taxa",
+                        "aviso",
+                        f"acima do teto da PRU ({maxima} S/s com o SPI {spi}), "
+                        "forçada: a taxa real sai menor que a do cabeçalho",
+                    )
+                )
             else:
-                problemas.append(Problema("taxa", "erro", f"até {maxima} S/s com o SPI {spi} e estas esperas de CS "
-                                                          "(o teto da PRU): acima, as amostras atrasam"))
+                problemas.append(
+                    Problema(
+                        "taxa",
+                        "erro",
+                        f"até {maxima} S/s com o SPI {spi} e estas esperas de CS "
+                        "(o teto da PRU): acima, as amostras atrasam",
+                    )
+                )
     if RELOGIO_DA_PRU_HZ % p.taxa_hz:
-        problemas.append(Problema("taxa", "info", f"a PRU amostra a cada {p.ticks} ticks de 5 ns: a taxa real é "
-                                                  f"{_decimal(p.taxa_real_hz, 2)} S/s (um divisor de 200 MHz sai exato)"))
+        problemas.append(
+            Problema(
+                "taxa",
+                "info",
+                f"a PRU amostra a cada {p.ticks} ticks de 5 ns: a taxa real é "
+                f"{_decimal(p.taxa_real_hz, 2)} S/s (um divisor de 200 MHz sai exato)",
+            )
+        )
     nyquist = p.nyquist_por_canal_hz
     minima, maxima = BANDA_DOS_SUPRAHARMONICOS_HZ
     if p.canais and nyquist < maxima:
@@ -855,8 +986,9 @@ def _validar_taxa(p: PedidoDeCaptura, *, sem_teto: bool) -> list[Problema]:
             texto = "nada da faixa dos supraharmônicos (2 a 150 kHz) fica coberto"
         else:
             texto = "a faixa de 2 a 150 kHz não fica coberta"
-        problemas.append(Problema("taxa", "aviso", f"cada canal vai até {_decimal(nyquist / 1e3, 1)} kHz (a Nyquist): "
-                                                   f"{texto}"))
+        problemas.append(
+            Problema("taxa", "aviso", f"cada canal vai até {_decimal(nyquist / 1e3, 1)} kHz (a Nyquist): {texto}")
+        )
     return problemas
 
 
@@ -881,16 +1013,33 @@ def _validar_bloco(p: PedidoDeCaptura, taxa_ok: bool) -> list[Problema]:
     if n is None:
         return []
     if isinstance(n, bool) or not isinstance(n, int) or not AMOSTRAS_POR_BLOCO_MINIMO <= n <= AMOSTRAS_POR_BLOCO_MAXIMO:
-        return [Problema("bloco", "erro", f"o bloco vai de {AMOSTRAS_POR_BLOCO_MINIMO} a {AMOSTRAS_POR_BLOCO_MAXIMO} "
-                                          "amostras (as de todos os canais)")]
+        return [
+            Problema(
+                "bloco",
+                "erro",
+                f"o bloco vai de {AMOSTRAS_POR_BLOCO_MINIMO} a {AMOSTRAS_POR_BLOCO_MAXIMO} "
+                "amostras (as de todos os canais)",
+            )
+        ]
     problemas = []
     if p.amostras_do_bloco != n:
-        problemas.append(Problema("bloco", "info", f"o bloco fica com {p.amostras_do_bloco} amostras, em quadros "
-                                                   f"inteiros dos {len(p.canais)} canais"))
+        problemas.append(
+            Problema(
+                "bloco",
+                "info",
+                f"o bloco fica com {p.amostras_do_bloco} amostras, em quadros inteiros dos {len(p.canais)} canais",
+            )
+        )
     if taxa_ok and p.segundos_por_bloco > BLOCO_LENTO_S:
-        problemas.append(Problema("bloco", "aviso", f"cada bloco leva {_decimal(p.segundos_por_bloco, 1)} s para "
-                                                    "encher, e nada aparece antes do primeiro; o automático faz "
-                                                    "blocos de ~0,25 s"))
+        problemas.append(
+            Problema(
+                "bloco",
+                "aviso",
+                f"cada bloco leva {_decimal(p.segundos_por_bloco, 1)} s para "
+                "encher, e nada aparece antes do primeiro; o automático faz "
+                "blocos de ~0,25 s",
+            )
+        )
     return problemas
 
 
@@ -905,11 +1054,9 @@ def _espaco_no_destino(p: PedidoDeCaptura, ctx: Contexto, no_computador: bool) -
         minutos = max(0.0, livre - BYTES_DO_CABECALHO) / p.bytes_por_segundo / 60
         return [Problema("destino", "info", f"até parar: cabem ~{_minutos(minutos)} {onde}")]
     if tamanho > livre:
-        return [Problema("destino", "erro", f"não cabe {onde}: a captura tem {_mb(tamanho)}, e há "
-                                            f"{_mb(livre)} livres")]
+        return [Problema("destino", "erro", f"não cabe {onde}: a captura tem {_mb(tamanho)}, e há {_mb(livre)} livres")]
     if tamanho > FOLGA_DO_DISCO * livre:
-        return [Problema("destino", "aviso", f"quase todo o espaço livre {onde}: {_mb(tamanho)} de "
-                                             f"{_mb(livre)}")]
+        return [Problema("destino", "aviso", f"quase todo o espaço livre {onde}: {_mb(tamanho)} de {_mb(livre)}")]
     return []
 
 
@@ -921,18 +1068,35 @@ def _validar_destino(p: PedidoDeCaptura, ctx: Contexto) -> list[Problema]:
     if no_computador and ctx.vazao_do_enlace is not None and ctx.vazao_do_enlace > 0:
         precisa = p.bytes_por_segundo
         if ctx.vazao_do_enlace < precisa:
-            problemas.append(Problema("destino", "aviso", f"o enlace mediu {_mbs(ctx.vazao_do_enlace)}, menos que os "
-                                                          f"{_mbs(precisa)} da captura: o ler_adc vai ficar para trás "
-                                                          "e perder amostras. Prefira o cartão"))
+            problemas.append(
+                Problema(
+                    "destino",
+                    "aviso",
+                    f"o enlace mediu {_mbs(ctx.vazao_do_enlace)}, menos que os "
+                    f"{_mbs(precisa)} da captura: o ler_adc vai ficar para trás "
+                    "e perder amostras. Prefira o cartão",
+                )
+            )
         elif ctx.vazao_do_enlace < FOLGA_DO_ENLACE * precisa:
-            problemas.append(Problema("destino", "aviso", f"o enlace mediu {_mbs(ctx.vazao_do_enlace)}, menos que o "
-                                                          f"dobro dos {_mbs(precisa)} da captura: pouca folga para "
-                                                          "um soluço do cabo"))
+            problemas.append(
+                Problema(
+                    "destino",
+                    "aviso",
+                    f"o enlace mediu {_mbs(ctx.vazao_do_enlace)}, menos que o "
+                    f"dobro dos {_mbs(precisa)} da captura: pouca folga para "
+                    "um soluço do cabo",
+                )
+            )
     if not no_computador and p.arquivo_no_cartao:
         nome = p.arquivo_no_cartao
         if not _PADRAO_DO_ARQUIVO.match(nome) or len(nome.encode()) > 255:
-            problemas.append(Problema("arquivo", "erro", "o nome no cartão: letras, dígitos, '_', '-', '+' e '.', "
-                                                         "terminado em .bin, sem pastas"))
+            problemas.append(
+                Problema(
+                    "arquivo",
+                    "erro",
+                    "o nome no cartão: letras, dígitos, '_', '-', '+' e '.', terminado em .bin, sem pastas",
+                )
+            )
         elif nome in ctx.capturas_no_cartao:
             problemas.append(Problema("arquivo", "erro", f"já existe {nome} no cartão: o ler_adc gravaria por cima"))
     return problemas
@@ -941,11 +1105,15 @@ def _validar_destino(p: PedidoDeCaptura, ctx: Contexto) -> list[Problema]:
 def _validar_avancado(p: PedidoDeCaptura) -> list[Problema]:
     problemas = []
     if p.spi not in MODOS_SPI:
-        problemas.append(Problema("spi", "erro", f"o SPI '{p.spi}' não existe: use o rápido (fase A, B ou C) ou o "
-                                                 "lento"))
+        problemas.append(
+            Problema("spi", "erro", f"o SPI '{p.spi}' não existe: use o rápido (fase A, B ou C) ou o lento")
+        )
     if len(p.atrasos_cs) != 3 or not all(isinstance(a, int) and 1 <= a <= ATRASO_CS_MAXIMO for a in p.atrasos_cs):
-        problemas.append(Problema("atrasos", "erro", f"as esperas do CS são três inteiros de 1 a {ATRASO_CS_MAXIMO} "
-                                                     "(passos de 10 ns)"))
+        problemas.append(
+            Problema(
+                "atrasos", "erro", f"as esperas do CS são três inteiros de 1 a {ATRASO_CS_MAXIMO} (passos de 10 ns)"
+            )
+        )
     return problemas
 
 
@@ -955,7 +1123,7 @@ def _decimal(valor: float, casas: int) -> str:
 
 
 def _mb(n: float) -> str:
-    """"512 MiB", "2,7 GiB": as unidades binárias, como a interface."""
+    """ "512 MiB", "2,7 GiB": as unidades binárias, como a interface."""
     unidades, i = ("B", "KiB", "MiB", "GiB", "TiB"), 0
     while abs(n) >= 1024 and i < len(unidades) - 1:
         n /= 1024
@@ -981,8 +1149,10 @@ def _minutos(m: float) -> str:
 def para_dict(p: PedidoDeCaptura) -> dict:
     """O pedido num ``dict`` de JSON (um modelo de captura no ``.shproj``)."""
     return {
-        "canais": [{"numero": c.numero, "grandeza": c.grandeza, "sonda": c.sonda, "faixa_v": c.faixa_v,
-                    "ganho": c.ganho} for c in p.canais],
+        "canais": [
+            {"numero": c.numero, "grandeza": c.grandeza, "sonda": c.sonda, "faixa_v": c.faixa_v, "ganho": c.ganho}
+            for c in p.canais
+        ],
         "taxa_hz": p.taxa_hz,
         "duracao_s": p.duracao_s,
         "blocos": p.blocos,
@@ -1016,18 +1186,31 @@ def de_dict(dados) -> PedidoDeCaptura:
     canais_brutos = campo("canais", (list,), [])
     canais = []
     for bruto in canais_brutos:
-        if not isinstance(bruto, dict) or isinstance(bruto.get("numero"), bool) or \
-                not isinstance(bruto.get("numero"), int):
+        if (
+            not isinstance(bruto, dict)
+            or isinstance(bruto.get("numero"), bool)
+            or not isinstance(bruto.get("numero"), int)
+        ):
             raise ValueError("um canal do modelo de captura não tem o número")
         ganho = bruto.get("ganho")
         faixa = bruto.get("faixa_v", FAIXA_PADRAO_V)
-        if (ganho is not None and (isinstance(ganho, bool) or not isinstance(ganho, (int, float)))) or \
-                isinstance(faixa, bool) or not isinstance(faixa, (int, float)) or \
-                not isinstance(bruto.get("grandeza", GRANDEZA_PADRAO), str) or \
-                not isinstance(bruto.get("sonda", ""), str):
+        if (
+            (ganho is not None and (isinstance(ganho, bool) or not isinstance(ganho, (int, float))))
+            or isinstance(faixa, bool)
+            or not isinstance(faixa, (int, float))
+            or not isinstance(bruto.get("grandeza", GRANDEZA_PADRAO), str)
+            or not isinstance(bruto.get("sonda", ""), str)
+        ):
             raise ValueError(f"o canal {bruto['numero']} do modelo de captura tem um campo com o tipo errado")
-        canais.append(Canal(bruto["numero"], bruto.get("grandeza", GRANDEZA_PADRAO), bruto.get("sonda", ""),
-                            float(faixa), float(ganho) if ganho is not None else None))
+        canais.append(
+            Canal(
+                bruto["numero"],
+                bruto.get("grandeza", GRANDEZA_PADRAO),
+                bruto.get("sonda", ""),
+                float(faixa),
+                float(ganho) if ganho is not None else None,
+            )
+        )
     duracao = campo("duracao_s", (int, float, type(None)), None)
     atrasos = campo("atrasos_cs", (list,), list(padrao.atrasos_cs))
     if len(atrasos) != 3 or any(isinstance(a, bool) or not isinstance(a, int) for a in atrasos):

@@ -57,8 +57,10 @@ def tabela(relatorios: list[Path]) -> tuple[str, bool]:
         for nome, n in sorted(falhas.items(), key=lambda x: (-x[1], x[0])):
             em_quarentena = _chave(nome) in marcados
             novo |= not em_quarentena
-            linhas.append(f"| `{nome}` | {n} de {rodadas} ({100 * n / rodadas:.0f} %) | "
-                          f"{'sim' if em_quarentena else '**não: um instável novo**'} |")
+            linhas.append(
+                f"| `{nome}` | {n} de {rodadas} ({100 * n / rodadas:.0f} %) | "
+                f"{'sim' if em_quarentena else '**não: um instável novo**'} |"
+            )
     if quarentena:
         linhas += ["", f"Em quarentena (rodam só aqui): {len(quarentena)}."]
     return "\n".join(linhas) + "\n", novo
@@ -80,7 +82,7 @@ def _marcados_como_instaveis() -> set[tuple[str, str]]:
         for i, linha in enumerate(linhas):
             if not linha.lstrip().startswith("@pytest.mark.instavel"):
                 continue
-            for seguinte in linhas[i + 1:]:
+            for seguinte in linhas[i + 1 :]:
                 if seguinte.lstrip().startswith("def test_"):
                     nome = seguinte.split("def ", 1)[1].split("(", 1)[0]
                     marcados.add((arquivo.stem, nome))

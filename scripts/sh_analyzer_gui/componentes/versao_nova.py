@@ -86,8 +86,10 @@ class CartaoDeVersaoNova(QFrame):
         self.hide()
 
     def _tema_mudou(self, t) -> None:
-        self.setStyleSheet(f"#versao_nova {{ background: {t.elevada}; border: 1px solid {t.borda_forte}; "
-                           f"border-radius: 8px; }} #versao_nova QLabel {{ background: transparent; }}")
+        self.setStyleSheet(
+            f"#versao_nova {{ background: {t.elevada}; border: 1px solid {t.borda_forte}; "
+            f"border-radius: 8px; }} #versao_nova QLabel {{ background: transparent; }}"
+        )
 
     # ------------------------------------------------------------------ o que mostra
 
@@ -96,12 +98,16 @@ class CartaoDeVersaoNova(QFrame):
         self.lancamento, self.modo = lancamento, modo
         self.titulo.setText(self.tr("<b>SH-Analyzer {0} disponível</b>").format(lancamento.versao))
         if modo == "windows":
-            texto = self.tr("Você tem a {0}. Atualizar baixa a versão nova, fecha o SH-Analyzer (oferecendo salvar o "
-                            "projeto) e o abre de novo já atualizado.")
+            texto = self.tr(
+                "Você tem a {0}. Atualizar baixa a versão nova, fecha o SH-Analyzer (oferecendo salvar o "
+                "projeto) e o abre de novo já atualizado."
+            )
             self.agir.setText(self.tr("Atualizar agora"))
         elif modo == "apt":
-            texto = self.tr("Você tem a {0}. A versão nova chega pelo Atualizador de Programas do sistema (ou com "
-                            "<code>sudo apt upgrade</code> num terminal).")
+            texto = self.tr(
+                "Você tem a {0}. A versão nova chega pelo Atualizador de Programas do sistema (ou com "
+                "<code>sudo apt upgrade</code> num terminal)."
+            )
         else:
             texto = self.tr("Você tem a {0}. Baixe a versão nova pela página dela.")
             self.agir.setText(self.tr("Baixar"))

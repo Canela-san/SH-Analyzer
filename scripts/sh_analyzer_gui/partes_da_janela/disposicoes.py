@@ -70,8 +70,11 @@ class DisposicoesDaJanela:
         for dock in (self.dock_projeto, self.dock_inspetor, self.dock_inferior):
             dock.show()
         fixos = {p.dock for p in self._paineis_da_analise() if not p.solto}
-        lados = [(d, m) for d, m in ((self.dock_projeto, LARGURA_DO_PROJETO), (self.dock_inspetor, LARGURA_DO_INSPETOR))
-                 if d in fixos]
+        lados = [
+            (d, m)
+            for d, m in ((self.dock_projeto, LARGURA_DO_PROJETO), (self.dock_inspetor, LARGURA_DO_INSPETOR))
+            if d in fixos
+        ]
         if lados:
             self.estudio.resizeDocks([d for d, _ in lados], [m for _, m in lados], Qt.Orientation.Horizontal)
         if self.dock_inferior in fixos:
@@ -84,7 +87,7 @@ class DisposicoesDaJanela:
         """A janela de agora com um nome: os painéis (abertos, tamanhos, alfinetes) e a grade das vistas."""
         estado = base64.b64encode(bytes(self.estado())).decode("ascii")
         paineis = {n: {**asdict(p.estado()), "aberto": not p.dock.isHidden()} for n, p in self.paineis.items()}
-        if self.em_foco:                       # o modo foco esconde tudo: guarda o de antes dele
+        if self.em_foco:  # o modo foco esconde tudo: guarda o de antes dele
             for n, aberto in self._antes_do_foco[0].items():
                 paineis[n]["aberto"] = aberto
         return disposicoes.Disposicao(nome, estado, paineis, self.vistas.disposicao)
@@ -101,7 +104,7 @@ class DisposicoesDaJanela:
             try:
                 self.restaurar_estado(QByteArray(base64.b64decode(disposicao.estado, validate=True)))
             except ValueError:
-                pass                           # o layout é conforto: estragado, ficam os alfinetes
+                pass  # o layout é conforto: estragado, ficam os alfinetes
         for nome, dados in disposicao.paineis.items():
             if nome in self.paineis and isinstance(dados.get("aberto"), bool):
                 self.paineis[nome].dock.setVisible(dados["aberto"])
@@ -115,7 +118,8 @@ class DisposicoesDaJanela:
         if nome is None:
             nome = self.controle.dialogos.pedir_texto(
                 self.tr("Salvar a disposição da janela"),
-                self.tr("O nome (o mesmo nome troca a guardada): por exemplo, Medição, Análise ou Apresentação"))
+                self.tr("O nome (o mesmo nome troca a guardada): por exemplo, Medição, Análise ou Apresentação"),
+            )
         if not nome:
             return None
         disposicao = self.disposicao_atual(nome)
@@ -174,8 +178,11 @@ class DisposicoesDaJanela:
             self.statusBar().show()
             for nome, painel in self.paineis.items():
                 painel.dock.setVisible(abertos.get(nome, True))
-            for lado, dock in (("esquerda", self.dock_projeto), ("direita", self.dock_inspetor),
-                               ("baixo", self.dock_inferior)):
+            for lado, dock in (
+                ("esquerda", self.dock_projeto),
+                ("direita", self.dock_inspetor),
+                ("baixo", self.dock_inferior),
+            ):
                 self.trilhos[lado].setVisible(dock.isHidden())
             self.setWindowState(estado)
         self.em_foco = ligar

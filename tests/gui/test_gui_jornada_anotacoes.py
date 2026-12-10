@@ -31,11 +31,16 @@ def _tinta(rgb: np.ndarray, limiar: int = 160) -> np.ndarray:
 def _quase_igual(a: np.ndarray, b: np.ndarray, px: int) -> bool:
     """A tinta forte de cada uma a até ``px`` pixels de alguma tinta da outra (os rasterizadores pintam a borda das
     letras finas mais clara ou mais escura), e as duas com tinta."""
+
     def dentro(forte, qualquer):
         return not (forte & ~ndimage.binary_dilation(qualquer, iterations=px)).any()
 
-    return (_tinta(a).sum() > 1000 and _tinta(b).sum() > 1000 and dentro(_tinta(a), _tinta(b, 250))
-            and dentro(_tinta(b), _tinta(a, 250)))
+    return (
+        _tinta(a).sum() > 1000
+        and _tinta(b).sum() > 1000
+        and dentro(_tinta(a), _tinta(b, 250))
+        and dentro(_tinta(b), _tinta(a, 250))
+    )
 
 
 def _acao(acoes, comeco: str):
@@ -95,7 +100,7 @@ def test_as_quatro_anotacoes_e_o_inset_da_analise_a_figura(janela, qtbot, tmp_pa
     secao.lista.setCurrentRow(3)
     _esperar_a_pagina(qtbot, area, lambda: _escrever(secao.texto, "meio ciclo"))
     assert vista.anotacoes[3].texto == "meio ciclo"
-    camada = anotar.itens[vista.anotacoes[3].id]                   # a camada da caixa a desenha com o texto novo
+    camada = anotar.itens[vista.anotacoes[3].id]  # a camada da caixa a desenha com o texto novo
     assert vista.anotacoes[3] in camada.anotacoes and anotar.texto_de(vista.anotacoes[3]) == "meio ciclo"
     _esperar_a_pagina(qtbot, area, lambda: secao.nova("texto"))
     assert len(vista.anotacoes) == 5 and secao.escolhida.id == vista.anotacoes[4].id
@@ -107,8 +112,9 @@ def test_as_quatro_anotacoes_e_o_inset_da_analise_a_figura(janela, qtbot, tmp_pa
     painel = janela.projeto.figuras[0].paineis[0]
     assert painel.inset is not None and not np.array_equal(previa, sem_inset)
     janela_x = props.eixos[painel.id].x
-    assert painel.inset.limites_x == pytest.approx((janela_x[0] + 0.45 * (janela_x[1] - janela_x[0]),
-                                                    janela_x[0] + 0.55 * (janela_x[1] - janela_x[0])))
+    assert painel.inset.limites_x == pytest.approx(
+        (janela_x[0] + 0.45 * (janela_x[1] - janela_x[0]), janela_x[0] + 0.55 * (janela_x[1] - janela_x[0]))
+    )
     previa = _esperar_a_pagina(qtbot, area, lambda: _escolher_canto(inset, "sup_esq"))
     figura = janela.projeto.figuras[0]
 
@@ -124,8 +130,7 @@ def test_as_quatro_anotacoes_e_o_inset_da_analise_a_figura(janela, qtbot, tmp_pa
     with qtbot.waitSignal(area.empacotada, timeout=ESPERA_MS):
         area.empacotar(OpcoesDeExportacao("pdf", 300), pacote)
     if shutil.which("pdftoppm"):
-        subprocess.run(["pdftoppm", "-r", "150", "-png", "-singlefile", str(pdf), str(tmp_path / "do_pdf")],
-                       check=True)
+        subprocess.run(["pdftoppm", "-r", "150", "-png", "-singlefile", str(pdf), str(tmp_path / "do_pdf")], check=True)
         a = np.asarray(Image.open(png).convert("RGB"))
         b = np.asarray(Image.open(tmp_path / "do_pdf.png").convert("RGB"))
         h, largura = min(a.shape[0], b.shape[0]), min(a.shape[1], b.shape[1])

@@ -56,8 +56,9 @@ def _abrir(janela, qtbot, pasta, *canais):
         _plotar(janela, fonte, numero)
     vista = janela.area.vista_ativa()
     widget = janela.area.widget_da_vista(vista)
-    qtbot.waitUntil(lambda: len(vista.tracos) == len(canais) and widget.janela_de_tempo() is not None,
-                    timeout=ESPERA_MS)
+    qtbot.waitUntil(
+        lambda: len(vista.tracos) == len(canais) and widget.janela_de_tempo() is not None, timeout=ESPERA_MS
+    )
     return fonte, vista, widget
 
 
@@ -112,7 +113,7 @@ def test_exportar_os_dados_pela_janela(janela, qtbot, tmp_path):
     csv = _exportar_pelo_dialogo(janela, qtbot, dialogo, tmp_path / "saida" / "janela.csv")
     linhas = [x for x in csv.read_text(encoding="utf-8").splitlines() if not x.startswith("#")][1:]
     tabela = np.array([[float(v.replace(",", ".")) for v in x.split(";")] for x in linhas])
-    i0 = max(0, int(np.ceil(a * canais[0].taxa_hz - 1e-9)))          # a janela pode começar antes da captura
+    i0 = max(0, int(np.ceil(a * canais[0].taxa_hz - 1e-9)))  # a janela pode começar antes da captura
     assert tabela[0, 0] == pytest.approx(i0 / canais[0].taxa_hz, abs=1e-12) and tabela[-1, 0] <= b + 1e-12
     np.testing.assert_allclose(tabela[:, 1], _em_unidades(canais[0], i0, i0 + len(tabela)), rtol=1e-14, atol=1e-15)
 

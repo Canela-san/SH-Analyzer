@@ -16,7 +16,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / "report" / "gerar_figuras.py"
 def gf():
     spec = importlib.util.spec_from_file_location("gerar_figuras", SCRIPT)
     modulo = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = modulo      # os @dataclass do script procuram o próprio módulo aqui
+    sys.modules[spec.name] = modulo  # os @dataclass do script procuram o próprio módulo aqui
     spec.loader.exec_module(modulo)
     yield modulo
     sys.modules.pop(spec.name, None)
@@ -32,8 +32,8 @@ def test_ajuste_de_2a_ordem_recupera_parametros_conhecidos_e_vence_os_outros_mod
     for valor, verdade, sigma in zip(aj.parametros, (k, f0, q), aj.incertezas):
         assert abs(valor - verdade) < 4 * sigma, (valor, verdade, sigma)
     assert aj.sigma_residuo_db == pytest.approx(0.05, rel=0.3)
-    assert aj.bic < ajustes["ordem1"].bic - 10           # 1ª ordem: decisivamente pior
-    assert aj.bic < ajustes["ordem2_polo"].bic            # o polo extra não se paga
+    assert aj.bic < ajustes["ordem1"].bic - 10  # 1ª ordem: decisivamente pior
+    assert aj.bic < ajustes["ordem2_polo"].bic  # o polo extra não se paga
 
 
 def test_ajuste_ponderado_usa_as_incertezas_medidas(gf):
@@ -44,7 +44,7 @@ def test_ajuste_ponderado_usa_as_incertezas_medidas(gf):
     aj = gf.ajustar_passa_baixa(f, ganho, sigma)["ordem2"]
     assert aj.pesos_medidos
     chi2_reduzido = float(np.sum((aj.residuos_db / sigma) ** 2)) / (f.size - 3)
-    assert 0.5 < chi2_reduzido < 1.6                    # modelo certo e incerteza certa: χ²/ν ~ 1
+    assert 0.5 < chi2_reduzido < 1.6  # modelo certo e incerteza certa: χ²/ν ~ 1
 
 
 @pytest.mark.parametrize("q", [0.4, 0.54, 1 / math.sqrt(2), 1.5])
@@ -52,16 +52,16 @@ def test_freq_menos_3db_cai_3_db_abaixo_do_patamar(gf, q):
     f3 = gf.freq_menos_3db(10_000.0, q)
     assert gf.mag_db_ordem2(np.array([f3]), 1.0, 10_000.0, q)[0] == pytest.approx(-10 * math.log10(2), abs=1e-9)
     if q == 1 / math.sqrt(2):
-        assert f3 == pytest.approx(10_000.0)              # Butterworth: f-3dB = f0
+        assert f3 == pytest.approx(10_000.0)  # Butterworth: f-3dB = f0
 
 
 def test_polos_e_incerteza_no_formato_do_siunitx(gf):
-    p1, p2 = gf.polos_hz(24_000.0, 0.5)                   # Q = 0,5: polo real duplo em -f0
+    p1, p2 = gf.polos_hz(24_000.0, 0.5)  # Q = 0,5: polo real duplo em -f0
     assert p1 == pytest.approx(-24_000.0) and p2 == pytest.approx(-24_000.0)
     assert gf.com_incerteza(24_061.9, 212.2, 1e3) == "24.06(21)"
     assert gf.com_incerteza(0.53996, 0.00627) == "0.5400(63)"
     assert gf.com_incerteza(-0.0270, 0.0248) == "-0.027(25)"
-    assert gf.com_incerteza(1.2345, 0.0996) == "1.23(10)"            # incerteza que arredonda para 100 vira 10
+    assert gf.com_incerteza(1.2345, 0.0996) == "1.23(10)"  # incerteza que arredonda para 100 vira 10
 
 
 def test_gera_a_figura_do_perfil_de_tensao_e_as_macros(gf, tmp_path):
@@ -74,8 +74,12 @@ def test_gera_a_figura_do_perfil_de_tensao_e_as_macros(gf, tmp_path):
 
 
 def test_formato_de_artigo_em_ingles_vai_para_outro_arquivo(gf, tmp_path):
-    assert gf.main(["perfil_cadeia_tensao", "--sem-latex", "--formato", "artigo", "--idioma", "en",
-                    "--saida", str(tmp_path)]) == 0
+    assert (
+        gf.main(
+            ["perfil_cadeia_tensao", "--sem-latex", "--formato", "artigo", "--idioma", "en", "--saida", str(tmp_path)]
+        )
+        == 0
+    )
     assert (tmp_path / "perfil_cadeia_tensao_artigo_en.pdf").exists()
 
 
@@ -88,8 +92,8 @@ def test_figura_do_readme_sai_em_svg_transparente_e_igual_a_cada_execucao(gf, tm
     assert gf.main(["readme_cadeia_tensao", "--sem-latex", "--saida", str(tmp_path / "a")]) == 0
     assert gf.main(["readme_cadeia_tensao", "--sem-latex", "--saida", str(tmp_path / "b")]) == 0
     svg = (tmp_path / "a" / "voltage-chain-response.svg").read_bytes()
-    assert svg == (tmp_path / "b" / "voltage-chain-response.svg").read_bytes()   # nada de data nem ids aleatórios
-    assert b"<dc:date>" not in svg and b"<text" not in svg                       # texto em curvas
+    assert svg == (tmp_path / "b" / "voltage-chain-response.svg").read_bytes()  # nada de data nem ids aleatórios
+    assert b"<dc:date>" not in svg and b"<text" not in svg  # texto em curvas
     assert not (tmp_path / "a" / "readme_cadeia_tensao.pdf").exists()
 
 
@@ -106,10 +110,12 @@ def test_teto_com_periodo_constante_sai_do_resumo_da_varredura(gf, tmp_path, mon
     atrasar e onde todas atrasam; e a menor folga das capturas no padrão."""
     pasta = tmp_path / "T7f"
     pasta.mkdir()
-    linhas = ["parte,arquivo,esperas_cs,taxa_pedida_hz,canais,entrada,amostras_atrasadas,buffers_sobrescritos,"
-              "quadros_sdo_ruido,taxa_arm_hz,desvio_arm_pct,codigo_saida,folga_ciclos,atraso_max_ciclos",
-              'G,g.bin,"padrao",312500,"1",tom,0,0,0,312500,+0.00,0,4,',
-              'H,h.bin,"padrao",312500,"1",tom,0,0,0,312500,+0.00,0,3,']
+    linhas = [
+        "parte,arquivo,esperas_cs,taxa_pedida_hz,canais,entrada,amostras_atrasadas,buffers_sobrescritos,"
+        "quadros_sdo_ruido,taxa_arm_hz,desvio_arm_pct,codigo_saida,folga_ciclos,atraso_max_ciclos",
+        'G,g.bin,"padrao",312500,"1",tom,0,0,0,312500,+0.00,0,4,',
+        'H,h.bin,"padrao",312500,"1",tom,0,0,0,312500,+0.00,0,3,',
+    ]
     atrasadas = {640: 0, 639: 0, 638: 1, 637: 0, 636: 5, 635: 2097151}
     for ticks, n in atrasadas.items():
         linhas.append(f'J,j{ticks}.bin,"padrao",{200_000_000 // ticks},"1",tom,{n},0,0,0,+0.00,0,,')
@@ -119,9 +125,9 @@ def test_teto_com_periodo_constante_sai_do_resumo_da_varredura(gf, tmp_path, mon
     assert gf.main(["grade_teto", "--sem-latex", "--saida", str(tmp_path)]) == 0
     macros = (tmp_path / "grade_teto.tex").read_text()
     assert r"\GradeFolgaMin}{3}" in macros
-    assert r"\GradeTetoConstante}{\num{313.0}}" in macros                 # 639 ticks: daí para cima, nenhuma
-    assert r"\GradeTetoComuns}{\num{314.5}}" in macros                    # 636 ticks: mais de 2 atrasadas
-    assert r"\GradeTetoTodas}{\num{315.0}}" in macros                     # 635 ticks: todas
+    assert r"\GradeTetoConstante}{\num{313.0}}" in macros  # 639 ticks: daí para cima, nenhuma
+    assert r"\GradeTetoComuns}{\num{314.5}}" in macros  # 636 ticks: mais de 2 atrasadas
+    assert r"\GradeTetoTodas}{\num{315.0}}" in macros  # 635 ticks: todas
 
 
 def test_comparacao_dos_perfis_de_tensao_mostra_a_mesma_cadeia(gf, tmp_path):
@@ -143,12 +149,14 @@ def test_grade_bits_recupera_a_duracao_do_quadro_de_uma_varredura_sintetica(gf, 
     pasta = tmp_path / "T7f"
     pasta.mkdir()
     n = 1 << 16
-    codigos = (32768 + 6000 * np.sin(2 * np.pi * 0.01234 * np.arange(n))).astype("<u2")    # cruza o meio da escala
+    codigos = (32768 + 6000 * np.sin(2 * np.pi * 0.01234 * np.arange(n))).astype("<u2")  # cruza o meio da escala
     cab = montar_cabecalho(n, (1,), (1,), ("",), 312500, versao=6, amostras_por_buffer=n // 2, blocos=2)
     (pasta / "J_cspadrao_312500_tom.bin").write_bytes(cab + codigos.tobytes())
     bits = np.unpackbits(codigos[1:].view(np.uint8)).reshape(-1, 16).sum(axis=1)
-    linhas = ["parte,arquivo,esperas_cs,taxa_pedida_hz,canais,entrada,amostras_atrasadas,buffers_sobrescritos,"
-              "quadros_sdo_ruido,taxa_arm_hz,desvio_arm_pct,codigo_saida,folga_ciclos,atraso_max_ciclos"]
+    linhas = [
+        "parte,arquivo,esperas_cs,taxa_pedida_hz,canais,entrada,amostras_atrasadas,buffers_sobrescritos,"
+        "quadros_sdo_ruido,taxa_arm_hz,desvio_arm_pct,codigo_saida,folga_ciclos,atraso_max_ciclos"
+    ]
     for ticks in range(630, 605, -1):
         atrasadas = int(np.sum(605 + bits > ticks))
         linhas.append(f'J,j{ticks}.bin,"padrao",{200_000_000 // ticks},"1",tom,{atrasadas},0,0,0,+0.00,0,,')
@@ -179,8 +187,9 @@ def test_queda_da_referencia_explica_senoide_menos_quadrada(gf, tmp_path, monkey
     _, _, fq, gq, *_, k, _ = gf._cadeia_tensao_fase()
     dentro = (fs >= fq.min()) & (fs <= fq.max())
     dif = np.where(dentro, 20 * (np.log10(gs) - np.interp(np.log(fs), np.log(fq), np.log10(k * gq))), 0.0)
-    linhas = ["arquivo,tensao_rms_V"] + [f"calibracao_{round(f)}Hz_rep1.bin,{7.0 * 10 ** (-d / 20):.6f}"
-                                         for f, d in zip(fs, dif)]
+    linhas = ["arquivo,tensao_rms_V"] + [
+        f"calibracao_{round(f)}Hz_rep1.bin,{7.0 * 10 ** (-d / 20):.6f}" for f, d in zip(fs, dif)
+    ]
     arquivo = tmp_path / "referencia_externa.csv"
     arquivo.write_text("\n".join(linhas) + "\n", encoding="utf-8")
     monkeypatch.setattr(gf, "REFERENCIA_T3_312K", arquivo)
@@ -235,15 +244,16 @@ def test_senoides_na_amplitude_do_modelo_dao_zero_db_diretas_e_dobradas(gf, tmp_
 def test_figuras_de_23_10_e_as_macros_com_capturas_sinteticas(gf, tmp_path, monkeypatch):
     _capturas_sh_sinteticas(gf, tmp_path / "SH")
     monkeypatch.setattr(gf, "PASTA_SH", tmp_path / "SH")
-    assert gf.main(["validacao_cadeia_senoides", "espectro_supraharmonicos", "--sem-latex",
-                    "--saida", str(tmp_path)]) == 0
+    assert (
+        gf.main(["validacao_cadeia_senoides", "espectro_supraharmonicos", "--sem-latex", "--saida", str(tmp_path)]) == 0
+    )
     macros = (tmp_path / "validacao_cadeia_senoides.tex").read_text(encoding="utf-8")
     assert r"\SenoidesN}{10}" in macros and r"\SenoidesFmax}{\qty{270}" in macros
     assert float(macros.split(r"\SenoidesSemPolo}{\qty{")[1].split("}")[0]) == pytest.approx(0.47, abs=0.02)
     macros = (tmp_path / "espectro_supraharmonicos.tex").read_text(encoding="utf-8")
     assert float(macros.split(r"\EspectroTomDbc}{\qty{")[1].split("}")[0]) == pytest.approx(-40.0, abs=0.1)
     lateral = float(macros.split(r"\EspectroAmLateralA}{\qty{")[1].split("}")[0])
-    assert lateral == pytest.approx(20 * math.log10(0.4), abs=0.1)        # AM de 80 %: −7,96 dB
+    assert lateral == pytest.approx(20 * math.log10(0.4), abs=0.1)  # AM de 80 %: −7,96 dB
 
 
 def test_figuras_de_23_10_sem_as_capturas_sao_puladas(gf, tmp_path, monkeypatch, capsys):

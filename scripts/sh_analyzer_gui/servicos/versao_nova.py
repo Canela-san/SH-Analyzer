@@ -84,8 +84,13 @@ def mais_nova(remota: str, local: str) -> bool:
     return r is not None and l is not None and r > l
 
 
-def como_foi_instalado(*, congelado: bool | None = None, plataforma: str = sys.platform,
-                       executavel: Path | None = None, lista_do_dpkg: Path = LISTA_DO_DPKG) -> str:
+def como_foi_instalado(
+    *,
+    congelado: bool | None = None,
+    plataforma: str = sys.platform,
+    executavel: Path | None = None,
+    lista_do_dpkg: Path = LISTA_DO_DPKG,
+) -> str:
     """``windows``, ``apt``, ``pasta`` ou ``dev`` (ver o começo do módulo)."""
     congelado = getattr(sys, "frozen", False) if congelado is None else congelado
     if not congelado:
@@ -109,33 +114,53 @@ def ler_lancamento(dados: dict) -> Lancamento | None:
     tag = str(dados.get("tag_name") or "")
     if numeros(tag) is None:
         return None
-    arquivos = {a.get("name", ""): Arquivo(a.get("name", ""), a.get("browser_download_url", ""), int(a.get("size", 0)))
-                for a in dados.get("assets") or []}
+    arquivos = {
+        a.get("name", ""): Arquivo(a.get("name", ""), a.get("browser_download_url", ""), int(a.get("size", 0)))
+        for a in dados.get("assets") or []
+    }
     instalador = next((a for nome, a in arquivos.items() if nome.endswith(SUFIXO_DO_WINDOWS)), None)
-    return Lancamento(versao=tag.removeprefix("v"), pagina=str(dados.get("html_url") or ""),
-                      notas=str(dados.get("body") or ""), instalador_do_windows=instalador,
-                      somas=arquivos.get(ARQUIVO_DAS_SOMAS))
+    return Lancamento(
+        versao=tag.removeprefix("v"),
+        pagina=str(dados.get("html_url") or ""),
+        notas=str(dados.get("body") or ""),
+        instalador_do_windows=instalador,
+        somas=arquivos.get(ARQUIVO_DAS_SOMAS),
+    )
 
 
 def lancamento_para_dict(lancamento: Lancamento) -> dict:
     """A release em dados simples, para as configurações (:func:`lancamento_de_dict` a refaz)."""
+
     def arquivo(a: Arquivo | None) -> dict | None:
         return None if a is None else {"nome": a.nome, "url": a.url, "tamanho": a.tamanho}
-    return {"versao": lancamento.versao, "pagina": lancamento.pagina, "notas": lancamento.notas,
-            "instalador_do_windows": arquivo(lancamento.instalador_do_windows), "somas": arquivo(lancamento.somas)}
+
+    return {
+        "versao": lancamento.versao,
+        "pagina": lancamento.pagina,
+        "notas": lancamento.notas,
+        "instalador_do_windows": arquivo(lancamento.instalador_do_windows),
+        "somas": arquivo(lancamento.somas),
+    }
 
 
 def lancamento_de_dict(dados: dict) -> Lancamento | None:
     """A release guardada por :func:`lancamento_para_dict`; ``None`` se não for uma (uma versão sem números, dados de
     outro formato)."""
+
     def arquivo(a) -> Arquivo | None:
         return Arquivo(str(a["nome"]), str(a["url"]), int(a["tamanho"])) if isinstance(a, dict) else None
+
     try:
         versao = str(dados["versao"])
         if numeros(versao) is None:
             return None
-        return Lancamento(versao, str(dados.get("pagina") or ""), str(dados.get("notas") or ""),
-                          arquivo(dados.get("instalador_do_windows")), arquivo(dados.get("somas")))
+        return Lancamento(
+            versao,
+            str(dados.get("pagina") or ""),
+            str(dados.get("notas") or ""),
+            arquivo(dados.get("instalador_do_windows")),
+            arquivo(dados.get("somas")),
+        )
     except (KeyError, TypeError, ValueError):
         return None
 
@@ -160,16 +185,23 @@ def soma_esperada(texto_das_somas: str, nome: str) -> str | None:
     return None
 
 
-def baixar_instalador(lancamento: Lancamento, versao_local: str, progresso: Callable[[float], None],
-                      cancelado: Callable[[], bool], pasta: Path | None = None) -> Path:
+def baixar_instalador(
+    lancamento: Lancamento,
+    versao_local: str,
+    progresso: Callable[[float], None],
+    cancelado: Callable[[], bool],
+    pasta: Path | None = None,
+) -> Path:
     """Baixa o instalador do Windows da release para uma pasta temporária e confere o SHA-256 com o do
     ``SHA256SUMS``. Levanta :class:`ErroDeAtualizacao` (sem o instalador, sem a soma, a soma diferente) e
     ``InterruptedError`` se ``cancelado()``."""
     instalador, somas = lancamento.instalador_do_windows, lancamento.somas
     if instalador is None or somas is None:
         raise ErroDeAtualizacao("a versão nova não tem o instalador do Windows conferível; baixe-o pela página dela")
-    with urllib.request.urlopen(_pedido(somas.url, versao_local, "application/octet-stream"),  # noqa: S310
-                                timeout=PRAZO_DO_DOWNLOAD_S) as resposta:
+    with urllib.request.urlopen(
+        _pedido(somas.url, versao_local, "application/octet-stream"),  # noqa: S310
+        timeout=PRAZO_DO_DOWNLOAD_S,
+    ) as resposta:
         esperada = soma_esperada(resposta.read(1024 * 1024).decode("utf-8", "replace"), instalador.nome)
     if esperada is None:
         raise ErroDeAtualizacao(f"o {ARQUIVO_DAS_SOMAS} da versão nova não tem a soma do {instalador.nome}")
@@ -177,8 +209,13 @@ def baixar_instalador(lancamento: Lancamento, versao_local: str, progresso: Call
     destino = pasta / instalador.nome
     resumo = hashlib.sha256()
     lidos = 0
-    with urllib.request.urlopen(_pedido(instalador.url, versao_local, "application/octet-stream"),  # noqa: S310
-                                timeout=PRAZO_DO_DOWNLOAD_S) as resposta, destino.open("wb") as saida:
+    with (
+        urllib.request.urlopen(
+            _pedido(instalador.url, versao_local, "application/octet-stream"),  # noqa: S310
+            timeout=PRAZO_DO_DOWNLOAD_S,
+        ) as resposta,
+        destino.open("wb") as saida,
+    ):
         total = int(resposta.headers.get("Content-Length") or instalador.tamanho or 0)
         while bloco := resposta.read(BLOCO):
             if cancelado():
@@ -192,8 +229,9 @@ def baixar_instalador(lancamento: Lancamento, versao_local: str, progresso: Call
                 progresso(min(lidos / total, 1.0))
     if resumo.hexdigest() != esperada:
         destino.unlink(missing_ok=True)
-        raise ErroDeAtualizacao("o instalador baixado não confere com a soma publicada (download corrompido?); "
-                                "tente de novo")
+        raise ErroDeAtualizacao(
+            "o instalador baixado não confere com a soma publicada (download corrompido?); tente de novo"
+        )
     return destino
 
 
@@ -206,8 +244,14 @@ def comando_do_instalador(instalador: Path) -> list[str]:
 def iniciar_instalador(instalador: Path) -> subprocess.Popen:
     """Roda o instalador calado, desligado deste processo (ele continua depois que o aplicativo fecha)."""
     bandeiras = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-    return subprocess.Popen(comando_do_instalador(instalador), creationflags=bandeiras, close_fds=True,
-                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return subprocess.Popen(
+        comando_do_instalador(instalador),
+        creationflags=bandeiras,
+        close_fds=True,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
 
 
 def deve_consultar(ultima: float | None, agora: float) -> bool:

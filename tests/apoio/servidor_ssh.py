@@ -36,14 +36,31 @@ SENHA_PADRAO = "temppwd-do-teste"
 
 
 class ServidorSSH(ServidorDoSimulador):
-    def __init__(self, pasta: Path, *, cenario: str = "normal", usuario: str = "debian", senha: str = SENHA_PADRAO,
-                 senha_do_sudo: str | None = None, permitir_tunel: bool = False, tambem_rsa: bool = False,
-                 enderecos: tuple[str, ...] = ("127.0.0.1",), processos: Path | None = None):
-        super().__init__(pasta, cenario, usuario=usuario, senha=senha,
-                         senha_do_sudo=senha if senha_do_sudo is None else senha_do_sudo, enderecos=enderecos,
-                         processos=processos if processos is not None else Path(pasta).parent, vazao_bytes_s=None)
+    def __init__(
+        self,
+        pasta: Path,
+        *,
+        cenario: str = "normal",
+        usuario: str = "debian",
+        senha: str = SENHA_PADRAO,
+        senha_do_sudo: str | None = None,
+        permitir_tunel: bool = False,
+        tambem_rsa: bool = False,
+        enderecos: tuple[str, ...] = ("127.0.0.1",),
+        processos: Path | None = None,
+    ):
+        super().__init__(
+            pasta,
+            cenario,
+            usuario=usuario,
+            senha=senha,
+            senha_do_sudo=senha if senha_do_sudo is None else senha_do_sudo,
+            enderecos=enderecos,
+            processos=processos if processos is not None else Path(pasta).parent,
+            vazao_bytes_s=None,
+        )
         self.permitir_tunel = permitir_tunel
-        self.autenticacoes: list[tuple[str, object]] = []    # ("inicio", usuário), ("senha", certa?)
+        self.autenticacoes: list[tuple[str, object]] = []  # ("inicio", usuário), ("senha", certa?)
         # Como a imagem da placa, que tem as chaves RSA, ECDSA e ED25519 (o asyncssh, sozinho, escolheria a RSA).
         self.chave_rsa = asyncssh.generate_private_key("ssh-rsa", key_size=2048) if tambem_rsa else None
 
@@ -75,8 +92,16 @@ class ServidorSSH(ServidorDoSimulador):
         # como o dos testes da interface). Ele vira o sh, com o mesmo pid: o grupo dele é o do matar.
         try:
             shell = await asyncio.create_subprocess_exec(
-                "setsid", "--ctty", "/bin/sh", "-i", stdin=escravo, stdout=escravo, stderr=escravo, cwd=self.home,
-                env=ambiente)
+                "setsid",
+                "--ctty",
+                "/bin/sh",
+                "-i",
+                stdin=escravo,
+                stdout=escravo,
+                stderr=escravo,
+                cwd=self.home,
+                env=ambiente,
+            )
         finally:
             os.close(escravo)
         laco = asyncio.get_running_loop()
@@ -85,7 +110,7 @@ class ServidorSSH(ServidorDoSimulador):
         def ler_do_pty() -> None:
             try:
                 dados = os.read(mestre, 65536)
-            except OSError:                         # EIO: o shell saiu e o escravo fechou
+            except OSError:  # EIO: o shell saiu e o escravo fechou
                 dados = b""
             if not dados:
                 laco.remove_reader(mestre)
@@ -122,8 +147,6 @@ class ServidorSSH(ServidorDoSimulador):
             await asyncio.gather(entrada, vigia, return_exceptions=True)
             await shell.wait()
             os.close(mestre)
-
-
 
 
 class _Servidor(_LadoDoServidor):

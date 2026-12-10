@@ -22,8 +22,13 @@ pytestmark = pytest.mark.skipif(shutil.which("bash") is None or shutil.which("od
 
 
 def _comum(comando: str) -> str:
-    r = subprocess.run(["bash", "-c", f'source "{COMUM}"; {comando}'], capture_output=True, text=True,
-                       env={**os.environ, "LC_ALL": "C", "NO_COLOR": "1"}, timeout=120)
+    r = subprocess.run(
+        ["bash", "-c", f'source "{COMUM}"; {comando}'],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "LC_ALL": "C", "NO_COLOR": "1"},
+        timeout=120,
+    )
     assert r.returncode == 0, r.stderr
     return r.stdout.strip()
 
@@ -52,8 +57,15 @@ def test_o_nivel_de_cada_canal_e_o_do_medir_sinal(tmp_path, nome, faixa):
     fs_total, n_total = 200_000, 262_144
     sinais = _sinais(n_total // 2, fs_total / 2)
     outro = "rede" if nome != "rede" else "quadrada"
-    arquivo = escrever_bin(tmp_path / "c.bin", [sinais[outro], sinais[nome]], canais=(0, 3), grandezas=(0, 0),
-                           sondas=("", ""), fs_total=fs_total, faixas_adc_total_v=[faixa, faixa])
+    arquivo = escrever_bin(
+        tmp_path / "c.bin",
+        [sinais[outro], sinais[nome]],
+        canais=(0, 3),
+        grandezas=(0, 0),
+        sondas=("", ""),
+        fs_total=fs_total,
+        faixas_adc_total_v=[faixa, faixa],
+    )
     conferencia = cf.conferir_captura(arquivo)
     nivel = conferencia.canal(3)
     campos = _comum(f'medir_sinal "{arquivo}" 2 1 {faixa} {fs_total} {n_total}').split()
@@ -77,7 +89,7 @@ def test_a_frequencia_de_uma_senoide_e_de_uma_quadrada():
     assert cf.frequencia_pelas_subidas(cf_codigos(sinais["rede"]), fs) == pytest.approx(60, rel=1e-4)
     assert cf.frequencia_pelas_subidas(cf_codigos(sinais["quadrada"]), fs) == pytest.approx(1000, rel=1e-4)
     assert cf.frequencia_pelas_subidas(cf_codigos(sinais["parado"]), fs) is None
-    assert cf.frequencia_pelas_subidas(cf_codigos(sinais["rede"][:2000]), fs) is None      # menos de 4 subidas
+    assert cf.frequencia_pelas_subidas(cf_codigos(sinais["rede"][:2000]), fs) is None  # menos de 4 subidas
 
 
 def cf_codigos(volts: np.ndarray, faixa: float = 20.48) -> np.ndarray:
@@ -88,11 +100,11 @@ def test_o_nivel_diz_a_faixa_sugerida_o_ruido_e_o_problema():
     fs = 200_000.0
     sinais = _sinais(200_000, fs)
     rede = cf.medir_canal(cf_codigos(sinais["rede"]), 1, 20.48, fs)
-    assert rede.faixa_sugerida_v == 5.12 and not rede.problema and not rede.so_ruido      # 1,2 V de pico
+    assert rede.faixa_sugerida_v == 5.12 and not rede.problema and not rede.so_ruido  # 1,2 V de pico
     assert rede.uso_da_faixa == pytest.approx(1.21 / 10.24, rel=0.02)
     assert rede.rms_lsb == pytest.approx(rede.rms_v / (20.48 / 65536))
     justa = cf.medir_canal(cf_codigos(sinais["rede"], 5.12), 1, 5.12, fs)
-    assert justa.faixa_sugerida_v is None                                                   # já é a menor
+    assert justa.faixa_sugerida_v is None  # já é a menor
     assert not rede.sem_folga and not justa.sem_folga
     # Saturado, o pico cortado não diz qual faixa cabe: a sugerida é a maior (a da faixa_automatica do comum.sh);
     # saturado já na maior, nenhuma.
@@ -105,7 +117,7 @@ def test_o_nivel_diz_a_faixa_sugerida_o_ruido_e_o_problema():
     assert tomada.sem_folga and not tomada.satura and tomada.faixa_sugerida_v is None
     assert tomada.uso_da_faixa == pytest.approx(0.91, abs=0.01)
     meia = cf.medir_canal(cf_codigos(sinais["rede"] * 4.6 / 1.21, 10.24), 1, 10.24, fs)
-    assert meia.sem_folga and meia.faixa_sugerida_v == 20.48                 # a maior faixa dá a folga
+    assert meia.sem_folga and meia.faixa_sugerida_v == 20.48  # a maior faixa dá a folga
     parado = cf.medir_canal(cf_codigos(sinais["parado"]), 1, 20.48, fs)
     assert parado.parado and parado.problema and not parado.so_ruido
     ruido = cf.medir_canal(cf_codigos(sinais["ruido"]), 1, 20.48, fs)
@@ -114,15 +126,25 @@ def test_o_nivel_diz_a_faixa_sugerida_o_ruido_e_o_problema():
 
 def _captura(caminho: Path, canais, faixas, *, integridade=(0, 0, 0), muda=False) -> Path:
     por_bloco = 65_536
-    configuracao = cs.Configuracao(tuple(canais), 400_000, por_bloco, 0.0, "conferência", "", "400000",
-                                   faixas=tuple(faixas))
-    codigos = np.zeros(por_bloco, dtype="<u2") if muda else \
-        cs.codigos_do_bloco(tuple(canais), 400_000.0, por_bloco, 0, faixas=tuple(faixas))
+    configuracao = cs.Configuracao(
+        tuple(canais), 400_000, por_bloco, 0.0, "conferência", "", "400000", faixas=tuple(faixas)
+    )
+    codigos = (
+        np.zeros(por_bloco, dtype="<u2")
+        if muda
+        else cs.codigos_do_bloco(tuple(canais), 400_000.0, por_bloco, 0, faixas=tuple(faixas))
+    )
     medida = cs.Medida(len(canais))
     medida.somar(codigos)
     fim = medida.fim(1.0e9 + 0.2, 0.16, pior_bloco_ms=120, taxa_medida_hz=0.0, blocos=1, integridade=integridade)
-    sistema = cs.Sistema("6.1.83-ti", "Debian 12", "A335BNLT 00C0 3714BBBK1234", versao_firmware="v0.9.0",
-                         disco_total_kib=7_000_000, disco_livre_kib=150_000)
+    sistema = cs.Sistema(
+        "6.1.83-ti",
+        "Debian 12",
+        "A335BNLT 00C0 3714BBBK1234",
+        versao_firmware="v0.9.0",
+        disco_total_kib=7_000_000,
+        disco_livre_kib=150_000,
+    )
     cabecalho = cs.montar_cabecalho(configuracao, inicio=1.0e9, sistema=sistema, identidade="c", fim=fim)
     caminho.write_bytes(cabecalho + codigos.tobytes())
     return caminho
@@ -139,7 +161,7 @@ def test_a_conferencia_de_uma_captura_da_placa_simulada(tmp_path):
     assert corrente.frequencia_hz == pytest.approx(60, rel=0.01)
     assert tensao.satura and tensao.problema
     assert c.problemas == 1 and not c.pronta
-    assert c.disco_quase_cheio                                          # 150 MB livres no cartão
+    assert c.disco_quase_cheio  # 150 MB livres no cartão
     assert c.cabecalho.placa.startswith("A335BNLT") and c.cabecalho.versao_firmware == "v0.9.0"
     assert c.divergencias == (0, 0) and not c.pru_sem_acomodacao
 

@@ -24,11 +24,21 @@ log = logging.getLogger(__name__)
 # 4. Modo de conversão: .bin <-> .csv
 # ---------------------------------------------------------------------------
 
-def bin_para_csv(caminho_bin: Path, caminho_csv: Path, formato: str,
-                  inicio: int, fim: int | None, incluir_tensao: bool,
-                  canais: list[int], faixas: list[float], ganhos: list[float],
-                  offsets: list[float], offset_amostras: int = 0,
-                  tamanho_chunk: int = TAMANHO_CHUNK_PADRAO) -> int:
+
+def bin_para_csv(
+    caminho_bin: Path,
+    caminho_csv: Path,
+    formato: str,
+    inicio: int,
+    fim: int | None,
+    incluir_tensao: bool,
+    canais: list[int],
+    faixas: list[float],
+    ganhos: list[float],
+    offsets: list[float],
+    offset_amostras: int = 0,
+    tamanho_chunk: int = TAMANHO_CHUNK_PADRAO,
+) -> int:
     """Converte em blocos, sem carregar o '.bin' inteiro na RAM. Ganha uma
     coluna 'canal' quando len(canais) > 1 (formato de 1 canal permanece
     idêntico ao de antes do suporte multi-canal). 'offset_amostras' pula o
@@ -66,21 +76,24 @@ def bin_para_csv(caminho_bin: Path, caminho_csv: Path, formato: str,
 
             if incluir_tensao:
                 tensao = converter_para_tensao(
-                    bloco, faixas_arr[pos_no_ciclo], ganhos_arr[pos_no_ciclo],
-                    formato, offsets_arr[pos_no_ciclo],
+                    bloco,
+                    faixas_arr[pos_no_ciclo],
+                    ganhos_arr[pos_no_ciclo],
+                    formato,
+                    offsets_arr[pos_no_ciclo],
                 )
 
             if incluir_coluna_canal:
                 canal_bloco = canais_arr[pos_no_ciclo]
                 if incluir_tensao:
-                    linhas = (f"{i},{c},{v},{t:.6f}" for i, c, v, t in
-                              zip(indices, canal_bloco.tolist(), bloco.tolist(), tensao.tolist()))
+                    linhas = (
+                        f"{i},{c},{v},{t:.6f}"
+                        for i, c, v, t in zip(indices, canal_bloco.tolist(), bloco.tolist(), tensao.tolist())
+                    )
                 else:
-                    linhas = (f"{i},{c},{v}" for i, c, v in
-                              zip(indices, canal_bloco.tolist(), bloco.tolist()))
+                    linhas = (f"{i},{c},{v}" for i, c, v in zip(indices, canal_bloco.tolist(), bloco.tolist()))
             elif incluir_tensao:
-                linhas = (f"{i},{v},{t:.6f}" for i, v, t in
-                          zip(indices, bloco.tolist(), tensao.tolist()))
+                linhas = (f"{i},{v},{t:.6f}" for i, v, t in zip(indices, bloco.tolist(), tensao.tolist()))
             else:
                 linhas = (f"{i},{v}" for i, v in zip(indices, bloco.tolist()))
 
@@ -90,9 +103,14 @@ def bin_para_csv(caminho_bin: Path, caminho_csv: Path, formato: str,
     return fim - inicio
 
 
-def csv_para_bin(caminho_csv: Path, caminho_bin: Path, formato: str,
-                  inicio: int, fim: int | None,
-                  tamanho_chunk: int = TAMANHO_CHUNK_PADRAO) -> int:
+def csv_para_bin(
+    caminho_csv: Path,
+    caminho_bin: Path,
+    formato: str,
+    inicio: int,
+    fim: int | None,
+    tamanho_chunk: int = TAMANHO_CHUNK_PADRAO,
+) -> int:
     """Lê o '.csv' em streaming e grava em blocos -- só 'valor_bruto' é
     usada, então nenhuma informação de --canais é necessária aqui (a ORDEM
     das linhas já preserva a intercalação original)."""
@@ -137,7 +155,7 @@ def csv_para_bin(caminho_csv: Path, caminho_bin: Path, formato: str,
                     valor = None
                 if valor is None or not limites.min <= valor <= limites.max:
                     f_out.close()
-                    caminho_bin.unlink(missing_ok=True)   # um '.bin' pela metade não pode sobrar como se fosse válido
+                    caminho_bin.unlink(missing_ok=True)  # um '.bin' pela metade não pode sobrar como se fosse válido
                     texto = campos[indice_coluna] if len(campos) > indice_coluna else "(ausente)"
                     raise ErroSHAN(
                         f"'{caminho_csv}', linha de dados {inicio + n_convertidas + 1}: valor_bruto '{texto}' "
@@ -185,39 +203,56 @@ def csv_para_bin(caminho_csv: Path, caminho_bin: Path, formato: str,
     return n_convertidas
 
 
-def converter_arquivo(caminho_entrada: Path, caminho_saida: Path, formato: str,
-                       inicio: int, fim: int | None, incluir_tensao: bool,
-                       canais: list[int], faixas: list[float], ganhos: list[float],
-                       offsets: list[float], tamanho_chunk: int,
-                       offset_amostras: int = 0) -> None:
+def converter_arquivo(
+    caminho_entrada: Path,
+    caminho_saida: Path,
+    formato: str,
+    inicio: int,
+    fim: int | None,
+    incluir_tensao: bool,
+    canais: list[int],
+    faixas: list[float],
+    ganhos: list[float],
+    offsets: list[float],
+    tamanho_chunk: int,
+    offset_amostras: int = 0,
+) -> None:
     """Direção decidida pelas extensões de entrada/saída."""
     tipo_entrada = detectar_tipo_arquivo(caminho_entrada)
     tipo_saida = detectar_tipo_arquivo(caminho_saida)
 
     if tipo_entrada == tipo_saida:
-        raise ErroSHAN(
-            f"entrada e saída têm o mesmo formato (.{tipo_entrada}) -- "
-            f"não há conversão a fazer."
-        )
+        raise ErroSHAN(f"entrada e saída têm o mesmo formato (.{tipo_entrada}) -- não há conversão a fazer.")
 
     if incluir_tensao and tipo_entrada != "bin":
-        log.warning(
-            "--incluir-tensao só tem efeito em .bin -> .csv; ignorado."
-        )
+        log.warning("--incluir-tensao só tem efeito em .bin -> .csv; ignorado.")
 
     if tipo_entrada == "bin" and tipo_saida == "csv":
-        n = bin_para_csv(caminho_entrada, caminho_saida, formato, inicio, fim,
-                          incluir_tensao, canais, faixas, ganhos, offsets,
-                          offset_amostras, tamanho_chunk)
+        n = bin_para_csv(
+            caminho_entrada,
+            caminho_saida,
+            formato,
+            inicio,
+            fim,
+            incluir_tensao,
+            canais,
+            faixas,
+            ganhos,
+            offsets,
+            offset_amostras,
+            tamanho_chunk,
+        )
         extra = " | coluna tensao_v incluída" if incluir_tensao else ""
-        extra_canal = (f" | {len(canais)} canais intercalados {canais} (coluna 'canal')"
-                       if len(canais) > 1 else "")
-        log.info(f"Convertido: '{caminho_entrada}' (.bin) -> '{caminho_saida}' (.csv) | "
-              f"{n} amostra(s) | --formato {formato}{extra}{extra_canal}")
+        extra_canal = f" | {len(canais)} canais intercalados {canais} (coluna 'canal')" if len(canais) > 1 else ""
+        log.info(
+            f"Convertido: '{caminho_entrada}' (.bin) -> '{caminho_saida}' (.csv) | "
+            f"{n} amostra(s) | --formato {formato}{extra}{extra_canal}"
+        )
     else:
         n = csv_para_bin(caminho_entrada, caminho_saida, formato, inicio, fim, tamanho_chunk)
-        log.info(f"Convertido: '{caminho_entrada}' (.csv) -> '{caminho_saida}' (.bin) | "
-              f"{n} amostra(s) | --formato {formato}")
+        log.info(
+            f"Convertido: '{caminho_entrada}' (.csv) -> '{caminho_saida}' (.bin) | {n} amostra(s) | --formato {formato}"
+        )
         log.warning(
             "o '.bin' reconstruído NÃO tem o cabeçalho SHAN "
             "(magic 'SHAN', título, timestamp, etc.) -- essa informação não "

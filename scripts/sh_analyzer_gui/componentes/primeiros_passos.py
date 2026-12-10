@@ -59,10 +59,15 @@ def gerar_exemplo(pasta: Path) -> Path:
 
     caminho = Path(pasta) / "exemplos" / NOME_DO_EXEMPLO
     if not caminho.is_file():
-        gravar_captura(caminho, inicio=time.time() - 60, blocos=2, sistema=Sistema("", "", ""),
-                       titulo="Exemplo: a bancada do projeto",
-                       descricao="A rede de 60 Hz com os supraharmônicos de um inversor (16 kHz), de drivers de LED "
-                                 "(~40 kHz) e de uma comunicação pela rede (72 kHz)")
+        gravar_captura(
+            caminho,
+            inicio=time.time() - 60,
+            blocos=2,
+            sistema=Sistema("", "", ""),
+            titulo="Exemplo: a bancada do projeto",
+            descricao="A rede de 60 Hz com os supraharmônicos de um inversor (16 kHz), de drivers de LED "
+            "(~40 kHz) e de uma comunicação pela rede (72 kHz)",
+        )
     return caminho
 
 
@@ -83,9 +88,16 @@ class PrimeirosPassos(QFrame):
     ``graficos``, o widget das vistas (um clique ou a roda dentro dele recolhe o cartão); ``ao_abrir``, o que a
     janela faz antes de o cartão aparecer (ir para a Análise e mostrar o painel do projeto)."""
 
-    def __init__(self, passos: list[Passo], pilula: QToolButton, graficos: QWidget,
-                 ao_abrir: Callable[[], None] | None = None, parent: QWidget | None = None, *,
-                 ao_pedir_o_tour: Callable[[], None] | None = None):
+    def __init__(
+        self,
+        passos: list[Passo],
+        pilula: QToolButton,
+        graficos: QWidget,
+        ao_abrir: Callable[[], None] | None = None,
+        parent: QWidget | None = None,
+        *,
+        ao_pedir_o_tour: Callable[[], None] | None = None,
+    ):
         super().__init__(parent)
         self.setObjectName("primeiros_passos")
         self.setFrameShape(QFrame.Shape.StyledPanel)
@@ -153,8 +165,12 @@ class PrimeirosPassos(QFrame):
             grade.addWidget(botao, 3 * i + 2, 1, Qt.AlignmentFlag.AlignLeft)
             self.marcas[passo.id], self.nomes[passo.id] = marca, nome
             self.textos[passo.id], self.botoes[passo.id] = texto, botao
-        self.concluido = QLabel(self.tr("Pronto: você abriu, plotou, mediu e viu o espectro. O \"?\" de cada painel "
-                                        "e de cada vista abre a ajuda dele (F1: a da vista à frente)."))
+        self.concluido = QLabel(
+            self.tr(
+                'Pronto: você abriu, plotou, mediu e viu o espectro. O "?" de cada painel '
+                "e de cada vista abre a ajuda dele (F1: a da vista à frente)."
+            )
+        )
         self.concluido.setObjectName("primeiros_passos_concluidos")
         self.concluido.setWordWrap(True)
         self.concluido.hide()
@@ -164,23 +180,23 @@ class PrimeirosPassos(QFrame):
         coluna.addLayout(cabecalho)
         coluna.addWidget(self.corpo)
         coluna.addWidget(self.concluido)
-        if ao_pedir_o_tour is not None:          # UX-02: os mesmos passos, com as marcas sobre a interface
+        if ao_pedir_o_tour is not None:  # UX-02: os mesmos passos, com as marcas sobre a interface
             self.botao_tour = QPushButton(self.tr("Tour guiado (5 marcas)"))
             self.botao_tour.setObjectName("tour_pelos_primeiros_passos")
             self.botao_tour.setFlat(True)
             self.botao_tour.clicked.connect(ao_pedir_o_tour)
             coluna.addWidget(self.botao_tour, 0, Qt.AlignmentFlag.AlignLeft)
 
-        self.ativo = False                # entre o mostrar e o encerrar: a pílula à vista e o relógio andando
+        self.ativo = False  # entre o mostrar e o encerrar: a pílula à vista e o relógio andando
         self.recolhido = True
-        self._estado: tuple | None = None          # o último estado desenhado (o relógio só redesenha a mudança)
+        self._estado: tuple | None = None  # o último estado desenhado (o relógio só redesenha a mudança)
         self._vigiando = False
         self._relogio = QTimer(self)
         self._relogio.setInterval(INTERVALO_MS)
         self._relogio.timeout.connect(self.conferir)
         self.hide()
-        self._tema_pendente = True        # o estilo só é montado quando o cartão aparece (fechado, a troca de tema
-        aparencia().mudou.connect(self._tema_mudou)   # não paga por ele)
+        self._tema_pendente = True  # o estilo só é montado quando o cartão aparece (fechado, a troca de tema
+        aparencia().mudou.connect(self._tema_mudou)  # não paga por ele)
 
     # O cartão no painel do projeto no mínimo (220 px): os textos quebram em mais linhas, e o layout do painel dá a
     # altura do sizeHint (a de uma largura qualquer). Ele pede a altura da largura que tem, e o "3 de 4" sai do
@@ -227,11 +243,12 @@ class PrimeirosPassos(QFrame):
         self.setStyleSheet(
             f"#primeiros_passos {{ background: {t.elevada}; border: 1px solid {t.borda_forte}; border-radius: 8px; }}"
             f" #primeiros_passos QLabel {{ background: transparent; }}"
-            f" #primeiros_passos QLabel[papel=\"dica\"], #primeiros_passos QLabel[estado=\"futuro\"]"
+            f' #primeiros_passos QLabel[papel="dica"], #primeiros_passos QLabel[estado="futuro"]'
             f" {{ color: {t.mudo}; }}"
-            f" #primeiros_passos QLabel[estado=\"feito\"] {{ color: {t.ok}; }}"
-            f" #primeiros_passos QLabel[estado=\"proximo\"] {{ color: {t.acento}; font-weight: bold; }}"
-            f" #progresso_primeiros_passos {{ color: {t.mudo}; }}")
+            f' #primeiros_passos QLabel[estado="feito"] {{ color: {t.ok}; }}'
+            f' #primeiros_passos QLabel[estado="proximo"] {{ color: {t.acento}; font-weight: bold; }}'
+            f" #progresso_primeiros_passos {{ color: {t.mudo}; }}"
+        )
         self._estado = None
         if self.ativo:
             self.conferir()
@@ -243,7 +260,7 @@ class PrimeirosPassos(QFrame):
         for p in self.passos:
             try:
                 estado[p.id] = bool(p.feito())
-            except Exception:       # um passo que não sabe responder agora (o projeto trocando) conta como não feito
+            except Exception:  # um passo que não sabe responder agora (o projeto trocando) conta como não feito
                 estado[p.id] = False
         return estado
 
@@ -325,8 +342,12 @@ class PrimeirosPassos(QFrame):
         self._vigiando = ligar
 
     def eventFilter(self, objeto: QObject, evento: QEvent) -> bool:
-        if (evento.type() in INTERACOES_COM_O_GRAFICO and isinstance(objeto, QWidget) and isValid(self.graficos)
-                and self.graficos.isAncestorOf(objeto)):
+        if (
+            evento.type() in INTERACOES_COM_O_GRAFICO
+            and isinstance(objeto, QWidget)
+            and isValid(self.graficos)
+            and self.graficos.isAncestorOf(objeto)
+        ):
             self._vigiar(False)
             QTimer.singleShot(0, self, lambda: self.definir_recolhido(True))
         return False

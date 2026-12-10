@@ -14,25 +14,28 @@ from supraharmonicos.referencia import (
 
 
 class TestAmplitude:
-    @pytest.mark.parametrize("texto,pico,unidade,tipo", [
-        ("500mVpp", 0.25, "V", "pp"),
-        ("500 mV pp", 0.25, "V", "pp"),
-        ("500mV_pp", 0.25, "V", "pp"),
-        ("500mVp-p", 0.25, "V", "pp"),
-        ("0,5Vpp", 0.25, "V", "pp"),
-        ("1Vpk-pk", 0.5, "V", "pp"),
-        ("250mVpk", 0.25, "V", "pico"),
-        ("250mVp", 0.25, "V", "pico"),
-        ("0.25V pico", 0.25, "V", "pico"),
-        ("500uVpp", 0.25e-3, "V", "pp"),
-        ("500µVpp", 0.25e-3, "V", "pp"),
-        ("1e-1Vpk", 0.1, "V", "pico"),
-        ("2Arms", 2 * math.sqrt(2), "A", "rms"),
-        ("353.55mVrms", 0.5, "V", "rms"),
-        ("1.2 A_pp", 0.6, "A", "pp"),
-        ("3kApk", 3000.0, "A", "pico"),
-        ("500mvpp", 0.25, "V", "pp"),
-    ])
+    @pytest.mark.parametrize(
+        "texto,pico,unidade,tipo",
+        [
+            ("500mVpp", 0.25, "V", "pp"),
+            ("500 mV pp", 0.25, "V", "pp"),
+            ("500mV_pp", 0.25, "V", "pp"),
+            ("500mVp-p", 0.25, "V", "pp"),
+            ("0,5Vpp", 0.25, "V", "pp"),
+            ("1Vpk-pk", 0.5, "V", "pp"),
+            ("250mVpk", 0.25, "V", "pico"),
+            ("250mVp", 0.25, "V", "pico"),
+            ("0.25V pico", 0.25, "V", "pico"),
+            ("500uVpp", 0.25e-3, "V", "pp"),
+            ("500µVpp", 0.25e-3, "V", "pp"),
+            ("1e-1Vpk", 0.1, "V", "pico"),
+            ("2Arms", 2 * math.sqrt(2), "A", "rms"),
+            ("353.55mVrms", 0.5, "V", "rms"),
+            ("1.2 A_pp", 0.6, "A", "pp"),
+            ("3kApk", 3000.0, "A", "pico"),
+            ("500mvpp", 0.25, "V", "pp"),
+        ],
+    )
     def test_converte_para_pico(self, texto, pico, unidade, tipo):
         a = analisar_amplitude(texto)
         assert a.pico == pytest.approx(pico, rel=1e-3 if "353" in texto else 1e-12)
@@ -46,27 +49,40 @@ class TestAmplitude:
         a = analisar_amplitude("500mVpp")
         assert a.pico_a_pico == pytest.approx(0.5) and a.rms == pytest.approx(0.25 / math.sqrt(2))
 
-    @pytest.mark.parametrize("texto,trecho", [
-        ("500mV", "sem tipo"),            # fator 2 escondido: não pode passar em silêncio
-        ("2A", "sem tipo"),
-        ("2rms", "sem unidade"),
-        ("500pp", "sem unidade"),
-        ("10m", "sem unidade"),
-        ("500MVpp", "não entendida"),     # M maiúsculo = mega: não suportado
-        ("abc", "não entendida"),
-        ("", "não entendida"),
-        ("-1Vpp", "positivo"),
-        ("0Vpp", "positivo"),
-        ("500mVpp extra", "não entendida"),
-    ])
+    @pytest.mark.parametrize(
+        "texto,trecho",
+        [
+            ("500mV", "sem tipo"),  # fator 2 escondido: não pode passar em silêncio
+            ("2A", "sem tipo"),
+            ("2rms", "sem unidade"),
+            ("500pp", "sem unidade"),
+            ("10m", "sem unidade"),
+            ("500MVpp", "não entendida"),  # M maiúsculo = mega: não suportado
+            ("abc", "não entendida"),
+            ("", "não entendida"),
+            ("-1Vpp", "positivo"),
+            ("0Vpp", "positivo"),
+            ("500mVpp extra", "não entendida"),
+        ],
+    )
     def test_entradas_invalidas_dao_erro_claro(self, texto, trecho):
         with pytest.raises(ErroSHAN, match=trecho):
             analisar_amplitude(texto)
 
 
 class TestFrequencia:
-    @pytest.mark.parametrize("texto,hz", [("1000", 1000.0), ("1000Hz", 1000.0), ("1.5kHz", 1500.0), ("1,5 khz", 1500.0),
-                                          ("2MHz", 2e6), ("50 hz", 50.0), ("1e3", 1000.0)])
+    @pytest.mark.parametrize(
+        "texto,hz",
+        [
+            ("1000", 1000.0),
+            ("1000Hz", 1000.0),
+            ("1.5kHz", 1500.0),
+            ("1,5 khz", 1500.0),
+            ("2MHz", 2e6),
+            ("50 hz", 50.0),
+            ("1e3", 1000.0),
+        ],
+    )
     def test_valores(self, texto, hz):
         assert analisar_frequencia(texto) == pytest.approx(hz)
 

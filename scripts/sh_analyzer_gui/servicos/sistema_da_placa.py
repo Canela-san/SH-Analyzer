@@ -39,8 +39,15 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-ESTADOS_DA_ACAO = ("rodando", "esperando_a_placa", "feita", "falhou", "precisa_da_senha", "senha_recusada",
-                   "captura_rodando")
+ESTADOS_DA_ACAO = (
+    "rodando",
+    "esperando_a_placa",
+    "feita",
+    "falhou",
+    "precisa_da_senha",
+    "senha_recusada",
+    "captura_rodando",
+)
 ENERGIAS = {"reiniciar": "reinicio", "desligar": "desligamento"}
 
 
@@ -58,9 +65,9 @@ class AcaoDoSistema:
     mesmo_capturando: bool = False
     detalhes: dict[str, Any] = field(default_factory=dict)
     comecou_em: float = field(default_factory=time.monotonic)
-    pediu_em: float | None = None            # quando o reinício (ou o desligamento) foi pedido
+    pediu_em: float | None = None  # quando o reinício (ou o desligamento) foi pedido
     terminou_em: float | None = None
-    refazer: Callable[[str | None, bool], None] | None = field(default=None, repr=False)   # a resposta do usuário
+    refazer: Callable[[str | None, bool], None] | None = field(default=None, repr=False)  # a resposta do usuário
 
     @property
     def rodando(self) -> bool:
@@ -72,19 +79,19 @@ class AcaoDoSistema:
 
 
 class SistemaDaPlaca(QObject):
-    mudou = Signal()                          # a inicialização ou o detalhe do sistema
+    mudou = Signal()  # a inicialização ou o detalhe do sistema
     acaoMudou = Signal()
-    acaoTerminou = Signal(object)             # a AcaoDoSistema no fim, feita ou não (o caderno)
-    copiaLida = Signal(str, str)              # (o nome da cópia do uEnv.txt, o texto): para mostrar antes de restaurar
+    acaoTerminou = Signal(object)  # a AcaoDoSistema no fim, feita ou não (o caderno)
+    copiaLida = Signal(str, str)  # (o nome da cópia do uEnv.txt, o texto): para mostrar antes de restaurar
 
     def __init__(self, conexao: ConexaoDaPlaca, saude: SaudeDaPlaca, parent: QObject | None = None):
         super().__init__(parent)
         self.conexao, self.saude, self.servico = conexao, saude, conexao.servico
         self.inicializacao: dict | None = None
         self.propostas: list[Mudanca] = []
-        self.uenv_estranho = ""                # o porquê de o assistente não mexer no uEnv.txt
+        self.uenv_estranho = ""  # o porquê de o assistente não mexer no uEnv.txt
         self.detalhe: dict | None = None
-        self.detalhe_lido_em = 0.0                         # o time.monotonic() da leitura (a "Ligada há" que anda)
+        self.detalhe_lido_em = 0.0  # o time.monotonic() da leitura (a "Ligada há" que anda)
         self.internet: dict | None = None
         self.testando_internet = False
         self.lendo = False
@@ -116,7 +123,7 @@ class SistemaDaPlaca(QObject):
             self._sessao = 0
             self.inicializacao, self.detalhe, self.propostas, self.lendo = None, None, [], False
             a = self.acao
-            desligou = c.desligada and a is not None and a.energia == "desligar"     # o desligou vem logo depois
+            desligou = c.desligada and a is not None and a.energia == "desligar"  # o desligou vem logo depois
             if a is not None and a.rodando and not desligou:
                 if a.estado == "rodando":
                     self._terminar(a, "falhou", "a conexão com a placa caiu antes de a ação responder")
@@ -132,7 +139,7 @@ class SistemaDaPlaca(QObject):
 
     def _terminou(self, chamada: Chamada, ao_terminar) -> None:
         if not isValid(self) or chamada not in self._chamadas:
-            return                               # o serviço foi apagado (a janela fechou), ou de outra conexão
+            return  # o serviço foi apagado (a janela fechou), ou de outra conexão
         self._chamadas.discard(chamada)
         ao_terminar(chamada)
 
@@ -149,8 +156,9 @@ class SistemaDaPlaca(QObject):
             return None
         self.lendo, self.erro = True, ""
         self.mudou.emit()
-        return self._chamar("ler a inicialização e o sistema da placa", self._ler_no_laco, cliente,
-                            ao_terminar=self._leu)
+        return self._chamar(
+            "ler a inicialização e o sistema da placa", self._ler_no_laco, cliente, ao_terminar=self._leu
+        )
 
     @staticmethod
     async def _ler_no_laco(cliente):
@@ -177,8 +185,9 @@ class SistemaDaPlaca(QObject):
                 self.uenv_estranho = "a placa não tem um /boot/uEnv.txt legível"
             else:
                 try:
-                    self.propostas = uenv.propor(texto, self.inicializacao.get("kernel"),
-                                                 self.inicializacao.get("dtbos_da_pru") or [])
+                    self.propostas = uenv.propor(
+                        texto, self.inicializacao.get("kernel"), self.inicializacao.get("dtbos_da_pru") or []
+                    )
                 except uenv.UenvEstranho as e:
                     self.uenv_estranho = str(e)
         elif chamada.estado == "falhou":
@@ -212,8 +221,13 @@ class SistemaDaPlaca(QObject):
         conexao_ssh = self.conexao.conexao_ssh
         if conexao_ssh is None:
             return None
-        return self._chamar(f"ler a cópia {nome}", self._ler_copia_no_laco, conexao_ssh, nome,
-                            ao_terminar=lambda ch: self._leu_copia(ch, nome))
+        return self._chamar(
+            f"ler a cópia {nome}",
+            self._ler_copia_no_laco,
+            conexao_ssh,
+            nome,
+            ao_terminar=lambda ch: self._leu_copia(ch, nome),
+        )
 
     @staticmethod
     async def _ler_copia_no_laco(conexao_ssh, nome):
@@ -293,25 +307,56 @@ class SistemaDaPlaca(QObject):
 
     # ------------------------------------------------------------------ gravar o uEnv.txt
 
-    def gravar_mudancas(self, nomes, energia: str | None = "reiniciar", senha: str | None = None,
-                        guardar: bool = False, mesmo_capturando: bool = False) -> bool:
+    def gravar_mudancas(
+        self,
+        nomes,
+        energia: str | None = "reiniciar",
+        senha: str | None = None,
+        guardar: bool = False,
+        mesmo_capturando: bool = False,
+    ) -> bool:
         """Grava o ``uEnv.txt`` com as mudanças ``nomes`` (a tela já confirmou o diff) e, com ``energia``, reinicia."""
         novo = self.novo_uenv(nomes)
         if novo is None or novo == self.texto_do_uenv:
             return False
         titulos = [m.titulo for m in self.propostas if m.nome in set(nomes)]
-        return self._gravar(AcaoDoSistema("gravar_uenv", "Gravar o uEnv.txt", energia=energia,
-                                          mesmo_capturando=mesmo_capturando, detalhes={"mudancas": titulos}),
-                            novo, senha, guardar)
+        return self._gravar(
+            AcaoDoSistema(
+                "gravar_uenv",
+                "Gravar o uEnv.txt",
+                energia=energia,
+                mesmo_capturando=mesmo_capturando,
+                detalhes={"mudancas": titulos},
+            ),
+            novo,
+            senha,
+            guardar,
+        )
 
-    def restaurar(self, nome: str, texto: str, energia: str | None = "reiniciar", senha: str | None = None,
-                  guardar: bool = False, mesmo_capturando: bool = False) -> bool:
+    def restaurar(
+        self,
+        nome: str,
+        texto: str,
+        energia: str | None = "reiniciar",
+        senha: str | None = None,
+        guardar: bool = False,
+        mesmo_capturando: bool = False,
+    ) -> bool:
         """Grava a cópia ``nome`` (o ``texto`` lido por :meth:`ler_copia`) de volta no ``uEnv.txt``."""
         if texto == self.texto_do_uenv:
             return False
-        return self._gravar(AcaoDoSistema("restaurar_uenv", "Restaurar o uEnv.txt", energia=energia,
-                                          mesmo_capturando=mesmo_capturando, detalhes={"origem": nome}),
-                            texto, senha, guardar)
+        return self._gravar(
+            AcaoDoSistema(
+                "restaurar_uenv",
+                "Restaurar o uEnv.txt",
+                energia=energia,
+                mesmo_capturando=mesmo_capturando,
+                detalhes={"origem": nome},
+            ),
+            texto,
+            senha,
+            guardar,
+        )
 
     def repetir(self, senha: str | None = None, guardar: bool = False, mesmo_capturando: bool = False) -> bool:
         """A ação que parou esperando o usuário (a senha, a captura rodando), de novo com a resposta dele."""
@@ -352,23 +397,33 @@ class SistemaDaPlaca(QObject):
             return
         acao.estado, acao.mensagem = "rodando", ""
         self.acaoMudou.emit()
-        carimbo = time.strftime("%Y%m%d-%H%M%S")            # o relógio deste computador (o da placa pode errar)
+        carimbo = time.strftime("%Y%m%d-%H%M%S")  # o relógio deste computador (o da placa pode errar)
 
         async def gravar(senha_):
             return await uenv.gravar(conexao_ssh, acao.detalhes["novo"], acao.detalhes["sha_lido"], senha_, carimbo)
 
-        self._chamar("gravar o /boot/uEnv.txt", self._com_a_senha, self._senha(senha), guardar, self.conexao.cofre,
-                     gravar, ao_terminar=lambda ch: self._gravou(ch, acao))
+        self._chamar(
+            "gravar o /boot/uEnv.txt",
+            self._com_a_senha,
+            self._senha(senha),
+            guardar,
+            self.conexao.cofre,
+            gravar,
+            ao_terminar=lambda ch: self._gravou(ch, acao),
+        )
 
     def _gravou(self, chamada: Chamada, acao: AcaoDoSistema) -> None:
         if chamada.estado != "concluida":
             self._falhou(acao, chamada)
             if acao.estado == "falhou":
-                self.ler()                       # o arquivo pode ter mudado (o hash): mostra o de agora
+                self.ler()  # o arquivo pode ter mudado (o hash): mostra o de agora
             return
         if chamada.resultado is None:
-            self._terminar(acao, "precisa_da_senha", "A placa pede a senha do sudo (a do usuário dela): esta sessão "
-                                                     "e o cofre do sistema não a têm.")
+            self._terminar(
+                acao,
+                "precisa_da_senha",
+                "A placa pede a senha do sudo (a do usuário dela): esta sessão e o cofre do sistema não a têm.",
+            )
             return
         gravado, senha, aviso = chamada.resultado
         self.saude.lembrar_senha_do_sudo(senha)
@@ -376,7 +431,7 @@ class SistemaDaPlaca(QObject):
         if acao.energia is None:
             self._terminar(acao, "feita", aviso)
             self.ler()
-            self.saude.conferir()                # o "no próximo boot" do diagnóstico
+            self.saude.conferir()  # o "no próximo boot" do diagnóstico
             return
         self._energia(acao, senha, False)
 
@@ -403,16 +458,26 @@ class SistemaDaPlaca(QObject):
         async def parar(senha_):
             return await sistema.parar_ler_adc(conexao_ssh, senha_)
 
-        self._chamar("parar o ler_adc da placa", self._com_a_senha, self._senha(senha), guardar, self.conexao.cofre,
-                     parar, ao_terminar=lambda ch: self._parou(ch, acao))
+        self._chamar(
+            "parar o ler_adc da placa",
+            self._com_a_senha,
+            self._senha(senha),
+            guardar,
+            self.conexao.cofre,
+            parar,
+            ao_terminar=lambda ch: self._parou(ch, acao),
+        )
 
     def _parou(self, chamada: Chamada, acao: AcaoDoSistema) -> None:
         if chamada.estado != "concluida":
             self._falhou(acao, chamada)
             return
         if chamada.resultado is None:
-            self._terminar(acao, "precisa_da_senha", "A placa pede a senha do sudo (a do usuário dela): esta sessão "
-                                                     "e o cofre do sistema não a têm.")
+            self._terminar(
+                acao,
+                "precisa_da_senha",
+                "A placa pede a senha do sudo (a do usuário dela): esta sessão e o cofre do sistema não a têm.",
+            )
             return
         dito, senha, aviso = chamada.resultado
         self.saude.lembrar_senha_do_sudo(senha)
@@ -421,8 +486,15 @@ class SistemaDaPlaca(QObject):
 
     # ------------------------------------------------------------------ as ações com o sudo (a F6.7)
 
-    def _com_sudo(self, acao: AcaoDoSistema, descricao: str, funcao, senha: str | None, guardar: bool,
-                  depois: Callable[[AcaoDoSistema, Any, str], None] | None = None) -> None:
+    def _com_sudo(
+        self,
+        acao: AcaoDoSistema,
+        descricao: str,
+        funcao,
+        senha: str | None,
+        guardar: bool,
+        depois: Callable[[AcaoDoSistema, Any, str], None] | None = None,
+    ) -> None:
         """Roda ``funcao(conexao_ssh, senha)`` com a senha do sudo (a da sessão, a da placa ou a do cofre) e termina a
         ação; ``depois(acao, resultado, senha)`` no lugar do "feita" (o reinício que vem depois, por exemplo). A senha
         recusada e a que falta param esperando o usuário (:meth:`repetir`)."""
@@ -437,16 +509,26 @@ class SistemaDaPlaca(QObject):
         async def rodar(senha_):
             return await funcao(conexao_ssh, senha_)
 
-        self._chamar(descricao, self._com_a_senha, self._senha(senha), guardar, self.conexao.cofre, rodar,
-                     ao_terminar=lambda ch: self._fez(ch, acao, depois))
+        self._chamar(
+            descricao,
+            self._com_a_senha,
+            self._senha(senha),
+            guardar,
+            self.conexao.cofre,
+            rodar,
+            ao_terminar=lambda ch: self._fez(ch, acao, depois),
+        )
 
     def _fez(self, chamada: Chamada, acao: AcaoDoSistema, depois) -> None:
         if chamada.estado != "concluida":
             self._falhou(acao, chamada)
             return
         if chamada.resultado is None:
-            self._terminar(acao, "precisa_da_senha", "A placa pede a senha do sudo (a do usuário dela): esta sessão "
-                                                     "e o cofre do sistema não a têm.")
+            self._terminar(
+                acao,
+                "precisa_da_senha",
+                "A placa pede a senha do sudo (a do usuário dela): esta sessão e o cofre do sistema não a têm.",
+            )
             return
         resultado, senha, aviso = chamada.resultado
         self.saude.lembrar_senha_do_sudo(senha)
@@ -463,13 +545,19 @@ class SistemaDaPlaca(QObject):
 
         servico = next((s for s in self.servicos if s.get("unidade") == unidade), None)
         if servico is None or servico.get("papel") != "opcional":
-            return False                          # os necessários (o SSH, o dnsmasq do USB) não se desligam
-        acao = AcaoDoSistema("servico", f"{'Ligar' if ligar else 'Desligar'} o {unidade}",
-                             detalhes={"unidade": unidade, "ligar": ligar})
+            return False  # os necessários (o SSH, o dnsmasq do USB) não se desligam
+        acao = AcaoDoSistema(
+            "servico", f"{'Ligar' if ligar else 'Desligar'} o {unidade}", detalhes={"unidade": unidade, "ligar": ligar}
+        )
         if not self._comecar(acao):
             return False
-        self._com_sudo(acao, f"{'ligar' if ligar else 'desligar'} o {unidade}",
-                       lambda c, s: sistema.ligar_servico(c, unidade, ligar, s), senha, guardar)
+        self._com_sudo(
+            acao,
+            f"{'ligar' if ligar else 'desligar'} o {unidade}",
+            lambda c, s: sistema.ligar_servico(c, unidade, ligar, s),
+            senha,
+            guardar,
+        )
         return True
 
     def limpar(self, qual: str, senha: str | None = None, guardar: bool = False) -> bool:
@@ -482,15 +570,20 @@ class SistemaDaPlaca(QObject):
         acao = AcaoDoSistema("limpar", f"Limpar {sistema.LIMPEZAS[qual]}", detalhes={"qual": qual, "antes": antes})
         if not self._comecar(acao):
             return False
-        if qual == "tarefas":                     # sem o sudo: as tarefas são do usuário
+        if qual == "tarefas":  # sem o sudo: as tarefas são do usuário
             acao.estado = "rodando"
             self.acaoMudou.emit()
             conexao_ssh = self.conexao.conexao_ssh
-            self._chamar("limpar as tarefas terminadas", sistema.limpar_as_tarefas, conexao_ssh,
-                         ao_terminar=lambda ch: self._limpou_as_tarefas(ch, acao))
+            self._chamar(
+                "limpar as tarefas terminadas",
+                sistema.limpar_as_tarefas,
+                conexao_ssh,
+                ao_terminar=lambda ch: self._limpou_as_tarefas(ch, acao),
+            )
             return True
-        self._com_sudo(acao, f"limpar {sistema.LIMPEZAS[qual]}", lambda c, s: sistema.limpar(c, qual, s), senha,
-                       guardar)
+        self._com_sudo(
+            acao, f"limpar {sistema.LIMPEZAS[qual]}", lambda c, s: sistema.limpar(c, qual, s), senha, guardar
+        )
         return True
 
     def _limpou_as_tarefas(self, chamada: Chamada, acao: AcaoDoSistema) -> None:
@@ -501,8 +594,9 @@ class SistemaDaPlaca(QObject):
         self._terminar(acao, "feita")
         self.ler()
 
-    def expandir_a_particao(self, energia: str | None = "reiniciar", senha: str | None = None,
-                            guardar: bool = False) -> bool:
+    def expandir_a_particao(
+        self, energia: str | None = "reiniciar", senha: str | None = None, guardar: bool = False
+    ) -> bool:
         """A partição da raiz até o fim do cartão (o script da imagem); o sistema de arquivos cresce no boot seguinte,
         e, com ``energia``, a placa reinicia logo."""
         from sh_placa import sistema
@@ -510,8 +604,12 @@ class SistemaDaPlaca(QObject):
         script = ((self.detalhe or {}).get("cartao") or {}).get("script_de_expandir")
         if not script:
             return False
-        acao = AcaoDoSistema("expandir", "Expandir a partição", energia=energia,
-                             detalhes={"fora": ((self.detalhe or {}).get("cartao") or {}).get("fora_bytes")})
+        acao = AcaoDoSistema(
+            "expandir",
+            "Expandir a partição",
+            energia=energia,
+            detalhes={"fora": ((self.detalhe or {}).get("cartao") or {}).get("fora_bytes")},
+        )
 
         def depois(acao_, dito, senha_):
             acao_.detalhes["dito"] = dito
@@ -523,8 +621,9 @@ class SistemaDaPlaca(QObject):
 
         if not self._comecar(acao):
             return False
-        self._com_sudo(acao, "expandir a partição", lambda c, s: sistema.expandir_a_particao(c, script, s), senha,
-                       guardar, depois)
+        self._com_sudo(
+            acao, "expandir a partição", lambda c, s: sistema.expandir_a_particao(c, script, s), senha, guardar, depois
+        )
         return True
 
     def trocar_senha(self, nova: str, senha: str | None = None, guardar: bool = False) -> bool:
@@ -607,7 +706,7 @@ class SistemaDaPlaca(QObject):
             return
         acao.estado, acao.mensagem = "rodando", ""
         self.acaoMudou.emit()
-        self.conexao.esperar(ENERGIAS[acao.energia])       # antes do comando: a queda vem logo depois dele
+        self.conexao.esperar(ENERGIAS[acao.energia])  # antes do comando: a queda vem logo depois dele
         acao.pediu_em = time.monotonic()
         funcao = sistema.reiniciar if acao.energia == "reiniciar" else sistema.desligar
 
@@ -617,26 +716,35 @@ class SistemaDaPlaca(QObject):
             try:
                 await funcao(conexao_ssh, senha_, mesmo_capturando=acao.mesmo_capturando)
             except ErroDeConexao:
-                return "caiu"                    # a queda chegou antes da resposta: o pedido foi
+                return "caiu"  # a queda chegou antes da resposta: o pedido foi
             return "pedido"
 
-        self._chamar(sistema.ACOES["reboot" if acao.energia == "reiniciar" else "poweroff"], self._com_a_senha,
-                     self._senha(senha), guardar, self.conexao.cofre, pedir,
-                     ao_terminar=lambda ch: self._pediu_energia(ch, acao))
+        self._chamar(
+            sistema.ACOES["reboot" if acao.energia == "reiniciar" else "poweroff"],
+            self._com_a_senha,
+            self._senha(senha),
+            guardar,
+            self.conexao.cofre,
+            pedir,
+            ao_terminar=lambda ch: self._pediu_energia(ch, acao),
+        )
 
     def _pediu_energia(self, chamada: Chamada, acao: AcaoDoSistema) -> None:
         if chamada.estado == "concluida" and chamada.resultado is not None:
             _r, senha, aviso = chamada.resultado
             self.saude.lembrar_senha_do_sudo(senha)
-            if acao.estado == "rodando":        # a conexão pode já ter dito que voltou (o simulador é rápido)
+            if acao.estado == "rodando":  # a conexão pode já ter dito que voltou (o simulador é rápido)
                 acao.estado = "esperando_a_placa"
                 acao.detalhes["aviso_do_cofre"] = aviso
                 self.acaoMudou.emit()
             return
-        self.conexao.esperar(None)               # o pedido não foi: nenhuma queda é esperada
+        self.conexao.esperar(None)  # o pedido não foi: nenhuma queda é esperada
         if chamada.estado == "concluida":
-            self._terminar(acao, "precisa_da_senha", "A placa pede a senha do sudo (a do usuário dela): esta sessão "
-                                                     "e o cofre do sistema não a têm.")
+            self._terminar(
+                acao,
+                "precisa_da_senha",
+                "A placa pede a senha do sudo (a do usuário dela): esta sessão e o cofre do sistema não a têm.",
+            )
             return
         self._falhou(acao, chamada)
 
@@ -662,8 +770,11 @@ class SistemaDaPlaca(QObject):
             return
         c = self.conexao
         if c.estado == "conectada":
-            texto = ("a placa não reiniciou: ela continua ligada, no mesmo boot" if motivo == "reinicio" else
-                     "a placa não desligou: ela continua respondendo")
+            texto = (
+                "a placa não reiniciou: ela continua ligada, no mesmo boot"
+                if motivo == "reinicio"
+                else "a placa não desligou: ela continua respondendo"
+            )
         else:
             texto = c.motivo or "a placa não voltou"
         self._terminar(a, "falhou", texto)

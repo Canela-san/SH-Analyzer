@@ -50,8 +50,7 @@ from .saude_da_placa import SaudeDaPlaca
 
 log = logging.getLogger(__name__)
 
-ESTADOS = ("comecando", "capturando", "parando", "sem_conexao", "feita", "falhou", "precisa_da_senha",
-           "senha_recusada")
+ESTADOS = ("comecando", "capturando", "parando", "sem_conexao", "feita", "falhou", "precisa_da_senha", "senha_recusada")
 MARCOS = ("comecou", "caiu", "retomada", "terminou", "falhou")
 RODANDO = ("comecando", "capturando", "parando", "sem_conexao")
 LINHAS_DO_TEXTO = 300
@@ -77,12 +76,12 @@ class FimDaCaptura:
     arquivo: Path | None
     blocos: int
     duracao_s: float
-    motivo: str                       # o do ler_adc ("ok", "interrompida", "adc_mudo"...) ou o daqui
+    motivo: str  # o do ler_adc ("ok", "interrompida", "adc_mudo"...) ou o daqui
     codigo: int | None
     parada_pedida: bool
-    caiu: bool                        # no computador: fechada aqui (a queda, o disco daqui)
+    caiu: bool  # no computador: fechada aqui (a queda, o disco daqui)
     falha: str
-    crc_confere: bool | None          # o CRC das amostras do arquivo é o do ler_adc? None: o fim é daqui (ou cartão)
+    crc_confere: bool | None  # o CRC das amostras do arquivo é o do ler_adc? None: o fim é daqui (ou cartão)
     integridade: tuple[int, int, int] | None
     texto: tuple[str, ...]
 
@@ -93,15 +92,44 @@ class FimDaCaptura:
     @classmethod
     def do_computador(cls, r: CapturaRecebida) -> FimDaCaptura:
         cab = r.fechamento.cabecalho
-        integridade = None if cab.amostras_atrasadas is None else (
-            cab.amostras_atrasadas or 0, cab.buffers_sobrescritos or 0, cab.quadros_preambulo_ruim or 0)
-        return cls("computador", r.arquivo.name, r.arquivo, r.blocos, cab.duracao_real_segundos or r.duracao_s, r.motivo,
-                   r.codigo, r.parada_pedida, r.caiu, r.falha, r.fechamento.crc_confere, integridade, r.texto)
+        integridade = (
+            None
+            if cab.amostras_atrasadas is None
+            else (cab.amostras_atrasadas or 0, cab.buffers_sobrescritos or 0, cab.quadros_preambulo_ruim or 0)
+        )
+        return cls(
+            "computador",
+            r.arquivo.name,
+            r.arquivo,
+            r.blocos,
+            cab.duracao_real_segundos or r.duracao_s,
+            r.motivo,
+            r.codigo,
+            r.parada_pedida,
+            r.caiu,
+            r.falha,
+            r.fechamento.crc_confere,
+            integridade,
+            r.texto,
+        )
 
     @classmethod
     def do_cartao(cls, g: CapturaGravadaNoCartao) -> FimDaCaptura:
-        return cls("cartao", g.nome, None, g.blocos, g.duracao_s, g.motivo, g.codigo, g.parada_pedida, False, "",
-                   None, g.integridade, g.texto)
+        return cls(
+            "cartao",
+            g.nome,
+            None,
+            g.blocos,
+            g.duracao_s,
+            g.motivo,
+            g.codigo,
+            g.parada_pedida,
+            False,
+            "",
+            None,
+            g.integridade,
+            g.texto,
+        )
 
 
 class CapturaDaPlaca(QObject):
@@ -111,12 +139,19 @@ class CapturaDaPlaca(QObject):
     mudou = Signal()
     progrediu = Signal()
     texto = Signal(str)
-    marco = Signal(str)                         # MARCOS, na hora do fato
-    _do_laco = Signal(str, object)              # do laço para a interface: ("progresso", Progresso), ("texto", str)
+    marco = Signal(str)  # MARCOS, na hora do fato
+    _do_laco = Signal(str, object)  # do laço para a interface: ("progresso", Progresso), ("texto", str)
 
-    def __init__(self, conexao: ConexaoDaPlaca, saude: SaudeDaPlaca, transferencias=None, *,
-                 pasta_do_destino: Callable[[], Path] = preferencias.pasta_da_sessao,
-                 pasta_firmware: str = PASTA_DO_FIRMWARE, parent: QObject | None = None):
+    def __init__(
+        self,
+        conexao: ConexaoDaPlaca,
+        saude: SaudeDaPlaca,
+        transferencias=None,
+        *,
+        pasta_do_destino: Callable[[], Path] = preferencias.pasta_da_sessao,
+        pasta_firmware: str = PASTA_DO_FIRMWARE,
+        parent: QObject | None = None,
+    ):
         super().__init__(parent)
         self.conexao, self.saude, self.transferencias = conexao, saude, transferencias
         self.pasta_do_destino, self.pasta_firmware = pasta_do_destino, pasta_firmware
@@ -124,20 +159,20 @@ class CapturaDaPlaca(QObject):
         self.pedido: PedidoDeCaptura | None = None
         self.destino = "computador"
         self.nome = ""
-        self.arquivo: Path | None = None            # no computador, o nome final (o .parcial ao lado, até o fim)
+        self.arquivo: Path | None = None  # no computador, o nome final (o .parcial ao lado, até o fim)
         self.progresso: Progresso | None = None
         self.linhas: deque[str] = deque(maxlen=LINHAS_DO_TEXTO)
         self.fim: FimDaCaptura | None = None
         self.erro = ""
-        self.retomada = False                       # no cartão: acompanhada depois de uma queda ou de outra sessão
-        self.comecou_em: float | None = None        # time.monotonic() do começo (o relógio da tela)
+        self.retomada = False  # no cartão: acompanhada depois de uma queda ou de outra sessão
+        self.comecou_em: float | None = None  # time.monotonic() do começo (o relógio da tela)
         self._senha: str | None = None
         self._guardar = False
         self._chamada: Chamada | None = None
         self._no_laco: CapturaContinua | CapturaNoCartao | None = None
         self._sessao = conexao.sessoes
-        self._serie: str | None = None              # a placa da captura no cartão (a queda volta só para ela)
-        self._a_trazer: str | None = None           # o nome no cartão que espera a lista do agente para a fila
+        self._serie: str | None = None  # a placa da captura no cartão (a queda volta só para ela)
+        self._a_trazer: str | None = None  # o nome no cartão que espera a lista do agente para a fila
         self._procurou_em_curso = False
         self._do_laco.connect(self._ao_receber)
         conexao.mudou.connect(self._conexao_mudou)
@@ -208,8 +243,9 @@ class CapturaDaPlaca(QObject):
             funcao, args = self._no_computador, (conexao_ssh, pedido, self.arquivo, senha, self.conexao.cofre)
         self.comecou_em = time.monotonic()
         self._mudar("comecando")
-        self._chamada = self.conexao.servico.chamar(f"capturar ({self.nome})", funcao, *args,
-                                                    ao_terminar=self._terminou)
+        self._chamada = self.conexao.servico.chamar(
+            f"capturar ({self.nome})", funcao, *args, ao_terminar=self._terminou
+        )
         return self._chamada
 
     def parar(self) -> None:
@@ -221,8 +257,9 @@ class CapturaDaPlaca(QObject):
         if isinstance(captura, CapturaContinua):
             self.conexao.servico.laco.agendar(captura.parar)
         else:
-            self.conexao.servico.chamar("parar a captura no cartão", captura.parar, self._senha or "",
-                                        ao_terminar=self._parou_no_cartao)
+            self.conexao.servico.chamar(
+                "parar a captura no cartão", captura.parar, self._senha or "", ao_terminar=self._parou_no_cartao
+            )
 
     def cancelar(self) -> None:
         """O aplicativo que fecha: a captura no computador para (o canal fecha; o ``.parcial`` fica para recuperar);
@@ -264,9 +301,15 @@ class CapturaDaPlaca(QObject):
         if senha is None:
             return None
         self._senha = senha
-        captura = CapturaContinua(conexao_ssh, pedido.argumentos(), arquivo, senha_do_sudo=senha,
-                                  pasta_firmware=self.pasta_firmware, ao_progresso=self._progresso_no_laco,
-                                  ao_texto=self._texto_no_laco)
+        captura = CapturaContinua(
+            conexao_ssh,
+            pedido.argumentos(),
+            arquivo,
+            senha_do_sudo=senha,
+            pasta_firmware=self.pasta_firmware,
+            ao_progresso=self._progresso_no_laco,
+            ao_texto=self._texto_no_laco,
+        )
         self._no_laco = captura
         recebida = await captura.rodar()
         await self._guardar_no_cofre(conexao_ssh.destino.conta, senha, obter_o_cofre)
@@ -277,16 +320,26 @@ class CapturaDaPlaca(QObject):
         if senha is None:
             return None
         self._senha = senha
-        captura = CapturaNoCartao(conexao_ssh, nome, pasta_firmware=self.pasta_firmware,
-                                  ao_progresso=self._progresso_no_laco, ao_texto=self._texto_no_laco)
+        captura = CapturaNoCartao(
+            conexao_ssh,
+            nome,
+            pasta_firmware=self.pasta_firmware,
+            ao_progresso=self._progresso_no_laco,
+            ao_texto=self._texto_no_laco,
+        )
         self._no_laco = captura
         await captura.iniciar(pedido.argumentos(saida=False), senha)
         await self._guardar_no_cofre(conexao_ssh.destino.conta, senha, obter_o_cofre)
         return await self._acompanhar(captura, senha)
 
     async def _retomar_no_cartao(self, conexao_ssh, nome: str):
-        captura = CapturaNoCartao(conexao_ssh, nome, pasta_firmware=self.pasta_firmware,
-                                  ao_progresso=self._progresso_no_laco, ao_texto=self._texto_no_laco)
+        captura = CapturaNoCartao(
+            conexao_ssh,
+            nome,
+            pasta_firmware=self.pasta_firmware,
+            ao_progresso=self._progresso_no_laco,
+            ao_texto=self._texto_no_laco,
+        )
         self._no_laco = captura
         return await self._acompanhar(captura, self._senha)
 
@@ -308,7 +361,7 @@ class CapturaDaPlaca(QObject):
         if isValid(self):
             try:
                 self._do_laco.emit(tipo, dado)
-            except RuntimeError:                 # apagado entre o isValid e o emit
+            except RuntimeError:  # apagado entre o isValid e o emit
                 pass
 
     # ------------------------------------------------------------------ na interface
@@ -327,7 +380,7 @@ class CapturaDaPlaca(QObject):
     def _parou_no_cartao(self, chamada: Chamada) -> None:
         if chamada.estado == "falhou" and self.estado == "parando":
             self.erro = chamada.erro
-            self._mudar("capturando")             # o kill não foi: a captura segue (o Parar fica de novo)
+            self._mudar("capturando")  # o kill não foi: a captura segue (o Parar fica de novo)
 
     def _terminou(self, chamada: Chamada) -> None:
         if chamada is not self._chamada:
@@ -344,10 +397,15 @@ class CapturaDaPlaca(QObject):
             self.fim = fim
             self._mudar("feita")
             self.marco.emit("terminou")
-            if fim.destino == "cartao" and fim.gravou and self.pedido is not None and self.pedido.trazer_no_fim \
-                    and self.transferencias is not None:
+            if (
+                fim.destino == "cartao"
+                and fim.gravou
+                and self.pedido is not None
+                and self.pedido.trazer_no_fim
+                and self.transferencias is not None
+            ):
                 self._a_trazer = fim.nome
-            if self.saude.conferir() is None:     # o espaço livre, as capturas: a saúde de novo
+            if self.saude.conferir() is None:  # o espaço livre, as capturas: a saúde de novo
                 self._saude_mudou()
             return
         if chamada.estado == "falhou":
@@ -356,7 +414,7 @@ class CapturaDaPlaca(QObject):
 
             e = chamada.excecao
             if self.no_cartao and isinstance(e, ErroDeConexao) and self.estado in ("capturando", "parando"):
-                self._mudar("sem_conexao")          # a captura segue na placa; a conexão de volta a acompanha
+                self._mudar("sem_conexao")  # a captura segue na placa; a conexão de volta a acompanha
                 self.marco.emit("caiu")
                 self._talvez_retomar()
                 return
@@ -372,7 +430,7 @@ class CapturaDaPlaca(QObject):
             self._mudar("falhou")
             self.marco.emit("falhou")
             return
-        self._no_laco = None                          # cancelada (o aplicativo fechando)
+        self._no_laco = None  # cancelada (o aplicativo fechando)
         self.erro = "A captura foi cancelada."
         self._mudar("falhou")
         self.marco.emit("falhou")
@@ -402,14 +460,24 @@ class CapturaDaPlaca(QObject):
 
     def _talvez_retomar(self) -> None:
         c = self.conexao
-        if self.estado != "sem_conexao" or c.estado != "conectada" or c.conexao_ssh is None or \
-                self._chamada is not None or not self._mesma_placa():
+        if (
+            self.estado != "sem_conexao"
+            or c.estado != "conectada"
+            or c.conexao_ssh is None
+            or self._chamada is not None
+            or not self._mesma_placa()
+        ):
             return
         self.retomada = True
         self.erro = ""
         self._mudar("capturando")
-        self._chamada = c.servico.chamar(f"acompanhar a captura no cartão ({self.nome})", self._retomar_no_cartao,
-                                         c.conexao_ssh, self.nome, ao_terminar=self._terminou)
+        self._chamada = c.servico.chamar(
+            f"acompanhar a captura no cartão ({self.nome})",
+            self._retomar_no_cartao,
+            c.conexao_ssh,
+            self.nome,
+            ao_terminar=self._terminou,
+        )
         self.marco.emit("retomada")
 
     def _procurar_capturas_em_curso(self) -> None:
@@ -419,22 +487,26 @@ class CapturaDaPlaca(QObject):
         if c.conexao_ssh is None or self.rodando:
             return
         self._procurou_em_curso = True
-        c.servico.chamar("as capturas no cartão em curso", self._procurar_em_curso, c.conexao_ssh,
-                         ao_terminar=self._achou_em_curso)
+        c.servico.chamar(
+            "as capturas no cartão em curso", self._procurar_em_curso, c.conexao_ssh, ao_terminar=self._achou_em_curso
+        )
 
     def _achou_em_curso(self, chamada: Chamada) -> None:
         if chamada.estado != "concluida" or not chamada.resultado or self.rodando or not self.conexao.conectada:
             return
-        capturas = sorted(chamada.resultado, key=lambda e: not e.rodando)     # a que roda primeiro
+        capturas = sorted(chamada.resultado, key=lambda e: not e.rodando)  # a que roda primeiro
         achada = capturas[0]
-        log.info("captura no cartão em curso na placa: %s (%s)", achada.nome,
-                 "rodando" if achada.rodando else f"terminada, código {achada.codigo}")
+        log.info(
+            "captura no cartão em curso na placa: %s (%s)",
+            achada.nome,
+            "rodando" if achada.rodando else f"terminada, código {achada.codigo}",
+        )
         self.pedido, self.destino, self.nome, self.arquivo = None, "cartao", achada.nome, None
         self.fim, self.erro, self.progresso = None, "", None
         self.linhas.clear()
         self._serie = self.saude.saude.serie if self.saude.saude is not None else None
         self.comecou_em = time.monotonic()
-        self.estado = "sem_conexao"                     # o caminho da retomada
+        self.estado = "sem_conexao"  # o caminho da retomada
         self._talvez_retomar()
 
     def _na_lista_do_agente(self, nome: str):

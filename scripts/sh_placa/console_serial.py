@@ -29,13 +29,14 @@ def _nome_do_produto(produto: str | None) -> str | None:
     if not produto:
         return None
     if produto.startswith("BeagleBone") and len(produto) > len("BeagleBone"):
-        resto = produto[len("BeagleBone"):]
+        resto = produto[len("BeagleBone") :]
         return "BeagleBone " + "".join(f" {c}" if c.isupper() and i else c for i, c in enumerate(resto))
     return produto
 
 
 def _listar_portas_seriais() -> list:
     from serial.tools import list_ports
+
     return list_ports.comports()
 
 
@@ -43,10 +44,10 @@ def _listar_portas_seriais() -> list:
 class PortaSerial:
     caminho: str
     descricao: str
-    da_placa: bool                  # o gadget da BeagleBone (o console do getty)
+    da_placa: bool  # o gadget da BeagleBone (o console do getty)
     serie: str | None
     acessivel: bool
-    grupo: str | None               # o grupo dono da porta (o que dá a permissão), no Linux e no macOS
+    grupo: str | None  # o grupo dono da porta (o que dá a permissão), no Linux e no macOS
 
     @property
     def titulo(self) -> str:
@@ -85,9 +86,11 @@ def como_liberar(porta: PortaSerial, usuario: str | None = None) -> tuple[str, l
     grupo = porta.grupo or "dialout"
     if sys.platform == "darwin":
         return (f"O macOS não deixou abrir {porta.caminho}.", [])
-    return (f"A porta {porta.caminho} é do grupo {grupo}, e o usuário {usuario} não está nele. Rode uma vez, num "
-            "terminal deste computador, e saia da sessão e entre de novo (o grupo novo só vale numa sessão nova):",
-            [f"sudo usermod -aG {grupo} {usuario}"])
+    return (
+        f"A porta {porta.caminho} é do grupo {grupo}, e o usuário {usuario} não está nele. Rode uma vez, num "
+        "terminal deste computador, e saia da sessão e entre de novo (o grupo novo só vale numa sessão nova):",
+        [f"sudo usermod -aG {grupo} {usuario}"],
+    )
 
 
 class ConsoleSerial:
@@ -97,8 +100,17 @@ class ConsoleSerial:
         import serial
 
         self.caminho = caminho
-        self._porta = serial.Serial(caminho, velocidade, bytesize=8, parity="N", stopbits=1, timeout=0.1,
-                                    write_timeout=2, xonxoff=False, rtscts=False)
+        self._porta = serial.Serial(
+            caminho,
+            velocidade,
+            bytesize=8,
+            parity="N",
+            stopbits=1,
+            timeout=0.1,
+            write_timeout=2,
+            xonxoff=False,
+            rtscts=False,
+        )
 
     def ler(self) -> bytes:
         porta = self._porta

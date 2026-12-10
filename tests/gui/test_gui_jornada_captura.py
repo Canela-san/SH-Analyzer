@@ -22,7 +22,7 @@ from sh_placa.pedido import Canal, PedidoDeCaptura  # noqa: E402
 from supraharmonicos import api  # noqa: E402
 from test_gui_jornada_aquisicao import clicar, esperar_a_placa, secao  # noqa: E402
 
-janela = jornada.janela              # a janela da jornada da F3.10 (a fixture): o simulador, o cofre falso
+janela = jornada.janela  # a janela da jornada da F3.10 (a fixture): o simulador, o cofre falso
 
 ESPERA_MS = 40_000
 REDE = (Canal(0, "corrente", ganho=19.65), Canal(1, ganho=19.357))
@@ -42,18 +42,19 @@ def test_do_pedido_a_analise_com_o_parar_e_a_queda_no_cartao(janela, qtbot):
     # 2. A Capturar: o pedido (um modelo posto no formulário) e o título digitado; a conferência antes.
     secao(area, "capturar")
     s, c, f = area.capturar, area.captura, area.capturar.formulario
-    f.definir_pedido(PedidoDeCaptura(REDE, 400_000, blocos=0))                     # até o Parar
+    f.definir_pedido(PedidoDeCaptura(REDE, 400_000, blocos=0))  # até o Parar
     f.titulo.clear()
     QTest.keyClicks(f.titulo, "Rede de casa")
-    assert f.pedido.titulo == "Rede de casa" and f.destino.escolhida == 0         # direto no computador
+    assert f.pedido.titulo == "Rede de casa" and f.destino.escolhida == 0  # direto no computador
     qtbot.mouseClick(s.conferir, Qt.MouseButton.LeftButton)
     qtbot.waitUntil(lambda: area.conferencia.estado in ("feita", "falhou"), timeout=ESPERA_MS)
     assert area.conferencia.estado == "feita", area.conferencia.erro
 
     # 3. Capturar: o ao vivo no cockpit; o Parar fecha no último bloco; a captura entra no projeto.
     qtbot.mouseClick(s.capturar, Qt.MouseButton.LeftButton)
-    qtbot.waitUntil(lambda: c.progresso is not None and c.progresso.blocos >= 2 and s.ao_vivo.quadro is not None,
-                    timeout=ESPERA_MS)
+    qtbot.waitUntil(
+        lambda: c.progresso is not None and c.progresso.blocos >= 2 and s.ao_vivo.quadro is not None, timeout=ESPERA_MS
+    )
     assert s.paginas.currentWidget() is s.cockpit and [k.numero for k in s.ao_vivo.quadro.canais] == [0, 1]
     qtbot.mouseClick(s.cockpit.barra.parar, Qt.MouseButton.LeftButton)
     qtbot.waitUntil(lambda: c.estado == "feita", timeout=ESPERA_MS)
@@ -61,7 +62,7 @@ def test_do_pedido_a_analise_com_o_parar_e_a_queda_no_cartao(janela, qtbot):
     assert fim.parada_pedida and fim.crc_confere and not fim.caiu
     assert primeira.parent in _pastas_da_sessao() and primeira.name.startswith("rede_de_casa_")
     cabecalho = api.abrir_captura(primeira).cabecalho
-    assert cabecalho.blocos_gravados == fim.blocos >= 2                         # o que o cockpit contou
+    assert cabecalho.blocos_gravados == fim.blocos >= 2  # o que o cockpit contou
     assert [x.caminho for x in janela.projeto.fontes] == [primeira]
 
     # 4. "Abrir na Análise": a janela vai para a Análise, e a tensão plotada pela árvore do projeto.
@@ -98,13 +99,21 @@ def test_do_pedido_a_analise_com_o_parar_e_a_queda_no_cartao(janela, qtbot):
     # 6. O caderno da sessão, na ordem: a conferência, a primeira captura (o começo e o fim), e a do cartão (o começo,
     # a queda, a volta, o fim e a cópia conferida).
     caderno = area.caderno
-    qtbot.waitUntil(lambda: any("veio para o computador e confere" in e.texto for e in caderno.entradas),
-                    timeout=ESPERA_MS)
+    qtbot.waitUntil(
+        lambda: any("veio para o computador e confere" in e.texto for e in caderno.entradas), timeout=ESPERA_MS
+    )
     primeiras = [e.texto.split("\n")[0] for e in caderno.entradas]
     assert caderno.caminho.name == "anotacoes.md" and caderno.caminho.parent in _pastas_da_sessao()
-    ordem = ["Conferência: ", f"Captura `{primeira.name}` (“Rede de casa”) iniciada", "Captura parada em",
-             f"Captura `{c.nome}` (“No cartão”) iniciada", f"A conexão caiu durante a captura `{c.nome}`",
-             f"A captura `{c.nome}`, no cartão, acompanhada de novo", "Captura concluída", f"`{c.nome}` veio para"]
+    ordem = [
+        "Conferência: ",
+        f"Captura `{primeira.name}` (“Rede de casa”) iniciada",
+        "Captura parada em",
+        f"Captura `{c.nome}` (“No cartão”) iniciada",
+        f"A conexão caiu durante a captura `{c.nome}`",
+        f"A captura `{c.nome}`, no cartão, acompanhada de novo",
+        "Captura concluída",
+        f"`{c.nome}` veio para",
+    ]
     achadas = [next(i for i, t in enumerate(primeiras) if t.startswith(o)) for o in ordem]
     assert achadas == sorted(achadas), primeiras
 

@@ -106,8 +106,9 @@ class _LinhaDaTarefa(QWidget):
         self.barra.setMaximumWidth(220)
         self.na_fila = QLabel(self.tr("na fila"))
         self.na_fila.setObjectName("tarefa_na_fila")
-        self.na_fila.setToolTip(self.tr("Espera a vez: as contas pesadas rodam uma de cada vez, para a interface não "
-                                        "engasgar."))
+        self.na_fila.setToolTip(
+            self.tr("Espera a vez: as contas pesadas rodam uma de cada vez, para a interface não engasgar.")
+        )
         self.cancelar = QToolButton()
         self.cancelar.setProperty("variante", "fantasma")
         self.cancelar.setToolTip(self.tr("Cancelar"))
@@ -136,9 +137,12 @@ class ListaDeTarefas(QStackedWidget):
     def __init__(self, tarefas: GerenciadorDeTarefas, parent: QWidget | None = None):
         super().__init__(parent)
         self.setObjectName("lista_de_tarefas")
-        self.vazio = EstadoVazio(self.tr("Nenhuma tarefa em andamento"),
-                                 self.tr("As contas longas (pirâmides, conferências, espectros) aparecem aqui, com o "
-                                         "progresso."), icone_nome="relogio", compacto=True)
+        self.vazio = EstadoVazio(
+            self.tr("Nenhuma tarefa em andamento"),
+            self.tr("As contas longas (pirâmides, conferências, espectros) aparecem aqui, com o progresso."),
+            icone_nome="relogio",
+            compacto=True,
+        )
         self._conteudo = QWidget()
         self._coluna = QVBoxLayout(self._conteudo)
         self._coluna.setContentsMargins(0, 4, 0, 4)

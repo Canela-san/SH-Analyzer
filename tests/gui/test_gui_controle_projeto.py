@@ -48,18 +48,23 @@ def montar_projeto(janela, caminho_da_captura):
     vista = Vista("Afundamento")
     a = Traco(ReceitaDoTraco(fonte.id, 1, "V_A", 0))
     b = Traco(ReceitaDoTraco(fonte.id, 3, "I_A", 1))
-    for comando in (AdicionarFonte(p, fonte), AdicionarVista(p, vista), AdicionarTraco(vista, a),
-                    AdicionarTraco(vista, b), MudarTracos([b], ganho=-2.0, faixa=1)):
+    for comando in (
+        AdicionarFonte(p, fonte),
+        AdicionarVista(p, vista),
+        AdicionarTraco(vista, a),
+        AdicionarTraco(vista, b),
+        MudarTracos([b], ganho=-2.0, faixa=1),
+    ):
         p.pilha.push(comando)
     return fonte, vista, a, b
 
 
 def test_salvar_e_abrir_de_volta(janela, tmp_path):
     fonte, vista, a, b = montar_projeto(janela, captura(tmp_path / "dados"))
-    janela.acoes["painel_inspetor"].trigger()                       # o layout vai junto com o projeto
+    janela.acoes["painel_inspetor"].trigger()  # o layout vai junto com o projeto
     janela.controle.dialogos = DialogosFalsos(tmp_path / "projetos" / "rede")
     assert janela.controle.salvar()
-    caminho = tmp_path / "projetos" / "rede.shproj"                 # a extensão entra sozinha
+    caminho = tmp_path / "projetos" / "rede.shproj"  # a extensão entra sozinha
     assert caminho.is_file() and janela.projeto.caminho == caminho and not janela.projeto.modificado
     assert janela.windowTitle().startswith("rede[*]") and janela.barra.botao_projeto.text() == "rede"
     assert janela.controle.recentes()[0] == caminho.resolve()
@@ -75,7 +80,7 @@ def test_salvar_e_abrir_de_volta(janela, tmp_path):
     assert (v.id, v.nome) == (vista.id, "Afundamento")
     assert [(t.id, t.receita) for t in v.tracos] == [(a.id, a.receita), (b.id, b.receita)]
     assert not p.modificado and not janela.acoes["desfazer"].isEnabled()
-    assert not janela.dock_inspetor.isVisible()                     # o layout do projeto voltou
+    assert not janela.dock_inspetor.isVisible()  # o layout do projeto voltou
     assert [a for a, origem in janela.avisos.avisos if origem == "projeto"] == []
 
 
@@ -119,14 +124,14 @@ def test_localizar_a_captura_ausente(janela, tmp_path, tmp_path_factory):
     _, vista, a, _ = montar_projeto(janela, original)
     caminho = tmp_path / "rede.shproj"
     assert janela.controle.salvar_como(caminho)
-    movida = tmp_path_factory.mktemp("longe") / "outro-nome.bin"            # fora da busca pelo CRC
+    movida = tmp_path_factory.mktemp("longe") / "outro-nome.bin"  # fora da busca pelo CRC
     original.rename(movida)
     assert janela.controle.abrir(caminho)
     ausente = janela.projeto.fontes[0]
     assert ausente.esta_ausente
-    outra = captura(tmp_path / "outra", valor=2.0)                      # outras amostras: o CRC não bate
+    outra = captura(tmp_path / "outra", valor=2.0)  # outras amostras: o CRC não bate
     assert janela.controle.localizar_fonte(ausente, outra) is None and janela.projeto.fontes[0] is ausente
-    janela.controle.dialogos = DialogosFalsos(str(movida))               # pelo diálogo
+    janela.controle.dialogos = DialogosFalsos(str(movida))  # pelo diálogo
     nova = janela.controle.localizar_fonte(ausente)
     assert nova is not None and not nova.esta_ausente and nova.id == ausente.id
     assert tuple(janela.projeto.fontes) == (nova,) and nova.canal(1).amostras[0] != 0
@@ -139,10 +144,10 @@ def test_localizar_a_captura_ausente(janela, tmp_path, tmp_path_factory):
 
 def test_perguntas_antes_de_perder_trabalho(janela, tmp_path):
     montar_projeto(janela, captura(tmp_path / "dados"))
-    janela.controle.dialogos = d = DialogosFalsos(None)            # cancelar
+    janela.controle.dialogos = d = DialogosFalsos(None)  # cancelar
     assert not janela.controle.novo() and janela.projeto.vistas
     assert d.perguntas == ["Mudanças não salvas"]
-    janela.controle.dialogos = DialogosFalsos("salvar", None)       # salvar, e cancelar o "salvar como"
+    janela.controle.dialogos = DialogosFalsos("salvar", None)  # salvar, e cancelar o "salvar como"
     assert not janela.controle.novo() and janela.projeto.vistas
     janela.controle.dialogos = DialogosFalsos("salvar", tmp_path / "salvo.shproj")
     assert janela.controle.novo() and (tmp_path / "salvo.shproj").is_file() and janela.projeto.vistas == ()
@@ -155,7 +160,7 @@ def test_fechar_a_janela_com_mudancas_pergunta(janela, tmp_path):
     janela.show()
     montar_projeto(janela, captura(tmp_path / "dados"))
     janela.controle.dialogos = DialogosFalsos(None)
-    assert not janela.close() and janela.isVisible()                # cancelado: a janela fica
+    assert not janela.close() and janela.isVisible()  # cancelado: a janela fica
     janela.controle.dialogos = DialogosFalsos("descartar")
     assert janela.close()
 
@@ -164,7 +169,7 @@ def test_salvamento_automatico_e_recuperacao(janela, tmp_path):
     montar_projeto(janela, captura(tmp_path / "dados"))
     caminho = tmp_path / "rede.shproj"
     assert janela.controle.salvar_como(caminho)
-    assert janela.controle.salvar_automatico() is None              # sem mudanças, nada a gravar
+    assert janela.controle.salvar_automatico() is None  # sem mudanças, nada a gravar
     vista = janela.projeto.vistas[0]
     janela.projeto.pilha.push(AdicionarVista(janela.projeto, Vista("Depois de salvar")))
     auto = janela.controle.salvar_automatico()
@@ -173,13 +178,13 @@ def test_salvamento_automatico_e_recuperacao(janela, tmp_path):
     import time
 
     agora = time.time()
-    os.utime(caminho, (agora - 60, agora - 60))                       # a "queda": o automático ficou mais novo
+    os.utime(caminho, (agora - 60, agora - 60))  # a "queda": o automático ficou mais novo
     janela.projeto.pilha.setClean()
     janela.controle.dialogos = d = DialogosFalsos("recuperar")
     assert janela.controle.abrir(caminho)
     assert d.perguntas == ["Recuperar o projeto"]
     assert [v.nome for v in janela.projeto.vistas] == [vista.nome, "Depois de salvar"]
-    assert janela.projeto.modificado                                   # o recuperado ainda não está no principal
+    assert janela.projeto.modificado  # o recuperado ainda não está no principal
     janela.controle.dialogos = DialogosFalsos()
     assert janela.controle.salvar() and not auto.exists()
 
@@ -197,7 +202,7 @@ def test_recuperar_um_projeto_sem_titulo(janela, qtbot, tmp_path):
     assert [t.nome for t in nova.projeto.vistas[0].tracos] == ["V_A", "I_A"]
     nova.controle.dialogos = DialogosFalsos(tmp_path / "agora tem nome.shproj")
     assert nova.controle.salvar()
-    assert not auto.exists()                                           # salvo com nome, a recuperação some
+    assert not auto.exists()  # salvo com nome, a recuperação some
     nova.controle.dialogos = DialogosFalsos()
     assert not nova.controle.oferecer_recuperacao()
 
@@ -231,7 +236,7 @@ def test_os_recentes_no_menu_do_projeto(janela, tmp_path):
         assert janela.controle.salvar_como(tmp_path / f"{nome}.shproj")
     (tmp_path / "um.shproj").unlink()
     janela._preencher_recentes()
-    assert [a.text() for a in janela.menu_recentes.actions()] == ["dois"]     # o que sumiu não aparece
+    assert [a.text() for a in janela.menu_recentes.actions()] == ["dois"]  # o que sumiu não aparece
     assert [c.name for c in janela.controle.recentes()] == ["dois.shproj", "um.shproj"]
 
 

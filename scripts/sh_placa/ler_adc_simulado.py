@@ -44,7 +44,7 @@ from .pedido import CODIGOS_DO_SPI, ErroDeUso, LinhaDeComando, blocos_para_durac
 
 OK, ERRO, USO, SOBRESCRITO, ADC_MUDO, INTERROMPIDA, SAIDA_FECHADA, OCUPADA = range(8)
 MOTIVOS = ("ok", "erro", "uso", "sobrescrito", "adc_mudo", "interrompida", "saida_fechada", "ocupada")
-PASSO_DA_FILA_S = 0.1                   # o do C: a fila confere a trava a cada 100 ms
+PASSO_DA_FILA_S = 0.1  # o do C: a fila confere a trava a cada 100 ms
 SINAIS_DE_PARAR = tuple(getattr(signal, nome) for nome in ("SIGINT", "SIGTERM", "SIGHUP") if hasattr(signal, nome))
 """Os do C (o Windows, que importa este módulo no PyInstaller, não tem o ``SIGHUP``)."""
 _sinais_recebidos: list[int] = []
@@ -54,22 +54,22 @@ PROTOCOLO_DA_PRU = cs.PROTOCOLO_DA_PRU
 GRANDEZAS = {"tensao": cs.GRANDEZA_TENSAO, "corrente": cs.GRANDEZA_CORRENTE, "temperatura": 2}
 ANTIGAS = {"-o -", "--progresso-json", "--amostras-por-bloco"}
 """O que o ``ler_adc`` de antes da F4.1 (o cenário ``firmware_antigo``) não tem."""
-FILA_BYTES = 32 * 1024 * 1024           # a fila de blocos na RAM do ler_adc (FILA_BYTES do C)
+FILA_BYTES = 32 * 1024 * 1024  # a fila de blocos na RAM do ler_adc (FILA_BYTES do C)
 
 FALHAS = {
     "pru_com_falha": "a PRU não ficou pronta em 500 ms (versao_protocolo_pru = 0x00000000). O fw_pru.out carregado é "
-                     "anterior a 23/10/2026 ou a PRU não iniciou: recompile e recarregue os dois com sudo ./setup.sh.",
+    "anterior a 23/10/2026 ou a PRU não iniciou: recompile e recarregue os dois com sudo ./setup.sh.",
     "pru_desatualizada": f"o firmware da PRU não é o deste ler_adc (protocolo {PROTOCOLO_DA_PRU - 1}; este espera "
-                         f"{PROTOCOLO_DA_PRU}): recompile e recarregue os dois com sudo ./setup.sh.",
+    f"{PROTOCOLO_DA_PRU}): recompile e recarregue os dois com sudo ./setup.sh.",
     "sem_mem_496m": "a memória dos buffers da PRU (0x9F000000-0x9F3FFFFF) é RAM do Linux (/proc/iomem: 80000000-"
-                    "9FDFFFFF : System RAM): a PRU escreveria por cima do sistema. Ponha 'mem=496M' na linha cmdline= "
-                    "do /boot/uEnv.txt e reinicie a placa.",
+    "9FDFFFFF : System RAM): a PRU escreveria por cima do sistema. Ponha 'mem=496M' na linha cmdline= "
+    "do /boot/uEnv.txt e reinicie a placa.",
     "sem_overlay_da_pru": "a PRU0 ainda não está no remoteproc (/sys/class/remoteproc/remoteproc1/state não existe): a "
-                          "placa está terminando o boot (o driver da PRU aparece perto de 70 s depois de ligar: espere "
-                          "e tente de novo) ou o overlay da PRU não está carregado (o uboot_overlay_pru do "
-                          "/boot/uEnv.txt).",
+    "placa está terminando o boot (o driver da PRU aparece perto de 70 s depois de ligar: espere "
+    "e tente de novo) ou o overlay da PRU não está carregado (o uboot_overlay_pru do "
+    "/boot/uEnv.txt).",
     "audio_hdmi": "os pinos da PRU (P9_28, P9_29, P9_30, P9_31) estão com o áudio do HDMI (o overlay do HDMI com "
-                  "áudio): desligue-o no /boot/uEnv.txt (disable_uboot_overlay_audio=1) e reinicie a placa.",
+    "áudio): desligue-o no /boot/uEnv.txt (disable_uboot_overlay_audio=1) e reinicie a placa.",
 }
 """Os cenários em que o ``ler_adc`` de verdade não captura: o erro dele (o código 1, antes de qualquer amostra)."""
 
@@ -118,14 +118,23 @@ AJUDA = """Uso: ler_adc [FREQUENCIA] [CANAIS] [opções]   (a placa simulada do 
 Códigos de saída: 0 ok, 1 erro, 2 uso, 3 buffer sobrescrito, 4 ADC mudo, 5 interrompida, 6 a saída fechou,
 7 outra captura está com a PRU.
 """
-AJUDA_ANTIGA = AJUDA.replace(
-    "  --amostras-por-bloco N|auto   o bloco, de 1024 a 1048576 amostras; auto: ~0,25 s (o padrão com --duracao)\n",
-    "").replace("  --blocos N            os blocos (padrão 1", "  --blocos N            blocos de 1 048 576 amostras (padrão 1").replace(
-    "; -o - a manda pelo stdout (o cabeçalho final depois do último bloco)", "").replace(
-    "  --progresso-json      uma linha JSON por bloco no stderr (inicio, bloco, fim)\n", "").replace(
-    "  --sem-fila            com outra captura em andamento, sai na hora (código 7) em vez de esperar\n"
-    "  --esperar-no-maximo T desiste depois de T segundos na fila (código 7)\n", "").replace(
-    ", 6 a saída fechou,\n7 outra captura está com a PRU", "")
+AJUDA_ANTIGA = (
+    AJUDA.replace(
+        "  --amostras-por-bloco N|auto   o bloco, de 1024 a 1048576 amostras; auto: ~0,25 s (o padrão com --duracao)\n",
+        "",
+    )
+    .replace(
+        "  --blocos N            os blocos (padrão 1", "  --blocos N            blocos de 1 048 576 amostras (padrão 1"
+    )
+    .replace("; -o - a manda pelo stdout (o cabeçalho final depois do último bloco)", "")
+    .replace("  --progresso-json      uma linha JSON por bloco no stderr (inicio, bloco, fim)\n", "")
+    .replace(
+        "  --sem-fila            com outra captura em andamento, sai na hora (código 7) em vez de esperar\n"
+        "  --esperar-no-maximo T desiste depois de T segundos na fila (código 7)\n",
+        "",
+    )
+    .replace(", 6 a saída fechou,\n7 outra captura está com a PRU", "")
+)
 
 
 class _Saida:
@@ -135,7 +144,7 @@ class _Saida:
         self.continua = pedido.continua
         if self.continua:
             self._f = os.fdopen(os.dup(1), "wb", buffering=0)
-            os.dup2(2, 1)                   # o texto vai todo para o stderr, como no ler_adc de verdade
+            os.dup2(2, 1)  # o texto vai todo para o stderr, como no ler_adc de verdade
         else:
             self._f = open(pasta / pedido.arquivo, "wb")
 
@@ -164,7 +173,7 @@ def _chamar_se_ler_adc() -> None:
     try:
         import ctypes
 
-        ctypes.CDLL(None, use_errno=True).prctl(15, b"ler_adc", 0, 0, 0)       # 15: PR_SET_NAME
+        ctypes.CDLL(None, use_errno=True).prctl(15, b"ler_adc", 0, 0, 0)  # 15: PR_SET_NAME
     except (OSError, AttributeError):
         pass
 
@@ -172,7 +181,7 @@ def _chamar_se_ler_adc() -> None:
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if argv is sys.argv[1:] or argv == sys.argv[1:]:
-        _chamar_se_ler_adc()                         # só quando é o processo do ler_adc (não num teste que o chama)
+        _chamar_se_ler_adc()  # só quando é o processo do ler_adc (não num teste que o chama)
     cenario = os.environ.get("SHAN_CENARIO", "normal")
     teto = int(os.environ.get("SHAN_AMOSTRAS_POR_BLOCO") or cs.AMOSTRAS_POR_BLOCO_DO_FIRMWARE)
     antigo = cenario == "firmware_antigo" or os.environ.get("SHAN_ANTIGO") == "1"
@@ -183,29 +192,36 @@ def main(argv: list[str] | None = None) -> int:
         novas = ("--progresso-json", "--amostras-por-bloco", "--sem-fila", "--esperar-no-maximo")
         if antigo and (any(a in argv for a in novas) or _tem_o_traco(argv)):
             desconhecida = next((a for a in novas if a in argv), None)
-            raise ErroDeUso(f"opção desconhecida '{desconhecida}' (veja ler_adc --help)." if desconhecida
-                            else "nome de arquivo inválido '-' em -o.")
+            raise ErroDeUso(
+                f"opção desconhecida '{desconhecida}' (veja ler_adc --help)."
+                if desconhecida
+                else "nome de arquivo inválido '-' em -o."
+            )
         linha = ler_argumentos(argv)
         if linha.continua and os.isatty(1):
-            raise ErroDeUso("-o - escreve a captura (binária) no stdout, e ele é um terminal: mande-a para um pipe ou "
-                            "um arquivo (ler_adc -o - | ...), ou use -o ARQUIVO.")
+            raise ErroDeUso(
+                "-o - escreve a captura (binária) no stdout, e ele é um terminal: mande-a para um pipe ou "
+                "um arquivo (ler_adc -o - | ...), ou use -o ARQUIVO."
+            )
     except ErroDeUso as e:
         _erro(str(e))
         return USO
     _sinais_recebidos.clear()
-    anteriores = {sinal: signal.signal(sinal, lambda numero, _quadro: _sinais_recebidos.append(numero))
-                  for sinal in SINAIS_DE_PARAR}
+    anteriores = {
+        sinal: signal.signal(sinal, lambda numero, _quadro: _sinais_recebidos.append(numero))
+        for sinal in SINAIS_DE_PARAR
+    }
     trava = None
     try:
-        trava, codigo = _pegar_a_trava(linha)    # antes da PRU, como no C
+        trava, codigo = _pegar_a_trava(linha)  # antes da PRU, como no C
         if codigo != OK:
             return codigo
         return _capturar(linha, argv, cenario, teto, antigo, trava)
     finally:
         if trava is not None:
-            os.close(trava)                      # o fim do processo a solta; aqui, também a chamada num teste
+            os.close(trava)  # o fim do processo a solta; aqui, também a chamada num teste
         for sinal, anterior in anteriores.items():
-            signal.signal(sinal, anterior)       # a chamada num teste volta ao Ctrl+C de antes
+            signal.signal(sinal, anterior)  # a chamada num teste volta ao Ctrl+C de antes
 
 
 def _capturar(linha: LinhaDeComando, argv: list[str], cenario: str, teto: int, antigo: bool, trava: int | None) -> int:
@@ -285,8 +301,11 @@ def _pegar_a_trava(linha: LinhaDeComando) -> tuple[int | None, int]:
         caminho.parent.mkdir(parents=True, exist_ok=True)
         fd = os.open(caminho, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o644)
     except OSError as e:
-        _linha(sys.stderr, f"Aviso: não deu para abrir a trava '{caminho}' ({e.strerror}): a captura segue sem ela, "
-               "e outra ao mesmo tempo misturaria os blocos das duas.")
+        _linha(
+            sys.stderr,
+            f"Aviso: não deu para abrir a trava '{caminho}' ({e.strerror}): a captura segue sem ela, "
+            "e outra ao mesmo tempo misturaria os blocos das duas.",
+        )
         return None, OK
     if _tentar(fd):
         return fd, OK
@@ -298,8 +317,11 @@ def _pegar_a_trava(linha: LinhaDeComando) -> tuple[int | None, int]:
         os.close(fd)
         return None, OCUPADA
     espera = linha.espera_maxima_s
-    _linha(sys.stderr, f"Aviso: outra captura em andamento ({dono}): esperando ela terminar"
-           + (f", no máximo {espera:.0f} s." if espera is not None else " (Ctrl+C desiste)."))
+    _linha(
+        sys.stderr,
+        f"Aviso: outra captura em andamento ({dono}): esperando ela terminar"
+        + (f", no máximo {espera:.0f} s." if espera is not None else " (Ctrl+C desiste)."),
+    )
     _progresso_json(json_ligado, "fila", espera_maxima_s=round(espera, 1) if espera is not None else -1.0)
     limite = time.monotonic() + espera if espera is not None else float("inf")
     while not _tentar(fd):
@@ -395,14 +417,30 @@ class Captura:
         p = pedido.linha.pedido
         self.faixas = tuple(c.faixa_v for c in p.canais)
         self.configuracao = cs.Configuracao(
-            p.numeros, p.taxa_hz, por_bloco, p.duracao_s or 0.0, p.titulo, p.descricao, comando,
-            grandezas=tuple(GRANDEZAS[c.grandeza] for c in p.canais), ganhos=tuple(c.ganho or 0.0 for c in p.canais),
-            faixas=self.faixas, sondas=tuple(c.sonda for c in p.canais), modo_spi=CODIGOS_DO_SPI[p.spi],
-            atrasos_cs=p.atrasos_cs)
+            p.numeros,
+            p.taxa_hz,
+            por_bloco,
+            p.duracao_s or 0.0,
+            p.titulo,
+            p.descricao,
+            comando,
+            grandezas=tuple(GRANDEZAS[c.grandeza] for c in p.canais),
+            ganhos=tuple(c.ganho or 0.0 for c in p.canais),
+            faixas=self.faixas,
+            sondas=tuple(c.sonda for c in p.canais),
+            modo_spi=CODIGOS_DO_SPI[p.spi],
+            atrasos_cs=p.atrasos_cs,
+        )
         total, livre = _disco_do_cartao()
-        self.sistema = cs.Sistema(os.environ.get("SHAN_KERNEL", ""), os.environ.get("SHAN_SISTEMA", ""),
-                                  os.environ.get("SHAN_PLACA", ""), versao_firmware=os.environ.get("SHAN_VERSAO", ""),
-                                  disco_total_kib=total, disco_livre_kib=livre, saida_no_disco=not pedido.continua)
+        self.sistema = cs.Sistema(
+            os.environ.get("SHAN_KERNEL", ""),
+            os.environ.get("SHAN_SISTEMA", ""),
+            os.environ.get("SHAN_PLACA", ""),
+            versao_firmware=os.environ.get("SHAN_VERSAO", ""),
+            disco_total_kib=total,
+            disco_livre_kib=livre,
+            saida_no_disco=not pedido.continua,
+        )
         ticks = 200_000_000 // pedido.frequencia
         self.taxa_real = 200_000_000 / ticks
         self.segundos_por_bloco = por_bloco / self.taxa_real
@@ -414,30 +452,42 @@ class Captura:
         sistema = self.sistema
         if fim is not None and sistema.saida_no_disco:
             sistema = replace(sistema, disco_livre_fim_kib=_disco_do_cartao()[1])
-        return cs.montar_cabecalho(self.configuracao, inicio=self.inicio, sistema=sistema,
-                                   identidade=self.identidade, fim=fim)
+        return cs.montar_cabecalho(
+            self.configuracao, inicio=self.inicio, sistema=sistema, identidade=self.identidade, fim=fim
+        )
 
     def rodar(self) -> int:
         for sinal in SINAIS_DE_PARAR:
             signal.signal(sinal, self._ao_sinal)
-        self.parar = self.parar or bool(_sinais_recebidos)       # um Ctrl+C entre a trava e aqui
+        self.parar = self.parar or bool(_sinais_recebidos)  # um Ctrl+C entre a trava e aqui
         p = self.pedido
         try:
-            saida = _Saida(p, Path.cwd())          # com -o -, daqui em diante o stdout é o stderr
+            saida = _Saida(p, Path.cwd())  # com -o -, daqui em diante o stdout é o stderr
         except OSError as e:
             _erro(f"não deu para criar '{p.arquivo}': {e.strerror}")
             return ERRO
-        _linha(sys.stdout, f"ler_adc (placa simulada): {p.frequencia} S/s, canais {','.join(map(str, p.canais))}, "
-               + (f"{p.blocos} bloco(s)" if p.blocos else "até Ctrl+C")
-               + f", saída {'contínua, no stdout' if p.continua else p.arquivo}")
-        self._progresso("inicio", id_captura=self._id(), continua=p.continua, frequencia_hz=p.frequencia,
-                        taxa_real_hz=self.taxa_real, canais=list(p.canais), blocos=p.blocos,
-                        amostras_por_bloco=self.por_bloco, bytes_por_bloco=2 * self.por_bloco,
-                        bytes_do_cabecalho=cs.CABECALHO_V9, segundos_por_bloco=self.segundos_por_bloco,
-                        versao_protocolo_pru=PROTOCOLO_DA_PRU,
-                        bloco_automatico=p.linha.pedido.bloco_automatico
-                        and self.por_bloco == p.linha.pedido.amostras_do_bloco,
-                        fila_blocos=min(max(FILA_BYTES // (2 * self.por_bloco), 4), 4096))
+        _linha(
+            sys.stdout,
+            f"ler_adc (placa simulada): {p.frequencia} S/s, canais {','.join(map(str, p.canais))}, "
+            + (f"{p.blocos} bloco(s)" if p.blocos else "até Ctrl+C")
+            + f", saída {'contínua, no stdout' if p.continua else p.arquivo}",
+        )
+        self._progresso(
+            "inicio",
+            id_captura=self._id(),
+            continua=p.continua,
+            frequencia_hz=p.frequencia,
+            taxa_real_hz=self.taxa_real,
+            canais=list(p.canais),
+            blocos=p.blocos,
+            amostras_por_bloco=self.por_bloco,
+            bytes_por_bloco=2 * self.por_bloco,
+            bytes_do_cabecalho=cs.CABECALHO_V9,
+            segundos_por_bloco=self.segundos_por_bloco,
+            versao_protocolo_pru=PROTOCOLO_DA_PRU,
+            bloco_automatico=p.linha.pedido.bloco_automatico and self.por_bloco == p.linha.pedido.amostras_do_bloco,
+            fila_blocos=min(max(FILA_BYTES // (2 * self.por_bloco), 4), 4096),
+        )
         medida = cs.Medida(len(p.canais))
         t0 = time.monotonic()
         codigo, blocos, pior_s, vistos = OK, 0, 0.0, []
@@ -451,49 +501,90 @@ class Captura:
                     break
                 visto = time.monotonic()
                 mudo = self.cenario == "adc_mudo"
-                codigos = (np.zeros(self.por_bloco, dtype="<u2") if mudo else
-                           cs.codigos_do_bloco(p.canais, self.taxa_real, self.por_bloco, blocos, faixas=self.faixas))
+                codigos = (
+                    np.zeros(self.por_bloco, dtype="<u2")
+                    if mudo
+                    else cs.codigos_do_bloco(p.canais, self.taxa_real, self.por_bloco, blocos, faixas=self.faixas)
+                )
                 saida.escrever(codigos.tobytes())
                 medida.somar(codigos)
                 blocos += 1
                 vistos.append(visto - t0)
                 gasto = time.monotonic() - visto
                 pior_s = max(pior_s, gasto)
-                self._progresso("bloco", bloco=blocos, blocos=p.blocos, amostras=medida.amostras, t_s=visto - t0,
-                                gravacao_ms=round(1e3 * gasto, 1), fila=1, amostras_atrasadas=0, buffers_sobrescritos=0,
-                                quadros_preambulo_ruim=0, folga_minima_ciclos=18, atraso_maximo_ciclos=0,
-                                divergencias_fase_a=0, divergencias_fase_c=0, ciclos_rebase=2,
-                                saturadas=list(medida.saturadas))
+                self._progresso(
+                    "bloco",
+                    bloco=blocos,
+                    blocos=p.blocos,
+                    amostras=medida.amostras,
+                    t_s=visto - t0,
+                    gravacao_ms=round(1e3 * gasto, 1),
+                    fila=1,
+                    amostras_atrasadas=0,
+                    buffers_sobrescritos=0,
+                    quadros_preambulo_ruim=0,
+                    folga_minima_ciclos=18,
+                    atraso_maximo_ciclos=0,
+                    divergencias_fase_a=0,
+                    divergencias_fase_c=0,
+                    ciclos_rebase=2,
+                    saturadas=list(medida.saturadas),
+                )
                 if mudo:
-                    _erro(f"o ADC não está respondendo: as 64 primeiras amostras do bloco {blocos} valem todas "
-                          "0x0000. Causas prováveis: a placa de aquisição sem alimentação (a BeagleBone tem de estar "
-                          "na fonte de 5 V do conector: pelo USB, a placa fica desligada) ou os pinos da PRU sem "
-                          "configuração (sudo ./setup.sh). A captura foi interrompida.")
+                    _erro(
+                        f"o ADC não está respondendo: as 64 primeiras amostras do bloco {blocos} valem todas "
+                        "0x0000. Causas prováveis: a placa de aquisição sem alimentação (a BeagleBone tem de estar "
+                        "na fonte de 5 V do conector: pelo USB, a placa fica desligada) ou os pinos da PRU sem "
+                        "configuração (sudo ./setup.sh). A captura foi interrompida."
+                    )
                     codigo = ADC_MUDO
                     break
             if codigo == OK and self.parar and p.blocos and blocos < p.blocos:
                 codigo = INTERROMPIDA
             taxa = (blocos - 1) * self.por_bloco / (vistos[-1] - vistos[0]) if blocos >= 2 else 0.0
             duracao = vistos[-1] if vistos else 0.0
-            fim = medida.fim(self.inicio + duracao, duracao, pior_bloco_ms=int(1e3 * pior_s + 0.5),
-                             taxa_medida_hz=taxa, blocos=blocos) if blocos else None
+            fim = (
+                medida.fim(
+                    self.inicio + duracao,
+                    duracao,
+                    pior_bloco_ms=int(1e3 * pior_s + 0.5),
+                    taxa_medida_hz=taxa,
+                    blocos=blocos,
+                )
+                if blocos
+                else None
+            )
             saida.descarregar()
             saida.fechar(self._cabecalho(fim))
         except BrokenPipeError:
-            _erro(f"a saída fechou no bloco {blocos + 1} (quem recebia a captura parou de ler: a conexão caiu?). A "
-                  "captura foi encerrada; do outro lado, ela vai até o último bloco que chegou inteiro.")
+            _erro(
+                f"a saída fechou no bloco {blocos + 1} (quem recebia a captura parou de ler: a conexão caiu?). A "
+                "captura foi encerrada; do outro lado, ela vai até o último bloco que chegou inteiro."
+            )
             codigo, fim = SAIDA_FECHADA, None
             taxa = 0.0
         if codigo in (OK, INTERROMPIDA):
-            _linha(sys.stdout, f"Captura concluída: {blocos} bloco(s), {medida.amostras} amostras"
-                   + ("" if codigo == OK else " (interrompida)"))
-        self._progresso("fim", codigo=codigo, motivo=MOTIVOS[codigo], blocos=blocos, amostras=medida.amostras,
-                        crc32_amostras=medida.crc, taxa_medida_hz=round(taxa, 3), amostras_atrasadas=0,
-                        buffers_sobrescritos=0, quadros_preambulo_ruim=0)
+            _linha(
+                sys.stdout,
+                f"Captura concluída: {blocos} bloco(s), {medida.amostras} amostras"
+                + ("" if codigo == OK else " (interrompida)"),
+            )
+        self._progresso(
+            "fim",
+            codigo=codigo,
+            motivo=MOTIVOS[codigo],
+            blocos=blocos,
+            amostras=medida.amostras,
+            crc32_amostras=medida.crc,
+            taxa_medida_hz=round(taxa, 3),
+            amostras_atrasadas=0,
+            buffers_sobrescritos=0,
+            quadros_preambulo_ruim=0,
+        )
         return codigo
 
     def _id(self) -> str:
-        return hashlib.sha256(self.identidade.encode()).digest()[:16].hex()     # o do cabeçalho
+        return hashlib.sha256(self.identidade.encode()).digest()[:16].hex()  # o do cabeçalho
 
     def _ao_sinal(self, _sinal, _quadro) -> None:
         self.parar = True
@@ -504,14 +595,24 @@ def roteiro(cenario: str, amostras_por_bloco: int, sistema: cs.Sistema, *, antig
     o ``python3`` da placa simulada é o mesmo programa fora do ambiente virtual, sem o numpy), com o cenário, o bloco
     e o sistema dela no ambiente. ``amostras_por_bloco``: o maior bloco (o SAMPLES_PER_BUFFER dela)."""
     scripts = Path(__file__).resolve().parents[1]
-    codigo = (f"import sys; sys.path.insert(0, {str(scripts)!r}); from sh_placa.ler_adc_simulado import main; "
-              "sys.exit(main())")
-    ambiente = {"SHAN_CENARIO": cenario, "SHAN_AMOSTRAS_POR_BLOCO": str(int(amostras_por_bloco)),
-                "SHAN_KERNEL": sistema.kernel, "SHAN_SISTEMA": sistema.sistema, "SHAN_PLACA": sistema.placa,
-                "SHAN_VERSAO": sistema.versao_firmware, "SHAN_ANTIGO": "1" if antigo else "0"}
+    codigo = (
+        f"import sys; sys.path.insert(0, {str(scripts)!r}); from sh_placa.ler_adc_simulado import main; "
+        "sys.exit(main())"
+    )
+    ambiente = {
+        "SHAN_CENARIO": cenario,
+        "SHAN_AMOSTRAS_POR_BLOCO": str(int(amostras_por_bloco)),
+        "SHAN_KERNEL": sistema.kernel,
+        "SHAN_SISTEMA": sistema.sistema,
+        "SHAN_PLACA": sistema.placa,
+        "SHAN_VERSAO": sistema.versao_firmware,
+        "SHAN_ANTIGO": "1" if antigo else "0",
+    }
     variaveis = " ".join(f"{nome}={shlex.quote(valor)}" for nome, valor in ambiente.items())
-    return ("#!/bin/sh\n# O ler_adc da placa simulada (sh_placa/ler_adc_simulado.py).\n"
-            f"{variaveis} exec {shlex.quote(sys.executable)} -c {shlex.quote(codigo)} \"$@\"\n")
+    return (
+        "#!/bin/sh\n# O ler_adc da placa simulada (sh_placa/ler_adc_simulado.py).\n"
+        f'{variaveis} exec {shlex.quote(sys.executable)} -c {shlex.quote(codigo)} "$@"\n'
+    )
 
 
 if __name__ == "__main__":

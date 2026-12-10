@@ -48,17 +48,25 @@ from .destino import Destino
 from .erros import ChaveDoHostTrocada, ErroDeAutenticacao, ErroDeConexao, HostNaoConfirmado
 from .registro import Entrada, RegistroDeAtividade
 
-__all__ = ["ChaveDoHostTrocada", "ConexaoSSH", "Destino", "Enlace", "ErroDeAutenticacao", "ErroDeConexao",
-           "HostNaoConfirmado", "Resultado"]
+__all__ = [
+    "ChaveDoHostTrocada",
+    "ConexaoSSH",
+    "Destino",
+    "Enlace",
+    "ErroDeAutenticacao",
+    "ErroDeConexao",
+    "HostNaoConfirmado",
+    "Resultado",
+]
 
-CIFRAS = "^aes128-ctr"                   # na frente das padrão do asyncssh, sem tirar nenhuma
+CIFRAS = "^aes128-ctr"  # na frente das padrão do asyncssh, sem tirar nenhuma
 CHAVES_DE_HOST = "^ssh-ed25519,ecdsa-sha2-nistp256"
 """A ordem do OpenSSH na primeira vez (a do asyncssh põe o RSA na frente): a impressão digital que o usuário confere
 é a mesma que o ``ssh`` e o ``ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`` da placa mostram. Depois de fixada,
 o asyncssh negocia o tipo da chave fixada."""
 TEMPO_PARA_CONECTAR_S = 15.0
 INTERVALO_DO_KEEPALIVE_S = 5.0
-KEEPALIVES_SEM_RESPOSTA = 3              # ~15 s sem resposta: a conexão caiu
+KEEPALIVES_SEM_RESPOSTA = 3  # ~15 s sem resposta: a conexão caiu
 
 # O ssh-copy-id: o arquivo e a pasta só do dono, uma linha nova se o arquivo não termina numa, e a chave só uma vez.
 # A linha vem pelo stdin.
@@ -82,7 +90,7 @@ BLOCO_DA_VAZAO = 64 * 1024
 
 @dataclass(frozen=True)
 class Resultado:
-    codigo: int                  # -1: terminou por um sinal
+    codigo: int  # -1: terminou por um sinal
     saida: str
     erro: str
     duracao_s: float
@@ -92,8 +100,8 @@ class Resultado:
 class Enlace:
     """A qualidade do enlace com a placa, medida ao conectar (:meth:`ConexaoSSH.medir_enlace`)."""
 
-    latencia_ms: float                    # a mediana das idas e voltas de uma linha pelo SSH
-    vazao_bytes_s: float | None           # da placa para o computador; None se não deu para medir
+    latencia_ms: float  # a mediana das idas e voltas de uma linha pelo SSH
+    vazao_bytes_s: float | None  # da placa para o computador; None se não deu para medir
     bytes_medidos: int
 
 
@@ -117,15 +125,18 @@ ConfirmarHost = Callable[[Destino, str], Awaitable[bool]]
 
 def _motivo_da_rede(e: BaseException, destino: Destino, tempo_s: float) -> str:
     if isinstance(e, ConnectionRefusedError):
-        return (f"a placa em {destino.conta} recusou a conexão na porta {destino.porta} (o SSH dela ainda não subiu? "
-                "espere uns segundos e tente de novo)")
-    if isinstance(e, asyncio.TimeoutError):          # o TimeoutError a partir do 3.11
+        return (
+            f"a placa em {destino.conta} recusou a conexão na porta {destino.porta} (o SSH dela ainda não subiu? "
+            "espere uns segundos e tente de novo)"
+        )
+    if isinstance(e, asyncio.TimeoutError):  # o TimeoutError a partir do 3.11
         return f"a placa em {destino.conta} não respondeu em {tempo_s:g} s (o cabo, a rede ou o endereço)"
     if isinstance(e, socket.gaierror):
         return f"não deu para achar o endereço {destino.host} ({e.strerror or e})"
     if isinstance(e, OSError) and e.errno in (errno.ENETUNREACH, errno.EHOSTUNREACH, errno.EHOSTDOWN):
-        return (f"sem caminho até {destino.host} ({e.strerror}): o cabo USB está ligado, e a rede dele subiu no "
-                "computador?")
+        return (
+            f"sem caminho até {destino.host} ({e.strerror}): o cabo USB está ligado, e a rede dele subiu no computador?"
+        )
     if isinstance(e, OSError):
         return f"não deu para conectar a {destino.conta}: {e.strerror or e}"
     return f"não deu para conectar a {destino.conta}: {e}"
@@ -140,7 +151,7 @@ class _Cliente(asyncssh.SSHClient):
 
     def password_auth_requested(self) -> str | None:
         if self._senha is None or self.pediu_a_senha:
-            return None                          # uma tentativa só: a senha errada não vira um bloqueio na placa
+            return None  # uma tentativa só: a senha errada não vira um bloqueio na placa
         self.pediu_a_senha = True
         return self._senha
 
@@ -153,21 +164,30 @@ class ConexaoSSH:
     :meth:`fechar`; também é um gerenciador de contexto assíncrono. Depois de uma queda, :meth:`conectar` abre outra.
     """
 
-    def __init__(self, destino: Destino, *, chave: ChaveDoAplicativo, hosts: HostsConhecidos,
-                 registro: RegistroDeAtividade, senha: str | None = None, senha_do_salto: str | None = None,
-                 confirmar_host: ConfirmarHost | None = None, ao_cair: Callable[[str], object] | None = None,
-                 tempo_para_conectar_s: float = TEMPO_PARA_CONECTAR_S):
+    def __init__(
+        self,
+        destino: Destino,
+        *,
+        chave: ChaveDoAplicativo,
+        hosts: HostsConhecidos,
+        registro: RegistroDeAtividade,
+        senha: str | None = None,
+        senha_do_salto: str | None = None,
+        confirmar_host: ConfirmarHost | None = None,
+        ao_cair: Callable[[str], object] | None = None,
+        tempo_para_conectar_s: float = TEMPO_PARA_CONECTAR_S,
+    ):
         self.destino = destino
         self.chave, self.hosts, self.registro = chave, hosts, registro
         self.senha, self.senha_do_salto = senha, senha_do_salto
         self.confirmar_host, self.ao_cair = confirmar_host, ao_cair
         self.tempo_para_conectar_s = tempo_para_conectar_s
-        self.autenticada_com: str | None = None    # "chave" ou "senha", na última conexão
+        self.autenticada_com: str | None = None  # "chave" ou "senha", na última conexão
         self._ssh: asyncssh.SSHClientConnection | None = None
         self._salto: ConexaoSSH | None = None
         self._fechando = False
         self._sftp: asyncssh.SFTPClient | None = None
-        self._sftp_de: asyncssh.SSHClientConnection | None = None     # a conexão em que o SFTP abriu
+        self._sftp_de: asyncssh.SSHClientConnection | None = None  # a conexão em que o SFTP abriu
 
     @property
     def conectada(self) -> bool:
@@ -188,9 +208,15 @@ class ConexaoSSH:
         self._fechando = False
         tunel = None
         if self.destino.salto is not None:
-            self._salto = ConexaoSSH(self.destino.salto, chave=self.chave, hosts=self.hosts, registro=self.registro,
-                                     senha=self.senha_do_salto, confirmar_host=self.confirmar_host,
-                                     tempo_para_conectar_s=self.tempo_para_conectar_s)
+            self._salto = ConexaoSSH(
+                self.destino.salto,
+                chave=self.chave,
+                hosts=self.hosts,
+                registro=self.registro,
+                senha=self.senha_do_salto,
+                confirmar_host=self.confirmar_host,
+                tempo_para_conectar_s=self.tempo_para_conectar_s,
+            )
             await self._salto.conectar()
             tunel = self._salto._ssh
         try:
@@ -211,19 +237,30 @@ class ConexaoSSH:
             impressao = apresentada.get_fingerprint()
             if self.confirmar_host is None or not await self.confirmar_host(d, impressao):
                 self._registrar_fato(f"a chave do host não foi confirmada ({impressao}): sem conexão")
-                raise HostNaoConfirmado(f"a chave de host de {d.conta} ({impressao}) não foi confirmada: a conexão não "
-                                        "foi feita")
+                raise HostNaoConfirmado(
+                    f"a chave de host de {d.conta} ({impressao}) não foi confirmada: a conexão não foi feita"
+                )
             self.hosts.fixar(d.host, d.porta, apresentada)
             self._registrar_fato(f"a chave do host confirmada e fixada: {impressao}")
             conhecida = apresentada
         cliente = _Cliente(self, self.senha)
         try:
             ssh = await asyncssh.connect(
-                d.host, d.porta, tunnel=tunel if tunel is not None else (), username=d.usuario,
-                known_hosts=([conhecida], [], []), client_factory=lambda: cliente,
-                client_keys=[self.chave.carregar()], agent_path=None, config=None, kbdint_auth=False,
-                encryption_algs=CIFRAS, keepalive_interval=INTERVALO_DO_KEEPALIVE_S,
-                keepalive_count_max=KEEPALIVES_SEM_RESPOSTA, connect_timeout=self.tempo_para_conectar_s)
+                d.host,
+                d.porta,
+                tunnel=tunel if tunel is not None else (),
+                username=d.usuario,
+                known_hosts=([conhecida], [], []),
+                client_factory=lambda: cliente,
+                client_keys=[self.chave.carregar()],
+                agent_path=None,
+                config=None,
+                kbdint_auth=False,
+                encryption_algs=CIFRAS,
+                keepalive_interval=INTERVALO_DO_KEEPALIVE_S,
+                keepalive_count_max=KEEPALIVES_SEM_RESPOSTA,
+                connect_timeout=self.tempo_para_conectar_s,
+            )
         except asyncssh.HostKeyNotVerifiable as e:
             try:
                 apresentada = (await self._chave_apresentada(tunel)).get_fingerprint()
@@ -235,8 +272,10 @@ class ConexaoSSH:
             if cliente.pediu_a_senha:
                 motivo = f"a placa recusou a senha de {d.conta}"
             elif self.senha is None:
-                motivo = (f"a placa não aceitou a chave do aplicativo, e não há senha para tentar: informe a senha de "
-                          f"{d.conta} (numa placa nova, a padrão da imagem Debian)")
+                motivo = (
+                    f"a placa não aceitou a chave do aplicativo, e não há senha para tentar: informe a senha de "
+                    f"{d.conta} (numa placa nova, a padrão da imagem Debian)"
+                )
             else:
                 motivo = f"a placa em {d.conta} não aceita a chave do aplicativo nem senha (PasswordAuthentication)"
             raise ErroDeAutenticacao(motivo, d, cliente.pediu_a_senha) from e
@@ -250,9 +289,16 @@ class ConexaoSSH:
         """A chave de host que a placa apresenta, por uma troca de chaves sem autenticação (nada sai daqui)."""
         d = self.destino
         try:
-            chave = await asyncio.wait_for(asyncssh.get_server_host_key(
-                d.host, d.porta, tunnel=tunel if tunel is not None else (), config=None,
-                server_host_key_algs=CHAVES_DE_HOST), self.tempo_para_conectar_s)
+            chave = await asyncio.wait_for(
+                asyncssh.get_server_host_key(
+                    d.host,
+                    d.porta,
+                    tunnel=tunel if tunel is not None else (),
+                    config=None,
+                    server_host_key_algs=CHAVES_DE_HOST,
+                ),
+                self.tempo_para_conectar_s,
+            )
         except asyncssh.Error as e:
             raise ErroDeConexao(f"a placa em {d.conta} encerrou a conexão: {e.reason}") from e
         except (TimeoutError, OSError) as e:
@@ -263,8 +309,9 @@ class ConexaoSSH:
 
     # ------------------------------------------------------------------ comandos
 
-    async def executar(self, comando: str, *, entrada: str | None = None, tempo_limite: float = TEMPO_LIMITE_S,
-                       descricao: str = "") -> Resultado:
+    async def executar(
+        self, comando: str, *, entrada: str | None = None, tempo_limite: float = TEMPO_LIMITE_S, descricao: str = ""
+    ) -> Resultado:
         """Roda ``comando`` num canal novo, com ``entrada`` no stdin, e espera o fim (no máximo ``tempo_limite``).
         Um código de saída diferente de zero é um resultado, não um erro; a rede e o tempo são
         :class:`ErroDeConexao`. No tempo esgotado ou no cancelamento, o comando recebe o ``TERM`` na placa."""
@@ -300,14 +347,25 @@ class ConexaoSSH:
             raise
         except (asyncssh.Error, OSError) as e:
             desfecho.falha = desfecho.falha or "a conexão caiu"
-            raise ErroDeConexao(f"a conexão com a placa em {self.destino.conta} caiu durante "
-                                f"{descricao or 'o comando'}") from e
+            raise ErroDeConexao(
+                f"a conexão com a placa em {self.destino.conta} caiu durante {descricao or 'o comando'}"
+            ) from e
         except BaseException as e:
             desfecho.falha = desfecho.falha or type(e).__name__
             raise
         finally:
-            self.registro.registrar(Entrada(desfecho.inicio, self.destino.conta, "comando", descricao or comando,
-                                            comando, desfecho.duracao_s, desfecho.codigo, desfecho.falha))
+            self.registro.registrar(
+                Entrada(
+                    desfecho.inicio,
+                    self.destino.conta,
+                    "comando",
+                    descricao or comando,
+                    comando,
+                    desfecho.duracao_s,
+                    desfecho.codigo,
+                    desfecho.falha,
+                )
+            )
 
     def concluir(self, processo: asyncssh.SSHClientProcess, desfecho: Desfecho, descricao: str) -> None:
         """O fim de um comando que terminou: o código, ou o sinal. Sem os dois, o canal acabou porque a conexão caiu
@@ -318,13 +376,19 @@ class ConexaoSSH:
             desfecho.codigo, desfecho.falha = -1, f"terminou pelo sinal {processo.exit_signal[0]}"
         else:
             desfecho.falha = "a conexão caiu"
-            raise ErroDeConexao(f"a conexão com a placa em {self.destino.conta} caiu durante "
-                                f"{descricao or 'o comando'}")
+            raise ErroDeConexao(
+                f"a conexão com a placa em {self.destino.conta} caiu durante {descricao or 'o comando'}"
+            )
 
     # ------------------------------------------------------------------ o enlace
 
-    async def medir_enlace(self, *, ecos: int = ECOS_DO_ENLACE, bytes_max: int = BYTES_DO_TESTE_DE_VAZAO,
-                           tempo_max_s: float = TEMPO_DO_TESTE_DE_VAZAO_S) -> Enlace:
+    async def medir_enlace(
+        self,
+        *,
+        ecos: int = ECOS_DO_ENLACE,
+        bytes_max: int = BYTES_DO_TESTE_DE_VAZAO,
+        tempo_max_s: float = TEMPO_DO_TESTE_DE_VAZAO_S,
+    ) -> Enlace:
         """A qualidade do enlace (docs/gui-plan.md, 11.3), num teste curto: a latência e a vazão. Cada medida é um
         comando na placa, e vai para o registro. A latência que falha é um erro; a vazão que não deu para medir (um
         enlace lento demais para o teste, uma placa sem o ``head``) fica ``None``."""
@@ -345,8 +409,9 @@ class ConexaoSSH:
                     linha = await asyncio.wait_for(processo.stdout.readline(), TEMPO_DO_ECO_S)
                 except TimeoutError:
                     desfecho.falha = f"sem eco em {TEMPO_DO_ECO_S:g} s"
-                    raise ErroDeConexao(f"a placa em {self.destino.conta} não ecoou uma linha em "
-                                        f"{TEMPO_DO_ECO_S:g} s") from None
+                    raise ErroDeConexao(
+                        f"a placa em {self.destino.conta} não ecoou uma linha em {TEMPO_DO_ECO_S:g} s"
+                    ) from None
                 if not linha:
                     desfecho.falha = "a conexão caiu"
                     raise ErroDeConexao(f"a conexão com a placa em {self.destino.conta} caiu durante {descricao}")
@@ -372,8 +437,9 @@ class ConexaoSSH:
                     bloco = await asyncio.wait_for(processo.stdout.read(BLOCO_DA_VAZAO), TEMPO_DO_ECO_S)
                 except TimeoutError:
                     desfecho.falha = f"sem dados em {TEMPO_DO_ECO_S:g} s"
-                    raise ErroDeConexao(f"a placa em {self.destino.conta} parou de mandar dados no teste de "
-                                        "vazão") from None
+                    raise ErroDeConexao(
+                        f"a placa em {self.destino.conta} parou de mandar dados no teste de vazão"
+                    ) from None
                 if not bloco:
                     break
                 agora = time.monotonic()
@@ -401,13 +467,17 @@ class ConexaoSSH:
     async def instalar_chave(self) -> bool:
         """Instala a chave do aplicativo no ``~/.ssh/authorized_keys`` da placa: ``True`` se instalou, ``False`` se
         ela já estava lá (só uma linha, sempre)."""
-        r = await self.executar(INSTALAR_A_CHAVE, entrada=self.chave.linha_publica + "\n",
-                                descricao=f"instalar a chave do aplicativo ({self.chave.impressao}) no "
-                                          "~/.ssh/authorized_keys")
+        r = await self.executar(
+            INSTALAR_A_CHAVE,
+            entrada=self.chave.linha_publica + "\n",
+            descricao=f"instalar a chave do aplicativo ({self.chave.impressao}) no ~/.ssh/authorized_keys",
+        )
         resposta = r.saida.strip()
         if r.codigo != 0 or resposta not in ("instalada", "ja_estava"):
-            raise ErroDaPlaca(f"não deu para instalar a chave do aplicativo na placa (código {r.codigo}): "
-                              f"{(r.erro or r.saida).strip()[:200]}")
+            raise ErroDaPlaca(
+                f"não deu para instalar a chave do aplicativo na placa (código {r.codigo}): "
+                f"{(r.erro or r.saida).strip()[:200]}"
+            )
         return resposta == "instalada"
 
     # ------------------------------------------------------------------ o SFTP
@@ -436,11 +506,13 @@ class ConexaoSSH:
         except (asyncssh.Error, OSError) as e:
             raise ErroDeConexao(f"a placa em {self.destino.conta} não abriu o terminal: {_texto_do_erro(e)}") from e
 
-    def registrar_comando(self, descricao: str, comando: str, inicio: float, duracao_s: float, codigo: int | None,
-                          falha: str = "") -> None:
+    def registrar_comando(
+        self, descricao: str, comando: str, inicio: float, duracao_s: float, codigo: int | None, falha: str = ""
+    ) -> None:
         """Um comando que não passou por :meth:`executar` (uma operação do SFTP) também vai para o registro."""
-        self.registro.registrar(Entrada(inicio, self.destino.conta, "comando", descricao, comando, duracao_s, codigo,
-                                        falha))
+        self.registro.registrar(
+            Entrada(inicio, self.destino.conta, "comando", descricao, comando, duracao_s, codigo, falha)
+        )
 
     # ------------------------------------------------------------------ fechar e cair
 

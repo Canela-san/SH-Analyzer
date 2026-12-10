@@ -155,13 +155,17 @@ class Painel(Observador):
             self._live = None
             decorrido = time.monotonic() - self.t0
             nome = NOMES_FASE.get(self.nome, self.nome)
-            if self.feitos_itens < self.total_itens:      # Ctrl+C ou erro no meio da fase
-                self.console.print(f"  [yellow]✘[/] {nome}: interrompido em {fmt_bytes(self.feitos_bytes)} de "
-                                   f"{fmt_bytes(self.total_bytes)}")
+            if self.feitos_itens < self.total_itens:  # Ctrl+C ou erro no meio da fase
+                self.console.print(
+                    f"  [yellow]✘[/] {nome}: interrompido em {fmt_bytes(self.feitos_bytes)} de "
+                    f"{fmt_bytes(self.total_bytes)}"
+                )
                 return
             taxa = self.feitos_bytes / decorrido if decorrido > 0 else 0
-            self.console.print(f"  [green]✔[/] {nome}: {fmt_bytes(self.feitos_bytes)} em {fmt_duracao(decorrido)}"
-                               + (f"  [dim]({fmt_bytes(taxa)}/s, {self.processos} processo(s))[/]" if decorrido > 2 else ""))
+            self.console.print(
+                f"  [green]✔[/] {nome}: {fmt_bytes(self.feitos_bytes)} em {fmt_duracao(decorrido)}"
+                + (f"  [dim]({fmt_bytes(taxa)}/s, {self.processos} processo(s))[/]" if decorrido > 2 else "")
+            )
 
     # -- desenho ------------------------------------------------------------------------------------
     def _taxa_por_processo(self) -> float:
@@ -193,20 +197,27 @@ class Painel(Observador):
         topo.add_column(width=34, no_wrap=True)
         topo.add_column(ratio=1)
         topo.add_column(justify="right", no_wrap=True)
-        topo.add_row(Text(NOMES_FASE.get(self.nome, self.nome), style="bold"),
-                     ProgressBar(total=1.0, completed=frac_total, complete_style=COR, finished_style="green"),
-                     Text(f"{fmt_pct(100 * frac_total):>7}"))
-        info = (f"{fmt_bytes(estimado)} de {fmt_bytes(self.total_bytes)}  ·  {self.feitos_itens}/{self.total_itens} "
-                f"concluído(s)  ·  {fmt_duracao(decorrido)}" + (f"  ·  {falta}" if falta else ""))
+        topo.add_row(
+            Text(NOMES_FASE.get(self.nome, self.nome), style="bold"),
+            ProgressBar(total=1.0, completed=frac_total, complete_style=COR, finished_style="green"),
+            Text(f"{fmt_pct(100 * frac_total):>7}"),
+        )
+        info = (
+            f"{fmt_bytes(estimado)} de {fmt_bytes(self.total_bytes)}  ·  {self.feitos_itens}/{self.total_itens} "
+            f"concluído(s)  ·  {fmt_duracao(decorrido)}" + (f"  ·  {falta}" if falta else "")
+        )
         ativos = Table.grid(padding=(0, 1))
         ativos.add_column(width=2)
         ativos.add_column(ratio=1, no_wrap=True, overflow="ellipsis")
         ativos.add_column(width=16)
         ativos.add_column(justify="right", no_wrap=True, width=20)
         for spinner, rotulo, tamanho, frac, t in linhas:
-            ativos.add_row(spinner, Text(rotulo, style="dim"),
-                           ProgressBar(total=1.0, completed=frac, complete_style="blue", width=16),
-                           Text(f"{fmt_bytes(tamanho)} · {fmt_duracao(t)}", style="dim"))
+            ativos.add_row(
+                spinner,
+                Text(rotulo, style="dim"),
+                ProgressBar(total=1.0, completed=frac, complete_style="blue", width=16),
+                Text(f"{fmt_bytes(tamanho)} · {fmt_duracao(t)}", style="dim"),
+            )
         return Group(topo, Text("  " + info, style="dim"), ativos)
 
 
@@ -217,40 +228,63 @@ def montar_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="compactar_amostras.py",
         description="Compactação SEM PERDAS das capturas do SH-Analyzer (.bin, .h5 e o que mais houver nas pastas) "
-                    "num único pacote .zpaq.tar, com verificação bit a bit (SHA-256).",
+        "num único pacote .zpaq.tar, com verificação bit a bit (SHA-256).",
         epilog="Exemplos:\n"
-               "  uv run scripts/compactar_amostras.py $DADOS/lab/2026-10-19\n"
-               "  uv run scripts/compactar_amostras.py $DADOS/lab -o lab_out2026.zpaq.tar --remover-originais\n"
-               "  uv run scripts/compactar_amostras.py listar lab_out2026.zpaq.tar\n"
-               "  uv run scripts/compactar_amostras.py extrair lab_out2026.zpaq.tar T7c_10min.bin -d /tmp/x\n"
-               "  uv run scripts/compactar_amostras.py verificar lab_out2026.zpaq.tar\n"
-               "Sem comando, o primeiro argumento é uma pasta e o comando é 'compactar'.",
-        formatter_class=argparse.RawDescriptionHelpFormatter)
+        "  uv run scripts/compactar_amostras.py $DADOS/lab/2026-10-19\n"
+        "  uv run scripts/compactar_amostras.py $DADOS/lab -o lab_out2026.zpaq.tar --remover-originais\n"
+        "  uv run scripts/compactar_amostras.py listar lab_out2026.zpaq.tar\n"
+        "  uv run scripts/compactar_amostras.py extrair lab_out2026.zpaq.tar T7c_10min.bin -d /tmp/x\n"
+        "  uv run scripts/compactar_amostras.py verificar lab_out2026.zpaq.tar\n"
+        "Sem comando, o primeiro argumento é uma pasta e o comando é 'compactar'.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     sub = p.add_subparsers(dest="comando", metavar="{compactar,extrair,listar,verificar}")
 
-    c = sub.add_parser("compactar", help="compacta pastas/arquivos num pacote (o padrão)",
-                       description="Compacta tudo o que houver nas pastas dadas (recursivamente) num pacote .zpaq.tar. "
-                                   "O pacote é relido e conferido inteiro antes de ganhar o nome final.")
+    c = sub.add_parser(
+        "compactar",
+        help="compacta pastas/arquivos num pacote (o padrão)",
+        description="Compacta tudo o que houver nas pastas dadas (recursivamente) num pacote .zpaq.tar. "
+        "O pacote é relido e conferido inteiro antes de ganhar o nome final.",
+    )
     c.add_argument("caminhos", nargs="+", type=Path, metavar="PASTA_OU_ARQUIVO")
-    c.add_argument("-o", "--saida", type=Path, help="pacote de saída (padrão: <pasta>_<data>.zpaq.tar, ao lado da pasta)")
-    c.add_argument("--rapido", action="store_true",
-                   help="xz -9e em vez de zpaq -m5: ~20x mais rápido, pacote ~40 %% maior; não precisa do zpaq")
-    c.add_argument("--sem-verificar", action="store_true",
-                   help="não reler/descomprimir o pacote no fim (metade do tempo; NÃO recomendado)")
-    c.add_argument("--remover-originais", action="store_true",
-                   help="depois de verificado, apaga os originais que continuam idênticos (pede confirmação)")
+    c.add_argument(
+        "-o", "--saida", type=Path, help="pacote de saída (padrão: <pasta>_<data>.zpaq.tar, ao lado da pasta)"
+    )
+    c.add_argument(
+        "--rapido",
+        action="store_true",
+        help="xz -9e em vez de zpaq -m5: ~20x mais rápido, pacote ~40 %% maior; não precisa do zpaq",
+    )
+    c.add_argument(
+        "--sem-verificar",
+        action="store_true",
+        help="não reler/descomprimir o pacote no fim (metade do tempo; NÃO recomendado)",
+    )
+    c.add_argument(
+        "--remover-originais",
+        action="store_true",
+        help="depois de verificado, apaga os originais que continuam idênticos (pede confirmação)",
+    )
     c.add_argument("-y", "--sim", action="store_true", help="não pergunta nada (para scripts)")
     _flags_processos(c)
-    c.add_argument("--memoria", type=float, metavar="GB",
-                   help="memória máxima para os compressores (padrão: 70 %% da livre agora)")
-    c.add_argument("--excluir", action="append", default=[], metavar="PADRÃO",
-                   help="deixa de fora arquivos cujo nome/caminho casa com o padrão (repetível; ex.: '*.png')")
-    c.add_argument("--tamanho-peca", type=float, metavar="MB", default=TAMANHO_PECA_MAX / 2**20,
-                   help=argparse.SUPPRESS)
+    c.add_argument(
+        "--memoria", type=float, metavar="GB", help="memória máxima para os compressores (padrão: 70 %% da livre agora)"
+    )
+    c.add_argument(
+        "--excluir",
+        action="append",
+        default=[],
+        metavar="PADRÃO",
+        help="deixa de fora arquivos cujo nome/caminho casa com o padrão (repetível; ex.: '*.png')",
+    )
+    c.add_argument("--tamanho-peca", type=float, metavar="MB", default=TAMANHO_PECA_MAX / 2**20, help=argparse.SUPPRESS)
 
-    e = sub.add_parser("extrair", help="restaura arquivos de um pacote",
-                       description="Restaura os arquivos (todos, ou os que casarem com os padrões), conferindo o SHA-256 "
-                                   "de cada um. Padrão: nome do arquivo, caminho, pasta ou curinga ('*100Hz*').")
+    e = sub.add_parser(
+        "extrair",
+        help="restaura arquivos de um pacote",
+        description="Restaura os arquivos (todos, ou os que casarem com os padrões), conferindo o SHA-256 "
+        "de cada um. Padrão: nome do arquivo, caminho, pasta ou curinga ('*100Hz*').",
+    )
     e.add_argument("pacote", type=Path)
     e.add_argument("arquivos", nargs="*", metavar="PADRÃO")
     e.add_argument("-d", "--destino", type=Path, default=Path("."), help="pasta de destino (padrão: a atual)")
@@ -261,18 +295,29 @@ def montar_parser() -> argparse.ArgumentParser:
     ls.add_argument("pacote", type=Path)
     ls.add_argument("arquivos", nargs="*", metavar="PADRÃO")
 
-    v = sub.add_parser("verificar", help="confere a integridade de um pacote",
-                       description="Descomprime tudo (sem gravar nada) e confere o SHA-256 de cada arquivo.")
+    v = sub.add_parser(
+        "verificar",
+        help="confere a integridade de um pacote",
+        description="Descomprime tudo (sem gravar nada) e confere o SHA-256 de cada arquivo.",
+    )
     v.add_argument("pacote", type=Path)
-    v.add_argument("--rapido", action="store_true",
-                   help="só confere o SHA-256 das peças comprimidas (segundos; detecta corrupção no disco)")
+    v.add_argument(
+        "--rapido",
+        action="store_true",
+        help="só confere o SHA-256 das peças comprimidas (segundos; detecta corrupção no disco)",
+    )
     _flags_processos(v)
     return p
 
 
 def _flags_processos(p: argparse.ArgumentParser) -> None:
-    p.add_argument("-j", "--processos", type=int, metavar="N",
-                   help="compressores em paralelo (padrão: o que couber nos núcleos e na memória)")
+    p.add_argument(
+        "-j",
+        "--processos",
+        type=int,
+        metavar="N",
+        help="compressores em paralelo (padrão: o que couber nos núcleos e na memória)",
+    )
 
 
 def _normalizar_argv(argv: list[str]) -> list[str]:
@@ -287,8 +332,16 @@ def _normalizar_argv(argv: list[str]) -> list[str]:
 # ---------------------------------------------------------------------------
 def _titulo(console: Console, subtitulo: str) -> None:
     console.print()
-    console.print(Panel(Text.assemble(("SH-Analyzer", f"bold {COR}"), "  ·  arquivamento sem perdas de capturas\n",
-                                      (subtitulo, "dim")), box=box.ROUNDED, expand=False, padding=(0, 2)))
+    console.print(
+        Panel(
+            Text.assemble(
+                ("SH-Analyzer", f"bold {COR}"), "  ·  arquivamento sem perdas de capturas\n", (subtitulo, "dim")
+            ),
+            box=box.ROUNDED,
+            expand=False,
+            padding=(0, 2),
+        )
+    )
 
 
 def _saida_padrao(caminhos: list[Path], metodo: Metodo) -> Path:
@@ -309,8 +362,11 @@ def _garantir_zpaq(console: Console, interativo: bool) -> None:
     if localizar_zpaq():
         return
     console.print("[yellow]O zpaq (o compressor mais forte) não está instalado.[/]")
-    if interativo and shutil.which("apt-get") and Confirm.ask("Instalar agora com [bold]sudo apt install zpaq[/]?",
-                                                               default=True, console=console):
+    if (
+        interativo
+        and shutil.which("apt-get")
+        and Confirm.ask("Instalar agora com [bold]sudo apt install zpaq[/]?", default=True, console=console)
+    ):
         subprocess.run(["sudo", "apt-get", "install", "-y", "zpaq"], check=False)
         if localizar_zpaq():
             return
@@ -369,29 +425,51 @@ def cmd_compactar(args, console: Console) -> int:
     plano.add_column(style="bold", no_wrap=True)
     plano.add_column()
     por_tipo = _contar_tipos(entradas)
-    plano.add_row("Entrada", f"{', '.join(str(c) for c in args.caminhos)}  —  {len(entradas)} arquivo(s), {fmt_bytes(total)}")
+    plano.add_row(
+        "Entrada", f"{', '.join(str(c) for c in args.caminhos)}  —  {len(entradas)} arquivo(s), {fmt_bytes(total)}"
+    )
     plano.add_row("", f"[dim]{por_tipo}[/]")
     plano.add_row("Saída", str(saida))
     plano.add_row("Método", f"{metodo.descricao}")
-    plano.add_row("Processos", f"{processos} em paralelo  [dim](~{fmt_bytes(mem_proc)} de RAM cada; "
-                               f"{fmt_bytes(memoria_disponivel())} livres; prioridade baixa)[/]")
-    plano.add_row("Verificação", "[yellow]desligada[/]" if args.sem_verificar else
-                  "completa: o pacote é relido, descomprimido e conferido (SHA-256) antes de ficar pronto")
+    plano.add_row(
+        "Processos",
+        f"{processos} em paralelo  [dim](~{fmt_bytes(mem_proc)} de RAM cada; "
+        f"{fmt_bytes(memoria_disponivel())} livres; prioridade baixa)[/]",
+    )
+    plano.add_row(
+        "Verificação",
+        "[yellow]desligada[/]"
+        if args.sem_verificar
+        else "completa: o pacote é relido, descomprimido e conferido (SHA-256) antes de ficar pronto",
+    )
     if args.remover_originais:
         plano.add_row("Originais", "[bold red]serão apagados[/] depois da verificação (pede confirmação)")
-    plano.add_row("Previsão", f"~{fmt_duracao(previsao)} para comprimir"
-                              + ("" if args.sem_verificar else f" + ~{fmt_duracao(previsao)} para verificar")
-                              + "  [dim](Ctrl+C cancela sem deixar nada pela metade)[/]")
+    plano.add_row(
+        "Previsão",
+        f"~{fmt_duracao(previsao)} para comprimir"
+        + ("" if args.sem_verificar else f" + ~{fmt_duracao(previsao)} para verificar")
+        + "  [dim](Ctrl+C cancela sem deixar nada pela metade)[/]",
+    )
     console.print(plano)
     if livre < precisa:
-        raise ErroSHAN(f"espaço livre insuficiente em '{saida.parent}': {fmt_bytes(livre)} livres, "
-                       f"preciso de ~{fmt_bytes(precisa)}.")
+        raise ErroSHAN(
+            f"espaço livre insuficiente em '{saida.parent}': {fmt_bytes(livre)} livres, "
+            f"preciso de ~{fmt_bytes(precisa)}."
+        )
     console.print()
 
     painel = Painel(console, metodo)
     try:
-        res = compactar(entradas, saida, metodo=metodo, processos=processos, memoria_por_processo=mem_proc,
-                        verificar=not args.sem_verificar, observador=painel, tamanho_peca=tamanho_peca)
+        res = compactar(
+            entradas,
+            saida,
+            metodo=metodo,
+            processos=processos,
+            memoria_por_processo=mem_proc,
+            verificar=not args.sem_verificar,
+            observador=painel,
+            tamanho_peca=tamanho_peca,
+        )
     finally:
         painel.encerrar()
     _relatorio_compactacao(console, res)
@@ -423,8 +501,14 @@ def _relatorio_compactacao(console: Console, res: Resultado) -> None:
     for pasta, es in sorted(grupos.items()):
         orig = sum(e.tamanho for e in es)
         comp = sum(e.bytes_comprimidos for e in es)
-        t.add_row(pasta, str(len(es)), fmt_bytes(orig), fmt_bytes(comp),
-                  fmt_pct(100 * comp / orig) if orig else "—", _bits_por_amostra(es))
+        t.add_row(
+            pasta,
+            str(len(es)),
+            fmt_bytes(orig),
+            fmt_bytes(comp),
+            fmt_pct(100 * comp / orig) if orig else "—",
+            _bits_por_amostra(es),
+        )
     console.print()
     console.print(t)
 
@@ -464,8 +548,10 @@ def _citar(p: Path) -> str:
 def _remover(console: Console, res: Resultado, args, interativo: bool) -> None:
     total = sum(e.tamanho for e in res.entradas)
     console.print()
-    console.print(f"[bold red]Apagar os {len(res.entradas)} originais ({fmt_bytes(total)})?[/] "
-                  "O pacote foi verificado; cada original é conferido de novo (SHA-256) antes de ser apagado.")
+    console.print(
+        f"[bold red]Apagar os {len(res.entradas)} originais ({fmt_bytes(total)})?[/] "
+        "O pacote foi verificado; cada original é conferido de novo (SHA-256) antes de ser apagado."
+    )
     if not args.sim:
         if not interativo:
             raise ErroUso("--remover-originais sem terminal precisa de --sim (nada foi apagado).")
@@ -490,8 +576,13 @@ def cmd_listar(args, console: Console) -> int:
     t.add_column("Captura", style="dim", overflow="fold")
     for i in indices:
         e = pacote.entradas[i]
-        t.add_row(e.nome, fmt_bytes(e.tamanho), fmt_bytes(e.bytes_comprimidos),
-                  fmt_pct(100 * e.bytes_comprimidos / e.tamanho) if e.tamanho else "—", _resumo_captura(e.captura))
+        t.add_row(
+            e.nome,
+            fmt_bytes(e.tamanho),
+            fmt_bytes(e.bytes_comprimidos),
+            fmt_pct(100 * e.bytes_comprimidos / e.tamanho) if e.tamanho else "—",
+            _resumo_captura(e.captura),
+        )
     console.print(t)
     if args.arquivos:
         console.print(f"  [dim]{len(indices)} de {len(pacote.entradas)} arquivo(s) casaram com o(s) padrão(ões).[/]")
@@ -507,7 +598,9 @@ def _cabecalho_pacote(console: Console, pacote: Pacote) -> None:
     texto.append(f"{pacote.caminho}\n", style="bold")
     texto.append(f"{len(pacote.entradas)} arquivo(s) · {fmt_bytes(orig)} → {fmt_bytes(comp)}  ")
     texto.append(fmt_taxa(orig, comp), style="green")
-    texto.append(f"\ncriado em {m.get('criado_em', '?')} · {m['metodo'].get('programa', m['metodo']['codec'])}", style="dim")
+    texto.append(
+        f"\ncriado em {m.get('criado_em', '?')} · {m['metodo'].get('programa', m['metodo']['codec'])}", style="dim"
+    )
     console.print()
     console.print(Panel(texto, box=box.ROUNDED, expand=False, padding=(0, 2)))
 
@@ -531,11 +624,14 @@ def cmd_verificar(args, console: Console) -> int:
         console.print(f"[bold red]✘ {len(falhas)} arquivo(s) com problema.[/] Use outra cópia do pacote para esses.")
         return 1
     if args.rapido:
-        console.print("[green]✔ Todas as peças estão íntegras (SHA-256 das peças comprimidas).[/] "
-                      "[dim]Para descomprimir e conferir cada arquivo, rode sem --rapido.[/]")
+        console.print(
+            "[green]✔ Todas as peças estão íntegras (SHA-256 das peças comprimidas).[/] "
+            "[dim]Para descomprimir e conferir cada arquivo, rode sem --rapido.[/]"
+        )
     else:
-        console.print(f"[bold green]✔ Os {len(pacote.entradas)} arquivo(s) voltam idênticos aos originais "
-                      "(SHA-256 conferido).[/]")
+        console.print(
+            f"[bold green]✔ Os {len(pacote.entradas)} arquivo(s) voltam idênticos aos originais (SHA-256 conferido).[/]"
+        )
     return 0
 
 
@@ -572,8 +668,10 @@ def cmd_extrair(args, console: Console) -> int:
     if rel.falhas:
         _tabela_falhas(console, rel.falhas)
     if rel.restaurados:
-        console.print(f"  [green]✔[/] {len(rel.restaurados)} arquivo(s) restaurado(s), {fmt_bytes(rel.bytes)}, "
-                      "conferidos pelo SHA-256 e com a data e as permissões originais.")
+        console.print(
+            f"  [green]✔[/] {len(rel.restaurados)} arquivo(s) restaurado(s), {fmt_bytes(rel.bytes)}, "
+            "conferidos pelo SHA-256 e com a data e as permissões originais."
+        )
     if rel.pulados:
         console.print(f"  [yellow]{len(rel.pulados)} arquivo(s) pulado(s)[/] (já existiam no destino).")
     return 1 if rel.falhas else 0
@@ -598,8 +696,10 @@ def _ajuda_inicial(console: Console) -> None:
     t.add_row("extrair PACOTE [ARQ]", "restaura tudo, ou só os arquivos pedidos (nome, pasta ou curinga)")
     t.add_row("verificar PACOTE", "descomprime tudo e confere o SHA-256 de cada arquivo")
     console.print(t)
-    console.print("\n[dim]Exemplo:[/] uv run scripts/compactar_amostras.py $DADOS/lab/2026-10-19\n"
-                  "[dim]Ajuda de um comando:[/] uv run scripts/compactar_amostras.py compactar -h")
+    console.print(
+        "\n[dim]Exemplo:[/] uv run scripts/compactar_amostras.py $DADOS/lab/2026-10-19\n"
+        "[dim]Ajuda de um comando:[/] uv run scripts/compactar_amostras.py compactar -h"
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -627,6 +727,8 @@ def main(argv: list[str] | None = None) -> int:
         erro.print(f"[bold red]Erro:[/] {e}")
         return 1
     except KeyboardInterrupt:
-        erro.print("\n[yellow]Interrompido.[/] Nada ficou pela metade: os temporários e o pacote parcial foram apagados.")
+        erro.print(
+            "\n[yellow]Interrompido.[/] Nada ficou pela metade: os temporários e o pacote parcial foram apagados."
+        )
         return 130
     return 0

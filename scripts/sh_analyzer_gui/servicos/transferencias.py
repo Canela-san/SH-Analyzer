@@ -43,8 +43,17 @@ from .saude_da_placa import SaudeDaPlaca
 
 log = logging.getLogger(__name__)
 
-ESTADOS = ("na_fila", "esperando_a_captura", "baixando", "conferindo", "conferida", "corrompida", "interrompida",
-           "falhou", "cancelada")
+ESTADOS = (
+    "na_fila",
+    "esperando_a_captura",
+    "baixando",
+    "conferindo",
+    "conferida",
+    "corrompida",
+    "interrompida",
+    "falhou",
+    "cancelada",
+)
 ATIVOS = ("esperando_a_captura", "baixando", "conferindo")
 INTERVALO_DO_PROGRESSO_S = 0.1
 JANELA_DA_VAZAO_S = 3.0
@@ -61,7 +70,7 @@ class ItemDaFila:
     estado: str = "na_fila"
     transferidos: int = 0
     erro: str = ""
-    como: str = ""                         # a conferência: "crc32" ou "sha256"
+    como: str = ""  # a conferência: "crc32" ou "sha256"
     _amostras: list[tuple[float, int]] = field(default_factory=list, repr=False)
 
     @property
@@ -99,16 +108,17 @@ class TransferenciasDaPlaca(QObject):
 
     mudou = Signal()
     progrediu = Signal(object)
-    terminou = Signal(object)                  # um ItemDaFila no estado final (o caderno)
-    _noLaco = Signal(object, str, int)          # do laço: (item, estado ou "", transferidos)
+    terminou = Signal(object)  # um ItemDaFila no estado final (o caderno)
+    _noLaco = Signal(object, str, int)  # do laço: (item, estado ou "", transferidos)
 
-    def __init__(self, conexao: ConexaoDaPlaca, saude: SaudeDaPlaca, *, indice: Path | None = None,
-                 parent: QObject | None = None):
+    def __init__(
+        self, conexao: ConexaoDaPlaca, saude: SaudeDaPlaca, *, indice: Path | None = None, parent: QObject | None = None
+    ):
         super().__init__(parent)
         self.conexao, self.saude, self.servico = conexao, saude, conexao.servico
         self.indice = IndiceDeCopias(indice if indice is not None else preferencias.pasta_da_placa() / "copias.json")
         self.itens: list[ItemDaFila] = []
-        self.destino: Path | None = None       # None: a pasta da sessão do dia
+        self.destino: Path | None = None  # None: a pasta da sessão do dia
         self._chamada: Chamada | None = None
         self._item: ItemDaFila | None = None
         self._serie: str | None = None
@@ -134,8 +144,14 @@ class TransferenciasDaPlaca(QObject):
         return self.indice.copia(self._chave(captura), captura.bytes)
 
     def item_de(self, captura: CapturaNaPlaca) -> ItemDaFila | None:
-        return next((i for i in reversed(self.itens) if i.captura.arquivo == captura.arquivo
-                     and i.captura.bytes == captura.bytes), None)
+        return next(
+            (
+                i
+                for i in reversed(self.itens)
+                if i.captura.arquivo == captura.arquivo and i.captura.bytes == captura.bytes
+            ),
+            None,
+        )
 
     def conferida(self, captura: CapturaNaPlaca) -> bool:
         copia = self.copia(captura)
@@ -157,8 +173,7 @@ class TransferenciasDaPlaca(QObject):
                 continue
             if item is not None:
                 self.itens.remove(item)
-            self.itens.append(ItemDaFila(captura, self.remoto(captura), self.pasta_de_destino / captura.arquivo,
-                                         serie))
+            self.itens.append(ItemDaFila(captura, self.remoto(captura), self.pasta_de_destino / captura.arquivo, serie))
             novas += 1
         if novas:
             self.mudou.emit()
@@ -201,11 +216,12 @@ class TransferenciasDaPlaca(QObject):
         if item is None:
             return
         self._item = item
-        item.estado, item.erro = "baixando", ""          # o baixar confere a captura antes (e avisa se esperar)
+        item.estado, item.erro = "baixando", ""  # o baixar confere a captura antes (e avisa se esperar)
         item._amostras.clear()
         self.mudou.emit()
-        self._chamada = self.servico.chamar(f"transferir {item.captura.arquivo}", self._no_laco, item, self._origem(),
-                                            ao_terminar=self._terminou)
+        self._chamada = self.servico.chamar(
+            f"transferir {item.captura.arquivo}", self._no_laco, item, self._origem(), ao_terminar=self._terminou
+        )
 
     async def _no_laco(self, item: ItemDaFila, origem):
         """Na thread do laço: espera a captura (se houver), baixa e confere. O progresso e as mudanças de estado vão
@@ -226,8 +242,9 @@ class TransferenciasDaPlaca(QObject):
                 avisar("baixando", transferidos)
 
         async def esperar() -> None:
-            await esperar_sem_captura(origem, lambda esperando: avisar("esperando_a_captura" if esperando
-                                                                       else "baixando"))
+            await esperar_sem_captura(
+                origem, lambda esperando: avisar("esperando_a_captura" if esperando else "baixando")
+            )
 
         await baixar(origem, item.remoto, item.local, ao_progredir=progredir, esperar_a_captura=esperar)
         avisar("conferindo", item.total)
@@ -270,15 +287,15 @@ class TransferenciasDaPlaca(QObject):
         c = self.conexao
         if c.estado != "conectada":
             if self._chamada is not None and c.estado in ("desconectada", "falhou", "bloqueada"):
-                self._chamada.cancelar()             # o item fica "interrompida" (ver _terminou)
+                self._chamada.cancelar()  # o item fica "interrompida" (ver _terminou)
             return
         serie = c.estado_da_placa.serie if c.estado_da_placa is not None else None
         if serie != self._serie:
             if self._serie is not None and self.itens:
-                self.itens = []                       # outra placa: a fila era da outra
+                self.itens = []  # outra placa: a fila era da outra
                 self.mudou.emit()
             self._serie = serie
-        for item in self.itens:                       # a mesma placa voltou: o que a queda parou continua
+        for item in self.itens:  # a mesma placa voltou: o que a queda parou continua
             if item.estado == "interrompida":
                 item.estado = "na_fila"
         self._proxima()
@@ -292,8 +309,9 @@ class TransferenciasDaPlaca(QObject):
         if not conferidas or self.conexao.cliente is None:
             return None
         remotos = [self.remoto(c) for c in conferidas]
-        return self.servico.chamar("apagar da placa", self._apagar_no_laco, self._origem(), remotos,
-                                   ao_terminar=self._apagou)
+        return self.servico.chamar(
+            "apagar da placa", self._apagar_no_laco, self._origem(), remotos, ao_terminar=self._apagou
+        )
 
     def _apagou(self, _chamada: Chamada) -> None:
         """As capturas da placa, lidas de novo (e a lista, que perdeu as apagadas)."""

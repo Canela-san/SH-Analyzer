@@ -48,14 +48,19 @@ def rodar(corotina):
 
 
 def hashes(pasta: Path) -> dict[str, str]:
-    return {p.relative_to(pasta).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
-            for p in sorted(pasta.rglob("*")) if p.is_file()}
+    return {
+        p.relative_to(pasta).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+        for p in sorted(pasta.rglob("*"))
+        if p.is_file()
+    }
 
 
 def com_marca(firmware, nome, marca):
     """O firmware com uma marca no fim de um arquivo (a falha de compilação, a PRU que não sobe)."""
-    arquivos = tuple(replace(a, conteudo=a.conteudo + f"\n// {marca}\n".encode()) if a.caminho == nome else a
-                     for a in firmware.arquivos)
+    arquivos = tuple(
+        replace(a, conteudo=a.conteudo + f"\n// {marca}\n".encode()) if a.caminho == nome else a
+        for a in firmware.arquivos
+    )
     return replace(firmware, arquivos=arquivos)
 
 
@@ -94,7 +99,7 @@ def test_o_firmware_do_repositorio(tmp_path):
     (repo / "firmware" / "ler_adc.c").write_text("int main(void) { return 1; }\n")
     sujo = firmware_do_aplicativo(repo)
     assert re.fullmatch(r"[0-9a-f]{7,}", limpo.versao) and not limpo.sujo
-    assert not so_o_agente.sujo                         # o agente vai pelo stdin: mudá-lo não muda o firmware
+    assert not so_o_agente.sujo  # o agente vai pelo stdin: mudá-lo não muda o firmware
     assert sujo.versao == limpo.versao + "-dirty" and sujo.mudancas == ("firmware/ler_adc.c",)
     assert next(a for a in sujo.arquivos if a.caminho == "ler_adc.c").conteudo.endswith(b"return 1; }\n")
     assert firmware_do_aplicativo(tmp_path / "nada") is None
@@ -127,8 +132,15 @@ def test_a_atualizacao_do_firmware_antigo(tmp_path):
     assert plano.versao_da_placa == VERSAO_ANTIGA and not plano.nada_muda
     assert {"ler_adc.c", "pru_main.c", "Makefile"} <= set(plano.mudados) and "setup.sh" in plano.novos
     assert plano.bytes_a_enviar == sum(len(a.conteudo) for a in firmware.arquivos)
-    assert [n for n, e in passos if e == "ok"] == ["preparar", "compilar", "guardar", "instalar", "carregar",
-                                                    "conferir", "limpar"]
+    assert [n for n, e in passos if e == "ok"] == [
+        "preparar",
+        "compilar",
+        "guardar",
+        "instalar",
+        "carregar",
+        "conferir",
+        "limpar",
+    ]
     d = desfecho(fim)
     assert d.estado == "atualizada" and d.versao == firmware.versao and fim.codigo == 0, fim.log
     pasta = placa.home / "firmware"
@@ -137,9 +149,9 @@ def test_a_atualizacao_do_firmware_antigo(tmp_path):
         assert (pasta / a.caminho).read_bytes() == a.conteudo
     instalado = placa.raiz / "lib/firmware/am335x-pru0-fw"
     assert instalado.read_bytes() == (pasta / "fw_pru.out").read_bytes()
-    assert instalado.stat().st_mode & 0o777 == 0o644         # o kernel o lê como quem pede o start (o debian)
-    assert {p.name: p.stat().st_mtime for p in pasta.glob("*.bin")} == capturas      # as capturas, intactas
-    assert "--progresso-json" in ajuda.saida                                        # o ler_adc com a saída contínua
+    assert instalado.stat().st_mode & 0o777 == 0o644  # o kernel o lê como quem pede o start (o debian)
+    assert {p.name: p.stat().st_mtime for p in pasta.glob("*.bin")} == capturas  # as capturas, intactas
+    assert "--progresso-json" in ajuda.saida  # o ler_adc com a saída contínua
     (copia,) = copias
     assert copia.versao == VERSAO_ANTIGA and copia.pru_instalada and copia.binarios and d.copia.endswith(copia.nome)
     assert {"ler_adc.c", "VERSAO", "ler_adc", "fw_pru.out", PRU_INSTALADA_NA_COPIA} <= set(copia.arquivos)
@@ -149,7 +161,8 @@ def test_a_atualizacao_do_firmware_antigo(tmp_path):
     assert any(x.startswith("install -m 0644 ") and x.endswith("am335x-pru0-fw.shan-novo") for x in raiz)
     assert any(x.startswith("./ler_adc 400000 0,1 --blocos 1") for x in raiz)
     assert not (placa.home / ".sh-analyzer" / "preparo").exists() or not any(
-        (placa.home / ".sh-analyzer" / "preparo").iterdir())
+        (placa.home / ".sh-analyzer" / "preparo").iterdir()
+    )
     assert [t.id for t in sobrou] == [fim.id]
     for comando in placa.comandos:
         assert placa.senha_do_sudo not in comando
@@ -198,7 +211,8 @@ def test_a_pru_que_nao_sobe_volta_sozinha(tmp_path):
     assert "Carregar na PRU" in d.mensagem and d.versao == "v0.8.0-simulador"
     depois = hashes(placa.home / "firmware")
     assert {k: v for k, v in depois.items() if not k.endswith(".bin")} == {
-        k: v for k, v in antes.items() if not k.endswith(".bin")}
+        k: v for k, v in antes.items() if not k.endswith(".bin")
+    }
     assert (placa.raiz / "lib/firmware/am335x-pru0-fw").read_bytes() == instalado and estado == "running"
 
 
@@ -253,9 +267,11 @@ def test_voltar_a_uma_copia_anterior_e_recarregar(tmp_path):
     placa, plano, fim, ajuda, texto, saude, copias, restam = rodar(cenario())
     assert plano.firmware.origem == "anterior" and plano.bytes_a_enviar == 0
     assert desfecho(fim).estado == "atualizada" and desfecho(fim).versao == VERSAO_ANTIGA, fim.log
-    assert "--progresso-json" not in ajuda.saida                     # o v0.7.0 de novo
+    assert "--progresso-json" not in ajuda.saida  # o v0.7.0 de novo
     assert "rodando" in texto and not {p.codigo for p in saude.conferencias()} & {"pru_desatualizada"}
-    assert (placa.raiz / "lib/firmware/am335x-pru0-fw").read_bytes() == (placa.home / "firmware/fw_pru.out").read_bytes()
+    assert (placa.raiz / "lib/firmware/am335x-pru0-fw").read_bytes() == (
+        placa.home / "firmware/fw_pru.out"
+    ).read_bytes()
     assert len(copias) == 2 and len(restam) == 1
     with pytest.raises(ValueError):
         rodar(apagar_copia(None, "../firmware"))
@@ -282,8 +298,14 @@ def test_a_atualizacao_logo_depois_do_reinicio_espera_a_pru(tmp_path):
     firmware = firmware_do_aplicativo(RAIZ)
 
     async def cenario():
-        async with ServidorDoSimulador(tmp_path / "placa", "firmware_antigo", vazao_bytes_s=None,
-                                       amostras_por_bloco=BLOCO, tempo_do_boot_s=0.2, atraso_da_pru_s=8.0) as placa:
+        async with ServidorDoSimulador(
+            tmp_path / "placa",
+            "firmware_antigo",
+            vazao_bytes_s=None,
+            amostras_por_bloco=BLOCO,
+            tempo_do_boot_s=0.2,
+            atraso_da_pru_s=8.0,
+        ) as placa:
             await placa.reiniciar()
             inicio = time.monotonic()
             async with entrar(placa) as c:

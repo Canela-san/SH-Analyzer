@@ -14,10 +14,18 @@ from test_gui_desenho_da_figura import CORRENTE, TENSAO, Dados, _vista
 
 def _pagina(**do_painel):
     dados = Dados(100_000, janela=(0.0, 0.01))
-    vista = replace(_vista("v", TENSAO, replace(CORRENTE, canal=0, nome="V_B"), sobrepor=True), anotacoes=(
-        Anotacao("n1", "texto", 0.004, 100.0, texto="pico"),))
-    f = Figura("f", "F", "ieee_1", altura_mm=110.0, linhas=2, paineis=(
-        Painel("a", 0, 0, vista="v", inset=Inset((0.002, 0.003)), **do_painel), Painel("b", 1, 0, vista="v")))
+    vista = replace(
+        _vista("v", TENSAO, replace(CORRENTE, canal=0, nome="V_B"), sobrepor=True),
+        anotacoes=(Anotacao("n1", "texto", 0.004, 100.0, texto="pico"),),
+    )
+    f = Figura(
+        "f",
+        "F",
+        "ieee_1",
+        altura_mm=110.0,
+        linhas=2,
+        paineis=(Painel("a", 0, 0, vista="v", inset=Inset((0.002, 0.003)), **do_painel), Painel("b", 1, 0, vista="v")),
+    )
     pagina = dd.desenhar(f, {"v": vista}, dados, dpi=100)
     pagina.pixels()
     return f, pagina
@@ -91,8 +99,15 @@ def test_a_legenda_livre_os_textos_deslocados_e_os_pesos():
     assert (t1.x0 - t0.x0, t1.y0 - t0.y0) == pytest.approx((10 / 72 * 100, -5 / 72 * 100), abs=0.6)
     # A linha de cima com o dobro da altura da de baixo.
     dados = Dados(100_000, janela=(0.0, 0.01))
-    f = Figura("f", "F", "ieee_1", altura_mm=120.0, linhas=2, pesos_das_linhas=(2.0, 1.0), paineis=(
-        Painel("a", 0, 0, vista="v"), Painel("b", 1, 0, vista="v")))
+    f = Figura(
+        "f",
+        "F",
+        "ieee_1",
+        altura_mm=120.0,
+        linhas=2,
+        pesos_das_linhas=(2.0, 1.0),
+        paineis=(Painel("a", 0, 0, vista="v"), Painel("b", 1, 0, vista="v")),
+    )
     pagina = dd.desenhar(f, {"v": _vista("v", TENSAO)}, dados, dpi=100)
     a, b = (ax.get_position().height for ax in pagina.mpl.axes)
     assert a / b == pytest.approx(2.0, rel=0.15)

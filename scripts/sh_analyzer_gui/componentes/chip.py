@@ -22,7 +22,7 @@ MARGEM = 8
 PONTO = 8
 VAO = 6
 ICONE = 14
-NIVEIS_COM_SINAL = ("aviso", "erro")      # pintados na cor do tema de mesmo nome; um "info" fica só na dica
+NIVEIS_COM_SINAL = ("aviso", "erro")  # pintados na cor do tema de mesmo nome; um "info" fica só na dica
 
 
 class ChipDeTraco(QWidget):
@@ -40,8 +40,8 @@ class ChipDeTraco(QWidget):
         self.selecionado, self.visivel = False, True
         self.progresso: float | None = None
         self.avisos: tuple = ()
-        self.escala: str | None = None          # "solta", "propria" ou None (ver o começo do arquivo)
-        self._sinal: tuple[str, float, QPixmap] | None = None     # o ícone pintado: a cor, a escala e o desenho
+        self.escala: str | None = None  # "solta", "propria" ou None (ver o começo do arquivo)
+        self._sinal: tuple[str, float, QPixmap] | None = None  # o ícone pintado: a cor, a escala e o desenho
         fonte = self.font()
         fonte.setPixelSize(TAMANHOS["secundario"])
         self.setFont(fonte)
@@ -61,16 +61,23 @@ class ChipDeTraco(QWidget):
         """Os avisos do traço e a escala própria, uma linha cada."""
         linhas = [f"• {para_a_tela(a, separador_decimal()).texto}" for a in self.avisos]
         if self.escala == "solta":
-            linhas.append(self.tr("Escala própria (destravada): o zoom e o pan do Y com ele selecionado são só "
-                                  "dele"))
+            linhas.append(self.tr("Escala própria (destravada): o zoom e o pan do Y com ele selecionado são só dele"))
         elif self.escala == "propria":
-            linhas.append(self.tr("Numa escala própria (travada): anda com os outros; \"Mesma escala\" a "
-                                  "devolve à comum"))
+            linhas.append(
+                self.tr('Numa escala própria (travada): anda com os outros; "Mesma escala" a devolve à comum')
+            )
         return "\n".join(linhas)
 
-    def definir(self, *, selecionado: bool | None = None, visivel: bool | None = None,
-                progresso: float | None | type(...) = ..., resumo: str | None = None,
-                avisos=None, escala: str | None | type(...) = ...) -> None:
+    def definir(
+        self,
+        *,
+        selecionado: bool | None = None,
+        visivel: bool | None = None,
+        progresso: float | None | type(...) = ...,
+        resumo: str | None = None,
+        avisos=None,
+        escala: str | None | type(...) = ...,
+    ) -> None:
         """``avisos``: os ``Aviso`` do traço (a lista inteira, que substitui a anterior). ``escala``: ``"solta"``,
         ``"propria"`` ou None."""
         if selecionado is not None:

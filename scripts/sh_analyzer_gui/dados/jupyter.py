@@ -46,10 +46,14 @@ def _etapa(etapa: Mapping, canal: int) -> tuple[str, bool]:
         return f"x = api.filtrar(x, taxa, {etapa['filtro']!r}, {cortes!r}, {int(etapa['ordem'])})", True
     if tipo == "correcao_sonda":
         if etapa.get("perfil"):
-            return (f"x = api.aplicar_correcao_sonda(x, taxa, api.carregar_perfil(Path({etapa['perfil']!r})))  "
-                    "# o perfil escolhido no traço"), True
-        return (f"perfil = cap.canal({canal}).perfil  # o da captura (a sonda registrada nela)\n"
-                "x = x if perfil is None else api.aplicar_correcao_sonda(x, taxa, perfil)"), True
+            return (
+                f"x = api.aplicar_correcao_sonda(x, taxa, api.carregar_perfil(Path({etapa['perfil']!r})))  "
+                "# o perfil escolhido no traço"
+            ), True
+        return (
+            f"perfil = cap.canal({canal}).perfil  # o da captura (a sonda registrada nela)\n"
+            "x = x if perfil is None else api.aplicar_correcao_sonda(x, taxa, perfil)"
+        ), True
     if tipo == "remover_dc":
         return "x = x - x.mean()", True
     return f"# a etapa {tipo!r} é da interface, sem equivalente na api: o sinal segue sem ela", False
@@ -76,7 +80,7 @@ def notebook(proveniencia: Mapping, nome_da_figura: str) -> str:
         _markdown(f"""# {nome_da_figura}: continuar a análise
 
 Este notebook acompanha o pacote reproduzível da figura, feito pelo SH-Analyzer
-{(proveniencia.get('aplicativo') or {}).get('versao', '')}. Ele refaz a figura, abre os pontos dela e, com a
+{(proveniencia.get("aplicativo") or {}).get("versao", "")}. Ele refaz a figura, abre os pontos dela e, com a
 `supraharmonicos.api` (o motor do SH-Analyzer) e as capturas, refaz os sinais de cada traço com a mesma receita.
 
 As seções 1 e 2 precisam só de NumPy, h5py e Matplotlib. A 3 precisa do pacote `supraharmonicos` (do repositório
@@ -141,10 +145,12 @@ sinais, resultados = {{}}, {{}}"""),
             for k, receita in enumerate(vista.get("tracos") or []):
                 canal = int(receita.get("canal", 0))
                 nome = receita.get("nome") or f"canal {canal}"
-                linhas = [f"# painel {painel.get('rotulo', '')}: {vista.get('nome', '')}, traço {k + 1} ({nome})",
-                          f"cap = captura({receita.get('fonte')!r})",
-                          f"taxa = cap.canal({canal}).taxa_hz",
-                          f"x = api.sinal_do_canal(cap, {canal})"]
+                linhas = [
+                    f"# painel {painel.get('rotulo', '')}: {vista.get('nome', '')}, traço {k + 1} ({nome})",
+                    f"cap = captura({receita.get('fonte')!r})",
+                    f"taxa = cap.canal({canal}).taxa_hz",
+                    f"x = api.sinal_do_canal(cap, {canal})",
+                ]
                 for etapa in receita.get("etapas") or []:
                     linhas.append(_etapa(etapa, canal)[0])
                 ganho, offset = float(receita.get("ganho", 1.0)), float(receita.get("offset", 0.0))
@@ -155,9 +161,15 @@ sinais, resultados = {{}}, {{}}"""),
                 if conta is not None:
                     linhas += [conta, f"resultados[{chave!r}] = resultado"]
                 celulas.append(_codigo("\n".join(linhas)))
-    caderno = {"cells": celulas, "metadata": {
-        "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
-        "language_info": {"name": "python"}}, "nbformat": 4, "nbformat_minor": 5}
+    caderno = {
+        "cells": celulas,
+        "metadata": {
+            "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
+            "language_info": {"name": "python"},
+        },
+        "nbformat": 4,
+        "nbformat_minor": 5,
+    }
     for i, celula in enumerate(caderno["cells"]):
         celula["id"] = f"celula-{i:02d}"
     return json.dumps(caderno, ensure_ascii=False, indent=1) + "\n"

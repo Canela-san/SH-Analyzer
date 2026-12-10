@@ -48,8 +48,13 @@ from .secoes import campo_decimal, secao
 from .textos_e_legenda import SecaoDaLegenda, SecaoDosTextos, SecaoDosTextosLivres
 
 IDIOMAS = ("pt-BR", "en")
-TIPOS = {"tempo": "tempo", "espectro": "espectro", "bandas": "bandas", "espectrograma": "espectrograma",
-         "harmonicos": "harmônicos"}
+TIPOS = {
+    "tempo": "tempo",
+    "espectro": "espectro",
+    "bandas": "bandas",
+    "espectrograma": "espectrograma",
+    "harmonicos": "harmônicos",
+}
 
 
 ABAS = ("figura", "painel", "elemento", "exportar")
@@ -81,14 +86,14 @@ class _Veu(QWidget):
 
 
 class PropriedadesDaFigura(QTabWidget):
-    mudar = Signal(object, str, bool)          # a figura nova, o texto do passo, se junta com o anterior
-    congelarPedido = Signal(str, bool)         # o painel, congelar (ou religar)
+    mudar = Signal(object, str, bool)  # a figura nova, o texto do passo, se junta com o anterior
+    congelarPedido = Signal(str, bool)  # o painel, congelar (ou religar)
     acrescentarPedido = Signal()
     apagarPedido = Signal()
-    estiloParaTodasPedido = Signal()           # o estilo desta figura em todas as do projeto
-    salvarModeloPedido = Signal()              # a figura (a grade, o estilo, a página) como modelo de figura
-    imagemPedida = Signal(str, bool)           # o painel, pôr (pergunta o arquivo) ou tirar a imagem
-    pranchetaPedida = Signal(bool)             # a composição livre ligada (cada painel onde está) ou a grade
+    estiloParaTodasPedido = Signal()  # o estilo desta figura em todas as do projeto
+    salvarModeloPedido = Signal()  # a figura (a grade, o estilo, a página) como modelo de figura
+    imagemPedida = Signal(str, bool)  # o painel, pôr (pergunta o arquivo) ou tirar a imagem
+    pranchetaPedida = Signal(bool)  # a composição livre ligada (cada painel onde está) ou a grade
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -99,12 +104,13 @@ class PropriedadesDaFigura(QTabWidget):
         self.painel: Painel | None = None
         self._vistas: list[tuple[str, str, str]] = []
         self._enchendo = False
-        self.eixos: dict[str, EixosDoPainel] = {}                  # os do último desenho, por painel
+        self.eixos: dict[str, EixosDoPainel] = {}  # os do último desenho, por painel
         self.tracos_de: Callable[[Painel], list[TracoDoPainel]] = lambda _p: []
 
         self._colunas: dict[str, QVBoxLayout] = {}
-        for chave, nome in zip(ABAS, (self.tr("Figura"), self.tr("Painel"), self.tr("Elemento"), self.tr("Exportar")),
-                               strict=True):
+        for chave, nome in zip(
+            ABAS, (self.tr("Figura"), self.tr("Painel"), self.tr("Elemento"), self.tr("Exportar")), strict=True
+        ):
             rolagem = RolagemVertical()
             rolagem.setObjectName(f"aba_{chave}_da_figura")
             conteudo = QWidget()
@@ -139,8 +145,15 @@ class PropriedadesDaFigura(QTabWidget):
         tamanho.addWidget(self.largura)
         tamanho.addWidget(QLabel("×"))
         tamanho.addWidget(self.altura, 1)
-        self._secao(self.tr("Página"), [(self.tr("Nome"), self.nome), (self.tr("Modelo"), self.modelo),
-                                       (self.tr("Tamanho"), tamanho), (self.tr("Números"), self.idioma)])
+        self._secao(
+            self.tr("Página"),
+            [
+                (self.tr("Nome"), self.nome),
+                (self.tr("Modelo"), self.modelo),
+                (self.tr("Tamanho"), tamanho),
+                (self.tr("Números"), self.idioma),
+            ],
+        )
 
         # O estilo da figura inteira
         self.estilo = SecaoDoEstilo(self._tentar)
@@ -149,15 +162,23 @@ class PropriedadesDaFigura(QTabWidget):
         # Reaproveitar: o estilo em todas as figuras, e a figura (sem os dados) como modelo para a próxima.
         self.para_todas = Botao(self.tr("Aplicar o estilo a todas as figuras"), "secundario", "paleta")
         self.para_todas.setObjectName("estilo_para_todas")
-        self.para_todas.setToolTip(self.tr("O estilo desta figura (a família, os tamanhos, as espessuras, a paleta) nas "
-                                           "outras figuras do projeto, num passo de desfazer"))
+        self.para_todas.setToolTip(
+            self.tr(
+                "O estilo desta figura (a família, os tamanhos, as espessuras, a paleta) nas "
+                "outras figuras do projeto, num passo de desfazer"
+            )
+        )
         self.para_todas.clicked.connect(self.estiloParaTodasPedido)
         self.salvar_modelo = Botao(self.tr("Salvar como modelo de figura…"), "fantasma", "disco")
         self.salvar_modelo.setObjectName("salvar_modelo_de_figura")
-        self.salvar_modelo.setToolTip(self.tr("A página, a grade, o estilo, os textos e a legenda desta figura com um "
-                                              "nome: o + das figuras começa a próxima igual"))
+        self.salvar_modelo.setToolTip(
+            self.tr(
+                "A página, a grade, o estilo, os textos e a legenda desta figura com um "
+                "nome: o + das figuras começa a próxima igual"
+            )
+        )
         self.salvar_modelo.clicked.connect(self.salvarModeloPedido)
-        reaproveitar = QVBoxLayout()                 # um embaixo do outro: lado a lado, não cabiam na lateral
+        reaproveitar = QVBoxLayout()  # um embaixo do outro: lado a lado, não cabiam na lateral
         reaproveitar.setSpacing(4)
         reaproveitar.addWidget(self.para_todas, 0, Qt.AlignmentFlag.AlignLeft)
         reaproveitar.addWidget(self.salvar_modelo, 0, Qt.AlignmentFlag.AlignLeft)
@@ -193,19 +214,38 @@ class PropriedadesDaFigura(QTabWidget):
         self.vao = campo_decimal("mm", 0.0, fig.VAO_MM[1], 0.5)
         self.vao.setObjectName("vao_da_grade")
         self.vao.setSpecialValueText(self.tr("o padrão"))
-        self.vao.setToolTip(self.tr("O vão entre os painéis (o padrão: ~2 % da página). A célula sem painel fica "
-                                    "vazia de propósito: a página a mostra tracejada, e uma vista solta nela vira "
-                                    "painel."))
-        self.vao.valueChanged.connect(lambda v: self._tentar(lambda: self.figura.com(vao_mm=v or None),
-                                                             self.tr("Mudar o vão entre os painéis"), juntar=True))
+        self.vao.setToolTip(
+            self.tr(
+                "O vão entre os painéis (o padrão: ~2 % da página). A célula sem painel fica "
+                "vazia de propósito: a página a mostra tracejada, e uma vista solta nela vira "
+                "painel."
+            )
+        )
+        self.vao.valueChanged.connect(
+            lambda v: self._tentar(
+                lambda: self.figura.com(vao_mm=v or None), self.tr("Mudar o vão entre os painéis"), juntar=True
+            )
+        )
         self.prancheta = QCheckBox(self.tr("Composição livre"))
         self.prancheta.setObjectName("composicao_livre")
-        self.prancheta.setToolTip(self.tr("A prancheta: cada painel em qualquer lugar da página. Shift e arrastar o "
-                                          "painel o move; pelo canto de baixo à direita, muda o tamanho, com as guias "
-                                          "nas bordas dos outros (o Alt solta delas). Desligada, a grade volta"))
+        self.prancheta.setToolTip(
+            self.tr(
+                "A prancheta: cada painel em qualquer lugar da página. Shift e arrastar o "
+                "painel o move; pelo canto de baixo à direita, muda o tamanho, com as guias "
+                "nas bordas dos outros (o Alt solta delas). Desligada, a grade volta"
+            )
+        )
         self.prancheta.toggled.connect(lambda v: None if self._enchendo else self.pranchetaPedida.emit(v))
-        self._secao(self.tr("Grade"), [(self.tr("Linhas"), grade), (self.tr("Eixos juntos"), eixos),
-                                      (self.tr("Vão"), self.vao), ("", self.prancheta), ("", self.acrescentar)])
+        self._secao(
+            self.tr("Grade"),
+            [
+                (self.tr("Linhas"), grade),
+                (self.tr("Eixos juntos"), eixos),
+                (self.tr("Vão"), self.vao),
+                ("", self.prancheta),
+                ("", self.acrescentar),
+            ],
+        )
         self.textos_livres = SecaoDosTextosLivres(self._tentar)
         self.coluna.addWidget(self.textos_livres)
 
@@ -217,8 +257,9 @@ class PropriedadesDaFigura(QTabWidget):
         self.estado = Segmentado([self.tr("Ligado"), self.tr("Congelado")], icones=["link", "cadeado"])
         self.estado.setToolTip(self.tr("Ligado: acompanha a vista. Congelado: guarda a vista e a janela de agora."))
         self.estado.setObjectName("estado_do_painel")
-        self.estado.escolhaMudou.connect(lambda i: self.painel is not None and self.congelarPedido.emit(
-            self.painel.id, i == 1))
+        self.estado.escolhaMudou.connect(
+            lambda i: self.painel is not None and self.congelarPedido.emit(self.painel.id, i == 1)
+        )
         self.rotulo = QLineEdit()
         self.rotulo.setObjectName("rotulo_do_painel")
         self.rotulo.editingFinished.connect(self._rotulo)
@@ -231,13 +272,18 @@ class PropriedadesDaFigura(QTabWidget):
         rotulo.addWidget(self.sem_rotulo)
         self.imagem = Botao(self.tr("Imagem…"), "secundario", "imagem")
         self.imagem.setObjectName("imagem_do_painel")
-        self.imagem.setToolTip(self.tr("Uma foto da bancada ou o esquema do circuito como o painel, ao lado dos "
-                                       "gráficos (o pacote reproduzível ainda não leva a imagem)"))
+        self.imagem.setToolTip(
+            self.tr(
+                "Uma foto da bancada ou o esquema do circuito como o painel, ao lado dos "
+                "gráficos (o pacote reproduzível ainda não leva a imagem)"
+            )
+        )
         self.imagem.clicked.connect(lambda: self.painel is not None and self.imagemPedida.emit(self.painel.id, True))
         self.sem_imagem = Botao(self.tr("Tirar a imagem"), "fantasma", "x")
         self.sem_imagem.setObjectName("tirar_a_imagem")
-        self.sem_imagem.clicked.connect(lambda: self.painel is not None and self.imagemPedida.emit(self.painel.id,
-                                                                                                   False))
+        self.sem_imagem.clicked.connect(
+            lambda: self.painel is not None and self.imagemPedida.emit(self.painel.id, False)
+        )
         imagem = QHBoxLayout()
         imagem.addWidget(self.imagem)
         imagem.addWidget(self.sem_imagem)
@@ -245,28 +291,42 @@ class PropriedadesDaFigura(QTabWidget):
         self.tirar = Botao(self.tr("Tirar o painel"), "fantasma", "x")
         self.tirar.setObjectName("tirar_o_painel")
         self.tirar.clicked.connect(self._tirar)
-        self.sem_painel = QLabel(self.tr("Escolha um painel na página (o clique nele) para ver os eixos, os traços, o "
-                                         "inset e as anotações dele."))
+        self.sem_painel = QLabel(
+            self.tr(
+                "Escolha um painel na página (o clique nele) para ver os eixos, os traços, o inset e as anotações dele."
+            )
+        )
         self.sem_painel.setObjectName("rotulo_da_propriedade")
         self.sem_painel.setWordWrap(True)
         self._colunas["painel"].addWidget(self.sem_painel)
         self.coluna = self._colunas["painel"]
-        self.secao_do_painel = self._secao(self.titulo_do_painel, [
-            (self.tr("Vista"), self.vista), (self.tr("Estado"), self.estado), (self.tr("Rótulo"), rotulo),
-            (self.tr("Imagem"), imagem), ("", self.tirar)])
+        self.secao_do_painel = self._secao(
+            self.titulo_do_painel,
+            [
+                (self.tr("Vista"), self.vista),
+                (self.tr("Estado"), self.estado),
+                (self.tr("Rótulo"), rotulo),
+                (self.tr("Imagem"), imagem),
+                ("", self.tirar),
+            ],
+        )
         self.secao_dos_textos = SecaoDosTextos(self._tentar)
         self.secao_dos_eixos = SecaoDosEixos(self._tentar)
         self.secao_da_legenda = SecaoDaLegenda(self._tentar)
         self.secao_dos_tracos = SecaoDosTracos(self._tentar)
         self.secao_do_inset = SecaoDoInset(self._tentar)
         self.secao_das_anotacoes = SecaoDasAnotacoes(self._tentar)
-        for secao_do_painel in (self.secao_dos_textos, self.secao_dos_eixos, self.secao_da_legenda,
-                                self.secao_dos_tracos):
+        for secao_do_painel in (
+            self.secao_dos_textos,
+            self.secao_dos_eixos,
+            self.secao_da_legenda,
+            self.secao_dos_tracos,
+        ):
             self._colunas["painel"].addWidget(secao_do_painel)
         for secao_do_painel in (self.secao_do_inset, self.secao_das_anotacoes):
             self._colunas["elemento"].addWidget(secao_do_painel)
 
-        for caixa in (self.modelo, self.familia, self.vista):          # os nomes longos não alargam o painel
+        for caixa in (self.modelo, self.familia, self.vista):  # os nomes longos não alargam o painel
             caixa.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
             caixa.setMinimumContentsLength(10)
 
@@ -352,7 +412,7 @@ class PropriedadesDaFigura(QTabWidget):
             self.eixo_y.setChecked(figura.eixos_y_compartilhados)
             self.vao.setValue(figura.vao_mm or 0.0)
             self.prancheta.setChecked(figura.livre)
-            for campo in (self.vao, self.eixo_x, self.eixo_y):        # a prancheta não tem vão nem eixos juntos
+            for campo in (self.vao, self.eixo_x, self.eixo_y):  # a prancheta não tem vão nem eixos juntos
                 campo.setEnabled(not figura.livre)
             self._mostrar_o_painel(figura)
         finally:
@@ -361,8 +421,14 @@ class PropriedadesDaFigura(QTabWidget):
 
     @property
     def _secoes_do_painel(self):
-        return (self.secao_dos_textos, self.secao_dos_eixos, self.secao_da_legenda, self.secao_dos_tracos,
-                self.secao_do_inset, self.secao_das_anotacoes)
+        return (
+            self.secao_dos_textos,
+            self.secao_dos_eixos,
+            self.secao_da_legenda,
+            self.secao_dos_tracos,
+            self.secao_do_inset,
+            self.secao_das_anotacoes,
+        )
 
     def definir_eixos(self, eixos: dict[str, EixosDoPainel]) -> None:
         """Os eixos do último desenho: os limites e os nomes automáticos que os campos vazios mostram, e de onde o
@@ -401,12 +467,15 @@ class PropriedadesDaFigura(QTabWidget):
         self.vista.setCurrentIndex(max(0, self.vista.findData(p.vista)))
         self.estado.escolher(1 if p.congelado is not None else 0)
         ligada_existe = p.vista in {v[0] for v in self._vistas}
-        self.estado.habilitar(0, ligada_existe or p.congelado is None,
-                              self.tr("A vista de onde ele veio foi fechada"))
+        self.estado.habilitar(0, ligada_existe or p.congelado is None, self.tr("A vista de onde ele veio foi fechada"))
         tipo = next((v[2] for v in self._vistas if v[0] == p.vista), None)
-        self.estado.habilitar(1, p.congelado is not None or (p.vista is not None and tipo == "tempo"),
-                              self.tr("Congelar chega primeiro à vista de tempo") if p.vista is not None
-                              else self.tr("Escolha a vista antes"))
+        self.estado.habilitar(
+            1,
+            p.congelado is not None or (p.vista is not None and tipo == "tempo"),
+            self.tr("Congelar chega primeiro à vista de tempo")
+            if p.vista is not None
+            else self.tr("Escolha a vista antes"),
+        )
         self.rotulo.setText(p.rotulo or "")
         self.rotulo.setPlaceholderText(automatico or self.tr("automático"))
         self.rotulo.setEnabled(p.rotulo != "")
@@ -440,8 +509,10 @@ class PropriedadesDaFigura(QTabWidget):
 
     def _modelo(self, _indice: int) -> None:
         id_ = self.modelo.currentData()
-        self._tentar(lambda: fig.trocar_modelo(self.figura, id_),
-                     self.tr("Trocar a página para {}").format(self.modelo.currentText()))
+        self._tentar(
+            lambda: fig.trocar_modelo(self.figura, id_),
+            self.tr("Trocar a página para {}").format(self.modelo.currentText()),
+        )
 
     def _altura(self, valor: float) -> None:
         self._tentar(lambda: self.figura.com(altura_mm=valor), self.tr("Mudar a altura"), juntar=True)
@@ -450,13 +521,17 @@ class PropriedadesDaFigura(QTabWidget):
         self._tentar(lambda: self.figura.com(idioma=IDIOMAS[indice]), self.tr("Mudar os números"))
 
     def _grade(self, _valor: int) -> None:
-        self._tentar(lambda: self.figura.com(linhas=self.linhas.value(), colunas=self.colunas.value()),
-                     self.tr("Mudar a grade"))
+        self._tentar(
+            lambda: self.figura.com(linhas=self.linhas.value(), colunas=self.colunas.value()), self.tr("Mudar a grade")
+        )
 
     def _eixos(self, _marcado: bool) -> None:
-        self._tentar(lambda: self.figura.com(eixos_x_compartilhados=self.eixo_x.isChecked(),
-                                             eixos_y_compartilhados=self.eixo_y.isChecked()),
-                     self.tr("Mudar os eixos juntos"))
+        self._tentar(
+            lambda: self.figura.com(
+                eixos_x_compartilhados=self.eixo_x.isChecked(), eixos_y_compartilhados=self.eixo_y.isChecked()
+            ),
+            self.tr("Mudar os eixos juntos"),
+        )
 
     def _vista(self, _indice: int) -> None:
         if self.painel is None:
@@ -465,8 +540,10 @@ class PropriedadesDaFigura(QTabWidget):
         if id_ == self.painel.vista and self.painel.congelado is None:
             return
         painel = replace(self.painel, vista=id_, congelado=None, limites_x=None, imagem="")
-        self._tentar(lambda: fig.trocar_painel(self.figura, painel), self.tr("Ligar o painel a {}").format(
-            self.vista.currentText()) if id_ else self.tr("Esvaziar o painel"))
+        self._tentar(
+            lambda: fig.trocar_painel(self.figura, painel),
+            self.tr("Ligar o painel a {}").format(self.vista.currentText()) if id_ else self.tr("Esvaziar o painel"),
+        )
 
     def _rotulo(self, *_a) -> None:
         if self.painel is None or self._enchendo:

@@ -17,8 +17,10 @@ SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
 
 
 def _como_python(*argv: str, entrada: str | None = None) -> subprocess.CompletedProcess:
-    codigo = (f"import sys; sys.path.insert(0, {str(SCRIPTS)!r}); from sh_placa.como_python import rodar; "
-              f"sys.exit(rodar({list(argv)!r}))")
+    codigo = (
+        f"import sys; sys.path.insert(0, {str(SCRIPTS)!r}); from sh_placa.como_python import rodar; "
+        f"sys.exit(rodar({list(argv)!r}))"
+    )
     return subprocess.run([sys.executable, "-c", codigo], input=entrada, capture_output=True, text=True, timeout=60)
 
 
@@ -30,8 +32,10 @@ def test_menos_c_com_os_argumentos():
 
 def test_o_codigo_pelo_stdin_e_o_main_de_verdade():
     """O agente vai pelo stdin (``python3 - comando``); uma classe do código acha o módulo dela (a dataclass)."""
-    codigo = ("import sys\nfrom dataclasses import dataclass\n@dataclass\nclass A:\n    x: int\n"
-              "print(sys.argv, A(3), __name__)\n")
+    codigo = (
+        "import sys\nfrom dataclasses import dataclass\n@dataclass\nclass A:\n    x: int\n"
+        "print(sys.argv, A(3), __name__)\n"
+    )
     r = _como_python("-u", "-I", "-", "estado", entrada=codigo)
     assert r.returncode == 0, r.stderr
     assert r.stdout.strip() == "['-', 'estado'] A(x=3) __main__"

@@ -31,6 +31,7 @@ def no_estilo(rc: Mapping):
     do pacote reproduzível refaz a figura num processo limpo, e o ``supraharmonicos/plotagem.py``, importado, muda o
     ``agg.path.chunksize`` do processo inteiro."""
     from matplotlib import rc_context  # sob demanda (EST-04): importar o desenho não carrega o Matplotlib
+
     with TRAVA_DO_MATPLOTLIB, rc_context({**estilo_de_partida(), **rc}):
         yield
 
@@ -72,12 +73,12 @@ class PaginaDesenhada:
     mpl: FiguraDoMatplotlib
     rc: dict = field(default_factory=dict)
     paineis: dict[str, tuple[float, float, float, float]] = field(default_factory=dict)
-    curvas: list = field(default_factory=list)          # as linhas dos dados (rasterizá-las, na exportação)
+    curvas: list = field(default_factory=list)  # as linhas dos dados (rasterizá-las, na exportação)
     eixos: dict[str, EixosDoPainel] = field(default_factory=dict)
-    grupos: dict[str, list] = field(default_factory=dict)              # os eixos do Matplotlib de cada painel
-    celulas: dict[str, tuple[int, int, int, int]] = field(default_factory=dict)   # (linha, coluna, linhas, colunas)
+    grupos: dict[str, list] = field(default_factory=dict)  # os eixos do Matplotlib de cada painel
+    celulas: dict[str, tuple[int, int, int, int]] = field(default_factory=dict)  # (linha, coluna, linhas, colunas)
     grade: tuple[int, int] = (1, 1)
-    aviso_do_latex: str = ""            # o LaTeX de verdade pedido e não usado: por quê (a figura saiu pelo mathtext)
+    aviso_do_latex: str = ""  # o LaTeX de verdade pedido e não usado: por quê (a figura saiu pelo mathtext)
 
     def elementos(self) -> list:
         """O mapa da página (``dados/mapa_da_pagina.py``): o que o mouse escolhe, arrasta e edita, depois de

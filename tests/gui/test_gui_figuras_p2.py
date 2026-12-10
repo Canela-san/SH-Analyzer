@@ -33,15 +33,15 @@ def _grade(**campos) -> Figura:
 
 def test_a_celula_soltar_a_vista_levar_e_esticar_os_paineis():
     f = _grade(pesos_das_colunas=(3.0, 1.0))
-    assert edicao.celula_em(f, 0.7, 0.2) == (0, 0) and edicao.celula_em(f, 0.8, 0.9) == (1, 1)   # pelos pesos
-    assert edicao.celula_em(f, 1.5, -1.0) == (0, 1)                                              # na borda
+    assert edicao.celula_em(f, 0.7, 0.2) == (0, 0) and edicao.celula_em(f, 0.8, 0.9) == (1, 1)  # pelos pesos
+    assert edicao.celula_em(f, 1.5, -1.0) == (0, 1)  # na borda
     # A vista num painel troca a dele (os limites, que eram da outra, saem); numa célula vazia, um painel novo.
     m = edicao.soltar_vista(f, "v3", (0, 0), "novo")
     a = next(p for p in m.figura.paineis if p.id == "a")
     assert (a.vista, a.limites_x) == ("v3", None) and len(m.figura.paineis) == 2
     m = edicao.soltar_vista(f, "v3", (1, 0), "novo")
     assert next(p for p in m.figura.paineis if p.id == "novo") == Painel("novo", 1, 0, vista="v3")
-    assert edicao.soltar_vista(f, "v1", (0, 0), "x") is None                                     # a mesma vista
+    assert edicao.soltar_vista(f, "v1", (0, 0), "x") is None  # a mesma vista
     # Um painel sobre o outro: trocam de lugar; numa célula vazia: vai para lá.
     m = edicao.levar_painel(f, "a", (0, 1))
     assert {p.id: (p.linha, p.coluna) for p in m.figura.paineis} == {"a": (0, 1), "b": (0, 0)}
@@ -57,9 +57,17 @@ def test_a_celula_soltar_a_vista_levar_e_esticar_os_paineis():
 
 def test_esconder_e_voltar_ao_automatico():
     nota = Anotacao("n", "texto", 0.1, 1.0, texto="pico")
-    painel = Painel("a", vista="v1", rotulo="(x)", nome_x="Tempo", legenda="sup_dir", limites_y=(0.0, 2.0),
-                    inset=Inset((0.1, 0.2), (0.0, 1.0)), tracos=(("t1", EstiloDoTraco(cor="#ff0000")),),
-                    deslocamentos=(("rotulo", 3.0, 0.0),))
+    painel = Painel(
+        "a",
+        vista="v1",
+        rotulo="(x)",
+        nome_x="Tempo",
+        legenda="sup_dir",
+        limites_y=(0.0, 2.0),
+        inset=Inset((0.1, 0.2), (0.0, 1.0)),
+        tracos=(("t1", EstiloDoTraco(cor="#ff0000")),),
+        deslocamentos=(("rotulo", 3.0, 0.0),),
+    )
     f = Figura("f", "F", "ieee_1", paineis=(painel,))
 
     def e(tipo, chave=""):
@@ -101,8 +109,9 @@ def test_o_menu_do_clique_direito_na_pagina(janela, qtbot, tmp_path):  # noqa: F
     # O clique direito escolhe o elemento e pede o menu dele.
     with qtbot.waitSignal(folha.menuPedido) as pedido:
         ponto = folha.retangulo(legenda).center().toPoint()
-        QApplication.sendEvent(folha, QContextMenuEvent(QContextMenuEvent.Reason.Mouse, ponto,
-                                                        folha.mapToGlobal(ponto)))
+        QApplication.sendEvent(
+            folha, QContextMenuEvent(QContextMenuEvent.Reason.Mouse, ponto, folha.mapToGlobal(ponto))
+        )
     assert pedido.args[0] == legenda and pedido.args[1] == painel and folha.elemento == legenda
     acoes = _menu(area, legenda, painel)
     assert list(acoes) == ["O estilo…", "Esconder", "Como na vista", "Ir para a vista"]
@@ -128,10 +137,12 @@ def _soltar(folha, vista_id: str, ponto: QPointF):
     dados = dados_da_vista(vista_id)
     assert vista_dos_dados(dados) == vista_id
     acao = Qt.DropAction.CopyAction
-    QApplication.sendEvent(folha, QDragEnterEvent(ponto.toPoint(), acao, dados, Qt.MouseButton.LeftButton,
-                                                  Qt.KeyboardModifier.NoModifier))
-    QApplication.sendEvent(folha, QDropEvent(ponto, acao, dados, Qt.MouseButton.LeftButton,
-                                             Qt.KeyboardModifier.NoModifier))
+    QApplication.sendEvent(
+        folha, QDragEnterEvent(ponto.toPoint(), acao, dados, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+    )
+    QApplication.sendEvent(
+        folha, QDropEvent(ponto, acao, dados, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+    )
 
 
 def test_arrastar_a_vista_e_os_paineis_na_pagina(janela, qtbot, tmp_path):  # noqa: F811
@@ -168,7 +179,7 @@ def test_a_regua_e_o_zoom_da_pagina(janela, qtbot, tmp_path):  # noqa: F811
     area = _figura_com_dois_tracos(janela, qtbot, tmp_path)
     pagina = area.pagina
     assert pagina.coluna_mm == area.figura.pagina.largura_mm and pagina.regua
-    assert not pagina.folha.parentWidget().grab().isNull()           # a régua pinta (com a coluna da revista)
+    assert not pagina.folha.parentWidget().grab().isNull()  # a régua pinta (com a coluna da revista)
     pagina.botao_regua.setChecked(False)
     assert not pagina.regua
     pagina.botao_regua.setChecked(True)
@@ -179,15 +190,25 @@ def test_a_regua_e_o_zoom_da_pagina(janela, qtbot, tmp_path):  # noqa: F811
     assert folha.elemento_em(fora.x(), fora.y(), tipos=("eixo",)) is None
 
     def roda():
-        QApplication.sendEvent(folha, QWheelEvent(fora, folha.mapToGlobal(fora), QPoint(0, 0), QPoint(0, 120),
-                                                  Qt.MouseButton.NoButton, Qt.KeyboardModifier.ControlModifier,
-                                                  Qt.ScrollPhase.NoScrollPhase, False))
+        QApplication.sendEvent(
+            folha,
+            QWheelEvent(
+                fora,
+                folha.mapToGlobal(fora),
+                QPoint(0, 0),
+                QPoint(0, 120),
+                Qt.MouseButton.NoButton,
+                Qt.KeyboardModifier.ControlModifier,
+                Qt.ScrollPhase.NoScrollPhase,
+                False,
+            ),
+        )
 
     _redesenhada(qtbot, area, roda)
     assert not pagina.caber and pagina.escala == pytest.approx(antes * 1.2)
     assert pagina.zoom.text() == f"{round(antes * 120)} %"
-    _redesenhada(qtbot, area, lambda: pagina.definir_caber(False))         # o tamanho real: 100 %
+    _redesenhada(qtbot, area, lambda: pagina.definir_caber(False))  # o tamanho real: 100 %
     assert pagina.escala == 1.0 and pagina.zoom.text().endswith("tamanho real")
     for _ in range(12):
         pagina.ampliar(-1)
-    assert pagina.escala == pytest.approx(0.25)                            # o mínimo
+    assert pagina.escala == pytest.approx(0.25)  # o mínimo

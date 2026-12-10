@@ -40,7 +40,7 @@ from ...modelo.objetos import novo_id
 from ...tema.icones import IconeDoTema
 from .secoes import CampoDeTexto, CampoDoLimite, Tentar, mostrar_linha, secao
 
-FRACAO_DO_INSET = 0.1                 # o trecho de um inset novo: um décimo do x, no meio
+FRACAO_DO_INSET = 0.1  # o trecho de um inset novo: um décimo do x, no meio
 
 
 def _interpolar(limites: tuple[float, float], fracao: float, log: bool) -> float:
@@ -94,16 +94,18 @@ class SecaoDoInset(_DoPainel):
         self.canto.setObjectName("inset_canto")
         for id_, nome in fig.CANTOS.items():
             self.canto.addItem(self.tr(nome), id_)
-        self.canto.activated.connect(lambda _i: self._mudar(self.tr("Mudar o canto do inset"),
-                                                            canto=self.canto.currentData()))
+        self.canto.activated.connect(
+            lambda _i: self._mudar(self.tr("Mudar o canto do inset"), canto=self.canto.currentData())
+        )
         self.tamanho = QSpinBox()
         self.tamanho.setObjectName("inset_tamanho")
         self.tamanho.setRange(round(fig.TAMANHO_DO_INSET[0] * 100), round(fig.TAMANHO_DO_INSET[1] * 100))
         self.tamanho.setSuffix(" %")
         self.tamanho.setKeyboardTracking(False)
         self.tamanho.setFixedWidth(84)
-        self.tamanho.valueChanged.connect(lambda v: self._mudar(self.tr("Mudar o tamanho do inset"), True,
-                                                                tamanho=v / 100))
+        self.tamanho.valueChanged.connect(
+            lambda v: self._mudar(self.tr("Mudar o tamanho do inset"), True, tamanho=v / 100)
+        )
         self.faixa = QComboBox()
         self.faixa.setObjectName("inset_faixa")
         self.faixa.activated.connect(lambda i: self._mudar(self.tr("Mudar a faixa do inset"), faixa=i))
@@ -118,9 +120,17 @@ class SecaoDoInset(_DoPainel):
             caixa.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
             caixa.setMinimumContentsLength(8)
         self.campos = (self.de, self.ate, self.y0, self.y1, self.canto, self.tamanho, self.faixa, self.ligacoes)
-        self.quadro = secao(self.tr("Inset"), [
-            ("", self.ligado), (self.tr("Trecho"), trecho), (self.tr("y"), y), (self.tr("Canto"), self.canto),
-            (self.tr("Tamanho"), tamanho), (self.tr("Faixa"), self.faixa)])
+        self.quadro = secao(
+            self.tr("Inset"),
+            [
+                ("", self.ligado),
+                (self.tr("Trecho"), trecho),
+                (self.tr("y"), y),
+                (self.tr("Canto"), self.canto),
+                (self.tr("Tamanho"), tamanho),
+                (self.tr("Faixa"), self.faixa),
+            ],
+        )
         self._coluna(self.quadro)
 
     def mostrar(self, figura: Figura, painel: Painel, eixos: EixosDoPainel | None) -> None:
@@ -169,8 +179,10 @@ class SecaoDoInset(_DoPainel):
         if self.eixos is None:
             return
         meio, log = 0.5, self.eixos.log
-        trecho = (_interpolar(self.eixos.x, meio - FRACAO_DO_INSET / 2, log),
-                  _interpolar(self.eixos.x, meio + FRACAO_DO_INSET / 2, log))
+        trecho = (
+            _interpolar(self.eixos.x, meio - FRACAO_DO_INSET / 2, log),
+            _interpolar(self.eixos.x, meio + FRACAO_DO_INSET / 2, log),
+        )
         self._trocar(Inset(trecho), self.tr("Pôr um inset"))
 
     def _mudar(self, texto: str, juntar: bool = False, **campos) -> None:
@@ -193,7 +205,7 @@ class SecaoDoInset(_DoPainel):
     def _y(self) -> None:
         a, b = self.y0.limite, self.y1.limite
         if (a is None) != (b is None):
-            return                                      # falta a outra ponta
+            return  # falta a outra ponta
         if a is not None and not a < b:
             self.y1.marcar_invalido(self.tr("O fim tem de ser maior que o começo"))
             return
@@ -219,7 +231,7 @@ class SecaoDasAnotacoes(_DoPainel):
         menu = QMenu(self.por)
         self.acoes_de_por = {}
         for tipo, nome in TIPOS.items():
-            if tipo in ("desenho", "medida"):        # o desenho à mão livre e a medida se fazem na Análise
+            if tipo in ("desenho", "medida"):  # o desenho à mão livre e a medida se fazem na Análise
                 continue
             self.acoes_de_por[tipo] = menu.addAction(self.tr(nome), lambda t=tipo: self.nova(t))
         self.por.setMenu(menu)
@@ -254,15 +266,25 @@ class SecaoDasAnotacoes(_DoPainel):
         self.faixa.setObjectName("faixa_da_anotacao")
         self.faixa.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.faixa.setMinimumContentsLength(8)
-        self.faixa.activated.connect(lambda _i: self._mudar(self.tr("Mudar a faixa da anotação"),
-                                                            faixa=self.faixa.currentData()))
+        self.faixa.activated.connect(
+            lambda _i: self._mudar(self.tr("Mudar a faixa da anotação"), faixa=self.faixa.currentData())
+        )
         self.dica = QLabel()
         self.dica.setObjectName("rotulo_da_propriedade")
         self.dica.setWordWrap(True)
         self.campos = (self.texto, self.x0, self.x1, self.y0, self.y1, self.faixa, self.tirar)
-        self.quadro = secao(self.tr("Anotações"), [
-            ("", self.lista), ("", botoes), (self.tr("Texto"), self.texto), (self.tr("x"), x), (self.tr("y"), y),
-            (self.tr("Faixa"), self.faixa), ("", self.dica)])
+        self.quadro = secao(
+            self.tr("Anotações"),
+            [
+                ("", self.lista),
+                ("", botoes),
+                (self.tr("Texto"), self.texto),
+                (self.tr("x"), x),
+                (self.tr("y"), y),
+                (self.tr("Faixa"), self.faixa),
+                ("", self.dica),
+            ],
+        )
         self._coluna(self.quadro)
 
     @property
@@ -287,9 +309,11 @@ class SecaoDasAnotacoes(_DoPainel):
                 acao.setEnabled(eixos is not None)
             self.por.setEnabled(eixos is not None)
             mostrar_linha(self.quadro, self.faixa, len(self._faixas()) > 1)
-            self.dica.setText(self.tr("As anotações são da vista: aparecem também na Análise.")
-                              if painel.congelado is None else
-                              self.tr("As anotações da cópia congelada da vista."))
+            self.dica.setText(
+                self.tr("As anotações são da vista: aparecem também na Análise.")
+                if painel.congelado is None
+                else self.tr("As anotações da cópia congelada da vista.")
+            )
         finally:
             self._enchendo = False
         self._mostrar_a_escolhida()
@@ -313,9 +337,14 @@ class SecaoDasAnotacoes(_DoPainel):
             for campo in (self.y0, self.y1):
                 campo.unidade = unidade_y
             frequencia = self.eixos is not None and self.eixos.tipo == "espectro"
-            self.texto.definir(a.texto or None, texto_da_cota(a, frequencia=frequencia,
-                                                              separador=self.figura.separador_decimal)
-                               if a.tipo == "cota" else MEDIDAS[a.medida] if a.tipo == "medida" else "")
+            self.texto.definir(
+                a.texto or None,
+                texto_da_cota(a, frequencia=frequencia, separador=self.figura.separador_decimal)
+                if a.tipo == "cota"
+                else MEDIDAS[a.medida]
+                if a.tipo == "medida"
+                else "",
+            )
             self.x0.definir_valor(a.x0)
             self.y0.definir_valor(a.y0)
             com_x1, com_y1 = a.x1 is not None, a.y1 is not None
@@ -328,7 +357,7 @@ class SecaoDasAnotacoes(_DoPainel):
             if com_y1:
                 self.y1.definir_valor(a.y1)
             self.y0.setEnabled(a.tipo not in ("regiao", "desenho"))
-            self.x0.setEnabled(a.tipo != "desenho")          # o desenho se move inteiro, na Análise
+            self.x0.setEnabled(a.tipo != "desenho")  # o desenho se move inteiro, na Análise
             self.faixa.clear()
             for numero, _limites, unidade, nome in faixas:
                 self.faixa.addItem(f"{nome} ({unidade})" if unidade else nome, numero)
@@ -355,15 +384,17 @@ class SecaoDasAnotacoes(_DoPainel):
         def em_y(f):
             return y0 + f * (y1 - y0)
 
-        criar = {"texto": lambda: Anotacao(novo_id(), "texto", em_x(0.05), em_y(0.85), texto=self.tr("Texto")),
-                 "seta": lambda: Anotacao(novo_id(), "seta", em_x(0.5), em_y(0.5), em_x(0.65), em_y(0.8)),
-                 "regiao": lambda: Anotacao(novo_id(), "regiao", em_x(0.4), 0.0, em_x(0.6)),
-                 "cota": lambda: Anotacao(novo_id(), "cota", em_x(0.3), em_y(0.15), em_x(0.5)),
-                 "linha": lambda: Anotacao(novo_id(), "linha", em_x(0.3), em_y(0.3), em_x(0.6), em_y(0.7)),
-                 "retangulo": lambda: Anotacao(novo_id(), "retangulo", em_x(0.4), em_y(0.4), em_x(0.6), em_y(0.7)),
-                 "elipse": lambda: Anotacao(novo_id(), "elipse", em_x(0.4), em_y(0.4), em_x(0.6), em_y(0.7)),
-                 "nivel": lambda: Anotacao(novo_id(), "nivel", em_x(0.05), em_y(0.8)),
-                 "marcador": lambda: Anotacao(novo_id(), "marcador", em_x(0.5), em_y(0.5))}
+        criar = {
+            "texto": lambda: Anotacao(novo_id(), "texto", em_x(0.05), em_y(0.85), texto=self.tr("Texto")),
+            "seta": lambda: Anotacao(novo_id(), "seta", em_x(0.5), em_y(0.5), em_x(0.65), em_y(0.8)),
+            "regiao": lambda: Anotacao(novo_id(), "regiao", em_x(0.4), 0.0, em_x(0.6)),
+            "cota": lambda: Anotacao(novo_id(), "cota", em_x(0.3), em_y(0.15), em_x(0.5)),
+            "linha": lambda: Anotacao(novo_id(), "linha", em_x(0.3), em_y(0.3), em_x(0.6), em_y(0.7)),
+            "retangulo": lambda: Anotacao(novo_id(), "retangulo", em_x(0.4), em_y(0.4), em_x(0.6), em_y(0.7)),
+            "elipse": lambda: Anotacao(novo_id(), "elipse", em_x(0.4), em_y(0.4), em_x(0.6), em_y(0.7)),
+            "nivel": lambda: Anotacao(novo_id(), "nivel", em_x(0.05), em_y(0.8)),
+            "marcador": lambda: Anotacao(novo_id(), "marcador", em_x(0.5), em_y(0.5)),
+        }
         a = replace(criar[tipo](), faixa=numero)
         self._trocar(self.anotacoes + (a,), self.tr("Pôr uma anotação ({})").format(TIPOS[tipo].lower()))
         ids = [b.id for b in self.anotacoes]

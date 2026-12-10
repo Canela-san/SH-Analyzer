@@ -13,17 +13,17 @@ conhece, e a primeira conexão sugere trocá-la (docs/gui-plan.md, 11.3)."""
 def _host_e_porta(texto: str, porta: int) -> tuple[str, int]:
     """O host e a porta de ``host``, ``host:porta``, ``[IPv6]`` ou ``[IPv6]:porta`` (a porta escrita vale mais que
     ``porta``); um IPv6 sem colchetes tem vários ':' e fica inteiro."""
-    if texto.startswith("["):                       # [IPv6]:porta
+    if texto.startswith("["):  # [IPv6]:porta
         fim = texto.find("]")
         if fim < 0:
             raise ValueError("falta o ] do endereço IPv6")
-        host, resto = texto[1:fim], texto[fim + 1:]
+        host, resto = texto[1:fim], texto[fim + 1 :]
         if resto:
             if not resto.startswith(":"):
                 raise ValueError(f"o que vem depois do endereço não é uma porta: {resto!r}")
             porta = _porta(resto[1:])
         return host, porta
-    if texto.count(":") == 1:                       # host:porta (um IPv6 sem colchetes tem vários ':')
+    if texto.count(":") == 1:  # host:porta (um IPv6 sem colchetes tem vários ':')
         host, numero = texto.split(":")
         return host, _porta(numero)
     return texto, porta
@@ -47,8 +47,12 @@ class Destino:
         return self.conta if self.salto is None else f"{self.conta} (pelo salto {self.salto})"
 
     def para_dict(self) -> dict:
-        return {"host": self.host, "porta": self.porta, "usuario": self.usuario,
-                "salto": self.salto.para_dict() if self.salto is not None else None}
+        return {
+            "host": self.host,
+            "porta": self.porta,
+            "usuario": self.usuario,
+            "salto": self.salto.para_dict() if self.salto is not None else None,
+        }
 
     @classmethod
     def de_texto(cls, texto: str, porta: int = 22, usuario: str = "debian", salto: Destino | None = None) -> Destino:

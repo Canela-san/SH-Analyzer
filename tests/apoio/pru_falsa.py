@@ -29,19 +29,36 @@ from pathlib import Path
 import numpy as np
 from compilar_ler_adc import FIRMWARE, SANITIZERS, compilar
 
-SHARED_RAM = 0x4A310000                 # PRU_SHARED_RAM_PHYS
-DDR = 0x9F000000                        # DDR_RESERVED_PHYS
-AMOSTRAS_POR_BLOCO = 1048576            # SAMPLES_PER_BUFFER: o máximo, e o bloco quando o ARM não pede outro
+SHARED_RAM = 0x4A310000  # PRU_SHARED_RAM_PHYS
+DDR = 0x9F000000  # DDR_RESERVED_PHYS
+AMOSTRAS_POR_BLOCO = 1048576  # SAMPLES_PER_BUFFER: o máximo, e o bloco quando o ARM não pede outro
 BYTES_POR_BUFFER = 2 * AMOSTRAS_POR_BLOCO
-AINDA_NAO_INICIOU = 0xFFFFFFFF          # PRU_AINDA_NAO_INICIOU
+AINDA_NAO_INICIOU = 0xFFFFFFFF  # PRU_AINDA_NAO_INICIOU
 
 # struct shared_control (firmware/memoria_pru.h); tests/firmware/test_contrato_firmware.py confere os offsets.
 CAMPOS = {
-    "sample_period_ticks": 0, "active_buffer": 4, "buffer_0_ready": 8, "buffer_1_ready": 12, "buffer_0_addr": 16,
-    "buffer_1_addr": 20, "config_ready": 24, "auto_seq_mask": 28, "range_sel": 32, "amostras_atrasadas": 36,
-    "buffers_sobrescritos": 40, "quadros_preambulo_ruim": 44, "atraso_cs_setup": 48, "atraso_cs_hold": 52,
-    "atraso_cs_alto": 56, "folga_minima_ciclos": 60, "atraso_maximo_ciclos": 64, "ciclos_rebase": 68,
-    "versao_protocolo_pru": 72, "modo_spi": 76, "divergencias_fase_a": 80, "divergencias_fase_c": 84,
+    "sample_period_ticks": 0,
+    "active_buffer": 4,
+    "buffer_0_ready": 8,
+    "buffer_1_ready": 12,
+    "buffer_0_addr": 16,
+    "buffer_1_addr": 20,
+    "config_ready": 24,
+    "auto_seq_mask": 28,
+    "range_sel": 32,
+    "amostras_atrasadas": 36,
+    "buffers_sobrescritos": 40,
+    "quadros_preambulo_ruim": 44,
+    "atraso_cs_setup": 48,
+    "atraso_cs_hold": 52,
+    "atraso_cs_alto": 56,
+    "folga_minima_ciclos": 60,
+    "atraso_maximo_ciclos": 64,
+    "ciclos_rebase": 68,
+    "versao_protocolo_pru": 72,
+    "modo_spi": 76,
+    "divergencias_fase_a": 80,
+    "divergencias_fase_c": 84,
     "amostras_por_buffer": 88,
 }
 
@@ -61,19 +78,27 @@ CAMINHOS_FALSOS = r"""
 IOMEM = "4a310000-4a312fff : 4a300000.pruss shrdram\n80000000-9effffff : System RAM\n"
 PINOS = {"P9_31": "pruout", "P9_29": "pruout", "P9_30": "pruin", "P9_28": "pruout"}
 
+
 def versao_do_protocolo() -> int:
     """VERSAO_PROTOCOLO_PRU de memoria_pru.h: a que a PRU de verdade publica."""
     import re
+
     return int(re.search(r"#define\s+VERSAO_PROTOCOLO_PRU\s+(\d+)", (FIRMWARE / "memoria_pru.h").read_text()).group(1))
 
 
 def compilar_ler_adc(pasta: Path) -> Path:
     """O ler_adc de verdade, com os caminhos da placa vindos do ambiente (FALSO_*). Com SHAN_SANITIZERS=1 (o
     scripts/ci.sh firmware), com o AddressSanitizer e o UndefinedBehaviorSanitizer: um achado derruba o programa."""
-    (pasta / "caminhos_falsos.h").write_text(CAMINHOS_FALSOS, encoding="utf-8")       # em todos os módulos
-    return compilar(pasta, FIRMWARE / "ler_adc.c", "-O1", "-include", str(pasta / "caminhos_falsos.h"),
-                    '-DVERSAO_FIRMWARE="teste-placa-falsa"',
-                    *(SANITIZERS if os.environ.get("SHAN_SANITIZERS") == "1" else []))
+    (pasta / "caminhos_falsos.h").write_text(CAMINHOS_FALSOS, encoding="utf-8")  # em todos os módulos
+    return compilar(
+        pasta,
+        FIRMWARE / "ler_adc.c",
+        "-O1",
+        "-include",
+        str(pasta / "caminhos_falsos.h"),
+        '-DVERSAO_FIRMWARE="teste-placa-falsa"',
+        *(SANITIZERS if os.environ.get("SHAN_SANITIZERS") == "1" else []),
+    )
 
 
 def bloco_esperado(k: int, satura: bool = False, n: int = AMOSTRAS_POR_BLOCO) -> np.ndarray:
@@ -89,26 +114,26 @@ class PruFalsa(threading.Thread):
     """A PRU do outro lado do ``/dev/mem`` falso. Liga com ``start()``; ``parar()`` no fim do teste."""
 
     mem: Path
-    intervalo_s: float = 0.03               # tempo para "encher" um bloco
-    versao: int | None = None               # a versão do protocolo que ela publica (None = a do memoria_pru.h)
-    responde: bool = True                   # False: nunca avisa que está pronta (firmware antigo, PRU travada)
-    da_uma_volta_no_arm: bool = False       # enche os 2 buffers e começa a reescrever o 1º antes de o ARM gravá-lo
-    mudo: bool = False                      # o ADC sem resposta: amostras todas 0
-    satura: bool = False                    # o sinal bate no fundo de escala (códigos 0 e 65535)
+    intervalo_s: float = 0.03  # tempo para "encher" um bloco
+    versao: int | None = None  # a versão do protocolo que ela publica (None = a do memoria_pru.h)
+    responde: bool = True  # False: nunca avisa que está pronta (firmware antigo, PRU travada)
+    da_uma_volta_no_arm: bool = False  # enche os 2 buffers e começa a reescrever o 1º antes de o ARM gravá-lo
+    mudo: bool = False  # o ADC sem resposta: amostras todas 0
+    satura: bool = False  # o sinal bate no fundo de escala (códigos 0 e 65535)
     atrasadas_por_bloco: int = 0
     preambulo_por_bloco: int = 0
     folga: int = 18
-    max_blocos: int | None = None           # para de produzir depois de tantos blocos
+    max_blocos: int | None = None  # para de produzir depois de tantos blocos
     demora_para_ficar_pronta_s: float = 0.0  # o tempo do start do remoteproc até o pru_main.c avisar
     # As amostras de cada bloco, em vez da rampa: sinal(taxa_total_hz, auto_seq_mask, k) -> AMOSTRAS_POR_BLOCO códigos
     # (o 'ler_adc verificar' precisa de um espectro de verdade). A taxa é a da configuração que o ARM escreveu.
     sinal: Callable[[float, int, int], np.ndarray] | None = None
-    instante_da_configuracao: float = 0.0   # time.time() em que ela viu config_ready = 1
-    configuracao: dict[str, int] = field(default_factory=dict)      # o que o ARM escreveu antes de config_ready = 1
-    amostras_por_bloco: int = AMOSTRAS_POR_BLOCO                        # o tamanho do buffer da captura (o do ARM)
-    configuracoes: list[dict[str, int]] = field(default_factory=list)   # a de cada reinício, em ordem
+    instante_da_configuracao: float = 0.0  # time.time() em que ela viu config_ready = 1
+    configuracao: dict[str, int] = field(default_factory=dict)  # o que o ARM escreveu antes de config_ready = 1
+    amostras_por_bloco: int = AMOSTRAS_POR_BLOCO  # o tamanho do buffer da captura (o do ARM)
+    configuracoes: list[dict[str, int]] = field(default_factory=list)  # a de cada reinício, em ordem
     blocos_prontos: int = 0
-    instantes_pronto: list[float] = field(default_factory=list)     # time.monotonic() de cada marca de pronto
+    instantes_pronto: list[float] = field(default_factory=list)  # time.monotonic() de cada marca de pronto
     erro: BaseException | None = None
 
     def __post_init__(self) -> None:
@@ -118,7 +143,7 @@ class PruFalsa(threading.Thread):
         self._ctrl = mmap.mmap(self._arquivo.fileno(), 4096, offset=SHARED_RAM)
         self._ddr = mmap.mmap(self._arquivo.fileno(), 2 * BYTES_POR_BUFFER, offset=DDR)
 
-    def __hash__(self) -> int:               # o dataclass tira o __hash__ que o threading.Thread usa
+    def __hash__(self) -> int:  # o dataclass tira o __hash__ que o threading.Thread usa
         return id(self)
 
     def ler(self, campo: str) -> int:
@@ -146,7 +171,7 @@ class PruFalsa(threading.Thread):
     def run(self) -> None:
         try:
             self._rodar()
-        except BaseException as e:           # noqa: BLE001 -- o erro da thread aparece no parar()
+        except BaseException as e:  # noqa: BLE001 -- o erro da thread aparece no parar()
             self.erro = e
 
     def _reiniciada(self) -> bool:
@@ -168,11 +193,11 @@ class PruFalsa(threading.Thread):
                     dados = np.zeros(self.amostras_por_bloco, dtype="<u2")
                 elif self.sinal is not None:
                     dados = np.asarray(self.sinal(taxa, self.configuracao["auto_seq_mask"], k), dtype="<u2")
-                    dados = dados[:self.amostras_por_bloco]
+                    dados = dados[: self.amostras_por_bloco]
                 else:
                     dados = bloco_esperado(k, self.satura, self.amostras_por_bloco)
                 resultado["dados"] = dados.tobytes()
-            except BaseException as e:       # noqa: BLE001 -- vai para a thread da PRU, e dela para o parar()
+            except BaseException as e:  # noqa: BLE001 -- vai para a thread da PRU, e dela para o parar()
                 resultado["erro"] = e
 
         geradora = threading.Thread(target=gerar, daemon=True)
@@ -207,8 +232,15 @@ class PruFalsa(threading.Thread):
         # [05/12/2026] O tamanho do buffer que o ARM pediu (o r4 do spi_core.asm); 0 = o máximo.
         self.amostras_por_bloco = self.configuracao["amostras_por_buffer"] or AMOSTRAS_POR_BLOCO
         # spi_core.asm, antes da 1ª amostra: zera o que publica e escreve a versão do protocolo.
-        for campo in ("amostras_atrasadas", "buffers_sobrescritos", "quadros_preambulo_ruim", "atraso_maximo_ciclos",
-                      "divergencias_fase_a", "divergencias_fase_c", "active_buffer"):
+        for campo in (
+            "amostras_atrasadas",
+            "buffers_sobrescritos",
+            "quadros_preambulo_ruim",
+            "atraso_maximo_ciclos",
+            "divergencias_fase_a",
+            "divergencias_fase_c",
+            "active_buffer",
+        ):
             self.escrever(campo, 0)
         self.escrever("folga_minima_ciclos", self.configuracao["sample_period_ticks"])
         self.escrever("ciclos_rebase", 7)
@@ -219,17 +251,16 @@ class PruFalsa(threading.Thread):
         while not self._parar.is_set() and (self.max_blocos is None or k < self.max_blocos):
             b = k % 2
             pronto = f"buffer_{b}_ready"
-            if self.ler(pronto) != 0 and not self._esperar(
-                    lambda: self.ler(pronto) == 0 or self._reiniciada()):                       # noqa: B023
+            if self.ler(pronto) != 0 and not self._esperar(lambda: self.ler(pronto) == 0 or self._reiniciada()):  # noqa: B023
                 return False
             if self._reiniciada():
                 return True
             dados = self._encher(taxa, k)
             if dados is None:
                 return not self._parar.is_set()
-            self._ddr[b * BYTES_POR_BUFFER:b * BYTES_POR_BUFFER + len(dados)] = dados
+            self._ddr[b * BYTES_POR_BUFFER : b * BYTES_POR_BUFFER + len(dados)] = dados
             fim = time.monotonic() + self.intervalo_s
-            if not self._esperar(lambda: time.monotonic() >= fim or self._reiniciada()):          # noqa: B023
+            if not self._esperar(lambda: time.monotonic() >= fim or self._reiniciada()):  # noqa: B023
                 return False
             if self._reiniciada():
                 return True
@@ -238,14 +269,13 @@ class PruFalsa(threading.Thread):
             # máquina ocupada atrasava o ARM mais que isso: a troca seguinte saía antes de ele ler os contadores do
             # bloco que acabava de copiar. (A PRU de verdade não espera; o ARM atrasado é o da_uma_volta_no_arm.)
             anterior = f"buffer_{1 - b}_ready"
-            if self.ler(anterior) != 0 and not self._esperar(
-                    lambda: self.ler(anterior) == 0 or self._reiniciada()):                     # noqa: B023
+            if self.ler(anterior) != 0 and not self._esperar(lambda: self.ler(anterior) == 0 or self._reiniciada()):  # noqa: B023
                 return False
             if self._reiniciada():
                 return True
             # A troca e os eventos 1 a 7.
             if self.da_uma_volta_no_arm and k == 0:
-                k = 1                        # o ARM "não viu" o bloco 0 a tempo: a marca dele só vem com a do bloco 1
+                k = 1  # o ARM "não viu" o bloco 0 a tempo: a marca dele só vem com a do bloco 1
                 continue
             marcas = [pronto]
             if self.da_uma_volta_no_arm and k == 1:
@@ -280,7 +310,7 @@ class PlacaFalsa:
         self.pasta = pasta
         self.mem = pasta / "dev_mem"
         with open(self.mem, "wb") as f:
-            f.truncate(DDR + 2 * BYTES_POR_BUFFER)             # esparso: só o que for escrito ocupa disco
+            f.truncate(DDR + 2 * BYTES_POR_BUFFER)  # esparso: só o que for escrito ocupa disco
         self.remoteproc = pasta / "remoteproc_state"
         self.remoteproc.write_text("offline\n")
         (pasta / "iomem").write_text(IOMEM)
@@ -288,10 +318,16 @@ class PlacaFalsa:
             pinmux = pasta / "pinmux" / f"ocp:{pino}_pinmux"
             pinmux.mkdir(parents=True)
             (pinmux / "state").write_text(modo + "\n")
-        self.ambiente = {**os.environ, "FALSO_DEV_MEM": str(self.mem), "FALSO_IOMEM": str(pasta / "iomem"),
-                         "FALSO_REMOTEPROC": str(self.remoteproc), "FALSO_PINMUX": str(pasta / "pinmux"),
-                         "FALSO_TRAVA": str(pasta / "ler_adc.lock"),
-                         "TERM": "dumb", "LC_ALL": "C"}
+        self.ambiente = {
+            **os.environ,
+            "FALSO_DEV_MEM": str(self.mem),
+            "FALSO_IOMEM": str(pasta / "iomem"),
+            "FALSO_REMOTEPROC": str(self.remoteproc),
+            "FALSO_PINMUX": str(pasta / "pinmux"),
+            "FALSO_TRAVA": str(pasta / "ler_adc.lock"),
+            "TERM": "dumb",
+            "LC_ALL": "C",
+        }
 
     def pru(self, **opcoes) -> PruFalsa:
         pru = PruFalsa(self.mem, **opcoes)
@@ -311,10 +347,11 @@ class TravaDeOutro:
         self.fd = os.open(placa.ambiente["FALSO_TRAVA"], os.O_RDWR | os.O_CREAT, 0o644)
         fcntl.flock(self.fd, fcntl.LOCK_EX)
         os.ftruncate(self.fd, 0)
-        os.pwrite(self.fd, f"pid=4242\narquivo=/home/debian/X_aliasing_320000.bin\ndesde={int(time.time())}\n".encode(),
-                  0)
+        os.pwrite(
+            self.fd, f"pid=4242\narquivo=/home/debian/X_aliasing_320000.bin\ndesde={int(time.time())}\n".encode(), 0
+        )
 
     def soltar(self) -> None:
         if self.fd >= 0:
-            os.close(self.fd)                    # fechar solta o flock, como o fim do processo
+            os.close(self.fd)  # fechar solta o flock, como o fim do processo
             self.fd = -1

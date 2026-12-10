@@ -55,8 +55,15 @@ class Placas:
 
 def fonte_que_acha(servidor: ServidorSSH, nome: str = "bbb-teste"):
     """Uma fonte da descoberta que acha o servidor, como o mDNS acharia uma placa na rede local."""
+
     async def fonte(_conhecidas=()):
-        return [Achado(Caminho("lan", Destino("127.0.0.1", servidor.porta), f"{nome}.local (mDNS)", 0.4),
-                       impressao=servidor.impressao, nome=nome)]
+        return [
+            Achado(
+                Caminho("lan", Destino("127.0.0.1", servidor.porta), f"{nome}.local (mDNS)", 0.4),
+                impressao=servidor.impressao,
+                nome=nome,
+            )
+        ]
+
     fonte.nome = "teste"
     return fonte

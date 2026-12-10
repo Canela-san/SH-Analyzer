@@ -45,16 +45,16 @@ from typing import TYPE_CHECKING
 from .agente import ErroDaPlaca
 from .correcoes import SAIDA_SEM_DIRETORIO, SAIDA_SENHA_RECUSADA, ErroDoSudo
 
-if TYPE_CHECKING:                       # só a anotação: este módulo não carrega o asyncssh
+if TYPE_CHECKING:  # só a anotação: este módulo não carrega o asyncssh
     from .conexao import ConexaoSSH
 
 PASTA_DAS_TAREFAS = ".sh-analyzer/tarefas"
 """A pasta das tarefas na placa, relativa ao home."""
 ESTADOS_DO_PASSO = ("comecou", "ok", "aviso", "falhou")
-SAIDA_SEM_TAREFA = 90                   # estado, acompanhar ou limpar uma tarefa que não existe
-SAIDA_NAO_LANCOU = 91                   # o rodar.sh não deu o PID a tempo
-SAIDA_JA_EXISTE = 92                    # a pasta da tarefa já existe (um id repetido)
-SAIDA_RODANDO = 93                      # limpar uma tarefa que ainda roda
+SAIDA_SEM_TAREFA = 90  # estado, acompanhar ou limpar uma tarefa que não existe
+SAIDA_NAO_LANCOU = 91  # o rodar.sh não deu o PID a tempo
+SAIDA_JA_EXISTE = 92  # a pasta da tarefa já existe (um id repetido)
+SAIDA_RODANDO = 93  # limpar uma tarefa que ainda roda
 TEMPO_DO_LANCAMENTO_S = 45.0
 LIMITE_DO_LOG = 256 * 1024
 """Do log, :meth:`TarefaNaPlaca.estado` traz só o fim (uma compilação com avisos passa de dezenas de kB)."""
@@ -175,9 +175,17 @@ cat "$d/codigo" 2>/dev/null
 
 
 def _formatar(modelo: str, **extras) -> str:
-    return modelo.format(pasta=PASTA_DAS_TAREFAS, sem_tarefa=SAIDA_SEM_TAREFA, nao_lancou=SAIDA_NAO_LANCOU,
-                         ja_existe=SAIDA_JA_EXISTE, rodando=SAIDA_RODANDO, recusada=SAIDA_SENHA_RECUSADA,
-                         sem_diretorio=SAIDA_SEM_DIRETORIO, limite=LIMITE_DO_LOG, **extras)
+    return modelo.format(
+        pasta=PASTA_DAS_TAREFAS,
+        sem_tarefa=SAIDA_SEM_TAREFA,
+        nao_lancou=SAIDA_NAO_LANCOU,
+        ja_existe=SAIDA_JA_EXISTE,
+        rodando=SAIDA_RODANDO,
+        recusada=SAIDA_SENHA_RECUSADA,
+        sem_diretorio=SAIDA_SEM_DIRETORIO,
+        limite=LIMITE_DO_LOG,
+        **extras,
+    )
 
 
 def roteiro_de_lancamento() -> str:
@@ -200,9 +208,9 @@ def _conferir_id(id_: str) -> str:
 @dataclass(frozen=True)
 class Passo:
     nome: str
-    estado: str                         # ESTADOS_DO_PASSO
+    estado: str  # ESTADOS_DO_PASSO
     texto: str = ""
-    em: float | None = None             # a hora da placa (o relógio dela pode estar errado)
+    em: float | None = None  # a hora da placa (o relógio dela pode estar errado)
 
 
 @dataclass(frozen=True)
@@ -287,9 +295,17 @@ def _ler_estado(id_: str, texto: str) -> EstadoDaTarefa:
             secoes[atual].append(linha)
     passos = tuple(p for p in (ler_passo(x) for x in secoes["passos"]) if p is not None)
     inicio = _inteiro(campos.get("inicio", ""))
-    return EstadoDaTarefa(id_, campos.get("tipo", ""), campos.get("titulo", ""), campos.get("rodando") == "1",
-                          _inteiro(campos.get("codigo", "")), passos, ler_resultado("".join(secoes["resultado"])),
-                          "".join(secoes["log"]), None if inicio is None else float(inicio))
+    return EstadoDaTarefa(
+        id_,
+        campos.get("tipo", ""),
+        campos.get("titulo", ""),
+        campos.get("rodando") == "1",
+        _inteiro(campos.get("codigo", "")),
+        passos,
+        ler_resultado("".join(secoes["resultado"])),
+        "".join(secoes["log"]),
+        None if inicio is None else float(inicio),
+    )
 
 
 class TarefaNaPlaca:
@@ -299,28 +315,44 @@ class TarefaNaPlaca:
         self.conexao, self.id = conexao, _conferir_id(id_)
 
     @classmethod
-    async def lancar(cls, conexao: ConexaoSSH, tipo: str, titulo: str, roteiro: str, *,
-                     senha_do_sudo: str | None = None, id_: str | None = None,
-                     tempo_limite_s: float = TEMPO_DO_LANCAMENTO_S) -> TarefaNaPlaca:
+    async def lancar(
+        cls,
+        conexao: ConexaoSSH,
+        tipo: str,
+        titulo: str,
+        roteiro: str,
+        *,
+        senha_do_sudo: str | None = None,
+        id_: str | None = None,
+        tempo_limite_s: float = TEMPO_DO_LANCAMENTO_S,
+    ) -> TarefaNaPlaca:
         """Lança ``roteiro`` (bash, com as funções ``passo``, ``resultado`` e ``como_root``) destacado da conexão.
         Com ``senha_do_sudo``, o sudo é validado antes do roteiro começar (a senha recusada é :class:`ErroDoSudo`,
         e a tarefa não existe). ``ErroDaPlaca`` se não lançou."""
         id_ = _conferir_id(id_ or novo_id(tipo))
         if "\n" in titulo or "\n" in (senha_do_sudo or ""):
             raise ValueError("o título e a senha são de uma linha só")
-        comando = (f"bash -c {shlex.quote(roteiro_de_lancamento())} lancar {shlex.quote(id_)} {shlex.quote(tipo)} "
-                   f"{1 if senha_do_sudo is not None else 0}")
+        comando = (
+            f"bash -c {shlex.quote(roteiro_de_lancamento())} lancar {shlex.quote(id_)} {shlex.quote(tipo)} "
+            f"{1 if senha_do_sudo is not None else 0}"
+        )
         entrada = f"{senha_do_sudo or ''}\n{titulo}\n{roteiro}"
-        r = await conexao.executar(comando, entrada=entrada, tempo_limite=tempo_limite_s,
-                                   descricao=f"lançar a tarefa {titulo} ({id_}, destacada da conexão"
-                                             f"{', com o sudo' if senha_do_sudo is not None else ''})")
+        r = await conexao.executar(
+            comando,
+            entrada=entrada,
+            tempo_limite=tempo_limite_s,
+            descricao=f"lançar a tarefa {titulo} ({id_}, destacada da conexão"
+            f"{', com o sudo' if senha_do_sudo is not None else ''})",
+        )
         if r.codigo == SAIDA_SENHA_RECUSADA:
             raise ErroDoSudo("a placa recusou a senha do sudo", senha_recusada=True)
         if r.codigo == SAIDA_SEM_DIRETORIO:
             raise ErroDoSudo("a placa não deixou criar o diretório temporário em /dev/shm (onde a senha fica, na RAM)")
         if r.codigo == SAIDA_JA_EXISTE:
-            raise ErroDaPlaca(f"já existe uma tarefa {id_} na placa (ou a pasta ~/{PASTA_DAS_TAREFAS} não pôde ser "
-                              "criada: o cartão está cheio?)")
+            raise ErroDaPlaca(
+                f"já existe uma tarefa {id_} na placa (ou a pasta ~/{PASTA_DAS_TAREFAS} não pôde ser "
+                "criada: o cartão está cheio?)"
+            )
         if r.codigo != 0:
             detalhe = (r.erro or r.saida).strip()[-300:] or "sem saída"
             raise ErroDaPlaca(f"a tarefa {titulo} não começou na placa (código {r.codigo}): {detalhe}")
@@ -329,15 +361,17 @@ class TarefaNaPlaca:
     async def estado(self, com_log: bool = False) -> EstadoDaTarefa:
         r = await self.conexao.executar(
             f"sh -c {shlex.quote(_formatar(_DESCREVER))} sh {shlex.quote(self.id)} {1 if com_log else 0}",
-            descricao=f"ler o estado da tarefa {self.id}")
+            descricao=f"ler o estado da tarefa {self.id}",
+        )
         if r.codigo == SAIDA_SEM_TAREFA:
             raise ErroDaPlaca(f"a tarefa {self.id} não existe mais na placa")
         if r.codigo != 0:
             raise ErroDaPlaca(f"não deu para ler a tarefa {self.id} (código {r.codigo})")
         return _ler_estado(self.id, r.saida)
 
-    async def acompanhar(self, ao_mudar: Callable[[EstadoDaTarefa], None] | None = None,
-                         ao_log: Callable[[str], None] | None = None) -> EstadoDaTarefa:
+    async def acompanhar(
+        self, ao_mudar: Callable[[EstadoDaTarefa], None] | None = None, ao_log: Callable[[str], None] | None = None
+    ) -> EstadoDaTarefa:
         """Os passos e o log ao vivo (``ao_mudar(estado)`` a cada passo novo, ``ao_log(texto)`` a cada pedaço do
         log), desde o começo, até a tarefa terminar; devolve o estado final, com o fim do log. A queda é
         ``ErroDeConexao`` (a tarefa segue na placa: acompanhe de novo)."""
@@ -368,8 +402,11 @@ class TarefaNaPlaca:
                     if p is not None:
                         passos.append(p)
                         if ao_mudar is not None:
-                            ao_mudar(EstadoDaTarefa(self.id, base.tipo, base.titulo, True, None, tuple(passos),
-                                                    {}, "", base.inicio))
+                            ao_mudar(
+                                EstadoDaTarefa(
+                                    self.id, base.tipo, base.titulo, True, None, tuple(passos), {}, "", base.inicio
+                                )
+                            )
                 elif atual == "log" and ao_log is not None and linha != "\n":
                     ao_log(linha)
             await processo.wait()
@@ -391,8 +428,10 @@ class TarefaNaPlaca:
 
     async def limpar(self) -> None:
         """Apaga a pasta da tarefa na placa (a que ainda roda fica: ``ErroDaPlaca``)."""
-        r = await self.conexao.executar(f"sh -c {shlex.quote(_formatar(_LIMPAR))} sh {shlex.quote(self.id)}",
-                                        descricao=f"apagar a tarefa {self.id} (terminada)")
+        r = await self.conexao.executar(
+            f"sh -c {shlex.quote(_formatar(_LIMPAR))} sh {shlex.quote(self.id)}",
+            descricao=f"apagar a tarefa {self.id} (terminada)",
+        )
         if r.codigo == SAIDA_RODANDO:
             raise ErroDaPlaca(f"a tarefa {self.id} ainda roda na placa")
         if r.codigo not in (0, SAIDA_SEM_TAREFA):
@@ -402,8 +441,9 @@ class TarefaNaPlaca:
 async def tarefas_na_placa(conexao: ConexaoSSH, tipo: str | None = None) -> list[EstadoDaTarefa]:
     """As tarefas que estão na placa (rodando, terminadas e ainda não limpas, ou interrompidas), as mais antigas
     primeiro; só as do ``tipo``, se dado."""
-    r = await conexao.executar(f"sh -c {shlex.quote(_listar(_formatar(_DESCREVER)))}",
-                               descricao="listar as tarefas na placa")
+    r = await conexao.executar(
+        f"sh -c {shlex.quote(_listar(_formatar(_DESCREVER)))}", descricao="listar as tarefas na placa"
+    )
     if r.codigo != 0:
         raise ErroDaPlaca(f"não deu para listar as tarefas da placa (código {r.codigo})")
     tarefas = []
@@ -419,7 +459,9 @@ def _listar(descrever: str) -> str:
     """O roteiro que lista as tarefas: o :data:`_DESCREVER` de cada uma, numa função (sem o ``sh -c`` aninhado)."""
     corpo = descrever.replace("$1", "$_id").replace("${2:-0}", "0")
     corpo = corpo.replace(f"exit {SAIDA_SEM_TAREFA}", "return")
-    return (f'base="$HOME/{PASTA_DAS_TAREFAS}"\n[ -d "$base" ] || exit 0\n'
-            f"descrever() {{\n{corpo}}}\n"
-            'for _d in "$base"/*/; do\n    [ -d "$_d" ] || continue\n    _id=$(basename "$_d")\n'
-            '    echo "--tarefa $_id"\n    descrever\ndone\n')
+    return (
+        f'base="$HOME/{PASTA_DAS_TAREFAS}"\n[ -d "$base" ] || exit 0\n'
+        f"descrever() {{\n{corpo}}}\n"
+        'for _d in "$base"/*/; do\n    [ -d "$_d" ] || continue\n    _id=$(basename "$_d")\n'
+        '    echo "--tarefa $_id"\n    descrever\ndone\n'
+    )

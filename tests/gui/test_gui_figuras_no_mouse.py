@@ -69,8 +69,12 @@ def test_escolher_arrastar_e_desfazer_pelo_mouse(janela, qtbot, tmp_path):  # no
     _redesenhada(qtbot, area, lambda: _arrastar(folha, antes, antes + QPointF(-30, 20)))
     p = _painel(area)
     eixo = legenda.eixo
-    fx, fy = eixo.fracao(*(((legenda.caixa[0] + legenda.caixa[2]) / 2 - 30 * _escala(folha)),
-                         ((legenda.caixa[1] + legenda.caixa[3]) / 2 + 20 * _escala(folha))))
+    fx, fy = eixo.fracao(
+        *(
+            ((legenda.caixa[0] + legenda.caixa[2]) / 2 - 30 * _escala(folha)),
+            ((legenda.caixa[1] + legenda.caixa[3]) / 2 + 20 * _escala(folha)),
+        )
+    )
     assert p.legenda == "livre" and p.legenda_xy == pytest.approx((fx, fy), abs=1e-3)
     assert pilha.index() == passos + 1
     nova = _elemento(folha, "legenda")
@@ -86,7 +90,8 @@ def test_escolher_arrastar_e_desfazer_pelo_mouse(janela, qtbot, tmp_path):  # no
     centro = (legenda.caixa[0] + legenda.caixa[2]) / 2
     passo = 5.0 * folha.dpi / 72.0
     assert p.legenda == "livre" and p.legenda_xy[0] == pytest.approx(
-        (centro + passo - legenda.eixo.caixa[0]) / largura, abs=1e-3)
+        (centro + passo - legenda.eixo.caixa[0]) / largura, abs=1e-3
+    )
     # O rótulo arrastado ganha o deslocamento em pt.
     rotulo = _elemento(folha, "rotulo")
     de = _meio(folha, rotulo)
@@ -104,8 +109,16 @@ def test_escolher_arrastar_e_desfazer_pelo_mouse(janela, qtbot, tmp_path):  # no
     eixo = _elemento(folha, "eixo")
     largura_antes = eixo.eixo.x[1] - eixo.eixo.x[0]
     ponto = folha.retangulo(eixo).center()
-    roda = QWheelEvent(ponto, folha.mapToGlobal(ponto), QPoint(), QPoint(0, 120), Qt.MouseButton.NoButton,
-                       Qt.KeyboardModifier.ControlModifier, Qt.ScrollPhase.NoScrollPhase, False)
+    roda = QWheelEvent(
+        ponto,
+        folha.mapToGlobal(ponto),
+        QPoint(),
+        QPoint(0, 120),
+        Qt.MouseButton.NoButton,
+        Qt.KeyboardModifier.ControlModifier,
+        Qt.ScrollPhase.NoScrollPhase,
+        False,
+    )
     _redesenhada(qtbot, area, lambda: QApplication.sendEvent(folha, roda))
     lx = _painel(area).limites_x
     assert lx[1] - lx[0] == pytest.approx(0.8 * largura_antes, rel=1e-3)
@@ -114,8 +127,11 @@ def test_escolher_arrastar_e_desfazer_pelo_mouse(janela, qtbot, tmp_path):  # no
     altura = area.figura.altura_mm
     # Um ponto da borda sem outro elemento por cima: com outras fontes (as da CI), o nome do x desce até ela no meio.
     y = min(folha.retangulo(fundo).center().y(), folha.height() - 2)
-    x = next(x for x in (folha.width() * k for k in (0.95, 0.85, 0.5, 0.15, 0.05))
-             if getattr(folha.elemento_em(x, y), "tipo", None) == "fundo")
+    x = next(
+        x
+        for x in (folha.width() * k for k in (0.95, 0.85, 0.5, 0.15, 0.05))
+        if getattr(folha.elemento_em(x, y), "tipo", None) == "fundo"
+    )
     borda = QPointF(x, y)
     _redesenhada(qtbot, area, lambda: _arrastar(folha, borda, borda + QPointF(0, 30)))
     assert area.figura.altura_mm == pytest.approx(altura + 30 * _escala(folha) / folha.dpi * 25.4, abs=0.2)

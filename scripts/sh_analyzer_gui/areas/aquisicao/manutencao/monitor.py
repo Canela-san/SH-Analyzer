@@ -42,13 +42,21 @@ class GraficoDoMonitor(QWidget):
     acento, três linhas de grade com a escala à direita; passar o mouse marca o ponto mais perto, com o valor e há
     quanto tempo."""
 
-    def __init__(self, titulo: str, unidade: str, minimo: float, maximo: float | None, casas: int = 0,
-                 maximo_minimo: float = 1.0, parent: QWidget | None = None):
+    def __init__(
+        self,
+        titulo: str,
+        unidade: str,
+        minimo: float,
+        maximo: float | None,
+        casas: int = 0,
+        maximo_minimo: float = 1.0,
+        parent: QWidget | None = None,
+    ):
         super().__init__(parent)
         self.titulo, self.unidade, self.casas = titulo, unidade, casas
         self.minimo, self.maximo, self.maximo_minimo = minimo, maximo, maximo_minimo
-        self.pontos: list[tuple[float, float]] = []          # (a hora monotônica de chegada, o valor)
-        self.aviso = ""                                       # sem pontos: o porquê (a placa não informa)
+        self.pontos: list[tuple[float, float]] = []  # (a hora monotônica de chegada, o valor)
+        self.aviso = ""  # sem pontos: o porquê (a placa não informa)
         self.agora = time.monotonic()
         self._mouse: float | None = None
         self.setMouseTracking(True)
@@ -97,12 +105,16 @@ class GraficoDoMonitor(QWidget):
         # o título (texto secundário) e o valor de agora (texto, em destaque)
         p.setFont(fonte("secundario"))
         p.setPen(QColor(tema.texto2))
-        p.drawText(QRectF(4, 0, self.width() - 8, 20), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                   self.titulo)
+        p.drawText(
+            QRectF(4, 0, self.width() - 8, 20), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, self.titulo
+        )
         p.setFont(fonte("corpo", QFont.Weight.DemiBold))
         p.setPen(QColor(tema.texto))
-        p.drawText(QRectF(4, 0, self.width() - 8, 20), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-                   self.texto_do_valor(self.valor_atual))
+        p.drawText(
+            QRectF(4, 0, self.width() - 8, 20),
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+            self.texto_do_valor(self.valor_atual),
+        )
 
         # a grade e a escala, discretas
         p.setFont(fonte("legenda"))
@@ -112,8 +124,11 @@ class GraficoDoMonitor(QWidget):
             p.setPen(QPen(QColor(tema.grade), 1))
             p.drawLine(QPointF(area.left(), y), QPointF(area.right(), y))
             p.setPen(QColor(tema.mudo))
-            p.drawText(QRectF(area.right() + 6, y - 8, 44, 16), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                       _numero(valor, 0 if alto - baixo >= 10 else 1))
+            p.drawText(
+                QRectF(area.right() + 6, y - 8, 44, 16),
+                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                _numero(valor, 0 if alto - baixo >= 10 else 1),
+            )
 
         # a linha (ou, sem pontos, o porquê)
         visiveis = [(t, v) for t, v in self.pontos if self.agora - t <= JANELA_S]
@@ -180,8 +195,9 @@ class CartaoDoMonitor(QFrame):
         self.ao_vivo.setObjectName("monitor_ao_vivo")
         self.ao_vivo.setCheckable(True)
         self.ao_vivo.setChecked(True)
-        self.ao_vivo.setToolTip(traduzir("Desligue durante uma captura delicada: cada amostra custa um pouco do núcleo "
-                                         "único da placa."))
+        self.ao_vivo.setToolTip(
+            traduzir("Desligue durante uma captura delicada: cada amostra custa um pouco do núcleo único da placa.")
+        )
         self.ao_vivo.toggled.connect(self._ligar)
         topo = QHBoxLayout()
         topo.addWidget(titulo)
@@ -216,8 +232,9 @@ class CartaoDoMonitor(QFrame):
         rotulo_dos_processos.setFont(fonte("secundario", QFont.Weight.DemiBold))
         self.processos = QTableWidget(0, 5)
         self.processos.setObjectName("processos_da_placa")
-        self.processos.setHorizontalHeaderLabels([traduzir("PID"), traduzir("Dono"), traduzir("Processador"),
-                                                  traduzir("Memória"), traduzir("Comando")])
+        self.processos.setHorizontalHeaderLabels(
+            [traduzir("PID"), traduzir("Dono"), traduzir("Processador"), traduzir("Memória"), traduzir("Comando")]
+        )
         self.processos.verticalHeader().hide()
         self.processos.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.processos.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
@@ -256,8 +273,11 @@ class CartaoDoMonitor(QFrame):
         if m.erro_do_monitor:
             self.situacao.setText(frase(m.erro_do_monitor))
         elif m.monitorando:
-            self.situacao.setText(traduzir("a cada {} s, os últimos {} min").format(
-                _numero(INTERVALO_DO_MONITOR_S, 0), int(JANELA_S // 60)))
+            self.situacao.setText(
+                traduzir("a cada {} s, os últimos {} min").format(
+                    _numero(INTERVALO_DO_MONITOR_S, 0), int(JANELA_S // 60)
+                )
+            )
         else:
             self.situacao.setText(traduzir("parado"))
         self._amostra()
@@ -277,11 +297,15 @@ class CartaoDoMonitor(QFrame):
 
         self.graficos["cpu"].definir(serie(lambda a: a["cpu"]), agora)
         self.graficos["memoria"].definir(
-            serie(lambda a: 100.0 * (a["memoria_kib"] - a["disponivel_kib"]) / a["memoria_kib"]), agora)
+            serie(lambda a: 100.0 * (a["memoria_kib"] - a["disponivel_kib"]) / a["memoria_kib"]), agora
+        )
         temperatura = self.graficos["temperatura"]
         temperatura.definir(serie(lambda a: a["temperatura_c"]), agora)
-        temperatura.aviso = traduzir("esta placa não informa a temperatura (o kernel não tem o sensor do AM335x)") \
-            if len(amostras) >= 3 and not temperatura.pontos else ""
+        temperatura.aviso = (
+            traduzir("esta placa não informa a temperatura (o kernel não tem o sensor do AM335x)")
+            if len(amostras) >= 3 and not temperatura.pontos
+            else ""
+        )
         self.graficos["carga"].definir(serie(lambda a: a["carga"]), agora)
 
     def _processos(self) -> None:
@@ -289,10 +313,13 @@ class CartaoDoMonitor(QFrame):
         lista = p.get("processos") or []
         self.processos.setRowCount(len(lista))
         for i, processo in enumerate(lista):
-            valores = [str(processo.get("pid", "")), processo.get("dono") or str(processo.get("uid") or ""),
-                       f"{_numero(processo.get('cpu') or 0.0, 1)} %",
-                       formatar_bytes((processo.get("memoria_kib") or 0) * 1024),
-                       processo.get("linha") or processo.get("nome") or ""]
+            valores = [
+                str(processo.get("pid", "")),
+                processo.get("dono") or str(processo.get("uid") or ""),
+                f"{_numero(processo.get('cpu') or 0.0, 1)} %",
+                formatar_bytes((processo.get("memoria_kib") or 0) * 1024),
+                processo.get("linha") or processo.get("nome") or "",
+            ]
             for j, valor in enumerate(valores):
                 item = QTableWidgetItem(valor)
                 if j in (0, 2, 3):
@@ -303,6 +330,9 @@ class CartaoDoMonitor(QFrame):
         self.captura.setVisible(alheia)
         if alheia:
             descricao = "; ".join(f"PID {c.pid}: {c.linha[:80]}" for c in capturas[:3])
-            self.texto_da_captura.setText(traduzir(
-                "Um ler_adc roda na placa sem esta janela ({}). Ele segura a PRU: outra captura não começa enquanto "
-                "ele roda.").format(descricao))
+            self.texto_da_captura.setText(
+                traduzir(
+                    "Um ler_adc roda na placa sem esta janela ({}). Ele segura a PRU: outra captura não começa enquanto "
+                    "ele roda."
+                ).format(descricao)
+            )

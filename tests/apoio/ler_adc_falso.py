@@ -80,9 +80,9 @@ OFFSET_CRC_V2 = 668
 OFFSET_CRC_V3 = 676
 OFFSET_CRC_V4 = 700
 OFFSET_CRC_V5 = 744
-OFFSET_CRC_V8 = 1020   # a v8 não tem padding: o CRC é o último campo
-INTEGRIDADE = {"atrasada": (5000, 0, 0), "sobrescrita": (0, 1, 0), "preambulo": (0, 0, 3)}   # diretiva -> contadores v4
-FAIXAS_VALIDAS = {20.48: 0, 10.24: 1, 5.12: 2}   # fundo de escala total (V) -> código de faixa
+OFFSET_CRC_V8 = 1020  # a v8 não tem padding: o CRC é o último campo
+INTEGRIDADE = {"atrasada": (5000, 0, 0), "sobrescrita": (0, 1, 0), "preambulo": (0, 0, 3)}  # diretiva -> contadores v4
+FAIXAS_VALIDAS = {20.48: 0, 10.24: 1, 5.12: 2}  # fundo de escala total (V) -> código de faixa
 CODIGO_GRANDEZA = {"tensao": 0, "corrente": 1, "temperatura": 2}
 
 
@@ -118,9 +118,12 @@ def main(argv: list[str]) -> int:
     if "--faixa-adc" in opcoes and diretiva == "cab_v2":
         print("Erro: opção desconhecida '--faixa-adc' (firmware antigo, simulado).", file=sys.stderr)
         return 255
-    faixas_pedidas = {int(c): float(v) for c, v in (p.split(":") for p in opcoes["--faixa-adc"].split(","))} \
-        if "--faixa-adc" in opcoes else {}
-    faixas = [faixas_pedidas.get(c, 20.48) for c in canais]            # fundo de escala total de cada canal (V)
+    faixas_pedidas = (
+        {int(c): float(v) for c, v in (p.split(":") for p in opcoes["--faixa-adc"].split(","))}
+        if "--faixa-adc" in opcoes
+        else {}
+    )
+    faixas = [faixas_pedidas.get(c, 20.48) for c in canais]  # fundo de escala total de cada canal (V)
     if any(f not in FAIXAS_VALIDAS for f in faixas):
         print("Erro: faixa de ADC inválida (use 20.48, 10.24 ou 5.12).", file=sys.stderr)
         return 255
@@ -176,21 +179,35 @@ def main(argv: list[str]) -> int:
         grandezas = [CODIGO_GRANDEZA["corrente"]] * k
     versao = {"cab_v1": 1, "cab_v2": 2, "cab_v3": 3, "cab_v4": 4, "cab_v8": 8, "cab_v9": 9}.get(diretiva, 5)
     if diretiva == "faixa_errada":
-        codigos_faixa = [(c + 1) % 3 for c in codigos_faixa]           # o cabeçalho diz outra faixa que a pedida
-    cabecalho = bytearray(montar_cabecalho(n_por_canal, canais, grandezas, sondas, taxa, versao=versao, titulo=titulo,
-                                         descricao=descricao, codigos_faixa_adc=codigos_faixa,
-                                         integridade=INTEGRIDADE.get(diretiva, (0, 0, 0)),
-                                         crc_amostras=zlib.crc32(amostras),
-                                         extensao={"minimos": [int(intercalado[i::k].min()) for i in range(k)],
-                                                   "maximos": [int(intercalado[i::k].max()) for i in range(k)],
-                                                   "saturadas": [0] * k,
-                                                   "medias": [float(intercalado[i::k].mean()) for i in range(k)],
-                                                   "desvios": [float(intercalado[i::k].std()) for i in range(k)]},
-                                         atrasos_cs=(1, 1, 1) if diretiva == "atraso_errado" else atrasos_cs))
+        codigos_faixa = [(c + 1) % 3 for c in codigos_faixa]  # o cabeçalho diz outra faixa que a pedida
+    cabecalho = bytearray(
+        montar_cabecalho(
+            n_por_canal,
+            canais,
+            grandezas,
+            sondas,
+            taxa,
+            versao=versao,
+            titulo=titulo,
+            descricao=descricao,
+            codigos_faixa_adc=codigos_faixa,
+            integridade=INTEGRIDADE.get(diretiva, (0, 0, 0)),
+            crc_amostras=zlib.crc32(amostras),
+            extensao={
+                "minimos": [int(intercalado[i::k].min()) for i in range(k)],
+                "maximos": [int(intercalado[i::k].max()) for i in range(k)],
+                "saturadas": [0] * k,
+                "medias": [float(intercalado[i::k].mean()) for i in range(k)],
+                "desvios": [float(intercalado[i::k].std()) for i in range(k)],
+            },
+            atrasos_cs=(1, 1, 1) if diretiva == "atraso_errado" else atrasos_cs,
+        )
+    )
     struct.pack_into("<I", cabecalho, 40, spb)  # samples_per_buffer
     if versao >= 2:
-        offset_crc = {2: OFFSET_CRC_V2, 3: OFFSET_CRC_V3, 4: OFFSET_CRC_V4, 8: OFFSET_CRC_V8,
-                      9: OFFSET_CRC_V8}.get(versao, OFFSET_CRC_V5)
+        offset_crc = {2: OFFSET_CRC_V2, 3: OFFSET_CRC_V3, 4: OFFSET_CRC_V4, 8: OFFSET_CRC_V8, 9: OFFSET_CRC_V8}.get(
+            versao, OFFSET_CRC_V5
+        )
         struct.pack_into("<Q", cabecalho, OFFSET_BLOCOS, 0 if diretiva == "cab_zero" else blocos)
         struct.pack_into("<I", cabecalho, offset_crc, 0)
         crc = zlib.crc32(bytes(cabecalho))

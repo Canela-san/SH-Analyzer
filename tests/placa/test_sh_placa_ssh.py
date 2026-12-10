@@ -47,8 +47,9 @@ class Aplicativo:
 
     def conexao(self, placa: ServidorSSH, **opcoes) -> ConexaoSSH:
         opcoes.setdefault("confirmar_host", self.confirmar)
-        return ConexaoSSH(Destino("127.0.0.1", placa.porta), chave=self.chave, hosts=self.hosts,
-                          registro=self.registro, **opcoes)
+        return ConexaoSSH(
+            Destino("127.0.0.1", placa.porta), chave=self.chave, hosts=self.hosts, registro=self.registro, **opcoes
+        )
 
 
 @pytest.fixture
@@ -67,9 +68,9 @@ def test_a_primeira_conexao_com_a_senha_e_depois_so_com_a_chave(app, tmp_path):
                 assert c.autenticada_com == "senha"
                 assert app.perguntas == [(f"debian@127.0.0.1:{placa.porta}", placa.impressao)]
                 assert await c.instalar_chave() is True
-                assert await c.instalar_chave() is False                  # já estava: uma linha só
+                assert await c.instalar_chave() is False  # já estava: uma linha só
             assert placa.authorized_keys.read_text().splitlines() == [app.chave.linha_publica]
-            async with app.conexao(placa) as c:                            # sem senha, e sem perguntar de novo
+            async with app.conexao(placa) as c:  # sem senha, e sem perguntar de novo
                 assert c.autenticada_com == "chave"
                 estado = await ClienteDoAgente(TransporteSSH(c)).saude()
             assert len(app.perguntas) == 1
@@ -77,9 +78,9 @@ def test_a_primeira_conexao_com_a_senha_e_depois_so_com_a_chave(app, tmp_path):
             return estado
 
     estado = rodar(cenario())
-    assert estado.versao_do_firmware == VERSAO_SIMULADA                   # o agente, pelo stdin, leu a placa simulada
+    assert estado.versao_do_firmware == VERSAO_SIMULADA  # o agente, pelo stdin, leu a placa simulada
     assert [p.codigo for p in estado.diagnostico(VERSAO_SIMULADA) if p.nivel != "info"] == []
-    assert app.chave.caminho.stat().st_mode & 0o777 == 0o600              # a chave privada, só do dono
+    assert app.chave.caminho.stat().st_mode & 0o777 == 0o600  # a chave privada, só do dono
     assert app.chave.pasta.stat().st_mode & 0o777 == 0o700
 
 
@@ -87,11 +88,12 @@ def test_a_impressao_conferida_e_a_da_chave_ed25519(app, tmp_path):
     """Com as chaves RSA e ED25519 (a placa tem as duas), a fixada é a ED25519, a que o ``ssh`` do usuário e o
     ``ssh-keygen`` da placa mostram: o asyncssh, sozinho, negociava a RSA, e a impressão que o usuário conferia não
     era nenhuma das que ele conhecia (visto na placa de verdade, 15/11/2026)."""
+
     async def cenario():
         async with ServidorSSH(tmp_path / "placa", tambem_rsa=True) as placa:
             async with app.conexao(placa, senha=SENHA_PADRAO):
                 pass
-            async with app.conexao(placa, senha=SENHA_PADRAO):            # e a fixada é a que vale depois
+            async with app.conexao(placa, senha=SENHA_PADRAO):  # e a fixada é a que vale depois
                 pass
             return placa
 
@@ -108,7 +110,7 @@ def test_a_chave_entra_numa_linha_propria(app, tmp_path):
     async def cenario():
         async with ServidorSSH(tmp_path / "placa") as placa:
             placa.authorized_keys.parent.mkdir(mode=0o700)
-            placa.authorized_keys.write_text(outra)                       # sem a linha nova no fim
+            placa.authorized_keys.write_text(outra)  # sem a linha nova no fim
             async with app.conexao(placa, senha=SENHA_PADRAO) as c:
                 await c.instalar_chave()
             return placa.authorized_keys.read_text().splitlines()
@@ -128,7 +130,7 @@ def test_sem_o_sim_para_a_impressao_nada_e_fixado_nem_enviado(app, tmp_path):
 
     placa = rodar(cenario())
     assert app.hosts.chave_de("127.0.0.1", placa.porta) is None
-    assert placa.autenticacoes == []                                      # nem a chave nem a senha saíram daqui
+    assert placa.autenticacoes == []  # nem a chave nem a senha saíram daqui
 
 
 def test_a_chave_de_host_trocada_bloqueia_antes_de_autenticar(app, tmp_path):
@@ -137,17 +139,17 @@ def test_a_chave_de_host_trocada_bloqueia_antes_de_autenticar(app, tmp_path):
             async with app.conexao(placa, senha=SENHA_PADRAO):
                 pass
             antiga = placa.impressao
-            await placa.trocar_chave_do_host()                            # a placa regravada (ou alguém no meio)
+            await placa.trocar_chave_do_host()  # a placa regravada (ou alguém no meio)
             placa.autenticacoes.clear()
             with pytest.raises(ChaveDoHostTrocada) as erro:
                 await app.conexao(placa, senha=SENHA_PADRAO).conectar()
             assert (erro.value.conhecida, erro.value.apresentada) == (antiga, placa.impressao)
             assert antiga in str(erro.value) and placa.impressao in str(erro.value) and "bloqueada" in str(erro.value)
-            assert placa.autenticacoes == []                              # nada saiu daqui
-            assert app.hosts.chave_de("127.0.0.1", placa.porta).get_fingerprint() == antiga   # continua a antiga
-            assert len(app.perguntas) == 1                                 # e ninguém perguntou de novo
+            assert placa.autenticacoes == []  # nada saiu daqui
+            assert app.hosts.chave_de("127.0.0.1", placa.porta).get_fingerprint() == antiga  # continua a antiga
+            assert len(app.perguntas) == 1  # e ninguém perguntou de novo
 
-            assert app.hosts.esquecer("127.0.0.1", placa.porta)            # o usuário esquece a antiga
+            assert app.hosts.esquecer("127.0.0.1", placa.porta)  # o usuário esquece a antiga
             async with app.conexao(placa, senha=SENHA_PADRAO):
                 pass
             assert app.perguntas[-1] == (f"debian@127.0.0.1:{placa.porta}", placa.impressao)
@@ -160,7 +162,7 @@ def test_a_senha_errada_e_a_falta_dela(app, tmp_path):
         async with ServidorSSH(tmp_path / "placa") as placa:
             with pytest.raises(ErroDeAutenticacao, match="recusou a senha"):
                 await app.conexao(placa, senha="errada").conectar()
-            assert placa.autenticacoes.count(("senha", False)) == 1         # uma tentativa só
+            assert placa.autenticacoes.count(("senha", False)) == 1  # uma tentativa só
             with pytest.raises(ErroDeAutenticacao, match="não há senha para tentar"):
                 await app.conexao(placa).conectar()
 
@@ -181,11 +183,14 @@ def test_cada_comando_vai_para_o_registro_e_a_senha_para_lugar_nenhum(app, tmp_p
 
     placa = rodar(cenario())
     comandos = [e for e in app.registro.entradas if e.tipo == "comando"]
-    assert [e.descricao.split(" (")[0] for e in comandos] == ["agente: versao", "falha de propósito",
-                                                             "instalar a chave do aplicativo"]
+    assert [e.descricao.split(" (")[0] for e in comandos] == [
+        "agente: versao",
+        "falha de propósito",
+        "instalar a chave do aplicativo",
+    ]
     assert [e.codigo for e in comandos] == [0, 3, 0]
     assert all(e.duracao_s > 0 and e.inicio > 0 and e.destino == f"debian@127.0.0.1:{placa.porta}" for e in comandos)
-    assert [e.comando for e in comandos] == placa.comandos                # o registro mostra exatamente o que rodou
+    assert [e.comando for e in comandos] == placa.comandos  # o registro mostra exatamente o que rodou
     assert comandos[0].comando == 'SHAN_PASTA="$HOME"/firmware python3 - versao'
     fatos = [e.descricao for e in app.registro.entradas if e.tipo == "conexao"]
     assert fatos[0].startswith("a chave do host confirmada e fixada: SHA256:")
@@ -204,13 +209,13 @@ def test_a_queda_no_meio_de_um_comando_e_um_erro_claro(app, tmp_path):
             await c.conectar()
             comando = asyncio.create_task(c.executar("sleep 30", descricao="uma captura longa"))
             await asyncio.sleep(0.3)
-            placa.derrubar()                                              # o cabo USB que solta
+            placa.derrubar()  # o cabo USB que solta
             with pytest.raises(ErroDeConexao, match="caiu durante uma captura longa"):
                 await comando
             assert not c.conectada
             with pytest.raises(ErroDeConexao, match="conecte antes"):
                 await c.executar("true")
-            await c.conectar()                                            # e conecta de novo
+            await c.conectar()  # e conecta de novo
             assert (await c.executar("echo de volta")).saida == "de volta\n"
             await c.fechar()
 
@@ -236,6 +241,7 @@ def test_o_tempo_esgotado_nao_derruba_a_conexao(app, tmp_path):
 def test_o_enlace_a_latencia_e_a_vazao(app, tmp_path):
     """A qualidade do enlace ao conectar: a latência pelo eco de um ``cat`` e a vazão pelos zeros do ``head``, os dois
     no registro, como qualquer comando; o teste de vazão para no tempo dele num enlace lento."""
+
     async def cenario():
         async with ServidorSSH(tmp_path / "placa") as placa:
             async with app.conexao(placa, senha=SENHA_PADRAO) as c:
@@ -255,6 +261,7 @@ def test_o_enlace_a_latencia_e_a_vazao(app, tmp_path):
 
 def test_o_enlace_sem_o_head_na_placa(app, tmp_path):
     """Uma placa sem o ``head`` (o comando falha): a latência vale, e a vazão fica sem medida, em vez de um erro."""
+
     async def cenario():
         async with ServidorSSH(tmp_path / "placa") as placa:
             (placa.pasta / "bin" / "head").write_text("#!/bin/sh\nexit 127\n")
@@ -271,8 +278,13 @@ def test_sem_placa_no_endereco(app, tmp_path):
     async def cenario():
         async with ServidorSSH(tmp_path / "placa") as placa:
             porta = placa.porta
-        conexao = ConexaoSSH(Destino("127.0.0.1", porta), chave=app.chave, hosts=app.hosts, registro=app.registro,
-                             confirmar_host=app.confirmar)
+        conexao = ConexaoSSH(
+            Destino("127.0.0.1", porta),
+            chave=app.chave,
+            hosts=app.hosts,
+            registro=app.registro,
+            confirmar_host=app.confirmar,
+        )
         with pytest.raises(ErroDeConexao, match="recusou a conexão"):
             await conexao.conectar()
 
@@ -281,33 +293,45 @@ def test_sem_placa_no_endereco(app, tmp_path):
 
 def test_pelo_salto(app, tmp_path):
     """O ProxyJump: a conexão com a placa por dentro da do salto, cada uma com a chave de host dela."""
+
     async def cenario():
-        async with ServidorSSH(tmp_path / "salto", permitir_tunel=True) as salto, \
-                ServidorSSH(tmp_path / "placa") as placa:
+        async with (
+            ServidorSSH(tmp_path / "salto", permitir_tunel=True) as salto,
+            ServidorSSH(tmp_path / "placa") as placa,
+        ):
             destino = Destino("127.0.0.1", placa.porta, salto=Destino("127.0.0.1", salto.porta))
-            conexao = ConexaoSSH(destino, chave=app.chave, hosts=app.hosts, registro=app.registro,
-                                 senha=SENHA_PADRAO, senha_do_salto=SENHA_PADRAO, confirmar_host=app.confirmar)
+            conexao = ConexaoSSH(
+                destino,
+                chave=app.chave,
+                hosts=app.hosts,
+                registro=app.registro,
+                senha=SENHA_PADRAO,
+                senha_do_salto=SENHA_PADRAO,
+                confirmar_host=app.confirmar,
+            )
             async with conexao as c:
                 assert (await c.executar("echo $HOME")).saida.strip() == str(placa.home)
             assert placa.comandos == ["echo $HOME"] and salto.comandos == []
             return salto, placa
 
     salto, placa = rodar(cenario())
-    assert app.perguntas == [(f"debian@127.0.0.1:{salto.porta}", salto.impressao),
-                             (f"debian@127.0.0.1:{placa.porta}", placa.impressao)]
+    assert app.perguntas == [
+        (f"debian@127.0.0.1:{salto.porta}", salto.impressao),
+        (f"debian@127.0.0.1:{placa.porta}", placa.impressao),
+    ]
 
 
 def test_a_chave_do_aplicativo_e_os_hosts_conhecidos(tmp_path):
     chave = ChaveDoAplicativo(tmp_path / "chaves")
     primeira = chave.impressao
-    assert ChaveDoAplicativo(tmp_path / "chaves").impressao == primeira          # gerada uma vez, lida depois
+    assert ChaveDoAplicativo(tmp_path / "chaves").impressao == primeira  # gerada uma vez, lida depois
     assert chave.linha_publica.startswith("ssh-ed25519 ") and "sh-analyzer@" in chave.linha_publica
     hosts = HostsConhecidos(tmp_path / "chaves" / "known_hosts")
     host_a, host_b = (asyncssh.generate_private_key("ssh-ed25519") for _ in range(2))
     hosts.fixar("192.168.6.2", 22, host_a)
     hosts.fixar("192.168.6.2", 2222, host_b)
     linhas = hosts.arquivo.read_text().splitlines()
-    assert [linha.split()[0] for linha in linhas] == ["192.168.6.2", "[192.168.6.2]:2222"]   # o formato do OpenSSH
+    assert [linha.split()[0] for linha in linhas] == ["192.168.6.2", "[192.168.6.2]:2222"]  # o formato do OpenSSH
     assert hosts.chave_de("192.168.6.2").get_fingerprint() == host_a.get_fingerprint()
     assert hosts.chave_de("192.168.6.2", 2222).get_fingerprint() == host_b.get_fingerprint()
     assert hosts.chave_de("192.168.7.2") is None
@@ -321,8 +345,10 @@ def test_o_comando_do_agente_pelo_stdin():
             raise AssertionError
 
     assert TransporteSSH(Nada()).comando(["estado"]) == 'SHAN_PASTA="$HOME"/firmware python3 - estado'
-    assert TransporteSSH(Nada(), "~/meu firmware").comando(["x y"]) == \
-        "SHAN_PASTA=\"$HOME\"/'meu firmware' python3 - 'x y'"
+    assert (
+        TransporteSSH(Nada(), "~/meu firmware").comando(["x y"])
+        == "SHAN_PASTA=\"$HOME\"/'meu firmware' python3 - 'x y'"
+    )
     assert TransporteSSH(Nada(), "/opt/fw").comando(["versao"]) == "SHAN_PASTA=/opt/fw python3 - versao"
 
 
@@ -353,6 +379,7 @@ def cofre_do_sistema():
     def trocar(backend):
         keyring.set_keyring(backend)
         return backend
+
     yield trocar
     keyring.set_keyring(anterior)
 
@@ -365,7 +392,7 @@ def test_o_cofre_de_senhas(cofre_do_sistema):
     assert cofre.senha("debian@192.168.6.2") == "segredo"
     assert memoria.senhas == {(CofreDeSenhas.SERVICO, "debian@192.168.6.2"): "segredo"}
     cofre.esquecer("debian@192.168.6.2")
-    cofre.esquecer("debian@192.168.6.2")                                   # já esquecida: nada
+    cofre.esquecer("debian@192.168.6.2")  # já esquecida: nada
     assert cofre.senha("debian@192.168.6.2") is None
 
 

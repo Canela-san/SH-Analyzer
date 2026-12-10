@@ -63,7 +63,7 @@ def retocar(pagina: PaginaDesenhada, antes: Figura, depois: Figura) -> bool:
     mudados = [(a, d) for a, d in zip(antes.paineis, depois.paineis, strict=True) if a != d]
     for a, d in mudados:
         if a.legenda != d.legenda and not _legendas(pagina, d.id):
-            return False                    # a legenda que a página não tem (a automática com um traço só)
+            return False  # a legenda que a página não tem (a automática com um traço só)
     with no_estilo(pagina.rc):
         for a, d in mudados:
             if a.tracos != d.tracos:
@@ -89,8 +89,12 @@ def _legendas(pagina: PaginaDesenhada, id_do_painel: str) -> list:
 def _estilo(linha, e: EstiloDoTraco) -> dict:
     padrao = linha._sh_padrao
     espessura = e.espessura_pt if e.espessura_pt is not None else padrao["linewidth"]
-    estilo = {"color": e.cor or padrao["color"], "linestyle": e.tracejado or padrao["linestyle"],
-              "linewidth": espessura, "label": padrao["label"] if e.nome is None else _seguro(e.nome)}
+    estilo = {
+        "color": e.cor or padrao["color"],
+        "linestyle": e.tracejado or padrao["linestyle"],
+        "linewidth": espessura,
+        "label": padrao["label"] if e.nome is None else _seguro(e.nome),
+    }
     if e.marcador:
         estilo["markersize"] = 2.5 + 2.5 * espessura
     return estilo
@@ -103,8 +107,12 @@ def _retocar_os_tracos(pagina: PaginaDesenhada, painel: Painel) -> None:
                 linha.set(**_estilo(linha, painel.estilo_do_traco(linha._sh_traco)))
     for legenda in _legendas(pagina, painel.id):
         tracos = getattr(legenda, "_sh_tracos", [])
-        linhas = {linha._sh_traco: linha for ax in _eixos(pagina, painel.id) for linha in ax.lines
-                  if getattr(linha, "_sh_painel", None) == painel.id and hasattr(linha, "_sh_traco")}
+        linhas = {
+            linha._sh_traco: linha
+            for ax in _eixos(pagina, painel.id)
+            for linha in ax.lines
+            if getattr(linha, "_sh_painel", None) == painel.id and hasattr(linha, "_sh_traco")
+        }
         for traco, alca, texto in zip(tracos, legenda.legend_handles, legenda.get_texts(), strict=False):
             linha = linhas.get(traco)
             if linha is None:

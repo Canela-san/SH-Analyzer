@@ -46,8 +46,9 @@ def cabecalho_da_gravacao(conta: str, colunas: int, linhas: int, quando: float |
     return f"\n--- terminal da placa {conta}, aberto em {data} ({colunas}×{linhas}, SH-Analyzer) ---\n".encode()
 
 
-def argumentos_do_ssh(destino: Destino, chave: Path | None, known_hosts: Path, plataforma: str = sys.platform
-                      ) -> list[str]:
+def argumentos_do_ssh(
+    destino: Destino, chave: Path | None, known_hosts: Path, plataforma: str = sys.platform
+) -> list[str]:
     """O ``ssh`` para a placa em ``destino`` (com o salto, se houver), com a chave do aplicativo (se ela existe: sem
     ela, o ``ssh`` pede a senha) e o ``known_hosts`` dele."""
     opcoes = []
@@ -70,11 +71,20 @@ class SessaoDeTerminal:
     """Um terminal na placa. ``ao_receber(bytes)`` a cada pedaço da saída; ``gravacao``: o arquivo em que a saída é
     acrescentada (``None``: sem gravar)."""
 
-    def __init__(self, conexao: ConexaoSSH, colunas: int, linhas: int, *, ao_receber: Callable[[bytes], object],
-                 gravacao: Path | None = None, tipo: str = TIPO_DO_TERMINAL, entrada_inicial: bytes = b""):
+    def __init__(
+        self,
+        conexao: ConexaoSSH,
+        colunas: int,
+        linhas: int,
+        *,
+        ao_receber: Callable[[bytes], object],
+        gravacao: Path | None = None,
+        tipo: str = TIPO_DO_TERMINAL,
+        entrada_inicial: bytes = b"",
+    ):
         self.conexao, self.colunas, self.linhas, self.tipo = conexao, colunas, linhas, tipo
         self.ao_receber, self.gravacao = ao_receber, gravacao
-        self.entrada_inicial = entrada_inicial    # o que o shell recebe assim que abre (a linha de uma rotina)
+        self.entrada_inicial = entrada_inicial  # o que o shell recebe assim que abre (a linha de uma rotina)
         self._processo = None
         self._fechado_aqui = False
         self.codigo: int | None = None
@@ -87,12 +97,12 @@ class SessaoDeTerminal:
         fechado na interface)."""
         pedido = (self.colunas, self.linhas)
         self._processo = await self.conexao.abrir_terminal(*pedido, self.tipo)
-        if self._fechado_aqui:                     # fechado na interface enquanto abria
+        if self._fechado_aqui:  # fechado na interface enquanto abria
             self._fechar_processo()
         elif (self.colunas, self.linhas) != pedido:  # a tela mudou de tamanho enquanto abria
             self.redimensionar(self.colunas, self.linhas)
         if self.entrada_inicial and not self._fechado_aqui:
-            self.escrever(self.entrada_inicial)    # o PTY guarda até o shell ler: chega depois do prompt
+            self.escrever(self.entrada_inicial)  # o PTY guarda até o shell ler: chega depois do prompt
         arquivo = None
         if self.gravacao is not None:
             try:
@@ -111,7 +121,7 @@ class SessaoDeTerminal:
                 try:
                     dados = await self._processo.stdout.read(BLOCO)
                 except (asyncssh.Error, OSError):
-                    break                          # a conexão caiu: o fim do terminal
+                    break  # a conexão caiu: o fim do terminal
                 if not dados:
                     break
                 if arquivo is not None:
@@ -138,7 +148,7 @@ class SessaoDeTerminal:
     def escrever(self, dados: bytes) -> None:
         """Na thread do laço: o que a pessoa digitou (ou colou)."""
         if self._processo is not None:
-            with contextlib.suppress(Exception):    # o shell que acabou de sair: a tecla não tem para onde ir
+            with contextlib.suppress(Exception):  # o shell que acabou de sair: a tecla não tem para onde ir
                 self._processo.stdin.write(dados)
 
     def redimensionar(self, colunas: int, linhas: int) -> None:

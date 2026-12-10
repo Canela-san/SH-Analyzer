@@ -28,8 +28,15 @@ class DialogoSemCabecalho(AparecerEsmaecendo, QDialog):
     ``tipo`` é o do arquivo (``"bin"``, ``"csv"`` ou ``"h5"``), ``canais_do_arquivo`` os que ele diz (ou None),
     ``n_amostras`` as brutas, de todos os canais (para a duração), e ``sugestao`` a resposta que já vem escrita."""
 
-    def __init__(self, nome: str, tipo: str, canais_do_arquivo: tuple[int, ...] | None, n_amostras: int | None,
-                 sugestao: ParametrosSemCabecalho | None = None, parent: QWidget | None = None):
+    def __init__(
+        self,
+        nome: str,
+        tipo: str,
+        canais_do_arquivo: tuple[int, ...] | None,
+        n_amostras: int | None,
+        sugestao: ParametrosSemCabecalho | None = None,
+        parent: QWidget | None = None,
+    ):
         super().__init__(parent)
         self.setObjectName("dialogo_sem_cabecalho")
         self.setWindowTitle(self.tr("Abrir {}").format(nome))
@@ -39,20 +46,27 @@ class DialogoSemCabecalho(AparecerEsmaecendo, QDialog):
             "csv": self.tr("{} é um .csv do adc_tool, que não guarda a taxa."),
             "h5": self.tr("{} foi exportado de um .bin sem o cabeçalho do SH-Analyzer."),
         }[tipo].format(nome)
-        explicacao = QLabel(porque + " " + self.tr("Diga como a captura foi feita: o que o adc_tool pediria em "
-                                                   "-f e --canais."))
+        explicacao = QLabel(
+            porque + " " + self.tr("Diga como a captura foi feita: o que o adc_tool pediria em -f e --canais.")
+        )
         explicacao.setWordWrap(True)
 
-        self.taxa = CampoComUnidade("Hz", sugestao.taxa_total_hz if sugestao is not None else 0.0, minimo=0.0,
-                                    digitos=6)
+        self.taxa = CampoComUnidade(
+            "Hz", sugestao.taxa_total_hz if sugestao is not None else 0.0, minimo=0.0, digitos=6
+        )
         self.taxa.setObjectName("taxa_total")
         if sugestao is None:
             self.taxa.clear()
         self.taxa.setPlaceholderText(self.tr("ex.: 400k"))
-        self.taxa.setToolTip(self.tr("A taxa de todos os canais somados (o -f do adc_tool); cada canal tem a taxa "
-                                     "total dividida pelo número de canais."))
-        canais = canais_do_arquivo if canais_do_arquivo is not None else \
-            (sugestao.canais if sugestao is not None else ())
+        self.taxa.setToolTip(
+            self.tr(
+                "A taxa de todos os canais somados (o -f do adc_tool); cada canal tem a taxa "
+                "total dividida pelo número de canais."
+            )
+        )
+        canais = (
+            canais_do_arquivo if canais_do_arquivo is not None else (sugestao.canais if sugestao is not None else ())
+        )
         self.canais = QLineEdit(", ".join(str(c) for c in canais))
         self.canais.setObjectName("canais")
         self.canais.setPlaceholderText(self.tr("ex.: 0, 1"))
@@ -61,8 +75,9 @@ class DialogoSemCabecalho(AparecerEsmaecendo, QDialog):
             self.canais.setEnabled(False)
             self.canais.setToolTip(self.tr("O arquivo diz os canais."))
         else:
-            self.canais.setToolTip(self.tr("Os canais do ADC (0 a 7) na ordem da intercalação do arquivo (o --canais "
-                                           "do adc_tool)."))
+            self.canais.setToolTip(
+                self.tr("Os canais do ADC (0 a 7) na ordem da intercalação do arquivo (o --canais do adc_tool).")
+            )
         grade = QGridLayout()
         grade.setHorizontalSpacing(8)
         grade.setVerticalSpacing(6)
@@ -122,8 +137,10 @@ class DialogoSemCabecalho(AparecerEsmaecendo, QDialog):
         partes = [self.tr("{} por canal").format(formatar_si(por_canal, "Hz", 6))]
         if self.n_amostras:
             n = self.n_amostras // len(p.canais)
-            partes += [self.tr("{} amostras por canal").format(f"{n:,}".replace(",", "\u202f")),
-                       self.tr("{} de captura").format(formatar_duracao(n / por_canal))]
+            partes += [
+                self.tr("{} amostras por canal").format(f"{n:,}".replace(",", "\u202f")),
+                self.tr("{} de captura").format(formatar_duracao(n / por_canal)),
+            ]
         self.resumo.setText(" · ".join(partes))
         self.abrir.setEnabled(True)
 
@@ -131,5 +148,5 @@ class DialogoSemCabecalho(AparecerEsmaecendo, QDialog):
         try:
             self.parametros()
         except ValueError:
-            return                                  # o motivo já está embaixo; o diálogo fica
+            return  # o motivo já está embaixo; o diálogo fica
         super().accept()

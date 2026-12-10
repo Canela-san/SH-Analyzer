@@ -65,6 +65,7 @@ def _tinta(pixels: np.ndarray) -> np.ndarray:
 
 # ------------------------------------------------------------------ as contas
 
+
 def test_o_m4_de_cada_coluna():
     valores = np.array([5, 1, 9, 3, 3, 7, 0, 0, 8, 2, 6], dtype=np.int16)
     posicoes, saida = dd.m4(valores, [0, 5, 6, 11])
@@ -88,7 +89,7 @@ def test_o_m4_em_lotes_e_a_envoltoria_da_piramide(monkeypatch):
     assert all(np.array_equal(a, b) for a, b in zip(inteiro, em_lotes, strict=True))
     _posicoes, saida = dd.m4(v, bordas, piramide=construir(v)[0])
     colunas = saida.reshape(-1, 4)
-    blocos = v[:len(bordas[:-1]) * 1024].reshape(-1, 1024)
+    blocos = v[: len(bordas[:-1]) * 1024].reshape(-1, 1024)
     assert np.array_equal(colunas[:, 1], blocos.min(axis=1)) and np.array_equal(colunas[:, 2], blocos.max(axis=1))
 
 
@@ -104,6 +105,7 @@ def test_os_extremos_exatos_pela_piramide():
 
 
 # ------------------------------------------------------------------ a fidelidade
+
 
 def test_a_curva_reduzida_pinta_o_que_todos_os_pontos_pintam():
     """O "pronto quando" da F5.2 (docs/gui-plan.md, 10.3): sem o antisserrilhado, o M4 nas colunas dos pixels e a
@@ -140,22 +142,37 @@ def test_a_pagina_tem_o_tamanho_do_modelo():
 
 # ------------------------------------------------------------------ o que sai na página
 
+
 def _textos_das_marcas(eixo) -> list[str]:
     return [t.get_text() for t in eixo.get_yticklabels() + eixo.get_xticklabels() if t.get_text()]
 
 
-@pytest.mark.parametrize(("idioma", "separador", "tensao", "corrente", "tempo"), [
-    ("pt-BR", ",", "Tensão (V)", "Corrente (mA)", "Tempo (ms)"),
-    ("en", ".", "Voltage (V)", "Current (mA)", "Time (ms)")])
+@pytest.mark.parametrize(
+    ("idioma", "separador", "tensao", "corrente", "tempo"),
+    [
+        ("pt-BR", ",", "Tensão (V)", "Corrente (mA)", "Tempo (ms)"),
+        ("en", ".", "Voltage (V)", "Current (mA)", "Time (ms)"),
+    ],
+)
 def test_as_faixas_o_tempo_compartilhado_e_o_idioma(idioma, separador, tensao, corrente, tempo):
     """Dois painéis com o x compartilhado: a vista com duas faixas vira dois eixos (a tensão em cima, a corrente em
     mA embaixo), a que sobrepõe vira um, com a legenda; o tempo (em ms, a janela da vista) só no de baixo; os números
     com o separador do idioma e o menos tipográfico."""
     dados = Dados(200_000, janela=(0.0, 0.0035))
-    f = Figura("f", "F", "ieee_1", altura_mm=100.0, linhas=2, idioma=idioma, eixos_x_compartilhados=True, paineis=(
-        Painel("a", 0, 0, vista="faixas"), Painel("b", 1, 0, vista="junto")))
-    vistas = {"faixas": _vista("faixas", TENSAO, CORRENTE),
-              "junto": _vista("junto", TENSAO, replace(CORRENTE, canal=0, nome="V_B"), sobrepor=True)}
+    f = Figura(
+        "f",
+        "F",
+        "ieee_1",
+        altura_mm=100.0,
+        linhas=2,
+        idioma=idioma,
+        eixos_x_compartilhados=True,
+        paineis=(Painel("a", 0, 0, vista="faixas"), Painel("b", 1, 0, vista="junto")),
+    )
+    vistas = {
+        "faixas": _vista("faixas", TENSAO, CORRENTE),
+        "junto": _vista("junto", TENSAO, replace(CORRENTE, canal=0, nome="V_B"), sobrepor=True),
+    }
     pagina = dd.desenhar(f, vistas, dados, dpi=100)
     pagina.pixels()
     v, i, junto = pagina.mpl.axes
@@ -176,9 +193,17 @@ def test_as_faixas_o_tempo_compartilhado_e_o_idioma(idioma, separador, tensao, c
 
 def test_o_y_compartilhado_e_os_limites_do_painel():
     dados = Dados(100_000)
-    f = Figura("f", "F", "ieee_2", colunas=2, eixos_y_compartilhados=True, paineis=(
-        Painel("a", 0, 0, vista="v", limites_x=(0.0, 0.01), limites_y=(-400.0, 400.0)),
-        Painel("b", 0, 1, vista="v", limites_x=(0.1, 0.2))))
+    f = Figura(
+        "f",
+        "F",
+        "ieee_2",
+        colunas=2,
+        eixos_y_compartilhados=True,
+        paineis=(
+            Painel("a", 0, 0, vista="v", limites_x=(0.0, 0.01), limites_y=(-400.0, 400.0)),
+            Painel("b", 0, 1, vista="v", limites_x=(0.1, 0.2)),
+        ),
+    )
     pagina = dd.desenhar(f, {"v": _vista("v", TENSAO)}, dados, dpi=80)
     a, b = pagina.mpl.axes
     # A união dos dois: os ±400 V do (a) e os impulsos de 3,2 kV do (b).
@@ -203,8 +228,8 @@ def test_o_espectro(log):
     assert eixo.get_xlim() == pytest.approx((0.005 if log else 0.0, 200.0))
     (linha,) = eixo.get_lines()
     x, y = linha.get_data()
-    assert y.max() == 40.0 and x[np.argmax(y)] == pytest.approx(0.3)      # o pico de um bin, em 300 Hz
-    assert 0.0 in y                                                        # e o de 45 kHz
+    assert y.max() == 40.0 and x[np.argmax(y)] == pytest.approx(0.3)  # o pico de um bin, em 300 Hz
+    assert 0.0 in y  # e o de 45 kHz
     assert eixo.get_ylim()[0] < niveis[1:].min() and eixo.get_ylim()[1] > 40.0
 
 
@@ -217,8 +242,10 @@ class DadosMistos(Dados):
 
     def espectros(self, vista):
         log = vista.opcoes.get("frequencia_log", False)
-        return [dd.SerieDoEspectro(self._series[0], "V", AZUL, "dBV", frequencia_log=log, traco="t0"),
-                dd.SerieDoEspectro(self._series[1], "I", LARANJA, "dBA", frequencia_log=log, traco="t1")]
+        return [
+            dd.SerieDoEspectro(self._series[0], "V", AZUL, "dBV", frequencia_log=log, traco="t0"),
+            dd.SerieDoEspectro(self._series[1], "I", LARANJA, "dBA", frequencia_log=log, traco="t1"),
+        ]
 
 
 @pytest.mark.parametrize("log", [False, True])
@@ -229,8 +256,10 @@ def test_o_espectro_com_grandezas_diferentes_tem_um_eixo_para_cada(log):
     niveis_v[12] = 40.0
     niveis_i = np.full(2001, -140.0)
     niveis_i[12] = -20.0
-    desenho = (Desenho(niveis_v, construir(niveis_v)[0], Marcas((), float("nan"), ()), 0.0, 5.0),
-               Desenho(niveis_i, construir(niveis_i)[0], Marcas((), float("nan"), ()), 0.0, 5.0))
+    desenho = (
+        Desenho(niveis_v, construir(niveis_v)[0], Marcas((), float("nan"), ()), 0.0, 5.0),
+        Desenho(niveis_i, construir(niveis_i)[0], Marcas((), float("nan"), ()), 0.0, 5.0),
+    )
     f = replace(fig.nova("f", "F", "ieee_1", vista="e"), idioma="en")
     vista = _vista("e", TENSAO, CORRENTE, tipo="espectro", frequencia_log=log)
     pagina = dd.desenhar(f, {"e": vista}, DadosMistos(*desenho), dpi=100)
@@ -245,12 +274,17 @@ def test_o_espectro_com_grandezas_diferentes_tem_um_eixo_para_cada(log):
 
 
 def test_os_paineis_sem_desenho():
-    f = Figura("f", "F", "ieee_2", colunas=3, paineis=(
-        Painel("a", 0, 0, vista="b"), Painel("b", 0, 1), Painel("c", 0, 2, vista="v")))
+    f = Figura(
+        "f",
+        "F",
+        "ieee_2",
+        colunas=3,
+        paineis=(Painel("a", 0, 0, vista="b"), Painel("b", 0, 1), Painel("c", 0, 2, vista="v")),
+    )
     vistas = {"b": _vista("b", TENSAO, tipo="bandas"), "v": _vista("v", replace(TENSAO, visivel=False))}
     pagina = dd.desenhar(f, vistas, Dados(1000), dpi=60)
     avisos = [[t.get_text() for t in eixo.texts] for eixo in pagina.mpl.axes]
-    assert avisos == [["Sem dados"], ["Painel vazio"], ["Sem dados"]]          # as bandas sem o gráfico da vista
+    assert avisos == [["Sem dados"], ["Painel vazio"], ["Sem dados"]]  # as bandas sem o gráfico da vista
     congelado = replace(f, paineis=(replace(f.paineis[0], congelado=vistas["b"]), *f.paineis[1:]))
     pagina = dd.desenhar(congelado, vistas, Dados(1000), dpi=60)
     assert pagina.mpl.axes[0].texts[0].get_text() == "Congelado, este tipo de vista não desenha: religue o painel"
@@ -261,7 +295,10 @@ def test_o_painel_congelado_usa_a_copia():
     copia = _vista("v", TENSAO, CORRENTE)
     f = Figura("f", "F", paineis=(Painel("a", vista="v", congelado=copia),))
     pagina = dd.desenhar(f, {}, Dados(1000), dpi=60)
-    assert [e.get_ylabel() for e in pagina.mpl.axes] == ["Tensão (kV)", "Corrente (mA)"]       # a captura inteira: os impulsos
+    assert [e.get_ylabel() for e in pagina.mpl.axes] == [
+        "Tensão (kV)",
+        "Corrente (mA)",
+    ]  # a captura inteira: os impulsos
 
 
 def test_as_fontes_e_as_grandezas_em_ingles():
@@ -277,6 +314,7 @@ def test_os_dados_colhidos_desenham_a_mesma_pagina():
     """A área colhe na thread da interface e desenha noutra: os dados colhidos dão a mesma página que os de origem.
     O painel congelado não pergunta a janela à vista (mostra a cópia inteira, ou os limites dele), e a caixa de cada
     painel cai dentro da página."""
+
     class Contando(Dados):
         janelas = 0
 
@@ -286,12 +324,18 @@ def test_os_dados_colhidos_desenham_a_mesma_pagina():
 
     dados = Contando(50_000, janela=(0.0, 0.02))
     vista = _vista("v", TENSAO, CORRENTE)
-    f = Figura("f", "F", "ieee_1", altura_mm=120.0, linhas=2, paineis=(
-        Painel("a", 0, 0, vista="v"), Painel("b", 1, 0, vista="v", congelado=vista)))
+    f = Figura(
+        "f",
+        "F",
+        "ieee_1",
+        altura_mm=120.0,
+        linhas=2,
+        paineis=(Painel("a", 0, 0, vista="v"), Painel("b", 1, 0, vista="v", congelado=vista)),
+    )
     vistas = {"v": vista}
     direto = dd.desenhar(f, vistas, dados, dpi=80)
     colhidos = dd.colher(f, vistas, dados)
-    assert Contando.janelas == 2                                  # o painel ligado, na página e na colheita
+    assert Contando.janelas == 2  # o painel ligado, na página e na colheita
     pelos_colhidos = dd.desenhar(f, vistas, colhidos, dpi=80)
     assert np.array_equal(direto.pixels(), pelos_colhidos.pixels())
     a, b = direto.mpl.axes[0], direto.mpl.axes[2]
@@ -299,23 +343,25 @@ def test_os_dados_colhidos_desenham_a_mesma_pagina():
     altura, largura = direto.pixels().shape[:2]
     for x0, y0, x1, y1 in direto.paineis.values():
         assert 0 <= x0 < x1 <= largura and 0 <= y0 < y1 <= altura
-    assert direto.paineis["a"][3] <= direto.paineis["b"][1] + 1   # (a) em cima de (b)
+    assert direto.paineis["a"][3] <= direto.paineis["b"][1] + 1  # (a) em cima de (b)
 
 
 def test_a_grandeza_do_canal_no_rotulo():
     """Uma unidade fora do catálogo ("u.a.") com a grandeza do canal: o rótulo usa a grandeza."""
+
     class ComGrandeza(Dados):
         def tempo(self, vista, receita):
             s = super().tempo(vista, receita)
-            return dd.SerieDoTempo(s.piramide, s.amostras, s.taxa_hz, s.nome, s.cor, "u.a.", escala=1e-3,
-                                   grandeza="vibração")
+            return dd.SerieDoTempo(
+                s.piramide, s.amostras, s.taxa_hz, s.nome, s.cor, "u.a.", escala=1e-3, grandeza="vibração"
+            )
 
     f = fig.nova("f", "F", vista="v")
-    dados = ComGrandeza(1000, janela=(0.0, 0.001))                 # sem os impulsos: até ~3,3 u.a.
+    dados = ComGrandeza(1000, janela=(0.0, 0.001))  # sem os impulsos: até ~3,3 u.a.
     pagina = dd.desenhar(f, {"v": _vista("v", TENSAO)}, dados, dpi=60)
     assert pagina.mpl.axes[0].get_ylabel() == "Vibração (u.a.)"
     en = dd.desenhar(replace(f, idioma="en"), {"v": _vista("v", TENSAO)}, dados, dpi=60)
-    assert en.mpl.axes[0].get_ylabel() == "vibração (u.a.)"        # fora do catálogo: como o canal a escreve
+    assert en.mpl.axes[0].get_ylabel() == "vibração (u.a.)"  # fora do catálogo: como o canal a escreve
 
 
 def test_um_desenho_por_vez_com_o_estilo_dele():
@@ -346,5 +392,5 @@ def test_um_desenho_por_vez_com_o_estilo_dele():
     for linha in linhas:
         linha.join(5)
     assert vistos == [3.0] * 5 + [("segunda", 20.0)]
-    with dd.no_estilo({"font.size": 7.0}), dd.no_estilo({"font.size": 8.0}):     # reentrante
+    with dd.no_estilo({"font.size": 7.0}), dd.no_estilo({"font.size": 8.0}):  # reentrante
         assert matplotlib.rcParams["font.size"] == 8.0

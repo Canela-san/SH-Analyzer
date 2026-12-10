@@ -29,7 +29,7 @@ def test_cada_variante_passa_nas_contas_do_tema(base, acento, alto):
     assert contraste(t.destaque_texto, t.destaque) >= CONTRASTE_TEXTO
     assert contraste(t.eixo, t.afundada) >= CONTRASTE_TEXTO
     assert all(contraste(c, t.afundada) >= CONTRASTE_GRAFICO for c in t.tracos)
-    if alto:          # o alto contraste é mais alto que o normal no texto e nas bordas
+    if alto:  # o alto contraste é mais alto que o normal no texto e nas bordas
         normal = TEMAS[base]
         assert contraste(t.texto, t.superficie) > contraste(normal.texto, normal.superficie)
         assert contraste(t.borda, t.superficie) > contraste(normal.borda, normal.superficie)
@@ -51,7 +51,7 @@ def test_o_acento_e_o_contraste_na_aplicacao_e_gravados(qapp, config_limpa):
         assert ap.tema.acento in qapp.styleSheet()
         preferencias.mudar_contraste("alto")
         assert ap.tema.texto == "#000000" and ap.tema.acento == ACENTOS["esmeralda"][1][0]
-        ap.alternar()                                  # o escuro também fica com os dois
+        ap.alternar()  # o escuro também fica com os dois
         assert ap.tema.fundo == "#000000" and ap.tema.acento == ACENTOS["esmeralda"][0][0]
         assert (preferencias.acento_salvo(), preferencias.contraste_salvo()) == ("esmeralda", "alto")
         with pytest.raises(ValueError):
@@ -101,7 +101,7 @@ def test_a_partida_reabre_o_ultimo_projeto_so_com_a_opcao(qapp, config_limpa, qt
     assert ligada.controle.na_partida() and ligada.projeto.caminho == (tmp_path / "rede.shproj").resolve()
     assert [v.nome for v in ligada.projeto.vistas] == ["Afundamento"]
 
-    (tmp_path / "rede.shproj").unlink()                # o arquivo sumiu: a partida fica vazia, sem erro
+    (tmp_path / "rede.shproj").unlink()  # o arquivo sumiu: a partida fica vazia, sem erro
     sumiu = JanelaPrincipal()
     qtbot.addWidget(sumiu)
     sumiu.controle.dialogos = DialogosFalsos()

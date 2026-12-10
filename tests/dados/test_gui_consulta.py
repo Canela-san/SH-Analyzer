@@ -32,7 +32,7 @@ def conferir_envoltoria(env: Envoltoria, x: np.ndarray, inicio: int, fim: int, c
     assert b[0] <= i0 and b[-1] >= i1, "toda amostra visível tem de cair numa coluna"
     assert b[0] >= 0 and b[-1] <= len(x)
     for c in range(len(env)):
-        trecho = x[b[c]:b[c + 1]]
+        trecho = x[b[c] : b[c + 1]]
         assert env.minimos[c] == trecho.min() and env.maximos[c] == trecho.max(), f"coluna {c}: {b[c]}..{b[c + 1]}"
     return b
 
@@ -71,25 +71,25 @@ def test_a_captura_inteira_usa_a_piramide_e_e_exata(grande):
     assert larguras.min() >= BLOCOS_POR_COLUNA * BLOCO_BASE
     nivel = p.nivel_para(len(x) / 1600, BLOCOS_POR_COLUNA)
     assert larguras[:-1].max() - larguras[:-1].min() <= nivel.bloco
-    assert x.min() == env.minimos.min() and x.max() == env.maximos.max()      # nenhum pico some
+    assert x.min() == env.minimos.min() and x.max() == env.maximos.max()  # nenhum pico some
 
 
 def test_regimes_pela_quantidade_de_amostras_por_coluna(grande):
     x, p = grande
-    assert isinstance(consultar(p, x, 100, 100 + 2 * 1600, 1600), Amostras)          # 2 por coluna: amostras
-    r = consultar(p, x, 100, 100 + 3 * 1600, 1600)                                  # 3: envoltória das amostras
+    assert isinstance(consultar(p, x, 100, 100 + 2 * 1600, 1600), Amostras)  # 2 por coluna: amostras
+    r = consultar(p, x, 100, 100 + 3 * 1600, 1600)  # 3: envoltória das amostras
     assert isinstance(r, Envoltoria) and len(r) == 1600 and np.all(np.diff(r.bordas) == 3)
-    r = consultar(p, x, 100, 100 + 300 * 1600, 1600)                                # 300: pela pirâmide (bloco 32)
+    r = consultar(p, x, 100, 100 + 300 * 1600, 1600)  # 300: pela pirâmide (bloco 32)
     assert isinstance(r, Envoltoria) and r.bordas[0] % BLOCO_BASE == 0
 
 
 def test_janela_fracionaria_vazia_e_nas_pontas(grande):
     x, p = grande
-    r = consultar(p, x, 10.4, 12.2, 100)                     # [10.4, 12.2) -> amostras 10, 11 e 12
+    r = consultar(p, x, 10.4, 12.2, 100)  # [10.4, 12.2) -> amostras 10, 11 e 12
     np.testing.assert_array_equal(r.indices, [10, 11, 12])
     assert len(consultar(p, x, 5, 5, 100)) == 0 and len(consultar(p, x, len(x), len(x) + 10, 10)) == 0
     assert len(consultar(p, x, -50, -10, 10)) == 0
-    fim = consultar(p, x, len(x) - 900_000, len(x) + 5_000, 800)       # o bloco final incompleto
+    fim = consultar(p, x, len(x) - 900_000, len(x) + 5_000, 800)  # o bloco final incompleto
     b = conferir_envoltoria(fim, x, len(x) - 900_000, len(x), 800)
     assert b[-1] == len(x)
     with pytest.raises(ValueError):
@@ -128,7 +128,7 @@ def test_aplicar_afim():
     env = consultar(p, x, 0, len(x), 10)
     volts = aplicar_afim(env, 0.5, 1.0)
     np.testing.assert_allclose(volts.minimos, env.minimos * 0.5 + 1.0)
-    invertido = aplicar_afim(env, -2.0)                       # a escala negativa troca o mínimo e o máximo
+    invertido = aplicar_afim(env, -2.0)  # a escala negativa troca o mínimo e o máximo
     np.testing.assert_allclose(invertido.minimos, env.maximos * -2.0)
     np.testing.assert_allclose(invertido.maximos, env.minimos * -2.0)
     assert np.all(invertido.minimos <= invertido.maximos)

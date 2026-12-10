@@ -13,9 +13,13 @@ from sh_analyzer_gui.servicos import versao_nova as vn  # noqa: E402
 
 # ------------------------------------------------------------------ o cartão e a janela
 
-LANCAMENTO = vn.Lancamento("0.10", "https://exemplo/releases/v0.10", "As novidades.",
-                           vn.Arquivo("sh-analyzer-v0.10-windows-x64.exe", "https://exemplo/x.exe", 10),
-                           vn.Arquivo("SHA256SUMS", "https://exemplo/SHA256SUMS", 1))
+LANCAMENTO = vn.Lancamento(
+    "0.10",
+    "https://exemplo/releases/v0.10",
+    "As novidades.",
+    vn.Arquivo("sh-analyzer-v0.10-windows-x64.exe", "https://exemplo/x.exe", 10),
+    vn.Arquivo("SHA256SUMS", "https://exemplo/SHA256SUMS", 1),
+)
 
 
 @pytest.fixture
@@ -54,7 +58,7 @@ def test_o_cartao_em_cada_instalacao(qt, qtbot):
     with qtbot.waitSignal(cartao.pularPedido):
         cartao.pular.click()
     assert not cartao.isVisible()
-    assert cartao.x() + cartao.width() <= pai.width()                         # no canto de cima, à direita
+    assert cartao.x() + cartao.width() <= pai.width()  # no canto de cima, à direita
 
 
 @pytest.fixture
@@ -84,7 +88,7 @@ def test_a_janela_so_consulta_uma_vez_por_dia_e_fora_do_codigo(janela, monkeypat
     assert janela.consultar_versao_nova() is None
     preferencias.mudar_procurar_versoes_novas(True)
     assert janela.consultar_versao_nova() is not None
-    assert janela.consultar_versao_nova() is None                            # a de hoje já foi
+    assert janela.consultar_versao_nova() is None  # a de hoje já foi
     assert preferencias.ultima_consulta() is not None
 
 
@@ -131,7 +135,7 @@ def test_o_botao_amarelo_fica_enquanto_houver_versao_nova(janela, qtbot, monkeyp
     janela.consultar_versao_nova(forcar=True)
     qtbot.waitUntil(lambda: janela.versao_nova.isVisible())
     assert not botao.isHidden() and botao.text() == "0.10" and "0.10" in botao.toolTip()
-    janela.versao_nova.hide()                                           # o Fechar do cartão: o botão fica
+    janela.versao_nova.hide()  # o Fechar do cartão: o botão fica
     assert not botao.isHidden()
     botao.click()
     assert janela.versao_nova.isVisible() and janela.versao_nova.lancamento.versao == "0.10"

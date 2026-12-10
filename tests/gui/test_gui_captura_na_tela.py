@@ -42,8 +42,9 @@ class Bancada:
     def __init__(self, tmp_path, qtbot):
         criar_aplicacao([], tema="escuro")
         self.servico = ServicoDaPlaca()
-        self.conexao = ConexaoDaPlaca(self.servico, descoberta=Descoberta([FonteSimulador()]),
-                                      pasta=tmp_path / "aplicativo", cofre=CofreFalso())
+        self.conexao = ConexaoDaPlaca(
+            self.servico, descoberta=Descoberta([FonteSimulador()]), pasta=tmp_path / "aplicativo", cofre=CofreFalso()
+        )
         self.saude = SaudeDaPlaca(self.conexao)
         self.transferencias = TransferenciasDaPlaca(self.conexao, self.saude, indice=tmp_path / "copias.json")
         self.transferencias.destino = tmp_path / "trazidas"
@@ -51,19 +52,34 @@ class Bancada:
         self.no_projeto, self.na_analise, self.urls = [], [], []
         self.dialogos = DialogosFalsos()
         self.area = AreaDeAquisicao(
-            self.conexao, self.saude, lambda: self.dialogos, self.transferencias,
+            self.conexao,
+            self.saude,
+            lambda: self.dialogos,
+            self.transferencias,
             conferencia=ConferenciaDaPlaca(self.conexao, self.saude, pasta=tmp_path / "conferencias"),
-            opcoes_da_captura={"pasta_das_sondas": lambda: SONDAS, "pasta_do_destino": lambda: self.sessao,
-                               "lembrar": False},
-            abrir_no_projeto=self.no_projeto.extend, mostrar_na_analise=self.na_analise.extend,
-            abrir_url=self.urls.append)
+            opcoes_da_captura={
+                "pasta_das_sondas": lambda: SONDAS,
+                "pasta_do_destino": lambda: self.sessao,
+                "lembrar": False,
+            },
+            abrir_no_projeto=self.no_projeto.extend,
+            mostrar_na_analise=self.na_analise.extend,
+            abrir_url=self.urls.append,
+        )
         self.area.resize(1440, 900)
         self.area.show()
         qtbot.waitExposed(self.area)
         qtbot.waitUntil(lambda: len(self.conexao.placas) == 1, timeout=ESPERA_MS)
         self.conexao.conectar(self.conexao.placas[0])
-        qtbot.waitUntil(lambda: self.conexao.estado == "conectada" and self.saude.saude is not None
-                        and self.saude.capturas is not None and not self.saude.conferindo, timeout=ESPERA_MS)
+        qtbot.waitUntil(
+            lambda: (
+                self.conexao.estado == "conectada"
+                and self.saude.saude is not None
+                and self.saude.capturas is not None
+                and not self.saude.conferindo
+            ),
+            timeout=ESPERA_MS,
+        )
         self.area.mostrar_secao("capturar")
         self.secao = self.area.capturar
         self.captura = self.area.captura
@@ -77,7 +93,7 @@ class Bancada:
         self.area.close()
         self.conexao.encerrar()
         assert self.servico.encerrar()
-        self.area.deleteLater()      # sem isso, cada teste deixava uma Aquisição inteira viva (~1 000 widgets)
+        self.area.deleteLater()  # sem isso, cada teste deixava uma Aquisição inteira viva (~1 000 widgets)
 
 
 @pytest.fixture
@@ -101,8 +117,13 @@ def test_a_captura_no_computador_mostra_o_ao_vivo_e_entra_no_projeto(bancada, qt
 
     def ao_mudar():
         if c.estado == "capturando" and not gravando:
-            gravando.update(cockpit=s.paginas.currentWidget() is s.cockpit, formulario=s.formulario.isEnabled(),
-                            conferir=s.conferir.isEnabled(), texto=s.cockpit.barra.estado.text(), arquivo=c.arquivo)
+            gravando.update(
+                cockpit=s.paginas.currentWidget() is s.cockpit,
+                formulario=s.formulario.isEnabled(),
+                conferir=s.conferir.isEnabled(),
+                texto=s.cockpit.barra.estado.text(),
+                arquivo=c.arquivo,
+            )
 
     c.mudou.connect(ao_mudar)
     qtbot.mouseClick(s.capturar, Qt.MouseButton.LeftButton)
@@ -119,7 +140,7 @@ def test_a_captura_no_computador_mostra_o_ao_vivo_e_entra_no_projeto(bancada, qt
     n = min(10_000, quadro.blocos * capturas_simuladas.BLOCO_DAS_CAPTURAS // 2)
     assert len(tensao.sinal) == n and tensao.tempo_s[-1] == 0.0
     assert (corrente.unidade, tensao.unidade) == ("A", "V")
-    assert np.max(np.abs(tensao.sinal)) == pytest.approx(127 * 2 ** 0.5, rel=0.15)    # a tomada da placa simulada
+    assert np.max(np.abs(tensao.sinal)) == pytest.approx(127 * 2**0.5, rel=0.15)  # a tomada da placa simulada
     assert len(s.cockpit.sinal.curva(1).getData()[0]) == n
     assert s.cockpit.espectro.curva.getData()[0] is not None and s.cockpit.espectro.numero == 0
     qtbot.waitUntil(lambda: c.estado == "feita", timeout=ESPERA_MS)
@@ -170,8 +191,9 @@ def test_a_queda_no_computador_fecha_o_que_chegou_e_avisa(bancada, qtbot):
     qtbot.waitUntil(lambda: c.estado == "feita", timeout=ESPERA_MS)
     assert c.fim.caiu and c.fim.motivo == "conexao_caiu" and c.fim.blocos >= 1
     assert s.cockpit.fim.titulo.text() == "A captura parou: a conexão caiu"
-    assert any(t.startswith("Fechada aqui com os blocos inteiros") for t in s.cockpit.fim.lista.textos), \
+    assert any(t.startswith("Fechada aqui com os blocos inteiros") for t in s.cockpit.fim.lista.textos), (
         s.cockpit.fim.lista.textos
+    )
     assert b.no_projeto == [c.arquivo] and api.conferir_integridade(api.abrir_captura(c.arquivo)) is True
 
 
@@ -183,8 +205,7 @@ def test_no_cartao_a_queda_nao_para_a_captura_e_ela_vem_para_o_computador(bancad
     # 60 blocos de ~10 ms: o cabo cai com a captura ainda gravando, mesmo na máquina lenta da CI (com 3, ela acabava
     # antes de a queda chegar, e a conexão nem caía durante a captura).
     blocos = 60
-    s.formulario.definir_pedido(PedidoDeCaptura((Canal(1),), 400_000, blocos=blocos, destino="cartao",
-                                                titulo="Cartão"))
+    s.formulario.definir_pedido(PedidoDeCaptura((Canal(1),), 400_000, blocos=blocos, destino="cartao", titulo="Cartão"))
     s.capturar_agora()
     qtbot.waitUntil(lambda: c.progresso is not None and c.progresso.blocos >= 1, timeout=ESPERA_MS)
     assert c.no_cartao and s.cockpit.no_cartao.isVisible() and not s.cockpit.graficos.isVisible()
@@ -207,8 +228,9 @@ def test_no_cartao_a_queda_nao_para_a_captura_e_ela_vem_para_o_computador(bancad
     assert b.na_analise == [trazida]
     # No caderno, a queda, a volta, o fim e a transferência, nessa ordem.
     caderno = b.area.caderno
-    qtbot.waitUntil(lambda: any("veio para o computador e confere" in e.texto for e in caderno.entradas),
-                    timeout=ESPERA_MS)
+    qtbot.waitUntil(
+        lambda: any("veio para o computador e confere" in e.texto for e in caderno.entradas), timeout=ESPERA_MS
+    )
     textos = [e.texto for e in caderno.entradas if c.nome in e.texto]
     assert [t.split(" ")[0] for t in textos] == ["Captura", "A", "A", "Captura", f"`{c.nome}`"]
     assert textos[1].startswith(f"A conexão caiu durante a captura `{c.nome}`: ela segue no cartão")
@@ -259,11 +281,13 @@ def test_a_senha_do_sudo_e_perguntada_para_a_captura(bancada, qtbot):
 
 def test_a_captura_que_ficou_pela_metade_e_fechada_e_entra_no_projeto(bancada, qtbot):
     from capturas_sinteticas import montar_cabecalho
+
     b = bancada
     s = b.secao
     b.sessao.mkdir(parents=True, exist_ok=True)
-    provisorio = montar_cabecalho(1000, (0,), (0,), ("",), 400_000, versao=9, blocos=0, total_amostras=0,
-                                  amostras_por_buffer=1000)
+    provisorio = montar_cabecalho(
+        1000, (0,), (0,), ("",), 400_000, versao=9, blocos=0, total_amostras=0, amostras_por_buffer=1000
+    )
     parcial = b.sessao / "captura_20261118_101500.bin.parcial"
     parcial.write_bytes(provisorio + np.arange(2500, dtype="<u2").tobytes())
     assert s.procurar_parciais() == [parcial]
@@ -300,9 +324,19 @@ def test_o_quadro_ao_vivo_e_o_ultimo_bloco_pela_api(tmp_path):
     """Sem Qt: o sinal é o fim do último bloco, nas unidades do canal, e o espectro é a média em potência dos
     blocos vistos (um bloco só: o Welch dele)."""
     from capturas_sinteticas import montar_cabecalho
+
     por_bloco, k = 4000, 2
-    provisorio = montar_cabecalho(por_bloco, (0, 3), (0, 0), ("", ""), 400_000, versao=9, blocos=0,
-                                  total_amostras=0, amostras_por_buffer=por_bloco)
+    provisorio = montar_cabecalho(
+        por_bloco,
+        (0, 3),
+        (0, 0),
+        ("", ""),
+        400_000,
+        versao=9,
+        blocos=0,
+        total_amostras=0,
+        amostras_por_buffer=por_bloco,
+    )
     t = np.arange(3 * por_bloco // k) / 200_000
     codigos = np.empty(3 * por_bloco, dtype="<u2")
     codigos[0::2] = (32768 + 8000 * np.sin(2 * np.pi * 1000 * t)).astype("<u2")
@@ -318,7 +352,7 @@ def test_o_quadro_ao_vivo_e_o_ultimo_bloco_pela_api(tmp_path):
     assert (a.numero, b.numero, q1.blocos, q3.blocos) == (0, 3, 1, 3) and len(a.sinal) == 1000
     np.testing.assert_allclose(a.sinal, fim[-1000:])
     assert a.na_media == 2 and isinstance(historico[0], deque)
-    ultimo = api.espectro(fim[-por_bloco // k:], 200_000.0)
+    ultimo = api.espectro(fim[-por_bloco // k :], 200_000.0)
     primeiro = api.espectro(api.sinal_do_canal(captura, 0, 0, por_bloco // k), 200_000.0)
     esperado = 10 * np.log10((10 ** (ultimo.db / 10) + 10 ** (primeiro.db / 10)) / 2)
     np.testing.assert_allclose(a.db, esperado, rtol=1e-9)

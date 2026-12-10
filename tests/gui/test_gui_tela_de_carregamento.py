@@ -60,20 +60,29 @@ def test_a_janela_anima_esmaece_e_fecha(qapp, qtbot):
     qtbot.addWidget(parada)
     parada.mostrar()
     assert parada.opacidade() == 1.0 and not parada._quadros.isActive()
-    with qtbot.waitSignal(parada.terminou, timeout=500):          # sem esmaecer: na hora
+    with qtbot.waitSignal(parada.terminou, timeout=500):  # sem esmaecer: na hora
         parada.terminar()
 
 
 def _ambiente(config) -> dict:
-    return {**os.environ, "QT_QPA_PLATFORM": "offscreen", "SH_ANALYZER_CONFIG": str(config),
-            tc.VARIAVEL_DO_RELATORIO: "1"}
+    return {
+        **os.environ,
+        "QT_QPA_PLATFORM": "offscreen",
+        "SH_ANALYZER_CONFIG": str(config),
+        tc.VARIAVEL_DO_RELATORIO: "1",
+    }
 
 
 def test_o_processo_anima_e_sai_com_o_fim(tmp_path):
     """O processo à parte: anima enquanto o aplicativo carrega (~60 quadros por segundo; aqui, com a máquina ocupada
     pelos outros testes, pelo menos 10) e sai com o "fim" na entrada."""
-    processo = subprocess.Popen(tc.comando("lissajous", "1.1.2"), stdin=subprocess.PIPE, stderr=subprocess.PIPE,
-                                stdout=subprocess.DEVNULL, env=_ambiente(tmp_path))
+    processo = subprocess.Popen(
+        tc.comando("lissajous", "1.1.2"),
+        stdin=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        env=_ambiente(tmp_path),
+    )
     time.sleep(1.5)
     processo.stdin.write(b"fim\n")
     processo.stdin.flush()
@@ -85,8 +94,13 @@ def test_o_processo_anima_e_sai_com_o_fim(tmp_path):
 
 def test_o_processo_some_quando_o_aplicativo_cai(tmp_path):
     """Sem o "fim": a entrada fechada (o aplicativo caiu) também encerra a tela."""
-    processo = subprocess.Popen(tc.comando("ciclo", ""), stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
-                                stderr=subprocess.DEVNULL, env=_ambiente(tmp_path))
+    processo = subprocess.Popen(
+        tc.comando("ciclo", ""),
+        stdin=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        env=_ambiente(tmp_path),
+    )
     processo.stdin.close()
     assert processo.wait(timeout=20) == 0
 
@@ -102,11 +116,11 @@ def test_iniciar_respeita_a_escolha_e_a_variavel(config_limpa, monkeypatch):
     monkeypatch.setattr(tc.subprocess, "Popen", Falso)
     monkeypatch.delenv(tc.VARIAVEL_PARA_DESLIGAR, raising=False)
     assert isinstance(tc.iniciar("1.1.2"), tc.Carregamento)
-    assert tc.OPCAO in lancados[-1] and "espectro" in lancados[-1] and "1.1.2" in lancados[-1]   # o padrão
+    assert tc.OPCAO in lancados[-1] and "espectro" in lancados[-1] and "1.1.2" in lancados[-1]  # o padrão
     gravar(tc.CHAVE, "ciclo")
     tc.iniciar("1.1.2")
     assert "ciclo" in lancados[-1]
-    gravar(tc.CHAVE, "aleatoria")                  # um dos desenhos, sorteado; todos saem, e nunca a "nenhuma"
+    gravar(tc.CHAVE, "aleatoria")  # um dos desenhos, sorteado; todos saem, e nunca a "nenhuma"
     sorteados = set()
     for _ in range(60):
         tc.iniciar("1.1.2")
@@ -133,7 +147,7 @@ def test_sem_o_contorno_da_janela_ativa(qapp, config_limpa, monkeypatch):
     monkeypatch.delenv("QT_QPA_PLATFORM", raising=False)
     monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-1")
     monkeypatch.delenv("DISPLAY", raising=False)
-    assert not tc._pelo_xwayland()                                # sem o XWayland: fica no Wayland
+    assert not tc._pelo_xwayland()  # sem o XWayland: fica no Wayland
     monkeypatch.setenv("DISPLAY", ":1")
     assert tc._pelo_xwayland() and os.environ["QT_QPA_PLATFORM"] == "xcb;wayland"
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
@@ -162,8 +176,9 @@ def test_a_partida_nao_lanca_a_tela_para_so_escrever(monkeypatch, capsys):
 
 def test_o_comando_fora_e_dentro_do_pacote(monkeypatch):
     comando = tc.comando("ciclo", "1.1.2")
-    assert comando[0] == sys.executable and comando[1] == "-c" and comando[3:] == [tc.OPCAO, "ciclo", "--versao",
-                                                                                    "1.1.2"]
+    assert (
+        comando[0] == sys.executable and comando[1] == "-c" and comando[3:] == [tc.OPCAO, "ciclo", "--versao", "1.1.2"]
+    )
     assert tc.comando("ciclo", "1.1.2", "claro")[-2:] == ["--tema", "claro"]
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     assert tc.comando("ciclo", "1.1.2") == [sys.executable, tc.OPCAO, "ciclo", "--versao", "1.1.2"]
@@ -172,9 +187,11 @@ def test_o_comando_fora_e_dentro_do_pacote(monkeypatch):
 def test_o_tema_da_linha_de_comando_chega_a_tela(qapp, config_limpa):
     assert inicio.tema_pedido(["sh-analyzer-gui", "--tema", "claro", "x.shproj"]) == "claro"
     assert inicio.tema_pedido(["sh-analyzer-gui", "--tema=escuro"]) == "escuro"
-    assert inicio.tema_pedido(["sh-analyzer-gui", "x.shproj"]) == inicio.tema_pedido(["sh-analyzer-gui", "--tema"]) == ""
+    assert (
+        inicio.tema_pedido(["sh-analyzer-gui", "x.shproj"]) == inicio.tema_pedido(["sh-analyzer-gui", "--tema"]) == ""
+    )
     gravar("aparencia/tema", "escuro")
-    assert tc._tema_salvo()[0].escuro and not tc._tema_salvo("claro")[0].escuro      # o --tema ganha do gravado
+    assert tc._tema_salvo()[0].escuro and not tc._tema_salvo("claro")[0].escuro  # o --tema ganha do gravado
 
 
 def test_a_escolha_nas_configuracoes_com_a_previa(janela, qtbot):  # noqa: F811
@@ -188,9 +205,9 @@ def test_a_escolha_nas_configuracoes_com_a_previa(janela, qtbot):  # noqa: F811
     previa = dialogo.previa_da_tela
     assert isinstance(previa, tc.TelaDeCarregamento) and previa.isVisible() and previa.estilo == "lissajous"
     qtbot.waitUntil(lambda: previa.quadros_pintados >= 3, timeout=3_000)
-    dialogo.ver_a_tela.click()                                    # de novo: a de antes fecha
+    dialogo.ver_a_tela.click()  # de novo: a de antes fecha
     assert dialogo.previa_da_tela is not previa and dialogo.previa_da_tela.isVisible()
-    assert dialogo.previa_da_tela.parentWidget() is dialogo         # presa às Configurações: sem o contorno
+    assert dialogo.previa_da_tela.parentWidget() is dialogo  # presa às Configurações: sem o contorno
     dialogo.previa_da_tela.terminar()
     caixa.setCurrentIndex(tc.ESTILOS.index("aleatoria"))
     caixa.activated.emit(caixa.currentIndex())
@@ -210,7 +227,7 @@ def test_a_janela_monta_as_areas_antes_de_abrir(janela, monkeypatch):  # noqa: F
     montadas com a janela já na tela, e ela não respondia por segundos)."""
     monkeypatch.setenv("SH_ANALYZER_AREAS_SO_NO_USO", "1")
     janela.montar_antes_de_abrir()
-    assert janela._figuras is None and janela._aquisicao is None          # nos testes, só no primeiro uso
+    assert janela._figuras is None and janela._aquisicao is None  # nos testes, só no primeiro uso
     monkeypatch.delenv("SH_ANALYZER_AREAS_SO_NO_USO")
     janela.montar_antes_de_abrir()
     assert janela._figuras is not None and janela._aquisicao is not None

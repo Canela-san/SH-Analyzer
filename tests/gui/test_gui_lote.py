@@ -30,8 +30,8 @@ def _captura(caminho, thd, afundar=False, inicio=1_700_000_000):
 @pytest.fixture
 def pasta(tmp_path):
     _captura(tmp_path / "dia1" / "a.bin", 0.03)
-    _captura(tmp_path / "dia2" / "b.bin", 0.06, afundar=True, inicio=1_700_086_400)       # um dia depois
-    (tmp_path / "dia2" / "b.h5").write_bytes(b"")              # a exportação do b.bin: fica de fora
+    _captura(tmp_path / "dia2" / "b.bin", 0.06, afundar=True, inicio=1_700_086_400)  # um dia depois
+    (tmp_path / "dia2" / "b.h5").write_bytes(b"")  # a exportação do b.bin: fica de fora
     (tmp_path / "notas.txt").write_text("x", encoding="utf-8")
     return tmp_path
 
@@ -41,8 +41,12 @@ def test_as_capturas_e_os_indices(pasta):
     assert [c.name for c in caminhos] == ["a.bin", "b.bin"]
     assert lote.capturas_da_pasta(pasta, recursivo=False) == []
     linhas = lote.calcular(caminhos)
-    assert [(linha.arquivo, linha.canal) for linha in linhas] == [("a.bin", 0), ("a.bin", 1), ("b.bin", 0),
-                                                                   ("b.bin", 1)]
+    assert [(linha.arquivo, linha.canal) for linha in linhas] == [
+        ("a.bin", 0),
+        ("a.bin", 1),
+        ("b.bin", 0),
+        ("b.bin", 1),
+    ]
     a0, _a1, b0, _b1 = linhas
     assert a0.thd_p95 == pytest.approx(0.03, rel=0.02) and b0.thd_p95 == pytest.approx(0.06, rel=0.02)
     assert a0.frequencia_hz == pytest.approx(60, abs=0.01) and a0.integridade == "confere"

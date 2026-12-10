@@ -46,9 +46,13 @@ def test_a_tarefa_com_os_passos_o_resultado_e_o_log(tmp_path):
                 return t, vistos, "".join(log), fim, lista, depois, placa.home
 
     t, vistos, log, fim, lista, depois, home = rodar(cenario())
-    assert [(p.nome, p.estado) for p in vistos] == [("preparar", "comecou"), ("preparar", "ok"),
-                                                    ("compilar", "comecou"), ("compilar", "aviso")]
-    assert vistos[-1].texto == "com um tab e duas linhas"         # numa linha só, sem o tab
+    assert [(p.nome, p.estado) for p in vistos] == [
+        ("preparar", "comecou"),
+        ("preparar", "ok"),
+        ("compilar", "comecou"),
+        ("compilar", "aviso"),
+    ]
+    assert vistos[-1].texto == "com um tab e duas linhas"  # numa linha só, sem o tab
     assert "uma linha\n" in log and "sem fim de linha" in log
     assert fim.codigo == 0 and fim.terminou and not fim.rodando and not fim.interrompida
     assert fim.resultado == {"versao": "v0.9-1-gabc", "copia": "~/firmware-anteriores/x"}
@@ -60,7 +64,7 @@ def test_a_tarefa_com_os_passos_o_resultado_e_o_log(tmp_path):
 def test_o_sudo_dentro_da_tarefa(tmp_path):
     """A senha certa valida o sudo antes do roteiro (o ``como_root`` e o ``sudo -n`` rodam como root); a errada é
     recusada no lançamento, sem deixar a tarefa, e nenhum lugar guarda a senha."""
-    roteiro = 'como_root true && passo root ok\nprintf x | sudo -n tee /dev/null >/dev/null && passo pipe ok\n'
+    roteiro = "como_root true && passo root ok\nprintf x | sudo -n tee /dev/null >/dev/null && passo pipe ok\n"
 
     async def cenario():
         async with ServidorDoSimulador(tmp_path / "placa", vazao_bytes_s=None) as placa:
@@ -78,8 +82,8 @@ def test_o_sudo_dentro_da_tarefa(tmp_path):
     assert placa.comandos_de_root[-2:] == ["true", "tee /dev/null"]
     for comando in placa.comandos:
         assert placa.senha_do_sudo not in comando
-    assert not any(placa.ram.iterdir())                            # o askpass sumiu da "RAM"
-    assert not list(placa.home.glob(".sudo-validado*"))           # o sudo -k no fim
+    assert not any(placa.ram.iterdir())  # o askpass sumiu da "RAM"
+    assert not list(placa.home.glob(".sudo-validado*"))  # o sudo -k no fim
 
 
 def test_a_queda_no_meio_nao_para_a_tarefa(tmp_path):
@@ -102,7 +106,7 @@ def test_a_queda_no_meio_nao_para_a_tarefa(tmp_path):
                     await t.acompanhar(ao_mudar)
             async with entrar(placa) as c:
                 (achada,) = await tarefas_na_placa(c, "teste")
-                rodando = not achada.interrompida              # rodando, ou já terminou (sob carga, a volta demora)
+                rodando = not achada.interrompida  # rodando, ou já terminou (sob carga, a volta demora)
                 de_novo = []
                 fim = await TarefaNaPlaca(c, achada.id).acompanhar(lambda e: de_novo.append(e.passos[-1].nome))
                 return vistos, rodando, de_novo, fim
@@ -134,17 +138,22 @@ def test_o_reinicio_pelo_systemctl_le_o_uenv(tmp_path):
     """O ``sudo systemctl reboot`` da placa simulada: a conexão cai, a placa volta depois do boot, e o boot lê o
     ``uEnv.txt`` (aqui, sem o ``mem=496M`` e com o áudio do HDMI: a linha do kernel e os overlays mudam); os pinos
     voltam ao default, o relógio atrasa o tempo desligada e perde o NTP. Sem o sudo, o ``systemctl`` recusa."""
+
     async def cenario():
         async with ServidorDoSimulador(tmp_path / "placa", vazao_bytes_s=None, tempo_do_boot_s=0.3) as placa:
             uenv = placa.raiz / "boot" / "uEnv.txt"
-            uenv.write_text(uenv.read_text().replace("optargs=mem=496M", "")
-                            .replace("disable_uboot_overlay_audio=1", "#disable_uboot_overlay_audio=1")
-                            .replace("disable_uboot_overlay_video=1", "#disable_uboot_overlay_video=1"))
+            uenv.write_text(
+                uenv.read_text()
+                .replace("optargs=mem=496M", "")
+                .replace("disable_uboot_overlay_audio=1", "#disable_uboot_overlay_audio=1")
+                .replace("disable_uboot_overlay_video=1", "#disable_uboot_overlay_video=1")
+            )
             async with entrar(placa) as c:
                 sem_root = await c.executar("systemctl reboot")
-                try:                                       # a placa pode cair antes de responder (ela reinicia)
-                    await TarefaNaPlaca.lancar(c, "reiniciar", "Reiniciar", "como_root systemctl reboot\n",
-                                               senha_do_sudo=placa.senha_do_sudo)
+                try:  # a placa pode cair antes de responder (ela reinicia)
+                    await TarefaNaPlaca.lancar(
+                        c, "reiniciar", "Reiniciar", "como_root systemctl reboot\n", senha_do_sudo=placa.senha_do_sudo
+                    )
                 except ErroDeConexao:
                     pass
                 for _ in range(100):
@@ -154,10 +163,15 @@ def test_o_reinicio_pelo_systemctl_le_o_uenv(tmp_path):
             async with entrar(placa) as c:
                 pinos = await c.executar("cat $SHAN_RAIZ/sys/devices/platform/ocp/ocp:P9_28_pinmux/state")
             raiz = placa.raiz
-            return (sem_root, placa.reinicios, (raiz / "proc/cmdline").read_text(),
-                    sorted(p.name for p in (raiz / "proc/device-tree/chosen/overlays").iterdir()), pinos.saida,
-                    (raiz / "run/simulador/relogio").read_text(),
-                    (raiz / "run/systemd/timesync/synchronized").exists())
+            return (
+                sem_root,
+                placa.reinicios,
+                (raiz / "proc/cmdline").read_text(),
+                sorted(p.name for p in (raiz / "proc/device-tree/chosen/overlays").iterdir()),
+                pinos.saida,
+                (raiz / "run/simulador/relogio").read_text(),
+                (raiz / "run/systemd/timesync/synchronized").exists(),
+            )
 
     sem_root, reinicios, cmdline, overlays, pinos, relogio, sincronizado = rodar(cenario())
     assert sem_root.codigo == 4 and "authentication required" in sem_root.erro
@@ -174,11 +188,13 @@ def test_o_make_e_o_kernel_do_remoteproc(tmp_path):
     async def cenario():
         async with ServidorDoSimulador(tmp_path / "placa", vazao_bytes_s=None) as placa:
             async with entrar(placa) as c:
-                compilou = await c.executar("cd firmware && echo v9.9-teste > VERSAO && make clean && make && "
-                                            "./ler_adc --help | head -1 && grep -c SHAN_VERSAO=v9.9-teste ler_adc")
-                parar = await c.executar(f"echo stop | tee {rproc}")       # parada: o kernel recusa
+                compilou = await c.executar(
+                    "cd firmware && echo v9.9-teste > VERSAO && make clean && make && "
+                    "./ler_adc --help | head -1 && grep -c SHAN_VERSAO=v9.9-teste ler_adc"
+                )
+                parar = await c.executar(f"echo stop | tee {rproc}")  # parada: o kernel recusa
                 subir = await c.executar(f"echo start | tee {rproc} && cat {rproc}")
-                de_novo = await c.executar(f"echo start | tee {rproc}")      # já rodando
+                de_novo = await c.executar(f"echo start | tee {rproc}")  # já rodando
                 await c.executar("cd firmware && echo '// SHAN_FALHA_DE_COMPILACAO' >> pru_main.c")
                 falhou = await c.executar("cd firmware && make")
                 return compilou, parar, subir, de_novo, falhou

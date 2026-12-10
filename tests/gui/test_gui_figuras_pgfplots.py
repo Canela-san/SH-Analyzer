@@ -29,11 +29,19 @@ def _compila(pasta, tex) -> bool:
         pytest.skip("sem o pdflatex")
     if not subprocess.run(["kpsewhich", "pgfplots.sty"], capture_output=True, text=True).stdout.strip():
         pytest.skip("sem o pgfplots")
-    (pasta / "doc.tex").write_text("\\documentclass{article}\n\\usepackage[T1]{fontenc}\n\\usepackage{pgfplots}\n"
-                                   "\\pgfplotsset{compat=1.18}\n\\begin{document}\n"
-                                   f"\\input{{{tex.name}}}\n\\end{{document}}\n", encoding="utf-8")
-    r = subprocess.run(["pdflatex", "-interaction=nonstopmode", "-halt-on-error", "doc.tex"], cwd=pasta,
-                       capture_output=True, text=True, timeout=240)
+    (pasta / "doc.tex").write_text(
+        "\\documentclass{article}\n\\usepackage[T1]{fontenc}\n\\usepackage{pgfplots}\n"
+        "\\pgfplotsset{compat=1.18}\n\\begin{document}\n"
+        f"\\input{{{tex.name}}}\n\\end{{document}}\n",
+        encoding="utf-8",
+    )
+    r = subprocess.run(
+        ["pdflatex", "-interaction=nonstopmode", "-halt-on-error", "doc.tex"],
+        cwd=pasta,
+        capture_output=True,
+        text=True,
+        timeout=240,
+    )
     assert r.returncode == 0, r.stdout[-3000:]
     return (pasta / "doc.pdf").stat().st_size > 1000
 
@@ -55,8 +63,8 @@ def test_os_paineis_as_curvas_em_tabelas_a_legenda_e_os_textos(tmp_path):
     assert tabelas[0].read_text().startswith("x,y\n") and primeira.shape == (len(x), 2)
     np.testing.assert_allclose(primeira[:, 1], y, rtol=1e-8)
     assert "\\addlegendentry" in texto and "legend columns=2" in texto
-    assert "Rede de casa" in texto and "Nota: 60 Hz" in texto and "\\draw[->" in texto     # o texto com a seta
-    assert "use comma" in texto                                                        # o idioma da figura
+    assert "Rede de casa" in texto and "Nota: 60 Hz" in texto and "\\draw[->" in texto  # o texto com a seta
+    assert "use comma" in texto  # o idioma da figura
     assert _compila(tmp_path, destino)
 
 
@@ -80,16 +88,24 @@ def test_o_espectro_em_log_a_legenda_unica_e_os_dados_dentro_do_codigo(tmp_path)
     assert _compila(tmp_path, unico)
     # A legenda única com traços que um painel só não tem: uma tabela na página.
     vistas = {"v": VISTAS["v"], "t": _vista("t", TENSAO)}
-    mista = Figura("m", "Mista", "ieee_2", colunas=2, legenda_unica=True,
-                   paineis=(Painel("a", 0, 0, vista="t"), Painel("b", 0, 1, vista="v")))
+    mista = Figura(
+        "m",
+        "Mista",
+        "ieee_2",
+        colunas=2,
+        legenda_unica=True,
+        paineis=(Painel("a", 0, 0, vista="t"), Painel("b", 0, 1, vista="v")),
+    )
     destino = tmp_path / "mista.tex"
     ex.exportar(mista, vistas, Dados(5_000), destino, OpcoesDeExportacao("pgfplots"))
     assert "\\begin{tabular}" in destino.read_text(encoding="utf-8") and _compila(tmp_path, destino)
 
 
 def test_o_texto_para_o_latex_e_as_opcoes():
-    assert pgfplots.texto_para_o_latex(r"THD_A (%) {x} 5 µV $\Delta t_1$") == \
-        r"THD\_A (\%) \{x\} 5 \textmu{}V $\Delta t_1$"
+    assert (
+        pgfplots.texto_para_o_latex(r"THD_A (%) {x} 5 µV $\Delta t_1$")
+        == r"THD\_A (\%) \{x\} 5 \textmu{}V $\Delta t_1$"
+    )
     assert pgfplots.texto_para_o_latex(r"\textbf{a} & b", ja_latex=True) == r"\textbf{a} & b"
     assert not OpcoesDeExportacao("pgfplots", rasterizar_curvas=True).rasterizar_curvas
     assert ex.FORMATOS["pgfplots"].extensao == ".tex" and ex.FORMATOS["pgfplots"].vetorial

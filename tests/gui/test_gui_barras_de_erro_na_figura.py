@@ -29,7 +29,7 @@ def test_o_errorbaritem_vira_barras_de_erro_e_linhas(qapp):
     (barras,) = [a for a in eixo.artistas if isinstance(a, BarrasDeErro)]
     np.testing.assert_allclose(barras.x, f)
     np.testing.assert_allclose(barras.abaixo, [0.1, 0.2, 0.5])
-    assert not [a for a in eixo.artistas if isinstance(a, Texto)]           # o que é só da tela fica de fora
+    assert not [a for a in eixo.artistas if isinstance(a, Texto)]  # o que é só da tela fica de fora
     ax = Figure().add_subplot()
     linha = desenhar_barras_de_erro(ax, barras, 1.0, 1.0, 1.0)
     xs, ys = linha.get_data()

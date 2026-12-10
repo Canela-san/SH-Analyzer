@@ -41,8 +41,10 @@ from ...componentes.basicos import Botao, CampoComUnidade
 from ...componentes.numeros import NumeroInvalido, formatar_duracao, formatar_si, ler_numero
 from ...tema.movimento import AparecerEsmaecendo
 
-FILTRO_DE_IMPORTAR = ("Dados de fora (*.csv *.txt *.m *.mat *.wav *.cfg);;Osciloscópio (*.csv *.txt *.m *.mat);;"
-                      "WAV (*.wav);;COMTRADE (*.cfg);;Todos os arquivos (*)")
+FILTRO_DE_IMPORTAR = (
+    "Dados de fora (*.csv *.txt *.m *.mat *.wav *.cfg);;Osciloscópio (*.csv *.txt *.m *.mat);;"
+    "WAV (*.wav);;COMTRADE (*.cfg);;Todos os arquivos (*)"
+)
 GRANDEZAS = (("Tensão", "V"), ("Corrente", "A"))
 
 
@@ -82,9 +84,13 @@ class DialogoDeImportacao(AparecerEsmaecendo, QDialog):
         self.previa: imp.PreviaDoCsv | None = None
         self._tarefa = None
 
-        explicacao = QLabel(self.tr("Um registro de osciloscópio (.csv, .txt, .m, .mat), um CSV qualquer, um WAV ou um "
-                                    "COMTRADE (.cfg com o .dat) vira uma captura do projeto: o espectro, as bandas, a "
-                                    "qualidade e as figuras valem para ela."))
+        explicacao = QLabel(
+            self.tr(
+                "Um registro de osciloscópio (.csv, .txt, .m, .mat), um CSV qualquer, um WAV ou um "
+                "COMTRADE (.cfg com o .dat) vira uma captura do projeto: o espectro, as bandas, a "
+                "qualidade e as figuras valem para ela."
+            )
+        )
         explicacao.setWordWrap(True)
         explicacao.setObjectName("subtitulo_inspetor")
         self.arquivo = QLineEdit()
@@ -133,8 +139,9 @@ class DialogoDeImportacao(AparecerEsmaecendo, QDialog):
         self.taxa.editingFinished.connect(self._conferir)
         self.canais = QTableWidget(0, 4)
         self.canais.setObjectName("canais_importados")
-        self.canais.setHorizontalHeaderLabels([self.tr("Usar"), self.tr("Canal"), self.tr("Grandeza"),
-                                               self.tr("Escala (×)")])
+        self.canais.setHorizontalHeaderLabels(
+            [self.tr("Usar"), self.tr("Canal"), self.tr("Grandeza"), self.tr("Escala (×)")]
+        )
         self.canais.verticalHeader().hide()
         self.canais.horizontalHeader().setStretchLastSection(True)
         self.resumo = QLabel()
@@ -162,8 +169,9 @@ class DialogoDeImportacao(AparecerEsmaecendo, QDialog):
     # ------------------------------------------------------------------ o arquivo
 
     def _escolher(self) -> None:
-        caminho, _ = QFileDialog.getOpenFileName(self, self.tr("Importar dados de fora"), "",
-                                                 self.tr(FILTRO_DE_IMPORTAR))
+        caminho, _ = QFileDialog.getOpenFileName(
+            self, self.tr("Importar dados de fora"), "", self.tr(FILTRO_DE_IMPORTAR)
+        )
         if caminho:
             self.carregar(Path(caminho))
 
@@ -204,11 +212,15 @@ class DialogoDeImportacao(AparecerEsmaecendo, QDialog):
             self.tempo.addItem(nome, j)
         self.tempo.setCurrentIndex(0 if p.coluna_de_tempo is None else p.coluna_de_tempo + 1)
         self.tempo.blockSignals(False)
-        self.colunas_marcadas = [j for j in range(len(p.colunas)) if j != p.coluna_de_tempo][:imp.MAX_CANAIS]
+        self.colunas_marcadas = [j for j in range(len(p.colunas)) if j != p.coluna_de_tempo][: imp.MAX_CANAIS]
         separador = {";": "ponto e vírgula", "\t": "tabulação", ",": "vírgula", " ": "espaço"}[p.separador]
-        self.sobre_a_previa.setText(self.tr("Separador: {}; decimal: \"{}\"; {} linha(s) de texto antes dos números. "
-                                            "No modo das colunas, clique no título de uma coluna para usá-la ou "
-                                            "não.").format(separador, p.decimal, p.pular))
+        self.sobre_a_previa.setText(
+            self.tr(
+                'Separador: {}; decimal: "{}"; {} linha(s) de texto antes dos números. '
+                "No modo das colunas, clique no título de uma coluna para usá-la ou "
+                "não."
+            ).format(separador, p.decimal, p.pular)
+        )
         self._pintar_colunas()
 
     def _alternar_coluna(self, j: int) -> None:
@@ -242,8 +254,15 @@ class DialogoDeImportacao(AparecerEsmaecendo, QDialog):
         def trabalho(_progresso, _cancelado):
             try:
                 if modo == "colunas" and previa is not None:
-                    return imp.ler_csv(caminho, colunas, coluna_de_tempo=tempo, taxa_hz=taxa if tempo is None else None,
-                                       separador=previa.separador, decimal=previa.decimal, pular=previa.pular), ""
+                    return imp.ler_csv(
+                        caminho,
+                        colunas,
+                        coluna_de_tempo=tempo,
+                        taxa_hz=taxa if tempo is None else None,
+                        separador=previa.separador,
+                        decimal=previa.decimal,
+                        pular=previa.pular,
+                    ), ""
                 return imp.ler(caminho, taxa_hz=taxa), ""
             except ErroSHAN as e:
                 return None, str(e)
@@ -262,8 +281,9 @@ class DialogoDeImportacao(AparecerEsmaecendo, QDialog):
 
         self.importar_botao.setEnabled(False)
         self.resumo.setText(self.tr("Lendo {}…").format(caminho.name))
-        self._tarefa = self.tarefas.iniciar(self.tr("Ler {}").format(caminho.name), trabalho, "importar",
-                                            ao_terminar=terminou)
+        self._tarefa = self.tarefas.iniciar(
+            self.tr("Ler {}").format(caminho.name), trabalho, "importar", ao_terminar=terminou
+        )
         return self._tarefa
 
     def _taxa_dita(self) -> float | None:
@@ -301,8 +321,12 @@ class DialogoDeImportacao(AparecerEsmaecendo, QDialog):
             grandeza.setCurrentIndex(1 if canal.unidade == "A" else 0)
             self.canais.setCellWidget(i, 2, grandeza)
             escala = CampoComUnidade("", 1.0, digitos=6)
-            escala.setToolTip(self.tr("O valor do arquivo vezes este número: a razão de uma ponta de prova (×10, "
-                                      "×100), ou o fundo de escala de um WAV"))
+            escala.setToolTip(
+                self.tr(
+                    "O valor do arquivo vezes este número: a razão de uma ponta de prova (×10, "
+                    "×100), ou o fundo de escala de um WAV"
+                )
+            )
             self.canais.setCellWidget(i, 3, escala)
         self.canais.resizeColumnsToContents()
         self._conferir()
@@ -317,9 +341,14 @@ class DialogoDeImportacao(AparecerEsmaecendo, QDialog):
             self.resumo.setText(self.tr("Diga a taxa de amostragem de cada canal."))
             self.importar_botao.setEnabled(False)
             return
-        partes = [self.tr("{} canal(is) de {} amostras a {}: {}").format(
-            len(usados), self.lido.n_amostras, formatar_si(taxa, "S/s", 4),
-            formatar_duracao(self.lido.n_amostras / taxa))]
+        partes = [
+            self.tr("{} canal(is) de {} amostras a {}: {}").format(
+                len(usados),
+                self.lido.n_amostras,
+                formatar_si(taxa, "S/s", 4),
+                formatar_duracao(self.lido.n_amostras / taxa),
+            )
+        ]
         partes += list(self.lido.avisos)
         self.resumo.setText(". ".join(partes) + ".")
         self.importar_botao.setEnabled(bool(usados))
@@ -327,8 +356,9 @@ class DialogoDeImportacao(AparecerEsmaecendo, QDialog):
     def usados(self) -> list[int]:
         return [i for i in range(self.canais.rowCount()) if self.canais.cellWidget(i, 0).isChecked()]
 
-    def definir_canal(self, i: int, *, unidade: str | None = None, escala: float | None = None,
-                      usar: bool | None = None) -> None:
+    def definir_canal(
+        self, i: int, *, unidade: str | None = None, escala: float | None = None, usar: bool | None = None
+    ) -> None:
         """Muda a linha ``i`` da tabela dos canais (os testes e a paleta)."""
         if unidade is not None:
             caixa = self.canais.cellWidget(i, 2)
@@ -346,9 +376,12 @@ class DialogoDeImportacao(AparecerEsmaecendo, QDialog):
         if self.lido is None or self._taxa_dita() is None or not self.usados():
             return None
         usados = self.usados()
-        return self.lido.com(taxa_hz=self._taxa_dita(), canais=usados,
-                             unidades=[self.canais.cellWidget(i, 2).currentData() for i in usados],
-                             escalas=[self.canais.cellWidget(i, 3).valor for i in usados])
+        return self.lido.com(
+            taxa_hz=self._taxa_dita(),
+            canais=usados,
+            unidades=[self.canais.cellWidget(i, 2).currentData() for i in usados],
+            escalas=[self.canais.cellWidget(i, 3).valor for i in usados],
+        )
 
     def importar(self):
         """Grava a captura numa tarefa e avisa ``importadaPronta``; devolve a tarefa (ou None)."""
@@ -372,5 +405,6 @@ class DialogoDeImportacao(AparecerEsmaecendo, QDialog):
 
         self.importar_botao.setEnabled(False)
         self.resumo.setText(self.tr("Gravando {}…").format(destino.name))
-        return self.tarefas.iniciar(self.tr("Importar {}").format(self.caminho.name), trabalho, "importar",
-                                    ao_terminar=terminou)
+        return self.tarefas.iniciar(
+            self.tr("Importar {}").format(self.caminho.name), trabalho, "importar", ao_terminar=terminou
+        )

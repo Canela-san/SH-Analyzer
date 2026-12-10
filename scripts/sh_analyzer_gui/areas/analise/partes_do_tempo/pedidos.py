@@ -31,10 +31,11 @@ class PedidosDaVistaDeTempo:
         parcial = None
         if estado.parcial is not None:
             amostras, piramide = estado.parcial
-            parcial = (piramide, amostras[:piramide.n_amostras], 0)
+            parcial = (piramide, amostras[: piramide.n_amostras], 0)
         cobre_parcial = parcial is not None and janela is not None and parcial[0].n_amostras >= janela[1]
-        cobre_previa = previa is not None and janela is not None and previa.inicio <= janela[0] and \
-            previa.fim >= janela[1]
+        cobre_previa = (
+            previa is not None and janela is not None and previa.inicio <= janela[0] and previa.fim >= janela[1]
+        )
         if cobre_parcial:
             return parcial
         if cobre_previa:
@@ -82,8 +83,15 @@ class PedidosDaVistaDeTempo:
                 continue
             folga = int(min(FOLGA_DA_PREVIA * largura, (LIMITE_DA_PREVIA - largura) / 2))
             r = traco.receita
-            self.materializacoes.previa(traco, self._fonte_do(traco), r.canal, r.cadeia, janela[0] - folga,
-                                        janela[1] + folga, lambda p, erro, t=traco: self._previa_chegou(t, p, erro))
+            self.materializacoes.previa(
+                traco,
+                self._fonte_do(traco),
+                r.canal,
+                r.cadeia,
+                janela[0] - folga,
+                janela[1] + folga,
+                lambda p, erro, t=traco: self._previa_chegou(t, p, erro),
+            )
 
     def _previa_chegou(self, traco: Traco, previa: Previa | None, erro: str) -> None:
         if not isValid(self) or traco not in self.itens:
@@ -103,7 +111,7 @@ class PedidosDaVistaDeTempo:
         if not isValid(self):
             return
         if estado.pronta is not None:
-            self.anotacoes.refazer_as_medidas()        # a média do canal pode ter chegado
+            self.anotacoes.refazer_as_medidas()  # a média do canal pode ter chegado
         for traco in [t for t in self.itens if self.materializacoes.estado_de(t) is estado]:
             if estado.pronta is not None:
                 self._previas.pop(traco, None)

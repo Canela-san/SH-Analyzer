@@ -49,7 +49,7 @@ from .proveniencia import em_texto
 
 DPI_MAXIMO = 1200.0
 LIMITE_DE_PONTOS = 2_000_000
-LIMITE_DE_PIXELS = 300_000_000            # ~1,2 GB em RGBA
+LIMITE_DE_PIXELS = 300_000_000  # ~1,2 GB em RGBA
 SISTEMAS_DO_LATEX = ("xelatex", "lualatex", "pdflatex")
 
 
@@ -64,16 +64,26 @@ class FormatoDeFigura:
     descricao: str
 
 
-FORMATOS: dict[str, FormatoDeFigura] = {f.id: f for f in (
-    FormatoDeFigura("pdf", "PDF", ".pdf", True, 150.0, 600.0, "Artigos e LaTeX: vetorial, as fontes embutidas"),
-    FormatoDeFigura("svg", "SVG", ".svg", True, 150.0, 600.0, "Para editar no Inkscape ou no Illustrator"),
-    FormatoDeFigura("eps", "EPS", ".eps", True, 150.0, 600.0, "Revistas antigas: vetorial"),
-    FormatoDeFigura("pgf", "PGF", ".pgf", True, 150.0, 600.0, "LaTeX com as fontes do documento"),
-    FormatoDeFigura("pgfplots", "pgfplots", ".tex", True, 150.0, 300.0,
-                    "LaTeX editável: o código do pgfplots e os dados em tabela (CSV), numa pasta ao lado"),
-    FormatoDeFigura("png", "PNG", ".png", False, 150.0, 300.0, "Slides e web"),
-    FormatoDeFigura("tiff", "TIFF", ".tif", False, 300.0, 600.0, "Revistas que pedem imagem (LZW)"),
-)}
+FORMATOS: dict[str, FormatoDeFigura] = {
+    f.id: f
+    for f in (
+        FormatoDeFigura("pdf", "PDF", ".pdf", True, 150.0, 600.0, "Artigos e LaTeX: vetorial, as fontes embutidas"),
+        FormatoDeFigura("svg", "SVG", ".svg", True, 150.0, 600.0, "Para editar no Inkscape ou no Illustrator"),
+        FormatoDeFigura("eps", "EPS", ".eps", True, 150.0, 600.0, "Revistas antigas: vetorial"),
+        FormatoDeFigura("pgf", "PGF", ".pgf", True, 150.0, 600.0, "LaTeX com as fontes do documento"),
+        FormatoDeFigura(
+            "pgfplots",
+            "pgfplots",
+            ".tex",
+            True,
+            150.0,
+            300.0,
+            "LaTeX editável: o código do pgfplots e os dados em tabela (CSV), numa pasta ao lado",
+        ),
+        FormatoDeFigura("png", "PNG", ".png", False, 150.0, 300.0, "Slides e web"),
+        FormatoDeFigura("tiff", "TIFF", ".tif", False, 300.0, 600.0, "Revistas que pedem imagem (LZW)"),
+    )
+}
 
 
 class OpcoesInvalidas(ErroSHAN, ValueError):
@@ -87,9 +97,9 @@ class FalhaNaExportacao(ErroSHAN):
 @dataclass(frozen=True)
 class OpcoesDeExportacao:
     formato: str = "pdf"
-    dpi: float | None = None                  # None: o padrão do formato
-    texto_editavel: bool = True               # SVG: o texto como texto (ou como curvas)
-    rasterizar_curvas: bool = False           # os vetoriais: as curvas como imagem embutida
+    dpi: float | None = None  # None: o padrão do formato
+    texto_editavel: bool = True  # SVG: o texto como texto (ou como curvas)
+    rasterizar_curvas: bool = False  # os vetoriais: as curvas como imagem embutida
     todos_os_pontos: bool = False
 
     def __post_init__(self):
@@ -98,7 +108,7 @@ class OpcoesDeExportacao:
         f = FORMATOS[self.formato]
         if self.dpi is not None and not (f.dpi_minimo <= self.dpi <= DPI_MAXIMO):
             raise OpcoesInvalidas(f"o {f.nome} sai de {f.dpi_minimo:g} a {DPI_MAXIMO:g} dpi, não {self.dpi:g}")
-        if self.formato == "pgfplots" and self.rasterizar_curvas:      # as curvas são tabelas: nada a rasterizar
+        if self.formato == "pgfplots" and self.rasterizar_curvas:  # as curvas são tabelas: nada a rasterizar
             object.__setattr__(self, "rasterizar_curvas", False)
 
     @property
@@ -129,12 +139,13 @@ def dpi_maximo(figura: Figura) -> float:
 def conferir(figura: Figura, opcoes: OpcoesDeExportacao) -> None:
     """Levanta :class:`OpcoesInvalidas` se a exportação não pode sair (a razão, para mostrar)."""
     if opcoes.tem_imagem and opcoes.dpi_efetivo > dpi_maximo(figura):
-        raise OpcoesInvalidas(f"a página de {figura.largura_mm:g} × {figura.altura_mm:g} mm a "
-                              f"{opcoes.dpi_efetivo:g} dpi passa de {LIMITE_DE_PIXELS // 1_000_000} M pixels: "
-                              f"use até {dpi_maximo(figura):g} dpi")
+        raise OpcoesInvalidas(
+            f"a página de {figura.largura_mm:g} × {figura.altura_mm:g} mm a "
+            f"{opcoes.dpi_efetivo:g} dpi passa de {LIMITE_DE_PIXELS // 1_000_000} M pixels: "
+            f"use até {dpi_maximo(figura):g} dpi"
+        )
     if opcoes.formato == "pgf" and sistema_do_latex() is None:
-        raise OpcoesInvalidas("o PGF precisa de um LaTeX instalado (xelatex, lualatex ou pdflatex) para medir o "
-                              "texto")
+        raise OpcoesInvalidas("o PGF precisa de um LaTeX instalado (xelatex, lualatex ou pdflatex) para medir o texto")
 
 
 def nome_do_arquivo(figura: Figura, opcoes: OpcoesDeExportacao) -> str:
@@ -143,18 +154,27 @@ def nome_do_arquivo(figura: Figura, opcoes: OpcoesDeExportacao) -> str:
     return base + opcoes.dados_do_formato.extensao
 
 
-def exportar(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFigura, destino: Path | BinaryIO,
-             opcoes: OpcoesDeExportacao, *, proveniencia: Mapping | None = None, aplicativo: str = "",
-             progresso: Callable[[float], None] | None = None,
-             cancelado: Callable[[], bool] | None = None) -> None:
+def exportar(
+    figura: Figura,
+    vistas: Mapping[str, VistaSalva],
+    dados: DadosDaFigura,
+    destino: Path | BinaryIO,
+    opcoes: OpcoesDeExportacao,
+    *,
+    proveniencia: Mapping | None = None,
+    aplicativo: str = "",
+    progresso: Callable[[float], None] | None = None,
+    cancelado: Callable[[], bool] | None = None,
+) -> None:
     """Desenha ``figura`` e grava em ``destino`` (um caminho, gravado inteiro ou não gravado, ou um arquivo aberto em
     binário). O progresso vai de 0 a 1 (o desenho até 0,8; a gravação depois); ``cancelado()`` interrompe a
     redução (``Cancelado``)."""
     conferir(figura, opcoes)
     if opcoes.formato == "pgf" and opcoes.rasterizar_curvas and not isinstance(destino, (str, Path)):
         raise OpcoesInvalidas("o PGF com as curvas rasterizadas grava as imagens ao lado dele: precisa de um arquivo")
-    pagina = desenhar_para_exportar(figura, vistas, dados, opcoes, progresso=parte_do_progresso(progresso, 0.0, 0.8),
-                                    cancelado=cancelado)
+    pagina = desenhar_para_exportar(
+        figura, vistas, dados, opcoes, progresso=parte_do_progresso(progresso, 0.0, 0.8), cancelado=cancelado
+    )
     gravar(pagina, figura, destino, opcoes, proveniencia=proveniencia, aplicativo=aplicativo)
     if progresso is not None:
         progresso(1.0)
@@ -165,15 +185,29 @@ def parte_do_progresso(progresso: Callable[[float], None] | None, inicio: float,
     return (lambda f: progresso(inicio + (fim - inicio) * f)) if progresso is not None else None
 
 
-def desenhar_para_exportar(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFigura,
-                           opcoes: OpcoesDeExportacao, *, progresso: Callable[[float], None] | None = None,
-                           cancelado: Callable[[], bool] | None = None) -> PaginaDesenhada:
+def desenhar_para_exportar(
+    figura: Figura,
+    vistas: Mapping[str, VistaSalva],
+    dados: DadosDaFigura,
+    opcoes: OpcoesDeExportacao,
+    *,
+    progresso: Callable[[float], None] | None = None,
+    cancelado: Callable[[], bool] | None = None,
+) -> PaginaDesenhada:
     """O desenho da exportação: a redução exata no dpi pedido, a imagem com um número inteiro de pixels e, nos
     vetoriais, as curvas rasterizadas se pedido."""
     formato = opcoes.dados_do_formato
-    pagina = desenhar(figura, vistas, dados, dpi=opcoes.dpi_efetivo, exato=True,
-                      todos_os_pontos=opcoes.todos_os_pontos, progresso=progresso, cancelado=cancelado,
-                      pixels_inteiros=not formato.vetorial)
+    pagina = desenhar(
+        figura,
+        vistas,
+        dados,
+        dpi=opcoes.dpi_efetivo,
+        exato=True,
+        todos_os_pontos=opcoes.todos_os_pontos,
+        progresso=progresso,
+        cancelado=cancelado,
+        pixels_inteiros=not formato.vetorial,
+    )
     if cancelado is not None and cancelado():
         raise Cancelado()
     if opcoes.rasterizar_curvas and formato.vetorial:
@@ -184,13 +218,26 @@ def desenhar_para_exportar(figura: Figura, vistas: Mapping[str, VistaSalva], dad
 
 def parametros_da_gravacao(pagina: PaginaDesenhada, figura: Figura, opcoes: OpcoesDeExportacao) -> dict:
     """Os ``rcParams`` da gravação: os do estilo e os dos formatos (as fontes TrueType embutidas, o texto do SVG)."""
-    return {**pagina.rc, "pdf.fonttype": 42, "ps.fonttype": 42,
-            "svg.fonttype": "none" if opcoes.texto_editavel else "path", "svg.hashsalt": figura.id,
-            "pgf.rcfonts": False, "pgf.texsystem": sistema_do_latex() or SISTEMAS_DO_LATEX[0]}
+    return {
+        **pagina.rc,
+        "pdf.fonttype": 42,
+        "ps.fonttype": 42,
+        "svg.fonttype": "none" if opcoes.texto_editavel else "path",
+        "svg.hashsalt": figura.id,
+        "pgf.rcfonts": False,
+        "pgf.texsystem": sistema_do_latex() or SISTEMAS_DO_LATEX[0],
+    }
 
 
-def gravar(pagina: PaginaDesenhada, figura: Figura, destino: Path | BinaryIO, opcoes: OpcoesDeExportacao, *,
-           proveniencia: Mapping | None = None, aplicativo: str = "") -> None:
+def gravar(
+    pagina: PaginaDesenhada,
+    figura: Figura,
+    destino: Path | BinaryIO,
+    opcoes: OpcoesDeExportacao,
+    *,
+    proveniencia: Mapping | None = None,
+    aplicativo: str = "",
+) -> None:
     """Grava a página já desenhada no formato de ``opcoes`` (no dpi atual dela)."""
     formato, dpi = opcoes.dados_do_formato, opcoes.dpi_efetivo
     criador = f"SH-Analyzer {aplicativo}".strip()
@@ -202,8 +249,11 @@ def gravar(pagina: PaginaDesenhada, figura: Figura, destino: Path | BinaryIO, op
             elif formato.id == "pgf" and isinstance(destino, (str, Path)):
                 _pgf_no_arquivo(pagina, Path(destino), dpi, proveniencia)
             else:
-                conteudo = (_vetorial(pagina, figura, formato.id, dpi, criador, proveniencia) if formato.vetorial
-                            else _imagem(pagina, figura, formato.id, dpi, criador, proveniencia))
+                conteudo = (
+                    _vetorial(pagina, figura, formato.id, dpi, criador, proveniencia)
+                    if formato.vetorial
+                    else _imagem(pagina, figura, formato.id, dpi, criador, proveniencia)
+                )
                 _gravar(destino, conteudo)
     except OSError as erro:
         raise FalhaNaExportacao(f"a figura não foi gravada: {erro}") from erro
@@ -214,8 +264,9 @@ def gravar(pagina: PaginaDesenhada, figura: Figura, destino: Path | BinaryIO, op
         raise FalhaNaExportacao(f"o LaTeX ({rc['pgf.texsystem']}) não compôs o texto da figura: {erro}") from erro
 
 
-def em_bytes(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFigura, opcoes: OpcoesDeExportacao,
-             **kw) -> bytes:
+def em_bytes(
+    figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFigura, opcoes: OpcoesDeExportacao, **kw
+) -> bytes:
     """A figura exportada na memória (copiar para a área de transferência)."""
     saida = io.BytesIO()
     exportar(figura, vistas, dados, saida, opcoes, **kw)
@@ -224,8 +275,10 @@ def em_bytes(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFig
 
 # ------------------------------------------------------------------ os formatos
 
-def _vetorial(pagina: PaginaDesenhada, figura: Figura, formato: str, dpi: float, criador: str,
-              proveniencia: Mapping | None) -> bytes:
+
+def _vetorial(
+    pagina: PaginaDesenhada, figura: Figura, formato: str, dpi: float, criador: str, proveniencia: Mapping | None
+) -> bytes:
     texto = em_texto(proveniencia) if proveniencia else ""
     metadados = {
         "pdf": {"Title": figura.nome, "Creator": criador, "Subject": texto, "Keywords": "SH-Analyzer"},
@@ -234,8 +287,13 @@ def _vetorial(pagina: PaginaDesenhada, figura: Figura, formato: str, dpi: float,
         "pgf": None,
     }[formato]
     saida = io.BytesIO()
-    pagina.mpl.savefig(saida, format=formato, dpi=dpi, facecolor="white",
-                       **({"metadata": {k: v for k, v in metadados.items() if v}} if metadados else {}))
+    pagina.mpl.savefig(
+        saida,
+        format=formato,
+        dpi=dpi,
+        facecolor="white",
+        **({"metadata": {k: v for k, v in metadados.items() if v}} if metadados else {}),
+    )
     conteudo = saida.getvalue()
     if formato == "eps" and proveniencia:
         conteudo = _comentario_no_eps(conteudo, proveniencia)
@@ -261,16 +319,20 @@ def _comentario_no_pgf(proveniencia: Mapping) -> bytes:
 
 def _comentario_no_eps(conteudo: bytes, proveniencia: Mapping) -> bytes:
     """A proveniência como comentário (``% ``: os leitores do DSC o ignoram) logo depois do cabeçalho."""
-    linha = b"% SH-Analyzer: " + json.dumps(proveniencia, ensure_ascii=True, sort_keys=True,
-                                            separators=(",", ":")).encode("ascii") + b"\n"
+    linha = (
+        b"% SH-Analyzer: "
+        + json.dumps(proveniencia, ensure_ascii=True, sort_keys=True, separators=(",", ":")).encode("ascii")
+        + b"\n"
+    )
     marca = b"%%EndComments\n"
     i = conteudo.find(marca)
     fim = i + len(marca) if i >= 0 else conteudo.find(b"\n") + 1
     return conteudo[:fim] + linha + conteudo[fim:]
 
 
-def _imagem(pagina: PaginaDesenhada, figura: Figura, formato: str, dpi: float, criador: str,
-            proveniencia: Mapping | None) -> bytes:
+def _imagem(
+    pagina: PaginaDesenhada, figura: Figura, formato: str, dpi: float, criador: str, proveniencia: Mapping | None
+) -> bytes:
     rgba = pagina.pixels()
     imagem = Image.fromarray(np.ascontiguousarray(rgba[..., :3]), "RGB")
     saida = io.BytesIO()
@@ -282,8 +344,11 @@ def _imagem(pagina: PaginaDesenhada, figura: Figura, formato: str, dpi: float, c
             info.add_itxt("Description", em_texto(proveniencia))
         imagem.save(saida, format="PNG", dpi=(dpi, dpi), pnginfo=info, optimize=False)
     else:
-        extras = {"description": json.dumps(proveniencia, ensure_ascii=True, sort_keys=True,
-                                            separators=(",", ":"))} if proveniencia else {}
+        extras = (
+            {"description": json.dumps(proveniencia, ensure_ascii=True, sort_keys=True, separators=(",", ":"))}
+            if proveniencia
+            else {}
+        )
         imagem.save(saida, format="TIFF", compression="tiff_lzw", dpi=(dpi, dpi), software=criador, **extras)
     return saida.getvalue()
 
@@ -299,7 +364,24 @@ def _gravar(destino: Path | BinaryIO, conteudo: bytes) -> None:
         destino.write(conteudo)
 
 
-__all__ = ["DPI_MAXIMO", "FORMATOS", "LIMITE_DE_PIXELS", "LIMITE_DE_PONTOS", "FalhaNaExportacao", "FormatoDeFigura",
-           "OpcoesDeExportacao", "OpcoesInvalidas", "conferir", "desenhar_para_exportar", "dpi_maximo", "em_bytes",
-           "exportar", "gravar", "nome_do_arquivo", "parametros_da_gravacao", "parte_do_progresso", "pontos",
-           "sistema_do_latex"]
+__all__ = [
+    "DPI_MAXIMO",
+    "FORMATOS",
+    "LIMITE_DE_PIXELS",
+    "LIMITE_DE_PONTOS",
+    "FalhaNaExportacao",
+    "FormatoDeFigura",
+    "OpcoesDeExportacao",
+    "OpcoesInvalidas",
+    "conferir",
+    "desenhar_para_exportar",
+    "dpi_maximo",
+    "em_bytes",
+    "exportar",
+    "gravar",
+    "nome_do_arquivo",
+    "parametros_da_gravacao",
+    "parte_do_progresso",
+    "pontos",
+    "sistema_do_latex",
+]

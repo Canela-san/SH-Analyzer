@@ -55,7 +55,7 @@ def test_o_bin_legado_pede_a_taxa_e_os_canais_e_abre_com_os_volts_da_cli(tmp_pat
     assert cap.crc32_amostras is None and isinstance(cap.amostras, np.memmap)
     assert [c.numero for c in cap.canais] == [2, 5] and all(c.taxa_hz == FS_TOTAL_2CH / 2 for c in cap.canais)
     assert all(c.unidade == "V" and not c.faixa_confiavel for c in cap.canais)
-    assert any("não registra a faixa" in a.texto for a in cap.avisos)              # o aviso da CLI, como dado
+    assert any("não registra a faixa" in a.texto for a in cap.avisos)  # o aviso da CLI, como dado
     cli = volts_da_cli(legado, "-f", FS_TOTAL_2CH, "--canais", "2,5")
     for canal in (2, 5):
         np.testing.assert_array_equal(api.sinal_do_canal(cap, canal), cli[canal])
@@ -65,8 +65,11 @@ def test_o_bin_legado_pede_a_taxa_e_os_canais_e_abre_com_os_volts_da_cli(tmp_pat
     assert dict(secoes["Captura"])["Taxa total"] == f"{FS_TOTAL_2CH:g} Hz"
     dados = api.cabecalho_em_dict(cap)
     assert json.loads(json.dumps(dados, allow_nan=False)) == {
-        "arquivo": "legado.bin", "tipo": "bin", "formato_amostras": "uint16",
-        "parametros": {"taxa_total_hz": float(FS_TOTAL_2CH), "canais": [2, 5]}}
+        "arquivo": "legado.bin",
+        "tipo": "bin",
+        "formato_amostras": "uint16",
+        "parametros": {"taxa_total_hz": float(FS_TOTAL_2CH), "canais": [2, 5]},
+    }
     # Um .bin com o cabeçalho não aceita a taxa e os canais de fora: nunca dois valores para a mesma coisa.
     com_cabecalho = escrever_bin(tmp_path / "novo.bin", sinais, versao=9)
     with pytest.raises(ErroSHAN, match="tem o cabeçalho do SH-Analyzer"):
@@ -108,12 +111,15 @@ def test_o_csv_do_adc_tool_diz_os_canais_e_pede_so_a_taxa(tmp_path, cli, sinais)
         np.testing.assert_array_equal(api.sinal_do_canal(cap, canal), da_cli_no_bin[canal][1:])
 
 
-@pytest.mark.parametrize("conteudo, trecho", [
-    ("amostra,canal,valor_bruto\n0,1,100\n1,3,200\n2,3,300\n3,1,400\n", "não segue um ciclo dos canais 1, 3"),
-    ("amostra,valor_bruto\n0,70000\n", "fora do que o formato uint16 guarda"),
-    ("amostra,valor_bruto\n0,abc\n", "could not convert"),
-    ("amostra,valor_bruto\n", "não tem linhas de dados"),
-])
+@pytest.mark.parametrize(
+    "conteudo, trecho",
+    [
+        ("amostra,canal,valor_bruto\n0,1,100\n1,3,200\n2,3,300\n3,1,400\n", "não segue um ciclo dos canais 1, 3"),
+        ("amostra,valor_bruto\n0,70000\n", "fora do que o formato uint16 guarda"),
+        ("amostra,valor_bruto\n0,abc\n", "could not convert"),
+        ("amostra,valor_bruto\n", "não tem linhas de dados"),
+    ],
+)
 def test_um_csv_mexido_e_recusado_com_o_motivo(tmp_path, conteudo, trecho):
     caminho = tmp_path / "x.csv"
     caminho.write_text(conteudo)
@@ -132,8 +138,9 @@ def test_o_csv_de_um_canal_pede_os_canais_tambem(tmp_path):
 
 
 def test_o_h5_do_adc_tool_abre_com_o_cabecalho_de_origem_e_os_volts_da_cli(tmp_path, cli, sinais):
-    origem = escrever_bin(tmp_path / "a.bin", sinais, canais=(1, 3), grandezas=(0, 1), versao=9,
-                          extensao={"ganhos": [10.0, 20.0]})
+    origem = escrever_bin(
+        tmp_path / "a.bin", sinais, canais=(1, 3), grandezas=(0, 1), versao=9, extensao={"ganhos": [10.0, 20.0]}
+    )
     h5 = tmp_path / "a.h5"
     rc, _, err = cli(main, origem, "--export-hdf5", h5, "--incluir-tensao")
     assert rc == 0, err
@@ -141,10 +148,18 @@ def test_o_h5_do_adc_tool_abre_com_o_cabecalho_de_origem_e_os_volts_da_cli(tmp_p
     cap = api.abrir_captura(h5)
     assert cap.tipo == "h5" and cap.cabecalho.versao_cabecalho == 9 and cap.formato == "uint16"
     assert cap.hdf5 == api.OrigemDoHdf5("a.bin", (0, 2 * N), cap.hdf5.versao_codigo)
-    assert cap.crc32_amostras is None and do_bin.crc32_amostras is not None   # a chave do cache não é a do .bin
+    assert cap.crc32_amostras is None and do_bin.crc32_amostras is not None  # a chave do cache não é a do .bin
     for a, b in zip(cap.canais, do_bin.canais, strict=True):
-        assert (a.numero, a.taxa_hz, a.faixa_v, a.ganho, a.offset_v, a.grandeza, a.unidade, a.faixa_confiavel) == \
-               (b.numero, b.taxa_hz, b.faixa_v, b.ganho, b.offset_v, b.grandeza, b.unidade, b.faixa_confiavel)
+        assert (a.numero, a.taxa_hz, a.faixa_v, a.ganho, a.offset_v, a.grandeza, a.unidade, a.faixa_confiavel) == (
+            b.numero,
+            b.taxa_hz,
+            b.faixa_v,
+            b.ganho,
+            b.offset_v,
+            b.grandeza,
+            b.unidade,
+            b.faixa_confiavel,
+        )
     assert [c.unidade for c in cap.canais] == ["V", "A"]
     da_cli = volts_da_cli(origem)
     with h5py.File(h5, "r") as f5:
@@ -152,7 +167,7 @@ def test_o_h5_do_adc_tool_abre_com_o_cabecalho_de_origem_e_os_volts_da_cli(tmp_p
     for i, canal in enumerate((1, 3)):
         np.testing.assert_array_equal(api.sinal_do_canal(cap, canal), da_cli[canal])
         np.testing.assert_allclose(api.sinal_do_canal(cap, canal), tensao[:, i], rtol=1e-6, atol=1e-6)
-    assert api.conferir_integridade(cap) is True                       # a captura inteira: o CRC do .bin confere
+    assert api.conferir_integridade(cap) is True  # a captura inteira: o CRC do .bin confere
     secoes = dict(api.descrever_cabecalho(cap))
     assert dict(secoes["Captura"])["Cabeçalho"] == "v9 (do .bin de origem)"
     assert dict(secoes["Captura"])["Exportado de"] == "a.bin" and "Integridade" in secoes
@@ -177,11 +192,11 @@ def test_o_h5_de_um_trecho_com_outro_ganho_tem_os_volts_da_cli_com_as_mesmas_fla
     assert rc == 0, err
     cap = api.abrir_captura(h5)
     assert cap.hdf5.trecho == (200, 2200) and [c.ganho for c in cap.canais] == [2.0, 4.0]
-    assert [c.unidade for c in cap.canais] == ["V", "A"]                  # com --ganho, a unidade da grandeza
+    assert [c.unidade for c in cap.canais] == ["V", "A"]  # com --ganho, a unidade da grandeza
     da_cli = volts_da_cli(origem, "--ganho", "2,4")
     for canal in (0, 1):
         np.testing.assert_array_equal(api.sinal_do_canal(cap, canal), da_cli[canal][100:1100])
-    assert api.conferir_integridade(cap) is None                         # só um trecho: não há o que conferir
+    assert api.conferir_integridade(cap) is None  # só um trecho: não há o que conferir
 
 
 def test_o_h5_de_um_legado_pede_so_a_taxa(tmp_path, cli, sinais):

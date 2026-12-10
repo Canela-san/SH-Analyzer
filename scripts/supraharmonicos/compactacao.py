@@ -82,13 +82,13 @@ class Metodo:
     usadas só para escolher quantos processos cabem na RAM e para a estimativa de tempo."""
 
     nome: str
-    codec: str                # "zpaq" | "xz"
-    nivel: str                # zpaq: argumento de -method; xz: preset ("9e")
+    codec: str  # "zpaq" | "xz"
+    nivel: str  # zpaq: argumento de -method; xz: preset ("9e")
     descricao: str
-    memoria_base: int         # bytes por processo, fixo
-    memoria_por_byte: float   # bytes de memória a mais por byte da peça...
-    memoria_teto: int         # ...até este máximo
-    taxa_estimada: float      # bytes/s de UM processo, antes de medir de verdade
+    memoria_base: int  # bytes por processo, fixo
+    memoria_por_byte: float  # bytes de memória a mais por byte da peça...
+    memoria_teto: int  # ...até este máximo
+    taxa_estimada: float  # bytes/s de UM processo, antes de medir de verdade
 
     @property
     def extensao(self) -> str:
@@ -101,10 +101,26 @@ class Metodo:
 METODOS = {
     # medido: 125 MB numa peça de 2 MB, 470 MB numa de 17 MB, ~740 MB numa de 64 MiB; 0,07 MB/s por processo
     # com os 8 núcleos lógicos ocupados (as capturas até out/2026, 407 MB: 15 min para comprimir e outros 15 para verificar)
-    "max": Metodo("max", "zpaq", "5", "zpaq -m5 (modelagem de contexto, a mais forte)",
-                  memoria_base=110 * 10**6, memoria_por_byte=22.0, memoria_teto=800 * 10**6, taxa_estimada=0.10e6),
-    "rapido": Metodo("rapido", "xz", "9e", "xz -9e (LZMA2; ~40 % maior, ~20x mais rápido)",
-                     memoria_base=700 * 10**6, memoria_por_byte=0.0, memoria_teto=700 * 10**6, taxa_estimada=2.0e6),
+    "max": Metodo(
+        "max",
+        "zpaq",
+        "5",
+        "zpaq -m5 (modelagem de contexto, a mais forte)",
+        memoria_base=110 * 10**6,
+        memoria_por_byte=22.0,
+        memoria_teto=800 * 10**6,
+        taxa_estimada=0.10e6,
+    ),
+    "rapido": Metodo(
+        "rapido",
+        "xz",
+        "9e",
+        "xz -9e (LZMA2; ~40 % maior, ~20x mais rápido)",
+        memoria_base=700 * 10**6,
+        memoria_por_byte=0.0,
+        memoria_teto=700 * 10**6,
+        taxa_estimada=2.0e6,
+    ),
 }
 METODO_PADRAO = "max"
 
@@ -129,16 +145,17 @@ class Desentrelacamento:
         return self.prefixo + 2 * self.canais * self.quadros
 
     def para_json(self) -> dict:
-        return {"tipo": "desentrelacar-uint16", "prefixo": self.prefixo, "canais": self.canais,
-                "quadros": self.quadros}
+        return {"tipo": "desentrelacar-uint16", "prefixo": self.prefixo, "canais": self.canais, "quadros": self.quadros}
 
     @classmethod
     def de_json(cls, d: dict | None, tamanho: int) -> Desentrelacamento | None:
         if d is None:
             return None
         if d.get("tipo") != "desentrelacar-uint16":
-            raise ErroSHAN(f"transformação desconhecida no manifesto: {d.get('tipo')!r} -- o pacote foi feito por "
-                           "uma versão mais nova deste programa.")
+            raise ErroSHAN(
+                f"transformação desconhecida no manifesto: {d.get('tipo')!r} -- o pacote foi feito por "
+                "uma versão mais nova deste programa."
+            )
         t = cls(int(d["prefixo"]), int(d["canais"]), int(d["quadros"]))
         if t.prefixo < 0 or t.canais < 2 or t.quadros < 1 or t.fim_amostras > tamanho:
             raise ErroSHAN(f"transformação inválida no manifesto: {d}")
@@ -151,7 +168,7 @@ def escolher_transformacao(caminho: Path, tamanho: int) -> tuple[Desentrelacamen
         return None, None
     try:
         cab = ler_cabecalho(caminho)
-    except Exception:   # noqa: BLE001 -- um cabeçalho estranho nunca pode impedir o arquivamento; sem ele, o arquivo vai como está
+    except Exception:  # noqa: BLE001 -- um cabeçalho estranho nunca pode impedir o arquivamento; sem ele, o arquivo vai como está
         return None, None
     if cab is None:
         return None, None
@@ -167,7 +184,7 @@ def escolher_transformacao(caminho: Path, tamanho: int) -> tuple[Desentrelacamen
     }
     if cab.bytes_por_amostra != 2 or n < 2:
         return None, resumo
-    quadros = (tamanho - cab.tamanho_cabecalho) // (2 * n)     # as amostras começam depois do cabeçalho (1024 ou 4096)
+    quadros = (tamanho - cab.tamanho_cabecalho) // (2 * n)  # as amostras começam depois do cabeçalho (1024 ou 4096)
     if quadros < 1:
         return None, resumo
     return Desentrelacamento(cab.tamanho_cabecalho, n, quadros), resumo
@@ -186,17 +203,17 @@ def ler_fluxo(caminho: Path, transf: Desentrelacamento | None, ini: int, fim: in
     if bruto.size < transf.fim_amostras or bruto.size < fim:
         raise ErroSHAN(f"'{caminho}' encolheu durante a compactação.")
     p, c, n = transf.prefixo, transf.canais, transf.quadros
-    amostras = bruto[p:transf.fim_amostras].view("<u2").reshape(n, c)
+    amostras = bruto[p : transf.fim_amostras].view("<u2").reshape(n, c)
     partes = []
     if ini < p:
-        partes.append(bruto[ini:min(fim, p)].tobytes())
+        partes.append(bruto[ini : min(fim, p)].tobytes())
     for canal in range(c):
-        a = p + 2 * n * canal                       # início do canal no fluxo
+        a = p + 2 * n * canal  # início do canal no fluxo
         lo, hi = max(ini, a), min(fim, a + 2 * n)
         if lo < hi:
             i0, i1 = (lo - a) // 2, (hi - a + 1) // 2
             trecho = amostras[i0:i1, canal].astype("<u2", copy=True).tobytes()
-            partes.append(trecho[lo - a - 2 * i0:hi - a - 2 * i0])
+            partes.append(trecho[lo - a - 2 * i0 : hi - a - 2 * i0])
     lo = max(ini, transf.fim_amostras)
     if lo < fim:
         partes.append(bruto[lo:fim].tobytes())
@@ -211,11 +228,11 @@ def desfazer_transformacao(fluxo: Path, transf: Desentrelacamento, destino: Path
         raise ErroSHAN(f"fluxo com {s.size} bytes, esperava {tamanho}.")
     saida = np.memmap(destino, dtype=np.uint8, mode="w+", shape=(tamanho,))
     saida[:p] = s[:p]
-    intercaladas = saida[p:transf.fim_amostras].view("<u2").reshape(n, c)
-    por_canal = s[p:transf.fim_amostras].view("<u2").reshape(c, n)
+    intercaladas = saida[p : transf.fim_amostras].view("<u2").reshape(n, c)
+    por_canal = s[p : transf.fim_amostras].view("<u2").reshape(c, n)
     for canal in range(c):
         intercaladas[:, canal] = por_canal[canal]
-    saida[transf.fim_amostras:] = s[transf.fim_amostras:]
+    saida[transf.fim_amostras :] = s[transf.fim_amostras :]
     saida.flush()
     del saida, s
 
@@ -227,8 +244,8 @@ def desfazer_transformacao(fluxo: Path, transf: Desentrelacamento, destino: Path
 class Parte:
     """Um trecho ``[ini, fim)`` do fluxo de uma entrada, guardado numa peça própria."""
 
-    membro: str           # "pecas/000001.zpaq"
-    nome_interno: str     # nome do arquivo DENTRO da peça
+    membro: str  # "pecas/000001.zpaq"
+    nome_interno: str  # nome do arquivo DENTRO da peça
     ini: int
     fim: int
     sha256: str = ""
@@ -242,8 +259,8 @@ class Parte:
 
 @dataclass
 class Entrada:
-    origem: Path | None   # caminho no disco (None ao ler de um pacote)
-    nome: str             # caminho DENTRO do pacote (POSIX, relativo)
+    origem: Path | None  # caminho no disco (None ao ler de um pacote)
+    nome: str  # caminho DENTRO do pacote (POSIX, relativo)
     tamanho: int
     mtime_ns: int
     modo: int
@@ -265,13 +282,25 @@ class Entrada:
 
     def para_json(self) -> dict:
         return {
-            "caminho": self.nome, "tamanho": self.tamanho, "sha256": self.sha256,
-            "mtime_ns": self.mtime_ns, "modo": self.modo,
+            "caminho": self.nome,
+            "tamanho": self.tamanho,
+            "sha256": self.sha256,
+            "mtime_ns": self.mtime_ns,
+            "modo": self.modo,
             "transformacao": self.transformacao.para_json() if self.transformacao else None,
             "captura": self.captura,
-            "partes": [{"membro": p.membro, "nome_interno": p.nome_interno, "ini": p.ini, "fim": p.fim,
-                        "sha256": p.sha256, "bytes_comprimidos": p.bytes_comprimidos,
-                        "sha256_comprimido": p.sha256_comprimido} for p in self.partes],
+            "partes": [
+                {
+                    "membro": p.membro,
+                    "nome_interno": p.nome_interno,
+                    "ini": p.ini,
+                    "fim": p.fim,
+                    "sha256": p.sha256,
+                    "bytes_comprimidos": p.bytes_comprimidos,
+                    "sha256_comprimido": p.sha256_comprimido,
+                }
+                for p in self.partes
+            ],
         }
 
 
@@ -282,8 +311,9 @@ def _nome_seguro(nome: str) -> str:
     return "_" + limpo if limpo.startswith("-") else limpo
 
 
-def descobrir_entradas(caminhos: Iterable[Path], excluir: Iterable[str] = (),
-                       ignorar: Iterable[Path] = ()) -> tuple[list[Entrada], list[str]]:
+def descobrir_entradas(
+    caminhos: Iterable[Path], excluir: Iterable[str] = (), ignorar: Iterable[Path] = ()
+) -> tuple[list[Entrada], list[str]]:
     """Todos os arquivos regulares sob ``caminhos`` (pastas recursivamente). O nome no pacote é relativo à
     pasta MÃE de cada caminho dado -- ``compactar $DADOS/lab`` guarda ``lab/...``, como o ``tar``.
     Devolve (entradas em ordem, avisos)."""
@@ -313,8 +343,10 @@ def descobrir_entradas(caminhos: Iterable[Path], excluir: Iterable[str] = (),
             avisos.append(f"'{arquivo}' tem bytes inválidos no nome -- não foi incluído (renomeie-o).")
             return
         if nome in entradas:
-            raise ErroUso(f"dois arquivos ficariam com o mesmo nome no pacote: '{nome}' "
-                          f"('{entradas[nome].origem}' e '{arquivo}'). Compacte as pastas separadamente.")
+            raise ErroUso(
+                f"dois arquivos ficariam com o mesmo nome no pacote: '{nome}' "
+                f"('{entradas[nome].origem}' e '{arquivo}'). Compacte as pastas separadamente."
+            )
         entradas[nome] = Entrada(arquivo, nome, st.st_size, st.st_mtime_ns, st.st_mode & 0o7777)
 
     for caminho in caminhos:
@@ -346,8 +378,9 @@ def sha256_arquivo(caminho: Path, ao_ler: Callable[[int], None] | None = None) -
     return h.hexdigest()
 
 
-def cortar_em_partes(entrada: Entrada, primeiro_numero: int, metodo: Metodo,
-                     tamanho_max: int = TAMANHO_PECA_MAX) -> list[Parte]:
+def cortar_em_partes(
+    entrada: Entrada, primeiro_numero: int, metodo: Metodo, tamanho_max: int = TAMANHO_PECA_MAX
+) -> list[Parte]:
     """Peças de tamanhos iguais (pares, para não partir uma amostra) de no máximo ``tamanho_max``."""
     if entrada.tamanho == 0:
         return []
@@ -383,8 +416,15 @@ def memoria_disponivel() -> int:
         return 4 * 10**9
 
 
-def planejar_processos(metodo: Metodo, maior_peca: int, n_pecas: int, *, nucleos: int | None = None,
-                       memoria: int | None = None, pedidos: int | None = None) -> tuple[int, int]:
+def planejar_processos(
+    metodo: Metodo,
+    maior_peca: int,
+    n_pecas: int,
+    *,
+    nucleos: int | None = None,
+    memoria: int | None = None,
+    pedidos: int | None = None,
+) -> tuple[int, int]:
     """(processos em paralelo, memória estimada de cada um). Cabe na memória dada (padrão: 70 % da livre)."""
     por_processo = metodo.memoria_por_processo(maior_peca)
     if pedidos:
@@ -431,8 +471,9 @@ class _Processos:
         # Sessão própria: o Ctrl+C do terminal chega só a este processo, que então encerra os compressores de
         # forma ordenada (matar_todos), sem corrida entre "o zpaq morreu" e "o usuário cancelou". 'nice': a
         # máquina continua usável enquanto todos os núcleos comprimem (preexec_fn não é seguro com threads).
-        proc = subprocess.Popen(_NICE + cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                start_new_session=True)
+        proc = subprocess.Popen(
+            _NICE + cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True
+        )
         with self._trava:
             self._vivos.add(proc)
         try:
@@ -463,8 +504,13 @@ class _Processos:
 _NICE = ["nice", "-n", "10"] if shutil.which("nice") else []
 
 
-def _executar(tarefas: Sequence[tuple[object, str, int, Callable[[], object]]], processos: int,
-              observador: Observador, nome_fase: str, controle: _Processos) -> dict[object, object]:
+def _executar(
+    tarefas: Sequence[tuple[object, str, int, Callable[[], object]]],
+    processos: int,
+    observador: Observador,
+    nome_fase: str,
+    controle: _Processos,
+) -> dict[object, object]:
     """Roda ``(chave, rótulo, tamanho, função)`` num pool (maiores primeiro: termina antes). Uma exceção numa
     tarefa cancela o resto e sobe; Ctrl+C mata os compressores e sobe como KeyboardInterrupt."""
     tarefas = sorted(tarefas, key=lambda t: -t[2])
@@ -488,7 +534,7 @@ def _executar(tarefas: Sequence[tuple[object, str, int, Callable[[], object]]], 
             observador.tique()
             for fut in prontos:
                 chave = pendentes.pop(fut)
-                resultados[chave] = fut.result()     # a exceção da tarefa (se houver) sobe daqui
+                resultados[chave] = fut.result()  # a exceção da tarefa (se houver) sobe daqui
     except BaseException:
         controle.matar_todos()
         for fut in pendentes:
@@ -503,11 +549,13 @@ def _executar(tarefas: Sequence[tuple[object, str, int, Callable[[], object]]], 
 # ---------------------------------------------------------------------------
 # Codecs (uma peça = um arquivo comprimido independente com UM arquivo dentro)
 # ---------------------------------------------------------------------------
-def _comprimir_peca(dados: bytes, nome_interno: str, destino: Path, metodo: Metodo, zpaq: str | None,
-                    pasta: Path, controle: _Processos) -> None:
+def _comprimir_peca(
+    dados: bytes, nome_interno: str, destino: Path, metodo: Metodo, zpaq: str | None, pasta: Path, controle: _Processos
+) -> None:
     if metodo.codec == "xz":
-        destino.write_bytes(lzma.compress(dados, format=lzma.FORMAT_XZ, check=lzma.CHECK_SHA256,
-                                          preset=9 | lzma.PRESET_EXTREME))
+        destino.write_bytes(
+            lzma.compress(dados, format=lzma.FORMAT_XZ, check=lzma.CHECK_SHA256, preset=9 | lzma.PRESET_EXTREME)
+        )
         return
     if zpaq is None:
         raise ErroSHAN("o zpaq não está instalado (sudo apt install zpaq).")
@@ -516,17 +564,31 @@ def _comprimir_peca(dados: bytes, nome_interno: str, destino: Path, metodo: Meto
     arquivo.parent.mkdir(parents=True, exist_ok=True)
     arquivo.write_bytes(dados)
     try:
-        r = controle.rodar([zpaq, "add", str(destino.resolve()), nome_interno, "-method", metodo.nivel,
-                            "-threads", "1", "-noattributes"], cwd=trabalho)
+        r = controle.rodar(
+            [
+                zpaq,
+                "add",
+                str(destino.resolve()),
+                nome_interno,
+                "-method",
+                metodo.nivel,
+                "-threads",
+                "1",
+                "-noattributes",
+            ],
+            cwd=trabalho,
+        )
         if r.returncode != 0:
-            raise ErroSHAN(f"o zpaq falhou (código {r.returncode}) em '{nome_interno}': "
-                           f"{_ultima_linha(r.stderr or r.stdout)}")
+            raise ErroSHAN(
+                f"o zpaq falhou (código {r.returncode}) em '{nome_interno}': {_ultima_linha(r.stderr or r.stdout)}"
+            )
     finally:
         shutil.rmtree(trabalho, ignore_errors=True)
 
 
-def _descomprimir_peca(comprimido: bytes, codec: str, zpaq: str | None, pasta: Path, rotulo: str,
-                       controle: _Processos) -> bytes:
+def _descomprimir_peca(
+    comprimido: bytes, codec: str, zpaq: str | None, pasta: Path, rotulo: str, controle: _Processos
+) -> bytes:
     if codec == "xz":
         try:
             return lzma.decompress(comprimido, format=lzma.FORMAT_XZ)
@@ -542,8 +604,10 @@ def _descomprimir_peca(comprimido: bytes, codec: str, zpaq: str | None, pasta: P
         arq.write_bytes(comprimido)
         r = controle.rodar([zpaq, "x", str(arq), "-to", "saida", "-threads", "1", "-force"], cwd=pasta)
         if r.returncode != 0:
-            raise ErroSHAN(f"peça '{rotulo}' corrompida: o zpaq falhou (código {r.returncode}): "
-                           f"{_ultima_linha(r.stderr or r.stdout)}")
+            raise ErroSHAN(
+                f"peça '{rotulo}' corrompida: o zpaq falhou (código {r.returncode}): "
+                f"{_ultima_linha(r.stderr or r.stdout)}"
+            )
         achados = [p for p in (pasta / "saida").rglob("*") if p.is_file()]
         if len(achados) != 1:
             raise ErroSHAN(f"peça '{rotulo}': esperava 1 arquivo dentro, achei {len(achados)}.")
@@ -567,7 +631,7 @@ class Resultado:
     bytes_originais: int
     bytes_pacote: int
     segundos_compressao: float
-    segundos_verificacao: float | None   # None: não verificado
+    segundos_verificacao: float | None  # None: não verificado
     processos: int
     memoria_por_processo: int
 
@@ -576,9 +640,17 @@ def _agora_utc() -> str:
     return datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
-def compactar(entradas: list[Entrada], saida: Path, *, metodo: Metodo, processos: int,
-              memoria_por_processo: int = 0, verificar: bool = True,
-              observador: Observador | None = None, tamanho_peca: int = TAMANHO_PECA_MAX) -> Resultado:
+def compactar(
+    entradas: list[Entrada],
+    saida: Path,
+    *,
+    metodo: Metodo,
+    processos: int,
+    memoria_por_processo: int = 0,
+    verificar: bool = True,
+    observador: Observador | None = None,
+    tamanho_peca: int = TAMANHO_PECA_MAX,
+) -> Resultado:
     """Calcula os SHA-256, comprime em paralelo, grava o pacote como ``saida.parcial``, verifica-o (se
     pedido) e só então o renomeia para ``saida``. Qualquer falha ou Ctrl+C apaga o que foi feito."""
     observador = observador or Observador()
@@ -600,9 +672,16 @@ def compactar(entradas: list[Entrada], saida: Path, *, metodo: Metodo, processos
                 e.tamanho, e.mtime_ns = st.st_size, st.st_mtime_ns
                 e.transformacao, e.captura = escolher_transformacao(e.arquivo, e.tamanho)
                 e.sha256 = sha256_arquivo(e.arquivo)
+
             return ler
-        _executar([(e.nome, e.nome, max(e.tamanho, 1), analisar(e)) for e in entradas],
-                  min(processos, 4), observador, "lendo", controle)
+
+        _executar(
+            [(e.nome, e.nome, max(e.tamanho, 1), analisar(e)) for e in entradas],
+            min(processos, 4),
+            observador,
+            "lendo",
+            controle,
+        )
 
         # 2) Peças, maiores primeiro.
         numero = 1
@@ -620,7 +699,9 @@ def compactar(entradas: list[Entrada], saida: Path, *, metodo: Metodo, processos
                 _comprimir_peca(dados, p.nome_interno, destino, metodo, zpaq, temporaria, controle)
                 p.bytes_comprimidos = destino.stat().st_size
                 p.sha256_comprimido = sha256_arquivo(destino)
+
             return fazer
+
         tarefas = [(p.membro, _rotulo(e, p), p.tamanho, comprimir(e, p)) for e in entradas for p in e.partes]
         _executar(tarefas, processos, observador, "comprimindo", controle)
 
@@ -633,32 +714,47 @@ def compactar(entradas: list[Entrada], saida: Path, *, metodo: Metodo, processos
 
         # 3) Grava o pacote.
         manifesto = _montar_manifesto(entradas, metodo, zpaq)
-        _gravar_tar(parcial, gerar_leiame(manifesto), manifesto,
-                    [(p.membro, pecas_dir / PurePosixPath(p.membro).name) for e in entradas for p in e.partes])
+        _gravar_tar(
+            parcial,
+            gerar_leiame(manifesto),
+            manifesto,
+            [(p.membro, pecas_dir / PurePosixPath(p.membro).name) for e in entradas for p in e.partes],
+        )
         shutil.rmtree(pecas_dir, ignore_errors=True)
 
         # 4) Verifica o que foi GRAVADO (relido do disco), antes de dar o nome final.
         segundos_verificacao = None
         if verificar:
             t1 = time.monotonic()
-            relatorio = Pacote(parcial).restaurar(None, None, processos, observador, fase="verificando",
-                                                  controle=controle)
+            relatorio = Pacote(parcial).restaurar(
+                None, None, processos, observador, fase="verificando", controle=controle
+            )
             if relatorio.falhas:
-                raise ErroSHAN("a verificação do pacote FALHOU -- nada foi gravado:\n  " +
-                               "\n  ".join(f"{nome}: {msg}" for nome, msg in relatorio.falhas))
+                raise ErroSHAN(
+                    "a verificação do pacote FALHOU -- nada foi gravado:\n  "
+                    + "\n  ".join(f"{nome}: {msg}" for nome, msg in relatorio.falhas)
+                )
             segundos_verificacao = time.monotonic() - t1
         os.replace(parcial, saida)
         _sincronizar_pasta(saida.parent)
     except BaseException as erro:
         controle.matar_todos()
         parcial.unlink(missing_ok=True)
-        if isinstance(erro, OSError):       # disco cheio, permissão negada...: uma mensagem, não um traceback
+        if isinstance(erro, OSError):  # disco cheio, permissão negada...: uma mensagem, não um traceback
             raise ErroSHAN(f"erro de leitura/gravação: {erro}") from erro
         raise
     finally:
         shutil.rmtree(temporaria, ignore_errors=True)
-    return Resultado(saida, entradas, sum(e.tamanho for e in entradas), saida.stat().st_size,
-                     segundos_compressao, segundos_verificacao, processos, memoria_por_processo)
+    return Resultado(
+        saida,
+        entradas,
+        sum(e.tamanho for e in entradas),
+        saida.stat().st_size,
+        segundos_compressao,
+        segundos_verificacao,
+        processos,
+        memoria_por_processo,
+    )
 
 
 def _rotulo(e: Entrada, p: Parte) -> str:
@@ -671,6 +767,7 @@ def _criar_pasta_temporaria(onde: Path) -> str:
     """Temporários ao lado do destino (mesmo disco: a troca final de nome é atômica e não copia nada); num lugar
     sem permissão de escrita -- verificar um pacote num pendrive protegido, por exemplo --, a pasta do sistema."""
     import tempfile
+
     try:
         return tempfile.mkdtemp(prefix=PREFIXO_TEMPORARIO, dir=onde)
     except OSError:
@@ -696,10 +793,17 @@ def _montar_manifesto(entradas: list[Entrada], metodo: Metodo, zpaq: str | None)
         "versao": VERSAO_FORMATO,
         "criado_em": _agora_utc(),
         "criado_por": "SH-Analyzer, scripts/compactar_amostras.py",
-        "metodo": {"nome": metodo.nome, "codec": metodo.codec, "nivel": metodo.nivel,
-                   "programa": versao_zpaq(zpaq) if zpaq else "liblzma (módulo lzma do Python)"},
-        "totais": {"arquivos": len(entradas), "bytes": sum(e.tamanho for e in entradas),
-                   "bytes_comprimidos": sum(e.bytes_comprimidos for e in entradas)},
+        "metodo": {
+            "nome": metodo.nome,
+            "codec": metodo.codec,
+            "nivel": metodo.nivel,
+            "programa": versao_zpaq(zpaq) if zpaq else "liblzma (módulo lzma do Python)",
+        },
+        "totais": {
+            "arquivos": len(entradas),
+            "bytes": sum(e.tamanho for e in entradas),
+            "bytes_comprimidos": sum(e.bytes_comprimidos for e in entradas),
+        },
         "arquivos": [e.para_json() for e in entradas],
     }
 
@@ -714,11 +818,14 @@ def _info_tar(nome: str, tamanho: int, mtime: float) -> tarfile.TarInfo:
 
 def _gravar_tar(destino: Path, leiame: str, manifesto: dict, pecas: list[tuple[str, Path]]) -> None:
     import io
+
     agora = time.time()
     with open(destino, "xb") as bruto:
         with tarfile.open(fileobj=bruto, mode="w", format=tarfile.PAX_FORMAT) as tar:
-            for nome, conteudo in ((MEMBRO_LEIAME, leiame.encode("utf-8")),
-                                   (MEMBRO_MANIFESTO, json.dumps(manifesto, ensure_ascii=False, indent=1).encode("utf-8"))):
+            for nome, conteudo in (
+                (MEMBRO_LEIAME, leiame.encode("utf-8")),
+                (MEMBRO_MANIFESTO, json.dumps(manifesto, ensure_ascii=False, indent=1).encode("utf-8")),
+            ):
                 tar.addfile(_info_tar(nome, len(conteudo), agora), io.BytesIO(conteudo))
             for membro, caminho in pecas:
                 with open(caminho, "rb") as f:
@@ -754,8 +861,10 @@ class Pacote:
         if self.manifesto.get("formato") != FORMATO:
             raise ErroSHAN(f"'{self.caminho}' não é um pacote de capturas do SH-Analyzer.")
         if int(self.manifesto.get("versao", 0)) > VERSAO_FORMATO:
-            raise ErroSHAN(f"'{self.caminho}' usa a versão {self.manifesto['versao']} do formato; este programa só "
-                           f"conhece até a {VERSAO_FORMATO}. Atualize o repositório (git pull).")
+            raise ErroSHAN(
+                f"'{self.caminho}' usa a versão {self.manifesto['versao']} do formato; este programa só "
+                f"conhece até a {VERSAO_FORMATO}. Atualize o repositório (git pull)."
+            )
         self.codec = self.manifesto["metodo"]["codec"]
         self.entradas = [self._entrada(d) for d in self.manifesto["arquivos"]]
 
@@ -765,10 +874,28 @@ class Pacote:
         if pp.is_absolute() or ".." in pp.parts or not pp.parts or nome != str(pp):
             raise ErroSHAN(f"caminho inseguro no manifesto: {nome!r}")
         tamanho = int(d["tamanho"])
-        e = Entrada(None, nome, tamanho, int(d["mtime_ns"]), int(d["modo"]) & 0o7777, d["sha256"],
-                    Desentrelacamento.de_json(d.get("transformacao"), tamanho), d.get("captura"))
-        e.partes = [Parte(p["membro"], p["nome_interno"], int(p["ini"]), int(p["fim"]), p["sha256"],
-                          int(p["bytes_comprimidos"]), p["sha256_comprimido"]) for p in d["partes"]]
+        e = Entrada(
+            None,
+            nome,
+            tamanho,
+            int(d["mtime_ns"]),
+            int(d["modo"]) & 0o7777,
+            d["sha256"],
+            Desentrelacamento.de_json(d.get("transformacao"), tamanho),
+            d.get("captura"),
+        )
+        e.partes = [
+            Parte(
+                p["membro"],
+                p["nome_interno"],
+                int(p["ini"]),
+                int(p["fim"]),
+                p["sha256"],
+                int(p["bytes_comprimidos"]),
+                p["sha256_comprimido"],
+            )
+            for p in d["partes"]
+        ]
         fim = 0
         for p in e.partes:
             if p.ini != fim or p.fim <= p.ini or p.membro not in self._membros:
@@ -818,14 +945,26 @@ class Pacote:
                 if hashlib.sha256(self.ler_membro(p.membro)).hexdigest() != p.sha256_comprimido:
                     with trava:
                         falhas.append((e.nome, f"a peça {p.membro} está corrompida"))
+
             return fazer
-        tarefas = [(p.membro, e.nome, max(p.bytes_comprimidos, 1), conferir(e, p)) for e in self.entradas for p in e.partes]
+
+        tarefas = [
+            (p.membro, e.nome, max(p.bytes_comprimidos, 1), conferir(e, p)) for e in self.entradas for p in e.partes
+        ]
         _executar(tarefas, 4, observador, "conferindo", _Processos())
         return falhas
 
-    def restaurar(self, indices: list[int] | None, destino: Path | None, processos: int,
-                  observador: Observador | None = None, *, fase: str = "extraindo", sobrescrever: bool = False,
-                  controle: _Processos | None = None) -> Restauracao:
+    def restaurar(
+        self,
+        indices: list[int] | None,
+        destino: Path | None,
+        processos: int,
+        observador: Observador | None = None,
+        *,
+        fase: str = "extraindo",
+        sobrescrever: bool = False,
+        controle: _Processos | None = None,
+    ) -> Restauracao:
         """Descomprime as entradas ``indices`` (None = todas) e confere o SHA-256 de cada uma.
 
         ``destino`` None: só verifica (nada fica no disco). Com destino: grava ``destino/<caminho>`` com a data e
@@ -840,8 +979,9 @@ class Pacote:
         if destino is not None:
             destino.mkdir(parents=True, exist_ok=True)
         rel = Restauracao()
-        estado = _EstadoRestauracao(Path(_criar_pasta_temporaria(destino if destino is not None else self.caminho.parent)),
-                                    zpaq, controle, rel)
+        estado = _EstadoRestauracao(
+            Path(_criar_pasta_temporaria(destino if destino is not None else self.caminho.parent)), zpaq, controle, rel
+        )
         try:
             tarefas = []
             for i in indices:
@@ -854,8 +994,9 @@ class Pacote:
                         continue
                     if alvo.exists() and not sobrescrever:
                         igual = alvo.is_file() and alvo.stat().st_size == e.tamanho and sha256_arquivo(alvo) == e.sha256
-                        rel.pulados.append((e.nome, "já existe, idêntico" if igual else
-                                            "já existe e é DIFERENTE (use --sobrescrever)"))
+                        rel.pulados.append(
+                            (e.nome, "já existe, idêntico" if igual else "já existe e é DIFERENTE (use --sobrescrever)")
+                        )
                         continue
                 fluxo = estado.pasta / f"{i}.fluxo"
                 with open(fluxo, "wb") as f:
@@ -864,8 +1005,14 @@ class Pacote:
                 if not e.partes:
                     self._finalizar(e, fluxo, alvo, estado)
                 for k in range(len(e.partes)):
-                    tarefas.append((e.partes[k].membro, _rotulo(e, e.partes[k]), e.partes[k].tamanho,
-                                    self._tarefa_parte(e, k, fluxo, alvo, estado)))
+                    tarefas.append(
+                        (
+                            e.partes[k].membro,
+                            _rotulo(e, e.partes[k]),
+                            e.partes[k].tamanho,
+                            self._tarefa_parte(e, k, fluxo, alvo, estado),
+                        )
+                    )
             _executar(tarefas, processos, observador, fase, controle)
         finally:
             shutil.rmtree(estado.pasta, ignore_errors=True)
@@ -881,8 +1028,9 @@ class Pacote:
                 comprimido = self.ler_membro(p.membro)
                 if hashlib.sha256(comprimido).hexdigest() != p.sha256_comprimido:
                     raise ErroSHAN(f"a peça {p.membro} está corrompida (SHA-256 não confere com o manifesto)")
-                dados = _descomprimir_peca(comprimido, self.codec, estado.zpaq, estado.pasta / f"{fluxo.stem}-{k}.d",
-                                           p.membro, estado.controle)
+                dados = _descomprimir_peca(
+                    comprimido, self.codec, estado.zpaq, estado.pasta / f"{fluxo.stem}-{k}.d", p.membro, estado.controle
+                )
                 if len(dados) != p.tamanho or hashlib.sha256(dados).hexdigest() != p.sha256:
                     raise ErroSHAN(f"a peça {p.membro} descomprimiu diferente do que foi gravado")
                 fd = os.open(fluxo, os.O_WRONLY)
@@ -899,6 +1047,7 @@ class Pacote:
                 ultimo = estado.faltam[i] == 0
             if ultimo:
                 self._finalizar(e, fluxo, alvo, estado)
+
         return fazer
 
     @staticmethod
@@ -924,10 +1073,10 @@ class Pacote:
                 try:
                     os.replace(original, alvo)
                 except OSError as erro:
-                    if erro.errno != errno.EXDEV:      # destino noutro sistema de arquivos (ponto de montagem)
+                    if erro.errno != errno.EXDEV:  # destino noutro sistema de arquivos (ponto de montagem)
                         raise
                     temporario = alvo.with_name(PREFIXO_TEMPORARIO + alvo.name)
-                    shutil.move(original, temporario)   # copy2: preserva data e permissões
+                    shutil.move(original, temporario)  # copy2: preserva data e permissões
                     os.replace(temporario, alvo)
         except (ErroSHAN, OSError) as erro:
             estado.falhar(e, str(erro))
@@ -984,7 +1133,7 @@ def remover_originais(entradas: list[Entrada], raizes: Iterable[Path]) -> tuple[
         atual = pasta
         while any(atual != r and atual.is_relative_to(r) for r in raizes):
             try:
-                atual.rmdir()            # só sai se estiver vazia
+                atual.rmdir()  # só sai se estiver vazia
             except OSError:
                 break
             atual = atual.parent
@@ -997,15 +1146,18 @@ def remover_originais(entradas: list[Entrada], raizes: Iterable[Path]) -> tuple[
 def gerar_leiame(manifesto: dict) -> str:
     m = manifesto["metodo"]
     ext = "." + m["codec"]
-    descomprimir = ("zpaq x pecas/000001.zpaq        (zpaq 7.15+, domínio público: http://mattmahoney.net/dc/zpaq.html;\n"
-                    "                                     Debian/Ubuntu: sudo apt install zpaq)"
-                    if m["codec"] == "zpaq" else "xz -dk pecas/000001.xz")
+    descomprimir = (
+        "zpaq x pecas/000001.zpaq        (zpaq 7.15+, domínio público: http://mattmahoney.net/dc/zpaq.html;\n"
+        "                                     Debian/Ubuntu: sudo apt install zpaq)"
+        if m["codec"] == "zpaq"
+        else "xz -dk pecas/000001.xz"
+    )
     return f"""\
 PACOTE DE CAPTURAS DO SH-ANALYZER
 =================================
-Formato {FORMATO}, versão {VERSAO_FORMATO}. Criado em {manifesto['criado_em']}.
-{manifesto['totais']['arquivos']} arquivo(s), {manifesto['totais']['bytes']} bytes no original.
-Compressor: {m['programa']} (método {m['nome']}: {m['codec']} {m['nivel']}).
+Formato {FORMATO}, versão {VERSAO_FORMATO}. Criado em {manifesto["criado_em"]}.
+{manifesto["totais"]["arquivos"]} arquivo(s), {manifesto["totais"]["bytes"]} bytes no original.
+Compressor: {m["programa"]} (método {m["nome"]}: {m["codec"]} {m["nivel"]}).
 
 Tudo aqui é SEM PERDAS: cada arquivo volta idêntico, bit a bit (o SHA-256 de cada um está no manifesto).
 
@@ -1021,7 +1173,7 @@ RESTAURAR SEM O PROGRAMA
 ------------------------
 1. tar xf ESTE_PACOTE.tar
    -> LEIA-ME.txt, manifesto.json (texto JSON) e pecas/000001{ext}, 000002{ext}...
-2. Cada peça é um arquivo {m['codec']} independente com UM arquivo dentro:
+2. Cada peça é um arquivo {m["codec"]} independente com UM arquivo dentro:
        {descomprimir}
 3. No manifesto, cada arquivo lista as suas "partes" em ordem (membro, nome_interno, ini, fim). Junte os
    arquivos de dentro das peças nessa ordem (cat parte1 parte2 ... > fluxo). Esse é o FLUXO do arquivo.

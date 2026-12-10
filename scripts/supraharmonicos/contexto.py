@@ -63,16 +63,16 @@ class ContextoCaptura:
 
     caminho_entrada: Path | None
     cabecalho: CabecalhoArquivo | None
-    offset_amostras: int                 # bytes a pular antes das amostras (0 sem cabeçalho)
-    canais: list[int]                    # ordem do ciclo round-robin do arquivo
+    offset_amostras: int  # bytes a pular antes das amostras (0 sem cabeçalho)
+    canais: list[int]  # ordem do ciclo round-robin do arquivo
     canais_veio_do_cabecalho: bool
-    canais_exibir: list[int]             # subconjunto de 'canais' (padrão: todos)
-    faixas: list[float]                  # um por canal de 'canais', mesma ordem
+    canais_exibir: list[int]  # subconjunto de 'canais' (padrão: todos)
+    faixas: list[float]  # um por canal de 'canais', mesma ordem
     ganhos: list[float]
     offsets: list[float]
-    faixas_confiaveis: list[bool]        # faixas[i] coincide com a faixa REAL do ADC gravada no cabeçalho v3
-    overrides_grandeza: dict[int, int]   # --grandeza (canal -> código)
-    overrides_perfil: dict[int, Path]    # --sonda-perfil (canal -> arquivo)
+    faixas_confiaveis: list[bool]  # faixas[i] coincide com a faixa REAL do ADC gravada no cabeçalho v3
+    overrides_grandeza: dict[int, int]  # --grandeza (canal -> código)
+    overrides_perfil: dict[int, Path]  # --sonda-perfil (canal -> arquivo)
     sondas_dir: Path
 
     @property
@@ -129,21 +129,33 @@ def _resolver_ganhos(ganho_texto: str | None, canais: list[int], cabecalho: Cabe
     """--ganho: explícito (CLI) > o declarado na captura (ler_adc --ganho, cabeçalho v9) > 1.0 (volts no pino)."""
     if ganho_texto is not None:
         return analisar_lista_calibracao(ganho_texto, len(canais), "--ganho")
-    declarados = cabecalho.ganho_por_canal if cabecalho is not None and len(cabecalho.lista_canais) == len(canais) else ()
+    declarados = (
+        cabecalho.ganho_por_canal if cabecalho is not None and len(cabecalho.lista_canais) == len(canais) else ()
+    )
     ganhos = [float(g) if g else 1.0 for g in declarados] or [1.0] * len(canais)
     if any(declarados):
-        log.info("Ganho por canal: o declarado na captura (ler_adc --ganho) -- "
-                 + ", ".join(f"canal {c}: {g:g}" if g else f"canal {c}: 1 (não declarado)"
-                             for c, g in zip(canais, declarados)))
+        log.info(
+            "Ganho por canal: o declarado na captura (ler_adc --ganho) -- "
+            + ", ".join(
+                f"canal {c}: {g:g}" if g else f"canal {c}: 1 (não declarado)" for c, g in zip(canais, declarados)
+            )
+        )
     return ganhos
 
 
-def resolver_contexto_explicito(caminho_entrada: Path | None, *, formato: str = "uint16",
-                                canais_texto: str | None = None, canais_exibir_texto: str | None = None,
-                                faixa_texto: str | None = None, ganho_texto: str | None = None,
-                                offset_texto: str | None = None, grandeza_texto: str | None = None,
-                                sonda_perfil_texto: str | None = None,
-                                sondas_dir: Path | None = None) -> ContextoCaptura:
+def resolver_contexto_explicito(
+    caminho_entrada: Path | None,
+    *,
+    formato: str = "uint16",
+    canais_texto: str | None = None,
+    canais_exibir_texto: str | None = None,
+    faixa_texto: str | None = None,
+    ganho_texto: str | None = None,
+    offset_texto: str | None = None,
+    grandeza_texto: str | None = None,
+    sonda_perfil_texto: str | None = None,
+    sondas_dir: Path | None = None,
+) -> ContextoCaptura:
     """O que :func:`resolver_contexto` faz, sem o ``argparse``: cada flag é um parâmetro, no MESMO texto da CLI
     (``None`` = flag ausente). Sem nenhum, tudo vem do cabeçalho da captura e dos padrões históricos -- é o que a
     ``api`` usa para abrir uma captura.
@@ -155,10 +167,14 @@ def resolver_contexto_explicito(caminho_entrada: Path | None, *, formato: str = 
     cabecalho: CabecalhoArquivo | None = None
     offset_amostras = 0
     nome = caminho_entrada.name.lower() if caminho_entrada is not None else ""
-    if caminho_entrada is not None and (nome.endswith(".bin") or nome.endswith(".bin.parcial")) and caminho_entrada.exists():
+    if (
+        caminho_entrada is not None
+        and (nome.endswith(".bin") or nome.endswith(".bin.parcial"))
+        and caminho_entrada.exists()
+    ):
         cabecalho = ler_cabecalho(caminho_entrada)
         if cabecalho is not None:
-            offset_amostras = cabecalho.tamanho_cabecalho      # 1024 até a v8; 4096 na v9
+            offset_amostras = cabecalho.tamanho_cabecalho  # 1024 até a v8; 4096 na v9
 
     # --canais: explícito (CLI) > cabeçalho da captura > padrão histórico.
     if canais_texto is not None:
@@ -199,8 +215,10 @@ def resolver_contexto_explicito(caminho_entrada: Path | None, *, formato: str = 
     for flag, overrides in (("--grandeza", overrides_grandeza), ("--sonda-perfil", overrides_perfil)):
         fora = sorted(set(overrides) - set(canais))
         if fora:
-            raise ErroSHAN(f"{flag}: canal {', '.join(map(str, fora))} não está na captura (canais: "
-                           f"{', '.join(map(str, canais))}). Confira o número do canal.")
+            raise ErroSHAN(
+                f"{flag}: canal {', '.join(map(str, fora))} não está na captura (canais: "
+                f"{', '.join(map(str, canais))}). Confira o número do canal."
+            )
     sondas_dir = sondas_dir if sondas_dir is not None else SONDAS_DIR_PADRAO
 
     return ContextoCaptura(
@@ -227,13 +245,19 @@ def _canais_do_cabecalho(cabecalho: CabecalhoArquivo) -> list[int]:
     try:
         return analisar_lista_canais(",".join(str(c) for c in cabecalho.lista_canais), "cabeçalho da captura")
     except ErroSHAN as e:
-        crc = "" if cabecalho.crc32_valido else " O CRC-32 do cabeçalho também não confere: o arquivo deve estar corrompido."
-        raise ErroSHAN(f"a lista de canais do cabeçalho é inválida ({e}){crc} Informe --canais (e -f) explicitamente.") from e
+        crc = (
+            ""
+            if cabecalho.crc32_valido
+            else " O CRC-32 do cabeçalho também não confere: o arquivo deve estar corrompido."
+        )
+        raise ErroSHAN(
+            f"a lista de canais do cabeçalho é inválida ({e}){crc} Informe --canais (e -f) explicitamente."
+        ) from e
 
 
 def anunciar_cabecalho(ctx: ContextoCaptura, formato: str) -> None:
     """Resumo do cabeçalho + conferência contra o arquivo (só se há cabeçalho)."""
-    if ctx.cabecalho is None or ctx.caminho_entrada is None:     # o cabeçalho vem sempre de um arquivo
+    if ctx.cabecalho is None or ctx.caminho_entrada is None:  # o cabeçalho vem sempre de um arquivo
         return
     imprimir_resumo_cabecalho(ctx.cabecalho)
     n_amostras_arquivo = contar_amostras_arquivo_bin(ctx.caminho_entrada, formato, ctx.offset_amostras)
@@ -242,9 +266,9 @@ def anunciar_cabecalho(ctx: ContextoCaptura, formato: str) -> None:
     )
 
 
-def aplicar_correcao_sondas(args: argparse.Namespace, ctx: ContextoCaptura,
-                            por_canal_tensao: dict[int, np.ndarray],
-                            fs_efetiva: float) -> dict[int, int]:
+def aplicar_correcao_sondas(
+    args: argparse.Namespace, ctx: ContextoCaptura, por_canal_tensao: dict[int, np.ndarray], fs_efetiva: float
+) -> dict[int, int]:
     """Correção dependente de frequência, canal a canal (modifica 'por_canal_tensao').
 
     Aplicada ANTES do filtro Butterworth opcional do usuário e de qualquer
@@ -262,8 +286,9 @@ def aplicar_correcao_sondas(args: argparse.Namespace, ctx: ContextoCaptura,
     return grandeza_por_canal_exibir
 
 
-def perfil_para_correcao(ctx: ContextoCaptura, canal: int, formato: str, *,
-                         sem_correcao: bool = False) -> PerfilSonda | None:
+def perfil_para_correcao(
+    ctx: ContextoCaptura, canal: int, formato: str, *, sem_correcao: bool = False
+) -> PerfilSonda | None:
     """O perfil de sonda que corrige ``canal``, ou ``None`` se ele não deve ser corrigido -- a regra do
     ``adc_tool`` e do ``medir_captura``, também usada pela ``api``.
 
@@ -304,8 +329,14 @@ def perfil_para_correcao(ctx: ContextoCaptura, canal: int, formato: str, *,
         )
         return None
     idx_canal = ctx.indice_no_ciclo(canal)
-    conferir_calibracao_perfil(perfil, canal, formato, ctx.faixas[idx_canal], ctx.ganhos[idx_canal],
-                               faixa_confiavel=ctx.faixas_confiaveis[idx_canal])
+    conferir_calibracao_perfil(
+        perfil,
+        canal,
+        formato,
+        ctx.faixas[idx_canal],
+        ctx.ganhos[idx_canal],
+        faixa_confiavel=ctx.faixas_confiaveis[idx_canal],
+    )
     conferir_idade_perfil(perfil, canal, _data_da_captura(ctx))
     return perfil
 

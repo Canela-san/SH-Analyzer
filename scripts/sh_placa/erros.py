@@ -37,7 +37,8 @@ class ChaveDoHostTrocada(ErroDaPlaca):
             "senha ou chave sair daqui. Se a placa foi regravada (a imagem reinstalada, outro cartão), a chave nova é "
             "esperada: confira a impressão digital na própria placa (ssh-keygen -lf "
             "/etc/ssh/ssh_host_ed25519_key.pub, pelo console), esqueça a chave antiga e conecte de novo. Se não foi, "
-            "alguém pode estar no meio da conexão.")
+            "alguém pode estar no meio da conexão."
+        )
 
 
 class SemABibliotecaDaPlaca(ErroDaPlaca):
@@ -45,8 +46,10 @@ class SemABibliotecaDaPlaca(ErroDaPlaca):
     ``pyproject.toml``): o código-fonte rodado sem ela. Os instaladores sempre as levam."""
 
     def __init__(self, nome: str):
-        super().__init__(f"a conexão com a placa precisa do {nome}, que não está instalado neste Python "
-                         "(instale o SH-Analyzer com a parte da placa: pip install \"sh-analyzer[placa]\")")
+        super().__init__(
+            f"a conexão com a placa precisa do {nome}, que não está instalado neste Python "
+            '(instale o SH-Analyzer com a parte da placa: pip install "sh-analyzer[placa]")'
+        )
         self.nome = nome
 
 
@@ -56,4 +59,3 @@ def exigir_a_biblioteca_da_placa() -> None:
 
     if importlib.util.find_spec("asyncssh") is None:
         raise SemABibliotecaDaPlaca("asyncssh")
-

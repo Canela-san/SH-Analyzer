@@ -29,6 +29,7 @@ novo. As outras (o método, o trecho, a janela, a resolução, os ciclos) deixam
 #: em cor cheia, mostra os tons inteiros (a regra M4).
 OPACIDADE_DA_FAIXA = 0.3
 
+
 class LinhasVerticais(pg.GraphicsObject):
     """Várias linhas verticais (os harmônicos de f₁) num item só, de cima a baixo da vista: uma ``InfiniteLine`` por
     harmônico recalculava a sua caixa a cada quadro (49 delas pesavam mais que o próprio espectro). Com ``rotulos``,
@@ -42,7 +43,7 @@ class LinhasVerticais(pg.GraphicsObject):
         self._rotulos = list(rotulos) if rotulos is not None else None
         self._cor_do_texto = QColor(cor_do_texto) if cor_do_texto else QColor(caneta.color())
         self._fonte = fonte_mono(TAMANHOS["legenda"])
-        self._metricas = QFontMetricsF(self._fonte)                  # uma vez: o paint roda a cada quadro do zoom
+        self._metricas = QFontMetricsF(self._fonte)  # uma vez: o paint roda a cada quadro do zoom
         self._passo = self._metricas.horizontalAdvance("00") + 6
 
     def viewRangeChanged(self) -> None:
@@ -50,7 +51,7 @@ class LinhasVerticais(pg.GraphicsObject):
         self.update()
 
     def boundingRect(self) -> QRectF:
-        r = retangulo_da_vista(self)        # a faixa de agora (o viewRect do PyQtGraph chega velho aqui)
+        r = retangulo_da_vista(self)  # a faixa de agora (o viewRect do PyQtGraph chega velho aqui)
         return QRectF() if r is None else r
 
     def paint(self, p, *args) -> None:
@@ -84,9 +85,17 @@ class LinhasVerticais(pg.GraphicsObject):
 class ResultadoDoTraco:
     """O espectro de um traço (ou por que não há um)."""
 
-    def __init__(self, traco: Traco, espectro: api.Espectro | None = None, desenho: esp.Desenho | None = None,
-                 erro: str = "", aguardando: bool = False, unidade: str = "V", trecho=None):
+    def __init__(
+        self,
+        traco: Traco,
+        espectro: api.Espectro | None = None,
+        desenho: esp.Desenho | None = None,
+        erro: str = "",
+        aguardando: bool = False,
+        unidade: str = "V",
+        trecho=None,
+    ):
         self.traco, self.espectro, self.desenho = traco, espectro, desenho
         self.marcas = desenho.marcas if desenho is not None else None
         self.erro, self.aguardando, self.unidade = erro, aguardando, unidade
-        self.trecho = trecho              # o TrechoDoTraco que deu este resultado (a cadeia, o ganho, as amostras)
+        self.trecho = trecho  # o TrechoDoTraco que deu este resultado (a cadeia, o ganho, as amostras)

@@ -23,14 +23,15 @@ def canal(tmp_path, versao=9, **mudancas):
 
 
 def test_os_avisos_do_canal(tmp_path):
-    assert avisos_do_canal(canal(tmp_path)) == ()                       # v9: a faixa gravada, sem sonda
-    suposta = canal(tmp_path, versao=2)                                  # v2: o cabeçalho não grava a faixa
+    assert avisos_do_canal(canal(tmp_path)) == ()  # v9: a faixa gravada, sem sonda
+    suposta = canal(tmp_path, versao=2)  # v2: o cabeçalho não grava a faixa
     assert not suposta.faixa_confiavel
     (aviso,) = avisos_do_canal(suposta)
     assert aviso.nivel == "aviso" and "não registra a faixa do ADC" in aviso.texto and "±20.48 V" in aviso.texto
     problema = avisos_do_canal(canal(tmp_path, problema_sonda="o perfil 'X' foi feito para a faixa 10.24"))
-    assert [a.texto for a in problema] == ["a sonda registrada não pôde ser usada: o perfil 'X' foi feito para a "
-                                           "faixa 10.24"]
+    assert [a.texto for a in problema] == [
+        "a sonda registrada não pôde ser usada: o perfil 'X' foi feito para a faixa 10.24"
+    ]
 
 
 def test_os_avisos_da_cadeia_neste_canal(tmp_path):
@@ -40,16 +41,18 @@ def test_os_avisos_da_cadeia_neste_canal(tmp_path):
     (automatica,) = avisos_da_cadeia(Cadeia((CorrecaoSonda(),)), contexto)
     assert automatica.nivel == "aviso" and "não registra uma sonda" in automatica.texto
     # A sonda registrada que não pôde ser usada: o aviso da etapa diz isso, e não que não há sonda.
-    (sem_perfil,) = avisos_da_cadeia(Cadeia((CorrecaoSonda(),)),
-                                     contexto_do_canal(replace(c, problema_sonda="o perfil é de outra faixa")))
+    (sem_perfil,) = avisos_da_cadeia(
+        Cadeia((CorrecaoSonda(),)), contexto_do_canal(replace(c, problema_sonda="o perfil é de outra faixa"))
+    )
     assert "não pôde ser usada" in sem_perfil.texto and "não registra" not in sem_perfil.texto
     acima, que_nao_abre = avisos_da_cadeia(
-        Cadeia((Filtro("passa_baixas", (150_000.0,)), CorrecaoSonda(str(tmp_path / "sumiu.json")))), contexto)
+        Cadeia((Filtro("passa_baixas", (150_000.0,)), CorrecaoSonda(str(tmp_path / "sumiu.json")))), contexto
+    )
     assert acima.nivel == que_nao_abre.nivel == "erro"
     assert acima.texto.startswith("PB 150 kHz: ") and "Nyquist" in acima.texto
     assert que_nao_abre.texto.startswith("sonda sumiu")
     desligada = Cadeia((Filtro("passa_baixas", (150_000.0,), ligada=False),))
-    assert avisos_da_cadeia(desligada, contexto) == ()                  # uma etapa desligada não é aplicada
+    assert avisos_da_cadeia(desligada, contexto) == ()  # uma etapa desligada não é aplicada
 
 
 def test_os_avisos_do_traco_em_ordem_e_sem_repetir(tmp_path):
@@ -61,7 +64,7 @@ def test_os_avisos_do_traco_em_ordem_e_sem_repetir(tmp_path):
     except api.ErroSHAN as e:
         motivo = str(e)
     avisos = avisos_do_traco(c, cadeia, contexto, integridade="nao_confere", erro=motivo)
-    assert [a.nivel for a in avisos] == ["erro", "erro", "aviso"]       # o mais grave primeiro
+    assert [a.nivel for a in avisos] == ["erro", "erro", "aviso"]  # o mais grave primeiro
     assert "CRC" in avisos[0].texto and "Nyquist" in avisos[1].texto and "faixa" in avisos[2].texto
     assert pior_nivel(avisos) == "erro" and pior_nivel(()) is None
     novo = avisos_do_traco(c, Cadeia(), contexto, erro="a materialização não coube no disco")
@@ -105,9 +108,9 @@ def test_o_chip_mostra_os_avisos_do_traco(janela, qtbot, tmp_path):
     assert chip.nivel == "aviso" and "faixa do ADC" in chip.toolTip() and "faixa do ADC" in chip.accessibleDescription()
     largura_com_sinal = chip.sizeHint().width()
     sem = type(chip)(chip.nome, chip._cor, chip.resumo)
-    assert largura_com_sinal > sem.sizeHint().width()                   # o sinal tem lugar: não come o resumo
+    assert largura_com_sinal > sem.sizeHint().width()  # o sinal tem lugar: não come o resumo
 
-    fonte.definir_integridade("nao_confere")                            # a conferência do CRC terminou mal
+    fonte.definir_integridade("nao_confere")  # a conferência do CRC terminou mal
     assert chip.nivel == "erro" and chip.toolTip().startswith("• as amostras não conferem")
 
     # A cadeia muda o aviso: uma correção automática sem sonda.
@@ -128,13 +131,17 @@ def test_os_avisos_do_motor_nas_palavras_da_interface():
     IPs e nomes de arquivo ficam como estão."""
     from sh_analyzer_gui.dados.avisos import com_o_separador, para_a_tela
 
-    cli = api.Aviso("aviso", "canal 0 é de corrente mas não tem sonda/perfil resolvido -- usando só --ganho escalar "
-                             "(sem correção por frequência). Registre a sonda na captura (--sonda em ler_adc) ou use "
-                             "--sonda-perfil 0:ARQUIVO.")
+    cli = api.Aviso(
+        "aviso",
+        "canal 0 é de corrente mas não tem sonda/perfil resolvido -- usando só --ganho escalar "
+        "(sem correção por frequência). Registre a sonda na captura (--sonda em ler_adc) ou use "
+        "--sonda-perfil 0:ARQUIVO.",
+    )
     tela = para_a_tela(cli)
     assert tela.nivel == "aviso" and "--" not in tela.texto and "Correção de sonda" in tela.texto
-    ganho = para_a_tela(api.Aviso("info", "Ganho por canal: o declarado na captura (ler_adc --ganho) -- canal 0: 10, "
-                                          "canal 1: 19.357"))
+    ganho = para_a_tela(
+        api.Aviso("info", "Ganho por canal: o declarado na captura (ler_adc --ganho) -- canal 0: 10, canal 1: 19.357")
+    )
     assert ganho.texto == "o ganho de cada canal é o declarado na captura: canal 0: 10; canal 1: 19,357"
     assert com_o_separador("v0.8 em 192.168.6.2, c_1.5.bin, 3.25 V", ",") == "v0.8 em 192.168.6.2, c_1.5.bin, 3,25 V"
     assert com_o_separador("3.25 V", ".") == "3.25 V"

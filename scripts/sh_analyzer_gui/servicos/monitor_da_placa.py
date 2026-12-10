@@ -40,16 +40,16 @@ log = logging.getLogger(__name__)
 LINHAS_QUE_IMPORTAM = 200
 LINHAS_DE_TUDO = 1000
 INTERVALO_DO_MONITOR_S = 1.0
-AMOSTRAS_GUARDADAS = 300                  # 5 min, a 1 s
+AMOSTRAS_GUARDADAS = 300  # 5 min, a 1 s
 INTERVALO_DOS_PROCESSOS_MS = 5000
 PROCESSOS_MOSTRADOS = 8
 
 
 class MonitorDaPlaca(QObject):
-    logsMudaram = Signal()                    # a leitura terminou (ou começou, ou falhou)
-    linhaAoVivo = Signal(object)              # uma LinhaDeLog nova do ao vivo
+    logsMudaram = Signal()  # a leitura terminou (ou começou, ou falhou)
+    linhaAoVivo = Signal(object)  # uma LinhaDeLog nova do ao vivo
     aoVivoMudou = Signal()
-    amostraNova = Signal(object)              # o dict da amostra (com o "t" desta máquina em "recebida")
+    amostraNova = Signal(object)  # o dict da amostra (com o "t" desta máquina em "recebida")
     monitorMudou = Signal()
     processosMudaram = Signal()
     _doLaco = Signal(str, object)
@@ -155,8 +155,9 @@ class MonitorDaPlaca(QObject):
         self.lendo_logs, self.erro_dos_logs = True, ""
         self.logsMudaram.emit()
         quantas = LINHAS_DE_TUDO if self.todos else LINHAS_QUE_IMPORTAM
-        return self._chamar("ler os logs da placa", self._logs_no_laco, cliente, quantas, self.todos,
-                            ao_terminar=self._leu_logs)
+        return self._chamar(
+            "ler os logs da placa", self._logs_no_laco, cliente, quantas, self.todos, ao_terminar=self._leu_logs
+        )
 
     @staticmethod
     async def _logs_no_laco(cliente, quantas: int, todos: bool):
@@ -192,8 +193,14 @@ class MonitorDaPlaca(QObject):
         if cliente is None or self.conexao.estado != "conectada":
             return
         self.erro_do_ao_vivo = ""
-        self._ao_vivo = self._chamar("os logs da placa ao vivo", self._seguir_no_laco, cliente, "seguir_logs",
-                                     "log", ao_terminar=self._ao_vivo_parou)
+        self._ao_vivo = self._chamar(
+            "os logs da placa ao vivo",
+            self._seguir_no_laco,
+            cliente,
+            "seguir_logs",
+            "log",
+            ao_terminar=self._ao_vivo_parou,
+        )
         self.aoVivoMudou.emit()
 
     async def _seguir_no_laco(self, cliente, comando: str, o_que: str, *args: str) -> None:
@@ -204,9 +211,9 @@ class MonitorDaPlaca(QObject):
             return
         self._ao_vivo = None
         if chamada.estado == "falhou" and self.conexao.estado == "conectada":
-            self.erro_do_ao_vivo = chamada.erro          # o agente recusou (sem o journalctl), por exemplo
+            self.erro_do_ao_vivo = chamada.erro  # o agente recusou (sem o journalctl), por exemplo
             self.ao_vivo_pedido = False
-        self.aoVivoMudou.emit()                         # na queda, a conexão que volta liga de novo
+        self.aoVivoMudou.emit()  # na queda, a conexão que volta liga de novo
 
     # ------------------------------------------------------------------ o monitor
 
@@ -230,8 +237,16 @@ class MonitorDaPlaca(QObject):
         if cliente is None or self.conexao.estado != "conectada":
             return
         self.erro_do_monitor = ""
-        self._monitor = self._chamar("o monitor da placa", self._seguir_no_laco, cliente, "monitor", "amostra",
-                                     f"{INTERVALO_DO_MONITOR_S:g}", "0", ao_terminar=self._monitor_parou)
+        self._monitor = self._chamar(
+            "o monitor da placa",
+            self._seguir_no_laco,
+            cliente,
+            "monitor",
+            "amostra",
+            f"{INTERVALO_DO_MONITOR_S:g}",
+            "0",
+            ao_terminar=self._monitor_parou,
+        )
         self._relogio_dos_processos.start()
         self.ler_processos()
         self.monitorMudou.emit()
@@ -249,11 +264,16 @@ class MonitorDaPlaca(QObject):
     def ler_processos(self) -> Chamada | None:
         """Os processos que mais pesam e os ``ler_adc`` que rodam (um de cada vez: o anterior tem de ter voltado)."""
         cliente, conexao_ssh = self.conexao.cliente, self.conexao.conexao_ssh
-        if cliente is None or conexao_ssh is None or self._lendo_processos is not None \
-                or self.conexao.estado != "conectada":
+        if (
+            cliente is None
+            or conexao_ssh is None
+            or self._lendo_processos is not None
+            or self.conexao.estado != "conectada"
+        ):
             return None
-        self._lendo_processos = self._chamar("os processos da placa", self._processos_no_laco, cliente, conexao_ssh,
-                                             ao_terminar=self._leu_processos)
+        self._lendo_processos = self._chamar(
+            "os processos da placa", self._processos_no_laco, cliente, conexao_ssh, ao_terminar=self._leu_processos
+        )
         return self._lendo_processos
 
     @staticmethod

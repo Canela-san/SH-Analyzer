@@ -30,8 +30,8 @@ SEMENTE = 20261205
 class Caso:
     medir: Callable[[Path], dict[str, float]]
     preparar: Callable[[Path], None] | None = None
-    interface: bool = False          # precisa do Qt (sem tela)
-    oculto: bool = False             # fora da rodada padrão (o caso do teste do alerta)
+    interface: bool = False  # precisa do Qt (sem tela)
+    oculto: bool = False  # fora da rodada padrão (o caso do teste do alerta)
 
 
 def _lentidao(nome: str) -> float:
@@ -51,6 +51,7 @@ def cronometrar[T](nome: str, parte: Callable[[], T]) -> tuple[float, T]:
 
 
 # ---------------------------------------------------------------------------------------------- os dados de entrada
+
 
 def _captura(pasta: Path) -> Path:
     return pasta / "captura-1min.bin"
@@ -77,12 +78,18 @@ def _sinal_da_rede(n: int, taxa_hz: float):
     pedaco = 1 << 20
     for a in range(0, n, pedaco):
         t = np.arange(a, min(a + pedaco, n), dtype=np.float64) / taxa_hz
-        sinal[a:a + len(t)] = (180 * np.sin(w * t) + 9 * np.sin(3 * w * t) + 5 * np.sin(5 * w * t)
-                               + 0.5 * np.sin(2 * np.pi * 16e3 * t) + rng.normal(0, 0.05, len(t)))
+        sinal[a : a + len(t)] = (
+            180 * np.sin(w * t)
+            + 9 * np.sin(3 * w * t)
+            + 5 * np.sin(5 * w * t)
+            + 0.5 * np.sin(2 * np.pi * 16e3 * t)
+            + rng.normal(0, 0.05, len(t))
+        )
     return sinal
 
 
 # ---------------------------------------------------------------------------------------------- o motor
+
 
 def importar_motor(_pasta: Path) -> dict[str, float]:
     s, _ = cronometrar("importar_motor", lambda: __import__("supraharmonicos.api"))
@@ -147,7 +154,7 @@ def qualidade(pasta: Path) -> dict[str, float]:
     from supraharmonicos import api
 
     captura = api.abrir_captura(_captura(pasta))
-    canal = captura.canal(1)                     # a tensão da tomada
+    canal = captura.canal(1)  # a tensão da tomada
     n = len(canal.amostras)
     trecho = TrechoDoTraco(captura, 1, Cadeia(), contexto_do_canal(canal, captura=captura), 0, n)
     s, _ = cronometrar("qualidade", lambda: q.indices(trecho))
@@ -172,6 +179,7 @@ def vazio(_pasta: Path) -> dict[str, float]:
 
 
 # ---------------------------------------------------------------------------------------------- a interface
+
 
 def _app():
     from sh_analyzer_gui import preferencias
@@ -317,7 +325,7 @@ def trocar_area(_pasta: Path) -> dict[str, float]:
     for canal in fonte.canais:
         janela.area.plotar_canal(fonte, canal.numero)
     janela.area.abrir_espectro()
-    janela.mostrar_area(AREA_FIGURAS)                  # monta as Figuras fora da medida
+    janela.mostrar_area(AREA_FIGURAS)  # monta as Figuras fora da medida
     janela.mostrar_area(AREA_ANALISE)
     for _ in range(30):
         app.processEvents()
@@ -326,7 +334,7 @@ def trocar_area(_pasta: Path) -> dict[str, float]:
 
     def trocar(area: int) -> None:
         janela.mostrar_area(area)
-        janela.paginas.currentWidget().repaint()       # o primeiro quadro da página nova (ou da imagem por cima)
+        janela.paginas.currentWidget().repaint()  # o primeiro quadro da página nova (ou da imagem por cima)
 
     try:
         movimento.desligado = True
@@ -346,8 +354,12 @@ def trocar_area(_pasta: Path) -> dict[str, float]:
         movimento.desligado, aparencia(app).movimento = antes
     _fechar(app, janela)
     quadros.sort()
-    return {"s": com, "s_sem_animacao": sem, "quadro_p95_ms": 1e3 * quadros[int(0.95 * (len(quadros) - 1))],
-            "quadro_max_ms": 1e3 * quadros[-1]}
+    return {
+        "s": com,
+        "s_sem_animacao": sem,
+        "quadro_p95_ms": 1e3 * quadros[int(0.95 * (len(quadros) - 1))],
+        "quadro_max_ms": 1e3 * quadros[-1],
+    }
 
 
 CASOS: dict[str, Caso] = {

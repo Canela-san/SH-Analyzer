@@ -32,7 +32,7 @@ from ...modelo.objetos import novo_id
 from .elementos import TracoDoPainel, _Painel
 from .secoes import Tentar, campo_decimal, secao
 
-PASSO_DA_POSICAO = 0.5               # % da página
+PASSO_DA_POSICAO = 0.5  # % da página
 
 
 class SecaoDosTextos(_Painel):
@@ -41,16 +41,22 @@ class SecaoDosTextos(_Painel):
         self.titulo = QLineEdit()
         self.titulo.setObjectName("campo_do_titulo")
         self.titulo.setPlaceholderText(self.tr("sem título"))
-        self.titulo.setToolTip(self.tr("O título do painel, no meio, em cima (o rótulo (a) fica à esquerda). Aceita a "
-                                       "matemática entre $."))
-        self.titulo.editingFinished.connect(lambda: self._trocar(self.tr("Mudar o título do painel"),
-                                                                 titulo=self.titulo.text().strip()))
+        self.titulo.setToolTip(
+            self.tr("O título do painel, no meio, em cima (o rótulo (a) fica à esquerda). Aceita a matemática entre $.")
+        )
+        self.titulo.editingFinished.connect(
+            lambda: self._trocar(self.tr("Mudar o título do painel"), titulo=self.titulo.text().strip())
+        )
         linhas = [(self.tr("Título"), self.titulo)]
         self.tamanhos: dict[str, QDoubleSpinBox] = {}
         self.pesos: dict[str, QComboBox] = {}
         # Os rótulos curtos (sem o artigo das descrições): a linha cabe na lateral.
-        rotulos = {"rotulo": self.tr("Rótulo"), "titulo": self.tr("Título"), "nome_x": self.tr("Nome do x"),
-                   "nome_y": self.tr("Nome do y")}
+        rotulos = {
+            "rotulo": self.tr("Rótulo"),
+            "titulo": self.tr("Título"),
+            "nome_x": self.tr("Nome do x"),
+            "nome_y": self.tr("Nome do y"),
+        }
         for nome, descricao in fig.TEXTOS_COM_ESTILO.items():
             tamanho = campo_decimal("pt", 0.0, 72.0, 0.5)
             tamanho.setObjectName(f"tamanho_do_{nome}")
@@ -62,7 +68,7 @@ class SecaoDosTextos(_Painel):
             for id_, rotulo in fig.PESOS.items():
                 peso.addItem(self.tr(rotulo), id_)
             peso.activated.connect(lambda _i, n=nome: self._estilo(n))
-            peso.setMinimumWidth(90)                   # "o da figura" não alarga a lateral (a caixa cresce se cabe)
+            peso.setMinimumWidth(90)  # "o da figura" não alarga a lateral (a caixa cresce se cabe)
             linha = QHBoxLayout()
             linha.setSpacing(6)
             linha.addWidget(tamanho, 1)
@@ -91,8 +97,11 @@ class SecaoDosTextos(_Painel):
         if 0 < tamanho < 4.0:
             tamanho = 4.0
         novo = self.painel.com_estilo_do_texto(nome, tamanho, self.pesos[nome].currentData())
-        self._trocar(self.tr("Mudar o estilo de {}").format(self.tr(fig.TEXTOS_COM_ESTILO[nome])), True,
-                     estilos_dos_textos=novo.estilos_dos_textos)
+        self._trocar(
+            self.tr("Mudar o estilo de {}").format(self.tr(fig.TEXTOS_COM_ESTILO[nome])),
+            True,
+            estilos_dos_textos=novo.estilos_dos_textos,
+        )
 
 
 class SecaoDaLegenda(_Painel):
@@ -104,14 +113,16 @@ class SecaoDaLegenda(_Painel):
         self.colunas.setRange(0, fig.COLUNAS_DA_LEGENDA)
         self.colunas.setSpecialValueText(self.tr("automáticas"))
         self.colunas.setKeyboardTracking(False)
-        self.colunas.valueChanged.connect(lambda v: self._trocar(self.tr("Mudar as colunas da legenda"),
-                                                                 legenda_colunas=v))
+        self.colunas.valueChanged.connect(
+            lambda v: self._trocar(self.tr("Mudar as colunas da legenda"), legenda_colunas=v)
+        )
         self.moldura = QComboBox()
         self.moldura.setObjectName("moldura_da_legenda")
         for id_, nome in fig.MOLDURAS.items():
             self.moldura.addItem(self.tr(nome), id_)
-        self.moldura.activated.connect(lambda _i: self._trocar(self.tr("Mudar a moldura da legenda"),
-                                                               legenda_moldura=self.moldura.currentData()))
+        self.moldura.activated.connect(
+            lambda _i: self._trocar(self.tr("Mudar a moldura da legenda"), legenda_moldura=self.moldura.currentData())
+        )
         self.fundo = QLineEdit()
         self.fundo.setObjectName("fundo_da_legenda")
         self.fundo.setPlaceholderText(self.tr("#rrggbb (vazio: o de sempre)"))
@@ -124,9 +135,16 @@ class SecaoDaLegenda(_Painel):
         self.entradas.setMaximumHeight(120)
         self.entradas.itemChanged.connect(lambda _i: self._entradas())
         self.entradas.model().rowsMoved.connect(lambda *_a: self._entradas())
-        self.quadro = secao(self.tr("Legenda"), [
-            (self.tr("Colunas"), self.colunas), (self.tr("Moldura"), self.moldura), (self.tr("Fundo"), self.fundo),
-            (self.tr("Entradas"), self.entradas)], chave="legenda_do_painel_secao")
+        self.quadro = secao(
+            self.tr("Legenda"),
+            [
+                (self.tr("Colunas"), self.colunas),
+                (self.tr("Moldura"), self.moldura),
+                (self.tr("Fundo"), self.fundo),
+                (self.tr("Entradas"), self.entradas),
+            ],
+            chave="legenda_do_painel_secao",
+        )
         self._coluna(self.quadro)
 
     def mostrar(self, figura: Figura, painel: Painel, tracos: list[TracoDoPainel]) -> None:
@@ -143,8 +161,9 @@ class SecaoDaLegenda(_Painel):
                 item = QListWidgetItem(nome)
                 item.setData(Qt.ItemDataRole.UserRole, t.id)
                 item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable | Qt.ItemFlag.ItemIsDragEnabled)
-                item.setCheckState(Qt.CheckState.Unchecked if t.id in painel.legenda_escondidas
-                                   else Qt.CheckState.Checked)
+                item.setCheckState(
+                    Qt.CheckState.Unchecked if t.id in painel.legenda_escondidas else Qt.CheckState.Checked
+                )
                 self.entradas.addItem(item)
         finally:
             self._enchendo = False
@@ -160,11 +179,17 @@ class SecaoDaLegenda(_Painel):
         if self._enchendo or self.painel is None:
             return
         ids = [self.entradas.item(i).data(Qt.ItemDataRole.UserRole) for i in range(self.entradas.count())]
-        escondidas = tuple(self.entradas.item(i).data(Qt.ItemDataRole.UserRole) for i in range(self.entradas.count())
-                           if self.entradas.item(i).checkState() != Qt.CheckState.Checked)
+        escondidas = tuple(
+            self.entradas.item(i).data(Qt.ItemDataRole.UserRole)
+            for i in range(self.entradas.count())
+            if self.entradas.item(i).checkState() != Qt.CheckState.Checked
+        )
         natural = [t.id for t in self.tracos]
-        self._trocar(self.tr("Mudar as entradas da legenda"), legenda_ordem=tuple(ids) if ids != natural else (),
-                     legenda_escondidas=escondidas)
+        self._trocar(
+            self.tr("Mudar as entradas da legenda"),
+            legenda_ordem=tuple(ids) if ids != natural else (),
+            legenda_escondidas=escondidas,
+        )
 
 
 class SecaoDosTextosLivres(QWidget):
@@ -178,10 +203,12 @@ class SecaoDosTextosLivres(QWidget):
         self._enchendo = False
         self.legenda_unica = QCheckBox(self.tr("Uma só, embaixo da figura"))
         self.legenda_unica.setObjectName("legenda_unica")
-        self.legenda_unica.setToolTip(self.tr("Os traços de todos os painéis numa legenda só, fora deles (um nome que "
-                                              "se repete entra uma vez)"))
-        self.legenda_unica.toggled.connect(lambda v: self._mudar(lambda f: f.com(legenda_unica=v),
-                                                                 self.tr("Mudar a legenda única")))
+        self.legenda_unica.setToolTip(
+            self.tr("Os traços de todos os painéis numa legenda só, fora deles (um nome que se repete entra uma vez)")
+        )
+        self.legenda_unica.toggled.connect(
+            lambda v: self._mudar(lambda f: f.com(legenda_unica=v), self.tr("Mudar a legenda única"))
+        )
         self.lista = QListWidget()
         self.lista.setObjectName("lista_dos_textos_livres")
         self.lista.setMaximumHeight(96)
@@ -198,21 +225,33 @@ class SecaoDosTextosLivres(QWidget):
         botoes.addStretch(1)
         self.texto = QLineEdit()
         self.texto.setObjectName("texto_livre")
-        self.texto.setToolTip(self.tr("O texto (aceita a matemática entre $); ele também se edita com o duplo clique "
-                                      "na página e anda com o arrasto"))
-        self.texto.editingFinished.connect(lambda: self._no_texto(self.tr("Mudar o texto livre"),
-                                                                  texto=self.texto.text()))
+        self.texto.setToolTip(
+            self.tr(
+                "O texto (aceita a matemática entre $); ele também se edita com o duplo clique "
+                "na página e anda com o arrasto"
+            )
+        )
+        self.texto.editingFinished.connect(
+            lambda: self._no_texto(self.tr("Mudar o texto livre"), texto=self.texto.text())
+        )
         self.x, self.y = (campo_decimal("%", -20.0, 120.0, PASSO_DA_POSICAO) for _ in range(2))
         self.seta_x, self.seta_y = (campo_decimal("%", -20.0, 120.0, PASSO_DA_POSICAO) for _ in range(2))
-        for nome, campo in (("x_do_texto_livre", self.x), ("y_do_texto_livre", self.y),
-                            ("x_da_seta", self.seta_x), ("y_da_seta", self.seta_y)):
+        for nome, campo in (
+            ("x_do_texto_livre", self.x),
+            ("y_do_texto_livre", self.y),
+            ("x_da_seta", self.seta_x),
+            ("y_da_seta", self.seta_y),
+        ):
             campo.setObjectName(nome)
             campo.valueChanged.connect(lambda _v: self._posicao())
         self.tamanho = campo_decimal("pt", 0.0, 72.0, 0.5)
         self.tamanho.setObjectName("tamanho_do_texto_livre")
         self.tamanho.setSpecialValueText(self.tr("o da figura"))
-        self.tamanho.valueChanged.connect(lambda v: self._no_texto(self.tr("Mudar o tamanho do texto"), True,
-                                                                   tamanho_pt=v if v >= 4.0 or v == 0 else 4.0))
+        self.tamanho.valueChanged.connect(
+            lambda v: self._no_texto(
+                self.tr("Mudar o tamanho do texto"), True, tamanho_pt=v if v >= 4.0 or v == 0 else 4.0
+            )
+        )
         self.negrito = QCheckBox(self.tr("Negrito"))
         self.negrito.setObjectName("negrito_do_texto_livre")
         self.negrito.toggled.connect(lambda v: self._no_texto(self.tr("Mudar o texto livre"), negrito=v))
@@ -228,11 +267,20 @@ class SecaoDosTextosLivres(QWidget):
         estilo = QHBoxLayout()
         estilo.addWidget(self.tamanho, 1)
         estilo.addWidget(self.negrito)
-        self.quadro = secao(self.tr("Textos da figura"), [
-            (self.tr("Legenda"), self.legenda_unica), (self.tr("Textos"), self.lista), ("", botoes),
-            (self.tr("Texto"), self.texto), (self.tr("Lugar (x, y)"), lugar), (self.tr("Seta"), self.com_seta),
-            (self.tr("Ponta (x, y)"), seta), (self.tr("Tamanho"), estilo)],
-            chave="textos_da_figura")
+        self.quadro = secao(
+            self.tr("Textos da figura"),
+            [
+                (self.tr("Legenda"), self.legenda_unica),
+                (self.tr("Textos"), self.lista),
+                ("", botoes),
+                (self.tr("Texto"), self.texto),
+                (self.tr("Lugar (x, y)"), lugar),
+                (self.tr("Seta"), self.com_seta),
+                (self.tr("Ponta (x, y)"), seta),
+                (self.tr("Tamanho"), estilo),
+            ],
+            chave="textos_da_figura",
+        )
         coluna = QVBoxLayout(self)
         coluna.setContentsMargins(0, 0, 0, 0)
         coluna.addWidget(self.quadro)
@@ -249,7 +297,7 @@ class SecaoDosTextosLivres(QWidget):
         try:
             self.legenda_unica.setChecked(bool(figura is not None and figura.legenda_unica))
             self.lista.clear()
-            for t in (figura.textos if figura is not None else ()):
+            for t in figura.textos if figura is not None else ():
                 self.lista.addItem(" ".join(t.texto.split()) or self.tr("(só a seta)"))
             ids = [t.id for t in figura.textos] if figura is not None else []
             self.lista.setCurrentRow(ids.index(anterior) if anterior in ids else (len(ids) - 1 if ids else -1))
@@ -308,8 +356,9 @@ class SecaoDosTextosLivres(QWidget):
         t = self.atual
         if t is None or self._enchendo:
             return
-        self._no_texto(self.tr("Mudar a seta do texto"), seta=(min(t.x + 0.1, 1.0), min(t.y + 0.15, 1.0)) if ligada
-                       else None)
+        self._no_texto(
+            self.tr("Mudar a seta do texto"), seta=(min(t.x + 0.1, 1.0), min(t.y + 0.15, 1.0)) if ligada else None
+        )
 
     def por_um_texto(self) -> None:
         """Um texto novo, embaixo no meio da página (a nota de rodapé), escolhido para editar."""
@@ -321,8 +370,9 @@ class SecaoDosTextosLivres(QWidget):
     def _tirar(self) -> None:
         t = self.atual
         if t is not None:
-            self._mudar(lambda f: f.com(textos=tuple(x for x in f.textos if x.id != t.id)),
-                        self.tr("Tirar o texto da figura"))
+            self._mudar(
+                lambda f: f.com(textos=tuple(x for x in f.textos if x.id != t.id)), self.tr("Tirar o texto da figura")
+            )
 
 
 __all__ = ["SecaoDaLegenda", "SecaoDosTextos", "SecaoDosTextosLivres"]

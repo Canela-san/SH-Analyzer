@@ -65,22 +65,76 @@ from .registro import configurar_logging_cli
 
 log = logging.getLogger(__name__)
 
-MAX_AMOSTRAS_PADRAO = 1 << 22          # por canal (≈ 10 s a 400 kS/s); mais que isso só custa memória
-SATURACAO_AVISO = 5e-4                 # fração de amostras no fundo de escala acima da qual as métricas perdem o sentido
+MAX_AMOSTRAS_PADRAO = 1 << 22  # por canal (≈ 10 s a 400 kS/s); mais que isso só custa memória
+SATURACAO_AVISO = 5e-4  # fração de amostras no fundo de escala acima da qual as métricas perdem o sentido
 
 COLUNAS_CSV = [
-    "arquivo", "rotulo", "canal", "grandeza", "unidade", "fs_nominal_hz", "fs_pru_hz", "fs_canal_hz",
-    "amostras_por_canal", "inicio_por_canal", "duracao_s", "media", "rms_ca", "pico_a_pico", "minimo", "maximo", "saturacao_pct",
-    "ruido_rms_lsb", "densidade_ruido_por_rthz", "freq_tom_hz", "amplitude_pico", "amplitude_rms",
-    "thd_db", "thd_pct", "sinad_db", "snr_db", "enob_bits", "sfdr_dbc", "freq_espurio_hz", "ordem_espurio",
-    "salto_max_amostras", "saltos_acima_do_limite", "variacao_amplitude_pct",
-    "salto_max_us", "trocas_buffer", "salto_trocas_amostras", "salto_trocas_us", "salto_tipico_amostras", "trocas_destoam",
-    "diafonia_db", "atraso_medido_us", "atraso_esperado_us",
-    "jitter_ns", "ruido_plano_lsb", "degrau_trocas_ns", "degrau_rebases_ns", "degrau_controle_ns",
-    "folga_minima_ciclos", "atraso_maximo_ciclos", "modo_spi", "divergencias_fase_a", "divergencias_fase_c",
-    "correcao_sonda", "referencia_rms", "erro_amplitude_pct", "referencia_freq_hz", "erro_freq_ppm",
-    "ref_amplitude_texto", "ref_amplitude_pico", "razao_vs_amplitude_ref",
-    "osc_arquivo", "osc_freq_hz", "osc_amplitude_pico", "razao_vs_osc", "erro_freq_vs_osc_ppm", "osc_vs_amplitude_ref_pct",
+    "arquivo",
+    "rotulo",
+    "canal",
+    "grandeza",
+    "unidade",
+    "fs_nominal_hz",
+    "fs_pru_hz",
+    "fs_canal_hz",
+    "amostras_por_canal",
+    "inicio_por_canal",
+    "duracao_s",
+    "media",
+    "rms_ca",
+    "pico_a_pico",
+    "minimo",
+    "maximo",
+    "saturacao_pct",
+    "ruido_rms_lsb",
+    "densidade_ruido_por_rthz",
+    "freq_tom_hz",
+    "amplitude_pico",
+    "amplitude_rms",
+    "thd_db",
+    "thd_pct",
+    "sinad_db",
+    "snr_db",
+    "enob_bits",
+    "sfdr_dbc",
+    "freq_espurio_hz",
+    "ordem_espurio",
+    "salto_max_amostras",
+    "saltos_acima_do_limite",
+    "variacao_amplitude_pct",
+    "salto_max_us",
+    "trocas_buffer",
+    "salto_trocas_amostras",
+    "salto_trocas_us",
+    "salto_tipico_amostras",
+    "trocas_destoam",
+    "diafonia_db",
+    "atraso_medido_us",
+    "atraso_esperado_us",
+    "jitter_ns",
+    "ruido_plano_lsb",
+    "degrau_trocas_ns",
+    "degrau_rebases_ns",
+    "degrau_controle_ns",
+    "folga_minima_ciclos",
+    "atraso_maximo_ciclos",
+    "modo_spi",
+    "divergencias_fase_a",
+    "divergencias_fase_c",
+    "correcao_sonda",
+    "referencia_rms",
+    "erro_amplitude_pct",
+    "referencia_freq_hz",
+    "erro_freq_ppm",
+    "ref_amplitude_texto",
+    "ref_amplitude_pico",
+    "razao_vs_amplitude_ref",
+    "osc_arquivo",
+    "osc_freq_hz",
+    "osc_amplitude_pico",
+    "razao_vs_osc",
+    "erro_freq_vs_osc_ppm",
+    "osc_vs_amplitude_ref_pct",
 ]
 
 
@@ -111,71 +165,155 @@ def montar_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("arquivos", type=Path, nargs="+", metavar="ARQUIVO.bin", help="Capturas a medir.")
     parser.add_argument(
-        "-f", "--frequencia", type=float, default=None, metavar="HZ",
-        help="Frequência de amostragem TOTAL (Hz). Sem a flag: a do cabeçalho do .bin (obrigatória sem cabeçalho)."
+        "-f",
+        "--frequencia",
+        type=float,
+        default=None,
+        metavar="HZ",
+        help="Frequência de amostragem TOTAL (Hz). Sem a flag: a do cabeçalho do .bin (obrigatória sem cabeçalho).",
     )
     parser.add_argument(
-        "--fs-pedida", action="store_true",
+        "--fs-pedida",
+        action="store_true",
         help="Analisa com a taxa PEDIDA (frequencia_hz do cabeçalho) em vez da que a PRU gera (clock ÷ ticks, o padrão). "
-             "Elas só diferem quando 200 MHz ÷ taxa não é inteiro (102,4 kS/s: +64 ppm); serve para repetir o T4.",
+        "Elas só diferem quando 200 MHz ÷ taxa não é inteiro (102,4 kS/s: +64 ppm); serve para repetir o T4.",
     )
     parser.add_argument(
-        "--fs-pru", action="store_true",
-        help=argparse.SUPPRESS,             # a taxa da PRU virou o padrão (P4, out/2026); aceita para comandos antigos
+        "--fs-pru",
+        action="store_true",
+        help=argparse.SUPPRESS,  # a taxa da PRU virou o padrão (P4, out/2026); aceita para comandos antigos
     )
-    parser.add_argument("--canais", type=str, default=None, metavar="LISTA",
-                        help="Canais no arquivo (padrão: os do cabeçalho; sem cabeçalho, '1').")
-    parser.add_argument("--canais-medir", type=str, default=None, metavar="LISTA",
-                        help="Subconjunto de --canais a medir (padrão: todos).")
-    parser.add_argument("--formato", choices=["int16", "uint16"], default="uint16",
-                        help="Código do ADC: 'uint16' (unipolar, padrão) ou 'int16' (bipolar).")
-    parser.add_argument("--faixa", type=str, default=None, metavar="VOLTS",
-                        help="Faixa (fundo de escala pico a pico) do ADC em V; valor único ou lista por canal. "
-                             "Padrão: a gravada no cabeçalho da captura (ler_adc --faixa-adc, v3); sem ela (v1/v2), a de reset do ADC, 20.48 (±10,24 V).")
-    parser.add_argument("--ganho", type=str, default=None, metavar="FATOR",
-                        help="Ganho do sensor/PCB; valor único ou lista por canal (padrão: o declarado na captura, "
-                             "ler_adc --ganho, ou 1.0).")
-    parser.add_argument("--offset", type=str, default=None, metavar="VOLTS",
-                        help="DC subtraído antes do ganho (padrão: faixa/2 para uint16, 0 para int16).")
-    parser.add_argument("--freq", type=float, default=None, metavar="HZ",
-                        help="Frequência aproximada do tom (procura só em ±10%%); necessária se houver "
-                             "interferência mais forte que o tom (ex.: 60 Hz da rede).")
-    parser.add_argument("--sem-tom", action="store_true",
-                        help="Não procura tom: só estatísticas e piso de ruído (entrada em curto/aberta).")
-    parser.add_argument("--harmonicos", type=int, default=HARMONICOS_PADRAO, metavar="N",
-                        help=f"Até que ordem somar harmônicos no THD (padrão {HARMONICOS_PADRAO}). "
-                             "Os que passam de Nyquist são medidos na frequência dobrada (alias).")
-    parser.add_argument("--inicio", type=int, default=None, metavar="N",
-                        help=f"Primeira amostra POR CANAL a analisar (padrão: a primeira depois de "
-                             f"{DURACAO_TRANSITORIO_FAIXA_S * 1e6:.0f} µs, o transitório de uma troca de faixa do ADC; "
-                             f"0 = desde a 1ª amostra).")
-    parser.add_argument("--max-amostras", type=int, default=MAX_AMOSTRAS_PADRAO, metavar="N",
-                        help=f"Amostras por canal a analisar (padrão {MAX_AMOSTRAS_PADRAO}); limita a memória.")
+    parser.add_argument(
+        "--canais",
+        type=str,
+        default=None,
+        metavar="LISTA",
+        help="Canais no arquivo (padrão: os do cabeçalho; sem cabeçalho, '1').",
+    )
+    parser.add_argument(
+        "--canais-medir",
+        type=str,
+        default=None,
+        metavar="LISTA",
+        help="Subconjunto de --canais a medir (padrão: todos).",
+    )
+    parser.add_argument(
+        "--formato",
+        choices=["int16", "uint16"],
+        default="uint16",
+        help="Código do ADC: 'uint16' (unipolar, padrão) ou 'int16' (bipolar).",
+    )
+    parser.add_argument(
+        "--faixa",
+        type=str,
+        default=None,
+        metavar="VOLTS",
+        help="Faixa (fundo de escala pico a pico) do ADC em V; valor único ou lista por canal. "
+        "Padrão: a gravada no cabeçalho da captura (ler_adc --faixa-adc, v3); sem ela (v1/v2), a de reset do ADC, 20.48 (±10,24 V).",
+    )
+    parser.add_argument(
+        "--ganho",
+        type=str,
+        default=None,
+        metavar="FATOR",
+        help="Ganho do sensor/PCB; valor único ou lista por canal (padrão: o declarado na captura, "
+        "ler_adc --ganho, ou 1.0).",
+    )
+    parser.add_argument(
+        "--offset",
+        type=str,
+        default=None,
+        metavar="VOLTS",
+        help="DC subtraído antes do ganho (padrão: faixa/2 para uint16, 0 para int16).",
+    )
+    parser.add_argument(
+        "--freq",
+        type=float,
+        default=None,
+        metavar="HZ",
+        help="Frequência aproximada do tom (procura só em ±10%%); necessária se houver "
+        "interferência mais forte que o tom (ex.: 60 Hz da rede).",
+    )
+    parser.add_argument(
+        "--sem-tom",
+        action="store_true",
+        help="Não procura tom: só estatísticas e piso de ruído (entrada em curto/aberta).",
+    )
+    parser.add_argument(
+        "--harmonicos",
+        type=int,
+        default=HARMONICOS_PADRAO,
+        metavar="N",
+        help=f"Até que ordem somar harmônicos no THD (padrão {HARMONICOS_PADRAO}). "
+        "Os que passam de Nyquist são medidos na frequência dobrada (alias).",
+    )
+    parser.add_argument(
+        "--inicio",
+        type=int,
+        default=None,
+        metavar="N",
+        help=f"Primeira amostra POR CANAL a analisar (padrão: a primeira depois de "
+        f"{DURACAO_TRANSITORIO_FAIXA_S * 1e6:.0f} µs, o transitório de uma troca de faixa do ADC; "
+        f"0 = desde a 1ª amostra).",
+    )
+    parser.add_argument(
+        "--max-amostras",
+        type=int,
+        default=MAX_AMOSTRAS_PADRAO,
+        metavar="N",
+        help=f"Amostras por canal a analisar (padrão {MAX_AMOSTRAS_PADRAO}); limita a memória.",
+    )
     grupo_sonda = parser.add_argument_group(
         "Sonda de corrente",
         "Canais de corrente com sonda registrada no cabeçalho (ou indicada aqui) são corrigidos pelo perfil "
         "antes das métricas, como no adc_tool.py: amplitude/frequência saem na grandeza física REAL. Ruído, "
         "SINAD e ENOB de um canal corrigido não caracterizam o ADC -- para isso use --sem-correcao-sonda.",
     )
-    grupo_sonda.add_argument("--grandeza", type=str, default=None, metavar="C:G[,...]",
-                             help="Grandeza de cada canal ('0:tensao,1:corrente'); padrão: a do cabeçalho.")
-    grupo_sonda.add_argument("--sondas-dir", type=Path, default=None, metavar="DIR",
-                             help="Pasta dos perfis '<id>.json' (padrão: scripts/sondas/).")
-    grupo_sonda.add_argument("--sonda-perfil", type=str, default=None, metavar="C:ARQUIVO[,...]",
-                             help="Perfil (.json) de um canal, 'canal:arquivo'; vence o id do cabeçalho.")
-    grupo_sonda.add_argument("--sem-correcao-sonda", action="store_true",
-                             help="Não aplica a correção de sonda (só --ganho escalar).")
+    grupo_sonda.add_argument(
+        "--grandeza",
+        type=str,
+        default=None,
+        metavar="C:G[,...]",
+        help="Grandeza de cada canal ('0:tensao,1:corrente'); padrão: a do cabeçalho.",
+    )
+    grupo_sonda.add_argument(
+        "--sondas-dir",
+        type=Path,
+        default=None,
+        metavar="DIR",
+        help="Pasta dos perfis '<id>.json' (padrão: scripts/sondas/).",
+    )
+    grupo_sonda.add_argument(
+        "--sonda-perfil",
+        type=str,
+        default=None,
+        metavar="C:ARQUIVO[,...]",
+        help="Perfil (.json) de um canal, 'canal:arquivo'; vence o id do cabeçalho.",
+    )
+    grupo_sonda.add_argument(
+        "--sem-correcao-sonda", action="store_true", help="Não aplica a correção de sonda (só --ganho escalar)."
+    )
     grupo_ref = parser.add_argument_group(
         "Comparação com o osciloscópio",
         "Dão o erro do ADC em relação a um instrumento de referência. Valem para TODOS os canais medidos "
         "que tenham tom: com mais de um canal, escolha um com --canais-medir.",
     )
-    grupo_ref.add_argument("--referencia-rms", type=float, default=None, metavar="VALOR",
-                           help="Valor RMS do tom lido no osciloscópio, NA MESMA UNIDADE do canal (V, ou A se for "
-                                "corrente corrigida). Imprime/grava o erro de amplitude em %%.")
-    grupo_ref.add_argument("--referencia-freq", type=float, default=None, metavar="HZ",
-                           help="Frequência do tom lida no osciloscópio/contador. Imprime/grava o erro em ppm "
-                                "(= erro da frequência de amostragem, com o sinal trocado).")
+    grupo_ref.add_argument(
+        "--referencia-rms",
+        type=float,
+        default=None,
+        metavar="VALOR",
+        help="Valor RMS do tom lido no osciloscópio, NA MESMA UNIDADE do canal (V, ou A se for "
+        "corrente corrigida). Imprime/grava o erro de amplitude em %%.",
+    )
+    grupo_ref.add_argument(
+        "--referencia-freq",
+        type=float,
+        default=None,
+        metavar="HZ",
+        help="Frequência do tom lida no osciloscópio/contador. Imprime/grava o erro em ppm "
+        "(= erro da frequência de amostragem, com o sinal trocado).",
+    )
     grupo_conhecida = parser.add_argument_group(
         "Amplitude injetada e osciloscópio (a grandeza física REAL do tom)",
         "A razão ADC / referência sai na grandeza física do canal (depois de --ganho e da correção de sonda). "
@@ -185,24 +323,45 @@ def montar_parser() -> argparse.ArgumentParser:
         "entrou na calibração.",
     )
     grupo_conhecida.add_argument(
-        "--amplitude-referencia", type=str, default=None, metavar="AMPLITUDE",
+        "--amplitude-referencia",
+        type=str,
+        default=None,
+        metavar="AMPLITUDE",
         help="Amplitude conhecida da senoide injetada: número + unidade + tipo (500mVpp, 250mVpk, 176.8mVrms, 2Arms). "
-             "Padrão: a gravada nos metadados da captura ('ref: amp=...'), se houver.")
+        "Padrão: a gravada nos metadados da captura ('ref: amp=...'), se houver.",
+    )
     grupo_conhecida.add_argument(
-        "--osciloscopio", nargs="?", const="@irmao", default=None, type=str, metavar="ARQUIVO",
+        "--osciloscopio",
+        nargs="?",
+        const="@irmao",
+        default=None,
+        type=str,
+        metavar="ARQUIVO",
         help="Forma de onda do osciloscópio (.m/.mat/.csv) do MESMO sinal. Sem valor: o arquivo de mesmo nome da captura "
-             "(X.bin -> X.m). Pode ser uma pasta (procura X.m nela). A senoide é medida por mínimos quadrados.")
+        "(X.bin -> X.m). Pode ser uma pasta (procura X.m nela). A senoide é medida por mínimos quadrados.",
+    )
     adicionar_argumentos_osciloscopio(grupo_conhecida)
-    parser.add_argument("--rotulo", type=str, default=None, metavar="TEXTO",
-                        help="Nome do teste, gravado no CSV (padrão: o título do cabeçalho).")
-    parser.add_argument("--csv", type=Path, default=None, metavar="ARQUIVO",
-                        help="Acrescenta uma linha por canal medido (cria o arquivo e o cabeçalho se preciso).")
+    parser.add_argument(
+        "--rotulo",
+        type=str,
+        default=None,
+        metavar="TEXTO",
+        help="Nome do teste, gravado no CSV (padrão: o título do cabeçalho).",
+    )
+    parser.add_argument(
+        "--csv",
+        type=Path,
+        default=None,
+        metavar="ARQUIVO",
+        help="Acrescenta uma linha por canal medido (cria o arquivo e o cabeçalho se preciso).",
+    )
     return parser
 
 
 # ---------------------------------------------------------------------------
 # Contexto e leitura
 # ---------------------------------------------------------------------------
+
 
 def _frequencias(args: argparse.Namespace, cabecalho: CabecalhoArquivo | None) -> tuple[float, float | None]:
     """(fs_total usada, fs_total da PRU ou None). Hierarquia: --frequencia > a taxa que a PRU gera (clock ÷ ticks do
@@ -225,8 +384,9 @@ def _inicio_por_canal(args: argparse.Namespace, fs_canal: float) -> int:
     return args.inicio if args.inicio is not None else math.ceil(DURACAO_TRANSITORIO_FAIXA_S * fs_canal)
 
 
-def _ler_canais(caminho: Path, args: argparse.Namespace, ctx: ContextoCaptura, canais_medir: list[int],
-                inicio: int) -> tuple[dict[int, np.ndarray], dict[int, float], dict[int, tuple[int, float]]]:
+def _ler_canais(
+    caminho: Path, args: argparse.Namespace, ctx: ContextoCaptura, canais_medir: list[int], inicio: int
+) -> tuple[dict[int, np.ndarray], dict[int, float], dict[int, tuple[int, float]]]:
     """({canal: sinal na unidade física}, {canal: fração saturada}, {canal: transitório no começo do trecho}) das
     amostras pedidas (``inicio`` por canal e --max-amostras); o transitório é o de ``detectar_transitorio_inicial``."""
     amostras = carregar_amostras_bin(caminho, args.formato, offset=ctx.offset_amostras)
@@ -242,7 +402,9 @@ def _ler_canais(caminho: Path, args: argparse.Namespace, ctx: ContextoCaptura, c
         i = ctx.indice_no_ciclo(canal)
         saturacao[canal] = fracao_saturada(por_canal[canal], args.formato)
         transitorios[canal] = detectar_transitorio_inicial(por_canal[canal])
-        sinais[canal] = converter_para_tensao(por_canal[canal], ctx.faixas[i], ctx.ganhos[i], args.formato, ctx.offsets[i])
+        sinais[canal] = converter_para_tensao(
+            por_canal[canal], ctx.faixas[i], ctx.ganhos[i], args.formato, ctx.offsets[i]
+        )
     return sinais, saturacao, transitorios
 
 
@@ -251,10 +413,12 @@ def _avisar_transitorios(transitorios: dict[int, tuple[int, float]], inicio: int
         if not n:
             continue
         sugestao = max(100, inicio + 2 * n)
-        log.warning(f"canal {canal}: as {n} primeiras amostras do trecho (a partir da {inicio}) fogem do resto, até "
-                    f"{desvio:.0f} LSB -- é o jeito do transitório de uma troca de faixa do ADC. DC, RMS e ruído saem "
-                    f"inflados; comece depois dele (--inicio {sugestao})"
-                    + ("." if explicito else ", ou veja se a captura começou com outro sinal."))
+        log.warning(
+            f"canal {canal}: as {n} primeiras amostras do trecho (a partir da {inicio}) fogem do resto, até "
+            f"{desvio:.0f} LSB -- é o jeito do transitório de uma troca de faixa do ADC. DC, RMS e ruído saem "
+            f"inflados; comece depois dele (--inicio {sugestao})"
+            + ("." if explicito else ", ou veja se a captura começou com outro sinal.")
+        )
 
 
 @dataclass
@@ -268,10 +432,10 @@ class ResultadoCanal:
     basicas: Basicas
     espectro: Espectro
     continuidade: Continuidade | None
-    trocas: TrocasBuffer | None         # None sem continuidade ou sem o tamanho do buffer (captura sem cabeçalho)
-    comparacao: dict[str, str]          # colunas do CSV da comparação com o osciloscópio ({} sem --referencia-*)
-    inicio: int                         # 1ª amostra do canal medida (--inicio, ou o padrão que pula o transitório)
-    jitter: Jitter | None = None        # grade de tempo (22/10/2026): só com tom
+    trocas: TrocasBuffer | None  # None sem continuidade ou sem o tamanho do buffer (captura sem cabeçalho)
+    comparacao: dict[str, str]  # colunas do CSV da comparação com o osciloscópio ({} sem --referencia-*)
+    inicio: int  # 1ª amostra do canal medida (--inicio, ou o padrão que pula o transitório)
+    jitter: Jitter | None = None  # grade de tempo (22/10/2026): só com tom
     degraus_trocas: Degraus | None = None
     degraus_rebases: Degraus | None = None
 
@@ -279,6 +443,7 @@ class ResultadoCanal:
 # ---------------------------------------------------------------------------
 # Formatação
 # ---------------------------------------------------------------------------
+
 
 def _nivel(db: float, casas: int = 1) -> str:
     return "abaixo do piso de ruído" if math.isinf(db) else f"{db:.{casas}f} dB"
@@ -296,15 +461,26 @@ def _formatar_trocas(trocas: TrocasBuffer | None, cont: Continuidade, fs_canal: 
     if trocas is None:
         return None
     if trocas.trocas == 0:
-        return _campo("trocas de buffer", f"nenhuma no trecho (o buffer é de {por_canal:.0f} amostras por canal): esta "
-                                          f"captura não testa a troca -- para isso, capture >= 3 blocos")
-    texto = (f"{trocas.trocas} no trecho, salto mediano {trocas.salto_mediano_amostras:.3f} amostra(s) "
-             f"({_us(trocas.salto_mediano_amostras, fs_canal)}; maior {trocas.salto_max_amostras:.3f})")
+        return _campo(
+            "trocas de buffer",
+            f"nenhuma no trecho (o buffer é de {por_canal:.0f} amostras por canal): esta "
+            f"captura não testa a troca -- para isso, capture >= 3 blocos",
+        )
+    texto = (
+        f"{trocas.trocas} no trecho, salto mediano {trocas.salto_mediano_amostras:.3f} amostra(s) "
+        f"({_us(trocas.salto_mediano_amostras, fs_canal)}; maior {trocas.salto_max_amostras:.3f})"
+    )
     if math.isnan(trocas.salto_tipico_amostras):
-        return _campo("trocas de buffer", texto + f"; poucos segmentos longe das trocas para comparar ({cont.segmentos} segmentos)")
+        return _campo(
+            "trocas de buffer",
+            texto + f"; poucos segmentos longe das trocas para comparar ({cont.segmentos} segmentos)",
+        )
     veredito = "DESTOAM" if trocas.destoam else "OK"
-    return _campo("trocas de buffer", f"{veredito} -- {texto} contra {trocas.salto_tipico_amostras:.3f} "
-                                      f"({_us(trocas.salto_tipico_amostras, fs_canal)}) longe delas")
+    return _campo(
+        "trocas de buffer",
+        f"{veredito} -- {texto} contra {trocas.salto_tipico_amostras:.3f} "
+        f"({_us(trocas.salto_tipico_amostras, fs_canal)}) longe delas",
+    )
 
 
 def _formatar_degraus(nome: str, d: Degraus | None) -> str | None:
@@ -317,13 +493,27 @@ def _formatar_grade(jitter: Jitter | None, trocas: Degraus | None, rebases: Degr
     """Jitter e degraus de tempo (a grade de tempo da amostragem, medida no tom)."""
     linhas = []
     if jitter is not None:
-        linhas.append(_campo("jitter de amostragem", f"{jitter.rms_ns:.2f} ns rms (o ruído que cresce com a inclinação "
-                                                     f"do tom; onde ele é plano, sobra {jitter.ruido_plano / lsb:.2f} LSB)"))
-    partes = [x for x in (_formatar_degraus("trocas de buffer", trocas), _formatar_degraus("rebases do contador", rebases))
-              if x]
+        linhas.append(
+            _campo(
+                "jitter de amostragem",
+                f"{jitter.rms_ns:.2f} ns rms (o ruído que cresce com a inclinação "
+                f"do tom; onde ele é plano, sobra {jitter.ruido_plano / lsb:.2f} LSB)",
+            )
+        )
+    partes = [
+        x
+        for x in (_formatar_degraus("trocas de buffer", trocas), _formatar_degraus("rebases do contador", rebases))
+        if x
+    ]
     if partes:
-        controle = next((d.dispersao_controle_ns for d in (trocas, rebases)
-                         if d is not None and not math.isnan(d.dispersao_controle_ns)), math.nan)
+        controle = next(
+            (
+                d.dispersao_controle_ns
+                for d in (trocas, rebases)
+                if d is not None and not math.isnan(d.dispersao_controle_ns)
+            ),
+            math.nan,
+        )
         escala = "" if math.isnan(controle) else f" | longe deles: ±{controle:.2f} ns"
         linhas.append(_campo("degraus de tempo", " | ".join(partes) + escala))
     return linhas
@@ -332,13 +522,20 @@ def _formatar_grade(jitter: Jitter | None, trocas: Degraus | None, rebases: Degr
 def _linhas_do_tom(e: Espectro, unidade: str, lsb: float) -> list[str]:
     """As linhas do tom achado: a frequência e a amplitude, o THD e cada harmônico, o SINAD, o ruído e o SFDR."""
     linhas: list[str] = []
-    linhas.append(_campo("tom", f"{e.freq_tom_hz:.4f} Hz | pico {e.amplitude_pico:.6g} {unidade} | RMS {e.amplitude_rms:.6g} {unidade}"))
+    linhas.append(
+        _campo(
+            "tom",
+            f"{e.freq_tom_hz:.4f} Hz | pico {e.amplitude_pico:.6g} {unidade} | RMS {e.amplitude_rms:.6g} {unidade}",
+        )
+    )
     linhas.append(_campo(f"THD (H2..H{e.harmonicos[-1].ordem})", f"{_nivel(e.thd_db)} ({e.thd_pct:.4g} %)"))
     for h in e.harmonicos:
         if h.nivel_dbc is None or math.isinf(h.nivel_dbc):
             continue
         alias = "  [alias: o harmônico real está acima de Nyquist]" if h.aliasado else ""
-        linhas.append(f"      H{h.ordem:<2} em {h.freq_hz:>11.2f} Hz : {h.nivel_dbc:7.1f} dBc (pico {h.amplitude:.4g} {unidade}){alias}")
+        linhas.append(
+            f"      H{h.ordem:<2} em {h.freq_hz:>11.2f} Hz : {h.nivel_dbc:7.1f} dBc (pico {h.amplitude:.4g} {unidade}){alias}"
+        )
     nao_separaveis = [f"H{h.ordem}" for h in e.harmonicos if h.nivel_dbc is None]
     if nao_separaveis:
         linhas.append(f"      não separáveis da fundamental/DC: {', '.join(nao_separaveis)}")
@@ -347,13 +544,27 @@ def _linhas_do_tom(e: Espectro, unidade: str, lsb: float) -> list[str]:
     if not math.isnan(e.sfdr_dbc):
         origem = f"= H{e.ordem_espurio}" if e.ordem_espurio else "não é harmônico"
         so_ruido = "  [≈ só ruído]" if e.espurio_sobre_piso_db < 12.0 else ""
-        linhas.append(_campo("SFDR", f"{e.sfdr_dbc:.1f} dBc (maior espúrio em {e.freq_espurio_hz:.1f} Hz, {origem}){so_ruido}"))
+        linhas.append(
+            _campo("SFDR", f"{e.sfdr_dbc:.1f} dBc (maior espúrio em {e.freq_espurio_hz:.1f} Hz, {origem}){so_ruido}")
+        )
     return linhas
 
 
-def _formatar_canal(canal: int, unidade: str, grandeza: str, b: Basicas, e: Espectro, saturacao: float,
-                    cont: Continuidade | None, trocas: TrocasBuffer | None, lsb: float, fs_canal: float,
-                    num_canais: int, por_canal: float, procurou_tom: bool) -> list[str]:
+def _formatar_canal(
+    canal: int,
+    unidade: str,
+    grandeza: str,
+    b: Basicas,
+    e: Espectro,
+    saturacao: float,
+    cont: Continuidade | None,
+    trocas: TrocasBuffer | None,
+    lsb: float,
+    fs_canal: float,
+    num_canais: int,
+    por_canal: float,
+    procurou_tom: bool,
+) -> list[str]:
     linhas = [
         f"Canal {canal} ({grandeza}, {unidade}) -- {b.n_amostras} amostras ({b.duracao_s:.3f} s), "
         f"fs do canal {fs_canal:g} Hz, resolução espectral {e.resolucao_hz:.4g} Hz",
@@ -380,19 +591,23 @@ def _formatar_canal(canal: int, unidade: str, grandeza: str, b: Basicas, e: Espe
         else:
             veredito = "OK"
         total = f", {cont.salto_max_amostras * num_canais:.3f} na taxa total" if num_canais > 1 else ""
-        linhas.append(_campo(
-            "continuidade",
-            f"{veredito} -- maior salto de fase {cont.salto_max_amostras:.3f} amostra(s) "
-            f"({_us(cont.salto_max_amostras, fs_canal)}{total}; perto da amostra {cont.indice_salto_max}); "
-            f"{cont.segmentos} segmentos de {cont.amostras_por_segmento}; amplitude varia {cont.variacao_amplitude_pct:.3f} %",
-        ))
+        linhas.append(
+            _campo(
+                "continuidade",
+                f"{veredito} -- maior salto de fase {cont.salto_max_amostras:.3f} amostra(s) "
+                f"({_us(cont.salto_max_amostras, fs_canal)}{total}; perto da amostra {cont.indice_salto_max}); "
+                f"{cont.segmentos} segmentos de {cont.amostras_por_segmento}; amplitude varia {cont.variacao_amplitude_pct:.3f} %",
+            )
+        )
         linha_trocas = _formatar_trocas(trocas, cont, fs_canal, por_canal)
         if linha_trocas:
             linhas.append(linha_trocas)
     return linhas
 
 
-def _trocas_do_canal(cont: Continuidade | None, ctx: ContextoCaptura, inicio: int, fs_canal: float) -> TrocasBuffer | None:
+def _trocas_do_canal(
+    cont: Continuidade | None, ctx: ContextoCaptura, inicio: int, fs_canal: float
+) -> TrocasBuffer | None:
     """Saltos nas trocas de buffer do trecho medido (``--inicio`` do medir_captura já é por canal)."""
     cab = ctx.cabecalho
     if cont is None or cab is None or cab.samples_per_buffer <= 0:
@@ -402,7 +617,9 @@ def _trocas_do_canal(cont: Continuidade | None, ctx: ContextoCaptura, inicio: in
     return comparar_trocas_de_buffer(cont, fs_canal, posicoes)
 
 
-def _degraus_no_rebase_do_contador(cont: Continuidade | None, ctx: ContextoCaptura, inicio: int, fs_canal: float) -> bool:
+def _degraus_no_rebase_do_contador(
+    cont: Continuidade | None, ctx: ContextoCaptura, inicio: int, fs_canal: float
+) -> bool:
     """Os saltos de fase caem todos perto de múltiplos de 2^31 ciclos da PRU (10,74 s a 200 MHz) desde o começo?
 
     É a marca do rebase do contador do firmware de out/2026 até 21/10/2026: a cada 2^31 ciclos, a grade atrasava
@@ -410,7 +627,13 @@ def _degraus_no_rebase_do_contador(cont: Continuidade | None, ctx: ContextoCaptu
     buffer de 10,49 s (a 100 kS/s) ele parece um salto na troca; mas o salto de troca aparece em TODA troca, e este
     só nos múltiplos de 10,74 s."""
     cab = ctx.cabecalho
-    if cont is None or len(cont.passos_amostras) < 3 or cab is None or cab.versao_cabecalho < 4 or cab.pru_clock_hz <= 0:
+    if (
+        cont is None
+        or len(cont.passos_amostras) < 3
+        or cab is None
+        or cab.versao_cabecalho < 4
+        or cab.pru_clock_hz <= 0
+    ):
         return False
     passos = np.asarray(cont.passos_amostras, dtype=np.float64)
     desvio = np.abs(passos - np.median(passos))
@@ -424,8 +647,9 @@ def _degraus_no_rebase_do_contador(cont: Continuidade | None, ctx: ContextoCaptu
     return bool(np.all(k >= 1) and np.all(np.abs(tempos - k * periodo) <= 1.5 * segmento))
 
 
-def _dica_troca_de_buffer(cont: Continuidade | None, trocas: TrocasBuffer | None, ctx: ContextoCaptura,
-                          inicio: int = 0, fs_canal: float = 0.0) -> str:
+def _dica_troca_de_buffer(
+    cont: Continuidade | None, trocas: TrocasBuffer | None, ctx: ContextoCaptura, inicio: int = 0, fs_canal: float = 0.0
+) -> str:
     """Quando há salto de fase, diz a causa provável: o rebase do contador a cada 2^31 ciclos (firmware de out/2026
     até 21/10/2026) ou, nas trocas de buffer, o zero do contador do firmware anterior a out/2026."""
     if cont is None:
@@ -433,18 +657,24 @@ def _dica_troca_de_buffer(cont: Continuidade | None, trocas: TrocasBuffer | None
     # Sempre: a 50 kS/s o degrau (8,8 µs = 0,44 amostra) passa no limite de 0,5 da continuidade e só uma das trocas o
     # pega, então nem a continuidade nem as trocas o acusariam.
     if fs_canal > 0 and _degraus_no_rebase_do_contador(cont, ctx, inicio, fs_canal):
-        return ("  -> o salto não é da troca de buffer: cai em múltiplos de 10,74 s (2^31 ciclos da PRU) desde o começo "
-                "da captura. É o defeito do rebase do contador do firmware de out/2026 até 21/10/2026 (a grade atrasava "
-                "5 a 13 µs a cada 10,74 s). Recompile o firmware (firmware/setup.sh); nesta captura, meça só até 10,7 s "
-                "(--max-amostras).")
+        return (
+            "  -> o salto não é da troca de buffer: cai em múltiplos de 10,74 s (2^31 ciclos da PRU) desde o começo "
+            "da captura. É o defeito do rebase do contador do firmware de out/2026 até 21/10/2026 (a grade atrasava "
+            "5 a 13 µs a cada 10,74 s). Recompile o firmware (firmware/setup.sh); nesta captura, meça só até 10,7 s "
+            "(--max-amostras)."
+        )
     if trocas is None or not trocas.destoam:
         return ""
     if ctx.cabecalho is not None and ctx.cabecalho.versao_cabecalho <= 3:
-        return ("  -> o salto está nas trocas de buffer da PRU: é o defeito do firmware anterior a out/2026, que zerava "
-                "o contador de ciclos ali e perdia ~7 µs a cada troca (~0,7 amostra a 100 kS/s com 1 canal; 0,35 com 2). "
-                "Recompile o firmware (firmware/setup.sh).")
-    return ("  -> o salto está nas trocas de buffer da PRU: confira os contadores de integridade do cabeçalho "
-            "(buffers sobrescritos?) e o log do ler_adc.")
+        return (
+            "  -> o salto está nas trocas de buffer da PRU: é o defeito do firmware anterior a out/2026, que zerava "
+            "o contador de ciclos ali e perdia ~7 µs a cada troca (~0,7 amostra a 100 kS/s com 1 canal; 0,35 com 2). "
+            "Recompile o firmware (firmware/setup.sh)."
+        )
+    return (
+        "  -> o salto está nas trocas de buffer da PRU: confira os contadores de integridade do cabeçalho "
+        "(buffers sobrescritos?) e o log do ler_adc."
+    )
 
 
 def _formatar_acoplamento(acopl: list[Acoplamento], freq_hz: float) -> list[str]:
@@ -464,41 +694,84 @@ def _num(v: float | None) -> str:
     return "-inf" if v == -math.inf else f"{v:.9g}"
 
 
-def _linha_csv(arquivo: Path, rotulo: str, fs_nominal: float, fs_pru: float | None, fs_canal: float,
-               r: ResultadoCanal, acopl: Acoplamento | None) -> dict[str, str]:
+def _linha_csv(
+    arquivo: Path,
+    rotulo: str,
+    fs_nominal: float,
+    fs_pru: float | None,
+    fs_canal: float,
+    r: ResultadoCanal,
+    acopl: Acoplamento | None,
+) -> dict[str, str]:
     b, e, cont = r.basicas, r.espectro, r.continuidade
     linha = {
-        "arquivo": arquivo.name, "rotulo": rotulo, "canal": str(r.canal), "grandeza": r.grandeza, "unidade": r.unidade,
-        "fs_nominal_hz": _num(fs_nominal), "fs_pru_hz": _num(fs_pru), "fs_canal_hz": _num(fs_canal),
-        "amostras_por_canal": str(b.n_amostras), "inicio_por_canal": str(r.inicio), "duracao_s": _num(b.duracao_s), "media": _num(b.media),
-        "rms_ca": _num(b.rms_ac), "pico_a_pico": _num(b.pico_a_pico), "minimo": _num(b.minimo), "maximo": _num(b.maximo),
-        "saturacao_pct": _num(r.saturacao * 100.0), "ruido_rms_lsb": _num(e.ruido_rms / r.lsb),
-        "densidade_ruido_por_rthz": _num(e.densidade_ruido), "correcao_sonda": "sim" if r.corrigido else "",
+        "arquivo": arquivo.name,
+        "rotulo": rotulo,
+        "canal": str(r.canal),
+        "grandeza": r.grandeza,
+        "unidade": r.unidade,
+        "fs_nominal_hz": _num(fs_nominal),
+        "fs_pru_hz": _num(fs_pru),
+        "fs_canal_hz": _num(fs_canal),
+        "amostras_por_canal": str(b.n_amostras),
+        "inicio_por_canal": str(r.inicio),
+        "duracao_s": _num(b.duracao_s),
+        "media": _num(b.media),
+        "rms_ca": _num(b.rms_ac),
+        "pico_a_pico": _num(b.pico_a_pico),
+        "minimo": _num(b.minimo),
+        "maximo": _num(b.maximo),
+        "saturacao_pct": _num(r.saturacao * 100.0),
+        "ruido_rms_lsb": _num(e.ruido_rms / r.lsb),
+        "densidade_ruido_por_rthz": _num(e.densidade_ruido),
+        "correcao_sonda": "sim" if r.corrigido else "",
     }
     if e.tem_tom:
-        linha.update({
-            "freq_tom_hz": _num(e.freq_tom_hz), "amplitude_pico": _num(e.amplitude_pico), "amplitude_rms": _num(e.amplitude_rms),
-            "thd_db": _num(e.thd_db), "thd_pct": _num(e.thd_pct), "sinad_db": _num(e.sinad_db), "snr_db": _num(e.snr_db),
-            "enob_bits": _num(e.enob_bits), "sfdr_dbc": _num(e.sfdr_dbc), "freq_espurio_hz": _num(e.freq_espurio_hz),
-            "ordem_espurio": "" if e.ordem_espurio is None else str(e.ordem_espurio),
-        })
+        linha.update(
+            {
+                "freq_tom_hz": _num(e.freq_tom_hz),
+                "amplitude_pico": _num(e.amplitude_pico),
+                "amplitude_rms": _num(e.amplitude_rms),
+                "thd_db": _num(e.thd_db),
+                "thd_pct": _num(e.thd_pct),
+                "sinad_db": _num(e.sinad_db),
+                "snr_db": _num(e.snr_db),
+                "enob_bits": _num(e.enob_bits),
+                "sfdr_dbc": _num(e.sfdr_dbc),
+                "freq_espurio_hz": _num(e.freq_espurio_hz),
+                "ordem_espurio": "" if e.ordem_espurio is None else str(e.ordem_espurio),
+            }
+        )
         linha.update(r.comparacao)
     if cont is not None:
-        linha.update({"salto_max_amostras": _num(cont.salto_max_amostras),
-                      "saltos_acima_do_limite": str(cont.saltos_acima_do_limite),
-                      "variacao_amplitude_pct": _num(cont.variacao_amplitude_pct),
-                      "salto_max_us": _num(cont.salto_max_amostras / fs_canal * 1e6)})
+        linha.update(
+            {
+                "salto_max_amostras": _num(cont.salto_max_amostras),
+                "saltos_acima_do_limite": str(cont.saltos_acima_do_limite),
+                "variacao_amplitude_pct": _num(cont.variacao_amplitude_pct),
+                "salto_max_us": _num(cont.salto_max_amostras / fs_canal * 1e6),
+            }
+        )
     trocas = r.trocas
     if trocas is not None:
         linha["trocas_buffer"] = str(trocas.trocas)
         if trocas.trocas:
-            linha.update({"salto_trocas_amostras": _num(trocas.salto_mediano_amostras),
-                          "salto_trocas_us": _num(trocas.salto_mediano_amostras / fs_canal * 1e6),
-                          "salto_tipico_amostras": _num(trocas.salto_tipico_amostras),
-                          "trocas_destoam": "sim" if trocas.destoam else ""})
+            linha.update(
+                {
+                    "salto_trocas_amostras": _num(trocas.salto_mediano_amostras),
+                    "salto_trocas_us": _num(trocas.salto_mediano_amostras / fs_canal * 1e6),
+                    "salto_tipico_amostras": _num(trocas.salto_tipico_amostras),
+                    "trocas_destoam": "sim" if trocas.destoam else "",
+                }
+            )
     if acopl is not None:
-        linha.update({"diafonia_db": _num(acopl.diafonia_db), "atraso_medido_us": _num(acopl.atraso_medido_us),
-                      "atraso_esperado_us": _num(acopl.atraso_esperado_us)})
+        linha.update(
+            {
+                "diafonia_db": _num(acopl.diafonia_db),
+                "atraso_medido_us": _num(acopl.atraso_medido_us),
+                "atraso_esperado_us": _num(acopl.atraso_esperado_us),
+            }
+        )
     if r.jitter is not None:
         linha.update({"jitter_ns": _num(r.jitter.rms_ns), "ruido_plano_lsb": _num(r.jitter.ruido_plano / r.lsb)})
     for coluna, d in (("degrau_trocas_ns", r.degraus_trocas), ("degrau_rebases_ns", r.degraus_rebases)):
@@ -527,20 +800,29 @@ _COLUNAS_RESUMO = (
 
 def _tabela_resumo(linhas: list[dict[str, str]]) -> list[str]:
     """Uma linha por canal medido, para comparar várias capturas de relance (T4, T7e...) sem abrir o CSV."""
+
     def formatar(valor: str, formato: str) -> str:
         try:
             return formato.format(float(valor))
         except ValueError:
             return valor or "—"
+
     cabecalho = ["arquivo", "canal", *(nome for nome, _, _ in _COLUNAS_RESUMO)]
-    corpo = [[linha["arquivo"], linha["canal"], *(formatar(linha[col], fmt) for _, col, fmt in _COLUNAS_RESUMO)]
-             for linha in linhas]
+    corpo = [
+        [linha["arquivo"], linha["canal"], *(formatar(linha[col], fmt) for _, col, fmt in _COLUNAS_RESUMO)]
+        for linha in linhas
+    ]
     larguras = [max(len(campo) for campo in coluna) for coluna in zip(cabecalho, *corpo)]
 
     def alinhar(campos: list[str]) -> str:
         return "  ".join(c.ljust(w) if i < 2 else c.rjust(w) for i, (c, w) in enumerate(zip(campos, larguras)))
-    return ["", f"Resumo ({len(linhas)} canais medidos; o detalhe de cada um está acima):", alinhar(cabecalho),
-            *(alinhar(c) for c in corpo)]
+
+    return [
+        "",
+        f"Resumo ({len(linhas)} canais medidos; o detalhe de cada um está acima):",
+        alinhar(cabecalho),
+        *(alinhar(c) for c in corpo),
+    ]
 
 
 def _acrescentar_csv(caminho: Path, linhas: list[dict[str, str]]) -> None:
@@ -564,15 +846,17 @@ def _acrescentar_csv(caminho: Path, linhas: list[dict[str, str]]) -> None:
 # Orquestração
 # ---------------------------------------------------------------------------
 
+
 @dataclass
 class Referencias:
     """O que se sabe, por fora do ADC, sobre o tom de UMA captura."""
-    gravada: ReferenciaCaptura | None       # 'ref: f=.. amp=..' do cabeçalho
-    amplitude: Amplitude | None             # --amplitude-referencia, ou a dos metadados
+
+    gravada: ReferenciaCaptura | None  # 'ref: f=.. amp=..' do cabeçalho
+    amplitude: Amplitude | None  # --amplitude-referencia, ou a dos metadados
     amplitude_origem: str
-    osc: TomMedido | None                   # senoide medida no arquivo do osciloscópio
+    osc: TomMedido | None  # senoide medida no arquivo do osciloscópio
     osc_arquivo: Path | None
-    freq_dica: float | None                 # --freq, ou a frequência dos metadados: onde procurar o tom
+    freq_dica: float | None  # --freq, ou a frequência dos metadados: onde procurar o tom
 
 
 def _arquivo_osciloscopio(args: argparse.Namespace, captura: Path) -> Path:
@@ -597,11 +881,21 @@ def carregar_referencias(caminho: Path, args: argparse.Namespace, ctx: ContextoC
         except ErroSHAN as e:
             log.warning(f"metadados 'ref:' da captura ilegíveis, ignorando-os -- {e}")
     if gravada is not None:
-        partes = [f"f={gravada.freq_hz:g} Hz" if gravada.freq_hz is not None else "", f"amp={gravada.amplitude.texto}" if gravada.amplitude else ""]
+        partes = [
+            f"f={gravada.freq_hz:g} Hz" if gravada.freq_hz is not None else "",
+            f"amp={gravada.amplitude.texto}" if gravada.amplitude else "",
+        ]
         log.info(f"referência gravada na captura: {', '.join(p for p in partes if p)}")
     constante: Amplitude | None = args.amplitude_constante
-    amplitude, origem = (constante, "linha de comando") if constante is not None else (
-        (gravada.amplitude, "metadados da captura") if gravada is not None and gravada.amplitude is not None else (None, ""))
+    amplitude, origem = (
+        (constante, "linha de comando")
+        if constante is not None
+        else (
+            (gravada.amplitude, "metadados da captura")
+            if gravada is not None and gravada.amplitude is not None
+            else (None, "")
+        )
+    )
     freq_dica = args.freq if args.freq is not None else (gravada.freq_hz if gravada is not None else None)
     osc, osc_arquivo = None, None
     if args.osciloscopio is not None:
@@ -616,71 +910,146 @@ def _razao_texto(razao: float) -> str:
     return f"{razao:.5f} ({20 * math.log10(razao):+.3f} dB, {(razao - 1) * 100:+.3f} %)" if razao > 0 else "indefinida"
 
 
-def _comparar_referencia(e: Espectro, args: argparse.Namespace, unidade: str, ganho: float,
-                         refs: Referencias) -> tuple[list[str], dict[str, str]]:
+def _comparar_referencia(
+    e: Espectro, args: argparse.Namespace, unidade: str, ganho: float, refs: Referencias
+) -> tuple[list[str], dict[str, str]]:
     """Compara o tom medido com --referencia-rms/--referencia-freq, a amplitude injetada e o osciloscópio:
     (linhas do relatório, colunas do CSV). As referências em V valem ``V * ganho`` na grandeza física do canal."""
     linhas, colunas = [], {}
     if args.referencia_rms is not None:
         erro = (e.amplitude_rms - args.referencia_rms) / args.referencia_rms * 100.0
         colunas.update({"referencia_rms": _num(args.referencia_rms), "erro_amplitude_pct": _num(erro)})
-        linhas.append(_campo("vs referência (amplitude)", f"{erro:+.3f} % (ADC {e.amplitude_rms:.6g} {unidade} RMS "
-                                                         f"contra {args.referencia_rms:.6g} {unidade} RMS do instrumento)"))
+        linhas.append(
+            _campo(
+                "vs referência (amplitude)",
+                f"{erro:+.3f} % (ADC {e.amplitude_rms:.6g} {unidade} RMS "
+                f"contra {args.referencia_rms:.6g} {unidade} RMS do instrumento)",
+            )
+        )
     if args.referencia_freq is not None:
         erro = (e.freq_tom_hz - args.referencia_freq) / args.referencia_freq * 1e6
         colunas.update({"referencia_freq_hz": _num(args.referencia_freq), "erro_freq_ppm": _num(erro)})
-        linhas.append(_campo("vs referência (frequência)", f"{erro:+.1f} ppm (ADC {e.freq_tom_hz:.4f} Hz contra {args.referencia_freq:.4f} Hz)"))
+        linhas.append(
+            _campo(
+                "vs referência (frequência)",
+                f"{erro:+.1f} ppm (ADC {e.freq_tom_hz:.4f} Hz contra {args.referencia_freq:.4f} Hz)",
+            )
+        )
 
     esperado_amp = None
     if refs.amplitude is not None:
         esperado_amp = pico_fisico(refs.amplitude, ganho)
-        colunas.update({"ref_amplitude_texto": refs.amplitude.texto, "ref_amplitude_pico": _num(esperado_amp),
-                        "razao_vs_amplitude_ref": _num(e.amplitude_pico / esperado_amp)})
-        linhas.append(_campo("vs amplitude injetada", f"ADC/injetado = {_razao_texto(e.amplitude_pico / esperado_amp)} -- "
-                                                      f"ADC {e.amplitude_pico:.6g} {unidade} pico contra {esperado_amp:.6g} {unidade} "
-                                                      f"({refs.amplitude.texto}, {refs.amplitude_origem})"))
+        colunas.update(
+            {
+                "ref_amplitude_texto": refs.amplitude.texto,
+                "ref_amplitude_pico": _num(esperado_amp),
+                "razao_vs_amplitude_ref": _num(e.amplitude_pico / esperado_amp),
+            }
+        )
+        linhas.append(
+            _campo(
+                "vs amplitude injetada",
+                f"ADC/injetado = {_razao_texto(e.amplitude_pico / esperado_amp)} -- "
+                f"ADC {e.amplitude_pico:.6g} {unidade} pico contra {esperado_amp:.6g} {unidade} "
+                f"({refs.amplitude.texto}, {refs.amplitude_origem})",
+            )
+        )
     if refs.osc is not None:
-        assert refs.osc_arquivo is not None                # o registro do osciloscópio veio de um arquivo
-        pico_osc = pico_fisico(Amplitude(refs.osc.amplitude_pico, args.osc_unidade, "pico", refs.osc_arquivo.name), ganho)
+        assert refs.osc_arquivo is not None  # o registro do osciloscópio veio de um arquivo
+        pico_osc = pico_fisico(
+            Amplitude(refs.osc.amplitude_pico, args.osc_unidade, "pico", refs.osc_arquivo.name), ganho
+        )
         erro_f = (e.freq_tom_hz / refs.osc.freq_hz - 1.0) * 1e6
-        colunas.update({"osc_arquivo": refs.osc_arquivo.name, "osc_freq_hz": _num(refs.osc.freq_hz),
-                        "osc_amplitude_pico": _num(pico_osc), "razao_vs_osc": _num(e.amplitude_pico / pico_osc),
-                        "erro_freq_vs_osc_ppm": _num(erro_f)})
-        linhas.append(_campo("vs osciloscópio", f"ADC/osciloscópio = {_razao_texto(e.amplitude_pico / pico_osc)} -- osciloscópio "
-                                                f"{pico_osc:.6g} {unidade} pico ({refs.osc.amplitude_pico_a_pico:.6g} {args.osc_unidade}pp), "
-                                                f"{refs.osc.freq_hz:.4f} Hz, ruído+distorção {refs.osc.residuo_rms:.3g} {args.osc_unidade} RMS"))
-        linhas.append(_campo("", f"frequência: ADC {erro_f:+.1f} ppm do osciloscópio (= erro da frequência de amostragem, se o "
-                                 f"osciloscópio estiver certo)"))
+        colunas.update(
+            {
+                "osc_arquivo": refs.osc_arquivo.name,
+                "osc_freq_hz": _num(refs.osc.freq_hz),
+                "osc_amplitude_pico": _num(pico_osc),
+                "razao_vs_osc": _num(e.amplitude_pico / pico_osc),
+                "erro_freq_vs_osc_ppm": _num(erro_f),
+            }
+        )
+        linhas.append(
+            _campo(
+                "vs osciloscópio",
+                f"ADC/osciloscópio = {_razao_texto(e.amplitude_pico / pico_osc)} -- osciloscópio "
+                f"{pico_osc:.6g} {unidade} pico ({refs.osc.amplitude_pico_a_pico:.6g} {args.osc_unidade}pp), "
+                f"{refs.osc.freq_hz:.4f} Hz, ruído+distorção {refs.osc.residuo_rms:.3g} {args.osc_unidade} RMS",
+            )
+        )
+        linhas.append(
+            _campo(
+                "",
+                f"frequência: ADC {erro_f:+.1f} ppm do osciloscópio (= erro da frequência de amostragem, se o "
+                f"osciloscópio estiver certo)",
+            )
+        )
         if esperado_amp is not None:
             dif = (pico_osc / esperado_amp - 1.0) * 100.0
             colunas["osc_vs_amplitude_ref_pct"] = _num(dif)
-            linhas.append(_campo("osciloscópio vs injetada", f"{dif:+.3f} % ({'o gerador entregou menos' if dif < 0 else 'o gerador entregou mais'} "
-                                                             f"que o ajustado: se for >1 %, use o osciloscópio como referência do perfil)"))
+            linhas.append(
+                _campo(
+                    "osciloscópio vs injetada",
+                    f"{dif:+.3f} % ({'o gerador entregou menos' if dif < 0 else 'o gerador entregou mais'} "
+                    f"que o ajustado: se for >1 %, use o osciloscópio como referência do perfil)",
+                )
+            )
     return linhas, colunas
 
 
-def _medir_canal(canal: int, sinal: np.ndarray, corrigido: bool, saturacao: float, args: argparse.Namespace,
-                 ctx: ContextoCaptura, fs_canal: float, refs: Referencias, inicio: int) -> ResultadoCanal:
+def _medir_canal(
+    canal: int,
+    sinal: np.ndarray,
+    corrigido: bool,
+    saturacao: float,
+    args: argparse.Namespace,
+    ctx: ContextoCaptura,
+    fs_canal: float,
+    refs: Referencias,
+    inicio: int,
+) -> ResultadoCanal:
     i = ctx.indice_no_ciclo(canal)
     codigo = ctx.grandeza_do_canal(canal)
     grandeza, unidade = NOMES_GRANDEZA.get(codigo, "tensão"), UNIDADE_GRANDEZA.get(codigo, "V")
     fundo_escala = ctx.faixas[i] * ctx.ganhos[i]
     lsb = fundo_escala / 65536.0
     if saturacao > SATURACAO_AVISO:
-        log.warning(f"canal {canal}: {saturacao * 100:.3f} % das amostras no fundo de escala -- a captura saturou; "
-                    f"amplitude, THD e SINAD deste canal NÃO são confiáveis. Reduza a amplitude e meça de novo.")
+        log.warning(
+            f"canal {canal}: {saturacao * 100:.3f} % das amostras no fundo de escala -- a captura saturou; "
+            f"amplitude, THD e SINAD deste canal NÃO são confiáveis. Reduza a amplitude e meça de novo."
+        )
     basicas = calcular_basicas(sinal, fs_canal, lsb)
-    espectro = analisar_espectro(sinal, fs_canal, refs.freq_dica, args.harmonicos, fundo_escala, procurar_tom=not args.sem_tom)
+    espectro = analisar_espectro(
+        sinal, fs_canal, refs.freq_dica, args.harmonicos, fundo_escala, procurar_tom=not args.sem_tom
+    )
     cont = verificar_continuidade(sinal, fs_canal, espectro.freq_tom_hz) if espectro.tem_tom else None
     trocas = _trocas_do_canal(cont, ctx, inicio, fs_canal)
     por_canal = ctx.cabecalho.samples_per_buffer / ctx.num_canais if ctx.cabecalho is not None else 0.0
-    linhas = _formatar_canal(canal, unidade, grandeza, basicas, espectro, saturacao, cont, trocas, lsb, fs_canal,
-                             ctx.num_canais, por_canal, not args.sem_tom)
+    linhas = _formatar_canal(
+        canal,
+        unidade,
+        grandeza,
+        basicas,
+        espectro,
+        saturacao,
+        cont,
+        trocas,
+        lsb,
+        fs_canal,
+        ctx.num_canais,
+        por_canal,
+        not args.sem_tom,
+    )
     jitter, degraus_trocas, degraus_rebases = _grade_do_canal(sinal, espectro, ctx, inicio, fs_canal)
     linhas += _formatar_grade(jitter, degraus_trocas, degraus_rebases, lsb)
     if espectro.tem_tom and jitter is None:
-        linhas.append(_campo("jitter de amostragem", f"não medido: o tom está só {espectro.snr_db:.0f} dB acima do ruído "
-                                                     f"(precisa de {SNR_MINIMO_GRADE_DB:.0f})"))
+        linhas.append(
+            _campo(
+                "jitter de amostragem",
+                f"não medido: o tom está só {espectro.snr_db:.0f} dB acima do ruído "
+                f"(precisa de {SNR_MINIMO_GRADE_DB:.0f})",
+            )
+        )
     dica = _dica_troca_de_buffer(cont, trocas, ctx, inicio, fs_canal)
     if dica:
         linhas.append(dica)
@@ -688,19 +1057,42 @@ def _medir_canal(canal: int, sinal: np.ndarray, corrigido: bool, saturacao: floa
     if espectro.tem_tom:
         extras, comparacao = _comparar_referencia(espectro, args, unidade, ctx.ganhos[i], refs)
         linhas += extras
-    elif args.referencia_rms is not None or args.referencia_freq is not None or refs.amplitude is not None or refs.osc is not None:
+    elif (
+        args.referencia_rms is not None
+        or args.referencia_freq is not None
+        or refs.amplitude is not None
+        or refs.osc is not None
+    ):
         log.warning(f"canal {canal}: sem tom, então não há o que comparar com as referências.")
     if corrigido:
-        linhas.append("  (canal corrigido pelo perfil da sonda: ruído, SINAD e ENOB acima NÃO descrevem o ADC -- "
-                      "para isso, meça com --sem-correcao-sonda)")
+        linhas.append(
+            "  (canal corrigido pelo perfil da sonda: ruído, SINAD e ENOB acima NÃO descrevem o ADC -- "
+            "para isso, meça com --sem-correcao-sonda)"
+        )
     for linha in linhas:
         log.info(linha)
-    return ResultadoCanal(canal, grandeza, unidade, lsb, saturacao, corrigido, basicas, espectro, cont, trocas, comparacao,
-                          inicio, jitter, degraus_trocas, degraus_rebases)
+    return ResultadoCanal(
+        canal,
+        grandeza,
+        unidade,
+        lsb,
+        saturacao,
+        corrigido,
+        basicas,
+        espectro,
+        cont,
+        trocas,
+        comparacao,
+        inicio,
+        jitter,
+        degraus_trocas,
+        degraus_rebases,
+    )
 
 
-def _grade_do_canal(sinal: np.ndarray, espectro: Espectro, ctx: ContextoCaptura, inicio: int,
-                    fs_canal: float) -> tuple[Jitter | None, Degraus | None, Degraus | None]:
+def _grade_do_canal(
+    sinal: np.ndarray, espectro: Espectro, ctx: ContextoCaptura, inicio: int, fs_canal: float
+) -> tuple[Jitter | None, Degraus | None, Degraus | None]:
     """Jitter e os degraus de tempo nas trocas de buffer e nos rebases do contador (só com cabeçalho), medidos num
     tom ao menos ``SNR_MINIMO_GRADE_DB`` acima do ruído."""
     if not espectro.tem_tom or not espectro.snr_db >= SNR_MINIMO_GRADE_DB:
@@ -710,37 +1102,53 @@ def _grade_do_canal(sinal: np.ndarray, espectro: Espectro, ctx: ContextoCaptura,
     if cab is None or cab.samples_per_buffer <= 0:
         return jitter, None, None
     n, inicio = len(sinal), max(inicio, 0)
-    trocas = medir_degraus_de_tempo(sinal, fs_canal, espectro.freq_tom_hz,
-                                    posicoes_das_trocas(cab.samples_per_buffer, ctx.num_canais, inicio, n))
+    trocas = medir_degraus_de_tempo(
+        sinal, fs_canal, espectro.freq_tom_hz, posicoes_das_trocas(cab.samples_per_buffer, ctx.num_canais, inicio, n)
+    )
     rebases = None
-    if cab.versao_cabecalho >= 4:          # firmware com o contador de ciclos sem zero na troca (out/2026 em diante)
-        rebases = medir_degraus_de_tempo(sinal, fs_canal, espectro.freq_tom_hz,
-                                         posicoes_dos_rebases(cab.pru_clock_hz, cab.sample_period_ticks, ctx.num_canais,
-                                                              inicio, n))
+    if cab.versao_cabecalho >= 4:  # firmware com o contador de ciclos sem zero na troca (out/2026 em diante)
+        rebases = medir_degraus_de_tempo(
+            sinal,
+            fs_canal,
+            espectro.freq_tom_hz,
+            posicoes_dos_rebases(cab.pru_clock_hz, cab.sample_period_ticks, ctx.num_canais, inicio, n),
+        )
     return jitter, trocas, rebases
 
 
-def _anunciar_frequencias(args: argparse.Namespace, ctx: ContextoCaptura, fs_total: float, fs_pru: float | None,
-                          inicio: int) -> float:
+def _anunciar_frequencias(
+    args: argparse.Namespace, ctx: ContextoCaptura, fs_total: float, fs_pru: float | None, inicio: int
+) -> float:
     """Imprime a linha de frequências e devolve a frequência total PEDIDA (a do cabeçalho)."""
-    nominal = float(ctx.cabecalho.frequencia_hz) if ctx.cabecalho is not None and ctx.cabecalho.frequencia_hz else fs_total
+    nominal = (
+        float(ctx.cabecalho.frequencia_hz) if ctx.cabecalho is not None and ctx.cabecalho.frequencia_hz else fs_total
+    )
     if args.frequencia is not None:
         origem = f"{fs_total:g} Hz (-f)"
     elif fs_pru is None or fs_pru == nominal:
         origem = f"{fs_total:g} Hz"
     elif fs_total == fs_pru:
-        origem = (f"{fs_total:.2f} Hz (a que a PRU gera, clock ÷ ticks; a pedida era {nominal:g} Hz, "
-                  f"{(fs_pru / nominal - 1) * 1e6:+.1f} ppm; --fs-pedida analisa com ela)")
+        origem = (
+            f"{fs_total:.2f} Hz (a que a PRU gera, clock ÷ ticks; a pedida era {nominal:g} Hz, "
+            f"{(fs_pru / nominal - 1) * 1e6:+.1f} ppm; --fs-pedida analisa com ela)"
+        )
     else:
         origem = f"{fs_total:g} Hz (a pedida; a PRU gera {fs_pru:.2f} Hz = {(fs_pru / nominal - 1) * 1e6:+.1f} ppm)"
     padrao = " (pula o transitório de troca de faixa; --inicio 0 mede tudo)" if args.inicio is None and inicio else ""
-    log.info(f"canais {ctx.canais} | fs total {origem} | Nyquist por canal {fs_total / ctx.num_canais / 2:g} Hz | "
-             f"a partir da amostra {inicio} de cada canal{padrao}")
+    log.info(
+        f"canais {ctx.canais} | fs total {origem} | Nyquist por canal {fs_total / ctx.num_canais / 2:g} Hz | "
+        f"a partir da amostra {inicio} de cada canal{padrao}"
+    )
     return nominal
 
 
-def _medir_acoplamento(sinais: dict[int, np.ndarray], resultados: list[ResultadoCanal], ctx: ContextoCaptura,
-                       fs_canal: float, fs_total: float) -> dict[int, Acoplamento]:
+def _medir_acoplamento(
+    sinais: dict[int, np.ndarray],
+    resultados: list[ResultadoCanal],
+    ctx: ContextoCaptura,
+    fs_canal: float,
+    fs_total: float,
+) -> dict[int, Acoplamento]:
     com_tom = [r.espectro for r in resultados if r.espectro.tem_tom]
     if len(sinais) < 2 or not com_tom:
         return {}
@@ -762,12 +1170,16 @@ def medir_arquivo(caminho: Path, args: argparse.Namespace) -> list[dict[str, str
     if (args.inicio is not None and args.inicio < 0) or args.max_amostras < 1 or args.harmonicos < 2:
         raise ErroUso("--inicio >= 0, --max-amostras >= 1 e --harmonicos >= 2.")
 
-    ctx = resolver_contexto(argparse.Namespace(**vars(args), converter=None, arquivo=caminho,
-                                               canais_exibir=args.canais_medir))
+    ctx = resolver_contexto(
+        argparse.Namespace(**vars(args), converter=None, arquivo=caminho, canais_exibir=args.canais_medir)
+    )
     if ctx.cabecalho is not None:
         conferir_consistencia_cabecalho(
-            ctx.cabecalho, ctx.canais, ctx.canais_veio_do_cabecalho,
-            contar_amostras_arquivo_bin(caminho, args.formato, ctx.offset_amostras), args.formato,
+            ctx.cabecalho,
+            ctx.canais,
+            ctx.canais_veio_do_cabecalho,
+            contar_amostras_arquivo_bin(caminho, args.formato, ctx.offset_amostras),
+            args.formato,
         )
     fs_total, fs_pru = _frequencias(args, ctx.cabecalho)
     fs_canal = fs_total / ctx.num_canais
@@ -775,7 +1187,7 @@ def medir_arquivo(caminho: Path, args: argparse.Namespace) -> list[dict[str, str
     sinais, saturacao, transitorios = _ler_canais(caminho, args, ctx, ctx.canais_exibir, inicio)
     titulo = ctx.cabecalho.titulo if ctx.cabecalho is not None else ""
     log.info(f"=== {caminho.name}" + (f" -- {titulo}" if titulo else "") + " ===")
-    for problema in (ctx.cabecalho.problemas_integridade if ctx.cabecalho is not None else []):
+    for problema in ctx.cabecalho.problemas_integridade if ctx.cabecalho is not None else []:
         log.warning(f"{caminho.name}: integridade da captura: {problema}.")
     grade = ctx.cabecalho.descrever_grade() if ctx.cabecalho is not None else None
     if grade:
@@ -788,15 +1200,17 @@ def medir_arquivo(caminho: Path, args: argparse.Namespace) -> list[dict[str, str
     refs = carregar_referencias(caminho, args, ctx)
     antes = dict(sinais)
     aplicar_correcao_sondas(args, ctx, sinais, fs_canal)
-    resultados = [_medir_canal(c, sinais[c], sinais[c] is not antes[c], saturacao[c], args, ctx, fs_canal, refs, inicio)
-                  for c in ctx.canais_exibir]
+    resultados = [
+        _medir_canal(c, sinais[c], sinais[c] is not antes[c], saturacao[c], args, ctx, fs_canal, refs, inicio)
+        for c in ctx.canais_exibir
+    ]
     acoplamentos = _medir_acoplamento(sinais, resultados, ctx, fs_canal, fs_total)
 
     rotulo = args.rotulo if args.rotulo is not None else titulo
     linhas = [_linha_csv(caminho, rotulo, nominal, fs_pru, fs_canal, r, acoplamentos.get(r.canal)) for r in resultados]
     cab = ctx.cabecalho
     if cab is not None and cab.grade_exata is not None:
-        for linha in linhas:      # da PRU, a mesma para todos os canais
+        for linha in linhas:  # da PRU, a mesma para todos os canais
             linha["folga_minima_ciclos"] = str(cab.folga_minima_ciclos)
             linha["atraso_maximo_ciclos"] = str(cab.atraso_maximo_ciclos)
     if cab is not None and cab.modo_spi is not None:
@@ -821,10 +1235,17 @@ def _validar_referencias(args: argparse.Namespace) -> None:
         except ErroSHAN as e:
             raise ErroUso(f"--amplitude-referencia: {e}") from None
     if args.osciloscopio not in (None, "@irmao") and Path(args.osciloscopio).is_file() and len(args.arquivos) > 1:
-        raise ErroUso("--osciloscopio ARQUIVO vale para uma captura só; com várias, use --osciloscopio sem valor "
-                      "(o arquivo de mesmo nome de cada captura) ou aponte para uma pasta.")
-    usou_osc = (args.osc_var is not None or args.osc_tempo is not None or args.osc_fs is not None
-                or args.osc_escala != 1.0 or args.osc_unidade != "V")
+        raise ErroUso(
+            "--osciloscopio ARQUIVO vale para uma captura só; com várias, use --osciloscopio sem valor "
+            "(o arquivo de mesmo nome de cada captura) ou aponte para uma pasta."
+        )
+    usou_osc = (
+        args.osc_var is not None
+        or args.osc_tempo is not None
+        or args.osc_fs is not None
+        or args.osc_escala != 1.0
+        or args.osc_unidade != "V"
+    )
     if usou_osc and args.osciloscopio is None:
         raise ErroUso("as opções --osc-* só valem com --osciloscopio.")
 

@@ -56,8 +56,9 @@ class InteracaoDaVistaDeTempo:
         for traco, item in self.itens.items():
             if item.getViewBox() is not caixa or not item.isVisible():
                 continue
-            leitura = leitura_do_traco(item, x, faixa.getAxis("bottom"), faixa.getAxis("left"), traco.nome,
-                                       self.grandeza_e_unidade(traco)[1])
+            leitura = leitura_do_traco(
+                item, x, faixa.getAxis("bottom"), faixa.getAxis("left"), traco.nome, self.grandeza_e_unidade(traco)[1]
+            )
             if leitura is not None:
                 saida.append(leitura)
         return saida
@@ -137,7 +138,7 @@ class InteracaoDaVistaDeTempo:
         """Arma o zoom em caixa em todas as faixas (o próximo arrasto desenha a caixa) ou o desarma; a cruz no
         cursor do mouse diz que está armado. Um zoom feito desarma (o botão volta)."""
         if self.acao_caixa.isChecked() != armado:
-            self.acao_caixa.setChecked(armado)            # o toggled chama de novo, com o botão já certo
+            self.acao_caixa.setChecked(armado)  # o toggled chama de novo, com o botão já certo
             return
         for faixa in self.faixas.values():
             faixa.getViewBox().armar_zoom_em_caixa(armado)
@@ -148,7 +149,7 @@ class InteracaoDaVistaDeTempo:
 
     def ligar_cursores(self, ligar: bool = True) -> None:
         if self.acao_cursores.isChecked() != ligar:
-            self.acao_cursores.setChecked(ligar)            # volta aqui pelo toggled
+            self.acao_cursores.setChecked(ligar)  # volta aqui pelo toggled
             return
         if ligar:
             self._cursores.ligar(self.janela_de_tempo() or (0.0, 1.0))
@@ -189,7 +190,7 @@ class InteracaoDaVistaDeTempo:
             self.semRegiao.emit()
 
     def _traco_mudou(self, traco: Traco, campos) -> None:
-        if campos & {"faixa", "fonte"}:          # outra faixa, ou os dados da fonte (a captura localizada)
+        if campos & {"faixa", "fonte"}:  # outra faixa, ou os dados da fonte (a captura localizada)
             self.reconstruir()
             return
         if campos & {"unidade", "cor"}:
@@ -228,9 +229,12 @@ class InteracaoDaVistaDeTempo:
                 # Só o chip deste traço muda (arrastar o ganho ou o deslocamento no inspetor muda o traço a cada
                 # passo: refazer a legenda inteira a cada um pesaria).
                 estado = self.materializacoes.estado_de(traco)
-                chip.definir(resumo=self._resumo(traco), visivel=r.visivel,
-                             progresso=estado.progresso if estado is not None else None,
-                             avisos=self._avisos(traco) if "cadeia" in campos else None)
+                chip.definir(
+                    resumo=self._resumo(traco),
+                    visivel=r.visivel,
+                    progresso=estado.progresso if estado is not None else None,
+                    avisos=self._avisos(traco) if "cadeia" in campos else None,
+                )
         if "visivel" in campos or "cor" in campos:
             self._refazer_minimapa()
 
@@ -260,8 +264,9 @@ class InteracaoDaVistaDeTempo:
 
     def _candidatos_para_grudar(self, caixa, x0: float, x1: float) -> tuple[np.ndarray, np.ndarray]:
         """As amostras (ou as colunas, de longe) dos traços visíveis da caixa, entre ``x0`` e ``x1``."""
-        partes = [item.candidatos(x0, x1) for item in self.itens.values()
-                  if item.isVisible() and item.getViewBox() is caixa]
+        partes = [
+            item.candidatos(x0, x1) for item in self.itens.values() if item.isVisible() and item.getViewBox() is caixa
+        ]
         if not partes:
             return np.empty(0), np.empty(0)
         return np.concatenate([p[0] for p in partes]), np.concatenate([p[1] for p in partes])
@@ -269,9 +274,11 @@ class InteracaoDaVistaDeTempo:
     def traco_em(self, caixa, x: float, y: float) -> Traco | None:
         """O traço visível desta faixa mais perto do ponto ``(x, y)`` (nas unidades da vista), dentro do alcance do
         clique; empatados, o desenhado por cima (``graficos/clique.py``)."""
-        return mais_perto((item.distancia_em_pixels(x, y), (item.zValue(), k), traco)
-                          for k, (traco, item) in enumerate(self.itens.items())
-                          if item.isVisible() and item.getViewBox() is caixa)
+        return mais_perto(
+            (item.distancia_em_pixels(x, y), (item.zValue(), k), traco)
+            for k, (traco, item) in enumerate(self.itens.items())
+            if item.isVisible() and item.getViewBox() is caixa
+        )
 
     def _clicou(self, x: float, y: float, modificadores) -> None:
         self.tracoClicado.emit(self.traco_em(self.sender(), x, y), modificadores)
@@ -293,8 +300,12 @@ class InteracaoDaVistaDeTempo:
             self._arrasto = None
         if traco not in self.vista.tracos:
             return
-        comando = MudarTracos([traco], juntar=marca, texto=self.tr("Deslocar {} no tempo").format(traco.nome),
-                              deslocamento_s=de + (x - x0))
+        comando = MudarTracos(
+            [traco],
+            juntar=marca,
+            texto=self.tr("Deslocar {} no tempo").format(traco.nome),
+            deslocamento_s=de + (x - x0),
+        )
         if comando.muda_algo:
             self.projeto.pilha.push(comando)
 
@@ -305,8 +316,11 @@ class InteracaoDaVistaDeTempo:
         do eixo Y vai para o meio da faixa. O tempo fica onde está."""
         caixa = self.sender()
         traco = self.traco_em(caixa, x, y)
-        alvos = [traco] if traco is not None else [
-            t for t in self.selecao.tracos if t in self.itens and self.itens[t].getViewBox() is caixa]
+        alvos = (
+            [traco]
+            if traco is not None
+            else [t for t in self.selecao.tracos if t in self.itens and self.itens[t].getViewBox() is caixa]
+        )
         alvos = [t for t in alvos if t.receita.offset != 0]
         if alvos:
             nome = alvos[0].nome if len(alvos) == 1 else self.tr("{} traços").format(len(alvos))
@@ -340,5 +354,5 @@ class InteracaoDaVistaDeTempo:
         self.historico.pop()
         x0, x1 = self.historico[-1]
         self._faixa_principal().getViewBox().setXRange(x0, x1, padding=0)
-        self._parada.stop()                     # a volta não entra no histórico
+        self._parada.stop()  # a volta não entra no histórico
         return True

@@ -13,7 +13,7 @@ from PySide6.QtGui import QAction, QKeySequence
 from ..configuracao import configuracoes, gravar, ler_texto
 
 PREFIXO = "atalhos/"
-SEM_ATALHO = "-"          # o guardado quando o usuário tira o atalho (vazio seria "o padrão")
+SEM_ATALHO = "-"  # o guardado quando o usuário tira o atalho (vazio seria "o padrão")
 
 
 def _apagar(chave: str) -> None:
@@ -29,7 +29,7 @@ def _texto(sequencia: QKeySequence) -> str:
 class GerenteDeAtalhos(QObject):
     """Os atalhos das ``acoes`` (pelo nome): os padrões (os de quando foram criadas) e os do usuário."""
 
-    mudou = Signal(str)       # o nome da ação
+    mudou = Signal(str)  # o nome da ação
 
     def __init__(self, acoes: dict[str, QAction], parent: QObject | None = None):
         super().__init__(parent)

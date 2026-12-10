@@ -26,7 +26,7 @@ CARIMBO = re.compile(r"(\d{8})-(\d{6})$")
 
 
 def quando_da_copia(nome: str) -> str:
-    """"19/11/2026 18:38": a data no nome da cópia (a deste computador, quando ela foi feita)."""
+    """ "19/11/2026 18:38": a data no nome da cópia (a deste computador, quando ela foi feita)."""
     m = CARIMBO.search(nome)
     if m is None:
         return ""
@@ -156,12 +156,18 @@ class PaginaDaInicializacao(QWidget):
 
         # as cópias
         self.cartao_das_copias, self.corpo_das_copias = cartao(traduzir("Cópias que o assistente fez"))
-        self.sem_copias = texto(traduzir("Nenhuma ainda: cada gravação guarda o uEnv.txt de antes em "
-                                         "/boot/uEnv.txt.sh-analyzer-<data>."), "texto_mudo")
+        self.sem_copias = texto(
+            traduzir("Nenhuma ainda: cada gravação guarda o uEnv.txt de antes em /boot/uEnv.txt.sh-analyzer-<data>."),
+            "texto_mudo",
+        )
         self.corpo_das_copias.addWidget(self.sem_copias)
-        self.se_nao_voltar = texto(traduzir(
-            "Se a placa não voltar depois de uma gravação: a Manutenção sem placa tem o console serial (resgate), com "
-            "o atalho que restaura uma destas cópias, e o caminho pelo cartão microSD."), "texto_mudo")
+        self.se_nao_voltar = texto(
+            traduzir(
+                "Se a placa não voltar depois de uma gravação: a Manutenção sem placa tem o console serial (resgate), com "
+                "o atalho que restaura uma destas cópias, e o caminho pelo cartão microSD."
+            ),
+            "texto_mudo",
+        )
         self.se_nao_voltar.setObjectName("se_a_placa_nao_voltar")
         self.corpo_das_copias.addWidget(self.se_nao_voltar)
         self.linhas_das_copias: list[LinhaDaCopiaDoUenv] = []
@@ -171,8 +177,13 @@ class PaginaDaInicializacao(QWidget):
         coluna.setContentsMargins(24, 20, 24, 20)
         coluna.setSpacing(14)
         coluna.addLayout(cabecalho)
-        for w in (self.cartao_da_acao, self.cartao_pendente, self.cartao_do_uenv, self.cartao_do_boot,
-                  self.cartao_das_copias):
+        for w in (
+            self.cartao_da_acao,
+            self.cartao_pendente,
+            self.cartao_do_uenv,
+            self.cartao_do_boot,
+            self.cartao_das_copias,
+        ):
             coluna.addWidget(w)
         coluna.addStretch(1)
         fora = QVBoxLayout(self)
@@ -194,9 +205,13 @@ class PaginaDaInicializacao(QWidget):
             for w in (self.cartao_pendente, self.cartao_do_uenv, self.cartao_do_boot, self.cartao_das_copias):
                 w.hide()
             return
-        self.subtitulo.setText(traduzir(
-            "O que o u-boot carrega antes do Linux: os overlays (a PRU, o HDMI) e a memória reservada aos buffers. "
-            "Muda só no próximo boot.") + (" " + frase(s.erro) if s.erro else ""))
+        self.subtitulo.setText(
+            traduzir(
+                "O que o u-boot carrega antes do Linux: os overlays (a PRU, o HDMI) e a memória reservada aos buffers. "
+                "Muda só no próximo boot."
+            )
+            + (" " + frase(s.erro) if s.erro else "")
+        )
         for w in (self.cartao_do_uenv, self.cartao_do_boot, self.cartao_das_copias):
             w.show()
         self._boot(i)
@@ -219,14 +234,24 @@ class PaginaDaInicializacao(QWidget):
         fatos = [
             (traduzir("Kernel"), i.get("kernel") or "", False),
             (traduzir("Linha do kernel"), cmdline, True),
-            (traduzir("Overlays aplicados"), ", ".join(overlays) if overlays else
-             traduzir("nenhum (o u-boot não aplicou overlay)") if overlays is not None else traduzir("não deu para ler"),
-             False),
+            (
+                traduzir("Overlays aplicados"),
+                ", ".join(overlays)
+                if overlays
+                else traduzir("nenhum (o u-boot não aplicou overlay)")
+                if overlays is not None
+                else traduzir("não deu para ler"),
+                False,
+            ),
             (traduzir("Overlay da PRU no uEnv.txt"), pru.rsplit("/", 1)[-1] if pru else traduzir("nenhum"), False),
-            (traduzir(".dtbo da PRU nesta placa"), ", ".join(i.get("dtbos_da_pru") or []) or traduzir("nenhum"),
-             False),
-            (traduzir("Memória dos buffers"), traduzir("reservada (mem=496M neste boot)") if uenv.MEM in cmdline.split()
-             else traduzir("não reservada neste boot (sem mem=496M)"), False),
+            (traduzir(".dtbo da PRU nesta placa"), ", ".join(i.get("dtbos_da_pru") or []) or traduzir("nenhum"), False),
+            (
+                traduzir("Memória dos buffers"),
+                traduzir("reservada (mem=496M neste boot)")
+                if uenv.MEM in cmdline.split()
+                else traduzir("não reservada neste boot (sem mem=496M)"),
+                False,
+            ),
         ]
         self.fatos_do_boot = [fato(nome, valor, mono) for nome, valor, mono in fatos]
         for w in self.fatos_do_boot:
@@ -244,9 +269,14 @@ class PaginaDaInicializacao(QWidget):
         self.estranho.setVisible(bool(s.uenv_estranho))
         if s.uenv_estranho:
             self.situacao.setText(traduzir("O assistente não mexe neste arquivo."))
-            self.estranho.setText(frase(s.uenv_estranho) + " " + traduzir(
-                "Mexer num uEnv.txt que ele não entende poderia deixar a placa sem boot: edite-o pelo Terminal, se "
-                "precisar."))
+            self.estranho.setText(
+                frase(s.uenv_estranho)
+                + " "
+                + traduzir(
+                    "Mexer num uEnv.txt que ele não entende poderia deixar a placa sem boot: edite-o pelo Terminal, se "
+                    "precisar."
+                )
+            )
             self._diff()
             return
         necessarias = [m for m in s.propostas if m.necessaria]
@@ -255,8 +285,11 @@ class PaginaDaInicializacao(QWidget):
         elif not necessarias:
             self.situacao.setText(traduzir("O uEnv.txt já tem o que a PRU precisa. Há uma mudança opcional:"))
         else:
-            self.situacao.setText(traduzir("A PRU precisa de {} mudança(s) no uEnv.txt (cada uma mexe numa linha "
-                                           "só; o resto fica como está):").format(len(necessarias)))
+            self.situacao.setText(
+                traduzir(
+                    "A PRU precisa de {} mudança(s) no uEnv.txt (cada uma mexe numa linha só; o resto fica como está):"
+                ).format(len(necessarias))
+            )
         for m in s.propostas:
             linha = LinhaDaMudanca(m)
             linha.caixa.toggled.connect(lambda _l: self._diff())
@@ -282,8 +315,11 @@ class PaginaDaInicializacao(QWidget):
         faltam = uenv.pendentes(i)
         ocupado = self.sistema.ocupado
         self.cartao_pendente.setVisible(bool(faltam) and not ocupado)
-        self.pendente.setText(traduzir("O uEnv.txt já pede {}, mas este boot ainda não tem: vale depois de "
-                                       "reiniciar.").format(", ".join(faltam)))
+        self.pendente.setText(
+            traduzir("O uEnv.txt já pede {}, mas este boot ainda não tem: vale depois de reiniciar.").format(
+                ", ".join(faltam)
+            )
+        )
         self.reiniciar.setEnabled(not ocupado)
 
     def _copias(self, copias: list[dict]) -> None:

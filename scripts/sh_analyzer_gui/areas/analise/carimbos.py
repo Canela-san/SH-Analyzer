@@ -16,8 +16,20 @@ from ...configuracao import gravar, ler_texto
 from ...dados.anotacoes import Anotacao, AnotacaoInvalida
 
 CHAVE = "anotacoes/carimbos"
-CAMPOS = ("cor", "espessura", "traco", "opacidade", "preenchimento", "opacidade_do_fundo", "fonte", "negrito",
-          "italico", "caixa", "ponta", "forma")
+CAMPOS = (
+    "cor",
+    "espessura",
+    "traco",
+    "opacidade",
+    "preenchimento",
+    "opacidade_do_fundo",
+    "fonte",
+    "negrito",
+    "italico",
+    "caixa",
+    "ponta",
+    "forma",
+)
 """O que um carimbo guarda: o estilo (sem a posição, o texto nem o tipo)."""
 MAXIMO = 40
 

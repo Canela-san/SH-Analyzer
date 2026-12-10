@@ -34,8 +34,8 @@ from ..tema.tokens import TAMANHOS, Tema
 from .escalas import MINIMO_DA_CAIXA_PX, CaixaComEscalas  # noqa: F401 (o nome continua aqui)
 from .limites_do_eixo import editar_os_limites
 
-FATOR_DA_RODA = 1.2          # cada passo da roda: 20 % de zoom
-_VALIDO = object()           # o eixo está com as posições e os textos em dia (no lugar da QPicture do PyQtGraph)
+FATOR_DA_RODA = 1.2  # cada passo da roda: 20 % de zoom
+_VALIDO = object()  # o eixo está com as posições e os textos em dia (no lugar da QPicture do PyQtGraph)
 _prefixos_nos_eixos = True
 
 
@@ -49,7 +49,9 @@ def definir_prefixos_nos_eixos(ligados: bool) -> None:
     (:meth:`EixoDoTema.aplicar_tema`)."""
     global _prefixos_nos_eixos
     _prefixos_nos_eixos = bool(ligados)
-LARGURA_DO_EIXO_Y = 64       # px: fixa, para as faixas ficarem alinhadas no tempo
+
+
+LARGURA_DO_EIXO_Y = 64  # px: fixa, para as faixas ficarem alinhadas no tempo
 
 
 class MedidorDeTexto:
@@ -99,14 +101,14 @@ class EixoDoTema(pg.AxisItem):
 
     def __init__(self, orientacao: str, *, expoente_maximo: int = 9, categorias: bool = False):
         super().__init__(orientacao)
-        self.conversao = (1.0, 0.0)             # (k, c): na vista = k·u + c
+        self.conversao = (1.0, 0.0)  # (k, c): na vista = k·u + c
         self.expoente_maximo = expoente_maximo
-        self.categorias = categorias            # as marcas são nomes (os tipos de evento): a fonte da interface
-        self.edicao = None                      # os campos dos limites, enquanto abertos (limites_do_eixo.py)
+        self.categorias = categorias  # as marcas são nomes (os tipos de evento): a fonte da interface
+        self.edicao = None  # os campos dos limites, enquanto abertos (limites_do_eixo.py)
         self._medidor = MedidorDeTexto()
         if not categorias:
             self.setToolTip(self.tr("Duplo clique: digitar os limites do eixo"))
-        self.enableAutoSIPrefix(True)            # o setRange chama o updateAutoSIPrefix (o daqui)
+        self.enableAutoSIPrefix(True)  # o setRange chama o updateAutoSIPrefix (o daqui)
         self.aplicar_tema(aparencia().tema)
 
     def aplicar_tema(self, t: Tema) -> None:
@@ -114,8 +116,11 @@ class EixoDoTema(pg.AxisItem):
         mudado). O rótulo volta à cor do eixo: quem o pinta com a cor de um traço o pinta de novo depois."""
         self.setPen(pg.mkPen(t.borda_forte))
         self.setTextPen(pg.mkPen(t.eixo))
-        self.setTickFont(fonte_da_interface(TAMANHOS["legenda"]) if getattr(self, "categorias", False)
-                         else fonte_mono(TAMANHOS["legenda"]))
+        self.setTickFont(
+            fonte_da_interface(TAMANHOS["legenda"])
+            if getattr(self, "categorias", False)
+            else fonte_mono(TAMANHOS["legenda"])
+        )
         self.updateAutoSIPrefix()
 
     def definir_rotulo(self, texto: str, unidade: str = "", cor: str | None = None) -> None:
@@ -147,10 +152,10 @@ class EixoDoTema(pg.AxisItem):
         if self.labelUnits and _prefixos_nos_eixos and not self.logMode and aceita_prefixos(self.labelUnits):
             expoente = expoente_de_engenharia(max(abs(self.range[0]), abs(self.range[1])), self.expoente_maximo)
         prefixo = PREFIXO_DO_EXPOENTE[expoente]
-        if prefixo != self.labelUnitPrefix or self.autoSIPrefixScale != 10.0 ** -expoente:
-            self.autoSIPrefixScale = 10.0 ** -expoente
+        if prefixo != self.labelUnitPrefix or self.autoSIPrefixScale != 10.0**-expoente:
+            self.autoSIPrefixScale = 10.0**-expoente
             self.labelUnitPrefix = prefixo
-            self._updateLabel()                  # o rótulo novo, e o eixo redesenhado
+            self._updateLabel()  # o rótulo novo, e o eixo redesenhado
         else:
             self.picture = None
             self.update()
@@ -158,8 +163,12 @@ class EixoDoTema(pg.AxisItem):
     def mouseClickEvent(self, evento) -> None:
         """O duplo clique (o botão esquerdo) abre os campos dos limites; o resto vai para a caixa, como no
         PyQtGraph (o clique simples, o menu do botão direito)."""
-        if (evento.double() and evento.button() == Qt.MouseButton.LeftButton and not self.categorias
-                and self.linkedView() is not None):
+        if (
+            evento.double()
+            and evento.button() == Qt.MouseButton.LeftButton
+            and not self.categorias
+            and self.linkedView() is not None
+        ):
             evento.accept()
             editar_os_limites(self, evento.pos())
             return
@@ -183,8 +192,9 @@ class EixoDoTema(pg.AxisItem):
     def linkedViewChanged(self, view, newRange=None):
         if self.conversao != (1.0, 0.0):
             k, c = self.conversao
-            v0, v1 = view.viewRange()[1 if self.orientation in ("left", "right") else 0] if newRange is None \
-                else newRange
+            v0, v1 = (
+                view.viewRange()[1 if self.orientation in ("left", "right") else 0] if newRange is None else newRange
+            )
             newRange = ((v0 - c) / k, (v1 - c) / k)
         super().linkedViewChanged(view, newRange)
 
@@ -239,14 +249,14 @@ def rotulo_logaritmico(expoente: float) -> str:
     3·10³…), e as do fim da década se sobrepõem."""
     if not math.isfinite(expoente):
         return ""
-    valor = 10.0 ** expoente
+    valor = 10.0**expoente
     decada = math.floor(expoente + 1e-9)
-    mantissa = valor / 10.0 ** decada
+    mantissa = valor / 10.0**decada
     if min(abs(mantissa - m) for m in (1.0, 2.0, 5.0, 10.0)) > 1e-6 * mantissa:
         return ""
     for potencia, prefixo in _PREFIXOS_DO_LOG:
-        if valor >= 10.0 ** potencia * (1 - 1e-9):
-            return f"{valor / 10.0 ** potencia:.6g}{prefixo}"
+        if valor >= 10.0**potencia * (1 - 1e-9):
+            return f"{valor / 10.0**potencia:.6g}{prefixo}"
     return f"{valor:.3g}"
 
 
@@ -321,7 +331,7 @@ class GradeDoTema(pg.GraphicsObject):
             # As linhas nas marcas dos eixos, que podem ser as de um traço de escala própria.
             marcas_x = kx * marcas_principais(self._eixo_x, (x0 - cx) / kx, (x1 - cx) / kx, vb.width()) + cx
             marcas_y = ky * marcas_principais(self._eixo_y, (y0 - cy) / ky, (y1 - cy) / ky, vb.height()) + cy
-            self._linhas = ([QLineF(x, y0, x, y1) for x in marcas_x] + [QLineF(x0, y, x1, y) for y in marcas_y])
+            self._linhas = [QLineF(x, y0, x, y1) for x in marcas_x] + [QLineF(x0, y, x1, y) for y in marcas_y]
         return self._linhas
 
     def paint(self, p: QPainter, *args) -> None:
@@ -340,13 +350,13 @@ class CaixaDaFaixa(CaixaComEscalas):
     """``clicada(x, y, modificadores)``: um clique simples, nas unidades da vista."""
 
     clicada = Signal(float, float, object)
-    centroPedido = Signal(float, float)             # o clique rápido do meio: onde foi
+    centroPedido = Signal(float, float)  # o clique rápido do meio: onde foi
     arrastoComAlt = Signal(float, float, float, str)  # Alt + arrastar: x e y do começo, x de agora, a fase (TR-07)
 
     def __init__(self):
         super().__init__(enableMenu=False)
-        self.setMouseEnabled(x=True, y=False)          # arrastar anda no tempo; o Y fica onde está
-        self._com_alt = False                          # um Alt + arrastar em curso (o Alt pode ser solto no meio)
+        self.setMouseEnabled(x=True, y=False)  # arrastar anda no tempo; o Y fica onde está
+        self._com_alt = False  # um Alt + arrastar em curso (o Alt pode ser solto no meio)
         self.aplicar_tema(aparencia().tema)
 
     def aplicar_tema(self, t: Tema) -> None:
@@ -368,7 +378,7 @@ class CaixaDaFaixa(CaixaComEscalas):
         traz o maior dos dois, e o zoom não depende da direção em que ele veio."""
         modificadores = evento.modifiers()
         passo = evento.delta() / 120.0
-        fator = FATOR_DA_RODA ** -passo
+        fator = FATOR_DA_RODA**-passo
         centro = self.mapSceneToView(evento.scenePos())
         if axis is None and modificadores & Qt.KeyboardModifier.AltModifier:
             self.scaleBy(x=fator, y=fator, center=centro)
@@ -404,9 +414,11 @@ class CaixaDaFaixa(CaixaComEscalas):
         self.translateBy(y=zero - (y0 + y1) / 2)
 
     def mouseDragEvent(self, evento, axis=None):
-        if axis is None and evento.button() == Qt.MouseButton.LeftButton and (
-                self._com_alt or (evento.isStart() and evento.modifiers()
-                                                     & Qt.KeyboardModifier.AltModifier)):
+        if (
+            axis is None
+            and evento.button() == Qt.MouseButton.LeftButton
+            and (self._com_alt or (evento.isStart() and evento.modifiers() & Qt.KeyboardModifier.AltModifier))
+        ):
             # Alt + arrastar um traço o anda no tempo (quem ouve decide qual traço e muda o deslocamento dele).
             evento.accept()
             comeco = self.mapSceneToView(evento.buttonDownScenePos())

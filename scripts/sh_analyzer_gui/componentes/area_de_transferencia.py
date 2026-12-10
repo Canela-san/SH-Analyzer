@@ -17,7 +17,7 @@ import shiboken6
 from PySide6.QtCore import QByteArray, QMimeData
 from PySide6.QtGui import QGuiApplication, QImage
 
-_nosso: int | None = None          # o ponteiro C++ do QMimeData que o aplicativo pôs
+_nosso: int | None = None  # o ponteiro C++ do QMimeData que o aplicativo pôs
 _registrado = False
 
 

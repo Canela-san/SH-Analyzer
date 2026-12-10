@@ -45,11 +45,11 @@ from supraharmonicos.constantes import DURACAO_TRANSITORIO_FAIXA_S
 ASM = Path(__file__).resolve().parents[2] / "firmware" / "spi_core.asm"
 
 
-CMD_CANAIS_LIGADOS = 0x0500       # escrita de 0 no registrador 02h (canais desligados): todos ligados
-CMD_FORMATO_SDO = 0x0700          # escrita de 0 no registrador 03h (formato do SDO, daisy chain, alarme)
-CMD_AUTO_SEQ_EN = 0x0300          # escrita no registrador 01h (AUTO_SEQ_EN)
-CMD_AUTO_RST = 0xA000             # comando AUTO_RST (varredura automática)
-CMD_RANGE_SEL_CANAL0 = 0x0B00     # escrita no registrador 05h (RANGE_SEL0); canal N soma N * 0x200
+CMD_CANAIS_LIGADOS = 0x0500  # escrita de 0 no registrador 02h (canais desligados): todos ligados
+CMD_FORMATO_SDO = 0x0700  # escrita de 0 no registrador 03h (formato do SDO, daisy chain, alarme)
+CMD_AUTO_SEQ_EN = 0x0300  # escrita no registrador 01h (AUTO_SEQ_EN)
+CMD_AUTO_RST = 0xA000  # comando AUTO_RST (varredura automática)
+CMD_RANGE_SEL_CANAL0 = 0x0B00  # escrita no registrador 05h (RANGE_SEL0); canal N soma N * 0x200
 
 
 def comando_range(canal: int, codigo: int) -> int:
@@ -64,7 +64,7 @@ def configuracao(mascara: int, range_sel: int | None = 0, max_transacoes: int = 
     palavras = [t.palavra16 for t in pru.transacoes]
     assert CMD_AUTO_RST in palavras, "o assembly não chegou a enviar o AUTO_RST"
     assert palavras[:2] == [CMD_CANAIS_LIGADOS, CMD_FORMATO_SDO]
-    return palavras[2: palavras.index(CMD_AUTO_RST) + 1]
+    return palavras[2 : palavras.index(CMD_AUTO_RST) + 1]
 
 
 def nibbles(**codigos: int) -> int:
@@ -85,7 +85,11 @@ def test_offsets_usados_pelo_simulador_batem_com_o_assembly():
 def test_sem_faixa_pedida_todos_os_canais_ficam_na_faixa_padrao():
     """range_sel = 0 (compatível com o comportamento histórico): AUTO_SEQ_EN, RANGE_SEL = 0 de cada canal, AUTO_RST."""
     assert configuracao(0b00000011, 0) == [
-        CMD_AUTO_SEQ_EN | 0b11, comando_range(0, 0), comando_range(1, 0), CMD_AUTO_RST]
+        CMD_AUTO_SEQ_EN | 0b11,
+        comando_range(0, 0),
+        comando_range(1, 0),
+        CMD_AUTO_RST,
+    ]
 
 
 def test_faixa_por_canal_vai_para_o_registrador_do_proprio_canal():
@@ -96,13 +100,13 @@ def test_faixa_por_canal_vai_para_o_registrador_do_proprio_canal():
 def test_canal_7_usa_o_ultimo_nibble_e_o_ultimo_registrador():
     palavras = configuracao(0b10000001, nibbles(c0=1, c7=2))
     assert palavras == [CMD_AUTO_SEQ_EN | 0b10000001, comando_range(0, 1), comando_range(7, 2), CMD_AUTO_RST]
-    assert comando_range(7, 2) == 0x1902          # registrador 0Ch: (0x0C << 9) | 0x100 | 2
+    assert comando_range(7, 2) == 0x1902  # registrador 0Ch: (0x0C << 9) | 0x100 | 2
 
 
 @pytest.mark.parametrize("mascara", [0b00000001, 0b00000010, 0b01010101, 0b11111111, 0b10000000])
 def test_um_comando_de_faixa_por_canal_habilitado_em_ordem_crescente(mascara):
     canais = [c for c in range(8) if mascara >> c & 1]
-    codigos = {f"c{c}": 1 + (c % 2) for c in canais}              # 1 e 2 alternados: nenhum é o padrão
+    codigos = {f"c{c}": 1 + (c % 2) for c in canais}  # 1 e 2 alternados: nenhum é o padrão
     palavras = configuracao(mascara, nibbles(**codigos))
     esperado = [CMD_AUTO_SEQ_EN | mascara] + [comando_range(c, 1 + (c % 2)) for c in canais] + [CMD_AUTO_RST]
     assert palavras == esperado
@@ -129,7 +133,7 @@ def test_comandos_de_configuracao_tem_24_ciclos_de_sclk_e_o_auto_rst_32(bits):
     for palavra, ciclos in por_palavra.items():
         if palavra == CMD_AUTO_RST:
             assert ciclos == 32
-        elif palavra & 0x0100:                                       # escrita em registrador de programa
+        elif palavra & 0x0100:  # escrita em registrador de programa
             assert ciclos == 24, hex(palavra)
 
 
@@ -155,7 +159,7 @@ def test_depois_da_configuracao_o_laco_principal_grava_amostras_na_ddr():
     assert pru.escritas_ddr, "nenhuma amostra gravada na DDR"
     assert all(valor == 0xABCD for _, valor in pru.escritas_ddr[:8])
     enderecos = [e for e, _ in pru.escritas_ddr[:8]]
-    assert enderecos == [0x9F000000 + 2 * i for i in range(8)]       # amostras de 16 bits, consecutivas
+    assert enderecos == [0x9F000000 + 2 * i for i in range(8)]  # amostras de 16 bits, consecutivas
 
 
 def test_cabe_na_imem_da_pru_com_folga_para_o_codigo_c():
@@ -173,13 +177,19 @@ def test_nenhum_desvio_condicional_passa_do_alcance_do_qb():
 # --------------------------------------------------------------------------------------
 # Laço principal: grade de tempo das amostras e detectores de integridade (revisão out/2026)
 # --------------------------------------------------------------------------------------
-CONFIG_1CANAL = 5               # transações de configuração com 1 canal: 02h, 03h, AUTO_SEQ_EN, RANGE_SEL e AUTO_RST
-PERIODO = 2000                  # 100 kS/s a 200 MHz
-BUFFER = 12                     # amostras por buffer nos testes: > 7, os eventos de troca, e com amostras comuns
+CONFIG_1CANAL = 5  # transações de configuração com 1 canal: 02h, 03h, AUTO_SEQ_EN, RANGE_SEL e AUTO_RST
+PERIODO = 2000  # 100 kS/s a 200 MHz
+BUFFER = 12  # amostras por buffer nos testes: > 7, os eventos de troca, e com amostras comuns
 
 
-def pru_laco(buffer: int = BUFFER, periodo: int = PERIODO, adc: ModeloADC | None = None, atrasos=None,
-             latencias: Latencias | None = None, modo_spi: int = 0) -> PRU:
+def pru_laco(
+    buffer: int = BUFFER,
+    periodo: int = PERIODO,
+    adc: ModeloADC | None = None,
+    atrasos=None,
+    latencias: Latencias | None = None,
+    modo_spi: int = 0,
+) -> PRU:
     """PRU com 1 canal e buffers de ``buffer`` amostras, pedidos como o ARM pede (``amostras_por_buffer``, desde o
     protocolo 6; o máximo, 1.048.576, é inviável de simular inteiro)."""
     mem = memoria_configurada(0b10, 0, periodo_ticks=periodo)
@@ -205,8 +215,8 @@ def test_grade_de_tempo_continua_na_troca_de_buffer_e_no_comeco():
     seguinte saía ~1400 ciclos atrasada (+0,697 amostra a 100 kS/s, medido nas 57 trocas da captura T7c). E o
     zero antes da configuração fazia as primeiras amostras de toda captura saírem mais rápido que o pedido."""
     pru = pru_laco()
-    pru.executar(max_transacoes=CONFIG_1CANAL + 3 * BUFFER + 6)   # 3 trocas de buffer no meio, com os eventos
-    assert set(intervalos(pru)) == {PERIODO}, intervalos(pru)   # exato: até 21/10/2026, 0 a 2 ciclos de jitter
+    pru.executar(max_transacoes=CONFIG_1CANAL + 3 * BUFFER + 6)  # 3 trocas de buffer no meio, com os eventos
+    assert set(intervalos(pru)) == {PERIODO}, intervalos(pru)  # exato: até 21/10/2026, 0 a 2 ciclos de jitter
 
 
 def test_rebase_do_contador_mantem_a_grade_e_evita_a_trava_em_2_elevado_a_32():
@@ -218,7 +228,7 @@ def test_rebase_do_contador_mantem_a_grade_e_evita_a_trava_em_2_elevado_a_32():
     varredura T7e de 21/10/2026."""
     pru = pru_laco(buffer=1 << 20)
     pru.executar(max_transacoes=CONFIG_1CANAL + 3)
-    salto = (1 << 31) - 5_000                                 # o contador e o alvo andam juntos, como no tempo real
+    salto = (1 << 31) - 5_000  # o contador e o alvo andam juntos, como no tempo real
     pru.base_contador -= salto
     pru.regs[17] = (pru.regs[17] + salto) & MASCARA32
     pru.executar(max_transacoes=CONFIG_1CANAL + 12)
@@ -227,11 +237,11 @@ def test_rebase_do_contador_mantem_a_grade_e_evita_a_trava_em_2_elevado_a_32():
 
 
 def test_taxa_acima_do_que_o_laco_alcanca_conta_amostras_atrasadas_e_nao_trava():
-    pru = pru_laco(periodo=500)                               # 400 kS/s: o quadro leva ~600 ciclos
+    pru = pru_laco(periodo=500)  # 400 kS/s: o quadro leva ~600 ciclos
     pru.executar(max_transacoes=CONFIG_1CANAL + BUFFER + 6)
     # publicado no evento 4 depois da 1ª troca (amostra 13): todas atrasadas menos a 1ª, que sai na hora
     assert contador(pru, OFFSET_AMOSTRAS_ATRASADAS) == BUFFER + 4 - 1
-    assert max(intervalos(pru)) < 700                         # sai o mais rápido que dá, sem esperas absurdas
+    assert max(intervalos(pru)) < 700  # sai o mais rápido que dá, sem esperas absurdas
     # o pior atraso, em ciclos, também é publicado: cresce até passar de 1 período, quando a grade recomeça
     assert 500 < contador(pru, OFFSET_ATRASO_MAXIMO) < 2 * 500
 
@@ -242,10 +252,10 @@ def test_amostra_atrasada_por_pouco_volta_para_a_grade():
     padrão de 3/1/3, o quadro de 609 deixaria folga para absorvê-los)."""
     pru = pru_laco(buffer=1 << 20, atrasos=(200, 100, 100))
     pru.executar(max_transacoes=CONFIG_1CANAL + 3)
-    pru.base_contador -= 1_000                                # a PRU "perdeu" 1000 ciclos (meio período)
+    pru.base_contador -= 1_000  # a PRU "perdeu" 1000 ciclos (meio período)
     pru.executar(max_transacoes=CONFIG_1CANAL + 8)
-    assert contador(pru, OFFSET_AMOSTRAS_ATRASADAS) == 0      # só é publicado na troca de buffer...
-    assert pru.regs[6] == 1                                   # ...mas foi contada
+    assert contador(pru, OFFSET_AMOSTRAS_ATRASADAS) == 0  # só é publicado na troca de buffer...
+    assert pru.regs[6] == 1  # ...mas foi contada
     d = intervalos(pru)
     # a atrasada sai assim que a transação anterior acaba; a seguinte já cai no ponto da grade de antes
     assert d[2] < PERIODO - 500 and d[2] + d[3] == 2 * PERIODO - 1_000
@@ -255,7 +265,7 @@ def test_amostra_atrasada_por_pouco_volta_para_a_grade():
 def test_buffer_que_o_arm_nao_esvaziou_conta_como_sobrescrito():
     """Sem ninguém limpando buffer_N_ready (um ARM que parou), cada troca depois da 1ª reescreve dados não gravados."""
     pru = pru_laco()
-    pru.executar(max_transacoes=CONFIG_1CANAL + 3 * BUFFER + 6)   # 3 trocas: 0->1 (o 1 nunca foi cheio), 1->0, 0->1
+    pru.executar(max_transacoes=CONFIG_1CANAL + 3 * BUFFER + 6)  # 3 trocas: 0->1 (o 1 nunca foi cheio), 1->0, 0->1
     assert contador(pru, OFFSET_BUFFERS_SOBRESCRITOS) == 2
 
 
@@ -263,16 +273,16 @@ def test_com_o_arm_esvaziando_os_buffers_nao_ha_sobrescrita():
     pru = pru_laco()
     for n in range(CONFIG_1CANAL + 1, CONFIG_1CANAL + 3 * BUFFER + 6):
         pru.executar(max_transacoes=n)
-        for offset in (OFFSET_BUFFER_0_READY, OFFSET_BUFFER_1_READY):     # o ARM copiou e liberou
+        for offset in (OFFSET_BUFFER_0_READY, OFFSET_BUFFER_1_READY):  # o ARM copiou e liberou
             pru.escrever_mem(ENDERECO_SHARED_RAM + offset, 0, 4)
     assert contador(pru, OFFSET_BUFFERS_SOBRESCRITOS) == 0 and contador(pru, OFFSET_AMOSTRAS_ATRASADAS) == 0
 
 
 def test_preambulo_diferente_de_zero_e_contado():
     """O SDO fica em 0 nas 15 primeiras bordas (datasheet 8.4.1.1.4); um 1 ali é ruído na linha."""
-    adc = ModeloADC(0x1234, ruido_no_quadro={CONFIG_1CANAL + 1, CONFIG_1CANAL + 3})    # 2ª e 4ª amostras
+    adc = ModeloADC(0x1234, ruido_no_quadro={CONFIG_1CANAL + 1, CONFIG_1CANAL + 3})  # 2ª e 4ª amostras
     pru = pru_laco(adc=adc)
-    pru.executar(max_transacoes=CONFIG_1CANAL + BUFFER + 6)   # publicado no evento 4 depois da troca
+    pru.executar(max_transacoes=CONFIG_1CANAL + BUFFER + 6)  # publicado no evento 4 depois da troca
     assert contador(pru, OFFSET_QUADROS_PREAMBULO_RUIM) == 2
     assert all(v == 0x1234 for _, v in pru.escritas_ddr[:4])  # o dado é gravado do mesmo jeito (só é contado)
 
@@ -303,14 +313,14 @@ def test_atrasos_de_cs_antigos_mantem_a_transacao_validada_em_hardware():
 def test_atrasos_de_cs_configuraveis_encurtam_a_transacao():
     pru = pru_laco(atrasos=(20, 10, 10))
     pru.executar(max_transacoes=CONFIG_1CANAL + 3)
-    assert duracao_transacao(pru) == 1165 - 2 * (180 + 90)    # setup e hold ficam com o CS baixo (2 ciclos/iteração)
+    assert duracao_transacao(pru) == 1165 - 2 * (180 + 90)  # setup e hold ficam com o CS baixo (2 ciclos/iteração)
     assert set(intervalos(pru)) == {PERIODO}
 
 
 # --------------------------------------------------------------------------------------
 # Grade exata (22/10/2026): espera de precisão, folga publicada e rebase autocalibrado
 # --------------------------------------------------------------------------------------
-PERIODO_312K = 640              # 312,5 kS/s, a taxa padrão
+PERIODO_312K = 640  # 312,5 kS/s, a taxa padrão
 
 # Hipóteses de latência da PRU de verdade: o LBBO lê o contador em algum ciclo dele, o zero do contador vale algum
 # tempo depois do SBBO começar. A grade não pode depender de nenhuma delas. A última é a calibrada na placa (F12).
@@ -334,18 +344,20 @@ def saltar_para_perto_do_rebase(pru: PRU, faltam: int) -> None:
     pru.regs[17] = (pru.regs[17] + salto) & MASCARA32
 
 
-@pytest.mark.parametrize("lat", LATENCIAS, ids=lambda lat: f"L{lat.leitura}a{lat.amostra_leitura}E{lat.escrita}e{lat.efeito_escrita}")
+@pytest.mark.parametrize(
+    "lat", LATENCIAS, ids=lambda lat: f"L{lat.leitura}a{lat.amostra_leitura}E{lat.escrita}e{lat.efeito_escrita}"
+)
 def test_grade_exata_com_latencias_de_memoria_troca_e_rebase(lat):
     """Toda descida do CS, um período depois da anterior, AO CICLO: na troca de buffer, nos eventos que a seguem e no
     rebase do contador -- este com a calibração medida pela própria PRU, qualquer que seja a latência."""
     pru = pru_laco(periodo=PERIODO_312K, latencias=lat)
     pru.executar(max_transacoes=CONFIG_1CANAL + 6)
-    saltar_para_perto_do_rebase(pru, 3_000)                   # o rebase vem em ~5 amostras, no meio dos eventos
+    saltar_para_perto_do_rebase(pru, 3_000)  # o rebase vem em ~5 amostras, no meio dos eventos
     pru.executar(max_transacoes=CONFIG_1CANAL + 3 * BUFFER)
     assert pru.ler_mem(ENDERECO_CONTADOR_CICLOS, 4) < 1 << 31, "o rebase não aconteceu"
     assert set(intervalos(pru)) == {PERIODO_312K}, intervalos(pru)
     assert contador(pru, OFFSET_AMOSTRAS_ATRASADAS) == 0
-    assert contador(pru, OFFSET_CICLOS_REBASE) == 2 + lat.leitura + lat.escrita   # LBBO + SBBO, medidos pela PRU
+    assert contador(pru, OFFSET_CICLOS_REBASE) == 2 + lat.leitura + lat.escrita  # LBBO + SBBO, medidos pela PRU
 
 
 @pytest.mark.parametrize("amostra", range(BUFFER + 1))
@@ -366,7 +378,7 @@ def test_rebase_com_a_constante_antiga_deslocaria_a_grade():
     lat = Latencias(leitura=2, amostra_leitura=1, escrita=1, efeito_escrita=2)
     pru = pru_laco(buffer=1 << 20, periodo=PERIODO_312K, latencias=lat)
     pru.executar(max_transacoes=CONFIG_1CANAL + 3)
-    pru.regs[29] = 1                                          # finge a calibração de antes (2 = recuo v + 2, com u = 1)
+    pru.regs[29] = 1  # finge a calibração de antes (2 = recuo v + 2, com u = 1)
     saltar_para_perto_do_rebase(pru, 3_000)
     pru.executar(max_transacoes=CONFIG_1CANAL + 12)
     assert set(intervalos(pru)) != {PERIODO_312K}
@@ -448,15 +460,21 @@ def test_eventos_da_troca_em_ordem_buffer_pronto_primeiro():
     pru = pru_laco(periodo=PERIODO_312K, adc=ModeloADC(0x1234, ruido_no_quadro={CONFIG_1CANAL + 2}))
     pronto = ENDERECO_SHARED_RAM + OFFSET_BUFFER_0_READY
     vistos = []
-    for k in range(BUFFER, BUFFER + 7):                       # k amostras completas (o trabalho da k-ésima ainda não)
+    for k in range(BUFFER, BUFFER + 7):  # k amostras completas (o trabalho da k-ésima ainda não)
         pru.executar(max_transacoes=CONFIG_1CANAL + k + 1)
-        vistos.append((pru.ler_mem(pronto, 4), contador(pru, 4), contador(pru, OFFSET_QUADROS_PREAMBULO_RUIM),
-                       contador(pru, OFFSET_FOLGA_MINIMA)))
+        vistos.append(
+            (
+                pru.ler_mem(pronto, 4),
+                contador(pru, 4),
+                contador(pru, OFFSET_QUADROS_PREAMBULO_RUIM),
+                contador(pru, OFFSET_FOLGA_MINIMA),
+            )
+        )
     # vistos[i]: BUFFER + 1 + i amostras completas; o trabalho depois da amostra BUFFER + j (o evento j) já rodou se j <= i
-    assert [v[0] for v in vistos] == [0, 1, 1, 1, 1, 1, 1]   # buffer_0_ready: no evento 1
-    assert [v[1] for v in vistos] == [0, 0, 1, 1, 1, 1, 1]   # active_buffer = 1: no evento 2
-    assert [v[2] for v in vistos] == [0, 0, 0, 0, 1, 1, 1]   # contadores: no evento 4
-    assert vistos[4][3] == PERIODO_312K and vistos[5][3] < PERIODO_312K     # folga: no evento 5
+    assert [v[0] for v in vistos] == [0, 1, 1, 1, 1, 1, 1]  # buffer_0_ready: no evento 1
+    assert [v[1] for v in vistos] == [0, 0, 1, 1, 1, 1, 1]  # active_buffer = 1: no evento 2
+    assert [v[2] for v in vistos] == [0, 0, 0, 0, 1, 1, 1]  # contadores: no evento 4
+    assert vistos[4][3] == PERIODO_312K and vistos[5][3] < PERIODO_312K  # folga: no evento 5
 
 
 @pytest.mark.parametrize("buffer", [8, 12, 37])
@@ -465,7 +483,7 @@ def test_o_tamanho_do_buffer_vem_do_arm(buffer):
     no evento 1 depois da amostra ``buffer``, com as amostras na DDR, e o 1 depois de mais ``buffer``."""
     pru = pru_laco(buffer=buffer, periodo=PERIODO_312K, adc=ModeloADC(0x1234))
     pronto_0, pronto_1 = (ENDERECO_SHARED_RAM + o for o in (OFFSET_BUFFER_0_READY, OFFSET_BUFFER_1_READY))
-    pru.executar(max_transacoes=CONFIG_1CANAL + buffer + 1)        # a amostra buffer + 1 (o evento 1) ainda não rodou
+    pru.executar(max_transacoes=CONFIG_1CANAL + buffer + 1)  # a amostra buffer + 1 (o evento 1) ainda não rodou
     assert pru.ler_mem(pronto_0, 4) == 0
     pru.executar(max_transacoes=CONFIG_1CANAL + buffer + 2)
     assert pru.ler_mem(pronto_0, 4) == 1 and pru.ler_mem(pronto_1, 4) == 0
@@ -505,7 +523,7 @@ def test_latencias_da_placa_preveem_a_folga_do_firmware_novo():
 
 def tempos_cs_alto(pru: PRU) -> list[int]:
     sobe = pru.instantes_cs_sobe[CONFIG_1CANAL:]
-    desce = pru.instantes_cs[CONFIG_1CANAL + 1:]
+    desce = pru.instantes_cs[CONFIG_1CANAL + 1 :]
     return [d - s for s, d in zip(sobe, desce)]
 
 
@@ -532,7 +550,10 @@ def test_auto_rst_sai_do_mesmo_corpo_da_configuracao_e_libera_a_imem():
     pru = PRU(ASM, memoria_configurada(0b1))
     assert pru.total_instrucoes < 1850
     texto = ASM.read_text(encoding="utf-8")
-    assert texto.count("LDI r7, 0xA000") == 1 and "0xA000" not in texto.replace("LDI r7, 0xA000", "").split("cfg_auto_rst")[0]
+    assert (
+        texto.count("LDI r7, 0xA000") == 1
+        and "0xA000" not in texto.replace("LDI r7, 0xA000", "").split("cfg_auto_rst")[0]
+    )
 
 
 # --------------------------------------------------------------------------------------
@@ -556,7 +577,7 @@ def test_spi_rapido_le_a_palavra_certa_nas_tres_fases(modo, palavra):
     pru = pru_rapido(modo, palavra)
     pru.executar(max_transacoes=CONFIG_1CANAL + 4)
     assert [v for _, v in pru.escritas_ddr[:3]] == [palavra] * 3
-    assert pru.regs[0] == 0 and pru.regs[3] == 0                # nenhuma divergência entre as fases
+    assert pru.regs[0] == 0 and pru.regs[3] == 0  # nenhuma divergência entre as fases
 
 
 def test_spi_rapido_tem_bits_de_13_ciclos_e_cs_baixo_mais_curto():
@@ -578,28 +599,28 @@ def test_spi_rapido_mantem_a_grade_a_400_ks_com_as_latencias_da_placa():
     assert set(intervalos(pru)) == {PERIODO_400K}
     assert pru.regs[6] == 0 and pru.regs[12] == 22
     padrao = executar_com_arm(pru_laco(periodo=PERIODO_400K, latencias=LATENCIAS_PRU_REAL))
-    assert padrao.regs[6] > 0                                   # o SPI padrão não chega a 400 kS/s
+    assert padrao.regs[6] > 0  # o SPI padrão não chega a 400 kS/s
 
 
 def test_divergencias_medem_a_margem_do_sdo_sem_osciloscopio():
     """O caminho de volta do SDO decide qual fase acerta: longo demais, a A lê o bit anterior; curto demais, a C (e,
     mais curto ainda, a B) lê o seguinte. A fase gravada é a pedida, e as divergências contam os quadros."""
-    longo = pru_rapido(MODO_RAPIDO_B, 0xABCD, atraso=13)        # ~65 ns: a A (11) ainda não vê o bit
+    longo = pru_rapido(MODO_RAPIDO_B, 0xABCD, atraso=13)  # ~65 ns: a A (11) ainda não vê o bit
     longo.executar(max_transacoes=CONFIG_1CANAL + 6)
     assert [v for _, v in longo.escritas_ddr[:4]] == [0xABCD] * 4
     assert longo.regs[0] >= 4 and longo.regs[3] == 0
-    curto = pru_rapido(MODO_RAPIDO_B, 0xABCD, atraso=4)         # ~20 ns: a C (13 + 4) já vê o bit seguinte
+    curto = pru_rapido(MODO_RAPIDO_B, 0xABCD, atraso=4)  # ~20 ns: a C (13 + 4) já vê o bit seguinte
     curto.executar(max_transacoes=CONFIG_1CANAL + 6)
     assert [v for _, v in curto.escritas_ddr[:4]] == [0xABCD] * 4
     assert curto.regs[0] == 0 and curto.regs[3] >= 4
-    errado = pru_rapido(MODO_RAPIDO_C, 0xABCD, atraso=4)        # gravando a C nesse caso: o dado sai deslocado
+    errado = pru_rapido(MODO_RAPIDO_C, 0xABCD, atraso=4)  # gravando a C nesse caso: o dado sai deslocado
     errado.executar(max_transacoes=CONFIG_1CANAL + 4)
     assert errado.escritas_ddr[0][1] != 0xABCD and errado.regs[3] > 0
 
 
 def test_divergencias_sao_publicadas_depois_da_troca():
     pru = pru_rapido(MODO_RAPIDO_B, 0xABCD, atraso=13, periodo=PERIODO_312K)
-    pru.executar(max_transacoes=CONFIG_1CANAL + BUFFER + 8)     # a troca e os 7 eventos
+    pru.executar(max_transacoes=CONFIG_1CANAL + BUFFER + 8)  # a troca e os 7 eventos
     assert contador(pru, OFFSET_DIVERGENCIAS_FASE_A) >= BUFFER and contador(pru, OFFSET_DIVERGENCIAS_FASE_C) == 0
 
 
@@ -637,7 +658,6 @@ def test_modo_padrao_com_o_caminho_do_sdo_da_placa_le_certo():
         assert pru.escritas_ddr[0][1] == 0xABCD, atraso
 
 
-
 # --------------------------------------------------------------------------------------
 # [11/11/2026] A 1ª amostra espera o ADC acomodar depois da configuração (o transitório de troca de faixa)
 # --------------------------------------------------------------------------------------
@@ -655,26 +675,28 @@ def test_a_primeira_amostra_espera_o_adc_acomodar_depois_da_troca_de_faixa(perio
     mem[ENDERECO_SHARED_RAM + OFFSET_MODO_SPI] = MODO_RAPIDO_B
     pru = PRU(ASM, mem)
     canais = bin(mascara).count("1")
-    configuracao_ = 3 + canais + 1                     # 02h, 03h, AUTO_SEQ_EN, um RANGE_SEL por canal e o AUTO_RST
+    configuracao_ = 3 + canais + 1  # 02h, 03h, AUTO_SEQ_EN, um RANGE_SEL por canal e o AUTO_RST
     pru.executar(max_transacoes=configuracao_ + 3)
     assert pru.transacoes[configuracao_ - 1].palavra16 == CMD_AUTO_RST
     fim_da_ultima_faixa = pru.instantes_cs_sobe[configuracao_ - 2]
     primeira_amostra = pru.instantes_cs[configuracao_]
     assert (primeira_amostra - fim_da_ultima_faixa) * CICLO_S >= 5 * DURACAO_TRANSITORIO_FAIXA_S
     # ... e a grade começa certa depois dela: um período entre a 1ª amostra e as seguintes.
-    assert {b - a for a, b in zip(pru.instantes_cs[configuracao_:], pru.instantes_cs[configuracao_ + 1:])} == {periodo}
+    assert {b - a for a, b in zip(pru.instantes_cs[configuracao_:], pru.instantes_cs[configuracao_ + 1 :])} == {periodo}
 
 
 def test_o_atalho_do_simulador_nas_esperas_nao_muda_nenhum_instante():
     """O simulador adianta os laços de espera (SUB/QBNE) de uma vez. Passo a passo, sem o atalho, todo CS desce e
     sobe nos mesmos ciclos e a memória fica igual."""
+
     def rodar(atalho: bool) -> PRU:
         mem = memoria_configurada(0b101, nibbles(c0=2, c2=1), periodo_ticks=PERIODO)
-        for k, valor in enumerate((20, 10, 12)):          # esperas de CS que também passam pelos laços
+        for k, valor in enumerate((20, 10, 12)):  # esperas de CS que também passam pelos laços
             mem[ENDERECO_SHARED_RAM + OFFSET_ATRASO_CS_SETUP + 4 * k] = valor
         pru = PRU(ASM, mem, atalho_nas_esperas=atalho)
         pru.executar(max_transacoes=6 + 8)
         return pru
+
     com, sem = rodar(True), rodar(False)
     assert com.instantes_cs == sem.instantes_cs and com.instantes_cs_sobe == sem.instantes_cs_sobe
     assert com.ciclo == sem.ciclo and com.memoria == sem.memoria and com.regs == sem.regs

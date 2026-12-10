@@ -16,15 +16,20 @@ from supraharmonicos.sonda import (
     resolver_perfil_canal,
 )
 
-FREQS = np.array([100, 150, 220, 330, 470, 680, 1000, 1500, 2200, 3300, 4700, 6800,
-                  10000, 15000, 22000, 33000, 47000, 68000, 80000], dtype=float)
+FREQS = np.array(
+    [100, 150, 220, 330, 470, 680, 1000, 1500, 2200, 3300, 4700, 6800, 10000, 15000, 22000, 33000, 47000, 68000, 80000],
+    dtype=float,
+)
 
 
 def escrever_perfil(caminho, **extra):
-    d = {"id": caminho.stem, "tipo": "resposta_frequencia",
-         "pontos": [{"freq_hz": float(f), "ganho": float(planta_h(f))} for f in FREQS]}
+    d = {
+        "id": caminho.stem,
+        "tipo": "resposta_frequencia",
+        "pontos": [{"freq_hz": float(f), "ganho": float(planta_h(f))} for f in FREQS],
+    }
     d.update(extra)
-    caminho.write_text(json.dumps(d), encoding="utf-8")   # json.dumps escreve NaN/Infinity se pedido
+    caminho.write_text(json.dumps(d), encoding="utf-8")  # json.dumps escreve NaN/Infinity se pedido
     return caminho
 
 
@@ -36,12 +41,13 @@ class TestCarregarPerfil:
     def test_avaliada_em_pedacos_da_o_mesmo_que_a_curva_inteira(self, tmp_path):
         """Os pedaços de PONTOS_POR_AVALIACAO (o GIL solto entre eles) não mudam nenhum bit, nem a forma do array."""
         from supraharmonicos.sonda import PONTOS_POR_AVALIACAO
+
         perfil = carregar_perfil_sonda(escrever_perfil(tmp_path / "ok.json"))
-        f = np.fft.rfftfreq(5 * PONTOS_POR_AVALIACAO + 1234, 1 / 200_000)          # 2,5 pedaços e o resto
-        perfil.ganho_em(f[:1])                                                   # monta o PCHIP
+        f = np.fft.rfftfreq(5 * PONTOS_POR_AVALIACAO + 1234, 1 / 200_000)  # 2,5 pedaços e o resto
+        perfil.ganho_em(f[:1])  # monta o PCHIP
         inteira = 10.0 ** (perfil._interpolador_db(np.log10(np.clip(f, FREQS[0], FREQS[-1]))) / 20.0)
         np.testing.assert_array_equal(perfil.ganho_em(f), inteira)
-        grade = f[:3 * 1000].reshape(3, 1000)
+        grade = f[: 3 * 1000].reshape(3, 1000)
         assert perfil.ganho_em(grade).shape == (3, 1000)
         np.testing.assert_array_equal(perfil.ganho_em(grade), inteira[:3000].reshape(3, 1000))
         assert perfil.ganho_em(np.float64(1000.0)).shape == ()
@@ -75,16 +81,25 @@ class TestCarregarPerfil:
         p.write_text(json.dumps({"id": "fixo", "tipo": "ganho_fixo", "ganho": 0.5}), encoding="utf-8")
         np.testing.assert_allclose(carregar_perfil_sonda(p).ganho_em(np.array([0.0, 1e3, 1e5])), 0.5)
 
-    @pytest.mark.parametrize("extra, trecho", [
-        ({"pontos": [{"freq_hz": 100.0, "ganho": float("nan")}, {"freq_hz": 200.0, "ganho": 1.0}]}, "números finitos"),
-        ({"pontos": [{"freq_hz": 100.0, "ganho": float("inf")}, {"freq_hz": 200.0, "ganho": 1.0}]}, "números finitos"),
-        ({"pontos": [{"freq_hz": 0.0, "ganho": 1.0}, {"freq_hz": 200.0, "ganho": 1.0}]}, "precisa ser positivo"),
-        ({"pontos": [{"freq_hz": 100.0, "ganho": -1.0}, {"freq_hz": 200.0, "ganho": 1.0}]}, "precisa ser positivo"),
-        ({"pontos": [{"freq_hz": 100.0, "ganho": 1.0}, {"freq_hz": 100.0, "ganho": 1.1}]}, "repetida"),
-        ({"faixa_freq_valida_hz": [5000, 500]}, "0 < min < max"),
-        ({"faixa_freq_valida_hz": [500]}, "lista"),
-        ({"tipo": "ganho_fixo"}, "precisa do campo 'ganho'"),
-    ])
+    @pytest.mark.parametrize(
+        "extra, trecho",
+        [
+            (
+                {"pontos": [{"freq_hz": 100.0, "ganho": float("nan")}, {"freq_hz": 200.0, "ganho": 1.0}]},
+                "números finitos",
+            ),
+            (
+                {"pontos": [{"freq_hz": 100.0, "ganho": float("inf")}, {"freq_hz": 200.0, "ganho": 1.0}]},
+                "números finitos",
+            ),
+            ({"pontos": [{"freq_hz": 0.0, "ganho": 1.0}, {"freq_hz": 200.0, "ganho": 1.0}]}, "precisa ser positivo"),
+            ({"pontos": [{"freq_hz": 100.0, "ganho": -1.0}, {"freq_hz": 200.0, "ganho": 1.0}]}, "precisa ser positivo"),
+            ({"pontos": [{"freq_hz": 100.0, "ganho": 1.0}, {"freq_hz": 100.0, "ganho": 1.1}]}, "repetida"),
+            ({"faixa_freq_valida_hz": [5000, 500]}, "0 < min < max"),
+            ({"faixa_freq_valida_hz": [500]}, "lista"),
+            ({"tipo": "ganho_fixo"}, "precisa do campo 'ganho'"),
+        ],
+    )
     def test_perfis_invalidos_dao_erro_limpo(self, tmp_path, extra, trecho):
         with pytest.raises(ErroSHAN, match=trecho):
             carregar_perfil_sonda(escrever_perfil(tmp_path / "ruim.json", **extra))
@@ -131,7 +146,11 @@ class TestResolverPerfilDoCanal:
 
 class TestCalibracaoDoPerfil:
     def perfil(self, tmp_path):
-        cal = {"formato": "uint16", "faixa_v": {"referencia": 10.24, "sonda": 10.24}, "ganho": {"referencia": 1.0, "sonda": 10.0}}
+        cal = {
+            "formato": "uint16",
+            "faixa_v": {"referencia": 10.24, "sonda": 10.24},
+            "ganho": {"referencia": 1.0, "sonda": 10.0},
+        }
         return carregar_perfil_sonda(escrever_perfil(tmp_path / "c.json", calibracao_adc=cal))
 
     def test_coerente_nao_avisa(self, tmp_path, caplog):
@@ -139,11 +158,14 @@ class TestCalibracaoDoPerfil:
             conferir_calibracao_perfil(self.perfil(tmp_path), 1, "uint16", 10.24, 10.0)
         assert not caplog.records
 
-    @pytest.mark.parametrize("formato, faixa, ganho, trecho", [
-        ("uint16", 10.24, 1.0, "--ganho do canal = 1, mas o perfil foi gerado com 10"),
-        ("uint16", 5.12, 10.0, "--faixa do canal = 5.12 V, mas o perfil foi gerado com 10.24"),
-        ("int16", 10.24, 10.0, "--formato = int16, mas o perfil foi gerado com uint16"),
-    ])
+    @pytest.mark.parametrize(
+        "formato, faixa, ganho, trecho",
+        [
+            ("uint16", 10.24, 1.0, "--ganho do canal = 1, mas o perfil foi gerado com 10"),
+            ("uint16", 5.12, 10.0, "--faixa do canal = 5.12 V, mas o perfil foi gerado com 10.24"),
+            ("int16", 10.24, 10.0, "--formato = int16, mas o perfil foi gerado com uint16"),
+        ],
+    )
     def test_divergente_avisa(self, tmp_path, caplog, formato, faixa, ganho, trecho):
         with caplog.at_level(logging.WARNING):
             conferir_calibracao_perfil(self.perfil(tmp_path), 1, formato, faixa, ganho)
@@ -155,6 +177,7 @@ class TestIdadeDoPerfil:
 
     def test_perfil_recente_nao_avisa(self, tmp_path, caplog):
         import datetime
+
         perfil = carregar_perfil_sonda(escrever_perfil(tmp_path / "p.json", data_calibracao="2026-10-19"))
         with caplog.at_level(logging.WARNING):
             assert conferir_idade_perfil(perfil, 1, datetime.date(2026, 10, 21)) == 2
@@ -162,6 +185,7 @@ class TestIdadeDoPerfil:
 
     def test_perfil_velho_avisa_com_a_data(self, tmp_path, caplog):
         import datetime
+
         perfil = carregar_perfil_sonda(escrever_perfil(tmp_path / "p.json", data_calibracao="2025-09-01"))
         with caplog.at_level(logging.WARNING):
             assert conferir_idade_perfil(perfil, 3, datetime.date(2026, 10, 21)) == 415
@@ -199,7 +223,7 @@ class TestCorrecaoEmFrequencia:
     def test_ganho_unitario_e_identidade_e_tamanho_quase_primo_e_preservado(self, tmp_path):
         p = tmp_path / "um.json"
         p.write_text(json.dumps({"id": "um", "tipo": "ganho_fixo", "ganho": 1.0}), encoding="utf-8")
-        x = np.random.default_rng(1).normal(size=20_011)       # 20011 é primo: exercita next_fast_len
+        x = np.random.default_rng(1).normal(size=20_011)  # 20011 é primo: exercita next_fast_len
         y = aplicar_correcao_sonda(x, self.FS, carregar_perfil_sonda(p))
         assert y.shape == x.shape
         np.testing.assert_allclose(y, x, atol=1e-9)
@@ -221,18 +245,31 @@ class TestCorrecaoEmFrequencia:
 
     def test_avisa_quando_a_correcao_amplifica_muito_o_ruido(self, tmp_path, caplog):
         p = tmp_path / "forte.json"
-        p.write_text(json.dumps({"id": "forte", "tipo": "resposta_frequencia", "pontos": [
-            {"freq_hz": 100.0, "ganho": 1.0}, {"freq_hz": 50_000.0, "ganho": 0.01}]}), encoding="utf-8")
+        p.write_text(
+            json.dumps(
+                {
+                    "id": "forte",
+                    "tipo": "resposta_frequencia",
+                    "pontos": [{"freq_hz": 100.0, "ganho": 1.0}, {"freq_hz": 50_000.0, "ganho": 0.01}],
+                }
+            ),
+            encoding="utf-8",
+        )
         with caplog.at_level(logging.WARNING):
             aplicar_correcao_sonda(np.random.default_rng(2).normal(size=4096), self.FS, carregar_perfil_sonda(p))
         assert any("amplifica o ruído" in r.getMessage() for r in caplog.records)
 
 
 def test_perfil_sonda_pode_ser_construido_direto_em_memoria(tmp_path, caplog):
-    perfil = PerfilSonda(id="mem", tipo="resposta_frequencia", caminho=tmp_path / "mem.json",
-                         pontos_freq_hz=np.array([100.0, 1000.0]), pontos_ganho=np.array([1.0, 0.5]))
+    perfil = PerfilSonda(
+        id="mem",
+        tipo="resposta_frequencia",
+        caminho=tmp_path / "mem.json",
+        pontos_freq_hz=np.array([100.0, 1000.0]),
+        pontos_ganho=np.array([1.0, 0.5]),
+    )
     assert perfil.ganho_em(np.array([100.0]))[0] == pytest.approx(1.0)
     perfil.silenciar_aviso_fora_da_faixa()
     with caplog.at_level(logging.WARNING):
-        perfil.ganho_em(np.array([10.0, 5000.0]))          # fora da faixa, mas o aviso foi silenciado
+        perfil.ganho_em(np.array([10.0, 5000.0]))  # fora da faixa, mas o aviso foi silenciado
     assert not caplog.records

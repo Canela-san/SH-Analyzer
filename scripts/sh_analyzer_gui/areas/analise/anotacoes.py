@@ -67,19 +67,40 @@ from ...servicos.notas import central
 from ...tema.aplicar import aparencia
 from .carimbos import carimbos
 
-PERTO_PX = 12.0                  # o clique direito a até isto de uma anotação é nela
+PERTO_PX = 12.0  # o clique direito a até isto de uma anotação é nela
 CHAVE_DO_GRUDAR = "anotacoes/grudar_no_dado"
-FOLGA_DA_REGIAO = 0.05           # sem os cursores, a região e a cota têm 2 × isto da janela, em volta do clique
-CORES_RAPIDAS = {"#ef4444": "Vermelho", "#f97316": "Laranja", "#facc15": "Amarelo", "#22c55e": "Verde",
-                 "#06b6d4": "Ciano", "#3b82f6": "Azul", "#a855f7": "Roxo", "#ec4899": "Rosa", "#ffffff": "Branco",
-                 "#111111": "Preto", "#9ca3af": "Cinza"}
+FOLGA_DA_REGIAO = 0.05  # sem os cursores, a região e a cota têm 2 × isto da janela, em volta do clique
+CORES_RAPIDAS = {
+    "#ef4444": "Vermelho",
+    "#f97316": "Laranja",
+    "#facc15": "Amarelo",
+    "#22c55e": "Verde",
+    "#06b6d4": "Ciano",
+    "#3b82f6": "Azul",
+    "#a855f7": "Roxo",
+    "#ec4899": "Rosa",
+    "#ffffff": "Branco",
+    "#111111": "Preto",
+    "#9ca3af": "Cinza",
+}
 """As cores da paleta da barra e do menu (visíveis nos dois temas); vazia: a do tema."""
 ESPESSURAS = (0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0, 24.0)
 FONTES = (8.0, 9.0, 10.0, 12.0, 14.0, 16.0, 20.0, 24.0, 32.0, 40.0, 48.0)
 OPACIDADES = (1.0, 0.75, 0.5, 0.25)
-ESTILO_PADRAO = {"cor": "", "espessura": 0.0, "traco": "solido", "opacidade": 1.0, "preenchimento": "",
-                 "opacidade_do_fundo": 0.2, "fonte": 0.0, "negrito": False, "italico": False, "caixa": False,
-                 "ponta": "cheia", "forma": "circulo"}
+ESTILO_PADRAO = {
+    "cor": "",
+    "espessura": 0.0,
+    "traco": "solido",
+    "opacidade": 1.0,
+    "preenchimento": "",
+    "opacidade_do_fundo": 0.2,
+    "fonte": 0.0,
+    "negrito": False,
+    "italico": False,
+    "caixa": False,
+    "ponta": "cheia",
+    "forma": "circulo",
+}
 ESTILO_DA_CANETA = {"cor": "", "espessura": 2.4, "opacidade": 1.0}
 ESTILO_DO_MARCA_TEXTO = {"cor": "#facc15", "espessura": 16.0, "opacidade": 0.35}
 DURACAO_DO_DESTAQUE_MS = 1800
@@ -96,8 +117,11 @@ def copia_da_area_de_transferencia() -> dict | None:
         copia = json.loads(texto)
     except ValueError:
         return None
-    if not isinstance(copia, dict) or copia.get("formato") != FORMATO_DA_COPIA or \
-            not isinstance(copia.get("anotacoes"), list):
+    if (
+        not isinstance(copia, dict)
+        or copia.get("formato") != FORMATO_DA_COPIA
+        or not isinstance(copia.get("anotacoes"), list)
+    ):
         return None
     return copia
 
@@ -132,8 +156,10 @@ class EditorNaTela(QPlainTextEdit):
     def _ajustar(self) -> None:
         medida = self.fontMetrics()
         linhas = self.toPlainText().split("\n") or [""]
-        largura = max([medida.horizontalAdvance(linha) for linha in linhas] +
-                      [medida.horizontalAdvance(self.placeholderText()) if not self.toPlainText() else 0])
+        largura = max(
+            [medida.horizontalAdvance(linha) for linha in linhas]
+            + [medida.horizontalAdvance(self.placeholderText()) if not self.toPlainText() else 0]
+        )
         self.setFixedSize(min(900, largura + 28), medida.lineSpacing() * len(linhas) + 16)
 
     def gravar(self) -> None:
@@ -147,8 +173,10 @@ class EditorNaTela(QPlainTextEdit):
         self.deleteLater()
 
     def keyPressEvent(self, evento) -> None:
-        if evento.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and \
-                not evento.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+        if (
+            evento.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
+            and not evento.modifiers() & Qt.KeyboardModifier.ShiftModifier
+        ):
             self.gravar()
             return
         if evento.key() == Qt.Key.Key_Escape:
@@ -172,29 +200,41 @@ class AnotacoesDaVista(QObject):
     selecaoMudou = Signal()
     estiloMudou = Signal()
 
-    def __init__(self, vista: Vista, projeto: Projeto, caixa_da_faixa: Callable[[int], pg.ViewBox | None], *,
-                 caixas: Callable[[], list] | None = None, frequencia: bool = False,
-                 para_eixo: Callable[[float], float] = _identidade, do_eixo: Callable[[float], float] = _identidade,
-                 log: Callable[[], bool] | None = None, separador: Callable[[], str] = lambda: ",",
-                 unidade_da_faixa: Callable[[int], str] = lambda _n: "", parent: QWidget | None = None):
+    def __init__(
+        self,
+        vista: Vista,
+        projeto: Projeto,
+        caixa_da_faixa: Callable[[int], pg.ViewBox | None],
+        *,
+        caixas: Callable[[], list] | None = None,
+        frequencia: bool = False,
+        para_eixo: Callable[[float], float] = _identidade,
+        do_eixo: Callable[[float], float] = _identidade,
+        log: Callable[[], bool] | None = None,
+        separador: Callable[[], str] = lambda: ",",
+        unidade_da_faixa: Callable[[int], str] = lambda _n: "",
+        parent: QWidget | None = None,
+    ):
         super().__init__(parent)
         self.vista, self.projeto, self.caixa_da_faixa = vista, projeto, caixa_da_faixa
         self.caixas = caixas or (lambda: [(0, c) for c in [caixa_da_faixa(0)] if c is not None])
         self.frequencia, self.para_eixo, self.do_eixo, self.separador = frequencia, para_eixo, do_eixo, separador
         self.log = log or (lambda: False)
         self.unidade_da_faixa = unidade_da_faixa
-        self.pedir_texto = self._pedir_texto              # os testes trocam (o diálogo do sistema)
+        self.pedir_texto = self._pedir_texto  # os testes trocam (o diálogo do sistema)
         # O grudar no dado: os pontos onde a ponta da seta e o marcador grudam, de cada caixa (a vista diz: as
         # amostras do tempo, os picos do espectro), e o "sempre" da barra (o Ctrl inverte).
-        self.candidatos: Callable[[object, float, float], tuple[np.ndarray, np.ndarray]] = \
-            lambda _caixa, _x0, _x1: (np.empty(0), np.empty(0))
+        self.candidatos: Callable[[object, float, float], tuple[np.ndarray, np.ndarray]] = lambda _caixa, _x0, _x1: (
+            np.empty(0),
+            np.empty(0),
+        )
         self.grudar_sempre = grudar_salvo()
         # A anotação de medida (só no tempo): o valor de cada uma (a vista lê o trecho do traço) e os traços que
         # uma medida nova pode medir em cada faixa. Sem eles, o menu não oferece a medida.
         self.medir: Callable[[Anotacao], ValorDaMedida | None] = lambda _a: None
         self.tracos_da_faixa: Callable[[int], list] | None = None
         self.pedir_cor = self._pedir_cor
-        self.camadas: dict[int, CamadaDeAnotacoes] = {}   # id(caixa) -> a camada dela
+        self.camadas: dict[int, CamadaDeAnotacoes] = {}  # id(caixa) -> a camada dela
         self.ferramenta = "selecionar"
         self.selecionadas: set[str] = set()
         self.estilo = dict(ESTILO_PADRAO)
@@ -286,7 +326,7 @@ class AnotacoesDaVista(QObject):
 
     def _ouvir_a_mesa(self, caixa) -> None:
         cena = caixa.scene()
-        for view in (cena.views() if cena is not None else []):
+        for view in cena.views() if cena is not None else []:
             if id(view) not in self._ouvidos:
                 self._ouvidos.add(id(view))
                 mesa().ouvir(view.viewport())
@@ -373,8 +413,9 @@ class AnotacoesDaVista(QObject):
             self.projeto.pilha.push(MudarAnotacoes(self.vista, anotacoes, texto=texto))
 
     def por(self, anotacao: Anotacao) -> None:
-        self._empilhar(self.vista.anotacoes + (anotacao,),
-                       self.tr("Pôr uma anotação ({})").format(TIPOS[anotacao.tipo].lower()))
+        self._empilhar(
+            self.vista.anotacoes + (anotacao,), self.tr("Pôr uma anotação ({})").format(TIPOS[anotacao.tipo].lower())
+        )
 
     def trocar(self, anotacao: Anotacao, texto: str) -> None:
         self._empilhar(tuple(anotacao if a.id == anotacao.id else a for a in self.vista.anotacoes), texto)
@@ -390,9 +431,11 @@ class AnotacoesDaVista(QObject):
         ids = set(ids)
         if not ids:
             return
-        self._empilhar(tuple(a for a in self.vista.anotacoes if a.id not in ids),
-                       texto or (self.tr("Tirar uma anotação") if len(ids) == 1
-                                 else self.tr("Tirar {} anotações").format(len(ids))))
+        self._empilhar(
+            tuple(a for a in self.vista.anotacoes if a.id not in ids),
+            texto
+            or (self.tr("Tirar uma anotação") if len(ids) == 1 else self.tr("Tirar {} anotações").format(len(ids))),
+        )
 
     def tirar_escolhidas(self) -> bool:
         if not self.selecionadas:
@@ -421,10 +464,15 @@ class AnotacoesDaVista(QObject):
         if caixa is not None:
             (v0, v1), (w0, w1) = caixa.viewRange()
             dx, dy = 0.03 * (v1 - v0), -0.05 * (w1 - w0)
-        copias = [mover(a, dx, dy, self.para_eixo_np, self.do_eixo_np).com(id=novo_id(), travada=False)
-                  for a in escolhidas]
-        self._empilhar(self.vista.anotacoes + tuple(copias), self.tr("Duplicar a anotação") if len(copias) == 1
-                       else self.tr("Duplicar {} anotações").format(len(copias)))
+        copias = [
+            mover(a, dx, dy, self.para_eixo_np, self.do_eixo_np).com(id=novo_id(), travada=False) for a in escolhidas
+        ]
+        self._empilhar(
+            self.vista.anotacoes + tuple(copias),
+            self.tr("Duplicar a anotação")
+            if len(copias) == 1
+            else self.tr("Duplicar {} anotações").format(len(copias)),
+        )
         self.escolher(c.id for c in copias)
 
     def copiar(self) -> int:
@@ -432,8 +480,12 @@ class AnotacoesDaVista(QObject):
         escolhidas = self.escolhidas()
         if not escolhidas:
             return 0
-        copia = {"formato": FORMATO_DA_COPIA, "versao": 1, "frequencia": self.frequencia,
-                 "anotacoes": [para_dict(a) for a in escolhidas]}
+        copia = {
+            "formato": FORMATO_DA_COPIA,
+            "versao": 1,
+            "frequencia": self.frequencia,
+            "anotacoes": [para_dict(a) for a in escolhidas],
+        }
         QGuiApplication.clipboard().setText(json.dumps(copia, ensure_ascii=False, indent=1))
         return len(escolhidas)
 
@@ -447,8 +499,11 @@ class AnotacoesDaVista(QObject):
         if copia is None:
             return 0
         if bool(copia.get("frequencia")) != self.frequencia:
-            self._avisar(self.tr("Essas anotações são de um espectro: o x delas é em hertz") if copia.get("frequencia")
-                         else self.tr("Essas anotações são de uma vista de tempo: o x delas é em segundos"))
+            self._avisar(
+                self.tr("Essas anotações são de um espectro: o x delas é em hertz")
+                if copia.get("frequencia")
+                else self.tr("Essas anotações são de uma vista de tempo: o x delas é em segundos")
+            )
             return 0
         lidas = []
         for i, dados in enumerate(copia["anotacoes"]):
@@ -466,15 +521,17 @@ class AnotacoesDaVista(QObject):
             if a.tipo == "medida":
                 tracos = self.tracos_da_faixa(a.faixa) if self.tracos_da_faixa is not None else []
                 if not tracos:
-                    continue                                 # a medida só vive numa vista de tempo com traços
+                    continue  # a medida só vive numa vista de tempo com traços
                 if all(t.id != a.do_traco for t in tracos):
                     a = a.com(do_traco=tracos[0].id)
             novas.append(a)
         if not novas:
             return 0
         novas = self._no_lugar(novas, em_x)
-        self._empilhar(self.vista.anotacoes + tuple(novas), self.tr("Colar a anotação") if len(novas) == 1
-                       else self.tr("Colar {} anotações").format(len(novas)))
+        self._empilhar(
+            self.vista.anotacoes + tuple(novas),
+            self.tr("Colar a anotação") if len(novas) == 1 else self.tr("Colar {} anotações").format(len(novas)),
+        )
         self.escolher(a.id for a in novas)
         return len(novas)
 
@@ -515,8 +572,10 @@ class AnotacoesDaVista(QObject):
         if not escolhidas:
             return
         travada = (not all(a.travada for a in escolhidas)) if travada is None else travada
-        self.mudar([a.com(travada=travada) for a in escolhidas],
-                   self.tr("Travar a anotação") if travada else self.tr("Destravar a anotação"))
+        self.mudar(
+            [a.com(travada=travada) for a in escolhidas],
+            self.tr("Travar a anotação") if travada else self.tr("Destravar a anotação"),
+        )
 
     def empurrar(self, dx_px: float, dy_px: float) -> bool:
         """Anda as escolhidas ``dx_px`` e ``dy_px`` pixels da tela (as setas do teclado). Devolve se havia o que andar."""
@@ -533,9 +592,14 @@ class AnotacoesDaVista(QObject):
             dy = -dy_px * (w1 - w0) / max(caixa.height(), 1.0)
             novas.append(mover(a, dx, 0.0 if a.tipo == "regiao" else dy, self.para_eixo_np, self.do_eixo_np))
         if novas:
-            self.projeto.pilha.push(MudarAnotacoes(self.vista, tuple({a.id: a for a in novas}.get(b.id, b)
-                                                                     for b in self.vista.anotacoes),
-                                                   texto=self.tr("Mover a anotação"), juntar=True))
+            self.projeto.pilha.push(
+                MudarAnotacoes(
+                    self.vista,
+                    tuple({a.id: a for a in novas}.get(b.id, b) for b in self.vista.anotacoes),
+                    texto=self.tr("Mover a anotação"),
+                    juntar=True,
+                )
+            )
         return True
 
     def aplicar_estilo(self, **campos) -> None:
@@ -554,8 +618,12 @@ class AnotacoesDaVista(QObject):
                     novas.append(a.com(**campos))
                 except ValueError:
                     novas.append(a)
-            self.mudar(novas, self.tr("Mudar o estilo da anotação") if len(novas) == 1
-                       else self.tr("Mudar o estilo de {} anotações").format(len(novas)))
+            self.mudar(
+                novas,
+                self.tr("Mudar o estilo da anotação")
+                if len(novas) == 1
+                else self.tr("Mudar o estilo de {} anotações").format(len(novas)),
+            )
         self.estiloMudou.emit()
 
     def estilo_mostrado(self) -> dict:
@@ -588,11 +656,14 @@ class AnotacoesDaVista(QObject):
         canto = g.retangulo_do_texto.topLeft() if g.retangulo_do_texto is not None else na_cena
         if a.tipo == "texto" and novo:
             canto = QPointF(na_cena.x(), na_cena.y() - fonte_da_anotacao(a).pixelSize() - 12)
-        editor = EditorNaTela(a.texto, fonte_da_anotacao(a), lambda texto: self._gravar_texto(a, texto, novo),
-                              view.viewport())
+        editor = EditorNaTela(
+            a.texto, fonte_da_anotacao(a), lambda texto: self._gravar_texto(a, texto, novo), view.viewport()
+        )
         t_ = aparencia().tema
-        editor.setStyleSheet(f"QPlainTextEdit#editor_de_anotacao {{ background: {t_.elevada}; color: {t_.texto}; "
-                             f"border: 1px solid {t_.acento}; border-radius: 4px; padding: 2px; }}")
+        editor.setStyleSheet(
+            f"QPlainTextEdit#editor_de_anotacao {{ background: {t_.elevada}; color: {t_.texto}; "
+            f"border: 1px solid {t_.acento}; border-radius: 4px; padding: 2px; }}"
+        )
         posicao = view.mapFromScene(canto)
         editor.move(QPoint(max(0, posicao.x() - 6), max(0, posicao.y() - 6)))
         editor.show()
@@ -612,7 +683,9 @@ class AnotacoesDaVista(QObject):
             return
         self.trocar(atual.com(texto=texto), self.tr("Mudar o texto de uma anotação"))
 
-    def editar_texto(self, a: Anotacao, camada: CamadaDeAnotacoes | None = None, na_cena: QPointF | None = None) -> None:
+    def editar_texto(
+        self, a: Anotacao, camada: CamadaDeAnotacoes | None = None, na_cena: QPointF | None = None
+    ) -> None:
         if a.travada:
             return
         camada = camada or self.camada_da_caixa(self.caixa_da_faixa(a.faixa))
@@ -631,11 +704,20 @@ class AnotacoesDaVista(QObject):
         cor = QColor(t.destaque)
         if x1 is not None and x1 != x0:
             cor.setAlphaF(0.22)
-            item = pg.LinearRegionItem((self.para_eixo(x0), self.para_eixo(x1)), movable=False,
-                                       brush=pg.mkBrush(cor), pen=pg.mkPen(QColor(t.destaque), width=1.5))
+            item = pg.LinearRegionItem(
+                (self.para_eixo(x0), self.para_eixo(x1)),
+                movable=False,
+                brush=pg.mkBrush(cor),
+                pen=pg.mkPen(QColor(t.destaque), width=1.5),
+            )
         else:
-            item = pg.ScatterPlotItem([self.para_eixo(x0)], [y if y is not None else sum(caixa.viewRange()[1]) / 2],
-                                      size=18, pen=pg.mkPen(QColor(t.destaque), width=2.5), brush=pg.mkBrush(None))
+            item = pg.ScatterPlotItem(
+                [self.para_eixo(x0)],
+                [y if y is not None else sum(caixa.viewRange()[1]) / 2],
+                size=18,
+                pen=pg.mkPen(QColor(t.destaque), width=2.5),
+                brush=pg.mkBrush(None),
+            )
         item.setZValue(29)
         caixa.addItem(item, ignoreBounds=True)
         self._destaques.append((caixa, item))
@@ -650,13 +732,25 @@ class AnotacoesDaVista(QObject):
 
     # ------------------------------------------------------------------ o caderno de notas
 
-    def referenciar(self, x0: float, x1: float | None = None, *, ponto: tuple[float, float] | None = None,
-                    faixa: int = 0, janela: tuple[float, float] | None = None) -> Referencia:
+    def referenciar(
+        self,
+        x0: float,
+        x1: float | None = None,
+        *,
+        ponto: tuple[float, float] | None = None,
+        faixa: int = 0,
+        janela: tuple[float, float] | None = None,
+    ) -> Referencia:
         """Pede ao caderno de notas uma referência ao trecho ``[x0, x1]`` ou ao ``ponto`` (com a ``janela`` que a vista
         mostrava, para a volta mostrar o mesmo zoom)."""
         caminho = getattr(self.projeto, "caminho", None)
-        comum = dict(vista=self.vista.id, nome=self.vista.nome, faixa=faixa, dominio="f" if self.frequencia else "t",
-                     projeto=str(caminho) if caminho else "")
+        comum = dict(
+            vista=self.vista.id,
+            nome=self.vista.nome,
+            faixa=faixa,
+            dominio="f" if self.frequencia else "t",
+            projeto=str(caminho) if caminho else "",
+        )
         if ponto is not None:
             j0, j1 = janela or (ponto[0], ponto[0])
             referencia = Referencia(x0=j0, x1=j1, tipo="ponto", px=ponto[0], py=ponto[1], **comum)
@@ -695,8 +789,9 @@ class AnotacoesDaVista(QObject):
                     melhor, distancia = b, d
         return melhor
 
-    def acoes(self, caixa, faixa: int, x: float, y: float, regiao: tuple[float, float] | None,
-              parent: QObject | None = None) -> list[QAction]:
+    def acoes(
+        self, caixa, faixa: int, x: float, y: float, regiao: tuple[float, float] | None, parent: QObject | None = None
+    ) -> list[QAction]:
         """As ações do clique direito em ``(x, y)`` (nas unidades dos dados) na caixa da ``faixa``; ``regiao``: os
         cursores ligados."""
         dono = parent or self
@@ -723,23 +818,55 @@ class AnotacoesDaVista(QObject):
             acoes += self._acoes_da_anotacao(alvo, dono)
             separar()
         estilo = self.estilo_novo("")
-        acao(self.tr("Pôr um texto aqui…"), lambda: self._com_texto(Anotacao(novo_id(), "texto", x, y, faixa=faixa,
-                                                                            **estilo)))
-        acao(self.tr("Pôr uma seta que aponta aqui…"), lambda: self._com_texto(Anotacao(
-            novo_id(), "seta", x, y, self.do_eixo(self.para_eixo(x) - 0.1 * (v1 - v0)), y + 0.15 * (w1 - w0),
-            faixa=faixa, **estilo), vazio=True))
-        acao(self.tr("Marcar uma região{}").format(entre), lambda: self.por(Anotacao(
-            novo_id(), "regiao", em_volta[0], 0.0, em_volta[1], faixa=faixa, **estilo)))
-        acao(self.tr("Pôr uma cota de {}{}").format(delta, entre), lambda: self.por(Anotacao(
-            novo_id(), "cota", em_volta[0], y, em_volta[1], faixa=faixa, **estilo)))
+        acao(
+            self.tr("Pôr um texto aqui…"),
+            lambda: self._com_texto(Anotacao(novo_id(), "texto", x, y, faixa=faixa, **estilo)),
+        )
+        acao(
+            self.tr("Pôr uma seta que aponta aqui…"),
+            lambda: self._com_texto(
+                Anotacao(
+                    novo_id(),
+                    "seta",
+                    x,
+                    y,
+                    self.do_eixo(self.para_eixo(x) - 0.1 * (v1 - v0)),
+                    y + 0.15 * (w1 - w0),
+                    faixa=faixa,
+                    **estilo,
+                ),
+                vazio=True,
+            ),
+        )
+        acao(
+            self.tr("Marcar uma região{}").format(entre),
+            lambda: self.por(Anotacao(novo_id(), "regiao", em_volta[0], 0.0, em_volta[1], faixa=faixa, **estilo)),
+        )
+        acao(
+            self.tr("Pôr uma cota de {}{}").format(delta, entre),
+            lambda: self.por(Anotacao(novo_id(), "cota", em_volta[0], y, em_volta[1], faixa=faixa, **estilo)),
+        )
         tracos = self.tracos_da_faixa(faixa) if self.tracos_da_faixa is not None else []
         if tracos:
-            def medida(chave: str, traco) -> None:
-                self.por(Anotacao(novo_id(), "medida", em_volta[0], y, em_volta[1], faixa=faixa, medida=chave,
-                                  do_traco=traco.id, **estilo))
 
-            menu_da_medida = QMenu(self.tr("Medir o trecho{}").format(entre),
-                                   dono if isinstance(dono, QWidget) else None)
+            def medida(chave: str, traco) -> None:
+                self.por(
+                    Anotacao(
+                        novo_id(),
+                        "medida",
+                        em_volta[0],
+                        y,
+                        em_volta[1],
+                        faixa=faixa,
+                        medida=chave,
+                        do_traco=traco.id,
+                        **estilo,
+                    )
+                )
+
+            menu_da_medida = QMenu(
+                self.tr("Medir o trecho{}").format(entre), dono if isinstance(dono, QWidget) else None
+            )
             menu_da_medida.setObjectName("menu_da_medida")
             for traco in tracos:
                 onde = menu_da_medida if len(tracos) == 1 else menu_da_medida.addMenu(traco.receita.nome)
@@ -748,33 +875,62 @@ class AnotacoesDaVista(QObject):
             acoes.append(menu_da_medida.menuAction())
             self._submenus = getattr(self, "_submenus", [])[-8:] + [menu_da_medida]
         mais = []
-        acao(self.tr("Um marcador aqui"), lambda: self.por(Anotacao(novo_id(), "marcador", x, y, faixa=faixa,
-                                                                     **estilo)), mais)
-        acao(self.tr("Um nível nesta altura"), lambda: self.por(Anotacao(novo_id(), "nivel", x, y, faixa=faixa,
-                                                                          **estilo)), mais)
+        acao(
+            self.tr("Um marcador aqui"),
+            lambda: self.por(Anotacao(novo_id(), "marcador", x, y, faixa=faixa, **estilo)),
+            mais,
+        )
+        acao(
+            self.tr("Um nível nesta altura"),
+            lambda: self.por(Anotacao(novo_id(), "nivel", x, y, faixa=faixa, **estilo)),
+            mais,
+        )
         dx, dy = 0.08 * (v1 - v0), 0.12 * (w1 - w0)
-        acao(self.tr("Um retângulo aqui"), lambda: self.por(Anotacao(
-            novo_id(), "retangulo", x, y, self.do_eixo(self.para_eixo(x) + dx), y + dy, faixa=faixa, **estilo)), mais)
-        acao(self.tr("Uma elipse aqui"), lambda: self.por(Anotacao(
-            novo_id(), "elipse", x, y, self.do_eixo(self.para_eixo(x) + dx), y + dy, faixa=faixa, **estilo)), mais)
-        acao(self.tr("Uma linha daqui"), lambda: self.por(Anotacao(
-            novo_id(), "linha", x, y, self.do_eixo(self.para_eixo(x) + dx), y + dy, faixa=faixa, **estilo)), mais)
+        acao(
+            self.tr("Um retângulo aqui"),
+            lambda: self.por(
+                Anotacao(
+                    novo_id(), "retangulo", x, y, self.do_eixo(self.para_eixo(x) + dx), y + dy, faixa=faixa, **estilo
+                )
+            ),
+            mais,
+        )
+        acao(
+            self.tr("Uma elipse aqui"),
+            lambda: self.por(
+                Anotacao(novo_id(), "elipse", x, y, self.do_eixo(self.para_eixo(x) + dx), y + dy, faixa=faixa, **estilo)
+            ),
+            mais,
+        )
+        acao(
+            self.tr("Uma linha daqui"),
+            lambda: self.por(
+                Anotacao(novo_id(), "linha", x, y, self.do_eixo(self.para_eixo(x) + dx), y + dy, faixa=faixa, **estilo)
+            ),
+            mais,
+        )
         if self.pode_colar():
             acao(self.tr("Colar as anotações aqui"), lambda: self.colar(em_x=x))
         submenu = QMenu(self.tr("Pôr mais"), dono if isinstance(dono, QWidget) else None)
         for a in mais:
             submenu.addAction(a)
         acoes.append(submenu.menuAction())
-        self._submenus = getattr(self, "_submenus", [])[-8:] + [submenu]     # vivo enquanto o menu vive
+        self._submenus = getattr(self, "_submenus", [])[-8:] + [submenu]  # vivo enquanto o menu vive
         separar()
         janela = (self.do_eixo(v0), self.do_eixo(v1))
-        acao(self.tr("Referenciar este ponto no caderno"),
-             lambda: self.referenciar(x, ponto=(x, y), faixa=faixa, janela=janela))
+        acao(
+            self.tr("Referenciar este ponto no caderno"),
+            lambda: self.referenciar(x, ponto=(x, y), faixa=faixa, janela=janela),
+        )
         if regiao:
-            acao(self.tr("Referenciar o trecho entre os cursores no caderno"),
-                 lambda: self.referenciar(regiao[0], regiao[1], faixa=faixa))
-        acao(self.tr("Referenciar a janela visível no caderno"),
-             lambda: self.referenciar(janela[0], janela[1], faixa=faixa))
+            acao(
+                self.tr("Referenciar o trecho entre os cursores no caderno"),
+                lambda: self.referenciar(regiao[0], regiao[1], faixa=faixa),
+            )
+        acao(
+            self.tr("Referenciar a janela visível no caderno"),
+            lambda: self.referenciar(janela[0], janela[1], faixa=faixa),
+        )
         return acoes
 
     def _acoes_da_anotacao(self, alvo: Anotacao, dono) -> list[QAction]:
@@ -865,6 +1021,7 @@ class AnotacoesDaVista(QObject):
             def fazer():
                 self.escolher((alvo.id,))
                 funcao()
+
             return fazer
 
         salvos = carimbos()
@@ -888,17 +1045,20 @@ class AnotacoesDaVista(QObject):
         menu = QMenu(self.tr("Medida"), dono if isinstance(dono, QWidget) else None)
         menu.setObjectName("menu_da_medida_da_anotacao")
         for chave, nome_da_medida in MEDIDAS.items():
-            a = menu.addAction(self.tr(nome_da_medida), lambda _=False, c=chave: self.trocar(
-                alvo.com(medida=c), self.tr("Mudar a medida da anotação")))
+            a = menu.addAction(
+                self.tr(nome_da_medida),
+                lambda _=False, c=chave: self.trocar(alvo.com(medida=c), self.tr("Mudar a medida da anotação")),
+            )
             a.setCheckable(True)
             a.setChecked(alvo.medida == chave)
         tracos = self.tracos_da_faixa(alvo.faixa) if self.tracos_da_faixa is not None else []
         if len(tracos) > 1 or (tracos and all(t.id != alvo.do_traco for t in tracos)):
             menu.addSeparator()
             for traco in tracos:
-                a = menu.addAction(self.tr("Do traço {}").format(traco.receita.nome),
-                                   lambda _=False, t=traco: self.trocar(alvo.com(do_traco=t.id),
-                                                                        self.tr("Mudar o traço da medida")))
+                a = menu.addAction(
+                    self.tr("Do traço {}").format(traco.receita.nome),
+                    lambda _=False, t=traco: self.trocar(alvo.com(do_traco=t.id), self.tr("Mudar o traço da medida")),
+                )
                 a.setCheckable(True)
                 a.setChecked(alvo.do_traco == traco.id)
         self._submenus = getattr(self, "_submenus", [])[-8:] + [menu]
@@ -911,8 +1071,9 @@ class AnotacoesDaVista(QObject):
         menu.exec(posicao_na_tela)
 
     def _com_texto(self, a: Anotacao, *, vazio: bool = False) -> None:
-        texto = self.pedir_texto(self.tr("Anotar"), self.tr("O texto (vazio: sem texto):") if vazio
-                                 else self.tr("O texto:"), "")
+        texto = self.pedir_texto(
+            self.tr("Anotar"), self.tr("O texto (vazio: sem texto):") if vazio else self.tr("O texto:"), ""
+        )
         if texto is None or (not vazio and not texto.strip()):
             return
         self.por(a.com(texto=texto.strip()))
@@ -960,5 +1121,14 @@ class AnotacoesDaVista(QObject):
         # setas verticais não andavam o gráfico no tempo nem no espectro.
 
 
-__all__ = ["CORES_RAPIDAS", "ESPESSURAS", "FONTES", "FORMATO_DA_COPIA", "OPACIDADES", "AnotacoesDaVista",
-           "EditorNaTela", "copia_da_area_de_transferencia", "rotulo"]
+__all__ = [
+    "CORES_RAPIDAS",
+    "ESPESSURAS",
+    "FONTES",
+    "FORMATO_DA_COPIA",
+    "OPACIDADES",
+    "AnotacoesDaVista",
+    "EditorNaTela",
+    "copia_da_area_de_transferencia",
+    "rotulo",
+]

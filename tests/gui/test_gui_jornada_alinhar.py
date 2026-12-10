@@ -15,7 +15,7 @@ from sh_analyzer_gui.graficos.faixa import CaixaDaFaixa  # noqa: E402
 from test_gui_vista_tempo import TAXA_TOTAL, abrir, janela  # noqa: E402,F401
 
 TAXA = TAXA_TOTAL / 2
-ATRASO = 146.9 / TAXA                 # 0,7345 ms: 146,9 amostras
+ATRASO = 146.9 / TAXA  # 0,7345 ms: 146,9 amostras
 
 
 def _sinal(t):
@@ -139,19 +139,19 @@ def test_alt_e_arrastar_anda_o_traco_no_tempo(janela, qtbot, tmp_path):  # noqa:
     # O começo do arrasto em cima do traço atrasado, num instante em que ele está longe do outro.
     t = 0.0123
     y = float(_sinal(np.array([t - ATRASO]))[0])
-    qtbot.waitUntil(lambda: w.traco_em(caixa, t, y) is atrasado, timeout=10_000)     # desenhado na janela nova
+    qtbot.waitUntil(lambda: w.traco_em(caixa, t, y) is atrasado, timeout=10_000)  # desenhado na janela nova
     de = caixa.mapViewToScene(QPointF(t, y))
     passos = [caixa.mapViewToScene(QPointF(t + d, y)) for d in (0.001, 0.002, 0.003)]
     w.selecao.definir([atrasado])
     caixa.mouseDragEvent(_Arrasto(de, de, "inicio"))
-    caixa.mouseDragEvent(_Arrasto(de, passos[0], "meio", alt=False))       # o Alt pode ser solto no meio
+    caixa.mouseDragEvent(_Arrasto(de, passos[0], "meio", alt=False))  # o Alt pode ser solto no meio
     caixa.mouseDragEvent(_Arrasto(de, passos[1], "meio"))
     caixa.mouseDragEvent(_Arrasto(de, passos[2], "fim"))
     assert atrasado.receita.deslocamento_s == pytest.approx(0.003, rel=1e-6)
     assert referencia.receita.deslocamento_s == 0.0
     pilha = janela.projeto.pilha
     assert pilha.undoText() == f"Deslocar {atrasado.nome} no tempo"
-    janela.acoes["desfazer"].trigger()                 # o gesto inteiro, um passo
+    janela.acoes["desfazer"].trigger()  # o gesto inteiro, um passo
     assert atrasado.receita.deslocamento_s == 0.0
     # Começado fora de um traço, nada anda (e o gesto não vira pan).
     longe = caixa.mapViewToScene(QPointF(t, 5.0))

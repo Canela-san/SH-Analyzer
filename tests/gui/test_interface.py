@@ -57,8 +57,13 @@ def test_main_com_sair_ao_abrir_abre_e_sai_com_zero():
 
     scripts = Path(__file__).resolve().parents[2] / "scripts"
     ambiente = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "PYTHONPATH": str(scripts)}
-    r = subprocess.run([sys.executable, "-m", "sh_analyzer_gui", "--sair-ao-abrir", "--tema", "claro"],
-                       capture_output=True, text=True, env=ambiente, timeout=60)
+    r = subprocess.run(
+        [sys.executable, "-m", "sh_analyzer_gui", "--sair-ao-abrir", "--tema", "claro"],
+        capture_output=True,
+        text=True,
+        env=ambiente,
+        timeout=60,
+    )
     assert r.returncode == 0, r.stderr[-2000:]
 
 

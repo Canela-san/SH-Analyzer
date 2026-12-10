@@ -67,9 +67,9 @@ ESTADOS = ("disponivel", "so_serial", "pelo_salto", "ausente", "simulador")
 class Caminho:
     """Um jeito de chegar a uma placa. ``destino`` é ``None`` na porta serial sem rede e no simulador."""
 
-    tipo: str                             # "usb", "lan", "wan" ou "simulador"
+    tipo: str  # "usb", "lan", "wan" ou "simulador"
     destino: Destino | None
-    detalhe: str                          # "USB (ECM)", "beaglebone.local (mDNS)", "porta serial /dev/ttyACM0"
+    detalhe: str  # "USB (ECM)", "beaglebone.local (mDNS)", "porta serial /dev/ttyACM0"
     latencia_ms: float | None = None
 
 
@@ -91,14 +91,14 @@ class PlacaVista:
     """Uma placa na lista: os caminhos (o melhor primeiro), o estado e, se for uma conhecida, o nome que o usuário
     viu nela."""
 
-    chave: str                            # a identidade na lista: o nº de série, a chave de host ou o endereço
+    chave: str  # a identidade na lista: o nº de série, a chave de host ou o endereço
     nome: str
     serie: str | None
     impressao: str | None
     caminhos: tuple[Caminho, ...]
     estado: str
     porta_serial: str | None
-    vista_em: float | None                # agora, se está ao alcance; a última conexão, se ausente
+    vista_em: float | None  # agora, se está ao alcance; a última conexão, se ausente
     conhecida: PlacaConhecida | None
 
     @property
@@ -122,7 +122,7 @@ class SondaSSH:
 
     def __init__(self, tempo_s: float = TEMPO_DA_SONDA_S, validade_s: float = VALIDADE_DA_CHAVE_S):
         self.tempo_s, self.validade_s = tempo_s, validade_s
-        self.trocas_de_chaves = 0             # quantas vezes a chave de host foi lida da placa (o custo para ela)
+        self.trocas_de_chaves = 0  # quantas vezes a chave de host foi lida da placa (o custo para ela)
         self._chaves: dict[tuple[str, int], tuple[float, str, str]] = {}
         self._desta_varredura: dict[tuple[str, int], asyncio.Task] = {}
 
@@ -160,8 +160,10 @@ class SondaSSH:
             return guardada[2]
         self.trocas_de_chaves += 1
         try:
-            chave = await asyncio.wait_for(asyncssh.get_server_host_key(
-                host, porta, config=None, server_host_key_algs=CHAVES_DE_HOST), 2 * self.tempo_s)
+            chave = await asyncio.wait_for(
+                asyncssh.get_server_host_key(host, porta, config=None, server_host_key_algs=CHAVES_DE_HOST),
+                2 * self.tempo_s,
+            )
         except (TimeoutError, asyncssh.Error, OSError) as e:
             log.info("a chave de host de %s:%d não deu para ler: %s", host, porta, e)
             return None
@@ -177,20 +179,33 @@ class FonteUSB:
 
     nome = "USB"
 
-    def __init__(self, sonda: SondaSSH, listar_portas: Callable[[], Iterable] = _listar_portas_seriais,
-                 ips: Mapping[str, str] = IPS_DO_USB, porta: int = 22):
+    def __init__(
+        self,
+        sonda: SondaSSH,
+        listar_portas: Callable[[], Iterable] = _listar_portas_seriais,
+        ips: Mapping[str, str] = IPS_DO_USB,
+        porta: int = 22,
+    ):
         self.sonda, self.listar_portas, self.ips, self.porta = sonda, listar_portas, dict(ips), porta
 
     async def __call__(self, _conhecidas: Sequence[PlacaConhecida] = ()) -> list[Achado]:
-        portas = await asyncio.to_thread(lambda: list(self.listar_portas()))   # o sysfs, ou o registro do Windows
-        achados = [Achado(Caminho("usb", None, f"porta serial {p.device}"), serie=p.serial_number or None,
-                          nome=_nome_do_produto(p.product), porta_serial=p.device)
-                   for p in portas if (p.vid, p.pid) in IDS_DO_GADGET]
+        portas = await asyncio.to_thread(lambda: list(self.listar_portas()))  # o sysfs, ou o registro do Windows
+        achados = [
+            Achado(
+                Caminho("usb", None, f"porta serial {p.device}"),
+                serie=p.serial_number or None,
+                nome=_nome_do_produto(p.product),
+                porta_serial=p.device,
+            )
+            for p in portas
+            if (p.vid, p.pid) in IDS_DO_GADGET
+        ]
         sondas = await asyncio.gather(*(self.sonda.sondar(ip, self.porta) for ip in self.ips))
         for (ip, rede), sonda in zip(self.ips.items(), sondas, strict=True):
             if sonda is not None:
-                achados.append(Achado(Caminho("usb", Destino(ip, self.porta), f"USB ({rede})", sonda[0]),
-                                      impressao=sonda[1]))
+                achados.append(
+                    Achado(Caminho("usb", Destino(ip, self.porta), f"USB ({rede})", sonda[0]), impressao=sonda[1])
+                )
         return achados
 
 
@@ -234,9 +249,14 @@ class FonteMDNS:
 
     nome = "mDNS"
 
-    def __init__(self, sonda: SondaSSH, consultar: Callable[[Sequence[str]], Awaitable[dict[str, list[str]]]] =
-                 consultar_mdns, nomes: Sequence[str] = NOMES_MDNS, ips_do_usb: Mapping[str, str] = IPS_DO_USB,
-                 porta: int = 22):
+    def __init__(
+        self,
+        sonda: SondaSSH,
+        consultar: Callable[[Sequence[str]], Awaitable[dict[str, list[str]]]] = consultar_mdns,
+        nomes: Sequence[str] = NOMES_MDNS,
+        ips_do_usb: Mapping[str, str] = IPS_DO_USB,
+        porta: int = 22,
+    ):
         self.sonda, self.consultar, self.nomes = sonda, consultar, tuple(nomes)
         self.ips_do_usb, self.porta = dict(ips_do_usb), porta
 
@@ -249,9 +269,18 @@ class FonteMDNS:
         for (host, ip), sonda in zip(pares, sondas, strict=True):
             if sonda is not None:
                 nome = host.rstrip(".")
-                achados.append(Achado(Caminho("usb" if ip in self.ips_do_usb else "lan", Destino(ip, self.porta),
-                                              f"{nome} (mDNS)", sonda[0]),
-                                      impressao=sonda[1], nome=nome.removesuffix(".local")))
+                achados.append(
+                    Achado(
+                        Caminho(
+                            "usb" if ip in self.ips_do_usb else "lan",
+                            Destino(ip, self.porta),
+                            f"{nome} (mDNS)",
+                            sonda[0],
+                        ),
+                        impressao=sonda[1],
+                        nome=nome.removesuffix(".local"),
+                    )
+                )
         return achados
 
 
@@ -284,10 +313,18 @@ class FonteConhecidas:
         for (p, d), sonda in zip(diretos, sondas, strict=True):
             if sonda is not None:
                 dela = p.impressao is None or sonda[1] == p.impressao
-                achados.append(Achado(Caminho(_tipo_do_endereco(d.host), d, "conhecida", sonda[0]),
-                                      serie=p.serie if dela else None, impressao=sonda[1]))
-        achados += [Achado(Caminho("wan", d, f"pelo salto {d.salto}"), serie=p.serie, respondeu=None)
-                    for p, d in pares if d.salto is not None]
+                achados.append(
+                    Achado(
+                        Caminho(_tipo_do_endereco(d.host), d, "conhecida", sonda[0]),
+                        serie=p.serie if dela else None,
+                        impressao=sonda[1],
+                    )
+                )
+        achados += [
+            Achado(Caminho("wan", d, f"pelo salto {d.salto}"), serie=p.serie, respondeu=None)
+            for p, d in pares
+            if d.salto is not None
+        ]
         return achados
 
 
@@ -299,12 +336,12 @@ class FonteSimulador:
     async def __call__(self, _conhecidas: Sequence[PlacaConhecida] = ()) -> list[Achado]:
         if sys.platform == "win32":
             return []
-        return [Achado(Caminho("simulador", None, "neste computador", 0.0), serie=SERIE_SIMULADA,
-                       nome="Simulador")]
+        return [Achado(Caminho("simulador", None, "neste computador", 0.0), serie=SERIE_SIMULADA, nome="Simulador")]
 
 
-def agrupar(achados: Sequence[Achado], conhecidas: Sequence[PlacaConhecida] = (),
-            agora: float | None = None) -> list[PlacaVista]:
+def agrupar(
+    achados: Sequence[Achado], conhecidas: Sequence[PlacaConhecida] = (), agora: float | None = None
+) -> list[PlacaVista]:
     """Os achados de todas as fontes, uma placa por grupo (ver o módulo), e as conhecidas não achadas como
     ausentes. Na ordem da lista: as disponíveis, as só no USB, as ausentes e o simulador."""
     agora = time.time() if agora is None else agora
@@ -354,7 +391,7 @@ def _series(a: Achado, serie_da_impressao: Mapping[str, str]) -> set[str]:
 
 def _chaves(a: Achado, serie_da_impressao: Mapping[str, str]) -> set[str]:
     if a.caminho.tipo == "simulador":
-        return {"simulador"}           # nunca junto de uma placa de verdade: o nº de série dele é inventado
+        return {"simulador"}  # nunca junto de uma placa de verdade: o nº de série dele é inventado
     chaves = {f"serie:{s}" for s in _series(a, serie_da_impressao)}
     if a.impressao:
         chaves.add(f"impressao:{a.impressao}")
@@ -366,12 +403,18 @@ def _chaves(a: Achado, serie_da_impressao: Mapping[str, str]) -> set[str]:
 
 def _ordem_do_caminho(c: Caminho, respondeu: bool | None) -> tuple:
     preferido = c.destino is not None and c.destino.host == IP_PREFERIDO_DO_USB
-    return (respondeu is not True, c.destino is None, ORDEM_DOS_TIPOS.get(c.tipo, 9), not preferido,
-            c.latencia_ms if c.latencia_ms is not None else float("inf"))
+    return (
+        respondeu is not True,
+        c.destino is None,
+        ORDEM_DOS_TIPOS.get(c.tipo, 9),
+        not preferido,
+        c.latencia_ms if c.latencia_ms is not None else float("inf"),
+    )
 
 
-def _placa(grupo: list[Achado], serie_da_impressao: Mapping[str, str], por_serie: Mapping[str, PlacaConhecida],
-           agora: float) -> PlacaVista:
+def _placa(
+    grupo: list[Achado], serie_da_impressao: Mapping[str, str], por_serie: Mapping[str, PlacaConhecida], agora: float
+) -> PlacaVista:
     serie = next((s for a in grupo for s in sorted(_series(a, serie_da_impressao))), None)
     simulador = any(a.caminho.tipo == "simulador" for a in grupo)
     conhecida = por_serie.get(serie) if serie and not simulador else None
@@ -389,8 +432,10 @@ def _placa(grupo: list[Achado], serie_da_impressao: Mapping[str, str], por_serie
         latencias = [x for x in (velho.latencia_ms, c.latencia_ms) if x is not None]
         detalhe = velho.detalhe if c.detalhe in velho.detalhe.split(" · ") else f"{velho.detalhe} · {c.detalhe}"
         tipo = min((velho.tipo, c.tipo), key=lambda t: ORDEM_DOS_TIPOS.get(t, 9))
-        caminhos[chave] = (Caminho(tipo, velho.destino, detalhe, min(latencias) if latencias else None),
-                           True if True in (respondeu, a.respondeu) else respondeu)
+        caminhos[chave] = (
+            Caminho(tipo, velho.destino, detalhe, min(latencias) if latencias else None),
+            True if True in (respondeu, a.respondeu) else respondeu,
+        )
     ordenados = sorted(caminhos.values(), key=lambda par: _ordem_do_caminho(*par))
     porta_serial = next((a.porta_serial for a in grupo if a.porta_serial), None)
     if simulador:
@@ -400,7 +445,7 @@ def _placa(grupo: list[Achado], serie_da_impressao: Mapping[str, str], por_serie
     elif porta_serial is not None:
         estado = "so_serial"
     else:
-        estado = "pelo_salto"                # só os não sondados ficam sem resposta num grupo
+        estado = "pelo_salto"  # só os não sondados ficam sem resposta num grupo
     nome = conhecida.nome if conhecida else next((a.nome for a in grupo if a.nome), "BeagleBone")
     primeiro = ordenados[0][0]
     if serie:
@@ -411,15 +456,18 @@ def _placa(grupo: list[Achado], serie_da_impressao: Mapping[str, str], por_serie
         chave = f"endereco:{primeiro.destino.host}:{primeiro.destino.porta}"
     else:
         chave = f"caminho:{primeiro.detalhe}"
-    vista_em = agora if estado in ("disponivel", "so_serial", "simulador") else \
-        (conhecida.vista_em if conhecida else None)
-    return PlacaVista(chave, nome, serie, impressao, tuple(c for c, _r in ordenados), estado, porta_serial, vista_em,
-                      conhecida)
+    vista_em = (
+        agora if estado in ("disponivel", "so_serial", "simulador") else (conhecida.vista_em if conhecida else None)
+    )
+    return PlacaVista(
+        chave, nome, serie, impressao, tuple(c for c, _r in ordenados), estado, porta_serial, vista_em, conhecida
+    )
 
 
 def _ausente(p: PlacaConhecida) -> PlacaVista:
-    caminhos = tuple(Caminho("usb" if d.host in IPS_DO_USB else _tipo_do_endereco(d.host), d, "conhecida")
-                     for d in p.destinos)
+    caminhos = tuple(
+        Caminho("usb" if d.host in IPS_DO_USB else _tipo_do_endereco(d.host), d, "conhecida") for d in p.destinos
+    )
     return PlacaVista(f"serie:{p.serie}", p.nome, p.serie, p.impressao, caminhos, "ausente", None, p.vista_em, p)
 
 
@@ -429,8 +477,11 @@ class Descoberta:
 
     def __init__(self, fontes: Sequence[Fonte] | None = None, sonda: SondaSSH | None = None):
         self.sonda = sonda if sonda is not None else SondaSSH()
-        self.fontes: list[Fonte] = list(fontes) if fontes is not None else [
-            FonteUSB(self.sonda), FonteMDNS(self.sonda), FonteConhecidas(self.sonda), FonteSimulador()]
+        self.fontes: list[Fonte] = (
+            list(fontes)
+            if fontes is not None
+            else [FonteUSB(self.sonda), FonteMDNS(self.sonda), FonteConhecidas(self.sonda), FonteSimulador()]
+        )
         self.falhas: list[str] = []
 
     async def varrer(self, conhecidas: Sequence[PlacaConhecida] = (), agora: float | None = None) -> list[PlacaVista]:

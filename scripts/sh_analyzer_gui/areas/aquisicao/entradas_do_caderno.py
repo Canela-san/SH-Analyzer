@@ -43,8 +43,12 @@ def frase_da_captura(marco: str, captura: CapturaDaPlaca) -> str | None:
         if pedido is None:
             return None
         titulo = f" (“{pedido.titulo}”)" if pedido.titulo else ""
-        return "\n".join([traduzir("Captura {}{} iniciada: {}.").format(nome, titulo, resumo_do_pedido(pedido)),
-                          f"`{comando(pedido)}`"])
+        return "\n".join(
+            [
+                traduzir("Captura {}{} iniciada: {}.").format(nome, titulo, resumo_do_pedido(pedido)),
+                f"`{comando(pedido)}`",
+            ]
+        )
     if marco == "caiu":
         return traduzir("A conexão caiu durante a captura {}: ela segue no cartão da placa.").format(nome)
     if marco == "retomada":
@@ -64,8 +68,11 @@ def frase_da_conferencia(conferencia: ConferenciaDaPlaca) -> str | None:
     feita = conferencia.resultado
     if conferencia.estado != "feita" or feita is None:
         return None
-    titulo = (traduzir("Conferência: pronto para capturar.") if feita.pronta else
-              traduzir("Conferência: {} problema(s).").format(max(1, feita.problemas)))
+    titulo = (
+        traduzir("Conferência: pronto para capturar.")
+        if feita.pronta
+        else traduzir("Conferência: {} problema(s).").format(max(1, feita.problemas))
+    )
     return "\n".join([titulo, *linhas_marcadas(linhas_da_conferencia(feita))])
 
 
@@ -76,10 +83,12 @@ def frase_da_transferencia(item) -> str | None:
         return traduzir("{} veio para o computador e confere {}: `{}`.").format(nome, como, item.local)
     if item.estado == "corrompida":
         return traduzir("A cópia de {} NÃO confere com a da placa ({}): a da placa fica lá.").format(
-            nome, item.erro or como)
+            nome, item.erro or como
+        )
     if item.estado == "interrompida":
         return traduzir("A transferência de {} parou: a conexão caiu{}.").format(
-            nome, f" ({item.erro})" if item.erro else "")
+            nome, f" ({item.erro})" if item.erro else ""
+        )
     if item.estado == "falhou":
         return traduzir("A transferência de {} não deu: {}").format(nome, item.erro or traduzir("sem o motivo"))
     return None
@@ -107,16 +116,20 @@ def frase_da_atualizacao(a) -> str | None:
     """O fim de uma atualização do firmware (``servicos/manutencao_da_placa.py``)."""
     d = a.desfecho
     if d is None:
-        return traduzir("{}: não terminou ({})").format(traduzir(a.titulo), _minuscula(a.mensagem)) if a.mensagem \
-            else None
-    feita = {"placa": traduzir("Firmware da placa compilado e carregado de novo: {}"),
-             "anterior": traduzir("Firmware da placa de volta a uma versão anterior: {}")}.get(
-        a.origem, traduzir("Firmware da placa atualizado: {}"))
-    texto = {"atualizada": feita,
-             "voltou": traduzir("A atualização do firmware falhou, e a placa voltou à versão anterior: {}"),
-             "falhou_antes": traduzir("A atualização do firmware não mudou a placa: {}"),
-             "falhou_ao_voltar": traduzir("A atualização do firmware falhou e a placa não voltou sozinha: {}"),
-             "interrompida": traduzir("A atualização do firmware foi interrompida: {}")}.get(d.estado)
+        return (
+            traduzir("{}: não terminou ({})").format(traduzir(a.titulo), _minuscula(a.mensagem)) if a.mensagem else None
+        )
+    feita = {
+        "placa": traduzir("Firmware da placa compilado e carregado de novo: {}"),
+        "anterior": traduzir("Firmware da placa de volta a uma versão anterior: {}"),
+    }.get(a.origem, traduzir("Firmware da placa atualizado: {}"))
+    texto = {
+        "atualizada": feita,
+        "voltou": traduzir("A atualização do firmware falhou, e a placa voltou à versão anterior: {}"),
+        "falhou_antes": traduzir("A atualização do firmware não mudou a placa: {}"),
+        "falhou_ao_voltar": traduzir("A atualização do firmware falhou e a placa não voltou sozinha: {}"),
+        "interrompida": traduzir("A atualização do firmware foi interrompida: {}"),
+    }.get(d.estado)
     if texto is None:
         return None
     frase_ = texto.format(_minuscula(d.mensagem))
@@ -140,7 +153,8 @@ def frase_da_acao_do_sistema(a) -> str | None:
     if a.nome in ("gravar_uenv", "restaurar_uenv"):
         if a.nome == "gravar_uenv":
             frase_ = traduzir("/boot/uEnv.txt da placa gravado ({})").format(
-                "; ".join(traduzir(m) for m in d.get("mudancas", [])))
+                "; ".join(traduzir(m) for m in d.get("mudancas", []))
+            )
         else:
             frase_ = traduzir("/boot/uEnv.txt da placa restaurado da cópia {}").format(d.get("origem", ""))
         if a.energia == "reiniciar":
@@ -155,14 +169,19 @@ def frase_da_acao_do_sistema(a) -> str | None:
     if a.nome == "reiniciar":
         return traduzir("Placa reiniciada{}").format(em)
     if a.nome == "servico":
-        return (traduzir("Serviço da placa ligado: {}") if d.get("ligar") else
-                traduzir("Serviço da placa desligado (não sobe mais no boot): {}")).format(d.get("unidade", ""))
+        return (
+            traduzir("Serviço da placa ligado: {}")
+            if d.get("ligar")
+            else traduzir("Serviço da placa desligado (não sobe mais no boot): {}")
+        ).format(d.get("unidade", ""))
     if a.nome == "limpar":
         return traduzir("Cartão da placa: {} limpo").format(_minuscula(traduzir(a.titulo.removeprefix("Limpar "))))
     if a.nome == "expandir":
         return traduzir("Partição da placa expandida até o fim do cartão") + (
-            traduzir("; a placa reiniciou{}").format(em) if a.energia == "reiniciar" else
-            traduzir("; o sistema de arquivos cresce no próximo boot"))
+            traduzir("; a placa reiniciou{}").format(em)
+            if a.energia == "reiniciar"
+            else traduzir("; o sistema de arquivos cresce no próximo boot")
+        )
     if a.nome == "trocar_senha":
         return traduzir("Senha do usuário da placa trocada (a do SSH e a do sudo)")
     if a.nome == "desligar":
@@ -178,9 +197,17 @@ def frase_do_relatorio(relatorio: str) -> str:
     return traduzir("Relatório do diagnóstico:") + "\n\n" + relatorio.strip()
 
 
-def ligar(caderno: CadernoDaSessao, *, captura: CapturaDaPlaca | None = None,
-          conferencia: ConferenciaDaPlaca | None = None, transferencias=None,
-          saude: SaudeDaPlaca | None = None, rotinas=None, manutencao=None, sistema=None) -> None:
+def ligar(
+    caderno: CadernoDaSessao,
+    *,
+    captura: CapturaDaPlaca | None = None,
+    conferencia: ConferenciaDaPlaca | None = None,
+    transferencias=None,
+    saude: SaudeDaPlaca | None = None,
+    rotinas=None,
+    manutencao=None,
+    sistema=None,
+) -> None:
     """Liga os sinais dos serviços às entradas automáticas de ``caderno``."""
 
     def registrar(frase: str | None) -> None:

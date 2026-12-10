@@ -27,8 +27,17 @@ if TYPE_CHECKING:
     from ...modelo.objetos import Vista
     from .anotacoes import AnotacoesDaVista
 
-MEMBROS_DO_CONTRATO = ("vista", "tipo", "barra", "anotacoes_da_vista", "widget_da_imagem", "secao_da_ajuda",
-                       "soltar", "emitir_regiao", "semRegiao")
+MEMBROS_DO_CONTRATO = (
+    "vista",
+    "tipo",
+    "barra",
+    "anotacoes_da_vista",
+    "widget_da_imagem",
+    "secao_da_ajuda",
+    "soltar",
+    "emitir_regiao",
+    "semRegiao",
+)
 
 
 class VistaBase:

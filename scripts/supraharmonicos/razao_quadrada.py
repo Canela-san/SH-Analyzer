@@ -66,23 +66,23 @@ class RazaoQuadrada:
     """Os harmônicos ímpares de uma captura de dois canais, como H_a / H_b (complexo, sem o atraso entre os canais)."""
 
     f1_hz: float
-    fs_hz: float                    # por canal
-    atraso_s: float                 # τ_a − τ_b, descontado da razão
+    fs_hz: float  # por canal
+    atraso_s: float  # τ_a − τ_b, descontado da razão
     blocos: int
     n: np.ndarray
     freq_hz: np.ndarray
-    razao: np.ndarray               # H_a / H_b em cada harmônico (complexo), na unidade dos sinais (LSB / LSB na CLI)
-    sigma_ln: np.ndarray            # incerteza de ln|razão|
-    sigma_fase: np.ndarray          # incerteza de arg(razão), em rad
-    amplitude_a: np.ndarray         # amplitude de pico de cada harmônico em cada canal
+    razao: np.ndarray  # H_a / H_b em cada harmônico (complexo), na unidade dos sinais (LSB / LSB na CLI)
+    sigma_ln: np.ndarray  # incerteza de ln|razão|
+    sigma_fase: np.ndarray  # incerteza de arg(razão), em rad
+    amplitude_a: np.ndarray  # amplitude de pico de cada harmônico em cada canal
     amplitude_b: np.ndarray
     snr_a_db: np.ndarray
     snr_b_db: np.ndarray
-    contaminacao_db: np.ndarray     # o maior aliasing previsto dos dois canais, relativo ao harmônico
+    contaminacao_db: np.ndarray  # o maior aliasing previsto dos dois canais, relativo ao harmônico
     usado: np.ndarray
     motivo: list[str]
-    diafonia: np.ndarray | None = None      # o vazamento do canal b no a, subtraído (complexo), se foi
-    fase_relativa: bool = False             # capturas separadas ainda não ancoradas: a fase é a menos de n·θ₁
+    diafonia: np.ndarray | None = None  # o vazamento do canal b no a, subtraído (complexo), se foi
+    fase_relativa: bool = False  # capturas separadas ainda não ancoradas: a fase é a menos de n·θ₁
 
     def __len__(self) -> int:
         return len(self.n)
@@ -99,10 +99,20 @@ class PontosCurva:
     sigma_fase: np.ndarray
 
 
-def medir_razao(a: np.ndarray, b: np.ndarray, fs: float, f_dica: float | None = None, atraso_s: float = 0.0,
-                freq_max_hz: float | None = None, amostras_por_bloco: int = AMOSTRAS_POR_BLOCO, piso_a: float = 0.0,
-                piso_b: float = 0.0, modelo_a: tuple[float, float, float] = MODELO_PADRAO,
-                modelo_b: tuple[float, float, float] = MODELO_PADRAO, prever_aliasing: bool = True) -> RazaoQuadrada:
+def medir_razao(
+    a: np.ndarray,
+    b: np.ndarray,
+    fs: float,
+    f_dica: float | None = None,
+    atraso_s: float = 0.0,
+    freq_max_hz: float | None = None,
+    amostras_por_bloco: int = AMOSTRAS_POR_BLOCO,
+    piso_a: float = 0.0,
+    piso_b: float = 0.0,
+    modelo_a: tuple[float, float, float] = MODELO_PADRAO,
+    modelo_b: tuple[float, float, float] = MODELO_PADRAO,
+    prever_aliasing: bool = True,
+) -> RazaoQuadrada:
     """H_a / H_b em cada harmônico ímpar de uma onda periódica capturada nos dois canais ao mesmo tempo (``a`` e
     ``b``, na mesma grade, com o canal a amostrado ``atraso_s`` depois do b). f₁ sai do canal b (a referência, o de
     mais sinal). ``piso_a``/``piso_b``: o piso sistemático por harmônico (o INL), na unidade de cada sinal.
@@ -130,9 +140,9 @@ def medir_razao(a: np.ndarray, b: np.ndarray, fs: float, f_dica: float | None = 
         ia, _ = _harmonicos_do_bloco((xa[trecho] - xa[trecho].mean()) * w, fs, f1, len(n), 1, soma)
         ib, pb = _harmonicos_do_bloco((xb[trecho] - xb[trecho].mean()) * w, fs, f1, len(n), 1, soma)
         giro = np.exp(-1j * np.angle(ib[0]))
-        za[k] = ia * giro ** n
-        zb[k] = ib * giro ** n
-        par_b[k] = pb[0] * giro ** 2
+        za[k] = ia * giro**n
+        zb[k] = ib * giro**n
+        par_b[k] = pb[0] * giro**2
     zam, zbm = za.mean(axis=0), zb.mean(axis=0)
     if abs(zbm[0]) == 0:
         raise ErroSHAN("o canal de referência não tem a fundamental: não há onda periódica nele.")
@@ -145,20 +155,38 @@ def medir_razao(a: np.ndarray, b: np.ndarray, fs: float, f_dica: float | None = 
     snr_a = -20 * np.log10(np.maximum(rel_a * math.sqrt(2), 1e-15))
     snr_b = -20 * np.log10(np.maximum(rel_b * math.sqrt(2), 1e-15))
     sistematico = np.hypot(piso_a / np.maximum(np.abs(zam), 1e-300), piso_b / np.maximum(np.abs(zbm), 1e-300))
-    sigma_ln = np.sqrt(rel ** 2 + sistematico ** 2 + SIGMA_LN_MINIMO ** 2)
-    sigma_fase = np.sqrt(rel ** 2 + sistematico ** 2 + SIGMA_FASE_MINIMO ** 2)
+    sigma_ln = np.sqrt(rel**2 + sistematico**2 + SIGMA_LN_MINIMO**2)
+    sigma_fase = np.sqrt(rel**2 + sistematico**2 + SIGMA_FASE_MINIMO**2)
     razao = razao * np.exp(-2j * np.pi * n * f1 * atraso_s)
 
     if prever_aliasing:
         resolucao = 4.0 * fs / comprimento
         eps = _desvio_do_duty(par_b.mean(), zbm[0], f1, modelo_b)
-        contam = np.maximum(contaminacao_por_aliasing(f1, fs, n, eps, *modelo_a[:2], resolucao, polo=modelo_a[2]),
-                            contaminacao_por_aliasing(f1, fs, n, eps, *modelo_b[:2], resolucao, polo=modelo_b[2]))
+        contam = np.maximum(
+            contaminacao_por_aliasing(f1, fs, n, eps, *modelo_a[:2], resolucao, polo=modelo_a[2]),
+            contaminacao_por_aliasing(f1, fs, n, eps, *modelo_b[:2], resolucao, polo=modelo_b[2]),
+        )
     else:
         contam = np.full(len(n), -np.inf)
     motivos = _motivos(contam, snr_a, snr_b)
-    return RazaoQuadrada(f1, fs, atraso_s, n_blocos, n, n * f1, razao, sigma_ln, sigma_fase, np.abs(zam), np.abs(zbm),
-                         snr_a, snr_b, contam, np.array([m == "" for m in motivos]), motivos)
+    return RazaoQuadrada(
+        f1,
+        fs,
+        atraso_s,
+        n_blocos,
+        n,
+        n * f1,
+        razao,
+        sigma_ln,
+        sigma_fase,
+        np.abs(zam),
+        np.abs(zbm),
+        snr_a,
+        snr_b,
+        contam,
+        np.array([m == "" for m in motivos]),
+        motivos,
+    )
 
 
 def _desvio_do_duty(segundo: complex, fundamental: complex, f1: float, modelo: tuple[float, float, float]) -> float:
@@ -184,9 +212,9 @@ def _motivos(contam: np.ndarray, snr_a: np.ndarray, snr_b: np.ndarray) -> list[s
 
 @dataclass
 class _Normalizados:
-    media: np.ndarray               # média dos blocos de Xₙ·e^{−jn·arg X₁} (a fundamental real e positiva)
-    rel: np.ndarray                 # incerteza relativa de cada um
-    segundo: complex                # o 2º harmônico, girado do mesmo jeito (o duty)
+    media: np.ndarray  # média dos blocos de Xₙ·e^{−jn·arg X₁} (a fundamental real e positiva)
+    rel: np.ndarray  # incerteza relativa de cada um
+    segundo: complex  # o 2º harmônico, girado do mesmo jeito (o duty)
     blocos: int
     comprimento: int
 
@@ -204,11 +232,11 @@ def _normalizados(x: np.ndarray, fs: float, f1: float, m: int, amostras_por_bloc
     z = np.empty((n_blocos, m), dtype=complex)
     par = np.empty(n_blocos, dtype=complex)
     for k in range(n_blocos):
-        trecho = x[k * comprimento:(k + 1) * comprimento]
+        trecho = x[k * comprimento : (k + 1) * comprimento]
         h, p = _harmonicos_do_bloco((trecho - trecho.mean()) * w, fs, f1, m, 1, soma)
         giro = np.exp(-1j * np.angle(h[0]))
-        z[k] = h * giro ** n
-        par[k] = p[0] * giro ** 2
+        z[k] = h * giro**n
+        par[k] = p[0] * giro**2
     media = z.mean(axis=0)
     if abs(media[0]) == 0:
         raise ErroSHAN("a captura não tem a fundamental: não há onda periódica nela.")
@@ -216,11 +244,19 @@ def _normalizados(x: np.ndarray, fs: float, f1: float, m: int, amostras_por_bloc
     return _Normalizados(media, rel, complex(par.mean()), n_blocos, comprimento)
 
 
-def medir_razao_separada(a: np.ndarray, b: np.ndarray, fs: float, f_dica: float | None = None,
-                         freq_max_hz: float | None = None, amostras_por_bloco: int = AMOSTRAS_POR_BLOCO,
-                         piso_a: float = 0.0, piso_b: float = 0.0, modelo_a: tuple[float, float, float] = MODELO_PADRAO,
-                         modelo_b: tuple[float, float, float] = MODELO_PADRAO,
-                         prever_aliasing: bool = True) -> RazaoQuadrada:
+def medir_razao_separada(
+    a: np.ndarray,
+    b: np.ndarray,
+    fs: float,
+    f_dica: float | None = None,
+    freq_max_hz: float | None = None,
+    amostras_por_bloco: int = AMOSTRAS_POR_BLOCO,
+    piso_a: float = 0.0,
+    piso_b: float = 0.0,
+    modelo_a: tuple[float, float, float] = MODELO_PADRAO,
+    modelo_b: tuple[float, float, float] = MODELO_PADRAO,
+    prever_aliasing: bool = True,
+) -> RazaoQuadrada:
     """H_a / H_b em cada harmônico ímpar de uma quadrada capturada em DUAS capturas de um canal só (a no canal medido,
     b no de referência, as duas à taxa ``fs``, o gerador parado na mesma quadrada). Cada harmônico vem girado por n
     vezes a fase da fundamental da própria captura: a razão sai com a fase a menos de n·θ₁ (θ₁ = arg(H_a/H_b)(f₁)) e a
@@ -231,8 +267,10 @@ def medir_razao_separada(a: np.ndarray, b: np.ndarray, fs: float, f_dica: float 
     f1 = estimar_f1(xb[: 1 << 22] - float(np.mean(xb[: 1 << 22])), fs, f_dica)
     f1a = estimar_f1(xa[: 1 << 22] - float(np.mean(xa[: 1 << 22])), fs, f1)
     if abs(f1a / f1 - 1) > TOLERANCIA_F1_ENTRADA:
-        raise ErroSHAN(f"as duas capturas não são da mesma quadrada: f₁ = {f1a:.3f} Hz na do canal medido e "
-                       f"{f1:.3f} Hz na de referência.")
+        raise ErroSHAN(
+            f"as duas capturas não são da mesma quadrada: f₁ = {f1a:.3f} Hz na do canal medido e "
+            f"{f1:.3f} Hz na de referência."
+        )
     limite = FRACAO_DA_NYQUIST * fs / 2 if freq_max_hz is None else min(freq_max_hz, FRACAO_DA_NYQUIST * fs / 2)
     if f1 > limite:
         raise ErroSHAN(f"f₁ = {f1:.1f} Hz passa do limite de {limite:.0f} Hz (95 % da Nyquist).")
@@ -240,25 +278,56 @@ def medir_razao_separada(a: np.ndarray, b: np.ndarray, fs: float, f_dica: float 
     na = _normalizados(xa, fs, f1a, len(n), amostras_por_bloco)
     nb = _normalizados(xb, fs, f1, len(n), amostras_por_bloco)
     razao = na.media / np.where(np.abs(nb.media) > 0, nb.media, 1e-300)
-    rel = np.hypot(na.rel, nb.rel)                  # capturas diferentes: ruídos independentes
+    rel = np.hypot(na.rel, nb.rel)  # capturas diferentes: ruídos independentes
     snr_a = -20 * np.log10(np.maximum(na.rel * math.sqrt(2), 1e-15))
     snr_b = -20 * np.log10(np.maximum(nb.rel * math.sqrt(2), 1e-15))
     sistematico = np.hypot(piso_a / np.maximum(np.abs(na.media), 1e-300), piso_b / np.maximum(np.abs(nb.media), 1e-300))
-    sigma_ln = np.sqrt(rel ** 2 + sistematico ** 2 + SIGMA_LN_MINIMO ** 2)
-    sigma_fase = np.sqrt(rel ** 2 + sistematico ** 2 + SIGMA_FASE_MINIMO ** 2)
+    sigma_ln = np.sqrt(rel**2 + sistematico**2 + SIGMA_LN_MINIMO**2)
+    sigma_fase = np.sqrt(rel**2 + sistematico**2 + SIGMA_FASE_MINIMO**2)
     if prever_aliasing:
         resolucao = 4.0 * fs / min(na.comprimento, nb.comprimento)
         contam = np.maximum(
-            contaminacao_por_aliasing(f1, fs, n, _desvio_do_duty(na.segundo, na.media[0], f1, modelo_a), *modelo_a[:2],
-                                      resolucao, polo=modelo_a[2]),
-            contaminacao_por_aliasing(f1, fs, n, _desvio_do_duty(nb.segundo, nb.media[0], f1, modelo_b), *modelo_b[:2],
-                                      resolucao, polo=modelo_b[2]))
+            contaminacao_por_aliasing(
+                f1,
+                fs,
+                n,
+                _desvio_do_duty(na.segundo, na.media[0], f1, modelo_a),
+                *modelo_a[:2],
+                resolucao,
+                polo=modelo_a[2],
+            ),
+            contaminacao_por_aliasing(
+                f1,
+                fs,
+                n,
+                _desvio_do_duty(nb.segundo, nb.media[0], f1, modelo_b),
+                *modelo_b[:2],
+                resolucao,
+                polo=modelo_b[2],
+            ),
+        )
     else:
         contam = np.full(len(n), -np.inf)
     motivos = _motivos(contam, snr_a, snr_b)
-    return RazaoQuadrada(f1, fs, 0.0, min(na.blocos, nb.blocos), n, n * f1, razao, sigma_ln, sigma_fase,
-                         np.abs(na.media), np.abs(nb.media), snr_a, snr_b, contam,
-                         np.array([m == "" for m in motivos]), motivos, fase_relativa=True)
+    return RazaoQuadrada(
+        f1,
+        fs,
+        0.0,
+        min(na.blocos, nb.blocos),
+        n,
+        n * f1,
+        razao,
+        sigma_ln,
+        sigma_fase,
+        np.abs(na.media),
+        np.abs(nb.media),
+        snr_a,
+        snr_b,
+        contam,
+        np.array([m == "" for m in motivos]),
+        motivos,
+        fase_relativa=True,
+    )
 
 
 def ancorar_na_dupla(separada: RazaoQuadrada, dupla: RazaoQuadrada) -> tuple[RazaoQuadrada, float]:
@@ -269,16 +338,20 @@ def ancorar_na_dupla(separada: RazaoQuadrada, dupla: RazaoQuadrada) -> tuple[Raz
     if not separada.fase_relativa:
         raise ErroSHAN("a razão já está ancorada (ou não é de capturas separadas).")
     if abs(separada.f1_hz / dupla.f1_hz - 1) > TOLERANCIA_F1_ENTRADA:
-        raise ErroSHAN(f"a captura de dois canais não é da mesma quadrada: f₁ = {dupla.f1_hz:.3f} Hz, e a das "
-                       f"separadas, {separada.f1_hz:.3f} Hz.")
+        raise ErroSHAN(
+            f"a captura de dois canais não é da mesma quadrada: f₁ = {dupla.f1_hz:.3f} Hz, e a das "
+            f"separadas, {separada.f1_hz:.3f} Hz."
+        )
     if dupla.n[0] != 1 or not dupla.usado[0]:
-        raise ErroSHAN(f"a fundamental da captura de dois canais ({dupla.f1_hz:.1f} Hz) não passou nos critérios: ela "
-                       "não serve de âncora.")
+        raise ErroSHAN(
+            f"a fundamental da captura de dois canais ({dupla.f1_hz:.1f} Hz) não passou nos critérios: ela "
+            "não serve de âncora."
+        )
     r1 = complex(dupla.razao[0])
     mudanca = math.log(abs(separada.razao[0]) / abs(r1))
     razao = separada.razao * math.exp(-mudanca) * np.exp(1j * separada.n * np.angle(r1))
-    sigma_ln = np.sqrt(separada.sigma_ln ** 2 + dupla.sigma_ln[0] ** 2 + separada.sigma_ln[0] ** 2)
-    sigma_fase = np.sqrt(separada.sigma_fase ** 2 + (separada.n * dupla.sigma_fase[0]) ** 2)
+    sigma_ln = np.sqrt(separada.sigma_ln**2 + dupla.sigma_ln[0] ** 2 + separada.sigma_ln[0] ** 2)
+    sigma_fase = np.sqrt(separada.sigma_fase**2 + (separada.n * dupla.sigma_fase[0]) ** 2)
     return replace(separada, razao=razao, sigma_ln=sigma_ln, sigma_fase=sigma_fase, fase_relativa=False), mudanca
 
 
@@ -304,18 +377,31 @@ def subtrair_diafonia(r: RazaoQuadrada, diafonias: list[RazaoQuadrada]) -> Razao
     nova = r.razao - vaz
     modulo = np.maximum(np.abs(nova), 1e-300)
     sigma_abs = np.hypot(np.abs(r.razao) * r.sigma_ln, s_vaz)
-    return replace(r, razao=nova, sigma_ln=np.hypot(sigma_abs / modulo, SIGMA_LN_MINIMO),
-                   sigma_fase=np.hypot(sigma_abs / modulo, SIGMA_FASE_MINIMO), diafonia=vaz)
+    return replace(
+        r,
+        razao=nova,
+        sigma_ln=np.hypot(sigma_abs / modulo, SIGMA_LN_MINIMO),
+        sigma_fase=np.hypot(sigma_abs / modulo, SIGMA_FASE_MINIMO),
+        diafonia=vaz,
+    )
 
 
-def pontos_da_razao(r: RazaoQuadrada, escala: complex | np.ndarray = 1.0, fase_extra: np.ndarray | float = 0.0,
-                    sigma_ln_extra: np.ndarray | float = 0.0, sigma_fase_extra: np.ndarray | float = 0.0) -> PontosCurva:
+def pontos_da_razao(
+    r: RazaoQuadrada,
+    escala: complex | np.ndarray = 1.0,
+    fase_extra: np.ndarray | float = 0.0,
+    sigma_ln_extra: np.ndarray | float = 0.0,
+    sigma_fase_extra: np.ndarray | float = 0.0,
+) -> PontosCurva:
     """Os harmônicos usados como pontos de uma curva: ``razão·escala`` (|.| e arg), mais ``fase_extra`` (uma fase
     contínua, como a de um perfil, que não se quer reduzir a ±π) e as incertezas extras em quadratura."""
     u = r.usado
     valor = (r.razao * escala)[u]
     fase = np.angle(valor) + np.broadcast_to(np.asarray(fase_extra, dtype=float), r.razao.shape)[u]
-    return PontosCurva(r.freq_hz[u], np.log(np.abs(valor)),
-                       np.hypot(r.sigma_ln[u], np.broadcast_to(np.asarray(sigma_ln_extra, dtype=float), r.razao.shape)[u]),
-                       fase,
-                       np.hypot(r.sigma_fase[u], np.broadcast_to(np.asarray(sigma_fase_extra, dtype=float), r.razao.shape)[u]))
+    return PontosCurva(
+        r.freq_hz[u],
+        np.log(np.abs(valor)),
+        np.hypot(r.sigma_ln[u], np.broadcast_to(np.asarray(sigma_ln_extra, dtype=float), r.razao.shape)[u]),
+        fase,
+        np.hypot(r.sigma_fase[u], np.broadcast_to(np.asarray(sigma_fase_extra, dtype=float), r.razao.shape)[u]),
+    )

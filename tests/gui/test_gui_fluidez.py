@@ -61,9 +61,9 @@ def test_as_faixas_mudam_sem_refazer_tudo(janela, fonte):
     janela.projeto.pilha.push(MudarTracos([tracos[0]], faixa=5))
     assert sorted(w.faixas) == [1, 2, 5] and w.faixas[1] is faixas[1] and w.faixas[2] is faixas[2]
     assert all(w.itens[t] is itens[t] for t in tracos)
-    assert linhas_do_layout(w) == {1: 0, 2: 1, 5: 2}                  # as linhas compactadas, na ordem
+    assert linhas_do_layout(w) == {1: 0, 2: 1, 5: 2}  # as linhas compactadas, na ordem
     assert w.itens[tracos[0]].getViewBox() is w.faixas[5].getViewBox()
-    assert w.janela_de_tempo() == pytest.approx((0.05, 0.06))          # o tempo não mudou
+    assert w.janela_de_tempo() == pytest.approx((0.05, 0.06))  # o tempo não mudou
     # A nova principal (a faixa 1) manda no tempo de todas.
     w._faixa_principal().getViewBox().setXRange(0.07, 0.08, padding=0)
     for faixa in w.faixas.values():
@@ -74,7 +74,7 @@ def test_as_faixas_mudam_sem_refazer_tudo(janela, fonte):
     assert linhas_do_layout(w) == {0: 0, 1: 1, 5: 2}
     janela.projeto.pilha.push(RemoverTracos(janela.vista_ativa(), [tracos[1]]))
     assert sorted(w.faixas) == [0, 5] and tracos[1] not in w.itens
-    for _ in range(3):                                                  # tirar, faixa 0, faixa 5
+    for _ in range(3):  # tirar, faixa 0, faixa 5
         janela.projeto.pilha.undo()
     assert sorted(w.faixas) == [0, 1, 2] and linhas_do_layout(w) == {0: 0, 1: 1, 2: 2}
     assert all(w.itens[t].getViewBox() is w.faixas[k].getViewBox() for k, t in enumerate(tracos))
@@ -93,12 +93,14 @@ def test_o_traco_escondido_nao_consulta(janela, fonte, qtbot):
         item.recalcular()
     assert item.recalculos == antes
     janela.projeto.pilha.push(MudarTracos([traco], visivel=True))
-    qtbot.waitUntil(lambda: item.recalculos > antes)                   # ao aparecer, consulta a janela de agora
+    qtbot.waitUntil(lambda: item.recalculos > antes)  # ao aparecer, consulta a janela de agora
     assert item.consulta is not None
 
 
-@pytest.mark.parametrize("inicio, fim, pixels", [(0, 1, 800), (10.0, 10.0006, 1200), (-3.2, 4.1, 300),
-                                                  (1e-6, 3e-6, 500), (0, 31.457, 1500), (5, 5.5, 60)])
+@pytest.mark.parametrize(
+    "inicio, fim, pixels",
+    [(0, 1, 800), (10.0, 10.0006, 1200), (-3.2, 4.1, 300), (1e-6, 3e-6, 500), (0, 31.457, 1500), (5, 5.5, 60)],
+)
 def test_as_marcas_rapidas_sao_as_do_pyqtgraph(qapp, inicio, fim, pixels):
     import pyqtgraph as pg
 
@@ -125,7 +127,7 @@ def test_o_medidor_de_texto_mede_como_o_pintor(qapp):
         obtido = medidor.boundingRect(caixa, Qt.AlignmentFlag.AlignCenter, texto)
         assert obtido.width() == pytest.approx(esperado.width(), abs=1)
         assert obtido.height() == pytest.approx(esperado.height(), abs=1)
-        assert medidor.boundingRect(caixa, Qt.AlignmentFlag.AlignCenter, texto) == obtido   # da memória
+        assert medidor.boundingRect(caixa, Qt.AlignmentFlag.AlignCenter, texto) == obtido  # da memória
     pintor.end()
 
 
@@ -142,6 +144,6 @@ def test_o_minimapa(janela, fonte, qtbot):
     largura = mapa.width()
     qtbot.mouseClick(mapa, Qt.MouseButton.LeftButton, pos=QPointF(largura * 0.75, 10).toPoint())
     a, b = pedidos[-1]
-    assert b - a == pytest.approx(0.02) and (a + b) / 2 == pytest.approx(0.15, abs=0.002)   # centrada no clique
+    assert b - a == pytest.approx(0.02) and (a + b) / 2 == pytest.approx(0.15, abs=0.002)  # centrada no clique
     janela.projeto.pilha.push(MudarTracos([janela.vista_ativa().tracos[0]], visivel=False))
     assert not mapa.isVisible()

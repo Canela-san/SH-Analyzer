@@ -36,14 +36,26 @@ from .comuns import texto as _texto
 
 NOMES_DOS_PASSOS = dict(PASSOS)
 NIVEL_DO_PASSO = {"comecou": "info", "ok": "ok", "aviso": "aviso", "falhou": "erro"}
-NIVEL_DO_DESFECHO = {"atualizada": "ok", "voltou": "aviso", "falhou_antes": "erro", "falhou_ao_voltar": "erro",
-                     "interrompida": "erro", "rodando": "info"}
-TITULOS_DOS_DESFECHOS = {"atualizada": "Firmware atualizado", "voltou": "A placa voltou à versão anterior",
-                         "falhou_antes": "A atualização não mudou a placa", "falhou_ao_voltar": "A placa precisa de você",
-                         "interrompida": "A atualização foi interrompida", "rodando": "Ainda roda"}
+NIVEL_DO_DESFECHO = {
+    "atualizada": "ok",
+    "voltou": "aviso",
+    "falhou_antes": "erro",
+    "falhou_ao_voltar": "erro",
+    "interrompida": "erro",
+    "rodando": "info",
+}
+TITULOS_DOS_DESFECHOS = {
+    "atualizada": "Firmware atualizado",
+    "voltou": "A placa voltou à versão anterior",
+    "falhou_antes": "A atualização não mudou a placa",
+    "falhou_ao_voltar": "A placa precisa de você",
+    "interrompida": "A atualização foi interrompida",
+    "rodando": "Ainda roda",
+}
 
 
 # ------------------------------------------------------------------ a confirmação
+
 
 class DialogoDaAtualizacao(AparecerEsmaecendo, QDialog):
     """A confirmação de uma atualização: o que vai acontecer, o roteiro exato ("Ver o roteiro") e, se a sessão e o
@@ -107,8 +119,15 @@ class DialogoDaAtualizacao(AparecerEsmaecendo, QDialog):
         coluna.setContentsMargins(24, 20, 24, 18)
         coluna.setSpacing(12)
         coluna.setSizeConstraint(QVBoxLayout.SizeConstraint.SetFixedSize)
-        for widget in (self.titulo, self.explicacao, self.passos, self.roteiro, self.caixa_da_senha, self.mensagem,
-                       self.barra):
+        for widget in (
+            self.titulo,
+            self.explicacao,
+            self.passos,
+            self.roteiro,
+            self.caixa_da_senha,
+            self.mensagem,
+            self.barra,
+        ):
             widget.setFixedWidth(LARGURA_DO_DIALOGO - 48)
             coluna.addWidget(widget)
         coluna.addLayout(botoes)
@@ -124,31 +143,43 @@ class DialogoDaAtualizacao(AparecerEsmaecendo, QDialog):
             self.titulo.setText(traduzir("Atualizar a placa para {}").format(f.versao if f else "—"))
             n = len(plano.novos) + len(plano.mudados) if plano is not None else 0
             envio = traduzir("Envia {} arquivo(s) ({}) para uma pasta de preparação; ").format(
-                n, formatar_bytes(plano.bytes_a_enviar if plano is not None else 0))
+                n, formatar_bytes(plano.bytes_a_enviar if plano is not None else 0)
+            )
             self.confirmar.setText(traduzir("Atualizar"))
-            self.explicacao.setText(traduzir(
-                "A placa tem o firmware {} e passa para o deste aplicativo. As capturas da pasta do firmware não são "
-                "tocadas.").format(versao_da_placa))
+            self.explicacao.setText(
+                traduzir(
+                    "A placa tem o firmware {} e passa para o deste aplicativo. As capturas da pasta do firmware não são "
+                    "tocadas."
+                ).format(versao_da_placa)
+            )
         elif self.origem == "placa":
             self.setWindowTitle(traduzir("Compilar e carregar de novo"))
             self.titulo.setText(traduzir("Compilar e carregar de novo o firmware da placa"))
             self.confirmar.setText(traduzir("Compilar e carregar"))
-            self.explicacao.setText(traduzir(
-                "O próprio código da placa ({}), compilado de novo e carregado na PRU, como o setup.sh faz.").format(
-                versao_da_placa))
+            self.explicacao.setText(
+                traduzir(
+                    "O próprio código da placa ({}), compilado de novo e carregado na PRU, como o setup.sh faz."
+                ).format(versao_da_placa)
+            )
         else:
             self.setWindowTitle(traduzir("Voltar a uma versão anterior"))
             self.titulo.setText(traduzir("Voltar o firmware a {}").format(f.versao if f else "—"))
             self.confirmar.setText(traduzir("Voltar a esta versão"))
-            self.explicacao.setText(traduzir(
-                "A cópia {} da placa volta a ser o firmware dela (a de agora, {}, vira uma cópia também).").format(
-                self.origem.nome, versao_da_placa))
-        self.passos.setText(traduzir(
-            "{}compila lá (cerca de 25 s na BeagleBone); guarda o firmware de agora em ~/firmware-anteriores/; "
-            "instala, carrega na PRU e confere com uma captura de um bloco. Se instalar, carregar ou conferir falhar, "
-            "a placa volta sozinha à cópia. Roda como uma tarefa da placa: o cabo pode cair no meio, e ela segue. "
-            "Pede o sudo (a senha vai só pelo stdin, para um arquivo na RAM da placa que some logo depois).").format(
-            envio).capitalize())
+            self.explicacao.setText(
+                traduzir(
+                    "A cópia {} da placa volta a ser o firmware dela (a de agora, {}, vira uma cópia também)."
+                ).format(self.origem.nome, versao_da_placa)
+            )
+        self.passos.setText(
+            traduzir(
+                "{}compila lá (cerca de 25 s na BeagleBone); guarda o firmware de agora em ~/firmware-anteriores/; "
+                "instala, carrega na PRU e confere com uma captura de um bloco. Se instalar, carregar ou conferir falhar, "
+                "a placa volta sozinha à cópia. Roda como uma tarefa da placa: o cabo pode cair no meio, e ela segue. "
+                "Pede o sudo (a senha vai só pelo stdin, para um arquivo na RAM da placa que some logo depois)."
+            )
+            .format(envio)
+            .capitalize()
+        )
 
     def _confirmar(self) -> None:
         senha = self.campo_senha.text() if self.caixa_da_senha.isVisible() else None
@@ -181,6 +212,7 @@ class DialogoDaAtualizacao(AparecerEsmaecendo, QDialog):
 
 
 # ------------------------------------------------------------------ o firmware
+
 
 class LinhaDoPasso(QWidget):
     def __init__(self, nome: str, parent: QWidget | None = None):
@@ -222,8 +254,11 @@ class LinhaDaCopia(QFrame):
         titulo = QLabel(copia.versao or traduzir("sem versão"))
         titulo.setFont(fonte("corpo", QFont.Weight.DemiBold))
         quando = time.strftime("%d/%m/%Y %H:%M", time.localtime(copia.modificado)) if copia.modificado else ""
-        extras = [quando, formatar_bytes(copia.bytes), traduzir("com o firmware da PRU") if copia.pru_instalada
-                  else traduzir("sem o firmware da PRU (do enviar)")]
+        extras = [
+            quando,
+            formatar_bytes(copia.bytes),
+            traduzir("com o firmware da PRU") if copia.pru_instalada else traduzir("sem o firmware da PRU (do enviar)"),
+        ]
         detalhe = _texto(" · ".join(x for x in extras if x), "texto_mudo")
         detalhe.setFont(fonte("secundario"))
         detalhe.setToolTip(copia.nome)
@@ -253,8 +288,9 @@ class PaginaDoFirmware(QWidget):
 
     confirmar = Signal(object)
 
-    def __init__(self, manutencao: ManutencaoDaPlaca, dialogos_de=None, captura_rodando=None,
-                 parent: QWidget | None = None):
+    def __init__(
+        self, manutencao: ManutencaoDaPlaca, dialogos_de=None, captura_rodando=None, parent: QWidget | None = None
+    ):
         super().__init__(parent)
         self.setObjectName("pagina_do_firmware")
         self.manutencao, self.dialogos_de = manutencao, dialogos_de
@@ -327,8 +363,10 @@ class PaginaDoFirmware(QWidget):
 
         # as cópias anteriores
         self.cartao_das_copias, self.corpo_das_copias = cartao(traduzir("Versões anteriores na placa"))
-        self.sem_copias = _texto(traduzir("Nenhuma cópia em ~/firmware-anteriores/ ainda: a primeira atualização "
-                                          "guarda a de agora."), "texto_mudo")
+        self.sem_copias = _texto(
+            traduzir("Nenhuma cópia em ~/firmware-anteriores/ ainda: a primeira atualização guarda a de agora."),
+            "texto_mudo",
+        )
         self.corpo_das_copias.addWidget(self.sem_copias)
         self.linhas_das_copias: list[LinhaDaCopia] = []
 
@@ -358,9 +396,17 @@ class PaginaDoFirmware(QWidget):
         rodando = m.atualizacao is not None and m.atualizacao.rodando
         self.ler_de_novo.setEnabled(not m.lendo and not rodando)
         if plano is None:
-            self.subtitulo.setText(traduzir("Lendo o firmware da placa…") if m.lendo else frase(m.erro) if m.erro
-                                   else traduzir("O firmware deste aplicativo não foi achado (nem o repositório, nem "
-                                                 "a pasta do instalador).") if f is None and not m.lendo else "")
+            self.subtitulo.setText(
+                traduzir("Lendo o firmware da placa…")
+                if m.lendo
+                else frase(m.erro)
+                if m.erro
+                else traduzir(
+                    "O firmware deste aplicativo não foi achado (nem o repositório, nem a pasta do instalador)."
+                )
+                if f is None and not m.lendo
+                else ""
+            )
             self.na_placa.setText("")
             self.no_aplicativo.setText("")
             self.o_que_muda.setText("")
@@ -371,19 +417,26 @@ class PaginaDoFirmware(QWidget):
         muda = len(plano.novos) + len(plano.mudados)
         if plano.nada_muda:
             resumo = traduzir("A placa tem o firmware deste aplicativo: o código é o mesmo ({}).").format(
-                plano.versao_da_placa or f.versao)
+                plano.versao_da_placa or f.versao
+            )
         else:
             resumo = traduzir("A placa tem o {}; este aplicativo, o {}: {} arquivo(s) mudam.").format(
-                plano.versao_da_placa or traduzir("sem versão"), f.versao, muda)
+                plano.versao_da_placa or traduzir("sem versão"), f.versao, muda
+            )
         if m.erro:
             resumo += " " + frase(m.erro)
         self.subtitulo.setText(resumo)
-        self.na_placa.setText(traduzir("Na placa: {} · {} arquivo(s) do código{}").format(
-            plano.versao_da_placa or traduzir("sem versão"), len(plano.codigo_da_placa),
-            "" if plano.pru_igual is not False else traduzir(" · o firmware instalado na PRU não é o compilado")))
+        self.na_placa.setText(
+            traduzir("Na placa: {} · {} arquivo(s) do código{}").format(
+                plano.versao_da_placa or traduzir("sem versão"),
+                len(plano.codigo_da_placa),
+                "" if plano.pru_igual is not False else traduzir(" · o firmware instalado na PRU não é o compilado"),
+            )
+        )
         origem = {"repositorio": traduzir("do repositório"), "pacote": traduzir("do instalador")}.get(f.origem, "")
-        self.no_aplicativo.setText(traduzir("Neste aplicativo: {} ({}) · {} arquivo(s)").format(
-            f.versao, origem, len(f.arquivos)))
+        self.no_aplicativo.setText(
+            traduzir("Neste aplicativo: {} ({}) · {} arquivo(s)").format(f.versao, origem, len(f.arquivos))
+        )
         partes = []
         if plano.mudados:
             partes.append(traduzir("mudam: {}").format(", ".join(plano.mudados)))
@@ -398,16 +451,24 @@ class PaginaDoFirmware(QWidget):
         self.sujo.setVisible(f.sujo)
         self.enviar_assim_mesmo.setVisible(f.sujo and not plano.nada_muda)
         if f.sujo:
-            self.sujo.setText(traduzir(
-                "O firmware/ deste repositório tem mudanças não commitadas ({}). A versão gravada em cada captura "
-                "apontaria para um código que não existe: commite antes de atualizar a placa.").format(
-                ", ".join(f.mudancas)))
+            self.sujo.setText(
+                traduzir(
+                    "O firmware/ deste repositório tem mudanças não commitadas ({}). A versão gravada em cada captura "
+                    "apontaria para um código que não existe: commite antes de atualizar a placa."
+                ).format(", ".join(f.mudancas))
+            )
         captura = self.captura_rodando()
         pode = not rodando and not m.lendo and not captura
-        self.atualizar_placa.setEnabled(pode and not plano.nada_muda and (not f.sujo or
-                                                                          self.enviar_assim_mesmo.isChecked()))
-        self.atualizar_placa.setToolTip(traduzir("Uma captura está rodando: espere ela terminar.") if captura else
-                                        traduzir("A placa já tem este firmware.") if plano.nada_muda else "")
+        self.atualizar_placa.setEnabled(
+            pode and not plano.nada_muda and (not f.sujo or self.enviar_assim_mesmo.isChecked())
+        )
+        self.atualizar_placa.setToolTip(
+            traduzir("Uma captura está rodando: espere ela terminar.")
+            if captura
+            else traduzir("A placa já tem este firmware.")
+            if plano.nada_muda
+            else ""
+        )
         self.compilar.setEnabled(pode and bool(plano.codigo_da_placa))
         self._copias(m.copias)
 
@@ -432,7 +493,11 @@ class PaginaDoFirmware(QWidget):
             resposta = self.dialogos_de().perguntar(
                 traduzir("Apagar a cópia do firmware"),
                 traduzir("A cópia {} ({}) sai da placa para sempre: não dá mais para voltar a ela.").format(
-                    copia.nome, formatar_bytes(copia.bytes)), {"apagar": traduzir("Apagar")}, "apagar")
+                    copia.nome, formatar_bytes(copia.bytes)
+                ),
+                {"apagar": traduzir("Apagar")},
+                "apagar",
+            )
             if resposta != "apagar":
                 return
         self.manutencao.apagar_copia(copia)
@@ -441,8 +506,11 @@ class PaginaDoFirmware(QWidget):
 
     def _atualizacao_mudou(self) -> None:
         a: EstadoDaAtualizacao | None = self.manutencao.atualizacao
-        visivel = a is not None and a.estado not in ("precisa_da_senha", "senha_recusada", "enviando") or (
-            a is not None and a.estado == "enviando" and a.a_enviar > 0)
+        visivel = (
+            a is not None
+            and a.estado not in ("precisa_da_senha", "senha_recusada", "enviando")
+            or (a is not None and a.estado == "enviando" and a.a_enviar > 0)
+        )
         self.cartao_da_atualizacao.setVisible(bool(visivel))
         self.atualizar()
         if not visivel:
@@ -452,9 +520,12 @@ class PaginaDoFirmware(QWidget):
         for nome, linha in self.linhas_dos_passos.items():
             if nome == "enviar":
                 feito = a.estado != "enviando"
-                linha.definir("ok" if feito else "comecou",
-                              traduzir("{} de {} arquivo(s)").format(a.enviados, a.a_enviar) if a.a_enviar else
-                              traduzir("nada a enviar: os arquivos já estão na placa"))
+                linha.definir(
+                    "ok" if feito else "comecou",
+                    traduzir("{} de {} arquivo(s)").format(a.enviados, a.a_enviar)
+                    if a.a_enviar
+                    else traduzir("nada a enviar: os arquivos já estão na placa"),
+                )
                 linha.setVisible(a.origem == "aplicativo")
                 continue
             p = estados.get(nome)
@@ -462,8 +533,10 @@ class PaginaDoFirmware(QWidget):
             linha.setVisible(nome != "voltar" or p is not None)
         self.dispensar.setVisible(not a.rodando)
         if a.rodando:
-            texto = {"enviando": traduzir("enviando"), "reconectando": traduzir("a conexão caiu: a atualização segue "
-                                                                               "na placa, e volta a aparecer aqui")}
+            texto = {
+                "enviando": traduzir("enviando"),
+                "reconectando": traduzir("a conexão caiu: a atualização segue na placa, e volta a aparecer aqui"),
+            }
             self.selo.definir("info", texto.get(a.estado, traduzir("rodando")))
             self.desfecho.setText(texto.get(a.estado, "") if a.estado == "reconectando" else "")
             self.desfecho.setVisible(a.estado == "reconectando")
@@ -476,7 +549,8 @@ class PaginaDoFirmware(QWidget):
             titulo = TITULOS_DOS_DESFECHOS.get(d.estado, d.estado)
             if d.estado == "atualizada":
                 titulo = {"placa": "Compilado e carregado", "anterior": "De volta à versão escolhida"}.get(
-                    a.origem, titulo)
+                    a.origem, titulo
+                )
             self.selo.definir(NIVEL_DO_DESFECHO.get(d.estado, "info"), traduzir(titulo))
             texto = frase(d.mensagem) + (" " + frase(d.aviso) if d.aviso else "")
             if a.de_antes:

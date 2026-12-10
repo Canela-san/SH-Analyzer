@@ -45,9 +45,19 @@ from dataclasses import dataclass, fields, replace
 
 from .unidades import PREFIXO_DO_EXPOENTE, expoente_de_engenharia
 
-TIPOS = {"texto": "Texto", "seta": "Seta", "linha": "Linha", "regiao": "Região", "cota": "Cota",
-         "retangulo": "Retângulo", "elipse": "Elipse", "nivel": "Nível", "marcador": "Marcador",
-         "desenho": "Desenho", "medida": "Medida"}
+TIPOS = {
+    "texto": "Texto",
+    "seta": "Seta",
+    "linha": "Linha",
+    "regiao": "Região",
+    "cota": "Cota",
+    "retangulo": "Retângulo",
+    "elipse": "Elipse",
+    "nivel": "Nível",
+    "marcador": "Marcador",
+    "desenho": "Desenho",
+    "medida": "Medida",
+}
 """Os tipos de anotação e o nome de cada um."""
 COM_FIM = {"seta", "linha", "regiao", "cota", "retangulo", "elipse", "medida"}
 """Os tipos que têm ``x1``."""
@@ -56,14 +66,27 @@ COM_Y1 = {"seta", "linha", "retangulo", "elipse"}
 FORMAS = ("retangulo", "elipse")
 COTAS = ("cota", "medida")
 """Os tipos desenhados como a cota (as duas pontas na altura de ``y0``, o texto em cima)."""
-MEDIDAS = {"rms": "RMS", "rms_ac": "RMS AC", "pico_a_pico": "Pico a pico", "pico": "Pico", "media": "Média",
-           "f1": "f₁", "thd": "THD"}
+MEDIDAS = {
+    "rms": "RMS",
+    "rms_ac": "RMS AC",
+    "pico_a_pico": "Pico a pico",
+    "pico": "Pico",
+    "media": "Média",
+    "f1": "f₁",
+    "thd": "THD",
+}
 """As medidas da anotação de medida e o nome de cada uma."""
 TRACOS = {"solido": "Sólido", "tracejado": "Tracejado", "pontilhado": "Pontilhado", "traco_ponto": "Traço e ponto"}
-PONTAS = {"cheia": "Cheia", "aberta": "Aberta", "dupla": "Nas duas pontas", "circulo": "Bolinha",
-          "nenhuma": "Nenhuma"}
-MARCAS = {"circulo": "Círculo", "quadrado": "Quadrado", "losango": "Losango", "triangulo": "Triângulo", "x": "X",
-          "mais": "Mais", "estrela": "Estrela"}
+PONTAS = {"cheia": "Cheia", "aberta": "Aberta", "dupla": "Nas duas pontas", "circulo": "Bolinha", "nenhuma": "Nenhuma"}
+MARCAS = {
+    "circulo": "Círculo",
+    "quadrado": "Quadrado",
+    "losango": "Losango",
+    "triangulo": "Triângulo",
+    "x": "X",
+    "mais": "Mais",
+    "estrela": "Estrela",
+}
 ESPESSURA_MAXIMA = 48.0
 FONTE_MINIMA, FONTE_MAXIMA = 4.0, 96.0
 _COR = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -140,8 +163,9 @@ class Anotacao:
             if not isinstance(pontos, (tuple, list)) or not pontos:
                 raise AnotacaoInvalida("o desenho precisa de pelo menos um ponto")
             try:
-                pontos = tuple((_numero(p[0], "um ponto do desenho"), _numero(p[1], "um ponto do desenho"))
-                               for p in pontos)
+                pontos = tuple(
+                    (_numero(p[0], "um ponto do desenho"), _numero(p[1], "um ponto do desenho")) for p in pontos
+                )
             except (TypeError, IndexError):
                 raise AnotacaoInvalida("os pontos do desenho são pares (x, y)") from None
             definir(self, "pontos", pontos)
@@ -160,8 +184,11 @@ class Anotacao:
                 raise AnotacaoInvalida(f"a {nome} precisa do x1")
             definir(self, "x1", _numero(self.x1, "o x1"))
         elif self.x1 is not None or self.y1 is not None:
-            raise AnotacaoInvalida(f"o {nome} tem só um ponto (x0, y0)" if self.tipo in ("texto", "marcador", "nivel")
-                                   else f"a {nome} não tem x1 nem y1")
+            raise AnotacaoInvalida(
+                f"o {nome} tem só um ponto (x0, y0)"
+                if self.tipo in ("texto", "marcador", "nivel")
+                else f"a {nome} não tem x1 nem y1"
+            )
         if self.tipo in COM_Y1:
             definir(self, "y1", _numero(self.y0 if self.y1 is None else self.y1, "o y1"))
         elif self.y1 is not None:
@@ -169,14 +196,14 @@ class Anotacao:
         if self.tipo in ("regiao",) + COTAS + FORMAS:
             if self.x0 == self.x1:
                 raise AnotacaoInvalida(f"a {nome} precisa de dois x diferentes")
-            if self.x1 < self.x0:                                   # sempre da esquerda para a direita
+            if self.x1 < self.x0:  # sempre da esquerda para a direita
                 x0, x1 = self.x1, self.x0
                 definir(self, "x0", x0)
                 definir(self, "x1", x1)
         if self.tipo in FORMAS:
             if self.y0 == self.y1:
                 raise AnotacaoInvalida(f"a {nome} precisa de dois y diferentes")
-            if self.y1 < self.y0:                                   # e de baixo para cima
+            if self.y1 < self.y0:  # e de baixo para cima
                 y0, y1 = self.y1, self.y0
                 definir(self, "y0", y0)
                 definir(self, "y1", y1)
@@ -219,9 +246,13 @@ class Anotacao:
         """A anotação inteira andada de ``dx`` no x e de ``dy`` no y."""
         if self.tipo == "desenho":
             return replace(self, pontos=tuple((x + dx, y + dy) for x, y in self.pontos))
-        return replace(self, x0=self.x0 + dx, y0=self.y0 + dy,
-                       x1=None if self.x1 is None else self.x1 + dx,
-                       y1=None if self.y1 is None else self.y1 + dy)
+        return replace(
+            self,
+            x0=self.x0 + dx,
+            y0=self.y0 + dy,
+            x1=None if self.x1 is None else self.x1 + dx,
+            y1=None if self.y1 is None else self.y1 + dy,
+        )
 
     def limites(self) -> tuple[float, float, float, float]:
         """O retângulo ``(x0, x1, y0, y1)`` que a anotação ocupa nos dados (sem os textos, que têm o tamanho da
@@ -248,8 +279,13 @@ class Anotacao:
 
         if self.tipo == "desenho":
             return replace(self, pontos=tuple((fx(x), fy(y)) for x, y in self.pontos))
-        return replace(self, x0=fx(self.x0), y0=fy(self.y0), x1=None if self.x1 is None else fx(self.x1),
-                       y1=None if self.y1 is None else fy(self.y1))
+        return replace(
+            self,
+            x0=fx(self.x0),
+            y0=fy(self.y0),
+            x1=None if self.x1 is None else fx(self.x1),
+            y1=None if self.y1 is None else fy(self.y1),
+        )
 
 
 _CAMPOS = tuple(c.name for c in fields(Anotacao))
@@ -282,7 +318,7 @@ def de_dict(dados, onde: str) -> Anotacao:
     if set(dados) - set(_CAMPOS):
         raise AnotacaoInvalida(f"{onde} tem campos desconhecidos: {', '.join(sorted(set(dados) - set(_CAMPOS)))}")
     if dados.get("tipo") == "desenho" and "x0" not in dados and dados.get("pontos"):
-        dados = {**dados, "x0": 0.0}                     # o primeiro ponto, que o desenho põe no lugar
+        dados = {**dados, "x0": 0.0}  # o primeiro ponto, que o desenho põe no lugar
     if "id" not in dados or "tipo" not in dados or "x0" not in dados:
         raise AnotacaoInvalida(f"{onde} está incompleta (id, tipo e x0)")
     if isinstance(dados.get("pontos"), list):
@@ -313,7 +349,7 @@ def formatar(valor: float, unidade: str, separador: str = ",", digitos: int = 4)
     if valor == 0 or not math.isfinite(valor):
         return f"0 {unidade}"
     expoente = expoente_de_engenharia(valor)
-    mantissa = valor / 10.0 ** expoente
+    mantissa = valor / 10.0**expoente
     casas = max(0, digitos - 1 - math.floor(math.log10(abs(mantissa))))
     texto = f"{mantissa:.{casas}f}"
     if "." in texto:

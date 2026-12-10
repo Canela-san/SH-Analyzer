@@ -28,15 +28,17 @@ from test_gui_jornada_aquisicao import clicar, esperar_a_placa, secao  # noqa: E
 from test_gui_logs_e_monitor import escrever_no_diario  # noqa: E402
 
 ESPERA_MS = 30_000
-ESPERA_LONGA_MS = 90_000                      # a compilação na placa simulada, o reinício
+ESPERA_LONGA_MS = 90_000  # a compilação na placa simulada, o reinício
 FIRMWARE = atualizacao.firmware_do_aplicativo()
 LIMPO = replace(FIRMWARE, versao=FIRMWARE.versao.removesuffix("-dirty"), mudancas=())
 
 
 def com_marca(firmware, nome, marca):
     """O firmware com uma marca num arquivo (a ``SHAN_PRU_NAO_SOBE`` faz a PRU simulada não subir com ele)."""
-    arquivos = tuple(replace(a, conteudo=a.conteudo + f"\n// {marca}\n".encode()) if a.caminho == nome else a
-                     for a in firmware.arquivos)
+    arquivos = tuple(
+        replace(a, conteudo=a.conteudo + f"\n// {marca}\n".encode()) if a.caminho == nome else a
+        for a in firmware.arquivos
+    )
     return replace(firmware, arquivos=arquivos, mudancas=())
 
 
@@ -48,7 +50,7 @@ def janela(qapp, config_limpa, qtbot, tmp_path, monkeypatch):
     monkeypatch.setenv("DADOS", str(tmp_path / "dados"))
     monkeypatch.setattr(chaves, "CofreDeSenhas", CofreFalso)
     monkeypatch.setattr(conexao_da_placa, "INTERVALO_DO_REINICIO_S", 0.5)
-    monkeypatch.setattr(servidor_do_simulador, "TEMPO_DO_BOOT_S", 1.0)      # o reinício em 1 s, a PRU 0,5 s depois
+    monkeypatch.setattr(servidor_do_simulador, "TEMPO_DO_BOOT_S", 1.0)  # o reinício em 1 s, a PRU 0,5 s depois
     monkeypatch.setattr(servidor_do_simulador, "ATRASO_DA_PRU_S", 0.5)
     firmware = {"atual": LIMPO}
     monkeypatch.setattr(atualizacao, "firmware_do_aplicativo", lambda *a, **k: firmware["atual"])
@@ -86,11 +88,10 @@ def atualizar(qtbot, area, botao):
     m = area.servico_da_manutencao
     botao.click()
     dialogo = area.manutencao.dialogo
-    assert dialogo.isVisible() and not dialogo.caixa_da_senha.isVisible()     # o sudo: a senha da imagem
+    assert dialogo.isVisible() and not dialogo.caixa_da_senha.isVisible()  # o sudo: a senha da imagem
     dialogo.confirmar.click()
     qtbot.waitUntil(lambda: not dialogo.isVisible(), timeout=ESPERA_MS)
-    qtbot.waitUntil(lambda: m.atualizacao is not None and m.atualizacao.estado == "terminou",
-                    timeout=ESPERA_LONGA_MS)
+    qtbot.waitUntil(lambda: m.atualizacao is not None and m.atualizacao.estado == "terminou", timeout=ESPERA_LONGA_MS)
     qtbot.waitUntil(lambda: not m.lendo and not area.saude.conferindo and m.plano is not None, timeout=ESPERA_MS)
     return m.atualizacao
 
@@ -156,8 +157,7 @@ def test_a_manutencao_da_placa_pela_janela(janela, qtbot):
     area.diagnostico.cartoes["overlays"].findChild(type(area.diagnostico.conferir), "corrigir_uenv").click()
     assert area.secao == "manutencao" and area.manutencao.pagina == "inicializacao"
     s = area.servico_do_sistema
-    qtbot.waitUntil(lambda: s.inicializacao is not None and s.detalhe is not None and not s.lendo,
-                    timeout=ESPERA_MS)
+    qtbot.waitUntil(lambda: s.inicializacao is not None and s.detalhe is not None and not s.lendo, timeout=ESPERA_MS)
     inicializacao = area.manutencao.inicializacao
     assert inicializacao.linhas_das_mudancas["audio"].caixa.isChecked()
     assert ("+", "disable_uboot_overlay_audio=1") in inicializacao.diff.linhas()
@@ -172,8 +172,9 @@ def test_a_manutencao_da_placa_pela_janela(janela, qtbot):
     assert conexao.estado_da_placa.boot != boot_antes
     assert a.detalhes["copia"].startswith("/boot/uEnv.txt.sh-analyzer-")
     assert "voltou" in inicializacao.cartao_da_acao.texto.text()
-    qtbot.waitUntil(lambda: s.inicializacao is not None and not s.lendo and not area.saude.conferindo,
-                    timeout=ESPERA_MS)
+    qtbot.waitUntil(
+        lambda: s.inicializacao is not None and not s.lendo and not area.saude.conferindo, timeout=ESPERA_MS
+    )
     assert len(inicializacao.linhas_das_copias) == 1 and inicializacao.se_nao_voltar.isVisible()
     secao(area, "diagnostico")
     qtbot.waitUntil(lambda: nivel(area, "overlays") == "ok", timeout=ESPERA_MS)
@@ -186,9 +187,14 @@ def test_a_manutencao_da_placa_pela_janela(janela, qtbot):
     qtbot.waitUntil(lambda: monitor.logs is not None and not monitor.lendo_logs, timeout=ESPERA_MS)
     logs.ao_vivo.setChecked(True)
     qtbot.waitUntil(lambda: monitor.ao_vivo, timeout=ESPERA_MS)
-    qtbot.wait(800)                                                    # o journalctl -f já está lendo
-    escrever_no_diario(conexao, PRIORITY="3", SYSLOG_IDENTIFIER="kernel", _TRANSPORT="kernel",
-                       MESSAGE="musb-hdrc musb-hdrc.0: VBUS_ERROR in a_wait_vrise")
+    qtbot.wait(800)  # o journalctl -f já está lendo
+    escrever_no_diario(
+        conexao,
+        PRIORITY="3",
+        SYSLOG_IDENTIFIER="kernel",
+        _TRANSPORT="kernel",
+        MESSAGE="musb-hdrc musb-hdrc.0: VBUS_ERROR in a_wait_vrise",
+    )
     qtbot.waitUntil(lambda: any("VBUS_ERROR" in x.texto for x in logs.linhas), timeout=ESPERA_MS)
     logs.busca.setText("vbus")
     assert [x.texto for x in logs.visiveis] == ["musb-hdrc musb-hdrc.0: VBUS_ERROR in a_wait_vrise"]
@@ -196,13 +202,15 @@ def test_a_manutencao_da_placa_pela_janela(janela, qtbot):
 
     # 7. O sistema: um serviço da imagem desligado (e o monitor anda enquanto isso).
     pagina(area, "sistema")
-    qtbot.waitUntil(lambda: not monitor.ao_vivo, timeout=ESPERA_MS)                 # os logs saíram de vista
+    qtbot.waitUntil(lambda: not monitor.ao_vivo, timeout=ESPERA_MS)  # os logs saíram de vista
     sistema = area.manutencao.sistema_
     sistema.servicos.botoes["bonescript-autorun.service"].click()
     assert area.manutencao.dialogo.confirmar.text() == "Desligar"
     confirmar_a_acao(qtbot, area)
-    qtbot.waitUntil(lambda: not s.lendo and sistema.servicos.botoes["bonescript-autorun.service"].text() == "Ligar…",
-                    timeout=ESPERA_MS)
+    qtbot.waitUntil(
+        lambda: not s.lendo and sistema.servicos.botoes["bonescript-autorun.service"].text() == "Ligar…",
+        timeout=ESPERA_MS,
+    )
     qtbot.waitUntil(lambda: len(monitor.amostras) >= 2, timeout=ESPERA_MS)
     sistema.cartao_da_acao.dispensar.click()
 
@@ -216,8 +224,14 @@ def test_a_manutencao_da_placa_pela_janela(janela, qtbot):
 
     # 9. O caderno conta a manutenção, na ordem.
     entradas = [e.texto for e in area.caderno.entradas]
-    marcos = ("voltou à versão anterior", "Firmware da placa atualizado", "/boot/uEnv.txt da placa gravado",
-              "Logs da placa (o que importa", "Serviço da placa desligado", "Placa desligada")
+    marcos = (
+        "voltou à versão anterior",
+        "Firmware da placa atualizado",
+        "/boot/uEnv.txt da placa gravado",
+        "Logs da placa (o que importa",
+        "Serviço da placa desligado",
+        "Placa desligada",
+    )
     posicoes = [next(i for i, e in enumerate(entradas) if marco in e) for marco in marcos]
     assert posicoes == sorted(posicoes), entradas
     assert "VBUS_ERROR" in entradas[posicoes[3]]

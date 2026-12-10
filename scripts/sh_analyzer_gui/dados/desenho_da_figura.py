@@ -99,11 +99,16 @@ if TYPE_CHECKING:
     pass
 
 
-LOTE_DO_M4 = 1 << 23                    # amostras lidas de uma vez na redução exata (~64 MB em float64)
+LOTE_DO_M4 = 1 << 23  # amostras lidas de uma vez na redução exata (~64 MB em float64)
 
 
-def m4(valores: np.ndarray, bordas: np.ndarray, *, piramide: Piramide | None = None,
-       ler: Callable[[int], None] | None = None) -> tuple[np.ndarray, np.ndarray]:
+def m4(
+    valores: np.ndarray,
+    bordas: np.ndarray,
+    *,
+    piramide: Piramide | None = None,
+    ler: Callable[[int], None] | None = None,
+) -> tuple[np.ndarray, np.ndarray]:
     """O M4 das colunas ``[bordas[c], bordas[c + 1])`` (posições em ``valores``): as posições (em ordem, sem repetir)
     da primeira, da mínima, da máxima e da última amostra de cada coluna, e os valores delas. Com ``piramide``, a
     mínima e a máxima vêm da envoltória dela, no meio da coluna (a prévia: sem ler as amostras do meio). ``ler(n)``
@@ -117,9 +122,10 @@ def m4(valores: np.ndarray, bordas: np.ndarray, *, piramide: Piramide | None = N
         mn, mx = _envoltoria_nas_colunas(piramide, valores, bordas)
         meio = (primeiros + ultimos) / 2.0
         posicoes = np.stack([primeiros, meio - 0.25, meio + 0.25, ultimos], axis=1).astype(np.float64)
-        saida = np.stack([np.asarray(valores[primeiros], np.float64), mn, mx,
-                          np.asarray(valores[ultimos], np.float64)], axis=1)
-        largas = (ultimos - primeiros) >= 3           # as de 1 a 3 amostras saem com elas mesmas, sem o meio
+        saida = np.stack(
+            [np.asarray(valores[primeiros], np.float64), mn, mx, np.asarray(valores[ultimos], np.float64)], axis=1
+        )
+        largas = (ultimos - primeiros) >= 3  # as de 1 a 3 amostras saem com elas mesmas, sem o meio
         estreitas = np.flatnonzero(~largas)
         posicoes, saida = posicoes[largas].ravel(), saida[largas].ravel()
         if len(estreitas):
@@ -137,8 +143,9 @@ def m4(valores: np.ndarray, bordas: np.ndarray, *, piramide: Piramide | None = N
     return indices.astype(np.float64), np.asarray(valores[indices], np.float64)
 
 
-def _argextremos(valores: np.ndarray, bordas: np.ndarray,
-                 ler: Callable[[int], None] | None = None) -> tuple[np.ndarray, np.ndarray]:
+def _argextremos(
+    valores: np.ndarray, bordas: np.ndarray, ler: Callable[[int], None] | None = None
+) -> tuple[np.ndarray, np.ndarray]:
     """A posição da (primeira) mínima e da (primeira) máxima de cada coluna, lendo as amostras em lotes de colunas
     inteiras. Os NaN não contam; uma coluna só de NaN fica com a primeira posição."""
     n_colunas = len(bordas) - 1
@@ -146,9 +153,9 @@ def _argextremos(valores: np.ndarray, bordas: np.ndarray,
     c = 0
     while c < n_colunas:
         fim = max(int(np.searchsorted(bordas, bordas[c] + LOTE_DO_M4, side="right")) - 1, c + 1)
-        trecho = np.asarray(valores[bordas[c]:bordas[fim]])
+        trecho = np.asarray(valores[bordas[c] : bordas[fim]])
         relativas = bordas[c:fim] - bordas[c]
-        tamanhos = np.diff(bordas[c:fim + 1])
+        tamanhos = np.diff(bordas[c : fim + 1])
         coluna = np.repeat(np.arange(fim - c), tamanhos)
         for saida, reduzir in ((i_min, np.fmin), (i_max, np.fmax)):
             extremos_ = reduzir.reduceat(trecho, relativas)
@@ -161,14 +168,30 @@ def _argextremos(valores: np.ndarray, bordas: np.ndarray,
     return i_min, i_max
 
 
-def desenhar(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFigura, *, dpi: float = 300.0,
-             exato: bool = True, todos_os_pontos: bool = False, suavizar: bool = True,
-             progresso: Callable[[float], None] | None = None, cancelado: Callable[[], bool] | None = None,
-             pixels_inteiros: bool = False) -> PaginaDesenhada:
+def desenhar(
+    figura: Figura,
+    vistas: Mapping[str, VistaSalva],
+    dados: DadosDaFigura,
+    *,
+    dpi: float = 300.0,
+    exato: bool = True,
+    todos_os_pontos: bool = False,
+    suavizar: bool = True,
+    progresso: Callable[[float], None] | None = None,
+    cancelado: Callable[[], bool] | None = None,
+    pixels_inteiros: bool = False,
+) -> PaginaDesenhada:
     """A página desenhada (:func:`_desenhar`). Com o LaTeX de verdade pedido: sem ele instalado, ou com um texto que
     ele recusa, a página sai pelo mathtext, com o aviso (:attr:`PaginaDesenhada.aviso_do_latex`)."""
-    opcoes = dict(dpi=dpi, exato=exato, todos_os_pontos=todos_os_pontos, suavizar=suavizar, progresso=progresso,
-                  cancelado=cancelado, pixels_inteiros=pixels_inteiros)
+    opcoes = dict(
+        dpi=dpi,
+        exato=exato,
+        todos_os_pontos=todos_os_pontos,
+        suavizar=suavizar,
+        progresso=progresso,
+        cancelado=cancelado,
+        pixels_inteiros=pixels_inteiros,
+    )
     if not figura.estilo.latex:
         return _desenhar(figura, vistas, dados, latex=False, **opcoes)
     falta = latex_instalado()
@@ -176,7 +199,7 @@ def desenhar(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFig
         try:
             pagina = _desenhar(figura, vistas, dados, latex=True, **opcoes)
             with no_estilo(pagina.rc):
-                pagina.mpl.canvas.draw()          # o dvipng de cada texto (a prévia e o PNG rasterizam)
+                pagina.mpl.canvas.draw()  # o dvipng de cada texto (a prévia e o PNG rasterizam)
             return pagina
         except Cancelado:
             raise
@@ -196,10 +219,20 @@ def _primeira_linha(erro: Exception) -> str:
     return (marcada or (linhas[0] if linhas else type(erro).__name__))[:160]
 
 
-def _desenhar(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFigura, *, latex: bool,
-              dpi: float, exato: bool, todos_os_pontos: bool, suavizar: bool,
-              progresso: Callable[[float], None] | None, cancelado: Callable[[], bool] | None,
-              pixels_inteiros: bool) -> PaginaDesenhada:
+def _desenhar(
+    figura: Figura,
+    vistas: Mapping[str, VistaSalva],
+    dados: DadosDaFigura,
+    *,
+    latex: bool,
+    dpi: float,
+    exato: bool,
+    todos_os_pontos: bool,
+    suavizar: bool,
+    progresso: Callable[[float], None] | None,
+    cancelado: Callable[[], bool] | None,
+    pixels_inteiros: bool,
+) -> PaginaDesenhada:
     """A figura no tamanho da página (``figura.largura_mm`` × ``figura.altura_mm``) e em ``dpi`` (o da exportação,
     ou o da tela na prévia). ``suavizar=False`` desliga o antisserrilhado das curvas (o teste de fidelidade).
 
@@ -212,6 +245,7 @@ def _desenhar(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFi
     from matplotlib.figure import Figure as FiguraDoMatplotlib
     from matplotlib.text import Text
     from matplotlib.transforms import Bbox  # sob demanda (EST-04): importar o desenho não carrega o Matplotlib
+
     registrar_as_fontes()
     rc = parametros_do_estilo(figura.estilo, latex=latex)
     textos = TEXTOS[figura.idioma]
@@ -226,11 +260,18 @@ def _desenhar(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFi
         mpl = FiguraDoMatplotlib(figsize=tamanho, dpi=dpi_do_leiaute, layout=None if livre else "constrained")
         canvas = FigureCanvasAgg(mpl)
         if not livre:
-            vao_x, vao_y = ((0.02, 0.02) if figura.vao_mm is None
-                            else (figura.vao_mm / figura.largura_mm, figura.vao_mm / figura.altura_mm))
+            vao_x, vao_y = (
+                (0.02, 0.02)
+                if figura.vao_mm is None
+                else (figura.vao_mm / figura.largura_mm, figura.vao_mm / figura.altura_mm)
+            )
             mpl.get_layout_engine().set(w_pad=2 / 72, h_pad=2 / 72, wspace=vao_x, hspace=vao_y)
-            grade = mpl.add_gridspec(figura.linhas, figura.colunas, height_ratios=figura.pesos_das_linhas or None,
-                                     width_ratios=figura.pesos_das_colunas or None)
+            grade = mpl.add_gridspec(
+                figura.linhas,
+                figura.colunas,
+                height_ratios=figura.pesos_das_linhas or None,
+                width_ratios=figura.pesos_das_colunas or None,
+            )
         rotulos = figura.rotulos()
         primeiro_x: dict[tuple, object] = {}
         primeiro_y: dict[tuple, object] = {}
@@ -240,11 +281,11 @@ def _desenhar(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFi
         eixos_do_painel: dict[str, list] = {}
         for plano in planos:
             p = plano.painel
-            if livre:                   # a prancheta: a área dos dados na caixa do painel, sem o leiaute da grade
+            if livre:  # a prancheta: a área dos dados na caixa do painel, sem o leiaute da grade
                 x, y, w, h = fig.caixa_do_painel(figura, p)
                 celula = mpl.add_gridspec(1, 1, left=x, right=x + w, bottom=1.0 - y - h, top=1.0 - y)[0, 0]
             else:
-                celula = grade[p.linha:p.linha + p.linhas, p.coluna:p.coluna + p.colunas]
+                celula = grade[p.linha : p.linha + p.linhas, p.coluna : p.coluna + p.colunas]
             kx = plano.chave_x if figura.eixos_x_compartilhados and not livre else None
             ky = plano.chave_y if figura.eixos_y_compartilhados and not livre else None
             if plano.tipo == "tempo":
@@ -301,8 +342,12 @@ def _desenhar(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFi
         caixas = {}
         for id_, eixos in eixos_do_painel.items():
             uniao = Bbox.union([e.get_tightbbox(renderizador) for e in eixos])
-            caixas[id_] = (uniao.x0 * escala, (altura - uniao.y1) * escala, uniao.x1 * escala,
-                           (altura - uniao.y0) * escala)
+            caixas[id_] = (
+                uniao.x0 * escala,
+                (altura - uniao.y1) * escala,
+                uniao.x1 * escala,
+                (altura - uniao.y0) * escala,
+            )
         mpl.set_dpi(dpi)
         leitura = _Leitura(curvas, exato=exato, todos=todos_os_pontos, progresso=progresso, cancelado=cancelado)
         for curva in curvas:
@@ -310,11 +355,16 @@ def _desenhar(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFi
         _assentar_as_legendas(mpl)
         if progresso is not None:
             progresso(1.0)
-    return PaginaDesenhada(mpl, rc, caixas, [c.linha for c in curvas],
-                           {p.painel.id: e for p in planos if (e := _eixos_do_plano(p, figura, textos)) is not None},
-                           grupos=eixos_do_painel,
-                           celulas={p.id: (p.linha, p.coluna, p.linhas, p.colunas) for p in figura.paineis},
-                           grade=(1, 1) if figura.livre else (figura.linhas, figura.colunas))
+    return PaginaDesenhada(
+        mpl,
+        rc,
+        caixas,
+        [c.linha for c in curvas],
+        {p.painel.id: e for p in planos if (e := _eixos_do_plano(p, figura, textos)) is not None},
+        grupos=eixos_do_painel,
+        celulas={p.id: (p.linha, p.coluna, p.linhas, p.colunas) for p in figura.paineis},
+        grade=(1, 1) if figura.livre else (figura.linhas, figura.colunas),
+    )
 
 
 REDUZIDAS_GUARDADAS = 48

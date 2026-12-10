@@ -38,8 +38,8 @@ DPI = 130
 @dataclass(frozen=True)
 class FonteDoRelatorio:
     nome: str
-    cabecalho: Sequence[tuple[str, Sequence[tuple[str, str]]]]     # as seções do ``api.descrever_cabecalho``
-    integridade: str                       # o texto ("confere", "não confere", "sem o CRC", "não conferida")
+    cabecalho: Sequence[tuple[str, Sequence[tuple[str, str]]]]  # as seções do ``api.descrever_cabecalho``
+    integridade: str  # o texto ("confere", "não confere", "sem o CRC", "não conferida")
     avisos: Sequence[str] = ()
 
 
@@ -47,12 +47,12 @@ class FonteDoRelatorio:
 class TracoDoRelatorio:
     nome: str
     unidade: str
-    descricao: str                         # o canal, a captura e a cadeia
+    descricao: str  # o canal, a captura e a cadeia
     indices: q.IndicesDeQualidade | None = None
     bandas: api.ResultadoBandasIEC | None = None
     eventos: list = field(default_factory=list)
     erros: list[str] = field(default_factory=list)
-    figuras: list[tuple[str, bytes]] = field(default_factory=list)      # (a legenda, o PNG)
+    figuras: list[tuple[str, bytes]] = field(default_factory=list)  # (a legenda, o PNG)
 
 
 @dataclass(frozen=True)
@@ -60,22 +60,31 @@ class Relatorio:
     titulo: str
     fontes: Sequence[FonteDoRelatorio]
     tracos: Sequence[TracoDoRelatorio]
-    aplicativo: str                        # "SH-Analyzer 0.9.0"
+    aplicativo: str  # "SH-Analyzer 0.9.0"
     gerado_em: datetime.datetime
     notas: str = ""
 
 
 # ---------------------------------------------------------------------- as contas de um traço
 
-def calcular_traco(trecho: esp.TrechoDoTraco, nome: str, unidade: str, descricao: str, *, tensao: bool,
-                   numero: Callable[[float, int], str], separador: str = ".",
-                   progresso: Callable[[float], None] | None = None,
-                   cancelado: Callable[[], bool] | None = None) -> TracoDoRelatorio:
+
+def calcular_traco(
+    trecho: esp.TrechoDoTraco,
+    nome: str,
+    unidade: str,
+    descricao: str,
+    *,
+    tensao: bool,
+    numero: Callable[[float, int], str],
+    separador: str = ".",
+    progresso: Callable[[float], None] | None = None,
+    cancelado: Callable[[], bool] | None = None,
+) -> TracoDoRelatorio:
     """Os índices, as bandas e os eventos do trecho (cada conta que falha vira um erro no relatório, e as outras
     seguem). ``tensao``: procurar afundamentos, elevações e interrupções (o traço é uma tensão); ``separador``: o
     decimal dos números das figuras."""
     t = TracoDoRelatorio(nome, unidade, descricao)
-    passo = (lambda a, b: (lambda f: progresso(a + (b - a) * f))) if progresso is not None else (lambda a, b: None)
+    passo = (lambda a, b: lambda f: progresso(a + (b - a) * f)) if progresso is not None else (lambda a, b: None)
     try:
         t.indices = q.indices(trecho, progresso=passo(0.0, 0.45), cancelado=cancelado)
     except (api.ErroSHAN, esp.AguardandoMaterializacao) as e:
@@ -83,15 +92,22 @@ def calcular_traco(trecho: esp.TrechoDoTraco, nome: str, unidade: str, descricao
     if cancelado is not None and cancelado():
         return t
     try:
-        t.bandas = esp.bandas_do_trecho(trecho, esp.OpcoesDasBandas().parametros, progresso=passo(0.45, 0.8),
-                                        cancelado=cancelado)
+        t.bandas = esp.bandas_do_trecho(
+            trecho, esp.OpcoesDasBandas().parametros, progresso=passo(0.45, 0.8), cancelado=cancelado
+        )
     except (api.ErroSHAN, esp.AguardandoMaterializacao) as e:
         t.erros.append(f"bandas IEC: {e}")
     if cancelado is not None and cancelado():
         return t
     try:
-        t.eventos = q.eventos(trecho, q.CriteriosDosEventos(tensao=tensao), indices_prontos=t.indices,
-                              progresso=passo(0.8, 0.95), cancelado=cancelado, numero=numero)
+        t.eventos = q.eventos(
+            trecho,
+            q.CriteriosDosEventos(tensao=tensao),
+            indices_prontos=t.indices,
+            progresso=passo(0.8, 0.95),
+            cancelado=cancelado,
+            numero=numero,
+        )
     except (api.ErroSHAN, esp.AguardandoMaterializacao) as e:
         t.erros.append(f"eventos: {e}")
     t.figuras = figuras_do_traco(t, separador)
@@ -110,10 +126,22 @@ def estatisticas_sem_as_marcadas(indices: q.IndicesDeQualidade) -> tuple[dict, i
 
 # ---------------------------------------------------------------------- as figuras
 
-RC = {"font.family": "sans-serif", "font.sans-serif": ["DejaVu Sans"], "font.size": 8.0, "axes.titlesize": 8.5,
-      "axes.labelsize": 8.0, "axes.grid": True, "grid.alpha": 0.35, "grid.linewidth": 0.5, "lines.linewidth": 1.0,
-      "axes.spines.top": False, "axes.spines.right": False, "figure.dpi": DPI, "savefig.dpi": DPI,
-      "axes.prop_cycle": cycler(color=["#1f5fa8", "#c2410c", "#4d7c0f", "#7e22ce"])}
+RC = {
+    "font.family": "sans-serif",
+    "font.sans-serif": ["DejaVu Sans"],
+    "font.size": 8.0,
+    "axes.titlesize": 8.5,
+    "axes.labelsize": 8.0,
+    "axes.grid": True,
+    "grid.alpha": 0.35,
+    "grid.linewidth": 0.5,
+    "lines.linewidth": 1.0,
+    "axes.spines.top": False,
+    "axes.spines.right": False,
+    "figure.dpi": DPI,
+    "savefig.dpi": DPI,
+    "axes.prop_cycle": cycler(color=["#1f5fa8", "#c2410c", "#4d7c0f", "#7e22ce"]),
+}
 
 
 VAO_MINIMO_RELATIVO = 0.01
@@ -147,15 +175,20 @@ def figuras_do_traco(t: TracoDoRelatorio, separador: str = ".") -> list[tuple[st
             ref = " (dBµV)" if t.unidade == "V" else (" (dBµA)" if t.unidade == "A" else " (dB)")
             with np.errstate(divide="ignore"):
                 ax.plot(b.centros_hz / 1e3, 20 * np.log10(np.maximum(est["p95"], 1e-12) / 1e-6), label="P95")
-                ax.plot(b.centros_hz / 1e3, 20 * np.log10(np.maximum(est["maximo"], 1e-12) / 1e-6), label="máximo",
-                        alpha=0.6)
+                ax.plot(
+                    b.centros_hz / 1e3,
+                    20 * np.log10(np.maximum(est["maximo"], 1e-12) / 1e-6),
+                    label="máximo",
+                    alpha=0.6,
+                )
             ax.set_xlabel("banda (kHz)")
             ax.set_ylabel("nível" + ref)
             formatar(ax)
             ax.legend(frameon=False, loc="upper right")
             fig.tight_layout()
-            figuras.append(("As bandas de 200 Hz (IEC 61000-4-7, anexo B): o P95 e o máximo das janelas de 200 ms.",
-                            _png(fig)))
+            figuras.append(
+                ("As bandas de 200 Hz (IEC 61000-4-7, anexo B): o P95 e o máximo das janelas de 200 ms.", _png(fig))
+            )
         if t.indices is not None and t.indices.n_janelas > 1:
             r = t.indices
             fig = Figure(figsize=(LARGURA_DA_FIGURA_POL, 2.6))
@@ -172,11 +205,17 @@ def figuras_do_traco(t: TracoDoRelatorio, separador: str = ".") -> list[tuple[st
             marcadas = r.marcadas()
             for k in np.flatnonzero(marcadas):
                 for ax in (ax_rms, ax_thd):
-                    ax.axvspan(r.inicios_s[k], r.inicios_s[min(k + 1, r.n_janelas - 1)], color="#b91c1c",
-                               alpha=0.15, lw=0)
+                    ax.axvspan(
+                        r.inicios_s[k], r.inicios_s[min(k + 1, r.n_janelas - 1)], color="#b91c1c", alpha=0.15, lw=0
+                    )
             fig.tight_layout()
-            figuras.append((f"O RMS e o THD de cada janela de {r.ciclos_por_janela} ciclos (IEC 61000-4-30)"
-                            + (", com as marcadas em vermelho." if marcadas.any() else "."), _png(fig)))
+            figuras.append(
+                (
+                    f"O RMS e o THD de cada janela de {r.ciclos_por_janela} ciclos (IEC 61000-4-30)"
+                    + (", com as marcadas em vermelho." if marcadas.any() else "."),
+                    _png(fig),
+                )
+            )
     return figuras
 
 
@@ -236,78 +275,103 @@ def em_html(rel: Relatorio, numero: Callable[[float, str, int], str], *, para_o_
     recebe as figuras como recursos (``figura-N.png``, no lugar do base64)."""
     e = html.escape
     imagens_por_nome = para_o_qt
-    partes = [f"<!DOCTYPE html>\n<html lang=\"pt-BR\"><head><meta charset=\"utf-8\"><title>{e(rel.titulo)}</title>",
-              f"<style>{CSS_DO_QT if para_o_qt else CSS}</style></head><body>",
-              f"<h1>{e(rel.titulo)}</h1>",
-              f"<p class=\"sub\">Gerado em {rel.gerado_em:%d/%m/%Y %H:%M} pelo {e(rel.aplicativo)}.</p>"]
+    partes = [
+        f'<!DOCTYPE html>\n<html lang="pt-BR"><head><meta charset="utf-8"><title>{e(rel.titulo)}</title>',
+        f"<style>{CSS_DO_QT if para_o_qt else CSS}</style></head><body>",
+        f"<h1>{e(rel.titulo)}</h1>",
+        f'<p class="sub">Gerado em {rel.gerado_em:%d/%m/%Y %H:%M} pelo {e(rel.aplicativo)}.</p>',
+    ]
     if rel.notas.strip():
         partes.append(f"<p>{e(rel.notas.strip())}</p>")
     partes.append("<h2>As capturas</h2>")
     for f in rel.fontes:
         classe = {"confere": "ok", "não confere": "ruim"}.get(f.integridade, "mudo")
-        partes.append(f"<h3>{e(f.nome)}</h3><table width=\"100%\">")
-        partes.append(f"<tr><th>Integridade das amostras</th><td class=\"{classe}\">{e(f.integridade)}</td></tr>")
+        partes.append(f'<h3>{e(f.nome)}</h3><table width="100%">')
+        partes.append(f'<tr><th>Integridade das amostras</th><td class="{classe}">{e(f.integridade)}</td></tr>')
         for titulo, campos in f.cabecalho:
-            partes.append(f"<tr><th colspan=\"2\" class=\"secao\">{e(titulo)}</th></tr>")
+            partes.append(f'<tr><th colspan="2" class="secao">{e(titulo)}</th></tr>')
             partes.extend(f"<tr><td>{e(r)}</td><td>{e(v)}</td></tr>" for r, v in campos)
         partes.append("</table>")
         if f.avisos:
-            partes.append("<ul>" + "".join(f"<li class=\"aviso\">{e(a)}</li>" for a in f.avisos) + "</ul>")
+            partes.append("<ul>" + "".join(f'<li class="aviso">{e(a)}</li>' for a in f.avisos) + "</ul>")
     contador = 0
     for t in rel.tracos:
-        partes.append(f"<h2>{e(t.nome)}</h2><p class=\"sub\">{e(t.descricao)}</p>")
+        partes.append(f'<h2>{e(t.nome)}</h2><p class="sub">{e(t.descricao)}</p>')
         for erro in t.erros:
-            partes.append(f"<p class=\"aviso\">Não deu para calcular {e(erro)}</p>")
+            partes.append(f'<p class="aviso">Não deu para calcular {e(erro)}</p>')
         if t.indices is not None:
             est, tiradas = estatisticas_sem_as_marcadas(t.indices)
             linhas = []
             for nome in q.INDICES:
                 s = est[nome]
-                linhas.append([q.NOMES_DOS_INDICES[nome]] + [_indice(nome, v, t.unidade, numero)
-                                                             for v in (s.minimo, s.media, s.p95, s.p99, s.maximo)])
+                linhas.append(
+                    [q.NOMES_DOS_INDICES[nome]]
+                    + [_indice(nome, v, t.unidade, numero) for v in (s.minimo, s.media, s.p95, s.p99, s.maximo)]
+                )
             partes.append("<h3>Qualidade de energia</h3>")
-            partes.append(f"<p class=\"mudo\">{t.indices.n_janelas} janelas de {t.indices.ciclos_por_janela} "
-                          f"ciclos" + (f", {tiradas} marcadas (fora das estatísticas)" if tiradas else "") + ".</p>")
+            partes.append(
+                f'<p class="mudo">{t.indices.n_janelas} janelas de {t.indices.ciclos_por_janela} '
+                f"ciclos" + (f", {tiradas} marcadas (fora das estatísticas)" if tiradas else "") + ".</p>"
+            )
             partes.append(_tabela(["Índice", "Mínimo", "Média", "P95", "P99", "Máximo"], linhas, numericas=True))
         if t.bandas is not None and len(t.bandas.bandas.centros_hz):
             b = t.bandas.bandas
             est = b.estatisticas()
             ordem = np.argsort(est["p95"])[::-1][:BANDAS_NA_TABELA]
-            linhas = [[numero(float(b.centros_hz[i]), "Hz", 5)]
-                      + [numero(float(est[k][i]), t.unidade, 4) for k in ("p95", "rms", "maximo")]
-                      for i in ordem]
+            linhas = [
+                [numero(float(b.centros_hz[i]), "Hz", 5)]
+                + [numero(float(est[k][i]), t.unidade, 4) for k in ("p95", "rms", "maximo")]
+                for i in ordem
+            ]
             partes.append(f"<h3>As {len(ordem)} bandas IEC de maior P95</h3>")
-            partes.append(f"<p class=\"mudo\">{len(b.centros_hz)} bandas de {numero(b.largura_hz, 'Hz', 3)}, "
-                          f"{e(b.descricao_janelas())}.</p>")
+            partes.append(
+                f'<p class="mudo">{len(b.centros_hz)} bandas de {numero(b.largura_hz, "Hz", 3)}, '
+                f"{e(b.descricao_janelas())}.</p>"
+            )
             partes.append(_tabela(["Banda", "P95", "RMS", "Máximo"], linhas, numericas=True))
         partes.append("<h3>Eventos</h3>")
         if not t.eventos:
-            partes.append("<p class=\"mudo\">Nenhum evento no trecho.</p>")
+            partes.append('<p class="mudo">Nenhum evento no trecho.</p>')
         else:
-            linhas = [[q.TIPOS_DE_EVENTO.get(ev.tipo, ev.tipo),
-                       "—" if math.isnan(ev.inicio_s) else numero(ev.inicio_s, "s", 5),
-                       "—" if math.isnan(ev.duracao_s) else numero(ev.duracao_s, "s", 3), ev.detalhe]
-                      for ev in t.eventos[:EVENTOS_NA_TABELA]]
+            linhas = [
+                [
+                    q.TIPOS_DE_EVENTO.get(ev.tipo, ev.tipo),
+                    "—" if math.isnan(ev.inicio_s) else numero(ev.inicio_s, "s", 5),
+                    "—" if math.isnan(ev.duracao_s) else numero(ev.duracao_s, "s", 3),
+                    ev.detalhe,
+                ]
+                for ev in t.eventos[:EVENTOS_NA_TABELA]
+            ]
             partes.append(_tabela(["Tipo", "Início", "Duração", "Detalhe"], linhas))
             if len(t.eventos) > EVENTOS_NA_TABELA:
-                partes.append(f"<p class=\"mudo\">E mais {len(t.eventos) - EVENTOS_NA_TABELA} eventos (a vista "
-                              "Eventos tem a lista inteira).</p>")
+                partes.append(
+                    f'<p class="mudo">E mais {len(t.eventos) - EVENTOS_NA_TABELA} eventos (a vista '
+                    "Eventos tem a lista inteira).</p>"
+                )
         for legenda, png in t.figuras:
             contador += 1
-            fonte = (f"figura-{contador}.png" if imagens_por_nome
-                     else "data:image/png;base64," + base64.b64encode(png).decode("ascii"))
+            fonte = (
+                f"figura-{contador}.png"
+                if imagens_por_nome
+                else "data:image/png;base64," + base64.b64encode(png).decode("ascii")
+            )
             if para_o_qt:
-                partes.append(f"<p><img src=\"{fonte}\"><br><span class=\"mudo\">Figura {contador}: "
-                              f"{e(legenda)}</span></p>")
+                partes.append(
+                    f'<p><img src="{fonte}"><br><span class="mudo">Figura {contador}: {e(legenda)}</span></p>'
+                )
             else:
-                partes.append(f"<figure><img src=\"{fonte}\" alt=\"{e(legenda)}\">"
-                              f"<figcaption>Figura {contador}: {e(legenda)}</figcaption></figure>")
+                partes.append(
+                    f'<figure><img src="{fonte}" alt="{e(legenda)}">'
+                    f"<figcaption>Figura {contador}: {e(legenda)}</figcaption></figure>"
+                )
     partes.append("<h2>A proveniência</h2>")
     linhas = [(e(t.nome), e(t.descricao)) for t in rel.tracos]
     partes.append(_tabela(["Traço", "Canal, captura e cadeia"], linhas, escapar=False))
-    partes.append("<p class=\"mudo\">As contas são as das vistas do aplicativo (a <code>supraharmonicos.api</code>): "
-                  "os índices e os eventos pela IEC 61000-4-30, as bandas pela IEC 61000-4-7 (anexo B), no trecho "
-                  "inteiro de cada traço.</p>")
+    partes.append(
+        '<p class="mudo">As contas são as das vistas do aplicativo (a <code>supraharmonicos.api</code>): '
+        "os índices e os eventos pela IEC 61000-4-30, as bandas pela IEC 61000-4-7 (anexo B), no trecho "
+        "inteiro de cada traço.</p>"
+    )
     partes.append("</body></html>\n")
     return "\n".join(partes)
 
@@ -331,14 +395,22 @@ def _indice(nome: str, valor: float, unidade: str, numero) -> str:
 
 def _tabela(cabecalho, linhas, *, numericas: bool = False, escapar: bool = True) -> str:
     e = html.escape if escapar else (lambda x: x)
-    partes = ["<table width=\"100%\">" if numericas else "<table>"]
+    partes = ['<table width="100%">' if numericas else "<table>"]
     if cabecalho:
-        partes.append("<tr>" + "".join(f"<th class=\"n\" align=\"right\">{html.escape(c)}</th>" if numericas and k
-                                        else f"<th>{html.escape(c)}</th>" for k, c in enumerate(cabecalho)) + "</tr>")
+        partes.append(
+            "<tr>"
+            + "".join(
+                f'<th class="n" align="right">{html.escape(c)}</th>'
+                if numericas and k
+                else f"<th>{html.escape(c)}</th>"
+                for k, c in enumerate(cabecalho)
+            )
+            + "</tr>"
+        )
     for linha in linhas:
         celulas = []
         for k, valor in enumerate(linha):
-            classe = " class=\"n\" align=\"right\"" if numericas and k > 0 else ""
+            classe = ' class="n" align="right"' if numericas and k > 0 else ""
             celulas.append(f"<td{classe}>{e(str(valor))}</td>")
         partes.append("<tr>" + "".join(celulas) + "</tr>")
     partes.append("</table>")

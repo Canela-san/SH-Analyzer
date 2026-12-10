@@ -55,32 +55,35 @@ from .fundamental import refinar_pico_parabolico
 
 log = logging.getLogger(__name__)
 
-BETA_KAISER = 14.0              # lóbulo principal ≈ ±4,6 bins; vazamento a ≥ 10 bins < -125 dBc (a Blackman-Harris só chega a -90 dBc)
-SEMILARGURA_LOBULO = 6          # bins de cada lado somados para obter a potência de um tom (capta o lóbulo principal inteiro)
-GUARDA_DC = 7                   # bins a partir de 0 ignorados (leakage do DC + 1/f muito baixa)
-SNR_PICO_MINIMO_DB = 20.0       # o maior bin precisa estar >= 20 dB acima da mediana do espectro para ser "um tom"
+BETA_KAISER = (
+    14.0  # lóbulo principal ≈ ±4,6 bins; vazamento a ≥ 10 bins < -125 dBc (a Blackman-Harris só chega a -90 dBc)
+)
+SEMILARGURA_LOBULO = 6  # bins de cada lado somados para obter a potência de um tom (capta o lóbulo principal inteiro)
+GUARDA_DC = 7  # bins a partir de 0 ignorados (leakage do DC + 1/f muito baixa)
+SNR_PICO_MINIMO_DB = 20.0  # o maior bin precisa estar >= 20 dB acima da mediana do espectro para ser "um tom"
 HARMONICOS_PADRAO = 9
 AMOSTRAS_MINIMAS = 4096
 AMOSTRAS_POR_SEGMENTO_PADRAO = 65536
-LIMITE_SALTO_AMOSTRAS = 0.5     # salto de fase acima disso (em amostras equivalentes) = descontinuidade
-RAZAO_TROCA_DESTOA = 10.0       # o salto numa troca de buffer destoa acima de 10x o típico dos outros segmentos...
-LIMITE_TROCA_US = 0.05          # ... e de 0,05 µs (capturas saudáveis de 19/10: 0,01 a 0,04 µs; o defeito antigo: 6,97 µs)
+LIMITE_SALTO_AMOSTRAS = 0.5  # salto de fase acima disso (em amostras equivalentes) = descontinuidade
+RAZAO_TROCA_DESTOA = 10.0  # o salto numa troca de buffer destoa acima de 10x o típico dos outros segmentos...
+LIMITE_TROCA_US = 0.05  # ... e de 0,05 µs (capturas saudáveis de 19/10: 0,01 a 0,04 µs; o defeito antigo: 6,97 µs)
 CICLOS_MINIMOS_POR_SEGMENTO = 10
-AMOSTRAS_POR_BLOCO_JITTER = 2000   # curto: a deriva lenta de fase do gerador fica no ajuste (ver estimar_jitter)
+AMOSTRAS_POR_BLOCO_JITTER = 2000  # curto: a deriva lenta de fase do gerador fica no ajuste (ver estimar_jitter)
 HARMONICOS_JITTER = 5
-JANELA_DEGRAU = 4000            # amostras de cada lado de um evento para medir o degrau de tempo nele
-SNR_MINIMO_GRADE_DB = 30.0      # jitter e degraus só com o tom bem acima do ruído (a diafonia de -97 dB num canal
-                                # em curto passa como "tom" numa FFT longa, e daria microssegundos de jitter)
+JANELA_DEGRAU = 4000  # amostras de cada lado de um evento para medir o degrau de tempo nele
+SNR_MINIMO_GRADE_DB = 30.0  # jitter e degraus só com o tom bem acima do ruído (a diafonia de -97 dB num canal
+# em curto passa como "tom" numa FFT longa, e daria microssegundos de jitter)
 _CHUNK_PROJECAO = 1 << 20
 _TINY = 1e-300
 
 
-_JANELA_MAX_EM_CACHE = 1 << 23    # 8 Mi pontos (64 MB): acima disso a janela é refeita, para não prender memória
+_JANELA_MAX_EM_CACHE = 1 << 23  # 8 Mi pontos (64 MB): acima disso a janela é refeita, para não prender memória
 
 
 @lru_cache(maxsize=4)
 def _janela_em_cache(n: int) -> np.ndarray:
     from scipy.signal.windows import kaiser  # sob demanda: só quem calcula paga o SciPy
+
     janela = kaiser(n, BETA_KAISER, sym=False)
     janela.setflags(write=False)
     return janela
@@ -91,6 +94,7 @@ def _janela(n: int) -> np.ndarray:
     pontos, e gerar um perfil pede a MESMA janela dezenas de vezes (cada captura, cada canal): sem o cache, era
     quase metade do tempo do ``gerar_perfil_sonda.py``."""
     from scipy.signal.windows import kaiser  # sob demanda: só quem calcula paga o SciPy
+
     return _janela_em_cache(n) if n <= _JANELA_MAX_EM_CACHE else kaiser(n, BETA_KAISER, sym=False)
 
 
@@ -103,17 +107,18 @@ def _db(razao: float) -> float:
 # Estatísticas básicas
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True)
 class Basicas:
     n_amostras: int
     duracao_s: float
-    media: float                 # DC, na unidade do sinal (V ou A, já com --ganho)
-    rms_ac: float                # desvio padrão (RMS sem o DC)
-    rms_total: float             # RMS incluindo o DC
+    media: float  # DC, na unidade do sinal (V ou A, já com --ganho)
+    rms_ac: float  # desvio padrão (RMS sem o DC)
+    rms_total: float  # RMS incluindo o DC
     pico_a_pico: float
     minimo: float
     maximo: float
-    rms_ac_lsb: float            # rms_ac em LSB do ADC (0 se lsb desconhecido)
+    rms_ac_lsb: float  # rms_ac em LSB do ADC (0 se lsb desconhecido)
 
 
 def calcular_basicas(sinal: np.ndarray, fs: float, lsb: float = 0.0) -> Basicas:
@@ -123,9 +128,14 @@ def calcular_basicas(sinal: np.ndarray, fs: float, lsb: float = 0.0) -> Basicas:
     media = float(np.mean(sinal))
     rms_ac = float(np.std(sinal))
     return Basicas(
-        n_amostras=len(sinal), duracao_s=len(sinal) / fs, media=media, rms_ac=rms_ac,
+        n_amostras=len(sinal),
+        duracao_s=len(sinal) / fs,
+        media=media,
+        rms_ac=rms_ac,
         rms_total=math.sqrt(media * media + rms_ac * rms_ac),
-        pico_a_pico=float(np.max(sinal) - np.min(sinal)), minimo=float(np.min(sinal)), maximo=float(np.max(sinal)),
+        pico_a_pico=float(np.max(sinal) - np.min(sinal)),
+        minimo=float(np.min(sinal)),
+        maximo=float(np.max(sinal)),
         rms_ac_lsb=rms_ac / lsb if lsb > 0 else 0.0,
     )
 
@@ -140,35 +150,36 @@ def fracao_saturada(codigos: np.ndarray, formato: str) -> float:
 # Espectro: tom, harmônicos, THD, SINAD, SNR, ENOB, SFDR, piso de ruído
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True)
 class Harmonico:
     ordem: int
-    freq_hz: float                  # já dobrada para 0..fs/2 (o que o ADC realmente enxerga)
-    aliasado: bool                  # ordem·f0 > fs/2: o harmônico real está acima de Nyquist
-    amplitude: float | None         # pico, na unidade do sinal; None = não separável (cai na fundamental/DC)
-    nivel_dbc: float | None         # relativo à fundamental; -inf = abaixo do piso de ruído; None = não separável
+    freq_hz: float  # já dobrada para 0..fs/2 (o que o ADC realmente enxerga)
+    aliasado: bool  # ordem·f0 > fs/2: o harmônico real está acima de Nyquist
+    amplitude: float | None  # pico, na unidade do sinal; None = não separável (cai na fundamental/DC)
+    nivel_dbc: float | None  # relativo à fundamental; -inf = abaixo do piso de ruído; None = não separável
 
 
 @dataclass(frozen=True)
 class Espectro:
     n_usado: int
     resolucao_hz: float
-    potencia_total: float                    # variância sem DC (unidade²)
-    densidade_ruido: float                   # unidade/√Hz (mediana do espectro, corrigida para média)
+    potencia_total: float  # variância sem DC (unidade²)
+    densidade_ruido: float  # unidade/√Hz (mediana do espectro, corrigida para média)
     tem_tom: bool
     freq_tom_hz: float = 0.0
     amplitude_pico: float = 0.0
     amplitude_rms: float = 0.0
     harmonicos: tuple[Harmonico, ...] = ()
-    thd_db: float = -math.inf                # soma dos harmônicos/fundamental (-inf = abaixo do piso)
+    thd_db: float = -math.inf  # soma dos harmônicos/fundamental (-inf = abaixo do piso)
     thd_pct: float = 0.0
     sinad_db: float = math.nan
     snr_db: float = math.nan
     enob_bits: float = math.nan
-    ruido_rms: float = 0.0                   # sem o tom e sem os harmônicos
+    ruido_rms: float = 0.0  # sem o tom e sem os harmônicos
     sfdr_dbc: float = math.nan
     freq_espurio_hz: float = math.nan
-    ordem_espurio: int | None = None         # se o maior espúrio coincide com um harmônico listado
+    ordem_espurio: int | None = None  # se o maior espúrio coincide com um harmônico listado
     espurio_sobre_piso_db: float = math.nan  # quanto o maior espúrio está acima do piso de ruído (≈ 10 dB = só ruído)
 
 
@@ -181,9 +192,14 @@ def _lobulo(k: int, n_bins: int) -> slice:
     return slice(max(0, k - SEMILARGURA_LOBULO), min(n_bins, k + SEMILARGURA_LOBULO + 1))
 
 
-def analisar_espectro(sinal: np.ndarray, fs: float, freq_dica: float | None = None,
-                      num_harmonicos: int = HARMONICOS_PADRAO, fundo_escala_pp: float | None = None,
-                      procurar_tom: bool = True) -> Espectro:
+def analisar_espectro(
+    sinal: np.ndarray,
+    fs: float,
+    freq_dica: float | None = None,
+    num_harmonicos: int = HARMONICOS_PADRAO,
+    fundo_escala_pp: float | None = None,
+    procurar_tom: bool = True,
+) -> Espectro:
     """Espectro de potência (FFT única, janela Kaiser β=14) e métricas derivadas.
 
     ``freq_dica``: procura o tom só em ±10% dela (útil com vários tons ou
@@ -192,6 +208,7 @@ def analisar_espectro(sinal: np.ndarray, fs: float, freq_dica: float | None = No
     (faixa·ganho) -- corrige o ENOB para um tom abaixo do fundo de escala.
     ``procurar_tom=False`` só mede o piso de ruído (entrada em curto/aberta)."""
     from scipy.fft import prev_fast_len, rfft  # sob demanda: só quem calcula paga o SciPy
+
     n = cast(int, prev_fast_len(len(sinal)))
     if n < AMOSTRAS_MINIMAS:
         raise ErroSHAN(f"{len(sinal)} amostra(s) por canal: o mínimo para a análise espectral é {AMOSTRAS_MINIMAS}.")
@@ -202,18 +219,24 @@ def analisar_espectro(sinal: np.ndarray, fs: float, freq_dica: float | None = No
     espectro = cast(np.ndarray, rfft(x * janela))
     p = np.real(espectro) ** 2 + np.imag(espectro) ** 2  # |X|²
     del espectro
-    p *= 2.0 / (n * soma_w2)                             # variância por bin (Parseval)
+    p *= 2.0 / (n * soma_w2)  # variância por bin (Parseval)
     n_bins = len(p)
     p[:GUARDA_DC] = 0.0
 
     potencia_total = float(np.sum(p))
     mediana = float(np.median(p[GUARDA_DC:]))
-    ruido_por_bin = mediana / math.log(2.0)              # mediana de uma exponencial = média·ln2
+    ruido_por_bin = mediana / math.log(2.0)  # mediana de uma exponencial = média·ln2
     resolucao = fs / n
     densidade = math.sqrt(max(ruido_por_bin * n / fs, 0.0))
 
-    sem_tom = Espectro(n_usado=n, resolucao_hz=resolucao, potencia_total=potencia_total,
-                       densidade_ruido=densidade, tem_tom=False, ruido_rms=math.sqrt(potencia_total))
+    sem_tom = Espectro(
+        n_usado=n,
+        resolucao_hz=resolucao,
+        potencia_total=potencia_total,
+        densidade_ruido=densidade,
+        tem_tom=False,
+        ruido_rms=math.sqrt(potencia_total),
+    )
     if not procurar_tom:
         return sem_tom
 
@@ -223,11 +246,11 @@ def analisar_espectro(sinal: np.ndarray, fs: float, freq_dica: float | None = No
         fim_busca = min(fim_busca, int(math.ceil(1.1 * freq_dica / resolucao)))
     if fim_busca <= inicio_busca:
         return sem_tom
-    k0 = inicio_busca + int(np.argmax(p[inicio_busca:fim_busca + 1]))
+    k0 = inicio_busca + int(np.argmax(p[inicio_busca : fim_busca + 1]))
     if _db(p[k0] / max(mediana, _TINY)) < SNR_PICO_MINIMO_DB:
-        return sem_tom                                    # nenhum pico claramente acima do piso
+        return sem_tom  # nenhum pico claramente acima do piso
 
-    delta, _ = refinar_pico_parabolico(10.0 * np.log10(np.maximum(p[k0 - 1:k0 + 2], _TINY)), 1)
+    delta, _ = refinar_pico_parabolico(10.0 * np.log10(np.maximum(p[k0 - 1 : k0 + 2], _TINY)), 1)
     freq_tom = (k0 + delta) * resolucao
     if k0 - SEMILARGURA_LOBULO < GUARDA_DC:
         log.warning(
@@ -255,7 +278,7 @@ def analisar_espectro(sinal: np.ndarray, fs: float, freq_dica: float | None = No
         k_harmonicos[ordem] = kh
         piso_lobulo = ruido_por_bin * (faixa.stop - faixa.start)
         potencia = float(np.sum(p[faixa])) - piso_lobulo
-        if potencia < piso_lobulo:                        # menos de 3 dB acima do piso: indistinguível de ruído
+        if potencia < piso_lobulo:  # menos de 3 dB acima do piso: indistinguível de ruído
             harmonicos.append(Harmonico(ordem, f_vista, aliasado, 0.0, -math.inf))
             continue
         potencia_harmonicos += potencia
@@ -271,8 +294,8 @@ def analisar_espectro(sinal: np.ndarray, fs: float, freq_dica: float | None = No
     # SFDR: maior pico fora do DC e do lóbulo da fundamental. Os harmônicos NÃO são excluídos: o
     # maior espúrio costuma ser justamente o 2º ou o 3º harmônico (ver 'ordem_espurio').
     candidatos = np.ones(n_bins, dtype=bool)
-    candidatos[:GUARDA_DC + SEMILARGURA_LOBULO] = False
-    candidatos[max(0, k0 - 2 * SEMILARGURA_LOBULO):k0 + 2 * SEMILARGURA_LOBULO + 1] = False
+    candidatos[: GUARDA_DC + SEMILARGURA_LOBULO] = False
+    candidatos[max(0, k0 - 2 * SEMILARGURA_LOBULO) : k0 + 2 * SEMILARGURA_LOBULO + 1] = False
     sfdr = freq_espurio = sobre_piso = math.nan
     ordem_espurio = None
     if np.any(candidatos):
@@ -290,18 +313,32 @@ def analisar_espectro(sinal: np.ndarray, fs: float, freq_dica: float | None = No
                 break
 
     return Espectro(
-        n_usado=n, resolucao_hz=resolucao, potencia_total=potencia_total, densidade_ruido=densidade,
-        tem_tom=True, freq_tom_hz=freq_tom, amplitude_pico=amplitude, amplitude_rms=math.sqrt(potencia_tom),
-        harmonicos=tuple(harmonicos), thd_db=_db(potencia_harmonicos / potencia_tom),
-        thd_pct=100.0 * math.sqrt(potencia_harmonicos / potencia_tom), sinad_db=sinad,
-        snr_db=_db(potencia_tom / potencia_ruido), enob_bits=enob, ruido_rms=math.sqrt(potencia_ruido),
-        sfdr_dbc=sfdr, freq_espurio_hz=freq_espurio, ordem_espurio=ordem_espurio, espurio_sobre_piso_db=sobre_piso,
+        n_usado=n,
+        resolucao_hz=resolucao,
+        potencia_total=potencia_total,
+        densidade_ruido=densidade,
+        tem_tom=True,
+        freq_tom_hz=freq_tom,
+        amplitude_pico=amplitude,
+        amplitude_rms=math.sqrt(potencia_tom),
+        harmonicos=tuple(harmonicos),
+        thd_db=_db(potencia_harmonicos / potencia_tom),
+        thd_pct=100.0 * math.sqrt(potencia_harmonicos / potencia_tom),
+        sinad_db=sinad,
+        snr_db=_db(potencia_tom / potencia_ruido),
+        enob_bits=enob,
+        ruido_rms=math.sqrt(potencia_ruido),
+        sfdr_dbc=sfdr,
+        freq_espurio_hz=freq_espurio,
+        ordem_espurio=ordem_espurio,
+        espurio_sobre_piso_db=sobre_piso,
     )
 
 
 # ---------------------------------------------------------------------------
 # Projeção num tom de frequência conhecida (amplitude + fase) e continuidade
 # ---------------------------------------------------------------------------
+
 
 def projetar_tom(sinal: np.ndarray, fs: float, freq_hz: float) -> tuple[float, float]:
     """(amplitude de pico, fase em rad) do tom de ``freq_hz`` dentro de ``sinal``.
@@ -330,17 +367,21 @@ def projetar_tom(sinal: np.ndarray, fs: float, freq_hz: float) -> tuple[float, f
 class Continuidade:
     segmentos: int
     amostras_por_segmento: int
-    salto_max_amostras: float          # maior salto de fase entre segmentos vizinhos, em amostras equivalentes
-    indice_salto_max: int              # índice (por canal) do começo do segmento em que o salto aparece
-    saltos_acima_do_limite: int        # eventos (passos vizinhos contam como um só)
-    variacao_amplitude_pct: float      # (máx-mín)/média da amplitude por segmento
-    passos_amostras: tuple[float, ...] = ()   # avanço de fase entre segmentos vizinhos, em amostras (com a deriva); o
-                                              # i-ésimo é o da fronteira na amostra (i+1)·amostras_por_segmento
+    salto_max_amostras: float  # maior salto de fase entre segmentos vizinhos, em amostras equivalentes
+    indice_salto_max: int  # índice (por canal) do começo do segmento em que o salto aparece
+    saltos_acima_do_limite: int  # eventos (passos vizinhos contam como um só)
+    variacao_amplitude_pct: float  # (máx-mín)/média da amplitude por segmento
+    passos_amostras: tuple[float, ...] = ()  # avanço de fase entre segmentos vizinhos, em amostras (com a deriva); o
+    # i-ésimo é o da fronteira na amostra (i+1)·amostras_por_segmento
 
 
-def verificar_continuidade(sinal: np.ndarray, fs: float, freq_hz: float,
-                           amostras_por_segmento: int = AMOSTRAS_POR_SEGMENTO_PADRAO,
-                           limite_amostras: float = LIMITE_SALTO_AMOSTRAS) -> Continuidade | None:
+def verificar_continuidade(
+    sinal: np.ndarray,
+    fs: float,
+    freq_hz: float,
+    amostras_por_segmento: int = AMOSTRAS_POR_SEGMENTO_PADRAO,
+    limite_amostras: float = LIMITE_SALTO_AMOSTRAS,
+) -> Continuidade | None:
     """Procura descontinuidades (amostras perdidas/duplicadas, trocas de bloco)
     numa captura de um TOM estável.
 
@@ -356,9 +397,9 @@ def verificar_continuidade(sinal: np.ndarray, fs: float, freq_hz: float,
         return None
     omega = 2.0 * math.pi * freq_hz / fs
     local = np.exp(-1j * omega * np.arange(segmento, dtype=np.float64))
-    centro = np.asarray(sinal[:n_seg * segmento], dtype=np.float64)
+    centro = np.asarray(sinal[: n_seg * segmento], dtype=np.float64)
     centro = centro - np.mean(centro)
-    z = np.array([np.dot(centro[s * segmento:(s + 1) * segmento], local) for s in range(n_seg)])
+    z = np.array([np.dot(centro[s * segmento : (s + 1) * segmento], local) for s in range(n_seg)])
     fases = np.unwrap(np.angle(z) - 2.0 * math.pi * ((freq_hz / fs * segmento * np.arange(n_seg)) % 1.0))
     passos = np.diff(fases)
     desvio = passos - np.median(passos)
@@ -368,10 +409,13 @@ def verificar_continuidade(sinal: np.ndarray, fs: float, freq_hz: float,
     i_max = int(np.argmax(saltos))
     amplitudes = np.abs(z)
     acima = saltos > limite_amostras
-    eventos = int(np.count_nonzero(acima[1:] & ~acima[:-1])) + int(acima[0])    # passos vizinhos = 1 só evento
+    eventos = int(np.count_nonzero(acima[1:] & ~acima[:-1])) + int(acima[0])  # passos vizinhos = 1 só evento
     return Continuidade(
-        segmentos=n_seg, amostras_por_segmento=segmento, salto_max_amostras=float(saltos[i_max]),
-        indice_salto_max=(i_max + 1) * segmento, saltos_acima_do_limite=eventos,
+        segmentos=n_seg,
+        amostras_por_segmento=segmento,
+        salto_max_amostras=float(saltos[i_max]),
+        indice_salto_max=(i_max + 1) * segmento,
+        saltos_acima_do_limite=eventos,
         variacao_amplitude_pct=100.0 * float((np.max(amplitudes) - np.min(amplitudes)) / np.mean(amplitudes)),
         passos_amostras=tuple(float(x) for x in passos / omega),
     )
@@ -397,15 +441,16 @@ def posicoes_das_trocas(amostras_por_buffer: int, num_canais: int, inicio: int, 
 
 @dataclass(frozen=True)
 class TrocasBuffer:
-    trocas: int                        # trocas de buffer dentro do trecho analisado
-    salto_mediano_amostras: float      # mediana, entre as trocas, do salto medido em cada uma (nan sem trocas)
-    salto_max_amostras: float          # o maior deles (nan sem trocas)
-    salto_tipico_amostras: float       # mediana dos saltos nas fronteiras longe das trocas (nan se sobram menos de 3)
-    destoam: bool                      # as trocas saltam mais que o resto (ver comparar_trocas_de_buffer)
+    trocas: int  # trocas de buffer dentro do trecho analisado
+    salto_mediano_amostras: float  # mediana, entre as trocas, do salto medido em cada uma (nan sem trocas)
+    salto_max_amostras: float  # o maior deles (nan sem trocas)
+    salto_tipico_amostras: float  # mediana dos saltos nas fronteiras longe das trocas (nan se sobram menos de 3)
+    destoam: bool  # as trocas saltam mais que o resto (ver comparar_trocas_de_buffer)
 
 
-def comparar_trocas_de_buffer(cont: Continuidade, fs: float, posicoes: list[float],
-                              limite_amostras: float = LIMITE_SALTO_AMOSTRAS) -> TrocasBuffer:
+def comparar_trocas_de_buffer(
+    cont: Continuidade, fs: float, posicoes: list[float], limite_amostras: float = LIMITE_SALTO_AMOSTRAS
+) -> TrocasBuffer:
     """Compara o salto de fase nas trocas de buffer com o das outras fronteiras de segmento (P6).
 
     Uma troca em ``p`` só mexe no passo das fronteiras a menos de 1 segmento dela (os dois segmentos vizinhos da
@@ -423,7 +468,7 @@ def comparar_trocas_de_buffer(cont: Continuidade, fs: float, posicoes: list[floa
         return TrocasBuffer(0, nan, nan, nan, False)
     fronteiras = (np.arange(passos.size) + 1.0) * cont.amostras_por_segmento
     distancias = np.abs(fronteiras[None, :] - np.asarray(posicoes, dtype=np.float64)[:, None])
-    afetadas = distancias < cont.amostras_por_segmento                 # [troca, fronteira]
+    afetadas = distancias < cont.amostras_por_segmento  # [troca, fronteira]
     limpas = ~np.any(afetadas, axis=0)
     deriva = float(np.median(passos[limpas])) if np.count_nonzero(limpas) >= 3 else float(np.median(passos))
     desvio = passos - deriva
@@ -443,18 +488,20 @@ def comparar_trocas_de_buffer(cont: Continuidade, fs: float, posicoes: list[floa
 # Acoplamento entre canais
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True)
 class Acoplamento:
     canal: int
     canal_agressor: int
-    amplitude: float              # tom no canal, na frequência do agressor
-    diafonia_db: float            # 20·log10(amplitude / amplitude do agressor)
-    atraso_medido_us: float       # (fase_canal - fase_agressor)/(2π f), em µs
-    atraso_esperado_us: float     # (posição_canal - posição_agressor)/fs_total, em µs
+    amplitude: float  # tom no canal, na frequência do agressor
+    diafonia_db: float  # 20·log10(amplitude / amplitude do agressor)
+    atraso_medido_us: float  # (fase_canal - fase_agressor)/(2π f), em µs
+    atraso_esperado_us: float  # (posição_canal - posição_agressor)/fs_total, em µs
 
 
-def calcular_acoplamento(tons: dict[int, tuple[float, float]], posicoes: dict[int, int],
-                         freq_hz: float, fs_total: float) -> list[Acoplamento]:
+def calcular_acoplamento(
+    tons: dict[int, tuple[float, float]], posicoes: dict[int, int], freq_hz: float, fs_total: float
+) -> list[Acoplamento]:
     """Compara os canais num mesmo tom: o de maior amplitude é o "agressor".
 
     ``tons``: canal -> (amplitude, fase) de ``projetar_tom`` na MESMA ``freq_hz``;
@@ -475,12 +522,16 @@ def calcular_acoplamento(tons: dict[int, tuple[float, float]], posicoes: dict[in
             continue
         amplitude, fase = tons[canal]
         dfase = (fase - fase_agressor + math.pi) % (2.0 * math.pi) - math.pi
-        resultado.append(Acoplamento(
-            canal=canal, canal_agressor=agressor, amplitude=amplitude,
-            diafonia_db=20.0 * math.log10(max(amplitude, _TINY) / max(amp_agressor, _TINY)),
-            atraso_medido_us=dfase / (2.0 * math.pi * freq_hz) * 1e6,
-            atraso_esperado_us=(posicoes[canal] - posicoes[agressor]) / fs_total * 1e6,
-        ))
+        resultado.append(
+            Acoplamento(
+                canal=canal,
+                canal_agressor=agressor,
+                amplitude=amplitude,
+                diafonia_db=20.0 * math.log10(max(amplitude, _TINY) / max(amp_agressor, _TINY)),
+                atraso_medido_us=dfase / (2.0 * math.pi * freq_hz) * 1e6,
+                atraso_esperado_us=(posicoes[canal] - posicoes[agressor]) / fs_total * 1e6,
+            )
+        )
     return resultado
 
 
@@ -488,15 +539,17 @@ def calcular_acoplamento(tons: dict[int, tuple[float, float]], posicoes: dict[in
 # Grade de tempo: jitter e degraus (22/10/2026)
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True)
 class Jitter:
-    rms_ns: float                      # jitter da amostragem estimado, em ns rms
-    ruido_plano: float                 # ruído (unidade do sinal) onde o tom é plano: o do ADC, sem o do jitter
+    rms_ns: float  # jitter da amostragem estimado, em ns rms
+    ruido_plano: float  # ruído (unidade do sinal) onde o tom é plano: o do ADC, sem o do jitter
     blocos: int
 
 
-def estimar_jitter(sinal: np.ndarray, fs: float, freq_hz: float,
-                   amostras_por_bloco: int = AMOSTRAS_POR_BLOCO_JITTER) -> Jitter | None:
+def estimar_jitter(
+    sinal: np.ndarray, fs: float, freq_hz: float, amostras_por_bloco: int = AMOSTRAS_POR_BLOCO_JITTER
+) -> Jitter | None:
     """Jitter da amostragem, medido num tom estável.
 
     Uma amostra tomada ``δ`` fora do instante erra ``inclinação·δ``: o ruído cresce onde o tom é íngreme (nos
@@ -525,8 +578,9 @@ def estimar_jitter(sinal: np.ndarray, fs: float, freq_hz: float,
         c0_todos.append(media_r2 - c1 * media_d2)
     c1_mediano = float(np.median(np.concatenate(c1_todos)))
     c0_mediano = float(np.median(np.concatenate(c0_todos)))
-    return Jitter(rms_ns=math.sqrt(max(c1_mediano, 0.0)) / fs * 1e9, ruido_plano=math.sqrt(max(c0_mediano, 0.0)),
-                  blocos=n_blocos)
+    return Jitter(
+        rms_ns=math.sqrt(max(c1_mediano, 0.0)) / fs * 1e9, ruido_plano=math.sqrt(max(c0_mediano, 0.0)), blocos=n_blocos
+    )
 
 
 def _residuos_e_inclinacoes(sinal: np.ndarray, omega: float, bloco: int, n_blocos: int):
@@ -544,15 +598,16 @@ def _residuos_e_inclinacoes(sinal: np.ndarray, omega: float, bloco: int, n_bloco
     por_vez = max(1, (1 << 21) // bloco)
     for inicio in range(0, n_blocos, por_vez):
         fim = min(n_blocos, inicio + por_vez)
-        x = np.asarray(sinal[inicio * bloco:fim * bloco], dtype=np.float64).reshape(fim - inicio, bloco)
+        x = np.asarray(sinal[inicio * bloco : fim * bloco], dtype=np.float64).reshape(fim - inicio, bloco)
         coef = x @ projecao.T
         r2 = (x - coef @ base.T) ** 2
         # derivada (por amostra) de a·cos(ωt) + b·sin(ωt)
         yield r2, (omega * (coef[:, 2:3] * cos1 - coef[:, 1:2] * sen1)) ** 2
 
 
-def ruido_por_inclinacao(sinal: np.ndarray, fs: float, freq_hz: float, faixas: int = 12,
-                         amostras_por_bloco: int = AMOSTRAS_POR_BLOCO_JITTER) -> tuple[np.ndarray, np.ndarray]:
+def ruido_por_inclinacao(
+    sinal: np.ndarray, fs: float, freq_hz: float, faixas: int = 12, amostras_por_bloco: int = AMOSTRAS_POR_BLOCO_JITTER
+) -> tuple[np.ndarray, np.ndarray]:
     """O ruído RMS do resíduo em faixas de inclinação do tom: a "assinatura" do jitter (o ruído cresce com a
     inclinação) que :func:`estimar_jitter` resume num número. Devolve (inclinação no centro de cada faixa, em unidade
     do sinal por SEGUNDO; ruído RMS na faixa); faixas iguais de 0 à inclinação máxima."""
@@ -578,13 +633,13 @@ def _fase_no_ponto(trecho: np.ndarray, omega: float, t: np.ndarray) -> float:
     for h in (2, 3):
         colunas += [np.cos(h * omega * t), np.sin(h * omega * t)]
     coef, *_ = np.linalg.lstsq(np.column_stack(colunas), np.asarray(trecho, dtype=np.float64), rcond=None)
-    return math.atan2(-coef[2], coef[1])          # a·cos + b·sin = A·cos(ωt + φ) com a = A·cos φ, b = -A·sen φ
+    return math.atan2(-coef[2], coef[1])  # a·cos + b·sin = A·cos(ωt + φ) com a = A·cos φ, b = -A·sen φ
 
 
 @dataclass(frozen=True)
 class Degraus:
-    eventos_ns: tuple[float, ...]      # degrau de tempo em cada posição pedida (> 0 = as amostras seguintes atrasaram)
-    controle_ns: tuple[float, ...]     # o mesmo, a meio caminho entre eventos: a escala do "nada aconteceu"
+    eventos_ns: tuple[float, ...]  # degrau de tempo em cada posição pedida (> 0 = as amostras seguintes atrasaram)
+    controle_ns: tuple[float, ...]  # o mesmo, a meio caminho entre eventos: a escala do "nada aconteceu"
 
     @property
     def mediana_ns(self) -> float:
@@ -603,8 +658,9 @@ class Degraus:
         return float(1.4826 * np.median(np.abs(c - np.median(c))))
 
 
-def medir_degraus_de_tempo(sinal: np.ndarray, fs: float, freq_hz: float, posicoes: list[float],
-                           janela: int = JANELA_DEGRAU) -> Degraus:
+def medir_degraus_de_tempo(
+    sinal: np.ndarray, fs: float, freq_hz: float, posicoes: list[float], janela: int = JANELA_DEGRAU
+) -> Degraus:
     """Degrau de tempo da amostragem em cada posição (em amostras do ``sinal``), em ns.
 
     A fase do tom é ajustada nas ``janela`` amostras antes e nas ``janela`` depois da posição, cada lado
@@ -619,7 +675,9 @@ def medir_degraus_de_tempo(sinal: np.ndarray, fs: float, freq_hz: float, posicoe
     def degrau(p: int) -> float | None:
         if p - janela < 0 or p + janela > n:
             return None
-        dfase = _fase_no_ponto(sinal[p:p + janela], omega, depois) - _fase_no_ponto(sinal[p - janela:p], omega, antes)
+        dfase = _fase_no_ponto(sinal[p : p + janela], omega, depois) - _fase_no_ponto(
+            sinal[p - janela : p], omega, antes
+        )
         dfase = (dfase + math.pi) % (2.0 * math.pi) - math.pi
         return dfase / (2.0 * math.pi * freq_hz) * 1e9
 
@@ -630,13 +688,15 @@ def medir_degraus_de_tempo(sinal: np.ndarray, fs: float, freq_hz: float, posicoe
     return Degraus(tuple(eventos), tuple(controle))
 
 
-def posicoes_dos_rebases(clock_hz: float, periodo_ticks: int, num_canais: int, inicio: int, n_amostras: int) -> list[float]:
+def posicoes_dos_rebases(
+    clock_hz: float, periodo_ticks: int, num_canais: int, inicio: int, n_amostras: int
+) -> list[float]:
     """Onde caem os rebases do contador da PRU (a cada ~2^31 ciclos desde a 1ª amostra), em amostras DO CANAL
     contadas do início do trecho. Cada rebase espera a leitura passar de 2^31 desde o zero anterior, que veio um
     quadro depois: os seguintes escorregam ~1 amostra cada, o que não muda nada numa janela de milhares."""
     if clock_hz <= 0 or periodo_ticks <= 0 or num_canais <= 0:
         return []
-    passo = (2**31 + periodo_ticks) / periodo_ticks       # amostras brutas entre rebases
+    passo = (2**31 + periodo_ticks) / periodo_ticks  # amostras brutas entre rebases
     posicoes = []
     m = 1
     while True:

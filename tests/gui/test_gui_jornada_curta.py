@@ -13,7 +13,7 @@ from PySide6.QtCore import Qt  # noqa: E402
 from sh_analyzer_gui.app import criar_aplicacao  # noqa: E402
 from sh_analyzer_gui.janela import JanelaPrincipal  # noqa: E402
 
-ESPERA_MS = 60_000                   # o runner do macOS chega a ser 5 vezes mais lento que o do Linux
+ESPERA_MS = 60_000  # o runner do macOS chega a ser 5 vezes mais lento que o do Linux
 TONS_DO_EXEMPLO_HZ = (16_000.0, 40_000.0, 72_000.0)
 
 
@@ -33,8 +33,14 @@ def janela(qapp, config_limpa, qtbot):
 
 def _espectro_calculado(qtbot, janela):
     widget = janela.area.widget_da_vista(janela.vista_ativa())
-    qtbot.waitUntil(lambda: bool(widget.resultados) and widget.opcoes_calculadas == widget.opcoes
-                    and widget.resultados[0].desenho is not None, timeout=ESPERA_MS)
+    qtbot.waitUntil(
+        lambda: (
+            bool(widget.resultados)
+            and widget.opcoes_calculadas == widget.opcoes
+            and widget.resultados[0].desenho is not None
+        ),
+        timeout=ESPERA_MS,
+    )
     return widget.resultados[0].espectro
 
 

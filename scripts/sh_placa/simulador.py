@@ -119,11 +119,10 @@ JOURNAL = (
 do kernel (que os logs do agente tiram: já vêm do ``/dev/kmsg``)."""
 
 
-
 CARTAO_KIB = 3_558_400
 """A partição do eMMC de 4 GB da placa (o ``df`` dela, 15/11/2026)."""
-LIVRE_NORMAL_KIB = 1_520_000             # ~1,5 GB livres, como na placa de verdade
-LIVRE_NO_CARTAO_CHEIO_KIB = 56 * 1024    # abaixo dos 64 MiB do erro do agente; apagar duas capturas da tomada o resolve
+LIVRE_NORMAL_KIB = 1_520_000  # ~1,5 GB livres, como na placa de verdade
+LIVRE_NO_CARTAO_CHEIO_KIB = 56 * 1024  # abaixo dos 64 MiB do erro do agente; apagar duas capturas da tomada o resolve
 DESVIO_DO_RELOGIO_ERRADO_S = -(2 * 86_400 + 5 * 3600 + 13 * 60 + 27.0)
 """A placa desligada por dois dias, ligada sem internet: o relógio volta de onde parou (o ``timesyncd`` guarda a hora
 ao desligar), e fica atrás do computador."""
@@ -189,12 +188,18 @@ SERVICOS = {
 }
 """Os serviços da imagem na placa simulada (``ActiveState``, ``SubState``, ``UnitFileState``, ``MainPID``,
 ``Description``), como os da placa de verdade em 19/11/2026; o ``systemctl`` dela os lê e os muda."""
-PROCESSOS = {1: ("systemd", "/sbin/init", 0, 1674), 894: ("nodejs", "/usr/bin/nodejs autorun.js", 0, 9529),
-             946: ("sshd", "/usr/sbin/sshd -D", 0, 1194), 1015: ("nginx", "nginx: worker process", 33, 1389)}
+PROCESSOS = {
+    1: ("systemd", "/sbin/init", 0, 1674),
+    894: ("nodejs", "/usr/bin/nodejs autorun.js", 0, 9529),
+    946: ("sshd", "/usr/sbin/sshd -D", 0, 1194),
+    1015: ("nginx", "nginx: worker process", 33, 1389),
+}
 """``pid: (nome, linha de comando, uid, páginas residentes)`` dos processos da placa simulada."""
-REDE = {"usb0": ("98:5d:ad:42:e4:7e", "192.168.7.2/24", "fe80::9a5d:adff:fe42:e47e/64"),
-        "usb1": ("98:5d:ad:42:e4:82", "192.168.6.2/24", "fe80::9a5d:adff:fe42:e482/64"),
-        "eth0": ("98:5d:ad:42:e4:7c", None, None)}
+REDE = {
+    "usb0": ("98:5d:ad:42:e4:7e", "192.168.7.2/24", "fe80::9a5d:adff:fe42:e47e/64"),
+    "usb1": ("98:5d:ad:42:e4:82", "192.168.6.2/24", "fe80::9a5d:adff:fe42:e482/64"),
+    "eth0": ("98:5d:ad:42:e4:7c", None, None),
+}
 
 
 MAKE = r"""#!@PYTHON@
@@ -361,8 +366,10 @@ def _ip() -> str:
         for endereco in (v4, v6):
             if endereco:
                 familia, escopo = ("inet6", "link") if ":" in endereco else ("inet", "global")
-                linhas.append(f"{i}: {nome}    {familia} {endereco} scope {escopo} {nome}\\       valid_lft forever "
-                              "preferred_lft forever")
+                linhas.append(
+                    f"{i}: {nome}    {familia} {endereco} scope {escopo} {nome}\\       valid_lft forever "
+                    "preferred_lft forever"
+                )
     return "#!/bin/sh\n# O ip da placa simulada.\ncat <<'FIM'\n" + "\n".join(linhas) + "\nFIM\n"
 
 
@@ -371,11 +378,24 @@ def programas_da_placa(senha_trocada: str = ".senha-da-placa") -> dict[str, str]
     à parte): o ``make``, o ``tee`` do kernel, o ``systemctl``, o ``chpasswd``, o ``ip``, o ``apt-get`` e o
     ``journalctl``. Todo programa que muda o sistema e que um comando da placa simulada roda tem de estar aqui: senão,
     ele roda o deste computador."""
-    trocas = {"@PYTHON@": sys.executable, "@FALHA@": MARCA_DE_FALHA_DE_COMPILACAO, "@MODELO@": VERSAO_MODELO,
-              "@ANTIGO@": MARCA_DO_FIRMWARE_ANTIGO, "@PRU@": MARCA_DA_PRU_QUE_NAO_SOBE.decode(),
-              "@TEE@": shutil.which("tee") or "/usr/bin/tee", "@SENHA@": senha_trocada}
-    programas = {"make": MAKE, "tee": TEE, "systemctl": SYSTEMCTL, "chpasswd": CHPASSWD, "ip": _ip(),
-                 "apt-get": APT_GET, "journalctl": JOURNALCTL}
+    trocas = {
+        "@PYTHON@": sys.executable,
+        "@FALHA@": MARCA_DE_FALHA_DE_COMPILACAO,
+        "@MODELO@": VERSAO_MODELO,
+        "@ANTIGO@": MARCA_DO_FIRMWARE_ANTIGO,
+        "@PRU@": MARCA_DA_PRU_QUE_NAO_SOBE.decode(),
+        "@TEE@": shutil.which("tee") or "/usr/bin/tee",
+        "@SENHA@": senha_trocada,
+    }
+    programas = {
+        "make": MAKE,
+        "tee": TEE,
+        "systemctl": SYSTEMCTL,
+        "chpasswd": CHPASSWD,
+        "ip": _ip(),
+        "apt-get": APT_GET,
+        "journalctl": JOURNALCTL,
+    }
     for nome, texto in programas.items():
         for marca, valor in trocas.items():
             texto = texto.replace(marca, valor)
@@ -395,8 +415,14 @@ def _escrever(raiz: Path, caminho: str, conteudo: str | bytes, executavel: bool 
     return destino
 
 
-def montar_sistema_falso(pasta: Path, cenario: str = "normal", versao_firmware: str = VERSAO_SIMULADA, *,
-                         amostras_por_bloco: int | None = None, agora: float | None = None) -> tuple[Path, Path]:
+def montar_sistema_falso(
+    pasta: Path,
+    cenario: str = "normal",
+    versao_firmware: str = VERSAO_SIMULADA,
+    *,
+    amostras_por_bloco: int | None = None,
+    agora: float | None = None,
+) -> tuple[Path, Path]:
     """Monta em ``pasta`` a raiz falsa e a pasta do firmware de uma BeagleBone Black; devolve ``(raiz, firmware)``.
     ``amostras_por_bloco``: o bloco das capturas já no cartão e o maior do ``ler_adc`` simulado (o SAMPLES_PER_BUFFER
     dela; ``capturas_simuladas.BLOCO_DAS_CAPTURAS``, o do firmware, por padrão); ``agora``: a hora deste computador (as capturas são de antes dela)."""
@@ -416,11 +442,15 @@ def montar_sistema_falso(pasta: Path, cenario: str = "normal", versao_firmware: 
     _escrever(raiz, "/sys/class/thermal/thermal_zone0/temp", "52000\n")
     _escrever(raiz, "/proc/stat", "cpu  1200 0 640 90000 120 0 14 0 0 0\ncpu0 1200 0 640 90000 120 0 14 0 0 0\n")
     for pid, (nome, linha, uid, paginas) in PROCESSOS.items():
-        _escrever(raiz, f"/proc/{pid}/stat", f"{pid} ({nome}) S 1 {pid} {pid} 0 -1 0 0 0 0 0 40 12 0 0 20 0 1 0 "
-                                            f"100 1000000 {paginas} 0\n")
+        _escrever(
+            raiz,
+            f"/proc/{pid}/stat",
+            f"{pid} ({nome}) S 1 {pid} {pid} 0 -1 0 0 0 0 0 40 12 0 0 20 0 1 0 100 1000000 {paginas} 0\n",
+        )
         _escrever(raiz, f"/proc/{pid}/cmdline", linha.replace(" ", "\0") + "\0")
-        _escrever(raiz, f"/proc/{pid}/status", f"Name:\t{nome}\nUid:\t{uid}\t{uid}\t{uid}\t{uid}\n"
-                                              f"VmRSS:\t{paginas * 4} kB\n")
+        _escrever(
+            raiz, f"/proc/{pid}/status", f"Name:\t{nome}\nUid:\t{uid}\t{uid}\t{uid}\t{uid}\nVmRSS:\t{paginas * 4} kB\n"
+        )
     _escrever(raiz, "/etc/hostname", "beaglebone\n")
     _escrever(raiz, "/etc/timezone", "Etc/UTC\n")
     for nome, (mac, ipv4, _ipv6) in REDE.items():
@@ -433,8 +463,12 @@ def montar_sistema_falso(pasta: Path, cenario: str = "normal", versao_firmware: 
     _escrever(raiz, "/sys/block/mmcblk1/size", f"{SETORES_DO_CARTAO_GRANDE if cheio else SETORES_DO_CARTAO}\n")
     _escrever(raiz, "/sys/block/mmcblk1/mmcblk1p1/size", f"{SETORES_DA_PARTICAO}\n")
     _escrever(raiz, "/sys/block/mmcblk1/mmcblk1p1/start", f"{INICIO_DA_PARTICAO}\n")
-    _escrever(raiz, "/opt/scripts/tools/grow_partition.sh",
-              EXPANDIR_A_PARTICAO if cheio else "#!/bin/sh\necho 'a partição já ocupa o cartão'\n", executavel=True)
+    _escrever(
+        raiz,
+        "/opt/scripts/tools/grow_partition.sh",
+        EXPANDIR_A_PARTICAO if cheio else "#!/bin/sh\necho 'a partição já ocupa o cartão'\n",
+        executavel=True,
+    )
     _escrever(raiz, "/run/log/journal/0123456789abcdef/system.journal", b"LPKSHHRH" + b"\0" * 4088)
     (raiz / "var" / "cache" / "apt" / "archives").mkdir(parents=True, exist_ok=True)
     if cheio:
@@ -442,7 +476,7 @@ def montar_sistema_falso(pasta: Path, cenario: str = "normal", versao_firmware: 
     _escrever(raiz, "/run/simulador/internet", "nao\n")
     _escrever(raiz, "/run/simulador/servicos.json", json.dumps(SERVICOS, indent=1))
     programas = programas_da_placa()
-    for nome in ("ip", "systemctl"):                 # os que o agente roda (os do PATH ficam com o servidor)
+    for nome in ("ip", "systemctl"):  # os que o agente roda (os do PATH ficam com o servidor)
         _escrever(raiz, f"/bin/{nome}", programas[nome], executavel=True)
     # O timesyncd sempre roda; o arquivo "synchronized" só existe depois de o NTP acertar a hora.
     (raiz / "run" / "systemd" / "timesync").mkdir(parents=True, exist_ok=True)
@@ -452,28 +486,46 @@ def montar_sistema_falso(pasta: Path, cenario: str = "normal", versao_firmware: 
     else:
         _escrever(raiz, "/run/systemd/timesync/synchronized", "")
     # A linha do kernel que o u-boot monta: o optargs do uEnv.txt vem antes do cmdline.
-    cmdline = ("console=ttyO0,115200n8" + ("" if cenario == "sem_mem_496m" else " mem=496M")
-               + " bone_capemgr.uboot_capemgr_enabled=1 root=/dev/mmcblk1p1 ro rootfstype=ext4 rootwait"
-               " coherent_pool=1M net.ifnames=0 lpj=1990656 rng_core.default_quality=100 quiet")
+    cmdline = (
+        "console=ttyO0,115200n8"
+        + ("" if cenario == "sem_mem_496m" else " mem=496M")
+        + " bone_capemgr.uboot_capemgr_enabled=1 root=/dev/mmcblk1p1 ro rootfstype=ext4 rootwait"
+        " coherent_pool=1M net.ifnames=0 lpj=1990656 rng_core.default_quality=100 quiet"
+    )
     _escrever(raiz, "/proc/cmdline", cmdline + "\n")
     # Como o usuário debian vê o /proc/iomem: os nomes, com os endereços zerados.
-    _escrever(raiz, "/proc/iomem", "00000000-00000000 : 40300000.ocmcram\n00000000-00000000 : System RAM\n"
-                                   "  00000000-00000000 : Kernel code\n  00000000-00000000 : Kernel data\n")
-    _escrever(raiz, "/boot/uEnv.txt", UENV.format(
-        kernel=KERNEL_SIMULADO, overlay=OVERLAY_DA_PRU,
-        video="#" if cenario == "audio_hdmi" else "", audio="#" if cenario == "audio_hdmi" else "",
-        pru="#" if cenario == "sem_overlay_da_pru" else "",
-        mem="" if cenario == "sem_mem_496m" else "optargs=mem=496M"))
+    _escrever(
+        raiz,
+        "/proc/iomem",
+        "00000000-00000000 : 40300000.ocmcram\n00000000-00000000 : System RAM\n"
+        "  00000000-00000000 : Kernel code\n  00000000-00000000 : Kernel data\n",
+    )
+    _escrever(
+        raiz,
+        "/boot/uEnv.txt",
+        UENV.format(
+            kernel=KERNEL_SIMULADO,
+            overlay=OVERLAY_DA_PRU,
+            video="#" if cenario == "audio_hdmi" else "",
+            audio="#" if cenario == "audio_hdmi" else "",
+            pru="#" if cenario == "sem_overlay_da_pru" else "",
+            mem="" if cenario == "sem_mem_496m" else "optargs=mem=496M",
+        ),
+    )
     overlays = ["BB-ADC-00A0", "BB-BONE-eMMC1-01-00A0"]
     if cenario != "sem_overlay_da_pru":
         overlays.append(OVERLAY_DA_PRU)
     if cenario == "audio_hdmi":
-        overlays.append("BB-HDMI-TDA998x-00A0")         # o HDMI com o áudio: o McASP0 nos pinos da PRU
+        overlays.append("BB-HDMI-TDA998x-00A0")  # o HDMI com o áudio: o McASP0 nos pinos da PRU
     _escrever(raiz, "/proc/device-tree/chosen/overlays/name", "overlays\x00")
     for overlay in overlays:
         _escrever(raiz, f"/proc/device-tree/chosen/overlays/{overlay}", "Fri Apr  3 23:36:17 2020\x00")
-    for dtbo in ("AM335X-PRU-RPROC-4-14-TI-00A0", "AM335X-PRU-RPROC-4-19-TI-00A0",
-                 "AM335X-PRU-RPROC-4-19-TI-PRUCAPE-00A0", "AM335X-PRU-UIO-00A0"):
+    for dtbo in (
+        "AM335X-PRU-RPROC-4-14-TI-00A0",
+        "AM335X-PRU-RPROC-4-19-TI-00A0",
+        "AM335X-PRU-RPROC-4-19-TI-PRUCAPE-00A0",
+        "AM335X-PRU-UIO-00A0",
+    ):
         _escrever(raiz, f"/lib/firmware/{dtbo}.dtbo", b"\xd0\x0d\xfe\xed")
     _escrever(raiz, "/sys/class/remoteproc/remoteproc0/name", "wkup_m3\n")
     if cenario != "sem_overlay_da_pru":
@@ -496,18 +548,23 @@ def montar_sistema_falso(pasta: Path, cenario: str = "normal", versao_firmware: 
     versao = VERSAO_ANTIGA if cenario == "firmware_antigo" else versao_firmware
     (firmware / "VERSAO").write_text(versao + "\n")
     antigo = cenario == "firmware_antigo"
-    fontes = {"ler_adc.c": "/* o ler_adc da placa simulada" + (f" ({MARCA_DO_FIRMWARE_ANTIGO})" if antigo else "")
-                           + " */\n", "pru_main.c": "/* a PRU0 */\n",
-              "spi_core.asm": "; o laço da PRU0\n",
-              "memoria_pru.h": "// o contrato ARM <-> PRU\n#define VERSAO_PROTOCOLO_PRU 6u\n",
-              "Makefile": "# o Makefile da placa simulada (o make dela é o do simulador: servidor_do_simulador.py)\n"}
+    fontes = {
+        "ler_adc.c": "/* o ler_adc da placa simulada" + (f" ({MARCA_DO_FIRMWARE_ANTIGO})" if antigo else "") + " */\n",
+        "pru_main.c": "/* a PRU0 */\n",
+        "spi_core.asm": "; o laço da PRU0\n",
+        "memoria_pru.h": "// o contrato ARM <-> PRU\n#define VERSAO_PROTOCOLO_PRU 6u\n",
+        "Makefile": "# o Makefile da placa simulada (o make dela é o do simulador: servidor_do_simulador.py)\n",
+    }
     for nome, texto in fontes.items():
         (firmware / nome).write_text(texto, encoding="utf-8")
         os.utime(firmware / nome, (FONTES_COMPILADAS_EM, FONTES_COMPILADAS_EM))
     fw_pru = b"\x7fELF" + b"o fw_pru.out da placa simulada".ljust(60, b"\x00")
     bloco = amostras_por_bloco or capturas_simuladas.BLOCO_DAS_CAPTURAS
-    _escrever(raiz, "/run/simulador/ler_adc.modelo", roteiro_do_ler_adc(
-        "normal" if antigo else cenario, bloco, _sistema(cenario, VERSAO_MODELO)))
+    _escrever(
+        raiz,
+        "/run/simulador/ler_adc.modelo",
+        roteiro_do_ler_adc("normal" if antigo else cenario, bloco, _sistema(cenario, VERSAO_MODELO)),
+    )
     if cenario != "sem_compilar":
         ler_adc = firmware / "ler_adc"
         ler_adc.write_text(roteiro_do_ler_adc(cenario, bloco, _sistema(cenario, versao), antigo=antigo))
@@ -534,8 +591,11 @@ def _esparso(caminho: Path, tamanho: int) -> None:
 def _o_que_limpar(raiz: Path, home: Path, agora: float) -> None:
     """No cartão cheio: o cache do ``apt`` (três pacotes), o diário guardado no cartão (o de agora e dois arquivados)
     e duas tarefas da manutenção que terminaram e ficaram."""
-    for nome, mb in (("python3-numpy_1.16.2-1_armhf.deb", 22), ("nodejs_10.24.0-1_armhf.deb", 31),
-                     ("linux-image-4.19.94-ti-r73_1buster_armhf.deb", 38)):
+    for nome, mb in (
+        ("python3-numpy_1.16.2-1_armhf.deb", 22),
+        ("nodejs_10.24.0-1_armhf.deb", 31),
+        ("linux-image-4.19.94-ti-r73_1buster_armhf.deb", 38),
+    ):
         _esparso(raiz / "var/cache/apt/archives" / nome, mb * 1024 * 1024)
     diario = raiz / "var/log/journal/0123456789abcdef"
     _esparso(diario / "system.journal", 8 * 1024 * 1024)
@@ -544,37 +604,60 @@ def _o_que_limpar(raiz: Path, home: Path, agora: float) -> None:
     for i, horas in ((1, 50), (2, 26)):
         pasta = home / ".sh-analyzer" / "tarefas" / f"manutencao-antiga-2026111{i}-0930{i}0-c0d{i}"
         pasta.mkdir(parents=True, exist_ok=True)
-        for arquivo, conteudo in (("tipo", "manutencao-antiga"), ("titulo", f"Uma tarefa antiga ({i})"),
-                                  ("inicio", f"{agora - horas * 3600:.0f}"), ("pid", "99999"), ("codigo", "0"),
-                                  ("passos", ""), ("resultado", ""), ("log", "terminou\n")):
+        for arquivo, conteudo in (
+            ("tipo", "manutencao-antiga"),
+            ("titulo", f"Uma tarefa antiga ({i})"),
+            ("inicio", f"{agora - horas * 3600:.0f}"),
+            ("pid", "99999"),
+            ("codigo", "0"),
+            ("passos", ""),
+            ("resultado", ""),
+            ("log", "terminou\n"),
+        ):
             (pasta / arquivo).write_text(conteudo + ("\n" if conteudo and arquivo != "log" else ""))
 
 
-def _gravar_as_capturas(firmware: Path, cenario: str, versao: str, agora_na_placa: float,
-                        bloco: int | None) -> None:
+def _gravar_as_capturas(firmware: Path, cenario: str, versao: str, agora_na_placa: float, bloco: int | None) -> None:
     """As capturas que estão na placa: uma conferência (o ``coletar.sh conferir``) e duas da tomada, da última
     hora e meia; no cartão cheio, quatro; no ADC mudo, a conferência mais recente ficou em 0."""
     sistema = _sistema(cenario, versao)
-    capturas = [("conferir", 125, 1, "Conferência", False), ("rede_bloco_A", 112, 2, "Rede da casa", False),
-                ("rede_bloco_B", 97, 2, "Rede da casa", False)]
+    capturas = [
+        ("conferir", 125, 1, "Conferência", False),
+        ("rede_bloco_A", 112, 2, "Rede da casa", False),
+        ("rede_bloco_B", 97, 2, "Rede da casa", False),
+    ]
     if cenario == "disco_cheio":
         capturas += [("rede_bloco_C", 82, 2, "Rede da casa", False), ("rede_bloco_D", 67, 2, "Rede da casa", False)]
-    if cenario == "adc_mudo":                # a placa ligada pelo USB hoje: a conferência de agora há pouco ficou muda
+    if cenario == "adc_mudo":  # a placa ligada pelo USB hoje: a conferência de agora há pouco ficou muda
         capturas.append(("conferir", 25, 1, "Conferência", True))
     for semente, (prefixo, minutos_atras, blocos, titulo, muda) in enumerate(capturas):
         inicio = agora_na_placa - minutos_atras * 60
         nome = f"{prefixo}_{time.strftime('%H%M', time.localtime(inicio))}.bin"
-        gravar_captura(firmware / nome, inicio=inicio, blocos=blocos, sistema=sistema, titulo=titulo,
-                       descricao="Captura do simulador: a tomada (canal 1, 127 V) e a corrente de uma carga não "
-                                 "linear (canal 0, sonda de 100 mV/A).",
-                       muda=muda, semente=semente, amostras_por_bloco=bloco)
+        gravar_captura(
+            firmware / nome,
+            inicio=inicio,
+            blocos=blocos,
+            sistema=sistema,
+            titulo=titulo,
+            descricao="Captura do simulador: a tomada (canal 1, 127 V) e a corrente de uma carga não "
+            "linear (canal 0, sonda de 100 mV/A).",
+            muda=muda,
+            semente=semente,
+            amostras_por_bloco=bloco,
+        )
 
 
 def _sistema(cenario: str, versao: str) -> Sistema:
     """O sistema da placa simulada, como o ``ler_adc`` o grava no cabeçalho."""
-    return Sistema(KERNEL_SIMULADO, SISTEMA_SIMULADO, f"A335BNLT 00C0 {SERIE_SIMULADA}", versao_firmware=versao,
-                   relogio_sincronizado=cenario != "relogio_errado", disco_total_kib=CARTAO_KIB,
-                   disco_livre_kib=LIVRE_NORMAL_KIB)
+    return Sistema(
+        KERNEL_SIMULADO,
+        SISTEMA_SIMULADO,
+        f"A335BNLT 00C0 {SERIE_SIMULADA}",
+        versao_firmware=versao,
+        relogio_sincronizado=cenario != "relogio_errado",
+        disco_total_kib=CARTAO_KIB,
+        disco_livre_kib=LIVRE_NORMAL_KIB,
+    )
 
 
 def chaves_do_uenv(texto: str) -> dict[str, str]:
@@ -616,8 +699,9 @@ def aplicar_o_boot(raiz: Path, desligada_s: float = 40.0) -> None:
         if u.get("disable_uboot_overlay_emmc") != "1":
             overlays.append("BB-BONE-eMMC1-01-00A0")
         if u.get("disable_uboot_overlay_video") != "1":
-            overlays.append("BB-NHDMI-TDA998x-00A0" if u.get("disable_uboot_overlay_audio") == "1"
-                            else "BB-HDMI-TDA998x-00A0")
+            overlays.append(
+                "BB-NHDMI-TDA998x-00A0" if u.get("disable_uboot_overlay_audio") == "1" else "BB-HDMI-TDA998x-00A0"
+            )
         pru = u.get("uboot_overlay_pru", "")
         if pru and (raiz / pru.lstrip("/")).is_file():
             overlays.append(Path(pru).name.removesuffix(".dtbo"))
@@ -645,8 +729,8 @@ def aplicar_o_boot(raiz: Path, desligada_s: float = 40.0) -> None:
     _escrever(raiz, "/run/simulador/relogio", f"{desvio - desligada_s!r}\n")
     (raiz / "run/systemd/timesync/synchronized").unlink(missing_ok=True)
     _escrever(raiz, "/proc/uptime", "35.10 30.02\n")
-    _escrever(raiz, "/proc/sys/kernel/random/boot_id", f"{uuid.uuid4()}\n")       # um boot novo
-    pedida = raiz / "run/simulador/particao"                      # o grow_partition.sh: a tabela nova vale agora
+    _escrever(raiz, "/proc/sys/kernel/random/boot_id", f"{uuid.uuid4()}\n")  # um boot novo
+    pedida = raiz / "run/simulador/particao"  # o grow_partition.sh: a tabela nova vale agora
     try:
         _escrever(raiz, "/sys/block/mmcblk1/mmcblk1p1/size", f"{int(pedida.read_text().strip())}\n")
         pedida.unlink()

@@ -80,17 +80,25 @@ def _retangulo(r) -> str:
 def _item(item) -> str:
     from .traco_lod import TracoLOD
 
-    partes = [type(item).__name__, "visível" if item.isVisible() else "escondido", f"z={_numero(item.zValue())}",
-              f"retângulo={_retangulo(item.boundingRect())}", f"na cena={_retangulo(item.sceneBoundingRect())}"]
+    partes = [
+        type(item).__name__,
+        "visível" if item.isVisible() else "escondido",
+        f"z={_numero(item.zValue())}",
+        f"retângulo={_retangulo(item.boundingRect())}",
+        f"na cena={_retangulo(item.sceneBoundingRect())}",
+    ]
     if isinstance(item, TracoLOD):
         piramide, _amostras, inicio = item.dados
         t = item.transform()
-        partes += [f"nome={item.nome!r}", f"limites={tuple(_numero(v) for v in item._limites)}",
-                   f"corte={'—' if item._na_vista is None else _retangulo(item._na_vista)}",
-                   f"dados=#{id(piramide) & 0xFFFF:04x} n={piramide.n_amostras} início={inicio} "
-                   f"taxa={_numero(item._taxa)} t0={_numero(item._t0)}",
-                   f"escala própria=({_numero(t.m11())}, {_numero(t.dx())}, {_numero(t.m22())}, {_numero(t.dy())})",
-                   f"consultas={item.recalculos} pinturas={item.pinturas}"]
+        partes += [
+            f"nome={item.nome!r}",
+            f"limites={tuple(_numero(v) for v in item._limites)}",
+            f"corte={'—' if item._na_vista is None else _retangulo(item._na_vista)}",
+            f"dados=#{id(piramide) & 0xFFFF:04x} n={piramide.n_amostras} início={inicio} "
+            f"taxa={_numero(item._taxa)} t0={_numero(item._t0)}",
+            f"escala própria=({_numero(t.m11())}, {_numero(t.dx())}, {_numero(t.m22())}, {_numero(t.dy())})",
+            f"consultas={item.recalculos} pinturas={item.pinturas}",
+        ]
     elif isinstance(item, pg.PlotDataItem):
         xs, _ys = item.getData()
         partes.append(f"pontos={0 if xs is None else len(xs)}")
@@ -105,27 +113,36 @@ def estado(raiz: QWidget | None = None) -> str:
 
     from .opengl import opengl_ligado
 
-    linhas = [f"SH-Analyzer: o estado dos gráficos em {datetime.now().isoformat(timespec='seconds')}",
-              f"Qt {qVersion()} · PySide6 {versao_do_pyside} · PyQtGraph {pg.__version__} · "
-              f"OpenGL {'ligado' if opengl_ligado() else 'desligado'}", ""]
+    linhas = [
+        f"SH-Analyzer: o estado dos gráficos em {datetime.now().isoformat(timespec='seconds')}",
+        f"Qt {qVersion()} · PySide6 {versao_do_pyside} · PyQtGraph {pg.__version__} · "
+        f"OpenGL {'ligado' if opengl_ligado() else 'desligado'}",
+        "",
+    ]
     for n, grafico in enumerate(_graficos(raiz)):
         cena = grafico.scene()
-        linhas.append(f"gráfico {n}: {grafico.objectName() or type(grafico).__name__} "
-                      f"{grafico.width()}×{grafico.height()} viewport={type(grafico.viewport()).__name__} "
-                      f"repintura={grafico.viewportUpdateMode().name} índice={cena.itemIndexMethod().name}")
+        linhas.append(
+            f"gráfico {n}: {grafico.objectName() or type(grafico).__name__} "
+            f"{grafico.width()}×{grafico.height()} viewport={type(grafico.viewport()).__name__} "
+            f"repintura={grafico.viewportUpdateMode().name} índice={cena.itemIndexMethod().name}"
+        )
         caixas = [i for i in cena.items() if isinstance(i, pg.ViewBox)]
         for caixa in caixas:
             (x0, x1), (y0, y1) = caixa.viewRange()
-            linhas.append(f"  caixa #{id(caixa) & 0xFFFF:04x}: x=({_numero(x0)}, {_numero(x1)}) "
-                          f"y=({_numero(y0)}, {_numero(y1)}) {caixa.width():.0f}×{caixa.height():.0f}")
+            linhas.append(
+                f"  caixa #{id(caixa) & 0xFFFF:04x}: x=({_numero(x0)}, {_numero(x1)}) "
+                f"y=({_numero(y0)}, {_numero(y1)}) {caixa.width():.0f}×{caixa.height():.0f}"
+            )
             for item in caixa.addedItems:
                 linhas.append("    " + _item(item))
         linhas.append("")
     linhas.append(f"as últimas {len(_faixas)} faixas (segundos atrás, caixa, x, y):")
     agora = time.monotonic()
     for quando, caixa, x, y in _faixas:
-        linhas.append(f"  -{agora - quando:8.2f} s #{caixa:04x} x=({_numero(x[0])}, {_numero(x[1])}) "
-                      f"y=({_numero(y[0])}, {_numero(y[1])})")
+        linhas.append(
+            f"  -{agora - quando:8.2f} s #{caixa:04x} x=({_numero(x[0])}, {_numero(x[1])}) "
+            f"y=({_numero(y[0])}, {_numero(y[1])})"
+        )
     return "\n".join(linhas) + "\n"
 
 
