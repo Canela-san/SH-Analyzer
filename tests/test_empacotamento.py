@@ -220,7 +220,10 @@ def test_cada_formato_das_figuras_tem_o_backend_no_pacote():
     for formato in FORMATOS:
         if formato == "pgfplots":  # o código do pgfplots e o CSV, escritos à mão
             continue
-        assert _default_backends[formato] in receita.BACKENDS_DO_MATPLOTLIB, formato
+        backend = _default_backends[formato]
+        # O Matplotlib troca o nome pela classe na primeira figura gravada no formato (noutro teste do mesmo processo).
+        nome = backend if isinstance(backend, str) else backend.__module__
+        assert nome in receita.BACKENDS_DO_MATPLOTLIB, formato
 
 
 def test_a_versao_do_pacote():

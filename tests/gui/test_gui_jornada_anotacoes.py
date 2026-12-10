@@ -64,7 +64,7 @@ def test_as_quatro_anotacoes_e_o_inset_da_analise_a_figura(janela, qtbot, tmp_pa
     meio = caixa.mapViewToScene(caixa.viewRect().center())
     QTest.mouseClick(grafico.viewport(), Qt.MouseButton.RightButton, pos=grafico.mapFromScene(meio))
     ((caixa_do_menu, faixa, x, y, regiao, _onde, da_vista),) = pedidos
-    assert da_vista == [w.acao_recortar]
+    assert da_vista == [w.acao_editar]
     assert caixa_do_menu is caixa and x == pytest.approx((x0 + x1) / 2, rel=0.02) and regiao is None
     assert isinstance(_onde, QPoint)
 

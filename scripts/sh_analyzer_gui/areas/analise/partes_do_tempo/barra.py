@@ -31,7 +31,7 @@ if TYPE_CHECKING:
 class BarraDaVistaDeTempo:
     def _menu(self: VistaDeTempo, caixa, x: float, y: float, posicao) -> None:
         regiao = self._cursores.regiao()
-        da_vista = [self.acao_recortar] if self.itens else []
+        da_vista = [self.acao_editar] if self.itens else []
         self.anotacoes.menu(caixa, self.numero_da_caixa(caixa), x, y, regiao, posicao, da_vista)
 
     # ------------------------------------------------------------------ a barra da vista
@@ -76,6 +76,14 @@ class BarraDaVistaDeTempo:
         self.acao_anotar.setShortcut(QKeySequence("A"))
         self.acao_anotar.setToolTip(self.tr("Anotar no gráfico: as formas, os textos e a caneta (A)"))
         self.acao_anotar.toggled.connect(self.mostrar_anotacao)
+        self.acao_editar = QAction(self.tr("Editar os dados"), self)
+        self.acao_editar.setObjectName("editar_os_dados")
+        self.acao_editar.setCheckable(True)
+        self.acao_editar.setShortcut(QKeySequence("E"))
+        self.acao_editar.setToolTip(
+            self.tr("Editar os dados: selecionar um trecho no gráfico e ficar só com ele (E). O original não muda")
+        )
+        self.acao_editar.toggled.connect(self.editar_os_dados)
         for acao in (
             self.acao_ajustar,
             self.acao_voltar,
@@ -83,15 +91,11 @@ class BarraDaVistaDeTempo:
             desarmar,
             self.acao_cursores,
             self.acao_anotar,
+            self.acao_editar,
         ):
             acao.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
             self.addAction(acao)
-        self.acao_recortar = QAction(self.tr("Recortar neste trecho…"), self)
-        self.acao_recortar.setToolTip(
-            self.tr("Recortar neste trecho: uma captura nova só com ele, sem perda, no lugar desta")
-        )
-        self.acao_recortar.triggered.connect(self.recortarPedido)
-        IconeDoTema(self.acao_recortar, "recortar")
+        IconeDoTema(self.acao_editar, "recortar", papel_ligado="acento")
         IconeDoTema(self.acao_ajustar, "expandir")
         IconeDoTema(self.acao_voltar, "desfazer")
         IconeDoTema(self.acao_caixa, "zoom", papel_ligado="acento")
@@ -126,11 +130,11 @@ class BarraDaVistaDeTempo:
             (self.acao_valores, "valores", None),
             (self.acao_cursores, "cursores", None),
             (self.acao_anotar, "anotar", None),
+            (self.acao_editar, "editar", None),
         ):
             self._barra.adicionar_ferramenta(acao, nome, menu=menu)
         for acao, nome in ((self.acao_destravar, "destravar"), (self.acao_igualar, "igualar")):
             self._barra.adicionar_ferramenta(acao, nome, com_texto=False)
-        self._barra.adicionar_ferramenta(self.acao_recortar, "recortar", com_texto=False)
         self._barra.adicionar_ajuda("tempo")
 
     @property

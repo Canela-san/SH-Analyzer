@@ -1,9 +1,10 @@
 v1.4.0 brings cropping a capture, an export that does not filter without saying so, and long analyses with little memory:
 
-- **crop the capture:** "Crop to this section…", in the time view's bar and right-click menu, saves only the section (the cursors, the window or two times) to a new capture, lossless, and puts it in place of the old one. The views, the cursors, the annotations and the figures move to the new time, Undo goes back to the whole capture, and the original stays where it is. Ten seconds of 1 h at 400 kS/s: 8 MB instead of 2.9 GB, in less than 1 s;
+- **crop in the plot:** the new "Edit the data" button (E), in the time view, selects a section: drag in the plot, pull the edges or type the time of each side, in seconds or as the clock time. One click on Crop and the rest is gone; Ctrl+Z brings it back. Behind the scenes, the section goes, lossless, to a new capture, and the original file is not touched. Ten seconds of 1 h at 400 kS/s: 8 MB instead of 2.9 GB, in less than 1 s;
 - **export the original data:** "Export the view data…" wrote each trace already filtered, without saying so. Now the original data goes out. Applying the transformations, or a filter only for that export, is an option that starts unchecked and shows what each trace gets, and the file says that the original data is not in it;
 - **a derived capture of any size:** the Capture output stopped at 40 million values (100 s at 400 kS/s). One filtered hour now goes out with 135 MB of memory, without waiting for the screen, and the `.h5` files open at once, from the disk;
 - **one hour fits in memory:** the Welch, the bands and the synchronized windows of 1 h at 400 kS/s use less than 0.5 GB (before, 11.5 GB only to convert). On a capture of 60 million samples, the Welch is 21 % faster, and the spectrogram, 27 %;
+- **every calculation in 64 bits:** the transformed trace on the screen, the `/tensao_v` of the HDF5 and the WAV were rounded to 32 bits when saved. Now they keep every digit of the calculation;
 - **the right unit in the export:** the derivative of a voltage went out in V, and now it goes out in V/s;
 - **Capture on a 1,280 px screen:** with the bench log open, the Capture button was cut. Now it shows whole.
 

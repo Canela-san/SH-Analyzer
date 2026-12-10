@@ -444,6 +444,9 @@ QScrollArea#propriedades_da_figura {{ border-left: 1px solid {t.borda}; }}
 QFrame#secao_da_figura {{ border-bottom: 1px solid {t.borda}; }}
 QLabel#titulo_da_secao_da_figura {{ color: {t.texto}; font-weight: 600; }}
 QLabel#rotulo_da_propriedade, QLabel#largura_da_figura {{ color: {t.texto2}; }}
+QWidget#barra_de_edicao {{ background: {t.superficie}; border-bottom: 1px solid {t.borda}; }}
+QLabel#resumo_da_edicao {{ color: {t.texto2}; }}
+QLabel#resumo_da_edicao[nivel="aviso"] {{ color: {t.aviso}; }}
 QLabel#aviso_da_exportacao {{ color: {t.texto2}; }}
 QLabel#aviso_da_exportacao[nivel="aviso"] {{ color: {t.aviso}; }}
 QLabel#aviso_da_exportacao[nivel="erro"] {{ color: {t.erro}; }}

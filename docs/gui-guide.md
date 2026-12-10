@@ -111,6 +111,7 @@ espaço, os nomes saem e fica o ícone. A setinha de um botão com menu (a grade
 | Valores | V | O número sob o mouse em cada curva (na vista de tempo, o mínimo e o máximo da coluna; de perto, a amostra), na imagem e nas barras. |
 | Cursores | C | Os cursores A e B. |
 | Anotar | A | A barra de anotação. |
+| Editar os dados | E | Na vista de tempo: seleciona um trecho e fica só com ele ([Recortar](#recortar)). |
 
 **Os limites digitados:** o duplo clique nos números de um eixo, em qualquer gráfico, abre dois campos nas pontas
 dele (no x, o começo à esquerda e o fim à direita; no y, o fim em cima e o começo embaixo), com os limites de agora
@@ -376,18 +377,29 @@ deslocamento no tempo que os alinha (num passo de desfazer).
 
 ## Recortar a captura {#recortar}
 
-Uma hora a 400 kS/s ocupa 2,9 GB; dez segundos dela, 8 MB. **Recortar neste trecho…** (o botão na barra da vista de
-tempo, no Mais quando não cabe; o clique direito no gráfico; a paleta) grava só o trecho numa captura nova e a põe no
-lugar da antiga no projeto.
+Uma hora a 400 kS/s ocupa 2,9 GB; dez segundos dela, 8 MB. **Editar os dados** (o botão da barra da vista de tempo, a
+tecla **E**, o clique direito no gráfico ou a paleta) deixa na tela só o trecho que interessa:
 
-- **O trecho:** entre os cursores, o da janela visível ou dois tempos digitados. O diálogo mostra a duração, as amostras
-  e o tamanho, antes e depois, e o nome do arquivo novo.
+1. **Selecione no gráfico:** arraste de um lado ao outro, ou puxe as duas bordas. O que vai sair aparece apagado, em todas
+   as faixas. Com os cursores ligados, a seleção começa entre eles. A roda do mouse continua ampliando, e o botão do meio,
+   andando.
+2. **Acerte os dois lados**, se quiser: os campos aceitam segundos (`1 800,3`), `300 ms`, `30 min`, o tempo passado
+   (`00:30:00`) e a hora do relógio da placa (`14:32:05,5`). Ao lado, a duração, as horas e o tamanho do que fica.
+3. **Recortar** (ou Enter): o gráfico desliza até o trecho, e o resto some. O **Ctrl+Z** o traz de volta, na janela de
+   antes. O Esc fecha a edição sem recortar.
+
+O arquivo original não é tocado: o trecho vai para uma captura nova, ao lado dele (`rede 1800-1810 s.bin`), que entra no
+projeto já desenhada, com as transformações dos traços prontas.
+
+- **Numa vista com várias capturas,** todas são recortadas no mesmo trecho, num passo só de desfazer.
+- **As opções** (o botão ao lado do Recortar) abrem o diálogo: a captura, o trecho pelos cursores ou pela janela, o
+  antes e o depois, o nome do arquivo e a lixeira.
 - **Sem perda:** os códigos do ADC são copiados como estão, com todos os canais, e o arquivo novo é relido e conferido
   antes de entrar no projeto. O inspetor diz de que captura ele veio e o trecho.
 - **O projeto acompanha:** os traços, as vistas, os cursores, as anotações e os painéis das figuras passam para o tempo
-  novo, que começa em 0 s. As anotações de fora do trecho são listadas antes de gravar. Numa vista com traços de outras
-  capturas, o tempo dela fica, e o traço recortado anda para o lugar em que estava.
-- **O Desfazer** volta à captura inteira, com o que saiu.
+  novo, que começa em 0 s. O resumo fica na cor de aviso quando alguma anotação está fora do trecho, e a dica dele as
+  lista; o Desfazer as devolve. Numa vista com traços de outras capturas, o tempo dela fica, e o traço recortado anda para
+  o lugar em que estava.
 - **O original** fica onde está. "Mandar o original para a lixeira" é uma opção à parte, desmarcada, e não vale para uma
   captura que outra fonte do projeto usa, para a de um pacote nem para o exemplo.
 
@@ -403,7 +415,7 @@ Elsevier, e os modelos de estilo guardam o seu; a figura é exportada em PDF, SV
 documento), **pgfplots** (o código e os dados em tabela, editáveis no LaTeX), PNG ou TIFF, ou copiada. O **pacote reproduzível** (`.zip`) guarda a figura, os dados e o programa que a
 redesenha, e um notebook (`analise.ipynb`) para continuar no Jupyter: a figura, os pontos dela e, com a
 `supraharmonicos.api` e as capturas, os sinais de cada traço com a mesma receita (o filtro, a sonda e o DC; as outras
-etapas são só da interface, e a célula avisa). "Exportar os dados da vista…" grava os números em CSV, HDF5, WAV (ponto flutuante de 32 bits, nas
+etapas são só da interface, e a célula avisa). "Exportar os dados da vista…" grava os números em CSV, HDF5, WAV (ponto flutuante de 64 bits, nas
 unidades; crus, os códigos em PCM de 16 bits) ou COMTRADE 1999 binário (o `.cfg` com o `.dat`), para abrir em outro
 programa de qualidade de energia ou de áudio. **Captura** grava os traços numa captura nova, que entra no projeto como
 fonte: a **fonte derivada**, para medir, comparar ou exportar o sinal já filtrado ou corrigido como se fosse uma captura

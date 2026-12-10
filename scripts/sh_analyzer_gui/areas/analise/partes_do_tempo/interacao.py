@@ -34,10 +34,13 @@ if TYPE_CHECKING:
 
 class InteracaoDaVistaDeTempo:
     def _esc(self: VistaDeTempo) -> None:
-        """O Esc: desarma o zoom em caixa, larga a anotação e, por último, solta o cursor (as setas voltam a andar o
+        """O Esc: desarma o zoom em caixa, fecha a edição dos dados, larga a anotação e, por último, solta o cursor (as setas voltam a andar o
         gráfico)."""
         if self.acao_caixa.isChecked():
             self.acao_caixa.setChecked(False)
+            return
+        if self.edicao.aberta:
+            self.edicao.abrir(False)
             return
         if not self.anotacoes.esc():
             self._cursores.soltar()
@@ -118,14 +121,23 @@ class InteracaoDaVistaDeTempo:
 
     def mostrar_anotacao(self: VistaDeTempo, aberta: bool = True) -> None:
         """Abre (ou fecha) a barra de anotação. Fechada, a ferramenta volta a ser a de escolher. Aberta, o V e o G
-        são das ferramentas dela (escolher e a região)."""
-        self.ferramentas.ceder_teclas((self.acao_valores, self.ferramentas.acao_grade), aberta)
+        são das ferramentas dela (escolher e a região), e o E, da borracha."""
+        if aberta:
+            self.edicao.abrir(False)  # as duas usam o arrasto no gráfico
+        self.ferramentas.ceder_teclas((self.acao_valores, self.ferramentas.acao_grade, self.acao_editar), aberta)
         self.barra_de_anotacao.setVisible(aberta)
         self.barra_de_anotacao.atalhos_ligados(aberta)
         if not aberta:
             self.anotacoes.definir_ferramenta("selecionar")
         if self.acao_anotar.isChecked() != aberta:
             self.acao_anotar.setChecked(aberta)
+
+    def editar_os_dados(self: VistaDeTempo, abrir: bool = True) -> None:
+        """Liga (ou fecha) a edição dos dados: a seleção do trecho no gráfico e a barra dela (edicao_dos_dados.py)."""
+        if abrir:
+            self.mostrar_anotacao(False)
+            self.armar_zoom_em_caixa(False)
+        self.edicao.abrir(abrir)
 
     # ------------------------------------------------------------------ os cursores
 
@@ -167,8 +179,10 @@ class InteracaoDaVistaDeTempo:
         self._por_cursores()
 
     def _por_cursores(self: VistaDeTempo) -> None:
-        """Os cursores em cada faixa (as faixas mudaram)."""
-        self._cursores.por_nas([faixa.getViewBox() for faixa in self.faixas.values()])
+        """Os cursores e a seleção do trecho em cada faixa (as faixas mudaram)."""
+        caixas = [faixa.getViewBox() for faixa in self.faixas.values()]
+        self._cursores.por_nas(caixas)
+        self.edicao.selecao.por_nas(caixas)
 
     def _cursores_mudaram(self: VistaDeTempo) -> None:
         if isValid(self):
@@ -371,6 +385,10 @@ class InteracaoDaVistaDeTempo:
                     e.andar_no_tempo(andar)
             self.mostrar_tempo(*nova)
             self.mostrar_ys(ys)
+
+    def _janela_pedida_pelo_projeto(self: VistaDeTempo, vista, inicio: float, fim: float) -> None:
+        if vista is self.vista and isValid(self):
+            self.mostrar_tempo(inicio, fim, animar=True)
 
     def _registrar_no_historico(self: VistaDeTempo) -> None:
         janela = self.janela_de_tempo()

@@ -22,6 +22,7 @@ Os resultados chegam à interface pela fila de eventos (as tarefas terminam nout
 from __future__ import annotations
 
 from collections.abc import Callable, Hashable
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -30,7 +31,7 @@ from PySide6.QtCore import QObject, Signal
 from ..dados import materializacao as mat
 from ..dados.avisos import avisos_do_traco
 from ..dados.cadeia import Cadeia, ContextoDaCadeia
-from ..dados.captura import Aviso
+from ..dados.captura import Aviso, Fonte
 from ..dados.piramide import Piramide, construir
 from ..modelo.objetos import FonteDoProjeto
 from .tarefas import GerenciadorDeTarefas, Tarefa
@@ -38,6 +39,41 @@ from .tarefas import GerenciadorDeTarefas, Tarefa
 LIMITE_DA_PREVIA = 1 << 20
 """A maior janela (em amostras, sem a margem) que a prévia calcula: ~115 ms com a correção de sonda e dois filtros.
 Numa janela maior, o gráfico mostra o que a materialização já fez."""
+
+
+def _materializar(
+    cache: mat.CacheDeMaterializacoes,
+    origem: Fonte,
+    numero: int,
+    cadeia: Cadeia,
+    carregar: Callable[[str], object],
+    media: float | None,
+    *,
+    progresso: Callable[[float], None] | None = None,
+    cancelado: Callable[[], bool] | None = None,
+    parcial: Callable[[np.ndarray, Piramide], None] | None = None,
+) -> tuple[mat.Materializacao, float | None]:
+    """A materialização de ``cadeia`` num canal, do cache ou feita agora, e a média do canal, se a cadeia a usa. Roda na
+    thread de trabalho."""
+    captura = origem.captura
+    canal = next(c for c in captura.canais if c.numero == numero)
+    andar = progresso or (lambda _f: None)
+    parte = 0.0
+    if mat.precisa_da_media(cadeia) and media is None:
+        parte = 0.1  # a média: uma passada só de leitura, mais rápida que a cadeia
+        media = mat.media_do_canal(canal, progresso=lambda f: andar(parte * f), cancelado=cancelado)
+    ctx = mat.contexto_do_canal(canal, media, carregar, captura=captura)
+    pronta = cache.obter(
+        mat.chave_da_materializacao(origem.chave, numero, cadeia, ctx),
+        cadeia,
+        mat.leitor_do_canal(captura, numero),
+        len(canal.amostras),
+        ctx,
+        progresso=lambda f: andar(parte + (1 - parte) * f),
+        cancelado=cancelado,
+        parcial=parcial,
+    )
+    return pronta, media
 
 
 class EstadoDaMaterializacao:
@@ -65,6 +101,16 @@ class EstadoDaMaterializacao:
     def __repr__(self) -> str:
         estado = "pronta" if self.pronta else f"erro: {self.erro}" if self.erro else f"{self.progresso}"
         return f"<Materialização {self.fonte.nome} canal {self.numero} [{self.cadeia.resumo()}]: {estado}>"
+
+
+@dataclass(frozen=True)
+class TransformadoPronto:
+    """Uma materialização feita antes de a captura entrar no projeto (:meth:`ServicoDeMaterializacao.preparar`)."""
+
+    numero: int
+    cadeia: Cadeia
+    pronta: mat.Materializacao
+    media: float | None
 
 
 class Previa:
@@ -139,7 +185,7 @@ class ServicoDeMaterializacao(QObject):
         self.cancelar_previa(usuario)
         chave = self._de_usuario.pop(usuario, None)
         estado = self._estados.get(chave) if chave is not None else None
-        if estado is None:
+        if estado is None or chave is None:
             return
         estado.usuarios.discard(usuario)
         if not estado.usuarios:
@@ -188,36 +234,25 @@ class ServicoDeMaterializacao(QObject):
 
     def _iniciar(self, estado: EstadoDaMaterializacao) -> None:
         fonte, numero, cadeia = estado.fonte, estado.numero, estado.cadeia
-        origem = fonte.fonte
-        captura, canal = origem.captura, fonte.canal(numero)
-        n = len(canal.amostras)
-        media = self._medias.get((fonte.id, numero))
-        precisa = mat.precisa_da_media(cadeia) and media is None
+        origem, media = fonte.fonte, self._medias.get((fonte.id, numero))
+        assert origem is not None  # um traço de captura ausente não é desenhado
         carregar, cache = self._carregar, self.cache
 
         def trabalho(progresso, cancelado):
-            nonlocal media
-            parte = 0.0
-            if precisa:
-                parte = 0.1  # a média: uma passada só de leitura, mais rápida que a cadeia
-                media = mat.media_do_canal(canal, progresso=lambda f: progresso(parte * f), cancelado=cancelado)
-            ctx = mat.contexto_do_canal(canal, media, carregar, captura=captura)
-            chave = mat.chave_da_materializacao(origem.chave, numero, cadeia, ctx)
-
             def parcial(amostras, piramide):
                 estado._parcial_novo = (amostras, piramide)
 
-            pronta = cache.obter(
-                chave,
+            return _materializar(
+                cache,
+                origem,
+                numero,
                 cadeia,
-                mat.leitor_do_canal(captura, numero),
-                n,
-                ctx,
-                progresso=lambda f: progresso(parte + (1 - parte) * f),
+                carregar,
+                media,
+                progresso=progresso,
                 cancelado=cancelado,
                 parcial=parcial,
             )
-            return pronta, media
 
         estado.tarefa = self.tarefas.iniciar(
             self.tr("Transformar {} (canal {}: {})").format(fonte.nome, numero, cadeia.resumo()),
@@ -229,6 +264,21 @@ class ServicoDeMaterializacao(QObject):
             ao_progredir=self._progrediu,
         )
         self._estado_da_tarefa[estado.tarefa] = estado
+
+    def preparar(self, origem: Fonte, numero: int, cadeia: Cadeia, *, cancelado=None) -> TransformadoPronto:
+        """Faz (ou abre do cache) a materialização de uma captura que ainda não está no projeto, na thread de quem chama:
+        o recorte entra já desenhado."""
+        pronta, media = _materializar(self.cache, origem, numero, cadeia, self._carregar, None, cancelado=cancelado)
+        return TransformadoPronto(numero, cadeia, pronta, media)
+
+    def adotar(self, fonte: FonteDoProjeto, feito: TransformadoPronto) -> None:
+        """O resultado do :meth:`preparar`, agora que a captura vai entrar: o traço que o :meth:`acompanhar` já começa
+        pronto."""
+        estado = EstadoDaMaterializacao(fonte, feito.numero, feito.cadeia)
+        estado.pronta, estado.progresso = feito.pronta, None
+        self._estados[(fonte.id, feito.numero, feito.cadeia)] = estado
+        if feito.media is not None:
+            self._medias[(fonte.id, feito.numero)] = feito.media
 
     def _comecou(self, tarefa: Tarefa) -> None:
         estado = self._estado_da_tarefa.get(tarefa)

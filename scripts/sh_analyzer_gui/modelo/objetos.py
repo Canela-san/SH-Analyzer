@@ -244,6 +244,7 @@ class Projeto(QObject):
     tracoMudou = Signal(object, object)  # traço, campos
     vistaMudou = Signal(object, object)  # vista, campos
     tempoAndou = Signal(object, float, object)  # vista, quanto (s), o TrechoRecortado (None ao desfazer): o recorte
+    janelaPedida = Signal(object, float, float)  # vista, de, até (s): o Desfazer de um recorte volta à janela de antes
     modificadoMudou = Signal(bool)
     nomeMudou = Signal(str)
     modelosMudaram = Signal()  # os modelos de captura da Aquisição

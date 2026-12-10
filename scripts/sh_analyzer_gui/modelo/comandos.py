@@ -341,11 +341,20 @@ class Recortar(QUndoCommand):
 
     Quem desenha ouve o ``Projeto.tempoAndou`` para andar com a janela e os cursores, que não são do modelo."""
 
-    def __init__(self, projeto: Projeto, antiga: FonteDoProjeto, nova: FonteDoProjeto, trecho: TrechoRecortado):
+    def __init__(
+        self,
+        projeto: Projeto,
+        antiga: FonteDoProjeto,
+        nova: FonteDoProjeto,
+        trecho: TrechoRecortado,
+        *,
+        janelas: Mapping[str, tuple[float, float]] | None = None,
+    ):
         super().__init__(_t("Recortar {}").format(antiga.nome))
         if (trecho.de, trecho.para) != (antiga.id, nova.id):
             raise ValueError("o trecho recortado é de outra captura")
         self.projeto, self.antiga, self.nova, self.trecho = projeto, antiga, nova, trecho
+        self.janelas = dict(janelas or {})  # por vista, a janela de tempo que o Desfazer mostra (a de antes da edição)
         self.andares = {
             v.id: trecho.andar(t.receita.fonte for t in v.tracos) for v in projeto.vistas if v.tipo == "tempo"
         }
@@ -386,6 +395,9 @@ class Recortar(QUndoCommand):
 
     def undo(self) -> None:
         self._trocar(self.nova, self.antiga, desfazer=True)
+        for vista in self.projeto.vistas:
+            if janela := self.janelas.get(vista.id):
+                self.projeto.janelaPedida.emit(vista, *janela)
 
 
 class RemoverFonte(QUndoCommand):

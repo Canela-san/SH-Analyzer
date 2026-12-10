@@ -112,6 +112,7 @@ icon:
 | Values | V | The number under the mouse on each curve (in the time view, the minimum and the maximum of the column; up close, the sample), on the image and on the bars. |
 | Cursors | C | Cursors A and B. |
 | Annotate | A | The annotation bar. |
+| Edit the data | E | In the time view: selects a section and keeps only it ([Crop](#recortar)). |
 
 **Typed limits:** double-clicking the numbers of an axis, in any graph, opens two fields at its ends (on the x, the
 start on the left and the end on the right; on the y, the end at the top and the start at the bottom), with the current
@@ -385,18 +386,30 @@ applies the time shift that aligns them (in one undo step).
 
 ## Crop the capture {#recortar}
 
-One hour at 400 kS/s takes 2.9 GB; ten seconds of it, 8 MB. **Crop to this section…** (the button in the time view's
-bar, under More when it does not fit; a right click on the plot; the palette) saves only the section to a new capture and
-puts it in place of the old one in the project.
+One hour at 400 kS/s takes 2.9 GB; ten seconds of it, 8 MB. **Edit the data** (the button in the time view's bar, the
+**E** key, a right click on the plot or the palette) keeps on the screen only the section that matters:
 
-- **The section:** between the cursors, the visible window or two typed times. The dialog shows the duration, the samples
-  and the size, before and after, and the name of the new file.
+1. **Select in the plot:** drag from one side to the other, or pull the two edges. What will leave looks faded, in every
+   lane. With the cursors on, the selection starts between them. The mouse wheel still zooms, and the middle button still
+   pans.
+2. **Set the two sides**, if you want: the fields take seconds (`1 800.3`), `300 ms`, `30 min`, the elapsed time
+   (`00:30:00`) and the time of the board clock (`14:32:05.5`). Next to them, the duration, the times and the size of what
+   stays.
+3. **Crop** (or Enter): the plot slides to the section, and the rest is gone. **Ctrl+Z** brings it back, in the window from
+   before. Esc closes the editing without cropping.
+
+The original file is not touched: the section goes to a new capture next to it (`rede 1800-1810 s.bin`), which enters the
+project already drawn, with the transformations of the traces ready.
+
+- **In a view with several captures,** all of them are cropped to the same section, in a single undo step.
+- **The options** (the button next to Crop) open the dialog: the capture, the section from the cursors or the window, the
+  before and after, the file name and the trash.
 - **Lossless:** the ADC codes are copied as they are, with every channel, and the new file is read back and checked before
   it enters the project. The inspector says which capture it came from, and the section.
 - **The project follows:** the traces, the views, the cursors, the annotations and the figure panels move to the new
-  time, which starts at 0 s. The annotations outside the section are listed before saving. In a view with traces from
-  other captures, the view's time stays, and the cropped trace moves to where it was.
-- **Undo** goes back to the whole capture, with what had left.
+  time, which starts at 0 s. The summary takes the warning color when an annotation is outside the section, and its tooltip
+  lists them; Undo brings them back. In a view with traces from other captures, the view's time stays, and the cropped
+  trace moves to where it was.
 - **The original** stays where it is. "Move the original to the trash" is a separate option, unchecked, and is not
   offered for a capture that another source of the project uses, for one from a package or for the sample.
 
@@ -413,7 +426,7 @@ style templates keep yours; the figure is exported as PDF, SVG, EPS, PGF (LaTeX 
 package** (`.zip`) keeps the figure, the data and the program that redraws it, and a notebook (`analise.ipynb`) to
 continue in Jupyter: the figure, its points and, with `supraharmonicos.api` and the captures, the signals of each trace
 with the same recipe (the filter, the probe and the DC; the other steps exist only in the interface, and the cell
-warns). "Export the view data…" writes the numbers as CSV, HDF5, WAV (32-bit floating point, in the units; raw, the
+warns). "Export the view data…" writes the numbers as CSV, HDF5, WAV (64-bit floating point, in the units; raw, the
 codes as 16-bit PCM) or binary COMTRADE 1999 (the `.cfg` with the `.dat`), to open in another power-quality or audio
 program. **Capture** writes the traces into a new capture, which enters the project as a source: the **derived source**,
 to measure, compare or export the already filtered or corrected signal as if it were a capture (of any size; it starts

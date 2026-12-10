@@ -53,6 +53,7 @@ GESTOS = (
     ("Ajustar tudo", "F"),
     ("Voltar ao zoom anterior", "Backspace"),
     ("Zoom em caixa", "Z e arrastar (Esc desarma)"),
+    ("Editar os dados: ficar só com um trecho do tempo", "E, arrastar no gráfico e Enter (Esc fecha)"),
     ("Andar no gráfico (em qualquer vista, sem o botão do meio)", "Setas: 5 % da faixa (Ctrl: 10 %; Shift: 50 %)"),
     ("Aproximar e afastar no centro", "+ e − (Alt: só o Y)"),
     ("Digitar os limites de um eixo", "Duplo clique nos números dele (Enter aplica, Esc desiste)"),

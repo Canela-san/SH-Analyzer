@@ -372,6 +372,8 @@ class CaixaComEscalas(pg.ViewBox):
 
     escalas: EscalasDaCaixa | None = None
     zoom_em_caixa = False
+    selecionando = False  # o arrasto escolhe um trecho do tempo (graficos/selecao_de_trecho.py)
+    trechoArrastado = Signal(float, float)  # de onde o arrasto partiu e onde está, no tempo da vista
     menuPedido = Signal(float, float, object)
     caixaUsada = Signal()  # um zoom em caixa terminou (quem armou desarma)
 
@@ -409,6 +411,11 @@ class CaixaComEscalas(pg.ViewBox):
                 self.caixaUsada.emit()
             else:
                 self.updateScaleBox(evento.buttonDownPos(), evento.pos())
+            return
+        if self.selecionando and axis is None and evento.button() == Qt.MouseButton.LeftButton:
+            evento.accept()
+            de, para = self.mapSceneToView(evento.buttonDownScenePos()), self.mapSceneToView(evento.scenePos())
+            self.trechoArrastado.emit(de.x(), para.x())
             return
         super().mouseDragEvent(evento, axis)
 

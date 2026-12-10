@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
 from .. import idioma
 from ..dados import unidades
 from ..tema.aplicar import aparencia
-from .basicos import _repolir
+from .basicos import repolir
 
 PAPEL_DA_GRANDEZA = Qt.ItemDataRole.UserRole + 1
 _SEPARADOR = "separator"  # a marca que o QComboBox.insertSeparator põe na linha
@@ -182,6 +182,6 @@ class SeletorDeUnidade(QComboBox):
     def _marcar(self, invalido: bool) -> None:
         if bool(self.property("invalido")) != invalido:
             self.setProperty("invalido", invalido)
-            _repolir(self)
+            repolir(self)
             if not invalido:
                 self.setToolTip(self._dica)

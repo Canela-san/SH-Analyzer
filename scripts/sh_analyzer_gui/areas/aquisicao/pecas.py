@@ -7,7 +7,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont, QGuiApplication
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QProgressBar, QToolButton, QVBoxLayout, QWidget
 
-from ...componentes.basicos import RotuloDeIcone
+from ...componentes.basicos import RotuloDeIcone, repolir
 from ...componentes.toast import Toast
 from ...tema.fontes import fonte_mono
 from ...tema.icones import IconeDoTema
@@ -29,11 +29,6 @@ def fonte(tamanho: str, peso: QFont.Weight | None = None) -> QFont:
     if peso is not None:
         f.setWeight(peso)
     return f
-
-
-def repolir(widget: QWidget) -> None:
-    widget.style().unpolish(widget)
-    widget.style().polish(widget)
 
 
 class Indicador(QFrame):

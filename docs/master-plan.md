@@ -590,6 +590,10 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
     sincronismo é recusada com o que fazer (o Welch, ou um trecho menor).
 
 **DES-03 — A precisão primeiro: float64 em tudo** · P1 · M
+- **Feito em 10/12/2026** (`bcd43df`). As materializações (`.f64`), o `/tensao_v` e o WAV saem como a conta os deixa; os
+  `.f32` das versões antigas são apagados na primeira materialização nova; `test_arquitetura.py` recusa contas em float32.
+  Medido (`materializacao`, um canal de 30 M amostras com um passa-altas, e `exportar_hdf5`): 2 184 → 2 206 ms (+1 %) e
+  364 → 415 MB de pico; a exportação, igual. O cache de um traço transformado passa de 4 para 8 bytes por amostra.
 - **Por quê.** O software é científico: nenhuma economia de memória ou de disco vale um número menos preciso.
   Medido em 09/12/2026 (FFT de 65 536 pontos de um sinal de 16 bits com a rede forte e um tom fraco):
   - **calcular em float32:** o pior bin chega a −148 dB do pico, só 4 dB abaixo do piso de quantização do próprio
@@ -1355,6 +1359,13 @@ que foi feito escrito nela (a origem, o CRC dela, o intervalo e a operação), e
   Medido: 10 s de 1 h sintética a 400 kS/s em menos de 1 s e com menos de 200 MB (`test_recorte.py --desempenho`).
   **A decisão das vistas com duas capturas:** o tempo da vista fica, e quem anda é o traço (o deslocamento dele), porque
   mover a vista tiraria a outra captura do lugar.
+- **O recorte no gráfico (10/12/2026, pedido de uso).** O botão **Editar os dados** (E) da vista de tempo
+  (`areas/analise/edicao_dos_dados.py`) liga a seleção sobre os traços (`graficos/selecao_de_trecho.py`): arrastar desenha
+  o trecho, as bordas se puxam, e o tempo de cada lado se digita em segundos ou na hora do relógio da placa
+  (`componentes/relogio.py`). O Recortar não pergunta nada: o gráfico desliza até o trecho, e a captura nova entra com as
+  pirâmides e os traços transformados já prontos, num quadro só (`servicos/materializar.py`: `preparar` e `adotar`). O
+  Desfazer volta à janela de antes. O diálogo ficou como as opções (o arquivo e a lixeira). Medido: 8 traços sobrepostos a
+  1 900 px, a seleção arrastada a 15,6 ms por quadro (p95 21 ms; antes de pintar só por onde a borda passou, 24 e 32).
 - **Por quê.** Uma hora a 400 kS/s são 1,44 G amostras (2,9 GB); 10 s são 8 MB. O `.shproj` guarda só o caminho da
   captura, então o peso está no arquivo apontado: a pirâmide, as materializações e a cópia para outro computador são
   sempre do arquivo inteiro. Hoje o trecho sai pelo Exportar dados, mas o projeto continua na captura grande.

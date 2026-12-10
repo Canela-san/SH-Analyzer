@@ -382,7 +382,8 @@ class AreaDeAnalise(QObject):
         widget.semRegiao.connect(self._sem_regiao)
         widget.divisoesMudaram.connect(self._divisoes_mudaram)
         widget.abrirCapturaPedida.connect(lambda: self.janela.acoes["abrir"].trigger())
-        widget.recortarPedido.connect(lambda v=vista: self.recortar(v))
+        widget.edicao.recortePedido.connect(lambda a, b, v=vista: self._recortar_o_trecho(v, a, b))
+        widget.edicao.opcoesPedidas.connect(lambda a, b, v=vista: self.recortar(v, (a, b)))
         self.abas.insertTab(i, widget, icone("onda", aparencia().tema.texto2), vista.nome)
         self._por_botao_de_fechar(i, widget)
         self.abas.setCurrentIndex(i)
@@ -796,11 +797,23 @@ class AreaDeAnalise(QObject):
             ao_terminar=lambda tarefa: self._dados_exportados(tarefa, formato.id),
         )
 
-    def recortar(self, vista: Vista | None = None):
-        """ "Recortar neste trecho…" (DAD-01): ``areas/analise/recortar.py``."""
+    def editar_os_dados(self) -> None:
+        """Liga (ou fecha) a edição dos dados na vista de tempo ativa (``areas/analise/edicao_dos_dados.py``)."""
+        vista = self.vista_ativa()
+        widget = self.widget_da_vista(vista) if vista is not None and vista.tipo == "tempo" else None
+        if widget is not None:
+            widget.acao_editar.toggle()
+
+    def recortar(self, vista: Vista | None = None, trecho: tuple[float, float] | None = None):
+        """O diálogo do recorte (DAD-01), com o ``trecho`` escolhido no gráfico: ``areas/analise/recortar.py``."""
         from .recortar import abrir_o_dialogo
 
-        return abrir_o_dialogo(self, vista)
+        return abrir_o_dialogo(self, vista, trecho)
+
+    def _recortar_o_trecho(self, vista: Vista, a: float, b: float) -> None:
+        from .recortar import recortar_o_trecho
+
+        recortar_o_trecho(self, self.widget_da_vista(vista), a, b)
 
     def gerar_relatorio(self, caminho: Path | None = None, *, notas: str = ""):
         """O relatório da captura (HTML ou PDF) dos traços da vista de tempo: ``areas/analise/relatorio.py``."""

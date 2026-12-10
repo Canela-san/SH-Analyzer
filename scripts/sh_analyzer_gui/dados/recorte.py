@@ -11,7 +11,7 @@ lista antes."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Container, Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -117,8 +117,9 @@ def vista_do_tempo(vista: VistaSalva, vistas: Mapping[str, VistaSalva]) -> str:
     return next((v.id for v in vistas.values() if v.tipo == "tempo"), "")
 
 
-def nome_do_recorte(origem: Path, inicio_s: float, fim_s: float, extensao: str) -> Path:
-    """O arquivo sugerido, ao lado do original e sem cair num que existe: ``"c 1800-1810 s.bin"``."""
+def nome_do_recorte(origem: Path, inicio_s: float, fim_s: float, extensao: str, ocupados: Container[Path] = ()) -> Path:
+    """O arquivo sugerido, ao lado do original e sem cair num que existe (ou num dos ``ocupados``, os dos outros recortes
+    do mesmo pedido): ``"c 1800-1810 s.bin"``."""
 
     def curto(s: float) -> str:
         return f"{s:.6f}".rstrip("0").rstrip(".")
@@ -126,7 +127,7 @@ def nome_do_recorte(origem: Path, inicio_s: float, fim_s: float, extensao: str) 
     base = f"{origem.stem} {curto(inicio_s)}-{curto(fim_s)} s"
     nome = origem.with_name(base + extensao)
     n = 2
-    while nome.exists():
+    while nome.exists() or nome in ocupados:
         nome = origem.with_name(f"{base} ({n}){extensao}")
         n += 1
     return nome

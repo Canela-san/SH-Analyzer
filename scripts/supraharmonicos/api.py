@@ -44,7 +44,7 @@ import zlib
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, fields
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -674,16 +674,28 @@ def _o_mesmo(texto: str) -> str:
     return texto
 
 
-def _inicio_do_trecho(captura: Captura, cab: CabecalhoArquivo, data: Callable[[str], str] | None) -> str | None:
-    """A hora da primeira amostra de um ``.h5`` que não começa no começo da captura (o cabeçalho dele é o do ``.bin``)."""
-    taxa = cab.frequencia_pru_hz or cab.frequencia_hz
-    if captura.hdf5 is None or captura.hdf5.trecho[0] <= 0 or not taxa:
+def instante_da_primeira_amostra(captura: Captura) -> datetime | None:
+    """A hora (UTC) da primeira amostra, pelo relógio da placa: o início do cabeçalho mais, num ``.h5`` de um trecho, o
+    começo dele. ``None`` sem o cabeçalho, ou com a hora zerada."""
+    cab = captura.cabecalho
+    if cab is None or not cab.timestamp_unix:
         return None
+    taxa = cab.frequencia_pru_hz or cab.frequencia_hz
+    depois = captura.hdf5.trecho[0] / taxa if captura.hdf5 is not None and taxa else 0.0
     try:
-        quando = datetime.fromtimestamp(cab.timestamp_unix + captura.hdf5.trecho[0] / taxa, tz=UTC).isoformat()
+        return datetime.fromtimestamp(cab.timestamp_unix, tz=UTC) + timedelta(
+            seconds=depois, microseconds=(cab.timestamp_ns or 0) / 1000
+        )
     except (OverflowError, OSError, ValueError):
         return None
-    return quando if data is None else data(quando)
+
+
+def _inicio_do_trecho(captura: Captura, data: Callable[[str], str] | None) -> str | None:
+    """A hora da primeira amostra de um ``.h5`` que não começa no começo da captura (o cabeçalho dele é o do ``.bin``)."""
+    if captura.hdf5 is None or captura.hdf5.trecho[0] <= 0:
+        return None
+    quando = instante_da_primeira_amostra(captura)
+    return None if quando is None else quando.isoformat() if data is None else data(quando.isoformat())
 
 
 def descrever_cabecalho(
@@ -755,7 +767,7 @@ def descrever_cabecalho(
             + ("" if cab.crc32_valido else traduzir(" (CRC do cabeçalho NÃO confere)")),
         ),
         ("Início (relógio da placa)", cab.timestamp_iso_utc if data is None else data(cab.timestamp_iso_utc)),
-        ("Início do trecho", _inicio_do_trecho(captura, cab, data)),
+        ("Início do trecho", _inicio_do_trecho(captura, data)),
         ("Duração", None if duracao is None else f"{numero(duracao, '.3f')} s"),
         ("Taxa total", f"{numero(int(cab.frequencia_hz), 'd')} Hz"),
         ("Taxa medida", None if cab.taxa_medida_hz is None else f"{numero(cab.taxa_medida_hz, '.2f')} Hz"),

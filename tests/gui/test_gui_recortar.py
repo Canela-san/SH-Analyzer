@@ -84,7 +84,7 @@ def test_recortar_pelos_cursores_e_desfazer(janela, qtbot, tmp_path):
     ys = widget.ys_das_faixas()
     receitas = [t.receita for t in vista.tracos]
 
-    widget.acao_recortar.trigger()
+    janela.area.recortar()
     dialogo = janela.area.dialogo_de_recortar
     assert dialogo is not None and dialogo.isVisible()
     assert (dialogo.de.valor, dialogo.ate.valor) == (pytest.approx(0.10), pytest.approx(0.35))

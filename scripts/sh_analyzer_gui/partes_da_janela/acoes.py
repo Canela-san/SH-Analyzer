@@ -269,11 +269,11 @@ class AcoesDaJanela:
         ).triggered.connect(lambda: self.area.exportar_dados())
         self._acao(
             "recortar",
-            self.tr("Recortar neste trecho…"),
+            self.tr("Editar os dados (recortar um trecho)"),
             icone="recortar",
-            dica=self.tr("Recortar neste trecho: uma captura nova só com ele, sem perda, no lugar desta"),
+            dica=self.tr("Selecionar um trecho no gráfico do tempo e ficar só com ele. O original não muda"),
             da_analise=True,
-        ).triggered.connect(lambda: self.area.recortar())
+        ).triggered.connect(lambda: self.area.editar_os_dados())
         self._acao(
             "relatorio",
             self.tr("Relatório da captura…"),

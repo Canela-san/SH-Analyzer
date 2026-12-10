@@ -59,6 +59,7 @@ from ...servicos.tarefas import GerenciadorDeTarefas
 from ...tema.aplicar import aparencia
 from .anotacoes import AnotacoesDaVista
 from .barra_de_anotacao import BarraDeAnotacao
+from .edicao_dos_dados import EdicaoDosDados
 from .partes_do_tempo.barra import BarraDaVistaDeTempo
 from .partes_do_tempo.comuns import (  # noqa: F401 (reexportados)
     ESPERA_DA_MEDIDA_MS,
@@ -86,7 +87,6 @@ class VistaDeTempo(
     semRegiao = Signal()  # nenhum traço desenhado: nada a medir
     tempoMudou = Signal(float, float)  # a janela de tempo (s), a cada passo do zoom e do pan (a grade)
     abrirCapturaPedida = Signal()  # o botão do estado vazio
-    recortarPedido = Signal()  # "Recortar neste trecho…", na barra e no menu
     miraMudou = Signal(float)  # o instante sob o mouse (s; NaN: o mouse saiu): a mira ligada
     divisoesMudaram = Signal(str)  # a escala por divisão ("50 ms/div · 100 V/div"): a das Medidas
 
@@ -210,11 +210,14 @@ class VistaDeTempo(
         self.barra_de_anotacao = BarraDeAnotacao(self.anotacoes, self)
         self.barra_de_anotacao.hide()
         coluna.insertWidget(1, self.barra_de_anotacao)
+        self.edicao = EdicaoDosDados(self)  # o botão "Editar os dados": a seleção do trecho e o recorte
+        coluna.insertWidget(1, self.edicao.barra)
         vista.tracoEntrou.connect(self._estrutura_mudou)
         vista.tracoSaiu.connect(self._estrutura_mudou)
         vista.tracoMudou.connect(self._traco_mudou)
         vista.mudou.connect(self._vista_mudou)
         projeto.tempoAndou.connect(self._tempo_andou)
+        projeto.janelaPedida.connect(self._janela_pedida_pelo_projeto)
         selecao.mudou.connect(self._selecao_mudou)
         aparencia().mudou.connect(self._tema_mudou)
         self._tema_mudou(aparencia().tema)

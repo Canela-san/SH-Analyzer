@@ -38,7 +38,7 @@ from .numeros import NumeroInvalido, decimal, formatar_si, ler_numero
 VARIANTES = ("primario", "secundario", "fantasma", "perigo")
 
 
-def _repolir(widget: QWidget) -> None:
+def repolir(widget: QWidget) -> None:
     """Reaplica o QSS depois de mudar uma propriedade usada nos seletores (``[invalido="true"]``)."""
     widget.style().unpolish(widget)
     widget.style().polish(widget)
@@ -120,15 +120,22 @@ class CampoComUnidade(QLineEdit):
         self._valor = float(valor)
         self._varios = False
         self.setFont(com_algarismos_tabulares(self.font()))
-        self.setText(formatar_si(self._valor, unidade, digitos))
+        self.setText(self._formatar(self._valor))
         self.editingFinished.connect(self._confirmar)
         self.textEdited.connect(lambda _: self._marcar(False))
         aparencia().mudou.connect(self._reescrever)
 
+    def _formatar(self, valor: float) -> str:
+        return formatar_si(valor, self.unidade, self.digitos)
+
+    def _ler(self, texto: str) -> float:
+        """O valor digitado (levanta ``NumeroInvalido``)."""
+        return ler_numero(texto, self.unidade)
+
     def _reescrever(self, _tema=None) -> None:
         """O valor escrito de novo (o separador decimal pode ter mudado), se o usuário não está digitando nele."""
         if not self._varios and not self.isModified():
-            self.setText(formatar_si(self._valor, self.unidade, self.digitos))
+            self.setText(self._formatar(self._valor))
 
     @property
     def valor(self) -> float:
@@ -138,7 +145,7 @@ class CampoComUnidade(QLineEdit):
         self._varios = False
         self.setPlaceholderText("")
         self._valor = float(valor)
-        self.setText(formatar_si(self._valor, self.unidade, self.digitos))
+        self.setText(self._formatar(self._valor))
         self._marcar(False)
 
     def definir_varios(self, texto: str = "vários") -> None:
@@ -157,21 +164,19 @@ class CampoComUnidade(QLineEdit):
     def _marcar(self, invalido: bool) -> None:
         if bool(self.property("invalido")) != invalido:
             self.setProperty("invalido", invalido)
-            _repolir(self)
+            repolir(self)
 
     def _confirmar(self) -> None:
         if getattr(self, "_varios", False) and not self.text().strip():
             return
         try:
-            novo = ler_numero(self.text(), self.unidade)
+            novo = self._ler(self.text())
         except NumeroInvalido as e:
             self.setToolTip(str(e))
             self._marcar(True)
             return
         if not self.minimo <= novo <= self.maximo:
-            self.setToolTip(
-                f"fora da faixa ({formatar_si(self.minimo, self.unidade)} a {formatar_si(self.maximo, self.unidade)})"
-            )
+            self.setToolTip(f"fora da faixa ({self._formatar(self.minimo)} a {self._formatar(self.maximo)})")
             self._marcar(True)
             return
         self.setToolTip("")
@@ -475,6 +480,13 @@ class CartaoDeMedida(QFrame):
         if not math.isfinite(self._numero):
             return formatar_si(self._numero, self.unidade, self.digitos)
         return f"{decimal(f'{self._numero:.{self.digitos}g}').replace('-', '−')} {self.unidade}".strip()
+
+    def _formatar(self, valor: float) -> str:
+        return formatar_si(valor, self.unidade, self.digitos)
+
+    def _ler(self, texto: str) -> float:
+        """O valor digitado (levanta ``NumeroInvalido``)."""
+        return ler_numero(texto, self.unidade)
 
     def _reescrever(self, _tema=None) -> None:
         """O valor escrito de novo (o separador decimal pode ter mudado)."""

@@ -1,9 +1,10 @@
 A v1.4.0 traz o recorte de uma captura, uma exportação que não filtra sem avisar e as análises longas com pouca memória:
 
-- **recortar a captura:** "Recortar neste trecho…", na barra e no clique direito da vista de tempo, grava só o trecho (os cursores, a janela ou dois tempos) numa captura nova, sem perda, e a põe no lugar da antiga. As vistas, os cursores, as anotações e as figuras passam para o tempo novo, o Desfazer volta à captura inteira, e o original fica onde está. Dez segundos de 1 h a 400 kS/s: 8 MB no lugar de 2,9 GB, em menos de 1 s;
+- **recortar no gráfico:** o botão novo "Editar os dados" (E), na vista de tempo, seleciona um trecho: arraste no gráfico, puxe as bordas ou digite o tempo de cada lado, em segundos ou na hora do relógio. Um clique em Recortar e o resto some; o Ctrl+Z o traz de volta. Por trás, o trecho vai sem perda para uma captura nova, e o arquivo original não é tocado. Dez segundos de 1 h a 400 kS/s: 8 MB no lugar de 2,9 GB, em menos de 1 s;
 - **exportar os dados originais:** "Exportar os dados da vista…" gravava cada traço já filtrado, sem dizer. Agora saem os originais. Aplicar as transformações, ou um filtro só daquela exportação, é uma opção que começa desmarcada e mostra o que cada traço leva, e o arquivo diz que os originais não estão nele;
 - **a captura derivada de qualquer tamanho:** a saída Captura parava em 40 milhões de valores (100 s a 400 kS/s). Uma hora filtrada agora sai com 135 MB de memória, sem esperar a tela, e os `.h5` abrem na hora, do disco;
 - **uma hora cabe na memória:** o Welch, as bandas e as janelas sincronizadas de 1 h a 400 kS/s usam menos de 0,5 GB (antes, 11,5 GB só para converter). Numa captura de 60 milhões de amostras, o Welch ficou 21 % mais rápido, e o espectrograma, 27 %;
+- **todas as contas em 64 bits:** o traço transformado na tela, o `/tensao_v` do HDF5 e o WAV eram arredondados para 32 bits ao gravar. Agora ficam com todos os algarismos da conta;
 - **a unidade certa na exportação:** a derivada de uma tensão saía em V, e agora sai em V/s;
 - **a Capturar numa tela de 1 280 px:** com o diário de bancada aberto, o botão Capturar ficava cortado. Agora ele aparece inteiro.
 
