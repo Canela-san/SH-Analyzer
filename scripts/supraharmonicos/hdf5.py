@@ -364,7 +364,9 @@ def trocar_o_cabecalho_do_hdf5(caminho: Path, bruto: bytes) -> None:
         atributos["frequencia_pru_hz"] = cab.frequencia_pru_hz
     atributos.pop("edicoes", None)
     with h5py.File(caminho, "r+") as f5:
-        f5["cabecalho_bruto"][...] = np.frombuffer(bruto, dtype=np.uint8)
+        do_cabecalho = f5["cabecalho_bruto"]
+        assert isinstance(do_cabecalho, h5py.Dataset)
+        do_cabecalho[...] = np.frombuffer(bruto, dtype=np.uint8)
         for nome, valor in atributos.items():
             f5.attrs[nome] = valor
 

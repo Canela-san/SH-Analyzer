@@ -19,6 +19,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from PySide6.QtCore import QCoreApplication
+
 from ...dados import tipos_de_vista
 
 if TYPE_CHECKING:
@@ -38,6 +40,15 @@ MEMBROS_DO_CONTRATO = (
     "emitir_regiao",
     "semRegiao",
 )
+
+
+def nota_dos_ruins(quantos: int) -> str:
+    """O que dizer de uma conta que pulou ``quantos`` trechos marcados como ruins ('' sem nenhum)."""
+    if not quantos:
+        return ""
+    if quantos == 1:
+        return QCoreApplication.translate("VistaBase", "sem o trecho marcado como ruim")
+    return QCoreApplication.translate("VistaBase", "sem os {} trechos marcados como ruins").format(quantos)
 
 
 class VistaBase:

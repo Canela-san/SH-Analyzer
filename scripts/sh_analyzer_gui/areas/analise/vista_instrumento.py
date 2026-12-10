@@ -212,22 +212,10 @@ class VistaDeInstrumento(VistaLigada):
             if fonte.esta_ausente:
                 continue
             canal = fonte.canal(r.canal)
-            estado = self.materializacoes.estado_de(t)
-            pronta = estado.pronta.amostras if estado is not None and estado.pronta is not None else None
-            trecho = esp.TrechoDoTraco(
-                fonte.fonte.captura,
-                r.canal,
-                r.cadeia,
-                self.materializacoes.contexto(fonte, r.canal),
-                0,
-                len(canal.amostras),
-                r.ganho,
-                pronta,
-                r.offset,
-            )
+            trecho = self.materializacoes.trecho(fonte, t, 0, len(canal.amostras))
             unidade = r.unidade_de(canal.unidade)
             lista.append((t.nome, r.cor, unidade, trecho, traco.receita.deslocamento_s - r.deslocamento_s))
-            chave.append((self.materializacoes.identidade(fonte, r), r.deslocamento_s))
+            chave.append((self.materializacoes.identidade(fonte, r), r.deslocamento_s, trecho.ruins))
         return tuple(chave), lista
 
     def _conta_com(self, trecho, extra, progresso, cancelado):
@@ -257,6 +245,8 @@ class VistaDeInstrumento(VistaLigada):
             maximo=MAXIMO_DE_CICLOS,
             cancelado=cancelado,
         )
+        for _nome, _cor, _unidade, trecho_k, deslocamento in extra:  # um ciclo com um trecho ruim de outro traço sai
+            disparo = ins.sem_os_ruins(disparo, trecho_k, antes, depois, deslocamento_s=deslocamento)
         if disparo.n == 0:
             raise api.ErroSHAN(
                 f"nenhum disparo: o traço de disparo não cruza {o.nivel:g} na borda "

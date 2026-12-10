@@ -54,6 +54,7 @@ def test_tudo_num_bin_v9(tmp_path):
         canais={4: CANAL(grandeza=1, sonda_id="sct-013", ganho=20.0)},
     )
     cab = nova.cabecalho
+    assert cab is not None
     assert nova.tipo == "bin" and (cab.titulo, cab.descricao) == ("Tomada do laboratório", "com o forno")
     assert cab.crc32_valido and conferir_crc_das_amostras(nova.caminho, cab)
     assert cab.crc32_amostras == captura.cabecalho.crc32_amostras  # a pirâmide da captura serve para a cópia
@@ -116,14 +117,15 @@ def test_um_legado_e_o_recorte_em_h5_dele(tmp_path):
 
 def test_o_que_nao_da_tem_a_razao(tmp_path):
     captura = capturar(tmp_path)
-    for correcoes, razao in (
+    recusas: tuple[tuple[dict, str], ...] = (
         ({}, "nada mudou"),
         ({"titulo": "Tomada da sala", "canais": {1: CANAL(grandeza=0)}}, "nada mudou"),
         ({"titulo": "x" * 128}, "não cabe"),
         ({"canais": {1: CANAL(sonda_id="é")}}, "sem acento"),
         ({"canais": {1: CANAL(grandeza=9)}}, "grandeza"),
         ({"canais": {1: CANAL(ganho=float("nan"))}}, "ganho"),
-    ):
+    )
+    for correcoes, razao in recusas:
         with pytest.raises(ErroSHAN, match=razao):
             api.corrigir_captura(captura, api.Correcoes(**correcoes), tmp_path / "n")
     with pytest.raises(ErroSHAN, match="própria captura"):

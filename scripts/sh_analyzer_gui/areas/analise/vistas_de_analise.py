@@ -141,27 +141,16 @@ class _ComSegundoTraco(VistaLigada):
         a, b = max(a, 0), min(b, len(canal.amostras))
         if b - a < 2:
             return ("fora", indice, a, b), self.tr("os dois traços não se sobrepõem no tempo")
-        estado = self.materializacoes.estado_de(outro)
-        pronta = estado.pronta.amostras if estado is not None and estado.pronta is not None else None
-        trecho = esp.TrechoDoTraco(
-            fonte.fonte.captura,
-            r.canal,
-            r.cadeia,
-            self.materializacoes.contexto(fonte, r.canal),
-            a,
-            b,
-            r.ganho,
-            pronta,
-            r.offset,
-        )
+        trecho = self.materializacoes.trecho(fonte, outro, a, b)
         self._traco_y = outro
-        return (self.materializacoes.identidade(fonte, r), a, b, descarte), (
+        return (self.materializacoes.identidade(fonte, r), a, b, trecho.ruins_dentro, descarte), (
             trecho,
             descarte,
         )
 
     def _os_dois(self, trecho: esp.TrechoDoTraco, extra) -> tuple[esp.TrechoDoTraco, esp.TrechoDoTraco]:
-        """Os trechos dos dois traços, no mesmo instante e do mesmo tamanho."""
+        """Os trechos dos dois traços, no mesmo instante e do mesmo tamanho: a maior parte sem um trecho marcado como
+        ruim em nenhum deles (a potência e a transferência são de um pedaço contínuo)."""
         if extra is None:
             raise api.ErroSHAN("o segundo traço não está mais no projeto")
         if isinstance(extra, str):
@@ -169,7 +158,10 @@ class _ComSegundoTraco(VistaLigada):
         outro, descarte = extra
         x = replace(trecho, inicio=min(trecho.fim, trecho.inicio + descarte))
         m = min(x.n_amostras, outro.n_amostras)
-        return replace(x, fim=x.inicio + m), replace(outro, fim=outro.inicio + m)
+        x, y = replace(x, fim=x.inicio + m), replace(outro, fim=outro.inicio + m)
+        passo = y.inicio - x.inicio
+        boa = replace(x, ruins=(*x.ruins, *((a - passo, b - passo) for a, b in y.ruins))).maior_parte_boa()
+        return replace(x, inicio=boa.inicio, fim=boa.fim), replace(y, inicio=boa.inicio + passo, fim=boa.fim + passo)
 
     def _unidade_y(self) -> str:
         t = self._traco_y

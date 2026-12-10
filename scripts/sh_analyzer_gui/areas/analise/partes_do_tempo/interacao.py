@@ -14,7 +14,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6.QtCore import Qt
 from shiboken6 import isValid
-from supraharmonicos.api import ErroSHAN
+from supraharmonicos.api import ErroSHAN, trechos_ruins
 
 from ....dados.medida_da_anotacao import LIMITE_DE_AMOSTRAS as LIMITE_DA_MEDIDA
 from ....dados.medida_da_anotacao import ValorDaMedida, medir
@@ -100,7 +100,8 @@ class InteracaoDaVistaDeTempo:
         if fonte.esta_ausente:
             return ValorDaMedida(None, "", self.tr("a captura do traço não foi encontrada"))
         canal = fonte.canal(r.canal)
-        chave = (a.x0, a.x1, a.medida, r, fonte.id, self.materializacoes.media_conhecida(fonte, r.canal))
+        ruins = fonte.ruins_do_canal(r.canal)
+        chave = (a.x0, a.x1, a.medida, r, fonte.id, ruins, self.materializacoes.media_conhecida(fonte, r.canal))
         guardado = self._medidas_das_anotacoes.get(chave)
         if guardado is None:
             unidade = r.unidade_de(canal.unidade)
@@ -109,11 +110,12 @@ class InteracaoDaVistaDeTempo:
             else:
                 contexto = None if r.cadeia.vazia else self.materializacoes.contexto(fonte, r.canal)
                 try:
-                    valores, _t0, taxa = valores_no_trecho(fonte, r, a.x0, a.x1, contexto)
+                    valores, t0, taxa = valores_no_trecho(fonte, r, a.x0, a.x1, contexto)
                 except (ErroSHAN, OSError, ValueError) as erro:
                     guardado = ValorDaMedida(None, unidade, str(erro))
                 else:
-                    guardado = medir(valores, taxa, a.medida, unidade)
+                    i0 = round((t0 - r.deslocamento_s) * taxa)
+                    guardado = medir(valores, taxa, a.medida, unidade, [(x - i0, y - i0) for x, y in ruins])
             if len(self._medidas_das_anotacoes) > 256:
                 self._medidas_das_anotacoes.clear()
             self._medidas_das_anotacoes[chave] = guardado
@@ -183,6 +185,18 @@ class InteracaoDaVistaDeTempo:
         caixas = [faixa.getViewBox() for faixa in self.faixas.values()]
         self._cursores.por_nas(caixas)
         self.edicao.selecao.por_nas(caixas)
+        self.ruins.por_nas(caixas)
+
+    def _ruins_da_caixa(self: VistaDeTempo, caixa) -> list[tuple[float, float]]:
+        """Os trechos marcados como ruins nas capturas dos traços de uma faixa, no tempo da vista."""
+        trechos = []
+        for traco in self._tracos_da_faixa(self.numero_da_caixa(caixa)):
+            r = traco.receita
+            fonte = next((f for f in self.projeto.fontes if f.id == r.fonte), None)
+            if fonte is not None and fonte.ruins:
+                x = self._tempo_de(traco)
+                trechos += [tuple(x.na_vista(r.deslocamento_s + t) for t in trecho) for trecho in fonte.ruins]
+        return list(trechos_ruins.juntar(trechos))
 
     def _cursores_mudaram(self: VistaDeTempo) -> None:
         if isValid(self):
@@ -218,6 +232,12 @@ class InteracaoDaVistaDeTempo:
                 self._tirar_item(item)  # é o desenho da outra captura
                 self._largar(traco)
             self.reconstruir()
+            return
+        if campos & {"ruins", "deslocamento_s", "visivel"}:
+            self.ruins.por_nas([faixa.getViewBox() for faixa in self.faixas.values()])
+        if "ruins" in campos:
+            self.anotacoes.refazer_as_medidas()  # elas pulam o trecho
+            self._espera_da_medida.start()
             return
         if campos & {"unidade", "cor"}:
             # O rótulo da faixa não depende do desenho: com a captura ainda carregando (o traço sem o item), a

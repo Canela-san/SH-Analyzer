@@ -43,11 +43,13 @@ def _afim(trecho: TrechoDoTraco) -> tuple[float, float]:
     return canal.escala * ganho, canal.deslocamento * ganho + offset
 
 
-def codigos_do_trecho(trecho: TrechoDoTraco) -> np.ndarray | None:
-    """Os códigos do ADC do trecho (memmap, sem cópia), ou None num traço com cadeia (os valores não são códigos)."""
+def codigos_do_trecho(trecho: TrechoDoTraco) -> list[np.ndarray] | None:
+    """Os códigos do ADC do trecho (memmap, sem cópia), numa parte por trecho bom, ou None num traço com cadeia (os
+    valores não são códigos)."""
     if not trecho.cadeia.vazia:
         return None
-    return trecho.captura.canal(trecho.numero).amostras[trecho.inicio : trecho.fim]
+    amostras = trecho.captura.canal(trecho.numero).amostras
+    return [amostras[parte.inicio : parte.fim] for parte in trecho.partes_boas()]
 
 
 def blocos_do_trecho(
@@ -58,7 +60,17 @@ def blocos_do_trecho(
     progresso: Callable[[float], None] | None = None,
 ) -> Iterator[np.ndarray]:
     """Os valores do traço no trecho, em blocos de ``float64``. Levanta :class:`AguardandoMaterializacao` num trecho
-    grande de um traço com cadeia que ainda não foi materializado."""
+    grande de um traço com cadeia que ainda não foi materializado. Os trechos marcados como ruins não saem."""
+    if trecho.ruins_dentro:
+        partes = trecho.partes_boas()
+        total, feitas = sum(p.n_amostras for p in partes), 0
+        for parte in partes:
+            for valores in blocos_do_trecho(parte, bloco=bloco, cancelado=cancelado):
+                feitas += len(valores)
+                yield valores
+                if progresso is not None:
+                    progresso(feitas / total)
+        return
     canal = trecho.captura.canal(trecho.numero)
     a, b, n = trecho.inicio, trecho.fim, trecho.fim - trecho.inicio
     if n <= 0:
@@ -221,23 +233,24 @@ def histograma_e_estatisticas(
         raise api.ErroSHAN("o trecho está vazio")
     if not 2 <= colunas <= 100_000:
         raise api.ErroSHAN(f"o histograma tem de 2 a 100 000 colunas (pedido: {colunas})")
+    trecho.maior_parte_boa()  # com tudo marcado como ruim, diz isso
     codigos = codigos_do_trecho(trecho)
-    if codigos is not None and np.issubdtype(codigos.dtype, np.integer) and codigos.dtype.itemsize <= 2:
+    if codigos is not None and np.issubdtype(codigos[0].dtype, np.integer) and codigos[0].dtype.itemsize <= 2:
         return _dos_codigos(trecho, codigos, colunas, progresso, cancelado)
     return _dos_valores(trecho, colunas, progresso, cancelado)
 
 
 def _dos_codigos(trecho, codigos, colunas, progresso, cancelado) -> ResultadoDoHistograma:
-    baixo, alto = _limites_do_codigo(codigos.dtype)
+    baixo, alto = _limites_do_codigo(codigos[0].dtype)
     contagem = np.zeros(alto - baixo + 1, dtype=np.int64)
-    n = len(codigos)
-    for i in range(0, n, BLOCO):
+    n, feitos = sum(map(len, codigos)), 0
+    for bloco in (parte[i : i + BLOCO] for parte in codigos for i in range(0, len(parte), BLOCO)):
         if cancelado is not None and cancelado():
             raise api.Cancelado()
-        parte = np.asarray(codigos[i : i + BLOCO]).astype(np.int64) - baixo
-        contagem += np.bincount(parte, minlength=len(contagem))
+        contagem += np.bincount(np.asarray(bloco).astype(np.int64) - baixo, minlength=len(contagem))
+        feitos += len(bloco)
         if progresso is not None:
-            progresso(min(1.0, (i + BLOCO) / n))
+            progresso(feitos / n)
     escala, deslocamento = _afim(trecho)
     usados = np.nonzero(contagem)[0]
     c_min, c_max = int(usados[0]), int(usados[-1])
@@ -283,7 +296,7 @@ def _estatisticas(n, media, m2, m3, m4, minimo, maximo, percentis, exatos, resol
 
 
 def _dos_valores(trecho, colunas, progresso, cancelado) -> ResultadoDoHistograma:
-    n = trecho.fim - trecho.inicio
+    n = sum(parte.n_amostras for parte in trecho.partes_boas())
     exato = n <= LIMITE_EXATO
 
     def passada(fator, base):

@@ -1454,6 +1454,21 @@ que foi feito escrito nela (a origem, o CRC dela, o intervalo e a operação), e
   de 200 MB de pico; salvar, fechar e reabrir o projeto sem o original na máquina; o SHA-256 do original não muda.
 
 **DAD-02 — As outras edições** · P2 · G · depois do DAD-01
+- **Feito em 10/12/2026.** As seis edições, cada uma num passo de desfazer, com o original intacto (o SHA-256 dele é
+  conferido nos testes) e contra a conta direta no NumPy:
+  - **Os canais e a taxa** entram no diálogo do recorte, que também vale para a captura inteira. A decimação
+    (`supraharmonicos/decimacao.py`) é um FIR de Kaiser: plano (±0,001 dB) até 80 % da nova metade da taxa e 100 dB abaixo
+    dela em diante, a 46 a 88 M códigos por segundo (fator 2 a 10). A faixa útil vai escrita no diálogo e no arquivo, e o
+    atraso entre os canais que ficam é guardado, para a fase não mudar.
+  - **Tirar** e **dividir** (nas bordas do trecho, ou no ponto do clique direito) põem as partes no lugar da captura, cada
+    uma na hora dela: o tempo da vista não anda, e as pontas nunca são coladas. **Um arquivo por região** das anotações.
+  - **Corrigir os dados** (o título, a descrição e, por canal, a grandeza, a sonda e o ganho) grava uma cópia com as mesmas
+    amostras e os valores de antes na edição. O **nome do canal** ficou de fora: o arquivo do `ler_adc` não tem onde
+    guardá-lo, e o do traço já se muda no projeto.
+  - **Os trechos ruins** (`supraharmonicos/trechos_ruins.py`) são marcas no projeto. O Welch, o espectrograma, as bandas,
+    a qualidade, os eventos e as estatísticas os pulam; as contas de um segmento só usam a maior parte boa e avisam.
+  - Não serve para todas as capturas: um `.bin` até a v8 com mais de um canal, reduzido, sai em `.h5`, porque o cabeçalho
+    dele não tem onde guardar a edição.
 - **Como.** Na ordem do uso provável, cada uma com a mesma regra (a captura nova, o original intacto, o Desfazer):
   - **Vários recortes de uma vez:** um arquivo por região marcada nas anotações (os eventos de uma campanha).
   - **Dividir no cursor** e **tirar um trecho do meio:** saem duas capturas, cada uma com a hora dela. As pontas nunca

@@ -64,6 +64,7 @@ class DadosDoProjeto:
             "t0": receita.deslocamento_s,
             "tracejado": tracejado,
             "grandeza": grandeza,
+            "ruins": fonte.ruins_do_canal(receita.canal),
         }
         if Cadeia(receita.cadeia.ligadas).vazia:
             escala, deslocamento = receita.afim(canal.escala, canal.deslocamento)

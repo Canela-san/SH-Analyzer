@@ -60,7 +60,8 @@ def fontes_da_proveniencia(projeto: Projeto) -> dict[str, FonteDaProveniencia]:
 def descrever_fonte(fonte: FonteDoProjeto, pasta: Path) -> FonteSalva:
     """A fonte como vai para o arquivo; uma ausente vai como veio."""
     if fonte.fonte is None:
-        return fonte.origem
+        assert fonte.origem is not None  # uma ausente sempre tem a do arquivo
+        return replace(fonte.origem, trechos_ruins=fonte.ruins)
     caminho = fonte.fonte.caminho.resolve()
     captura = fonte.fonte.captura
     pacote, membro = fonte.pacote or ("", "")
@@ -74,6 +75,7 @@ def descrever_fonte(fonte: FonteDoProjeto, pasta: Path) -> FonteSalva:
         sem_cabecalho=captura.parametros,
         pacote=pacote,
         membro=membro,
+        trechos_ruins=fonte.ruins,
     )
 
 
@@ -136,6 +138,7 @@ def _reabrir(
         ]
     try:
         fonte = FonteDoProjeto(abrir(local, formato=origem.formato, parametros=origem.sem_cabecalho), origem.id)
+        fonte.ruins = origem.trechos_ruins
         if origem.pacote:
             fonte.pacote = (origem.pacote, origem.membro)
     except ErroSHAN as e:

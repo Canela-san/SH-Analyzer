@@ -34,7 +34,8 @@ def _rotulo_da_medida(a: Anotacao, plano: _Plano, faixa: _Faixa, figura: Figura)
     serie = next((s for s in todas if s.traco == a.do_traco), None) or (faixa.series[0] if faixa.series else None)
     resultado = None
     if serie is not None:
-        resultado = medir(valores_da_serie(serie, a.x0, a.x1), serie.taxa_hz, a.medida, serie.unidade)
+        valores, ruins = valores_da_serie(serie, a.x0, a.x1 or a.x0)
+        resultado = medir(valores, serie.taxa_hz, a.medida, serie.unidade, ruins)
     return texto_da_medida(a, resultado, separador=figura.separador_decimal, matematica=True)
 
 

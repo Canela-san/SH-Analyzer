@@ -12,6 +12,7 @@ pytest.importorskip("pytestqt")
 from PySide6.QtCore import Qt  # noqa: E402
 from sh_analyzer_gui.areas.analise import outras_edicoes as oe  # noqa: E402
 from sh_analyzer_gui.areas.analise import recortar as rec  # noqa: E402
+from sh_analyzer_gui.dados import projeto  # noqa: E402
 from sh_analyzer_gui.dados.anotacoes import Anotacao  # noqa: E402
 from sh_analyzer_gui.dados.figura import Figura, Painel  # noqa: E402
 from sh_analyzer_gui.modelo.comandos import AdicionarFigura, MudarAnotacoes, MudarTracos  # noqa: E402
@@ -32,9 +33,9 @@ def codigos(fonte) -> np.ndarray:
 
 def editar(janela, qtbot, pedir):  # noqa: F811
     """``pedir()`` e a espera do passo no histórico."""
-    antes = janela.projeto.pilha.count()
+    antes = janela.projeto.pilha.index()
     pedir()
-    qtbot.waitUntil(lambda: janela.projeto.pilha.count() > antes, timeout=ESPERA_MS)
+    qtbot.waitUntil(lambda: janela.projeto.pilha.index() > antes, timeout=ESPERA_MS)
 
 
 def selecionar(w, a, b):
@@ -84,8 +85,9 @@ def test_tirar_o_meio(janela, qtbot, tmp_path):  # noqa: F811
     assert vista.tracos[:2] == tracos and [t.receita.deslocamento_s for t in vista.tracos[2:]] == [0.3, 0.3]
     assert [t.receita.cor for t in vista.tracos[2:]] == [r.cor for r in receitas]
     assert vista.tracos[2].nome == f"{tracos[0].nome} (2)"
-    inicio = api.instante_da_primeira_amostra(fonte.fonte.captura)
-    assert (api.instante_da_primeira_amostra(dois.fonte.captura) - inicio).total_seconds() == pytest.approx(0.3)
+    inicio, do_segundo = (api.instante_da_primeira_amostra(f.fonte.captura) for f in (fonte, dois))
+    assert inicio is not None and do_segundo is not None
+    assert (do_segundo - inicio).total_seconds() == pytest.approx(0.3)
     (do_painel,) = janela.projeto.figuras[0].paineis
     assert [t.receita.fonte for t in do_painel.congelado.tracos] == [um.id, um.id, dois.id, dois.id]
     qtbot.waitUntil(lambda: len(w.itens) == 4, timeout=ESPERA_MS)
@@ -182,3 +184,61 @@ def test_corrigir_os_dados_da_captura(janela, qtbot, tmp_path):  # noqa: F811
     assert item is not None and janela.projeto.pilha.undoText().startswith("Corrigir")
     janela.projeto.pilha.undo()
     assert janela.projeto.fontes == (fonte,) and do_1.receita == receita
+
+
+def test_marcar_um_trecho_como_ruim(janela, qtbot, tmp_path):  # noqa: F811
+    (fonte,), vista, w = abrir(janela, qtbot, tmp_path / "d", "rede.bin")
+    antes, medidas = codigos(fonte), janela.area.tabela_de_medidas
+    w.ligar_cursores(True)
+    w.cursores = [0.05, 0.45]
+    qtbot.waitUntil(lambda: bool(medidas.medidas) and medidas.medidas[0].fim_s == 0.45, timeout=ESPERA_MS)
+    sem_marca = medidas.medidas[0].medidas
+    selecionar(w, 0.1, 0.2)
+    w.edicao.barra.ruim.trigger()
+    assert fonte.ruins == ((0.1, 0.2),) and w.edicao.aberta  # para marcar outro em seguida
+    assert fonte.ruins_do_canal(1) == ((20_000, 40_000),)
+    assert len(w.ruins._itens) == len(w.faixas) and w._ruins_da_caixa(w.faixas[0].getViewBox()) == [(0.1, 0.2)]
+    w.grab()  # a hachura se pinta
+    qtbot.waitUntil(lambda: medidas.medidas[0].ruins == 1, timeout=ESPERA_MS)
+    m, canal = medidas.medidas[0].medidas, fonte.canais[0]
+    boas = np.r_[10_000:20_000, 40_000:90_000]
+    v = api.sinal_do_canal(fonte.fonte.captura, 0)[boas]
+    assert m.n_amostras == len(boas) == sem_marca.n_amostras - 20_000
+    assert m.rms == pytest.approx(np.sqrt(np.mean(v**2)), rel=1e-12) and m.f1_hz == pytest.approx(60, abs=0.01)
+    assert "ruim" in medidas.resumo.text() and canal.amostras[0] == antes[0, 0]
+
+    selecionar(w, 0.15, 0.3)
+    w.edicao.barra.ruim.trigger()
+    assert fonte.ruins == ((0.1, 0.3),)  # os que se tocam viram um
+    selecionar(w, 0.2, 0.25)
+    w.edicao.barra.bom.trigger()
+    assert fonte.ruins == (pytest.approx((0.1, 0.2)), pytest.approx((0.25, 0.3)))
+    janela.projeto.pilha.undo()
+    janela.projeto.pilha.undo()
+    assert fonte.ruins == ((0.1, 0.2),)
+    w.edicao.marcaPedida.emit(*w._ruins_da_caixa(w.faixas[0].getViewBox())[0], False)  # o clique direito nela
+    assert fonte.ruins == () and not w.ruins._itens
+    np.testing.assert_array_equal(codigos(fonte), antes)
+
+
+def test_a_marca_vai_para_o_projeto_para_as_contas_e_para_o_recorte(janela, qtbot, tmp_path):  # noqa: F811
+    (fonte,), vista, w = abrir(janela, qtbot, tmp_path / "d", "rede.bin")
+    we = janela.area.widget_da_vista(janela.area.abrir_espectro())
+    we._mudar(metodo="welch", trecho="captura")
+    qtbot.waitUntil(lambda: bool(we.resultados) and we.resultados[0].espectro is not None, timeout=ESPERA_MS)
+    segmentos = we.resultados[0].espectro.n_segmentos
+    oe.marcar_como_ruim(janela.area, w, 0.1, 0.2)
+    qtbot.waitUntil(lambda: we.resultados[0].espectro.n_segmentos < segmentos, timeout=ESPERA_MS)
+    assert "ruim" in we.info.text()
+
+    destino = tmp_path / "p.shproj"
+    assert janela.controle.salvar_como(destino)
+    assert projeto.abrir(destino).fontes[0].trechos_ruins == ((0.1, 0.2),)
+    # O recorte leva a marca, no tempo dele; dividir a reparte.
+    selecionar(w, 0.15, 0.4)
+    editar(janela, qtbot, w.edicao.recortar)
+    (nova,) = janela.projeto.fontes
+    assert nova.ruins == (pytest.approx((0.0, 0.05)),)
+    janela.projeto.pilha.undo()
+    editar(janela, qtbot, lambda: w.edicao.divisaoPedida.emit(0.15, 0.15))
+    assert [f.ruins for f in janela.projeto.fontes] == [(pytest.approx((0.1, 0.15)),), (pytest.approx((0.0, 0.05)),)]

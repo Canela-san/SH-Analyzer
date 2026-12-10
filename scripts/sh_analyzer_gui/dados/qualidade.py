@@ -325,7 +325,23 @@ def indices(
             progresso((alvo - a) / (fim - a))
     if not linhas or n_ciclos is None:
         raise api.ErroSHAN("o trecho não tem uma fundamental de 45 a 65 Hz: os índices de qualidade precisam dela")
+    _esvaziar_as_ruins(trecho, taxa, inicios, linhas, extremos, n_ciclos)
     return _montar(np.array(inicios), linhas, n_ciclos, sem_fundamental, np.array(extremos))
+
+
+def _esvaziar_as_ruins(trecho: TrechoDoTraco, taxa: float, inicios: list, linhas: list[dict], extremos: list, n: int):
+    """As janelas (de ``n`` ciclos) que tocam num trecho marcado como ruim ficam sem valores: fora das estatísticas, e o
+    agregado que tem uma delas também."""
+    if not trecho.ruins_dentro:
+        return
+    comecos = np.array(inicios) * taxa
+    fins = comecos + n * taxa / np.array([linha["frequencia"] for linha in linhas])
+    ruins = api.trechos_ruins.tocam(np.round(comecos), np.round(fins), trecho.ruins)
+    if ruins.all():
+        raise api.ErroSHAN("nenhuma janela fica fora dos trechos marcados como ruins")
+    for k in np.nonzero(ruins)[0]:
+        linhas[k] = dict.fromkeys(linhas[k], math.nan)
+        extremos[k] = (math.nan, math.nan)
 
 
 def _montar(
@@ -520,6 +536,16 @@ def eventos(
                 saltos.append(((pos if pos > a else p0) + j + 1, float(d[j + 1] if j + 1 < len(d) else d[j])))
         if progresso is not None:
             progresso((b - a) / (fim - a))
+    if trecho.ruins_dentro:
+
+        def bons(inicios_s, fins_s) -> np.ndarray:
+            return ~api.trechos_ruins.tocam(np.asarray(inicios_s) * taxa, np.asarray(fins_s) * taxa, trecho.ruins)
+
+        instantes = np.array(instantes)
+        manter = bons(instantes - 1.0 / api.FREQ_MIN_FUNDAMENTAL, instantes)  # o ciclo que cada RMS mediu
+        instantes, rms = instantes[manter], np.array(rms)[manter]
+        lista = [e for e in lista if bons([e.inicio_s], [e.inicio_s + e.duracao_s])[0]]
+        saltos = [(k, salto) for k, salto in saltos if bons([(k - 2) / taxa], [(k + 2) / taxa])[0]]  # e o da borda dele
     if opcoes.tensao and len(rms):
         rms_arr, t_arr = np.array(rms), np.array(instantes)
         referencia = opcoes.referencia or float(np.median(rms_arr))

@@ -1,9 +1,11 @@
-"""As outras edições dos dados que gravam capturas novas (DAD-02): tirar um trecho, dividir a captura e recortar todas as
-regiões marcadas de uma vez.
+"""As outras edições dos dados (DAD-02): tirar um trecho, dividir a captura, recortar todas as regiões marcadas de uma vez e
+marcar um trecho como ruim.
 
 * **Tirar** e **dividir** põem as partes no lugar da captura, cada uma na hora dela: o tempo da vista não anda, e o que saiu
   aparece como um vazio. As pontas nunca são coladas, porque a emenda quebraria a fase e inventaria supraharmônicos.
 * **Um arquivo por região** grava um recorte de cada região das anotações, e a captura fica como está no projeto.
+* **Marcar como ruim** (um conector solto, uma saturação) não grava nada: a marca fica no projeto, o gráfico a mostra
+  hachurada, e as contas pulam o trecho (``supraharmonicos.trechos_ruins``).
 
 Os arquivos saem numa tarefa (``gravar_edicoes.py``), e tudo entra no projeto num passo só de desfazer."""
 
@@ -14,11 +16,13 @@ from collections.abc import Callable, Sequence
 import supraharmonicos.api as api
 
 from ...componentes.toast import Toast
-from ...modelo.comandos import AdicionarFonte, Repartir
+from ...modelo.comandos import AdicionarFonte, MarcarTrechosRuins, Repartir
 from ...modelo.objetos import FonteDoProjeto
 from .gravar_edicoes import PedidoDeRecorte, captura_da, destino_sugerido, gravar
 from .recortar import capturas_da_vista, duracao_da, no_tempo_da_captura, trecho_do_plano
 
+FOLGA_DA_MARCA_S = 1e-9
+"""A folga de cada lado ao tirar uma marca (s)."""
 Pedidos = list[tuple[FonteDoProjeto, list[PedidoDeRecorte]]]
 """De cada captura, as partes dela, na ordem do tempo."""
 
@@ -128,6 +132,31 @@ def recortar_as_regioes(area, widget):
         area.tr("{} capturas novas no projeto, uma por região").format(quantos),
         sozinho=quantos == 1,
     )
+
+
+def marcar_como_ruim(area, widget, a: float, b: float, ruim: bool = True) -> bool:
+    """Marca ``[a, b]`` como ruim em cada captura da vista, ou tira a marca dele (``ruim`` falso). As amostras não mudam: são
+    as contas que o pulam. Devolve se algo mudou."""
+    novos, trechos = [], api.trechos_ruins
+    for fonte, traco in capturas_da_vista(widget):
+        de, ate = no_tempo_da_captura(widget, fonte, traco, a, b)
+        if ruim:
+            ruins = trechos.juntar([*fonte.ruins, (de, ate)])
+        else:  # a folga: as bordas passaram pelo tempo da vista, e não pode sobrar um fio do trecho
+            ruins = trechos.sem(fonte.ruins, de - FOLGA_DA_MARCA_S, ate + FOLGA_DA_MARCA_S)
+        if ruins != fonte.ruins:
+            novos.append((fonte, ruins))
+    if not novos:
+        texto = (
+            area.tr("O trecho já está marcado como ruim") if ruim else area.tr("O trecho não tem nenhuma marca de ruim")
+        )
+        Toast.mostrar(area.janela, texto, "info")
+        return False
+    texto = area.tr("Marcar um trecho como ruim") if ruim else area.tr("Tirar a marca de trecho ruim")
+    area.projeto.pilha.push(MarcarTrechosRuins(area.projeto, novos, texto))
+    if ruim:
+        Toast.mostrar(area.janela, area.tr("As contas e as estatísticas pulam o trecho. O Ctrl+Z desfaz"), "sucesso")
+    return True
 
 
 def _gravar_e_entrar(area, nome: str, grupos: Pedidos, entrar: Callable, aviso: str, *, sozinho: bool | None = None):

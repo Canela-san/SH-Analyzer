@@ -13,6 +13,7 @@ diz para encurtar o trecho.
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -37,12 +38,22 @@ def unidade_da_medida(medida: str, unidade_do_traco: str) -> str:
     return {"f1": "Hz", "thd": "%"}.get(medida, unidade_do_traco)
 
 
-def medir(valores, taxa_hz: float, medida: str, unidade_do_traco: str = "") -> ValorDaMedida:
-    """A ``medida`` (uma das :data:`MEDIDAS`) de ``valores`` (já na unidade do traço), amostrados a ``taxa_hz``."""
-    from supraharmonicos.api import ErroSHAN, harmonicos, medir_sinal
+def medir(
+    valores, taxa_hz: float, medida: str, unidade_do_traco: str = "", ruins: Sequence[tuple[int, int]] = ()
+) -> ValorDaMedida:
+    """A ``medida`` (uma das :data:`MEDIDAS`) de ``valores`` (já na unidade do traço), amostrados a ``taxa_hz``.
+    ``ruins``: os trechos marcados como ruins, em posições de ``valores``; a f₁ e a THD, que são de um pedaço contínuo,
+    usam a maior parte boa."""
+    from supraharmonicos.api import ErroSHAN, harmonicos, medir_sinal, trechos_ruins
 
     unidade = unidade_da_medida(medida, unidade_do_traco)
     n = len(valores)
+    if trechos_ruins.dentro(ruins, 0, n):
+        partes = [valores[a:b] for a, b in trechos_ruins.fora(ruins, 0, n)]
+        if not partes:
+            return ValorDaMedida(None, unidade, "o trecho inteiro está marcado como ruim")
+        valores = max(partes, key=len) if medida in ("f1", "thd") else np.concatenate(partes)
+        n = len(valores)
     if n > LIMITE_DE_AMOSTRAS:
         return ValorDaMedida(None, unidade, f"trecho grande demais ({n} amostras): encurte a medida")
     if n < 2:
@@ -60,14 +71,15 @@ def medir(valores, taxa_hz: float, medida: str, unidade_do_traco: str = "") -> V
     return ValorDaMedida(float(getattr(m, medida)), unidade)
 
 
-def valores_da_serie(serie, inicio: float, fim: float) -> np.ndarray:
+def valores_da_serie(serie, inicio: float, fim: float) -> tuple[np.ndarray, list[tuple[int, int]]]:
     """Os valores da série de tempo da figura (``desenho_da_figura.SerieDoTempo``) entre ``inicio`` e ``fim`` (s, no
-    tempo da vista): as amostras que ela tem, na unidade dela."""
+    tempo da vista): as amostras que ela tem, na unidade dela, e os trechos ruins, em posições deles."""
     i0 = math.ceil((inicio - serie.t0) * serie.taxa_hz - 1e-9) - serie.inicio
     i1 = math.floor((fim - serie.t0) * serie.taxa_hz + 1e-9) + 1 - serie.inicio
     n = len(serie.amostras)
     i0, i1 = min(max(i0, 0), n), min(max(i1, 0), n)
-    return np.asarray(serie.amostras[i0 : max(i1, i0)], dtype=np.float64) * serie.escala + serie.deslocamento
+    valores = np.asarray(serie.amostras[i0 : max(i1, i0)], dtype=np.float64) * serie.escala + serie.deslocamento
+    return valores, [(a - serie.inicio - i0, b - serie.inicio - i0) for a, b in serie.ruins]
 
 
 def texto_da_medida(

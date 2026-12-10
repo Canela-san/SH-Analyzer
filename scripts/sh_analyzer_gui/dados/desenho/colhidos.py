@@ -40,6 +40,9 @@ class SerieDoTempo:
     tracejado: bool = False
     grandeza: str = ""  # a do canal ("tensão"), quando a unidade não a diz (uma unidade digitada)
     traco: str = ""  # o id do traço na vista (o estilo dele no painel)
+    ruins: tuple[
+        tuple[int, int], ...
+    ] = ()  # os trechos marcados como ruins, em amostras do canal (as medidas os pulam)
 
     def __post_init__(self) -> None:
         if not (self.taxa_hz > 0 and math.isfinite(self.taxa_hz)):

@@ -37,6 +37,11 @@ class BarraDaVistaDeTempo:
             aqui.setObjectName("dividir_aqui")
             aqui.triggered.connect(lambda: self.edicao.divisaoPedida.emit(x, x))
             da_vista = [self.acao_editar, aqui]
+            if ruim := next(((a, b) for a, b in self._ruins_da_caixa(caixa) if a <= x <= b), None):
+                desmarcar = QAction(self.tr("Tirar a marca de trecho ruim"), self.grafico)
+                desmarcar.setObjectName("tirar_a_marca_de_ruim")
+                desmarcar.triggered.connect(lambda: self.edicao.marcaPedida.emit(*ruim, False))
+                da_vista.append(desmarcar)
         self.anotacoes.menu(caixa, self.numero_da_caixa(caixa), x, y, regiao, posicao, da_vista)
 
     # ------------------------------------------------------------------ a barra da vista

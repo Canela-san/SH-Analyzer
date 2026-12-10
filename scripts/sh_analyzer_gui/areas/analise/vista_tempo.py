@@ -52,6 +52,7 @@ from ...graficos.escalas import Afim
 from ...graficos.minimapa import Minimapa
 from ...graficos.mira import Mira
 from ...graficos.traco_lod import TracoLOD
+from ...graficos.trechos_ruins import SombrasDosRuins
 from ...modelo.objetos import FonteDoProjeto, Projeto, Traco, Vista
 from ...modelo.selecao import Selecao
 from ...servicos.materializar import Previa, ServicoDeMaterializacao
@@ -212,6 +213,7 @@ class VistaDeTempo(
         coluna.insertWidget(1, self.barra_de_anotacao)
         self.edicao = EdicaoDosDados(self)  # o botão "Editar os dados": a seleção do trecho e o recorte
         coluna.insertWidget(1, self.edicao.barra)
+        self.ruins = SombrasDosRuins(self._ruins_da_caixa)
         vista.tracoEntrou.connect(self._estrutura_mudou)
         vista.tracoSaiu.connect(self._estrutura_mudou)
         vista.tracoMudou.connect(self._traco_mudou)

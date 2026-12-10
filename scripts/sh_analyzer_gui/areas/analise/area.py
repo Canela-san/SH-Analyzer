@@ -388,6 +388,7 @@ class AreaDeAnalise(QObject):
         widget.edicao.opcoesPedidas.connect(lambda a, b, v=vista: self.recortar(v, (a, b)))
         widget.edicao.retiradaPedida.connect(lambda a, b, w=widget: self._outra_edicao("tirar_o_trecho", w, a, b))
         widget.edicao.divisaoPedida.connect(lambda a, b, w=widget: self._outra_edicao("dividir", w, a, b))
+        widget.edicao.marcaPedida.connect(lambda a, b, r, w=widget: self._outra_edicao("marcar_como_ruim", w, a, b, r))
         widget.edicao.regioesPedidas.connect(lambda w=widget: self._outra_edicao("recortar_as_regioes", w))
         self.abas.insertTab(i, widget, icone("onda", aparencia().tema.texto2), vista.nome)
         self._por_botao_de_fechar(i, widget)
@@ -829,8 +830,9 @@ class AreaDeAnalise(QObject):
             fonte = self.fonte_ativa or next(iter(self.projeto.fontes), None)
         return abrir_o_dialogo(self, fonte) if fonte is not None else None
 
-    def _outra_edicao(self, nome: str, widget, *trecho: float) -> None:
-        """As edições de ``areas/analise/outras_edicoes.py`` (DAD-02): tirar, dividir e recortar as regiões."""
+    def _outra_edicao(self, nome: str, widget, *trecho) -> None:
+        """As edições de ``areas/analise/outras_edicoes.py`` (DAD-02): tirar, dividir, recortar as regiões e marcar um
+        trecho como ruim."""
         from . import outras_edicoes
 
         getattr(outras_edicoes, nome)(self, widget, *trecho)

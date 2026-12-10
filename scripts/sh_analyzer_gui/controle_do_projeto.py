@@ -406,7 +406,7 @@ class ControleDoProjeto(QObject):
             )
             return None
         nova = FonteDoProjeto(aberta, fonte.id)
-        nova.pacote = fonte.pacote
+        nova.pacote, nova.ruins = fonte.pacote, fonte.ruins
         self.projeto.pilha.push(TrocarFonte(self.projeto, fonte, nova, self.tr("Localizar {}").format(fonte.nome)))
         return nova
 

@@ -19,6 +19,8 @@ from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from supraharmonicos.api import trechos_ruins
+
 from .anotacoes import Anotacao
 from .figura import Painel
 from .projeto import VistaSalva
@@ -52,6 +54,11 @@ class TrechoRecortado:
             return receita
         anda = self.inicio_s + andar  # 0 numa vista que andou inteira: o deslocamento fica exato
         return replace(receita, fonte=self.para, deslocamento_s=receita.deslocamento_s + anda)
+
+    def ruins(self, trechos: Iterable[tuple[float, float]]) -> tuple[tuple[float, float], ...]:
+        """Os trechos marcados como ruins na captura de antes que estão na nova, no tempo dela."""
+        dentro = trechos_ruins.dentro(trechos, self.inicio_s, self.inicio_s + self.duracao_s)
+        return tuple((a - self.inicio_s, b - self.inicio_s) for a, b in dentro)
 
     def anotacao(self, a: Anotacao, andar: float) -> Anotacao | None:
         """A anotação numa vista que andou ``andar``; ``None`` se ela ficou inteira fora do trecho."""

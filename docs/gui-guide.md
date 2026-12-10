@@ -413,6 +413,26 @@ projeto já desenhada, com as transformações dos traços prontas.
 - **O original** fica onde está. "Mandar o original para a lixeira" é uma opção à parte, desmarcada, e não vale para uma
   captura que outra fonte do projeto usa, para a de um pacote nem para o exemplo.
 
+## Os trechos ruins {#trechos-ruins}
+
+Um conector que soltou ou uma saturação no meio de uma captura longa estraga a média, o espectro e as estatísticas do
+resto. Em vez de jogar a captura fora, selecione o trecho com o **Editar os dados** e escolha **Marcar o trecho como
+ruim** no menu ao lado dos botões. O gráfico o mostra hachurado, as amostras não mudam, e as contas passam a pulá-lo:
+
+- **O RMS, a média, os picos, o histograma e as estatísticas** usam só as outras amostras. A f₁, que precisa de um sinal
+  contínuo, sai da maior parte boa.
+- **O Welch** tira da média os segmentos que tocam no trecho; **o espectrograma** e **as bandas IEC** deixam um vazio, e as
+  estatísticas das bandas não contam essas janelas.
+- **A qualidade de energia** deixa sem valor as janelas de 10/12 ciclos que tocam no trecho, e **os eventos** não listam o
+  que está nele.
+- **A FFT sincronizada, os harmônicos, a potência, a transferência e as métricas** são de um segmento só: usam a maior
+  parte sem o trecho, e a vista avisa.
+
+A barra de baixo de cada vista e a tabela de medidas dizem "sem o trecho marcado como ruim" quando ele está na região. A
+marca é da captura: vale para todos os canais e vistas, fica no projeto, acompanha o recorte e se desfaz com o Ctrl+Z.
+Para tirá-la, clique com o botão direito em cima dela. Num traço com um filtro, marque com folga: o filtro espalha o
+defeito para os lados.
+
 ## Corrigir os dados da captura {#corrigir}
 
 Uma captura feita com o título em branco, a sonda errada ou sem o ganho se conserta pelo **Corrigir…** do inspetor, pelo

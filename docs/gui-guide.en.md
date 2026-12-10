@@ -425,6 +425,27 @@ project already drawn, with the transformations of the traces ready.
 - **The original** stays where it is. "Move the original to the trash" is a separate option, unchecked, and is not
   offered for a capture that another source of the project uses, for one from a package or for the sample.
 
+## Bad sections {#trechos-ruins}
+
+A connector that came loose or a saturation in the middle of a long capture spoils the mean, the spectrum and the
+statistics of the rest. Instead of throwing the capture away, select the section with **Edit the data** and choose **Mark
+the stretch as bad** in the menu next to the buttons. The plot shows it hatched, the samples do not change, and the
+calculations start skipping it:
+
+- **The RMS, the mean, the peaks, the histogram and the statistics** use only the other samples. f₁, which needs a
+  continuous signal, comes from the largest good part.
+- **Welch** leaves out of the average the segments that touch the section; **the spectrogram** and **the IEC bands** leave a
+  gap, and the statistics of the bands do not count those windows.
+- **Power quality** leaves the 10/12-cycle windows that touch the section without a value, and **the events** do not list
+  what is inside it.
+- **The synchronized FFT, the harmonics, the power, the transfer function and the metrics** are of a single segment: they
+  use the largest part without the section, and the view says so.
+
+The line at the bottom of each view and the measurements table say "without the stretch marked as bad" when it is in the
+region. The mark belongs to the capture: it holds for every channel and view, stays in the project, follows the crop and is
+undone with Ctrl+Z. To remove it, right-click on it. On a trace with a filter, mark with some slack: the filter spreads
+the defect to the sides.
+
 ## Correct the capture's data {#corrigir}
 
 A capture made with a blank title, the wrong probe or no gain is fixed with **Fix…** in the inspector, a right click in

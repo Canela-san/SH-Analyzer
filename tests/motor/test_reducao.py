@@ -31,6 +31,12 @@ def reduzir(captura, destino, a=0.0, b=1e9, **opcoes):
     return plano, api.abrir_captura(api.recortar_captura(captura, plano, destino.with_suffix(plano.extensao)))
 
 
+def segundos_entre(a, b) -> float:
+    antes, depois = api.instante_da_primeira_amostra(a), api.instante_da_primeira_amostra(b)
+    assert antes is not None and depois is not None
+    return (depois - antes).total_seconds()
+
+
 def ruido(n, semente=0):
     return np.random.default_rng(semente).normal(0, 1.0, n)
 
@@ -54,10 +60,9 @@ def test_so_alguns_canais_com_os_codigos_iguais(quatro, tmp_path):
             assert getattr(novo.canal(n), campo) == getattr(quatro.canal(n), campo), campo
     cab = novo.cabecalho
     assert (cab.num_canais, cab.lista_canais, cab.auto_seq_mask) == (2, (2, 7), 0b1000_0100)
-    assert cab.crc32_valido and conferir_crc_das_amostras(novo.caminho, cab)
+    assert cab is not None and cab.crc32_valido and conferir_crc_das_amostras(novo.caminho, cab)
     # O 2 era amostrado 2,5 µs depois do 0: o arquivo começa na amostra dele.
-    antes, depois = (api.instante_da_primeira_amostra(c) for c in (quatro, novo))
-    assert (depois - antes).total_seconds() == pytest.approx(0.05 + 2.5e-6, abs=1e-6)
+    assert segundos_entre(quatro, novo) == pytest.approx(0.05 + 2.5e-6, abs=1e-6)
     assert "Só com os canais 2, 7" in descrever_edicoes(cab.edicoes)[0]
 
 
@@ -195,21 +200,21 @@ def test_um_h5_reduzido_e_o_recorte_dele(tmp_path):
     assert meio.tipo == "h5"
     _, novo = reduzir(meio, tmp_path / "b", 0.05, 0.1, canais=[6], fator=5)
     assert novo.canais[0].taxa_hz == FS / 10 and len(novo.canais) == 1
-    antes, depois = (api.instante_da_primeira_amostra(c) for c in (captura, novo))
-    assert (depois - antes).total_seconds() == pytest.approx(0.15, abs=2e-3)
+    assert segundos_entre(captura, novo) == pytest.approx(0.15, abs=2e-3)
     assert [e["operacao"] for e in novo.edicoes] == ["recorte", "recorte"]
     with h5py.File(novo.caminho) as f5:
         assert list(f5.attrs["canais_ordem"]) == [6] and f5.attrs["num_canais"] == 1
 
 
 def test_o_que_nao_da_para_reduzir_tem_a_razao(quatro, tmp_path):
-    for opcoes, razao in (
+    recusas: tuple[tuple[dict, str], ...] = (
         ({"canais": []}, "pelo menos um"),
         ({"canais": [1]}, "pelo menos um"),
         ({"fator": 0}, "inteiro"),
         ({"fator": 1_001}, "inteiro"),
         ({"canais": [0, 2, 5, 7]}, "inteira"),
-    ):
+    )
+    for opcoes, razao in recusas:
         with pytest.raises(ErroSHAN, match=razao):
             api.planejar_recorte(quatro, 0, 1e9, **opcoes)
     bruto = bytearray(quatro.caminho.read_bytes())

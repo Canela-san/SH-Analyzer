@@ -245,10 +245,31 @@ class TrechoDoTraco:
     ganho: float = 1.0
     materializada: np.ndarray | None = None  # as amostras transformadas do canal inteiro, se já prontas
     offset: float = 0.0  # o do traço (as contas lineares o ignoram; as estatísticas, não)
+    ruins: tuple[tuple[int, int], ...] = ()  # os trechos marcados como ruins na captura, em amostras do canal
 
     @property
     def n_amostras(self) -> int:
         return self.fim - self.inicio
+
+    @property
+    def ruins_dentro(self) -> tuple[tuple[int, int], ...]:
+        """Os trechos ruins que caem neste, em amostras desde o começo dele."""
+        dentro = api.trechos_ruins.dentro(self.ruins, self.inicio, self.fim)
+        return tuple((a - self.inicio, b - self.inicio) for a, b in dentro)
+
+    def partes_boas(self) -> list[TrechoDoTraco]:
+        """Este trecho sem os ruins: ele mesmo, se não tem nenhum."""
+        if not self.ruins_dentro:
+            return [self]
+        return [replace(self, inicio=a, fim=b) for a, b in api.trechos_ruins.fora(self.ruins, self.inicio, self.fim)]
+
+    def maior_parte_boa(self) -> TrechoDoTraco:
+        """Onde fazer uma conta de um segmento só, que não tem como pular um trecho. Levanta ``api.ErroSHAN`` com tudo
+        marcado como ruim."""
+        partes = self.partes_boas()
+        if not partes:
+            raise api.ErroSHAN("o trecho inteiro está marcado como ruim")
+        return max(partes, key=lambda parte: parte.n_amostras)
 
 
 PISO_DO_MOTOR_DB = {"tom": -240.0, "ruido": -200.0}
@@ -275,8 +296,12 @@ def espectro_do_trecho(
     cancelado: Callable[[], bool] | None = None,
 ) -> api.Espectro:
     """O espectro do traço no trecho (ver o começo do módulo). A FFT sincronizada num trecho sem a fundamental vira a
-    FFT do trecho inteiro, sem sincronizar (com um aviso). Levanta ``api.ErroSHAN`` com o motivo, e
-    :class:`AguardandoMaterializacao`."""
+    FFT do trecho inteiro, sem sincronizar (com um aviso). Com trechos ruins, o Welch pula os segmentos deles, e a FFT usa
+    a maior parte boa (com um aviso). Levanta ``api.ErroSHAN`` com o motivo, e :class:`AguardandoMaterializacao`."""
+    if parametros.metodo == "fft" and trecho.ruins_dentro:
+        boa = trecho.maior_parte_boa()
+        espectro = espectro_do_trecho(replace(boa, ruins=()), parametros, progresso=progresso, cancelado=cancelado)
+        return replace(espectro, avisos=(*espectro.avisos, _aviso_da_parte_boa(boa, trecho)))
     try:
         return _espectro_do_trecho(trecho, parametros, progresso=progresso, cancelado=cancelado)
     except api.ErroSHAN:
@@ -291,6 +316,15 @@ def espectro_do_trecho(
         f"inteiro, com a janela {espectro.rotulo_janela}",
     )
     return replace(espectro, avisos=(*espectro.avisos, aviso))
+
+
+def _aviso_da_parte_boa(boa: TrechoDoTraco, trecho: TrechoDoTraco) -> api.Aviso:
+    taxa = trecho.captura.canal(trecho.numero).taxa_hz
+    return api.Aviso(
+        "aviso",
+        f"há um trecho marcado como ruim: a conta usou a maior parte sem ele, de {boa.inicio / taxa:.6g} a "
+        f"{boa.fim / taxa:.6g} s da captura",
+    )
 
 
 def _espectro_do_trecho(trecho: TrechoDoTraco, parametros: api.ParametrosEspectro, *, progresso, cancelado):
@@ -309,9 +343,10 @@ def _espectro_do_trecho(trecho: TrechoDoTraco, parametros: api.ParametrosEspectr
             f"a FFT de {n} amostras não cabe na memória (até {LIMITE_DA_FFT}): use o Welch ou um trecho menor"
         )
     a, b = trecho.inicio, trecho.fim
+    opcoes = {"progresso": progresso, "cancelado": cancelado, "ignorar": trecho.ruins_dentro}
     if trecho.cadeia.vazia:
         if parametros.metodo == "welch":
-            esp = api.espectro(canal.amostras[a:b], canal.taxa_hz, parametros, progresso=progresso, cancelado=cancelado)
+            esp = api.espectro(canal.amostras[a:b], canal.taxa_hz, parametros, **opcoes)
             return _subir(esp, canal.escala * trecho.ganho)
         return api.espectro(
             api.sinal_do_canal(trecho.captura, trecho.numero, a, b) * trecho.ganho, canal.taxa_hz, parametros
@@ -323,10 +358,10 @@ def _espectro_do_trecho(trecho: TrechoDoTraco, parametros: api.ParametrosEspectr
             ).valores
             * trecho.ganho
         )
-        return api.espectro(sinal, canal.taxa_hz, parametros, progresso=progresso, cancelado=cancelado)
+        return api.espectro(sinal, canal.taxa_hz, parametros, **opcoes)
     if trecho.materializada is None:
         raise AguardandoMaterializacao()
-    esp = api.espectro(trecho.materializada[a:b], canal.taxa_hz, parametros, progresso=progresso, cancelado=cancelado)
+    esp = api.espectro(trecho.materializada[a:b], canal.taxa_hz, parametros, **opcoes)
     return _subir(esp, trecho.ganho)
 
 
@@ -581,6 +616,10 @@ def harmonicos_do_trecho(trecho: TrechoDoTraco, parametros: api.ParametrosHarmon
     na memória: até :data:`LIMITE_DA_FFT` amostras. Sem cadeia, os números são os da CLI."""
     if trecho.ganho == 0:
         raise api.ErroSHAN("o ganho do traço é zero")
+    if trecho.ruins_dentro:
+        boa = trecho.maior_parte_boa()
+        resultado = harmonicos_do_trecho(replace(boa, ruins=()), parametros)
+        return replace(resultado, avisos=(*resultado.avisos, _aviso_da_parte_boa(boa, trecho)))
     if trecho.n_amostras > LIMITE_DA_FFT:
         raise api.ErroSHAN(
             f"os harmônicos são uma FFT do trecho inteiro, na memória: até {LIMITE_DA_FFT} amostras "
@@ -871,13 +910,12 @@ def bandas_do_trecho(
     if trecho.ganho == 0:
         raise api.ErroSHAN("o ganho do traço é zero")
     canal = trecho.captura.canal(trecho.numero)
+    opcoes = {"progresso": progresso, "cancelado": cancelado, "ignorar": trecho.ruins_dentro}
     if parametros.sincronizar:
         volts = api.na_memoria_ou_em_blocos(_volts_em_blocos(trecho, progresso, cancelado))
-        return api.bandas_iec(volts, canal.taxa_hz, parametros, progresso=progresso, cancelado=cancelado)
+        return api.bandas_iec(volts, canal.taxa_hz, parametros, **opcoes)
     sinal, fator = _sinal_do_trecho(trecho, progresso, cancelado)
-    return _escalar_bandas(
-        api.bandas_iec(sinal, canal.taxa_hz, parametros, progresso=progresso, cancelado=cancelado), fator
-    )
+    return _escalar_bandas(api.bandas_iec(sinal, canal.taxa_hz, parametros, **opcoes), fator)
 
 
 def espectrograma_do_trecho(
@@ -889,7 +927,9 @@ def espectrograma_do_trecho(
         raise api.ErroSHAN("o ganho do traço é zero")
     canal = trecho.captura.canal(trecho.numero)
     sinal, fator = _sinal_do_trecho(trecho, progresso, cancelado)
-    resultado = api.espectrograma(sinal, canal.taxa_hz, parametros, progresso=progresso, cancelado=cancelado)
+    resultado = api.espectrograma(
+        sinal, canal.taxa_hz, parametros, progresso=progresso, cancelado=cancelado, ignorar=trecho.ruins_dentro
+    )
     if fator == 1.0:
         return resultado
     d = 20.0 * math.log10(abs(fator))

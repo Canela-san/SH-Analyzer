@@ -115,6 +115,19 @@ class Disparo:
         return float(np.std(p)) if len(p) > 1 else math.nan
 
 
+def sem_os_ruins(
+    disparo: Disparo, trecho: TrechoDoTraco, antes_s: float, depois_s: float, *, deslocamento_s: float = 0.0
+) -> Disparo:
+    """Os disparos cuja janela não toca num trecho marcado como ruim de ``trecho`` (o do traço de disparo ou outro, com o
+    ``deslocamento_s`` do :func:`ciclo_medio`)."""
+    if not trecho.ruins:
+        return disparo
+    taxa = trecho.captura.canal(trecho.numero).taxa_hz
+    t = disparo.instantes * (taxa / disparo.taxa_hz) + deslocamento_s * taxa
+    ruins = api.trechos_ruins.tocam(t - antes_s * taxa, t + depois_s * taxa + 1, trecho.ruins)
+    return Disparo(disparo.instantes[~ruins], disparo.taxa_hz)
+
+
 def disparos_do_trecho(
     trecho: TrechoDoTraco,
     nivel: float,
@@ -157,6 +170,8 @@ def disparos_do_trecho(
                 or t + depois > trecho.fim - 1
             ):
                 continue  # o mesmo de um pedaço anterior, o tempo morto, a janela fora do trecho
+            if trecho.ruins and api.trechos_ruins.tocam([t - antes], [t + depois + 1], trecho.ruins)[0]:
+                continue
             instantes.append(float(t))
             ultimo = t
             if len(instantes) >= maximo:

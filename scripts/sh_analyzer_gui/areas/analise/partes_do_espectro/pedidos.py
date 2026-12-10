@@ -16,6 +16,7 @@ from shiboken6 import isValid
 from ....componentes.esqueleto import EsqueletoAdiado
 from ....dados import espectros as esp
 from ....dados.mapeados import soltar_paginas
+from ..vista_base import nota_dos_ruins
 from .comuns import AMOSTRAS_PARA_MOSTRAR_A_TAREFA, ResultadoDoTraco
 
 if TYPE_CHECKING:
@@ -62,7 +63,7 @@ class PedidosDaVistaDeEspectro:
         self._pedir()
 
     def _traco_de_la(self: VistaDeEspectro, _traco, campos):
-        if campos & {"cadeia", "ganho", "visivel", "cor", "nome", "deslocamento_s", "unidade", "fonte"}:
+        if campos & {"cadeia", "ganho", "visivel", "cor", "nome", "deslocamento_s", "unidade", "fonte", "ruins"}:
             self._pedir()
 
     def _materializacao_mudou(self: VistaDeEspectro, estado) -> None:
@@ -90,7 +91,7 @@ class PedidosDaVistaDeEspectro:
                 nota = self.tr("Sem os cursores na vista de tempo (C): a janela visível.")
             else:
                 regiao = tuple(sorted(tempo.cursores))
-        pedidos = []
+        pedidos, ruins = [], 0
         for traco in tempo.vista.tracos:
             r = traco.receita
             if not r.visivel:
@@ -109,18 +110,10 @@ class PedidosDaVistaDeEspectro:
                 inicio, fim = tempo.regiao_do_traco(traco, *regiao)  # o trecho dele na tela (tempo próprio)
                 a = int(min(max(round((inicio - r.deslocamento_s) * canal.taxa_hz), 0), n))
                 b = int(min(max(round((fim - r.deslocamento_s) * canal.taxa_hz), 0), n))
-            estado = self.materializacoes.estado_de(traco)
-            pronta = estado.pronta.amostras if estado is not None and estado.pronta is not None else None
-            contexto = self.materializacoes.contexto(fonte, r.canal)
-            pedidos.append(
-                (
-                    traco,
-                    self.materializacoes.identidade(fonte, r),
-                    r.unidade_de(canal.unidade),
-                    esp.TrechoDoTraco(fonte.fonte.captura, r.canal, r.cadeia, contexto, a, b, r.ganho, pronta),
-                )
-            )
-        return pedidos, nota
+            trecho = self.materializacoes.trecho(fonte, traco, a, b)
+            ruins = max(ruins, len(trecho.ruins_dentro))
+            pedidos.append((traco, self.materializacoes.identidade(fonte, r), r.unidade_de(canal.unidade), trecho))
+        return pedidos, " · ".join(filter(None, (nota, nota_dos_ruins(ruins))))
 
     def _calcular(self: VistaDeEspectro) -> None:
         """Calcula o que falta (o espectro de um trecho novo, o desenho de uma escala nova) em segundo plano; o que
@@ -135,7 +128,7 @@ class PedidosDaVistaDeEspectro:
         parametros = o.parametros
         itens = []
         for traco, identidade, unidade, trecho in pedidos:
-            chave = ("espectro", identidade, trecho.inicio, trecho.fim, parametros)
+            chave = ("espectro", identidade, trecho.inicio, trecho.fim, trecho.ruins_dentro, parametros)
             itens.append((traco, unidade, trecho, chave, (chave, o.escala, self._n_picos(), o.harmonicos)))
         faltam = [item for item in itens if item[3] not in self.memoria or item[4] not in self.memoria]
         if not faltam:

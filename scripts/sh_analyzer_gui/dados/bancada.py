@@ -75,13 +75,18 @@ def medir(
     """As métricas de bancada do trecho (ver o começo do módulo). Levanta ``api.ErroSHAN`` num trecho curto."""
     canal = trecho.captura.canal(trecho.numero)
     fs = canal.taxa_hz
+    avisos = []
+    if trecho.ruins_dentro:  # a FFT e o jitter são de um pedaço contínuo
+        trecho = trecho.maior_parte_boa()
+        avisos.append(
+            f"há um trecho marcado como ruim: só a maior parte sem ele, a partir de {trecho.inicio / fs:.6g} s"
+        )
     inicio = trecho.inicio
     if inicio == 0:
         inicio = min(trecho.fim, math.ceil(DURACAO_TRANSITORIO_FAIXA_S * fs))  # o transitório da troca de faixa
     fim = min(trecho.fim, inicio + MAXIMO_DE_AMOSTRAS)
     if fim - inicio < mc.AMOSTRAS_MINIMAS:
         raise api.ErroSHAN(f"o trecho tem {fim - inicio} amostras: as métricas pedem pelo menos {mc.AMOSTRAS_MINIMAS}")
-    avisos = []
     if trecho.fim > fim:
         avisos.append(
             f"só os primeiros {(fim - inicio) / fs:.3g} s do trecho ({MAXIMO_DE_AMOSTRAS} amostras, o "

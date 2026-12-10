@@ -361,6 +361,7 @@ class Recortar(QUndoCommand):
         if (trecho.de, trecho.para) != (antiga.id, nova.id):
             raise ValueError("o trecho recortado é de outra captura")
         self.projeto, self.antiga, self.nova, self.trecho = projeto, antiga, nova, trecho
+        nova.ruins = trecho.ruins(antiga.ruins)
         self.janelas = dict(janelas or {})  # por vista, a janela de tempo que o Desfazer mostra (a de antes da edição)
         self.andares = {
             v.id: trecho.andar(t.receita.fonte for t in v.tracos) for v in projeto.vistas if v.tipo == "tempo"
@@ -433,6 +434,8 @@ class Repartir(QUndoCommand):
             raise ValueError("as partes são de outra captura")
         self.projeto, self.antiga, self.novas = projeto, antiga, [f for f, _ in partes]
         trechos = [t for _, t in partes]
+        for nova, trecho in partes:
+            nova.ruins = trecho.ruins(antiga.ruins)
         dela = projeto.tracos_da_fonte(antiga.id)
         self.tracos = [(t, t.receita, trechos[0].receita(t.receita, 0.0)) for _v, t in dela]
         self.novos = [
@@ -462,6 +465,24 @@ class Repartir(QUndoCommand):
         _trocar(self.projeto, self.figuras, desfazer=True)
         for nova in self.novas:
             self.projeto._retirar_fonte(nova)
+
+
+class MarcarTrechosRuins(QUndoCommand):
+    """Os trechos ruins de cada captura de ``novos``: ``(a fonte, os trechos dela)``, em s do começo da captura."""
+
+    def __init__(
+        self, projeto: Projeto, novos: Sequence[tuple[FonteDoProjeto, tuple[tuple[float, float], ...]]], texto: str
+    ):
+        super().__init__(texto)
+        self.projeto, self.mudancas = projeto, [(fonte, fonte.ruins, ruins) for fonte, ruins in novos]
+
+    def redo(self) -> None:
+        for fonte, _antes, depois in self.mudancas:
+            self.projeto._definir_ruins(fonte, depois)
+
+    def undo(self) -> None:
+        for fonte, antes, _depois in self.mudancas:
+            self.projeto._definir_ruins(fonte, antes)
 
 
 class RemoverFonte(QUndoCommand):

@@ -47,7 +47,7 @@ from pathlib import Path
 
 from sh_placa import pedido as pedido_de_captura
 from sh_placa.pedido import PedidoDeCaptura
-from supraharmonicos.api import ErroSHAN, ParametrosSemCabecalho
+from supraharmonicos.api import ErroSHAN, ParametrosSemCabecalho, trechos_ruins
 
 from . import anotacoes as anot
 from . import figura as fig
@@ -81,6 +81,7 @@ class FonteSalva:
     sem_cabecalho: ParametrosSemCabecalho | None = None  # a taxa e os canais informados ao abrir, sem o cabeçalho
     pacote: str = ""  # o .zpaq.tar de onde ela foi extraída (absoluto), ou ""; opcional: a v0.9 o ignora
     membro: str = ""  # o nome dela dentro do pacote
+    trechos_ruins: tuple[tuple[float, float], ...] = ()  # (início, fim) em s da captura; opcional: a v1.4.0 os ignora
 
     @property
     def nome(self) -> str:
@@ -190,7 +191,7 @@ def _vista_para_dict(v: VistaSalva) -> dict:
 
 def _fonte_para_dict(fonte: FonteSalva) -> dict:
     dados = asdict(fonte)
-    for vazio in ("pacote", "membro"):
+    for vazio in ("pacote", "membro", "trechos_ruins"):
         if not dados[vazio]:
             del dados[vazio]
     if fonte.sem_cabecalho is None:
@@ -243,7 +244,19 @@ def _fonte_de_dict(f, onde: str) -> FonteSalva:
         sem_cabecalho=_sem_cabecalho(f.get("sem_cabecalho"), onde),
         pacote=str(f.get("pacote", "")),
         membro=str(f.get("membro", "")),
+        trechos_ruins=_trechos(f.get("trechos_ruins", []), onde),
     )
+
+
+def _trechos(dados, onde: str) -> tuple[tuple[float, float], ...]:
+    """Os trechos ruins de uma fonte: pares de tempos (s), com o começo antes do fim."""
+    try:
+        trechos = tuple((float(a), float(b)) for a, b in dados)
+    except (TypeError, ValueError):
+        raise ProjetoInvalido(f"os trechos ruins de {onde} são inválidos: {dados!r}") from None
+    if not all(math.isfinite(a) and math.isfinite(b) and 0 <= a < b for a, b in trechos):
+        raise ProjetoInvalido(f"os trechos ruins de {onde} são inválidos: {dados!r}")
+    return trechos_ruins.juntar(trechos)
 
 
 def _traco_de_dict(t, onde: str, ids: list[str], campos_da_receita: set[str]) -> TracoSalvo:

@@ -33,6 +33,7 @@ from ..dados import materializacao as mat
 from ..dados.avisos import avisos_do_traco
 from ..dados.cadeia import Cadeia, ContextoDaCadeia
 from ..dados.captura import Aviso, Fonte
+from ..dados.espectros import TrechoDoTraco
 from ..dados.mapeados import soltar_paginas
 from ..dados.piramide import Piramide, construir
 from ..dados.receita import ReceitaDoTraco
@@ -172,6 +173,24 @@ class ServicoDeMaterializacao(QObject):
             chave = origem.chave
         estado = self._estados.get((fonte.id, r.canal, Cadeia(r.cadeia.ligadas)))
         return chave, r.canal, r.ganho, r.offset, estado is not None and estado.pronta is not None
+
+    def trecho(self, fonte: FonteDoProjeto, traco, inicio: int, fim: int) -> TrechoDoTraco:
+        """O que as contas das vistas precisam do ``traco`` entre duas amostras do canal: a captura, a cadeia com o
+        contexto, a transformação já pronta e os trechos ruins."""
+        r, estado, origem = traco.receita, self.estado_de(traco), fonte.fonte
+        assert origem is not None  # um traço de captura ausente não é calculado
+        return TrechoDoTraco(
+            origem.captura,
+            r.canal,
+            r.cadeia,
+            self.contexto(fonte, r.canal),
+            inicio,
+            fim,
+            r.ganho,
+            estado.pronta.amostras if estado is not None and estado.pronta is not None else None,
+            r.offset,
+            fonte.ruins_do_canal(r.canal),
+        )
 
     def media_conhecida(self, fonte: FonteDoProjeto, numero: int) -> float | None:
         return self._medias.get((fonte.id, numero))

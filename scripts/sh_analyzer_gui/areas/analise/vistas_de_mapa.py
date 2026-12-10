@@ -69,7 +69,7 @@ from ...tema.aplicar import aparencia
 from ...tema.icones import IconeDoTema
 from ...tema.tokens import Tema, cor_do_traco
 from .medidas import LinhaDaTabela, MedidasDaVista, celula, numero_para_planilha
-from .vista_base import VistaBase
+from .vista_base import VistaBase, nota_dos_ruins
 
 if TYPE_CHECKING:
     from .vista_tempo import VistaDeTempo
@@ -343,7 +343,7 @@ class VistaLigada(VistaBase, QWidget):
         self._pedir()
 
     def _traco_de_la(self, traco, campos):
-        if campos & {"cadeia", "ganho", "visivel", "nome", "deslocamento_s", "fonte"}:
+        if campos & {"cadeia", "ganho", "visivel", "nome", "deslocamento_s", "fonte", "ruins"}:
             self._pedir()
         elif "unidade" in campos and traco is self.traco and self.resultado is not None:
             self._desenhar()  # os mesmos números, com a unidade nova
@@ -415,20 +415,8 @@ class VistaLigada(VistaBase, QWidget):
                 inicio, fim = tempo.regiao_do_traco(traco, *regiao)  # o trecho dele na tela (tempo próprio)
                 a = int(min(max(round((inicio - r.deslocamento_s) * canal.taxa_hz), 0), n))
                 b = int(min(max(round((fim - r.deslocamento_s) * canal.taxa_hz), 0), n))
-        estado = self.materializacoes.estado_de(traco)
-        pronta = estado.pronta.amostras if estado is not None and estado.pronta is not None else None
-        trecho = esp.TrechoDoTraco(
-            fonte.fonte.captura,
-            r.canal,
-            r.cadeia,
-            self.materializacoes.contexto(fonte, r.canal),
-            a,
-            b,
-            r.ganho,
-            pronta,
-            r.offset,
-        )
-        self._nota = nota
+        trecho = self.materializacoes.trecho(fonte, traco, a, b)
+        self._nota = " · ".join(filter(None, (nota, nota_dos_ruins(len(trecho.ruins_dentro)))))
         opcoes = self.opcoes
         chave_extra, extra = self._extras(tempo, tracos, traco, a, b)
         da_conta = opcoes.com(**{c: getattr(type(opcoes)(), c) for c in self.opcoes_do_desenho})
@@ -437,6 +425,7 @@ class VistaLigada(VistaBase, QWidget):
             self.materializacoes.identidade(fonte, r),
             a,
             b,
+            trecho.ruins_dentro,
             da_conta,
             chave_extra,
         )
@@ -917,7 +906,7 @@ class VistaDeEspectrograma(VistaLigada):
             self.imagem.clear()
             return
         self.imagem.setImage(e.db, autoLevels=False)
-        topo = float(np.max(e.db))
+        topo = float(np.nanmax(e.db))  # um trecho marcado como ruim é um vazio (NaN)
         self.barra_de_cores.setLevels((topo - float(self.opcoes.faixa_dinamica_db), topo))
         passo = float(e.tempos_s[1] - e.tempos_s[0]) if len(e.tempos_s) > 1 else 1.0 / e.taxa_hz
         resolucao = float(e.freqs_hz[1] - e.freqs_hz[0]) if len(e.freqs_hz) > 1 else 1.0

@@ -69,7 +69,8 @@ class LinhaDoCanal:
         self.sonda.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
         self.sonda.addItems(["", *sondas])
         self.sonda.setEditText(canal.sonda_id)
-        self.sonda.lineEdit().setPlaceholderText(dialogo.tr("sem sonda"))
+        if campo := self.sonda.lineEdit():
+            campo.setPlaceholderText(dialogo.tr("sem sonda"))
         self.ganho = QLineEdit(formatar_campo(canal.ganho, "g") if canal.ganho_declarado else "")
         self.ganho.setObjectName(f"ganho_do_canal_{n}")
         self.ganho.setPlaceholderText(dialogo.tr("não declarado"))

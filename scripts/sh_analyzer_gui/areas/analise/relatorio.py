@@ -15,9 +15,9 @@ from PySide6.QtGui import QImage, QPageLayout, QPageSize, QPdfWriter, QTextDocum
 from ...componentes.numeros import decimal, formatar_campo, formatar_data_hora, formatar_si, separador_decimal
 from ...componentes.primeiros_passos import e_o_exemplo
 from ...componentes.toast import Toast
-from ...dados import espectros as esp
 from ...dados import relatorio as rel
 from ...dados.avisos import do_exemplo, do_importado, para_a_tela
+from .vista_base import nota_dos_ruins
 
 FILTRO = "Página HTML (*.html);;PDF (*.pdf)"
 MARGEM_MM = 18.0
@@ -80,19 +80,7 @@ def gerar(area, caminho: Path | None = None, *, notas: str = ""):
         if fonte.esta_ausente:
             continue
         canal = fonte.canal(r.canal)
-        estado = janela.materializacoes.estado_de(traco)
-        pronta = estado.pronta.amostras if estado is not None and estado.pronta is not None else None
-        trecho = esp.TrechoDoTraco(
-            fonte.fonte.captura,
-            r.canal,
-            r.cadeia,
-            janela.materializacoes.contexto(fonte, r.canal),
-            0,
-            len(canal.amostras),
-            r.ganho,
-            pronta,
-            r.offset,
-        )
+        trecho = janela.materializacoes.trecho(fonte, traco, 0, len(canal.amostras))
         unidade = r.unidade_de(canal.unidade)
         cadeia = r.cadeia.resumo()
         descricao = QCoreApplication.translate("Relatorio", "canal {} de {}, {}, {}").format(
@@ -103,6 +91,8 @@ def gerar(area, caminho: Path | None = None, *, notas: str = ""):
             if cadeia
             else QCoreApplication.translate("Relatorio", "sem transformações"),
         )
+        if nota := nota_dos_ruins(len(trecho.ruins_dentro)):
+            descricao = f"{descricao}, {nota}"
         pedidos.append((trecho, traco.nome, unidade, descricao, canal.nome_grandeza == "tensão"))
         fontes.setdefault(fonte.id, fonte)
     if not pedidos:

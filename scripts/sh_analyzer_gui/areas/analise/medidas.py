@@ -40,6 +40,7 @@ from ...servicos.medidas import AVISO_DA_F1, MedidaDoTraco, PedidoDeMedida
 from ...tema.aplicar import aparencia
 from ...tema.icones import icone
 from ...tema.tokens import cor_do_traco
+from .vista_base import nota_dos_ruins
 
 COLUNAS = ("Traço", "Região", "Média", "RMS", "Pico", "Pico a pico", "f₁", "Δy")
 
@@ -251,6 +252,8 @@ class TabelaDeMedidas(QStackedWidget):
                     formatar_si(pedido.inicio_s, "s", 5), formatar_si(pedido.fim_s, "s", 5), formatar_si(dt, "s", 4)
                 )
             )
+        if nota := nota_dos_ruins(max(m.ruins for m in medidas)):
+            self.resumo.setText(f"{self.resumo.text()} · {nota}")
         t = aparencia().tema
         self.tabela.setUpdatesEnabled(False)
         self.tabela.setRowCount(len(medidas))

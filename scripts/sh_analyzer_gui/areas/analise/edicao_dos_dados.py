@@ -8,7 +8,7 @@ a barra dela, e o "Recortar" fica só com ele.
   o traz de volta, com a janela de antes.
 
 * **O Tirar** e o menu ao lado dele são as outras edições (DAD-02, ``outras_edicoes.py``): ficar sem o trecho, dividir a
-  captura nas bordas dele, um arquivo por região marcada e as opções do recorte."""
+  captura nas bordas dele, um arquivo por região marcada, marcar o trecho como ruim e as opções do recorte."""
 
 from __future__ import annotations
 
@@ -74,6 +74,12 @@ class BarraDeEdicao(QFrame):
         self.dividir.setObjectName("dividir_nas_bordas")
         self.regioes = menu.addAction(self.tr("Recortar as regiões marcadas, um arquivo para cada"))
         self.regioes.setObjectName("recortar_as_regioes")
+        menu.addSeparator()
+        self.ruim = menu.addAction(self.tr("Marcar o trecho como ruim"))
+        self.ruim.setObjectName("marcar_como_ruim")
+        self.ruim.setToolTip(self.tr("As contas e as estatísticas pulam o trecho; as amostras não mudam"))
+        self.bom = menu.addAction(self.tr("Tirar a marca de ruim do trecho"))
+        self.bom.setObjectName("desmarcar_o_ruim")
         self.mais.setMenu(menu)
         self.fechar = QToolButton()
         self.fechar.setObjectName("fechar_a_edicao")
@@ -104,13 +110,15 @@ class BarraDeEdicao(QFrame):
 class EdicaoDosDados(QObject):
     """A edição numa vista de tempo. ``recortePedido(a, b)``: o "Recortar", com o trecho no tempo da vista;
     ``opcoesPedidas(a, b)``: o diálogo dele; ``retiradaPedida(a, b)``: ficar sem o trecho; ``divisaoPedida(a, b)``: cortar
-    nos dois tempos (ou num só, iguais); ``regioesPedidas()``: um arquivo por região das anotações."""
+    nos dois tempos (ou num só, iguais); ``regioesPedidas()``: um arquivo por região das anotações;
+    ``marcaPedida(a, b, ruim)``: marcar o trecho como ruim, ou tirar a marca."""
 
     recortePedido = Signal(float, float)
     opcoesPedidas = Signal(float, float)
     retiradaPedida = Signal(float, float)
     divisaoPedida = Signal(float, float)
     regioesPedidas = Signal()
+    marcaPedida = Signal(float, float, bool)
 
     def __init__(self, vista: VistaDeTempo):
         super().__init__(vista)
@@ -133,6 +141,8 @@ class EdicaoDosDados(QObject):
         ):
             acao.connect(lambda _=False, pedido=pedido: self._pedir(pedido))
         self.barra.regioes.triggered.connect(lambda: self.regioesPedidas.emit())
+        self.barra.ruim.triggered.connect(lambda: self._pedir(self.marcaPedida, True))
+        self.barra.bom.triggered.connect(lambda: self._pedir(self.marcaPedida, False))
         self.barra.fechar.clicked.connect(lambda: self.abrir(False))
         for campo in (self.barra.de, self.barra.ate):
             campo.returnPressed.connect(vista.grafico.setFocus)  # um segundo Enter recorta
@@ -178,9 +188,9 @@ class EdicaoDosDados(QObject):
         if self.selecao.trecho is not None and self.barra.recortar.isEnabled():
             self.recortePedido.emit(*self.selecao.trecho)
 
-    def _pedir(self, pedido) -> None:
+    def _pedir(self, pedido, *mais) -> None:
         if self.selecao.trecho is not None:
-            pedido.emit(*self.selecao.trecho)
+            pedido.emit(*self.selecao.trecho, *mais)
 
     # ------------------------------------------------------------------ a barra
 

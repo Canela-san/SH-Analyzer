@@ -15,6 +15,7 @@ para voltar.
 
 from __future__ import annotations
 
+import math
 import uuid
 from collections.abc import Iterator
 from pathlib import Path
@@ -177,6 +178,8 @@ class FonteDoProjeto(QObject):
         self.pacote: tuple[str, str] | None = (
             (origem.pacote, origem.membro) if origem is not None and getattr(origem, "pacote", "") else None
         )
+        # Os trechos marcados como ruins (s, do começo da captura), em ordem e sem se tocarem: as contas os pulam.
+        self.ruins: tuple[tuple[float, float], ...] = origem.trechos_ruins if origem is not None else ()
 
     @classmethod
     def ausente(cls, origem: FonteSalva) -> FonteDoProjeto:
@@ -208,6 +211,12 @@ class FonteDoProjeto(QObject):
     def posicao_do_canal(self, numero: int) -> int:
         """A posição do canal na captura (a ordem das pirâmides)."""
         return self.fonte.canais.index(self.canal(numero))
+
+    def ruins_do_canal(self, numero: int) -> tuple[tuple[int, int], ...]:
+        """Os trechos ruins em amostras do canal, com as que eles pegam em parte."""
+        canal = self.canal(numero)
+        n, taxa = len(canal.amostras), canal.taxa_hz
+        return tuple((max(0, math.floor(a * taxa)), min(n, math.ceil(b * taxa))) for a, b in self.ruins)
 
     def definir_piramides(self, piramides: list) -> None:
         self.piramides = piramides
@@ -353,6 +362,14 @@ class Projeto(QObject):
             for traco in vista.tracos:
                 if traco.receita.fonte == id_da_fonte:
                     traco.mudou.emit(traco, frozenset({"fonte"}))
+
+    def _definir_ruins(self, fonte: FonteDoProjeto, ruins: tuple[tuple[float, float], ...]) -> None:
+        """Os trechos ruins da ``fonte``: cada traço dela avisa o campo ``"ruins"``, e as contas são refeitas."""
+        if ruins == fonte.ruins:
+            return
+        fonte.ruins = ruins
+        for _vista, traco in self.tracos_da_fonte(fonte.id):
+            traco.mudou.emit(traco, frozenset({"ruins"}))
 
     def _inserir_vista(self, vista: Vista, indice: int | None = None) -> int:
         if vista in self._vistas:
