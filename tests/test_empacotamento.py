@@ -30,7 +30,7 @@ def test_o_firmware_vai_com_a_versao_os_commits_e_os_executaveis(tmp_path):
     datas = receita.preparar_firmware(tmp_path)
     destinos = {Path(origem).relative_to(RAIZ).as_posix() if Path(origem).is_relative_to(RAIZ) else Path(origem).name:
                 destino for origem, destino in datas}
-    for nome in ("ler_adc.c", "pru_main.c", "Makefile", "coletar.sh", "coleta/comum.sh"):
+    for nome in ("ler_adc.c", "modulos/captura.c", "pru_main.c", "Makefile", "coletar.sh", "coleta/comum.sh"):
         assert destinos[f"firmware/{nome}"] == str(Path("firmware", nome).parent)
     assert destinos["firmware/agente/shan_agente.py"] == str(Path("firmware", "agente"))
     assert destinos["VERSAO"] == "firmware" and destinos[ARQUIVO_DOS_COMMITS] == "."

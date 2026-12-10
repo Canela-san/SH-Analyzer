@@ -1,5 +1,5 @@
 # QLD-10 (docs/master-plan.md): a análise estática do CodeQL, gratuita em repositório público, no Python (o motor, a
-# interface, o sh_placa e o agente) e no C do ARM (firmware/ler_adc.c; o pru_main.c precisa do clpru, que é
+# interface, o sh_placa e o agente) e no C do ARM (o ler_adc, em firmware/; o pru_main.c precisa do clpru, que é
 # proprietário, e fica de fora). Os alertas aparecem na aba Security > Code scanning.
 name: CodeQL
 
@@ -42,10 +42,10 @@ jobs:
           languages: ${{ matrix.linguagem }}
           build-mode: ${{ matrix.modo }}
 
-      # O CodeQL do C acompanha a compilação: a do ler_adc.c, a mesma do scripts/ci.sh firmware, até o objeto.
-      - name: Compilar o ler_adc.c
+      # O CodeQL do C acompanha a compilação: a do ler_adc, a mesma do make arm da placa.
+      - name: Compilar o ler_adc
         if: matrix.modo == 'manual'
-        run: gcc -std=gnu11 -Wall -Wextra -c firmware/ler_adc.c -o "$RUNNER_TEMP/ler_adc.o"
+        run: make -C firmware arm
 
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5
         with:

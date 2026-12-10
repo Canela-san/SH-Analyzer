@@ -63,6 +63,7 @@ AMOSTRAS_POR_BLOCO = AMOSTRAS_POR_BLOCO_MAXIMO
 BYTES_POR_AMOSTRA = 2
 BYTES_DO_CABECALHO = 4096
 BLOCOS_PADRAO = 1
+DURACAO_MAXIMA_S = 31_536_000.0                # 8760 h, um ano (modulos/constantes.h)
 LIMITE_DO_TITULO = 127                         # bytes em UTF-8, sem o nulo (CABECALHO_TITULO_TAMANHO - 1)
 LIMITE_DA_DESCRICAO = 271
 LIMITE_DA_SONDA = 31
@@ -630,8 +631,9 @@ def _duracao(texto: str) -> float:
     multiplicadores = {"": 1.0, "s": 1.0, "m": 60.0, "h": 3600.0}
     numero, sufixo = (texto[:-1], texto[-1].lower()) if texto and texto[-1] in "sSmMhH" else (texto, "")
     valor = _numero_do_c(numero) if numero else None
-    if valor is None or not valor * multiplicadores[sufixo] > 0.0:
-        raise ErroDeUso(f"--duracao '{texto}': use um número positivo, com s, m ou h (ex.: 600, 10m, 1.5h).")
+    if valor is None or not 0.0 < valor * multiplicadores[sufixo] <= DURACAO_MAXIMA_S:
+        raise ErroDeUso(f"--duracao '{texto}': use um número positivo, com s, m ou h, de até 8760h (ex.: 600, 10m, "
+                        "1.5h).")
     return valor * multiplicadores[sufixo]
 
 
@@ -861,6 +863,8 @@ def _validar_duracao(p: PedidoDeCaptura) -> list[Problema]:
     if p.duracao_s is not None:
         if not (isinstance(p.duracao_s, (int, float)) and math.isfinite(p.duracao_s) and p.duracao_s > 0):
             return [Problema("duracao", "erro", "a duração é um tempo positivo")]
+        if p.duracao_s > DURACAO_MAXIMA_S:
+            return [Problema("duracao", "erro", "a duração vai até 8760 h (um ano)")]
         return []
     if not isinstance(p.blocos, int) or p.blocos < 0:
         return [Problema("duracao", "erro", "os blocos são um inteiro, 0 ou mais (0 = até parar)")]

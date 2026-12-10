@@ -31,6 +31,7 @@ from pathlib import Path
 
 import pytest
 from capturas_sinteticas import planta_h
+from fonte_do_ler_adc import texto_do_ler_adc
 from supraharmonicos import cabecalho as cab
 from supraharmonicos import calibracao_sonda
 from supraharmonicos.cli_gerar_perfil import main as gerar_perfil
@@ -40,7 +41,6 @@ from supraharmonicos.referencia import analisar_amplitude
 RAIZ = Path(__file__).resolve().parents[2]
 SCRIPT = RAIZ / "firmware" / "coleta" / "sonda.sh"
 COLETAR = RAIZ / "firmware" / "coletar.sh"
-LER_ADC_C = RAIZ / "firmware" / "ler_adc.c"
 MEMORIA_PRU_H = RAIZ / "firmware" / "memoria_pru.h"
 FALSO = RAIZ / "tests" / "apoio" / "ler_adc_falso.py"
 
@@ -208,7 +208,7 @@ def test_offsets_do_cabecalho_no_script_batem_com_o_formato_do_python():
 
 def test_codigos_e_limites_do_script_batem_com_firmware_e_python():
     do_script = constantes_do_script()
-    fonte_c = LER_ADC_C.read_text(encoding="utf-8")
+    fonte_c = texto_do_ler_adc()
     for nome_c, nome_sh in (("GRANDEZA_TENSAO", "GRANDEZA_TENSAO"), ("GRANDEZA_CORRENTE", "GRANDEZA_CORRENTE")):
         valor_c = int(re.search(rf"#define\s+{nome_c}\s+(\d+)", fonte_c).group(1))
         assert int(do_script[nome_sh]) == valor_c

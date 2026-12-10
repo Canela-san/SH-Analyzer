@@ -273,7 +273,7 @@ Detalhes e receitas: `docs/software-architecture.md`. Resumo p/ LLM:
 <estrutura_repositorio>
 | Caminho | Papel |
 |---|---|
-| `firmware/ler_adc.c` | CLI ARM: valida os argumentos (`analisar_argumentos` → `struct configuracao`), confere DDR e pinos da PRU (reconfigura se a placa reiniciou), reinicia a PRU com handshake, grava/atualiza o cabeçalho v8 (contadores da PRU, versão do firmware, taxa medida pelo ARM, grade, SPI; o sistema, a placa e o disco por `ler_sistema`, e um aviso se o disco não comporta a captura), para ao ver o ADC mudo; saída em níveis (`-v`), cores e progresso só em TTY; `--atraso-cs`, `--spi`, `--forcar-taxa`, `--grandeza`/`--sonda`/`--faixa-adc` |
+| `firmware/ler_adc.c` + `firmware/modulos/*.{c,h}` (15 módulos desde 12/2026, AQ-02; mapa em `docs/software-architecture.md` 4.6) | CLI ARM: valida os argumentos (`analisar_argumentos` → `struct configuracao`), confere DDR e pinos da PRU (reconfigura se a placa reiniciou), reinicia a PRU com handshake, grava/atualiza o cabeçalho v8 (contadores da PRU, versão do firmware, taxa medida pelo ARM, grade, SPI; o sistema, a placa e o disco por `ler_sistema`, e um aviso se o disco não comporta a captura), para ao ver o ADC mudo; saída em níveis (`-v`), cores e progresso só em TTY; `--atraso-cs`, `--spi`, `--forcar-taxa`, `--grandeza`/`--sonda`/`--faixa-adc` |
 | `firmware/spi_core.asm` | laço PRU0 tempo-crítico, AUTO_RST |
 | `firmware/pru_main.c` | init PRU (resource_table, clamps, zera `config_ready` no boot) |
 | `firmware/memoria_pru.h` | struct `shared_control`, `SAMPLES_PER_BUFFER`, `ADS8688_MAX_CANAIS`, endereços físicos |

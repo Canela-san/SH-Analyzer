@@ -218,7 +218,7 @@ for nome in ("ler_adc.c", "memoria_pru.h", "pru_main.c", "spi_core.asm"):
     if not (pasta / nome).is_file():
         print("make: *** No rule to make target '%s', needed by 'ler_adc'.  Stop." % nome, file=sys.stderr)
         sys.exit(2)
-for arquivo in sorted(pasta.iterdir()):
+for arquivo in sorted([*pasta.iterdir(), *pasta.glob("modulos/*")]):
     if arquivo.suffix in (".c", ".h", ".asm") and "@FALHA@" in arquivo.read_text(errors="replace"):
         print("%s:1:1: error: @FALHA@" % arquivo.name, file=sys.stderr)
         print("make: *** [Makefile:40: ler_adc] Error 1", file=sys.stderr)

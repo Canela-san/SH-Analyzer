@@ -366,7 +366,7 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
 - **Como.** As pastas `tests/motor/`, `tests/placa/`, `tests/gui/` (com o `conftest.py` do Qt), `tests/e2e/`,
   `tests/firmware/` e `tests/apoio/` (os falsos). A CI parte a suíte por pasta.
 - **Pronto quando.** O mesmo número de testes coletados; o job sem o Qt não coleta nada de `tests/gui/`.
-- **Feito em 09/12/2026** (`EST09`): 201 arquivos com `git mv`, e os mesmos 3 888 testes coletados, conferidos pelo
+- **Feito em 09/12/2026** (`61f8d27`): 201 arquivos com `git mv`, e os mesmos 3 888 testes coletados, conferidos pelo
   nome. Uma pasta a mais que o previsto, `tests/dados/`: 32 arquivos da interface rodam sem o Qt, e em `tests/gui/` o
   job sem ele perderia ~600 testes. Os do repositório inteiro (a arquitetura, as dependências, o empacotamento...)
   ficam na raiz de `tests/`. O que é do Qt saiu do `conftest.py` para `tests/apoio/qt_dos_testes.py`. O job sem o Qt
@@ -1091,6 +1091,14 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   - Na CI: o build x86 com `-fsanitize=address,undefined`, o `cppcheck` e o `clang-tidy` (gratuitos), e o
     `libFuzzer` sobre o parser no job noturno.
 - **Pronto quando.** Os testes de host na CI; o fuzzer rodando sem achado em 10 min.
+- **Feito em 10/12/2026** (`AQ02`): 15 módulos em `firmware/modulos/`, um assunto em cada, e o `ler_adc.c` só com o
+  `main` (o mapa está na seção 4.6 da `docs/software-architecture.md`). Cada um compila sozinho e o `-flto` junta tudo:
+  o `resumo` de 400 MB leva os mesmos 3,5 s do arquivo único, e o programa ficou com 86 kB (eram 88). Os testes em C
+  são programas com asserts simples, e a CI ganhou o `cppcheck`, o `clang-tidy`, a captura simulada com os sanitizers e
+  o job noturno `fuzz`. O clangd não acusa nada nos módulos nem nos testes em C. **Um defeito achado no caminho:** o
+  `--duracao` aceitava `nan`, `inf` e `1e300`, e a conta dos blocos passava do que cabe no inteiro; o máximo agora é
+  8 760 h, no C e no `sh_placa`. **Falta na placa:** o tempo do `make arm` e se o gcc de lá tem o `-flto` (sem ele, o
+  Makefile compila sem).
 
 **AQ-03 — O cabeçalho versão 10, independente do ADC** · P2 · M
 - **Por quê.** Os formatos de hoje são presos a 8 canais do ADS8688 (`cabecalho.py:189` a `200`).
@@ -1474,7 +1482,7 @@ quer dizer que há código, mas falta o que o item pedia.
 | P8 — a potência e a impedância por frequência | **em parte:** a potência IEEE 1459 na vista XY | CIE-03 |
 | F4 — o bloco vindo do ARM | **feito** em 05/12/2026 (v1.1.5: o `--amostras-por-bloco`, a fila de gravação) | — |
 | F6, F7, F8, F9, F13, F17 | abertos (nenhum commit os cita) | AQ-06 |
-| T2 — os testes de host do C | aberto | AQ-02 |
+| T2 — os testes de host do C | feito | AQ-02 |
 | T3 — a cobertura onde está baixa | superado (os três pacotes > 90 %) | QLD-05 |
 | R5 — o diagrama ARM ↔ PRU ↔ ADC | aberto | DOC-04 |
 | H1–H4 — o hardware | abertos | AQ-09 |

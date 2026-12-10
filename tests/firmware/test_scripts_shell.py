@@ -190,6 +190,23 @@ def test_segundo_envio_guarda_o_plano_b_sem_as_capturas(bancada):
     assert (remoto / "T0.bin").stat().st_size == 4096 and (remoto / "capturas" / "x.bin").exists()   # nada apagado
 
 
+def test_o_plano_b_guarda_as_subpastas_e_compila_de_la(bancada):
+    """AQ-02: o ler_adc.c inclui os modulos/. O plano B é rodado da pasta dele (``cd <plano B> && ./setup.sh``): com os
+    arquivos todos no alto, o ``make`` de lá não acharia os módulos."""
+    modulos = bancada.repo / "firmware" / "modulos"
+    modulos.mkdir()
+    (modulos / "comum.c").write_text("/* antigo */\n")
+    subprocess.run([*GIT, "add", "-A"], cwd=bancada.repo, check=True)
+    bancada.commit("os módulos")
+    assert bancada.rodar("enviar").returncode == 0
+    (modulos / "comum.c").write_text("/* novo */\n")
+    bancada.commit("outro módulo")
+    assert bancada.rodar("enviar").returncode == 0
+    (plano_b,) = (bancada.home / "firmware-anteriores").iterdir()
+    assert (plano_b / "modulos" / "comum.c").read_text() == "/* antigo */\n"
+    assert (bancada.home / "firmware" / "modulos" / "comum.c").read_text() == "/* novo */\n"
+
+
 def test_recusa_firmware_com_mudancas_nao_commitadas(bancada):
     (bancada.repo / "firmware" / "ler_adc.c").write_text("int main(void) { return 2; }\n")
     r = bancada.rodar("enviar")
@@ -561,6 +578,24 @@ def test_coletar_bancada_validar_roda_so_a_parte_e_numa_pasta_sem_varredura_ante
     assert [linha["parte"] for linha in _resumo(pasta)] == ["E"] * 4
     r, _ = varredura("bancada", "--partes", "EX")
     assert r.returncode == 1 and "aceita as letras" in r.stderr
+
+
+@pytest.mark.parametrize("mudado", ["ler_adc.c", "memoria_pru.h", "modulos/parsing.c", "modulos/parsing.h"])
+def test_o_ler_adc_mais_velho_que_qualquer_fonte_dele_pede_para_compilar(tmp_path, mudado):
+    """AQ-02: o envio só troca os arquivos que mudaram; um módulo novo com o ler_adc.c de antes também pede o make."""
+    (tmp_path / "modulos").mkdir()
+    for nome in ("ler_adc.c", "memoria_pru.h", "modulos/parsing.c", "modulos/parsing.h", "ler_adc"):
+        (tmp_path / nome).write_text("")
+        os.utime(tmp_path / nome, (1_000_000_000, 1_000_000_000))
+    comum = RAIZ / "firmware" / "coleta" / "comum.sh"
+
+    def antigo() -> int:
+        return subprocess.run(["bash", "-c", f'source "{comum}" && ler_adc_antigo "$1"', "_", str(tmp_path)],
+                              capture_output=True, text=True, timeout=30).returncode
+
+    assert antigo() == 1
+    os.utime(tmp_path / mudado, (1_000_000_100, 1_000_000_100))
+    assert antigo() == 0
 
 
 def test_coletar_bancada_validar_recusa_o_firmware_sem_a_correcao(varredura):

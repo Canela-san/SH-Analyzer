@@ -696,12 +696,11 @@ fi
 # Partes que pedem uma revisão do firmware (as marcas estão no spi_core.asm e no memoria_pru.h): rodá-las com um
 # firmware anterior gasta o tempo à toa. Confere também que o ler_adc e o fw_pru.out foram compilados depois da
 # última mudança e que é esse fw_pru.out que está na PRU.
-mais_antigo() { [ -f ler_adc.c ] && [ -f ler_adc ] && { [ ler_adc -ot ler_adc.c ] || [ ler_adc -ot memoria_pru.h ]; }; }
 if tem N || tem Q || tem R; then
     if [ -f memoria_pru.h ] && ! grep -Eq 'define ATRASO_CS_SETUP_PADRAO +3u' memoria_pru.h; then
         falha "o firmware desta pasta não tem o padrão de esperas 3,1,3 (21/10/2026). No computador:  scripts/BeagleBone_Setup.sh enviar --setup"
     fi
-    if mais_antigo; then falha "o ler_adc é mais antigo que o código dele: compile antes (./setup.sh)."; fi
+    if ler_adc_antigo .; then falha "o ler_adc é mais antigo que o código dele: compile antes (./setup.sh)."; fi
 fi
 if tem G || tem H || tem J || tem K; then
     if [ -f spi_core.asm ] && ! grep -q 'GRADE EXATA' spi_core.asm; then
@@ -710,13 +709,13 @@ if tem G || tem H || tem J || tem K; then
     if [ -f spi_core.asm ] && ! grep -q 'QUADRO DE DURAÇÃO FIXA' spi_core.asm; then
         falha "o spi_core.asm desta pasta não tem o quadro de duração fixa (2ª revisão de 22/10/2026): a --grade mediria de novo o firmware do T7f. No computador:  scripts/BeagleBone_Setup.sh enviar --setup"
     fi
-    if mais_antigo; then falha "o ler_adc é mais antigo que o código dele: compile antes (./setup.sh)."; fi
+    if ler_adc_antigo .; then falha "o ler_adc é mais antigo que o código dele: compile antes (./setup.sh)."; fi
 fi
 if tem P || tem S || tem T || tem U || tem F || tem W || tem X || tem Z; then
     if [ -f spi_core.asm ] && ! grep -q 'SPI RÁPIDO' spi_core.asm; then
         falha "o spi_core.asm desta pasta não tem o SPI rápido (protocolo 3, 22/10/2026). No computador:  scripts/BeagleBone_Setup.sh enviar --setup"
     fi
-    if mais_antigo; then falha "o ler_adc é mais antigo que o código dele: compile antes (./setup.sh)."; fi
+    if ler_adc_antigo .; then falha "o ler_adc é mais antigo que o código dele: compile antes (./setup.sh)."; fi
 fi
 if tem E || tem L || tem M || tem N || tem Q || tem R || tem G || tem H || tem J || tem K || tem P || tem S || tem T \
         || tem U || tem F || tem W || tem X || tem Z; then

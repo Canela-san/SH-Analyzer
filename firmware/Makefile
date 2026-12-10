@@ -2,7 +2,15 @@
 # Uso: make
 
 CC_ARM = gcc
-CFLAGS_ARM = -Wall -Wextra -O3
+# _FILE_OFFSET_BITS: o .bin passa de 2 GiB (modulos/cabecalho.h).
+CFLAGS_ARM = -Wall -Wextra -O3 -D_FILE_OFFSET_BITS=64
+# Os módulos do ler_adc, um por um e não um modulos/*.c: um arquivo que ficou de outra versão na pasta da placa (o envio
+# não apaga nada) não entra na compilação. tests/firmware/test_modulos_do_ler_adc.py confere a lista.
+MODULOS = cabecalho captura espectro estatistica execucao gravacao parsing pru relatorio resumo saida sistema terminal \
+          trava verificar
+FONTES_ARM = ler_adc.c $(MODULOS:%=modulos/%.c)
+# -flto: a otimização entre os módulos, como se fossem um arquivo só. Se o gcc da placa não a tiver, compila sem.
+LTO_ARM := $(shell echo 'int main(void) { return 0; }' | $(CC_ARM) -flto -x c - -o /dev/null 2>/dev/null && echo -flto)
 LIBS_ARM = -lm -pthread   # o 'ler_adc verificar' (a FFT: cos, sin, log10) e a thread da fila de gravação
 
 # Versão gravada em cada captura (cabeçalho v5): o arquivo VERSAO, que o PC escreve com 'git describe' antes de
@@ -37,7 +45,7 @@ SEM_CGT = a instalação do compilador da TI (com lib/rtspru*) não foi achada e
 all: arm pru
 
 arm:
-	$(CC_ARM) $(CFLAGS_ARM) -DVERSAO_FIRMWARE='"$(VERSAO)"' ler_adc.c -o ler_adc $(LIBS_ARM)
+	$(CC_ARM) $(CFLAGS_ARM) $(LTO_ARM) -DVERSAO_FIRMWARE='"$(VERSAO)"' $(FONTES_ARM) -o ler_adc $(LIBS_ARM)
 
 pru:
 	$(if $(CGT_PRU)$(PRU_C_DIR)$(C_DIR),,$(warning $(SEM_CGT)))

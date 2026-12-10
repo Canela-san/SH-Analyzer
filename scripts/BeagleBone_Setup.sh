@@ -286,7 +286,11 @@ if [ -e "$pasta/ler_adc.c" ]; then
     destino="$pasta-anteriores/${carimbo}_$antiga"
     mkdir -p -- "$destino"
     for f in "$@" ler_adc fw_pru.out; do
-        if [ -e "$pasta/$f" ]; then cp -p -- "$pasta/$f" "$destino/"; fi
+        if [ -e "$pasta/$f" ]; then
+            # cada um na sua subpasta: o ler_adc.c inclui os modulos/, e o plano B compila da pasta dele
+            case $f in */*) mkdir -p -- "$destino/${f%/*}" ;; esac
+            cp -p -- "$pasta/$f" "$destino/$f"
+        fi
     done
     echo "plano B (o firmware que estava lá, só o código): ~/$destino"
 else

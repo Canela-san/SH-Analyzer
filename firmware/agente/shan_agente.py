@@ -83,7 +83,8 @@ aos 71 s, com o boot terminando aos 71 s e o SSH respondendo desde uns 45 s."""
 EEPROMS = ("/sys/bus/nvmem/devices/0-00500/nvmem", "/sys/bus/i2c/devices/0-0050/eeprom")
 BASE_PINMUX = "/sys/devices/platform/ocp"
 FAIXA_DOS_BUFFERS = (0x9F000000, 0x9F3FFFFF)                       # os 16 MB do fim da DDR (memoria_pru.h)
-FONTES_DO_LER_ADC = ("ler_adc.c", "memoria_pru.h")                  # as do "mais_antigo" da coleta/campanha.sh
+FONTES_DO_LER_ADC = ("ler_adc.c", "memoria_pru.h")                  # com os MODULOS_DO_LER_ADC, as do ler_adc_antigo
+MODULOS_DO_LER_ADC = "modulos"                                      # da coleta/comum.sh: os .c e .h que ele inclui
 FONTES_DA_PRU = ("pru_main.c", "spi_core.asm", "memoria_pru.h")
 DIRETORIOS_DE_PROGRAMAS = ("/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin")
 FERRAMENTAS = ("make", "gcc", "clpru", "config-pin", "dtc", "journalctl")
@@ -426,8 +427,14 @@ def firmware(pasta):
             return None
         return any(quando < t for t in (_mtime(os.path.join(pasta, f)) for f in fontes) if t is not None)
 
+    try:
+        modulos = tuple(MODULOS_DO_LER_ADC + "/" + n for n in os.listdir(os.path.join(pasta, MODULOS_DO_LER_ADC))
+                        if n.endswith((".c", ".h")))
+    except OSError:
+        modulos = ()                                                # um firmware de antes da divisão (10/12/2026)
     tem_fw_pru = os.path.isfile(fw_pru)
-    return dict(versao(), compilado=os.access(ler_adc, os.X_OK), ler_adc_antigo=mais_antigo(ler_adc, FONTES_DO_LER_ADC),
+    return dict(versao(), compilado=os.access(ler_adc, os.X_OK),
+                ler_adc_antigo=mais_antigo(ler_adc, FONTES_DO_LER_ADC + modulos),
                 fw_pru=tem_fw_pru, fw_pru_antigo=mais_antigo(fw_pru, FONTES_DA_PRU),
                 fw_pru_instalado=_comparar(fw_pru, sistema(FIRMWARE_INSTALADO)) if tem_fw_pru else None,
                 protocolo_da_pru=protocolo_da_pru(pasta))
@@ -988,7 +995,7 @@ def logs_do_diario(quantas, todos=False):
 
 # ------------------------------------------------------------------ a manutenção (a Fase 6)
 
-SUBPASTAS_DO_CODIGO = ("coleta", "agente")
+SUBPASTAS_DO_CODIGO = ("coleta", "agente", MODULOS_DO_LER_ADC)
 """As pastas de código dentro da pasta do firmware (as outras são das coletas: capturas, manifestos)."""
 EXTENSOES_DA_COMPILACAO = (".bin", ".obj", ".o", ".map", ".out", ".tmp", ".parcial")
 """O que não é código na pasta do firmware: as capturas e o que o ``make`` gera."""

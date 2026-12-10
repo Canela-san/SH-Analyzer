@@ -1,7 +1,7 @@
-"""Partes do ``firmware/ler_adc.c`` que rodam no computador: compiladas com o gcc do host e chamadas por um harness.
+"""Partes do ``ler_adc`` que rodam no computador: compiladas com o gcc do host e chamadas por um harness.
 
 O ``ler_adc`` só roda inteiro na BeagleBone (/dev/mem, PRU). Funções que não tocam o hardware, como a conferência da
-reserva da DDR no /proc/iomem (F11), são testadas aqui: o harness inclui o ``.c`` com o ``main`` renomeado.
+reserva da DDR no /proc/iomem (F11), são testadas aqui: o harness é ligado aos módulos (tests/apoio/compilar_ler_adc.py).
 """
 
 import os
@@ -11,16 +11,13 @@ import subprocess
 from pathlib import Path
 
 import pytest
-
-RAIZ = Path(__file__).resolve().parents[2]
-FIRMWARE = RAIZ / "firmware"
+from compilar_ler_adc import FIRMWARE, MODULOS, OPCOES, compilar
+from fonte_do_ler_adc import texto_do_ler_adc
 
 pytestmark = pytest.mark.skipif(shutil.which("gcc") is None, reason="sem gcc no computador")
 
 HARNESS = r"""
-#define main ler_adc_main
-#include "ler_adc.c"
-#undef main
+#include "modulos/pru.c"
 #include <stdlib.h>
 int main(int argc, char **argv) {
     (void)argc;
@@ -48,12 +45,7 @@ INICIO, FIM = 0x9F000000, 0x9F400000                  # DDR_RESERVED_PHYS + 2 bu
 @pytest.fixture(scope="module")
 def conferir(tmp_path_factory):
     pasta = tmp_path_factory.mktemp("harness")
-    fonte = pasta / "harness.c"
-    fonte.write_text(HARNESS)
-    binario = pasta / "harness"
-    r = subprocess.run(["gcc", "-std=gnu11", "-Wall", "-Wextra", "-Werror", "-Wno-unused-function", f"-I{FIRMWARE}",
-                        "-o", str(binario), str(fonte), "-lm"], capture_output=True, text=True)
-    assert r.returncode == 0, r.stderr
+    binario = compilar(pasta, HARNESS)
 
     def rodar(iomem: str) -> subprocess.CompletedProcess:
         arquivo = pasta / "iomem"
@@ -81,21 +73,21 @@ def test_sem_root_os_enderecos_sao_zeros_e_so_avisa(conferir):
 def test_ler_adc_trata_sigterm_e_sighup_como_o_ctrl_c_e_para_a_pru_no_fim():
     """F6: um kill ou a queda do ssh reescrevem o cabeçalho final; a PRU não fica gravando na DDR depois. (O que cada
     sinal faz com a captura está em tests/firmware/test_ler_adc_captura.py, com o programa rodando.)"""
-    fonte = (FIRMWARE / "ler_adc.c").read_text(encoding="utf-8")
+    fonte = texto_do_ler_adc()
     for sinal in ("SIGINT", "SIGTERM", "SIGHUP"):
         assert f"signal({sinal}, lidar_interrupcao)" in fonte
     assert "signal(SIGPIPE, SIG_IGN);" in fonte
-    fim = fonte[fonte.index("imprimir_resultado(&config"):]
-    assert 'escrever_estado_remoteproc("stop")' in fim
+    captura = fonte[fonte.index("int executar_captura("):]
+    assert captura.index("capturar(&c, ") < captura.index('escrever_estado_remoteproc("stop")')
 
 
 # --------------------------------------------------------------------------------------
 # [23/10/2026] Frequência lida inteira, o teto da PRU e o início sem corrida
 # --------------------------------------------------------------------------------------
 HARNESS_TAXA = r"""
-#define main ler_adc_main
-#include "ler_adc.c"
-#undef main
+#include "modulos/parsing.h"
+#include <stdio.h>
+#include <string.h>
 #include <stdlib.h>
 int main(int argc, char **argv) {
     (void)argc;
@@ -118,13 +110,7 @@ int main(int argc, char **argv) {
 
 @pytest.fixture(scope="module")
 def taxa(tmp_path_factory):
-    pasta = tmp_path_factory.mktemp("harness_taxa")
-    fonte = pasta / "harness.c"
-    fonte.write_text(HARNESS_TAXA)
-    binario = pasta / "harness"
-    r = subprocess.run(["gcc", "-std=gnu11", "-Wall", "-Wextra", "-Werror", "-Wno-unused-function", f"-I{FIRMWARE}",
-                        "-o", str(binario), str(fonte), "-lm"], capture_output=True, text=True)
-    assert r.returncode == 0, r.stderr
+    binario = compilar(tmp_path_factory.mktemp("harness_taxa"), HARNESS_TAXA)
 
     def rodar(*args) -> subprocess.CompletedProcess:
         return subprocess.run([str(binario), *map(str, args)], capture_output=True, text=True)
@@ -170,23 +156,24 @@ def test_inicio_sem_corrida_a_pru_avisa_que_esta_pronta_depois_de_zerar_config_r
     pru_main = (FIRMWARE / "pru_main.c").read_text(encoding="utf-8")
     assert pru_main.index("ctrl->config_ready = 0;") < pru_main.index("ctrl->versao_protocolo_pru = 0;") \
         < pru_main.index("ler_ads8688_asm(ctrl);")
-    fonte = (FIRMWARE / "ler_adc.c").read_text(encoding="utf-8")
-    reinicio = fonte[fonte.index("static int reiniciar_pru_antes_da_captura"):]
+    fonte = texto_do_ler_adc()
+    reinicio = fonte[re.search(r"^int reiniciar_pru_antes_da_captura\([^;{]*\{", fonte, re.M).start():]
     assert reinicio.index("ctrl->versao_protocolo_pru = PRU_AINDA_NAO_INICIOU;") \
         < reinicio.index('escrever_estado_remoteproc("start")') < reinicio.index("ctrl->versao_protocolo_pru != 0")
-    principal = fonte[fonte.index("int main("):]
-    assert principal.index("reiniciar_pru_antes_da_captura(ctrl)") < principal.index("ctrl->config_ready = 1;")
-    assert "ctrl->versao_protocolo_pru = 0;" not in principal
+    captura = fonte[fonte.index("static void soltar_a_pru("):]
+    assert "ctrl->config_ready = 1;" in captura[:captura.index("\n}\n")]
+    executar = captura[captura.index("int executar_captura("):]
+    assert executar.index("reiniciar_pru_antes_da_captura(c.placa.ctrl)") < executar.index("soltar_a_pru(&c);")
+    assert "ctrl->versao_protocolo_pru = 0;" not in captura
 
 
 def test_erro_depois_de_ligar_a_pru_para_a_pru():
-    """Entre o reinício da PRU e o laço de captura, toda saída com erro passa por abortar_captura (que para a PRU)."""
-    fonte = (FIRMWARE / "ler_adc.c").read_text(encoding="utf-8")
-    principal = fonte[fonte.index("int main("):]
-    trecho = principal[principal.index("if (reiniciar_pru_antes_da_captura(ctrl) != 0) {"):principal.index("while (manter_execucao")]
-    depois_do_reinicio = trecho[trecho.index("escrever_configuracao_da_pru("):]
-    assert "return -1;" not in depois_do_reinicio
-    assert depois_do_reinicio.count("return abortar_captura(") == 4      # o 4º: a thread da fila de gravação que não nasce
+    """Depois de soltar a PRU, o executar_captura tem um caminho só até o "stop": nenhum return no meio, e os passos da
+    captura ficam numa função à parte. (Cada falha, com o programa rodando: tests/firmware/test_ler_adc_captura.py.)"""
+    fonte = texto_do_ler_adc()
+    executar = fonte[fonte.index("int executar_captura("):]
+    com_a_pru_ligada = executar[executar.index("soltar_a_pru(&c);"):executar.index('escrever_estado_remoteproc("stop")')]
+    assert "capturar(&c, " in com_a_pru_ligada and "return" not in com_a_pru_ligada
     # O verificar (uma captura curta por taxa): depois de ligar a PRU, todo retorno passa por um "stop".
     curta = fonte[fonte.index("static int capturar_um_bloco"):]
     curta = curta[curta.index("escrever_configuracao_da_pru("):curta.index("\n}\n")]
@@ -199,9 +186,12 @@ def test_erro_depois_de_ligar_a_pru_para_a_pru():
 # [23/10/2026] Pinos da PRU, ADC mudo, o resumo que o coletar.sh lê (coleta/comum.sh) e os códigos de saída
 # --------------------------------------------------------------------------------------
 HARNESS_SAIDA = r"""
-#define main ler_adc_main
-#include "ler_adc.c"
-#undef main
+#include "modulos/pru.c"
+#include "modulos/parsing.h"
+#include "modulos/relatorio.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 int main(int argc, char **argv) {
     if (strcmp(argv[1], "pinos") == 0) {
         printf("%d\n", preparar_pinos_da_pru(argv[2]));
@@ -234,20 +224,9 @@ int main(int argc, char **argv) {
 """
 
 
-def _compilar(tmp_path_factory, nome: str, fonte: str, *extras: str) -> Path:
-    pasta = tmp_path_factory.mktemp(nome)
-    arquivo = pasta / f"{nome}.c"
-    arquivo.write_text(fonte)
-    binario = pasta / nome
-    r = subprocess.run(["gcc", "-std=gnu11", "-Wall", "-Wextra", "-Werror", "-Wno-unused-function", f"-I{FIRMWARE}",
-                        *extras, "-o", str(binario), str(arquivo), "-lm"], capture_output=True, text=True)
-    assert r.returncode == 0, r.stderr
-    return binario
-
-
 @pytest.fixture(scope="module")
 def saida(tmp_path_factory):
-    binario = _compilar(tmp_path_factory, "harness_saida", HARNESS_SAIDA)
+    binario = compilar(tmp_path_factory.mktemp("harness_saida"), HARNESS_SAIDA)
 
     def rodar(*args) -> subprocess.CompletedProcess:
         return subprocess.run([str(binario), *map(str, args)], capture_output=True, text=True,
@@ -300,7 +279,7 @@ def test_pino_que_nao_aceita_o_modo_e_erro(saida, tmp_path):
 def test_pinos_do_ler_adc_sao_os_do_setup_sh():
     setup = (FIRMWARE / "setup.sh").read_text(encoding="utf-8")
     do_setup = dict(re.findall(r"^config-pin (P9_\d+) (\w+)", setup, re.M))
-    fonte = (FIRMWARE / "ler_adc.c").read_text(encoding="utf-8")
+    fonte = texto_do_ler_adc()
     do_ler_adc = {p: m for p, m, _ in re.findall(r'\{"(P9_\d+)", "(\w+)", "([^"]*)"\}', fonte)}
     assert do_setup == do_ler_adc == PINOS_DO_SPI
 
@@ -340,8 +319,7 @@ def test_o_coletar_le_o_resumo_do_ler_adc(saida):
 
 @pytest.fixture(scope="module")
 def ler_adc(tmp_path_factory):
-    return _compilar(tmp_path_factory, "ler_adc", (FIRMWARE / "ler_adc.c").read_text(encoding="utf-8"),
-                     '-DVERSAO_FIRMWARE="v0.0-teste"')
+    return compilar(tmp_path_factory.mktemp("ler_adc"), FIRMWARE / "ler_adc.c", '-DVERSAO_FIRMWARE="v0.0-teste"')
 
 
 def test_ajuda_e_codigos_de_saida(ler_adc):
@@ -370,9 +348,9 @@ def test_titulo_e_descricao_cabem_no_cabecalho_v8(ler_adc):
 
 
 HARNESS_SISTEMA = r"""
-#define main ler_adc_main
-#include "ler_adc.c"
-#undef main
+#include "modulos/sistema.c"
+#include <stdio.h>
+#include <string.h>
 
 int main(int argc, char *argv[]) {
     char texto[CABECALHO_PLACA_TAMANHO];
@@ -403,7 +381,7 @@ int main(int argc, char *argv[]) {
 
 @pytest.fixture(scope="module")
 def sistema(tmp_path_factory):
-    binario = _compilar(tmp_path_factory, "harness_sistema", HARNESS_SISTEMA)
+    binario = compilar(tmp_path_factory.mktemp("harness_sistema"), HARNESS_SISTEMA)
 
     def rodar(*args) -> str:
         r = subprocess.run([str(binario), *map(str, args)], capture_output=True, text=True)
@@ -461,17 +439,14 @@ def test_o_bin_pode_passar_de_2_gib_na_placa_de_32_bits():
     """Uma captura de 1 h a 400 kS/s tem 2,9 GB. Num ARM de 32 bits (a BeagleBone), o off_t só tem 64 bits com
     _FILE_OFFSET_BITS=64 definido ANTES do primeiro #include (POSIX, lfcompile(7)); sem isso, o write devolve EFBIG
     em 2 GiB - 1 e a captura para. Confere o que o pré-processador vê com as opções do Makefile."""
-    fonte = (FIRMWARE / "ler_adc.c").read_text(encoding="utf-8")
     opcoes = re.search(r"^CFLAGS_ARM\s*=\s*(.*)$", (FIRMWARE / "Makefile").read_text(encoding="utf-8"), re.M).group(1)
-    r = subprocess.run(["gcc", "-std=gnu11", *opcoes.split(), "-dM", "-E", str(FIRMWARE / "ler_adc.c")],
-                       capture_output=True, text=True)
-    assert r.returncode == 0, r.stderr
-    assert re.search(r"^#define _FILE_OFFSET_BITS 64$", r.stdout, re.M), "o ler_adc.c compila com off_t de 32 bits"
-    if "_FILE_OFFSET_BITS" not in opcoes:                 # definido no fonte: tem de vir antes de qualquer cabeçalho
-        codigo = re.sub(r"/\*.*?\*/|//[^\n]*", "", fonte, flags=re.S)
-        assert codigo.index("#define _FILE_OFFSET_BITS 64") < codigo.index("#include")
+    assert "-D_FILE_OFFSET_BITS=64" in opcoes.split()         # na linha de comando: igual em todos os módulos
+    for fonte in (FIRMWARE / "ler_adc.c", *MODULOS):
+        r = subprocess.run(["gcc", "-std=gnu11", *opcoes.split(), "-dM", "-E", str(fonte)], capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr
+        assert re.search(r"^#define _FILE_OFFSET_BITS 64$", r.stdout, re.M), f"{fonte.name} compila com off_t de 32 bits"
     # E a garantia em tempo de compilação, na própria placa: o gcc de lá recusa um off_t de 32 bits.
-    assert "_Static_assert(sizeof(off_t) >= 8" in fonte
+    assert "_Static_assert(sizeof(off_t) >= 8" in texto_do_ler_adc()
 
 
 @pytest.mark.parametrize("compilador", [["gcc", "-m32"], ["arm-linux-gnueabihf-gcc"]], ids=["i386", "armhf"])
@@ -482,6 +457,6 @@ def test_ler_adc_compila_para_32_bits_com_off_t_de_64(compilador, tmp_path):
     if shutil.which(compilador[0]) is None or subprocess.run([*compilador, "-fsyntax-only", str(teste)],
                                                              capture_output=True).returncode != 0:
         pytest.skip(f"sem {' '.join(compilador)} com os cabeçalhos de 32 bits")
-    r = subprocess.run([*compilador, "-std=gnu11", "-Wall", "-Wextra", "-fsyntax-only", str(FIRMWARE / "ler_adc.c")],
+    r = subprocess.run([*compilador, *OPCOES, "-fsyntax-only", *map(str, (FIRMWARE / "ler_adc.c", *MODULOS))],
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stderr

@@ -5,7 +5,7 @@ buffers na DDR) e a liga pelo remoteproc. Aqui, um arquivo esparso faz o papel d
 0x4A310000 e 0x9F000000), e :class:`PruFalsa`, uma thread do teste, o da PRU: mapeia o mesmo arquivo e segue o
 protocolo do ``pru_main.c`` e do ``spi_core.asm`` (o aviso de "pronta", a leitura da configuração, a versão do
 protocolo, os buffers alternados e os contadores publicados a cada troca). O ``ler_adc`` é o de verdade, compilado
-com os caminhos da placa trocados (os ``#ifndef`` do topo dele).
+com os caminhos da placa trocados (os ``#ifndef`` dos módulos).
 
 O que NÃO é conferido aqui: o assembly (``pru_sim.py``), os tempos de verdade e o ``/dev/mem`` sem cache. Dois desses
 tempos viram ordem, para os testes não dependerem da carga da máquina: os contadores de cada troca saem antes da marca
@@ -20,7 +20,6 @@ import mmap
 import os
 import shutil
 import struct
-import subprocess
 import threading
 import time
 from collections.abc import Callable
@@ -28,9 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
-
-RAIZ = Path(__file__).resolve().parents[2]
-FIRMWARE = RAIZ / "firmware"
+from compilar_ler_adc import FIRMWARE, SANITIZERS, compilar
 
 SHARED_RAM = 0x4A310000                 # PRU_SHARED_RAM_PHYS
 DDR = 0x9F000000                        # DDR_RESERVED_PHYS
@@ -48,8 +45,7 @@ CAMPOS = {
     "amostras_por_buffer": 88,
 }
 
-HARNESS = r"""
-#define _FILE_OFFSET_BITS 64
+CAMINHOS_FALSOS = r"""
 #include <stdlib.h>
 #include <unistd.h>
 #define geteuid() ((uid_t)0)                         /* o ler_adc exige root (a placa de verdade) */
@@ -60,12 +56,10 @@ HARNESS = r"""
 #define CAMINHO_DA_TRAVA getenv("FALSO_TRAVA")         /* uma captura por vez: a trava fica na pasta do teste */
 /* a espera da saída contínua que não anda: 10 s na placa; um teste a encurta */
 #define ESPERA_DA_SAIDA_S (getenv("FALSO_ESPERA_DA_SAIDA_S") ? atof(getenv("FALSO_ESPERA_DA_SAIDA_S")) : 10.0)
-#include "ler_adc.c"
 """
 
 IOMEM = "4a310000-4a312fff : 4a300000.pruss shrdram\n80000000-9effffff : System RAM\n"
 PINOS = {"P9_31": "pruout", "P9_29": "pruout", "P9_30": "pruin", "P9_28": "pruout"}
-
 
 def versao_do_protocolo() -> int:
     """VERSAO_PROTOCOLO_PRU de memoria_pru.h: a que a PRU de verdade publica."""
@@ -74,15 +68,12 @@ def versao_do_protocolo() -> int:
 
 
 def compilar_ler_adc(pasta: Path) -> Path:
-    """O ler_adc de verdade, com os caminhos da placa vindos do ambiente (FALSO_*)."""
-    fonte = pasta / "ler_adc_falsa_placa.c"
-    fonte.write_text(HARNESS)
-    binario = pasta / "ler_adc"
-    r = subprocess.run(["gcc", "-std=gnu11", "-Wall", "-Wextra", "-Werror", "-O1", f"-I{FIRMWARE}",
-                        '-DVERSAO_FIRMWARE="teste-placa-falsa"', "-o", str(binario), str(fonte), "-lm", "-pthread"],
-                       capture_output=True, text=True)
-    assert r.returncode == 0, r.stderr
-    return binario
+    """O ler_adc de verdade, com os caminhos da placa vindos do ambiente (FALSO_*). Com SHAN_SANITIZERS=1 (o
+    scripts/ci.sh firmware), com o AddressSanitizer e o UndefinedBehaviorSanitizer: um achado derruba o programa."""
+    (pasta / "caminhos_falsos.h").write_text(CAMINHOS_FALSOS, encoding="utf-8")       # em todos os módulos
+    return compilar(pasta, FIRMWARE / "ler_adc.c", "-O1", "-include", str(pasta / "caminhos_falsos.h"),
+                    '-DVERSAO_FIRMWARE="teste-placa-falsa"',
+                    *(SANITIZERS if os.environ.get("SHAN_SANITIZERS") == "1" else []))
 
 
 def bloco_esperado(k: int, satura: bool = False, n: int = AMOSTRAS_POR_BLOCO) -> np.ndarray:

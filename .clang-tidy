@@ -1,0 +1,29 @@
+# O C do ler_adc (scripts/ci.sh firmware). Na raiz, e não em firmware/: o que está lá vai para a placa.
+#
+# De fora, com o motivo:
+#   insecureAPI.DeprecatedOrUnsafeBufferHandling  pede o snprintf_s e o memcpy_s do Annex K, que o glibc não tem
+#   easily-swappable-parameters, assignment-in-if-condition  estilo
+#   implicit-widening, narrowing, misplaced-widening-cast, integer-division  vistos um a um: todos limitados e de
+#                                                 propósito (na placa, o size_t tem os mesmos 32 bits do unsigned)
+#   reserved-identifier, dcl37, dcl51             o _FILE_OFFSET_BITS tem de ser definido
+#   err33                                         o retorno do printf
+#   err34                                         o sscanf do /proc/iomem e do /proc/meminfo, escritos pelo kernel
+Checks: >
+  -*,
+  clang-analyzer-*,
+  bugprone-*,
+  cert-*,
+  -clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-assignment-in-if-condition,
+  -bugprone-implicit-widening-of-multiplication-result,
+  -bugprone-narrowing-conversions,
+  -bugprone-misplaced-widening-cast,
+  -bugprone-integer-division,
+  -bugprone-reserved-identifier,
+  -cert-dcl37-c,
+  -cert-dcl51-cpp,
+  -cert-err33-c,
+  -cert-err34-c
+WarningsAsErrors: '*'
+HeaderFilterRegex: 'firmware/.*'

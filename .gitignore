@@ -76,3 +76,6 @@ Desktop.ini
 # Montagem da BeagleBone (scripts/BeagleBone_Setup.sh montar --forcar dentro do repositório): nunca versionar
 /BeagleBone/
 .benchmarks/
+
+# os fuzzers do ler_adc (scripts/ci.sh fuzz): os binários, as entradas e os achados
+.fuzz/

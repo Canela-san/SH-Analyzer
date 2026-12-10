@@ -14,18 +14,20 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from compilar_ler_adc import compilar
 from sh_placa import pedido as pd
 from sh_placa.pedido import Canal, Contexto, ErroDeUso, PedidoDeCaptura
 
 RAIZ = Path(__file__).resolve().parents[2]
-FIRMWARE = RAIZ / "firmware"
 SONDAS = RAIZ / "scripts" / "sondas"
 
 HARNESS = r"""
-#define main ler_adc_main
-#include "ler_adc.c"
-#undef main
+#include "modulos/parsing.h"
+#include "modulos/constantes.h"
+#include "modulos/terminal.h"
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 static void hexa(const char *rotulo, const char *texto) {
     printf("%s ", rotulo);
@@ -111,14 +113,7 @@ class HarnessDoC:
 def c(tmp_path_factory) -> HarnessDoC:
     if shutil.which("gcc") is None:
         pytest.skip("sem gcc no computador")
-    pasta = tmp_path_factory.mktemp("harness_pedido")
-    fonte = pasta / "harness.c"
-    fonte.write_text(HARNESS)
-    binario = pasta / "harness"
-    r = subprocess.run(["gcc", "-std=gnu11", "-Wall", "-Wextra", "-Werror", "-Wno-unused-function", f"-I{FIRMWARE}",
-                        "-o", str(binario), str(fonte), "-lm"], capture_output=True, text=True)
-    assert r.returncode == 0, r.stderr
-    return HarnessDoC(binario)
+    return HarnessDoC(compilar(tmp_path_factory.mktemp("harness_pedido"), HARNESS))
 
 
 def _do_c(entendido: dict) -> pd.LinhaDeComando:
@@ -152,7 +147,7 @@ ACEITOS = [
     ["300000", "3,1,2", "--spi", "lenta", "--blocos", "0", "-v"],
     ["400000", "2,7", "--spi", "rapido:a", "--atraso-cs", "5,2,12", "--forcar-taxa"],
     ["--blocos", "3", "0,1"],                        # os canais depois das opções
-    ["100000", "0", "--duracao", "1.5h", "--grandeza", "0:temperatura"],
+    ["100000", "0", "--duracao", "1.5h", "--grandeza", "0:temperatura"], ["--duracao", "8760h"],
     ["50000", "4", "--duracao", "10m", "--faixa-adc", "4:10.24", "--spi", "rapido:c"],
     ["400000", "1", "--duracao", "600", "-o", "ensaio.bin", "--titulo", "x" * 127, "--descricao", "y" * 271],
     ["400000", "1", "--blocos", "2", "--blocos", "5"],    # a última vale
@@ -185,6 +180,7 @@ RECUSADOS = [
     ["450000"], ["327869", "--spi", "lenta"], ["419287", "--atraso-cs", "4,1,3"],
     ["--blocos", "-1"], ["--blocos", "2x"], ["--blocos", "2", "--duracao", "1s"],
     ["--duracao", "0"], ["--duracao", "5ms"], ["--duracao", "s"], ["--duracao", "-3m"],
+    ["--duracao", "nan"], ["--duracao", "inf"], ["--duracao", "1e999"], ["--duracao", "1e300"], ["--duracao", "8761h"],
     ["-t", "x" * 128], ["-t", "ç" * 64], ["-d", "x" * 272],
     ["-o", ""], ["--blocos"], ["--xyz"], ["400000", "1", "2"],
     ["--amostras-por-bloco", "100"], ["--amostras-por-bloco", "1048577"], ["--amostras-por-bloco", "-4096"],
@@ -452,6 +448,7 @@ def test_avisa_quando_a_nyquist_por_canal_nao_cobre_os_150_khz():
 def test_duracao_e_blocos():
     assert _do(pd.validar(PedidoDeCaptura(duracao_s=0.0)), "duracao", "erro")
     assert _do(pd.validar(PedidoDeCaptura(duracao_s=math.inf)), "duracao", "erro")
+    assert _do(pd.validar(PedidoDeCaptura(duracao_s=8761 * 3600.0)), "duracao", "erro")
     assert _do(pd.validar(PedidoDeCaptura(blocos=-1)), "duracao", "erro")
     assert not pd.validar(PedidoDeCaptura(blocos=0))
 

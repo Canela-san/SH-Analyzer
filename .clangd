@@ -1,0 +1,7 @@
+# O clangd no C do ler_adc (as opções de compilação estão no compile_flags.txt; as regras, no .clang-tidy): cada arquivo
+# inclui o que usa, e só isso. Os cabeçalhos internos do glibc não contam: quem os inclui é o <time.h>, o <poll.h>...
+Diagnostics:
+  UnusedIncludes: Strict
+  MissingIncludes: Strict
+  Includes:
+    IgnoreHeader: ['bits/.*', 'linux/.*', 'asm.*', 'sys/poll\.h']

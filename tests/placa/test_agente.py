@@ -18,6 +18,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from capturas_sinteticas import FAIXA, escrever_bin
+from fonte_do_ler_adc import texto_do_ler_adc
 from sh_placa.simulador import (
     CARTAO_KIB,
     CENARIOS,
@@ -673,11 +674,26 @@ def test_todos_os_logs_e_ao_vivo(placa):
 
 # ------------------------------------------------------------------ os contratos com o firmware
 
+def test_os_modulos_do_ler_adc_sao_codigo_dele(placa):
+    """AQ-02: um módulo mais novo que o binário é um ler_adc desatualizado (um envio só troca os arquivos que
+    mudaram), e os módulos entram na lista do código da pasta (o que a atualização compara e guarda)."""
+    raiz, pasta = placa
+    (pasta / "modulos").mkdir()
+    modulo = pasta / "modulos" / "parsing.c"
+    modulo.write_text("/* a linha de comando */\n")
+    antes = os.path.getmtime(pasta / "ler_adc") - 3600
+    os.utime(modulo, (antes, antes))
+    assert rodar("estado", raiz=raiz, pasta=pasta)[1]["firmware"]["ler_adc_antigo"] is False
+    assert "modulos/parsing.c" in rodar("firmware_arquivos", raiz=raiz, pasta=pasta)[1]["arquivos"]
+    os.utime(modulo, (antes + 7200, antes + 7200))
+    assert rodar("estado", raiz=raiz, pasta=pasta)[1]["firmware"]["ler_adc_antigo"] is True
+
+
 def test_os_contratos_com_o_firmware(agente):
     """O que o agente sabe do firmware é o que o firmware é: o remoteproc e os pinos do setup.sh e do ler_adc.c, a
     faixa dos buffers do memoria_pru.h e do setup.sh, e o formato do cabeçalho do motor."""
     setup = (RAIZ_DO_PROJETO / "firmware" / "setup.sh").read_text(encoding="utf-8")
-    ler_adc = (RAIZ_DO_PROJETO / "firmware" / "ler_adc.c").read_text(encoding="utf-8")
+    ler_adc = texto_do_ler_adc()
     memoria = (RAIZ_DO_PROJETO / "firmware" / "memoria_pru.h").read_text(encoding="utf-8")
     assert f"REMOTEPROC={agente.REMOTEPROC_PRU0}\n" in setup and f"NOME_FIRMWARE={agente.NOME_DO_FIRMWARE_DA_PRU}" in setup
     assert f'"{agente.REMOTEPROC_PRU0}/state"' in ler_adc

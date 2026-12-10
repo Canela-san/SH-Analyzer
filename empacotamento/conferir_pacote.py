@@ -72,7 +72,7 @@ def conferir_dados() -> str:
     fw = atualizacao.firmware_do_aplicativo()
     assert fw is not None and fw.origem == "pacote", f"o firmware do pacote não foi achado: {fw}"
     nomes = {a.caminho: a for a in fw.arquivos}
-    for nome in ("ler_adc.c", "pru_main.c", "Makefile", "coletar.sh", "agente/shan_agente.py"):
+    for nome in ("ler_adc.c", "modulos/captura.c", "pru_main.c", "Makefile", "coletar.sh", "agente/shan_agente.py"):
         assert nome in nomes, f"o firmware do pacote sem o {nome}"
     assert nomes["coletar.sh"].executavel, "o coletar.sh do pacote sem a marca de executável"
     assert versao.firmware_do_aplicativo(None) == fw.versao

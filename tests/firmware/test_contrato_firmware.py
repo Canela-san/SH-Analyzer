@@ -13,6 +13,7 @@ import struct
 from pathlib import Path
 
 import pytest
+from fonte_do_ler_adc import texto_do_ler_adc
 from supraharmonicos import cabecalho as cab
 from supraharmonicos import constantes as const
 
@@ -36,7 +37,7 @@ def sem_comentarios(texto: str) -> str:
 
 @pytest.fixture(scope="module")
 def fonte_c() -> str:
-    return sem_comentarios(LER_ADC_C.read_text(encoding="utf-8"))
+    return sem_comentarios(texto_do_ler_adc())
 
 
 @pytest.fixture(scope="module")
@@ -239,7 +240,7 @@ def test_v6_e_o_prefixo_de_v7_sem_o_spi():
 def test_buffers_ping_pong_do_cabecalho_e_o_que_o_ler_adc_mapeia(defines):
     """O nº de buffers gravado é o mesmo que o ler_adc usa para mapear a DDR (nenhum '* 2' solto)."""
     assert inteiro_c(defines["BUFFERS_PING_PONG"]) == 2
-    fonte = LER_ADC_C.read_text(encoding="utf-8")
+    fonte = texto_do_ler_adc()
     assert "bytes_por_buffer * 2" not in fonte and fonte.count("bytes_por_buffer * BUFFERS_PING_PONG") >= 2
 
 
@@ -418,7 +419,7 @@ def test_versao_do_protocolo_pru_e_a_mesma_no_c_e_no_assembly():
     m = re.search(r"LDI r20, (\d+)\s+SBBO &r20, r14, 72, 4", asm)
     assert m, "o spi_core.asm não escreve a versão do protocolo (offset 72)"
     assert int(m.group(1)) == versao_c
-    assert "VERSAO_PROTOCOLO_PRU" in LER_ADC_C.read_text(encoding="utf-8")
+    assert "VERSAO_PROTOCOLO_PRU" in texto_do_ler_adc()
 
 
 def sem_comentarios_asm(texto: str) -> str:

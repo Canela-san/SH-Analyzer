@@ -7,7 +7,10 @@
 #   scripts/ci.sh rapido           ruff + pytest sem os e2e e sem o Qt (Python 3.13) + firmware: antes de cada commit
 #   scripts/ci.sh testes [VERSAO] [ARGS]  ruff + pytest sem o Qt numa versão do Python (padrão 3.13): o motor, o
 #                                  sh_placa e o agente; ARGS vão para o pytest (o 3.14 da CI: -m "not e2e")
-#   scripts/ci.sh firmware         gcc -Werror no ler_adc.c e shellcheck nos scripts de shell
+#   scripts/ci.sh firmware         o C do ler_adc (gcc -Werror no x86 e no ARM, cppcheck, clang-tidy e a captura
+#                                  simulada com os sanitizers) e o shellcheck nos scripts de shell
+#   scripts/ci.sh fuzz [S]         o libFuzzer na linha de comando e na leitura do .bin do ler_adc, S segundos cada um
+#                                  (padrão 60; a rodada noturna, 600). Precisa do clang com o libFuzzer
 #   scripts/ci.sh interface [K/N]  os testes da interface gráfica (PySide6 e pytest-qt, sem tela); K/N: só a parte K
 #                                  de N (a CI do GitHub roda as partes em jobs paralelos)
 #   scripts/ci.sh cobertura [ARGS] a suíte com a interface (Python 3.13) e a cobertura de cada pacote: o motor, a
@@ -31,13 +34,14 @@
 #
 # Precisa do uv (que baixa sozinho as versões do Python e o shellcheck) e do gcc. Sem o zpaq, os testes do
 # compactar_amostras são pulados (a CI os roda: sudo apt install zpaq); sem o gcc-arm-linux-gnueabihf, o ler_adc.c
-# não é compilado para o ARM de 32 bits (a CI compila). Os ambientes ficam em .venv-ci/<versão do Python>[-qt]: o .venv
+# não é compilado para o ARM de 32 bits, e sem o cppcheck ele não é analisado por ele (a CI faz os dois). Os ambientes ficam em .venv-ci/<versão do Python>[-qt]: o .venv
 # é o de quem desenvolve (a interface aberta por ele), e a CI nunca o troca de Python nem de pacotes.
 set -euo pipefail
 
 readonly SHELLCHECK="shellcheck-py==0.11.0.1"  # versão FIXA: a do Ubuntu da CI (0.9) acusava o que a local não via
 readonly PYRIGHT="pyright[nodejs]==1.1.414"     # versão FIXA, com o Node.js numa roda do PyPI (sem baixar à parte)
 readonly PIP_AUDIT="pip-audit==2.10.1"          # versão FIXA
+readonly CLANG_TIDY="clang-tidy==18.1.8"        # versão FIXA (as regras estão no .clang-tidy)
 # Os erros do pyright em 03/12/2026, quando ele entrou: a CI falha se o número sobe, e ele só desce (ao corrigir,
 # baixe-o para o novo número; a maioria é o tipo dos vetores do NumPy no desenho das figuras).
 readonly MAXIMO_DO_PYRIGHT=267
@@ -166,18 +170,60 @@ complexidade() {
 }
 
 firmware() {
-    etapa "gcc -Werror: firmware/ler_adc.c (o clpru da PRU é proprietário e fica de fora)"
-    gcc -std=gnu11 -Wall -Wextra -Werror -fsyntax-only firmware/ler_adc.c
+    # As opções do C são as do Makefile (CFLAGS_ARM), com o C de 2011; o compile_flags.txt do clangd as repete.
+    local opcoes=(-std=gnu11 -Wall -Wextra -D_FILE_OFFSET_BITS=64 -Ifirmware) fontes=(firmware/ler_adc.c firmware/modulos/*.c)
+    etapa "gcc -Werror: o C do ler_adc, módulo a módulo (o clpru da PRU é proprietário e fica de fora)"
+    gcc "${opcoes[@]}" -Werror -fsyntax-only "${fontes[@]}"
     # A BeagleBone é um ARM de 32 bits: tipos de outro tamanho (off_t, time_t, long) e o _Static_assert do off_t de
     # 64 bits só aparecem compilando para ela. Sem o compilador cruzado, só avisa (a CI do GitHub o instala).
     if command -v arm-linux-gnueabihf-gcc > /dev/null; then
-        etapa "arm-linux-gnueabihf-gcc: firmware/ler_adc.c para o ARM de 32 bits da BeagleBone"
-        arm-linux-gnueabihf-gcc -std=gnu11 -Wall -Wextra -fsyntax-only firmware/ler_adc.c
+        etapa "arm-linux-gnueabihf-gcc: o C do ler_adc para o ARM de 32 bits da BeagleBone"
+        arm-linux-gnueabihf-gcc "${opcoes[@]}" -Werror -fsyntax-only "${fontes[@]}"
     else
-        echo "Aviso: sem o arm-linux-gnueabihf-gcc, o ler_adc.c não é compilado para 32 bits (sudo apt install gcc-arm-linux-gnueabihf)." >&2
+        echo "Aviso: sem o arm-linux-gnueabihf-gcc, o ler_adc não é compilado para 32 bits (sudo apt install gcc-arm-linux-gnueabihf)." >&2
     fi
+    if command -v cppcheck > /dev/null; then
+        etapa "cppcheck: o C do ler_adc"
+        cppcheck --quiet --std=c11 --platform=unix32 --enable=warning,performance,portability --inline-suppr \
+            --error-exitcode=1 -D_FILE_OFFSET_BITS=64 -Ifirmware "${fontes[@]}"
+    else
+        echo "Aviso: sem o cppcheck, o C do ler_adc não é analisado por ele (sudo apt install cppcheck)." >&2
+    fi
+    etapa "${CLANG_TIDY}: o C do ler_adc (as regras do .clang-tidy)"
+    # Um processo por arquivo: com vários no mesmo, o analisador acusa um va_list não iniciado que não existe.
+    printf '%s\0' "${fontes[@]}" | xargs -0 -P "$(nproc)" -I '{}' \
+        uvx --quiet "$CLANG_TIDY" --quiet '{}' -- "${opcoes[@]}"
+    etapa "a captura simulada com o AddressSanitizer e o UndefinedBehaviorSanitizer"
+    SHAN_SANITIZERS=1 uvpy 3.13 sem_qt pytest -q tests/firmware/test_ler_adc_captura.py \
+        tests/firmware/test_ler_adc_resumo.py tests/firmware/test_ler_adc_trava.py tests/firmware/test_ler_adc_verificar.py
     etapa "shellcheck (${SHELLCHECK}): firmware/*.sh firmware/coleta/*.sh scripts/*.sh empacotamento/*.sh"
     uvx --quiet --from "$SHELLCHECK" shellcheck -x firmware/*.sh firmware/coleta/*.sh scripts/*.sh empacotamento/*.sh
+}
+
+fuzz() {   # $1 = segundos para cada alvo
+    local segundos="${1:-60}" clang alvo pasta=.fuzz ok=1
+    clang="$(command -v clang-18 || command -v clang)" || { echo "O fuzz precisa do clang com o libFuzzer (sudo apt install clang libclang-rt-18-dev)." >&2; return 1; }
+    mkdir -p "$pasta"
+    python3 tests/apoio/sementes_do_ler_adc.py "$pasta/sementes"
+    for alvo in parsing resumo; do
+        etapa "libFuzzer: $alvo, ${segundos} s"
+        "$clang" -std=gnu11 -Wall -Wextra -Werror -D_FILE_OFFSET_BITS=64 -Ifirmware -g -O1 \
+            -fsanitize=fuzzer,address,undefined,float-cast-overflow -fno-sanitize-recover=all \
+            "tests/firmware/c/fuzz_$alvo.c" firmware/modulos/*.c -lm -pthread -o "$pasta/fuzz_$alvo"
+        mkdir -p "$pasta/corpus_$alvo"
+        # -close_fd_mask: as mensagens do ler_adc (uma por entrada recusada) não vão para o log, e as do fuzzer vão.
+        "$pasta/fuzz_$alvo" -max_total_time="$segundos" -max_len=8192 -close_fd_mask=3 -print_final_stats=1 \
+            -artifact_prefix="$pasta/achado_${alvo}_" "$pasta/corpus_$alvo" "$pasta/sementes/$alvo" \
+            > "$pasta/$alvo.log" 2>&1 &
+    done
+    for alvo in parsing resumo; do
+        wait -n || ok=0
+    done
+    for alvo in parsing resumo; do
+        echo "== $alvo"
+        tail -n 25 "$pasta/$alvo.log" | grep -v "# Uses:"
+    done
+    (( ok )) || { echo "O fuzzer achou uma entrada que quebra o ler_adc: está em $pasta/achado_*." >&2; return 1; }
 }
 
 benchmarks() {
@@ -208,6 +254,7 @@ case "${1:-tudo}" in
     rapido)    suite 3.13 sem_qt -m "not e2e"; complexidade; firmware ;;
     testes)    suite "${2:-3.13}" sem_qt "${@:3}" ;;
     firmware)  firmware ;;
+    fuzz)      fuzz "${2:-60}" ;;
     interface) interface "${2:-}" ;;
     cobertura) cobertura "${@:2}" ;;
     pintura)   pintura "${2:-200}" ;;
@@ -217,6 +264,6 @@ case "${1:-tudo}" in
     auditoria) auditoria ;;
     benchmarks) benchmarks "${@:2}" ;;
     -h|--help) sed -n '2,/^set -euo pipefail/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
-    *)         echo "Uso: scripts/ci.sh [tudo | rapido | testes [VERSAO] | firmware | interface | cobertura | pintura [N] | pyright | complexidade | instaveis [N]]  (--help para detalhes)" >&2; exit 2 ;;
+    *)         echo "Uso: scripts/ci.sh [tudo | rapido | testes [VERSAO] | firmware | fuzz [S] | interface | cobertura | pintura [N] | pyright | complexidade | instaveis [N]]  (--help para detalhes)" >&2; exit 2 ;;
 esac
 etapa "tudo certo"

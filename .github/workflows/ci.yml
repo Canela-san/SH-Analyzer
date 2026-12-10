@@ -71,7 +71,7 @@ jobs:
     name: firmware (C do ARM e scripts de shell)
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
@@ -80,12 +80,12 @@ jobs:
         run: pipx install uv
 
       # O compilador cruzado: o ler_adc.c também é compilado para o ARM de 32 bits (o off_t de 64 bits, os tipos).
-      - name: Instalar o compilador cruzado do ARM
-        run: scripts/apt_instalar.sh gcc-arm-linux-gnueabihf
+      - name: Instalar o compilador cruzado do ARM e o cppcheck
+        run: scripts/apt_instalar.sh gcc-arm-linux-gnueabihf cppcheck
 
       # O ler_adc roda num Cortex-A8, mas o código é C/POSIX portável: compilar no x86 já pega erro de sintaxe,
       # de tipo e aviso que só apareceriam no `make` da BeagleBone.
-      - name: gcc -Werror no ler_adc.c (x86 e ARM de 32 bits) e shellcheck
+      - name: O C do ler_adc (gcc, cppcheck, clang-tidy e os sanitizers) e o shellcheck
         run: scripts/ci.sh firmware
 
   interface:
@@ -186,6 +186,31 @@ jobs:
         env:
           HYPOTHESIS_PROFILE: noturno
         run: scripts/ci.sh testes 3.13 tests/motor/test_propriedades.py
+
+  fuzz:
+    # O libFuzzer no que o ler_adc lê de fora (AQ-02): a linha de comando e o .bin do resumo, 10 minutos cada um, com
+    # os sanitizers. Um achado fica no artefato e vira uma semente (tests/apoio/sementes_do_ler_adc.py) com a correção.
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    name: fuzz do ler_adc
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Instalar o clang com o libFuzzer
+        run: scripts/apt_instalar.sh clang-18 libclang-rt-18-dev
+
+      - name: 10 minutos em cada alvo
+        run: scripts/ci.sh fuzz 600
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: failure()
+        with:
+          name: achados-do-fuzz
+          path: .fuzz/achado_*
+          if-no-files-found: ignore
+          include-hidden-files: true
+          retention-days: 30
 
   pyright:
     # Os tipos, começando pelo que não tem o Qt: o sh_placa e os dados/ da interface ([tool.pyright] do

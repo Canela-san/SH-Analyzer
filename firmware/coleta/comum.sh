@@ -46,12 +46,23 @@ preparar_sudo() {
     sudo -v || falha "o sudo não aceitou a senha."
 }
 
+# 0 se o código do ler_adc na pasta $1 (o ler_adc.c, os módulos que ele inclui e o memoria_pru.h) é mais novo que o
+# binário de lá; 1 se não, ou se falta um dos dois.
+ler_adc_antigo() {
+    local d=$1 f
+    [ -f "$d/ler_adc.c" ] && [ -f "$d/ler_adc" ] || return 1
+    for f in "$d/ler_adc.c" "$d/memoria_pru.h" "$d"/modulos/*.[ch]; do
+        if [ "$d/ler_adc" -ot "$f" ]; then return 0; fi
+    done
+    return 1
+}
+
 # O ler_adc compilado depois do código dele, o fw_pru.out depois do spi_core.asm e a PRU com esse fw_pru.out: rodar
 # uma coleta com o firmware errado gasta o tempo à toa (e grava capturas com a versão errada).
 conferir_firmware() {
     local d=$DIR_FIRMWARE
     [ -x "$LER_ADC" ] || falha "$LER_ADC não existe: rode ./setup.sh antes."
-    if [ -f "$d/ler_adc.c" ] && [ -f "$d/ler_adc" ] && { [ "$d/ler_adc" -ot "$d/ler_adc.c" ] || [ "$d/ler_adc" -ot "$d/memoria_pru.h" ]; }; then
+    if ler_adc_antigo "$d"; then
         falha "o ler_adc é mais antigo que o código dele: compile antes (./setup.sh)."
     fi
     if [ -f "$d/spi_core.asm" ] && { [ ! -f "$d/fw_pru.out" ] || [ "$d/fw_pru.out" -ot "$d/spi_core.asm" ]; }; then
