@@ -386,6 +386,11 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   - o `pedido.ler_argumentos`.
 - **Pronto quando.** Pelo menos 10 propriedades na suíte, com `derandomize` na CI (reprodutível) e a busca longa no
   job noturno.
+- **Feito em 09/12/2026** (`bda4ff5`): 13 propriedades em `tests/test_propriedades.py` (o cabeçalho de todas as
+  versões e o CRC, as duas conversões, o Parseval na FFT e no Welch, a linearidade e o nível constante, os filtros, a
+  compactação e o pedido); os perfis no `conftest.py` e o job noturno `propriedades` (5 000 exemplos). A busca longa
+  não achou defeito no código: as três falhas dela eram do próprio teste (um arquivo vazio que a compactação nunca
+  desentrelaça, o bloco arredondado aos canais, uma faixa de corte vazia).
 
 **QLD-05 — Testes de mutação no motor** · P3 · M
 - **Por quê.** A cobertura de 93,7 % diz que o código roda, não que os testes pegam um erro.

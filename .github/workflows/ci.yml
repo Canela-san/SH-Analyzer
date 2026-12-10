@@ -168,6 +168,25 @@ jobs:
       - name: As 5 rodadas
         run: scripts/ci.sh instaveis 5
 
+  propriedades:
+    # Os testes de propriedades (tests/test_propriedades.py, QLD-04) com a busca longa: entradas novas a cada noite e
+    # 5 000 exemplos por propriedade (no push, as mesmas 100 de sempre, reprodutíveis). Uma falha traz a entrada mínima
+    # no log: ela vira um exemplo fixo na suíte junto com a correção.
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    name: propriedades (busca longa)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Instalar o uv
+        run: pipx install uv
+
+      - name: A busca longa
+        env:
+          HYPOTHESIS_PROFILE: noturno
+        run: scripts/ci.sh testes 3.13 tests/test_propriedades.py
+
   pyright:
     # Os tipos, começando pelo que não tem o Qt: o sh_placa e os dados/ da interface ([tool.pyright] do
     # pyproject.toml). Falha se os erros passam do número de quando ele entrou (scripts/ci.sh, MAXIMO_DO_PYRIGHT).
