@@ -1,0 +1,155 @@
+"""O primeiro uso: o exemplo, os primeiros passos, o tour guiado (UX-02) e a conferência das bibliotecas da placa.
+
+Um mixin da ``JanelaPrincipal`` (EST-01): os atributos que ele usa e não cria vêm de ``self``."""
+
+from __future__ import annotations
+
+from PySide6.QtWidgets import (
+    QToolButton,
+    QWidget,
+)
+
+from .. import preferencias
+from ..componentes.barra_da_vista import BarraDaVista
+from ..componentes.primeiros_passos import NOME_DO_EXEMPLO, Passo, gerar_exemplo
+from ..componentes.toast import Toast
+from ..componentes.tour import EtapaDoTour, Tour
+from .constantes import (
+    AREA_ANALISE,
+    AREA_AQUISICAO,
+)
+
+
+class PrimeirosPassosDaJanela:
+    def abrir_o_exemplo(self) -> None:
+        """A captura de exemplo (gerada uma vez na pasta do cache) no projeto, na Análise."""
+        self.mostrar_area(AREA_ANALISE)
+        self.controle.abrir_capturas([gerar_exemplo(preferencias.pasta("cache"))])
+
+    def _passos_iniciais(self) -> list[Passo]:
+        """Os passos do cartão, com o estado e as ações desta janela."""
+
+        def tempo_ativo():
+            vista = self.vista_ativa()
+            if vista is None or vista.tipo != "tempo":
+                vista = next((v for v in self.projeto.vistas if v.tipo == "tempo" and v.tracos), None)
+            return self.area.widget_da_vista(vista) if vista is not None else None
+
+        def plotar():
+            self.mostrar_area(AREA_ANALISE)
+            fontes = [f for f in self.projeto.fontes if not f.esta_ausente]
+            if not fontes:
+                return
+            fonte = next((f for f in fontes if f.nome == NOME_DO_EXEMPLO), fontes[0])
+            numeros = [c.numero for c in fonte.canais]
+            self.area.plotar_canal(fonte, 1 if 1 in numeros else numeros[0])
+
+        def ligar_os_cursores():
+            widget = tempo_ativo()
+            if widget is not None:
+                self.area.ativar_vista(widget.vista)
+                widget.acao_cursores.setChecked(True)
+
+        def cursores_ligados() -> bool:
+            widget = tempo_ativo()
+            return widget is not None and getattr(widget, "cursores", None) is not None
+
+        return [
+            Passo("abrir", self.tr("Abrir uma captura"),
+                  self.tr("A de exemplo é a bancada do projeto: a rede de 60 Hz com supraharmônicos."),
+                  self.tr("Abrir o exemplo"), lambda: bool(self.projeto.fontes), self.abrir_o_exemplo),
+            Passo("plotar", self.tr("Plotar um canal"),
+                  self.tr("Duplo clique num canal do painel do projeto, ou o botão."),
+                  self.tr("Plotar a tensão"),
+                  lambda: any(v.tipo == "tempo" and v.tracos for v in self.projeto.vistas), plotar),
+            Passo("medir", self.tr("Medir com os cursores"),
+                  self.tr("C liga os cursores; a tabela de Medidas, embaixo, traz o RMS e a frequência."),
+                  self.tr("Ligar os cursores"), cursores_ligados, ligar_os_cursores),
+            Passo("espectro", self.tr("Ver o espectro"),
+                  self.tr("Ctrl+E: os supraharmônicos de 16, 40 e 72 kHz do exemplo."),
+                  self.tr("Abrir o espectro"), lambda: any(v.tipo == "espectro" for v in self.projeto.vistas),
+                  lambda: self.acoes["espectro"].trigger()),
+            Passo("aquisicao", self.tr("Experimentar a aquisição"),
+                  self.tr("Na área Aquisição, conecte a placa simulada e faça uma captura."),
+                  self.tr("Ir para a Aquisição"), lambda: self._visitou_a_aquisicao,
+                  lambda: self.mostrar_area(AREA_AQUISICAO), opcional=True),
+        ]
+
+    # UX-02: o tour guiado (componentes/tour.py), com os passos do cartão dos primeiros passos.
+
+    def iniciar_tour(self) -> Tour:
+        if getattr(self, "tour", None) is None:
+            self.tour = Tour(self, self._etapas_do_tour(), self._preparar_o_tour)
+        if not self.tour.ativo:
+            self.tour.iniciar()
+        return self.tour
+
+    def _preparar_o_tour(self) -> None:
+        if self.em_foco:
+            self.alternar_modo_foco(False)
+        self.mostrar_area(AREA_ANALISE)
+        self.dock_projeto.show()
+
+    def _etapas_do_tour(self) -> list[EtapaDoTour]:
+        passos = {p.id: p for p in self.primeiros_passos.passos}
+
+        def etapa(passo: Passo, alvo, preparar=None) -> EtapaDoTour:
+            return EtapaDoTour(passo.id, passo.titulo, passo.texto, alvo, passo.feito, passo.fazer, passo.botao,
+                               preparar)
+
+        return [
+            etapa(passos["abrir"], self._alvo_de_abrir),
+            etapa(passos["plotar"], lambda: self.painel_projeto.arvore),
+            etapa(passos["espectro"], lambda: self.vistas if self.vistas.count() else None),
+            etapa(passos["medir"], self._alvo_dos_cursores, self._tempo_a_frente),
+            EtapaDoTour("exportar", self.tr("Exportar"),
+                        self.tr("Este botão leva os dados da vista para CSV, HDF5, MAT, NPZ, WAV ou COMTRADE; a "
+                                "figura para o relatório sai pela área Figuras."),
+                        lambda: self.botao_exportar_dados),
+        ]
+
+    def _alvo_de_abrir(self) -> QWidget | None:
+        central = self.findChild(QWidget, "botao_exemplo_central")
+        if central is not None and central.isVisible():
+            return central
+        return next((b for b in self.dock_projeto.findChildren(QToolButton)
+                     if b.defaultAction() is self.acoes["abrir"] and b.isVisible()), None) or self.painel_projeto
+
+    def _vista_de_tempo_do_tour(self):
+        vista = next((v for v in self.projeto.vistas if v.tipo == "tempo" and v.tracos), None)
+        return self.area.widget_da_vista(vista) if vista is not None else None
+
+    def _tempo_a_frente(self) -> None:
+        widget = self._vista_de_tempo_do_tour()
+        if widget is not None:
+            self.area.ativar_vista(widget.vista)
+
+    def _alvo_dos_cursores(self) -> QWidget | None:
+        """O botão dos cursores da vista do tempo; no "Mais" (a barra estreita), o "Mais"."""
+        widget = self._vista_de_tempo_do_tour()
+        if widget is None:
+            return None
+        botao = widget.findChild(QToolButton, "botao_cursores")
+        if botao is not None and not botao.isHidden():
+            return botao
+        barra = widget.findChild(BarraDaVista)
+        return barra.mais if barra is not None and not barra.mais.isHidden() else widget
+
+    def conferir_as_bibliotecas(self, existe=None) -> list:
+        """As bibliotecas da placa que faltam neste Python (o código-fonte sem a parte ``placa``): um aviso no painel
+        de Avisos, que fica, e um toast. Ver servicos/dependencias.py. Devolve as que faltam."""
+        from ..servicos import dependencias
+
+        faltas = dependencias.faltando() if existe is None else dependencias.faltando(existe)
+        self.avisos.remover_origem(dependencias.ORIGEM)
+        aviso = dependencias.aviso_das_faltas(faltas)
+        if aviso is not None:
+            self.avisos.adicionar([aviso], dependencias.ORIGEM, self.tr("Bibliotecas"))
+            Toast.mostrar(self, dependencias.resumo_das_faltas(faltas), aviso.nivel, duracao_ms=8000)
+        return faltas
+
+    def _abrir_os_primeiros_passos(self) -> None:
+        """Antes de o cartão aparecer: a Análise à frente e o painel do projeto aberto (o cartão mora nele)."""
+        self.mostrar_area(AREA_ANALISE)
+        if not self.em_foco:
+            self.dock_projeto.show()

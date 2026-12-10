@@ -254,6 +254,13 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   de que os controladores não se importam em ciclo.
 - **Pronto quando.** `janela.py` < 500 linhas; nenhum módulo do pacote > 400; a suíte inteira verde sem tocar nos
   testes.
+- **Feito em 09/12/2026** (`EST01`): `janela.py` de 1 937 para 310 linhas; 109 métodos em 12 mixins de
+  `sh_analyzer_gui/partes_da_janela/` (as ações, a paleta, as áreas, o centro, os painéis, as disposições, o caderno, a
+  ajuda, os primeiros passos, a barra de status, a versão nova e o projeto; o maior com 249 linhas) e as constantes,
+  reexportadas pela janela. Mixins, e não controladores à parte: os testes chamam os métodos na janela (`janela.
+  iniciar_tour()`, `janela.restaurar_layout()`...), e não são editados nesta onda. O `test_arquitetura.py` confere que
+  uma parte não importa outra nem a janela. Movidos pelo `ast`, sem reescrever nenhum método; a suíte da interface
+  inteira verde.
 
 **EST-02 — Dividir as vistas de tempo e de espectro e unificar a hierarquia** · P2 · G
 - **Por quê.** `VistaDeTempo` (95 métodos) e `VistaDeEspectro` (79) herdam direto de `QWidget`. As outras dez vistas

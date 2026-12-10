@@ -293,3 +293,25 @@ def test_medir_captura_nao_depende_dos_modos_do_adc_tool():
     """P3: a correção de sonda mora em ``contexto``; o ``medir_captura`` não arrasta os modos do ``adc_tool``."""
     assert "modos" not in importados_internos("cli_medir_captura")
     assert "aplicar_correcao_sondas" in (PACOTE / "contexto.py").read_text(encoding="utf-8")
+
+
+def test_as_partes_da_janela_nao_se_importam():
+    """EST-01: a JanelaPrincipal compõe as partes (os mixins de sh_analyzer_gui/partes_da_janela/); uma parte não
+    importa outra parte nem a janela, para não voltarem a se emaranhar (o que uma usa da outra chega por ``self``).
+    Só as constantes são de todas."""
+    pasta = Path(__file__).resolve().parent.parent / "scripts" / "sh_analyzer_gui" / "partes_da_janela"
+    partes = {p.stem for p in pasta.glob("*.py")} - {"__init__", "constantes"}
+    assert len(partes) >= 6, partes
+    for parte in sorted(partes):
+        arvore = ast.parse((pasta / f"{parte}.py").read_text(encoding="utf-8"))
+        for no in ast.walk(arvore):
+            if not isinstance(no, ast.ImportFrom):
+                continue
+            modulo = no.module or ""
+            alvo = modulo.split(".")[0] if no.level == 1 else ""
+            assert alvo not in partes, f"{parte} importa a parte {alvo}"
+            assert not (no.level == 2 and modulo == "janela"), f"{parte} importa a janela"
+            assert "sh_analyzer_gui.janela" != modulo, f"{parte} importa a janela"
+            if no.level == 1 and not modulo:
+                nomes = {a.name for a in no.names}
+                assert not nomes & partes, f"{parte} importa {nomes & partes}"

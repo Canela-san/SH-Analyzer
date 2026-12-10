@@ -1,0 +1,130 @@
+"""A ajuda, o histórico, relatar um problema e o diálogo de erro inesperado.
+
+Um mixin da ``JanelaPrincipal`` (EST-01): os atributos que ele usa e não cria vêm de ``self``."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from pathlib import Path
+
+from ..ajuda import SECAO_DO_TIPO, abrir_ajuda
+from ..componentes.dialogo_de_erro import DialogoDeErro
+from ..componentes.toast import Toast
+from ..graficos import diagnostico
+from ..registro import caminho_do_log
+from ..servicos.erros import ErroInesperado
+from .constantes import (
+    AREA_AQUISICAO,
+    AREA_FIGURAS,
+    log,
+)
+
+
+class AjudaDaJanela:
+    # ------------------------------------------------------------------ o diagnóstico dos gráficos
+
+    def redesenhar_graficos(self) -> int:
+        """Refaz e repinta inteiros os gráficos abertos (``graficos/diagnostico.py``)."""
+        n = diagnostico.redesenhar()
+        Toast.mostrar(self, self.tr("{} gráficos redesenhados").format(n) if n != 1
+                      else self.tr("1 gráfico redesenhado"))
+        return n
+
+    def registrar_estado_dos_graficos(self) -> Path | None:
+        """Grava o estado dos gráficos abertos na pasta do log e diz onde (``graficos/diagnostico.py``)."""
+        caminho = diagnostico.registrar()
+        if caminho is None:
+            Toast.mostrar(self, self.tr("Não deu para gravar o estado dos gráficos na pasta do log."), "erro")
+        else:
+            log.info("o estado dos gráficos foi gravado em %s", caminho)
+            Toast.mostrar(self, self.tr("O estado dos gráficos foi gravado em {}").format(caminho), "sucesso")
+        return caminho
+
+    def relatar_problema(self, destino: Path | None = None) -> Path | None:
+        """O relato de um problema (``servicos/relato.py``) num ``.zip`` onde o usuário escolher."""
+        from ..servicos.relato import montar_relato
+
+        if destino is None:
+            sugestao = f"relato-sh-analyzer-{datetime.now():%Y-%m-%d-%H%M}.zip"
+            destino = self.controle.dialogos.salvar_arquivo(self.tr("Relatar um problema"),
+                                                            self.tr("Arquivo zip (*.zip)"), sugestao)
+            if destino is None:
+                return None
+        try:
+            caminho = montar_relato(Path(destino))
+        except OSError as erro:
+            Toast.mostrar(self, self.tr("Não deu para gravar o relato: {}").format(erro), "erro")
+            return None
+        log.info("o relato de um problema foi gravado em %s", caminho)
+        Toast.mostrar(self, self.tr("O relato foi gravado em {}: mande-o com o que você fazia.").format(caminho),
+                      "sucesso")
+        return caminho
+
+    # ------------------------------------------------------------------ o histórico do desfazer
+
+    PASSOS_NO_HISTORICO = 25
+
+    def _montar_o_historico(self) -> None:
+        """Os passos da pilha do projeto: os feitos (do mais novo ao mais velho; o clique desfaz até ele, ele
+        incluído) e os desfeitos (o clique refaz até ele)."""
+        menu = self.menu_do_historico
+        menu.clear()
+        pilha = self.grupo_desfazer.activeStack()
+        if pilha is None or pilha.count() == 0:
+            menu.addAction(self.tr("Nenhum passo ainda")).setEnabled(False)
+            return
+        atual = pilha.index()
+        if atual > 0:
+            menu.addSection(self.tr("Desfazer até"))
+            for k in range(atual - 1, max(-1, atual - 1 - self.PASSOS_NO_HISTORICO), -1):
+                a = menu.addAction(pilha.text(k))
+                a.setObjectName(f"desfazer_ate_{k}")
+                a.triggered.connect(lambda _=False, k=k: pilha.setIndex(k))
+        if atual < pilha.count():
+            menu.addSection(self.tr("Refazer até"))
+            for k in range(atual, min(pilha.count(), atual + self.PASSOS_NO_HISTORICO)):
+                a = menu.addAction(pilha.text(k))
+                a.setObjectName(f"refazer_ate_{k}")
+                a.triggered.connect(lambda _=False, k=k: pilha.setIndex(k + 1))
+
+    def mostrar_o_historico(self) -> None:
+        botao = self.barra.botao_desfazer
+        self.menu_do_historico.popup(botao.mapToGlobal(botao.rect().bottomLeft()))
+
+    # ------------------------------------------------------------------ a ajuda e os primeiros passos
+
+    def secao_da_ajuda(self) -> str:
+        """A seção do guia do que está à frente: a da área, ou a da vista aberta na Análise."""
+        area = self.area_atual
+        if area == AREA_FIGURAS:
+            return "figuras"
+        if area == AREA_AQUISICAO:
+            return "aquisicao"
+        vista = self.vista_ativa()
+        if vista is not None:
+            return SECAO_DO_TIPO.get(vista.tipo, "janela")
+        return "primeiros-passos" if self.projeto is None or not self.projeto.fontes else "janela"
+
+    def abrir_ajuda(self, secao: str | None = None):
+        """O guia (F1) na seção pedida, ou na do que está à frente."""
+        return abrir_ajuda(self, secao or self.secao_da_ajuda())
+
+    # ------------------------------------------------------------------ o erro inesperado
+
+    def _erro_inesperado(self, erro: ErroInesperado) -> None:
+        """O diálogo, sem parar o trabalho (não é modal); com ele aberto, o erro entra na lista dele. Um erro aqui
+        dentro vai só para o log: voltar ao relator faria um laço."""
+        try:
+            if self.dialogo_de_erro is None:
+                self.dialogo_de_erro = DialogoDeErro(caminho_do_log(), self)
+                self.dialogo_de_erro.finished.connect(self._dialogo_de_erro_fechou)
+            self.dialogo_de_erro.adicionar(erro)
+            if not self.dialogo_de_erro.isVisible():
+                self.dialogo_de_erro.show()
+        except Exception:
+            log.exception("o diálogo de erro inesperado falhou")
+
+    def _dialogo_de_erro_fechou(self, _resultado: int) -> None:
+        if self.dialogo_de_erro is not None:
+            self.dialogo_de_erro.deleteLater()
+            self.dialogo_de_erro = None
