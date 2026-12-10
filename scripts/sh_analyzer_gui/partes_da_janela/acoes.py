@@ -268,6 +268,13 @@ class AcoesDaJanela:
             da_analise=True,
         ).triggered.connect(lambda: self.area.exportar_dados())
         self._acao(
+            "recortar",
+            self.tr("Recortar neste trecho…"),
+            icone="recortar",
+            dica=self.tr("Recortar neste trecho: uma captura nova só com ele, sem perda, no lugar desta"),
+            da_analise=True,
+        ).triggered.connect(lambda: self.area.recortar())
+        self._acao(
             "relatorio",
             self.tr("Relatório da captura…"),
             atalho="Ctrl+Shift+R",

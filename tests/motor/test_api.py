@@ -227,7 +227,8 @@ def test_o_cabecalho_em_dict_vai_inteiro_para_o_json(tmp_path):
     cab = captura.cabecalho
     assert json.loads(json.dumps(dados, allow_nan=False)) == dados  # JSON estrito, ida e volta
     assert dados["arquivo"] == "c.bin" and dados["versao_cabecalho"] == 9 and dados["lista_canais"] == [1, 3]
-    assert {f.name for f in dataclasses.fields(cab)} <= set(dados)  # todos os campos do cabeçalho
+    # Todos os campos do cabeçalho; as edições vão lidas (``edicoes``), e não no texto do arquivo.
+    assert {f.name for f in dataclasses.fields(cab)} - {"edicoes_json"} <= set(dados) and "edicoes" not in dados
     assert dados["ganho_por_canal"] == [19.65, 20.0] and dados["crc32_amostras"] == cab.crc32_amostras
     assert dados["timestamp_iso_utc"] == cab.timestamp_iso_utc and dados["frequencia_hz"] == cab.frequencia_hz
     antigo = cabecalho_em_dict(abrir_captura(escrever_bin(tmp_path / "v3.bin", [np.zeros(9), np.zeros(9)], versao=3)))

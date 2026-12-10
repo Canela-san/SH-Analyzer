@@ -374,6 +374,23 @@ perfil cada canal usa. A correção pela sonda entra na cadeia de um traço.
 correlação cruzada ou pelos cruzamentos por zero, no trecho dos cursores ou na janela visível, e aplica o
 deslocamento no tempo que os alinha (num passo de desfazer).
 
+## Recortar a captura {#recortar}
+
+Uma hora a 400 kS/s ocupa 2,9 GB; dez segundos dela, 8 MB. **Recortar neste trecho…** (o botão na barra da vista de
+tempo, no Mais quando não cabe; o clique direito no gráfico; a paleta) grava só o trecho numa captura nova e a põe no
+lugar da antiga no projeto.
+
+- **O trecho:** entre os cursores, o da janela visível ou dois tempos digitados. O diálogo mostra a duração, as amostras
+  e o tamanho, antes e depois, e o nome do arquivo novo.
+- **Sem perda:** os códigos do ADC são copiados como estão, com todos os canais, e o arquivo novo é relido e conferido
+  antes de entrar no projeto. O inspetor diz de que captura ele veio e o trecho.
+- **O projeto acompanha:** os traços, as vistas, os cursores, as anotações e os painéis das figuras passam para o tempo
+  novo, que começa em 0 s. As anotações de fora do trecho são listadas antes de gravar. Numa vista com traços de outras
+  capturas, o tempo dela fica, e o traço recortado anda para o lugar em que estava.
+- **O Desfazer** volta à captura inteira, com o que saiu.
+- **O original** fica onde está. "Mandar o original para a lixeira" é uma opção à parte, desmarcada, e não vale para uma
+  captura que outra fonte do projeto usa, para a de um pacote nem para o exemplo.
+
 ## As figuras {#figuras}
 
 Sem figura, a página diz o passo seguinte e as propriedades ficam apagadas até ela existir: sem gráfico nenhum no

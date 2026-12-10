@@ -60,6 +60,7 @@ CAMADAS = {
     "modos": 3,
     "aliasing": 3,
     "importacao": 3,
+    "recorte": 3,
     # 4 -- "api": a fachada sem argparse que a interface gráfica usa (acima da aplicação: ela expõe o aliasing)
     "api": 4,
     "escrita_perfil": 4,

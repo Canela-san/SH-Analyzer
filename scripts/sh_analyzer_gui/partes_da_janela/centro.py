@@ -103,6 +103,7 @@ class CentroDaJanela:
         self.vistas.currentChanged.connect(self._acoes_da_vista)
         self.acoes["figura_da_vista"].setEnabled(False)
         self.acoes["exportar_dados"].setEnabled(False)
+        self.acoes["recortar"].setEnabled(False)
 
         abrir = Botao(self.tr("Abrir captura…"), "primario", "pasta")
         abrir.setObjectName("botao_abrir_central")
@@ -165,6 +166,7 @@ class CentroDaJanela:
         vista = self.vista_ativa() if getattr(self, "area", None) is not None else None
         self.acoes["figura_da_vista"].setEnabled(vista is not None and vista.tipo in TIPOS_COM_FIGURA)
         self.acoes["exportar_dados"].setEnabled(vista is not None and vista.tipo != "sonda")
+        self.acoes["recortar"].setEnabled(vista is not None and vista.tipo == "tempo")
 
     def _atualizar_centro(self: JanelaPrincipal, _indice: int = -1) -> None:
         """As abas, ou o estado vazio sem nenhuma (também chamado ao fechar a janela, quando as abas saem)."""

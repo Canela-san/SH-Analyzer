@@ -38,6 +38,7 @@ CAMINHOS = {
     "disposicao": "M4 4h16v16H4z M12 4v16",
     "grade": "M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z",
     "baixar": "M12 4v11 M7 10l5 5 5-5 M5 20h14",
+    "recortar": "M7 3v14h14 M3 7h14v14",
     "enviar": "M12 20V9 M7 14l5-5 5 5 M5 4h14",
     "play": "M7 4l13 8-13 8z",
     "stop": "M6 6h12v12H6z",

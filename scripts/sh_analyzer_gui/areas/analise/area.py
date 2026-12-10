@@ -104,6 +104,7 @@ class AreaDeAnalise(QObject):
         self.status_fonte, self.status_integridade, self.abas = status_fonte, status_integridade, abas
         self.projeto: Projeto | None = None
         self.dialogo_de_dados: DialogoDeExportarDados | None = None
+        self.dialogo_de_recortar = None
         self._pedido_de_dados: PedidoDeDados | None = None  # o último: o diálogo abre com ele
         self._pasta_dos_dados: Path | None = None
         self.fonte_ativa: FonteDoProjeto | None = None
@@ -381,6 +382,7 @@ class AreaDeAnalise(QObject):
         widget.semRegiao.connect(self._sem_regiao)
         widget.divisoesMudaram.connect(self._divisoes_mudaram)
         widget.abrirCapturaPedida.connect(lambda: self.janela.acoes["abrir"].trigger())
+        widget.recortarPedido.connect(lambda v=vista: self.recortar(v))
         self.abas.insertTab(i, widget, icone("onda", aparencia().tema.texto2), vista.nome)
         self._por_botao_de_fechar(i, widget)
         self.abas.setCurrentIndex(i)
@@ -797,6 +799,12 @@ class AreaDeAnalise(QObject):
             pesada=True,
             ao_terminar=lambda tarefa: self._dados_exportados(tarefa, coleta),
         )
+
+    def recortar(self, vista: Vista | None = None):
+        """ "Recortar neste trecho…" (DAD-01): ``areas/analise/recortar.py``."""
+        from .recortar import abrir_o_dialogo
+
+        return abrir_o_dialogo(self, vista)
 
     def gerar_relatorio(self, caminho: Path | None = None, *, notas: str = ""):
         """O relatório da captura (HTML ou PDF) dos traços da vista de tempo: ``areas/analise/relatorio.py``."""

@@ -26,6 +26,9 @@ from typing import Any
 N = 8
 TAMANHO_DA_PARTE_FIXA = 1024  # até a v8, o cabeçalho inteiro; desde a v9, os campos da v8
 VERSAO_MAIS_NOVA = 9
+TAMANHO_DA_V9 = 4096
+POSICAO_DA_EDICAO = 2048
+TAMANHO_DA_EDICAO = 2048
 
 
 @dataclass(frozen=True)
@@ -155,6 +158,12 @@ RESERVA_V9 = (
 """O começo da reserva da v9, logo depois da extensão: campos que entram sem mudar a versão (um leitor que não os
 conhece os vê zerados, e zero é o que o ler_adc grava)."""
 
+EDICAO_V9 = (
+    Campo("edicoes", f"{TAMANHO_DA_EDICAO}s", "o que o computador fez com a captura (o recorte), em JSON", desde=9),
+)
+"""O resto da reserva, do byte 2048 ao fim. O ``ler_adc`` o deixa zerado: só o computador escreve aqui, num arquivo que
+saiu de outro (``recorte.py``)."""
+
 
 # ---------------------------------------------------------------------------------------------------- o formato
 def formato(campos: Sequence[Campo]) -> str:
@@ -220,11 +229,15 @@ def escrever(campos: Sequence[Campo], valores: Mapping[str, Any]) -> bytes:
 
 
 __all__ = [
+    "EDICAO_V9",
     "EXTENSAO_V9",
     "LEIAUTES",
     "N",
+    "POSICAO_DA_EDICAO",
     "RESERVA_V9",
+    "TAMANHO_DA_EDICAO",
     "TAMANHO_DA_PARTE_FIXA",
+    "TAMANHO_DA_V9",
     "VERSAO_MAIS_NOVA",
     "Campo",
     "achatar",

@@ -11,10 +11,11 @@ a linha de comando, o ganho declarado e o sinal medido em cada canal.
 Depende de: ``constantes``, ``erros``. Quem o consome: ``contexto``,
 ``hdf5``, ``modos``, ``calibracao_sonda``, ``cli_medir_captura``."""
 
+import json
 import logging
 import struct
 import zlib
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -213,6 +214,9 @@ class CabecalhoArquivo:
     # [v9, 16/11/2026, a reserva] A saída contínua que caiu: o fim (os campos [final]) foi escrito pelo computador, com
     # o que chegou; os contadores da PRU são os da última linha de progresso recebida.
     fim_pelo_computador: bool = False
+    # [v9, 10/12/2026, a reserva] O que o computador fez para este arquivo sair de outro (o recorte), em JSON; "" numa
+    # captura como o ler_adc a gravou. Ver a propriedade edicoes.
+    edicoes_json: str = ""
     kernel: str = ""
     sistema_operacional: str = ""
     placa: str = ""
@@ -246,6 +250,15 @@ class CabecalhoArquivo:
         if folga is None or not self._folga_publicada:
             return None
         return bool(self.amostras_atrasadas == 0 and folga < self.sample_period_ticks)
+
+    @property
+    def edicoes(self) -> tuple[dict[str, Any], ...]:
+        """As edições do arquivo, da mais antiga à mais nova (``recorte.Edicao``); vazia numa captura original."""
+        try:
+            lidas = json.loads(self.edicoes_json or "[]")
+        except ValueError:
+            return ()
+        return tuple(e for e in lidas if isinstance(e, dict)) if isinstance(lidas, list) else ()
 
     @property
     def spi_rapido(self) -> bool:
@@ -368,6 +381,8 @@ class CabecalhoArquivo:
         attrs["pior_bloco_ms"] = -1 if self.pior_bloco_ms is None else self.pior_bloco_ms
         attrs["duracao_monotonica_s"] = -1.0 if self.duracao_monotonica_s is None else self.duracao_monotonica_s
         attrs["fim_pelo_computador"] = self.fim_pelo_computador
+        if self.edicoes_json:
+            attrs["edicoes"] = self.edicoes_json
         if self.amostras_saturadas_por_canal:
             attrs["codigo_minimo_por_canal"] = np.array(self.codigo_minimo_por_canal, dtype=np.uint16)
             attrs["codigo_maximo_por_canal"] = np.array(self.codigo_maximo_por_canal, dtype=np.uint16)
@@ -598,9 +613,10 @@ def ler_cabecalho(caminho: Path) -> CabecalhoArquivo | None:
 
 
 def interpretar_cabecalho(bruto: bytes, origem: object) -> CabecalhoArquivo | None:
-    """O que :func:`ler_cabecalho` faz, sobre os bytes do cabeçalho já lidos: os do começo de um ``.bin``, ou o
+    """O que :func:`ler_cabecalho` faz, sobre os bytes do cabeçalho já lidos (os que sobram não contam): os do começo de um ``.bin``, ou o
     ``/cabecalho_bruto`` de um ``.h5`` do ``--export-hdf5``. ``origem`` só entra nas mensagens."""
-    return _interpretar(bytes(bruto), _tamanho_total(bruto[:CABECALHO_TAMANHO_TOTAL], origem), origem)
+    tamanho = _tamanho_total(bruto[:CABECALHO_TAMANHO_TOTAL], origem)
+    return _interpretar(bytes(bruto[:tamanho]), tamanho, origem)  # só o cabeçalho entra no CRC dele
 
 
 def _tamanho_total(parte_fixa: bytes, origem: object) -> int:
@@ -734,28 +750,48 @@ def _campos_da_v9(bruto: bytes, k: int, blocos_gravados: int) -> dict[str, Any]:
         campos = _campos_da_extensao(shan.ler(shan.EXTENSAO_V9, bruto, CABECALHO_TAMANHO_TOTAL), k, blocos_gravados > 0)
     if len(bruto) >= _OFFSET_RESERVA_V9 + struct.calcsize(_FORMATO_RESERVA_V9):
         campos["fim_pelo_computador"] = shan.ler(shan.RESERVA_V9, bruto, _OFFSET_RESERVA_V9)["fim_pelo_computador"] == 1
+    if len(bruto) >= shan.POSICAO_DA_EDICAO + shan.TAMANHO_DA_EDICAO:
+        campos["edicoes_json"] = _texto(shan.ler(shan.EDICAO_V9, bruto, shan.POSICAO_DA_EDICAO)["edicoes"])
     return campos
 
 
 def reescrever_campos(
     bruto: bytes, *, fixa: dict | None = None, extensao: dict | None = None, reserva: dict | None = None
 ) -> bytes:
-    """Os bytes de um cabeçalho v9 com campos trocados e o CRC do cabeçalho refeito (o campo zerado no cálculo, como no
-    ler_adc). Os campos têm os nomes da struct do ``ler_adc.c`` (formato_shan: os da v8, a extensão e a reserva); um de
-    vários valores (os por canal) recebe uma sequência, e o que faltar até o tamanho dele fica zerado, como o
-    ``ler_adc`` deixa os canais que não usa. ``ValueError`` num cabeçalho que não é v9 ou num nome que não existe."""
-    novo = bytearray(bruto)
-    if len(novo) < CABECALHO_TAMANHO_V9 or novo[:4] != CABECALHO_MAGIC or struct.unpack_from("<I", novo, 4)[0] < 9:
+    """:func:`refazer_cabecalho` de um cabeçalho v9; ``ValueError`` num de outra versão."""
+    if len(bruto) < CABECALHO_TAMANHO_V9 or bruto[:4] != CABECALHO_MAGIC or struct.unpack_from("<I", bruto, 4)[0] < 9:
         raise ValueError("reescrever_campos: o cabeçalho não é v9 (4096 bytes, magic SHAN)")
-    tamanho = struct.unpack_from("<I", novo, 8)[0]
+    return refazer_cabecalho(bruto, fixa=fixa, extensao=extensao, reserva=reserva)
+
+
+def refazer_cabecalho(
+    bruto: bytes,
+    *,
+    fixa: dict | None = None,
+    extensao: dict | None = None,
+    reserva: dict | None = None,
+    edicao: dict | None = None,
+) -> bytes:
+    """Os bytes de um cabeçalho (de qualquer versão) com campos trocados e o CRC do cabeçalho refeito (o campo zerado no
+    cálculo, como no ler_adc). Os campos têm os nomes da struct do ``ler_adc.c`` (formato_shan: os da versão, a extensão,
+    a reserva e a edição); um de vários valores (os por canal) recebe uma sequência, e o que faltar até o tamanho dele
+    fica zerado, como o ``ler_adc`` deixa os canais que não usa. ``ValueError`` num nome que não existe, e nos campos da
+    v9 de um cabeçalho de antes dela."""
+    novo = bytearray(bruto)
+    (versao,) = struct.unpack_from("<I", novo, 4)
+    tamanho = struct.unpack_from("<I", novo, 8)[0] if versao >= 9 else CABECALHO_TAMANHO_TOTAL
+    leiaute = shan.leiaute(versao)
     partes = (
-        (fixa, shan.LEIAUTES[8], 0),
+        (fixa, leiaute, 0),
         (extensao, shan.EXTENSAO_V9, CABECALHO_TAMANHO_TOTAL),
         (reserva, shan.RESERVA_V9, _OFFSET_RESERVA_V9),
+        (edicao, shan.EDICAO_V9, shan.POSICAO_DA_EDICAO),
     )
     for novos, campos, inicio in partes:
         if not novos:
             continue
+        if inicio and versao < 9:
+            raise ValueError(f"reescrever_campos: a v{versao} não tem a extensão")
         valores = shan.ler(campos, novo, inicio)
         for nome, valor in novos.items():
             if nome not in valores:
@@ -766,8 +802,9 @@ def reescrever_campos(
         except ValueError as erro:
             raise ValueError(f"reescrever_campos: {erro}") from None
         struct.pack_into(shan.formato(campos), novo, inicio, *planos)
-    struct.pack_into("<I", novo, _OFFSET_HEADER_CRC32_V8, 0)
-    struct.pack_into("<I", novo, _OFFSET_HEADER_CRC32_V8, zlib.crc32(bytes(novo[:tamanho])))
+    posicao_do_crc = shan.posicao(leiaute, "header_crc32")
+    struct.pack_into("<I", novo, posicao_do_crc, 0)
+    struct.pack_into("<I", novo, posicao_do_crc, zlib.crc32(bytes(novo[:tamanho])))
     return bytes(novo)
 
 
@@ -859,6 +896,21 @@ def _campos_do_sistema(v: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def descrever_edicoes(edicoes: Sequence[Mapping[str, Any]], traduzir: Callable[[str], str] = _o_mesmo) -> list[str]:
+    """Uma frase para cada edição de uma captura que saiu de outra; vazia numa original."""
+    frases = []
+    for e in edicoes:
+        if e.get("operacao") == "recorte":
+            frases.append(
+                traduzir("Recorte de {}: de {} a {} s. Os contadores da PRU são os da captura inteira.").format(
+                    e.get("origem", "?"), f"{e.get('inicio_s', 0):.9g}", f"{e.get('fim_s', 0):.9g}"
+                )
+            )
+        else:
+            frases.append(str(e.get("operacao", "?")))
+    return frases
+
+
 _INFO, _AVISO = logging.INFO, logging.WARNING
 _Linhas = list[tuple[int, str]]
 
@@ -893,6 +945,7 @@ def _resumo_da_origem(c: CabecalhoArquivo) -> _Linhas:
                 "que chegou inteiro (os contadores da PRU são os da última linha de progresso recebida)",
             )
         )
+    linhas += [(_INFO, f"  {linha}") for linha in descrever_edicoes(c.edicoes)]
     if c.titulo:
         linhas.append((_INFO, f"  Título: {c.titulo}"))
     if c.descricao:

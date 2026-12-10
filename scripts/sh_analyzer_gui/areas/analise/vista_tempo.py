@@ -86,6 +86,7 @@ class VistaDeTempo(
     semRegiao = Signal()  # nenhum traço desenhado: nada a medir
     tempoMudou = Signal(float, float)  # a janela de tempo (s), a cada passo do zoom e do pan (a grade)
     abrirCapturaPedida = Signal()  # o botão do estado vazio
+    recortarPedido = Signal()  # "Recortar neste trecho…", na barra e no menu
     miraMudou = Signal(float)  # o instante sob o mouse (s; NaN: o mouse saiu): a mira ligada
     divisoesMudaram = Signal(str)  # a escala por divisão ("50 ms/div · 100 V/div"): a das Medidas
 
@@ -213,6 +214,7 @@ class VistaDeTempo(
         vista.tracoSaiu.connect(self._estrutura_mudou)
         vista.tracoMudou.connect(self._traco_mudou)
         vista.mudou.connect(self._vista_mudou)
+        projeto.tempoAndou.connect(self._tempo_andou)
         selecao.mudou.connect(self._selecao_mudou)
         aparencia().mudou.connect(self._tema_mudou)
         self._tema_mudou(aparencia().tema)

@@ -28,6 +28,7 @@ from ....tema.tokens import cor_do_traco
 from .comuns import MAXIMO_DO_HISTORICO
 
 if TYPE_CHECKING:
+    from ....dados.recorte import TrechoRecortado
     from ..vista_tempo import VistaDeTempo
 
 
@@ -136,6 +137,7 @@ class InteracaoDaVistaDeTempo:
     @cursores.setter
     def cursores(self: VistaDeTempo, posicoes) -> None:
         self._cursores.posicoes = None if posicoes is None else [float(p) for p in posicoes]
+        self._cursores.reposicionar()
 
     @property
     def _linhas_dos_cursores(self: VistaDeTempo) -> list[list[pg.InfiniteLine]]:
@@ -197,7 +199,10 @@ class InteracaoDaVistaDeTempo:
             self.semRegiao.emit()
 
     def _traco_mudou(self: VistaDeTempo, traco: Traco, campos) -> None:
-        if campos & {"faixa", "fonte"}:  # outra faixa, ou os dados da fonte (a captura localizada)
+        if campos & {"faixa", "fonte"}:  # outra faixa, ou os dados da fonte (a captura localizada, ou recortada)
+            if "fonte" in campos and (item := self.itens.pop(traco, None)) is not None:
+                self._tirar_item(item)  # é o desenho da outra captura
+                self._largar(traco)
             self.reconstruir()
             return
         if campos & {"unidade", "cor"}:
@@ -344,6 +349,28 @@ class InteracaoDaVistaDeTempo:
         x = float(sob.mapSceneToView(posicao).x()) if sob is not None else None
         self.mira.mostrar(x, sob, caixas)
         self.miraMudou.emit(math.nan if x is None else x)
+
+    def _tempo_andou(self: VistaDeTempo, vista, andar: float, trecho: TrechoRecortado | None) -> None:
+        """O recorte da captura (ou o Desfazer dele, sem o ``trecho``) andou ``andar`` segundos com o tempo da vista: a
+        janela, os cursores e o histórico do zoom andam junto, e o Y fica."""
+        if vista is not self.vista or not isValid(self):
+            return
+        janela, ys, cursores = self.janela_de_tempo(), self.ys_das_faixas(), self.cursores
+        self.historico.clear()
+        if cursores is not None:
+            self.cursores = trecho.cursores(cursores, andar) if trecho is not None else [c + andar for c in cursores]
+        if janela is not None:
+            nova = trecho.janela(janela, andar) if trecho is not None else (janela[0] + andar, janela[1] + andar)
+            principal, escalas = self._faixa_principal(), [f.escalas for f in self.faixas.values()]
+            if principal is not None:  # já, mesmo sem os dados: a vista não mostra o tempo antigo enquanto eles chegam
+                for e in escalas:
+                    e.segurar_o_tempo(True)
+                principal.getViewBox().setXRange(*nova, padding=0)
+                for e in escalas:
+                    e.segurar_o_tempo(False)
+                    e.andar_no_tempo(andar)
+            self.mostrar_tempo(*nova)
+            self.mostrar_ys(ys)
 
     def _registrar_no_historico(self: VistaDeTempo) -> None:
         janela = self.janela_de_tempo()

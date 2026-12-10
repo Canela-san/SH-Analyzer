@@ -1064,10 +1064,14 @@ class AnotacoesDaVista(QObject):
         self._submenus = getattr(self, "_submenus", [])[-8:] + [menu]
         return menu
 
-    def menu(self, caixa, faixa: int, x: float, y: float, regiao, posicao_na_tela) -> None:
+    def menu(self, caixa, faixa: int, x: float, y: float, regiao, posicao_na_tela, da_vista=()) -> None:
+        """O menu do clique direito; ``da_vista``: as ações da vista que vão no fim dele."""
         menu = QMenu(self.parent())
         for a in self.acoes(caixa, faixa, x, y, regiao, menu):
             menu.addAction(a)
+        if da_vista:
+            menu.addSeparator()
+            menu.addActions(list(da_vista))
         menu.exec(posicao_na_tela)
 
     def _com_texto(self, a: Anotacao, *, vazio: bool = False) -> None:

@@ -21,6 +21,8 @@ from PySide6.QtGui import QUndoCommand
 from .. import idioma
 from ..dados.figura import Figura
 from ..dados.projeto import ModeloDeCaptura
+from ..dados.receita import ReceitaDoTraco
+from ..dados.recorte import TrechoRecortado
 from .objetos import FonteDoProjeto, Projeto, Traco, Vista
 from .persistencia import descrever_vista
 
@@ -331,6 +333,59 @@ class TrocarFonte(QUndoCommand):
 
     def undo(self) -> None:
         self._trocar(self.nova, self.antiga)
+
+
+class Recortar(QUndoCommand):
+    """A captura ``antiga`` dá lugar a um trecho dela (``nova``, já gravada e aberta): os traços passam para a nova, e o
+    tempo das vistas anda junto (``dados/recorte.py``). O Desfazer volta à captura inteira, com o que saiu.
+
+    Quem desenha ouve o ``Projeto.tempoAndou`` para andar com a janela e os cursores, que não são do modelo."""
+
+    def __init__(self, projeto: Projeto, antiga: FonteDoProjeto, nova: FonteDoProjeto, trecho: TrechoRecortado):
+        super().__init__(_t("Recortar {}").format(antiga.nome))
+        if (trecho.de, trecho.para) != (antiga.id, nova.id):
+            raise ValueError("o trecho recortado é de outra captura")
+        self.projeto, self.antiga, self.nova, self.trecho = projeto, antiga, nova, trecho
+        self.andares = {
+            v.id: trecho.andar(t.receita.fonte for t in v.tracos) for v in projeto.vistas if v.tipo == "tempo"
+        }
+        self.tracos: list[tuple[Traco, ReceitaDoTraco, ReceitaDoTraco]] = []
+        self.anotacoes: list[tuple[Vista, tuple, tuple]] = []
+        for vista in projeto.vistas:
+            andar = self.andares.get(vista.id, 0.0)
+            self.tracos += [
+                (t, t.receita, trecho.receita(t.receita, andar)) for t in vista.tracos if t.receita.fonte == antiga.id
+            ]
+            if andar:
+                self.anotacoes.append((vista, vista.anotacoes, trecho.anotacoes(vista.anotacoes, andar)))
+        salvas = {v.id: descrever_vista(v) for v in projeto.vistas}
+        self.figuras = _trocas_de_figuras(projeto, lambda p: trecho.painel(p, salvas, self.andares))
+
+    def esquecer_o_original(self, ausente: FonteDoProjeto) -> None:
+        """O arquivo da captura inteira foi para a lixeira: o Desfazer a devolve como ausente (localizável), e nada mais
+        segura os dados dela."""
+        if ausente.id != self.antiga.id:
+            raise ValueError("a ausente precisa do id da captura que saiu")
+        self.antiga = ausente
+
+    def _trocar(self, sai: FonteDoProjeto, entra: FonteDoProjeto, *, desfazer: bool) -> None:
+        indice = self.projeto.fontes.index(sai)
+        self.projeto._inserir_fonte(entra, indice)
+        for traco, antes, depois in self.tracos:
+            traco._definir(antes if desfazer else depois)
+        for vista, antes, depois in self.anotacoes:
+            vista._definir_anotacoes(antes if desfazer else depois)
+        _trocar(self.projeto, self.figuras, desfazer=desfazer)
+        self.projeto._retirar_fonte(sai)
+        for vista in self.projeto.vistas:
+            if andar := self.andares.get(vista.id):
+                self.projeto.tempoAndou.emit(vista, -andar if desfazer else andar, None if desfazer else self.trecho)
+
+    def redo(self) -> None:
+        self._trocar(self.antiga, self.nova, desfazer=False)
+
+    def undo(self) -> None:
+        self._trocar(self.nova, self.antiga, desfazer=True)
 
 
 class RemoverFonte(QUndoCommand):

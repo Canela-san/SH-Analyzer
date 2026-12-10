@@ -97,9 +97,8 @@ class DesenhoDaVistaDeTempo:
                 faixa.hideAxis("bottom")
                 faixa.rotulo_x = None
         for numero, faixa in self.faixas.items():
-            faixa.escalas.definir_itens(
-                {t: self.itens[t] for t in tracos if self.faixa_de(t) == numero and t in self.itens}
-            )
+            dela = [t for t in tracos if self.faixa_de(t) == numero]
+            faixa.escalas.definir_itens({t: self.itens[t] for t in dela if t in self.itens}, dela)
         self._rotular_faixas()
         self._converter_o_tempo()
 

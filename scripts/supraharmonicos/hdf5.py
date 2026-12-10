@@ -12,10 +12,12 @@ de amostras: cada coisa é um atributo ou um dataset à parte.
 Depende de: ``amostras``, ``canais``, ``cabecalho``, ``constantes``, ``erros``, ``sonda``."""
 
 import hashlib
+import json
 import logging
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import numpy as np
 
@@ -314,6 +316,42 @@ class ConteudoHdf5:
     versao_codigo: str | None
     taxa_total_hz: float | None = None  # a taxa gravada (os dados importados, importacao.gravar_como_captura)
     importado_de: str | None = None  # a origem dos dados importados (osciloscópio, WAV, COMTRADE...)
+    edicoes: tuple[dict[str, Any], ...] = ()  # o que o computador fez para ele sair de outro (recorte.py)
+
+
+def escrever_codigos_hdf5(
+    caminho: Path,
+    blocos: Iterable[np.ndarray],
+    linhas: int,
+    canais: int,
+    tipo: np.dtype,
+    atributos: Mapping[str, Any],
+    *,
+    cabecalho_bruto: bytes | None = None,
+    copiar_de: Path | None = None,
+) -> None:
+    """Um ``.h5`` no leiaute de :func:`exportar_hdf5` com os códigos dos ``blocos`` (intercalados, em quadros inteiros),
+    que :func:`ler_hdf5` lê. ``copiar_de``: outro ``.h5`` destes, de onde vêm os atributos que ``atributos`` não diz e
+    os perfis de sonda."""
+    import h5py
+
+    with h5py.File(caminho, "w") as f5:
+        if copiar_de is not None:
+            with h5py.File(copiar_de, "r") as outro:
+                for nome, valor in outro.attrs.items():
+                    f5.attrs[nome] = valor
+                if "sondas" in outro:
+                    outro.copy("sondas", f5)
+        for nome, valor in atributos.items():
+            f5.attrs[nome] = valor
+        if cabecalho_bruto is not None:
+            f5.create_dataset("cabecalho_bruto", data=np.frombuffer(cabecalho_bruto, dtype=np.uint8))
+        dados = f5.create_dataset("amostras", shape=(linhas, canais), dtype=tipo, chunks=True)
+        linha = 0
+        for bloco in blocos:
+            quadros = bloco.reshape(-1, canais)
+            dados[linha : linha + len(quadros)] = quadros
+            linha += len(quadros)
 
 
 def ler_cabecalho_bruto(caminho: Path) -> bytes | None:
@@ -383,6 +421,7 @@ def ler_hdf5(caminho: Path, *, limite_bytes: int = LIMITE_DO_HDF5_EM_MEMORIA) ->
                 versao_codigo=str(attrs["versao_codigo"]) if "versao_codigo" in attrs else None,
                 taxa_total_hz=float(cast(float, attrs["taxa_total_hz"])) if "taxa_total_hz" in attrs else None,
                 importado_de=str(attrs["importado_de"]) if "importado_de" in attrs else None,
+                edicoes=tuple(json.loads(str(attrs["edicoes"]))) if "edicoes" in attrs else (),
             )
     except FileNotFoundError:
         raise ErroSHAN(f"arquivo '{caminho}' não encontrado.") from None

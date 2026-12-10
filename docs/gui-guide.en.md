@@ -383,6 +383,23 @@ each one, and which profile each channel uses. The probe correction goes into a 
 view, by cross-correlation or by the zero crossings, in the stretch between the cursors or in the visible window, and
 applies the time shift that aligns them (in one undo step).
 
+## Crop the capture {#recortar}
+
+One hour at 400 kS/s takes 2.9 GB; ten seconds of it, 8 MB. **Crop to this section…** (the button in the time view's
+bar, under More when it does not fit; a right click on the plot; the palette) saves only the section to a new capture and
+puts it in place of the old one in the project.
+
+- **The section:** between the cursors, the visible window or two typed times. The dialog shows the duration, the samples
+  and the size, before and after, and the name of the new file.
+- **Lossless:** the ADC codes are copied as they are, with every channel, and the new file is read back and checked before
+  it enters the project. The inspector says which capture it came from, and the section.
+- **The project follows:** the traces, the views, the cursors, the annotations and the figure panels move to the new
+  time, which starts at 0 s. The annotations outside the section are listed before saving. In a view with traces from
+  other captures, the view's time stays, and the cropped trace moves to where it was.
+- **Undo** goes back to the whole capture, with what had left.
+- **The original** stays where it is. "Move the original to the trash" is a separate option, unchecked, and is not
+  offered for a capture that another source of the project uses, for one from a package or for the sample.
+
 ## Figures {#figuras}
 
 Without a figure, the page tells the next step and the properties stay greyed out until it exists: with no graph in

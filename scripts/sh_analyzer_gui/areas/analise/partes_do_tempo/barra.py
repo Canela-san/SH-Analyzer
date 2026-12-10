@@ -31,7 +31,8 @@ if TYPE_CHECKING:
 class BarraDaVistaDeTempo:
     def _menu(self: VistaDeTempo, caixa, x: float, y: float, posicao) -> None:
         regiao = self._cursores.regiao()
-        self.anotacoes.menu(caixa, self.numero_da_caixa(caixa), x, y, regiao, posicao)
+        da_vista = [self.acao_recortar] if self.itens else []
+        self.anotacoes.menu(caixa, self.numero_da_caixa(caixa), x, y, regiao, posicao, da_vista)
 
     # ------------------------------------------------------------------ a barra da vista
 
@@ -85,6 +86,12 @@ class BarraDaVistaDeTempo:
         ):
             acao.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
             self.addAction(acao)
+        self.acao_recortar = QAction(self.tr("Recortar neste trecho…"), self)
+        self.acao_recortar.setToolTip(
+            self.tr("Recortar neste trecho: uma captura nova só com ele, sem perda, no lugar desta")
+        )
+        self.acao_recortar.triggered.connect(self.recortarPedido)
+        IconeDoTema(self.acao_recortar, "recortar")
         IconeDoTema(self.acao_ajustar, "expandir")
         IconeDoTema(self.acao_voltar, "desfazer")
         IconeDoTema(self.acao_caixa, "zoom", papel_ligado="acento")
@@ -123,6 +130,7 @@ class BarraDaVistaDeTempo:
             self._barra.adicionar_ferramenta(acao, nome, menu=menu)
         for acao, nome in ((self.acao_destravar, "destravar"), (self.acao_igualar, "igualar")):
             self._barra.adicionar_ferramenta(acao, nome, com_texto=False)
+        self._barra.adicionar_ferramenta(self.acao_recortar, "recortar", com_texto=False)
         self._barra.adicionar_ajuda("tempo")
 
     @property

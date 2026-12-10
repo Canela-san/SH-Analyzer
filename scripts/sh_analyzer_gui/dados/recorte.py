@@ -1,0 +1,132 @@
+"""O recorte de uma captura no projeto (DAD-01 do docs/master-plan.md), sem Qt: o que anda no tempo quando a captura
+inteira dá lugar a um trecho dela. A gravação é a da ``supraharmonicos.api`` (``recortar_captura``).
+
+O tempo 0 da captura nova é o começo do trecho. **Uma vista só com traços dela** anda junto: o que estava em 1 805 s passa
+para 5 s, com a janela, os cursores e as anotações. **Uma vista com traços de outras capturas** fica como está, porque as
+outras não mudaram: ali, quem anda é o traço recortado, no deslocamento dele. Nos dois casos, o que se via continua na
+tela, e os traços continuam alinhados.
+
+Uma anotação inteira fora do trecho não tem mais o que apontar: ela sai da vista (o Desfazer a devolve), e o diálogo a
+lista antes."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, replace
+from pathlib import Path
+
+from .anotacoes import Anotacao
+from .figura import Painel
+from .projeto import VistaSalva
+from .receita import ReceitaDoTraco
+
+VISTAS_NO_TEMPO = ("tempo", "bandas", "espectrograma", "eventos", "qualidade")
+"""Os tipos de vista com o eixo x no tempo da captura (os limites de um painel delas são em segundos)."""
+
+
+@dataclass(frozen=True)
+class TrechoRecortado:
+    """A fonte que saiu, a que entrou, e o começo e a duração do trecho (s, no tempo da que saiu)."""
+
+    de: str
+    para: str
+    inicio_s: float
+    duracao_s: float
+
+    def andar(self, fontes: Iterable[str]) -> float:
+        """Quanto anda (s) uma vista com traços dessas ``fontes``: só a que tem todos da captura recortada anda."""
+        return -self.inicio_s if set(fontes) == {self.de} else 0.0
+
+    def receita(self, receita: ReceitaDoTraco, andar: float) -> ReceitaDoTraco:
+        """A receita de um traço numa vista que andou ``andar``."""
+        if receita.fonte != self.de:
+            return receita
+        anda = self.inicio_s + andar  # 0 numa vista que andou inteira: o deslocamento fica exato
+        return replace(receita, fonte=self.para, deslocamento_s=receita.deslocamento_s + anda)
+
+    def anotacao(self, a: Anotacao, andar: float) -> Anotacao | None:
+        """A anotação numa vista que andou ``andar``; ``None`` se ela ficou inteira fora do trecho."""
+        if not andar:
+            return a
+        andou = a.movida(andar)
+        if a.tipo == "nivel":  # uma linha na horizontal: o x é só o do texto
+            return andou
+        x0, x1, _y0, _y1 = andou.limites()
+        return None if x1 < 0 or x0 > self.duracao_s else andou
+
+    def anotacoes(self, anotacoes: Iterable[Anotacao], andar: float) -> tuple[Anotacao, ...]:
+        return tuple(nova for a in anotacoes if (nova := self.anotacao(a, andar)) is not None)
+
+    def de_fora(self, anotacoes: Iterable[Anotacao], andar: float) -> tuple[Anotacao, ...]:
+        """As anotações que saem com o recorte."""
+        return tuple(a for a in anotacoes if self.anotacao(a, andar) is None)
+
+    def janela(self, janela: tuple[float, float], andar: float) -> tuple[float, float]:
+        """A janela de uma vista que andou ``andar``, cortada na captura nova; sem nada dela, a captura nova inteira."""
+        if not andar:
+            return janela
+        a, b = max(0.0, janela[0] + andar), min(self.duracao_s, janela[1] + andar)
+        return (a, b) if b > a else (0.0, self.duracao_s)
+
+    def cursores(self, cursores: Iterable[float], andar: float) -> list[float]:
+        """Os cursores de uma vista que andou ``andar``; os de fora do trecho vão para a ponta mais perto."""
+        if not andar:
+            return list(cursores)
+        return [min(self.duracao_s, max(0.0, c + andar)) for c in cursores]
+
+    def painel(self, painel: Painel, vistas: Mapping[str, VistaSalva], andares: Mapping[str, float]) -> Painel:
+        """Um painel de figura: os limites do x e o detalhe ampliado andam com a vista; a cópia congelada anda como uma
+        vista à parte. ``andares``: quanto andou cada vista do projeto."""
+        congelado = painel.congelado
+        if congelado is not None:
+            fontes = [t.receita.fonte for t in congelado.tracos]
+            if self.de not in fontes:
+                return painel
+            andar = self.andar(fontes) if congelado.tipo == "tempo" else 0.0
+            congelado = replace(
+                congelado,
+                tracos=tuple(replace(t, receita=self.receita(t.receita, andar)) for t in congelado.tracos),
+                anotacoes=self.anotacoes(congelado.anotacoes, andar),
+            )
+            painel = replace(painel, congelado=congelado)
+        else:
+            vista = vistas.get(painel.vista or "")
+            if vista is None or vista.tipo not in VISTAS_NO_TEMPO:
+                return painel
+            andar = andares.get(vista_do_tempo(vista, vistas), 0.0)
+        if not andar:
+            return painel
+        x, inset = painel.limites_x, painel.inset
+        if inset is not None:
+            inset = replace(inset, limites_x=(inset.limites_x[0] + andar, inset.limites_x[1] + andar))
+        return replace(painel, limites_x=None if x is None else (x[0] + andar, x[1] + andar), inset=inset)
+
+    def painel_de_fora(self, painel: Painel) -> bool:
+        """Se o painel (já andado) mostra um trecho que não está na captura nova: ele fica sem dados."""
+        x = painel.limites_x
+        return x is not None and (x[1] <= 0 or x[0] >= self.duracao_s)
+
+
+def vista_do_tempo(vista: VistaSalva, vistas: Mapping[str, VistaSalva]) -> str:
+    """O id da vista de tempo que ``vista`` segue (ela mesma, se é a de tempo; sem uma ligada, a primeira)."""
+    if vista.tipo == "tempo":
+        return vista.id
+    ligada = vista.opcoes.get("vista_de_tempo")
+    if ligada:
+        return ligada
+    return next((v.id for v in vistas.values() if v.tipo == "tempo"), "")
+
+
+def nome_do_recorte(origem: Path, inicio_s: float, fim_s: float, extensao: str) -> Path:
+    """O arquivo sugerido, ao lado do original e sem cair num que existe: ``"c 1800-1810 s.bin"``."""
+
+    def curto(s: float) -> str:
+        return f"{s:.6f}".rstrip("0").rstrip(".")
+
+    base = f"{origem.stem} {curto(inicio_s)}-{curto(fim_s)} s"
+    nome = origem.with_name(base + extensao)
+    n = 2
+    while nome.exists():
+        nome = origem.with_name(f"{base} ({n}){extensao}")
+        n += 1
+    return nome

@@ -574,7 +574,7 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   - A FFT única de um trecho longo pede um limite (N ciclos) e avisa.
 - **Pronto quando.** Um teste de memória: as bandas e o Welch de 1 h sintética com menos de 1 GB de pico (o
   `tracemalloc` e o RSS), e o resultado igual ao de antes nos trechos que cabiam.
-- **Feito em 10/12/2026** (`HASH`): o `sinal_em_blocos.py` faz as vezes da matriz e lê cada pedaço do arquivo já em
+- **Feito em 10/12/2026** (`8782a4a`): o `sinal_em_blocos.py` faz as vezes da matriz e lê cada pedaço do arquivo já em
   volts, com a sonda e os filtros aplicados com a margem de cada um. O Welch, o espectrograma, as bandas (as de 200 ms e
   as de 10/12 ciclos), os cruzamentos da fundamental e o gráfico da linha de comando o percorrem. Até 16 M amostras, o
   trecho continua na memória.
@@ -1347,6 +1347,14 @@ Pedido do dono em 10/12/2026: de uma captura de 1 h, ficar só com os 10 s que i
 que foi feito escrito nela (a origem, o CRC dela, o intervalo e a operação), e o projeto passa a apontar para a nova.
 
 **DAD-01 — Recortar e ficar só com o trecho** · P1 · M
+- **Feito em 10/12/2026** (`HASH_DO_DAD01`). `supraharmonicos/recorte.py` copia os códigos em blocos de ciclos inteiros
+  de canais, refaz o cabeçalho (a contagem, a hora do fim, o CRC e o sinal de cada canal no trecho), relê e confere antes
+  de dar o nome final. A origem e o trecho vão na reserva da v9 (do byte 2048 ao 4095, em JSON); até a v8, na descrição.
+  Uma captura com cabeçalho sai em `.bin`; a legada, a em `.csv` e a em `.h5`, em `.h5`. O instante do início gravado pela
+  placa fica (o inspetor soma o começo do trecho), e os contadores da PRU são os da captura inteira, o que o inspetor diz.
+  Medido: 10 s de 1 h sintética a 400 kS/s em menos de 1 s e com menos de 200 MB (`test_recorte.py --desempenho`).
+  **A decisão das vistas com duas capturas:** o tempo da vista fica, e quem anda é o traço (o deslocamento dele), porque
+  mover a vista tiraria a outra captura do lugar.
 - **Por quê.** Uma hora a 400 kS/s são 1,44 G amostras (2,9 GB); 10 s são 8 MB. O `.shproj` guarda só o caminho da
   captura, então o peso está no arquivo apontado: a pirâmide, as materializações e a cópia para outro computador são
   sempre do arquivo inteiro. Hoje o trecho sai pelo Exportar dados, mas o projeto continua na captura grande.

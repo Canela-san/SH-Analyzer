@@ -26,7 +26,7 @@ ajuste, a vista que fica, o tempo ligado de outra faixa) não é um gesto: ela v
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 
 import pyqtgraph as pg
@@ -162,12 +162,13 @@ class EscalasDaCaixa(QObject):
 
     # ------------------------------------------------------------------ os traços
 
-    def definir_itens(self, itens: Mapping) -> None:
-        """Os traços da caixa (na ordem da vista) e o item de cada um. Os que ficam guardam a escala e o cadeado; os
+    def definir_itens(self, itens: Mapping, esperados: Collection = ()) -> None:
+        """Os traços da caixa (na ordem da vista) e o item de cada um; ``esperados``: os da caixa ainda sem item (os
+        dados estão chegando). Os que ficam, com item ou à espera dele, guardam a escala e o cadeado; os
         novos entram travados, na escala comum; um item novo de um traço que fica (o espectro troca o item ao mudar a
         escala da frequência) recebe a escala dele."""
         antes, self._itens = self._itens, dict(itens)
-        for traco in [t for t in self._escalas if t not in self._itens]:
+        for traco in [t for t in self._escalas if t not in self._itens and t not in esperados]:
             del self._escalas[traco]
             self._soltos.discard(traco)
         for traco, item in self._itens.items():
@@ -216,6 +217,17 @@ class EscalasDaCaixa(QObject):
             self.caixa.setXRange(e.x.na_vista(inicio), e.x.na_vista(fim), padding=0)
         return True
 
+    def segurar_o_tempo(self, segurar: bool) -> None:
+        """Enquanto seguro, uma mudança da faixa do tempo não mexe na escala de nenhum destravado."""
+        self._junto = frozenset(self._soltos) if segurar else frozenset()
+
+    def andar_no_tempo(self, andar: float) -> None:
+        """Os dados de todos os traços e a vista andaram ``andar`` (o recorte da captura): a escala própria de cada um
+        acompanha, e o traço fica no mesmo lugar em relação à vista."""
+        for traco, e in list(self._escalas.items()):
+            if not e.x.comum:
+                self._definir(traco, Escala(Afim(e.x.k, e.x.c + andar * (1.0 - e.x.k)), e.y))
+
     def limites_na_vista(self, traco, limites: tuple[float, float]) -> tuple[float, float]:
         """Os ``limites`` do Y (na unidade do traço) na unidade da vista."""
         y = self.escala(traco).y
@@ -225,7 +237,8 @@ class EscalasDaCaixa(QObject):
         if self._escalas.get(traco) == escala:
             return
         self._escalas[traco] = escala
-        _aplicar(self._itens[traco], escala)
+        if traco in self._itens:  # sem o item, a escala espera por ele
+            _aplicar(self._itens[traco], escala)
         if traco is self._referencia:
             self._conversao_do_eixo()
         self.mudou.emit(traco)
@@ -281,7 +294,7 @@ class EscalasDaCaixa(QObject):
         """A faixa da caixa mudou: os destravados (menos os que andam com o gesto) ficam no mesmo lugar da tela."""
         if antes == depois:
             return
-        for traco in [t for t in self._itens if t in self._soltos and t not in self._junto]:
+        for traco in [t for t in self._escalas if t in self._soltos and t not in self._junto]:
             e = self._escalas[traco]
             if eixo == "x":
                 self._definir(traco, Escala(e.x.acompanhando(antes, depois), e.y))

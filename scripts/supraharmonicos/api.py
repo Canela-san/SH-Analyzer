@@ -31,7 +31,8 @@ bandas de uma captura inteira) aceitam ``progresso(fração)`` e ``cancelado()``
 a correção de sonda (``aplicar_correcao_sonda``) e a carga de um perfil escolhido.
 
 Depende de: ``amostras``, ``bandas_iec``, ``cabecalho``, ``canais``, ``constantes``, ``contexto``, ``erros``,
-``espectro``, ``filtros``, ``fundamental``, ``harmonicos``, ``hdf5``, ``metricas_captura``, ``sonda``.
+``espectro``, ``filtros``, ``fundamental``, ``harmonicos``, ``hdf5``, ``metricas_captura``, ``recorte``,
+``sinal_em_blocos``, ``sonda``.
 """
 
 from __future__ import annotations
@@ -43,7 +44,9 @@ import zlib
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, fields
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -69,6 +72,7 @@ from .cabecalho import (
     conferir_consistencia_cabecalho,
     conferir_crc_das_amostras,
     contar_amostras_arquivo_bin,
+    descrever_edicoes,
     interpretar_cabecalho,
     ler_cabecalho,
 )
@@ -110,8 +114,9 @@ from .fundamental import AMOSTRAS_DA_FFT_UNICA, cruzamentos_da_fundamental, reco
 from .fundamental import SEM_CICLOS as SEM_CICLOS  # a interface reescreve as mensagens sem a f₁ (UX-01)
 from .fundamental import SEM_FUNDAMENTAL as SEM_FUNDAMENTAL
 from .harmonicos import TabelaHarmonicos, calcular_harmonicos
-from .hdf5 import ler_cabecalho_bruto, ler_hdf5
+from .hdf5 import LIMITE_DO_HDF5_EM_MEMORIA, ler_cabecalho_bruto, ler_hdf5
 from .metricas_captura import calcular_basicas
+from .recorte import Edicao, recortar_bin, recortar_hdf5
 from .sinal_em_blocos import MARGEM_MAXIMA as MARGEM_MAXIMA  # as da cadeia de transformações da interface
 from .sinal_em_blocos import Sinal, SinalEmBlocos
 from .sinal_em_blocos import margem_do_filtro as margem_do_filtro
@@ -229,6 +234,7 @@ class OrigemDoHdf5:
     trecho: tuple[int, int]
     versao_codigo: str | None
     importado_de: str | None = None  # os dados de fora (importacao): de onde vieram
+    edicoes: tuple[dict[str, Any], ...] = ()
 
 
 @dataclass(frozen=True, eq=False)
@@ -253,6 +259,19 @@ class Captura:
         """O CRC-32 que o ``ler_adc`` gravou das amostras **deste arquivo** (o ``.bin`` com o cabeçalho v9), ou None:
         o ``.h5`` traz o cabeçalho do ``.bin`` de origem, mas as amostras dele podem ser só um trecho."""
         return self.cabecalho.crc32_amostras if self.tipo == "bin" and self.cabecalho is not None else None
+
+    @property
+    def edicoes(self) -> tuple[dict[str, Any], ...]:
+        """O que foi feito para este arquivo sair de outro (``recorte.Edicao``), da mais antiga à mais nova; vazia numa
+        captura original."""
+        if self.hdf5 is not None:
+            return self.hdf5.edicoes
+        return self.cabecalho.edicoes if self.cabecalho is not None else ()
+
+    @property
+    def quadros(self) -> int:
+        """Quantas amostras cada canal tem."""
+        return len(self.amostras) // max(1, len(self.canais))
 
     def canal(self, numero: int) -> CanalDaCaptura:
         for c in self.canais:
@@ -585,7 +604,9 @@ def _abrir_hdf5(caminho: Path, formato: str | None, sondas_dir: Path | None, par
         d or g != 1.0 or conteudo.importado_de is not None
         for d, g in zip(_declarados(cab, len(canais)), conteudo.ganhos)
     ]
-    origem = OrigemDoHdf5(conteudo.arquivo_origem, conteudo.trecho, conteudo.versao_codigo, conteudo.importado_de)
+    origem = OrigemDoHdf5(
+        conteudo.arquivo_origem, conteudo.trecho, conteudo.versao_codigo, conteudo.importado_de, conteudo.edicoes
+    )
     return ctx, conteudo.amostras, formato, taxa_total, declarados, origem
 
 
@@ -653,6 +674,18 @@ def _o_mesmo(texto: str) -> str:
     return texto
 
 
+def _inicio_do_trecho(captura: Captura, cab: CabecalhoArquivo, data: Callable[[str], str] | None) -> str | None:
+    """A hora da primeira amostra de um ``.h5`` que não começa no começo da captura (o cabeçalho dele é o do ``.bin``)."""
+    taxa = cab.frequencia_pru_hz or cab.frequencia_hz
+    if captura.hdf5 is None or captura.hdf5.trecho[0] <= 0 or not taxa:
+        return None
+    try:
+        quando = datetime.fromtimestamp(cab.timestamp_unix + captura.hdf5.trecho[0] / taxa, tz=UTC).isoformat()
+    except (OverflowError, OSError, ValueError):
+        return None
+    return quando if data is None else data(quando)
+
+
 def descrever_cabecalho(
     captura: Captura,
     numero: Callable[[float, str], str] = format,
@@ -691,6 +724,7 @@ def descrever_cabecalho(
             ("Trecho exportado", traduzir("amostras brutas {} a {}").format(numero(inicio, "d"), numero(fim, "d"))),
             ("Exportado por", _talvez(captura.hdf5.versao_codigo)),
         ]
+    captura_secao += [("Edição", frase) for frase in descrever_edicoes(captura.edicoes, traduzir)]
     canais = []
     for c in captura.canais:
         sonda = traduzir(", sonda {}").format(c.sonda_id) if c.sonda_id else ""
@@ -721,6 +755,7 @@ def descrever_cabecalho(
             + ("" if cab.crc32_valido else traduzir(" (CRC do cabeçalho NÃO confere)")),
         ),
         ("Início (relógio da placa)", cab.timestamp_iso_utc if data is None else data(cab.timestamp_iso_utc)),
+        ("Início do trecho", _inicio_do_trecho(captura, cab, data)),
         ("Duração", None if duracao is None else f"{numero(duracao, '.3f')} s"),
         ("Taxa total", f"{numero(int(cab.frequencia_hz), 'd')} Hz"),
         ("Taxa medida", None if cab.taxa_medida_hz is None else f"{numero(cab.taxa_medida_hz, '.2f')} Hz"),
@@ -753,6 +788,8 @@ def cabecalho_em_dict(captura: Captura) -> dict:
     ``parametros`` informados ao abrir; num ``.h5``, também de onde ele veio (``hdf5``)."""
     cab = captura.cabecalho
     dados: dict = {"arquivo": captura.caminho.name, "tipo": captura.tipo, "formato_amostras": captura.formato}
+    if captura.edicoes:
+        dados["edicoes"] = list(captura.edicoes)
     if captura.hdf5 is not None:
         dados["hdf5"] = {
             "arquivo_origem": captura.hdf5.arquivo,
@@ -767,7 +804,8 @@ def cabecalho_em_dict(captura: Captura) -> dict:
     if cab is None:
         return dados
     for campo in fields(cab):
-        dados[campo.name] = _para_json(getattr(cab, campo.name))
+        if campo.name != "edicoes_json":  # as edições vão lidas, e não como texto
+            dados[campo.name] = _para_json(getattr(cab, campo.name))
     dados["timestamp_iso_utc"] = cab.timestamp_iso_utc
     dados["frequencia_pru_hz"] = _para_json(cab.frequencia_pru_hz)
     dados["duracao_real_segundos"] = _para_json(cab.duracao_real_segundos)
@@ -791,6 +829,134 @@ def cabecalho_para_hdf5(captura: Captura) -> tuple[dict, bytes] | None:
         with open(captura.caminho, "rb") as f:
             bruto = f.read(cab.tamanho_cabecalho)
     return atributos, bruto
+
+
+@dataclass(frozen=True)
+class PlanoDoRecorte:
+    """O que um recorte vai gravar: os quadros ``[inicio, fim)`` da captura (um quadro, uma amostra de cada canal)."""
+
+    inicio: int
+    fim: int
+    canais: int
+    taxa_hz: float  # a de cada canal
+    extensao: str  # ".bin" (com o cabeçalho) ou ".h5"
+    bytes: int
+    bytes_da_origem: int
+
+    @property
+    def quadros(self) -> int:
+        return self.fim - self.inicio
+
+    @property
+    def inicio_s(self) -> float:
+        return self.inicio / self.taxa_hz
+
+    @property
+    def fim_s(self) -> float:
+        return self.fim / self.taxa_hz
+
+    @property
+    def duracao_s(self) -> float:
+        return self.quadros / self.taxa_hz
+
+
+def planejar_recorte(captura: Captura, inicio_s: float, fim_s: float) -> PlanoDoRecorte:
+    """O recorte de ``captura`` entre dois tempos (s, desde a primeira amostra), na amostra mais perto de cada um e sem
+    passar das pontas. Levanta :class:`ErroSHAN` quando não há o que recortar."""
+    k, taxa = len(captura.canais), captura.canais[0].taxa_hz
+    inicio = max(0, round(min(inicio_s, fim_s) * taxa))
+    fim = min(captura.quadros, round(max(inicio_s, fim_s) * taxa))
+    if fim - inicio < 2:
+        raise ErroSHAN("o trecho não tem amostras da captura.")
+    if (inicio, fim) == (0, captura.quadros):
+        raise ErroSHAN("o trecho é a captura inteira.")
+    cab = captura.cabecalho
+    # O .bin guarda o cabeçalho refeito. Um cabeçalho com o CRC errado vai para o .h5 como está: refazer o CRC esconderia
+    # que ele está estragado.
+    em_bin = captura.tipo == "bin" and cab is not None and cab.crc32_valido and captura.formato == "uint16"
+    itens = (fim - inicio) * k * captura.amostras.dtype.itemsize
+    if not em_bin and itens > LIMITE_DO_HDF5_EM_MEMORIA:
+        raise ErroSHAN(
+            f"o trecho tem {itens / 1e9:.1f} GB, e sem o cabeçalho do SH-Analyzer ele sai em .h5, que só abre até "
+            f"{LIMITE_DO_HDF5_EM_MEMORIA / 1e9:.1f} GB: escolha um trecho menor."
+        )
+    tamanho = itens + (cab.tamanho_cabecalho if em_bin and cab is not None else 0)
+    try:
+        da_origem = captura.caminho.stat().st_size
+    except OSError:
+        da_origem = captura.amostras.nbytes
+    return PlanoDoRecorte(inicio, fim, k, taxa, ".bin" if em_bin else ".h5", tamanho, da_origem)
+
+
+def recortar_captura(
+    captura: Captura,
+    plano: PlanoDoRecorte,
+    destino: Path,
+    *,
+    aplicativo: str = "",
+    progresso: Callable[[float], None] | None = None,
+    cancelado: Callable[[], bool] | None = None,
+) -> Path:
+    """Grava o recorte de ``plano`` em ``destino``, com os códigos do ADC copiados bit a bit, todos os canais e a origem
+    escrita no arquivo (``recorte.py``). A captura só é lida. O arquivo sai inteiro e conferido, ou não sai: levanta
+    :class:`ErroSHAN`, ou :class:`Cancelado` se ``cancelado()`` interrompeu."""
+    destino, cab = Path(destino), captura.cabecalho
+    if destino.exists() and destino.samefile(captura.caminho):
+        raise ErroSHAN(f"'{destino.name}' é a própria captura: o recorte vai num arquivo novo.")
+    edicao = Edicao(
+        operacao="recorte",
+        origem=captura.caminho.name,
+        inicio=plano.inicio,
+        fim=plano.fim,
+        inicio_s=plano.inicio_s,
+        fim_s=plano.fim_s,
+        crc32_amostras=captura.crc32_amostras,
+        id_captura=cab.id_captura if cab is not None else "",
+        crc32_cabecalho=cab.header_crc32 if cab is not None else None,
+        em=datetime.now(UTC).astimezone().isoformat(timespec="seconds"),
+        aplicativo=aplicativo,
+    )
+    if plano.extensao == ".bin":
+        assert cab is not None  # o planejar_recorte só diz .bin com ele
+        return recortar_bin(
+            captura.caminho,
+            cab,
+            captura.amostras,
+            destino,
+            edicao,
+            taxa_hz=plano.taxa_hz,
+            progresso=progresso,
+            cancelado=cancelado,
+        )
+    ctx, k = captura.contexto, plano.canais
+    com_cabecalho = cabecalho_para_hdf5(captura)
+    base = captura.hdf5.trecho[0] if captura.hdf5 is not None else 0
+    atributos: dict[str, Any] = {
+        **(com_cabecalho[0] if com_cabecalho is not None else {"taxa_total_hz": plano.taxa_hz * k}),
+        "arquivo_origem": captura.hdf5.arquivo if captura.hdf5 is not None else captura.caminho.name,
+        "trecho_inicio_amostra_bruta": base + plano.inicio * k,
+        "trecho_fim_amostra_bruta": base + plano.fim * k,
+        "formato_amostra": captura.formato,
+        "canais_ordem": np.array([c.numero for c in captura.canais], dtype=np.uint8),
+        "faixa_v_por_canal": np.array(ctx.faixas, dtype=np.float64),
+        "ganho_por_canal": np.array(ctx.ganhos, dtype=np.float64),
+        "offset_v_por_canal": np.array(ctx.offsets, dtype=np.float64),
+        "grandeza_por_canal": np.array([c.grandeza for c in captura.canais], dtype=np.uint8),
+        "sonda_id_por_canal": np.array([c.sonda_id for c in captura.canais], dtype="S32"),
+        "correcao_sonda_aplicada_por_canal": np.zeros(k, dtype=np.uint8),
+    }
+    return recortar_hdf5(
+        captura.amostras,
+        k,
+        destino,
+        edicao,
+        atributos,
+        edicoes_antes=captura.edicoes,
+        cabecalho_bruto=com_cabecalho[1] if com_cabecalho is not None else None,
+        copiar_de=captura.caminho if captura.tipo == "h5" else None,
+        progresso=progresso,
+        cancelado=cancelado,
+    )
 
 
 def _para_json(valor):
