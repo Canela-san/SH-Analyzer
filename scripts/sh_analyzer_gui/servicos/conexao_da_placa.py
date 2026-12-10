@@ -34,6 +34,8 @@ some; na rede, ninguém responde. Aí sai ``desligou``. A queda que não vem no 
 **A primeira conexão** (:attr:`primeira_conexao`, logo depois de conectar): o que aconteceu (a impressão confirmada, a
 chave do aplicativo instalada, a senha padrão da imagem) e a pergunta do relógio, que :meth:`responder_relogio`
 lembra com a placa (``PlacaConhecida.acertar_relogio``; quem acerta o relógio é o diagnóstico, na F3.6).
+A chave do aplicativo entra na placa sempre que a conexão foi com a senha (a digitada ou a do cofre), menos onde o
+usuário desmarcou a opção (``PlacaConhecida.instalar_chave``).
 
 **A busca** (:meth:`procurar`, e :meth:`procurar_sempre` enquanto a área está à vista): a ``Descoberta`` da F3.3. A
 lista anterior fica até a próxima chegar; com uma placa conectada, a busca é mais espaçada (cada sondagem é uma
@@ -129,7 +131,7 @@ class PrimeiraConexao:
 
     host_confirmado: bool  # a impressão digital foi confirmada agora
     chave_instalada: bool | None  # True: instalada agora; False: já estava; None: não foi instalada
-    sem_a_chave: bool  # entrou com a senha, e a chave do aplicativo não ficou na placa
+    sem_a_chave: bool  # o usuário digitou a senha e não quis a chave do aplicativo na placa
     senha_padrao: bool  # entrou com a senha padrão da imagem (temppwd)
     perguntar_relogio: bool  # a placa ainda não disse se o relógio é acertado a cada conexão
     aviso_do_cofre: str = ""  # o cofre do sistema não guardou a senha (o motivo)
@@ -144,10 +146,11 @@ class _Tentativa:
     senha: str | None = field(default=None, repr=False)
     senha_do_salto: str | None = field(default=None, repr=False)
     guardar_senha: bool = False
-    instalar_chave: bool = False
+    instalar_chave: bool | None = None  # a escolha na página da senha (None: não passou por ela)
     host_confirmado: bool = False
     pedida_pelo_usuario: bool = True
     confiaveis: frozenset[str] = frozenset()  # as impressões das placas conhecidas (aceitas sem perguntar)
+    sem_chave: frozenset[str] = frozenset()  # os nºs de série das placas em que o usuário não quis a chave
     cenario: str = "normal"  # o do simulador (destino None)
 
 
@@ -420,8 +423,10 @@ class ConexaoDaPlaca(QObject):
         ):
             return  # a mesma conexão já está a caminho (um clique duplo)
         self._largar()
-        confiaveis = frozenset(p.impressao for p in preferencias.placas_conhecidas() if p.impressao)
-        self._comecar(_Tentativa(alvo, placa, confiaveis=confiaveis, cenario=cenario))
+        conhecidas = preferencias.placas_conhecidas()
+        confiaveis = frozenset(p.impressao for p in conhecidas if p.impressao)
+        sem_chave = frozenset(p.serie for p in conhecidas if p.instalar_chave is False)
+        self._comecar(_Tentativa(alvo, placa, confiaveis=confiaveis, sem_chave=sem_chave, cenario=cenario))
 
     def trocar_cenario(self, cenario: str) -> None:
         """Outro cenário no simulador: lembrado e, com o simulador conectado (ou a caminho), uma placa simulada nova
@@ -514,11 +519,12 @@ class ConexaoDaPlaca(QObject):
         conexao.ao_cair = lambda motivo: self._caiu_no_laco(conexao, motivo)
         await self._conectar_com_o_cofre(conexao, t)
         try:
-            chave_instalada = (
-                await conexao.instalar_chave() if conexao.autenticada_com == "senha" and t.instalar_chave else None
-            )
+            com_senha = conexao.autenticada_com == "senha"
+            chave_instalada = await conexao.instalar_chave() if com_senha and t.instalar_chave else None
             cliente = ClienteDoAgente(TransporteSSH(conexao))
             estado = await cliente.saude()
+            if com_senha and t.instalar_chave is None and estado.serie not in t.sem_chave:
+                chave_instalada = await self._instalar_com_o_cofre(conexao, t)
             fixada = self._hosts.chave_de(t.destino.host, t.destino.porta)
             avisos = []
             for destino, senha in ((t.destino, t.senha), (t.destino.salto, t.senha_do_salto)):
@@ -541,6 +547,18 @@ class ConexaoDaPlaca(QObject):
             aviso_do_cofre=aviso,
             senha=t.senha,
         )
+
+    async def _instalar_com_o_cofre(self, conexao: ConexaoSSH, t: _Tentativa) -> bool | None:
+        """Entrou com a senha do cofre: a chave do aplicativo não está na placa (regravada, ou a chave foi refeita), e
+        sem isto ela entraria com a senha para sempre. Uma falha aqui só vai para o registro: a conexão já funciona.
+        ``True`` se instalou agora; ``None`` se não deu ou se ela já estava (não há o que contar ao usuário)."""
+        try:
+            return await conexao.instalar_chave() or None
+        except ErroDeConexao:
+            raise
+        except ErroDaPlaca as e:
+            self._fato(t.destino, str(e))
+            return None
 
     async def _conectar_com_o_cofre(self, conexao: ConexaoSSH, t: _Tentativa) -> None:
         """Conecta; se a placa (ou o salto) recusar a chave do aplicativo e não houver senha para ela, tenta a do
@@ -685,15 +703,16 @@ class ConexaoDaPlaca(QObject):
                 )
             )
             todas = lista_de_conhecidas.lembrar(todas, serie, nome, aberta.impressao, t.destino)
+            if t.instalar_chave is not None:
+                todas = lista_de_conhecidas.definir_chave(todas, serie, t.instalar_chave)
             preferencias.mudar_placas_conhecidas(todas)
             perguntar = todas[0].acertar_relogio is None
         else:
             log.warning("a placa em %s não disse o nº de série: não fica entre as conhecidas", t.destino)
-        sem_a_chave = aberta.autenticada_com == "senha" and aberta.chave_instalada is None
         primeira = PrimeiraConexao(
             host_confirmado=t.host_confirmado,
             chave_instalada=aberta.chave_instalada,
-            sem_a_chave=sem_a_chave,
+            sem_a_chave=aberta.autenticada_com == "senha" and t.instalar_chave is False,
             senha_padrao=aberta.senha == SENHA_PADRAO_DA_IMAGEM,
             perguntar_relogio=perguntar,
             aviso_do_cofre=aberta.aviso_do_cofre,

@@ -194,7 +194,7 @@ def test_conectar_por_ip_e_a_chave_trocada_como_bloqueio(qtbot, placas, abrir):
     esperar_pagina(qtbot, area, "pronta")  # a senha do cofre: sem a página da senha
     assert [i.texto.text().split(":")[0] for i in dialogo.itens if i.isVisibleTo(dialogo)] == [
         "A impressão digital da placa ficou guardada",
-        "A chave do aplicativo não foi instalada",
+        "A chave do aplicativo foi instalada na placa",
     ]
     dialogo.nao_acertar.click()
     assert c.estado == "conectada" and preferencias.placas_conhecidas()[0].acertar_relogio is False

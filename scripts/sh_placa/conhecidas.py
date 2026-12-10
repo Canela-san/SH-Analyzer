@@ -33,6 +33,7 @@ class PlacaConhecida:
     destinos: tuple[Destino, ...]
     vista_em: float  # time.time() da última conexão
     acertar_relogio: bool | None = None  # a resposta da primeira conexão (None: ainda não perguntado)
+    instalar_chave: bool | None = None  # a escolha na página da senha (False: não pôr a chave do aplicativo nela)
 
     def para_dict(self) -> dict:
         return {
@@ -42,6 +43,7 @@ class PlacaConhecida:
             "destinos": [d.para_dict() for d in self.destinos],
             "vista_em": self.vista_em,
             "acertar_relogio": self.acertar_relogio,
+            "instalar_chave": self.instalar_chave,
         }
 
     @classmethod
@@ -49,7 +51,7 @@ class PlacaConhecida:
         serie = d["serie"]
         if not isinstance(serie, str) or not serie:
             raise ValueError(f"nº de série inválido: {serie!r}")
-        relogio = d.get("acertar_relogio")
+        relogio, chave = d.get("acertar_relogio"), d.get("instalar_chave")
         return cls(
             serie,
             str(d.get("nome") or serie),
@@ -57,6 +59,7 @@ class PlacaConhecida:
             tuple(Destino.de_dict(x) for x in d.get("destinos") or ()),
             float(d.get("vista_em") or 0.0),
             relogio if isinstance(relogio, bool) else None,
+            chave if isinstance(chave, bool) else None,
         )
 
 
@@ -87,6 +90,11 @@ def definir_relogio(conhecidas: Sequence[PlacaConhecida], serie: str, acertar: b
     if not any(p.serie == serie for p in conhecidas):
         raise KeyError(serie)
     return tuple(replace(p, acertar_relogio=acertar) if p.serie == serie else p for p in conhecidas)
+
+
+def definir_chave(conhecidas: Sequence[PlacaConhecida], serie: str, instalar: bool) -> tuple[PlacaConhecida, ...]:
+    """A lista com a escolha da placa de ``serie``: pôr ou não a chave do aplicativo nela."""
+    return tuple(replace(p, instalar_chave=instalar) if p.serie == serie else p for p in conhecidas)
 
 
 def esquecer(conhecidas: Sequence[PlacaConhecida], serie: str) -> tuple[PlacaConhecida, ...]:

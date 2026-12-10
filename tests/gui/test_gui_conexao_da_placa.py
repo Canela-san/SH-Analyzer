@@ -143,13 +143,68 @@ def test_a_chave_de_uma_placa_conhecida_por_outro_endereco_passa_sem_perguntar(q
     esperar(qtbot, conexao, "confirmar_host")
     conexao.confirmar_host(True)
     esperar(qtbot, conexao, "conectada")  # a senha do cofre, sem perguntar
-    assert conexao.primeira_conexao.chave_instalada is None and conexao.primeira_conexao.sem_a_chave
+    assert conexao.primeira_conexao.chave_instalada is True and not conexao.primeira_conexao.sem_a_chave
     conexao.dispensar_primeira_conexao()
     conexao.estados.clear()
     conexao.conectar(destino=Destino("127.0.0.2", servidor.porta))
     esperar(qtbot, conexao, "conectada")
     assert "confirmar_host" not in conexao.estados
     assert any("é a de uma placa conhecida: aceita sem perguntar" in e.descricao for e in conexao.registro.entradas)
+
+
+def test_com_a_senha_do_cofre_a_chave_e_instalada_e_o_aviso_nao_volta(qtbot, placas, criar):
+    """O relato do usuário (10/12/2026): a placa com a chave de uma instalação antiga e a senha no cofre. A conexão
+    entrava com a senha, não instalava a chave e avisava isso a cada vez."""
+    servidor = placas.nova()
+    conexao = criar(cofre=CofreFalso(**{f"debian@127.0.0.1:{servidor.porta}": servidor.senha}))
+    destino = Destino("127.0.0.1", servidor.porta)
+    conexao.conectar(destino=destino)
+    esperar(qtbot, conexao, "confirmar_host")
+    conexao.confirmar_host(True)
+    esperar(qtbot, conexao, "conectada")
+    assert conexao.autenticada_com == "senha" and conexao.primeira_conexao.chave_instalada is True
+    conexao.responder_relogio(False)
+    conexao.desconectar()
+    conexao.conectar(destino=destino)
+    esperar(qtbot, conexao, "conectada")
+    assert conexao.autenticada_com == "chave" and conexao.primeira_conexao is None
+
+    servidor.authorized_keys.unlink()  # a placa regravada, ou a chave do aplicativo refeita
+    conexao.desconectar()
+    conexao.conectar(destino=destino)
+    esperar(qtbot, conexao, "conectada")
+    assert conexao.autenticada_com == "senha" and conexao.primeira_conexao.chave_instalada is True
+
+
+def test_quem_nao_quis_a_chave_ouve_uma_vez_so(qtbot, placas, criar):
+    servidor = placas.nova()
+    conexao = criar()
+    destino = Destino("127.0.0.1", servidor.porta)
+    conexao.conectar(destino=destino)
+    esperar(qtbot, conexao, "confirmar_host")
+    conexao.confirmar_host(True)
+    esperar(qtbot, conexao, "pedir_senha")
+    conexao.informar_senha(servidor.senha, guardar=True, instalar_chave=False)
+    esperar(qtbot, conexao, "conectada")
+    assert conexao.primeira_conexao.sem_a_chave and preferencias.placas_conhecidas()[0].instalar_chave is False
+    conexao.responder_relogio(False)
+    conexao.desconectar()
+    conexao.conectar(destino=destino)
+    esperar(qtbot, conexao, "conectada")  # com a senha do cofre, sem instalar e sem avisar de novo
+    assert conexao.autenticada_com == "senha" and conexao.primeira_conexao is None
+    assert not servidor.authorized_keys.exists()
+
+
+def test_a_chave_que_nao_da_para_instalar_nao_derruba_a_conexao_do_cofre(qtbot, placas, criar):
+    servidor = placas.nova()
+    servidor.authorized_keys.parent.write_text("")  # um arquivo no lugar da pasta ~/.ssh
+    conexao = criar(cofre=CofreFalso(**{f"debian@127.0.0.1:{servidor.porta}": servidor.senha}))
+    conexao.conectar(destino=Destino("127.0.0.1", servidor.porta))
+    esperar(qtbot, conexao, "confirmar_host")
+    conexao.confirmar_host(True)
+    esperar(qtbot, conexao, "conectada")
+    assert conexao.primeira_conexao.chave_instalada is None and not conexao.primeira_conexao.sem_a_chave
+    assert any("não deu para instalar a chave do aplicativo" in e.descricao for e in conexao.registro.entradas)
 
 
 def test_a_chave_de_host_trocada_e_um_bloqueio(qtbot, placas, criar):
