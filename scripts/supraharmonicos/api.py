@@ -43,7 +43,7 @@ import sys
 import threading
 import types
 import zlib
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, fields
 from datetime import UTC, datetime, timedelta
@@ -97,6 +97,7 @@ from .constantes import GRANDEZA_CORRENTE as GRANDEZA_CORRENTE  # o chip do cana
 from .constantes import GRANDEZA_TEMPERATURA as GRANDEZA_TEMPERATURA
 from .constantes import GRANDEZA_TENSAO as GRANDEZA_TENSAO
 from .contexto import ContextoCaptura, perfil_para_correcao, resolver_contexto_explicito
+from .decimacao import FATOR_MAXIMO, faixa_util_hz, quadros_reduzidos
 from .erros import Cancelado as Cancelado  # a interface importa daqui
 from .erros import ErroSHAN
 from .espectro import (
@@ -118,7 +119,7 @@ from .fundamental import SEM_FUNDAMENTAL as SEM_FUNDAMENTAL
 from .harmonicos import TabelaHarmonicos, calcular_harmonicos
 from .hdf5 import ler_cabecalho_bruto, ler_hdf5
 from .metricas_captura import calcular_basicas
-from .recorte import Edicao, recortar_bin, recortar_hdf5
+from .recorte import Edicao, Reducao, recortar_bin, recortar_hdf5
 from .sinal_em_blocos import MARGEM_MAXIMA as MARGEM_MAXIMA  # as da cadeia de transformações da interface
 from .sinal_em_blocos import Sinal, SinalEmBlocos
 from .sinal_em_blocos import margem_do_filtro as margem_do_filtro
@@ -847,19 +848,22 @@ def cabecalho_para_hdf5(captura: Captura) -> tuple[dict, bytes] | None:
 
 @dataclass(frozen=True)
 class PlanoDoRecorte:
-    """O que um recorte vai gravar: os quadros ``[inicio, fim)`` da captura (um quadro, uma amostra de cada canal)."""
+    """O que um recorte vai gravar: os quadros ``[inicio, fim)`` da captura (um quadro, uma amostra de cada canal), só
+    com os ``canais`` (os números deles) e uma amostra a cada ``fator``."""
 
     inicio: int
     fim: int
-    canais: int
-    taxa_hz: float  # a de cada canal
+    canais: tuple[int, ...]
+    taxa_hz: float  # a de cada canal, na captura
     extensao: str  # ".bin" (com o cabeçalho) ou ".h5"
     bytes: int
     bytes_da_origem: int
+    fator: int = 1
 
     @property
     def quadros(self) -> int:
-        return self.fim - self.inicio
+        """As amostras de cada canal no arquivo novo."""
+        return quadros_reduzidos(self.fim - self.inicio, self.fator)
 
     @property
     def inicio_s(self) -> float:
@@ -871,30 +875,73 @@ class PlanoDoRecorte:
 
     @property
     def duracao_s(self) -> float:
-        return self.quadros / self.taxa_hz
+        return (self.fim - self.inicio) / self.taxa_hz
+
+    @property
+    def taxa_nova_hz(self) -> float:
+        return self.taxa_hz / self.fator
+
+    @property
+    def faixa_util_hz(self) -> float:
+        """Até onde o espectro de cada canal é o da captura: a metade da taxa, ou a parte plana do filtro antialias."""
+        return faixa_util_hz(self.taxa_hz, self.fator) if self.fator > 1 else self.taxa_hz / 2
 
 
-def planejar_recorte(captura: Captura, inicio_s: float, fim_s: float) -> PlanoDoRecorte:
+def planejar_recorte(
+    captura: Captura, inicio_s: float, fim_s: float, *, canais: Sequence[int] | None = None, fator: int = 1
+) -> PlanoDoRecorte:
     """O recorte de ``captura`` entre dois tempos (s, desde a primeira amostra), na amostra mais perto de cada um e sem
-    passar das pontas. Levanta :class:`ErroSHAN` quando não há o que recortar."""
+    passar das pontas. ``canais``: os que ficam (os números; todos, sem eles); ``fator``: uma amostra a cada tantas,
+    depois do filtro antialias (``decimacao``). Levanta :class:`ErroSHAN` quando não há o que recortar."""
     k, taxa = len(captura.canais), captura.canais[0].taxa_hz
     inicio = max(0, round(min(inicio_s, fim_s) * taxa))
     fim = min(captura.quadros, round(max(inicio_s, fim_s) * taxa))
-    if fim - inicio < 2:
+    ficam = tuple(c.numero for c in captura.canais if canais is None or c.numero in canais)
+    if not ficam or (canais is not None and not set(canais) <= set(ficam)):
+        raise ErroSHAN("escolha pelo menos um dos canais da captura.")
+    if not 1 <= fator <= FATOR_MAXIMO:
+        raise ErroSHAN(f"a taxa se reduz por um número inteiro de 2 a {FATOR_MAXIMO}.")
+    if quadros_reduzidos(fim - inicio, fator) < 2:
         raise ErroSHAN("o trecho não tem amostras da captura.")
-    if (inicio, fim) == (0, captura.quadros):
+    reduz = len(ficam) < k or fator > 1
+    if (inicio, fim) == (0, captura.quadros) and not reduz:
         raise ErroSHAN("o trecho é a captura inteira.")
     cab = captura.cabecalho
+    if reduz and cab is not None and not cab.crc32_valido:
+        raise ErroSHAN("o cabeçalho da captura está estragado: o recorte dela vai com todos os canais e a mesma taxa.")
     # O .bin guarda o cabeçalho refeito. Um cabeçalho com o CRC errado vai para o .h5 como está: refazer o CRC esconderia
-    # que ele está estragado.
+    # que ele está estragado. Até a v8, o .bin não tem onde dizer que o atraso entre os canais não é mais o da varredura.
     em_bin = captura.tipo == "bin" and cab is not None and cab.crc32_valido and captura.formato == "uint16"
-    itens = (fim - inicio) * k * captura.amostras.dtype.itemsize
+    if reduz and len(ficam) > 1 and cab is not None and cab.versao_cabecalho < 9:
+        em_bin = False
+    itens = quadros_reduzidos(fim - inicio, fator) * len(ficam) * captura.amostras.dtype.itemsize
     tamanho = itens + (cab.tamanho_cabecalho if em_bin and cab is not None else 0)
     try:
         da_origem = captura.caminho.stat().st_size
     except OSError:
         da_origem = captura.amostras.nbytes
-    return PlanoDoRecorte(inicio, fim, k, taxa, ".bin" if em_bin else ".h5", tamanho, da_origem)
+    return PlanoDoRecorte(inicio, fim, ficam, taxa, ".bin" if em_bin else ".h5", tamanho, da_origem, fator)
+
+
+def _reducao_do_plano(captura: Captura, plano: PlanoDoRecorte) -> tuple[Reducao, dict[str, Any]]:
+    """A redução do plano e o que a edição diz dela."""
+    numeros = [c.numero for c in captura.canais]
+    posicoes = tuple(numeros.index(n) for n in plano.canais)
+    cab, k = captura.cabecalho, len(numeros)
+    atrasos = cab.atraso_de_amostragem_por_canal_s if cab is not None else ()
+    if len(atrasos) != k:
+        atrasos = tuple(i / (plano.taxa_hz * k) for i in range(k))
+    ficam = tuple(atrasos[i] - atrasos[posicoes[0]] for i in posicoes)
+    reducao = Reducao(posicoes, k, plano.fator, ficam)
+    detalhes: dict[str, Any] = {}
+    if len(posicoes) < k:
+        detalhes["canais"] = list(plano.canais)
+    if plano.fator > 1:
+        detalhes |= {"fator": plano.fator, "faixa_util_hz": plano.faixa_util_hz}
+    da_varredura = (i / (plano.taxa_nova_hz * len(posicoes)) for i in range(len(posicoes)))
+    if any(abs(a - b) > 1e-12 for a, b in zip(ficam, da_varredura, strict=True)):
+        detalhes["atrasos_s"] = [round(a, 12) for a in ficam]
+    return reducao, detalhes
 
 
 def recortar_captura(
@@ -906,12 +953,13 @@ def recortar_captura(
     progresso: Callable[[float], None] | None = None,
     cancelado: Callable[[], bool] | None = None,
 ) -> Path:
-    """Grava o recorte de ``plano`` em ``destino``, com os códigos do ADC copiados bit a bit, todos os canais e a origem
-    escrita no arquivo (``recorte.py``). A captura só é lida. O arquivo sai inteiro e conferido, ou não sai: levanta
+    """Grava o recorte de ``plano`` em ``destino``, com a origem escrita no arquivo (``recorte.py``). Com a mesma taxa, os
+    códigos do ADC são copiados bit a bit. A captura só é lida. O arquivo sai inteiro e conferido, ou não sai: levanta
     :class:`ErroSHAN`, ou :class:`Cancelado` se ``cancelado()`` interrompeu."""
     destino, cab = Path(destino), captura.cabecalho
     if destino.exists() and destino.samefile(captura.caminho):
         raise ErroSHAN(f"'{destino.name}' é a própria captura: o recorte vai num arquivo novo.")
+    reducao, detalhes = _reducao_do_plano(captura, plano)
     edicao = Edicao(
         operacao="recorte",
         origem=captura.caminho.name,
@@ -924,6 +972,7 @@ def recortar_captura(
         crc32_cabecalho=cab.header_crc32 if cab is not None else None,
         em=datetime.now(UTC).astimezone().isoformat(timespec="seconds"),
         aplicativo=aplicativo,
+        detalhes=detalhes,
     )
     if plano.extensao == ".bin":
         assert cab is not None  # o planejar_recorte só diz .bin com ele
@@ -934,32 +983,46 @@ def recortar_captura(
             destino,
             edicao,
             taxa_hz=plano.taxa_hz,
+            reducao=reducao,
             progresso=progresso,
             cancelado=cancelado,
         )
-    ctx, k = captura.contexto, plano.canais
+    ctx, canais = captura.contexto, [captura.canais[i] for i in reducao.posicoes]
     com_cabecalho = cabecalho_para_hdf5(captura)
+    k = reducao.canais
     base = captura.hdf5.trecho[0] if captura.hdf5 is not None else 0
+    quadros_de_antes = (base + plano.inicio * k, base + plano.fim * k)
+    if not reducao.nenhuma:  # o cabeçalho refeito já começa no trecho, e as amostras de antes tinham outra conta
+        quadros_de_antes = (0, plano.quadros * len(canais))
+
+    def dos_que_ficam(valores: Sequence[float]) -> np.ndarray:
+        return np.array([valores[i] for i in reducao.posicoes], dtype=np.float64)
+
     atributos: dict[str, Any] = {
-        **(com_cabecalho[0] if com_cabecalho is not None else {"taxa_total_hz": plano.taxa_hz * k}),
+        **(com_cabecalho[0] if com_cabecalho is not None else {}),
         "arquivo_origem": captura.hdf5.arquivo if captura.hdf5 is not None else captura.caminho.name,
-        "trecho_inicio_amostra_bruta": base + plano.inicio * k,
-        "trecho_fim_amostra_bruta": base + plano.fim * k,
+        "trecho_inicio_amostra_bruta": quadros_de_antes[0],
+        "trecho_fim_amostra_bruta": quadros_de_antes[1],
         "formato_amostra": captura.formato,
-        "canais_ordem": np.array([c.numero for c in captura.canais], dtype=np.uint8),
-        "faixa_v_por_canal": np.array(ctx.faixas, dtype=np.float64),
-        "ganho_por_canal": np.array(ctx.ganhos, dtype=np.float64),
-        "offset_v_por_canal": np.array(ctx.offsets, dtype=np.float64),
-        "grandeza_por_canal": np.array([c.grandeza for c in captura.canais], dtype=np.uint8),
-        "sonda_id_por_canal": np.array([c.sonda_id for c in captura.canais], dtype="S32"),
-        "correcao_sonda_aplicada_por_canal": np.zeros(k, dtype=np.uint8),
+        "canais_ordem": np.array([c.numero for c in canais], dtype=np.uint8),
+        "faixa_v_por_canal": dos_que_ficam(ctx.faixas),
+        "ganho_por_canal": dos_que_ficam(ctx.ganhos),
+        "offset_v_por_canal": dos_que_ficam(ctx.offsets),
+        "grandeza_por_canal": np.array([c.grandeza for c in canais], dtype=np.uint8),
+        "sonda_id_por_canal": np.array([c.sonda_id for c in canais], dtype="S32"),
+        "correcao_sonda_aplicada_por_canal": np.zeros(len(canais), dtype=np.uint8),
     }
+    if com_cabecalho is None:
+        atributos["taxa_total_hz"] = plano.taxa_nova_hz * len(canais)
     return recortar_hdf5(
         captura.amostras,
-        k,
         destino,
         edicao,
         atributos,
+        reducao=reducao,
+        cabecalho=cab,
+        taxa_hz=plano.taxa_hz,
+        base=base // k,
         edicoes_antes=captura.edicoes,
         cabecalho_bruto=com_cabecalho[1] if com_cabecalho is not None else None,
         copiar_de=captura.caminho if captura.tipo == "h5" else None,

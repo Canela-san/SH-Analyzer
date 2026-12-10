@@ -26,7 +26,12 @@ from pathlib import Path
 import numpy as np
 
 from .amostras import carregar_amostras_bin, converter_para_tensao, detectar_transitorio_inicial
-from .cabecalho import CabecalhoArquivo, conferir_consistencia_cabecalho, contar_amostras_arquivo_bin
+from .cabecalho import (
+    CabecalhoArquivo,
+    atrasos_dos_canais,
+    conferir_consistencia_cabecalho,
+    contar_amostras_arquivo_bin,
+)
 from .canais import analisar_lista_canais, desintercalar, validar_subconjunto_canais
 from .constantes import DURACAO_TRANSITORIO_FAIXA_S, NOMES_GRANDEZA, UNIDADE_GRANDEZA
 from .contexto import ContextoCaptura, aplicar_correcao_sondas, resolver_contexto
@@ -1154,8 +1159,8 @@ def _medir_acoplamento(
         return {}
     base = max(com_tom, key=lambda e: e.amplitude_pico)
     tons = {c: projetar_tom(sinal, fs_canal, base.freq_tom_hz) for c, sinal in sinais.items()}
-    posicoes = {c: ctx.indice_no_ciclo(c) for c in sinais}
-    acopl = calcular_acoplamento(tons, posicoes, base.freq_tom_hz, fs_total)
+    atrasos = atrasos_dos_canais(ctx.cabecalho, fs_total, ctx.num_canais)
+    acopl = calcular_acoplamento(tons, {c: atrasos[ctx.indice_no_ciclo(c)] for c in sinais}, base.freq_tom_hz)
     for linha in _formatar_acoplamento(acopl, base.freq_tom_hz):
         log.info(linha)
     return {a.canal: a for a in acopl}

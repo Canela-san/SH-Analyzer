@@ -46,6 +46,7 @@ from .bandas_iec import (
     ciclos_por_janela_iec,
     janelas_dos_cruzamentos,
 )
+from .cabecalho import atrasos_dos_canais
 from .canais import alinhar_ao_ciclo, desintercalar
 from .constantes import (
     JANELA_PADRAO_FFT,
@@ -962,7 +963,7 @@ def montar_metadados(
             # Os canais são amostrados em SEQUÊNCIA: o da posição k sai k ÷ (taxa total) depois do primeiro. As séries
             # e os espectros de cada canal estão no relógio do próprio canal; para comparar a fase de dois canais
             # (potência, impedância), desconte a diferença destes atrasos: 360°·f·Δt.
-            "atraso_de_amostragem_por_canal_s": [k / frequencia_total for k in range(len(ctx.canais))],
+            "atraso_de_amostragem_por_canal_s": atrasos_dos_canais(cab, frequencia_total, len(ctx.canais)),
             "id_captura": cab.id_captura if cab else "",
             "crc32_amostras": cab.crc32_amostras if cab else None,
             "ganho_declarado_por_canal": list(cab.ganho_por_canal) if cab else [],

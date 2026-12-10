@@ -500,12 +500,12 @@ class Acoplamento:
 
 
 def calcular_acoplamento(
-    tons: dict[int, tuple[float, float]], posicoes: dict[int, int], freq_hz: float, fs_total: float
+    tons: dict[int, tuple[float, float]], atrasos_s: dict[int, float], freq_hz: float
 ) -> list[Acoplamento]:
     """Compara os canais num mesmo tom: o de maior amplitude é o "agressor".
 
     ``tons``: canal -> (amplitude, fase) de ``projetar_tom`` na MESMA ``freq_hz``;
-    ``posicoes``: canal -> posição no ciclo round-robin do arquivo.
+    ``atrasos_s``: canal -> quanto ele é amostrado depois do primeiro (a posição na varredura ÷ a taxa total).
     Duas leituras diferentes do mesmo número:
 
     * injetando o tom num canal e deixando outro em curto: ``diafonia_db`` é o
@@ -529,7 +529,7 @@ def calcular_acoplamento(
                 amplitude=amplitude,
                 diafonia_db=20.0 * math.log10(max(amplitude, _TINY) / max(amp_agressor, _TINY)),
                 atraso_medido_us=dfase / (2.0 * math.pi * freq_hz) * 1e6,
-                atraso_esperado_us=(posicoes[canal] - posicoes[agressor]) / fs_total * 1e6,
+                atraso_esperado_us=(atrasos_s[canal] - atrasos_s[agressor]) * 1e6,
             )
         )
     return resultado

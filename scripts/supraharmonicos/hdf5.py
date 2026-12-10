@@ -14,7 +14,7 @@ Depende de: ``amostras``, ``canais``, ``cabecalho``, ``constantes``, ``erros``, 
 import hashlib
 import json
 import logging
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
@@ -22,7 +22,7 @@ from typing import Any, cast
 import numpy as np
 
 from .amostras import carregar_amostras_bin, converter_para_tensao, selecionar_intervalo
-from .cabecalho import CabecalhoArquivo
+from .cabecalho import CabecalhoArquivo, interpretar_cabecalho
 from .canais import alinhar_ao_ciclo
 from .constantes import FORMATOS_NUMPY, TAMANHO_CHUNK_PADRAO
 from .erros import ErroSHAN
@@ -325,17 +325,24 @@ def escrever_codigos_hdf5(
     *,
     cabecalho_bruto: bytes | None = None,
     copiar_de: Path | None = None,
+    posicoes: Sequence[int] | None = None,
 ) -> None:
     """Um ``.h5`` no leiaute de :func:`exportar_hdf5` com os códigos dos ``blocos`` (intercalados, em quadros inteiros),
     que :func:`ler_hdf5` lê. ``copiar_de``: outro ``.h5`` destes, de onde vêm os atributos que ``atributos`` não diz e
-    os perfis de sonda."""
+    os perfis de sonda; ``posicoes``: as colunas dele que ficam, quando não são todas."""
     import h5py
+
+    def dos_que_ficam(nome: str, valor: Any) -> Any:
+        if posicoes is None or not nome.endswith(("por_canal", "nomes_dos_canais")):
+            return valor
+        lista = np.atleast_1d(valor)
+        return lista[list(posicoes)] if len(lista) > max(posicoes) else valor
 
     with h5py.File(caminho, "w") as f5:
         if copiar_de is not None:
             with h5py.File(copiar_de, "r") as outro:
                 for nome, valor in outro.attrs.items():
-                    f5.attrs[nome] = valor
+                    f5.attrs[nome] = dos_que_ficam(nome, valor)
                 if "sondas" in outro:
                     outro.copy("sondas", f5)
         for nome, valor in atributos.items():
@@ -343,6 +350,23 @@ def escrever_codigos_hdf5(
         if cabecalho_bruto is not None:
             f5.create_dataset("cabecalho_bruto", data=np.frombuffer(cabecalho_bruto, dtype=np.uint8))
         _gravar_quadros(_criar_amostras(f5, linhas, canais, tipo), blocos, canais)
+
+
+def trocar_o_cabecalho_do_hdf5(caminho: Path, bruto: bytes) -> None:
+    """Põe outro ``/cabecalho_bruto`` num ``.h5`` de :func:`escrever_codigos_hdf5`, com os atributos que saem dele. As
+    edições continuam as do arquivo."""
+    import h5py
+
+    cab = interpretar_cabecalho(bruto, caminho)
+    assert cab is not None  # quem chama acabou de escrevê-lo
+    atributos = dict(cab.para_attrs_hdf5())
+    if cab.frequencia_pru_hz is not None:
+        atributos["frequencia_pru_hz"] = cab.frequencia_pru_hz
+    atributos.pop("edicoes", None)
+    with h5py.File(caminho, "r+") as f5:
+        f5["cabecalho_bruto"][...] = np.frombuffer(bruto, dtype=np.uint8)
+        for nome, valor in atributos.items():
+            f5.attrs[nome] = valor
 
 
 def _criar_amostras(f5: Any, linhas: int, canais: int, tipo: Any) -> Any:

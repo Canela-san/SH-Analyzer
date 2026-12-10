@@ -273,7 +273,7 @@ class TestAcoplamento:
             2 * np.pi * f * (np.arange(n) / FS + 1.0 / fs_total)
         )  # canal na posição 1: amostrado 1/fs_total depois
         tons = {0: projetar_tom(a, FS, f), 1: projetar_tom(b, FS, f)}
-        (acopl,) = calcular_acoplamento(tons, {0: 0, 1: 1}, f, fs_total)
+        (acopl,) = calcular_acoplamento(tons, {0: 0.0, 1: 1 / fs_total}, f)
         assert acopl.atraso_esperado_us == pytest.approx(1e6 / fs_total)
         assert acopl.atraso_medido_us == pytest.approx(acopl.atraso_esperado_us, rel=0.02)
         assert acopl.diafonia_db == pytest.approx(0.0, abs=0.05)
@@ -284,12 +284,12 @@ class TestAcoplamento:
             0: projetar_tom(seno(10_000.0, 2.0, n=n), FS, 10_000.0),
             1: projetar_tom(seno(10_000.0, 2e-3, n=n) + rng.normal(0, 1e-5, n), FS, 10_000.0),
         }
-        (acopl,) = calcular_acoplamento(tons, {0: 0, 1: 1}, 10_000.0, 2 * FS)
+        (acopl,) = calcular_acoplamento(tons, {0: 0.0, 1: 1 / (2 * FS)}, 10_000.0)
         assert acopl.canal == 1 and acopl.canal_agressor == 0
         assert acopl.diafonia_db == pytest.approx(-60.0, abs=0.3)
 
     def test_um_canal_so_nao_tem_acoplamento(self):
-        assert calcular_acoplamento({0: (1.0, 0.0)}, {0: 0}, 1000.0, FS) == []
+        assert calcular_acoplamento({0: (1.0, 0.0)}, {0: 0.0}, 1000.0) == []
 
 
 # ---------------------------------------------------------------------------

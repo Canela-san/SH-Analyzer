@@ -164,8 +164,10 @@ def ler_dois_canais(caminho: Path, args: argparse.Namespace, re_f1) -> CapturaDu
     fs_total = cab.frequencia_pru_hz or float(cab.frequencia_hz)
     fs = fs_total / nc
     pa, pb = canais.index(canal), canais.index(ref)
-    # a varredura é em ordem crescente: o canal na posição p é amostrado p / (taxa total) depois do primeiro
-    atraso = (pa - pb) / fs_total if args.atraso_entre_canais_us is None else args.atraso_entre_canais_us * 1e-6
+    # a varredura é em ordem crescente: o canal na posição p é amostrado p / (taxa total) depois do primeiro (numa captura
+    # reduzida no computador, o que a edição dela guardou)
+    atrasos = cab.atraso_de_amostragem_por_canal_s
+    atraso = atrasos[pa] - atrasos[pb] if args.atraso_entre_canais_us is None else args.atraso_entre_canais_us * 1e-6
     bruto = np.memmap(caminho, dtype="<u2", mode="r", offset=cab.tamanho_cabecalho)
     inicio = int(round(args.inicio_ms * 1e-3 * fs))
     n = len(bruto) // nc

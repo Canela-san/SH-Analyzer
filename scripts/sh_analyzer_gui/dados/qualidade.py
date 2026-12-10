@@ -191,7 +191,7 @@ def _indices_da_janela(
     """Os índices de uma janela ``x`` e da FFT dela."""
     n = len(x)
     rms = math.sqrt(float(np.mean(x * x)))  # sem o np.dot: as threads da OpenBLAS girariam à espera, tomando os núcleos
-    potencia = (espectro.real**2 + espectro.imag**2) * (2.0 / n**2)  # o RMS² de cada componente (sem o DC)
+    potencia = (np.real(espectro) ** 2 + np.imag(espectro) ** 2) * (2.0 / n**2)  # o RMS² de cada componente (sem o DC)
     potencia[0] /= 2.0
     harmonicos = np.array(
         [potencia[h * n_ciclos] if h * n_ciclos < len(potencia) else 0.0 for h in range(1, ORDEM_DO_FATOR_K + 1)]
@@ -323,7 +323,7 @@ def indices(
         alvo, continua = p.a + float(marcas[-1]), True
         if progresso is not None:
             progresso((alvo - a) / (fim - a))
-    if not linhas:
+    if not linhas or n_ciclos is None:
         raise api.ErroSHAN("o trecho não tem uma fundamental de 45 a 65 Hz: os índices de qualidade precisam dela")
     return _montar(np.array(inicios), linhas, n_ciclos, sem_fundamental, np.array(extremos))
 

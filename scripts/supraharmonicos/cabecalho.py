@@ -352,7 +352,12 @@ class CabecalhoArquivo:
         ADS8688 converte um canal por quadro, em sequência: o canal da posição k sai k ÷ (taxa total) depois do
         primeiro (2,5 µs por posição a 400 kS/s; 9,954 µs medidos contra 10,000 a 100 kS/s, T6b). Para comparar a fase
         de dois canais num componente de frequência f, desconte 360°·f·(diferença dos atrasos): em 50 kHz, 2,5 µs são
-        45°. () sem a taxa no cabeçalho."""
+        45°. () sem a taxa no cabeçalho. Numa captura com menos canais ou com a taxa reduzida (``recorte.Reducao``), a
+        varredura não é mais esta: valem os atrasos que a edição guardou."""
+        for edicao in reversed(self.edicoes):
+            guardados = edicao.get("atrasos_s")
+            if isinstance(guardados, list) and len(guardados) == self.num_canais:
+                return tuple(float(a) for a in guardados)
         fs_total = self.frequencia_pru_hz or (float(self.frequencia_hz) if self.frequencia_hz > 0 else None)
         if fs_total is None:
             return ()
@@ -558,7 +563,7 @@ class CabecalhoArquivo:
                 traduzir("; período constante até ~{} kS/s").format(
                     f"{self.pru_clock_hz / (ticks - self.folga_minima_ciclos) / 1e3:.1f}"
                 )
-                if self.pru_clock_hz > 0
+                if self.pru_clock_hz > 0 and not self.edicoes  # a taxa de uma captura reduzida não é a da PRU
                 else ""
             )
             return traduzir("exata -- toda amostra no ciclo da grade, folga mínima {} ciclos ({} ns){}").format(
@@ -896,16 +901,28 @@ def _campos_do_sistema(v: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def atrasos_dos_canais(cab: CabecalhoArquivo | None, frequencia_total: float, n_canais: int) -> list[float]:
+    """Quanto cada canal é amostrado depois do primeiro (s): a posição na varredura ÷ a taxa total, ou o que a edição de
+    uma captura reduzida guardou."""
+    atrasos = cab.atraso_de_amostragem_por_canal_s if cab is not None and cab.edicoes else ()
+    return list(atrasos) if len(atrasos) == n_canais else [k / frequencia_total for k in range(n_canais)]
+
+
 def descrever_edicoes(edicoes: Sequence[Mapping[str, Any]], traduzir: Callable[[str], str] = _o_mesmo) -> list[str]:
     """Uma frase para cada edição de uma captura que saiu de outra; vazia numa original."""
     frases = []
     for e in edicoes:
         if e.get("operacao") == "recorte":
-            frases.append(
-                traduzir("Recorte de {}: de {} a {} s. Os contadores da PRU são os da captura inteira.").format(
-                    e.get("origem", "?"), f"{e.get('inicio_s', 0):.9g}", f"{e.get('fim_s', 0):.9g}"
-                )
+            frase = traduzir("Recorte de {}: de {} a {} s. Os contadores da PRU são os da captura inteira.").format(
+                e.get("origem", "?"), f"{e.get('inicio_s', 0):.9g}", f"{e.get('fim_s', 0):.9g}"
             )
+            if canais := e.get("canais"):
+                frase += " " + traduzir("Só com os canais {}.").format(", ".join(map(str, canais)))
+            if fator := e.get("fator"):
+                frase += " " + traduzir(
+                    "Com a taxa reduzida por {}: o espectro vale até {} Hz por canal, e daí para cima foi filtrado."
+                ).format(fator, f"{e.get('faixa_util_hz', 0):.9g}")
+            frases.append(frase)
         else:
             frases.append(str(e.get("operacao", "?")))
     return frases
