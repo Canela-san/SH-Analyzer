@@ -1111,8 +1111,9 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   são programas com asserts simples, e a CI ganhou o `cppcheck`, o `clang-tidy`, a captura simulada com os sanitizers e
   o job noturno `fuzz`. O clangd não acusa nada nos módulos nem nos testes em C. **Um defeito achado no caminho:** o
   `--duracao` aceitava `nan`, `inf` e `1e300`, e a conta dos blocos passava do que cabe no inteiro; o máximo agora é
-  8 760 h, no C e no `sh_placa`. **Falta na placa:** o tempo do `make arm` e se o gcc de lá tem o `-flto` (sem ele, o
-  Makefile compila sem).
+  8 760 h, no C e no `sh_placa`. **Na placa** (10/12/2026, canal 1
+  na tomada): o gcc 8.3 aceita o `-flto`; o `make arm` leva 34 s (eram 25 s); as capturas de 5 s a 400 kS/s saem com a
+  integridade perfeita, o `resumo` no mesmo tempo (1,31 s) e com o mesmo texto, e o `verificar` e o SIGINT como antes.
 
 **AQ-03 — O cabeçalho versão 10, independente do ADC** · P2 · M
 - **Por quê.** Os formatos de hoje são presos a 8 canais do ADS8688 (`cabecalho.py:189` a `200`).

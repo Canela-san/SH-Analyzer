@@ -1,3 +1,10 @@
+v1.3.5 tidies things up on the inside: the same application, with the code in smaller parts and more tests. What changes for you:
+
+- **the board's firmware, checked further:** the BeagleBone program was split into 15 parts, each with its own tests, and went through millions of random inputs without failing. It asks for the update, in Acquisition → Maintenance (compiling on the board takes ~35 s);
+- **an impossible duration is refused:** `--duracao` with `nan`, `inf` or a huge number was accepted, and the block count came out wrong. The maximum is now one year (8,760 h), on the board and in the application; to record without an end, `--blocos 0` is still there;
+- **a damaged file no longer hangs the reading:** an old capture with the number of channels corrupted in the header gives a clear error, instead of filling the memory;
+- **the three systems checked on every change:** opening the example, seeing the spectrum, exporting the figure, saving and reopening the project now run by themselves on Windows and macOS, besides Linux.
+
 v1.2.0 brings motion to the interface, more room for the plot and the first-use tour:
 
 - **Motion:** switching areas, view tabs and sections slides in ~130 ms, the selector's pill slides to the option, and the dialogs, the palette and the menus fade in. Fit, Back, Zoom and going to an annotation slide in 200 ms; the wheel, the arrows and dragging stay immediate. **Reduced**, in Settings → Appearance → Motion (or the operating system's), turns it all off;

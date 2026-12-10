@@ -21,19 +21,12 @@ Para conferir o que baixou, as somas SHA-256 de cada arquivo estão no `SHA256SU
 
 ## O que há de novo
 
-A v1.2.0 traz o movimento à interface, mais espaço para o gráfico e o tour do primeiro uso:
+A v1.3.5 arruma a casa por dentro: o mesmo aplicativo, com o código em partes menores e mais testes. O que muda para quem usa:
 
-- **O movimento:** a troca de área, de aba de vista e de seção desliza em ~130 ms, a pílula do seletor desliza até a opção, e os diálogos, a paleta e os menus aparecem esmaecendo. O Ajustar, o Voltar, o Zoom e o ir até uma anotação deslizam em 200 ms; a roda, as setas e o arrastar continuam imediatos. O **Reduzido**, em Configurações → Aparência → Movimento (ou o do sistema operacional), desliga tudo;
-- **o esqueleto:** um cálculo demorado mostra a forma do gráfico até terminar, e um anel na barra de status gira enquanto há tarefas;
-- **o espectro sem o tapete:** a faixa entre o mínimo e o máximo de cada coluna fica a 30 %, com o contorno do máximo no tom inteiro, e o rótulo do piso vai para o canto;
-- **a árvore legível:** o papel do canal num chip (V, I, T, com o nome na dica), e o painel do projeto com 220 px no mínimo; as vistas das Figuras com os ícones da árvore e as listas vazias com o passo seguinte;
-- **mais espaço para o gráfico:** sem medida nem tarefa, o painel de baixo começa recolhido nas abas e abre sozinho na primeira medida (o gráfico ganha ~190 px). Aberto ou recolhido por você, ele fica como você deixou;
-- **uma linha só:** a informação de cada vista fica numa linha (o texto inteiro na dica), e a barra de cada vista também, a 1 280 px. O que não cabe vai para um **Mais**, e nada se perde;
-- **o tour guiado:** cinco marcas sobre a interface (abrir, plotar, o espectro, os cursores e exportar), pelo guia (F1), pela paleta ou pelo cartão dos primeiros passos;
-- **as fontes:** ficam a Inter, a JetBrains Mono e a Atkinson Hyperlegible Next, a opção de acessibilidade. A IBM Plex saiu (1,3 MB de fontes a menos), e uma figura com ela abre com a Inter;
-- **as abas inteiras no arrasto:** ao arrastar uma aba de vista (ou do terminal), a vizinha desliza com o texto junto do ícone e do ×; antes, o texto pulava para o lugar final;
-- **a falta de uma biblioteca à vista:** rodado do código-fonte sem a parte da placa, o aplicativo avisa na partida, nos Avisos e numa mensagem, que a Aquisição não vai conectar e como instalar o que falta; antes, abria em silêncio;
-- **do código-fonte, a Python 3.13 ou mais nova** (os instaladores já traziam a 3.13).
+- **o firmware da placa, mais conferido:** o programa da BeagleBone foi dividido em 15 partes, cada uma com os próprios testes, e passou por milhões de entradas sorteadas sem falhar. Pede a atualização, em Aquisição → Manutenção (a compilação na placa leva ~35 s);
+- **uma duração impossível é recusada:** `--duracao` com `nan`, `inf` ou um número enorme era aceito, e a conta dos blocos saía errada. O máximo agora é um ano (8 760 h), na placa e no aplicativo; para gravar sem fim, continua o `--blocos 0`;
+- **um arquivo estragado não trava mais a leitura:** uma captura antiga com o número de canais corrompido no cabeçalho dá um erro claro, em vez de encher a memória;
+- **os três sistemas conferidos a cada mudança:** abrir o exemplo, ver o espectro, exportar a figura, salvar e reabrir o projeto agora rodam sozinhos no Windows e no macOS, além do Linux.
 
 Os projetos continuam no formato 9, o da v1.0.
 

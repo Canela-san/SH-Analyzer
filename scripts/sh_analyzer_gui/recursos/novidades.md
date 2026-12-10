@@ -1,3 +1,10 @@
+A v1.3.5 arruma a casa por dentro: o mesmo aplicativo, com o código em partes menores e mais testes. O que muda para quem usa:
+
+- **o firmware da placa, mais conferido:** o programa da BeagleBone foi dividido em 15 partes, cada uma com os próprios testes, e passou por milhões de entradas sorteadas sem falhar. Pede a atualização, em Aquisição → Manutenção (a compilação na placa leva ~35 s);
+- **uma duração impossível é recusada:** `--duracao` com `nan`, `inf` ou um número enorme era aceito, e a conta dos blocos saía errada. O máximo agora é um ano (8 760 h), na placa e no aplicativo; para gravar sem fim, continua o `--blocos 0`;
+- **um arquivo estragado não trava mais a leitura:** uma captura antiga com o número de canais corrompido no cabeçalho dá um erro claro, em vez de encher a memória;
+- **os três sistemas conferidos a cada mudança:** abrir o exemplo, ver o espectro, exportar a figura, salvar e reabrir o projeto agora rodam sozinhos no Windows e no macOS, além do Linux.
+
 A v1.2.0 traz o movimento à interface, mais espaço para o gráfico e o tour do primeiro uso:
 
 - **O movimento:** a troca de área, de aba de vista e de seção desliza em ~130 ms, a pílula do seletor desliza até a opção, e os diálogos, a paleta e os menus aparecem esmaecendo. O Ajustar, o Voltar, o Zoom e o ir até uma anotação deslizam em 200 ms; a roda, as setas e o arrastar continuam imediatos. O **Reduzido**, em Configurações → Aparência → Movimento (ou o do sistema operacional), desliga tudo;
