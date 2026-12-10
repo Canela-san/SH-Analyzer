@@ -317,15 +317,19 @@ def _garantir_zpaq(console: Console, interativo: bool) -> None:
     raise ErroSHAN("o zpaq não está instalado: sudo apt install zpaq (para compactar sem ele: --rapido, que usa o xz).")
 
 
-def cmd_compactar(args, console: Console) -> int:
-    metodo = METODOS["rapido" if args.rapido else METODO_PADRAO]
-    interativo = console.is_terminal and not args.sim
+def _validar_as_opcoes(args) -> None:
     if args.remover_originais and args.sem_verificar:
         raise ErroUso("--remover-originais exige a verificação (tire --sem-verificar).")
     if args.processos is not None and args.processos < 1:
         raise ErroUso("--processos precisa ser >= 1.")
     if args.tamanho_peca <= 0:
         raise ErroUso("--tamanho-peca precisa ser > 0.")
+
+
+def cmd_compactar(args, console: Console) -> int:
+    metodo = METODOS["rapido" if args.rapido else METODO_PADRAO]
+    interativo = console.is_terminal and not args.sim
+    _validar_as_opcoes(args)
     tamanho_peca = max(2, int(args.tamanho_peca * 2**20) // 2 * 2)
     if metodo.codec == "zpaq":
         _garantir_zpaq(console, interativo)

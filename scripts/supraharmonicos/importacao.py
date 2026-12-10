@@ -29,6 +29,7 @@ import csv
 import io
 import math
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -207,6 +208,29 @@ def previa_do_csv(caminho: Path, linhas: int = 12) -> PreviaDoCsv:
     return PreviaDoCsv(separador, decimal, nomes, tuple(dados[:linhas]), pular, tempo)
 
 
+def _colunas_numericas(leitor, pedidas: list[int], ler_campo: Callable[[str], str]) -> dict[int, list[float]]:
+    """Os números das colunas ``pedidas``, linha a linha; uma linha de texto no meio (um rodapé) fica de fora."""
+    valores: dict[int, list[float]] = {c: [] for c in pedidas}
+    for registro in leitor:
+        try:
+            numeros = [float(ler_campo(registro[c].strip().strip('"'))) for c in pedidas]
+        except (ValueError, IndexError):
+            continue
+        for c, v in zip(pedidas, numeros):
+            valores[c].append(v)
+    return valores
+
+
+def _taxa_da_coluna_de_tempo(tempos: list[float] | None) -> float:
+    """A taxa de amostragem do passo médio da coluna de tempo, que precisa ser crescente e uniforme."""
+    if tempos is None:
+        raise ErroSHAN("diga a taxa de amostragem ou escolha a coluna de tempo.")
+    passos = np.diff(np.asarray(tempos))
+    if not np.all(passos > 0) or float(np.std(passos) / np.mean(passos)) > 1e-3:
+        raise ErroSHAN("a coluna de tempo não é crescente com o passo uniforme: diga a taxa de amostragem.")
+    return 1.0 / float(np.mean(passos))
+
+
 def ler_csv(caminho: Path, colunas: list[int], *, coluna_de_tempo: int | None = None, taxa_hz: float | None = None,
             separador: str | None = None, decimal: str | None = None, pular: int | None = None,
             unidades: list[str] | None = None) -> Importado:
@@ -231,25 +255,12 @@ def ler_csv(caminho: Path, colunas: list[int], *, coluna_de_tempo: int | None = 
             return c
     leitor = csv.reader(io.StringIO("\n".join(linhas)), delimiter=separador)
     pedidas = list(colunas) + ([coluna_de_tempo] if coluna_de_tempo is not None else [])
-    valores = {c: [] for c in pedidas}
-    for registro in leitor:
-        try:
-            numeros = [float(ler_campo(registro[c].strip().strip('"'))) for c in pedidas]
-        except (ValueError, IndexError):
-            continue                           # uma linha de texto no meio (um rodapé): fica de fora
-        for c, v in zip(pedidas, numeros):
-            valores[c].append(v)
+    valores = _colunas_numericas(leitor, pedidas, ler_campo)
     n = len(valores[colunas[0]])
     if n < 2:
         raise ErroSHAN(f"{Path(caminho).name}: menos de 2 linhas numéricas nas colunas escolhidas.")
     if taxa_hz is None:
-        if coluna_de_tempo is None:
-            raise ErroSHAN("diga a taxa de amostragem ou escolha a coluna de tempo.")
-        t = np.asarray(valores[coluna_de_tempo])
-        passos = np.diff(t)
-        if not np.all(passos > 0) or float(np.std(passos) / np.mean(passos)) > 1e-3:
-            raise ErroSHAN("a coluna de tempo não é crescente com o passo uniforme: diga a taxa de amostragem.")
-        taxa_hz = 1.0 / float(np.mean(passos))
+        taxa_hz = _taxa_da_coluna_de_tempo(valores.get(coluna_de_tempo))
     nomes = [previa.colunas[c] if c < len(previa.colunas) else f"coluna {c + 1}" for c in colunas]
     canais = tuple(CanalImportado(nome, np.asarray(valores[c], dtype=np.float64),
                                   unidades[i] if unidades is not None else _unidade_do_nome(nome))

@@ -855,49 +855,66 @@ def _texto_livre_de_dict(dados, onde: str) -> TextoLivre:
         raise FiguraInvalida(f"{onde} é inválido: {erro}") from None
 
 
+def _nao_nulo(valor) -> bool:
+    return valor is not None
+
+
+def _fora_do_melhor(legenda: str) -> bool:
+    return legenda != "melhor"
+
+
+def _valor(valor, _vista_para_dict) -> Any:
+    return valor
+
+
+def _em_lista(valores, _vista_para_dict) -> list:
+    return list(valores)
+
+
+def _em_listas(itens, _vista_para_dict) -> list:
+    return [list(item) for item in itens]
+
+
+def _tracos_para_dict(tracos, _vista_para_dict) -> dict:
+    return {i: {c: getattr(e, c) for c in _CAMPOS_DO_TRACO if getattr(e, c) not in (None, "")} for i, e in tracos}
+
+
+def _inset_para_dict(inset, _vista_para_dict) -> dict:
+    valores = {c: getattr(inset, c) for c in _CAMPOS_DO_INSET}
+    return {c: list(v) if isinstance(v, tuple) else v for c, v in valores.items() if v is not None}
+
+
+_CAMPOS_DO_PAINEL: tuple[tuple[str, Callable[[Any], bool], Callable[[Any, Any], Any]], ...] = (
+    ("vista", _nao_nulo, _valor),
+    ("congelado", _nao_nulo, lambda vista, vista_para_dict: vista_para_dict(vista)),
+    ("rotulo", _nao_nulo, _valor),
+    ("limites_x", _nao_nulo, _em_lista),
+    ("limites_y", _nao_nulo, _em_lista),
+    ("tracos", bool, _tracos_para_dict),
+    ("legenda", _fora_do_melhor, _valor),
+    *((nome, _nao_nulo, _valor) for nome in ("nome_x", "nome_y", "prefixo_x", "prefixo_y")),
+    *((nome, bool, _valor) for nome in ("escala_x", "escala_y", "numeros_y", "eixo_de_cima")),
+    ("legenda_xy", _nao_nulo, _em_lista),
+    ("deslocamentos", bool, _em_listas),
+    ("titulo", bool, _valor),
+    ("imagem", bool, _valor),
+    ("caixa", _nao_nulo, _em_lista),
+    ("estilos_dos_textos", bool, _em_listas),
+    *((nome, bool, _valor) for nome in ("legenda_colunas", "legenda_moldura", "legenda_fundo")),
+    ("legenda_ordem", bool, _em_lista),
+    ("legenda_escondidas", bool, _em_lista),
+    ("inset", _nao_nulo, _inset_para_dict),
+)
+"""Os campos opcionais do painel no arquivo, na ordem em que saem: (o nome, se vale gravar, como). Os que estão no
+padrão não são gravados."""
+
+
 def _painel_para_dict(p: Painel, vista_para_dict) -> dict:
     d: dict[str, Any] = {"id": p.id, "linha": p.linha, "coluna": p.coluna, "linhas": p.linhas, "colunas": p.colunas}
-    if p.vista is not None:
-        d["vista"] = p.vista
-    if p.congelado is not None:
-        d["congelado"] = vista_para_dict(p.congelado)
-    if p.rotulo is not None:
-        d["rotulo"] = p.rotulo
-    for nome in ("limites_x", "limites_y"):
-        if getattr(p, nome) is not None:
-            d[nome] = list(getattr(p, nome))
-    if p.tracos:
-        d["tracos"] = {i: {c: getattr(e, c) for c in _CAMPOS_DO_TRACO if getattr(e, c) not in (None, "")}
-                       for i, e in p.tracos}
-    if p.legenda != "melhor":
-        d["legenda"] = p.legenda
-    for nome in ("nome_x", "nome_y", "prefixo_x", "prefixo_y"):
-        if getattr(p, nome) is not None:
-            d[nome] = getattr(p, nome)
-    for nome in ("escala_x", "escala_y", "numeros_y", "eixo_de_cima"):
-        if getattr(p, nome):
-            d[nome] = getattr(p, nome)
-    if p.legenda_xy is not None:
-        d["legenda_xy"] = list(p.legenda_xy)
-    if p.deslocamentos:
-        d["deslocamentos"] = [list(item) for item in p.deslocamentos]
-    if p.titulo:
-        d["titulo"] = p.titulo
-    if p.imagem:
-        d["imagem"] = p.imagem
-    if p.caixa is not None:
-        d["caixa"] = list(p.caixa)
-    if p.estilos_dos_textos:
-        d["estilos_dos_textos"] = [list(item) for item in p.estilos_dos_textos]
-    for nome in ("legenda_colunas", "legenda_moldura", "legenda_fundo"):
-        if getattr(p, nome):
-            d[nome] = getattr(p, nome)
-    for nome in ("legenda_ordem", "legenda_escondidas"):
-        if getattr(p, nome):
-            d[nome] = list(getattr(p, nome))
-    if p.inset is not None:
-        valores = {c: getattr(p.inset, c) for c in _CAMPOS_DO_INSET}
-        d["inset"] = {c: list(v) if isinstance(v, tuple) else v for c, v in valores.items() if v is not None}
+    for nome, vale_gravar, converter in _CAMPOS_DO_PAINEL:
+        valor = getattr(p, nome)
+        if vale_gravar(valor):
+            d[nome] = converter(valor, vista_para_dict)
     return d
 
 
@@ -912,6 +929,51 @@ def _texto(dados: dict, nome: str, onde: str, padrao: str | None = None) -> str:
     if not isinstance(valor, str):
         raise FiguraInvalida(f"o campo {nome!r} em {onde} tem um valor inválido: {valor!r}")
     return valor
+
+
+def _limites_de_dict(p: dict, nome: str, onde_p: str) -> tuple | None:
+    valor = p.get(nome)
+    if valor is not None and not isinstance(valor, list):
+        raise FiguraInvalida(f"{nome} de {onde_p} não é uma lista: {valor!r}")
+    return tuple(valor) if valor is not None else None
+
+
+def _painel_de_dict(bruto, onde_p: str, vista_de_dict: Callable[[Any, str], VistaSalva]) -> Painel:
+    """Um painel do JSON (``onde_p``: "o painel 1 de a figura 2", para as mensagens)."""
+    p = _objeto(bruto, onde_p)
+    conhecidos_p = {"id", "linha", "coluna", "linhas", "colunas", "vista", "congelado", "rotulo", "limites_x",
+                    "limites_y", "tracos", "legenda", "nome_x", "nome_y", "prefixo_x", "prefixo_y", "inset",
+                    "escala_x", "escala_y", "numeros_y", "eixo_de_cima", "legenda_xy", "deslocamentos", "titulo",
+                    "estilos_dos_textos", "legenda_colunas", "legenda_moldura", "legenda_fundo",
+                    "legenda_ordem", "legenda_escondidas", "imagem", "caixa"}
+    if set(p) - conhecidos_p:
+        raise FiguraInvalida(f"{onde_p} tem campos desconhecidos: {', '.join(sorted(set(p) - conhecidos_p))}")
+    vista = p.get("vista")
+    if vista is not None and not isinstance(vista, str):
+        raise FiguraInvalida(f"a vista de {onde_p} é inválida: {vista!r}")
+    rotulo = p.get("rotulo")
+    if rotulo is not None and not isinstance(rotulo, str):
+        raise FiguraInvalida(f"o rótulo de {onde_p} é inválido: {rotulo!r}")
+    limites = {nome: _limites_de_dict(p, nome, onde_p) for nome in ("limites_x", "limites_y")}
+    congelado = vista_de_dict(p["congelado"], f"a vista congelada de {onde_p}") if "congelado" in p else None
+    return Painel(_texto(p, "id", onde_p), p.get("linha", 0), p.get("coluna", 0), p.get("linhas", 1),
+                  p.get("colunas", 1), vista, congelado, rotulo, **limites,
+                  tracos=_tracos_de_dict(p.get("tracos", {}), onde_p), legenda=p.get("legenda", "melhor"),
+                  nome_x=p.get("nome_x"), nome_y=p.get("nome_y"), prefixo_x=p.get("prefixo_x"),
+                  prefixo_y=p.get("prefixo_y"), inset=_inset_de_dict(p.get("inset"), onde_p),
+                  escala_x=p.get("escala_x", ""), escala_y=p.get("escala_y", ""),
+                  numeros_y=p.get("numeros_y", ""), eixo_de_cima=p.get("eixo_de_cima", ""),
+                  legenda_xy=tuple(p["legenda_xy"]) if isinstance(p.get("legenda_xy"), list) else None,
+                  deslocamentos=tuple(tuple(d) for d in p.get("deslocamentos", [])
+                                      if isinstance(d, list)),
+                  titulo=p.get("titulo", ""), imagem=p.get("imagem", ""),
+                  estilos_dos_textos=tuple(tuple(e) for e in p.get("estilos_dos_textos", [])
+                                           if isinstance(e, list)),
+                  legenda_colunas=p.get("legenda_colunas", 0),
+                  legenda_moldura=p.get("legenda_moldura", ""), legenda_fundo=p.get("legenda_fundo", ""),
+                  legenda_ordem=tuple(p.get("legenda_ordem", ())),
+                  legenda_escondidas=tuple(p.get("legenda_escondidas", ())),
+                  caixa=tuple(p["caixa"]) if isinstance(p.get("caixa"), list) else p.get("caixa"))
 
 
 def de_dict(dados, onde: str, vista_de_dict: Callable[[Any, str], VistaSalva]) -> Figura:
@@ -929,46 +991,7 @@ def de_dict(dados, onde: str, vista_de_dict: Callable[[Any, str], VistaSalva]) -
     if not isinstance(brutos, list):
         raise FiguraInvalida(f"os painéis de {onde} não são uma lista")
     for i, bruto in enumerate(brutos):
-        onde_p = f"o painel {i + 1} de {onde}"
-        p = _objeto(bruto, onde_p)
-        conhecidos_p = {"id", "linha", "coluna", "linhas", "colunas", "vista", "congelado", "rotulo", "limites_x",
-                        "limites_y", "tracos", "legenda", "nome_x", "nome_y", "prefixo_x", "prefixo_y", "inset",
-                        "escala_x", "escala_y", "numeros_y", "eixo_de_cima", "legenda_xy", "deslocamentos", "titulo",
-                        "estilos_dos_textos", "legenda_colunas", "legenda_moldura", "legenda_fundo",
-                        "legenda_ordem", "legenda_escondidas", "imagem", "caixa"}
-        if set(p) - conhecidos_p:
-            raise FiguraInvalida(f"{onde_p} tem campos desconhecidos: {', '.join(sorted(set(p) - conhecidos_p))}")
-        vista = p.get("vista")
-        if vista is not None and not isinstance(vista, str):
-            raise FiguraInvalida(f"a vista de {onde_p} é inválida: {vista!r}")
-        rotulo = p.get("rotulo")
-        if rotulo is not None and not isinstance(rotulo, str):
-            raise FiguraInvalida(f"o rótulo de {onde_p} é inválido: {rotulo!r}")
-        limites = {}
-        for nome in ("limites_x", "limites_y"):
-            valor = p.get(nome)
-            if valor is not None and not isinstance(valor, list):
-                raise FiguraInvalida(f"{nome} de {onde_p} não é uma lista: {valor!r}")
-            limites[nome] = tuple(valor) if valor is not None else None
-        congelado = vista_de_dict(p["congelado"], f"a vista congelada de {onde_p}") if "congelado" in p else None
-        paineis.append(Painel(_texto(p, "id", onde_p), p.get("linha", 0), p.get("coluna", 0), p.get("linhas", 1),
-                              p.get("colunas", 1), vista, congelado, rotulo, **limites,
-                              tracos=_tracos_de_dict(p.get("tracos", {}), onde_p), legenda=p.get("legenda", "melhor"),
-                              nome_x=p.get("nome_x"), nome_y=p.get("nome_y"), prefixo_x=p.get("prefixo_x"),
-                              prefixo_y=p.get("prefixo_y"), inset=_inset_de_dict(p.get("inset"), onde_p),
-                              escala_x=p.get("escala_x", ""), escala_y=p.get("escala_y", ""),
-                              numeros_y=p.get("numeros_y", ""), eixo_de_cima=p.get("eixo_de_cima", ""),
-                              legenda_xy=tuple(p["legenda_xy"]) if isinstance(p.get("legenda_xy"), list) else None,
-                              deslocamentos=tuple(tuple(d) for d in p.get("deslocamentos", [])
-                                                  if isinstance(d, list)),
-                              titulo=p.get("titulo", ""), imagem=p.get("imagem", ""),
-                              estilos_dos_textos=tuple(tuple(e) for e in p.get("estilos_dos_textos", [])
-                                                       if isinstance(e, list)),
-                              legenda_colunas=p.get("legenda_colunas", 0),
-                              legenda_moldura=p.get("legenda_moldura", ""), legenda_fundo=p.get("legenda_fundo", ""),
-                              legenda_ordem=tuple(p.get("legenda_ordem", ())),
-                              legenda_escondidas=tuple(p.get("legenda_escondidas", ())),
-                              caixa=tuple(p["caixa"]) if isinstance(p.get("caixa"), list) else p.get("caixa")))
+        paineis.append(_painel_de_dict(bruto, f"o painel {i + 1} de {onde}", vista_de_dict))
     x, y = compartilhados.get("x", False), compartilhados.get("y", False)
     if not isinstance(x, bool) or not isinstance(y, bool):
         raise FiguraInvalida(f"os eixos compartilhados de {onde} têm de ser verdadeiro ou falso")
