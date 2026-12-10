@@ -62,6 +62,28 @@ def test_os_pedacos_dao_as_mesmas_janelas(rede):
     assert np.allclose(em_pedacos.valores["thd"][:n], inteiro.valores["thd"][:n], rtol=1e-3)
 
 
+def test_os_pedacos_em_paralelo_dao_janelas_contiguas(tmp_path):
+    """Os pedaços saem de várias threads e as janelas seguem na ordem, uma encostada na outra, também depois de um
+    trecho sem a rede; e cancelar no meio para os que estão na fila."""
+    t = np.arange(int(FS * 20)) / FS
+    x = 8 * np.sin(2 * np.pi * 50.02 * t + 0.3 * np.sin(2 * np.pi * 0.2 * t))
+    x[(t >= 8) & (t < 11)] = 0.0
+    tr = trecho(abrir(tmp_path, x))
+    r = q.indices(tr, pedaco=50_000)
+    assert r.ciclos_por_janela == 10 and r.trechos_sem_fundamental > 0
+    antes, depois = r.inicios_s[r.inicios_s < 7.4], r.inicios_s[r.inicios_s > 11.4]
+    assert len(antes) >= 36 and len(depois) >= 40
+    for trecho_com_rede, f in (
+        (antes, r.valores["frequencia"][: len(antes)]),
+        (depois, r.valores["frequencia"][-len(depois) :]),
+    ):
+        # O transitório do filtro no fim de um pedaço tão curto (133 mil amostras) desloca a emenda ~40 µs.
+        np.testing.assert_allclose(np.diff(trecho_com_rede), 10 / f[:-1], rtol=0, atol=5e-5)
+    pedidos = []
+    with pytest.raises(q.api.Cancelado):
+        q.indices(tr, pedaco=50_000, cancelado=lambda: pedidos.append(1) or len(pedidos) > 3)
+
+
 def test_a_fundamental_do_pedaco_anterior_nao_muda_os_instantes(rede, monkeypatch):
     """O corte do filtro dos cruzamentos sai da fundamental medida no pedaço anterior, sem a FFT de cada pedaço
     (v1.1, D.1): os instantes e os índices são os mesmos de estimar em cada um."""

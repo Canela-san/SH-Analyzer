@@ -23,14 +23,18 @@ estatísticas** de cada índice: o mínimo, a média, o P95, o P99 e o máximo d
 * **o cabeçalho**: os buffers sobrescritos e as amostras atrasadas que o ``ler_adc`` contou (sem o instante).
 
 A captura inteira não vai para a memória: o trecho é lido em pedaços de :data:`PEDACO` amostras, com a sobreposição de
-alguns ciclos (os cruzamentos de um pedaço não dependem da borda dele).
+alguns ciclos (os cruzamentos de um pedaço não dependem da borda dele). Vários pedaços são lidos e filtrados ao mesmo
+tempo (DES-08); as janelas, que seguem umas às outras, saem na ordem, com as FFTs em lotes.
 """
 
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
+from collections import deque
+from collections.abc import Callable, Iterator
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
+from itertools import pairwise
 from typing import cast
 
 import numpy as np
@@ -38,10 +42,16 @@ import supraharmonicos.api as api
 
 from .espectros import INDICES_DE_QUALIDADE, LIMITE_DA_CADEIA, AguardandoMaterializacao, TrechoDoTraco
 from .materializacao import leitor_do_canal
+from .piramide import threads_da_construcao
 
-PEDACO = 1 << 21
+PEDACO = 1 << 20
 """As amostras de cada pedaço lido (~10 s a 200 kS/s)."""
+JANELAS_POR_LOTE = 16
+"""As janelas de uma mesma FFT: juntas, o processador as calcula de quatro em quatro, e as threads não disputam a trava
+do Python (uma janela por tarefa rendia só 1,7×)."""
 SOBRA_EM_CICLOS = 3
+SOBREPOSICAO_S = (12 + 2 * SOBRA_EM_CICLOS + 1) / 45.0
+"""O que um pedaço repete do anterior: a última janela dele pode ter ficado de fora, mais as sobras dos dois lados."""
 PEDACO_MINIMO_S = (2 * 12 + 2 * SOBRA_EM_CICLOS) / 45.0
 """O menor pedaço: duas janelas e as sobras dos dois lados na menor fundamental (45 Hz)."""
 ORDEM_DO_THD = 40
@@ -153,12 +163,36 @@ def _estatistica(x: np.ndarray) -> EstatisticaDoIndice:
     )
 
 
-def _indices_da_janela(x: np.ndarray, n_ciclos: int, duracao_s: float, taxa_hz: float) -> dict[str, float]:
+def _indices_das_janelas(
+    x: np.ndarray, janelas: list[tuple[int, int, float]], n_ciclos: int, taxa_hz: float
+) -> list[dict[str, float]]:
+    """Os índices de cada janela ``(início, fim, duração em s)`` de ``x``, na ordem; as de mesmo tamanho (duas amostras
+    de diferença, no máximo, numa rede estável) vão em lotes para a FFT."""
+    from scipy.fft import rfft  # sob demanda: só quem calcula paga o SciPy
+
+    por_tamanho: dict[int, list[int]] = {}
+    for k, (i0, i1, _) in enumerate(janelas):
+        por_tamanho.setdefault(i1 - i0, []).append(k)
+    prontas: list[dict[str, float]] = [{} for _ in janelas]
+    threads = threads_da_construcao()
+    for quais in por_tamanho.values():
+        for j in range(0, len(quais), JANELAS_POR_LOTE):
+            lote = quais[j : j + JANELAS_POR_LOTE]
+            sinais = np.stack([x[janelas[k][0] : janelas[k][1]] for k in lote])
+            espectros = np.asarray(rfft(sinais, axis=1, workers=threads))
+            for k, sinal, espectro in zip(lote, sinais, espectros):
+                prontas[k] = _indices_da_janela(sinal, espectro, n_ciclos, janelas[k][2], taxa_hz)
+    return prontas
+
+
+def _indices_da_janela(
+    x: np.ndarray, espectro: np.ndarray, n_ciclos: int, duracao_s: float, taxa_hz: float
+) -> dict[str, float]:
+    """Os índices de uma janela ``x`` e da FFT dela."""
     n = len(x)
-    rms = math.sqrt(float(np.mean(x * x)))
-    espectro = np.fft.rfft(x) / n
-    potencia = np.abs(espectro) ** 2 * 2.0  # o RMS² de cada componente (sem o DC)
-    potencia[0] = abs(espectro[0]) ** 2
+    rms = math.sqrt(float(np.mean(x * x)))  # sem o np.dot: as threads da OpenBLAS girariam à espera, tomando os núcleos
+    potencia = (espectro.real**2 + espectro.imag**2) * (2.0 / n**2)  # o RMS² de cada componente (sem o DC)
+    potencia[0] /= 2.0
     harmonicos = np.array(
         [potencia[h * n_ciclos] if h * n_ciclos < len(potencia) else 0.0 for h in range(1, ORDEM_DO_FATOR_K + 1)]
     )
@@ -177,7 +211,7 @@ def _indices_da_janela(x: np.ndarray, n_ciclos: int, duracao_s: float, taxa_hz: 
         "rms": rms,
         "thd": thd,
         "fator_k": fator_k,
-        "crista": float(np.max(np.abs(x))) / rms if rms > 0 else math.nan,
+        "crista": max(float(np.max(x)), -float(np.min(x))) / rms if rms > 0 else math.nan,
         "forma": rms / media_abs if media_abs > 0 else math.nan,
         "supra_2_9k": faixas[0],
         "supra_9_150k": faixas[1],
@@ -192,6 +226,56 @@ def _cruzamentos(x: np.ndarray, taxa_hz: float, estimada: float | None = None) -
     )
 
 
+@dataclass(frozen=True, eq=False)
+class _Pedaco:
+    """As amostras ``[a, b)`` do trecho, com o que as janelas precisam; ``f1`` zero: sem a fundamental."""
+
+    a: int
+    b: int
+    x: np.ndarray
+    f1: float = 0.0
+    cruzamentos: np.ndarray = field(default_factory=lambda: np.zeros(0))  # em amostras, do começo do pedaço
+    fins_meio: np.ndarray = field(default_factory=lambda: np.zeros(0))
+    rms_meio: np.ndarray = field(default_factory=lambda: np.zeros(0))
+
+
+def _preparar(trecho: TrechoDoTraco, a: int, b: int, taxa_hz: float, estimada: float | None) -> _Pedaco:
+    x = ler(trecho, a, b)
+    try:
+        cruz, f1 = _cruzamentos(x, taxa_hz, estimada)
+    except api.ErroSHAN:
+        return _Pedaco(a, b, x)
+    return _Pedaco(a, b, x, f1, cruz, *_rms_de_meio_ciclo(x, cruz))
+
+
+def _pedacos(trecho: TrechoDoTraco, taxa_hz: float, pedaco: int) -> Iterator[_Pedaco]:
+    """Os pedaços do trecho, na ordem, cada um repetindo :data:`SOBREPOSICAO_S` do anterior. Enquanto um é usado, os
+    seguintes são preparados em outras threads; o primeiro com a fundamental vai sozinho, porque é dele a frequência que
+    poupa a FFT da estimativa nos outros."""
+    api.aquecer()  # antes das threads: o SciPy importado por duas ao mesmo tempo pode travar
+    passo = pedaco - int(SOBREPOSICAO_S * taxa_hz)
+    inicios = iter(range(trecho.inicio, max(trecho.inicio + 1, trecho.fim - pedaco + passo), passo))
+    estimada = None
+    for a in inicios:
+        p = _preparar(trecho, a, min(trecho.fim, a + pedaco), taxa_hz, None)
+        yield p
+        if p.f1:
+            estimada = p.f1
+            break
+    threads = threads_da_construcao()
+    executor = ThreadPoolExecutor(threads, thread_name_prefix="qualidade")
+    try:
+        fila: deque[Future[_Pedaco]] = deque()
+        for a in inicios:
+            fila.append(executor.submit(_preparar, trecho, a, min(trecho.fim, a + pedaco), taxa_hz, estimada))
+            if len(fila) >= threads:
+                yield fila.popleft().result()
+        while fila:
+            yield fila.popleft().result()
+    finally:  # cancelada no meio: os da fila nem começam
+        executor.shutdown(cancel_futures=True)
+
+
 def indices(
     trecho: TrechoDoTraco,
     *,
@@ -201,8 +285,8 @@ def indices(
 ) -> IndicesDeQualidade:
     """Os índices de qualidade do trecho (ver o começo do módulo). Levanta ``api.ErroSHAN`` sem a fundamental.
 
-    Os pedaços: cada um começa uns ciclos antes do cruzamento em que a próxima janela começa (``alvo``), e as janelas
-    seguem do cruzamento dele mais perto do alvo; as janelas ficam contíguas, como na norma."""
+    As janelas de cada pedaço seguem do cruzamento dele mais perto de onde a última do anterior acabou (``alvo``): ficam
+    contíguas, como na norma."""
     taxa = trecho.captura.canal(trecho.numero).taxa_hz
     pedaco = max(pedaco or PEDACO, int(math.ceil(PEDACO_MINIMO_S * taxa)))
     a, fim = trecho.inicio, trecho.fim
@@ -211,52 +295,34 @@ def indices(
     inicios, linhas, extremos = [], [], []
     sem_fundamental = 0
     n_ciclos = None
-    estimada = None  # a fundamental do pedaço anterior: o corte do filtro do próximo
-    pos, alvo, continua = a, float(a), False
-    while pos < fim:
+    alvo, continua = float(a), False
+    for p in _pedacos(trecho, taxa, pedaco):
         if cancelado is not None and cancelado():
             raise api.Cancelado()
-        b = min(fim, pos + pedaco)
-        x = ler(trecho, pos, b)
-        try:
-            cruz, f1 = _cruzamentos(x, taxa, estimada)
-        except api.ErroSHAN:
+        if not p.f1:
             sem_fundamental += 1
-            estimada = None
-            pos, alvo, continua = b, float(b), False
+            alvo, continua = float(p.b), False
             continue
-        estimada = f1
         if n_ciclos is None:
-            n_ciclos = 12 if f1 > 55.0 else 10
-        if continua:
-            k = int(np.argmin(np.abs(cruz - (alvo - pos))))
-        else:
-            k = int(np.searchsorted(cruz, alvo - pos))
-        # O fim do pedaço tem o transitório do filtro dos cruzamentos (sosfiltfilt): as janelas param umas sobras
-        # antes dele, e o pedaço seguinte as refaz desde o alvo.
-        sobra = int(SOBRA_EM_CICLOS * taxa / max(f1, 1.0))
-        limite = len(x) if b >= fim else len(x) - sobra
-        usados = None
-        fins_meio, rms_meio = _rms_de_meio_ciclo(x, cruz)
-        while k + n_ciclos < len(cruz) and cruz[k + n_ciclos] <= limite:
-            i0, i1 = int(round(cruz[k])), int(round(cruz[k + n_ciclos]))
-            duracao = (cruz[k + n_ciclos] - cruz[k]) / taxa
-            linhas.append(_indices_da_janela(x[i0:i1], n_ciclos, duracao, taxa))
-            inicios.append((pos + cruz[k]) / taxa)
-            j0, j1 = np.searchsorted(fins_meio, [cruz[k], cruz[k + n_ciclos]], side="right")
-            meio = rms_meio[j0:j1]
-            extremos.append((float(np.min(meio)), float(np.max(meio))) if len(meio) else (math.nan, math.nan))
-            usados = k + n_ciclos
-            k += n_ciclos
-        if b >= fim:
-            break
-        if usados is None:
-            pos, alvo, continua = b, float(b), False
+            n_ciclos = 12 if p.f1 > 55.0 else 10
+        # O fim do pedaço tem o transitório do filtro dos cruzamentos (sosfiltfilt): as janelas param umas sobras antes
+        # dele, e o pedaço seguinte, que começa antes, as refaz desde o alvo.
+        sobra = 0 if p.b >= fim else int(SOBRA_EM_CICLOS * taxa / max(p.f1, 1.0))
+        cruz = p.cruzamentos
+        k = int(np.argmin(np.abs(cruz - (alvo - p.a)))) if continua else int(np.searchsorted(cruz, alvo - p.a))
+        marcas = cruz[k::n_ciclos]
+        marcas = marcas[marcas <= len(p.x) - sobra]
+        if len(marcas) < 2:
             continue
-        alvo = pos + float(cruz[usados])
-        pos, continua = max(pos + 1, int(math.floor(alvo)) - sobra), True
+        janelas = [(round(c0), round(c1), (c1 - c0) / taxa) for c0, c1 in pairwise(marcas.tolist())]
+        linhas += _indices_das_janelas(p.x, janelas, n_ciclos, taxa)
+        inicios += ((p.a + marcas[:-1]) / taxa).tolist()
+        for j0, j1 in pairwise(np.searchsorted(p.fins_meio, marcas, side="right")):
+            meio = p.rms_meio[j0:j1]
+            extremos.append((float(np.min(meio)), float(np.max(meio))) if len(meio) else (math.nan, math.nan))
+        alvo, continua = p.a + float(marcas[-1]), True
         if progresso is not None:
-            progresso((pos - a) / (fim - a))
+            progresso((alvo - a) / (fim - a))
     if not linhas:
         raise api.ErroSHAN("o trecho não tem uma fundamental de 45 a 65 Hz: os índices de qualidade precisam dela")
     return _montar(np.array(inicios), linhas, n_ciclos, sem_fundamental, np.array(extremos))

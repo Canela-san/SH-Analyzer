@@ -709,6 +709,15 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
 - **Pronto quando.** < 300 MB, com o `conferir_pacote.py` verde e a jornada do instalador rodando.
 
 **DES-08 — Os índices de qualidade em paralelo** · P3 · M
+- **Feito em 10/12/2026.** Em regime (96 M amostras, um canal de tensão): **16,4 → 40 M amostras/s** (2,4×); 1 h a
+  400 kS/s com 2 canais cai de ~44 para ~18 s. No benchmark `qualidade` (60 s de captura, com o SciPy sendo carregado),
+  1 516 → 844 ms.
+  - Os pedaços ficam numa grade fixa, com uma sobreposição, e os cruzamentos da fundamental (70 % do tempo) saem em até
+    4 threads; as janelas, que seguem umas às outras, continuam na ordem. A FFT vai em lotes de 16 janelas. Os pedaços
+    caíram de 2 M para 1 M amostras. O pico vai de 244 para 362 MB, e não cresce com a captura.
+  - **A armadilha:** um `np.dot` de 40 mil amostras acorda as 8 threads da OpenBLAS, que giram à espera e tomam os
+    núcleos das outras: com ele, o ganho era de 1,1×.
+  - As janelas e os índices são os mesmos; o começo de uma janela na emenda de dois pedaços muda até ~3 µs.
 - **Por quê.** 19,5 M amostras/s por pedaço; a captura de 1 h leva minutos.
 - **Como.** Os pedaços em várias threads: o NumPy solta o GIL. Antes, medir o ganho (DES-01). Se for < 2×, não
   vale a complexidade.
@@ -1695,7 +1704,7 @@ quer dizer que há código, mas falta o que o item pedia.
 | A assinatura do Windows | aberto | DIS-01, DIS-05 |
 | O AppImage | feito (`empacotamento/appimage.py`) | DIS-03 |
 | O Flatpak | aberto | DIS-03 |
-| Os índices de qualidade mais rápidos | **em parte** (de 9 para 19,5 M/s) | DES-08 |
+| Os índices de qualidade mais rápidos | **feito** (de 9 para 40 M/s) | DES-08 |
 | A partida mais curta | feito em 26/11 (~1,0 s); **voltou a subir** com a janela pronta de 03/12 | DES-05 |
 | A figura do pacote reproduzível que difere sob carga | a conferir | QLD-08 |
 | O inglês | feito (v1.1.0), completo na v1.1.5 | UX-01 |
