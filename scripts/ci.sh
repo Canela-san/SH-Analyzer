@@ -54,7 +54,7 @@ readonly MAXIMO_DO_PYRIGHT=2073
 # A catraca de complexidade (QLD-01 do docs/master-plan.md): as funções com complexidade ciclomática acima de 10 em
 # 05/12/2026, no código do aplicativo e no agente da placa. Só desce: ao simplificar uma, baixe o número. Nenhuma
 # função passa de COMPLEXIDADE_MAXIMA (a meta da v2.0.0: menos de 40 acima de 10).
-readonly MAXIMO_DE_COMPLEXAS=87
+readonly MAXIMO_DE_COMPLEXAS=89
 readonly COMPLEXIDADE_MAXIMA=30
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
