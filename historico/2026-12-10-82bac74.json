@@ -1,0 +1,171 @@
+{
+ "data": "2026-12-10T08:26:47Z",
+ "maquina": {
+  "sistema": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+  "python": "3.13.18",
+  "cpus": 4,
+  "processador": "x86_64"
+ },
+ "rodadas": 3,
+ "lados": {
+  "hoje": {
+   "importar_motor": {
+    "s": 0.2984090649999871,
+    "pico_mb": 50.548
+   },
+   "abrir_captura": {
+    "s": 0.0009001899999816487,
+    "amostras_s": 26791286284.552876,
+    "pico_mb": 51.044
+   },
+   "conferir_integridade": {
+    "s": 0.04168611499994768,
+    "amostras_s": 578543910.8449005,
+    "pico_mb": 83.508
+   },
+   "piramide": {
+    "s": 0.07469157999997833,
+    "amostras_s": 322891121.0608612,
+    "pico_mb": 147.16
+   },
+   "welch": {
+    "s": 2.468077649999998,
+    "amostras_s": 24310418.272293843,
+    "pico_mb": 702.992
+   },
+   "espectrograma": {
+    "s": 3.559545534999998,
+    "amostras_s": 16856084.41022515,
+    "pico_mb": 682.584
+   },
+   "bandas_iec": {
+    "s": 0.5263570130000232,
+    "amostras_s": 22798214.336700536,
+    "pico_mb": 272.156
+   },
+   "qualidade": {
+    "s": 2.3869669999999985,
+    "amostras_s": 5051860.373436251,
+    "pico_mb": 260.764
+   },
+   "exportar_hdf5": {
+    "s": 0.19920700599999464,
+    "mb": 48.300488,
+    "pico_mb": 119.648
+   },
+   "importar_interface": {
+    "s": 1.4894066490000029,
+    "pico_mb": 152.492
+   },
+   "criar_janela": {
+    "s": 0.2818677220000154,
+    "pico_mb": 176.708
+   },
+   "montar_areas": {
+    "s": 1.5610810940000022,
+    "widgets": 4299,
+    "pico_mb": 224.776
+   },
+   "abrir_exemplo": {
+    "s": 0.061333472000001166,
+    "pico_mb": 347.908
+   },
+   "trocar_tema": {
+    "s": 0.09690732100000332,
+    "pico_mb": 229.728
+   },
+   "trocar_area": {
+    "s": 0.048246817000006104,
+    "s_sem_animacao": 0.07870879699999023,
+    "quadro_p95_ms": 0.37578199999188655,
+    "quadro_max_ms": 22.078949999979613,
+    "pico_mb": 527.608
+   },
+   "figura": {
+    "s": 1.2714257999999745,
+    "pico_mb": 447.164
+   }
+  },
+  "ontem": {
+   "importar_motor": {
+    "s": 0.2976827329999878,
+    "pico_mb": 50.86
+   },
+   "abrir_captura": {
+    "s": 0.0008608880000053887,
+    "amostras_s": 28014385146.32454,
+    "pico_mb": 51.164
+   },
+   "conferir_integridade": {
+    "s": 0.041786274999992656,
+    "amostras_s": 577157164.6432767,
+    "pico_mb": 83.772
+   },
+   "piramide": {
+    "s": 0.07369933699999365,
+    "amostras_s": 327238330.5158102,
+    "pico_mb": 147.336
+   },
+   "welch": {
+    "s": 2.5192349220000096,
+    "amostras_s": 23816754.632936835,
+    "pico_mb": 702.352
+   },
+   "espectrograma": {
+    "s": 3.6443061109999917,
+    "amostras_s": 16464039.56541842,
+    "pico_mb": 682.932
+   },
+   "bandas_iec": {
+    "s": 0.5227924579999979,
+    "amostras_s": 22953659.36591237,
+    "pico_mb": 271.568
+   },
+   "qualidade": {
+    "s": 2.404006965999997,
+    "amostras_s": 5016052.020874225,
+    "pico_mb": 260.648
+   },
+   "exportar_hdf5": {
+    "s": 0.19248190199999726,
+    "mb": 48.300488,
+    "pico_mb": 119.624
+   },
+   "importar_interface": {
+    "s": 1.4259642290000016,
+    "pico_mb": 149.524
+   },
+   "criar_janela": {
+    "s": 0.28364715199998614,
+    "pico_mb": 176.512
+   },
+   "montar_areas": {
+    "s": 2.440097769999994,
+    "widgets": 4279,
+    "pico_mb": 263.172
+   },
+   "abrir_exemplo": {
+    "s": 0.059843671999999515,
+    "pico_mb": 382.452
+   },
+   "trocar_tema": {
+    "s": 0.09653830799999241,
+    "pico_mb": 267.628
+   },
+   "figura": {
+    "s": 0.23683790899997348,
+    "pico_mb": 450.648
+   }
+  }
+ },
+ "erros": {
+  "ontem": {
+   "trocar_area": "o caso ['--um', 'trocar_area', '--pasta', '/tmp/sh-benchmarks-uxcjtn12'] falhou (1):\nTraceback (most recent call last):\n  File \"/home/runner/work/SH-Analyzer/SH-Analyzer/scripts/benchmarks/rodar.py\", line 194, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/home/runner/work/SH-Analyzer/SH-Analyzer/scripts/benchmarks/rodar.py\", line 164, in main\n    _um_caso(args.um, args.pasta, args.preparar)\n    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/SH-Analyzer/SH-Analyzer/scripts/benchmarks/rodar.py\", line 86, in _um_caso\n    sys.stdout.write(json.dumps(caso.medir(pasta)) + \"\\n\")\n                                ~~~~~~~~~~^^^^^^^\n  File \"/home/runner/work/SH-Analyzer/SH-Analyzer/scripts/benchmarks/casos.py\", line 316, in trocar_area\n    from sh_analyzer_gui.tema import movimento\nImportError: cannot import name 'movimento' from 'sh_analyzer_gui.tema' (/home/runner/work/_temp/ontem/scripts/sh_analyzer_gui/tema/__init__.py)\n"
+  }
+ },
+ "duracao_s": 313.7,
+ "commits": {
+  "hoje": "82bac749b5c4acf3b4a53906073a40c1b82028af",
+  "ontem": "3ec95d3ec71f8c91b09edcfd7f8ab443740cdfaa"
+ }
+}
