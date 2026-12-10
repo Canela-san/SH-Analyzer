@@ -39,6 +39,7 @@ from dataclasses import dataclass, fields, replace
 import numpy as np
 import supraharmonicos.api as api
 
+from . import tipos_de_vista
 from .cadeia import Cadeia, ContextoDaCadeia
 from .limites import CurvaLimite, LimiteInvalido
 from .materializacao import leitor_do_canal
@@ -765,11 +766,7 @@ class OpcoesDoInstrumento(_OpcoesComDicionario):
         return self.com(escalas=tuple(escalas))
 
 
-OPCOES_DO_TIPO = {"tempo": OpcoesDoTempo, "espectro": OpcoesDoEspectro, "bandas": OpcoesDasBandas,
-                  "espectrograma": OpcoesDoEspectrograma, "harmonicos": OpcoesDosHarmonicos, "sonda": OpcoesDaSonda,
-                  "xy": OpcoesDoXY, "histograma": OpcoesDoHistograma, "eventos": OpcoesDosEventos,
-                  "qualidade": OpcoesDaQualidade, "transferencia": OpcoesDaTransferencia,
-                  "metricas": OpcoesDasMetricas, "instrumento": OpcoesDoInstrumento}
+OPCOES_DO_TIPO = tipos_de_vista.OPCOES
 """A classe das opções de cada tipo de vista. As de um projeto de antes da vista de tempo ter opções (``{}``) são as
 padrão."""
 

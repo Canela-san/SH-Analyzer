@@ -60,11 +60,11 @@ from ...componentes.painel import EstadoVazio, TituloDoPainel
 from ...componentes.toast import Toast
 from ...configuracao import gravar, ler_texto
 from ...dados import figura as fig
+from ...dados import tipos_de_vista
 from ...dados.desenho_da_figura import colher, desenhar, pontos, vista_do_painel
 from ...dados.exportar_figura import OpcoesDeExportacao, OpcoesInvalidas, em_bytes, nome_do_arquivo
 from ...dados.exportar_figura import exportar as exportar_figura
 from ...dados.figura import Figura, Painel
-from ...dados.grafico_generico import TIPOS_GENERICOS
 from ...dados.pacote import empacotar as empacotar_figura
 from ...dados.perfis_de_exportacao import plano_da_exportacao
 from ...dados.proveniencia import da_figura
@@ -134,7 +134,7 @@ def descricao_da_pagina(f: Figura) -> str:
     return f"{f.pagina.nome} · {n} {'painel' if n == 1 else 'painéis'}"
 
 
-TIPOS_COM_FIGURA = ("tempo", "espectro", *TIPOS_GENERICOS)   # todos: os de análise pelo gráfico genérico
+TIPOS_COM_FIGURA = tipos_de_vista.COM_FIGURA   # os do registro com desenhista: o tempo, o espectro e os genéricos
 DPI_MINIMO_DA_PREVIA = 48.0           # a primeira passada não desce disto (o dpi da tela dividido por 2)
 
 CHAVE_DOS_MODELOS_DE_FIGURA = "figuras/modelos_de_figura"

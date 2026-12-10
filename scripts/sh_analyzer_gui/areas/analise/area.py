@@ -25,6 +25,7 @@ from ...componentes.primeiros_passos import e_o_exemplo
 from ...componentes.toast import Toast
 from ...dados import alinhamento as al
 from ...dados import exportar_dados as ed
+from ...dados import tipos_de_vista
 from ...dados.avisos import do_exemplo, do_importado
 from ...dados.espectros import OPCOES_DO_TIPO
 from ...dados.proveniencia import dos_dados
@@ -51,18 +52,21 @@ from .janela_da_vista import AvisoDaVistaSolta, JanelaDaVista
 from .ligacao_dos_eixos import LigacaoDosEixos
 from .medidas import TabelaDeMedidas
 from .vista_espectro import VistaDeEspectro
-from .vista_instrumento import VistaDeInstrumento
+
+# As classes das vistas vêm do registro (dados/tipos_de_vista.py); estes imports só as carregam na partida, como antes
+# do registro (carregar no primeiro uso é do DES-05, na onda do desempenho).
+from .vista_instrumento import VistaDeInstrumento  # noqa: F401
 from .vista_sonda import VistaDePerfis
 from .vista_tempo import VistaDeTempo
-from .vistas_de_analise import (
+from .vistas_de_analise import (  # noqa: F401
     VistaDeEventos,
     VistaDeHistograma,
     VistaDeQualidade,
     VistaDeTransferencia,
     VistaDeXY,
 )
-from .vistas_de_bancada import DialogoDeAliasing, VistaDeMetricas
-from .vistas_de_mapa import VistaDeBandas, VistaDeEspectrograma, VistaDeHarmonicos
+from .vistas_de_bancada import DialogoDeAliasing, VistaDeMetricas  # noqa: F401
+from .vistas_de_mapa import VistaDeBandas, VistaDeEspectrograma, VistaDeHarmonicos  # noqa: F401
 
 NOME_DA_PRIMEIRA_VISTA = "Tempo"
 TAMANHO_DO_BOTAO_DE_FECHAR = 20
@@ -322,18 +326,14 @@ class AreaDeAnalise(QObject):
         nomes = {v.nome for v in self.projeto.vistas}
         # Nomes curtos, pelo tipo (as abas cabem, e a árvore não corta); a vista de tempo entra no nome só quando há
         # mais de uma, para dizer de qual o espectro é.
-        rotulos = {"espectro": self.tr("Espectro"), "bandas": self.tr("Bandas IEC"),
-                   "espectrograma": self.tr("Espectrograma"), "harmonicos": self.tr("Harmônicos"),
-                   "xy": self.tr("XY"), "histograma": self.tr("Histograma"), "eventos": self.tr("Eventos"),
-                   "qualidade": self.tr("Qualidade"), "transferencia": self.tr("Transferência"),
-                   "metricas": self.tr("Métricas"), "instrumento": self.tr("Instrumento")}
-        nome = rotulos[tipo]
+        nome = self.tr(tipos_de_vista.tipo(tipo).nome)
         if sum(v.tipo == "tempo" for v in self.projeto.vistas) > 1:
             nome = f"{nome} · {ativa.nome}"
         base, n = nome, 2
         while nome in nomes:
             nome, n = f"{base} {n}", n + 1
-        vista = Vista(nome, tipo, opcoes=OPCOES_DO_TIPO[tipo](vista_de_tempo=ativa.id))
+        classe_das_opcoes = OPCOES_DO_TIPO.get(tipo)
+        vista = Vista(nome, tipo, opcoes=classe_das_opcoes(vista_de_tempo=ativa.id) if classe_das_opcoes else None)
         self.projeto.pilha.push(AdicionarVista(self.projeto, vista))
         return vista
 
@@ -387,10 +387,7 @@ class AreaDeAnalise(QObject):
         if vista.tipo == "sonda":
             self._perfis_entrou(vista, i)
             return
-        classe = {"espectro": VistaDeEspectro, "bandas": VistaDeBandas, "espectrograma": VistaDeEspectrograma,
-                  "harmonicos": VistaDeHarmonicos, "xy": VistaDeXY, "histograma": VistaDeHistograma,
-                  "eventos": VistaDeEventos, "qualidade": VistaDeQualidade, "transferencia": VistaDeTransferencia,
-                  "metricas": VistaDeMetricas, "instrumento": VistaDeInstrumento}[vista.tipo]
+        classe = tipos_de_vista.resolver(tipos_de_vista.tipo(vista.tipo).classe)
         nome_do_icone = ICONE_DO_TIPO_DE_VISTA[vista.tipo]
         widget = classe(vista, self.projeto, self.janela.selecao, tarefas=self.janela.tarefas,
                         materializacoes=self.janela.materializacoes, vista_de_tempo=self._vista_de_tempo_por_id)

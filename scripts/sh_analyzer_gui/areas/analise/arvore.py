@@ -41,7 +41,7 @@ from ... import idioma
 from ...componentes.arrastar_vista import MIME_DA_VISTA, dados_da_vista
 from ...componentes.numeros import formatar_duracao, formatar_si
 from ...componentes.painel import EstadoVazio
-from ...dados import caderno
+from ...dados import caderno, tipos_de_vista
 from ...modelo.objetos import FonteDoProjeto, Projeto, Traco, Vista
 from ...tema.aplicar import aparencia
 from ...tema.icones import IconeDoTema, icone
@@ -386,10 +386,7 @@ class ArvoreDoProjeto(QAbstractItemModel):
 
 
 ICONES = {"fonte": "arquivo", "vista": "onda", "nota": "livro"}
-ICONE_DO_TIPO_DE_VISTA = {"tempo": "onda", "espectro": "espectro", "bandas": "grade", "espectrograma": "camadas",
-                          "harmonicos": "pulso", "xy": "mira", "histograma": "regua", "eventos": "alerta",
-                          "qualidade": "raio", "transferencia": "link", "metricas": "chip", "instrumento": "onda",
-                          "sonda": "sonda"}
+ICONE_DO_TIPO_DE_VISTA = tipos_de_vista.ICONES
 """O ícone de cada tipo de vista: o mesmo na aba e na árvore do projeto."""
 INTEGRIDADE = {"confere": ("ok", "ok", "CRC das amostras conferido"),
                "nao_confere": ("alerta", "erro", "o CRC das amostras NÃO confere: o arquivo foi alterado"),

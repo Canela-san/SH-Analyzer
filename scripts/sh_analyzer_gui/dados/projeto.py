@@ -51,6 +51,7 @@ from supraharmonicos.api import ErroSHAN, ParametrosSemCabecalho
 
 from . import anotacoes as anot
 from . import figura as fig
+from . import tipos_de_vista
 from .anotacoes import Anotacao, AnotacaoInvalida
 from .figura import Figura, FiguraInvalida
 from .receita import ReceitaDoTraco, ReceitaInvalida
@@ -59,9 +60,8 @@ FORMATO = "sh-analyzer-projeto"
 VERSAO = 9
 EXTENSAO = ".shproj"
 SUFIXO_AUTOMATICO = "~"
-TIPOS_DE_VISTA = ("tempo", "espectro", "bandas", "espectrograma", "harmonicos", "sonda", "xy", "histograma", "eventos",
-                  "qualidade", "transferencia", "metricas", "instrumento")
-"""Os tipos de vista que esta versão abre."""
+TIPOS_DE_VISTA = tipos_de_vista.IDS
+"""Os tipos de vista que esta versão abre (o registro, dados/tipos_de_vista.py: um tipo registrado depois entra)."""
 LIMITE_DA_BUSCA = 5000
 """Quantos arquivos a busca pelo CRC olha, no máximo (uma pasta enorme não trava a abertura)."""
 

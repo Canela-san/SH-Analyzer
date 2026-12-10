@@ -19,6 +19,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from . import tipos_de_vista
+
 
 @dataclass(frozen=True, eq=False)
 class Linha:
@@ -128,6 +130,5 @@ class GraficoGenerico:
         return not any(e.artistas for e in self.eixos)
 
 
-TIPOS_GENERICOS = ("espectrograma", "bandas", "harmonicos", "qualidade", "eventos", "xy", "histograma", "sonda",
-                   "transferencia", "metricas", "instrumento")
+TIPOS_GENERICOS = tipos_de_vista.GENERICOS
 """Os tipos de vista que entram nas figuras pelo gráfico genérico (o tempo e o espectro têm desenhos próprios)."""

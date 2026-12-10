@@ -31,7 +31,7 @@ from ...componentes.caderno import ListaDoCaderno
 from ...componentes.numeros import formatar_campo, formatar_data_hora
 from ...componentes.painel import EstadoVazio
 from ...componentes.toast import Toast
-from ...dados import caderno
+from ...dados import caderno, tipos_de_vista
 from ...modelo.objetos import FonteDoProjeto, Projeto
 from ...tema.aplicar import aparencia
 from ...tema.icones import icone
@@ -260,23 +260,7 @@ class InspetorDaFonte(RolagemVertical):
                 self.estado_piramide.setText(self.tr("Pirâmide ainda não construída"))
 
 
-DESCRICOES_DAS_VISTAS = {
-    "bandas": "As bandas de 200 Hz de 2 a 150 kHz (IEC 61000-4-7, anexo B), em tabela e no tempo.",
-    "espectrograma": "O espectro ao longo do tempo, num mapa de cores perceptual; clique para ir ao instante.",
-    "harmonicos": "Os grupos e subgrupos harmônicos da IEC 61000-4-7, a THD, a THDG e a THDS, em barras e tabela.",
-    "xy": "Um canal contra o outro (a tensão contra a corrente), com a potência ativa, o fator de potência e a "
-          "defasagem.",
-    "histograma": "A distribuição das amostras do trecho, com as estatísticas (média, desvio, assimetria, curtose).",
-    "eventos": "Os afundamentos, as elevações, as interrupções, os picos de supraharmônicos, a saturação e as "
-               "descontinuidades achados na captura; um clique leva até o evento no tempo.",
-    "qualidade": "Os índices de 12 ciclos da IEC 61000-4-30 (frequência, RMS, THD, fatores, supraharmônicos), as "
-                 "janelas com evento marcadas e fora das estatísticas, e os agregados de 150/180 ciclos.",
-    "transferencia": "A função de transferência entre dois canais (o ganho e a fase), com a coerência e o intervalo "
-                     "de confiança.",
-    "metricas": "As métricas de bancada do medir_captura: o ruído, a SNR, o SINAD, o ENOB, o SFDR e o jitter.",
-    "instrumento": "Os ciclos sobrepostos, como num osciloscópio, com o disparo no cruzamento por zero e a "
-                   "persistência.",
-}
+DESCRICOES_DAS_VISTAS = tipos_de_vista.DESCRICOES
 """O que cada vista derivada mostra, no inspetor (sem traço selecionado)."""
 
 

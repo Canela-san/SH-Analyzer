@@ -10,9 +10,9 @@ from PySide6.QtGui import (
 )
 from shiboken6 import isValid
 
-ANALISES_DO_MENU = (("espectro", "bandas", "espectrograma", "harmonicos"),
-                    ("xy", "histograma", "eventos", "qualidade", "transferencia", "metricas", "instrumento"),
-                    ("perfis_de_sonda", "aliasing", "alinhar"))
+from ..dados.tipos_de_vista import GruposDoMenu
+
+ANALISES_DO_MENU = GruposDoMenu(("perfis_de_sonda", "aliasing", "alinhar"))
 """O menu "Análises" do canto das abas, em grupos (a frequência; as análises da Fase 7; as ferramentas)."""
 
 log = logging.getLogger("sh_analyzer_gui.janela")

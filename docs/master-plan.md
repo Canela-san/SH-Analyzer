@@ -254,7 +254,7 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   de que os controladores não se importam em ciclo.
 - **Pronto quando.** `janela.py` < 500 linhas; nenhum módulo do pacote > 400; a suíte inteira verde sem tocar nos
   testes.
-- **Feito em 09/12/2026** (`EST01`): `janela.py` de 1 937 para 310 linhas; 109 métodos em 12 mixins de
+- **Feito em 09/12/2026** (`df2e741`): `janela.py` de 1 937 para 310 linhas; 109 métodos em 12 mixins de
   `sh_analyzer_gui/partes_da_janela/` (as ações, a paleta, as áreas, o centro, os painéis, as disposições, o caderno, a
   ajuda, os primeiros passos, a barra de status, a versão nova e o projeto; o maior com 249 linhas) e as constantes,
   reexportadas pela janela. Mixins, e não controladores à parte: os testes chamam os métodos na janela (`janela.
@@ -289,6 +289,13 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   secao_da_ajuda)`. O projeto, a área, as Figuras e a paleta leem dele. É a base das extensões (EST-07).
 - **Pronto quando.** Acrescentar uma vista de teste num arquivo só a faz aparecer no menu, salvar no projeto e
   desenhar na figura (um teste faz isso).
+- **Feito em 09/12/2026** (`EST03`): `sh_analyzer_gui/dados/tipos_de_vista.py` (sem o Qt), um `TipoDeVista` por
+  tipo: o nome, o ícone, a seção da ajuda, a classe do widget e a das opções (caminhos importados no uso), a
+  descrição do inspetor, a ação do menu (o texto, a dica e o atalho), o grupo do menu e o desenhista da figura. As
+  tabelas de antes (`TIPOS_DE_VISTA`, `OPCOES_DO_TIPO`, `SECAO_DO_TIPO`, `ICONE_DO_TIPO_DE_VISTA`,
+  `DESCRICOES_DAS_VISTAS`, `TIPOS_GENERICOS`, `TIPOS_COM_FIGURA`, `ANALISES_DO_MENU`) são visões vivas dele, e as
+  ações das análises e os nomes das vistas novas saem dele. `tests/test_gui_tipos_de_vista.py` registra um tipo e o
+  leva do menu à figura e ao projeto. O nome `registro.py` do plano já era o do log: ficou `tipos_de_vista.py`.
 
 **EST-04 — O desenho das figuras por tipo de painel** · P2 · M
 - **Por quê.** `dados/desenho_da_figura.py` tem 1 913 linhas e 77 funções. O `_desenhar_o_generico` tem

@@ -16,6 +16,7 @@ from PySide6.QtGui import (
 
 from .. import preferencias
 from ..componentes.grade_de_vistas import DISPOSICOES, nome_da_disposicao
+from ..dados import tipos_de_vista
 from ..tema.icones import IconeDoTema
 from .constantes import (
     _dica_com_atalho,
@@ -162,40 +163,11 @@ class AcoesDaJanela:
                                 "CSV")).triggered.connect(lambda: self.analise_em_lote())
         self._acao("fechar_vista", self.tr("Fechar a vista"), atalho="Ctrl+W", icone="x",
                    da_analise=True).triggered.connect(lambda: self.area.fechar_vista_ativa())
-        self._acao("espectro", self.tr("Abrir o espectro da vista"), atalho="Ctrl+E", icone="espectro",
-                   da_analise=True).triggered.connect(lambda: self.area.abrir_espectro())
-        self._acao("bandas", self.tr("Abrir as bandas IEC da vista"), atalho="Ctrl+Shift+B", icone="grade",
-                   da_analise=True).triggered.connect(lambda: self.area.abrir_analise("bandas"))
-        self._acao("espectrograma", self.tr("Abrir o espectrograma da vista"), atalho="Ctrl+Shift+E",
-                   icone="camadas", da_analise=True).triggered.connect(lambda: self.area.abrir_analise("espectrograma"))
-        self._acao("harmonicos", self.tr("Abrir os harmônicos da vista"), atalho="Ctrl+Shift+H", icone="pulso",
-                   da_analise=True).triggered.connect(lambda: self.area.abrir_analise("harmonicos"))
-        self._acao("xy", self.tr("Abrir o XY e a potência da vista"), icone="mira",
-                   dica=self.tr("Um traço contra outro (o laço V × I) e a potência pela IEEE 1459"),
-                   da_analise=True).triggered.connect(lambda: self.area.abrir_analise("xy"))
-        self._acao("histograma", self.tr("Abrir o histograma e as estatísticas da vista"), icone="regua",
-                   dica=self.tr("A distribuição do traço, a saturação do ADC e as estatísticas do trecho"),
-                   da_analise=True).triggered.connect(lambda: self.area.abrir_analise("histograma"))
-        self._acao("eventos", self.tr("Abrir os eventos da vista"), icone="alerta",
-                   dica=self.tr("Os afundamentos, as elevações e as interrupções da tensão, os picos de "
-                                "supraharmônicos, a saturação do ADC e os saltos; um clique mostra o evento no tempo"),
-                   da_analise=True).triggered.connect(lambda: self.area.abrir_analise("eventos"))
-        self._acao("qualidade", self.tr("Abrir a qualidade de energia da vista"), icone="raio",
-                   dica=self.tr("A frequência, o RMS, o THD, o fator K, os fatores de crista e de forma e os "
-                                "supraharmônicos em janelas de 10/12 ciclos (IEC 61000-4-30), com as estatísticas"),
-                   da_analise=True).triggered.connect(lambda: self.area.abrir_analise("qualidade"))
-        self._acao("transferencia", self.tr("Abrir a transferência entre dois traços"), icone="link",
-                   dica=self.tr("A função de transferência H₁ de um traço para outro (o ganho e a fase com o "
-                                "intervalo de confiança) e a coerência"),
-                   da_analise=True).triggered.connect(lambda: self.area.abrir_analise("transferencia"))
-        self._acao("metricas", self.tr("Abrir as métricas de bancada da vista"), icone="chip",
-                   dica=self.tr("O tom, o THD, o SINAD, o SNR, o ENOB, o SFDR, o ruído, o jitter e os saltos de fase: "
-                                "as contas do medir_captura (ME-05)"),
-                   da_analise=True).triggered.connect(lambda: self.area.abrir_analise("metricas"))
-        self._acao("instrumento", self.tr("Abrir o Instrumento da vista"), icone="onda",
-                   dica=self.tr("Os traços sobrepostos no disparo de um deles, como num osciloscópio: a escala por "
-                                "divisão, a persistência e o ciclo médio"),
-                   da_analise=True).triggered.connect(lambda: self.area.abrir_analise("instrumento"))
+        for tipo in tipos_de_vista.tipos():             # as análises que abrem da vista de tempo (o registro)
+            if tipo.acao:
+                self._acao(tipo.id, self.tr(tipo.acao), atalho=tipo.atalho or None, icone=tipo.icone,
+                           dica=self.tr(tipo.dica) if tipo.dica else None, da_analise=True,
+                           ).triggered.connect(lambda _=False, t=tipo.id: self.area.abrir_analise(t))
         self._acao("aliasing", self.tr("Assistente de aliasing…"), icone="espectro",
                    dica=self.tr("Separa os picos reais das imagens com duas a quatro capturas em taxas diferentes "
                                 "(ES-06)"),

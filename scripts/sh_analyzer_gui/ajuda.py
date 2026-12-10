@@ -33,14 +33,12 @@ from PySide6.QtWidgets import (
 )
 
 from . import idioma
+from .dados import tipos_de_vista
 from .tema.movimento import AparecerEsmaecendo
 
 NOME_DO_GUIA = "gui-guide.md"
 NOME_DO_GUIA_EM_INGLES = "gui-guide.en.md"
-SECAO_DO_TIPO = {"tempo": "tempo", "espectro": "espectro", "bandas": "bandas", "espectrograma": "espectrograma",
-                 "harmonicos": "harmonicos", "sonda": "perfis", "xy": "xy", "histograma": "histograma",
-                 "eventos": "eventos", "qualidade": "qualidade", "transferencia": "transferencia",
-                 "metricas": "metricas", "instrumento": "instrumento"}
+SECAO_DO_TIPO = tipos_de_vista.SECOES_DA_AJUDA
 """A seção do guia de cada tipo de vista (o "?" da vista e o F1 com ela à frente)."""
 _TITULO = re.compile(r"^## (.+?)\s*\{#([a-z0-9-]+)\}\s*$")
 
