@@ -1,0 +1,4 @@
+# Os commits só de formatação: o GitHub os pula no "Blame" sozinho; no computador, uma vez por clone:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+# QLD-03 (10/12/2026): o ruff format em tudo
+259562323c0ca4557d9ed3a8db4d5ff3e12ad971

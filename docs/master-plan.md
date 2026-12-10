@@ -409,6 +409,10 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
 - **Como.** Aplicar o `ruff format` (linha de 120) num commit só e pôr o hash em `.git-blame-ignore-revs`, que o
   GitHub respeita: o `git blame` não se perde. Depois, conferir na CI.
 - **Pronto quando.** `ruff format --check` passa na CI.
+- **Feito em 10/12/2026** (`2595623`), com o sim do dono ("apenas se não interferir na performance e melhorar o
+  projeto"): 540 arquivos num commit só de formatação, que está em `.git-blame-ignore-revs`. A árvore sintática de cada
+  arquivo é a mesma (o programa compilado também, fora os números das linhas), e o código ficou com 13 % mais linhas. O
+  `scripts/ci.sh testes` confere, e o `scripts/ci.sh formatar` aplica.
 
 **QLD-04 — Testes baseados em propriedades** · P2 · M
 - **Por quê.** Os testes de hoje usam exemplos escolhidos. As contas espectrais e o cabeçalho têm invariantes que

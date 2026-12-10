@@ -204,8 +204,9 @@ Cada comando carrega só o que usa. Antes desta regra, `adc_tool.py --help` leva
 ### 4.5 Estilo
 
 * Nomes, comentários e mensagens em **português**; comentários explicam o *porquê* (física, formato, armadilha), não o *quê*.
-* `ruff check .` limpo (regras `E W F I UP B T20`; `T20` proíbe `print`).
-* Não há formatador automático imposto; mantenha o estilo do arquivo que você está editando.
+* `ruff format .` (o `scripts/ci.sh formatar`) e `ruff check .` limpo (regras `E W F I UP B T20`; `T20` proíbe `print`).
+  Uma versão nova do `ruff` no `uv.lock` pode mudar o formato: o PR das dependências do mês sai vermelho, e o `formatar`
+  resolve. O commit que aplicou o formato em tudo está no `.git-blame-ignore-revs`.
 
 ### 4.6 O C do `ler_adc`
 

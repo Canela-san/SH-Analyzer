@@ -13,6 +13,7 @@
 #                                  (padrão 60; a rodada noturna, 600). Precisa do clang com o libFuzzer
 #   scripts/ci.sh interface [K/N]  os testes da interface gráfica (PySide6 e pytest-qt, sem tela); K/N: só a parte K
 #                                  de N (a CI do GitHub roda as partes em jobs paralelos)
+#   scripts/ci.sh formatar         o ruff format em todo o Python (a CI confere; a versão do ruff é a do uv.lock)
 #   scripts/ci.sh jornada          a jornada curta da interface (abrir o exemplo, o espectro, exportar a figura, salvar e
 #                                  reabrir): a CI a roda no Windows e no macOS; no Linux, ela está no `interface`
 #   scripts/ci.sh cobertura [ARGS] a suíte com a interface (Python 3.13) e a cobertura de cada pacote: o motor, a
@@ -79,6 +80,10 @@ suite() {   # $1 = versão do Python; $2 = sem_qt | com_qt; o resto vai para o p
     etapa "ruff (Python ${py})"
     # O agente da placa fica em firmware/ (que o ruff pula), mas é Python: confere nomeando o arquivo.
     uvpy "$py" "$qt" ruff check . firmware/agente/shan_agente.py
+    uvpy "$py" "$qt" ruff format --check --quiet . firmware/agente/shan_agente.py || {
+        echo "Há arquivos fora do formato (a lista acima): rode 'scripts/ci.sh formatar'." >&2
+        return 1
+    }
     local rotulo="sem o Qt"
     [[ $qt == com_qt ]] && rotulo="com a interface"
     etapa "pytest (Python ${py}, ${rotulo}) $*"
@@ -93,6 +98,10 @@ interface() {   # a interface sozinha (os jobs dela no GitHub, ao lado dos de te
     etapa "pytest da interface gráfica (PySide6, sem tela) ${1:+parte $1}"
     QT_QPA_PLATFORM=offscreen uvpy 3.13 com_qt pytest "${parte[@]}" \
         tests/gui tests/dados tests/test_arquitetura.py tests/test_marca.py
+}
+
+formatar() {
+    uvpy 3.13 com_qt ruff format . firmware/agente/shan_agente.py
 }
 
 jornada() {
@@ -284,6 +293,7 @@ case "${1:-tudo}" in
     firmware)  firmware ;;
     fuzz)      fuzz "${2:-60}" ;;
     interface) interface "${2:-}" ;;
+    formatar)  formatar ;;
     jornada)   jornada ;;
     cobertura) cobertura "${@:2}" ;;
     pintura)   pintura "${2:-200}" ;;
@@ -294,6 +304,6 @@ case "${1:-tudo}" in
     benchmarks) benchmarks "${@:2}" ;;
     fotos)     fotos "${2:-}" ;;
     -h|--help) sed -n '2,/^set -euo pipefail/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
-    *)         echo "Uso: scripts/ci.sh [tudo | rapido | testes [VERSAO] | firmware | fuzz [S] | interface | jornada | cobertura | pintura [N] | pyright | complexidade | instaveis [N] | auditoria | benchmarks [ARGS] | fotos [PASTA]]  (--help para detalhes)" >&2; exit 2 ;;
+    *)         echo "Uso: scripts/ci.sh [tudo | rapido | testes [VERSAO] | firmware | fuzz [S] | interface | formatar | jornada | cobertura | pintura [N] | pyright | complexidade | instaveis [N] | auditoria | benchmarks [ARGS] | fotos [PASTA]]  (--help para detalhes)" >&2; exit 2 ;;
 esac
 etapa "tudo certo"

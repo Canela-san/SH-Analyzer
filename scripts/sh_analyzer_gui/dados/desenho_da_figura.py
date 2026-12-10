@@ -83,6 +83,7 @@ from .desenho.planos import (  # noqa: F401 (reexportados)
     pontos,
 )
 from .desenho.reducao import (  # noqa: F401 (reexportados)
+    _argextremos,
     _colunas_e_janela,
     _envoltoria_nas_colunas,
     _Leitura,
@@ -135,37 +136,12 @@ def m4(
             ordem = np.argsort(posicoes, kind="stable")
             posicoes, saida = posicoes[ordem], saida[ordem]
         return posicoes, saida
-    i_min, i_max = _argextremos(valores, bordas, ler)
+    i_min, i_max = _argextremos(valores, bordas, LOTE_DO_M4, ler)
     indices = np.sort(np.stack([primeiros, i_min, i_max, ultimos], axis=1), axis=1)
     distintos = np.ones(indices.shape, dtype=bool)
     distintos[:, 1:] = indices[:, 1:] != indices[:, :-1]
     indices = indices[distintos]
     return indices.astype(np.float64), np.asarray(valores[indices], np.float64)
-
-
-def _argextremos(
-    valores: np.ndarray, bordas: np.ndarray, ler: Callable[[int], None] | None = None
-) -> tuple[np.ndarray, np.ndarray]:
-    """A posição da (primeira) mínima e da (primeira) máxima de cada coluna, lendo as amostras em lotes de colunas
-    inteiras. Os NaN não contam; uma coluna só de NaN fica com a primeira posição."""
-    n_colunas = len(bordas) - 1
-    i_min, i_max = bordas[:-1].copy(), bordas[:-1].copy()
-    c = 0
-    while c < n_colunas:
-        fim = max(int(np.searchsorted(bordas, bordas[c] + LOTE_DO_M4, side="right")) - 1, c + 1)
-        trecho = np.asarray(valores[bordas[c] : bordas[fim]])
-        relativas = bordas[c:fim] - bordas[c]
-        tamanhos = np.diff(bordas[c : fim + 1])
-        coluna = np.repeat(np.arange(fim - c), tamanhos)
-        for saida, reduzir in ((i_min, np.fmin), (i_max, np.fmax)):
-            extremos_ = reduzir.reduceat(trecho, relativas)
-            onde = np.flatnonzero(trecho == np.repeat(extremos_, tamanhos))
-            colunas, primeira = np.unique(coluna[onde], return_index=True)
-            saida[c + colunas] = bordas[c] + onde[primeira]
-        if ler is not None:
-            ler(len(trecho))
-        c = fim
-    return i_min, i_max
 
 
 def desenhar(

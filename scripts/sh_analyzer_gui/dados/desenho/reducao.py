@@ -1,9 +1,10 @@
-"""As colunas de pixel de cada curva e a leitura em lotes da redução exata. Parte do desenho das figuras (EST-04; a página é ``dados/desenho_da_figura.py``)."""
+"""As colunas de pixel de cada curva e a leitura em lotes da redução exata. Parte do desenho das figuras (EST-04; a
+página é ``dados/desenho_da_figura.py``)."""
 
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING
+from collections.abc import Callable
 
 import numpy as np
 from supraharmonicos.api import Cancelado
@@ -11,9 +12,6 @@ from supraharmonicos.api import Cancelado
 from ..consulta import Amostras, consultar
 from ..piramide import Piramide
 from .base import COLUNAS_POR_PIXEL, _Curva
-
-if TYPE_CHECKING:
-    pass
 
 
 def _envoltoria_nas_colunas(piramide: Piramide, valores: np.ndarray, bordas: np.ndarray):
@@ -38,6 +36,31 @@ def _envoltoria_nas_colunas(piramide: Piramide, valores: np.ndarray, bordas: np.
         perto = cheias[np.clip(np.searchsorted(cheias, np.flatnonzero(vazias)), 0, len(cheias) - 1)]
         mn[vazias], mx[vazias] = mn[perto], mx[perto]
     return mn, mx
+
+
+def _argextremos(
+    valores: np.ndarray, bordas: np.ndarray, lote: int, ler: Callable[[int], None] | None = None
+) -> tuple[np.ndarray, np.ndarray]:
+    """A posição da (primeira) mínima e da (primeira) máxima de cada coluna, lendo as amostras em lotes (de ~``lote``)
+    de colunas inteiras. Os NaN não contam; uma coluna só de NaN fica com a primeira posição."""
+    n_colunas = len(bordas) - 1
+    i_min, i_max = bordas[:-1].copy(), bordas[:-1].copy()
+    c = 0
+    while c < n_colunas:
+        fim = max(int(np.searchsorted(bordas, bordas[c] + lote, side="right")) - 1, c + 1)
+        trecho = np.asarray(valores[bordas[c] : bordas[fim]])
+        relativas = bordas[c:fim] - bordas[c]
+        tamanhos = np.diff(bordas[c : fim + 1])
+        coluna = np.repeat(np.arange(fim - c), tamanhos)
+        for saida, reduzir in ((i_min, np.fmin), (i_max, np.fmax)):
+            extremos_ = reduzir.reduceat(trecho, relativas)
+            onde = np.flatnonzero(trecho == np.repeat(extremos_, tamanhos))
+            colunas, primeira = np.unique(coluna[onde], return_index=True)
+            saida[c + colunas] = bordas[c] + onde[primeira]
+        if ler is not None:
+            ler(len(trecho))
+        c = fim
+    return i_min, i_max
 
 
 def _colunas_e_janela(curva: _Curva) -> tuple[int, int, int, int]:
