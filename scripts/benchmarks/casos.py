@@ -120,6 +120,23 @@ def piramide(pasta: Path) -> dict[str, float]:
     return {"s": s, "amostras_s": captura.amostras.size / s}
 
 
+def materializacao(pasta: Path) -> dict[str, float]:
+    """Um canal com um passa-altas, inteiro, gravado no cache com a pirâmide dele (o que a vista de tempo espera)."""
+    from sh_analyzer_gui.dados import materializacao as mat
+    from sh_analyzer_gui.dados.cadeia import Cadeia, Filtro
+    from supraharmonicos import api
+
+    captura = api.abrir_captura(_captura(pasta))
+    canal = captura.canais[0]
+    cadeia, contexto = Cadeia((Filtro("passa_altas", (2000.0,), 4),)), mat.contexto_do_canal(canal)
+    destino = pasta / f"materializada{mat.EXTENSAO_DADOS}"
+    ler, n = mat.leitor_do_canal(captura, canal.numero), len(canal.amostras)
+    s, _ = cronometrar("materializacao", lambda: mat.materializar(cadeia, ler, n, contexto, destino))
+    bytes_ = destino.stat().st_size
+    destino.unlink()
+    return {"s": s, "amostras_s": n / s, "disco_bytes": bytes_}
+
+
 def welch(_pasta: Path) -> dict[str, float]:
     from supraharmonicos import api
 
@@ -381,6 +398,7 @@ CASOS: dict[str, Caso] = {
     "abrir_captura": Caso(abrir_captura, preparar_captura),
     "conferir_integridade": Caso(conferir_integridade, preparar_captura),
     "piramide": Caso(piramide, preparar_captura),
+    "materializacao": Caso(materializacao, preparar_captura),
     "welch": Caso(welch),
     "welch_em_blocos": Caso(welch_em_blocos, preparar_captura),
     "espectrograma": Caso(espectrograma),

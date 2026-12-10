@@ -454,3 +454,23 @@ def test_nenhum_desenhista_das_figuras_passa_de_400_linhas():
     pasta = SCRIPTS / "sh_analyzer_gui" / "dados"
     for arquivo in [pasta / "desenho_da_figura.py", *sorted((pasta / "desenho").glob("*.py"))]:
         assert len(arquivo.read_text(encoding="utf-8").splitlines()) <= 400, arquivo.name
+
+
+def test_nenhuma_conta_em_float32():
+    """DES-03: float64 em tudo que sai de uma conta (o motor, os caches, as exportações e a tela). O float32 só entra na
+    leitura do que é dos outros: o ``.dat`` float32 do COMTRADE, convertido ao ler."""
+    de_fora = {"supraharmonicos/importacao.py"}
+    nomes = {"float32", "single", "half", "float16", "complex64", "csingle"}
+    textos = {"float32", "<f4", "f4", ">f4", "float16", "complex64"}
+    achados = []
+    for pacote in ("supraharmonicos", "sh_analyzer_gui", "sh_placa"):
+        for caminho in sorted((SCRIPTS / pacote).rglob("*.py")):
+            onde = caminho.relative_to(SCRIPTS).as_posix()
+            if onde in de_fora:
+                continue
+            for no in ast.walk(ast.parse(caminho.read_text(encoding="utf-8"))):
+                if (isinstance(no, ast.Attribute) and no.attr in nomes) or (
+                    isinstance(no, ast.Constant) and isinstance(no.value, str) and no.value in textos
+                ):
+                    achados.append(f"{onde}:{no.lineno}")
+    assert not achados, f"contas em float32: {achados}"

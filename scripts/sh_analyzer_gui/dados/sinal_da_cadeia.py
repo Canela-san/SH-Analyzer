@@ -2,8 +2,8 @@
 canal só aquele trecho com a margem da cadeia de cada lado, e devolve as amostras em ``float64``.
 
 É o que a exportação grava. As bordas do arquivo são as da captura inteira transformada (o filtro começa antes do trecho),
-a memória não depende do tamanho, e nada espera nem enche o cache das materializações, que existe para a tela
-(``float32``). Os números são os da tela, com os algarismos que o ``float32`` não guarda."""
+a memória não depende do tamanho, e nada espera nem enche o cache das materializações, que existe para a tela. Os
+números são os da tela."""
 
 from __future__ import annotations
 

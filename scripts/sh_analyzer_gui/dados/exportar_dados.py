@@ -63,7 +63,7 @@ FORMATOS: dict[str, FormatoDeDados] = {
         FormatoDeDados("mat", "MAT", ".mat", "MATLAB e Octave (v7.3 acima de 2 GB)"),
         FormatoDeDados("npz", "NPZ", ".npz", "Python (numpy.load)"),
         FormatoDeDados(
-            "wav", "WAV", ".wav", "Áudio: em unidades, ponto flutuante de 32 bits; crus, os códigos em 16 bits"
+            "wav", "WAV", ".wav", "Áudio: em unidades, ponto flutuante de 64 bits; crus, os códigos em 16 bits"
         ),
         FormatoDeDados(
             "comtrade",
@@ -210,7 +210,7 @@ def conferir(trecho: TrechoDeDados, opcoes: OpcoesDosDados) -> None:
         if len({round(c.taxa_hz) for c in trecho.colunas}) > 1:
             raise DadosInvalidos("os traços têm taxas diferentes, e uma captura tem uma só")
     if opcoes.formato == "wav":
-        largura = 2 if opcoes.crus else 4
+        largura = 2 if opcoes.crus else 8
         if trecho.n * len(trecho.colunas) * largura > LIMITE_DO_WAV:
             raise DadosInvalidos(
                 "o trecho passa de 4 GB, o maior WAV que existe: exporte em HDF5 ou escolha uma região"
@@ -486,11 +486,11 @@ def _npz(trecho, caminho, opcoes, proveniencia, _captura, blocos) -> None:
 
 
 def _wav(trecho, caminho, opcoes, _proveniencia, _captura, blocos) -> None:
-    """O WAV: os valores em ponto flutuante de 32 bits (o formato 3, IEEE), na unidade de cada traço (um programa de
+    """O WAV: os valores em ponto flutuante de 64 bits (o formato 3, IEEE), na unidade de cada traço (um programa de
     áudio só toca bem o que fica em ±1; o Python e o MATLAB leem os números exatos), ou os códigos do ADC em PCM de 16
     bits. A taxa do cabeçalho é inteira (arredondada)."""
     k = len(trecho.colunas)
-    tipo, codigo = (np.dtype("<i2"), 1) if opcoes.crus else (np.dtype("<f4"), 3)
+    tipo, codigo = (np.dtype("<i2"), 1) if opcoes.crus else (np.dtype("<f8"), 3)
     largura = tipo.itemsize
     tamanho = trecho.n * k * largura
     taxa = int(round(trecho.taxa_hz))

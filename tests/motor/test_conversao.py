@@ -4,6 +4,7 @@ import h5py
 import numpy as np
 import pytest
 from capturas_sinteticas import FAIXA, escrever_bin
+from supraharmonicos.amostras import converter_para_tensao
 from supraharmonicos.cabecalho import CABECALHO_TAMANHO_TOTAL, ler_cabecalho
 from supraharmonicos.conversao import converter_arquivo
 from supraharmonicos.erros import ErroSHAN
@@ -83,7 +84,12 @@ def test_exportacao_hdf5_grava_metadados_e_dados(tmp_path):
         np.testing.assert_array_equal(bruto.ravel(), np.fromfile(p, dtype="<u2", offset=CABECALHO_TAMANHO_TOTAL))
         # tensao_v = (codigo/65536*faixa - offset) * ganho, por canal
         esperado = (bruto / 65536.0 * FAIXA - FAIXA / 2) * np.array([1.0, 10.0])
-        np.testing.assert_allclose(f["tensao_v"][()], esperado, atol=1e-4)
+        np.testing.assert_allclose(f["tensao_v"][()], esperado, atol=1e-12)
+        # DES-03: em float64, bit a bit os números que o aplicativo calcula dos códigos
+        assert f["tensao_v"].dtype == np.float64
+        for i, ganho in enumerate((1.0, 10.0)):
+            conta = converter_para_tensao(bruto[:, i], FAIXA, ganho, "uint16", FAIXA / 2)
+            np.testing.assert_array_equal(f["tensao_v"][:, i], conta)
         assert f.attrs["cabecalho_versao"] == 2 and f.attrs["frequencia_hz"] == 400_000
         assert list(f.attrs["canais_ordem"]) == [0, 1]
         assert list(f.attrs["grandeza_por_canal"]) == [0, 1]

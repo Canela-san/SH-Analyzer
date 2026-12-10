@@ -54,7 +54,7 @@ def test_com_a_cadeia_o_trecho_e_o_do_traco_transformado(captura, tmp_path):
     inteiro = cadeia.aplicar(api.sinal_do_canal(captura, 0), ctx).valores
     esperado = api.espectro(inteiro[50_000:450_000], FS, p)
     np.testing.assert_allclose(obtido.db, esperado.db, rtol=0, atol=1e-7)
-    # Acima do limite da cadeia, a materialização: sem ela, espera; com ela, o mesmo espectro (float32).
+    # Acima do limite da cadeia, a materialização: sem ela, espera; com ela, o mesmo espectro.
     grande = esp.LIMITE_DA_CADEIA
     try:
         esp.LIMITE_DA_CADEIA = 1000
@@ -64,7 +64,7 @@ def test_com_a_cadeia_o_trecho_e_o_do_traco_transformado(captura, tmp_path):
         da_materializacao = esp.espectro_do_trecho(trecho(captura, cadeia=cadeia, materializada=pronta.amostras), p)
     finally:
         esp.LIMITE_DA_CADEIA = grande
-    np.testing.assert_allclose(da_materializacao.db, esperado.db, rtol=0, atol=1e-4)  # o float32 do cache
+    np.testing.assert_allclose(da_materializacao.db, esperado.db, rtol=0, atol=1e-7)
 
 
 def test_os_limites_viram_mensagens(captura):

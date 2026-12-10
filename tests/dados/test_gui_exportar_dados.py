@@ -207,12 +207,12 @@ def test_o_npz(tmp_path, captura):
 
 
 def test_o_wav_em_unidades_e_crus(tmp_path, captura):
-    """O WAV: os valores em float32 (lidos de volta pelo scipy), e os códigos do ADC em PCM de 16 bits."""
+    """O WAV: os valores em float64 (lidos de volta pelo scipy), e os códigos do ADC em PCM de 16 bits."""
     from scipy.io import wavfile
 
     trecho = ed.recortar(_colunas(captura), [(0.0, 0.2)] * 2)
     taxa, lido = wavfile.read(_exportar(tmp_path, trecho, OpcoesDosDados("wav"), captura, linhas_por_bloco=7_000))
-    assert taxa == round(trecho.taxa_hz) and lido.dtype == np.float32
+    assert taxa == round(trecho.taxa_hz) and lido.dtype == np.float64
     np.testing.assert_allclose(lido, _esperado(trecho), rtol=1e-6, atol=1e-6)
     (tmp_path / "crus").mkdir()
     _, crus = wavfile.read(_exportar(tmp_path / "crus", trecho, OpcoesDosDados("wav", crus=True), captura))

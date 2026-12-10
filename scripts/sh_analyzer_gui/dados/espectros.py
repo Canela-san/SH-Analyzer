@@ -7,7 +7,7 @@
   é o do Welch sobre os volts a 1e-12. A FFT usa os volts do trecho (``api.sinal_do_canal``), até
   :data:`LIMITE_DA_FFT` amostras;
 * **com cadeia**, o trecho passa pela cadeia como o traço da tela (com a margem, em ``float64``: ``Cadeia.previa``),
-  até :data:`LIMITE_DA_CADEIA` amostras; num trecho maior, a conta lê a materialização (``float32``), e espera por ela
+  até :data:`LIMITE_DA_CADEIA` amostras; num trecho maior, a conta lê a materialização, e espera por ela
   se ainda não ficou pronta (:class:`AguardandoMaterializacao`). **Uma diferença deliberada da CLI:** o ``adc_tool``
   filtra só o trecho pedido, e as bordas dele têm o transitório do filtro; aqui o trecho é o do traço transformado
   inteiro, sem transitório nas bordas. Sem cadeia, os números são os da CLI.

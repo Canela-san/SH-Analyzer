@@ -1,12 +1,11 @@
 """A materialização de um traço (docs/gui-plan.md, 7.2): a captura inteira passada pela cadeia de transformações,
 gravada no cache com a sua pirâmide, para o gráfico desenhar o traço transformado em qualquer zoom.
 
-**O que vai para o disco:** as amostras transformadas em ``float32`` (``<chave>.f32``) e a pirâmide delas
-(``<chave>.shpir``, o formato de ``cache.py``). O ``float32`` arredonda cada valor a 2⁻²⁴ dele mesmo: no fundo de
-escala, 256 vezes abaixo de um LSB do ADC de 16 bits, e o arredondamento é relativo (um valor pequeno, depois de um
-passa-altas, guarda a mesma precisão relativa). O cache não perde nada do que a captura tem, com metade do espaço do
-``float64``. As contas de um trecho (as medidas, o espectro de uma região) refazem a cadeia em ``float64`` a partir das
-amostras do ADC (``Cadeia.previa``); a materialização serve para desenhar e para as contas da captura inteira.
+**O que vai para o disco:** as amostras transformadas em ``float64`` (``<chave>.f64``), como a cadeia as calcula, e a
+pirâmide delas (``<chave>.shpir``, o formato de ``cache.py``). Nada do que o gráfico mostra ou uma conta lê perdeu
+algarismos (DES-03: até a v1.3.5, o cache era em ``float32``, 58 dB abaixo do piso do ADC, e os arquivos daquela época são
+apagados aqui). As contas de um trecho (as medidas, o espectro de uma região) refazem a cadeia a partir das amostras do
+ADC (``Cadeia.previa``); a materialização serve para desenhar e para as contas da captura inteira.
 
 **A chave é o conteúdo** (:func:`chave_da_materializacao`): a captura (a chave do cache das pirâmides: o CRC das
 amostras), o canal, a taxa, as etapas **ligadas** (desligar e religar uma etapa reaproveita o arquivo), o conteúdo de
@@ -39,10 +38,11 @@ from . import cache as arquivos
 from .cadeia import BLOCO_PADRAO, Cadeia, ContextoDaCadeia, CorrecaoSonda, RemoverDC
 from .piramide import BLOCO_BASE, ConstrutorIncremental, Piramide
 
-FORMATO = 1
+FORMATO = 2
 """Muda quando muda o que a materialização calcula: os arquivos de antes deixam de valer."""
-DTYPE = np.dtype("<f4")
-EXTENSAO_DADOS = ".f32"
+DTYPE = np.dtype("<f8")
+EXTENSAO_DADOS = ".f64"
+EXTENSOES_ANTIGAS = (".f32",)  # até a v1.3.5
 LIMITE_PADRAO_BYTES = 8 * 1024**3
 AMOSTRAS_POR_LEITURA_DA_MEDIA = 1 << 24
 
@@ -162,7 +162,7 @@ def chave_da_materializacao(chave_da_fonte: str, canal: int, cadeia: Cadeia, con
 
 @dataclass(frozen=True, eq=False)
 class Materializacao:
-    """Um traço materializado: as amostras transformadas (``float32``, em memmap) e a pirâmide delas."""
+    """Um traço materializado: as amostras transformadas (``float64``, em memmap) e a pirâmide delas."""
 
     chave: str
     amostras: np.ndarray
@@ -187,7 +187,7 @@ def materializar(
     intervalo_parcial_s: float = 0.5,
 ) -> Piramide:
     """Passa o canal inteiro pela cadeia, bloco a bloco (``Cadeia.em_blocos``), gravando as amostras em
-    ``destino`` (``float32``) e montando a pirâmide. ``parcial(amostras, piramide)`` recebe, a cada
+    ``destino`` (``float64``) e montando a pirâmide. ``parcial(amostras, piramide)`` recebe, a cada
     ``intervalo_parcial_s`` segundos, o que já está pronto (o começo do traço): o gráfico o mostra enquanto o resto
     é feito. Devolve a pirâmide do traço inteiro; não a grava."""
     if bloco % BLOCO_BASE:
@@ -243,7 +243,11 @@ class CacheDeMaterializacoes:
         except (arquivos.PiramideInvalida, OSError):
             self._apagar(chave)
             return None
-        if piramide.n_amostras != n_amostras or piramide.dtype != DTYPE or tamanho != max(n_amostras, 1) * 4:
+        if (
+            piramide.n_amostras != n_amostras
+            or piramide.dtype != DTYPE
+            or tamanho != max(n_amostras, 1) * DTYPE.itemsize
+        ):
             del piramide
             self._apagar(chave)
             return None
@@ -300,7 +304,8 @@ class CacheDeMaterializacoes:
             return aberta
 
     def _apagar(self, chave: str) -> None:
-        for caminho in self.caminhos(chave):
+        dados, piramide = self.caminhos(chave)
+        for caminho in (dados, piramide, *(dados.with_suffix(e) for e in EXTENSOES_ANTIGAS)):
             try:
                 caminho.unlink(missing_ok=True)
             except OSError:  # no Windows, um arquivo mapeado não se apaga: fica para a próxima vez
@@ -312,7 +317,7 @@ class CacheDeMaterializacoes:
         if not self.pasta.is_dir():
             return grupos
         for caminho in self.pasta.iterdir():
-            if caminho.suffix not in (EXTENSAO_DADOS, arquivos.EXTENSAO):
+            if caminho.suffix not in (EXTENSAO_DADOS, arquivos.EXTENSAO, *EXTENSOES_ANTIGAS):
                 continue
             try:
                 estado = caminho.stat()
@@ -327,8 +332,11 @@ class CacheDeMaterializacoes:
         return sum(tamanho for _, tamanho in self._por_chave().values())
 
     def aparar(self, manter: set[str] = frozenset()) -> None:
-        """Apaga as materializações menos usadas até o total caber no limite (nunca as de ``manter`` nem as em
-        construção)."""
+        """Apaga as de um formato antigo e depois as menos usadas, até o total caber no limite (nunca as de ``manter``
+        nem as em construção)."""
+        for extensao in EXTENSOES_ANTIGAS:
+            for antiga in self.pasta.glob(f"*{extensao}"):
+                self._apagar(antiga.stem)
         grupos = self._por_chave()
         intocaveis = set(manter) | self.em_construcao.atuais()
         total = sum(tamanho for _, tamanho in grupos.values())

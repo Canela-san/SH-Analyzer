@@ -52,7 +52,7 @@ class PedidosDaVistaDeTempo:
             return parcial
         if previa is not None:
             return previa.piramide, previa.amostras, previa.inicio
-        return Piramide(0, np.dtype("<f4"), ()), np.empty(0, np.float32), 0
+        return Piramide(0, np.dtype(np.float64), ()), np.empty(0, np.float64), 0
 
     def _atualizar_dados(self: VistaDeTempo, traco: Traco) -> None:
         item = self.itens.get(traco)

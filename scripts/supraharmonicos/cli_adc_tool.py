@@ -241,7 +241,7 @@ def montar_parser() -> argparse.ArgumentParser:
         help="Converte 'arquivo' ('.bin') para HDF5 em ARQUIVO.h5. Grava "
         "/amostras (códigos brutos do ADC, 2D: amostras_por_canal x "
         "num_canais) e, com --incluir-tensao, também /tensao_v "
-        "(calibrado, float32). O cabeçalho da captura (se houver) e os "
+        "(calibrado, float64). O cabeçalho da captura (se houver) e os "
         "parâmetros de calibração são gravados como atributos na raiz. "
         "Requer 'h5py' instalado (ou rodar via 'uv run', que já "
         "declara a dependência).",

@@ -80,8 +80,8 @@ def test_a_piramide_aos_pedacos_e_a_do_sinal_inteiro():
 
 
 def test_o_traco_materializado_e_o_vetor_inteiro_pela_cadeia(captura, tmp_path):
-    """A cadeia na captura inteira, aos blocos, gravada em float32: o vetor inteiro em float64 arredondado (no
-    máximo 1 ulp do float32 de diferença), e a pirâmide a do arquivo gravado."""
+    """A cadeia na captura inteira, aos blocos, gravada em float64 (DES-03): os números do vetor inteiro, fora o
+    arredondamento da margem de cada bloco (1e-12), e a pirâmide a do arquivo gravado."""
     ctx = contexto(captura, 0, media=mat.media_do_canal(captura.canal(0)))
     cadeia = Cadeia((*CADEIA.etapas, RemoverDC()))
     inteiro = cadeia.aplicar(api.sinal_do_canal(captura, 0), ctx).valores
@@ -91,13 +91,13 @@ def test_o_traco_materializado_e_o_vetor_inteiro_pela_cadeia(captura, tmp_path):
         mat.leitor_do_canal(captura, 0),
         N,
         ctx,
-        tmp_path / "x.f32",
+        tmp_path / "x.f64",
         bloco=1 << 17,
         parcial=lambda a, p: parciais.append(p.n_amostras),
         intervalo_parcial_s=0.0,
     )
-    gravado = np.memmap(tmp_path / "x.f32", dtype=mat.DTYPE, mode="r")
-    np.testing.assert_allclose(gravado, inteiro, rtol=2**-23, atol=2**-23 * np.max(np.abs(inteiro)))
+    gravado = np.memmap(tmp_path / "x.f64", dtype=mat.DTYPE, mode="r")
+    np.testing.assert_allclose(gravado, inteiro, rtol=0, atol=1e-11 * np.max(np.abs(inteiro)))
     esperada = construir(np.asarray(gravado))[0]
     for a, b in zip(piramide.niveis, esperada.niveis):
         np.testing.assert_array_equal(a.minimos, b.minimos)
@@ -132,12 +132,24 @@ def test_amostras_sem_a_piramide_sao_refeitas(captura, tmp_path):
     dados, piramide = cache.caminhos("abc")
     dados.write_bytes(b"\0" * 400)
     assert cache.abrir("abc", 100) is None
-    np.zeros(100, np.float32).tofile(dados)
+    np.zeros(100).tofile(dados)
     from sh_analyzer_gui.dados import cache as arquivos
 
-    arquivos.gravar(construir(np.zeros(100, np.float32))[0], piramide)
+    arquivos.gravar(construir(np.zeros(100))[0], piramide)
     assert cache.abrir("abc", 100) is not None
     assert cache.abrir("abc", 101) is None and not dados.exists()  # de outro tamanho: apagada
+
+
+def test_as_de_float32_das_versoes_antigas_saem_sozinhas(captura, tmp_path):
+    """DES-03: o cache era em float32 até a v1.3.5. Os arquivos daquela época contam no tamanho e são apagados na primeira
+    materialização nova."""
+    cache = mat.CacheDeMaterializacoes(tmp_path)
+    antiga, piramide = tmp_path / "velha.f32", cache.caminhos("velha")[1]
+    antiga.write_bytes(b"\0" * 4_000)
+    piramide.write_bytes(b"\0" * 100)
+    assert cache.tamanho_bytes == 4_100
+    cache.obter("nova", CADEIA, mat.leitor_do_canal(captura, 1), N, contexto(captura, 1))
+    assert not antiga.exists() and not piramide.exists() and cache.caminhos("nova")[0].stat().st_size == 8 * N
 
 
 def test_a_chave_e_o_conteudo(captura, tmp_path):
@@ -213,8 +225,8 @@ def test_a_correcao_de_sonda_materializada_no_miolo(captura, tmp_path):
     ctx = contexto(captura, 1)
     cadeia = Cadeia((CorrecaoSonda(), Filtro("passa_altas", (1000.0,), 4)))
     inteiro = cadeia.aplicar(api.sinal_do_canal(captura, 1), ctx).valores
-    mat.materializar(cadeia, mat.leitor_do_canal(captura, 1), N, ctx, tmp_path / "s.f32", bloco=1 << 17)
-    gravado = np.memmap(tmp_path / "s.f32", dtype=mat.DTYPE, mode="r")
+    mat.materializar(cadeia, mat.leitor_do_canal(captura, 1), N, ctx, tmp_path / "s.f64", bloco=1 << 17)
+    gravado = np.memmap(tmp_path / "s.f64", dtype=mat.DTYPE, mode="r")
     m = 2 * cadeia.margem(ctx)
     rms = float(np.sqrt(np.mean(inteiro[m:-m] ** 2)))
     assert np.max(np.abs(gravado[m:-m] - inteiro[m:-m])) < 1e-6 * rms

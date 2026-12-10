@@ -88,7 +88,7 @@ def exportar_hdf5(
                   existente). Coluna i = canal canais[i] (ver atributo
                   'canais_ordem' na raiz).
       /tensao_v   [só se incluir_tensao=True] dataset 2D igual, dtype
-                  float32, já calibrado em Volts (mesmo cálculo de
+                  float64, já calibrado em Volts (mesmo cálculo de
                   converter_para_tensao usado no resto do script).
       attrs (raiz) metadados do cabeçalho da captura (se disponível, via
                   CabecalhoArquivo.para_attrs_hdf5, com a taxa que a PRU
@@ -190,13 +190,13 @@ def exportar_hdf5(
             dataset_tensao = f5.create_dataset(
                 "tensao_v",
                 shape=(n_linhas_total, num_canais),
-                dtype=np.float32,
+                dtype=np.float64,
                 chunks=True,
             )
             dataset_tensao.attrs["descricao"] = (
                 "Amostras calibradas em Volts (faixa/ganho/offset por canal "
                 "-- ver atributos 'faixa_v_por_canal'/'ganho_por_canal'/"
-                "'offset_v_por_canal' na raiz). float32. SEM correção de "
+                "'offset_v_por_canal' na raiz). float64. SEM correção de "
                 "sonda por frequência (ver 'correcao_sonda_aplicada_por_canal' "
                 "e 'sonda_id_por_canal' na raiz)."
             )
@@ -231,7 +231,7 @@ def exportar_hdf5(
 
             if incluir_tensao:
                 assert dataset_tensao is not None  # criado acima, com a tensão
-                tensao_bloco = np.empty((n_linhas_bloco, num_canais), dtype=np.float32)
+                tensao_bloco = np.empty((n_linhas_bloco, num_canais), dtype=np.float64)
                 for i in range(num_canais):
                     tensao_bloco[:, i] = converter_para_tensao(
                         matriz_bloco[:, i], faixas[i], ganhos[i], formato, offsets[i]
@@ -371,7 +371,7 @@ def ler_cabecalho_bruto(caminho: Path) -> bytes | None:
 def ler_hdf5(caminho: Path, *, limite_bytes: int = LIMITE_DO_HDF5_EM_MEMORIA) -> ConteudoHdf5:
     """Lê um ``.h5`` do ``adc_tool --export-hdf5``: o ``/amostras`` (os códigos do ADC, sem calibração) por um mapa do
     arquivo, ou na memória nos ``.h5`` antigos (em blocos), os atributos da exportação e o ``/cabecalho_bruto``. Não usa
-    o ``/tensao_v`` (float32, e sem a correção de sonda): a conversão para a unidade física é refeita dos códigos, como a
+    o ``/tensao_v`` (sem a correção de sonda): a conversão para a unidade física é refeita dos códigos, como a
     do ``.bin``. Levanta :class:`ErroSHAN` para um arquivo que não é dessa exportação, ou com mais de ``limite_bytes`` de
     amostras que teriam de ir para a memória."""
     import h5py
