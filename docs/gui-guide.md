@@ -392,16 +392,34 @@ O arquivo original não é tocado: o trecho vai para uma captura nova, ao lado d
 projeto já desenhada, com as transformações dos traços prontas.
 
 - **Numa vista com várias capturas,** todas são recortadas no mesmo trecho, num passo só de desfazer.
-- **As opções** (o botão ao lado do Recortar) abrem o diálogo: a captura, o trecho pelos cursores ou pela janela, o
-  antes e o depois, o nome do arquivo e a lixeira.
-- **Sem perda:** os códigos do ADC são copiados como estão, com todos os canais, e o arquivo novo é relido e conferido
-  antes de entrar no projeto. O inspetor diz de que captura ele veio e o trecho.
+- **Escolher os canais, a taxa e o arquivo…** (no menu ao lado dos botões) abre o diálogo: a captura, o trecho pelos
+  cursores, pela janela ou ela inteira, os canais que ficam, a taxa, o antes e o depois, o nome do arquivo e a lixeira.
+- **Sem perda:** os códigos do ADC são copiados como estão, e o arquivo novo é relido e conferido antes de entrar no
+  projeto. O inspetor diz de que captura ele veio, o trecho, os canais e a taxa.
+- **Reduzir a taxa** guarda uma amostra a cada tantas, depois de um filtro antialias: o que passava da nova metade da taxa
+  sai (100 dB abaixo), em vez de aparecer dobrado numa frequência onde não existe. O espectro vale até 80 % dessa metade, e
+  o diálogo diz até quantos Hz antes de gravar. De 200 kS/s para 20 kS/s, por exemplo, ele vai até 8 kHz.
 - **O projeto acompanha:** os traços, as vistas, os cursores, as anotações e os painéis das figuras passam para o tempo
   novo, que começa em 0 s. O resumo fica na cor de aviso quando alguma anotação está fora do trecho, e a dica dele as
   lista; o Desfazer as devolve. Numa vista com traços de outras capturas, o tempo dela fica, e o traço recortado anda para
   o lugar em que estava.
+- **Tirar** faz o contrário do Recortar: o trecho sai, e o que vem antes e o que vem depois viram duas capturas, cada uma
+  na hora dela. Na vista, o que saiu aparece como um vazio. As duas pontas nunca são coladas: a emenda quebraria a fase e
+  inventaria supraharmônicos.
+- **Dividir a captura** nas duas bordas do trecho está no menu ao lado; num ponto só, no clique direito do gráfico
+  (**Dividir a captura aqui**).
+- **Recortar as regiões marcadas** (no mesmo menu) grava um arquivo para cada região das anotações da vista, e as
+  capturas novas entram no projeto ao lado da atual, que não muda.
 - **O original** fica onde está. "Mandar o original para a lixeira" é uma opção à parte, desmarcada, e não vale para uma
   captura que outra fonte do projeto usa, para a de um pacote nem para o exemplo.
+
+### Corrigir os dados da captura {#corrigir}
+
+Uma captura feita com o título em branco, a sonda errada ou sem o ganho se conserta pelo **Corrigir…** do inspetor, pelo
+clique direito na árvore ou pela paleta. O diálogo mostra o título, a descrição e, de cada canal, a grandeza, a sonda e o
+ganho (as unidades por volt; vazio, os valores ficam em volts). A correção vai para uma cópia, ao lado da captura
+(`rede corrigida.bin`), que toma o lugar dela no projeto com os mesmos traços. As amostras são as mesmas, o original não
+muda, e o inspetor da cópia diz os valores de antes.
 
 ## As figuras {#figuras}
 

@@ -179,7 +179,7 @@ def test_o_mais_abre_o_dialogo_com_o_trecho_do_grafico(janela, qtbot, tmp_path):
     _f, _v, w = abrir(janela, qtbot, tmp_path / "d", "a.bin")
     w.editar_os_dados()
     w.edicao.selecao.definir(0.1, 0.2)
-    qtbot.mouseClick(w.edicao.barra.mais, Qt.MouseButton.LeftButton)
+    w.edicao.barra.opcoes.trigger()
     dialogo = janela.area.dialogo_de_recortar
     assert (dialogo.de.valor, dialogo.ate.valor) == (pytest.approx(0.1), pytest.approx(0.2))
     dialogo.reject()

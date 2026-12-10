@@ -31,7 +31,12 @@ if TYPE_CHECKING:
 class BarraDaVistaDeTempo:
     def _menu(self: VistaDeTempo, caixa, x: float, y: float, posicao) -> None:
         regiao = self._cursores.regiao()
-        da_vista = [self.acao_editar] if self.itens else []
+        da_vista = []
+        if self.itens:
+            aqui = QAction(self.tr("Dividir a captura aqui"), self.grafico)
+            aqui.setObjectName("dividir_aqui")
+            aqui.triggered.connect(lambda: self.edicao.divisaoPedida.emit(x, x))
+            da_vista = [self.acao_editar, aqui]
         self.anotacoes.menu(caixa, self.numero_da_caixa(caixa), x, y, regiao, posicao, da_vista)
 
     # ------------------------------------------------------------------ a barra da vista

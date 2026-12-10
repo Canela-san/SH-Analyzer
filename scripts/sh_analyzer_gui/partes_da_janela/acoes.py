@@ -283,6 +283,13 @@ class AcoesDaJanela:
             da_analise=True,
         ).triggered.connect(lambda: self.area.editar_os_dados())
         self._acao(
+            "corrigir_dados",
+            self.tr("Corrigir os dados da captura…"),
+            icone="caneta",
+            dica=self.tr("O título, a descrição, a grandeza, a sonda e o ganho, numa cópia. O original não muda"),
+            da_analise=True,
+        ).triggered.connect(lambda: self.area.corrigir_os_dados())
+        self._acao(
             "relatorio",
             self.tr("Relatório da captura…"),
             atalho="Ctrl+Shift+R",

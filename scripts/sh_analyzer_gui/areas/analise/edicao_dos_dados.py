@@ -7,7 +7,8 @@ a barra dela, e o "Recortar" fica só com ele.
   entra já desenhada no lugar da antiga (``recortar.py``): para quem olha, o resto some. O original não muda, e o Desfazer
   o traz de volta, com a janela de antes.
 
-As outras edições (DAD-02) entram nesta barra."""
+* **O Tirar** e o menu ao lado dele são as outras edições (DAD-02, ``outras_edicoes.py``): ficar sem o trecho, dividir a
+  captura nas bordas dele, um arquivo por região marcada e as opções do recorte."""
 
 from __future__ import annotations
 
@@ -15,7 +16,7 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
-from PySide6.QtWidgets import QFrame, QLabel, QToolButton, QWidget
+from PySide6.QtWidgets import QFrame, QLabel, QMenu, QToolButton, QWidget
 
 from ...ajuda import botao_de_ajuda
 from ...componentes.basicos import Botao, repolir
@@ -23,10 +24,9 @@ from ...componentes.campo_de_tempo import CampoDeTempo
 from ...componentes.fluxo import LayoutDeFluxo
 from ...componentes.numeros import formatar_bytes
 from ...componentes.relogio import escrever_tempo
-from ...dados.recorte import TrechoRecortado
 from ...graficos.selecao_de_trecho import SelecaoDeTrecho
 from ...tema.icones import IconeDoTema
-from .recortar import extensao_dos_dados, o_que_fica_de_fora, planos_da_vista, relogio_da_vista
+from .recortar import extensao_dos_dados, o_que_fica_de_fora, planos_da_vista, relogio_da_vista, trecho_do_plano
 
 if TYPE_CHECKING:
     from .vista_tempo import VistaDeTempo
@@ -56,10 +56,25 @@ class BarraDeEdicao(QFrame):
         self.recortar = Botao(self.tr("Recortar"), "primario", "recortar")
         self.recortar.setObjectName("recortar_o_trecho")
         self.recortar.setToolTip(self.tr("Ficar só com o trecho (Enter). O Ctrl+Z traz o resto de volta"))
+        self.tirar = Botao(self.tr("Tirar"), "secundario")
+        self.tirar.setObjectName("tirar_o_trecho")
+        self.tirar.setToolTip(
+            self.tr("Ficar sem o trecho: o que vem antes e o que vem depois viram duas capturas, cada uma na hora dela")
+        )
         self.mais = QToolButton()
         self.mais.setObjectName("mais_do_recorte")
         self.mais.setProperty("variante", "fantasma")
-        self.mais.setToolTip(self.tr("Escolher o arquivo do recorte ou mandar o original para a lixeira…"))
+        self.mais.setToolTip(self.tr("As outras edições"))
+        self.mais.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        menu = QMenu(self.mais)
+        menu.setToolTipsVisible(True)
+        self.opcoes = menu.addAction(self.tr("Escolher os canais, a taxa e o arquivo…"))
+        self.opcoes.setObjectName("opcoes_do_recorte")
+        self.dividir = menu.addAction(self.tr("Dividir a captura nas bordas do trecho"))
+        self.dividir.setObjectName("dividir_nas_bordas")
+        self.regioes = menu.addAction(self.tr("Recortar as regiões marcadas, um arquivo para cada"))
+        self.regioes.setObjectName("recortar_as_regioes")
+        self.mais.setMenu(menu)
         self.fechar = QToolButton()
         self.fechar.setObjectName("fechar_a_edicao")
         self.fechar.setProperty("variante", "fantasma")
@@ -77,6 +92,7 @@ class BarraDeEdicao(QFrame):
             rotulos[1],
             self.ate,
             self.recortar,
+            self.tirar,
             self.mais,
             self.fechar,
             botao_de_ajuda("recortar"),
@@ -87,10 +103,14 @@ class BarraDeEdicao(QFrame):
 
 class EdicaoDosDados(QObject):
     """A edição numa vista de tempo. ``recortePedido(a, b)``: o "Recortar", com o trecho no tempo da vista;
-    ``opcoesPedidas(a, b)``: o diálogo do arquivo."""
+    ``opcoesPedidas(a, b)``: o diálogo dele; ``retiradaPedida(a, b)``: ficar sem o trecho; ``divisaoPedida(a, b)``: cortar
+    nos dois tempos (ou num só, iguais); ``regioesPedidas()``: um arquivo por região das anotações."""
 
     recortePedido = Signal(float, float)
     opcoesPedidas = Signal(float, float)
+    retiradaPedida = Signal(float, float)
+    divisaoPedida = Signal(float, float)
+    regioesPedidas = Signal()
 
     def __init__(self, vista: VistaDeTempo):
         super().__init__(vista)
@@ -106,7 +126,13 @@ class EdicaoDosDados(QObject):
         self.barra.de.valorMudou.connect(lambda a: self._digitou(a, None))
         self.barra.ate.valorMudou.connect(lambda b: self._digitou(None, b))
         self.barra.recortar.clicked.connect(self.recortar)
-        self.barra.mais.clicked.connect(self._abrir_as_opcoes)
+        for acao, pedido in (
+            (self.barra.tirar.clicked, self.retiradaPedida),
+            (self.barra.opcoes.triggered, self.opcoesPedidas),
+            (self.barra.dividir.triggered, self.divisaoPedida),
+        ):
+            acao.connect(lambda _=False, pedido=pedido: self._pedir(pedido))
+        self.barra.regioes.triggered.connect(lambda: self.regioesPedidas.emit())
         self.barra.fechar.clicked.connect(lambda: self.abrir(False))
         for campo in (self.barra.de, self.barra.ate):
             campo.returnPressed.connect(vista.grafico.setFocus)  # um segundo Enter recorta
@@ -152,9 +178,9 @@ class EdicaoDosDados(QObject):
         if self.selecao.trecho is not None and self.barra.recortar.isEnabled():
             self.recortePedido.emit(*self.selecao.trecho)
 
-    def _abrir_as_opcoes(self) -> None:
+    def _pedir(self, pedido) -> None:
         if self.selecao.trecho is not None:
-            self.opcoesPedidas.emit(*self.selecao.trecho)
+            pedido.emit(*self.selecao.trecho)
 
     # ------------------------------------------------------------------ a barra
 
@@ -196,9 +222,7 @@ class EdicaoDosDados(QObject):
         planos, _motivo = planos_da_vista(self.vista, *self.selecao.trecho)
         fora: list[str] = []
         for fonte, plano in planos:
-            fora += o_que_fica_de_fora(
-                self.vista.projeto, TrechoRecortado(fonte.id, "-", plano.inicio_s, plano.duracao_s)
-            )
+            fora += o_que_fica_de_fora(self.vista.projeto, trecho_do_plano(fonte, plano))
         if fora:
             lista = "; ".join(dict.fromkeys(fora))
             self.barra.resumo.setToolTip(self.tr("Fica de fora do trecho, e volta com o Desfazer: {}.").format(lista))

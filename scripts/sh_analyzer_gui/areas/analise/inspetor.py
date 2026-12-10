@@ -74,6 +74,8 @@ def _nome_do_campo(nome: str) -> str:
 class InspetorDaFonte(RolagemVertical):
     """O cabeçalho e o estado de uma captura aberta."""
 
+    corrigirPedido = Signal(object)  # a fonte
+
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self.setObjectName("inspetor_da_fonte")
@@ -178,6 +180,13 @@ class InspetorDaFonte(RolagemVertical):
             self.copiar_json.setObjectName("copiar_cabecalho_json")
             self.copiar_json.setToolTip(self.tr("Todos os campos do cabeçalho, sem arredondar"))
             self.copiar_json.clicked.connect(lambda: self.copiar_cabecalho("json"))
+            self.corrigir = Botao(self.tr("Corrigir…"), "fantasma", "caneta")
+            self.corrigir.setObjectName("corrigir_os_dados_da_captura")
+            self.corrigir.setToolTip(
+                self.tr("Corrigir o título, a descrição, a grandeza, a sonda ou o ganho, numa cópia da captura")
+            )
+            self.corrigir.clicked.connect(lambda: self.corrigirPedido.emit(self.fonte))
+            copiar.addWidget(self.corrigir)
             copiar.addWidget(self.copiar_texto)
             copiar.addWidget(self.copiar_json)
             copiar.addStretch(1)

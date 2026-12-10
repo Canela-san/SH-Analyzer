@@ -908,6 +908,28 @@ def atrasos_dos_canais(cab: CabecalhoArquivo | None, frequencia_total: float, n_
     return list(atrasos) if len(atrasos) == n_canais else [k / frequencia_total for k in range(n_canais)]
 
 
+def _os_valores_de_antes(antes: Mapping[str, Any], traduzir: Callable[[str], str]) -> list[str]:
+    """O que uma correção trocou: ``título "Tomada"``, ``canal 4: corrente, sem sonda, ganho 20``..."""
+    partes = []
+    for nome, texto in (("titulo", traduzir("título “{}”")), ("descricao", traduzir("descrição “{}”"))):
+        if nome in antes:
+            partes.append(texto.format(antes[nome]))
+    for numero, dele in antes.get("canais", {}).items():
+        do_canal = []
+        if "grandeza" in dele:
+            do_canal.append(traduzir(NOMES_GRANDEZA.get(dele["grandeza"], "?")))
+        if "sonda_id" in dele:
+            do_canal.append(
+                traduzir("sonda {}").format(dele["sonda_id"]) if dele["sonda_id"] else traduzir("sem sonda")
+            )
+        if "ganho" in dele:
+            do_canal.append(
+                traduzir("ganho {}").format(f"{dele['ganho']:g}") if dele["ganho"] else traduzir("ganho não declarado")
+            )
+        partes.append(traduzir("canal {}: {}").format(numero, ", ".join(do_canal)))
+    return partes
+
+
 def descrever_edicoes(edicoes: Sequence[Mapping[str, Any]], traduzir: Callable[[str], str] = _o_mesmo) -> list[str]:
     """Uma frase para cada edição de uma captura que saiu de outra; vazia numa original."""
     frases = []
@@ -926,7 +948,7 @@ def descrever_edicoes(edicoes: Sequence[Mapping[str, Any]], traduzir: Callable[[
         elif e.get("operacao") == "correcao":
             frases.append(
                 traduzir("Cópia de {} com os dados corrigidos; antes: {}").format(
-                    e.get("origem", "?"), json.dumps(e.get("antes", {}), ensure_ascii=False)
+                    e.get("origem", "?"), "; ".join(_os_valores_de_antes(e.get("antes", {}), traduzir)) or "?"
                 )
             )
         else:

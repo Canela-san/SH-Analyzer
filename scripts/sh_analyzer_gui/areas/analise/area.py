@@ -113,6 +113,8 @@ class AreaDeAnalise(QObject):
         painel.selecaoMudou.connect(self._selecao_mudou)
         painel.fecharFontePedido.connect(self.fechar_fonte)
         painel.localizarFontePedido.connect(lambda f: self.janela.controle.localizar_fonte(f))
+        painel.corrigirFontePedido.connect(self.corrigir_os_dados)
+        inspetor.da_fonte.corrigirPedido.connect(self.corrigir_os_dados)
         painel.notaAtivada.connect(self.abrir_no_editor)
         inspetor.do_caderno.abrirPedido.connect(self.abrir_no_editor)
         inspetor.do_traco.alinharPedido.connect(self.alinhar)
@@ -384,6 +386,9 @@ class AreaDeAnalise(QObject):
         widget.abrirCapturaPedida.connect(lambda: self.janela.acoes["abrir"].trigger())
         widget.edicao.recortePedido.connect(lambda a, b, v=vista: self._recortar_o_trecho(v, a, b))
         widget.edicao.opcoesPedidas.connect(lambda a, b, v=vista: self.recortar(v, (a, b)))
+        widget.edicao.retiradaPedida.connect(lambda a, b, w=widget: self._outra_edicao("tirar_o_trecho", w, a, b))
+        widget.edicao.divisaoPedida.connect(lambda a, b, w=widget: self._outra_edicao("dividir", w, a, b))
+        widget.edicao.regioesPedidas.connect(lambda w=widget: self._outra_edicao("recortar_as_regioes", w))
         self.abas.insertTab(i, widget, icone("onda", aparencia().tema.texto2), vista.nome)
         self._por_botao_de_fechar(i, widget)
         self.abas.setCurrentIndex(i)
@@ -815,6 +820,20 @@ class AreaDeAnalise(QObject):
         from .recortar import recortar_o_trecho
 
         recortar_o_trecho(self, self.widget_da_vista(vista), a, b)
+
+    def corrigir_os_dados(self, fonte: FonteDoProjeto | None = None):
+        """O diálogo que corrige o título, a grandeza, a sonda… da captura (a ativa): ``corrigir_os_dados.py``."""
+        from .corrigir_os_dados import abrir_o_dialogo
+
+        if fonte is None and self.projeto is not None:
+            fonte = self.fonte_ativa or next(iter(self.projeto.fontes), None)
+        return abrir_o_dialogo(self, fonte) if fonte is not None else None
+
+    def _outra_edicao(self, nome: str, widget, *trecho: float) -> None:
+        """As edições de ``areas/analise/outras_edicoes.py`` (DAD-02): tirar, dividir e recortar as regiões."""
+        from . import outras_edicoes
+
+        getattr(outras_edicoes, nome)(self, widget, *trecho)
 
     def gerar_relatorio(self, caminho: Path | None = None, *, notas: str = ""):
         """O relatório da captura (HTML ou PDF) dos traços da vista de tempo: ``areas/analise/relatorio.py``."""

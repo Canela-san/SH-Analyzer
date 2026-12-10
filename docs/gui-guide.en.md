@@ -402,16 +402,36 @@ The original file is not touched: the section goes to a new capture next to it (
 project already drawn, with the transformations of the traces ready.
 
 - **In a view with several captures,** all of them are cropped to the same section, in a single undo step.
-- **The options** (the button next to Crop) open the dialog: the capture, the section from the cursors or the window, the
-  before and after, the file name and the trash.
-- **Lossless:** the ADC codes are copied as they are, with every channel, and the new file is read back and checked before
-  it enters the project. The inspector says which capture it came from, and the section.
+- **Choose the channels, the rate and the file…** (in the menu next to the buttons) opens the dialog: the capture, the
+  section from the cursors, the window or all of it, the channels that stay, the rate, the before and after, the file name
+  and the trash.
+- **Lossless:** the ADC codes are copied as they are, and the new file is read back and checked before it enters the
+  project. The inspector says which capture it came from, the section, the channels and the rate.
+- **Reducing the rate** keeps one sample out of so many, after an anti-aliasing filter: what went beyond the new half of
+  the rate is removed (100 dB down), instead of folding back to a frequency where it does not exist. The spectrum is valid
+  up to 80 % of that half, and the dialog says up to how many Hz before writing. From 200 kS/s to 20 kS/s, for example, it
+  goes up to 8 kHz.
 - **The project follows:** the traces, the views, the cursors, the annotations and the figure panels move to the new
   time, which starts at 0 s. The summary takes the warning color when an annotation is outside the section, and its tooltip
   lists them; Undo brings them back. In a view with traces from other captures, the view's time stays, and the cropped
   trace moves to where it was.
+- **Remove** does the opposite of Crop: the section leaves, and what comes before and after become two captures, each at
+  its own time. In the view, what left shows as a gap. The two ends are never joined: the splice would break the phase and
+  invent supraharmonics.
+- **Splitting the capture** at the two edges of the section is in the menu next to it; at a single point, in the plot's
+  right click (**Split the capture here**).
+- **Crop the marked regions** (in the same menu) writes one file for each region in the view's annotations, and the new
+  captures enter the project next to the current one, which does not change.
 - **The original** stays where it is. "Move the original to the trash" is a separate option, unchecked, and is not
   offered for a capture that another source of the project uses, for one from a package or for the sample.
+
+### Correct the capture's data {#corrigir}
+
+A capture made with a blank title, the wrong probe or no gain is fixed with **Fix…** in the inspector, a right click in
+the tree or the palette. The dialog shows the title, the description and, for each channel, the quantity, the probe and
+the gain (the units per volt; empty, the values stay in volts). The correction goes to a copy next to the capture
+(`rede corrected.bin`), which takes its place in the project with the same traces. The samples are the same, the original
+does not change, and the copy's inspector tells the previous values.
 
 ## Figures {#figuras}
 

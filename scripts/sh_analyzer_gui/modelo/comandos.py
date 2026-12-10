@@ -13,7 +13,7 @@ já recolhido (o processo caiu assim num teste). Um comando de vários passos gu
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 
 from PySide6.QtGui import QUndoCommand
@@ -22,8 +22,8 @@ from .. import idioma
 from ..dados.figura import Figura
 from ..dados.projeto import ModeloDeCaptura
 from ..dados.receita import ReceitaDoTraco
-from ..dados.recorte import TrechoRecortado
-from .objetos import FonteDoProjeto, Projeto, Traco, Vista
+from ..dados.recorte import TrechoRecortado, painel_repartido, receita_da_parte
+from .objetos import FonteDoProjeto, Projeto, Traco, Vista, novo_id
 from .persistencia import descrever_vista
 
 ID_MUDAR_TRACOS = 1001
@@ -83,6 +83,12 @@ class _Remocao:
     def desfazer(self) -> None:
         for indice, traco in self.posicoes:
             self.vista._inserir(traco, indice)
+
+
+def _remocoes(projeto: Projeto, sai: Callable[[ReceitaDoTraco], bool]) -> list[_Remocao]:
+    """Os traços que ``sai`` (receita -> bool) escolhe, em todas as vistas."""
+    por_vista = [(v, [t for t in v.tracos if sai(t.receita)]) for v in projeto.vistas]
+    return [_Remocao(vista, tracos) for vista, tracos in por_vista if tracos]
 
 
 class RemoverTracos(QUndoCommand):
@@ -349,8 +355,9 @@ class Recortar(QUndoCommand):
         trecho: TrechoRecortado,
         *,
         janelas: Mapping[str, tuple[float, float]] | None = None,
+        texto: str = "",
     ):
-        super().__init__(_t("Recortar {}").format(antiga.nome))
+        super().__init__(texto or _t("Recortar {}").format(antiga.nome))
         if (trecho.de, trecho.para) != (antiga.id, nova.id):
             raise ValueError("o trecho recortado é de outra captura")
         self.projeto, self.antiga, self.nova, self.trecho = projeto, antiga, nova, trecho
@@ -360,10 +367,13 @@ class Recortar(QUndoCommand):
         }
         self.tracos: list[tuple[Traco, ReceitaDoTraco, ReceitaDoTraco]] = []
         self.anotacoes: list[tuple[Vista, tuple, tuple]] = []
+        self.remocoes = _remocoes(projeto, trecho.sai)  # os traços dos canais que não ficaram
         for vista in projeto.vistas:
             andar = self.andares.get(vista.id, 0.0)
             self.tracos += [
-                (t, t.receita, trecho.receita(t.receita, andar)) for t in vista.tracos if t.receita.fonte == antiga.id
+                (t, t.receita, trecho.receita(t.receita, andar))
+                for t in vista.tracos
+                if t.receita.fonte == antiga.id and not trecho.sai(t.receita)
             ]
             if andar:
                 self.anotacoes.append((vista, vista.anotacoes, trecho.anotacoes(vista.anotacoes, andar)))
@@ -380,8 +390,14 @@ class Recortar(QUndoCommand):
     def _trocar(self, sai: FonteDoProjeto, entra: FonteDoProjeto, *, desfazer: bool) -> None:
         indice = self.projeto.fontes.index(sai)
         self.projeto._inserir_fonte(entra, indice)
+        if not desfazer:
+            for remocao in self.remocoes:
+                remocao.fazer()
         for traco, antes, depois in self.tracos:
             traco._definir(antes if desfazer else depois)
+        if desfazer:
+            for remocao in reversed(self.remocoes):
+                remocao.desfazer()
         for vista, antes, depois in self.anotacoes:
             vista._definir_anotacoes(antes if desfazer else depois)
         _trocar(self.projeto, self.figuras, desfazer=desfazer)
@@ -400,6 +416,54 @@ class Recortar(QUndoCommand):
                 self.projeto.janelaPedida.emit(vista, *janela)
 
 
+class Repartir(QUndoCommand):
+    """A captura ``antiga`` dá lugar a ``partes`` dela: ``(a captura nova, já gravada e aberta, o trecho)``, na ordem do
+    tempo (``dados/recorte.py``). O tempo das vistas fica: cada traço vira um por parte, no instante de antes. Os das
+    partes seguintes vão para o fim da vista, e a posição dos outros (a que as vistas ligadas guardam) não muda."""
+
+    def __init__(
+        self,
+        projeto: Projeto,
+        antiga: FonteDoProjeto,
+        partes: Sequence[tuple[FonteDoProjeto, TrechoRecortado]],
+        texto: str = "",
+    ):
+        super().__init__(texto or _t("Dividir {}").format(antiga.nome))
+        if not partes or any((t.de, t.para) != (antiga.id, f.id) for f, t in partes):
+            raise ValueError("as partes são de outra captura")
+        self.projeto, self.antiga, self.novas = projeto, antiga, [f for f, _ in partes]
+        trechos = [t for _, t in partes]
+        dela = projeto.tracos_da_fonte(antiga.id)
+        self.tracos = [(t, t.receita, trechos[0].receita(t.receita, 0.0)) for _v, t in dela]
+        self.novos = [
+            (vista, Traco(receita_da_parte(t.receita, trecho, i)))
+            for i, trecho in enumerate(trechos[1:], 2)
+            for vista, t in dela
+        ]
+        self.figuras = _trocas_de_figuras(projeto, lambda p: painel_repartido(p, trechos, novo_id))
+
+    def redo(self) -> None:
+        indice = self.projeto.fontes.index(self.antiga)
+        for i, nova in enumerate(self.novas):
+            self.projeto._inserir_fonte(nova, indice + i)
+        for traco, _antes, depois in self.tracos:
+            traco._definir(depois)
+        for vista, traco in self.novos:
+            vista._inserir(traco)
+        _trocar(self.projeto, self.figuras, desfazer=False)
+        self.projeto._retirar_fonte(self.antiga)
+
+    def undo(self) -> None:
+        self.projeto._inserir_fonte(self.antiga, self.projeto.fontes.index(self.novas[0]))
+        for vista, traco in reversed(self.novos):
+            vista._retirar(traco)
+        for traco, antes, _depois in self.tracos:
+            traco._definir(antes)
+        _trocar(self.projeto, self.figuras, desfazer=True)
+        for nova in self.novas:
+            self.projeto._retirar_fonte(nova)
+
+
 class RemoverFonte(QUndoCommand):
     """Fecha uma captura: tira os traços dela de todas as vistas e depois a fonte. Um passo só de desfazer, que
     devolve tudo no lugar.
@@ -408,10 +472,7 @@ class RemoverFonte(QUndoCommand):
     quem segure o lado Python dele, e o Qt chamaria um objeto já recolhido."""
 
     def __init__(self, projeto: Projeto, fonte: FonteDoProjeto):
-        por_vista: dict[str, tuple[Vista, list[Traco]]] = {}
-        for vista, traco in projeto.tracos_da_fonte(fonte.id):
-            por_vista.setdefault(vista.id, (vista, []))[1].append(traco)
-        remocoes = [_Remocao(vista, tracos) for vista, tracos in por_vista.values()]
+        remocoes = _remocoes(projeto, lambda receita: receita.fonte == fonte.id)
         super().__init__(_t("Fechar {}").format(fonte.nome))
         self.projeto, self.fonte, self.remocoes = projeto, fonte, remocoes
         self.indice = projeto.fontes.index(fonte)

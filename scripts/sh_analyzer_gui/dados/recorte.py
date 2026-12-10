@@ -7,11 +7,15 @@ outras não mudaram: ali, quem anda é o traço recortado, no deslocamento dele.
 tela, e os traços continuam alinhados.
 
 Uma anotação inteira fora do trecho não tem mais o que apontar: ela sai da vista (o Desfazer a devolve), e o diálogo a
-lista antes."""
+lista antes. Os traços de um canal que não ficou também saem.
+
+**Repartir** (DAD-02: dividir, ou tirar um trecho do meio) põe várias capturas no lugar de uma. O tempo das vistas fica, e
+cada parte continua onde estava: entre elas, o que saiu aparece como um vazio. As pontas nunca são coladas, porque a
+emenda quebraria a fase e inventaria supraharmônicos."""
 
 from __future__ import annotations
 
-from collections.abc import Container, Iterable, Mapping
+from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -32,6 +36,11 @@ class TrechoRecortado:
     para: str
     inicio_s: float
     duracao_s: float
+    canais: frozenset[int] | None = None  # os que ficaram; None: todos
+
+    def sai(self, receita: ReceitaDoTraco) -> bool:
+        """Se o traço é de um canal da captura que não ficou."""
+        return receita.fonte == self.de and self.canais is not None and receita.canal not in self.canais
 
     def andar(self, fontes: Iterable[str]) -> float:
         """Quanto anda (s) uma vista com traços dessas ``fontes``: só a que tem todos da captura recortada anda."""
@@ -85,7 +94,11 @@ class TrechoRecortado:
             andar = self.andar(fontes) if congelado.tipo == "tempo" else 0.0
             congelado = replace(
                 congelado,
-                tracos=tuple(replace(t, receita=self.receita(t.receita, andar)) for t in congelado.tracos),
+                tracos=tuple(
+                    replace(t, receita=self.receita(t.receita, andar))
+                    for t in congelado.tracos
+                    if not self.sai(t.receita)
+                ),
                 anotacoes=self.anotacoes(congelado.anotacoes, andar),
             )
             painel = replace(painel, congelado=congelado)
@@ -107,6 +120,29 @@ class TrechoRecortado:
         return x is not None and (x[1] <= 0 or x[0] >= self.duracao_s)
 
 
+def painel_repartido(painel: Painel, partes: Sequence[TrechoRecortado], novo_id: Callable[[], str]) -> Painel:
+    """Um painel de figura depois de a captura dele ser repartida: na cópia congelada, cada traço dela vira um por parte.
+    O tempo não anda. Um painel ligado a uma vista a segue, e fica como está."""
+    congelado = painel.congelado
+    de = partes[0].de
+    if congelado is None or all(t.receita.fonte != de for t in congelado.tracos):
+        return painel
+    tracos = [replace(t, receita=partes[0].receita(t.receita, 0.0)) for t in congelado.tracos]
+    for i, parte in enumerate(partes[1:], 2):
+        tracos += [
+            replace(t, id=novo_id(), receita=receita_da_parte(t.receita, parte, i))
+            for t in congelado.tracos
+            if t.receita.fonte == de
+        ]
+    return replace(painel, congelado=replace(congelado, tracos=tuple(tracos)))
+
+
+def receita_da_parte(receita: ReceitaDoTraco, parte: TrechoRecortado, numero: int) -> ReceitaDoTraco:
+    """A receita do traço da parte ``numero`` (da 2ª em diante): a mesma cor, na mesma faixa, com o número no nome."""
+    nova = parte.receita(receita, 0.0)
+    return replace(nova, nome=f"{receita.nome} ({numero})")
+
+
 def vista_do_tempo(vista: VistaSalva, vistas: Mapping[str, VistaSalva]) -> str:
     """O id da vista de tempo que ``vista`` segue (ela mesma, se é a de tempo; sem uma ligada, a primeira)."""
     if vista.tipo == "tempo":
@@ -124,10 +160,14 @@ def nome_do_recorte(origem: Path, inicio_s: float, fim_s: float, extensao: str, 
     def curto(s: float) -> str:
         return f"{s:.6f}".rstrip("0").rstrip(".")
 
-    base = f"{origem.stem} {curto(inicio_s)}-{curto(fim_s)} s"
-    nome = origem.with_name(base + extensao)
-    n = 2
-    while nome.exists() or nome in ocupados:
-        nome = origem.with_name(f"{base} ({n}){extensao}")
+    return nome_livre(origem.with_name(f"{origem.stem} {curto(inicio_s)}-{curto(fim_s)} s"), (extensao,), ocupados)
+
+
+def nome_livre(base: Path, extensoes: Sequence[str], ocupados: Container[Path] = ()) -> Path:
+    """``base`` com a primeira das ``extensoes``, ou com um número no fim, sem que nenhuma delas exista."""
+    n = 1
+    while True:
+        nomes = [base.with_name(base.name + ("" if n == 1 else f" ({n})") + e) for e in extensoes]
+        if not any(nome.exists() or nome in ocupados for nome in nomes):
+            return nomes[0]
         n += 1
-    return nome

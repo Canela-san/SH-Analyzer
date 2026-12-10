@@ -2,8 +2,8 @@
 projeto.
 
 O caminho de todo dia é a seleção no gráfico (``edicao_dos_dados.py``), que recorta as capturas da vista sem perguntar
-nada. O diálogo é o das opções: uma captura, o trecho (a seleção, os cursores, a janela visível ou dois tempos digitados),
-o antes e o depois, o que fica de fora e o arquivo novo. A gravação é a da ``api.recortar_captura`` (os códigos copiados bit
+nada. O diálogo é o das opções: uma captura, o trecho (a seleção, os cursores, a janela visível, dois tempos digitados ou
+ela inteira), os canais que ficam, a taxa, o antes e o depois, o que fica de fora e o arquivo novo. A gravação é a da ``api.recortar_captura`` (os códigos copiados bit
 a bit, relidos e conferidos), e a troca, um comando da pilha (``modelo/comandos.py``, ``Recortar``): o Desfazer volta à
 captura inteira.
 
@@ -12,8 +12,7 @@ mesmo arquivo ou quando ela veio de um pacote."""
 
 from __future__ import annotations
 
-import os
-from collections.abc import Callable, Container, Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
@@ -33,35 +32,34 @@ from PySide6.QtWidgets import (
 )
 from shiboken6 import isValid
 
-from ... import preferencias
 from ...componentes.basicos import Botao, Segmentado
 from ...componentes.campo_de_tempo import CampoDeTempo
-from ...componentes.numeros import formatar_bytes, separador_decimal
+from ...componentes.fluxo import LayoutDeFluxo
+from ...componentes.numeros import formatar_bytes, formatar_si, separador_decimal
 from ...componentes.primeiros_passos import e_o_exemplo
 from ...componentes.relogio import RelogioDaCaptura, escrever_tempo
 from ...componentes.toast import Toast
 from ...dados.anotacoes import TIPOS, rotulo
-from ...dados.cadeia import Cadeia
-from ...dados.captura import Fonte, abrir_fonte
-from ...dados.piramide import threads_da_construcao
-from ...dados.recorte import TrechoRecortado, nome_do_recorte
+from ...dados.recorte import TrechoRecortado
 from ...modelo.comandos import Recortar
 from ...modelo.objetos import FonteDoProjeto, Projeto, Traco
 from ...modelo.persistencia import descrever_fonte, descrever_vista
-from ...servicos.materializar import TransformadoPronto
 from ...tema.movimento import AparecerEsmaecendo
+from .gravar_edicoes import PedidoDeRecorte, captura_da, destino_sugerido, gravar
 
-CURSORES, JANELA, DIGITADOS = range(3)
+CURSORES, JANELA, DIGITADOS, INTEIRA = range(4)
+FATORES = (2, 4, 5, 10, 20, 40, 50, 100, 200, 400, 1000)
+"""As reduções da taxa que o diálogo oferece."""
+TAXA_MINIMA_HZ = 1_000.0
+"""A menor taxa por canal oferecida: abaixo dela, nem os harmônicos da rede sobram."""
 MAXIMO_DE_FORA = 6
 """Quantas anotações e painéis o diálogo lista pelo nome; o resto vira "e mais N"."""
 
 
-@dataclass(frozen=True)
-class PedidoDeRecorte:
-    fonte: FonteDoProjeto
-    plano: api.PlanoDoRecorte
-    destino: Path
-    para_a_lixeira: bool = False
+def trecho_do_plano(fonte: FonteDoProjeto, plano: api.PlanoDoRecorte, para: str = "-") -> TrechoRecortado:
+    """O trecho do plano no projeto: o que anda e o que sai das vistas. ``para``: o id da captura nova."""
+    canais = None if len(plano.canais) == len(fonte.canais) else frozenset(plano.canais)
+    return TrechoRecortado(fonte.id, para, plano.inicio_s, plano.duracao_s, canais)
 
 
 def mandar_para_a_lixeira(caminho: Path) -> bool:
@@ -80,10 +78,12 @@ def por_que_fica(projeto: Projeto, fonte: FonteDoProjeto) -> str:
 
 
 def o_que_fica_de_fora(projeto: Projeto, trecho: TrechoRecortado) -> list[str]:
-    """As anotações que saem das vistas com o recorte e os painéis de figura que ficam sem dados, pelo nome."""
+    """Os traços e as anotações que saem das vistas com o recorte, e os painéis de figura que ficam sem dados, pelo
+    nome."""
     t = QCoreApplication.translate
     fora, andares = [], {}
     for vista in projeto.vistas:
+        fora += [t("Recortar", "{} ({})").format(x.nome, vista.nome) for x in vista.tracos if trecho.sai(x.receita)]
         if vista.tipo != "tempo":
             continue
         andar = andares[vista.id] = trecho.andar(traco.receita.fonte for traco in vista.tracos)
@@ -102,21 +102,7 @@ def o_que_fica_de_fora(projeto: Projeto, trecho: TrechoRecortado) -> list[str]:
     return fora
 
 
-def destino_sugerido(area, fonte: FonteDoProjeto, plano: api.PlanoDoRecorte, ocupados: Container[Path] = ()) -> Path:
-    """O arquivo do recorte: ao lado do original, ou na pasta de trabalho, se ali não se grava."""
-    original = fonte.caminho
-    pasta = Path(fonte.pacote[0]).parent if fonte.pacote is not None else original.parent
-    if e_o_exemplo(original) or not os.access(pasta, os.W_OK):
-        pasta = Path(area.janela.controle._pasta_inicial())
-    return nome_do_recorte(pasta / original.name, plano.inicio_s, plano.fim_s, plano.extensao, ocupados)
-
-
 # ------------------------------------------------------------------ o trecho da vista em cada captura
-
-
-def _captura(fonte: FonteDoProjeto) -> api.Captura:
-    assert fonte.fonte is not None  # só as abertas chegam aqui
-    return fonte.fonte.captura
 
 
 def duracao_da(fonte: FonteDoProjeto) -> float:
@@ -124,7 +110,7 @@ def duracao_da(fonte: FonteDoProjeto) -> float:
     return len(canal.amostras) / canal.taxa_hz
 
 
-def _capturas_da_vista(widget) -> list[tuple[FonteDoProjeto, Traco]]:
+def capturas_da_vista(widget) -> list[tuple[FonteDoProjeto, Traco]]:
     """As capturas abertas com traço na vista, cada uma com o traço que diz o tempo dela: um que segue o tempo da vista;
     o de tempo próprio, só se nenhum o segue."""
     saida = []
@@ -145,7 +131,7 @@ def no_tempo_da_captura(widget, fonte: FonteDoProjeto, traco: Traco, a: float, b
 def extensao_dos_dados(widget) -> tuple[float, float] | None:
     """Do começo ao fim dos dados da vista, no tempo dela (s); ``None`` sem nenhuma captura aberta."""
     pontas = []
-    for fonte, traco in _capturas_da_vista(widget):
+    for fonte, traco in capturas_da_vista(widget):
         t0 = traco.receita.deslocamento_s
         x = widget._tempo_de(traco)
         pontas += [x.na_vista(t0), x.na_vista(t0 + duracao_da(fonte))]
@@ -156,8 +142,8 @@ def relogio_da_vista(widget) -> RelogioDaCaptura | None:
     """A hora do tempo 0 da vista, pelo relógio da placa; ``None`` sem a hora na captura, ou com capturas de horas
     diferentes lado a lado (o eixo não tem uma hora só)."""
     inicios = []
-    for fonte, traco in _capturas_da_vista(widget):
-        instante = api.instante_da_primeira_amostra(_captura(fonte))
+    for fonte, traco in capturas_da_vista(widget):
+        instante = api.instante_da_primeira_amostra(captura_da(fonte))
         if instante is None or widget.tem_tempo_proprio(traco):
             return None
         inicios.append(instante.astimezone() - timedelta(seconds=traco.receita.deslocamento_s))
@@ -170,9 +156,9 @@ def relogio_da_vista(widget) -> RelogioDaCaptura | None:
 def planos_da_vista(widget, a: float, b: float) -> tuple[list[tuple[FonteDoProjeto, api.PlanoDoRecorte]], str]:
     """O recorte do trecho ``[a, b]`` da vista em cada captura que tem dados dentro e fora dele; sem nenhuma, o porquê."""
     planos, motivo = [], ""
-    for fonte, traco in _capturas_da_vista(widget):
+    for fonte, traco in capturas_da_vista(widget):
         try:
-            plano = api.planejar_recorte(_captura(fonte), *no_tempo_da_captura(widget, fonte, traco, a, b))
+            plano = api.planejar_recorte(captura_da(fonte), *no_tempo_da_captura(widget, fonte, traco, a, b))
         except api.ErroSHAN as erro:
             motivo = motivo or str(erro)[:1].upper() + str(erro)[1:]
             continue
@@ -189,7 +175,7 @@ class JanelaDoRecorte:
 
 
 class DialogoDeRecortar(AparecerEsmaecendo, QDialog):
-    """O pedido do recorte. ``pedido()`` depois do ``accepted``."""
+    """O pedido do recorte: o trecho, os canais que ficam e a taxa. ``pedido()`` depois do ``accepted``."""
 
     def __init__(
         self,
@@ -215,7 +201,10 @@ class DialogoDeRecortar(AparecerEsmaecendo, QDialog):
             self.escolha_da_fonte.addItem(f.nome, f)
         self.escolha_da_fonte.setCurrentIndex(fontes.index(fonte))
         self.escolha_da_fonte.setEnabled(len(fontes) > 1)
-        self.regiao = Segmentado([self.tr("Cursores"), self.tr("Janela visível"), self.tr("Tempos digitados")])
+        self.regiao = Segmentado(
+            [self.tr("Cursores"), self.tr("Janela visível"), self.tr("Tempos digitados"), self.tr("Tudo")]
+        )
+        self.regiao.setObjectName("regiao_do_recorte")
         self.de, self.ate = CampoDeTempo(minimo=0.0), CampoDeTempo(minimo=0.0)
         self.de.setObjectName("recortar_de")
         self.ate.setObjectName("recortar_ate")
@@ -224,6 +213,20 @@ class DialogoDeRecortar(AparecerEsmaecendo, QDialog):
         tempos.addWidget(self.de, 1)
         tempos.addWidget(QLabel(self.tr("até")))
         tempos.addWidget(self.ate, 1)
+
+        self.canais = QWidget()
+        self.canais.setObjectName("canais_do_recorte")
+        self._fluxo_dos_canais = LayoutDeFluxo(self.canais, espaco=12)
+        self._fluxo_dos_canais.setContentsMargins(0, 0, 0, 0)
+        self.caixas: dict[int, QCheckBox] = {}
+        self.taxa = QComboBox()
+        self.taxa.setObjectName("taxa_do_recorte")
+        self.taxa.setToolTip(
+            self.tr(
+                "Menos amostras, com um filtro antialias antes: o que passava da nova metade da taxa sai, em vez de "
+                "aparecer dobrado onde não existe"
+            )
+        )
 
         self.numeros = {}
         tabela = QGridLayout()
@@ -269,6 +272,8 @@ class DialogoDeRecortar(AparecerEsmaecendo, QDialog):
                 (self.tr("Captura"), self.escolha_da_fonte),
                 (self.tr("Trecho"), self.regiao),
                 (self.tr("De"), tempos),
+                (self.tr("Canais"), self.canais),
+                (self.tr("Taxa"), self.taxa),
                 (self.tr("Arquivo"), linha_do_arquivo),
             )
         ):
@@ -280,8 +285,8 @@ class DialogoDeRecortar(AparecerEsmaecendo, QDialog):
         grade.setColumnStretch(1, 1)
         explicacao = QLabel(
             self.tr(
-                "As amostras do trecho vão para uma captura nova, sem perda, e ela toma o lugar desta no projeto. "
-                "O original fica como está."
+                "O que for escolhido vai para uma captura nova, que toma o lugar desta no projeto. O original fica "
+                "como está. Com a mesma taxa, as amostras são copiadas sem perda."
             )
         )
         explicacao.setWordWrap(True)
@@ -314,6 +319,7 @@ class DialogoDeRecortar(AparecerEsmaecendo, QDialog):
         self.regiao.escolher(DIGITADOS if trecho is not None else CURSORES if com_cursores else JANELA)
         self.regiao.escolhaMudou.connect(lambda _i: self._tempos_da_regiao())
         self.escolha_da_fonte.currentIndexChanged.connect(lambda _i: self._outra_fonte())
+        self.taxa.currentIndexChanged.connect(lambda _i: self._atualizar())
         for campo in (self.de, self.ate):
             campo.valorMudou.connect(lambda _v: self._digitou())
         self._outra_fonte()
@@ -341,17 +347,48 @@ class DialogoDeRecortar(AparecerEsmaecendo, QDialog):
         self.lixeira.setToolTip(self.tr("O original fica: {}").format(motivo) if motivo else "")
         if motivo:
             self.lixeira.setChecked(False)
+        self._mostrar_os_canais_e_as_taxas()
         self._tempos_da_regiao()
+
+    def _mostrar_os_canais_e_as_taxas(self) -> None:
+        """Os canais e as taxas da captura escolhida, sem mexer em nada: todos eles, e a taxa dela."""
+        for caixa in self.caixas.values():
+            self._fluxo_dos_canais.removeWidget(caixa)
+            caixa.deleteLater()
+        self.caixas = {}
+        for canal in self.fonte.canais:
+            caixa = QCheckBox(self.tr("{} ({})").format(canal.numero, self.tr(canal.nome_grandeza)))
+            caixa.setObjectName(f"canal_{canal.numero}_do_recorte")
+            caixa.setChecked(True)
+            caixa.toggled.connect(lambda _ligado: self._atualizar())
+            self._fluxo_dos_canais.addWidget(caixa)
+            self.caixas[canal.numero] = caixa
+        taxa = self.fonte.canais[0].taxa_hz
+        self.taxa.blockSignals(True)
+        self.taxa.clear()
+        self.taxa.addItem(self.tr("A da captura: {} por canal").format(formatar_si(taxa, "S/s")), 1)
+        for fator in FATORES:
+            if taxa / fator >= TAXA_MINIMA_HZ:
+                self.taxa.addItem(
+                    self.tr("{} por canal (÷ {}): o espectro até {}").format(
+                        formatar_si(taxa / fator, "S/s"), fator, formatar_si(api.faixa_util_hz(taxa, fator), "Hz")
+                    ),
+                    fator,
+                )
+        self.taxa.blockSignals(False)
 
     def _tempos_da_regiao(self) -> None:
         """Os tempos dos cursores, da janela ou da seleção do gráfico, no tempo da captura."""
         regiao = None
-        if self.regiao.escolhida != DIGITADOS:
+        if self.regiao.escolhida == INTEIRA:
+            for campo, valor in ((self.de, 0.0), (self.ate, duracao_da(self.fonte))):
+                campo.definir_valor(valor)
+        elif self.regiao.escolhida != DIGITADOS:
             cursores = self.widget.cursores if self.regiao.escolhida == CURSORES else None
             regiao = sorted(cursores) if cursores is not None else self.widget.janela_de_tempo()
         elif self.trecho is not None:
             regiao = self.trecho
-        traco = dict(_capturas_da_vista(self.widget)).get(self.fonte)
+        traco = dict(capturas_da_vista(self.widget)).get(self.fonte)
         if regiao is not None and traco is not None:
             tempos = no_tempo_da_captura(self.widget, self.fonte, traco, *regiao)
             for campo, valor in zip((self.de, self.ate), tempos, strict=True):
@@ -382,7 +419,13 @@ class DialogoDeRecortar(AparecerEsmaecendo, QDialog):
         captura = fonte.captura
         canal = captura.canais[0]
         try:
-            self.plano = api.planejar_recorte(captura, self.de.valor, self.ate.valor)
+            self.plano = api.planejar_recorte(
+                captura,
+                self.de.valor,
+                self.ate.valor,
+                canais=[numero for numero, caixa in self.caixas.items() if caixa.isChecked()],
+                fator=self.taxa.currentData(),
+            )
         except api.ErroSHAN as erro:
             self.plano = None
             for _antes, depois in self.numeros.values():
@@ -401,7 +444,7 @@ class DialogoDeRecortar(AparecerEsmaecendo, QDialog):
         destino = self.destino()
         self.arquivo.setText(destino.name)
         self.arquivo.setToolTip(str(destino))
-        fora = o_que_fica_de_fora(self.projeto, TrechoRecortado(self.fonte.id, "-", p.inicio_s, p.duracao_s))
+        fora = o_que_fica_de_fora(self.projeto, trecho_do_plano(self.fonte, p))
         mais = len(fora) - MAXIMO_DE_FORA
         lista = "; ".join(fora[:MAXIMO_DE_FORA]) + (self.tr("; e mais {}").format(mais) if mais > 0 else "")
         self._avisar(
@@ -452,68 +495,18 @@ def abrir_o_dialogo(area, vista=None, trecho: tuple[float, float] | None = None)
     return dialogo
 
 
-@dataclass(frozen=True)
-class _Pronta:
-    """O que a tarefa entrega de cada recorte: a captura nova aberta, as pirâmides dela e os traços já transformados."""
-
-    fonte: Fonte
-    piramides: list
-    transformados: list[TransformadoPronto]
-
-
 def recortar(area, pedidos: Sequence[PedidoDeRecorte], janela: JanelaDoRecorte | None = None):
     """Grava os recortes numa tarefa e os põe no lugar das capturas, num passo só de desfazer. Cada captura nova chega com
     as pirâmides e os traços transformados já prontos: a troca na tela é num quadro só. Devolve a tarefa.
 
     ``janela``: a da vista de onde o recorte saiu, que o Desfazer mostra de novo."""
     projeto, pedidos = area.projeto, tuple(pedidos)
-    sondas, versao = preferencias.pasta("sondas"), QCoreApplication.applicationVersion() or "dev"
-    fontes, transformacoes = area.janela.servico_de_fontes, area.janela.materializacoes
-    piramides = fontes.cache
-    fazer = [(p, _captura(p.fonte), _transformacoes_da(projeto, p.fonte)) for p in pedidos]
-
-    def trabalho(progresso, cancelado):
-        prontas = []
-        for i, (pedido, captura, cadeias) in enumerate(fazer):
-
-            def andou(fracao, i=i):
-                progresso((i + fracao) / len(fazer))
-
-            caminho = api.recortar_captura(
-                captura,
-                pedido.plano,
-                pedido.destino,
-                aplicativo=versao,
-                progresso=lambda f, andou=andou: andou(0.6 * f),
-                cancelado=cancelado,
-            )
-            nova = abrir_fonte(caminho, sondas_dir=sondas)
-            feitas = piramides.obter(
-                nova.chave,
-                nova.captura.amostras,
-                len(nova.canais),
-                progresso=lambda f, andou=andou: andou(0.6 + 0.2 * f),
-                cancelado=cancelado,
-                threads=lambda: threads_da_construcao(fontes.capturando()),  # a conta pesada do momento é esta
-            )
-            transformados = []
-            for numero, cadeia in cadeias:
-                try:
-                    transformados.append(transformacoes.preparar(nova, numero, cadeia, cancelado=cancelado))
-                except api.Cancelado:
-                    raise
-                except (api.ErroSHAN, OSError, ValueError):
-                    continue  # a vista refaz a conta, e o chip do traço diz o erro
-            prontas.append(_Pronta(nova, feitas, transformados))
-        return prontas
-
     nome = pedidos[0].fonte.nome if len(pedidos) == 1 else area.tr("{} capturas").format(len(pedidos))
-    return area.janela.tarefas.iniciar(
+    return gravar(
+        area,
         area.tr("Recortar {}").format(nome),
-        trabalho,
-        "dados",
-        pesada=True,
-        ao_terminar=lambda tarefa: _pronto(area, projeto, pedidos, janela, tarefa),
+        pedidos,
+        lambda tarefa: _pronto(area, projeto, pedidos, janela, tarefa),
     )
 
 
@@ -540,13 +533,6 @@ def recortar_o_trecho(area, widget, a: float, b: float):
     return recortar(area, pedidos, janela)
 
 
-def _transformacoes_da(projeto: Projeto, fonte: FonteDoProjeto) -> list[tuple[int, Cadeia]]:
-    """As cadeias ligadas dos traços da captura, uma vez cada: ``(canal, cadeia)``."""
-    receitas = [t.receita for _v, t in projeto.tracos_da_fonte(fonte.id)]
-    pares = ((r.canal, Cadeia(r.cadeia.ligadas)) for r in receitas)
-    return list(dict.fromkeys(par for par in pares if not par[1].vazia))
-
-
 def _pronto(area, projeto: Projeto, pedidos: tuple[PedidoDeRecorte, ...], janela: JanelaDoRecorte | None, tarefa):
     if tarefa.estado == "falhou":
         Toast.mostrar(area.janela, area.tr("O recorte não foi gravado: {}").format(tarefa.erro), "erro")
@@ -565,11 +551,8 @@ def _pronto(area, projeto: Projeto, pedidos: tuple[PedidoDeRecorte, ...], janela
         projeto.pilha.beginMacro(area.tr("Recortar {} capturas").format(len(pedidos)))
     try:
         for pedido, pronta in zip(pedidos, tarefa.resultado, strict=True):
-            nova = FonteDoProjeto(pronta.fonte)
-            nova.piramides = pronta.piramides
-            for transformado in pronta.transformados:
-                area.janela.materializacoes.adotar(nova, transformado)
-            trecho = TrechoRecortado(pedido.fonte.id, nova.id, pedido.plano.inicio_s, pedido.plano.duracao_s)
+            nova = pronta.no_projeto(area)
+            trecho = trecho_do_plano(pedido.fonte, pedido.plano, nova.id)
             # O primeiro é o último a ser desfeito: é ele que devolve a janela.
             antes = janela.antes if janela is not None and not comandos else {}
             comandos.append(Recortar(projeto, pedido.fonte, nova, trecho, janelas=antes))

@@ -554,6 +554,7 @@ class PainelDoProjeto(QWidget):
     vistaAtivada = Signal(object)
     selecaoMudou = Signal(str, object)
     fecharFontePedido = Signal(object)
+    corrigirFontePedido = Signal(object)  # "Corrigir os dados da captura…"
     localizarFontePedido = Signal(object)  # uma captura ausente: "Localizar…"
     notaAtivada = Signal(object)  # o Path do anotacoes.md: abrir no editor
 
@@ -674,6 +675,8 @@ class PainelDoProjeto(QWidget):
         elif tipo == "fonte":
             if objeto.esta_ausente:
                 menu.addAction(self.tr("Localizar a captura…"), lambda: self.localizarFontePedido.emit(objeto))
+            else:
+                menu.addAction(self.tr("Corrigir os dados da captura…"), lambda: self.corrigirFontePedido.emit(objeto))
             menu.addAction(self.tr("Fechar a captura"), lambda: self.fecharFontePedido.emit(objeto))
         elif tipo == "nota":
             menu.addAction(self.tr("Abrir no editor"), lambda: self.notaAtivada.emit(objeto))

@@ -1140,8 +1140,6 @@ def _aplicar_as_correcoes(captura: Captura, correcoes: Correcoes) -> _CamposCorr
     }
     if mudancas:
         antes["canais"] = mudancas
-    if not antes:
-        raise ErroSHAN("nada mudou.")
     campos = _CamposCorrigidos(fixa, para, antes)
     if campos.mudou("sonda_id") and "sonda" not in o_que_se_corrige(captura):
         raise ErroSHAN("a captura não tem onde guardar a sonda.")
@@ -1149,6 +1147,11 @@ def _aplicar_as_correcoes(captura: Captura, correcoes: Correcoes) -> _CamposCorr
         fixa["grandeza_por_canal"] = [*(p.grandeza for p in para), *[0xFF] * (shan.N - len(para))]
         fixa["sonda_id_por_canal"] = [p.sonda_id.encode() for p in para]
     return campos
+
+
+def o_que_muda(captura: Captura, correcoes: Correcoes) -> bool:
+    """Se as ``correcoes`` mudam alguma coisa. Levanta :class:`ErroSHAN` com uma que a captura não pode guardar."""
+    return bool(_aplicar_as_correcoes(captura, correcoes).antes)
 
 
 def corrigir_captura(
@@ -1166,6 +1169,8 @@ def corrigir_captura(
     if not o_que_se_corrige(captura):
         raise ErroSHAN("o cabeçalho da captura está estragado: corrigir os dados dela esconderia isso.")
     campos, cab = _aplicar_as_correcoes(captura, correcoes), captura.cabecalho
+    if not campos.antes:
+        raise ErroSHAN("nada mudou.")
     ganhos = [c.ganho for c in campos.canais]
     v9 = cab is not None and cab.versao_cabecalho >= 9
     desde = 9 if campos.mudou("ganho") else 2 if "canais" in campos.antes else 1  # a versão que guarda a correção

@@ -99,3 +99,9 @@ def test_o_nome_do_arquivo_nao_cai_num_que_existe(tmp_path):
     assert nome == tmp_path / "rede 1800-1810.25 s.bin"
     nome.touch()
     assert nome_do_recorte(origem, 1_800.0, 1_810.25, ".bin").name == "rede 1800-1810.25 s (2).bin"
+
+
+def test_os_tracos_de_um_canal_que_saiu():
+    so_o_0 = TrechoRecortado("a", "n", 0.0, 10.0, frozenset({0}))
+    assert not so_o_0.sai(receita()) and so_o_0.sai(ReceitaDoTraco("a", 1, "y", 0))
+    assert not so_o_0.sai(ReceitaDoTraco("b", 1, "y", 0)) and not TRECHO.sai(ReceitaDoTraco("a", 1, "y", 0))

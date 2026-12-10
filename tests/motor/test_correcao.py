@@ -68,7 +68,10 @@ def test_tudo_num_bin_v9(tmp_path):
         "descricao": "sem carga",
         "canais": {"4": {"grandeza": 0, "sonda_id": "velha", "ganho": 0.0}},
     }
-    assert "Tomada da sala" in descrever_edicoes(nova.edicoes)[0]
+    assert descrever_edicoes(nova.edicoes) == [
+        "Cópia de c.bin com os dados corrigidos; antes: título “Tomada da sala”; descrição “sem carga”; "
+        "canal 4: tensão, sonda velha, ganho não declarado"
+    ]
     # O resto do cabeçalho é o da captura: os contadores, a duração pedida, os blocos.
     for campo in (
         "blocos_gravados",
