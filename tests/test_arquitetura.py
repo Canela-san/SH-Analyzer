@@ -30,6 +30,7 @@ CAMADAS = {
     "formato_shan": 0,
     "sinal_em_blocos": 0,
     "decimacao": 0,
+    "trechos_ruins": 0,
     # 1 -- formatos e algoritmos puros
     "cabecalho": 1,
     "amostras": 1,

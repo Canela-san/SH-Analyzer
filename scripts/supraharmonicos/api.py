@@ -60,6 +60,7 @@ from . import compactacao as compactacao
 from . import formato_shan as shan
 from . import importacao as importacao
 from . import metricas_captura as metricas_captura
+from . import trechos_ruins as trechos_ruins
 from .amostras import carregar_amostras_bin, carregar_colunas_csv, converter_para_tensao, tensao_em_blocos
 from .bandas_iec import (
     FREQ_MIN_IEC_HZ,
@@ -128,6 +129,7 @@ from .sinal_em_blocos import margem_do_filtro as margem_do_filtro
 from .sinal_em_blocos import na_memoria_ou_em_blocos as na_memoria_ou_em_blocos
 from .sonda import SONDAS_DIR_PADRAO, PerfilSonda, alcance_da_correcao, carregar_perfil_sonda
 from .sonda import aplicar_correcao_sonda as aplicar_correcao_sonda  # a cadeia de transformações da interface usa
+from .trechos_ruins import Trechos
 
 LOGGER_DO_MOTOR = "supraharmonicos"
 
@@ -1571,6 +1573,7 @@ def espectro(
     *,
     progresso: Progresso | None = None,
     cancelado: Cancelar | None = None,
+    ignorar: Trechos = (),
 ) -> Espectro:
     """O espectro de ``sinal`` (na unidade física, amostrado a ``taxa_hz``), pelas contas do ``adc_tool --fft`` e
     ``--welch`` (``espectro.calcular_espectro``, ``calcular_espectro_welch``).
@@ -1579,9 +1582,14 @@ def espectro(
     ``SinalEmBlocos`` (:func:`sinal_do_canal_em_blocos`), com ``progresso`` e ``cancelado``. A FFT é um segmento só, e
     o trecho inteiro vai para a memória: de um ``SinalEmBlocos`` longo, a sincronizada usa os primeiros ciclos que
     cabem (``fundamental.AMOSTRAS_DA_FFT_UNICA``), com um aviso. Levanta ``ErroSHAN``
-    para parâmetros inválidos, um trecho curto demais ou, na FFT sincronizada, um trecho sem a fundamental."""
+    para parâmetros inválidos, um trecho curto demais ou, na FFT sincronizada, um trecho sem a fundamental.
+
+    ``ignorar``: os trechos ruins, em amostras (``trechos_ruins``): os segmentos do Welch que tocam num deles ficam fora da
+    média. A FFT é um segmento só, e quem a chama escolhe uma parte sem eles."""
     p = parametros
     p.validar(taxa_hz)
+    if ignorar and p.metodo == "fft":
+        raise ErroSHAN("a FFT é um segmento só, e não tem como pular um trecho: escolha uma parte sem os ruins.")
     janela = p.janela_canonica
     f0 = n_ciclos = None
     inicio = 0
@@ -1614,6 +1622,7 @@ def espectro(
                 p.modo,
                 progresso=progresso,
                 cancelado=cancelado,
+                ignorar=ignorar,
             )
             n_amostras, n_janela = len(sinal), tamanho_segmento_welch(taxa_hz, p.resolucao_hz)
         enbw = enbw_bins(janela, n_janela, p.kaiser_beta)
@@ -1725,9 +1734,11 @@ def espectrograma(
     *,
     progresso: Progresso | None = None,
     cancelado: Cancelar | None = None,
+    ignorar: Trechos = (),
 ) -> Espectrograma:
     """O espectro ao longo do tempo (``espectro.calcular_espectrograma``, o ``--espectrograma`` da CLI). Lê o sinal
-    um lote de segmentos por vez (``sinal`` pode ser um memmap)."""
+    um lote de segmentos por vez (``sinal`` pode ser um memmap). ``ignorar``: os trechos ruins, em amostras; uma coluna
+    só com eles sai com NaN."""
     p = parametros
     p.validar(taxa_hz)
     janela = p.janela_canonica
@@ -1742,6 +1753,7 @@ def espectrograma(
         p.max_colunas,
         progresso=progresso,
         cancelado=cancelado,
+        ignorar=ignorar,
     )
     return Espectrograma(
         tempos, freqs, matriz, p, float(taxa_hz), janela, rotulo_janela_completo(janela, p.kaiser_beta)
@@ -1797,13 +1809,15 @@ def bandas_iec(
     referencia=None,
     progresso: Progresso | None = None,
     cancelado: Cancelar | None = None,
+    ignorar: Trechos = (),
 ) -> ResultadoBandasIEC:
     """As bandas de ``sinal`` pela IEC 61000-4-7, anexo B: as contas do ``adc_tool --bandas-iec``
     (``bandas_iec.calcular_bandas_iec`` e ``agregar_iec``).
 
     Sincronizadas, as janelas seguem a fundamental de ``referencia`` (por padrão o próprio sinal). A CLI usa o
     primeiro canal de tensão: a tensão da rede sempre tem a fundamental, e uma corrente pode não ter. As janelas
-    são lidas uma a uma (``sinal`` pode ser um memmap), com ``progresso`` e ``cancelado``."""
+    são lidas uma a uma (``sinal`` pode ser um memmap), com ``progresso`` e ``cancelado``. ``ignorar``: os trechos ruins,
+    em amostras; as janelas que tocam num deles saem com NaN, fora das estatísticas."""
     p = parametros
     p.validar(taxa_hz)
     limites = ciclos = f0 = None
@@ -1839,6 +1853,7 @@ def bandas_iec(
             f0_hz=f0,
             progresso=progresso,
             cancelado=cancelado,
+            ignorar=ignorar,
         )
         if p.agregar:
             resultado = agregar_iec(resultado)

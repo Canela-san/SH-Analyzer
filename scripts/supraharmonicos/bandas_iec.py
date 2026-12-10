@@ -36,6 +36,7 @@ import numpy as np
 
 from .erros import ErroSHAN, conferir_cancelamento
 from .sinal_em_blocos import Sinal
+from .trechos_ruins import Trechos, tocam
 
 DURACAO_JANELA_IEC_S = 0.2
 LARGURA_BANDA_IEC_HZ = 200.0
@@ -44,6 +45,9 @@ _JANELAS_POR_LOTE = 64
 
 
 def _estatisticas(niveis: np.ndarray) -> dict[str, np.ndarray]:
+    ruins = np.isnan(niveis[:, 0])  # as janelas num trecho marcado como ruim
+    if ruins.any():
+        niveis = niveis[~ruins] if not ruins.all() else niveis
     return {
         "rms": np.sqrt(np.mean(niveis**2, axis=0)),
         "maximo": niveis.max(axis=0),
@@ -68,7 +72,7 @@ class SerieBandas:
 class BandasIEC:
     centros_hz: np.ndarray  # (n_bandas,)
     tempos_s: np.ndarray  # (n_janelas,): início de cada janela, desde o início do trecho analisado
-    niveis: np.ndarray  # (n_janelas, n_bandas): RMS de cada banda em cada janela, na unidade do canal
+    niveis: np.ndarray  # (n_janelas, n_bandas): RMS de cada banda em cada janela, na unidade do canal; NaN numa ruim
     largura_hz: float
     duracao_janela_s: float  # duração média das janelas (exata com as fixas)
     ciclos_por_janela: int | None = None  # com as janelas sincronizadas: 10 (50 Hz) ou 12 (60 Hz)
@@ -151,6 +155,7 @@ def calcular_bandas_iec(
     *,
     progresso=None,
     cancelado=None,
+    ignorar: Trechos = (),
 ) -> BandasIEC:
     """Níveis por banda em janelas consecutivas de ``duracao_janela_s`` (ver o topo do módulo).
 
@@ -160,9 +165,12 @@ def calcular_bandas_iec(
 
     ``sinal`` pode ser um memmap ou um ``SinalEmBlocos``: ele é lido e convertido para ``float64`` um lote de janelas por vez. Numa captura
     longa, ``progresso(fração)`` é chamado a cada lote e ``cancelado()`` é conferido antes de cada um (se devolver
-    verdadeiro, a conta para com ``erros.Cancelado``)."""
+    verdadeiro, a conta para com ``erros.Cancelado``).
+
+    ``ignorar``: os trechos ruins, em amostras (``trechos_ruins``). As janelas que tocam num deles saem com NaN, e as
+    estatísticas as pulam."""
     if limites is not None:
-        return _bandas_janelas_variaveis(
+        bandas = _bandas_janelas_variaveis(
             sinal,
             fs,
             freq_min,
@@ -174,6 +182,8 @@ def calcular_bandas_iec(
             progresso,
             cancelado,
         )
+        limites = np.asarray(limites, dtype=np.int64).reshape(-1, 2)
+        return _sem_as_ruins(bandas, limites[:, 0], limites[:, 1], ignorar)
     n_janela = int(round(fs * duracao_janela_s))
     n_janelas = len(sinal) // n_janela if n_janela > 0 else 0
     if n_janelas < 1:
@@ -210,7 +220,19 @@ def calcular_bandas_iec(
         if progresso is not None:
             progresso((a + len(lote)) / n_janelas)
     tempos = np.arange(n_janelas) * (n_janela / fs)
-    return BandasIEC(centros, tempos, niveis, largura, n_janela / fs)
+    inicios = np.arange(n_janelas) * n_janela
+    bandas = BandasIEC(centros, tempos, niveis, largura, n_janela / fs)
+    return _sem_as_ruins(bandas, inicios, inicios + n_janela, ignorar)
+
+
+def _sem_as_ruins(bandas: BandasIEC, inicios: np.ndarray, fins: np.ndarray, ignorar: Trechos) -> BandasIEC:
+    if not ignorar:
+        return bandas
+    ruins = tocam(inicios, fins, ignorar)
+    if ruins.all():
+        raise ErroSHAN("nenhuma janela fica fora dos trechos marcados como ruins.")
+    bandas.niveis[ruins] = np.nan
+    return bandas
 
 
 def _centros_validados(fs: float, freq_min: float, freq_max: float | None, largura: float) -> np.ndarray:
@@ -315,7 +337,8 @@ def ciclos_por_janela_iec(f0_hz: float) -> int:
 
 def agregar_iec(bandas: BandasIEC) -> BandasIEC:
     """Acrescenta as séries de 150/180 ciclos (~3 s) e de 10 min (IEC 61000-4-30): cada valor é o RMS das janelas
-    que o intervalo reúne. Só intervalos completos; o de 10 min, só se o trecho tiver pelo menos 10 min."""
+    que o intervalo reúne. Só intervalos completos; o de 10 min, só se o trecho tiver pelo menos 10 min. Um de ~3 s com
+    uma janela ruim (NaN) é NaN; o de 10 min usa as janelas boas dele."""
     agregados: dict[str, SerieBandas] = {}
     n = JANELAS_POR_INTERVALO_3S
     completos = len(bandas.tempos_s) // n
@@ -330,7 +353,7 @@ def agregar_iec(bandas: BandasIEC) -> BandasIEC:
     intervalos = int(math.floor(duracao / INTERVALO_10MIN_S + 1e-9))
     if intervalos >= 1:
         indice = np.floor(bandas.tempos_s / INTERVALO_10MIN_S).astype(int)
-        niveis = np.array([np.sqrt(np.mean(bandas.niveis[indice == i] ** 2, axis=0)) for i in range(intervalos)])
+        niveis = np.array([_estatisticas(bandas.niveis[indice == i])["rms"] for i in range(intervalos)])
         agregados["10min"] = SerieBandas(
             np.arange(intervalos) * INTERVALO_10MIN_S,
             niveis,

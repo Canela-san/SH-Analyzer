@@ -425,7 +425,7 @@ project already drawn, with the transformations of the traces ready.
 - **The original** stays where it is. "Move the original to the trash" is a separate option, unchecked, and is not
   offered for a capture that another source of the project uses, for one from a package or for the sample.
 
-### Correct the capture's data {#corrigir}
+## Correct the capture's data {#corrigir}
 
 A capture made with a blank title, the wrong probe or no gain is fixed with **Fix…** in the inspector, a right click in
 the tree or the palette. The dialog shows the title, the description and, for each channel, the quantity, the probe and

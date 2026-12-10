@@ -413,7 +413,7 @@ projeto já desenhada, com as transformações dos traços prontas.
 - **O original** fica onde está. "Mandar o original para a lixeira" é uma opção à parte, desmarcada, e não vale para uma
   captura que outra fonte do projeto usa, para a de um pacote nem para o exemplo.
 
-### Corrigir os dados da captura {#corrigir}
+## Corrigir os dados da captura {#corrigir}
 
 Uma captura feita com o título em branco, a sonda errada ou sem o ganho se conserta pelo **Corrigir…** do inspetor, pelo
 clique direito na árvore ou pela paleta. O diálogo mostra o título, a descrição e, de cada canal, a grandeza, a sonda e o

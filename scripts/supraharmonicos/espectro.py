@@ -18,6 +18,7 @@ from .constantes import ALIASES_JANELA, NOMES_EXIBICAO_JANELA, TAMANHO_LOTE_WELC
 from .erros import ErroSHAN, conferir_cancelamento
 from .fundamental import refinar_pico_parabolico
 from .sinal_em_blocos import Sinal
+from .trechos_ruins import Trechos, tocam
 
 # ---------------------------------------------------------------------------
 # 6. Janelas espectrais
@@ -186,6 +187,17 @@ def calcular_espectro(sinal: np.ndarray, fs: float, nome_janela: str, kaiser_bet
     return freqs, amplitude_db
 
 
+def _segmentos_bons(n_segmentos: int, passo: int, tamanho: int, ignorar: Trechos) -> np.ndarray | None:
+    """Quais segmentos entram na conta; ``None``: todos. Levanta :class:`ErroSHAN` se não sobra nenhum."""
+    if not ignorar:
+        return None
+    inicios = np.arange(n_segmentos) * passo
+    bons = ~tocam(inicios, inicios + tamanho, ignorar)
+    if not bons.any():
+        raise ErroSHAN(f"nenhum segmento de {tamanho} amostras fica fora dos trechos marcados como ruins.")
+    return bons
+
+
 def calcular_espectro_welch(
     sinal: Sinal,
     fs: float,
@@ -197,6 +209,7 @@ def calcular_espectro_welch(
     *,
     progresso=None,
     cancelado=None,
+    ignorar: Trechos = (),
 ):
     """Espectro médio por segmentação (Welch): reduz a variância da
     estimativa por segmentação + média de periodogramas, ao custo de
@@ -215,6 +228,9 @@ def calcular_espectro_welch(
     de 1 segmento por vez em Python puro ou de todos de uma vez -- equilibra
     desempenho (FFT vetorizada por lote) e memória (uma captura longa com
     50% de sobreposição pode gerar centenas de milhares de segmentos).
+
+    ``ignorar``: os trechos ruins, em amostras (``trechos_ruins``); os segmentos que tocam num deles ficam fora da média,
+    e o número devolvido é o dos que entraram.
     """
     from scipy.fft import rfft, rfftfreq  # sob demanda: só quem calcula paga o SciPy
 
@@ -234,18 +250,25 @@ def calcular_espectro_welch(
     janela = obter_janela(nome_janela, tamanho_segmento, kaiser_beta)
     freqs = rfftfreq(tamanho_segmento, 1.0 / fs)
     acumulador = np.zeros(len(freqs))
+    bons = _segmentos_bons(n_segmentos, passo, tamanho_segmento, ignorar)
 
     por_lote = _segmentos_por_lote(tamanho_segmento)
     for inicio_lote in range(0, n_segmentos, por_lote):
         conferir_cancelamento(cancelado)
         fim_lote = min(inicio_lote + por_lote, n_segmentos)
+        if bons is not None and not bons[inicio_lote:fim_lote].any():
+            continue
         lote = _lote_de_segmentos(sinal, inicio_lote, fim_lote - inicio_lote, passo, tamanho_segmento)
+        if bons is not None:
+            lote = lote[bons[inicio_lote:fim_lote]]
         lote_janelado = (lote - cast(np.ndarray, _media_da_janela(lote, janela))[:, None]) * janela
         espectros = cast(np.ndarray, rfft(lote_janelado, axis=1, workers=-1))  # o lote em todos os núcleos
         acumulador += np.sum(np.abs(espectros) ** 2, axis=0)
         if progresso is not None:
             progresso(fim_lote / n_segmentos)
 
+    if bons is not None:
+        n_segmentos = int(np.count_nonzero(bons))
     potencia_media = acumulador / n_segmentos
     amplitude_db = _normalizar_espectro(potencia_media, fs, tamanho_segmento, janela, modo)
     return freqs, amplitude_db, n_segmentos
@@ -263,6 +286,7 @@ def calcular_espectrograma(
     *,
     progresso=None,
     cancelado=None,
+    ignorar: Trechos = (),
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Espectro ao longo do tempo (STFT): os mesmos segmentos do Welch, mas sem tirar a média de todos.
 
@@ -272,7 +296,8 @@ def calcular_espectrograma(
     cada coluna é o centro dos segmentos que ela reúne.
 
     Devolve ``(tempos_s, freqs_hz, matriz_db)``, com ``matriz_db`` de forma (colunas, frequências), na mesma
-    normalização de :func:`calcular_espectro_welch` (``modo`` 'tom' ou 'ruido')."""
+    normalização de :func:`calcular_espectro_welch` (``modo`` 'tom' ou 'ruido'). ``ignorar``: como nela; uma coluna só
+    com segmentos ruins sai com NaN."""
     from scipy.fft import rfft, rfftfreq  # sob demanda: só quem calcula paga o SciPy
 
     tamanho_segmento = tamanho_segmento_welch(fs, resolucao_hz)
@@ -290,11 +315,16 @@ def calcular_espectrograma(
     freqs = rfftfreq(tamanho_segmento, 1.0 / fs)
     acumulado = np.zeros((n_colunas, len(freqs)))
     contagem = np.zeros(n_colunas)
+    bons = _segmentos_bons(n_segmentos, passo, tamanho_segmento, ignorar)
     por_lote = _segmentos_por_lote(tamanho_segmento)
     for inicio_lote in range(0, n_segmentos, por_lote):
         conferir_cancelamento(cancelado)
         indices = np.arange(inicio_lote, min(inicio_lote + por_lote, n_segmentos))
         lote = _lote_de_segmentos(sinal, inicio_lote, len(indices), passo, tamanho_segmento)
+        if bons is not None:
+            lote, indices = lote[bons[indices]], indices[bons[indices]]
+            if not len(indices):
+                continue
         potencia = (
             np.abs(
                 cast(
@@ -311,7 +341,9 @@ def calcular_espectrograma(
         np.add.at(contagem, colunas, 1)
         if progresso is not None:
             progresso((indices[-1] + 1) / n_segmentos)
-    matriz_db = _normalizar_espectro(acumulado / contagem[:, None], fs, tamanho_segmento, janela, modo)
+    with np.errstate(invalid="ignore"):  # uma coluna sem nenhum segmento bom: 0/0, o NaN dela
+        media = acumulado / contagem[:, None]
+    matriz_db = _normalizar_espectro(media, fs, tamanho_segmento, janela, modo)
     primeiro = np.arange(n_colunas) * por_coluna
     ultimo = np.minimum(primeiro + por_coluna, n_segmentos) - 1
     tempos = ((primeiro + ultimo) / 2.0 * passo + tamanho_segmento / 2.0) / fs
