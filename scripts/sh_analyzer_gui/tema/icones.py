@@ -1,5 +1,5 @@
-"""Os ícones da interface: traço de 24 px no estilo do Lucide, desenhados para o SH-Analyzer (os mesmos dos mockups,
-``docs/gui-mockups/desenho.js``), recoloridos pelo tema na hora (docs/gui-plan.md, 12.6).
+"""Os ícones da interface: os do Lucide (``lucide.py``), um traço num quadro de 24 px, recoloridos pelo tema na hora
+(docs/gui-plan.md, 12.6).
 
 Cada ícone é um caminho SVG (``svgs.py``, sem Qt); :func:`icone` o desenha com o ``QSvgRenderer`` na cor pedida, no
 tamanho e na escala da tela de cada pedido (o :class:`MotorSvg`): nítido em qualquer escala (125 %, 150 %, 300 %), e

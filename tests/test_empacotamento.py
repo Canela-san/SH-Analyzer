@@ -174,7 +174,11 @@ def test_os_dados_que_a_receita_e_o_instalador_nomeiam():
     assert '("gui-guide.md", "gui-guide.en.md")' in receita_do_pyinstaller and '"ajuda")' in receita_do_pyinstaller
     assert (RAIZ / "scripts" / "sondas" / "cadeia_tensao.json").is_file()
     assert (RAIZ / "empacotamento" / "AVISOS.txt").is_file() and (RAIZ / "LICENSE").is_file()
-    assert {p.name for p in (RAIZ / "empacotamento" / "licencas").glob("*.txt")} == {"LGPL-3.0.txt", "GPL-3.0.txt"}
+    assert {p.name for p in (RAIZ / "empacotamento" / "licencas").glob("*.txt")} == {
+        "LGPL-3.0.txt",
+        "GPL-3.0.txt",
+        "Lucide.txt",
+    }
     instalador = (RAIZ / "empacotamento" / "sh-analyzer-gui.iss").read_text()
     assert r"{app}\_internal\AVISOS.txt" in instalador  # o atalho dos avisos e das licenças
     assert "SHAnalyzer.Projeto" in instalador and ".shproj" in instalador

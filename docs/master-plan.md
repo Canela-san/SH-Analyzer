@@ -952,6 +952,10 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   espectro a 1 280 px tem a linha numa linha só.
 
 **VIS-07 — Os ícones num só traço** · P3 · M
+- **Feito em 10/12/2026.** Os 75 ícones são do Lucide 1.89.0 (ISC): `empacotamento/icones_lucide.py` gera o
+  `tema/lucide.py` do pacote publicado, e um ícone novo é uma linha na lista dele. A licença está em
+  `empacotamento/licencas/Lucide.txt` e no `AVISOS.txt`, e a página Sobre a cita. Um teste confere que não há ícone de
+  outra família. A marca do aplicativo continua própria.
 - **Como.** Adotar um conjunto gratuito e completo (Lucide, ISC, ou Tabler, MIT) para todos os ícones. O
   `tema/icones.py` já colore SVG. A licença entra em `empacotamento/licencas/`.
 - **Pronto quando.** Nenhum ícone de outra família; a página Sobre cita a licença.
@@ -1753,7 +1757,7 @@ quer dizer que há código, mas falta o que o item pedia.
 | As anotações próprias da figura | aberto | EST-04 |
 | A prévia como imagem no arrasto | aberto (o C.1 não mostrou espera) | DES-06 decide |
 | O contraste no alto contraste | aberto | VIS-11 |
-| Os ícones revistos juntos | aberto | VIS-07 |
+| Os ícones revistos juntos | feito | VIS-07 |
 | O `test_o_pacote_reproduzivel_pela_janela` instável | aberto | QLD-08 |
 
 ### 9.4 De `docs/gui-plano-v1.1.md`

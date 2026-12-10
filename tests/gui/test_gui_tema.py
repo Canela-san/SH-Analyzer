@@ -1,6 +1,10 @@
 """O tema na aplicação (``sh_analyzer_gui.tema``): a paleta e o QSS dos tokens, a troca sem reiniciar, os ícones
 recoloridos e as fontes. Sem tela (pytest-qt)."""
 
+import runpy
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
 import pytest
 
 pytest.importorskip("PySide6")
@@ -68,6 +72,23 @@ def test_cada_icone_e_desenhado_na_cor_pedida(qapp, nome):
     assert pintados, f"o ícone {nome} saiu transparente"
     assert all(c.red() > 200 and c.green() < 60 for c in pintados)
     assert icones.icone(nome, "#ff0000", 24) is icone  # do cache
+
+
+def test_os_icones_sao_todos_do_lucide():
+    """VIS-07: uma família só. O arquivo é o que a ferramenta gera, e cada ícone usado na interface existe nele."""
+    raiz = Path(__file__).resolve().parents[2]
+    ferramenta = runpy.run_path(str(raiz / "empacotamento" / "icones_lucide.py"))
+    assert set(icones.CAMINHOS) == set(ferramenta["ICONES"])
+    for nome, d in icones.CAMINHOS.items():
+        assert d.startswith("M") and " m" not in d, nome  # um "m" depois de outro caminho seria relativo a ele
+    caminho, forma = ferramenta["caminho"], ET.fromstring
+    assert caminho(forma('<path d="m6 9 6 6 6-6"/>')) == "M6 9l6 6 6-6"
+    assert caminho(forma('<path d="m21 21-4.3-4.3"/>')) == "M21 21l-4.3-4.3"
+    assert caminho(forma('<circle cx="11" cy="11" r="8"/>')) == "M3 11 a8 8 0 1 0 16 0 a8 8 0 1 0 -16 0z"
+    assert caminho(forma('<polyline points="4 17 10 11 4 5"/>')) == "M4 17 10 11 4 5"
+    assert caminho(forma('<rect x="3" y="4" width="10" height="6" rx="2"/>')).startswith("M5 4h6a2 2 0 0 1 2 2v2a2")
+    with pytest.raises(ValueError, match="desconhecida"):
+        caminho(forma("<text/>"))
 
 
 def test_icone_desconhecido():

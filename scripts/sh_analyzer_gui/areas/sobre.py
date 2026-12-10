@@ -19,6 +19,7 @@ from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWi
 
 from ..componentes.basicos import Botao
 from ..componentes.toast import Toast
+from ..tema.lucide import VERSAO as VERSAO_DO_LUCIDE
 from ..tema.tokens import TAMANHOS
 
 AUTOR = "Gabriel Canela"
@@ -144,6 +145,11 @@ class PaginaSobre(QWidget):
                     "{} (livre para pesquisa, ensino e uso pessoal; o uso comercial pede a licença do autor)"
                 ).format(LICENCA),
                 "licenca_sobre",
+            ),
+            (
+                self.tr("Ícones"),
+                self.tr("{}, sob a licença ISC").format(link("https://lucide.dev", f"Lucide {VERSAO_DO_LUCIDE}")),
+                "icones_sobre",
             ),
         ]
         self.rotulos: dict[str, QLabel] = {}
