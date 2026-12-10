@@ -1,0 +1,195 @@
+{
+ "data": "2026-12-10T22:33:30Z",
+ "maquina": {
+  "sistema": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+  "python": "3.13.18",
+  "cpus": 4,
+  "processador": "x86_64"
+ },
+ "rodadas": 3,
+ "lados": {
+  "hoje": {
+   "importar_motor": {
+    "s": 0.23077837200000317,
+    "pico_mb": 50.756
+   },
+   "abrir_captura": {
+    "s": 0.000676018999996586,
+    "amostras_s": 35675399656.106995,
+    "pico_mb": 51.204
+   },
+   "conferir_integridade": {
+    "s": 0.036085363000012194,
+    "amostras_s": 668338794.3192327,
+    "pico_mb": 83.764
+   },
+   "piramide": {
+    "s": 0.07363593899999898,
+    "amostras_s": 327520071.4151324,
+    "pico_mb": 147.34
+   },
+   "materializacao": {
+    "s": 1.552370768000003,
+    "amostras_s": 7767876.2371541755,
+    "disco_bytes": 96468992,
+    "pico_mb": 434.976
+   },
+   "welch": {
+    "s": 1.8306487520000019,
+    "amostras_s": 32775266.10959607,
+    "pico_mb": 687.664
+   },
+   "welch_em_blocos": {
+    "s": 0.29897905199999286,
+    "amostras_s": 40332671.86893177,
+    "pico_mb": 275.444
+   },
+   "espectrograma": {
+    "s": 2.3197326169999997,
+    "amostras_s": 25865049.945969705,
+    "pico_mb": 675.924
+   },
+   "bandas_iec": {
+    "s": 0.41949930300000915,
+    "amostras_s": 28605530.24565988,
+    "pico_mb": 273.992
+   },
+   "qualidade": {
+    "s": 1.8569768280000005,
+    "amostras_s": 6493685.768274969,
+    "pico_mb": 261.392
+   },
+   "exportar_hdf5": {
+    "s": 0.05815238299999237,
+    "mb": 48.25256,
+    "pico_mb": 112.42
+   },
+   "importar_interface": {
+    "s": 1.1397443899999757,
+    "pico_mb": 156.172
+   },
+   "criar_janela": {
+    "s": 0.18264100400000416,
+    "pico_mb": 177.1
+   },
+   "montar_areas": {
+    "s": 1.0379933680000022,
+    "widgets": 4301,
+    "pico_mb": 224.768
+   },
+   "abrir_exemplo": {
+    "s": 0.046450053000000935,
+    "pico_mb": 349.84
+   },
+   "trocar_tema": {
+    "s": 0.06861140199998772,
+    "pico_mb": 229.612
+   },
+   "trocar_area": {
+    "s": 0.03454696200003582,
+    "s_sem_animacao": 0.02222983599997974,
+    "quadro_p95_ms": 0.1716180000244094,
+    "quadro_max_ms": 8.886229000040657,
+    "pico_mb": 526.188
+   },
+   "figura": {
+    "s": 0.9392314520000014,
+    "pico_mb": 447.824
+   }
+  },
+  "ontem": {
+   "importar_motor": {
+    "s": 0.2242980289999963,
+    "pico_mb": 50.744
+   },
+   "abrir_captura": {
+    "s": 0.0006086930000037682,
+    "amostras_s": 39621365778.56275,
+    "pico_mb": 51.264
+   },
+   "conferir_integridade": {
+    "s": 0.03668744300000526,
+    "amostras_s": 657370643.1379408,
+    "pico_mb": 83.96
+   },
+   "piramide": {
+    "s": 0.07177172300004031,
+    "amostras_s": 336027156.5444577,
+    "pico_mb": 147.476
+   },
+   "materializacao": {
+    "s": 1.5407579079999891,
+    "amostras_s": 7826423.565563868,
+    "disco_bytes": 48234496,
+    "pico_mb": 383.828
+   },
+   "welch": {
+    "s": 1.9846209419999923,
+    "amostras_s": 30232473.481578447,
+    "pico_mb": 704.94
+   },
+   "espectrograma": {
+    "s": 2.5077951929999927,
+    "amostras_s": 23925398.75962677,
+    "pico_mb": 684.78
+   },
+   "bandas_iec": {
+    "s": 0.41676967000000786,
+    "amostras_s": 28792882.169184178,
+    "pico_mb": 272.624
+   },
+   "qualidade": {
+    "s": 1.8373677600000065,
+    "amostras_s": 6562988.783475746,
+    "pico_mb": 261.684
+   },
+   "exportar_hdf5": {
+    "s": 0.11464041599998609,
+    "mb": 48.300488,
+    "pico_mb": 119.328
+   },
+   "importar_interface": {
+    "s": 1.1074652759999992,
+    "pico_mb": 153.196
+   },
+   "criar_janela": {
+    "s": 0.18122986800000263,
+    "pico_mb": 175.64
+   },
+   "montar_areas": {
+    "s": 1.6884077009999885,
+    "widgets": 4299,
+    "pico_mb": 262.156
+   },
+   "abrir_exemplo": {
+    "s": 0.04905407900000114,
+    "pico_mb": 382.432
+   },
+   "trocar_tema": {
+    "s": 0.0701927009999963,
+    "pico_mb": 266.76
+   },
+   "trocar_area": {
+    "s": 0.03558331800002179,
+    "s_sem_animacao": 0.02099711500000012,
+    "quadro_p95_ms": 0.1549529999920196,
+    "quadro_max_ms": 8.647955000014917,
+    "pico_mb": 556.252
+   },
+   "figura": {
+    "s": 0.2181603809999615,
+    "pico_mb": 424.948
+   }
+  }
+ },
+ "erros": {
+  "ontem": {
+   "welch_em_blocos": "o caso ['--um', 'welch_em_blocos', '--pasta', '/tmp/sh-benchmarks-7raik1k0'] falhou (1):\nTraceback (most recent call last):\n  File \"/home/runner/work/SH-Analyzer/SH-Analyzer/scripts/benchmarks/rodar.py\", line 194, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/home/runner/work/SH-Analyzer/SH-Analyzer/scripts/benchmarks/rodar.py\", line 164, in main\n    _um_caso(args.um, args.pasta, args.preparar)\n    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/SH-Analyzer/SH-Analyzer/scripts/benchmarks/rodar.py\", line 86, in _um_caso\n    sys.stdout.write(json.dumps(caso.medir(pasta)) + \"\\n\")\n                                ~~~~~~~~~~^^^^^^^\n  File \"/home/runner/work/SH-Analyzer/SH-Analyzer/scripts/benchmarks/casos.py\", line 174, in welch_em_blocos\n    sinal = api.sinal_do_canal_em_blocos(captura, canal.numero)\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAttributeError: module 'supraharmonicos.api' has no attribute 'sinal_do_canal_em_blocos'\n"
+  }
+ },
+ "duracao_s": 270.9,
+ "commits": {
+  "hoje": "a6c368cf36e148729cff340709a6a3fe1fcea392",
+  "ontem": "f13ab42b7d070c73bf89af0af6d65d779d7108bb"
+ }
+}
