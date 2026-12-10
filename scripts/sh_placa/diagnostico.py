@@ -223,6 +223,22 @@ RESUMOS = {"pru": _resumo_da_pru, "memoria_dos_buffers": _resumo_da_memoria, "pi
 """O resumo de cada item; o do relógio e o do firmware precisam da hora e da versão do aplicativo."""
 
 
+def _correcao(chave: str, dela: list[Problema], estado: EstadoDaPlaca) -> str | None:
+    """O "Corrigir" que cabe no item ``chave`` com os problemas ``dela`` (``None``: nenhum)."""
+    if chave == "pinos" and any(p.codigo == "pinos" for p in dela) and estado.pinos_errados:
+        return "pinos"
+    if chave == "relogio" and estado.relogio is not None and (dela or not estado.relogio.sincronizado):
+        return "relogio"
+    if chave == "firmware" and dela:
+        codigos = {p.codigo for p in dela}
+        return "firmware" if codigos - {"pru_desatualizada"} else "pru"
+    if chave == "pru" and {p.codigo for p in dela} & {"pru_com_falha", "pru_outro_firmware"}:
+        return "pru"
+    if chave in ("pru", "memoria_dos_buffers", "overlays") and {p.codigo for p in dela} & CODIGOS_DO_UENV:
+        return "uenv"
+    return None
+
+
 def itens_do_diagnostico(estado: EstadoDaPlaca, versao_do_aplicativo: str | None = None,
                          agora: float | None = None) -> list[ItemDoDiagnostico]:
     """Os itens da tabela 11.9 para a ``saude`` ``estado``: cada um com o pior nível dos problemas dele (ou "ok"),
@@ -243,19 +259,7 @@ def itens_do_diagnostico(estado: EstadoDaPlaca, versao_do_aplicativo: str | None
             resumo = _resumo_do_firmware(estado, versao_do_aplicativo)
         else:
             resumo = RESUMOS[chave](estado)
-        correcao = None
-        if chave == "pinos" and any(p.codigo == "pinos" for p in dela) and estado.pinos_errados:
-            correcao = "pinos"
-        elif chave == "relogio" and estado.relogio is not None and (dela or not estado.relogio.sincronizado):
-            correcao = "relogio"
-        elif chave == "firmware" and dela:
-            codigos = {p.codigo for p in dela}
-            correcao = "firmware" if codigos - {"pru_desatualizada"} else "pru"
-        elif chave == "pru" and {p.codigo for p in dela} & {"pru_com_falha", "pru_outro_firmware"}:
-            correcao = "pru"
-        elif chave in ("pru", "memoria_dos_buffers", "overlays") and {p.codigo for p in dela} & CODIGOS_DO_UENV:
-            correcao = "uenv"
-        itens.append(ItemDoDiagnostico(chave, titulo, _pior(dela), resumo, tuple(dela), correcao))
+        itens.append(ItemDoDiagnostico(chave, titulo, _pior(dela), resumo, tuple(dela), _correcao(chave, dela, estado)))
     if outros:
         itens.append(ItemDoDiagnostico("outros", "Outras conferências", _pior(outros),
                                        f"{len(outros)} conferência(s) que este aplicativo não conhece",

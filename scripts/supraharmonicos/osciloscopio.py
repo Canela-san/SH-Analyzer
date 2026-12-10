@@ -176,6 +176,25 @@ def ler_mat(caminho: Path) -> dict[str, np.ndarray]:
             and np.asarray(v).dtype.kind in "fiu"}
 
 
+def _rotulo_com_numero(partes: list[str]) -> dict[str, np.ndarray]:
+    """Uma linha ``rótulo,número`` antes dos dados (``Sample Interval,4e-09``) vira um escalar; outra, nada."""
+    if len(partes) == 2:
+        try:
+            return {partes[0]: np.array([float(partes[1])])}
+        except ValueError:
+            pass
+    return {}
+
+
+def _colunas(bloco: list[list[float]], cabecalho: list[str]) -> dict[str, np.ndarray]:
+    """As colunas do bloco de dados (as linhas da largura da primeira), com os nomes do cabeçalho se ele bate em
+    número e não repete nome; senão ``coluna0``, ``coluna1``..."""
+    largura = len(bloco[0])
+    matriz = np.array([b for b in bloco if len(b) == largura], dtype=np.float64)
+    nomes = cabecalho if len(cabecalho) == largura and len(set(cabecalho)) == largura else [f"coluna{i}" for i in range(largura)]
+    return {nome: matriz[:, i] for i, nome in enumerate(nomes)}
+
+
 def ler_csv(texto: str) -> dict[str, np.ndarray]:
     """Colunas numéricas de um CSV/TXT de osciloscópio: o bloco de linhas todas numéricas vira ``coluna0``,
     ``coluna1``... (ou os nomes do cabeçalho, se baterem em número); linhas ``rótulo,número`` antes dos
@@ -205,20 +224,10 @@ def ler_csv(texto: str) -> dict[str, np.ndarray]:
             continue
         if bloco:
             break                                       # terminou o bloco de dados
-        partes = campos(linha)
-        cabecalho = partes
-        if len(partes) == 2:
-            try:
-                variaveis[partes[0]] = np.array([float(partes[1])])
-            except ValueError:
-                pass
+        cabecalho = campos(linha)
+        variaveis.update(_rotulo_com_numero(cabecalho))
     if bloco:
-        largura = len(bloco[0])
-        bloco = [b for b in bloco if len(b) == largura]
-        matriz = np.array(bloco, dtype=np.float64)
-        nomes = cabecalho if len(cabecalho) == largura and len(set(cabecalho)) == largura else [f"coluna{i}" for i in range(largura)]
-        for i, nome in enumerate(nomes):
-            variaveis[nome] = matriz[:, i]
+        variaveis.update(_colunas(bloco, cabecalho))
     return variaveis
 
 

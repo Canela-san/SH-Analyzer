@@ -226,6 +226,17 @@ async def esperar_sem_captura(origem: Origem, ao_esperar: Callable[[bool], objec
             ao_esperar(False)
 
 
+def _de_onde_retomar(parcial: Path, marca: Path, da_origem: dict, total: int) -> int:
+    """Onde a parte já baixada termina, se ela é do mesmo arquivo (a marca ao lado diz de onde veio); 0: do zero."""
+    if not parcial.exists():
+        return 0
+    try:
+        mesma = json.loads(marca.read_text(encoding="utf-8")) == da_origem
+    except (OSError, ValueError):
+        mesma = False
+    return parcial.stat().st_size if mesma and parcial.stat().st_size <= total else 0
+
+
 async def baixar(origem: Origem, remoto: str, local: Path, *,
                  ao_progredir: Callable[[int, int], object] | None = None,
                  esperar_a_captura: Callable[[], Awaitable[None]] | None = None,
@@ -238,13 +249,7 @@ async def baixar(origem: Origem, remoto: str, local: Path, *,
     parcial = local.with_name(local.name + SUFIXO_PARCIAL)
     marca = parcial.with_name(parcial.name + ".json")
     da_origem = {"remoto": remoto, "bytes": total, "modificado": modificado}
-    inicio_parcial = 0
-    if parcial.exists():
-        try:
-            mesma = json.loads(marca.read_text(encoding="utf-8")) == da_origem
-        except (OSError, ValueError):
-            mesma = False
-        inicio_parcial = parcial.stat().st_size if mesma and parcial.stat().st_size <= total else 0
+    inicio_parcial = _de_onde_retomar(parcial, marca, da_origem, total)
     if inicio_parcial == 0:
         parcial.unlink(missing_ok=True)
         marca.write_text(json.dumps(da_origem), encoding="utf-8")

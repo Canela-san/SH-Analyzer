@@ -179,6 +179,22 @@ class SinalCarregado:
     tipo_arquivo: str                  # 'bin' | 'csv'
 
 
+def _analisar(args: argparse.Namespace, ctx: ContextoCaptura, por_canal_tensao, fs_efetiva: float, params,
+              resultados: dict, usa_fft: bool, usa_welch: bool) -> dict | None:
+    """As análises pedidas (a FFT, o Welch, as bandas IEC e o espectrograma), em ``resultados``; devolve as
+    informações do espectro de cada canal para o gráfico (``None`` sem FFT nem Welch)."""
+    infos_espectro = {canal: {} for canal in ctx.canais_exibir} if (usa_fft or usa_welch) else None
+    if infos_espectro is not None and usa_fft:
+        _analisar_fft(args, ctx, por_canal_tensao, fs_efetiva, params, infos_espectro, resultados)
+    if infos_espectro is not None and usa_welch:
+        _analisar_welch(args, ctx, por_canal_tensao, fs_efetiva, params, infos_espectro, resultados)
+    if args.bandas_iec:
+        _analisar_bandas_iec(args, ctx, por_canal_tensao, fs_efetiva, resultados)
+    if args.espectrograma:
+        _analisar_espectrograma(args, ctx, por_canal_tensao, fs_efetiva, params, resultados)
+    return infos_espectro
+
+
 def executar_plotagem(args: argparse.Namespace, ctx: ContextoCaptura) -> None:
     if args.arquivo is None:
         raise ErroUso("o argumento 'arquivo' é obrigatório no modo de plotagem.")
@@ -207,15 +223,7 @@ def executar_plotagem(args: argparse.Namespace, ctx: ContextoCaptura) -> None:
                                      "grandeza": NOMES_GRANDEZA.get(grandeza_por_canal_exibir[canal], "tensão"),
                                      "modo": args.modo_espectro} for canal in ctx.canais_exibir},
                   "picos": []}
-    infos_espectro = {canal: {} for canal in ctx.canais_exibir} if (usa_fft or usa_welch) else None
-    if infos_espectro is not None and usa_fft:
-        _analisar_fft(args, ctx, por_canal_tensao, fs_efetiva, params, infos_espectro, resultados)
-    if infos_espectro is not None and usa_welch:
-        _analisar_welch(args, ctx, por_canal_tensao, fs_efetiva, params, infos_espectro, resultados)
-    if args.bandas_iec:
-        _analisar_bandas_iec(args, ctx, por_canal_tensao, fs_efetiva, resultados)
-    if args.espectrograma:
-        _analisar_espectrograma(args, ctx, por_canal_tensao, fs_efetiva, params, resultados)
+    infos_espectro = _analisar(args, ctx, por_canal_tensao, fs_efetiva, params, resultados, usa_fft, usa_welch)
     if args.exportar is not None or args.exportar_mat is not None:
         _exportar(args, ctx, sinal, frequencia_total, fs_efetiva, params, resultados)
 

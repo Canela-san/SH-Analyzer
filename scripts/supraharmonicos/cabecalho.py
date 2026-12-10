@@ -311,6 +311,39 @@ class CabecalhoArquivo:
             return None
         return self.total_amostras_gravadas / self.frequencia_hz
 
+    def _attrs_da_v9(self, attrs: dict[str, object]) -> None:
+        """Os campos da v9 (-1 = não gravado: a captura não chegou ao cabeçalho final)."""
+        attrs["id_captura"] = self.id_captura
+        attrs["hostname"] = self.hostname
+        attrs["linha_de_comando"] = self.linha_de_comando
+        # (o 'ganho_por_canal' do HDF5 é o ganho USADO na exportação; este é o declarado no ler_adc; 0 = não)
+        attrs["ganho_declarado_por_canal"] = np.array([g if g is not None else 0.0 for g in self.ganho_por_canal])
+        attrs["crc32_amostras"] = -1 if self.crc32_amostras is None else self.crc32_amostras
+        attrs["timestamp_fim_unix"] = -1 if self.timestamp_fim_unix is None else self.timestamp_fim_unix
+        attrs["timestamp_fim_ns"] = -1 if self.timestamp_fim_ns is None else self.timestamp_fim_ns
+        attrs["pior_bloco_ms"] = -1 if self.pior_bloco_ms is None else self.pior_bloco_ms
+        attrs["duracao_monotonica_s"] = -1.0 if self.duracao_monotonica_s is None else self.duracao_monotonica_s
+        attrs["fim_pelo_computador"] = self.fim_pelo_computador
+        if self.amostras_saturadas_por_canal:
+            attrs["codigo_minimo_por_canal"] = np.array(self.codigo_minimo_por_canal, dtype=np.uint16)
+            attrs["codigo_maximo_por_canal"] = np.array(self.codigo_maximo_por_canal, dtype=np.uint16)
+            attrs["amostras_saturadas_por_canal"] = np.array(self.amostras_saturadas_por_canal, dtype=np.uint64)
+            attrs["media_codigos_por_canal"] = np.array(self.media_codigos_por_canal)
+            attrs["desvio_codigos_por_canal"] = np.array(self.desvio_codigos_por_canal)
+
+    def _attrs_da_v8(self, attrs: dict[str, object]) -> None:
+        """Os campos da v8 (-1 = o ler_adc não conseguiu ler)."""
+        attrs["kernel"] = self.kernel
+        attrs["sistema_operacional"] = self.sistema_operacional
+        attrs["placa"] = self.placa
+        attrs["timestamp_ns"] = self.timestamp_ns
+        attrs["relogio_sincronizado"] = -1 if self.relogio_sincronizado is None else int(self.relogio_sincronizado)
+        attrs["carga_1min"] = -1.0 if self.carga_1min is None else self.carga_1min
+        for nome in ("uptime_s", "memoria_disponivel_kib", "disco_saida_total_kib", "disco_saida_livre_kib",
+                     "disco_saida_livre_fim_kib", "disco_programa_total_kib", "disco_programa_livre_kib"):
+            valor = getattr(self, nome)
+            attrs[nome] = -1 if valor is None else valor
+
     def para_attrs_hdf5(self) -> dict[str, object]:
         """Achata os campos para um dict pronto para virar atributos HDF5 na
         raiz do arquivo -- h5py aceita escalares (int/float/str/bool) e
@@ -366,34 +399,9 @@ class CabecalhoArquivo:
         if self.atraso_de_amostragem_por_canal_s:      # os canais saem em sequência, não ao mesmo tempo
             attrs["atraso_de_amostragem_por_canal_s"] = np.array(self.atraso_de_amostragem_por_canal_s)
         if self.versao_cabecalho >= 9:  # só v9+; -1 = não gravado (a captura não chegou ao cabeçalho final)
-            attrs["id_captura"] = self.id_captura
-            attrs["hostname"] = self.hostname
-            attrs["linha_de_comando"] = self.linha_de_comando
-            # (o 'ganho_por_canal' do HDF5 é o ganho USADO na exportação; este é o declarado no ler_adc; 0 = não)
-            attrs["ganho_declarado_por_canal"] = np.array([g if g is not None else 0.0 for g in self.ganho_por_canal])
-            attrs["crc32_amostras"] = -1 if self.crc32_amostras is None else self.crc32_amostras
-            attrs["timestamp_fim_unix"] = -1 if self.timestamp_fim_unix is None else self.timestamp_fim_unix
-            attrs["timestamp_fim_ns"] = -1 if self.timestamp_fim_ns is None else self.timestamp_fim_ns
-            attrs["pior_bloco_ms"] = -1 if self.pior_bloco_ms is None else self.pior_bloco_ms
-            attrs["duracao_monotonica_s"] = -1.0 if self.duracao_monotonica_s is None else self.duracao_monotonica_s
-            attrs["fim_pelo_computador"] = self.fim_pelo_computador
-            if self.amostras_saturadas_por_canal:
-                attrs["codigo_minimo_por_canal"] = np.array(self.codigo_minimo_por_canal, dtype=np.uint16)
-                attrs["codigo_maximo_por_canal"] = np.array(self.codigo_maximo_por_canal, dtype=np.uint16)
-                attrs["amostras_saturadas_por_canal"] = np.array(self.amostras_saturadas_por_canal, dtype=np.uint64)
-                attrs["media_codigos_por_canal"] = np.array(self.media_codigos_por_canal)
-                attrs["desvio_codigos_por_canal"] = np.array(self.desvio_codigos_por_canal)
+            self._attrs_da_v9(attrs)
         if self.versao_cabecalho >= 8:  # só v8+; -1 = o ler_adc não conseguiu ler
-            attrs["kernel"] = self.kernel
-            attrs["sistema_operacional"] = self.sistema_operacional
-            attrs["placa"] = self.placa
-            attrs["timestamp_ns"] = self.timestamp_ns
-            attrs["relogio_sincronizado"] = -1 if self.relogio_sincronizado is None else int(self.relogio_sincronizado)
-            attrs["carga_1min"] = -1.0 if self.carga_1min is None else self.carga_1min
-            for nome in ("uptime_s", "memoria_disponivel_kib", "disco_saida_total_kib", "disco_saida_livre_kib",
-                         "disco_saida_livre_fim_kib", "disco_programa_total_kib", "disco_programa_livre_kib"):
-                valor = getattr(self, nome)
-                attrs[nome] = -1 if valor is None else valor
+            self._attrs_da_v8(attrs)
         return attrs
 
     def descrever_sistema(self, traduzir: Callable[[str], str] = _o_mesmo) -> list[str]:

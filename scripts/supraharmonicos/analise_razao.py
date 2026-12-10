@@ -159,6 +159,18 @@ def _medir(c: CapturaDupla, args: argparse.Namespace, modelo: tuple[float, float
         raise ErroSHAN(f"'{c.caminho.name}': {e}") from None
 
 
+def _incompativeis_com_dois_canais(args: argparse.Namespace) -> list[str]:
+    """As opções do modo de um canal que a razão de dois canais não aceita."""
+    incompativeis = [nome for nome, valor in (("--entrada", args.entrada), ("--perfil-base", args.perfil_base),
+                                               ("--ganho-baixa-frequencia", args.ganho_baixa_frequencia))
+                     if valor is not None]
+    if args.passa_alta:
+        incompativeis.append("--passa-alta")
+    if args.polo != "auto":
+        incompativeis.append("--polo")
+    return incompativeis
+
+
 def _validar(args: argparse.Namespace) -> None:
     if args.canal is not None and args.canal == args.canal_referencia:
         raise ErroUso("--canal e --canal-referencia são o mesmo canal.")
@@ -177,13 +189,7 @@ def _validar(args: argparse.Namespace) -> None:
     if args.ancora is not None and args.perfil_referencia is None:
         raise ErroUso("--ancora leva a resposta ABSOLUTA a outro perfil: pede --perfil-referencia e --resistencia ou "
                       "--shunt.")
-    incompativeis = [nome for nome, valor in (("--entrada", args.entrada), ("--perfil-base", args.perfil_base),
-                                               ("--ganho-baixa-frequencia", args.ganho_baixa_frequencia))
-                     if valor is not None]
-    if args.passa_alta:
-        incompativeis.append("--passa-alta")
-    if args.polo != "auto":
-        incompativeis.append("--polo")
+    incompativeis = _incompativeis_com_dois_canais(args)
     if incompativeis:
         raise ErroUso(f"{', '.join(incompativeis)} não vale(m) com --canal-referencia (a razão de dois canais não tem "
                       "modelo, costura nem referência externa).")
@@ -488,11 +494,8 @@ def executar_razao(args: argparse.Namespace, re_f1, modelo: tuple[float, float, 
         gravar_perfil_validado(perfil, args.saida_perfil, len(perfil["pontos"]))
 
 
-def _medir_separadas(args: argparse.Namespace, re_f1, modelo: tuple[float, float, float],
-                     duplas: list[tuple[CapturaDupla, RazaoQuadrada]], canal: int, faixa_a: float | None,
-                     faixa_b: float | None) -> list[tuple[CapturaDupla, RazaoQuadrada]]:
-    """Os pares de --separadas, cada um ancorado na captura de dois canais da mesma quadrada. Os harmônicos que ela
-    também mede ficam com ela: ali, a diferença entre os dois métodos é a conferência."""
+def _agrupar_separadas(args: argparse.Namespace, re_f1, canal: int) -> dict[float, dict[int, CapturaUnica]]:
+    """As capturas de --separadas agrupadas pela quadrada (a f₁ de cada uma), com uma de cada canal por grupo."""
     grupos: dict[float, dict[int, CapturaUnica]] = {}
     for u in (ler_um_canal(c, args, re_f1, canal) for c in args.separadas):
         f1 = u.f_dica if u.f_dica is not None else estimar_f1(u.x[: 1 << 22] - float(np.mean(u.x[: 1 << 22])), u.fs_hz)
@@ -502,6 +505,15 @@ def _medir_separadas(args: argparse.Namespace, re_f1, modelo: tuple[float, float
             raise ErroUso(f"duas capturas separadas do canal {u.canal} na quadrada de {f1:g} Hz ({par[u.canal].caminho.name} "
                           f"e {u.caminho.name}): --separadas pede uma de cada canal por quadrada.")
         par[u.canal] = u
+    return grupos
+
+
+def _medir_separadas(args: argparse.Namespace, re_f1, modelo: tuple[float, float, float],
+                     duplas: list[tuple[CapturaDupla, RazaoQuadrada]], canal: int, faixa_a: float | None,
+                     faixa_b: float | None) -> list[tuple[CapturaDupla, RazaoQuadrada]]:
+    """Os pares de --separadas, cada um ancorado na captura de dois canais da mesma quadrada. Os harmônicos que ela
+    também mede ficam com ela: ali, a diferença entre os dois métodos é a conferência."""
+    grupos = _agrupar_separadas(args, re_f1, canal)
     resultado = []
     for f1, par in sorted(grupos.items()):
         if len(par) < 2:

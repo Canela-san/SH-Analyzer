@@ -10,6 +10,25 @@ SENHA_PADRAO_DA_IMAGEM = "temppwd"
 conhece, e a primeira conexão sugere trocá-la (docs/gui-plan.md, 11.3)."""
 
 
+def _host_e_porta(texto: str, porta: int) -> tuple[str, int]:
+    """O host e a porta de ``host``, ``host:porta``, ``[IPv6]`` ou ``[IPv6]:porta`` (a porta escrita vale mais que
+    ``porta``); um IPv6 sem colchetes tem vários ':' e fica inteiro."""
+    if texto.startswith("["):                       # [IPv6]:porta
+        fim = texto.find("]")
+        if fim < 0:
+            raise ValueError("falta o ] do endereço IPv6")
+        host, resto = texto[1:fim], texto[fim + 1:]
+        if resto:
+            if not resto.startswith(":"):
+                raise ValueError(f"o que vem depois do endereço não é uma porta: {resto!r}")
+            porta = _porta(resto[1:])
+        return host, porta
+    if texto.count(":") == 1:                       # host:porta (um IPv6 sem colchetes tem vários ':')
+        host, numero = texto.split(":")
+        return host, _porta(numero)
+    return texto, porta
+
+
 @dataclass(frozen=True)
 class Destino:
     """Onde está a placa: o host (ou IP), a porta, o usuário e, se for o caso, o salto (*ProxyJump*)."""
@@ -39,20 +58,7 @@ class Destino:
         texto = texto.strip()
         if "@" in texto:
             usuario, texto = texto.rsplit("@", 1)
-        if texto.startswith("["):                       # [IPv6]:porta
-            fim = texto.find("]")
-            if fim < 0:
-                raise ValueError("falta o ] do endereço IPv6")
-            host, resto = texto[1:fim], texto[fim + 1:]
-            if resto:
-                if not resto.startswith(":"):
-                    raise ValueError(f"o que vem depois do endereço não é uma porta: {resto!r}")
-                porta = _porta(resto[1:])
-        elif texto.count(":") == 1:                     # host:porta (um IPv6 sem colchetes tem vários ':')
-            host, numero = texto.split(":")
-            porta = _porta(numero)
-        else:
-            host = texto
+        host, porta = _host_e_porta(texto, porta)
         if not host:
             raise ValueError("escreva o endereço da placa (um IP, como 192.168.6.2, ou um nome, como beaglebone.local)")
         if any(c.isspace() for c in host) or "/" in host:

@@ -889,24 +889,30 @@ def _validar_bloco(p: PedidoDeCaptura, taxa_ok: bool) -> list[Problema]:
     return problemas
 
 
+def _espaco_no_destino(p: PedidoDeCaptura, ctx: Contexto, no_computador: bool) -> list[Problema]:
+    """A captura cabe no destino? (Até parar: quantos minutos cabem.)"""
+    livre = ctx.livre_no_computador if no_computador else ctx.livre_no_cartao
+    if livre is None:
+        return []
+    onde = "no computador" if no_computador else "no cartão da placa"
+    tamanho = p.bytes_do_arquivo
+    if tamanho is None:
+        minutos = max(0.0, livre - BYTES_DO_CABECALHO) / p.bytes_por_segundo / 60
+        return [Problema("destino", "info", f"até parar: cabem ~{_minutos(minutos)} {onde}")]
+    if tamanho > livre:
+        return [Problema("destino", "erro", f"não cabe {onde}: a captura tem {_mb(tamanho)}, e há "
+                                            f"{_mb(livre)} livres")]
+    if tamanho > FOLGA_DO_DISCO * livre:
+        return [Problema("destino", "aviso", f"quase todo o espaço livre {onde}: {_mb(tamanho)} de "
+                                             f"{_mb(livre)}")]
+    return []
+
+
 def _validar_destino(p: PedidoDeCaptura, ctx: Contexto) -> list[Problema]:
     if p.destino not in DESTINOS:
         return [Problema("destino", "erro", f"destino desconhecido: '{p.destino}'")]
-    problemas = []
     no_computador = p.destino == "computador"
-    livre = ctx.livre_no_computador if no_computador else ctx.livre_no_cartao
-    onde = "no computador" if no_computador else "no cartão da placa"
-    tamanho = p.bytes_do_arquivo
-    if livre is not None:
-        if tamanho is None:
-            minutos = max(0.0, livre - BYTES_DO_CABECALHO) / p.bytes_por_segundo / 60
-            problemas.append(Problema("destino", "info", f"até parar: cabem ~{_minutos(minutos)} {onde}"))
-        elif tamanho > livre:
-            problemas.append(Problema("destino", "erro", f"não cabe {onde}: a captura tem {_mb(tamanho)}, e há "
-                                                         f"{_mb(livre)} livres"))
-        elif tamanho > FOLGA_DO_DISCO * livre:
-            problemas.append(Problema("destino", "aviso", f"quase todo o espaço livre {onde}: {_mb(tamanho)} de "
-                                                          f"{_mb(livre)}"))
+    problemas = _espaco_no_destino(p, ctx, no_computador)
     if no_computador and ctx.vazao_do_enlace is not None and ctx.vazao_do_enlace > 0:
         precisa = p.bytes_por_segundo
         if ctx.vazao_do_enlace < precisa:

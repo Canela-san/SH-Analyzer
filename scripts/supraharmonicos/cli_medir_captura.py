@@ -329,6 +329,28 @@ def _formatar_grade(jitter: Jitter | None, trocas: Degraus | None, rebases: Degr
     return linhas
 
 
+def _linhas_do_tom(e: Espectro, unidade: str, lsb: float) -> list[str]:
+    """As linhas do tom achado: a frequência e a amplitude, o THD e cada harmônico, o SINAD, o ruído e o SFDR."""
+    linhas: list[str] = []
+    linhas.append(_campo("tom", f"{e.freq_tom_hz:.4f} Hz | pico {e.amplitude_pico:.6g} {unidade} | RMS {e.amplitude_rms:.6g} {unidade}"))
+    linhas.append(_campo(f"THD (H2..H{e.harmonicos[-1].ordem})", f"{_nivel(e.thd_db)} ({e.thd_pct:.4g} %)"))
+    for h in e.harmonicos:
+        if h.nivel_dbc is None or math.isinf(h.nivel_dbc):
+            continue
+        alias = "  [alias: o harmônico real está acima de Nyquist]" if h.aliasado else ""
+        linhas.append(f"      H{h.ordem:<2} em {h.freq_hz:>11.2f} Hz : {h.nivel_dbc:7.1f} dBc (pico {h.amplitude:.4g} {unidade}){alias}")
+    nao_separaveis = [f"H{h.ordem}" for h in e.harmonicos if h.nivel_dbc is None]
+    if nao_separaveis:
+        linhas.append(f"      não separáveis da fundamental/DC: {', '.join(nao_separaveis)}")
+    linhas.append(_campo("SINAD / SNR / ENOB", f"{e.sinad_db:.1f} dB / {e.snr_db:.1f} dB / {e.enob_bits:.2f} bits"))
+    linhas.append(_campo("ruído RMS (sem tom)", f"{e.ruido_rms:.4g} {unidade} ({e.ruido_rms / lsb:.2f} LSB)"))
+    if not math.isnan(e.sfdr_dbc):
+        origem = f"= H{e.ordem_espurio}" if e.ordem_espurio else "não é harmônico"
+        so_ruido = "  [≈ só ruído]" if e.espurio_sobre_piso_db < 12.0 else ""
+        linhas.append(_campo("SFDR", f"{e.sfdr_dbc:.1f} dBc (maior espúrio em {e.freq_espurio_hz:.1f} Hz, {origem}){so_ruido}"))
+    return linhas
+
+
 def _formatar_canal(canal: int, unidade: str, grandeza: str, b: Basicas, e: Espectro, saturacao: float,
                     cont: Continuidade | None, trocas: TrocasBuffer | None, lsb: float, fs_canal: float,
                     num_canais: int, por_canal: float, procurou_tom: bool) -> list[str]:
@@ -346,22 +368,7 @@ def _formatar_canal(canal: int, unidade: str, grandeza: str, b: Basicas, e: Espe
         if procurou_tom:
             linhas.append(_campo("tom", "nenhum pico 20 dB acima do piso (se o tom é fraco, indique --freq)"))
     else:
-        linhas.append(_campo("tom", f"{e.freq_tom_hz:.4f} Hz | pico {e.amplitude_pico:.6g} {unidade} | RMS {e.amplitude_rms:.6g} {unidade}"))
-        linhas.append(_campo(f"THD (H2..H{e.harmonicos[-1].ordem})", f"{_nivel(e.thd_db)} ({e.thd_pct:.4g} %)"))
-        for h in e.harmonicos:
-            if h.nivel_dbc is None or math.isinf(h.nivel_dbc):
-                continue
-            alias = "  [alias: o harmônico real está acima de Nyquist]" if h.aliasado else ""
-            linhas.append(f"      H{h.ordem:<2} em {h.freq_hz:>11.2f} Hz : {h.nivel_dbc:7.1f} dBc (pico {h.amplitude:.4g} {unidade}){alias}")
-        nao_separaveis = [f"H{h.ordem}" for h in e.harmonicos if h.nivel_dbc is None]
-        if nao_separaveis:
-            linhas.append(f"      não separáveis da fundamental/DC: {', '.join(nao_separaveis)}")
-        linhas.append(_campo("SINAD / SNR / ENOB", f"{e.sinad_db:.1f} dB / {e.snr_db:.1f} dB / {e.enob_bits:.2f} bits"))
-        linhas.append(_campo("ruído RMS (sem tom)", f"{e.ruido_rms:.4g} {unidade} ({e.ruido_rms / lsb:.2f} LSB)"))
-        if not math.isnan(e.sfdr_dbc):
-            origem = f"= H{e.ordem_espurio}" if e.ordem_espurio else "não é harmônico"
-            so_ruido = "  [≈ só ruído]" if e.espurio_sobre_piso_db < 12.0 else ""
-            linhas.append(_campo("SFDR", f"{e.sfdr_dbc:.1f} dBc (maior espúrio em {e.freq_espurio_hz:.1f} Hz, {origem}){so_ruido}"))
+        linhas += _linhas_do_tom(e, unidade, lsb)
     if cont is None:
         if e.tem_tom:
             linhas.append(_campo("continuidade", "não verificada (captura curta demais para 4 segmentos)"))
@@ -822,6 +829,14 @@ def _validar_referencias(args: argparse.Namespace) -> None:
         raise ErroUso("as opções --osc-* só valem com --osciloscopio.")
 
 
+def _validar_canais(args: argparse.Namespace) -> None:
+    """--canais e --canais-medir (um subconjunto dele), antes de abrir as capturas."""
+    if args.canais is not None:
+        validar = analisar_lista_canais(args.canais, "--canais")
+        if args.canais_medir is not None:
+            validar_subconjunto_canais(analisar_lista_canais(args.canais_medir, "--canais-medir"), validar)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = montar_parser()
     args = parser.parse_args(argv)
@@ -832,10 +847,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         _validar_frequencias(args)
         _validar_referencias(args)
-        if args.canais is not None:
-            validar = analisar_lista_canais(args.canais, "--canais")
-            if args.canais_medir is not None:
-                validar_subconjunto_canais(analisar_lista_canais(args.canais_medir, "--canais-medir"), validar)
+        _validar_canais(args)
         for caminho in args.arquivos:
             try:
                 linhas += medir_arquivo(caminho, args)

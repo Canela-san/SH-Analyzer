@@ -225,6 +225,23 @@ class ComponenteMulti:
         return texto
 
 
+def _aceitas_por_todos(hipoteses: list[list[float]], tolerancia_hz: float) -> tuple[list[float], bool]:
+    """As entradas da 1ª hipótese que todos os pares aceitam, em ordem; sem nenhuma, todas as da 1ª, e ``True``: as
+    taxas discordam."""
+    aceitas = sorted(f for f in hipoteses[0]
+                     if all(any(abs(f - g) <= tolerancia_hz for g in outras) for outras in hipoteses[1:]))
+    if aceitas:
+        return aceitas, False
+    return sorted(hipoteses[0]), True
+
+
+def _os_que_sobraram(picos: list[list[Pico]], usados: list[set[int]]) -> list[ComponenteMulti]:
+    """Os picos das outras capturas que nenhum par usou: um componente sozinho cada."""
+    n = len(picos)
+    return [ComponenteMulti(None, [p if m == k else None for m in range(n)], [False] * n)
+            for k in range(1, n) for j, p in enumerate(picos[k]) if j not in usados[k]]
+
+
 def parear_varias(picos: list[list[Pico]], fs_hz: list[float], faixas: list[tuple[float, float]],
                   tolerancia_hz: float, tolerancia_db: float, f_max_entrada_hz: float) -> list[ComponenteMulti]:
     """Pareia N >= 2 capturas: cada uma contra a 1ª (``parear``), e a entrada de cada pico da 1ª é a que TODOS os
@@ -246,11 +263,7 @@ def parear_varias(picos: list[list[Pico]], fs_hz: list[float], faixas: list[tupl
         if not hipoteses:
             componentes.append(ComponenteMulti(None, [a] + [None] * (n - 1), [False] * n))
             continue
-        aceitas = sorted(f for f in hipoteses[0]
-                         if all(any(abs(f - g) <= tolerancia_hz for g in outras) for outras in hipoteses[1:]))
-        discordam = not aceitas
-        if discordam:
-            aceitas = sorted(hipoteses[0])
+        aceitas, discordam = _aceitas_por_todos(hipoteses, tolerancia_hz)
         f_entrada = aceitas[0]
         lista = [a] + [comp.em_b if comp is not None else None for comp in nos_pares]
         for k, comp in enumerate(nos_pares, start=1):
@@ -261,10 +274,7 @@ def parear_varias(picos: list[list[Pico]], fs_hz: list[float], faixas: list[tupl
             ambiguas_hz=[f for f in aceitas[1:] if abs(f - f_entrada) > tolerancia_hz],
             amplitudes_batem=all(c.amplitudes_batem for c in nos_pares if c is not None),
             taxas_discordam=discordam))
-    for k in range(1, n):
-        for j, p in enumerate(picos[k]):
-            if j not in usados[k]:
-                componentes.append(ComponenteMulti(None, [p if m == k else None for m in range(n)], [False] * n))
+    componentes += _os_que_sobraram(picos, usados)
     componentes.sort(key=lambda c: (c.frequencia_entrada_hz is None,
                                     c.frequencia_entrada_hz if c.frequencia_entrada_hz is not None
                                     else next(p for p in c.picos if p is not None).frequencia_hz))

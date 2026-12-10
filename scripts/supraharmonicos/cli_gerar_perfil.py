@@ -416,6 +416,17 @@ def _registrar_resumo_resposta(resumo: ResumoResposta | None) -> None:
                  f"(e o ruído junto) {10 ** (-resumo.ganho_final_db / 20):.0f}x nessa frequência")
 
 
+def _comparar_com_outro(args: argparse.Namespace, todos: list) -> None:
+    """--comparar-com: o erro de todos os pontos contra outro perfil (e um aviso se o ganho nominal difere)."""
+    outro = carregar_perfil_sonda(args.comparar_com)
+    ganho_outro = (outro.calibracao_adc or {}).get("ganho", {}).get("sonda")
+    ganho_aqui = analisar_lista_calibracao(args.ganho, 2, "--ganho")[1]
+    if ganho_outro is not None and not math.isclose(float(ganho_outro), ganho_aqui, rel_tol=1e-3):
+        log.warning(f"'{outro.id}' foi gerado com --ganho {float(ganho_outro):g}, e estes pontos com "
+                    f"{ganho_aqui:g}: o erro sai com a razão {ganho_aqui / float(ganho_outro):.4g} junto.")
+    relatar_erros(todos, outro, f"Contra '{outro.id}'")
+
+
 def executar_geracao(args: argparse.Namespace) -> None:
     """Fluxo completo: capturas -> medição -> agregação -> JSON validado (+ gráfico)."""
     _validar_e_completar_args(args)
@@ -473,13 +484,7 @@ def executar_geracao(args: argparse.Namespace) -> None:
     if retidos:
         relatar_erros(retidos, carregar_perfil_sonda(caminho_saida), "Hold-out (pontos fora do perfil)")
     if args.comparar_com is not None:
-        outro = carregar_perfil_sonda(args.comparar_com)
-        ganho_outro = (outro.calibracao_adc or {}).get("ganho", {}).get("sonda")
-        ganho_aqui = analisar_lista_calibracao(args.ganho, 2, "--ganho")[1]
-        if ganho_outro is not None and not math.isclose(float(ganho_outro), ganho_aqui, rel_tol=1e-3):
-            log.warning(f"'{outro.id}' foi gerado com --ganho {float(ganho_outro):g}, e estes pontos com "
-                        f"{ganho_aqui:g}: o erro sai com a razão {ganho_aqui / float(ganho_outro):.4g} junto.")
-        relatar_erros(todos, outro, f"Contra '{outro.id}'")
+        _comparar_com_outro(args, todos)
 
     if args.plot:
         gerar_grafico(pontos_perfil, perfil_dict, caminho_saida.with_suffix(".png"))

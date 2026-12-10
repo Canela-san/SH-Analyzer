@@ -144,32 +144,31 @@ def rotina(modo: str) -> Rotina:
     raise ErroDeUso(f"o coletar.sh não tem o modo {modo!r} (use {', '.join(r.modo for r in ROTINAS)})")
 
 
+_DO_PEDIDO = {
+    "canal": lambda pedido, primeiro: str(primeiro.numero),
+    "grandeza": lambda pedido, primeiro: primeiro.grandeza,
+    "sonda": lambda pedido, primeiro: primeiro.sonda,
+    "grandezas": lambda pedido, primeiro: ",".join(f"{c.numero}:{c.grandeza}" for c in pedido.canais),
+    "sondas": lambda pedido, primeiro: ",".join(f"{c.numero}:{c.sonda}" for c in pedido.canais if c.sonda),
+    "taxa": lambda pedido, primeiro: str(pedido.taxa_hz),
+    "faixa": lambda pedido, primeiro: _texto_da_faixa(primeiro.faixa_v),
+    # Só o lento: o rápido é o padrão do script (como no comando do ler_adc), e as variantes rapido:a e :c, que o
+    # script não conhece, são do ler_adc.
+    "spi": lambda pedido, primeiro: "lenta" if pedido.spi == "lenta" else "",
+}
+"""O texto de cada origem do pedido (menos "canais", que vale mesmo sem canal nenhum)."""
+
+
 def _do_pedido(origem: str, pedido: PedidoDeCaptura) -> str:
     canais = pedido.canais
-    primeiro = canais[0] if canais else None
     if origem == "canais":
         return ",".join(str(c.numero) for c in canais)
-    if primeiro is None:
+    if not canais:
         return ""
-    if origem == "canal":
-        return str(primeiro.numero)
-    if origem == "grandeza":
-        return primeiro.grandeza
-    if origem == "sonda":
-        return primeiro.sonda
-    if origem == "grandezas":
-        return ",".join(f"{c.numero}:{c.grandeza}" for c in canais)
-    if origem == "sondas":
-        return ",".join(f"{c.numero}:{c.sonda}" for c in canais if c.sonda)
-    if origem == "taxa":
-        return str(pedido.taxa_hz)
-    if origem == "faixa":
-        return _texto_da_faixa(primeiro.faixa_v)
-    if origem == "spi":
-        # Só o lento: o rápido é o padrão do script (como no comando do ler_adc), e as variantes rapido:a e :c, que
-        # o script não conhece, são do ler_adc.
-        return "lenta" if pedido.spi == "lenta" else ""
-    raise ValueError(f"origem desconhecida no pedido: {origem!r}")
+    ler = _DO_PEDIDO.get(origem)
+    if ler is None:
+        raise ValueError(f"origem desconhecida no pedido: {origem!r}")
+    return ler(pedido, canais[0])
 
 
 def valores_do_pedido(r: Rotina, pedido: PedidoDeCaptura) -> dict[str, str]:

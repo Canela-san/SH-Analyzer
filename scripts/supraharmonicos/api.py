@@ -847,6 +847,15 @@ class ParametrosEspectro:
         padrao = JANELA_PADRAO_FFT if self.sincronizada else JANELA_PADRAO_WELCH
         return resolver_nome_janela(self.janela or padrao)
 
+    def _validar_o_welch(self, taxa_hz: float) -> None:
+        if not (math.isfinite(self.resolucao_hz) and self.resolucao_hz > 0):
+            raise ErroSHAN(f"a resolução do Welch precisa ser positiva (recebido {self.resolucao_hz:g} Hz).")
+        if not 0.0 <= self.sobreposicao < 1.0:
+            raise ErroSHAN(f"a sobreposição do Welch precisa estar em [0, 1) (recebido {self.sobreposicao:g}).")
+        if taxa_hz / self.resolucao_hz < 16:
+            raise ErroSHAN(f"a resolução de {self.resolucao_hz:g} Hz dá um segmento de Welch menor que 16 "
+                           f"amostras a {taxa_hz:g} Hz: use uma resolução menor.")
+
     def validar(self, taxa_hz: float) -> None:
         """Confere os parâmetros para um sinal amostrado a ``taxa_hz``; levanta ``ErroSHAN`` com o motivo."""
         _validar_taxa(taxa_hz)
@@ -858,13 +867,7 @@ class ParametrosEspectro:
         if janela == "kaiser" and not (math.isfinite(self.kaiser_beta) and self.kaiser_beta >= 0):
             raise ErroSHAN(f"o beta da janela Kaiser precisa ser >= 0 (recebido {self.kaiser_beta:g}).")
         if self.metodo == "welch":
-            if not (math.isfinite(self.resolucao_hz) and self.resolucao_hz > 0):
-                raise ErroSHAN(f"a resolução do Welch precisa ser positiva (recebido {self.resolucao_hz:g} Hz).")
-            if not 0.0 <= self.sobreposicao < 1.0:
-                raise ErroSHAN(f"a sobreposição do Welch precisa estar em [0, 1) (recebido {self.sobreposicao:g}).")
-            if taxa_hz / self.resolucao_hz < 16:
-                raise ErroSHAN(f"a resolução de {self.resolucao_hz:g} Hz dá um segmento de Welch menor que 16 "
-                               f"amostras a {taxa_hz:g} Hz: use uma resolução menor.")
+            self._validar_o_welch(taxa_hz)
         if self.sincronizada:
             _validar_fundamental(self.freq_min_fundamental, self.freq_max_fundamental)
             if self.n_ciclos is not None and self.n_ciclos < 1:

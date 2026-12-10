@@ -125,6 +125,19 @@ def resolver_contexto(args: argparse.Namespace) -> ContextoCaptura:
     )
 
 
+def _resolver_ganhos(ganho_texto: str | None, canais: list[int], cabecalho: CabecalhoArquivo | None) -> list[float]:
+    """--ganho: explícito (CLI) > o declarado na captura (ler_adc --ganho, cabeçalho v9) > 1.0 (volts no pino)."""
+    if ganho_texto is not None:
+        return analisar_lista_calibracao(ganho_texto, len(canais), "--ganho")
+    declarados = cabecalho.ganho_por_canal if cabecalho is not None and len(cabecalho.lista_canais) == len(canais) else ()
+    ganhos = [float(g) if g else 1.0 for g in declarados] or [1.0] * len(canais)
+    if any(declarados):
+        log.info("Ganho por canal: o declarado na captura (ler_adc --ganho) -- "
+                 + ", ".join(f"canal {c}: {g:g}" if g else f"canal {c}: 1 (não declarado)"
+                             for c, g in zip(canais, declarados)))
+    return ganhos
+
+
 def resolver_contexto_explicito(caminho_entrada: Path | None, *, formato: str = "uint16",
                                 canais_texto: str | None = None, canais_exibir_texto: str | None = None,
                                 faixa_texto: str | None = None, ganho_texto: str | None = None,
@@ -174,15 +187,7 @@ def resolver_contexto_explicito(caminho_entrada: Path | None, *, formato: str = 
         faixas_cabecalho = cabecalho.faixa_adc_total_v_por_canal
     faixas, faixas_confiaveis = resolver_faixas(faixa_texto, canais, formato, faixas_cabecalho)
     # --ganho: explícito (CLI) > o declarado na captura (ler_adc --ganho, cabeçalho v9) > 1.0 (volts no pino).
-    if ganho_texto is not None:
-        ganhos = analisar_lista_calibracao(ganho_texto, len(canais), "--ganho")
-    else:
-        declarados = cabecalho.ganho_por_canal if cabecalho is not None and len(cabecalho.lista_canais) == len(canais) else ()
-        ganhos = [float(g) if g else 1.0 for g in declarados] or [1.0] * len(canais)
-        if any(declarados):
-            log.info("Ganho por canal: o declarado na captura (ler_adc --ganho) -- "
-                     + ", ".join(f"canal {c}: {g:g}" if g else f"canal {c}: 1 (não declarado)"
-                                 for c, g in zip(canais, declarados)))
+    ganhos = _resolver_ganhos(ganho_texto, canais, cabecalho)
     offsets = resolver_offsets_por_canal(offset_texto, faixas, formato, len(canais))
 
     # --grandeza/--sonda-perfil: mesma hierarquia de 3 níveis, mas resolvida

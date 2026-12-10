@@ -276,7 +276,7 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   exportação e a ajuda. As duas grandes e a `VistaLigada` passam a cumpri-lo.
 - **Pronto quando.** Nenhum dos dois arquivos > 600 linhas; um teste percorre todos os tipos de vista e confere o
   contrato.
-- **Feito em 09/12/2026** (`EST02`): `vista_tempo.py` de 1 379 para 210 linhas e `vista_espectro.py` de 1 288
+- **Feito em 09/12/2026** (`ccad99c`): `vista_tempo.py` de 1 379 para 210 linhas e `vista_espectro.py` de 1 288
   para 140, os métodos movidos sem reescrever para quatro mixins cada (a barra, a interação, os pedidos à cadeia e
   o desenho, em `partes_do_tempo/` e `partes_do_espectro/`; a maior parte com 507 linhas). A `VistaBase`
   (`areas/analise/vista_base.py`) é o contrato comum, e as duas grandes, a `VistaLigada` e a dos perfis de sonda

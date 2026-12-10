@@ -226,6 +226,14 @@ MARCA_DA_PRU_QUE_NAO_SOBE = b"SHAN_PRU_NAO_SOBE"
 """No firmware da PRU da placa simulada: a PRU com ele não sobe (a falha que a atualização tem de desfazer sozinha)."""
 
 
+def _ler(caminho: Path, ler, padrao):
+    """``ler(caminho)``, ou ``padrao`` se o arquivo não se deixa ler."""
+    try:
+        return ler(caminho)
+    except OSError:
+        return padrao
+
+
 def falha_da_placa(cenario: str) -> str | None:
     """O erro do ``ler_adc`` de verdade numa placa mal configurada, lido do estado da placa simulada (``SHAN_RAIZ``),
     como o de verdade lê a placa: sem o remoteproc da PRU, sem o ``mem=496M``, com o áudio do HDMI, com a PRU que não
@@ -238,10 +246,7 @@ def falha_da_placa(cenario: str) -> str | None:
     rproc = r / "sys/class/remoteproc/remoteproc1"
     if not rproc.is_dir():
         return FALHAS["sem_overlay_da_pru"]
-    try:
-        cmdline = (r / "proc/cmdline").read_text(errors="replace")
-    except OSError:
-        cmdline = ""
+    cmdline = _ler(r / "proc/cmdline", lambda p: p.read_text(errors="replace"), "")
     if "mem=496M" not in cmdline.split():
         return FALHAS["sem_mem_496m"]
     try:
@@ -250,14 +255,8 @@ def falha_da_placa(cenario: str) -> str | None:
         overlays = []
     if any("HDMI-TDA998x" in nome and "NHDMI" not in nome for nome in overlays):
         return FALHAS["audio_hdmi"]
-    try:
-        instalado = (r / "lib/firmware/am335x-pru0-fw").read_bytes()
-    except OSError:
-        instalado = b""
-    try:
-        estado = (rproc / "state").read_text().strip()
-    except OSError:
-        estado = ""
+    instalado = _ler(r / "lib/firmware/am335x-pru0-fw", Path.read_bytes, b"")
+    estado = _ler(rproc / "state", lambda p: p.read_text().strip(), "")
     if MARCA_DA_PRU_QUE_NAO_SOBE in instalado or estado == "crashed":
         return FALHAS["pru_com_falha"]
     local = Path.cwd() / "fw_pru.out"
