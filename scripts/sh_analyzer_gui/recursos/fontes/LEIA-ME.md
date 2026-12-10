@@ -2,7 +2,7 @@
 
 As fontes que o aplicativo registra na partida, para ficar igual em qualquer máquina. A lista (a família, o papel,
 os arquivos, a licença, a versão e de onde veio cada uma) está em `sh_analyzer_gui/tema/fontes_embutidas.py`, e o
-`tests/test_tema.py` confere que cada arquivo daqui está nela e tem a licença ao lado.
+`tests/dados/test_tema.py` confere que cada arquivo daqui está nela e tem a licença ao lado.
 
 | Família | Papel | Versão | Licença |
 |---|---|---|---|

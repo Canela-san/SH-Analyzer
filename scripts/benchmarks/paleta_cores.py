@@ -2,7 +2,7 @@
 
 Escreve, para cada tema, o contraste de cada cor de traço contra a área dos gráficos (>= 3:1) e o pior par de cada
 regra da paleta (``sh_analyzer_gui.tema.cores.regras_da_paleta``), e confere o contraste dos textos contra a
-superfície (>= 4,5:1). Os valores são os tokens (``sh_analyzer_gui/tema/tokens.py``); o ``tests/test_tema.py`` faz
+superfície (>= 4,5:1). Os valores são os tokens (``sh_analyzer_gui/tema/tokens.py``); o ``tests/dados/test_tema.py`` faz
 as mesmas contas na suíte. Uso: ``python scripts/benchmarks/paleta_cores.py`` (só NumPy); sai com 1 se algo
 reprovar.
 """

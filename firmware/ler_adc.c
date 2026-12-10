@@ -8,7 +8,7 @@
  *   sudo ./ler_adc [FREQUENCIA [CANAIS]] [opções]        (./ler_adc --help)
  *
  * O contrato com a PRU está em memoria_pru.h; o formato do .bin, na struct cabecalho_arquivo_campos (lida por
- * scripts/supraharmonicos/cabecalho.py; tests/test_contrato_firmware.py confere os dois lados).
+ * scripts/supraharmonicos/cabecalho.py; tests/firmware/test_contrato_firmware.py confere os dois lados).
  */
 // [ARQUIVOS GRANDES, 11/11/2026] A BeagleBone é de 32 bits: sem isto, o off_t tem 32 bits e o fopen abre o .bin sem
 // O_LARGEFILE. A gravação parava com EFBIG ("File too large") quando o arquivo chegava a 2 GiB: 1023 blocos, ~45 min a
@@ -92,7 +92,7 @@ static const double FAIXA_ADC_ESPAN_V[] = {20.48, 10.24, 5.12};
 #define FAIXA_ADC_NUM_CODIGOS 3
 
 // --- Placa ------------------------------------------------------------------------------------------------------------
-// Os caminhos da placa podem ser trocados na compilação (#ifndef): tests/test_ler_adc_captura.py compila este arquivo
+// Os caminhos da placa podem ser trocados na compilação (#ifndef): tests/firmware/test_ler_adc_captura.py compila este arquivo
 // com eles apontando para uma placa falsa (um arquivo no lugar do /dev/mem e uma PRU em Python) e roda a captura
 // inteira no computador.
 #ifndef REMOTEPROC_PRU0_ESTADO
@@ -736,7 +736,7 @@ static unsigned long long calcular_blocos_para_duracao(double segundos, uint32_t
 // [BLOCO CONFIGURÁVEL, 05/12/2026] O tamanho do bloco (o buffer da PRU) em quadros inteiros dos canais (a amostra i é
 // do canal da posição i % N: um bloco que termina no meio de um quadro deixaria a captura de 1 bloco sem o último
 // quadro inteiro), dentro dos limites (de AMOSTRAS_POR_BUFFER_MIN a SAMPLES_PER_BUFFER): para cima, e o maior quadro
-// inteiro que cabe no máximo. sh_placa/pedido.py faz a mesma conta (tests/test_ler_adc_host.py confere).
+// inteiro que cabe no máximo. sh_placa/pedido.py faz a mesma conta (tests/firmware/test_ler_adc_host.py confere).
 static uint32_t ajustar_aos_canais(unsigned long long amostras, int num_canais) {
     unsigned long long c = num_canais > 0 ? (unsigned long long)num_canais : 1ull;
     unsigned long long minimo = (AMOSTRAS_POR_BUFFER_MIN + c - 1ull) / c * c;
@@ -767,7 +767,7 @@ static uint32_t amostras_por_bloco_automatico(uint32_t frequencia, int num_canai
 
 // O menor período (ticks) com todas as amostras na grade, para o SPI e as esperas de CS desta captura. Cada iteração
 // de setup ou de hold além do padrão soma 2 ciclos ao quadro; a espera de CS alto só roda a partir de 10 iterações
-// (abaixo disso o próprio caminho a garante, ver spi_core.asm) e então soma 2·A + 1. tests/test_ler_adc_host.py
+// (abaixo disso o próprio caminho a garante, ver spi_core.asm) e então soma 2·A + 1. tests/firmware/test_ler_adc_host.py
 // confere a conta contra o simulador da PRU.
 static uint32_t teto_ticks_da_pru(uint32_t modo_spi, const uint32_t atrasos[3]) {
     long teto = (modo_spi == MODO_SPI_LENTO) ? (long)TETO_TICKS_SPI_LENTO : (long)TETO_TICKS_SPI_RAPIDO;
@@ -1096,7 +1096,7 @@ static int conferir_ddr_reservada(const char *caminho, unsigned long long inicio
     return conflito ? -1 : 0;
 }
 
-// Os pinos do SPI na PRU0 (os mesmos do setup.sh; tests/test_ler_adc_host.py confere). O config-pin não sobrevive a um
+// Os pinos do SPI na PRU0 (os mesmos do setup.sh; tests/firmware/test_ler_adc_host.py confere). O config-pin não sobrevive a um
 // reinício da placa: sem ele, a PRU chaveia pinos desligados e lê o SDO parado em 0 (uma captura toda zerada que passa
 // em todas as outras checagens).
 struct pino_pru {
@@ -2954,7 +2954,7 @@ static int executar_verificacao(int argc, char *argv[], const char *programa) {
 // pico a pico de histerese e interpoladas entre duas amostras; "nan" sem um sinal periódico claro (menos de 16 LSB de
 // pico a pico ou menos de 4 subidas). São os números do medir_sinal e do estatisticas_do_canal do coleta/comum.sh (o
 // od e o awk, ~0,6 s por captura no computador e bem mais no Cortex-A8), em duas passadas pelo arquivo, sem guardar as
-// amostras. tests/test_ler_adc_resumo.py confere os dois contra o NumPy.
+// amostras. tests/firmware/test_ler_adc_resumo.py confere os dois contra o NumPy.
 #define RESUMO_AMOSTRAS_PADRAO 262144ull
 #define RESUMO_LOTE 65536u               // amostras brutas lidas de uma vez
 

@@ -163,7 +163,7 @@ com `QTimer.singleShot`. Ele está descrito em QLD-06 e vira a base da regressã
 - **Erros e saída disciplinados:** o `ErroSHAN`, o `logging` e nenhum `print` em biblioteca (o ruff T20).
 - **Dados grandes nunca materializados à toa:** o `memmap`, as pirâmides e a redução M4 com conferência de pico.
 - **O simulador da placa e a CI com paridade local** (`scripts/ci.sh`); a cobertura acima de 90 % nos três pacotes.
-- **Os tokens de tema com contraste e daltonismo conferidos** (`tema/tokens.py` e `tests/test_tema.py`); a preferência
+- **Os tokens de tema com contraste e daltonismo conferidos** (`tema/tokens.py` e `tests/dados/test_tema.py`); a preferência
   "reduzir movimento" já existe (`tema/aplicar.py:136`).
 - **A disciplina de remendos:** `graficos/remendos.py` sai sozinho quando o PyQtGraph corrigir (é o modelo para
   qualquer remendo futuro).
@@ -280,7 +280,7 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   para 140, os métodos movidos sem reescrever para quatro mixins cada (a barra, a interação, os pedidos à cadeia e
   o desenho, em `partes_do_tempo/` e `partes_do_espectro/`; a maior parte com 507 linhas). A `VistaBase`
   (`areas/analise/vista_base.py`) é o contrato comum, e as duas grandes, a `VistaLigada` e a dos perfis de sonda
-  herdam dela; `tests/test_gui_contrato_das_vistas.py` abre uma vista de cada tipo do registro e o confere. As
+  herdam dela; `tests/gui/test_gui_contrato_das_vistas.py` abre uma vista de cada tipo do registro e o confere. As
   anotações nas vistas ligadas ficam para depois: o contrato diz que elas podem não ter.
 
 **EST-03 — O registro único dos tipos de vista** · P2 · M
@@ -300,7 +300,7 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   descrição do inspetor, a ação do menu (o texto, a dica e o atalho), o grupo do menu e o desenhista da figura. As
   tabelas de antes (`TIPOS_DE_VISTA`, `OPCOES_DO_TIPO`, `SECAO_DO_TIPO`, `ICONE_DO_TIPO_DE_VISTA`,
   `DESCRICOES_DAS_VISTAS`, `TIPOS_GENERICOS`, `TIPOS_COM_FIGURA`, `ANALISES_DO_MENU`) são visões vivas dele, e as
-  ações das análises e os nomes das vistas novas saem dele. `tests/test_gui_tipos_de_vista.py` registra um tipo e o
+  ações das análises e os nomes das vistas novas saem dele. `tests/gui/test_gui_tipos_de_vista.py` registra um tipo e o
   leva do menu à figura e ao projeto. O nome `registro.py` do plano já era o do log: ficou `tipos_de_vista.py`.
 
 **EST-04 — O desenho das figuras por tipo de painel** · P2 · M
@@ -366,6 +366,11 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
 - **Como.** As pastas `tests/motor/`, `tests/placa/`, `tests/gui/` (com o `conftest.py` do Qt), `tests/e2e/`,
   `tests/firmware/` e `tests/apoio/` (os falsos). A CI parte a suíte por pasta.
 - **Pronto quando.** O mesmo número de testes coletados; o job sem o Qt não coleta nada de `tests/gui/`.
+- **Feito em 09/12/2026** (`EST09`): 201 arquivos com `git mv`, e os mesmos 3 888 testes coletados, conferidos pelo
+  nome. Uma pasta a mais que o previsto, `tests/dados/`: 32 arquivos da interface rodam sem o Qt, e em `tests/gui/` o
+  job sem ele perderia ~600 testes. Os do repositório inteiro (a arquitetura, as dependências, o empacotamento...)
+  ficam na raiz de `tests/`. O que é do Qt saiu do `conftest.py` para `tests/apoio/qt_dos_testes.py`. O job sem o Qt
+  não coleta nada de `tests/gui/` (só os 8 de desempenho saíram dele, que ali eram sempre pulados).
 
 ### 3.2 QLD — Qualidade, testes, CI e cadeia de suprimentos
 
@@ -418,7 +423,7 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   - o `pedido.ler_argumentos`.
 - **Pronto quando.** Pelo menos 10 propriedades na suíte, com `derandomize` na CI (reprodutível) e a busca longa no
   job noturno.
-- **Feito em 09/12/2026** (`76561b8`): 13 propriedades em `tests/test_propriedades.py` (o cabeçalho de todas as
+- **Feito em 09/12/2026** (`76561b8`): 13 propriedades em `tests/motor/test_propriedades.py` (o cabeçalho de todas as
   versões e o CRC, as duas conversões, o Parseval na FFT e no Welch, a linearidade e o nível constante, os filtros, a
   compactação e o pedido); os perfis no `conftest.py` e o job noturno `propriedades` (5 000 exemplos). A busca longa
   não achou defeito no código: as três falhas dela eram do próprio teste (um arquivo vazio que a compactação nunca
@@ -748,7 +753,7 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   - nenhum `QGraphicsOpacityEffect` ou `QGraphicsDropShadowEffect` fora do toast antigo (um teste varre a árvore de
     widgets).
 - **Pronto quando.** Na suíte da interface.
-- **Feito em 09/12/2026**: o `tests/test_gui_movimento.py`. A varredura dos efeitos roda na janela com o exemplo
+- **Feito em 09/12/2026**: o `tests/gui/test_gui_movimento.py`. A varredura dos efeitos roda na janela com o exemplo
   plotado e as três áreas visitadas. O efeito de opacidade do painel solto (a transparência que o usuário escolhe)
   não é movimento e fica: o padrão é opaco, sem efeito.
 
@@ -860,7 +865,7 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
 **VIS-11 — O alto contraste e o modo papel** · P3 · P
 - **Como.** Conferir as curvas e a grade no alto contraste (`gui-melhorias.md`, 10.3). Um tema "papel" (fundo
   branco, eixos pretos) para capturas de tela que vão para artigos, se as Figuras não bastarem.
-- **Pronto quando.** As fotos do alto contraste passam no cálculo de contraste do `tests/test_tema.py`.
+- **Pronto quando.** As fotos do alto contraste passam no cálculo de contraste do `tests/dados/test_tema.py`.
 
 **VIS-12 — As barras com o que importa à vista** · P2 · M
 - **Por quê.** A barra do espectro tem duas linhas: três controles segmentados e doze ícones a 1 440 px. A do
@@ -885,7 +890,7 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   - Um teste percorre a janela em inglês (as áreas, as vistas, o inspetor e a barra de status) e acusa qualquer texto
     visível que está no catálogo português e não no inglês, ou que tem acento.
 - **Pronto quando.** O teste verde; uma release de correção (v1.1.5).
-- **Feito em 05/12/2026**: o `test_a_janela_em_ingles_sem_portugues` (`tests/test_gui_idioma.py`) abre o exemplo,
+- **Feito em 05/12/2026**: o `test_a_janela_em_ingles_sem_portugues` (`tests/gui/test_gui_idioma.py`) abre o exemplo,
   plota o sinal e o espectro e percorre as três áreas, as vistas, o inspetor de cada item da árvore e o de um traço;
   acusa o texto do catálogo português, o acento e a palavra que só o português usa. Os dados da captura ficam como
   foram gravados. Os textos do motor (`descrever_cabecalho` e os descritores do cabeçalho) recebem um `traduzir`
@@ -902,7 +907,7 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   O cartão fica ao lado do alvo, com "n de 5", o botão que faz a etapa, o Próximo e o Pular (ou Esc). A etapa anda
   sozinha quando o usuário faz o que ela pede. O tour abre pelo guia (F1, "Fazer o tour guiado"), pela paleta e
   pelo cartão dos primeiros passos. Ele não abre sozinho: na primeira vez, quem aparece é o cartão (VIS-01), que o
-  oferece. O `tests/test_gui_tour.py` percorre a jornada inteira, o Esc e o véu parado. As fotos a 1 280 e a 1 920
+  oferece. O `tests/gui/test_gui_tour.py` percorre a jornada inteira, o Esc e o véu parado. As fotos a 1 280 e a 1 920
   px, nos dois temas, mostram as etapas 1 e 4.
 
 **UX-03 — O teste com três pesquisadores** · P1 · P · com o dono
@@ -1073,7 +1078,7 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   o `--sem-fila`, o `--esperar-no-maximo`, o Ctrl+C e o Parar do aplicativo na fila, o `verificar`): o `pegar_a_trava` do
   `ler_adc.c` (o `flock` antes da PRU, o dono com o pid, o arquivo e a hora, a fila em passos de 100 ms, o
   `--sem-fila` e o `--esperar-no-maximo` com o código 7, o Ctrl+C na fila dá o 5; o `verificar` também espera); o
-  `tests/test_ler_adc_trava.py` com dois `ler_adc` de verdade lançados juntos contra a placa falsa; o `ler_adc` da
+  `tests/firmware/test_ler_adc_trava.py` com dois `ler_adc` de verdade lançados juntos contra a placa falsa; o `ler_adc` da
   placa simulada e o `sh_placa/pedido.py` com o mesmo comportamento (o contrato com o C cobre as duas opções); a
   interface diz "Na fila" e mostra o aviso com o dono, e o Parar tira a captura da fila.
 

@@ -1,7 +1,7 @@
 """Os tokens do sistema de design: as cores, os tamanhos e os espaços dos dois temas (docs/gui-plan.md, 12.2 a 12.5).
 
 Definidos uma vez, aqui; a ``QPalette`` e o QSS (``aplicar.py``) e os mockups (``docs/gui-mockups/tema.css``) usam
-os mesmos valores, e ``tests/test_tema.py`` confere que o CSS dos mockups não divergiu e que as cores passam nas
+os mesmos valores, e ``tests/dados/test_tema.py`` confere que o CSS dos mockups não divergiu e que as cores passam nas
 contas de contraste e de daltonismo (``cores.py``).
 
 Sem Qt: roda e se testa sem interface.

@@ -16,7 +16,7 @@ a Nyquist por canal contra a faixa dos supraharmônicos, e o :class:`Contexto` (
 enlace, uma captura do mesmo nome no cartão).
 
 **O caminho de volta** (:func:`ler_argumentos`): a linha de comando lida como o ``ler_adc.c`` a lê, com os mesmos
-erros de uso (:class:`ErroDeUso`). A placa simulada captura por ela, e ``tests/test_sh_placa_pedido.py`` confere as
+erros de uso (:class:`ErroDeUso`). A placa simulada captura por ela, e ``tests/placa/test_sh_placa_pedido.py`` confere as
 duas direções contra o C de verdade, compilado num harness.
 """
 
@@ -339,7 +339,7 @@ def bloco_automatico(taxa_hz: int, num_canais: int, duracao_s: float | None = No
     """``amostras_por_bloco_automatico`` do C: ~1/4 de segundo à taxa pedida (o 1º bloco chega em ~0,25 s, a 20
     kS/s como a 400 kS/s). Com uma duração, os blocos são iguais e somam a duração: o número de blocos de ~1/4 de
     segundo que a cobre, e o tamanho que a divide entre eles. As mesmas contas em inteiros (o
-    ``tests/test_sh_placa_pedido.py`` confere contra o C compilado)."""
+    ``tests/placa/test_sh_placa_pedido.py`` confere contra o C compilado)."""
     alvo = min(max((taxa_hz + 2) // 4, AMOSTRAS_POR_BLOCO_MINIMO), AMOSTRAS_POR_BLOCO_MAXIMO)
     if duracao_s is not None and duracao_s > 0:
         total = max(1, math.ceil(duracao_s * taxa_hz))

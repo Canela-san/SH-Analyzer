@@ -82,7 +82,7 @@ interface() {   # a interface sozinha (os jobs dela no GitHub, ao lado dos de te
     [[ -n ${1:-} ]] && parte=(--parte "$1")
     etapa "pytest da interface gráfica (PySide6, sem tela) ${1:+parte $1}"
     QT_QPA_PLATFORM=offscreen uvpy 3.13 com_qt pytest "${parte[@]}" \
-        tests/test_interface.py tests/test_gui_*.py tests/test_arquitetura.py tests/test_marca.py
+        tests/gui tests/dados tests/test_arquitetura.py tests/test_marca.py
 }
 
 cobertura() {   # a suíte com a interface e a cobertura dos três pacotes ([tool.coverage] do pyproject.toml)
@@ -100,7 +100,7 @@ cobertura() {   # a suíte com a interface e a cobertura dos três pacotes ([too
 
 pintura() {   # $1 = as sementes de cada vista
     etapa "a pintura consistente com ${1} sementes de cada vista"
-    SH_PINTURA_SEQUENCIAS="$1" QT_QPA_PLATFORM=offscreen uvpy 3.13 com_qt pytest tests/test_gui_pintura_consistente.py
+    SH_PINTURA_SEQUENCIAS="$1" QT_QPA_PLATFORM=offscreen uvpy 3.13 com_qt pytest tests/gui/test_gui_pintura_consistente.py
 }
 
 tipos() {

@@ -2,7 +2,7 @@
 (ΔE x 100), na visão normal e simulando protanopia, deuteranopia e tritanopia (matrizes de Machado, Oliveira e
 Fernandes, 2009, severidade 1).
 
-Sem Qt (só NumPy): ``tests/test_tema.py`` e ``scripts/benchmarks/paleta_cores.py`` usam estas funções sobre os
+Sem Qt (só NumPy): ``tests/dados/test_tema.py`` e ``scripts/benchmarks/paleta_cores.py`` usam estas funções sobre os
 tokens.
 """
 

@@ -68,7 +68,7 @@ BINARIOS = ("ler_adc", "fw_pru.out")
 PRU_INSTALADA_NA_COPIA = "am335x-pru0-fw.instalado"
 FIRMWARE_DA_PRU = "/lib/firmware/am335x-pru0-fw"
 PINOS = (("P9_31", "pruout"), ("P9_29", "pruout"), ("P9_30", "pruin"), ("P9_28", "pruout"))
-"""Os pinos da PRU e os modos, na ordem do ``firmware/setup.sh`` (``tests/test_sh_placa_atualizacao.py`` confere)."""
+"""Os pinos da PRU e os modos, na ordem do ``firmware/setup.sh`` (``tests/placa/test_sh_placa_atualizacao.py`` confere)."""
 TAXA_DA_CONFERENCIA = 400_000
 PASSOS = (("enviar", "Enviar os arquivos"), ("preparar", "Preparar"), ("compilar", "Compilar"),
           ("guardar", "Guardar a cópia de segurança"), ("instalar", "Instalar"), ("carregar", "Carregar na PRU"),

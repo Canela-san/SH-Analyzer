@@ -39,7 +39,7 @@ CATEGORIAS = (
     ("sistema", "Sistema", ("temperatura", "carga", "memoria")),
     ("ferramentas", "Ferramentas", ("ferramentas",)),
 )
-"""``(chave, título, códigos)``, na ordem da tabela 11.9. ``tests/test_sh_placa_diagnostico.py`` confere que todo
+"""``(chave, título, códigos)``, na ordem da tabela 11.9. ``tests/placa/test_sh_placa_diagnostico.py`` confere que todo
 código que o agente pode emitir tem um item."""
 NIVEIS_DOS_ITENS = ("erro", "aviso", "info", "ok")
 CODIGOS_DO_UENV = {"pru_ausente", "pru_em_outro_remoteproc", "mem_496m", "mem_496m_no_proximo_boot",

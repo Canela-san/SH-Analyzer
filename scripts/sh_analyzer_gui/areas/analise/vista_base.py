@@ -13,7 +13,7 @@ perfis de sonda. Antes eram duas hierarquias, e o que uma vista sabia chegava à
 - ``soltar()`` e ``emitir_regiao()``: largar o que a vista segura ao fechar e dizer o trecho que ela mede;
 - o sinal ``semRegiao``.
 
-``tests/test_gui_contrato_das_vistas.py`` abre uma vista de cada tipo registrado e confere o contrato."""
+``tests/gui/test_gui_contrato_das_vistas.py`` abre uma vista de cada tipo registrado e confere o contrato."""
 
 from __future__ import annotations
 

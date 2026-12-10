@@ -1,6 +1,6 @@
 """O "O que há de novo" (docs/gui-melhorias.md, seção 2): na primeira abertura depois de uma atualização, um cartão
 no canto com as novidades da versão e as das anteriores, para quem pulou alguma (``recursos/novidades.md``). A
-release traz só as da versão nova, a primeira daqui: o ``tests/test_gui_janela_p2.py`` confere contra a seção "O que
+release traz só as da versão nova, a primeira daqui: o ``tests/gui/test_gui_janela_p2.py`` confere contra a seção "O que
 há de novo" do ``empacotamento/notas-da-versao.md``.
 
 Na primeira abertura de todas (sem versão anterior guardada), quem aparece são os primeiros passos, e não as

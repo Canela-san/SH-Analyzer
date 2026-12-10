@@ -77,11 +77,11 @@ CABECALHO_SISTEMA_TAMANHO = 64
 CABECALHO_PLACA_TAMANHO = 32
 VALOR_DESCONHECIDO = 0xFFFFFFFF   # [v8] num campo numérico do sistema: o ler_adc não conseguiu ler
 # As esperas do CS (setup, hold, alto) que o firmware usa sem --atraso-cs, desde 21/10/2026: ATRASO_CS_*_PADRAO em
-# firmware/memoria_pru.h (tests/test_contrato_firmware.py confere). Até então eram 200/100/100.
+# firmware/memoria_pru.h (tests/firmware/test_contrato_firmware.py confere). Até então eram 200/100/100.
 ATRASOS_CS_PADRAO = (3, 1, 3)
 
 # Os formatos de cada versão saem da tabela de campos (formato_shan.py, EST-05): os nomes abaixo são os de antes da
-# tabela, que os testes do contrato com o firmware (tests/test_contrato_firmware.py) e o agente da placa conferem.
+# tabela, que os testes do contrato com o firmware (tests/firmware/test_contrato_firmware.py) e o agente da placa conferem.
 (_FORMATO_CABECALHO_V1, _FORMATO_CABECALHO_V2, _FORMATO_CABECALHO_V3, _FORMATO_CABECALHO_V4, _FORMATO_CABECALHO_V5,
  _FORMATO_CABECALHO_V6, _FORMATO_CABECALHO_V7, _FORMATO_CABECALHO_V8) = (shan.formato(shan.LEIAUTES[v]) for v in range(1, 9))
 (_CONTAGENS_CABECALHO_V1, _CONTAGENS_CABECALHO_V2, _CONTAGENS_CABECALHO_V3, _CONTAGENS_CABECALHO_V4,

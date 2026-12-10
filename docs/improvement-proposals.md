@@ -229,7 +229,7 @@ que sobreviveu à queda do ssh. Num `for`, os `ler_adc` já rodam um depois do o
 
 **Como saber que deu certo.**
 
-* Na placa falsa dos testes (`tests/pru_falsa.py`):
+* Na placa falsa dos testes (`tests/apoio/pru_falsa.py`):
   * dois `ler_adc` lançados juntos gravam um depois do outro, cada um com os seus blocos;
   * com `--sem-fila`, o segundo sai na hora, com o código próprio;
   * com a PRU falsa parada no meio da captura, o `ler_adc` sai dentro do tempo-limite.
@@ -257,7 +257,7 @@ P1 (por blocos) ou do `medir_captura.py` em trechos (`--inicio` e `--max-amostra
 ### F7 — Conferência rápida do `coletar.sh sonda` mais leve
 
 **Por quê.** A cada captura, o script analisa 262.144 amostras em `od | awk`: 0,7 s no PC; numa Cortex-A8 deve
-passar de vários segundos por ponto (não medido). É também o que domina o tempo de `tests/test_coletar_sonda.py`.
+passar de vários segundos por ponto (não medido). É também o que domina o tempo de `tests/firmware/test_coletar_sonda.py`.
 
 **Proposta.** Medir na BeagleBone (`time` numa captura). Se incomodar: analisar 65.536 amostras (sobram > 30 ciclos
 do tom mais baixo do plano) ou mover a análise para um pequeno programa em C compilado junto com o `ler_adc`.
@@ -344,7 +344,7 @@ envia o firmware.
 
 **Como saber que deu certo.**
 
-* Nos testes com o ssh e o sudo falsos (`tests/test_scripts_shell.py`):
+* Nos testes com o ssh e o sudo falsos (`tests/firmware/test_scripts_shell.py`):
   * depois de um `setup` com sucesso, ficam na placa só os binários, os scripts, o `VERSAO` e os `.bin` que já
     estavam lá;
   * com o `make` falhando, os fontes continuam na placa;
@@ -568,7 +568,7 @@ Dois buffers de 1.048.576 amostras (2 MB cada), nos 16 MB reservados. A 400 kS/s
 ## Regras para quem for implementar
 
 * Mudança no `spi_core.asm` só está pronta depois de montada com `clpru` e validada no hardware; o simulador
-  (`tests/test_pru_asm.py`) confere a lógica e a grade de tempo em ciclos, não a latência real.
+  (`tests/firmware/test_pru_asm.py`) confere a lógica e a grade de tempo em ciclos, não a latência real.
 * O formato das **amostras** do `.bin` não muda (2 bytes por amostra, intercaladas); o cabeçalho pode crescer por
   versão, e o Python continua lendo todas as anteriores.
 * Nada que rode por amostra na PRU deve ficar entre a espera e a descida do CS: o que precisa rodar por amostra vai

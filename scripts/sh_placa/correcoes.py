@@ -35,7 +35,7 @@ if TYPE_CHECKING:                       # só a anotação: a interface mostra o
     from .conexao import ConexaoSSH
 
 MODOS_DA_PRU = {"P9_31": "pruout", "P9_29": "pruout", "P9_30": "pruin", "P9_28": "pruout"}
-"""Os pinos da PRU0 e os modos, na ordem do ``firmware/setup.sh`` (``tests/test_sh_placa_correcoes.py`` confere)."""
+"""Os pinos da PRU0 e os modos, na ordem do ``firmware/setup.sh`` (``tests/placa/test_sh_placa_correcoes.py`` confere)."""
 SAIDA_SENHA_RECUSADA = 98
 SAIDA_SEM_DIRETORIO = 97
 TEMPO_DO_SUDO_S = 30.0

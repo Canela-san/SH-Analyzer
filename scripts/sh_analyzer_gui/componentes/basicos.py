@@ -385,7 +385,7 @@ class RolagemVertical(QScrollArea):
     """Uma coluna que só rola na vertical (as propriedades das Figuras, o inspetor, o formulário da captura): o
     conteúdo tem sempre a largura da área. Sem isto, um conteúdo mais largo que a lateral ficava cortado à direita, e o
     Tab ou o gesto de lado do touchpad o empurravam para a esquerda, cortando os rótulos (o relato de 03/12/2026). O
-    que não cabe tem de quebrar a linha (``tests/test_gui_laterais_cabem.py`` confere as laterais)."""
+    que não cabe tem de quebrar a linha (``tests/gui/test_gui_laterais_cabem.py`` confere as laterais)."""
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)

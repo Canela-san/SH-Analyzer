@@ -65,7 +65,8 @@ sh_analyzer_gui = ["recursos/*.svg", "recursos/*.md", "recursos/fontes/*", "recu
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["scripts", "tests"]
+# As pastas dos testes no caminho: um teste importa os falsos (tests/apoio/) e, às vezes, as fixtures de outro teste.
+pythonpath = ["scripts", "tests/apoio", "tests/motor", "tests/placa", "tests/firmware", "tests/dados", "tests/gui"]
 # -n auto: um processo por núcleo (6 min -> ~1 min na máquina de desenvolvimento). worksteal: quem termina antes
 # rouba testes de quem está atrasado (os da calibração e do perfil levam segundos cada). Para depurar um teste
 # com breakpoint/pdb, desligue o paralelismo: pytest -n0 tests/test_x.py::test_y
@@ -98,7 +99,7 @@ skip_empty = true
 [tool.ruff]
 line-length = 120
 target-version = "py313"
-extend-exclude = ["firmware"]
+extend-exclude = ["./firmware"]      # o da raiz, e não o tests/firmware/
 
 [tool.ruff.lint]
 # E/W: estilo básico; F: erros reais (nomes indefinidos, imports mortos); I: ordem de

@@ -2,7 +2,7 @@
 
 Valores que também existem no firmware (``firmware/*.c``/``*.h``) estão
 marcados abaixo e PRECISAM ficar em sincronia manual com aquele lado -- o
-teste ``tests/test_contrato_firmware.py`` confere isso automaticamente a
+teste ``tests/firmware/test_contrato_firmware.py`` confere isso automaticamente a
 cada execução do pytest.
 
 Camada 0: não importa nenhum outro módulo do pacote."""
@@ -80,7 +80,7 @@ NOMES_GRANDEZA_CLI = {  # valores aceitos em --grandeza (sem acento, como no lad
 # (pico a pico: o dobro da faixa "±X V"), que é o que `--faixa` espera com
 # `--formato uint16` (o padrão). Precisa ficar em sincronia manual com
 # ADS8688_FAIXA_* em firmware/memoria_pru.h e FAIXA_ADC_ESPAN_V em
-# firmware/ler_adc.c -- tests/test_contrato_firmware.py confere.
+# firmware/ler_adc.c -- tests/firmware/test_contrato_firmware.py confere.
 #     0 = ±2,5·VREF   (±10,24 V; padrão de reset do ADC)
 #     1 = ±1,25·VREF  (±5,12 V)
 #     2 = ±0,625·VREF (±2,56 V)

@@ -35,11 +35,11 @@ errados, responde ``{"erro": ...}`` e sai com o código 2. **Nada aqui muda a pl
 sem sudo** (o ``/proc/iomem`` sem os endereços, por isso: só o root os vê; o ``ler_adc`` o confere a cada captura).
 
 **Por que um agente, e não comandos soltos:** respostas estruturadas, num esquema versionado, em vez de texto feito
-para pessoas lido com ``sed``; testável no computador (``tests/test_agente.py``) sobre um sistema de arquivos falso;
+para pessoas lido com ``sed``; testável no computador (``tests/placa/test_agente.py``) sobre um sistema de arquivos falso;
 e uma fonte de verdade só para o diagnóstico da interface e de uma futura CLI.
 
 **Restrições da placa:** só a biblioteca padrão (a placa não tem pip) e compatível com o Python 3.7 (o da imagem
-Buster; ``tests/test_agente.py`` confere a sintaxe). Cada campo é lido com cuidado: um arquivo que falta vira ``null``,
+Buster; ``tests/placa/test_agente.py`` confere a sintaxe). Cada campo é lido com cuidado: um arquivo que falta vira ``null``,
 nunca um erro, porque cada imagem da BeagleBone tem um conjunto diferente.
 
 **Para os testes e o simulador:** ``SHAN_RAIZ`` troca a raiz de todos os caminhos do sistema (``/proc``, ``/sys``,
@@ -802,7 +802,7 @@ def _texto(bruto, inicio, tamanho):
 
 def resumo_do_cabecalho(caminho, tamanho_do_arquivo):
     """O resumo do cabeçalho "SHAN" de um ``.bin`` (``struct cabecalho_arquivo`` do ``ler_adc.c``, de v1 a v9: os
-    mesmos campos que ``supraharmonicos/cabecalho.py`` lê, e ``tests/test_agente.py`` confere que os dois concordam).
+    mesmos campos que ``supraharmonicos/cabecalho.py`` lê, e ``tests/placa/test_agente.py`` confere que os dois concordam).
     ``None`` num arquivo sem o cabeçalho (o de um firmware antigo, ou outro arquivo)."""
     try:
         with open(caminho, "rb") as f:

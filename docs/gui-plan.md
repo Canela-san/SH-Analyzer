@@ -526,7 +526,7 @@ O protótipo (`interface/piramide`) tem de passar nestes portões, no Windows e 
 | G1 | Captura sintética de 1 h, 2 canais, 400 kS/s: pan e zoom com 8 traços a ≥ 60 q/s (p95 ≤ 16 ms), da captura inteira até a amostra. **Aprovado em 13/11/2026** na tela do usuário: 8 faixas, p95 de 14,4 ms |
 | G2 | A mesma coisa em tela de 4K com escala de 200 % (o custo da pintura cresce com os pixels). **A medir** |
 | G3 | A pirâmide do arquivo de 2,9 GB em < 8 s, com memória < 500 MB. **Aprovado pela taxa** (≥ 200 M amostras/s, ~5 s para o arquivo); a memória ainda não foi medida |
-| G4 | Fidelidade (`tests/test_gui_traco_lod.py`): em cada coluna de pixel, o mínimo e o máximo das amostras aparecem pintados por inteiro (nela ou numa vizinha), nada passa do que as vizinhas têm, e as colunas estão nos seus pixels. **Aprovado** |
+| G4 | Fidelidade (`tests/gui/test_gui_traco_lod.py`): em cada coluna de pixel, o mínimo e o máximo das amostras aparecem pintados por inteiro (nela ou numa vizinha), nada passa do que as vizinhas têm, e as colunas estão nos seus pixels. **Aprovado** |
 | G5 | Sem travar com o disco frio (a primeira abertura depois de reiniciar o computador). **A medir** |
 
 **Plano B, se G1 ou G2 falharem:**
@@ -633,7 +633,7 @@ O que prende o motor à linha de comando é o `contexto.resolver_contexto(args)`
   O `resolver_contexto(args)` passa a chamá-la, e a CLI não muda.
 - **`sinal_do_canal(captura, canal, inicio, fim, *, corrigir_sonda=True)`** dá o trecho em unidades físicas.
 - **`espectro` (FFT e Welch), `picos`, `bandas_iec`, `harmonicos`, `espectrograma`, `medir_regiao`:** parâmetros num dataclass imutável, resultado noutro, sobre as funções que já existem. As contas de frequência recebem o **sinal** (o de `sinal_do_canal`, ou o de um traço com a sua cadeia) e a taxa, não a captura; as longas leem um memmap em lotes, com o progresso e o cancelamento.
-- **Testes de paridade:** a CLI e a API dão os mesmos números nas capturas sintéticas (`tests/capturas_sinteticas.py`).
+- **Testes de paridade:** a CLI e a API dão os mesmos números nas capturas sintéticas (`tests/apoio/capturas_sinteticas.py`).
 
 ### 8.3 As threads
 
@@ -1067,7 +1067,7 @@ O cartão da placa limita a duração de uma captura, e a saída contínua tira 
 
 **Testes:**
 
-- o `tests/pru_falsa.py` e o `ler_adc` de verdade compilado no computador (como no `test_ler_adc_captura.py`) conferem o modo contínuo;
+- o `tests/apoio/pru_falsa.py` e o `ler_adc` de verdade compilado no computador (como no `test_ler_adc_captura.py`) conferem o modo contínuo;
 - o arquivo recebido tem de ser idêntico ao gravado.
 
 ### 11.7 Arquivos
@@ -1249,7 +1249,7 @@ Os contrastes são do texto sobre a `superficie`; os do acento claro são do tex
 - **Os mapas de cores:**
   - para magnitude (espectrograma, bandas), um mapa perceptual (inferno ou viridis), legível em tons de cinza;
   - para diferenças (A − B), um mapa divergente com dois matizes e o cinza no zero.
-- **Um teste guarda a paleta:** hoje, `scripts/benchmarks/paleta_cores.py` refaz as contas desta seção; com os tokens no código, ele vira o `tests/test_tema.py`. Uma cor nova que reprove não entra.
+- **Um teste guarda a paleta:** hoje, `scripts/benchmarks/paleta_cores.py` refaz as contas desta seção; com os tokens no código, ele vira o `tests/dados/test_tema.py`. Uma cor nova que reprove não entra.
 
 ### 12.4 Tipografia
 
@@ -1535,9 +1535,9 @@ para o dono do projeto.
 - [x] As configurações (tema, pastas, unidades, reduzir movimento).
 
 **Pronto quando:** a jornada do pesquisador vai da captura ao espectro corrigido pela sonda, e os números batem com a CLI. **Tag v0.9.**
-**Cumprido** por `tests/test_gui_jornada.py`: pelos gestos do usuário (Ctrl+O, o duplo clique na árvore, a correção
+**Cumprido** por `tests/gui/test_gui_jornada.py`: pelos gestos do usuário (Ctrl+O, o duplo clique na árvore, a correção
 de sonda no inspetor, Ctrl+E), o espectro bate com o `adc_tool --fft` a 1e-7 dB, e o projeto reaberto dá o mesmo.
-O G1 passa com a cadeia ligada, durante e depois das materializações (`tests/test_gui_desempenho.py`).
+O G1 passa com a cadeia ligada, durante e depois das materializações (`tests/gui/test_gui_desempenho.py`).
 
 ### Fase 3: Aquisição, a conexão (3 semanas)
 
@@ -1550,7 +1550,7 @@ O G1 passa com a cadeia ligada, durante e depois das materializações (`tests/t
 - [x] O terminal embutido, com gravação e atalhos de comandos.
 - [x] O simulador com os cenários; o job `placa` na CI.
 
-**Pronto quando** (o de `docs/history/gui-progress.md`, 4d): a jornada da Aquisição roda com o simulador e com a placa de verdade, pelo USB. **Cumprido** por `tests/test_gui_jornada_aquisicao.py` (na janela e pelos gestos: o simulador achado, conectado com um clique, a visão geral, o diagnóstico, o relógio errado acertado, a captura transferida e conferida pelo CRC e aberta na Análise, com o espectro) e, na placa de verdade, pela mesma jornada na janela (sem tela), em casa e na tomada do laboratório (16/11/2026).
+**Pronto quando** (o de `docs/history/gui-progress.md`, 4d): a jornada da Aquisição roda com o simulador e com a placa de verdade, pelo USB. **Cumprido** por `tests/gui/test_gui_jornada_aquisicao.py` (na janela e pelos gestos: o simulador achado, conectado com um clique, a visão geral, o diagnóstico, o relógio errado acertado, a captura transferida e conferida pelo CRC e aberta na Análise, com o espectro) e, na placa de verdade, pela mesma jornada na janela (sem tela), em casa e na tomada do laboratório (16/11/2026).
 
 ### Fase 4: Aquisição, a captura (4 semanas, com bancada)
 
@@ -1563,7 +1563,7 @@ O G1 passa com a cadeia ligada, durante e depois das materializações (`tests/t
 - [x] As rotinas do `coletar.sh` pelo terminal, com o comando montado. **Feito** (F4.6, 18/11/2026), validado na placa.
 
 **Pronto quando:** uma captura de 1 h vai direto para o computador, sem perder amostra, e abre na Análise no fim. **Tag v0.10.**
-**Cumprido** por `tests/test_gui_jornada_captura.py` (na janela e pelos gestos, com o simulador: o pedido, o "Conferir antes", a captura com o ao vivo, o Parar, a captura plotada na Análise, a do cartão com a queda do cabo e a cópia conferida, e o caderno na ordem) e, na placa de verdade (18/11/2026), pelo aplicativo inteiro na janela sem tela: 1 h da tomada de casa a 400 kS/s direto no computador, 1 374 blocos (1 440 743 424 amostras, 2,88 GB), o CRC das amostras conferido, nenhuma amostra atrasada, nenhum buffer sobrescrito, nenhum preâmbulo ruim, e a captura aberta na Análise (a pirâmide em 3,8 s, o canal plotado em 0,07 s). A tag v0.10 fica para o dono do projeto.
+**Cumprido** por `tests/gui/test_gui_jornada_captura.py` (na janela e pelos gestos, com o simulador: o pedido, o "Conferir antes", a captura com o ao vivo, o Parar, a captura plotada na Análise, a do cartão com a queda do cabo e a cópia conferida, e o caderno na ordem) e, na placa de verdade (18/11/2026), pelo aplicativo inteiro na janela sem tela: 1 h da tomada de casa a 400 kS/s direto no computador, 1 374 blocos (1 440 743 424 amostras, 2,88 GB), o CRC das amostras conferido, nenhuma amostra atrasada, nenhum buffer sobrescrito, nenhum preâmbulo ruim, e a captura aberta na Análise (a pirâmide em 3,8 s, o canal plotado em 0,07 s). A tag v0.10 fica para o dono do projeto.
 
 ### Fase 5: figuras e exportação (3 semanas)
 
@@ -1593,7 +1593,7 @@ serviços da imagem, a rede, o disco e a limpeza. **Feita em 20/11/2026.**
 conferência; no simulador, uma falha forçada volta sozinha à versão anterior, e o assistente do `uEnv.txt` corrige os
 cenários de configuração com o reinício guiado; os logs, o monitor, os serviços, o disco e o desligar seguro funcionam
 na placa de verdade.
-**Cumprido** por `tests/test_gui_jornada_fase6.py` (na janela e pelos gestos, com o simulador: o firmware antigo, a
+**Cumprido** por `tests/gui/test_gui_jornada_fase6.py` (na janela e pelos gestos, com o simulador: o firmware antigo, a
 PRU que não sobe e volta sozinha, a atualização; o `uEnv.txt` com o reinício; os logs ao vivo; um serviço desligado; o
 desligar) e, na placa de verdade (19 e 20/11/2026), pela janela sem tela: o firmware desta versão com a cópia e a
 conferência, o reinício, e 3 min a 400 kS/s direto no computador com o monitor rodando, sem perder amostra; os logs,
@@ -1616,7 +1616,7 @@ O inglês fica para a decisão em aberto 4; o teste com três pesquisadores, par
 
 **Pronto quando:** as jornadas da seção 1.2 rodam sem ajuda, e os portões de desempenho passam no Windows e no Linux. **Tag v1.0.**
 
-**Cumprido no Linux** (25/11/2026) por `tests/test_gui_jornada_fase7.py` (uma captura de campo: o evento achado e
+**Cumprido no Linux** (25/11/2026) por `tests/gui/test_gui_jornada_fase7.py` (uma captura de campo: o evento achado e
 mostrado no tempo, a qualidade com a janela do afundamento marcada, o Instrumento com o Rejeitar AF, a transferência
 conhecida a 0,3 dB, a ajuda de cada vista, o projeto de volta com os mesmos números), pelas jornadas das fases
 anteriores e pelos portões (`pytest --desempenho`), e pelo instalador do Linux conferido por dentro do executável.

@@ -73,7 +73,7 @@ capturar() {
 
 # O resumo final do ler_adc (as linhas Integridade, Taxa medida, Grade e SPI) em variáveis: atrasadas, sobrescritos
 # e sdo ("?" se a linha não veio: o ler_adc falhou antes do fim), arm e desvio ("?" com menos de 2 blocos), folga e
-# pior (um dos dois vazio), div_a e div_c (vazios no SPI lento). tests/test_ler_adc_host.py confere estes sed contra
+# pior (um dos dois vazio), div_a e div_c (vazios no SPI lento). tests/firmware/test_ler_adc_host.py confere estes sed contra
 # a saída de verdade do ler_adc.
 # shellcheck disable=SC2034  # as variáveis são lidas por quem chama
 ler_resumo() {   # $1 = a saída do ler_adc
@@ -176,7 +176,7 @@ medir_sinal() {   # $1 = arquivo, $2 = nº de canais, $3 = posição do canal (0
 # Quanto do pico a pico de uma onda quadrada de f₁ Hz sobra no pino, depois do filtro de 2ª ordem do ADS8688 (dois
 # polos reais em F0_FILTRO_ADC): 1,00 até ~7 kHz, 0,74 em 20736 Hz e 0,61 em 25344 Hz. É a solução em regime de
 # 1/(1 + s·τ)² para a quadrada, com x = meio período ÷ τ: 2·exp(−x·E/(1 + E))/(1 + E) − 1, E = exp(−x). Só serve para
-# conferir o nível de uma captura (tests/test_scripts_shell.py a compara com a quadrada filtrada numericamente).
+# conferir o nível de uma captura (tests/firmware/test_scripts_shell.py a compara com a quadrada filtrada numericamente).
 queda_da_quadrada() {   # $1 = f₁ (Hz)
     LC_ALL=C awk -v f="$1" -v f0="$F0_FILTRO_ADC" 'BEGIN { x = atan2(0, -1) * f0 / f; e = exp(-x)
                                                           printf "%.4f\n", 2 * exp(-x * e / (1 + e)) / (1 + e) - 1 }'
@@ -188,7 +188,7 @@ ganho_do_filtro() {   # $1 = f (Hz)
 }
 
 # Campos do cabeçalho do .bin lidos pelo offset (struct cabecalho_arquivo_campos, em ler_adc.c;
-# tests/test_contrato_firmware.py confere estes números contra a struct). Os do sistema são do cabeçalho v8.
+# tests/firmware/test_contrato_firmware.py confere estes números contra a struct). Os do sistema são do cabeçalho v8.
 CAB_VERSAO=4
 CAB_TAMANHO=8                   # uint32: o tamanho do cabeçalho (onde as amostras começam): 1024 até a v8, 4096 na v9
 CAB_INSTANTE=12                 # uint64: o início da captura (s, UTC)

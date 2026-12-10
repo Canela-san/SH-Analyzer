@@ -18,7 +18,7 @@ coluna, nos instantes delas) em 2 colunas por pixel do dispositivo final, **alin
 tem duas passadas, a primeira acha o leiaute (os eixos, os rótulos, os limites já fixos) e a segunda reduz cada traço
 nas colunas que caem sobre os pixels. Na linha de 1 pixel, a curva reduzida pinta o que a de todos os pontos pinta
 (Jugel et al., 2014); no traço mais grosso da página, a borda do traço pode mudar de 1 pixel (ela depende da posição
-de cada ponto dentro da coluna): ``tests/test_gui_desenho_da_figura.py`` compara as duas pixel a pixel (a distância
+de cada ponto dentro da coluna): ``tests/dados/test_gui_desenho_da_figura.py`` compara as duas pixel a pixel (a distância
 de Hausdorff de 1 pixel, ~5 % dos pixels de tinta na borda, nenhum pico perdido). Um eixo de 1 000 px desenha ~8 000
 pontos de uma captura de qualquer tamanho. ``exato=False`` (a prévia na tela) troca a leitura das amostras pela
 envoltória da pirâmide, com a primeira e a última de cada coluna lidas direto: o mesmo desenho a olho, sem ler a

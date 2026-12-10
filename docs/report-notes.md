@@ -1449,7 +1449,7 @@ Os números do projeto num lugar só, com a condição e a fonte. Os valores med
 | Teto de taxa | 419,3 kS/s com período constante (SPI rápido; 327,9 kS/s com o lento); era ~140 kS/s antes das esperas do CS no piso do datasheet | 1 canal; o padrão é 400 kS/s | T7e, T7f, T7g; Marcos 15 e 16 |
 | Esperas do CS | 30 / 10 / 30 ns, o piso do datasheet, desde 21/10 (eram 2,0 / 1,0 / 1,0 µs) | tabela 7.6 do SBAS582C | Marcos 13 e 15 |
 | Buffers | 2 × 1 048 576 amostras (2 × 2 MB) na DDR; ~10 s por bloco a 100 kS/s | — | Marco 3 |
-| Código da PRU | 1 878 instruções, 91,7 % da IMEM de 8 KB | `tests/pru_sim.py` | `project-context.md` |
+| Código da PRU | 1 878 instruções, 91,7 % da IMEM de 8 KB | `tests/apoio/pru_sim.py` | `project-context.md` |
 | Arquivamento sem perdas | 11,0 % do tamanho (407 MB → 44,9 MB); 7-Zip: 14,6 % | capturas até o T3 | Marco 10 |
 | Testes automáticos | ~760, ~1 min 20 s em paralelo, ~90 % de cobertura (a contagem exata do dia: `software-architecture.md`, seção 7) | sem hardware | Marco 10 |
 
@@ -1531,7 +1531,7 @@ Sem o polo de 800 kHz, as duas discordavam a 6 σ, e o BIC prefere o polo por 63
   diferença.
 * **A magnitude e a fase concordam** como um sistema de fase mínima (9.3).
 * **Capturas sintéticas** com H, atraso, 43 ppm entre os relógios, aliasing, ruído e INL conhecidos devolvem f₀, Q
-  e o polo (`tests/test_fase_quadrada.py`).
+  e o polo (`tests/motor/test_fase_quadrada.py`).
 * **As senoides confirmam, com a referência certa.** O T3 por senoides dividido pela quadrada é exatamente a queda
   do RMS que o osciloscópio leu (correlação de 1,000). Tomando como referência a amplitude fixa do gerador, as
   senoides reproduzem a quadrada a 0,017 dB rms de 300 Hz a 140 kHz (figura `perfil_cadeia_tensao_referencia`).

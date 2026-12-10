@@ -1,7 +1,7 @@
 """A lista das fontes embutidas em ``sh_analyzer_gui/recursos/fontes/`` (docs/gui-plan.md, 12.4 e 15): de onde veio
 cada uma, a versão, os arquivos, a licença e o papel (``"interface"`` ou ``"mono"``).
 
-``tests/test_tema.py`` confere que os arquivos e as licenças estão na pasta e que nenhum arquivo de fonte sobrou sem
+``tests/dados/test_tema.py`` confere que os arquivos e as licenças estão na pasta e que nenhum arquivo de fonte sobrou sem
 entrada aqui. Para pôr uma fonte nova (para o usuário escolher nas configurações): os arquivos e a licença na pasta,
 e uma entrada em :data:`EMBUTIDAS`. Só licenças livres que permitem embutir: OFL, Apache, MIT.
 

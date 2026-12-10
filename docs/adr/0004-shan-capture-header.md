@@ -9,7 +9,7 @@ sonda e o ganho se perdem, e a análise pode sair errada sem aviso.
 e a versão do formato: 1024 bytes até a versão 8 e 4096 desde a 9, que traz o CRC-32 das amostras, o sinal de cada
 canal e o ganho declarado. A versão só sobe; cada campo novo vai para um lugar que estava livre, e os antigos não mudam
 de lugar. O C (`firmware/ler_adc.c`) e o Python (`supraharmonicos/cabecalho.py`) têm os mesmos nomes, e o
-`tests/test_contrato_firmware.py` confere os dois.
+`tests/firmware/test_contrato_firmware.py` confere os dois.
 
 **Consequências.**
 - A análise lê qualquer versão, e um arquivo sem o mágico ainda abre (pedindo a taxa e os canais).

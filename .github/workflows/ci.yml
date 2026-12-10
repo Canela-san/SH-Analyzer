@@ -131,7 +131,7 @@ jobs:
         run: scripts/ci.sh cobertura -m "not e2e"
 
   pintura:
-    # As 200 sementes da pintura consistente (tests/test_gui_pintura_consistente.py: a tela igual ao desenho de agora
+    # As 200 sementes da pintura consistente (tests/gui/test_gui_pintura_consistente.py: a tela igual ao desenho de agora
     # depois de cada gesto sorteado); a CI de cada push roda 3.
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     name: pintura consistente (200 sementes)
@@ -169,7 +169,7 @@ jobs:
         run: scripts/ci.sh instaveis 5
 
   propriedades:
-    # Os testes de propriedades (tests/test_propriedades.py, QLD-04) com a busca longa: entradas novas a cada noite e
+    # Os testes de propriedades (tests/motor/test_propriedades.py, QLD-04) com a busca longa: entradas novas a cada noite e
     # 5 000 exemplos por propriedade (no push, as mesmas 100 de sempre, reprodutíveis). Uma falha traz a entrada mínima
     # no log: ela vira um exemplo fixo na suíte junto com a correção.
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
@@ -185,7 +185,7 @@ jobs:
       - name: A busca longa
         env:
           HYPOTHESIS_PROFILE: noturno
-        run: scripts/ci.sh testes 3.13 tests/test_propriedades.py
+        run: scripts/ci.sh testes 3.13 tests/motor/test_propriedades.py
 
   pyright:
     # Os tipos, começando pelo que não tem o Qt: o sh_placa e os dados/ da interface ([tool.pyright] do

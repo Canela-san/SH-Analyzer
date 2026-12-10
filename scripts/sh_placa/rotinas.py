@@ -4,7 +4,7 @@ comando montada com elas, para rodar no terminal embutido. As pausas da bancada 
 
 **A tabela não é lida da ajuda do script:** a ajuda é feita para gente (duas opções numa linha, os padrões no meio do
 texto). Ela traz as opções que se escolhem de uma rotina para outra; o resto vai nas "outras opções", e o script
-valida tudo. ``tests/test_sh_placa_rotinas.py`` confere a tabela contra a ajuda de cada modo e roda os comandos
+valida tudo. ``tests/placa/test_sh_placa_rotinas.py`` confere a tabela contra a ajuda de cada modo e roda os comandos
 montados com ``--simular`` no ``coletar.sh`` do repositório.
 
 **O pedido da Capturar** preenche só o que é a bancada (os canais, o canal da sonda, a grandeza, a sonda, a taxa, a

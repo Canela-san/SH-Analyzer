@@ -145,7 +145,7 @@ teste instável do pacote reproduzível** ganhou as duas medidas, mas ainda é p
   - **Feito (29/11):** Configurações → Aparência: seis cores de acento (o céu, o da marca, e o índigo, o violeta, o
     rosa, o esmeralda e o grafite; sem o âmbar, que é o do destaque) e o contraste do sistema, normal ou alto (o
     fundo preto ou branco, o texto puro, as bordas e a grade marcadas). Valem nos dois temas e na hora; cada
-    combinação passa pelas contas do tema (`tests/test_gui_aparencia_p3.py`). O "do sistema" segue a opção de
+    combinação passa pelas contas do tema (`tests/gui/test_gui_aparencia_p3.py`). O "do sistema" segue a opção de
     acessibilidade do sistema operacional (o Qt 6.10 em diante a lê).
 - [x] **P3. Reabrir o último projeto** na partida, como opção.
   - **Feito (29/11):** Configurações → Pastas → "Reabrir o último projeto ao abrir o SH-Analyzer" (desligado por
@@ -493,7 +493,7 @@ primeira vez e ~0,45 s a cada mudança, até numa só mudança de altura.
   - **Feito (28/11):** `dados/retoque.py`. Com os mesmos dados colhidos (a assinatura deles) e o mesmo dpi, uma
     mudança só do estilo dos traços, da legenda dentro do eixo ou dos deslocamentos troca os artistas da página
     guardada e só rasteriza: de 0,19 s para 0,10 s na página do exemplo. A retocada sai igual à desenhada do zero,
-    pixel a pixel (`tests/test_gui_retoque.py`). O resto (um texto, os limites, o estilo da figura) monta a página do
+    pixel a pixel (`tests/dados/test_gui_retoque.py`). O resto (um texto, os limites, o estilo da figura) monta a página do
     zero.
   - **O que sobra é a rasterização das curvas** (~0,1 s a 200 dpi): o P2 das duas passadas é o próximo passo.
 - [x] **P2. Guardar os dados de cada painel** (o que o `colher` junta, pela vista e pela janela): mudar o estilo não
@@ -520,7 +520,7 @@ Avaliada só por cima nesta rodada: o que falta conferir na bancada está no P1 
   - **Feito (29/11):** `ler_adc resumo ARQUIVO.bin` (sem a placa e sem root): uma linha por canal com o mínimo, o
     máximo, a média, o RMS sem o DC, o pico a pico, as saturadas, o ADC mudo e a frequência. O `medir_sinal` e o
     `estatisticas_do_canal` do `coleta/comum.sh` o usam quando o têm (0,21 s → 0,012 s por canal neste
-    computador), com o `od` e o `awk` de reserva; `tests/test_ler_adc_resumo.py` confere os dois iguais.
+    computador), com o `od` e o `awk` de reserva; `tests/firmware/test_ler_adc_resumo.py` confere os dois iguais.
   - **Falta medir na placa** o ganho no Cortex-A8.
 
 ## 7. O desempenho
@@ -571,7 +571,7 @@ Medido nesta avaliação, sem tela (1 440 × 900):
   - **O que a medida mostrou:** montar fora da pilha não basta, porque todo widget novo pede para ser polido assim que
     nasce, escondido ou não. E deixar de repolir as escondidas só tirava 0,06 s: o Qt manda o `StyleChange` a todos
     os widgets em cada troca. As duas marcas juntas (não polido e com estilo próprio, só durante a troca) levam aos
-    0,27 s. `tests/test_gui_tema_adormecidas.py` confere que a página acordada fica igual à que trocou pelo caminho de
+    0,27 s. `tests/gui/test_gui_tema_adormecidas.py` confere que a página acordada fica igual à que trocou pelo caminho de
     sempre (as cores, a fonte, o tamanho e o que está escondido de cada widget), também na troca da densidade.
   - **Ficou de fora:** com a Aquisição à frente, as seções escondidas dela também ficam de fora; as abas e as vistas
     da Análise, não (são poucas).

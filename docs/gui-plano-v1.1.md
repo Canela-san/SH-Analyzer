@@ -90,8 +90,8 @@ Y de 0 a 1 V. Era por isso que o primeiro passo do usuário era "diminuir o zoom
 
 **Os testes:**
 
-- a sequência relatada e a escala própria, no `TracoLOD` (`tests/test_gui_traco_lod.py`; falham no código antigo);
-- `tests/test_gui_pintura_consistente.py`: os gestos sorteados no tempo e no espectro, conferindo depois de cada um
+- a sequência relatada e a escala própria, no `TracoLOD` (`tests/gui/test_gui_traco_lod.py`; falham no código antigo);
+- `tests/gui/test_gui_pintura_consistente.py`: os gestos sorteados no tempo e no espectro, conferindo depois de cada um
   que a tela é o desenho de agora, que todo traço com dados à vista é pintado (falha no código antigo) e que o
   espectro não deixa curva órfã (a H1, descartada);
 - o projeto reaberto ajusta o Y (falha no código antigo);
@@ -131,7 +131,7 @@ apaga o estado acumulado, o que bate com o sintoma 3.
 
 ### A.3 O plano de ataque
 
-1. **Um teste que pega a classe inteira do bug** (`tests/test_gui_pintura_consistente.py`):
+1. **Um teste que pega a classe inteira do bug** (`tests/gui/test_gui_pintura_consistente.py`):
    - uma sequência sorteada de gestos (roda, zoom em caixa, arrasto, "Voltar o zoom", F, linear↔log, FFT↔Welch, trocar
      o trecho, "Valores" com o mouse passando, a segunda vista de espectro de uma captura de outra taxa, esconder e
      mostrar a aba, trocar o tema);
@@ -471,7 +471,7 @@ texto: o bug que a coleta achou). O `idioma.t` é a mesma tradução fora do `tr
   agora". O separador decimal sem escolha gravada segue o idioma (o ponto no inglês).
 - **O guia** em inglês (`docs/gui-guide.en.md`, as mesmas seções e identificadores) e as novidades
   (`recursos/novidades.en.md`): a ajuda e o aviso de versão nova abrem os do idioma. Os dois guias vão no pacote.
-- **Os testes** (`tests/test_gui_idioma.py`): todo texto do código tem a tradução, as marcas `{}` chegam iguais, o que
+- **Os testes** (`tests/gui/test_gui_idioma.py`): todo texto do código tem a tradução, as marcas `{}` chegam iguais, o que
   falta fica em português, a janela em inglês, o seletor, o separador e os dois guias com as mesmas seções. Os testes
   fixam o português (`SH_ANALYZER_IDIOMA=pt-BR` no `conftest`).
 - **Fica em português no inglês:** as mensagens montadas pelo motor (`supraharmonicos`) e pelo `sh_placa` (os motivos

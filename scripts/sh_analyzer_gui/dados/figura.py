@@ -71,7 +71,7 @@ CINZAS = (("#000000", "-"), ("#555555", "--"), ("#000000", ":"), ("#888888", "-.
 """A impressão em preto e branco: o tom e o tracejado de cada traço, os dois mudando (o tom sozinho não basta)."""
 DO_APLICATIVO = ("#0284c7", "#d97706", "#be123c", "#3730a3", "#047857", "#c026d3")
 """As cores dos traços do tema claro (``tema/tokens.py``, ``CLARO.tracos``), copiadas: a camada de dados não importa
-o tema (``tests/test_arquitetura.py``); ``tests/test_gui_estilo_da_figura.py`` confere que são as mesmas."""
+o tema (``tests/test_arquitetura.py``); ``tests/dados/test_gui_estilo_da_figura.py`` confere que são as mesmas."""
 
 
 def cor_da_paleta(paleta: str, k: int, n: int) -> tuple[str, str | None] | None:

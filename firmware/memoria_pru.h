@@ -17,7 +17,7 @@
 // 0), escrito lá em hexadecimal:
 //   LDI r4.w0, 0x0000
 //   LDI r4.w2, 0x0010    ; 0x00100000 = 1.048.576
-// (tests/test_contrato_firmware.py confere que os dois são o mesmo).
+// (tests/firmware/test_contrato_firmware.py confere que os dois são o mesmo).
 //
 // [MODO AUTOMÁTICO] Isto não muda com a migração do modo manual para o modo
 // automático (AUTO_RST) do ADS8688: continua sendo o número TOTAL de

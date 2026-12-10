@@ -92,7 +92,7 @@
 ;     nenhuma amostra; só perto da taxa máxima custa ~0,3 % dela.
 ;   - Atrasos de CS do laço principal lidos de shared_control (ler_adc
 ;     --atraso-cs); com 200/100/100, a transação tem os mesmos 1166 ciclos do
-;     firmware validado (tests/test_pru_asm.py confere). O padrão (0) é 3/1/3
+;     firmware validado (tests/firmware/test_pru_asm.py confere). O padrão (0) é 3/1/3
 ;     desde 21/10/2026: 574 ciclos de CS baixo.
 ;
 ; --- REVISÃO DE 22/10/2026: GRADE EXATA -------------------------------------
@@ -132,7 +132,7 @@
 ;   - [CS ALTO] A espera de CS alto mínimo (7 ciclos por amostra com o padrão)
 ;     só roda quando pedida acima de 9 iterações: até aí, o caminho entre a
 ;     subida e a próxima descida do CS já a garante (>= 19 ciclos).
-;   No simulador com as latências medidas na placa (tests/pru_sim.py,
+;   No simulador com as latências medidas na placa (tests/apoio/pru_sim.py,
 ;   LATENCIAS_PRU_REAL): a 312,5 kS/s, folga de 40 ciclos numa amostra comum
 ;   (eram 20 a 35, conforme o sinal) e >= 29 com a troca e os eventos (eram 3
 ;   a 13); teto com período constante ~327 kS/s (era ~315). Falta a bancada.
@@ -448,7 +448,7 @@ tamanho_do_buffer_lido:
     ; AUTO_RST (laço abaixo): a IMEM da PRU (2048 instruções) não comportaria
     ; uma cópia dos macros para cada uma. Os desvios condicionais QB* só alcançam +-511 instruções, e o
     ; corpo da transação tem ~500: por isso os saltos que o atravessam são
-    ; JMP (endereço absoluto). tests/test_pru_asm.py confere isso.
+    ; JMP (endereço absoluto). tests/firmware/test_pru_asm.py confere isso.
     ;
     ; Registradores do laço (livres: nada abaixo os usa depois da configuração):
     ;   r6  = estágio (0 = 02h; 1 = 03h; 2 = AUTO_SEQ_EN; k = 3..10 -> RANGE_SEL do canal k-3; 11 = AUTO_RST)
@@ -602,7 +602,7 @@ atraso_hold_ok:
 atraso_alto_ok:
     ; CS alto de até 9 iterações (19 ciclos) o próprio caminho entre a subida e a descida seguinte já garante: no
     ; mais curto (amostra atrasada, sem espera), são >= 19 instruções, 95 ns (escrita na DDR, contadores, leitura do
-    ; contador e o caminho de amostra_atrasada; tests/test_pru_asm.py confere). O datasheet pede 30 ns. r11 = 0 pula
+    ; contador e o caminho de amostra_atrasada; tests/firmware/test_pru_asm.py confere). O datasheet pede 30 ns. r11 = 0 pula
     ; a espera; acima de 9, ela roda como pedida.
     SUB r1, r11, 10
     QBBC atraso_alto_pedido, r1, 31   ; r11 >= 10: a espera vale

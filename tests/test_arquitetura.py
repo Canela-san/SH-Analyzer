@@ -178,7 +178,7 @@ def test_a_camada_de_dados_da_interface_nao_importa_o_qt():
 
 
 def test_tokens_e_contas_de_cor_nao_importam_o_qt():
-    """``tema/tokens.py`` e ``tema/cores.py`` são dados e contas: o ``tests/test_tema.py`` e o
+    """``tema/tokens.py`` e ``tema/cores.py`` são dados e contas: o ``tests/dados/test_tema.py`` e o
     ``scripts/benchmarks/paleta_cores.py`` os usam sem o Qt instalado."""
     for arquivo in (GUI / "tema" / "tokens.py", GUI / "tema" / "cores.py", GUI / "tema" / "fontes_embutidas.py"):
         for no in _imports_de(arquivo):
@@ -247,7 +247,7 @@ def test_o_simulador_e_o_diagnostico_sem_o_extra_placa():
 
 def test_a_interface_so_fala_com_o_motor_pela_api():
     """``sh_analyzer_gui`` importa do motor só ``supraharmonicos.api`` (docs/gui-plan.md, 8.1): o resto do motor
-    pode mudar sem quebrar a interface, e a paridade com a CLI fica num lugar só (``tests/test_api.py``)."""
+    pode mudar sem quebrar a interface, e a paridade com a CLI fica num lugar só (``tests/motor/test_api.py``)."""
     for arquivo in sorted(GUI.rglob("*.py")):
         for no in _imports_de(arquivo):
             nomes = [a.name for a in no.names] if isinstance(no, ast.Import) else [no.module or ""]

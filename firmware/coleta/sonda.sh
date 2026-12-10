@@ -138,7 +138,7 @@
 #
 # PARA TESTES: SH_LER_ADC=<caminho> troca o executável do ler_adc; SH_LER_ADC_TIMEOUT=<s>
 # muda o limite de tempo de uma captura; SH_PULAR_VERIFICACAO_ROOT=1 dispensa o 'sudo'.
-# tests/test_coletar_sonda.py usa os três com um ler_adc falso. Quem faz 'source' deste arquivo
+# tests/firmware/test_coletar_sonda.py usa os três com um ler_adc falso. Quem faz 'source' deste arquivo
 # só carrega as funções (o main não roda), o que permite testá-las uma a uma.
 #
 # Requisitos: bash 4.4+ (nameref), coreutils GNU (od, timeout, df, find -printf),
@@ -196,7 +196,7 @@ readonly AMOSTRAS_ANALISE_RAPIDA=262144   # amostras brutas (todos os canais) ol
 readonly AMOSTRAS_IGNORADAS_INICIO=4096   # descarta o começo da captura (transitório do arranque)
 readonly SPB_PADRAO=1048576                # SAMPLES_PER_BUFFER (só para estimar tempo; o valor real vem do cabeçalho)
 
-# Layout do cabeçalho .bin v2 a v8 (firmware/ler_adc.c; conferido por tests/test_contrato_firmware.py).
+# Layout do cabeçalho .bin v2 a v8 (firmware/ler_adc.c; conferido por tests/firmware/test_contrato_firmware.py).
 # A v3 acrescenta a faixa de entrada do ADC por canal (CAB_OFF_FAIXA_ADC); a v4, os contadores de integridade
 # que a PRU mede durante a captura; a v5, a versão do firmware, a taxa medida pelo ARM e o nº de buffers; a v6, a
 # grade de tempo publicada pela PRU (estes dois últimos, este script não lê).
@@ -684,7 +684,7 @@ normalizar_tensao() {
 #   texto   -> a amplitude limpa (sem espaços, ponto decimal), que é o que vai para os metadados;
 #   pico    -> o valor de PICO em V ou A;
 #   unidade -> V ou A.
-# Se a entrada for inválida imprime o MOTIVO e sai com 1. tests/test_coletar_sonda.py confere que este
+# Se a entrada for inválida imprime o MOTIVO e sai com 1. tests/firmware/test_coletar_sonda.py confere que este
 # programa e o Python aceitam e recusam as mesmas entradas.
 readonly AWK_AMPLITUDE='
 BEGIN {

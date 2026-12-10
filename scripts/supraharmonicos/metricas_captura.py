@@ -33,7 +33,7 @@ exatamente num bin (não há necessidade de coerência de amostragem). Por que n
 a Blackman-Harris: o vazamento dela (~-87 a -96 dBc somado) fica ACIMA do ruído
 de quantização de um ADC de 16 bits (-98 dBc) e limitaria o SINAD/ENOB medido; o
 da Kaiser β=14 fica em ~-112 dBc (medido com uma senoide ideal, ver
-``tests/test_metricas_captura.py``). Mesmo assim, SINAD acima de ~105 dB não é
+``tests/motor/test_metricas_captura.py``). Mesmo assim, SINAD acima de ~105 dB não é
 confiável por este método.
 
 Funções puras sobre ``numpy.ndarray`` (sem I/O); quem lê o arquivo e formata a

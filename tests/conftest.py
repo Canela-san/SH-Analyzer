@@ -6,25 +6,31 @@
   seguintes).
 * ``cli``: roda ``main()`` de uma CLI no mesmo processo e devolve
   ``(codigo_de_saida, stdout, stderr)`` -- rápido, sem subprocess.
+
+Os testes ficam em pastas (EST-09 do docs/master-plan.md): ``motor/`` (o ``supraharmonicos``), ``placa/`` (o
+``sh_placa`` e o agente), ``dados/`` (os ``dados/`` da interface, sem o Qt), ``gui/`` (a interface, com o Qt),
+``firmware/`` (o C, a PRU e os scripts de coleta), ``e2e/`` e ``apoio/`` (os falsos e as capturas sintéticas, que os
+testes importam). Os do repositório inteiro (a arquitetura, as dependências, o empacotamento...) ficam aqui na raiz. O que
+é do Qt (apagar os widgets de cada teste, a configuração limpa) está em ``apoio/qt_dos_testes.py``, que o conftest do
+``gui/`` e o do ``dados/`` importam.
 """
 
-import gc
+import importlib.util
 import logging
 import os
-import sys
 
 os.environ.setdefault("MPLBACKEND", "Agg")
 # Uma thread do BLAS por processo: o pytest-xdist já põe um processo em cada núcleo, e o OpenBLAS de cada um abria uma
 # thread por núcleo (8 processos x 8 threads disputando 8 núcleos; a suíte levava ~10% a mais).
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 os.environ.setdefault("OMP_NUM_THREADS", "1")
-# A interface gráfica sem tela (tests/test_interface.py): na CI não há monitor, e na sua máquina nenhuma janela pisca.
+# A interface gráfica sem tela (tests/gui/test_interface.py): na CI não há monitor, e na sua máquina nenhuma janela pisca.
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 # As Figuras e a Aquisição montam no primeiro uso, e não depois da primeira pintura (janela.montar_as_areas): cada
 # janela de teste montava as duas no meio do teste, e sob a carga da suíte isso segurava o laço de eventos por segundos.
 os.environ.setdefault("SH_ANALYZER_AREAS_SO_NO_USO", "1")
 # Sem animação (docs/master-plan.md, 2.3 e MOV-01): cada troca termina no mesmo passo, e nenhum teste espera um
-# quadro. Os testes do movimento as ligam (tests/test_gui_movimento.py).
+# quadro. Os testes do movimento as ligam (tests/gui/test_gui_movimento.py).
 os.environ.setdefault("SH_ANALYZER_SEM_MOVIMENTO", "1")
 # Os testes leem os textos em português (o idioma do código), qualquer que seja o do sistema que os roda.
 os.environ.setdefault("SH_ANALYZER_IDIOMA", "pt-BR")
@@ -39,7 +45,7 @@ os.environ["SH_ANALYZER_CONFIG"] = tempfile.mkdtemp(prefix="sh-analyzer-config-"
 os.environ["SH_ANALYZER_CACHE"] = tempfile.mkdtemp(prefix="sh-analyzer-cache-")     # as pirâmides, idem
 os.environ["SH_ANALYZER_LOG"] = tempfile.mkdtemp(prefix="sh-analyzer-log-")         # o log do aplicativo, idem
 
-# Os testes de propriedades (tests/test_propriedades.py, QLD-04): na CI e aqui, as mesmas entradas a cada rodada
+# Os testes de propriedades (tests/motor/test_propriedades.py, QLD-04): na CI e aqui, as mesmas entradas a cada rodada
 # (derandomize: uma falha se repete, e ninguém vê um vermelho que some no rerun); na rodada noturna,
 # HYPOTHESIS_PROFILE=noturno procura mais longe, com entradas novas. Sem prazo por exemplo: sob a suíte em paralelo, o
 # tempo de um exemplo não diz nada.
@@ -63,6 +69,9 @@ for _pasta in (os.environ["SH_ANALYZER_CONFIG"], os.environ["SH_ANALYZER_CACHE"]
 
 import pytest  # noqa: E402
 from sh_placa import capturas_simuladas  # noqa: E402
+
+# Sem o PySide6 (os jobs do motor e da placa), nada de tests/gui/ é coletado; os dados/ da interface são (sem o Qt).
+collect_ignore = [] if importlib.util.find_spec("PySide6") else ["gui"]
 
 # As capturas da placa simulada com blocos de 4096 amostras: com os do firmware, cada placa dos testes teria ~10 MB, e
 # eles montam dezenas.
@@ -137,16 +146,6 @@ def _quarentena(config, items) -> None:
 
 
 @pytest.fixture(autouse=True)
-def _coletar_os_textos_sem_traducao(request):
-    """Com ``SH_ANALYZER_TEXTOS_FALTANDO`` (uma pasta), o tradutor da coleta entra antes do teste (idioma.py)."""
-    if os.environ.get("SH_ANALYZER_TEXTOS_FALTANDO"):
-        from sh_analyzer_gui import idioma
-
-        idioma.instalar(request.getfixturevalue("qapp"))
-    yield
-
-
-@pytest.fixture(autouse=True)
 def _isolar_logging():
     yield
     raiz = logging.getLogger("supraharmonicos")
@@ -155,72 +154,6 @@ def _isolar_logging():
             raiz.removeHandler(h)
     raiz.propagate = True
     raiz.setLevel(logging.NOTSET)
-
-
-def _apagar_o_que_o_qt_adiou() -> bool:
-    """Apaga de verdade o que foi mandado apagar (o ``deleteLater`` das fixtures e do ``qtbot``): fora de um laço de
-    eventos, o ``processEvents`` não apaga nada. Sem isso, cada janela de teste ficava viva (~1 200 widgets, as
-    pirâmides abertas), o tema de cada teste novo passava por todas as anteriores, e a interface em série levava
-    52 min. Sem o Qt carregado, não faz nada (os testes do motor nem o importam)."""
-    qtcore = sys.modules.get("PySide6.QtCore")
-    if qtcore is None or qtcore.QCoreApplication.instance() is None:
-        return False
-    qtcore.QCoreApplication.sendPostedEvents(None, qtcore.QEvent.Type.DeferredDelete)
-    return True
-
-
-def pytest_fixture_post_finalizer(fixturedef, request):
-    """Logo depois de cada fixture terminar: a janela que ela fechou some antes da próxima limpeza (a fixture ``app``
-    que volta o tema e as fontes repassava o QSS pela janela fechada, ~1 s por teste)."""
-    _apagar_o_que_o_qt_adiou()
-
-
-def _janelas_do_aplicativo() -> set[int]:
-    """As janelas (widgets sem pai) do aplicativo vivas agora: as do ``sh_analyzer_gui``, não as do próprio Qt (a
-    dica, os menus)."""
-    qtw = sys.modules.get("PySide6.QtWidgets")
-    if qtw is None or qtw.QApplication.instance() is None:
-        return set()
-    return {id(w) for w in qtw.QApplication.topLevelWidgets() if type(w).__module__.startswith("sh_analyzer_gui")}
-
-
-@pytest.fixture(autouse=True)
-def _apagar_os_widgets_do_teste():
-    """No fim de cada teste, o que sobrou, e os ciclos entre o Python e os widgets (sem o ``gc``, sobram alguns). E
-    acusa a janela que o teste abriu e não mandou apagar (``deleteLater`` ou ``qtbot.addWidget``): uma esquecida
-    deixava a interface 20 vezes mais lenta para todos os testes seguintes do mesmo processo."""
-    antes = _janelas_do_aplicativo()
-    yield
-    if not _apagar_o_que_o_qt_adiou():
-        return
-    # O gc só quando sobra uma janela (um ciclo entre o Python e ela a segura): no meio da suíte, com o heap cheio, o
-    # gc.collect() de todo teste custava ~0,2 s, e os ciclos sem janela o gc automático junta sozinho.
-    sobraram = _janelas_do_aplicativo() - antes
-    if sobraram:
-        gc.collect()
-        _apagar_o_que_o_qt_adiou()
-    qtw = sys.modules["PySide6.QtWidgets"]
-    sobraram = [w for w in qtw.QApplication.topLevelWidgets()
-                if type(w).__module__.startswith("sh_analyzer_gui") and id(w) not in antes] if sobraram else []
-    if sobraram:
-        nomes = ", ".join(sorted({type(w).__name__ for w in sobraram}))
-        for w in sobraram:          # o teste falha, mas os seguintes não pagam por ele
-            w.close()
-            w.deleteLater()
-        _apagar_o_que_o_qt_adiou()
-        pytest.fail(f"o teste deixou {len(sobraram)} janela(s) viva(s): {nomes}. Feche-a(s) com deleteLater() "
-                    "(ou registre com qtbot.addWidget)", pytrace=False)
-
-
-@pytest.fixture
-def config_limpa(tmp_path, monkeypatch):
-    """Uma pasta de configuração da interface só deste teste (``sh_analyzer_gui.configuracao``), com os primeiros
-    passos já vistos (o cartão não aparece por cima das vistas; o teste dele apaga a marca)."""
-    pasta = tmp_path / "config"
-    pasta.mkdir(exist_ok=True)
-    (pasta / "SH-Analyzer.ini").write_text("[ajuda]\nprimeiros_passos=vistos\n", encoding="utf-8")
-    monkeypatch.setenv("SH_ANALYZER_CONFIG", str(pasta))
-    return pasta
 
 
 @pytest.fixture

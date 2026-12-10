@@ -48,7 +48,7 @@ scripts/
   benchmarks/             as medidas que decidiram o motor de gráficos da interface (docs/gui-plan.md, seção 6.2)
   sh_placa/               a BeagleBone vista do computador, sem Qt: o cliente do agente, o diagnóstico, o simulador
   ci.sh                   o que a CI roda, igual na sua máquina (seção 7.1)
-tests/                    pytest (seção 7)
+tests/                    pytest, uma pasta por pacote (seção 7)
 report/gerar_figuras.py   figuras do relatório/artigo (estilo único, PDF vetorial + macros siunitx);
                           importa o pacote, mas não faz parte dele (receita na seção 8)
 report/figures/           saída do script acima (gerada, fora do git)
@@ -183,11 +183,11 @@ log.warning("--welch sem filtro")  # aviso → stderr, o handler põe "Aviso: " 
 
 * Não escreva `"Aviso: "` na mensagem.
 * Só `cli_*.main` chama `registro.configurar_logging_cli()`. Usado como biblioteca (notebook, teste), o pacote fica **silencioso** até você configurar o `logging` como quiser.
-* Testes capturam avisos com `caplog` (ver `tests/test_sonda.py`).
+* Testes capturam avisos com `caplog` (ver `tests/motor/test_sonda.py`).
 
 ### 4.3 Dependências pesadas: importadas só quando usadas
 
-Cada comando carrega só o que usa. Antes desta regra, `adc_tool.py --help` levava 2,5 s, quase tudo para importar o SciPy; hoje leva 0,4 s, e o `info`, a conversão, o HDF5 e a análise sem espectro não carregam nem o SciPy nem o matplotlib. `tests/test_analise_pesquisa.py` confere isso num processo limpo, comando a comando.
+Cada comando carrega só o que usa. Antes desta regra, `adc_tool.py --help` levava 2,5 s, quase tudo para importar o SciPy; hoje leva 0,4 s, e o `info`, a conversão, o HDF5 e a análise sem espectro não carregam nem o SciPy nem o matplotlib. `tests/motor/test_analise_pesquisa.py` confere isso num processo limpo, comando a comando.
 
 * **SciPy:** nunca no topo de um módulo (`tests/test_arquitetura.py` confere). Cada função importa a parte que usa, na primeira linha que precisa dela: `from scipy.signal import butter, sosfiltfilt  # sob demanda`. O Python guarda o módulo depois da primeira importação, então chamar a função de novo não custa nada.
 * `matplotlib`: só em `plotagem.py` (topo) e dentro de `escrita_perfil.gerar_grafico` (para `--plot`). `modos` importa `plotagem` **dentro** de `executar_plotagem`, e só quando vai desenhar (há `-o` ou uma tela, e não há `--sem-grafico`).
@@ -198,7 +198,7 @@ Cada comando carrega só o que usa. Antes desta regra, `adc_tool.py --help` leva
 
 ### 4.4 Constantes que o firmware também tem
 
-`ADS8688_MAX_CANAIS`, `GRANDEZA_*`, tamanho/versão/layout do cabeçalho existem em C **e** em Python, sem arquivo compartilhado. `tests/test_contrato_firmware.py` lê `firmware/ler_adc.c` (e `memoria_pru.h`, se presente) e confere valores e o **layout campo a campo** da `struct cabecalho_arquivo_campos` contra `cabecalho._FORMATO_CABECALHO_V2`. Mudou o cabeçalho de um lado → o teste falha até o outro acompanhar.
+`ADS8688_MAX_CANAIS`, `GRANDEZA_*`, tamanho/versão/layout do cabeçalho existem em C **e** em Python, sem arquivo compartilhado. `tests/firmware/test_contrato_firmware.py` lê `firmware/ler_adc.c` (e `memoria_pru.h`, se presente) e confere valores e o **layout campo a campo** da `struct cabecalho_arquivo_campos` contra `cabecalho._FORMATO_CABECALHO_V2`. Mudou o cabeçalho de um lado → o teste falha até o outro acompanhar.
 
 ### 4.5 Estilo
 
@@ -243,11 +243,26 @@ O caminho quente é tudo que toca **todas** as amostras de uma captura (dezenas 
 uv run --extra dev pytest                 # tudo: 1128 testes (~3 min)
 uv run --extra dev pytest -m "not e2e"    # rápido: 934 testes (~1 min) — use no dia a dia
 uv run --extra dev pytest -m e2e          # só ponta a ponta: 194 testes (a maior parte do tempo)
-uv run --extra dev pytest -n0 tests/test_dsp.py::TestFiltros   # um teste só, sem paralelismo (pdb/breakpoint)
+uv run --extra dev pytest -n0 tests/motor/test_dsp.py::TestFiltros   # um teste só, sem paralelismo (pdb/breakpoint)
 uv run --extra dev pytest --cov=scripts/supraharmonicos --cov-report=term-missing   # cobertura do motor (~90 %)
 scripts/ci.sh cobertura                   # a do motor, da interface e do sh_placa ([tool.coverage] do pyproject.toml)
 uv run --extra dev ruff check .
 ```
+
+Os testes ficam numa **pasta por pacote** (EST-09 do `docs/master-plan.md`):
+
+| Pasta | O que testa |
+|---|---|
+| `tests/motor/` | o `supraharmonicos` (a biblioteca e as CLIs) |
+| `tests/placa/` | o `sh_placa` e o agente (`firmware/agente/`) |
+| `tests/dados/` | os `dados/` da interface, sem o Qt (o projeto, a figura, a cadeia, os espectros) |
+| `tests/gui/` | a interface, com o Qt e sem tela; sem o PySide6, nada daqui é coletado (`tests/conftest.py`) |
+| `tests/firmware/` | o `ler_adc.c` no computador, o assembly da PRU, o contrato C ↔ Python e os scripts de coleta |
+| `tests/e2e/` | o perfil de sonda de ponta a ponta |
+| `tests/apoio/` | o que os testes importam: as capturas sintéticas, a PRU e o `ler_adc` falsos, o servidor SSH, os diálogos falsos, o mouse e o que os testes com o Qt precisam em volta de cada um (`qt_dos_testes.py`) |
+| `tests/` (a raiz) | o repositório inteiro: a arquitetura, as dependências, o empacotamento, a marca, as figuras do relatório e os benchmarks |
+
+As pastas estão no `pythonpath` do pytest (`pyproject.toml`): um teste importa um falso pelo nome (`from capturas_sinteticas import escrever_bin`), e por isso dois arquivos não podem ter o mesmo nome. Um teste novo da interface que não precisa do Qt vai em `tests/dados/`: ele roda também no job sem o Qt.
 
 A suíte roda **em paralelo** (`pytest-xdist`, `-n auto --dist worksteal` em `pyproject.toml`): um processo por núcleo; o tempo cai de ~6 min para ~1 min 15 s (i7 de 4 núcleos/8 threads; ~1 min 40 s antes de o SciPy passar a ser importado sob demanda, porque cada processo o carregava na largada). Por isso cada teste precisa ser independente: nada de estado em arquivo fora do `tmp_path`, nem de ordem entre testes. Para onde vai o tempo que sobra:
 
@@ -351,11 +366,11 @@ Quando acrescentar um teste: prefira `main([...])` no mesmo processo (fixture `c
 | `test_scripts_shell.py` (o `coletar.sh`) | os modos em lote numa pasta de firmware falsa (o `coletar.sh` e `coleta/` copiados, `sudo` e `ler_adc` falsos): o `bancada` (as partes do T7, `--grade`, `--spi`, `--limite`, `--validar`, as recusas de firmware antigo, a pausa sem terminal, `--continuar`, a queda do ssh) e o `calibrar` (as 17 quadradas × 2 taxas × 2 faixas, `--referencia` e a corrente, as opções e o `--continuar` com as opções da coleta, as recusas); com um `ler_adc` falso que grava `.bin` de verdade, o `conferir` (nível, offset, a faixa sugerida, o sinal errado na entrada, o ADC mudo, a saturação), o `aliasing` (a faixa automática, as 3 taxas sem `--forcar-taxa`, as opções e o `--continuar` com as opções da coleta), o `ruido` (o curto e as 3 faixas) e o `teto` (a estimativa pela folga, a varredura de 1 tick, a confirmação longa e a taxa de trabalho); a ajuda de cada modo |
 | `e2e/test_perfil_sonda_e2e.py` | fluxo completo (o perfil base e a correção principal por subprocess nas entradas reais; o resto com `main()` no mesmo processo): calibração → perfil → correção (inclui as 7 correções da auditoria) |
 
-**Testando um script de shell.** `tests/ler_adc_falso.py` imita a linha de comando do `ler_adc` e grava um `.bin` v5 sintético (aceita `--faixa-adc`; `cab_v1` a `cab_v4` imitam firmware antigo e `atrasada`/`sobrescrita`/`preambulo` gravam contadores de integridade não nulos); o arquivo `cenario` (uma diretiva por chamada: `ok`, `sat_sonda`, `falha`, `truncar`, `travar`, ...) faz cada captura falhar de um jeito específico. É assim que se testa o tratamento de erros do `coletar.sh sonda` sem a BeagleBone.
+**Testando um script de shell.** `tests/apoio/ler_adc_falso.py` imita a linha de comando do `ler_adc` e grava um `.bin` v5 sintético (aceita `--faixa-adc`; `cab_v1` a `cab_v4` imitam firmware antigo e `atrasada`/`sobrescrita`/`preambulo` gravam contadores de integridade não nulos); o arquivo `cenario` (uma diretiva por chamada: `ok`, `sat_sonda`, `falha`, `truncar`, `travar`, ...) faz cada captura falhar de um jeito específico. É assim que se testa o tratamento de erros do `coletar.sh sonda` sem a BeagleBone.
 
 **A suíte é paralela** (`-n auto` no `pyproject.toml`, a interface também: cada processo do xdist abre o seu Qt) e cabe em poucos minutos. Para que continue assim: (1) **uma janela aberta pelo teste é apagada no fim**, com `deleteLater()` na fixture ou registrada com `qtbot.addWidget`: o `conftest.py` apaga de verdade o que foi mandado apagar e acusa a janela do aplicativo que ficou viva (uma esquecida deixava os testes seguintes do mesmo processo 20 vezes mais lentos, e a interface em série chegou a 52 min); (2) **um sinal sintético com muitos harmônicos sai de uma transformada**, não da soma termo a termo: `serie_harmonica` (chirp-z em blocos, em `capturas_sinteticas.py`) nos instantes de uma captura, uma `irfft` para um período; (3) um teste que passa de ~5 s no `--durations` merece uma olhada.
 
-**Escrevendo um teste novo.** `tests/capturas_sinteticas.py` monta `.bin` v1 a v6 a partir de sinais em Volts (`escrever_bin`; `faixas_adc_total_v=(20.48, 5.12)` dá cabeçalho v3 e codifica cada canal na sua faixa; `versao=4` com `integridade=` e `atrasos_cs=` preenche os campos v4; `versao=5` com `versao_firmware=` e `taxa_medida_hz=`, os da v5; `versao=6` com `grade=(folga, atraso, ciclos_rebase, protocolo)` e `blocos=`, os da v6; `amostras_por_buffer=` encolhe o bloco para uma captura curta ter trocas de buffer; os ticks saem de `200 MHz ÷ fs_total`, como no `ler_adc`), uma sonda de resposta conhecida (`planta_h`) e pastas de calibração (`criar_pasta_calibracao`). A fixture `cli` (em `conftest.py`) roda `main([...])` no mesmo processo e devolve `(código, stdout, stderr)`. Nenhum teste precisa de hardware.
+**Escrevendo um teste novo.** `tests/apoio/capturas_sinteticas.py` monta `.bin` v1 a v6 a partir de sinais em Volts (`escrever_bin`; `faixas_adc_total_v=(20.48, 5.12)` dá cabeçalho v3 e codifica cada canal na sua faixa; `versao=4` com `integridade=` e `atrasos_cs=` preenche os campos v4; `versao=5` com `versao_firmware=` e `taxa_medida_hz=`, os da v5; `versao=6` com `grade=(folga, atraso, ciclos_rebase, protocolo)` e `blocos=`, os da v6; `amostras_por_buffer=` encolhe o bloco para uma captura curta ter trocas de buffer; os ticks saem de `200 MHz ÷ fs_total`, como no `ler_adc`), uma sonda de resposta conhecida (`planta_h`) e pastas de calibração (`criar_pasta_calibracao`). A fixture `cli` (em `conftest.py`) roda `main([...])` no mesmo processo e devolve `(código, stdout, stderr)`. Nenhum teste precisa de hardware.
 
 **Mudança de comportamento intencional?** Teste que valida comportamento *antigo* deve ser atualizado no mesmo PR, com a razão no commit.
 
@@ -368,7 +383,7 @@ scripts/ci.sh                 # tudo: o firmware, a suíte inteira em 3.13 (com 
 scripts/ci.sh rapido          # ruff + pytest -m "not e2e" sem o Qt (3.13) + firmware: antes de cada commit
 scripts/ci.sh testes 3.14     # uma versão do Python, sem o Qt: o motor, o sh_placa e o agente (o resto vai ao pytest)
 scripts/ci.sh firmware        # gcc -Werror no ler_adc.c + shellcheck
-scripts/ci.sh interface       # os testes da interface gráfica (tests/test_gui_*.py e test_interface.py, sem tela)
+scripts/ci.sh interface       # os testes da interface gráfica (tests/gui/ e tests/dados/, sem tela)
 scripts/ci.sh interface 1/2   # só a primeira metade deles (--parte K/N: um teste para cada parte, em rodízio)
 scripts/ci.sh complexidade    # a catraca: as funções acima de 10 (o C901) não passam de MAXIMO_DE_COMPLEXAS, nenhuma de 30
 scripts/ci.sh instaveis 5     # a interface 5 vezes com os testes em quarentena: a taxa de falha de cada teste
@@ -426,8 +441,8 @@ Precisa do `uv` (ele baixa sozinho o Python 3.14 e o `shellcheck`) e do `gcc`. S
 `.github/workflows/ci.yml` tem três jobs (cinco execuções em paralelo), a cada push na `main` e no `feat/interface` (a interface gráfica até a v0.9) e a cada pull request, num Ubuntu de versão fixa (`ubuntu-24.04`, não `ubuntu-latest`, para que uma troca de imagem não mude as ferramentas sem aviso):
 
 * **testes:** instala o `uv` e roda `scripts/ci.sh testes <versão>` em duas versões do Python: **3.13** (o mínimo declarado em `requires-python` e o dos instaladores) e **3.14** (a mais nova), com o extra `placa` e sem o Qt: o motor, o `sh_placa` e o agente na mesma rodada (os testes da arquitetura conferem num processo novo que a rede e o Qt não vazam para o motor). Os e2e (os scripts de shell e os programas de fora, que rodam igual em qualquer Python) e as ferramentas do `apt` que só eles e o C usam (o `zpaq` e o compilador cruzado do ARM) ficam no 3.13. O `apt` tenta primeiro sem o `apt-get update` (~25 s), que só roda se a lista da imagem não acha os pacotes.
-* **firmware:** `scripts/ci.sh firmware`: compila o `firmware/ler_adc.c` no x86 com `gcc -Wall -Wextra -Werror -fsyntax-only` (pega erros que só apareceriam no `make` da BeagleBone) e passa o `shellcheck` em `firmware/*.sh` e `scripts/*.sh`. O `shellcheck` vem numa **versão fixa** (`shellcheck-py`, pelo `uvx`): o do `apt` do Ubuntu era o 0.9, que acusava um `A && B || C` que o 0.11 local não via, e a CI falhou por isso. O `spi_core.asm` e o `pru_main.c` precisam do `clpru` (proprietário, da TI): ficam de fora, e o simulador `tests/pru_sim.py` cobre a lógica do assembly.
-* **interface:** `scripts/ci.sh interface 1/2` e `2/2`, em dois jobs paralelos (era o mais longo: ~3 min de pytest em 4 núcleos): instala o extra `gui-dev` (PySide6, pyqtgraph e pytest-qt) e as bibliotecas do sistema que o Qt usa sem tela (só as que faltam na imagem), e roda os testes da interface (`tests/test_gui_*.py` e `test_interface.py`; os de desempenho só com `--desempenho`), da arquitetura (o motor e a camada de dados sem o Qt) e da marca. Os outros jobs não instalam o Qt: o motor não depende dele.
+* **firmware:** `scripts/ci.sh firmware`: compila o `firmware/ler_adc.c` no x86 com `gcc -Wall -Wextra -Werror -fsyntax-only` (pega erros que só apareceriam no `make` da BeagleBone) e passa o `shellcheck` em `firmware/*.sh` e `scripts/*.sh`. O `shellcheck` vem numa **versão fixa** (`shellcheck-py`, pelo `uvx`): o do `apt` do Ubuntu era o 0.9, que acusava um `A && B || C` que o 0.11 local não via, e a CI falhou por isso. O `spi_core.asm` e o `pru_main.c` precisam do `clpru` (proprietário, da TI): ficam de fora, e o simulador `tests/apoio/pru_sim.py` cobre a lógica do assembly.
+* **interface:** `scripts/ci.sh interface 1/2` e `2/2`, em dois jobs paralelos (era o mais longo: ~3 min de pytest em 4 núcleos): instala o extra `gui-dev` (PySide6, pyqtgraph e pytest-qt) e as bibliotecas do sistema que o Qt usa sem tela (só as que faltam na imagem), e roda os testes da interface (`tests/gui/` e `tests/dados/`; os de desempenho só com `--desempenho`), da arquitetura (o motor e a camada de dados sem o Qt) e da marca. Os outros jobs não instalam o Qt: o motor não depende dele.
 
 Para o CI *impedir* um merge que quebra algo, o resultado precisa ser exigido nas configurações do repositório (**Settings → Rules → Rulesets** ou **Branches → Branch protection rule**, na branch `main`): marcar *Require a pull request before merging* e *Require status checks to pass before merging*, e escolher os checks `testes (Python 3.10)`, `testes (Python 3.13)` e `firmware (C do ARM e scripts de shell)` (eles só aparecem na lista depois da primeira execução do workflow).
 
@@ -441,19 +456,19 @@ Os testes não precisam de hardware nem de arquivos `.bin` do repositório (`*.b
 
 **Novo tipo de perfil de sonda** (ex.: `polinomio`/`tabela` para temperatura — hoje não implementado). Em `sonda.py`: acrescente o tipo em `TIPOS_PERFIL_SUPORTADOS`, valide os campos em `carregar_perfil_sonda`, trate-o em `PerfilSonda.ganho_em`, e decida em `contexto.aplicar_correcao_sondas` a quais grandezas se aplica. Teste em `test_sonda.py`.
 
-**Novo campo no cabeçalho do `.bin`.** Firmware (`ler_adc.c`: struct + `CABECALHO_VERSAO`) → um `Campo` na tabela de `formato_shan.py` (uma versão nova é uma entrada a mais em `LEIAUTES`; os `_FORMATO_CABECALHO_Vn` saem dela) → `CabecalhoArquivo` e, se for mostrado, uma parte do `RESUMO` em `cabecalho.py` → fixture (`montar_cabecalho` em `tests/capturas_sinteticas.py`) → rode `test_contrato_firmware.py`, que aponta qualquer divergência de layout. Leitores **nunca** assumem a versão mais nova: o formato antigo continua suportado.
+**Novo campo no cabeçalho do `.bin`.** Firmware (`ler_adc.c`: struct + `CABECALHO_VERSAO`) → um `Campo` na tabela de `formato_shan.py` (uma versão nova é uma entrada a mais em `LEIAUTES`; os `_FORMATO_CABECALHO_Vn` saem dela) → `CabecalhoArquivo` e, se for mostrado, uma parte do `RESUMO` em `cabecalho.py` → fixture (`montar_cabecalho` em `tests/apoio/capturas_sinteticas.py`) → rode `test_contrato_firmware.py`, que aponta qualquer divergência de layout. Leitores **nunca** assumem a versão mais nova: o formato antigo continua suportado.
 
 **Novo script executável** (qualquer `.py` com `if __name__ == "__main__"`). Primeira linha `#!/usr/bin/env -S uv run --script`, logo abaixo o bloco PEP 723 (`# /// script` ... `# ///`) com as dependências e `chmod +x`; o `test_dependencias.py` acusa o que faltar. Assim `uv run arquivo.py` e `./arquivo.py` funcionam sem instalar nada. Se a lógica for de biblioteca, ela vai para o pacote e o script fica fino (como os de `scripts/`).
 
 **Novo módulo.** Escolha a camada pela regra "só importo camadas menores"; registre-o em `CAMADAS` (`tests/test_arquitetura.py`) e na tabela da seção 3; escreva o `"""docstring"""` dizendo de quem depende.
 
-**Nova ferramenta de análise** (como `--harmonicos` ou `--bandas-iec`). O cálculo vai num módulo de camada 1 ou 2, sem I/O nem impressão, com um resultado em dataclass (ver `harmonicos.py`). Em `modos`: uma função `_analisar_x(args, ctx, por_canal_tensao, fs_efetiva, resultados)` que guarda o resultado em `resultados["canais"][canal]["x"]` e imprime o resumo por `log.info`; a validação das flags em `_validar_parametros`. Em `exportacao`: o CSV (`exportar_csv`) e a conversão para o `.mat` (`_para_mat`). Em `cli_adc_tool`: a flag, no grupo "Análise para pesquisa e exportação". Teste com um sinal sintético de resposta conhecida e um teste pela CLI em `tests/test_analise_pesquisa.py`.
+**Nova ferramenta de análise** (como `--harmonicos` ou `--bandas-iec`). O cálculo vai num módulo de camada 1 ou 2, sem I/O nem impressão, com um resultado em dataclass (ver `harmonicos.py`). Em `modos`: uma função `_analisar_x(args, ctx, por_canal_tensao, fs_efetiva, resultados)` que guarda o resultado em `resultados["canais"][canal]["x"]` e imprime o resumo por `log.info`; a validação das flags em `_validar_parametros`. Em `exportacao`: o CSV (`exportar_csv`) e a conversão para o `.mat` (`_para_mat`). Em `cli_adc_tool`: a flag, no grupo "Análise para pesquisa e exportação". Teste com um sinal sintético de resposta conhecida e um teste pela CLI em `tests/motor/test_analise_pesquisa.py`.
 
 **Nova figura do relatório.** Em `report/gerar_figuras.py`, escreva uma função `nome(estilo) -> Resultado` com `@figura("nome", "descrição")`: crie a figura com `estilo.nova_figura(proporcao)`, use as cores de `COR` (o texto sempre em tinta, nunca na cor da série), os rótulos de `estilo.t(...)` (acrescente as chaves em `TEXTOS`, em `pt` e `en`) e formate números com `estilo.num`/`estilo.qty` (vírgula decimal em português). Os dados vêm do projeto (perfis, capturas, pacote), nunca copiados à mão; números que o texto vai citar voltam em `Resultado.macros` e viram `report/figures/nome.tex`. Teste a lógica (ajustes, contas) em `tests/test_relatorio.py`. O script fica fora do pacote de propósito: é código do relatório, não biblioteca, e por isso pode usar matplotlib à vontade (o logging vai pelo logger `supraharmonicos.relatorio`, que herda o formato do console).
 
 **Nova etapa no pipeline de plotagem.** Uma função `_nome_da_etapa` em `modos.py`, chamada na ordem certa em `executar_plotagem`; se mexe no sinal, pense onde ela entra em relação à correção de sonda e ao filtro.
 
-**Novo tipo de vista na interface.** Um `TipoDeVista` em `sh_analyzer_gui/dados/tipos_de_vista.py` (o nome, o ícone, a ajuda, a classe do widget e a das opções, a ação do menu e o desenhista das figuras); a classe do widget herda de `VistaLigada` (ou de `VistaBase`, `areas/analise/vista_base.py`, o contrato comum: o tipo, a barra, as anotações, a imagem e a ajuda). `tests/test_gui_contrato_das_vistas.py` a abre e confere o contrato sem mudança no teste. Uma vista grande vai em partes, como a de tempo (`partes_do_tempo/`: a barra, a interação, os pedidos à cadeia e o desenho, um mixin cada).
+**Novo tipo de vista na interface.** Um `TipoDeVista` em `sh_analyzer_gui/dados/tipos_de_vista.py` (o nome, o ícone, a ajuda, a classe do widget e a das opções, a ação do menu e o desenhista das figuras); a classe do widget herda de `VistaLigada` (ou de `VistaBase`, `areas/analise/vista_base.py`, o contrato comum: o tipo, a barra, as anotações, a imagem e a ajuda). `tests/gui/test_gui_contrato_das_vistas.py` a abre e confere o contrato sem mudança no teste. Uma vista grande vai em partes, como a de tempo (`partes_do_tempo/`: a barra, a interação, os pedidos à cadeia e o desenho, um mixin cada).
 
 **Novo gráfico / backend.** Só em `plotagem.py` (ou `escrita_perfil.gerar_grafico`), com `matplotlib` importado ali.
 

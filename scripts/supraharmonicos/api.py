@@ -16,13 +16,13 @@ Ela não monta ``argparse.Namespace`` nem imprime nada. Abre uma captura com as 
 * os avisos do motor (o que a CLI escreveria no terminal), como dados.
 
 A interface gráfica só fala com o motor por aqui (``tests/test_arquitetura.py`` confere); a CLI continua nas
-funções de sempre, e os testes de paridade (``tests/test_api.py``) conferem que as duas dão os mesmos números.
+funções de sempre, e os testes de paridade (``tests/motor/test_api.py``) conferem que as duas dão os mesmos números.
 
 **A frequência** (o espectro, os picos, o espectrograma, as bandas da IEC 61000-4-7 e os harmônicos): cada conta
 recebe o sinal já na unidade física (``sinal_do_canal``, ou o de um traço com a sua cadeia de transformações), a
 taxa e os parâmetros num dataclass imutável, e devolve o resultado noutro, com os avisos do motor. Os números são os
 do ``adc_tool --fft``, ``--welch``, ``--picos``, ``--agrupar-bandas``, ``--espectrograma``, ``--bandas-iec`` e
-``--harmonicos`` sobre o mesmo trecho (``tests/test_api.py`` confere). As contas longas (o Welch, o espectrograma e as
+``--harmonicos`` sobre o mesmo trecho (``tests/motor/test_api.py`` confere). As contas longas (o Welch, o espectrograma e as
 bandas de uma captura inteira) aceitam ``progresso(fração)`` e ``cancelado()``; cancelada, a conta levanta
 :class:`Cancelado`.
 
