@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -35,6 +36,7 @@ import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -309,8 +311,14 @@ def _usar_o_codigo(codigo: Path) -> None:
         raise RuntimeError(f"o aplicativo veio de {de_onde}, e não de {codigo}")
 
 
+def _fixar_o_disco() -> None:
+    """O espaço livre, escrito na seção Capturar, sempre o mesmo: o do computador muda de uma rodada para a outra."""
+    shutil.disk_usage = lambda _pasta: SimpleNamespace(total=200 << 30, used=100 << 30, free=100 << 30)
+
+
 def _tirar(args: argparse.Namespace) -> int:
     _usar_o_codigo(args.codigo.resolve())
+    _fixar_o_disco()
     inicio = time.monotonic()
     fotografo = Fotografo()
     n = fotografo.fotografar(

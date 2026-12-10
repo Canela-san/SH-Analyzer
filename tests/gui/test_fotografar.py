@@ -1,5 +1,6 @@
 """As fotos da interface sem tela e a comparação delas (QLD-06 do docs/master-plan.md: scripts/fotografar.py)."""
 
+import shutil
 import subprocess
 import sys
 
@@ -114,3 +115,10 @@ def test_o_codigo_pedido_e_o_que_abre(tmp_path):
             text=True,
         )
         assert r.returncode == 1 and any(e in r.stderr for e in esperados), r.stderr
+
+
+def test_o_espaco_livre_do_computador_nao_muda_a_foto(monkeypatch):
+    """Duas rodadas no mesmo dia acusaram 6 fotos: "60 GiB livres" e "59 GiB livres" (10/12/2026)."""
+    monkeypatch.setattr(shutil, "disk_usage", lambda _pasta: pytest.fail("leu o disco do computador"))
+    f._fixar_o_disco()
+    assert shutil.disk_usage("/").free == 100 << 30

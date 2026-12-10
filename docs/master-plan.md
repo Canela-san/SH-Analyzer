@@ -460,7 +460,8 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   guardada no repositório: as letras mudam de um sistema para outro, e 252 imagens pesam 39 MB. O job noturno `fotos`
   fotografa o commit de hoje e o de 24 h atrás na mesma máquina, põe a tabela no resumo e as diferenças, lado a lado, no
   artefato. Uma diferença não derruba o job: mudar a tela costuma ser de propósito. **A primeira conferência foi desta
-  onda:** as 252 fotos da v1.2.0 e as do código refatorado são iguais.
+  onda:** as 252 fotos da v1.2.0 e as da v1.3.5 são iguais, fora o espaço livre do
+  disco em 6 delas (as fotos agora usam um valor fixo).
 
 **QLD-07 — A interface nos três sistemas** · P2 · M
 - **Por quê.** Os testes da interface rodam só no Ubuntu. O Windows e o macOS só constroem o instalador.
@@ -469,7 +470,8 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
 - **Pronto quando.** A jornada verde nos três sistemas a cada push na `main`.
 - **Feito em 10/12/2026** (`f8b0792`): `tests/gui/test_gui_jornada_curta.py`, numa pasta com espaço e acento no nome, e o
   job `jornada` da CI no `windows-2022` e no `macos-15` (versões fixas, as dos instaladores) com o `scripts/ci.sh
-  jornada`. No Linux, ela roda com o resto da interface.
+  jornada`. No Linux, ela roda com o resto da interface. Verde nos três sistemas no primeiro envio (`82bac74`: 12 s no
+  Windows, 22 s no macOS).
 
 **QLD-08 — Os testes instáveis** · P1 · P
 - **Por quê.** O `test_o_pacote_reproduzivel_pela_janela` (`gui-melhorias.md`, seção 8) e os dois corrigidos em
