@@ -29,7 +29,7 @@ from ..areas.analise.medidas import TabelaDeMedidas
 from ..componentes.avisos import ListaDeAvisos
 from ..componentes.painel import PainelComAbas, TituloDoPainel, TrilhoDoPainel, botao_de_icone
 from ..componentes.painel_solto import EstadoDoPainel, PainelFixavel
-from ..componentes.tarefas import ListaDeTarefas
+from ..componentes.tarefas import PainelDeTarefas
 from ..configuracao import gravar, ler_texto
 from ..tema.icones import IconeDoTema
 from .constantes import (
@@ -224,8 +224,9 @@ class PaineisDaJanela:
         self.tabela_de_medidas = TabelaDeMedidas()
         self.tabela_de_medidas.medidasMostradas.connect(self._abrir_o_painel_de_baixo_sozinho)
         painel.addTab(self.tabela_de_medidas, self.tr("Medidas"))
-        self.lista_de_tarefas = ListaDeTarefas(self.tarefas)
-        painel.addTab(self.lista_de_tarefas, self.tr("Tarefas"))
+        tarefas = PainelDeTarefas(self.tarefas, self.memoria)
+        self.lista_de_tarefas = tarefas.lista
+        painel.addTab(tarefas, self.tr("Tarefas"))
         self.lista_de_tarefas.contagemMudou.connect(self._contagem_de_tarefas)
         self.avisos = ListaDeAvisos()
         painel.addTab(self.avisos, self.tr("Avisos"))

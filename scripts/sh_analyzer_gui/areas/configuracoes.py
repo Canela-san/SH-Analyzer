@@ -1059,17 +1059,21 @@ class DialogoDeConfiguracoes(AparecerEsmaecendo, QDialog):
             "piramides": self.tr("Os resumos das capturas que deixam a navegação imediata."),
             "materializacoes": self.tr("Os traços com transformações, calculados na captura inteira."),
             "pacotes": self.tr("As capturas extraídas dos pacotes .zpaq.tar abertos."),
+            "resultados": self.tr("Os espectros e as análises já calculados: voltar a um deles é imediato."),
         }
         rotulos = {
             "piramides": self.tr("Pirâmides"),
             "materializacoes": self.tr("Traços transformados"),
             "pacotes": self.tr("Pacotes extraídos"),
+            "resultados": self.tr("Resultados das vistas"),
         }
         self.usos: dict[str, QLabel] = {}
         self.limites: dict[str, QSpinBox] = {}
         self.botoes_de_limpar: dict[str, Botao] = {}
-        formulario.grupo()
-        for nome in preferencias.CACHES:
+        formulario.grupo(self.tr("No disco"))
+        for nome in (*preferencias.CACHES, "resultados"):
+            if nome == "resultados":
+                formulario.grupo(self.tr("Na memória"))
             limite = QSpinBox()
             limite.setObjectName(f"limite_{nome}")
             limite.setRange(max(1, -(-preferencias.LIMITE_MINIMO_BYTES // GIB)), LIMITE_MAXIMO_GIB)
@@ -1155,7 +1159,7 @@ class DialogoDeConfiguracoes(AparecerEsmaecendo, QDialog):
         }[nome]
 
     def _limpar(self, nome: str) -> None:
-        liberados = self._servico(nome).limpar_cache()
+        liberados = self.janela.memoria.limpar() if nome == "resultados" else self._servico(nome).limpar_cache()
         self._mostrar_usos()
         Toast.mostrar(self, self.tr("{} liberados").format(formatar_bytes(liberados)), "sucesso")
 
@@ -1163,7 +1167,8 @@ class DialogoDeConfiguracoes(AparecerEsmaecendo, QDialog):
         if not self.montada("cache"):  # a pasta mudou por outra página: a do cache lê o tamanho quando aparecer
             return
         for nome, rotulo in self.usos.items():
-            rotulo.setText(self.tr("em uso: {}").format(formatar_bytes(self._servico(nome).cache.tamanho_bytes)))
+            ocupado = self.janela.memoria.ocupado if nome == "resultados" else self._servico(nome).cache.tamanho_bytes
+            rotulo.setText(self.tr("em uso: {}").format(formatar_bytes(ocupado)))
 
     def _pagina_atualizacoes(self) -> QWidget:
         """O aviso de versão nova (``servicos/versao_nova.py``): ligar ou desligar, e procurar agora."""

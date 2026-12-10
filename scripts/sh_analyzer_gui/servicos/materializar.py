@@ -26,13 +26,16 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+import supraharmonicos.api as api
 from PySide6.QtCore import QObject, Signal
 
 from ..dados import materializacao as mat
 from ..dados.avisos import avisos_do_traco
 from ..dados.cadeia import Cadeia, ContextoDaCadeia
 from ..dados.captura import Aviso, Fonte
+from ..dados.mapeados import soltar_paginas
 from ..dados.piramide import Piramide, construir
+from ..dados.receita import ReceitaDoTraco
 from ..modelo.objetos import FonteDoProjeto
 from .tarefas import GerenciadorDeTarefas, Tarefa
 
@@ -153,6 +156,23 @@ class ServicoDeMaterializacao(QObject):
             fonte.canal(numero), self._medias.get((fonte.id, numero)), self._carregar, captura=fonte.fonte.captura
         )
 
+    def identidade(self, fonte: FonteDoProjeto, receita: ReceitaDoTraco) -> Hashable:
+        """O que os valores de um traço são, pelo conteúdo: a captura, o canal, a cadeia (com os perfis e a média), o
+        ganho e o offset, e se a transformação da captura inteira já está pronta. É a chave dos resultados guardados
+        (``servicos/memoria.py``): vale entre vistas, projetos e reaberturas. Com um perfil que não abre, uma chave que
+        nunca se repete (a conta diz o erro)."""
+        r, origem = receita, fonte.fonte
+        assert origem is not None  # um traço de captura ausente não é calculado
+        if r.cadeia.ligadas:
+            try:
+                chave = mat.chave_da_materializacao(origem.chave, r.canal, r.cadeia, self.contexto(fonte, r.canal))
+            except api.ErroSHAN:
+                return object()
+        else:
+            chave = origem.chave
+        estado = self._estados.get((fonte.id, r.canal, Cadeia(r.cadeia.ligadas)))
+        return chave, r.canal, r.ganho, r.offset, estado is not None and estado.pronta is not None
+
     def media_conhecida(self, fonte: FonteDoProjeto, numero: int) -> float | None:
         return self._medias.get((fonte.id, numero))
 
@@ -242,17 +262,20 @@ class ServicoDeMaterializacao(QObject):
             def parcial(amostras, piramide):
                 estado._parcial_novo = (amostras, piramide)
 
-            return _materializar(
-                cache,
-                origem,
-                numero,
-                cadeia,
-                carregar,
-                media,
-                progresso=progresso,
-                cancelado=cancelado,
-                parcial=parcial,
-            )
+            try:
+                return _materializar(
+                    cache,
+                    origem,
+                    numero,
+                    cadeia,
+                    carregar,
+                    media,
+                    progresso=progresso,
+                    cancelado=cancelado,
+                    parcial=parcial,
+                )
+            finally:
+                soltar_paginas(origem.captura.amostras)
 
         estado.tarefa = self.tarefas.iniciar(
             self.tr("Transformar {} (canal {}: {})").format(fonte.nome, numero, cadeia.resumo()),

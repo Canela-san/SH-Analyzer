@@ -227,7 +227,7 @@ class VistaDeInstrumento(VistaLigada):
             )
             unidade = r.unidade_de(canal.unidade)
             lista.append((t.nome, r.cor, unidade, trecho, traco.receita.deslocamento_s - r.deslocamento_s))
-            chave.append((id(t), r.fonte, r.canal, r.cadeia, r.ganho, r.offset, r.deslocamento_s, pronta is not None))
+            chave.append((self.materializacoes.identidade(fonte, r), r.deslocamento_s))
         return tuple(chave), lista
 
     def _conta_com(self, trecho, extra, progresso, cancelado):

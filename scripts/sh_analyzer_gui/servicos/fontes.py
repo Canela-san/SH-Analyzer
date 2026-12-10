@@ -18,6 +18,7 @@ from PySide6.QtCore import QObject
 from supraharmonicos.api import conferir_integridade
 
 from ..dados.cache import CacheDePiramides
+from ..dados.mapeados import soltar_paginas
 from ..dados.piramide import threads_da_construcao
 from ..modelo.objetos import FonteDoProjeto, Projeto
 from .tarefas import GerenciadorDeTarefas, Tarefa
@@ -130,7 +131,10 @@ class ServicoDeFontes(QObject):
         captura = fonte.fonte.captura
 
         def conferir(progresso, cancelado):
-            return conferir_integridade(captura, progresso=progresso, cancelado=cancelado)
+            try:
+                return conferir_integridade(captura, progresso=progresso, cancelado=cancelado)
+            finally:
+                soltar_paginas(captura.amostras)  # a captura inteira acabou de ser lida duas vezes
 
         fonte.definir_integridade("conferindo")
         self._iniciar(fonte, self.tr("Conferir o CRC de {}").format(fonte.nome), conferir, self._conferencia_terminou)

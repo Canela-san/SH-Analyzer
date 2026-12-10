@@ -28,6 +28,7 @@ import os
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from functools import partial
 
 import numpy as np
 from supraharmonicos.api import Cancelado
@@ -139,6 +140,27 @@ def _vetor_validado(amostras: np.ndarray | Sequence, n_canais: int, amostras_por
     return dados
 
 
+def _nivel_zero(
+    dados: np.ndarray, n_canais: int, base_min: list[np.ndarray], base_max: list[np.ndarray], inicio: int, fim: int
+) -> None:
+    """Escreve em ``base_min`` e ``base_max`` o nível 0 das amostras ``[inicio, fim)`` de cada canal (``inicio`` no começo
+    de um bloco), aos pedaços que cabem no cache do processador: o mínimo e o máximo leem a memória uma vez só."""
+    flutuante = np.issubdtype(dados.dtype, np.floating)
+    for a in range(inicio, fim, AMOSTRAS_NO_CACHE):
+        b = min(a + AMOSTRAS_NO_CACHE, fim)
+        quadros = np.asarray(dados[a * n_canais : b * n_canais]).reshape(-1, n_canais)
+        primeiro, cheios = a // BLOCO_BASE, (b - a) // BLOCO_BASE * BLOCO_BASE
+        for c in range(n_canais):
+            canal = np.ascontiguousarray(quadros[:, c])
+            if cheios:
+                mn, mx = _reduzir(canal[:cheios].reshape(-1, BLOCO_BASE), flutuante)
+                base_min[c][primeiro : primeiro + len(mn)] = mn
+                base_max[c][primeiro : primeiro + len(mx)] = mx
+            if cheios < len(canal):  # o bloco final incompleto (só no fim do sinal)
+                mn, mx = _reduzir(canal[cheios:].reshape(1, -1), flutuante)
+                base_min[c][-1], base_max[c][-1] = mn[0], mx[0]
+
+
 def construir(
     amostras: np.ndarray | Sequence,
     n_canais: int = 1,
@@ -172,23 +194,7 @@ def construir(
     base_min = [np.empty(n_blocos, dtype) for _ in range(n_canais)]
     base_max = [np.empty(n_blocos, dtype) for _ in range(n_canais)]
 
-    def fazer(inicio: int, fim: int) -> None:
-        """O nível 0 das amostras ``[inicio, fim)`` de cada canal (``inicio`` no começo de um bloco), aos pedaços que
-        cabem no cache do processador: o mínimo e o máximo leem a memória uma vez só."""
-        for a in range(inicio, fim, AMOSTRAS_NO_CACHE):
-            b = min(a + AMOSTRAS_NO_CACHE, fim)
-            quadros = np.asarray(dados[a * n_canais : b * n_canais]).reshape(-1, n_canais)
-            primeiro, cheios = a // BLOCO_BASE, (b - a) // BLOCO_BASE * BLOCO_BASE
-            for c in range(n_canais):
-                canal = np.ascontiguousarray(quadros[:, c])
-                if cheios:
-                    mn, mx = _reduzir(canal[:cheios].reshape(-1, BLOCO_BASE), flutuante)
-                    base_min[c][primeiro : primeiro + len(mn)] = mn
-                    base_max[c][primeiro : primeiro + len(mx)] = mx
-                if cheios < len(canal):  # o bloco final incompleto (só no fim do sinal)
-                    mn, mx = _reduzir(canal[cheios:].reshape(1, -1), flutuante)
-                    base_min[c][-1], base_max[c][-1] = mn[0], mx[0]
-
+    fazer = partial(_nivel_zero, dados, n_canais, base_min, base_max)
     with ThreadPoolExecutor(MAXIMO_DE_THREADS, thread_name_prefix="piramide") as pool:
         for inicio in range(0, n, amostras_por_leitura):
             if cancelado is not None and cancelado():

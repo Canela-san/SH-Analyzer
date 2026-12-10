@@ -138,8 +138,9 @@ class PaletaDaJanela:
         return dialogo
 
     def aplicar_cache(self: JanelaPrincipal) -> None:
-        """A pasta e os limites do cache das configurações, nos três serviços (o limite menor apaga na hora os
-        menos usados, nunca o que está aberto)."""
+        """A pasta e os limites do cache das configurações, nos três serviços, e o teto dos resultados na memória (o
+        limite menor apaga na hora os menos usados, nunca o que está aberto)."""
+        self.memoria.orcamento = preferencias.limite("resultados")
         self.servico_de_fontes.definir_cache(preferencias.pasta_do_cache("piramides"), preferencias.limite("piramides"))
         self.materializacoes.definir_cache(
             preferencias.pasta_do_cache("materializacoes"), preferencias.limite("materializacoes")

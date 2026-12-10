@@ -15,6 +15,7 @@ from shiboken6 import isValid
 
 from ....componentes.esqueleto import EsqueletoAdiado
 from ....dados import espectros as esp
+from ....dados.mapeados import soltar_paginas
 from .comuns import AMOSTRAS_PARA_MOSTRAR_A_TAREFA, ResultadoDoTraco
 
 if TYPE_CHECKING:
@@ -114,6 +115,7 @@ class PedidosDaVistaDeEspectro:
             pedidos.append(
                 (
                     traco,
+                    self.materializacoes.identidade(fonte, r),
                     r.unidade_de(canal.unidade),
                     esp.TrechoDoTraco(fonte.fonte.captura, r.canal, r.cadeia, contexto, a, b, r.ganho, pronta),
                 )
@@ -132,18 +134,18 @@ class PedidosDaVistaDeEspectro:
         o = self.opcoes
         parametros = o.parametros
         itens = []
-        for traco, unidade, trecho in pedidos:
-            r = traco.receita
-            chave = (id(traco), r.fonte, r.canal, r.cadeia, r.ganho, trecho.inicio, trecho.fim, parametros)
+        for traco, identidade, unidade, trecho in pedidos:
+            chave = ("espectro", identidade, trecho.inicio, trecho.fim, parametros)
             itens.append((traco, unidade, trecho, chave, (chave, o.escala, self._n_picos(), o.harmonicos)))
-        faltam = [item for item in itens if item[4] not in self._desenhos]
+        faltam = [item for item in itens if item[3] not in self.memoria or item[4] not in self.memoria]
         if not faltam:
             if self._esqueleto is not None:
                 self._esqueleto.terminar()  # a conta de antes, cancelada, não vai terminar
             self._mostrar_resultados(o, itens, {}, {}, {})
             return
-        prontos = dict(self._espectros)
+        prontos = {item[3]: self.memoria.obter(item[3]) for item in faltam}
         n_picos = self._n_picos()
+        grande = sum(item[2].n_amostras for item in faltam) > AMOSTRAS_PARA_MOSTRAR_A_TAREFA
 
         def calcular(progresso, cancelado):
             espectros, desenhos, falhas = {}, {}, {}
@@ -167,9 +169,10 @@ class PedidosDaVistaDeEspectro:
                         continue
                     espectros[chave] = espectro
                 desenhos[chave_do_desenho] = esp.preparar_desenho(espectro, o.escala, n_picos, o.harmonicos)
+                if grande:
+                    soltar_paginas(trecho.captura.amostras)
             return o, itens, espectros, desenhos, falhas
 
-        grande = sum(item[2].n_amostras for item in faltam) > AMOSTRAS_PARA_MOSTRAR_A_TAREFA
         self._tarefa = self.tarefas.iniciar(
             self.tr("Espectro de {}").format(self.vista.nome),
             calcular,
@@ -194,24 +197,17 @@ class PedidosDaVistaDeEspectro:
             self.info.setText(tarefa.erro)
 
     def _mostrar_resultados(self: VistaDeEspectro, opcoes, itens, espectros, desenhos, falhas) -> None:
-        """Junta o que acabou de ser calculado ao que já estava, guarda só o que os trechos de agora usam (um
-        espectro de 6 M bins tem ~100 MB) e desenha."""
-        todos_os_espectros = {**self._espectros, **espectros}
-        todos_os_desenhos = {**self._desenhos, **desenhos}
-        self._espectros = {item[3]: todos_os_espectros[item[3]] for item in itens if item[3] in todos_os_espectros}
-        self._desenhos = {item[4]: todos_os_desenhos[item[4]] for item in itens if item[4] in todos_os_desenhos}
+        """Guarda o que acabou de ser calculado (um espectro de 6 M bins tem ~100 MB: ``servicos/memoria.py`` cuida do
+        teto), marca o que está à vista e desenha."""
+        self.memoria.usar(id(self), [chave for item in itens for chave in item[3:5]])
+        for chave, valor in (*espectros.items(), *desenhos.items()):
+            self.memoria.guardar(chave, valor)
         resultados = []
         for traco, unidade, trecho, chave, chave_do_desenho in itens:
-            if chave_do_desenho in self._desenhos:
-                resultados.append(
-                    ResultadoDoTraco(
-                        traco,
-                        self._espectros.get(chave),
-                        self._desenhos[chave_do_desenho],
-                        unidade=unidade,
-                        trecho=trecho,
-                    )
-                )
+            desenho = self.memoria.obter(chave_do_desenho)
+            if desenho is not None:
+                espectro = self.memoria.obter(chave)
+                resultados.append(ResultadoDoTraco(traco, espectro, desenho, unidade=unidade, trecho=trecho))
             else:
                 aguardando, erro = falhas.get(chave_do_desenho, (False, ""))
                 resultados.append(

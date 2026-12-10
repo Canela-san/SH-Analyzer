@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -55,6 +56,7 @@ from ...componentes.numeros import decimal, formatar_si
 from ...configuracao import pasta_dos_limites
 from ...dados import espectros as esp
 from ...dados import limites as lim
+from ...dados.mapeados import soltar_paginas
 from ...graficos.cursores import CursoresDaVista
 from ...graficos.faixa import EixoDoTema
 from ...graficos.ferramentas import FerramentasDosGraficos
@@ -62,6 +64,7 @@ from ...graficos.mira import Mira
 from ...modelo.comandos import MudarOpcoesDaVista
 from ...modelo.objetos import Projeto, Traco, Vista
 from ...modelo.selecao import Selecao
+from ...servicos.memoria import MemoriaDosResultados
 from ...tema.aplicar import aparencia
 from ...tema.icones import IconeDoTema
 from ...tema.tokens import Tema, cor_do_traco
@@ -102,11 +105,13 @@ class VistaLigada(VistaBase, QWidget):
         tarefas,
         materializacoes,
         vista_de_tempo: Callable[[str | None], object],
+        memoria: MemoriaDosResultados | None = None,
         parent: QWidget | None = None,
     ):
         super().__init__(parent)
         self.vista, self.projeto, self.selecao = vista, projeto, selecao
         self.tarefas, self.materializacoes, self._achar_vista_de_tempo = tarefas, materializacoes, vista_de_tempo
+        self.memoria = memoria if memoria is not None else MemoriaDosResultados(parent=self)
         self.resultado: Any = None  # cada vista tem o seu tipo
         self.opcoes_calculadas = None  # as opções que deram o resultado mostrado
         self._chave_calculada = None  # o traço, o trecho e as opções do resultado (para não refazer)
@@ -221,7 +226,7 @@ class VistaLigada(VistaBase, QWidget):
     # ------------------------------------------------------------------ as opções
 
     @property
-    def opcoes(self):
+    def opcoes(self) -> Any:
         return self.vista.opcoes
 
     def _mudar(self, **mudancas) -> bool:
@@ -428,23 +433,27 @@ class VistaLigada(VistaBase, QWidget):
         chave_extra, extra = self._extras(tempo, tracos, traco, a, b)
         da_conta = opcoes.com(**{c: getattr(type(opcoes)(), c) for c in self.opcoes_do_desenho})
         chave = (
-            id(traco),
-            r.fonte,
-            r.canal,
-            r.cadeia,
-            r.ganho,
-            r.offset,
+            self.vista.tipo,
+            self.materializacoes.identidade(fonte, r),
             a,
             b,
             da_conta,
-            pronta is not None,
             chave_extra,
         )
-        if chave == self._chave_calculada and not self.aguardando:
+        if chave == self._chave_calculada and not self.aguardando and traco is self.traco:
             self._terminar_o_esqueleto()
             self.opcoes_calculadas = opcoes  # o mesmo trecho com as mesmas opções da conta: nada a refazer
             self._mostrar_info()
             return
+
+        mostrar = partial(self._mostrar_o_resultado, traco, trecho, opcoes, chave)
+        guardado = self.memoria.obter(chave)
+        if guardado is not None:  # já calculado antes, aqui ou noutra vista
+            self._tarefa = None
+            mostrar(guardado, "")
+            return
+
+        grande = trecho.n_amostras > AMOSTRAS_PARA_MOSTRAR_A_TAREFA
 
         def calcular(progresso, cancelado):
             try:
@@ -453,29 +462,24 @@ class VistaLigada(VistaBase, QWidget):
                 return None, "aguardando"
             except api.ErroSHAN as e:
                 return None, str(e)
+            finally:
+                if grande:
+                    soltar_paginas(trecho.captura.amostras)
 
         def terminou(tarefa) -> None:
             if tarefa is not self._tarefa or not isValid(self):
                 return
             self._tarefa = None
-            self._terminar_o_esqueleto()
             if tarefa.estado != "concluida":
+                self._terminar_o_esqueleto()
                 if tarefa.estado == "falhou":
                     self.info.setText(tarefa.erro)
                 return
             resultado, erro = tarefa.resultado
-            self.traco, self.trecho_atual, self.opcoes_calculadas = traco, trecho, opcoes
-            self._chave_calculada = chave
-            self.resultado = resultado
-            self.aguardando = erro == "aguardando"
-            self.erro = "" if self.aguardando else erro
-            self._desenhar()
-            self._mostrar_info()
-            if self.cursores.ligados:
-                self.emitir_regiao()  # os valores nos cursores mudaram com o resultado
-            self.calculado.emit()
+            if resultado is not None and not erro:
+                self.memoria.guardar(chave, resultado)
+            mostrar(resultado, erro)
 
-        grande = trecho.n_amostras > AMOSTRAS_PARA_MOSTRAR_A_TAREFA
         self._tarefa = self.tarefas.iniciar(
             self.tr("{} de {}").format(self.nome_da_conta, traco.nome),
             calcular,
@@ -485,6 +489,20 @@ class VistaLigada(VistaBase, QWidget):
         )
         if self.resultado is None:
             self._comecar_o_esqueleto()
+
+    def _mostrar_o_resultado(self, traco, trecho, opcoes, chave, resultado, erro: str) -> None:
+        self._terminar_o_esqueleto()
+        self.traco, self.trecho_atual, self.opcoes_calculadas = traco, trecho, opcoes
+        self._chave_calculada = chave
+        self.resultado = resultado
+        self.memoria.usar(id(self), (chave,))
+        self.aguardando = erro == "aguardando"
+        self.erro = "" if self.aguardando else erro
+        self._desenhar()
+        self._mostrar_info()
+        if self.cursores.ligados:
+            self.emitir_regiao()  # os valores nos cursores mudaram com o resultado
+        self.calculado.emit()
 
     def _comecar_o_esqueleto(self) -> None:
         """O esqueleto no lugar do gráfico, se a conta passar de 300 ms (MOV-07). Só na primeira conta: um recálculo
@@ -556,6 +574,7 @@ class VistaLigada(VistaBase, QWidget):
         if self._tarefa is not None and self._tarefa.ativa:
             self._tarefa.cancelar()
         self._espera.stop()
+        self.memoria.largar(id(self))
 
     def _tema_mudou(self, t: Tema) -> None:
         """O fundo do tema e os números escritos de novo (o separador decimal pode ter mudado): o desenho (as

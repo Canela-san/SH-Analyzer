@@ -440,6 +440,7 @@ class AreaDeAnalise(QObject):
             tarefas=self.janela.tarefas,
             materializacoes=self.janela.materializacoes,
             vista_de_tempo=self._vista_de_tempo_por_id,
+            memoria=self.janela.memoria,
         )
         widget.tracoClicado.connect(self._traco_clicado)
         widget.semRegiao.connect(self._sem_regiao)

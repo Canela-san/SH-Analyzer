@@ -155,7 +155,7 @@ class _ComSegundoTraco(VistaLigada):
             r.offset,
         )
         self._traco_y = outro
-        return (id(outro), r.fonte, r.canal, r.cadeia, r.ganho, r.offset, a, b, descarte, pronta is not None), (
+        return (self.materializacoes.identidade(fonte, r), a, b, descarte), (
             trecho,
             descarte,
         )

@@ -114,6 +114,7 @@ from .servicos.conexao_da_placa import ConexaoDaPlaca
 from .servicos.erros import relator
 from .servicos.fontes import ServicoDeFontes
 from .servicos.materializar import ServicoDeMaterializacao
+from .servicos.memoria import MemoriaDosResultados
 from .servicos.pacotes import ServicoDePacotes
 from .servicos.placa import ServicoDaPlaca
 from .servicos.saude_da_placa import SaudeDaPlaca
@@ -163,6 +164,7 @@ class JanelaPrincipal(
         # Três threads: a pirâmide de uma captura, a materialização de um traço e as medidas não esperam uma pela
         # outra (a prévia dos traços transformados tem a sua, no serviço de materialização).
         self.tarefas = GerenciadorDeTarefas(threads=3, parent=self)
+        self.memoria = MemoriaDosResultados(preferencias.limite("resultados"), parent=self)  # DES-04
         # Os caches nas pastas e nos limites das configurações (a tela de configurações os troca na hora).
         self.servico_de_fontes = ServicoDeFontes(
             self.tarefas,

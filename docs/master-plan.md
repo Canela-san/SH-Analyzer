@@ -617,6 +617,17 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   volta bate bit a bit com a conta do aplicativo; o espaço dos caches medido antes e depois (DES-01).
 
 **DES-04 — O teto de memória dos caches** · P2 · M
+- **Feito em 10/12/2026.** Com quatro capturas de 10 min abertas (1,8 GB), 8 traços e o espectro, o aplicativo caiu de
+  **2 212 para 395 MB** de memória residente.
+  - **Quem pesava não era o que o item dizia.** As pirâmides e as materializações ficam em arquivos mapeados: 1,9 GB dos
+    2,2 eram páginas das capturas, lidas uma vez e deixadas na conta do processo. `dados/mapeados.py` as devolve ao sistema
+    depois do CRC, de uma materialização e de uma análise da captura inteira.
+  - **Os resultados das vistas** (os espectros, os mapas, as bandas, os índices) foram para um LRU por bytes só
+    (`servicos/memoria.py`), com o orçamento `min(25 % da RAM, 4 GB)`, em GiB inteiros e no mínimo 1. Antes cada vista
+    guardava só o último. O que está à vista nunca sai.
+  - **O ganho que se sente:** as chaves são do conteúdo, e voltar a um trecho, a um método ou a uma aba já calculada é
+    imediato, até depois de fechar e reabrir a captura.
+  - O uso aparece embaixo da lista de tarefas, e o teto, em Configurações > Cache.
 - **Por quê.** As pirâmides, as materializações e os espectros não têm teto (`gui-melhorias.md`, 10.2).
 - **Como.** Um LRU por bytes compartilhado, com o orçamento padrão `min(25 % da RAM, 4 GB)` e ajustável nas
   configurações. O ocupado aparece no painel de tarefas.

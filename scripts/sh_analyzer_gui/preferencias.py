@@ -45,6 +45,7 @@ from .dados import figura as fig
 from .dados import materializacao, pacotes, unidades
 from .graficos.faixa import definir_prefixos_nos_eixos
 from .graficos.opengl import definir_opengl
+from .servicos import memoria
 from .tema.aplicar import DENSIDADES, MODOS, MOVIMENTOS, aparencia
 from .tema.fontes import escolher_fonte, familias_disponiveis
 from .tema.tokens import ACENTOS, CONTRASTES, FONTE_INTERFACE, FONTE_MONO
@@ -79,8 +80,10 @@ CHAVE_DA_ULTIMA_VERSAO_ABERTA = "atualizacoes/ultima_versao_aberta"
 PASTAS = ("dados", "sondas", "cache")
 CHAVES_DAS_PASTAS = {nome: f"pastas/{nome}" for nome in PASTAS}
 CACHES = ("piramides", "materializacoes", "pacotes")
-CHAVES_DOS_LIMITES = {nome: f"cache/limite_{nome}_bytes" for nome in CACHES}
+CHAVES_DOS_LIMITES = {nome: f"cache/limite_{nome}_bytes" for nome in (*CACHES, "resultados")}
+"""Os caches, cada um na sua pasta, e os resultados das vistas, na memória (``servicos/memoria.py``)."""
 LIMITES_PADRAO = {
+    "resultados": memoria.orcamento_padrao(),
     "piramides": cache_de_piramides.LIMITE_PADRAO_BYTES,
     "materializacoes": materializacao.LIMITE_PADRAO_BYTES,
     "pacotes": pacotes.LIMITE_PADRAO_BYTES,
@@ -587,7 +590,7 @@ def pasta_do_cache(nome: str) -> Path:
 def limite(nome: str) -> int:
     """O limite do cache ``nome`` em bytes (o gravado, ou o padrão se não houver um válido)."""
     if nome not in CHAVES_DOS_LIMITES:
-        raise ValueError(f"cache desconhecido: {nome!r} (use {', '.join(CACHES)})")
+        raise ValueError(f"cache desconhecido: {nome!r} (use {', '.join(CHAVES_DOS_LIMITES)})")
     try:
         valor = int(ler_texto(CHAVES_DOS_LIMITES[nome]))
     except ValueError:
@@ -602,7 +605,7 @@ def voltar_limite(nome: str) -> None:
 
 def mudar_limite(nome: str, limite_bytes: int) -> None:
     if nome not in CHAVES_DOS_LIMITES:
-        raise ValueError(f"cache desconhecido: {nome!r} (use {', '.join(CACHES)})")
+        raise ValueError(f"cache desconhecido: {nome!r} (use {', '.join(CHAVES_DOS_LIMITES)})")
     if limite_bytes < LIMITE_MINIMO_BYTES:
         raise ValueError(f"o limite mínimo é de {LIMITE_MINIMO_BYTES // 1024**2} MiB")
     gravar(CHAVES_DOS_LIMITES[nome], str(int(limite_bytes)))

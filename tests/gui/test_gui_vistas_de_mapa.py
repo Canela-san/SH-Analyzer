@@ -15,6 +15,7 @@ from dialogos_falsos import DialogosFalsos  # noqa: E402
 from sh_analyzer_gui.app import criar_aplicacao  # noqa: E402
 from sh_analyzer_gui.dados import espectros as esp  # noqa: E402
 from sh_analyzer_gui.janela import JanelaPrincipal  # noqa: E402
+from sh_analyzer_gui.servicos.memoria import MemoriaDosResultados  # noqa: E402
 from supraharmonicos import api  # noqa: E402
 
 FS = 200_000.0
@@ -119,7 +120,8 @@ def test_o_pedido_novo_cancela_o_anterior(janela, qtbot, plotado):
         return conta(trecho, progresso, cancelado)
 
     w._conta = lenta
-    w._chave_calculada = None  # força a conta (o mesmo trecho não seria refeito)
+    w.memoria = MemoriaDosResultados()  # força a conta (o mesmo trecho não seria refeito)
+    w._chave_calculada = None
     w._calcular()
     primeira = w._tarefa
     w._chave_calculada = None

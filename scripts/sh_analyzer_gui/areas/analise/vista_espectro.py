@@ -43,7 +43,6 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 import pyqtgraph as pg
-import supraharmonicos.api as api
 from PySide6.QtCore import QTimer, Signal
 from PySide6.QtWidgets import QWidget
 from shiboken6 import isValid
@@ -53,6 +52,7 @@ from ...componentes.esqueleto import EsqueletoAdiado
 from ...dados import espectros as esp
 from ...modelo.objetos import Projeto, Traco, Vista
 from ...modelo.selecao import Selecao
+from ...servicos.memoria import MemoriaDosResultados
 from ...tema.aplicar import aparencia
 from .partes_do_espectro.barra import BarraDaVistaDeEspectro
 from .partes_do_espectro.comuns import (  # noqa: F401 (reexportados)
@@ -100,6 +100,7 @@ class VistaDeEspectro(
         tarefas,
         materializacoes,
         vista_de_tempo: Callable[[str | None], object],
+        memoria: MemoriaDosResultados | None = None,
         parent: QWidget | None = None,
     ):
         super().__init__(parent)
@@ -116,8 +117,8 @@ class VistaDeEspectro(
         self._esqueleto: EsqueletoAdiado | None = None  # MOV-07: o esqueleto do gráfico, no primeiro espectro
         self._marcas_desenhadas: list = []
         self._prontos_desenhados: list[ResultadoDoTraco] = []  # os que têm curva (para refazer as marcas)
-        self._espectros: dict[tuple, api.Espectro] = {}  # a conta de cada trecho, para não refazer
-        self._desenhos: dict[tuple, esp.Desenho] = {}  # e o desenho de cada escala
+        # A conta de cada trecho e o desenho de cada escala, para não refazer (servicos/memoria.py).
+        self.memoria = memoria if memoria is not None else MemoriaDosResultados(parent=self)
         self._itens: list = []
         self._ajustar = True  # o próximo desenho ajusta a vista (o primeiro)
         self._ajustar_y = False  # só o Y (a unidade dele mudou)

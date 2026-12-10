@@ -356,7 +356,7 @@ def test_as_medidas_e_o_espectro_usam_o_trecho_do_traco(janela, qtbot, juntos):
     janela.acoes["espectro"].trigger()
     espectro = janela.area.widget_da_vista(janela.vista_ativa())
     pedidos, _ = espectro._trechos()
-    trechos = {traco: trecho for traco, _, trecho in pedidos}
+    trechos = {traco: trecho for traco, *_, trecho in pedidos}
     assert trechos[a].n_amostras == amostras(*propria) and trechos[v].n_amostras == amostras(*x)
     assert trechos[a].inicio == int(min(max(round(propria[0] * FS), 0), N))
 

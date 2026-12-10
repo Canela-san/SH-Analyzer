@@ -281,6 +281,7 @@ class InteracaoDaVistaDeEspectro:
         if self._tarefa is not None and self._tarefa.ativa:
             self._tarefa.cancelar()
         self._espera.stop()
+        self.memoria.largar(id(self))
 
     def emitir_regiao(self: VistaDeEspectro) -> None:
         """As medidas dos cursores para a tabela de Medidas (sem os cursores, nada a medir)."""

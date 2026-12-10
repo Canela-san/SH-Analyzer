@@ -16,10 +16,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..servicos.memoria import MemoriaDosResultados
 from ..servicos.tarefas import GerenciadorDeTarefas, Tarefa
 from ..tema import movimento
 from ..tema.aplicar import aparencia
 from ..tema.icones import IconeDoTema
+from .numeros import formatar_bytes
 from .painel import EstadoVazio
 
 
@@ -188,3 +190,42 @@ class ListaDeTarefas(QStackedWidget):
     def _atualizar(self) -> None:
         self.setCurrentIndex(1 if self._linhas else 0)
         self.contagemMudou.emit(len(self._linhas))
+
+
+class UsoDaMemoria(QLabel):
+    """A linha embaixo das tarefas: quanto os resultados guardados ocupam, do teto (``servicos/memoria.py``)."""
+
+    def __init__(self, memoria: MemoriaDosResultados, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.memoria = memoria
+        self.setObjectName("uso_da_memoria")
+        self.setContentsMargins(12, 4, 12, 6)
+        self.setToolTip(
+            self.tr(
+                "Os espectros e as análises já calculados ficam na memória para voltar na hora. Passando do teto, sai o "
+                "que há mais tempo não é visto. O teto fica em Configurações > Cache."
+            )
+        )
+        memoria.mudou.connect(self._escrever)
+        self._escrever()
+
+    def _escrever(self) -> None:
+        self.setText(
+            self.tr("Resultados na memória: {} de {}").format(
+                formatar_bytes(self.memoria.ocupado), formatar_bytes(self.memoria.orcamento)
+            )
+        )
+
+
+class PainelDeTarefas(QWidget):
+    """A aba Tarefas: a lista e, embaixo, o uso da memória."""
+
+    def __init__(self, tarefas: GerenciadorDeTarefas, memoria: MemoriaDosResultados, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.lista = ListaDeTarefas(tarefas, self)
+        self.uso = UsoDaMemoria(memoria, self)
+        coluna = QVBoxLayout(self)
+        coluna.setContentsMargins(0, 0, 0, 0)
+        coluna.setSpacing(0)
+        coluna.addWidget(self.lista, 1)
+        coluna.addWidget(self.uso)
