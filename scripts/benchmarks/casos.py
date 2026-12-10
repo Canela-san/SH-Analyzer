@@ -395,6 +395,48 @@ def trocar_area(_pasta: Path) -> dict[str, float]:
     }
 
 
+def deslizar_os_paineis(_pasta: Path) -> dict[str, float]:
+    """Recolher e abrir os três painéis da Análise com o exemplo plotado (MOV-04, a 1 920 px): o tempo até a geometria
+    final, e o de cada quadro do deslize (a meta: abaixo de 16 ms)."""
+    from sh_analyzer_gui.tema import movimento
+    from sh_analyzer_gui.tema.aplicar import aparencia
+
+    app = _app()
+    janela = _janela(app)
+    janela.resize(1920, 1080)
+    janela.abrir_o_exemplo()
+    fonte = janela.projeto.fontes[0]
+    _esperar(app, lambda: fonte.integridade == "confere")
+    for canal in fonte.canais:
+        janela.area.plotar_canal(fonte, canal.numero)
+    for _ in range(60):
+        app.processEvents()
+        time.sleep(0.005)
+    antes = (movimento.desligado, aparencia(app).movimento)
+    inicios, quadros = [], []
+    try:
+        movimento.desligado, aparencia(app).movimento = False, "normal"
+        for dock in (janela.dock_projeto, janela.dock_inspetor, janela.dock_inferior) * 2:
+            inicio = time.perf_counter()
+            dock.setVisible(dock.isHidden())
+            inicios.append(time.perf_counter() - inicio)
+            app.processEvents()  # a pintura da geometria final
+            while janela.estudio.findChildren(movimento.Instantaneo):
+                inicio = time.perf_counter()
+                app.processEvents()
+                quadros.append(time.perf_counter() - inicio)
+                time.sleep(0.001)
+    finally:
+        movimento.desligado, aparencia(app).movimento = antes
+    _fechar(app, janela)
+    quadros.sort()
+    return {
+        "s": sum(inicios) / len(inicios),
+        "quadro_p95_ms": 1e3 * quadros[int(0.95 * (len(quadros) - 1))],
+        "quadro_max_ms": 1e3 * quadros[-1],
+    }
+
+
 CASOS: dict[str, Caso] = {
     "importar_motor": Caso(importar_motor),
     "abrir_captura": Caso(abrir_captura, preparar_captura),
@@ -413,6 +455,7 @@ CASOS: dict[str, Caso] = {
     "abrir_exemplo": Caso(abrir_exemplo, preparar_exemplo, interface=True),
     "trocar_tema": Caso(trocar_tema, interface=True),
     "trocar_area": Caso(trocar_area, preparar_exemplo, interface=True),
+    "deslizar_os_paineis": Caso(deslizar_os_paineis, preparar_exemplo, interface=True),
     "figura": Caso(figura, preparar_exemplo, interface=True),
     "vazio": Caso(vazio, oculto=True),
 }

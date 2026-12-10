@@ -805,6 +805,11 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   incluídas.
 
 **MOV-04 — Os painéis que abrem e fecham** · P2 · M
+- **Feito em 10/12/2026.** Os docks da Análise são `PainelQueDesliza`: por qualquer caminho (o atalho, a seta, o
+  trilho, o painel de baixo que abre sozinho), a geometria final é aplicada uma vez só e a imagem do painel desliza por
+  cima, da borda dele ou até ela, em 200 ms. No modo foco os três deslizam juntos e a tela cheia vem no fim. Restaurar um
+  leiaute não anima. Medido a 1 920 px com o exemplo plotado (`deslizar_os_paineis`): 28 ms até a geometria final, e cada
+  quadro do deslize em 0,6 ms no p95 e 9,3 ms no pior (a meta: 16 ms).
 - **Por quê.** Animar a largura de um dock refaz o leiaute dos gráficos a cada quadro, o que é caro.
 - **Como.** O instantâneo do painel desliza em 200 ms e a geometria final é aplicada uma vez só. Vale para recolher
   e expandir as laterais e o painel de baixo, e para o modo foco.

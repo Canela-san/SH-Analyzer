@@ -8,15 +8,18 @@ para baixo nos dos lados; embaixo, uma aba para cada página, com o contador del
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 
 from PySide6.QtCore import QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QAction, QColor, QFont, QFontMetrics, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QAbstractButton,
     QBoxLayout,
+    QDockWidget,
     QHBoxLayout,
     QLabel,
+    QMainWindow,
     QSizePolicy,
     QTabBar,
     QTabWidget,
@@ -27,6 +30,7 @@ from PySide6.QtWidgets import (
 
 from ..tema.aplicar import aparencia
 from ..tema.icones import IconeDoTema, icone
+from ..tema.movimento import deslizar_paineis
 from ..tema.tokens import TAMANHOS, Tema
 
 ALTURA_DO_TITULO = 36
@@ -41,6 +45,30 @@ def fonte_de_titulo() -> QFont:
     fonte.setWeight(QFont.Weight.DemiBold)
     fonte.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 0.6)
     return fonte
+
+
+class PainelQueDesliza(QDockWidget):
+    """Um painel que desliza ao abrir e ao recolher (MOV-04), por qualquer caminho: o atalho, a seta, o trilho ou o
+    aplicativo. :meth:`parados` é para as mudanças de vários ao mesmo tempo (o leiaute restaurado, o modo foco)."""
+
+    _parados = 0
+
+    @classmethod
+    @contextmanager
+    def parados(cls) -> Iterator[None]:
+        cls._parados += 1
+        try:
+            yield
+        finally:
+            cls._parados -= 1
+
+    def setVisible(self, visivel: bool) -> None:
+        base = self.parentWidget()
+        no_layout = isinstance(base, QMainWindow) and base.dockWidgetArea(self) != Qt.DockWidgetArea.NoDockWidgetArea
+        if self._parados or not no_layout or visivel == (not self.isHidden()):
+            super().setVisible(visivel)
+        else:
+            deslizar_paineis([self], base, lambda: super(PainelQueDesliza, self).setVisible(visivel))
 
 
 class TituloDoPainel(QWidget):

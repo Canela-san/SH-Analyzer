@@ -27,7 +27,7 @@ from ..areas.analise.inspetor import Inspetor
 from ..areas.analise.lista_de_anotacoes import ListaDeAnotacoes
 from ..areas.analise.medidas import TabelaDeMedidas
 from ..componentes.avisos import ListaDeAvisos
-from ..componentes.painel import PainelComAbas, TituloDoPainel, TrilhoDoPainel, botao_de_icone
+from ..componentes.painel import PainelComAbas, PainelQueDesliza, TituloDoPainel, TrilhoDoPainel, botao_de_icone
 from ..componentes.painel_solto import EstadoDoPainel, PainelFixavel
 from ..componentes.tarefas import PainelDeTarefas
 from ..configuracao import gravar, ler_texto
@@ -197,7 +197,8 @@ class PaineisDaJanela:
     def _recolher_o_painel_de_baixo_vazio(self: JanelaPrincipal) -> None:
         sem_nada = not self.tabela_de_medidas.medidas and not self.tarefas.visiveis
         if self._painel_de_baixo_automatico() and sem_nada:
-            self.dock_inferior.hide()
+            with PainelQueDesliza.parados():  # ao abrir a janela ou voltar ao leiaute padrão: já sem ele
+                self.dock_inferior.hide()
 
     def _abrir_o_painel_de_baixo_sozinho(self: JanelaPrincipal, n: int) -> None:
         if (
@@ -261,7 +262,7 @@ class PaineisDaJanela:
     ) -> QDockWidget:
         """Um painel fixo no seu lado: não flutua nem muda de lugar (o layout fica previsível), mas recolhe e muda
         de tamanho. A ação de recolher entra em ``self.acoes``."""
-        dock = QDockWidget(titulo, self.estudio)
+        dock = PainelQueDesliza(titulo, self.estudio)
         dock.setObjectName(nome)  # o saveState identifica os docks pelo nome
         # Só "fechável" (a ação de recolher fica desabilitada sem isso); o botão de fechar não aparece, porque o
         # título é nosso.

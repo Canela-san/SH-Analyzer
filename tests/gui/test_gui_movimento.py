@@ -172,6 +172,61 @@ def test_a_troca_de_area_deixa_a_nova_viva_no_primeiro_quadro(com_movimento, jan
     qtbot.waitUntil(lambda: not janela.paginas.findChildren(movimento.Instantaneo), timeout=2000)
 
 
+def test_os_paineis_deslizam_com_a_geometria_final_na_hora(com_movimento, janela, qtbot):
+    """MOV-04: recolher e abrir um painel (por qualquer caminho) muda o layout uma vez só, e a imagem dele desliza por
+    cima, da borda dele e até ela."""
+    estudio, centro = janela.estudio, janela.estudio.centralWidget()
+
+    def deslizando():
+        return estudio.findChildren(movimento.Instantaneo)
+
+    qtbot.waitUntil(lambda: not deslizando(), timeout=2000)
+    for acao, dock, sentido in (
+        ("painel_projeto", janela.dock_projeto, (-1, 0)),
+        ("painel_inspetor", janela.dock_inspetor, (1, 0)),
+        ("painel_inferior", janela.dock_inferior, (0, 1)),
+    ):
+        estava = not dock.isHidden()
+        for aberto in (not estava, estava):
+            larguras, altura = [], centro.height()
+            janela.acoes[acao].trigger()
+            assert dock.isHidden() is not aberto
+            (cobertura,) = deslizando()
+            depois = centro.geometry()
+            fora = cobertura.deslocamento if aberto else movimento._ate_a_borda(cobertura.geometry(), estudio)
+            assert ((fora.x() > 0) - (fora.x() < 0), (fora.y() > 0) - (fora.y() < 0)) == sentido
+            if aberto:
+                assert cobertura.geometry() == dock.geometry()
+            while deslizando():
+                qtbot.wait(10)
+                larguras.append(centro.geometry() == depois)
+            assert all(larguras) and (centro.height() != altura or dock is not janela.dock_inferior)
+    # A seta do trilho e o restaurar o leiaute: o primeiro desliza, o segundo não.
+    janela.dock_projeto.hide()
+    assert deslizando()
+    janela.layout_padrao()
+    assert not janela.dock_projeto.isHidden()
+    qtbot.waitUntil(lambda: not deslizando(), timeout=2000)
+
+
+def test_o_modo_foco_desliza_os_paineis_e_depois_toma_a_tela(com_movimento, janela, qtbot):
+    estudio = janela.estudio
+    abertos = {n: not p.dock.isHidden() for n, p in janela.paineis.items()}
+    janela.alternar_modo_foco(True)
+    assert janela.em_foco and janela.dock_projeto.isHidden() and janela.dock_inspetor.isHidden()
+    assert len(estudio.findChildren(movimento.Instantaneo)) == 2 and not janela.isFullScreen()
+    qtbot.waitUntil(janela.isFullScreen, timeout=2000)
+    assert janela.barra.isHidden() and all(t.isHidden() for t in janela.trilhos.values())
+    janela.alternar_modo_foco(False)
+    assert {n: not p.dock.isHidden() for n, p in janela.paineis.items()} == abertos
+    janela.alternar_modo_foco(True)  # de novo, no meio do deslize: vale o último pedido
+    qtbot.waitUntil(lambda: not estudio.findChildren(movimento.Instantaneo), timeout=2000)
+    assert janela.isFullScreen() and janela.barra.isHidden()
+    janela.alternar_modo_foco(False)
+    qtbot.waitUntil(lambda: not janela.isFullScreen(), timeout=2000)
+    assert not janela.barra.isHidden() and not janela.statusBar().isHidden()
+
+
 def test_com_o_reduzir_movimento_a_troca_de_area_e_instantanea(qapp, janela, monkeypatch):
     from sh_analyzer_gui.janela import AREA_FIGURAS
 

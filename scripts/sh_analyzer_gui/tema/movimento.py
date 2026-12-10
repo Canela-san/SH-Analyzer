@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import os
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from PySide6.QtCore import (
@@ -30,9 +30,10 @@ from PySide6.QtCore import (
     QRect,
     Qt,
     QVariantAnimation,
+    Signal,
 )
 from PySide6.QtGui import QGuiApplication, QImage, QPainter, QPixmap
-from PySide6.QtWidgets import QApplication, QStackedWidget, QWidget
+from PySide6.QtWidgets import QApplication, QMainWindow, QStackedWidget, QWidget
 
 from .aplicar import aparencia
 
@@ -217,7 +218,11 @@ class Instantaneo(QWidget):
 
     Com ``fundo`` (a imagem do que fica embaixo), a pintura é opaca: cada quadro são dois ``drawPixmap`` (~2 ms a
     1 920 px) e o widget de baixo não se repinta. Sem ele, o de baixo se repinta a cada quadro (~27 ms numa página com
-    gráficos): só para widgets pequenos. Sem ``QGraphicsEffect`` nos dois casos."""
+    gráficos): só para widgets pequenos. Sem ``QGraphicsEffect`` nos dois casos.
+
+    Sinal: ``terminada()``, quando some."""
+
+    terminada = Signal()
 
     def __init__(
         self, alvo: QWidget, pai: QWidget | None = None, imagem: QPixmap | None = None, fundo: QPixmap | None = None
@@ -256,11 +261,23 @@ class Instantaneo(QWidget):
 
         variar(self, "sumir", 0.0, 1.0, passo, duracao, curva, ao_terminar=self.terminar)
 
+    def deslizar(self, de: QPointF, para: QPointF, duracao: str | int = "medio") -> None:
+        """Leva a imagem, opaca, de um deslocamento a outro e se apaga."""
+
+        def passo(t: float) -> None:
+            self.deslocamento = de + (para - de) * t
+            self.update()
+
+        passo(0.0)
+        variar(self, "sumir", 0.0, 1.0, passo, duracao, ENTRADA, ao_terminar=self.terminar)
+
     def terminar(self) -> None:
         """Some na hora (o fim da animação, ou o usuário que já agiu na página nova)."""
         QApplication.instance().removeEventFilter(self)
         parar(self, "sumir")
-        self.hide()
+        if not self.isHidden():
+            self.hide()
+            self.terminada.emit()
         self.deleteLater()
 
     def eventFilter(self, _obj, evento) -> bool:
@@ -275,6 +292,75 @@ class Instantaneo(QWidget):
         if self.opacidade > 0.0:
             p.setOpacity(self.opacidade)
             p.drawPixmap(self.deslocamento, self.imagem)
+
+
+def deslizar_paineis(
+    paineis: Sequence[QWidget],
+    base: QWidget,
+    mudar: Callable[[], None],
+    ao_terminar: Callable[[], None] | None = None,
+) -> list[Instantaneo]:
+    """``mudar()`` mostra ou esconde os ``paineis``, que estão no layout de ``base`` (MOV-04). A geometria final é aplicada
+    na hora, uma vez só, e por cima do lugar de cada um desliza a imagem dele: chega da borda mais perto quando o painel
+    abre, e vai até ela quando ele fecha. Cada quadro são dois ``drawPixmap``, e o que está embaixo não se repinta."""
+
+    def lugar(painel: QWidget) -> QRect:
+        return QRect(painel.mapTo(base, QPoint(0, 0)), painel.size())
+
+    coberturas: list[Instantaneo] = []
+    if sem_animacao() or not base.isVisible():
+        mudar()
+    else:
+        for anterior in base.findChildren(Instantaneo, options=Qt.FindChildOption.FindDirectChildrenOnly):
+            anterior.terminar()
+        antes, estavam = imagem_de(base), {p: lugar(p) for p in paineis if p.isVisible()}
+        mudar()
+        mudaram = [p for p in paineis if p.isVisible() != (p in estavam)]
+        if mudaram:
+            _aplicar_os_layouts(base)
+        depois = base.grab() if any(p in estavam for p in mudaram) else None
+        for painel in mudaram:
+            if fechou := painel in estavam:
+                onde = estavam[painel]
+                imagem, fundo = _pedaco(antes, onde), _pedaco(depois, onde)
+            else:
+                onde = lugar(painel)
+                imagem, fundo = painel.grab(), _pedaco(antes, onde)
+            cobertura = Instantaneo(painel, base, imagem=imagem, fundo=fundo)
+            cobertura.setGeometry(onde)
+            fora = _ate_a_borda(onde, base)
+            cobertura.deslizar(*((QPointF(), fora) if fechou else (fora, QPointF())))
+            coberturas.append(cobertura)
+    if ao_terminar is not None:
+        if coberturas:
+            coberturas[-1].terminada.connect(ao_terminar)
+        else:
+            ao_terminar()
+    return coberturas
+
+
+def _ate_a_borda(onde: QRect, base: QWidget) -> QPointF:
+    """Quanto o painel anda para sair pela borda dele: o de baixo é mais largo que alto, e os dos lados, o contrário."""
+    if onde.width() > onde.height():
+        return QPointF(0.0, float(onde.height()))
+    return QPointF(float(onde.width()) * (-1 if onde.center().x() < base.width() / 2 else 1), 0.0)
+
+
+def _aplicar_os_layouts(base: QWidget) -> None:
+    """A geometria de agora, sem esperar o laço de eventos: a de ``base`` e a da área central dela."""
+    centro = base.centralWidget() if isinstance(base, QMainWindow) else None
+    for widget in (base, centro, base):  # o trilho que aparece ou some no centro muda o mínimo dele, e de novo a base
+        layout = widget.layout() if widget is not None else None
+        if layout is not None:
+            layout.activate()
+
+
+def _pedaco(imagem: QPixmap | None, onde: QRect) -> QPixmap:
+    """O recorte ``onde`` (em px da interface) da imagem, que pode ter mais de um ponto por px."""
+    if imagem is None:
+        return QPixmap()
+    r = imagem.devicePixelRatio()
+    return imagem.copy(round(onde.x() * r), round(onde.y() * r), round(onde.width() * r), round(onde.height() * r))
 
 
 _ACOES_DO_USUARIO = (QEvent.Type.MouseButtonPress, QEvent.Type.KeyPress, QEvent.Type.Wheel)
