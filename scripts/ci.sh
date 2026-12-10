@@ -19,7 +19,7 @@
 #                                  interface e o sh_placa (o pyproject.toml diz quais); ARGS vão para o pytest
 #   scripts/ci.sh pintura [N]      a pintura consistente com N sementes de cada vista (padrão 200; a CI de cada push
 #                                  roda 3): a rodada noturna
-#   scripts/ci.sh pyright          os tipos do motor (zerado), do sh_placa e dos dados/ ([tool.pyright] do pyproject.toml);
+#   scripts/ci.sh pyright          os tipos do motor (zerado), do sh_placa e dos dados/ (as PASTAS_DO_PYRIGHT, abaixo);
 #                                  falha se os erros passam do MAXIMO_DO_PYRIGHT (o número só desce)
 #   scripts/ci.sh instaveis [N]    a suíte com a interface N vezes (padrão 5), com os testes em quarentena: a taxa de
 #                                  falha de cada um (a rodada noturna); falha se um teste fora da quarentena falhou
@@ -49,6 +49,8 @@ readonly CLANG_TIDY="clang-tidy==18.1.8"        # versão FIXA (as regras estão
 # Os erros do pyright em 03/12/2026, quando ele entrou: a CI falha se o número sobe, e ele só desce (ao corrigir,
 # baixe-o para o novo número; a maioria é o tipo dos vetores do NumPy no desenho das figuras).
 readonly MAXIMO_DO_PYRIGHT=267
+# As pastas cobradas: o include do [tool.pyright] é mais largo, para o editor achar as referências no projeto todo.
+readonly PASTAS_DO_PYRIGHT=(scripts/supraharmonicos scripts/sh_placa scripts/sh_analyzer_gui/dados)
 # A catraca de complexidade (QLD-01 do docs/master-plan.md): as funções com complexidade ciclomática acima de 10 em
 # 05/12/2026, no código do aplicativo e no agente da placa. Só desce: ao simplificar uma, baixe o número. Nenhuma
 # função passa de COMPLEXIDADE_MAXIMA (a meta da v2.0.0: menos de 40 acima de 10).
@@ -120,7 +122,7 @@ tipos() {
     etapa "pyright (${PYRIGHT}): o motor (zero erros), o sh_placa e os dados/ da interface (no máximo ${MAXIMO_DO_PYRIGHT})"
     local saida erros
     saida=$(mktemp)
-    uvpy 3.13 sem_qt --with "$PYRIGHT" pyright > "$saida" || true
+    uvpy 3.13 sem_qt --with "$PYRIGHT" pyright "${PASTAS_DO_PYRIGHT[@]}" > "$saida" || true
     erros=$(grep -oE '^[0-9]+ errors?' "$saida" | grep -oE '^[0-9]+' || true)
     if [[ -z $erros ]]; then             # o pyright nem rodou
         cat "$saida"
