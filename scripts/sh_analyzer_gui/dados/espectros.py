@@ -435,9 +435,6 @@ def envoltoria_log(desenho: Desenho, f_min: float, f_max: float, colunas: int) -
 # ---------------------------------------------------------------------------
 
 ESTATISTICAS = ("rms", "p95", "maximo", "minimo")
-LIMITE_DA_SINCRONIZACAO = 1 << 26
-"""As bandas sincronizadas acham os cruzamentos por zero da fundamental nos volts do trecho inteiro, na memória:
-até 64 M amostras (~5 min a 200 kS/s, 512 MB)."""
 
 
 def _validar_comum(opcoes) -> None:
@@ -848,28 +845,34 @@ def _sinal_do_trecho(trecho: TrechoDoTraco, progresso, cancelado):
     return trecho.materializada[a:b], trecho.ganho
 
 
+def _volts_em_blocos(trecho: TrechoDoTraco, progresso, cancelado) -> api.SinalEmBlocos:
+    """O traço no trecho, na unidade dele e com o ganho, lido aos pedaços; ``cancelado`` vale a cada leitura."""
+    if trecho.cadeia.vazia:  # os volts de verdade (o código uint16 tem o zero em 32 768)
+        sinal = api.sinal_do_canal_em_blocos(trecho.captura, trecho.numero, trecho.inicio, trecho.fim)
+        fator = trecho.ganho
+    else:
+        sinal, fator = _sinal_do_trecho(trecho, progresso, cancelado)
+
+    def ler(a: int, b: int) -> np.ndarray:
+        if cancelado is not None and cancelado():
+            raise api.Cancelado()
+        return np.asarray(sinal[a:b], dtype=np.float64) * fator
+
+    return api.SinalEmBlocos(ler, trecho.n_amostras)
+
+
 def bandas_do_trecho(
     trecho: TrechoDoTraco, parametros: api.ParametrosBandasIEC, *, progresso=None, cancelado=None
 ) -> api.ResultadoBandasIEC:
     """As bandas IEC do traço no trecho (``api.bandas_iec``, a do ``adc_tool --bandas-iec``). Sem cadeia, em cima dos
     códigos do ADC, multiplicadas pela escala (as bandas são lineares: a média de cada janela sai antes da FFT).
-    Sincronizadas, as janelas seguem a fundamental do próprio traço, nos volts do trecho (até
-    :data:`LIMITE_DA_SINCRONIZACAO` amostras)."""
+    Sincronizadas, as janelas seguem a fundamental do próprio traço, nos volts do trecho: um trecho longo é lido em
+    blocos (``api.SinalEmBlocos``), duas passadas para achar os ciclos e uma para as bandas."""
     if trecho.ganho == 0:
         raise api.ErroSHAN("o ganho do traço é zero")
     canal = trecho.captura.canal(trecho.numero)
     if parametros.sincronizar:
-        if trecho.n_amostras > LIMITE_DA_SINCRONIZACAO:
-            raise api.ErroSHAN(
-                f"as bandas sincronizadas acham a fundamental no trecho inteiro, na memória: até "
-                f"{LIMITE_DA_SINCRONIZACAO} amostras (o trecho tem {trecho.n_amostras}); use as "
-                "janelas fixas ou um trecho menor"
-            )
-        if trecho.cadeia.vazia:  # os volts de verdade (o código uint16 tem o zero em 32 768)
-            volts = api.sinal_do_canal(trecho.captura, trecho.numero, trecho.inicio, trecho.fim) * trecho.ganho
-        else:
-            sinal, fator = _sinal_do_trecho(trecho, progresso, cancelado)
-            volts = np.asarray(sinal, dtype=np.float64) * fator
+        volts = api.na_memoria_ou_em_blocos(_volts_em_blocos(trecho, progresso, cancelado))
         return api.bandas_iec(volts, canal.taxa_hz, parametros, progresso=progresso, cancelado=cancelado)
     sinal, fator = _sinal_do_trecho(trecho, progresso, cancelado)
     return _escalar_bandas(

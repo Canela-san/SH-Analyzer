@@ -146,6 +146,20 @@ def bandas_iec(_pasta: Path) -> dict[str, float]:
     return {"s": s, "amostras_s": sinal.size / s}
 
 
+def welch_em_blocos(pasta: Path) -> dict[str, float]:
+    """O Welch de um canal que fica no arquivo, com o passa-altas de 2 kHz: o caminho de um trecho que não cabe na
+    memória (DES-02). O que importa aqui é o pico de memória, que não depende da duração."""
+    from supraharmonicos import api
+    from supraharmonicos.filtros import aplicar_filtro_digital
+
+    captura = api.abrir_captura(_captura(pasta))
+    canal = captura.canais[0]
+    sinal = api.sinal_do_canal_em_blocos(captura, canal.numero)
+    sinal = aplicar_filtro_digital(sinal, canal.taxa_hz, "high", 2_000.0, 4)
+    s, _ = cronometrar("welch_em_blocos", lambda: api.espectro(sinal, canal.taxa_hz))
+    return {"s": s, "amostras_s": len(sinal) / s}
+
+
 def qualidade(pasta: Path) -> dict[str, float]:
     from sh_analyzer_gui.dados import qualidade as q
     from sh_analyzer_gui.dados.cadeia import Cadeia
@@ -368,6 +382,7 @@ CASOS: dict[str, Caso] = {
     "conferir_integridade": Caso(conferir_integridade, preparar_captura),
     "piramide": Caso(piramide, preparar_captura),
     "welch": Caso(welch),
+    "welch_em_blocos": Caso(welch_em_blocos, preparar_captura),
     "espectrograma": Caso(espectrograma),
     "bandas_iec": Caso(bandas_iec),
     "qualidade": Caso(qualidade, preparar_captura),

@@ -4,7 +4,7 @@ O ``.bin`` NUNCA é carregado inteiro na RAM: ``numpy.memmap`` mapeia o arquivo
 e só as páginas realmente acessadas são lidas -- requisito de desempenho do
 projeto para capturas longas em altas taxas de amostragem.
 
-Depende de: ``constantes``, ``erros``."""
+Depende de: ``constantes``, ``erros``, ``sinal_em_blocos``."""
 
 import itertools
 from dataclasses import dataclass
@@ -14,6 +14,7 @@ import numpy as np
 
 from .constantes import FORMATOS_NUMPY
 from .erros import ErroSHAN
+from .sinal_em_blocos import SinalEmBlocos
 
 # ---------------------------------------------------------------------------
 # 1. Leitura e escrita de amostras
@@ -192,3 +193,11 @@ def converter_para_tensao(
     else:
         tensao_adc = codigos * (faixa / 65536.0)
     return (tensao_adc - offset) * ganho
+
+
+def tensao_em_blocos(codigos: np.ndarray, faixa: float, ganho: float, formato: str, offset: float) -> SinalEmBlocos:
+    """:func:`converter_para_tensao` de um canal inteiro, convertido a cada leitura: ``codigos`` fica no arquivo (o
+    memmap de um canal, com o passo da intercalação)."""
+    return SinalEmBlocos(
+        lambda a, b: converter_para_tensao(np.asarray(codigos[a:b]), faixa, ganho, formato, offset), len(codigos)
+    )

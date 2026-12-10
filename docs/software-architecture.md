@@ -88,6 +88,7 @@ Camada = quem pode importar quem (um módulo só importa camadas **menores**).
 | 0 | `constantes` | Constantes compartilhadas (inclusive as que espelham o firmware) | `FORMATOS_NUMPY`, `GRANDEZA_*`, `ADS8688_MAX_CANAIS`, defaults de Welch/filtro |
 | 0 | `registro` | Liga o `logging` ao console no formato histórico (stdout/stderr) | `configurar_logging_cli` |
 | 0 | `formato_shan` | A tabela do cabeçalho SHAN (EST-05): cada campo com o nome da struct do `ler_adc.c`, o tipo do `struct`, a contagem, a versão em que entrou e o rótulo; dela saem o formato de cada versão, a leitura e a escrita | `Campo`, `LEIAUTES`, `EXTENSAO_V9`, `RESERVA_V9`, `ler`, `escrever`, `leiaute` |
+| 0 | `sinal_em_blocos` | O sinal longo que nunca está inteiro na memória (DES-02): faz as vezes da matriz, e `sinal[a:b]` lê só aquele pedaço, já em volts, com a sonda e os filtros aplicados com a margem de cada um. O Welch, o espectrograma, as bandas e os cruzamentos o percorrem como a uma matriz | `SinalEmBlocos`, `na_memoria_ou_em_blocos`, `margem_do_filtro` |
 | 1 | `cabecalho` | Lê/valida o cabeçalho "SHAN" v1 a v9 (4096 bytes desde a v9: as amostras começam em `CabecalhoArquivo.tamanho_cabecalho`; a extensão da v9 traz o CRC-32 das amostras, `conferir_crc_das_amostras`, o ganho declarado e o sinal de cada canal) (magic, CRC-32, campos, faixa do ADC por canal, contadores de integridade, versão do firmware, taxa medida pelo ARM, a grade de tempo publicada pela PRU, o modo do SPI e as divergências; na v8, o sistema, a placa, o relógio e o disco da BeagleBone; consistência); a taxa que a PRU gera (`frequencia_pru_hz` = clock ÷ ticks) | `ler_cabecalho`, `CabecalhoArquivo`, `conferir_consistencia_cabecalho`, `reescrever_campos` |
 | 1 | `amostras` | Lê `.bin` (memmap) e `.csv`; código → volts; acha o transitório de uma troca de faixa no começo de um canal | `carregar_amostras_bin`, `converter_para_tensao`, `selecionar_intervalo`, `detectar_transitorio_inicial` |
 | 1 | `canais` | Listas de canais/calibração, desintercalação, offsets, `--faixa` por canal | `analisar_lista_canais`, `desintercalar`, `resolver_faixas`, `resolver_offsets_por_canal` |
@@ -423,11 +424,11 @@ scripts/ci.sh auditoria       # o pip-audit sobre as versões travadas no uv.loc
 scripts/ci.sh benchmarks      # os benchmarks contínuos: .benchmarks/<commit>.json (o tempo e a memória de cada caso)
 ```
 
-**Os benchmarks contínuos** (desde 05/12/2026, DES-01): `scripts/benchmarks/` tem 15 casos pequenos e
+**Os benchmarks contínuos** (desde 05/12/2026, DES-01): `scripts/benchmarks/` tem 16 casos pequenos e
 determinísticos, cada um num processo novo (a importação é a de quem abre o aplicativo, e a memória de pico é a do
 caso, pelo `os.wait4`): importar o motor e a interface, criar a janela, montar as áreas, abrir o exemplo, trocar o
-tema, desenhar e exportar uma figura, abrir e conferir 1 min de captura a 400 kS/s, a pirâmide, o Welch e o
-espectrograma de 60 M amostras, as bandas IEC e os índices de qualidade de 1 min, e a exportação em HDF5. Cada caso
+tema, desenhar e exportar uma figura, abrir e conferir 1 min de captura a 400 kS/s, a pirâmide, o Welch (o
+sinal na memória e em blocos) e o espectrograma de 60 M amostras, as bandas IEC e os índices de qualidade de 1 min, e a exportação em HDF5. Cada caso
 vale a mediana de 3 rodadas. Com `--codigo hoje=scripts --codigo ontem=OUTRA/scripts`, os dois lados se alternam caso a
 caso na mesma máquina, e o `scripts/benchmarks/comparar.py` alerta acima de 15 % (com um piso de 20 ms e de 20 MB,
 abaixo do qual a diferença é ruído). O job noturno `benchmarks` compara o commit de hoje com o de 24 h atrás e guarda o

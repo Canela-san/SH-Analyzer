@@ -1,6 +1,6 @@
 """Fundamental da rede: estimativa, corte em ciclos inteiros e refino de pico.
 
-Depende de: ``filtros``, ``erros``."""
+Depende de: ``erros``, ``sinal_em_blocos``."""
 
 import logging
 from typing import cast
@@ -8,6 +8,7 @@ from typing import cast
 import numpy as np
 
 from .erros import ErroSHAN
+from .sinal_em_blocos import BLOCO, Sinal, SinalEmBlocos, margem_do_filtro
 
 log = logging.getLogger(__name__)
 
@@ -112,8 +113,70 @@ dela: ``areas/analise/medidas.py``)."""
 trecho (-60 dB): abaixo disso, os cruzamentos por zero são de ruído."""
 
 
+PEDACOS_DA_ESTIMATIVA = 8
+AMOSTRAS_DA_ESTIMATIVA = 1 << 20
+
+
+def _estimar_em_blocos(sinal: SinalEmBlocos, fs: float, freq_min: float, freq_max: float) -> float:
+    """A estimativa grosseira da fundamental de um sinal longo: a mediana das de até 8 pedaços de 1 M amostras,
+    espalhados por ele (um afundamento ou uma falta de energia num deles não a leva junto)."""
+    sobra = max(0, len(sinal) - AMOSTRAS_DA_ESTIMATIVA)
+    inicios = np.unique(np.linspace(0, sobra, PEDACOS_DA_ESTIMATIVA).astype(np.int64))
+    return float(
+        np.median(
+            [
+                estimar_frequencia_fundamental(sinal[int(a) : int(a) + AMOSTRAS_DA_ESTIMATIVA], fs, freq_min, freq_max)
+                for a in inicios
+            ]
+        )
+    )
+
+
+def _passar_o_passa_baixas(sinal: np.ndarray, sos: np.ndarray, borda: int) -> tuple[np.ndarray, float, float]:
+    """``(cruzamentos, rms_total, rms_fundamental)`` do sinal centrado, filtrado por ``sos`` (fase zero); os dois RMS
+    sem ``borda`` amostras de cada lado."""
+    from scipy.signal import sosfiltfilt  # sob demanda: só quem calcula paga o SciPy
+
+    # Remove nível DC antes de filtrar/detectar cruzamentos: sem isso, um
+    # sinal com offset residual poderia nunca cruzar o zero literal.
+    centrado = sinal - np.mean(sinal)
+    filtrado = sosfiltfilt(sos, centrado)
+    miolo = slice(borda, len(filtrado) - borda)
+    return (
+        detectar_cruzamentos_por_zero(filtrado),
+        float(np.sqrt(np.mean(centrado[miolo] ** 2))),
+        float(np.sqrt(np.mean(filtrado[miolo] ** 2))),
+    )
+
+
+def _passar_o_passa_baixas_em_blocos(sinal: SinalEmBlocos, sos: np.ndarray, borda: int):
+    """:func:`_passar_o_passa_baixas` de um sinal longo: duas passadas (a média e o filtro), um bloco de cada vez."""
+    from scipy.signal import sosfiltfilt
+
+    n = len(sinal)
+    media = sum(float(bloco.sum()) for _, bloco in sinal.blocos()) / n
+    margem = margem_do_filtro(sos)
+    cruzamentos, soma_total, soma_fundamental = [], 0.0, 0.0
+    for a in range(0, n, BLOCO):
+        b = min(n, a + BLOCO)
+        a0, b0 = max(0, a - margem), min(n, b + margem + 1)
+        centrado = sinal[a0:b0] - media
+        filtrado = sosfiltfilt(sos, centrado)
+        # Uma amostra a mais: o cruzamento entre a última deste bloco e a primeira do seguinte é deste.
+        cruzamentos.append(a + detectar_cruzamentos_por_zero(filtrado[a - a0 : b - a0 + 1]))
+        miolo = slice(max(a, borda) - a0, max(a, min(b, n - borda)) - a0)
+        soma_total += float(np.sum(centrado[miolo] ** 2))
+        soma_fundamental += float(np.sum(filtrado[miolo] ** 2))
+    no_miolo = max(1, n - 2 * borda)
+    return (
+        np.concatenate(cruzamentos),
+        float(np.sqrt(soma_total / no_miolo)),
+        float(np.sqrt(soma_fundamental / no_miolo)),
+    )
+
+
 def cruzamentos_da_fundamental(
-    sinal: np.ndarray, fs: float, freq_min: float, freq_max: float, freq_estimada: float | None = None
+    sinal: Sinal, fs: float, freq_min: float, freq_max: float, freq_estimada: float | None = None
 ) -> tuple[np.ndarray, float]:
     """Instantes (em amostras, com fração) dos cruzamentos por zero ascendentes da FUNDAMENTAL de ``sinal``, e a
     frequência média medida por eles. O sinal é centrado e passa por um passa-baixa abaixo do 3º harmônico antes da
@@ -123,13 +186,13 @@ def cruzamentos_da_fundamental(
     É a base de :func:`recortar_ciclos_inteiros` (``--fft``) e das janelas sincronizadas do ``--bandas-iec``.
 
     ``freq_estimada``: a estimativa grosseira já conhecida (a medida no pedaço anterior de um trecho longo), que só
-    escolhe o corte do passa-baixa; sem ela, a FFT do sinal inteiro a estima (mais da metade do custo daqui)."""
+    escolhe o corte do passa-baixa; sem ela, a FFT do sinal inteiro a estima (mais da metade do custo daqui). Um
+    ``SinalEmBlocos`` é percorrido aos pedaços, e a estimativa sai de alguns deles."""
     if freq_estimada is None or not (0.5 * freq_min <= freq_estimada <= 2.0 * freq_max):
-        freq_estimada = estimar_frequencia_fundamental(sinal, fs, freq_min, freq_max)
-
-    # Remove nível DC antes de filtrar/detectar cruzamentos: sem isso, um
-    # sinal com offset residual poderia nunca cruzar o zero literal.
-    sinal_centrado = sinal - np.mean(sinal)
+        if isinstance(sinal, SinalEmBlocos):
+            freq_estimada = _estimar_em_blocos(sinal, fs, freq_min, freq_max)
+        else:
+            freq_estimada = estimar_frequencia_fundamental(sinal, fs, freq_min, freq_max)
 
     # Corte do passa-baixa: acima o bastante da fundamental para não
     # atenuá-la, abaixo do 3º harmônico para eliminar ruído/supraharmônicos
@@ -137,20 +200,21 @@ def cruzamentos_da_fundamental(
     # (b, a): fs/f0 é extremo aqui (dezenas de milhares para 1) e a forma
     # polinomial clássica perde precisão numérica nesse regime.
     corte = min(freq_estimada * 2.5, 0.45 * fs)
-    from scipy.signal import butter, sosfiltfilt  # sob demanda: só quem calcula paga o SciPy
+    from scipy.signal import butter  # sob demanda: só quem calcula paga o SciPy
 
     sos = butter(4, corte / (fs / 2.0), btype="low", output="sos")
-    sinal_filtrado = sosfiltfilt(sos, sinal_centrado)
 
     # A fundamental tem de existir, e não só ter cruzamentos: num tom de teste sem a rede (130 kHz sozinho), o que
     # passa pelo passa-baixa é o ruído de quantização do ADC, ~110 dB abaixo do sinal, e os cruzamentos dele davam um
     # "f0" dentro da busca (65,9 Hz) e uma FFT sincronizada a nada.
     # No miolo: nas bordas, o transitório do filtro (o sosfiltfilt estende o trecho de forma ímpar) com um tom forte
     # chega a metade da amplitude dele e esconderia a falta da fundamental. ~4 períodos do corte de cada lado.
-    borda = min(len(sinal_filtrado) // 4, int(4 * fs / corte))
-    miolo = slice(borda, len(sinal_filtrado) - borda)
-    rms_total = float(np.sqrt(np.mean(sinal_centrado[miolo] ** 2)))
-    rms_fundamental = float(np.sqrt(np.mean(sinal_filtrado[miolo] ** 2)))
+    borda = min(len(sinal) // 4, int(4 * fs / corte))
+    posicoes_cruzamento, rms_total, rms_fundamental = (
+        _passar_o_passa_baixas_em_blocos(sinal, sos, borda)
+        if isinstance(sinal, SinalEmBlocos)
+        else _passar_o_passa_baixas(sinal, sos, borda)
+    )
     if rms_total > 0 and rms_fundamental < FRACAO_MINIMA_DA_FUNDAMENTAL * rms_total:
         raise ErroSHAN(
             f"{SEM_FUNDAMENTAL} {freq_min:g} e {freq_max:g} Hz: o que passa abaixo de "
@@ -159,7 +223,6 @@ def cruzamentos_da_fundamental(
             f"fundamental."
         )
 
-    posicoes_cruzamento = detectar_cruzamentos_por_zero(sinal_filtrado)
     if len(posicoes_cruzamento) < 2:
         raise ErroSHAN(SEM_CICLOS)
 
@@ -178,9 +241,23 @@ def cruzamentos_da_fundamental(
     return posicoes_cruzamento, f0
 
 
-def recortar_ciclos_inteiros(
-    sinal: np.ndarray, fs: float, freq_min: float, freq_max: float, n_ciclos_pedido: int | None
-):
+AMOSTRAS_DA_FFT_UNICA = 1 << 25
+"""A FFT única de um sinal em blocos vai até 32 M amostras (84 s a 400 kS/s, ~1 GB na conta)."""
+
+
+def _ciclos_que_cabem(sinal: SinalEmBlocos, fs: float, freq_min: float, n_ciclos_pedido: int | None) -> int | None:
+    """Os ciclos da FFT única de um sinal em blocos: os pedidos, ou os primeiros que cabem na memória, com um aviso."""
+    if (n_ciclos_pedido is not None and n_ciclos_pedido > 0) or len(sinal) <= AMOSTRAS_DA_FFT_UNICA:
+        return n_ciclos_pedido
+    cabem = int(AMOSTRAS_DA_FFT_UNICA / fs * freq_min) - 5  # a margem do estimar_amostras_para_n_ciclos
+    log.warning(
+        f"a FFT única de {len(sinal)} amostras por canal não cabe na memória: usando os {cabem} primeiros ciclos "
+        f"(~{cabem / freq_min:.0f} s). Peça outro número de ciclos, ou use o Welch para o trecho inteiro."
+    )
+    return cabem
+
+
+def recortar_ciclos_inteiros(sinal: Sinal, fs: float, freq_min: float, freq_max: float, n_ciclos_pedido: int | None):
     """Recorta 'sinal' para um número inteiro de ciclos da fundamental,
     alinhado ao primeiro cruzamento por zero ascendente. Eficaz para a
     fundamental e seus harmônicos (fase travada ao ciclo de rede); NÃO
@@ -195,6 +272,10 @@ def recortar_ciclos_inteiros(
 
     Retorna (sinal_recortado, idx_inicio, idx_fim, f0_estimada, n_ciclos_usados).
     """
+    if isinstance(sinal, SinalEmBlocos):
+        n_ciclos_pedido = _ciclos_que_cabem(sinal, fs, freq_min, n_ciclos_pedido)
+        if n_ciclos_pedido is None or n_ciclos_pedido <= 0:
+            sinal = np.asarray(sinal)
     sinal_analise = sinal
     if n_ciclos_pedido is not None and n_ciclos_pedido > 0:
         limite = estimar_amostras_para_n_ciclos(n_ciclos_pedido, fs, freq_min)

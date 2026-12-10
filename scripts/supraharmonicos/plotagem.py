@@ -3,15 +3,17 @@
 Único módulo do pacote que importa ``matplotlib`` -- quem não plota (conversão,
 exportação HDF5, testes unitários de DSP) não paga o custo de importá-lo.
 
-Depende de: ``constantes``."""
+Depende de: ``constantes``, ``sinal_em_blocos``."""
 
 import logging
+from collections.abc import Mapping
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
 
 from .constantes import GRANDEZA_TENSAO, NOMES_GRANDEZA, UNIDADE_GRANDEZA
+from .sinal_em_blocos import BLOCO, Sinal, SinalEmBlocos
 
 log = logging.getLogger(__name__)
 
@@ -37,20 +39,25 @@ plt.rcParams["agg.path.chunksize"] = 20_000
 
 
 def pontos_para_plot(
-    y: np.ndarray, fs: float, fator_tempo: float, max_pontos: int | None = None
+    y: Sinal, fs: float, fator_tempo: float, max_pontos: int | None = None
 ) -> tuple[np.ndarray, np.ndarray]:
     """(tempo, valores) para desenhar ``y``. Sem ``max_pontos``, ou até ele, o próprio sinal. Acima, a envoltória: o
     sinal é dividido em ``max_pontos // 2`` colunas e cada uma vira dois pontos, o mínimo e o máximo, ligados por uma
     linha (como no modo de pico de um osciloscópio: nenhum pico some). As amostras que sobram no fim (menos que uma
     coluna) entram numa última coluna. Ampliada, a envoltória é um zigue-zague entre os extremos, não as amostras:
-    por isso :func:`desenhar_forma_de_onda` refaz o trecho visível a cada zoom."""
+    por isso :func:`desenhar_forma_de_onda` refaz o trecho visível a cada zoom. Um ``SinalEmBlocos`` é lido algumas
+    colunas por vez."""
     n = len(y)
     if max_pontos is None or n <= max_pontos:
-        return np.arange(n) / fs * fator_tempo, y
+        return np.arange(n) / fs * fator_tempo, np.asarray(y)
     colunas = max(max_pontos // 2, 1)
     por_coluna = n // colunas
-    cheias = y[: colunas * por_coluna].reshape(colunas, por_coluna)
-    minimos, maximos = cheias.min(axis=1), cheias.max(axis=1)
+    minimos, maximos = np.empty(colunas, dtype=y.dtype), np.empty(colunas, dtype=y.dtype)
+    por_vez = max(1, BLOCO // por_coluna)
+    for a in range(0, colunas, por_vez):
+        b = min(colunas, a + por_vez)
+        cheias = y[a * por_coluna : b * por_coluna].reshape(b - a, por_coluna)
+        minimos[a:b], maximos[a:b] = cheias.min(axis=1), cheias.max(axis=1)
     inicios = np.arange(colunas) * por_coluna
     if colunas * por_coluna < n:
         resto = y[colunas * por_coluna :]
@@ -70,7 +77,7 @@ def trecho_visivel(n: int, fs: float, fator_tempo: float, x0: float, x1: float) 
     return i0, max(i1, i0)
 
 
-def desenhar_forma_de_onda(ax, y: np.ndarray, fs: float, fator_tempo: float, max_pontos: int | None = None, **estilo):
+def desenhar_forma_de_onda(ax, y: Sinal, fs: float, fator_tempo: float, max_pontos: int | None = None, **estilo):
     """Desenha ``y`` em ``ax`` (todas as amostras, ou a envoltória com ``max_pontos``) e liga o zoom da janela ao
     trecho visível. A cada mudança dos limites do eixo X (zoom, arrasto, "casa"): com a envoltória, o trecho é
     refeito, com as amostras de verdade quando cabem em ``max_pontos``; e, com até MAX_PONTOS_COM_MARCADOR amostras
@@ -82,7 +89,8 @@ def desenhar_forma_de_onda(ax, y: np.ndarray, fs: float, fator_tempo: float, max
     def redesenhar(eixo):
         i0, i1 = trecho_visivel(len(y), fs, fator_tempo, *eixo.get_xlim())
         if envoltoria:
-            tempo, valores = pontos_para_plot(y[i0:i1], fs, fator_tempo, max_pontos)
+            visivel = y.trecho(i0, i1) if isinstance(y, SinalEmBlocos) else y[i0:i1]
+            tempo, valores = pontos_para_plot(visivel, fs, fator_tempo, max_pontos)
             linha.set_data(tempo + i0 / fs * fator_tempo, valores)
         if 0 < i1 - i0 <= MAX_PONTOS_COM_MARCADOR:
             marcas.set_data(np.arange(i0, i1) / fs * fator_tempo, y[i0:i1])
@@ -115,7 +123,7 @@ def rotulo_eixo_grandeza(canais: list[int], grandeza_por_canal: dict[int, int]) 
 
 
 def plotar_multicanal(
-    tensoes_por_canal: dict[int, np.ndarray],
+    tensoes_por_canal: Mapping[int, Sinal],
     fs_efetiva: float,
     idx_inicio_arquivo: int,
     infos_espectro: dict | None,

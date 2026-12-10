@@ -21,10 +21,10 @@ from __future__ import annotations
 import argparse
 import datetime
 import logging
+from collections.abc import MutableMapping
 from dataclasses import dataclass
 from pathlib import Path
-
-import numpy as np
+from typing import Any
 
 from .cabecalho import (
     CabecalhoArquivo,
@@ -267,7 +267,10 @@ def anunciar_cabecalho(ctx: ContextoCaptura, formato: str) -> None:
 
 
 def aplicar_correcao_sondas(
-    args: argparse.Namespace, ctx: ContextoCaptura, por_canal_tensao: dict[int, np.ndarray], fs_efetiva: float
+    args: argparse.Namespace,
+    ctx: ContextoCaptura,
+    por_canal_tensao: MutableMapping[int, Any],  # dos canais, a matriz ou o SinalEmBlocos
+    fs_efetiva: float,
 ) -> dict[int, int]:
     """Correção dependente de frequência, canal a canal (modifica 'por_canal_tensao').
 

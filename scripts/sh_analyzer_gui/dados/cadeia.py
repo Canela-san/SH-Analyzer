@@ -47,9 +47,7 @@ from typing import ClassVar
 import numpy as np
 import supraharmonicos.api as api
 
-TOLERANCIA_DO_FILTRO = 1e-12
-"""A cauda da resposta ao impulso de um filtro que fica fora da margem (a soma de |h|, relativa à soma inteira)."""
-MARGEM_MAXIMA = 1 << 21
+MARGEM_MAXIMA = api.MARGEM_MAXIMA
 """O teto da margem de uma etapa, em amostras (~10 s a 200 kS/s): um corte baixo demais não pede a captura inteira."""
 BLOCO_PADRAO = 1 << 22
 """As amostras de cada bloco de :meth:`Cadeia.em_blocos` (32 MB em ``float64``), fora as margens."""
@@ -69,10 +67,10 @@ class ContextoDaCadeia:
     um perfil escolhido."""
 
     taxa_hz: float
-    perfil_do_canal: object | None = None  # um api.PerfilSonda
+    perfil_do_canal: api.PerfilSonda | None = None
     media: float | None = None
     problema_sonda: str = ""  # por que a sonda registrada não pôde ser usada ('' se não houve)
-    carregar_perfil: Callable[[str], object] = field(default=api.carregar_perfil, repr=False, compare=False)
+    carregar_perfil: Callable[[str], api.PerfilSonda] = field(default=api.carregar_perfil, repr=False, compare=False)
     ler_canal: Callable[[int, int, int], np.ndarray] | None = field(default=None, repr=False, compare=False)
     """``ler_canal(numero, a, b)``: as amostras ``[a, b)`` de outro canal da mesma captura, na unidade física (a
     :class:`Expressao`); None sem a captura."""
@@ -202,24 +200,8 @@ def _hz(valor: float) -> str:
 
 @lru_cache(maxsize=64)
 def _margem_do_filtro(filtro: str, cortes: tuple[float, ...], ordem: int, taxa_hz: float) -> int:
-    """A margem de um filtro de fase zero: a sua resposta ao impulso (o ``sosfiltfilt`` de um impulso), até a soma
-    da cauda ficar abaixo de :data:`TOLERANCIA_DO_FILTRO` da soma inteira. O comprimento da conta sai do polo mais
-    perto do círculo unitário (o que demora mais para decair)."""
-    from scipy.signal import sosfiltfilt  # sob demanda: só quem filtra paga o SciPy
-
-    sos = api.projetar_filtro(filtro, cortes, ordem, taxa_hz)
-    raio = max(float(np.max(np.abs(np.roots(secao[3:])))) for secao in sos)
-    estimada = math.ceil(math.log(TOLERANCIA_DO_FILTRO) / math.log(raio)) if raio < 1 else MARGEM_MAXIMA
-    meio = min(MARGEM_MAXIMA, 4 * estimada + 64)
-    impulso = np.zeros(2 * meio + 1)
-    impulso[meio] = 1.0
-    h = np.abs(sosfiltfilt(sos, impulso))
-    # A soma de |h| a partir de cada distância do centro (os dois lados juntos).
-    por_distancia = h[meio:].copy()
-    por_distancia[1:] += h[meio - 1 :: -1]
-    cauda = np.cumsum(por_distancia[::-1])[::-1]
-    dentro = np.nonzero(cauda <= TOLERANCIA_DO_FILTRO * cauda[0])[0]
-    return int(min(dentro[0] if len(dentro) else meio, MARGEM_MAXIMA))
+    """A margem de um filtro de fase zero (``api.margem_do_filtro``), guardada: cada janela da prévia a pede."""
+    return api.margem_do_filtro(api.projetar_filtro(filtro, cortes, ordem, taxa_hz))
 
 
 @dataclass(frozen=True)

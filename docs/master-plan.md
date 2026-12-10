@@ -574,6 +574,20 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   - A FFT única de um trecho longo pede um limite (N ciclos) e avisa.
 - **Pronto quando.** Um teste de memória: as bandas e o Welch de 1 h sintética com menos de 1 GB de pico (o
   `tracemalloc` e o RSS), e o resultado igual ao de antes nos trechos que cabiam.
+- **Feito em 10/12/2026** (`HASH`): o `sinal_em_blocos.py` faz as vezes da matriz e lê cada pedaço do arquivo já em
+  volts, com a sonda e os filtros aplicados com a margem de cada um. O Welch, o espectrograma, as bandas (as de 200 ms e
+  as de 10/12 ciclos), os cruzamentos da fundamental e o gráfico da linha de comando o percorrem. Até 16 M amostras, o
+  trecho continua na memória.
+  - **Medido** (a mediana de 3 rodadas, antes e depois na mesma máquina): o Welch de 60 M amostras, 3,52 s e 2,77 s; o
+    espectrograma, 6,20 s e 4,49 s; as bandas de 1 min, 0,70 s e 0,69 s. A memória anônima de pico de 1 h a 400 kS/s
+    (1,44 G amostras): 163 MB no Welch (32 s), 444 MB nas bandas (21 s) e 293 MB nas sincronizadas (68 s). Antes, 11,5 GB
+    só para a conversão.
+  - **A diferença** para a conta sobre o sinal inteiro: até 1e-8 da amplitude no filtro e 1e-6 na correção de sonda. A
+    borda de uma janela sincronizada pode cair na amostra vizinha.
+  - No filtro, o plano dizia o `sosfilt` com o estado entre os blocos. Ficou a margem, porque o filtro do programa é o de
+    fase zero (`sosfiltfilt`), que anda para os dois lados e não tem um estado que passe de um bloco ao outro.
+  - A FFT única tem o limite de 32 M amostras: a sincronizada usa os primeiros ciclos que cabem, com um aviso, e a sem
+    sincronismo é recusada com o que fazer (o Welch, ou um trecho menor).
 
 **DES-03 — A precisão primeiro: float64 em tudo** · P1 · M
 - **Por quê.** O software é científico: nenhuma economia de memória ou de disco vale um número menos preciso.

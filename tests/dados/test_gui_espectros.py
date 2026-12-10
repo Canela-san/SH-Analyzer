@@ -151,6 +151,27 @@ def test_as_bandas_nos_codigos_sao_as_dos_volts_e_as_da_cli(captura, tmp_path):
     np.testing.assert_allclose(obtido.bandas.estatisticas()["p95"], cli.p95, rtol=1e-11)
 
 
+def test_as_bandas_sincronizadas_de_um_trecho_longo_em_blocos(captura, monkeypatch):
+    """Um trecho maior que o limite da memória (baixado aqui) é lido em blocos, sem o teto de 64 M amostras de antes, e
+    o cancelar vale já na procura dos ciclos."""
+    p = esp.OpcoesDasBandas(freq_max=20_000, sincronizar=True).parametros
+    t = trecho(captura)
+    inteiro = esp.bandas_do_trecho(t, p).bandas
+    lidos = []
+
+    def em_blocos(sinal):
+        assert isinstance(sinal, api.SinalEmBlocos)
+        lidos.append(len(sinal))
+        return sinal
+
+    monkeypatch.setattr(api, "na_memoria_ou_em_blocos", em_blocos)
+    blocos = esp.bandas_do_trecho(t, p).bandas
+    assert lidos == [t.n_amostras] and blocos.niveis.shape == inteiro.niveis.shape
+    np.testing.assert_allclose(blocos.estatisticas()["rms"], inteiro.estatisticas()["rms"], rtol=0.02)
+    with pytest.raises(api.Cancelado):
+        esp.bandas_do_trecho(t, p, cancelado=lambda: True)
+
+
 def test_as_bandas_sincronizadas_e_com_a_cadeia(captura):
     p = esp.OpcoesDasBandas(freq_max=20_000, sincronizar=True).parametros
     obtido = esp.bandas_do_trecho(trecho(captura, 0, N), p)

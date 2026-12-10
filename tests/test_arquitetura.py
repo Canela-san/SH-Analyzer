@@ -28,6 +28,7 @@ CAMADAS = {
     "constantes": 0,
     "registro": 0,
     "formato_shan": 0,
+    "sinal_em_blocos": 0,
     # 1 -- formatos e algoritmos puros
     "cabecalho": 1,
     "amostras": 1,

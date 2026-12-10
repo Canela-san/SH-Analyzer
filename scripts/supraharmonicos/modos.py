@@ -34,10 +34,10 @@ import numpy as np
 
 from .amostras import (
     carregar_amostras,
-    converter_para_tensao,
     detectar_tipo_arquivo,
     detectar_transitorio_inicial,
     selecionar_intervalo,
+    tensao_em_blocos,
 )
 from .bandas_iec import (
     LARGURA_BANDA_IEC_HZ,
@@ -72,6 +72,7 @@ from .filtros import aplicar_filtro_digital, validar_corte_filtro
 from .fundamental import cruzamentos_da_fundamental, recortar_ciclos_inteiros
 from .harmonicos import calcular_harmonicos
 from .hdf5 import exportar_hdf5
+from .sinal_em_blocos import Sinal, SinalEmBlocos, na_memoria_ou_em_blocos
 from .sonda import PerfilSonda, resolver_perfil_canal
 
 log = logging.getLogger(__name__)
@@ -191,11 +192,16 @@ class ParametrosEspectro:
 class SinalCarregado:
     """Trecho selecionado da captura, já em volts, por canal exibido."""
 
-    por_canal_tensao: dict[int, np.ndarray]
+    por_canal_tensao: dict[int, Sinal]
     idx_inicio: int
     idx_fim: int
     total: int  # amostras brutas no arquivo
     tipo_arquivo: str  # 'bin' | 'csv'
+
+
+def _longo(sinal: SinalCarregado) -> bool:
+    """Se o trecho ficou no arquivo, lido em blocos (a forma de onda dele só se desenha simplificada)."""
+    return any(isinstance(s, SinalEmBlocos) for s in sinal.por_canal_tensao.values())
 
 
 def _analisar(
@@ -290,7 +296,7 @@ def executar_plotagem(args: argparse.Namespace, ctx: ContextoCaptura) -> None:
         limite_inferior_db,
         grandeza_por_canal_exibir,
         idx_fim_arquivo=sinal.idx_inicio + n_por_canal * ctx.num_canais,
-        max_pontos=args.max_pontos or (plotagem.MAX_PONTOS_TEMPO if args.simplificar else None),
+        max_pontos=args.max_pontos or (plotagem.MAX_PONTOS_TEMPO if args.simplificar or _longo(sinal) else None),
     )
     if args.espectrograma:
         plotagem.plotar_espectrogramas(
@@ -482,19 +488,20 @@ def _avisar_combinacoes_arriscadas(args: argparse.Namespace, usa_fft: bool, usa_
 
 
 def _carregar_sinal(args: argparse.Namespace, ctx: ContextoCaptura) -> SinalCarregado:
-    """Carrega o trecho pedido (--inicio/--fim) e converte código -> volts, por canal exibido."""
+    """Carrega o trecho pedido (--inicio/--fim) e converte código -> volts, por canal exibido. Um trecho longo (acima
+    de ``sinal_em_blocos.AMOSTRAS_NA_MEMORIA`` por canal) fica no arquivo, lido e convertido por pedaço."""
     tipo_arquivo = detectar_tipo_arquivo(args.arquivo)
     amostras = carregar_amostras(args.arquivo, args.formato, offset=ctx.offset_amostras)
     inicio = alinhar_ao_ciclo(args.inicio, ctx.num_canais)
     bruto, idx_inicio, idx_fim, total = selecionar_intervalo(amostras, inicio, args.fim)
 
     por_canal_bruto = desintercalar(bruto, ctx.canais, ctx.canais_exibir)
-    por_canal_tensao: dict[int, np.ndarray] = {}
+    por_canal_tensao: dict[int, Sinal] = {}
     for canal in ctx.canais_exibir:
         _avisar_transitorio(canal, por_canal_bruto[canal], idx_inicio, ctx.num_canais)
         idx = ctx.indice_no_ciclo(canal)
-        por_canal_tensao[canal] = converter_para_tensao(
-            por_canal_bruto[canal], ctx.faixas[idx], ctx.ganhos[idx], args.formato, ctx.offsets[idx]
+        por_canal_tensao[canal] = na_memoria_ou_em_blocos(
+            tensao_em_blocos(por_canal_bruto[canal], ctx.faixas[idx], ctx.ganhos[idx], args.formato, ctx.offsets[idx])
         )
     return SinalCarregado(por_canal_tensao, idx_inicio, idx_fim, total, tipo_arquivo)
 
@@ -513,7 +520,10 @@ def _avisar_transitorio(canal: int, codigos: np.ndarray, idx_inicio: int, num_ca
 
 
 def _aplicar_filtros_usuario(
-    args: argparse.Namespace, ctx: ContextoCaptura, por_canal_tensao: dict[int, np.ndarray], fs_efetiva: float
+    args: argparse.Namespace,
+    ctx: ContextoCaptura,
+    por_canal_tensao: dict[int, Sinal],
+    fs_efetiva: float,
 ) -> None:
     """--filtro-passa-alta/--filtro-passa-baixa (Butterworth, fase zero), em todos os canais exibidos."""
     if args.filtro_passa_alta is None and args.filtro_passa_baixa is None:
@@ -575,7 +585,7 @@ def _resumir_dados(
 def _analisar_fft(
     args: argparse.Namespace,
     ctx: ContextoCaptura,
-    por_canal_tensao: dict[int, np.ndarray],
+    por_canal_tensao: dict[int, Sinal],
     fs_efetiva: float,
     params: ParametrosEspectro,
     infos_espectro: dict,
@@ -655,7 +665,7 @@ def _analisar_fft(
 def _analisar_welch(
     args: argparse.Namespace,
     ctx: ContextoCaptura,
-    por_canal_tensao: dict[int, np.ndarray],
+    por_canal_tensao: dict[int, Sinal],
     fs_efetiva: float,
     params: ParametrosEspectro,
     infos_espectro: dict,
@@ -726,7 +736,7 @@ def _registrar_picos(canal: int, metodo: str, picos: list[dict], num_canais: int
 def _janelas_sincronizadas(
     args: argparse.Namespace,
     ctx: ContextoCaptura,
-    por_canal_tensao: dict[int, np.ndarray],
+    por_canal_tensao: dict[int, Sinal],
     fs_efetiva: float,
     resultados: dict,
 ) -> tuple[np.ndarray, int, float]:
@@ -759,7 +769,7 @@ def _janelas_sincronizadas(
 def _analisar_bandas_iec(
     args: argparse.Namespace,
     ctx: ContextoCaptura,
-    por_canal_tensao: dict[int, np.ndarray],
+    por_canal_tensao: dict[int, Sinal],
     fs_efetiva: float,
     resultados: dict,
 ) -> None:
@@ -796,7 +806,7 @@ def _analisar_bandas_iec(
 def _analisar_espectrograma(
     args: argparse.Namespace,
     ctx: ContextoCaptura,
-    por_canal_tensao: dict[int, np.ndarray],
+    por_canal_tensao: dict[int, Sinal],
     fs_efetiva: float,
     params: ParametrosEspectro,
     resultados: dict,

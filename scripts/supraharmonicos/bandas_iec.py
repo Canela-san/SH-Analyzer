@@ -26,7 +26,7 @@ mais perto da IEC 61000-4-30 (classe A), sem mudar esse padrão:
 
 As FFTs de cada lote de janelas rodam em todos os núcleos (``scipy.fft`` com ``workers=-1``, importado só aqui).
 
-Depende de: ``erros``."""
+Depende de: ``erros``, ``sinal_em_blocos``."""
 
 import math
 from dataclasses import dataclass, field, replace
@@ -35,6 +35,7 @@ from typing import cast
 import numpy as np
 
 from .erros import ErroSHAN, conferir_cancelamento
+from .sinal_em_blocos import Sinal
 
 DURACAO_JANELA_IEC_S = 0.2
 LARGURA_BANDA_IEC_HZ = 200.0
@@ -138,7 +139,7 @@ def centros_das_bandas(freq_min: float, freq_max: float, largura: float) -> np.n
 
 
 def calcular_bandas_iec(
-    sinal: np.ndarray,
+    sinal: Sinal,
     fs: float,
     freq_min: float = FREQ_MIN_IEC_HZ,
     freq_max: float | None = None,
@@ -157,7 +158,7 @@ def calcular_bandas_iec(
     crescentes) -- as janelas sincronizadas à fundamental, cada uma com o seu comprimento (ver
     :func:`janelas_dos_cruzamentos`). ``ciclos_por_janela`` e ``f0_hz`` só vão para o resultado, para descrevê-lo.
 
-    ``sinal`` pode ser um memmap: ele é lido e convertido para ``float64`` um lote de janelas por vez. Numa captura
+    ``sinal`` pode ser um memmap ou um ``SinalEmBlocos``: ele é lido e convertido para ``float64`` um lote de janelas por vez. Numa captura
     longa, ``progresso(fração)`` é chamado a cada lote e ``cancelado()`` é conferido antes de cada um (se devolver
     verdadeiro, a conta para com ``erros.Cancelado``)."""
     if limites is not None:
@@ -199,10 +200,10 @@ def calcular_bandas_iec(
     niveis = np.empty((n_janelas, len(centros)))
     from scipy.fft import rfft  # sob demanda: só quem calcula paga o SciPy
 
-    blocos = np.asarray(sinal[: n_janelas * n_janela]).reshape(n_janelas, n_janela)  # uma visão, sem cópia
     for a in range(0, n_janelas, _JANELAS_POR_LOTE):
         conferir_cancelamento(cancelado)
-        lote = np.asarray(blocos[a : a + _JANELAS_POR_LOTE], dtype=np.float64)
+        b = min(a + _JANELAS_POR_LOTE, n_janelas)
+        lote = np.asarray(sinal[a * n_janela : b * n_janela], dtype=np.float64).reshape(b - a, n_janela)
         espectro = cast(np.ndarray, rfft(lote - lote.mean(axis=1, keepdims=True), axis=1, workers=-1))
         potencia = (np.abs(espectro) ** 2) * (2.0 / n_janela**2)  # RMS² de cada bin
         niveis[a : a + len(lote)] = np.sqrt(_somas_das_bandas(potencia, inicio, fim))
@@ -225,7 +226,7 @@ def _centros_validados(fs: float, freq_min: float, freq_max: float | None, largu
 
 
 def _bandas_janelas_variaveis(
-    sinal: np.ndarray,
+    sinal: Sinal,
     fs: float,
     freq_min: float,
     freq_max: float | None,
@@ -250,12 +251,16 @@ def _bandas_janelas_variaveis(
     centros = _centros_validados(fs, freq_min, freq_max, largura)
     niveis = np.empty((len(limites), len(centros)))
     tolerancia = 1e-9 * fs
+    lido, base = np.empty(0), 0
     for k, (a, b) in enumerate(limites):
         if k % _JANELAS_POR_LOTE == 0:
             conferir_cancelamento(cancelado)
             if progresso is not None and k:
                 progresso(k / len(limites))
-        janela = np.asarray(sinal[a:b], dtype=np.float64)
+            lote = limites[k : k + _JANELAS_POR_LOTE]
+            base = int(lote[0, 0])
+            lido = np.asarray(sinal[base : int(lote[:, 1].max())], dtype=np.float64)
+        janela = lido[a - base : b - base]
         n = len(janela)
         freqs = np.fft.rfftfreq(n, 1.0 / fs)
         potencia = (np.abs(np.fft.rfft(janela - janela.mean())) ** 2) * (2.0 / n**2)

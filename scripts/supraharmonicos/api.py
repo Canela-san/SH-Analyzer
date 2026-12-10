@@ -54,7 +54,7 @@ from . import aliasing as aliasing
 from . import compactacao as compactacao
 from . import importacao as importacao
 from . import metricas_captura as metricas_captura
-from .amostras import carregar_amostras_bin, carregar_colunas_csv, converter_para_tensao
+from .amostras import carregar_amostras_bin, carregar_colunas_csv, converter_para_tensao, tensao_em_blocos
 from .bandas_iec import (
     FREQ_MIN_IEC_HZ,
     LARGURA_BANDA_IEC_HZ,
@@ -106,12 +106,16 @@ from .espectro import (
 )
 from .espectro import obter_janela as obter_janela  # o intervalo do Welch na interface
 from .filtros import TipoDoSciPy, aplicar_filtro_digital, projetar_filtro_sos
+from .fundamental import AMOSTRAS_DA_FFT_UNICA, cruzamentos_da_fundamental, recortar_ciclos_inteiros
 from .fundamental import SEM_CICLOS as SEM_CICLOS  # a interface reescreve as mensagens sem a f₁ (UX-01)
 from .fundamental import SEM_FUNDAMENTAL as SEM_FUNDAMENTAL
-from .fundamental import cruzamentos_da_fundamental, recortar_ciclos_inteiros
 from .harmonicos import TabelaHarmonicos, calcular_harmonicos
 from .hdf5 import ler_cabecalho_bruto, ler_hdf5
 from .metricas_captura import calcular_basicas
+from .sinal_em_blocos import MARGEM_MAXIMA as MARGEM_MAXIMA  # as da cadeia de transformações da interface
+from .sinal_em_blocos import Sinal, SinalEmBlocos
+from .sinal_em_blocos import margem_do_filtro as margem_do_filtro
+from .sinal_em_blocos import na_memoria_ou_em_blocos as na_memoria_ou_em_blocos
 from .sonda import SONDAS_DIR_PADRAO, PerfilSonda, alcance_da_correcao, carregar_perfil_sonda
 from .sonda import aplicar_correcao_sonda as aplicar_correcao_sonda  # a cadeia de transformações da interface usa
 
@@ -601,6 +605,19 @@ def sinal_do_canal(
     return sinal
 
 
+def sinal_do_canal_em_blocos(
+    captura: Captura, canal: int, inicio: int = 0, fim: int | None = None, *, corrigir_sonda: bool = False
+) -> SinalEmBlocos:
+    """:func:`sinal_do_canal` de um trecho de qualquer tamanho, lido e convertido a cada pedaço: o que o ``espectro``
+    (o Welch), o ``espectrograma`` e as ``bandas_iec`` recebem para uma captura que não cabe na memória. Com
+    ``corrigir_sonda``, o miolo sai como na correção do trecho inteiro (~1e-9)."""
+    c = captura.canal(canal)
+    sinal = tensao_em_blocos(c.amostras[inicio:fim], c.faixa_v, c.ganho, c.formato, c.offset_v)
+    if corrigir_sonda and c.perfil is not None:
+        sinal = aplicar_correcao_sonda(sinal, c.taxa_hz, c.perfil)
+    return sinal
+
+
 def conferir_integridade(
     captura: Captura, *, progresso: Callable[[float], None] | None = None, cancelado: Callable[[], bool] | None = None
 ) -> bool | None:
@@ -909,8 +926,9 @@ Progresso = Callable[[float], None]
 Cancelar = Callable[[], bool]
 
 
-def _sinal_float(sinal) -> np.ndarray:
-    return np.asarray(sinal, dtype=np.float64)
+def _sinal_float(sinal) -> Sinal:
+    """O sinal em ``float64`` na memória; o que já vem em blocos fica em blocos."""
+    return sinal if isinstance(sinal, SinalEmBlocos) else np.asarray(sinal, dtype=np.float64)
 
 
 def _validar_fundamental(freq_min: float, freq_max: float) -> None:
@@ -1084,8 +1102,10 @@ def espectro(
     """O espectro de ``sinal`` (na unidade física, amostrado a ``taxa_hz``), pelas contas do ``adc_tool --fft`` e
     ``--welch`` (``espectro.calcular_espectro``, ``calcular_espectro_welch``).
 
-    O Welch lê o sinal um lote de segmentos por vez: ``sinal`` pode ser um memmap de uma captura inteira, com
-    ``progresso`` e ``cancelado``. A FFT é um segmento só, e o trecho inteiro vai para a memória. Levanta ``ErroSHAN``
+    O Welch lê o sinal um lote de segmentos por vez: ``sinal`` pode ser um memmap de uma captura inteira ou um
+    ``SinalEmBlocos`` (:func:`sinal_do_canal_em_blocos`), com ``progresso`` e ``cancelado``. A FFT é um segmento só, e
+    o trecho inteiro vai para a memória: de um ``SinalEmBlocos`` longo, a sincronizada usa os primeiros ciclos que
+    cabem (``fundamental.AMOSTRAS_DA_FFT_UNICA``), com um aviso. Levanta ``ErroSHAN``
     para parâmetros inválidos, um trecho curto demais ou, na FFT sincronizada, um trecho sem a fundamental."""
     p = parametros
     p.validar(taxa_hz)
@@ -1099,6 +1119,13 @@ def espectro(
                 trecho, inicio, _, f0, n_ciclos = recortar_ciclos_inteiros(
                     trecho, taxa_hz, p.freq_min_fundamental, p.freq_max_fundamental, p.n_ciclos
                 )
+            elif isinstance(trecho, SinalEmBlocos):
+                if len(trecho) > AMOSTRAS_DA_FFT_UNICA:
+                    raise ErroSHAN(
+                        f"a FFT de {len(trecho)} amostras não cabe na memória (até {AMOSTRAS_DA_FFT_UNICA}): use o "
+                        "Welch ou um trecho menor"
+                    )
+                trecho = np.asarray(trecho)
             if len(trecho) < 2:
                 raise ErroSHAN(f"a FFT precisa de pelo menos 2 amostras (o trecho tem {len(trecho)}).")
             freqs, db = calcular_espectro(trecho, taxa_hz, janela, p.kaiser_beta, p.modo)
@@ -1450,11 +1477,15 @@ def filtrar(sinal, taxa_hz: float, tipo: str, cortes, ordem: int = ORDEM_FILTRO_
     ``--filtro-passa-baixa`` do ``adc_tool`` (``filtros.aplicar_filtro_digital``) com ``--ordem-filtro``."""
     cortes = validar_filtro(tipo, cortes, ordem, taxa_hz)
     return aplicar_filtro_digital(
-        _sinal_float(sinal), taxa_hz, TIPOS_DE_FILTRO[tipo], cortes[0] if len(cortes) == 1 else cortes, ordem
+        np.asarray(sinal, dtype=np.float64),
+        taxa_hz,
+        TIPOS_DE_FILTRO[tipo],
+        cortes[0] if len(cortes) == 1 else cortes,
+        ordem,
     )
 
 
-def carregar_perfil(caminho: Path) -> PerfilSonda:
+def carregar_perfil(caminho: Path | str) -> PerfilSonda:
     """Um perfil de sonda (o ``.json`` do ``gerar_perfil_sonda``) escolhido pelo usuário. Levanta ``ErroSHAN`` para
     um arquivo que falta ou que não é um perfil."""
     return carregar_perfil_sonda(Path(caminho))

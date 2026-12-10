@@ -1,12 +1,13 @@
 """Filtragem digital Butterworth (SOS + ``sosfiltfilt``, fase zero).
 
-Depende de: ``erros``."""
+Depende de: ``erros``, ``sinal_em_blocos``."""
 
-from typing import Literal, cast
+from typing import Literal, cast, overload
 
 import numpy as np
 
 from .erros import ErroSHAN
+from .sinal_em_blocos import Sinal, SinalEmBlocos, margem_do_filtro
 
 TipoDoSciPy = Literal["low", "high", "bandpass", "bandstop"]
 
@@ -43,7 +44,13 @@ def _descrever_corte(corte) -> str:
     return " a ".join(f"{c:g}" for c in np.atleast_1d(np.asarray(corte, dtype=float))) + " Hz"
 
 
-def aplicar_filtro_digital(sinal: np.ndarray, fs: float, tipo: TipoDoSciPy, corte, ordem: int) -> np.ndarray:
+@overload
+def aplicar_filtro_digital(sinal: np.ndarray, fs: float, tipo: TipoDoSciPy, corte, ordem: int) -> np.ndarray: ...
+@overload
+def aplicar_filtro_digital(sinal: SinalEmBlocos, fs: float, tipo: TipoDoSciPy, corte, ordem: int) -> SinalEmBlocos: ...
+@overload
+def aplicar_filtro_digital(sinal: Sinal, fs: float, tipo: TipoDoSciPy, corte, ordem: int) -> Sinal: ...
+def aplicar_filtro_digital(sinal: Sinal, fs: float, tipo: TipoDoSciPy, corte, ordem: int) -> Sinal:
     """Butterworth em SOS (não a forma clássica (b, a)): nas ordens mais
     altas aceitas aqui (4-8), (b, a) perde precisão numérica; SOS decompõe em
     seções de 2ª ordem bem condicionadas. sosfiltfilt filtra para frente e
@@ -51,10 +58,13 @@ def aplicar_filtro_digital(sinal: np.ndarray, fs: float, tipo: TipoDoSciPy, cort
     zero usados no corte em ciclos inteiros e distorceria a forma de onda no
     tempo, ao custo de dobrar a ordem efetiva (magnitude ao quadrado).
 
-    ``tipo`` e ``corte``: ver :func:`projetar_filtro_sos` (a CLI usa só 'low' e 'high')."""
+    ``tipo`` e ``corte``: ver :func:`projetar_filtro_sos` (a CLI usa só 'low' e 'high'). Um ``SinalEmBlocos`` volta
+    como outro, filtrado a cada leitura com a margem do filtro."""
     from scipy.signal import sosfiltfilt  # sob demanda: só quem calcula paga o SciPy
 
     sos = projetar_filtro_sos(fs, tipo, corte, ordem)
+    if isinstance(sinal, SinalEmBlocos):
+        return sinal.com(margem_do_filtro(sos), lambda bloco: sosfiltfilt(sos, bloco))
     try:
         return sosfiltfilt(sos, sinal)
     except ValueError as e:

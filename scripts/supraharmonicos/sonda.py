@@ -10,19 +10,20 @@ sinal é corrigido no domínio da frequência ANTES do resto do pipeline
 (recorte de ciclos, FFT/Welch, filtro Butterworth, plotagem) -- nenhuma
 dessas etapas precisa saber que existe uma sonda.
 
-Depende de: ``constantes``, ``erros``."""
+Depende de: ``constantes``, ``erros``, ``sinal_em_blocos``."""
 
 import datetime
 import json
 import logging
 import re
 from pathlib import Path
-from typing import cast
+from typing import cast, overload
 
 import numpy as np
 
 from .constantes import NOMES_GRANDEZA_CLI
 from .erros import ErroSHAN
+from .sinal_em_blocos import Sinal, SinalEmBlocos
 
 log = logging.getLogger(__name__)
 
@@ -534,7 +535,13 @@ def alcance_da_correcao(
         perfil._avisou_fora_da_faixa = avisou
 
 
-def aplicar_correcao_sonda(sinal: np.ndarray, fs: float, perfil: PerfilSonda) -> np.ndarray:
+@overload
+def aplicar_correcao_sonda(sinal: np.ndarray, fs: float, perfil: PerfilSonda) -> np.ndarray: ...
+@overload
+def aplicar_correcao_sonda(sinal: SinalEmBlocos, fs: float, perfil: PerfilSonda) -> SinalEmBlocos: ...
+@overload
+def aplicar_correcao_sonda(sinal: Sinal, fs: float, perfil: PerfilSonda) -> Sinal: ...
+def aplicar_correcao_sonda(sinal: Sinal, fs: float, perfil: PerfilSonda) -> Sinal:
     """Corrige 'sinal' (já em Volts/Ampères pela calibração --faixa/--ganho/
     --offset, ainda SEM a resposta em frequência da sonda) pela curva de
     'perfil', por divisão espectral direta: FFT do sinal INTEIRO
@@ -580,7 +587,21 @@ def aplicar_correcao_sonda(sinal: np.ndarray, fs: float, perfil: PerfilSonda) ->
     sinal é estendido de cada lado, até o alcance da correção
     (alcance_da_correcao), pela reflexão ímpar das pontas (2·x[0] - x[k], a
     do filtfilt: o valor e a inclinação seguem contínuos), e a emenda fica
-    longe do que volta. Longe das bordas, nada muda."""
+    longe do que volta. Longe das bordas, nada muda.
+
+    UM TRECHO LONGO (``SinalEmBlocos``) volta como outro, corrigido a cada
+    leitura com a margem do alcance_da_correcao: o miolo de cada pedaço sai
+    como na correção do sinal inteiro, e os avisos saem uma vez só."""
+    if isinstance(sinal, SinalEmBlocos):
+        _avisar_da_amplificacao(perfil, fs)
+        return sinal.com(alcance_da_correcao(perfil, fs), lambda bloco: _corrigir(bloco, fs, perfil)[0])
+    corrigido, ganho, freqs = _corrigir(sinal, fs, perfil)
+    _avisar_da_amplificacao(perfil, fs, ganho, freqs)
+    return corrigido
+
+
+def _corrigir(sinal: np.ndarray, fs: float, perfil: PerfilSonda) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """A conta de :func:`aplicar_correcao_sonda`: ``(corrigido, ganho, freqs)``, com o ganho em cada bin da FFT."""
     n = len(sinal)
     borda = min(alcance_da_correcao(perfil, fs), n - 1) if n > 1 else 0
     estendido = np.pad(sinal, borda, mode="reflect", reflect_type="odd") if borda else sinal
@@ -596,7 +617,18 @@ def aplicar_correcao_sonda(sinal: np.ndarray, fs: float, perfil: PerfilSonda) ->
     espectro = rfft(estendido, n=n_fft)
     freqs = rfftfreq(n_fft, 1.0 / fs)
     ganho = perfil.ganho_em(freqs)
+    espectro_corrigido = espectro / ganho
+    return cast(np.ndarray, irfft(espectro_corrigido, n=n_fft))[borda : borda + n], ganho, freqs
 
+
+def _avisar_da_amplificacao(
+    perfil: PerfilSonda, fs: float, ganho: np.ndarray | None = None, freqs: np.ndarray | None = None
+) -> None:
+    """O aviso do ruído reforçado pela correção, com o ganho nos bins da conta (ou, para um sinal em blocos, em
+    4.097 frequências de 0 à Nyquist)."""
+    if ganho is None or freqs is None:
+        freqs = np.linspace(0.0, fs / 2.0, 4097)
+        ganho = perfil.ganho_em(freqs)
     # Diagnóstico: onde 1/ganho(f) é grande, o ruído do ADC (que NÃO passou
     # pela sonda) é amplificado junto com o sinal -- o piso de ruído, em
     # Amperes, sobe por esse fator. Não é erro (é físico), mas quem lê o
@@ -613,6 +645,3 @@ def aplicar_correcao_sonda(sinal: np.ndarray, fs: float, perfil: PerfilSonda) ->
                 f"componentes fracas ali podem estar abaixo do que o "
                 f"espectro corrigido sugere."
             )
-
-    espectro_corrigido = espectro / ganho
-    return cast(np.ndarray, irfft(espectro_corrigido, n=n_fft))[borda : borda + n]

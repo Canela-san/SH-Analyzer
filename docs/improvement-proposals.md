@@ -165,7 +165,7 @@ o uso: decisão do usuário). Em captura multicanal, os canais são amostrados 1
 |---|---|---|---|---|---|
 | **F16** | Uma captura por vez: trava, fila e tempo-limite do bloco no `ler_adc` | Alto: dados misturados saíram com "✓" (12/11) | Baixo–Médio | não | — |
 | **S1** | Calibrar a sonda de corrente (T10) com hold-out | Alto para corrente | Médio (bancada) | não | — |
-| **P1** | Análise de capturas longas por blocos (sem o sinal inteiro em float64) | Médio: 10 min = 1,6 GB; 1 h não cabe | Médio | não | — |
+| **P1** | Análise de capturas longas por blocos (sem o sinal inteiro em float64). **Feita em 10/12/2026** (o DES-02 do `master-plan.md`): 1 h a 400 kS/s com menos de 0,5 GB | Médio: 10 min = 1,6 GB; 1 h não cabe | Médio | não | — |
 | **P8** | Potência, impedância e transferência V/I por frequência | Alto para pesquisa de emissão | Médio | não | S3 |
 | **F6** | Gravar o bloco parcial no fim de uma captura indefinida | Baixo–Médio | Baixo | sim (publicar a posição) | F10 |
 | **F13** | Estabilidade em 1 h no padrão (grade, folga, frequência, amplitude) | Médio: o número do relatório | Baixo (bancada) | não | F10, P1 |

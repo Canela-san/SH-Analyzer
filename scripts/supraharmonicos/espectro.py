@@ -1,6 +1,6 @@
 """Janelas espectrais e cálculo de espectro: FFT única, Welch, bandas e picos.
 
-Depende de: ``constantes``, ``fundamental``, ``erros``.
+Depende de: ``constantes``, ``fundamental``, ``erros``, ``sinal_em_blocos``.
 
 Os segmentos de cada lote do Welch e do espectrograma são transformados em todos os núcleos (``workers=-1``: são FFTs
 independentes, e o resultado é o mesmo de uma thread só). As contas que podem ser longas (o Welch e o espectrograma
@@ -17,6 +17,7 @@ import numpy as np
 from .constantes import ALIASES_JANELA, NOMES_EXIBICAO_JANELA, TAMANHO_LOTE_WELCH_PADRAO
 from .erros import ErroSHAN, conferir_cancelamento
 from .fundamental import refinar_pico_parabolico
+from .sinal_em_blocos import Sinal
 
 # ---------------------------------------------------------------------------
 # 6. Janelas espectrais
@@ -94,6 +95,15 @@ def _segmentos_por_lote(tamanho_segmento: int) -> int:
     passar de ~2 M valores. Com a resolução padrão (200 Hz a 200 kS/s, 1000 amostras), o lote é o de sempre; numa
     resolução fina (5 Hz: 40 000 amostras), 2048 segmentos seriam 650 MB de uma vez."""
     return max(1, min(TAMANHO_LOTE_WELCH_PADRAO, _VALORES_POR_LOTE // tamanho_segmento))
+
+
+def _lote_de_segmentos(sinal, primeiro: int, quantos: int, passo: int, tamanho: int) -> np.ndarray:
+    """Os ``quantos`` segmentos a partir do ``primeiro``, um por linha, em ``float64``: lê de ``sinal`` só o pedaço
+    contíguo que eles cobrem (um memmap e um ``SinalEmBlocos`` nunca vão inteiros para a memória). As linhas são uma
+    visão do pedaço: não se escreve nelas."""
+    a = primeiro * passo
+    pedaco = np.asarray(sinal[a : a + (quantos - 1) * passo + tamanho], dtype=np.float64)
+    return np.lib.stride_tricks.sliding_window_view(pedaco, tamanho)[::passo]
 
 
 def tamanho_segmento_welch(fs: float, resolucao_hz: float) -> int:
@@ -177,7 +187,7 @@ def calcular_espectro(sinal: np.ndarray, fs: float, nome_janela: str, kaiser_bet
 
 
 def calcular_espectro_welch(
-    sinal: np.ndarray,
+    sinal: Sinal,
     fs: float,
     nome_janela: str,
     kaiser_beta: float,
@@ -201,7 +211,7 @@ def calcular_espectro_welch(
     suaviza deriva de frequência de chaveamento (dithering) ao longo da
     captura.
 
-    Processado em lotes (numpy.lib.stride_tricks.sliding_window_view) em vez
+    Processado em lotes (_lote_de_segmentos) em vez
     de 1 segmento por vez em Python puro ou de todos de uma vez -- equilibra
     desempenho (FFT vetorizada por lote) e memória (uma captura longa com
     50% de sobreposição pode gerar centenas de milhares de segmentos).
@@ -224,18 +234,17 @@ def calcular_espectro_welch(
     janela = obter_janela(nome_janela, tamanho_segmento, kaiser_beta)
     freqs = rfftfreq(tamanho_segmento, 1.0 / fs)
     acumulador = np.zeros(len(freqs))
-    janela_deslizante = np.lib.stride_tricks.sliding_window_view(sinal, tamanho_segmento)
 
     por_lote = _segmentos_por_lote(tamanho_segmento)
     for inicio_lote in range(0, n_segmentos, por_lote):
         conferir_cancelamento(cancelado)
-        indices_lote = np.arange(inicio_lote, min(inicio_lote + por_lote, n_segmentos))
-        lote = np.asarray(janela_deslizante[indices_lote * passo], dtype=np.float64)  # um memmap float32: em float64
+        fim_lote = min(inicio_lote + por_lote, n_segmentos)
+        lote = _lote_de_segmentos(sinal, inicio_lote, fim_lote - inicio_lote, passo, tamanho_segmento)
         lote_janelado = (lote - cast(np.ndarray, _media_da_janela(lote, janela))[:, None]) * janela
         espectros = cast(np.ndarray, rfft(lote_janelado, axis=1, workers=-1))  # o lote em todos os núcleos
         acumulador += np.sum(np.abs(espectros) ** 2, axis=0)
         if progresso is not None:
-            progresso((indices_lote[-1] + 1) / n_segmentos)
+            progresso(fim_lote / n_segmentos)
 
     potencia_media = acumulador / n_segmentos
     amplitude_db = _normalizar_espectro(potencia_media, fs, tamanho_segmento, janela, modo)
@@ -243,7 +252,7 @@ def calcular_espectro_welch(
 
 
 def calcular_espectrograma(
-    sinal: np.ndarray,
+    sinal: Sinal,
     fs: float,
     nome_janela: str,
     kaiser_beta: float,
@@ -281,12 +290,11 @@ def calcular_espectrograma(
     freqs = rfftfreq(tamanho_segmento, 1.0 / fs)
     acumulado = np.zeros((n_colunas, len(freqs)))
     contagem = np.zeros(n_colunas)
-    deslizante = np.lib.stride_tricks.sliding_window_view(sinal, tamanho_segmento)
     por_lote = _segmentos_por_lote(tamanho_segmento)
     for inicio_lote in range(0, n_segmentos, por_lote):
         conferir_cancelamento(cancelado)
         indices = np.arange(inicio_lote, min(inicio_lote + por_lote, n_segmentos))
-        lote = np.asarray(deslizante[indices * passo], dtype=np.float64)
+        lote = _lote_de_segmentos(sinal, inicio_lote, len(indices), passo, tamanho_segmento)
         potencia = (
             np.abs(
                 cast(
