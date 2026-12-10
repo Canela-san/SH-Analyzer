@@ -1,3 +1,12 @@
+v1.4.0 brings cropping a capture, an export that does not filter without saying so, and long analyses with little memory:
+
+- **crop the capture:** "Crop to this section…", in the time view's bar and right-click menu, saves only the section (the cursors, the window or two times) to a new capture, lossless, and puts it in place of the old one. The views, the cursors, the annotations and the figures move to the new time, Undo goes back to the whole capture, and the original stays where it is. Ten seconds of 1 h at 400 kS/s: 8 MB instead of 2.9 GB, in less than 1 s;
+- **export the original data:** "Export the view data…" wrote each trace already filtered, without saying so. Now the original data goes out. Applying the transformations, or a filter only for that export, is an option that starts unchecked and shows what each trace gets, and the file says that the original data is not in it;
+- **a derived capture of any size:** the Capture output stopped at 40 million values (100 s at 400 kS/s). One filtered hour now goes out with 135 MB of memory, without waiting for the screen, and the `.h5` files open at once, from the disk;
+- **one hour fits in memory:** the Welch, the bands and the synchronized windows of 1 h at 400 kS/s use less than 0.5 GB (before, 11.5 GB only to convert). On a capture of 60 million samples, the Welch is 21 % faster, and the spectrogram, 27 %;
+- **the right unit in the export:** the derivative of a voltage went out in V, and now it goes out in V/s;
+- **Capture on a 1,280 px screen:** with the bench log open, the Capture button was cut. Now it shows whole.
+
 v1.3.5 tidies things up on the inside: the same application, with the code in smaller parts and more tests. What changes for you:
 
 - **the board's firmware, checked further:** the BeagleBone program was split into 15 parts, each with its own tests, and went through millions of random inputs without failing. It asks for the update, in Acquisition → Maintenance (compiling on the board takes ~35 s);
