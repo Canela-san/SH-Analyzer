@@ -88,6 +88,9 @@ def test_o_mouse_nao_muda_as_propriedades_apagadas(janela, qtbot):  # noqa: F811
 def test_voltar_ao_padrao_cada_opcao(janela):  # noqa: F811
     dialogo = janela.abrir_configuracoes("aparencia")
     try:
+        assert not dialogo.montada("numeros")  # cada página na primeira vez que aparece
+        for secao in dialogo.SECOES:
+            dialogo.mostrar_secao(secao)
         botoes = {b.objectName(): b for b, _p in dialogo._padroes}
         assert {
             "voltar_tema",

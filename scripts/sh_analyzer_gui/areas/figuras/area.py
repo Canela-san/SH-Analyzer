@@ -286,7 +286,7 @@ class AreaDeFiguras(QWidget):
         self.espera.timeout.connect(self._desenhar)
 
         # A esquerda: as figuras e os modelos
-        lateral = QWidget()
+        lateral = QWidget(self)
         lateral.setObjectName("lateral_figuras")
         lateral.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         lateral.setFixedWidth(LARGURA_DAS_LATERAIS)
@@ -356,7 +356,7 @@ class AreaDeFiguras(QWidget):
         self._coluna_da_lateral = coluna
 
         # O centro e a direita
-        self.pagina = PaginaDaFigura()
+        self.pagina = PaginaDaFigura(self)
         self.pagina.painelClicado.connect(self.escolher_painel)
         self.pagina.painelClicado.connect(lambda _id: self.propriedades.abrir_aba("painel"))
         self.pagina.zoomMudou.connect(self.pedir_desenho)
@@ -391,7 +391,7 @@ class AreaDeFiguras(QWidget):
             self.pagina.addAction(acao)
         self.pagina.folha.texto_para_editar = self._texto_para_editar
         self._dpi_da_previa = 96.0
-        self.propriedades = PropriedadesDaFigura()
+        self.propriedades = PropriedadesDaFigura(self)
         self.propriedades.setFixedWidth(LARGURA_DAS_PROPRIEDADES)
         self.propriedades.mudar.connect(self._mudar)
         self.propriedades.congelarPedido.connect(self.congelar)
@@ -442,7 +442,7 @@ class AreaDeFiguras(QWidget):
         self.pagina.alca_do_arrasto.arrastoPedido.connect(self.arrastar_para_fora)
         self.exportacao.contar_pontos = self._contar_pontos
         # 5.6: a conferência embaixo da página (refeita a cada desenho inteiro, e o raster quando a exportação muda).
-        self.conferencia = ConferenciaDaFigura()
+        self.conferencia = ConferenciaDaFigura(self)
         self.conferencia.corrigirPedido.connect(self.corrigir_aviso)
         self.conferencia.mostrarPedido.connect(self._mostrar_o_aviso)
         self.exportacao.opcoesMudaram.connect(lambda: self.espera_da_conferencia.start())

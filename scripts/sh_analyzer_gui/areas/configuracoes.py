@@ -280,34 +280,44 @@ class DialogoDeConfiguracoes(AparecerEsmaecendo, QDialog):
         self.resize(880, 660)
         self.setMinimumSize(720, 420)
 
-        self.secoes = QListWidget()
+        self.secoes = QListWidget(self)
         self.secoes.setObjectName("secoes_configuracoes")
         self.secoes.setIconSize(QSize(16, 16))
-        self.paginas = QStackedWidget()
+        self.paginas = QStackedWidget(self)
         self._padroes: list[tuple[Botao, _Padrao]] = []  # os "voltar ao padrão" das linhas
-        paginas = {
-            "aparencia": (self.tr("Aparência"), "sol", self._pagina_aparencia()),
-            "numeros": (self.tr("Números"), "regua", self._pagina_numeros()),
-            "unidades": (self.tr("Unidades"), "chip", self._pagina_unidades()),
-            "atalhos": (self.tr("Atalhos"), "raio", self._pagina_atalhos()),
-            "pastas": (self.tr("Pastas"), "pasta", self._pagina_pastas()),
-            "cache": (self.tr("Cache"), "disco", self._pagina_cache()),
-            "atualizacoes": (self.tr("Atualizações"), "baixar", self._pagina_atualizacoes()),
-            "redefinir": (self.tr("Redefinir"), "desfazer", self._pagina_redefinir()),
-            "sobre": (self.tr("Sobre"), "info", self._pagina_sobre()),
+        titulos = {
+            "aparencia": (self.tr("Aparência"), "sol"),
+            "numeros": (self.tr("Números"), "regua"),
+            "unidades": (self.tr("Unidades"), "chip"),
+            "atalhos": (self.tr("Atalhos"), "raio"),
+            "pastas": (self.tr("Pastas"), "pasta"),
+            "cache": (self.tr("Cache"), "disco"),
+            "atualizacoes": (self.tr("Atualizações"), "baixar"),
+            "redefinir": (self.tr("Redefinir"), "desfazer"),
+            "sobre": (self.tr("Sobre"), "info"),
+        }
+        # Cada página é montada na primeira vez que aparece (DES-05): até lá, um lugar vazio na pilha.
+        self._fabricas = {
+            "aparencia": self._pagina_aparencia,
+            "numeros": self._pagina_numeros,
+            "unidades": self._pagina_unidades,
+            "atalhos": self._pagina_atalhos,
+            "pastas": self._pagina_pastas,
+            "cache": self._pagina_cache,
+            "atualizacoes": self._pagina_atualizacoes,
+            "redefinir": self._pagina_redefinir,
+            "sobre": self._pagina_sobre,
         }
         self._icones: list[tuple[QListWidgetItem, str]] = []
         for nome in self.SECOES:
-            titulo, nome_do_icone, pagina = paginas[nome]
+            titulo, nome_do_icone = titulos[nome]
             item = QListWidgetItem(titulo)
             item.setData(Qt.ItemDataRole.UserRole, nome)
             self.secoes.addItem(item)
             self._icones.append((item, nome_do_icone))
-            self.paginas.addWidget(pagina)
-        self.secoes.currentRowChanged.connect(  # MOV-02: a página nova na hora, a antiga some por cima
-            lambda i: movimento.trocar_pagina(self.paginas, self.paginas.widget(i), i - self.paginas.currentIndex())
-        )
-        self.secoes.currentRowChanged.connect(self._pagina_mudou)
+            self.paginas.addWidget(QWidget(self.paginas))
+        self.montar("aparencia")
+        self.secoes.currentRowChanged.connect(self._mostrar_a_pagina)
 
         fechar = Botao(self.tr("Fechar"), "secundario")
         fechar.setObjectName("fechar_configuracoes")
@@ -331,6 +341,36 @@ class DialogoDeConfiguracoes(AparecerEsmaecendo, QDialog):
         configuracao.avisos().mudou.connect(self._configuracao_mudou)
         self.mostrar_os_padroes()
 
+    def montada(self, nome: str) -> bool:
+        return nome not in self._fabricas
+
+    def montar(self, nome: str) -> None:
+        """A página ``nome``, se ainda não foi montada, no lugar vazio dela."""
+        fabrica = self._fabricas.pop(nome, None)
+        if fabrica is None:
+            return
+        i = self.SECOES.index(nome)
+        vazia, pagina = self.paginas.widget(i), fabrica()
+        assert vazia is not None  # uma por seção, desde o começo
+        a_vista = self.paginas.currentIndex() == i
+        self.paginas.insertWidget(i, pagina)
+        if a_vista:
+            self.paginas.setCurrentWidget(pagina)
+        self.paginas.removeWidget(vazia)
+        vazia.deleteLater()
+        self.mostrar_os_padroes()
+
+    def _mostrar_a_pagina(self, linha: int) -> None:
+        if not 0 <= linha < len(self.SECOES):
+            return
+        nome = self.SECOES[linha]
+        self.montar(nome)
+        pagina = self.paginas.widget(linha)
+        assert pagina is not None
+        movimento.trocar_pagina(self.paginas, pagina, linha - self.paginas.currentIndex())  # MOV-02
+        if nome == "cache":
+            self._mostrar_usos()  # medir a pasta só quando a página aparece
+
     def mostrar_secao(self, nome: str) -> None:
         self.secoes.setCurrentRow(self.SECOES.index(nome))
 
@@ -348,14 +388,14 @@ class DialogoDeConfiguracoes(AparecerEsmaecendo, QDialog):
 
     def _pagina(self, titulo: str) -> tuple[QWidget, _Formulario]:
         """Uma página de opções (:class:`_Formulario`), que rola quando não cabe."""
-        conteudo = QWidget()
+        pagina = RolagemVertical(self.paginas)  # já no lugar: mudar de pai uma página pronta refaz o estilo dela
+        conteudo = QWidget(pagina)
         conteudo.setObjectName("conteudo_das_configuracoes")
         coluna = QVBoxLayout(conteudo)
         coluna.setContentsMargins(0, 0, 12, 8)  # o lugar da barra de rolagem
         coluna.setSpacing(0)
         coluna.addWidget(self._cabecalho(titulo))
         coluna.addSpacing(16)
-        pagina = RolagemVertical()
         pagina.setObjectName("pagina_de_configuracoes")
         pagina.setWidget(conteudo)
         conteudo.setAutoFillBackground(False)
@@ -363,7 +403,7 @@ class DialogoDeConfiguracoes(AparecerEsmaecendo, QDialog):
 
     def _pagina_simples(self, titulo: str) -> tuple[QWidget, QVBoxLayout]:
         """Uma página sem rolagem: as tabelas (as Unidades e os Atalhos) esticam na altura."""
-        pagina = QWidget()
+        pagina = QWidget(self.paginas)
         coluna = QVBoxLayout(pagina)
         coluna.setContentsMargins(0, 0, 0, 0)
         coluna.setSpacing(8)
@@ -1120,6 +1160,8 @@ class DialogoDeConfiguracoes(AparecerEsmaecendo, QDialog):
         Toast.mostrar(self, self.tr("{} liberados").format(formatar_bytes(liberados)), "sucesso")
 
     def _mostrar_usos(self) -> None:
+        if not self.montada("cache"):  # a pasta mudou por outra página: a do cache lê o tamanho quando aparecer
+            return
         for nome, rotulo in self.usos.items():
             rotulo.setText(self.tr("em uso: {}").format(formatar_bytes(self._servico(nome).cache.tamanho_bytes)))
 
@@ -1301,10 +1343,6 @@ class DialogoDeConfiguracoes(AparecerEsmaecendo, QDialog):
         self.sobre = PaginaSobre()
         return self.sobre
 
-    def _pagina_mudou(self, linha: int) -> None:
-        if 0 <= linha < len(self.SECOES) and self.SECOES[linha] == "cache":
-            self._mostrar_usos()  # medir a pasta só quando a página aparece
-
     def _ajustar_a_lista(self) -> None:
         """A lista das seções só tão larga quanto o nome mais comprido, com o ícone e o espaço do estilo (em
         qualquer fonte e língua)."""
@@ -1325,12 +1363,14 @@ class DialogoDeConfiguracoes(AparecerEsmaecendo, QDialog):
             self.tema.blockSignals(True)
             self.tema.escolher(MODOS.index(aparencia().modo))
             self.tema.blockSignals(False)
-        self._escrever_exemplo()
+        if self.montada("numeros"):
+            self._escrever_exemplo()
         if self.secoes.currentRow() >= 0 and self.secao == "cache":
             self._mostrar_usos()
 
     def showEvent(self, evento) -> None:
-        for nome in preferencias.PASTAS:  # o $DADOS pode ter mudado; a escolhida, não
-            self._mostrar_pasta(nome)
+        if self.montada("pastas"):
+            for nome in preferencias.PASTAS:  # o $DADOS pode ter mudado; a escolhida, não
+                self._mostrar_pasta(nome)
         self.mostrar_os_padroes()
         super().showEvent(evento)

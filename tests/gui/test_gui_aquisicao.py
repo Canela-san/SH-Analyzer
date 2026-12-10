@@ -121,6 +121,7 @@ def test_a_lista_e_o_simulador(qtbot, abrir):
     area.mostrar_secao("terminal")
     assert area.terminal.paginas.currentWidget() is area.terminal.simulador and not area.terminal.abas.count()
     area.mostrar_secao("capturar")
+    qtbot.waitUntil(lambda: area.montada("capturar"))  # o esqueleto primeiro, a seção logo depois
     assert area.secoes.currentWidget() is area.capturar and area.capturar.conferir.isEnabled()
     clicar_na_placa(qtbot, area, "Simulador")  # a conectada leva à visão geral
     assert area.secao == "visao_geral" and c.estado == "conectada"

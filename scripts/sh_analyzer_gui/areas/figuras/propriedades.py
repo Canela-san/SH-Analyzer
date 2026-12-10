@@ -111,9 +111,9 @@ class PropriedadesDaFigura(QTabWidget):
         for chave, nome in zip(
             ABAS, (self.tr("Figura"), self.tr("Painel"), self.tr("Elemento"), self.tr("Exportar")), strict=True
         ):
-            rolagem = RolagemVertical()
+            rolagem = RolagemVertical(self)
             rolagem.setObjectName(f"aba_{chave}_da_figura")
-            conteudo = QWidget()
+            conteudo = QWidget(rolagem)
             conteudo.setObjectName("conteudo_das_propriedades")
             coluna = QVBoxLayout(conteudo)
             coluna.setContentsMargins(16, 8, 16, 16)
@@ -156,7 +156,7 @@ class PropriedadesDaFigura(QTabWidget):
         )
 
         # O estilo da figura inteira
-        self.estilo = SecaoDoEstilo(self._tentar)
+        self.estilo = SecaoDoEstilo(self._tentar, self.coluna.parentWidget())
         self.familia, self.texto_pt = self.estilo.familia, self.estilo.tamanhos["texto_pt"]
         self.coluna.addWidget(self.estilo)
         # Reaproveitar: o estilo em todas as figuras, e a figura (sem os dados) como modelo para a próxima.
@@ -246,7 +246,7 @@ class PropriedadesDaFigura(QTabWidget):
                 ("", self.acrescentar),
             ],
         )
-        self.textos_livres = SecaoDosTextosLivres(self._tentar)
+        self.textos_livres = SecaoDosTextosLivres(self._tentar, self.coluna.parentWidget())
         self.coluna.addWidget(self.textos_livres)
 
         # O painel escolhido
@@ -310,12 +310,12 @@ class PropriedadesDaFigura(QTabWidget):
                 ("", self.tirar),
             ],
         )
-        self.secao_dos_textos = SecaoDosTextos(self._tentar)
-        self.secao_dos_eixos = SecaoDosEixos(self._tentar)
-        self.secao_da_legenda = SecaoDaLegenda(self._tentar)
-        self.secao_dos_tracos = SecaoDosTracos(self._tentar)
-        self.secao_do_inset = SecaoDoInset(self._tentar)
-        self.secao_das_anotacoes = SecaoDasAnotacoes(self._tentar)
+        self.secao_dos_textos = SecaoDosTextos(self._tentar, self.coluna.parentWidget())
+        self.secao_dos_eixos = SecaoDosEixos(self._tentar, self.coluna.parentWidget())
+        self.secao_da_legenda = SecaoDaLegenda(self._tentar, self.coluna.parentWidget())
+        self.secao_dos_tracos = SecaoDosTracos(self._tentar, self.coluna.parentWidget())
+        self.secao_do_inset = SecaoDoInset(self._tentar, self.coluna.parentWidget())
+        self.secao_das_anotacoes = SecaoDasAnotacoes(self._tentar, self.coluna.parentWidget())
         for secao_do_painel in (
             self.secao_dos_textos,
             self.secao_dos_eixos,
@@ -368,7 +368,7 @@ class PropriedadesDaFigura(QTabWidget):
             rolagem.ensureWidgetVisible(campo)
 
     def _secao(self, titulo: str | QLabel, linhas) -> QFrame:
-        quadro = secao(titulo, linhas)
+        quadro = secao(titulo, linhas, pai=self.coluna.parentWidget())
         self.coluna.addWidget(quadro)
         return quadro
 

@@ -623,6 +623,19 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
 - **Pronto quando.** Abrir quatro capturas longas não passa do orçamento (teste); o painel mostra o uso.
 
 **DES-05 — A janela pronta mais cedo** · P1 · M
+- **Feito em 10/12/2026.** Medido com `montar_areas` (5 rodadas, máquina livre): **1 560 → 214 ms**, 4 297 → 2 384
+  widgets, pico de 210 → 185 MB.
+  - **A Aquisição** abre com a visão geral; as outras seis seções são montadas ao serem abertas, com o esqueleto
+    (`SecaoPorMontar`) no lugar. A mais pesada, a Capturar, leva ~0,5 s na primeira visita. Uma captura do cartão que
+    volta a ser acompanhada monta a Capturar sozinha.
+  - **As Configurações** montam cada página ao mostrar: abrir a tela caiu de 518 para 78 ms.
+  - **Cada área nasce com o pai dela.** O Qt refaz o estilo de tudo o que está dentro quando um painel pronto muda de pai;
+    criar no lugar tirou ~0,3 s das Figuras. Enquanto as áreas se montam, o filtro dos nomes acessíveis fica em pausa, e o
+    que abre arquivos pelo sistema só existe no macOS.
+  - **A importação** já estava na meta: 0,62 s. O benchmark media 1,3 s porque jogava fora o bytecode; agora ele o guarda,
+    como no aplicativo instalado.
+  - **O que não foi feito:** montar a janela sem o QSS e aplicá-lo no fim tirava mais 0,4 s, mas os botões saíam com outra
+    altura. O resto no tempo ocioso ficou de fora: não sobrou nada pesado para adiar.
 - **Por quê.** Desde 03/12 a janela só aparece com as Figuras e a Aquisição montadas: são 2,26 s quentes e até
   6,4 s com o cache frio, somados aos 1,4 s de importação e aos 0,4 s de criar a janela. O cProfile mostra dois
   culpados:

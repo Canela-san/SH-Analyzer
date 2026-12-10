@@ -113,10 +113,11 @@ def tornar_recolhivel(quadro: QFrame, cabecalho: QHBoxLayout, titulo: QLabel, co
     mostrar(chave not in secoes_fechadas())
 
 
-def secao(titulo: str | QLabel, linhas, chave: str | None = None) -> QFrame:
+def secao(titulo: str | QLabel, linhas, chave: str | None = None, pai: QWidget | None = None) -> QFrame:
     """A seção: o título e as linhas ``(rótulo, campo ou layout)``; um rótulo vazio deixa o campo sozinho. A seta (e o
-    clique no título) fecha e abre a seção, lembrada por ``chave`` (o título, se ``None``)."""
-    quadro = QFrame()
+    clique no título) fecha e abre a seção, lembrada por ``chave`` (o título, se ``None``). ``pai``: onde ela
+    vai ficar; criar no lugar é mais barato que mudar de pai depois (o Qt refaz o estilo de tudo o que está dentro)."""
+    quadro = QFrame(pai)
     quadro.setObjectName("secao_da_figura")
     externa = QVBoxLayout(quadro)
     externa.setContentsMargins(0, 8, 0, 10)
@@ -127,7 +128,7 @@ def secao(titulo: str | QLabel, linhas, chave: str | None = None) -> QFrame:
     cabecalho.setSpacing(4)
     cabecalho.addWidget(rotulo_do_titulo, 1)
     externa.addLayout(cabecalho)
-    corpo = QWidget()
+    corpo = QWidget(quadro)
     corpo.setObjectName("corpo_da_secao")
     grade = QGridLayout(corpo)
     grade.setContentsMargins(0, 0, 0, 0)

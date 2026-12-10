@@ -183,6 +183,15 @@ class AbrirPeloSistema(QObject):
         return True
 
 
+def _ouvir_o_sistema(janela, app: QApplication) -> AbrirPeloSistema:
+    """O :class:`AbrirPeloSistema` da janela, filho da aplicação (vive com ela). Só no macOS ele filtra os eventos: é o
+    único que manda esse, e nos outros cada evento do aplicativo passaria pelo Python para nada."""
+    filtro = AbrirPeloSistema(janela, app)
+    if sys.platform == "darwin":
+        app.installEventFilter(filtro)
+    return filtro
+
+
 def main(argv: list[str] | None = None, *, carregamento=None) -> int:
     """Abre a interface e devolve o código de saída do laço de eventos. Com ``carregamento`` (a tela de carregamento
     que o ``inicio`` lançou), a janela só aparece pronta: as áreas montadas e o SciPy importado antes dela, e a tela
@@ -202,8 +211,7 @@ def main(argv: list[str] | None = None, *, carregamento=None) -> int:
     instalar_ganchos()
     preferencias.aplicar_na_partida(app)
     janela = JanelaPrincipal()
-    filtro = AbrirPeloSistema(janela, app)  # filho da aplicação: vive com ela
-    app.installEventFilter(filtro)
+    filtro = _ouvir_o_sistema(janela, app)
     if carregamento is not None:
         janela.montar_antes_de_abrir()
         if not opcoes.sair_ao_abrir:

@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 from shiboken6 import isValid
 
 from ..areas.aquisicao.textos import resumo
+from ..componentes.acessibilidade import em_pausa
 from ..modelo.objetos import Vista
 from ..tema import movimento
 from .constantes import (
@@ -50,6 +51,7 @@ class AreasDaJanela:
                 abrir_na_analise=lambda caminhos: self._na_analise(self.controle.abrir_capturas(caminhos)),
                 abrir_no_projeto=lambda caminhos: self.controle.abrir_capturas(caminhos),
                 mostrar_na_analise=self._mostrar_na_analise,
+                parent=self.paginas,  # já no lugar: trocar de pai uma área pronta refaz o estilo dela inteira
             )
             area.caderno.mudou.connect(self.area.cadernos_mudaram)
             self._aquisicao = area
@@ -69,6 +71,7 @@ class AreasDaJanela:
                 self.materializacoes,
                 vista_ativa=self.vista_ativa,
                 dialogos_de=lambda: self.controle.dialogos,
+                parent=self.paginas,
             )
             area.resumoMudou.connect(self.status_da_figura.setText)
             area.vistaPedida.connect(self._ir_da_figura)
@@ -94,8 +97,9 @@ class AreasDaJanela:
         pronta). Com ``SH_ANALYZER_AREAS_SO_NO_USO``, como nos testes, só no primeiro uso."""
         if os.environ.get("SH_ANALYZER_AREAS_SO_NO_USO"):
             return
-        for area in (lambda: self.figuras, lambda: self.aquisicao):  # as propriedades montam na primeira leitura
-            area()
+        with em_pausa():
+            for area in (lambda: self.figuras, lambda: self.aquisicao):  # as propriedades montam na primeira leitura
+                area()
 
     def montar_as_areas(self: JanelaPrincipal) -> None:
         """As duas áreas que faltam, uma por vez, com a janela já na tela (com ``SH_ANALYZER_AREAS_SO_NO_USO``, como

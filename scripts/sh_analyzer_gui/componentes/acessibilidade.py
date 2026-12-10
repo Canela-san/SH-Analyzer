@@ -9,6 +9,8 @@ trocado. Custa um teste por widget preparado, nada por quadro.
 from __future__ import annotations
 
 import re
+from collections.abc import Generator
+from contextlib import contextmanager
 
 from PySide6.QtCore import QEvent, QObject
 from PySide6.QtWidgets import QAbstractButton, QApplication
@@ -42,6 +44,22 @@ class NomesAcessiveis(QObject):
         if evento.type() in (QEvent.Type.Polish, QEvent.Type.ToolTipChange) and isinstance(objeto, QAbstractButton):
             nomear(objeto)
         return False
+
+
+@contextmanager
+def em_pausa() -> Generator[None]:
+    """Sem o filtro enquanto uma área se monta: montar manda milhares de eventos (o estilo de cada widget, a cada pai
+    novo), e nenhum interessa aqui. Os botões ganham o nome ao serem preparados para aparecer, depois."""
+    app = QApplication.instance()
+    filtro = getattr(app, "_nomes_acessiveis", None)
+    if app is None or filtro is None:
+        yield
+        return
+    app.removeEventFilter(filtro)
+    try:
+        yield
+    finally:
+        app.installEventFilter(filtro)
 
 
 def instalar(app: QApplication) -> None:

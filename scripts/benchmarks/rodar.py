@@ -9,12 +9,16 @@ que esquenta ou que divide a CPU com outro job atrapalha os dois igual, e a comp
 Os mesmos casos (os deste arquivo e de ``casos.py``) medem o código de cada lado: ``--codigo`` é a pasta ``scripts``
 de onde vêm o motor e a interface. Cada caso vale a mediana das ``--rodadas``.
 
+O bytecode de cada lado fica guardado, como no aplicativo instalado: uma rodada a mais, que não conta, o faz antes dos
+casos que importam a interface (sem ele, a importação media quase o dobro: compilava tudo a cada vez).
+
 A configuração, o cache e as pastas do XDG ficam em ``--pasta`` (nada do usuário é lido nem escrito).
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import platform
@@ -29,7 +33,7 @@ AQUI = Path(__file__).resolve().parent
 SCRIPTS = AQUI.parent
 
 
-def _ambiente(pasta: Path, codigo: Path) -> dict[str, str]:
+def _ambiente(pasta: Path, codigo: Path, lado: str) -> dict[str, str]:
     """O ambiente de um caso: o Qt sem tela, a configuração e as pastas do XDG em ``pasta``, e o ``codigo`` à frente
     no caminho do Python (antes do pacote instalado no ambiente)."""
     env = dict(os.environ)
@@ -40,7 +44,8 @@ def _ambiente(pasta: Path, codigo: Path) -> dict[str, str]:
     env["PYTHONPATH"] = os.pathsep.join(
         [str(codigo), str(AQUI)] + ([env["PYTHONPATH"]] if env.get("PYTHONPATH") else [])
     )
-    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env["PYTHONPYCACHEPREFIX"] = str(pasta / "bytecode" / lado)  # nada escrito ao lado do código medido
+    env.pop("PYTHONDONTWRITEBYTECODE", None)
     return env
 
 
@@ -98,6 +103,13 @@ def _escolher(pedidos: str | None, com_interface: bool) -> list[str]:
     return [n for n, c in CASOS.items() if not c.oculto and (com_interface or not c.interface)]
 
 
+def _importa(nome: str) -> bool:
+    """Se o caso mede uma importação, ou a interface (que importa enquanto se monta)."""
+    from casos import CASOS
+
+    return CASOS[nome].interface or nome.startswith("importar")
+
+
 def _maquina() -> dict[str, str | int]:
     return {
         "sistema": platform.platform(),
@@ -107,6 +119,14 @@ def _maquina() -> dict[str, str | int]:
     }
 
 
+def _guardar_o_bytecode(nomes: list[str], pasta: Path, ambientes: dict[str, dict[str, str]]) -> None:
+    """Uma rodada que não conta de cada caso que importa, em cada lado. O que falhar falha de novo na rodada que conta."""
+    for nome in nomes:
+        for ambiente in ambientes.values():
+            with contextlib.suppress(RuntimeError):
+                _rodar_filho(["--um", nome, "--pasta", str(pasta)], ambiente)
+
+
 def rodar(codigos: dict[str, Path], nomes: list[str], rodadas: int, pasta: Path) -> tuple[dict, dict]:
     """``({lado: {caso: {medida: mediana, ..., "pico_mb": ...}}}, {lado: {caso: erro}})``, com os lados alternados
     caso a caso. Um caso que falha num lado (o código de ontem sem uma função que o caso novo usa) fica fora desse lado
@@ -114,10 +134,11 @@ def rodar(codigos: dict[str, Path], nomes: list[str], rodadas: int, pasta: Path)
     _preparar_pasta(pasta)
     brutos: dict[str, dict[str, list[dict]]] = {lado: {n: [] for n in nomes} for lado in codigos}
     erros: dict[str, dict[str, str]] = {lado: {} for lado in codigos}
-    ambientes = {lado: _ambiente(pasta, codigo) for lado, codigo in codigos.items()}
+    ambientes = {lado: _ambiente(pasta, codigo, lado) for lado, codigo in codigos.items()}
     primeiro = next(iter(ambientes.values()))
     for nome in nomes:
         _rodar_filho(["--um", nome, "--pasta", str(pasta), "--preparar"], primeiro)
+    _guardar_o_bytecode([n for n in nomes if _importa(n)], pasta, ambientes)
     for rodada in range(rodadas):
         for nome in nomes:
             for lado in list(codigos) if rodada % 2 == 0 else list(reversed(codigos)):

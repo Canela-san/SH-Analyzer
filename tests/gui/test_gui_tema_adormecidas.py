@@ -47,8 +47,22 @@ def _retrato(raiz: QWidget) -> list[tuple]:
     ]
 
 
+def _retrato_assentado(pagina, qtbot):
+    """O retrato depois de os leiautes pararem de mudar (numa máquina ocupada, 50 ms não bastam)."""
+    retratos = [_retrato(pagina)]
+
+    def parou() -> bool:
+        qtbot.wait(50)
+        retratos.append(_retrato(pagina))
+        return retratos[-1] == retratos[-2]
+
+    qtbot.waitUntil(parou, timeout=10_000)
+    return retratos[-1]
+
+
 def test_as_areas_escondidas_ficam_de_fora_e_acordam_no_tema_novo(janela, qtbot):  # noqa: F811
     figuras, aquisicao = janela.figuras, janela.aquisicao  # montadas, e escondidas atrás da Análise
+    capturar = aquisicao.capturar  # e uma seção já visitada, escondida dentro da área escondida
     adormecidas = aparencia().adormecidas
     janela.mostrar_area(AREA_ANALISE)
     qtbot.wait(50)  # os pedidos de polir de quem acabou de nascer (no aplicativo, a área já está montada)
@@ -61,37 +75,20 @@ def test_as_areas_escondidas_ficam_de_fora_e_acordam_no_tema_novo(janela, qtbot)
     # A primeira visita repole as Figuras no tema novo; a referência é a troca de sempre, com elas à frente.
     janela.mostrar_area(AREA_FIGURAS)
     assert not adormecidas.esperando(figuras)
-    qtbot.wait(50)  # a área termina de se mostrar (as linhas que aparecem ou somem)
-    acordada = _retrato(figuras)
+    acordada = _retrato_assentado(figuras, qtbot)
     assert all(polido for *_resto, polido in acordada)
     aparencia().alternar()
     aparencia().alternar()
-    qtbot.wait(50)
-    assert _retrato(figuras) == acordada
+    assert _retrato_assentado(figuras, qtbot) == acordada
     # A Aquisição e uma seção dela que esperava (a pilha das seções também é acompanhada).
     janela.mostrar_area(AREA_ANALISE)
     aparencia().alternar()
     janela.mostrar_area(AREA_AQUISICAO)
     aquisicao.mostrar_secao("capturar")
-    qtbot.wait(50)
-    acordada = _retrato(aquisicao.capturar)
+    acordada = _retrato_assentado(capturar, qtbot)
     aparencia().alternar()
     aparencia().alternar()
-    qtbot.wait(50)
-    assert _retrato(aquisicao.capturar) == acordada
-
-
-def _retrato_assentado(pagina, qtbot):
-    """O retrato depois de os leiautes pararem de mudar (numa máquina ocupada, 50 ms não bastam)."""
-    retratos = [_retrato(pagina)]
-
-    def parou() -> bool:
-        qtbot.wait(50)
-        retratos.append(_retrato(pagina))
-        return retratos[-1] == retratos[-2]
-
-    qtbot.waitUntil(parou, timeout=10_000)
-    return retratos[-1]
+    assert _retrato_assentado(capturar, qtbot) == acordada
 
 
 def test_a_densidade_tambem_acorda_a_pagina(janela, qtbot):  # noqa: F811
