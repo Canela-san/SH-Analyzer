@@ -428,5 +428,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" instaladores/* --repo "$GITHUB_REPOSITORY" --draft \
-            --title "SH-Analyzer $GITHUB_REF_NAME" --notes-file empacotamento/notas-da-versao.md
+          # Repetir um job que falhou repete este também: o rascunho que já existe recebe os arquivos novos. Criar outro
+          # deixava vários com a mesma versão, e só o último completo (a v1.4.0 chegou a ter quatro).
+          rascunho=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft || true)
+          case $rascunho in
+            true) gh release upload "$GITHUB_REF_NAME" instaladores/* --repo "$GITHUB_REPOSITORY" --clobber ;;
+            false) echo "::warning::a $GITHUB_REF_NAME já está publicada: os arquivos dela ficam como estão" ;;
+            *) gh release create "$GITHUB_REF_NAME" instaladores/* --repo "$GITHUB_REPOSITORY" --draft \
+                 --title "SH-Analyzer $GITHUB_REF_NAME" --notes-file empacotamento/notas-da-versao.md ;;
+          esac

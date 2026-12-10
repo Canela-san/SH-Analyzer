@@ -21,7 +21,8 @@ que fica com quem lança.
 5. **O rascunho da release:** a CI o cria com o `.deb`, o `.tar.gz`, o `.exe`, o AppImage, os `.dmg`, o SBOM
    (`sh-analyzer-vX.Y.Z.cdx.json`, CycloneDX: `empacotamento/sbom.sh`) e o `SHA256SUMS`, e guarda no GitHub o atestado
    de procedência de cada arquivo (`actions/attest-build-provenance`). O AppImage e os `.dmg` só entram se passaram
-   nos testes deles: confira se estão lá (senão, o log do job diz por quê). Antes de publicar, confira um instalador
+   nos testes deles: confira se estão lá (senão, o log do job diz por quê; repetir só
+   os jobs que falharam completa o mesmo rascunho). Antes de publicar, confira um instalador
    baixado do rascunho: `gh attestation verify ARQUIVO --repo Canela-san/SH-Analyzer` e `sha256sum -c SHA256SUMS
    --ignore-missing`. Revise as notas e publique. Publicar dispara o `apt.yml`, que põe o `.deb` no repositório apt.
 6. **O falso positivo do Defender** (o instalador não é assinado, e o PyInstaller às vezes é acusado): envie o
