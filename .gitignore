@@ -79,3 +79,6 @@ Desktop.ini
 
 # os fuzzers do ler_adc (scripts/ci.sh fuzz): os binários, as entradas e os achados
 .fuzz/
+
+# as fotos da interface (scripts/ci.sh fotos)
+.fotos/

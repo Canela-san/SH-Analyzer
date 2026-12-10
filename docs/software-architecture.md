@@ -361,6 +361,8 @@ Quando acrescentar um teste: prefira `main([...])` no mesmo processo (fixture `c
 | `test_sh_placa_pedido.py` | o pedido de captura (`sh_placa/pedido.py`), sem Qt: **o contrato com o C** (o `analisar_argumentos` do `ler_adc` de verdade, compilado num harness, lê os argumentos de cada pedido e dá o mesmo que o `ler_argumentos` daqui, nos aceitos e nos recusados, e o teto da PRU portado dá o do C em cada SPI e espera de CS); os argumentos e o comando visível; a validação por campo (o título e a descrição em bytes, as faixas, o ganho, a taxa até o teto com a Nyquist, a duração em blocos, o espaço no destino, a vazão do enlace, a sonda e o perfil dela); a ida e a volta pelo dicionário do projeto |
 | `test_gui_capturar.py` | a seção Capturar da Aquisição (F4.3): o formulário monta o pedido e o comando, os erros por campo, o canal desligado e religado com o que tinha, a ida e a volta do pedido pelo formulário, o destino e o espaço, os modelos no projeto com o desfazer, o pedido da última vez; o bloco automático ou personalizado; o "Conferir antes" na placa simulada (a faixa sugerida e o clique que a usa, a saturação que manda para a maior faixa, a folga, a senha do sudo perguntada, recusada e lembrada, o firmware de antes da saída contínua, a conferência que some com a placa) |
 | `test_gui_captura_na_tela.py` | a captura na tela (F4.4), na placa simulada: o botão Capturar, o cockpit (o progresso, o sinal e o espectro ao vivo, conferidos contra a tomada simulada), o fim com o CRC e a captura no projeto, Abrir na Análise e Mostrar na pasta; o Parar no último bloco; a queda no computador (fechada com o que chegou); no cartão, a queda que não para a captura, a retomada e a transferência conferida; a senha do sudo perguntada; o `.parcial` da sessão fechado; fechar a janela no meio; o nome livre; o quadro do ao vivo pela `api`, sem Qt; desde a F4.5, as entradas automáticas do caderno nesses fluxos (o começo com o comando, o fim, a queda e a volta no cartão, a transferência, a conferência e o relatório do diagnóstico) |
+| `test_gui_jornada_curta.py` | a jornada que roda nos três sistemas (QLD-07): o exemplo, o espectro com os tons dele, a figura em PDF, o projeto salvo e reaberto com os mesmos números, numa pasta com espaço e acento |
+| `test_fotografar.py` | as fotos da interface (QLD-06): o que conta como mudança (um bloco, só uma cor, a borda) e o que não conta (um nível de cor, o serrilhado), as pastas comparadas pelo nome, um processo de verdade com uma cena de cada área sem tocar na pasta do usuário, e o `--codigo` que abre a versão pedida |
 | `test_gui_caderno.py` | o caderno de bancada (F4.5): o formato do `anotacoes.md` (o arquivo novo com o título do dia; o do modelo do `lab` só ganha linhas no fim, byte a byte; a seção de novo depois de uma seção do usuário; as entradas de várias linhas e as escritas à mão), o caderno da sessão (as notas e as automáticas, o arquivo mudado no editor, inclusive por troca, como o `nvim`; o dia que vira; o disco que recusa, sem perder a nota), a coluna da seção Capturar (a mais nova em cima, abrir no editor, esconder e trazer, lembrado), as frases (a correção, a transferência, as marcas ✓ ! ✗) e a seção Notas do projeto com o inspetor |
 | `test_gui_rotinas.py` | a seção Rotinas da Aquisição (F4.6): o formulário de cada modo preenchido pelo pedido da Capturar, a linha de comando, as outras opções recusadas com as aspas abertas, os valores de cada modo que ficam, e, com o servidor SSH dos testes (o `coletar.sh` do repositório na pasta do firmware), a rotina com `--simular` numa aba nova do Terminal, a entrada no caderno e a ajuda do modo lida da placa |
 | `test_gui_desenho_da_figura.py` | o desenho da figura com o Matplotlib (`dados/desenho_da_figura.py`, F5.2), sem Qt: o M4 de cada coluna (em lotes, com os NaN, pela pirâmide), os extremos exatos pela pirâmide, a fidelidade (a curva reduzida contra a de todos os pontos, pixel a pixel: 1 pixel de Hausdorff, nenhum impulso perdido), a página no tamanho do modelo, as faixas com o tempo compartilhado, o prefixo do SI, o separador e o menos do idioma, o y compartilhado, o espectro linear e log, os painéis sem desenho, o congelado, a coleta para a outra thread, a grandeza do canal e as fontes |
@@ -411,6 +413,8 @@ scripts/ci.sh firmware        # o C do ler_adc (gcc x86 e ARM, cppcheck, clang-t
 scripts/ci.sh fuzz 600        # o libFuzzer na linha de comando e no .bin do resumo, 10 min em cada um (pede o clang)
 scripts/ci.sh interface       # os testes da interface gráfica (tests/gui/ e tests/dados/, sem tela)
 scripts/ci.sh interface 1/2   # só a primeira metade deles (--parte K/N: um teste para cada parte, em rodízio)
+scripts/ci.sh jornada         # a jornada curta da interface neste sistema (a CI a roda no Windows e no macOS)
+scripts/ci.sh fotos /tmp/antes/scripts  # as fotos da interface, e o que mudou contra outra versão do código
 scripts/ci.sh complexidade    # a catraca: as funções acima de 10 (o C901) não passam de MAXIMO_DE_COMPLEXAS, nenhuma de 30
 scripts/ci.sh instaveis 5     # a interface 5 vezes com os testes em quarentena: a taxa de falha de cada teste
 scripts/ci.sh auditoria       # o pip-audit sobre as versões travadas no uv.lock (as vulnerabilidades conhecidas)
@@ -432,6 +436,22 @@ git worktree add /tmp/antes HEAD
 scripts/ci.sh benchmarks --codigo depois=scripts --codigo antes=/tmp/antes/scripts --saida /tmp/m.json
 python3 scripts/benchmarks/comparar.py /tmp/m.json --antes antes --depois depois
 ```
+
+**As fotos da interface** (desde 10/12/2026, QLD-06): o `scripts/fotografar.py tirar PASTA` abre o aplicativo sem tela
+com a captura de exemplo e fotografa cada tipo de vista, as Figuras e cada seção da Aquisição, nos temas claro, escuro e
+de alto contraste, a 1 280 e a 1 920 px, em português e em inglês (252 fotos, ~1min40). O `comparar ANTES DEPOIS` acusa
+os blocos de 16 × 16 pixels que mudaram de um jeito visível. Para ver o que uma mudança fez na tela, antes do commit:
+
+```bash
+git worktree add /tmp/antes HEAD
+scripts/ci.sh fotos /tmp/antes/scripts      # .fotos/comparacao.md e .fotos/diferencas/ (antes, depois e os blocos)
+```
+
+O job noturno `fotos` faz o mesmo com o commit de 24 h atrás. Uma vista nova entra sozinha (pelo registro dos tipos); uma
+área nova, no `cenas` do script.
+
+**Os três sistemas** (desde 10/12/2026, QLD-07): o job `jornada` roda o `tests/gui/test_gui_jornada_curta.py` no Windows
+e no macOS a cada push: abrir o exemplo, o espectro, exportar a figura, salvar e reabrir o projeto.
 
 **A segurança gratuita** (desde 05/12/2026, QLD-10):
 

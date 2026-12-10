@@ -1,0 +1,324 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.13"
+# dependencies = [
+#     "numpy>=1.20", "scipy>=1.15.3", "matplotlib>=3.10.9", "h5py>=3.0", "rich>=13.7",
+#     "PySide6>=6.8", "pyqtgraph>=0.14", "platformdirs>=4",
+#     "asyncssh>=2.17", "zeroconf>=0.136", "pyserial>=3.5", "keyring>=25", "pyte>=0.8.2",
+# ]
+# ///
+"""As fotos da interface sem tela, e a comparação de duas pastas delas (QLD-06 do docs/master-plan.md).
+
+    scripts/fotografar.py tirar .fotos/hoje
+    scripts/fotografar.py tirar .fotos/ontem --codigo /tmp/ontem/scripts
+    scripts/fotografar.py comparar .fotos/ontem .fotos/hoje --diferencas .fotos/diferencas
+
+``tirar`` abre o aplicativo com a captura de exemplo e fotografa cada tipo de vista da Análise, as Figuras e cada seção
+da Aquisição, em cada tema, largura e idioma (``analise-espectro-1280-claro-pt.png``). A configuração e o cache ficam
+numa pasta temporária, a busca de placas só vê o simulador e as animações ficam desligadas: com o mesmo código, duas
+rodadas dão as mesmas fotos.
+
+``comparar`` olha blocos de 16 × 16 pixels: a média da diferença de cor de cada um. Um bloco mudou quando ela passa do
+que se vê (``LIMITE_DO_BLOCO``); o resto (o serrilhado de uma letra, 1 nível de cor) não conta. As fotos que mudaram
+saem na pasta das diferenças, lado a lado com a de antes e com os blocos marcados. O código de saída é 3 quando alguma
+mudou (um erro sai com 1): quem olha decide se era para mudar.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import subprocess
+import sys
+import tempfile
+import time
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+
+SCRIPTS = Path(__file__).resolve().parent
+ALTURAS = {1280: 800, 1920: 1080}
+TEMAS = {"claro": ("claro", "normal"), "escuro": ("escuro", "normal"), "contraste": ("escuro", "alto")}
+IDIOMAS = {"pt": "pt-BR", "en": "en"}
+
+BLOCO = 16                  # pixels
+LIMITE_DO_BLOCO = 4.0       # a média da diferença de cor do bloco, em níveis de 0 a 255, no canal que mais mudou
+VERMELHO = (230, 40, 40)
+SAIDA_MUDOU = 3
+
+
+# ------------------------------------------------------------------------------------------------------- a comparação
+@dataclass(frozen=True)
+class Comparacao:
+    """Uma foto contra a de antes. ``blocos``: o mapa dos que mudaram, ou None quando o tamanho é outro."""
+
+    nome: str
+    estado: str             # "igual", "mudou", "outro tamanho", "nova" ou "sumiu"
+    fracao: float = 0.0     # dos blocos
+    blocos: np.ndarray | None = None
+
+
+def blocos_que_mudaram(antes: np.ndarray, depois: np.ndarray) -> np.ndarray:
+    """O mapa (linhas × colunas de blocos) do que mudou entre duas imagens ``uint8`` de altura × largura × 3."""
+    diferenca = np.abs(antes.astype(np.int16) - depois.astype(np.int16)).astype(np.float32)
+    altura, largura, canais = diferenca.shape
+    linhas, colunas = -(-altura // BLOCO), -(-largura // BLOCO)
+    cheia = np.zeros((linhas * BLOCO, colunas * BLOCO, canais), np.float32)
+    cheia[:altura, :largura] = diferenca
+    medias = cheia.reshape(linhas, BLOCO, colunas, BLOCO, canais).mean(axis=(1, 3))
+    return medias.max(axis=2) > LIMITE_DO_BLOCO
+
+
+def comparar_imagens(nome: str, antes: np.ndarray, depois: np.ndarray) -> Comparacao:
+    if antes.shape != depois.shape:
+        return Comparacao(nome, "outro tamanho", 1.0)
+    blocos = blocos_que_mudaram(antes, depois)
+    return Comparacao(nome, "mudou" if blocos.any() else "igual", float(blocos.mean()), blocos)
+
+
+def ler_foto(caminho: Path) -> np.ndarray:
+    from PySide6.QtGui import QImage
+
+    imagem = QImage(str(caminho)).convertToFormat(QImage.Format.Format_RGB888)
+    if imagem.isNull():
+        raise ValueError(f"{caminho} não é uma imagem")
+    linhas = np.frombuffer(imagem.constBits(), np.uint8).reshape(imagem.height(), imagem.bytesPerLine())
+    return linhas[:, : 3 * imagem.width()].reshape(imagem.height(), imagem.width(), 3).copy()
+
+
+def gravar_foto(caminho: Path, pixels: np.ndarray) -> None:
+    from PySide6.QtGui import QImage
+
+    pixels = np.ascontiguousarray(pixels)
+    altura, largura, _ = pixels.shape
+    if not QImage(pixels.data, largura, altura, 3 * largura, QImage.Format.Format_RGB888).save(str(caminho)):
+        raise OSError(f"não deu para gravar {caminho}")
+
+
+def marcar(foto: np.ndarray, blocos: np.ndarray) -> np.ndarray:
+    """A foto esmaecida, com os blocos que mudaram na cor dela e contornados em vermelho."""
+    altura, largura, _ = foto.shape
+    mudou = np.repeat(np.repeat(blocos, BLOCO, axis=0), BLOCO, axis=1)[:altura, :largura]
+    marcada = np.where(mudou[..., None], foto, foto // 3 + 85).astype(np.uint8)
+    borda = np.zeros_like(mudou)
+    borda[:-1] |= mudou[:-1] != mudou[1:]
+    borda[:, :-1] |= mudou[:, :-1] != mudou[:, 1:]
+    marcada[borda] = VERMELHO
+    return marcada
+
+
+def comparar_pastas(antes: Path, depois: Path, diferencas: Path | None = None) -> list[Comparacao]:
+    """As fotos das duas pastas, pelo nome, as que mais mudaram primeiro."""
+    de_antes, de_depois = ({p.stem: p for p in sorted(pasta.glob("*.png"))} for pasta in (antes, depois))
+    if not de_depois:
+        raise ValueError(f"nenhuma foto em {depois}")
+    resultado = []
+    for nome in sorted(de_antes.keys() | de_depois.keys()):
+        if nome not in de_antes or nome not in de_depois:
+            resultado.append(Comparacao(nome, "nova" if nome in de_depois else "sumiu", 1.0))
+            continue
+        velha, nova = ler_foto(de_antes[nome]), ler_foto(de_depois[nome])
+        comparacao = comparar_imagens(nome, velha, nova)
+        resultado.append(comparacao)
+        if diferencas is not None and comparacao.blocos is not None and comparacao.estado == "mudou":
+            diferencas.mkdir(parents=True, exist_ok=True)
+            gravar_foto(diferencas / f"{nome}.png", np.concatenate([velha, nova, marcar(nova, comparacao.blocos)], axis=1))
+    return sorted(resultado, key=lambda c: -c.fracao)
+
+
+def em_markdown(comparacoes: list[Comparacao]) -> str:
+    mudaram = [c for c in comparacoes if c.estado != "igual"]
+    if not mudaram:
+        return f"As {len(comparacoes)} fotos são iguais às de antes."
+    linhas = [f"{len(mudaram)} de {len(comparacoes)} fotos mudaram.", "", "| Foto | O que houve | Blocos |", "|---|---|---|"]
+    return "\n".join(linhas + [f"| {c.nome} | {c.estado} | {100 * c.fracao:.2f} % |" for c in mudaram])
+
+
+# ----------------------------------------------------------------------------------------------------------- as fotos
+class Fotografo:
+    """A janela do aplicativo com o exemplo aberto, uma vista de cada tipo e uma página das Figuras."""
+
+    ESPERA_S = 60.0
+
+    def __init__(self) -> None:
+        from sh_analyzer_gui.app import criar_aplicacao
+        from sh_analyzer_gui.janela import JanelaPrincipal
+        from sh_placa.descoberta import Descoberta, FonteSimulador
+
+        self.app = criar_aplicacao([], tema="claro")
+        self.janela = JanelaPrincipal()
+        self.janela.conexao_da_placa.descoberta = Descoberta([FonteSimulador()])       # nem o USB, nem a rede daqui
+        self.janela.resize(1280, ALTURAS[1280])
+        self.janela.show()
+        self.vistas = self._abrir_o_exemplo()
+
+    def assentar(self, passos: int = 12) -> None:
+        """Os eventos da fila e os temporizadores curtos, e as tarefas em segundo plano até a última."""
+        prazo = time.monotonic() + self.ESPERA_S
+        quietos = 0
+        while quietos < passos:
+            self.app.processEvents()
+            time.sleep(0.005)
+            quietos = 0 if self.janela.tarefas.ativas else quietos + 1
+            if time.monotonic() > prazo:
+                raise TimeoutError(f"as tarefas não terminaram: {[t.nome for t in self.janela.tarefas.ativas]}")
+
+    def _abrir_o_exemplo(self) -> dict[str, object]:
+        from sh_analyzer_gui.dados.projeto import TIPOS_DE_VISTA  # existe desde antes do registro (EST-03)
+        from sh_analyzer_gui.janela import AREA_FIGURAS
+
+        janela = self.janela
+        janela.abrir_o_exemplo()
+        prazo = time.monotonic() + self.ESPERA_S
+        while not janela.projeto.fontes:
+            self.assentar()
+            if time.monotonic() > prazo:
+                raise TimeoutError("a captura de exemplo não abriu")
+        fonte = janela.projeto.fontes[0]
+        janela.area.plotar_canal(fonte, fonte.canais[0].numero)
+        tempo = janela.vista_ativa()
+        self.assentar()             # a vista de tempo se enquadra antes: o espectro segue a janela dela
+        vistas = {"tempo": tempo}
+        for tipo in TIPOS_DE_VISTA:
+            if tipo != "tempo":
+                janela.area.ativar_vista(tempo)
+                vistas[tipo] = janela.area.abrir_perfis() if tipo == "sonda" else janela.area.abrir_analise(tipo)
+                self.assentar()
+        janela.area.ativar_vista(vistas["espectro"])
+        janela.mostrar_area(AREA_FIGURAS)
+        janela.figuras.nova_figura()
+        self.assentar()
+        return vistas
+
+    def cenas(self) -> Iterator[tuple[str, Callable[[], object]]]:
+        from sh_analyzer_gui.areas.aquisicao.lateral import SECOES
+        from sh_analyzer_gui.janela import AREA_ANALISE, AREA_AQUISICAO, AREA_FIGURAS
+
+        def da_analise(vista) -> None:
+            self.janela.mostrar_area(AREA_ANALISE)
+            self.janela.area.ativar_vista(vista)
+
+        def da_aquisicao(secao: str) -> None:
+            self.janela.mostrar_area(AREA_AQUISICAO)
+            self.janela.aquisicao.mostrar_secao(secao)
+
+        for tipo, vista in self.vistas.items():
+            yield f"analise-{tipo}", lambda v=vista: da_analise(v)
+        yield "figuras", lambda: self.janela.mostrar_area(AREA_FIGURAS)
+        for secao, _titulo, _icone in SECOES:
+            yield f"aquisicao-{secao.replace('_', '-')}", lambda s=secao: da_aquisicao(s)
+
+    def fotografar(self, pasta: Path, larguras: list[int], temas: list[str], idioma: str, so: tuple[str, ...]) -> int:
+        from sh_analyzer_gui.tema.aplicar import aparencia
+
+        n = 0
+        for largura in larguras:
+            self.janela.resize(largura, ALTURAS[largura])
+            for tema in temas:
+                modo, contraste = TEMAS[tema]
+                aparencia(self.app).definir_cores(contraste=contraste)
+                aparencia(self.app).aplicar(modo)
+                for cena, mostrar in self.cenas():
+                    if not f"{cena}-".startswith(so):
+                        continue
+                    mostrar()
+                    self.assentar()
+                    caminho = pasta / f"{cena}-{largura}-{tema}-{idioma}.png"
+                    if not self.janela.grab().save(str(caminho)):
+                        raise OSError(f"não deu para gravar {caminho}")
+                    n += 1
+        return n
+
+    def fechar(self) -> None:
+        """Fecha e apaga a janela: deixada para o fim do Python, às vezes o Qt reclama dos itens já apagados."""
+        from PySide6.QtCore import QCoreApplication, QEvent
+
+        self.janela.projeto.pilha.setClean()
+        self.janela.close()
+        self.janela.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        self.app.processEvents()
+
+
+def _ambiente(pasta: Path, idioma: str) -> dict[str, str]:
+    """Nada do usuário é lido nem escrito: a configuração, o cache, o log e as pastas do XDG ficam em ``pasta``."""
+    for nova in ("config", "dados"):
+        (pasta / nova).mkdir(parents=True, exist_ok=True)
+    (pasta / "config" / "SH-Analyzer.ini").write_text("[ajuda]\nprimeiros_passos=vistos\n", encoding="utf-8")
+    env = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "SH_ANALYZER_SEM_MOVIMENTO": "1", "PYTHONDONTWRITEBYTECODE": "1",
+           "PYTHONWARNINGS": "ignore::UserWarning",      # os avisos das bibliotecas (o DSA do asyncssh) não são daqui
+           "SH_ANALYZER_CONFIG": str(pasta / "config"), "SH_ANALYZER_CACHE": str(pasta / "cache"),
+           "SH_ANALYZER_LOG": str(pasta / "log"), "SH_ANALYZER_IDIOMA": IDIOMAS[idioma],
+           "DADOS": "dados"}             # relativo: o caminho do diário aparece na Capturar, e tem de ser sempre o mesmo
+    for var in ("XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"):
+        env[var] = str(pasta / var.lower())
+    return env
+
+
+def tirar(args: argparse.Namespace) -> int:
+    """Um processo por idioma (o idioma é escolhido antes de qualquer janela), um de cada vez."""
+    args.pasta.mkdir(parents=True, exist_ok=True)
+    for idioma in args.idiomas.split(","):
+        with tempfile.TemporaryDirectory(prefix="fotos-") as temporaria:
+            comando = [sys.executable, __file__, "_tirar", str(args.pasta.resolve()), "--larguras", args.larguras,
+                       "--temas", args.temas, "--idiomas", idioma, "--so", args.so,
+                       "--codigo", str(args.codigo.resolve())]
+            r = subprocess.run(comando, env=_ambiente(Path(temporaria), idioma), cwd=temporaria)
+            if r.returncode != 0:
+                return r.returncode
+    return 0
+
+
+def _usar_o_codigo(codigo: Path) -> None:
+    """O aplicativo de ``codigo`` à frente de tudo: o Python põe a pasta deste arquivo (o de hoje) no começo do caminho,
+    antes do ``PYTHONPATH``."""
+    sys.path[:] = [str(codigo), *(p for p in sys.path if Path(p or ".").resolve() not in (SCRIPTS, codigo))]
+    import sh_analyzer_gui
+
+    de_onde = Path(sh_analyzer_gui.__file__).resolve().parents[1]
+    if de_onde != codigo:
+        raise RuntimeError(f"o aplicativo veio de {de_onde}, e não de {codigo}")
+
+
+def _tirar(args: argparse.Namespace) -> int:
+    _usar_o_codigo(args.codigo.resolve())
+    inicio = time.monotonic()
+    fotografo = Fotografo()
+    n = fotografo.fotografar(args.pasta, [int(x) for x in args.larguras.split(",")], args.temas.split(","),
+                             args.idiomas, tuple(args.so.split(",")))
+    fotografo.fechar()
+    sys.stdout.write(f"{n} fotos em {args.idiomas}, {time.monotonic() - inicio:.0f} s\n")
+    return 0
+
+
+def comparar(args: argparse.Namespace) -> int:
+    comparacoes = comparar_pastas(args.antes, args.depois, args.diferencas)
+    sys.stdout.write(em_markdown(comparacoes) + "\n")
+    return SAIDA_MUDOU if any(c.estado != "igual" for c in comparacoes) else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description=(__doc__ or "").split("\n", 1)[0])
+    sub = p.add_subparsers(dest="comando", required=True)
+    for nome, funcao in (("tirar", tirar), ("_tirar", _tirar)):
+        s = sub.add_parser(nome, help="fotografa a interface" if nome == "tirar" else argparse.SUPPRESS)
+        s.add_argument("pasta", type=Path)
+        s.add_argument("--codigo", type=Path, default=SCRIPTS, help="a pasta scripts/ de outra versão do aplicativo")
+        s.add_argument("--larguras", default=",".join(map(str, ALTURAS)))
+        s.add_argument("--temas", default=",".join(TEMAS))
+        s.add_argument("--idiomas", default=",".join(IDIOMAS))
+        s.add_argument("--so", default="", metavar="COMEÇOS", help="só as cenas que começam assim (figuras,analise-tempo-...)")
+        s.set_defaults(funcao=funcao)
+    s = sub.add_parser("comparar", help="compara as fotos de duas pastas, pelo nome")
+    s.add_argument("antes", type=Path)
+    s.add_argument("depois", type=Path)
+    s.add_argument("--diferencas", type=Path, help="onde pôr as que mudaram: antes, depois e os blocos marcados")
+    s.set_defaults(funcao=comparar)
+    args = p.parse_args(argv)
+    return args.funcao(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

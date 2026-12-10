@@ -13,6 +13,8 @@
 #                                  (padrão 60; a rodada noturna, 600). Precisa do clang com o libFuzzer
 #   scripts/ci.sh interface [K/N]  os testes da interface gráfica (PySide6 e pytest-qt, sem tela); K/N: só a parte K
 #                                  de N (a CI do GitHub roda as partes em jobs paralelos)
+#   scripts/ci.sh jornada          a jornada curta da interface (abrir o exemplo, o espectro, exportar a figura, salvar e
+#                                  reabrir): a CI a roda no Windows e no macOS; no Linux, ela está no `interface`
 #   scripts/ci.sh cobertura [ARGS] a suíte com a interface (Python 3.13) e a cobertura de cada pacote: o motor, a
 #                                  interface e o sh_placa (o pyproject.toml diz quais); ARGS vão para o pytest
 #   scripts/ci.sh pintura [N]      a pintura consistente com N sementes de cada vista (padrão 200; a CI de cada push
@@ -28,6 +30,8 @@
 #   scripts/ci.sh benchmarks [ARGS] os benchmarks contínuos (DES-01: scripts/benchmarks/): o tempo e a memória de pico
 #                                  de cada caso, num processo novo; grava .benchmarks/<commit>.json (ARGS vão para o
 #                                  rodar.py: --codigo LADO=PASTA, --casos, --rodadas, --saida)
+#   scripts/ci.sh fotos [PASTA]    as fotos da interface sem tela em .fotos/hoje (QLD-06: scripts/fotografar.py); com a
+#                                  pasta scripts/ de outra versão, as dela também, e as que mudaram em .fotos/diferencas
 #
 # A CI do GitHub divide os testes sem o Qt em duas partes em cada Python e a interface em quatro (os jobs em
 # paralelo); aqui, o mesmo com `testes 3.13 --parte K/2` e `interface K/4`.
@@ -87,6 +91,11 @@ interface() {   # a interface sozinha (os jobs dela no GitHub, ao lado dos de te
     etapa "pytest da interface gráfica (PySide6, sem tela) ${1:+parte $1}"
     QT_QPA_PLATFORM=offscreen uvpy 3.13 com_qt pytest "${parte[@]}" \
         tests/gui tests/dados tests/test_arquitetura.py tests/test_marca.py
+}
+
+jornada() {
+    etapa "a jornada curta da interface neste sistema (QLD-07)"
+    QT_QPA_PLATFORM=offscreen uvpy 3.13 com_qt pytest -n 0 tests/gui/test_gui_jornada_curta.py
 }
 
 cobertura() {   # a suíte com a interface e a cobertura dos três pacotes ([tool.coverage] do pyproject.toml)
@@ -235,6 +244,23 @@ benchmarks() {
     uvpy 3.13 com_qt python scripts/benchmarks/rodar.py "${args[@]}"
 }
 
+fotos() {   # $1 = a pasta scripts/ de outra versão, para comparar (opcional)
+    local pasta=.fotos codigo=0
+    rm -rf "$pasta"
+    etapa "as fotos da interface sem tela (scripts/fotografar.py): cada vista e área, em 3 temas, 2 larguras e 2 idiomas"
+    uvpy 3.13 com_qt python scripts/fotografar.py tirar "$pasta/hoje"
+    if [[ -n ${1:-} ]]; then
+        etapa "as fotos de ${1}"
+        uvpy 3.13 com_qt python scripts/fotografar.py tirar "$pasta/ontem" --codigo "$1"
+        etapa "a comparação"
+        # As diferenças não derrubam: uma mudança na tela costuma ser de propósito, e quem olha decide.
+        uvpy 3.13 com_qt python scripts/fotografar.py comparar "$pasta/ontem" "$pasta/hoje" \
+            --diferencas "$pasta/diferencas" > "$pasta/comparacao.md" || codigo=$?
+        (( codigo == 0 || codigo == 3 )) || return "$codigo"
+        cat "$pasta/comparacao.md"
+    fi
+}
+
 auditoria() {
     # As versões exatas do uv.lock (o que o instalador e a CI usam), com os hashes, sem instalar nada: o
     # --disable-pip confere só a lista, que o uv export já traz completa.
@@ -256,6 +282,7 @@ case "${1:-tudo}" in
     firmware)  firmware ;;
     fuzz)      fuzz "${2:-60}" ;;
     interface) interface "${2:-}" ;;
+    jornada)   jornada ;;
     cobertura) cobertura "${@:2}" ;;
     pintura)   pintura "${2:-200}" ;;
     pyright)   tipos ;;
@@ -263,7 +290,8 @@ case "${1:-tudo}" in
     instaveis) instaveis "${2:-5}" ;;
     auditoria) auditoria ;;
     benchmarks) benchmarks "${@:2}" ;;
+    fotos)     fotos "${2:-}" ;;
     -h|--help) sed -n '2,/^set -euo pipefail/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
-    *)         echo "Uso: scripts/ci.sh [tudo | rapido | testes [VERSAO] | firmware | fuzz [S] | interface | cobertura | pintura [N] | pyright | complexidade | instaveis [N]]  (--help para detalhes)" >&2; exit 2 ;;
+    *)         echo "Uso: scripts/ci.sh [tudo | rapido | testes [VERSAO] | firmware | fuzz [S] | interface | jornada | cobertura | pintura [N] | pyright | complexidade | instaveis [N] | auditoria | benchmarks [ARGS] | fotos [PASTA]]  (--help para detalhes)" >&2; exit 2 ;;
 esac
 etapa "tudo certo"

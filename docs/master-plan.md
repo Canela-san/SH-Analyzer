@@ -447,12 +447,22 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
 
   A cada release, ele gera as fotos do README (DOC-05).
 - **Pronto quando.** O job "fotos" na CI noturna; o README com as fotos da versão atual.
+- **Feito em 10/12/2026** (`QLD06`), menos as fotos do README: o dono as escolhe depois da onda 5 (DOC-05). O
+  `scripts/fotografar.py tirar` faz 252 fotos em 1min40 (13 tipos de vista, as Figuras e as 7 seções da Aquisição, nos 3
+  temas, 2 larguras e 2 idiomas), e duas rodadas do mesmo código dão as mesmas fotos, byte a byte. Não há referência
+  guardada no repositório: as letras mudam de um sistema para outro, e 252 imagens pesam 39 MB. O job noturno `fotos`
+  fotografa o commit de hoje e o de 24 h atrás na mesma máquina, põe a tabela no resumo e as diferenças, lado a lado, no
+  artefato. Uma diferença não derruba o job: mudar a tela costuma ser de propósito. **A primeira conferência foi desta
+  onda:** as 252 fotos da v1.2.0 e as do código refatorado são iguais.
 
 **QLD-07 — A interface nos três sistemas** · P2 · M
 - **Por quê.** Os testes da interface rodam só no Ubuntu. O Windows e o macOS só constroem o instalador.
 - **Como.** Uma matriz `windows-latest` e `macos-latest` (gratuita em repositório público) com a jornada curta:
   abrir o exemplo, o espectro, exportar a figura, salvar e reabrir o projeto.
 - **Pronto quando.** A jornada verde nos três sistemas a cada push na `main`.
+- **Feito em 10/12/2026** (`QLD07`): `tests/gui/test_gui_jornada_curta.py`, numa pasta com espaço e acento no nome, e o
+  job `jornada` da CI no `windows-2022` e no `macos-15` (versões fixas, as dos instaladores) com o `scripts/ci.sh
+  jornada`. No Linux, ela roda com o resto da interface.
 
 **QLD-08 — Os testes instáveis** · P1 · P
 - **Por quê.** O `test_o_pacote_reproduzivel_pela_janela` (`gui-melhorias.md`, seção 8) e os dois corrigidos em
@@ -1091,7 +1101,7 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   - Na CI: o build x86 com `-fsanitize=address,undefined`, o `cppcheck` e o `clang-tidy` (gratuitos), e o
     `libFuzzer` sobre o parser no job noturno.
 - **Pronto quando.** Os testes de host na CI; o fuzzer rodando sem achado em 10 min.
-- **Feito em 10/12/2026** (`AQ02`): 15 módulos em `firmware/modulos/`, um assunto em cada, e o `ler_adc.c` só com o
+- **Feito em 10/12/2026** (`14aad01`): 15 módulos em `firmware/modulos/`, um assunto em cada, e o `ler_adc.c` só com o
   `main` (o mapa está na seção 4.6 da `docs/software-architecture.md`). Cada um compila sozinho e o `-flto` junta tudo:
   o `resumo` de 400 MB leva os mesmos 3,5 s do arquivo único, e o programa ficou com 86 kB (eram 88). Os testes em C
   são programas com asserts simples, e a CI ganhou o `cppcheck`, o `clang-tidy`, a captura simulada com os sanitizers e
