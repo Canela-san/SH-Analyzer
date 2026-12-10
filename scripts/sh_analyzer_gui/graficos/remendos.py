@@ -14,6 +14,9 @@ poucas dezenas de itens de um gráfico, a busca linear não custa nada (docs/gui
 **Com o OpenGL, a repintura inteira:** o ``QOpenGLWidget`` como viewport com as repinturas parciais
 (``MinimalViewportUpdate``, o padrão do PyQtGraph) é uma causa conhecida de área velha e de pisca; com ele ligado,
 cada quadro repinta o gráfico inteiro (``FullViewportUpdate``), o que a placa de vídeo faz de graça (a H5).
+
+**A escala nova antes da pintura** (``ViewBox.updateViewRange``): o PyQtGraph a aplicava no meio da pintura, e cada passo
+de um arrasto pintava o gráfico duas vezes (``antes_da_pintura.py``).
 """
 
 from __future__ import annotations
@@ -24,6 +27,8 @@ import numpy as np
 import pyqtgraph as pg
 import pyqtgraph.functions as fn
 from PySide6.QtWidgets import QGraphicsScene, QGraphicsView
+
+from .antes_da_pintura import ajustar_antes_de_pintar
 
 LINHA_DEPRECIADA = "d1.shape = tuple(s)"
 
@@ -87,7 +92,18 @@ def _usar_opengl(self, b=True):
         ajustar_grafico(self)
 
 
+_mudar_a_faixa_original = pg.ViewBox.updateViewRange
+
+
+def _mudar_a_faixa(self, *args, **kwargs):
+    _mudar_a_faixa_original(self, *args, **kwargs)
+    if self._matrixNeedsUpdate and self.scene() is not None:
+        ajustar_antes_de_pintar(self)
+
+
 def remendar() -> None:
+    if pg.ViewBox.updateViewRange is not _mudar_a_faixa:
+        pg.ViewBox.updateViewRange = _mudar_a_faixa
     if fn.downsample is not _downsample and precisa_do_remendo():
         fn.downsample = _downsample
     if pg.GraphicsView.__init__ is not _iniciar:

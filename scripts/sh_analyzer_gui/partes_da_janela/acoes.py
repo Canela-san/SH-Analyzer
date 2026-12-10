@@ -128,6 +128,14 @@ class AcoesDaJanela:
                 "fechar uma vista que está desenhando errado, e mande o arquivo"
             ),
         ).triggered.connect(self.registrar_estado_dos_graficos)
+        quadros = self._acao(
+            "tempo_dos_quadros",
+            self.tr("Mostrar o tempo dos quadros"),
+            atalho="Ctrl+Alt+Shift+Q",
+            dica=self.tr("Quanto cada quadro dos gráficos demora ao arrastar e ao dar zoom (abaixo de 16 ms é fluido)"),
+        )
+        quadros.setCheckable(True)
+        quadros.toggled.connect(self.mostrar_tempo_dos_quadros)
         self._acao(
             "relatar_problema",
             self.tr("Relatar um problema…"),

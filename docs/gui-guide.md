@@ -647,3 +647,7 @@ status, e pela paleta ("Sobre o SH-Analyzer").
    últimas mudanças de zoom, sem os dados;
 2. depois, **Ctrl+Shift+F5** ("Redesenhar os gráficos") refaz e repinta todos. Se ele conserta, conte isso no relato;
 3. mande o arquivo com o relato (o que você fez antes, se lembrar).
+
+**Quando um gráfico engasga:** **Ctrl+Alt+Shift+Q** ("Mostrar o tempo dos quadros") mostra, no canto da janela, quanto cada
+quadro demora enquanto você arrasta e dá zoom. Abaixo de 16 ms é fluido numa tela de 60 Hz. Com ele ligado, o
+Ctrl+Alt+Shift+G grava também esses números.

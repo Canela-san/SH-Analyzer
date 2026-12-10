@@ -22,7 +22,7 @@ vez dos pontos (o "retângulo" que aparecia de um passo da roda para o outro, co
 no QPainter. A espessura de publicação é propriedade da figura (seção 10), não da tela. As colunas são de pixel do
 dispositivo (em tela com escala de 200 %, o dobro das lógicas), e a caneta tem 1 pixel do dispositivo.
 
-**Um cálculo por quadro:** a mudança da vista só agenda o recálculo (um ``QTimer`` de intervalo 0); várias mudanças no
+**Um cálculo por quadro:** a mudança da vista só pede o recálculo (``antes_da_pintura.py``); várias mudanças no
 mesmo ciclo de eventos (x e y, ou várias rodadas do mouse) viram uma consulta só.
 
 **O retângulo do item acompanha a vista na hora** (:func:`retangulo_da_vista`): ele é o dos dados cortado na faixa
@@ -44,14 +44,17 @@ import math
 import numpy as np
 import pyqtgraph as pg
 from pyqtgraph import functions as fn
-from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
+from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPolygonF
 
 from ..dados.consulta import Amostras, Envoltoria, aplicar_afim, consultar
 from ..dados.piramide import Piramide
+from .antes_da_pintura import consultar_antes_de_pintar
 from .clique import distancia_a_colunas, distancia_a_linha
 from .diagnostico import anotar_faixa
 
+FRACAO_EXPOSTA = 0.5
+"""Um pedaço exposto mais estreito que isso do traço desenha só as colunas dele."""
 PIXELS_POR_AMOSTRA_PONTOS = 8.0
 """A partir de quantos pixels por amostra os pontos das amostras aparecem."""
 
@@ -170,6 +173,10 @@ class TracoLOD(pg.GraphicsObject):
         # cor cheia. Sem ela (o tempo), as colunas em cor cheia.
         self.faixa_translucida = faixa_translucida
         self._topo: QPainterPath | None = None
+        # Os pontos dos dois, para desenhar só as colunas de um pedaço da tela (ver o _expostas).
+        self._pares: tuple[np.ndarray, np.ndarray] | None = None
+        self._pontos_do_topo: tuple[np.ndarray, np.ndarray] | None = None
+        self.setFlag(self.GraphicsItemFlag.ItemUsesExtendedStyleOption)  # o retângulo exposto chega exato ao paint
         # A linha das amostras, um trecho (x, y) por pedaço finito, nas unidades da vista: vai para pixels ao pintar.
         self._linhas: list[tuple[np.ndarray, np.ndarray]] = []
         self._pontos = False  # os pontos das amostras também
@@ -179,10 +186,6 @@ class TracoLOD(pg.GraphicsObject):
         self.pinturas = 0  # quantas vezes foi pintado (o medidor de quadros por segundo)
         self._limites = self._calcular_limites()
         self._na_vista: QRectF | None = None  # o retângulo do item cortado na vista (ver o boundingRect)
-        self._agendador = QTimer(self)  # filho do item: some junto com ele
-        self._agendador.setSingleShot(True)
-        self._agendador.setInterval(0)
-        self._agendador.timeout.connect(self.recalcular)
 
     # ------------------------------------------------------------------ propriedades
 
@@ -316,11 +319,11 @@ class TracoLOD(pg.GraphicsObject):
     # ------------------------------------------------------------------ a vista mudou: agenda uma consulta
 
     def viewChanged(self, view, oldView):
-        self._agendador.start()  # entrou numa ViewBox: a primeira consulta
+        consultar_antes_de_pintar(self)  # entrou numa ViewBox: a primeira consulta
 
     def viewRangeChanged(self):
-        self._cortar_na_vista()  # o retângulo na hora (barato); a consulta, no próximo ciclo
-        self._agendador.start()
+        self._cortar_na_vista()  # o retângulo na hora (barato); a consulta, antes da pintura
+        consultar_antes_de_pintar(self)
         vb = self.getViewBox()
         if vb is not None:
             anotar_faixa(vb)  # para o "Registrar o estado dos gráficos" (graficos/diagnostico.py)
@@ -328,7 +331,7 @@ class TracoLOD(pg.GraphicsObject):
     def viewTransformChanged(self):
         super().viewTransformChanged()  # apaga a faixa guardada pelo PyQtGraph (o viewRect de quem a usa)
         self._cortar_na_vista()
-        self._agendador.start()
+        consultar_antes_de_pintar(self)
 
     def _colunas_visiveis(self) -> int:
         """Uma coluna por pixel do dispositivo (em tela com escala de 200 %, o dobro das lógicas)."""
@@ -343,10 +346,10 @@ class TracoLOD(pg.GraphicsObject):
         # Um traço escondido não consulta nada (recalcular só desenharia para ninguém); ao aparecer, consulta.
         resultado = super().itemChange(mudanca, valor)
         if mudanca == self.GraphicsItemChange.ItemVisibleHasChanged and valor and self._sujo:
-            self._agendador.start()
+            consultar_antes_de_pintar(self)
         elif mudanca == self.GraphicsItemChange.ItemTransformHasChanged:
             self._cortar_na_vista()  # a escala própria mudou: a faixa visível no traço também
-            self._agendador.start()  # e a altura de um pixel, nos valores
+            consultar_antes_de_pintar(self)  # e a altura de um pixel, nos valores
         return resultado
 
     def _escala_propria(self) -> tuple[float, float, float, float]:
@@ -381,6 +384,7 @@ class TracoLOD(pg.GraphicsObject):
         self.recalculos += 1
         self._consulta = consulta
         self._colunas, self._topo, self._linhas, self._pontos = None, None, [], False
+        self._pares = self._pontos_do_topo = None
         if isinstance(consulta, Envoltoria) and len(consulta):
             centros = self._origem + (consulta.bordas[:-1] + consulta.bordas[1:] - 1) / (2 * self._taxa)
             # 1 pixel do dispositivo, em unidades de y. Direto da faixa visível e da altura da caixa: o
@@ -389,9 +393,11 @@ class TracoLOD(pg.GraphicsObject):
             x, y = _segmentos_de_coluna(centros, consulta.minimos, consulta.maximos, altura_pixel)
             # Sem a conferência de finitos: os segmentos já saem sem NaN (as colunas vazias ficam de fora).
             self._colunas = fn.arrayToQPath(x, y, connect="pairs", finiteCheck=False) if len(x) else None
+            self._pares = (x, y)
             if self.faixa_translucida is not None and len(x):
                 # O máximo de cada coluna, ligado ao da seguinte (as colunas vazias cortam a linha).
                 self._topo = fn.arrayToQPath(centros, consulta.maximos, connect="finite")
+                self._pontos_do_topo = (centros, consulta.maximos)
         elif isinstance(consulta, Amostras) and len(consulta):
             x = self._origem + consulta.indices / self._taxa
             self._linhas = [(x[a:b], consulta.valores[a:b]) for a, b in _trechos_finitos(consulta.valores)]
@@ -401,28 +407,49 @@ class TracoLOD(pg.GraphicsObject):
 
     # ------------------------------------------------------------------ o desenho
 
-    def paint(self, p: QPainter, *args) -> None:
+    def _expostas(self, colunas: QPainterPath, exposto: QRectF | None) -> tuple[QPainterPath, QPainterPath | None]:
+        """As colunas e o topo que caem em ``exposto``: um cursor, a mira ou a borda da seleção que anda repinta uma
+        tira estreita, e não vale percorrer o traço inteiro por ela. Numa tira larga, os caminhos já prontos."""
+        if exposto is None or self._pares is None or self._consulta is None:
+            return colunas, self._topo
+        x, y = self._pares
+        if not len(x) or exposto.width() > FRACAO_EXPOSTA * (x[-1] - x[0]):
+            return colunas, self._topo
+        folga = 3 * (x[-1] - x[0]) / len(x) * 2  # três colunas de cada lado: a caneta e a ligação com a vizinha
+        limites = (exposto.left() - folga, exposto.right() + folga)
+        a, b = np.searchsorted(x, limites)
+        a, b = a - a % 2, b + b % 2
+        colunas = fn.arrayToQPath(x[a:b], y[a:b], connect="pairs", finiteCheck=False) if b > a else QPainterPath()
+        if self._topo is None or self._pontos_do_topo is None:
+            return colunas, self._topo
+        centros, maximos = self._pontos_do_topo
+        a, b = np.searchsorted(centros, limites)
+        topo = fn.arrayToQPath(centros[a:b], maximos[a:b], connect="finite") if b > a else QPainterPath()
+        return colunas, topo
+
+    def paint(self, p: QPainter, opcao=None, *args) -> None:
         self.pinturas += 1
         if self._colunas is None and not self._linhas:
             return
         caneta = QPen(self._cor, 1.0 / self._dpr)  # 1 pixel do dispositivo
         caneta.setCosmetic(True)
         if self._colunas is not None:
+            colunas, topo = self._expostas(self._colunas, opcao.exposedRect if opcao is not None else None)
             # Sem antialiasing: cada linha cai no centro de um pixel e o pinta inteiro, sem borrar as vizinhas.
             p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
             caneta.setCapStyle(Qt.PenCapStyle.SquareCap)
-            if self._topo is not None and self.faixa_translucida is not None:
+            if topo is not None and self.faixa_translucida is not None:
                 faixa = QColor(self._cor)
                 faixa.setAlphaF(self.faixa_translucida)
                 caneta.setColor(faixa)
                 p.setPen(caneta)
-                p.drawPath(self._colunas)
+                p.drawPath(colunas)
                 caneta.setColor(self._cor)
                 p.setPen(caneta)
-                p.drawPath(self._topo)
+                p.drawPath(topo)
                 return
             p.setPen(caneta)
-            p.drawPath(self._colunas)
+            p.drawPath(colunas)
             return
         # A linha e os pontos em pixels da tela (ver o começo do arquivo): a transformação da vista vai para o NumPy,
         # e o QPainter desenha sem ela. O recorte da caixa continua valendo (ele é da tela, não da transformação).

@@ -662,6 +662,19 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   4 288); nenhuma área perde função (a suíte).
 
 **DES-06 — Os quadros na interação** · P2 · M
+- **Feito em 10/12/2026**, menos a medida do OpenGL numa tela de verdade, que é do dono (Ctrl+Alt+Shift+Q mostra os
+  números). O p95 de um passo, com o exemplo, a 1 920 px e sem tela: **de 2,7 ms (métricas) a 12,7 ms (transferência)**
+  nas 11 vistas; antes, a transferência dava 33,5 ms no arrasto e 23,8 ms no zoom.
+  - **A descoberta:** cada passo pintava cada gráfico **duas vezes**. O PyQtGraph só aplica a escala nova dentro da
+    pintura, o que muda a cena e pede outra, e a primeira saía com a consulta da janela de antes.
+    `graficos/antes_da_pintura.py` aplica a escala e refaz as consultas num evento que chega antes da pintura: uma só,
+    já certa. Ganho de 30 a 45 % em todas as vistas, e o teste das 8 faixas durante as transformações, que falhava nesta
+    máquina, passou.
+  - **Uma tira estreita** (a mira, um cursor, a borda da seleção do "Editar os dados") redesenha só as colunas dela:
+    arrastar uma borda sobre 8 traços sobrepostos caiu de 9,0/11,8 para 4,8/6,4 ms.
+  - Fica acima da meta, fora do exemplo: arrastar 8 traços **sobrepostos** na mesma faixa a 1 900 px (~26 ms). Cada traço
+    pinta ~1 700 colunas da altura da faixa. O caminho é o OpenGL, ou o contorno como um polígono só (medido: 3,2
+    contra 5,4 ms por traço, com os mesmos pixels).
 - **Por quê.** O espectro já tem o teste "arrasta a 60 quadros"; as outras vistas, não. O OpenGL nunca foi medido
   numa placa de vídeo de verdade.
 - **Como.**

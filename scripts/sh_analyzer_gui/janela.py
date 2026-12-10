@@ -125,6 +125,7 @@ from .tema.aplicar import aparencia
 if TYPE_CHECKING:  # as duas áreas só se importam no primeiro uso
     from .areas.aquisicao.area import AreaDeAquisicao
     from .areas.figuras.area import AreaDeFiguras
+    from .graficos.medidor_de_quadros import MedidorDeQuadros
 
 
 class JanelaPrincipal(
@@ -263,6 +264,7 @@ class JanelaPrincipal(
         # As Figuras e a Aquisição montam depois da primeira pintura (ou no primeiro uso): juntas, ~1,5 s da partida,
         # com o Matplotlib que só as figuras usam. Até lá, a página delas é um lugar vazio na pilha.
         self._aquisicao: AreaDeAquisicao | None = None
+        self.medidor_de_quadros: MedidorDeQuadros | None = None  # DES-06: nasce quando é ligado
         self._figuras: AreaDeFiguras | None = None
         self.paginas = QStackedWidget()
         self.paginas.setObjectName("paginas_das_areas")

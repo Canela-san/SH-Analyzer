@@ -263,6 +263,67 @@ def test_o_espectro_de_milhoes_de_bins_arrasta_a_60_quadros(qapp, config_limpa, 
         j.deleteLater()
 
 
+TIPOS_DE_VISTA = (
+    *("tempo", "espectro", "bandas", "espectrograma", "harmonicos", "xy"),
+    *("histograma", "eventos", "qualidade", "transferencia", "metricas"),
+)
+
+
+@pytest.mark.parametrize("tipo", TIPOS_DE_VISTA)
+def test_toda_vista_arrasta_e_da_zoom_a_60_quadros(qapp, config_limpa, request, tipo):
+    """DES-06: com o exemplo, numa janela de 1 920 px, o p95 de um passo do arrasto e do zoom abaixo de 16 ms."""
+    import pyqtgraph as pg
+    from sh_analyzer_gui.app import criar_aplicacao
+    from sh_analyzer_gui.graficos.medidor_de_quadros import resumir
+    from sh_analyzer_gui.janela import JanelaPrincipal
+
+    criar_aplicacao([])
+    j = JanelaPrincipal()
+    j.resize(1920, 1080)
+    j.show()
+
+    def esperar(condicao, limite=60.0):
+        inicio = time.perf_counter()
+        while not condicao():
+            qapp.processEvents()
+            time.sleep(0.005)
+            assert time.perf_counter() - inicio < limite
+
+    try:
+        j.abrir_o_exemplo()
+        fonte = j.projeto.fontes[0]
+        esperar(lambda: fonte.integridade == "confere")
+        for canal in fonte.canais:
+            j.area.plotar_canal(fonte, canal.numero)
+        w = j.area.widget_da_vista(j.projeto.vistas[0] if tipo == "tempo" else j.area.abrir_analise(tipo))
+        parado = time.perf_counter() + 1.0
+        esperar(lambda: time.perf_counter() > parado and not j.tarefas.ativas)
+        cenas = [g.scene() for g in w.findChildren(pg.GraphicsView) if g.isVisible()]
+        caixas = [i for c in cenas for i in c.items() if isinstance(i, pg.ViewBox) and any(i.state["mouseEnabled"])]
+        caixa = max(caixas, key=lambda c: c.width() * c.height())
+        (x0, x1), _ = caixa.viewRange()
+        largura = x1 - x0
+        caixa.setXRange(x0 + 0.2 * largura, x0 + 0.8 * largura, padding=0)
+        for nome, mexer in (
+            ("arrasto", lambda k: caixa.translateBy(x=(1 if k % 40 < 20 else -1) * 0.004 * largura)),
+            ("zoom", lambda k: caixa.scaleBy(x=0.97 if k % 40 < 20 else 1 / 0.97)),
+        ):
+            quadros = []
+            for k in range(60):
+                inicio = time.perf_counter()
+                mexer(k)
+                for _ in range(3):  # a pintura, e o que ela ainda pedir
+                    qapp.processEvents()
+                quadros.append((time.perf_counter() - inicio) * 1e3)
+            resumo = resumir(quadros[5:])
+            request.node.add_report_section("call", "quadros", f"{tipo}, {nome}: {resumo}")  # pytest -rP mostra
+            assert resumo.p95_ms < 16, (nome, resumo)
+    finally:
+        j.projeto.pilha.setClean()
+        j.close()
+        j.deleteLater()
+
+
 BLOCOS_DA_CAPTURA_LONGA = 60
 """157 s da placa simulada (os dois canais a 200 kS/s, 31,5 M amostras cada): a rede com os supraharmônicos."""
 

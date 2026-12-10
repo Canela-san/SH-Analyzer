@@ -666,3 +666,7 @@ in a problem report. It also opens by clicking the version, in the corner of the
 2. then, **Ctrl+Shift+F5** ("Redraw the graphs") rebuilds and repaints all of them. If it fixes it, say so in the
    report;
 3. send the file with the report (what you did before, if you remember).
+
+**When a graph stutters:** **Ctrl+Alt+Shift+Q** ("Show the frame time") shows, in the corner of the window, how long each
+frame takes while you drag and zoom. Below 16 ms is smooth on a 60 Hz screen. With it on, Ctrl+Alt+Shift+G records these
+numbers too.

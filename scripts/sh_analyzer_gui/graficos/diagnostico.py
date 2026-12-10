@@ -146,16 +146,16 @@ def estado(raiz: QWidget | None = None) -> str:
     return "\n".join(linhas) + "\n"
 
 
-def registrar(raiz: QWidget | None = None, pasta: Path | None = None) -> Path | None:
-    """Grava :func:`estado` num arquivo novo na pasta do log (ou em ``pasta``); devolve o caminho, ou None se não
-    deu para gravar."""
+def registrar(raiz: QWidget | None = None, pasta: Path | None = None, quadros: str = "") -> Path | None:
+    """Grava :func:`estado` num arquivo novo na pasta do log (ou em ``pasta``), com o resumo dos ``quadros`` medidos, se
+    houver (``medidor_de_quadros.py``); devolve o caminho, ou None se não deu para gravar."""
     from ..registro import pasta_do_log
 
     pasta = pasta or pasta_do_log()
     caminho = pasta / f"graficos-{datetime.now():%Y-%m-%d-%H%M%S}.txt"
     try:
         pasta.mkdir(parents=True, exist_ok=True)
-        caminho.write_text(estado(raiz), encoding="utf-8")
+        caminho.write_text(estado(raiz) + (f"\n{quadros}\n" if quadros else ""), encoding="utf-8")
     except OSError:
         return None
     return caminho

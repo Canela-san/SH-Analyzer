@@ -15,6 +15,7 @@ from ..ajuda import SECAO_DO_TIPO, abrir_ajuda
 from ..componentes.dialogo_de_erro import DialogoDeErro
 from ..componentes.toast import Toast
 from ..graficos import diagnostico
+from ..graficos.medidor_de_quadros import MedidorDeQuadros
 from ..registro import caminho_do_log
 from ..servicos.erros import ErroInesperado
 from .constantes import (
@@ -38,9 +39,16 @@ class AjudaDaJanela:
         )
         return n
 
+    def mostrar_tempo_dos_quadros(self: JanelaPrincipal, ligado: bool) -> None:
+        """A etiqueta com o tempo de cada quadro (``graficos/medidor_de_quadros.py``)."""
+        if self.medidor_de_quadros is None:
+            self.medidor_de_quadros = MedidorDeQuadros(self)
+        self.medidor_de_quadros.ligar(ligado)
+
     def registrar_estado_dos_graficos(self: JanelaPrincipal) -> Path | None:
         """Grava o estado dos gráficos abertos na pasta do log e diz onde (``graficos/diagnostico.py``)."""
-        caminho = diagnostico.registrar()
+        medidor = self.medidor_de_quadros
+        caminho = diagnostico.registrar(quadros=str(medidor.resumo or "") if medidor is not None else "")
         if caminho is None:
             Toast.mostrar(self, self.tr("Não deu para gravar o estado dos gráficos na pasta do log."), "erro")
         else:

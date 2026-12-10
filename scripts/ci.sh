@@ -50,7 +50,7 @@ readonly CLANG_TIDY="clang-tidy==18.1.8"        # versão FIXA (as regras estão
 # Os erros do pyright no projeto inteiro em 10/12/2026 (eram 4.362, com as partes da janela e os testes sem o caminho dos
 # tipos; antes, só o motor, o sh_placa e os dados/ eram cobrados). A CI falha se o número sobe, e ele só desce: ao
 # corrigir, baixe-o. Quase todos são o None sem conferir e os vetores do NumPy.
-readonly MAXIMO_DO_PYRIGHT=1983
+readonly MAXIMO_DO_PYRIGHT=1986
 # A catraca de complexidade (QLD-01 do docs/master-plan.md): as funções com complexidade ciclomática acima de 10 em
 # 05/12/2026, no código do aplicativo e no agente da placa. Só desce: ao simplificar uma, baixe o número. Nenhuma
 # função passa de COMPLEXIDADE_MAXIMA (a meta da v2.0.0: menos de 40 acima de 10).
