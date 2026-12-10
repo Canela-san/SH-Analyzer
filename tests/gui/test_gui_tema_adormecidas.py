@@ -81,6 +81,19 @@ def test_as_areas_escondidas_ficam_de_fora_e_acordam_no_tema_novo(janela, qtbot)
     assert _retrato(aquisicao.capturar) == acordada
 
 
+def _retrato_assentado(pagina, qtbot):
+    """O retrato depois de os leiautes pararem de mudar (numa máquina ocupada, 50 ms não bastam)."""
+    retratos = [_retrato(pagina)]
+
+    def parou() -> bool:
+        qtbot.wait(50)
+        retratos.append(_retrato(pagina))
+        return retratos[-1] == retratos[-2]
+
+    qtbot.waitUntil(parou, timeout=10_000)
+    return retratos[-1]
+
+
 def test_a_densidade_tambem_acorda_a_pagina(janela, qtbot):  # noqa: F811
     figuras = janela.figuras
     janela.mostrar_area(AREA_ANALISE)
@@ -88,11 +101,9 @@ def test_a_densidade_tambem_acorda_a_pagina(janela, qtbot):  # noqa: F811
     aparencia().definir_densidade("compacta")
     try:
         janela.mostrar_area(AREA_FIGURAS)
-        qtbot.wait(50)
-        acordada = _retrato(figuras)
+        acordada = _retrato_assentado(figuras, qtbot)
         aparencia().alternar()
         aparencia().alternar()
-        qtbot.wait(50)
-        assert _retrato(figuras) == acordada
+        assert _retrato_assentado(figuras, qtbot) == acordada
     finally:
         aparencia().definir_densidade("confortavel")
