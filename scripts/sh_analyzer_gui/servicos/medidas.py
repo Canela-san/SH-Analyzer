@@ -25,7 +25,7 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 import supraharmonicos.api as api
 from PySide6.QtCore import QObject, Signal
-from supraharmonicos.api import ErroSHAN, MedidasDaRegiao, medir_regiao, medir_sinal
+from supraharmonicos.api import ErroSHAN, MedidasDaRegiao, medir_sinal
 
 from ..dados import materializacao as mat
 from ..idioma import N_
@@ -123,20 +123,9 @@ class ServicoDeMedidas(QObject):
                 else:
                     com_f1 = pedido.dos_cursores or i1 - i0 <= LIMITE_DA_F1_NA_JANELA
                     try:
-                        if ruins[k]:
-                            medidas = _medir_as_partes_boas(captura, r, i0, i1, ctx, ruins[k], com_f1)
-                        elif ctx is None:
-                            medidas = medir_regiao(
-                                captura, r.canal, i0, i1, ganho=r.ganho, offset=r.offset, fundamental=com_f1
-                            )
-                        else:
-                            sinal = r.cadeia.previa(mat.leitor_do_canal(captura, r.canal), n, i0, i1, ctx).valores
-                            medidas = medir_sinal(sinal * r.ganho + r.offset, ctx.taxa_hz, fundamental=com_f1)
+                        medidas = _medir_a_regiao(captura, r, i0, i1, ctx, ruins[k], com_f1)
                     except ErroSHAN as e:
                         erro = str(e)
-                    else:
-                        if not com_f1:
-                            medidas = replace(medidas, problema_f1=AVISO_DA_F1)
                 if pedido.dos_cursores:
                     a, b = min(i0, n - 1), min(i1, n - 1)
                     if 0 <= a and 0 <= b:
@@ -171,9 +160,9 @@ class ServicoDeMedidas(QObject):
             self.prontas.emit(self._pedido, tarefa.resultado)
 
 
-def _medir_as_partes_boas(captura, receita, i0: int, i1: int, ctx, ruins, com_f1: bool) -> MedidasDaRegiao:
-    """As medidas da região sem os trechos marcados como ruins: de todas as amostras boas, e a f₁, que precisa de um sinal
-    contínuo, da maior parte boa."""
+def _medir_a_regiao(captura, receita, i0: int, i1: int, ctx, ruins, com_f1: bool) -> MedidasDaRegiao:
+    """As medidas do traço em ``[i0, i1)``. Sem os trechos marcados como ruins: de todas as amostras boas, e a f₁, que
+    precisa de um sinal contínuo, da maior parte boa."""
     if ctx is None:
         taxa = captura.canal(receita.canal).taxa_hz
         sinal = api.sinal_do_canal(captura, receita.canal, i0, i1)
@@ -183,11 +172,14 @@ def _medir_as_partes_boas(captura, receita, i0: int, i1: int, ctx, ruins, com_f1
     partes = [sinal[a - i0 : b - i0] * receita.ganho + receita.offset for a, b in api.trechos_ruins.fora(ruins, i0, i1)]
     if not partes:
         raise ErroSHAN("a região inteira está marcada como ruim")
-    medidas = medir_sinal(np.concatenate(partes), taxa, fundamental=False)
-    if not com_f1:
-        return medidas
-    da_maior = medir_sinal(max(partes, key=len), taxa)
-    return replace(medidas, f1_hz=da_maior.f1_hz, problema_f1=da_maior.problema_f1)
+    if len(partes) == 1:
+        medidas = medir_sinal(partes[0], taxa, fundamental=com_f1)
+    else:
+        medidas = medir_sinal(np.concatenate(partes), taxa, fundamental=False)
+        if com_f1:
+            da_maior = medir_sinal(max(partes, key=len), taxa)
+            medidas = replace(medidas, f1_hz=da_maior.f1_hz, problema_f1=da_maior.problema_f1)
+    return medidas if com_f1 else replace(medidas, problema_f1=AVISO_DA_F1)
 
 
 def medir_pontos(captura, receita, indices, contexto=None, n_amostras: int | None = None) -> list[float]:

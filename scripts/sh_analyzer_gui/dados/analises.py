@@ -61,18 +61,21 @@ def blocos_do_trecho(
 ) -> Iterator[np.ndarray]:
     """Os valores do traço no trecho, em blocos de ``float64``. Levanta :class:`AguardandoMaterializacao` num trecho
     grande de um traço com cadeia que ainda não foi materializado. Os trechos marcados como ruins não saem."""
-    if trecho.ruins_dentro:
-        partes = trecho.partes_boas()
-        total, feitas = sum(p.n_amostras for p in partes), 0
-        for parte in partes:
-            for valores in blocos_do_trecho(parte, bloco=bloco, cancelado=cancelado):
-                feitas += len(valores)
-                yield valores
-                if progresso is not None:
-                    progresso(feitas / total)
-        return
+    partes = trecho.partes_boas()
+    total, feitas = sum(parte.n_amostras for parte in partes), 0
+    for parte in partes:
+        for valores in _blocos_da_parte(parte, bloco):
+            if cancelado is not None and cancelado():
+                raise api.Cancelado()
+            yield valores
+            feitas += len(valores)
+            if progresso is not None:
+                progresso(feitas / total)
+
+
+def _blocos_da_parte(trecho: TrechoDoTraco, bloco: int) -> Iterator[np.ndarray]:
     canal = trecho.captura.canal(trecho.numero)
-    a, b, n = trecho.inicio, trecho.fim, trecho.fim - trecho.inicio
+    a, b, n = trecho.inicio, trecho.fim, trecho.n_amostras
     if n <= 0:
         return
     if trecho.cadeia.vazia:
@@ -82,21 +85,14 @@ def blocos_do_trecho(
         valores = trecho.cadeia.previa(
             leitor_do_canal(trecho.captura, trecho.numero), len(canal.amostras), a, b, trecho.contexto
         ).valores
-        yield valores * trecho.ganho + getattr(trecho, "offset", 0.0)
-        if progresso is not None:
-            progresso(1.0)
+        yield valores * trecho.ganho + trecho.offset
         return
+    elif trecho.materializada is None:
+        raise AguardandoMaterializacao()
     else:
-        if trecho.materializada is None:
-            raise AguardandoMaterializacao()
-        escala, deslocamento, fonte = trecho.ganho, getattr(trecho, "offset", 0.0), trecho.materializada
+        escala, deslocamento, fonte = trecho.ganho, trecho.offset, trecho.materializada
     for inicio in range(a, b, bloco):
-        if cancelado is not None and cancelado():
-            raise api.Cancelado()
-        fim = min(b, inicio + bloco)
-        yield np.asarray(fonte[inicio:fim], dtype=np.float64) * escala + deslocamento
-        if progresso is not None:
-            progresso((fim - a) / n)
+        yield np.asarray(fonte[inicio : min(b, inicio + bloco)], dtype=np.float64) * escala + deslocamento
 
 
 def valores_do_trecho(trecho: TrechoDoTraco, **opcoes) -> np.ndarray:
