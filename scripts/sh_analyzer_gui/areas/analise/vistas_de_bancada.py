@@ -184,6 +184,17 @@ class VistaDeMetricas(VistaLigada):
         self.grafico.setXRange(min(ordens) - 0.6, max(ordens) + 0.6, padding=0)
         self.grafico.setYRange(piso, max(niveis) + 10.0 if niveis else piso + 40.0, padding=0)
 
+    def _linha_do_harmonico(self, h) -> tuple[str, str, str]:
+        if h.nivel_dbc is None:
+            valor = self.tr("não separável")
+        elif not math.isfinite(h.nivel_dbc):
+            valor = self.tr("abaixo do piso")
+        else:
+            valor = _numero(h.nivel_dbc, 1) + " dBc"
+        onde = formatar_si(h.freq_hz, "Hz", 5)
+        return (f"H{h.ordem}", valor, self.tr("em {} (dobrado pela Nyquist)").format(onde) if h.aliasado
+                else self.tr("em {}").format(onde))
+
     def _linhas(self, m: bc.MetricasDeBancada, unidade: str) -> list[tuple[str, str, str]]:
         e, b = m.espectro, m.basicas
         linhas = [
@@ -204,16 +215,7 @@ class VistaDeMetricas(VistaLigada):
             ordem = self.tr(" (o harmônico {})").format(e.ordem_espurio) if e.ordem_espurio else ""
             linhas.append((self.tr("Maior espúrio"), formatar_si(e.freq_espurio_hz, "Hz", 6),
                            self.tr("{} dB acima do piso{}").format(_numero(e.espurio_sobre_piso_db, 1), ordem)))
-        for h in e.harmonicos:
-            if h.nivel_dbc is None:
-                valor = self.tr("não separável")
-            elif not math.isfinite(h.nivel_dbc):
-                valor = self.tr("abaixo do piso")
-            else:
-                valor = _numero(h.nivel_dbc, 1) + " dBc"
-            onde = formatar_si(h.freq_hz, "Hz", 5)
-            linhas.append((f"H{h.ordem}", valor, self.tr("em {} (dobrado pela Nyquist)").format(onde) if h.aliasado
-                           else self.tr("em {}").format(onde)))
+        linhas += [self._linha_do_harmonico(h) for h in e.harmonicos]
         c = m.continuidade
         if c is not None:
             linhas.append((self.tr("Saltos acima do limite"), str(c.saltos_acima_do_limite),

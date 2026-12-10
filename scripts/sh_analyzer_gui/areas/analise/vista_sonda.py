@@ -441,6 +441,20 @@ class VistaDePerfis(VistaBase, QWidget):
 
     # ------------------------------------------------------------------ os canais
 
+    def _tracos_que_corrigem(self, fonte, canal) -> list[str]:
+        """Os traços do canal com a correção de sonda ligada: o nome e o perfil de cada um."""
+        corrigem = []
+        for vista in self.projeto.vistas:
+            for traco in vista.tracos:
+                r = traco.receita
+                if r.fonte != fonte.id or r.canal != canal.numero:
+                    continue
+                etapa = next((e for e in r.cadeia.ligadas if isinstance(e, CorrecaoSonda)), None)
+                if etapa is not None:
+                    corrigem.append(f"{traco.nome} ({Path(etapa.perfil).stem})" if etapa.perfil
+                                    else self.tr("{} (o da captura)").format(traco.nome))
+        return corrigem
+
     def linhas_dos_canais(self) -> list[tuple[str, ...]]:
         """Uma linha por canal de cada captura aberta: a captura, o canal, a sonda registrada, o perfil, por quê e a
         correção nos traços (e o caminho do perfil, para marcar)."""
@@ -449,16 +463,7 @@ class VistaDePerfis(VistaBase, QWidget):
             if fonte.esta_ausente:
                 continue
             for canal in fonte.canais:
-                corrigem = []
-                for vista in self.projeto.vistas:
-                    for traco in vista.tracos:
-                        r = traco.receita
-                        if r.fonte != fonte.id or r.canal != canal.numero:
-                            continue
-                        etapa = next((e for e in r.cadeia.ligadas if isinstance(e, CorrecaoSonda)), None)
-                        if etapa is not None:
-                            corrigem.append(f"{traco.nome} ({Path(etapa.perfil).stem})" if etapa.perfil
-                                            else self.tr("{} (o da captura)").format(traco.nome))
+                corrigem = self._tracos_que_corrigem(fonte, canal)
                 if canal.perfil is not None:
                     perfil, caminho = canal.perfil.id, str(Path(canal.perfil.caminho))
                     porque = self.tr("a captura registra a sonda {}, e o perfil dela está em {}").format(

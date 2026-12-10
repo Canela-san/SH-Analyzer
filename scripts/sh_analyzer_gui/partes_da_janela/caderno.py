@@ -107,22 +107,27 @@ class CadernoDaJanela:
         grafico = w.widget_da_imagem() if isinstance(w, VistaBase) else w
         return grafico.grab(), f"{vista.nome}, {time.strftime('%H:%M')}"
 
+    def _abrir_o_projeto_da_referencia(self, referencia: Referencia) -> bool:
+        """O projeto da referência aberto (perguntando, se é outro); ``False`` se ele não está lá ou não abriu."""
+        if not referencia.projeto or (self.projeto.caminho is not None
+                                      and Path(referencia.projeto) == Path(self.projeto.caminho)):
+            return True
+        caminho = Path(referencia.projeto)
+        if not caminho.exists():
+            Toast.mostrar(self, self.tr("A referência é do projeto {}, que não está mais lá.").format(caminho.name),
+                          "aviso")
+            return False
+        resposta = self.controle.dialogos.perguntar(
+            self.tr("Ir à referência"),
+            self.tr("A referência é do projeto “{}”. Abrir esse projeto?").format(caminho.stem),
+            {"abrir": self.tr("Abrir o projeto")}, "abrir")
+        return resposta == "abrir" and bool(self.controle.abrir(caminho))
+
     def ir_para_referencia(self, referencia: Referencia) -> bool:
         """Leva a Análise até a referência: abre o projeto dela (perguntando), a vista e o trecho (com uma folga), e
         destaca o ponto ou o trecho por um instante."""
-        if referencia.projeto and (self.projeto.caminho is None
-                                   or Path(referencia.projeto) != Path(self.projeto.caminho)):
-            caminho = Path(referencia.projeto)
-            if not caminho.exists():
-                Toast.mostrar(self, self.tr("A referência é do projeto {}, que não está mais lá.").format(caminho.name),
-                              "aviso")
-                return False
-            resposta = self.controle.dialogos.perguntar(
-                self.tr("Ir à referência"),
-                self.tr("A referência é do projeto “{}”. Abrir esse projeto?").format(caminho.stem),
-                {"abrir": self.tr("Abrir o projeto")}, "abrir")
-            if resposta != "abrir" or not self.controle.abrir(caminho):
-                return False
+        if not self._abrir_o_projeto_da_referencia(referencia):
+            return False
         vista = next((v for v in self.projeto.vistas if v.id == referencia.vista), None)
         if vista is None:
             Toast.mostrar(self, self.tr("A vista da referência não está neste projeto."), "aviso")

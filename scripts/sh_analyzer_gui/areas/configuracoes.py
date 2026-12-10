@@ -164,6 +164,16 @@ class _Formulario:
         self._coluna.addWidget(cartao)
         return cartao
 
+    @staticmethod
+    def _acessibilidade_da_linha(controle: QWidget, nome: QLabel, titulo: str, dica: str) -> None:
+        """O rótulo, o nome e a descrição do controle para o teclado e o leitor de tela."""
+        if controle.focusPolicy() != Qt.FocusPolicy.NoFocus:
+            nome.setBuddy(controle)
+        if isinstance(controle, QCheckBox) and not controle.text():
+            controle.setAccessibleName(titulo)
+        if dica and not controle.accessibleDescription():
+            controle.setAccessibleDescription(dica)
+
     def linha(self, titulo: str, controle: QWidget | None = None, dica: str = "", *,
               embaixo: bool = False, padrao: _Padrao | None = None) -> QWidget:
         """Uma opção no grupo de agora: ``titulo`` e ``dica`` à esquerda; ``controle`` à direita (``embaixo``: na
@@ -190,12 +200,7 @@ class _Formulario:
             _fonte(explicacao, "secundario")
             texto.addWidget(explicacao)
         if controle is not None:
-            if controle.focusPolicy() != Qt.FocusPolicy.NoFocus:
-                nome.setBuddy(controle)
-            if isinstance(controle, QCheckBox) and not controle.text():
-                controle.setAccessibleName(titulo)
-            if dica and not controle.accessibleDescription():
-                controle.setAccessibleDescription(dica)
+            self._acessibilidade_da_linha(controle, nome, titulo, dica)
         if embaixo:
             caixa = QVBoxLayout(linha)
             caixa.setSpacing(10)

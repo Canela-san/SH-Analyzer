@@ -662,6 +662,24 @@ def titulo_do_fim(f: FimDaCaptura) -> str:
     return traduzir("Captura concluída: {}").format(relogio(f.duracao_s))
 
 
+def _linhas_da_transferencia(captura: CapturaDaPlaca) -> list[pd.Problema]:
+    """Onde está a cópia da captura do cartão para o computador (nenhuma linha se ela não vem)."""
+    item = captura.transferencia_do_fim()
+    if item is not None:
+        texto = {"na_fila": traduzir("na fila para vir para o computador"),
+                 "esperando_a_captura": traduzir("esperando a placa ficar livre para vir"),
+                 "baixando": traduzir("vindo para o computador: {} %").format(round(100 * item.fracao)),
+                 "conferindo": traduzir("conferindo a cópia no computador"),
+                 "conferida": traduzir("no computador, conferida: {}").format(item.local)}.get(
+            item.estado, traduzir("a transferência: {}").format(item.erro or item.estado))
+        nivel = "erro" if item.estado in ("corrompida", "falhou") else "info"
+        return [pd.Problema("transferencia", nivel, texto)]
+    if captura.pedido is not None and captura.pedido.trazer_no_fim and captura.transferencias is not None:
+        return [pd.Problema("transferencia", "info", traduzir("procurando a captura na lista da placa para "
+                                                              "trazê-la"))]
+    return []
+
+
 def linhas_do_fim(f: FimDaCaptura, captura: CapturaDaPlaca) -> list[pd.Problema]:
     """O resumo do fim, como linhas (o ✓, o ! e o ✗)."""
     linhas: list[pd.Problema] = []
@@ -694,17 +712,5 @@ def linhas_do_fim(f: FimDaCaptura, captura: CapturaDaPlaca) -> list[pd.Problema]
                                                           "placa de aquisição sem alimentação ou os pinos da PRU sem "
                                                           "configuração")))
     if f.destino == "cartao" and f.gravou:
-        item = captura.transferencia_do_fim()
-        if item is not None:
-            texto = {"na_fila": traduzir("na fila para vir para o computador"),
-                     "esperando_a_captura": traduzir("esperando a placa ficar livre para vir"),
-                     "baixando": traduzir("vindo para o computador: {} %").format(round(100 * item.fracao)),
-                     "conferindo": traduzir("conferindo a cópia no computador"),
-                     "conferida": traduzir("no computador, conferida: {}").format(item.local)}.get(
-                item.estado, traduzir("a transferência: {}").format(item.erro or item.estado))
-            nivel = "erro" if item.estado in ("corrompida", "falhou") else "info"
-            linhas.append(pd.Problema("transferencia", nivel, texto))
-        elif captura.pedido is not None and captura.pedido.trazer_no_fim and captura.transferencias is not None:
-            linhas.append(pd.Problema("transferencia", "info", traduzir("procurando a captura na lista da placa para "
-                                                                        "trazê-la")))
+        linhas += _linhas_da_transferencia(captura)
     return linhas

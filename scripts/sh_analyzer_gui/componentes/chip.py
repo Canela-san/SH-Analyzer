@@ -57,6 +57,17 @@ class ChipDeTraco(QWidget):
         self._sinal = None
         self.update()
 
+    def _texto_da_dica(self) -> str:
+        """Os avisos do traço e a escala própria, uma linha cada."""
+        linhas = [f"• {para_a_tela(a, separador_decimal()).texto}" for a in self.avisos]
+        if self.escala == "solta":
+            linhas.append(self.tr("Escala própria (destravada): o zoom e o pan do Y com ele selecionado são só "
+                                  "dele"))
+        elif self.escala == "propria":
+            linhas.append(self.tr("Numa escala própria (travada): anda com os outros; \"Mesma escala\" a "
+                                  "devolve à comum"))
+        return "\n".join(linhas)
+
     def definir(self, *, selecionado: bool | None = None, visivel: bool | None = None,
                 progresso: float | None | type(...) = ..., resumo: str | None = None,
                 avisos=None, escala: str | None | type(...) = ...) -> None:
@@ -81,14 +92,7 @@ class ChipDeTraco(QWidget):
             self.escala = escala
             mudou_a_dica = True
         if mudou_a_dica:
-            linhas = [f"• {para_a_tela(a, separador_decimal()).texto}" for a in self.avisos]
-            if self.escala == "solta":
-                linhas.append(self.tr("Escala própria (destravada): o zoom e o pan do Y com ele selecionado são só "
-                                      "dele"))
-            elif self.escala == "propria":
-                linhas.append(self.tr("Numa escala própria (travada): anda com os outros; \"Mesma escala\" a "
-                                      "devolve à comum"))
-            texto = "\n".join(linhas)
+            texto = self._texto_da_dica()
             self.setToolTip(texto)
             self.setAccessibleDescription(texto)
             self.updateGeometry()
