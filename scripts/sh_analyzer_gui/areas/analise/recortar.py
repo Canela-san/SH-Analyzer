@@ -43,6 +43,7 @@ from ...componentes.toast import Toast
 from ...dados.anotacoes import TIPOS, rotulo
 from ...dados.cadeia import Cadeia
 from ...dados.captura import Fonte, abrir_fonte
+from ...dados.piramide import threads_da_construcao
 from ...dados.recorte import TrechoRecortado, nome_do_recorte
 from ...modelo.comandos import Recortar
 from ...modelo.objetos import FonteDoProjeto, Projeto, Traco
@@ -467,7 +468,8 @@ def recortar(area, pedidos: Sequence[PedidoDeRecorte], janela: JanelaDoRecorte |
     ``janela``: a da vista de onde o recorte saiu, que o Desfazer mostra de novo."""
     projeto, pedidos = area.projeto, tuple(pedidos)
     sondas, versao = preferencias.pasta("sondas"), QCoreApplication.applicationVersion() or "dev"
-    piramides, transformacoes = area.janela.servico_de_fontes.cache, area.janela.materializacoes
+    fontes, transformacoes = area.janela.servico_de_fontes, area.janela.materializacoes
+    piramides = fontes.cache
     fazer = [(p, _captura(p.fonte), _transformacoes_da(projeto, p.fonte)) for p in pedidos]
 
     def trabalho(progresso, cancelado):
@@ -492,6 +494,7 @@ def recortar(area, pedidos: Sequence[PedidoDeRecorte], janela: JanelaDoRecorte |
                 len(nova.canais),
                 progresso=lambda f, andou=andou: andou(0.6 + 0.2 * f),
                 cancelado=cancelado,
+                threads=lambda: threads_da_construcao(fontes.capturando()),  # a conta pesada do momento é esta
             )
             transformados = []
             for numero, cadeia in cadeias:

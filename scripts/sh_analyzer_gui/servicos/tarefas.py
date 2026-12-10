@@ -147,6 +147,11 @@ class GerenciadorDeTarefas(QObject):
         self.encerrado = False
 
     @property
+    def com_pesada(self) -> bool:
+        """Uma tarefa pesada rodando agora (pode ser lido de outra thread)."""
+        return self.pool_das_pesadas.activeThreadCount() > 0
+
+    @property
     def ativas(self) -> tuple[Tarefa, ...]:
         return tuple(self._ativas)
 

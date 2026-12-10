@@ -112,11 +112,13 @@ def conferir_integridade(pasta: Path) -> dict[str, float]:
 
 
 def piramide(pasta: Path) -> dict[str, float]:
-    from sh_analyzer_gui.dados.piramide import construir
+    """Como o aplicativo a constrói: nas threads que ele usa com a máquina livre (DES-10; antes, em uma)."""
+    from sh_analyzer_gui.dados import piramide as pir
     from supraharmonicos import api
 
     captura = api.abrir_captura(_captura(pasta))
-    s, _ = cronometrar("piramide", lambda: construir(captura.amostras, len(captura.canais)))
+    opcoes = {"threads": pir.threads_da_construcao()} if hasattr(pir, "threads_da_construcao") else {}
+    s, _ = cronometrar("piramide", lambda: pir.construir(captura.amostras, len(captura.canais), **opcoes))
     return {"s": s, "amostras_s": captura.amostras.size / s}
 
 

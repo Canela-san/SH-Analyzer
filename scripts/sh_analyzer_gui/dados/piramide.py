@@ -24,7 +24,9 @@ contas de frequência da ``supraharmonicos.api``): o gerenciador de tarefas reco
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 import numpy as np
@@ -38,6 +40,17 @@ MIN_BLOCOS = 2 * FATOR
 """Um nível novo só é feito se o anterior tiver pelo menos isso de blocos."""
 AMOSTRAS_POR_LEITURA = BLOCO_BASE * (1 << 20)
 """Amostras por canal lidas de cada vez na construção (~32 M: 64 MB por canal em int16)."""
+AMOSTRAS_NO_CACHE = BLOCO_BASE * (1 << 12)
+"""Amostras por canal reduzidas de cada vez (128 K: 256 KB em int16, dentro do L2)."""
+MAXIMO_DE_THREADS = 4
+"""Acima disso, a memória não acompanha."""
+
+
+def threads_da_construcao(ocupada: bool = False, nucleos: int | None = None) -> int:
+    """Em quantas threads construir: até 4, com um núcleo livre para a interface e outro para o resto do aplicativo.
+    ``ocupada``: uma conta pesada (as FFTs já usam todos os núcleos) ou uma captura chegando da placa, e então uma só."""
+    nucleos = nucleos if nucleos is not None else os.cpu_count() or 1
+    return 1 if ocupada else max(1, min(MAXIMO_DE_THREADS, nucleos - 2))
 
 
 @dataclass(frozen=True, eq=False)
@@ -108,6 +121,12 @@ def _niveis_acima(base_min: np.ndarray, base_max: np.ndarray, flutuante: bool) -
     return niveis
 
 
+def _fatias(inicio: int, fim: int, quantas: int) -> list[tuple[int, int]]:
+    """``[inicio, fim)`` em até ``quantas`` fatias, cada uma começando num bloco."""
+    passo = max(1, -(-(fim - inicio) // (max(1, quantas) * BLOCO_BASE))) * BLOCO_BASE
+    return [(a, min(fim, a + passo)) for a in range(inicio, fim, passo)]
+
+
 def _vetor_validado(amostras: np.ndarray | Sequence, n_canais: int, amostras_por_leitura: int) -> np.ndarray:
     """As amostras como um vetor 1-D, com os parâmetros da leitura conferidos."""
     if n_canais < 1:
@@ -127,6 +146,7 @@ def construir(
     progresso: Callable[[float], None] | None = None,
     cancelado: Callable[[], bool] | None = None,
     amostras_por_leitura: int = AMOSTRAS_POR_LEITURA,
+    threads: int | Callable[[], int] = 1,
 ) -> list[Piramide]:
     """As pirâmides de todos os canais de um sinal intercalado, numa passada só pelo arquivo.
 
@@ -137,6 +157,9 @@ def construir(
     Lê ``amostras_por_leitura`` amostras por canal de cada vez (múltiplo de :data:`BLOCO_BASE`). Depois de cada
     leitura chama ``progresso(fração)``; antes de cada uma, ``cancelado()``, e levanta :class:`Cancelado` se ele
     devolver verdadeiro. Devolve uma :class:`Piramide` por canal, na ordem dos canais no arquivo.
+
+    ``threads`` (ou a função que o diz a cada leitura): em quantas threads cada leitura se divide (DES-10). O NumPy
+    solta o GIL na redução, cada thread escreve nos blocos da fatia dela, e o resultado é o mesmo de uma só.
     """
     dados = _vetor_validado(amostras, n_canais, amostras_por_leitura)
     dtype = dados.dtype
@@ -148,26 +171,37 @@ def construir(
     n_blocos = -(-n // BLOCO_BASE)
     base_min = [np.empty(n_blocos, dtype) for _ in range(n_canais)]
     base_max = [np.empty(n_blocos, dtype) for _ in range(n_canais)]
-    for inicio in range(0, n, amostras_por_leitura):
-        if cancelado is not None and cancelado():
-            raise Cancelado("construção da pirâmide cancelada")
-        fim = min(inicio + amostras_por_leitura, n)
-        lidas = np.asarray(dados[inicio * n_canais : fim * n_canais])
-        quadros = lidas.reshape(-1, n_canais)
-        b0 = inicio // BLOCO_BASE
-        cheios = (fim - inicio) // BLOCO_BASE * BLOCO_BASE
-        for c in range(n_canais):
-            canal = quadros[:, c] if n_canais > 1 else lidas
-            if cheios:
-                trecho = np.ascontiguousarray(canal[:cheios]).reshape(-1, BLOCO_BASE)
-                mn, mx = _reduzir(trecho, flutuante)
-                base_min[c][b0 : b0 + len(mn)] = mn
-                base_max[c][b0 : b0 + len(mx)] = mx
-            if cheios < len(canal):  # o bloco final incompleto (só na última leitura)
-                mn, mx = _reduzir(np.ascontiguousarray(canal[cheios:]).reshape(1, -1), flutuante)
-                base_min[c][-1], base_max[c][-1] = mn[0], mx[0]
-        if progresso is not None:
-            progresso(fim / n)
+
+    def fazer(inicio: int, fim: int) -> None:
+        """O nível 0 das amostras ``[inicio, fim)`` de cada canal (``inicio`` no começo de um bloco), aos pedaços que
+        cabem no cache do processador: o mínimo e o máximo leem a memória uma vez só."""
+        for a in range(inicio, fim, AMOSTRAS_NO_CACHE):
+            b = min(a + AMOSTRAS_NO_CACHE, fim)
+            quadros = np.asarray(dados[a * n_canais : b * n_canais]).reshape(-1, n_canais)
+            primeiro, cheios = a // BLOCO_BASE, (b - a) // BLOCO_BASE * BLOCO_BASE
+            for c in range(n_canais):
+                canal = np.ascontiguousarray(quadros[:, c])
+                if cheios:
+                    mn, mx = _reduzir(canal[:cheios].reshape(-1, BLOCO_BASE), flutuante)
+                    base_min[c][primeiro : primeiro + len(mn)] = mn
+                    base_max[c][primeiro : primeiro + len(mx)] = mx
+                if cheios < len(canal):  # o bloco final incompleto (só no fim do sinal)
+                    mn, mx = _reduzir(canal[cheios:].reshape(1, -1), flutuante)
+                    base_min[c][-1], base_max[c][-1] = mn[0], mx[0]
+
+    with ThreadPoolExecutor(MAXIMO_DE_THREADS, thread_name_prefix="piramide") as pool:
+        for inicio in range(0, n, amostras_por_leitura):
+            if cancelado is not None and cancelado():
+                raise Cancelado("construção da pirâmide cancelada")
+            fim = min(inicio + amostras_por_leitura, n)
+            quantas = threads() if callable(threads) else threads
+            fatias = _fatias(inicio, fim, min(quantas, MAXIMO_DE_THREADS))
+            outras = [pool.submit(fazer, a, b) for a, b in fatias[1:]]
+            fazer(*fatias[0])  # uma das fatias é desta thread
+            for outra in outras:
+                outra.result()
+            if progresso is not None:
+                progresso(fim / n)
     return [Piramide(n, dtype, tuple(_niveis_acima(base_min[c], base_max[c], flutuante))) for c in range(n_canais)]
 
 

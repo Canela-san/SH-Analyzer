@@ -677,6 +677,13 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
 - **Pronto quando.** O ganho medido e decidido.
 
 **DES-10 — A pirâmide em várias threads** · P2 · P
+- **Feito em 10/12/2026.** O caso `piramide` (7 rodadas): **79 → 34 ms** (2,3×), pico de 135 → 90 MB. Em 400 M amostras
+  na memória: 1 280 → 504 ms com 2 canais e 1 370 → 441 ms com 1.
+  - As threads sozinhas davam 2,0×: cada uma lia o sinal da memória duas vezes (o mínimo e o máximo). Reduzir de
+    128 K em 128 K amostras, que cabem no cache do processador, deu o resto, e baixou o pico.
+  - Com uma conta pesada rodando ou uma captura chegando da placa, uma thread só, conferido a cada leitura.
+  - A saída contínua a 400 kS/s com uma pirâmide sendo construída usa uma thread, como antes; não foi medida de novo
+    na placa.
 - **Por quê.** A pirâmide é construída na primeira vez que uma captura abre, a ~280 M amostras/s: ~5 s para 1 h
   a 400 kS/s com 2 canais. O gargalo é a redução do NumPy em blocos curtos, não a memória (que copia a 3,6 G/s).
   Medido em 09/12/2026: a mesma redução em 4 threads faz 1,3 G amostras/s (3×), com o resultado idêntico (o NumPy

@@ -11,23 +11,32 @@ as pirâmides das capturas abertas.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 
 from PySide6.QtCore import QObject
 from supraharmonicos.api import conferir_integridade
 
 from ..dados.cache import CacheDePiramides
+from ..dados.piramide import threads_da_construcao
 from ..modelo.objetos import FonteDoProjeto, Projeto
 from .tarefas import GerenciadorDeTarefas, Tarefa
 
 
 class ServicoDeFontes(QObject):
+    """``capturando()``: uma captura chegando da placa agora (a pirâmide não disputa os núcleos com ela)."""
+
     def __init__(
-        self, tarefas: GerenciadorDeTarefas, cache: CacheDePiramides | None = None, parent: QObject | None = None
+        self,
+        tarefas: GerenciadorDeTarefas,
+        cache: CacheDePiramides | None = None,
+        parent: QObject | None = None,
+        capturando: Callable[[], bool] | None = None,
     ):
         super().__init__(parent)
         self.tarefas = tarefas
         self.cache = cache or CacheDePiramides()
+        self.capturando = capturando or (lambda: False)
         self.projeto: Projeto | None = None
         self._fonte_da_tarefa: dict[Tarefa, FonteDoProjeto] = {}
 
@@ -44,6 +53,11 @@ class ServicoDeFontes(QObject):
 
     def _fonte_entrou(self, fonte: FonteDoProjeto, _indice: int) -> None:
         self.preparar(fonte)
+
+    def threads(self) -> int:
+        """Em quantas threads construir uma pirâmide agora (``dados/piramide.py``). Chamada da thread de trabalho, a cada
+        leitura: uma conta pesada que começa no meio passa a construção para uma só."""
+        return threads_da_construcao(self.tarefas.com_pesada or self.capturando())
 
     # ------------------------------------------------------------------ o cache
 
@@ -81,7 +95,12 @@ class ServicoDeFontes(QObject):
 
             def construir(progresso, cancelado):
                 return cache.obter(
-                    origem.chave, origem.captura.amostras, len(origem.canais), progresso=progresso, cancelado=cancelado
+                    origem.chave,
+                    origem.captura.amostras,
+                    len(origem.canais),
+                    progresso=progresso,
+                    cancelado=cancelado,
+                    threads=self.threads,
                 )
 
             fonte.definir_progresso_da_piramide(0.0)

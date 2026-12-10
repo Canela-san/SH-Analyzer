@@ -230,6 +230,7 @@ class CacheDePiramides:
         *,
         progresso: Callable[[float], None] | None = None,
         cancelado: Callable[[], bool] | None = None,
+        threads: int | Callable[[], int] = 1,
     ) -> list[Piramide]:
         """As pirâmides de todos os canais: do cache, se estiverem todas lá; senão, construídas numa passada,
         gravadas e devolvidas (já abertas do disco, em ``np.memmap``)."""
@@ -241,7 +242,7 @@ class CacheDePiramides:
                 if progresso is not None:
                     progresso(1.0)
                 return prontas
-            construidas = construir(amostras, n_canais, progresso=progresso, cancelado=cancelado)
+            construidas = construir(amostras, n_canais, progresso=progresso, cancelado=cancelado, threads=threads)
             for piramide, caminho in zip(construidas, caminhos, strict=True):
                 gravar(piramide, caminho)
             self.aparar(manter=set(caminhos))

@@ -290,3 +290,36 @@ def test_chave_do_arquivo(tmp_path):
 def test_pasta_padrao_do_sistema():
     pytest.importorskip("platformdirs")
     assert cache_mod.pasta_padrao().name == "piramides"
+
+
+@pytest.mark.parametrize("n_canais", [1, 2, 3])
+@pytest.mark.parametrize("n", [31, 32, 1_000, 100_003])
+def test_em_varias_threads_a_piramide_e_a_mesma(n, n_canais):
+    """DES-10: cada thread escreve nos blocos da fatia dela; o número pode mudar a cada leitura."""
+    x = np.random.default_rng(n).integers(0, 65536, n * n_canais + n_canais - 1, dtype=np.uint16)
+    uma = construir(x, n_canais)
+    vezes = iter(range(1, 1_000))
+    for threads in (4, 100, lambda: 1 + next(vezes) % 4):
+        for a, b in zip(uma, construir(x, n_canais, amostras_por_leitura=32 * 100, threads=threads), strict=True):
+            assert a.n_amostras == b.n_amostras and len(a.niveis) == len(b.niveis)
+            for p, q in zip(a.niveis, b.niveis, strict=True):
+                np.testing.assert_array_equal(p.minimos, q.minimos)
+                np.testing.assert_array_equal(p.maximos, q.maximos)
+
+
+def test_quantas_threads():
+    from sh_analyzer_gui.dados.piramide import threads_da_construcao
+
+    assert [threads_da_construcao(nucleos=k) for k in (1, 2, 3, 4, 8, 64)] == [1, 1, 1, 2, 4, 4]
+    assert threads_da_construcao(ocupada=True, nucleos=64) == 1
+
+
+def test_o_erro_de_uma_thread_chega_a_quem_chamou(monkeypatch):
+    from sh_analyzer_gui.dados import piramide as pir
+
+    def quebrar(*_a):
+        raise MemoryError("sem memória")
+
+    monkeypatch.setattr(pir, "_reduzir", quebrar)
+    with pytest.raises(MemoryError):
+        construir(np.zeros(10_000, np.int16), threads=4)

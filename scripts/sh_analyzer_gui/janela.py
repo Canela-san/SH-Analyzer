@@ -168,6 +168,7 @@ class JanelaPrincipal(
             self.tarefas,
             parent=self,
             cache=CacheDePiramides(preferencias.pasta_do_cache("piramides"), preferencias.limite("piramides")),
+            capturando=lambda: self._aquisicao is not None and self._aquisicao.captura.rodando,
         )
         self.materializacoes = ServicoDeMaterializacao(
             self.tarefas,
