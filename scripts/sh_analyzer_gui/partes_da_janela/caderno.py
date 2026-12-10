@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import preferencias
+from ..areas.analise.vista_base import VistaBase
 from ..componentes.caderno_de_notas import CadernoDeNotas
 from ..componentes.painel import TituloDoPainel
 from ..componentes.toast import Toast
@@ -103,7 +104,7 @@ class CadernoDaJanela:
         vista, w = self._widget_ativo()
         if w is None:
             return None
-        grafico = getattr(w, "grafico", w)
+        grafico = w.widget_da_imagem() if isinstance(w, VistaBase) else w
         return grafico.grab(), f"{vista.nome}, {time.strftime('%H:%M')}"
 
     def ir_para_referencia(self, referencia: Referencia) -> bool:

@@ -51,13 +51,14 @@ from ...modelo.comandos import MudarOpcoesDaVista
 from ...modelo.objetos import Projeto, Vista
 from ...tema.aplicar import aparencia
 from ...tema.tokens import Tema, cor_do_traco
+from .vista_base import VistaBase
 
 PERTO_PX = 12                       # o mouse a até isto de um ponto mostra os valores dele
 ESPERA_MS = 0                       # as mudanças do projeto (um gesto pode trazer várias) refazem a vista uma vez
 COLUNAS = ("Captura", "Canal", "Sonda registrada", "Perfil", "Por quê", "Correção nos traços")
 
 
-class VistaDePerfis(QWidget):
+class VistaDePerfis(VistaBase, QWidget):
     tracoClicado = Signal(object, object)            # a interface das outras vistas (esta não tem traços)
     regiaoMudou = Signal(float, float, bool)
     semRegiao = Signal()

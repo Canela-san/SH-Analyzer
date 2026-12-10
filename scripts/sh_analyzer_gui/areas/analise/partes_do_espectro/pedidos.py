@@ -1,0 +1,199 @@
+"""Os pedidos da vista de espectro à cadeia: a vista de tempo ligada, os trechos, o cálculo e os resultados de cada traço.
+
+Um mixin da ``VistaDeEspectro`` (EST-02): os atributos que ele usa e não cria vêm de ``self``."""
+
+from __future__ import annotations
+
+import supraharmonicos.api as api
+from PySide6.QtCore import QTimer
+from shiboken6 import isValid
+
+from ....componentes.esqueleto import EsqueletoAdiado
+from ....dados import espectros as esp
+from .comuns import AMOSTRAS_PARA_MOSTRAR_A_TAREFA, ResultadoDoTraco
+
+
+class PedidosDaVistaDeEspectro:
+    # ------------------------------------------------------------------ a vista de tempo ligada
+
+    def vista_de_tempo(self):
+        """O widget da vista de tempo ligada (ou None, se ela fechou)."""
+        widget = self._achar_vista_de_tempo(self.opcoes.vista_de_tempo)
+        if widget is not self._tempo:
+            if self._tempo is not None and isValid(self._tempo):
+                for sinal, slot in self._ligacoes():
+                    try:
+                        sinal.disconnect(slot)
+                    except (RuntimeError, TypeError):
+                        pass
+            self._tempo = widget
+            if widget is not None:
+                for sinal, slot in self._ligacoes():
+                    sinal.connect(slot)
+        return widget
+
+    def _ligacoes(self):
+        t = self._tempo
+        return ((t.regiaoMudou, self._regiao_de_la), (t.vista.tracoEntrou, self._tracos_de_la),
+                (t.vista.tracoSaiu, self._tracos_de_la), (t.vista.tracoMudou, self._traco_de_la))
+
+    def _vistas_do_projeto(self, *_):
+        if isValid(self):
+            QTimer.singleShot(0, self._pedir)       # o widget da vista nova nasce depois do sinal
+
+    def _regiao_de_la(self, *_):
+        if self.opcoes.trecho != "captura":
+            self._pedir()
+
+    def _tracos_de_la(self, *_):
+        self._pedir()
+
+    def _traco_de_la(self, _traco, campos):
+        if campos & {"cadeia", "ganho", "visivel", "cor", "nome", "deslocamento_s", "unidade", "fonte"}:
+            self._pedir()
+
+    def _materializacao_mudou(self, estado) -> None:
+        if isValid(self) and estado.pronta is not None and any(r.aguardando for r in self.resultados):
+            self._pedir()
+        if isValid(self):
+            self._mostrar_progresso()
+
+    # ------------------------------------------------------------------ a conta
+
+    def _pedir(self, *_) -> None:
+        if isValid(self):
+            self._espera.start()
+
+    def _trechos(self) -> tuple[list, str]:
+        """Os pedidos de cada traço visível da vista de tempo, e uma nota sobre o trecho."""
+        tempo = self.vista_de_tempo()
+        if tempo is None:
+            return [], self.tr("Nenhuma vista de tempo para seguir: plote um canal.")
+        o, nota = self.opcoes, ""
+        janela = tempo.janela_de_tempo()
+        regiao = janela
+        if o.trecho == "cursores":
+            if tempo.cursores is None:
+                nota = self.tr("Sem os cursores na vista de tempo (C): a janela visível.")
+            else:
+                regiao = tuple(sorted(tempo.cursores))
+        pedidos = []
+        for traco in tempo.vista.tracos:
+            r = traco.receita
+            if not r.visivel:
+                continue
+            try:
+                fonte = self.projeto.fonte(r.fonte)
+            except KeyError:
+                continue
+            if fonte.esta_ausente:
+                continue
+            canal = fonte.canal(r.canal)
+            n = len(canal.amostras)
+            if o.trecho == "captura" or regiao is None:
+                a, b = 0, n
+            else:
+                inicio, fim = tempo.regiao_do_traco(traco, *regiao)        # o trecho dele na tela (tempo próprio)
+                a = int(min(max(round((inicio - r.deslocamento_s) * canal.taxa_hz), 0), n))
+                b = int(min(max(round((fim - r.deslocamento_s) * canal.taxa_hz), 0), n))
+            estado = self.materializacoes.estado_de(traco)
+            pronta = estado.pronta.amostras if estado is not None and estado.pronta is not None else None
+            contexto = self.materializacoes.contexto(fonte, r.canal)
+            pedidos.append((traco, r.unidade_de(canal.unidade), esp.TrechoDoTraco(fonte.fonte.captura, r.canal, r.cadeia, contexto,
+                                                                    a, b, r.ganho, pronta)))
+        return pedidos, nota
+
+    def _calcular(self) -> None:
+        """Calcula o que falta (o espectro de um trecho novo, o desenho de uma escala nova) em segundo plano; o que
+        já foi calculado é reaproveitado, e sem nada novo a vista só se redesenha."""
+        if not isValid(self):
+            return
+        if self._tarefa is not None and self._tarefa.ativa:
+            self._tarefa.cancelar()
+        pedidos, nota = self._trechos()
+        self._nota = nota
+        o = self.opcoes
+        parametros = o.parametros
+        itens = []
+        for traco, unidade, trecho in pedidos:
+            r = traco.receita
+            chave = (id(traco), r.fonte, r.canal, r.cadeia, r.ganho, trecho.inicio, trecho.fim, parametros)
+            itens.append((traco, unidade, trecho, chave, (chave, o.escala, self._n_picos(), o.harmonicos)))
+        faltam = [item for item in itens if item[4] not in self._desenhos]
+        if not faltam:
+            if self._esqueleto is not None:
+                self._esqueleto.terminar()          # a conta de antes, cancelada, não vai terminar
+            self._mostrar_resultados(o, itens, {}, {}, {})
+            return
+        prontos = dict(self._espectros)
+        n_picos = self._n_picos()
+
+        def calcular(progresso, cancelado):
+            espectros, desenhos, falhas = {}, {}, {}
+            for k, (_traco, _unidade, trecho, chave, chave_do_desenho) in enumerate(faltam):
+                if cancelado():
+                    raise api.Cancelado()
+                espectro = prontos.get(chave)
+                if espectro is None:
+                    try:
+                        espectro = esp.espectro_do_trecho(trecho, parametros, cancelado=cancelado,
+                                                          progresso=lambda f, k=k: progresso((k + f) / len(faltam)))
+                    except esp.AguardandoMaterializacao:
+                        falhas[chave_do_desenho] = (True, "")
+                        continue
+                    except api.ErroSHAN as e:
+                        falhas[chave_do_desenho] = (False, str(e))
+                        continue
+                    espectros[chave] = espectro
+                desenhos[chave_do_desenho] = esp.preparar_desenho(espectro, o.escala, n_picos, o.harmonicos)
+            return o, itens, espectros, desenhos, falhas
+
+        grande = sum(item[2].n_amostras for item in faltam) > AMOSTRAS_PARA_MOSTRAR_A_TAREFA
+        self._tarefa = self.tarefas.iniciar(self.tr("Espectro de {}").format(self.vista.nome), calcular,
+                                            f"espectro-{self.vista.id}", mostrar=grande, ao_terminar=self._terminou)
+        if not self.resultados:                     # MOV-07: só no primeiro espectro; um recálculo mantém o de antes
+            if self._esqueleto is None:
+                self._esqueleto = EsqueletoAdiado(self.grafico)
+            self._esqueleto.comecar()
+
+    def _terminou(self, tarefa) -> None:
+        if tarefa is not self._tarefa or not isValid(self):
+            return
+        self._tarefa = None
+        if self._esqueleto is not None:
+            self._esqueleto.terminar()
+        if tarefa.estado == "concluida":
+            self._mostrar_resultados(*tarefa.resultado)
+        elif tarefa.estado == "falhou":
+            self.info.setText(tarefa.erro)
+
+    def _mostrar_resultados(self, opcoes, itens, espectros, desenhos, falhas) -> None:
+        """Junta o que acabou de ser calculado ao que já estava, guarda só o que os trechos de agora usam (um
+        espectro de 6 M bins tem ~100 MB) e desenha."""
+        todos_os_espectros = {**self._espectros, **espectros}
+        todos_os_desenhos = {**self._desenhos, **desenhos}
+        self._espectros = {item[3]: todos_os_espectros[item[3]] for item in itens if item[3] in todos_os_espectros}
+        self._desenhos = {item[4]: todos_os_desenhos[item[4]] for item in itens if item[4] in todos_os_desenhos}
+        resultados = []
+        for traco, unidade, trecho, chave, chave_do_desenho in itens:
+            if chave_do_desenho in self._desenhos:
+                resultados.append(ResultadoDoTraco(traco, self._espectros.get(chave), self._desenhos[chave_do_desenho],
+                                                   unidade=unidade, trecho=trecho))
+            else:
+                aguardando, erro = falhas.get(chave_do_desenho, (False, ""))
+                resultados.append(ResultadoDoTraco(traco, erro=erro, aguardando=aguardando, unidade=unidade,
+                                                   trecho=trecho))
+        if opcoes.diferenca and opcoes.escala != "rms" and sum(r.desenho is not None for r in resultados) > 1:
+            # Comparar: os outros menos o primeiro (os espectros e os números da tabela continuam os de cada um).
+            diferencas = esp.em_diferenca([r.desenho for r in resultados])
+            resultados = [ResultadoDoTraco(r.traco, r.espectro, d, r.erro, r.aguardando, r.unidade, r.trecho)
+                          for r, d in zip(resultados, diferencas)]
+        self.opcoes_calculadas, self.resultados = opcoes, resultados
+        self._desenhar()
+        self.calculado.emit()
+
+    def _resultado_da_referencia(self) -> ResultadoDoTraco | None:
+        """O resultado do traço que o eixo Y mostra (graficos/escalas.py), ou o primeiro com espectro."""
+        com_espectro = [r for r in self.resultados if r.espectro is not None]
+        referencia = self.escalas.referencia
+        return next((r for r in com_espectro if r.traco is referencia), com_espectro[0] if com_espectro else None)

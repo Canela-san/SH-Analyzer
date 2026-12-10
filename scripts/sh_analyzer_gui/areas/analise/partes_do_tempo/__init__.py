@@ -1,0 +1,1 @@
+"""As partes da vista de tempo (EST-02 do docs/master-plan.md): a barra, a interação, os pedidos à cadeia e o desenho, um mixin cada; a ``VistaDeTempo`` (``vista_tempo.py``) os compõe com a montagem."""

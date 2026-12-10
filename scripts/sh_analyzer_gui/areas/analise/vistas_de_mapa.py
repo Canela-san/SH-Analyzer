@@ -65,6 +65,7 @@ from ...tema.aplicar import aparencia
 from ...tema.icones import IconeDoTema
 from ...tema.tokens import Tema, cor_do_traco
 from .medidas import LinhaDaTabela, MedidasDaVista, celula, numero_para_planilha
+from .vista_base import VistaBase
 
 ESPERA_MS = 40
 TRECHOS = ("captura", "janela", "cursores")
@@ -72,7 +73,7 @@ AMOSTRAS_PARA_MOSTRAR_A_TAREFA = 20_000_000
 MAPA_DE_CORES = "viridis"
 
 
-class VistaLigada(QWidget):
+class VistaLigada(VistaBase, QWidget):
     """A base: a vista de tempo ligada, o traço, o trecho e a conta em segundo plano. As subclasses montam o
     conteúdo (``_montar_conteudo``), fazem a conta de um trecho (``_conta``) e desenham o resultado (``_desenhar``)."""
 

@@ -276,6 +276,12 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   exportação e a ajuda. As duas grandes e a `VistaLigada` passam a cumpri-lo.
 - **Pronto quando.** Nenhum dos dois arquivos > 600 linhas; um teste percorre todos os tipos de vista e confere o
   contrato.
+- **Feito em 09/12/2026** (`EST02`): `vista_tempo.py` de 1 379 para 210 linhas e `vista_espectro.py` de 1 288
+  para 140, os métodos movidos sem reescrever para quatro mixins cada (a barra, a interação, os pedidos à cadeia e
+  o desenho, em `partes_do_tempo/` e `partes_do_espectro/`; a maior parte com 507 linhas). A `VistaBase`
+  (`areas/analise/vista_base.py`) é o contrato comum, e as duas grandes, a `VistaLigada` e a dos perfis de sonda
+  herdam dela; `tests/test_gui_contrato_das_vistas.py` abre uma vista de cada tipo do registro e o confere. As
+  anotações nas vistas ligadas ficam para depois: o contrato diz que elas podem não ter.
 
 **EST-03 — O registro único dos tipos de vista** · P2 · M
 - **Por quê.** Acrescentar uma vista mexe em vários lugares:
@@ -304,7 +310,7 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   EST-03, e o Matplotlib importado dentro das funções.
 - **Pronto quando.** Nenhum desenhista > 400 linhas; a importação de `areas/figuras/area.py` não carrega o
   Matplotlib (um teste com `sys.modules`).
-- **Feito em 09/12/2026** (`EST04`): `dados/desenho_da_figura.py` de 1 913 para 374 linhas (a página e a redução
+- **Feito em 09/12/2026** (`6a0a827`): `dados/desenho_da_figura.py` de 1 913 para 374 linhas (a página e a redução
   exata: o `m4`, a memória das reduções e o `desenhar`); o resto em `dados/desenho/`, um módulo por parte (os
   desenhistas do tempo, do espectro e o genérico; os planos, os eixos, as legendas, as anotações, o estilo, o que se
   colhe das vistas e a página desenhada), o maior com 260 linhas, movidos sem reescrever. O Matplotlib entra dentro
