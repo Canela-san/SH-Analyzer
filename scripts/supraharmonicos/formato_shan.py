@@ -182,7 +182,7 @@ def leiaute(versao: int) -> tuple[Campo, ...]:
     return LEIAUTES[min(max(versao, 1), 8)]
 
 
-def ler(campos: Sequence[Campo], bruto: bytes, inicio: int = 0) -> dict[str, Any]:
+def ler(campos: Sequence[Campo], bruto: bytes | bytearray, inicio: int = 0) -> dict[str, Any]:
     """Os valores dos campos lidos de ``bruto`` a partir de ``inicio``: um valor, ou uma tupla nos de vários."""
     valores = struct.unpack_from(formato(campos), bruto, inicio)
     lidos, i = {}, 0
