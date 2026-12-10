@@ -497,3 +497,22 @@ def test_reescrever_campos_recusa_o_que_nao_e_v9_e_o_campo_que_nao_existe(tmp_pa
         reescrever_campos(bruto, fixa={"blocos": 1})
     with pytest.raises(ValueError, match="8 valores, e vieram 9"):
         reescrever_campos(bruto, extensao={"codigo_minimo": [0] * 9})
+
+
+def test_um_num_canais_corrompido_na_v1_nao_trava_a_leitura():
+    """Na v1 (sem grandeza nem sonda), o padrão de cada canal saía de ``range(num_canais)``: um cabeçalho corrompido
+    com num_canais = 4 bilhões montava uma tupla de 4 bilhões de itens (a janela travava abrindo o arquivo). O padrão é
+    um por canal da lista, que tem no máximo 8."""
+    import struct
+    import time
+
+    from capturas_sinteticas import montar_cabecalho
+    from supraharmonicos.cabecalho import interpretar_cabecalho
+
+    bruto = bytearray(montar_cabecalho(100, [0, 1], [0, 0], ["", ""], 400_000, versao=1))
+    struct.pack_into("<I", bruto, 28, 10_000_000)            # num_canais, sem refazer o CRC
+    inicio = time.perf_counter()
+    c = interpretar_cabecalho(bytes(bruto), "corrompido")
+    assert time.perf_counter() - inicio < 0.5
+    assert not c.crc32_valido
+    assert len(c.grandeza_por_canal) == len(c.sonda_id_por_canal) == len(c.lista_canais) <= 8

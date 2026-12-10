@@ -298,7 +298,7 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   o formato, a leitura, o resumo e a especificação (DOC-08). Prepara a versão 10 (AQ-03).
 - **Pronto quando.** Ler e escrever cada versão dá a mesma coisa que hoje (teste de ida e volta com Hypothesis,
   QLD-04); o resumo sai da tabela.
-- **Feito em 09/12/2026** (`EST05`): a tabela em `supraharmonicos/formato_shan.py` (os campos das versões 1 a 8,
+- **Feito em 09/12/2026** (`1dd3ead`): a tabela em `supraharmonicos/formato_shan.py` (os campos das versões 1 a 8,
   a extensão e a reserva da v9, com o rótulo de cada um); a leitura, a reescrita e o resumo (`RESUMO`, uma função
   por parte) saem dela, e os formatos antigos (`_FORMATO_CABECALHO_Vn`) são derivados. Conferido contra o módulo de
   antes em 20 000 cabeçalhos (válidos, corrompidos e aleatórios) e o resumo em 4 000; três propriedades novas de ida

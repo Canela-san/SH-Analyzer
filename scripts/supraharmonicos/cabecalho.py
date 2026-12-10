@@ -586,9 +586,10 @@ def _campos_por_canal(v: dict[str, Any], k: int) -> dict[str, Any]:
     if "grandeza_por_canal" in v:
         grandezas = tuple(v["grandeza_por_canal"][:k])
         sondas = tuple(_texto(b, "ascii") for b in v["sonda_id_por_canal"][:k])
-    else:
-        grandezas = tuple(GRANDEZA_PADRAO for _ in range(k))
-        sondas = tuple("" for _ in range(k))
+    else:                                             # um por canal da lista (no máximo 8, mesmo com o num_canais
+        n = len(v["lista_canais"][:k])                # corrompido: range(num_canais) travava a leitura)
+        grandezas = tuple(GRANDEZA_PADRAO for _ in range(n))
+        sondas = tuple("" for _ in range(n))
     faixas = tuple(v["faixa_adc_por_canal"][:k]) if "faixa_adc_por_canal" in v else ()
     return {"grandeza_por_canal": grandezas, "sonda_id_por_canal": sondas, "faixa_adc_codigo_por_canal": faixas}
 
