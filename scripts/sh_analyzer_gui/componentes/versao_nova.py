@@ -20,6 +20,7 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QProgressBar, QPushBu
 
 from ..servicos.versao_nova import Lancamento
 from ..tema.aplicar import aparencia
+from ..tema.elevacao import Sombra
 from .basicos import Botao
 
 MARGEM = 16
@@ -37,6 +38,7 @@ class CartaoDeVersaoNova(QFrame):
         self.setObjectName("versao_nova")
         self.setFrameShape(QFrame.Shape.StyledPanel)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        Sombra(self, 0)
         self.abrir_url = abrir_url
         self.lancamento: Lancamento | None = None
         self.titulo = QLabel()

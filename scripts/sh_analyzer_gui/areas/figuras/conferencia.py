@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QToolButton, QVBoxLay
 
 from ...componentes.basicos import Botao
 from ...dados.verificador import Aviso
+from ...tema.elevacao import Sombra
 from ...tema.icones import IconeDoTema
 
 MAXIMO_NA_LISTA = 8
@@ -44,6 +45,7 @@ class ConferenciaDaFigura(QFrame):
         self.corpo = QFrame(self, Qt.WindowType.Popup)
         self.corpo.setObjectName("lista_da_conferencia")
         self.corpo.setFrameShape(QFrame.Shape.StyledPanel)
+        Sombra(self.corpo, 0)
         self.corpo.setMinimumWidth(LARGURA_DA_LISTA)
         self.linhas = QVBoxLayout(self.corpo)
         self.linhas.setContentsMargins(10, 8, 10, 8)

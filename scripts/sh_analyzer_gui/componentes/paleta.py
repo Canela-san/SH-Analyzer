@@ -35,6 +35,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..tema.aplicar import aparencia
+from ..tema.elevacao import Sombra
 from ..tema.movimento import AparecerEsmaecendo
 from ..tema.tokens import TAMANHOS
 
@@ -162,6 +163,7 @@ class PaletaDeComandos(AparecerEsmaecendo, QFrame):
     def __init__(self, parent: QWidget):
         super().__init__(parent, Qt.WindowType.Popup)
         self.setObjectName("paleta")
+        Sombra(self, 12)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setFixedWidth(LARGURA)
         self.campo = QLineEdit()

@@ -25,6 +25,7 @@ from shiboken6 import isValid
 
 from ..configuracao import gravar, ler_texto
 from ..tema.aplicar import aparencia
+from ..tema.elevacao import Sombra
 
 CHAVE_DO_TOUR = "ajuda/tour"
 VISTO = "visto"
@@ -98,6 +99,7 @@ class CartaoDoTour(QFrame):
     def __init__(self, janela: QWidget):
         super().__init__(janela)
         self.setObjectName("cartao_do_tour")
+        Sombra(self)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setFixedWidth(LARGURA_DO_CARTAO)
         self.contador = QLabel()

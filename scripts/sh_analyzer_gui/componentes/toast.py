@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabe
 
 from ..tema import movimento
 from ..tema.aplicar import aparencia
+from ..tema.elevacao import Sombra
 from ..tema.icones import icone
 
 DURACAO_MS = 4000
@@ -39,6 +40,8 @@ class Toast(QFrame):
         linha.addWidget(self.rotulo)
         self._opacidade = QGraphicsOpacityEffect(self)
         self.setGraphicsEffect(self._opacidade)
+        self.sombra = Sombra(self)
+        self._opacidade.opacityChanged.connect(self.sombra.definir_opacidade)
         self._relogio = QTimer(self)
         self._relogio.setSingleShot(True)
         self._relogio.setInterval(duracao_ms)

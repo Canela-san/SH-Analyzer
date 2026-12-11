@@ -18,6 +18,7 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QTextBrowser, QVBoxLa
 
 from .. import idioma
 from ..tema.aplicar import aparencia
+from ..tema.elevacao import Sombra
 from .basicos import Botao
 
 MARGEM = 16
@@ -56,6 +57,7 @@ class CartaoDeNovidades(QFrame):
         super().__init__(parent)
         self.setObjectName("novidades")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        Sombra(self)
         self.abrir_url = abrir_url
         self.url_das_notas: str | None = None
         self.titulo = QLabel()
