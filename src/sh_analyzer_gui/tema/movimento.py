@@ -95,6 +95,25 @@ def em_andamento(dono: QObject, nome: str) -> QAbstractAnimation | None:
     return None
 
 
+_por_soltar: list[Callable[..., None]] = []
+
+
+def _soltar_depois(animacao: QAbstractAnimation, *funcoes: Callable[..., None] | None) -> None:
+    """As funções da animação costumam guardar o dono (``lambda v: self...``). Quando só elas o seguram, soltá-las com a
+    animação o destruiria no meio da destruição dela, e ele a apagaria pela segunda vez: o processo caía. Elas passam para
+    uma lista enquanto a animação se desfaz, e saem na volta seguinte do laço. Um método do dono não o segura (o Qt guarda os
+    dois à parte), e não precisa disto."""
+    guardadas = [f for f in funcoes if f is not None and getattr(f, "__self__", None) is None]
+    if not guardadas:
+        return
+
+    def guardar() -> None:
+        _por_soltar.extend(guardadas)
+        QTimer.singleShot(0, _por_soltar.clear)
+
+    animacao.destroyed.connect(guardar)
+
+
 def _comecar(
     animacao: QVariantAnimation,
     nome: str,
@@ -103,6 +122,7 @@ def _comecar(
     duracao: str | int,
     curva: QEasingCurve.Type | QEasingCurve,
     ao_terminar: Callable[[], None] | None,
+    ao_mudar: Callable[[Any], None] | None = None,
 ) -> QVariantAnimation:
     animacao.setObjectName(_PREFIXO + nome)
     animacao.setDuration(_ms(duracao))
@@ -111,6 +131,7 @@ def _comecar(
     animacao.setEasingCurve(curva)
     if ao_terminar is not None:
         animacao.finished.connect(ao_terminar)
+    _soltar_depois(animacao, ao_mudar, ao_terminar)
     animacao.start(QAbstractAnimation.DeletionPolicy.DeleteWhenStopped)
     return animacao
 
@@ -158,7 +179,7 @@ def variar(
         return None
     animacao = QVariantAnimation(dono)
     animacao.valueChanged.connect(ao_mudar)
-    return _comecar(animacao, nome, de, para, duracao, curva, ao_terminar)
+    return _comecar(animacao, nome, de, para, duracao, curva, ao_terminar, ao_mudar)
 
 
 def parar(dono: QObject, nome: str) -> None:

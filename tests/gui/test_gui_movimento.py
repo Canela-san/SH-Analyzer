@@ -2,6 +2,10 @@
 ela, o estado final é o pedido; uma animação nova cancela a anterior; a imagem da página que sai não segura o clique
 da que entra."""
 
+import os
+import subprocess
+import sys
+
 import pytest
 
 pytest.importorskip("PySide6")
@@ -493,3 +497,41 @@ def test_a_troca_de_pagina_e_rapida():
 
     assert movimento.TROCA_MS <= 150
     assert QEasingCurve(movimento.CURVA_DA_TROCA).valueForProgress(0.25) > 0.5
+
+
+def test_o_dono_que_so_a_animacao_segura_nao_derruba_o_processo():
+    """A função de cada quadro guarda o dono (``lambda v: self...``). Solto por todo mundo no meio da animação, ele só vive
+    por ela; e, destruído junto com as ligações dela, apagava a própria animação pela segunda vez (achado em 11/12/2026, um
+    em cada três da CI). Num processo à parte, com a memória liberada preenchida: o defeito o derruba sempre."""
+    programa = """
+import sys
+from PySide6.QtWidgets import QApplication, QWidget
+from sh_analyzer_gui.tema import movimento
+from sh_analyzer_gui.tema.aplicar import aparencia
+app = QApplication([])
+movimento.desligado = False
+aparencia().movimento = "normal"
+vivos = set()
+
+def soltar_no_meio(k, anima):
+    dono = QWidget()
+    vivos.add(k)
+    dono.destroyed.connect(lambda: vivos.discard(k))
+    anima(dono)
+
+def de_valor(dono):
+    movimento.variar(dono, "x", 0.0, 1.0, lambda v: dono.setProperty("v", v), 30)
+
+def de_propriedade(dono):
+    movimento.animar(dono, "windowOpacity", 1.0, 0.0, 30, ao_terminar=lambda: dono.setProperty("fim", 1))
+
+for k in range(12):
+    soltar_no_meio(k, (de_valor, de_propriedade)[k % 2])
+    while k in vivos:
+        app.processEvents()
+print("sobreviveu")
+"""
+    ambiente = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "MALLOC_PERTURB_": "165", "SH_ANALYZER_SEM_MOVIMENTO": ""}
+    ambiente["PYTHONPATH"] = os.pathsep.join(sys.path)
+    r = subprocess.run([sys.executable, "-c", programa], capture_output=True, text=True, timeout=60, env=ambiente)
+    assert r.returncode == 0 and "sobreviveu" in r.stdout, r.stderr[-800:]
