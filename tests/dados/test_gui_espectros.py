@@ -289,7 +289,8 @@ def test_o_desenho_preparado_e_a_envoltoria_log(captura):
     assert e.freqs_hz[0] == 0.0 and d.primeiro_bin == 1 and d.f0 == e.freqs_hz[1] == d.primeira_positiva
     np.testing.assert_array_equal(d.niveis, e.niveis("rms")[1:])
     assert d.piramide.n_amostras == len(e.freqs_hz) - 1 and d.marcas == esp.marcas(e, 5, True)
-    assert d.f0 + d.indice(9_000.0) * d.df == e.freqs_hz[int(np.argmin(np.abs(e.freqs_hz - 9_000.0)))]
+    mais_perto = e.freqs_hz[int(np.argmin(np.abs(e.freqs_hz - 9_000.0)))]
+    assert d.f0 + d.indice(9_000.0) * d.df == pytest.approx(mais_perto, rel=1e-12)
     assert d.nivel_em(9_000.0) == pytest.approx(e.niveis("rms")[1 + d.indice(9_000.0)])
     # A envoltória log: cada coluna passa pelo mínimo e pelo máximo dos seus bins; o pico do tom está lá.
     x, y = esp.envoltoria_log(d, 10.0, 100_000.0, 800)

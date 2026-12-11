@@ -3,6 +3,7 @@
 Depende de: ``erros``, ``sinal_em_blocos``."""
 
 import logging
+import math
 from typing import cast
 
 import numpy as np
@@ -175,6 +176,29 @@ def _passar_o_passa_baixas_em_blocos(sinal: SinalEmBlocos, sos: np.ndarray, bord
     )
 
 
+CICLOS_DO_PERIODO_LOCAL = 5
+"""Quantos ciclos do miolo dão o período que refaz os cruzamentos da borda ao lado deles."""
+
+
+def _refazer_os_das_bordas(posicoes: np.ndarray, n: int, borda: float) -> np.ndarray:
+    """Os cruzamentos a menos de ``borda`` amostras do começo e do fim de um trecho de ``n``, refeitos com o período dos
+    ciclos vizinhos: lá o transitório do filtro (o sosfiltfilt estende o trecho de forma ímpar) os desloca até ~1 % do ciclo,
+    e os dois da ponta decidem a frequência e o corte em ciclos inteiros. Num trecho de 1 s, a f₁ errava ~7 mHz por isso
+    (agora, 0,003 mHz), e o 3º harmônico de 0,25 s, até 2 %. Um trecho curto demais para ter um miolo fica como está."""
+    miolo = posicoes[(posicoes > borda) & (posicoes < n - 1 - borda)]
+    if len(miolo) < 3:
+        return posicoes
+    k = min(CICLOS_DO_PERIODO_LOCAL, len(miolo) - 1)
+    antes, depois = (miolo[k] - miolo[0]) / k, (miolo[-1] - miolo[-1 - k]) / k
+    return np.concatenate(
+        (
+            miolo[0] - antes * np.arange(math.floor(miolo[0] / antes), 0, -1),
+            miolo,
+            miolo[-1] + depois * np.arange(1, math.floor((n - 1 - miolo[-1]) / depois) + 1),
+        )
+    )
+
+
 def cruzamentos_da_fundamental(
     sinal: Sinal, fs: float, freq_min: float, freq_max: float, freq_estimada: float | None = None
 ) -> tuple[np.ndarray, float]:
@@ -223,6 +247,7 @@ def cruzamentos_da_fundamental(
             f"fundamental."
         )
 
+    posicoes_cruzamento = _refazer_os_das_bordas(posicoes_cruzamento, len(sinal), 4 * fs / corte)
     if len(posicoes_cruzamento) < 2:
         raise ErroSHAN(SEM_CICLOS)
 

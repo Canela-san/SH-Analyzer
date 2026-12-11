@@ -1,7 +1,10 @@
 """Núcleo de DSP: filtros, fundamental, janelas, espectro (FFT/Welch), bandas e picos."""
 
+import math
+
 import numpy as np
 import pytest
+from supraharmonicos import api, fundamental
 from supraharmonicos.erros import ErroSHAN
 from supraharmonicos.espectro import (
     agrupar_em_bandas,
@@ -188,3 +191,34 @@ class TestNiveisPorBanda:
         freqs, db = calcular_espectro(sinal, fs, "boxcar", 8.6, "ruido")
         potencia = np.sum(10 ** (db / 10)) * (freqs[1] - freqs[0])
         assert potencia == pytest.approx(np.var(sinal), rel=1e-9)
+
+
+# ---------------------------------------------------------------------------
+# As bordas do filtro da fundamental
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("duracao_s", "f1_mhz", "falso"), [(0.25, 0.05, 4e-4), (1.0, 0.02, 1e-4)])
+def test_as_bordas_do_filtro_nao_deslocam_a_fundamental(duracao_s, f1_mhz, falso):
+    """O transitório do filtro nas pontas deslocava o primeiro e o último cruzamento: 68 mHz de erro na f1 em 0,25 s, e
+    harmônicos falsos na FFT sincronizada. A fase e a frequência sorteadas, contra o sinal que se conhece."""
+    rng, fs = np.random.default_rng(0), 50_000
+    n = int(fs * duracao_s)
+    for _ in range(20):
+        f, fase = rng.uniform(59.9, 60.1), rng.uniform(0, 2 * np.pi)
+        w = 2 * np.pi * f * np.arange(n) / fs + fase
+        sinal = np.sin(w) + 0.05 * np.sin(3 * w)
+        cruzamentos, f1 = fundamental.cruzamentos_da_fundamental(sinal, fs, 40, 70)
+        assert abs(f1 - f) < f1_mhz * 1e-3
+        # Todos os cruzamentos do trecho, cada um no lugar (a fase ali é um múltiplo de 2π), e nenhum a mais.
+        ciclos = (2 * np.pi * f * cruzamentos / fs + fase) / (2 * np.pi)
+        desvio = ciclos - np.round(ciclos)  # o comum a todos é da média de um trecho com um ciclo partido
+        assert np.ptp(desvio) < 1e-4 and np.abs(desvio).max() < 5e-3
+        assert len(cruzamentos) == math.floor((w[-1]) / (2 * np.pi)) - math.ceil(fase / (2 * np.pi)) + 1
+        e = api.espectro(sinal, fs, api.ParametrosEspectro("fft"))
+        assert 10 ** (e.db[2 * e.n_ciclos] / 20) < falso  # nenhum 2º harmônico, que o sinal não tem
+
+
+def test_um_trecho_curto_demais_para_um_miolo_fica_como_esta():
+    posicoes = np.array([10.0, 110.0, 210.0])
+    assert fundamental._refazer_os_das_bordas(posicoes, 220, 60.0) is posicoes
