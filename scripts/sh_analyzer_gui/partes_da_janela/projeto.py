@@ -48,6 +48,8 @@ class ProjetoDaJanela:
             anterior.modificadoMudou.disconnect(self._projeto_mudou)
             anterior.nomeMudou.disconnect(self._projeto_mudou)
             anterior.nomeMudou.disconnect(self._caderno_do_projeto)
+            for sinal in (anterior.fonteEntrou, anterior.fonteSaiu, anterior.figurasMudaram):
+                sinal.disconnect(self._atualizar_centro)
             self.grupo_desfazer.removeStack(anterior.pilha)
         self.projeto = projeto
         if self.selecao is not None:
@@ -58,6 +60,8 @@ class ProjetoDaJanela:
         projeto.modificadoMudou.connect(self._projeto_mudou)
         projeto.nomeMudou.connect(self._projeto_mudou)
         projeto.nomeMudou.connect(self._caderno_do_projeto)
+        for sinal in (projeto.fonteEntrou, projeto.fonteSaiu, projeto.figurasMudaram):
+            sinal.connect(self._atualizar_centro)
         self._projeto_mudou()
         self._caderno_do_projeto()
         self.servico_de_fontes.acompanhar(projeto)
@@ -75,6 +79,7 @@ class ProjetoDaJanela:
         app = QApplication.instance()
         self.setWindowTitle(f"{nome}[*] — {app.applicationName() or 'SH-Analyzer'}")
         self.setWindowModified(modificado)
+        self._atualizar_centro()
 
     def _menu_do_projeto(self: JanelaPrincipal) -> QMenu:
         menu = QMenu(self)

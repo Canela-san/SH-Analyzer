@@ -83,9 +83,14 @@ class ServicoDeMedidas(QObject):
         self._atual: Tarefa | None = None
         self._pedido: PedidoDeMedida | None = None
 
-    def medir(self, projeto: Projeto, pedido: PedidoDeMedida) -> Tarefa | None:
+    def esquecer(self) -> None:
+        """O pedido em curso não vale mais: a aba dele não é a da frente, ou o projeto é outro."""
         if self._atual is not None:
             self._atual.cancelar()
+            self._atual = None
+
+    def medir(self, projeto: Projeto, pedido: PedidoDeMedida) -> Tarefa | None:
+        self.esquecer()
         self._pedido = pedido
         planos, ruins = [], []
         for traco in pedido.vista.tracos:

@@ -973,11 +973,19 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   mono continua do dono, pelas fotos.
 
 **VIS-09 — A elevação sem efeito gráfico** · P3 · P
+- **Feito em 10/12/2026.** `tema/elevacao.py`: a `Sombra` é um widget irmão, por baixo do elevado, que pinta uma imagem
+  pequena esticada em nove partes (oito `drawPixmap`, em qualquer tamanho). Têm sombra o toast, os cartões das novidades,
+  da versão nova e do tour, a paleta e a lista da Conferência. A de um popup é pintada na janela que ele cobre, para não
+  depender do compositor do Linux; no Windows e no macOS o sistema já põe a dele.
 - **Como.** Os elementos flutuantes (a paleta, os cartões, os popovers) com uma sombra suave pintada de um pixmap em
   nove partes, nunca com o `QGraphicsDropShadowEffect`.
 - **Pronto quando.** O MOV-11 confere a ausência do efeito.
 
 **VIS-10 — A tela inicial** · P2 · M
+- **Feito em 10/12/2026.** `componentes/tela_inicial.py`. A miniatura não é uma imagem: são as envoltórias da primeira
+  vista de tempo em 120 colunas (um JSON de alguns KB no cache), pintadas com as cores do tema de agora. Os recentes são
+  lidos numa tarefa, quando a tela aparece, e quem abre direto num projeto não paga nada. O "Novo projeto…" pede o arquivo
+  primeiro. Com um projeto começado e nenhuma vista, o centro diz como plotar.
 - **Como.** Sem projeto aberto, a janela mostra:
   - "Novo projeto" e "Abrir uma captura";
   - os projetos recentes como cartões com uma miniatura (a primeira vista desenhada pequena e guardada no cache);

@@ -197,8 +197,8 @@ def test_os_primeiros_passos_nunca_cobrem_o_grafico(primeira_vez, qtbot):
 def test_o_exemplo_pelo_estado_vazio(janela, qtbot):
     from PySide6.QtWidgets import QPushButton
 
-    botao = janela.vazio_central.findChild(QPushButton, "botao_exemplo_central")
-    assert botao is not None and janela.centro.currentWidget() is janela.vazio_central
+    botao = janela.tela_inicial.findChild(QPushButton, "botao_exemplo_central")
+    assert botao is not None and janela.centro.currentWidget() is janela.tela_inicial
     botao.click()
     qtbot.waitUntil(lambda: bool(janela.projeto.fontes), timeout=ESPERA_MS)
     assert janela.projeto.fontes[0].nome == "exemplo-rede-60Hz.bin"

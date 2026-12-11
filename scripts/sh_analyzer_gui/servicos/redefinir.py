@@ -41,7 +41,7 @@ FICAM_NA_RESTAURACAO = (
     "atualizacoes/ultima_versao_aberta",
 )
 """As chaves (ou os grupos) que a restauração não toca: o que a pessoa criou ou viu, e não uma preferência."""
-PASTAS_DO_CACHE = ("piramides", "materializacoes", "pacotes", "exemplos", "matplotlib")
+PASTAS_DO_CACHE = ("piramides", "materializacoes", "pacotes", "exemplos", "miniaturas", "matplotlib")
 """As pastas que o aplicativo cria dentro da pasta do cache (que pode ser uma escolhida: ela mesma fica)."""
 PREFIXOS_TEMPORARIOS = ("sh-analyzer-", "sh-placa-simulada-")
 RESTAURAR, APAGAR = "restaurar", "apagar"

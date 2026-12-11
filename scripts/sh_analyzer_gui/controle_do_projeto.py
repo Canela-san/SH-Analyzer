@@ -27,6 +27,7 @@ from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QInputDialog, 
 from . import preferencias
 from .areas.analise.sem_cabecalho import DialogoSemCabecalho
 from .configuracao import esquecer, gravar, lembrar, ler_lista, ler_texto, pasta_de_recuperacao
+from .dados import miniatura
 from .dados import projeto as arquivo
 from .dados.captura import Aviso, CapturaSemCabecalho, ErroSHAN, Fonte, ParametrosSemCabecalho, abrir_fonte
 from .dados.pacotes import eh_pacote
@@ -490,7 +491,18 @@ class ControleDoProjeto(QObject):
         self.projeto.pilha.setClean()
         log.info("projeto salvo: %s", caminho)
         self._lembrar(caminho)
+        self._guardar_a_miniatura(caminho.resolve())
         return True
+
+    def _guardar_a_miniatura(self, caminho: Path) -> None:
+        """O desenho do cartão dele na tela inicial. Com as capturas ainda abrindo não há o que desenhar: fica a de antes."""
+        desenho = self.janela.area.miniatura()
+        if desenho is None and any(v.tipo == "tempo" and v.tracos for v in self.projeto.vistas):
+            return
+        try:
+            miniatura.guardar(preferencias.pasta("cache"), caminho, desenho)
+        except OSError as e:
+            log.info("a miniatura do projeto não foi guardada: %s", e)
 
     def _descrever(self, pasta: Path) -> arquivo.ProjetoSalvo:
         estado = base64.b64encode(bytes(self.janela.estado())).decode("ascii")

@@ -404,6 +404,7 @@ QWidget#trilho[lado="direita"] {{ border-left: 1px solid {t.borda}; }}
 QWidget#trilho[lado="baixo"] {{ border-top: 1px solid {t.borda}; }}
 QToolButton#aba_do_trilho {{ color: {t.texto2}; padding: 4px 8px; }}
 QToolButton#aba_do_trilho:hover {{ color: {t.texto}; }}
+QScrollArea#tela_inicial, QWidget#fundo_da_tela_inicial {{ background: transparent; border: none; }}
 QLabel#titulo_vazio {{ color: {t.texto}; }}
 QLabel#texto_vazio {{ color: {t.texto2}; }}
 QTabWidget#painel_inferior::pane {{ border: none; }}

@@ -28,6 +28,7 @@ from ...dados import exportar_dados as ed
 from ...dados import tipos_de_vista
 from ...dados.avisos import do_exemplo, do_importado
 from ...dados.espectros import OPCOES_DO_TIPO
+from ...dados.miniatura import Miniatura
 from ...dados.proveniencia import dos_dados
 from ...dados.receita import ReceitaDoTraco
 from ...modelo.comandos import (
@@ -623,8 +624,17 @@ class AreaDeAnalise(QObject):
             self.tabela_de_medidas.explicar_o_vazio(getattr(getattr(self.sender(), "vista", None), "tipo", None))
             self.tabela_de_medidas.mostrar(None, [])
 
+    def miniatura(self) -> Miniatura | None:
+        """A da primeira vista de tempo do projeto que tem um traço desenhado."""
+        for vista in self.projeto.vistas if self.projeto is not None else ():
+            widget = self.widget_da_vista(vista) if vista.tipo == "tempo" and vista.tracos else None
+            if widget is not None and (miniatura := widget.miniatura()) is not None:
+                return miniatura
+        return None
+
     def _aba_mudou(self, _i: int) -> None:
         widget = self.abas.currentWidget()
+        self.servico_de_medidas.esquecer()  # as da aba de antes, que chegariam depois das desta
         self._inspetor_da_vista(trocou_de_aba=True)
         if isValid(self.tabela_de_medidas):
             self.tabela_de_medidas.explicar_o_vazio(getattr(getattr(widget, "vista", None), "tipo", None))

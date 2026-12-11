@@ -16,6 +16,7 @@ from shiboken6 import isValid
 
 from .... import idioma
 from ....dados import unidades
+from ....dados.miniatura import COLUNAS, Miniatura, montar
 from ....graficos.escalas import Afim, EscalasDaCaixa
 from ....graficos.faixa import LARGURA_DO_EIXO_Y, CaixaDaFaixa, EixoDoTema, GradeDoTema
 from ....graficos.saltos import saltar
@@ -444,6 +445,11 @@ class DesenhoDaVistaDeTempo:
             deslocamento=modelo._deslocamento,
         )
         self._acompanhar_no_minimapa()
+
+    def miniatura(self: VistaDeTempo) -> Miniatura | None:
+        """Os traços visíveis, da captura inteira, em poucas colunas: o cartão do projeto na tela inicial (VIS-10)."""
+        visiveis = [(t, self.itens[t]) for t in self.vista.tracos if t in self.itens and t.receita.visivel]
+        return montar((self.faixa_de(t), t.receita.cor, *item.inteira(COLUNAS)) for t, item in visiveis)
 
     def _janela_no_minimapa(self: VistaDeTempo) -> tuple[float, float] | None:
         """A janela visível no tempo do traço do minimapa (que pode ter o seu)."""

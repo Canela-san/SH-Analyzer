@@ -28,6 +28,10 @@ a pílula **Primeiros passos · 2 de 4** na barra de status, que a abre de novo.
 
 ## A janela {#janela}
 
+Sem um projeto aberto, o centro da janela é a **tela inicial**: abrir uma captura, começar um projeto (o arquivo dele
+primeiro), o exemplo e os **projetos recentes**, cada um num cartão com o desenho da primeira vista de tempo, que um
+clique abre. O desenho é guardado na pasta do cache quando o projeto é salvo.
+
 A barra de cima tem as três áreas (**Análise**, **Figuras** e **Aquisição**), a busca (a paleta de comandos, Ctrl+K:
 toda ação do aplicativo está lá, com o atalho), o chip da placa, desfazer e refazer, o tema e as configurações. Na
 Análise, o painel do **Projeto** fica à esquerda (Ctrl+B), o **Inspetor** à direita (Ctrl+I) e o painel de baixo

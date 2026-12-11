@@ -90,7 +90,7 @@ def test_a_janela_tem_cada_regiao(janela):
     # O Projeto e o Inspetor têm a altura inteira; o painel de baixo fica só embaixo das vistas.
     assert janela.dock_projeto.geometry().bottom() > janela.dock_inferior.geometry().top()
     assert janela.dock_inferior.geometry().left() >= janela.dock_projeto.geometry().right()
-    assert janela.centro.currentWidget() is janela.vazio_central
+    assert janela.centro.currentWidget() is janela.tela_inicial
     assert [janela.painel_inferior.tabText(i) for i in range(3)] == ["Medidas", "Tarefas", "Avisos"]
     assert janela.status_fonte.text() == "Nenhuma captura aberta"
 

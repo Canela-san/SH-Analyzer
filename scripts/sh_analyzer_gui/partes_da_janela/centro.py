@@ -21,10 +21,13 @@ from PySide6.QtWidgets import (
 )
 from shiboken6 import isValid
 
+from .. import preferencias
 from ..componentes.barra_da_vista import acao_dos_nomes
 from ..componentes.basicos import Botao
 from ..componentes.grade_de_vistas import DISPOSICOES, AbasEmGrade
 from ..componentes.painel import EstadoVazio, botao_de_icone
+from ..componentes.tela_inicial import TelaInicial, ler_recentes
+from ..componentes.toast import Toast
 from ..tema.icones import IconeDoTema
 from .constantes import (
     ANALISES_DO_MENU,
@@ -105,43 +108,36 @@ class CentroDaJanela:
         self.acoes["exportar_dados"].setEnabled(False)
         self.acoes["recortar"].setEnabled(False)
 
-        abrir = Botao(self.tr("Abrir captura…"), "primario", "pasta")
-        abrir.setObjectName("botao_abrir_central")
-        abrir.clicked.connect(self.acoes["abrir"].trigger)
-        abrir.setEnabled(self.acoes["abrir"].isEnabled())
-        self.acoes["abrir"].enabledChanged.connect(abrir.setEnabled)
-        exemplo = Botao(self.tr("Abrir o exemplo"), "secundario")
-        exemplo.setObjectName("botao_exemplo_central")
-        exemplo.setToolTip(
-            self.tr(
-                "Uma captura da placa simulada: a rede de 60 Hz com supraharmônicos de 16, 40 e "
-                "72 kHz (gerada na pasta do cache)"
-            )
-        )
-        exemplo.clicked.connect(self.abrir_o_exemplo)
-        botoes = QWidget()
-        linha = QHBoxLayout(botoes)
-        linha.setContentsMargins(0, 0, 0, 0)
-        linha.addStretch(1)
-        linha.addWidget(abrir)
-        linha.addWidget(exemplo)
-        linha.addStretch(1)
         app = QApplication.instance()
+        self.tela_inicial = TelaInicial(
+            app.windowIcon().pixmap(LADO_DA_MARCA, LADO_DA_MARCA), app.applicationVersion() or "", self
+        )
+        self.tela_inicial.abrirPedido.connect(self.acoes["abrir"].trigger)
+        self.tela_inicial.abrir.setEnabled(self.acoes["abrir"].isEnabled())
+        self.acoes["abrir"].enabledChanged.connect(self.tela_inicial.abrir.setEnabled)
+        self.tela_inicial.novoPedido.connect(self._comecar_um_projeto)
+        self.tela_inicial.exemploPedido.connect(self.abrir_o_exemplo)
+        self.tela_inicial.novidadesPedidas.connect(self.acoes["novidades"].trigger)
+        self.tela_inicial.projetoPedido.connect(lambda caminho: self.controle.abrir(caminho))
+        self.tela_inicial.recentesPedidos.connect(self._ler_os_recentes)
+        # Com um projeto aberto e nenhuma vista: o que falta fazer.
+        abrir = Botao(self.tr("Abrir captura…"), "primario", "pasta")
+        abrir.setObjectName("botao_abrir_no_projeto")
+        abrir.clicked.connect(self.acoes["abrir"].trigger)
         self.vazio_central = EstadoVazio(
-            self.tr("Abra uma captura para começar"),
+            self.tr("Nenhuma vista aberta"),
             self.tr(
-                "Escolha uma captura (.bin, ou o .csv e o .h5 do adc_tool) ou um pacote .zpaq.tar, ou arraste-os "
-                "para esta janela. As capturas abertas aparecem no painel do projeto, com os canais prontos para "
-                "plotar. Primeira vez? Abra o exemplo, e o F1 abre o guia."
+                "Um duplo clique num canal, no painel do projeto, abre a vista de tempo dele. Para pôr outra captura no "
+                "projeto, abra-a ou arraste-a para esta janela."
             ),
-            imagem=app.windowIcon().pixmap(LADO_DA_MARCA, LADO_DA_MARCA),
-            botao=botoes,
+            icone_nome="onda",
+            botao=abrir,
             largura_do_texto=440,
         )
-        self.vazio_central.simbolo.setObjectName("marca")
 
         self.centro = QStackedWidget()
         self.centro.setObjectName("area_central")
+        self.centro.addWidget(self.tela_inicial)
         self.centro.addWidget(self.vazio_central)
         self.centro.addWidget(self.vistas)
         self.vistas.currentChanged.connect(self._atualizar_centro)
@@ -169,6 +165,32 @@ class CentroDaJanela:
         self.acoes["recortar"].setEnabled(vista is not None and vista.tipo == "tempo")
 
     def _atualizar_centro(self: JanelaPrincipal, _indice: int = -1) -> None:
-        """As abas, ou o estado vazio sem nenhuma (também chamado ao fechar a janela, quando as abas saem)."""
-        if isValid(self.centro) and isValid(self.vistas):
-            self.centro.setCurrentWidget(self.vistas if self.vistas.count() else self.vazio_central)
+        """As abas; sem nenhuma, a tela inicial (VIS-10), ou o estado vazio com um projeto já começado. Também chamado ao
+        fechar a janela, quando as abas saem."""
+        if not (getattr(self, "centro", None) is not None and isValid(self.centro) and isValid(self.vistas)):
+            return
+        p = self.projeto
+        comecado = p is not None and (p.caminho is not None or bool(p.fontes) or bool(p.figuras))
+        sem_abas = self.vazio_central if comecado else self.tela_inicial
+        self.centro.setCurrentWidget(self.vistas if self.vistas.count() else sem_abas)
+
+    def _ler_os_recentes(self: JanelaPrincipal) -> None:
+        """Os cartões da tela inicial, lidos numa tarefa: uma pasta fora do ar não segura a janela."""
+        caminhos, cache = self.controle.recentes(), preferencias.pasta("cache")
+
+        def prontos(tarefa) -> None:
+            if tarefa.estado == "concluida" and isValid(self) and isValid(self.tela_inicial):
+                self.tela_inicial.mostrar_recentes(tarefa.resultado)
+
+        self.tarefas.iniciar(
+            "Projetos recentes",
+            lambda _progresso, cancelado: ler_recentes(caminhos, cache, cancelado),
+            "recentes",
+            mostrar=False,
+            ao_terminar=prontos,
+        )
+
+    def _comecar_um_projeto(self: JanelaPrincipal) -> None:
+        """O "Novo projeto…" da tela inicial: o arquivo primeiro, e o projeto vazio aberto nele."""
+        if self.controle.salvar_como():
+            Toast.mostrar(self, self.tr("Projeto criado: {}").format(self.projeto.nome), "sucesso")

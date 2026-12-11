@@ -259,6 +259,16 @@ class TracoLOD(pg.GraphicsObject):
     def tempo_da_amostra(self, indice: float) -> float:
         return self._origem + indice / self._taxa
 
+    def inteira(self, colunas: int) -> tuple[float, float, Amostras | Envoltoria]:
+        """O começo e o fim (s) e a captura inteira em ``colunas`` colunas, na unidade do eixo y (a miniatura)."""
+        n = self._piramide.n_amostras
+        consulta = consultar(self._piramide, self._amostras, 0, n, colunas)
+        return (
+            self._origem,
+            self._origem + n / self._taxa,
+            aplicar_afim(consulta, self._escala, self._deslocamento),
+        )
+
     def limites_y_em(self, x0: float, x1: float) -> tuple[float, float] | None:
         """O mínimo e o máximo do traço (na unidade do eixo y) entre os tempos ``x0`` e ``x1``, ou None se os dados
         não têm amostra ali (a prévia de outra janela, o começo materializado que ainda não chegou). Uma consulta de
