@@ -270,7 +270,7 @@ def test_trocar_o_separador_reescreve_os_numeros_da_tela(janela, qtbot, tmp_path
     tabela = janela.area.tabela_de_medidas
     qtbot.waitUntil(lambda: bool(tabela.medidas) and tabela.medidas[0].medidas is not None, timeout=10_000)
     rms = tabela.tabela.item(0, 3).text()
-    assert rms == "1,061 V"
+    assert rms == "1,0607 ± 0,0010 V"
     eixo = tempo.faixas[traco.receita.faixa].getAxis("left")
     assert eixo.tickStrings([0.5, 1.0], 1.0, 0.5) == ["0,5", "1,0"]
     tempo.mostrar_tempo(0.0125, 0.1875)  # uma janela com casas decimais

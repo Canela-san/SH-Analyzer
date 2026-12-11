@@ -176,14 +176,15 @@ class InteracaoDaVistaDeEspectro:
     def _texto_do_nivel(self: VistaDeEspectro, valor: float, r: ResultadoDoTraco, orcamento=None) -> str:
         """O nível na escala da vista, com o ± se há um orçamento e ele está ligado. Em dB, o maior dos dois lados do
         intervalo, que não é simétrico; perto do ruído, quando ele chega ao zero, não há um ± em dB."""
-        mostrar = orcamento is not None and preferencias.incerteza_nas_medidas()
+        if not preferencias.incerteza_nas_medidas():
+            orcamento = None
         if self.opcoes.escala == "rms":
             return (
                 formatar_com_incerteza(valor, orcamento.expandida, r.unidade)
-                if mostrar
+                if orcamento is not None
                 else formatar_si(valor, r.unidade, 5)
             )
-        lado = max(abs(x) for x in orcamento.em_db) if mostrar else math.inf
+        lado = max(abs(x) for x in orcamento.em_db) if orcamento is not None else math.inf
         mais = f" ± {lado:.2f}" if lado < 100 else ""
         return decimal(f"{valor:.2f}{mais} {self._unidade_do_nivel(r)}").replace("-", "−")
 

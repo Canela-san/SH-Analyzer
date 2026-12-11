@@ -42,7 +42,8 @@ def caso(**campos) -> Caso:
 )
 def test_cada_medida_acha_o_valor_conhecido(dados, medida, campos, esperado):
     r = medir(caso(medida=medida, esperado=esperado, limites=(("exata", 1e-9),), **campos), dados)
-    assert abs(r.desvio) <= r.medido.expandida and abs(r.en) <= 1
+    assert r.en is not None and abs(r.en) <= 1
+    assert abs(r.desvio) <= r.medido.expandida
     assert r.desvio == pytest.approx(0.0, abs=1e-3 * abs(esperado))
 
 

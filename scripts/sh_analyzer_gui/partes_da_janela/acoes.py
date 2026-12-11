@@ -348,6 +348,13 @@ class AcoesDaJanela:
             dica=self.tr("O deslocamento no tempo que alinha o traço a outro da vista (TR-07)"),
             da_analise=True,
         ).triggered.connect(lambda: self.area.alinhar())
+        self._acao(
+            "medir_tons",
+            self.tr("Medir os tons…"),
+            icone="espectro",
+            dica=self.tr("A frequência, o RMS e a fase exatos dos tons da faixa à vista no espectro (CIE-04)"),
+            da_analise=True,
+        ).triggered.connect(lambda: self.area.medir_tons())
         # A grade das vistas (AN-09): as disposições, uma de cada vez, e os eixos ligados entre as células.
         self.grupo_das_disposicoes = QActionGroup(self)
         for d in DISPOSICOES:

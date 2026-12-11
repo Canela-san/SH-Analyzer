@@ -7,9 +7,11 @@ Um mixin da ``VistaDeEspectro`` (EST-02): os atributos que ele usa e não cria v
 
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING
 
 import pyqtgraph as pg
+import supraharmonicos.api as api
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import QGraphicsItem, QVBoxLayout, QWidget
@@ -17,7 +19,7 @@ from shiboken6 import isValid
 
 from .... import idioma
 from ....componentes.barra_da_vista import BarraDaVista
-from ....componentes.basicos import CampoComUnidade, Segmentado
+from ....componentes.basicos import Botao, CampoComUnidade, Segmentado, Suspenso
 from ....componentes.chip import ChipDeTraco
 from ....componentes.fluxo import LayoutDeFluxo
 from ....componentes.linha_de_informacao import LinhaDeInformacao
@@ -25,7 +27,7 @@ from ....componentes.numeros import decimal, formatar_si, separador_decimal
 from ....componentes.toast import Toast
 from ....dados import espectros as esp
 from ....dados.bancada import limite_das_imagens_hz
-from ....dados.qualidade import intervalo_do_welch
+from ....dados.qualidade import intervalo_do_multitaper, intervalo_do_welch
 from ....graficos.cursores import CursoresDaVista
 from ....graficos.escalas import CaixaComEscalas, EscalasDaCaixa
 from ....graficos.faixa import EixoDoTema, GradeDoTema
@@ -52,18 +54,28 @@ class BarraDaVistaDeEspectro:
         # A barra única das vistas (componentes/barra_da_vista.py): as escolhas à esquerda (quebram para a segunda
         # linha quando não cabem), as ferramentas fixas à direita e as opções menos usadas no "Exibir".
         barra = self.barra = BarraDaVista()
-        self.metodo = Segmentado(["FFT", "Welch"])
-        self.metodo.setToolTip(
-            self.tr(
-                "FFT: um segmento só, sincronizado aos ciclos da fundamental (sem ela, o trecho "
-                "inteiro com a janela Hann). Welch: a média de segmentos (o ruído e os "
-                "supraharmônicos)"
-            )
+        self.metodo = Suspenso(
+            ["FFT", "Welch", "Multitaper", "Zoom"],
+            [
+                self.tr(
+                    "Um segmento só, sincronizado aos ciclos da fundamental (sem ela, o trecho inteiro com a janela Hann)"
+                ),
+                self.tr("A média de segmentos: o ruído e os supraharmônicos"),
+                self.tr("A média de várias janelas do mesmo segmento: o ruído num trecho curto"),
+                self.tr("A faixa à vista numa grade fina: a frequência e o nível de um tom"),
+            ],
         )
-        self.metodo.escolhaMudou.connect(lambda i: self._mudar(metodo=METODOS[i]))
+        self.metodo.setObjectName("metodo_do_espectro")
+        self.metodo.setAccessibleName(self.tr("Método"))
+        self.metodo.setToolTip(self.tr("O método do espectro (o guia diz quando usar cada um)"))
+        self.metodo.escolhaMudou.connect(lambda i: self._escolher_o_metodo(METODOS[i]))
+        self.faixa_do_zoom = Botao("", "fantasma", "refazer")
+        self.faixa_do_zoom.setObjectName("faixa_do_zoom")
+        self.faixa_do_zoom.setToolTip(self.tr("A faixa do zoom. Clique para usar a que está à vista"))
+        self.faixa_do_zoom.clicked.connect(lambda: self._escolher_o_metodo("zoom"))
         self.resolucao = CampoComUnidade("Hz", 200.0, minimo=1e-3, digitos=4)
         self.resolucao.setObjectName("resolucao_welch")
-        self.resolucao.setToolTip(self.tr("A resolução do Welch (a largura de cada bin)"))
+        self.resolucao.setToolTip(self.tr("A resolução do Welch e do multitaper (a largura de cada bin)"))
         self.resolucao.setMaximumWidth(90)
         self.resolucao.valorMudou.connect(lambda v: self._mudar(resolucao_hz=v))
         self.escala = Segmentado(["dB", "RMS", "dBc"])
@@ -82,7 +94,7 @@ class BarraDaVistaDeEspectro:
             )
         )
         self.trecho.escolhaMudou.connect(lambda i: self._mudar(trecho=TRECHOS[i]))
-        for w in (self.metodo, self.resolucao, self.escala, self.trecho):
+        for w in (self.metodo, self.resolucao, self.faixa_do_zoom, self.escala, self.trecho):
             barra.adicionar_escolha(w)
         # O "Exibir": o que o gráfico mostra além das curvas (continua também no inspetor).
         self.log = barra.opcao_exibir(
@@ -273,6 +285,19 @@ class BarraDaVistaDeEspectro:
         self.projeto.pilha.push(MudarOpcoesDaVista(self.vista, nova, juntar="resolucao_hz" in mudancas))
         return True
 
+    def _escolher_o_metodo(self: VistaDeEspectro, metodo: str) -> None:
+        """O método da barra; o zoom leva junto a faixa de frequência que está à vista."""
+        if metodo != "zoom":
+            self._mudar(metodo=metodo)
+            return
+        self._mudar(metodo="zoom", zoom_hz=self.faixa_a_vista())
+
+    def faixa_a_vista(self: VistaDeEspectro) -> tuple[float, float]:
+        """A faixa de frequência na tela, entre 0 e a Nyquist."""
+        (x0, x1), _ = self.grafico.getViewBox().viewRange()
+        taxas = [r.espectro.taxa_hz for r in self.resultados if r.espectro is not None]
+        return round(max(self._f(x0), 0.0), 3), round(min(self._f(x1), max(taxas, default=math.inf) / 2), 3)
+
     def _ligar_os_harmonicos(self: VistaDeEspectro, marcado: bool) -> None:
         if self._mudar(harmonicos=bool(marcado)) and marcado:
             self._ir_aos_harmonicos()
@@ -312,7 +337,10 @@ class BarraDaVistaDeEspectro:
             seg.blockSignals(False)
         self.escala.habilitar(1, o.modo == "tom", self.tr("O valor RMS por bin só existe no modo tom"))
         self.resolucao.definir_valor(o.resolucao_hz)
-        self.resolucao.setVisible(o.metodo == "welch")
+        self.resolucao.setVisible(o.metodo in ("welch", "multitaper"))
+        self.faixa_do_zoom.setVisible(o.metodo == "zoom")
+        if o.zoom_hz is not None:
+            self.faixa_do_zoom.setText(" – ".join(formatar_si(f, "Hz", 5) for f in o.zoom_hz))
         self.log.setChecked(o.frequencia_log)
         self.harmonicos.setChecked(o.harmonicos)
         self.diferenca.setChecked(o.diferenca)
@@ -397,12 +425,36 @@ class BarraDaVistaDeEspectro:
             estado = self.materializacoes.estado_de(r.traco)
             chip.definir(progresso=estado.progresso if estado is not None else None)
 
+    def _sobre_o_metodo(self: VistaDeEspectro, e: api.Espectro) -> list[str]:
+        """O começo da linha de informação do multitaper e do zoom."""
+        if e.parametros.metodo == "zoom":
+            return [
+                self.tr("Zoom · {} · o trecho separa tons a {} um do outro · pontos a cada {}").format(
+                    idioma.t(e.rotulo_janela),
+                    formatar_si(2 * e.enbw_bins * e.taxa_hz / e.n_amostras, "Hz", 3),
+                    formatar_si(e.resolucao_hz, "Hz", 3),
+                )
+            ]
+        baixo, alto = intervalo_do_multitaper(e)
+        return [
+            self.tr("Multitaper · {} janelas · {} · patamar de ±{} · {} segmento(s) · IC 95 %: {} / +{} dB").format(
+                api.quantos_tapers(e.parametros.nw),
+                formatar_si(e.resolucao_hz, "Hz", 3),
+                formatar_si(e.parametros.nw * e.resolucao_hz, "Hz", 3),
+                e.n_segmentos,
+                decimal(f"{baixo:.2f}").replace("-", "−"),
+                decimal(f"{alto:.2f}"),
+            )
+        ]
+
     def _mostrar_info(self: VistaDeEspectro) -> None:
         partes = [self._nota] if getattr(self, "_nota", "") else []
         prontos = [r for r in self.resultados if r.espectro is not None]
-        if prontos:
-            e = prontos[0].espectro
-            if e.parametros.metodo == "welch":
+        e = prontos[0].espectro if prontos else None
+        if e is not None:
+            if e.parametros.metodo in ("multitaper", "zoom"):
+                partes += self._sobre_o_metodo(e)
+            elif e.parametros.metodo == "welch":
                 baixo, alto = intervalo_do_welch(e)
                 partes.append(
                     self.tr("Welch · {} · {} · {} segmentos · IC 95 % de cada bin: {} / +{} dB").format(

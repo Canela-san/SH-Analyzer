@@ -27,7 +27,13 @@ from typing import Any
 
 import numpy as np
 
-from .espectro import graus_de_liberdade_do_welch, obter_janela, resolver_nome_janela, tamanho_segmento_welch
+from .espectro import (
+    graus_de_liberdade_do_welch,
+    obter_janela,
+    resolver_nome_janela,
+    tamanho_segmento_welch,
+    tapers,
+)
 from .sonda import PerfilSonda
 
 K = 2.0
@@ -130,7 +136,7 @@ class CadeiaDeMedida:
     faixa_v: float
     escala: float
     taxa_hz: float
-    incerteza_do_sensor: Callable[[np.ndarray], np.ndarray] | None = None
+    incerteza_do_sensor: Callable[[np.ndarray], np.ndarray | None] | None = None
     variacao_c: float = VARIACAO_DE_TEMPERATURA_C
     descricao_do_sensor: str = ""
     somado: float = 0.0
@@ -183,10 +189,11 @@ class CadeiaDeMedida:
                 f"±{self.variacao_c:g} °C de 25 °C, a {adc.deriva_do_ganho * 1e6:g} ppm/°C",
             ),
         ]
-        if self.incerteza_do_sensor is None:
-            return partes, ("a incerteza da sonda ou do divisor",)
         freqs = np.array([0.0]) if freqs_hz is None else np.atleast_1d(np.asarray(freqs_hz, dtype=float))
-        relativa = float(np.max(self.incerteza_do_sensor(freqs)))
+        do_sensor = self.incerteza_do_sensor(freqs) if self.incerteza_do_sensor is not None else None
+        if do_sensor is None:
+            return partes, ("a incerteza da sonda ou do divisor",)
+        relativa = float(np.max(do_sensor))
         if relativa > 0:
             partes.append(
                 Componente("sonda", v * relativa, "B", self.descricao_do_sensor or f"{relativa:.2%} do ganho")
@@ -306,6 +313,27 @@ class CadeiaDeMedida:
             partes.append(self._ruido_no_nivel(nivel, piso))
         return Orcamento(nivel, tuple(partes), faltando)
 
+    def do_tom_ajustado(
+        self, f_hz: float, rms: float, duracao_s: float, piso: float, maior: tuple[float, float] | None = None
+    ) -> tuple[Orcamento, Orcamento]:
+        """``(a frequência, o RMS)`` de um tom medido sozinho no seu lugar (``tons``: a DFT interpolada e o ajuste com a Hann), sem
+        o erro de um bin. ``piso``: o RMS do ruído por bin da Hann. Não vale para a frequência de dois tons a menos de ~4/T
+        um do outro: a deles depende do quanto estão perto."""
+        partes = [
+            Componente(
+                "relógio",
+                f_hz * self.adc.relogio / RAIZ_DE_3,
+                "B",
+                f"±{self.adc.relogio * 1e6:g} ppm, o cristal da placa",
+            )
+        ]
+        if rms > 0 and duracao_s > 0:
+            # 2,3 vezes o desvio do limite de Cramér e Rao com a ENBW da Hann (entre 1,9 no centro do bin e 2,6 entre dois).
+            u = 2.3 * piso / (math.pi * rms * duracao_s)
+            partes.append(Componente("ruído no bin", u, "A", "o piso em volta do tom"))
+        nivel = self.do_tom(rms, f_hz, resolucao_hz=1 / duracao_s, sincronizado=True, piso=piso, maior=maior)
+        return Orcamento(f_hz, tuple(partes)), nivel
+
     def da_banda(
         self,
         nivel: float,
@@ -391,9 +419,17 @@ _AMOSTRAS_DA_JANELA = 4096
 @lru_cache(maxsize=64)
 def _resposta_da_janela(janela: str, kaiser_beta: float, desvios: tuple[float, ...]) -> np.ndarray:
     """O módulo da resposta da janela a ``desvios`` bins do tom, relativo ao centro."""
-    w = obter_janela(resolver_nome_janela(janela), _AMOSTRAS_DA_JANELA, kaiser_beta)
     n = np.arange(_AMOSTRAS_DA_JANELA)
     fase = np.exp(-2j * np.pi * np.outer(np.asarray(desvios), n) / _AMOSTRAS_DA_JANELA)
+    if janela.startswith("dpss:"):
+        # O multitaper (``api.Espectro.janela``): no patamar, a potência média das janelas; longe dele, os pesos adaptativos
+        # só deixam as que vazam menos, e vale a primeira.
+        nw = float(janela[5:])
+        w = tapers(_AMOSTRAS_DA_JANELA, nw)[0]
+        somas, respostas = np.sum(w, axis=1), np.abs(fase @ w.T)
+        patamar = np.sqrt(np.mean(respostas**2, axis=1) / np.mean(somas**2))
+        return np.where(np.abs(np.asarray(desvios)) <= nw, patamar, respostas[:, 0] / abs(somas[0]))
+    w = obter_janela(resolver_nome_janela(janela), _AMOSTRAS_DA_JANELA, kaiser_beta)
     return np.abs(fase @ w) / float(np.sum(w))
 
 
@@ -450,8 +486,17 @@ class NiveisDoEspectro:
 
     def __init__(self, medida: CadeiaDeMedida, espectro: Any):
         self.medida, self.espectro = medida, espectro
+        # O zoom põe vários pontos em cada bin do trecho: os vizinhos e o piso se leem de bin em bin, e não de ponto em ponto.
+        do_trecho = espectro.taxa_hz / espectro.n_amostras if espectro.parametros.metodo == "zoom" else 0.0
+        self.resolucao_hz = max(espectro.resolucao_hz, do_trecho)
+        self.passo = max(1, round(self.resolucao_hz / espectro.resolucao_hz))
         k = 1 + int(np.argmax(espectro.db[1:])) if len(espectro.db) > 1 else 0
         self.maior = (float(espectro.freqs_hz[k]), self.rms_em(k))
+
+    def medias_em(self, k: int) -> float:
+        """As médias independentes do bin ``k`` (ν/2): no multitaper, elas mudam com os pesos de cada um."""
+        graus = self.espectro.graus_por_bin
+        return self.medias if graus is None else float(graus[k]) / 2
 
     @cached_property
     def medias(self) -> float:
@@ -473,27 +518,29 @@ class NiveisDoEspectro:
 
     def piso_em(self, k: int) -> float:
         """O RMS do ruído por bin em volta do bin ``k`` (a mediana da potência, levada à média dela)."""
-        perto, longe = BINS_DO_PISO
+        perto, longe = (b * self.passo for b in BINS_DO_PISO)
         db = self.espectro.db
         vizinhos = np.concatenate((db[max(1, k - longe) : max(1, k - perto)], db[k + perto : k + longe]))
         if not len(vizinhos):
             return 0.0
-        media_da_potencia = (1 - 1 / (9 * self.medias)) ** -3  # a mediana do χ², por Wilson e Hilferty
+        media_da_potencia = (1 - 1 / (9 * self.medias_em(k))) ** -3  # a mediana do χ², por Wilson e Hilferty
         return 10 ** (float(np.median(vizinhos)) / 20) / math.sqrt(2) * math.sqrt(media_da_potencia)
 
     def no_bin(self, f_hz: float) -> Orcamento:
         """O orçamento do nível (RMS) lido no bin mais perto de ``f_hz``."""
         e, k = self.espectro, self.bin_de(f_hz)
-        ao_lado = max(float(e.db[j]) for j in (max(k - 1, 1), min(k + 1, len(e.db) - 1)) if j != k)
+        p = self.passo
+        ao_lado = max((float(e.db[j]) for j in (max(k - p, 1), min(k + p, len(e.db) - 1)) if j != k), default=-math.inf)
         return self.medida.do_tom(
             self.rms_em(k),
             float(e.freqs_hz[k]),
-            resolucao_hz=e.resolucao_hz,
+            resolucao_hz=self.resolucao_hz,
             janela=e.janela,
             kaiser_beta=e.parametros.kaiser_beta if e.janela == "kaiser" else 0.0,
-            vizinho=10 ** ((ao_lado - float(e.db[k])) / 20),
+            # No patamar do multitaper, os vizinhos têm o nível do tom e não dizem onde ele está.
+            vizinho=None if e.janela.startswith("dpss:") else 10 ** ((ao_lado - float(e.db[k])) / 20),
             piso=self.piso_em(k),
-            n_medias=self.medias,
+            n_medias=self.medias_em(k),
             maior=self.maior,
         )
 

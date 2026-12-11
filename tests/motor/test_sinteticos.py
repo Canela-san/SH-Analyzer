@@ -2,6 +2,7 @@
 conversor e a gravação que abre como captura."""
 
 import math
+from typing import Any
 
 import numpy as np
 import pytest
@@ -121,19 +122,21 @@ def test_a_captura_gravada_abre_com_os_valores_e_a_receita(tmp_path, conversor):
 
 
 def test_o_que_nao_serve_diz_o_motivo(tmp_path):
-    for errado, motivo in (
+    recusados: tuple[tuple[dict[str, Any], str], ...] = (
         (dict(tons=(Tom(60_000, 1.0),)), "Nyquist"),
         (dict(duracao_s=0.0), "duração"),
         (dict(duracao_s=1e-6), "2 amostras"),
-    ):
+    )
+    for errado, motivo in recusados:
         with pytest.raises(ErroSHAN, match=motivo):
             SinalSintetico(taxa_hz=FS, **errado)
-    for parte, args in (
+    partes: tuple[tuple[Any, tuple], ...] = (
         (Harmonico, (1, 5.0)),
         (Tom, (0.0, 1.0)),
         (BandaDeRuido, (5e3, 4e3, 1.0)),
         (Afundamento, (0.1, 0.0)),
-    ):
+    )
+    for parte, args in partes:
         with pytest.raises(ErroSHAN):
             parte(*args)
     with pytest.raises(ErroSHAN, match="não serve"):

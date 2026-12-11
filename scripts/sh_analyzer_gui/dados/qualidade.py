@@ -759,6 +759,12 @@ def intervalo_de_confianca_db(
     return 10 * math.log10(nu / qui2(1 - alfa / 2)), 10 * math.log10(nu / qui2(alfa / 2))
 
 
+def intervalo_do_multitaper(espectro: api.Espectro, confianca: float = 0.95) -> tuple[float, float]:
+    """O intervalo (dB) do bin típico de um multitaper: os pesos mudam de bin para bin, e vale a mediana dos graus."""
+    assert espectro.graus_por_bin is not None
+    return intervalo_de_confianca_db(0, confianca, graus=float(np.median(espectro.graus_por_bin)))
+
+
 def intervalo_do_welch(espectro: api.Espectro, confianca: float = 0.95) -> tuple[float, float]:
     """O intervalo de confiança (dB) de cada bin de um espectro do Welch do motor: a janela, o segmento e o passo
     dele (a sobreposição), com os graus de liberdade de ``api.graus_de_liberdade_do_welch``. Vale para um bin de

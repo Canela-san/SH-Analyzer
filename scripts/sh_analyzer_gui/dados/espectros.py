@@ -56,7 +56,7 @@ def _o_mesmo(texto: str) -> str:
     return texto
 
 
-METODOS = ("welch", "fft")
+METODOS = ("welch", "fft", "multitaper", "zoom")
 ESCALAS = ("db", "rms", "dbc")
 TRECHOS = ("janela", "cursores", "captura")
 MODOS = ("tom", "ruido")
@@ -116,6 +116,8 @@ class OpcoesDoEspectro:
     diferenca: bool = False  # os outros traços menos o primeiro, em dB (comparar capturas)
     faixas_cenelec: bool = False  # marca as faixas A a D da EN 50065-1 (só no desenho)
     faixa_da_sonda: bool = True  # sombreia a faixa válida do perfil de cada traço com a sonda (idem)
+    nw: float = api.NW_PADRAO  # o multitaper: a meia largura do patamar, em bins
+    zoom_hz: tuple[float, float] | None = None  # a faixa do zoom (a que estava à vista quando ele foi escolhido)
 
     def __post_init__(self) -> None:
         for nome, aceitos in (("metodo", METODOS), ("escala", ESCALAS), ("trecho", TRECHOS), ("modo", MODOS)):
@@ -130,6 +132,7 @@ class OpcoesDoEspectro:
         if self.janela not in JANELAS:
             raise OpcoesInvalidas(f"janela inválida: {self.janela!r} (use {', '.join(n for n in JANELAS if n)})")
         self._conferir_os_ciclos_e_a_vista()
+        self._conferir_o_multitaper_e_o_zoom()
 
     def _conferir_a_resolucao_e_os_picos(self) -> None:
         if not (
@@ -147,6 +150,17 @@ class OpcoesDoEspectro:
         if self.vista_de_tempo is not None and not isinstance(self.vista_de_tempo, str):
             raise OpcoesInvalidas(f"vista de tempo inválida: {self.vista_de_tempo!r}")
 
+    def _conferir_o_multitaper_e_o_zoom(self) -> None:
+        if isinstance(self.nw, bool) or not isinstance(self.nw, (int, float)) or not 1 <= self.nw <= 32:
+            raise OpcoesInvalidas(f"NW inválido: {self.nw!r} (de 1 a 32)")
+        if self.zoom_hz is not None:
+            object.__setattr__(self, "zoom_hz", tuple(self.zoom_hz))  # o projeto guarda uma lista
+            de, ate = self.zoom_hz if len(self.zoom_hz) == 2 else (math.nan, math.nan)
+            if not (math.isfinite(de) and math.isfinite(ate) and 0 <= de < ate):
+                raise OpcoesInvalidas(f"faixa do zoom inválida: {self.zoom_hz!r} (o começo antes do fim, em Hz)")
+        elif self.metodo == "zoom":
+            raise OpcoesInvalidas("o zoom precisa de uma faixa de frequência")
+
     def com(self, **mudancas) -> OpcoesDoEspectro:
         return replace(self, **mudancas)
 
@@ -158,6 +172,8 @@ class OpcoesDoEspectro:
             modo=self.modo,
             resolucao_hz=float(self.resolucao_hz),
             n_ciclos=self.ciclos if self.metodo == "fft" else None,
+            nw=float(self.nw),
+            faixa_hz=self.zoom_hz if self.metodo == "zoom" else None,
         )
 
     def para_dict(self) -> dict:
@@ -167,6 +183,10 @@ class OpcoesDoEspectro:
                 del dados[nome]
         if dados["faixa_da_sonda"]:  # só quando escondida: um projeto com ela à mostra abre na v1.1.1
             del dados["faixa_da_sonda"]
+        if dados["nw"] == api.NW_PADRAO:  # estes dois, só quando usados: um projeto sem eles abre na v1.4.1
+            del dados["nw"]
+        if dados["zoom_hz"] is None:
+            del dados["zoom_hz"]
         return dados
 
     @classmethod
@@ -298,7 +318,7 @@ def espectro_do_trecho(
     """O espectro do traço no trecho (ver o começo do módulo). A FFT sincronizada num trecho sem a fundamental vira a
     FFT do trecho inteiro, sem sincronizar (com um aviso). Com trechos ruins, o Welch pula os segmentos deles, e a FFT usa
     a maior parte boa (com um aviso). Levanta ``api.ErroSHAN`` com o motivo, e :class:`AguardandoMaterializacao`."""
-    if parametros.metodo == "fft" and trecho.ruins_dentro:
+    if parametros.um_segmento and trecho.ruins_dentro:
         boa = trecho.maior_parte_boa()
         espectro = espectro_do_trecho(replace(boa, ruins=()), parametros, progresso=progresso, cancelado=cancelado)
         return replace(espectro, avisos=(*espectro.avisos, _aviso_da_parte_boa(boa, trecho)))
@@ -338,14 +358,17 @@ def _espectro_do_trecho(trecho: TrechoDoTraco, parametros: api.ParametrosEspectr
         raise api.ErroSHAN("o ganho do traço é zero")
     if n < 2:
         raise api.ErroSHAN(f"o trecho tem {n} amostra(s): aproxime menos o zoom ou afaste os cursores")
-    if parametros.metodo == "fft" and n > LIMITE_DA_FFT:
+    if parametros.faixa_hz is not None:  # um canal mais lento que os outros: a faixa dele vai até a Nyquist
+        de, ate = parametros.faixa_hz
+        parametros = replace(parametros, faixa_hz=(de, min(ate, canal.taxa_hz / 2)))
+    if parametros.um_segmento and n > LIMITE_DA_FFT:
         raise api.ErroSHAN(
             f"a FFT de {n} amostras não cabe na memória (até {LIMITE_DA_FFT}): use o Welch ou um trecho menor"
         )
     a, b = trecho.inicio, trecho.fim
     opcoes = {"progresso": progresso, "cancelado": cancelado, "ignorar": trecho.ruins_dentro}
     if trecho.cadeia.vazia:
-        if parametros.metodo == "welch":
+        if not parametros.um_segmento:
             esp = api.espectro(canal.amostras[a:b], canal.taxa_hz, parametros, **opcoes)
             return _subir(esp, canal.escala * trecho.ganho)
         return api.espectro(
@@ -381,8 +404,14 @@ def marcas(espectro: api.Espectro, n_picos: int, harmonicos: bool, ordem_maxima:
     piso = espectro.piso(CORTE_DOS_PICOS) if nyquist > CORTE_DOS_PICOS else espectro.piso(0.0)
     achados: tuple[api.Pico, ...] = ()
     if n_picos and math.isfinite(piso) and nyquist > CORTE_DOS_PICOS:
+        # No zoom, os tons separados são os que o trecho separa, por perto que estejam.
+        perto = 3 * espectro.taxa_hz / espectro.n_amostras if espectro.parametros.metodo == "zoom" else None
         achados = api.picos(
-            espectro, piso + ACIMA_DO_PISO_DB, maximo=n_picos, proeminencia_db=PROEMINENCIA_DOS_PICOS_DB
+            espectro,
+            piso + ACIMA_DO_PISO_DB,
+            maximo=n_picos,
+            proeminencia_db=PROEMINENCIA_DOS_PICOS_DB,
+            **({} if perto is None else {"distancia_minima_hz": perto}),
         )
     f0 = espectro.f0_hz
     frequencias = tuple(h * f0 for h in range(2, ordem_maxima + 1) if h * f0 < nyquist) if harmonicos and f0 else ()

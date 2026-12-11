@@ -201,7 +201,7 @@ def test_trocar_o_metodo_e_o_trecho_deixa_a_vista_e_a_escala_reajusta_o_y(janela
     vb.setXRange(8_000, 10_000, padding=0)
     vb.setYRange(-80, -10, padding=0)
     antes = vb.viewRange()
-    recalcular(qtbot, espectro, lambda: espectro.metodo.botao(METODOS.index("welch")).click())
+    recalcular(qtbot, espectro, lambda: espectro.metodo.escolher(METODOS.index("welch")))
     assert espectro.opcoes.metodo == "welch"
     assert vb.viewRange()[0] == pytest.approx(antes[0]) and vb.viewRange()[1] == pytest.approx(antes[1])
     recalcular(qtbot, espectro, lambda: espectro.trecho.botao(2).click())  # a captura inteira

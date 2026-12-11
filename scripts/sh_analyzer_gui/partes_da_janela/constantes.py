@@ -12,7 +12,7 @@ from shiboken6 import isValid
 
 from ..dados.tipos_de_vista import GruposDoMenu
 
-ANALISES_DO_MENU = GruposDoMenu(("perfis_de_sonda", "aliasing", "alinhar"))
+ANALISES_DO_MENU = GruposDoMenu(("perfis_de_sonda", "aliasing", "alinhar", "medir_tons"))
 """O menu "Análises" do canto das abas, em grupos (a frequência; as análises da Fase 7; as ferramentas)."""
 
 log = logging.getLogger("sh_analyzer_gui.janela")

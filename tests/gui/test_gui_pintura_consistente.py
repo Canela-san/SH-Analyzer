@@ -204,7 +204,7 @@ def gestos_do_espectro(tempo, espectro, rng: random.Random):
         ),
         "ajustar": espectro.acao_ajustar.trigger,
         "log": espectro.log.trigger,
-        "método": lambda: espectro.metodo.botao(rng.randrange(2)).click(),
+        "método": lambda: espectro.metodo.escolher(rng.randrange(2)),
         "valores": valores,
         # A janela do tempo muda o trecho: o espectro novo tem outro número de bins e outro espaçamento.
         "janela do tempo": gestos["x digitado"],

@@ -11,6 +11,7 @@ from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
+    QComboBox,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -318,6 +319,28 @@ class Segmentado(QWidget):
         b = self._grupo.button(indice)
         b.setEnabled(habilitado)
         b.setToolTip(dica)
+
+
+class Suspenso(QComboBox):
+    """O :class:`Segmentado` num menu: as mesmas chamadas, no espaço da opção mais larga. Para quatro opções ou mais numa barra
+    estreita. ``dicas``: a de cada opção, na lista aberta."""
+
+    escolhaMudou = Signal(int)
+
+    def __init__(self, opcoes: list[str], dicas: list[str] | None = None, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.addItems(opcoes)
+        for i, dica in enumerate(dicas or []):
+            self.setItemData(i, dica, Qt.ItemDataRole.ToolTipRole)
+        self.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        self.currentIndexChanged.connect(self.escolhaMudou)
+
+    @property
+    def escolhida(self) -> int:
+        return self.currentIndex()
+
+    def escolher(self, indice: int) -> None:
+        self.setCurrentIndex(indice)
 
 
 class Interruptor(QCheckBox):

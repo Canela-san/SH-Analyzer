@@ -18,10 +18,10 @@ from test_gui_vistas_de_analise import ESPERA_MS, abrir, janela  # noqa: E402,F4
 
 FS = FS_TOTAL_2CH / 2
 DURACAO_S = 3.0
-AFUNDAMENTO = (0.3, 0.4)
-INICIO_DAS_JANELAS = 1 / 60
-"""As janelas de 12 ciclos (0,2 s) começam no primeiro cruzamento subindo depois do começo (o da amostra 0 não
-conta): o surto ocupa uma janela inteira, e o afundamento fica dentro da segunda."""
+AFUNDAMENTO = (0.25, 0.35)
+INICIO_DAS_JANELAS = 0.0
+"""As janelas de 12 ciclos (0,2 s) começam no primeiro cruzamento subindo, o do começo da captura (o transitório do filtro
+já não o esconde): o surto ocupa uma janela inteira, e o afundamento fica dentro da segunda."""
 SURTO = (INICIO_DAS_JANELAS + 0.8, INICIO_DAS_JANELAS + 1.0)
 CORTE_HZ = 2_000.0
 

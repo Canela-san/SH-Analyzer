@@ -216,6 +216,7 @@ def test_as_bordas_do_filtro_nao_deslocam_a_fundamental(duracao_s, f1_mhz, falso
         assert np.ptp(desvio) < 1e-4 and np.abs(desvio).max() < 5e-3
         assert len(cruzamentos) == math.floor((w[-1]) / (2 * np.pi)) - math.ceil(fase / (2 * np.pi)) + 1
         e = api.espectro(sinal, fs, api.ParametrosEspectro("fft"))
+        assert e.n_ciclos is not None
         assert 10 ** (e.db[2 * e.n_ciclos] / 20) < falso  # nenhum 2º harmônico, que o sinal não tem
 
 

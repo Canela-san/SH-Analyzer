@@ -304,6 +304,39 @@ grade de cada um); o primeiro é o zero, e o rótulo do eixo diz para quem. **CE
 sonda** (no Exibir) a esconde, para ver as bordas sem o sombreado. O espectro começa no primeiro bin acima de 0 Hz:
 a conta tira a média antes da FFT, e o 0 Hz não mede o DC.
 
+### Qual método usar
+
+| Método | Quando usar | O que custa |
+| --- | --- | --- |
+| **FFT** | os harmônicos e os tons estáveis; é o padrão | o trecho inteiro na memória (até 16 M amostras) |
+| **Welch** | o ruído e os supraharmônicos largos, com um trecho longo para a média | o mais barato: lê aos pedaços |
+| **Multitaper** | o ruído num trecho **curto**, em que o Welch teria poucos segmentos | 7 FFTs por segmento, e cada tom vira um patamar de ±4 bins |
+| **Zoom** | a frequência e o nível de um tom, ou a forma de uma emissão estreita | ~4 s para 16 M amostras |
+
+**O multitaper** vê o mesmo segmento por várias janelas ortogonais (as de Slepian) e faz a média delas, com pesos que tiram
+da conta as janelas em que a rede vaza. A linha embaixo do gráfico diz a largura do patamar e o intervalo de confiança; o
+**NW**, no Inspetor, troca variância por largura. **O zoom** calcula só a faixa que estava à vista quando você o escolheu,
+numa grade bem mais fina que a da FFT; o botão com a faixa, ao lado, a refaz com a que está à vista agora. Ele não separa
+mais que a FFT do mesmo trecho: só deixa de perder nível quando o tom cai entre dois bins.
+
+A **coerência e a função de transferência H₁** entre dois canais ficam na vista de [transferência](#transferencia).
+
+## Medir os tons {#tons}
+
+"Medir os tons…" (no menu das análises e na paleta) dá a frequência, o RMS e a fase de cada tom da faixa à vista no
+espectro, no mesmo trecho dele, com a incerteza. Mude a faixa, o traço ou os cursores, e a tabela se refaz.
+
+| Método | Quando usar | O que custa |
+| --- | --- | --- |
+| **DFT interpolada** | o padrão: tons separados por mais de ~4/T (T é a duração do trecho) | uma FFT |
+| **Goertzel** | você já sabe as frequências e quer só o nível e a fase nelas | uma passada por frequência |
+| **ESPRIT** | dois tons **mais próximos** do que a FFT separa, com pouco ruído | menos de 1 s numa faixa estreita |
+| **MUSIC** | o mesmo, para conferir o ESPRIT por outro caminho | menos de 1 s numa faixa estreita |
+
+Nos tons próximos, use uma faixa estreita (algumas centenas de Hz) e, se souber, diga **Quantos** são. "Automático" conta os
+que passam do ruído. A fase é a do começo do trecho, no referencial seno. O ± da frequência inclui o relógio da placa
+(±50 ppm, 1 Hz em 20 kHz), que costuma ser muito maior que o do ruído.
+
 ## As bandas IEC {#bandas}
 
 As bandas de 200 Hz de 2 a 150 kHz (IEC 61000-4-7, anexo B) ao longo do tempo, num mapa ligado ao tempo, e a tabela

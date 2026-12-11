@@ -1131,6 +1131,15 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   - o **ESPRIT e o MUSIC** para tons próximos;
   - a **coerência e a função de transferência H1** entre canais.
 - **Pronto quando.** Cada método com o teste e a seção no guia (quando usar e o que custa).
+- **Feito em 10/12/2026.** Na `api`, o `"multitaper"` e o `"zoom"` como métodos do `espectro`, e `medir_tons` com a DFT
+  interpolada, o Goertzel, o ESPRIT e o MUSIC (`supraharmonicos/tons.py`); na interface, os dois métodos na barra do espectro
+  e o diálogo "Medir os tons…", com a incerteza de cada número. Os testes, contra sinais sintéticos (`test_tons.py`):
+  - a DFT interpolada acerta a frequência em 0,1 mHz a 0,4 mHz num trecho de 1 s, com a rede de 127 V junto;
+  - o ESPRIT e o MUSIC separam dois tons a 3 Hz num trecho de 0,2 s (a Hann só separa a partir de ~15 Hz), com erro de
+    0,05 Hz, e não acham nenhum tom em 10 trechos só de ruído;
+  - em 20 ms de ruído, o desvio do multitaper é menos de 0,6 vez o do Welch.
+  **O achado do caminho:** com pesos iguais, as janelas de ordem alta do multitaper deixavam 0,24 V da rede em 20 kHz. Os
+  pesos adaptativos de Thomson (1982) tiram isso. A H₁ e a coerência já existiam na vista de transferência.
 
 **CIE-05 — Seguir a frequência de chaveamento** · P2 · M
 - **Como.** Extrair a crista do espectrograma (o caminho de máximo com restrição de continuidade) para seguir a

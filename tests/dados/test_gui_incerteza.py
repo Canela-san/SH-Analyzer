@@ -80,6 +80,7 @@ def test_o_passa_altas_leva_o_offset_do_conversor(captura):
 def test_o_nivel_de_um_tom_no_espectro_cabe_no_mais_ou_menos(captura):
     """O tom de 0,1 V de pico a 9 103 Hz, fora do centro do bin: o nível lido mais a incerteza contém o certo."""
     medida, _ = inc.cadeia_de_medida(captura, 0, VAZIA, None)
+    assert medida is not None
     certo = 0.1 / math.sqrt(2)
     for parametros in (
         api.ParametrosEspectro(metodo="welch", resolucao_hz=10.0),
@@ -96,6 +97,7 @@ def test_o_nivel_de_um_tom_no_espectro_cabe_no_mais_ou_menos(captura):
 
 def test_o_rms_das_bandas_tem_um_orcamento_por_banda(captura):
     medida, _ = inc.cadeia_de_medida(captura, 0, VAZIA, None)
+    assert medida is not None
     bandas = api.bandas_iec(
         api.sinal_do_canal(captura, 0), FS, api.ParametrosBandasIEC(freq_min=2_000, freq_max=20_000)
     )

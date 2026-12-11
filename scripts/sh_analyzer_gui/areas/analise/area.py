@@ -52,6 +52,8 @@ from .inspetor import TEXTOS_DA_INTEGRIDADE, Inspetor
 from .janela_da_vista import AvisoDaVistaSolta, JanelaDaVista
 from .ligacao_dos_eixos import LigacaoDosEixos
 from .medidas import TabelaDeMedidas
+from .medir_tons import DialogoDosTons
+from .vista_base import VistaBase
 from .vista_espectro import VistaDeEspectro
 
 # As classes das vistas vêm do registro (dados/tipos_de_vista.py); estes imports só as carregam na partida, como antes
@@ -121,6 +123,7 @@ class AreaDeAnalise(QObject):
         inspetor.do_caderno.abrirPedido.connect(self.abrir_no_editor)
         inspetor.do_traco.alinharPedido.connect(self.alinhar)
         self.dialogo_de_alinhar: DialogoDeAlinhar | None = None
+        self.dialogo_dos_tons: DialogoDosTons | None = None
         self.abrir_url = QDesktopServices.openUrl  # os testes trocam por um que não abre nada
         aparencia().mudou.connect(self._estado_da_ativa)  # a taxa e a duração, com o separador de agora
         abas.abaMovida.connect(self._aba_movida)
@@ -204,6 +207,23 @@ class AreaDeAnalise(QObject):
         dialogo.accepted.connect(lambda: self._aplicar_o_alinhamento(dialogo))
         self.dialogo_de_alinhar = dialogo
         dialogo.open()
+        return dialogo
+
+    def medir_tons(self) -> DialogoDosTons | None:
+        """O diálogo que mede os tons da faixa à vista no espectro (o aberto, ou o primeiro do projeto); sem um espectro, um
+        aviso diz o que fazer. Segue o trecho da vista."""
+        widgets = [self.abas.currentWidget()] + [self.abas.widget(i) for i in range(self.abas.count())]
+        widget = next((w for w in widgets if isinstance(w, VistaDeEspectro)), None)
+        if widget is None:
+            Toast.mostrar(self.janela, self.tr("Abra primeiro o espectro do traço: os tons são medidos nele."), "info")
+            return None
+        if self.dialogo_dos_tons is not None and isValid(self.dialogo_dos_tons):
+            self.dialogo_dos_tons.close()
+        dialogo = DialogoDosTons(widget._trechos, widget.faixa_a_vista(), widget.tarefas, self.janela)
+        dialogo.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        widget.calculado.connect(dialogo.pedir)
+        self.dialogo_dos_tons = dialogo
+        dialogo.show()
         return dialogo
 
     def _fonte_presente(self, fonte_id: str) -> bool:
@@ -624,10 +644,10 @@ class AreaDeAnalise(QObject):
         """O ± ligado ou desligado: as vistas com tabela própria a reescrevem, e a de frequência aberta manda de novo as
         medidas dos cursores (as de uma vista de tempo, a tabela já reescreveu)."""
         for i in range(self.abas.count()):
-            if getattr(widget := self.abas.widget(i), "vista", None) is not None:
+            if isinstance(widget := self.abas.widget(i), VistaBase):
                 widget.incerteza_mudou()
-        if self.tabela_de_medidas.da_vista is not None and self.abas.currentWidget() is not None:
-            self.abas.currentWidget().emitir_regiao()
+        if self.tabela_de_medidas.da_vista is not None and isinstance(aberta := self.abas.currentWidget(), VistaBase):
+            aberta.emitir_regiao()
 
     def _sem_regiao(self) -> None:
         if self.sender() is self.abas.currentWidget() and isValid(self.tabela_de_medidas):

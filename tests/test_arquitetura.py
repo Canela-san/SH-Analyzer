@@ -42,6 +42,7 @@ CAMADAS = {
     "referencia": 1,
     "osciloscopio": 1,
     "harmonicos": 1,
+    "tons": 1,
     "bandas_iec": 1,
     "fase_quadrada": 1,
     "perfil_complexo": 1,

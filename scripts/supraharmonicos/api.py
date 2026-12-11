@@ -32,7 +32,7 @@ a correção de sonda (``aplicar_correcao_sonda``) e a carga de um perfil escolh
 
 Depende de: ``amostras``, ``bandas_iec``, ``cabecalho``, ``canais``, ``constantes``, ``contexto``, ``erros``,
 ``espectro``, ``filtros``, ``fundamental``, ``harmonicos``, ``hdf5``, ``incerteza``, ``metricas_captura``, ``recorte``,
-``sinal_em_blocos``, ``sinteticos``, ``sonda``.
+``sinal_em_blocos``, ``sinteticos``, ``sonda``, ``tons``.
 """
 
 from __future__ import annotations
@@ -62,6 +62,7 @@ from . import importacao as importacao
 from . import incerteza as incerteza
 from . import metricas_captura as metricas_captura
 from . import sinteticos as sinteticos
+from . import tons as tons
 from . import trechos_ruins as trechos_ruins
 from .amostras import carregar_amostras_bin, carregar_colunas_csv, converter_para_tensao, tensao_em_blocos
 from .bandas_iec import (
@@ -106,18 +107,23 @@ from .decimacao import FATOR_MAXIMO, faixa_util_hz, quadros_reduzidos
 from .erros import Cancelado as Cancelado  # a interface importa daqui
 from .erros import ErroSHAN
 from .espectro import (
+    NW_PADRAO,
     agrupar_em_bandas,
     calcular_espectro,
     calcular_espectro_welch,
     calcular_espectrograma,
+    calcular_multitaper,
+    calcular_zoom,
     enbw_bins,
     encontrar_picos_espectro,
     resolver_nome_janela,
+    rotulo_dos_tapers,
     rotulo_janela_completo,
     tamanho_segmento_welch,
 )
 from .espectro import graus_de_liberdade_do_welch as graus_de_liberdade_do_welch  # o intervalo do Welch na interface
 from .espectro import obter_janela as obter_janela
+from .espectro import quantos_tapers as quantos_tapers
 from .filtros import TipoDoSciPy, aplicar_filtro_digital, projetar_filtro_sos
 from .fundamental import AMOSTRAS_DA_FFT_UNICA, cruzamentos_da_fundamental, recortar_ciclos_inteiros
 from .fundamental import SEM_CICLOS as SEM_CICLOS  # a interface reescreve as mensagens sem a f₁ (UX-01)
@@ -1396,7 +1402,7 @@ def aquecer() -> None:
 # ---------------------------------------------------------------------------
 
 KAISER_BETA_PADRAO = 8.6  # o padrão do --kaiser-beta
-METODOS_DO_ESPECTRO = ("fft", "welch")
+METODOS_DO_ESPECTRO = ("fft", "welch", "multitaper", "zoom")
 MODOS_DO_ESPECTRO = ("tom", "ruido")
 ESCALAS_DO_ESPECTRO = ("db", "linear", "rms", "dbc")
 ORDEM_MAXIMA_IEC = 40  # a IEC 61000-4-7 define o THD até a ordem 40
@@ -1426,14 +1432,18 @@ def _validar_taxa(taxa_hz: float) -> None:
 class ParametrosEspectro:
     """Como calcular um espectro (os padrões são os do ``adc_tool``).
 
-    * ``metodo``: ``"welch"`` (a média de segmentos: o ruído e os supraharmônicos, ``--welch``) ou ``"fft"`` (um
-      segmento só, ``--fft``);
+    * ``metodo``: ``"welch"`` (a média de segmentos: o ruído e os supraharmônicos, ``--welch``), ``"fft"`` (um
+      segmento só, ``--fft``), ``"multitaper"`` (a média de várias janelas do mesmo segmento: o ruído num trecho curto)
+      ou ``"zoom"`` (uma faixa do segmento só, numa grade fina);
     * ``janela``: o nome (``retangular``, ``hann``, ``blackmanharris``, ``flattop``, ``kaiser``); None é a padrão do
       método: a retangular na FFT sincronizada (os harmônicos caem exatamente nos bins), a Hann no Welch e na FFT sem
       sincronizar;
     * ``modo``: ``"tom"`` (a amplitude de pico corrigida pelo ganho coerente da janela, em dB re 1 unidade) ou
       ``"ruido"`` (a densidade espectral de potência, em dB re unidade²/Hz), o ``--modo-espectro``;
-    * ``resolucao_hz`` e ``sobreposicao``: o segmento do Welch (``--resolucao-welch``, ``--sobreposicao-welch``);
+    * ``resolucao_hz`` e ``sobreposicao``: o segmento do Welch (``--resolucao-welch``, ``--sobreposicao-welch``); o
+      multitaper usa a mesma resolução, com segmentos sem sobreposição;
+    * ``nw``: a meia largura, em bins, do patamar do multitaper (``2·NW − 1`` janelas); ele não usa ``janela``;
+    * ``faixa_hz``: o começo e o fim da faixa do zoom;
     * ``sincronizar``: a FFT recorta o trecho num número inteiro de ciclos da fundamental, alinhado ao primeiro
       cruzamento por zero (o ``--fft`` da CLI faz sempre assim); ``n_ciclos`` limita aos N primeiros (None: todos);
       a fundamental é buscada entre ``freq_min_fundamental`` e ``freq_max_fundamental``;
@@ -1450,10 +1460,17 @@ class ParametrosEspectro:
     freq_min_fundamental: float = FREQ_MIN_FUNDAMENTAL
     freq_max_fundamental: float = FREQ_MAX_FUNDAMENTAL
     largura_bandas_hz: float | None = None
+    nw: float = NW_PADRAO
+    faixa_hz: tuple[float, float] | None = None
 
     @property
     def sincronizada(self) -> bool:
         return self.metodo == "fft" and self.sincronizar
+
+    @property
+    def um_segmento(self) -> bool:
+        """O trecho inteiro vai para a memória, sem média (a FFT e o zoom)."""
+        return self.metodo in ("fft", "zoom")
 
     @property
     def janela_canonica(self) -> str:
@@ -1473,18 +1490,35 @@ class ParametrosEspectro:
                 f"amostras a {taxa_hz:g} Hz: use uma resolução menor."
             )
 
+    def _validar_o_zoom(self, taxa_hz: float) -> None:
+        if self.faixa_hz is None:
+            raise ErroSHAN("o zoom precisa da faixa de frequência (faixa_hz).")
+        de, ate = self.faixa_hz
+        if not 0 <= de < ate <= taxa_hz / 2:
+            raise ErroSHAN(
+                f"a faixa do zoom precisa estar entre 0 e a Nyquist ({taxa_hz / 2:g} Hz), com o começo antes do fim "
+                f"(recebido {de:g} a {ate:g} Hz)."
+            )
+        if self.largura_bandas_hz is not None:
+            raise ErroSHAN("o zoom não soma em bandas: use o Welch.")
+
     def validar(self, taxa_hz: float) -> None:
         """Confere os parâmetros para um sinal amostrado a ``taxa_hz``; levanta ``ErroSHAN`` com o motivo."""
         _validar_taxa(taxa_hz)
         if self.metodo not in METODOS_DO_ESPECTRO:
-            raise ErroSHAN(f"método de espectro desconhecido: {self.metodo!r} (use 'fft' ou 'welch').")
+            aceitos = ", ".join(repr(m) for m in METODOS_DO_ESPECTRO)
+            raise ErroSHAN(f"método de espectro desconhecido: {self.metodo!r} (use {aceitos}).")
         if self.modo not in MODOS_DO_ESPECTRO:
             raise ErroSHAN(f"modo de espectro desconhecido: {self.modo!r} (use 'tom' ou 'ruido').")
         janela = self.janela_canonica
         if janela == "kaiser" and not (math.isfinite(self.kaiser_beta) and self.kaiser_beta >= 0):
             raise ErroSHAN(f"o beta da janela Kaiser precisa ser >= 0 (recebido {self.kaiser_beta:g}).")
-        if self.metodo == "welch":
+        if self.metodo in ("welch", "multitaper"):
             self._validar_o_welch(taxa_hz)
+        if self.metodo == "multitaper" and not 1 <= self.nw <= 32:
+            raise ErroSHAN(f"o NW do multitaper vai de 1 a 32 (recebido {self.nw:g}).")
+        if self.metodo == "zoom":
+            self._validar_o_zoom(taxa_hz)
         if self.sincronizada:
             _validar_fundamental(self.freq_min_fundamental, self.freq_max_fundamental)
             if self.n_ciclos is not None and self.n_ciclos < 1:
@@ -1515,6 +1549,7 @@ class Espectro:
     centros_bandas_hz: np.ndarray | None = None  # com ``largura_bandas_hz``: os centros das bandas
     db_bandas: np.ndarray | None = None  # e o nível RMS de cada uma, em dB re 1 unidade
     avisos: tuple[Aviso, ...] = ()
+    graus_por_bin: np.ndarray | None = None  # no multitaper, os graus de liberdade de cada bin (os pesos mudam com ele)
 
     @property
     def resolucao_hz(self) -> float:
@@ -1559,7 +1594,8 @@ class Espectro:
             if not tom:
                 raise ErroSHAN("o valor RMS por bin só existe no modo tom (no modo ruído, cada bin é uma densidade).")
             rms = 10.0 ** (self.db / 20.0) / math.sqrt(2.0)
-            rms[0] *= math.sqrt(2.0)
+            if self.freqs_hz[0] <= 0:
+                rms[0] *= math.sqrt(2.0)
             return rms
         if referencia_hz is None:
             referencia_hz = self.f0_hz
@@ -1568,6 +1604,14 @@ class Espectro:
         else:
             referencia = self.nivel_em(referencia_hz)
         return self.db - referencia
+
+
+def _na_memoria(sinal: SinalEmBlocos) -> np.ndarray:
+    if len(sinal) > AMOSTRAS_DA_FFT_UNICA:
+        raise ErroSHAN(
+            f"a FFT de {len(sinal)} amostras não cabe na memória (até {AMOSTRAS_DA_FFT_UNICA}): use o Welch ou um trecho menor"
+        )
+    return np.asarray(sinal)
 
 
 def espectro(
@@ -1582,7 +1626,7 @@ def espectro(
     """O espectro de ``sinal`` (na unidade física, amostrado a ``taxa_hz``), pelas contas do ``adc_tool --fft`` e
     ``--welch`` (``espectro.calcular_espectro``, ``calcular_espectro_welch``).
 
-    O Welch lê o sinal um lote de segmentos por vez: ``sinal`` pode ser um memmap de uma captura inteira ou um
+    O Welch e o multitaper leem o sinal um lote de segmentos por vez: ``sinal`` pode ser um memmap de uma captura inteira ou um
     ``SinalEmBlocos`` (:func:`sinal_do_canal_em_blocos`), com ``progresso`` e ``cancelado``. A FFT é um segmento só, e
     o trecho inteiro vai para a memória: de um ``SinalEmBlocos`` longo, a sincronizada usa os primeiros ciclos que
     cabem (``fundamental.AMOSTRAS_DA_FFT_UNICA``), com um aviso. Levanta ``ErroSHAN``
@@ -1592,64 +1636,76 @@ def espectro(
     média. A FFT é um segmento só, e quem a chama escolhe uma parte sem eles."""
     p = parametros
     p.validar(taxa_hz)
-    if ignorar and p.metodo == "fft":
+    if ignorar and p.um_segmento:
         raise ErroSHAN("a FFT é um segmento só, e não tem como pular um trecho: escolha uma parte sem os ruins.")
+    andar: dict[str, Any] = {"progresso": progresso, "cancelado": cancelado, "ignorar": ignorar}
+    with capturar_avisos() as avisos:
+        if p.um_segmento:
+            e = _espectro_de_um_segmento(sinal, taxa_hz, p)
+        elif p.metodo == "multitaper":
+            e = _espectro_do_multitaper(sinal, taxa_hz, p, andar)
+        else:
+            e = _espectro_do_welch(sinal, taxa_hz, p, andar)
+        if p.largura_bandas_hz is not None and e.centros_bandas_hz is None:
+            centros, db = agrupar_em_bandas(e.freqs_hz, e.db, p.largura_bandas_hz, p.modo, enbw=e.enbw_bins)
+            e = replace(e, centros_bandas_hz=centros, db_bandas=db)
+    return replace(e, avisos=tuple(avisos))
+
+
+def _espectro_do_welch(sinal, taxa_hz: float, p: ParametrosEspectro, andar: dict[str, Any]) -> Espectro:
+    janela = p.janela_canonica
+    freqs, db, n_segmentos = calcular_espectro_welch(
+        sinal, taxa_hz, janela, p.kaiser_beta, p.resolucao_hz, p.sobreposicao, p.modo, **andar
+    )
+    enbw = enbw_bins(janela, tamanho_segmento_welch(taxa_hz, p.resolucao_hz), p.kaiser_beta)
+    rotulo = rotulo_janela_completo(janela, p.kaiser_beta)
+    return Espectro(freqs, db, p, float(taxa_hz), janela, rotulo, len(sinal), 0, n_segmentos, enbw)
+
+
+def _espectro_do_multitaper(sinal, taxa_hz: float, p: ParametrosEspectro, andar: dict[str, Any]) -> Espectro:
+    m = calcular_multitaper(sinal, taxa_hz, p.nw, p.resolucao_hz, **andar)
+    centros = bandas = None
+    if p.largura_bandas_hz is not None:  # pela densidade: a largura equivalente muda com os pesos de cada bin
+        centros, bandas = agrupar_em_bandas(m.freqs, m.em_db("ruido"), p.largura_bandas_hz, "ruido")
+    enbw = float(np.median(m.tom[1:-1])) / 2 / float(m.freqs[1])
+    return Espectro(
+        m.freqs,
+        m.em_db(p.modo),
+        p,
+        float(taxa_hz),
+        f"dpss:{p.nw:g}",
+        rotulo_dos_tapers(p.nw),
+        len(sinal),
+        0,
+        m.segmentos,
+        enbw,
+        centros_bandas_hz=centros,
+        db_bandas=bandas,
+        graus_por_bin=m.graus,
+    )
+
+
+def _espectro_de_um_segmento(sinal, taxa_hz: float, p: ParametrosEspectro) -> Espectro:
+    """A FFT (sincronizada ou do trecho inteiro) e o zoom."""
     janela = p.janela_canonica
     f0 = n_ciclos = None
     inicio = 0
-    with capturar_avisos() as avisos:
-        if p.metodo == "fft":
-            trecho = _sinal_float(sinal)
-            if p.sincronizar:
-                trecho, inicio, _, f0, n_ciclos = recortar_ciclos_inteiros(
-                    trecho, taxa_hz, p.freq_min_fundamental, p.freq_max_fundamental, p.n_ciclos
-                )
-            elif isinstance(trecho, SinalEmBlocos):
-                if len(trecho) > AMOSTRAS_DA_FFT_UNICA:
-                    raise ErroSHAN(
-                        f"a FFT de {len(trecho)} amostras não cabe na memória (até {AMOSTRAS_DA_FFT_UNICA}): use o "
-                        "Welch ou um trecho menor"
-                    )
-                trecho = np.asarray(trecho)
-            if len(trecho) < 2:
-                raise ErroSHAN(f"a FFT precisa de pelo menos 2 amostras (o trecho tem {len(trecho)}).")
-            freqs, db = calcular_espectro(trecho, taxa_hz, janela, p.kaiser_beta, p.modo)
-            n_amostras, n_segmentos, n_janela = len(trecho), 1, len(trecho)
-        else:
-            freqs, db, n_segmentos = calcular_espectro_welch(
-                sinal,
-                taxa_hz,
-                janela,
-                p.kaiser_beta,
-                p.resolucao_hz,
-                p.sobreposicao,
-                p.modo,
-                progresso=progresso,
-                cancelado=cancelado,
-                ignorar=ignorar,
-            )
-            n_amostras, n_janela = len(sinal), tamanho_segmento_welch(taxa_hz, p.resolucao_hz)
-        enbw = enbw_bins(janela, n_janela, p.kaiser_beta)
-        centros = db_bandas = None
-        if p.largura_bandas_hz is not None:
-            centros, db_bandas = agrupar_em_bandas(freqs, db, p.largura_bandas_hz, p.modo, enbw=enbw)
-    return Espectro(
-        freqs,
-        db,
-        p,
-        float(taxa_hz),
-        janela,
-        rotulo_janela_completo(janela, p.kaiser_beta),
-        n_amostras,
-        inicio,
-        n_segmentos,
-        enbw,
-        f0,
-        n_ciclos,
-        centros,
-        db_bandas,
-        tuple(avisos),
-    )
+    trecho = _sinal_float(sinal)
+    if p.sincronizada:
+        trecho, inicio, _, f0, n_ciclos = recortar_ciclos_inteiros(
+            trecho, taxa_hz, p.freq_min_fundamental, p.freq_max_fundamental, p.n_ciclos
+        )
+    elif isinstance(trecho, SinalEmBlocos):
+        trecho = _na_memoria(trecho)
+    n = len(trecho)
+    if n < 2:
+        raise ErroSHAN(f"a FFT precisa de pelo menos 2 amostras (o trecho tem {n}).")
+    if p.metodo == "zoom" and p.faixa_hz is not None:
+        freqs, db = calcular_zoom(trecho, taxa_hz, janela, p.kaiser_beta, p.faixa_hz, p.modo)
+    else:
+        freqs, db = calcular_espectro(trecho, taxa_hz, janela, p.kaiser_beta, p.modo)
+    enbw, rotulo = enbw_bins(janela, n, p.kaiser_beta), rotulo_janela_completo(janela, p.kaiser_beta)
+    return Espectro(freqs, db, p, float(taxa_hz), janela, rotulo, n, inicio, 1, enbw, f0, n_ciclos)
 
 
 @dataclass(frozen=True)
@@ -1691,6 +1747,97 @@ def picos(
     if maximo is not None and len(achados) > maximo:
         achados = sorted(sorted(achados, key=lambda pico: -pico.db)[:maximo], key=lambda pico: pico.frequencia_hz)
     return tuple(achados)
+
+
+METODOS_DOS_TONS = ("interpolada", "goertzel", "esprit", "music")
+
+
+@dataclass(frozen=True)
+class ParametrosDosTons:
+    """Como medir os tons de uma faixa (``tons``): ``"interpolada"`` (o pico da FFT entre os bins), ``"esprit"`` e
+    ``"music"`` (os tons mais próximos que 1/T) procuram na ``faixa_hz``; ``"goertzel"`` mede as ``frequencias_hz`` dadas.
+    ``quantos``: None deixa o método decidir pelo ruído."""
+
+    metodo: str = "interpolada"
+    faixa_hz: tuple[float, float] | None = None
+    quantos: int | None = None
+    frequencias_hz: tuple[float, ...] = ()
+
+    def validar(self, taxa_hz: float) -> None:
+        _validar_taxa(taxa_hz)
+        if self.metodo not in METODOS_DOS_TONS:
+            aceitos = ", ".join(repr(m) for m in METODOS_DOS_TONS)
+            raise ErroSHAN(f"método dos tons desconhecido: {self.metodo!r} (use {aceitos}).")
+        nyquist = taxa_hz / 2
+        if self.metodo == "goertzel":
+            if not self.frequencias_hz:
+                raise ErroSHAN("o Goertzel mede as frequências que você der: diga ao menos uma.")
+            if not all(0 < f < nyquist for f in self.frequencias_hz):
+                raise ErroSHAN(f"as frequências do Goertzel precisam estar entre 0 e a Nyquist ({nyquist:g} Hz).")
+            return
+        if self.faixa_hz is None or not 0 <= self.faixa_hz[0] < self.faixa_hz[1] <= nyquist:
+            raise ErroSHAN(
+                f"a faixa dos tons precisa estar entre 0 e a Nyquist ({nyquist:g} Hz), com o começo antes do fim."
+            )
+        if self.quantos is not None and not 1 <= self.quantos <= tons.TONS_NO_MAXIMO:
+            raise ErroSHAN(f"o número de tons vai de 1 a {tons.TONS_NO_MAXIMO} (recebido {self.quantos}).")
+
+
+@dataclass(frozen=True, eq=False)
+class TonsMedidos:
+    """Os tons, em ordem de frequência; no MUSIC, também o pseudoespectro (dB, sem unidade física) na faixa. ``pisos_rms``: o
+    ruído por bin da Hann em volta de cada tom, e ``maior``, a frequência e o RMS da maior componente do trecho: com eles
+    saem as incertezas (``incerteza.CadeiaDeMedida.do_tom_ajustado``). O Goertzel de um sinal em blocos não os tem."""
+
+    tons: tuple[tons.TomMedido, ...]
+    parametros: ParametrosDosTons
+    taxa_hz: float
+    n_amostras: int
+    pisos_rms: tuple[float, ...] = ()
+    maior: tuple[float, float] | None = None
+    grade_hz: np.ndarray | None = None
+    pseudoespectro_db: np.ndarray | None = None
+
+
+def medir_tons(
+    sinal,
+    taxa_hz: float,
+    parametros: ParametrosDosTons,
+    *,
+    progresso: Progresso | None = None,
+    cancelado: Cancelar | None = None,
+) -> TonsMedidos:
+    """A frequência, o RMS e a fase (no começo do sinal) dos tons de uma faixa, sem o erro de um tom entre dois bins. O
+    trecho vai inteiro para a memória, menos no Goertzel."""
+    p = parametros
+    p.validar(taxa_hz)
+    andar = {"progresso": progresso, "cancelado": cancelado}
+    if p.metodo == "goertzel":
+        achados = tons.goertzel(sinal, taxa_hz, sorted(p.frequencias_hz), **andar)
+        pisos, maior = [], None
+        if isinstance(sinal, np.ndarray) and len(sinal) <= AMOSTRAS_DA_FFT_UNICA:
+            pisos, maior = tons.piso_e_maior(sinal, taxa_hz, sorted(p.frequencias_hz))
+        return TonsMedidos(tuple(achados), p, float(taxa_hz), len(sinal), tuple(pisos), maior)
+    assert p.faixa_hz is not None  # o validar conferiu
+    x = _sinal_float(sinal)
+    x = _na_memoria(x) if isinstance(x, SinalEmBlocos) else x
+    grade = pseudo = None
+    if p.metodo == "interpolada":
+        frequencias = tons.dft_interpolada(x, taxa_hz, p.faixa_hz, p.quantos)
+    else:
+        z, taxa_z, centro = tons.banda_base(x, taxa_hz, p.faixa_hz)
+        ocupacao = (p.faixa_hz[1] - p.faixa_hz[0]) / taxa_z
+        if p.metodo == "esprit":
+            frequencias = tons.esprit(z, taxa_z, p.quantos, ocupacao) + centro
+        else:
+            frequencias, grade, pseudo = tons.music(z, taxa_z, p.quantos, ocupacao)
+            frequencias, grade = frequencias + centro, grade + centro
+            dentro = (grade >= p.faixa_hz[0]) & (grade <= p.faixa_hz[1])
+            grade, pseudo = grade[dentro], pseudo[dentro]
+    frequencias = frequencias[(frequencias >= p.faixa_hz[0]) & (frequencias <= p.faixa_hz[1])]
+    medidos = tons.ajustar_tons(x, taxa_hz, frequencias, **andar)
+    pisos, maior = tons.piso_e_maior(x, taxa_hz, frequencias)
+    return TonsMedidos(tuple(medidos), p, float(taxa_hz), len(x), tuple(pisos), maior, grade, pseudo)
 
 
 @dataclass(frozen=True)

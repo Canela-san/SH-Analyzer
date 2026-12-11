@@ -284,10 +284,12 @@ def _perfil(pasta, **campos):
 
 def test_o_perfil_traz_a_incerteza(tmp_path):
     p = _perfil(tmp_path, incerteza_estimada_pct=2.0)
-    assert p.incerteza_em([100, 10_000]) == pytest.approx([0.01, math.hypot(0.01, 0.01)])
-    assert _perfil(tmp_path).incerteza_em([100]) is None  # só o desvio das repetições não diz o erro da referência
+    assert p.incerteza_em(np.array([100, 10_000])) == pytest.approx([0.01, math.hypot(0.01, 0.01)])
+    assert (
+        _perfil(tmp_path).incerteza_em(np.array([100])) is None
+    )  # só o desvio das repetições não diz o erro da referência
     for sem in ("dois", -1.0, 0.0):  # o zero é o do modelo do arquivo, e não uma sonda perfeita
-        assert _perfil(tmp_path, incerteza_estimada_pct=sem).incerteza_em([100]) is None
+        assert _perfil(tmp_path, incerteza_estimada_pct=sem).incerteza_em(np.array([100])) is None
     c = CadeiaDeMedida(ADS8688, FAIXA, 1.0, 100_000, p.incerteza_em)
     u = {parte.nome: parte.u for parte in c.do_tom(1.0, 10_000, resolucao_hz=100).componentes}
     assert u["sonda"] == pytest.approx(math.hypot(0.01, 0.01))

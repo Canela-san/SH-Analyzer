@@ -311,6 +311,41 @@ bands A (3 to 95 kHz), B (95 to 125 kHz), C (125 to 140 kHz) and D (140 to 148.5
 (in Show) hides it, to see the edges without the shading. The spectrum starts at the first bin above 0 Hz: the
 computation removes the mean before the FFT, and 0 Hz does not measure the DC.
 
+### Which method to use
+
+| Method | When to use it | What it costs |
+| --- | --- | --- |
+| **FFT** | harmonics and steady tones; it is the default | the whole stretch in memory (up to 16 M samples) |
+| **Welch** | noise and wide supraharmonics, with a long stretch to average | the cheapest: it reads in pieces |
+| **Multitaper** | noise in a **short** stretch, where Welch would have few segments | 7 FFTs per segment, and each tone becomes a plateau of ±4 bins |
+| **Zoom** | the frequency and level of a tone, or the shape of a narrow emission | ~4 s for 16 M samples |
+
+**Multitaper** sees the same segment through several orthogonal windows (the Slepian ones) and averages them, with weights
+that leave out the windows into which the mains leaks. The line below the chart tells the width of the plateau and the
+confidence interval; **NW**, in the Inspector, trades variance for width. **Zoom** computes only the band that was visible
+when you chose it, on a much finer grid than that of the FFT; the button with the band, next to it, redoes it with the one
+visible now. It does not separate more than the FFT of the same stretch: it only stops losing level when the tone falls
+between two bins.
+
+The **coherence and the transfer function H₁** between two channels are in the [transfer](#transferencia) view.
+
+## Measure the tones {#tons}
+
+"Measure the tones…" (in the analyses menu and in the palette) gives the frequency, the RMS and the phase of each tone in the
+band visible in the spectrum, over its same stretch, with the uncertainty. Change the band, the trace or the cursors, and the
+table follows.
+
+| Method | When to use it | What it costs |
+| --- | --- | --- |
+| **Interpolated DFT** | the default: tones more than ~4/T apart (T is the duration of the stretch) | one FFT |
+| **Goertzel** | you already know the frequencies and only want the level and the phase there | one pass per frequency |
+| **ESPRIT** | two tones **closer** than the FFT can separate, with little noise | less than 1 s in a narrow band |
+| **MUSIC** | the same, to check ESPRIT by another route | less than 1 s in a narrow band |
+
+For close tones, use a narrow band (a few hundred Hz) and, if you know it, say **How many** there are. "Automatic" counts
+those above the noise. The phase is that at the start of the stretch, in the sine reference. The ± of the frequency includes
+the board clock (±50 ppm, 1 Hz at 20 kHz), which is usually much larger than that of the noise.
+
 ## The IEC bands {#bandas}
 
 The 200 Hz bands from 2 to 150 kHz (IEC 61000-4-7, annex B) over time, on a map linked to time, and the table with the

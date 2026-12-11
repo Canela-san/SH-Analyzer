@@ -19,7 +19,11 @@ from ....tema.fontes import fonte_mono
 from ....tema.tokens import TAMANHOS
 
 ESPERA_MS = 40
-METODOS, ESCALAS, TRECHOS = ("fft", "welch"), ("db", "rms", "dbc"), ("janela", "cursores", "captura")
+METODOS, ESCALAS, TRECHOS = (
+    ("fft", "welch", "multitaper", "zoom"),
+    ("db", "rms", "dbc"),
+    ("janela", "cursores", "captura"),
+)
 AMOSTRAS_PARA_MOSTRAR_A_TAREFA = 20_000_000
 ESPERA_DA_ENVOLTORIA_MS = 30
 OPCOES_DA_UNIDADE_DO_Y = ("escala", "modo", "diferenca")

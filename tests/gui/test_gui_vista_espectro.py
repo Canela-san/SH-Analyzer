@@ -116,7 +116,7 @@ def test_a_escala_o_metodo_e_o_trecho_cada_um_um_passo_de_desfazer(janela, qtbot
     assert espectro.opcoes.escala == "rms"
     np.testing.assert_allclose(espectro.curvas[traco].dados[1], espectro.resultados[0].espectro.niveis("rms")[1:])
     assert "valor RMS (V)" in espectro.grafico.getAxis("left").rotulo
-    recalcular(qtbot, espectro, lambda: espectro.metodo.botao(espectro_indice("welch")).click())  # o segundo
+    recalcular(qtbot, espectro, lambda: espectro.metodo.escolher(espectro_indice("welch")))  # o segundo
     e = espectro.resultados[0].espectro
     assert e.parametros.metodo == "welch" and e.n_segmentos > 1 and "segmentos" in espectro.info.text()
     recalcular(qtbot, espectro, lambda: espectro.trecho.botao(2).click())  # a captura inteira
@@ -174,7 +174,7 @@ def test_um_trecho_de_outro_tamanho_redesenha_na_grade_certa(janela, qtbot, aber
     frequência certa e não passa da Nyquist: antes, o traço ficava na grade do espectro de antes (um tom de 9 kHz
     aparecia em outra frequência, e o eixo ia além de 100 kHz)."""
     fonte, traco, tempo, espectro = aberto
-    recalcular(qtbot, espectro, lambda: espectro.metodo.botao(espectro_indice("fft")).click())
+    recalcular(qtbot, espectro, lambda: espectro.metodo.escolher(espectro_indice("fft")))
     for inicio, fim in ((0.1, 0.5), (0.2, 1.9), (1.0, 1.3)):
         tempo.ligar_cursores(True)
         tempo.cursores = [inicio, fim]

@@ -78,8 +78,8 @@ class TabelaDeNumeros(QWidget):
         self._por(linha, valores if valores is not None else [c.padrao for c in self.colunas])
         self.tabela.blockSignals(False)
         self.tabela.setCurrentCell(linha, 0)
-        if editar:
-            self.tabela.editItem(self.tabela.item(linha, 0))
+        if editar and (primeira := self.tabela.item(linha, 0)) is not None:
+            self.tabela.editItem(primeira)
         self.mudou.emit()
 
     def tirar(self) -> None:

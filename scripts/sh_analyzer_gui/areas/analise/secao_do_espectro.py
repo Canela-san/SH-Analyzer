@@ -3,7 +3,8 @@ presets (``dados/espectros.py``: por enquanto, o da IEC 61000-4-7).
 
 * **A janela** (a da ``api``: retangular, Hann, Blackman-Harris, flat-top, Kaiser, ou a padrão do método).
 * **Os ciclos** da FFT sincronizada: os N primeiros ciclos inteiros do trecho, a partir do primeiro cruzamento por
-  zero; "todos" usa o trecho inteiro. No Welch, não valem (o campo fica desligado).
+  zero; "todos" usa o trecho inteiro. Nos outros métodos, não valem (o campo fica desligado).
+* **O NW** do multitaper (o número de janelas e a largura do patamar).
 * **Os presets**, um cartão cada: o nome, o que ele põe (com a fundamental medida no último espectro: 10 ou 12
   ciclos) e "Aplicar"; com as opções já as dele, o cartão diz "Aplicado".
 
@@ -17,7 +18,17 @@ from collections.abc import Callable
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction
-from PySide6.QtWidgets import QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QSpinBox, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QComboBox,
+    QDoubleSpinBox,
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QSpinBox,
+    QVBoxLayout,
+    QWidget,
+)
 from shiboken6 import isValid
 
 from ... import idioma
@@ -100,7 +111,20 @@ class SecaoDoEspectro(QWidget):
         campos.setContentsMargins(0, 0, 0, 0)
         campos.setHorizontalSpacing(8)
         campos.setVerticalSpacing(6)
-        for linha, (rotulo, campo) in enumerate(((self.tr("Janela"), self.janela), (self.tr("Ciclos"), self.ciclos))):
+        self.nw = QDoubleSpinBox()
+        self.nw.setObjectName("nw_do_multitaper")
+        self.nw.setRange(1.0, 32.0)
+        self.nw.setSingleStep(0.5)
+        self.nw.setDecimals(1)
+        self.nw.setKeyboardTracking(False)
+        self._dica_do_nw = self.tr(
+            "O multitaper usa 2·NW − 1 janelas: mais delas, menos variância, e um patamar mais largo em volta de cada tom "
+            "(±NW bins)"
+        )
+        self.nw.valueChanged.connect(self._nw_mudou)
+        for linha, (rotulo, campo) in enumerate(
+            ((self.tr("Janela"), self.janela), (self.tr("Ciclos"), self.ciclos), ("NW", self.nw))
+        ):
             texto = QLabel(rotulo)
             texto.setObjectName("rotulo_campo")
             fonte = texto.font()
@@ -146,9 +170,9 @@ class SecaoDoEspectro(QWidget):
 
     def atualizar(self) -> None:
         """Os campos e os cartões nas opções de agora (outra conta trouxe outra fundamental, um desfazer)."""
-        if self.vista is None:
+        o = self._opcoes()
+        if o is None:
             return
-        o = self.vista.opcoes
         self.janela.setCurrentIndex(max(0, self.janela.findData(o.janela)))
         self.ciclos.blockSignals(True)
         self.ciclos.setValue(o.ciclos or 0)
@@ -156,11 +180,22 @@ class SecaoDoEspectro(QWidget):
         fft = o.metodo == "fft"
         self.ciclos.setEnabled(fft)
         self.ciclos.setToolTip(self._dica_dos_ciclos if fft else self.tr("Os ciclos valem só na FFT sincronizada"))
+        multitaper = o.metodo == "multitaper"
+        self.janela.setEnabled(not multitaper)
+        self.nw.blockSignals(True)
+        self.nw.setValue(float(o.nw))
+        self.nw.blockSignals(False)
+        self.nw.setEnabled(multitaper)
+        self.nw.setToolTip(self._dica_do_nw if multitaper else self.tr("O NW vale só no multitaper"))
         f1 = self._f1()
         for cartao in self.cartoes:
             cartao.mostrar(cartao.preset.segue(o, f1), f1)
 
     # ------------------------------------------------------------------ as mudanças
+
+    def _opcoes(self) -> esp.OpcoesDoEspectro | None:
+        opcoes = self.vista.opcoes if self.vista is not None else None
+        return opcoes if isinstance(opcoes, esp.OpcoesDoEspectro) else None
 
     def _mudar(self, opcoes, texto: str) -> None:
         if self.vista is None or self.projeto is None or opcoes == self.vista.opcoes:
@@ -173,19 +208,23 @@ class SecaoDoEspectro(QWidget):
             self.janela.setItemText(i, decimal(idioma.t(esp.JANELAS[self.janela.itemData(i)])))
 
     def _janela_escolhida(self, indice: int) -> None:
-        if self.vista is not None:
+        if (o := self._opcoes()) is not None:
             self._mudar(
-                self.vista.opcoes.com(janela=self.janela.itemData(indice)),
+                o.com(janela=self.janela.itemData(indice)),
                 self.tr("Janela {}").format(self.janela.itemText(indice)),
             )
 
     def _ciclos_mudaram(self, valor: int) -> None:
-        if self.vista is not None:
+        if (o := self._opcoes()) is not None:
             self._mudar(
-                self.vista.opcoes.com(ciclos=valor or None),
+                o.com(ciclos=valor or None),
                 self.tr("Ciclos da FFT: {}").format(valor or self.tr("todos")),
             )
 
+    def _nw_mudou(self, valor: float) -> None:
+        if (o := self._opcoes()) is not None:
+            self._mudar(o.com(nw=valor), self.tr("NW do multitaper: {}").format(decimal(f"{valor:g}")))
+
     def aplicar(self, preset: esp.PresetDoEspectro) -> None:
-        if self.vista is not None:
-            self._mudar(preset.aplicar(self.vista.opcoes, self._f1()), self.tr("Aplicar a {}").format(preset.nome))
+        if (o := self._opcoes()) is not None:
+            self._mudar(preset.aplicar(o, self._f1()), self.tr("Aplicar a {}").format(preset.nome))

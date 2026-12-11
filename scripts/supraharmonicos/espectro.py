@@ -10,6 +10,7 @@ conta para com ``erros.Cancelado``."""
 
 import math
 import unicodedata
+from dataclasses import dataclass
 from functools import lru_cache
 from typing import cast
 
@@ -273,6 +274,164 @@ def calcular_espectro_welch(
     potencia_media = acumulador / n_segmentos
     amplitude_db = _normalizar_espectro(potencia_media, fs, tamanho_segmento, janela, modo)
     return freqs, amplitude_db, n_segmentos
+
+
+# ------------------------------------------------------------------ o multitaper e o zoom
+
+NW_PADRAO = 4.0
+AMOSTRAS_MAXIMAS_DO_TAPER = 1 << 20  # as janelas de 1 M pontos levam ~2 s; acima, o Welch ou o zoom
+
+
+@lru_cache(maxsize=4)
+def tapers(n: int, nw: float) -> tuple[np.ndarray, np.ndarray]:
+    """``(janelas, fora)``: as ``2·NW − 1`` janelas de Slepian (DPSS) de ``n`` pontos, uma por linha, com energia 1, e a fração
+    da energia que cada uma deixa fora de ±NW bins. Só leitura e em cache."""
+    from scipy.signal.windows import dpss  # sob demanda: só quem calcula paga o SciPy
+
+    janelas, dentro = dpss(n, nw, Kmax=quantos_tapers(nw), return_ratios=True)
+    janelas.setflags(write=False)
+    return janelas, np.clip(1 - dentro, 1e-15, 1.0)
+
+
+def quantos_tapers(nw: float) -> int:
+    return max(1, int(2 * nw) - 1)
+
+
+def rotulo_dos_tapers(nw: float) -> str:
+    return f"DPSS (NW={nw:g}, {quantos_tapers(nw)} janelas)"
+
+
+@dataclass(frozen=True, eq=False)
+class Multitaper:
+    """``psd``: a densidade de um lado (unidade²/Hz); ``tom``: o que leva cada bin dela ao quadrado da amplitude de um tom;
+    ``graus``: os graus de liberdade de cada bin (as janelas que o peso deixou, vezes os segmentos)."""
+
+    freqs: np.ndarray
+    psd: np.ndarray
+    tom: np.ndarray
+    graus: np.ndarray
+    segmentos: int
+
+    def em_db(self, modo: str) -> np.ndarray:
+        if modo == "tom":
+            return 10 * np.log10(np.maximum(self.psd * self.tom, 1e-24))
+        return 10 * np.log10(np.maximum(self.psd, 1e-20))
+
+
+def _pesos_adaptativos(por_janela: np.ndarray, fora: np.ndarray, variancia: float) -> np.ndarray:
+    """Os pesos de Thomson (1982) de cada janela em cada bin: ``λ·b²``, com ``b = S/(λ·S + (1−λ)·σ²)``. Onde o espectro é
+    alto, todas valem; onde ele é baixo, as que deixam a rede vazar saem da média."""
+    dentro = (1 - fora)[:, None]
+    s = np.mean(por_janela[:2], axis=0)
+    vies = fora[:, None] * variancia
+    pesos = np.ones_like(por_janela)
+    for _ in range(50):
+        pesos = dentro * (s / np.maximum(dentro * s + vies, 1e-300)) ** 2
+        novo = np.sum(pesos * por_janela, axis=0) / np.maximum(np.sum(pesos, axis=0), 1e-300)
+        parou = np.all(np.abs(novo - s) <= 1e-3 * np.maximum(novo, 1e-300))
+        s = novo
+        if parou:
+            break
+    return pesos
+
+
+def calcular_multitaper(
+    sinal: Sinal,
+    fs: float,
+    nw: float,
+    resolucao_hz: float,
+    *,
+    progresso=None,
+    cancelado=None,
+    ignorar: Trechos = (),
+) -> Multitaper:
+    """O espectro de Thomson (multitaper): a média da potência do mesmo segmento visto por ``2·NW − 1`` janelas ortogonais, e
+    dos segmentos, sem sobreposição. Num trecho curto, dá a variância de várias médias sem perder a resolução do segmento;
+    em troca, um tom vira um patamar de ±NW bins.
+
+    Os pesos são os adaptativos: as janelas de ordem alta vazam, e a rede, 100 dB acima, cobriria os supraharmônicos."""
+    from scipy.fft import rfft, rfftfreq  # sob demanda: só quem calcula paga o SciPy
+
+    tamanho = tamanho_segmento_welch(fs, resolucao_hz)
+    n_segmentos = len(sinal) // tamanho
+    if not n_segmentos:
+        raise ErroSHAN(
+            f"o trecho tem {len(sinal)} amostras, e um segmento do multitaper na resolução de {resolucao_hz:g} Hz precisa "
+            f"de {tamanho}: use um trecho maior ou uma resolução mais grossa."
+        )
+    if tamanho > AMOSTRAS_MAXIMAS_DO_TAPER:
+        raise ErroSHAN(
+            f"a resolução de {resolucao_hz:g} Hz pede janelas de {tamanho} amostras (o multitaper vai até "
+            f"{AMOSTRAS_MAXIMAS_DO_TAPER}): use uma resolução mais grossa, ou o zoom."
+        )
+    janelas, fora = tapers(tamanho, nw)
+    bons = _segmentos_bons(n_segmentos, tamanho, tamanho, ignorar)
+    usados = range(n_segmentos) if bons is None else np.flatnonzero(bons)
+    por_janela, variancia = np.zeros((len(janelas), tamanho // 2 + 1)), 0.0
+    por_lote = max(1, _segmentos_por_lote(tamanho) // len(janelas))
+    for inicio in range(0, len(usados), por_lote):
+        conferir_cancelamento(cancelado)
+        lote = np.stack(
+            [np.asarray(sinal[k * tamanho : (k + 1) * tamanho], np.float64) for k in usados[inicio : inicio + por_lote]]
+        )
+        # O nível constante sai pela média ponderada pela primeira janela, a que fica onde a rede vaza.
+        lote = lote - cast(np.ndarray, _media_da_janela(lote, janelas[0]))[:, None]
+        variancia += float(np.sum(np.var(lote, axis=1)))
+        espectros = cast(np.ndarray, rfft(lote[:, None, :] * janelas, axis=-1, workers=-1))
+        por_janela += np.sum(np.abs(espectros) ** 2, axis=0)
+        if progresso is not None:
+            progresso(min(1.0, (inicio + por_lote) / len(usados)))
+    por_janela /= len(usados)
+    pesos = _pesos_adaptativos(por_janela, fora, variancia / len(usados))
+    soma = np.sum(pesos, axis=0)
+    um_lado = np.full(por_janela.shape[1], 2.0)
+    um_lado[0] = 1.0
+    if tamanho % 2 == 0:
+        um_lado[-1] = 1.0
+    # |X_k|² de um tom no centro do bin é (A/2)²·(Σw_k)² (A²·(Σw_k)² no 0 Hz e na Nyquist).
+    ganho = np.sum(pesos * (janelas.sum(axis=1) ** 2)[:, None], axis=0) / soma
+    return Multitaper(
+        rfftfreq(tamanho, 1.0 / fs),
+        um_lado * np.sum(pesos * por_janela, axis=0) / (soma * fs),
+        um_lado * fs / ganho,
+        2 * soma**2 / np.sum(pesos**2, axis=0) * len(usados),
+        len(usados),
+    )
+
+
+PONTOS_DO_ZOOM = (4096, 1 << 18)
+
+
+def pontos_do_zoom(n: int, fs: float, faixa_hz: tuple[float, float]) -> int:
+    """Quantos pontos o zoom desenha na faixa: 4 por bin da FFT do mesmo trecho, para nenhum tom cair entre eles."""
+    menor, maior = PONTOS_DO_ZOOM
+    return int(min(max(math.ceil(4 * (faixa_hz[1] - faixa_hz[0]) * n / fs) + 1, menor), maior))
+
+
+def calcular_zoom(
+    sinal: np.ndarray,
+    fs: float,
+    nome_janela: str,
+    kaiser_beta: float,
+    faixa_hz: tuple[float, float],
+    modo: str = "tom",
+):
+    """O espectro de um segmento só numa faixa, numa grade fina (a transformada chirp-z, ``scipy.signal.ZoomFFT``): a curva que a FFT amostra a
+    cada ``fs/N``. Separa o mesmo que ela (a resolução é a do trecho), e lê a frequência e o nível de um tom sem o erro de
+    ele cair entre dois bins. Devolve as frequências e os níveis em dB."""
+    from scipy.signal import ZoomFFT  # sob demanda: só quem calcula paga o SciPy
+
+    n = len(sinal)
+    m = pontos_do_zoom(n, fs, faixa_hz)
+    janela = obter_janela(nome_janela, n, kaiser_beta)
+    janelado = (np.asarray(sinal, dtype=np.float64) - _media_da_janela(sinal, janela)) * janela
+    potencia = np.abs(ZoomFFT(n, list(faixa_hz), m, fs=fs, endpoint=True)(janelado)) ** 2
+    freqs = np.linspace(faixa_hz[0], faixa_hz[1], m)
+    um_lado = np.where((freqs <= 0) | (freqs >= fs / 2), 1.0, 2.0)
+    if modo == "tom":
+        amplitude = um_lado / float(np.sum(janela)) * np.sqrt(potencia)
+        return freqs, 20 * np.log10(np.maximum(amplitude, 1e-12))
+    return freqs, 10 * np.log10(np.maximum(um_lado * potencia / (fs * float(np.sum(janela**2))), 1e-20))
 
 
 def calcular_espectrograma(

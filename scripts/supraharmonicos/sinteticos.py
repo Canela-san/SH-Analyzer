@@ -233,7 +233,7 @@ class SinalSintetico:
     @classmethod
     def de_dict(cls, dados: Mapping[str, Any]) -> SinalSintetico:
         """A receita de :meth:`para_dict`; um campo desconhecido é recusado (um nome errado não some em silêncio)."""
-        listas = {
+        listas: dict[str, Any] = {
             "harmonicos": Harmonico,
             "tons": Tom,
             "bandas": BandaDeRuido,
@@ -241,7 +241,9 @@ class SinalSintetico:
             "transitorios": Transitorio,
         }
         try:
-            campos = {k: tuple(listas[k](**item) for item in v) if k in listas else v for k, v in dados.items()}
+            campos: dict[str, Any] = {
+                k: tuple(listas[k](**item) for item in v) if k in listas else v for k, v in dados.items()
+            }
             return cls(**campos)
         except TypeError as e:
             raise ErroSHAN(f"a receita do sinal não serve: {e}") from e
