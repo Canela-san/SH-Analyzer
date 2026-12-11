@@ -29,7 +29,14 @@ from pathlib import Path
 
 import numpy as np
 
-from .ancora_perfil import ajustar_a_ancora, curva_ancorada, pontos_combinados, relatar_ancora
+from .ancora_perfil import (
+    AjusteAncora,
+    ajustar_a_ancora,
+    curva_ancorada,
+    pontos_combinados,
+    relatar_ancora,
+    resumo_da_ancora,
+)
 from .cabecalho import ler_cabecalho
 from .calibracao_sonda import PontoPerfil, resumir_resposta
 from .erros import ErroSHAN, ErroUso
@@ -506,34 +513,15 @@ def executar_razao(args: argparse.Namespace, re_f1, modelo: tuple[float, float, 
     """O modo de dois canais inteiro: mede, subtrai a diafonia, relata, combina e grava."""
     _validar(args)
     capturas = [ler_dois_canais(c, args, re_f1) for c in args.arquivos]
-    for nome, valores in (("medido", {c.faixa_a for c in capturas}), ("de referência", {c.faixa_b for c in capturas})):
-        if len(valores) > 1:
-            raise ErroUso(
-                f"as capturas têm o canal {nome} em faixas diferentes do ADC "
-                f"({', '.join(f'{v:g} V' for v in sorted(v for v in valores if v is not None))}): "
-                "analise cada faixa separadamente."
-            )
-    faixa_a, faixa_b = capturas[0].faixa_a, capturas[0].faixa_b
+    canal, faixa_a, faixa_b = _canal_e_faixas(capturas)
     escala_v = (faixa_a / faixa_b) if faixa_a and faixa_b else 1.0
-    if len({c.canal for c in capturas}) > 1:
-        raise ErroUso("as capturas têm o canal medido em canais diferentes: diga qual é com --canal.")
-    canal = capturas[0].canal
     log.info(
         f"Dois canais: o {canal} ÷ o {args.canal_referencia} "
         f"(atraso entre eles descontado: {', '.join(f'{c * 1e6:+.4f}' for c in sorted({c.atraso_s for c in capturas}))} µs)"
     )
     medidas = [(c, _medir(c, args, modelo)) for c in capturas]
     if args.diafonia:
-        vazamentos = []
-        for caminho in args.diafonia:
-            c = ler_dois_canais(caminho, args, re_f1)
-            vazamentos.append(_medir(c, args, modelo))
-        subtraidas = []
-        for c, r in medidas:
-            nova = subtrair_diafonia(r, vazamentos)
-            _relatar_diafonia(c, r, nova)
-            subtraidas.append((c, nova))
-        medidas = subtraidas
+        medidas = _sem_a_diafonia(args, re_f1, modelo, medidas)
     if args.separadas:
         medidas = medidas + _medir_separadas(args, re_f1, modelo, medidas, canal, faixa_a, faixa_b)
     for c, r in medidas:
@@ -541,70 +529,13 @@ def executar_razao(args: argparse.Namespace, re_f1, modelo: tuple[float, float, 
     if not any(np.any(r.usado) for _, r in medidas):
         raise ErroSHAN("nenhum harmônico passou nos critérios em nenhuma captura (veja os motivos acima).")
 
-    curvas_razao = [pontos_da_razao(r, escala_v) for _, r in medidas]
-    razao = _grade([c for c in curvas_razao if len(c.freq_hz)], args.por_decada)
-    so_duplas = [i for i, (c, _) in enumerate(medidas) if c.par is None]
-    _comparar_taxas([medidas[i] for i in so_duplas], [curvas_razao[i] for i in so_duplas], args.por_decada)
-    log.info(
-        f"Razão (V no pino do canal medido ÷ V no da referência): {len(razao.freq_hz)} faixas de "
-        f"{razao.freq_hz[0]:.0f} Hz a {razao.freq_hz[-1] / 1e3:.1f} kHz; incerteza mediana "
-        f"{DB * np.median(razao.sigma_ln):.4f} dB e {math.degrees(np.median(razao.sigma_fase)):.3f}°; χ² mediano "
-        f"{np.nanmedian(razao.chi2_ln):.2f} (ganho) e {np.nanmedian(razao.chi2_fase):.2f} (fase)"
-    )
-
-    combinada, curvas = razao, curvas_razao
+    curvas, razao = _a_razao(medidas, escala_v, args.por_decada)
+    combinada, absoluta = razao, None
     absolutos: list[tuple[np.ndarray, np.ndarray] | None] = [None] * len(medidas)
-    referencia = shunt = None
     if args.perfil_referencia is not None:
-        referencia = ler_perfil_complexo(args.perfil_referencia)
-        shunt = resistencia_pura(args.resistencia) if args.resistencia is not None else ler_shunt(args.shunt)
-        if referencia.faixa_v is not None and faixa_b is not None and abs(referencia.faixa_v - faixa_b) > 1e-3:
-            log.warning(
-                f"O perfil '{referencia.id}' é da faixa {referencia.faixa_v:g} V, e o canal de referência "
-                f"está em {faixa_b:g} V: a resposta do ADC pode mudar com a faixa."
-            )
-        ganho_ref = _ganho_da_referencia(referencia, args)
-        ganho = args.ganho if args.ganho is not None else ganho_ref
-        if args.ganho is None:
-            log.info(f"Sem --ganho: a resposta absoluta sai relativa ao --ganho da referência ({ganho_ref:g}).")
-        curvas, absolutos = [], []
-        for _, r in medidas:
-            fora = ~referencia.cobre(r.freq_hz)
-            if np.any(fora & r.usado):
-                log.warning(
-                    f"{int(np.sum(fora & r.usado))} harmônico(s) fora da faixa do perfil '{referencia.id}' "
-                    f"({referencia.freq_hz[0]:.0f} Hz a {referencia.freq_hz[-1] / 1e3:.1f} kHz): ficam de fora."
-                )
-                r.usado = r.usado & ~fora
-                r.motivo = [m or ("fora do perfil de referência" if fo else "") for m, fo in zip(r.motivo, fora)]
-            g_ref, fase_ref, s_ln_ref, s_fa_ref = referencia.em(r.freq_hz)
-            z, s_ln_z, s_fa_z = shunt.em(r.freq_hz)
-            escala = escala_v * (ganho / ganho_ref) * z / args.espiras * g_ref
-            curvas.append(pontos_da_razao(r, escala, fase_ref, np.hypot(s_ln_ref, s_ln_z), np.hypot(s_fa_ref, s_fa_z)))
-            valor = r.razao * escala
-            absolutos.append((np.log(np.maximum(np.abs(valor), 1e-300)), np.angle(valor) + fase_ref))
-        combinada = _grade([c for c in curvas if len(c.freq_hz)], args.por_decada)
-        baixos = combinada.ln_ganho[combinada.freq_hz < 1000]
-        texto = (
-            f"Resposta absoluta do canal medido (÷ {referencia.id}, shunt {shunt.origem}, {args.espiras} espira(s)): "
-        )
-        if len(baixos):
-            k = math.exp(float(np.median(baixos)))
-            texto += f"K (abaixo de 1 kHz) = {k:.5f}"
-        else:  # sem quadrada lenta, a menor faixa já tem o filtro da cadeia: não é o K
-            k = None
-            texto += (
-                f"sem faixas abaixo de 1 kHz para o K (na menor, {combinada.freq_hz[0] / 1e3:.1f} kHz, o ganho é "
-                f"{math.exp(float(combinada.ln_ganho[0])):.5f})"
-            )
-        texto += (
-            f"; incerteza mediana {DB * np.median(combinada.sigma_ln):.4f} dB e "
-            f"{math.degrees(np.median(combinada.sigma_fase)):.3f}°"
-        )
-        if k is None or 0.7 <= k <= 1.3:
-            log.info(texto)
-        else:
-            log.warning(texto + ": longe de 1, confira o --ganho, as --espiras e o shunt.")
+        absoluta = _a_absoluta(args, medidas, escala_v, faixa_b)
+        combinada, curvas = absoluta.combinada, absoluta.curvas
+        absolutos = list(absoluta.valores)
     ancora = ajuste = None
     if args.ancora is not None:
         ancora = ler_perfil_complexo(args.ancora)
@@ -613,21 +544,18 @@ def executar_razao(args: argparse.Namespace, re_f1, modelo: tuple[float, float, 
 
     if args.csv is not None:
         _gravar_csv(args.csv, medidas, [escala_v] * len(medidas), absolutos)
-        _gravar_csv_grade(
-            args.csv.with_name(args.csv.stem + "_grade.csv"),
-            combinada,
-            "resposta absoluta" if referencia is not None else "razão",
-        )
-        if referencia is not None:
-            _gravar_csv_grade(args.csv.with_name(args.csv.stem + "_razao.csv"), razao, "razão")
+        grade, so_a_razao = (args.csv.with_name(f"{args.csv.stem}_{nome}.csv") for nome in ("grade", "razao"))
+        _gravar_csv_grade(grade, combinada, "resposta absoluta" if absoluta is not None else "razão")
+        if absoluta is not None:
+            _gravar_csv_grade(so_a_razao, razao, "razão")
     if args.plot is not None:
         titulo = (
-            f"Canal {canal} pela razão com o canal {args.canal_referencia} ({referencia.id})"
-            if referencia is not None
+            f"Canal {canal} pela razão com o canal {args.canal_referencia} ({absoluta.referencia.id})"
+            if absoluta is not None
             else f"Razão entre os canais ({canal} ÷ {args.canal_referencia})"
         )
         gerar_grafico_curva(
-            [cv for cv in curvas],
+            list(curvas),
             combinada,
             [c.rotulo for c, _ in medidas],
             args.plot,
@@ -635,37 +563,142 @@ def executar_razao(args: argparse.Namespace, re_f1, modelo: tuple[float, float, 
             "Ganho (dB)",
         )
     if args.saida_perfil is not None:
-        assert referencia is not None and shunt is not None  # o --saida-perfil pede o --perfil-referencia (acima)
+        assert absoluta is not None  # o --saida-perfil pede o --perfil-referencia (o _validar)
+        referencia, shunt = absoluta.referencia, absoluta.shunt
         ident = args.id or args.saida_perfil.stem
-        if ancora is None:
-            perfil = montar_perfil_da_razao(combinada, razao, medidas, referencia, shunt, args, faixa_a, faixa_b, ident)
-        else:
-            assert ajuste is not None  # vem junto com a âncora
-            ate = args.ancora_ate if args.ancora_ate is not None else float(ancora.freq_hz[-1])
-            ancorada = curva_ancorada(combinada, ajuste)
-            perfil = montar_perfil_da_razao(ancorada, razao, medidas, referencia, shunt, args, faixa_a, faixa_b, ident)
-            pontos = pontos_combinados(ancorada, ancora, ate)
-            perfil["pontos"] = pontos
-            perfil["faixa_freq_valida_hz"] = [pontos[0]["freq_hz"], pontos[-1]["freq_hz"]]
-            adc = perfil["calibracao_adc"]
-            adc["n_pontos"] = len(pontos)
-            adc["modo_referencia"] += (
-                f"; emendado no perfil '{ancora.id}', cujos pontos valem até "
-                f"{ate / 1e3:.1f} kHz (K e o atraso desta análise saem dele na sobreposição)"
-            )
-            resumo = _resumo_do_conjunto(pontos)
-            if resumo is not None:
-                adc["resposta_conjunto"] = resumo
-            perfil["resposta_fase"]["ancora"] = {
-                "perfil": ancora.id,
-                "ate_hz": round(ate, 1),
-                "k": round(math.exp(ajuste.ln_k), 6),
-                "atraso_s": float(f"{ajuste.atraso_s:.6g}"),
-                "residuo_db": round(ajuste.residuo_db, 4),
-                "residuo_graus": round(ajuste.residuo_graus, 4),
-                "faixas_em_comum": ajuste.n_pontos,
-            }
+        curva = combinada if ajuste is None else curva_ancorada(combinada, ajuste)
+        perfil = montar_perfil_da_razao(curva, razao, medidas, referencia, shunt, args, faixa_a, faixa_b, ident)
+        if ancora is not None and ajuste is not None:
+            _emendar_na_ancora(perfil, curva, ancora, ajuste, args.ancora_ate)
         gravar_perfil_validado(perfil, args.saida_perfil, len(perfil["pontos"]))
+
+
+def _canal_e_faixas(capturas: list[CapturaDupla]) -> tuple[int, float | None, float | None]:
+    """O canal medido e as faixas do ADC dele e do de referência, que são as mesmas em todas as capturas."""
+    for nome, valores in (("medido", {c.faixa_a for c in capturas}), ("de referência", {c.faixa_b for c in capturas})):
+        if len(valores) > 1:
+            raise ErroUso(
+                f"as capturas têm o canal {nome} em faixas diferentes do ADC "
+                f"({', '.join(f'{v:g} V' for v in sorted(v for v in valores if v is not None))}): "
+                "analise cada faixa separadamente."
+            )
+    if len({c.canal for c in capturas}) > 1:
+        raise ErroUso("as capturas têm o canal medido em canais diferentes: diga qual é com --canal.")
+    return capturas[0].canal, capturas[0].faixa_a, capturas[0].faixa_b
+
+
+def _sem_a_diafonia(args: argparse.Namespace, re_f1, modelo: tuple[float, float, float], medidas: list) -> list:
+    """As medidas com a diafonia das capturas do ``--diafonia`` subtraída."""
+    vazamentos = [_medir(ler_dois_canais(caminho, args, re_f1), args, modelo) for caminho in args.diafonia]
+    subtraidas = []
+    for c, r in medidas:
+        nova = subtrair_diafonia(r, vazamentos)
+        _relatar_diafonia(c, r, nova)
+        subtraidas.append((c, nova))
+    return subtraidas
+
+
+def _a_razao(medidas: list, escala_v: float, por_decada: int) -> tuple[list[PontosCurva], RespostaCombinada]:
+    """A razão entre os canais (V no pino ÷ V no pino): os pontos de cada captura e a curva na grade."""
+    curvas = [pontos_da_razao(r, escala_v) for _, r in medidas]
+    razao = _grade([c for c in curvas if len(c.freq_hz)], por_decada)
+    so_duplas = [i for i, (c, _) in enumerate(medidas) if c.par is None]
+    _comparar_taxas([medidas[i] for i in so_duplas], [curvas[i] for i in so_duplas], por_decada)
+    log.info(
+        f"Razão (V no pino do canal medido ÷ V no da referência): {len(razao.freq_hz)} faixas de "
+        f"{razao.freq_hz[0]:.0f} Hz a {razao.freq_hz[-1] / 1e3:.1f} kHz; incerteza mediana "
+        f"{DB * np.median(razao.sigma_ln):.4f} dB e {math.degrees(np.median(razao.sigma_fase)):.3f}°; χ² mediano "
+        f"{np.nanmedian(razao.chi2_ln):.2f} (ganho) e {np.nanmedian(razao.chi2_fase):.2f} (fase)"
+    )
+    return curvas, razao
+
+
+@dataclass(frozen=True)
+class _RespostaAbsoluta:
+    """A resposta do canal medido, pela do canal de referência e pela impedância do laço."""
+
+    referencia: PerfilComplexo
+    shunt: ImpedanciaShunt
+    curvas: list[PontosCurva]
+    valores: list[tuple[np.ndarray, np.ndarray]]  # por captura: o ln do ganho e a fase de cada harmônico
+    combinada: RespostaCombinada
+
+
+def _a_absoluta(args: argparse.Namespace, medidas: list, escala_v: float, faixa_b: float | None) -> _RespostaAbsoluta:
+    referencia = ler_perfil_complexo(args.perfil_referencia)
+    shunt = resistencia_pura(args.resistencia) if args.resistencia is not None else ler_shunt(args.shunt)
+    if referencia.faixa_v is not None and faixa_b is not None and abs(referencia.faixa_v - faixa_b) > 1e-3:
+        log.warning(
+            f"O perfil '{referencia.id}' é da faixa {referencia.faixa_v:g} V, e o canal de referência "
+            f"está em {faixa_b:g} V: a resposta do ADC pode mudar com a faixa."
+        )
+    ganho_ref = _ganho_da_referencia(referencia, args)
+    ganho = args.ganho if args.ganho is not None else ganho_ref
+    if args.ganho is None:
+        log.info(f"Sem --ganho: a resposta absoluta sai relativa ao --ganho da referência ({ganho_ref:g}).")
+    curvas, valores = [], []
+    for _, r in medidas:
+        _tirar_os_de_fora(r, referencia)
+        g_ref, fase_ref, s_ln_ref, s_fa_ref = referencia.em(r.freq_hz)
+        z, s_ln_z, s_fa_z = shunt.em(r.freq_hz)
+        escala = escala_v * (ganho / ganho_ref) * z / args.espiras * g_ref
+        curvas.append(pontos_da_razao(r, escala, fase_ref, np.hypot(s_ln_ref, s_ln_z), np.hypot(s_fa_ref, s_fa_z)))
+        valor = r.razao * escala
+        valores.append((np.log(np.maximum(np.abs(valor), 1e-300)), np.angle(valor) + fase_ref))
+    combinada = _grade([c for c in curvas if len(c.freq_hz)], args.por_decada)
+    _relatar_a_absoluta(combinada, referencia, shunt, args.espiras)
+    return _RespostaAbsoluta(referencia, shunt, curvas, valores, combinada)
+
+
+def _tirar_os_de_fora(r: RazaoQuadrada, referencia: PerfilComplexo) -> None:
+    """Os harmônicos que o perfil de referência não cobre ficam de fora, com o motivo."""
+    fora = ~referencia.cobre(r.freq_hz)
+    if np.any(fora & r.usado):
+        log.warning(
+            f"{int(np.sum(fora & r.usado))} harmônico(s) fora da faixa do perfil '{referencia.id}' "
+            f"({referencia.freq_hz[0]:.0f} Hz a {referencia.freq_hz[-1] / 1e3:.1f} kHz): ficam de fora."
+        )
+        r.usado = r.usado & ~fora
+        r.motivo = [m or ("fora do perfil de referência" if fo else "") for m, fo in zip(r.motivo, fora)]
+
+
+def _relatar_a_absoluta(c: RespostaCombinada, referencia: PerfilComplexo, shunt: ImpedanciaShunt, espiras: int) -> None:
+    baixos = c.ln_ganho[c.freq_hz < 1000]
+    texto = f"Resposta absoluta do canal medido (÷ {referencia.id}, shunt {shunt.origem}, {espiras} espira(s)): "
+    if len(baixos):
+        k = math.exp(float(np.median(baixos)))
+        texto += f"K (abaixo de 1 kHz) = {k:.5f}"
+    else:  # sem quadrada lenta, a menor faixa já tem o filtro da cadeia: não é o K
+        k = None
+        texto += (
+            f"sem faixas abaixo de 1 kHz para o K (na menor, {c.freq_hz[0] / 1e3:.1f} kHz, o ganho é "
+            f"{math.exp(float(c.ln_ganho[0])):.5f})"
+        )
+    texto += f"; incerteza mediana {DB * np.median(c.sigma_ln):.4f} dB e {math.degrees(np.median(c.sigma_fase)):.3f}°"
+    if k is None or 0.7 <= k <= 1.3:
+        log.info(texto)
+    else:
+        log.warning(texto + ": longe de 1, confira o --ganho, as --espiras e o shunt.")
+
+
+def _emendar_na_ancora(
+    perfil: dict, curva: RespostaCombinada, ancora: PerfilComplexo, ajuste: AjusteAncora, ate_hz: float | None
+) -> None:
+    """Os pontos da âncora até ``ate_hz`` e, acima, os da ``curva`` já ancorada."""
+    ate = ate_hz if ate_hz is not None else float(ancora.freq_hz[-1])
+    pontos = pontos_combinados(curva, ancora, ate)
+    perfil["pontos"] = pontos
+    perfil["faixa_freq_valida_hz"] = [pontos[0]["freq_hz"], pontos[-1]["freq_hz"]]
+    adc = perfil["calibracao_adc"]
+    adc["n_pontos"] = len(pontos)
+    adc["modo_referencia"] += (
+        f"; emendado no perfil '{ancora.id}', cujos pontos valem até "
+        f"{ate / 1e3:.1f} kHz (K e o atraso desta análise saem dele na sobreposição)"
+    )
+    resumo = _resumo_do_conjunto(pontos)
+    if resumo is not None:
+        adc["resposta_conjunto"] = resumo
+    perfil["resposta_fase"]["ancora"] = resumo_da_ancora(ancora.id, ate, ajuste)
 
 
 def _agrupar_separadas(args: argparse.Namespace, re_f1, canal: int) -> dict[float, dict[int, CapturaUnica]]:

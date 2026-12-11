@@ -20,7 +20,7 @@ Copiado (sem um arquivo), o ``.tex`` leva os dados dentro dele.
 from __future__ import annotations
 
 import io
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, BinaryIO
 
@@ -212,84 +212,90 @@ class _Escritor:
     # ------------------------------------------------------------------ um eixo
 
     def _eixo(self, ax, nome: str) -> None:
-        from matplotlib.collections import PolyCollection
-
         e = self.linhas.append
         if not ax.get_visible():
             return
         if ax.get_images() and not ax.axison:
             e(f"% {nome}: o painel de imagem fica de fora (ponha a imagem com \\includegraphics)")
             return
-        x0, y0, largura, altura = self._posicao(ax)
-        opcoes = [
-            f"at={{({_mm(x0)},{_mm(y0)})}}",
-            "anchor=south west",
-            "scale only axis",
-            f"width={_mm(largura)}",
-            f"height={_mm(altura)}",
-        ]
-        (xmin, xmax), (ymin, ymax) = ax.get_xlim(), ax.get_ylim()
-        opcoes += [f"xmin={_num(xmin)}", f"xmax={_num(xmax)}", f"ymin={_num(ymin)}", f"ymax={_num(ymax)}"]
-        rc = self.pagina.rc
-        opcoes.append("tick align=" + ("inside" if rc.get("xtick.direction", "in") == "in" else "outside"))
-        if not rc.get("axes.spines.top", True):
-            opcoes += ["axis x line*=bottom", "axis y line*=left"]
-        if rc.get("axes.grid"):
-            opcoes.append("grid=both" if rc.get("axes.grid.which") == "both" else "grid=major")
-            if rc.get("axes.grid.which") == "both":
-                opcoes.append("minor grid style={densely dashed, gray!15}")
-        if rc.get("xtick.minor.visible"):
-            opcoes.append("minor tick num=1")
-        opcoes += ["unbounded coords=jump", "clip mode=individual"]  # os textos podem sair do eixo
-        for letra, eixo, limites in (("x", ax.xaxis, (xmin, xmax)), ("y", ax.yaxis, (ymin, ymax))):
-            log = eixo.get_scale() == "log"
-            if log:
-                opcoes.append(f"{letra}mode=log")
-            else:
-                lo, hi = sorted(limites)
-                marcas = [
-                    v for v in eixo.get_majorticklocs() if lo - 1e-12 * abs(hi - lo) <= v <= hi + 1e-12 * abs(hi - lo)
-                ]
-                if marcas:
-                    opcoes.append(f"{letra}tick={{{','.join(_num(v) for v in marcas)}}}")
-            if not any(r.get_visible() and r.get_text() for r in eixo.get_ticklabels()):
-                opcoes.append(f"{letra}ticklabels={{}}")
-            nome_do_eixo = eixo.get_label()
-            if nome_do_eixo.get_visible() and nome_do_eixo.get_text():
-                opcoes.append(f"{letra}label={{{self.t(nome_do_eixo.get_text())}}}")
-        centro = ax.get_title(loc="center")
-        if centro:
+        opcoes = list(self._opcoes_do_eixo(ax))
+        if centro := ax.get_title(loc="center"):
             opcoes.append(f"title={{{self.t(centro)}}}")
-        legenda = ax.get_legend()
-        nomes_na_legenda = []
-        if legenda is not None and legenda.get_visible():
-            nomes = [r.get_text() for r in legenda.get_texts()]
-            disponiveis = [linha.get_label() for linha in ax.get_lines()]
-            if all(n in disponiveis for n in nomes):
-                nomes_na_legenda = nomes
-                opcoes += self._opcoes_da_legenda(legenda, ax)
-            else:  # a legenda única, com os traços de outros painéis: na página
-                self.legendas_da_pagina.append(legenda)
+        restantes = self._nomes_na_legenda(ax)
+        if restantes:
+            opcoes += self._opcoes_da_legenda(ax.get_legend(), ax)
         e(f"% {nome}")
         e(r"\begin{axis}[" + ",\n  ".join(opcoes) + "]")
+        self._desenhos(ax, nome, restantes)
+        if esquerda := ax.get_title(loc="left"):
+            e(f"\\node[anchor=south west, inner sep=0pt, yshift=3pt] at (rel axis cs:0,1) {{{self.t(esquerda)}}};")
+        e(r"\end{axis}")
+
+    def _desenhos(self, ax, nome: str, na_legenda: list[str]) -> None:
+        """As regiões, as áreas, as curvas (as de ``na_legenda`` com o nome, uma vez cada) e os textos."""
+        from matplotlib.collections import PolyCollection
+
         for patch in ax.patches:
             self._retangulo(patch, ax)
         for colecao in ax.collections:
             if isinstance(colecao, PolyCollection):
                 self._area(colecao, nome)
-        restantes = list(nomes_na_legenda)
         for linha in ax.get_lines():
-            rotulo = linha.get_label()
-            na_legenda = rotulo in restantes
-            if na_legenda:
-                restantes.remove(rotulo)
-            self._curva(linha, ax, nome, na_legenda)
+            com_nome = linha.get_label() in na_legenda
+            if com_nome:
+                na_legenda.remove(linha.get_label())
+            self._curva(linha, ax, nome, com_nome)
         for texto in ax.texts:
             self._texto(texto, ax)
-        esquerda = ax.get_title(loc="left")
-        if esquerda:
-            e(f"\\node[anchor=south west, inner sep=0pt, yshift=3pt] at (rel axis cs:0,1) {{{self.t(esquerda)}}};")
-        e(r"\end{axis}")
+
+    def _opcoes_do_eixo(self, ax) -> Iterator[str]:
+        """O lugar, os limites, as marcas, a grade e os nomes, nas opções do ``axis``."""
+        x0, y0, largura, altura = self._posicao(ax)
+        yield f"at={{({_mm(x0)},{_mm(y0)})}}"
+        yield from ("anchor=south west", "scale only axis", f"width={_mm(largura)}", f"height={_mm(altura)}")
+        (xmin, xmax), (ymin, ymax) = ax.get_xlim(), ax.get_ylim()
+        yield from (f"xmin={_num(xmin)}", f"xmax={_num(xmax)}", f"ymin={_num(ymin)}", f"ymax={_num(ymax)}")
+        rc = self.pagina.rc
+        yield "tick align=" + ("inside" if rc.get("xtick.direction", "in") == "in" else "outside")
+        if not rc.get("axes.spines.top", True):
+            yield from ("axis x line*=bottom", "axis y line*=left")
+        if rc.get("axes.grid"):
+            if rc.get("axes.grid.which") == "both":
+                yield from ("grid=both", "minor grid style={densely dashed, gray!15}")
+            else:
+                yield "grid=major"
+        if rc.get("xtick.minor.visible"):
+            yield "minor tick num=1"
+        yield from ("unbounded coords=jump", "clip mode=individual")  # os textos podem sair do eixo
+        yield from self._opcoes_de_uma_direcao("x", ax.xaxis, (xmin, xmax))
+        yield from self._opcoes_de_uma_direcao("y", ax.yaxis, (ymin, ymax))
+
+    def _opcoes_de_uma_direcao(self, letra: str, eixo, limites: tuple[float, float]) -> Iterator[str]:
+        if eixo.get_scale() == "log":
+            yield f"{letra}mode=log"
+        else:
+            lo, hi = sorted(limites)
+            folga = 1e-12 * abs(hi - lo)
+            marcas = [v for v in eixo.get_majorticklocs() if lo - folga <= v <= hi + folga]
+            if marcas:
+                yield f"{letra}tick={{{','.join(_num(v) for v in marcas)}}}"
+        if not any(r.get_visible() and r.get_text() for r in eixo.get_ticklabels()):
+            yield f"{letra}ticklabels={{}}"
+        nome = eixo.get_label()
+        if nome.get_visible() and nome.get_text():
+            yield f"{letra}label={{{self.t(nome.get_text())}}}"
+
+    def _nomes_na_legenda(self, ax) -> list[str]:
+        """Os nomes da legenda do eixo (nenhum sem ela). A única, com os traços de outros painéis, vai para a página."""
+        legenda = ax.get_legend()
+        if legenda is None or not legenda.get_visible():
+            return []
+        nomes = [r.get_text() for r in legenda.get_texts()]
+        disponiveis = [linha.get_label() for linha in ax.get_lines()]
+        if all(n in disponiveis for n in nomes):
+            return nomes
+        self.legendas_da_pagina.append(legenda)
+        return []
 
     def _opcoes_da_legenda(self, legenda, ax) -> list[str]:
         caixa = legenda.get_window_extent(self.renderizador)
@@ -314,7 +320,7 @@ class _Escritor:
         if tracejado in ("None", "none", " ", ""):
             estilo.append("draw=none")
         else:
-            estilo.append(_TRACEJADOS.get(tracejado, "solid"))
+            estilo.append(_TRACEJADOS.get(str(tracejado), "solid"))
         alfa = linha.get_alpha()
         if alfa is not None and alfa < 1:
             estilo.append(f"opacity={alfa:.3g}")
@@ -331,7 +337,7 @@ class _Escritor:
         indices = self._marcadores(linha, ax, x, y) if marcador not in ("None", "none", "", " ", None) else None
         if indices is not None and len(indices):
             estilo += [
-                f"mark={_MARCADORES.get(marcador, '*')}",
+                f"mark={_MARCADORES.get(str(marcador), '*')}",
                 f"mark size={linha.get_markersize() / 2:.3g}pt",
                 "mark options={solid}",
             ]
@@ -344,7 +350,7 @@ class _Escritor:
         tabela = self._tabela(nome, ("x", "y"), (x, y))
         self.linhas.append(f"\\addplot[{', '.join(estilo)}]\n  {tabela};")
         if na_legenda:
-            self.linhas.append(f"\\addlegendentry{{{self.t(linha.get_label())}}}")
+            self.linhas.append(f"\\addlegendentry{{{self.t(str(linha.get_label()))}}}")
 
     @staticmethod
     def _marcadores(linha: Line2D, ax, x: np.ndarray, y: np.ndarray) -> np.ndarray:
@@ -366,7 +372,7 @@ class _Escritor:
             alvos = np.arange(inicio, distancias[np.isfinite(distancias)].max(initial=0.0) + 1e-12, passo)
             return np.unique(np.clip(np.searchsorted(distancias, alvos), 0, n - 1))
         try:
-            return np.arange(n)[cada]
+            return np.arange(n)[cada]  # pyright: ignore[reportArgumentType, reportCallIssue]  # o que não serve cai no except
         except (IndexError, TypeError):
             return np.arange(n)
 
@@ -385,6 +391,7 @@ class _Escritor:
         return f"table[x={colunas[0]}, y={colunas[1]}, col sep=comma] {{{MACRO_DA_PASTA}/{arquivo}}}"
 
     def _retangulo(self, patch, ax) -> None:
+        from matplotlib.colors import to_rgba
         from matplotlib.patches import Rectangle
 
         if not isinstance(patch, Rectangle) or not patch.get_visible():
@@ -395,11 +402,11 @@ class _Escritor:
         transformacao = patch.get_transform()
         if transformacao != ax.transData:  # a região (o axvspan): o x nos dados, o y no eixo todo
             y0, altura = ymin, ymax - ymin
-        cor_de_dentro = patch.get_facecolor()
+        cor_de_dentro = to_rgba(patch.get_facecolor())
         estilo = []
         if patch.get_fill() and cor_de_dentro[3] > 0:
             estilo += [f"fill={_cor(cor_de_dentro)}", f"fill opacity={cor_de_dentro[3]:.3g}"]
-        borda = patch.get_edgecolor()
+        borda = to_rgba(patch.get_edgecolor())
         if patch.get_linewidth() > 0 and borda[3] > 0:
             estilo += [f"draw={_cor(borda)}", f"line width={patch.get_linewidth():.3g}pt"]
         if not estilo:
@@ -410,13 +417,15 @@ class _Escritor:
         )
 
     def _area(self, colecao: PolyCollection, nome: str) -> None:
-        cores = colecao.get_facecolor()
+        cores = np.asarray(colecao.get_facecolor(), dtype=float).reshape(-1, 4)
         if not len(cores):
             return
         cor = cores[0]
-        alfa = colecao.get_alpha() if colecao.get_alpha() is not None else cor[3]
+        alfa = colecao.get_alpha()
+        if alfa is None:
+            alfa = cor[3]
         for caminho in colecao.get_paths():
-            v = caminho.vertices
+            v = np.asarray(caminho.vertices)
             if len(v) < 3:
                 continue
             tabela = self._tabela(nome, ("x", "y"), (v[:, 0], v[:, 1]))

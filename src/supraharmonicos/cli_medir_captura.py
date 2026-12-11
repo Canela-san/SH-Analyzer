@@ -1166,8 +1166,7 @@ def _medir_acoplamento(
     return {a.canal: a for a in acopl}
 
 
-def medir_arquivo(caminho: Path, args: argparse.Namespace) -> list[dict[str, str]]:
-    """Mede UM arquivo, imprime o relatório e devolve as linhas de CSV (uma por canal)."""
+def _conferir_o_pedido(caminho: Path, args: argparse.Namespace) -> None:
     if caminho.suffix.lower() != ".bin":
         raise ErroSHAN(f"'{caminho}': só capturas '.bin' (com ou sem cabeçalho).")
     if not caminho.exists():
@@ -1175,6 +1174,23 @@ def medir_arquivo(caminho: Path, args: argparse.Namespace) -> list[dict[str, str
     if (args.inicio is not None and args.inicio < 0) or args.max_amostras < 1 or args.harmonicos < 2:
         raise ErroUso("--inicio >= 0, --max-amostras >= 1 e --harmonicos >= 2.")
 
+
+def _colunas_da_pru(cab: CabecalhoArquivo) -> dict[str, str]:
+    """As colunas do CSV que a PRU mediu, as mesmas para todos os canais."""
+    colunas = {}
+    if cab.grade_exata is not None:
+        colunas["folga_minima_ciclos"] = str(cab.folga_minima_ciclos)
+        colunas["atraso_maximo_ciclos"] = str(cab.atraso_maximo_ciclos)
+    if cab.modo_spi is not None:
+        colunas["modo_spi"] = str(cab.modo_spi)
+        colunas["divergencias_fase_a"] = str(cab.divergencias_fase_a)
+        colunas["divergencias_fase_c"] = str(cab.divergencias_fase_c)
+    return colunas
+
+
+def medir_arquivo(caminho: Path, args: argparse.Namespace) -> list[dict[str, str]]:
+    """Mede UM arquivo, imprime o relatório e devolve as linhas de CSV (uma por canal)."""
+    _conferir_o_pedido(caminho, args)
     ctx = resolver_contexto(
         argparse.Namespace(**vars(args), converter=None, arquivo=caminho, canais_exibir=args.canais_medir)
     )
@@ -1213,16 +1229,10 @@ def medir_arquivo(caminho: Path, args: argparse.Namespace) -> list[dict[str, str
 
     rotulo = args.rotulo if args.rotulo is not None else titulo
     linhas = [_linha_csv(caminho, rotulo, nominal, fs_pru, fs_canal, r, acoplamentos.get(r.canal)) for r in resultados]
-    cab = ctx.cabecalho
-    if cab is not None and cab.grade_exata is not None:
-        for linha in linhas:  # da PRU, a mesma para todos os canais
-            linha["folga_minima_ciclos"] = str(cab.folga_minima_ciclos)
-            linha["atraso_maximo_ciclos"] = str(cab.atraso_maximo_ciclos)
-    if cab is not None and cab.modo_spi is not None:
+    if ctx.cabecalho is not None:
+        da_pru = _colunas_da_pru(ctx.cabecalho)
         for linha in linhas:
-            linha["modo_spi"] = str(cab.modo_spi)
-            linha["divergencias_fase_a"] = str(cab.divergencias_fase_a)
-            linha["divergencias_fase_c"] = str(cab.divergencias_fase_c)
+            linha.update(da_pru)
     return linhas
 
 

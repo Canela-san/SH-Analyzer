@@ -60,8 +60,8 @@ class ConferenciaDaFigura(QFrame):
         self.avisos = list(avisos)
         while self.linhas.count():
             item = self.linhas.takeAt(0)
-            if item.widget() is not None:
-                item.widget().deleteLater()
+            if item is not None and (w := item.widget()) is not None:
+                w.deleteLater()
         n = len(self.avisos)
         self.cabeca.setText(
             self.tr("Conferência: nada a acusar")

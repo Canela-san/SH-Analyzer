@@ -37,8 +37,10 @@ from ...componentes.basicos import Botao
 from ...componentes.numeros import NumeroInvalido, decimal, ler_numero
 from ...dados import limites as lim
 from ...graficos.faixa import EixoDoTema
+from ...graficos.grafico import Grafico
 from ...tema.aplicar import aparencia
 from ...tema.movimento import AparecerEsmaecendo
+from ...utilidades_do_qt import texto_da_celula
 
 NOME_NOVO = "Nova curva"
 
@@ -127,7 +129,7 @@ class DialogoDosLimites(AparecerEsmaecendo, QDialog):
             botoes_dos_pontos.addWidget(b)
         botoes_dos_pontos.addStretch(1)
 
-        self.grafico = pg.PlotWidget(axisItems={"bottom": EixoDoTema("bottom"), "left": EixoDoTema("left")})
+        self.grafico = Grafico(axisItems={"bottom": EixoDoTema("bottom"), "left": EixoDoTema("left")})
         self.grafico.setObjectName("previa_do_limite")
         self.grafico.setAccessibleName(self.tr("Prévia da curva"))
         self.grafico.setMenuEnabled(False)
@@ -276,7 +278,7 @@ class DialogoDosLimites(AparecerEsmaecendo, QDialog):
     def pontos_da_tabela(self) -> tuple[tuple[float, float], ...]:
         pontos = []
         for k in range(self.pontos.rowCount()):
-            textos = [(self.pontos.item(k, c).text().strip() if self.pontos.item(k, c) else "") for c in (0, 1)]
+            textos = [texto_da_celula(self.pontos.item(k, c)).strip() for c in (0, 1)]
             if not any(textos):
                 continue
             try:

@@ -31,6 +31,22 @@ if TYPE_CHECKING:
     from ..vista_tempo import VistaDeTempo
 
 
+class FaixaDoTempo(pg.PlotItem):
+    """Uma faixa da vista de tempo: o ``PlotItem`` com o que a vista guarda nele."""
+
+    grade: GradeDoTema
+    escalas: EscalasDaCaixa
+    ligada_a: pg.PlotItem | None = None  # a faixa de que o tempo desta é cópia (a principal não copia ninguém)
+    rotulo_x: object = None  # o que está escrito em cada eixo: reescrever o mesmo refaria o HTML
+    rotulo_y: object = None
+
+    if TYPE_CHECKING:  # o PlotItem os cria ao carregar, da caixa dele
+        vb: CaixaDaFaixa
+
+        def getViewBox(self) -> CaixaDaFaixa: ...
+        def setXLink(self, view: pg.PlotItem | None) -> None: ...
+
+
 class DesenhoDaVistaDeTempo:
     def reconstruir(self: VistaDeTempo, ajustar: bool = False) -> None:
         """Põe a vista em dia com o modelo (um traço entrou, saiu ou mudou de faixa; uma pirâmide ficou pronta),
@@ -40,63 +56,8 @@ class DesenhoDaVistaDeTempo:
         principal_antes = self._faixa_principal()
         janela_de_tempo = None if ajustar or principal_antes is None else principal_antes.getViewBox().viewRange()[0]
         tracos = self.vista.tracos
-        desejadas = sorted({self.faixa_de(t) for t in tracos})
-
-        # 1. Os traços que saíram (ou cuja captura sumiu) deixam a sua faixa.
-        for traco in [t for t in self.itens if t not in tracos]:
-            self._tirar_item(self.itens.pop(traco))
-        for traco in [t for t in self._acompanhados if t not in tracos]:
-            self._largar(traco)
-        # 2. As faixas que sobraram saem (os traços delas já foram tirados ou serão movidos abaixo).
-        sairam = [n for n in self.faixas if n not in desejadas]
-        for numero in sairam:
-            faixa = self.faixas.pop(numero)
-            for item in list(self.itens.values()):
-                if item.getViewBox() is faixa.getViewBox():
-                    self._tirar_item(item)  # volta abaixo, na faixa nova
-            if faixa is principal_antes:
-                faixa.getViewBox().sigXRangeChanged.disconnect(self._tempo_mudou)
-            self.grafico.removeItem(faixa)
-            faixa.ligada_a = None
-            faixa.deleteLater()  # fora da cena, ela não teria quem a apagasse
-        # 3. As que faltam entram; a ordem das linhas segue o número da faixa.
-        ordem_antes = list(self.faixas)
-        for numero in desejadas:
-            if numero not in self.faixas:
-                self.faixas[numero] = self._nova_faixa()
-        self.faixas = {n: self.faixas[n] for n in desejadas}
-        if list(self.faixas) != ordem_antes or sairam:
-            self._ordenar_linhas(ordem_antes, compactar=bool(sairam))
-        # 4. Cada traço na sua faixa: os novos são criados; os que mudaram de faixa, movidos.
-        for traco in tracos:
-            faixa = self.faixas[self.faixa_de(traco)]
-            item = self.itens.get(traco)
-            if item is None:
-                self._desenhar(traco)
-            elif item.getViewBox() is not faixa.getViewBox():
-                self._tirar_item(item)
-                faixa.addItem(item)
-        # 5. O tempo ligado à faixa principal (a de menor número), o eixo do tempo só na última, os rótulos.
-        principal = self._faixa_principal()
-        if principal is not principal_antes:
-            if principal_antes is not None and isValid(principal_antes) and principal_antes in self.faixas.values():
-                principal_antes.getViewBox().sigXRangeChanged.disconnect(self._tempo_mudou)
-            if principal is not None:
-                principal.getViewBox().sigXRangeChanged.connect(self._tempo_mudou)
-        for faixa in self.faixas.values():
-            if faixa is not principal and getattr(faixa, "ligada_a", None) is not principal:
-                faixa.setXLink(principal)
-                faixa.ligada_a = principal
-            elif faixa is principal and getattr(faixa, "ligada_a", None) is not None:
-                faixa.setXLink(None)
-                faixa.ligada_a = None
-        ultima = self.faixas[desejadas[-1]] if desejadas else None
-        for faixa in self.faixas.values():
-            if faixa is ultima:
-                faixa.showAxis("bottom")
-            else:
-                faixa.hideAxis("bottom")
-                faixa.rotulo_x = None
+        self._por_os_tracos_nas_faixas(tracos, principal_antes)
+        self._ligar_o_tempo(principal_antes)
         for numero, faixa in self.faixas.items():
             dela = [t for t in tracos if self.faixa_de(t) == numero]
             faixa.escalas.definir_itens({t: self.itens[t] for t in dela if t in self.itens}, dela)
@@ -108,6 +69,7 @@ class DesenhoDaVistaDeTempo:
         tem = bool(tracos)
         self.grafico.setVisible(tem)
         self.vazio.setVisible(not tem)
+        principal = self._faixa_principal()
         if principal is not None:
             if self._janela_pedida is not None and self.itens:
                 principal.getViewBox().setXRange(*self._janela_pedida, padding=0)
@@ -126,6 +88,70 @@ class DesenhoDaVistaDeTempo:
         self.ferramentas.atualizar()  # a grade e os valores nas faixas novas
         self.anotacoes.refazer()
         self._espera_da_medida.start()
+
+    def _por_os_tracos_nas_faixas(self: VistaDeTempo, tracos, principal_antes: FaixaDoTempo | None) -> None:
+        """As faixas que os traços pedem, na ordem, e cada traço na sua: o que já está no lugar fica como está."""
+        desejadas = sorted({self.faixa_de(t) for t in tracos})
+        # 1. Os traços que saíram (ou cuja captura sumiu) deixam a sua faixa.
+        for traco in [t for t in self.itens if t not in tracos]:
+            self._tirar_item(self.itens.pop(traco))
+        for traco in [t for t in self._acompanhados if t not in tracos]:
+            self._largar(traco)
+        # 2. As faixas que sobraram saem (os traços delas já foram tirados ou serão movidos abaixo).
+        sairam = [n for n in self.faixas if n not in desejadas]
+        for numero in sairam:
+            self._tirar_a_faixa(numero, principal_antes)
+        # 3. As que faltam entram; a ordem das linhas segue o número da faixa.
+        ordem_antes = list(self.faixas)
+        for numero in desejadas:
+            if numero not in self.faixas:
+                self.faixas[numero] = self._nova_faixa()
+        self.faixas = {n: self.faixas[n] for n in desejadas}
+        if list(self.faixas) != ordem_antes or sairam:
+            self._ordenar_linhas(ordem_antes, compactar=bool(sairam))
+        # 4. Cada traço na sua faixa: os novos são criados; os que mudaram de faixa, movidos.
+        for traco in tracos:
+            faixa = self.faixas[self.faixa_de(traco)]
+            item = self.itens.get(traco)
+            if item is None:
+                self._desenhar(traco)
+            elif item.getViewBox() is not faixa.getViewBox():
+                self._tirar_item(item)
+                faixa.addItem(item)
+
+    def _tirar_a_faixa(self: VistaDeTempo, numero: int, principal_antes: FaixaDoTempo | None) -> None:
+        faixa = self.faixas.pop(numero)
+        for item in list(self.itens.values()):
+            if item.getViewBox() is faixa.getViewBox():
+                self._tirar_item(item)  # volta na faixa nova
+        if faixa is principal_antes:
+            faixa.getViewBox().sigXRangeChanged.disconnect(self._tempo_mudou)
+        self.grafico.removeItem(faixa)
+        faixa.ligada_a = None
+        faixa.deleteLater()  # fora da cena, ela não teria quem a apagasse
+
+    def _ligar_o_tempo(self: VistaDeTempo, principal_antes: FaixaDoTempo | None) -> None:
+        """O tempo de todas é o da faixa principal (a de menor número), e o eixo dele fica só na última."""
+        principal = self._faixa_principal()
+        if principal is not principal_antes:
+            if principal_antes is not None and isValid(principal_antes) and principal_antes in self.faixas.values():
+                principal_antes.getViewBox().sigXRangeChanged.disconnect(self._tempo_mudou)
+            if principal is not None:
+                principal.getViewBox().sigXRangeChanged.connect(self._tempo_mudou)
+        for faixa in self.faixas.values():
+            if faixa is not principal and getattr(faixa, "ligada_a", None) is not principal:
+                faixa.setXLink(principal)
+                faixa.ligada_a = principal
+            elif faixa is principal and getattr(faixa, "ligada_a", None) is not None:
+                faixa.setXLink(None)
+                faixa.ligada_a = None
+        ultima = list(self.faixas.values())[-1] if self.faixas else None
+        for faixa in self.faixas.values():
+            if faixa is ultima:
+                faixa.showAxis("bottom")
+            else:
+                faixa.hideAxis("bottom")
+                faixa.rotulo_x = None
 
     @staticmethod
     def _tirar_item(item: TracoLOD) -> None:
@@ -157,14 +183,14 @@ class DesenhoDaVistaDeTempo:
         for linha, faixa in enumerate(self.faixas.values()):
             layout.addItem(faixa, row=linha, col=0)
 
-    def _nova_faixa(self: VistaDeTempo) -> pg.PlotItem:
+    def _nova_faixa(self: VistaDeTempo) -> FaixaDoTempo:
         eixo_x, eixo_y = EixoDoTema("bottom", expoente_maximo=0), EixoDoTema("left")
         caixa = CaixaDaFaixa()
         # O tempo é o da faixa principal (a ligação) ou o do ajuste, sem folga: com o ajuste automático do PyQtGraph
         # ligado, a faixa nova se ajustava aos dados com a folga padrão (3,7 %), e a ligação levava o −0,195 s para
         # a principal.
         caixa.enableAutoRange(x=False)
-        faixa = pg.PlotItem(viewBox=caixa, axisItems={"bottom": eixo_x, "left": eixo_y})
+        faixa = FaixaDoTempo(viewBox=caixa, axisItems={"bottom": eixo_x, "left": eixo_y})
         faixa.hideButtons()
         faixa.setMenuEnabled(False)
         # Os eixos de cima e da direita (escondidos) vêm com o prefixo SI automático, que refaz o HTML do rótulo a
@@ -179,7 +205,6 @@ class DesenhoDaVistaDeTempo:
         grade = GradeDoTema(eixo_x, eixo_y)
         caixa.addItem(grade, ignoreBounds=True)
         faixa.grade = grade
-        faixa.ligada_a = None
         caixa.clicada.connect(self._clicou)
         caixa.sigYRangeChanged.connect(self._pedir_divisoes)  # a escala por divisão do Y
         caixa.sigResized.connect(self._pedir_divisoes)
@@ -189,7 +214,6 @@ class DesenhoDaVistaDeTempo:
         caixa.menuPedido.connect(lambda x, y, posicao, c=caixa: self._menu(c, x, y, posicao))
         caixa.armar_zoom_em_caixa(self.acao_caixa.isChecked())
         caixa.aplicar_tema(aparencia().tema)
-        faixa.rotulo_y = faixa.rotulo_x = None
         faixa.escalas = EscalasDaCaixa(caixa, eixo_y, parent=faixa, com_tempo=True)
         faixa.escalas.referenciaMudou.connect(self._rotular_faixas)
         faixa.escalas.cadeadoMudou.connect(self._escalas_mudaram)
@@ -234,7 +258,7 @@ class DesenhoDaVistaDeTempo:
         """Os traços visíveis que uma anotação da faixa ``numero`` mede (sobrepondo, todos)."""
         return [t for t in self.vista.tracos if t.receita.visivel and (self.sobrepor or t.receita.faixa == numero)]
 
-    def _faixa_principal(self: VistaDeTempo) -> pg.PlotItem | None:
+    def _faixa_principal(self: VistaDeTempo) -> FaixaDoTempo | None:
         return self.faixas[min(self.faixas)] if self.faixas else None
 
     def faixa_de(self: VistaDeTempo, traco: Traco) -> int:
@@ -356,6 +380,7 @@ class DesenhoDaVistaDeTempo:
     def _acompanhar(self: VistaDeTempo, traco: Traco) -> EstadoDaMaterializacao | None:
         """O estado da materialização do traço (None sem cadeia), acompanhado pelo serviço."""
         fonte, r = self._fonte_do(traco), traco.receita
+        assert fonte is not None
         estado = self.materializacoes.acompanhar(traco, fonte, r.canal, r.cadeia)
         if estado is None:
             self._acompanhados.discard(traco)
@@ -409,7 +434,8 @@ class DesenhoDaVistaDeTempo:
 
     def ys_das_faixas(self: VistaDeTempo) -> tuple[tuple[int, float, float], ...]:
         """O Y de cada faixa (o número dela e a faixa visível), para o projeto."""
-        return tuple((n, *map(float, f.getViewBox().viewRange()[1])) for n, f in sorted(self.faixas.items()))
+        visiveis = ((n, f.getViewBox().viewRange()[1]) for n, f in sorted(self.faixas.items()))
+        return tuple((n, float(y0), float(y1)) for n, (y0, y1) in visiveis)
 
     def mostrar_ys(self: VistaDeTempo, ys) -> None:
         """O Y de cada faixa ``(número, y0, y1)``: agora, nas faixas que já têm dados; nas outras, quando eles
@@ -421,7 +447,7 @@ class DesenhoDaVistaDeTempo:
             tem_dados = faixa is not None and any(
                 self.faixa_de(t) == numero and i.dados[0].n_amostras for t, i in self.itens.items()
             )
-            if tem_dados:
+            if faixa is not None and tem_dados:
                 faixa.getViewBox().setYRange(y0, y1, padding=0)
             else:
                 self._ys_pedidos[int(numero)] = (float(y0), float(y1))

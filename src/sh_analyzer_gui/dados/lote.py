@@ -21,7 +21,9 @@ import io
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, fields
+from functools import partial
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import supraharmonicos.api as api
@@ -171,60 +173,87 @@ def calcular_captura(
             unidade=canal.unidade,
             integridade=integridade,
         )
-        parte = (
-            (lambda a, b, k=k: lambda f: progresso((k + a + (b - a) * f) / len(escolhidos)))
-            if progresso is not None
-            else (lambda a, b: None)
-        )
-        valores, erros = {}, []
-        indices = None
+        andar = None if progresso is None else (lambda f, k=k: progresso((k + f) / len(escolhidos)))
+        conta = _ContaDoCanal(trecho, canal.grandeza == GRANDEZA_TENSAO, numero, andar, cancelado)
+        if campanhas is not None and inicio is not None:
+            chave = ChaveDaCampanha(canal.numero, canal.nome_grandeza, canal.unidade)
+            conta.ao_ter_as_bandas = partial(campanhas.juntar, chave, inicio)
         try:
-            indices = q.indices(trecho, progresso=parte(0.0, 0.5), cancelado=cancelado)
-            marcadas = indices.marcadas()
-            est = indices.estatisticas_de(~marcadas) if marcadas.any() and not marcadas.all() else indices.estatisticas
-            valores.update(
-                janelas=indices.n_janelas,
-                marcadas=int(marcadas.sum()),
-                frequencia_hz=est["frequencia"].media,
-                rms=est["rms"].media,
-                thd_p95=est["thd"].p95,
-                supra_2_9k_p95=est["supra_2_9k"].p95,
-                supra_9_150k_p95=est["supra_9_150k"].p95,
-            )
+            conta.fazer()
         except api.Cancelado:
             break
-        except api.ErroSHAN as e:
-            erros.append(f"índices: {e}")
-        try:
-            bandas = esp.bandas_do_trecho(
-                trecho, esp.OpcoesDasBandas().parametros, progresso=parte(0.5, 0.85), cancelado=cancelado
-            ).bandas
-            if campanhas is not None and inicio is not None:
-                campanhas.juntar(ChaveDaCampanha(canal.numero, canal.nome_grandeza, canal.unidade), inicio, bandas)
-            p95 = bandas.estatisticas()["p95"]
-            if len(p95):
-                i = int(np.argmax(p95))
-                valores.update(banda_maior_hz=float(bandas.centros_hz[i]), banda_maior_p95=float(p95[i]))
-        except api.Cancelado:
-            break
-        except api.ErroSHAN as e:
-            erros.append(f"bandas: {e}")
-        try:
-            eventos = q.eventos(
-                trecho,
-                q.CriteriosDosEventos(tensao=canal.grandeza == GRANDEZA_TENSAO),
-                indices_prontos=indices,
-                progresso=parte(0.85, 1.0),
-                cancelado=cancelado,
-                numero=numero,
-            )
-            valores["eventos"] = sum(1 for e in eventos if not math.isnan(e.inicio_s))
-        except api.Cancelado:
-            break
-        except api.ErroSHAN as e:
-            erros.append(f"eventos: {e}")
-        linhas.append(LinhaDoLote(**base, **valores, erro="; ".join(erros)))
+        linhas.append(LinhaDoLote(**base, **conta.valores, erro="; ".join(conta.erros)))
     return linhas
+
+
+class _ContaDoCanal:
+    """Os índices, as bandas e os eventos de um canal: os ``valores`` da linha dele. A conta que falha vai para os
+    ``erros``, e as outras seguem; só o ``Cancelado`` as interrompe."""
+
+    def __init__(
+        self,
+        trecho: esp.TrechoDoTraco,
+        tensao: bool,
+        numero: Callable[[float, int], str],
+        progresso: Callable[[float], None] | None,
+        cancelado: Callable[[], bool] | None,
+    ):
+        self.trecho, self.tensao, self.numero = trecho, tensao, numero
+        self.progresso, self.cancelado = progresso, cancelado
+        self.ao_ter_as_bandas: Callable[[Any], None] | None = None
+        self.valores: dict[str, Any] = {}
+        self.erros: list[str] = []
+        self._indices = None
+
+    def fazer(self) -> None:
+        for nome, conta, de, ate in (
+            ("índices", self._dos_indices, 0.0, 0.5),
+            ("bandas", self._das_bandas, 0.5, 0.85),
+            ("eventos", self._dos_eventos, 0.85, 1.0),
+        ):
+            try:
+                conta(self._parte(de, ate))
+            except api.ErroSHAN as e:
+                self.erros.append(f"{nome}: {e}")
+
+    def _parte(self, de: float, ate: float) -> Callable[[float], None] | None:
+        progresso = self.progresso
+        return None if progresso is None else lambda f: progresso(de + (ate - de) * f)
+
+    def _dos_indices(self, progresso) -> None:
+        self._indices = indices = q.indices(self.trecho, progresso=progresso, cancelado=self.cancelado)
+        marcadas = indices.marcadas()
+        est = indices.estatisticas_de(~marcadas) if marcadas.any() and not marcadas.all() else indices.estatisticas
+        self.valores.update(
+            janelas=indices.n_janelas,
+            marcadas=int(marcadas.sum()),
+            frequencia_hz=est["frequencia"].media,
+            rms=est["rms"].media,
+            thd_p95=est["thd"].p95,
+            supra_2_9k_p95=est["supra_2_9k"].p95,
+            supra_9_150k_p95=est["supra_9_150k"].p95,
+        )
+
+    def _das_bandas(self, progresso) -> None:
+        parametros = esp.OpcoesDasBandas().parametros
+        bandas = esp.bandas_do_trecho(self.trecho, parametros, progresso=progresso, cancelado=self.cancelado).bandas
+        if self.ao_ter_as_bandas is not None:
+            self.ao_ter_as_bandas(bandas)
+        p95 = bandas.estatisticas()["p95"]
+        if len(p95):
+            i = int(np.argmax(p95))
+            self.valores.update(banda_maior_hz=float(bandas.centros_hz[i]), banda_maior_p95=float(p95[i]))
+
+    def _dos_eventos(self, progresso) -> None:
+        eventos = q.eventos(
+            self.trecho,
+            q.CriteriosDosEventos(tensao=self.tensao),
+            indices_prontos=self._indices,
+            progresso=progresso,
+            cancelado=self.cancelado,
+            numero=self.numero,
+        )
+        self.valores["eventos"] = sum(1 for e in eventos if not math.isnan(e.inicio_s))
 
 
 def calcular(caminhos: Sequence[Path], **opcoes) -> list[LinhaDoLote]:

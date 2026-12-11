@@ -69,7 +69,7 @@ class ServicoDeFontes(QObject):
         return {
             self.cache.caminho(f.fonte.chave, c)
             for f in self.projeto.fontes
-            if not f.esta_ausente
+            if f.fonte is not None
             for c in range(len(f.canais))
         }
 
@@ -89,10 +89,10 @@ class ServicoDeFontes(QObject):
     def preparar(self, fonte: FonteDoProjeto) -> None:
         """Constrói (ou abre do cache) a pirâmide; depois, confere o CRC. Nada para uma ausente, nem de novo para
         uma já pronta (desfazer e refazer a abertura não refaz o trabalho)."""
-        if fonte.esta_ausente or fonte.progresso_da_piramide is not None:
+        origem, cache = fonte.fonte, self.cache
+        if origem is None or fonte.progresso_da_piramide is not None:  # sem a origem: a captura está ausente
             return
         if fonte.piramides is None:
-            origem, cache = fonte.fonte, self.cache
 
             def construir(progresso, cancelado):
                 return cache.obter(
@@ -128,7 +128,7 @@ class ServicoDeFontes(QObject):
             fonte.definir_progresso_da_piramide(None)
 
     def _conferir(self, fonte: FonteDoProjeto) -> None:
-        captura = fonte.fonte.captura
+        captura = fonte.captura
 
         def conferir(progresso, cancelado):
             try:

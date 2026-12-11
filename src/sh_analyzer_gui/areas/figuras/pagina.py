@@ -22,7 +22,7 @@ O clique direito num elemento pede o menu dele (``menuPedido``).
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Iterator
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QImage, QPainter, QPen, QPixmap
@@ -48,6 +48,7 @@ from ...dados.mapa_da_pagina import LINHAS, MOVEIS, TIPOS, Elemento
 from ...dados.visao_de_cores import VISOES, simular
 from ...tema.aplicar import aparencia
 from ...tema.icones import IconeDoTema
+from ...utilidades_do_qt import pai
 
 MARGEM = 32  # px em volta da página
 DPI_SEM_TELA = 96.0  # sem o tamanho físico da tela (offscreen, um monitor que não diz)
@@ -153,7 +154,7 @@ class _EditorNoLugar(QFrame):
     def desistir(self) -> None:
         if not self._fechado:
             self._fechado = True
-            self.parentWidget().setFocus(Qt.FocusReason.OtherFocusReason)
+            pai(self).setFocus(Qt.FocusReason.OtherFocusReason)
             self.deleteLater()
 
     def eventFilter(self, objeto, evento) -> bool:
@@ -164,6 +165,22 @@ class _EditorNoLugar(QFrame):
             if evento.type() == QEvent.Type.FocusOut:
                 self.gravar()
         return super().eventFilter(objeto, evento)
+
+
+def _guia_mais_perto(proprios: Iterable[float], guias: Iterable[float]) -> tuple[float, float] | None:
+    """O ajuste e a guia mais perto de um dos ``proprios``, dentro do :data:`GRUDE` (``None`` sem nenhuma)."""
+    guias = list(guias)
+    perto = [(g - v, g) for v in proprios for g in guias if abs(g - v) <= GRUDE]
+    return min(perto, key=lambda p: abs(p[0]), default=None)
+
+
+def _tracos_da_regua(total_mm: float, por_mm: float) -> Iterator[tuple[int, float, bool]]:
+    """Cada traço da régua: o milímetro, o tamanho e se leva o número (os de 1 mm só quando cabem)."""
+    passo_do_numero = 10 if por_mm >= 2.5 else 20 if por_mm >= 1.2 else 50
+    for mm in range(int(total_mm) + 1):
+        tamanho = 8 if mm % 10 == 0 else 5 if mm % 5 == 0 else 2.5
+        if tamanho > 2.5 or por_mm >= 2.0:
+            yield mm, tamanho, mm > 0 and mm % passo_do_numero == 0
 
 
 class _Folha(QWidget):
@@ -259,7 +276,8 @@ class _Folha(QWidget):
         return QRectF(QPointF(x0 * f, y0 * f), QPointF(x1 * f, y1 * f))
 
     def painel_em(self, x: float, y: float) -> str | None:
-        return next((id_ for id_ in self.caixas if self.caixa(id_).contains(QPointF(x, y))), None)
+        ponto = QPointF(x, y)
+        return next((i for i in self.caixas if (r := self.caixa(i)) is not None and r.contains(ponto)), None)
 
     def elemento_em(self, x: float, y: float, tipos=None) -> Elemento | None:
         ponto = QPointF(x, y)
@@ -307,24 +325,25 @@ class _Folha(QWidget):
         if arrasto is not None:
             self._pintar_o_arrasto(p, arrasto, acento)
         else:
-            if self.sobre is not None and self.sobre != self.elemento and self.sobre.tipo != "eixo":
-                p.setPen(QPen(acento, 1.0, Qt.PenStyle.DashLine))
-                p.setBrush(Qt.BrushStyle.NoBrush)
-                self._contornar(p, self.sobre)
-            if self.elemento is not None and self.elemento.tipo != "eixo":
-                p.setPen(QPen(acento, 1.5))
-                self._contornar(p, self.elemento)
-                if self.elemento.tipo not in LINHAS:
-                    p.setBrush(QColor("#ffffff"))
-                    r = self.retangulo(self.elemento).adjusted(-2, -2, 2, 2)
-                    for canto in (r.topLeft(), r.topRight(), r.bottomLeft(), r.bottomRight()):
-                        p.drawRect(
-                            QRectF(
-                                canto - QPointF(TAMANHO_DA_ALCA / 2, TAMANHO_DA_ALCA / 2),
-                                QSize(TAMANHO_DA_ALCA, TAMANHO_DA_ALCA),
-                            )
-                        )
+            self._pintar_os_contornos(p, acento)
         p.end()
+
+    def _pintar_os_contornos(self, p: QPainter, acento: QColor) -> None:
+        """O elemento sob o mouse, tracejado, e o escolhido, com as alças."""
+        if self.sobre is not None and self.sobre != self.elemento and self.sobre.tipo != "eixo":
+            p.setPen(QPen(acento, 1.0, Qt.PenStyle.DashLine))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            self._contornar(p, self.sobre)
+        if self.elemento is None or self.elemento.tipo == "eixo":
+            return
+        p.setPen(QPen(acento, 1.5))
+        self._contornar(p, self.elemento)
+        if self.elemento.tipo not in LINHAS:
+            p.setBrush(QColor("#ffffff"))
+            r = self.retangulo(self.elemento).adjusted(-2, -2, 2, 2)
+            meia, alca = QPointF(TAMANHO_DA_ALCA / 2, TAMANHO_DA_ALCA / 2), QSize(TAMANHO_DA_ALCA, TAMANHO_DA_ALCA)
+            for canto in (r.topLeft(), r.topRight(), r.bottomLeft(), r.bottomRight()):
+                p.drawRect(QRectF(canto - meia, alca))
 
     def _pintar_as_vazias(self, p: QPainter) -> None:
         """As células sem painel, tracejadas (só na tela: a exportação as deixa em branco)."""
@@ -348,13 +367,15 @@ class _Folha(QWidget):
     def _pintar_o_alvo(self, p: QPainter, acento: QColor) -> None:
         """Onde a vista ou o painel arrastado vai cair: o painel embaixo (contornado) ou o ponto da célula vazia."""
         ponto = self._vista_em if self._vista_em is not None else self._painel_em
+        if ponto is None:
+            return
         p.setPen(QPen(acento, 2.0, Qt.PenStyle.DashLine))
         fundo = QColor(acento)
         fundo.setAlpha(40)
         p.setBrush(fundo)
         alvo = self.painel_em(ponto.x(), ponto.y())
         if self._painel is not None and self.prancheta:
-            self._pintar_na_prancheta(p, acento)
+            self._pintar_na_prancheta(p, acento, self._painel)
             return
         if self._painel is not None:
             origem = self.caixa(self._painel[0])
@@ -363,18 +384,19 @@ class _Folha(QWidget):
                 return
             if origem is not None:
                 p.drawRect(origem.translated(ponto - self._painel[1]))
-        if alvo is not None and (self._painel is None or alvo != self._painel[0]):
-            p.drawRect(self.caixa(alvo).adjusted(-2, -2, 2, 2))
+        debaixo = self.caixa(alvo) if alvo is not None else None
+        if debaixo is not None and (self._painel is None or alvo != self._painel[0]):
+            p.drawRect(debaixo.adjusted(-2, -2, 2, 2))
         else:
             p.drawEllipse(ponto, 6, 6)
 
-    def _pintar_na_prancheta(self, p: QPainter, acento: QColor) -> None:
+    def _pintar_na_prancheta(self, p: QPainter, acento: QColor, painel: tuple[str, QPointF, str]) -> None:
         """O painel arrastado na prancheta: a área dos dados no lugar (ou no tamanho) novo, e as guias usadas."""
-        area = self.area_dos_dados(self._painel[0])
+        area = self.area_dos_dados(painel[0])
         if area is None:
             return
         d = self._painel_d
-        r = QRectF(area.topLeft(), area.bottomRight() + d) if self._painel[2] == "esticar" else area.translated(d)
+        r = QRectF(area.topLeft(), area.bottomRight() + d) if painel[2] == "esticar" else area.translated(d)
         p.drawRect(r)
         guias_x, guias_y = self._guias_do_painel
         p.setPen(QPen(acento, 1.0, Qt.PenStyle.DotLine))
@@ -393,37 +415,34 @@ class _Folha(QWidget):
             r = r.united(outro)
         return r
 
+    def _guias_dos_outros(self, id_: str) -> tuple[list[float], list[float]]:
+        """Os x e os y das guias: as bordas e o meio das áreas dos dados dos outros painéis, e o meio da página."""
+        xs, ys = [self.width() / 2], [self.height() / 2]
+        for outro in {e.painel for e in self.elementos if e.tipo == "eixo" and e.painel and e.painel != id_}:
+            if (r := self.area_dos_dados(outro)) is not None:
+                xs += [r.left(), r.center().x(), r.right()]
+                ys += [r.top(), r.center().y(), r.bottom()]
+        return xs, ys
+
     def _grudar_o_painel(self, id_: str, modo: str, d: QPointF) -> tuple[QPointF, tuple[list[float], list[float]]]:
         """O deslocamento do painel na prancheta grudado nas guias (as bordas e o meio das áreas dos dados dos outros
         painéis e o meio da página): ao mover, as bordas e o meio dele; ao esticar, a direita e a de baixo."""
         area = self.area_dos_dados(id_)
         if area is None:
             return d, ([], [])
-        xs, ys = [self.width() / 2], [self.height() / 2]
-        for outro in {e.painel for e in self.elementos if e.tipo == "eixo" and e.painel and e.painel != id_}:
-            r = self.area_dos_dados(outro)
-            xs += [r.left(), r.center().x(), r.right()]
-            ys += [r.top(), r.center().y(), r.bottom()]
+        xs, ys = self._guias_dos_outros(id_)
         if modo == "esticar":
             proprios_x, proprios_y = (area.right() + d.x(),), (area.bottom() + d.y(),)
         else:
             r = area.translated(d)
             proprios_x, proprios_y = (r.left(), r.center().x(), r.right()), (r.top(), r.center().y(), r.bottom())
 
-        def perto(proprios, guias):
-            melhor = None
-            for v in proprios:
-                for g in guias:
-                    if abs(g - v) <= GRUDE and (melhor is None or abs(g - v) < abs(melhor[0])):
-                        melhor = (g - v, g)
-            return melhor
-
         usadas_x, usadas_y = [], []
-        ajuste = perto(proprios_x, xs)
+        ajuste = _guia_mais_perto(proprios_x, xs)
         if ajuste is not None:
             d = QPointF(d.x() + ajuste[0], d.y())
             usadas_x.append(ajuste[1])
-        ajuste = perto(proprios_y, ys)
+        ajuste = _guia_mais_perto(proprios_y, ys)
         if ajuste is not None:
             d = QPointF(d.x(), d.y() + ajuste[0])
             usadas_y.append(ajuste[1])
@@ -441,6 +460,8 @@ class _Folha(QWidget):
 
     def _pintar_o_arrasto(self, p: QPainter, a: _Arrasto, acento: QColor) -> None:
         e, d = a.elemento, a.delta
+        if self.imagem is None:
+            return
         r = self.retangulo(e)
         f = self._fator()
         origem = QRectF(r.left() / f, r.top() / f, r.width() / f, r.height() / f)
@@ -497,20 +518,12 @@ class _Folha(QWidget):
         r = self.retangulo(movido).translated(d)
         xs, ys = self.guias(movido)
 
-        def perto(proprios, guias):
-            melhor = None
-            for v in proprios:
-                for g in guias:
-                    if abs(g - v) <= GRUDE and (melhor is None or abs(g - v) < abs(melhor[0])):
-                        melhor = (g - v, g)
-            return melhor
-
         usadas_x, usadas_y = [], []
-        ajuste_x = perto((r.left(), r.center().x(), r.right()), xs)
+        ajuste_x = _guia_mais_perto((r.left(), r.center().x(), r.right()), xs)
         if ajuste_x is not None:
             d = QPointF(d.x() + ajuste_x[0], d.y())
             usadas_x.append(ajuste_x[1])
-        ajuste_y = perto((r.top(), r.center().y(), r.bottom()), ys)
+        ajuste_y = _guia_mais_perto((r.top(), r.center().y(), r.bottom()), ys)
         if ajuste_y is not None:
             d = QPointF(d.x(), d.y() + ajuste_y[0])
             usadas_y.append(ajuste_y[1])
@@ -524,7 +537,8 @@ class _Folha(QWidget):
             ponto = evento.position()
             id_ = self.painel_em(ponto.x(), ponto.y())
             if id_ is not None and evento.modifiers() & Qt.KeyboardModifier.ShiftModifier:
-                canto = (self.area_dos_dados(id_) if self.prancheta else self.caixa(id_)).bottomRight()
+                area = self.area_dos_dados(id_) if self.prancheta else self.caixa(id_)
+                canto = area.bottomRight() if area is not None else ponto
                 modo = "esticar" if (ponto - canto).manhattanLength() <= 2 * CANTO_DO_PAINEL else "levar"
                 self._painel, self._painel_em = (id_, ponto, modo), None
                 self.clicado.emit(id_)
@@ -846,42 +860,38 @@ class _Suporte(QWidget):
         esquerda = QRectF(r.left() - ALTURA_DA_REGUA - 2, r.top(), ALTURA_DA_REGUA, r.height())
         for faixa in (cima, esquerda):
             p.fillRect(faixa, QColor(t.elevada))
-        coluna = pagina.coluna_mm
-        if coluna:  # a coluna da revista; além dela, o aviso
-            fim = min(coluna, largura_mm) * por_mm
-            dentro = QColor(t.acento)
-            dentro.setAlpha(45)
-            p.fillRect(QRectF(cima.left(), cima.top(), fim, cima.height()), dentro)
-            if largura_mm > coluna + 0.05:
-                fora = QColor(t.aviso)
-                fora.setAlpha(80)
-                p.fillRect(QRectF(cima.left() + fim, cima.top(), cima.width() - fim, cima.height()), fora)
-            p.setPen(QPen(QColor(t.acento), 1.5))
-            x = cima.left() + min(coluna, largura_mm) * por_mm
-            p.drawLine(QPointF(x, cima.top()), QPointF(x, cima.bottom()))
+        if pagina.coluna_mm:
+            self._pintar_a_coluna(p, cima, por_mm, pagina.coluna_mm, largura_mm)
         p.setPen(QPen(QColor(t.mudo), 1.0))
-        passo_do_numero = 10 if por_mm >= 2.5 else 20 if por_mm >= 1.2 else 50
-        for mm in range(int(largura_mm) + 1):
-            tamanho = 8 if mm % 10 == 0 else 5 if mm % 5 == 0 else 2.5
-            if tamanho == 2.5 and por_mm < 2.0:
-                continue
+        for mm, tamanho, com_numero in _tracos_da_regua(largura_mm, por_mm):
             x = cima.left() + mm * por_mm
             p.drawLine(QPointF(x, cima.bottom()), QPointF(x, cima.bottom() - tamanho))
-            if mm % passo_do_numero == 0 and mm:
+            if com_numero:
                 p.drawText(QPointF(x + 2, cima.top() + 9), str(mm))
-        for mm in range(int(altura_mm) + 1):
-            tamanho = 8 if mm % 10 == 0 else 5 if mm % 5 == 0 else 2.5
-            if tamanho == 2.5 and por_mm < 2.0:
-                continue
+        for mm, tamanho, com_numero in _tracos_da_regua(altura_mm, por_mm):
             y = esquerda.top() + mm * por_mm
             p.drawLine(QPointF(esquerda.right(), y), QPointF(esquerda.right() - tamanho, y))
-            if mm % passo_do_numero == 0 and mm:
+            if com_numero:
                 p.save()
                 p.translate(esquerda.left() + 9, y + 2)
                 p.rotate(-90)
                 p.drawText(QPointF(-14, 0), str(mm))
                 p.restore()
         p.end()
+
+    def _pintar_a_coluna(self, p: QPainter, cima: QRectF, por_mm: float, coluna: float, largura_mm: float) -> None:
+        """A coluna da revista na régua de cima; além dela, o aviso."""
+        t = aparencia().tema
+        fim = min(coluna, largura_mm) * por_mm
+        dentro = QColor(t.acento)
+        dentro.setAlpha(45)
+        p.fillRect(QRectF(cima.left(), cima.top(), fim, cima.height()), dentro)
+        if largura_mm > coluna + 0.05:
+            fora = QColor(t.aviso)
+            fora.setAlpha(80)
+            p.fillRect(QRectF(cima.left() + fim, cima.top(), cima.width() - fim, cima.height()), fora)
+        p.setPen(QPen(QColor(t.acento), 1.5))
+        p.drawLine(QPointF(cima.left() + fim, cima.top()), QPointF(cima.left() + fim, cima.bottom()))
 
 
 class PaginaDaFigura(QWidget):
@@ -1038,7 +1048,7 @@ class PaginaDaFigura(QWidget):
         para a figura (sem ele, o aviso manda à Análise; com ele, oferece a figura nova)."""
         self.rolagem.setVisible(not vazio)
         self.vazio.setVisible(vazio)
-        self.zoom.parentWidget().setVisible(not vazio)
+        pai(self.zoom).setVisible(not vazio)
         self.com_graficos = com_graficos
         if com_graficos:
             self.vazio.titulo.setText(self.tr("Nenhuma figura ainda"))
@@ -1073,7 +1083,7 @@ class PaginaDaFigura(QWidget):
         gravar(CHAVE_DA_REGUA, "sim" if ver else "nao")
         if self.botao_regua.isChecked() != self.regua:
             self.botao_regua.setChecked(self.regua)
-        self.folha.parentWidget().update()
+        pai(self.folha).update()
 
     def ampliar(self, passos: float) -> None:
         """O zoom livre: ``passos`` da roda (o Ctrl, fora de um eixo) a partir do que a tela mostra."""
@@ -1140,8 +1150,8 @@ class PaginaDaFigura(QWidget):
         razao = self.devicePixelRatioF() or 1.0
         imagem.setDevicePixelRatio(razao * dpi / esperado if esperado > 0 and abs(dpi - esperado) > 1e-6 else razao)
         self.folha.mostrar(imagem, caixas, elementos, dpi)
-        self.folha.parentWidget().adjustSize()
-        self.folha.parentWidget().update()  # a régua acompanha
+        pai(self.folha).adjustSize()
+        pai(self.folha).update()  # a régua acompanha
         zoom = round(self.fator_de_zoom() * 100)
         if self.caber:
             self.zoom.setText(self.tr("{} % · cabe na tela").format(zoom))

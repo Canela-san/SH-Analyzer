@@ -546,7 +546,7 @@ class Terminal(QWidget):
         contexto = Qt.ShortcutContext.WidgetWithChildrenShortcut
         for atalho, funcao in (
             ("Ctrl+Shift+T", self.nova_aba),
-            ("Ctrl+Shift+W", lambda: self.pedir_para_fechar(self.abas.currentWidget())),
+            ("Ctrl+Shift+W", lambda: self.pedir_para_fechar(self.aba_da_frente)),
             ("Ctrl+PgDown", lambda: self._trocar(1)),
             ("Ctrl+PgUp", lambda: self._trocar(-1)),
         ):
@@ -560,7 +560,13 @@ class Terminal(QWidget):
 
     @property
     def abas_abertas(self) -> list[AbaDeTerminal]:
-        return [self.abas.widget(i) for i in range(self.abas.count())]
+        abas = (self.abas.widget(i) for i in range(self.abas.count()))
+        return [a for a in abas if isinstance(a, AbaDeTerminal)]
+
+    @property
+    def aba_da_frente(self) -> AbaDeTerminal | None:
+        aba = self.abas.currentWidget()
+        return aba if isinstance(aba, AbaDeTerminal) else None
 
     def _pode_abrir(self) -> bool:
         """Uma placa de verdade conectada (o simulador também é SSH, mas o shell dele seria o deste computador)."""
@@ -611,7 +617,7 @@ class Terminal(QWidget):
         self._focar()
 
     def _focar(self) -> None:
-        aba = self.abas.currentWidget()
+        aba = self.aba_da_frente
         if aba is not None and self.isVisible():
             aba.tela.setFocus(Qt.FocusReason.OtherFocusReason)
 
@@ -677,7 +683,7 @@ class Terminal(QWidget):
         if not isValid(aba) or self.abas.indexOf(aba) < 0:
             return
         rodando = chamada.estado == "concluida" and chamada.resultado
-        if rodando:
+        if rodando and self.dialogos_de is not None:
             resposta = self.dialogos_de().perguntar(
                 traduzir("Fechar o terminal"),
                 traduzir(
@@ -714,7 +720,7 @@ class Terminal(QWidget):
 
     def escrever_atalho(self, comando: str) -> bool:
         """Escreve ``comando`` na aba da frente, sem o Enter."""
-        aba = self.abas.currentWidget()
+        aba = self.aba_da_frente
         if aba is None or not aba.aberta:
             return False
         aba.tela.escrever(comando)

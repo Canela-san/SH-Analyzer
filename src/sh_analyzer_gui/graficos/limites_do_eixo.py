@@ -26,13 +26,14 @@ import re
 
 from PySide6.QtCore import QEvent, QObject, QPoint, Qt
 from PySide6.QtGui import QFontMetrics
-from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QLineEdit, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QLineEdit, QWidget
 
 from ..componentes.numeros import NumeroInvalido, decimal, formatar_si, ler_numero
 from ..idioma import N_, t
 from ..tema.aplicar import aparencia
 from ..tema.fontes import fonte_mono
 from ..tema.tokens import RAIOS, TAMANHOS
+from ..utilidades_do_qt import aplicacao
 
 _SO_O_NUMERO = re.compile(r"^[+-]?[0-9.,]*[0-9][0-9.,]*(?:[eE][+-]?[0-9]+)?$")
 ALTURA = 24  # px: a de um campo compacto
@@ -169,7 +170,7 @@ class EdicaoDosLimites(QObject):
             ponta.show()
             ponta.raise_()
         self.area.installEventFilter(self)
-        QApplication.instance().focusChanged.connect(self._foco_mudou)
+        aplicacao().focusChanged.connect(self._foco_mudou)
         primeiro = self._mais_perto(ponto)
         primeiro.campo.setFocus(Qt.FocusReason.MouseFocusReason)
         primeiro.campo.selectAll()
@@ -244,7 +245,7 @@ class EdicaoDosLimites(QObject):
         if getattr(self.eixo, "edicao", None) is self:
             self.eixo.edicao = None
         try:
-            QApplication.instance().focusChanged.disconnect(self._foco_mudou)
+            aplicacao().focusChanged.disconnect(self._foco_mudou)
         except (RuntimeError, TypeError):
             pass
         self.area.removeEventFilter(self)

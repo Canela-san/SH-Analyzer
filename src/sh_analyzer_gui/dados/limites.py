@@ -246,7 +246,7 @@ def _hz(f: float) -> str:
     return f"{f / 1e3:g} kHz" if f >= 1e3 else f"{f:g} Hz"
 
 
-def passam(margens_db: Sequence[float]) -> int:
+def passam(margens_db: Sequence[float] | np.ndarray) -> int:
     """Quantas bandas passaram do limite (margem negativa)."""
     m = np.asarray(margens_db, dtype=float)
     return int(np.count_nonzero(np.isfinite(m) & (m < 0)))

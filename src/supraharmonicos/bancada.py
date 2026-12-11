@@ -50,6 +50,18 @@ class MetricasDeBancada:
     avisos: tuple[str, ...] = ()
 
 
+def _degraus_de_tempo(x, fs: float, tom_hz: float, cab: CabecalhoArquivo, n_canais: int, inicio: int) -> tuple:
+    """Os degraus de tempo nas trocas de buffer e nos rebases do relógio (``None`` sem eles: antes do cabeçalho v4)."""
+    n = len(x)
+    trocas = mc.medir_degraus_de_tempo(
+        x, fs, tom_hz, mc.posicoes_das_trocas(cab.samples_per_buffer, n_canais, inicio, n)
+    )
+    if cab.versao_cabecalho < 4:
+        return trocas, None
+    rebases = mc.posicoes_dos_rebases(cab.pru_clock_hz, cab.sample_period_ticks, n_canais, inicio, n)
+    return trocas, mc.medir_degraus_de_tempo(x, fs, tom_hz, rebases)
+
+
 def medir(
     sinal: Sinal,
     taxa_hz: float,
@@ -103,18 +115,8 @@ def medir(
     jitter = degraus_trocas = degraus_rebases = None
     if espectro.tem_tom and espectro.snr_db >= mc.SNR_MINIMO_GRADE_DB:
         jitter = mc.estimar_jitter(x, fs, espectro.freq_tom_hz)
-        if por_buffer > 0:
-            n = len(x)
-            degraus_trocas = mc.medir_degraus_de_tempo(
-                x, fs, espectro.freq_tom_hz, mc.posicoes_das_trocas(por_buffer, n_canais, inicio, n)
-            )
-            if cab is not None and cab.versao_cabecalho >= 4:
-                degraus_rebases = mc.medir_degraus_de_tempo(
-                    x,
-                    fs,
-                    espectro.freq_tom_hz,
-                    mc.posicoes_dos_rebases(cab.pru_clock_hz, cab.sample_period_ticks, n_canais, inicio, n),
-                )
+        if cab is not None and por_buffer > 0:
+            degraus_trocas, degraus_rebases = _degraus_de_tempo(x, fs, espectro.freq_tom_hz, cab, n_canais, inicio)
     elif espectro.tem_tom:
         avisos.append(
             f"o jitter não foi medido: o tom está só {espectro.snr_db:.0f} dB acima do ruído (precisa de "

@@ -35,9 +35,13 @@ class Disposicao:
             if isinstance(paineis, dict)
             else {}
         )
-        estado = d.get("estado") if isinstance(d.get("estado"), str) else ""
-        vistas = d.get("vistas") if isinstance(d.get("vistas"), str) else "uma"
-        return cls(d["nome"].strip(), estado, paineis, vistas)
+        estado, vistas = d.get("estado"), d.get("vistas")
+        return cls(
+            d["nome"].strip(),
+            estado if isinstance(estado, str) else "",
+            paineis,
+            vistas if isinstance(vistas, str) else "uma",
+        )
 
 
 def ler() -> list[Disposicao]:

@@ -390,48 +390,47 @@ class CapturaDaPlaca(QObject):
             if chamada.resultado is None:
                 self._mudar("precisa_da_senha")
                 return
-            fim, senha = chamada.resultado
-            self._no_laco = None
-            if senha:
-                self.saude.lembrar_senha_do_sudo(senha)
-            self.fim = fim
-            self._mudar("feita")
-            self.marco.emit("terminou")
-            if (
-                fim.destino == "cartao"
-                and fim.gravou
-                and self.pedido is not None
-                and self.pedido.trazer_no_fim
-                and self.transferencias is not None
-            ):
-                self._a_trazer = fim.nome
-            if self.saude.conferir() is None:  # o espaço livre, as capturas: a saúde de novo
-                self._saude_mudou()
-            return
-        if chamada.estado == "falhou":
-            from sh_placa.captura import ErroDaCaptura
-            from sh_placa.correcoes import ErroDoSudo
-
-            e = chamada.excecao
-            if self.no_cartao and isinstance(e, ErroDeConexao) and self.estado in ("capturando", "parando"):
-                self._mudar("sem_conexao")  # a captura segue na placa; a conexão de volta a acompanha
-                self.marco.emit("caiu")
-                self._talvez_retomar()
-                return
-            self._no_laco = None
-            if isinstance(e, ErroDoSudo) and e.senha_recusada:
-                self.saude.lembrar_senha_do_sudo(None)
-                self.erro = "A placa recusou a senha do sudo."
-                self._mudar("senha_recusada")
-                return
-            self.erro = chamada.erro
-            if isinstance(e, ErroDaCaptura) and e.texto:
-                self.linhas.extend(e.texto[-20:])
+            self._gravou(*chamada.resultado)
+        elif chamada.estado == "falhou":
+            self._falhou(chamada)
+        else:
+            self._no_laco = None  # cancelada (o aplicativo fechando)
+            self.erro = "A captura foi cancelada."
             self._mudar("falhou")
             self.marco.emit("falhou")
+
+    def _gravou(self, fim, senha: str | None) -> None:
+        self._no_laco = None
+        if senha:
+            self.saude.lembrar_senha_do_sudo(senha)
+        self.fim = fim
+        self._mudar("feita")
+        self.marco.emit("terminou")
+        trazer = self.pedido is not None and self.pedido.trazer_no_fim and self.transferencias is not None
+        if fim.destino == "cartao" and fim.gravou and trazer:
+            self._a_trazer = fim.nome
+        if self.saude.conferir() is None:  # o espaço livre, as capturas: a saúde de novo
+            self._saude_mudou()
+
+    def _falhou(self, chamada: Chamada) -> None:
+        from sh_placa.captura import ErroDaCaptura
+        from sh_placa.correcoes import ErroDoSudo
+
+        e = chamada.excecao
+        if self.no_cartao and isinstance(e, ErroDeConexao) and self.estado in ("capturando", "parando"):
+            self._mudar("sem_conexao")  # a captura segue na placa; a conexão de volta a acompanha
+            self.marco.emit("caiu")
+            self._talvez_retomar()
             return
-        self._no_laco = None  # cancelada (o aplicativo fechando)
-        self.erro = "A captura foi cancelada."
+        self._no_laco = None
+        if isinstance(e, ErroDoSudo) and e.senha_recusada:
+            self.saude.lembrar_senha_do_sudo(None)
+            self.erro = "A placa recusou a senha do sudo."
+            self._mudar("senha_recusada")
+            return
+        self.erro = chamada.erro
+        if isinstance(e, ErroDaCaptura) and e.texto:
+            self.linhas.extend(e.texto[-20:])
         self._mudar("falhou")
         self.marco.emit("falhou")
 

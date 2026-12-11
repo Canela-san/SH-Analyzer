@@ -21,6 +21,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
+from typing import Any
 
 import numpy as np
 import supraharmonicos.api as api
@@ -73,6 +74,40 @@ def _indice(t: float, t0: float, taxa: float, n: int) -> int:
     return int(min(max(round((t - t0) * taxa), 0), n))
 
 
+@dataclass(frozen=True)
+class _Plano:
+    """Uma região a medir num traço: as amostras ``[i0, i1)`` das ``n`` do canal dele. :meth:`medir` roda na thread de
+    trabalho."""
+
+    traco: Traco
+    captura: Any
+    regiao: tuple[float, float]
+    i0: int
+    i1: int
+    n: int
+    unidade: str
+    contexto: Any
+    ruins: Any
+    dos_cursores: bool
+
+    def medir(self) -> MedidaDoTraco:
+        captura, r, ctx, i0, i1 = self.captura, self.traco.receita, self.contexto, self.i0, self.i1
+        erro, medidas, delta = "", None, None
+        if i1 - i0 > LIMITE_DE_AMOSTRAS:
+            erro = f"região grande demais ({i1 - i0} amostras): aproxime o zoom ou use os cursores"
+        else:
+            com_f1 = self.dos_cursores or i1 - i0 <= LIMITE_DA_F1_NA_JANELA
+            try:
+                medidas = _medir_a_regiao(captura, r, i0, i1, ctx, self.ruins, com_f1)
+            except ErroSHAN as e:
+                erro = str(e)
+        if self.dos_cursores and self.n > 0:
+            pontos = medir_pontos(captura, r, (min(i0, self.n - 1), min(i1, self.n - 1)), ctx, self.n)
+            delta = pontos[1] - pontos[0]
+        ambito = (len(self.ruins), _incertezas(captura, r, ctx, medidas, delta))
+        return MedidaDoTraco(self.traco, *self.regiao, medidas, erro, delta, self.unidade, *ambito)
+
+
 class ServicoDeMedidas(QObject):
     """``prontas(pedido, medidas)``: as medidas do pedido mais recente, uma por traço visível."""
 
@@ -91,29 +126,28 @@ class ServicoDeMedidas(QObject):
             self._atual.cancelar()
             self._atual = None
 
+    def _plano(self, projeto: Projeto, pedido: PedidoDeMedida, traco: Traco) -> _Plano | None:
+        """O que medir no ``traco`` (``None``: escondido, ou sem a captura)."""
+        r = traco.receita
+        if not r.visivel:
+            return None
+        try:
+            fonte = projeto.fonte(r.fonte)
+        except KeyError:
+            return None
+        if fonte.esta_ausente:
+            return None
+        canal = fonte.canal(r.canal)
+        n, regiao = len(canal.amostras), pedido.regiao_de(traco)
+        i0, i1 = (_indice(t, r.deslocamento_s, canal.taxa_hz, n) for t in regiao)
+        ruins = api.trechos_ruins.dentro(fonte.ruins_do_canal(r.canal), i0, i1)
+        unidade, contexto = r.unidade_de(canal.unidade), self._contexto(fonte, r)
+        return _Plano(traco, fonte.captura, regiao, i0, i1, n, unidade, contexto, ruins, pedido.dos_cursores)
+
     def medir(self, projeto: Projeto, pedido: PedidoDeMedida) -> Tarefa | None:
         self.esquecer()
         self._pedido = pedido
-        planos, ruins = [], []
-        for traco in pedido.vista.tracos:
-            r = traco.receita
-            if not r.visivel:
-                continue
-            try:
-                fonte = projeto.fonte(r.fonte)
-            except KeyError:
-                continue
-            if fonte.esta_ausente:
-                continue
-            canal = fonte.canal(r.canal)
-            n = len(canal.amostras)
-            inicio, fim = pedido.regiao_de(traco)
-            i0 = _indice(inicio, r.deslocamento_s, canal.taxa_hz, n)
-            i1 = _indice(fim, r.deslocamento_s, canal.taxa_hz, n)
-            planos.append(
-                (traco, fonte.fonte.captura, r, i0, i1, n, r.unidade_de(canal.unidade), self._contexto(fonte, r))
-            )
-            ruins.append(api.trechos_ruins.dentro(fonte.ruins_do_canal(r.canal), i0, i1))
+        planos = [p for t in pedido.vista.tracos if (p := self._plano(projeto, pedido, t)) is not None]
         if not planos:
             self._atual = None
             self.prontas.emit(pedido, [])
@@ -121,31 +155,14 @@ class ServicoDeMedidas(QObject):
 
         def medir_todos(progresso, cancelado):
             resultados = []
-            for k, (traco, captura, r, i0, i1, n, unidade, ctx) in enumerate(planos):
+            for k, plano in enumerate(planos):
                 if cancelado():
                     return None
-                erro, medidas, delta = "", None, None
-                if i1 - i0 > LIMITE_DE_AMOSTRAS:
-                    erro = f"região grande demais ({i1 - i0} amostras): aproxime o zoom ou use os cursores"
-                else:
-                    com_f1 = pedido.dos_cursores or i1 - i0 <= LIMITE_DA_F1_NA_JANELA
-                    try:
-                        medidas = _medir_a_regiao(captura, r, i0, i1, ctx, ruins[k], com_f1)
-                    except ErroSHAN as e:
-                        erro = str(e)
-                if pedido.dos_cursores:
-                    a, b = min(i0, n - 1), min(i1, n - 1)
-                    if 0 <= a and 0 <= b:
-                        pontos = medir_pontos(captura, r, (a, b), ctx, n)
-                        delta = pontos[1] - pontos[0]
-                ambito = (len(ruins[k]), _incertezas(captura, r, ctx, medidas, delta))
-                resultados.append(
-                    MedidaDoTraco(traco, *pedido.regiao_de(traco), medidas, erro, delta, unidade, *ambito)
-                )
+                resultados.append(plano.medir())
                 progresso((k + 1) / len(planos))
             return resultados
 
-        pesada = any(ctx is not None and i1 - i0 > LIMITE_DA_PREVIA for _t, _c, _r, i0, i1, _n, _u, ctx in planos)
+        pesada = any(p.contexto is not None and p.i1 - p.i0 > LIMITE_DA_PREVIA for p in planos)
         tarefa = self.tarefas.iniciar(
             "Medidas", medir_todos, "medidas", mostrar=False, pesada=pesada, ao_terminar=self._terminou
         )
@@ -158,7 +175,7 @@ class ServicoDeMedidas(QObject):
             return None
         if self.materializacoes is not None:
             return self.materializacoes.contexto(fonte, receita.canal)
-        return mat.contexto_do_canal(fonte.canal(receita.canal), captura=fonte.fonte.captura)
+        return mat.contexto_do_canal(fonte.canal(receita.canal), captura=fonte.captura)
 
     def _terminou(self, tarefa: Tarefa) -> None:
         if tarefa is not self._atual:
@@ -224,7 +241,7 @@ def valores_no_trecho(fonte, receita, inicio: float, fim: float, contexto=None):
     n, taxa, deslocamento = len(canal.amostras), canal.taxa_hz, receita.deslocamento_s
     i0 = min(max(math.ceil((inicio - deslocamento) * taxa - 1e-9), 0), n)
     i1 = min(max(math.floor((fim - deslocamento) * taxa + 1e-9) + 1, i0), n)
-    captura = fonte.fonte.captura
+    captura = fonte.captura
     if contexto is None or receita.cadeia.vazia:
         valores = sinal_do_canal(captura, receita.canal, i0, i1)
     else:

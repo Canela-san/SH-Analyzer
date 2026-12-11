@@ -201,20 +201,25 @@ def _mudar(linhas: list[Linha], nome: str, contexto: dict) -> None:
         if not any(linhas[i].valor == valor for i in _ativas(linhas, "uboot_overlay_pru")):
             _definir(linhas, "uboot_overlay_pru", valor, ())
     elif nome == "mem":
-        for chave in ("optargs", "cmdline"):
-            ativas = _ativas(linhas, chave)
-            if ativas and re.search(r"(^|\s)mem=\S+", linhas[ativas[-1]].valor):
-                i = ativas[-1]
-                valor = re.sub(r"(^|\s)mem=\S+", lambda m: m.group(1) + MEM, linhas[i].valor, count=1)
-                linhas[i] = Linha(f"{chave}={valor}", "chave", chave, valor)
-                return
-        ativas = _ativas(linhas, "cmdline")
-        if ativas:
+        _mudar_a_memoria(linhas)
+
+
+def _mudar_a_memoria(linhas: list[Linha]) -> None:
+    """O ``mem=`` do kernel: no lugar do que houver, no fim do ``cmdline``, ou num ``optargs`` novo."""
+    for chave in ("optargs", "cmdline"):
+        ativas = _ativas(linhas, chave)
+        if ativas and re.search(r"(^|\s)mem=\S+", linhas[ativas[-1]].valor):
             i = ativas[-1]
-            valor = (linhas[i].valor + " " + MEM).strip()
-            linhas[i] = Linha(f"cmdline={valor}", "chave", "cmdline", valor)
-        else:
-            _definir(linhas, "optargs", MEM, ("cmdline", "uname_r"))
+            valor = re.sub(r"(^|\s)mem=\S+", lambda m: m.group(1) + MEM, linhas[i].valor, count=1)
+            linhas[i] = Linha(f"{chave}={valor}", "chave", chave, valor)
+            return
+    ativas = _ativas(linhas, "cmdline")
+    if ativas:
+        i = ativas[-1]
+        valor = (linhas[i].valor + " " + MEM).strip()
+        linhas[i] = Linha(f"cmdline={valor}", "chave", "cmdline", valor)
+    else:
+        _definir(linhas, "optargs", MEM, ("cmdline", "uname_r"))
 
 
 def _tem_mem(u: dict[str, str]) -> bool:

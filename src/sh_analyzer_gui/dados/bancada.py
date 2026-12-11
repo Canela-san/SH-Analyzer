@@ -89,7 +89,7 @@ def limite_das_imagens_hz(taxa_hz: float, margem_db: float = MARGEM_DAS_IMAGENS_
     ``margem_db`` abaixo de uma real de mesma amplitude em f: dali para cima, um pico pode ser uma imagem."""
     f = np.linspace(0.0, taxa_hz / 2, 4097)[1:]
     vantagem = atenuacao_do_adc_db(taxa_hz - f) - atenuacao_do_adc_db(f)
-    perto = np.nonzero(vantagem < margem_db)[0]
+    perto = np.flatnonzero(np.asarray(vantagem < margem_db))
     return float(f[perto[0]]) if len(perto) else taxa_hz / 2
 
 

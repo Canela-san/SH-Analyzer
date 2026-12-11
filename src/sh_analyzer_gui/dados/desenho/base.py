@@ -5,7 +5,7 @@ from __future__ import annotations
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -17,7 +17,8 @@ from ..piramide import Piramide
 from .colhidos import SerieDoEspectro, SerieDoTempo
 
 if TYPE_CHECKING:
-    pass
+    from matplotlib.axes import Axes
+    from matplotlib.lines import Line2D
 
 
 PASTA_DAS_FONTES = Path(__file__).resolve().parents[2] / "recursos" / "fontes"
@@ -190,8 +191,14 @@ class _Plano:
     direita: list[SerieDoEspectro] = field(default_factory=list)  # o espectro: as séries de outra unidade
     limites_y2: tuple[float, float] | None = None
     rotulo_y2: str = ""
-    paleta: dict[str, tuple[str, str | None]] = field(default_factory=dict)  # o traço -> a cor e o tracejado
+    paleta: dict[Any, tuple[str, str | None]] = field(default_factory=dict)  # o traço -> a cor e o tracejado
     generico: GraficoGenerico | None = None  # o gráfico de uma vista de análise (o tipo "generico")
+
+    @property
+    def y(self) -> tuple[float, float]:
+        """Os limites do y de um painel com o que desenhar."""
+        assert self.limites_y is not None, self.tipo
+        return self.limites_y
 
     @property
     def chave_x(self) -> tuple | None:
@@ -227,8 +234,8 @@ class _Curva:
     """Uma linha que a segunda passada reduz: a posição ``i`` de ``valores`` está em ``x0 + i · passo`` (s ou Hz) e
     vale ``valores[i] · escala + deslocamento``; os fatores levam à unidade dos eixos (ms, kHz, kV)."""
 
-    linha: object
-    eixo: object
+    linha: Line2D
+    eixo: Axes
     valores: np.ndarray
     piramide: Piramide | None
     x0: float

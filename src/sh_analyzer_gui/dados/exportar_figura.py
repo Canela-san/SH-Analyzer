@@ -292,7 +292,7 @@ def _vetorial(
         format=formato,
         dpi=dpi,
         facecolor="white",
-        **({"metadata": {k: v for k, v in metadados.items() if v}} if metadados else {}),
+        metadata={k: v for k, v in metadados.items() if v} if metadados else None,
     )
     conteudo = saida.getvalue()
     if formato == "eps" and proveniencia:

@@ -21,6 +21,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from functools import partial
 
 import numpy as np
 
@@ -155,104 +156,136 @@ def eventos(
     pedaco = pedaco or PEDACO
     taxa, fim = float(taxa_hz), len(sinal)
     lista: list[Evento] = []
-    instantes, rms = [], []
-    saltos = []
-    baixo = alto = None
-    if codigos is not None and np.issubdtype(codigos.dtype, np.integer):
-        info = np.iinfo(codigos.dtype)
-        baixo, alto = info.min, info.max
-    ultimo_fim = None
+    saltos: list[tuple[int, float]] = []
+    tensao = _RmsDeMeioCiclo(taxa)
+    sobra = int(SOBRA_EM_CICLOS * taxa / 45.0)
     for pos in range(0, fim, pedaco):
         if cancelado is not None and cancelado():
             raise Cancelado()
         b = min(fim, pos + pedaco)
-        sobra = int(SOBRA_EM_CICLOS * taxa / 45.0)
         p0 = max(0, pos - sobra)
         x = np.asarray(sinal[p0:b], dtype=np.float64)
         if opcoes.tensao:
-            try:
-                cruz, _f1 = cruzamentos_da_rede(x, taxa)
-                fins, valores = rms_de_meio_ciclo(x, cruz)
-                novos = (p0 + fins) / taxa
-                manter = novos > (ultimo_fim if ultimo_fim is not None else -math.inf)
-                instantes.extend(novos[manter])
-                rms.extend(valores[manter])
-                if len(novos):
-                    ultimo_fim = float(novos[-1])
-            except ErroSHAN:
-                pass
-        if codigos is not None and baixo is not None:
-            parte = np.asarray(codigos[pos:b])
-            for i0, i1 in _sequencias((parte == baixo) | (parte == alto)):
-                lista.append(
-                    Evento(
-                        "saturacao",
-                        (pos + i0) / taxa,
-                        (i1 - i0) / taxa,
-                        float(i1 - i0),
-                        f"{i1 - i0} amostra(s) no fundo de escala",
-                    )
-                )
-        d = np.diff(x[pos - p0 - 1 if pos else 0 :])
-        if len(d) > 2:
-            d2 = np.diff(d)  # o salto que não segue a forma de onda
-            desvio = 1.4826 * float(np.median(np.abs(d2 - np.median(d2)))) or float(np.std(d2)) or 1e-30
-            # Num sinal lento e quantizado, quase toda segunda diferença é 0 LSB e o desvio robusto vai a zero:
-            # sem um piso, cada degrau de quantização virava um salto (19 161 num segundo a 0,8 V de pico).
-            desvio = max(desvio, degrau)
-            for j in np.nonzero(np.abs(d2) > DESVIOS_DO_SALTO * 3 * desvio)[0]:
-                saltos.append((pos + j + 1, float(d[j + 1] if j + 1 < len(d) else d[j])))
+            tensao.medir(x, p0)
+        if codigos is not None:
+            lista.extend(_saturacoes(np.asarray(codigos[pos:b]), pos, taxa))
+        saltos.extend(_saltos(x[pos - p0 - 1 if pos else 0 :], pos, degrau))
         if progresso is not None:
             progresso(b / fim)
+    instantes, rms = np.array(tensao.instantes), np.array(tensao.valores)
     if ignorar:
-
-        def bons(inicios_s, fins_s) -> np.ndarray:
-            return ~trechos_ruins.tocam(np.asarray(inicios_s) * taxa, np.asarray(fins_s) * taxa, ignorar)
-
-        instantes = np.array(instantes)
+        bons = partial(_fora_dos_ruins, taxa, ignorar)
         manter = bons(instantes - 1.0 / FREQ_MIN_FUNDAMENTAL, instantes)  # o ciclo que cada RMS mediu
-        instantes, rms = instantes[manter], np.array(rms)[manter]
+        instantes, rms = instantes[manter], rms[manter]
         lista = [e for e in lista if bons([e.inicio_s], [e.inicio_s + e.duracao_s])[0]]
         saltos = [(k, salto) for k, salto in saltos if bons([(k - 2) / taxa], [(k + 2) / taxa])[0]]  # e o da borda dele
     if inicio:  # do tempo do sinal para o da captura, o dos índices
         lista = [replace(e, inicio_s=e.inicio_s + inicio / taxa) for e in lista]
         saltos = [(inicio + k, salto) for k, salto in saltos]
     if opcoes.tensao and len(rms):
-        rms_arr, t_arr = np.array(rms), np.array(instantes) + inicio / taxa
-        referencia = opcoes.referencia or float(np.median(rms_arr))
+        referencia = opcoes.referencia or float(np.median(rms))
         if referencia > 0:
-            lista.extend(_eventos_de_tensao(t_arr, rms_arr, referencia, numero))
-    # os saltos vizinhos (o mesmo degrau visto por duas diferenças) viram um só
-    ultimo = -10
+            lista.extend(_eventos_de_tensao(instantes + inicio / taxa, rms, referencia, numero))
+    lista.extend(_descontinuidades(saltos, taxa))
+    if indices_prontos is not None and indices_prontos.n_janelas:
+        lista.extend(_picos_de_supra(indices_prontos, opcoes, numero))
+    lista.extend(_do_registro(cabecalho))
+    return sorted(lista, key=lambda e: (math.isnan(e.inicio_s), e.inicio_s))
+
+
+def _fora_dos_ruins(taxa: float, ruins: Trechos, inicios_s, fins_s) -> np.ndarray:
+    """Quais dos intervalos (em segundos) não tocam nenhum dos trechos ``ruins`` (em amostras)."""
+    return ~trechos_ruins.tocam(np.asarray(inicios_s) * taxa, np.asarray(fins_s) * taxa, ruins)
+
+
+class _RmsDeMeioCiclo:
+    """O RMS de ½ ciclo do sinal, pedaço a pedaço: cada pedaço traz uma sobra do anterior, e o instante que já foi
+    medido não entra de novo. Um pedaço sem a rede (um trecho mudo) fica sem RMS."""
+
+    def __init__(self, taxa: float):
+        self.taxa = taxa
+        self.instantes: list[float] = []
+        self.valores: list[float] = []
+        self._ultimo = -math.inf
+
+    def medir(self, x: np.ndarray, p0: int) -> None:
+        try:
+            cruzamentos, _f1 = cruzamentos_da_rede(x, self.taxa)
+            fins, valores = rms_de_meio_ciclo(x, cruzamentos)
+        except ErroSHAN:
+            return
+        novos = (p0 + fins) / self.taxa
+        manter = novos > self._ultimo
+        self.instantes.extend(novos[manter])
+        self.valores.extend(valores[manter])
+        if len(novos):
+            self._ultimo = float(novos[-1])
+
+
+def _saturacoes(codigos: np.ndarray, pos: int, taxa: float) -> list[Evento]:
+    """Os trechos no fundo de escala dos ``codigos`` inteiros do ADC, que começam na amostra ``pos``."""
+    if not np.issubdtype(codigos.dtype, np.integer):
+        return []
+    info = np.iinfo(codigos.dtype)
+    return [
+        Evento(
+            "saturacao", (pos + i0) / taxa, (i1 - i0) / taxa, float(i1 - i0), f"{i1 - i0} amostra(s) no fundo de escala"
+        )
+        for i0, i1 in _sequencias((codigos == info.min) | (codigos == info.max))
+    ]
+
+
+def _saltos(x: np.ndarray, pos: int, degrau: float) -> list[tuple[int, float]]:
+    """``(amostra, salto)`` das diferenças que não seguem a forma de onda de ``x`` (da amostra ``pos`` em diante)."""
+    d = np.diff(x)
+    if len(d) <= 2:
+        return []
+    d2 = np.diff(d)
+    desvio = 1.4826 * float(np.median(np.abs(d2 - np.median(d2)))) or float(np.std(d2)) or 1e-30
+    # Num sinal lento e quantizado, quase toda segunda diferença é 0 LSB e o desvio robusto vai a zero: sem um piso,
+    # cada degrau de quantização virava um salto (19 161 num segundo a 0,8 V de pico).
+    desvio = max(desvio, degrau)
+    fora = np.nonzero(np.abs(d2) > DESVIOS_DO_SALTO * 3 * desvio)[0]
+    return [(pos + j + 1, float(d[j + 1] if j + 1 < len(d) else d[j])) for j in fora.tolist()]
+
+
+def _descontinuidades(saltos: list[tuple[int, float]], taxa: float) -> list[Evento]:
+    """Os saltos vizinhos (o mesmo degrau visto por duas diferenças) viram um só."""
+    lista, ultimo = [], -10
     for amostra, salto in sorted(saltos):
         if amostra - ultimo > 2:
             lista.append(Evento("descontinuidade", amostra / taxa, 0.0, salto, "um salto fora da forma de onda"))
         ultimo = amostra
-    q = indices_prontos
-    if q is not None and q.n_janelas:
-        # as janelas marcadas (um degrau na tensão espalha a fundamental pelo espectro) ficam de fora
-        marcadas = q.marcadas(opcoes.referencia) if opcoes.tensao else np.zeros(q.n_janelas, dtype=bool)
-        for nome in ("supra_9_150k", "supra_2_9k"):
-            v = np.where(marcadas, np.nan, q.valores[nome])
-            mediana = float(np.nanmedian(v)) if np.isfinite(v).any() else math.nan
-            if not mediana > 0:
-                continue
-            # as janelas vizinhas acima do limiar são um evento só: do começo da primeira ao fim da última
-            duracoes = q.ciclos_por_janela / q.valores["frequencia"]
-            with np.errstate(invalid="ignore"):
-                acima = v > FATOR_DO_PICO_SUPRA * mediana
-            for k0, k1 in _sequencias(acima):
-                pico = float(np.max(v[k0:k1]))
-                inicio_s = float(q.inicios_s[k0])
-                lista.append(
-                    Evento(
-                        "supraharmonicos",
-                        inicio_s,
-                        float(q.inicios_s[k1 - 1] + duracoes[k1 - 1]) - inicio_s,
-                        pico,
-                        f"{NOMES_DOS_INDICES[nome]}: {numero(pico / mediana, 1)}× a mediana ({k1 - k0} janela(s))",
-                    )
-                )
+    return lista
+
+
+def _picos_de_supra(
+    q: IndicesDeQualidade, opcoes: CriteriosDosEventos, numero: Callable[[float, int], str]
+) -> list[Evento]:
+    """As janelas com a faixa dos supraharmônicos acima de :data:`FATOR_DO_PICO_SUPRA` vezes a mediana; as vizinhas são
+    um evento só, do começo da primeira ao fim da última. As marcadas (um degrau na tensão espalha a fundamental pelo
+    espectro) ficam de fora."""
+    lista = []
+    marcadas = q.marcadas(opcoes.referencia) if opcoes.tensao else np.zeros(q.n_janelas, dtype=bool)
+    for nome in ("supra_9_150k", "supra_2_9k"):
+        v = np.where(marcadas, np.nan, q.valores[nome])
+        mediana = float(np.nanmedian(v)) if np.isfinite(v).any() else math.nan
+        if not mediana > 0:
+            continue
+        with np.errstate(invalid="ignore"):
+            acima = v > FATOR_DO_PICO_SUPRA * mediana
+        duracoes = q.ciclos_por_janela / q.valores["frequencia"]
+        for k0, k1 in _sequencias(acima):
+            pico, inicio_s = float(np.max(v[k0:k1])), float(q.inicios_s[k0])
+            detalhe = f"{NOMES_DOS_INDICES[nome]}: {numero(pico / mediana, 1)}× a mediana ({k1 - k0} janela(s))"
+            duracao = float(q.inicios_s[k1 - 1] + duracoes[k1 - 1]) - inicio_s
+            lista.append(Evento("supraharmonicos", inicio_s, duracao, pico, detalhe))
+    return lista
+
+
+def _do_registro(cabecalho: CabecalhoArquivo | None) -> list[Evento]:
+    """O que o ``ler_adc`` registrou de perdido no cabeçalho da captura (sem instante)."""
+    lista = []
     for campo, texto in (
         ("buffers_sobrescritos", "buffer(s) sobrescrito(s): amostras perdidas"),
         ("amostras_atrasadas", "amostra(s) atrasada(s): a PRU não acompanhou a taxa"),
@@ -260,4 +293,4 @@ def eventos(
         n = getattr(cabecalho, campo, None)
         if n:
             lista.append(Evento("cabecalho", math.nan, math.nan, float(n), f"{n} {texto}"))
-    return sorted(lista, key=lambda e: (math.isnan(e.inicio_s), e.inicio_s))
+    return lista

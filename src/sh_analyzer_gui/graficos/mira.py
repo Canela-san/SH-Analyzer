@@ -11,6 +11,7 @@ from shiboken6 import isValid
 
 from ..tema.aplicar import aparencia
 from ..tema.tokens import Tema
+from ..utilidades_do_qt import so_na_tela
 
 
 class Mira(QObject):
@@ -43,8 +44,7 @@ class Mira(QObject):
             if linha is None or not isValid(linha):
                 linha = pg.InfiniteLine(x, angle=90, movable=False, pen=self._caneta)
                 linha.setZValue(30)
-                linha.so_na_tela = True
-                linha.sem_valores = True
+                so_na_tela(linha, sem_valores=True)
                 caixa.addItem(linha, ignoreBounds=True)
                 self._linhas[caixa] = linha
             linha.setValue(x)

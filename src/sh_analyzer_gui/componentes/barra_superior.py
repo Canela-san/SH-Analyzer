@@ -149,11 +149,10 @@ class BarraSuperior(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setFixedHeight(ALTURA)
 
-        app = QApplication.instance()
         self.marca = QLabel()
         self.marca.setObjectName("marca_barra")
-        self.marca.setPixmap(app.windowIcon().pixmap(LADO_DA_MARCA, LADO_DA_MARCA))
-        self.nome = QLabel(app.applicationName() or "SH-Analyzer")
+        self.marca.setPixmap(QApplication.windowIcon().pixmap(LADO_DA_MARCA, LADO_DA_MARCA))
+        self.nome = QLabel(QApplication.applicationName() or "SH-Analyzer")
         self.nome.setObjectName("nome_marca")
         fonte = QFont()
         fonte.setWeight(QFont.Weight.DemiBold)
@@ -256,7 +255,8 @@ class BarraSuperior(QWidget):
         if not hasattr(self, "direita"):  # um resize durante o __init__, antes das colunas
             return
         for lado in (self.esquerda, self.direita):
-            lado.setMinimumWidth(lado.layout().minimumSize().width())
+            if (layout := lado.layout()) is not None:
+                lado.setMinimumWidth(layout.minimumSize().width())
 
     @staticmethod
     def _botao(nome: str) -> QToolButton:

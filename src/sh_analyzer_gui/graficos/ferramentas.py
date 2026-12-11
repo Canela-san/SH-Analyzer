@@ -32,9 +32,11 @@ from PySide6.QtWidgets import QMenu, QWidget
 from shiboken6 import isValid
 
 from ..componentes.numeros import formatar_si
+from ..graficos.escalas import CaixaComEscalas
 from ..tema.aplicar import aparencia
 from ..tema.icones import IconeDoTema
 from ..tema.tokens import Tema
+from ..utilidades_do_qt import so_na_tela
 from .grade_de_leitura import COMPLETA, DESLIGADA, HORIZONTAIS, MODOS, GradeDeLeitura
 from .saltos import saltar
 from .traco_lod import TracoLOD
@@ -115,39 +117,44 @@ def leituras_padrao(plot: pg.PlotItem, x: float, y: float) -> list[Leitura]:
             continue
         if isinstance(item, TracoLOD):
             leitura = leitura_do_traco(item, x, eixo_x, eixo_y)
-            if leitura is not None:
-                saida.append(leitura)
         elif isinstance(item, (pg.PlotDataItem, pg.PlotCurveItem, pg.ScatterPlotItem)):
-            xs, ys = item.getData()
-            if xs is None or ys is None or not len(xs):
-                continue
-            xs, ys = np.asarray(xs, dtype=float), np.asarray(ys, dtype=float)
-            i = _na_curva(xs, ys, x, y, px, py)
-            if i is None:
-                continue
-            nome = item.name() if hasattr(item, "name") and item.name() else ""
-            texto = f"{texto_no_eixo(eixo_x, xs[i])}  {texto_no_eixo(eixo_y, ys[i])}"
-            saida.append(Leitura(float(xs[i]), float(ys[i]), f"{nome}: {texto}" if nome else texto, _cor_do_item(item)))
+            leitura = _leitura_da_curva(item, x, y, px, py, eixo_x, eixo_y)
         elif isinstance(item, pg.BarGraphItem):
-            o = item.opts
-            xs = np.atleast_1d(np.asarray(o.get("x") if o.get("x") is not None else o.get("x0"), dtype=float))
-            alturas = np.atleast_1d(np.asarray(o.get("height", 0.0), dtype=float))
-            larguras = np.broadcast_to(np.asarray(o.get("width", 1.0), dtype=float), xs.shape)
-            if not len(xs):
-                continue
-            dentro = np.nonzero(np.abs(xs - x) <= larguras / 2)[0]
-            if not len(dentro):
-                continue
-            i = int(dentro[0])
-            altura = float(np.broadcast_to(alturas, xs.shape)[i])
-            saida.append(
-                Leitura(float(xs[i]), altura, f"{texto_no_eixo(eixo_x, xs[i])}  {texto_no_eixo(eixo_y, altura)}")
-            )
+            leitura = _leitura_da_barra(item, x, eixo_x, eixo_y)
         elif isinstance(item, pg.ImageItem) and item.image is not None:
             leitura = leitura_da_imagem(item, x, y, eixo_x, eixo_y)
-            if leitura is not None:
-                saida.append(leitura)
+        else:
+            continue
+        if leitura is not None:
+            saida.append(leitura)
     return saida
+
+
+def _leitura_da_curva(item, x: float, y: float, px: float, py: float, eixo_x, eixo_y) -> Leitura | None:
+    xs, ys = item.getData()
+    if xs is None or ys is None or not len(xs):
+        return None
+    xs, ys = np.asarray(xs, dtype=float), np.asarray(ys, dtype=float)
+    i = _na_curva(xs, ys, x, y, px, py)
+    if i is None:
+        return None
+    nome = item.name() if hasattr(item, "name") and item.name() else ""
+    texto = f"{texto_no_eixo(eixo_x, xs[i])}  {texto_no_eixo(eixo_y, ys[i])}"
+    return Leitura(float(xs[i]), float(ys[i]), f"{nome}: {texto}" if nome else texto, _cor_do_item(item))
+
+
+def _leitura_da_barra(item: pg.BarGraphItem, x: float, eixo_x, eixo_y) -> Leitura | None:
+    """A barra de cima de ``x``."""
+    o = item.opts
+    xs = np.atleast_1d(np.asarray(o.get("x") if o.get("x") is not None else o.get("x0"), dtype=float))
+    alturas = np.atleast_1d(np.asarray(o.get("height", 0.0), dtype=float))
+    larguras = np.broadcast_to(np.asarray(o.get("width", 1.0), dtype=float), xs.shape)
+    dentro = np.nonzero(np.abs(xs - x) <= larguras / 2)[0]
+    if not len(dentro):
+        return None
+    i = int(dentro[0])
+    altura = float(np.broadcast_to(alturas, xs.shape)[i])
+    return Leitura(float(xs[i]), altura, f"{texto_no_eixo(eixo_x, xs[i])}  {texto_no_eixo(eixo_y, altura)}")
 
 
 def leitura_do_traco(
@@ -200,8 +207,7 @@ class _Marcas:
         self.pontos = pg.ScatterPlotItem(size=7, pen=pg.mkPen(None))
         self.pontos.setZValue(59)
         for item in (self.texto, self.pontos):
-            item.sem_valores = True  # nem os valores os leem,
-            item.so_na_tela = True  # nem a figura os desenha
+            so_na_tela(item, sem_valores=True)
         for item in (self.texto, self.pontos):
             item.hide()
             plot.addItem(item, ignoreBounds=True)
@@ -552,7 +558,7 @@ class FerramentasDosGraficos(QObject):
         for vb in self._caixas_armadas:
             if not isValid(vb):
                 continue
-            if hasattr(vb, "armar_zoom_em_caixa"):
+            if isinstance(vb, CaixaComEscalas):
                 vb.armar_zoom_em_caixa(False)
                 vb.caixaUsada.disconnect(self._caixa_usada)
             else:
@@ -562,7 +568,7 @@ class FerramentasDosGraficos(QObject):
         if armado:
             for plot in self.graficos():
                 vb = plot.getViewBox()
-                if hasattr(vb, "armar_zoom_em_caixa"):
+                if isinstance(vb, CaixaComEscalas):
                     vb.armar_zoom_em_caixa(True)
                     vb.caixaUsada.connect(self._caixa_usada)
                 else:

@@ -57,21 +57,21 @@ def caminho_curto(conexao: ConexaoDaPlaca) -> str:
     return conexao.destino.host if conexao.destino is not None else ""
 
 
+def _o_que_espera(conexao: ConexaoDaPlaca, alvo: str) -> str:
+    """O passo da conexão que está abrindo."""
+    if conexao.estado == "confirmar_host":
+        texto = traduzir("A primeira conexão com {}: confira a impressão digital.")
+        return texto.format(conexao.alvo_do_pedido.conta)
+    if conexao.estado == "pedir_senha":
+        return traduzir("{} pede a senha.").format(conexao.alvo_do_pedido.conta)
+    return traduzir("Conectando a {}…").format(alvo)
+
+
 def resumo(conexao: ConexaoDaPlaca) -> Resumo:
     estado = conexao.estado
     alvo = str(conexao.destino) if conexao.destino is not None else traduzir("o simulador")
-    if estado == "conectando":
-        return Resumo("conectando", traduzir("Conectando…"), traduzir("Conectando a {}…").format(alvo))
-    if estado == "confirmar_host":
-        pedido = conexao.destino_pedido or conexao.destino
-        return Resumo(
-            "conectando",
-            traduzir("Conectando…"),
-            traduzir("A primeira conexão com {}: confira a impressão digital.").format(pedido.conta),
-        )
-    if estado == "pedir_senha":
-        pedido = conexao.destino_pedido or conexao.destino
-        return Resumo("conectando", traduzir("Conectando…"), traduzir("{} pede a senha.").format(pedido.conta))
+    if estado in ("conectando", "confirmar_host", "pedir_senha"):
+        return Resumo("conectando", traduzir("Conectando…"), _o_que_espera(conexao, alvo))
     if estado == "conectada" and conexao.simulada:
         return Resumo(
             "conectada",

@@ -97,7 +97,7 @@ class DadosDoProjeto:
         """Os espectros que a vista calculou (os dos traços da vista de tempo ligada a ela), na ordem dela."""
         viva = self._viva(vista)
         widget = self.analise.widget_da_vista(viva) if viva is not None else None
-        if widget is None:
+        if viva is None or widget is None:
             return []
         opcoes, series = viva.opcoes, []
         for r in getattr(widget, "resultados", ()):

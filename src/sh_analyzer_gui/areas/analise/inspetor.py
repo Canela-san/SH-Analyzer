@@ -8,7 +8,9 @@ from __future__ import annotations
 import html
 import json
 import re
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any, cast
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QFont, QGuiApplication
@@ -117,6 +119,7 @@ class InspetorDaFonte(RolagemVertical):
 
     def _montar(self) -> None:
         fonte, t = self.fonte, aparencia().tema
+        assert fonte is not None  # só com uma captura mostrada
         conteudo = QWidget()
         conteudo.setObjectName("painel")
         conteudo.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
@@ -192,16 +195,13 @@ class InspetorDaFonte(RolagemVertical):
             copiar.addWidget(self.copiar_json)
             copiar.addStretch(1)
             coluna.addLayout(copiar)
-            cabecalho = fonte.fonte.captura.cabecalho
-            for titulo, linhas in descrever_cabecalho(
-                fonte.fonte.captura, formatar_campo, formatar_data_hora, idioma.t
-            ):
+            cabecalho = fonte.captura.cabecalho
+            for titulo, linhas in descrever_cabecalho(fonte.captura, formatar_campo, formatar_data_hora, idioma.t):
                 if linhas:
                     secao = self._secao(titulo, linhas)
                     if titulo == "Captura" and cabecalho is not None:  # a hora é a local; o UTC fica na dica
-                        secao.findChild(QLabel, "campos_do_cabecalho").setToolTip(
-                            self.tr("Início em UTC: {}").format(cabecalho.timestamp_iso_utc)
-                        )
+                        campos = cast(QLabel, secao.findChild(QLabel, "campos_do_cabecalho"))
+                        campos.setToolTip(self.tr("Início em UTC: {}").format(cabecalho.timestamp_iso_utc))
                     coluna.addWidget(secao)
             self._atualizar_estado()
         coluna.addStretch(1)
@@ -209,10 +209,9 @@ class InspetorDaFonte(RolagemVertical):
 
     def texto_do_cabecalho(self) -> str:
         """O cabeçalho em texto, seção a seção, como aparece aqui ("Captura", "  Arquivo: c.bin", ...)."""
+        assert self.fonte is not None
         linhas = []
-        for titulo, campos in descrever_cabecalho(
-            self.fonte.fonte.captura, formatar_campo, formatar_data_hora, idioma.t
-        ):
+        for titulo, campos in descrever_cabecalho(self.fonte.captura, formatar_campo, formatar_data_hora, idioma.t):
             if campos:
                 linhas.append(titulo)
                 linhas += [f"  {nome}: {valor}" for nome, valor in campos]
@@ -220,7 +219,8 @@ class InspetorDaFonte(RolagemVertical):
 
     def json_do_cabecalho(self) -> str:
         """Todos os campos do cabeçalho em JSON (``api.cabecalho_em_dict``), sem arredondar."""
-        return json.dumps(cabecalho_em_dict(self.fonte.fonte.captura), ensure_ascii=False, indent=2, allow_nan=False)
+        assert self.fonte is not None
+        return json.dumps(cabecalho_em_dict(self.fonte.captura), ensure_ascii=False, indent=2, allow_nan=False)
 
     def copiar_cabecalho(self, como: str) -> None:
         """Põe o cabeçalho da captura na área de transferência: ``como`` é ``"texto"`` ou ``"json"``."""
@@ -339,7 +339,7 @@ class InspetorDaVista(QScrollArea):
         self.ajuda = Botao(self.tr("A ajuda desta vista (F1)"), "secundario", "livro")
         self.ajuda.setObjectName("ajuda_da_vista")
         self.ajuda.clicked.connect(self.ajudaPedida)
-        self.citacoes = lambda _vista: []
+        self.citacoes: Callable[[Any], list] = lambda _vista: []
         self._citadas: list[Path] = []
         self.citada = QLabel()
         self.citada.setObjectName("citada_no_caderno")

@@ -27,7 +27,7 @@ import hashlib
 import json
 import os
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Set
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -55,12 +55,12 @@ def pasta_padrao() -> Path:
 # ------------------------------------------------------------------ o contexto de um canal
 
 
-def carregador_de_perfis() -> Callable[[str], object]:
+def carregador_de_perfis() -> Callable[[str], api.PerfilSonda]:
     """Um ``carregar_perfil`` que guarda os perfis já lidos (pelo caminho e pela data do arquivo): a prévia pede o
     perfil a cada janela, e o mesmo objeto deixa o cálculo da margem (e o aviso de "fora da faixa") valer uma vez."""
-    lidos: dict[tuple[str, int], object] = {}
+    lidos: dict[tuple[str, int], api.PerfilSonda] = {}
 
-    def carregar(caminho: str):
+    def carregar(caminho: str) -> api.PerfilSonda:
         try:
             data = Path(caminho).stat().st_mtime_ns
         except OSError:
@@ -76,7 +76,7 @@ def carregador_de_perfis() -> Callable[[str], object]:
 def contexto_do_canal(
     canal: api.CanalDaCaptura,
     media: float | None = None,
-    carregar_perfil: Callable[[str], object] | None = None,
+    carregar_perfil: Callable[[str], api.PerfilSonda] | None = None,
     *,
     captura: api.Captura | None = None,
 ) -> ContextoDaCadeia:
@@ -331,7 +331,7 @@ class CacheDeMaterializacoes:
     def tamanho_bytes(self) -> int:
         return sum(tamanho for _, tamanho in self._por_chave().values())
 
-    def aparar(self, manter: set[str] = frozenset()) -> None:
+    def aparar(self, manter: Set[str] = frozenset()) -> None:
         """Apaga as de um formato antigo e depois as menos usadas, até o total caber no limite (nunca as de ``manter``
         nem as em construção)."""
         for extensao in EXTENSOES_ANTIGAS:
@@ -349,7 +349,7 @@ class CacheDeMaterializacoes:
             if not any(c.exists() for c in self.caminhos(chave)):
                 total -= tamanho
 
-    def limpar(self, manter: set[str] = frozenset()) -> int:
+    def limpar(self, manter: Set[str] = frozenset()) -> int:
         """Apaga todas as materializações (menos as de ``manter``, abertas, e as em construção); devolve os bytes
         liberados."""
         antes = self.tamanho_bytes

@@ -26,6 +26,7 @@ from shiboken6 import isValid
 from ..configuracao import gravar, ler_texto
 from ..tema.aplicar import aparencia
 from ..tema.elevacao import Sombra
+from ..utilidades_do_qt import pai
 
 CHAVE_DO_TOUR = "ajuda/tour"
 VISTO = "visto"
@@ -60,7 +61,7 @@ class VeuDoTour(QWidget):
         self.hide()
 
     def definir_buraco(self, buraco: QRect) -> None:
-        geometria = self.parentWidget().rect()
+        geometria = pai(self).rect()
         if buraco == self.buraco and self.geometry() == geometria:
             return
         self.buraco = buraco

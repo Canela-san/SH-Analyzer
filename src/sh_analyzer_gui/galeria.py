@@ -5,6 +5,7 @@ repositório: ``uv run --extra gui python -m sh_analyzer_gui.galeria``)."""
 from __future__ import annotations
 
 import sys
+from collections.abc import Sequence
 
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QMainWindow, QScrollArea, QVBoxLayout, QWidget
 
@@ -88,7 +89,7 @@ class Galeria(QMainWindow):
             ("erro", "A placa não respondeu"),
         ):
             b = Botao(f"Toast: {nivel}", "secundario")
-            b.clicked.connect(lambda _=False, n=nivel, x=texto: Toast.mostrar(self.centralWidget(), x, n))
+            b.clicked.connect(lambda _=False, n=nivel, x=texto: Toast.mostrar(self, x, n))
             self.botoes_toast.append(b)
         self._secao("Toasts", self.botoes_toast)
         self._coluna.addStretch(1)
@@ -99,7 +100,7 @@ class Galeria(QMainWindow):
         rolagem.setFrameShape(QScrollArea.Shape.NoFrame)
         self.setCentralWidget(rolagem)
 
-    def _secao(self, titulo: str, widgets: list[QWidget]) -> None:
+    def _secao(self, titulo: str, widgets: Sequence[QWidget]) -> None:
         rotulo = QLabel(titulo)
         fonte = rotulo.font()
         fonte.setPixelSize(TAMANHOS["titulo_painel"])

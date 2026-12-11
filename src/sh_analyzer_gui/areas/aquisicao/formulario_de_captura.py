@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable, Mapping
+from typing import cast
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPixmap
@@ -178,8 +179,8 @@ class ListaDeProblemas(QWidget):
     def definir(self, problemas: Iterable[Problema]) -> None:
         while self.coluna.count():
             item = self.coluna.takeAt(0)
-            if item.widget() is not None:
-                item.widget().deleteLater()
+            if item is not None and (w := item.widget()) is not None:
+                w.deleteLater()
         self.textos = []
         for p in em_ordem(problemas):
             texto = texto_do_problema(p)
@@ -249,7 +250,7 @@ class LinhaDoCanal(QWidget):
         self.sonda.setEditable(True)
         rotular(traduzir("Sonda do canal {}").format(numero), self.sonda)
         self.sonda.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
-        self.sonda.lineEdit().setPlaceholderText(traduzir("sem sonda"))
+        cast(QLineEdit, self.sonda.lineEdit()).setPlaceholderText(traduzir("sem sonda"))
         self.sonda.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.sonda.setMinimumContentsLength(10)
         self.faixa = QComboBox()
@@ -387,7 +388,7 @@ class LinhaDoCanal(QWidget):
         )
         self.sugerir.setVisible(mostra)
         self.linha_da_sugestao.setVisible(mostra)
-        if mostra:
+        if faixa_v is not None and mostra:
             menor = faixa_v < self.faixa.currentData()
             self.sugerir.setText(traduzir("usar {}").format(texto_da_faixa(faixa_v)))
             self.motivo_da_sugestao.setText(
@@ -751,7 +752,7 @@ class FormularioDeCaptura(QWidget):
             destino=destino,
             arquivo_no_cartao=self.arquivo_no_cartao.text().strip(),
             spi=self.spi.currentData(),
-            atrasos_cs=tuple(_inteiro(a.text()) for a in self.atrasos),
+            atrasos_cs=cast("tuple[int, int, int]", tuple(_inteiro(a.text()) for a in self.atrasos)),
             forcar_taxa=self.forcar_taxa.isChecked(),
             amostras_por_bloco=None if self.modo_do_bloco.escolhida == 0 else _inteiro(self.amostras_por_bloco.text()),
         )
@@ -904,7 +905,7 @@ class FormularioDeCaptura(QWidget):
                 texto = traduzir("até o Parar · {} por segundo").format(formatar_bytes(p.bytes_por_segundo))
             else:
                 texto = traduzir("{} blocos inteiros · {} · {}").format(
-                    p.blocos_pedidos, formatar_duracao(p.duracao_real_s), formatar_bytes(p.bytes_do_arquivo)
+                    p.blocos_pedidos, formatar_duracao(p.duracao_real_s or 0.0), formatar_bytes(p.bytes_do_arquivo or 0)
                 )
             self.texto_da_duracao.setText(texto)
         else:

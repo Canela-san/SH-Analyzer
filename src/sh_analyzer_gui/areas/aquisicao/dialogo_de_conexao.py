@@ -42,7 +42,7 @@ from PySide6.QtWidgets import (
 from sh_placa.destino import SENHA_PADRAO_DA_IMAGEM, Destino
 
 from ...componentes.basicos import Botao, RotuloDeIcone
-from ...servicos.conexao_da_placa import ConexaoDaPlaca
+from ...servicos.conexao_da_placa import ConexaoDaPlaca, PrimeiraConexao
 from ...tema.icones import IconeDoTema
 from ...tema.movimento import AparecerEsmaecendo
 from ...tema.tokens import TAMANHOS
@@ -424,7 +424,7 @@ class DialogoDeConexao(AparecerEsmaecendo, QDialog):
 
     def _preencher_impressao(self) -> None:
         c = self.conexao
-        pedido = c.destino_pedido or c.destino
+        pedido = c.alvo_do_pedido
         salto = c.destino is not None and c.destino.salto is not None and pedido == c.destino.salto
         modelo = (
             traduzir(
@@ -489,7 +489,7 @@ class DialogoDeConexao(AparecerEsmaecendo, QDialog):
 
     def _preencher_senha(self) -> None:
         c = self.conexao
-        pedido = c.destino_pedido or c.destino
+        pedido = c.alvo_do_pedido
         salto = c.destino is not None and c.destino.salto is not None and pedido == c.destino.salto
         self.titulo_da_senha.setText(traduzir("A senha de {}").format(pedido.conta))
         self.motivo_da_senha.setText(c.motivo)
@@ -614,47 +614,34 @@ class DialogoDeConexao(AparecerEsmaecendo, QDialog):
             self.titulo_pronta, lista, self.pergunta, botoes=[self.nao_acertar, self.acertar, self.concluir]
         )
 
-    def _preencher_pronta(self) -> None:
-        c = self.conexao
-        primeira = c.primeira_conexao
-        self.titulo_pronta.setText(traduzir("Conectada a {}").format(nome_da_placa(c)))
+    def _frases_da_primeira(self, primeira: PrimeiraConexao) -> list[tuple[str, bool]]:
+        """O que a primeira conexão deixou feito, uma frase por item, e se ela é um aviso."""
         frases: list[tuple[str, bool]] = []
-        if primeira is not None:
-            if primeira.host_confirmado:
-                frases.append(
-                    (
-                        traduzir("A impressão digital da placa ficou guardada: se ela mudar, a conexão é bloqueada."),
-                        False,
-                    )
-                )
-            if primeira.chave_instalada is True:
-                frases.append(
-                    (
-                        traduzir(
-                            "A chave do aplicativo foi instalada na placa: as próximas conexões não pedem a senha."
-                        ),
-                        False,
-                    )
-                )
-            elif primeira.chave_instalada is False:
-                frases.append((traduzir("A chave do aplicativo já estava na placa."), False))
-            elif primeira.sem_a_chave:
-                frases.append(
-                    (traduzir("A chave do aplicativo não foi instalada: cada conexão vai pedir a senha."), True)
-                )
-            if primeira.senha_padrao:
-                frases.append(
-                    (
-                        traduzir(
-                            "A placa usa a senha padrão da imagem ({}), que todo mundo conhece: qualquer um na mesma rede entra "
-                            "nela. Troque-a no terminal da placa, com o comando passwd (a chave do aplicativo continua "
-                            "valendo)."
-                        ).format(SENHA_PADRAO_DA_IMAGEM),
-                        True,
-                    )
-                )
-            if primeira.aviso_do_cofre:
-                frases.append((frase(primeira.aviso_do_cofre), True))
+        if primeira.host_confirmado:
+            texto = traduzir("A impressão digital da placa ficou guardada: se ela mudar, a conexão é bloqueada.")
+            frases.append((texto, False))
+        if primeira.chave_instalada is True:
+            texto = traduzir("A chave do aplicativo foi instalada na placa: as próximas conexões não pedem a senha.")
+            frases.append((texto, False))
+        elif primeira.chave_instalada is False:
+            frases.append((traduzir("A chave do aplicativo já estava na placa."), False))
+        elif primeira.sem_a_chave:
+            frases.append((traduzir("A chave do aplicativo não foi instalada: cada conexão vai pedir a senha."), True))
+        if primeira.senha_padrao:
+            texto = traduzir(
+                "A placa usa a senha padrão da imagem ({}), que todo mundo conhece: qualquer um na mesma rede entra "
+                "nela. Troque-a no terminal da placa, com o comando passwd (a chave do aplicativo continua "
+                "valendo)."
+            )
+            frases.append((texto.format(SENHA_PADRAO_DA_IMAGEM), True))
+        if primeira.aviso_do_cofre:
+            frases.append((frase(primeira.aviso_do_cofre), True))
+        return frases
+
+    def _preencher_pronta(self) -> None:
+        primeira = self.conexao.primeira_conexao
+        self.titulo_pronta.setText(traduzir("Conectada a {}").format(nome_da_placa(self.conexao)))
+        frases = self._frases_da_primeira(primeira) if primeira is not None else []
         for item, par in zip(self.itens, (*frases, *([None] * len(self.itens))), strict=False):
             item.setVisible(par is not None)
             if par is not None:

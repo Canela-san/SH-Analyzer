@@ -13,6 +13,7 @@ sinal corrigido.
 
 from __future__ import annotations
 
+import datetime
 import json
 import math
 from dataclasses import dataclass
@@ -40,9 +41,9 @@ class PerfilParaVer:
     fase_rad: np.ndarray | None  # None: o perfil não traz a fase (em todo ponto)
     sigma_fase_rad: np.ndarray  # NaN onde o ponto não diz
     faixa_valida: tuple[float, float] | None
-    data_calibracao: object  # datetime.date ou None
+    data_calibracao: datetime.date | None
     calibrado_com: str
-    perfil: object  # o api.PerfilSonda (a curva da correção)
+    perfil: api.PerfilSonda  # a curva da correção
 
     @property
     def ganho_db(self) -> np.ndarray:

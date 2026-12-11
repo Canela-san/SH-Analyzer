@@ -8,7 +8,7 @@ para baixo nos dos lados; embaixo, uma aba para cada página, com o contador del
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 
 from PySide6.QtCore import QRectF, QSize, Qt, Signal
@@ -47,7 +47,13 @@ def fonte_de_titulo() -> QFont:
     return fonte
 
 
-class PainelQueDesliza(QDockWidget):
+class PainelComTitulo(QDockWidget):
+    """Um painel com a barra de título nossa (:class:`TituloDoPainel`), quando tem uma."""
+
+    titulo: TituloDoPainel
+
+
+class PainelQueDesliza(PainelComTitulo):
     """Um painel que desliza ao abrir e ao recolher (MOV-04), por qualquer caminho: o atalho, a seta, o trilho ou o
     aplicativo. :meth:`parados` é para as mudanças de vários ao mesmo tempo (o leiaute restaurado, o modo foco)."""
 
@@ -55,7 +61,7 @@ class PainelQueDesliza(QDockWidget):
 
     @classmethod
     @contextmanager
-    def parados(cls) -> Iterator[None]:
+    def parados(cls) -> Generator[None]:
         cls._parados += 1
         try:
             yield
@@ -369,7 +375,7 @@ class TrilhoDoPainel(QWidget):
         self.abas.append(aba)
         return aba
 
-    def adicionar_aba(self, texto: str, ao_clicar: Callable[[], None], dica: str = "") -> QToolButton:
+    def adicionar_aba(self, texto: str, ao_clicar: Callable[..., None], dica: str = "") -> QToolButton:
         """Uma aba do trilho de baixo (uma página do painel), com o contador dela (escondido no zero)."""
         aba = QToolButton()
         aba.setObjectName("aba_do_trilho")

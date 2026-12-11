@@ -12,6 +12,7 @@ traço guarda só o que muda; "Como na vista" o devolve inteiro ao da vista.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from typing import Any
 
 from PySide6.QtCore import QSize
 from PySide6.QtGui import QColor, QIcon, QPixmap
@@ -203,16 +204,18 @@ class SecaoDosEixos(_Painel):
     def _limites(self, eixo: str) -> None:
         a, b = self.minimo[eixo].limite, self.maximo[eixo].limite
         automatico = (self.eixos.x if eixo == "x" else self.eixos.y) if self.eixos is not None else None
-        if a is None and b is None:
-            limites = None
-        elif automatico is None and (a is None or b is None):
-            return  # sem o automático, falta a outra ponta
-        else:
-            limites = (a if a is not None else automatico[0], b if b is not None else automatico[1])
+        limites: tuple[float, float] | None = None
+        if a is not None or b is not None:
+            if automatico is not None:
+                a, b = (a if a is not None else automatico[0]), (b if b is not None else automatico[1])
+            if a is None or b is None:
+                return  # sem o automático, falta a outra ponta
+            limites = (a, b)
             if not limites[0] < limites[1]:
                 self.maximo[eixo].marcar_invalido(self.tr("O fim tem de ser maior que o começo"))
                 return
-        self._trocar(self.tr("Mudar os limites do {}").format(eixo), **{f"limites_{eixo}": limites})
+        campos: dict[str, Any] = {f"limites_{eixo}": limites}
+        self._trocar(self.tr("Mudar os limites do {}").format(eixo), **campos)
 
 
 class SecaoDosTracos(_Painel):

@@ -88,6 +88,19 @@ def relatar_ancora(ident: str, a: AjusteAncora, curva: str = "da curva de um can
         log.info(texto)
 
 
+def resumo_da_ancora(ident: str, ate_hz: float, a: AjusteAncora) -> dict:
+    """O ajuste no ``resposta_fase.ancora`` do perfil gravado."""
+    return {
+        "perfil": ident,
+        "ate_hz": round(ate_hz, 1),
+        "k": round(math.exp(a.ln_k), 6),
+        "atraso_s": float(f"{a.atraso_s:.6g}"),
+        "residuo_db": round(a.residuo_db, 4),
+        "residuo_graus": round(a.residuo_graus, 4),
+        "faixas_em_comum": a.n_pontos,
+    }
+
+
 def curva_ancorada(curva: RespostaCombinada, ajuste: AjusteAncora) -> RespostaCombinada:
     """A curva com K e o atraso da âncora (a incerteza deles somada em quadratura)."""
     return replace(

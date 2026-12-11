@@ -28,7 +28,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, cast
 
 import asyncssh
 
@@ -505,18 +505,17 @@ class ServidorDoSimulador:
         """Um comando num shell de verdade, num grupo de processos só dele, com o stdin, o stdout e o stderr ligados
         ao canal. Se o canal fecha antes (o cliente desistiu, a conexão caiu), o grupo inteiro é morto: o ``dash`` não
         faz ``exec`` do último comando, e um ``sleep 30`` sobreviveria ao shell, com os pipes abertos."""
-        tarefa = asyncio.current_task()
+        tarefa = cast(asyncio.Task, asyncio.current_task())
         self._rodando.add(tarefa)
         try:
             if processo.command is None:
                 await self._sem_comando(processo)
             else:
-                await self._rodar_comando(processo)
+                await self._rodar_comando(processo, processo.command)
         finally:
             self._rodando.discard(tarefa)
 
-    async def _rodar_comando(self, processo: asyncssh.SSHServerProcess) -> None:
-        comando = processo.command
+    async def _rodar_comando(self, processo: asyncssh.SSHServerProcess, comando: str) -> None:
         self.comandos.append(comando)
         shell = await asyncio.create_subprocess_exec(
             "/bin/sh",
@@ -529,6 +528,7 @@ class ServidorDoSimulador:
             env=self.ambiente,
             start_new_session=True,
         )
+        assert shell.stdin and shell.stdout and shell.stderr  # os três são PIPE
         entrada = asyncio.create_task(_bombear_entrada(processo, shell))
         vigia = asyncio.create_task(matar_quando_o_canal_fechar(processo, shell))
         copias = [
@@ -588,12 +588,13 @@ class _LadoDoServidor(asyncssh.SSHServer):
             self._queda = asyncio.get_running_loop().call_later(QUEDA_A_CADA_S, conn.abort)
 
     def connection_lost(self, exc: Exception | None) -> None:
-        self.dono.conexoes.discard(self.conexao)
+        if self.conexao is not None:
+            self.dono.conexoes.discard(self.conexao)
         if self._queda is not None:
             self._queda.cancel()
 
     def begin_auth(self, username: str) -> bool:
-        if self.dono.authorized_keys.exists():
+        if self.conexao is not None and self.dono.authorized_keys.exists():
             self.conexao.set_authorized_keys(str(self.dono.authorized_keys))  # lido de novo a cada conexão
         return True
 
@@ -615,7 +616,7 @@ class _SFTPDoSimulador(asyncssh.SFTPServer):
         self._abertos: dict[object, tuple[str, int]] = {}
 
     def open(self, path: bytes, pflags: int, attrs: asyncssh.SFTPAttrs) -> object:
-        arquivo = super().open(path, pflags, attrs)
+        arquivo: Any = super().open(path, pflags, attrs)
         with contextlib.suppress(OSError, AttributeError):
             self._abertos[arquivo] = (os.fsdecode(path), os.fstat(arquivo.fileno()).st_size)
         return arquivo
@@ -625,7 +626,7 @@ class _SFTPDoSimulador(asyncssh.SFTPServer):
         super().close(file_obj)
 
     async def read(self, file_obj: object, offset: int, size: int) -> bytes:
-        dados = super().read(file_obj, offset, size)
+        dados = cast(bytes, super().read(file_obj, offset, size))  # o do asyncssh lê do arquivo na hora
         await self.dono._esperar_a_vazao(len(dados))
         caminho, tamanho = self._abertos.get(file_obj, ("", 0))
         self.dono._leu(caminho, offset + len(dados), tamanho)
@@ -633,14 +634,15 @@ class _SFTPDoSimulador(asyncssh.SFTPServer):
 
 
 async def _bombear_entrada(processo: asyncssh.SSHServerProcess, shell: asyncio.subprocess.Process) -> None:
+    entrada = cast(asyncio.StreamWriter, shell.stdin)
     try:
         while dados := await processo.stdin.read(65536):
-            shell.stdin.write(dados)
-            await shell.stdin.drain()
+            entrada.write(dados)
+            await entrada.drain()
     except (asyncssh.Error, OSError):
         pass
     finally:
-        shell.stdin.close()
+        entrada.close()
 
 
 async def _copiar(origem: asyncio.StreamReader, destino) -> None:

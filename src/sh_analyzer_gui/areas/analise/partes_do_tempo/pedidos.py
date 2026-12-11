@@ -26,11 +26,15 @@ if TYPE_CHECKING:
 
 
 class PedidosDaVistaDeTempo:
-    def _dados(self: VistaDeTempo, traco: Traco, estado: EstadoDaMaterializacao | None):
+    def _dados(
+        self: VistaDeTempo, traco: Traco, estado: EstadoDaMaterializacao | None
+    ) -> tuple[Piramide, np.ndarray, int]:
         """O que desenhar do traço: o canal, a materialização pronta, o começo já feito ou a prévia (a que cobre a
         janela visível primeiro); nada, se ainda não há nada (nunca o canal cru no lugar do transformado)."""
         fonte, r = self._fonte_do(traco), traco.receita
+        assert fonte is not None  # um traço desenhado tem a captura aberta
         if estado is None:
+            assert fonte.piramides is not None
             return fonte.piramides[fonte.posicao_do_canal(r.canal)], fonte.canal(r.canal).amostras, 0
         if estado.pronta is not None:
             return estado.pronta.piramide, estado.pronta.amostras, 0
@@ -44,9 +48,9 @@ class PedidosDaVistaDeTempo:
         cobre_previa = (
             previa is not None and janela is not None and previa.inicio <= janela[0] and previa.fim >= janela[1]
         )
-        if cobre_parcial:
+        if cobre_parcial and parcial is not None:
             return parcial
-        if cobre_previa:
+        if cobre_previa and previa is not None:
             return previa.piramide, previa.amostras, previa.inicio
         if parcial is not None:
             return parcial
@@ -90,10 +94,11 @@ class PedidosDaVistaDeTempo:
             if largura > LIMITE_DA_PREVIA:
                 continue
             folga = int(min(FOLGA_DA_PREVIA * largura, (LIMITE_DA_PREVIA - largura) / 2))
-            r = traco.receita
+            r, fonte = traco.receita, self._fonte_do(traco)
+            assert fonte is not None
             self.materializacoes.previa(
                 traco,
-                self._fonte_do(traco),
+                fonte,
                 r.canal,
                 r.cadeia,
                 janela[0] - folga,
@@ -170,7 +175,9 @@ class PedidosDaVistaDeTempo:
         r = traco.receita
         if self.materializacoes.estado_de(traco) is not None:
             return r.afim(1.0, 0.0)
-        canal = self._fonte_do(traco).canal(r.canal)
+        fonte = self._fonte_do(traco)
+        assert fonte is not None
+        canal = fonte.canal(r.canal)
         return r.afim(canal.escala, canal.deslocamento)
 
     def _tempo_de(self: VistaDeTempo, traco: Traco | None) -> Afim:
@@ -208,7 +215,7 @@ class PedidosDaVistaDeTempo:
         for faixa in self.faixas.values():
             faixa.getAxis("bottom").definir_conversao(x.k, x.c)
         ultima = self.faixas[max(self.faixas)]
-        cor = None if x.comum else cor_do_traco(referencia.receita.cor, aparencia().tema)[0]
+        cor = None if x.comum or referencia is None else cor_do_traco(referencia.receita.cor, aparencia().tema)[0]
         rotulo = (self.tr("tempo"), "s", cor)
         if ultima.rotulo_x != rotulo:
             ultima.rotulo_x = rotulo

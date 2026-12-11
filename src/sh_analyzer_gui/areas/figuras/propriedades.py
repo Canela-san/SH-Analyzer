@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import replace
+from typing import cast
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor, QPainter
@@ -34,6 +35,7 @@ from PySide6.QtWidgets import (
 )
 
 from ... import idioma
+from ...areas.figuras.secoes import SecaoDaFigura
 from ...componentes.basicos import Botao, RolagemVertical, Segmentado
 from ...componentes.numeros import separador_decimal
 from ...dados import figura as fig
@@ -229,7 +231,7 @@ class PropriedadesDaFigura(QTabWidget):
         )
         self.vao.valueChanged.connect(
             lambda v: self._tentar(
-                lambda: self.figura.com(vao_mm=v or None), self.tr("Mudar o vão entre os painéis"), juntar=True
+                lambda: self._aberta.com(vao_mm=v or None), self.tr("Mudar o vão entre os painéis"), juntar=True
             )
         )
         self.prancheta = QCheckBox(self.tr("Composição livre"))
@@ -348,12 +350,18 @@ class PropriedadesDaFigura(QTabWidget):
             coluna.addStretch(1)
         self.coluna = self._colunas["figura"]
 
+    @property
+    def _aberta(self) -> Figura:
+        """A figura mostrada, para as mudanças nela (:meth:`_tentar` não as faz sem uma)."""
+        assert self.figura is not None
+        return self.figura
+
     def abrir_aba(self, chave: str) -> None:
         """Abre a aba ``chave`` (``"figura"``, ``"painel"``, ``"elemento"``, ``"exportar"``)."""
         self.setCurrentIndex(ABAS.index(chave))
 
     def aba(self, chave: str) -> QScrollArea:
-        return self.widget(ABAS.index(chave))
+        return cast(QScrollArea, self.widget(ABAS.index(chave)))
 
     def mostrar_o_campo(self, nome: str) -> None:
         """Leva ao campo ``nome`` (o objectName): a aba dele, as seções em volta abertas e a rolagem até ele."""
@@ -361,12 +369,12 @@ class PropriedadesDaFigura(QTabWidget):
         if campo is None:
             return
         for k in range(self.count()):
-            if self.widget(k).isAncestorOf(campo):
+            if self.aba(ABAS[k]).isAncestorOf(campo):
                 self.setCurrentIndex(k)
                 break
         pai = campo.parentWidget()
         while pai is not None and pai is not self:
-            if hasattr(pai, "aberta") and not pai.aberta():
+            if isinstance(pai, SecaoDaFigura) and not pai.aberta():
                 pai.alternar()
             pai = pai.parentWidget()
         rolagem = self.currentWidget()
@@ -389,7 +397,7 @@ class PropriedadesDaFigura(QTabWidget):
         self.figura, self._vistas = figura, vistas
         self.painel = next((p for p in figura.paineis if p.id == painel), None) if figura is not None else None
         for i in range(self.count()):
-            self.widget(i).setEnabled(figura is not None)
+            self.aba(ABAS[i]).setEnabled(figura is not None)
         # Sem figura, tudo desativado (as abas também) e apagado pelo véu: fica claro que nada aqui vale ainda, e não
         # parece travado.
         self.tabBar().setEnabled(figura is not None)
@@ -511,29 +519,29 @@ class PropriedadesDaFigura(QTabWidget):
     def _nome(self) -> None:
         nome = self.nome.text().strip()
         if nome and self.figura is not None and nome != self.figura.nome:
-            self._tentar(lambda: self.figura.com(nome=nome), self.tr("Renomear a figura"))
+            self._tentar(lambda: self._aberta.com(nome=nome), self.tr("Renomear a figura"))
 
     def _modelo(self, _indice: int) -> None:
         id_ = self.modelo.currentData()
         self._tentar(
-            lambda: fig.trocar_modelo(self.figura, id_),
+            lambda: fig.trocar_modelo(self._aberta, id_),
             self.tr("Trocar a página para {}").format(self.modelo.currentText()),
         )
 
     def _altura(self, valor: float) -> None:
-        self._tentar(lambda: self.figura.com(altura_mm=valor), self.tr("Mudar a altura"), juntar=True)
+        self._tentar(lambda: self._aberta.com(altura_mm=valor), self.tr("Mudar a altura"), juntar=True)
 
     def _idioma(self, indice: int) -> None:
-        self._tentar(lambda: self.figura.com(idioma=IDIOMAS[indice]), self.tr("Mudar os números"))
+        self._tentar(lambda: self._aberta.com(idioma=IDIOMAS[indice]), self.tr("Mudar os números"))
 
     def _grade(self, _valor: int) -> None:
         self._tentar(
-            lambda: self.figura.com(linhas=self.linhas.value(), colunas=self.colunas.value()), self.tr("Mudar a grade")
+            lambda: self._aberta.com(linhas=self.linhas.value(), colunas=self.colunas.value()), self.tr("Mudar a grade")
         )
 
     def _eixos(self, _marcado: bool) -> None:
         self._tentar(
-            lambda: self.figura.com(
+            lambda: self._aberta.com(
                 eixos_x_compartilhados=self.eixo_x.isChecked(), eixos_y_compartilhados=self.eixo_y.isChecked()
             ),
             self.tr("Mudar os eixos juntos"),
@@ -547,7 +555,7 @@ class PropriedadesDaFigura(QTabWidget):
             return
         painel = replace(self.painel, vista=id_, congelado=None, limites_x=None, imagem="")
         self._tentar(
-            lambda: fig.trocar_painel(self.figura, painel),
+            lambda: fig.trocar_painel(self._aberta, painel),
             self.tr("Ligar o painel a {}").format(self.vista.currentText()) if id_ else self.tr("Esvaziar o painel"),
         )
 
@@ -558,9 +566,9 @@ class PropriedadesDaFigura(QTabWidget):
         self.rotulo.setEnabled(not self.sem_rotulo.isChecked())
         if rotulo != self.painel.rotulo:
             painel = replace(self.painel, rotulo=rotulo)
-            self._tentar(lambda: fig.trocar_painel(self.figura, painel), self.tr("Mudar o rótulo do painel"))
+            self._tentar(lambda: fig.trocar_painel(self._aberta, painel), self.tr("Mudar o rótulo do painel"))
 
     def _tirar(self) -> None:
         if self.painel is not None:
             id_ = self.painel.id
-            self._tentar(lambda: fig.tirar_painel(self.figura, id_), self.tr("Tirar um painel"))
+            self._tentar(lambda: fig.tirar_painel(self._aberta, id_), self.tr("Tirar um painel"))

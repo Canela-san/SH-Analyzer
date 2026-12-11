@@ -116,7 +116,7 @@ class FormularioDaRotina(QWidget):
                 valores[flag] = "sim" if campo.isChecked() else ""
             elif isinstance(campo, QComboBox):
                 valores[flag] = campo.currentData() or ""
-            else:
+            elif isinstance(campo, QLineEdit):
                 valores[flag] = campo.text().strip()
         return valores
 
@@ -388,7 +388,7 @@ class Rotinas(QWidget):
             self.erro.setText(str(e))
             self.erro.show()
             return False
-        if not self.rodar_no_terminal(linha, self.rotina.modo):
+        if self.rodar_no_terminal is None or not self.rodar_no_terminal(linha, self.rotina.modo):
             return False
         self.rotinaIniciada.emit(self.rotina, linha)
         return True

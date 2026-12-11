@@ -108,7 +108,7 @@ class ConsoleDaJanela:
 
         ativa = self.area.vista_ativa()
         vistas = self.descrever_as_vistas()
-        abertas = [f.fonte.captura for f in self.projeto.fontes if f.fonte is not None]
+        abertas = [f.captura for f in self.projeto.fontes if f.fonte is not None]
         return {
             "api": api,
             "np": np,

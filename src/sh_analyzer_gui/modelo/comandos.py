@@ -549,11 +549,11 @@ class GuardarModeloDeCaptura(QUndoCommand):
 
 class ApagarModeloDeCaptura(QUndoCommand):
     def __init__(self, projeto: Projeto, nome: str):
-        self.modelo = projeto.modelo_de_captura(nome)
-        if self.modelo is None:
+        modelo = projeto.modelo_de_captura(nome)
+        if modelo is None:
             raise ValueError(f"o projeto não tem o modelo de captura {nome!r}")
         super().__init__(_t("Apagar o modelo {}").format(nome))
-        self.projeto = projeto
+        self.projeto, self.modelo = projeto, modelo
         self.indice = 0
 
     def redo(self) -> None:
@@ -610,14 +610,14 @@ class MoverFigura(QUndoCommand):
 
     def __init__(self, projeto: Projeto, id: str, indice: int):
         super().__init__(_t("Mover a figura {}").format(projeto.figura(id).nome))
-        self.projeto, self.id, self.indice = projeto, id, indice
+        self.projeto, self.id_da_figura, self.indice = projeto, id, indice
         self.de = [f.id for f in projeto.figuras].index(id)
 
     def redo(self) -> None:
-        self.projeto._mover_figura(self.id, self.indice)
+        self.projeto._mover_figura(self.id_da_figura, self.indice)
 
     def undo(self) -> None:
-        self.projeto._mover_figura(self.id, self.de)
+        self.projeto._mover_figura(self.id_da_figura, self.de)
 
 
 class RemoverFigura(QUndoCommand):

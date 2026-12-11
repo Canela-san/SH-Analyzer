@@ -50,7 +50,7 @@ def _materializar(
     origem: Fonte,
     numero: int,
     cadeia: Cadeia,
-    carregar: Callable[[str], object],
+    carregar: Callable[[str], api.PerfilSonda],
     media: float | None,
     *,
     progresso: Callable[[float], None] | None = None,
@@ -154,7 +154,7 @@ class ServicoDeMaterializacao(QObject):
     def contexto(self, fonte: FonteDoProjeto, numero: int) -> ContextoDaCadeia:
         """O contexto da cadeia de um traço deste canal (com a média, se já foi calculada)."""
         return mat.contexto_do_canal(
-            fonte.canal(numero), self._medias.get((fonte.id, numero)), self._carregar, captura=fonte.fonte.captura
+            fonte.canal(numero), self._medias.get((fonte.id, numero)), self._carregar, captura=fonte.captura
         )
 
     def identidade(self, fonte: FonteDoProjeto, receita: ReceitaDoTraco) -> Hashable:
@@ -370,7 +370,7 @@ class ServicoDeMaterializacao(QObject):
         inicio, fim = max(0, int(inicio)), min(n, int(fim))
         if fim - inicio > LIMITE_DA_PREVIA or fim <= inicio:
             return False
-        ler = mat.leitor_do_canal(fonte.fonte.captura, numero)
+        ler = mat.leitor_do_canal(fonte.captura, numero)
         ctx = self.contexto(fonte, numero)
         cadeia = Cadeia(cadeia.ligadas)
 

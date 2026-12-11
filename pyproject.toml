@@ -91,7 +91,7 @@ markers = [
 # Os tipos (scripts/ci.sh pyright; docs/gui-plano-v1.1.md, H). O modo "basic": os erros de verdade (o atributo que não
 # existe, o None sem conferir, a chamada com o argumento errado), sem pedir anotação em tudo. O include é o projeto
 # inteiro: é por ele que o editor acha os usos de uma função (as referências, o renomear), e é ele que a CI cobra, com a
-# catraca do scripts/ci.sh (o motor em zero).
+# catraca do scripts/ci.sh (o src/ em zero).
 include = ["src", "scripts", "tests", "report"]
 exclude = ["tests/apoio/shan_kaitai.py"]  # gerado pelo Kaitai Struct
 extraPaths = ["src"]

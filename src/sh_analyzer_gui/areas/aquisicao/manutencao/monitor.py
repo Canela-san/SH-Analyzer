@@ -148,8 +148,9 @@ class GraficoDoMonitor(QWidget):
             p.drawPath(caminho)
 
         # o ponto sob o mouse: a linha vertical, o ponto com o anel da superfície e o valor com a hora
-        if self._mouse is not None and visiveis:
-            t, v = min(visiveis, key=lambda tv: abs(x_de(tv[0]) - self._mouse))
+        mouse = self._mouse
+        if mouse is not None and visiveis:
+            t, v = min(visiveis, key=lambda tv: abs(x_de(tv[0]) - mouse))
             x, y = x_de(t), y_de(v)
             p.setPen(QPen(QColor(tema.borda_forte), 1))
             p.drawLine(QPointF(x, area.top()), QPointF(x, area.bottom()))

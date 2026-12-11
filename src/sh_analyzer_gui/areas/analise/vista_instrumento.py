@@ -27,6 +27,7 @@ from ...dados import espectros as esp
 from ...dados import instrumento as ins
 from ...dados.qualidade import sinal_do_trecho
 from ...graficos.faixa import EixoDoTema
+from ...graficos.grafico import Grafico
 from ...tema.aplicar import aparencia
 from ...tema.tokens import cor_do_traco
 from .vistas_de_analise import _numero, _preencher, _tabela
@@ -125,7 +126,7 @@ class VistaDeInstrumento(VistaLigada):
             self.offset,
         ):
             self.barra.adicionar_escolha(w)
-        self.grafico = pg.PlotWidget(axisItems={"bottom": EixoDoTema("bottom"), "left": EixoDoTema("left")})
+        self.grafico = Grafico(axisItems={"bottom": EixoDoTema("bottom"), "left": EixoDoTema("left")})
         self.grafico.setObjectName("tela_do_instrumento")
         self.grafico.setMenuEnabled(False)
         self.grafico.hideButtons()
@@ -309,6 +310,7 @@ class VistaDeInstrumento(VistaLigada):
 
     def _fosforo(self, canal: CanalDoInstrumento, cor: QColor, r: ResultadoDoInstrumento) -> pg.ImageItem:
         """A persistência na cor do traço: a opacidade é o logaritmo da contagem (as células vazias, transparentes)."""
+        assert canal.persistencia is not None  # só quando há a persistência
         contagens = canal.persistencia.contagens.astype(np.float64)
         alfa = np.log1p(contagens) / max(np.log1p(contagens.max()), 1e-12)
         rgba = np.zeros(contagens.shape + (4,), dtype=np.uint8)

@@ -147,7 +147,7 @@ def resumo_dos_quadros(tempos: list[float]) -> tuple[float, float]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    p = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     p.add_argument("arquivo", nargs="?", type=Path, help="uma captura .bin com cabeçalho")
     p.add_argument("--sintetico", type=float, metavar="MINUTOS", help="gera um sinal sintético desta duração")
     p.add_argument("--canais", type=int, default=2, help="canais do sinal sintético (padrão 2)")

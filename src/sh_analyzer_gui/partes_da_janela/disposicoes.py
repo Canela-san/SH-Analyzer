@@ -96,7 +96,7 @@ class DisposicoesDaJanela:
 
     def disposicao_atual(self: JanelaPrincipal, nome: str) -> disposicoes.Disposicao:
         """A janela de agora com um nome: os painéis (abertos, tamanhos, alfinetes) e a grade das vistas."""
-        estado = base64.b64encode(bytes(self.estado())).decode("ascii")
+        estado = self.estado().toBase64().toStdString()
         paineis = {n: {**asdict(p.estado()), "aberto": not p.dock.isHidden()} for n, p in self.paineis.items()}
         if self.em_foco:  # o modo foco esconde tudo: guarda o de antes dele
             for n, aberto in self._antes_do_foco[0].items():

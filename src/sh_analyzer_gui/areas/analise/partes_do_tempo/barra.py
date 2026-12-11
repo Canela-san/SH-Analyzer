@@ -142,7 +142,8 @@ class BarraDaVistaDeTempo:
             (self.acao_anotar, "anotar", None),
             (self.acao_editar, "editar", None),
         ):
-            self._barra.adicionar_ferramenta(acao, nome, menu=menu)
+            if acao is not None:
+                self._barra.adicionar_ferramenta(acao, nome, menu=menu)
         for acao, nome in ((self.acao_destravar, "destravar"), (self.acao_igualar, "igualar")):
             self._barra.adicionar_ferramenta(acao, nome, com_texto=False)
         self._barra.adicionar_ajuda("tempo")

@@ -16,6 +16,7 @@ informa, vale o escuro, o da marca.
 from __future__ import annotations
 
 import re
+from typing import cast
 
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtGui import QColor, QGuiApplication, QPalette
@@ -161,7 +162,7 @@ def alto_contraste_do_sistema() -> bool:
 
 def aparencia(app: QApplication | None = None) -> Aparencia:
     """O objeto de aparência da aplicação (criado na primeira chamada)."""
-    app = app or QApplication.instance()
+    app = app or cast("QApplication | None", QApplication.instance())
     if app is None:
         raise RuntimeError("crie a QApplication antes de aplicar o tema")
     existente = app.findChild(Aparencia)

@@ -88,6 +88,7 @@ def calcular_quadro(
     dos últimos blocos (quem chama o passa de novo a cada quadro; um espectro de outro tamanho recomeça a média)."""
     t0 = time.perf_counter()
     captura = api.abrir_ao_vivo(caminho, blocos, sondas_dir=sondas_dir)
+    assert captura.cabecalho is not None  # uma captura que a placa grava tem o cabeçalho v10
     por_bloco = captura.cabecalho.samples_per_buffer
     k = len(captura.canais)
     canais = []

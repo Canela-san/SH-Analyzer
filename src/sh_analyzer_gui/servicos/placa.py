@@ -22,6 +22,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
+from typing import Any
 
 from PySide6.QtCore import QObject, Signal
 from sh_placa.agente import ErroDaPlaca
@@ -48,7 +49,7 @@ class Chamada(QObject):
         super().__init__()
         self.nome = nome
         self.estado = "rodando"
-        self.resultado = None
+        self.resultado: Any = None  # o que a chamada devolveu
         self.erro = ""
         self.excecao: BaseException | None = None
         self.inesperado = False  # falhou por um defeito, e não pela placa, pela rede ou pelo tempo

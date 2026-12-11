@@ -35,6 +35,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, fields, replace
+from typing import Self
 
 import numpy as np
 import supraharmonicos.api as api
@@ -500,15 +501,16 @@ def _validar_comum(opcoes) -> None:
         raise OpcoesInvalidas(f"vista de tempo inválida: {opcoes.vista_de_tempo!r}")
 
 
+@dataclass(frozen=True)
 class _OpcoesComDicionario:
-    def com(self, **mudancas):
+    def com(self, **mudancas) -> Self:
         return replace(self, **mudancas)
 
     def para_dict(self) -> dict:
         return {f.name: getattr(self, f.name) for f in fields(self)}
 
     @classmethod
-    def de_dict(cls, dados):
+    def de_dict(cls, dados) -> Self:
         if not isinstance(dados, dict):
             raise OpcoesInvalidas("as opções da vista são um objeto")
         desconhecidas = set(dados) - {f.name for f in fields(cls)}

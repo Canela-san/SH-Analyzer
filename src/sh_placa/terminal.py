@@ -24,7 +24,7 @@ import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, BinaryIO
 
 from .registro import Entrada
 
@@ -103,15 +103,7 @@ class SessaoDeTerminal:
             self.redimensionar(self.colunas, self.linhas)
         if self.entrada_inicial and not self._fechado_aqui:
             self.escrever(self.entrada_inicial)  # o PTY guarda até o shell ler: chega depois do prompt
-        arquivo = None
-        if self.gravacao is not None:
-            try:
-                self.gravacao.parent.mkdir(parents=True, exist_ok=True)
-                arquivo = self.gravacao.open("ab")
-                arquivo.write(cabecalho_da_gravacao(self.conexao.destino.conta, self.colunas, self.linhas))
-            except OSError as e:
-                log.warning("o terminal não vai ser gravado em %s: %s", self.gravacao, e)
-                arquivo = None
+        arquivo = self._abrir_a_gravacao()
         onde = f", gravado em {self.gravacao}" if arquivo is not None else ""
         self._fato(f"terminal aberto ({self.tipo}, {self.colunas}×{self.linhas}){onde}")
         try:
@@ -136,14 +128,28 @@ class SessaoDeTerminal:
             if arquivo is not None:
                 arquivo.close()
             self._fechar_processo()
-            if self._fechado_aqui:
-                fim = "na interface"
-            elif self.codigo is not None:
-                fim = f"(o shell saiu com o código {self.codigo})"
-            else:
-                fim = "(a conexão caiu antes do fim do shell)"
-            self._fato(f"terminal fechado {fim}")
+            self._fato(f"terminal fechado {self._como_fechou()}")
         return self.codigo
+
+    def _abrir_a_gravacao(self) -> BinaryIO | None:
+        """O arquivo da gravação com o cabeçalho (``None``: sem ela, ou a pasta não deixou)."""
+        if self.gravacao is None:
+            return None
+        try:
+            self.gravacao.parent.mkdir(parents=True, exist_ok=True)
+            arquivo = self.gravacao.open("ab")
+            arquivo.write(cabecalho_da_gravacao(self.conexao.destino.conta, self.colunas, self.linhas))
+        except OSError as e:
+            log.warning("o terminal não vai ser gravado em %s: %s", self.gravacao, e)
+            return None
+        return arquivo
+
+    def _como_fechou(self) -> str:
+        if self._fechado_aqui:
+            return "na interface"
+        if self.codigo is not None:
+            return f"(o shell saiu com o código {self.codigo})"
+        return "(a conexão caiu antes do fim do shell)"
 
     def escrever(self, dados: bytes) -> None:
         """Na thread do laço: o que a pessoa digitou (ou colou)."""

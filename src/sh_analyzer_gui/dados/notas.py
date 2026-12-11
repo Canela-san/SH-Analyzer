@@ -101,10 +101,8 @@ class Referencia:
             raise ReferenciaInvalida(f"não é uma referência do SH-Analyzer: {url!r}")
         campos = {k: v[0] for k, v in parse_qs(url[len(prefixo) :], keep_blank_values=True).items()}
 
-        def numero(nome, padrao=None):
+        def numero(nome: str) -> float:
             if nome not in campos:
-                if padrao is not None or nome in ("px", "py"):
-                    return padrao
                 raise ReferenciaInvalida(f"a referência não tem o {nome}")
             try:
                 return float(campos[nome])
@@ -121,8 +119,8 @@ class Referencia:
             x1=numero("x1"),
             tipo=campos.get("tipo", "intervalo"),
             nome=campos.get("nome", ""),
-            px=numero("px"),
-            py=numero("py"),
+            px=numero("px") if "px" in campos else None,
+            py=numero("py") if "py" in campos else None,
             faixa=faixa,
             dominio=campos.get("dominio", "t"),
             projeto=campos.get("projeto", ""),
@@ -135,7 +133,7 @@ class Referencia:
         Δt = 1,5 ms")."""
         unidade, simbolo, delta = ("s", "t", "Δt") if self.dominio == "t" else ("Hz", "f", "Δf")
         vista = f"{self.nome} · " if self.nome else ""
-        if self.tipo == "ponto":
+        if self.tipo == "ponto" and self.px is not None:
             return f"● {vista}{simbolo} = {formatar(self.px, unidade, separador)}"
         return (
             f"↔ {vista}{formatar(self.x0, unidade, separador)} → {formatar(self.x1, unidade, separador)}, "

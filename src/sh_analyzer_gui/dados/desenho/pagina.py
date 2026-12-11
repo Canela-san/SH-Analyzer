@@ -7,13 +7,14 @@ from collections.abc import Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from functools import lru_cache
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
 
 from .base import _FORA_DA_PARTIDA
 
 if TYPE_CHECKING:
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure as FiguraDoMatplotlib
 
 
@@ -92,4 +93,4 @@ class PaginaDesenhada:
         """A página rasterizada (RGBA, ``altura × largura × 4``) no dpi dela: a prévia e o teste de fidelidade."""
         with no_estilo(self.rc):
             self.mpl.canvas.draw()
-            return np.asarray(self.mpl.canvas.buffer_rgba()).copy()
+            return np.asarray(cast("FigureCanvasAgg", self.mpl.canvas).buffer_rgba()).copy()

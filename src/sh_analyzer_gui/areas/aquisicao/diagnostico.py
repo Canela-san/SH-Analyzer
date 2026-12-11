@@ -219,7 +219,8 @@ class Diagnostico(QWidget):
         )
         self.conferir.setEnabled(not s.conferindo and self.conexao.estado == "conectada")
         while self.lista.count():
-            widget = self.lista.takeAt(0).widget()
+            item = self.lista.takeAt(0)
+            widget = item.widget() if item is not None else None
             if widget is not None:
                 widget.hide()  # já fora da tela; o Qt o apaga na volta do laço
                 widget.deleteLater()
@@ -234,8 +235,8 @@ class Diagnostico(QWidget):
         e = self.saude.saude
         if e is None:
             return ""
-        app = QApplication.instance()
-        aplicativo = f"{app.applicationName() or 'SH-Analyzer'} {app.applicationVersion() or 'dev'}"
+        nome, versao = QApplication.applicationName(), QApplication.applicationVersion()
+        aplicativo = f"{nome or 'SH-Analyzer'} {versao or 'dev'}"
         return relatorio(
             e,
             self.saude.firmware_do_aplicativo,

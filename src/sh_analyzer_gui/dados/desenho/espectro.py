@@ -14,6 +14,8 @@ from .planos import _limites_do_espectro
 from .tempo import _plotar
 
 if TYPE_CHECKING:
+    from ...dados.figura import Inset
+
     pass
 
 
@@ -28,6 +30,7 @@ def _desenhar_o_espectro(eixo, plano: _Plano, figura: Figura, textos: dict, suav
     curvas, linhas = [], []
     for alvo, series in ((eixo, plano.espectros), (direito, plano.direita)):
         for s in series:
+            assert alvo is not None  # o da direita existe quando há séries nele
             linha = _plotar(
                 alvo, painel, s.traco, s.cor, s.nome, s.tracejado, suavizar, ordem[s.traco], plano.paleta.get(s.traco)
             )
@@ -39,7 +42,7 @@ def _desenhar_o_espectro(eixo, plano: _Plano, figura: Figura, textos: dict, suav
     if plano.log:
         eixo.set_xscale("log")
     eixo.set_xlim(plano.janela[0] * fator_x, plano.janela[1] * fator_x)
-    eixo.set_ylim(*plano.limites_y)
+    eixo.set_ylim(*plano.y)
     eixo._sh_eixo = (fator_x, 1.0, True, True)
     _numeros(eixo, figura.separador_decimal, painel.numeros_y)
     if plano.log:
@@ -50,21 +53,23 @@ def _desenhar_o_espectro(eixo, plano: _Plano, figura: Figura, textos: dict, suav
     _eixo_de_cima(eixo, painel, fator_x, figura)
     eixo.set_xlabel(_rotulo(textos["frequencia"], painel.nome_x, f"{prefixo_x}Hz"))
     eixo.set_ylabel(_rotulo(textos["nivel"], painel.nome_y, plano.rotulo_y))
-    if direito is not None:
+    if direito is not None and plano.limites_y2 is not None:
         direito.set_ylim(*plano.limites_y2)
         # Só o y: o x é o mesmo objeto do eixo da esquerda (a escala log e o formatador dele).
         direito.yaxis.set_major_formatter(_NumerosDoIdioma(figura.separador_decimal))
         direito.set_ylabel(_rotulo(textos["nivel"], None, plano.rotulo_y2))
     _legenda(eixo, painel, linhas)
     if painel.inset is not None:
-        curvas += _inset_do_espectro(eixo, plano, figura, suavizar, fator_x)
+        curvas += _inset_do_espectro(eixo, painel.inset, plano, figura, suavizar, fator_x)
     for a in plano.anotacoes:
         _anotar(eixo, a, fator_x, 1.0, figura, frequencia=True)
     return curvas
 
 
-def _inset_do_espectro(eixo, plano: _Plano, figura: Figura, suavizar: bool, fator_x: float) -> list[_Curva]:
-    inset, painel = plano.painel.inset, plano.painel
+def _inset_do_espectro(
+    eixo, inset: Inset, plano: _Plano, figura: Figura, suavizar: bool, fator_x: float
+) -> list[_Curva]:
+    painel = plano.painel
     dentro = eixo.inset_axes(inset.posicao)
     eixo._sh_inset = tuple(inset.posicao)  # a legenda automática foge dele
     dentro._sh_e_inset = True

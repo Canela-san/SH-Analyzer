@@ -74,6 +74,14 @@ class DadosDaFigura(Protocol):
 
     def janela(self, vista: VistaSalva) -> tuple[float, float] | None: ...
 
+    # ``generico(vista) -> GraficoGenerico | None`` é opcional: ver :func:`o_generico`.
+
+
+def o_generico(dados: DadosDaFigura, vista: VistaSalva) -> GraficoGenerico | None:
+    """O gráfico de uma vista de análise, de quem o sabe montar (a área Figuras); ``None`` de quem só tem traços."""
+    montar = getattr(dados, "generico", None)
+    return montar(vista) if montar is not None else None
+
 
 class DadosColhidos:
     """O que :func:`colher` tirou de outro :class:`DadosDaFigura`, guardado: a área Figuras colhe na thread da
@@ -148,7 +156,7 @@ def colher(figura: Figura, vistas: Mapping[str, VistaSalva], dados: DadosDaFigur
         elif vista.tipo == "espectro" and painel.congelado is None:
             colhidos._espectros[id(vista)] = list(dados.espectros(vista))
         elif vista.tipo in TIPOS_GENERICOS and painel.congelado is None and hasattr(dados, "generico"):
-            colhidos._generico[id(vista)] = dados.generico(vista)
+            colhidos._generico[id(vista)] = o_generico(dados, vista)
     return colhidos
 
 

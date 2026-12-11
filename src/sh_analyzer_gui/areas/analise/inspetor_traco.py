@@ -41,9 +41,10 @@ from ...componentes.seletor_de_unidade import SeletorDeUnidade
 from ...componentes.toast import Toast
 from ...dados import unidades
 from ...dados.cadeia import CorrecaoSonda
+from ...dados.captura import CanalDaCaptura
 from ...dados.receita import ReceitaInvalida
 from ...modelo.comandos import MudarTracos
-from ...modelo.objetos import Projeto, Traco
+from ...modelo.objetos import FonteDoProjeto, Projeto, Traco
 from ...tema.aplicar import aparencia
 from ...tema.tokens import NOMES_DOS_TRACOS, TAMANHOS, Tema, cor_do_traco
 from .dois_pontos import DialogoDeDoisPontos, unidade_do_ganho
@@ -315,7 +316,8 @@ class InspetorDoTraco(QScrollArea):
 
     def _sobreposto(self, traco: Traco) -> bool:
         """Se o traço está numa vista de tempo que sobrepõe os traços (a faixa dele não vale ali)."""
-        return any(v.tipo == "tempo" and v.opcoes.sobrepor and traco in v.tracos for v in self.projeto.vistas)
+        vistas = self.projeto.vistas if self.projeto is not None else ()
+        return any(v.tipo == "tempo" and v.opcoes.sobrepor and traco in v.tracos for v in vistas)
 
     def definir_vista(self, projeto: Projeto | None, vista, f1=None) -> None:
         """A vista ativa: numa de espectro, a seção da análise dela aparece."""
@@ -323,7 +325,9 @@ class InspetorDoTraco(QScrollArea):
         self.espectro.mostrar(projeto if espectro else None, vista if espectro else None, f1)
         self.secao_espectro.setVisible(espectro)
 
-    def _canal_de(self, traco: Traco):
+    def _canal_de(self, traco: Traco) -> tuple[FonteDoProjeto | None, CanalDaCaptura | None]:
+        if self.projeto is None:
+            return None, None
         try:
             fonte = self.projeto.fonte(traco.receita.fonte)
         except KeyError:
@@ -403,7 +407,8 @@ class InspetorDoTraco(QScrollArea):
                 campo.definir_valor(valor)
             campo.setToolTip("")
 
-        self.processamento.mostrar(self.projeto, tracos, [c.taxa_hz for c in canais])
+        if self.projeto is not None:
+            self.processamento.mostrar(self.projeto, tracos, [c.taxa_hz for c in canais])
         self.updateGeometry()  # a largura mínima pode ter mudado (os cartões das etapas)
         if um and canais:
             fonte = fontes_canais[0][0]
@@ -420,10 +425,8 @@ class InspetorDoTraco(QScrollArea):
 
     def _unidade_comum_dos_canais(self) -> str | None:
         """A unidade dos canais dos traços selecionados, se todos têm canal e ela é uma só; ``None`` se não."""
-        canais = [self._canal_de(t)[1] for t in self.tracos]
-        if not canais or any(c is None for c in canais):
-            return None
-        return _comum(c.unidade for c in canais)
+        unidades = [c.unidade if (c := self._canal_de(t)[1]) is not None else None for t in self.tracos]
+        return _comum(unidades) if unidades and None not in unidades else None
 
     def _dica_da_unidade(self, unidade: str | None, do_canal: str | None) -> str:
         if unidade is None:
@@ -432,6 +435,35 @@ class InspetorDoTraco(QScrollArea):
         if do_canal is not None and unidade == do_canal:
             return self.tr("{} (a do canal)").format(grandeza or unidade)
         return grandeza
+
+    def _sem_o_perfil(self, na_cadeia: bool, problema: bool) -> list[str]:
+        """O que dizer de um canal sem perfil: por que a etapa automática não muda nada, ou que não há sonda."""
+        if na_cadeia and problema:
+            return [
+                self.tr(
+                    "A correção automática não muda nada: a sonda registrada não pôde ser usada "
+                    "(acima). Escolha um perfil na etapa."
+                )
+            ]
+        if na_cadeia:
+            return [
+                self.tr(
+                    "A correção automática não tem o que aplicar: a captura não registra uma sonda "
+                    "para este canal. Escolha um perfil na etapa."
+                )
+            ]
+        return [] if problema else [self.tr("Nenhuma sonda registrada para este canal.")]
+
+    def _antes_da_captura(self, calibrado_em: datetime.date, cabecalho) -> str:
+        """Quantos dias antes da captura foi a calibração (vazio sem o cabeçalho: não se sabe quando ela foi feita)."""
+        if cabecalho is None:
+            return ""
+        try:
+            dia = datetime.datetime.fromtimestamp(cabecalho.timestamp_unix, tz=datetime.UTC).date()
+        except (OverflowError, OSError, ValueError):
+            return ""
+        dias = (dia - calibrado_em).days
+        return self.tr(" ({} dias antes da captura)").format(dias) if dias >= 0 else self.tr(" (depois da captura)")
 
     def _calibracao(self, fonte, canal, cadeia) -> tuple[list[str], bool]:
         """O texto da calibração do canal com esta cadeia, e se falta aplicar a correção de um perfil que existe."""
@@ -444,23 +476,7 @@ class InspetorDoTraco(QScrollArea):
             except api.ErroSHAN as e:
                 return [*linhas, self.tr("O perfil escolhido não abre: {}").format(e)], False
         if perfil is None:
-            if etapa is not None and canal.problema_sonda:
-                linhas.append(
-                    self.tr(
-                        "A correção automática não muda nada: a sonda registrada não pôde ser usada "
-                        "(acima). Escolha um perfil na etapa."
-                    )
-                )
-            elif etapa is not None:
-                linhas.append(
-                    self.tr(
-                        "A correção automática não tem o que aplicar: a captura não registra uma sonda "
-                        "para este canal. Escolha um perfil na etapa."
-                    )
-                )
-            elif not linhas:
-                linhas.append(self.tr("Nenhuma sonda registrada para este canal."))
-            return linhas, False
+            return [*linhas, *self._sem_o_perfil(etapa is not None, bool(canal.problema_sonda))], False
         linhas.append(self.tr("Perfil {} ({}): {}").format(perfil.id, origem, Path(perfil.caminho).name))
         faixa = perfil.faixa_valida
         if faixa is not None:
@@ -468,19 +484,7 @@ class InspetorDoTraco(QScrollArea):
                 self.tr("Faixa válida: {} a {}").format(formatar_si(faixa[0], "Hz", 3), formatar_si(faixa[1], "Hz", 3))
             )
         if perfil.data_calibracao is not None:
-            cabecalho = fonte.fonte.captura.cabecalho
-            quando = ""
-            if cabecalho is not None:  # sem ele, não se sabe quando a captura foi feita
-                try:
-                    dia = datetime.datetime.fromtimestamp(cabecalho.timestamp_unix, tz=datetime.UTC).date()
-                    dias = (dia - perfil.data_calibracao).days
-                    quando = (
-                        self.tr(" ({} dias antes da captura)").format(dias)
-                        if dias >= 0
-                        else self.tr(" (depois da captura)")
-                    )
-                except (OverflowError, OSError, ValueError):
-                    pass
+            quando = self._antes_da_captura(perfil.data_calibracao, fonte.captura.cabecalho)
             linhas.append(self.tr("Calibrado em {}{}").format(perfil.data_calibracao.isoformat(), quando))
         if etapa is None:
             linhas.append(
@@ -605,7 +609,7 @@ class InspetorDoTraco(QScrollArea):
             offset=offset,
             texto=self.tr("Dois pontos em {}").format(self._quais(tracos)),
         )
-        if comando.muda_algo:
+        if comando.muda_algo and self.projeto is not None:
             self.projeto.pilha.push(comando)
 
     def _dois_pontos_fechou(self, dialogo: DialogoDeDoisPontos) -> None:

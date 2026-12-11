@@ -306,8 +306,9 @@ class SaudeDaPlaca(QObject):
 
     def _corrigiu_pinos(self, chamada: Chamada) -> None:
         if chamada.estado == "concluida":
-            self.saude, self.conferida_em = chamada.resultado, time.time()
-            restam = self.saude.pinos_errados
+            saude: EstadoDaPlaca = chamada.resultado
+            self.saude, self.conferida_em = saude, time.time()
+            restam = saude.pinos_errados
             mensagem = (
                 "Os pinos estão no modo da PRU."
                 if not restam

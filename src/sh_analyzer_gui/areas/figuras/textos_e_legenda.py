@@ -49,7 +49,7 @@ class SecaoDosTextos(_Painel):
         self.titulo.editingFinished.connect(
             lambda: self._trocar(self.tr("Mudar o título do painel"), titulo=self.titulo.text().strip())
         )
-        linhas = [(self.tr("Título"), self.titulo)]
+        linhas: list[tuple[str, QWidget | QHBoxLayout]] = [(self.tr("Título"), self.titulo)]
         self.tamanhos: dict[str, QDoubleSpinBox] = {}
         self.pesos: dict[str, QComboBox] = {}
         # Os rótulos curtos (sem o artigo das descrições): a linha cabe na lateral.
@@ -236,13 +236,13 @@ class SecaoDosTextosLivres(QWidget):
         self.texto.editingFinished.connect(
             lambda: self._no_texto(self.tr("Mudar o texto livre"), texto=self.texto.text())
         )
-        self.x, self.y = (campo_decimal("%", -20.0, 120.0, PASSO_DA_POSICAO) for _ in range(2))
+        self.lugar_x, self.lugar_y = (campo_decimal("%", -20.0, 120.0, PASSO_DA_POSICAO) for _ in range(2))
         self.seta_x, self.seta_y = (campo_decimal("%", -20.0, 120.0, PASSO_DA_POSICAO) for _ in range(2))
         for nome, campo, texto in cast(  # o x e o y são também métodos do QWidget
             "tuple[tuple[str, QDoubleSpinBox, str], ...]",
             (
-                ("x_do_texto_livre", self.x, self.tr("Lugar do texto, x")),
-                ("y_do_texto_livre", self.y, self.tr("Lugar do texto, y")),
+                ("x_do_texto_livre", self.lugar_x, self.tr("Lugar do texto, x")),
+                ("y_do_texto_livre", self.lugar_y, self.tr("Lugar do texto, y")),
                 ("x_da_seta", self.seta_x, self.tr("Ponta da seta, x")),
                 ("y_da_seta", self.seta_y, self.tr("Ponta da seta, y")),
             ),
@@ -265,8 +265,8 @@ class SecaoDosTextosLivres(QWidget):
         self.com_seta.setObjectName("seta_do_texto_livre")
         self.com_seta.toggled.connect(self._seta)
         lugar = QHBoxLayout()
-        lugar.addWidget(self.x)
-        lugar.addWidget(self.y)
+        lugar.addWidget(self.lugar_x)
+        lugar.addWidget(self.lugar_y)
         seta = QHBoxLayout()
         seta.addWidget(self.seta_x)
         seta.addWidget(self.seta_y)
@@ -318,14 +318,14 @@ class SecaoDosTextosLivres(QWidget):
 
     def _mostrar_o_texto(self) -> None:
         t = self.atual
-        for campo in (self.texto, self.x, self.y, self.tamanho, self.negrito, self.com_seta, self.tirar):
+        for campo in (self.texto, self.lugar_x, self.lugar_y, self.tamanho, self.negrito, self.com_seta, self.tirar):
             campo.setEnabled(t is not None)
         self._enchendo = True
         try:
             if t is not None:
                 self.texto.setText(t.texto)
-                self.x.setValue(100 * t.x)
-                self.y.setValue(100 * t.y)
+                self.lugar_x.setValue(100 * t.x)
+                self.lugar_y.setValue(100 * t.y)
                 self.tamanho.setValue(t.tamanho_pt)
                 self.negrito.setChecked(t.negrito)
                 self.com_seta.setChecked(t.seta is not None)
@@ -358,7 +358,9 @@ class SecaoDosTextosLivres(QWidget):
         if t is None or self._enchendo:
             return
         seta = (self.seta_x.value() / 100, self.seta_y.value() / 100) if t.seta is not None else None
-        self._no_texto(self.tr("Mover o texto livre"), True, x=self.x.value() / 100, y=self.y.value() / 100, seta=seta)
+        self._no_texto(
+            self.tr("Mover o texto livre"), True, x=self.lugar_x.value() / 100, y=self.lugar_y.value() / 100, seta=seta
+        )
 
     def _seta(self, ligada: bool) -> None:
         t = self.atual

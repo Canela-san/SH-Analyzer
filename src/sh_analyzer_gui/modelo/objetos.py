@@ -19,13 +19,14 @@ import math
 import uuid
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QUndoStack
 from shiboken6 import isValid
 
 from .. import idioma
-from ..dados.captura import CanalDaCaptura, Fonte
+from ..dados.captura import CanalDaCaptura, Captura, Fonte
 from ..dados.espectros import OPCOES_DO_TIPO
 from ..dados.figura import Figura
 from ..dados.projeto import TIPOS_DE_VISTA, FonteSalva, ModeloDeCaptura
@@ -130,7 +131,7 @@ class Vista(QObject):
         return indice
 
     @property
-    def opcoes(self):
+    def opcoes(self) -> Any:  # as do tipo da vista (dados/espectros.py: OPCOES_DO_TIPO)
         return self._opcoes
 
     def _definir_opcoes(self, opcoes) -> None:
@@ -191,26 +192,37 @@ class FonteDoProjeto(QObject):
 
     @property
     def nome(self) -> str:
-        return self.fonte.nome if self.fonte is not None else self.origem.nome
+        return self.fonte.nome if self.fonte is not None else self._salva.nome
 
     @property
     def caminho(self) -> Path:
-        return self.fonte.caminho if self.fonte is not None else Path(self.origem.caminho_absoluto)
+        return self.fonte.caminho if self.fonte is not None else Path(self._salva.caminho_absoluto)
 
     @property
     def canais(self) -> tuple[CanalDaCaptura, ...]:
         return self.fonte.canais if self.fonte is not None else ()
 
+    @property
+    def _salva(self) -> FonteSalva:
+        assert self.origem is not None  # conferido ao criar: sem a captura aberta, há a do arquivo de projeto
+        return self.origem
+
+    @property
+    def captura(self) -> Captura:
+        """A captura da ``api`` (só de uma fonte aberta: a ausente não tem uma)."""
+        assert self.fonte is not None, f"{self.id} está ausente"
+        return self.fonte.captura
+
     def canal(self, numero: int) -> CanalDaCaptura:
         """O canal pelo número do cabeçalho. Levanta ``KeyError`` se a captura não tiver esse canal."""
-        for canal in self.fonte.canais:
+        for canal in self.canais:
             if canal.numero == numero:
                 return canal
         raise KeyError(f"{self.nome} não tem o canal {numero}")
 
     def posicao_do_canal(self, numero: int) -> int:
         """A posição do canal na captura (a ordem das pirâmides)."""
-        return self.fonte.canais.index(self.canal(numero))
+        return self.canais.index(self.canal(numero))
 
     def ruins_do_canal(self, numero: int) -> tuple[tuple[int, int], ...]:
         """Os trechos ruins em amostras do canal, com as que eles pegam em parte."""

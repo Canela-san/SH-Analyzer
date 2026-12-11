@@ -47,10 +47,12 @@ from ...dados import perfis_de_sonda as ps
 from ...dados.cadeia import CorrecaoSonda
 from ...graficos.faixa import EixoDoTema, GradeDoTema
 from ...graficos.ferramentas import FerramentasDosGraficos
+from ...graficos.grafico import ConjuntoDeGraficos
 from ...modelo.comandos import MudarOpcoesDaVista
 from ...modelo.objetos import Projeto, Vista
 from ...tema.aplicar import aparencia
 from ...tema.tokens import Tema, cor_do_traco
+from ...utilidades_do_qt import so_na_tela
 from .vista_base import VistaBase
 
 PERTO_PX = 12  # o mouse a até isto de um ponto mostra os valores dele
@@ -111,7 +113,7 @@ class VistaDePerfis(VistaBase, QWidget):
         coluna.addWidget(self.lista, 3)
         coluna.addWidget(self.detalhe, 2)
 
-        self.grafico = pg.GraphicsLayoutWidget()
+        self.grafico = ConjuntoDeGraficos()
         self.grafico.setObjectName("bode")
         self.eixos = {nome: (EixoDoTema("bottom"), EixoDoTema("left")) for nome in ("magnitude", "fase")}
         self.magnitude = self.grafico.addPlot(
@@ -128,14 +130,14 @@ class VistaDePerfis(VistaBase, QWidget):
             grade = GradeDoTema(*self.eixos[nome])
             plot.getViewBox().addItem(grade, ignoreBounds=True)
             self.grades.append(grade)
-        self.fase.setXLink(self.magnitude)
+        self.fase.getViewBox().setXLink(self.magnitude.getViewBox())
         self.eixos["magnitude"][1].definir_rotulo(self.tr("ganho (dB)"))
         self.eixos["fase"][1].definir_rotulo(self.tr("fase (°)"))
         self.eixos["magnitude"][0].setStyle(showValues=False)
         self.eixos["fase"][0].definir_rotulo(self.tr("frequência"), "Hz")
         self.valor_no_mouse = pg.TextItem(anchor=(0, 1))
         self.valor_no_mouse.setZValue(30)
-        self.valor_no_mouse.so_na_tela = True
+        so_na_tela(self.valor_no_mouse)
         self.valor_no_mouse.hide()
         self.magnitude.addItem(self.valor_no_mouse, ignoreBounds=True)
         self.grafico.scene().sigMouseMoved.connect(self._mouse_moveu)
@@ -154,7 +156,8 @@ class VistaDePerfis(VistaBase, QWidget):
             (f.acao_grade, "grade", f.menu_da_grade),
             (f.acao_valores, "valores", None),
         ):
-            barra.adicionar_ferramenta(acao, nome, menu=menu)
+            if acao is not None:
+                barra.adicionar_ferramenta(acao, nome, menu=menu)
         barra.adicionar_ajuda("perfis")
         esc = QAction(self)
         esc.setShortcut(QKeySequence(Qt.Key.Key_Escape))
@@ -353,10 +356,11 @@ class VistaDePerfis(VistaBase, QWidget):
         for plot, item in self._itens_do_bode:
             plot.removeItem(item)
         self._itens_do_bode, self._pontos = [], []
-        marcados = [c for c in self.marcados() if isinstance(self.perfis.get(c), ps.PerfilParaVer)]
         tem_fase = False
-        for c in marcados:
-            p = self.perfis[c]
+        for c in self.marcados():
+            p = self.perfis.get(c)
+            if not isinstance(p, ps.PerfilParaVer):
+                continue
             cor = QColor(self._cor(c))
             self._desenhar_magnitude(c, p, cor)
             tem_fase = self._desenhar_fase(c, p, cor) or tem_fase
@@ -366,10 +370,10 @@ class VistaDePerfis(VistaBase, QWidget):
             self.eixos["magnitude"][0].setLabel("")
         else:
             self.eixos["magnitude"][0].definir_rotulo(self.tr("frequência"), "Hz")
-        self.magnitude.autoRange()
+        self.magnitude.getViewBox().autoRange()
         if tem_fase:
-            self.fase.enableAutoRange(axis="y")
-        if not marcados:
+            self.fase.getViewBox().enableAutoRange(axis="y")
+        if not self._pontos:
             self.info.setText(self.tr("Marque um perfil na lista para ver o Bode dele."))
         else:
             self.info.setText(
@@ -460,7 +464,7 @@ class VistaDePerfis(VistaBase, QWidget):
         )
         graus, sigma = p.fase_graus(), np.degrees(p.sigma_fase_rad)
         tem = np.isfinite(sigma)
-        if tem.any():
+        if graus is not None and tem.any():
             self._por(
                 self.fase,
                 pg.ErrorBarItem(
@@ -499,6 +503,7 @@ class VistaDePerfis(VistaBase, QWidget):
     def texto_do_ponto(self, ponto) -> str:
         c, i, _lf, db, graus = ponto
         p = self.perfis[c]
+        assert isinstance(p, ps.PerfilParaVer)  # só os que abriram têm pontos
 
         def numero(x: float, formato: str) -> str:
             return decimal(format(x, formato)).replace("-", "−")

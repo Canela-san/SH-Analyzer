@@ -21,12 +21,13 @@ from .comuns import AMOSTRAS_PARA_MOSTRAR_A_TAREFA, ResultadoDoTraco
 
 if TYPE_CHECKING:
     from ..vista_espectro import VistaDeEspectro
+    from ..vista_tempo import VistaDeTempo
 
 
 class PedidosDaVistaDeEspectro:
     # ------------------------------------------------------------------ a vista de tempo ligada
 
-    def vista_de_tempo(self: VistaDeEspectro):
+    def vista_de_tempo(self: VistaDeEspectro) -> VistaDeTempo | None:
         """O widget da vista de tempo ligada (ou None, se ela fechou)."""
         widget = self._achar_vista_de_tempo(self.opcoes.vista_de_tempo)
         if widget is not self._tempo:
@@ -44,6 +45,7 @@ class PedidosDaVistaDeEspectro:
 
     def _ligacoes(self: VistaDeEspectro):
         t = self._tempo
+        assert t is not None  # quem chama acabou de o ver
         return (
             (t.regiaoMudou, self._regiao_de_la),
             (t.vista.tracoEntrou, self._tracos_de_la),
@@ -90,7 +92,7 @@ class PedidosDaVistaDeEspectro:
             if tempo.cursores is None:
                 nota = self.tr("Sem os cursores na vista de tempo (C): a janela visível.")
             else:
-                regiao = tuple(sorted(tempo.cursores))
+                regiao = (min(tempo.cursores), max(tempo.cursores))
         pedidos, ruins = [], 0
         for traco in tempo.vista.tracos:
             r = traco.receita

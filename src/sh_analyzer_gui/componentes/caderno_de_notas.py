@@ -92,6 +92,11 @@ _ENDERECO = re.compile(r"(?<![(<\w])https?://[^\s)>]+")
 # ---------------------------------------------------------------------- o realce
 
 
+def _dentro(trechos: list[tuple[int, int]], m: re.Match) -> bool:
+    """Se o ``m`` começa dentro de um dos ``trechos`` (um código ou um link já formatado)."""
+    return any(a <= m.start() < b for a, b in trechos)
+
+
 class RealceDoMarkdown(QSyntaxHighlighter):
     """O Markdown realçado no próprio texto, com as cores do tema (refeito na troca)."""
 
@@ -200,12 +205,12 @@ class RealceDoMarkdown(QSyntaxHighlighter):
 
     def _em_linha(self, texto: str, inicio: int) -> None:
         """O que vale no meio da linha: o código, os links e as referências, o negrito, o itálico e o tachado."""
-        ocupado = []
+        ocupado: list[tuple[int, int]] = []
         for m in _CODIGO.finditer(texto, inicio):
             self.setFormat(m.start(), m.end() - m.start(), self.codigo)
             ocupado.append((m.start(), m.end()))
         for m in _LINK.finditer(texto, inicio):
-            if any(a <= m.start() < b for a, b in ocupado):
+            if _dentro(ocupado, m):
                 continue
             imagem, rotulo, endereco = m.group(1), m.group(2), m.group(3)
             comeco_do_rotulo = m.start() + len(imagem) + 1
@@ -217,16 +222,18 @@ class RealceDoMarkdown(QSyntaxHighlighter):
             self.setFormat(m.end() - len(endereco) - 1, len(endereco), self.endereco)
             ocupado.append((m.start(), m.end()))
         for m in _ENDERECO.finditer(texto, inicio):
-            if not any(a <= m.start() < b for a, b in ocupado):
+            if not _dentro(ocupado, m):
                 self.setFormat(m.start(), m.end() - m.start(), self.link)
         for expressao, formato in ((_NEGRITO, self.negrito), (_ITALICO, self.italico), (_TACHADO, self.tachado)):
             for m in expressao.finditer(texto, inicio):
-                if any(a <= m.start() < b for a, b in ocupado):
-                    continue
-                for k in range(m.start(), m.end()):
-                    atual = self.format(k)
-                    atual.merge(formato)
-                    self.setFormat(k, 1, atual)
+                if not _dentro(ocupado, m):
+                    self._somar_o_formato(m, formato)
+
+    def _somar_o_formato(self, m: re.Match, formato: QTextCharFormat) -> None:
+        for k in range(m.start(), m.end()):
+            atual = self.format(k)
+            atual.merge(formato)
+            self.setFormat(k, 1, atual)
 
 
 # ---------------------------------------------------------------------- o editor
@@ -705,7 +712,7 @@ def _html_com_as_imagens(html: str, imagens: dict, titulo: str) -> str:
         memoria = QBuffer(dados)
         memoria.open(QBuffer.OpenModeFlag.WriteOnly)
         imagem.save(memoria, "PNG")
-        return "data:image/png;base64," + bytes(dados.toBase64()).decode("ascii")
+        return "data:image/png;base64," + dados.toBase64().toStdString()
 
     codificadas = {nome: png(imagem) for nome, imagem in imagens.items()}
 

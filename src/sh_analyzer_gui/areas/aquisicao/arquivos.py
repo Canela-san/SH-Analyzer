@@ -561,17 +561,17 @@ class Arquivos(QWidget):
 
     def abrir_selecionadas(self, capturas=None) -> None:
         caminhos = [
-            Path(self.transferencias.copia(c).local)
+            Path(copia.local)
             for c in (capturas or self.selecionadas())
-            if self.transferencias.conferida(c)
+            if self.transferencias.conferida(c) and (copia := self.transferencias.copia(c)) is not None
         ]
         if caminhos and self.abrir_na_analise_de is not None:
             self.abrir_na_analise_de(caminhos)
 
     def _mostrar_a_pasta(self) -> None:
-        conferidas = [c for c in self.selecionadas() if self.transferencias.conferida(c)]
-        if conferidas:
-            self.abrir_url(QUrl.fromLocalFile(str(Path(self.transferencias.copia(conferidas[0]).local).parent)))
+        copias = (self.transferencias.copia(c) for c in self.selecionadas() if self.transferencias.conferida(c))
+        if (copia := next((c for c in copias if c is not None), None)) is not None:
+            self.abrir_url(QUrl.fromLocalFile(str(Path(copia.local).parent)))
 
     def apagar_selecionadas(self) -> None:
         """Apaga da placa as selecionadas, todas conferidas, depois de o usuário confirmar."""

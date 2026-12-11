@@ -11,6 +11,7 @@ duas capturas alinhadas (TR-07) ficam alinhadas também entre as vistas.
 from __future__ import annotations
 
 from functools import partial
+from typing import Any
 
 from PySide6.QtCore import QObject
 from shiboken6 import isValid
@@ -47,7 +48,7 @@ class LigacaoDosEixos(QObject):
         super().__init__(parent)
         self.grade = grade
         self.ligada = True
-        self._conexoes: list[tuple[object, object]] = []
+        self._conexoes: list[tuple[Any, Any]] = []  # o sinal e quem o ouve
         self._propagando = False
         grade.celulasMudaram.connect(self.refazer)
 

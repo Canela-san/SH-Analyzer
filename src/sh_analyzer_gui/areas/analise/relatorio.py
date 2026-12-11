@@ -50,7 +50,7 @@ def vista_de_tempo(area):
 
 
 def fonte_do_relatorio(fonte) -> rel.FonteDoRelatorio:
-    captura = fonte.fonte.captura
+    captura = fonte.captura
     avisos = captura.avisos
     if e_o_exemplo(fonte.caminho):
         avisos = do_exemplo(avisos)
@@ -59,7 +59,7 @@ def fonte_do_relatorio(fonte) -> rel.FonteDoRelatorio:
     return rel.FonteDoRelatorio(
         fonte.nome,
         api.descrever_cabecalho(captura, formatar_campo, formatar_data_hora),
-        INTEGRIDADES.get(fonte.integridade, fonte.integridade),
+        INTEGRIDADES.get(fonte.integridade) or fonte.integridade,
         tuple(para_a_tela(a, separador_decimal()).texto for a in avisos),
     )
 
@@ -95,7 +95,7 @@ def gerar(area, caminho: Path | None = None, *, notas: str = ""):
             descricao = f"{descricao}, {nota}"
         pedidos.append((trecho, traco.nome, unidade, descricao, canal.nome_grandeza == "tensão"))
         fontes.setdefault(fonte.id, fonte)
-    if not pedidos:
+    if vista is None or not pedidos:
         Toast.mostrar(
             janela,
             QCoreApplication.translate("Relatorio", "O relatório sai dos traços de uma vista de tempo: plote um canal"),

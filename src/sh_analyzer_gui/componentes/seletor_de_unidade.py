@@ -12,11 +12,14 @@ sugere (numa lista), nunca troca o que foi digitado.
 
 from __future__ import annotations
 
+from typing import cast
+
 from PySide6.QtCore import QModelIndex, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (
     QComboBox,
     QCompleter,
+    QLineEdit,
     QStyle,
     QStyledItemDelegate,
     QStyleOptionViewItem,
@@ -81,7 +84,7 @@ class SeletorDeUnidade(QComboBox):
         self.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
         self.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.setMinimumContentsLength(6)
-        self.lineEdit().setMaxLength(unidades.TAMANHO_MAXIMO)
+        self._campo().setMaxLength(unidades.TAMANHO_MAXIMO)
         self.setItemDelegate(_ComAGrandeza(self))
         completar = QCompleter(self.model(), self)
         completar.setCaseSensitivity(Qt.CaseSensitivity.CaseSensitive)
@@ -91,15 +94,19 @@ class SeletorDeUnidade(QComboBox):
         self._dica = ""
         self.preencher()
         self.activated.connect(lambda i: self._escolher(self.itemText(i)))
-        self.lineEdit().editingFinished.connect(self._digitada)
-        self.lineEdit().textEdited.connect(lambda _: self._marcar(False))
+        self._campo().editingFinished.connect(self._digitada)
+        self._campo().textEdited.connect(lambda _: self._marcar(False))
+
+    def _campo(self) -> QLineEdit:
+        """O campo de escrever (há sempre um: a caixa é editável)."""
+        return cast(QLineEdit, self.lineEdit())
 
     def preencher(self) -> None:
         """A lista de novo (as unidades próprias podem ter mudado), sem mexer no que está escrito. A lista também se
         refaz sozinha ao abrir, se as próprias mudaram desde a última vez."""
         self._versao = unidades.versao()
-        texto = self.lineEdit().text()
-        principais = [unidades.procurar(s) for s in unidades.PRINCIPAIS]
+        texto = self._campo().text()
+        principais = [u for s in unidades.PRINCIPAIS if (u := unidades.procurar(s)) is not None]
         grupos = (
             principais,
             [u for u in unidades.CATALOGO if u.simbolo not in unidades.PRINCIPAIS],
@@ -128,7 +135,7 @@ class SeletorDeUnidade(QComboBox):
         self.blockSignals(True)
         self._mostrar(unidade or "")
         self.blockSignals(False)
-        self.lineEdit().setPlaceholderText(self.tr("vários") if unidade is None else "")
+        self._campo().setPlaceholderText(self.tr("vários") if unidade is None else "")
         self._marcar(False)
 
     def definir_dica(self, texto: str) -> None:
@@ -159,7 +166,7 @@ class SeletorDeUnidade(QComboBox):
         self.setEditText(texto)
 
     def _digitada(self) -> None:
-        texto = self.lineEdit().text()
+        texto = self._campo().text()
         if self._mostrada is None and not texto.strip():
             return  # "vários" e nada digitado: nada muda
         try:
@@ -176,7 +183,7 @@ class SeletorDeUnidade(QComboBox):
         self.blockSignals(False)
         if simbolo != self._mostrada:
             self._mostrada = simbolo
-            self.lineEdit().setPlaceholderText("")
+            self._campo().setPlaceholderText("")
             self.unidadeEscolhida.emit(simbolo)
 
     def _marcar(self, invalido: bool) -> None:

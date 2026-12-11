@@ -16,6 +16,7 @@ O diálogo:
 from __future__ import annotations
 
 from pathlib import Path
+from typing import cast
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
@@ -356,20 +357,30 @@ class DialogoDeImportacao(AparecerEsmaecendo, QDialog):
         self.resumo.setText(". ".join(partes) + ".")
         self.importar_botao.setEnabled(bool(usados))
 
+    # Os campos da linha de cada canal (postos em ``_mostrar_canais``).
+    def _usar(self, i: int) -> QCheckBox:
+        return cast(QCheckBox, self.canais.cellWidget(i, 0))
+
+    def _grandeza(self, i: int) -> QComboBox:
+        return cast(QComboBox, self.canais.cellWidget(i, 2))
+
+    def _escala(self, i: int) -> CampoComUnidade:
+        return cast(CampoComUnidade, self.canais.cellWidget(i, 3))
+
     def usados(self) -> list[int]:
-        return [i for i in range(self.canais.rowCount()) if self.canais.cellWidget(i, 0).isChecked()]
+        return [i for i in range(self.canais.rowCount()) if self._usar(i).isChecked()]
 
     def definir_canal(
         self, i: int, *, unidade: str | None = None, escala: float | None = None, usar: bool | None = None
     ) -> None:
         """Muda a linha ``i`` da tabela dos canais (os testes e a paleta)."""
         if unidade is not None:
-            caixa = self.canais.cellWidget(i, 2)
+            caixa = self._grandeza(i)
             caixa.setCurrentIndex(caixa.findData(unidade))
         if escala is not None:
-            self.canais.cellWidget(i, 3).definir_valor(escala)
+            self._escala(i).definir_valor(escala)
         if usar is not None:
-            self.canais.cellWidget(i, 0).setChecked(usar)
+            self._usar(i).setChecked(usar)
         self._conferir()
 
     # ------------------------------------------------------------------ importar
@@ -382,8 +393,8 @@ class DialogoDeImportacao(AparecerEsmaecendo, QDialog):
         return self.lido.com(
             taxa_hz=self._taxa_dita(),
             canais=usados,
-            unidades=[self.canais.cellWidget(i, 2).currentData() for i in usados],
-            escalas=[self.canais.cellWidget(i, 3).valor for i in usados],
+            unidades=[self._grandeza(i).currentData() for i in usados],
+            escalas=[self._escala(i).valor for i in usados],
         )
 
     def importar(self):

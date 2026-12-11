@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from ...dados.desenho.colhidos import o_generico
 from .. import tipos_de_vista
 from ..figura import Figura, Painel
 from ..piramide import Piramide
@@ -60,7 +61,7 @@ def _plano(painel: Painel, vistas: Mapping[str, VistaSalva], dados: DadosDaFigur
     if desenhista == "generico":
         if painel.congelado is not None:
             return _Plano(painel, "depois")
-        grafico = dados.generico(vista) if hasattr(dados, "generico") else None
+        grafico = o_generico(dados, vista)
         if grafico is None or grafico.vazio:
             return _Plano(painel, "sem_dados")
         return _Plano(painel, "generico", generico=grafico)
@@ -192,7 +193,8 @@ def _compartilhar(planos: list[_Plano], figura: Figura) -> None:
     if figura.eixos_y_compartilhados:
         for grupo in _grupos(planos, lambda p: p.chave_y):
             limites = [p.faixas[0].limites_y if p.tipo == "tempo" else p.limites_y for p in grupo]
-            uniao = (min(v[0] for v in limites), max(v[1] for v in limites))
+            ditos = [v for v in limites if v is not None]
+            uniao = (min(v[0] for v in ditos), max(v[1] for v in ditos))
             for p in grupo:
                 if p.tipo == "tempo":
                     p.faixas[0].limites_y = uniao

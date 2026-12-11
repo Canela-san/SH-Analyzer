@@ -88,7 +88,18 @@ class _CliqueNoTitulo(QObject):
         return False
 
 
-def tornar_recolhivel(quadro: QFrame, cabecalho: QHBoxLayout, titulo: QLabel, corpo: QWidget, chave: str) -> None:
+class SecaoDaFigura(QFrame):
+    """O quadro de uma seção (:func:`secao`): ``aberta()`` e ``alternar()`` vêm do :func:`tornar_recolhivel`."""
+
+    aberta: Callable[[], bool]
+    alternar: Callable[[], None]
+    corpo: QWidget
+    rotulos: dict[int, QLabel]  # o rótulo de cada campo, pelo id dele (mostrar_linha)
+
+
+def tornar_recolhivel(
+    quadro: SecaoDaFigura, cabecalho: QHBoxLayout, titulo: QLabel, corpo: QWidget, chave: str
+) -> None:
     """A seta e o clique no título abrem e fecham o ``corpo`` da seção; o estado fica lembrado por ``chave``."""
     seta = QToolButton()
     seta.setObjectName("seta_da_secao")
@@ -114,11 +125,11 @@ def tornar_recolhivel(quadro: QFrame, cabecalho: QHBoxLayout, titulo: QLabel, co
     mostrar(chave not in secoes_fechadas())
 
 
-def secao(titulo: str | QLabel, linhas, chave: str | None = None, pai: QWidget | None = None) -> QFrame:
+def secao(titulo: str | QLabel, linhas, chave: str | None = None, pai: QWidget | None = None) -> SecaoDaFigura:
     """A seção: o título e as linhas ``(rótulo, campo ou layout)``; um rótulo vazio deixa o campo sozinho. A seta (e o
     clique no título) fecha e abre a seção, lembrada por ``chave`` (o título, se ``None``). ``pai``: onde ela
     vai ficar; criar no lugar é mais barato que mudar de pai depois (o Qt refaz o estilo de tudo o que está dentro)."""
-    quadro = QFrame(pai)
+    quadro = SecaoDaFigura(pai)
     quadro.setObjectName("secao_da_figura")
     externa = QVBoxLayout(quadro)
     externa.setContentsMargins(0, 8, 0, 10)
@@ -155,7 +166,7 @@ def secao(titulo: str | QLabel, linhas, chave: str | None = None, pai: QWidget |
     return quadro
 
 
-def mostrar_linha(quadro: QFrame, campo: QWidget, visivel: bool) -> None:
+def mostrar_linha(quadro: SecaoDaFigura, campo: QWidget, visivel: bool) -> None:
     """Mostra ou esconde a linha de ``campo`` na seção (o campo e o rótulo dele)."""
     campo.setVisible(visivel)
     rotulo = quadro.rotulos.get(id(campo))

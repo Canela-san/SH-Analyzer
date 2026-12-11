@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import html
 import time
+from typing import Any
 
 import numpy as np
 import pyqtgraph as pg
@@ -40,6 +41,7 @@ from ...componentes.basicos import Botao
 from ...componentes.fluxo import LayoutDeFluxo
 from ...componentes.numeros import formatar_bytes, formatar_duracao, formatar_si
 from ...graficos.faixa import EixoDoTema, GradeDoTema
+from ...graficos.grafico import ConjuntoDeGraficos, Grafico
 from ...servicos.ao_vivo import QuadroAoVivo
 from ...servicos.captura_da_placa import CapturaDaPlaca, FimDaCaptura
 from ...tema.aplicar import aparencia
@@ -160,12 +162,13 @@ class BarraDaCaptura(QFrame):
         )
 
 
-class _Grafico(pg.GraphicsLayoutWidget):
+class _Grafico(ConjuntoDeGraficos):
     def __init__(self):
         super().__init__()
         self.setObjectName("grafico_ao_vivo")
-        self.ci.layout.setContentsMargins(4, 4, 8, 4)
-        self.ci.layout.setVerticalSpacing(6)
+        leiaute: Any = self.ci.layout  # no GraphicsLayout, o atributo (e não o método do QGraphicsWidget)
+        leiaute.setContentsMargins(4, 4, 8, 4)
+        leiaute.setVerticalSpacing(6)
 
     @staticmethod
     def novo_plot(rotulo_x: bool) -> tuple[pg.PlotItem, EixoDoTema, EixoDoTema, GradeDoTema]:
@@ -173,7 +176,7 @@ class _Grafico(pg.GraphicsLayoutWidget):
         plot = pg.PlotItem(axisItems={"bottom": eixo_x, "left": eixo_y})
         plot.setMenuEnabled(False)
         plot.hideButtons()
-        plot.setMouseEnabled(x=False, y=False)
+        plot.getViewBox().setMouseEnabled(x=False, y=False)
         eixo_y.setWidth(56)
         if not rotulo_x:
             eixo_x.setStyle(showValues=False)
@@ -246,7 +249,7 @@ class SinalAoVivo(QWidget):
             if primeiro is None:
                 primeiro = plot
             else:
-                plot.setXLink(primeiro)
+                plot.getViewBox().setXLink(primeiro.getViewBox())
             self.grafico.addItem(plot, row=i, col=0)
             nome = traduzir("canal {} · {}").format(numero, _nome_da_grandeza(grandeza))
             self._plots[numero] = (plot, curva, eixo_x, eixo_y, grade, etiqueta, nome)
@@ -314,7 +317,7 @@ class EspectroAoVivo(QWidget):
         topo.addWidget(self.canal)
         topo.addWidget(self.media, 1)
         self.eixo_x, self.eixo_y = EixoDoTema("bottom"), EixoDoTema("left")
-        self.grafico = pg.PlotWidget(axisItems={"bottom": self.eixo_x, "left": self.eixo_y})
+        self.grafico = Grafico(axisItems={"bottom": self.eixo_x, "left": self.eixo_y})
         self.grafico.setObjectName("grafico_espectro_ao_vivo")
         self.grafico.setFixedHeight(ALTURA_DO_ESPECTRO)
         self.grafico.setMenuEnabled(False)
@@ -604,7 +607,7 @@ class Cockpit(QWidget):
             "feita": (traduzir("Terminada"), "ok"),
             "falhou": (traduzir("Não deu"), "erro"),
         }
-        texto, nivel = textos.get(c.estado, ("", "ok"))
+        texto, nivel = textos.get(c.estado or "", ("", "ok"))
         self.barra.definir_estado(texto, nivel)
         self.barra.parar.setEnabled(c.pode_parar)
         self.barra.parar.setVisible(c.rodando)

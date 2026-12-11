@@ -395,6 +395,9 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   10.
 - **Feito em 05/12/2026** (`c2cc571`, `9a680b0`, `9fda84a`): a catraca em 126 (de 133) e o máximo de 30, no `rapido`, no
   `tudo` e no job do pyright; as cinco piores (46, 37, 35, 31, 29) abaixo de 10. Falta a meta da onda 5.
+- **A meta da onda 5 feita em 11/12/2026:** 39 funções acima de 10 (eram 88), a pior em 19, e o máximo da catraca caiu
+  de 30 para 20. As que saíram da conta foram divididas em passos com nome, sem mudar o que faz: os gráficos do `adc_tool` (11
+  casos) e as anotações das figuras (33 casos) saem com os mesmos bytes de antes, e a suíte inteira passa.
 
 **QLD-02 — O pyright em tudo** · P1 (o motor) / P2 (a interface) · M a G
 - **Por quê.** A CI confere só o `sh_placa` e os `dados/` (teto de 269). O motor tem 162 erros e a interface 1 448.
@@ -425,6 +428,14 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
     que importava de uma pasta que o EST-09 mudou e o `loadmat`, que vai mudar de padrão no SciPy 2.1.
 
   O passo 3 (a interface abaixo de 300) continua na Onda 5.
+- **Os passos 2 e 3 feitos em 11/12/2026:** a interface (1 117) e o `sh_placa` (59) em zero, como o motor: o
+  `ci.sh pyright` recusa qualquer erro no `src/`, e o teto (1 813 → 652) ficou só para os testes, o relatório e os
+  scripts. O que se ganhou:
+  - dois defeitos de verdade, que nenhum teste via: o texto livre da figura que não mudava pelo campo da lateral (o
+    parâmetro `texto` repetido; saiu na v1.4.3) e o grudar da anotação nos picos do espectro, que falhava na frequência
+    linear (a curva é um `TracoLOD`, sem `getData`);
+  - os gráficos da interface são um `Grafico` (`graficos/grafico.py`), que declara os métodos que o PyQtGraph empresta da
+    caixa ao carregar, e o `utilidades_do_qt.py` junta o que o Qt diz que pode ser `None` e aqui nunca é.
 
 **QLD-03 — A formatação automática** · P3 · M · decisão do dono
 - **Por quê.** 468 dos 503 arquivos diferem do `ruff format`. A revisão gasta tempo com estilo.

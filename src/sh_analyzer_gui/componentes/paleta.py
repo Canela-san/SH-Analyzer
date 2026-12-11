@@ -38,6 +38,7 @@ from ..tema.aplicar import aparencia
 from ..tema.elevacao import Sombra
 from ..tema.movimento import AparecerEsmaecendo
 from ..tema.tokens import TAMANHOS
+from ..utilidades_do_qt import pai, texto_da_celula
 
 LARGURA = 560
 MAXIMO_DE_LINHAS = 10
@@ -206,8 +207,8 @@ class PaletaDeComandos(AparecerEsmaecendo, QFrame):
         self._itens = list(itens)
         self.campo.clear()
         self._filtrar("")
-        pai = self.parentWidget()
-        topo = pai.mapToGlobal(QPoint((pai.width() - LARGURA) // 2, 56))
+        janela = pai(self)
+        topo = janela.mapToGlobal(QPoint((janela.width() - LARGURA) // 2, 56))
         self.move(topo)
         self.show()
         self.campo.setFocus()
@@ -301,4 +302,5 @@ class DialogoDeAtalhos(AparecerEsmaecendo, QDialog):
 
     @property
     def linhas(self) -> list[tuple[str, str]]:
-        return [(self.tabela.item(i, 0).text(), self.tabela.item(i, 1).text()) for i in range(self.tabela.rowCount())]
+        t = self.tabela
+        return [(texto_da_celula(t.item(i, 0)), texto_da_celula(t.item(i, 1))) for i in range(t.rowCount())]

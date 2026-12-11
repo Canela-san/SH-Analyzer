@@ -8,6 +8,7 @@ Um mixin da ``VistaDeEspectro`` (EST-02): os atributos que ele usa e não cria v
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -143,7 +144,7 @@ class DesenhoDaVistaDeEspectro:
         f0, f1 = (10.0**x0, 10.0**x1) if self.opcoes.frequencia_log else (x0, x1)
         limites = {}
         for r in prontos:
-            d = r.desenho
+            d = r.curva
             i0 = max(0, math.ceil((f0 - d.f0) / d.df))
             i1 = min(len(d.niveis), math.floor((f1 - d.f0) / d.df) + 1)
             trecho = d.niveis[i0:i1] if i1 > i0 else d.niveis[:0]
@@ -155,7 +156,7 @@ class DesenhoDaVistaDeEspectro:
     def _curva(self: VistaDeEspectro, r: ResultadoDoTraco, cor: QColor) -> None:
         """O item do traço: o ``TracoLOD`` sobre a pirâmide do espectro na frequência linear (os bins são uniformes:
         o bin ``i`` em ``f0 + i·df``); na log, uma curva com a envoltória por coluna."""
-        d, item = r.desenho, self.curvas.get(r.traco)
+        d, item = r.curva, self.curvas.get(r.traco)
         if not self.opcoes.frequencia_log:
             if not isinstance(item, TracoLOD):
                 if item is not None:
@@ -267,89 +268,93 @@ class DesenhoDaVistaDeEspectro:
             if r.traco in self.curvas:
                 self._desenhar_marcas(r, QColor(cor_do_traco(r.traco.receita.cor, t)[0]), k == 0, t)
 
+    def _por_a_marca(self: VistaDeEspectro, item) -> None:
+        self.grafico.addItem(item, ignoreBounds=True)
+        self._marcas_desenhadas.append(item)
+
     def _desenhar_marcas(self: VistaDeEspectro, r: ResultadoDoTraco, cor: QColor, primeiro: bool, t: Tema) -> None:
-        e, m, o, d = r.espectro, r.marcas, self.opcoes, r.desenho
+        e, m, o, d = r.espectro, r.marcas, self.opcoes, r.curva
+        assert e is not None and m is not None
         escala = self.escalas.escala(r.traco)
 
         def nivel(f: float) -> float:  # na vista: pela escala do traço
             return escala.y.na_vista(d.nivel_em(f))
 
         if m.picos:
-            pontos = pg.ScatterPlotItem(
-                [self._x(p.frequencia_hz) for p in m.picos],
-                [nivel(p.frequencia_hz) for p in m.picos],
-                symbol="t",
-                size=9,
-                brush=cor,
-                pen=pg.mkPen(None),
-            )
+            xs = [self._x(p.frequencia_hz) for p in m.picos]
+            ys = [nivel(p.frequencia_hz) for p in m.picos]
+            pontos = pg.ScatterPlotItem(xs, ys, symbol="t", size=9, brush=cor, pen=pg.mkPen(None))
             pontos.setZValue(20)
-            self.grafico.addItem(pontos, ignoreBounds=True)
-            self._marcas_desenhadas.append(pontos)
-            if primeiro:
-                for p in m.picos:
-                    texto = pg.TextItem(formatar_si(p.frequencia_hz, "Hz", 4), color=t.texto2, anchor=(0.5, 1.6))
-                    texto.setPos(self._x(p.frequencia_hz), nivel(p.frequencia_hz))
-                    self.grafico.addItem(texto, ignoreBounds=True)
-                    self._marcas_desenhadas.append(texto)
+            self._por_a_marca(pontos)
+            for p, x, y in zip(m.picos if primeiro else (), xs, ys, strict=False):
+                texto = pg.TextItem(formatar_si(p.frequencia_hz, "Hz", 4), color=t.texto2, anchor=(0.5, 1.6))
+                texto.setPos(x, y)
+                self._por_a_marca(texto)
         if primeiro and math.isfinite(m.piso_db) and o.escala != "rms":
             piso = m.piso_db if o.escala == "db" else m.piso_db + float(d.niveis[0] - e.db[d.primeiro_bin])
-            linha = pg.InfiniteLine(
-                pos=escala.y.na_vista(piso),
-                angle=0,
-                movable=False,
-                pen=pg.mkPen(QColor(t.mudo), width=1, style=Qt.PenStyle.DashLine),
-                label=self.tr("piso"),
-                labelOpts={"position": 0.97, "color": t.mudo, "anchors": [(1, 1), (1, 1)]},
-            )
-            self.grafico.addItem(linha, ignoreBounds=True)
-            self._marcas_desenhadas.append(linha)
-        if primeiro and o.harmonicos and m.harmonicos_hz:
-            # Na cor de acento, por cima da curva (atrás dela, na borda do tema, sumiam no ruído), com a ordem no
-            # alto e um ponto no nível de cada harmônico.
-            cor_das_linhas = QColor(t.acento)
-            cor_das_linhas.setAlphaF(0.55)
-            xs = [self._x(f) for f in m.harmonicos_hz]
-            linhas = LinhasVerticais(
-                xs,
-                pg.mkPen(cor_das_linhas, width=1, style=Qt.PenStyle.DashLine),
-                rotulos=[str(h) for h in range(2, 2 + len(xs))],
-                cor_do_texto=t.acento,
-            )
-            linhas.setZValue(5)
-            pontos = pg.ScatterPlotItem(
-                xs, [nivel(f) for f in m.harmonicos_hz], symbol="o", size=6, brush=QColor(t.acento), pen=pg.mkPen(None)
-            )
-            pontos.setZValue(19)
-            for item in (linhas, pontos):
-                self.grafico.addItem(item, ignoreBounds=True)
-                self._marcas_desenhadas.append(item)
-        # A faixa válida do perfil de sonda (na cor do traço), se a cadeia corrige a sonda.
-        etapa = next((s for s in r.traco.receita.cadeia.ligadas if isinstance(s, CorrecaoSonda)), None)
-        if etapa is not None and o.faixa_da_sonda:
-            try:
-                fonte = self.projeto.fonte(r.traco.receita.fonte)
-                perfil = etapa.perfil_usado(self.materializacoes.contexto(fonte, r.traco.receita.canal))
-            except (KeyError, api.ErroSHAN):
-                perfil = None
-            faixa = perfil.faixa_valida if perfil is not None else None
-            if faixa is not None:
-                fundo = QColor(cor)
-                fundo.setAlpha(22)
-                regiao = pg.LinearRegionItem(
-                    [self._x(f) for f in faixa],
+            self._por_a_marca(
+                pg.InfiniteLine(
+                    pos=escala.y.na_vista(piso),
+                    angle=0,
                     movable=False,
-                    brush=fundo,
-                    pen=pg.mkPen(cor, width=1, style=Qt.PenStyle.DashLine),
+                    pen=pg.mkPen(QColor(t.mudo), width=1, style=Qt.PenStyle.DashLine),
+                    label=self.tr("piso"),
+                    labelOpts={"position": 0.97, "color": t.mudo, "anchors": [(1, 1), (1, 1)]},
                 )
-                regiao.setZValue(-19)
-                regiao.setToolTip(
-                    self.tr("A faixa válida do perfil {} ({} a {})").format(
-                        perfil.id, formatar_si(faixa[0], "Hz", 3), formatar_si(faixa[1], "Hz", 3)
-                    )
-                )
-                self.grafico.addItem(regiao, ignoreBounds=True)
-                self._marcas_desenhadas.append(regiao)
+            )
+        if primeiro and o.harmonicos and m.harmonicos_hz:
+            self._desenhar_os_harmonicos(m.harmonicos_hz, nivel, t)
+        if o.faixa_da_sonda:
+            self._desenhar_a_faixa_da_sonda(r.traco, cor)
+
+    def _desenhar_os_harmonicos(self: VistaDeEspectro, frequencias, nivel: Callable[[float], float], t: Tema) -> None:
+        """Na cor de acento, por cima da curva (atrás dela, na borda do tema, sumiam no ruído), com a ordem no alto e
+        um ponto no nível de cada harmônico."""
+        cor_das_linhas = QColor(t.acento)
+        cor_das_linhas.setAlphaF(0.55)
+        xs = [self._x(f) for f in frequencias]
+        linhas = LinhasVerticais(
+            xs,
+            pg.mkPen(cor_das_linhas, width=1, style=Qt.PenStyle.DashLine),
+            rotulos=[str(h) for h in range(2, 2 + len(xs))],
+            cor_do_texto=t.acento,
+        )
+        linhas.setZValue(5)
+        pontos = pg.ScatterPlotItem(
+            xs, [nivel(f) for f in frequencias], symbol="o", size=6, brush=QColor(t.acento), pen=pg.mkPen(None)
+        )
+        pontos.setZValue(19)
+        for item in (linhas, pontos):
+            self._por_a_marca(item)
+
+    def _desenhar_a_faixa_da_sonda(self: VistaDeEspectro, traco: Traco, cor: QColor) -> None:
+        """A faixa válida do perfil de sonda (na cor do traço), se a cadeia corrige a sonda."""
+        etapa = next((s for s in traco.receita.cadeia.ligadas if isinstance(s, CorrecaoSonda)), None)
+        if etapa is None:
+            return
+        try:
+            fonte = self.projeto.fonte(traco.receita.fonte)
+            perfil = etapa.perfil_usado(self.materializacoes.contexto(fonte, traco.receita.canal))
+        except (KeyError, api.ErroSHAN):
+            return
+        faixa = perfil.faixa_valida if perfil is not None else None
+        if perfil is None or faixa is None:
+            return
+        fundo = QColor(cor)
+        fundo.setAlpha(22)
+        regiao = pg.LinearRegionItem(
+            [self._x(f) for f in faixa],
+            movable=False,
+            brush=fundo,
+            pen=pg.mkPen(cor, width=1, style=Qt.PenStyle.DashLine),
+        )
+        regiao.setZValue(-19)
+        regiao.setToolTip(
+            self.tr("A faixa válida do perfil {} ({} a {})").format(
+                perfil.id, formatar_si(faixa[0], "Hz", 3), formatar_si(faixa[1], "Hz", 3)
+            )
+        )
+        self._por_a_marca(regiao)
 
     def _tema_mudou(self: VistaDeEspectro, t: Tema) -> None:
         if not isValid(self):

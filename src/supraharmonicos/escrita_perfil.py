@@ -50,14 +50,7 @@ def montar_perfil_json(pontos: list[PontoPerfil], args) -> dict:
             for p in pontos_ordenados
         ],
     }
-    if args.fabricante:
-        perfil["fabricante"] = args.fabricante
-    if args.modelo:
-        perfil["modelo"] = args.modelo
-    if args.numero_serie:
-        perfil["numero_serie"] = args.numero_serie
-    if args.tipo_saida:
-        perfil["tipo_saida"] = args.tipo_saida
+    perfil.update({k: v for k in ("fabricante", "modelo", "numero_serie", "tipo_saida") if (v := getattr(args, k))})
     if args.incerteza_estimada_pct is not None:
         perfil["incerteza_estimada_pct"] = args.incerteza_estimada_pct
     if args.faixa_freq_valida:
@@ -113,12 +106,11 @@ def montar_perfil_json(pontos: list[PontoPerfil], args) -> dict:
         )
     resposta: ResumoResposta | None = getattr(args, "resposta_resumo", None)
     if resposta is not None:
+        corte, inclinacao = resposta.freq_menos3db_hz, resposta.inclinacao_db_oitava
         calibracao_adc["resposta_conjunto"] = {
             "ganho_baixa_frequencia": round(resposta.ganho_baixa_frequencia, 6),
-            "freq_menos3db_hz": None if resposta.freq_menos3db_hz is None else round(resposta.freq_menos3db_hz, 1),
-            "inclinacao_db_por_oitava": None
-            if resposta.inclinacao_db_oitava is None
-            else round(resposta.inclinacao_db_oitava, 2),
+            "freq_menos3db_hz": None if corte is None else round(corte, 1),
+            "inclinacao_db_por_oitava": None if inclinacao is None else round(inclinacao, 2),
             "ganho_na_maior_frequencia_db": round(resposta.ganho_final_db, 2),
         }
     perfil["calibracao_adc"] = calibracao_adc

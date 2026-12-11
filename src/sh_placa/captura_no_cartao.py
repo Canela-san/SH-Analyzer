@@ -37,7 +37,6 @@ from supraharmonicos import saida_continua
 from .agente import PASTA_DO_FIRMWARE
 from .captura import (
     LINHAS_DE_TEXTO,
-    MOTIVOS,
     OPCOES_DO_RECEPTOR,
     SAIDA_NOME_EXISTE,
     SAIDA_OUTRA_CAPTURA,
@@ -47,6 +46,7 @@ from .captura import (
     ErroDaCaptura,
     Progresso,
     erro_antes_de_comecar,
+    motivo_do_fim,
 )
 from .correcoes import validar_o_sudo
 
@@ -213,9 +213,10 @@ class CapturaGravadaNoCartao:
         """As amostras atrasadas, os buffers sobrescritos e os quadros com ruído no SDO do fim (None sem ele)."""
         if self.fim is None:
             return None
-        return tuple(
+        atrasadas, sobrescritos, ruins = (
             int(self.fim.get(c) or 0) for c in ("amostras_atrasadas", "buffers_sobrescritos", "quadros_preambulo_ruim")
         )
+        return atrasadas, sobrescritos, ruins
 
 
 async def em_curso(conexao: ConexaoSSH, pasta_firmware: str = PASTA_DO_FIRMWARE) -> list[CapturaEmCurso]:
@@ -331,7 +332,7 @@ class CapturaNoCartao:
         blocos = (
             int(fim["blocos"]) if fim and fim.get("blocos") is not None else (int(ultimo["bloco"]) if ultimo else 0)
         )
-        motivo = (fim or {}).get("motivo") or MOTIVOS.get(codigo, f"codigo_{codigo}")
+        motivo = motivo_do_fim(fim, codigo)
         parada = self.parada_pedida or motivo == "interrompida"
         gravada = CapturaGravadaNoCartao(
             self.nome, codigo, motivo, fim, blocos, parada, tuple(self._texto), float(ultimo["t_s"]) if ultimo else 0.0

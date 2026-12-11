@@ -43,6 +43,7 @@ from ...servicos.medidas import AVISO_DA_F1, MedidaDoTraco, PedidoDeMedida
 from ...tema.aplicar import aparencia
 from ...tema.icones import icone
 from ...tema.tokens import cor_do_traco
+from ...utilidades_do_qt import texto_da_celula
 from .vista_base import nota_dos_ruins
 
 COLUNAS = ("Traço", "Região", "Média", "RMS", "Pico", "Pico a pico", "f₁", "Δy")
@@ -256,7 +257,7 @@ class TabelaDeMedidas(QStackedWidget):
 
     def _colunas(self, colunas) -> None:
         if self.tabela.columnCount() != len(colunas) or [
-            self.tabela.horizontalHeaderItem(i).text() for i in range(len(colunas))
+            texto_da_celula(self.tabela.horizontalHeaderItem(i)) for i in range(len(colunas))
         ] != list(colunas):
             self.tabela.setColumnCount(len(colunas))
             self.tabela.setHorizontalHeaderLabels(list(colunas))

@@ -106,6 +106,12 @@ class ResultadoDoTraco:
         self.erro, self.aguardando, self.unidade = erro, aguardando, unidade
         self.trecho = trecho  # o TrechoDoTraco que deu este resultado (a cadeia, o ganho, as amostras)
 
+    @property
+    def curva(self) -> esp.Desenho:
+        """O desenho de um resultado pronto (quem chama já separou os que deram erro e os que aguardam)."""
+        assert self.desenho is not None
+        return self.desenho
+
     @cached_property
     def incerteza(self) -> tuple[api.incerteza.NiveisDoEspectro | None, str]:
         """Os orçamentos dos níveis deste espectro (CIE-02), ou por que não há."""

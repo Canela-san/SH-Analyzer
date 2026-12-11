@@ -399,63 +399,12 @@ def _validar_parametros(
     rotulo_fft = rotulo_janela_completo(janela_fft, args.kaiser_beta) if janela_fft else None
     rotulo_welch = rotulo_janela_completo(janela_welch, args.kaiser_beta) if janela_welch else None
 
-    if args.filtro_passa_baixa is not None:
-        validar_corte_filtro(args.filtro_passa_baixa, fs_efetiva, "--filtro-passa-baixa")
-    if args.filtro_passa_alta is not None:
-        validar_corte_filtro(args.filtro_passa_alta, fs_efetiva, "--filtro-passa-alta")
-    if (
-        args.filtro_passa_alta is not None
-        and args.filtro_passa_baixa is not None
-        and args.filtro_passa_alta >= args.filtro_passa_baixa
-    ):
-        raise ErroSHAN(
-            f"--filtro-passa-alta ({args.filtro_passa_alta:g} Hz) "
-            f"precisa ser menor que --filtro-passa-baixa "
-            f"({args.filtro_passa_baixa:g} Hz)."
-        )
-
-    if not (usa_fft or usa_welch):
-        if args.picos is not None:
-            raise ErroUso("--picos requer --fft e/ou --welch ativos.")
-        if args.agrupar_bandas is not None:
-            raise ErroUso("--agrupar-bandas requer --fft e/ou --welch ativos.")
-
-    if args.agrupar_bandas is not None and args.agrupar_bandas <= 0:
-        raise ErroUso("--agrupar-bandas precisa ser positivo.")
-
-    if usa_welch:
-        if args.resolucao_welch <= 0:
-            raise ErroUso("--resolucao-welch precisa ser positiva.")
-        if not (0.0 <= args.sobreposicao_welch < 1.0):
-            raise ErroUso("--sobreposicao-welch precisa estar em [0, 1).")
-        if fs_efetiva / args.resolucao_welch < 16:
-            raise ErroSHAN(
-                f"--resolucao-welch {args.resolucao_welch:g} Hz produz "
-                f"um segmento menor que 16 amostras na frequência efetiva "
-                f"{fs_efetiva:g} Hz. Reduza --resolucao-welch."
-            )
-
-    if args.harmonicos is not None:
-        if not usa_fft:
-            raise ErroUso("--harmonicos requer --fft (a tabela usa o trecho sincronizado em ciclos inteiros).")
-        if args.harmonicos < 1:
-            raise ErroUso("--harmonicos precisa ser >= 1.")
-    if args.espectrograma:
-        if args.resolucao_welch <= 0 or not (0.0 <= args.sobreposicao_welch < 1.0):
-            raise ErroUso("--espectrograma usa --resolucao-welch (> 0) e --sobreposicao-welch (em [0, 1)).")
+    _validar_os_filtros(args, fs_efetiva)
+    _validar_o_espectro(args, fs_efetiva, usa_fft, usa_welch)
     if args.espectrograma and janela_welch is None:
         janela_welch = resolver_nome_janela(args.janela or JANELA_PADRAO_WELCH)
         rotulo_welch = rotulo_janela_completo(janela_welch, args.kaiser_beta)
-    if args.bandas_iec:
-        nyquist = fs_efetiva / 2.0
-        maximo = nyquist if args.bandas_iec_max is None else args.bandas_iec_max
-        if args.bandas_iec_min < 0 or maximo - args.bandas_iec_min < LARGURA_BANDA_IEC_HZ:
-            raise ErroUso(
-                f"--bandas-iec: nenhuma banda de {LARGURA_BANDA_IEC_HZ:g} Hz cabe entre "
-                f"{args.bandas_iec_min:g} e {maximo:g} Hz (Nyquist do canal: {nyquist:g} Hz)."
-            )
-    if (args.bandas_iec_sincronizar or args.bandas_iec_agregar) and not args.bandas_iec:
-        raise ErroUso("--bandas-iec-sincronizar e --bandas-iec-agregar são extras do --bandas-iec: use-o junto.")
+    _validar_as_bandas_iec(args, fs_efetiva)
     if args.exportar_mat is not None and args.exportar_mat.suffix.lower() != ".mat":
         raise ErroUso("--exportar-mat espera um arquivo terminado em .mat.")
 
@@ -466,6 +415,60 @@ def _validar_parametros(
             raise ErroSHAN("--freq-min-picos precisa ser menor que --freq-max-picos.")
 
     return ParametrosEspectro(janela_fft, rotulo_fft, janela_welch, rotulo_welch, freq_max_picos)
+
+
+def _validar_os_filtros(args: argparse.Namespace, fs_efetiva: float) -> None:
+    baixa, alta = args.filtro_passa_baixa, args.filtro_passa_alta
+    if baixa is not None:
+        validar_corte_filtro(baixa, fs_efetiva, "--filtro-passa-baixa")
+    if alta is not None:
+        validar_corte_filtro(alta, fs_efetiva, "--filtro-passa-alta")
+    if alta is not None and baixa is not None and alta >= baixa:
+        raise ErroSHAN(f"--filtro-passa-alta ({alta:g} Hz) precisa ser menor que --filtro-passa-baixa ({baixa:g} Hz).")
+
+
+def _validar_o_espectro(args: argparse.Namespace, fs_efetiva: float, usa_fft: bool, usa_welch: bool) -> None:
+    if not (usa_fft or usa_welch):
+        for opcao, valor in (("--picos", args.picos), ("--agrupar-bandas", args.agrupar_bandas)):
+            if valor is not None:
+                raise ErroUso(f"{opcao} requer --fft e/ou --welch ativos.")
+    if args.agrupar_bandas is not None and args.agrupar_bandas <= 0:
+        raise ErroUso("--agrupar-bandas precisa ser positivo.")
+    if usa_welch:
+        _validar_o_welch(args, fs_efetiva)
+    if args.harmonicos is not None:
+        if not usa_fft:
+            raise ErroUso("--harmonicos requer --fft (a tabela usa o trecho sincronizado em ciclos inteiros).")
+        if args.harmonicos < 1:
+            raise ErroUso("--harmonicos precisa ser >= 1.")
+    if args.espectrograma and (args.resolucao_welch <= 0 or not (0.0 <= args.sobreposicao_welch < 1.0)):
+        raise ErroUso("--espectrograma usa --resolucao-welch (> 0) e --sobreposicao-welch (em [0, 1)).")
+
+
+def _validar_o_welch(args: argparse.Namespace, fs_efetiva: float) -> None:
+    if args.resolucao_welch <= 0:
+        raise ErroUso("--resolucao-welch precisa ser positiva.")
+    if not (0.0 <= args.sobreposicao_welch < 1.0):
+        raise ErroUso("--sobreposicao-welch precisa estar em [0, 1).")
+    if fs_efetiva / args.resolucao_welch < 16:
+        raise ErroSHAN(
+            f"--resolucao-welch {args.resolucao_welch:g} Hz produz "
+            f"um segmento menor que 16 amostras na frequência efetiva "
+            f"{fs_efetiva:g} Hz. Reduza --resolucao-welch."
+        )
+
+
+def _validar_as_bandas_iec(args: argparse.Namespace, fs_efetiva: float) -> None:
+    if args.bandas_iec:
+        nyquist = fs_efetiva / 2.0
+        maximo = nyquist if args.bandas_iec_max is None else args.bandas_iec_max
+        if args.bandas_iec_min < 0 or maximo - args.bandas_iec_min < LARGURA_BANDA_IEC_HZ:
+            raise ErroUso(
+                f"--bandas-iec: nenhuma banda de {LARGURA_BANDA_IEC_HZ:g} Hz cabe entre "
+                f"{args.bandas_iec_min:g} e {maximo:g} Hz (Nyquist do canal: {nyquist:g} Hz)."
+            )
+    elif args.bandas_iec_sincronizar or args.bandas_iec_agregar:
+        raise ErroUso("--bandas-iec-sincronizar e --bandas-iec-agregar são extras do --bandas-iec: use-o junto.")
 
 
 def _avisar_combinacoes_arriscadas(args: argparse.Namespace, usa_fft: bool, usa_welch: bool) -> None:

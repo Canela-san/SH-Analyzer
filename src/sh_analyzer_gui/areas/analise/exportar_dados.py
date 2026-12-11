@@ -110,7 +110,7 @@ class ColetaDaVista:
                 receita = {**receita, "etapas": [], "etapas_nao_aplicadas": receita["etapas"]}
         else:
             try:
-                amostras = SinalDaCadeia(fonte.fonte.captura, r.canal, cadeia, self._contexto(fonte, r.canal))
+                amostras = SinalDaCadeia(fonte.captura, r.canal, cadeia, self._contexto(fonte, r.canal))
             except ErroSHAN as erro:
                 raise DadosInvalidos(f"{r.nome}: {erro}") from None
             escala, deslocamento = r.afim(1.0, 0.0)

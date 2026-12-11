@@ -12,6 +12,7 @@ que não está registrada nem instalada cai na fonte do sistema: nada quebra, s�
 from __future__ import annotations
 
 from importlib import resources
+from typing import cast
 
 from PySide6.QtGui import QFont, QFontDatabase
 from PySide6.QtWidgets import QApplication
@@ -60,7 +61,7 @@ def escolher_fonte(papel: str, familia: str, app: QApplication | None = None) ->
     if not _existe(familia):
         raise ValueError(f"a fonte {familia!r} não está registrada nem instalada")
     _escolhidas[papel] = familia
-    app = app or QApplication.instance()
+    app = app or cast("QApplication | None", QApplication.instance())
     if papel == "interface" and app is not None:
         app.setFont(fonte_da_interface())
 

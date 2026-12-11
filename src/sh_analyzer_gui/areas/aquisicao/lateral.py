@@ -129,41 +129,39 @@ class CartaoDaPlaca(QFrame):
             rotulo.setToolTip(texto if len(texto) > 60 else "")
             rotulo.setVisible(bool(texto))
 
+    def _mostrar_a_conectada(self, c: ConexaoDaPlaca) -> None:
+        """Como no B1: "nº 3714BBBK1234 · USB · 192.168.6.2" e "latência 1 ms · 6,3 MB/s" (o resto, na dica e na visão
+        geral). O simulador: o cenário, e desde quando."""
+        if c.simulada:
+            primeira = [titulo_do_cenario(c)]
+            desde = traduzir("desde as {}").format(hora(c.conectada_em)) if c.conectada_em else ""
+            segunda = [traduzir("neste computador"), desde]
+        else:
+            serie = c.estado_da_placa.serie if c.estado_da_placa is not None else None
+            curto = caminho_curto(c)
+            host = c.destino.host if c.destino is not None and c.destino.host != curto else ""
+            primeira = [traduzir("nº {}").format(serie) if serie else "", curto, host]
+            segunda = [texto_do_enlace(c)]
+        if c.quedas:
+            segunda.append(traduzir("caiu {}× e voltou").format(c.quedas))
+        self._mostrar(
+            "ok", True, nome_da_placa(c), " · ".join(filter(None, primeira)), " · ".join(filter(None, segunda))
+        )
+        if not c.simulada:
+            self.linhas[0].setToolTip(" · ".join(x for x in (c.detalhe_do_caminho, str(c.destino)) if x))
+
     def atualizar(self) -> None:
         c = self.conexao
         estado = c.estado
         alvo = str(c.destino) if c.destino is not None else traduzir("o simulador")
-        if estado == "conectada" and c.simulada:
-            desde = traduzir("desde as {}").format(hora(c.conectada_em)) if c.conectada_em else ""
-            segunda = [traduzir("neste computador"), desde]
-            if c.quedas:
-                segunda.append(traduzir("caiu {}× e voltou").format(c.quedas))
-            self._mostrar("ok", True, nome_da_placa(c), titulo_do_cenario(c), " · ".join(x for x in segunda if x))
-        elif estado == "conectada":
-            # Como no B1: "nº 3714BBBK1234 · USB · 192.168.6.2" e "latência 1 ms · 6,3 MB/s" (o resto, na dica e
-            # na visão geral).
-            serie = c.estado_da_placa.serie if c.estado_da_placa is not None else None
-            curto = caminho_curto(c)
-            primeira = " · ".join(
-                x
-                for x in (
-                    traduzir("nº {}").format(serie) if serie else "",
-                    curto,
-                    c.destino.host if c.destino is not None and c.destino.host != curto else "",
-                )
-                if x
-            )
-            segunda = [texto_do_enlace(c)]
-            if c.quedas:
-                segunda.append(traduzir("caiu {}× e voltou").format(c.quedas))
-            self._mostrar("ok", True, nome_da_placa(c), primeira, " · ".join(x for x in segunda if x))
-            self.linhas[0].setToolTip(" · ".join(x for x in (c.detalhe_do_caminho, str(c.destino)) if x))
+        if estado == "conectada":
+            self._mostrar_a_conectada(c)
         elif estado == "conectando":
             self._mostrar("acento", True, traduzir("Conectando…"), alvo)
             self._botoes((traduzir("Cancelar"), "cancelar"))
             return
         elif estado in ("confirmar_host", "pedir_senha"):
-            pedido = (c.destino_pedido or c.destino).conta
+            pedido = c.alvo_do_pedido.conta
             texto = (
                 traduzir("Confira a impressão digital de {}.")
                 if estado == "confirmar_host"

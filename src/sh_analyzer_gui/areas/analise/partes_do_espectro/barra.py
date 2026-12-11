@@ -8,7 +8,7 @@ Um mixin da ``VistaDeEspectro`` (EST-02): os atributos que ele usa e não cria v
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import pyqtgraph as pg
 import supraharmonicos.api as api
@@ -32,12 +32,14 @@ from ....graficos.cursores import CursoresDaVista
 from ....graficos.escalas import CaixaComEscalas, EscalasDaCaixa
 from ....graficos.faixa import EixoDoTema, GradeDoTema
 from ....graficos.ferramentas import FerramentasDosGraficos
+from ....graficos.grafico import Grafico
 from ....graficos.saltos import saltar
 from ....modelo.comandos import MudarOpcoesDaVista
 from ....modelo.objetos import Traco
 from ....tema.aplicar import aparencia
 from ....tema.icones import IconeDoTema
 from ....tema.tokens import cor_do_traco
+from ....utilidades_do_qt import so_na_tela
 from ..acoes_da_escala import acoes_da_escala, estado_do_chip
 from ..anotacoes import AnotacoesDaVista
 from ..barra_de_anotacao import BarraDeAnotacao
@@ -190,8 +192,9 @@ class BarraDaVistaDeEspectro:
         self.info.setContentsMargins(10, 0, 10, 4)
 
         self.eixo_x, self.eixo_y = EixoDoTema("bottom"), EixoDoTema("left")
-        self.grafico = pg.PlotWidget(viewBox=CaixaComEscalas(), axisItems={"bottom": self.eixo_x, "left": self.eixo_y})
-        self.escalas = EscalasDaCaixa(self.grafico.getViewBox(), self.eixo_y, parent=self)
+        caixa = CaixaComEscalas()
+        self.grafico = Grafico(viewBox=caixa, axisItems={"bottom": self.eixo_x, "left": self.eixo_y})
+        self.escalas = EscalasDaCaixa(caixa, self.eixo_y, parent=self)
         self.escalas.referenciaMudou.connect(self._rotular_y)
         self.escalas.cadeadoMudou.connect(self._escalas_mudaram)
         self.escalas.mudou.connect(self._escala_mudou)
@@ -212,7 +215,7 @@ class BarraDaVistaDeEspectro:
         self.cursores = CursoresDaVista(para_eixo=self._x, do_eixo=self._f, parent=self)
         self.cursores.por_nas([self.grafico.getViewBox()])
         self.cursores.mudou.connect(self.emitir_regiao)
-        caixa = self.grafico.getViewBox()
+        caixa = cast(CaixaComEscalas, self.grafico.getViewBox())
         self.anotacoes = AnotacoesDaVista(
             self.vista,
             self.projeto,
@@ -236,7 +239,7 @@ class BarraDaVistaDeEspectro:
         self.ponto_no_mouse.setZValue(49)
         for item in (self.valor_no_mouse, self.ponto_no_mouse):
             item.hide()
-            item.so_na_tela = True  # a figura da vista não os desenha
+            so_na_tela(item)  # a figura da vista não os desenha
             self.grafico.addItem(item, ignoreBounds=True)
         self.grafico.scene().sigMouseMoved.connect(self._mouse_movido)
         self.ferramentas = FerramentasDosGraficos(
@@ -253,7 +256,8 @@ class BarraDaVistaDeEspectro:
             (self.acao_cursores, "cursores", None),
             (self.acao_anotar, "anotar", None),
         ):
-            self.botoes_de_leitura[nome] = barra.adicionar_ferramenta(acao, nome, menu=menu)
+            if acao is not None:
+                self.botoes_de_leitura[nome] = barra.adicionar_ferramenta(acao, nome, menu=menu)
         for acao, nome in ((self.acao_destravar, "destravar"), (self.acao_igualar, "igualar")):
             self.botoes_de_leitura[nome] = barra.adicionar_ferramenta(acao, nome, com_texto=False)
         barra.adicionar_ajuda("espectro")
@@ -361,7 +365,7 @@ class BarraDaVistaDeEspectro:
             return self.tr("diferença para {} (dB)").format(primeiro.traco.receita.nome if primeiro else "")
         if escala == "dbc":
             return "dBc"
-        return r.espectro.rotulo(unidade) if r is not None else ""
+        return r.espectro.rotulo(unidade) if r is not None and r.espectro is not None else ""
 
     def _em_diferenca(self: VistaDeEspectro) -> bool:
         o = self.opcoes_calculadas or self.opcoes

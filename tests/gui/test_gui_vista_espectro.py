@@ -163,6 +163,25 @@ def test_a_frequencia_log_tira_o_dc_e_as_opcoes_vao_para_o_projeto(janela, qtbot
     assert vista_salva.opcoes["frequencia_log"] is True and vista_salva.opcoes["vista_de_tempo"] == tempo.vista.id
 
 
+def test_a_anotacao_gruda_nos_picos_nas_duas_escalas_da_frequencia(janela, qtbot, aberto):
+    """O grudar acha o pico da fundamental na frequência linear (a curva é um ``TracoLOD``) e na logarítmica (uma linha
+    com a envoltória): na linear, ele falhava com um ``AttributeError``."""
+    _fonte, _traco, _tempo, espectro = aberto
+
+    def o_pico_esta_em_50_hz() -> bool:
+        caixa = espectro.grafico.getViewBox()
+        a, b = (np.log10(f) if espectro.opcoes.frequencia_log else f for f in (30.0, 80.0))
+        x, y = espectro._candidatos_para_grudar(caixa, a, b)
+        mais_alto = x[int(np.argmax(y))] if len(x) else np.nan
+        return abs((10.0**mais_alto if espectro.opcoes.frequencia_log else mais_alto) - 50.0) < 2.0
+
+    espectro.mostrar_frequencias(0.0, 500.0)
+    qtbot.waitUntil(o_pico_esta_em_50_hz, timeout=3000)  # o zoom desliza, e a curva se refaz nele
+    recalcular(qtbot, espectro, lambda: espectro.log.trigger())
+    espectro.mostrar_frequencias(10.0, 500.0)
+    qtbot.waitUntil(o_pico_esta_em_50_hz, timeout=3000)
+
+
 def test_plotar_com_o_espectro_aberto_vai_para_a_vista_de_tempo(janela, aberto):
     fonte, traco, tempo, espectro = aberto
     novo = janela.area.plotar_canal(fonte, 1)

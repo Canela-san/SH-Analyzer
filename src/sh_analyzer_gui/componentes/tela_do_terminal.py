@@ -83,6 +83,7 @@ class Tela(pyte.Screen):
         if not self.alternativa:
             return
         principal, self._principal = self._principal, None
+        assert principal is not None  # o guardado ao entrar
         for y in [y for y in principal if y >= self.lines]:  # o que a tela perdeu enquanto estava na outra
             del principal[y]
         for linha in principal.values():

@@ -36,6 +36,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 import h5py
 import matplotlib
@@ -65,16 +66,26 @@ def registrar_as_fontes(pasta: Path) -> None:
         font_manager.fontManager.addfont(str(arquivo))
 
 
+def _grupos(pai: h5py.Group, nome: str) -> list[Any]:
+    """Os grupos de dentro de ``nome``, na ordem dos nomes."""
+    grupo: Any = pai[nome]
+    return [grupo[n] for n in sorted(grupo)]
+
+
+def _vetor(grupo: Any, nome: str) -> Any:
+    return grupo[nome][:]
+
+
 def montar(dados: h5py.File) -> Figure:
     """A figura do ``dados.h5`` (chame dentro do ``rc_context`` dele: o Matplotlib lê parte do estilo ao desenhar)."""
-    atributos = dados.attrs
+    atributos: Any = dados.attrs
     figura = Figure(
         figsize=(float(atributos["largura_pol"]), float(atributos["altura_pol"])), dpi=float(atributos["dpi"])
     )
     FigureCanvasAgg(figura)
     eixos, legendas = [], []
-    for nome in sorted(dados["eixos"]):
-        ax, legenda = _eixo(figura, dados["eixos"][nome])
+    for grupo in _grupos(dados, "eixos"):
+        ax, legenda = _eixo(figura, grupo)
         eixos.append(ax)
         legendas.append(legenda)
     for ax, legenda in zip(eixos, legendas):
@@ -109,8 +120,7 @@ def _eixo(figura: Figure, grupo: h5py.Group):
     ax = figura.add_axes(e["posicao"])
     _montar(ax, grupo, e)
     if "insets" in grupo:
-        for nome in sorted(grupo["insets"]):
-            g = grupo["insets"][nome]
+        for g in _grupos(grupo, "insets"):
             d = _json(g.attrs["eixo"])
             dentro = ax.inset_axes(d["no_eixo"])
             _montar(dentro, g, d)
@@ -136,10 +146,11 @@ def _montar(ax, grupo: h5py.Group, e: dict) -> None:
     """As curvas, as marcas, os limites, os títulos, as regiões e os textos de um eixo (ou de um inset)."""
     ax.set_xscale(e["x"]["escala"])
     ax.set_yscale(e["y"]["escala"])
-    for nome in sorted(grupo["linhas"]):
-        dados_da_linha = grupo["linhas"][nome]
+    for dados_da_linha in _grupos(grupo, "linhas"):
         ax.plot(
-            dados_da_linha["x"][:], dados_da_linha["y"][:], **_estilo_da_linha(_json(dados_da_linha.attrs["estilo"]))
+            _vetor(dados_da_linha, "x"),
+            _vetor(dados_da_linha, "y"),
+            **_estilo_da_linha(_json(dados_da_linha.attrs["estilo"])),
         )
     for k, eixo in (("x", ax.xaxis), ("y", ax.yaxis)):
         d = e[k]

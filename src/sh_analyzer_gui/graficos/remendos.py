@@ -22,6 +22,7 @@ de um arrasto pintava o gráfico duas vezes (``antes_da_pintura.py``).
 from __future__ import annotations
 
 import inspect
+from typing import Any
 
 import numpy as np
 import pyqtgraph as pg
@@ -33,7 +34,7 @@ from .antes_da_pintura import ajustar_antes_de_pintar
 LINHA_DEPRECIADA = "d1.shape = tuple(s)"
 
 
-def _downsample(data, n, axis=0, nanPolicy="propagate"):
+def _downsample(data, n: Any, axis: Any = 0, nanPolicy="propagate"):
     """O ``pyqtgraph.functions.downsample`` 0.14, com o ``reshape`` no lugar de mudar a forma do vetor."""
     if hasattr(axis, "__len__"):
         if not hasattr(n, "__len__"):

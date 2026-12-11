@@ -231,6 +231,8 @@ class SecaoDoEstilo(QWidget):
 
     def _mostrar_os_modelos(self) -> None:
         figura = self.figura
+        if figura is None:
+            return
         self.modelo.blockSignals(True)
         self.modelo.clear()
         self.modelo.addItem(self.tr("Aplicar um modelo…"), None)
@@ -249,13 +251,15 @@ class SecaoDoEstilo(QWidget):
     # ------------------------------------------------------------------ mudar
 
     def _mudar(self, *, texto: str, juntar: bool = False, **campos) -> None:
-        if self._enchendo or self.figura is None:
+        figura = self.figura
+        if self._enchendo or figura is None:
             return
-        self.tentar(lambda: self.figura.com(estilo=replace(self.figura.estilo, **campos)), texto, juntar)
+        self.tentar(lambda: figura.com(estilo=replace(figura.estilo, **campos)), texto, juntar)
 
     def aplicar_estilo(self, estilo: Estilo, nome: str) -> None:
-        if self.figura is not None and estilo != self.figura.estilo:
-            self.tentar(lambda: self.figura.com(estilo=estilo), self.tr("Aplicar o estilo {}").format(nome), False)
+        figura = self.figura
+        if figura is not None and estilo != figura.estilo:
+            self.tentar(lambda: figura.com(estilo=estilo), self.tr("Aplicar o estilo {}").format(nome), False)
 
     def _aplicar(self, indice: int) -> None:
         nome = self.modelo.itemData(indice)
@@ -277,6 +281,8 @@ class SecaoDoEstilo(QWidget):
             self.guardar_modelo(nome.strip())
 
     def guardar_modelo(self, nome: str) -> None:
+        if self.figura is None:
+            return
         try:
             preferencias.guardar_modelo_de_estilo(ModeloDeEstilo(nome, self.figura.estilo))
         except FiguraInvalida as erro:

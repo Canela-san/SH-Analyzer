@@ -35,8 +35,9 @@ from PySide6.QtCore import (
     Signal,
 )
 from PySide6.QtGui import QColor, QGuiApplication, QImage, QPainter, QPixmap
-from PySide6.QtWidgets import QApplication, QMainWindow, QStackedWidget, QWidget
+from PySide6.QtWidgets import QMainWindow, QStackedWidget, QWidget
 
+from ..utilidades_do_qt import aplicacao
 from .aplicar import aparencia
 
 #: As durações, em ms (docs/gui-plan.md, 12.7): de 100 a 250, nada mais longo.
@@ -144,7 +145,7 @@ def animar(
     duracao: str | int = "medio",
     curva: QEasingCurve.Type | QEasingCurve = ENTRADA,
     ao_terminar: Callable[[], None] | None = None,
-) -> QPropertyAnimation | None:
+) -> QVariantAnimation | None:
     """Leva a propriedade Qt ``propriedade`` de ``obj`` de ``de`` a ``para``. Sem animação (:func:`sem_animacao`),
     aplica ``para`` e chama ``ao_terminar`` na hora, e devolve ``None``. ``de=None`` parte do valor atual."""
     _cancelar(obj, propriedade)
@@ -349,11 +350,11 @@ class Instantaneo(QWidget):
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.imagem = imagem if imagem is not None else imagem_de(alvo)
         self.fundo = fundo
-        origem = alvo.pos() if pai is alvo.parentWidget() else alvo.mapTo(pai, QPoint(0, 0))
+        origem = alvo.pos() if pai is None or pai is alvo.parentWidget() else alvo.mapTo(pai, QPoint(0, 0))
         self.setGeometry(QRect(origem, alvo.size()))
         self.opacidade = 1.0
         self.deslocamento = QPointF()
-        QApplication.instance().installEventFilter(self)
+        aplicacao().installEventFilter(self)
         self.show()
         self.raise_()
 
@@ -385,7 +386,7 @@ class Instantaneo(QWidget):
 
     def terminar(self) -> None:
         """Some na hora (o fim da animação, ou o usuário que já agiu na página nova)."""
-        QApplication.instance().removeEventFilter(self)
+        aplicacao().removeEventFilter(self)
         parar(self, "sumir")
         if not self.isHidden():
             self.hide()
@@ -498,8 +499,8 @@ def esmaecer_a_que_saiu(imagem: QPixmap, nova: QWidget, direcao: int = 0) -> Ins
     deslizando 8 px (o sentido como em :func:`trocar_pagina`). A pintura é opaca: ``nova`` é pintada uma vez numa
     imagem (o ``grab()``) e não se repinta durante a animação."""
     pai = nova.parentWidget()
-    if pai is not None and pai.layout() is not None:
-        pai.layout().activate()  # a geometria final de ``nova`` antes da imagem dela
+    if pai is not None and (layout := pai.layout()) is not None:
+        layout.activate()  # a geometria final de ``nova`` antes da imagem dela
     cobertura = Instantaneo(nova, pai, imagem=imagem, fundo=nova.grab())
     passo = float(DESLOCAMENTO_DA_TROCA)
     cobertura.sumir(QPointF(-passo if direcao > 0 else passo if direcao < 0 else 0.0, 0.0 if direcao else passo))

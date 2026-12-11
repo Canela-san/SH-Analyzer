@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable
+from typing import Any
 
 import numpy as np
 
@@ -67,7 +68,7 @@ def distancia_a_colunas(
     return float(d.min()) if len(d) else math.inf
 
 
-def mais_perto(candidatos: Iterable[tuple[float, float, object]]) -> object | None:
+def mais_perto[T](candidatos: Iterable[tuple[float, Any, T]]) -> T | None:
     """``candidatos``: ``(distância em pixels, ordem no desenho, objeto)``. O mais perto dentro do alcance; empatado,
     o de maior ordem (o desenhado por cima). None se nenhum está no alcance."""
     dentro = [c for c in candidatos if c[0] <= ALCANCE_DO_CLIQUE_PX]

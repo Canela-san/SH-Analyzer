@@ -626,7 +626,7 @@ de cada teste (`scripts/taxa_de_falhas.py`). O job falha se um teste fora da qua
 30 dias, o teste volta ao conjunto padrão: a causa tem de ser achada, ou a quarentena renovada com o motivo novo.
 
 **A catraca de complexidade** (desde 05/12/2026): o `MAXIMO_DE_COMPLEXAS` do `scripts/ci.sh` é o número de funções com
-complexidade ciclomática acima de 10 no aplicativo e no agente, e só desce; nenhuma passa de 30. Uma função nova que
+complexidade ciclomática acima de 10 no aplicativo e no agente, e só desce; nenhuma passa de 20. Uma função nova que
 passe de 10 pede outra simplificada; o jeito usado até aqui é dividir em passos com nome, na mesma ordem (o
 `__post_init__` da `Figura`, o `ler_argumentos` do pedido, a `conferir` do agente). O caminho quente não muda: os
 passos são chamadas de microssegundos, fora dos laços sobre as amostras.

@@ -28,6 +28,7 @@ import platform
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import IO, Any
 
 VARIAVEL_DA_PASTA = "SH_ANALYZER_LOG"
 ARQUIVO = "sh-analyzer.log"
@@ -63,8 +64,8 @@ class LogDoAplicativo:
     no_arquivo: bool = False  # False: o arquivo não pôde ser criado (o log ficou no terminal)
     _manipuladores: list[logging.Handler] = field(default_factory=list, repr=False)
     _niveis: dict[str, int] = field(default_factory=dict, repr=False)
-    _quedas: object | None = field(default=None, repr=False)
-    _qt_antes: object | None = field(default=None, repr=False)
+    _quedas: IO[str] | None = field(default=None, repr=False)
+    _qt_antes: Any = field(default=None, repr=False)
     _qt_ligado: bool = field(default=False, repr=False)
 
     def desligar(self) -> None:

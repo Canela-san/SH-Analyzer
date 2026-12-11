@@ -38,7 +38,6 @@ ligado entre elas.
 
 from __future__ import annotations
 
-import pyqtgraph as pg
 from PySide6.QtCore import QEvent, Qt, QTimer, Signal
 from PySide6.QtWidgets import QSizePolicy, QVBoxLayout, QWidget
 
@@ -49,6 +48,7 @@ from ...componentes.numeros import separador_decimal
 from ...componentes.painel import EstadoVazio
 from ...graficos.cursores import CursoresDaVista
 from ...graficos.escalas import Afim
+from ...graficos.grafico import ConjuntoDeGraficos
 from ...graficos.minimapa import Minimapa
 from ...graficos.mira import Mira
 from ...graficos.traco_lod import TracoLOD
@@ -71,7 +71,7 @@ from .partes_do_tempo.comuns import (  # noqa: F401 (reexportados)
     MAXIMO_DO_HISTORICO,
     PARADA_DO_HISTORICO_MS,
 )
-from .partes_do_tempo.desenho import DesenhoDaVistaDeTempo
+from .partes_do_tempo.desenho import DesenhoDaVistaDeTempo, FaixaDoTempo
 from .partes_do_tempo.interacao import InteracaoDaVistaDeTempo
 from .partes_do_tempo.pedidos import PedidosDaVistaDeTempo
 from .vista_base import VistaBase
@@ -103,7 +103,7 @@ class VistaDeTempo(
         self.setObjectName("vista_tempo")
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.vista, self.projeto, self.selecao = vista, projeto, selecao
-        self.faixas: dict[int, pg.PlotItem] = {}
+        self.faixas: dict[int, FaixaDoTempo] = {}
         self.itens: dict[Traco, TracoLOD] = {}
         self.chips: dict[Traco, ChipDeTraco] = {}
         self.historico: list[tuple[float, float]] = []
@@ -135,7 +135,7 @@ class VistaDeTempo(
         self._legenda.setSizePolicy(politica)
         self._fluxo_da_legenda = LayoutDeFluxo(self._legenda)
         self._fluxo_da_legenda.setContentsMargins(10, 6, 10, 4)
-        self.grafico = pg.GraphicsLayoutWidget()
+        self.grafico = ConjuntoDeGraficos()
         self.grafico.setObjectName("grafico")
         self.grafico.setFocusPolicy(Qt.FocusPolicy.ClickFocus)  # com o Tab, o foco para na vista, e uma vez só
         self.grafico.ci.setSpacing(0)

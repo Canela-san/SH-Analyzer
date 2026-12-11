@@ -24,6 +24,7 @@ from ...componentes.basicos import CampoComUnidade
 from ...componentes.numeros import decimal, formatar_duracao
 from ...dados.lote import PERCENTIS, ChaveDaCampanha
 from ...graficos.faixa import EixoDoTema
+from ...graficos.grafico import Grafico
 from ...tema.aplicar import aparencia
 from ...tema.tokens import cor_do_traco
 
@@ -124,8 +125,8 @@ class AbasDaCampanha(QWidget):
         self.abas.currentChanged.connect(self._mostrar_os_controles)
         self._mostrar_os_controles()
 
-    def _grafico(self, rotulo: str, unidade: str = "") -> pg.PlotWidget:
-        grafico = pg.PlotWidget(axisItems={"bottom": EixoDoTema("bottom"), "left": EixoDoTema("left")})
+    def _grafico(self, rotulo: str, unidade: str = "") -> Grafico:
+        grafico = Grafico(axisItems={"bottom": EixoDoTema("bottom"), "left": EixoDoTema("left")})
         grafico.setMenuEnabled(False)
         grafico.hideButtons()
         grafico.setLabel("bottom", rotulo, units=unidade or None)

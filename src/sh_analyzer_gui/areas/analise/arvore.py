@@ -20,6 +20,7 @@ das notas.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import cast
 
 from PySide6.QtCore import QAbstractItemModel, QModelIndex, QRectF, QSize, QSortFilterProxyModel, Qt, Signal
 from PySide6.QtGui import QAction, QColor, QFont, QFontMetrics, QPainter, QPen
@@ -67,7 +68,7 @@ class _No:
         self.tipo, self.objeto, self.pai, self.filhos = tipo, objeto, pai, []
 
     def linha(self) -> int:
-        return self.pai.filhos.index(self)
+        return self.pai.filhos.index(self) if self.pai is not None else 0
 
 
 def _meta_da_fonte(fonte: FonteDoProjeto) -> str:
@@ -226,49 +227,55 @@ class ArvoreDoProjeto(QAbstractItemModel):
                 PAPEL_DETALHE: str(len(no.filhos)) if no.filhos else "",
             }.get(papel)
         if no.tipo == "fonte":
-            fonte: FonteDoProjeto = no.objeto
-            if papel == Qt.ItemDataRole.DisplayRole:
-                return fonte.nome
-            if papel == PAPEL_DETALHE:
-                return _meta_da_fonte(fonte)
-            if papel == Qt.ItemDataRole.ToolTipRole:
-                dica = f"{fonte.caminho}\n{_meta_da_fonte(fonte)}"
-                if fonte.esta_ausente:
-                    dica += "\n" + idioma.t(
-                        'O arquivo não foi achado: clique com o botão direito e "Localizar a captura…"'
-                    )
-                return dica
-            return None
+            return self._da_fonte(no.objeto, papel)
         if no.tipo == "canal":
             fonte, numero = no.objeto
-            canal = fonte.canal(numero)
-            if papel == Qt.ItemDataRole.DisplayRole:
-                return canal.nome or idioma.t("canal {}").format(numero)
-            if papel == PAPEL_DETALHE:
-                return canal.sonda_id or ""
-            if papel == PAPEL_CHIP:
-                return canal.unidade_propria or SIMBOLOS_DAS_GRANDEZAS.get(canal.grandeza, "")
-            if papel == PAPEL_CORES:
-                return self.projeto.cores_do_canal(fonte.id, numero)
-            if papel == Qt.ItemDataRole.ToolTipRole:
-                return idioma.t("{}, canal {}: {}, {}. Duplo clique plota na vista ativa.").format(
-                    fonte.nome, numero, idioma.t(canal.nome_grandeza), formatar_si(canal.taxa_hz, "S/s")
-                )
-            return None
+            return self._do_canal(fonte, numero, papel)
         if no.tipo == "nota":
-            arquivo: Path = no.objeto
-            if papel == Qt.ItemDataRole.DisplayRole:
-                return arquivo.parent.name
-            if papel == PAPEL_DETALHE:
-                n = self._entradas.get(arquivo, 0)
-                return idioma.t("{} entrada" if n == 1 else "{} entradas").format(n)
-            if papel == Qt.ItemDataRole.ToolTipRole:
-                return f"{arquivo}\n" + idioma.t(
-                    "O diário de bancada da sessão (o anotacoes.md): um clique o mostra, o "
-                    "duplo clique o abre no editor."
-                )
-            return None
-        vista: Vista = no.objeto
+            return self._da_nota(no.objeto, papel)
+        return self._da_vista(no.objeto, papel)
+
+    def _da_fonte(self, fonte: FonteDoProjeto, papel: int) -> str | None:
+        if papel == Qt.ItemDataRole.DisplayRole:
+            return fonte.nome
+        if papel == PAPEL_DETALHE:
+            return _meta_da_fonte(fonte)
+        if papel == Qt.ItemDataRole.ToolTipRole:
+            dica = f"{fonte.caminho}\n{_meta_da_fonte(fonte)}"
+            if fonte.esta_ausente:
+                dica += "\n" + idioma.t('O arquivo não foi achado: clique com o botão direito e "Localizar a captura…"')
+            return dica
+        return None
+
+    def _do_canal(self, fonte: FonteDoProjeto, numero: int, papel: int):
+        canal = fonte.canal(numero)
+        if papel == Qt.ItemDataRole.DisplayRole:
+            return canal.nome or idioma.t("canal {}").format(numero)
+        if papel == PAPEL_DETALHE:
+            return canal.sonda_id or ""
+        if papel == PAPEL_CHIP:
+            return canal.unidade_propria or SIMBOLOS_DAS_GRANDEZAS.get(canal.grandeza, "")
+        if papel == PAPEL_CORES:
+            return self.projeto.cores_do_canal(fonte.id, numero)
+        if papel == Qt.ItemDataRole.ToolTipRole:
+            return idioma.t("{}, canal {}: {}, {}. Duplo clique plota na vista ativa.").format(
+                fonte.nome, numero, idioma.t(canal.nome_grandeza), formatar_si(canal.taxa_hz, "S/s")
+            )
+        return None
+
+    def _da_nota(self, arquivo: Path, papel: int) -> str | None:
+        if papel == Qt.ItemDataRole.DisplayRole:
+            return arquivo.parent.name
+        if papel == PAPEL_DETALHE:
+            n = self._entradas.get(arquivo, 0)
+            return idioma.t("{} entrada" if n == 1 else "{} entradas").format(n)
+        if papel == Qt.ItemDataRole.ToolTipRole:
+            return f"{arquivo}\n" + idioma.t(
+                "O diário de bancada da sessão (o anotacoes.md): um clique o mostra, o duplo clique o abre no editor."
+            )
+        return None
+
+    def _da_vista(self, vista: Vista, papel: int) -> str | None:
         if papel == Qt.ItemDataRole.DisplayRole:
             return vista.nome
         if papel == PAPEL_DETALHE:
@@ -614,7 +621,7 @@ class PainelDoProjeto(QWidget):
 
     def adicionar_no_pe(self, widget: QWidget) -> None:
         """Põe ``widget`` embaixo da árvore, na largura do painel (os primeiros passos, VIS-01)."""
-        self.layout().addWidget(widget)
+        cast(QVBoxLayout, self.layout()).addWidget(widget)
 
     def _reescrever(self, _tema=None) -> None:
         """A taxa e a duração de cada captura são escritas na pintura: pintar de novo (o separador decimal pode ter
@@ -632,6 +639,8 @@ class PainelDoProjeto(QWidget):
         self._atualizar_vazio()
 
     def selecionar_fonte(self, fonte: FonteDoProjeto) -> None:
+        if self.modelo is None:
+            return
         indice = self.proxy.mapFromSource(self.modelo.indice_da_fonte(fonte))
         if indice.isValid():
             self.arvore.setCurrentIndex(indice)

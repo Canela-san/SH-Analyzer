@@ -38,7 +38,7 @@ class AcoesDaJanela:
         nome: str,
         texto: str,
         *,
-        atalho: QKeySequence | str | None = None,
+        atalho: QKeySequence | QKeySequence.StandardKey | str | None = None,
         icone: str | None = None,
         dica: str | None = None,
         acao: QAction | None = None,

@@ -42,13 +42,19 @@ class InteracaoDaVistaDeEspectro:
         for item in self.curvas.values():
             if not item.isVisible():
                 continue
-            x, y = item.getData()
-            if x is None or y is None or len(x) < 3:
-                continue
-            t = item.transform()
-            x = np.asarray(x, dtype=float) * t.m11() + t.dx()
-            y = np.asarray(y, dtype=float) * t.m22() + t.dy()
-            dentro = np.flatnonzero((x >= min(x0, x1)) & (x <= max(x0, x1)) & np.isfinite(y))
+            if isinstance(item, TracoLOD):  # a frequência linear: os bins ou, de longe, os extremos de cada coluna
+                x, y = item.candidatos(x0, x1)
+                ordem = np.lexsort((y, x))
+                x, y = x[ordem], y[ordem]
+                dentro = np.arange(len(x))
+            else:
+                x, y = item.getData()
+                if x is None or y is None or len(x) < 3:
+                    continue
+                t = item.transform()
+                x = np.asarray(x, dtype=float) * t.m11() + t.dx()
+                y = np.asarray(y, dtype=float) * t.m22() + t.dy()
+                dentro = np.flatnonzero((x >= min(x0, x1)) & (x <= max(x0, x1)) & np.isfinite(y))
             if not len(dentro):
                 continue
             meio = dentro[(dentro > 0) & (dentro < len(y) - 1)]
@@ -140,7 +146,7 @@ class InteracaoDaVistaDeEspectro:
                 e = self.escalas.escala(traco)
                 distancia = (
                     math.inf
-                    if xs is None
+                    if xs is None or ys is None
                     else distancia_a_linha(x, y, e.x.k * xs + e.x.c, e.y.k * ys + e.y.c, largura, altura)
                 )
             candidatos.append((distancia, (item.zValue(), k), traco))
@@ -229,7 +235,7 @@ class InteracaoDaVistaDeEspectro:
         titulos += ["u(C1) (RMS)", "u(C2) (RMS)", "k"]
         linhas, planilha, sem_a_sonda, com_orcamento = [], ["\t".join(titulos)], False, False
         for r in prontos:
-            d = r.desenho
+            d = r.curva
             n1, n2 = d.nivel_em(c1), d.nivel_em(c2)
             delta = (
                 formatar_si(n2 - n1, r.unidade, 5)
@@ -285,7 +291,7 @@ class InteracaoDaVistaDeEspectro:
         linhas, xs, ys, cores = [], [], [], []
         t = aparencia().tema
         for r in prontos:
-            d = r.desenho
+            d = r.curva
             i = self._mais_alto_perto(d, f, 0.5)
             fi, nivel = d.f0 + i * d.df, float(d.niveis[i])
             linhas.append(f"{self._texto_do_nivel(nivel, r)} em {formatar_si(fi, 'Hz', 7)}")
@@ -314,7 +320,7 @@ class InteracaoDaVistaDeEspectro:
 
     def niveis(self: VistaDeEspectro, resultado: ResultadoDoTraco) -> np.ndarray:
         """Os níveis de um traço na escala da vista (todos os bins)."""
-        return resultado.desenho.niveis
+        return resultado.curva.niveis
 
     def fundamental(self: VistaDeEspectro) -> float | None:
         """A fundamental que sincronizou o primeiro espectro mostrado (None: Welch, ou sem sincronismo)."""

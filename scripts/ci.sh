@@ -20,12 +20,12 @@
 #                                  interface e o sh_placa (o pyproject.toml diz quais); ARGS vão para o pytest
 #   scripts/ci.sh pintura [N]      a pintura consistente com N sementes de cada vista (padrão 200; a CI de cada push
 #                                  roda 3): a rodada noturna
-#   scripts/ci.sh pyright          os tipos do projeto inteiro (~1min40s), com o motor em zero; falha se os erros
+#   scripts/ci.sh pyright          os tipos do projeto inteiro (~1min40s), com o src/ em zero; falha se os erros
 #                                  passam do MAXIMO_DO_PYRIGHT (o número só desce)
 #   scripts/ci.sh instaveis [N]    a suíte com a interface N vezes (padrão 5), com os testes em quarentena: a taxa de
 #                                  falha de cada um (a rodada noturna); falha se um teste fora da quarentena falhou
 #   scripts/ci.sh complexidade     a catraca da complexidade ciclomática (o C901 do ruff): falha se as funções acima
-#                                  de 10 passam do MAXIMO_DE_COMPLEXAS (o número só desce) ou se alguma passa de 30
+#                                  de 10 passam do MAXIMO_DE_COMPLEXAS (o número só desce) ou se alguma passa de 20
 #   scripts/ci.sh auditoria        o pip-audit sobre as versões travadas no uv.lock (todas as extras e os grupos):
 #                                  falha se alguma tem uma vulnerabilidade conhecida (QLD-10)
 #   scripts/ci.sh benchmarks [ARGS] os benchmarks contínuos (DES-01: scripts/benchmarks/): o tempo e a memória de pico
@@ -52,12 +52,12 @@ readonly CLANG_TIDY="clang-tidy==18.1.8"        # versão FIXA (as regras estão
 # Os erros do pyright no projeto inteiro em 10/12/2026 (eram 4.362, com as partes da janela e os testes sem o caminho dos
 # tipos; antes, só o motor, o sh_placa e os dados/ eram cobrados). A CI falha se o número sobe, e ele só desce: ao
 # corrigir, baixe-o. Quase todos são o None sem conferir e os vetores do NumPy.
-readonly MAXIMO_DO_PYRIGHT=1813
+readonly MAXIMO_DO_PYRIGHT=652
 # A catraca de complexidade (QLD-01 do docs/master-plan.md): as funções com complexidade ciclomática acima de 10 em
 # 05/12/2026, no código do aplicativo e no agente da placa. Só desce: ao simplificar uma, baixe o número. Nenhuma
 # função passa de COMPLEXIDADE_MAXIMA (a meta da v2.0.0: menos de 40 acima de 10).
-readonly MAXIMO_DE_COMPLEXAS=88
-readonly COMPLEXIDADE_MAXIMA=30
+readonly MAXIMO_DE_COMPLEXAS=39
+readonly COMPLEXIDADE_MAXIMA=20
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
@@ -131,7 +131,7 @@ pintura() {   # $1 = as sementes de cada vista
 }
 
 tipos() {
-    etapa "pyright (${PYRIGHT}): o projeto inteiro (no máximo ${MAXIMO_DO_PYRIGHT}), com o motor em zero"
+    etapa "pyright (${PYRIGHT}): o projeto inteiro (no máximo ${MAXIMO_DO_PYRIGHT}), com o src/ em zero"
     local saida erros
     saida=$(mktemp)
     uvpy 3.13 com_qt --with "$PYRIGHT" pyright > "$saida" || true
@@ -141,9 +141,9 @@ tipos() {
         return 1
     fi
     tail -1 "$saida"
-    # O motor está zerado (QLD-02): nele, nenhum erro, independente do teto dos outros.
-    if grep -E '/src/supraharmonicos/.*- error' "$saida"; then
-        echo "O pyright achou erros no motor (src/supraharmonicos/), que está zerado: corrija-os (a lista acima)." >&2
+    # O código do programa está zerado (QLD-02): nele, nenhum erro, independente do teto dos testes e dos scripts.
+    if grep -E '/src/.*- error' "$saida"; then
+        echo "O pyright achou erros no src/, que está zerado: corrija-os (a lista acima)." >&2
         return 1
     fi
     if (( erros > MAXIMO_DO_PYRIGHT )); then

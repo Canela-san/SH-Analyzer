@@ -124,7 +124,7 @@ class LacoAsyncio:
         """Agenda ``funcao(*args)`` no laço. A corrotina nasce já na thread dele; ``RuntimeError`` se o laço não
         está rodando."""
         with self._trava:
-            if not self.rodando:
+            if self._laco is None or not self.rodando:
                 raise RuntimeError("o laço da placa não está rodando (LacoAsyncio.iniciar)")
             execucao = Execucao(self._laco, ao_terminar)
             self._laco.call_soon_threadsafe(_criar, execucao, funcao, args)
@@ -134,7 +134,7 @@ class LacoAsyncio:
         """Roda ``funcao(*args)``, uma função comum e rápida, na thread do laço (responder a um futuro dele: a
         resposta do usuário a uma pergunta que uma corrotina espera). ``False``, sem rodar, com o laço parado."""
         with self._trava:
-            if not self.rodando:
+            if self._laco is None or not self.rodando:
                 return False
             self._laco.call_soon_threadsafe(funcao, *args)
         return True
@@ -144,7 +144,7 @@ class LacoAsyncio:
         corrotina que demora a tratar o cancelamento); ela segue até terminar, sem o laço aceitar nada novo."""
         with self._trava:
             thread, laco = self._thread, self._laco
-            if thread is None:
+            if thread is None or laco is None:
                 return True
             if thread is threading.current_thread():
                 raise RuntimeError("o laço da placa não pode parar a si mesmo: pare-o de outra thread")

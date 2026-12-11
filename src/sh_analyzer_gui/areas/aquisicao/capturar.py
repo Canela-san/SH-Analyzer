@@ -97,7 +97,7 @@ def resumo_do_pedido(p: PedidoDeCaptura) -> str:
             partes.append(traduzir("até o Parar"))
         elif p.blocos_pedidos > 0 and p.duracao_real_s is not None:
             partes.append(formatar_duracao(p.duracao_real_s))
-            partes.append(formatar_bytes(p.bytes_do_arquivo))
+            partes.append(formatar_bytes(p.bytes_do_arquivo or 0))
     destino = traduzir("direto no computador") if p.destino == "computador" else traduzir("no cartão da placa")
     return " · ".join(partes) + ", " + destino
 
@@ -381,7 +381,11 @@ class Capturar(QWidget):
         self._mostrar_o_modelo()
 
     def _modelos_mudaram(self) -> None:
-        if self.modelo_atual is not None and self.projeto.modelo_de_captura(self.modelo_atual) is None:
+        if (
+            self.modelo_atual is not None
+            and self.projeto is not None
+            and self.projeto.modelo_de_captura(self.modelo_atual) is None
+        ):
             self.modelo_atual = None
         self._mostrar_o_modelo()
 
@@ -392,7 +396,7 @@ class Capturar(QWidget):
         if self.modelo_atual is None:
             botao.setText(traduzir("Modelo: nenhum"))
             return
-        modelo = self.projeto.modelo_de_captura(self.modelo_atual)
+        modelo = self.projeto.modelo_de_captura(self.modelo_atual) if self.projeto is not None else None
         mudado = modelo is not None and modelo.pedido != self.formulario.pedido
         botao.setText(traduzir("Modelo: {}").format(self.modelo_atual) + (traduzir(" · mudado") if mudado else ""))
 
@@ -783,7 +787,7 @@ class Capturar(QWidget):
     def _mostrar_a_conferencia(self) -> None:
         c = self.conferencia
         self._mostrar_a_senha()
-        if c.rodando:
+        if c.rodando and c.pedido is not None:
             progresso = c.progresso
             blocos = progresso.bytes_recebidos if progresso is not None else 0
             self.andamento.setText(
@@ -954,7 +958,7 @@ def linhas_da_conferencia(feita: ConferenciaFeita) -> list[Problema]:
                 ),
             )
         )
-    if conf.disco_quase_cheio:
+    if conf.disco_quase_cheio and cab.disco_saida_livre_fim_kib is not None:
         linhas.append(
             Problema(
                 "disco",

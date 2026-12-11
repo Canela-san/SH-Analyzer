@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import preferencias
+from ..areas.analise.vista_tempo import VistaDeTempo
 from ..componentes.barra_da_vista import BarraDaVista
 from ..componentes.primeiros_passos import NOME_DO_EXEMPLO, Passo, gerar_exemplo
 from ..componentes.toast import Toast
@@ -25,6 +26,7 @@ from .constantes import (
 )
 
 if TYPE_CHECKING:
+    from ..areas.analise.vista_base import VistaNaTela
     from ..janela import JanelaPrincipal
 
 
@@ -37,7 +39,7 @@ class PrimeirosPassosDaJanela:
     def _passos_iniciais(self: JanelaPrincipal) -> list[Passo]:
         """Os passos do cartão, com o estado e as ações desta janela."""
 
-        def tempo_ativo():
+        def tempo_ativo() -> VistaNaTela | None:
             vista = self.vista_ativa()
             if vista is None or vista.tipo != "tempo":
                 vista = next((v for v in self.projeto.vistas if v.tipo == "tempo" and v.tracos), None)
@@ -54,7 +56,7 @@ class PrimeirosPassosDaJanela:
 
         def ligar_os_cursores():
             widget = tempo_ativo()
-            if widget is not None:
+            if isinstance(widget, VistaDeTempo):
                 self.area.ativar_vista(widget.vista)
                 widget.acao_cursores.setChecked(True)
 
@@ -107,6 +109,9 @@ class PrimeirosPassosDaJanela:
         ]
 
     # UX-02: o tour guiado (componentes/tour.py), com os passos do cartão dos primeiros passos.
+
+    def _fazer_o_tour(self: JanelaPrincipal) -> None:
+        self.iniciar_tour()
 
     def iniciar_tour(self: JanelaPrincipal) -> Tour:
         if getattr(self, "tour", None) is None:

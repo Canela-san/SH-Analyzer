@@ -39,8 +39,10 @@ from ...dados import analises as an
 from ...dados import espectros as esp
 from ...dados import qualidade as q
 from ...graficos.faixa import EixoDoTema
+from ...graficos.grafico import Grafico
 from ...tema.aplicar import aparencia
 from ...tema.tokens import cor_do_traco
+from ...utilidades_do_qt import texto_da_celula
 from .medidas import MedidasDaVista, celula, numero_para_planilha
 from .vistas_de_mapa import VistaLigada
 
@@ -48,14 +50,8 @@ from .vistas_de_mapa import VistaLigada
 def texto_da_tabela(tabela: QTableWidget, so_selecao: bool = False) -> str:
     """A tabela em texto com tabulações (o cabeçalho e as linhas), pronta para colar numa planilha."""
     linhas = sorted({i.row() for i in tabela.selectedIndexes()}) if so_selecao else range(tabela.rowCount())
-    cabecalho = [
-        tabela.horizontalHeaderItem(c).text() if tabela.horizontalHeaderItem(c) else ""
-        for c in range(tabela.columnCount())
-    ]
-    corpo = [
-        "\t".join(tabela.item(r, c).text() if tabela.item(r, c) else "" for c in range(tabela.columnCount()))
-        for r in linhas
-    ]
+    cabecalho = [texto_da_celula(tabela.horizontalHeaderItem(c)) for c in range(tabela.columnCount())]
+    corpo = ["\t".join(texto_da_celula(tabela.item(r, c)) for c in range(tabela.columnCount())) for r in linhas]
     return "\n".join(["\t".join(cabecalho), *corpo]) + "\n"
 
 
@@ -218,14 +214,14 @@ class VistaDeXY(_ComSegundoTraco):
         self.com_potencia.toggled.connect(lambda v: self._mudar(potencia=bool(v)))
         for w in (QLabel(self.tr("contra")), self.seletor_y, self.com_potencia):
             self.barra.adicionar_escolha(w)
-        self.grafico = pg.PlotWidget(axisItems={"bottom": EixoDoTema("bottom"), "left": EixoDoTema("left")})
+        self.grafico = Grafico(axisItems={"bottom": EixoDoTema("bottom"), "left": EixoDoTema("left")})
         self.grafico.setObjectName("grafico_xy")
         self.grafico.setMenuEnabled(False)
         self.grafico.hideButtons()
         self.grafico.showGrid(x=True, y=True, alpha=0.15)
         self.curva = pg.PlotDataItem([], [])
         self.densidade = pg.ImageItem(axisOrder="col-major")
-        self.densidade.setColorMap(pg.colormap.get("viridis"))
+        self.densidade.setColorMap(pg.colormap.get("viridis") or "viridis")
         self.grafico.addItem(self.densidade)
         self.grafico.addItem(self.curva)
         self.tabela = _tabela("tabela_potencia", 3)
@@ -256,7 +252,7 @@ class VistaDeXY(_ComSegundoTraco):
             return
         t = aparencia().tema
         ux, uy = self.traco_unidade(), self._unidade_y()
-        self.grafico.setLabel("bottom", self.traco.nome, units=ux)
+        self.grafico.setLabel("bottom", self.traco_da_conta.nome, units=ux)
         self.grafico.setLabel("left", self._traco_y.nome if self._traco_y is not None else "", units=uy)
         if r.densidade is not None:
             self.curva.setData([], [])
@@ -266,7 +262,7 @@ class VistaDeXY(_ComSegundoTraco):
             self.densidade.show()
         else:
             self.densidade.hide()
-            cor = QColor(cor_do_traco(self.traco.receita.cor, t)[0])
+            cor = QColor(cor_do_traco(self.traco_da_conta.receita.cor, t)[0])
             self.curva.setData(r.x, r.y, pen=pg.mkPen(cor, width=1))
         self.grafico.getViewBox().autoRange(padding=0.04)
         self.tabela.setHorizontalHeaderLabels([self.tr("Grandeza"), self.tr("Valor"), self.tr("O que é")])
@@ -343,7 +339,7 @@ class VistaDeHistograma(VistaLigada):
         self.acumulada.toggled.connect(lambda v: self._mudar(acumulada=bool(v)))
         for w in (QLabel(self.tr("Colunas")), self.colunas, self.escala, self.acumulada):
             self.barra.adicionar_escolha(w)
-        self.grafico = pg.PlotWidget(axisItems={"bottom": EixoDoTema("bottom"), "left": EixoDoTema("left")})
+        self.grafico = Grafico(axisItems={"bottom": EixoDoTema("bottom"), "left": EixoDoTema("left")})
         self.grafico.setObjectName("grafico_histograma")
         self.grafico.setMenuEnabled(False)
         self.grafico.hideButtons()
@@ -384,7 +380,7 @@ class VistaDeHistograma(VistaLigada):
             self.tabela.setRowCount(0)
             return
         t = aparencia().tema
-        cor = QColor(cor_do_traco(self.traco.receita.cor, t)[0])
+        cor = QColor(cor_do_traco(self.traco_da_conta.receita.cor, t)[0])
         preenchimento = QColor(cor)
         preenchimento.setAlpha(110)
         h, e = r.histograma, r.estatisticas
@@ -408,7 +404,7 @@ class VistaDeHistograma(VistaLigada):
             )
         else:
             self.curva_acumulada.setData([], [])
-        self.grafico.setLabel("bottom", self.traco.nome, units=unidade)
+        self.grafico.setLabel("bottom", self.traco_da_conta.nome, units=unidade)
         self.grafico.setLabel("left", self.tr("log₁₀ da contagem") if log else self.tr("amostras"))
         self.grafico.getViewBox().autoRange(padding=0.02)
         self.tabela.setHorizontalHeaderLabels([self.tr("Estatística"), self.tr("Valor")])
@@ -523,9 +519,7 @@ class VistaDeEventos(VistaLigada):
         self.filtro.currentIndexChanged.connect(lambda _: self._desenhar() if self.resultado is not None else None)
         for w in (self.tensao, rotulo, self.referencia, self.supra, self.filtro):
             self.barra.adicionar_escolha(w)
-        self.grafico = pg.PlotWidget(
-            axisItems={"bottom": EixoDoTema("bottom"), "left": EixoDoTema("left", categorias=True)}
-        )
+        self.grafico = Grafico(axisItems={"bottom": EixoDoTema("bottom"), "left": EixoDoTema("left", categorias=True)})
         self.grafico.setObjectName("grafico_eventos")
         self.grafico.setMenuEnabled(False)
         self.grafico.hideButtons()
@@ -601,8 +595,8 @@ class VistaDeEventos(VistaLigada):
         self.referencia.unidade = unidade
         tipo = self.filtro.currentData()
         self._linhas = [e for e in r.eventos if tipo is None or e.tipo == tipo]
-        t0 = self.traco.receita.deslocamento_s
-        cor = QColor(cor_do_traco(self.traco.receita.cor, aparencia().tema)[0])
+        t0 = self.traco_da_conta.receita.deslocamento_s
+        cor = QColor(cor_do_traco(self.traco_da_conta.receita.cor, aparencia().tema)[0])
         preenchimento = QColor(cor)
         preenchimento.setAlpha(150)
         for k, nome in enumerate(LINHAS_DOS_EVENTOS):
@@ -746,7 +740,7 @@ class VistaDeQualidade(VistaLigada):
             self.tr("Copia todos os índices de cada janela (uma linha por janela) para a planilha"),
             self.texto_das_janelas,
         )
-        self.grafico = pg.PlotWidget(axisItems={"bottom": EixoDoTema("bottom"), "left": EixoDoTema("left")})
+        self.grafico = Grafico(axisItems={"bottom": EixoDoTema("bottom"), "left": EixoDoTema("left")})
         self.grafico.setObjectName("grafico_qualidade")
         self.grafico.setMenuEnabled(False)
         self.grafico.hideButtons()
@@ -820,10 +814,10 @@ class VistaDeQualidade(VistaLigada):
         t = aparencia().tema
         nome = self.opcoes.indice
         fator, unidade = self._escala(nome)
-        t0 = self.traco.receita.deslocamento_s
+        t0 = self.traco_da_conta.receita.deslocamento_s
         duracoes = r.ciclos_por_janela / r.valores["frequencia"]
         marcadas = self.marcadas()
-        cor = QColor(cor_do_traco(self.traco.receita.cor, t)[0])
+        cor = QColor(cor_do_traco(self.traco_da_conta.receita.cor, t)[0])
         simbolo = "o" if r.n_janelas <= 400 else None
         x, y = t0 + r.inicios_s + duracoes / 2, fator * r.valores[nome]
         self.curva.setData(
@@ -892,7 +886,7 @@ class VistaDeQualidade(VistaLigada):
                 f"{self.tr(q.NOMES_DOS_INDICES[nome])} ({unidade})" if unidade else self.tr(q.NOMES_DOS_INDICES[nome])
             )
         cabecalho.append(self.tr("Marcada"))
-        t0 = self.traco.receita.deslocamento_s
+        t0 = self.traco_da_conta.receita.deslocamento_s
         marcadas = self.marcadas()
         linhas = ["\t".join(cabecalho)]
         for k in range(r.n_janelas):
@@ -969,7 +963,7 @@ class VistaDeTransferencia(_ComSegundoTraco):
         )
         self.graficos = []
         for nome in ("grafico_transferencia", "grafico_fase", "grafico_coerencia"):
-            g = pg.PlotWidget(axisItems={"bottom": EixoDoTema("bottom"), "left": EixoDoTema("left")})
+            g = Grafico(axisItems={"bottom": EixoDoTema("bottom"), "left": EixoDoTema("left")})
             g.setObjectName(nome)
             g.setMenuEnabled(False)
             g.hideButtons()
@@ -1029,7 +1023,7 @@ class VistaDeTransferencia(_ComSegundoTraco):
             self.curva_coerencia.setData([], [])
             return
         t = aparencia().tema
-        cor = QColor(cor_do_traco(self.traco.receita.cor, t)[0])
+        cor = QColor(cor_do_traco(self.traco_da_conta.receita.cor, t)[0])
         faixa = QColor(cor)
         faixa.setAlpha(60)
         f, mag, baixo, alto, fase, meia, coerencia = self._dados()

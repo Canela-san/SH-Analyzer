@@ -507,7 +507,8 @@ class VisaoGeral(QWidget):
                 traduzir("conferida às {}").format(time.strftime("%H:%M:%S", time.localtime(s.conferida_em)))
             )
         while self.linhas_da_saude.count():
-            widget = self.linhas_da_saude.takeAt(0).widget()
+            item = self.linhas_da_saude.takeAt(0)
+            widget = item.widget() if item is not None else None
             if widget is not None:
                 widget.hide()  # já fora da tela; o Qt o apaga na volta do laço
                 widget.deleteLater()

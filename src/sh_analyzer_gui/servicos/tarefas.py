@@ -28,6 +28,7 @@ import logging
 import threading
 import time
 from collections.abc import Callable
+from typing import Any
 
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal
 from shiboken6 import isValid
@@ -57,7 +58,7 @@ class Tarefa(QObject):
         self.nome, self.grupo = nome, grupo
         self.estado = "esperando"
         self.progresso = 0.0
-        self.resultado = None
+        self.resultado: Any = None  # o que o trabalho devolveu
         self.erro = ""
         self.ajuda = ""  # a seção do guia que explica o erro, quando ele a diz
         self.inesperado = False  # falhou por um defeito, e não por um motivo do motor ou de arquivo

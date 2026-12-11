@@ -233,16 +233,18 @@ def conferir(trecho: TrechoDeDados, opcoes: OpcoesDosDados) -> None:
         if len({round(c.taxa_hz) for c in trecho.colunas}) > 1:
             raise DadosInvalidos("os traços têm taxas diferentes, e um WAV tem uma só")
     if opcoes.crus:
-        transformados = [c.nome for c in trecho.colunas if not c.codigos]
-        if transformados:
-            raise DadosInvalidos(
-                "os crus são os códigos do ADC, e "
-                + ", ".join(transformados)
-                + " tem transformações: exporte em unidades"
-            )
-        tipos = {np.asarray(c.amostras[:0]).dtype for c in trecho.colunas}
-        if len(tipos) > 1:
-            raise DadosInvalidos("os traços vêm de capturas com códigos de tipos diferentes: exporte em unidades")
+        _conferir_os_crus(trecho)
+
+
+def _conferir_os_crus(trecho: TrechoDeDados) -> None:
+    transformados = [c.nome for c in trecho.colunas if not c.codigos]
+    if transformados:
+        raise DadosInvalidos(
+            "os crus são os códigos do ADC, e " + ", ".join(transformados) + " tem transformações: exporte em unidades"
+        )
+    tipos = {np.asarray(c.amostras[:0]).dtype for c in trecho.colunas}
+    if len(tipos) > 1:
+        raise DadosInvalidos("os traços vêm de capturas com códigos de tipos diferentes: exporte em unidades")
 
 
 def nome_do_arquivo(nome: str, regiao: str, opcoes: OpcoesDosDados, trecho: TrechoDeDados | None = None) -> str:

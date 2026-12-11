@@ -26,6 +26,7 @@ from ... import idioma
 from ...dados import tipos_de_vista
 
 if TYPE_CHECKING:
+    from PySide6.QtCore import Signal
     from PySide6.QtWidgets import QWidget
 
     from ...dados.espectros import TrechoDoTraco
@@ -63,6 +64,12 @@ class VistaBase:
 
     vista: Vista
 
+    if TYPE_CHECKING:  # o que cada vista traz (MEMBROS_DO_CONTRATO)
+        semRegiao: Signal
+
+        def soltar(self) -> None: ...
+        def emitir_regiao(self) -> None: ...
+
     @property
     def tipo(self) -> str:
         return self.vista.tipo
@@ -94,4 +101,11 @@ class VistaBase:
         return ()
 
     def widget_da_imagem(self) -> QWidget:
-        return getattr(self, "grafico", self)
+        grafico: QWidget | None = getattr(self, "grafico", None)
+        return grafico if grafico is not None else cast("QWidget", self)
+
+
+if TYPE_CHECKING:
+
+    class VistaNaTela(VistaBase, QWidget):
+        """O que uma aba da Análise mostra: um widget que é uma vista."""

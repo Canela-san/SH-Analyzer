@@ -583,6 +583,28 @@ def processar_captura(
 # ---------------------------------------------------------------------------
 
 
+def _coluna_da_referencia(
+    caminho: Path, colunas: list[str], resistencia_shunt: float | None
+) -> tuple[str, float | None]:
+    """A coluna do valor e por quanto ele se divide (a tensão no shunt, pela resistência; as outras já são a grandeza
+    física, ``None``)."""
+    for coluna in ("corrente_rms_A", "tensao_rms_V"):
+        if coluna in colunas:
+            return coluna, None
+    if "v_shunt_rms_V" not in colunas:
+        raise ErroSHAN(
+            f"'{caminho.name}' precisa de uma coluna 'v_shunt_rms_V' (tensão RMS no shunt, V), "
+            f"'corrente_rms_A' (corrente RMS, A) ou 'tensao_rms_V' (tensão RMS na entrada de uma cadeia "
+            f"de tensão, V); encontradas: {colunas}."
+        )
+    if resistencia_shunt is None or resistencia_shunt <= 0:
+        raise ErroSHAN(
+            f"'{caminho.name}' traz a tensão no shunt (v_shunt_rms_V): informe --resistencia-shunt "
+            f"com a resistência dele, em ohms, para converter em corrente."
+        )
+    return "v_shunt_rms_V", resistencia_shunt
+
+
 def ler_referencia_externa(caminho: Path, resistencia_shunt: float | None) -> dict[str, float]:
     """Lê ``referencia_externa.csv`` e devolve ``{nome_do_arquivo: RMS_da_grandeza_física_injetada}``.
 
@@ -613,24 +635,7 @@ def ler_referencia_externa(caminho: Path, resistencia_shunt: float | None) -> di
     leitor.fieldnames = colunas
     if "arquivo" not in colunas:
         raise ErroSHAN(f"'{caminho.name}' precisa de uma coluna 'arquivo' (colunas encontradas: {colunas}).")
-    if "corrente_rms_A" in colunas:
-        coluna, converter = "corrente_rms_A", lambda v: v
-    elif "tensao_rms_V" in colunas:
-        coluna, converter = "tensao_rms_V", lambda v: v  # cadeia de tensão: a leitura já é a grandeza física
-    elif "v_shunt_rms_V" in colunas:
-        if resistencia_shunt is None or resistencia_shunt <= 0:
-            raise ErroSHAN(
-                f"'{caminho.name}' traz a tensão no shunt (v_shunt_rms_V): informe --resistencia-shunt "
-                f"com a resistência dele, em ohms, para converter em corrente."
-            )
-        coluna, converter = "v_shunt_rms_V", lambda v: v / resistencia_shunt
-    else:
-        raise ErroSHAN(
-            f"'{caminho.name}' precisa de uma coluna 'v_shunt_rms_V' (tensão RMS no shunt, V), "
-            f"'corrente_rms_A' (corrente RMS, A) ou 'tensao_rms_V' (tensão RMS na entrada de uma cadeia "
-            f"de tensão, V); encontradas: {colunas}."
-        )
-
+    coluna, divisor = _coluna_da_referencia(caminho, colunas, resistencia_shunt)
     correntes: dict[str, float] = {}
     for linha in leitor:
         arquivo = (linha.get("arquivo") or "").strip()
@@ -646,7 +651,7 @@ def ler_referencia_externa(caminho: Path, resistencia_shunt: float | None) -> di
             raise ErroSHAN(f"'{caminho.name}': valor '{texto}' de '{arquivo}' não é um número.") from None
         if not math.isfinite(valor) or valor <= 0:
             raise ErroSHAN(f"'{caminho.name}': o valor de '{arquivo}' ({texto}) precisa ser um número positivo.")
-        correntes[arquivo] = converter(valor)
+        correntes[arquivo] = valor if divisor is None else valor / divisor
     return correntes
 
 

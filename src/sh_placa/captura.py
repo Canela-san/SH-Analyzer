@@ -85,6 +85,14 @@ LINHAS_DE_TEXTO = 400
 """O texto do ``ler_adc`` guardado no resultado (as últimas linhas): o resumo do fim e os avisos cabem."""
 SUFIXO_PARCIAL = ".parcial"
 
+
+def motivo_do_fim(fim: dict | None, codigo: int | None) -> str:
+    """O ``motivo`` da linha ``fim`` do ``ler_adc``; sem ele, o nome do código de saída (:data:`MOTIVOS`)."""
+    if fim and fim.get("motivo"):
+        return str(fim["motivo"])
+    return MOTIVOS.get(codigo, f"codigo_{codigo}") if codigo is not None else f"codigo_{codigo}"
+
+
 _PARAR_COMO_ROOT = """exec 3<&0
 "$@" </dev/null 3<&- &
 p=$!
@@ -377,7 +385,7 @@ class CapturaContinua:
             raise FileExistsError(f"'{self.arquivo.name}' apareceu durante a captura: ela ficou em '{parcial.name}'")
         os.rename(parcial, self.arquivo)
         if motivo is None:
-            motivo = (self.acompanhamento.fim or {}).get("motivo") or MOTIVOS.get(codigo, f"codigo_{codigo}")
+            motivo = motivo_do_fim(self.acompanhamento.fim, codigo)
         recebida = CapturaRecebida(
             self.arquivo,
             fechamento,

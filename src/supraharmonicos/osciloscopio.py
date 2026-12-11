@@ -369,59 +369,7 @@ def montar_forma_de_onda(
 ) -> FormaDeOnda:
     """Escolhe a forma de onda e a taxa de amostragem entre as ``variaveis`` lidas (ver o docstring do módulo).
     ``variavel`` pode ser ``nome`` ou ``nome:coluna`` (coluna a partir de 0, para matrizes com vários canais)."""
-    tempo: np.ndarray | None = None
-    if variavel:
-        nome, _, coluna = variavel.partition(":")
-        nome = _procurar(variaveis, nome.strip(), "forma de onda")
-        v = variaveis[nome]
-        if coluna.strip():
-            if v.ndim != 2:
-                raise ErroSHAN(f"'{nome}' não é uma matriz; tire o ':{coluna.strip()}'.")
-            matriz = v.T if v.shape[0] < v.shape[1] else v
-            c = int(coluna)
-            if not 0 <= c < matriz.shape[1]:
-                raise ErroSHAN(f"'{nome}' tem {matriz.shape[1]} colunas; a coluna {c} não existe (a primeira é 0).")
-            valores, rotulo = matriz[:, c], f'variável "{nome}" coluna {c}'
-            tempo = matriz[:, 0] if c != 0 and _crescente_uniforme(matriz[:, 0]) else None
-        else:
-            candidatos = _candidatos({nome: v})
-            if not candidatos:
-                raise ErroSHAN(
-                    f"'{nome}' tem só {v.size} ponto(s); uma forma de onda precisa de pelo menos {MIN_AMOSTRAS}."
-                )
-            if len(candidatos) != 1:
-                raise ErroSHAN(
-                    f"'{nome}' tem vários canais; escolha um com '{nome}:COLUNA' (a primeira coluna é 0). "
-                    f"Variáveis: {_descrever({nome: v})}."
-                )
-            _, _, valores, tempo = candidatos[0]
-            rotulo = f'variável "{nome}"'
-    else:
-        candidatos = _candidatos(variaveis)
-        if not candidatos:
-            raise ErroSHAN(
-                f"não achei nenhuma forma de onda (vetor com ao menos {MIN_AMOSTRAS} pontos) no arquivo. "
-                f"Variáveis: {_descrever(variaveis)}. Se os dados estão em contagens ou numa variável "
-                f"com outro formato, me mande as primeiras linhas do arquivo."
-            )
-        if len(candidatos) > 1:
-            sem_tempo = [c for c in candidatos if _normalizar(c[0]) not in NOMES_TEMPO]
-            candidatos = sem_tempo or candidatos
-        if len(candidatos) > 1:
-            preferidos = [c for c in candidatos if _normalizar(c[0]) in NOMES_PREFERIDOS]
-            if len(preferidos) == 1:
-                candidatos = preferidos
-        if len(candidatos) > 1:
-            lista = ", ".join(
-                f"{n}" + (f":{c}" if c is not None else "") + f" ({len(v)} pts)" for n, c, v, _ in candidatos
-            )
-            raise ErroSHAN(
-                f"há mais de uma forma de onda no arquivo ({lista}); escolha uma com --osc-var NOME "
-                f"(ou NOME:COLUNA para matrizes)."
-            )
-        nome, coluna, valores, tempo = candidatos[0]
-        rotulo = f'variável "{nome}"' + (f" coluna {coluna}" if coluna is not None else "")
-
+    valores, tempo, rotulo = _a_pedida(variaveis, variavel) if variavel else _a_unica(variaveis)
     if variavel_tempo:
         tempo = variaveis[_procurar(variaveis, variavel_tempo, "tempo")].ravel()
     elif tempo is None:
@@ -431,18 +379,7 @@ def montar_forma_de_onda(
             if _normalizar(k) in NOMES_TEMPO and v.size == len(valores) and _crescente_uniforme(v.ravel())
         ]
         tempo = iguais[0] if iguais else None
-
-    taxa, de_onde = fs, "--osc-fs"
-    if taxa is None and tempo is not None and len(tempo) == len(valores) and len(tempo) > 2:
-        passo = (tempo[-1] - tempo[0]) / (len(tempo) - 1)
-        if passo > 0:
-            taxa, de_onde = 1.0 / passo, "vetor de tempo"
-            if float(np.std(np.diff(tempo[:100_000])) / passo) > 1e-3:
-                log.warning("o vetor de tempo do osciloscópio não é uniforme; usando o passo médio.")
-    if taxa is None and (achado := _escalar(variaveis, NOMES_TAXA)):
-        taxa, de_onde = achado[1], f'"{achado[0]}"'
-    if taxa is None and (achado := _escalar(variaveis, NOMES_PASSO)):
-        taxa, de_onde = 1.0 / achado[1], f'1/"{achado[0]}"'
+    taxa, de_onde = (fs, "--osc-fs") if fs is not None else _a_taxa(variaveis, tempo, len(valores))
     if taxa is None or not math.isfinite(taxa) or taxa <= 0:
         raise ErroSHAN(
             f"não achei a taxa de amostragem do osciloscópio no arquivo (variáveis: {_descrever(variaveis)}). "
@@ -458,6 +395,72 @@ def montar_forma_de_onda(
         f"{rotulo} de {origem}, {n_total} pts a {taxa:.6g} Hz (taxa: {de_onde})",
         n_total,
     )
+
+
+def _a_pedida(variaveis: dict[str, np.ndarray], variavel: str) -> tuple[np.ndarray, np.ndarray | None, str]:
+    """A forma de onda do ``nome`` ou do ``nome:coluna``, o tempo que vem com ela e como ela se chama."""
+    nome, _, coluna = variavel.partition(":")
+    nome = _procurar(variaveis, nome.strip(), "forma de onda")
+    v = variaveis[nome]
+    if coluna.strip():
+        if v.ndim != 2:
+            raise ErroSHAN(f"'{nome}' não é uma matriz; tire o ':{coluna.strip()}'.")
+        matriz = v.T if v.shape[0] < v.shape[1] else v
+        c = int(coluna)
+        if not 0 <= c < matriz.shape[1]:
+            raise ErroSHAN(f"'{nome}' tem {matriz.shape[1]} colunas; a coluna {c} não existe (a primeira é 0).")
+        tempo = matriz[:, 0] if c != 0 and _crescente_uniforme(matriz[:, 0]) else None
+        return matriz[:, c], tempo, f'variável "{nome}" coluna {c}'
+    candidatos = _candidatos({nome: v})
+    if not candidatos:
+        raise ErroSHAN(f"'{nome}' tem só {v.size} ponto(s); uma forma de onda precisa de pelo menos {MIN_AMOSTRAS}.")
+    if len(candidatos) != 1:
+        raise ErroSHAN(
+            f"'{nome}' tem vários canais; escolha um com '{nome}:COLUNA' (a primeira coluna é 0). "
+            f"Variáveis: {_descrever({nome: v})}."
+        )
+    _, _, valores, tempo = candidatos[0]
+    return valores, tempo, f'variável "{nome}"'
+
+
+def _a_unica(variaveis: dict[str, np.ndarray]) -> tuple[np.ndarray, np.ndarray | None, str]:
+    """A forma de onda que se escolhe sozinha: a única do arquivo, sem o tempo, ou a de um nome conhecido."""
+    candidatos = _candidatos(variaveis)
+    if not candidatos:
+        raise ErroSHAN(
+            f"não achei nenhuma forma de onda (vetor com ao menos {MIN_AMOSTRAS} pontos) no arquivo. "
+            f"Variáveis: {_descrever(variaveis)}. Se os dados estão em contagens ou numa variável "
+            f"com outro formato, me mande as primeiras linhas do arquivo."
+        )
+    if len(candidatos) > 1:
+        candidatos = [c for c in candidatos if _normalizar(c[0]) not in NOMES_TEMPO] or candidatos
+    if len(candidatos) > 1:
+        preferidos = [c for c in candidatos if _normalizar(c[0]) in NOMES_PREFERIDOS]
+        if len(preferidos) == 1:
+            candidatos = preferidos
+    if len(candidatos) > 1:
+        lista = ", ".join(f"{n}" + (f":{c}" if c is not None else "") + f" ({len(v)} pts)" for n, c, v, _ in candidatos)
+        raise ErroSHAN(
+            f"há mais de uma forma de onda no arquivo ({lista}); escolha uma com --osc-var NOME "
+            f"(ou NOME:COLUNA para matrizes)."
+        )
+    nome, coluna, valores, tempo = candidatos[0]
+    return valores, tempo, f'variável "{nome}"' + (f" coluna {coluna}" if coluna is not None else "")
+
+
+def _a_taxa(variaveis: dict[str, np.ndarray], tempo: np.ndarray | None, n: int) -> tuple[float | None, str]:
+    """A taxa de amostragem e de onde ela veio: o vetor de tempo, a taxa ou o passo escritos no arquivo."""
+    if tempo is not None and len(tempo) == n and n > 2:
+        passo = (tempo[-1] - tempo[0]) / (n - 1)
+        if passo > 0:
+            if float(np.std(np.diff(tempo[:100_000])) / passo) > 1e-3:
+                log.warning("o vetor de tempo do osciloscópio não é uniforme; usando o passo médio.")
+            return 1.0 / passo, "vetor de tempo"
+    if achado := _escalar(variaveis, NOMES_TAXA):
+        return achado[1], f'"{achado[0]}"'
+    if achado := _escalar(variaveis, NOMES_PASSO):
+        return 1.0 / achado[1], f'1/"{achado[0]}"'
+    return None, ""
 
 
 def ler_forma_de_onda(

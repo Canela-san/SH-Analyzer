@@ -10,16 +10,17 @@ from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
+from typing import TYPE_CHECKING, cast
 
 import supraharmonicos.api as api
 from PySide6.QtCore import QCoreApplication, QObject, QSize, Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QDialog, QLabel, QMenu, QTabBar, QTabWidget, QToolButton, QWidget
+from PySide6.QtWidgets import QDialog, QLabel, QMenu, QTabBar, QToolButton, QWidget
 from shiboken6 import isValid
 
 from ... import idioma, preferencias
 from ...componentes.avisos import ListaDeAvisos
-from ...componentes.grade_de_vistas import CELULAS
+from ...componentes.grade_de_vistas import CELULAS, AbasEmGrade
 from ...componentes.numeros import formatar_bytes, formatar_si
 from ...componentes.primeiros_passos import e_o_exemplo
 from ...componentes.toast import Toast, abrir_a_pasta
@@ -72,6 +73,9 @@ from .vistas_de_analise import (  # noqa: F401
 from .vistas_de_bancada import DialogoDeAliasing, VistaDeMetricas  # noqa: F401
 from .vistas_de_mapa import VistaDeBandas, VistaDeEspectrograma, VistaDeHarmonicos  # noqa: F401
 
+if TYPE_CHECKING:
+    from .vista_base import VistaNaTela
+
 NOME_DA_PRIMEIRA_VISTA = "Tempo"
 TAMANHO_DO_BOTAO_DE_FECHAR = 20
 TAMANHO_DO_X = 14
@@ -99,7 +103,7 @@ class AreaDeAnalise(QObject):
         avisos: ListaDeAvisos,
         status_fonte: QLabel,
         status_integridade: QLabel,
-        abas: QTabWidget,
+        abas: AbasEmGrade,
         medidas: TabelaDeMedidas,
     ):
         super().__init__(janela)
@@ -176,7 +180,7 @@ class AreaDeAnalise(QObject):
 
     def _refazer_abas(self) -> None:
         while self.abas.count():
-            widget = self.abas.widget(0)
+            widget = cast("VistaNaTela", self.abas.widget(0))
             self._fechar_a_janela_da(widget)
             self.abas.removeTab(0)
             widget.soltar()
@@ -194,7 +198,7 @@ class AreaDeAnalise(QObject):
             traco = selecionados[-1] if len(selecionados) == 1 else None
         vista = next((v for v in self.projeto.vistas if traco is not None and traco in v.tracos), None)
         widget = self.widget_da_vista(vista) if vista is not None else None
-        if not isinstance(widget, VistaDeTempo):
+        if not isinstance(widget, VistaDeTempo) or vista is None or traco is None:
             return None
         presentes = [
             t for t in vista.tracos if t is not traco and t.receita.visivel and self._fonte_presente(t.receita.fonte)
@@ -338,16 +342,16 @@ class AreaDeAnalise(QObject):
         if not isinstance(ids, list):
             return False
         por_id = {v.id: self.widget_da_vista(v) for v in self.projeto.vistas}
-        widgets = [por_id.get(i) if isinstance(i, str) else None for i in ids]
+        widgets: list[QWidget | None] = [por_id.get(i) if isinstance(i, str) else None for i in ids]
         self.abas.definir_disposicao(estado["disposicao"], widgets)
         if isinstance(estado.get("ligar"), bool):
             self.ligar_os_eixos(estado["ligar"])
         return True
 
-    def widget_da_vista(self, vista: Vista) -> VistaDeTempo | None:
+    def widget_da_vista(self, vista: Vista) -> VistaNaTela | None:
         for i in range(self.abas.count()):
-            widget = self.abas.widget(i)
-            if getattr(widget, "vista", None) is vista:
+            widget = cast("VistaNaTela | None", self.abas.widget(i))
+            if widget is not None and getattr(widget, "vista", None) is vista:
                 return widget
         return None
 
@@ -370,7 +374,8 @@ class AreaDeAnalise(QObject):
         """O widget da vista de tempo de ``vista_id`` (sem ela, o da primeira vista de tempo do projeto)."""
         tempos = [v for v in self.projeto.vistas if v.tipo == "tempo"]
         vista = next((v for v in tempos if v.id == vista_id), tempos[0] if tempos else None)
-        return self.widget_da_vista(vista) if vista is not None else None
+        widget = self.widget_da_vista(vista) if vista is not None else None
+        return widget if isinstance(widget, VistaDeTempo) else None
 
     def abrir_espectro(self) -> Vista | None:
         return self.abrir_analise("espectro")
@@ -515,7 +520,7 @@ class AreaDeAnalise(QObject):
 
     def _vista_moveu(self, vista: Vista, _de: int, para: int) -> None:
         widget = self.widget_da_vista(vista)
-        atual = self.abas.indexOf(widget)
+        atual = self.abas.indexOf(widget) if widget is not None else -1
         if atual >= 0 and atual != para:
             self.abas.mover_aba(atual, para)
 
@@ -524,7 +529,7 @@ class AreaDeAnalise(QObject):
     def abrir_em_janela(self, vista: Vista | None) -> JanelaDaVista | None:
         """A vista numa janela própria (o segundo monitor); a aba fica, com o aviso no lugar do gráfico."""
         widget = self.widget_da_vista(vista) if vista is not None else None
-        if widget is None:
+        if vista is None or widget is None:
             return None
         if widget in self._janelas:
             janela = self._janelas[widget]
@@ -542,7 +547,7 @@ class AreaDeAnalise(QObject):
 
     def trazer_de_volta(self, vista: Vista) -> bool:
         widget = self.widget_da_vista(vista)
-        janela = self._janelas.get(widget)
+        janela = self._janelas.get(widget) if widget is not None else None
         if janela is None:
             return False
         janela.close()  # o fechar traz de volta (_janela_fechada)
@@ -580,7 +585,7 @@ class AreaDeAnalise(QObject):
             menu.addAction(self.tr("Abrir numa janela própria")).triggered.connect(lambda: self.abrir_em_janela(vista))
         menu.addSeparator()
         menu.addAction(self.tr("Fechar a vista")).triggered.connect(
-            lambda: self._fechar_aba(self.abas.indexOf(self.widget_da_vista(vista)))
+            lambda: (w := self.widget_da_vista(vista)) is not None and self._fechar_aba(self.abas.indexOf(w))
         )
         menu.popup(barra.mapToGlobal(pos))
 
@@ -613,7 +618,9 @@ class AreaDeAnalise(QObject):
         widget = self.abas.currentWidget()
         vista = getattr(widget, "vista", None)
         espectro = vista if vista is not None and vista.tipo == "espectro" else None
-        self.inspetor.definir_vista_ativa(self.projeto, vista, widget.fundamental if espectro else None)
+        self.inspetor.definir_vista_ativa(
+            self.projeto, vista, getattr(widget, "fundamental", None) if espectro else None
+        )
         atual = self.inspetor.currentWidget()
         selecao = self.janela.selecao  # None enquanto a janela se monta
         if (selecao is not None and selecao.tracos) or (atual is self.inspetor.da_fonte and not trocou_de_aba):
@@ -635,8 +642,8 @@ class AreaDeAnalise(QObject):
     # ------------------------------------------------------------------ as medidas
 
     def _regiao_mudou(self, inicio: float, fim: float, dos_cursores: bool) -> None:
-        widget = self.sender()
-        if widget is self.abas.currentWidget():  # só a vista aberta é medida
+        widget = self.abas.currentWidget()
+        if isinstance(widget, VistaDeTempo) and widget is self.sender():  # só a vista aberta é medida
             proprias = widget.regioes_proprias(inicio, fim)  # os traços com o tempo próprio: o trecho deles
             self.servico_de_medidas.medir(
                 self.projeto, PedidoDeMedida(widget.vista, inicio, fim, dos_cursores, proprias)
@@ -669,8 +676,8 @@ class AreaDeAnalise(QObject):
     def miniatura(self) -> Miniatura | None:
         """A da primeira vista de tempo do projeto que tem um traço desenhado."""
         for vista in self.projeto.vistas if self.projeto is not None else ():
-            widget = self.widget_da_vista(vista) if vista.tipo == "tempo" and vista.tracos else None
-            if widget is not None and (miniatura := widget.miniatura()) is not None:
+            widget = self.widget_da_vista(vista) if vista.tracos else None
+            if isinstance(widget, VistaDeTempo) and (miniatura := widget.miniatura()) is not None:
                 return miniatura
         return None
 
@@ -683,7 +690,7 @@ class AreaDeAnalise(QObject):
             self.tabela_de_medidas.definir_divisoes(getattr(widget, "escala_por_divisao", ""))
             if widget is None:
                 self.tabela_de_medidas.mostrar(None, [])
-            else:
+            elif isinstance(widget, VistaBase):
                 widget.emitir_regiao()
 
     def fechar_vista_ativa(self) -> bool:
@@ -732,15 +739,16 @@ class AreaDeAnalise(QObject):
         """Os cursores ligados da vista de tempo (s), ou ``None``."""
         widget = self.widget_da_vista(vista)
         posicoes = widget.cursores if isinstance(widget, VistaDeTempo) else None
-        return tuple(posicoes) if posicoes is not None else None
+        return (posicoes[0], posicoes[1]) if posicoes is not None else None
 
     def ys_da_vista(self, vista: Vista) -> tuple[tuple[int, float, float], ...]:
         """O Y que a vista mostra: o de cada faixa na de tempo, o do espectro; ``()`` nas outras."""
         widget = self.widget_da_vista(vista)
-        if isinstance(widget, VistaDeTempo) and widget.tem_dados:
-            return widget.ys_das_faixas()
+        if isinstance(widget, VistaDeTempo):
+            return widget.ys_das_faixas() if widget.tem_dados else ()
         if isinstance(widget, VistaDeEspectro) and widget.resultados:
-            return ((0, *map(float, widget.grafico.getViewBox().viewRange()[1])),)
+            y0, y1 = widget.grafico.getViewBox().viewRange()[1]
+            return ((0, float(y0), float(y1)),)
         return ()
 
     def grade_da_vista(self, vista: Vista) -> int:
@@ -779,7 +787,7 @@ class AreaDeAnalise(QObject):
         Devolve o diálogo, a tarefa ou ``None`` (com o aviso do porquê)."""
         vista = vista or self.vista_ativa()
         widget = self.widget_da_vista(vista) if vista is not None else None
-        if not isinstance(widget, VistaDeTempo):
+        if vista is None or not isinstance(widget, VistaDeTempo):
             Toast.mostrar(self.janela, self.tr("Os dados saem de uma vista de tempo: abra uma"), "aviso")
             return None
         if not any(t.receita.visivel for t in vista.tracos):
@@ -834,7 +842,7 @@ class AreaDeAnalise(QObject):
             regiao=regiao,
         )
         # O cabeçalho da captura vai no HDF5 quando os traços vêm de uma só (o grupo /captura).
-        captura = fontes[0].fonte.captura if len(fontes) == 1 and formato.id == "hdf5" else None
+        captura = fontes[0].captura if len(fontes) == 1 and formato.id == "hdf5" else None
 
         def trabalho(progresso, cancelado):
             ed.exportar(
@@ -859,8 +867,8 @@ class AreaDeAnalise(QObject):
     def editar_os_dados(self) -> None:
         """Liga (ou fecha) a edição dos dados na vista de tempo ativa (``areas/analise/edicao_dos_dados.py``)."""
         vista = self.vista_ativa()
-        widget = self.widget_da_vista(vista) if vista is not None and vista.tipo == "tempo" else None
-        if widget is not None:
+        widget = self.widget_da_vista(vista) if vista is not None else None
+        if isinstance(widget, VistaDeTempo):
             widget.acao_editar.toggle()
 
     def recortar(self, vista: Vista | None = None, trecho: tuple[float, float] | None = None):
@@ -973,10 +981,10 @@ class AreaDeAnalise(QObject):
 
     def _avisos_da_fonte(self, fonte: FonteDoProjeto) -> None:
         if not fonte.esta_ausente:
-            avisos = fonte.fonte.captura.avisos
+            avisos = fonte.captura.avisos
             if e_o_exemplo(fonte.caminho):
                 avisos = do_exemplo(avisos)
-            elif getattr(fonte.fonte.captura.hdf5, "importado_de", None):
+            elif getattr(fonte.captura.hdf5, "importado_de", None):
                 avisos = do_importado(avisos)
             self.avisos.adicionar(avisos, fonte.id, fonte.nome)
 
@@ -1035,7 +1043,7 @@ class AreaDeAnalise(QObject):
             self.status_integridade.setText("")
             return
         canais = fonte.canais
-        captura = fonte.fonte.captura
+        captura = fonte.captura
         partes = [fonte.nome, formatar_si(canais[0].taxa_hz * len(canais), "S/s", 3), quantos_canais(len(canais))]
         if captura.tipo != "bin":
             partes.append({"csv": "CSV", "h5": "HDF5"}[captura.tipo])

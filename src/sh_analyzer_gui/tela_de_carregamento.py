@@ -32,6 +32,7 @@ import subprocess
 import sys
 import threading
 from pathlib import Path
+from typing import cast
 
 from PySide6.QtCore import QCoreApplication, QElapsedTimer, QObject, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import (
@@ -626,7 +627,7 @@ def rodar(argv: list[str]) -> int:
     pelo_x11 = _pelo_xwayland()
     if sys.platform == "darwin":
         QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_PluginApplication, True)  # sem a barra de menus
-    app = QApplication.instance() or QApplication([argv[0] if argv else "sh-analyzer-gui"])
+    app = cast("QApplication | None", QApplication.instance()) or QApplication([argv[0] if argv else "sh-analyzer-gui"])
     app.setApplicationName("SH-Analyzer")
     app.setDesktopFileName("sh-analyzer")  # o app_id do Wayland: o mesmo .desktop e o mesmo ícone (atalho.py)
     _sem_icone_no_dock()

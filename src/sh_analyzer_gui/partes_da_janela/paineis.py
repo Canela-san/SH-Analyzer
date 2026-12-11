@@ -181,7 +181,7 @@ class PaineisDaJanela:
         for i in range(painel.count()):
             trilho.adicionar_aba(
                 painel.tabText(i),
-                lambda _=False, i=i: (self._painel_de_baixo_escolhido(), self.abrir_painel_de_baixo(i)),
+                lambda _=False, i=i: self._escolher_o_painel_de_baixo(i),
                 self.tr("Abrir o painel de baixo em {}").format(painel.tabText(i)),
             )
             n, nivel = painel.contagens.get(i, (0, "neutro"))
@@ -214,6 +214,10 @@ class PaineisDaJanela:
 
     def _painel_de_baixo_automatico(self: JanelaPrincipal) -> bool:
         return ler_texto(CHAVE_DO_PAINEL_DE_BAIXO, "automatico") == "automatico"
+
+    def _escolher_o_painel_de_baixo(self: JanelaPrincipal, indice: int) -> None:
+        self._painel_de_baixo_escolhido()
+        self.abrir_painel_de_baixo(indice)
 
     def _painel_de_baixo_escolhido(self: JanelaPrincipal, *_a) -> None:
         gravar(CHAVE_DO_PAINEL_DE_BAIXO, "do_usuario")
@@ -290,7 +294,7 @@ class PaineisDaJanela:
         nome_da_acao: str,
         *,
         com_titulo: bool = True,
-    ) -> QDockWidget:
+    ) -> PainelQueDesliza:
         """Um painel fixo no seu lado: não flutua nem muda de lugar (o layout fica previsível), mas recolhe e muda
         de tamanho. A ação de recolher entra em ``self.acoes``."""
         dock = PainelQueDesliza(titulo, self.estudio)

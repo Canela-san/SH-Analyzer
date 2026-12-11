@@ -103,7 +103,7 @@ class BarraDeAnotacao(QFrame):
         self.acoes_das_ferramentas: dict[str, QAction] = {}
         self._atalhos: list[QAction] = []
         for nome, icone, dica, tecla in FERRAMENTAS_DA_BARRA:
-            if nome is None:
+            if nome is None or icone is None or dica is None or tecla is None:
                 fluxo.addWidget(self._separador())
                 continue
             a = QAction(self.tr(dica.split(" (")[0].split(":")[0]), self)
@@ -304,94 +304,63 @@ class BarraDeAnotacao(QFrame):
         self.acao_travar.setChecked(tem and all(b.travada for b in escolhidas))
 
     def _encher_os_menus(self, estilo: dict, cor_do_texto: str) -> None:
-        def paleta(menu: QMenu, campo: str, vazio: str) -> None:
-            menu.clear()
-            a = menu.addAction(
-                amostra_de_cor("", cor_do_texto), vazio, lambda: self.anotacoes.aplicar_estilo(**{campo: ""})
-            )
+        def opcao(menu: QMenu, texto: str, marcada: bool, muda: dict, icone: QIcon | None = None) -> None:
+            """Uma opção marcável do menu, com os campos do estilo que ela muda."""
+            a = menu.addAction(texto, lambda: self.anotacoes.aplicar_estilo(**muda))
+            if icone is not None:
+                a.setIcon(icone)
             a.setCheckable(True)
-            a.setChecked(estilo[campo] == "")
-            for cor, nome in CORES_RAPIDAS.items():
-                a = menu.addAction(
-                    amostra_de_cor(cor, cor_do_texto),
-                    self.tr(nome),
-                    lambda c=cor: self.anotacoes.aplicar_estilo(**{campo: c}),
-                )
-                a.setCheckable(True)
-                a.setChecked(estilo[campo] == cor)
-            menu.addSeparator()
-            menu.addAction(self.tr("Outra cor…"), lambda: self._outra_cor(campo, estilo[campo]))
-            if campo == "preenchimento":
-                menu.addSeparator()
-                for o in (0.1, 0.2, 0.35, 0.5, 0.75, 1.0):
-                    a = menu.addAction(
-                        self.tr("Fundo a {} %").format(round(o * 100)),
-                        lambda v=o: self.anotacoes.aplicar_estilo(opacidade_do_fundo=v),
-                    )
-                    a.setCheckable(True)
-                    a.setChecked(abs(estilo["opacidade_do_fundo"] - o) < 1e-9)
+            a.setChecked(marcada)
 
-        paleta(self.cor.menu(), "cor", self.tr("A do tema"))
-        paleta(self.fundo.menu(), "preenchimento", self.tr("Sem preenchimento"))
+        self._encher_a_paleta(opcao, self.cor.menu(), "cor", self.tr("A do tema"), estilo, cor_do_texto)
+        menu = self.fundo.menu()
+        self._encher_a_paleta(opcao, menu, "preenchimento", self.tr("Sem preenchimento"), estilo, cor_do_texto)
+        menu.addSeparator()
+        for o in (0.1, 0.2, 0.35, 0.5, 0.75, 1.0):
+            marcada = abs(estilo["opacidade_do_fundo"] - o) < 1e-9
+            opcao(menu, self.tr("Fundo a {} %").format(round(o * 100)), marcada, {"opacidade_do_fundo": o})
         menu = self.espessura.menu()
         menu.clear()
-        a = menu.addAction(self.tr("A do tipo"), lambda: self.anotacoes.aplicar_estilo(espessura=0.0))
-        a.setCheckable(True)
-        a.setChecked(estilo["espessura"] == 0)
+        opcao(menu, self.tr("A do tipo"), estilo["espessura"] == 0, {"espessura": 0.0})
         for e in ESPESSURAS:
-            a = menu.addAction(
-                amostra_de_linha(e, Qt.PenStyle.SolidLine, cor_do_texto),
-                f"{e:g} px",
-                lambda v=e: self.anotacoes.aplicar_estilo(espessura=v),
-            )
-            a.setCheckable(True)
-            a.setChecked(estilo["espessura"] == e)
+            amostra = amostra_de_linha(e, Qt.PenStyle.SolidLine, cor_do_texto)
+            opcao(menu, f"{e:g} px", estilo["espessura"] == e, {"espessura": e}, amostra)
         menu = self.traco.menu()
         menu.clear()
         for chave, nome in TRACOS.items():
-            a = menu.addAction(
-                amostra_de_linha(1.6, _ESTILOS_DO_QT[chave], cor_do_texto),
-                self.tr(nome),
-                lambda v=chave: self.anotacoes.aplicar_estilo(traco=v),
-            )
-            a.setCheckable(True)
-            a.setChecked(estilo["traco"] == chave)
+            amostra = amostra_de_linha(1.6, _ESTILOS_DO_QT[chave], cor_do_texto)
+            opcao(menu, self.tr(nome), estilo["traco"] == chave, {"traco": chave}, amostra)
         menu = self.opacidade.menu()
         menu.clear()
         for o in OPACIDADES:
-            a = menu.addAction(f"{round(o * 100)} %", lambda v=o: self.anotacoes.aplicar_estilo(opacidade=v))
-            a.setCheckable(True)
-            a.setChecked(abs(estilo["opacidade"] - o) < 1e-9)
-        menu = self.fonte.menu()
+            opcao(menu, f"{round(o * 100)} %", abs(estilo["opacidade"] - o) < 1e-9, {"opacidade": o})
+        self._encher_a_fonte(opcao, self.fonte.menu(), estilo)
+        for botao, campo, nomes in ((self.ponta, "ponta", PONTAS), (self.forma, "forma", MARCAS)):
+            menu = botao.menu()
+            menu.clear()
+            for chave, nome in nomes.items():
+                opcao(menu, self.tr(nome), estilo[campo] == chave, {campo: chave})
+
+    def _encher_a_fonte(self, opcao, menu: QMenu, estilo: dict) -> None:
         menu.clear()
-        a = menu.addAction(self.tr("A do tema"), lambda: self.anotacoes.aplicar_estilo(fonte=0.0))
-        a.setCheckable(True)
-        a.setChecked(estilo["fonte"] == 0)
+        opcao(menu, self.tr("A do tema"), estilo["fonte"] == 0, {"fonte": 0.0})
         for f in FONTES:
-            a = menu.addAction(f"{f:g} pt", lambda v=f: self.anotacoes.aplicar_estilo(fonte=v))
-            a.setCheckable(True)
-            a.setChecked(estilo["fonte"] == f)
+            opcao(menu, f"{f:g} pt", estilo["fonte"] == f, {"fonte": f})
         menu.addSeparator()
         for campo, nome in (
             ("negrito", self.tr("Negrito")),
             ("italico", self.tr("Itálico")),
             ("caixa", self.tr("Texto num quadro")),
         ):
-            a = menu.addAction(nome, lambda c=campo, v=not estilo[campo]: self.anotacoes.aplicar_estilo(**{c: v}))
-            a.setCheckable(True)
-            a.setChecked(bool(estilo[campo]))
-        menu = self.ponta.menu()
+            opcao(menu, nome, bool(estilo[campo]), {campo: not estilo[campo]})
+
+    def _encher_a_paleta(self, opcao, menu: QMenu, campo: str, vazio: str, estilo: dict, cor_do_texto: str) -> None:
         menu.clear()
-        for chave, nome in PONTAS.items():
-            a = menu.addAction(self.tr(nome), lambda v=chave: self.anotacoes.aplicar_estilo(ponta=v))
-            a.setCheckable(True)
-            a.setChecked(estilo["ponta"] == chave)
-        menu = self.forma.menu()
-        menu.clear()
-        for chave, nome in MARCAS.items():
-            a = menu.addAction(self.tr(nome), lambda v=chave: self.anotacoes.aplicar_estilo(forma=v))
-            a.setCheckable(True)
-            a.setChecked(estilo["forma"] == chave)
+        opcao(menu, vazio, estilo[campo] == "", {campo: ""}, amostra_de_cor("", cor_do_texto))
+        for cor, nome in CORES_RAPIDAS.items():
+            opcao(menu, self.tr(nome), estilo[campo] == cor, {campo: cor}, amostra_de_cor(cor, cor_do_texto))
+        menu.addSeparator()
+        menu.addAction(self.tr("Outra cor…"), lambda: self._outra_cor(campo, estilo[campo]))
 
     def _encher_os_carimbos(self) -> None:
         menu = self.carimbos.menu()

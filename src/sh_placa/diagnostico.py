@@ -159,7 +159,8 @@ def _resumo_da_pru(e: EstadoDaPlaca) -> str:
     pru = e.pru
     if not pru:
         return "sem a PRU0 no remoteproc"
-    partes = [ESTADOS_DA_PRU.get(pru.get("estado"), str(pru.get("estado") or "estado desconhecido"))]
+    estado = str(pru.get("estado") or "estado desconhecido")
+    partes = [ESTADOS_DA_PRU.get(estado, estado)]
     if pru.get("firmware"):
         partes.append(str(pru["firmware"]))
     if e.protocolo_da_pru is not None:

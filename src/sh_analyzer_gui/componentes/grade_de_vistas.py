@@ -18,7 +18,7 @@ Análise liga os eixos das células (``areas/analise/ligacao_dos_eixos.py``) e g
 from __future__ import annotations
 
 from PySide6.QtCore import QCoreApplication, QEvent, QObject, Qt, QTimer, Signal
-from PySide6.QtGui import QIcon, QPixmap
+from PySide6.QtGui import QIcon, QMouseEvent, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
@@ -189,7 +189,7 @@ class AbasEmGrade(QWidget):
 
     def indexOf(self, widget: QWidget | None) -> int:
         try:
-            return self._widgets.index(widget)
+            return self._widgets.index(widget) if widget is not None else -1
         except ValueError:
             return -1
 
@@ -347,7 +347,7 @@ class AbasEmGrade(QWidget):
             raise ValueError(f"disposição desconhecida: {disposicao!r}")
         atual = self.currentWidget()
         if widgets is None:
-            widgets = self.visiveis() + [w for w in self._widgets if w not in self.visiveis()]
+            widgets = [*self.visiveis(), *(w for w in self._widgets if w not in self.visiveis())]
         n = CELULAS[disposicao]
         escolhidas: list[QWidget | None] = []
         for w in widgets:
@@ -535,6 +535,8 @@ class AbasEmGrade(QWidget):
     def _evento_da_barra(self, evento: QEvent) -> None:
         """A aba solta longe da barra (acima ou abaixo dela) pede uma janela própria (``abaParaFora``)."""
         tipo = evento.type()
+        if not isinstance(evento, QMouseEvent):
+            return
         if tipo == QEvent.Type.MouseButtonPress and evento.button() == Qt.MouseButton.LeftButton:
             i = self._barra.tabAt(evento.position().toPoint())
             self._apertada = (i, self.widget(i)) if i >= 0 else None

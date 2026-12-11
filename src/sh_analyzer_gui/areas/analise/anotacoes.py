@@ -24,9 +24,11 @@ esticados pelo mouse, com o estilo de cada um.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Iterator
+from typing import Any, cast
 
 import numpy as np
 import pyqtgraph as pg
@@ -188,6 +190,15 @@ class EditorNaTela(QPlainTextEdit):
         super().focusOutEvent(evento)
         if not self._feito:
             self.gravar()
+
+
+def _as_coladas(copia: dict) -> Iterator[Anotacao]:
+    """As anotações da área de transferência que se entendem, destravadas e com ids novos."""
+    for i, dados in enumerate(copia["anotacoes"]):
+        if isinstance(dados, dict):
+            dados = {**dados, "id": novo_id()}
+        with contextlib.suppress(AnotacaoInvalida):
+            yield de_dict(dados, f"a anotação {i + 1} colada").com(travada=False)
 
 
 class AnotacoesDaVista(QObject):
@@ -492,6 +503,17 @@ class AnotacoesDaVista(QObject):
     def pode_colar(self) -> bool:
         return copia_da_area_de_transferencia() is not None
 
+    def _que_cabe_aqui(self, a: Anotacao, faixas: list[int]) -> Anotacao | None:
+        """A anotação colada numa faixa que existe e, a medida, num traço dela (``None``: ela só vive com traços)."""
+        if a.faixa not in faixas or self.caixa_da_faixa(a.faixa) is None:
+            a = a.com(faixa=faixas[0] if faixas else 0)
+        if a.tipo != "medida":
+            return a
+        tracos = self.tracos_da_faixa(a.faixa) if self.tracos_da_faixa is not None else []
+        if not tracos:
+            return None
+        return a.com(do_traco=tracos[0].id) if all(t.id != a.do_traco for t in tracos) else a
+
     def colar(self, em_x: float | None = None) -> int:
         """As anotações da área de transferência nesta vista, com ids novos (um passo de desfazer), escolhidas;
         ``em_x``: o começo delas ali (o clique direito). Devolve quantas (0: nada a colar, ou do outro eixo)."""
@@ -505,26 +527,8 @@ class AnotacoesDaVista(QObject):
                 else self.tr("Essas anotações são de uma vista de tempo: o x delas é em segundos")
             )
             return 0
-        lidas = []
-        for i, dados in enumerate(copia["anotacoes"]):
-            if isinstance(dados, dict):
-                dados = {**dados, "id": novo_id()}
-            try:
-                lidas.append(de_dict(dados, f"a anotação {i + 1} colada").com(travada=False))
-            except AnotacaoInvalida:
-                continue
         faixas = [f for f, caixa in self.caixas() if caixa is not None]
-        novas = []
-        for a in lidas:
-            if a.faixa not in faixas or self.caixa_da_faixa(a.faixa) is None:
-                a = a.com(faixa=faixas[0] if faixas else 0)
-            if a.tipo == "medida":
-                tracos = self.tracos_da_faixa(a.faixa) if self.tracos_da_faixa is not None else []
-                if not tracos:
-                    continue  # a medida só vive numa vista de tempo com traços
-                if all(t.id != a.do_traco for t in tracos):
-                    a = a.com(do_traco=tracos[0].id)
-            novas.append(a)
+        novas = [a for lida in _as_coladas(copia) if (a := self._que_cabe_aqui(lida, faixas)) is not None]
         if not novas:
             return 0
         novas = self._no_lugar(novas, em_x)
@@ -552,7 +556,7 @@ class AnotacoesDaVista(QObject):
         return [mover(a, dx, 0.0, self.para_eixo_np, self.do_eixo_np) for a in novas]
 
     def _avisar(self, texto: str) -> None:
-        janela = self.parent().window() if isinstance(self.parent(), QWidget) else None
+        janela = dono.window() if isinstance(dono := self.parent(), QWidget) else None
         self.ultimo_aviso = texto
         if janela is not None:
             from ...componentes.toast import Toast
@@ -744,13 +748,13 @@ class AnotacoesDaVista(QObject):
         """Pede ao caderno de notas uma referência ao trecho ``[x0, x1]`` ou ao ``ponto`` (com a ``janela`` que a vista
         mostrava, para a volta mostrar o mesmo zoom)."""
         caminho = getattr(self.projeto, "caminho", None)
-        comum = dict(
-            vista=self.vista.id,
-            nome=self.vista.nome,
-            faixa=faixa,
-            dominio="f" if self.frequencia else "t",
-            projeto=str(caminho) if caminho else "",
-        )
+        comum: dict[str, Any] = {
+            "vista": self.vista.id,
+            "nome": self.vista.nome,
+            "faixa": faixa,
+            "dominio": "f" if self.frequencia else "t",
+            "projeto": str(caminho) if caminho else "",
+        }
         if ponto is not None:
             j0, j1 = janela or (ponto[0], ponto[0])
             referencia = Referencia(x0=j0, x1=j1, tipo="ponto", px=ponto[0], py=ponto[1], **comum)
@@ -765,7 +769,10 @@ class AnotacoesDaVista(QObject):
             self.referenciar(x0, x1, faixa=a.faixa)
         else:
             caixa = self.caixa_da_faixa(a.faixa)
-            janela = tuple(self.do_eixo(v) for v in caixa.viewRange()[0]) if caixa is not None else None
+            janela = None
+            if caixa is not None:
+                de, ate = caixa.viewRange()[0]
+                janela = (self.do_eixo(de), self.do_eixo(ate))
             self.referenciar(x0, ponto=(x0, y0), faixa=a.faixa, janela=janela)
 
     # ------------------------------------------------------------------ o menu
@@ -788,6 +795,25 @@ class AnotacoesDaVista(QObject):
                 if d < distancia:
                     melhor, distancia = b, d
         return melhor
+
+    def _menu_de_medir(
+        self, titulo: str, tracos: list, trecho: tuple[float, float], y: float, faixa: int, dono: QObject
+    ) -> QMenu:
+        """As medidas do ``trecho`` (uma anotação cada), com um submenu por traço quando há mais de um."""
+        estilo = self.estilo_novo("")
+
+        def medida(chave: str, traco) -> None:
+            a, b = trecho
+            self.por(Anotacao(novo_id(), "medida", a, y, b, faixa=faixa, medida=chave, do_traco=traco.id, **estilo))
+
+        menu = QMenu(titulo, dono if isinstance(dono, QWidget) else None)
+        menu.setObjectName("menu_da_medida")
+        for traco in tracos:
+            onde = menu if len(tracos) == 1 else menu.addMenu(traco.receita.nome)
+            for chave, nome in MEDIDAS.items():
+                onde.addAction(self.tr(nome), lambda _=False, c=chave, t=traco: medida(c, t))
+        self._submenus = getattr(self, "_submenus", [])[-8:] + [menu]  # vivo enquanto o menu vive
+        return menu
 
     def acoes(
         self, caixa, faixa: int, x: float, y: float, regiao: tuple[float, float] | None, parent: QObject | None = None
@@ -848,32 +874,8 @@ class AnotacoesDaVista(QObject):
         )
         tracos = self.tracos_da_faixa(faixa) if self.tracos_da_faixa is not None else []
         if tracos:
-
-            def medida(chave: str, traco) -> None:
-                self.por(
-                    Anotacao(
-                        novo_id(),
-                        "medida",
-                        em_volta[0],
-                        y,
-                        em_volta[1],
-                        faixa=faixa,
-                        medida=chave,
-                        do_traco=traco.id,
-                        **estilo,
-                    )
-                )
-
-            menu_da_medida = QMenu(
-                self.tr("Medir o trecho{}").format(entre), dono if isinstance(dono, QWidget) else None
-            )
-            menu_da_medida.setObjectName("menu_da_medida")
-            for traco in tracos:
-                onde = menu_da_medida if len(tracos) == 1 else menu_da_medida.addMenu(traco.receita.nome)
-                for chave, nome_da_medida in MEDIDAS.items():
-                    onde.addAction(self.tr(nome_da_medida), lambda _=False, c=chave, t=traco: medida(c, t))
-            acoes.append(menu_da_medida.menuAction())
-            self._submenus = getattr(self, "_submenus", [])[-8:] + [menu_da_medida]
+            titulo = self.tr("Medir o trecho{}").format(entre)
+            acoes.append(self._menu_de_medir(titulo, tracos, em_volta, y, faixa, dono).menuAction())
         mais = []
         acao(
             self.tr("Um marcador aqui"),
@@ -937,85 +939,17 @@ class AnotacoesDaVista(QObject):
         nome = alvo.texto or TIPOS[alvo.tipo].lower()
         acoes = []
 
-        def acao(texto: str, funcao, onde=None, marcada: bool | None = None) -> QAction:
+        def acao(texto: str, funcao, marcada: bool | None = None) -> None:
             a = QAction(texto, dono)
             if marcada is not None:
                 a.setCheckable(True)
                 a.setChecked(marcada)
             a.triggered.connect(funcao)
-            (acoes if onde is None else onde).append(a)
-            return a
+            acoes.append(a)
 
-        def no_alvo(**campos):
+        def no_alvo(**campos) -> None:
             self.escolher((alvo.id,))
             self.aplicar_estilo(**campos)
-
-        if alvo.tipo != "desenho":
-            acao(self.tr("Mudar o texto de “{}”…").format(nome), lambda: self._mudar_o_texto(alvo))
-        menu_do_estilo = QMenu(self.tr("Estilo"), dono if isinstance(dono, QWidget) else None)
-        cores = menu_do_estilo.addMenu(self.tr("Cor"))
-        cores.addAction(self.tr("A do tema"), lambda: no_alvo(cor="")).setCheckable(True)
-        for cor, nome_da_cor in CORES_RAPIDAS.items():
-            a = cores.addAction(self.tr(nome_da_cor), lambda c=cor: no_alvo(cor=c))
-            a.setCheckable(True)
-            a.setChecked(alvo.cor == cor)
-        cores.addAction(self.tr("Outra cor…"), lambda: self._outra_cor(alvo, "cor"))
-        if alvo.tipo in ("retangulo", "elipse", "regiao", "marcador") or alvo.caixa:
-            fundo = menu_do_estilo.addMenu(self.tr("Preenchimento"))
-            fundo.addAction(self.tr("Sem preenchimento"), lambda: no_alvo(preenchimento=""))
-            for cor, nome_da_cor in CORES_RAPIDAS.items():
-                a = fundo.addAction(self.tr(nome_da_cor), lambda c=cor: no_alvo(preenchimento=c))
-                a.setCheckable(True)
-                a.setChecked(alvo.preenchimento == cor)
-            fundo.addAction(self.tr("Outra cor…"), lambda: self._outra_cor(alvo, "preenchimento"))
-        espessuras = menu_do_estilo.addMenu(self.tr("Espessura"))
-        for e in ESPESSURAS:
-            a = espessuras.addAction(f"{e:g} px".replace(".", self.separador()), lambda v=e: no_alvo(espessura=v))
-            a.setCheckable(True)
-            a.setChecked(alvo.espessura == e)
-        tracos = menu_do_estilo.addMenu(self.tr("Traço"))
-        for chave, nome_do_traco in TRACOS.items():
-            a = tracos.addAction(self.tr(nome_do_traco), lambda v=chave: no_alvo(traco=v))
-            a.setCheckable(True)
-            a.setChecked(alvo.traco == chave)
-        opacidades = menu_do_estilo.addMenu(self.tr("Opacidade"))
-        for o in OPACIDADES:
-            a = opacidades.addAction(f"{round(o * 100)} %", lambda v=o: no_alvo(opacidade=v))
-            a.setCheckable(True)
-            a.setChecked(alvo.opacidade == o)
-        if alvo.tipo != "desenho":
-            fontes = menu_do_estilo.addMenu(self.tr("Fonte"))
-            fontes.addAction(self.tr("A do tema"), lambda: no_alvo(fonte=0.0))
-            for f in FONTES:
-                a = fontes.addAction(f"{f:g} pt", lambda v=f: no_alvo(fonte=v))
-                a.setCheckable(True)
-                a.setChecked(alvo.fonte == f)
-            fontes.addSeparator()
-            a = fontes.addAction(self.tr("Negrito"), lambda: no_alvo(negrito=not alvo.negrito))
-            a.setCheckable(True)
-            a.setChecked(alvo.negrito)
-            a = fontes.addAction(self.tr("Itálico"), lambda: no_alvo(italico=not alvo.italico))
-            a.setCheckable(True)
-            a.setChecked(alvo.italico)
-            a = fontes.addAction(self.tr("Texto num quadro"), lambda: no_alvo(caixa=not alvo.caixa))
-            a.setCheckable(True)
-            a.setChecked(alvo.caixa)
-        if alvo.tipo == "seta":
-            pontas = menu_do_estilo.addMenu(self.tr("Ponta"))
-            for chave, nome_da_ponta in PONTAS.items():
-                a = pontas.addAction(self.tr(nome_da_ponta), lambda v=chave: no_alvo(ponta=v))
-                a.setCheckable(True)
-                a.setChecked(alvo.ponta == chave)
-        if alvo.tipo == "marcador":
-            formas = menu_do_estilo.addMenu(self.tr("Forma"))
-            for chave, nome_da_forma in MARCAS.items():
-                a = formas.addAction(self.tr(nome_da_forma), lambda v=chave: no_alvo(forma=v))
-                a.setCheckable(True)
-                a.setChecked(alvo.forma == chave)
-        acoes.append(menu_do_estilo.menuAction())
-        self._submenus = getattr(self, "_submenus", [])[-8:] + [menu_do_estilo]
-        if alvo.tipo == "medida":
-            acoes.append(self._menu_da_medida(alvo, dono).menuAction())
 
         def com_alvo(funcao):
             def fazer():
@@ -1024,6 +958,11 @@ class AnotacoesDaVista(QObject):
 
             return fazer
 
+        if alvo.tipo != "desenho":
+            acao(self.tr("Mudar o texto de “{}”…").format(nome), lambda: self._mudar_o_texto(alvo))
+        acoes.append(self._menu_do_estilo(alvo, no_alvo, dono).menuAction())
+        if alvo.tipo == "medida":
+            acoes.append(self._menu_da_medida(alvo, dono).menuAction())
         salvos = carimbos()
         if salvos:
             menu_dos_carimbos = QMenu(self.tr("Aplicar um carimbo"), dono if isinstance(dono, QWidget) else None)
@@ -1039,6 +978,53 @@ class AnotacoesDaVista(QObject):
         acao(self.tr("Referenciar no caderno"), lambda: self.referenciar_anotacao(alvo))
         acao(self.tr("Tirar “{}”").format(nome), lambda: self.tirar(alvo.id))
         return acoes
+
+    def _menu_do_estilo(self, alvo: Anotacao, no_alvo: Callable[..., None], dono) -> QMenu:
+        """O submenu do estilo da anotação, com o que o tipo dela tem; a opção que vale agora vem marcada."""
+        menu = QMenu(self.tr("Estilo"), dono if isinstance(dono, QWidget) else None)
+
+        def opcoes(titulo: str, campo: str, escolhas: Iterable[tuple[str, Any]]) -> QMenu:
+            submenu = menu.addMenu(titulo)
+            for nome, valor in escolhas:
+                a = submenu.addAction(nome, lambda v=valor: no_alvo(**{campo: v}))
+                a.setCheckable(True)
+                a.setChecked(getattr(alvo, campo) == valor)
+            return submenu
+
+        def traduzidas(nomes: dict[str, str]) -> list[tuple[str, str]]:
+            return [(self.tr(nome), chave) for chave, nome in nomes.items()]
+
+        cores = traduzidas(CORES_RAPIDAS)
+        submenu = opcoes(self.tr("Cor"), "cor", [(self.tr("A do tema"), ""), *cores])
+        submenu.addAction(self.tr("Outra cor…"), lambda: self._outra_cor(alvo, "cor"))
+        if alvo.tipo in ("retangulo", "elipse", "regiao", "marcador") or alvo.caixa:
+            vazio = (self.tr("Sem preenchimento"), "")
+            submenu = opcoes(self.tr("Preenchimento"), "preenchimento", [vazio, *cores])
+            submenu.addAction(self.tr("Outra cor…"), lambda: self._outra_cor(alvo, "preenchimento"))
+        separador = self.separador()
+        espessuras = [(f"{e:g} px".replace(".", separador), e) for e in ESPESSURAS]
+        opcoes(self.tr("Espessura"), "espessura", espessuras)
+        opcoes(self.tr("Traço"), "traco", traduzidas(TRACOS))
+        opcoes(self.tr("Opacidade"), "opacidade", [(f"{round(o * 100)} %", o) for o in OPACIDADES])
+        if alvo.tipo != "desenho":
+            tamanhos = [(self.tr("A do tema"), 0.0), *((f"{f:g} pt", f) for f in FONTES)]
+            fontes = opcoes(self.tr("Fonte"), "fonte", tamanhos)
+            fontes.addSeparator()
+            for campo, nome in (
+                ("negrito", self.tr("Negrito")),
+                ("italico", self.tr("Itálico")),
+                ("caixa", self.tr("Texto num quadro")),
+            ):
+                ligado = getattr(alvo, campo)
+                a = fontes.addAction(nome, lambda c=campo, v=not ligado: no_alvo(**{c: v}))
+                a.setCheckable(True)
+                a.setChecked(ligado)
+        if alvo.tipo == "seta":
+            opcoes(self.tr("Ponta"), "ponta", traduzidas(PONTAS))
+        if alvo.tipo == "marcador":
+            opcoes(self.tr("Forma"), "forma", traduzidas(MARCAS))
+        self._submenus = getattr(self, "_submenus", [])[-8:] + [menu]  # vivo enquanto o menu vive
+        return menu
 
     def _menu_da_medida(self, alvo: Anotacao, dono) -> QMenu:
         """O que medir numa anotação de medida (e de que traço, se a faixa tem mais de um)."""
@@ -1066,7 +1052,7 @@ class AnotacoesDaVista(QObject):
 
     def menu(self, caixa, faixa: int, x: float, y: float, regiao, posicao_na_tela, da_vista=()) -> None:
         """O menu do clique direito; ``da_vista``: as ações da vista que vão no fim dele."""
-        menu = QMenu(self.parent())
+        menu = QMenu(cast(QWidget, self.parent()))
         for a in self.acoes(caixa, faixa, x, y, regiao, menu):
             menu.addAction(a)
         if da_vista:
@@ -1094,12 +1080,12 @@ class AnotacoesDaVista(QObject):
             self.aplicar_estilo(**{campo: cor})
 
     def _pedir_cor(self, atual: str) -> str | None:
-        janela = self.parent().window() if isinstance(self.parent(), QWidget) else None
+        janela = dono.window() if isinstance(dono := self.parent(), QWidget) else None
         cor = QColorDialog.getColor(QColor(atual), janela, self.tr("A cor da anotação"))
         return cor.name() if cor.isValid() else None
 
     def _pedir_texto(self, titulo: str, rotulo_: str, texto: str) -> str | None:
-        janela = self.parent().window() if isinstance(self.parent(), QWidget) else None
+        janela = dono.window() if isinstance(dono := self.parent(), QWidget) else None
         valor, ok = QInputDialog.getText(janela, titulo, rotulo_, QLineEdit.EchoMode.Normal, texto)
         return valor if ok else None
 

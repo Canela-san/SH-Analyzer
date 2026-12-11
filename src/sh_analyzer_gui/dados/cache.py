@@ -30,7 +30,7 @@ import tempfile
 import threading
 import time
 from collections import Counter
-from collections.abc import Callable, Generator, Hashable, Iterable
+from collections.abc import Callable, Generator, Hashable, Iterable, Set
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -237,8 +237,9 @@ class CacheDePiramides:
         n = len(amostras) // n_canais
         caminhos = [self.caminho(chave, c) for c in range(n_canais)]
         with self.em_construcao.marcar(caminhos):
-            prontas = [self.abrir(chave, c, n, amostras.dtype) for c in range(n_canais)]
-            if all(p is not None for p in prontas):
+            abertas = (self.abrir(chave, c, n, amostras.dtype) for c in range(n_canais))
+            prontas = [p for p in abertas if p is not None]
+            if len(prontas) == n_canais:
                 if progresso is not None:
                     progresso(1.0)
                 return prontas
@@ -268,7 +269,7 @@ class CacheDePiramides:
     def tamanho_bytes(self) -> int:
         return sum(tamanho for _, tamanho, _ in self._arquivos())
 
-    def limpar(self, manter: set[Path] = frozenset()) -> int:
+    def limpar(self, manter: Set[Path] = frozenset()) -> int:
         """Apaga todas as pirâmides (menos as de ``manter``, abertas, e as em construção); devolve os bytes
         liberados."""
         intocaveis = self._intocaveis(manter)
@@ -278,7 +279,7 @@ class CacheDePiramides:
                 liberados += tamanho
         return liberados
 
-    def aparar(self, manter: set[Path] = frozenset()) -> None:
+    def aparar(self, manter: Set[Path] = frozenset()) -> None:
         """Apaga as pirâmides menos usadas até o total caber no limite (nunca as de ``manter``), e os temporários
         com mais de uma hora (sobras de uma gravação interrompida)."""
         if not self.pasta.is_dir():

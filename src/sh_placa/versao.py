@@ -90,6 +90,6 @@ def _do_pacote(versao_da_placa: str | None, pacote: Path) -> str:
     lista = pacote / ARQUIVO_DOS_COMMITS
     commits = lista.read_text(encoding="utf-8").split() if lista.is_file() else []
     commit = commit_da_versao(versao_da_placa) if versao_da_placa and not versao_da_placa.endswith("-dirty") else None
-    if commit is not None and any(c.startswith(commit) for c in commits):
+    if versao_da_placa and commit is not None and any(c.startswith(commit) for c in commits):
         return versao_da_placa  # o mesmo código, enviado de outro commit
     return versao

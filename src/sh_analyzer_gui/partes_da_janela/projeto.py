@@ -77,8 +77,7 @@ class ProjetoDaJanela:
             return
         nome, modificado = self.projeto.nome, self.projeto.modificado
         self.barra.definir_projeto(nome, modificado)
-        app = QApplication.instance()
-        self.setWindowTitle(f"{nome}[*] — {app.applicationName() or 'SH-Analyzer'}")
+        self.setWindowTitle(f"{nome}[*] — {QApplication.applicationName() or 'SH-Analyzer'}")
         self.setWindowModified(modificado)
         self._atualizar_centro()
 
@@ -158,7 +157,7 @@ class ProjetoDaJanela:
         from ..areas.analise.publicar import DialogoDePublicar
 
         fontes = self.projeto.fontes if self.projeto is not None else ()
-        capturas = [(f.id, f.fonte.captura) for f in fontes if f.fonte is not None]
+        capturas = [(f.id, f.captura) for f in fontes if f.fonte is not None]
         if not capturas:
             Toast.mostrar(self, self.tr("Abra primeiro as capturas que vão para a publicação."), "info")
             return None

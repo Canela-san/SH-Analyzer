@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from functools import lru_cache
+from typing import Any
 
 import shiboken6
 from PySide6.QtCore import QByteArray, QObject, QRect, QRectF, QSize, Qt
@@ -209,7 +210,8 @@ class IconeDoTema(QObject):
         nome_ligado: str | None = None,
     ):
         super().__init__(alvo)
-        self._alvo, self.nome, self.papel, self.papel_ligado, self.tamanho = alvo, nome, papel, papel_ligado, tamanho
+        self._alvo: Any = alvo  # um botão ou uma ação: tem o setIcon
+        self.nome, self.papel, self.papel_ligado, self.tamanho = nome, papel, papel_ligado, tamanho
         self.nome_ligado = nome_ligado
         aparencia().mudou.connect(self._aplicar)
         self._aplicar(aparencia().tema)

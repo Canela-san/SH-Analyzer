@@ -324,8 +324,8 @@ class ConexaoSSH:
             except TimeoutError:
                 desfecho.falha = f"sem resposta em {tempo_limite:g} s"
                 raise ErroDeConexao(f"a placa não respondeu em {tempo_limite:g} s ({descricao or comando})") from None
-            self.concluir(processo, desfecho, descricao)
-        return Resultado(desfecho.codigo, saida, erro, desfecho.duracao_s)
+            codigo = self.concluir(processo, desfecho, descricao)
+        return Resultado(codigo, saida, erro, desfecho.duracao_s)
 
     @contextlib.asynccontextmanager
     async def canal(self, comando: str, descricao: str, *, binario: bool = False):
@@ -370,8 +370,8 @@ class ConexaoSSH:
                 )
             )
 
-    def concluir(self, processo: asyncssh.SSHClientProcess, desfecho: Desfecho, descricao: str) -> None:
-        """O fim de um comando que terminou: o código, ou o sinal. Sem os dois, o canal acabou porque a conexão caiu
+    def concluir(self, processo: asyncssh.SSHClientProcess, desfecho: Desfecho, descricao: str) -> int:
+        """O fim de um comando que terminou: o código, ou o sinal (-1). Sem os dois, o canal acabou porque a conexão caiu
         (o ``communicate`` do asyncssh volta sem erro, com o que chegou até ali)."""
         if processo.exit_status is not None:
             desfecho.codigo = processo.exit_status
@@ -382,6 +382,7 @@ class ConexaoSSH:
             raise ErroDeConexao(
                 f"a conexão com a placa em {self.destino.conta} caiu durante {descricao or 'o comando'}"
             )
+        return desfecho.codigo
 
     # ------------------------------------------------------------------ o enlace
 
@@ -432,7 +433,8 @@ class ConexaoSSH:
         """``(bytes/s, bytes recebidos)`` da placa para cá: zeros do ``head``, contados da chegada do primeiro bloco
         (o comando começando na placa fica de fora) até o fim, ou até ``tempo_max_s`` num enlace lento."""
         descricao = f"medir a vazão (até {bytes_max / 2**20:g} MiB de zeros, da placa para cá)"
-        primeiro_em = ultimo_em = None
+        primeiro_em: float | None = None
+        ultimo_em = 0.0
         recebidos = depois_do_primeiro = 0
         async with self.canal(f"head -c {int(bytes_max)} /dev/zero", descricao, binario=True) as (processo, desfecho):
             while True:
@@ -463,7 +465,12 @@ class ConexaoSSH:
                     desfecho.falha = f"o head não terminou em {TEMPO_DO_ECO_S:g} s"
                     raise ErroDeConexao(f"a placa em {self.destino.conta} não terminou o teste de vazão") from None
                 self.concluir(processo, desfecho, descricao)
-        if desfecho.codigo not in (None, 0) or not depois_do_primeiro or ultimo_em - primeiro_em <= 0:
+        if (
+            desfecho.codigo not in (None, 0)
+            or primeiro_em is None
+            or not depois_do_primeiro
+            or ultimo_em <= primeiro_em
+        ):
             return None, recebidos
         return depois_do_primeiro / (ultimo_em - primeiro_em), recebidos
 

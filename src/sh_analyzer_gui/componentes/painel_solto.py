@@ -24,10 +24,9 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, replace
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QRect, Qt, QTimer, Signal
-from PySide6.QtGui import QAction, QActionGroup, QColor, QLinearGradient, QPainter
+from PySide6.QtGui import QAction, QActionGroup, QColor, QLinearGradient, QMouseEvent, QPainter
 from PySide6.QtWidgets import (
     QAbstractButton,
-    QApplication,
     QBoxLayout,
     QDockWidget,
     QFrame,
@@ -41,6 +40,7 @@ from shiboken6 import isValid
 from ..configuracao import gravar, ler_texto
 from ..tema.aplicar import aparencia
 from ..tema.icones import IconeDoTema
+from ..utilidades_do_qt import aplicacao
 
 MODOS = ("fixo", "por_cima", "recolhe")
 LADOS = ("esquerda", "direita", "baixo")
@@ -72,8 +72,9 @@ class EstadoDoPainel:
     def de_dict(cls, d: object, padrao: EstadoDoPainel) -> EstadoDoPainel:
         if not isinstance(d, dict):
             return padrao
-        modo = d.get("modo") if d.get("modo") in MODOS else padrao.modo
-        lado = d.get("lado") if d.get("lado") in LADOS else padrao.lado
+        modo, lado = d.get("modo"), d.get("lado")
+        modo = modo if modo is not None and modo in MODOS else padrao.modo
+        lado = lado if lado is not None and lado in LADOS else padrao.lado
         tamanho = d.get("tamanho")
         tamanho = int(tamanho) if isinstance(tamanho, int | float) and 0 <= tamanho < 100_000 else padrao.tamanho
         opacidade = d.get("opacidade")
@@ -396,7 +397,7 @@ class PainelFixavel(QObject):
         efeito = self.moldura.graphicsEffect()
         if opacidade >= 1.0:
             if efeito is not None:
-                self.moldura.setGraphicsEffect(None)
+                self.moldura.setGraphicsEffect(None)  # pyright: ignore[reportArgumentType]  # o Qt aceita o nulo
             return
         if not isinstance(efeito, QGraphicsOpacityEffect):
             efeito = QGraphicsOpacityEffect(self.moldura)
@@ -512,6 +513,8 @@ class PainelFixavel(QObject):
 
     def _evento_do_titulo(self, evento: QEvent) -> bool:
         tipo = evento.type()
+        if not isinstance(evento, QMouseEvent):
+            return False
         if tipo == QEvent.Type.MouseButtonDblClick and evento.button() == Qt.MouseButton.LeftButton:
             self.definir_modo("fixo")
             return True
@@ -526,17 +529,20 @@ class PainelFixavel(QObject):
             self._mostrar_guia(self.lado_sob(pos))
             return True
         elif tipo == QEvent.Type.MouseButtonRelease and self._arrasto is not None:
-            pos, arrastou = evento.globalPosition().toPoint(), self._guia is not None
-            self._arrasto = None
-            if self._guia is not None:
-                self._guia.deleteLater()
-                self._guia = None
-            if arrastou:
-                lado = self.lado_sob(pos)
-                if lado != self.lado:
-                    self.definir_lado(lado)
-                return True
+            return self._soltar_o_titulo(evento.globalPosition().toPoint())
         return False
+
+    def _soltar_o_titulo(self, pos: QPoint) -> bool:
+        """O fim do arrasto do título: o painel vai para o lado sob o mouse (``False`` num clique, sem a guia)."""
+        self._arrasto = None
+        if self._guia is None:
+            return False
+        self._guia.deleteLater()
+        self._guia = None
+        lado = self.lado_sob(pos)
+        if lado != self.lado:
+            self.definir_lado(lado)
+        return True
 
     def lado_sob(self, pos_global: QPoint) -> str:
         """O lado da área central mais perto de ``pos_global``, entre os permitidos."""
@@ -564,7 +570,7 @@ class PainelFixavel(QObject):
 
     def _ouvir_cliques_fora(self) -> None:
         """No modo ``recolhe``, com o painel aberto, os cliques do aplicativo passam por aqui."""
-        app = QApplication.instance()
+        app = aplicacao()
         ouvir = self._solto and self._estado.modo == "recolhe" and not self.dock.isHidden()
         if ouvir and not self._ouvindo_cliques:
             app.installEventFilter(self)

@@ -9,6 +9,8 @@ Os botões: travar ou destravar todas, mostrar todas e pôr as escolhidas num gr
 
 from __future__ import annotations
 
+from typing import Any
+
 from PySide6.QtCore import QSignalBlocker, Qt, QTimer
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -142,7 +144,7 @@ class ListaDeAnotacoes(QWidget):
                         fonte.setBold(True)
                         pai.setFont(0, fonte)
                         pai.setExpanded(True)
-                texto = self.dono.texto_de(a).replace("\n", " ")
+                texto = self.dono.texto_de(a).replace("\n", " ") if self.dono is not None else ""
                 nome = TIPOS[a.tipo] + ("  🔒" if a.travada else "")
                 item = QTreeWidgetItem(pai if pai is not None else self.arvore, [nome, texto, self._onde(a)])
                 item.setData(0, PAPEL_ID, a.id)
@@ -188,7 +190,7 @@ class ListaDeAnotacoes(QWidget):
             return
         grupo = item.data(0, PAPEL_GRUPO)
         estado = item.checkState(0)
-        if grupo is None or estado == Qt.CheckState.PartiallyChecked:
+        if grupo is None or estado == Qt.CheckState.PartiallyChecked or self.vista is None or self.dono is None:
             return
         oculta = estado == Qt.CheckState.Unchecked
         novas = [a.com(oculta=oculta) for a in self.vista.anotacoes if a.grupo == grupo and a.oculta != oculta]
@@ -213,9 +215,11 @@ class ListaDeAnotacoes(QWidget):
         with QSignalBlocker(self.arvore):
             for k in range(self.arvore.topLevelItemCount()):
                 topo = self.arvore.topLevelItem(k)
-                for item in [topo] + [topo.child(j) for j in range(topo.childCount())]:
-                    id_ = item.data(0, PAPEL_ID)
-                    if id_ is not None:
+                if topo is None:
+                    continue
+                for item in [topo, *(topo.child(j) for j in range(topo.childCount()))]:
+                    id_ = item.data(0, PAPEL_ID) if item is not None else None
+                    if item is not None and id_ is not None:
                         item.setSelected(id_ in dono.selecionadas)
 
     def _clicou(self, item: QTreeWidgetItem, _coluna: int) -> None:
@@ -235,7 +239,8 @@ class ListaDeAnotacoes(QWidget):
     def ir_para(self, a: Anotacao) -> None:
         """Escolhe a anotação no gráfico e, se ela estiver fora, leva a vista até ela com a mesma largura de agora
         (ou com uma folga em volta, se ela for mais larga que a janela)."""
-        dono, w = self.dono, self.widget
+        dono = self.dono
+        w: Any = self.widget  # a vista de tempo ou a de espectro
         if dono is None:
             return
         dono.escolher([a.id])

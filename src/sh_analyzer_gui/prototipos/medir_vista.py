@@ -33,7 +33,7 @@ def cadeia_do_g1():
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    p = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     p.add_argument(
         "--cadeia",
         action="store_true",
@@ -50,6 +50,7 @@ def main(argv: list[str] | None = None) -> int:
 
     from .. import preferencias
     from ..app import criar_aplicacao
+    from ..areas.analise.vista_tempo import VistaDeTempo
     from ..janela import JanelaPrincipal
     from ..modelo.comandos import MudarTracos
     from . import navegar
@@ -81,8 +82,11 @@ def main(argv: list[str] | None = None) -> int:
     janela.show()
     (fonte,) = janela.controle.abrir_capturas([caminho])
 
-    def vista():
-        return janela.area.widget_da_vista(janela.vista_ativa())
+    def vista() -> VistaDeTempo:
+        ativa = janela.vista_ativa()
+        widget = janela.area.widget_da_vista(ativa) if ativa is not None else None
+        assert isinstance(widget, VistaDeTempo)
+        return widget
 
     def medir():
         if fonte.piramides is None:
@@ -103,7 +107,7 @@ def main(argv: list[str] | None = None) -> int:
         """As materializações dos traços que rodam e as que esperam a vez (rodam uma de cada vez)."""
         v = vista()
         estados = {v.materializacoes.estado_de(t) for t in v.itens} - {None}  # uma por canal e cadeia
-        pendentes = [e for e in estados if e.pronta is None and not e.erro]
+        pendentes = [e for e in estados if e is not None and e.pronta is None and not e.erro]
         na_fila = sum(1 for e in pendentes if e.na_fila)
         return len(pendentes) - na_fila, na_fila
 

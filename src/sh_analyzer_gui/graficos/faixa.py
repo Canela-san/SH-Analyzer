@@ -20,6 +20,7 @@
 from __future__ import annotations
 
 import math
+from typing import Any
 
 import numpy as np
 import pyqtgraph as pg
@@ -198,20 +199,23 @@ class EixoDoTema(pg.AxisItem):
             newRange = ((v0 - c) / k, (v1 - c) / k)
         super().linkedViewChanged(view, newRange)
 
+    def _usar_a_fonte(self, p: QPainter | MedidorDeTexto) -> None:
+        estilo: Any = self.style  # no AxisItem, um dicionário (e não o estilo do widget)
+        if estilo["tickFont"]:
+            p.setFont(estilo["tickFont"])
+
     def paint(self, p: QPainter, opcao, widget) -> None:
         """Desenha direto, sem a ``QPicture`` do PyQtGraph: o eixo do tempo muda a cada quadro do zoom, e gravar a
         figura para tocá-la em seguida dobrava o trabalho. As posições e os textos (``generateDrawSpecs``) ficam
         guardados até o PyQtGraph invalidar o eixo (``self.picture = None``, a cada mudança da faixa)."""
         if self.picture is None:
-            if self.style["tickFont"]:
-                self._medidor.setFont(self.style["tickFont"])
+            self._usar_a_fonte(self._medidor)
             self._especificacoes = self.generateDrawSpecs(self._medidor)
             self.picture = _VALIDO
         especificacoes = getattr(self, "_especificacoes", None)
         if especificacoes is not None:
             p.save()
-            if self.style["tickFont"]:
-                p.setFont(self.style["tickFont"])
+            self._usar_a_fonte(p)
             self.drawPicture(p, *especificacoes)
             p.restore()
 

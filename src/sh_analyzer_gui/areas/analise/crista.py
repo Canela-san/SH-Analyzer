@@ -20,6 +20,7 @@ from shiboken6 import isValid
 from ...componentes.basicos import CampoComUnidade
 from ...componentes.numeros import decimal, formatar_si
 from ...dados import espectros as esp
+from ...graficos.grafico import posicao_da_linha
 from ...tema.aplicar import aparencia
 
 if TYPE_CHECKING:
@@ -127,7 +128,7 @@ class CristaNoMapa(QWidget):
         self.vista._mudar(crista=nova)
 
     def _regiao_arrastada(self) -> None:
-        de, ate = (max(0.0, float(linha.value())) for linha in self.regiao.lines)
+        de, ate = (max(0.0, posicao_da_linha(linha)) for linha in self.regiao.lines)
         de, ate = min(de, ate), max(de, ate)
         if self.opcoes is not None and ate > de:
             self._mudar(faixa_hz=(float(f"{de:.5g}"), float(f"{ate:.5g}")))

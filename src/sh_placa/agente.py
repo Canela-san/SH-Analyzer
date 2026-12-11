@@ -20,8 +20,9 @@ import shlex
 import sys
 import time
 from collections.abc import Callable
+from contextlib import AbstractAsyncContextManager
 from pathlib import Path
-from typing import Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from . import como_python
 from .estado import CapturasDaPlaca, EstadoDaPlaca, LogsDaPlaca, RelogioDaPlaca
@@ -34,6 +35,11 @@ AGENTE = (
     / "agente"
     / "shan_agente.py"
 )
+
+if TYPE_CHECKING:
+    from .conexao import Desfecho, Resultado
+
+    pass
 """O agente que vai para a placa: o do repositório, ou o do ``firmware/`` que vai no aplicativo empacotado."""
 TEMPO_LIMITE_S = 20.0
 PASTA_DO_FIRMWARE = "firmware"
@@ -70,7 +76,11 @@ class Conexao(Protocol):
 
     async def executar(
         self, comando: str, *, entrada: str | None = None, tempo_limite: float = ..., descricao: str = ""
-    ) -> object: ...
+    ) -> Resultado: ...
+
+    def canal(self, comando: str, descricao: str) -> AbstractAsyncContextManager[tuple[Any, Desfecho]]: ...
+
+    def concluir(self, processo: Any, desfecho: Desfecho, descricao: str) -> int: ...
 
 
 class TransporteLocal:
@@ -113,6 +123,7 @@ class TransporteLocal:
             if processo.returncode is None:  # o tempo esgotou ou a chamada foi cancelada
                 processo.kill()
                 await processo.wait()
+        assert processo.returncode is not None  # o communicate esperou o fim
         return processo.returncode, saida.decode("utf-8", "replace"), erro.decode("utf-8", "replace")
 
 

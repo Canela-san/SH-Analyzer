@@ -121,7 +121,8 @@ class Dialogos:
                 caixa.setDefaultButton(botao)
         caixa.setEscapeButton(cancelar)
         caixa.exec()
-        return botoes.get(caixa.clickedButton())
+        clicado = caixa.clickedButton()
+        return next((chave for botao, chave in botoes.items() if botao is clicado), None)
 
 
 class ControleDoProjeto(QObject):
@@ -394,6 +395,7 @@ class ControleDoProjeto(QObject):
                 return None
             caminho = Path(escolhido)
         origem = fonte.origem
+        assert origem is not None  # uma fonte ausente tem a do arquivo de projeto
         try:
             aberta = self._abrir_fonte(Path(caminho), formato=origem.formato, parametros=origem.sem_cabecalho)
         except (ErroSHAN, OSError) as e:
@@ -517,7 +519,7 @@ class ControleDoProjeto(QObject):
             cursores=self.janela.area.cursores_da_vista,
             grades=self.janela.area.grade_da_vista,
             ys=self.janela.area.ys_da_vista,
-            versao_do_aplicativo=QApplication.instance().applicationVersion(),
+            versao_do_aplicativo=QApplication.applicationVersion(),
         )
 
     # ------------------------------------------------------------------ automático

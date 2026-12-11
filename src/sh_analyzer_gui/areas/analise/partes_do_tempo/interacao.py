@@ -8,7 +8,7 @@ Um mixin da ``VistaDeTempo`` (EST-02): os atributos que ele usa e não cria vêm
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
 import pyqtgraph as pg
@@ -19,6 +19,7 @@ from supraharmonicos.api import ErroSHAN, trechos_ruins
 from ....dados.medida_da_anotacao import LIMITE_DE_AMOSTRAS as LIMITE_DA_MEDIDA
 from ....dados.medida_da_anotacao import ValorDaMedida, medir
 from ....graficos.clique import mais_perto
+from ....graficos.faixa import CaixaDaFaixa
 from ....graficos.ferramentas import Leitura, leitura_do_traco
 from ....modelo.comandos import MudarTracos
 from ....modelo.objetos import FonteDoProjeto, Traco
@@ -260,10 +261,11 @@ class InteracaoDaVistaDeTempo:
             self._rotular_faixas()
         item, chip, r = self.itens.get(traco), self.chips.get(traco), traco.receita
         if item is not None:
-            if campos & {"cadeia", "ganho", "offset", "deslocamento_s"} and item.getViewBox() is not None:
+            caixa = item.getViewBox()
+            if caixa is not None and campos & {"cadeia", "ganho", "offset", "deslocamento_s"}:
                 # Uma mudança no traço não mexe na vista: numa faixa em que o usuário só mexeu no tempo, o PyQtGraph
                 # ainda ajustaria o Y sozinho aos dados novos (e, sem zoom nenhum, o tempo também).
-                item.getViewBox().disableAutoRange()
+                caixa.disableAutoRange()
             if "cor" in campos:
                 item.definir_cor(cor_do_traco(r.cor, aparencia().tema)[0])
             if "cadeia" in campos:
@@ -375,7 +377,7 @@ class InteracaoDaVistaDeTempo:
     def _centro_pedido(self: VistaDeTempo, x: float, y: float) -> None:
         """O clique rápido do meio: o traço clicado (ou os selecionados nesta faixa) perde o deslocamento em Y, e o 0
         do eixo Y vai para o meio da faixa. O tempo fica onde está."""
-        caixa = self.sender()
+        caixa = cast(CaixaDaFaixa, self.sender())
         traco = self.traco_em(caixa, x, y)
         alvos = (
             [traco]
@@ -440,6 +442,7 @@ class InteracaoDaVistaDeTempo:
             return False
         self.historico.pop()
         x0, x1 = self.historico[-1]
-        self._faixa_principal().getViewBox().setXRange(x0, x1, padding=0)
+        if (principal := self._faixa_principal()) is not None:
+            principal.getViewBox().setXRange(x0, x1, padding=0)
         self._parada.stop()  # a volta não entra no histórico
         return True

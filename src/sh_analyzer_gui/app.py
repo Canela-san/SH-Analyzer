@@ -11,6 +11,7 @@ import logging
 import sys
 from importlib import metadata, resources
 from pathlib import Path
+from typing import cast
 
 from PySide6.QtCore import QEvent, QLoggingCategory, QObject, QProcess, QTimer
 from PySide6.QtGui import QIcon
@@ -67,7 +68,7 @@ def criar_aplicacao(argv: list[str] | None = None, tema: str = "sistema") -> QAp
     pytest-qt)."""
     if QApplication.instance() is None:
         preferencias.aplicar_escala_salva()  # o Qt só lê a escala antes de criar a aplicação
-    app = QApplication.instance() or QApplication(sys.argv if argv is None else argv)
+    app = cast("QApplication | None", QApplication.instance()) or QApplication(sys.argv if argv is None else argv)
     app.setApplicationName(NOME)
     app.setOrganizationName(ORGANIZACAO)
     app.setApplicationVersion(versao())
@@ -91,7 +92,7 @@ def ligar_coleta_na_thread_da_interface(app: QApplication) -> None:
     if getattr(app, "_coletor_de_lixo", None) is None:
         from pyqtgraph.util.garbage_collector import GarbageCollector
 
-        app._coletor_de_lixo = GarbageCollector(interval=1.0)
+        app._coletor_de_lixo = GarbageCollector(interval=1.0)  # pyright: ignore[reportAttributeAccessIssue]  # vive com ela
 
 
 OPCAO_SAIR_AO_ABRIR = "--sair-ao-abrir"

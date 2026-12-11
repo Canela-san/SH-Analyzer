@@ -42,7 +42,7 @@ def fontes_da_proveniencia(projeto: Projeto) -> dict[str, FonteDaProveniencia]:
         if f.esta_ausente:
             salva, cabecalho = f.origem, {}
         else:
-            cabecalho = api.cabecalho_em_dict(f.fonte.captura)
+            cabecalho = api.cabecalho_em_dict(f.captura)
             try:
                 salva = descrever_fonte(f, f.caminho.parent)
             except OSError:  # o arquivo sumiu depois de aberto
@@ -64,7 +64,7 @@ def descrever_fonte(fonte: FonteDoProjeto, pasta: Path) -> FonteSalva:
         assert fonte.origem is not None  # uma ausente sempre tem a do arquivo
         return replace(fonte.origem, trechos_ruins=fonte.ruins)
     caminho = fonte.fonte.caminho.resolve()
-    captura = fonte.fonte.captura
+    captura = fonte.captura
     pacote, membro = fonte.pacote or ("", "")
     return FonteSalva(
         id=fonte.id,

@@ -4,6 +4,8 @@ das ações do sistema) abrem daqui, sobre a janela."""
 
 from __future__ import annotations
 
+from typing import Any
+
 from PySide6.QtWidgets import QHBoxLayout, QStackedWidget, QVBoxLayout, QWidget
 
 from ....componentes.basicos import Botao, Segmentado
@@ -154,7 +156,7 @@ class Manutencao(QWidget):
         dialogo.open()
         return dialogo
 
-    def confirmar_acao(self, tipo: str, argumento=None) -> DialogoDaAcao | None:
+    def confirmar_acao(self, tipo: str, argumento: Any = None) -> DialogoDaAcao | None:
         """O diálogo de uma ação do sistema (``"gravar_uenv"``, ``"restaurar_uenv"``, ``"reiniciar"``,
         ``"desligar"``): nada roda na placa antes do "sim" nele."""
         from sh_placa import sistema as sh_sistema

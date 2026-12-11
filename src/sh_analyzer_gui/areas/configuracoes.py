@@ -13,6 +13,7 @@ import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import cast
 
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QColor, QFont, QIcon, QKeySequence, QPainter, QPixmap
@@ -192,11 +193,13 @@ class _Formulario:
         opção está fora dele."""
         if self._linhas is None:
             self.grupo()
-        if self._linhas.count():
+        linhas = self._linhas
+        assert linhas is not None  # o do grupo() de cima
+        if linhas.count():
             divisoria = QFrame()
             divisoria.setObjectName("divisoria_de_configuracoes")
             divisoria.setFixedHeight(1)
-            self._linhas.addWidget(divisoria)
+            linhas.addWidget(divisoria)
         linha = _Linha(controle if isinstance(controle, QCheckBox) else None)
         texto = QVBoxLayout()
         texto.setContentsMargins(0, 0, 0, 0)
@@ -228,7 +231,7 @@ class _Formulario:
             if controle is not None:
                 caixa.addWidget(controle, 0, Qt.AlignmentFlag.AlignVCenter)
         caixa.setContentsMargins(16, 12, 16, 12)
-        self._linhas.addWidget(linha)
+        linhas.addWidget(linha)
         return linha
 
     def _botao_do_padrao(self, padrao: _Padrao, titulo: str) -> Botao:
@@ -565,7 +568,7 @@ class DialogoDeConfiguracoes(AparecerEsmaecendo, QDialog):
         # Só no Windows: a escala dele sai um degrau acima da do Linux na mesma tela (escala_da_tela.py).
         self.escala_do_sistema = None
         if no_windows():
-            self.escala_do_sistema = Interruptor()
+            interruptor = self.escala_do_sistema = Interruptor()
             self.escala_do_sistema.setObjectName("seguir_a_escala_do_sistema")
             self.escala_do_sistema.setChecked(preferencias.segue_a_escala_do_sistema())
             self.escala_do_sistema.toggled.connect(self._mudar_seguir_a_escala)
@@ -580,7 +583,7 @@ class DialogoDeConfiguracoes(AparecerEsmaecendo, QDialog):
                 padrao=_Padrao(
                     "seguir_a_escala_do_sistema",
                     lambda: not preferencias.segue_a_escala_do_sistema(),
-                    lambda: self.escala_do_sistema.setChecked(False),
+                    lambda: interruptor.setChecked(False),
                 ),
             )
         self.densidade = Segmentado(
@@ -784,8 +787,9 @@ class DialogoDeConfiguracoes(AparecerEsmaecendo, QDialog):
     def _filtrar_atalhos(self, texto: str) -> None:
         alvo = texto.strip().lower()
         for i in range(self.tabela_de_atalhos.rowCount()):
-            nome = self.tabela_de_atalhos.item(i, 0).text().lower()
-            atalho = self.campos_de_atalho[self.tabela_de_atalhos.item(i, 0).data(Qt.ItemDataRole.UserRole)]
+            celula = cast(QTableWidgetItem, self.tabela_de_atalhos.item(i, 0))
+            nome = celula.text().lower()
+            atalho = self.campos_de_atalho[celula.data(Qt.ItemDataRole.UserRole)]
             self.tabela_de_atalhos.setRowHidden(
                 i, bool(alvo) and alvo not in nome and alvo not in atalho.keySequence().toString().lower()
             )
@@ -1079,7 +1083,7 @@ class DialogoDeConfiguracoes(AparecerEsmaecendo, QDialog):
             padrao.clicked.connect(lambda _=False, n=nome: self._mudar_pasta(n, None))
             self.campos_de_pasta[nome], self.botoes_de_padrao[nome] = campo, padrao
             controles = _lado_a_lado(campo, escolher, padrao)
-            controles.layout().setStretch(0, 1)
+            cast(QHBoxLayout, controles.layout()).setStretch(0, 1)
             formulario.linha(rotulos[nome], controles, dicas[nome], embaixo=True)
             self._mostrar_pasta(nome)
         formulario.fim()

@@ -69,7 +69,7 @@ def destino_sugerido(area, fonte: FonteDoProjeto, plano: api.PlanoDoRecorte, ocu
 
 def captura_da(fonte: FonteDoProjeto) -> api.Captura:
     assert fonte.fonte is not None  # só as abertas chegam aqui
-    return fonte.fonte.captura
+    return fonte.captura
 
 
 @dataclass(frozen=True)

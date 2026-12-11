@@ -158,7 +158,7 @@ def _assentar_as_legendas_livres(mpl) -> None:
     for eixo in mpl.axes:
         legenda = eixo.get_legend()
         centro = getattr(legenda, "_sh_livre", None) if legenda is not None else None
-        if centro is not None:
+        if legenda is not None and centro is not None:
             legenda.set_loc("center")
             legenda.set_bbox_to_anchor(centro, transform=eixo.transAxes)
 
@@ -226,33 +226,42 @@ def _assentar_as_legendas(mpl) -> None:
     passam, fora do inset. O "best" do Matplotlib decidia pelos vértices desenhados, que a redução M4 faz diferentes
     em cada dpi: a PNG e o PDF da mesma figura punham a legenda em cantos diferentes, às vezes em cima do inset (que
     ele não considera)."""
-    colunas, linhas = GRADE_DA_LEGENDA
     for eixo in mpl.axes:
         legenda = eixo.get_legend()
-        if legenda is None or not getattr(legenda, "_sh_melhor", False):
+        if legenda is not None and getattr(legenda, "_sh_melhor", False):
+            legenda.set_loc(_canto_mais_livre(_grade_das_linhas(mpl, eixo), getattr(eixo, "_sh_inset", None)))
+
+
+def _grade_das_linhas(mpl, eixo) -> np.ndarray:
+    """As células por onde passam as linhas do ``eixo`` e do gêmeo dele (o ``twinx`` do espectro)."""
+    colunas, linhas = GRADE_DA_LEGENDA
+    grade = np.zeros((linhas, colunas), dtype=bool)
+    posicao = eixo.get_position().bounds
+    for outro in mpl.axes:
+        if outro.get_position().bounds != posicao:
             continue
-        posicao = eixo.get_position().bounds
-        grade = np.zeros((linhas, colunas), dtype=bool)
-        for outro in mpl.axes:  # o eixo e o gêmeo dele (o twinx do espectro)
-            if outro.get_position().bounds != posicao:
-                continue
-            para_o_eixo = outro.transScale + outro.transLimits
-            for linha in outro.lines:
-                x, y = (np.asarray(v, dtype=float) for v in linha.get_data())
-                if len(x):
-                    grade |= _ocupacao(para_o_eixo.transform(np.column_stack([x, y])), colunas, linhas)
-        inset = getattr(eixo, "_sh_inset", None)
-        largura, altura = CAIXA_DA_LEGENDA
-        melhor, menor = CANTOS_DA_LEGENDA[0][0], None
-        for nome, cx, cy in CANTOS_DA_LEGENDA:
-            x0, y0 = cx - largura * cx, cy - altura * cy
-            c0, c1 = int(x0 * colunas), int(np.ceil((x0 + largura) * colunas))
-            r0, r1 = int(y0 * linhas), int(np.ceil((y0 + altura) * linhas))
-            nota = int(grade[r0:r1, c0:c1].sum())
-            if inset is not None:
-                ix, iy, il, ia = inset
-                if x0 < ix + il and ix < x0 + largura and y0 < iy + ia and iy < y0 + altura:
-                    nota += colunas * linhas
-            if menor is None or nota < menor:
-                melhor, menor = nome, nota
-        legenda.set_loc(melhor)
+        para_o_eixo = outro.transScale + outro.transLimits
+        for linha in outro.lines:
+            x, y = (np.asarray(v, dtype=float) for v in linha.get_data())
+            if len(x):
+                grade |= _ocupacao(para_o_eixo.transform(np.column_stack([x, y])), colunas, linhas)
+    return grade
+
+
+def _canto_mais_livre(grade: np.ndarray, inset: tuple[float, float, float, float] | None) -> str:
+    """O primeiro canto que cobre menos células ocupadas; o que encosta no ``inset`` perde dos outros."""
+    colunas, linhas = GRADE_DA_LEGENDA
+    largura, altura = CAIXA_DA_LEGENDA
+
+    def nota(cx: float, cy: float) -> int:
+        x0, y0 = cx - largura * cx, cy - altura * cy
+        c0, c1 = int(x0 * colunas), int(np.ceil((x0 + largura) * colunas))
+        r0, r1 = int(y0 * linhas), int(np.ceil((y0 + altura) * linhas))
+        cobertas = int(grade[r0:r1, c0:c1].sum())
+        if inset is not None:
+            ix, iy, il, ia = inset
+            if x0 < ix + il and ix < x0 + largura and y0 < iy + ia and iy < y0 + altura:
+                cobertas += colunas * linhas
+        return cobertas
+
+    return min(CANTOS_DA_LEGENDA, key=lambda canto: nota(canto[1], canto[2]))[0]

@@ -4,7 +4,7 @@ as anotações estão em ``dados/desenho/`` (EST-04 do docs/master-plan.md: nenh
 este módulo os reexporta. O Matplotlib é importado dentro das funções que o usam: importar a área das Figuras
 não o carrega (a partida da janela).
 
-A visão geral do desenho, que era o começo deste arquivo, está em ``dados/desenho/__init__.py``."""
+A visão geral do desenho está em ``dados/desenho/__init__.py``."""
 
 from __future__ import annotations
 
@@ -12,12 +12,11 @@ import threading
 import weakref
 from collections import OrderedDict
 from collections.abc import Callable, Mapping
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from supraharmonicos.api import Cancelado
 
-from . import figura as fig
 from .desenho.base import (  # noqa: F401 (reexportados)
     COLUNAS_POR_PIXEL,
     DPI_DO_LEIAUTE,
@@ -40,6 +39,7 @@ from .desenho.eixos import (  # noqa: F401 (reexportados)
     _eixos_das_faixas,
     _eixos_do_plano,
     _eixos_soltos,
+    _folgas,
     _so_os_de_fora,
 )
 from .desenho.espectro import (  # noqa: F401 (reexportados)
@@ -70,6 +70,7 @@ from .desenho.legendas import (  # noqa: F401 (reexportados)
     textos_deslocaveis,
     titulo_do_eixo,
 )
+from .desenho.montagem import Montagem
 from .desenho.pagina import (  # noqa: F401 (reexportados)
     TRAVA_DO_MATPLOTLIB,
     EixosDoPainel,
@@ -159,15 +160,15 @@ def desenhar(
 ) -> PaginaDesenhada:
     """A página desenhada (:func:`_desenhar`). Com o LaTeX de verdade pedido: sem ele instalado, ou com um texto que
     ele recusa, a página sai pelo mathtext, com o aviso (:attr:`PaginaDesenhada.aviso_do_latex`)."""
-    opcoes = dict(
-        dpi=dpi,
-        exato=exato,
-        todos_os_pontos=todos_os_pontos,
-        suavizar=suavizar,
-        progresso=progresso,
-        cancelado=cancelado,
-        pixels_inteiros=pixels_inteiros,
-    )
+    opcoes: dict[str, Any] = {
+        "dpi": dpi,
+        "exato": exato,
+        "todos_os_pontos": todos_os_pontos,
+        "suavizar": suavizar,
+        "progresso": progresso,
+        "cancelado": cancelado,
+        "pixels_inteiros": pixels_inteiros,
+    }
     if not figura.estilo.latex:
         return _desenhar(figura, vistas, dados, latex=False, **opcoes)
     falta = latex_instalado()
@@ -219,8 +220,7 @@ def _desenhar(
     imagens: o Matplotlib truncaria 519,7 px em 519)."""
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure as FiguraDoMatplotlib
-    from matplotlib.text import Text
-    from matplotlib.transforms import Bbox  # sob demanda (EST-04): importar o desenho não carrega o Matplotlib
+    from matplotlib.text import Text  # sob demanda (EST-04): importar o desenho não carrega o Matplotlib
 
     registrar_as_fontes()
     rc = parametros_do_estilo(figura.estilo, latex=latex)
@@ -231,66 +231,14 @@ def _desenhar(
         dpi_do_leiaute = min(dpi, DPI_DO_LEIAUTE)
         tamanho = (figura.largura_mm / 25.4, figura.altura_mm / 25.4)
         if pixels_inteiros:
-            tamanho = tuple((round(polegadas * dpi) + 1e-6) / dpi for polegadas in tamanho)
-        livre = figura.livre
-        mpl = FiguraDoMatplotlib(figsize=tamanho, dpi=dpi_do_leiaute, layout=None if livre else "constrained")
+            tamanho = ((round(tamanho[0] * dpi) + 1e-6) / dpi, (round(tamanho[1] * dpi) + 1e-6) / dpi)
+        mpl = FiguraDoMatplotlib(figsize=tamanho, dpi=dpi_do_leiaute, layout=None if figura.livre else "constrained")
         canvas = FigureCanvasAgg(mpl)
-        grade = None
-        if not livre:
-            vao_x = vao_y = 0.02
-            if figura.vao_mm is not None:
-                vao_x, vao_y = figura.vao_mm / figura.largura_mm, figura.vao_mm / figura.altura_mm
-            mpl.get_layout_engine().set(w_pad=2 / 72, h_pad=2 / 72, wspace=vao_x, hspace=vao_y)
-            grade = mpl.add_gridspec(
-                figura.linhas,
-                figura.colunas,
-                height_ratios=figura.pesos_das_linhas or None,
-                width_ratios=figura.pesos_das_colunas or None,
-            )
-        rotulos = figura.rotulos()
-        primeiro_x: dict[tuple, object] = {}
-        primeiro_y: dict[tuple, object] = {}
-        eixos_x: dict[tuple, list] = {}
-        eixos_y: dict[tuple, list] = {}
-        curvas: list[_Curva] = []
-        eixos_do_painel: dict[str, list] = {}
+        montagem = Montagem(mpl, figura, textos, suavizar)
         for plano in planos:
-            p = plano.painel
-            if grade is None:  # a prancheta: a área dos dados na caixa do painel, sem o leiaute da grade
-                x, y, w, h = fig.caixa_do_painel(figura, p)
-                celula = mpl.add_gridspec(1, 1, left=x, right=x + w, bottom=1.0 - y - h, top=1.0 - y)[0, 0]
-            else:
-                celula = grade[p.linha : p.linha + p.linhas, p.coluna : p.coluna + p.colunas]
-            kx = plano.chave_x if figura.eixos_x_compartilhados and not livre else None
-            ky = plano.chave_y if figura.eixos_y_compartilhados and not livre else None
-            if plano.tipo == "tempo":
-                eixos = _eixos_das_faixas(mpl, celula, len(plano.faixas), primeiro_x.get(kx), primeiro_y.get(ky))
-                curvas += _desenhar_o_tempo(eixos, plano, figura, textos, suavizar)
-            elif plano.tipo == "generico":
-                eixos = _eixos_soltos(mpl, celula, len(plano.generico.eixos))
-                _desenhar_o_generico(eixos, plano, figura)
-            else:
-                eixos = [mpl.add_subplot(celula, sharex=primeiro_x.get(kx), sharey=primeiro_y.get(ky))]
-                if plano.tipo == "espectro":
-                    curvas += _desenhar_o_espectro(eixos[0], plano, figura, textos, suavizar)
-                elif plano.tipo == "imagem":
-                    _desenhar_a_imagem(eixos[0], p, textos)
-                else:
-                    _aviso_no_eixo(eixos[0], textos[plano.tipo])
-            if kx is not None:
-                primeiro_x.setdefault(kx, eixos[-1])
-                eixos_x.setdefault(kx, []).append((p.linha + p.linhas, eixos[-1]))
-            if ky is not None:
-                primeiro_y.setdefault(ky, eixos[0])
-                eixos_y.setdefault(ky, []).append((p.coluna, eixos[0]))
-            if rotulos[p.id]:
-                eixos[0].set_title(_seguro(rotulos[p.id]))
-            if p.titulo:
-                eixos[0].set_title(_seguro(p.titulo), loc="center")
-            _estilizar_os_textos(eixos, p)
-            _grade_secundaria(eixos, figura.estilo)
-            eixos_do_painel[p.id] = eixos
-        _so_os_de_fora(eixos_x, eixos_y)
+            montagem.por(plano)
+        montagem.terminar()
+        curvas, eixos_do_painel = montagem.curvas, montagem.eixos_do_painel
         primeiros = eixos_do_painel[planos[0].painel.id] if planos else []
         if figura.legenda_unica and primeiros:
             _legenda_unica(mpl, figura, [eixos_do_painel[pl.painel.id] for pl in planos])
@@ -298,7 +246,7 @@ def _desenhar(
             _textos_livres(primeiros[0], figura)
         _assentar_as_legendas_livres(mpl)
         if latex:
-            for texto in mpl.findobj(lambda a: isinstance(a, Text)):
+            for texto in (t for t in mpl.findobj(Text) if isinstance(t, Text)):
                 texto.set_text(para_o_latex(texto.get_text()))
         # A segunda passada: com o leiaute feito, cada curva reduzida nas colunas dos pixels do eixo dela, no dpi
         # de saída.
@@ -311,18 +259,7 @@ def _desenhar(
         # não se mexe por eles.
         for plano in planos:
             _deslocar_os_textos(mpl, eixos_do_painel[plano.painel.id], plano.painel)
-        renderizador = canvas.get_renderer()
-        escala = dpi / dpi_do_leiaute
-        altura = mpl.bbox.height
-        caixas = {}
-        for id_, eixos in eixos_do_painel.items():
-            uniao = Bbox.union([e.get_tightbbox(renderizador) for e in eixos])
-            caixas[id_] = (
-                uniao.x0 * escala,
-                (altura - uniao.y1) * escala,
-                uniao.x1 * escala,
-                (altura - uniao.y0) * escala,
-            )
+        caixas = _as_caixas(canvas, eixos_do_painel, dpi / dpi_do_leiaute)
         mpl.set_dpi(dpi)
         leitura = _Leitura(curvas, exato=exato, todos=todos_os_pontos, progresso=progresso, cancelado=cancelado)
         for curva in curvas:
@@ -353,6 +290,18 @@ Mudar o estilo, um texto ou a legenda não lê as amostras de novo; o zoom, o ta
 
 
 _TRAVA_DAS_REDUZIDAS = threading.Lock()
+
+
+def _as_caixas(canvas, eixos_do_painel: Mapping[str, list], escala: float) -> dict[str, tuple]:
+    """A caixa de cada painel, com os textos dos eixos, em pixels do dpi de saída (o y de cima para baixo)."""
+    from matplotlib.transforms import Bbox
+
+    renderizador, altura = canvas.get_renderer(), canvas.figure.bbox.height
+    caixas = {}
+    for id_, eixos in eixos_do_painel.items():
+        b = Bbox.union([e.get_tightbbox(renderizador) for e in eixos])
+        caixas[id_] = (b.x0 * escala, (altura - b.y1) * escala, b.x1 * escala, (altura - b.y0) * escala)
+    return caixas
 
 
 def _reduzir(curva: _Curva, *, exato: bool, todos: bool, ler: Callable[[int], None] | None = None) -> None:

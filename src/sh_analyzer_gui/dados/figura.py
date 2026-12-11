@@ -620,12 +620,12 @@ class Figura:
     id: str
     nome: str
     modelo: str = "ieee_1"
-    altura_mm: float | None = None  # None: a do modelo
+    altura_mm: float = None  # pyright: ignore[reportAssignmentType]  # sem ela, a do modelo (_aplicar_a_pagina)
     linhas: int = 1
     colunas: int = 1
     paineis: tuple[Painel, ...] = ()
     idioma: str = "pt-BR"
-    estilo: Estilo | None = None  # None: o do modelo
+    estilo: Estilo = None  # pyright: ignore[reportAssignmentType]  # sem ele, o do modelo (_aplicar_a_pagina)
     eixos_x_compartilhados: bool = False  # na mesma coluna
     eixos_y_compartilhados: bool = False  # na mesma linha
     mantida: ExportacaoMantida | None = None  # o arquivo exportado de novo a cada mudança
@@ -1170,12 +1170,12 @@ def de_dict(dados, onde: str, vista_de_dict: Callable[[Any, str], VistaSalva]) -
         _texto(d, "id", onde),
         _texto(d, "nome", onde),
         id_do_modelo,
-        d.get("altura_mm"),
+        d.get("altura_mm"),  # pyright: ignore[reportArgumentType]  # None: a do modelo
         d.get("linhas", 1),
         d.get("colunas", 1),
         tuple(paineis),
         _texto(d, "idioma", onde, "pt-BR"),
-        estilo,
+        estilo,  # pyright: ignore[reportArgumentType]  # None: o do modelo
         x,
         y,
         mantida,
@@ -1209,7 +1209,8 @@ def _inset_de_dict(dados, onde: str) -> Inset | None:
     d = _objeto(dados, f"o inset de {onde}")
     if set(d) - set(_CAMPOS_DO_INSET) or "limites_x" not in d:
         raise FiguraInvalida(f"o inset de {onde} é inválido (campos: {', '.join(sorted(d))})")
-    return Inset(**{k: tuple(v) if isinstance(v, list) else v for k, v in d.items()})
+    campos: dict[str, Any] = {k: tuple(v) if isinstance(v, list) else v for k, v in d.items()}
+    return Inset(**campos)
 
 
 # ------------------------------------------------------------------ os modelos de figura (5.4)

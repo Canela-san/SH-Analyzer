@@ -153,8 +153,7 @@ class JanelaPrincipal(
 
     def __init__(self) -> None:
         super().__init__()
-        app = QApplication.instance()
-        self.setWindowTitle(app.applicationName() or "SH-Analyzer")
+        self.setWindowTitle(QApplication.applicationName() or "SH-Analyzer")
         self.resize(*TAMANHO_INICIAL)
         self.setMinimumSize(*TAMANHO_MINIMO)
         # A Análise numa QMainWindow própria, com os painéis dela: as outras áreas ocupam a janela inteira.
@@ -295,7 +294,7 @@ class JanelaPrincipal(
             self.pilula_dos_passos,
             self.vistas,
             self._abrir_os_primeiros_passos,
-            ao_pedir_o_tour=lambda: self.iniciar_tour(),
+            ao_pedir_o_tour=self._fazer_o_tour,
         )
         self.painel_projeto.adicionar_no_pe(self.primeiros_passos)
         if not primeiros_passos_vistos():

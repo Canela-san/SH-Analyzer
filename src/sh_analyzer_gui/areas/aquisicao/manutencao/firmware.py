@@ -398,7 +398,7 @@ class PaginaDoFirmware(QWidget):
         plano, f = m.plano, m.firmware
         rodando = m.atualizacao is not None and m.atualizacao.rodando
         self.ler_de_novo.setEnabled(not m.lendo and not rodando)
-        if plano is None:
+        if plano is None or f is None:
             self.subtitulo.setText(
                 traduzir("Lendo o firmware da placa…")
                 if m.lendo
@@ -516,7 +516,7 @@ class PaginaDoFirmware(QWidget):
         )
         self.cartao_da_atualizacao.setVisible(bool(visivel))
         self.atualizar()
-        if not visivel:
+        if a is None or not visivel:
             return
         self.titulo_da_atualizacao.setText(traduzir(a.titulo))
         estados = a.tarefa.estados() if a.tarefa is not None else {}

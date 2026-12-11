@@ -306,4 +306,5 @@ def _aplicar_a_paleta(plano: _Plano, figura: Figura) -> None:
     tracos = [s.traco for f in plano.faixas for s in f.series] + [s.traco for s in plano.espectros + plano.direita]
     tracos = list(dict.fromkeys(tracos))
     paleta = figura.estilo.paleta
-    plano.paleta = {t: cor_da_paleta(paleta, k, len(tracos)) for k, t in enumerate(tracos)} if paleta else {}
+    cores = ((t, cor_da_paleta(paleta, k, len(tracos))) for k, t in enumerate(tracos)) if paleta else ()
+    plano.paleta = {t: cor for t, cor in cores if cor is not None}

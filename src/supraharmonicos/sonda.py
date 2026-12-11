@@ -275,60 +275,11 @@ def carregar_perfil_sonda(caminho: Path) -> PerfilSonda:
 
     faixa_freq_valida_hz, desvios = None, None
     if tipo == "resposta_frequencia":
-        pontos = dados.get("pontos", [])
-        if len(pontos) < 2:
-            raise ErroSHAN(
-                f"perfil '{caminho}' é do tipo 'resposta_frequencia' "
-                f"mas tem só {len(pontos)} ponto(s) de calibração -- são "
-                f"necessários pelo menos 2 para interpolar."
-            )
-        try:
-            freqs = np.array([float(p["freq_hz"]) for p in pontos], dtype=np.float64)
-            ganhos = np.array([float(p["ganho"]) for p in pontos], dtype=np.float64)
-        except (KeyError, TypeError, ValueError) as e:
-            raise ErroSHAN(f"ponto de calibração inválido em '{caminho}' ({e}).")
-        # json.load aceita NaN/Infinity (extensão não padrão do módulo json do
-        # Python): "nan <= 0" é False, então sem esta checagem um ganho NaN
-        # passava pelas validações abaixo e só estourava dentro do SciPy, com
-        # um traceback de ValueError em vez de uma mensagem clara.
-        if not (np.all(np.isfinite(freqs)) and np.all(np.isfinite(ganhos))):
-            raise ErroSHAN(
-                f"'freq_hz'/'ganho' em '{caminho}' precisam ser números finitos (encontrado NaN ou infinito)."
-            )
-        if np.any(freqs <= 0):
-            raise ErroSHAN(
-                f"'freq_hz' em '{caminho}' precisa ser positivo em todo ponto (DC não é calibrável por interpolação log-frequência)."
-            )
-        if np.any(ganhos <= 0):
-            raise ErroSHAN(f"'ganho' em '{caminho}' precisa ser positivo em todo ponto.")
-        if len(set(freqs.tolist())) != len(freqs):
-            raise ErroSHAN(
-                f"'freq_hz' repetida em algum ponto de '{caminho}' -- cada frequência deve aparecer uma única vez."
-            )
-        desvios = np.array([_fracao(p.get("desvio_pct")) or 0.0 for p in pontos], dtype=np.float64)
-        faixa_bruta = dados.get("faixa_freq_valida_hz")
-        if faixa_bruta is not None:
-            try:
-                faixa_freq_valida_hz = (float(faixa_bruta[0]), float(faixa_bruta[1]))
-            except (TypeError, ValueError, IndexError, KeyError):
-                raise ErroSHAN(f"'faixa_freq_valida_hz' em '{caminho}' precisa ser uma lista [min_hz, max_hz].")
-            if not (
-                np.isfinite(faixa_freq_valida_hz[0])
-                and np.isfinite(faixa_freq_valida_hz[1])
-                and 0 < faixa_freq_valida_hz[0] < faixa_freq_valida_hz[1]
-            ):
-                raise ErroSHAN(f"'faixa_freq_valida_hz' em '{caminho}' precisa ter 0 < min < max (valores finitos).")
+        freqs, ganhos, desvios = _ler_os_pontos(caminho, dados.get("pontos", []))
+        faixa_freq_valida_hz = _ler_a_faixa_valida(caminho, dados.get("faixa_freq_valida_hz"))
     else:  # "ganho_fixo"
-        if "ganho" not in dados:
-            raise ErroSHAN(f"perfil '{caminho}' do tipo 'ganho_fixo' precisa do campo 'ganho'.")
-        try:
-            ganho_unico = float(dados["ganho"])
-        except (TypeError, ValueError) as e:
-            raise ErroSHAN(f"'ganho' inválido em '{caminho}' ({e}).")
-        if not np.isfinite(ganho_unico) or ganho_unico <= 0:
-            raise ErroSHAN(f"'ganho' em '{caminho}' precisa ser um número finito e positivo.")
         freqs = np.array([1.0])  # não usado para ganho_fixo -- só para uma assinatura uniforme do construtor
-        ganhos = np.array([ganho_unico])
+        ganhos = np.array([_ler_o_ganho_fixo(caminho, dados)])
 
     calibracao_adc = dados.get("calibracao_adc")
     if not isinstance(calibracao_adc, dict):
@@ -351,6 +302,62 @@ def carregar_perfil_sonda(caminho: Path) -> PerfilSonda:
     )
     perfil.texto_json = texto
     return perfil
+
+
+def _ler_os_pontos(caminho: Path, pontos) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """As frequências, os ganhos e os desvios (fração) dos pontos de um perfil ``resposta_frequencia``."""
+    if len(pontos) < 2:
+        raise ErroSHAN(
+            f"perfil '{caminho}' é do tipo 'resposta_frequencia' "
+            f"mas tem só {len(pontos)} ponto(s) de calibração -- são "
+            f"necessários pelo menos 2 para interpolar."
+        )
+    try:
+        freqs = np.array([float(p["freq_hz"]) for p in pontos], dtype=np.float64)
+        ganhos = np.array([float(p["ganho"]) for p in pontos], dtype=np.float64)
+    except (KeyError, TypeError, ValueError) as e:
+        raise ErroSHAN(f"ponto de calibração inválido em '{caminho}' ({e}).")
+    # json.load aceita NaN/Infinity (extensão não padrão do módulo json do
+    # Python): "nan <= 0" é False, então sem esta checagem um ganho NaN
+    # passava pelas validações abaixo e só estourava dentro do SciPy, com
+    # um traceback de ValueError em vez de uma mensagem clara.
+    if not (np.all(np.isfinite(freqs)) and np.all(np.isfinite(ganhos))):
+        raise ErroSHAN(f"'freq_hz'/'ganho' em '{caminho}' precisam ser números finitos (encontrado NaN ou infinito).")
+    if np.any(freqs <= 0):
+        raise ErroSHAN(
+            f"'freq_hz' em '{caminho}' precisa ser positivo em todo ponto (DC não é calibrável por interpolação log-frequência)."
+        )
+    if np.any(ganhos <= 0):
+        raise ErroSHAN(f"'ganho' em '{caminho}' precisa ser positivo em todo ponto.")
+    if len(set(freqs.tolist())) != len(freqs):
+        raise ErroSHAN(
+            f"'freq_hz' repetida em algum ponto de '{caminho}' -- cada frequência deve aparecer uma única vez."
+        )
+    return freqs, ganhos, np.array([_fracao(p.get("desvio_pct")) or 0.0 for p in pontos], dtype=np.float64)
+
+
+def _ler_a_faixa_valida(caminho: Path, bruta) -> tuple[float, float] | None:
+    if bruta is None:
+        return None
+    try:
+        minima, maxima = float(bruta[0]), float(bruta[1])
+    except (TypeError, ValueError, IndexError, KeyError):
+        raise ErroSHAN(f"'faixa_freq_valida_hz' em '{caminho}' precisa ser uma lista [min_hz, max_hz].")
+    if not (np.isfinite(minima) and np.isfinite(maxima) and 0 < minima < maxima):
+        raise ErroSHAN(f"'faixa_freq_valida_hz' em '{caminho}' precisa ter 0 < min < max (valores finitos).")
+    return minima, maxima
+
+
+def _ler_o_ganho_fixo(caminho: Path, dados: dict) -> float:
+    if "ganho" not in dados:
+        raise ErroSHAN(f"perfil '{caminho}' do tipo 'ganho_fixo' precisa do campo 'ganho'.")
+    try:
+        ganho = float(dados["ganho"])
+    except (TypeError, ValueError) as e:
+        raise ErroSHAN(f"'ganho' inválido em '{caminho}' ({e}).")
+    if not np.isfinite(ganho) or ganho <= 0:
+        raise ErroSHAN(f"'ganho' em '{caminho}' precisa ser um número finito e positivo.")
+    return ganho
 
 
 def _fracao(pct) -> float | None:

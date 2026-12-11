@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 from .. import preferencias
 from ..areas.analise.vista_base import VistaBase
 from ..componentes.caderno_de_notas import CadernoDeNotas
-from ..componentes.painel import TituloDoPainel
+from ..componentes.painel import PainelComTitulo, TituloDoPainel
 from ..componentes.toast import Toast
 from ..dados.notas import Referencia
 from ..servicos.notas import central
@@ -56,7 +56,7 @@ class CadernoDaJanela:
             (self.projeto.caminho, self.projeto.nome) if self.projeto is not None else (None, "")
         )
         self.caderno.gravado.connect(lambda _p: self.area.citacoes_mudaram())
-        self.dock_caderno = QDockWidget(self.tr("Caderno"), self)
+        self.dock_caderno = PainelComTitulo(self.tr("Caderno"), self)
         self.dock_caderno.setObjectName("caderno")
         self.dock_caderno.setFeatures(QDockWidget.DockWidgetFeature.DockWidgetClosable)
         self.dock_caderno.setAllowedAreas(Qt.DockWidgetArea.RightDockWidgetArea)
@@ -101,7 +101,7 @@ class CadernoDaJanela:
         """A referência ao que a vista à frente da Análise mostra (o tempo ou a frequência)."""
         vista, w = self._widget_ativo()
         anotacoes = getattr(w, "anotacoes", None)
-        if anotacoes is None:
+        if vista is None or anotacoes is None:
             return None
         caixas = anotacoes.caixas()
         if not caixas:
@@ -121,7 +121,7 @@ class CadernoDaJanela:
 
     def _imagem_da_vista_ativa(self: JanelaPrincipal):
         vista, w = self._widget_ativo()
-        if w is None:
+        if vista is None or w is None:
             return None
         grafico = w.widget_da_imagem() if isinstance(w, VistaBase) else w
         return grafico.grab(), f"{vista.nome}, {time.strftime('%H:%M')}"
@@ -157,7 +157,7 @@ class CadernoDaJanela:
             return False
         self.mostrar_area(AREA_ANALISE)
         self.area.ativar_vista(vista)
-        w = self.area.widget_da_vista(vista)
+        w: Any = self.area.widget_da_vista(vista)  # a de tempo, a de espectro ou outra
         if w is None:
             return False
         x0, x1 = referencia.x0, referencia.x1

@@ -20,7 +20,14 @@ from typing import cast
 import numpy as np
 
 from .analise_razao import executar_razao
-from .ancora_perfil import ajustar_a_ancora, curva_ancorada, pontos_combinados, relatar_ancora
+from .ancora_perfil import (
+    AjusteAncora,
+    ajustar_a_ancora,
+    curva_ancorada,
+    pontos_combinados,
+    relatar_ancora,
+    resumo_da_ancora,
+)
 from .cabecalho import ler_cabecalho
 from .calibracao_sonda import PontoPerfil, resumir_resposta
 from .constantes import GRANDEZA_CORRENTE
@@ -49,7 +56,7 @@ from .fase_quadrada import (
     medir_quadrada,
 )
 from .osciloscopio import ler_forma_de_onda
-from .perfil_complexo import ler_perfil_complexo
+from .perfil_complexo import PerfilComplexo, ler_perfil_complexo
 from .registro import configurar_logging_cli
 from .sonda import carregar_perfil_sonda
 
@@ -819,158 +826,181 @@ def main(argv: list[str] | None = None) -> int:
         f0, q = _analisar_modelo(args.modelo_inicial)
         if args.canal_referencia is not None:
             executar_razao(args, _RE_F1_NA_DESCRICAO, (f0, q, math.inf))
-            return 0
-        so_com_referencia = [
-            nome
-            for nome, valor in (
-                ("--atraso-entre-canais-us", args.atraso_entre_canais_us),
-                ("--diafonia", args.diafonia),
-                ("--separadas", args.separadas),
-                ("--perfil-referencia", args.perfil_referencia),
-                ("--ganho-referencia", args.ganho_referencia),
-                ("--resistencia", args.resistencia),
-                ("--shunt", args.shunt),
-                ("--ganho", args.ganho),
-            )
-            if valor is not None
-        ]
-        if args.espiras != 1:
-            so_com_referencia.append("--espiras")
-        if so_com_referencia:
-            raise ErroUso(f"{', '.join(so_com_referencia)} só vale(m) com --canal-referencia (o modo de dois canais).")
-        if args.ancora_ate is not None and args.ancora is None:
-            raise ErroUso("--ancora-ate só vale com --ancora.")
-        if args.saida_perfil is not None and args.perfil_base is None and args.ancora is None:
-            raise ErroUso(
-                "--saida-perfil precisa de --perfil-base (a calibração do ADC e o --ganho vêm dele), ou de --ancora."
-            )
-        entradas, caminhos, rotulos, faixas, grandezas = [], [], [], set(), set()
-        for caminho in args.arquivos:
-            sinal, fs, dica, rotulo, faixa, grandeza = ler_quadrada(caminho, args)
-            entradas.append((sinal, fs, dica, rotulo))
-            caminhos.append(caminho)
-            rotulos.append(rotulo)
-            faixas.add(faixa)
-            grandezas.add(grandeza)
-        if len(faixas) > 1:
-            raise ErroUso(
-                f"as capturas são de faixas diferentes do ADC ({', '.join(f'{f:g} V' for f in sorted(faixas))}): "
-                "a resposta do ADS8688 pode depender da faixa; analise cada faixa separadamente."
-            )
-        if GRANDEZA_CORRENTE in grandezas:
-            _avisar_da_corrente(args.entrada is not None)
-        referencias = None
-        if args.entrada:
-            limite = max(FRACAO_DA_NYQUIST * fs / 2 for _, fs, _, _ in entradas)
-            referencias = medir_entradas(
-                args.entrada, args, limite if args.freq_max is None else min(args.freq_max, limite)
-            )
-        # 1ª passada com o modelo de partida; a 2ª, com o ajustado (desenrolar a fase, prever o aliasing e o duty)
-        medidas = _medir_todas(entradas, f0, q, math.inf, args)
-        casadas = None
-        if referencias is not None:
-            casadas = casar_entradas(caminhos, medidas, referencias)
-            medidas = [dividir_pela_entrada(r, e, f0, q, math.inf, c.name) for r, (c, e) in zip(medidas, casadas)]
-        conjunto = ajustar_segunda_ordem(medidas, f0_inicial=f0, q_inicial=q)
-        medidas = _medir_todas(entradas, conjunto.f0_hz, conjunto.q, math.inf, args, casadas)
-        piso = _piso_das_variantes(medidas)
-        if piso > args.piso_sistematico and not args.piso_fixo:
-            log.info(
-                f"As variantes de amplitude/offset mostram um piso de ~{piso:.3f} LSB por harmônico, acima do "
-                f"--piso-sistematico ({args.piso_sistematico:g}): a análise usa {piso:.3f} (--piso-fixo mantém o dado)."
-            )
-            args.piso_sistematico = piso
-            medidas = _medir_todas(entradas, conjunto.f0_hz, conjunto.q, math.inf, args, casadas)
-        polo = math.inf
-        if args.polo != "nao":
-            sem = ajustar_segunda_ordem(medidas, f0_inicial=conjunto.f0_hz, q_inicial=conjunto.q)
-            com = ajustar_segunda_ordem(medidas, f0_inicial=conjunto.f0_hz, q_inicial=conjunto.q, com_polo=True)
-            if _escolher_polo(sem, com, args.polo):
-                # a 3ª passada, com o polo: a previsão das razões do duty e do aliasing nos harmônicos altos muda
-                conjunto, polo = com, com.polo_hz
-                medidas = _medir_todas(entradas, conjunto.f0_hz, conjunto.q, polo, args, casadas)
-        com_polo = math.isfinite(polo)
-        ajustes = [
-            ajustar_segunda_ordem(
-                medidas,
-                usar_mag,
-                usar_fase,
-                conjunto.f0_hz,
-                conjunto.q,
-                com_polo,
-                polo if com_polo else POLO_INICIAL_HZ,
-            )
-            for usar_mag, usar_fase in ((True, True), (True, False), (False, True))
-        ]
-        _relatar(caminhos, rotulos, medidas, ajustes)
-        melhor = ajustes[0]
-        f0, q, polo = melhor.f0_hz, melhor.q, melhor.polo_hz
-        absolutos = costurar(medidas, f0, q, polo)
-        combinada = combinar_em_grade(absolutos, f0, q, args.por_decada, polo)
-        _relatar_coerencia(absolutos, combinada, f0, q, polo, args.por_decada, args.piso_sistematico)
-        ancora = ajuste_ancora = None
-        if args.ancora is not None:
-            ancora = ler_perfil_complexo(args.ancora)
-            ajuste_ancora = ajustar_a_ancora(combinada, ancora, args.ancora_ate)
-            relatar_ancora(ancora.id, ajuste_ancora)
-        if args.passa_alta:
-            _conferir_passa_alta(medidas, melhor, ajuste_ancora)
-        if args.csv is not None:
-            _gravar_csv(args.csv, caminhos, medidas, f0, q, polo)
-            _gravar_csv_grade(args.csv.with_name(args.csv.stem + "_grade.csv"), combinada)
-        if args.plot is not None:
-            gerar_grafico_bode(absolutos, combinada, rotulos, f0, q, args.plot, polo)
-        if args.saida_perfil is not None and ancora is not None:
-            assert ajuste_ancora is not None  # vem junto com a âncora
-            ate = args.ancora_ate if args.ancora_ate is not None else float(ancora.freq_hz[-1])
-            ancorada = curva_ancorada(combinada, ajuste_ancora)
-            ident = args.id or args.saida_perfil.stem
-            perfil = montar_perfil_com_fase(
-                ancora.dados, ancorada, medidas, caminhos, melhor, 1.0, ident, next(iter(faixas))
-            )
-            perfil["pontos"] = pontos_combinados(ancorada, ancora, ate)
-            perfil["faixa_freq_valida_hz"] = [perfil["pontos"][0]["freq_hz"], perfil["pontos"][-1]["freq_hz"]]
-            perfil["calibracao_adc"]["n_pontos"] = len(perfil["pontos"])
-            perfil["calibracao_adc"]["modo_referencia"] = (
-                f"ondas quadradas num canal, ancoradas no perfil '{ancora.id}' (K e o atraso) até {ate / 1e3:.1f} kHz"
-            )
-            perfil["resposta_fase"]["k_baixa_frequencia"] = round(math.exp(ajuste_ancora.ln_k), 6)
-            perfil["resposta_fase"]["ganho"] = (
-                f"o da âncora '{ancora.id}' até {ate / 1e3:.1f} kHz; acima, o da curva vezes K"
-            )
-            perfil["resposta_fase"]["fase"] = (
-                f"a da âncora '{ancora.id}' até {ate / 1e3:.1f} kHz; acima, a da curva com o atraso que a âncora fixou"
-            )
-            perfil["resposta_fase"]["ancora"] = {
-                "perfil": ancora.id,
-                "ate_hz": round(ate, 1),
-                "k": round(math.exp(ajuste_ancora.ln_k), 6),
-                "atraso_s": float(f"{ajuste_ancora.atraso_s:.6g}"),
-                "residuo_db": round(ajuste_ancora.residuo_db, 4),
-                "residuo_graus": round(ajuste_ancora.residuo_graus, 4),
-                "faixas_em_comum": ajuste_ancora.n_pontos,
-            }
-            gravar_perfil_validado(perfil, args.saida_perfil, len(perfil["pontos"]))
-        elif args.saida_perfil is not None:
-            perfil_base = cast(Path, args.perfil_base)  # sem a âncora, o --saida-perfil pede o --perfil-base
-            base = json.loads(perfil_base.read_text(encoding="utf-8"))
-            carregar_perfil_sonda(perfil_base)  # valida o base
-            k = args.ganho_baixa_frequencia
-            if k is None:
-                baixos = [p["ganho"] for p in base.get("pontos", []) if p["freq_hz"] < 1000]
-                if not baixos:
-                    raise ErroUso("o perfil base não tem pontos abaixo de 1 kHz: passe --ganho-baixa-frequencia.")
-                k = float(np.median(baixos))
-                log.info(
-                    f"K (ganho em baixa frequência) = {k:.5f}: a mediana de {len(baixos)} ponto(s) do perfil base "
-                    "abaixo de 1 kHz."
-                )
-            ident = args.id or args.saida_perfil.stem
-            perfil = montar_perfil_com_fase(base, combinada, medidas, caminhos, melhor, k, ident, next(iter(faixas)))
-            gravar_perfil_validado(perfil, args.saida_perfil, len(perfil["pontos"]))
+        else:
+            _validar_um_canal(args)
+            _executar_um_canal(args, f0, q)
     except ErroUso as e:
         parser.error(str(e))
     except ErroSHAN as e:
         log.error(str(e))
         return 1
     return 0
+
+
+def _validar_um_canal(args: argparse.Namespace) -> None:
+    so_com_referencia = [
+        nome
+        for nome, valor in (
+            ("--atraso-entre-canais-us", args.atraso_entre_canais_us),
+            ("--diafonia", args.diafonia),
+            ("--separadas", args.separadas),
+            ("--perfil-referencia", args.perfil_referencia),
+            ("--ganho-referencia", args.ganho_referencia),
+            ("--resistencia", args.resistencia),
+            ("--shunt", args.shunt),
+            ("--ganho", args.ganho),
+        )
+        if valor is not None
+    ]
+    if args.espiras != 1:
+        so_com_referencia.append("--espiras")
+    if so_com_referencia:
+        raise ErroUso(f"{', '.join(so_com_referencia)} só vale(m) com --canal-referencia (o modo de dois canais).")
+    if args.ancora_ate is not None and args.ancora is None:
+        raise ErroUso("--ancora-ate só vale com --ancora.")
+    if args.saida_perfil is not None and args.perfil_base is None and args.ancora is None:
+        raise ErroUso(
+            "--saida-perfil precisa de --perfil-base (a calibração do ADC e o --ganho vêm dele), ou de --ancora."
+        )
+
+
+def _executar_um_canal(args: argparse.Namespace, f0: float, q: float) -> None:
+    """O modo de um canal inteiro: mede, ajusta o modelo, relata, costura, ancora e grava."""
+    entradas, rotulos, faixas, grandezas = [], [], set(), set()
+    caminhos = list(args.arquivos)
+    for caminho in caminhos:
+        sinal, fs, dica, rotulo, faixa, grandeza = ler_quadrada(caminho, args)
+        entradas.append((sinal, fs, dica, rotulo))
+        rotulos.append(rotulo)
+        faixas.add(faixa)
+        grandezas.add(grandeza)
+    if len(faixas) > 1:
+        raise ErroUso(
+            f"as capturas são de faixas diferentes do ADC ({', '.join(f'{f:g} V' for f in sorted(faixas))}): "
+            "a resposta do ADS8688 pode depender da faixa; analise cada faixa separadamente."
+        )
+    if GRANDEZA_CORRENTE in grandezas:
+        _avisar_da_corrente(args.entrada is not None)
+    medidas, ajustes = _medir_e_ajustar(args, entradas, caminhos, f0, q)
+    _relatar(caminhos, rotulos, medidas, ajustes)
+    melhor = ajustes[0]
+    f0, q, polo = melhor.f0_hz, melhor.q, melhor.polo_hz
+    absolutos = costurar(medidas, f0, q, polo)
+    combinada = combinar_em_grade(absolutos, f0, q, args.por_decada, polo)
+    _relatar_coerencia(absolutos, combinada, f0, q, polo, args.por_decada, args.piso_sistematico)
+    ancora = ajuste_ancora = None
+    if args.ancora is not None:
+        ancora = ler_perfil_complexo(args.ancora)
+        ajuste_ancora = ajustar_a_ancora(combinada, ancora, args.ancora_ate)
+        relatar_ancora(ancora.id, ajuste_ancora)
+    if args.passa_alta:
+        _conferir_passa_alta(medidas, melhor, ajuste_ancora)
+    if args.csv is not None:
+        _gravar_csv(args.csv, caminhos, medidas, f0, q, polo)
+        _gravar_csv_grade(args.csv.with_name(args.csv.stem + "_grade.csv"), combinada)
+    if args.plot is not None:
+        gerar_grafico_bode(absolutos, combinada, rotulos, f0, q, args.plot, polo)
+    if args.saida_perfil is not None:
+        comum = (medidas, caminhos, melhor, args.id or args.saida_perfil.stem, next(iter(faixas)))
+        if ancora is not None and ajuste_ancora is not None:
+            perfil = _perfil_ancorado(combinada, ancora, ajuste_ancora, args.ancora_ate, *comum)
+        else:  # sem a âncora, o --saida-perfil pede o --perfil-base
+            perfil = _perfil_do_base(combinada, cast(Path, args.perfil_base), args.ganho_baixa_frequencia, *comum)
+        gravar_perfil_validado(perfil, args.saida_perfil, len(perfil["pontos"]))
+
+
+def _medir_e_ajustar(
+    args: argparse.Namespace, entradas: list, caminhos: list[Path], f0: float, q: float
+) -> tuple[list[RespostaQuadrada], list[AjusteFase]]:
+    """As medidas de cada captura e os ajustes do modelo (com tudo, só a magnitude e só a fase). São duas ou três
+    passadas: a 1ª com o modelo de partida, a 2ª com o ajustado (desenrolar a fase, prever o aliasing e o duty) e a 3ª
+    com o polo, se ele entra."""
+    referencias = None
+    if args.entrada:
+        limite = max(FRACAO_DA_NYQUIST * fs / 2 for _, fs, _, _ in entradas)
+        referencias = medir_entradas(
+            args.entrada, args, limite if args.freq_max is None else min(args.freq_max, limite)
+        )
+    medidas = _medir_todas(entradas, f0, q, math.inf, args)
+    casadas = None
+    if referencias is not None:
+        casadas = casar_entradas(caminhos, medidas, referencias)
+        medidas = [dividir_pela_entrada(r, e, f0, q, math.inf, c.name) for r, (c, e) in zip(medidas, casadas)]
+    conjunto = ajustar_segunda_ordem(medidas, f0_inicial=f0, q_inicial=q)
+    medidas = _medir_todas(entradas, conjunto.f0_hz, conjunto.q, math.inf, args, casadas)
+    piso = _piso_das_variantes(medidas)
+    if piso > args.piso_sistematico and not args.piso_fixo:
+        log.info(
+            f"As variantes de amplitude/offset mostram um piso de ~{piso:.3f} LSB por harmônico, acima do "
+            f"--piso-sistematico ({args.piso_sistematico:g}): a análise usa {piso:.3f} (--piso-fixo mantém o dado)."
+        )
+        args.piso_sistematico = piso
+        medidas = _medir_todas(entradas, conjunto.f0_hz, conjunto.q, math.inf, args, casadas)
+    polo = math.inf
+    if args.polo != "nao":
+        sem = ajustar_segunda_ordem(medidas, f0_inicial=conjunto.f0_hz, q_inicial=conjunto.q)
+        com = ajustar_segunda_ordem(medidas, f0_inicial=conjunto.f0_hz, q_inicial=conjunto.q, com_polo=True)
+        if _escolher_polo(sem, com, args.polo):
+            # com o polo, a previsão das razões do duty e do aliasing nos harmônicos altos muda
+            conjunto, polo = com, com.polo_hz
+            medidas = _medir_todas(entradas, conjunto.f0_hz, conjunto.q, polo, args, casadas)
+    com_polo = math.isfinite(polo)
+    partida = (conjunto.f0_hz, conjunto.q, com_polo, polo if com_polo else POLO_INICIAL_HZ)
+    quais = ((True, True), (True, False), (False, True))  # a magnitude e a fase
+    return medidas, [ajustar_segunda_ordem(medidas, mag, fase, *partida) for mag, fase in quais]
+
+
+def _perfil_ancorado(
+    combinada: RespostaCombinada,
+    ancora: PerfilComplexo,
+    ajuste: AjusteAncora,
+    ate_hz: float | None,
+    medidas: list[RespostaQuadrada],
+    caminhos: list[Path],
+    melhor: AjusteFase,
+    ident: str,
+    faixa: float | None,
+) -> dict:
+    """O perfil com os pontos da âncora até ``ate_hz`` e, acima, os da curva vezes K, com o atraso que ela fixou."""
+    ate = ate_hz if ate_hz is not None else float(ancora.freq_hz[-1])
+    ancorada = curva_ancorada(combinada, ajuste)
+    perfil = montar_perfil_com_fase(ancora.dados, ancorada, medidas, caminhos, melhor, 1.0, ident, faixa)
+    perfil["pontos"] = pontos_combinados(ancorada, ancora, ate)
+    perfil["faixa_freq_valida_hz"] = [perfil["pontos"][0]["freq_hz"], perfil["pontos"][-1]["freq_hz"]]
+    perfil["calibracao_adc"]["n_pontos"] = len(perfil["pontos"])
+    perfil["calibracao_adc"]["modo_referencia"] = (
+        f"ondas quadradas num canal, ancoradas no perfil '{ancora.id}' (K e o atraso) até {ate / 1e3:.1f} kHz"
+    )
+    fase = perfil["resposta_fase"]
+    fase["k_baixa_frequencia"] = round(math.exp(ajuste.ln_k), 6)
+    fase["ganho"] = f"o da âncora '{ancora.id}' até {ate / 1e3:.1f} kHz; acima, o da curva vezes K"
+    fase["fase"] = (
+        f"a da âncora '{ancora.id}' até {ate / 1e3:.1f} kHz; acima, a da curva com o atraso que a âncora fixou"
+    )
+    fase["ancora"] = resumo_da_ancora(ancora.id, ate, ajuste)
+    return perfil
+
+
+def _perfil_do_base(
+    combinada: RespostaCombinada,
+    perfil_base: Path,
+    k: float | None,
+    medidas: list[RespostaQuadrada],
+    caminhos: list[Path],
+    melhor: AjusteFase,
+    ident: str,
+    faixa: float | None,
+) -> dict:
+    """O perfil com a calibração do ``perfil_base`` e o ganho em baixa frequência ``k`` (``None``: a mediana dos pontos
+    dele abaixo de 1 kHz)."""
+    base = json.loads(perfil_base.read_text(encoding="utf-8"))
+    carregar_perfil_sonda(perfil_base)  # valida o base
+    if k is None:
+        baixos = [p["ganho"] for p in base.get("pontos", []) if p["freq_hz"] < 1000]
+        if not baixos:
+            raise ErroUso("o perfil base não tem pontos abaixo de 1 kHz: passe --ganho-baixa-frequencia.")
+        k = float(np.median(baixos))
+        log.info(
+            f"K (ganho em baixa frequência) = {k:.5f}: a mediana de {len(baixos)} ponto(s) do perfil base abaixo de 1 kHz."
+        )
+    return montar_perfil_com_fase(base, combinada, medidas, caminhos, melhor, k, ident, faixa)

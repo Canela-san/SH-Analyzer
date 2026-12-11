@@ -41,11 +41,11 @@ def _eixos_do_plano(plano: _Plano, figura: Figura, textos: dict) -> EixosDoPaine
             plano.janela,
             "Hz",
             textos["frequencia"],
-            plano.limites_y,
+            plano.y,
             plano.rotulo_y,
             textos["nivel"],
             log=plano.log,
-            por_faixa=((0, plano.limites_y, plano.rotulo_y, textos["nivel"]),),
+            por_faixa=((0, plano.y, plano.rotulo_y, textos["nivel"]),),
         )
     return None
 
@@ -69,6 +69,15 @@ def _eixos_soltos(mpl, celula, n: int) -> list:
         return [mpl.add_subplot(celula)]
     sub = celula.subgridspec(n, 1, hspace=0.08)
     return [mpl.add_subplot(sub[i, 0]) for i in range(n)]
+
+
+def _folgas(mpl, vao_x: float, vao_y: float) -> None:
+    """O vão entre os painéis de uma figura com o leiaute "constrained" (em fração da página)."""
+    from matplotlib.layout_engine import ConstrainedLayoutEngine
+
+    leiaute = mpl.get_layout_engine()
+    assert isinstance(leiaute, ConstrainedLayoutEngine)
+    leiaute.set(w_pad=2 / 72, h_pad=2 / 72, wspace=vao_x, hspace=vao_y)
 
 
 def _extremos(e, eixo: str) -> tuple[float, float] | None:

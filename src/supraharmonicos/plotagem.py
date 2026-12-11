@@ -7,6 +7,7 @@ Depende de: ``constantes``, ``sinal_em_blocos``."""
 
 import logging
 from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -153,15 +154,86 @@ def plotar_multicanal(
     'max_pontos': None (padrão) desenha todas as amostras; um número, a envoltória mín/máx com esse tanto de pontos
     por canal (--simplificar, --max-pontos)."""
     canais = list(tensoes_por_canal.keys())
-    n_canais = len(canais)
-    tem_espectro = infos_espectro is not None
-    if grandeza_por_canal is None:
-        grandeza_por_canal = {c: GRANDEZA_TENSAO for c in canais}
-
     n = len(tensoes_por_canal[canais[0]])
-    if idx_fim_arquivo is None:
-        idx_fim_arquivo = idx_inicio_arquivo + n
     fator_tempo, rotulo_tempo = escolher_unidade_tempo(n / fs_efetiva)
+    _avisar_dos_pontos(n, max_pontos)
+    pagina = _PaginaDoPlot(
+        sinais=tensoes_por_canal,
+        canais=canais,
+        fs=fs_efetiva,
+        fator_tempo=fator_tempo,
+        rotulo_tempo=rotulo_tempo,
+        espectros=infos_espectro,
+        trecho=f"{idx_inicio_arquivo}..{idx_inicio_arquivo + n if idx_fim_arquivo is None else idx_fim_arquivo}",
+        titulo=titulo_arquivo,
+        rotulo_espectro_y=rotulo_espectro_y,
+        limite_inferior_db=limite_inferior_db,
+        grandezas={c: GRANDEZA_TENSAO for c in canais} if grandeza_por_canal is None else grandeza_por_canal,
+        max_pontos=max_pontos,
+        cores=plt.rcParams["axes.prop_cycle"].by_key()["color"],
+    )
+    juntos = len(canais) == 1 or layout == "sobrepostos"
+    fig = _plotar_juntos(pagina) if juntos else _plotar_separados(pagina)
+    if caminho_saida is not None:
+        fig.savefig(caminho_saida, dpi=150)
+        log.info(f"Gráfico salvo em '{caminho_saida}'.")
+    else:
+        plt.show()
+    plt.close(
+        fig
+    )  # o pyplot guarda toda figura aberta: sem isto, quem chama várias vezes (notebook, testes) acumula memória
+
+
+ESTILO_DO_METODO = {"ciclo": "-", "welch": "--"}
+
+
+@dataclass(frozen=True)
+class _PaginaDoPlot:
+    """O que os dois leiautes de :func:`plotar_multicanal` desenham."""
+
+    sinais: Mapping[int, Sinal]
+    canais: list[int]
+    fs: float
+    fator_tempo: float
+    rotulo_tempo: str
+    espectros: dict | None
+    trecho: str
+    titulo: str
+    rotulo_espectro_y: str
+    limite_inferior_db: float | None
+    grandezas: dict[int, int]
+    max_pontos: int | None
+    cores: list[str]
+
+    def cor(self, i: int) -> str:
+        return self.cores[i % len(self.cores)]
+
+    def forma_de_onda(self, ax, canal: int, **estilo) -> None:
+        desenhar_forma_de_onda(
+            ax, self.sinais[canal], self.fs, self.fator_tempo, self.max_pontos, linewidth=1.0, **estilo
+        )
+
+    def janela_do_ciclo(self, ax, info: dict, cor: str, rotulo: str) -> None:
+        """A sombra, na forma de onda, do trecho que o espectro de ciclo usou."""
+        comeco, fim = (info[k] / self.fs * self.fator_tempo for k in ("idx_inicio_local", "idx_fim_local"))
+        ax.axvspan(comeco, fim, color=cor, alpha=0.20, label=rotulo)
+
+    def eixo_do_tempo(self, ax, canais: list[int], titulo: str) -> None:
+        ax.set_title(titulo)
+        ax.set_xlabel(self.rotulo_tempo)
+        ax.set_ylabel(rotulo_eixo_grandeza(canais, self.grandezas))
+        ax.grid(True, alpha=0.4)
+
+    def eixo_do_espectro(self, ax) -> None:
+        ax.set_xlabel("Frequência (Hz)")
+        ax.set_ylabel(self.rotulo_espectro_y)
+        ax.grid(True, which="both", ls="-", alpha=0.4)
+        ax.set_xlim(0, (self.fs / 2.0) * 1.10)
+        if self.limite_inferior_db is not None:
+            ax.set_ylim(bottom=self.limite_inferior_db)
+
+
+def _avisar_dos_pontos(n: int, max_pontos: int | None) -> None:
     if max_pontos is not None and n > max_pontos:
         log.info(
             f"Forma de onda: {n} amostras por canal desenhadas como envoltória mín/máx de {max_pontos} pontos "
@@ -174,166 +246,96 @@ def plotar_multicanal(
             f"--simplificar desenha a envoltória mín/máx (rápida, nenhum pico some)."
         )
 
-    cores = plt.rcParams["axes.prop_cycle"].by_key()["color"]
-    usar_eixo_unico = (n_canais == 1) or (layout == "sobrepostos")
-    estilo_metodo = {"ciclo": "-", "welch": "--"}
 
-    if usar_eixo_unico:
-        if tem_espectro:
-            fig, (ax_tempo, ax_espectro) = plt.subplots(2, 1, figsize=(10, 8))
+def _curvas_do_espectro(ax, metodos: dict, cor: str, rotulos: dict[str, str | None]) -> None:
+    for metodo, info in metodos.items():
+        ax.plot(
+            info["freqs"],
+            info["amplitude_db"],
+            color=cor,
+            linewidth=1.2,
+            linestyle=ESTILO_DO_METODO[metodo],
+            label=rotulos[metodo],
+        )
+
+
+def _plotar_juntos(p: _PaginaDoPlot):
+    """Um canal só, ou todos sobrepostos: a forma de onda em cima e, com os espectros, eles embaixo."""
+    um = len(p.canais) == 1
+    if p.espectros is None:
+        fig, ax_tempo = plt.subplots(figsize=(10, 5))
+        ax_espectro = None
+    else:
+        fig, (ax_tempo, ax_espectro) = plt.subplots(2, 1, figsize=(10, 8))
+    for i, canal in enumerate(p.canais):
+        p.forma_de_onda(ax_tempo, canal, color="tab:green" if um else p.cor(i), label=None if um else f"Canal {canal}")
+    titulo = f"Forma de onda -- amostras {p.trecho} de '{p.titulo}'"
+    p.eixo_do_tempo(ax_tempo, p.canais, titulo if um else f"{titulo} (canais {p.canais}, sobrepostos)")
+    if p.espectros is not None and ax_espectro is not None:
+        _sombras_dos_ciclos(ax_tempo, p, p.espectros)
+        _espectros_juntos(ax_espectro, p, p.espectros)
+    plt.tight_layout()
+    return fig
+
+
+def _sombras_dos_ciclos(ax, p: _PaginaDoPlot, espectros: dict) -> None:
+    um = len(p.canais) == 1
+    com_ciclo = [(i, c, espectros[c]["ciclo"]) for i, c in enumerate(p.canais) if espectros[c].get("ciclo") is not None]
+    for i, canal, info in com_ciclo:
+        rotulo = f"Janela do ciclo ({info['n_ciclos']} ciclo(s))" if um else f"Janela ciclo canal {canal}"
+        p.janela_do_ciclo(ax, info, "tab:orange" if um else p.cor(i), rotulo)
+    if com_ciclo:
+        ax.legend(loc="upper right", fontsize=9 if um else 8)
+
+
+def _espectros_juntos(ax, p: _PaginaDoPlot, espectros: dict) -> None:
+    um, primeiro = len(p.canais) == 1, espectros[p.canais[0]]
+    for i, canal in enumerate(p.canais):
+        metodos = espectros[canal]
+        if um:
+            rotulos = {m: m if len(metodos) > 1 else None for m in metodos}
         else:
-            fig, ax_tempo = plt.subplots(figsize=(10, 5))
-            ax_espectro = None
-
-        for i, canal in enumerate(canais):
-            cor_tempo = "tab:green" if n_canais == 1 else cores[i % len(cores)]
-            rotulo = None if n_canais == 1 else f"Canal {canal}"
-            desenhar_forma_de_onda(
-                ax_tempo,
-                tensoes_por_canal[canal],
-                fs_efetiva,
-                fator_tempo,
-                max_pontos,
-                color=cor_tempo,
-                linewidth=1.0,
-                label=rotulo,
-            )
-
-        titulo_base = f"Forma de onda -- amostras {idx_inicio_arquivo}..{idx_fim_arquivo} de '{titulo_arquivo}'"
-        ax_tempo.set_title(titulo_base if n_canais == 1 else f"{titulo_base} (canais {canais}, sobrepostos)")
-        ax_tempo.set_xlabel(rotulo_tempo)
-        ax_tempo.set_ylabel(rotulo_eixo_grandeza(canais, grandeza_por_canal))
-        ax_tempo.grid(True, alpha=0.4)
-
-        if tem_espectro:
-            houve_sombra = False
-            for i, canal in enumerate(canais):
-                info_ciclo = infos_espectro[canal].get("ciclo")
-                if info_ciclo is None:
-                    continue
-                cor_sombra = "tab:orange" if n_canais == 1 else cores[i % len(cores)]
-                ini_janela = info_ciclo["idx_inicio_local"] / fs_efetiva * fator_tempo
-                fim_janela = info_ciclo["idx_fim_local"] / fs_efetiva * fator_tempo
-                rotulo_sombra = (
-                    f"Janela do ciclo ({info_ciclo['n_ciclos']} ciclo(s))"
-                    if n_canais == 1
-                    else f"Janela ciclo canal {canal}"
-                )
-                ax_tempo.axvspan(ini_janela, fim_janela, color=cor_sombra, alpha=0.20, label=rotulo_sombra)
-                houve_sombra = True
-            if houve_sombra:
-                ax_tempo.legend(loc="upper right", fontsize=9 if n_canais == 1 else 8)
-
-            assert ax_espectro is not None  # com o espectro, o segundo eixo existe
-            for i, canal in enumerate(canais):
-                metodos_canal = infos_espectro[canal]
-                for metodo, info in metodos_canal.items():
-                    cor_linha = "tab:blue" if n_canais == 1 else cores[i % len(cores)]
-                    if n_canais == 1:
-                        rotulo_linha = metodo if len(metodos_canal) > 1 else None
-                    else:
-                        rotulo_linha = f"Canal {canal} ({metodo})"
-                    ax_espectro.plot(
-                        info["freqs"],
-                        info["amplitude_db"],
-                        color=cor_linha,
-                        linewidth=1.2,
-                        linestyle=estilo_metodo[metodo],
-                        label=rotulo_linha,
-                    )
-
-            metodos_canal0 = infos_espectro[canais[0]]
-            if n_canais == 1 and len(metodos_canal0) == 1:
-                metodo_unico, info_unico = next(iter(metodos_canal0.items()))
-                if metodo_unico == "ciclo":
-                    ax_espectro.set_title(
-                        f"Espectro (ciclo) -- f0 = {info_unico['f0']:.3f} Hz | "
-                        f"{info_unico['n_ciclos']} ciclo(s) | janela: {info_unico['janela']}"
-                    )
-                else:
-                    ax_espectro.set_title(
-                        f"Espectro (Welch) -- {info_unico['n_segmentos']} segmento(s) médios | "
-                        f"janela: {info_unico['janela']}"
-                    )
-            else:
-                ax_espectro.set_title(f"Espectro -- canais {canais}")
-                ax_espectro.legend(loc="upper right", fontsize=8)
-
-            ax_espectro.set_xlabel("Frequência (Hz)")
-            ax_espectro.set_ylabel(rotulo_espectro_y)
-            ax_espectro.grid(True, which="both", ls="-", alpha=0.4)
-            ax_espectro.set_xlim(0, (fs_efetiva / 2.0) * 1.10)
-            if limite_inferior_db is not None:
-                ax_espectro.set_ylim(bottom=limite_inferior_db)
-
-        plt.tight_layout()
-
+            rotulos = {m: f"Canal {canal} ({m})" for m in metodos}
+        _curvas_do_espectro(ax, metodos, "tab:blue" if um else p.cor(i), rotulos)
+    if um and len(primeiro) == 1:
+        metodo, info = next(iter(primeiro.items()))
+        if metodo == "ciclo":
+            detalhe = f"(ciclo) -- f0 = {info['f0']:.3f} Hz | {info['n_ciclos']} ciclo(s)"
+        else:
+            detalhe = f"(Welch) -- {info['n_segmentos']} segmento(s) médios"
+        ax.set_title(f"Espectro {detalhe} | janela: {info['janela']}")
     else:
-        n_colunas = 2 if tem_espectro else 1
-        fig, eixos = plt.subplots(n_canais, n_colunas, figsize=(6.5 * n_colunas, 3.2 * n_canais), squeeze=False)
+        ax.set_title(f"Espectro -- canais {p.canais}")
+        ax.legend(loc="upper right", fontsize=8)
+    p.eixo_do_espectro(ax)
 
-        for i, canal in enumerate(canais):
-            cor = cores[i % len(cores)]
-            ax_tempo = eixos[i, 0]
-            desenhar_forma_de_onda(
-                ax_tempo, tensoes_por_canal[canal], fs_efetiva, fator_tempo, max_pontos, color=cor, linewidth=1.0
-            )
-            ax_tempo.set_title(f"Canal {canal} -- amostras brutas {idx_inicio_arquivo}..{idx_fim_arquivo}")
-            ax_tempo.set_xlabel(rotulo_tempo)
-            ax_tempo.set_ylabel(rotulo_eixo_grandeza([canal], grandeza_por_canal))
-            ax_tempo.grid(True, alpha=0.4)
 
-            if tem_espectro:
-                metodos_canal = infos_espectro[canal]
-                ax_espectro = eixos[i, 1]
+def _plotar_separados(p: _PaginaDoPlot):
+    """Uma linha por canal: a forma de onda e, ao lado, os espectros dele."""
+    n_colunas = 1 if p.espectros is None else 2
+    tamanho = (6.5 * n_colunas, 3.2 * len(p.canais))
+    fig, eixos = plt.subplots(len(p.canais), n_colunas, figsize=tamanho, squeeze=False)
+    for i, canal in enumerate(p.canais):
+        p.forma_de_onda(eixos[i, 0], canal, color=p.cor(i))
+        p.eixo_do_tempo(eixos[i, 0], [canal], f"Canal {canal} -- amostras brutas {p.trecho}")
+        if p.espectros is not None:
+            _espectro_do_canal(eixos[i, 0], eixos[i, 1], p, canal, p.espectros[canal], p.cor(i))
+    fig.suptitle(f"'{p.titulo}' -- canais {p.canais} (separados)")
+    plt.tight_layout(rect=(0, 0, 1, 0.97))
+    return fig
 
-                info_ciclo = metodos_canal.get("ciclo")
-                if info_ciclo is not None:
-                    ini_janela = info_ciclo["idx_inicio_local"] / fs_efetiva * fator_tempo
-                    fim_janela = info_ciclo["idx_fim_local"] / fs_efetiva * fator_tempo
-                    ax_tempo.axvspan(
-                        ini_janela,
-                        fim_janela,
-                        color=cor,
-                        alpha=0.20,
-                        label=f"Janela do ciclo ({info_ciclo['n_ciclos']} ciclo(s))",
-                    )
-                    ax_tempo.legend(loc="upper right", fontsize=8)
 
-                for metodo, info in metodos_canal.items():
-                    ax_espectro.plot(
-                        info["freqs"],
-                        info["amplitude_db"],
-                        color=cor,
-                        linewidth=1.2,
-                        linestyle=estilo_metodo[metodo],
-                        label=metodo if len(metodos_canal) > 1 else None,
-                    )
-                if len(metodos_canal) > 1:
-                    ax_espectro.legend(loc="upper right", fontsize=8)
-
-                titulo_espectro = f"Canal {canal}"
-                if info_ciclo is not None:
-                    titulo_espectro += f" -- f0 = {info_ciclo['f0']:.3f} Hz | {info_ciclo['n_ciclos']} ciclo(s)"
-                ax_espectro.set_title(titulo_espectro)
-                ax_espectro.set_xlabel("Frequência (Hz)")
-                ax_espectro.set_ylabel(rotulo_espectro_y)
-                ax_espectro.grid(True, which="both", ls="-", alpha=0.4)
-                ax_espectro.set_xlim(0, (fs_efetiva / 2.0) * 1.10)
-                if limite_inferior_db is not None:
-                    ax_espectro.set_ylim(bottom=limite_inferior_db)
-
-        fig.suptitle(f"'{titulo_arquivo}' -- canais {canais} (separados)")
-        plt.tight_layout(rect=(0, 0, 1, 0.97))
-
-    if caminho_saida is not None:
-        fig.savefig(caminho_saida, dpi=150)
-        log.info(f"Gráfico salvo em '{caminho_saida}'.")
-    else:
-        plt.show()
-    plt.close(
-        fig
-    )  # o pyplot guarda toda figura aberta: sem isto, quem chama várias vezes (notebook, testes) acumula memória
+def _espectro_do_canal(ax_tempo, ax_espectro, p: _PaginaDoPlot, canal: int, metodos: dict, cor: str) -> None:
+    titulo, ciclo = f"Canal {canal}", metodos.get("ciclo")
+    if ciclo is not None:
+        p.janela_do_ciclo(ax_tempo, ciclo, cor, f"Janela do ciclo ({ciclo['n_ciclos']} ciclo(s))")
+        ax_tempo.legend(loc="upper right", fontsize=8)
+        titulo += f" -- f0 = {ciclo['f0']:.3f} Hz | {ciclo['n_ciclos']} ciclo(s)"
+    _curvas_do_espectro(ax_espectro, metodos, cor, {m: m if len(metodos) > 1 else None for m in metodos})
+    if len(metodos) > 1:
+        ax_espectro.legend(loc="upper right", fontsize=8)
+    ax_espectro.set_title(titulo)
+    p.eixo_do_espectro(ax_espectro)
 
 
 def _salvar_ou_mostrar(fig, caminho_saida: Path | None) -> None:

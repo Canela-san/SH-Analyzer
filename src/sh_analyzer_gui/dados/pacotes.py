@@ -17,7 +17,7 @@ import os
 import re
 import shutil
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Set
 from pathlib import Path
 
 import supraharmonicos.api as api
@@ -166,7 +166,7 @@ class CacheDePacotes:
         pastas = {self.pasta_de(p) for p in manter}
         return {p for p in pastas if p is not None} | set(self.extraindo)
 
-    def limpar(self, manter: set[Path] = frozenset()) -> int:
+    def limpar(self, manter: Set[Path] = frozenset()) -> int:
         """Apaga as pastas extraídas (menos as das capturas de ``manter``, as abertas, e as sendo extraídas);
         devolve os bytes liberados."""
         intocaveis = self._intocaveis(manter)
@@ -176,7 +176,7 @@ class CacheDePacotes:
                 liberados += tamanho
         return liberados
 
-    def aparar(self, manter: set[Path] = frozenset()) -> None:
+    def aparar(self, manter: Set[Path] = frozenset()) -> None:
         """Apaga as menos usadas até caber no limite (nunca as de ``manter``), e as incompletas com mais de um dia
         (uma extração interrompida)."""
         agora = time.time()

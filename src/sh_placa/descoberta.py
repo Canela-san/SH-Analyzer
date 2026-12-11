@@ -212,7 +212,8 @@ class FonteUSB:
 async def consultar_mdns(nomes: Sequence[str], tempo_s: float = TEMPO_DO_MDNS_S) -> dict[str, list[str]]:
     """Pelo mDNS: os IPv4 de cada nome em ``nomes`` (``beaglebone.local.``) e dos hosts dos serviços de placa
     anunciados (:data:`TIPOS_MDNS`, filtrados por :data:`PISTAS_MDNS`), ``{host: [ip, …]}``."""
-    from zeroconf import AddressResolver, IPVersion, ServiceStateChange
+    # O AddressResolver é público (está no README do zeroconf), só falta no __all__ dele.
+    from zeroconf import AddressResolver, IPVersion, ServiceStateChange  # pyright: ignore[reportPrivateImportUsage]
     from zeroconf.asyncio import AsyncServiceBrowser, AsyncServiceInfo, AsyncZeroconf
 
     achados: dict[str, list[str]] = {}
@@ -339,44 +340,60 @@ class FonteSimulador:
         return [Achado(Caminho("simulador", None, "neste computador", 0.0), serie=SERIE_SIMULADA, nome="Simulador")]
 
 
+class _Uniao:
+    """Os grupos de ``n`` itens (união e busca): :meth:`juntar` os une, e a :meth:`raiz` é a mesma em cada grupo."""
+
+    def __init__(self, n: int):
+        self._pai = list(range(n))
+
+    def raiz(self, i: int) -> int:
+        pai = self._pai
+        while pai[i] != i:
+            pai[i] = pai[pai[i]]
+            i = pai[i]
+        return i
+
+    def juntar(self, i: int, j: int) -> None:
+        self._pai[self.raiz(i)] = self.raiz(j)
+
+
+def _juntar_o_usb_ao_gadget(achados: Sequence[Achado], uniao: _Uniao, serie_da_impressao: dict[str, str]) -> None:
+    """Com um gadget só no USB, os IPs do USB são dele (a não ser que uma conhecida diga que é outra placa)."""
+    gadgets = [i for i, a in enumerate(achados) if a.porta_serial is not None]
+    if len(gadgets) != 1:
+        return
+    (g,) = gadgets
+
+    def series(i: int) -> set[str]:
+        do_grupo = (a for j, a in enumerate(achados) if uniao.raiz(j) == uniao.raiz(i))
+        return {s for a in do_grupo for s in _series(a, serie_da_impressao)}
+
+    for i, a in enumerate(achados):
+        if a.caminho.tipo == "usb" and a.caminho.destino is not None and uniao.raiz(i) != uniao.raiz(g):
+            if not (series(i) and series(g) and series(i) != series(g)):
+                uniao.juntar(i, g)
+
+
 def agrupar(
     achados: Sequence[Achado], conhecidas: Sequence[PlacaConhecida] = (), agora: float | None = None
 ) -> list[PlacaVista]:
     """Os achados de todas as fontes, uma placa por grupo (ver o módulo), e as conhecidas não achadas como
     ausentes. Na ordem da lista: as disponíveis, as só no USB, as ausentes e o simulador."""
     agora = time.time() if agora is None else agora
-    pai = list(range(len(achados)))
-
-    def raiz(i: int) -> int:
-        while pai[i] != i:
-            pai[i] = pai[pai[i]]
-            i = pai[i]
-        return i
-
+    uniao = _Uniao(len(achados))
     serie_da_impressao = {p.impressao: p.serie for p in conhecidas if p.impressao}
     por_chave: dict[str, int] = {}
     for i, a in enumerate(achados):
         for chave in _chaves(a, serie_da_impressao):
             if chave in por_chave:
-                pai[raiz(i)] = raiz(por_chave[chave])
+                uniao.juntar(i, por_chave[chave])
             else:
                 por_chave[chave] = i
 
-    def series(i: int) -> set[str]:
-        return {s for j, a in enumerate(achados) if raiz(j) == raiz(i) for s in _series(a, serie_da_impressao)}
-
-    # Com um gadget só no USB, os IPs do USB são dele (a não ser que uma conhecida diga que é outra placa).
-    gadgets = [i for i, a in enumerate(achados) if a.porta_serial is not None]
-    if len(gadgets) == 1:
-        (g,) = gadgets
-        for i, a in enumerate(achados):
-            if a.caminho.tipo == "usb" and a.caminho.destino is not None and raiz(i) != raiz(g):
-                if not (series(i) and series(g) and series(i) != series(g)):
-                    pai[raiz(i)] = raiz(g)
-
+    _juntar_o_usb_ao_gadget(achados, uniao, serie_da_impressao)
     grupos: dict[int, list[Achado]] = {}
     for i, a in enumerate(achados):
-        grupos.setdefault(raiz(i), []).append(a)
+        grupos.setdefault(uniao.raiz(i), []).append(a)
     por_serie = {p.serie: p for p in conhecidas}
     placas = [_placa(grupo, serie_da_impressao, por_serie, agora) for grupo in grupos.values()]
     achadas = {p.serie for p in placas if p.serie and p.estado != "simulador"}

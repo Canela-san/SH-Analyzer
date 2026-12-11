@@ -604,7 +604,7 @@ def desfecho(e: EstadoDaTarefa) -> Desfecho:
         )
     if not e.terminou:
         return Desfecho("rodando", versao, copia, "a atualização ainda roda na placa")
-    estado = DESFECHOS.get(e.codigo, "falhou_antes")
+    estado = DESFECHOS.get(e.codigo, "falhou_antes") if e.codigo is not None else "falhou_antes"
     if estado == "atualizada":
         return Desfecho(estado, versao, copia, f"o firmware da placa é o {versao}", aviso)
     if estado == "voltou":

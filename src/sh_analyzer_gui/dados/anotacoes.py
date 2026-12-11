@@ -159,24 +159,42 @@ class Anotacao:
             raise AnotacaoInvalida(f"tipo de anotação desconhecido: {self.tipo!r} (use {', '.join(TIPOS)})")
         nome = TIPOS[self.tipo].lower()
         if self.tipo == "desenho":
-            pontos = self.pontos
-            if not isinstance(pontos, (tuple, list)) or not pontos:
-                raise AnotacaoInvalida("o desenho precisa de pelo menos um ponto")
-            try:
-                pontos = tuple(
-                    (_numero(p[0], "um ponto do desenho"), _numero(p[1], "um ponto do desenho")) for p in pontos
-                )
-            except (TypeError, IndexError):
-                raise AnotacaoInvalida("os pontos do desenho são pares (x, y)") from None
-            definir(self, "pontos", pontos)
-            pressoes = tuple(_fracao(v, "a pressão de um ponto") for v in (self.pressoes or ()))
-            if pressoes and len(pressoes) != len(pontos):
-                raise AnotacaoInvalida("o desenho tem uma pressão para cada ponto (ou nenhuma)")
-            definir(self, "pressoes", pressoes)
-            definir(self, "x0", pontos[0][0])
-            definir(self, "y0", pontos[0][1])
+            self._conferir_o_desenho()
         elif self.pontos or self.pressoes:
             raise AnotacaoInvalida(f"só o desenho tem pontos (a {nome} não)")
+        self._conferir_o_lugar(nome)
+        self._conferir_a_aparencia()
+        if not isinstance(self.grupo, str):
+            raise AnotacaoInvalida(f"o grupo da anotação é um nome: {self.grupo!r}")
+        definir(self, "grupo", self.grupo.strip())
+        if not isinstance(self.do_traco, str):
+            raise AnotacaoInvalida(f"o traço da medida é um id: {self.do_traco!r}")
+        if self.tipo == "medida":
+            definir(self, "medida", _escolha(self.medida or "rms", MEDIDAS, "a medida"))
+        elif self.medida or self.do_traco:
+            raise AnotacaoInvalida(f"só a anotação de medida tem a medida e o traço (a {nome} não)")
+
+    def _conferir_o_desenho(self) -> None:
+        """Os pontos (e uma pressão para cada um, ou nenhuma); o ``x0`` e o ``y0`` são os do primeiro."""
+        definir, pontos = object.__setattr__, self.pontos
+        if not isinstance(pontos, (tuple, list)) or not pontos:
+            raise AnotacaoInvalida("o desenho precisa de pelo menos um ponto")
+        try:
+            pontos = tuple((_numero(p[0], "um ponto do desenho"), _numero(p[1], "um ponto do desenho")) for p in pontos)
+        except (TypeError, IndexError):
+            raise AnotacaoInvalida("os pontos do desenho são pares (x, y)") from None
+        definir(self, "pontos", pontos)
+        pressoes = tuple(_fracao(v, "a pressão de um ponto") for v in (self.pressoes or ()))
+        if pressoes and len(pressoes) != len(pontos):
+            raise AnotacaoInvalida("o desenho tem uma pressão para cada ponto (ou nenhuma)")
+        definir(self, "pressoes", pressoes)
+        definir(self, "x0", pontos[0][0])
+        definir(self, "y0", pontos[0][1])
+
+    def _conferir_o_lugar(self, nome: str) -> None:
+        """Os pontos que o tipo pede, e só eles; as regiões, as cotas e as formas, da esquerda para a direita (e as
+        formas, de baixo para cima)."""
+        definir = object.__setattr__
         definir(self, "x0", _numero(self.x0, "o x0"))
         definir(self, "y0", _numero(self.y0, "o y0"))
         if self.tipo in COM_FIM:
@@ -193,24 +211,20 @@ class Anotacao:
             definir(self, "y1", _numero(self.y0 if self.y1 is None else self.y1, "o y1"))
         elif self.y1 is not None:
             raise AnotacaoInvalida(f"a {nome} não tem y1")
-        if self.tipo in ("regiao",) + COTAS + FORMAS:
-            if self.x0 == self.x1:
-                raise AnotacaoInvalida(f"a {nome} precisa de dois x diferentes")
-            if self.x1 < self.x0:  # sempre da esquerda para a direita
-                x0, x1 = self.x1, self.x0
-                definir(self, "x0", x0)
-                definir(self, "x1", x1)
-        if self.tipo in FORMAS:
-            if self.y0 == self.y1:
-                raise AnotacaoInvalida(f"a {nome} precisa de dois y diferentes")
-            if self.y1 < self.y0:  # e de baixo para cima
-                y0, y1 = self.y1, self.y0
-                definir(self, "y0", y0)
-                definir(self, "y1", y1)
-        if not isinstance(self.texto, str):
-            raise AnotacaoInvalida(f"o texto da anotação é inválido: {self.texto!r}")
+        for eixo, tipos in (("x", ("regiao",) + COTAS + FORMAS), ("y", FORMAS)):
+            if self.tipo in tipos:
+                comeco, fim = getattr(self, f"{eixo}0"), getattr(self, f"{eixo}1")
+                if comeco == fim:
+                    raise AnotacaoInvalida(f"a {nome} precisa de dois {eixo} diferentes")
+                definir(self, f"{eixo}0", min(comeco, fim))
+                definir(self, f"{eixo}1", max(comeco, fim))
         if isinstance(self.faixa, bool) or not isinstance(self.faixa, int) or self.faixa < 0:
             raise AnotacaoInvalida(f"a faixa da anotação é inválida: {self.faixa!r}")
+
+    def _conferir_a_aparencia(self) -> None:
+        definir = object.__setattr__
+        if not isinstance(self.texto, str):
+            raise AnotacaoInvalida(f"o texto da anotação é inválido: {self.texto!r}")
         definir(self, "cor", _cor(self.cor, "a cor"))
         definir(self, "preenchimento", _cor(self.preenchimento, "a cor do preenchimento"))
         espessura = _numero(self.espessura, "a espessura")
@@ -226,18 +240,9 @@ class Anotacao:
         _escolha(self.traco, TRACOS, "o traço")
         _escolha(self.ponta, PONTAS, "a ponta da seta")
         _escolha(self.forma, MARCAS, "a forma do marcador")
-        if not isinstance(self.grupo, str):
-            raise AnotacaoInvalida(f"o grupo da anotação é um nome: {self.grupo!r}")
-        definir(self, "grupo", self.grupo.strip())
-        if not isinstance(self.do_traco, str):
-            raise AnotacaoInvalida(f"o traço da medida é um id: {self.do_traco!r}")
-        if self.tipo == "medida":
-            definir(self, "medida", _escolha(self.medida or "rms", MEDIDAS, "a medida"))
-        elif self.medida or self.do_traco:
-            raise AnotacaoInvalida(f"só a anotação de medida tem a medida e o traço (a {nome} não)")
-        for nome_do_campo in ("negrito", "italico", "caixa", "travada", "oculta"):
-            if not isinstance(getattr(self, nome_do_campo), bool):
-                raise AnotacaoInvalida(f"o campo {nome_do_campo} é sim ou não: {getattr(self, nome_do_campo)!r}")
+        for campo in ("negrito", "italico", "caixa", "travada", "oculta"):
+            if not isinstance(getattr(self, campo), bool):
+                raise AnotacaoInvalida(f"o campo {campo} é sim ou não: {getattr(self, campo)!r}")
 
     def com(self, **mudancas) -> Anotacao:
         return replace(self, **mudancas)
@@ -253,6 +258,17 @@ class Anotacao:
             x1=None if self.x1 is None else self.x1 + dx,
             y1=None if self.y1 is None else self.y1 + dy,
         )
+
+    @property
+    def fim_x(self) -> float:
+        """O ``x1`` de uma anotação com fim (a conferência do ``__post_init__`` garante um)."""
+        assert self.x1 is not None, self.tipo
+        return self.x1
+
+    @property
+    def fim_y(self) -> float:
+        assert self.y1 is not None, self.tipo
+        return self.y1
 
     def limites(self) -> tuple[float, float, float, float]:
         """O retângulo ``(x0, x1, y0, y1)`` que a anotação ocupa nos dados (sem os textos, que têm o tamanho da
@@ -363,7 +379,7 @@ def texto_da_cota(a: Anotacao, *, frequencia: bool = False, separador: str = ","
     if a.texto:
         return a.texto
     simbolo = ("$\\Delta f$" if frequencia else "$\\Delta t$") if matematica else ("Δf" if frequencia else "Δt")
-    return f"{simbolo} = {formatar(a.x1 - a.x0, 'Hz' if frequencia else 's', separador)}"
+    return f"{simbolo} = {formatar(a.fim_x - a.x0, 'Hz' if frequencia else 's', separador)}"
 
 
 def texto_do_nivel(a: Anotacao, unidade: str = "", separador: str = ",") -> str:

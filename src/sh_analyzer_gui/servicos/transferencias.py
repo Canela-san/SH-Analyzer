@@ -207,7 +207,9 @@ class TransferenciasDaPlaca(QObject):
             self.mudou.emit()
 
     def _origem(self):
-        return OrigemSSH(self.conexao.conexao_ssh)
+        conexao = self.conexao.conexao_ssh
+        assert conexao is not None  # só com a placa conectada
+        return OrigemSSH(conexao)
 
     def _proxima(self) -> None:
         if self._item is not None or self.conexao.estado != "conectada" or self.conexao.cliente is None:
@@ -264,6 +266,7 @@ class TransferenciasDaPlaca(QObject):
         if chamada is not self._chamada:
             return
         item, self._item, self._chamada = self._item, None, None
+        assert item is not None  # o da chamada que acaba de terminar
         if chamada.estado == "concluida":
             conferencia = chamada.resultado
             item.estado = "conferida" if conferencia.ok else "corrompida"

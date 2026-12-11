@@ -188,7 +188,7 @@ class DialogoDeAlinhar(AparecerEsmaecendo, QDialog):
             return
         atraso = formatar_si(alinhamento.atraso_s, "s", 6).replace("-", "−")
         de, para = (
-            formatar_si(x, "s", 6).replace("-", "−")
+            formatar_si(x or 0.0, "s", 6).replace("-", "−")
             for x in (self.traco.receita.deslocamento_s, self.novo_deslocamento())
         )
         if alinhamento.metodo == "correlacao":

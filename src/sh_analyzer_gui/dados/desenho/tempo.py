@@ -21,6 +21,8 @@ from .legendas import _legenda, _ordem_dos_marcadores
 from .planos import _faixa_do_inset, _limites_do_tempo
 
 if TYPE_CHECKING:
+    from ...dados.figura import Inset
+
     pass
 
 
@@ -116,7 +118,9 @@ def _desenhar_o_tempo(eixos: list, plano: _Plano, figura: Figura, textos: dict, 
     ]
     if painel.inset is not None:
         k = plano.faixas.index(_faixa_do_inset(plano, painel.inset))
-        curvas += _inset_do_tempo(eixos[k], plano.faixas[k], plano, figura, suavizar, fator_x, fatores_y[k])
+        curvas += _inset_do_tempo(
+            eixos[k], painel.inset, plano.faixas[k], plano, figura, suavizar, fator_x, fatores_y[k]
+        )
     numeros = [f.numero for f in plano.faixas]
     for a in plano.anotacoes:
         if a.faixa in numeros:
@@ -136,9 +140,9 @@ def _desenhar_o_tempo(eixos: list, plano: _Plano, figura: Figura, textos: dict, 
 
 
 def _inset_do_tempo(
-    eixo, faixa: _Faixa, plano: _Plano, figura: Figura, suavizar: bool, fator_x: float, fator_y: float
+    eixo, inset: Inset, faixa: _Faixa, plano: _Plano, figura: Figura, suavizar: bool, fator_x: float, fator_y: float
 ) -> list[_Curva]:
-    inset, painel = plano.painel.inset, plano.painel
+    painel = plano.painel
     dentro = eixo.inset_axes(inset.posicao)
     eixo._sh_inset = tuple(inset.posicao)  # a legenda automática foge dele
     dentro._sh_e_inset = True

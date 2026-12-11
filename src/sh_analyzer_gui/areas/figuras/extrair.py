@@ -14,6 +14,8 @@ vista mostra.
 
 from __future__ import annotations
 
+from typing import Any, cast
+
 import numpy as np
 import pyqtgraph as pg
 from PySide6.QtCore import QPoint, Qt
@@ -107,7 +109,7 @@ def _plots(widget: QWidget) -> list[pg.PlotItem]:
     for w in widget.findChildren(pg.PlotWidget):
         if w.isVisibleTo(widget):
             canto = w.mapTo(widget, QPoint(0, 0))
-            achados.append((canto.y(), canto.x(), w.getPlotItem()))
+            achados.append((canto.y(), canto.x(), cast(pg.PlotItem, w.getPlotItem())))
     for g in widget.findChildren(pg.GraphicsLayoutWidget):
         if not g.isVisibleTo(widget):
             continue
@@ -139,7 +141,7 @@ def _dados(item) -> tuple[np.ndarray | None, np.ndarray | None]:
 
 def _linha(item: pg.PlotDataItem, cores: _Cores) -> list:
     x, y = _dados(item)
-    if x is None or not len(x):
+    if x is None or y is None or not len(x):
         return []
     o = item.opts
     cor, tracejado = cores.da_caneta(o.get("pen"))
@@ -239,12 +241,12 @@ def _barras(item: pg.BarGraphItem, cores: _Cores) -> list:
         altura = (y1 - y0) if y1 is not None else np.zeros_like(x0)
     n = max(np.size(x0), np.size(altura))
     x0, largura, y0, altura = (np.broadcast_to(v, (n,)).astype(float) for v in (x0, largura, y0, altura))
-    pinceis = o.get("brushes")
+    pinceis: Any = o.get("brushes")
     if pinceis is not None and len(pinceis) == n:
         lista = tuple(cores.do_pincel(b)[0] for b in pinceis)
     else:
         lista = (cores.do_pincel(o.get("brush"))[0],)
-    return [Barras(x0, largura, y0, altura, lista, item.name() if hasattr(item, "name") and item.name() else "")]
+    return [Barras(x0, largura, y0, altura, lista, (item.name() if hasattr(item, "name") else None) or "")]
 
 
 def _barra_de_cores(item: pg.ImageItem, plot: pg.PlotItem) -> pg.ColorBarItem | None:
@@ -266,7 +268,7 @@ def _imagem(item: pg.ImageItem, plot: pg.PlotItem, log_x: bool, cores: _Cores) -
     valores = np.asarray(valores, dtype=float)
     if item.axisOrder == "col-major":
         valores = valores.T  # [x, y] -> [y, x]
-    caixa = plot.vb.mapFromItemToView(item, item.boundingRect()).boundingRect()
+    caixa = plot.getViewBox().mapFromItemToView(item, item.boundingRect()).boundingRect()
     bordas_x, bordas_y = (caixa.left(), caixa.right()), (caixa.top(), caixa.bottom())
     if bordas_y[0] > bordas_y[1]:
         bordas_y = bordas_y[::-1]
@@ -274,7 +276,8 @@ def _imagem(item: pg.ImageItem, plot: pg.PlotItem, log_x: bool, cores: _Cores) -
     mapa = barra.colorMap() if barra is not None else item.getColorMap() if hasattr(item, "getColorMap") else None
     tabela: tuple[str, ...] = ()
     if mapa is not None:
-        tabela = tuple(cores(QColor(*c)) for c in mapa.getLookupTable(nPts=64, alpha=False))
+        amostras: Any = mapa.getLookupTable(nPts=64, alpha=False)  # os bytes RGB (sem o modo QColor)
+        tabela = tuple(cores(QColor(*c)) for c in amostras)
     elif isinstance(item.lut, np.ndarray) and item.lut.ndim == 2:
         passo = max(1, len(item.lut) // 64)
         tabela = tuple("#{:02x}{:02x}{:02x}".format(*map(int, c[:3])) for c in item.lut[::passo])
@@ -305,15 +308,17 @@ def _eixo(plot: pg.PlotItem, cores: _Cores) -> EixoGenerico:
         elif isinstance(item, pg.ImageItem):
             artistas += _imagem(item, plot, log_x, cores)
         elif isinstance(item, pg.InfiniteLine):
-            valor = item.value()
+            valor: Any = item.value()
             vertical = abs(item.angle % 180 - 90) < 1
-            valor = float(valor if np.isscalar(valor) else (valor[0] if vertical else valor[1]))
+            if not np.isscalar(valor):  # uma reta inclinada: os dois números
+                valor = valor[0] if vertical else valor[1]
+            valor = float(cast(Any, valor))
             if vertical and log_x or not vertical and log_y:
                 valor = 10.0**valor
             cor, tracejado = cores.da_caneta(item.pen)
             artistas.append(Reta(valor, vertical, cor, tracejado or "--"))
         elif isinstance(item, pg.LinearRegionItem):
-            x0, x1 = item.getRegion()
+            x0, x1 = (float(v) for v in cast(Any, item.getRegion()))
             if log_x:
                 x0, x1 = 10.0**x0, 10.0**x1
             cor, alfa = cores.do_pincel(item.brush)
@@ -328,10 +333,10 @@ def _eixo(plot: pg.PlotItem, cores: _Cores) -> EixoGenerico:
             curvas = [c for c in (getattr(item, "curves", None) or ()) if c is not None]
             if len(curvas) == 2:
                 (xa, ya), (_xb, yb) = (_dados(c) for c in curvas)
-                if xa is not None and yb is not None and len(xa) == len(yb):
-                    cor, alfa = cores.do_pincel(item.opts.get("brush") if hasattr(item, "opts") else None)
+                if xa is not None and ya is not None and yb is not None and len(xa) == len(yb):
+                    cor, alfa = cores.do_pincel(getattr(item, "opts", {}).get("brush"))
                     artistas.append(Preenchimento(xa, ya, yb, cor, max(0.1, min(alfa, 0.5))))
-    (vx0, vx1), (vy0, vy1) = plot.vb.viewRange()
+    (vx0, vx1), (vy0, vy1) = plot.getViewBox().viewRange()
     limites_x = (10.0**vx0, 10.0**vx1) if log_x else (vx0, vx1)
     limites_y = (10.0**vy0, 10.0**vy1) if log_y else (vy0, vy1)
     nome_x, unidade_x = _rotulo(eixo_x)

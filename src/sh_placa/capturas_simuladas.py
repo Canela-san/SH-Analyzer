@@ -22,6 +22,7 @@ import math
 import os
 import struct
 import zlib
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -441,6 +442,6 @@ def _texto(valor: str, tamanho: int) -> bytes:
     return valor.encode("utf-8")[: tamanho - 1]
 
 
-def _oito(valores, vazio=0) -> list:
+def _oito(valores: Iterable[float], vazio: float = 0) -> list:
     valores = list(valores)
     return [*valores, *[vazio] * (8 - len(valores))]

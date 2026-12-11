@@ -37,6 +37,7 @@ from ...componentes.basicos import Botao
 from ...componentes.numeros import formatar_duracao, formatar_si, separador_decimal
 from ...dados import lote
 from ...graficos.faixa import EixoDoTema
+from ...graficos.grafico import Grafico
 from ...tema.aplicar import aparencia
 from ...tema.movimento import AparecerEsmaecendo
 from ...tema.tokens import cor_do_traco
@@ -136,9 +137,7 @@ class DialogoDoLote(AparecerEsmaecendo, QDialog):
             self.coluna.addItem(self.tr(nome), chave)
         self.coluna.setCurrentIndex(self.coluna.findData("thd_p95"))
         self.coluna.currentIndexChanged.connect(lambda _i: self._desenhar())
-        self.grafico = pg.PlotWidget(
-            axisItems={"bottom": pg.DateAxisItem(orientation="bottom"), "left": EixoDoTema("left")}
-        )
+        self.grafico = Grafico(axisItems={"bottom": pg.DateAxisItem(orientation="bottom"), "left": EixoDoTema("left")})
         self.grafico.setObjectName("grafico_do_lote")
         self.grafico.setAccessibleName(self.tr("Tendência"))
         self.grafico.setMenuEnabled(False)

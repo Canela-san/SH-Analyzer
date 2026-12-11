@@ -8,6 +8,8 @@ do projeto (ou o projeto que troca) fecha a janela sem a trazer.
 
 from __future__ import annotations
 
+from typing import cast
+
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
@@ -39,7 +41,7 @@ class JanelaDaVista(QWidget):
 
     def tirar_o_widget(self) -> QWidget:
         """O widget sai da janela (quem chama o põe de volta na grade)."""
-        self.layout().removeWidget(self.widget)
+        cast(QVBoxLayout, self.layout()).removeWidget(self.widget)
         return self.widget
 
     def fechar_sem_voltar(self) -> None:

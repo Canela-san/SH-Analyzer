@@ -20,6 +20,7 @@ import pyqtgraph as pg
 from PySide6.QtCore import QObject, Signal
 from shiboken6 import isValid
 
+from ..graficos.grafico import posicao_da_linha
 from ..tema.aplicar import aparencia
 from ..tema.tokens import Tema
 
@@ -55,7 +56,7 @@ class CursoresDaVista(QObject):
 
     def regiao(self) -> tuple[float, float] | None:
         """C1 e C2 em ordem crescente (ou None, desligados)."""
-        return tuple(sorted(self.posicoes)) if self.posicoes is not None else None
+        return (min(self.posicoes), max(self.posicoes)) if self.posicoes is not None else None
 
     # ------------------------------------------------------------------ ligar, desligar, pôr nas caixas
 
@@ -96,7 +97,6 @@ class CursoresDaVista(QObject):
                     label=f"C{k + 1}",
                     labelOpts={"position": 0.96, "movable": False},
                 )
-                linha.indice_do_cursor = k
                 linha.setZValue(20)
                 self._pintar(linha, t)
                 linha.sigPositionChanged.connect(self._movida)
@@ -139,8 +139,8 @@ class CursoresDaVista(QObject):
     def _movida(self, linha: pg.InfiniteLine) -> None:
         if self._sincronizando or self.posicoes is None:
             return
-        k = linha.indice_do_cursor
-        self.posicoes[k] = float(self.do_eixo(linha.value()))
+        k = next(k for k, linhas in enumerate(self.linhas) if any(outra is linha for outra in linhas))
+        self.posicoes[k] = float(self.do_eixo(posicao_da_linha(linha)))
         self.ativo = k
         self.escolhido = True
         self._sincronizando = True

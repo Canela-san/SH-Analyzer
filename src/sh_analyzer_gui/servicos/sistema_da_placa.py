@@ -177,7 +177,8 @@ class SistemaDaPlaca(QObject):
 
         self.lendo = False
         if chamada.estado == "concluida":
-            self.inicializacao, self.detalhe = chamada.resultado
+            inicializacao, self.detalhe = chamada.resultado
+            self.inicializacao = inicializacao
             self.detalhe_lido_em = time.monotonic()
             self.propostas, self.uenv_estranho = [], ""
             texto = self.texto_do_uenv
@@ -186,7 +187,7 @@ class SistemaDaPlaca(QObject):
             else:
                 try:
                     self.propostas = uenv.propor(
-                        texto, self.inicializacao.get("kernel"), self.inicializacao.get("dtbos_da_pru") or []
+                        texto, inicializacao.get("kernel"), inicializacao.get("dtbos_da_pru") or []
                     )
                 except uenv.UenvEstranho as e:
                     self.uenv_estranho = str(e)
@@ -706,6 +707,7 @@ class SistemaDaPlaca(QObject):
             return
         acao.estado, acao.mensagem = "rodando", ""
         self.acaoMudou.emit()
+        assert acao.energia is not None  # só as ações de energia chegam aqui
         self.conexao.esperar(ENERGIAS[acao.energia])  # antes do comando: a queda vem logo depois dele
         acao.pediu_em = time.monotonic()
         funcao = sistema.reiniciar if acao.energia == "reiniciar" else sistema.desligar

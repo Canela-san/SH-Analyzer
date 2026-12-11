@@ -61,6 +61,7 @@ from ...dados.mapeados import soltar_paginas
 from ...graficos.cursores import CursoresDaVista
 from ...graficos.faixa import EixoDoTema
 from ...graficos.ferramentas import FerramentasDosGraficos
+from ...graficos.grafico import Grafico
 from ...graficos.mira import Mira
 from ...modelo.comandos import MudarOpcoesDaVista
 from ...modelo.objetos import Projeto, Traco, Vista
@@ -74,6 +75,7 @@ from .medidas import LinhaDaTabela, MedidasDaVista, celula, dica_do_orcamento, n
 from .vista_base import VistaBase, nota_dos_ruins
 
 if TYPE_CHECKING:
+    from ...dados.espectros import TrechoDoTraco
     from .vista_tempo import VistaDeTempo
 
 ESPERA_MS = 40
@@ -93,6 +95,12 @@ class VistaLigada(VistaBase, QWidget):
     medidasMudaram = Signal(object)  # MedidasDaVista dos cursores (ou None): a tabela de Medidas
 
     nome_da_conta = "Conta"
+    grafico: Any  # o ``Grafico`` da vista (ou o conjunto deles), que a subclasse cria em ``_montar_conteudo``
+    if TYPE_CHECKING:  # só na vista de bandas: o perfil de uma coluna, com o limite
+        perfil: Grafico
+        perfil_nivel: pg.PlotDataItem
+        perfil_limite: pg.PlotDataItem
+        perfil_acima: pg.ScatterPlotItem
     unidade_x = "s"  # a unidade do eixo x (o tempo; nos harmônicos, a ordem)
     opcoes_do_desenho: tuple[str, ...] = ()
     """Os campos das opções que só mudam o desenho: trocá-los redesenha o resultado, sem refazer a conta (a subclasse
@@ -106,7 +114,7 @@ class VistaLigada(VistaBase, QWidget):
         *,
         tarefas,
         materializacoes,
-        vista_de_tempo: Callable[[str | None], object],
+        vista_de_tempo: Callable[[str | None], VistaDeTempo | None],
         memoria: MemoriaDosResultados | None = None,
         parent: QWidget | None = None,
     ):
@@ -124,8 +132,9 @@ class VistaLigada(VistaBase, QWidget):
         self._tempo: VistaDeTempo | None = None
         self._tarefa = None
         self._esqueleto: EsqueletoAdiado | None = None  # MOV-07: o esqueleto do gráfico, na primeira conta
-        self._caixa_ligada = None
-        self._mira = None
+        self._caixa_ligada: pg.ViewBox | None = None
+        self._caixa_daqui: pg.ViewBox | None = None
+        self._mira: Mira | None = None
         coluna = QVBoxLayout(self)
         coluna.setContentsMargins(0, 0, 0, 0)
         coluna.setSpacing(0)
@@ -172,7 +181,8 @@ class VistaLigada(VistaBase, QWidget):
             (f.acao_valores, "valores", None),
             (self.acao_cursores, "cursores", None),
         ):
-            barra.adicionar_ferramenta(acao, nome, menu=menu)
+            if acao is not None:
+                barra.adicionar_ferramenta(acao, nome, menu=menu)
         barra.adicionar_ajuda(SECAO_DO_TIPO.get(vista.tipo, "janela"))
         self.info = LinhaDeInformacao("info_vista")  # VIS-06: uma linha, o resto na dica
         self.info.setContentsMargins(10, 2, 10, 4)
@@ -216,10 +226,8 @@ class VistaLigada(VistaBase, QWidget):
     def _conta_com(self, trecho: esp.TrechoDoTraco, extra, progresso, cancelado):
         return self._conta(trecho, progresso, cancelado)
 
-    def _novo_grafico(self) -> pg.PlotWidget:
-        grafico = pg.PlotWidget(
-            axisItems={"bottom": EixoDoTema("bottom", expoente_maximo=0), "left": EixoDoTema("left")}
-        )
+    def _novo_grafico(self) -> Grafico:
+        grafico = Grafico(axisItems={"bottom": EixoDoTema("bottom", expoente_maximo=0), "left": EixoDoTema("left")})
         grafico.setMenuEnabled(False)
         grafico.hideButtons()
         grafico.setLabel("bottom", self.tr("tempo"), units="s")
@@ -262,7 +270,7 @@ class VistaLigada(VistaBase, QWidget):
 
     # ------------------------------------------------------------------ a vista de tempo ligada
 
-    def vista_de_tempo(self):
+    def vista_de_tempo(self) -> VistaDeTempo | None:
         widget = self._achar_vista_de_tempo(self.opcoes.vista_de_tempo)
         if widget is not self._tempo:
             if self._tempo is not None and isValid(self._tempo):
@@ -279,6 +287,7 @@ class VistaLigada(VistaBase, QWidget):
 
     def _ligacoes(self):
         t = self._tempo
+        assert t is not None  # quem chama acabou de o ver
         return (
             (t.regiaoMudou, self._regiao_de_la),
             (t.vista.tracoEntrou, self._tracos_de_la),
@@ -316,7 +325,7 @@ class VistaLigada(VistaBase, QWidget):
             alvo.sigXRangeChanged.connect(self._tempo_mudou_la)
             self._tempo_mudou_la(alvo, alvo.viewRange()[0])
 
-    def _copiar_tempo(self, destino: pg.ViewBox, intervalo) -> None:
+    def _copiar_tempo(self, destino: pg.ViewBox | None, intervalo) -> None:
         if getattr(self, "_copiando", False) or destino is None or not isValid(destino):
             return
         self._copiando = True
@@ -327,7 +336,7 @@ class VistaLigada(VistaBase, QWidget):
 
     def _tempo_mudou_la(self, _caixa, intervalo) -> None:
         if isValid(self):
-            self._copiar_tempo(getattr(self, "_caixa_daqui", None), intervalo)
+            self._copiar_tempo(self._caixa_daqui, intervalo)
 
     def _tempo_mudou_aqui(self, _caixa, intervalo) -> None:
         if isValid(self):
@@ -387,9 +396,9 @@ class VistaLigada(VistaBase, QWidget):
         if self._tarefa is not None and self._tarefa.ativa:
             self._tarefa.cancelar()
         tempo = self.vista_de_tempo()
-        self.erro, self.aguardando, nota = "", False, ""
+        self.erro, self.aguardando = "", False
         tracos = tempo.vista.tracos if tempo is not None else ()
-        if not tracos:
+        if tempo is None or not tracos:
             self.resultado, self.traco, self.trecho_atual = None, None, None
             self.info.setText(self.tr("Nenhum traço na vista de tempo ligada: plote um canal."))
             self._desenhar()
@@ -403,20 +412,7 @@ class VistaLigada(VistaBase, QWidget):
         if fonte.esta_ausente:
             self.info.setText(self.tr("A captura de {} está ausente.").format(traco.nome))
             return
-        canal = fonte.canal(r.canal)
-        n = len(canal.amostras)
-        a, b = 0, n
-        if self.opcoes.trecho != "captura":
-            regiao = tempo.janela_de_tempo()
-            if self.opcoes.trecho == "cursores":
-                if tempo.cursores is None:
-                    nota = self.tr("Sem os cursores na vista de tempo (C): a janela visível.")
-                else:
-                    regiao = tuple(sorted(tempo.cursores))
-            if regiao is not None:
-                inicio, fim = tempo.regiao_do_traco(traco, *regiao)  # o trecho dele na tela (tempo próprio)
-                a = int(min(max(round((inicio - r.deslocamento_s) * canal.taxa_hz), 0), n))
-                b = int(min(max(round((fim - r.deslocamento_s) * canal.taxa_hz), 0), n))
+        a, b, nota = self._o_trecho(tempo, traco, fonte.canal(r.canal))
         trecho = self.materializacoes.trecho(fonte, traco, a, b)
         self._nota = " · ".join(filter(None, (nota, nota_dos_ruins(len(trecho.ruins_dentro)))))
         opcoes = self.opcoes
@@ -444,6 +440,31 @@ class VistaLigada(VistaBase, QWidget):
             mostrar(guardado, "")
             return
 
+        self._pedir_a_conta(traco, trecho, extra, chave, mostrar)
+
+    def _o_trecho(self, tempo: VistaDeTempo, traco: Traco, canal) -> tuple[int, int, str]:
+        """As amostras do canal que entram na conta (a captura inteira, a janela visível ou os cursores) e a nota de
+        quando não são as pedidas."""
+        n, nota = len(canal.amostras), ""
+        if self.opcoes.trecho == "captura":
+            return 0, n, nota
+        regiao = tempo.janela_de_tempo()
+        if self.opcoes.trecho == "cursores":
+            if tempo.cursores is None:
+                nota = self.tr("Sem os cursores na vista de tempo (C): a janela visível.")
+            else:
+                regiao = (min(tempo.cursores), max(tempo.cursores))
+        if regiao is None:
+            return 0, n, nota
+        inicio, fim = tempo.regiao_do_traco(traco, *regiao)  # o trecho dele na tela (tempo próprio)
+        deslocamento = traco.receita.deslocamento_s
+        a, b = (int(min(max(round((t - deslocamento) * canal.taxa_hz), 0), n)) for t in (inicio, fim))
+        return a, b, nota
+
+    def _pedir_a_conta(
+        self, traco: Traco, trecho: TrechoDoTraco, extra, chave: tuple, mostrar: Callable[[Any, str], None]
+    ) -> None:
+        """A conta na thread de trabalho; o resultado vai para a memória e para ``mostrar``, se ainda é o pedido."""
         grande = trecho.n_amostras > AMOSTRAS_PARA_MOSTRAR_A_TAREFA
 
         def calcular(progresso, cancelado):
@@ -457,29 +478,29 @@ class VistaLigada(VistaBase, QWidget):
                 if grande:
                     soltar_paginas(trecho.captura.amostras)
 
-        def terminou(tarefa) -> None:
-            if tarefa is not self._tarefa or not isValid(self):
-                return
-            self._tarefa = None
-            if tarefa.estado != "concluida":
-                self._terminar_o_esqueleto()
-                if tarefa.estado == "falhou":
-                    self.info.setText(tarefa.erro)
-                return
-            resultado, erro = tarefa.resultado
-            if resultado is not None and not erro:
-                self.memoria.guardar(chave, resultado)
-            mostrar(resultado, erro)
-
         self._tarefa = self.tarefas.iniciar(
             self.tr("{} de {}").format(self.nome_da_conta, traco.nome),
             calcular,
             f"{self.vista.tipo}-{self.vista.id}",
             mostrar=grande,
-            ao_terminar=terminou,
+            ao_terminar=partial(self._conta_terminou, chave, mostrar),
         )
         if self.resultado is None:
             self._comecar_o_esqueleto()
+
+    def _conta_terminou(self, chave: tuple, mostrar: Callable[[Any, str], None], tarefa) -> None:
+        if tarefa is not self._tarefa or not isValid(self):
+            return
+        self._tarefa = None
+        if tarefa.estado != "concluida":
+            self._terminar_o_esqueleto()
+            if tarefa.estado == "falhou":
+                self.info.setText(tarefa.erro)
+            return
+        resultado, erro = tarefa.resultado
+        if resultado is not None and not erro:
+            self.memoria.guardar(chave, resultado)
+        mostrar(resultado, erro)
 
     def _mostrar_o_resultado(self, traco, trecho, opcoes, chave, resultado, erro: str) -> None:
         self._terminar_o_esqueleto()
@@ -510,7 +531,9 @@ class VistaLigada(VistaBase, QWidget):
     def _mostrar_info(self) -> None:
         partes = [self._nota] if getattr(self, "_nota", "") else []
         if self.aguardando:
-            partes.append(self.tr("aguardando a transformação da captura inteira de {}").format(self.traco.nome))
+            partes.append(
+                self.tr("aguardando a transformação da captura inteira de {}").format(self.traco_da_conta.nome)
+            )
         if self.erro:
             partes.append(self.erro)
         partes += self._descricao()
@@ -519,17 +542,25 @@ class VistaLigada(VistaBase, QWidget):
     def _descricao(self) -> list[str]:
         return []
 
+    @property
+    def traco_da_conta(self) -> Traco:
+        """O traço do resultado mostrado (ou do que está sendo calculado): há sempre um, com um resultado."""
+        assert self.traco is not None
+        return self.traco
+
     def trechos_da_conta(self) -> list:
         return [] if self.traco is None or self.trecho_atual is None else [(self.traco, self.trecho_atual)]
 
     def _tempo_do_trecho(self) -> float:
         """O tempo (na vista de tempo) da primeira amostra do trecho."""
         t = self.trecho_atual
-        return self.traco.receita.deslocamento_s + t.inicio / t.captura.canal(t.numero).taxa_hz
+        assert t is not None  # só com um resultado
+        return self.traco_da_conta.receita.deslocamento_s + t.inicio / t.captura.canal(t.numero).taxa_hz
 
     def _ligar_cursores(self, ligar: bool) -> None:
         if ligar:
-            self.cursores.ligar(tuple(self.grafico.getViewBox().viewRange()[0]))
+            x0, x1 = self.grafico.getViewBox().viewRange()[0]
+            self.cursores.ligar((x0, x1))
         else:
             self.cursores.desligar()
 
@@ -576,7 +607,7 @@ class VistaLigada(VistaBase, QWidget):
         if not isValid(self) or not hasattr(self, "grafico"):
             return
         self.grafico.setBackground(QColor(t.afundada))
-        if hasattr(self, "perfil"):
+        if hasattr(self, "perfil"):  # a de bandas
             self.perfil.setBackground(QColor(t.afundada))
             self.perfil_nivel.setPen(pg.mkPen(cor_do_traco(0, t)[0], width=1.5))
             self.perfil_limite.setPen(pg.mkPen(t.aviso, width=2, style=Qt.PenStyle.DashLine))
@@ -588,7 +619,7 @@ class VistaLigada(VistaBase, QWidget):
         self.emitir_regiao()
 
 
-def _imagem_com_barra(grafico: pg.PlotWidget, rotulo: str) -> tuple[pg.ImageItem, pg.ColorBarItem]:
+def _imagem_com_barra(grafico: Grafico, rotulo: str) -> tuple[pg.ImageItem, pg.ColorBarItem]:
     imagem = pg.ImageItem(axisOrder="col-major")
     imagem.setAutoDownsample(True)  # o mapa de 1 h de bandas tem 18 000 janelas × 490 bandas: reduzido à tela
     grafico.addItem(imagem)
@@ -638,7 +669,7 @@ class VistaDeBandas(VistaLigada):
         self.grafico.setObjectName("mapa_bandas")
         self.grafico.setLabel("left", self.tr("banda"), units="Hz")
         self.imagem, self.barra_de_cores = _imagem_com_barra(self.grafico, self.tr("nível RMS da banda (dB)"))
-        self.perfil = pg.PlotWidget(axisItems={"bottom": EixoDoTema("bottom"), "left": EixoDoTema("left")})
+        self.perfil = Grafico(axisItems={"bottom": EixoDoTema("bottom"), "left": EixoDoTema("left")})
         self.perfil.setObjectName("perfil_bandas")
         self.perfil.setMenuEnabled(False)
         self.perfil.hideButtons()
@@ -871,6 +902,7 @@ class VistaDeBandas(VistaLigada):
                 )
             ]
         m = self.margens()
+        assert m is not None  # o limite vale para o traço, e a conta está pronta
         avaliadas = int(np.count_nonzero(np.isfinite(m)))
         if not avaliadas:
             return [self.tr("o limite {} não cobre as bandas desta faixa").format(curva.nome)]
@@ -1105,7 +1137,7 @@ class VistaDeHarmonicos(VistaLigada):
             + "\n"
             + "\t".join(
                 [
-                    self.traco.nome,
+                    self.traco_da_conta.nome,
                     unidade,
                     str(h1),
                     str(h2),
@@ -1133,7 +1165,7 @@ class VistaDeHarmonicos(VistaLigada):
             self.tabela.setRowCount(0)
             return
         t = aparencia().tema
-        cor = QColor(cor_do_traco(self.traco.receita.cor, t)[0])
+        cor = QColor(cor_do_traco(self.traco_da_conta.receita.cor, t)[0])
         ordens, alturas = self.valores()
         self.barras.setOpts(x=ordens, height=alturas, width=0.7, brush=cor, pen=pg.mkPen(None))
         unidade = self.traco_unidade()

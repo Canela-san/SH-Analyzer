@@ -42,6 +42,7 @@ from ...componentes.fluxo import LayoutDeFluxo
 from ...componentes.numeros import decimal, formatar_si
 from ...dados import bancada as bc
 from ...graficos.faixa import EixoDoTema
+from ...graficos.grafico import Grafico
 from ...tema.aplicar import aparencia
 from ...tema.movimento import AparecerEsmaecendo
 from ...tema.tokens import cor_do_traco
@@ -113,7 +114,7 @@ class VistaDeMetricas(VistaLigada):
             cartao.setMinimumWidth(130)
             self.cartoes[chave] = cartao
             self._fluxo.addWidget(cartao)
-        self.grafico = pg.PlotWidget(axisItems={"bottom": EixoDoTema("bottom"), "left": EixoDoTema("left")})
+        self.grafico = Grafico(axisItems={"bottom": EixoDoTema("bottom"), "left": EixoDoTema("left")})
         self.grafico.setObjectName("grafico_harmonicos_da_bancada")
         self.grafico.setMenuEnabled(False)
         self.grafico.hideButtons()
@@ -172,7 +173,7 @@ class VistaDeMetricas(VistaLigada):
         for chave, (valor, u) in valores.items():
             self.cartoes[chave].definir(valor, u, com_prefixo=chave in ("tom", "amplitude", "densidade", "jitter"))
         t = aparencia().tema
-        cor = QColor(cor_do_traco(self.traco.receita.cor, t)[0])
+        cor = QColor(cor_do_traco(self.traco_da_conta.receita.cor, t)[0])
         self._desenhar_os_harmonicos(e, cor)
         self.tabela.setHorizontalHeaderLabels([self.tr("Grandeza"), self.tr("Valor"), self.tr("O que é")])
         _preencher(self.tabela, self._linhas(m, unidade))
@@ -428,7 +429,7 @@ class DialogoDeAliasing(AparecerEsmaecendo, QDialog):
         if self._tarefa is not None and self._tarefa.ativa:
             self._tarefa.cancelar()
         canal = self.canal.currentData()
-        capturas = [(f.fonte.captura, canal) for f in self.escolhidas()]
+        capturas = [(f.captura, canal) for f in self.escolhidas()]
         parametros = self.parametros()
         self.resumo.setText(self.tr("Analisando…"))
 

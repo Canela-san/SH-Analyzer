@@ -28,7 +28,7 @@ CHAVE_DO_IDIOMA = "interface/idioma"
 IDIOMAS = {"sistema": "O do sistema", "pt-BR": "Português (Brasil)", "en": "English"}
 """As escolhas das Configurações (o nome de cada idioma no próprio idioma)."""
 PSEUDO = "pseudo"
-_tradutor: QTranslator | None = None
+_tradutor: TradutorDoDicionario | None = None
 _dicionario: dict[str, str] = {}
 
 

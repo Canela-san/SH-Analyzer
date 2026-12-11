@@ -16,6 +16,7 @@ import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -151,7 +152,8 @@ class LeitorDoGuia(AparecerEsmaecendo, QDialog):
 
     def _fazer_o_tour(self) -> None:
         self.hide()
-        self.parent().iniciar_tour()
+        janela: Any = self.parent()  # a janela principal
+        janela.iniciar_tour()
 
     def _filtrar(self, texto: str) -> None:
         procurado = texto.strip().lower()
@@ -163,7 +165,7 @@ class LeitorDoGuia(AparecerEsmaecendo, QDialog):
 
 def abrir_ajuda(widget: QWidget, secao_id: str) -> LeitorDoGuia:
     """O leitor da janela de ``widget`` (um por janela, criado na primeira vez), na seção pedida, à frente."""
-    janela = widget.window()
+    janela: Any = widget.window()
     leitor = getattr(janela, "leitor_do_guia", None)
     if leitor is None:
         leitor = LeitorDoGuia(janela)

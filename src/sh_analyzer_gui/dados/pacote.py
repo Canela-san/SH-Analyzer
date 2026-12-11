@@ -33,7 +33,7 @@ from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
 from supraharmonicos.api import ErroSHAN
@@ -53,6 +53,8 @@ from .jupyter import notebook
 from .projeto import VistaSalva
 
 if TYPE_CHECKING:
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+
     pass
 
 
@@ -112,7 +114,7 @@ def descrever(pagina: PaginaDesenhada) -> list[tuple[dict, list, list]]:
     for nome in ("texts", "lines", "patches", "images", "legends", "artists", "subfigs"):
         if getattr(mpl, nome, None):
             raise PacoteInvalido(f"o pacote ainda não descreve {nome} na página")
-    renderizador = mpl.canvas.get_renderer()
+    renderizador = cast("FigureCanvasAgg", mpl.canvas).get_renderer()
     saida = []
     for ax in mpl.axes:
         descricao, linhas = _descrever_o_eixo(ax, mpl.axes, renderizador)
@@ -190,6 +192,7 @@ def _faixa(r) -> dict:
     um retângulo ou de uma elipse das anotações)."""
     from matplotlib.patches import Polygon, Rectangle
 
+    assert r.axes is not None
     if isinstance(r, Polygon) and r.get_transform() == r.axes.transData:
         return {"poligono": [[float(x), float(y)] for x, y in r.get_xy()], "estilo": _estilo(r, ESTILO_DA_FAIXA)}
     if isinstance(r, Rectangle) and r.get_data_transform() == r.axes.transData:

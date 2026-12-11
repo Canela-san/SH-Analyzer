@@ -20,8 +20,9 @@ prefixo (s, Hz, V), que o arrasto usa.
 from __future__ import annotations
 
 import math
+from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from .desenho_da_figura import titulo_do_eixo
 
@@ -178,126 +179,113 @@ def mapear(
     """Os elementos da página ``mpl`` já desenhada (no dpi dela): ``grupos``, os eixos de cada painel (de cima para
     baixo); ``celulas``, onde cada painel fica na grade; ``caixas``, a caixa de cada painel (as divisões da grade
     ficam no meio do vão entre elas)."""
-    from matplotlib.transforms import Bbox
-
-    renderizador = mpl.canvas.get_renderer()
     altura, largura = float(mpl.bbox.height), float(mpl.bbox.width)
+    regua = _Regua(mpl.canvas.get_renderer(), altura)
     saida: list[Elemento] = []
     for id_, eixos in grupos.items():
         mapas = [_mapa_do_eixo(ax, altura) for ax in eixos]
-        um = len(eixos) == 1
         for k, (ax, mapa) in enumerate(zip(eixos, mapas, strict=True)):
             saida.append(Elemento("eixo", mapa.caixa, id_, str(k), eixo=mapa))
-            legenda = ax.get_legend()
-            if legenda is not None and legenda.get_visible() and not getattr(legenda, "_sh_unica", False):
-                caixa = legenda.get_window_extent(renderizador)
-                saida.append(Elemento("legenda", _caixa(caixa, altura), id_, str(k), eixo=mapa))
-                tracos = getattr(legenda, "_sh_tracos", [])
-                for texto, alca, traco in zip(legenda.get_texts(), legenda.legend_handles, tracos, strict=False):
-                    if not traco:
-                        continue
-                    partes = [texto.get_window_extent(renderizador)]
-                    if alca is not None:
-                        partes.append(alca.get_window_extent(renderizador))
-                    caixa = Bbox.union([b for b in partes if _valida(b)])
-                    saida.append(
-                        Elemento("entrada", _caixa(caixa, altura), id_, traco, texto.get_text(), mapa, editavel=True)
-                    )
-            por_anotacao: dict[str, list] = {}
-            for artista in ax.get_children():
-                livre = getattr(artista, "_sh_texto_livre", None)
-                if livre is not None and artista.get_visible():
-                    try:
-                        b = artista.get_window_extent(renderizador)
-                    except (RuntimeError, ValueError):
-                        b = None
-                    if b is not None and _valida(b) and b.width > 0:
-                        saida.append(
-                            Elemento("texto_livre", _caixa(b, altura), "", livre, artista.get_text(), editavel=True)
-                        )
-                    continue
-                dono = getattr(artista, "_sh_anotacao", None)
-                if dono is not None and artista.get_visible():
-                    try:
-                        b = artista.get_window_extent(renderizador)
-                    except (RuntimeError, ValueError):
-                        continue
-                    if _valida(b) and (b.width > 0 or b.height > 0):
-                        por_anotacao.setdefault(dono, []).append(b)
-            for dono, partes in por_anotacao.items():
-                saida.append(
-                    Elemento("anotacao", _caixa(Bbox.union(partes), altura), id_, dono, eixo=mapa, editavel=True)
-                )
+            saida.extend(_da_legenda(ax, regua, id_, k, mapa))
+            saida.extend(_das_anotacoes(ax, regua, id_, mapa))
             for dentro in ax.child_axes:
                 if getattr(dentro, "_sh_e_inset", False):
                     saida.append(Elemento("inset", _caixa(dentro.bbox, altura), id_, str(k), eixo=mapa))
-            rotulo_y = ax.yaxis.label
-            if rotulo_y.get_visible() and rotulo_y.get_text():
-                saida.append(
-                    Elemento(
-                        "nome_y",
-                        _caixa(rotulo_y.get_window_extent(renderizador), altura),
-                        id_,
-                        str(k),
-                        rotulo_y.get_text(),
-                        mapa,
-                        editavel=um,
-                    )
-                )
-        titulo = titulo_do_eixo(eixos[0])
-        if titulo.get_visible() and titulo.get_text():
-            saida.append(
-                Elemento(
-                    "rotulo",
-                    _caixa(titulo.get_window_extent(renderizador), altura),
-                    id_,
-                    "",
-                    titulo.get_text(),
-                    mapas[0],
-                    editavel=True,
-                )
-            )
-        do_meio = eixos[0].title
-        if do_meio.get_visible() and do_meio.get_text():
-            saida.append(
-                Elemento(
-                    "titulo",
-                    _caixa(do_meio.get_window_extent(renderizador), altura),
-                    id_,
-                    "",
-                    do_meio.get_text(),
-                    mapas[0],
-                    editavel=True,
-                )
-            )
-        rotulo_x = eixos[-1].xaxis.label
-        if rotulo_x.get_visible() and rotulo_x.get_text():
-            saida.append(
-                Elemento(
-                    "nome_x",
-                    _caixa(rotulo_x.get_window_extent(renderizador), altura),
-                    id_,
-                    "",
-                    rotulo_x.get_text(),
-                    mapas[-1],
-                    editavel=True,
-                )
-            )
-    linhas, colunas = grade
-    for r in range(1, linhas):
-        de_cima = [caixas[i][3] for i, c in celulas.items() if i in caixas and c[0] + c[2] == r]
-        de_baixo = [caixas[i][1] for i, c in celulas.items() if i in caixas and c[0] == r]
-        if de_cima and de_baixo:
-            y = (max(de_cima) + min(de_baixo)) / 2
-            saida.append(Elemento("divisao_linha", (0.0, y, largura, y), chave=str(r)))
-    for c_ in range(1, colunas):
-        da_esquerda = [caixas[i][2] for i, c in celulas.items() if i in caixas and c[1] + c[3] == c_]
-        da_direita = [caixas[i][0] for i, c in celulas.items() if i in caixas and c[1] == c_]
-        if da_esquerda and da_direita:
-            x = (max(da_esquerda) + min(da_direita)) / 2
-            saida.append(Elemento("divisao_coluna", (x, 0.0, x, altura), chave=str(c_)))
+            saida.extend(_do_texto("nome_y", ax.yaxis.label, regua, id_, mapa, str(k), editavel=len(eixos) == 1))
+        saida.extend(_do_texto("rotulo", titulo_do_eixo(eixos[0]), regua, id_, mapas[0]))
+        saida.extend(_do_texto("titulo", eixos[0].title, regua, id_, mapas[0]))
+        saida.extend(_do_texto("nome_x", eixos[-1].xaxis.label, regua, id_, mapas[-1]))
+    saida.extend(_as_divisoes(celulas, grade, caixas, largura, altura))
     saida.append(Elemento("fundo", (0.0, altura, largura, altura)))
     return ordenar(saida)
+
+
+@dataclass(frozen=True)
+class _Regua:
+    """Como medir um artista da página: o renderizador e a altura dela."""
+
+    renderizador: Any
+    altura: float
+
+    def caixa(self, artista) -> tuple[float, float, float, float]:
+        return _caixa(artista.get_window_extent(self.renderizador), self.altura)
+
+    def da_caixa(self, artista) -> Any | None:
+        """A caixa do Matplotlib, ``None`` se o artista não a tem (fora da página, ou ainda sem desenho)."""
+        try:
+            b = artista.get_window_extent(self.renderizador)
+        except (RuntimeError, ValueError):
+            return None
+        return b if _valida(b) else None
+
+
+def _do_texto(
+    tipo: str, texto, regua: _Regua, id_: str, mapa: MapaDoEixo, chave: str = "", editavel: bool = True
+) -> Iterator[Elemento]:
+    if texto.get_visible() and texto.get_text():
+        yield Elemento(tipo, regua.caixa(texto), id_, chave, texto.get_text(), mapa, editavel=editavel)
+
+
+def _da_legenda(ax, regua: _Regua, id_: str, k: int, mapa: MapaDoEixo) -> Iterator[Elemento]:
+    """A legenda do eixo e a entrada de cada traço nela (a única da página é de todos: fica de fora)."""
+    from matplotlib.transforms import Bbox
+
+    legenda = ax.get_legend()
+    if legenda is None or not legenda.get_visible() or getattr(legenda, "_sh_unica", False):
+        return
+    yield Elemento("legenda", regua.caixa(legenda), id_, str(k), eixo=mapa)
+    tracos = getattr(legenda, "_sh_tracos", [])
+    for texto, alca, traco in zip(legenda.get_texts(), legenda.legend_handles, tracos, strict=False):
+        if not traco:
+            continue
+        partes = [a.get_window_extent(regua.renderizador) for a in (texto, alca) if a is not None]
+        caixa = Bbox.union([b for b in partes if _valida(b)])
+        yield Elemento("entrada", _caixa(caixa, regua.altura), id_, traco, texto.get_text(), mapa, editavel=True)
+
+
+def _das_anotacoes(ax, regua: _Regua, id_: str, mapa: MapaDoEixo) -> Iterator[Elemento]:
+    """Os textos livres, na ordem em que estão no eixo, e cada anotação com a caixa de todos os artistas dela."""
+    from matplotlib.transforms import Bbox
+
+    por_anotacao: dict[str, list] = {}
+    for artista in ax.get_children():
+        livre, dono = getattr(artista, "_sh_texto_livre", None), getattr(artista, "_sh_anotacao", None)
+        if (livre is None and dono is None) or not artista.get_visible():
+            continue
+        b = regua.da_caixa(artista)
+        if b is None:
+            continue
+        if livre is not None:
+            if b.width > 0:
+                caixa = _caixa(b, regua.altura)
+                yield Elemento("texto_livre", caixa, "", livre, artista.get_text(), editavel=True)
+        elif b.width > 0 or b.height > 0:
+            por_anotacao.setdefault(str(dono), []).append(b)
+    for dono, partes in por_anotacao.items():
+        yield Elemento("anotacao", _caixa(Bbox.union(partes), regua.altura), id_, dono, eixo=mapa, editavel=True)
+
+
+def _as_divisoes(
+    celulas: dict[str, tuple[int, int, int, int]],
+    grade: tuple[int, int],
+    caixas: dict[str, tuple[float, float, float, float]],
+    largura: float,
+    altura: float,
+) -> Iterator[Elemento]:
+    """As divisões da grade, no meio do vão entre os painéis de um lado e do outro dela."""
+
+    def meio(n: int, eixo: int) -> float | None:  # eixo 0: entre as linhas; 1: entre as colunas
+        antes = [caixas[i][3 - eixo] for i, c in celulas.items() if i in caixas and c[eixo] + c[eixo + 2] == n]
+        depois = [caixas[i][1 - eixo] for i, c in celulas.items() if i in caixas and c[eixo] == n]
+        return (max(antes) + min(depois)) / 2 if antes and depois else None
+
+    linhas, colunas = grade
+    for r in range(1, linhas):
+        if (y := meio(r, 0)) is not None:
+            yield Elemento("divisao_linha", (0.0, y, largura, y), chave=str(r))
+    for c in range(1, colunas):
+        if (x := meio(c, 1)) is not None:
+            yield Elemento("divisao_coluna", (x, 0.0, x, altura), chave=str(c))
 
 
 def ordenar(elementos: list[Elemento]) -> list[Elemento]:

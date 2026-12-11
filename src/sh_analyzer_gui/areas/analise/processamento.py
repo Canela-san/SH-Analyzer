@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import replace
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 import supraharmonicos.api as api
 from PySide6.QtCore import Qt, Signal
@@ -57,6 +57,9 @@ from ...idioma import N_, t
 from ...modelo.comandos import MudarTracos
 from ...modelo.objetos import Projeto, Traco
 
+if TYPE_CHECKING:
+    from ...controle_do_projeto import Dialogos
+
 NOMES_DOS_FILTROS = {
     "passa_altas": N_("Passa-altas"),
     "passa_baixas": N_("Passa-baixas"),
@@ -83,31 +86,25 @@ def _corte_de_baixo(taxa_hz: float) -> float:
 
 def nova_etapa(chave: str, taxa_hz: float) -> Etapa:
     """A etapa nova de ``chave``, com os padrões para um canal a ``taxa_hz``."""
-    if chave == "passa_altas":
-        return Filtro("passa_altas", (_corte_de_baixo(taxa_hz),))
-    if chave == "passa_baixas":
-        return Filtro("passa_baixas", (_abaixo_da_nyquist(taxa_hz),))
-    if chave == "passa_faixa":
-        return Filtro("passa_faixa", (_corte_de_baixo(taxa_hz), _abaixo_da_nyquist(taxa_hz)))
-    if chave == "rejeita_faixa":
-        return Filtro("rejeita_faixa", (45.0, 65.0), 2)  # a fundamental da rede
-    if chave == "correcao_sonda":
-        return CorrecaoSonda()
-    if chave == "remover_dc":
-        return RemoverDC()
-    if chave == "derivar":
-        return Derivar()
-    if chave == "integrar":
-        return Integrar(max(1.0, min(5.0, taxa_hz / 4)))
-    if chave == "rms_movel":
-        return RMSMovel()
-    if chave == "envoltoria":
-        return Envoltoria(min(20.0, taxa_hz / 8))
-    if chave == "frequencia_instantanea":
-        return FrequenciaInstantanea(60.0)
     if chave in EXPRESSOES_PRONTAS:
         return Expressao(EXPRESSOES_PRONTAS[chave][0])
-    raise KeyError(chave)
+    return _ETAPAS_NOVAS[chave](taxa_hz)
+
+
+_ETAPAS_NOVAS: dict[str, Callable[[float], Etapa]] = {
+    "passa_altas": lambda fs: Filtro("passa_altas", (_corte_de_baixo(fs),)),
+    "passa_baixas": lambda fs: Filtro("passa_baixas", (_abaixo_da_nyquist(fs),)),
+    "passa_faixa": lambda fs: Filtro("passa_faixa", (_corte_de_baixo(fs), _abaixo_da_nyquist(fs))),
+    "rejeita_faixa": lambda _fs: Filtro("rejeita_faixa", (45.0, 65.0), 2),  # a fundamental da rede
+    "correcao_sonda": lambda _fs: CorrecaoSonda(),
+    "remover_dc": lambda _fs: RemoverDC(),
+    "derivar": lambda _fs: Derivar(),
+    "integrar": lambda fs: Integrar(max(1.0, min(5.0, fs / 4))),
+    "rms_movel": lambda _fs: RMSMovel(),
+    "envoltoria": lambda fs: Envoltoria(min(20.0, fs / 8)),
+    "frequencia_instantanea": lambda _fs: FrequenciaInstantanea(60.0),
+}
+"""As etapas novas, pela taxa do canal em que entram (:func:`nova_etapa`)."""
 
 
 EXPRESSOES_PRONTAS = {
@@ -508,7 +505,7 @@ class SecaoDeProcessamento(QWidget):
         self.cartoes: list[CartaoDeEtapa] = []
         self._aberta: int | None = None
         self._mostrada: tuple | None = None
-        self.dialogos_de: Callable[[], object] | None = None  # a janela liga: os diálogos do controle
+        self.dialogos_de: Callable[[], Dialogos | None] | None = None  # a janela liga: os diálogos do controle
         coluna = QVBoxLayout(self)
         coluna.setContentsMargins(0, 0, 0, 0)
         coluna.setSpacing(6)

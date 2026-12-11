@@ -389,9 +389,11 @@ def _disco_do_cartao() -> tuple[int, int]:
     """O total e o livre do cartão da placa simulada, como o agente os vê (o tamanho dele, menos o sistema e os
     arquivos da pasta do firmware, que é esta); desconhecidos fora dela."""
     raiz = os.environ.get("SHAN_RAIZ")
+    if raiz is None:
+        return cs.VALOR_DESCONHECIDO, cs.VALOR_DESCONHECIDO
     try:
         total, reservado = (int(x) for x in (Path(raiz) / "run/simulador/disco").read_text().split()[:2])
-    except (TypeError, OSError, ValueError):
+    except (OSError, ValueError):
         return cs.VALOR_DESCONHECIDO, cs.VALOR_DESCONHECIDO
     usado = sum(f.lstat().st_size for f in Path.cwd().rglob("*") if f.is_file() and not f.is_symlink())
     return total, max(0, total - reservado - usado // 1024)

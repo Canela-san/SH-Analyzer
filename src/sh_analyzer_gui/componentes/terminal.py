@@ -92,9 +92,16 @@ def texto_da_linha(linha, colunas: int) -> tuple[str, list[int]]:
 # As teclas ----------------------------------------------------------------------------------------------------------
 
 K = Qt.Key
-_SETAS = {K.Key_Up: "A", K.Key_Down: "B", K.Key_Right: "C", K.Key_Left: "D", K.Key_Home: "H", K.Key_End: "F"}
-_F1_A_F4 = {K.Key_F1: "P", K.Key_F2: "Q", K.Key_F3: "R", K.Key_F4: "S"}
-_COM_TIL = {
+_SETAS: dict[int, str] = {
+    K.Key_Up: "A",
+    K.Key_Down: "B",
+    K.Key_Right: "C",
+    K.Key_Left: "D",
+    K.Key_Home: "H",
+    K.Key_End: "F",
+}
+_F1_A_F4: dict[int, str] = {K.Key_F1: "P", K.Key_F2: "Q", K.Key_F3: "R", K.Key_F4: "S"}
+_COM_TIL: dict[int, int] = {
     K.Key_Insert: 2,
     K.Key_Delete: 3,
     K.Key_PageUp: 5,
@@ -108,7 +115,7 @@ _COM_TIL = {
     K.Key_F11: 23,
     K.Key_F12: 24,
 }
-_CTRL_SIMBOLOS = {
+_CTRL_SIMBOLOS: dict[int, str] = {
     K.Key_At: "\x00",
     K.Key_Space: "\x00",
     K.Key_2: "\x00",
@@ -543,12 +550,12 @@ class TelaDeTerminal(QAbstractScrollArea):
             numero = primeira + (partida - primeira + (-passo if para_tras else passo)) % total
             original, onde = self._texto(numero)
             linha = original.lower() if len(original.lower()) == len(original) else original
-            limitada = passo == 0 and coluna is not None
+            limite = coluna if passo == 0 else None
             if para_tras:
-                ate = _indice(onde, coluna if de_novo else coluna + 1) if limitada else len(linha)
+                ate = _indice(onde, limite if de_novo else limite + 1) if limite is not None else len(linha)
                 i = linha.rfind(agulha, 0, ate - 1 + len(agulha)) if ate > 0 else -1
             else:
-                i = linha.find(agulha, _indice(onde, coluna + 1 if de_novo else coluna) if limitada else 0)
+                i = linha.find(agulha, _indice(onde, limite + 1 if de_novo else limite) if limite is not None else 0)
             if i >= 0:
                 ultimo = i + len(agulha) - 1
                 self._modo_de_selecao = "caractere"

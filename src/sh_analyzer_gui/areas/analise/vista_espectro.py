@@ -50,6 +50,7 @@ from shiboken6 import isValid
 from ...componentes.chip import ChipDeTraco
 from ...componentes.esqueleto import EsqueletoAdiado
 from ...dados import espectros as esp
+from ...graficos.traco_lod import TracoLOD
 from ...modelo.objetos import Projeto, Traco, Vista
 from ...modelo.selecao import Selecao
 from ...servicos.memoria import MemoriaDosResultados
@@ -99,7 +100,7 @@ class VistaDeEspectro(
         *,
         tarefas,
         materializacoes,
-        vista_de_tempo: Callable[[str | None], object],
+        vista_de_tempo: Callable[[str | None], VistaDeTempo | None],
         memoria: MemoriaDosResultados | None = None,
         parent: QWidget | None = None,
     ):
@@ -109,7 +110,7 @@ class VistaDeEspectro(
         self.tarefas, self.materializacoes, self._achar_vista_de_tempo = tarefas, materializacoes, vista_de_tempo
         self.resultados: list[ResultadoDoTraco] = []
         self.opcoes_calculadas: esp.OpcoesDoEspectro | None = None  # as opções que deram os resultados mostrados
-        self.curvas: dict[Traco, pg.PlotDataItem] = {}
+        self.curvas: dict[Traco, pg.PlotDataItem | TracoLOD] = {}
         self.chips: dict[Traco, ChipDeTraco] = {}
         self._fontes_ouvidas: set = set()
         self._tempo: VistaDeTempo | None = None

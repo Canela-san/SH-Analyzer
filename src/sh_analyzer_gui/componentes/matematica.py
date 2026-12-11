@@ -77,7 +77,7 @@ def imagem_do_texto(texto: str, tamanho_px: float, cor: str, densidade: float = 
             )
     except (ValueError, RuntimeError):
         return None
-    imagem = QImage.fromData(saida.getvalue(), "PNG")
+    imagem = QImage.fromData(saida.getvalue(), "PNG")  # pyright: ignore[reportArgumentType]  # o nome do formato, em texto
     if imagem.isNull():
         return None
     imagem.setDevicePixelRatio(densidade)

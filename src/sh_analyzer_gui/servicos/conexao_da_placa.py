@@ -153,6 +153,12 @@ class _Tentativa:
     sem_chave: frozenset[str] = frozenset()  # os nºs de série das placas em que o usuário não quis a chave
     cenario: str = "normal"  # o do simulador (destino None)
 
+    @property
+    def para(self) -> Destino:
+        """O destino de uma conexão pela rede (o simulador não chega aqui)."""
+        assert self.destino is not None
+        return self.destino
+
 
 @dataclass
 class _Sessao:
@@ -164,6 +170,12 @@ class _Sessao:
     simulador: ServidorDoSimulador | None = None
     impressao: str | None = None
     quedas: int = 0
+
+    @property
+    def rede(self) -> ConexaoSSH:
+        """A conexão SSH, para o que só se faz com ela (a queda e o reinício)."""
+        assert self.conexao is not None
+        return self.conexao
 
 
 @dataclass(frozen=True)
@@ -301,6 +313,13 @@ class ConexaoDaPlaca(QObject):
     def quedas(self) -> int:
         """Quantas vezes a conexão de agora caiu (e voltou)."""
         return self._sessao.quedas if self._sessao is not None else 0
+
+    @property
+    def alvo_do_pedido(self) -> Destino:
+        """De quem é a senha ou a impressão digital pedida: o salto, ou a placa (só com um pedido à espera)."""
+        destino = self.destino_pedido or self.destino
+        assert destino is not None
+        return destino
 
     @property
     def conexao_ssh(self) -> ConexaoSSH | None:
@@ -508,7 +527,7 @@ class ConexaoDaPlaca(QObject):
             self._hosts = HostsConhecidos(self._pasta / "known_hosts")
         self.cofre()
         conexao = ConexaoSSH(
-            t.destino,
+            t.para,
             chave=self._chave,
             hosts=self._hosts,
             registro=self.registro,
@@ -525,9 +544,9 @@ class ConexaoDaPlaca(QObject):
             estado = await cliente.saude()
             if com_senha and t.instalar_chave is None and estado.serie not in t.sem_chave:
                 chave_instalada = await self._instalar_com_o_cofre(conexao, t)
-            fixada = self._hosts.chave_de(t.destino.host, t.destino.porta)
+            fixada = self._hosts.chave_de(t.para.host, t.para.porta)
             avisos = []
-            for destino, senha in ((t.destino, t.senha), (t.destino.salto, t.senha_do_salto)):
+            for destino, senha in ((t.destino, t.senha), (t.para.salto, t.senha_do_salto)):
                 if t.guardar_senha and destino is not None and senha is not None:
                     try:
                         await asyncio.to_thread(self._cofre.guardar, destino.conta, senha)
@@ -557,7 +576,7 @@ class ConexaoDaPlaca(QObject):
         except ErroDeConexao:
             raise
         except ErroDaPlaca as e:
-            self._fato(t.destino, str(e))
+            self._fato(t.para, str(e))
             return None
 
     async def _conectar_com_o_cofre(self, conexao: ConexaoSSH, t: _Tentativa) -> None:
@@ -570,7 +589,7 @@ class ConexaoDaPlaca(QObject):
                 return
             except ErroDeAutenticacao as e:
                 alvo = e.destino
-                do_salto = alvo is not None and alvo == t.destino.salto
+                do_salto = alvo is not None and alvo == t.para.salto
                 if alvo is None or alvo.conta in tentadas or (t.senha_do_salto if do_salto else t.senha) is not None:
                     raise
                 tentadas.add(alvo.conta)
@@ -637,37 +656,42 @@ class ConexaoDaPlaca(QObject):
         self.impressao_pedida, self.destino_pedido = impressao, destino
         self._mudar("confirmar_host")
 
+    def _nao_abriu(self, chamada: Chamada, t: _Tentativa) -> None:
+        """A conexão falhou: a placa de outra impressão digital bloqueia, a senha é pedida, e o resto é o motivo."""
+        e = chamada.excecao
+        if isinstance(e, ChaveDoHostTrocada):
+            self.bloqueio, self.motivo = e, str(e)
+            self._mudar("bloqueada")
+        elif isinstance(e, HostNaoConfirmado):
+            self._mudar("desconectada")
+        elif isinstance(e, ErroDeAutenticacao):
+            self.destino_pedido = e.destino or t.destino
+            do_salto = t.para.salto is not None and self.destino_pedido == t.para.salto
+            digitada = t.senha_do_salto if do_salto else t.senha
+            if not e.senha_recusada:
+                self.motivo = ""
+            elif digitada is not None:
+                self.motivo = self.tr("A senha foi recusada.")
+            else:
+                self.motivo = self.tr("A senha guardada no cofre do sistema foi recusada.")
+            self._mudar("pedir_senha")
+        else:
+            self.motivo = chamada.erro
+            self._mudar("falhou")
+
     def _abriu(self, chamada: Chamada) -> None:
         if chamada is not self._chamada_de_conexao:
             if chamada.estado == "concluida":  # largada no caminho: fecha o que abriu
-                self._fechar_em_segundo_plano(_sessao_de(chamada.resultado, self._tentativa))
+                self._fechar_em_segundo_plano(_sessao_de(chamada.resultado, self._tentativa or _Tentativa(None)))
             return
         self._chamada_de_conexao = None
         t = self._tentativa
+        assert t is not None  # a da chamada que acaba de terminar
         if chamada.estado == "cancelada":
             self._mudar("desconectada")
             return
         if chamada.estado == "falhou":
-            e = chamada.excecao
-            if isinstance(e, ChaveDoHostTrocada):
-                self.bloqueio, self.motivo = e, str(e)
-                self._mudar("bloqueada")
-            elif isinstance(e, HostNaoConfirmado):
-                self._mudar("desconectada")
-            elif isinstance(e, ErroDeAutenticacao):
-                self.destino_pedido = e.destino or t.destino
-                do_salto = t.destino.salto is not None and self.destino_pedido == t.destino.salto
-                digitada = t.senha_do_salto if do_salto else t.senha
-                if not e.senha_recusada:
-                    self.motivo = ""
-                elif digitada is not None:
-                    self.motivo = self.tr("A senha foi recusada.")
-                else:
-                    self.motivo = self.tr("A senha guardada no cofre do sistema foi recusada.")
-                self._mudar("pedir_senha")
-            else:
-                self.motivo = chamada.erro
-                self._mudar("falhou")
+            self._nao_abriu(chamada, t)
             return
         aberta: _Aberta = chamada.resultado
         self._sessao = _sessao_de(aberta, t)
@@ -702,7 +726,7 @@ class ConexaoDaPlaca(QObject):
                     else aberta.estado.nome_da_placa or serie
                 )
             )
-            todas = lista_de_conhecidas.lembrar(todas, serie, nome, aberta.impressao, t.destino)
+            todas = lista_de_conhecidas.lembrar(todas, serie, nome, aberta.impressao, t.para)
             if t.instalar_chave is not None:
                 todas = lista_de_conhecidas.definir_chave(todas, serie, t.instalar_chave)
             preferencias.mudar_placas_conhecidas(todas)
@@ -860,13 +884,13 @@ class ConexaoDaPlaca(QObject):
         while laco.time() < fim:
             await asyncio.sleep(INTERVALO_DO_REINICIO_S)
             try:
-                await sessao.conexao.conectar()
+                await sessao.rede.conectar()
                 estado = await sessao.cliente.saude()
             except (ChaveDoHostTrocada, ErroDeAutenticacao, HostNaoConfirmado):
                 raise
             except ErroDeConexao as e:
                 ultimo, mesmo_boot_desde = e, None
-                await sessao.conexao.fechar()
+                await sessao.rede.fechar()
                 continue
             if boot_antes is None or estado.boot is None or estado.boot != boot_antes:
                 return estado, True
@@ -874,7 +898,7 @@ class ConexaoDaPlaca(QObject):
             if laco.time() - mesmo_boot_desde >= ESPERA_DO_MESMO_BOOT_S:
                 return estado, False
             ultimo = ErroDeConexao("a placa ainda não tinha reiniciado (o mesmo boot)")
-            await sessao.conexao.fechar()
+            await sessao.rede.fechar()
         raise ErroDeConexao(
             f"a placa não voltou do reinício em {ESPERA_DO_REINICIO_S // 60} min ({ultimo}). "
             "A serial mostra o boot dela (a Manutenção, Resgate)"
@@ -951,13 +975,13 @@ class ConexaoDaPlaca(QObject):
         for espera in ESPERAS_DA_RECONEXAO_S:
             await asyncio.sleep(espera)
             try:
-                await sessao.conexao.conectar()
+                await sessao.rede.conectar()
                 return await sessao.cliente.saude()
             except (ChaveDoHostTrocada, ErroDeAutenticacao, HostNaoConfirmado):
                 raise
             except ErroDeConexao as e:
                 ultimo = e
-                await sessao.conexao.fechar()
+                await sessao.rede.fechar()
         total = sum(ESPERAS_DA_RECONEXAO_S)
         raise ErroDeConexao(f"a conexão caiu e não voltou em {total} s ({ultimo})")
 
@@ -967,6 +991,17 @@ class ConexaoDaPlaca(QObject):
             self._reconectou(chamada, estado=estado, reiniciou=reiniciou)
         else:
             self._reconectou(chamada)
+
+    def _voltou(self, estado: EstadoDaPlaca | None, esperava_o_reinicio: bool, reiniciou: bool) -> None:
+        self.estado_da_placa = estado
+        self.motivo = ""
+        if reiniciou:
+            self.reinicios += 1
+        self._mudar("conectada")
+        if reiniciou:
+            self.reiniciou.emit()
+        elif esperava_o_reinicio:
+            self.quedaNaoVeio.emit("reinicio")  # voltou no mesmo boot: a placa não reiniciou
 
     def _reconectou(
         self, chamada: Chamada, *, estado: EstadoDaPlaca | None = None, reiniciou: bool | None = None
@@ -979,15 +1014,7 @@ class ConexaoDaPlaca(QObject):
             return
         reinicio, self.queda_esperada = self.queda_esperada == "reinicio", None
         if chamada.estado == "concluida":
-            self.estado_da_placa = estado if estado is not None else chamada.resultado
-            self.motivo = ""
-            if reiniciou:
-                self.reinicios += 1
-            self._mudar("conectada")
-            if reiniciou:
-                self.reiniciou.emit()
-            elif reinicio:
-                self.quedaNaoVeio.emit("reinicio")  # voltou no mesmo boot: a placa não reiniciou
+            self._voltou(estado if estado is not None else chamada.resultado, reinicio, bool(reiniciou))
             return
         sessao, self._sessao = self._sessao, None
         if sessao is not None:
@@ -995,7 +1022,8 @@ class ConexaoDaPlaca(QObject):
         e = chamada.excecao
         if isinstance(e, ChaveDoHostTrocada):
             self.bloqueio, self.motivo = e, str(e)
-            self._tentativa = replace(self._tentativa, pedida_pelo_usuario=False)
+            if self._tentativa is not None:
+                self._tentativa = replace(self._tentativa, pedida_pelo_usuario=False)
             self._mudar("bloqueada")
         else:
             self.motivo = chamada.erro

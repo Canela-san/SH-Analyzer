@@ -38,6 +38,7 @@ from ...componentes.basicos import CampoComUnidade, Segmentado
 from ...componentes.numeros import NumeroInvalido, formatar_bytes, formatar_duracao, formatar_si
 from ...componentes.tabela_de_numeros import ColunaDeNumero, TabelaDeNumeros
 from ...graficos.faixa import EixoDoTema
+from ...graficos.grafico import Grafico
 from ...idioma import N_
 from ...tema.aplicar import aparencia
 from ...tema.movimento import AparecerEsmaecendo
@@ -258,7 +259,7 @@ class DialogoDoGerador(AparecerEsmaecendo, QDialog):
     def _montar_a_previa(self) -> QVBoxLayout:
         self.o_que_mostrar = Segmentado([self.tr("Onda"), self.tr("Espectro")])
         self.o_que_mostrar.escolhaMudou.connect(lambda _i: self._previa())
-        self.grafico = pg.PlotWidget(axisItems={"bottom": EixoDoTema("bottom"), "left": EixoDoTema("left")})
+        self.grafico = Grafico(axisItems={"bottom": EixoDoTema("bottom"), "left": EixoDoTema("left")})
         self.grafico.setObjectName("previa_do_sinal")
         self.grafico.setAccessibleName(self.tr("Prévia do sinal"))
         self.grafico.setMenuEnabled(False)

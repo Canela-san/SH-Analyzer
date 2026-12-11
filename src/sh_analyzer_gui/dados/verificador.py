@@ -21,9 +21,10 @@ Cada :class:`Aviso` diz se tem conserto: ``"figura"`` (:func:`corrigir` devolve 
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, replace
 from itertools import combinations
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
@@ -65,6 +66,12 @@ _SEM_DIMENSAO = (
     "razão",
     "ratio",
 )
+
+if TYPE_CHECKING:
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.text import Text
+
+    pass
 _TIPOS_DE_TEXTO = {
     "marcas": "os números das marcas",
     "nomes": "os nomes dos eixos",
@@ -106,7 +113,7 @@ def verificar(
     perfil = perfil_da_figura(figura, perfil)
     rotulos = _rotulos_dos_paineis(figura)
     with no_estilo(pagina.rc):
-        renderizador = pagina.mpl.canvas.get_renderer()
+        renderizador = cast("FigureCanvasAgg", pagina.mpl.canvas).get_renderer()
         do_eixo = {id(ax): pid for pid, eixos in pagina.grupos.items() for ax in eixos}
         textos = list(_textos(pagina.mpl, do_eixo))
         avisos = _letras(textos, figura, perfil)
@@ -129,9 +136,13 @@ def verificar(
 
 @dataclass(frozen=True)
 class _Texto:
-    artista: object
+    artista: Text
     tipo: str  # _TIPOS_DE_TEXTO
     painel: str | None
+
+    @property
+    def tamanho_pt(self) -> float:
+        return float(self.artista.get_fontsize())
 
 
 def _visivel(t) -> bool:
@@ -146,40 +157,30 @@ def _marcas_desenhadas(eixo) -> list:
     return [r for m in marcas for r in (m.label1, m.label2) if _visivel(r)]
 
 
-def _textos(mpl, do_eixo: dict) -> Iterable[_Texto]:
+def _textos(mpl, do_eixo: dict) -> Iterator[_Texto]:
+    """Os textos que a página mostra, com o tipo e o painel de cada um (``None``: os da página)."""
     for ax in mpl.axes:
-        if not ax.get_visible():
-            continue
-        painel = do_eixo.get(id(ax))
-        if ax.axison:
-            for eixo in (ax.xaxis, ax.yaxis):
-                if not eixo.get_visible():
-                    continue
-                for r in _marcas_desenhadas(eixo):
-                    yield _Texto(r, "marcas", painel)
-                if _visivel(eixo.offsetText):
-                    yield _Texto(eixo.offsetText, "marcas", painel)
-                if _visivel(eixo.label):
-                    yield _Texto(eixo.label, "nomes", painel)
-        rotulo = titulo_do_eixo(ax)
-        for t in (ax.title, rotulo, ax._right_title):
-            if _visivel(t):
-                yield _Texto(t, "rotulos" if t is rotulo else "titulos", painel)
-        for t in ax.texts:
-            if _visivel(t):
-                yield _Texto(t, "textos", painel)
-        legenda = ax.get_legend()
-        if legenda is not None and legenda.get_visible():
-            for t in [*legenda.get_texts(), legenda.get_title()]:
-                if _visivel(t):
-                    yield _Texto(t, "legenda", painel)
-    for t in mpl.texts:
-        if _visivel(t):
-            yield _Texto(t, "textos", None)
+        if ax.get_visible():
+            painel = do_eixo.get(id(ax))
+            yield from (_Texto(t, tipo, painel) for t, tipo in _os_do_eixo(ax))
+    yield from (_Texto(t, "textos", None) for t in mpl.texts if _visivel(t))
     for legenda in mpl.legends:
-        for t in legenda.get_texts():
-            if _visivel(t):
-                yield _Texto(t, "legenda", None)
+        yield from (_Texto(t, "legenda", None) for t in legenda.get_texts() if _visivel(t))
+
+
+def _os_do_eixo(ax) -> Iterator[tuple[Any, str]]:
+    if ax.axison:
+        for eixo in (e for e in (ax.xaxis, ax.yaxis) if e.get_visible()):
+            yield from ((r, "marcas") for r in _marcas_desenhadas(eixo))
+            yield from ((t, tipo) for t, tipo in ((eixo.offsetText, "marcas"), (eixo.label, "nomes")) if _visivel(t))
+    rotulo = titulo_do_eixo(ax)
+    for t in (ax.title, rotulo, ax._right_title):
+        if _visivel(t):
+            yield t, "rotulos" if t is rotulo else "titulos"
+    yield from ((t, "textos") for t in ax.texts if _visivel(t))
+    legenda = ax.get_legend()
+    if legenda is not None and legenda.get_visible():
+        yield from ((t, "legenda") for t in [*legenda.get_texts(), legenda.get_title()] if _visivel(t))
 
 
 def _rotulos_dos_paineis(figura: Figura) -> dict[str, str]:
@@ -206,11 +207,11 @@ def _letras(textos: list[_Texto], figura: Figura, perfil: str) -> list[Aviso]:
         return []
     pequenos: dict[str, list[_Texto]] = {}
     for t in textos:
-        if t.artista.get_fontsize() < minimo - 0.05:
+        if t.tamanho_pt < minimo - 0.05:
             pequenos.setdefault(t.tipo, []).append(t)
     avisos = []
     for tipo, lista in pequenos.items():
-        menor = min(t.artista.get_fontsize() for t in lista)
+        menor = min(t.tamanho_pt for t in lista)
         avisos.append(
             Aviso(
                 "letra",

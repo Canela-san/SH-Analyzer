@@ -269,6 +269,7 @@ class ManutencaoDaPlaca(QObject):
             firmware = at.firmware_da_placa(self.plano.codigo_da_placa, self.plano.versao_da_placa)
             titulo = idioma.t("Compilar e carregar de novo o firmware da placa")
         else:
+            assert isinstance(origem, at.CopiaAnterior)
             firmware = at.firmware_da_copia(origem, at.subpastas_do_firmware(self.firmware))
             titulo = idioma.t("Voltar o firmware a {}").format(firmware.versao)
         senha = senha or self.saude.senha_do_sudo or self.conexao.senha_da_placa()

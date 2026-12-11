@@ -6,6 +6,8 @@ confirma (com o sudo)."""
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
+from typing import cast
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QSyntaxHighlighter, QTextCharFormat
@@ -184,132 +186,132 @@ class Diff(TextoMono):
 def descrever_acao(acao: AcaoDoSistema, agora: float | None = None) -> tuple[str, str, str]:
     """``(nível, selo, texto)`` da ação, para o cartão dela."""
     agora = time.monotonic() if agora is None else agora
-    d = acao.detalhes
-    copia = d.get("copia")
+    copia = acao.detalhes.get("copia")
     sobre_a_copia = traduzir(" A cópia de antes ficou em {}.").format(copia) if copia else ""
-    if acao.estado == "rodando" and acao.nome == "parar_ler_adc":
-        return (
-            "info",
-            traduzir("parando"),
-            traduzir("Parando o ler_adc como o Ctrl+C (o INT: ele fecha o arquivo e para a PRU)…"),
-        )
     if acao.estado == "rodando":
-        if acao.energia is not None and (d.get("gravado") or d.get("feito") or acao.nome in ("reiniciar", "desligar")):
-            return (
-                "info",
-                traduzir("pedindo"),
-                (
-                    traduzir("Pedindo o reinício à placa…")
-                    if acao.energia == "reiniciar"
-                    else traduzir("Pedindo o desligamento à placa…")
-                ),
-            )
-        if acao.nome in ("gravar_uenv", "restaurar_uenv"):
-            return "info", traduzir("gravando"), traduzir("Gravando o /boot/uEnv.txt, com a cópia de segurança…")
-        textos = {
-            "servico": (traduzir("Ligando o {}…") if d.get("ligar") else traduzir("Desligando o {}…")).format(
-                d.get("unidade", "")
-            ),
-            "limpar": traduzir("Limpando…"),
-            "expandir": traduzir("Mudando a tabela de partições…"),
-            "trocar_senha": traduzir("Trocando a senha (o chpasswd)…"),
-        }
-        return "info", traduzir("rodando"), textos.get(acao.nome, traduzir("Rodando…"))
+        return "info", *_o_que_roda(acao)
     if acao.estado == "esperando_a_placa":
         segundos = int(agora - acao.pediu_em) if acao.pediu_em is not None else 0
         if acao.energia == "reiniciar":
-            return (
-                "info",
-                traduzir("reiniciando"),
-                traduzir(
-                    "A placa está reiniciando ({} s): ela volta sozinha, e a conexão também (a de verdade leva cerca de "
-                    "1 min)."
-                ).format(segundos)
-                + sobre_a_copia,
+            texto_ = traduzir(
+                "A placa está reiniciando ({} s): ela volta sozinha, e a conexão também (a de verdade leva cerca de 1 min)."
             )
-        return (
-            "info",
-            traduzir("desligando"),
-            traduzir("Esperando a placa desligar ({} s): ainda não a tire da tomada.").format(segundos),
-        )
+            return "info", traduzir("reiniciando"), texto_.format(segundos) + sobre_a_copia
+        texto_ = traduzir("Esperando a placa desligar ({} s): ainda não a tire da tomada.")
+        return "info", traduzir("desligando"), texto_.format(segundos)
     if acao.estado == "feita":
-        voltou = d.get("voltou_em_s")
-        em = traduzir(" em {} s").format(int(voltou)) if voltou is not None else ""
-        if acao.nome in ("gravar_uenv", "restaurar_uenv"):
-            if acao.energia == "reiniciar":
-                texto_ = traduzir("Gravado, e a placa voltou{} com o uEnv.txt novo.").format(em)
-            else:
-                texto_ = traduzir("Gravado: o uEnv.txt novo vale no próximo boot (Sistema, Reiniciar).")
-            texto_ += sobre_a_copia
-        elif acao.nome == "reiniciar":
-            texto_ = traduzir("A placa reiniciou e voltou{}.").format(em)
-        elif acao.nome == "servico":
-            texto_ = (
-                traduzir("O {} está ligado: roda agora e sobe nos próximos boots.")
-                if d.get("ligar")
-                else traduzir("O {} está desligado: parou e não sobe mais no boot.")
-            ).format(d.get("unidade", ""))
-        elif acao.nome == "limpar":
-            if d.get("qual") == "tarefas":
-                texto_ = traduzir("{} tarefa(s) terminada(s) apagada(s).").format(d.get("resultado") or 0)
-            else:
-                texto_ = traduzir("Limpo (ocupava {}).").format(formatar_bytes(d.get("antes") or 0))
-        elif acao.nome == "expandir":
-            texto_ = (
-                traduzir(
-                    "A partição vai até o fim do cartão, e a placa voltou{}: o sistema de arquivos cresceu."
-                ).format(em)
-                if acao.energia == "reiniciar"
-                else traduzir(
-                    "A tabela de partições mudou: o sistema de arquivos cresce no próximo boot (Sistema, Reiniciar)."
-                )
-            )
-        elif acao.nome == "trocar_senha":
-            texto_ = (
-                traduzir("Senha trocada: vale para o SSH e para o sudo da placa, daí em diante.")
-                + " "
-                + (
-                    traduzir("O cofre do sistema guarda a nova.")
-                    if d.get("no_cofre")
-                    else traduzir("O cofre do sistema não guarda senha desta placa.")
-                )
-            )
-        elif acao.nome == "parar_ler_adc":
-            dito = d.get("dito", "")
-            texto_ = (
-                traduzir("O ler_adc parou (PID {}).").format(dito.split(":", 1)[1].strip())
-                if dito.startswith("parado:")
-                else traduzir("Nenhum ler_adc rodava mais na placa.")
-            )
-        else:
-            texto_ = traduzir("A placa desligou: já pode tirar da tomada.")
+        texto_ = _o_que_fez(acao, sobre_a_copia)
         if acao.energia == "reiniciar":
             texto_ += " " + traduzir(
                 "Os pinos da PRU voltam ao padrão a cada boot: a próxima captura os configura (como o setup.sh)."
             )
         if acao.mensagem:
             texto_ += " " + frase(acao.mensagem)
-        selo = {
-            "gravar_uenv": "gravado",
-            "restaurar_uenv": "restaurado",
-            "reiniciar": "reiniciada",
-            "desligar": "desligada",
-            "parar_ler_adc": "parado",
-            "servico": "feito",
-            "limpar": "limpo",
-            "expandir": "expandida",
-            "trocar_senha": "trocada",
-        }.get(acao.nome, "feita")
-        return "ok", traduzir(selo), texto_
+        return "ok", traduzir(_SELOS_DA_ACAO_FEITA.get(acao.nome, "feita")), texto_
     if acao.estado == "falhou":
         texto_ = frase(acao.mensagem) or traduzir("A ação falhou.")
-        if d.get("gravado") and acao.energia == "reiniciar":
+        if acao.detalhes.get("gravado") and acao.energia == "reiniciar":
             texto_ += " " + traduzir(
                 "O uEnv.txt novo já está gravado.{} Se a placa não voltar, a serial mostra o boot dela; para "
                 "desfazer, restaure a cópia (na placa: sudo cp {} /boot/uEnv.txt && sudo reboot)."
             ).format(sobre_a_copia, copia or "/boot/uEnv.txt.sh-analyzer-…")
         return "erro", traduzir("falhou"), texto_
     return "aviso", traduzir("esperando você"), frase(acao.mensagem)
+
+
+_SELOS_DA_ACAO_FEITA = {
+    "gravar_uenv": "gravado",
+    "restaurar_uenv": "restaurado",
+    "reiniciar": "reiniciada",
+    "desligar": "desligada",
+    "parar_ler_adc": "parado",
+    "servico": "feito",
+    "limpar": "limpo",
+    "expandir": "expandida",
+    "trocar_senha": "trocada",
+}
+
+
+def _o_que_roda(acao: AcaoDoSistema) -> tuple[str, str]:
+    """O selo e o texto de uma ação rodando."""
+    d = acao.detalhes
+    if acao.nome == "parar_ler_adc":
+        texto_ = traduzir("Parando o ler_adc como o Ctrl+C (o INT: ele fecha o arquivo e para a PRU)…")
+        return traduzir("parando"), texto_
+    if acao.energia is not None and (d.get("gravado") or d.get("feito") or acao.nome in ("reiniciar", "desligar")):
+        if acao.energia == "reiniciar":
+            return traduzir("pedindo"), traduzir("Pedindo o reinício à placa…")
+        return traduzir("pedindo"), traduzir("Pedindo o desligamento à placa…")
+    if acao.nome in ("gravar_uenv", "restaurar_uenv"):
+        return traduzir("gravando"), traduzir("Gravando o /boot/uEnv.txt, com a cópia de segurança…")
+    textos = {
+        "servico": (traduzir("Ligando o {}…") if d.get("ligar") else traduzir("Desligando o {}…")).format(
+            d.get("unidade", "")
+        ),
+        "limpar": traduzir("Limpando…"),
+        "expandir": traduzir("Mudando a tabela de partições…"),
+        "trocar_senha": traduzir("Trocando a senha (o chpasswd)…"),
+    }
+    return traduzir("rodando"), textos.get(acao.nome, traduzir("Rodando…"))
+
+
+def _o_que_fez(acao: AcaoDoSistema, sobre_a_copia: str) -> str:
+    """O texto de uma ação feita (``sobre_a_copia``: onde ficou a cópia do ``uEnv.txt`` de antes)."""
+    voltou, reiniciou = acao.detalhes.get("voltou_em_s"), acao.energia == "reiniciar"
+    em = traduzir(" em {} s").format(int(voltou)) if voltou is not None else ""
+    if acao.nome in ("gravar_uenv", "restaurar_uenv"):
+        if reiniciou:
+            return traduzir("Gravado, e a placa voltou{} com o uEnv.txt novo.").format(em) + sobre_a_copia
+        return traduzir("Gravado: o uEnv.txt novo vale no próximo boot (Sistema, Reiniciar).") + sobre_a_copia
+    if acao.nome == "reiniciar":
+        return traduzir("A placa reiniciou e voltou{}.").format(em)
+    if acao.nome == "expandir":
+        if reiniciou:
+            return traduzir(
+                "A partição vai até o fim do cartão, e a placa voltou{}: o sistema de arquivos cresceu."
+            ).format(em)
+        return traduzir(
+            "A tabela de partições mudou: o sistema de arquivos cresce no próximo boot (Sistema, Reiniciar)."
+        )
+    fez = _SEM_REINICIO.get(acao.nome)
+    return fez(acao.detalhes) if fez is not None else traduzir("A placa desligou: já pode tirar da tomada.")
+
+
+def _fez_o_servico(d: dict) -> str:
+    if d.get("ligar"):
+        texto_ = traduzir("O {} está ligado: roda agora e sobe nos próximos boots.")
+    else:
+        texto_ = traduzir("O {} está desligado: parou e não sobe mais no boot.")
+    return texto_.format(d.get("unidade", ""))
+
+
+def _limpou(d: dict) -> str:
+    if d.get("qual") == "tarefas":
+        return traduzir("{} tarefa(s) terminada(s) apagada(s).").format(d.get("resultado") or 0)
+    return traduzir("Limpo (ocupava {}).").format(formatar_bytes(d.get("antes") or 0))
+
+
+def _trocou_a_senha(d: dict) -> str:
+    if d.get("no_cofre"):
+        cofre = traduzir("O cofre do sistema guarda a nova.")
+    else:
+        cofre = traduzir("O cofre do sistema não guarda senha desta placa.")
+    return traduzir("Senha trocada: vale para o SSH e para o sudo da placa, daí em diante.") + " " + cofre
+
+
+def _parou_o_ler_adc(d: dict) -> str:
+    dito = d.get("dito", "")
+    if dito.startswith("parado:"):
+        return traduzir("O ler_adc parou (PID {}).").format(dito.split(":", 1)[1].strip())
+    return traduzir("Nenhum ler_adc rodava mais na placa.")
+
+
+_SEM_REINICIO: dict[str, Callable[[dict], str]] = {
+    "servico": _fez_o_servico,
+    "limpar": _limpou,
+    "trocar_senha": _trocou_a_senha,
+    "parar_ler_adc": _parou_o_ler_adc,
+}
 
 
 class CartaoDaAcao(QFrame):
@@ -350,7 +352,7 @@ class CartaoDaAcao(QFrame):
         a = self.sistema.acao
         visivel = a is not None and a.nome in self.nomes and not a.esperando_o_usuario
         self.setVisible(visivel)
-        if not visivel:
+        if a is None or not visivel:
             self._relogio.stop()
             return
         nivel, selo, texto_ = descrever_acao(a)
@@ -580,7 +582,7 @@ class DialogoDaSenhaNova(DialogoDaAcao):
         self.guardar_a_nova.setObjectName("guardar_a_senha_nova")
         self.campo_senha.setPlaceholderText(traduzir("a senha de agora (a do sudo)"))
         self.guardar.hide()  # a de agora não vai para o cofre: ela deixa de valer
-        coluna = self.layout()
+        coluna = cast(QVBoxLayout, self.layout())
         indice = coluna.indexOf(self.explicacao) + 1
         for i, w in enumerate((self.nova, self.de_novo, self.guardar_a_nova)):
             w.setFixedWidth(LARGURA_DO_DIALOGO - 48)

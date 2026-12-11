@@ -7,7 +7,7 @@ Um mixin da ``JanelaPrincipal`` (EST-01): os atributos que ele usa e não cria v
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -61,13 +61,12 @@ class BarraDeStatusDaJanela:
         barra.addPermanentWidget(self.status_tarefa)
         self.pilula_dos_passos = QToolButton()  # os primeiros passos, recolhidos (componentes/primeiros_passos.py)
         barra.addPermanentWidget(self.pilula_dos_passos)
-        app = QApplication.instance()
         # A versão no canto: o clique abre o "Sobre" (os créditos, o repositório, as notas da versão).
         self.botao_versao = QToolButton()
         self.botao_versao.setObjectName("versao")
         self.botao_versao.setAutoRaise(True)
         self.botao_versao.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.botao_versao.setText(self.tr("versão {}").format(app.applicationVersion() or "dev"))
+        self.botao_versao.setText(self.tr("versão {}").format(QApplication.applicationVersion() or "dev"))
         self.botao_versao.setToolTip(self.tr("Sobre o SH-Analyzer: a versão, os créditos e o repositório"))
         self.botao_versao.clicked.connect(self.acoes["sobre"].trigger)
         barra.addPermanentWidget(self.botao_versao)
@@ -75,7 +74,7 @@ class BarraDeStatusDaJanela:
     def _tema_mudou(self: JanelaPrincipal, tema: Tema) -> None:
         """O botão do tema mostra para onde ele leva: o sol no escuro, a lua no claro."""
         acao = self.acoes["alternar_tema"]
-        acao.findChild(IconeDoTema).trocar("sol" if tema.escuro else "lua")
+        cast(IconeDoTema, acao.findChild(IconeDoTema)).trocar("sol" if tema.escuro else "lua")
         acao.setToolTip(self.tr("Tema claro") if tema.escuro else self.tr("Tema escuro"))
 
     # ------------------------------------------------------------------ a escala da interface

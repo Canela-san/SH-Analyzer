@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field
+from typing import Any
 
 TAXA_DE_REFERENCIA_BYTES_S = 800_000  # 400 kS/s x 2 bytes: quanto disco uma captura gasta por segundo
 DIFERENCA_DE_RELOGIO_S = 2.0
@@ -38,8 +39,12 @@ class Problema:
 
     @classmethod
     def de_json(cls, d: dict) -> Problema:
-        nivel = d.get("nivel") if d.get("nivel") in NIVEIS else "aviso"  # um nível novo de um agente mais novo
-        return cls(nivel, str(d.get("codigo") or "desconhecido"), str(d.get("texto") or ""), d.get("correcao") or None)
+        nivel = d.get("nivel")
+        if nivel not in NIVEIS:  # um nível novo de um agente mais novo
+            nivel = "aviso"
+        return cls(
+            str(nivel), str(d.get("codigo") or "desconhecido"), str(d.get("texto") or ""), d.get("correcao") or None
+        )
 
 
 def texto_do_desvio(segundos: float) -> str:
@@ -70,7 +75,7 @@ def _numero(valor: object) -> float | None:
     return float(valor) if isinstance(valor, (int, float)) and not isinstance(valor, bool) else None
 
 
-def _campo(dados: object, *chaves):
+def _campo(dados: Any, *chaves: str) -> Any:
     for chave in chaves:
         if not isinstance(dados, dict):
             return None
@@ -94,7 +99,7 @@ class EstadoDaPlaca:
     ) -> EstadoDaPlaca:
         return cls(resposta, recebido_em, enviado_em)
 
-    def _campo(self, *chaves):
+    def _campo(self, *chaves: str) -> Any:
         return _campo(self.bruto, *chaves)
 
     @property

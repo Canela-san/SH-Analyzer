@@ -5,6 +5,7 @@ são recoloridos quando o tema muda."""
 from __future__ import annotations
 
 import math
+from typing import cast
 
 from PySide6.QtCore import Property, QEvent, QPoint, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
@@ -234,10 +235,10 @@ class Segmentado(QWidget):
                 IconeDoTema(b, icones[i], "texto2", papel_ligado="acento", tamanho=15)
             b.installEventFilter(self)
             self._grupo.addButton(b, i)
-            if colunas is None:
-                linha.addWidget(b)
+            if isinstance(linha, QGridLayout):
+                linha.addWidget(b, i // (colunas or 1), i % (colunas or 1))
             else:
-                linha.addWidget(b, i // colunas, i % colunas)
+                linha.addWidget(b)
         self._grupo.button(escolhida).setChecked(True)
         self._pilula: QRectF | None = None  # só durante o deslize; parada, é a do botão escolhido
         self._raio = 6.0
@@ -335,7 +336,7 @@ class Segmentado(QWidget):
         self._grupo.button(indice).setChecked(True)
 
     def botao(self, indice: int) -> QToolButton:
-        return self._grupo.button(indice)
+        return cast(QToolButton, self._grupo.button(indice))
 
     def habilitar(self, indice: int, habilitado: bool = True, dica: str = "") -> None:
         b = self._grupo.button(indice)
@@ -482,8 +483,8 @@ class RolagemVertical(QScrollArea):
 
     def setWidget(self, widget: QWidget) -> None:
         # O mínimo do layout não alarga o conteúdo além da área: ele fica com a largura dela.
-        if widget.layout() is not None:
-            widget.layout().setSizeConstraint(QLayout.SizeConstraint.SetNoConstraint)
+        if (layout := widget.layout()) is not None:
+            layout.setSizeConstraint(QLayout.SizeConstraint.SetNoConstraint)
         widget.setSizePolicy(QSizePolicy.Policy.Ignored, widget.sizePolicy().verticalPolicy())
         super().setWidget(widget)
 

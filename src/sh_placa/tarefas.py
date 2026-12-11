@@ -408,23 +408,16 @@ class TarefaNaPlaca:
                     continue
                 if marca.startswith("==> ") and marca.endswith(" <=="):
                     nome = marca[4:-4]
-                    if nome == "SHAN-FIM":
-                        fim = True
-                    elif nome.endswith(f"{pasta}/passos"):
-                        atual = "passos"
-                    elif nome.endswith(f"{pasta}/log"):
-                        atual = "log"
+                    fim = nome == "SHAN-FIM"
+                    atual = next((a for a in ("passos", "log") if nome.endswith(f"{pasta}/{a}")), atual)
                     continue
-                if atual == "passos":
-                    p = ler_passo(linha)
-                    if p is not None:
-                        passos.append(p)
-                        if ao_mudar is not None:
-                            ao_mudar(
-                                EstadoDaTarefa(
-                                    self.id, base.tipo, base.titulo, True, None, tuple(passos), {}, "", base.inicio
-                                )
-                            )
+                if atual == "passos" and (p := ler_passo(linha)) is not None:
+                    passos.append(p)
+                    if ao_mudar is not None:
+                        feitos = tuple(passos)
+                        ao_mudar(
+                            EstadoDaTarefa(self.id, base.tipo, base.titulo, True, None, feitos, {}, "", base.inicio)
+                        )
                 elif atual == "log" and ao_log is not None and linha != "\n":
                     ao_log(linha)
             await processo.wait()

@@ -14,6 +14,7 @@ from __future__ import annotations
 import re
 from collections.abc import Generator
 from contextlib import contextmanager
+from typing import Any
 
 from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtWidgets import QAbstractButton, QApplication, QComboBox, QLayout, QWidget
@@ -95,6 +96,7 @@ def em_pausa() -> Generator[None]:
 
 def instalar(app: QApplication) -> None:
     """Uma vez por aplicação."""
+    dona: Any = app  # o filtro fica guardado nela (tema/aplicar.py o suspende na troca de tema)
     if getattr(app, "_nomes_acessiveis", None) is None:
-        app._nomes_acessiveis = NomesAcessiveis(app)
-        app.installEventFilter(app._nomes_acessiveis)
+        dona._nomes_acessiveis = NomesAcessiveis(app)
+        app.installEventFilter(dona._nomes_acessiveis)

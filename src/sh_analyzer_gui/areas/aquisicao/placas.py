@@ -107,7 +107,8 @@ def lado_e_ponto(placa, conexao: ConexaoDaPlaca) -> tuple[str, str, bool]:
     if placa.estado == "ausente":
         return ha_quanto(placa.vista_em), "mudo", False
     melhor = placa.melhor
-    return (CAMINHOS_CURTOS.get(melhor.tipo, melhor.tipo) if melhor is not None else ""), "texto2", False
+    tipo = (melhor.tipo or "") if melhor is not None else ""
+    return CAMINHOS_CURTOS.get(tipo, tipo), "texto2", False
 
 
 def dica_da_placa(placa, conexao: ConexaoDaPlaca) -> str:

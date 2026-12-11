@@ -20,10 +20,21 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import cast
 
 from PySide6.QtCore import QCoreApplication, QEvent, QObject, QSize, Qt, QTimer
 from PySide6.QtGui import QAction
-from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QLayout,
+    QPushButton,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
 from shiboken6 import isValid
 
 from ..configuracao import gravar, ler_texto
@@ -223,7 +234,7 @@ class PrimeirosPassos(QFrame):
             self.updateGeometry()
 
     def _acomodar_o_cabecalho(self) -> None:
-        m = self.layout().contentsMargins()
+        m = cast(QLayout, self.layout()).contentsMargins()
         livre = self.width() - m.left() - m.right()
         espaco = self._cabecalho.spacing()
         botoes = sum(b.sizeHint().width() + espaco for b in self._botoes_do_cabecalho)

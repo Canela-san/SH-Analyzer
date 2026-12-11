@@ -206,7 +206,7 @@ class SecaoDoInset(_DoPainel):
         a, b = self.y0.limite, self.y1.limite
         if (a is None) != (b is None):
             return  # falta a outra ponta
-        if a is not None and not a < b:
+        if a is not None and b is not None and not a < b:
             self.y1.marcar_invalido(self.tr("O fim tem de ser maior que o começo"))
             return
         self._mudar(self.tr("Mudar o y do inset"), limites_y=None if a is None else (a, b))
@@ -329,6 +329,7 @@ class SecaoDasAnotacoes(_DoPainel):
         if a is None or self._enchendo:
             return
         self._enchendo = True
+        assert self.figura is not None  # uma anotação escolhida é de uma figura
         try:
             unidade_x = self.eixos.unidade_x if self.eixos is not None else "s"
             faixas = self._faixas()
@@ -348,15 +349,11 @@ class SecaoDasAnotacoes(_DoPainel):
             )
             self.x0.definir_valor(a.x0)
             self.y0.definir_valor(a.y0)
-            com_x1, com_y1 = a.x1 is not None, a.y1 is not None
-            self.x1.setVisible(com_x1)
-            self.ate_x.setVisible(com_x1)
-            self.y1.setVisible(com_y1)
-            self.ate_y.setVisible(com_y1)
-            if com_x1:
-                self.x1.definir_valor(a.x1)
-            if com_y1:
-                self.y1.definir_valor(a.y1)
+            for fim, campo, ate in ((a.x1, self.x1, self.ate_x), (a.y1, self.y1, self.ate_y)):
+                campo.setVisible(fim is not None)
+                ate.setVisible(fim is not None)
+                if fim is not None:
+                    campo.definir_valor(fim)
             self.y0.setEnabled(a.tipo not in ("regiao", "desenho"))
             self.x0.setEnabled(a.tipo != "desenho")  # o desenho se move inteiro, na Análise
             self.faixa.clear()
@@ -374,13 +371,14 @@ class SecaoDasAnotacoes(_DoPainel):
 
     def nova(self, tipo: str) -> None:
         """Uma anotação do ``tipo`` dentro do que o painel mostra (na primeira faixa), escolhida para editar."""
-        if self.eixos is None or self.painel is None:
+        eixos, faixas = self.eixos, self._faixas()
+        if eixos is None or self.painel is None or not faixas:
             return
-        numero, (y0, y1), _unidade, _nome = self._faixas()[0]
-        log = self.eixos.log
+        numero, (y0, y1), _unidade, _nome = faixas[0]
+        log = eixos.log
 
         def em_x(f):
-            return _interpolar(self.eixos.x, f, log)
+            return _interpolar(eixos.x, f, log)
 
         def em_y(f):
             return y0 + f * (y1 - y0)
