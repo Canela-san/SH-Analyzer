@@ -64,8 +64,12 @@ class PainelQueDesliza(QDockWidget):
 
     def setVisible(self, visivel: bool) -> None:
         base = self.parentWidget()
-        no_layout = isinstance(base, QMainWindow) and base.dockWidgetArea(self) != Qt.DockWidgetArea.NoDockWidgetArea
-        if self._parados or not no_layout or visivel == (not self.isHidden()):
+        if (
+            self._parados
+            or visivel == (not self.isHidden())
+            or not isinstance(base, QMainWindow)
+            or base.dockWidgetArea(self) == Qt.DockWidgetArea.NoDockWidgetArea  # solto: não está no layout
+        ):
             super().setVisible(visivel)
         else:
             deslizar_paineis([self], base, lambda: super(PainelQueDesliza, self).setVisible(visivel))

@@ -85,6 +85,7 @@ def test_a_miniatura_tem_as_cores_do_tema(qapp, tema):
     aparencia(qapp).aplicar(tema)
     try:
         m = mini.montar([(0, 2, 0.0, 1.0, _envoltoria([0.0] * 20, [1.0] * 20))])
+        assert m is not None
         imagem = QImage(100, 40, QImage.Format.Format_RGB32)
         imagem.fill(Qt.GlobalColor.white)
         p = QPainter(imagem)

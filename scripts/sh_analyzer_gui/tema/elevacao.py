@@ -100,10 +100,12 @@ class Sombra(QWidget):
         self.update()
 
     def _acompanhar(self) -> None:
-        alvo = self.alvo
+        alvo, base = self.alvo, self.parentWidget()
+        if base is None:
+            return
         if alvo.isWindow() and QGuiApplication.platformName() in COM_SOMBRA_DO_SISTEMA:
             return
-        canto = self.parentWidget().mapFromGlobal(alvo.mapToGlobal(QPoint(0, 0))) if alvo.isWindow() else alvo.pos()
+        canto = base.mapFromGlobal(alvo.mapToGlobal(QPoint(0, 0))) if alvo.isWindow() else alvo.pos()
         self.setGeometry(QRect(canto, alvo.size()).adjusted(-MARGEM, -MARGEM, MARGEM, MARGEM))
         self.show()
         if alvo.isWindow():

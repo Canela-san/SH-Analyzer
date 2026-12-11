@@ -108,10 +108,8 @@ class CentroDaJanela:
         self.acoes["exportar_dados"].setEnabled(False)
         self.acoes["recortar"].setEnabled(False)
 
-        app = QApplication.instance()
-        self.tela_inicial = TelaInicial(
-            app.windowIcon().pixmap(LADO_DA_MARCA, LADO_DA_MARCA), app.applicationVersion() or "", self
-        )
+        marca = QApplication.windowIcon().pixmap(LADO_DA_MARCA, LADO_DA_MARCA)
+        self.tela_inicial = TelaInicial(marca, QApplication.applicationVersion(), self)
         self.tela_inicial.abrirPedido.connect(self.acoes["abrir"].trigger)
         self.tela_inicial.abrir.setEnabled(self.acoes["abrir"].isEnabled())
         self.acoes["abrir"].enabledChanged.connect(self.tela_inicial.abrir.setEnabled)
