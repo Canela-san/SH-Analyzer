@@ -172,7 +172,7 @@ def conferir_exportacoes() -> str:
             assert memoria.getvalue(), f"{formato} na memória"
         coluna = ed.ColunaDeDados("V_A", sinal, taxa, escala=0.1, unidade="V", grandeza="tensão", fonte="f1")
         trecho = ed.recortar([coluna])
-        for formato in ed.FORMATOS.values():
+        for formato in (ed.FORMATOS[f] for f in ed.formatos()):  # os do diálogo: sem o Parquet, opcional
             saidas = ed.exportar(
                 trecho,
                 Path(pasta) / f"dados-{formato.id}{formato.extensao}",

@@ -332,6 +332,18 @@ def test_cada_formato_das_figuras_tem_o_backend_no_pacote():
         assert nome in receita.BACKENDS_DO_MATPLOTLIB, formato
 
 
+def test_a_conferencia_das_exportacoes_sem_os_pacotes_opcionais(monkeypatch):
+    """O pacote instalado não traz o pyarrow nem o npTDMS: a conferência dele exporta nos formatos que o diálogo oferece
+    ali, e não em todos."""
+    pytest.importorskip("matplotlib")
+    import conferir_pacote
+
+    monkeypatch.setitem(sys.modules, "pyarrow", None)  # como se não estivessem instalados
+    monkeypatch.setitem(sys.modules, "nptdms", None)
+    feitos = conferir_pacote.conferir_exportacoes()
+    assert "hdf5" in feitos and "parquet" not in feitos and "tdms" not in feitos
+
+
 def test_a_versao_do_pacote():
     import deb
 
