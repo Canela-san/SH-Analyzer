@@ -356,7 +356,30 @@ uma cópia da escolhida, para abrir igual em outra máquina.
 ## O espectrograma {#espectrograma}
 
 O espectro ao longo do tempo (o Welch de cada coluna), ligado à vista de tempo: os supraharmônicos que aparecem e
-somem, as frequências que andam com a carga.
+somem, as frequências que andam com a carga. As cores vão do nível mais alto **à vista** para baixo, na faixa
+dinâmica escolhida: um zoom na emissão tira a rede da conta, e o que estava da cor do fundo aparece.
+
+### Seguir a crista
+
+A frequência de chaveamento de um inversor ou de um carregador anda com a carga. Dê zoom na faixa da emissão e ligue
+**Exibir ▾ → Seguir a crista**: o caminho dela aparece por cima do mapa, e a linha de informação diz por onde ela andou,
+o RMS e em quanto do trecho ela está acima do ruído.
+
+- **A faixa** é onde a emissão é procurada. As bordas tracejadas se arrastam no mapa, ou digite os valores.
+- **A largura** é a da emissão: uns 4 bins para um tom, 1 a 3 kHz para um chaveamento modulado pela rede. A frequência
+  é o centro de gravidade do que está nela, e o RMS é a soma, com o piso descontado.
+- **Só o que se move** desconta o nível que cada frequência tem quase sempre. Use quando uma linha fixa mais forte
+  prende o caminho; uma emissão parada some junto.
+- **Virar uma fonte…** grava a frequência e o RMS no tempo como uma captura. A frequência entra na vista de tempo, no
+  mesmo instante do sinal, e vale tudo o que vale para um traço: os cursores, as medidas, a figura, a exportação.
+- Os **cursores** (C) leem a frequência e o RMS da crista em cada um.
+
+O caminho é o mais forte que não dá saltos impossíveis (a programação dinâmica de Viterbi): numa falha da emissão ele
+segue reto entre os dois lados, e o trecho fica sem o traço. Onde a faixa só tem ruído, a linha de informação diz isso.
+Numa emissão que é uma nuvem larga, sem uma linha clara no mapa, o caminho é só o centro da parte mais forte: confira
+trocando a resolução, e use o que não muda com ela.
+Um tom que varre 30 kHz em 2 s é seguido com menos de 60 Hz de erro em bins de 200 Hz; uma emissão larga, com menos de
+250 Hz.
 
 ## Os harmônicos {#harmonicos}
 

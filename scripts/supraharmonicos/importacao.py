@@ -559,4 +559,5 @@ def gravar_como_captura(
         nomes=[c.nome for c in importado.canais],
         origem=importado.origem,
         versao_codigo=versao_codigo,
+        unidades=["" if c.unidade.strip() in ("V", "A") else c.unidade.strip() for c in importado.canais],
     )

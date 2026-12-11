@@ -2,6 +2,7 @@
 --bandas-iec``), a tabela na ordem da estatística, o tempo ligado ao da vista de tempo, as opções com desfazer e o
 pedido novo que cancela o anterior. Sem tela."""
 
+import json
 import threading
 
 import numpy as np
@@ -105,6 +106,9 @@ def test_o_espectrograma_e_o_da_api_e_a_faixa_dinamica(janela, qtbot, plotado):
     w.faixa.editingFinished.emit()
     assert w.opcoes.faixa_dinamica_db == 60.0 and w.barra_de_cores.levels() == pytest.approx((topo - 60.0, topo))
     assert "colunas" in w.info.text()
+    w.grafico.getViewBox().setYRange(9_000, 9_100, padding=0)  # com zoom, o topo é o da faixa à vista
+    k = (esperado.freqs_hz >= 8_999) & (esperado.freqs_hz <= 9_300)
+    assert topo - 20 > w.barra_de_cores.levels()[1] >= float(np.max(esperado.db[:, k])) - 1e-6
 
 
 def test_o_pedido_novo_cancela_o_anterior(janela, qtbot, plotado):
@@ -216,3 +220,67 @@ def test_o_limite_nas_bandas_a_margem_e_o_editor(janela, qtbot, plotado, monkeyp
     dialogo.lista.setCurrentRow([dialogo.lista.item(k).text() for k in range(dialogo.lista.count())].index("colada"))
     assert dialogo.apagar(perguntar=False) and w.limite.findText("colada") < 0
     dialogo.close()
+
+
+@pytest.fixture
+def varredura(janela, qtbot, tmp_path):
+    """Um sinal que varre de 20 a 60 kHz em 1 s, plotado 2 s depois do zero, com o espectrograma aberto."""
+    from supraharmonicos.api import sinteticos as sin
+
+    tom = sin.Tom(20_000, 0.5, ate_hz=60_000)
+    sinal = sin.SinalSintetico(taxa_hz=200_000.0, duracao_s=1.0, ruido_rms=0.02, tons=(tom,))
+    destino = sin.gravar((sin.CanalSintetico("V_A", sinal),), tmp_path / "varre.h5")
+    fonte = janela.controle.abrir_capturas([destino])[0]
+    traco = janela.area.plotar_canal(fonte, 0, deslocamento_s=2.0)
+    return abrir(janela, qtbot, "espectrograma"), traco, lambda t: sinal.frequencia_do_tom(tom, t - 2.0)
+
+
+def test_a_crista_segue_a_emissao_e_vira_uma_fonte_no_mesmo_instante(janela, qtbot, varredura, tmp_path):
+    w, _traco, certo = varredura
+    assert w.crista.isHidden() and w.crista.crista is None
+    w.grafico.getViewBox().setYRange(15_000, 70_000, padding=0)
+    conta = w._chave_calculada
+    w.acao_crista.setChecked(True)
+    qtbot.waitUntil(lambda: w.crista.crista is not None, timeout=10_000)
+    c = w.crista.crista
+    assert w._chave_calculada == conta  # o espectrograma não foi refeito
+    assert w.opcoes.crista.faixa_hz == (15_000.0, 70_000.0) and not w.crista.isHidden()
+    x, y = w.crista.caminho.getData()
+    assert np.abs(y - certo(x)).max() < 150 and c.presente.all()
+    assert "crista de" in w.info.toolTip() + w.info.text()
+
+    w.acao_cursores.setChecked(True)
+    w.cursores.posicoes = (2.25, 2.75)
+    f1, f2, _d = w.medidas().linhas[0].textos
+    assert f1.startswith("30") and f2.startswith("50") and "f (Hz)" in w.medidas().planilha
+
+    novo = janela.area.crista_vira_fonte(w, tmp_path / "crista.h5")
+    fonte = janela.projeto.fonte(novo.receita.fonte)
+    assert fonte.canal(novo.receita.canal).unidade == "Hz"
+    canal = fonte.canal(novo.receita.canal)
+    valores = api.sinal_do_canal(fonte.fonte.captura, canal.numero)
+    t = novo.receita.deslocamento_s + np.arange(len(valores)) / canal.taxa_hz
+    assert np.abs(valores - certo(t))[:-1].max() < 150
+
+
+def test_a_crista_vai_e_volta_no_projeto_e_desfaz(janela, qtbot, varredura):
+    w = varredura[0]
+    assert "crista" not in w.opcoes.para_dict()  # um projeto sem ela abre nas versões anteriores
+    w.grafico.getViewBox().setYRange(15_000, 70_000, padding=0)
+    w.acao_crista.setChecked(True)
+    w.crista.largura.setText("1,5 kHz")
+    w.crista.largura.editingFinished.emit()
+    w.crista.so_o_que_muda.click()
+    o = w.opcoes
+    assert o.crista.largura_hz == 1500.0 and o.crista.so_o_que_muda
+    assert esp.OpcoesDoEspectrograma.de_dict(json.loads(json.dumps(o.para_dict()))) == o
+    w.crista.regiao.setRegion((16_000, 50_000))  # como no arrasto
+    assert w.opcoes.crista.faixa_hz == (16_000.0, 50_000.0)
+    w.crista.de.setText("80 kHz")  # depois do fim: recusada, e o campo volta
+    w.crista.de.editingFinished.emit()
+    assert w.opcoes.crista.faixa_hz == (16_000.0, 50_000.0) and w.crista.de.valor == 16_000.0
+    for _ in range(4):
+        janela.projeto.pilha.undo()
+    assert w.opcoes.crista is None and not w.acao_crista.isChecked() and w.crista.isHidden()
+    with pytest.raises(esp.OpcoesInvalidas, match="começo antes"):
+        esp.OpcoesDaCrista((5.0, 1.0), 10.0)

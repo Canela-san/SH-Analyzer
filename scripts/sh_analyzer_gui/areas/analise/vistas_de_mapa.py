@@ -69,6 +69,7 @@ from ...servicos.memoria import MemoriaDosResultados
 from ...tema.aplicar import aparencia
 from ...tema.icones import IconeDoTema
 from ...tema.tokens import Tema, cor_do_traco
+from .crista import CristaNoMapa
 from .medidas import LinhaDaTabela, MedidasDaVista, celula, dica_do_orcamento, numero_para_planilha
 from .vista_base import VistaBase, nota_dos_ruins
 
@@ -885,6 +886,9 @@ class VistaDeBandas(VistaLigada):
 
 class VistaDeEspectrograma(VistaLigada):
     nome_da_conta = "Espectrograma"
+    opcoes_do_desenho = ("crista",)  # a crista sai do espectrograma pronto
+
+    cristaPedida = Signal(object)  # esta vista: a crista vira uma fonte do projeto
 
     def _montar_conteudo(self, coluna: QVBoxLayout) -> None:
         self.setObjectName("vista_espectrograma")
@@ -895,7 +899,7 @@ class VistaDeEspectrograma(VistaLigada):
         self.resolucao.valorMudou.connect(lambda v: self._mudar(resolucao_hz=v))
         self.faixa = CampoComUnidade("dB", 80.0, minimo=1.0, digitos=3)
         self.faixa.setObjectName("faixa_dinamica")
-        self.faixa.setToolTip(self.tr("A faixa dinâmica do mapa de cores, abaixo do nível mais alto"))
+        self.faixa.setToolTip(self.tr("A faixa dinâmica do mapa de cores, abaixo do nível mais alto à vista"))
         self.faixa.setMaximumWidth(80)
         self.faixa.valorMudou.connect(lambda v: self._mudar(faixa_dinamica_db=v))
         self.barra.adicionar_escolha(QLabel(self.tr("Resolução")))
@@ -906,11 +910,28 @@ class VistaDeEspectrograma(VistaLigada):
         self.grafico.setObjectName("mapa_espectrograma")
         self.grafico.setLabel("left", self.tr("frequência"), units="Hz")
         self.imagem, self.barra_de_cores = _imagem_com_barra(self.grafico, "dB")
+        self._topos: np.ndarray | None = None  # o nível mais alto de cada frequência
+        self.grafico.getViewBox().sigYRangeChanged.connect(self._por_as_cores)
+        self.crista = CristaNoMapa(self)
+        self.crista.mudou.connect(self._crista_mudou)
+        self.acao_crista = self.barra.opcao_exibir(
+            self.tr("Seguir a crista"),
+            "exibir_crista",
+            self.tr(
+                "O caminho da emissão mais forte no tempo, na faixa de frequências à vista: dê zoom na emissão antes de ligar"
+            ),
+        )
+        self.acao_crista.toggled.connect(self.crista.ligar)
+        coluna.addWidget(self.crista)
         coluna.addWidget(self.grafico, 1)
 
     def _mostrar_opcoes_proprias(self) -> None:
         self.resolucao.definir_valor(self.opcoes.resolucao_hz)
         self.faixa.definir_valor(self.opcoes.faixa_dinamica_db)
+        self.acao_crista.blockSignals(True)
+        self.acao_crista.setChecked(self.opcoes.crista is not None)
+        self.acao_crista.blockSignals(False)
+        self.crista.mostrar()
         if self.resultado is not None:
             self._desenhar()
 
@@ -921,19 +942,60 @@ class VistaDeEspectrograma(VistaLigada):
         e = self.resultado
         return float(e.tempos_s[1] - e.tempos_s[0]) if e is not None and len(e.tempos_s) > 1 else 0.0
 
+    def _crista_mudou(self) -> None:
+        if self.cursores.ligados:
+            self.emitir_regiao()
+
+    def soltar(self) -> None:
+        self.crista.soltar()
+        super().soltar()
+
+    def medidas(self) -> MedidasDaVista | None:
+        """Os instantes dos cursores e, com a crista ligada, a frequência e o RMS da emissão em cada um."""
+        base = super().medidas()
+        if base is None or self.cursores.posicoes is None:
+            return base
+        um, outro = (self.crista.no_instante(t) for t in self.cursores.posicoes)
+        if um is None or outro is None:
+            return base
+        (f1, v1), (f2, v2) = um, outro
+        unidade = self.traco_unidade()
+        linhas = tuple(
+            LinhaDaTabela(self.traco, (formatar_si(a, u, 5), formatar_si(b, u, 5), formatar_si(b - a, u, 5)))
+            for a, b, u in ((f1, f2, "Hz"), (v1, v2, unidade))
+        )
+        planilha = base.planilha + "".join(
+            "\t".join([nome, *(numero_para_planilha(v) for v in (a, b, b - a))]) + "\n"
+            for nome, a, b in (("f (Hz)", f1, f2), (f"RMS ({unidade})", v1, v2))
+        )
+        return MedidasDaVista(base.resumo, ("C1", "C2", self.tr("Δ")), linhas, planilha)
+
     def _desenhar(self) -> None:
         e = self.resultado
         if e is None:
             self.imagem.clear()
+            self.crista.mostrar()
             return
         self.imagem.setImage(e.db, autoLevels=False)
-        topo = float(np.nanmax(e.db))  # um trecho marcado como ruim é um vazio (NaN)
-        self.barra_de_cores.setLevels((topo - float(self.opcoes.faixa_dinamica_db), topo))
+        self._topos = np.fmax.reduce(e.db, axis=0)  # um trecho marcado como ruim é um vazio (NaN)
+        self._por_as_cores()
         passo = float(e.tempos_s[1] - e.tempos_s[0]) if len(e.tempos_s) > 1 else 1.0 / e.taxa_hz
         resolucao = float(e.freqs_hz[1] - e.freqs_hz[0]) if len(e.freqs_hz) > 1 else 1.0
         t0 = self._tempo_do_trecho() + float(e.tempos_s[0]) - passo / 2
         self.imagem.setRect(QRectF(t0, -resolucao / 2, passo * len(e.tempos_s), resolucao * len(e.freqs_hz)))
         self._ligar_o_tempo(self.grafico.getViewBox())
+        self.crista.mostrar()
+
+    def _por_as_cores(self, *_) -> None:
+        """As cores vão do nível mais alto **à vista** para baixo: com zoom numa emissão, a rede (60 dB acima dela) não a deixa
+        toda da cor do fundo."""
+        e = self.resultado
+        if e is None or self._topos is None or len(self._topos) != len(e.freqs_hz):
+            return
+        a, b = np.searchsorted(e.freqs_hz, self.grafico.getViewBox().viewRange()[1])
+        a = max(0, min(int(a) - 1, len(self._topos) - 1))
+        topo = float(np.nanmax(self._topos[a : max(int(b), a + 1)]))
+        self.barra_de_cores.setLevels((topo - float(self.opcoes.faixa_dinamica_db), topo))
 
     def _descricao(self) -> list[str]:
         e = self.resultado
@@ -947,7 +1009,8 @@ class VistaDeEspectrograma(VistaLigada):
                 len(e.freqs_hz),
                 formatar_si(e.freqs_hz[1] - e.freqs_hz[0], "Hz", 3),
                 idioma.t(e.rotulo_janela),
-            )
+            ),
+            *self.crista.descricao(),
         ]
 
 

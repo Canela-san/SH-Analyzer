@@ -32,7 +32,7 @@ a correção de sonda (``aplicar_correcao_sonda``) e a carga de um perfil escolh
 
 Depende de: ``amostras``, ``bandas_iec``, ``cabecalho``, ``canais``, ``constantes``, ``contexto``, ``erros``,
 ``espectro``, ``filtros``, ``fundamental``, ``harmonicos``, ``hdf5``, ``incerteza``, ``metricas_captura``, ``recorte``,
-``sinal_em_blocos``, ``sinteticos``, ``sonda``, ``tons``.
+``cristas``, ``sinal_em_blocos``, ``sinteticos``, ``sonda``, ``tons``.
 """
 
 from __future__ import annotations
@@ -57,6 +57,7 @@ import numpy as np
 # CLI fica nos testes deles.
 from . import aliasing as aliasing
 from . import compactacao as compactacao
+from . import cristas as cristas
 from . import formato_shan as shan
 from . import importacao as importacao
 from . import incerteza as incerteza
@@ -170,16 +171,23 @@ class CanalDaCaptura:
     formato: str
     problema_sonda: str = ""  # por que o perfil registrado não pôde ser usado ('' se não houve problema)
     ganho_declarado: bool = False  # o ganho veio da captura (ler_adc --ganho): o valor está na unidade física
+    unidade_propria: str = ""
+    """A de um dado de fora que não é de uma grandeza da placa (a frequência de uma crista, em Hz)."""
+    nome: str = ""
+    """O que o arquivo importado deu ao canal ('' nos da placa, que têm só o número)."""
 
     @property
     def nome_grandeza(self) -> str:
+        if self.unidade_propria:
+            return "frequência" if self.unidade_propria == "Hz" else "valor"
         return NOMES_GRANDEZA.get(self.grandeza, "?")
 
     @property
     def unidade(self) -> str:
         """A unidade dos valores (``escala``): a da grandeza (A, °C...) quando o ganho foi declarado na captura;
         senão, V no pino do ADC (a regra da CLI: sem ``--ganho``, o valor é a tensão no pino)."""
-        return UNIDADE_GRANDEZA.get(self.grandeza, "V") if self.ganho_declarado else "V"
+        da_grandeza = UNIDADE_GRANDEZA.get(self.grandeza, "V") if self.ganho_declarado else "V"
+        return self.unidade_propria or da_grandeza
 
     @property
     def escala(self) -> float:
@@ -251,6 +259,8 @@ class OrigemDoHdf5:
     versao_codigo: str | None
     importado_de: str | None = None  # os dados de fora (importacao): de onde vieram
     edicoes: tuple[dict[str, Any], ...] = ()
+    unidades: tuple[str, ...] = ()
+    nomes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, eq=False)
@@ -387,6 +397,10 @@ def abrir_captura(
         if parametros is None and ctx.cabecalho is None and hdf5 is not None and hdf5.importado_de:
             parametros = ParametrosSemCabecalho(taxa_total, tuple(ctx.canais))  # a taxa gravada na importação
         canais = _canais_da_captura(caminho, ctx, amostras, formato, taxa_total, declarados, avisos)
+        if hdf5 is not None and len(hdf5.unidades) == len(canais):
+            canais = tuple(replace(c, unidade_propria=u) for c, u in zip(canais, hdf5.unidades, strict=True))
+        if hdf5 is not None and len(hdf5.nomes) == len(canais):
+            canais = tuple(replace(c, nome=n) for c, n in zip(canais, hdf5.nomes, strict=True))
     return Captura(caminho, ctx.cabecalho, formato, amostras, canais, tuple(avisos), ctx, tipo, parametros, hdf5)
 
 
@@ -621,7 +635,13 @@ def _abrir_hdf5(caminho: Path, formato: str | None, sondas_dir: Path | None, par
         for d, g in zip(_declarados(cab, len(canais)), conteudo.ganhos)
     ]
     origem = OrigemDoHdf5(
-        conteudo.arquivo_origem, conteudo.trecho, conteudo.versao_codigo, conteudo.importado_de, conteudo.edicoes
+        conteudo.arquivo_origem,
+        conteudo.trecho,
+        conteudo.versao_codigo,
+        conteudo.importado_de,
+        conteudo.edicoes,
+        conteudo.unidades,
+        conteudo.nomes,
     )
     return ctx, conteudo.amostras, formato, taxa_total, declarados, origem
 
@@ -1908,6 +1928,36 @@ def espectrograma(
     )
     return Espectrograma(
         tempos, freqs, matriz, p, float(taxa_hz), janela, rotulo_janela_completo(janela, p.kaiser_beta)
+    )
+
+
+def seguir_crista(
+    espectrograma_: Espectrograma,
+    faixa_hz: tuple[float, float],
+    *,
+    largura_hz: float | None = None,
+    salto_hz: float | None = None,
+    ignorar_o_parado: bool = False,
+) -> cristas.Crista:
+    """A emissão mais forte da faixa, seguida no tempo (``cristas.seguir``), com o limiar do ruído deste espectrograma."""
+    e, p = espectrograma_, espectrograma_.parametros
+    n = tamanho_segmento_welch(e.taxa_hz, p.resolucao_hz)
+    janela = obter_janela(e.janela, n, p.kaiser_beta)
+    medias = 1.0
+    if len(e.tempos_s) > 1:
+        passo = max(1, int(round(n * (1.0 - p.sobreposicao))))
+        segmentos = max(1, round(float(e.tempos_s[1] - e.tempos_s[0]) * e.taxa_hz / passo))
+        medias = graus_de_liberdade_do_welch(janela, passo, segmentos) / 2
+    por_bin = 1 / (2 * enbw_bins(e.janela, n, p.kaiser_beta)) if p.modo == "tom" else float(e.freqs_hz[1])
+    return cristas.seguir(
+        e.tempos_s,
+        e.freqs_hz,
+        10 ** (e.db / 10) * por_bin,
+        faixa_hz,
+        largura_hz=largura_hz,
+        salto_hz=salto_hz,
+        ignorar_o_parado=ignorar_o_parado,
+        medias=medias,
     )
 
 

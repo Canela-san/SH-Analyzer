@@ -1146,6 +1146,20 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   emissão de um inversor ou carregador no tempo. A saída é uma fonte derivada (frequência × tempo) plotável e
   exportável.
 - **Pronto quando.** Validado num chirp sintético e numa captura real.
+- **Feito em 11/12/2026.** `supraharmonicos/cristas.py`: o caminho sai por programação dinâmica (custo linear no número de
+  bins: 600 colunas × 5000 frequências em 0,16 s), e a frequência e o RMS saem do que está na largura da emissão, com o
+  piso descontado. Na vista do espectrograma, **Exibir ▾ → Seguir a crista** desenha o caminho, e **Virar uma fonte…** o
+  grava como captura (Hz e RMS) e o plota no mesmo instante do sinal.
+  - Sintético: uma varredura de 30 a 60 kHz em 2 s, com menos de 60 Hz de erro em bins de 200 Hz; um ruído de 2 kHz de
+    largura que muda de lugar, com menos de 250 Hz e o RMS a 5 %; só ruído, menos de 1 % de falsos alarmes.
+  - Captura real (a tomada, 60 s): as emissões de 54 e de 68 kHz, que são grupos de linhas a 120 Hz uma da outra, a menos
+    de 8 Hz do centro de gravidade da FFT de 1 s, e o RMS a 1 %. Um tom de 2 LSB somado à captura, com 0,8 Hz de erro
+    mediano.
+  - **Limite conhecido:** numa emissão que é uma nuvem (a de 66 a 78 kHz da tomada), sem uma linha clara, o caminho muda
+    com a resolução; o guia diz como conferir. Falta uma captura de um inversor ou carregador com a carga variando (é da
+    bancada).
+  - De passagem: as cores do espectrograma vão do nível mais alto **à vista** (a rede escondia tudo com zoom em dezenas
+    de kHz), e os canais importados aparecem com o nome que o arquivo lhes deu, e com a unidade dele.
 
 **CIE-06 — A estatística de campanhas** · P2 · M
 - **Como.** No lote (que já existe):

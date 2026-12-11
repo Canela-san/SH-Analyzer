@@ -580,8 +580,37 @@ class OpcoesDasBandas(_OpcoesComDicionario):
 
 
 @dataclass(frozen=True)
+class OpcoesDaCrista(_OpcoesComDicionario):
+    """A emissão seguida no espectrograma (``api.seguir_crista``): a faixa onde ela é procurada, a largura dela, e se o nível que
+    cada frequência tem quase sempre sai antes (as linhas fixas não prendem o caminho)."""
+
+    faixa_hz: tuple[float, float]
+    largura_hz: float
+    so_o_que_muda: bool = False
+
+    def __post_init__(self) -> None:
+        faixa = tuple(self.faixa_hz) if isinstance(self.faixa_hz, (tuple, list)) else ()
+        if not (len(faixa) == 2 and all(isinstance(v, (int, float)) and math.isfinite(v) for v in faixa)):
+            raise OpcoesInvalidas(f"faixa da crista inválida: {self.faixa_hz!r}")
+        object.__setattr__(self, "faixa_hz", faixa)  # o projeto guarda uma lista
+        if not 0 <= faixa[0] < faixa[1]:
+            raise OpcoesInvalidas(f"faixa da crista inválida: {faixa[0]:g} a {faixa[1]:g} Hz (o começo antes do fim)")
+        if not (isinstance(self.largura_hz, (int, float)) and math.isfinite(self.largura_hz) and self.largura_hz > 0):
+            raise OpcoesInvalidas(f"largura da crista inválida: {self.largura_hz!r} (Hz)")
+        if not isinstance(self.so_o_que_muda, bool):
+            raise OpcoesInvalidas("so_o_que_muda tem de ser verdadeiro ou falso")
+
+
+def crista_do_espectrograma(espectrograma: api.Espectrograma, opcoes: OpcoesDaCrista) -> api.cristas.Crista:
+    return api.seguir_crista(
+        espectrograma, opcoes.faixa_hz, largura_hz=opcoes.largura_hz, ignorar_o_parado=opcoes.so_o_que_muda
+    )
+
+
+@dataclass(frozen=True)
 class OpcoesDoEspectrograma(_OpcoesComDicionario):
-    """A vista do espectrograma: de qual traço, o trecho, a resolução, o modo e a faixa dinâmica do mapa de cores."""
+    """A vista do espectrograma: de qual traço, o trecho, a resolução, o modo, a faixa dinâmica do mapa de cores e a crista (só vai
+    para o projeto quando ligada: um projeto sem ela abre nas versões anteriores)."""
 
     traco: int = 0
     trecho: str = "captura"
@@ -589,9 +618,12 @@ class OpcoesDoEspectrograma(_OpcoesComDicionario):
     resolucao_hz: float = api.RESOLUCAO_WELCH_PADRAO
     modo: str = "tom"
     faixa_dinamica_db: float = 80.0
+    crista: OpcoesDaCrista | None = None
 
     def __post_init__(self) -> None:
         _validar_comum(self)
+        if self.crista is not None and not isinstance(self.crista, OpcoesDaCrista):
+            raise OpcoesInvalidas(f"crista inválida: {self.crista!r}")
         if self.modo not in MODOS:
             raise OpcoesInvalidas(f"modo inválido: {self.modo!r} (use {', '.join(MODOS)})")
         for nome in ("resolucao_hz", "faixa_dinamica_db"):
@@ -602,6 +634,20 @@ class OpcoesDoEspectrograma(_OpcoesComDicionario):
     @property
     def parametros(self) -> api.ParametrosEspectrograma:
         return api.ParametrosEspectrograma(modo=self.modo, resolucao_hz=float(self.resolucao_hz))
+
+    def para_dict(self) -> dict:
+        dados = super().para_dict()
+        if self.crista is None:
+            del dados["crista"]
+        else:
+            dados["crista"] = {**self.crista.para_dict(), "faixa_hz": list(self.crista.faixa_hz)}
+        return dados
+
+    @classmethod
+    def de_dict(cls, dados) -> OpcoesDoEspectrograma:
+        if isinstance(dados, dict) and dados.get("crista") is not None:
+            dados = {**dados, "crista": OpcoesDaCrista.de_dict(dados["crista"])}
+        return super().de_dict(dados)
 
 
 GRANDEZAS_HARMONICAS = ("subgrupo", "grupo", "componente")

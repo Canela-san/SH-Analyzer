@@ -243,11 +243,11 @@ class ArvoreDoProjeto(QAbstractItemModel):
             fonte, numero = no.objeto
             canal = fonte.canal(numero)
             if papel == Qt.ItemDataRole.DisplayRole:
-                return idioma.t("canal {}").format(numero)
+                return canal.nome or idioma.t("canal {}").format(numero)
             if papel == PAPEL_DETALHE:
                 return canal.sonda_id or ""
             if papel == PAPEL_CHIP:
-                return SIMBOLOS_DAS_GRANDEZAS.get(canal.grandeza, "")
+                return canal.unidade_propria or SIMBOLOS_DAS_GRANDEZAS.get(canal.grandeza, "")
             if papel == PAPEL_CORES:
                 return self.projeto.cores_do_canal(fonte.id, numero)
             if papel == Qt.ItemDataRole.ToolTipRole:

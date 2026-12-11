@@ -366,7 +366,29 @@ on another machine.
 ## The spectrogram {#espectrograma}
 
 The spectrum over time (the Welch of each column), linked to the time view: the supraharmonics that appear and
-disappear, the frequencies that move with the load.
+disappear, the frequencies that move with the load. The colors run from the highest level **in view** down, over the
+chosen dynamic range: zooming in on an emission leaves the mains out, and what had the background color shows up.
+
+### Follow the ridge
+
+The switching frequency of an inverter or a charger moves with the load. Zoom in on the band of the emission and turn on
+**Show ▾ → Follow the ridge**: its path shows up over the map, and the information line gives the range it covered, the
+RMS, and how much of the stretch it is above the noise.
+
+- **The band** is where the emission is searched. Drag the dashed edges on the map, or type the values.
+- **The width** is that of the emission: about 4 bins for a tone, 1 to 3 kHz for a switching frequency modulated by the
+  mains. The frequency is the center of gravity of what lies in it, and the RMS is the sum, with the floor subtracted.
+- **Only what moves** subtracts the level each frequency has almost all the time. Use it when a stronger fixed line
+  holds the path; an emission that stays still goes away with it.
+- **Make it a source…** saves the frequency and the RMS over time as a capture. The frequency goes into the time view, at
+  the same instant as the signal, and everything a trace can do applies: cursors, measurements, figures, export.
+- The **cursors** (C) read the frequency and the RMS of the ridge at each one.
+
+The path is the strongest one without impossible jumps (Viterbi dynamic programming): across a gap in the emission it
+runs straight between the two sides, and the line is left out there. Where the band only has noise, the information line
+says so. When the emission is a wide cloud, with no clear line on the map, the path is only the center of the strongest
+part: check it by changing the resolution, and use what does not change with it. A tone sweeping 30 kHz in 2 s is followed with less than 60 Hz of error in 200 Hz bins; a wide emission, with
+less than 250 Hz.
 
 ## The harmonics {#harmonicos}
 

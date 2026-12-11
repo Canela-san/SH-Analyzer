@@ -65,8 +65,9 @@ CAMADAS = {
     "importacao": 3,
     "recorte": 3,
     "incerteza": 3,
-    # 4 -- o gerador de sinais, em cima da importação e da incerteza
+    # 4 -- o gerador de sinais e a crista, em cima da importação e da incerteza
     "sinteticos": 4,
+    "cristas": 4,
     # 5 -- "api": a fachada sem argparse que a interface gráfica usa (acima da aplicação: ela expõe o aliasing)
     "api": 5,
     "escrita_perfil": 4,

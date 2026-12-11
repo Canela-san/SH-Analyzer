@@ -313,6 +313,8 @@ class ConteudoHdf5:
     taxa_total_hz: float | None = None  # a taxa gravada (os dados importados, importacao.gravar_como_captura)
     importado_de: str | None = None  # a origem dos dados importados (osciloscópio, WAV, COMTRADE...)
     edicoes: tuple[dict[str, Any], ...] = ()  # o que o computador fez para ele sair de outro (recorte.py)
+    unidades: tuple[str, ...] = ()  # as dos dados importados que não são tensão nem corrente ("" onde são)
+    nomes: tuple[str, ...] = ()  # os dos canais importados
 
 
 def escrever_codigos_hdf5(
@@ -459,11 +461,17 @@ def ler_hdf5(caminho: Path, *, limite_bytes: int = LIMITE_DO_HDF5_EM_MEMORIA) ->
                 taxa_total_hz=float(cast(float, attrs["taxa_total_hz"])) if "taxa_total_hz" in attrs else None,
                 importado_de=str(attrs["importado_de"]) if "importado_de" in attrs else None,
                 edicoes=tuple(json.loads(str(attrs["edicoes"]))) if "edicoes" in attrs else (),
+                unidades=tuple(_em_texto(u) for u in np.atleast_1d(attrs.get("unidade_por_canal", ()))),
+                nomes=tuple(_em_texto(n) for n in np.atleast_1d(attrs.get("nomes_dos_canais", ()))),
             )
     except FileNotFoundError:
         raise ErroSHAN(f"arquivo '{caminho}' não encontrado.") from None
     except OSError as e:
         raise ErroSHAN(f"'{caminho}' não é um HDF5 legível ({e}).") from None
+
+
+def _em_texto(valor: Any) -> str:
+    return valor.decode("utf-8") if isinstance(valor, bytes) else str(valor)
 
 
 def gravar_amostras_importadas(
@@ -478,10 +486,12 @@ def gravar_amostras_importadas(
     nomes,
     origem: str,
     versao_codigo: str = "",
+    unidades: Sequence[str] = (),
 ) -> Path:
     """O ``.h5`` dos dados de fora (``importacao.gravar_como_captura``): os ``blocos`` de códigos ``int16`` (uma coluna
     por canal, ``linhas`` ao todo) no leiaute do ``--export-hdf5``, com a calibração de cada canal (ganho 1), a taxa
-    total e a origem nos atributos (:func:`ler_hdf5` os devolve em ``taxa_total_hz`` e ``importado_de``). Gravado
+    total e a origem nos atributos (:func:`ler_hdf5` os devolve em ``taxa_total_hz`` e ``importado_de``). ``unidades``: a de
+    cada canal que não é tensão nem corrente (``""`` nos que são). Gravado
     inteiro ou nada (um ``.parcial`` renomeado no fim)."""
     import h5py
 
@@ -500,6 +510,8 @@ def gravar_amostras_importadas(
             a["grandeza_por_canal"] = np.asarray(grandezas, dtype=np.int64)
             a["taxa_total_hz"] = float(taxa_total_hz)
             a["nomes_dos_canais"] = list(nomes)
+            if any(unidades):
+                a["unidade_por_canal"] = list(unidades)
             a["importado_de"] = origem
             a["arquivo_origem"] = origem
             a["trecho_inicio_amostra_bruta"] = 0

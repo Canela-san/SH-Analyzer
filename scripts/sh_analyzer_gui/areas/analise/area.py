@@ -29,6 +29,7 @@ from ...dados import tipos_de_vista
 from ...dados.avisos import do_exemplo, do_importado
 from ...dados.espectros import OPCOES_DO_TIPO
 from ...dados.miniatura import Miniatura
+from ...dados.notas import nome_de_arquivo
 from ...dados.proveniencia import dos_dados
 from ...dados.receita import ReceitaDoTraco
 from ...modelo.comandos import (
@@ -77,7 +78,11 @@ TAMANHO_DO_X = 14
 
 
 def nome_do_traco(fonte: FonteDoProjeto, numero: int) -> str:
-    """O nome de um traço novo: o canal e a captura ("canal 1 · A1_60Hz_20k")."""
+    """O nome de um traço novo: o canal e a captura ("canal 1 · A1_60Hz_20k"); num arquivo importado, o nome que ele deu ao
+    canal."""
+    nome = next((c.nome for c in fonte.canais if c.numero == numero), "")
+    if nome:
+        return f"{nome} · {fonte.caminho.stem}"
     return idioma.t("canal {} · {}").format(numero, fonte.caminho.stem)
 
 
@@ -477,6 +482,8 @@ class AreaDeAnalise(QObject):
             widget.calculado.connect(self._espectro_calculado)
             widget.calculado.connect(lambda v=vista: self.exibicaoMudou.emit(v))
             widget.grafico.getViewBox().sigXRangeChanged.connect(lambda *_a, v=vista: self.exibicaoMudou.emit(v))
+        if vista.tipo == "espectrograma":
+            widget.cristaPedida.connect(self.crista_vira_fonte)
         self.abas.insertTab(i, widget, icone(nome_do_icone, aparencia().tema.texto2), vista.nome)
         self._por_botao_de_fechar(i, widget)
         self.abas.setCurrentIndex(i)
@@ -1047,7 +1054,9 @@ class AreaDeAnalise(QObject):
 
     # ------------------------------------------------------------------ ações
 
-    def plotar_canal(self, fonte: FonteDoProjeto, numero: int, vista: Vista | None = None) -> Traco:
+    def plotar_canal(
+        self, fonte: FonteDoProjeto, numero: int, vista: Vista | None = None, *, deslocamento_s: float = 0.0
+    ) -> Traco:
         """Põe o canal na vista (a ativa; sem nenhuma, cria a primeira), com a próxima cor livre. Um passo só de
         desfazer, mesmo quando cria a vista."""
         projeto = self.projeto
@@ -1071,12 +1080,44 @@ class AreaDeAnalise(QObject):
                     nome,
                     vista.proxima_cor(),
                     faixa=self._faixa_para(vista, fonte.canal(numero).unidade),
+                    deslocamento_s=deslocamento_s,
                 )
             )
             projeto.pilha.push(AdicionarTraco(vista, traco))
         finally:
             projeto.pilha.endMacro()
         return traco
+
+    def crista_vira_fonte(self, widget: VistaDeEspectrograma, caminho: Path | None = None) -> Traco | None:
+        """A crista do espectrograma gravada como captura (a frequência e o RMS no tempo), aberta no projeto, com a frequência
+        plotada na vista de tempo no mesmo instante do sinal. Sem ``caminho``, pergunta onde gravar."""
+        crista, traco = widget.crista.crista, widget.traco
+        if crista is None or traco is None:
+            return None
+        if caminho is None:
+            sugestao = preferencias.pasta("dados") / f"{self.tr('crista')}-{nome_de_arquivo(traco.nome)}.h5"
+            filtro = self.tr("Captura derivada (*.h5)")
+            caminho = self.janela.controle.dialogos.salvar_arquivo(self.tr("Gravar a crista"), filtro, str(sugestao))
+            if caminho is None:
+                return None
+        caminho = Path(caminho).with_suffix(".h5")
+        try:
+            api.cristas.gravar(crista, caminho, de=traco.nome, unidade=widget.traco_unidade())
+        except (OSError, api.ErroSHAN) as e:
+            Toast.mostrar(self.janela, self.tr("A crista não foi gravada: {}").format(e), "erro")
+            return None
+        fontes = self.janela.controle.abrir_capturas([caminho])
+        if not fontes:
+            return None
+        tempo = widget.vista_de_tempo()
+        novo = self.plotar_canal(
+            fontes[0],
+            fontes[0].canais[0].numero,
+            tempo.vista if tempo is not None else None,
+            deslocamento_s=widget._tempo_do_trecho() + float(crista.tempos_s[0]),  # o meio da primeira coluna
+        )
+        Toast.mostrar(self.janela, self.tr("A crista {} entrou no projeto").format(caminho.name), "sucesso")
+        return novo
 
     def _faixa_para(self, vista: Vista, unidade: str) -> int:
         """A faixa de um traço novo: a dos traços com a mesma unidade na vista (a de cada um: a dele ou a do
