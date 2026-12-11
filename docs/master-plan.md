@@ -1653,6 +1653,23 @@ quando o dono for ao laboratório, sem travar a onda: o código pronto espera a 
 - **As contas:** a pirâmide, 2,4 vezes mais rápida; a qualidade, 1,8 vez; o Welch, o espectrograma e as bandas, iguais.
 - **O instalador:** 276 MB. Trocar o tema: 0,09 s; trocar de área: 0,02 s.
 
+**O que a Onda 4 alcançou (v1.4.2, 11/12/2026):**
+
+- **A incerteza** em cada número (CIE-02), conferida por um Monte Carlo independente, e o **relatório de validação** publicado
+  (CIE-12), com o comando que o refaz.
+- **Os métodos:** os tons por quatro caminhos, o multitaper e o zoom (CIE-04); a crista da frequência de chaveamento (CIE-05); a
+  estatística de campanhas (CIE-06); o gerador de sinais (CIE-07); e a pasta para publicar os dados (CIE-11).
+- **Um erro achado por medir:** a fundamental de uma captura de 1 s errava até 7 mHz, pelas bordas do filtro; agora, 0,004 mHz.
+- **A interface:** o desfazer conferido em todas as ações (UX-04), e cada controle com nome para o leitor de tela (UX-05).
+- **A velocidade:** nenhuma conta mais lenta que na v1.4.1; importar o motor custa 6 ms a mais (156 ms), e a interface, 24 ms a
+  mais (0,85 s).
+- **À espera do dono:**
+  - o texto das normas (CIE-01: [`norm-parameters.md`](norm-parameters.md));
+  - a comparação com o osciloscópio (CIE-12) e a incerteza das sondas (CIE-02);
+  - uma captura de um inversor com a carga variando (CIE-05);
+  - o DOI do programa pelo Zenodo (CIE-11);
+  - a escuta com o Orca e o NVDA (UX-05).
+
 ---
 
 ## 6. As decisões do dono do projeto

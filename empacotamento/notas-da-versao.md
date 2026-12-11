@@ -21,16 +21,18 @@ Para conferir o que baixou, as somas SHA-256 de cada arquivo estão no `SHA256SU
 
 ## O que há de novo
 
-A v1.4.1 completa a edição dos dados no gráfico, abre mais rápido e ocupa menos memória e menos disco:
+A v1.4.2 é a da ciência: cada número com a incerteza dele, métodos novos no espectro e uma campanha de dias num resumo:
 
-- **marcar um trecho como ruim:** um conector solto ou uma saturação no meio da captura não estraga mais o resto. Selecione o trecho com o "Editar os dados" (E) e marque-o: ele aparece hachurado, e o RMS, as estatísticas, o Welch, o espectrograma, as bandas, a qualidade de energia e os eventos passam a pulá-lo. As amostras não mudam;
-- **mais edições, cada uma com o seu Desfazer:** tirar um trecho do meio, dividir a captura, um arquivo por região marcada, ficar só com alguns canais e reduzir a taxa (com um filtro de 100 dB contra o aliasing). O arquivo original nunca é tocado;
-- **corrigir os dados da captura:** o título, a descrição, a grandeza, a sonda e o ganho de cada canal, numa cópia com as mesmas amostras e os valores de antes guardados;
-- **a tela inicial:** sem um projeto aberto, a janela mostra os projetos recentes em cartões, com o desenho da primeira vista, e um clique abre o projeto;
-- **abre mais rápido e usa menos memória:** montar a janela leva 0,2 s (eram 1,6 s), e quatro capturas de 10 min abertas ocupam 0,4 GB (eram 2,2 GB). Cada passo de um arrasto no gráfico pinta uma vez só (30 a 45 % mais rápido), e os índices de qualidade de uma captura longa saem em menos da metade do tempo;
-- **o instalador menor:** o `.deb` cai de 114 para 86 MB, e o aplicativo instalado, de 396 para 276 MB, sem perder nenhuma função;
-- **a interface mais polida:** os painéis deslizam ao abrir e ao recolher, os ícones são todos de uma família só (a Lucide), e o que flutua tem uma sombra leve;
-- **as medidas da aba certa:** trocar de aba ou de projeto no meio de um cálculo podia deixar na tabela as medidas da aba anterior.
+- **o ± em cada número:** o botão **±** das Medidas mostra a incerteza expandida (95 %) da média, do RMS, do pico, da frequência, de um tom e de uma banda. A dica diz de onde ela vem: o conversor, a sonda, a janela, o ruído. A planilha leva as colunas `u` e `k`;
+- **a frequência da rede mais exata:** numa captura de 1 s, a fundamental medida errava até 7 mHz por causa das bordas do filtro. Agora o erro fica em 0,004 mHz, e os harmônicos, as bandas sincronizadas e a qualidade saem dela;
+- **medir os tons:** no espectro, "Medir os tons" dá a frequência e o RMS de cada linha, com a incerteza, por quatro métodos. Dois deles (o ESPRIT e o MUSIC) separam linhas mais próximas que a resolução da FFT. O espectro ganhou também o multitaper e o zoom numa faixa;
+- **seguir a frequência de chaveamento:** em Exibir → Seguir a crista, o espectrograma acompanha uma emissão que muda de frequência, desenha o caminho dela e a transforma numa captura do projeto, com a frequência e o nível no tempo;
+- **uma campanha de dias:** a análise em lote mostra os percentis de cada banda (CP50, CP95, CP99), a curva de duração e o mapa hora × banda, com a cobertura de cada intervalo;
+- **gerar um sinal:** uma rede com harmônicos, tons, bandas de ruído, afundamentos e transitórios de valor conhecido, para testar um método ou para ensinar. O arquivo leva a marca "sintético";
+- **publicar os dados:** "Preparar para publicar…" monta a pasta para um repositório como o Zenodo: as capturas em HDF5 conferidas, o projeto que reabre, a proveniência, a citação e os metadados. Nada é enviado;
+- **o espectrograma com zoom:** as cores vão do nível mais alto que está à vista. Antes, a rede em 60 Hz apagava uma emissão de dezenas de kHz;
+- **o teclado e o leitor de tela:** cada controle tem um nome para o Orca e o NVDA, e na Análise o Tab anda na ordem em que a janela se lê. Antes, o foco pulava entre os painéis e chegava ao gráfico por último;
+- **os canais importados com o nome e a unidade do arquivo**, e os filtros novos que cabem em qualquer taxa: numa fonte de taxa baixa, adicionar um passa-faixa falhava sem aviso.
 
 Os projetos continuam no formato 9, o da v1.0.
 

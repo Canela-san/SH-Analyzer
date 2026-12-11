@@ -1,3 +1,16 @@
+v1.4.2 is the science one: every number with its uncertainty, new methods in the spectrum and a campaign of days in one summary:
+
+- **the ± on every number:** the **±** button of the Measurements shows the expanded uncertainty (95 %) of the mean, the RMS, the peak, the frequency, a tone and a band. The tip says where it comes from: the converter, the probe, the window, the noise. The spreadsheet gets the `u` and `k` columns;
+- **a more accurate mains frequency:** in a 1 s capture, the measured fundamental was off by up to 7 mHz because of the filter edges. The error is now 0.004 mHz, and the harmonics, the synchronized bands and the power quality are built on it;
+- **measuring the tones:** in the spectrum, "Measure the tones" gives the frequency and the RMS of each line, with the uncertainty, by four methods. Two of them (ESPRIT and MUSIC) separate lines closer than the FFT resolution. The spectrum also got the multitaper and the zoom into a range;
+- **following the switching frequency:** in Show → Follow the ridge, the spectrogram follows an emission whose frequency changes, draws its path and turns it into a capture of the project, with the frequency and the level over time;
+- **a campaign of days:** the batch analysis shows the percentiles of each band (CP50, CP95, CP99), the duration curve and the hour × band map, with the coverage of each interval;
+- **generating a signal:** a mains with harmonics, tones, noise bands, dips and transients of known value, to test a method or to teach. The file carries the "synthetic" mark;
+- **publishing the data:** "Prepare for publication…" builds the folder for a repository such as Zenodo: the captures in checked HDF5, the project that reopens, the provenance, the citation and the metadata. Nothing is sent;
+- **the spectrogram when zoomed:** the colours run from the highest level in view. Before, the 60 Hz mains hid an emission at tens of kHz;
+- **the keyboard and the screen reader:** every control has a name for Orca and NVDA, and in Analysis Tab follows the order in which the window reads. Before, the focus jumped between the panels and reached the graph last;
+- **imported channels keep the name and the unit from the file**, and new filters fit any rate: on a low-rate source, adding a band-pass failed without a warning.
+
 v1.4.1 completes the editing of the data in the plot, opens faster and takes less memory and less disk:
 
 - **mark a stretch as bad:** a loose connector or a saturation in the middle of the capture no longer spoils the rest. Select the stretch with "Edit the data" (E) and mark it: it shows hatched, and the RMS, the statistics, the Welch, the spectrogram, the bands, the power quality and the events start skipping it. The samples do not change;
