@@ -15,7 +15,6 @@ from sh_analyzer_gui.dados import receita
 from sh_analyzer_gui.dados.cadeia import Cadeia, RemoverDC
 from sh_analyzer_gui.dados.figura import Figura, Painel
 from sh_analyzer_gui.dados.projeto import FonteSalva, ProjetoSalvo, TracoSalvo, VistaSalva, abrir
-from sh_analyzer_gui.modelo.persistencia import montar
 from supraharmonicos import api, sinteticos
 
 FS = 100_000.0
@@ -67,7 +66,7 @@ def _preparar(tmp_path, projeto, metadados=METADADOS, **k):
     )
 
 
-def test_as_capturas_vao_inteiras_e_o_projeto_reabre(tmp_path, projeto):
+def test_as_capturas_vao_inteiras(tmp_path, projeto):
     pronta = _preparar(tmp_path, projeto)
     assert pronta.capturas == 2 and not pronta.nao_conferem
     assert sorted(c.name for c in (pronta.pasta / "dados").iterdir()) == ["medicao-1-2.h5", "medicao-1.h5"]
@@ -75,6 +74,12 @@ def test_as_capturas_vao_inteiras_e_o_projeto_reabre(tmp_path, projeto):
     np.testing.assert_array_equal(nova.amostras, projeto[0][0][1].amostras)
     assert api.conferir_integridade(nova) is True
 
+
+def test_o_projeto_publicado_reabre(tmp_path, projeto):
+    pytest.importorskip("PySide6")  # o modelo do projeto usa os sinais do Qt
+    from sh_analyzer_gui.modelo.persistencia import montar
+
+    pronta = _preparar(tmp_path, projeto)
     reaberto, avisos = montar(abrir(pronta.pasta / "analise.shproj"), None, pronta.pasta)
     assert avisos == [] and not any(f.esta_ausente for f in reaberto.fontes)
     (traco,) = reaberto.vistas[0].tracos
