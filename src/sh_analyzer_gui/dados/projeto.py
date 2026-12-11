@@ -47,7 +47,7 @@ from pathlib import Path
 
 from sh_placa import pedido as pedido_de_captura
 from sh_placa.pedido import PedidoDeCaptura
-from supraharmonicos.api import ErroSHAN, ParametrosSemCabecalho, trechos_ruins
+from supraharmonicos.api import PREFIXO_DAS_EXTENSOES, ErroSHAN, ParametrosSemCabecalho, trechos_ruins
 
 from . import anotacoes as anot
 from . import figura as fig
@@ -323,6 +323,10 @@ def _vista_de_dict(v, onde: str, ids: list[str], campos_da_receita: set[str]) ->
     nome, tipo = _campo(v, "nome", str, onde), _campo(v, "tipo", str, onde)
     if not nome.strip():
         raise ProjetoInvalido(f"{onde} está sem nome")
+    if tipo.startswith(PREFIXO_DAS_EXTENSOES):  # com as extensões desligadas, a vista abre e diz o que falta
+        from .extensoes import registrar_a_vista
+
+        registrar_a_vista(tipo)
     if tipo not in TIPOS_DE_VISTA:
         raise ProjetoInvalido(f"{onde} é de um tipo que esta versão não abre ({tipo!r}): atualize o aplicativo")
     opcoes = v.get("opcoes", {})

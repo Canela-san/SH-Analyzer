@@ -693,6 +693,79 @@ mínima, os intervalos com menos que isso ficam de fora. "Exportar CSV…" grava
 A IEC 61000-4-30 agrega em 150/180 ciclos (uns 3 s) e em 10 min. Aqui os intervalos são de segundos contados no relógio,
 e as janelas, de 200 ms; para uma avaliação com a norma, confira nela o intervalo, o percentil e a duração da campanha.
 
+## O lote por uma receita e os scripts {#scripts}
+
+Três caminhos dão o mesmo número que a tela, fora dela:
+
+- **"Gravar as análises como um script Python…"** (no menu do projeto) grava um `.py` que abre as mesmas capturas, aplica as
+  mesmas transformações e refaz a análise de cada vista aberta, no mesmo trecho. O começo do arquivo conta os passos do
+  projeto. Ele usa só o pacote `supraharmonicos`: roda sem a janela, num servidor ou noutro computador.
+- **O lote por uma receita** roda as análises que você escolher em muitas capturas: um arquivo de texto diz quais, e o
+  `adc_tool.py lote` grava um resumo em CSV. Veja a seção "O lote por uma receita" do `docs/user-guide.md`.
+- **O console**, aqui embaixo.
+
+## O console Python {#console}
+
+A aba **Console** do painel de baixo (Ctrl+Shift+P) roda Python com o projeto à mão:
+
+| Nome | O que é |
+|---|---|
+| `projeto` | as capturas (`projeto.capturas`) e as vistas (`projeto.vistas`, `projeto.vista("Espectro")`) |
+| `vista_ativa` | a vista à frente: o `tipo`, os `parametros` e os `tracos` |
+| `api` | o motor, `supraharmonicos.api` |
+| `np` | o NumPy |
+
+```python
+vista_ativa.analisar()  # a conta da vista, com as medidas
+x = vista_ativa.tracos[0].entrada()  # o sinal do traço, no trecho da vista
+np.percentile(np.abs(x.sinal), 99.9)
+api.analisar("espectro", x, resolucao_hz=20)  # outra análise do mesmo trecho
+```
+
+O **Enter** roda um comando inteiro; num bloco (`for`, `def`), ele abre a linha seguinte, e uma linha vazia o termina. O
+**Shift+Enter** sempre abre uma linha, o **Tab** completa o nome, as setas **↑** e **↓** trazem os comandos de antes, e o
+**Ctrl+C** para o que está rodando. Uma conta longa não trava a janela.
+
+O que o console enxerga é um retrato: mudar `projeto` ali não muda o projeto. Os nomes são refeitos a cada comando, e os
+seus ficam.
+
+## As extensões {#extensoes}
+
+Uma extensão é uma análise escrita em Python, por você ou por outra pessoa. Ela aparece no menu **Análises**, em
+"Extensões", com um campo para cada parâmetro, e vale também no console, no script gravado e no lote.
+
+**Elas vêm desligadas.** Uma extensão é um programa, que roda com as suas permissões: pode ler, mudar e apagar os seus
+arquivos. Ligue (em Configurações → Extensões) só se você escreveu as da pasta, ou se confia em quem as escreveu.
+
+Para escrever uma: em Configurações → Extensões, "Criar o exemplo" grava um arquivo pequeno na pasta das extensões. Mude-o e
+clique em "Recarregar".
+
+```python
+import numpy as np
+from supraharmonicos.api import analise
+
+
+@analise(nome="Pico em relação ao RMS", parametros={"percentil": 99.9})
+def pico_sobre_rms(entrada, percentil):
+    x = np.asarray(entrada.sinal)  # o trecho, na unidade do traço
+    rms = np.sqrt(np.mean(x**2))
+    return {
+        "pico_sobre_rms": np.percentile(np.abs(x), percentil) / rms,  # um número: uma medida
+        "rms": (rms, entrada.unidade),  # com a unidade
+        "instante_s": np.arange(0, len(x), 100) / entrada.taxa_hz,  # os vetores: o gráfico
+        "modulo": np.abs(x[::100]),  # (a primeira coluna é o x)
+    }
+```
+
+- `entrada` tem o `sinal`, a `taxa_hz`, a `unidade`, o `inicio` (a amostra da captura em que o trecho começa), o perfil da
+  sonda (`perfil`) e o cabeçalho (`cabecalho`).
+- Com `entradas=2`, a análise compara dois traços: o outro vem em `entrada.segundo`.
+- O tipo do padrão de cada parâmetro escolhe o campo: número, texto, ou ligado e desligado.
+- Um erro dela aparece na vista, e o aplicativo continua.
+
+Um pacote instalado no mesmo Python também pode trazer extensões, com o grupo de *entry points* `sh_analyzer.extensoes`. No
+aplicativo dos instaladores, valem só os arquivos da pasta.
+
 ## Publicar os dados {#publicar}
 
 "Preparar para publicar…" (no menu do projeto e na paleta) monta uma pasta pronta para um repositório de dados, como o

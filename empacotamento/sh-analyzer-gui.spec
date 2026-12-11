@@ -37,6 +37,8 @@ QT_FORA = [f"PySide6.{m}" for m in (
 )]
 
 datas = collect_data_files("sh_analyzer_gui", includes=["recursos/*", "recursos/fontes/*", "recursos/traducoes/*"])
+# Os .py que são dados (o refazer_figura.py do pacote da figura, a extensão de exemplo): o collect_data_files os pula.
+datas += [(str(p), "sh_analyzer_gui/recursos") for p in sorted((FONTES / "sh_analyzer_gui" / "recursos").glob("*.py"))]
 datas += [(str(RAIZ / "docs" / guia), "ajuda") for guia in ("gui-guide.md", "gui-guide.en.md")]  # caminho_do_guia
 datas += [(str(p), "sondas") for p in sorted((RAIZ / "scripts" / "sondas").glob("*.json"))]  # supraharmonicos.sonda
 datas += receita.preparar_firmware(OBRA / "firmware")                          # sh_placa.atualizacao e .agente

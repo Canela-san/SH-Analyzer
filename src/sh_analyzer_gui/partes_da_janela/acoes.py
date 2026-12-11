@@ -324,6 +324,22 @@ class AcoesDaJanela:
             dica=self.tr("Os mesmos índices em cada captura de uma pasta: a tabela, a tendência no tempo e o CSV"),
         ).triggered.connect(lambda: self.analise_em_lote())
         self._acao(
+            "gravar_script",
+            self.tr("Gravar as análises como um script Python…"),
+            icone="arquivo",
+            dica=self.tr(
+                "Um arquivo .py que abre as mesmas capturas e refaz as análises das vistas, com os mesmos números, fora "
+                "do aplicativo"
+            ),
+        ).triggered.connect(lambda: self.gravar_script())
+        self._acao(
+            "console",
+            self.tr("Console Python"),
+            atalho="Ctrl+Shift+P",
+            icone="terminal",
+            dica=self.tr("Escrever Python com o projeto e a vista à frente: no painel de baixo da Análise"),
+        ).triggered.connect(lambda: self.abrir_console())
+        self._acao(
             "fechar_vista", self.tr("Fechar a vista"), atalho="Ctrl+W", icone="x", da_analise=True
         ).triggered.connect(lambda: self.area.fechar_vista_ativa())
         for tipo in tipos_de_vista.tipos():  # as análises que abrem da vista de tempo (o registro)

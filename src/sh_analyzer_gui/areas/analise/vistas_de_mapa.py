@@ -519,6 +519,9 @@ class VistaLigada(VistaBase, QWidget):
     def _descricao(self) -> list[str]:
         return []
 
+    def trechos_da_conta(self) -> list:
+        return [] if self.traco is None or self.trecho_atual is None else [(self.traco, self.trecho_atual)]
+
     def _tempo_do_trecho(self) -> float:
         """O tempo (na vista de tempo) da primeira amostra do trecho."""
         t = self.trecho_atual

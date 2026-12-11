@@ -67,6 +67,11 @@ def conferir_dados() -> str:
     secoes = {s.id for s in ajuda.ler_guia()}
     faltam = [s for s in SECOES_DO_GUIA if s not in secoes]
     assert not faltam, f"o guia ({ajuda.caminho_do_guia()}) sem as seções {faltam}"
+    from sh_analyzer_gui.dados import pacote
+    from sh_analyzer_gui.servicos import extensoes
+
+    for arquivo in (pacote.SCRIPT, extensoes.EXEMPLO):  # .py que são dados: faltaram nos instaladores até a v1.4.2
+        assert arquivo.is_file(), f"sem o {arquivo.name} em {arquivo.parent}"
     sondas = sorted(p.name for p in Path(api.PASTA_DAS_SONDAS_PADRAO).glob("*.json"))
     assert "cadeia_tensao.json" in sondas, f"sem as sondas em {api.PASTA_DAS_SONDAS_PADRAO}: {sondas}"
     api.carregar_perfil_sonda(Path(api.PASTA_DAS_SONDAS_PADRAO) / "cadeia_tensao.json")

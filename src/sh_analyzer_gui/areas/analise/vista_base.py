@@ -28,7 +28,8 @@ from ...dados import tipos_de_vista
 if TYPE_CHECKING:
     from PySide6.QtWidgets import QWidget
 
-    from ...modelo.objetos import Vista
+    from ...dados.espectros import TrechoDoTraco
+    from ...modelo.objetos import Traco, Vista
     from .anotacoes import AnotacoesDaVista
 
 MEMBROS_DO_CONTRATO = (
@@ -41,6 +42,8 @@ MEMBROS_DO_CONTRATO = (
     "incerteza_mudou",
     "soltar",
     "emitir_regiao",
+    "trechos_da_conta",
+    "perfis_da_conta",
     "semRegiao",
 )
 
@@ -80,6 +83,15 @@ class VistaBase:
             w.setAccessibleName(nome)
         if (tabela := getattr(self, "tabela", None)) is not None:
             tabela.setAccessibleName(idioma.t("Tabela de {}").format(nome))
+
+    def trechos_da_conta(self) -> list[tuple[Traco, TrechoDoTraco]]:
+        """Os traços que a vista usa e o trecho de cada um (o console e o "gravar como script", CIE-09). Nas análises de
+        dois sinais, o primeiro e o segundo. Vazia sem traço."""
+        return []
+
+    def perfis_da_conta(self) -> tuple[str, ...]:
+        """Os arquivos dos perfis que a vista mostra (só a de sonda)."""
+        return ()
 
     def widget_da_imagem(self) -> QWidget:
         return getattr(self, "grafico", self)

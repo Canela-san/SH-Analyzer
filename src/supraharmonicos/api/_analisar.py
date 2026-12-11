@@ -77,6 +77,7 @@ _DO_INSTRUMENTO = {
     "tempo_por_divisao": 0.0,
     "posicao_do_disparo": 0.1,
     "rejeitar_af": False,
+    "maximo": 2000,
 }
 
 for _a in (
@@ -93,8 +94,10 @@ for _a in (
     AnaliseRegistrada("sonda", "Perfis de sonda", ans._sonda, {}),
     AnaliseRegistrada("xy", "XY e potência", ans._xy, {}, sinais=2),
     AnaliseRegistrada("histograma", "Histograma", ans._histograma, {"colunas": 200}),
-    AnaliseRegistrada("eventos", "Eventos", ans._eventos, {"referencia": None}),
-    AnaliseRegistrada("qualidade", "Qualidade", ans._qualidade, {}),
+    AnaliseRegistrada(
+        "eventos", "Eventos", ans._eventos, {"referencia": None, "tensao": None, "supraharmonicos": True}
+    ),
+    AnaliseRegistrada("qualidade", "Qualidade", ans._qualidade, {"marcar": None}),
     AnaliseRegistrada(
         "transferencia",
         "Transferência",

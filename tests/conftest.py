@@ -25,7 +25,9 @@ os.environ.setdefault("MPLBACKEND", "Agg")
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 # A interface gráfica sem tela (tests/gui/test_interface.py): na CI não há monitor, e na sua máquina nenhuma janela pisca.
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+# Sempre sem tela: uma área de trabalho que exporta QT_QPA_PLATFORM (o COSMIC: "wayland;xcb") abriria as janelas dos testes
+# na tela de quem trabalha. Para vê-las de propósito, SH_TESTES_NA_TELA=wayland (ou xcb).
+os.environ["QT_QPA_PLATFORM"] = os.environ.get("SH_TESTES_NA_TELA") or "offscreen"
 # As Figuras e a Aquisição montam no primeiro uso, e não depois da primeira pintura (janela.montar_as_areas): cada
 # janela de teste montava as duas no meio do teste, e sob a carga da suíte isso segurava o laço de eventos por segundos.
 os.environ.setdefault("SH_ANALYZER_AREAS_SO_NO_USO", "1")

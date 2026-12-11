@@ -36,7 +36,7 @@ from PySide6.QtWidgets import QApplication
 from sh_placa import conhecidas
 from supraharmonicos.api import PASTA_DAS_SONDAS_PADRAO
 
-from . import escala_da_tela, idioma
+from . import configuracao, escala_da_tela, idioma
 from . import tela_de_carregamento as carregamento
 from .componentes.numeros import SEPARADORES, definir_separador_decimal
 from .configuracao import configuracoes, gravar, ler_texto, remover
@@ -60,6 +60,7 @@ CHAVE_DA_ESCALA = "aparencia/escala"
 CHAVE_DA_ESCALA_DO_SISTEMA = "aparencia/seguir_a_escala_do_sistema"
 CHAVE_DO_ACENTO = "aparencia/acento"
 CHAVE_DO_CONTRASTE = "aparencia/contraste"
+CHAVE_DAS_EXTENSOES = "extensoes/ligadas"
 CHAVE_DE_REABRIR = "partida/reabrir_o_ultimo_projeto"
 CHAVE_DA_INCERTEZA = "medidas/incerteza"
 ESCALAS = (90, 100, 110, 125, 150)
@@ -213,6 +214,20 @@ def reabrir_o_ultimo_projeto() -> bool:
 
 def mudar_reabrir_o_ultimo_projeto(ligado: bool) -> None:
     gravar(CHAVE_DE_REABRIR, "sim" if ligado else "nao")
+
+
+def extensoes_ligadas() -> bool:
+    """Se as análises de terceiros são carregadas (EST-07; desligado, o padrão: elas rodam com as permissões de quem usa o
+    programa)."""
+    return ler_texto(CHAVE_DAS_EXTENSOES, "nao") == "sim"
+
+
+def mudar_extensoes_ligadas(ligadas: bool) -> None:
+    gravar(CHAVE_DAS_EXTENSOES, "sim" if ligadas else "nao")
+
+
+def pasta_das_extensoes() -> Path:
+    return configuracao.pasta_padrao_das_extensoes()
 
 
 def incerteza_nas_medidas() -> bool:

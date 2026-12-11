@@ -33,6 +33,7 @@ from .trechos_ruins import Trechos
 
 PEDACO = 1 << 21
 MAXIMO_DE_CICLOS = 5000
+CICLOS_DO_INSTRUMENTO = 2000
 CORTE_DO_REJEITAR_AF_HZ = 1_000.0
 CICLOS_DA_MARGEM_DO_FILTRO = 8
 """A margem lida de cada lado do pedaço para o passa-baixa de ida e volta (em períodos do corte): a resposta dele

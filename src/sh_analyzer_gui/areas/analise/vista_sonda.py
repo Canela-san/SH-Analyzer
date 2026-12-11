@@ -260,6 +260,9 @@ class VistaDePerfis(VistaBase, QWidget):
         usados = [c for c in self.usados() if c in self.perfis]
         return usados or self.ordem[:1]
 
+    def perfis_da_conta(self) -> tuple[str, ...]:
+        return tuple(c for c in self.marcados() if isinstance(self.perfis.get(c), ps.PerfilParaVer))
+
     def refazer(self) -> None:
         if not isValid(self):
             return

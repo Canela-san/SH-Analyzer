@@ -22,7 +22,7 @@ from ._etapa import ContextoDaCadeia, EtapaInvalida
 from ._etapas import RemoverDC
 
 
-@dataclass(frozen=True, eq=False)
+@dataclass(frozen=True, eq=False, repr=False)
 class EntradaDaAnalise:
     """O sinal de uma análise, na unidade física, e o que ela pode querer saber dele. Só o ``sinal`` e a ``taxa_hz`` são
     obrigatórios: um vetor do NumPy basta."""
@@ -40,6 +40,12 @@ class EntradaDaAnalise:
     cabecalho: CabecalhoArquivo | None = None
     perfil: PerfilSonda | None = None
     tensao: bool = True  # o canal é uma tensão (os afundamentos só se procuram nela)
+
+    def __repr__(self) -> str:
+        dois = "" if self.segundo is None else ", com o segundo sinal"
+        return (
+            f"EntradaDaAnalise({len(self.sinal)} amostras, {self.taxa_hz:g} S/s, {self.unidade or 'sem unidade'}{dois})"
+        )
 
     @property
     def duracao_s(self) -> float:
@@ -59,6 +65,19 @@ class EntradaDaAnalise:
             f"{(self.inicio + a) / self.taxa_hz:.6g} a {(self.inicio + b) / self.taxa_hz:.6g} s da captura"
         )
         return self.cortada(int(a), int(b)), (aviso,)
+
+    def com_o_segundo(self, outra: EntradaDaAnalise) -> EntradaDaAnalise:
+        """Esta entrada com o sinal de ``outra`` como o segundo (a corrente do XY, a saída da transferência): do mesmo tamanho,
+        e sem os trechos ruins das duas."""
+        if outra.taxa_hz != self.taxa_hz:
+            raise ErroSHAN(
+                f"os dois sinais têm taxas diferentes ({self.taxa_hz:g} e {outra.taxa_hz:g} Hz): a conta precisa das mesmas "
+                "amostras no tempo"
+            )
+        n = min(len(self.sinal), len(outra.sinal))
+        x, y = self.cortada(0, n), outra.cortada(0, n)
+        ruins = trechos_ruins.juntar((*x.ignorar, *y.ignorar))
+        return replace(x, segundo=y.sinal, unidade_do_segundo=y.unidade, ignorar=ruins)
 
     def cortada(self, a: int, b: int) -> EntradaDaAnalise:
         """As amostras ``[a, b)`` da entrada."""
@@ -80,7 +99,7 @@ type Medida = tuple[float, str]
 """Um número e a unidade dele."""
 
 
-@dataclass(frozen=True, eq=False)
+@dataclass(frozen=True, eq=False, repr=False)
 class ResultadoDaAnalise:
     """O que uma análise achou: as ``medidas`` (um número e a unidade, na ordem de mostrar), a ``tabela`` (colunas do mesmo
     tamanho, o nome com a unidade) e os avisos. ``completo``: o resultado da função da api que fez a conta."""
@@ -94,6 +113,14 @@ class ResultadoDaAnalise:
         tamanhos = {len(coluna) for coluna in self.tabela.values()}
         if len(tamanhos) > 1:
             raise ErroSHAN(f"as colunas da tabela têm tamanhos diferentes: {sorted(tamanhos)}")
+
+    def __repr__(self) -> str:
+        linhas = [f"  {nome} = {valor:.6g} {u}".rstrip() for nome, (valor, u) in self.medidas.items()]
+        if self.tabela:
+            n = len(next(iter(self.tabela.values())))
+            linhas.append(f"  tabela: {', '.join(self.tabela)} ({n} linhas)")
+        linhas += [f"  aviso: {a}" for a in self.avisos]
+        return "\n".join(["ResultadoDaAnalise:", *linhas])
 
     @classmethod
     def de(cls, devolvido: Any) -> ResultadoDaAnalise:

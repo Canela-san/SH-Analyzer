@@ -92,6 +92,7 @@ class ProjetoDaJanela:
         menu.addAction(self.acoes["relatorio"])
         menu.addAction(self.acoes["lote"])
         menu.addAction(self.acoes["publicar"])
+        menu.addAction(self.acoes["gravar_script"])
         self.menu_recentes = menu.addMenu(self.tr("Abrir recente"))
         self.menu_capturas_recentes = menu.addMenu(self.tr("Capturas recentes"))
         menu.addSeparator()

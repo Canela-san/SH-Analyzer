@@ -37,7 +37,7 @@ painel novo escondido ou fora do lugar."""
 CHAVE_DA_GEOMETRIA = "janela/geometria"
 CHAVE_DO_ESTADO = "janela/estado"
 
-ABA_MEDIDAS, ABA_TAREFAS, ABA_AVISOS, ABA_ANOTACOES = range(4)
+ABA_MEDIDAS, ABA_TAREFAS, ABA_AVISOS, ABA_ANOTACOES, ABA_CONSOLE = range(5)
 AREA_ANALISE, AREA_FIGURAS, AREA_AQUISICAO = range(3)
 
 

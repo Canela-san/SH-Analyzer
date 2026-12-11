@@ -76,9 +76,11 @@ from .partes_da_janela.ajuda import AjudaDaJanela
 from .partes_da_janela.areas import AreasDaJanela
 from .partes_da_janela.barra_de_status import BarraDeStatusDaJanela
 from .partes_da_janela.caderno import CadernoDaJanela
+from .partes_da_janela.console import ConsoleDaJanela
 from .partes_da_janela.centro import CentroDaJanela
 from .partes_da_janela.constantes import (  # noqa: F401 (reexportadas)
     ABA_ANOTACOES,
+    ABA_CONSOLE,
     ABA_AVISOS,
     ABA_MEDIDAS,
     ABA_TAREFAS,
@@ -104,6 +106,7 @@ from .partes_da_janela.constantes import (  # noqa: F401 (reexportadas)
     log,
 )
 from .partes_da_janela.disposicoes import DisposicoesDaJanela
+from .partes_da_janela.extensoes import ExtensoesDaJanela
 from .partes_da_janela.paineis import PaineisDaJanela
 from .partes_da_janela.paleta import PaletaDaJanela
 from .partes_da_janela.primeiros_passos import PrimeirosPassosDaJanela
@@ -136,6 +139,8 @@ class JanelaPrincipal(
     PaineisDaJanela,
     DisposicoesDaJanela,
     CadernoDaJanela,
+    ConsoleDaJanela,
+    ExtensoesDaJanela,
     AjudaDaJanela,
     PrimeirosPassosDaJanela,
     BarraDeStatusDaJanela,
@@ -294,6 +299,7 @@ class JanelaPrincipal(
         self.painel_projeto.adicionar_no_pe(self.primeiros_passos)
         if not primeiros_passos_vistos():
             QTimer.singleShot(0, self.primeiros_passos.mostrar)
+        self.acompanhar_as_extensoes()
         QTimer.singleShot(0, self.conferir_as_bibliotecas)  # o que falta neste Python vira aviso, não silêncio
         # O aviso de versão nova (servicos/versao_nova.py): consultado depois de a janela abrir.
         self.versao_nova = CartaoDeVersaoNova(self._centro_com_trilhos)
@@ -352,6 +358,7 @@ class JanelaPrincipal(
             return
         self.caderno.gravar()
         self.salvar_layout()
+        self.encerrar_o_console()
         self.tarefas.encerrar()  # nenhuma thread rodando depois da janela
         self.materializacoes.encerrar()
         self.conexao_da_placa.encerrar()  # a conexão fechada (e a pasta do simulador apagada) antes do laço parar

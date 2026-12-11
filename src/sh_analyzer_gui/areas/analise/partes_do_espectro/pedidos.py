@@ -115,6 +115,9 @@ class PedidosDaVistaDeEspectro:
             pedidos.append((traco, self.materializacoes.identidade(fonte, r), r.unidade_de(canal.unidade), trecho))
         return pedidos, " · ".join(filter(None, (nota, nota_dos_ruins(ruins))))
 
+    def trechos_da_conta(self: VistaDeEspectro) -> list:
+        return [(traco, trecho) for traco, _identidade, _unidade, trecho in self._trechos()[0]]
+
     def _calcular(self: VistaDeEspectro) -> None:
         """Calcula o que falta (o espectro de um trecho novo, o desenho de uma escala nova) em segundo plano; o que
         já foi calculado é reaproveitado, e sem nada novo a vista só se redesenha."""

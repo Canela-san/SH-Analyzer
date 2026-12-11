@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable
+from dataclasses import replace
 from typing import Any
 
 import numpy as np
 
-from .. import bancada, disparo, estatisticas, eventos, potencia, qualidade, transferencia
+from .. import bancada, disparo, estatisticas, eventos, potencia, qualidade, transferencia, trechos_ruins
 from ..erros import ErroSHAN
 from ._bandas import ParametrosBandasIEC, ParametrosHarmonicos, bandas_iec, harmonicos
 from ._entrada import EntradaDaAnalise, Medida, ResultadoDaAnalise
@@ -22,7 +23,16 @@ def _textos(avisos: Iterable[Any]) -> tuple[str, ...]:
 
 
 def _tempo(e: EntradaDaAnalise, *, progresso, cancelado, fundamental: bool = True) -> ResultadoDaAnalise:
-    m = medir_sinal(np.asarray(e.sinal), e.taxa_hz, fundamental=fundamental)
+    partes = [np.asarray(e.sinal[a:b]) for a, b in trechos_ruins.fora(e.ignorar, 0, len(e.sinal))]
+    if not partes:
+        raise ErroSHAN("o trecho inteiro está marcado como ruim")
+    if len(partes) == 1:
+        m = medir_sinal(partes[0], e.taxa_hz, fundamental=fundamental)
+    else:
+        m = medir_sinal(np.concatenate(partes), e.taxa_hz, fundamental=False)
+        if fundamental:  # ela precisa de um sinal contínuo: a da maior parte boa
+            da_maior = medir_sinal(max(partes, key=len), e.taxa_hz)
+            m = replace(m, f1_hz=da_maior.f1_hz, problema_f1=da_maior.problema_f1)
     u = e.unidade
     medidas: dict[str, Medida] = {
         "media": (m.media, u),
@@ -40,7 +50,8 @@ def _espectro(e: EntradaDaAnalise, *, progresso, cancelado, picos: int = 5, **pa
     p = ParametrosEspectro(**_com_tuplas(parametros))
     e, avisos = e.contiguo() if p.um_segmento else (e, ())
     r = espectro(e.sinal, e.taxa_hz, p, progresso=progresso, cancelado=cancelado, ignorar=e.ignorar)
-    medidas: dict[str, Medida] = {}
+    maior = int(np.argmax(r.db[1:])) + 1  # sem o DC
+    medidas: dict[str, Medida] = {"maior": (float(r.freqs_hz[maior]), "Hz"), "maior_nivel": (float(r.db[maior]), "dB")}
     for k, pico in enumerate(sorted(picos_principais(r, picos), key=lambda pico: -pico.db), 1):
         medidas[f"pico_{k}"] = (pico.frequencia_hz, "Hz")
         medidas[f"pico_{k}_nivel"] = (pico.db, "dB")
@@ -169,32 +180,42 @@ def _histograma(e: EntradaDaAnalise, *, progresso, cancelado, colunas: int = 200
     return ResultadoDaAnalise(medidas, tabela, completo=r)
 
 
-def _qualidade(e: EntradaDaAnalise, *, progresso, cancelado) -> ResultadoDaAnalise:
+def _qualidade(e: EntradaDaAnalise, *, progresso, cancelado, marcar: bool | None = None) -> ResultadoDaAnalise:
+    marcar = e.tensao if marcar is None else marcar  # as janelas com um evento, fora das estatísticas
     q = qualidade.indices(
         e.sinal, e.taxa_hz, inicio=e.inicio, ignorar=e.ignorar, progresso=progresso, cancelado=cancelado
     )
     unidades = {"frequencia": "Hz", "thd": "", "fator_k": "", "crista": "", "forma": ""}
     medidas: dict[str, Medida] = {
         "janelas": (q.n_janelas, ""),
-        "janelas_marcadas": (int(np.sum(q.marcadas())) if e.tensao else 0, ""),
+        "janelas_marcadas": (int(np.sum(q.marcadas())) if marcar else 0, ""),
     }
-    validas = q.estatisticas_de(~q.marcadas()) if e.tensao else q.estatisticas
+    validas = q.estatisticas_de(~q.marcadas()) if marcar else q.estatisticas
     for nome, s in validas.items():
         u = unidades.get(nome, e.unidade)
         medidas |= {f"{nome}_media": (s.media, u), f"{nome}_p95": (s.p95, u), f"{nome}_maximo": (s.maximo, u)}
     return ResultadoDaAnalise(medidas, {"inicio_s": q.inicios_s, **q.valores}, completo=q)
 
 
-def _eventos(e: EntradaDaAnalise, *, progresso, cancelado, referencia: float | None = None) -> ResultadoDaAnalise:
-    avisos = ()
+def _eventos(
+    e: EntradaDaAnalise,
+    *,
+    progresso,
+    cancelado,
+    referencia: float | None = None,
+    tensao: bool | None = None,
+    supraharmonicos: bool = True,
+) -> ResultadoDaAnalise:
+    prontos, avisos = None, ()
     try:
-        prontos = qualidade.indices(e.sinal, e.taxa_hz, inicio=e.inicio, ignorar=e.ignorar, cancelado=cancelado)
+        if supraharmonicos:
+            prontos = qualidade.indices(e.sinal, e.taxa_hz, inicio=e.inicio, ignorar=e.ignorar, cancelado=cancelado)
     except ErroSHAN as erro:
-        prontos, avisos = None, (f"sem os picos de supraharmônicos: {erro}",)
+        avisos = (f"sem os picos de supraharmônicos: {erro}",)
     lista = eventos.eventos(
         e.sinal,
         e.taxa_hz,
-        eventos.CriteriosDosEventos(referencia, e.tensao),
+        eventos.CriteriosDosEventos(referencia, e.tensao if tensao is None else tensao),
         codigos=e.codigos,
         degrau=e.degrau,
         inicio=e.inicio,
@@ -295,6 +316,7 @@ def _instrumento(
     tempo_por_divisao: float = 0.0,
     posicao_do_disparo: float = 0.1,
     rejeitar_af: bool = False,
+    maximo: int = disparo.CICLOS_DO_INSTRUMENTO,
 ) -> ResultadoDaAnalise:
     if borda not in disparo.BORDAS:
         raise ErroSHAN(f"a borda do disparo é {' ou '.join(disparo.BORDAS)} (recebido {borda!r})")
@@ -319,6 +341,7 @@ def _instrumento(
         depois,
         ruins=e.ignorar,
         rejeitar_af_hz=corte,
+        maximo=maximo,
         cancelado=cancelado,
     )
     if not d.n:

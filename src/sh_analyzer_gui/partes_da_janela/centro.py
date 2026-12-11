@@ -98,6 +98,8 @@ class CentroDaJanela:
                 if nome in self.acoes:
                     self.menu_de_analises.addAction(self.acoes[nome])
             self.menu_de_analises.addSeparator()
+        self.menu_das_extensoes = self.menu_de_analises.addMenu(self.tr("Extensões"))
+        self.menu_das_extensoes.menuAction().setVisible(False)  # aparece com alguma carregada
         self.botao_analises.setMenu(self.menu_de_analises)
         botoes_do_canto.addWidget(self.botao_analises)
         botoes_do_canto.addWidget(botao_de_icone(self.acoes["nova_vista"]))

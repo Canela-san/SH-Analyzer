@@ -112,6 +112,11 @@ def pasta_de_recuperacao() -> Path:
     return Path(user_data_dir(APLICATIVO, ORGANIZACAO)) / "recuperacao"
 
 
+def pasta_padrao_das_extensoes() -> Path:
+    """Onde ficam as extensões do usuário (``servicos/extensoes.py``), ao lado dos limites."""
+    return pasta_dos_limites().parent / "extensoes"
+
+
 def pasta_dos_limites() -> Path:
     """Onde ficam as curvas de limite das bandas (``dados/limites.py``), ao lado da configuração quando
     ``SH_ANALYZER_CONFIG`` está definida; senão, na pasta de dados do usuário."""

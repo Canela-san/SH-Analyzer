@@ -163,7 +163,9 @@ class PaineisDaJanela:
         linha_do_canto.addWidget(
             botao_de_ajuda(
                 "medidas",
-                qual=lambda: ("medidas", "janela", "janela", "anotacoes")[min(max(painel.currentIndex(), 0), 3)],
+                qual=lambda: ("medidas", "janela", "janela", "anotacoes", "console")[
+                    min(max(painel.currentIndex(), 0), 4)
+                ],
             )
         )
         alfinete = self.paineis["inferior"]
@@ -262,6 +264,7 @@ class PaineisDaJanela:
         self.avisos.contagemMudou.connect(self._contagem_de_avisos)
         self.lista_de_anotacoes = ListaDeAnotacoes()
         painel.addTab(self.lista_de_anotacoes, self.tr("Anotações"))
+        painel.addTab(self._criar_pagina_do_console(), self.tr("Console"))
         self.vistas.currentChanged.connect(lambda _i: self.lista_de_anotacoes.mostrar(self.vistas.currentWidget()))
         return painel
 

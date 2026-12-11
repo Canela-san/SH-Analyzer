@@ -715,6 +715,81 @@ IEC 61000-4-30 aggregates over 150/180 cycles (about 3 s) and over 10 min. Here 
 clock, and the windows are 200 ms; for an assessment against the standard, check there the interval, the percentile and the
 length of the campaign.
 
+## Batch recipes and scripts {#scripts}
+
+Three ways give the same number as the screen, outside it:
+
+- **"Save the analyses as a Python script…"** (in the project menu) writes a `.py` that opens the same captures, applies the
+  same transformations and redoes the analysis of each open view, over the same stretch. The start of the file lists the
+  steps of the project. It only uses the `supraharmonicos` package: it runs without the window, on a server or on another
+  computer.
+- **The batch recipe** runs the analyses you choose on many captures: a text file says which, and `adc_tool.py lote` writes a
+  CSV summary. See the section "O lote por uma receita" of `docs/user-guide.md` (in Portuguese).
+- **The console**, below.
+
+## The Python console {#console}
+
+The **Console** tab of the bottom panel (Ctrl+Shift+P) runs Python with the project at hand. The names are in Portuguese, like
+the engine's:
+
+| Name | What it is |
+|---|---|
+| `projeto` | the captures (`projeto.capturas`) and the views (`projeto.vistas`, `projeto.vista("Espectro")`) |
+| `vista_ativa` | the view in front: its type (`tipo`), parameters (`parametros`) and traces (`tracos`) |
+| `api` | the engine, `supraharmonicos.api` |
+| `np` | NumPy |
+
+```python
+vista_ativa.analisar()  # the computation of the view, with its measurements
+x = vista_ativa.tracos[0].entrada()  # the signal of the trace, over the stretch of the view
+np.percentile(np.abs(x.sinal), 99.9)
+api.analisar("espectro", x, resolucao_hz=20)  # another analysis of the same stretch
+```
+
+**Enter** runs a whole command; in a block (`for`, `def`) it opens the next line, and an empty line ends it. **Shift+Enter**
+always opens a line, **Tab** completes the name, the **↑** and **↓** arrows bring the previous commands back, and **Ctrl+C**
+stops what is running. A long computation does not freeze the window.
+
+What the console sees is a picture: changing `projeto` there does not change the project. The names are refreshed at each
+command, and yours stay.
+
+## Extensions {#extensoes}
+
+An extension is an analysis written in Python, by you or by someone else. It shows up in the **Analyses** menu, under
+"Extensions", with a field for each parameter, and also works in the console, in the saved script and in the batch.
+
+**They come turned off.** An extension is a program that runs with your permissions: it can read, change and delete your
+files. Turn them on (in Settings → Extensions) only if you wrote the ones in the folder, or if you trust whoever wrote them.
+
+To write one: in Settings → Extensions, "Create the example" writes a small file to the extensions folder. Change it and click
+"Reload".
+
+```python
+import numpy as np
+from supraharmonicos.api import analise
+
+
+@analise(nome="Peak over RMS", parametros={"percentil": 99.9})
+def peak_over_rms(entrada, percentil):
+    x = np.asarray(entrada.sinal)  # the stretch, in the unit of the trace
+    rms = np.sqrt(np.mean(x**2))
+    return {
+        "peak_over_rms": np.percentile(np.abs(x), percentil) / rms,  # a number: a measurement
+        "rms": (rms, entrada.unidade),  # with its unit
+        "time_s": np.arange(0, len(x), 100) / entrada.taxa_hz,  # the vectors: the graph
+        "magnitude": np.abs(x[::100]),  # (the first column is the x)
+    }
+```
+
+- `entrada` (the input) has the signal (`sinal`), the sampling rate (`taxa_hz`), the unit (`unidade`), the sample of the
+  capture where the stretch starts (`inicio`), the probe profile (`perfil`) and the header (`cabecalho`).
+- With `entradas=2`, the analysis compares two traces: the other one comes in `entrada.segundo`.
+- The type of each parameter's default chooses the field: a number, a text, or on and off.
+- An error of the extension shows up in the view, and the application goes on.
+
+A package installed in the same Python can also bring extensions, with the `sh_analyzer.extensoes` entry point group. In the
+application from the installers, only the files of the folder count.
+
 ## Publishing the data {#publicar}
 
 "Prepare for publication…" (in the project menu and in the palette) builds a folder ready for a data repository, such as

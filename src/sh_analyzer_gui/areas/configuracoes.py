@@ -270,7 +270,18 @@ def _lado_a_lado(*widgets: QWidget, espaco: int = 8) -> QWidget:
 class DialogoDeConfiguracoes(AparecerEsmaecendo, QDialog):
     """``janela``: a ``JanelaPrincipal`` (os serviços do cache e as perguntas ao usuário)."""
 
-    SECOES = ("aparencia", "numeros", "unidades", "atalhos", "pastas", "cache", "atualizacoes", "redefinir", "sobre")
+    SECOES = (
+        "aparencia",
+        "numeros",
+        "unidades",
+        "atalhos",
+        "pastas",
+        "cache",
+        "extensoes",
+        "atualizacoes",
+        "redefinir",
+        "sobre",
+    )
 
     def __init__(self, janela):
         super().__init__(janela)
@@ -293,6 +304,7 @@ class DialogoDeConfiguracoes(AparecerEsmaecendo, QDialog):
             "atalhos": (self.tr("Atalhos"), "raio"),
             "pastas": (self.tr("Pastas"), "pasta"),
             "cache": (self.tr("Cache"), "disco"),
+            "extensoes": (self.tr("Extensões"), "pacote"),
             "atualizacoes": (self.tr("Atualizações"), "baixar"),
             "redefinir": (self.tr("Redefinir"), "desfazer"),
             "sobre": (self.tr("Sobre"), "info"),
@@ -305,6 +317,7 @@ class DialogoDeConfiguracoes(AparecerEsmaecendo, QDialog):
             "atalhos": self._pagina_atalhos,
             "pastas": self._pagina_pastas,
             "cache": self._pagina_cache,
+            "extensoes": self._pagina_extensoes,
             "atualizacoes": self._pagina_atualizacoes,
             "redefinir": self._pagina_redefinir,
             "sobre": self._pagina_sobre,
@@ -1172,6 +1185,15 @@ class DialogoDeConfiguracoes(AparecerEsmaecendo, QDialog):
             ocupado = self.janela.memoria.ocupado if nome == "resultados" else self._servico(nome).cache.tamanho_bytes
             rotulo.setText(self.tr("em uso: {}").format(formatar_bytes(ocupado)))
 
+    def _pagina_extensoes(self) -> QWidget:
+        from .extensoes import PaginaDasExtensoes
+
+        pagina, formulario = self._pagina(self.tr("Extensões"))
+        self.extensoes = PaginaDasExtensoes(self)
+        self.extensoes.montar(formulario)
+        formulario.fim()
+        return pagina
+
     def _pagina_atualizacoes(self) -> QWidget:
         """O aviso de versão nova (``servicos/versao_nova.py``): ligar ou desligar, e procurar agora."""
         from .sobre import versao
@@ -1236,7 +1258,7 @@ class DialogoDeConfiguracoes(AparecerEsmaecendo, QDialog):
             self.tr(
                 "Para desinstalar sem deixar restos, ou reinstalar do zero: apaga a configuração inteira, o cache, o log, "
                 "a recuperação automática, as curvas de limite salvas, a chave SSH da placa e as senhas dela no cofre do "
-                "sistema. Os projetos e as capturas ficam. O aplicativo fecha em seguida."
+                "sistema. Os projetos, as capturas e as suas extensões ficam. O aplicativo fecha em seguida."
             ),
         )
         formulario.nota(

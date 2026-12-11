@@ -112,7 +112,7 @@ class _ComSegundoTraco(VistaLigada):
         self.seletor_y.setObjectName("traco_y_da_vista")
         self.seletor_y.setToolTip(dica)
         self.seletor_y.activated.connect(lambda i: self._mudar(traco_y=int(self.seletor_y.itemData(i))))
-        self._traco_y = None
+        self._traco_y, self._extra_y = None, None
         return self.seletor_y
 
     def _extras(self, tempo, tracos, traco, inicio, fim):
@@ -142,7 +142,7 @@ class _ComSegundoTraco(VistaLigada):
         if b - a < 2:
             return ("fora", indice, a, b), self.tr("os dois traços não se sobrepõem no tempo")
         trecho = self.materializacoes.trecho(fonte, outro, a, b)
-        self._traco_y = outro
+        self._traco_y, self._extra_y = outro, (trecho, descarte)
         return (self.materializacoes.identidade(fonte, r), a, b, trecho.ruins_dentro, descarte), (
             trecho,
             descarte,
@@ -162,6 +162,12 @@ class _ComSegundoTraco(VistaLigada):
         passo = y.inicio - x.inicio
         boa = replace(x, ruins=(*x.ruins, *((a - passo, b - passo) for a, b in y.ruins))).maior_parte_boa()
         return replace(x, inicio=boa.inicio, fim=boa.fim), replace(y, inicio=boa.inicio + passo, fim=boa.fim + passo)
+
+    def trechos_da_conta(self) -> list:
+        if self.traco is None or self.trecho_atual is None or self._extra_y is None:
+            return []
+        x, y = self._os_dois(self.trecho_atual, self._extra_y)
+        return [(self.traco, x), (self._traco_y, y)]
 
     def _unidade_y(self) -> str:
         t = self._traco_y

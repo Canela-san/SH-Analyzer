@@ -217,6 +217,19 @@ class InteracaoDaVistaDeTempo:
         janela = self.janela_de_tempo()
         return (janela[0], janela[1], False) if janela is not None else None
 
+    def trechos_da_conta(self: VistaDeTempo) -> list:
+        regiao, trechos = self.regiao(), []
+        for traco in self.vista.tracos if regiao is not None else ():
+            fonte, r = self._fonte_do(traco), traco.receita
+            if fonte is None or fonte.esta_ausente or not r.visivel:
+                continue
+            taxa, n = fonte.canal(r.canal).taxa_hz, len(fonte.canal(r.canal).amostras)
+            inicio, fim = self.regiao_do_traco(traco, regiao[0], regiao[1])
+            a, b = (int(min(max(round((t - r.deslocamento_s) * taxa), 0), n)) for t in (inicio, fim))
+            if b > a:
+                trechos.append((traco, self.materializacoes.trecho(fonte, traco, a, b)))
+        return trechos
+
     def emitir_regiao(self: VistaDeTempo) -> None:
         if not isValid(self):
             return
