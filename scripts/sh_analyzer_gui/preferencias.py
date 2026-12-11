@@ -61,6 +61,7 @@ CHAVE_DA_ESCALA_DO_SISTEMA = "aparencia/seguir_a_escala_do_sistema"
 CHAVE_DO_ACENTO = "aparencia/acento"
 CHAVE_DO_CONTRASTE = "aparencia/contraste"
 CHAVE_DE_REABRIR = "partida/reabrir_o_ultimo_projeto"
+CHAVE_DA_INCERTEZA = "medidas/incerteza"
 ESCALAS = (90, 100, 110, 125, 150)
 """A escala da interface, em %: o monitor 4K e o projetor. O Qt só a aceita antes de criar a aplicação (o
 ``QT_SCALE_FACTOR``): ela vale ao reabrir (:func:`reabrir_o_aplicativo`)."""
@@ -212,6 +213,15 @@ def reabrir_o_ultimo_projeto() -> bool:
 
 def mudar_reabrir_o_ultimo_projeto(ligado: bool) -> None:
     gravar(CHAVE_DE_REABRIR, "sim" if ligado else "nao")
+
+
+def incerteza_nas_medidas() -> bool:
+    """Se as tabelas mostram o ± de cada número (CIE-02; ligado, o padrão)."""
+    return ler_texto(CHAVE_DA_INCERTEZA, "sim") == "sim"
+
+
+def mudar_incerteza_nas_medidas(ligada: bool) -> None:
+    gravar(CHAVE_DA_INCERTEZA, "sim" if ligada else "nao")
 
 
 def trocar_a_versao_aberta(versao: str) -> str:

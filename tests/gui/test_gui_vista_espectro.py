@@ -248,8 +248,13 @@ def test_os_cursores_do_espectro_sao_os_do_tempo_e_vao_para_as_medidas(janela, q
     assert espectro.cursores.posicoes[1] == pytest.approx(8_500.0 + 2 * d.df)
     assert tabela.da_vista is not None and "Δf" in tabela.resumo.text()
     assert tabela.tabela.rowCount() == 1 and tabela.tabela.item(0, 0).text() == traco.nome
+    niveis, _motivo = espectro.resultados[0].incerteza
+    nivel = espectro._texto_do_nivel(d.nivel_em(9_000.0), espectro.resultados[0], niveis.no_bin(9_000.0))
+    assert tabela.tabela.item(0, 1).text() == nivel and " ± " in nivel
+    assert "ganho do ADC" in tabela.tabela.item(0, 1).toolTip()
+    assert "Nível em C1" in tabela.texto_para_planilha() and "u(C1) (RMS)" in tabela.texto_para_planilha()
+    tabela.botao_incerteza.click()  # sem o ±: a vista manda as medidas de novo
     assert tabela.tabela.item(0, 1).text() == espectro._texto_do_nivel(d.nivel_em(9_000.0), espectro.resultados[0])
-    assert "Nível em C1" in tabela.texto_para_planilha()
     espectro.acao_cursores.setChecked(False)
     assert tabela.currentWidget() is tabela.vazio and not espectro.cursores.linhas
 

@@ -16,6 +16,7 @@ import math
 import re
 from dataclasses import dataclass
 
+import supraharmonicos.api as api
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor, QKeySequence
 from PySide6.QtWidgets import (
@@ -32,10 +33,12 @@ from PySide6.QtWidgets import (
 )
 from supraharmonicos.api import FUNDAMENTAL_NAO_CALCULADA, SEM_CICLOS, SEM_FUNDAMENTAL
 
-from ... import idioma
+from ... import idioma, preferencias
 from ...componentes.basicos import Botao
-from ...componentes.numeros import decimal, formatar_si
+from ...componentes.numeros import decimal, formatar_com_incerteza, formatar_si
 from ...componentes.painel import EstadoVazio
+from ...dados.incerteza import DADOS_DE_FORA, NIVEL_DE_DENSIDADE, OUTRA_GRANDEZA, SEM_A_FAIXA
+from ...idioma import N_
 from ...servicos.medidas import AVISO_DA_F1, MedidaDoTraco, PedidoDeMedida
 from ...tema.aplicar import aparencia
 from ...tema.icones import icone
@@ -43,6 +46,37 @@ from ...tema.tokens import cor_do_traco
 from .vista_base import nota_dos_ruins
 
 COLUNAS = ("Traço", "Região", "Média", "RMS", "Pico", "Pico a pico", "f₁", "Δy")
+GRANDEZAS = ("media", "rms", "pico", "pico_a_pico", "f1", "delta_y")  # as das colunas "Média" em diante, no orçamento
+
+
+NOMES_DAS_COMPONENTES = {
+    "ganho do ADC": N_("ganho do ADC"),
+    "referência do ADC": N_("referência do ADC"),
+    "temperatura": N_("temperatura"),
+    "sonda": N_("sonda"),
+    "offset do ADC": N_("offset do ADC"),
+    "linearidade do ADC": N_("linearidade do ADC"),
+    "ruído e quantização": N_("ruído e quantização"),
+    "ruído somado ao nível": N_("ruído somado ao nível"),
+    "relógio": N_("relógio"),
+    "ruído nos cruzamentos": N_("ruído nos cruzamentos"),
+    "escalonamento da janela": N_("escalonamento da janela"),
+    "vazamento da rede": N_("vazamento da rede"),
+    "distorção do ADC": N_("distorção do ADC"),
+    "ruído no bin": N_("ruído no bin"),
+    "estatística": N_("estatística"),
+}
+"""Os nomes das componentes do motor, para a tradução (um teste confere que não falta nenhum)."""
+
+SO_O_CONVERSOR = N_("Falta a incerteza da sonda ou do divisor: o ± é só o do conversor e o da conta.")
+MOTIVOS_DE_NAO_HAVER = {
+    DADOS_DE_FORA: N_("Sem o ±: os dados são importados, e o conversor deles não é conhecido."),
+    SEM_A_FAIXA: N_("Sem o ±: a captura não registra a faixa do conversor."),
+    OUTRA_GRANDEZA: N_("Sem o ±: uma etapa da cadeia do traço muda a grandeza medida."),
+    NIVEL_DE_DENSIDADE: N_(
+        "Sem o ±: no modo ruído, cada nível é uma densidade, com o intervalo de confiança do Welch."
+    ),
+}
 
 
 @dataclass(frozen=True)
@@ -51,6 +85,7 @@ class LinhaDaTabela:
 
     traco: object
     textos: tuple[str, ...]
+    dicas: tuple[str, ...] = ()  # a de cada coluna (o orçamento da incerteza), ou nenhuma
 
 
 @dataclass(frozen=True)
@@ -62,6 +97,7 @@ class MedidasDaVista:
     colunas: tuple[str, ...] = ()
     linhas: tuple[LinhaDaTabela, ...] = ()
     planilha: str = ""
+    nota: str = ""  # o que falta no ± (CIE-02), depois do resumo
 
 
 _NUMERICO = re.compile(r"^[−+-]?\d")
@@ -90,6 +126,27 @@ def explicar_o_motor(texto: str) -> str:
     return idioma.t(texto)
 
 
+def dica_do_orcamento(o: api.incerteza.Orcamento | None, unidade: str, motivo: str = "") -> str:
+    """O orçamento de um número para a dica da célula: a expandida e cada componente, da maior para a menor."""
+    if o is None:
+        return idioma.t(MOTIVOS_DE_NAO_HAVER[motivo]) if motivo else ""
+    linhas = [
+        idioma.t("{} (k = 2, ~95 %)").format(formatar_com_incerteza(o.valor, o.expandida, unidade)),
+        idioma.t("As incertezas padrão:"),
+    ]
+    for c in sorted(o.componentes, key=lambda c: -c.u):
+        if c.u > 0.01 * o.u:
+            linhas.append(f"  {idioma.t(NOMES_DAS_COMPONENTES[c.nome])}: {formatar_si(c.u, unidade, 2)}")
+    if o.faltando:
+        linhas.append(idioma.t(SO_O_CONVERSOR))
+    return "\n".join(linhas)
+
+
+def nota_da_incerteza(so_o_conversor: bool) -> str:
+    """O que o ± da tabela quer dizer, para o resumo dela."""
+    return idioma.t("± com k = 2, sem a sonda") if so_o_conversor else idioma.t("± com k = 2")
+
+
 def celula(texto: str) -> QTableWidgetItem:
     """A célula de uma tabela de resultados: um número à direita (os dígitos alinhados pela coluna), o resto à
     esquerda."""
@@ -113,6 +170,7 @@ def _numero_para_planilha(valor: float | None) -> str:
 
 class TabelaDeMedidas(QStackedWidget):
     medidasMostradas = Signal(int)  # quantas linhas a tabela mostra agora (VIS-05: o painel abre na 1ª)
+    incertezaMudou = Signal(bool)  # o ± ligado ou desligado: as vistas de frequência mandam as medidas de novo
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -136,6 +194,19 @@ class TabelaDeMedidas(QStackedWidget):
             )
         )
         topo.addWidget(self.divisoes)
+        self.botao_incerteza = Botao("±", "fantasma")
+        self.botao_incerteza.setObjectName("incerteza_nas_medidas")
+        self.botao_incerteza.setCheckable(True)
+        self.botao_incerteza.setChecked(preferencias.incerteza_nas_medidas())
+        self.botao_incerteza.setAccessibleName(self.tr("Mostrar a incerteza"))
+        self.botao_incerteza.setToolTip(
+            self.tr(
+                "Mostrar a incerteza expandida (k = 2, ~95 %) de cada número. Pare o mouse num deles para ver de onde ela "
+                "vem: o conversor, a sonda, a janela, o ruído"
+            )
+        )
+        self.botao_incerteza.toggled.connect(self._mudar_a_incerteza)
+        topo.addWidget(self.botao_incerteza)
         self.botao_copiar = Botao(self.tr("Copiar"), "fantasma", "copiar")
         self.botao_copiar.setToolTip(self.tr("Copiar a tabela para uma planilha (Ctrl+C)"))
         self.botao_copiar.clicked.connect(self.copiar)
@@ -171,6 +242,11 @@ class TabelaDeMedidas(QStackedWidget):
         if self.da_vista is None and self.pedido is not None:
             self.mostrar(self.pedido, self.medidas)
 
+    def _mudar_a_incerteza(self, ligada: bool) -> None:
+        preferencias.mudar_incerteza_nas_medidas(ligada)
+        self._reescrever()
+        self.incertezaMudou.emit(ligada)
+
     def keyPressEvent(self, evento) -> None:
         if evento.matches(QKeySequence.StandardKey.Copy):
             self.copiar()
@@ -196,7 +272,7 @@ class TabelaDeMedidas(QStackedWidget):
             self.setCurrentWidget(self.vazio)
             return
         self.setCurrentIndex(1)
-        self.resumo.setText(medidas.resumo)
+        self.resumo.setText(" · ".join(filter(None, (medidas.resumo, medidas.nota))))
         self._colunas([self.tr("Traço"), *medidas.colunas])
         self.tabela.setUpdatesEnabled(False)
         self.tabela.setRowCount(len(medidas.linhas))
@@ -205,6 +281,8 @@ class TabelaDeMedidas(QStackedWidget):
             for coluna, texto in enumerate(m.textos, start=1):
                 item = QTableWidgetItem(texto)
                 item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                if m.dicas:
+                    item.setToolTip(m.dicas[coluna - 1])
                 self.tabela.setItem(linha, coluna, item)
         for coluna in range(1, len(medidas.colunas) + 1):
             self.tabela.resizeColumnToContents(coluna)
@@ -254,6 +332,10 @@ class TabelaDeMedidas(QStackedWidget):
             )
         if nota := nota_dos_ruins(max(m.ruins for m in medidas)):
             self.resumo.setText(f"{self.resumo.text()} · {nota}")
+        com_o_mais_ou_menos = preferencias.incerteza_nas_medidas()
+        if com_o_mais_ou_menos and any(m.incertezas.orcamentos for m in medidas):
+            nota = nota_da_incerteza(any(m.incertezas.so_o_conversor for m in medidas))
+            self.resumo.setText(f"{self.resumo.text()} · {nota}")
         t = aparencia().tema
         self.tabela.setUpdatesEnabled(False)
         self.tabela.setRowCount(len(medidas))
@@ -277,6 +359,12 @@ class TabelaDeMedidas(QStackedWidget):
                     formatar_si(x.f1_hz, "Hz", 6) if x.f1_hz is not None else "—",
                 ]
             valores.append(formatar_si(m.delta_y, m.unidade, 4) if m.delta_y is not None else "—")
+            orcamentos = [m.incertezas.orcamentos.get(g) for g in GRANDEZAS]
+            unidades = [m.unidade] * 4 + ["Hz", m.unidade]
+            if com_o_mais_ou_menos:
+                for k, (o, u) in enumerate(zip(orcamentos, unidades, strict=True), start=1):
+                    if o is not None:
+                        valores[k] = formatar_com_incerteza(o.valor, o.expandida, u)
             for coluna, texto in enumerate(valores, start=1):
                 item = QTableWidgetItem(texto)
                 item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
@@ -293,6 +381,9 @@ class TabelaDeMedidas(QStackedWidget):
                     item.setForeground(QColor(t.mudo))
                 elif m.medidas is not None and coluna == 6 and m.medidas.problema_f1:
                     item.setToolTip(explicar_o_motor(m.medidas.problema_f1))
+                elif coluna > 1 and texto != "—":
+                    k = coluna - 2
+                    item.setToolTip(dica_do_orcamento(orcamentos[k], unidades[k], m.incertezas.motivo))
                 self.tabela.setItem(linha, coluna, item)
         for coluna in range(1, len(COLUNAS)):
             self.tabela.resizeColumnToContents(coluna)
@@ -316,6 +407,14 @@ class TabelaDeMedidas(QStackedWidget):
             "Máximo",
             "f1 (Hz)",
             "Δy",
+            "u(Média)",
+            "u(RMS)",
+            "u(Pico)",
+            "u(Pico a pico)",
+            "u(f1) (Hz)",
+            "u(Δy)",
+            "k",
+            "Falta no orçamento",
             "Amostras",
         ]
         linhas = ["\t".join(cabecalho)]
@@ -329,7 +428,13 @@ class TabelaDeMedidas(QStackedWidget):
                     _numero_para_planilha(v)
                     for v in (x.media, x.rms, x.rms_ac, x.pico, x.pico_a_pico, x.minimo, x.maximo, x.f1_hz)
                 ]
-            campos += [_numero_para_planilha(m.delta_y), str(x.n_amostras) if x is not None else ""]
+            # As incertezas padrão e o k da expandida (U = k·u), esteja o ± à vista ou não.
+            orcamentos = m.incertezas.orcamentos
+            campos += [_numero_para_planilha(m.delta_y)]
+            campos += [_numero_para_planilha(o.u if (o := orcamentos.get(g)) is not None else None) for g in GRANDEZAS]
+            faltando = next((o.faltando for o in orcamentos.values() if o.faltando), ())
+            campos += ["2" if orcamentos else "", "; ".join(faltando) or m.incertezas.motivo]
+            campos += [str(x.n_amostras) if x is not None else ""]
             linhas.append("\t".join(campos))
         return "\n".join(linhas) + "\n"
 

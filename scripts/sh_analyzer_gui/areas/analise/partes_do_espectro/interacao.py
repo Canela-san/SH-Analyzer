@@ -16,7 +16,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from shiboken6 import isValid
 
-from ....componentes.numeros import decimal, formatar_si
+from .... import preferencias
+from ....componentes.numeros import decimal, formatar_com_incerteza, formatar_si
 from ....dados import espectros as esp
 from ....graficos.clique import distancia_a_linha, mais_perto
 from ....graficos.traco_lod import TracoLOD
@@ -24,7 +25,7 @@ from ....modelo.objetos import Traco
 from ....tema.aplicar import aparencia
 from ....tema.tokens import cor_do_traco
 from ..acoes_da_escala import atualizar_acoes_da_escala, estado_do_chip
-from ..medidas import LinhaDaTabela, MedidasDaVista, numero_para_planilha
+from ..medidas import LinhaDaTabela, MedidasDaVista, dica_do_orcamento, nota_da_incerteza, numero_para_planilha
 from .comuns import ResultadoDoTraco
 
 if TYPE_CHECKING:
@@ -172,10 +173,19 @@ class InteracaoDaVistaDeEspectro:
     def _unidade_do_nivel(self: VistaDeEspectro, r: ResultadoDoTraco) -> str:
         return r.unidade if self.opcoes.escala == "rms" else ("dBc" if self.opcoes.escala == "dbc" else "dB")
 
-    def _texto_do_nivel(self: VistaDeEspectro, valor: float, r: ResultadoDoTraco) -> str:
+    def _texto_do_nivel(self: VistaDeEspectro, valor: float, r: ResultadoDoTraco, orcamento=None) -> str:
+        """O nível na escala da vista, com o ± se há um orçamento e ele está ligado. Em dB, o maior dos dois lados do
+        intervalo, que não é simétrico; perto do ruído, quando ele chega ao zero, não há um ± em dB."""
+        mostrar = orcamento is not None and preferencias.incerteza_nas_medidas()
         if self.opcoes.escala == "rms":
-            return formatar_si(valor, r.unidade, 5)
-        return decimal(f"{valor:.2f} {self._unidade_do_nivel(r)}").replace("-", "−")
+            return (
+                formatar_com_incerteza(valor, orcamento.expandida, r.unidade)
+                if mostrar
+                else formatar_si(valor, r.unidade, 5)
+            )
+        lado = max(abs(x) for x in orcamento.em_db) if mostrar else math.inf
+        mais = f" ± {lado:.2f}" if lado < 100 else ""
+        return decimal(f"{valor:.2f}{mais} {self._unidade_do_nivel(r)}").replace("-", "−")
 
     def _ligar_cursores(self: VistaDeEspectro, ligar: bool) -> None:
         if ligar:
@@ -214,10 +224,9 @@ class InteracaoDaVistaDeEspectro:
             formatar_si(c1, "Hz", 7), formatar_si(c2, "Hz", 7), formatar_si(c2 - c1, "Hz", 6)
         )
         colunas = (self.tr("Nível em C1"), self.tr("Nível em C2"), self.tr("Δ nível"))
-        linhas, planilha = (
-            [],
-            ["\t".join(["Traço", "Unidade", "C1 (Hz)", "C2 (Hz)", "Nível em C1", "Nível em C2", "Δ nível"])],
-        )
+        titulos = ["Traço", "Unidade", "C1 (Hz)", "C2 (Hz)", "Nível em C1", "Nível em C2", "Δ nível"]
+        titulos += ["u(C1) (RMS)", "u(C2) (RMS)", "k"]
+        linhas, planilha, sem_a_sonda, com_orcamento = [], ["\t".join(titulos)], False, False
         for r in prontos:
             d = r.desenho
             n1, n2 = d.nivel_em(c1), d.nivel_em(c2)
@@ -226,7 +235,16 @@ class InteracaoDaVistaDeEspectro:
                 if self.opcoes.escala == "rms"
                 else decimal(f"{n2 - n1:.2f} dB").replace("-", "−")
             )
-            linhas.append(LinhaDaTabela(r.traco, (self._texto_do_nivel(n1, r), self._texto_do_nivel(n2, r), delta)))
+            textos, dicas, us = [], [], []
+            niveis, motivo = r.incerteza
+            for f, n in ((c1, n1), (c2, n2)):
+                o = niveis.no_bin(f) if niveis is not None else None
+                textos.append(self._texto_do_nivel(n, r, o))
+                dicas.append(dica_do_orcamento(o, r.unidade, motivo))
+                us.append(o.u if o is not None else None)
+                com_orcamento |= o is not None
+                sem_a_sonda |= o is not None and bool(o.faltando)
+            linhas.append(LinhaDaTabela(r.traco, (*textos, delta), (*dicas, "")))
             planilha.append(
                 "\t".join(
                     [
@@ -237,10 +255,13 @@ class InteracaoDaVistaDeEspectro:
                         numero_para_planilha(n1),
                         numero_para_planilha(n2),
                         numero_para_planilha(n2 - n1),
+                        *(numero_para_planilha(u) for u in us),
+                        "2" if us[0] is not None else "",
                     ]
                 )
             )
-        return MedidasDaVista(resumo, colunas, tuple(linhas), "\n".join(planilha) + "\n")
+        nota = nota_da_incerteza(sem_a_sonda) if com_orcamento and preferencias.incerteza_nas_medidas() else ""
+        return MedidasDaVista(resumo, colunas, tuple(linhas), "\n".join(planilha) + "\n", nota)
 
     def _ligar_valores(self: VistaDeEspectro, ligar: bool) -> None:
         if not ligar:

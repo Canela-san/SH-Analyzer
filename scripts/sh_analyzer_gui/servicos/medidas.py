@@ -27,6 +27,7 @@ import supraharmonicos.api as api
 from PySide6.QtCore import QObject, Signal
 from supraharmonicos.api import ErroSHAN, MedidasDaRegiao, medir_sinal
 
+from ..dados import incerteza as inc
 from ..dados import materializacao as mat
 from ..idioma import N_
 from ..modelo.objetos import Projeto, Traco, Vista
@@ -51,6 +52,7 @@ class MedidaDoTraco:
     delta_y: float | None = None  # o valor no cursor 2 menos o do cursor 1 (só com os cursores)
     unidade: str = ""
     ruins: int = 0  # quantos trechos marcados como ruins a região tem (as medidas são das outras amostras)
+    incertezas: inc.Incertezas = inc.Incertezas()  # o orçamento de cada medida (CIE-02), ou por que não há
 
 
 @dataclass(frozen=True)
@@ -136,8 +138,9 @@ class ServicoDeMedidas(QObject):
                     if 0 <= a and 0 <= b:
                         pontos = medir_pontos(captura, r, (a, b), ctx, n)
                         delta = pontos[1] - pontos[0]
+                ambito = (len(ruins[k]), _incertezas(captura, r, ctx, medidas, delta))
                 resultados.append(
-                    MedidaDoTraco(traco, *pedido.regiao_de(traco), medidas, erro, delta, unidade, len(ruins[k]))
+                    MedidaDoTraco(traco, *pedido.regiao_de(traco), medidas, erro, delta, unidade, *ambito)
                 )
                 progresso((k + 1) / len(planos))
             return resultados
@@ -163,6 +166,13 @@ class ServicoDeMedidas(QObject):
         self._atual = None
         if tarefa.estado == "concluida" and tarefa.resultado is not None:
             self.prontas.emit(self._pedido, tarefa.resultado)
+
+
+def _incertezas(captura, receita, ctx, medidas: MedidasDaRegiao | None, delta: float | None) -> inc.Incertezas:
+    if medidas is None:
+        return inc.Incertezas()
+    cadeia, motivo = inc.cadeia_de_medida(captura, receita.canal, receita.cadeia, ctx, receita.ganho, receita.offset)
+    return inc.Incertezas(motivo=motivo) if cadeia is None else inc.das_medidas(cadeia, medidas, delta)
 
 
 def _medir_a_regiao(captura, receita, i0: int, i1: int, ctx, ruins, com_f1: bool) -> MedidasDaRegiao:

@@ -2,6 +2,9 @@
 região calculadas das amostras pela ``api`` (as mesmas contas da CLI, ``test_api.py``), entre os cursores ou na
 janela visível; a tabela que copia para a planilha. Sem tela."""
 
+import re
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -11,10 +14,13 @@ pytest.importorskip("pytestqt")
 from capturas_sinteticas import escrever_bin  # noqa: E402
 from dialogos_falsos import DialogosFalsos  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
+from sh_analyzer_gui import preferencias  # noqa: E402
 from sh_analyzer_gui.app import criar_aplicacao  # noqa: E402
+from sh_analyzer_gui.areas.analise.medidas import NOMES_DAS_COMPONENTES  # noqa: E402
 from sh_analyzer_gui.janela import JanelaPrincipal  # noqa: E402
 from sh_analyzer_gui.modelo.comandos import MudarTracos  # noqa: E402
 from sh_analyzer_gui.servicos import medidas as servico  # noqa: E402
+from supraharmonicos import incerteza  # noqa: E402
 from supraharmonicos.api import medir_regiao  # noqa: E402
 
 FS = 200_000  # a taxa de cada canal (400 kS/s no total, 2 canais)
@@ -159,3 +165,40 @@ def test_a_f1_da_janela_tem_limite_e_a_dos_cursores_nao(janela, plotado, qtbot, 
     vista._linhas_dos_cursores[1][0].setValue(0.45)
     tabela = esperar_medidas(janela, qtbot, True)
     assert tabela.medidas[0].medidas.f1_hz == pytest.approx(59.98, abs=0.01)  # entre os cursores, sem limite
+
+
+# ---------------------------------------------------------------------------
+# O ± de cada número (CIE-02)
+# ---------------------------------------------------------------------------
+
+
+def test_cada_medida_mostra_a_incerteza_e_de_onde_ela_vem(janela, plotado, qtbot):
+    tabela = esperar_medidas(janela, qtbot, False)
+    m = tabela.medidas[0]
+    o = m.incertezas.orcamentos["rms"]
+    assert o.valor == m.medidas.rms and 0 < o.relativa < 0.01
+    celula = tabela.tabela.item(0, 3)
+    assert " ± " in celula.text() and celula.text().endswith(" V")
+    assert "ganho do ADC" in celula.toolTip() and "Falta a incerteza da sonda" in celula.toolTip()
+    assert tabela.resumo.text().endswith("± com k = 2, sem a sonda")
+    tabela.botao_incerteza.click()
+    assert "±" not in tabela.tabela.item(0, 3).text() and "±" not in tabela.resumo.text()
+    assert "ganho do ADC" in tabela.tabela.item(0, 3).toolTip()  # a dica fica
+    assert not preferencias.incerteza_nas_medidas()
+
+
+def test_a_planilha_leva_as_incertezas_padrao(janela, plotado, qtbot):
+    tabela = esperar_medidas(janela, qtbot, False)
+    cabecalho, linha = (texto.split("\t") for texto in tabela.texto_para_planilha().split("\n")[:2])
+    campos = dict(zip(cabecalho, linha, strict=True))
+    o = tabela.medidas[0].incertezas.orcamentos
+    assert float(campos["u(RMS)"].replace(",", ".")) == o["rms"].u and campos["k"] == "2"
+    assert float(campos["u(f1) (Hz)"].replace(",", ".")) == o["f1"].u and campos["u(Δy)"] == ""
+    assert campos["Falta no orçamento"] == "a incerteza da sonda ou do divisor"
+
+
+def test_toda_componente_do_motor_tem_um_nome_para_mostrar():
+    """Os nomes que o motor dá às componentes são os do dicionário da interface (que os traduz)."""
+    fonte = (Path(incerteza.__file__)).read_text(encoding="utf-8")
+    nomes = set(re.findall(r'Componente\(\s*"([^"]+)"', fonte))
+    assert nomes == set(NOMES_DAS_COMPONENTES)

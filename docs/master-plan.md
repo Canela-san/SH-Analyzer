@@ -1103,6 +1103,13 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   - O documento `docs/uncertainty.md`.
 - **Pronto quando.** A incerteza combinada do RMS, do nível de um tom e de uma banda bate com um Monte Carlo
   independente (teste); o guia explica o orçamento.
+- **Feito em 10/12/2026.** `supraharmonicos/incerteza.py` (o orçamento da média, do RMS, do pico, da f₁, de um tom e de uma
+  banda, com os máximos do datasheet) e `docs/uncertainty.md`. Os testes simulam o conversor e medem pela `api`: o desvio dos
+  erros bate em 3 % a 10 % com a combinada (a f₁, 15 %), e ±U cobre 95 % com a linearidade no limite. Na interface, o botão
+  **±** das Medidas, com o orçamento na dica; as colunas `u` e `k` na planilha. 2 V RMS na faixa de ±5,12 V: ±1,4 mV (0,07 %),
+  sem a sonda. Falta o dono gravar a `incerteza_estimada_pct` nos perfis (sem ela, o aplicativo avisa "sem a sonda").
+  **O achado do caminho:** as bordas do filtro deslocavam o primeiro e o último cruzamento da fundamental; a f₁ de 1 s errava
+  7 mHz (agora 0,004), e a FFT sincronizada de 0,25 s mostrava harmônicos falsos de 0,16 %.
 
 **CIE-03 — A potência e a direção da emissão por frequência** · P2 · G · bancada
 - **Por quê.** É a proposta P8. A potência pela IEEE 1459 já existe na vista XY (`vistas_de_analise.py:195`), mas não

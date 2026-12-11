@@ -236,6 +236,24 @@ cursors) and, on the right, the **scale per division**, like an oscilloscope's: 
 between the main lines) is worth in time and in the Y of each band ("1 s/div · 100 V/div · 2 A/div"). Ctrl+C copies the table to a spreadsheet with the decimal separator from the
 settings.
 
+## The uncertainty of the numbers {#incerteza}
+
+With the **±** button of the Measurements on (the default), each number comes with its **expanded uncertainty**:
+"2.0010 ± 0.0014 V" means the true value lies in that interval in about 95 % of the cases (k = 2). The ± appears in the time
+measurements, in the levels at the spectrum cursors and in the RMS of the IEC bands. **Hover over a number** to see where it
+comes from: the converter's gain and offset, the probe, the window, the noise, from the largest share to the smallest.
+
+- **"probe not included"**, in the top line: the probe profile does not say how wrong the probe can be, and the ± covers only
+  the converter and the calculation. The probe is almost always the largest share: record its uncertainty in the profile
+  (`--incerteza-estimada-pct`, in the profile generator).
+- **A number without ±**: the data is imported, the capture does not record the range, or a step in the chain changes the
+  quantity (a derivative, an expression). The tooltip says which.
+- **In dB**, the ± is the larger side of the interval, which is not symmetric. A tone between two bins has a larger error: the
+  level of the neighboring bin tells how much the window lost. In noise mode, the Welch confidence interval applies.
+- **In the spreadsheet** (Ctrl+C) go the standard uncertainties, in the `u(...)` columns, with `k` and what the budget lacks.
+
+The calculations, the converter limits and the checks are in the [uncertainty document](https://github.com/Canela-san/SH-Analyzer/blob/main/docs/uncertainty.md) (in Portuguese).
+
 ## Transformations and the expression {#transformacoes}
 
 The **chain** of a trace (in the Inspector) applies, in order, the steps: the gain and the offset, the filters

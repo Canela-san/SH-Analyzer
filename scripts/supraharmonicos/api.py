@@ -31,7 +31,7 @@ bandas de uma captura inteira) aceitam ``progresso(fração)`` e ``cancelado()``
 a correção de sonda (``aplicar_correcao_sonda``) e a carga de um perfil escolhido.
 
 Depende de: ``amostras``, ``bandas_iec``, ``cabecalho``, ``canais``, ``constantes``, ``contexto``, ``erros``,
-``espectro``, ``filtros``, ``fundamental``, ``harmonicos``, ``hdf5``, ``metricas_captura``, ``recorte``,
+``espectro``, ``filtros``, ``fundamental``, ``harmonicos``, ``hdf5``, ``incerteza``, ``metricas_captura``, ``recorte``,
 ``sinal_em_blocos``, ``sonda``.
 """
 
@@ -59,6 +59,7 @@ from . import aliasing as aliasing
 from . import compactacao as compactacao
 from . import formato_shan as shan
 from . import importacao as importacao
+from . import incerteza as incerteza
 from . import metricas_captura as metricas_captura
 from . import trechos_ruins as trechos_ruins
 from .amostras import carregar_amostras_bin, carregar_colunas_csv, converter_para_tensao, tensao_em_blocos

@@ -15,6 +15,7 @@ Depende de: ``constantes``, ``erros``, ``sinal_em_blocos``."""
 import datetime
 import json
 import logging
+import math
 import re
 from pathlib import Path
 from typing import cast, overload
@@ -105,6 +106,8 @@ class PerfilSonda:
         faixa_freq_valida_hz: tuple[float, float] | None = None,
         calibracao_adc: dict | None = None,
         data_calibracao: datetime.date | None = None,
+        incerteza_estimada: float | None = None,
+        desvios: np.ndarray | None = None,
     ):
         self.id = id
         self.tipo = tipo
@@ -116,6 +119,8 @@ class PerfilSonda:
         # cada canal NA CALIBRAÇÃO) -- usado só por conferir_calibracao_perfil(),
         # nunca na matemática da correção. None em perfis escritos à mão.
         self.calibracao_adc = calibracao_adc
+        # A expandida (k = 2) do ganho, em fração, declarada no arquivo (``incerteza_estimada_pct``); None: ninguém a disse.
+        self.incerteza_estimada = incerteza_estimada
         self._avisou_fora_da_faixa = False  # emite o aviso de "fora da faixa calibrada" só 1x por perfil, não por bin
         self._alcances: dict[tuple, int] = {}  # alcance_da_correcao por (fs, tolerância, teto): o perfil não muda
 
@@ -124,11 +129,13 @@ class PerfilSonda:
             self._freqs_pontos = np.asarray(pontos_freq_hz, dtype=np.float64)[ordem]
             ganhos_ordenados = np.asarray(pontos_ganho, dtype=np.float64)[ordem]
             self._ganhos_pontos = ganhos_ordenados
+            self._desvios = np.zeros(len(ordem)) if desvios is None else np.asarray(desvios, dtype=np.float64)[ordem]
             self._interpolador_db = None  # PCHIP montado no 1º ganho_em(): carregar o perfil não paga o SciPy
             self._freq_min_pontos = float(self._freqs_pontos[0])
             self._freq_max_pontos = float(self._freqs_pontos[-1])
         else:  # "ganho_fixo"
             self._ganho_fixo = float(pontos_ganho[0])
+            self._desvios = np.zeros(1)
 
     @property
     def pontos(self) -> tuple[np.ndarray, np.ndarray]:
@@ -137,6 +144,16 @@ class PerfilSonda:
         if self.tipo == "ganho_fixo":
             return np.array([1.0]), np.array([self._ganho_fixo])
         return self._freqs_pontos.copy(), self._ganhos_pontos.copy()
+
+    def incerteza_em(self, freqs_hz: np.ndarray) -> np.ndarray | None:
+        """A incerteza padrão relativa do ganho em cada frequência (``incerteza``): a estimada do perfil (a expandida sobre
+        2) com o desvio dos pontos de calibração em volta. ``None`` num perfil sem a estimada: o desvio das repetições não
+        diz o erro da referência, e sozinho daria uma incerteza pequena demais."""
+        if self.incerteza_estimada is None:
+            return None
+        freqs = np.atleast_1d(np.asarray(freqs_hz, dtype=np.float64))
+        desvios = self._desvios[0] if self.tipo == "ganho_fixo" else np.interp(freqs, self._freqs_pontos, self._desvios)
+        return np.hypot(self.incerteza_estimada / 2.0, desvios) * np.ones(len(freqs))
 
     def silenciar_aviso_fora_da_faixa(self) -> None:
         """Para quem só DESENHA a curva (ex.: gráfico de diagnóstico do gerador de
@@ -248,7 +265,7 @@ def carregar_perfil_sonda(caminho: Path) -> PerfilSonda:
             f"ainda são trabalho futuro -- ver docs/probe-correction-design.md.)"
         )
 
-    faixa_freq_valida_hz = None
+    faixa_freq_valida_hz, desvios = None, None
     if tipo == "resposta_frequencia":
         pontos = dados.get("pontos", [])
         if len(pontos) < 2:
@@ -280,6 +297,7 @@ def carregar_perfil_sonda(caminho: Path) -> PerfilSonda:
             raise ErroSHAN(
                 f"'freq_hz' repetida em algum ponto de '{caminho}' -- cada frequência deve aparecer uma única vez."
             )
+        desvios = np.array([_fracao(p.get("desvio_pct")) or 0.0 for p in pontos], dtype=np.float64)
         faixa_bruta = dados.get("faixa_freq_valida_hz")
         if faixa_bruta is not None:
             try:
@@ -319,9 +337,18 @@ def carregar_perfil_sonda(caminho: Path) -> PerfilSonda:
         faixa_freq_valida_hz=faixa_freq_valida_hz,
         calibracao_adc=calibracao_adc,
         data_calibracao=_data_iso(dados.get("data_calibracao")),
+        incerteza_estimada=_fracao(dados.get("incerteza_estimada_pct")) or None,  # 0: o modelo do arquivo, não uma medida
+        desvios=desvios,
     )
     perfil.texto_json = texto
     return perfil
+
+
+def _fracao(pct) -> float | None:
+    """Uma porcentagem do arquivo em fração; ``None`` ausente ou ilegível (é metadado: não impede a correção)."""
+    if isinstance(pct, bool) or not isinstance(pct, int | float) or not math.isfinite(pct) or pct < 0:
+        return None
+    return float(pct) / 100.0
 
 
 def _data_iso(valor) -> datetime.date | None:

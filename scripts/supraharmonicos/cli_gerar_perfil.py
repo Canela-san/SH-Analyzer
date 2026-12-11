@@ -260,7 +260,13 @@ def montar_parser() -> argparse.ArgumentParser:
     parser.add_argument("--modelo", type=str, default=None)
     parser.add_argument("--numero-serie", type=str, default=None)
     parser.add_argument("--tipo-saida", type=str, default=None, help="Ex.: 'mV/A'.")
-    parser.add_argument("--incerteza-estimada-pct", type=float, default=None)
+    parser.add_argument(
+        "--incerteza-estimada-pct",
+        type=float,
+        default=None,
+        help="A incerteza expandida (k = 2) do ganho da sonda, em %%, com a da referência usada na calibração: entra no "
+        "orçamento de cada medida (docs/uncertainty.md). Sem ela, o aplicativo avisa que falta.",
+    )
     parser.add_argument("--calibrado-com", type=str, default=None)
     parser.add_argument(
         "--faixa-freq-valida",

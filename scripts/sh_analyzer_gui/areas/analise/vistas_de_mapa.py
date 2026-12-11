@@ -46,15 +46,16 @@ from PySide6.QtWidgets import (
 )
 from shiboken6 import isValid
 
-from ... import idioma
+from ... import idioma, preferencias
 from ...ajuda import SECAO_DO_TIPO
 from ...componentes.barra_da_vista import BarraDaVista
 from ...componentes.basicos import CampoComUnidade, Segmentado
 from ...componentes.esqueleto import EsqueletoAdiado
 from ...componentes.linha_de_informacao import LinhaDeInformacao
-from ...componentes.numeros import decimal, formatar_si
+from ...componentes.numeros import decimal, formatar_com_incerteza, formatar_si
 from ...configuracao import pasta_dos_limites
 from ...dados import espectros as esp
+from ...dados import incerteza as inc
 from ...dados import limites as lim
 from ...dados.mapeados import soltar_paginas
 from ...graficos.cursores import CursoresDaVista
@@ -68,7 +69,7 @@ from ...servicos.memoria import MemoriaDosResultados
 from ...tema.aplicar import aparencia
 from ...tema.icones import IconeDoTema
 from ...tema.tokens import Tema, cor_do_traco
-from .medidas import LinhaDaTabela, MedidasDaVista, celula, numero_para_planilha
+from .medidas import LinhaDaTabela, MedidasDaVista, celula, dica_do_orcamento, numero_para_planilha
 from .vista_base import VistaBase, nota_dos_ruins
 
 if TYPE_CHECKING:
@@ -730,10 +731,26 @@ class VistaDeBandas(VistaLigada):
         ordem = np.argsort(est[self.opcoes.estatistica])[::-1]
         return [(float(b.centros_hz[i]), {k: float(v[i]) for k, v in est.items()}) for i in ordem]
 
+    def orcamentos(self) -> dict[float, api.incerteza.Orcamento]:
+        """O orçamento do RMS de cada banda (CIE-02), pelo centro dela; vazio num traço sem um."""
+        t = self.trecho_atual
+        if t is None or self.resultado is None:
+            return {}
+        medida, _motivo = inc.cadeia_de_medida(t.captura, t.numero, t.cadeia, t.contexto, t.ganho)
+        if medida is None:
+            return {}
+        b = self.resultado.bandas
+        return dict(zip(b.centros_hz.tolist(), inc.das_bandas(medida, b), strict=True))
+
+    def incerteza_mudou(self) -> None:
+        if self.resultado is not None:
+            self._preencher_tabela()
+
     def _preencher_tabela(self) -> None:
         unidade = self.traco_unidade()
         curva = self.limite_aplicavel()
         cabecalho = [self.tr("banda"), "P95", "RMS", self.tr("máximo"), self.tr("mínimo")]
+        orcamentos = self.orcamentos() if preferencias.incerteza_nas_medidas() else {}
         if curva is not None:
             nome = {"p95": "P95", "rms": "RMS", "maximo": self.tr("máximo"), "minimo": self.tr("mínimo")}
             cabecalho += [
@@ -763,6 +780,10 @@ class VistaDeBandas(VistaLigada):
             acima = curva is not None and np.isfinite(margens[k]) and margens[k] < 0
             for c, texto in enumerate(valores):
                 item = celula(texto)
+                if c == 2 and centro in orcamentos:
+                    o = orcamentos[centro]
+                    item.setText(formatar_com_incerteza(o.valor, o.expandida, unidade))
+                    item.setToolTip(dica_do_orcamento(o, unidade))
                 if acima:
                     item.setBackground(fundo_acima)
                 self.tabela.setItem(k, c, item)

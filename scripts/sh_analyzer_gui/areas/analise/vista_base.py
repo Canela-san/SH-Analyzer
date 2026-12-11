@@ -10,6 +10,7 @@ perfis de sonda. Antes eram duas hierarquias, e o que uma vista sabia chegava à
 - ``anotacoes_da_vista()``: as anotações (``None`` nas vistas que não as têm);
 - ``widget_da_imagem()``: o que exportar a imagem e citar no caderno copiam;
 - ``secao_da_ajuda``: a seção do manual do tipo;
+- ``incerteza_mudou()``: reescrever a tabela própria, se há uma, com o ± ou sem ele;
 - ``soltar()`` e ``emitir_regiao()``: largar o que a vista segura ao fechar e dizer o trecho que ela mede;
 - o sinal ``semRegiao``.
 
@@ -36,6 +37,7 @@ MEMBROS_DO_CONTRATO = (
     "anotacoes_da_vista",
     "widget_da_imagem",
     "secao_da_ajuda",
+    "incerteza_mudou",
     "soltar",
     "emitir_regiao",
     "semRegiao",
@@ -67,6 +69,9 @@ class VistaBase:
 
     def anotacoes_da_vista(self) -> AnotacoesDaVista | None:
         return getattr(self, "anotacoes", None)
+
+    def incerteza_mudou(self) -> None:
+        """O ± das tabelas foi ligado ou desligado (CIE-02): a vista com uma tabela própria a reescreve."""
 
     def widget_da_imagem(self) -> QWidget:
         return getattr(self, "grafico", self)

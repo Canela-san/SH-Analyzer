@@ -138,6 +138,21 @@ def formatar_si(valor: float, unidade: str = "", digitos: int = 4, decimal: str 
     return f"{texto} {PREFIXO_DO_EXPOENTE[expoente]}{unidade}".strip()
 
 
+def formatar_com_incerteza(valor: float, expandida: float, unidade: str = "") -> str:
+    """``valor ± expandida`` com o mesmo prefixo e as mesmas casas: a expandida com dois algarismos significativos, e o valor
+    até a última casa dela. ``formatar_com_incerteza(2.00104, 0.00138, "V") == "2,0010 ± 0,0014 V"``."""
+    if not (math.isfinite(valor) and math.isfinite(expandida) and expandida > 0):
+        return formatar_si(valor, unidade)
+    prefixo = not unidade or aceita_prefixos(unidade)
+    expoente = expoente_de_engenharia(max(abs(valor), expandida)) if prefixo else 0
+    v, u = valor / 10.0**expoente, expandida / 10.0**expoente
+    casas = max(0, 1 - math.floor(math.log10(u)))
+    if float(f"{u:.{casas}f}") >= 10.0 ** (2 - casas):  # 0,0998 arredonda para 0,10: uma casa a menos
+        casas = max(0, casas - 1)
+    texto = f"{v:.{casas}f} ± {u:.{casas}f}".replace(".", _separador)
+    return f"{texto} {PREFIXO_DO_EXPOENTE[expoente] if prefixo else ''}{unidade}".strip()
+
+
 def _sem_prefixo(valor: float, digitos: int, decimal: str) -> str:
     """``digitos`` algarismos significativos, sem prefixo (em notação científica fora de 10⁻⁴ a 10⁹)."""
     ordem = int(math.floor(math.log10(abs(valor))))

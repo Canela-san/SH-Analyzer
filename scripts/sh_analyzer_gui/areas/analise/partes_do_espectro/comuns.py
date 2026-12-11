@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from functools import cached_property
 
 import numpy as np
 import pyqtgraph as pg
@@ -11,6 +12,7 @@ from PySide6.QtCore import QLineF, QPointF, QRectF
 from PySide6.QtGui import QColor, QFontMetricsF, QPen
 
 from ....dados import espectros as esp
+from ....dados.incerteza import NIVEL_DE_DENSIDADE, NiveisDoEspectro, cadeia_de_medida
 from ....graficos.traco_lod import retangulo_da_vista
 from ....modelo.objetos import Traco
 from ....tema.fontes import fonte_mono
@@ -99,3 +101,14 @@ class ResultadoDoTraco:
         self.marcas = desenho.marcas if desenho is not None else None
         self.erro, self.aguardando, self.unidade = erro, aguardando, unidade
         self.trecho = trecho  # o TrechoDoTraco que deu este resultado (a cadeia, o ganho, as amostras)
+
+    @cached_property
+    def incerteza(self) -> tuple[NiveisDoEspectro | None, str]:
+        """Os orçamentos dos níveis deste espectro (CIE-02), ou por que não há."""
+        t, e = self.trecho, self.espectro
+        if t is None or e is None:
+            return None, ""
+        if e.parametros.modo != "tom":
+            return None, NIVEL_DE_DENSIDADE
+        medida, motivo = cadeia_de_medida(t.captura, t.numero, t.cadeia, t.contexto, t.ganho)
+        return (None, motivo) if medida is None else (NiveisDoEspectro(medida, e), "")

@@ -102,6 +102,7 @@ As versões novas chegam sozinhas (pelo Atualizador de Programas no Linux, pelo 
 | 🧰 [Guia de uso](docs/user-guide.md) | a placa, a captura, a linha de comando e a calibração das sondas |
 | 🧪 [Roteiro de laboratório](docs/lab-procedure.md) | os testes de bancada, T0 a T11 |
 | 📏 [Resultados de bancada](docs/bench-results.md) | os números medidos, para citar |
+| ± [Incerteza de medida](docs/uncertainty.md) | de onde vem o ± de cada número, e como ele foi conferido |
 | 🏗️ [Arquitetura do software](docs/software-architecture.md) | os módulos, os testes e a CI, para quem vai mexer no código |
 | 📘 [Referência técnica](docs/project-context.md) | o firmware, o formato do `.bin`, a análise e os limites conhecidos |
 

@@ -351,7 +351,12 @@ jobs:
           set -euo pipefail
           dmg=$(ls "$RUNNER_TEMP"/saida/*.dmg)
           volume="$RUNNER_TEMP/volume"
-          hdiutil attach -nobrowse -readonly -mountpoint "$volume" "$dmg"
+          # O macOS do runner às vezes nega por um instante ("Resource temporarily unavailable"): até cinco tentativas.
+          for tentativa in 1 2 3 4 5; do
+            hdiutil attach -nobrowse -readonly -mountpoint "$volume" "$dmg" && break
+            (( tentativa < 5 )) || exit 1
+            sleep $(( tentativa * 10 ))
+          done
           test -L "$volume/Applications"
           mkdir -p "$HOME/Applications"
           ditto "$volume/SH-Analyzer.app" "$HOME/Applications/SH-Analyzer.app"

@@ -99,6 +99,7 @@ class AreaDeAnalise(QObject):
         self.tabela_de_medidas = medidas
         self.servico_de_medidas = ServicoDeMedidas(janela.tarefas, self, materializacoes=janela.materializacoes)
         self.servico_de_medidas.prontas.connect(medidas.mostrar)
+        medidas.incertezaMudou.connect(self._incerteza_mudou)
         abas.currentChanged.connect(self._aba_mudou)
         self.ligacao = LigacaoDosEixos(abas, self)
         self.janela, self.painel, self.inspetor, self.avisos = janela, painel, inspetor, avisos
@@ -618,6 +619,15 @@ class AreaDeAnalise(QObject):
         """As medidas dos cursores de uma vista de frequência (só a aberta vai para a tabela)."""
         if self.sender() is self.abas.currentWidget() and isValid(self.tabela_de_medidas):
             self.tabela_de_medidas.mostrar_da_vista(medidas)
+
+    def _incerteza_mudou(self, _ligada: bool) -> None:
+        """O ± ligado ou desligado: as vistas com tabela própria a reescrevem, e a de frequência aberta manda de novo as
+        medidas dos cursores (as de uma vista de tempo, a tabela já reescreveu)."""
+        for i in range(self.abas.count()):
+            if getattr(widget := self.abas.widget(i), "vista", None) is not None:
+                widget.incerteza_mudou()
+        if self.tabela_de_medidas.da_vista is not None and self.abas.currentWidget() is not None:
+            self.abas.currentWidget().emitir_regiao()
 
     def _sem_regiao(self) -> None:
         if self.sender() is self.abas.currentWidget() and isValid(self.tabela_de_medidas):

@@ -232,6 +232,23 @@ cursores delas. Com a vista de tempo à frente, a linha de cima tem a janela vis
 principais) no tempo e no Y de cada faixa ("1 s/div · 100 V/div · 2 A/div"). Ctrl+C copia a tabela para a planilha com o separador decimal das configurações (a vírgula, em
 português).
 
+## A incerteza dos números {#incerteza}
+
+Com o botão **±** das Medidas ligado (o padrão), cada número vem com a sua **incerteza expandida**: "2,0010 ± 0,0014 V" quer
+dizer que o valor certo está nesse intervalo em cerca de 95 % dos casos (k = 2). O ± aparece nas medidas de tempo, nos
+níveis dos cursores do espectro e no RMS das bandas IEC. **Pare o mouse num número** para ver de onde ele vem: o ganho e o
+offset do conversor, a sonda, a janela, o ruído, da maior parcela para a menor.
+
+- **"sem a sonda"**, na linha de cima: o perfil da sonda não diz o quanto ela erra, e o ± é só o do conversor e o da conta.
+  Quase sempre a sonda é a maior parcela: grave a dela no perfil (`--incerteza-estimada-pct`, no gerador de perfis).
+- **Um número sem ±**: os dados são importados, a captura não registra a faixa, ou uma etapa da cadeia muda a grandeza (a
+  derivada, uma expressão). A dica diz qual.
+- **Em dB**, o ± é o maior dos dois lados do intervalo, que não é simétrico. Um tom entre dois bins erra mais: o nível do
+  bin vizinho diz quanto a janela perdeu. No modo ruído vale o intervalo de confiança do Welch.
+- **Na planilha** (Ctrl+C) vão as incertezas padrão, nas colunas `u(...)`, com o `k` e o que falta no orçamento.
+
+As contas, os limites do conversor e a conferência estão no [documento da incerteza](https://github.com/Canela-san/SH-Analyzer/blob/main/docs/uncertainty.md).
+
 ## As transformações e a expressão {#transformacoes}
 
 A **cadeia** de um traço (no Inspetor) aplica, em ordem, as etapas: o ganho e o offset, os filtros (passa-baixas,
