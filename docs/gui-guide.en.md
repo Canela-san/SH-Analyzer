@@ -715,6 +715,25 @@ IEC 61000-4-30 aggregates over 150/180 cycles (about 3 s) and over 10 min. Here 
 clock, and the windows are 200 ms; for an assessment against the standard, check there the interval, the percentile and the
 length of the campaign.
 
+## Publishing the data {#publicar}
+
+"Prepare for publication…" (in the project menu and in the palette) builds a folder ready for a data repository, such as
+Zenodo, which is free. You fill in the title, the description, the authors (with the ORCID, if any), the license and the
+funding; **nothing is uploaded**. In the folder:
+
+| File | What it is |
+| --- | --- |
+| `dados/*.h5` | each capture of the project in HDF5, with the raw samples and the calibration, checked against the board CRC |
+| `analise.shproj` | the project, which reopens here with the captures of the folder (photos of the figures go in `imagens/`) |
+| `proveniencia.json` | the origin of each capture and the chain of each trace, spelled out |
+| `ro-crate-metadata.json`, `datacite.json` | the metadata for machines, in the RO-Crate 1.1 and DataCite 4 formats |
+| `README.md`, `CITATION.cff` | the description, the table of captures, how to read them in Python and how to cite |
+| `SHA256SUMS.txt` | the sum of each file |
+
+The paths on this computer do not go into the folder. **The capture header goes whole** (the title, the description, the
+board and the command line): check it before uploading. If the repository lets you reserve the DOI first, put it in the
+form, and it goes into the citation and the metadata.
+
 ## Acquisition {#aquisicao}
 
 The **Acquisition** area talks to the board (over USB, over the local network or through the simulator): the

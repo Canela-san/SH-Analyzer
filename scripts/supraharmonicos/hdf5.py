@@ -14,7 +14,8 @@ Depende de: ``amostras``, ``canais``, ``cabecalho``, ``constantes``, ``erros``, 
 import hashlib
 import json
 import logging
-from collections.abc import Iterable, Mapping, Sequence
+import zlib
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
@@ -25,7 +26,7 @@ from .amostras import carregar_amostras_bin, converter_para_tensao, selecionar_i
 from .cabecalho import CabecalhoArquivo, interpretar_cabecalho
 from .canais import alinhar_ao_ciclo
 from .constantes import FORMATOS_NUMPY, TAMANHO_CHUNK_PADRAO
-from .erros import ErroSHAN
+from .erros import Cancelado, ErroSHAN
 from .sonda import PerfilSonda
 
 log = logging.getLogger(__name__)
@@ -54,6 +55,8 @@ def exportar_hdf5(
     sonda_id_por_canal: list[str] | None = None,
     versao_codigo: str | None = None,
     perfis_por_canal: dict[int, PerfilSonda] | None = None,
+    progresso: Callable[[float], None] | None = None,
+    cancelado: Callable[[], bool] | None = None,
 ) -> tuple[int, int]:
     """Converte 'caminho_bin' para HDF5 em 'caminho_h5'.
 
@@ -213,6 +216,10 @@ def exportar_hdf5(
         linha_atual = 0
         for ini_bloco in range(inicio, inicio + n_truncado, amostras_por_bloco):
             fim_bloco = min(ini_bloco + amostras_por_bloco, inicio + n_truncado)
+            if cancelado is not None and cancelado():
+                raise Cancelado()
+            if progresso is not None:
+                progresso((ini_bloco - inicio) / n_truncado)
 
             # Único ponto por iteração onde um pedaço do memmap "materializa"
             # de verdade -- a fatia [ini_bloco:fim_bloco] só toca as páginas
@@ -247,13 +254,32 @@ def exportar_hdf5(
     return n_linhas_total, num_canais
 
 
+def crc32_das_amostras_do_h5(
+    caminho: Path, progresso: Callable[[float], None] | None = None, cancelado: Callable[[], bool] | None = None
+) -> int:
+    """O CRC-32 das ``/amostras`` de um ``.h5``, lidas em blocos: o mesmo do ``.bin`` de origem, se elas são as dele."""
+    import h5py
+
+    crc = 0
+    with h5py.File(caminho, "r") as f5:
+        amostras = cast(h5py.Dataset, f5["amostras"])
+        linhas, passo = amostras.shape[0], max(1, TAMANHO_CHUNK_PADRAO // amostras.shape[1])
+        for a in range(0, linhas, passo):
+            if cancelado is not None and cancelado():
+                raise Cancelado()
+            crc = zlib.crc32(np.ascontiguousarray(amostras[a : a + passo]).tobytes(), crc)
+            if progresso is not None:
+                progresso(min(1.0, (a + passo) / linhas))
+    return crc
+
+
 def _gravar_perfil(f5, canal: int, perfil: PerfilSonda) -> None:
     """``/sondas/canalN``: o perfil inteiro, para quem abre o .h5 em outra ferramenta poder aplicar (ou auditar) a
     correção sem procurar o arquivo de sonda. Não aplicado a /tensao_v (atributo 'aplicado_em_tensao_v' = 0)."""
     grupo = f5.require_group("sondas").create_group(f"canal{canal}")
     grupo.attrs["id"] = perfil.id
     grupo.attrs["tipo"] = perfil.tipo
-    grupo.attrs["arquivo_origem"] = str(perfil.caminho)
+    grupo.attrs["arquivo_origem"] = Path(perfil.caminho).name  # a pasta só diz algo no computador de origem
     grupo.attrs["aplicado_em_tensao_v"] = 0
     if perfil.data_calibracao is not None:
         grupo.attrs["data_calibracao"] = perfil.data_calibracao.isoformat()

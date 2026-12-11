@@ -298,6 +298,15 @@ class AcoesDaJanela:
             da_analise=True,
         ).triggered.connect(lambda: self.area.corrigir_os_dados())
         self._acao(
+            "publicar",
+            self.tr("Preparar para publicar…"),
+            icone="pacote",
+            dica=self.tr(
+                "Uma pasta com os dados em HDF5, o projeto, a citação e os metadados (DataCite e RO-Crate), para um "
+                "repositório como o Zenodo"
+            ),
+        ).triggered.connect(lambda: self.preparar_para_publicar())
+        self._acao(
             "relatorio",
             self.tr("Relatório da captura…"),
             atalho="Ctrl+Shift+R",

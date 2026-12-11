@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 from shiboken6 import isValid
 
 from .. import preferencias
+from ..componentes.toast import Toast
 from ..modelo.objetos import Projeto
 from ..modelo.selecao import Selecao
 from .constantes import (
@@ -90,6 +91,7 @@ class ProjetoDaJanela:
         menu.addAction(self.acoes["gerar_sinal"])
         menu.addAction(self.acoes["relatorio"])
         menu.addAction(self.acoes["lote"])
+        menu.addAction(self.acoes["publicar"])
         self.menu_recentes = menu.addMenu(self.tr("Abrir recente"))
         self.menu_capturas_recentes = menu.addMenu(self.tr("Capturas recentes"))
         menu.addSeparator()
@@ -148,6 +150,23 @@ class ProjetoDaJanela:
         dialogo.geradoPronto.connect(lambda destino: self.controle.abrir_capturas([destino]))
         dialogo.show()
         self.dialogo_do_gerador = dialogo
+        return dialogo
+
+    def preparar_para_publicar(self: JanelaPrincipal):
+        """O diálogo da pasta de publicação (CIE-11; não bloqueia a janela). Sem capturas abertas, um aviso."""
+        from ..areas.analise.publicar import DialogoDePublicar
+
+        fontes = self.projeto.fontes if self.projeto is not None else ()
+        capturas = [(f.id, f.fonte.captura) for f in fontes if f.fonte is not None]
+        if not capturas:
+            Toast.mostrar(self, self.tr("Abra primeiro as capturas que vão para a publicação."), "info")
+            return None
+        dialogo = DialogoDePublicar(
+            capturas, self.controle.descrever, self.tarefas, self.controle.dialogos, self.area.abrir_url, self
+        )
+        dialogo.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialogo.show()
+        self.dialogo_de_publicar = dialogo
         return dialogo
 
     def analise_em_lote(self: JanelaPrincipal, pasta: Path | None = None):

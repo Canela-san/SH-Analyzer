@@ -484,7 +484,7 @@ class ControleDoProjeto(QObject):
 
     def _salvar_em(self, caminho: Path) -> bool:
         try:
-            arquivo.salvar(self._descrever(caminho.parent), caminho)
+            arquivo.salvar(self.descrever(caminho.parent), caminho)
         except (OSError, ValueError) as e:
             self._erro(self.tr("Não foi possível salvar {}: {}").format(caminho.name, e))
             return False
@@ -504,7 +504,8 @@ class ControleDoProjeto(QObject):
         except OSError as e:
             log.info("a miniatura do projeto não foi guardada: %s", e)
 
-    def _descrever(self, pasta: Path) -> arquivo.ProjetoSalvo:
+    def descrever(self, pasta: Path) -> arquivo.ProjetoSalvo:
+        """O projeto como vai para o arquivo em ``pasta``, com o estado da janela."""
         estado = base64.b64encode(bytes(self.janela.estado())).decode("ascii")
         grade = json.dumps(self.janela.area.estado_da_grade())
         return descrever(
@@ -530,7 +531,7 @@ class ControleDoProjeto(QObject):
             return None
         base = self._base_do_automatico()
         try:
-            return arquivo.salvar_automatico(self._descrever(base.parent), base)
+            return arquivo.salvar_automatico(self.descrever(base.parent), base)
         except (OSError, ValueError) as e:
             log.warning("o salvamento automático em %s falhou: %s", base, e)
             self.janela.statusBar().showMessage(self.tr("Salvamento automático falhou: {}").format(e), 10_000)

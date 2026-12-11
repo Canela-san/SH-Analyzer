@@ -1224,6 +1224,16 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   - Ligar as releases do GitHub ao Zenodo dá um DOI para o software (gratuito, qualquer licença).
 - **Pronto quando.** Uma pasta gerada passa no validador do RO-Crate; o DOI do software no README e no
   `CITATION.cff`.
+- **Feito em 11/12/2026, menos o DOI do software.** "Preparar para publicar…" (`dados/publicar.py`): as capturas em HDF5,
+  relidas e conferidas contra o CRC da placa; o projeto, que reabre com as capturas da pasta; a proveniência por extenso;
+  `ro-crate-metadata.json`, `datacite.json`, `CITATION.cff`, `README.md` e as somas. Nenhum caminho do computador vai junto
+  (há um teste), e o trecho em Python do README é executado num teste.
+  - **O validador oficial** (`roc-validator`, perfil `ro-crate-1.1`) aceita a pasta no nível obrigatório. No recomendado
+    sobram só a afiliação de um autor que não a deu e o endereço das organizações. O `datacite.json` passa no esquema
+    DataCite 4.5 (o pacote `datacite`).
+  - **Espera o dono: o DOI do software.** Entrar no Zenodo com a conta do GitHub, ligar o repositório em "GitHub" nas
+    configurações e publicar uma release depois disso: o Zenodo a arquiva e dá o DOI, que vai para o README e para o
+    `CITATION.cff`.
 
 **CIE-12 — O relatório de validação metrológica** · P1 · M · bancada
 - **Por quê.** É a base da credibilidade para doutores e alimenta o relatório final da FAPESP.

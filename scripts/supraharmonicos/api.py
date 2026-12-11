@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import logging
 import math
+import shutil
 import sys
 import threading
 import types
@@ -131,7 +132,7 @@ from .fundamental import AMOSTRAS_DA_FFT_UNICA, cruzamentos_da_fundamental, reco
 from .fundamental import SEM_CICLOS as SEM_CICLOS  # a interface reescreve as mensagens sem a f₁ (UX-01)
 from .fundamental import SEM_FUNDAMENTAL as SEM_FUNDAMENTAL
 from .harmonicos import TabelaHarmonicos, calcular_harmonicos
-from .hdf5 import ler_cabecalho_bruto, ler_hdf5
+from .hdf5 import crc32_das_amostras_do_h5, exportar_hdf5, ler_cabecalho_bruto, ler_hdf5
 from .metricas_captura import calcular_basicas
 from .recorte import Edicao, Reducao, copiar_bin_com_outros_dados, recortar_bin, recortar_hdf5
 from .sinal_em_blocos import MARGEM_MAXIMA as MARGEM_MAXIMA  # as da cadeia de transformações da interface
@@ -904,6 +905,70 @@ def cabecalho_para_hdf5(captura: Captura) -> tuple[dict, bytes] | None:
         with open(captura.caminho, "rb") as f:
             bruto = f.read(cab.tamanho_cabecalho)
     return atributos, bruto
+
+
+def exportar_captura_hdf5(
+    captura: Captura,
+    destino: Path,
+    *,
+    versao_codigo: str = "",
+    progresso: Callable[[float], None] | None = None,
+    cancelado: Callable[[], bool] | None = None,
+) -> bool | None:
+    """A captura inteira num ``.h5`` (o ``adc_tool --export-hdf5``: as amostras brutas, o cabeçalho byte a byte, a calibração e os
+    perfis das sondas), relido e conferido. Um ``.h5`` é copiado; um ``.csv``, recortado de ponta a ponta. Devolve a conferência
+    das amostras gravadas contra o CRC do ``ler_adc`` (None sem ele, ou num ``.h5`` de só um trecho). O arquivo sai inteiro, ou
+    não sai."""
+    destino = Path(destino)
+    if destino.exists():
+        raise ErroSHAN(f"'{destino}' já existe.")
+    parcial = destino.with_name(destino.name + ".parcial")
+    metade = (lambda f: progresso(0.6 * f)) if progresso is not None else None
+    ctx, cab = captura.contexto, captura.cabecalho
+    try:
+        if captura.tipo == "bin":
+            exportar_hdf5(
+                captura.caminho,
+                parcial,
+                captura.formato,
+                ctx.canais,
+                cab,
+                ctx.faixas,
+                ctx.ganhos,
+                ctx.offsets,
+                False,
+                ctx.offset_amostras,
+                0,
+                None,
+                grandeza_por_canal=[c.grandeza for c in captura.canais],
+                sonda_id_por_canal=[c.sonda_id for c in captura.canais],
+                versao_codigo=versao_codigo or None,
+                perfis_por_canal={c.numero: c.perfil for c in captura.canais if c.perfil is not None},
+                progresso=metade,
+                cancelado=cancelado,
+            )
+        elif captura.tipo == "h5":
+            shutil.copyfile(captura.caminho, parcial)
+        else:
+            c = captura
+            numeros, quadros = tuple(canal.numero for canal in c.canais), c.quadros
+            plano = PlanoDoRecorte(
+                0, quadros, numeros, c.canais[0].taxa_hz, ".h5", c.amostras.nbytes, c.amostras.nbytes
+            )
+            recortar_captura(captura, plano, parcial, aplicativo=versao_codigo, progresso=metade, cancelado=cancelado)
+        certo = cab.crc32_amostras if cab is not None else None
+        if captura.tipo == "h5" and (
+            captura.hdf5 is None or cab is None or captura.hdf5.trecho != (0, cab.total_amostras_gravadas)
+        ):
+            certo = None
+        resto = (lambda f: progresso(0.6 + 0.4 * f)) if progresso is not None else None
+        confere = None if certo is None else crc32_das_amostras_do_h5(parcial, resto, cancelado) == certo
+        parcial.replace(destino)
+    finally:
+        parcial.unlink(missing_ok=True)
+    if progresso is not None:
+        progresso(1.0)
+    return confere
 
 
 @dataclass(frozen=True)

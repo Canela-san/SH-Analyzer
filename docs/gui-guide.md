@@ -693,6 +693,25 @@ mínima, os intervalos com menos que isso ficam de fora. "Exportar CSV…" grava
 A IEC 61000-4-30 agrega em 150/180 ciclos (uns 3 s) e em 10 min. Aqui os intervalos são de segundos contados no relógio,
 e as janelas, de 200 ms; para uma avaliação com a norma, confira nela o intervalo, o percentil e a duração da campanha.
 
+## Publicar os dados {#publicar}
+
+"Preparar para publicar…" (no menu do projeto e na paleta) monta uma pasta pronta para um repositório de dados, como o
+Zenodo, que é gratuito. Você preenche o título, a descrição, os autores (com o ORCID, se tiver), a licença e o
+financiamento; **nada é enviado**. Dentro da pasta:
+
+| Arquivo | O que é |
+| --- | --- |
+| `dados/*.h5` | cada captura do projeto em HDF5, com as amostras brutas e a calibração, conferida contra o CRC da placa |
+| `analise.shproj` | o projeto, que reabre aqui com as capturas da pasta (as fotos das figuras vão em `imagens/`) |
+| `proveniencia.json` | a origem de cada captura e a cadeia de cada traço, por extenso |
+| `ro-crate-metadata.json`, `datacite.json` | os metadados para máquinas, nos formatos RO-Crate 1.1 e DataCite 4 |
+| `README.md`, `CITATION.cff` | a descrição, a tabela das capturas, como ler em Python e como citar |
+| `SHA256SUMS.txt` | a soma de cada arquivo |
+
+Os caminhos deste computador não vão para a pasta. **O cabeçalho das capturas vai inteiro** (o título, a descrição, a placa
+e a linha de comando): confira antes de enviar. Se o repositório deixa reservar o DOI antes, ponha-o no formulário, e ele
+entra na citação e nos metadados.
+
 ## A aquisição {#aquisicao}
 
 A área **Aquisição** fala com a placa (pelo USB, pela rede local ou pelo simulador): a **Visão geral** (a placa, o

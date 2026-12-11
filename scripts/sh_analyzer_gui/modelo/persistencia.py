@@ -16,6 +16,7 @@ import supraharmonicos.api as api
 
 from ..dados.captura import Aviso, ErroSHAN, Fonte, abrir_fonte, crc_das_amostras
 from ..dados.espectros import OPCOES_DO_TIPO
+from ..dados.figura import Figura
 from ..dados.projeto import (
     FonteSalva,
     ProjetoSalvo,
@@ -151,6 +152,19 @@ def _reabrir(
     return fonte, []
 
 
+def _com_as_imagens_da_pasta(figura: Figura, pasta: Path) -> Figura:
+    """O caminho relativo de um painel de imagem (o de uma pasta de publicação) é a partir da pasta do projeto."""
+    if all(not p.imagem or Path(p.imagem).is_absolute() for p in figura.paineis):
+        return figura
+    return replace(
+        figura,
+        paineis=tuple(
+            replace(p, imagem=str(pasta / p.imagem)) if p.imagem and not Path(p.imagem).is_absolute() else p
+            for p in figura.paineis
+        ),
+    )
+
+
 def montar(
     salvo: ProjetoSalvo,
     caminho: Path | None,
@@ -186,5 +200,5 @@ def montar(
     for modelo in salvo.modelos_de_captura:
         projeto._por_modelo(modelo)
     for figura in salvo.figuras:
-        projeto._por_figura(figura)
+        projeto._por_figura(_com_as_imagens_da_pasta(figura, Path(pasta)))
     return projeto, avisos
