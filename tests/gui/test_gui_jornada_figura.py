@@ -13,6 +13,7 @@ pytest.importorskip("pytestqt")
 
 from capturas_sinteticas import escrever_bin  # noqa: E402
 from dialogos_falsos import DialogosFalsos  # noqa: E402
+from espera_da_figura import figura_redesenhada  # noqa: E402
 from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtGui import QImage  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
@@ -69,7 +70,7 @@ def _recorte(area, pixels: np.ndarray, id_do_painel: str) -> np.ndarray:
 
 
 def _esperar_a_pagina(qtbot, area, gesto) -> np.ndarray:
-    with qtbot.waitSignal(area.desenhada, timeout=ESPERA_MS):
+    with figura_redesenhada(qtbot, area, ESPERA_MS):
         gesto()
     return _pagina(area)
 

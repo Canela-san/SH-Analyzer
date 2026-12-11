@@ -7,6 +7,7 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("pytestqt")
 
+from espera_da_figura import figura_redesenhada  # noqa: E402
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt  # noqa: E402
 from PySide6.QtGui import QMouseEvent, QWheelEvent  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
@@ -49,7 +50,7 @@ def _painel(area):
 
 
 def _redesenhada(qtbot, area, gesto):
-    with qtbot.waitSignal(area.desenhada, timeout=ESPERA_MS):
+    with figura_redesenhada(qtbot, area, ESPERA_MS):
         gesto()
 
 

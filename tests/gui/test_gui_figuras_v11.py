@@ -9,6 +9,7 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("pytestqt")
 
+from espera_da_figura import figura_redesenhada  # noqa: E402
 from PySide6.QtCore import QEvent, QPointF, Qt  # noqa: E402
 from PySide6.QtGui import QMouseEvent  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
@@ -69,7 +70,7 @@ def test_a_lupa_pelo_mouse_e_o_duplo_clique(janela, qtbot, tmp_path):  # noqa: F
         r.topLeft() + QPointF(0.5 * r.width(), 0.6 * r.height()),
     )
     passos = pilha.index()
-    with qtbot.waitSignal(area.desenhada, timeout=ESPERA_MS):
+    with figura_redesenhada(qtbot, area, ESPERA_MS):
         esquerdo = Qt.MouseButton.LeftButton
         _mouse(folha, QEvent.Type.MouseButtonPress, de, esquerdo, CTRL)
         _mouse(folha, QEvent.Type.MouseMove, (de + ate) / 2, esquerdo, CTRL)

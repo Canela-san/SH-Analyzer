@@ -9,6 +9,7 @@ pytest.importorskip("PySide6")
 pytest.importorskip("pytestqt")
 
 from dialogos_falsos import DialogosFalsos  # noqa: E402
+from espera_da_figura import figura_redesenhada  # noqa: E402
 from PySide6.QtCore import Qt  # noqa: E402
 from sh_analyzer_gui.app import criar_aplicacao  # noqa: E402
 from sh_analyzer_gui.janela import JanelaPrincipal  # noqa: E402
@@ -66,7 +67,7 @@ def test_do_exemplo_a_figura_e_ao_projeto_reaberto(janela, qtbot, tmp_path):
 
     # 3. A figura do espectro, em PDF.
     area = janela.figuras
-    with qtbot.waitSignal(area.desenhada, timeout=ESPERA_MS):
+    with figura_redesenhada(qtbot, area, ESPERA_MS):
         qtbot.mouseClick(janela.botao_figura_da_vista, Qt.MouseButton.LeftButton)
     janela.controle.dialogos = DialogosFalsos(pasta / "espectro da tensão.pdf")
     with qtbot.waitSignal(area.exportada, timeout=ESPERA_MS):

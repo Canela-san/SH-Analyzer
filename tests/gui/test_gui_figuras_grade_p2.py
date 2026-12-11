@@ -10,6 +10,7 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("pytestqt")
 
+from espera_da_figura import figura_redesenhada  # noqa: E402
 from matplotlib import image  # noqa: E402
 from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtWidgets import QPushButton, QWidget  # noqa: E402
@@ -142,7 +143,7 @@ def test_a_conferencia_as_passadas_a_imagem_e_a_lista(janela, qtbot, tmp_path): 
     assert conferencia.corpo.isVisible() and conferencia.height() == altura
     linha = conferencia.findChild(QWidget, f"aviso_{letra.tipo}")
     passos = pilha.index()
-    with qtbot.waitSignal(area.desenhada, timeout=ESPERA_MS):
+    with figura_redesenhada(qtbot, area, ESPERA_MS):
         qtbot.mouseClick(linha.findChild(QPushButton, "corrigir"), Qt.MouseButton.LeftButton)
     assert pilha.index() == passos + 1 and area.figura.estilo.marcas_pt >= 8.0
     assert not any(a.tipo == "letra" for a in conferencia.avisos)
@@ -163,7 +164,7 @@ def test_a_conferencia_as_passadas_a_imagem_e_a_lista(janela, qtbot, tmp_path): 
     painel = area.figura.paineis[0]
     foto = _foto(tmp_path / "bancada.png")
     janela.controle.dialogos.respostas.append(str(foto))
-    with qtbot.waitSignal(area.desenhada, timeout=ESPERA_MS):
+    with figura_redesenhada(qtbot, area, ESPERA_MS):
         area.imagem_no_painel(painel.id)
     assert area.figura.paineis[0].imagem == str(foto) and area.figura.paineis[0].vista is None
     pilha.undo()

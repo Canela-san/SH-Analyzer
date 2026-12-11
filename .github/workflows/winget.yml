@@ -52,6 +52,8 @@ jobs:
           }
           winget --version
           winget settings --enable LocalManifestFiles
+          # A fonte da Microsoft Store pede o aceite dos termos dela em cada consulta, e nada aqui vem dela.
+          winget source remove msstore
           # Um .exe baixado e sem assinatura abre o "Arquivo aberto - Aviso de segurança", que espera um clique (na v1.4.3, a
           # instalação ficou parada até o prazo do job). Só o manifesto local passa por ele, e o teste do winget-pkgs da
           # Microsoft (Tools/SandboxTest.ps1) o desliga do mesmo jeito.
