@@ -1,0 +1,118 @@
+# O modelo da configuração do site: o manual/montar.py troca os marcadores e grava o definitivo em build/manual/.
+site_name: SH-Analyzer
+site_url: https://canela-san.github.io/SH-Analyzer/manual/
+site_description: Captura e análise de supraharmônicos (2 a 150 kHz)
+repo_url: https://github.com/Canela-san/SH-Analyzer
+repo_name: Canela-san/SH-Analyzer
+edit_uri: ""
+docs_dir: docs
+copyright: PolyForm Noncommercial 1.0.0; para uso comercial, uma licença à parte
+
+theme:
+  name: material
+  logo: assets/icone.svg
+  favicon: assets/icone.svg
+  font: false            # as fontes do sistema: a página não chama o Google
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle: { icon: material/weather-night, name: Tema escuro }
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle: { icon: material/weather-sunny, name: Tema claro }
+  features:
+    - navigation.tabs
+    - navigation.top
+    - navigation.footer
+    - search.suggest
+    - content.code.copy
+    - toc.follow
+
+hooks:
+  - @GANCHOS@
+
+extra_css:
+  - assets/estilo.css
+
+plugins:
+  - search
+  - i18n:
+      docs_structure: folder
+      fallback_to_default: true
+      languages:
+        - locale: pt
+          name: Português
+          build: true
+          default: true
+        - locale: en
+          name: English
+          build: true
+          nav_translations:
+            "Início": "Home"
+            "O aplicativo": "The application"
+            "Receitas": "Recipes (in Portuguese)"
+            "Programar": "Programming (in Portuguese)"
+            "Medir": "Measuring (in Portuguese)"
+            "Sobre o projeto": "About the project (in Portuguese)"
+            @TRADUCOES@
+  - mkdocstrings:
+      default_handler: python
+      handlers:
+        python:
+          paths: ["@SRC@"]
+          options:
+            show_root_heading: false
+            show_root_toc_entry: false
+            show_source: false
+            members_order: alphabetical
+            filters: ["!^_"]
+            separate_signature: true
+            show_signature_annotations: true
+            show_if_no_docstring: false
+            heading_level: 2
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+      slugify: !!python/object/apply:pymdownx.slugs.slugify
+        kwds: { case: lower }
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.tasklist
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+validation:
+  links:
+    anchors: warn
+    unrecognized_links: warn
+
+nav:
+  - Início: index.md
+  - O aplicativo:
+      @GUIA@
+  - Receitas:
+      @RECEITAS@
+  - Programar:
+      - A api em Python: api.md
+      - O formato SHAN: formato.md
+      - A arquitetura: arquitetura.md
+  - Medir:
+      - A linha de comando e a placa: linha-de-comando.md
+      - O roteiro de laboratório: laboratorio.md
+      - A incerteza: incerteza.md
+      - A validação: validacao.md
+  - Sobre o projeto:
+      - As versões: versoes.md
+      - Contribuir: contribuir.md
+      - O uso comercial: uso-comercial.md

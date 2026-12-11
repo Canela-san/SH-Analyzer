@@ -1,0 +1,14 @@
+/* As cores do aplicativo (src/sh_analyzer_gui/tema/tokens.py): o acento "céu" nos dois temas. */
+:root {
+  --md-primary-fg-color: #0b1a2b;
+  --md-primary-fg-color--light: #14304d;
+  --md-primary-fg-color--dark: #07111d;
+}
+[data-md-color-scheme="default"] {
+  --md-accent-fg-color: #0369a1;
+  --md-typeset-a-color: #0369a1;
+}
+[data-md-color-scheme="slate"] {
+  --md-accent-fg-color: #7dd3fc;
+  --md-typeset-a-color: #7dd3fc;
+}

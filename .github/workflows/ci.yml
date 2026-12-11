@@ -88,6 +88,20 @@ jobs:
       - name: O C do ler_adc (gcc, cppcheck, clang-tidy e os sanitizers) e o shellcheck
         run: scripts/ci.sh firmware
 
+  manual:
+    name: o site da documentação e as receitas
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Instalar o uv
+        run: pipx install uv
+
+      - name: As receitas rodadas e nenhum link quebrado (quem publica é o apt.yml, na release)
+        run: scripts/ci.sh manual
+
   interface:
     name: interface gráfica (PySide6, sem tela, parte ${{ matrix.parte }})
     if: github.event_name != 'schedule'

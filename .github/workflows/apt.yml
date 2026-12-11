@@ -3,6 +3,8 @@
 # APT_CHAVE_GPG) e publicados no GitHub Pages. Depois, os comandos do README são conferidos contra o repositório
 # publicado, em contêineres limpos do Ubuntu e do Debian.
 #
+# O mesmo Pages leva o manual (manual/montar.py), em /manual/: o Pages publica uma árvore só, e os dois saem juntos.
+#
 # Quem instalou pelo apt recebe a versão nova pelo Atualizador do sistema (ou `sudo apt upgrade`).
 name: Repositório apt
 
@@ -25,7 +27,7 @@ jobs:
   montar:
     name: montar e assinar
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
@@ -59,6 +61,13 @@ jobs:
           chave=$(gpg --batch --list-secret-keys --with-colons | awk -F: '/^fpr/ {print $10; exit}')
           python3 empacotamento/repositorio_apt.py --chave "$chave" "$RUNNER_TEMP/debs" "$RUNNER_TEMP/site"
           du -sh "$RUNNER_TEMP/site"
+
+      # O manual (DOC-02), ao lado do repositório: https://canela-san.github.io/SH-Analyzer/manual/
+      - name: O site da documentação
+        run: |
+          pipx install uv
+          scripts/ci.sh manual "$RUNNER_TEMP/site/manual"
+          test -f "$RUNNER_TEMP/site/manual/guia/espectro/index.html"
 
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0
         with:

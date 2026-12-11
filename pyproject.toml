@@ -49,6 +49,8 @@ parquet = ["pyarrow>=17"]
 tdms = ["npTDMS>=1.9"]
 # Os testes da interface (pytest-qt). Fora do dev: o pytest-qt recusa iniciar sem um Qt instalado, e os jobs da CI
 # que não testam a interface não instalam o Qt. A Aquisição é parte da interface: o placa vem junto.
+# O site da documentação (manual/montar.py). O MkDocs fica na 1: a 2 troca a configuração e os temas.
+manual = ["mkdocs>=1.6,<2", "mkdocs-material>=9.5", "mkdocstrings-python>=1.12", "mkdocs-static-i18n>=1.2"]
 gui-dev = ["sh-analyzer[gui,dev,placa]", "pytest-qt>=4.4"]
 
 [project.scripts]
@@ -165,3 +167,5 @@ ignore = [
 "src/sh_analyzer_gui/recursos/refazer_figura.py" = ["T20"]
 # A receita do pacote fala na construção.
 "empacotamento/**" = ["T20"]
+# As receitas são programas para ler e rodar: falam pelo terminal, e os imports ficam na célula que os usa.
+"examples/recipes/**" = ["T20", "E402", "B018"]

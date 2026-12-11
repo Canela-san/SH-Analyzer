@@ -1249,11 +1249,12 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   - O **TDMS** (npTDMS, para quem vem do LabVIEW) também opcional.
   - O **PQDIF** (IEEE 1159.3): não achei leitor gratuito mantido em Python; um leitor mínimo dos registros de
     observação, se um usuário pedir.
-- **Feito em 11/12/2026.** `supraharmonicos/interoperabilidade.py`: o Parquet (pyarrow) e o TDMS (npTDMS) na exportação e na importação, em
-  blocos. São opcionais e ficam fora dos instaladores, que cresceriam uns 100 MB: sem a biblioteca, os dois não aparecem na
-  lista. O PQDIF fica de fora: não há uma biblioteca livre que o escreva.
 
   O COMTRADE, o WAV, o MAT e o HDF5 já existem.
+- **Feito em 11/12/2026.** `supraharmonicos/interoperabilidade.py`: o Parquet (pyarrow) e o TDMS (npTDMS) na exportação e na importação, em
+  blocos. São opcionais e ficam fora dos instaladores, que cresceriam uns 100 MB: sem a biblioteca, os dois não aparecem na
+  lista. O PQDIF fica de fora: não achei
+  uma biblioteca gratuita mantida, em Python, que o leia ou escreva.
 - **Pronto quando.** Cada formato com a ida e volta testada.
 
 **CIE-11 — Os dados FAIR e o DOI** · P2 · P
@@ -1428,6 +1429,10 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
     precisa ser preservada.
   - O guia (`gui-guide.md`) vira a seção principal.
 - **Pronto quando.** O site no ar, construído pela CI a cada release.
+- **Feito em 11/12/2026.** `manual/montar.py`: o guia numa página por seção nas duas línguas, a referência da `api`, as receitas e os
+  documentos de `docs/`, com a busca. O MkDocs roda com `--strict`, e um job da CI o constrói a cada push. O `apt.yml` publica o
+  site ao lado do repositório apt na release. O Material deixa de ter suporte em 05/2027; o sucessor, o Zensical, lê o mesmo
+  `mkdocs.yml`.
 
 **DOC-03 — Os tutoriais e o livro de receitas** · P2 · M
 - **Como.** Notebooks executados na CI (gratuito), por exemplo:
@@ -1439,6 +1444,9 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
 
   GIFs curtos gravados pelo script de fotos (QLD-06) com o `ffmpeg`.
 - **Pronto quando.** Cinco receitas no site, todas executadas pela CI.
+- **Feito em 11/12/2026.** As cinco receitas em `examples/recipes/`, como programas com células (rodam sozinhas, no VS Code e no Jupyter).
+  O `manual/executar.py` as roda na CI e grava a página e o notebook com as saídas. A da validação mostra dois erros que se
+  cancelam num nível de ruído, o que uma medição só não revelaria. Os GIFs ficam para depois das fotos do DOC-05.
 
 **DOC-04 — A arquitetura em diagramas** · P3 · P
 - **Como.** Os diagramas C4 em Mermaid (o GitHub os desenha) em `software-architecture.md`: o contexto, os

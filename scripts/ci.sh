@@ -33,6 +33,8 @@
 #                                  rodar.py: --codigo LADO=PASTA, --casos, --rodadas, --saida)
 #   scripts/ci.sh fotos [PASTA]    as fotos da interface sem tela em .fotos/hoje (QLD-06: scripts/fotografar.py); com a
 #                                  pasta src/ de outra versão, as dela também, e as que mudaram em .fotos/diferencas
+#   scripts/ci.sh manual [PASTA]   o site da documentação (DOC-02: manual/montar.py) em PASTA: roda as receitas e
+#                                  falha se uma delas, ou um link, não funciona
 #
 # A CI do GitHub divide os testes sem o Qt em duas partes em cada Python e a interface em quatro (os jobs em
 # paralelo); aqui, o mesmo com `testes 3.13 --parte K/2` e `interface K/4`.
@@ -286,6 +288,12 @@ auditoria() {
     rm -f "$lista"
 }
 
+manual() {   # $1 = onde gravar o site (padrão: build/manual/site)
+    etapa "o site da documentação: as receitas rodadas e nenhum link quebrado"
+    UV_PROJECT_ENVIRONMENT=".venv-ci/manual" uv run --exact --python 3.13 --extra manual \
+        python manual/montar.py "${1:-build/manual/site}"
+}
+
 command -v zpaq > /dev/null || echo "Aviso: sem o zpaq, os testes do compactar_amostras são pulados (sudo apt install zpaq)." >&2
 
 case "${1:-tudo}" in
@@ -305,7 +313,8 @@ case "${1:-tudo}" in
     auditoria) auditoria ;;
     benchmarks) benchmarks "${@:2}" ;;
     fotos)     fotos "${2:-}" ;;
+    manual)    manual "${2:-}" ;;
     -h|--help) sed -n '2,/^set -euo pipefail/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
-    *)         echo "Uso: scripts/ci.sh [tudo | rapido | testes [VERSAO] | firmware | fuzz [S] | interface | formatar | jornada | cobertura | pintura [N] | pyright | complexidade | instaveis [N] | auditoria | benchmarks [ARGS] | fotos [PASTA]]  (--help para detalhes)" >&2; exit 2 ;;
+    *)         echo "Uso: scripts/ci.sh [tudo | rapido | testes [VERSAO] | firmware | fuzz [S] | interface | formatar | jornada | cobertura | pintura [N] | pyright | complexidade | instaveis [N] | auditoria | benchmarks [ARGS] | fotos [PASTA] | manual [PASTA]]  (--help para detalhes)" >&2; exit 2 ;;
 esac
 etapa "tudo certo"

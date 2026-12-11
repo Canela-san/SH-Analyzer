@@ -150,6 +150,8 @@ report/gerar_marca.py     a marca em SVG (banner do README, logo, ícone do apli
                           só biblioteca padrão, saída determinística (os SVGs são commitados)
 docs/                     documentação (este arquivo, shan-format.md, o formato do .bin, user-guide.md, lab-procedure.md, project-context.md...)
                           e referências (datasheets/, fapesp/, images/); os mockups da interface em gui-mockups/
+manual/                   o site da documentação (montar.py, com o MkDocs) e o executor das receitas (executar.py)
+examples/                 a receita do lote, a extensão de exemplo e as receitas do site (recipes/), rodadas pela CI
 empacotamento/            a receita do PyInstaller do aplicativo (sh-analyzer-gui.spec, entrada.py; docs/gui-plan.md, 15)
 hardware/DAQ_Module/      projeto da PCB (Altium)
 .github/workflows/ci.yml  testes automáticos no GitHub (seção 7.1)
@@ -509,6 +511,8 @@ Quando acrescentar um teste: prefira `main([...])` no mesmo processo (fixture `c
 | `test_interoperabilidade.py` | o Parquet e o TDMS: a ida e volta com os mesmos valores, os arquivos de outros programas, um arquivo estragado e a falta da biblioteca |
 | `test_tres_portas.py` | a interface, a api e a linha de comando dão o mesmo número em cada análise (CIE-13) |
 | `test_receita_e_extensoes.py` | a receita do lote e as extensões (EST-07): o registro, os parâmetros, os erros e o esquecer |
+| `test_manual.py` | o site da documentação sem o MkDocs: o guia em páginas nas duas línguas, os links e o executor das receitas |
+| `test_formato_publicado.py` | a especificação do SHAN em dia com a tabela, e o leitor do Kaitai lendo os vetores de cada versão |
 | `test_mensagens_de_erro.py` | as mensagens em três partes (UX-06): cada erro da `api` e do `sh_placa` diz o que fazer, e a seção do guia que ele cita existe |
 | `test_incerteza.py` | a incerteza (CIE-02): o orçamento da média, do RMS, do pico, de um tom e de uma banda contra um Monte Carlo independente, que simula o conversor e mede pela `api`; a incerteza do perfil da sonda |
 | `test_validacao.py` | a validação contra uma referência (CIE-12): uma captura sintética de valores conhecidos, o En, o JSON dos casos e as marcas do relatório |

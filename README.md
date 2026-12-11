@@ -19,6 +19,7 @@
 
 <p align="center">
   <a href="#-início-rápido"><b>Início rápido</b></a> ·
+  <a href="https://canela-san.github.io/SH-Analyzer/manual/"><b>Manual</b></a> ·
   <a href="docs/user-guide.md"><b>Guia de uso</b></a> ·
   <a href="docs/lab-procedure.md"><b>Roteiro de laboratório</b></a> ·
   <a href="#-medido-em-bancada"><b>Resultados</b></a> ·
@@ -98,6 +99,7 @@ As versões novas chegam sozinhas (pelo Atualizador de Programas no Linux, pelo 
 
 | | |
 |---|---|
+| 🌐 [Manual na internet](https://canela-san.github.io/SH-Analyzer/manual/) | tudo o que está abaixo, com busca, e cinco receitas prontas em Python |
 | 🖥️ [Guia do aplicativo](docs/gui-guide.md) | a interface, vista a vista |
 | 🧰 [Guia de uso](docs/user-guide.md) | a placa, a captura, a linha de comando e a calibração das sondas |
 | 🧪 [Roteiro de laboratório](docs/lab-procedure.md) | os testes de bancada, T0 a T11 |
