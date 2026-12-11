@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sh-analyzer"
-version = "1.4.2"
+version = "1.4.3"
 description = "Pós-processamento das capturas do SH-Analyzer (ADS8688 + BeagleBone Black/PRU): conversão, espectro (FFT/Welch), supraharmônicos e correção de sondas."
 readme = "README.md"
 requires-python = ">=3.13"
@@ -117,7 +117,7 @@ reportUnusedVariable = "error"
 # a variável que só existe se o except rodou e a que sobra de um desempacotamento. Um None inesperado num teste já o derruba, com a linha.
 [[tool.pyright.executionEnvironments]]
 root = "tests"
-extraPaths = ["src", "scripts", "tests/apoio", "tests/motor", "tests/placa", "tests/firmware", "tests/dados", "tests/gui", "scripts/benchmarks", "empacotamento"]
+extraPaths = ["src", "scripts", "tests/apoio", "tests/motor", "tests/placa", "tests/firmware", "tests/dados", "tests/gui", "scripts/benchmarks", "empacotamento", "manual"]
 reportOptionalCall = false
 reportOptionalIterable = false
 reportOptionalMemberAccess = false

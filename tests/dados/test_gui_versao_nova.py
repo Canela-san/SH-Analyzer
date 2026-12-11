@@ -90,6 +90,13 @@ def publicar(github, *, tag="v0.10", soma=None, draft=False):
     return f"{github.url}/api/latest"
 
 
+def a_publicada(github, **campos) -> vn.Lancamento:
+    """A release que a consulta acha, a partir da 0.9.0."""
+    lancamento = vn.consultar("0.9.0", publicar(github, **campos))
+    assert lancamento is not None
+    return lancamento
+
+
 # ------------------------------------------------------------------ sem Qt
 
 
@@ -124,14 +131,18 @@ def test_a_loja_e_o_appimage(tmp_path):
     na_loja = tmp_path / "Program Files" / "windowsapps" / "SH-Analyzer_1.4.3.0_x64__abc" / "sh-analyzer-gui.exe"
     assert vn.como_foi_instalado(congelado=True, plataforma="win32", executavel=na_loja) == "loja"
     arquivo = tmp_path / "SH-Analyzer.AppImage"
-    montado = dict(congelado=True, plataforma="linux", executavel=tmp_path / "montagem" / "sh-analyzer-gui")
-    assert vn.como_foi_instalado(**montado, appimage=str(arquivo)) == "pasta"  # o arquivo sumiu
+
+    def modo() -> str:
+        dentro = tmp_path / "montagem" / "sh-analyzer-gui"
+        return vn.como_foi_instalado(congelado=True, plataforma="linux", executavel=dentro, appimage=str(arquivo))
+
+    assert modo() == "pasta"  # o arquivo sumiu
     arquivo.write_bytes(b"antigo")
-    assert vn.como_foi_instalado(**montado, appimage=str(arquivo)) == "appimage"
+    assert modo() == "appimage"
     if hasattr(os, "geteuid") and os.geteuid() != 0:
         tmp_path.chmod(0o500)  # numa pasta em que o usuário não escreve, a versão nova vem de quem a pôs lá
         try:
-            assert vn.como_foi_instalado(**montado, appimage=str(arquivo)) == "pasta"
+            assert modo() == "pasta"
         finally:
             tmp_path.chmod(0o700)
 
@@ -151,7 +162,7 @@ def test_a_consulta(github):
 
 
 def test_o_download_conferido(github, tmp_path):
-    lancamento = vn.consultar("0.9.0", publicar(github))
+    lancamento = a_publicada(github)
     fracoes = []
     instalador = vn.baixar_instalador(lancamento, "0.9.0", fracoes.append, lambda: False, tmp_path)
     assert instalador.read_bytes() == INSTALADOR
@@ -159,7 +170,7 @@ def test_o_download_conferido(github, tmp_path):
 
 
 def test_o_appimage_se_troca(github, tmp_path):
-    lancamento = vn.consultar("0.9.0", publicar(github))
+    lancamento = a_publicada(github)
     atual = tmp_path / lancamento.appimage.nome  # até com o nome do novo, o que está rodando só muda na troca
     atual.write_bytes(b"antigo")
     rodando = atual.open("rb")
@@ -195,7 +206,7 @@ def test_o_appimage_novo_abre_sem_o_ambiente_do_antigo(tmp_path, monkeypatch):
 
 
 def test_o_lancamento_guardado(github):
-    lancamento = vn.consultar("0.9.0", publicar(github))
+    lancamento = a_publicada(github)
     assert vn.lancamento_de_dict(json.loads(json.dumps(vn.lancamento_para_dict(lancamento)))) == lancamento
     antigo = vn.lancamento_para_dict(lancamento)
     del antigo["appimage"]  # o que a versão 1.4.2 guardou
@@ -203,21 +214,21 @@ def test_o_lancamento_guardado(github):
 
 
 def test_o_download_com_a_soma_errada_e_apagado(github, tmp_path):
-    lancamento = vn.consultar("0.9.0", publicar(github, soma="f" * 64))
+    lancamento = a_publicada(github, soma="f" * 64)
     with pytest.raises(vn.ErroDeAtualizacao, match="não confere"):
         vn.baixar_instalador(lancamento, "0.9.0", lambda _f: None, lambda: False, tmp_path)
     assert not list(tmp_path.iterdir())
 
 
 def test_o_download_cancelado(github, tmp_path):
-    lancamento = vn.consultar("0.9.0", publicar(github))
+    lancamento = a_publicada(github)
     with pytest.raises(InterruptedError):
         vn.baixar_instalador(lancamento, "0.9.0", lambda _f: None, lambda: True, tmp_path)
     assert not list(tmp_path.iterdir())
 
 
 def test_sem_o_instalador_ou_sem_a_soma(github, tmp_path):
-    lancamento = vn.consultar("0.9.0", publicar(github))
+    lancamento = a_publicada(github)
     sem_somas = vn.Lancamento(lancamento.versao, lancamento.pagina, "", lancamento.instalador_do_windows, None)
     with pytest.raises(vn.ErroDeAtualizacao, match="página"):
         vn.baixar_instalador(sem_somas, "0.9.0", lambda _f: None, lambda: False, tmp_path)

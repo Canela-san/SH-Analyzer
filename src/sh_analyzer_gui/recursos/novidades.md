@@ -1,3 +1,17 @@
+A v1.4.3 abre o SH-Analyzer para fora da tela: um console Python com o projeto à mão, extensões, um lote descrito num arquivo de texto e um manual na internet:
+
+- **o console Python:** uma aba nova no painel de baixo (Ctrl+Shift+K) roda Python com as capturas, a vista e as suas transformações à mão, e mostra as figuras. Uma conta que trava é interrompida sem fechar o aplicativo;
+- **gravar como script:** no menu do projeto, "Gravar as análises como um script Python…" grava um `.py` que refaz, sem a janela, as análises das vistas abertas, com os mesmos números;
+- **as extensões:** uma análise escrita por você aparece no menu Análises, no console e no lote. Elas vêm desligadas: uma extensão é um programa, e ligar é em Configurações → Extensões, com um exemplo para começar;
+- **o lote por uma receita:** um arquivo de texto diz quais capturas e quais análises, e o `adc_tool.py lote` grava a tabela;
+- **o manual na internet:** o guia em português e em inglês com busca, a referência da api e cinco receitas prontas, da primeira medida ao artigo, em https://canela-san.github.io/SH-Analyzer/manual/;
+- **as mensagens de erro dizem o próximo passo:** cada uma traz o que fazer, e muitas, um botão que abre a seção certa do guia;
+- **os avisos no canto:** até quatro empilhados, com o botão do que se costuma fazer em seguida (abrir a pasta, desfazer);
+- **a faixa do conversor ao vivo:** na captura, uma barra por canal mostra quanto da faixa o sinal ocupa, antes de saturar;
+- **o AppImage se atualiza sozinho:** o "Atualizar agora", que só havia no Windows, baixa a versão nova, confere a soma e troca o arquivo;
+- **o pacote reproduzível da figura:** "Pacote reproduzível…" falhava no aplicativo instalado, porque o programa que redesenha a figura ficava fora do instalador. Agora ele vai junto;
+- **Parquet e TDMS:** importar e exportar os dois, para quem roda pelo código-fonte; e o formato `.bin` documentado campo a campo, com leitores prontos para outras linguagens.
+
 A v1.4.2 é a da ciência: cada número com a incerteza dele, métodos novos no espectro e uma campanha de dias num resumo:
 
 - **o ± em cada número:** o botão **±** das Medidas mostra a incerteza expandida (95 %) da média, do RMS, do pico, da frequência, de um tom e de uma banda. A dica diz de onde ela vem: o conversor, a sonda, a janela, o ruído. A planilha leva as colunas `u` e `k`;

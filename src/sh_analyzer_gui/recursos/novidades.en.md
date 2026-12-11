@@ -1,3 +1,17 @@
+v1.4.3 opens SH-Analyzer beyond the screen: a Python console with the project at hand, extensions, a batch described in a text file and a manual on the web:
+
+- **the Python console:** a new tab in the bottom panel (Ctrl+Shift+K) runs Python with the captures, the view and its transformations at hand, and shows the figures. A calculation that hangs is stopped without closing the application;
+- **save as a script:** in the project menu, "Save the analyses as a Python script…" writes a `.py` that redoes, without the window, the analyses of the open views, with the same numbers;
+- **extensions:** an analysis you write appears in the Analyses menu, in the console and in the batch. They come turned off: an extension is a program, and you turn them on in Settings → Extensions, with an example to start from;
+- **the batch from a recipe:** a text file says which captures and which analyses, and `adc_tool.py lote` writes the table;
+- **the manual on the web:** the guide in Portuguese and English with search, the api reference and five ready recipes, from the first measurement to the paper, at https://canela-san.github.io/SH-Analyzer/manual/;
+- **error messages say the next step:** each one tells you what to do, and many have a button that opens the right section of the guide;
+- **the notices in the corner:** up to four stacked, with a button for what usually comes next (open the folder, undo);
+- **the converter range, live:** while capturing, one bar per channel shows how much of the range the signal takes, before it saturates;
+- **the AppImage updates itself:** "Update now", which only Windows had, downloads the new version, checks its sum and replaces the file;
+- **the figure's reproducible package:** "Reproducible package…" failed in the installed application, because the program that redraws the figure was left out of the installer. It now goes along;
+- **Parquet and TDMS:** import and export both, for those who run from the source; and the `.bin` format documented field by field, with ready readers for other languages.
+
 v1.4.2 is the science one: every number with its uncertainty, new methods in the spectrum and a campaign of days in one summary:
 
 - **the ± on every number:** the **±** button of the Measurements shows the expanded uncertainty (95 %) of the mean, the RMS, the peak, the frequency, a tone and a band. The tip says where it comes from: the converter, the probe, the window, the noise. The spreadsheet gets the `u` and `k` columns;
