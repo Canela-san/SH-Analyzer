@@ -417,7 +417,7 @@ def test_os_avisos_de_cada_thread_ficam_com_ela():
     for t in threads:
         t.join(timeout=10)
     assert resultados == {"a": ["aviso de a"], "b": ["aviso de b"]}
-    assert logger.level == nivel and not any(isinstance(h, api._Coletor) for h in logger.handlers)
+    assert logger.level == nivel and not any(type(h).__name__ == "_Coletor" for h in logger.handlers)
 
 
 # ---------------------------------------------------------------------------

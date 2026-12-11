@@ -103,14 +103,20 @@ MODULOS_CLI = {
 
 
 def modulos_do_pacote() -> list[str]:
-    return sorted(p.stem for p in PACOTE.glob("*.py") if p.stem != "__init__")
+    return sorted([*(p.stem for p in PACOTE.glob("*.py") if p.stem != "__init__"), "api"])  # a api é um pacote
+
+
+def _arvores(modulo: str) -> list[tuple[ast.Module, int]]:
+    """A árvore de um módulo e o nível do import que chega ao pacote (``from .x`` num módulo, ``from ..x`` na api)."""
+    arquivos = [PACOTE / f"{modulo}.py"] if modulo != "api" else sorted((PACOTE / "api").glob("*.py"))
+    nivel = 1 if modulo != "api" else 2
+    return [(ast.parse(a.read_text(encoding="utf-8")), nivel) for a in arquivos]
 
 
 def importados_internos(modulo: str) -> set[str]:
-    arvore = ast.parse((PACOTE / f"{modulo}.py").read_text(encoding="utf-8"))
     achados = set()
-    for no in ast.walk(arvore):
-        if isinstance(no, ast.ImportFrom) and no.level == 1:
+    for no, nivel in ((no, nivel) for arvore, nivel in _arvores(modulo) for no in ast.walk(arvore)):
+        if isinstance(no, ast.ImportFrom) and no.level == nivel:
             if no.module:
                 achados.add(no.module.split(".")[0])
             else:  # 'from . import plotagem'
@@ -119,9 +125,8 @@ def importados_internos(modulo: str) -> set[str]:
 
 
 def importados_externos(modulo: str) -> set[str]:
-    arvore = ast.parse((PACOTE / f"{modulo}.py").read_text(encoding="utf-8"))
     achados = set()
-    for no in ast.walk(arvore):
+    for no in (no for arvore, _nivel in _arvores(modulo) for no in ast.walk(arvore)):
         if isinstance(no, ast.Import):
             achados.update(a.name.split(".")[0] for a in no.names)
         elif isinstance(no, ast.ImportFrom) and no.level == 0 and no.module:
@@ -163,8 +168,7 @@ def test_scipy_so_e_importado_dentro_das_funcoes():
     """Importar o pacote não carrega o SciPy (~2 s): cada função importa a parte que usa, quando é chamada. Assim
     `adc_tool.py --help`, `info`, a conversão e o HDF5 não pagam por uma análise espectral que não pedem."""
     for modulo in modulos_do_pacote():
-        topo = ast.parse((PACOTE / f"{modulo}.py").read_text(encoding="utf-8")).body
-        for no in topo:
+        for no in (no for arvore, _nivel in _arvores(modulo) for no in arvore.body):
             if isinstance(no, ast.Import):
                 assert not any(a.name.split(".")[0] == "scipy" for a in no.names), f"{modulo}: import scipy no topo"
             elif isinstance(no, ast.ImportFrom) and no.level == 0 and no.module:
@@ -173,8 +177,7 @@ def test_scipy_so_e_importado_dentro_das_funcoes():
 
 @pytest.mark.parametrize("modulo", sorted(set(CAMADAS) - {"registro"}))
 def test_biblioteca_nao_imprime_nem_encerra_o_processo(modulo):
-    arvore = ast.parse((PACOTE / f"{modulo}.py").read_text(encoding="utf-8"))
-    for no in ast.walk(arvore):
+    for no in (no for arvore, _nivel in _arvores(modulo) for no in ast.walk(arvore)):
         if isinstance(no, ast.Call) and isinstance(no.func, ast.Name) and no.func.id == "print":
             pytest.fail(f"{modulo}:{no.lineno}: print() -- use logging (ver registro.py)")
         if isinstance(no, ast.Raise) and no.exc is not None:
@@ -272,7 +275,7 @@ SO_COM_A_PLACA = REDE_DA_PLACA | {"pyte", "wcwidth"}
 def test_a_rede_da_placa_fica_no_sh_placa():
     """O extra ``placa`` (o SSH, o mDNS, a porta serial e o cofre de senhas) só é importado pelo ``sh_placa``: o motor
     roda sem ele, e a interface fala com a placa pela ponte (``servicos/placa.py``), nunca pelo asyncssh direto."""
-    for arquivo in sorted([*PACOTE.glob("*.py"), *GUI.rglob("*.py")]):
+    for arquivo in sorted([*PACOTE.rglob("*.py"), *GUI.rglob("*.py")]):
         for no in _imports_de(arquivo):
             if isinstance(no, ast.ImportFrom) and no.level > 0:
                 continue
@@ -391,6 +394,47 @@ def test_os_pacotes_moram_em_src():
     scripts = FONTES.parent / "scripts"
     assert {p.parent.name for p in FONTES.glob("*/__init__.py")} == {"supraharmonicos", "sh_placa", "sh_analyzer_gui"}
     assert [p for p in scripts.glob("*/__init__.py") if p.parent.name != "benchmarks"] == []
+
+
+def test_a_api_em_modulos_e_o_que_e_publico():
+    """EST-06: a fachada é um pacote de módulos de até 400 linhas, sem ciclo entre eles, e o ``__all__`` é exatamente o
+    que ela oferece: nenhum nome público fica fora dele, e nada do que a interface e a placa usam também."""
+    from supraharmonicos import api
+
+    pasta = PACOTE / "api"
+    vizinhos: dict[str, set[str]] = {}
+    definidos: set[str] = set()
+    for arquivo in sorted(pasta.glob("*.py")):
+        texto = arquivo.read_text(encoding="utf-8")
+        assert len(texto.splitlines()) <= 400, f"{arquivo.name} passou das 400 linhas: divida-o"
+        if arquivo.stem == "__init__":
+            continue
+        arvore = ast.parse(texto)
+        assert arquivo.stem.startswith("_"), "os módulos da api são de dentro dela: o nome começa com _"
+        vizinhos[arquivo.stem] = {
+            no.module for no in ast.walk(arvore) if isinstance(no, ast.ImportFrom) and no.level == 1 and no.module
+        }
+        for no in arvore.body:
+            alvos = no.targets if isinstance(no, ast.Assign) else [no.target] if isinstance(no, ast.AnnAssign) else []
+            definidos |= {a.id for a in alvos if isinstance(a, ast.Name)}
+            definidos |= {no.name} if isinstance(no, ast.FunctionDef | ast.ClassDef) else set()
+    while vizinhos:  # tira os que não dependem de mais ninguém; se sobra algum, há um ciclo
+        soltos = {m for m, deps in vizinhos.items() if not deps & vizinhos.keys()}
+        assert soltos, f"ciclo entre {sorted(vizinhos)}"
+        vizinhos = {m: deps for m, deps in vizinhos.items() if m not in soltos}
+
+    publicos = set(api.__all__)
+    assert list(api.__all__) == sorted(publicos), "o __all__ em ordem e sem repetição"
+    assert {n for n in definidos if not n.startswith("_")} <= publicos
+    assert all(hasattr(api, nome) for nome in publicos)
+    usados = {
+        no.attr
+        for pacote in ("sh_analyzer_gui", "sh_placa")
+        for arquivo in (FONTES / pacote).rglob("*.py")
+        for no in ast.walk(ast.parse(arquivo.read_text(encoding="utf-8")))
+        if isinstance(no, ast.Attribute) and isinstance(no.value, ast.Name) and no.value.id == "api"
+    }
+    assert len(usados) > 60 and usados <= publicos, sorted(usados - publicos)
 
 
 def test_medir_captura_nao_depende_dos_modos_do_adc_tool():

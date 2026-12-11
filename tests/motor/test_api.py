@@ -89,7 +89,7 @@ def test_avisos_do_motor_viram_dados_e_o_logging_volta_como_estava(tmp_path):
         a.nivel == "aviso" and "canal 1 é de corrente mas não tem sonda/perfil resolvido" in a.texto for a in cap.avisos
     )
     assert any(a.nivel == "info" and "não registra a faixa do ADC" in a.texto for a in cap.avisos)
-    assert logger.level == nivel and not any(isinstance(h, api._Coletor) for h in logger.handlers)
+    assert logger.level == nivel and not any(type(h).__name__ == "_Coletor" for h in logger.handlers)
 
 
 def test_perfil_que_falta_nao_impede_de_abrir(ambiente, tmp_path):

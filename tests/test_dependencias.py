@@ -89,7 +89,10 @@ def _externos_ao_carregar(script: Path) -> set[str]:
         for no in _imports_ao_carregar(ast.parse(atual.read_text(encoding="utf-8"))):
             if isinstance(no, ast.ImportFrom) and no.level:
                 alvos = [no.module] if no.module else [a.name for a in no.names]
-                fila += [PACOTE / f"{m.split('.')[0]}.py" for m in alvos if (PACOTE / f"{m.split('.')[0]}.py").exists()]
+                de_onde = atual.parents[no.level - 1]  # a api é um pacote: o ``from ..x`` dela é o motor
+                fila += [
+                    de_onde / f"{m.split('.')[0]}.py" for m in alvos if (de_onde / f"{m.split('.')[0]}.py").exists()
+                ]
                 continue
             nomes = [a.name for a in no.names] if isinstance(no, ast.Import) else [no.module or ""]
             if isinstance(no, ast.ImportFrom) and no.module == "supraharmonicos":
@@ -97,9 +100,12 @@ def _externos_ao_carregar(script: Path) -> set[str]:
             for nome in nomes:
                 partes = nome.split(".")
                 if partes[0] == "supraharmonicos":
-                    alvo = PACOTE / f"{partes[1]}.py" if len(partes) > 1 else PACOTE / "__init__.py"
-                    if alvo.exists():
-                        fila.append(alvo)
+                    nome_do_modulo = partes[1] if len(partes) > 1 else "__init__"
+                    fila += [
+                        p
+                        for p in (PACOTE / f"{nome_do_modulo}.py", PACOTE / nome_do_modulo / "__init__.py")
+                        if p.exists()
+                    ]
                 elif (atual.parent / f"{partes[0]}.py").exists():
                     fila.append(atual.parent / f"{partes[0]}.py")
                 elif partes[0] not in sys.stdlib_module_names and partes[0] != "__future__":
@@ -167,7 +173,7 @@ def test_pacote_nao_importa_nada_fora_das_dependencias_declaradas(pyproject):
     declaradas = {nome_e_spec(r)[0] for r in pyproject["project"]["dependencies"]}
     permitidos = {"numpy", "scipy", "matplotlib", "h5py", "rich"}
     assert permitidos == declaradas
-    for p in PACOTE.glob("*.py"):
+    for p in PACOTE.rglob("*.py"):
         for no in ast.walk(ast.parse(p.read_text(encoding="utf-8"))):
             if isinstance(no, ast.Import):
                 nomes = [a.name.split(".")[0] for a in no.names]

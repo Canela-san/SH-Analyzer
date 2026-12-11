@@ -173,7 +173,7 @@ def N_(texto: str) -> str:
 
 FUNCOES_DE_TRADUCAO = ("tr", "_tr", "traduzir", "translate", "t", "_t", "N_")
 
-FRASES_DO_MOTOR = ("supraharmonicos/api.py", "supraharmonicos/cabecalho.py")
+FRASES_DO_MOTOR = ("supraharmonicos/api/_descricao.py", "supraharmonicos/cabecalho.py")
 """Os arquivos do motor com frases que a interface mostra e traduz (o ``traduzir`` do ``api.descrever_cabecalho`` e
 das descrições do cabeçalho): a varredura de :func:`textos_do_codigo` os lê também."""
 

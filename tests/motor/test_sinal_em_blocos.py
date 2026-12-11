@@ -140,7 +140,7 @@ def test_as_bandas_sincronizadas_em_blocos():
 
 def test_a_fft_unica_de_um_trecho_longo_usa_os_ciclos_que_cabem(monkeypatch):
     monkeypatch.setattr(fundamental, "AMOSTRAS_DA_FFT_UNICA", 400_000)
-    monkeypatch.setattr(api, "AMOSTRAS_DA_FFT_UNICA", 400_000)
+    monkeypatch.setattr("supraharmonicos.api._espectro.AMOSTRAS_DA_FFT_UNICA", 400_000)
     x = rede(1_000_000)
     fft = api.ParametrosEspectro("fft")
     longo = api.espectro(em_blocos(x), TAXA, fft)

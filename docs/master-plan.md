@@ -340,6 +340,9 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
 - **Como.** Um pacote `supraharmonicos/api/` cujo `__init__` reexporta tudo. A interface continua importando só
   `supraharmonicos.api` (a regra do `test_arquitetura.py`).
 - **Pronto quando.** Nenhum módulo da api > 400 linhas; o `__all__` explícito e conferido por teste.
+- **Feito em 11/12/2026.** A `api.py` tinha chegado a 2 269 linhas: virou o pacote `supraharmonicos/api/`, com 13 módulos de
+  até 368 linhas e sem ciclo entre eles, e a fachada reexporta os 111 nomes públicos. Um teste cobra as 400 linhas, o
+  `__all__` completo e que a interface só use o que está nele. Importar o motor leva o mesmo tempo (158 contra 159 ms).
 
 **EST-07 — As extensões de terceiros** · P3 · G · decisão do dono (seção 6)
 - **Por quê.** Um pesquisador quer acrescentar a análise dele sem abrir o código do aplicativo.
