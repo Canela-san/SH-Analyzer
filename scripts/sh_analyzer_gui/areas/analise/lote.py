@@ -86,6 +86,7 @@ class DialogoDoLote(AparecerEsmaecendo, QDialog):
         explicacao.setObjectName("subtitulo_inspetor")
         self.pasta = QLineEdit(str(pasta) if pasta else "")
         self.pasta.setObjectName("pasta_do_lote")
+        self.pasta.setAccessibleName(self.tr("Pasta"))
         self.pasta.setPlaceholderText(self.tr("Nenhuma pasta escolhida"))
         escolher = Botao(self.tr("Escolher…"), "secundario", "pasta")
         escolher.clicked.connect(self._escolher)
@@ -93,11 +94,13 @@ class DialogoDoLote(AparecerEsmaecendo, QDialog):
         self.subpastas.setChecked(True)
         self.trecho = QComboBox()
         self.trecho.setObjectName("trecho_do_lote")
+        self.trecho.setAccessibleName(self.tr("Trecho de cada captura"))
         for limite, texto in TRECHOS:
             self.trecho.addItem(self.tr(texto), limite)
         self.trecho.setToolTip(self.tr("Os primeiros segundos de cada captura fazem um lote longo andar rápido"))
         self.intervalo = QComboBox()
         self.intervalo.setObjectName("intervalo_do_lote")
+        self.intervalo.setAccessibleName(self.tr("Intervalo da campanha"))
         for segundos, texto in INTERVALOS:
             self.intervalo.addItem(self.tr("Campanha em intervalos de {}").format(texto), segundos)
         self.intervalo.setCurrentIndex(self.intervalo.findData(api.campanhas.INTERVALO_PADRAO_S))
@@ -117,6 +120,7 @@ class DialogoDoLote(AparecerEsmaecendo, QDialog):
 
         self.tabela = QTableWidget(0, len(COLUNAS))
         self.tabela.setObjectName("tabela_do_lote")
+        self.tabela.setAccessibleName(self.tr("Capturas do lote"))
         self.tabela.setHorizontalHeaderLabels([self.tr(c) for c in COLUNAS])
         self.tabela.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.tabela.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
@@ -127,6 +131,7 @@ class DialogoDoLote(AparecerEsmaecendo, QDialog):
 
         self.coluna = QComboBox()
         self.coluna.setObjectName("tendencia_do_lote")
+        self.coluna.setAccessibleName(self.tr("Tendência de"))
         for chave, (nome, _unidade) in lote.COLUNAS_NUMERICAS.items():
             self.coluna.addItem(self.tr(nome), chave)
         self.coluna.setCurrentIndex(self.coluna.findData("thd_p95"))
@@ -135,6 +140,7 @@ class DialogoDoLote(AparecerEsmaecendo, QDialog):
             axisItems={"bottom": pg.DateAxisItem(orientation="bottom"), "left": EixoDoTema("left")}
         )
         self.grafico.setObjectName("grafico_do_lote")
+        self.grafico.setAccessibleName(self.tr("Tendência"))
         self.grafico.setMenuEnabled(False)
         self.grafico.hideButtons()
         self.grafico.addLegend(offset=(-10, 10))

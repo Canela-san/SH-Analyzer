@@ -268,6 +268,7 @@ class DialogoDeAtalhos(AparecerEsmaecendo, QDialog):
         linhas += [(self.tr(a), self.tr(g)) for a, g in GESTOS]
         self.tabela = QTableWidget(len(linhas), 2)
         self.tabela.setObjectName("tabela_de_atalhos")
+        self.tabela.setAccessibleName(self.windowTitle())
         self.tabela.setHorizontalHeaderLabels([self.tr("Comando"), self.tr("Atalho")])
         self.tabela.verticalHeader().hide()
         self.tabela.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)

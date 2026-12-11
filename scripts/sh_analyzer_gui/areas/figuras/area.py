@@ -323,6 +323,7 @@ class AreaDeFiguras(QWidget):
         titulo.adicionar_ajuda("figuras")
         self.lista = ListaDeFiguras()
         self.lista.setObjectName("lista_de_figuras")
+        self.lista.setAccessibleName(self.tr("Figuras"))
         self.lista.currentRowChanged.connect(self._lista_mudou)
         self.lista.figuraMovida.connect(self.mover_figura)
         self._miniaturas: dict[str, QIcon] = {}  # a da última página desenhada de cada figura
@@ -344,6 +345,7 @@ class AreaDeFiguras(QWidget):
         coluna.addWidget(TituloDoPainel(self.tr("Vistas (arraste até a página)")))
         self.lista_de_vistas = ListaDeVistas()
         self.lista_de_vistas.setObjectName("vistas_para_a_figura")
+        self.lista_de_vistas.setAccessibleName(self.tr("Vistas"))
         coluna.addWidget(self.lista_de_vistas, 1)
         self.sem_vistas = EstadoVazio(
             self.tr("Nenhuma vista"),

@@ -69,6 +69,7 @@ class SecaoDeExportacao(QFrame):
         self.descricao.setWordWrap(True)
         self.dpi = QSpinBox()
         self.dpi.setObjectName("dpi_da_exportacao")
+        self.dpi.setAccessibleName(self.tr("Resolução da imagem"))
         self.dpi.setRange(150, int(ex.DPI_MAXIMO))
         self.dpi.setSingleStep(50)
         self.dpi.setSuffix(" dpi")
@@ -93,6 +94,7 @@ class SecaoDeExportacao(QFrame):
             caixa.toggled.connect(self._atualizar)
         self.perfil = QComboBox()
         self.perfil.setObjectName("perfil_da_exportacao")
+        self.perfil.setAccessibleName(self.tr("Perfil da exportação"))
         self.perfil.addItem(self.tr("O formato de cima"), "")
         self.perfil.addItem(self.tr("O do modelo da página"), "modelo")
         for perfil in perfis.PERFIS.values():
@@ -126,6 +128,7 @@ class SecaoDeExportacao(QFrame):
         linha_do_junto.addStretch(1)
         self.nome = QLineEdit()
         self.nome.setObjectName("modelo_do_nome")
+        self.nome.setAccessibleName(self.tr("Nome dos arquivos"))
         self.nome.setPlaceholderText(perfis.MODELO_PADRAO)
         self.nome.setToolTip(
             self.tr("O nome dos arquivos que saem juntos (e de todas as figuras): ")

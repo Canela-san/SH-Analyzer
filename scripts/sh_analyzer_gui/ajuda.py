@@ -97,11 +97,13 @@ class LeitorDoGuia(AparecerEsmaecendo, QDialog):
         self.secao_atual: str | None = None
         self.busca = QLineEdit()
         self.busca.setObjectName("busca_do_guia")
+        self.busca.setAccessibleName(self.tr("Buscar no guia"))
         self.busca.setPlaceholderText(self.tr("Buscar no guia"))
         self.busca.setClearButtonEnabled(True)
         self.busca.textChanged.connect(self._filtrar)
         self.lista = QListWidget()
         self.lista.setObjectName("secoes_do_guia")
+        self.lista.setAccessibleName(self.tr("Seções do guia"))
         for s in self.secoes:
             item = QListWidgetItem(s.titulo)
             item.setData(Qt.ItemDataRole.UserRole, s.id)
@@ -111,6 +113,7 @@ class LeitorDoGuia(AparecerEsmaecendo, QDialog):
         )
         self.texto = QTextBrowser()
         self.texto.setObjectName("texto_do_guia")
+        self.texto.setAccessibleName(self.tr("Texto do guia"))
         self.texto.setOpenExternalLinks(True)
         self.texto.document().setDocumentMargin(14)
         esquerda = QWidget()

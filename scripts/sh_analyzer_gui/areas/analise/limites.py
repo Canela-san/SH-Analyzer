@@ -68,6 +68,7 @@ class DialogoDosLimites(AparecerEsmaecendo, QDialog):
 
         self.lista = QListWidget()
         self.lista.setObjectName("lista_de_limites")
+        self.lista.setAccessibleName(self.tr("Curvas de limite"))
         self.lista.currentItemChanged.connect(self._escolhida_na_lista)
         nova = Botao(self.tr("Nova"), "secundario", "mais")
         nova.clicked.connect(self.nova)
@@ -100,6 +101,7 @@ class DialogoDosLimites(AparecerEsmaecendo, QDialog):
 
         self.pontos = QTableWidget(0, 2)
         self.pontos.setObjectName("pontos_do_limite")
+        self.pontos.setAccessibleName(self.tr("Pontos da curva"))
         self.pontos.setHorizontalHeaderLabels([self.tr("frequência (Hz)"), self.tr("nível (dB)")])
         self.pontos.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.pontos.verticalHeader().hide()
@@ -127,6 +129,7 @@ class DialogoDosLimites(AparecerEsmaecendo, QDialog):
 
         self.grafico = pg.PlotWidget(axisItems={"bottom": EixoDoTema("bottom"), "left": EixoDoTema("left")})
         self.grafico.setObjectName("previa_do_limite")
+        self.grafico.setAccessibleName(self.tr("Prévia da curva"))
         self.grafico.setMenuEnabled(False)
         self.grafico.hideButtons()
         self.grafico.setLogMode(x=True, y=False)

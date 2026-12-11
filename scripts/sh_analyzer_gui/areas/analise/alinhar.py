@@ -71,6 +71,7 @@ class DialogoDeAlinhar(AparecerEsmaecendo, QDialog):
         largura = (inicio_fim[1] - inicio_fim[0]) if inicio_fim is not None else 0.0
         self.busca = CampoComUnidade("s", max(largura * FRACAO_DA_BUSCA, 0.0), minimo=0.0, digitos=4)
         self.busca.setObjectName("busca_do_alinhamento")
+        self.busca.setAccessibleName(self.tr("Procurar até ±"))
         self.busca.setToolTip(self.tr("Até quanto o traço é procurado para cada lado do trecho da referência"))
         grade = QGridLayout()
         grade.setHorizontalSpacing(8)

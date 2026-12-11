@@ -417,6 +417,7 @@ class AreaDeAnalise(QObject):
         widget.edicao.divisaoPedida.connect(lambda a, b, w=widget: self._outra_edicao("dividir", w, a, b))
         widget.edicao.marcaPedida.connect(lambda a, b, r, w=widget: self._outra_edicao("marcar_como_ruim", w, a, b, r))
         widget.edicao.regioesPedidas.connect(lambda w=widget: self._outra_edicao("recortar_as_regioes", w))
+        widget.nomear(vista.nome)
         self.abas.insertTab(i, widget, icone("onda", aparencia().tema.texto2), vista.nome)
         self._por_botao_de_fechar(i, widget)
         self.abas.setCurrentIndex(i)
@@ -456,6 +457,7 @@ class AreaDeAnalise(QObject):
             escolher_arquivo=escolher,
         )
         widget.semRegiao.connect(self._sem_regiao)
+        widget.nomear(vista.nome)
         self.abas.insertTab(i, widget, icone("sonda", aparencia().tema.texto2), vista.nome)
         self._por_botao_de_fechar(i, widget)
         self.abas.setCurrentIndex(i)
@@ -484,6 +486,7 @@ class AreaDeAnalise(QObject):
             widget.grafico.getViewBox().sigXRangeChanged.connect(lambda *_a, v=vista: self.exibicaoMudou.emit(v))
         if vista.tipo == "espectrograma":
             widget.cristaPedida.connect(self.crista_vira_fonte)
+        widget.nomear(vista.nome)
         self.abas.insertTab(i, widget, icone(nome_do_icone, aparencia().tema.texto2), vista.nome)
         self._por_botao_de_fechar(i, widget)
         self.abas.setCurrentIndex(i)
@@ -592,6 +595,7 @@ class AreaDeAnalise(QObject):
         widget = self.widget_da_vista(vista)
         if widget is not None and "nome" in campos:
             self.abas.setTabText(self.abas.indexOf(widget), vista.nome)
+            widget.nomear(vista.nome)
             if widget in self._janelas:
                 self._janelas[widget].definir_titulo(vista.nome)
             if vista is self.vista_ativa():

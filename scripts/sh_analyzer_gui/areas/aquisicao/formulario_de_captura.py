@@ -39,6 +39,7 @@ from PySide6.QtWidgets import (
 from sh_placa import pedido as pd
 from sh_placa.pedido import Canal, PedidoDeCaptura, PerfilDisponivel, Problema
 
+from ...componentes.acessibilidade import rotular
 from ...componentes.basicos import CampoComUnidade, RolagemVertical, RotuloDeIcone, Segmentado
 from ...componentes.numeros import (
     NumeroInvalido,
@@ -233,23 +234,27 @@ class LinhaDoCanal(QWidget):
         self.ligado = QCheckBox()
         self.ligado.setObjectName("ligar_canal")
         self.ligado.setToolTip(traduzir("Ligar o canal {}").format(numero))
+        self.ligado.setAccessibleName(self.ligado.toolTip())
         self.ponto = QLabel()
         self.rotulo = QLabel(str(numero))
         self.rotulo.setFont(fonte("corpo", QFont.Weight.DemiBold))
         self.rotulo.setMinimumWidth(12)
         self.grandeza = QComboBox()
         self.grandeza.setObjectName("grandeza")
+        self.grandeza.setAccessibleName(traduzir("Grandeza do canal {}").format(numero))
         for valor, texto in GRANDEZAS:
             self.grandeza.addItem(traduzir(texto), valor)
         self.sonda = QComboBox()
         self.sonda.setObjectName("sonda")
         self.sonda.setEditable(True)
+        rotular(traduzir("Sonda do canal {}").format(numero), self.sonda)
         self.sonda.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
         self.sonda.lineEdit().setPlaceholderText(traduzir("sem sonda"))
         self.sonda.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.sonda.setMinimumContentsLength(10)
         self.faixa = QComboBox()
         self.faixa.setObjectName("faixa")
+        self.faixa.setAccessibleName(traduzir("Faixa do canal {}").format(numero))
         self.faixa.setToolTip(self.tr("A faixa do ADC ({})").format(pd.PERFIL_DA_PLACA.descricao))
         for valor, texto in FAIXAS:
             self.faixa.addItem(texto, valor)
@@ -258,6 +263,7 @@ class LinhaDoCanal(QWidget):
         self.lsb.setFont(fonte("secundario"))
         self.ganho = QLineEdit()
         self.ganho.setObjectName("ganho")
+        self.ganho.setAccessibleName(traduzir("Ganho do canal {}").format(numero))
         self.ganho.setPlaceholderText(traduzir("ganho 1"))
         self.ganho.setToolTip(
             traduzir(
@@ -476,6 +482,7 @@ class FormularioDeCaptura(QWidget):
         coluna.addStretch(1)
         rolagem = RolagemVertical()
         rolagem.setObjectName("rolagem_do_formulario")
+        rolagem.setAccessibleName(traduzir("O pedido da captura"))
         rolagem.setWidget(conteudo)
         tudo = QVBoxLayout(self)
         tudo.setContentsMargins(0, 0, 0, 0)
@@ -527,6 +534,7 @@ class FormularioDeCaptura(QWidget):
             linha.addWidget(contador)
             secao.corpo.addLayout(linha)
             secao.corpo.addWidget(campo)
+            campo.setAccessibleName(nome)
         self.titulo.textEdited.connect(lambda _: self._mudou())
         self.descricao.textChanged.connect(self._mudou)
         return secao
@@ -555,6 +563,7 @@ class FormularioDeCaptura(QWidget):
         grade.setVerticalSpacing(6)
         self.taxa = CampoComUnidade("S/s", pd.FREQUENCIA_PADRAO_HZ, minimo=1, maximo=pd.FREQUENCIA_MAXIMA_HZ, digitos=6)
         self.taxa.setObjectName("taxa")
+        self.taxa.setAccessibleName(traduzir("Taxa total"))
         self.taxa.setToolTip(traduzir("A taxa total, em amostras por segundo (400k, 250000)."))
         self.texto_da_taxa = self._derivado()
         grade.addWidget(self._rotulo(traduzir("Taxa total")), 0, 0)
@@ -564,13 +573,16 @@ class FormularioDeCaptura(QWidget):
         self.modo_da_duracao = Segmentado([traduzir(m) for m in MODOS_DA_DURACAO])
         self.duracao = QLineEdit("10")
         self.duracao.setObjectName("duracao")
+        self.duracao.setAccessibleName(traduzir("Duração"))
         self.unidade_da_duracao = QComboBox()
         self.unidade_da_duracao.setObjectName("unidade_da_duracao")
+        self.unidade_da_duracao.setAccessibleName(traduzir("Unidade da duração"))
         for texto, multiplicador in UNIDADES_DA_DURACAO:
             self.unidade_da_duracao.addItem(texto, multiplicador)
         self.unidade_da_duracao.setCurrentIndex(1)
         self.blocos = QLineEdit("1")
         self.blocos.setObjectName("blocos")
+        self.blocos.setAccessibleName(traduzir("Número de blocos"))
         campo = QHBoxLayout()
         campo.setSpacing(6)
         campo.addWidget(self.duracao, 1)
@@ -593,6 +605,7 @@ class FormularioDeCaptura(QWidget):
         )
         self.amostras_por_bloco = QLineEdit(str(pd.AMOSTRAS_POR_BLOCO_MAXIMO))
         self.amostras_por_bloco.setObjectName("amostras_por_bloco")
+        self.amostras_por_bloco.setAccessibleName(traduzir("Amostras por bloco"))
         dica = traduzir("As amostras de cada bloco, as de todos os canais juntos: de {} a {}.")
         self.amostras_por_bloco.setToolTip(
             dica.format(agrupado(pd.AMOSTRAS_POR_BLOCO_MINIMO), agrupado(pd.AMOSTRAS_POR_BLOCO_MAXIMO))

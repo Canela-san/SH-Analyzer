@@ -190,6 +190,7 @@ class Diagnostico(QWidget):
         linha.addStretch(1)
         rolagem = QScrollArea()
         rolagem.setObjectName("rolagem_do_diagnostico")
+        rolagem.setAccessibleName(traduzir("Diagnóstico"))
         rolagem.setWidgetResizable(True)
         rolagem.setFrameShape(QFrame.Shape.NoFrame)
         rolagem.setWidget(centro)

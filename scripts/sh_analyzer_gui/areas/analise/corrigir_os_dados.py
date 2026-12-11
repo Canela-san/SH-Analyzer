@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 )
 
 from ... import idioma, preferencias
+from ...componentes.acessibilidade import rotular
 from ...componentes.numeros import NumeroInvalido, formatar_campo, ler_numero
 from ...componentes.toast import Toast
 from ...dados.perfis_de_sonda import perfis_da_pasta
@@ -76,6 +77,9 @@ class LinhaDoCanal:
         self.ganho.setPlaceholderText(dialogo.tr("não declarado"))
         self.ganho.setToolTip(dialogo.tr("As unidades da grandeza por volt no conector. Vazio: os valores em volts"))
         rotulo = QLabel(dialogo.tr("Canal {}").format(n))
+        rotular(dialogo.tr("Grandeza do canal {}").format(n), self.grandeza)
+        rotular(dialogo.tr("Sonda do canal {}").format(n), self.sonda)
+        rotular(dialogo.tr("Ganho do canal {}").format(n), self.ganho)
         for coluna, campo in enumerate((rotulo, self.grandeza, self.sonda, self.ganho)):
             grade.addWidget(campo, linha, coluna)
         self.grandeza.currentIndexChanged.connect(lambda _i: dialogo._conferir())
@@ -124,6 +128,7 @@ class DialogoDeCorrigir(AparecerEsmaecendo, QDialog):
         ):
             textos.addWidget(QLabel(texto), linha, 0, Qt.AlignmentFlag.AlignTop)
             textos.addWidget(campo, linha, 1)
+            campo.setAccessibleName(texto)
             campo.setEnabled("titulo" in pode)
             if "titulo" not in pode:
                 campo.setToolTip(self.tr("Esta captura não tem um cabeçalho com o título e a descrição"))

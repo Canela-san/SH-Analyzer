@@ -96,6 +96,7 @@ class VistaDePerfis(VistaBase, QWidget):
 
         self.lista = QListWidget()
         self.lista.setObjectName("lista_de_perfis")
+        self.lista.setAccessibleName(self.tr("Perfis"))
         self.lista.setIconSize(QSize(10, 10))
         self.lista.itemChanged.connect(self._marcado)
         self.lista.currentItemChanged.connect(lambda *_: self._detalhar())
@@ -163,6 +164,7 @@ class VistaDePerfis(VistaBase, QWidget):
 
         self.canais = QTableWidget(0, len(COLUNAS))
         self.canais.setObjectName("canais_e_perfis")
+        self.canais.setAccessibleName(self.tr("Canais e perfis"))
         self.canais.setHorizontalHeaderLabels([self.tr(c) for c in COLUNAS])
         self.canais.verticalHeader().hide()
         self.canais.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)

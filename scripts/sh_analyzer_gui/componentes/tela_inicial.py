@@ -165,6 +165,7 @@ class TelaInicial(QScrollArea):
     def __init__(self, marca: QPixmap, versao: str, parent: QWidget | None = None):
         super().__init__(parent)
         self.setObjectName("tela_inicial")
+        self.setAccessibleName(self.tr("Tela inicial"))
         self.setWidgetResizable(True)
         self.setFrameShape(QFrame.Shape.NoFrame)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)

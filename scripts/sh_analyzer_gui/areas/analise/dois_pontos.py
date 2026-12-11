@@ -88,7 +88,9 @@ class DialogoDeDoisPontos(AparecerEsmaecendo, QDialog):
         grade.addWidget(self.titulo_valor, 1, 2)
         for i, (x, y) in enumerate(zip(self.entradas, self.valores)):
             x.setObjectName(f"entrada_{i + 1}")
+            x.setAccessibleName(self.tr("Entrada do ponto {}").format(i + 1))
             y.setObjectName(f"valor_{i + 1}")
+            y.setAccessibleName(self.tr("Valor do ponto {}").format(i + 1))
             grade.addWidget(QLabel(self.tr("Ponto {}").format(i + 1)), 2 + i, 0)
             grade.addWidget(x, 2 + i, 1)
             grade.addWidget(y, 2 + i, 2)

@@ -445,6 +445,7 @@ class DialogoDeConexao(AparecerEsmaecendo, QDialog):
         self.motivo_da_senha = _texto("", "erro_do_dialogo")
         self.campo_senha = QLineEdit()
         self.campo_senha.setObjectName("campo_senha")
+        self.campo_senha.setAccessibleName(traduzir("Senha da placa"))
         self.campo_senha.setEchoMode(QLineEdit.EchoMode.Password)
         self.mostrar_senha = QAction(self.campo_senha)
         self.mostrar_senha.setCheckable(True)

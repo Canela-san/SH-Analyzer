@@ -70,8 +70,9 @@ class TextoMono(QPlainTextEdit):
             barra.setValue(barra.maximum())
 
 
-def coluna_central(conteudo: QWidget, nome: str) -> QScrollArea:
-    """A coluna de no máximo :data:`LARGURA_MAXIMA` no meio, rolando (como o diagnóstico)."""
+def coluna_central(conteudo: QWidget, nome: str, titulo: str) -> QScrollArea:
+    """A coluna de no máximo :data:`LARGURA_MAXIMA` no meio, rolando (como o diagnóstico). ``titulo``: o nome dela
+    para o leitor de tela."""
     conteudo.setMaximumWidth(LARGURA_MAXIMA)
     centro = QWidget()
     centro.setObjectName("conteudo_do_diagnostico")
@@ -82,6 +83,7 @@ def coluna_central(conteudo: QWidget, nome: str) -> QScrollArea:
     linha.addStretch(1)
     rolagem = QScrollArea()
     rolagem.setObjectName(nome)
+    rolagem.setAccessibleName(titulo)
     rolagem.setWidgetResizable(True)
     rolagem.setFrameShape(QFrame.Shape.NoFrame)
     rolagem.setWidget(centro)
@@ -166,6 +168,7 @@ class Diff(TextoMono):
     def __init__(self, linhas_visiveis: int = 10, parent: QWidget | None = None):
         super().__init__(linhas_visiveis, parent)
         self.setObjectName("diff")
+        self.setAccessibleName(traduzir("O que muda no arquivo"))
         self.destaque = DestaqueDoDiff(self.document())
 
     def linhas(self) -> list[tuple[str, str]]:
@@ -421,6 +424,7 @@ class DialogoDaAcao(AparecerEsmaecendo, QDialog):
         self.cortar.setObjectName("cortar_a_captura")
         self.cortar.setVisible(captura_rodando)
         self.comando = TextoMono(10)
+        self.comando.setAccessibleName(traduzir("O comando"))
         self.comando.setPlainText(comando)
         self.comando.hide()
         self.ver = Botao(traduzir("Ver o comando"), "fantasma")
@@ -431,6 +435,7 @@ class DialogoDaAcao(AparecerEsmaecendo, QDialog):
         self.ver.toggled.connect(lambda _l: self.adjustSize())
         self.campo_senha = QLineEdit()
         self.campo_senha.setObjectName("senha_do_sudo")
+        self.campo_senha.setAccessibleName(traduzir("Senha do sudo"))
         self.campo_senha.setEchoMode(QLineEdit.EchoMode.Password)
         self.campo_senha.setPlaceholderText(traduzir("a senha do sudo na placa"))
         self.guardar = QCheckBox(traduzir("Guardar a senha no cofre do sistema"))
@@ -563,10 +568,12 @@ class DialogoDaSenhaNova(DialogoDaAcao):
         self.setObjectName("dialogo_da_senha_nova")
         self.nova = QLineEdit()
         self.nova.setObjectName("senha_nova")
+        self.nova.setAccessibleName(traduzir("Senha nova"))
         self.nova.setEchoMode(QLineEdit.EchoMode.Password)
         self.nova.setPlaceholderText(traduzir("a senha nova"))
         self.de_novo = QLineEdit()
         self.de_novo.setObjectName("senha_nova_de_novo")
+        self.de_novo.setAccessibleName(traduzir("Senha nova, de novo"))
         self.de_novo.setEchoMode(QLineEdit.EchoMode.Password)
         self.de_novo.setPlaceholderText(traduzir("a senha nova, de novo"))
         self.guardar_a_nova = QCheckBox(traduzir("Guardar a senha nova no cofre do sistema"))

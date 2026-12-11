@@ -99,6 +99,7 @@ class VistaDeMetricas(VistaLigada):
         self.barra.adicionar_escolha(self.harmonicos)
         painel = QWidget()
         rolagem = QScrollArea()
+        rolagem.setAccessibleName(self.tr("Os cartões das métricas"))
         rolagem.setWidgetResizable(True)
         rolagem.setFrameShape(QFrame.Shape.NoFrame)
         rolagem.setWidget(painel)
@@ -347,6 +348,7 @@ class DialogoDeAliasing(AparecerEsmaecendo, QDialog):
         explicacao.setWordWrap(True)
         self.lista = QListWidget()
         self.lista.setObjectName("capturas_do_aliasing")
+        self.lista.setAccessibleName(self.tr("Capturas"))
         for fonte in self.fontes:
             canal = fonte.canais[0] if fonte.canais else None
             taxa = formatar_si(canal.taxa_hz, "S/s", 5) if canal is not None else "—"
@@ -384,6 +386,7 @@ class DialogoDeAliasing(AparecerEsmaecendo, QDialog):
         self.resumo.setWordWrap(True)
         self.resumo.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.tabela = _tabela("tabela_aliasing", 2)
+        self.tabela.setAccessibleName(self.tr("Componentes achados"))
         self.tabela.horizontalHeader().setStretchLastSection(True)
         self.tabela.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         botoes = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)

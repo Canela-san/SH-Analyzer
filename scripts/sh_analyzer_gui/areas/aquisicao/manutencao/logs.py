@@ -95,6 +95,7 @@ class PaginaDosLogs(QWidget):
         self.origem.currentIndexChanged.connect(lambda _i: self.filtrar())
         self.busca = QLineEdit()
         self.busca.setObjectName("busca_nos_logs")
+        self.busca.setAccessibleName(traduzir("Buscar nos logs"))
         self.busca.setPlaceholderText(traduzir("Buscar (remoteproc, usb, mmc…)"))
         self.busca.setClearButtonEnabled(True)
         self.busca.textChanged.connect(lambda _t: self.filtrar())
@@ -113,6 +114,7 @@ class PaginaDosLogs(QWidget):
         # a tabela
         self.tabela = QTableWidget(0, 4)
         self.tabela.setObjectName("tabela_dos_logs")
+        self.tabela.setAccessibleName(traduzir("Logs"))
         self.tabela.setHorizontalHeaderLabels(
             [traduzir("Hora"), traduzir("Nível"), traduzir("Origem"), traduzir("Mensagem")]
         )

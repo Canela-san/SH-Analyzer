@@ -113,7 +113,7 @@ class PaginaDoSistema(QWidget):
         self.coluna.addStretch(1)
         fora = QVBoxLayout(self)
         fora.setContentsMargins(0, 0, 0, 0)
-        fora.addWidget(coluna_central(conteudo, "rolagem_do_sistema"))
+        fora.addWidget(coluna_central(conteudo, "rolagem_do_sistema", self.tr("Sistema")))
         sistema.mudou.connect(self.atualizar)
         sistema.acaoMudou.connect(self._acao_mudou)
         self.atualizar()

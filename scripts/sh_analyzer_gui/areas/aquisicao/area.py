@@ -34,7 +34,7 @@ from sh_placa.pedido import PedidoDeCaptura
 from shiboken6 import isValid
 
 from ... import preferencias
-from ...componentes.acessibilidade import em_pausa
+from ...componentes.acessibilidade import em_pausa, nomear_os_botoes
 from ...componentes.toast import Toast
 from ...servicos.ao_vivo import AoVivo
 from ...servicos.caderno import CadernoDaSessao
@@ -208,6 +208,7 @@ class AreaDeAquisicao(QWidget):
         if isinstance(espera, SecaoPorMontar):
             with em_pausa():
                 pagina = self._fabricas[nome]()
+                nomear_os_botoes(pagina)
             posicao, a_vista = self.secoes.indexOf(espera), self.secoes.currentWidget() is espera
             self.paginas[nome] = pagina
             self.secoes.insertWidget(posicao, pagina)

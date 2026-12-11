@@ -282,6 +282,7 @@ class DialogoDeConfiguracoes(AparecerEsmaecendo, QDialog):
 
         self.secoes = QListWidget(self)
         self.secoes.setObjectName("secoes_configuracoes")
+        self.secoes.setAccessibleName(self.tr("Seções das configurações"))
         self.secoes.setIconSize(QSize(16, 16))
         self.paginas = QStackedWidget(self)
         self._padroes: list[tuple[Botao, _Padrao]] = []  # os "voltar ao padrão" das linhas
@@ -397,6 +398,7 @@ class DialogoDeConfiguracoes(AparecerEsmaecendo, QDialog):
         coluna.addWidget(self._cabecalho(titulo))
         coluna.addSpacing(16)
         pagina.setObjectName("pagina_de_configuracoes")
+        pagina.setAccessibleName(titulo)
         pagina.setWidget(conteudo)
         conteudo.setAutoFillBackground(False)
         return pagina, _Formulario(coluna, self._padroes)

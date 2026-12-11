@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ...componentes.acessibilidade import rotular
 from ...componentes.basicos import CampoComUnidade
 from ...componentes.numeros import formatar_si, separador_decimal
 from ...configuracao import gravar, ler_texto
@@ -143,6 +144,7 @@ def secao(titulo: str | QLabel, linhas, chave: str | None = None, pai: QWidget |
     for i, (nome, campo) in enumerate(linhas):
         rotulo = QLabel(nome)
         rotulo.setObjectName("rotulo_da_propriedade")
+        rotular(nome, campo)
         grade.addWidget(rotulo, i, 0)
         if isinstance(campo, QWidget):
             grade.addWidget(campo, i, 1)

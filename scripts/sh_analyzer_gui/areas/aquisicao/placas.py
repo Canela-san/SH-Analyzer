@@ -260,6 +260,7 @@ class ListaDePlacas(QListView):
     def __init__(self, conexao: ConexaoDaPlaca, parent: QWidget | None = None):
         super().__init__(parent)
         self.setObjectName("lista_de_placas")
+        self.setAccessibleName(self.tr("Placas"))
         self.conexao = conexao
         self.modelo = ModeloDasPlacas(conexao, self)
         self.setModel(self.modelo)

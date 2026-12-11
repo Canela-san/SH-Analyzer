@@ -1065,6 +1065,13 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   - A ordem do Tab por área.
   - Uma conferência com o Orca (Linux) e o NVDA (Windows), gratuitos.
 - **Pronto quando.** O teste verde; a conferência registrada no guia.
+- **Feito em 11/12/2026, menos a escuta.** O teste pergunta ao Qt (o `QAccessible`, o que o Orca e o NVDA leem) o nome de cada
+  controle em que o Tab para: em cada tipo de vista, nas quatro abas das figuras, nas seções e páginas da placa e nos 22 diálogos.
+  Ele achou mais de 100 sem nome, e todos ganharam um; as barras e as seções agora dão o nome do rótulo ao campo, e um diálogo novo que
+  não passe pelo teste o faz falhar. Os botões montados com o filtro em pausa (as seções da placa) ficavam mudos: corrigido.
+  - **A ordem do Tab.** Na Análise o foco ia da árvore ao inspetor, voltava ao projeto e só chegava ao gráfico no fim. Agora a
+    janela diz as regiões na ordem da leitura (`componentes/ordem_do_tab.py`): 3 ms por Tab, e nada fora dele.
+  - **Falta o dono** ouvir o aplicativo com o Orca e com o NVDA. O guia diz que isso ainda não foi feito.
 
 **UX-06 — As mensagens de erro em três partes** · P3 · P
 - **Como.** Cada `ErroSHAN` mostrado ao usuário diz o que houve, por quê e o que fazer, com o link para a seção da
@@ -1091,6 +1098,9 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   - Uma vista que compara os métodos na mesma captura.
 - **Pronto quando.** Cada método com um teste contra um resultado conhecido e a referência no guia; o "conferir na
   norma" resolvido para cada parâmetro.
+- **Em 11/12/2026: a lista pronta, à espera das normas.** [`norm-parameters.md`](norm-parameters.md) tem os 49 parâmetros: 13 do
+  anexo de 9 a 150 kHz, 13 da CISPR 16-1-1 e 23 que o programa já usa e ninguém conferiu no texto. Nenhum método novo entrou no
+  código antes deles.
 
 **CIE-02 — A incerteza (GUM) em cada número** · P1 · G
 - **Por quê.** O doutor pergunta "± quanto?". Hoje só o Welch traz o IC de 95 % por bin.

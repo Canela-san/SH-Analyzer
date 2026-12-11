@@ -18,10 +18,11 @@ perfis de sonda. Antes eram duas hierarquias, e o que uma vista sabia chegava à
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from PySide6.QtCore import QCoreApplication
 
+from ... import idioma
 from ...dados import tipos_de_vista
 
 if TYPE_CHECKING:
@@ -72,6 +73,13 @@ class VistaBase:
 
     def incerteza_mudou(self) -> None:
         """O ± das tabelas foi ligado ou desligado (CIE-02): a vista com uma tabela própria a reescreve."""
+
+    def nomear(self, nome: str) -> None:
+        """O nome da vista para o leitor de tela: nela, no gráfico e na tabela dela (onde o foco para)."""
+        for w in (cast("QWidget", self), self.widget_da_imagem()):
+            w.setAccessibleName(nome)
+        if (tabela := getattr(self, "tabela", None)) is not None:
+            tabela.setAccessibleName(idioma.t("Tabela de {}").format(nome))
 
     def widget_da_imagem(self) -> QWidget:
         return getattr(self, "grafico", self)

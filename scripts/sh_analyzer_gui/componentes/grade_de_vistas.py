@@ -143,10 +143,10 @@ class AbasEmGrade(QWidget):
         self._barra.setObjectName("abas_das_vistas")
         self._barra.setExpanding(False)
         self._barra.setDrawBase(False)
-        self._linha_de_cima = QWidget()
-        self._linha_de_cima.setObjectName("barra_das_vistas")
-        self._linha_de_cima.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        self._topo = QHBoxLayout(self._linha_de_cima)
+        self.linha_de_cima = QWidget()
+        self.linha_de_cima.setObjectName("barra_das_vistas")
+        self.linha_de_cima.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self._topo = QHBoxLayout(self.linha_de_cima)
         self._topo.setContentsMargins(0, 0, 0, 0)
         self._topo.setSpacing(0)
         self._topo.addWidget(self._barra, 1)
@@ -160,7 +160,7 @@ class AbasEmGrade(QWidget):
         coluna = QVBoxLayout(self)
         coluna.setContentsMargins(0, 0, 0, 0)
         coluna.setSpacing(0)
-        coluna.addWidget(self._linha_de_cima)
+        coluna.addWidget(self.linha_de_cima)
         coluna.addWidget(self._miolo, 1)
         self._widgets: list[QWidget] = []
         self._disposicao = "uma"

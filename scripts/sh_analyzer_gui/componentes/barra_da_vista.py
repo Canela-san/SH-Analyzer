@@ -40,6 +40,7 @@ from ..ajuda import botao_de_ajuda
 from ..configuracao import gravar, ler_texto
 from ..tema.icones import IconeDoTema
 from ..tema.movimento import AparecerEsmaecendo
+from .acessibilidade import rotular
 
 LARGURA_MINIMA_DAS_ESCOLHAS = 200  # com menos que isso na primeira linha, as ferramentas ficam só com o ícone
 CHAVE_DOS_NOMES = "aparencia/nomes_nas_ferramentas"
@@ -291,6 +292,9 @@ class BarraDaVista(QWidget):
     # ------------------------------------------------------------------ montar
 
     def adicionar_escolha(self, widget: QWidget) -> QWidget:
+        """No fim das escolhas. Um campo logo depois de um rótulo leva o nome dele, para o leitor de tela."""
+        if self._escolhas and isinstance(antes := self._escolhas[-1], QLabel):
+            rotular(antes.text(), widget)
         self._layout.addWidget(widget)
         self._escolhas.append(widget)
         return widget

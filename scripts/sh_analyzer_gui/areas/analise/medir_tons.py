@@ -106,6 +106,7 @@ class DialogoDosTons(AparecerEsmaecendo, QDialog):
 
         self.tabela = QTableWidget(0, 4)
         self.tabela.setObjectName("tabela_dos_tons")
+        self.tabela.setAccessibleName(self.tr("Tons"))
         self.tabela.setFont(com_algarismos_tabulares(self.tabela.font()))
         self.tabela.setHorizontalHeaderLabels(
             [self.tr("frequência"), self.tr("RMS"), self.tr("nível (dB)"), self.tr("fase (°)")]

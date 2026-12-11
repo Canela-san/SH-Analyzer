@@ -73,6 +73,7 @@ class VistaDeInstrumento(VistaLigada):
         self.borda.escolhaMudou.connect(lambda i: self._mudar(borda=esp.BORDAS_DO_DISPARO[i]))
         self.nivel = CampoComUnidade("", 0.0, digitos=5)
         self.nivel.setObjectName("nivel_do_disparo")
+        self.nivel.setAccessibleName(self.tr("Nível do disparo"))
         self.nivel.setMaximumWidth(100)
         self.nivel.setToolTip(self.tr("O nível do disparo, na unidade do traço de disparo"))
         self.nivel.valorMudou.connect(lambda v: self._mudar(nivel=float(v)))

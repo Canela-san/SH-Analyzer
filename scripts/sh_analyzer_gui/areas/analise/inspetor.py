@@ -79,6 +79,7 @@ class InspetorDaFonte(RolagemVertical):
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self.setObjectName("inspetor_da_fonte")
+        self.setAccessibleName(self.tr("A captura"))
         self.fonte: FonteDoProjeto | None = None
         self.valores: dict[str, str] = {}
         aparencia().mudou.connect(self._tema_mudou)

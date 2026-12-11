@@ -200,6 +200,7 @@ class _Folha(QWidget):
     def __init__(self):
         super().__init__()
         self.setObjectName("folha_da_figura")
+        self.setAccessibleName(self.tr("A página da figura"))
         self._lupa: tuple | None = None  # o Ctrl + arrasto nos dados: (o eixo, o começo, o agora)
         self.setAcceptDrops(True)
         self._vista_em: QPointF | None = None  # a vista arrastada sobre a página, ainda no ar
@@ -928,6 +929,7 @@ class PaginaDaFigura(QWidget):
         self.folha.paginaAmpliada.connect(self.ampliar)
         self.rolagem = QScrollArea()
         self.rolagem.setObjectName("rolagem_da_pagina")
+        self.rolagem.setFocusPolicy(Qt.FocusPolicy.ClickFocus)  # o Tab para na folha, que está dentro dela
         self.rolagem.setWidgetResizable(False)
         self.rolagem.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.rolagem.viewport().installEventFilter(self)  # o Ctrl e a roda na margem: o zoom da página

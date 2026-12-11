@@ -64,6 +64,7 @@ class CartaoDeNovidades(QFrame):
         self.titulo.setObjectName("titulo_novidades")
         self.texto = QTextBrowser()
         self.texto.setObjectName("texto_novidades")
+        self.texto.setAccessibleName(self.tr("Novidades"))
         self.texto.setOpenExternalLinks(True)
         self.texto.setMaximumHeight(ALTURA_DO_TEXTO)
         self.notas = Botao(self.tr("As notas completas"), "fantasma", "link")

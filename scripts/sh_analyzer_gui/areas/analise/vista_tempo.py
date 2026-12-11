@@ -137,6 +137,7 @@ class VistaDeTempo(
         self._fluxo_da_legenda.setContentsMargins(10, 6, 10, 4)
         self.grafico = pg.GraphicsLayoutWidget()
         self.grafico.setObjectName("grafico")
+        self.grafico.setFocusPolicy(Qt.FocusPolicy.ClickFocus)  # com o Tab, o foco para na vista, e uma vez só
         self.grafico.ci.setSpacing(0)
         self.grafico.ci.setContentsMargins(0, 4, 8, 0)
         self.minimapa = Minimapa()

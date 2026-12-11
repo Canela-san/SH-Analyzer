@@ -220,6 +220,7 @@ class SecaoDasAnotacoes(_DoPainel):
         self.anotacoes: tuple[Anotacao, ...] = ()
         self.lista = QListWidget()
         self.lista.setObjectName("anotacoes_do_painel")
+        self.lista.setAccessibleName(self.tr("Anotações do painel"))
         self.lista.setMaximumHeight(96)
         self.lista.currentRowChanged.connect(lambda _i: self._mostrar_a_escolhida())
         self.por = QToolButton()

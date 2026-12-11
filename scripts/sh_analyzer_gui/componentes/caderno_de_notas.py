@@ -253,6 +253,7 @@ class EditorDeMarkdown(QPlainTextEdit):
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self.setObjectName("editor_do_caderno")
+        self.setAccessibleName(self.tr("Texto da página"))
         self.setFont(fonte_da_interface(TAMANHOS["corpo"] + 1))
         self.setTabChangesFocus(False)
         self.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
@@ -745,6 +746,7 @@ class CadernoDeNotas(QWidget):
 
         self.busca = QLineEdit()
         self.busca.setObjectName("busca_do_caderno")
+        self.busca.setAccessibleName(self.tr("Buscar nas páginas"))
         self.busca.setPlaceholderText(self.tr("Buscar nas páginas…"))
         self.busca.setClearButtonEnabled(True)
         self.busca.textChanged.connect(lambda _t: self.listar())
@@ -761,6 +763,7 @@ class CadernoDeNotas(QWidget):
         topo.addWidget(self.nova)
         self.lista = QListWidget()
         self.lista.setObjectName("paginas_do_caderno")
+        self.lista.setAccessibleName(self.tr("Páginas do caderno"))
         self.lista.currentItemChanged.connect(self._escolheu)
         self.lista.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.lista.customContextMenuRequested.connect(self._menu_da_lista)

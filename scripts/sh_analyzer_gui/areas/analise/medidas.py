@@ -214,6 +214,7 @@ class TabelaDeMedidas(QStackedWidget):
         coluna.addLayout(topo)
         self.tabela = QTableWidget(0, len(COLUNAS))
         self.tabela.setObjectName("medidas")
+        self.tabela.setAccessibleName(self.tr("Medidas"))
         self.tabela.setHorizontalHeaderLabels([self.tr(c) for c in COLUNAS])
         self.tabela.verticalHeader().hide()
         self.tabela.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)

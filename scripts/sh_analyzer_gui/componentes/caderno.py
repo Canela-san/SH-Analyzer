@@ -58,6 +58,7 @@ class ListaDoCaderno(QTextBrowser):
     def __init__(self, vazio: str = "", parent: QWidget | None = None):
         super().__init__(parent)
         self.setObjectName("lista_do_caderno")
+        self.setAccessibleName(self.tr("Diário de bancada"))
         self.setOpenLinks(False)
         self.setFrameShape(QFrame.Shape.NoFrame)
         self.vazio = vazio

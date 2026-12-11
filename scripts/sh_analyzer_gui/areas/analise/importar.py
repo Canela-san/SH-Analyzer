@@ -95,6 +95,7 @@ class DialogoDeImportacao(AparecerEsmaecendo, QDialog):
         explicacao.setObjectName("subtitulo_inspetor")
         self.arquivo = QLineEdit()
         self.arquivo.setObjectName("arquivo_importado")
+        self.arquivo.setAccessibleName(self.tr("Arquivo"))
         self.arquivo.setReadOnly(True)
         self.arquivo.setPlaceholderText(self.tr("Nenhum arquivo escolhido"))
         escolher = Botao(self.tr("Escolher…"), "secundario", "pasta")
@@ -115,6 +116,7 @@ class DialogoDeImportacao(AparecerEsmaecendo, QDialog):
         self.tempo.currentIndexChanged.connect(lambda _i: self._ler() if self._modo() == "colunas" else None)
         self.tabela_previa = QTableWidget(0, 0)
         self.tabela_previa.setObjectName("previa_do_csv")
+        self.tabela_previa.setAccessibleName(self.tr("Prévia do arquivo"))
         self.tabela_previa.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.tabela_previa.setMaximumHeight(170)
         self.tabela_previa.horizontalHeader().sectionClicked.connect(self._alternar_coluna)
@@ -139,6 +141,7 @@ class DialogoDeImportacao(AparecerEsmaecendo, QDialog):
         self.taxa.editingFinished.connect(self._conferir)
         self.canais = QTableWidget(0, 4)
         self.canais.setObjectName("canais_importados")
+        self.canais.setAccessibleName(self.tr("Canais"))
         self.canais.setHorizontalHeaderLabels(
             [self.tr("Usar"), self.tr("Canal"), self.tr("Grandeza"), self.tr("Escala (×)")]
         )

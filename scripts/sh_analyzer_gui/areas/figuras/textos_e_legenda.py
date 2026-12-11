@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -236,13 +238,17 @@ class SecaoDosTextosLivres(QWidget):
         )
         self.x, self.y = (campo_decimal("%", -20.0, 120.0, PASSO_DA_POSICAO) for _ in range(2))
         self.seta_x, self.seta_y = (campo_decimal("%", -20.0, 120.0, PASSO_DA_POSICAO) for _ in range(2))
-        for nome, campo in (
-            ("x_do_texto_livre", self.x),
-            ("y_do_texto_livre", self.y),
-            ("x_da_seta", self.seta_x),
-            ("y_da_seta", self.seta_y),
+        for nome, campo, texto in cast(  # o x e o y são também métodos do QWidget
+            "tuple[tuple[str, QDoubleSpinBox, str], ...]",
+            (
+                ("x_do_texto_livre", self.x, self.tr("Lugar do texto, x")),
+                ("y_do_texto_livre", self.y, self.tr("Lugar do texto, y")),
+                ("x_da_seta", self.seta_x, self.tr("Ponta da seta, x")),
+                ("y_da_seta", self.seta_y, self.tr("Ponta da seta, y")),
+            ),
         ):
             campo.setObjectName(nome)
+            campo.setAccessibleName(texto)
             campo.valueChanged.connect(lambda _v: self._posicao())
         self.tamanho = campo_decimal("pt", 0.0, 72.0, 0.5)
         self.tamanho.setObjectName("tamanho_do_texto_livre")

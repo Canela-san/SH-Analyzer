@@ -294,6 +294,7 @@ class Arquivos(QWidget):
 
         self.tabela = QTableWidget(0, len(COLUNAS))
         self.tabela.setObjectName("arquivos_da_placa")
+        self.tabela.setAccessibleName(traduzir("Capturas da placa"))
         self.tabela.setHorizontalHeaderLabels([traduzir(c) for c in COLUNAS])
         self.tabela.verticalHeader().hide()
         self.tabela.setShowGrid(False)

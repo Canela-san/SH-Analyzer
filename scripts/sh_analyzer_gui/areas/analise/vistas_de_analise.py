@@ -318,6 +318,7 @@ class VistaDeHistograma(VistaLigada):
         self.setObjectName("vista_histograma")
         self.colunas = QSpinBox()
         self.colunas.setObjectName("colunas_do_histograma")
+        self.colunas.setAccessibleName(self.tr("Colunas"))
         self.colunas.setRange(2, 100_000)
         self.colunas.setKeyboardTracking(False)
         self.colunas.setToolTip(
@@ -972,6 +973,8 @@ class VistaDeTransferencia(_ComSegundoTraco):
                 g.setXLink(self.graficos[0])
             self.graficos.append(g)
         self.grafico, self.grafico_fase, self.grafico_coerencia = self.graficos
+        self.grafico_fase.setAccessibleName(self.tr("A fase"))
+        self.grafico_coerencia.setAccessibleName(self.tr("A coerência"))
         self.grafico_fase.setLabel("left", self.tr("fase"), units="°")
         self.grafico_coerencia.setLabel("left", self.tr("coerência γ²"))
         self.grafico_coerencia.setLabel("bottom", self.tr("frequência"), units="Hz")

@@ -737,6 +737,25 @@ captura.
 barra diz "Na fila", e a saída mostra de quem é a captura que está na placa (o processo, o arquivo e a hora em que
 começou). O **Parar** tira a captura da fila sem gravar nada.
 
+## O teclado e o leitor de tela {#acessibilidade}
+
+**O Tab anda na ordem em que a janela se lê.** Na Análise: a barra de cima, o projeto, as abas das vistas, a vista, o painel de
+baixo, o inspetor e a barra de status. Do fim, volta ao começo, e o Shift+Tab faz o caminho inverso. Num grupo de botões de
+escolha única (Análise, Figuras, Aquisição), o Tab para uma vez só, e as setas escolhem.
+
+- **Num gráfico** com o foco: as setas andam, o + e o − aproximam e afastam, e o Esc solta o cursor ou a anotação escolhida.
+- **Ctrl+K** abre a paleta: qualquer comando pelo nome, sem o mouse.
+- **F1** abre este guia na seção do que está na tela.
+
+**Com um leitor de tela** (o Orca no Linux, o NVDA no Windows, os dois gratuitos), cada controle tem um nome: os botões só com
+ícone dizem o que fazem, os campos dizem o rótulo ("Sonda do canal 1"), e as vistas, o gráfico e a tabela dizem o nome da vista.
+O que o gráfico desenha não é lido. Os números dele estão nas tabelas (as **Medidas** e a de cada análise), que se leem célula a
+célula e se copiam com Ctrl+C.
+
+**O que foi conferido.** A cada mudança do programa, um teste passa por todas as áreas, as vistas, as seções da placa e os
+diálogos, e pergunta ao sistema o nome de cada controle em que o Tab para, o mesmo que o leitor recebe. A escuta com o Orca e com
+o NVDA, por uma pessoa, **ainda não foi feita**. Se algo for lido errado, conte num relato o controle e o que o leitor disse.
+
 ## As configurações {#configuracoes}
 
 Cada página agrupa as opções em cartões, com a explicação de cada uma ao lado; a página rola quando não cabe.

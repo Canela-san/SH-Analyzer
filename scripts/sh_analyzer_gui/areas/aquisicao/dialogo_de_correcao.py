@@ -69,6 +69,7 @@ class DialogoDeCorrecao(AparecerEsmaecendo, QDialog):
         self.ver.toggled.connect(lambda _l: self.adjustSize())
         self.campo_senha = QLineEdit()
         self.campo_senha.setObjectName("senha_do_sudo")
+        self.campo_senha.setAccessibleName(traduzir("Senha do sudo"))
         self.campo_senha.setEchoMode(QLineEdit.EchoMode.Password)
         self.campo_senha.setPlaceholderText(traduzir("a senha do sudo na placa"))
         mostrar = QAction(self.campo_senha)

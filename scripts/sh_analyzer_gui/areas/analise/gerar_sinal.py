@@ -260,6 +260,7 @@ class DialogoDoGerador(AparecerEsmaecendo, QDialog):
         self.o_que_mostrar.escolhaMudou.connect(lambda _i: self._previa())
         self.grafico = pg.PlotWidget(axisItems={"bottom": EixoDoTema("bottom"), "left": EixoDoTema("left")})
         self.grafico.setObjectName("previa_do_sinal")
+        self.grafico.setAccessibleName(self.tr("Prévia do sinal"))
         self.grafico.setMenuEnabled(False)
         self.grafico.hideButtons()
         self.grafico.setMouseEnabled(False, False)

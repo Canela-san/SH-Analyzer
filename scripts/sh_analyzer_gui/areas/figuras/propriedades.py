@@ -113,6 +113,7 @@ class PropriedadesDaFigura(QTabWidget):
         ):
             rolagem = RolagemVertical(self)
             rolagem.setObjectName(f"aba_{chave}_da_figura")
+            rolagem.setAccessibleName(nome)
             conteudo = QWidget(rolagem)
             conteudo.setObjectName("conteudo_das_propriedades")
             coluna = QVBoxLayout(conteudo)
@@ -136,6 +137,7 @@ class PropriedadesDaFigura(QTabWidget):
         self.largura.setObjectName("largura_da_figura")
         self.altura = campo_decimal("mm", fig.ALTURA_MINIMA_MM, 1189.0, 1.0)
         self.altura.setObjectName("altura_da_figura")
+        self.altura.setAccessibleName(self.tr("Altura da página"))
         self.altura.valueChanged.connect(self._altura)
         self.idioma = Segmentado([self.tr("1,5 (pt-BR)"), self.tr("1.5 (en)")])
         self.idioma.setObjectName("idioma_da_figura")
@@ -186,8 +188,12 @@ class PropriedadesDaFigura(QTabWidget):
 
         # A grade
         self.linhas, self.colunas = QSpinBox(), QSpinBox()
-        for nome, campo in (("linhas_da_grade", self.linhas), ("colunas_da_grade", self.colunas)):
+        for nome, campo, texto in (
+            ("linhas_da_grade", self.linhas, self.tr("Linhas")),
+            ("colunas_da_grade", self.colunas, self.tr("Colunas")),
+        ):
             campo.setObjectName(nome)
+            campo.setAccessibleName(texto)
             campo.setRange(1, fig.GRADE_MAXIMA)
             campo.setFixedWidth(56)
             campo.setKeyboardTracking(False)

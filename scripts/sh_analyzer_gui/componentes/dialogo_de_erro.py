@@ -74,6 +74,7 @@ class DialogoDeErro(AparecerEsmaecendo, QDialog):
         )
         self.detalhes = QPlainTextEdit()
         self.detalhes.setObjectName("detalhes_do_erro")
+        self.detalhes.setAccessibleName(self.tr("Detalhes do erro"))
         self.detalhes.setReadOnly(True)
         self.detalhes.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
         self.detalhes.setFont(fonte_mono())

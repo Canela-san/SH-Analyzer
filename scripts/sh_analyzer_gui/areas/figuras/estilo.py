@@ -92,8 +92,10 @@ class SecaoDoEstilo(QWidget):
         self.tamanhos["texto_pt"].setObjectName("texto_da_figura")
         self.linha_pt = campo_decimal("pt", *fig.ESPESSURA_PT, 0.1, casas=2)
         self.linha_pt.setObjectName("estilo_linha_pt")
+        self.linha_pt.setAccessibleName(self.tr("Espessura dos traços"))
         self.eixo_pt = campo_decimal("pt", *fig.ESPESSURA_PT, 0.1, casas=2)
         self.eixo_pt.setObjectName("estilo_eixo_pt")
+        self.eixo_pt.setAccessibleName(self.tr("Espessura dos eixos"))
         espessuras = QHBoxLayout()
         espessuras.setSpacing(6)
         for rotulo, campo, nome in (

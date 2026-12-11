@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
 )
 
 from ... import idioma
+from ...componentes.acessibilidade import rotular
 from ...componentes.basicos import CampoComUnidade
 from ...componentes.numeros import formatar_duracao, formatar_si
 from ...componentes.seletor_de_unidade import SeletorDeUnidade
@@ -74,6 +75,7 @@ class InspetorDoTraco(QScrollArea):
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self.setObjectName("inspetor_do_traco")
+        self.setAccessibleName(self.tr("O traço"))
         self.setWidgetResizable(True)
         self.setFrameShape(QFrame.Shape.NoFrame)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
@@ -283,6 +285,7 @@ class InspetorDoTraco(QScrollArea):
             r.setFont(_fonte(TAMANHOS["secundario"]))
             grade.addWidget(r, i, 0, Qt.AlignmentFlag.AlignVCenter)
             grade.addWidget(widget, i, 1)
+            rotular(nome, widget)
         coluna.addLayout(grade)
         if corpo is not None:
             coluna.addWidget(corpo)

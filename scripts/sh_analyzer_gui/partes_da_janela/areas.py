@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
 from shiboken6 import isValid
 
 from ..areas.aquisicao.textos import resumo
-from ..componentes.acessibilidade import em_pausa
+from ..componentes.acessibilidade import em_pausa, nomear_os_botoes
 from ..modelo.objetos import Vista
 from ..tema import movimento
 from .constantes import (
@@ -99,7 +99,7 @@ class AreasDaJanela:
             return
         with em_pausa():
             for area in (lambda: self.figuras, lambda: self.aquisicao):  # as propriedades montam na primeira leitura
-                area()
+                nomear_os_botoes(area())
 
     def montar_as_areas(self: JanelaPrincipal) -> None:
         """As duas áreas que faltam, uma por vez, com a janela já na tela (com ``SH_ANALYZER_AREAS_SO_NO_USO``, como

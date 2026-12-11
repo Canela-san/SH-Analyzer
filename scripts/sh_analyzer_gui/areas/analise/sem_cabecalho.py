@@ -55,6 +55,7 @@ class DialogoSemCabecalho(AparecerEsmaecendo, QDialog):
             "Hz", sugestao.taxa_total_hz if sugestao is not None else 0.0, minimo=0.0, digitos=6
         )
         self.taxa.setObjectName("taxa_total")
+        self.taxa.setAccessibleName(self.tr("Taxa total"))
         if sugestao is None:
             self.taxa.clear()
         self.taxa.setPlaceholderText(self.tr("ex.: 400k"))
@@ -69,6 +70,7 @@ class DialogoSemCabecalho(AparecerEsmaecendo, QDialog):
         )
         self.canais = QLineEdit(", ".join(str(c) for c in canais))
         self.canais.setObjectName("canais")
+        self.canais.setAccessibleName(self.tr("Canais"))
         self.canais.setPlaceholderText(self.tr("ex.: 0, 1"))
         if canais_do_arquivo is not None:
             self.canais.setReadOnly(True)

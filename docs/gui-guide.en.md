@@ -759,6 +759,25 @@ from `coletar.sh` or from another computer), the new one waits **in the queue**,
 when the other one ends. The bar says "In the queue", and the output shows whose capture is on the board (the
 process, the file and the time it started). **Stop** takes the capture out of the queue without recording anything.
 
+## The keyboard and the screen reader {#acessibilidade}
+
+**Tab follows the order in which the window reads.** In Analysis: the top bar, the project, the view tabs, the view, the bottom
+panel, the inspector and the status bar. From the end it goes back to the start, and Shift+Tab walks the other way. In a group of
+single-choice buttons (Analysis, Figures, Acquisition), Tab stops only once, and the arrow keys choose.
+
+- **In a graph** with the focus: the arrows move, + and − zoom in and out, and Esc drops the chosen cursor or annotation.
+- **Ctrl+K** opens the palette: any command by name, without the mouse.
+- **F1** opens this guide at the section of what is on the screen.
+
+**With a screen reader** (Orca on Linux, NVDA on Windows, both free), every control has a name: icon-only buttons say what they
+do, fields say their label ("Probe of channel 1"), and the views, their graph and their table say the name of the view. What the
+graph draws is not read. Its numbers are in the tables (the **Measurements** and the one of each analysis), which can be read cell
+by cell and copied with Ctrl+C.
+
+**What has been checked.** At every change of the program, a test goes through all the areas, views, board sections and dialogs,
+and asks the system for the name of each control where Tab stops, the same one the reader receives. Listening with Orca and with
+NVDA, by a person, **has not been done yet**. If something is read wrong, report the control and what the reader said.
+
 ## Settings {#configuracoes}
 
 Each page groups the options in cards, with the explanation of each one beside it; the page scrolls when it does not

@@ -69,6 +69,7 @@ class CadernoDeBancada(QFrame):
         self.erro.setVisible(False)
         self.nota = QLineEdit()
         self.nota.setObjectName("nota_do_caderno")
+        self.nota.setAccessibleName(traduzir("Nova nota"))
         self.nota.setPlaceholderText(traduzir("Escrever uma nota…"))
         self.nota.returnPressed.connect(self.anotar)
         self.onde = QLabel()

@@ -26,6 +26,7 @@ from ..areas.analise.arvore import PainelDoProjeto
 from ..areas.analise.inspetor import Inspetor
 from ..areas.analise.lista_de_anotacoes import ListaDeAnotacoes
 from ..areas.analise.medidas import TabelaDeMedidas
+from ..componentes import ordem_do_tab
 from ..componentes.avisos import ListaDeAvisos
 from ..componentes.painel import PainelComAbas, PainelQueDesliza, TituloDoPainel, TrilhoDoPainel, botao_de_icone
 from ..componentes.painel_solto import EstadoDoPainel, PainelFixavel
@@ -48,6 +49,26 @@ if TYPE_CHECKING:
 
 
 class PaineisDaJanela:
+    def focusNextPrevChild(self: JanelaPrincipal, proximo: bool) -> bool:
+        """O Tab na ordem em que a janela se lê: a barra de cima, o projeto, as abas e as vistas (ou a outra área, inteira), o
+        painel de baixo, o inspetor, o caderno e a barra de status (``componentes/ordem_do_tab.py``)."""
+        return ordem_do_tab.andar(self, self._regioes_do_tab(), proximo)
+
+    def _regioes_do_tab(self: JanelaPrincipal) -> list[QWidget | None]:
+        projeto, inspetor = self.dock_projeto, self.dock_inspetor
+        return [
+            self.barra,
+            projeto.titleBarWidget(),
+            projeto,
+            self.vistas.linha_de_cima,
+            None,  # a vista, ou a página da outra área
+            self.dock_inferior,
+            inspetor.titleBarWidget(),
+            inspetor,
+            getattr(self, "dock_caderno", None),
+            self.statusBar(),
+        ]
+
     def _criar_alfinetes(self: JanelaPrincipal) -> None:
         """O alfinete de cada painel da Análise (componentes/painel_solto.py): fixo ao lado das vistas (o padrão) ou
         solto por cima delas. O do Caderno nasce depois da área central da janela (:meth:`_criar_alfinete_do_caderno`).

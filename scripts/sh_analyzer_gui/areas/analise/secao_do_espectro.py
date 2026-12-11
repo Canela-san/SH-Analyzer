@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
 from shiboken6 import isValid
 
 from ... import idioma
+from ...componentes.acessibilidade import rotular
 from ...componentes.basicos import Botao
 from ...componentes.numeros import decimal
 from ...dados import espectros as esp
@@ -132,6 +133,7 @@ class SecaoDoEspectro(QWidget):
             texto.setFont(fonte)
             campos.addWidget(texto, linha, 0, Qt.AlignmentFlag.AlignVCenter)
             campos.addWidget(campo, linha, 1)
+            rotular(rotulo, campo)
         campos.setColumnMinimumWidth(0, largura_do_rotulo)
         campos.setColumnStretch(1, 1)
         self.cartoes = [CartaoDoPreset(p) for p in esp.PRESETS_DO_ESPECTRO]

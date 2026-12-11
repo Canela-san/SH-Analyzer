@@ -232,6 +232,7 @@ class CartaoDoMonitor(QFrame):
         rotulo_dos_processos.setFont(fonte("secundario", QFont.Weight.DemiBold))
         self.processos = QTableWidget(0, 5)
         self.processos.setObjectName("processos_da_placa")
+        self.processos.setAccessibleName(rotulo_dos_processos.text())
         self.processos.setHorizontalHeaderLabels(
             [traduzir("PID"), traduzir("Dono"), traduzir("Processador"), traduzir("Memória"), traduzir("Comando")]
         )

@@ -34,7 +34,8 @@ class ColunaDeNumero:
 
 
 class TabelaDeNumeros(QWidget):
-    """``mudou`` sai a cada célula editada e a cada linha que entra ou sai."""
+    """``mudou`` sai a cada célula editada e a cada linha que entra ou sai. ``texto_do_mais``: o botão que acrescenta uma linha
+    ("Harmônico"), que é também o nome da tabela para o leitor de tela."""
 
     mudou = Signal()
 
@@ -45,6 +46,7 @@ class TabelaDeNumeros(QWidget):
         self.colunas = colunas
         self.tabela = QTableWidget(0, len(colunas))
         self.tabela.setObjectName(nome)
+        self.tabela.setAccessibleName(texto_do_mais)
         self.tabela.setHorizontalHeaderLabels([c.titulo for c in colunas])
         self.tabela.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.tabela.verticalHeader().hide()

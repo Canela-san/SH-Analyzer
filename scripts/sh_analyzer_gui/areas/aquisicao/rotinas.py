@@ -87,6 +87,7 @@ class FormularioDaRotina(QWidget):
             linha += 3
         self.outras = QLineEdit()
         self.outras.setObjectName("outras_opcoes")
+        self.outras.setAccessibleName(traduzir("Outras opções"))
         self.outras.setPlaceholderText(traduzir("ex.: --espiras 3 (a ajuda do modo tem todas)"))
         self.outras.textChanged.connect(self.mudou)
         grade.addWidget(QLabel(traduzir("Outras opções")), linha, 0)
@@ -183,6 +184,7 @@ class Rotinas(QWidget):
 
         self.lista = QListWidget()
         self.lista.setObjectName("lista_de_rotinas")
+        self.lista.setAccessibleName(traduzir("Rotinas"))
         self.lista.setFixedWidth(LARGURA_DA_LISTA)
         for r in rt.ROTINAS:
             item = QListWidgetItem()
@@ -275,6 +277,7 @@ class Rotinas(QWidget):
         meio.addStretch(0)
         rolagem = QScrollArea()
         rolagem.setObjectName("rolagem_das_rotinas")
+        rolagem.setAccessibleName(traduzir("A rotina"))
         rolagem.setWidgetResizable(True)
         rolagem.setFrameShape(QFrame.Shape.NoFrame)
         rolagem.setWidget(centro)
