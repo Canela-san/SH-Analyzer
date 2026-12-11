@@ -37,6 +37,7 @@ Depende de: ``amostras``, ``bandas_iec``, ``cabecalho``, ``canais``, ``constante
 
 from __future__ import annotations
 
+import importlib
 import logging
 import math
 import shutil
@@ -49,7 +50,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field, fields, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -62,9 +63,7 @@ from . import compactacao as compactacao
 from . import cristas as cristas
 from . import formato_shan as shan
 from . import importacao as importacao
-from . import incerteza as incerteza
 from . import metricas_captura as metricas_captura
-from . import sinteticos as sinteticos
 from . import tons as tons
 from . import trechos_ruins as trechos_ruins
 from .amostras import carregar_amostras_bin, carregar_colunas_csv, converter_para_tensao, tensao_em_blocos
@@ -142,6 +141,21 @@ from .sinal_em_blocos import na_memoria_ou_em_blocos as na_memoria_ou_em_blocos
 from .sonda import SONDAS_DIR_PADRAO, PerfilSonda, alcance_da_correcao, carregar_perfil_sonda
 from .sonda import aplicar_correcao_sonda as aplicar_correcao_sonda  # a cadeia de transformações da interface usa
 from .trechos_ruins import Trechos
+
+if TYPE_CHECKING:
+    from . import incerteza as incerteza
+    from . import sinteticos as sinteticos
+
+_NO_PRIMEIRO_USO = ("incerteza", "sinteticos")
+
+
+def __getattr__(nome: str) -> types.ModuleType:
+    """Os módulos que nem toda conta usa: importar os dois com a fachada custava 11 ms a cada ``adc_tool``."""
+    if nome in _NO_PRIMEIRO_USO:
+        modulo = globals()[nome] = importlib.import_module(f".{nome}", __package__)
+        return modulo
+    raise AttributeError(f"module {__name__!r} has no attribute {nome!r}")
+
 
 LOGGER_DO_MOTOR = "supraharmonicos"
 
@@ -766,6 +780,8 @@ def descrever_cabecalho(
             )
         )
     if captura.hdf5 is not None and captura.hdf5.importado_de:
+        from . import sinteticos
+
         sintetico = captura.hdf5.importado_de.startswith(sinteticos.ORIGEM)  # a receita inteira vem depois do nome
         captura_secao += [("Importado de", sinteticos.ORIGEM if sintetico else captura.hdf5.importado_de)]
     elif captura.hdf5 is not None:

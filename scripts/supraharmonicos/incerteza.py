@@ -556,7 +556,7 @@ class ResultadoDoMonteCarlo:
     amostras: np.ndarray = field(repr=False, compare=False)
 
 
-Sorteio = Callable[[np.random.Generator, int], np.ndarray]
+Sorteio = Callable[["np.random.Generator", int], np.ndarray]  # entre aspas: o numpy.random só entra quando há sorteio
 
 
 def retangular(semilargura: float, centro: float = 0.0) -> Sorteio:
