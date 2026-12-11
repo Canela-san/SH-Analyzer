@@ -52,6 +52,12 @@ jobs:
           }
           winget --version
           winget settings --enable LocalManifestFiles
+          # Um .exe baixado e sem assinatura abre o "Arquivo aberto - Aviso de segurança", que espera um clique (na v1.4.3, a
+          # instalação ficou parada até o prazo do job). Só o manifesto local passa por ele, e o teste do winget-pkgs da
+          # Microsoft (Tools/SandboxTest.ps1) o desliga do mesmo jeito.
+          $politica = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\Associations"
+          New-Item -Path $politica -Force | Out-Null
+          New-ItemProperty -Path $politica -Name ModRiskFileTypes -Type String -Value ".exe" -Force | Out-Null
 
       - name: Validar
         shell: pwsh
@@ -60,6 +66,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - name: Instalar e remover
+        timeout-minutes: 10
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -76,6 +83,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "o winget uninstall saiu com $LASTEXITCODE" }
           foreach ($i in 1..60) { if (-not (Test-Path $exe)) { break }; Start-Sleep 2 }
           if (Test-Path $exe) { throw "o aplicativo ficou instalado" }
+
+      - name: O que ficou aberto
+        if: failure() || cancelled()
+        shell: pwsh
+        run: Get-Process | Where-Object MainWindowTitle | Format-Table Id, ProcessName, MainWindowTitle -AutoSize
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
