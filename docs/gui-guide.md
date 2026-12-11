@@ -82,6 +82,21 @@ deixa marcar as colunas de valores (clique no título) e a de tempo, ou dizer a 
 fica ao lado do arquivo (`nome.importado.h5`) e funciona como qualquer outra: espectro, bandas, qualidade, figuras.
 Os valores são guardados em 16 bits, com o pico a 80 % do fundo de escala (o erro fica ~96 dB abaixo do pico).
 
+## Gerar um sinal {#gerar-sinal}
+
+"Gerar um sinal…" (no menu do projeto e na paleta) cria uma rede com **valores conhecidos**, para conferir um método de
+análise ou para ensinar. Comece por um modelo pronto e mude o que quiser; a onda e o espectro ao lado se refazem:
+
+- **Harmônicos**: a ordem, a porcentagem da fundamental e a fase.
+- **Tons**: a frequência e o valor RMS. "Varre até" faz a frequência andar em linha reta até outra no fim do sinal; as
+  colunas AM modulam a amplitude.
+- **Ruído**: o ruído branco e as bandas de ruído, cada um com o seu valor RMS. A mesma semente dá sempre o mesmo ruído.
+- **Eventos**: os afundamentos, as elevações (acima de 100 %), as interrupções (0 %) e os transitórios oscilatórios.
+- **Conversor**: passa o sinal pelo ADS8688 da placa, com o ruído do datasheet, a saturação no fim da faixa e os 16 bits.
+
+O sinal é gravado em `sinteticos/`, na pasta dos dados, e abre como qualquer captura. A receita inteira fica no arquivo. Em
+Python, o mesmo gerador está em `supraharmonicos.sinteticos`.
+
 ## O projeto {#projeto}
 
 O painel do **Projeto** lista as fontes (as capturas abertas, com os canais) e as vistas. Arraste um canal para uma

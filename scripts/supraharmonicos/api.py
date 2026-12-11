@@ -32,7 +32,7 @@ a correção de sonda (``aplicar_correcao_sonda``) e a carga de um perfil escolh
 
 Depende de: ``amostras``, ``bandas_iec``, ``cabecalho``, ``canais``, ``constantes``, ``contexto``, ``erros``,
 ``espectro``, ``filtros``, ``fundamental``, ``harmonicos``, ``hdf5``, ``incerteza``, ``metricas_captura``, ``recorte``,
-``sinal_em_blocos``, ``sonda``.
+``sinal_em_blocos``, ``sinteticos``, ``sonda``.
 """
 
 from __future__ import annotations
@@ -61,6 +61,7 @@ from . import formato_shan as shan
 from . import importacao as importacao
 from . import incerteza as incerteza
 from . import metricas_captura as metricas_captura
+from . import sinteticos as sinteticos
 from . import trechos_ruins as trechos_ruins
 from .amostras import carregar_amostras_bin, carregar_colunas_csv, converter_para_tensao, tensao_em_blocos
 from .bandas_iec import (
@@ -737,7 +738,8 @@ def descrever_cabecalho(
             )
         )
     if captura.hdf5 is not None and captura.hdf5.importado_de:
-        captura_secao += [("Importado de", captura.hdf5.importado_de)]
+        sintetico = captura.hdf5.importado_de.startswith(sinteticos.ORIGEM)  # a receita inteira vem depois do nome
+        captura_secao += [("Importado de", sinteticos.ORIGEM if sintetico else captura.hdf5.importado_de)]
     elif captura.hdf5 is not None:
         inicio, fim = captura.hdf5.trecho
         captura_secao += [

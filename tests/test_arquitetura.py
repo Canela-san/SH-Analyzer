@@ -64,8 +64,10 @@ CAMADAS = {
     "importacao": 3,
     "recorte": 3,
     "incerteza": 3,
-    # 4 -- "api": a fachada sem argparse que a interface gráfica usa (acima da aplicação: ela expõe o aliasing)
-    "api": 4,
+    # 4 -- o gerador de sinais, em cima da importação e da incerteza
+    "sinteticos": 4,
+    # 5 -- "api": a fachada sem argparse que a interface gráfica usa (acima da aplicação: ela expõe o aliasing)
+    "api": 5,
     "escrita_perfil": 4,
     "cli_adc_tool": 4,
     "cli_medir_captura": 4,
@@ -76,12 +78,12 @@ CAMADAS = {
     "cli_gerar_perfil": 5,
     "analise_razao": 5,
     "cli_medir_shunt": 5,
-    "validacao": 5,
     # 6 -- o medir_fase.py (o modo de dois canais mora no analise_razao)
     "cli_medir_fase": 6,
-    "cli_validar": 6,
-    # 7 -- a porta de entrada (adc_tool.py SUBCOMANDO): escolhe a CLI e a importa só quando pedida
-    "cli_principal": 7,
+    "validacao": 6,
+    "cli_validar": 7,
+    # 8 -- a porta de entrada (adc_tool.py SUBCOMANDO): escolhe a CLI e a importa só quando pedida
+    "cli_principal": 8,
 }
 MODULOS_CLI = {
     "cli_adc_tool",

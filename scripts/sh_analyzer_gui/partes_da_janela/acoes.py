@@ -247,6 +247,14 @@ class AcoesDaJanela:
             dica=self.tr("Um registro de osciloscópio, um CSV qualquer, um WAV ou um COMTRADE como captura do projeto"),
         ).triggered.connect(lambda: self.importar_dados())
         self._acao(
+            "gerar_sinal",
+            self.tr("Gerar um sinal…"),
+            icone="pulso",
+            dica=self.tr(
+                "Uma rede com harmônicos, tons, ruído e eventos de valor conhecido, para conferir um método ou ensinar"
+            ),
+        ).triggered.connect(lambda: self.gerar_sinal())
+        self._acao(
             "novo_projeto", self.tr("Novo projeto"), atalho=QKeySequence.StandardKey.New, icone="arquivo"
         ).triggered.connect(controle.novo)
         self._acao("abrir_projeto", self.tr("Abrir projeto…"), atalho="Ctrl+Shift+O", icone="pasta").triggered.connect(

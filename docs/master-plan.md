@@ -1153,6 +1153,12 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   - o ruído;
   - os eventos (afundamentos, transitórios);
   - a quantização no perfil do ADC.
+- **Feito em 10/12/2026.** `supraharmonicos/sinteticos.py`: o sinal é uma receita (a rede, os tons com AM e varredura, as
+  bandas de ruído, o ruído branco, os afundamentos e os transitórios), e cada trecho dá as mesmas amostras do sinal inteiro;
+  60 s a 400 kS/s saem em 7 s com a memória de um bloco. O conversor opcional soma o ruído do datasheet, satura e arredonda.
+  Na interface, "Gerar um sinal…", com 6 modelos prontos e a prévia da onda e do espectro (a tela abre em 0,1 s). Os testes
+  medem cada componente pela `api`. O `capturas_sinteticas.py` fica nos testes: ele monta os cabeçalhos da placa, versão a
+  versão, e não o sinal.
 
   Ele grava um `.bin` com a marca "sintético" no cabeçalho, para nunca ser confundido com uma medida.
 - **Pronto quando.** Um sinal gerado e medido devolve os parâmetros pedidos dentro da incerteza (CIE-02).

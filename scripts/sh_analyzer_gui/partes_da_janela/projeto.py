@@ -87,6 +87,7 @@ class ProjetoDaJanela:
         menu.addAction(self.acoes["novo_projeto"])
         menu.addAction(self.acoes["abrir_projeto"])
         menu.addAction(self.acoes["importar"])
+        menu.addAction(self.acoes["gerar_sinal"])
         menu.addAction(self.acoes["relatorio"])
         menu.addAction(self.acoes["lote"])
         self.menu_recentes = menu.addMenu(self.tr("Abrir recente"))
@@ -135,6 +136,18 @@ class ProjetoDaJanela:
         if caminho is not None:
             dialogo.carregar(Path(caminho))
         self.dialogo_de_importacao = dialogo
+        return dialogo
+
+    def gerar_sinal(self: JanelaPrincipal):
+        """O diálogo do gerador de sinais (CIE-07; não bloqueia a janela); o sinal gravado entra no projeto."""
+        from ..areas.analise.gerar_sinal import DialogoDoGerador
+
+        self.mostrar_area(AREA_ANALISE)
+        dialogo = DialogoDoGerador(self.tarefas, preferencias.pasta("dados"), self)
+        dialogo.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialogo.geradoPronto.connect(lambda destino: self.controle.abrir_capturas([destino]))
+        dialogo.show()
+        self.dialogo_do_gerador = dialogo
         return dialogo
 
     def analise_em_lote(self: JanelaPrincipal, pasta: Path | None = None):

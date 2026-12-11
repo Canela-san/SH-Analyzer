@@ -82,6 +82,22 @@ current) and its scale (the ratio of a probe, the full scale of a WAV). The impo
 (`name.importado.h5`) and works like any other: spectrum, bands, quality, figures. The values are stored in 16 bits,
 with the peak at 80 % of full scale (the error stays ~96 dB below the peak).
 
+## Generate a signal {#gerar-sinal}
+
+"Generate a signal…" (in the project menu and in the palette) creates a mains with **known values**, to check an analysis
+method or to teach. Start from a ready template and change what you want; the waveform and the spectrum beside it follow:
+
+- **Harmonics**: the order, the percentage of the fundamental and the phase.
+- **Tones**: the frequency and the RMS value. "Sweeps to" moves the frequency in a straight line to another one at the end of
+  the signal; the AM columns modulate the amplitude.
+- **Noise**: the white noise and the noise bands, each with its RMS value. The same seed always gives the same noise.
+- **Events**: dips, swells (above 100 %), interruptions (0 %) and oscillatory transients.
+- **Converter**: passes the signal through the board's ADS8688, with the datasheet noise, saturation at the end of the range
+  and 16 bits.
+
+The signal is saved in `sinteticos/`, in the data folder, and opens like any capture. The whole recipe stays in the file. In
+Python, the same generator is in `supraharmonicos.sinteticos`.
+
 ## The project {#projeto}
 
 The **Project** panel lists the sources (the open captures, with their channels) and the views. Drag a channel onto a
