@@ -19,15 +19,8 @@ from ..fundamental import cruzamentos_da_fundamental, recortar_ciclos_inteiros
 from ..harmonicos import TabelaHarmonicos, calcular_harmonicos
 from ..trechos_ruins import Trechos
 from ._avisos import Aviso, capturar_avisos
-from ._comum import (
-    FREQ_MAX_FUNDAMENTAL,
-    FREQ_MIN_FUNDAMENTAL,
-    Cancelar,
-    Progresso,
-    _sinal_float,
-    _validar_fundamental,
-    _validar_taxa,
-)
+from ..constantes import FREQ_MAX_FUNDAMENTAL, FREQ_MIN_FUNDAMENTAL
+from ._comum import Cancelar, Progresso, _sinal_float, _validar_fundamental, _validar_taxa
 
 ORDEM_MAXIMA_IEC = 40  # a IEC 61000-4-7 define o THD até a ordem 40
 

@@ -123,7 +123,7 @@ def test_as_estatisticas_com_cadeia_e_o_histograma_fino(captura, monkeypatch):
     assert exato.estatisticas.percentis_exatos and not exato.histograma.codigos
     assert exato.estatisticas.media == pytest.approx(0, abs=1e-9)
     assert np.array_equal(exato.histograma.contagens, np.histogram(x, 64, (x.min(), x.max()))[0])
-    monkeypatch.setattr(an, "LIMITE_EXATO", 1000)  # o caminho das capturas longas
+    monkeypatch.setattr(api.estatisticas, "LIMITE_EXATO", 1000)  # o caminho das capturas longas
     monkeypatch.setattr(an, "BLOCO", 30_000)
     fino = an.histograma_e_estatisticas(t, 64).estatisticas
     assert not fino.percentis_exatos and fino.resolucao_dos_percentis > 0
@@ -137,6 +137,6 @@ def test_o_xy_vira_densidade_com_muitas_amostras(monkeypatch):
     i = 10 * math.sqrt(2) * np.sin(W * T - 0.5)
     r = an.xy(v, i, FS)
     assert r.densidade is None and len(r.x) == len(T) and r.potencia is not None
-    monkeypatch.setattr(an, "MAXIMO_DE_PONTOS_DO_XY", 1000)
+    monkeypatch.setattr(api.potencia, "MAXIMO_DE_PONTOS_DO_XY", 1000)
     r = an.xy(v, i, FS)
-    assert r.x is None and r.densidade.shape == (an.COLUNAS_DA_DENSIDADE,) * 2 and r.densidade.sum() == len(T)
+    assert r.x is None and r.densidade.shape == (api.potencia.COLUNAS_DA_DENSIDADE,) * 2 and r.densidade.sum() == len(T)

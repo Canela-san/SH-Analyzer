@@ -33,9 +33,10 @@ a correção de sonda (``aplicar_correcao_sonda``) e a carga de um perfil escolh
 **Os módulos deste pacote** (EST-06) têm o nome com ``_``: cada um guarda uma parte, e tudo se usa por aqui
 (``from supraharmonicos import api``). O ``__all__`` é a lista do que é público: um nome fora dele pode mudar.
 
-Depende de: ``amostras``, ``bandas_iec``, ``cabecalho``, ``canais``, ``constantes``, ``contexto``, ``erros``,
-``espectro``, ``filtros``, ``fundamental``, ``harmonicos``, ``hdf5``, ``incerteza``, ``metricas_captura``, ``recorte``,
-``campanhas``, ``cristas``, ``sinal_em_blocos``, ``sinteticos``, ``sonda``, ``tons``.
+Depende de: ``amostras``, ``bancada``, ``bandas_iec``, ``cabecalho``, ``canais``, ``constantes``, ``contexto``, ``erros``,
+``disparo``, ``espectro``, ``estatisticas``, ``eventos``, ``filtros``, ``fundamental``, ``harmonicos``, ``hdf5``, ``incerteza``, ``metricas_captura``, ``recorte``,
+``campanhas``, ``cristas``, ``sinal_em_blocos``, ``sinteticos``, ``sonda``, ``tons``,
+``potencia``, ``qualidade``, ``transferencia``.
 """
 
 from __future__ import annotations
@@ -89,7 +90,8 @@ from ._captura import (
     sinal_do_canal,
     sinal_do_canal_em_blocos,
 )
-from ._comum import FREQ_MAX_FUNDAMENTAL, FREQ_MIN_FUNDAMENTAL, Cancelar, Progresso
+from ..constantes import FREQ_MAX_FUNDAMENTAL, FREQ_MIN_FUNDAMENTAL
+from ._comum import Cancelar, Progresso
 from ._correcoes import CorrecaoDoCanal, Correcoes, corrigir_captura, o_que_muda, o_que_se_corrige
 from ._descricao import cabecalho_em_dict, descrever_cabecalho, instante_da_primeira_amostra
 from ._espectro import (
@@ -118,7 +120,7 @@ from ._recorte import PlanoDoRecorte, cabecalho_para_hdf5, exportar_captura_hdf5
 from ._tons import METODOS_DOS_TONS, ParametrosDosTons, TonsMedidos, medir_tons
 
 if TYPE_CHECKING:
-    from .. import incerteza, sinteticos
+    from .. import bancada, disparo, estatisticas, eventos, incerteza, potencia, qualidade, sinteticos, transferencia
 
 __all__ = [
     "Aviso",
@@ -183,6 +185,7 @@ __all__ = [
     "aliasing",
     "aplicar_correcao_sonda",
     "aquecer",
+    "bancada",
     "bandas_iec",
     "cabecalho_em_dict",
     "cabecalho_para_hdf5",
@@ -198,8 +201,11 @@ __all__ = [
     "cristas",
     "cruzamentos_da_fundamental",
     "descrever_cabecalho",
+    "disparo",
     "espectro",
     "espectrograma",
+    "estatisticas",
+    "eventos",
     "exportar_captura_hdf5",
     "faixa_util_hz",
     "filtrar",
@@ -220,7 +226,9 @@ __all__ = [
     "obter_janela",
     "picos",
     "planejar_recorte",
+    "potencia",
     "projetar_filtro",
+    "qualidade",
     "quantos_tapers",
     "recortar_captura",
     "seguir_crista",
@@ -230,15 +238,26 @@ __all__ = [
     "sinteticos",
     "tamanho_segmento_welch",
     "tons",
+    "transferencia",
     "trechos_ruins",
     "validar_filtro",
 ]
 
-_NO_PRIMEIRO_USO = ("incerteza", "sinteticos")
+_NO_PRIMEIRO_USO = (
+    "bancada",
+    "disparo",
+    "estatisticas",
+    "eventos",
+    "incerteza",
+    "potencia",
+    "qualidade",
+    "sinteticos",
+    "transferencia",
+)
 
 
 def __getattr__(nome: str) -> types.ModuleType:
-    """Os módulos que nem toda conta usa: importar os dois com a fachada custava 11 ms a cada ``adc_tool``."""
+    """Os módulos que nem toda conta usa: importar só dois deles com a fachada custava 11 ms a cada ``adc_tool``."""
     if nome in _NO_PRIMEIRO_USO:
         modulo = globals()[nome] = importlib.import_module(f"..{nome}", __package__)
         return modulo

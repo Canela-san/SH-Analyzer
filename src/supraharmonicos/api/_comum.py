@@ -10,8 +10,6 @@ import numpy as np
 from ..erros import ErroSHAN
 from ..sinal_em_blocos import Sinal, SinalEmBlocos
 
-FREQ_MIN_FUNDAMENTAL = 45.0  # a busca da fundamental do adc_tool (--freq-min, --freq-max)
-FREQ_MAX_FUNDAMENTAL = 65.0
 Progresso = Callable[[float], None]
 Cancelar = Callable[[], bool]
 

@@ -46,7 +46,12 @@ CAMADAS = {
     "bandas_iec": 1,
     "fase_quadrada": 1,
     "perfil_complexo": 1,
+    "estatisticas": 1,
+    "disparo": 1,
     # 2 -- composições de camada 1
+    "qualidade": 2,
+    "potencia": 2,
+    "transferencia": 2,
     "espectro": 2,
     "conversao": 2,
     "hdf5": 2,
@@ -59,6 +64,8 @@ CAMADAS = {
     "saida_continua": 2,
     "conferencia": 2,
     # 3 -- aplicação
+    "eventos": 3,
+    "bancada": 3,
     "calibracao_sonda": 3,
     "modos": 3,
     "aliasing": 3,

@@ -139,7 +139,7 @@ def calcular_captura(
     limite_s: float | None = None,
     sondas_dir: Path | None = None,
     campanhas: Campanhas | None = None,
-    numero: Callable[[float, int], str] = q._numero,
+    numero: Callable[[float, int], str] = api.eventos.numero_simples,
     progresso: Callable[[float], None] | None = None,
     cancelado: Callable[[], bool] | None = None,
 ) -> list[LinhaDoLote]:

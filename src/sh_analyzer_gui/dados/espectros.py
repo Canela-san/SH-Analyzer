@@ -820,7 +820,7 @@ class OpcoesDosEventos(_OpcoesComDicionario):
         _booleano(self.supraharmonicos, "supraharmônicos")
 
 
-INDICES_DE_QUALIDADE = ("frequencia", "rms", "thd", "fator_k", "crista", "forma", "supra_2_9k", "supra_9_150k")
+INDICES_DE_QUALIDADE = api.qualidade.INDICES
 """Os índices da vista de qualidade (``dados/qualidade.py``), na ordem do seletor."""
 
 

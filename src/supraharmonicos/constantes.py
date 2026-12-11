@@ -111,3 +111,7 @@ RESOLUCAO_WELCH_PADRAO = 200.0
 SOBREPOSICAO_WELCH_PADRAO = 0.5
 DISTANCIA_MINIMA_PICOS_PADRAO = 100.0
 TAMANHO_LOTE_WELCH_PADRAO = 2048
+
+FREQ_MIN_FUNDAMENTAL = 45.0
+FREQ_MAX_FUNDAMENTAL = 65.0
+"""Onde se procura a fundamental da rede (50 ou 60 Hz), em Hz: o --freq-min e o --freq-max do adc_tool."""

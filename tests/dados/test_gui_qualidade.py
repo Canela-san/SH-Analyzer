@@ -95,7 +95,7 @@ def test_a_fundamental_do_pedaco_anterior_nao_muda_os_instantes(rede, monkeypatc
         pedidas.append(freq_estimada)
         return original(x, taxa, fmin, fmax)
 
-    monkeypatch.setattr(q.api, "cruzamentos_da_fundamental", sem_a_anterior)
+    monkeypatch.setattr(q.api.qualidade, "cruzamentos_da_fundamental", sem_a_anterior)
     lento = q.indices(trecho(rede), pedaco=50_000)
     assert sum(p is not None for p in pedidas) >= len(pedidas) - 1 > 0  # só o primeiro pedaço estima
     np.testing.assert_allclose(rapido.inicios_s, lento.inicios_s, rtol=0, atol=1e-9)
@@ -187,7 +187,9 @@ def test_a_transferencia_em_pedacos_e_a_do_scipy():
     _, pxx = scipy.signal.welch(x, fs=FS, nperseg=200, noverlap=100)
     _, pxy = scipy.signal.csd(x, y, fs=FS, nperseg=200, noverlap=100)
     assert np.allclose(r.pxx, pxx, rtol=1e-10) and np.allclose(r.pxy, pxy, rtol=1e-10, atol=1e-18)
-    pedacos = q._transferencia(lambda i, j: x[i:j], lambda i, j: y[i:j], len(x), FS, 1_000.0, pedaco=1_000)
+    pedacos = api.transferencia.transferencia_lida(
+        lambda i, j: x[i:j], lambda i, j: y[i:j], len(x), FS, 1_000.0, pedaco=1_000
+    )
     assert pedacos.medias == r.medias == 299
     assert np.allclose(pedacos.pxy, r.pxy, rtol=1e-12, atol=1e-20) and np.allclose(pedacos.pyy, r.pyy, rtol=1e-12)
 
@@ -248,7 +250,7 @@ def test_as_janelas_marcadas_pelos_eventos_de_tensao(tmp_path):
 def test_o_rms_de_meio_ciclo_vetorizado():
     x = np.sin(2 * np.pi * np.arange(1000) / 100)
     cruz = np.arange(0, 1000, 100, dtype=float)
-    fins, valores = q._rms_de_meio_ciclo(x, cruz)
+    fins, valores = api.qualidade.rms_de_meio_ciclo(x, cruz)
     assert len(fins) == len(valores) == 2 * len(cruz) - 3
     assert np.allclose(valores, 1 / math.sqrt(2), rtol=1e-6)
 
