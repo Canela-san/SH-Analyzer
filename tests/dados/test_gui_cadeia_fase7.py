@@ -7,7 +7,7 @@ import math
 import numpy as np
 import pytest
 from scipy.signal import hilbert
-from sh_analyzer_gui.dados import expressao as ex
+from supraharmonicos import expressao as ex
 from sh_analyzer_gui.dados.cadeia import (
     Cadeia,
     ContextoDaCadeia,

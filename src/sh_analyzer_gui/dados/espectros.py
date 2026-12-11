@@ -64,8 +64,8 @@ LIMITE_DA_FFT = 1 << 24
 """A FFT de um segmento só vai inteira para a memória: até 16 M amostras (~6 GB menos que uma hora de captura)."""
 LIMITE_DA_CADEIA = 1 << 23
 """Até 8 M amostras, o trecho de um traço com cadeia é transformado na hora, em ``float64``; acima, a materialização."""
-ACIMA_DO_PISO_DB = 20.0
-PROEMINENCIA_DOS_PICOS_DB = 10.0
+ACIMA_DO_PISO_DB = api.ACIMA_DO_PISO_DB
+PROEMINENCIA_DOS_PICOS_DB = api.PROEMINENCIA_DOS_PICOS_DB
 CORTE_DOS_PICOS = api.CORTE_SUPRAHARMONICOS_PADRAO
 
 
@@ -402,17 +402,7 @@ def marcas(espectro: api.Espectro, n_picos: int, harmonicos: bool, ordem_maxima:
     a FFT sincronizada, os harmônicos de f₁ até ``ordem_maxima`` abaixo da Nyquist."""
     nyquist = espectro.taxa_hz / 2.0
     piso = espectro.piso(CORTE_DOS_PICOS) if nyquist > CORTE_DOS_PICOS else espectro.piso(0.0)
-    achados: tuple[api.Pico, ...] = ()
-    if n_picos and math.isfinite(piso) and nyquist > CORTE_DOS_PICOS:
-        # No zoom, os tons separados são os que o trecho separa, por perto que estejam.
-        perto = 3 * espectro.taxa_hz / espectro.n_amostras if espectro.parametros.metodo == "zoom" else None
-        achados = api.picos(
-            espectro,
-            piso + ACIMA_DO_PISO_DB,
-            maximo=n_picos,
-            proeminencia_db=PROEMINENCIA_DOS_PICOS_DB,
-            **({} if perto is None else {"distancia_minima_hz": perto}),
-        )
+    achados = api.picos_principais(espectro, n_picos)
     f0 = espectro.f0_hz
     frequencias = tuple(h * f0 for h in range(2, ordem_maxima + 1) if h * f0 < nyquist) if harmonicos and f0 else ()
     return Marcas(achados, piso, frequencias)

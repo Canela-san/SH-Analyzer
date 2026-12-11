@@ -90,6 +90,38 @@ def sinal_de_disparo(x: np.ndarray, taxa_hz: float, corte_hz: float = 0.0) -> np
     return scipy.signal.sosfiltfilt(sos, x)
 
 
+AMOSTRAS_DA_ESCALA = 1 << 20
+"""O começo do trecho que escolhe a histerese e o tempo por divisão automáticos."""
+DIVISOES_DE_TEMPO = 10
+HISTERESE_AUTOMATICA = 0.02
+"""A histerese automática, da faixa do sinal de disparo."""
+
+
+def ajuste_automatico(
+    sinal: Sinal,
+    taxa_hz: float,
+    nivel: float = 0.0,
+    borda: str = "subindo",
+    *,
+    histerese: float = 0.0,
+    tempo_por_divisao: float = 0.0,
+    posicao: float = 0.1,
+    rejeitar_af_hz: float = 0.0,
+) -> tuple[float, float, float]:
+    """``(histerese, antes_s, depois_s)`` do disparo num trecho: a histerese pedida ou 2 % da faixa dele, e a janela das dez
+    divisões (a pedida, ou dois ciclos na tela) com o disparo na ``posicao`` (a fração antes dele)."""
+    amostra = sinal_de_disparo(sinal[: min(len(sinal), AMOSTRAS_DA_ESCALA)], taxa_hz, rejeitar_af_hz)
+    if len(amostra) < 4:
+        raise ErroSHAN("o trecho é curto demais para o Instrumento")
+    histerese = histerese or HISTERESE_AUTOMATICA * float(np.ptp(amostra))
+    if not tempo_por_divisao > 0:
+        primeiros = disparos(amostra, nivel, borda, histerese)
+        periodo = float(np.median(np.diff(primeiros))) if len(primeiros) > 2 else len(amostra) / 2
+        tempo_por_divisao = passo_125(2 * periodo / taxa_hz / DIVISOES_DE_TEMPO)
+    largura = DIVISOES_DE_TEMPO * tempo_por_divisao
+    return histerese, posicao * largura, (1 - posicao) * largura
+
+
 @dataclass(frozen=True)
 class Disparo:
     """Os disparos de um trecho: os instantes (em amostras do canal de disparo, desde o começo da captura) e o

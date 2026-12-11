@@ -1,0 +1,36 @@
+# Uma receita do lote: rode com  uv run scripts/adc_tool.py lote examples/batch-recipe.toml
+# As análises que existem e os parâmetros de cada uma:  uv run scripts/adc_tool.py lote --listar
+
+[entrada]
+capturas = ["capturas/*.bin"]   # relativas a esta pasta; aceita vários padrões, e também .h5 e .csv
+canais = [0, 1]                 # sem esta linha, todos os canais
+de_s = 0.0
+ate_s = 10.0                    # sem esta linha, até o fim
+# sondas = "../scripts/sondas"  # os perfis das sondas, se não forem os do programa
+# As mesmas etapas da cadeia de um traço, na ordem em que são aplicadas:
+etapas = [{ tipo = "correcao_sonda" }]
+
+[saida]
+pasta = "resultados"
+tabelas = true                  # um CSV por análise com uma tabela, além do resumo.csv
+separador = ";"                 # para abrir numa planilha em português
+decimal = ","
+
+[[analise]]
+tipo = "qualidade"              # a frequência, o RMS, o THD e os supraharmônicos, em janelas de 10/12 ciclos
+
+[[analise]]
+tipo = "bandas"                 # as bandas de 200 Hz da IEC 61000-4-7
+freq_min = 2000.0
+
+[[analise]]
+tipo = "espectro"
+nome = "espectro fino"          # o nome no resumo e nos arquivos
+metodo = "welch"
+resolucao_hz = 50.0
+picos = 3
+
+[[analise]]
+tipo = "xy"                     # a potência: a tensão no canal 0, a corrente no 1
+canais = [0]
+segundo = 1

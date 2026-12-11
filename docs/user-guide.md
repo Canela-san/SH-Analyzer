@@ -418,6 +418,7 @@ A ferramenta tem três modos: **plotagem** (padrão), **conversão** `.bin` ↔ 
 | `adc_tool.py medir ...` | As métricas de bancada (o mesmo que `medir_captura.py`) |
 | `adc_tool.py perfil ...` | O perfil de uma sonda (o mesmo que `gerar_perfil_sonda.py`) |
 | `adc_tool.py compactar ...` | O arquivamento sem perdas (o mesmo que `compactar_amostras.py`) |
+| `adc_tool.py lote receita.toml` | As mesmas análises em várias capturas, por uma receita (veja [O lote por uma receita](#o-lote-por-uma-receita)) |
 | `adc_tool.py aliasing A.bin B.bin` | Separa componentes reais de imagens de aliasing com duas capturas do mesmo sinal em taxas diferentes (veja [Real ou imagem?](#real-ou-imagem-adc_toolpy-aliasing)) |
 
 Os scripts separados continuam funcionando, e os comandos do roteiro de laboratório não mudam. Cada comando carrega só as bibliotecas que usa: o `--help` e o `info` não carregam o SciPy nem o matplotlib, e a análise sem gráfico não carrega o matplotlib.
@@ -566,6 +567,56 @@ Diferenças que restam em relação às normas, a declarar num trabalho: a borda
 Com `-o grafico.png`, as figuras extras saem ao lado: `grafico_espectrograma.png` e `grafico_bandas_iec.png`.
 
 ---
+
+### O lote por uma receita
+
+Uma **receita** é um arquivo de texto (TOML) que diz quais capturas, o que fazer com o sinal e quais análises. As contas são as
+mesmas da interface e da `supraharmonicos.api`: um teste confere, para cada tipo de vista, que as três dão o mesmo número.
+
+```bash
+uv run scripts/adc_tool.py lote minha-receita.toml
+```
+
+```toml
+[entrada]
+capturas = ["2026-12-*/*.bin"]   # relativas à pasta da receita
+canais = [0, 1]                  # sem esta linha, todos
+de_s = 0.0
+ate_s = 10.0
+etapas = [{ tipo = "correcao_sonda" }]
+
+[[analise]]
+tipo = "qualidade"
+
+[[analise]]
+tipo = "espectro"
+nome = "espectro fino"
+resolucao_hz = 50.0
+```
+
+A pasta `resultados`, ao lado da receita, recebe:
+
+- o **`resumo.csv`**, com uma linha por captura, canal, análise e medida (o valor e a unidade);
+- **uma tabela por análise** que tem uma: o espectro inteiro, cada janela da qualidade, a lista dos eventos;
+- a **`receita.toml`** usada, com a versão do programa, para repetir a conta depois.
+
+Uma captura ilegível ou uma análise que não dá vira uma linha com o erro, e o lote continua.
+
+| Campo | O que faz |
+|---|---|
+| `capturas` | os arquivos (`.bin`, `.csv` ou `.h5`), com `*` e `**` |
+| `canais`, `de_s`, `ate_s` | os canais e o trecho, em segundos |
+| `etapas` | a cadeia do traço, na ordem: `correcao_sonda`, `filtro`, `remover_dc`, `derivar`, `integrar`, `rms_movel`, `envoltoria`, `frequencia_instantanea`, `expressao` |
+| `ignorar_s` | os trechos ruins, como `[[1.2, 1.5]]` |
+| `sondas` | a pasta dos perfis das sondas, se não for a do programa |
+| `[saida]` | `pasta`, `tabelas` (`true` ou `false`), `separador` e `decimal` (`";"` e `","` para uma planilha em português) |
+| `[[analise]]` | o `tipo`, um `nome` livre, os `canais` só dela, o `segundo` canal (no `xy` e na `transferencia`) e os parâmetros |
+
+`adc_tool.py lote --listar` mostra as análises e os parâmetros de cada uma, com os padrões. Um exemplo completo está em
+[`examples/batch-recipe.toml`](../examples/batch-recipe.toml).
+
+Com `--extensoes PASTA`, o lote carrega também as análises escritas por você ou por outras pessoas
+([como escrever uma](gui-guide.md#extensoes)). Esse código roda com as suas permissões: use só o que você confia.
 
 ## Sondas de corrente: calibração e correção
 

@@ -25,20 +25,18 @@ from ...componentes.basicos import CampoComUnidade, Segmentado
 from ...componentes.numeros import formatar_si
 from ...dados import espectros as esp
 from ...dados import instrumento as ins
-from ...dados.qualidade import ler
+from ...dados.qualidade import sinal_do_trecho
 from ...graficos.faixa import EixoDoTema
 from ...tema.aplicar import aparencia
 from ...tema.tokens import cor_do_traco
 from .vistas_de_analise import _numero, _preencher, _tabela
 from .vistas_de_mapa import VistaLigada
 
-DIVISOES_DE_TEMPO = 10
+DIVISOES_DE_TEMPO = api.disparo.DIVISOES_DE_TEMPO
 DIVISOES_DE_VALOR = 8
 COLUNAS_DA_PERSISTENCIA = 500
 LINHAS_DA_PERSISTENCIA = 256
 MAXIMO_DE_CICLOS = 2000
-HISTERESE_AUTOMATICA = 0.02  # da faixa do traço de disparo
-AMOSTRAS_DA_ESCALA = 1 << 20  # o começo do trecho: a faixa e o período para as escalas automáticas
 
 
 @dataclass(frozen=True)
@@ -223,18 +221,16 @@ class VistaDeInstrumento(VistaLigada):
         o = self.opcoes
         taxa = trecho.captura.canal(trecho.numero).taxa_hz
         corte = ins.CORTE_DO_REJEITAR_AF_HZ if o.rejeitar_af else 0.0
-        amostra = ler(trecho, trecho.inicio, min(trecho.fim, trecho.inicio + AMOSTRAS_DA_ESCALA))
-        if len(amostra) < 4:
-            raise api.ErroSHAN("o trecho é curto demais para o Instrumento")
-        amostra = ins.sinal_de_disparo(amostra, taxa, corte)  # a histerese e os dois ciclos: no sinal do disparo
-        histerese = o.histerese or HISTERESE_AUTOMATICA * float(np.ptp(amostra))
-        tempo_por_divisao = o.tempo_por_divisao
-        if not tempo_por_divisao > 0:
-            primeiros = ins.disparos(amostra, o.nivel, o.borda, histerese)
-            periodo = float(np.median(np.diff(primeiros))) / taxa if len(primeiros) > 2 else len(amostra) / taxa / 2
-            tempo_por_divisao = ins.passo_125(2 * periodo / DIVISOES_DE_TEMPO)
-        largura = DIVISOES_DE_TEMPO * tempo_por_divisao
-        antes, depois = o.posicao_do_disparo * largura, (1 - o.posicao_do_disparo) * largura
+        histerese, antes, depois = api.disparo.ajuste_automatico(
+            sinal_do_trecho(trecho),
+            taxa,
+            o.nivel,
+            o.borda,
+            histerese=o.histerese,
+            tempo_por_divisao=o.tempo_por_divisao,
+            posicao=o.posicao_do_disparo,
+            rejeitar_af_hz=corte,
+        )
         disparo = ins.disparos_do_trecho(
             trecho,
             o.nivel,
@@ -277,7 +273,7 @@ class VistaDeInstrumento(VistaLigada):
             canais.append(CanalDoInstrumento(nome, cor, unidade, por_divisao, offset, ciclo, persistencia))
             if progresso is not None:
                 progresso((k + 1) / len(extra))
-        return ResultadoDoInstrumento(disparo, tempo_por_divisao, antes, depois, histerese, canais)
+        return ResultadoDoInstrumento(disparo, (antes + depois) / DIVISOES_DE_TEMPO, antes, depois, histerese, canais)
 
     # ------------------------------------------------------------------ o desenho
 

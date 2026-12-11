@@ -31,6 +31,7 @@ CAMADAS = {
     "sinal_em_blocos": 0,
     "decimacao": 0,
     "trechos_ruins": 0,
+    "expressao": 0,
     # 1 -- formatos e algoritmos puros
     "cabecalho": 1,
     "amostras": 1,
@@ -86,6 +87,7 @@ CAMADAS = {
     "cli_aliasing": 4,
     # 5
     "cli_gerar_perfil": 5,
+    "cli_lote": 6,
     "analise_razao": 5,
     "cli_medir_shunt": 5,
     # 6 -- o medir_fase.py (o modo de dois canais mora no analise_razao)
@@ -104,6 +106,7 @@ MODULOS_CLI = {
     "cli_principal",
     "cli_medir_fase",
     "cli_aliasing",
+    "cli_lote",
     "cli_medir_shunt",
     "cli_validar",
 }

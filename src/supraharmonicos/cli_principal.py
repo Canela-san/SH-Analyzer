@@ -60,6 +60,12 @@ def _validar(argv: list[str]) -> int:
     return main(argv)
 
 
+def _lote(argv: list[str]) -> int:
+    from .cli_lote import main
+
+    return main(argv)
+
+
 SUBCOMANDOS: dict[str, tuple[Callable[[list[str]], int], str]] = {
     "analisar": (
         _analisar,
@@ -89,6 +95,10 @@ SUBCOMANDOS: dict[str, tuple[Callable[[list[str]], int], str]] = {
     "aliasing": (
         _aliasing,
         "separa componentes reais de imagens de aliasing com duas capturas do mesmo sinal em taxas diferentes",
+    ),
+    "lote": (
+        _lote,
+        "roda as análises de uma receita TOML em várias capturas e grava um resumo e as tabelas em CSV",
     ),
     "validar": (
         _validar,

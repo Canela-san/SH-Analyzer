@@ -24,14 +24,15 @@ import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-TAMANHO_MAXIMO = 16
+from supraharmonicos.api import expressao
+
+UnidadeInvalida = expressao.UnidadeInvalida
+validar_simbolo = expressao.validar_simbolo
+TAMANHO_MAXIMO = expressao.TAMANHO_MAXIMO_DA_UNIDADE
+
 TAMANHO_MAXIMO_DA_GRANDEZA = 40
 PREFIXOS_DO_SI = {"p": -12, "n": -9, "µ": -6, "u": -6, "m": -3, "": 0, "k": 3, "M": 6, "G": 9}
 """Os prefixos que se leem e escrevem (o expoente de 10); ``u`` é o micro digitado sem o µ."""
-
-
-class UnidadeInvalida(ValueError):
-    """O símbolo não serve como unidade (vazio, longo demais, com espaços ou caracteres de controle)."""
 
 
 @dataclass(frozen=True)
@@ -91,22 +92,6 @@ PRINCIPAIS = ("V", "A", "°C", "K")
 
 _proprias: tuple[Unidade, ...] = ()
 _versao = 0
-
-
-def validar_simbolo(simbolo: str) -> str:
-    """O símbolo limpo (sem os espaços das pontas). Levanta :class:`UnidadeInvalida`."""
-    if not isinstance(simbolo, str):
-        raise UnidadeInvalida(f"a unidade tem de ser um texto, não {simbolo!r}")
-    limpo = simbolo.strip()
-    if not limpo:
-        raise UnidadeInvalida("a unidade não pode ficar vazia")
-    if len(limpo) > TAMANHO_MAXIMO:
-        raise UnidadeInvalida(f"a unidade tem mais de {TAMANHO_MAXIMO} caracteres")
-    if any(unicodedata.category(c).startswith("C") for c in limpo):
-        raise UnidadeInvalida("a unidade tem um caractere de controle")
-    if any(c.isspace() for c in limpo):  # os campos leem "1,5 kPa" sem os espaços: a unidade não pode ter um
-        raise UnidadeInvalida("a unidade não pode ter espaços (use N·m, m/s)")
-    return limpo
 
 
 def propria(simbolo: str, grandeza_: str = "", prefixos: bool = False) -> Unidade:

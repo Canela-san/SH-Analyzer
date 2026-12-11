@@ -332,6 +332,23 @@ class Pico:
     db: float
 
 
+ACIMA_DO_PISO_DB = 20.0
+PROEMINENCIA_DOS_PICOS_DB = 10.0
+
+
+def picos_principais(espectro_: Espectro, maximo: int) -> tuple[Pico, ...]:
+    """Os ``maximo`` picos mais altos, 20 dB acima do piso e com 10 dB de proeminência, de 2 kHz à Nyquist: os que a vista
+    de espectro marca."""
+    nyquist, de = espectro_.taxa_hz / 2.0, CORTE_SUPRAHARMONICOS_PADRAO
+    if not maximo or nyquist <= de or not math.isfinite(piso := espectro_.piso(de)):
+        return ()
+    # No zoom, os tons separados são os que o trecho separa, por perto que estejam.
+    zoom = espectro_.parametros.metodo == "zoom"
+    perto = 3 * espectro_.taxa_hz / espectro_.n_amostras if zoom else DISTANCIA_MINIMA_PICOS_PADRAO
+    limiar = piso + ACIMA_DO_PISO_DB
+    return picos(espectro_, limiar, maximo=maximo, proeminencia_db=PROEMINENCIA_DOS_PICOS_DB, distancia_minima_hz=perto)
+
+
 def picos(
     espectro_: Espectro,
     limiar_db: float,

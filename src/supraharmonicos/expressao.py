@@ -15,6 +15,7 @@ from __future__ import annotations
 import ast
 import math
 import re
+import unicodedata
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
@@ -182,3 +183,26 @@ def compilar(texto: str) -> ContaCompilada:
         if np.all(np.isfinite(y)) and abs(y[0]) < 1e-12 and np.allclose(y, y[1] * pontos, rtol=1e-12, atol=1e-12):
             ganho = float(y[1])
     return ContaCompilada(texto.strip(), tuple(sorted(canais)), usa_a, ganho, funcao)
+
+
+TAMANHO_MAXIMO_DA_UNIDADE = 16
+
+
+class UnidadeInvalida(ValueError):
+    """O símbolo não serve como unidade (vazio, longo demais, com espaços ou caracteres de controle)."""
+
+
+def validar_simbolo(simbolo: str) -> str:
+    """O símbolo limpo (sem os espaços das pontas). Levanta :class:`UnidadeInvalida`."""
+    if not isinstance(simbolo, str):
+        raise UnidadeInvalida(f"a unidade tem de ser um texto, não {simbolo!r}")
+    limpo = simbolo.strip()
+    if not limpo:
+        raise UnidadeInvalida("a unidade não pode ficar vazia")
+    if len(limpo) > TAMANHO_MAXIMO_DA_UNIDADE:
+        raise UnidadeInvalida(f"a unidade tem mais de {TAMANHO_MAXIMO_DA_UNIDADE} caracteres")
+    if any(unicodedata.category(c).startswith("C") for c in limpo):
+        raise UnidadeInvalida("a unidade tem um caractere de controle")
+    if any(c.isspace() for c in limpo):  # os campos leem "1,5 kPa" sem os espaços: a unidade não pode ter um
+        raise UnidadeInvalida("a unidade não pode ter espaços (use N·m, m/s)")
+    return limpo

@@ -108,7 +108,7 @@ def medir(
             degraus_trocas = mc.medir_degraus_de_tempo(
                 x, fs, espectro.freq_tom_hz, mc.posicoes_das_trocas(por_buffer, n_canais, inicio, n)
             )
-            if getattr(cab, "versao_cabecalho", 0) >= 4:
+            if cab is not None and cab.versao_cabecalho >= 4:
                 degraus_rebases = mc.medir_degraus_de_tempo(
                     x,
                     fs,

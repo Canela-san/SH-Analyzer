@@ -42,8 +42,7 @@ Depende de: ``amostras``, ``bancada``, ``bandas_iec``, ``cabecalho``, ``canais``
 from __future__ import annotations
 
 import importlib
-import types
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 # Os módulos que a interface usa inteiros (F7.8 e F7.10): as métricas de bancada do medir_captura, o assistente de
 # aliasing e os pacotes do compactar. Pela api, como o resto (a interface só importa esta fachada); a paridade com a
@@ -104,6 +103,9 @@ from ._espectro import (
     Pico,
     espectro,
     picos,
+    picos_principais,
+    ACIMA_DO_PISO_DB,
+    PROEMINENCIA_DOS_PICOS_DB,
 )
 from ._espectrograma import Espectrograma, ParametrosEspectrograma, espectrograma, seguir_crista
 from ._filtros import (
@@ -120,37 +122,84 @@ from ._recorte import PlanoDoRecorte, cabecalho_para_hdf5, exportar_captura_hdf5
 from ._tons import METODOS_DOS_TONS, ParametrosDosTons, TonsMedidos, medir_tons
 
 if TYPE_CHECKING:
-    from .. import bancada, disparo, estatisticas, eventos, incerteza, potencia, qualidade, sinteticos, transferencia
+    from .. import (
+        bancada,
+        disparo,
+        estatisticas,
+        eventos,
+        expressao,
+        incerteza,
+        potencia,
+        qualidade,
+        sinteticos,
+        transferencia,
+    )
+    from ._etapa import ContextoDaCadeia, Etapa, EtapaInvalida
+    from ._etapas import CorrecaoSonda, Derivar, Filtro, Integrar, RemoverDC
+    from ._etapas_nao_lineares import Envoltoria, Expressao, FrequenciaInstantanea, RMSMovel
+    from ._cadeia import BLOCO_PADRAO, Cadeia, SinalTransformado, TIPOS_DE_ETAPA, etapa_de_dict
+    from ._entrada import EntradaDaAnalise, Medida, ResultadoDaAnalise, entrada_do_canal, media_do_canal
+    from ._analisar import ANALISES, AnaliseRegistrada, Calcular, analisar, registrar_analise
+    from ._receita import LinhaDoResumo, PedidoDeAnalise, Receita, gravar_lote, ler_receita, rodar_receita
+    from ._extensoes import (
+        ExtensaoCarregada,
+        GRUPO_DOS_PACOTES,
+        PREFIXO_DAS_EXTENSOES,
+        analise,
+        carregar_extensoes,
+        esquecer_extensoes,
+    )
 
 __all__ = [
+    "ACIMA_DO_PISO_DB",
+    "ANALISES",
+    "AnaliseRegistrada",
     "Aviso",
+    "BLOCO_PADRAO",
     "BandasIEC",
     "CORTE_SUPRAHARMONICOS_PADRAO",
+    "Cadeia",
+    "Calcular",
     "CanalDaCaptura",
     "Cancelado",
     "Cancelar",
     "Captura",
     "CapturaSemCabecalho",
+    "ContextoDaCadeia",
     "CorrecaoDoCanal",
+    "CorrecaoSonda",
     "Correcoes",
     "DISTANCIA_MINIMA_PICOS_PADRAO",
     "DURACAO_TRANSITORIO_FAIXA_S",
+    "Derivar",
     "ESCALAS_DO_ESPECTRO",
+    "EntradaDaAnalise",
+    "Envoltoria",
     "ErroSHAN",
     "Espectro",
     "Espectrograma",
+    "Etapa",
+    "EtapaInvalida",
+    "Expressao",
+    "ExtensaoCarregada",
     "FREQ_MAX_FUNDAMENTAL",
     "FREQ_MIN_FUNDAMENTAL",
     "FUNDAMENTAL_NAO_CALCULADA",
+    "Filtro",
+    "FrequenciaInstantanea",
     "GRANDEZA_CORRENTE",
     "GRANDEZA_TEMPERATURA",
     "GRANDEZA_TENSAO",
+    "GRUPO_DOS_PACOTES",
+    "Integrar",
     "KAISER_BETA_PADRAO",
     "LOGGER_DO_MOTOR",
+    "LinhaDoResumo",
     "MARGEM_MAXIMA",
     "METODOS_DOS_TONS",
     "METODOS_DO_ESPECTRO",
     "MODOS_DO_ESPECTRO",
+    "Medida",
     "MedidasDaRegiao",
     "NOMES_GRANDEZA",
     "NW_PADRAO",
@@ -159,30 +208,41 @@ __all__ = [
     "ORDEM_MAXIMA_IEC",
     "OrigemDoHdf5",
     "PASTA_DAS_SONDAS_PADRAO",
+    "PREFIXO_DAS_EXTENSOES",
+    "PROEMINENCIA_DOS_PICOS_DB",
     "ParametrosBandasIEC",
     "ParametrosDosTons",
     "ParametrosEspectro",
     "ParametrosEspectrograma",
     "ParametrosHarmonicos",
     "ParametrosSemCabecalho",
+    "PedidoDeAnalise",
     "PerfilSonda",
     "Pico",
     "PlanoDoRecorte",
     "Progresso",
     "RESOLUCAO_WELCH_PADRAO",
+    "RMSMovel",
+    "Receita",
+    "RemoverDC",
     "ResultadoBandasIEC",
+    "ResultadoDaAnalise",
     "ResultadoHarmonicos",
     "SEM_CICLOS",
     "SEM_FUNDAMENTAL",
     "SONDAS_DIR_PADRAO",
     "Sinal",
     "SinalEmBlocos",
+    "SinalTransformado",
     "TIPOS_DE_ARQUIVO",
+    "TIPOS_DE_ETAPA",
     "TIPOS_DE_FILTRO",
     "TonsMedidos",
     "abrir_ao_vivo",
     "abrir_captura",
     "aliasing",
+    "analisar",
+    "analise",
     "aplicar_correcao_sonda",
     "aquecer",
     "bancada",
@@ -191,6 +251,7 @@ __all__ = [
     "cabecalho_para_hdf5",
     "campanhas",
     "capturar_avisos",
+    "carregar_extensoes",
     "carregar_perfil",
     "carregar_perfil_sonda",
     "compactacao",
@@ -202,20 +263,27 @@ __all__ = [
     "cruzamentos_da_fundamental",
     "descrever_cabecalho",
     "disparo",
+    "entrada_do_canal",
     "espectro",
     "espectrograma",
+    "esquecer_extensoes",
     "estatisticas",
+    "etapa_de_dict",
     "eventos",
     "exportar_captura_hdf5",
+    "expressao",
     "faixa_util_hz",
     "filtrar",
     "graus_de_liberdade_do_welch",
+    "gravar_lote",
     "harmonicos",
     "importacao",
     "incerteza",
     "instante_da_primeira_amostra",
+    "ler_receita",
     "margem_da_correcao_sonda",
     "margem_do_filtro",
+    "media_do_canal",
     "medir_regiao",
     "medir_sinal",
     "medir_tons",
@@ -225,12 +293,15 @@ __all__ = [
     "o_que_se_corrige",
     "obter_janela",
     "picos",
+    "picos_principais",
     "planejar_recorte",
     "potencia",
     "projetar_filtro",
     "qualidade",
     "quantos_tapers",
     "recortar_captura",
+    "registrar_analise",
+    "rodar_receita",
     "seguir_crista",
     "shan",
     "sinal_do_canal",
@@ -243,22 +314,73 @@ __all__ = [
     "validar_filtro",
 ]
 
-_NO_PRIMEIRO_USO = (
-    "bancada",
-    "disparo",
-    "estatisticas",
-    "eventos",
-    "incerteza",
-    "potencia",
-    "qualidade",
-    "sinteticos",
-    "transferencia",
-)
+_NO_PRIMEIRO_USO = {
+    **dict.fromkeys(
+        (
+            "bancada",
+            "disparo",
+            "estatisticas",
+            "eventos",
+            "expressao",
+            "incerteza",
+            "potencia",
+            "qualidade",
+            "sinteticos",
+            "transferencia",
+        ),
+        "..",
+    ),
+    "BLOCO_PADRAO": "._cadeia",
+    "Cadeia": "._cadeia",
+    "ContextoDaCadeia": "._etapa",
+    "CorrecaoSonda": "._etapas",
+    "Derivar": "._etapas",
+    "Envoltoria": "._etapas_nao_lineares",
+    "Etapa": "._etapa",
+    "EtapaInvalida": "._etapa",
+    "Expressao": "._etapas_nao_lineares",
+    "Filtro": "._etapas",
+    "FrequenciaInstantanea": "._etapas_nao_lineares",
+    "Integrar": "._etapas",
+    "RMSMovel": "._etapas_nao_lineares",
+    "RemoverDC": "._etapas",
+    "SinalTransformado": "._cadeia",
+    "TIPOS_DE_ETAPA": "._cadeia",
+    "etapa_de_dict": "._cadeia",
+    "EntradaDaAnalise": "._entrada",
+    "Medida": "._entrada",
+    "ResultadoDaAnalise": "._entrada",
+    "entrada_do_canal": "._entrada",
+    "media_do_canal": "._entrada",
+    "ANALISES": "._analisar",
+    "AnaliseRegistrada": "._analisar",
+    "Calcular": "._analisar",
+    "analisar": "._analisar",
+    "registrar_analise": "._analisar",
+    "LinhaDoResumo": "._receita",
+    "PedidoDeAnalise": "._receita",
+    "Receita": "._receita",
+    "gravar_lote": "._receita",
+    "ler_receita": "._receita",
+    "rodar_receita": "._receita",
+    "ExtensaoCarregada": "._extensoes",
+    "GRUPO_DOS_PACOTES": "._extensoes",
+    "PREFIXO_DAS_EXTENSOES": "._extensoes",
+    "analise": "._extensoes",
+    "carregar_extensoes": "._extensoes",
+    "esquecer_extensoes": "._extensoes",
+}
+"""O que nem toda conta usa, importado quando alguém pede: um módulo inteiro do motor (``..``) ou um nome de um módulo daqui.
+Importar só dois dos módulos com a fachada custava 11 ms a cada ``adc_tool``, e a cadeia de transformações, outros 10."""
 
 
-def __getattr__(nome: str) -> types.ModuleType:
-    """Os módulos que nem toda conta usa: importar só dois deles com a fachada custava 11 ms a cada ``adc_tool``."""
-    if nome in _NO_PRIMEIRO_USO:
-        modulo = globals()[nome] = importlib.import_module(f"..{nome}", __package__)
-        return modulo
-    raise AttributeError(f"module {__name__!r} has no attribute {nome!r}")
+def __getattr__(nome: str) -> Any:
+    onde = _NO_PRIMEIRO_USO.get(nome)
+    if onde is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {nome!r}")
+    if onde == "..":
+        valor = importlib.import_module(f"..{nome}", __package__)
+    else:
+        valor = getattr(importlib.import_module(onde, __package__), nome)
+    globals()[nome] = valor
+    return valor
