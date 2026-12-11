@@ -16,6 +16,7 @@ import pytest
 
 pytest.importorskip("asyncssh")
 
+from sh_placa import servidor_do_simulador  # noqa: E402
 from sh_placa.agente import ClienteDoAgente, TransporteSSH  # noqa: E402
 from sh_placa.atualizacao import (  # noqa: E402
     PINOS,
@@ -35,7 +36,7 @@ from sh_placa.atualizacao import (  # noqa: E402
 )
 from sh_placa.erros import ErroDeConexao  # noqa: E402
 from sh_placa.servidor_do_simulador import ServidorDoSimulador  # noqa: E402
-from sh_placa.simulador import VERSAO_ANTIGA  # noqa: E402
+from sh_placa.simulador import VERSAO_ANTIGA, aplicar_o_boot  # noqa: E402
 from sh_placa.tarefas import TarefaNaPlaca, tarefas_na_placa  # noqa: E402
 from test_sh_placa_simulador import entrar  # noqa: E402
 
@@ -290,6 +291,24 @@ def test_o_roteiro_de_compilar_de_novo():
     texto = roteiro_da_atualizacao(plano, "x-1")
     assert 'ORIGEM="$HOME/firmware"' in texto and "HASHES=()" in texto and "NOVOS=()" in texto
     assert ArquivoDoFirmware("a", b"x").sha256 == hashlib.sha256(b"x").hexdigest()
+
+
+def test_o_relogio_de_antes_nao_passa_por_cima_do_boot(tmp_path, monkeypatch):
+    """O vigia da placa simulada faz o ``/proc/uptime`` andar; uma volta dele no meio do reinício gravava o tempo de antes
+    por cima do que o boot acabou de escrever, e a atualização deixava de esperar a PRU (a placa "ligada há horas")."""
+
+    async def cenario():
+        async with ServidorDoSimulador(tmp_path / "placa", vazao_bytes_s=None, tempo_do_boot_s=0.05) as placa:
+
+            def boot_com_o_vigia_no_meio(raiz, desligada_s):
+                aplicar_o_boot(raiz, desligada_s)
+                placa._avancar_o_relogio_do_boot()
+
+            monkeypatch.setattr(servidor_do_simulador, "aplicar_o_boot", boot_com_o_vigia_no_meio)
+            await placa.reiniciar()
+            return float((placa.raiz / "proc" / "uptime").read_text().split()[0])
+
+    assert 30.0 < rodar(cenario()) < 60.0
 
 
 def test_a_atualizacao_logo_depois_do_reinicio_espera_a_pru(tmp_path):

@@ -146,6 +146,9 @@ def test_as_propriedades_o_estilo_para_todas_e_o_modelo_de_figura(janela, qtbot,
     props.textos_livres.por.click()
     (texto,) = area.figura.textos
     assert texto.texto == "Nota" and props.textos_livres.texto.text() == "Nota"
+    props.textos_livres.texto.setText("Carga de 100 W")  # pelo campo, e não só pelo duplo clique na página
+    props.textos_livres.texto.editingFinished.emit()
+    assert area.figura.textos[-1].texto == "Carga de 100 W"
     props.textos_livres.com_seta.setChecked(True)
     assert area.figura.textos[0].seta is not None
     props.textos_livres.legenda_unica.setChecked(True)

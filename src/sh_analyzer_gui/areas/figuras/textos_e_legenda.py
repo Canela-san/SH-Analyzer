@@ -343,13 +343,15 @@ class SecaoDosTextosLivres(QWidget):
         figura = self.figura
         self.tentar(lambda: criar(figura), texto, juntar)
 
-    def _no_texto(self, texto: str, juntar: bool = False, **campos) -> None:
+    def _no_texto(self, nome_do_passo: str, juntar: bool = False, **campos) -> None:
         t = self.atual
         if t is None or self._enchendo:
             return
         novo = t.com(**campos)
         if novo != t:
-            self._mudar(lambda f: f.com(textos=tuple(novo if x.id == t.id else x for x in f.textos)), texto, juntar)
+            self._mudar(
+                lambda f: f.com(textos=tuple(novo if x.id == t.id else x for x in f.textos)), nome_do_passo, juntar
+            )
 
     def _posicao(self) -> None:
         t = self.atual

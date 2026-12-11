@@ -370,6 +370,7 @@ class ServidorDoSimulador:
 
     async def _cair(self) -> None:
         """A placa some da rede: as conexões caem, a escuta para, e tudo o que rodava nela morre."""
+        self._ligada_em = None  # desligada, o relógio não anda: senão o vigia gravaria o uptime de antes no do boot
         self.derrubar()
         for servidor in self._servidores:
             servidor.close()

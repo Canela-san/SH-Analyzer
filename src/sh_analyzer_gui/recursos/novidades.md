@@ -10,6 +10,7 @@ A v1.4.3 abre o SH-Analyzer para fora da tela: um console Python com o projeto �
 - **a faixa do conversor ao vivo:** na captura, uma barra por canal mostra quanto da faixa o sinal ocupa, antes de saturar;
 - **o AppImage se atualiza sozinho:** o "Atualizar agora", que só havia no Windows, baixa a versão nova, confere a soma e troca o arquivo;
 - **o pacote reproduzível da figura:** "Pacote reproduzível…" falhava no aplicativo instalado, porque o programa que redesenha a figura ficava fora do instalador. Agora ele vai junto;
+- **o texto livre da figura:** mudar o texto pelo campo da lateral não fazia nada (só o duplo clique na página mudava). Agora os dois mudam;
 - **Parquet e TDMS:** importar e exportar os dois, para quem roda pelo código-fonte; e o formato `.bin` documentado campo a campo, com leitores prontos para outras linguagens.
 
 A v1.4.2 é a da ciência: cada número com a incerteza dele, métodos novos no espectro e uma campanha de dias num resumo:

@@ -10,6 +10,7 @@ v1.4.3 opens SH-Analyzer beyond the screen: a Python console with the project at
 - **the converter range, live:** while capturing, one bar per channel shows how much of the range the signal takes, before it saturates;
 - **the AppImage updates itself:** "Update now", which only Windows had, downloads the new version, checks its sum and replaces the file;
 - **the figure's reproducible package:** "Reproducible package…" failed in the installed application, because the program that redraws the figure was left out of the installer. It now goes along;
+- **the free text of a figure:** changing the text in the side field did nothing (only a double click on the page worked). Now both do;
 - **Parquet and TDMS:** import and export both, for those who run from the source; and the `.bin` format documented field by field, with ready readers for other languages.
 
 v1.4.2 is the science one: every number with its uncertainty, new methods in the spectrum and a campaign of days in one summary:
