@@ -1053,6 +1053,10 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
 - **Como.** Um teste enumera as ações dos menus e da paleta que mudam o projeto e confere que cada uma passa pela
   pilha de comandos (`modelo/comandos.py`).
 - **Pronto quando.** Nenhuma ação que muda o projeto fora da pilha.
+- **Feito em 11/12/2026.** `tests/gui/test_gui_desfazer_em_tudo.py` dispara cada ação da janela, dos menus e da paleta em cinco
+  contextos (a vista de tempo, um traço escolhido, o espectro, o espectrograma e uma figura), com os diálogos cancelados, e
+  confere que a que muda o projeto passou pela pilha e que o desfazer volta ao projeto de antes. Nenhuma falhou. Outro teste lê
+  o código: só `comandos.py` e a abertura do projeto chamam os métodos que mudam o modelo.
 
 **UX-05 — A acessibilidade conferida** · P2 · M
 - **Por quê.** São 10 `setAccessibleName` e 2 testes de acessibilidade para mais de 4 mil widgets.
