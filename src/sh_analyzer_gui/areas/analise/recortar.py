@@ -38,7 +38,7 @@ from ...componentes.fluxo import LayoutDeFluxo
 from ...componentes.numeros import formatar_bytes, formatar_si, separador_decimal
 from ...componentes.primeiros_passos import e_o_exemplo
 from ...componentes.relogio import RelogioDaCaptura, escrever_tempo
-from ...componentes.toast import Toast
+from ...componentes.toast import Toast, desfazer
 from ...dados.anotacoes import TIPOS, rotulo
 from ...dados.recorte import TrechoRecortado
 from ...modelo.comandos import Recortar
@@ -563,7 +563,7 @@ def _pronto(area, projeto: Projeto, pedidos: tuple[PedidoDeRecorte, ...], janela
         if len(pedidos) > 1:
             projeto.pilha.endMacro()
     textos = [
-        area.tr("Ficaram {} de {}. O Ctrl+Z traz o resto de volta").format(
+        area.tr("Ficaram {} de {}").format(
             escrever_tempo(primeiro.plano.duracao_s), escrever_tempo(duracao_da(primeiro.fonte))
         )
     ]
@@ -572,7 +572,7 @@ def _pronto(area, projeto: Projeto, pedidos: tuple[PedidoDeRecorte, ...], janela
         for comando, p in zip(comandos, pedidos, strict=True)
         if p.para_a_lixeira
     ]
-    Toast.mostrar(area.janela, ". ".join(textos), "sucesso", 8000)
+    Toast.mostrar(area.janela, ". ".join(textos), "sucesso", acao=desfazer(projeto.pilha))
 
 
 def _descartar_o_original(area, projeto: Projeto, comando: Recortar, fonte: FonteDoProjeto) -> str:

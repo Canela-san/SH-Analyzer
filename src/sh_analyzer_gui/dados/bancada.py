@@ -24,7 +24,6 @@ import supraharmonicos.api as api
 from supraharmonicos.api import (
     CORTE_SUPRAHARMONICOS_PADRAO,
     DISTANCIA_MINIMA_PICOS_PADRAO,
-    DURACAO_TRANSITORIO_FAIXA_S,
     converter_para_tensao,
 )
 

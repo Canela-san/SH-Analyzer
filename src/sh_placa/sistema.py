@@ -66,13 +66,19 @@ async def _energia(conexao: ConexaoSSH, acao: str, senha_do_sudo: str, mesmo_cap
     if r.codigo == SAIDA_SENHA_RECUSADA:
         raise ErroDoSudo("a placa recusou a senha do sudo", senha_recusada=True)
     if r.codigo == SAIDA_SEM_DIRETORIO:
-        raise ErroDoSudo("a placa não deixou criar o diretório temporário em /dev/shm (onde a senha fica, na RAM)")
+        raise ErroDoSudo(
+            "a placa não deixou criar o diretório temporário em /dev/shm (onde a senha fica, na RAM)",
+            o_que_fazer="Reinicie a placa e tente de novo.",
+            ajuda="aquisicao",
+        )
     if r.codigo == SAIDA_CAPTURA_RODANDO:
         raise CapturaRodando("uma captura está rodando na placa (ler_adc): pare-a antes, ou confirme que pode cortá-la")
     if r.codigo != 0:
         raise ErroDaPlaca(
             f"a placa não aceitou {ACOES[acao]} (código {r.codigo}): "
-            f"{(r.erro or r.saida).strip()[-200:] or 'sem saída'}"
+            f"{(r.erro or r.saida).strip()[-200:] or 'sem saída'}",
+            o_que_fazer="Confira a senha e tente de novo.",
+            ajuda="aquisicao",
         )
 
 
@@ -102,7 +108,11 @@ async def capturas_rodando(conexao: ConexaoSSH) -> list[CapturaNaPlaca]:
     """Os ``ler_adc`` que rodam na placa (o ``pgrep -a``)."""
     r = await conexao.executar("pgrep -a -x ler_adc", descricao="as capturas que rodam na placa (pgrep -a -x ler_adc)")
     if r.codigo not in (0, 1):
-        raise ErroDaPlaca(f"o pgrep falhou (código {r.codigo}): {(r.erro or r.saida).strip()[-200:]}")
+        raise ErroDaPlaca(
+            f"o pgrep falhou (código {r.codigo}): {(r.erro or r.saida).strip()[-200:]}",
+            o_que_fazer="Confira a conexão e tente de novo.",
+            ajuda="aquisicao",
+        )
     capturas = []
     for linha in r.saida.splitlines():
         pid, _, resto = linha.strip().partition(" ")
@@ -141,9 +151,17 @@ async def parar_ler_adc(conexao: ConexaoSSH, senha_do_sudo: str) -> str:
     if r.codigo == SAIDA_SENHA_RECUSADA:
         raise ErroDoSudo("a placa recusou a senha do sudo", senha_recusada=True)
     if r.codigo == SAIDA_SEM_DIRETORIO:
-        raise ErroDoSudo("a placa não deixou criar o diretório temporário em /dev/shm (onde a senha fica, na RAM)")
+        raise ErroDoSudo(
+            "a placa não deixou criar o diretório temporário em /dev/shm (onde a senha fica, na RAM)",
+            o_que_fazer="Reinicie a placa e tente de novo.",
+            ajuda="aquisicao",
+        )
     if r.codigo != 0:
-        raise ErroDaPlaca(f"o ler_adc não parou (código {r.codigo}): {(r.erro or r.saida).strip()[-200:]}")
+        raise ErroDaPlaca(
+            f"o ler_adc não parou (código {r.codigo}): {(r.erro or r.saida).strip()[-200:]}",
+            o_que_fazer="Tente de novo, ou reinicie a placa.",
+            ajuda="aquisicao",
+        )
     return r.saida.strip().splitlines()[-1] if r.saida.strip() else ""
 
 
@@ -191,10 +209,16 @@ async def trocar_senha(conexao: ConexaoSSH, senha_do_sudo: str, nova: str, usuar
     if r.codigo == SAIDA_SENHA_RECUSADA:
         raise ErroDoSudo("a placa recusou a senha do sudo (a de agora)", senha_recusada=True)
     if r.codigo == SAIDA_SEM_DIRETORIO:
-        raise ErroDoSudo("a placa não deixou criar o diretório temporário em /dev/shm (onde a senha fica, na RAM)")
+        raise ErroDoSudo(
+            "a placa não deixou criar o diretório temporário em /dev/shm (onde a senha fica, na RAM)",
+            o_que_fazer="Reinicie a placa e tente de novo.",
+            ajuda="aquisicao",
+        )
     if r.codigo != 0:
         raise ErroDaPlaca(
-            f"a senha não foi trocada (código {r.codigo}): {(r.erro or r.saida).strip()[-200:] or 'sem saída'}"
+            f"a senha não foi trocada (código {r.codigo}): {(r.erro or r.saida).strip()[-200:] or 'sem saída'}",
+            o_que_fazer="Escolha outra senha: a placa diz o que ela não aceitou.",
+            ajuda="aquisicao",
         )
 
 
@@ -289,6 +313,14 @@ def _conferir(r, falhou: str) -> None:
     if r.codigo == SAIDA_SENHA_RECUSADA:
         raise ErroDoSudo("a placa recusou a senha do sudo", senha_recusada=True)
     if r.codigo == SAIDA_SEM_DIRETORIO:
-        raise ErroDoSudo("a placa não deixou criar o diretório temporário em /dev/shm (onde a senha fica, na RAM)")
+        raise ErroDoSudo(
+            "a placa não deixou criar o diretório temporário em /dev/shm (onde a senha fica, na RAM)",
+            o_que_fazer="Reinicie a placa e tente de novo.",
+            ajuda="aquisicao",
+        )
     if r.codigo != 0:
-        raise ErroDaPlaca(f"{falhou} (código {r.codigo}): {(r.erro or r.saida).strip()[-200:] or 'sem saída'}")
+        raise ErroDaPlaca(
+            f"{falhou} (código {r.codigo}): {(r.erro or r.saida).strip()[-200:] or 'sem saída'}",
+            o_que_fazer="Confira a conexão e a senha, e tente de novo.",
+            ajuda="aquisicao",
+        )

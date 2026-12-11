@@ -12,13 +12,24 @@ from .destino import Destino
 class ErroDeConexao(ErroDaPlaca):
     """A rede: a conexão recusada, sem rota, sem resposta, ou que caiu."""
 
+    passo_padrao = "Confira o cabo e a energia da placa, e conecte de novo."
+
 
 class ErroDeAutenticacao(ErroDaPlaca):
     """A placa recusou a chave do aplicativo e a senha (ou não havia senha para tentar). ``destino`` diz quem recusou
     (a placa ou o salto, que tem a senha dele), e ``senha_recusada``, se uma senha chegou a ser tentada."""
 
-    def __init__(self, motivo: str, destino: Destino | None = None, senha_recusada: bool = False):
-        super().__init__(motivo)
+    passo_padrao = "Confira a senha e tente de novo."
+
+    def __init__(
+        self,
+        motivo: str,
+        destino: Destino | None = None,
+        senha_recusada: bool = False,
+        *,
+        o_que_fazer: str | None = None,
+    ):
+        super().__init__(motivo, o_que_fazer=o_que_fazer)
         self.destino, self.senha_recusada = destino, senha_recusada
 
 

@@ -25,7 +25,11 @@ def _textos(avisos: Iterable[Any]) -> tuple[str, ...]:
 def _tempo(e: EntradaDaAnalise, *, progresso, cancelado, fundamental: bool = True) -> ResultadoDaAnalise:
     partes = [np.asarray(e.sinal[a:b]) for a, b in trechos_ruins.fora(e.ignorar, 0, len(e.sinal))]
     if not partes:
-        raise ErroSHAN("o trecho inteiro está marcado como ruim")
+        raise ErroSHAN(
+            "o trecho inteiro está marcado como ruim",
+            o_que_fazer="Escolha outro trecho, ou desmarque uma parte dele.",
+            ajuda="trechos-ruins",
+        )
     if len(partes) == 1:
         m = medir_sinal(partes[0], e.taxa_hz, fundamental=fundamental)
     else:
@@ -133,7 +137,11 @@ def _harmonicos(e: EntradaDaAnalise, *, progresso, cancelado, **parametros) -> R
 def _sonda(e: EntradaDaAnalise, *, progresso, cancelado) -> ResultadoDaAnalise:
     p = e.perfil
     if p is None:
-        raise ErroSHAN("o canal não tem um perfil de sonda: a captura não registra a sonda dele, ou o perfil falta")
+        raise ErroSHAN(
+            "o canal não tem um perfil de sonda: a captura não registra a sonda dele, ou o perfil falta",
+            o_que_fazer="Escolha o perfil na correção de sonda do traço, ou grave-o na pasta das sondas.",
+            ajuda="perfis",
+        )
     f, ganho = p.pontos
     medidas: dict[str, Medida] = {
         "ganho_minimo": (float(np.min(ganho)), ""),
@@ -319,7 +327,11 @@ def _instrumento(
     maximo: int = disparo.CICLOS_DO_INSTRUMENTO,
 ) -> ResultadoDaAnalise:
     if borda not in disparo.BORDAS:
-        raise ErroSHAN(f"a borda do disparo é {' ou '.join(disparo.BORDAS)} (recebido {borda!r})")
+        raise ErroSHAN(
+            f"a borda do disparo é {' ou '.join(disparo.BORDAS)} (recebido {borda!r})",
+            o_que_fazer="Use uma das duas.",
+            ajuda="instrumento",
+        )
     corte = disparo.CORTE_DO_REJEITAR_AF_HZ if rejeitar_af else 0.0
     h, antes, depois = disparo.ajuste_automatico(
         e.sinal,
@@ -345,7 +357,11 @@ def _instrumento(
         cancelado=cancelado,
     )
     if not d.n:
-        raise ErroSHAN(f"nenhum disparo: o sinal não cruza {nivel:g} {e.unidade} com a janela inteira no trecho")
+        raise ErroSHAN(
+            f"nenhum disparo: o sinal não cruza {nivel:g} {e.unidade} com a janela inteira no trecho",
+            o_que_fazer="Mude o nível, ou reduza o tempo por divisão.",
+            ajuda="instrumento",
+        )
     c = disparo.ciclo_medio(e.sinal, e.taxa_hz, d, antes, depois, cancelado=cancelado)
     medidas: dict[str, Medida] = {
         "ciclos": (c.ciclos, ""),

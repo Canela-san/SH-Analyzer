@@ -16,6 +16,7 @@ recusado); cada um começa na amostra dele mais perto do início do trecho, e o 
 | HDF5 | no estilo do ``adc_tool`` (``supraharmonicos/hdf5.py``): ``/amostras`` (os códigos, linhas × colunas) ou ``/valores``, e os atributos das colunas na raiz (as transformações de cada uma em JSON); quando os traços vêm de uma captura só, o grupo ``/captura`` com o cabeçalho dela como o ``--export-hdf5`` o grava (os atributos e o ``cabecalho_bruto``) |
 | MAT | o v5 até :data:`LIMITE_DO_MAT_V5` bytes por variável, gravado em blocos (o ``scipy.io.savemat`` pediria tudo na memória); acima, o v7.3 (o HDF5 com o cabeçalho do MATLAB) |
 | NPZ | os ``.npy`` gravados em blocos direto no ``.zip``, sem compressão |
+| Parquet e TDMS | com a biblioteca opcional instalada (``supraharmonicos/interoperabilidade.py``) |
 
 O tempo explícito só vai no CSV; nos outros, ``taxa_hz`` e ``t0_s`` (o tempo da linha 0) o dão sem dobrar o arquivo.
 """
@@ -33,7 +34,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import numpy as np
-from supraharmonicos.api import Cancelado, ErroSHAN
+from supraharmonicos.api import Cancelado, ErroSHAN, interoperabilidade
 
 from .cadeia import Cadeia
 from .proveniencia import em_texto
@@ -72,6 +73,13 @@ FORMATOS: dict[str, FormatoDeDados] = {
             "IEEE C37.111 (1999, binário): o .cfg e o .dat, para os programas de qualidade de energia",
         ),
         FormatoDeDados(
+            "parquet",
+            "Parquet",
+            ".parquet",
+            "Colunas comprimidas: pandas, polars, DuckDB e Spark (precisa do pacote pyarrow)",
+        ),
+        FormatoDeDados("tdms", "TDMS", ".tdms", "LabVIEW e DIAdem (precisa do pacote npTDMS)"),
+        FormatoDeDados(
             "captura",
             "Captura",
             ".h5",
@@ -79,6 +87,13 @@ FORMATOS: dict[str, FormatoDeDados] = {
         ),
     )
 }
+
+
+def formatos() -> list[str]:
+    """Os formatos que dá para usar aqui: o Parquet e o TDMS, só com a biblioteca deles instalada."""
+    return [f for f in FORMATOS if f not in interoperabilidade.EXTRAS or interoperabilidade.disponivel(f)]
+
+
 LIMITE_DO_WAV = (1 << 32) - 64
 """Os bytes de dados que o cabeçalho do WAV (32 bits) consegue dizer."""
 
@@ -273,7 +288,9 @@ def exportar(
             progresso(1.0)
         return [*caminhos, json_]
     parcial = destino.with_name(destino.name + ".parcial")
-    escrever = {"csv": _csv, "hdf5": _hdf5, "mat": _mat, "npz": _npz, "wav": _wav}[opcoes.formato]
+    escrever = {"csv": _csv, "hdf5": _hdf5, "mat": _mat, "npz": _npz, "wav": _wav, "parquet": _parquet, "tdms": _tdms}[
+        opcoes.formato
+    ]
     blocos = _Blocos(trecho, bloco, progresso, cancelado)
     try:
         escrever(trecho, parcial, opcoes, proveniencia, captura, blocos)
@@ -480,6 +497,32 @@ def _npz(trecho, caminho, opcoes, proveniencia, _captura, blocos) -> None:
             )
             for a, b in blocos():
                 f.write(np.ascontiguousarray(trecho.bloco(a, b, crus=opcoes.crus), dtype=tipo).tobytes())
+
+
+# ------------------------------------------------------------------ Parquet e TDMS
+
+
+def _parquet(trecho, caminho, opcoes, proveniencia, _captura, blocos) -> None:
+    tipo = np.asarray(trecho.colunas[0].amostras[:0]).dtype if opcoes.crus else np.dtype(np.float64)
+    interoperabilidade.gravar_parquet(
+        caminho,
+        [c.nome for c in trecho.colunas],
+        (trecho.bloco(a, b, crus=opcoes.crus) for a, b in blocos()),
+        tipo,
+        _metadados(trecho, opcoes, proveniencia),
+    )
+
+
+def _tdms(trecho, caminho, opcoes, proveniencia, _captura, blocos) -> None:
+    interoperabilidade.gravar_tdms(
+        caminho,
+        [c.nome for c in trecho.colunas],
+        (trecho.bloco(a, b, crus=opcoes.crus) for a, b in blocos()),
+        taxa_hz=trecho.taxa_hz,
+        inicio_s=trecho.t0_s,
+        unidades=["" if opcoes.crus else c.unidade for c in trecho.colunas],
+        metadados=_metadados(trecho, opcoes, proveniencia),
+    )
 
 
 # ------------------------------------------------------------------ WAV e COMTRADE

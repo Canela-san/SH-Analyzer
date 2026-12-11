@@ -19,7 +19,20 @@ class ErroSHAN(Exception):
     """Erro esperado e explicável ao usuário (arquivo ruim, flag inválida,
     perfil de sonda inconsistente...). A mensagem é o texto final, em
     português, já com o contexto necessário (caminho do arquivo, nome da
-    flag, valor recebido)."""
+    flag, valor recebido).
+
+    ``o_que_fazer``: o passo que resolve, quando a mensagem já não o diz ("use
+    o Welch"). ``ajuda``: a seção do guia que explica (o ``{#id}`` dela), para a
+    interface abrir. ``str()`` junta a mensagem e o passo."""
+
+    def __init__(self, mensagem: object = "", *resto: object, o_que_fazer: str = "", ajuda: str = ""):
+        super().__init__(mensagem, *resto)
+        self.mensagem, self.o_que_fazer, self.ajuda = str(mensagem), o_que_fazer, ajuda
+
+    def __str__(self) -> str:
+        if not self.o_que_fazer:
+            return super().__str__()
+        return f"{self.mensagem.rstrip('.')}. {self.o_que_fazer}"
 
 
 class ErroUso(ErroSHAN):

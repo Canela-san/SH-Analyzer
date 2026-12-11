@@ -68,10 +68,16 @@ def abrir_captura(
     if tipo is None:
         raise ErroSHAN(
             f"{caminho.name}: '{caminho.suffix or '(sem extensão)'}' não é uma captura que o SH-Analyzer "
-            f"abre (.bin, .csv ou .h5)."
+            f"abre (.bin, .csv ou .h5).",
+            o_que_fazer="Para dados de outro programa, use o Importar.",
+            ajuda="abrir",
         )
     if not caminho.is_file():
-        raise ErroSHAN(f"arquivo '{caminho}' não encontrado.")
+        raise ErroSHAN(
+            f"arquivo '{caminho}' não encontrado.",
+            o_que_fazer="Confira o caminho: o arquivo pode ter mudado de pasta ou de nome.",
+            ajuda="abrir",
+        )
     abrir = {"bin": _abrir_bin, "csv": _abrir_csv, "h5": _abrir_hdf5}[tipo]
     with capturar_avisos() as avisos:
         ctx, amostras, formato, taxa_total, declarados, hdf5 = abrir(caminho, formato, sondas_dir, parametros)
@@ -95,7 +101,10 @@ def abrir_ao_vivo(caminho: Path, blocos: int, *, sondas_dir: Path | None = None)
     if blocos < 1:
         raise ErroSHAN(f"{caminho.name}: o ao vivo precisa de pelo menos um bloco inteiro (pedidos {blocos}).")
     if not caminho.is_file() or ler_cabecalho(caminho) is None:
-        raise ErroSHAN(f"{caminho.name}: não é uma captura do ler_adc em curso (sem o cabeçalho do SH-Analyzer).")
+        raise ErroSHAN(
+            f"{caminho.name}: não é uma captura do ler_adc em curso (sem o cabeçalho do SH-Analyzer).",
+            o_que_fazer="Confira se o arquivo é o .bin que a placa está gravando.",
+        )
     with capturar_avisos() as avisos:
         ctx = resolver_contexto_explicito(caminho, formato="uint16", sondas_dir=sondas_dir)
         cab = ctx.cabecalho
@@ -105,7 +114,8 @@ def abrir_ao_vivo(caminho: Path, blocos: int, *, sondas_dir: Path | None = None)
         if len(todas) < n:
             raise ErroSHAN(
                 f"{caminho.name}: {len(todas)} amostras no arquivo, menos que os {blocos} bloco(s) de "
-                f"{cab.samples_per_buffer}."
+                f"{cab.samples_per_buffer}.",
+                o_que_fazer="Espere a placa gravar mais um bloco e tente de novo.",
             )
         amostras = todas[:n]
         canais = _canais_da_captura(
@@ -128,7 +138,11 @@ def _canais_da_captura(
     n_canais = ctx.num_canais
     n_por_canal = len(amostras) // n_canais
     if n_por_canal == 0:
-        raise ErroSHAN(f"{caminho.name}: {len(amostras)} amostra(s), menos que um ciclo dos {n_canais} canais.")
+        raise ErroSHAN(
+            f"{caminho.name}: {len(amostras)} amostra(s), menos que um ciclo dos {n_canais} canais.",
+            o_que_fazer="Confira os canais pedidos, e se a cópia do arquivo terminou.",
+            ajuda="abrir",
+        )
     canais = []
     for posicao, numero in enumerate(ctx.canais):
         try:
@@ -170,7 +184,11 @@ def crc32_das_amostras(caminho: Path) -> int | None:
 
 def _sem_parametros_se_tem_cabecalho(caminho: Path, parametros: ParametrosSemCabecalho | None) -> None:
     if parametros is not None:
-        raise ErroSHAN(f"{caminho.name} tem o cabeçalho do SH-Analyzer: a taxa e os canais vêm dele.")
+        raise ErroSHAN(
+            f"{caminho.name} tem o cabeçalho do SH-Analyzer: a taxa e os canais vêm dele.",
+            o_que_fazer="Abra sem dizer a taxa nem os canais.",
+            ajuda="abrir",
+        )
 
 
 def _taxa_do_cabecalho(cab: CabecalhoArquivo) -> float:
@@ -190,7 +208,11 @@ def _abrir_bin(caminho: Path, formato: str | None, sondas_dir: Path | None, para
     if ler_cabecalho(caminho) is None:
         n_amostras = contar_amostras_arquivo_bin(caminho, formato, 0)
         if n_amostras == 0:
-            raise ErroSHAN(f"'{caminho}' está vazio (0 amostras).")  # nada a perguntar
+            raise ErroSHAN(
+                f"'{caminho}' está vazio (0 amostras).",
+                o_que_fazer="Confira se a captura ou a cópia terminou.",
+                ajuda="abrir",
+            )  # nada a perguntar
         if parametros is None:
             raise CapturaSemCabecalho(
                 f"{caminho.name}: sem o cabeçalho do SH-Analyzer (o formato legado). Diga a taxa total e os canais.",
@@ -224,12 +246,18 @@ def _intercalacao_do_csv(caminho: Path, canal: np.ndarray, amostra: np.ndarray |
     for p in range(n_canais):
         linhas = np.flatnonzero(posicao == p)
         if not len(linhas):
-            raise ErroSHAN(f"{caminho.name}: a coluna 'canal' tem {n_canais} canais e menos linhas que um ciclo.")
+            raise ErroSHAN(
+                f"{caminho.name}: a coluna 'canal' tem {n_canais} canais e menos linhas que um ciclo.",
+                o_que_fazer="Exporte o CSV de novo com mais amostras.",
+                ajuda="abrir",
+            )
         ordem[p] = canal[linhas[0]]
     if not np.array_equal(canal, ordem[posicao]):
         raise ErroSHAN(
             f"{caminho.name}: a coluna 'canal' não segue um ciclo dos canais "
-            f"{', '.join(map(str, ordem))} (o arquivo foi mexido?)."
+            f"{', '.join(map(str, ordem))} (o arquivo foi mexido?).",
+            o_que_fazer="Exporte o CSV de novo a partir da captura.",
+            ajuda="abrir",
         )
     return tuple(int(c) for c in ordem), int(-posicao[0] % n_canais)
 
@@ -251,7 +279,9 @@ def _abrir_csv(caminho: Path, formato: str | None, sondas_dir: Path | None, para
     if do_arquivo is not None and parametros.canais != do_arquivo:
         raise ErroSHAN(
             f"{caminho.name}: a coluna 'canal' diz os canais {', '.join(map(str, do_arquivo))}, não "
-            f"{', '.join(map(str, parametros.canais))}."
+            f"{', '.join(map(str, parametros.canais))}.",
+            o_que_fazer="Use os canais que o arquivo diz, ou não diga nenhum.",
+            ajuda="abrir",
         )
     ctx = resolver_contexto_explicito(
         caminho, formato=formato, canais_texto=parametros.texto_dos_canais, sondas_dir=sondas_dir
@@ -262,7 +292,11 @@ def _abrir_csv(caminho: Path, formato: str | None, sondas_dir: Path | None, para
 def _abrir_hdf5(caminho: Path, formato: str | None, sondas_dir: Path | None, parametros: ParametrosSemCabecalho | None):
     conteudo = ler_hdf5(caminho)
     if formato is not None and formato != conteudo.formato:
-        raise ErroSHAN(f"{caminho.name}: as amostras do .h5 são {conteudo.formato}, não {formato}.")
+        raise ErroSHAN(
+            f"{caminho.name}: as amostras do .h5 são {conteudo.formato}, não {formato}.",
+            o_que_fazer="Use o formato que o arquivo diz, ou não diga nenhum.",
+            ajuda="abrir",
+        )
     formato, canais = conteudo.formato, tuple(conteudo.canais)
     cab = None if conteudo.cabecalho_bruto is None else interpretar_cabecalho(conteudo.cabecalho_bruto, caminho)
     if cab is None:
@@ -278,7 +312,9 @@ def _abrir_hdf5(caminho: Path, formato: str | None, sondas_dir: Path | None, par
         if parametros.canais != canais:
             raise ErroSHAN(
                 f"{caminho.name}: o .h5 diz os canais {', '.join(map(str, canais))}, não "
-                f"{', '.join(map(str, parametros.canais))}."
+                f"{', '.join(map(str, parametros.canais))}.",
+                o_que_fazer="Use os canais que o arquivo diz, ou não diga nenhum.",
+                ajuda="abrir",
             )
         taxa_total = parametros.taxa_total_hz
     else:

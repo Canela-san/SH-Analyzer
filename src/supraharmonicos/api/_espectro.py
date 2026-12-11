@@ -11,6 +11,8 @@ import numpy as np
 from ..constantes import (
     CORTE_SUPRAHARMONICOS_PADRAO,
     DISTANCIA_MINIMA_PICOS_PADRAO,
+    FREQ_MAX_FUNDAMENTAL,
+    FREQ_MIN_FUNDAMENTAL,
     JANELA_PADRAO_FFT,
     JANELA_PADRAO_WELCH,
     RESOLUCAO_WELCH_PADRAO,
@@ -35,7 +37,6 @@ from ..fundamental import AMOSTRAS_DA_FFT_UNICA, recortar_ciclos_inteiros
 from ..sinal_em_blocos import SinalEmBlocos
 from ..trechos_ruins import Trechos
 from ._avisos import Aviso, capturar_avisos
-from ..constantes import FREQ_MAX_FUNDAMENTAL, FREQ_MIN_FUNDAMENTAL
 from ._comum import Cancelar, Progresso, _sinal_float, _validar_fundamental, _validar_taxa
 
 KAISER_BETA_PADRAO = 8.6  # o padrão do --kaiser-beta
@@ -208,7 +209,11 @@ class Espectro:
             return 10.0 ** (self.db / (20.0 if tom else 10.0))
         if escala == "rms":
             if not tom:
-                raise ErroSHAN("o valor RMS por bin só existe no modo tom (no modo ruído, cada bin é uma densidade).")
+                raise ErroSHAN(
+                    "o valor RMS por bin só existe no modo tom (no modo ruído, cada bin é uma densidade).",
+                    o_que_fazer="Use o modo tom, ou a densidade.",
+                    ajuda="espectro",
+                )
             rms = 10.0 ** (self.db / 20.0) / math.sqrt(2.0)
             if self.freqs_hz[0] <= 0:
                 rms[0] *= math.sqrt(2.0)
@@ -368,7 +373,11 @@ def picos(
     if not freq_min < freq_max:
         raise ErroSHAN(f"a busca dos picos precisa de mínimo < máximo (recebido {freq_min:g} a {freq_max:g} Hz).")
     if not distancia_minima_hz >= 0:
-        raise ErroSHAN(f"a distância mínima entre os picos não pode ser negativa ({distancia_minima_hz:g} Hz).")
+        raise ErroSHAN(
+            f"a distância mínima entre os picos não pode ser negativa ({distancia_minima_hz:g} Hz).",
+            o_que_fazer="Use zero ou mais.",
+            ajuda="espectro",
+        )
     if maximo is not None and maximo < 1:
         raise ErroSHAN(f"o número de picos precisa ser >= 1 (recebido {maximo}).")
     achados = [

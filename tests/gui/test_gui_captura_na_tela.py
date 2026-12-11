@@ -359,6 +359,40 @@ def test_o_quadro_ao_vivo_e_o_ultimo_bloco_pela_api(tmp_path):
     # Com o bloco (10 ms por canal) menor que a medida mínima, o espectro mede os últimos 15 ms (os 3 blocos).
     q = calcular_quadro(parcial, 3, {}, janela_s=0.005, medida_minima_s=0.015)
     np.testing.assert_allclose(q.canais[0].db, api.espectro(fim[-3000:], 200_000.0).db, rtol=1e-9)
+    # Quanto da faixa do ADC cada canal usou: 8 000 e 100 códigos, de 32 767 (MOV-08).
+    assert a.ocupacao == pytest.approx(8000 / 32767, rel=1e-3) and b.ocupacao == pytest.approx(100 / 32767)
+
+
+def test_o_medidor_da_faixa_sobe_na_hora_e_desce_em_300_ms(qapp, config_limpa, qtbot, monkeypatch):
+    from sh_analyzer_gui import preferencias
+    from sh_analyzer_gui.areas.aquisicao import medidor_da_faixa as mf
+    from sh_analyzer_gui.tema import movimento
+    from sh_analyzer_gui.tema.aplicar import aparencia
+
+    m = mf.MedidorDaFaixa(lambda: {0: (0.0, 100.0), 3: (110.0, 210.0)})
+    qtbot.addWidget(m)
+    m.resize(12, 210)
+    m.show()
+    monkeypatch.setattr(movimento, "desligado", False)
+    monkeypatch.setattr(aparencia(), "movimento", "normal")
+    m.mostrar(0, 0.8)
+    assert m.niveis[0] == 0.8  # a subida, imediata
+    m.mostrar(0, 0.2)
+    assert m.niveis[0] > 0.2 and m.maiores[0] == 0.8
+    descida = movimento.em_andamento(m, "nivel_0")
+    assert descida is not None and descida.duration() == mf.DESCIDA_MS == 300
+    qtbot.waitUntil(lambda: m.niveis[0] == pytest.approx(0.2), timeout=2000)
+    # Desligada (Configurações → Aparência), a barra mostra cada bloco como ele veio.
+    preferencias.mudar_retencao_de_pico(False)
+    m.mostrar(0, 0.9)
+    m.mostrar(0, 0.1)
+    assert m.niveis[0] == 0.1 and movimento.em_andamento(m, "nivel_0") is None
+    # O corte aparece na dica, e a pintura não falha com um canal sem dados.
+    m.mostrar(3, 1.0)
+    assert "foi cortado" in m.texto(3) and "foi cortado" not in m.texto(0)
+    assert not m.grab().isNull()
+    m.zerar()
+    assert m.niveis == {} == m.maiores
 
 
 def test_a_pasta_do_firmware_vale_tambem_para_a_captura_no_computador(bancada, qtbot):

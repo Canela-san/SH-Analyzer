@@ -112,8 +112,12 @@ class ErroDaCaptura(ErroDaPlaca):
     """A captura não começou (nada dela chegou): o ``ler_adc`` recusou o pedido ou não achou a PRU. ``codigo`` é o
     dele, e ``texto``, o que ele escreveu (a causa)."""
 
-    def __init__(self, motivo: str, codigo: int | None = None, texto: Sequence[str] = ()):
-        super().__init__(motivo)
+    passo_padrao = "Veja o motivo no Terminal da Aquisição, e tente de novo."
+
+    def __init__(
+        self, motivo: str, codigo: int | None = None, texto: Sequence[str] = (), *, o_que_fazer: str | None = None, **k
+    ):
+        super().__init__(motivo, o_que_fazer=o_que_fazer, **k)
         self.codigo, self.texto = codigo, tuple(texto)
 
 

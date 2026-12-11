@@ -288,7 +288,10 @@ class CapturaNoCartao:
             raise ErroDaCaptura("o ler_adc não começou na placa (nenhum PID em 10 s)", r.codigo)
         if r.codigo == SAIDA_SEM_PASTA:
             raise ErroDaCaptura(
-                f"a placa não deixou criar a pasta {PASTA_EM_CURSO} na pasta do firmware (o disco cheio?)", r.codigo
+                f"a placa não deixou criar a pasta {PASTA_EM_CURSO} na pasta do firmware (o disco cheio?)",
+                r.codigo,
+                o_que_fazer="Apague capturas antigas do cartão (Aquisição → Arquivos).",
+                ajuda="aquisicao",
             )
         raise erro_antes_de_comecar(r.codigo, (r.erro or r.saida).splitlines())
 
@@ -314,7 +317,12 @@ class CapturaNoCartao:
             self.conexao.concluir(processo, desfecho, descricao)  # sem o código: ErroDeConexao (a queda)
             sem_captura = desfecho.codigo == SAIDA_SEM_CAPTURA
         if sem_captura:
-            raise ErroDaCaptura(f"a placa não tem a captura {self.nome} em curso ({PASTA_EM_CURSO})", SAIDA_SEM_CAPTURA)
+            raise ErroDaCaptura(
+                f"a placa não tem a captura {self.nome} em curso ({PASTA_EM_CURSO})",
+                SAIDA_SEM_CAPTURA,
+                o_que_fazer="Atualize a lista das capturas.",
+                ajuda="aquisicao",
+            )
         a = self.acompanhamento
         if a.inicio is None:
             raise erro_antes_de_comecar(codigo, self._texto)

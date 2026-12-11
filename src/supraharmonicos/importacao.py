@@ -9,7 +9,8 @@ Os formatos lidos:
   o decimal achados; :func:`ler_csv` lê as colunas escolhidas, com a taxa de uma coluna de tempo ou dita;
 * **o WAV** (PCM de 8, 16, 24 e 32 bits, e o ponto flutuante): os valores no fundo de escala ±1;
 * **o COMTRADE** (IEEE C37.111 / IEC 60255-24: o ``.cfg`` com o ``.dat`` em ASCII, BINARY, BINARY32 ou FLOAT32):
-  os canais analógicos na unidade do ``.cfg`` (``a · x + b``), com a taxa da primeira faixa de amostragem.
+  os canais analógicos na unidade do ``.cfg`` (``a · x + b``), com a taxa da primeira faixa de amostragem;
+* **o Parquet e o TDMS** (:mod:`interoperabilidade`), com as bibliotecas opcionais deles instaladas.
 
 :func:`gravar_como_captura` grava o que foi lido num ``.h5`` no leiaute do ``adc_tool --export-hdf5`` (os códigos
 ``int16`` e a calibração de cada canal), com a taxa e a origem nos atributos: ele abre como qualquer captura, e o
@@ -20,7 +21,7 @@ abaixo do de qualquer osciloscópio de 8 a 12 bits. O WAV de 16 bits passa sem p
 :func:`gravar_comtrade` escreve canais na unidade física em COMTRADE 1999 (BINARY), para levar a outro programa de
 qualidade de energia.
 
-Depende de: ``erros``, ``constantes``, ``osciloscopio`` e ``hdf5`` (e ``scipy.io.wavfile``, importado ao usar).
+Depende de: ``erros``, ``constantes``, ``interoperabilidade``, ``osciloscopio`` e ``hdf5`` (e ``scipy.io.wavfile``, importado ao usar).
 """
 
 from __future__ import annotations
@@ -37,12 +38,13 @@ from typing import Any, Protocol
 
 import numpy as np
 
+from . import interoperabilidade
 from . import osciloscopio as osc
 from .constantes import GRANDEZA_CORRENTE, GRANDEZA_TENSAO
 from .erros import ErroSHAN, conferir_cancelamento
 from .hdf5 import gravar_amostras_importadas
 
-EXTENSOES_IMPORTAVEIS = (".csv", ".txt", ".m", ".mat", ".wav", ".cfg")
+EXTENSOES_IMPORTAVEIS = (".csv", ".txt", ".m", ".mat", ".wav", ".cfg", ".parquet", ".tdms")
 MAX_CANAIS = 8  # os canais de uma captura (os do ADC)
 OCUPACAO = 0.8  # a fração dos códigos que o maior valor de um canal ocupa
 CODIGOS = 32768.0
@@ -130,11 +132,27 @@ def ler(caminho: Path, *, taxa_hz: float | None = None) -> Importado:
         lido = ler_wav(caminho)
     elif sufixo == ".cfg":
         lido = ler_comtrade(caminho)
+    elif sufixo in (".parquet", ".tdms"):
+        lido = _ler_colunas(caminho, taxa_hz)
     elif sufixo in (".csv", ".txt", ".m", ".mat"):
         lido = ler_osciloscopio(caminho, taxa_hz=taxa_hz)
     else:
         raise ErroSHAN(f"'{caminho.name}': formato que não se importa (use {', '.join(EXTENSOES_IMPORTAVEIS)}).")
     return lido.com(taxa_hz=taxa_hz) if taxa_hz is not None else lido
+
+
+def _ler_colunas(caminho: Path, taxa_hz: float | None) -> Importado:
+    parquet = caminho.suffix.lower() == ".parquet"
+    lidas = interoperabilidade.ler_parquet(caminho) if parquet else interoperabilidade.ler_tdms(caminho)
+    taxa = taxa_hz or lidas.taxa_hz
+    if taxa is None and lidas.tempo_s is None:
+        raise ErroSHAN(f"{caminho.name}: o arquivo não diz a taxa de amostragem; diga-a ao importar.")
+    taxa = taxa or _taxa_da_coluna_de_tempo(lidas.tempo_s)
+    avisos = lidas.avisos
+    if len(lidas.colunas) > MAX_CANAIS:
+        avisos += (f"o arquivo tem {len(lidas.colunas)} colunas; só as primeiras {MAX_CANAIS} foram lidas",)
+    canais = tuple(CanalImportado(nome, v, u or "V") for nome, v, u in lidas.colunas[:MAX_CANAIS])
+    return Importado(canais, taxa, f"{'Parquet' if parquet else 'TDMS'}: {caminho.name}", avisos)
 
 
 def ler_osciloscopio(caminho: Path, *, taxa_hz: float | None = None) -> Importado:
@@ -240,7 +258,7 @@ def _colunas_numericas(leitor, pedidas: list[int], ler_campo: Callable[[str], st
     return valores
 
 
-def _taxa_da_coluna_de_tempo(tempos: list[float] | None) -> float:
+def _taxa_da_coluna_de_tempo(tempos: Sequence[float] | np.ndarray | None) -> float:
     """A taxa de amostragem do passo médio da coluna de tempo, que precisa ser crescente e uniforme."""
     if tempos is None:
         raise ErroSHAN("diga a taxa de amostragem ou escolha a coluna de tempo.")

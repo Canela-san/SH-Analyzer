@@ -34,27 +34,17 @@ Nas bordas da captura, onde não há margem para ler, a correção estende o sin
 
 from __future__ import annotations
 
-from ..erros import Cancelado
-from ._avisos import Aviso
-from ._avisos import capturar_avisos
-from ._etapa import ContextoDaCadeia
-from ._etapa import Etapa
-from ._etapa import EtapaInvalida
-from ._etapas import CorrecaoSonda
-from ._etapas import Derivar
-from ._etapas import Filtro
-from ._etapas import Integrar
-from ._etapas import RemoverDC
-from ._etapas_nao_lineares import Envoltoria
-from ._etapas_nao_lineares import Expressao
-from ._etapas_nao_lineares import FrequenciaInstantanea
-from ._etapas_nao_lineares import RMSMovel
-from collections.abc import Callable
-from collections.abc import Iterator
-from collections.abc import Sequence
-from dataclasses import dataclass
 import math
+from collections.abc import Callable, Iterator, Sequence
+from dataclasses import dataclass
+
 import numpy as np
+
+from ..erros import Cancelado
+from ._avisos import Aviso, capturar_avisos
+from ._etapa import ContextoDaCadeia, Etapa, EtapaInvalida
+from ._etapas import CorrecaoSonda, Derivar, Filtro, Integrar, RemoverDC
+from ._etapas_nao_lineares import Envoltoria, Expressao, FrequenciaInstantanea, RMSMovel
 
 BLOCO_PADRAO = 1 << 22
 """As amostras de cada bloco de :meth:`Cadeia.em_blocos` (32 MB em ``float64``), fora as margens."""

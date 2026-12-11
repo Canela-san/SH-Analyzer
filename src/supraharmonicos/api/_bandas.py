@@ -14,12 +14,12 @@ from ..bandas_iec import (
     ciclos_por_janela_iec,
     janelas_dos_cruzamentos,
 )
+from ..constantes import FREQ_MAX_FUNDAMENTAL, FREQ_MIN_FUNDAMENTAL
 from ..erros import ErroSHAN
 from ..fundamental import cruzamentos_da_fundamental, recortar_ciclos_inteiros
 from ..harmonicos import TabelaHarmonicos, calcular_harmonicos
 from ..trechos_ruins import Trechos
 from ._avisos import Aviso, capturar_avisos
-from ..constantes import FREQ_MAX_FUNDAMENTAL, FREQ_MIN_FUNDAMENTAL
 from ._comum import Cancelar, Progresso, _sinal_float, _validar_fundamental, _validar_taxa
 
 ORDEM_MAXIMA_IEC = 40  # a IEC 61000-4-7 define o THD até a ordem 40
@@ -49,7 +49,9 @@ class ParametrosBandasIEC:
         if self.freq_min < 0 or maximo - self.freq_min < self.largura_hz:
             raise ErroSHAN(
                 f"nenhuma banda de {self.largura_hz:g} Hz cabe entre {self.freq_min:g} e {maximo:g} Hz "
-                f"(Nyquist: {nyquist:g} Hz)."
+                f"(Nyquist: {nyquist:g} Hz).",
+                o_que_fazer="Reduza a frequência mínima, ou use uma captura com uma taxa maior.",
+                ajuda="bandas",
             )
         if self.sincronizar:
             _validar_fundamental(self.freq_min_fundamental, self.freq_max_fundamental)

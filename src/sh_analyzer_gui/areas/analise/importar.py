@@ -42,8 +42,8 @@ from ...componentes.numeros import NumeroInvalido, formatar_duracao, formatar_si
 from ...tema.movimento import AparecerEsmaecendo
 
 FILTRO_DE_IMPORTAR = (
-    "Dados de fora (*.csv *.txt *.m *.mat *.wav *.cfg);;Osciloscópio (*.csv *.txt *.m *.mat);;"
-    "WAV (*.wav);;COMTRADE (*.cfg);;Todos os arquivos (*)"
+    "Dados de fora (*.csv *.txt *.m *.mat *.wav *.cfg *.parquet *.tdms);;Osciloscópio (*.csv *.txt *.m *.mat);;"
+    "WAV (*.wav);;COMTRADE (*.cfg);;Parquet (*.parquet);;TDMS (*.tdms);;Todos os arquivos (*)"
 )
 GRANDEZAS = (("Tensão", "V"), ("Corrente", "A"))
 

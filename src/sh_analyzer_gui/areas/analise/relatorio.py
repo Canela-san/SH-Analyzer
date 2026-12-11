@@ -14,7 +14,7 @@ from PySide6.QtGui import QImage, QPageLayout, QPageSize, QPdfWriter, QTextDocum
 
 from ...componentes.numeros import decimal, formatar_campo, formatar_data_hora, formatar_si, separador_decimal
 from ...componentes.primeiros_passos import e_o_exemplo
-from ...componentes.toast import Toast
+from ...componentes.toast import Toast, abrir_a_pasta
 from ...dados import relatorio as rel
 from ...dados.avisos import do_exemplo, do_importado, para_a_tela
 from .vista_base import nota_dos_ruins
@@ -160,7 +160,10 @@ def gerar(area, caminho: Path | None = None, *, notas: str = ""):
             return
         area.relatorioGerado.emit(caminho)
         Toast.mostrar(
-            janela, QCoreApplication.translate("Relatorio", "Relatório gravado: {}").format(caminho.name), "sucesso"
+            janela,
+            QCoreApplication.translate("Relatorio", "Relatório gravado: {}").format(caminho.name),
+            "sucesso",
+            acao=abrir_a_pasta(caminho),
         )
 
     return janela.tarefas.iniciar(

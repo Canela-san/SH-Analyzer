@@ -110,13 +110,19 @@ def ler_receita(origem: Path | str, pasta: Path | None = None) -> Receita:
         try:
             texto, pasta = origem.read_text(encoding="utf-8"), pasta or origem.resolve().parent
         except (OSError, UnicodeDecodeError) as e:
-            raise ErroSHAN(f"não deu para ler a receita {origem}: {e}") from None
+            raise ErroSHAN(
+                f"não deu para ler a receita {origem}: {e}",
+                o_que_fazer="Confira o caminho e se o arquivo é texto em UTF-8.",
+                ajuda="scripts",
+            ) from None
     else:
         texto, pasta = origem, pasta or Path.cwd()
     try:
         dados = tomllib.loads(texto)
     except tomllib.TOMLDecodeError as e:
-        raise ErroSHAN(f"a receita não é um TOML válido: {e}") from None
+        raise ErroSHAN(
+            f"a receita não é um TOML válido: {e}", o_que_fazer="Corrija a linha que a mensagem diz.", ajuda="scripts"
+        ) from None
     _so_os_campos(dados, {"entrada", "saida", "analise"}, "na receita")
     entrada, saida = _tabela(dados, "entrada"), _tabela(dados, "saida")
     _so_os_campos(entrada, _DA_ENTRADA, "em [entrada]")
@@ -149,7 +155,11 @@ def ler_receita(origem: Path | str, pasta: Path | None = None) -> Receita:
 def _tabela(dados: Mapping[str, Any], nome: str) -> Mapping[str, Any]:
     valor = dados.get(nome, {})
     if not isinstance(valor, Mapping):
-        raise ErroSHAN(f"[{nome}] é uma tabela da receita, e não {valor!r}")
+        raise ErroSHAN(
+            f"[{nome}] é uma tabela da receita, e não {valor!r}",
+            o_que_fazer="Escreva-a como no exemplo, examples/batch-recipe.toml.",
+            ajuda="scripts",
+        )
     return valor
 
 
@@ -161,7 +171,9 @@ def _so_os_campos(dados: Mapping[str, Any], aceitos: set[str], onde: str) -> Non
 
 def _numero(valor: Any, nome: str) -> float:
     if not isinstance(valor, int | float) or isinstance(valor, bool) or not math.isfinite(valor):
-        raise ErroSHAN(f"{nome} é um número, e não {valor!r}")
+        raise ErroSHAN(
+            f"{nome} é um número, e não {valor!r}", o_que_fazer="Escreva um número, com ponto.", ajuda="scripts"
+        )
     return float(valor)
 
 
@@ -170,7 +182,11 @@ def _canais(valor: Any, onde: str) -> tuple[int, ...] | None:
         return None
     lista = [valor] if isinstance(valor, int) and not isinstance(valor, bool) else valor
     if not (isinstance(lista, list) and lista and all(type(c) is int and c >= 0 for c in lista)):
-        raise ErroSHAN(f"os canais {onde} são uma lista de números, como [0, 1] (recebido {valor!r})")
+        raise ErroSHAN(
+            f"os canais {onde} são uma lista de números, como [0, 1] (recebido {valor!r})",
+            o_que_fazer="Corrija a lista.",
+            ajuda="scripts",
+        )
     return tuple(lista)
 
 

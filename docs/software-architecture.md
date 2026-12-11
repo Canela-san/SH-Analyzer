@@ -28,6 +28,99 @@ Três ideias organizam tudo:
 2. **Biblioteca não fala com o usuário nem encerra o programa.** Erros viram exceções (`ErroSHAN`); mensagens viram `logging`. Só a "borda" (`cli_*.py`) imprime e escolhe o código de saída.
 3. **Dados grandes nunca são materializados à toa.** `.bin` é lido por `numpy.memmap`; conversão e exportação trabalham em blocos.
 
+### 1.1 Os diagramas
+
+De fora para dentro, nos níveis do modelo C4. O GitHub e o site desenham.
+
+**O contexto:** quem usa e com o que o sistema fala.
+
+```mermaid
+flowchart LR
+    pesquisador(["Quem mede"])
+    rede[["A rede elétrica e as cargas"]]
+    sondas["Sensores de tensão e de corrente<br/>(LEM LV 20-P, SRS)"]
+    subgraph sistema["SH-Analyzer"]
+        placa["A placa<br/>(BeagleBone Black + ADS8688)"]
+        app["O aplicativo e a linha de comando<br/>(o computador)"]
+    end
+    fora["Outros programas<br/>(MATLAB, LaTeX, LabVIEW, Python)"]
+    github["GitHub<br/>(as versões novas e as issues)"]
+    rede --> sondas --> placa -- "SSH, pelo USB ou pela rede" --> app
+    pesquisador --> app
+    app -- "CSV, HDF5, MAT, COMTRADE, figuras" --> fora
+    github -. "só a conferência da versão" .-> app
+```
+
+**Os contêineres:** o que roda em cada lado.
+
+```mermaid
+flowchart TB
+    subgraph bbb["BeagleBone Black (Linux, ARM)"]
+        pru["PRU0: spi_core.asm<br/>lê o ADC no ciclo exato"]
+        ler["ler_adc (C)<br/>configura, grava o .bin, mede a integridade"]
+        agente["shan_agente.py<br/>só a biblioteca padrão; responde em JSON"]
+        pru -- "dois buffers na DDR" --> ler
+        agente -- "estado, arquivos, diagnóstico" --- ler
+    end
+    subgraph pc["O computador"]
+        gui["sh_analyzer_gui (PySide6)<br/>as áreas Análise, Figuras e Aquisição"]
+        cli["scripts/*.py<br/>a linha de comando"]
+        placa["sh_placa<br/>a conexão, a captura e o simulador, sem Qt"]
+        motor["supraharmonicos<br/>o motor: NumPy e SciPy, sem Qt e sem rede"]
+        gui --> placa
+        gui -- "só pela api" --> motor
+        cli --> motor
+        placa -- "o cabeçalho e a conferência" --> motor
+    end
+    agente <-- "SSH" --> placa
+    ler -- "a captura, bloco a bloco" --> placa
+```
+
+**Os componentes da interface:** quem chama quem (`tests/test_arquitetura.py` cobra a ordem).
+
+```mermaid
+flowchart TB
+    janela["janela.py e partes_da_janela/<br/>as ações, os painéis, a paleta"]
+    areas["areas/<br/>analise, figuras, aquisicao"]
+    componentes["componentes/<br/>botões, campos, toasts, console"]
+    graficos["graficos/<br/>o traço por pirâmide, os eixos, as anotações"]
+    servicos["servicos/<br/>as tarefas, os caches, a placa"]
+    modelo["modelo/<br/>o projeto e os comandos do desfazer"]
+    dados["dados/<br/>sem Qt: as receitas, as contas, os arquivos"]
+    tema["tema/<br/>as cores, os ícones, o movimento"]
+    api["supraharmonicos.api"]
+    janela --> areas --> componentes --> tema
+    areas --> graficos --> tema
+    areas --> servicos --> dados
+    janela --> modelo --> dados
+    areas --> modelo
+    dados --> api
+```
+
+**O ARM, a PRU e o ADC:** como uma amostra vira um byte no arquivo. O ARM não participa do instante de nenhuma amostra.
+
+```mermaid
+sequenceDiagram
+    participant ARM as ARM (ler_adc)
+    participant RAM as Memória da PRU (shared_control)
+    participant PRU as PRU0 (spi_core.asm)
+    participant ADC as ADS8688
+    participant DDR as DDR (buffers 0 e 1)
+    ARM->>RAM: a taxa, os canais, as faixas e os endereços
+    ARM->>RAM: config_ready = 1
+    PRU->>ADC: a configuração, pelo SPI
+    loop cada amostra, no ciclo exato da grade
+        PRU->>ADC: CS baixo, 32 clocks
+        ADC-->>PRU: 16 bits
+        PRU->>DDR: o código, no buffer ativo
+    end
+    PRU->>RAM: buffer_0_ready = 1 (e passa para o outro)
+    ARM->>DDR: copia o buffer 0
+    ARM->>RAM: buffer_0_ready = 0
+    Note over ARM: as estatísticas, o CRC e a gravação
+    Note over PRU,RAM: se o buffer seguinte ainda está pronto, a PRU conta um buffer sobrescrito e não espera
+```
+
 ---
 
 ## 2. Mapa do repositório
@@ -55,7 +148,7 @@ report/gerar_figuras.py   figuras do relatório/artigo (estilo único, PDF vetor
 report/figures/           saída do script acima (gerada, fora do git)
 report/gerar_marca.py     a marca em SVG (banner do README, logo, ícone do aplicativo), gravada em docs/images/;
                           só biblioteca padrão, saída determinística (os SVGs são commitados)
-docs/                     documentação (este arquivo, user-guide.md, lab-procedure.md, project-context.md...)
+docs/                     documentação (este arquivo, shan-format.md, o formato do .bin, user-guide.md, lab-procedure.md, project-context.md...)
                           e referências (datasheets/, fapesp/, images/); os mockups da interface em gui-mockups/
 empacotamento/            a receita do PyInstaller do aplicativo (sh-analyzer-gui.spec, entrada.py; docs/gui-plan.md, 15)
 hardware/DAQ_Module/      projeto da PCB (Altium)
@@ -113,6 +206,7 @@ Camada = quem pode importar quem (um módulo só importa camadas **menores**).
 | 3 | `incerteza` | A incerteza de medida (CIE-02): o orçamento do GUM de cada grandeza (a média, o RMS, o pico, a frequência, um tom, uma banda) com os limites do ADS8688, a janela e a sonda, e o Monte Carlo do Suplemento 1 ([`uncertainty.md`](uncertainty.md)) | `CadeiaDeMedida`, `Orcamento`, `Componente`, `ADS8688`, `monte_carlo` |
 | 3 | `recorte` | Um trecho da captura numa captura nova, sem perda (DAD-01): os códigos copiados em blocos, o cabeçalho refeito (a contagem, o CRC, o sinal de cada canal) com a origem e o trecho na zona da edição, e a releitura que confere; o que não tem cabeçalho sai em `.h5`; também só com alguns canais, ou com a taxa reduzida (DAD-02) | `recortar_bin`, `recortar_hdf5`, `Edicao`, `Reducao`, `juntar_edicoes` |
 | 3 | `importacao` | Os dados de fora (osciloscópio, CSV genérico, WAV, COMTRADE) lidos e gravados num `.h5` que abre como captura, com a taxa e a calibração exatas; a escrita em COMTRADE 1999 | `ler`, `previa_do_csv`, `ler_csv`, `gravar_como_captura`, `gravar_comtrade` |
+| 1 | `interoperabilidade` | O Parquet (pyarrow) e o TDMS (npTDMS), opcionais: a leitura e a escrita em blocos, com a taxa, as unidades e a proveniência nos metadados; sem a biblioteca, o erro diz como instalá-la | `gravar_parquet`, `ler_parquet`, `gravar_tdms`, `ler_tdms`, `disponivel` |
 | 2 | `metricas_captura` | Métricas de uma captura, sem I/O: estatística, ruído, tom, THD/SINAD/SNR/ENOB/SFDR, continuidade, salto nas trocas de buffer, diafonia/atraso (FFT única, janela Kaiser β = 14) | `analisar_espectro`, `verificar_continuidade`, `comparar_trocas_de_buffer`, `calcular_acoplamento`, `calcular_basicas` |
 | 2 | `compactacao` | Pacote `.zpaq.tar` sem perdas: formato (tar + manifesto JSON + peças zpaq/xz independentes), desentrelaçamento reversível dos canais, compressores em paralelo (cabe na RAM livre), verificação por SHA-256, extração segura | `compactar`, `Pacote`, `descobrir_entradas`, `Desentrelacamento`, `remover_originais` |
 | 2 | `saida_continua` | A captura que chega pela saída contínua do `ler_adc` (`-o - --progresso-json`), gravada num arquivo do computador: as linhas de progresso (`Acompanhamento`) e o fechamento (`fechar`): o cabeçalho final no lugar do provisório; na queda, os blocos inteiros, o CRC e o sinal de cada canal medidos aqui, os contadores e o tempo das linhas de progresso e a marca `fim_pelo_computador` na reserva da v9 (sem rede e sem Qt: quem recebe é o `sh_placa`) | `fechar`, `Fechamento`, `Acompanhamento`, `CapturaVazia` |
@@ -128,6 +222,7 @@ Camada = quem pode importar quem (um módulo só importa camadas **menores**).
 | 4 | `sinteticos` | Os sinais sintéticos (CIE-07): a rede, os harmônicos, os tons (com AM e varredura), as bandas de ruído e os eventos, com as mesmas amostras em qualquer trecho; o conversor (ruído, saturação e 16 bits) e a gravação num `.h5` que abre como captura | `SinalSintetico`, `Conversor`, `CanalSintetico`, `gravar`, `MODELOS` |
 | 1 | `estatisticas` | As estatísticas e o histograma de um sinal, em blocos (os momentos combináveis de Chan, os percentis exatos até 32 M amostras); dos códigos do ADC, a contagem exata. |
 | 1 | `disparo` | Os ciclos sobrepostos no disparo, como num osciloscópio: o gatilho com histerese e tempo morto, a persistência e o ciclo médio. |
+| 1 | `expressao` | A expressão com os canais (`c0 * c1`, `integral(x)`): a gramática fechada, sem `eval`, e a avaliação em blocos | `compilar`, `validar_simbolo`, `ContaCompilada` |
 | 2 | `qualidade` | Os índices da IEC 61000-4-30 em janelas sincronizadas de 10/12 ciclos (a frequência, o RMS, o THD, os fatores, os supraharmônicos), os agregados e as estatísticas. |
 | 2 | `potencia` | A potência pela IEEE 1459-2010 e o XY de dois sinais. |
 | 2 | `transferencia` | A função de transferência H₁ entre dois sinais, a coerência e os intervalos de confiança. |
@@ -138,6 +233,7 @@ Camada = quem pode importar quem (um módulo só importa camadas **menores**).
 | 4 | `cli_adc_tool` | **Borda**: flags do `adc_tool` e `main()` | `montar_parser`, `main` |
 | 4 | `cli_aliasing` | **Borda**: `adc_tool.py aliasing`: lê as duas capturas (a taxa do cabeçalho, o sinal em V no pino), acha os picos, pareia, imprime a tabela e as posições ambíguas, grava o CSV | `montar_parser`, `main` |
 | 4 | `cli_info` | **Borda**: `adc_tool.py info`, o resumo de cada captura e as estatísticas por canal em blocos (só numpy) | `montar_parser`, `main` |
+| 5 | `cli_lote` | **Borda**: `adc_tool.py lote receita.toml`, as análises de uma receita sobre muitas capturas, em CSV e JSON (`api/_receita.py`) | `montar_parser`, `main` |
 | 4 | `cli_compactar` | **Borda**: comandos `compactar`/`extrair`/`listar`/`verificar` e a interface (`rich`: tabelas, barras com estimativa de tempo, confirmações) | `montar_parser`, `main`, `Painel` |
 | 4 | `cli_medir_captura` | **Borda**: flags do `medir_captura`, saída em texto e CSV (`COLUNAS_CSV`) | `montar_parser`, `main`, `medir_arquivo` |
 | 5 | `cli_gerar_perfil` | **Borda**: flags do gerador e `main()`; `--reter` (hold-out) e `--comparar-com` (outro perfil) | `montar_parser`, `main`, `executar_geracao`, `relatar_erros` |
@@ -406,9 +502,14 @@ Quando acrescentar um teste: prefira `main([...])` no mesmo processo (fixture `c
 | `test_gui_memoria.py` | o teto de memória (DES-04): o LRU por bytes dos resultados das vistas (o que sai, o que fica, o orçamento pela RAM da máquina), as páginas dos arquivos mapeados devolvidas, quatro capturas dentro do orçamento e a volta imediata a um trecho já calculado |
 | `test_gui_quadros.py` | um quadro, uma pintura (DES-06): cada passo do arrasto pinta cada gráfico uma vez e já com a consulta da janela nova; a tira estreita igual, pixel a pixel, ao traço inteiro; a etiqueta com o tempo dos quadros |
 | `test_gui_relogio.py` | o tempo escrito e digitado (`componentes/relogio.py`): segundos, prefixos, minutos, o tempo passado e a hora do dia |
+| `test_gui_atalhos_completos.py` | a folha de atalhos (UX-07): todo atalho registrado na janela, nas vistas, nas Figuras, no caderno e no terminal aparece nela, e não há dois que valham ao mesmo tempo na mesma área |
 | `test_recorte.py` | o recorte no motor: os códigos iguais em todas as versões do cabeçalho e com 1 a 8 canais, o `.h5`, o CRC, o recorte do recorte, o original intacto e (com `--desempenho`) 10 s de 1 h em menos de 1 s |
 | `test_reducao.py` | o recorte só com alguns canais e com a taxa reduzida (DAD-02): os códigos contra a conta direta, a rejeição medida acima da nova metade da taxa, a taxa exata, o atraso entre os canais, a saturação contada |
 | `test_correcao.py` | corrigir os dados sobre a captura (DAD-02): o título, a grandeza, a sonda e o ganho numa cópia com as mesmas amostras, os valores de antes na edição e o que cada versão do cabeçalho guarda |
+| `test_interoperabilidade.py` | o Parquet e o TDMS: a ida e volta com os mesmos valores, os arquivos de outros programas, um arquivo estragado e a falta da biblioteca |
+| `test_tres_portas.py` | a interface, a api e a linha de comando dão o mesmo número em cada análise (CIE-13) |
+| `test_receita_e_extensoes.py` | a receita do lote e as extensões (EST-07): o registro, os parâmetros, os erros e o esquecer |
+| `test_mensagens_de_erro.py` | as mensagens em três partes (UX-06): cada erro da `api` e do `sh_placa` diz o que fazer, e a seção do guia que ele cita existe |
 | `test_incerteza.py` | a incerteza (CIE-02): o orçamento da média, do RMS, do pico, de um tom e de uma banda contra um Monte Carlo independente, que simula o conversor e mede pela `api`; a incerteza do perfil da sonda |
 | `test_validacao.py` | a validação contra uma referência (CIE-12): uma captura sintética de valores conhecidos, o En, o JSON dos casos e as marcas do relatório |
 | `test_trechos_ruins.py` | os trechos ruins (DAD-02): os intervalos e o Welch, o espectrograma e as bandas IEC que pulam as janelas deles, contra a média direta das janelas boas no NumPy |

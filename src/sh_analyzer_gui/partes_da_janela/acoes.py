@@ -335,7 +335,7 @@ class AcoesDaJanela:
         self._acao(
             "console",
             self.tr("Console Python"),
-            atalho="Ctrl+Shift+P",
+            atalho="Ctrl+Shift+K",
             icone="terminal",
             dica=self.tr("Escrever Python com o projeto e a vista à frente: no painel de baixo da Análise"),
         ).triggered.connect(lambda: self.abrir_console())

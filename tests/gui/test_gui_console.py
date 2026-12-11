@@ -129,7 +129,7 @@ def test_o_script_gravado_da_os_numeros_da_tela(com_captura, tmp_path, qtbot):
     r = janela.vistas.currentWidget().resultado
     media = r.estatisticas_de(~r.marcadas())["frequencia"].media
     assert f"frequencia_media: {media:.6g} Hz" in saida
-    assert "pico_1:" in saida
+    assert "maior:" in saida
 
 
 def test_o_script_escreve_so_o_que_nao_e_o_padrao(tmp_path):

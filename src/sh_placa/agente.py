@@ -43,7 +43,22 @@ SEM_O_COMANDO = 127
 
 
 class ErroDaPlaca(Exception):
-    """A placa não respondeu, ou respondeu o que não se entende (com a mensagem pronta para mostrar)."""
+    """A placa não respondeu, ou respondeu o que não se entende (com a mensagem pronta para mostrar).
+
+    ``o_que_fazer``: o passo que resolve, quando a mensagem já não o diz (None: o da classe, ``passo_padrao``). ``ajuda``: a
+    seção do guia que explica. ``str()`` junta a mensagem e o passo, como no ``ErroSHAN`` do motor."""
+
+    passo_padrao = ""
+
+    def __init__(self, mensagem: object = "", *resto: object, o_que_fazer: str | None = None, ajuda: str = "aquisicao"):
+        super().__init__(mensagem, *resto)
+        self.mensagem, self.ajuda = str(mensagem), ajuda
+        self.o_que_fazer = self.passo_padrao if o_que_fazer is None else o_que_fazer
+
+    def __str__(self) -> str:
+        if not self.o_que_fazer:
+            return super().__str__()
+        return f"{self.mensagem.rstrip('.')}. {self.o_que_fazer}"
 
 
 class Transporte(Protocol):
@@ -81,11 +96,19 @@ class TransporteLocal:
                 env=ambiente,
             )
         except OSError as e:
-            raise ErroDaPlaca(f"não deu para rodar o agente: {e}") from e
+            raise ErroDaPlaca(
+                f"não deu para rodar o agente: {e}",
+                o_que_fazer="Atualize o firmware da placa (Aquisição → Manutenção) e tente de novo.",
+                ajuda="aquisicao",
+            ) from e
         try:
             saida, erro = await asyncio.wait_for(processo.communicate(), TEMPO_LIMITE_S)
         except TimeoutError as e:
-            raise ErroDaPlaca(f"o agente não respondeu em {TEMPO_LIMITE_S:g} s") from e
+            raise ErroDaPlaca(
+                f"o agente não respondeu em {TEMPO_LIMITE_S:g} s",
+                o_que_fazer="Confira se a placa está ligada e livre, e tente de novo.",
+                ajuda="aquisicao",
+            ) from e
         finally:
             if processo.returncode is None:  # o tempo esgotou ou a chamada foi cancelada
                 processo.kill()
@@ -158,16 +181,30 @@ class ClienteDoAgente:
                     f"{(erro or saida).strip()[:200]}"
                 )
             detalhe = (erro or saida).strip().splitlines()[-1:] or ["sem saída"]
-            raise ErroDaPlaca(f"o agente respondeu algo que não é JSON (código {codigo}): {detalhe[0][:200]}")
+            raise ErroDaPlaca(
+                f"o agente respondeu algo que não é JSON (código {codigo}): {detalhe[0][:200]}",
+                o_que_fazer="Atualize o firmware da placa (Aquisição → Manutenção) e tente de novo.",
+                ajuda="aquisicao",
+            )
         if resposta.get("protocolo") != PROTOCOLO:
             raise ErroDaPlaca(
                 f"o agente fala o protocolo {resposta.get('protocolo')!r}, e este cliente, o {PROTOCOLO}: "
-                "o agente e o cliente são de versões diferentes do aplicativo"
+                "o agente e o cliente são de versões diferentes do aplicativo",
+                o_que_fazer="Atualize o firmware da placa (Aquisição → Manutenção).",
+                ajuda="aquisicao",
             )
         if "erro" in resposta:
-            raise ErroDaPlaca(f"o agente recusou o comando: {resposta['erro']}")
+            raise ErroDaPlaca(
+                f"o agente recusou o comando: {resposta['erro']}",
+                o_que_fazer="Atualize o firmware da placa (Aquisição → Manutenção) e tente de novo.",
+                ajuda="aquisicao",
+            )
         if codigo != 0:
-            raise ErroDaPlaca(f"o agente saiu com o código {codigo}")
+            raise ErroDaPlaca(
+                f"o agente saiu com o código {codigo}",
+                o_que_fazer="Veja o motivo no Terminal da Aquisição e tente de novo.",
+                ajuda="aquisicao",
+            )
         return resposta, enviado_em, recebido_em
 
     async def versao(self) -> dict:
@@ -190,7 +227,11 @@ class ClienteDoAgente:
         resposta, enviado_em, recebido_em = await self._chamar("relogio")
         relogio = RelogioDaPlaca.de_json(resposta, recebido_em, enviado_em)
         if relogio is None:
-            raise ErroDaPlaca("o agente respondeu o relógio sem a hora")
+            raise ErroDaPlaca(
+                "o agente respondeu o relógio sem a hora",
+                o_que_fazer="Atualize o firmware da placa (Aquisição → Manutenção).",
+                ajuda="aquisicao",
+            )
         return relogio
 
     async def logs(self, linhas: int = 50, todos: bool = False) -> LogsDaPlaca:
@@ -203,7 +244,11 @@ class ClienteDoAgente:
         ``ao_receber(dados)`` a cada linha JSON, até o agente terminar ou a tarefa ser cancelada."""
         seguir = getattr(self.transporte, "seguir", None)
         if seguir is None:
-            raise ErroDaPlaca("este transporte não segue comandos ao vivo (só o SSH)")
+            raise ErroDaPlaca(
+                "este transporte não segue comandos ao vivo (só o SSH)",
+                o_que_fazer="Conecte a placa pela rede ou pelo USB.",
+                ajuda="aquisicao",
+            )
         cabecalho: list[dict] = []
 
         def ao_ler(linha: str) -> None:
@@ -217,15 +262,25 @@ class ClienteDoAgente:
                 cabecalho.append(dados)
                 if dados.get("protocolo") != PROTOCOLO:
                     raise ErroDaPlaca(
-                        f"o agente fala o protocolo {dados.get('protocolo')!r}, e este cliente, o {PROTOCOLO}"
+                        f"o agente fala o protocolo {dados.get('protocolo')!r}, e este cliente, o {PROTOCOLO}",
+                        o_que_fazer="Atualize o firmware da placa (Aquisição → Manutenção).",
+                        ajuda="aquisicao",
                     )
                 if "erro" in dados:
-                    raise ErroDaPlaca(f"o agente recusou o comando: {dados['erro']}")
+                    raise ErroDaPlaca(
+                        f"o agente recusou o comando: {dados['erro']}",
+                        o_que_fazer="Atualize o firmware da placa (Aquisição → Manutenção) e tente de novo.",
+                        ajuda="aquisicao",
+                    )
                 return
             if "erro" in dados and len(dados) == 1:
-                raise ErroDaPlaca(f"o agente parou: {dados['erro']}")
+                raise ErroDaPlaca(f"o agente parou: {dados['erro']}", o_que_fazer="Conecte de novo.", ajuda="aquisicao")
             ao_receber(dados)
 
         codigo = await seguir([comando, *args], ao_ler)
         if not cabecalho:
-            raise ErroDaPlaca(f"o agente não respondeu ao {comando} (código {codigo})")
+            raise ErroDaPlaca(
+                f"o agente não respondeu ao {comando} (código {codigo})",
+                o_que_fazer="Confira se a placa está ligada e livre, e tente de novo.",
+                ajuda="aquisicao",
+            )

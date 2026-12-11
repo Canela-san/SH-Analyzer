@@ -7,7 +7,6 @@ import math
 import numpy as np
 import pytest
 from scipy.signal import hilbert
-from supraharmonicos import expressao as ex
 from sh_analyzer_gui.dados.cadeia import (
     Cadeia,
     ContextoDaCadeia,
@@ -22,6 +21,7 @@ from sh_analyzer_gui.dados.cadeia import (
     etapa_de_dict,
 )
 from supraharmonicos import api
+from supraharmonicos import expressao as ex
 
 FS = 50_000.0
 T = np.arange(int(FS * 2)) / FS

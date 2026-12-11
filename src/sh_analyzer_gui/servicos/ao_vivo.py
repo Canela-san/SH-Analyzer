@@ -53,6 +53,8 @@ class CanalAoVivo:
     freqs_hz: np.ndarray
     db: np.ndarray
     na_media: int
+    ocupacao: float = 0.0
+    """Quanto da faixa do ADC o bloco usou (0 a 1; 1 é o código no fim dela)."""
 
 
 @dataclass(frozen=True)
@@ -63,6 +65,13 @@ class QuadroAoVivo:
 
     def canal(self, numero: int) -> CanalAoVivo | None:
         return next((c for c in self.canais if c.numero == numero), None)
+
+
+def _ocupacao(codigos: np.ndarray, formato: str) -> float:
+    if not len(codigos):
+        return 0.0
+    meio = 0 if formato == "int16" else 32768
+    return min(1.0, max(int(codigos.max()) - meio, meio - int(codigos.min())) / 32767.0)
 
 
 def calcular_quadro(
@@ -111,6 +120,7 @@ def calcular_quadro(
                 espectro.freqs_hz,
                 media,
                 len(anteriores),
+                _ocupacao(c.amostras[inicio:fim], c.formato),
             )
         )
     return QuadroAoVivo(blocos, tuple(canais), time.perf_counter() - t0)

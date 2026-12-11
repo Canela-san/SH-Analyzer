@@ -63,6 +63,7 @@ CHAVE_DO_CONTRASTE = "aparencia/contraste"
 CHAVE_DAS_EXTENSOES = "extensoes/ligadas"
 CHAVE_DE_REABRIR = "partida/reabrir_o_ultimo_projeto"
 CHAVE_DA_INCERTEZA = "medidas/incerteza"
+CHAVE_DA_RETENCAO = "aquisicao/retencao_de_pico"
 ESCALAS = (90, 100, 110, 125, 150)
 """A escala da interface, em %: o monitor 4K e o projetor. O Qt só a aceita antes de criar a aplicação (o
 ``QT_SCALE_FACTOR``): ela vale ao reabrir (:func:`reabrir_o_aplicativo`)."""
@@ -228,6 +229,15 @@ def mudar_extensoes_ligadas(ligadas: bool) -> None:
 
 def pasta_das_extensoes() -> Path:
     return configuracao.pasta_padrao_das_extensoes()
+
+
+def retencao_de_pico() -> bool:
+    """Se os medidores do ao vivo descem aos poucos depois de um pico (MOV-08; ligado, o padrão)."""
+    return ler_texto(CHAVE_DA_RETENCAO, "sim") == "sim"
+
+
+def mudar_retencao_de_pico(ligada: bool) -> None:
+    gravar(CHAVE_DA_RETENCAO, "sim" if ligada else "nao")
 
 
 def incerteza_nas_medidas() -> bool:

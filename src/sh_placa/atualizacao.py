@@ -537,7 +537,11 @@ async def enviar(conexao: ConexaoSSH, plano: PlanoDeAtualizacao, id_: str, ao_en
         descricao="preparar a pasta da atualização do firmware",
     )
     if r.codigo != 0 or not r.saida.startswith("/"):
-        raise ErroDaPlaca(f"não deu para criar ~/{preparo} na placa: {(r.erro or r.saida).strip()[:200]}")
+        raise ErroDaPlaca(
+            f"não deu para criar ~/{preparo} na placa: {(r.erro or r.saida).strip()[:200]}",
+            o_que_fazer="Confira o espaço do cartão da placa (Aquisição → Placa).",
+            ajuda="aquisicao",
+        )
     absoluta = f"{r.saida.rstrip('/')}/{preparo}"  # o SFTP com o caminho inteiro (o do simulador não começa no home)
     vao = [a for a in f.arquivos if a.caminho in set(plano.novos) | set(plano.mudados)]
     sftp = await conexao.sftp()
@@ -660,9 +664,17 @@ async def recarregar_a_pru(conexao: ConexaoSSH, senha_do_sudo: str) -> str:
     if r.codigo == SAIDA_SENHA_RECUSADA:
         raise ErroDoSudo("a placa recusou a senha do sudo", senha_recusada=True)
     if r.codigo == SAIDA_SEM_DIRETORIO:
-        raise ErroDoSudo("a placa não deixou criar o diretório temporário em /dev/shm (onde a senha fica, na RAM)")
+        raise ErroDoSudo(
+            "a placa não deixou criar o diretório temporário em /dev/shm (onde a senha fica, na RAM)",
+            o_que_fazer="Reinicie a placa e tente de novo.",
+            ajuda="aquisicao",
+        )
     if r.codigo != 0:
-        raise ErroDaPlaca(f"a PRU não foi recarregada: {(r.erro or r.saida).strip()[-300:] or f'código {r.codigo}'}")
+        raise ErroDaPlaca(
+            f"a PRU não foi recarregada: {(r.erro or r.saida).strip()[-300:] or f'código {r.codigo}'}",
+            o_que_fazer="Reinicie a placa e tente de novo.",
+            ajuda="aquisicao",
+        )
     return r.saida.strip()
 
 
@@ -676,7 +688,11 @@ async def apagar_copia(conexao: ConexaoSSH, nome: str) -> None:
         descricao=f"apagar a cópia anterior do firmware {nome}",
     )
     if r.codigo != 0:
-        raise ErroDaPlaca(f"não deu para apagar a cópia {nome} (código {r.codigo})")
+        raise ErroDaPlaca(
+            f"não deu para apagar a cópia {nome} (código {r.codigo})",
+            o_que_fazer="Confira a conexão e tente de novo.",
+            ajuda="aquisicao",
+        )
 
 
 def firmware_da_placa(plano_codigo: Iterable[str], versao: str | None) -> FirmwareParaEnviar:

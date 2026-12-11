@@ -22,7 +22,7 @@ from ...componentes.avisos import ListaDeAvisos
 from ...componentes.grade_de_vistas import CELULAS
 from ...componentes.numeros import formatar_bytes, formatar_si
 from ...componentes.primeiros_passos import e_o_exemplo
-from ...componentes.toast import Toast
+from ...componentes.toast import Toast, abrir_a_pasta
 from ...dados import alinhamento as al
 from ...dados import exportar_dados as ed
 from ...dados import tipos_de_vista
@@ -111,7 +111,8 @@ class AreaDeAnalise(QObject):
         self.ligacao = LigacaoDosEixos(abas, self)
         self.janela, self.painel, self.inspetor, self.avisos = janela, painel, inspetor, avisos
         self.status_fonte, self.status_integridade, self.abas = status_fonte, status_integridade, abas
-        self.projeto: Projeto | None = None
+        # None só até a janela trocar o projeto, ainda na montagem: daí em diante há sempre um.
+        self.projeto: Projeto = None  # pyright: ignore[reportAttributeAccessIssue]
         self.dialogo_de_dados: DialogoDeExportarDados | None = None
         self.dialogo_de_recortar = None
         self._pedido_de_dados: PedidoDeDados | None = None  # o último: o diálogo abre com ele
@@ -911,10 +912,16 @@ class AreaDeAnalise(QObject):
                         caminho.name, formatar_bytes(caminho.stat().st_size)
                     ),
                     "sucesso",
+                    acao=abrir_a_pasta(caminho),
                 )
             self.dadosExportados.emit(caminho)
         elif tarefa.estado == "falhou":
-            Toast.mostrar(self.janela, self.tr("Os dados não foram exportados: {}").format(tarefa.erro), "erro")
+            Toast.mostrar(
+                self.janela,
+                self.tr("Os dados não foram exportados: {}").format(tarefa.erro),
+                "erro",
+                ajuda=tarefa.ajuda,
+            )
 
     # ------------------------------------------------------------------ a seleção
 

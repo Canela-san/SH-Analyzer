@@ -12,7 +12,7 @@ from shiboken6 import isValid
 
 from .. import preferencias
 from ..componentes.basicos import Botao, Interruptor
-from ..componentes.toast import Toast
+from ..componentes.toast import Toast, abrir_a_pasta
 from ..servicos.extensoes import servico
 
 if TYPE_CHECKING:
@@ -74,7 +74,9 @@ class PaginaDasExtensoes(QObject):
 
     def _criar_o_exemplo(self) -> None:
         caminho = servico().criar_o_exemplo()
-        Toast.mostrar(self.janela, self.tr("Exemplo gravado: {}").format(caminho.name), "sucesso")
+        Toast.mostrar(
+            self.janela, self.tr("Exemplo gravado: {}").format(caminho.name), "sucesso", acao=abrir_a_pasta(caminho)
+        )
         if preferencias.extensoes_ligadas():
             self.janela.carregar_extensoes()
 
@@ -85,8 +87,8 @@ class PaginaDasExtensoes(QObject):
         ligadas = preferencias.extensoes_ligadas()
         self.recarregar.setEnabled(ligadas)
         while (item := self._linhas.takeAt(0)) is not None:
-            if item.widget() is not None:
-                item.widget().deleteLater()
+            if (w := item.widget()) is not None:
+                w.deleteLater()
         carregadas = servico().carregadas
         for e in carregadas:
             nomes = ", ".join(api.ANALISES[a].nome for a in e.analises if a in api.ANALISES)

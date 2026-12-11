@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
 from ... import idioma, preferencias
 from ...componentes.acessibilidade import rotular
 from ...componentes.numeros import NumeroInvalido, formatar_campo, ler_numero
-from ...componentes.toast import Toast
+from ...componentes.toast import Toast, desfazer
 from ...dados.perfis_de_sonda import perfis_da_pasta
 from ...dados.recorte import TrechoRecortado, nome_livre
 from ...modelo.comandos import Recortar
@@ -231,9 +231,9 @@ def corrigir(area, fonte: FonteDoProjeto, correcoes: api.Correcoes):
         projeto.pilha.push(Recortar(projeto, fonte, nova, inteira, texto=texto))
         Toast.mostrar(
             area.janela,
-            area.tr("Os dados corrigidos estão em {}. O Ctrl+Z volta à captura de antes").format(nova.nome),
+            area.tr("Os dados corrigidos estão em {}").format(nova.nome),
             "sucesso",
-            8000,
+            acao=desfazer(projeto.pilha),
         )
 
     return gravar(area, area.tr("Corrigir os dados de {}").format(fonte.nome), [pedido], pronto)

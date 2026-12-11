@@ -59,6 +59,7 @@ class Tarefa(QObject):
         self.progresso = 0.0
         self.resultado = None
         self.erro = ""
+        self.ajuda = ""  # a seção do guia que explica o erro, quando ele a diz
         self.inesperado = False  # falhou por um defeito, e não por um motivo do motor ou de arquivo
         self.mostrar = True
         self.pesada = False  # na fila das pesadas (GerenciadorDeTarefas.iniciar)
@@ -102,6 +103,7 @@ class Tarefa(QObject):
             except (ErroSHAN, OSError) as e:  # o motivo vai para quem pediu, no lugar certo
                 log.warning("a tarefa %r falhou: %s", self.nome, e)
                 self.erro, self.estado = str(e) or type(e).__name__, "falhou"
+                self.ajuda = getattr(e, "ajuda", "")
             except Exception as e:  # um defeito: a tarefa falha sozinha, e o aplicativo segue
                 relatar(e, f"na tarefa {self.nome!r}")
                 self.erro = (

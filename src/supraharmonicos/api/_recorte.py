@@ -77,7 +77,7 @@ def exportar_captura_hdf5(
     não sai."""
     destino = Path(destino)
     if destino.exists():
-        raise ErroSHAN(f"'{destino}' já existe.")
+        raise ErroSHAN(f"'{destino}' já existe.", o_que_fazer="Escolha outro nome.", ajuda="recortar")
     parcial = destino.with_name(destino.name + ".parcial")
     metade = (lambda f: progresso(0.6 * f)) if progresso is not None else None
     ctx, cab = captura.contexto, captura.cabecalho
@@ -181,15 +181,31 @@ def planejar_recorte(
     if not ficam or (canais is not None and not set(canais) <= set(ficam)):
         raise ErroSHAN("escolha pelo menos um dos canais da captura.")
     if not 1 <= fator <= FATOR_MAXIMO:
-        raise ErroSHAN(f"a taxa se reduz por um número inteiro de 2 a {FATOR_MAXIMO}.")
+        raise ErroSHAN(
+            f"a taxa se reduz por um número inteiro de 2 a {FATOR_MAXIMO}.",
+            o_que_fazer="Escolha um número dessa faixa.",
+            ajuda="recortar",
+        )
     if quadros_reduzidos(fim - inicio, fator) < 2:
-        raise ErroSHAN("o trecho não tem amostras da captura.")
+        raise ErroSHAN(
+            "o trecho não tem amostras da captura.",
+            o_que_fazer="Escolha um trecho dentro da captura.",
+            ajuda="recortar",
+        )
     reduz = len(ficam) < k or fator > 1
     if (inicio, fim) == (0, captura.quadros) and not reduz:
-        raise ErroSHAN("o trecho é a captura inteira.")
+        raise ErroSHAN(
+            "o trecho é a captura inteira.",
+            o_que_fazer="Escolha um trecho menor, menos canais ou uma taxa menor.",
+            ajuda="recortar",
+        )
     cab = captura.cabecalho
     if reduz and cab is not None and not cab.crc32_valido:
-        raise ErroSHAN("o cabeçalho da captura está estragado: o recorte dela vai com todos os canais e a mesma taxa.")
+        raise ErroSHAN(
+            "o cabeçalho da captura está estragado: o recorte dela vai com todos os canais e a mesma taxa.",
+            o_que_fazer="Marque todos os canais e a taxa original, ou copie a captura de novo da placa.",
+            ajuda="recortar",
+        )
     # O .bin guarda o cabeçalho refeito. Um cabeçalho com o CRC errado vai para o .h5 como está: refazer o CRC esconderia
     # que ele está estragado. Até a v8, o .bin não tem onde dizer que o atraso entre os canais não é mais o da varredura.
     em_bin = captura.tipo == "bin" and cab is not None and cab.crc32_valido and captura.formato == "uint16"
@@ -239,7 +255,11 @@ def recortar_captura(
     :class:`ErroSHAN`, ou :class:`Cancelado` se ``cancelado()`` interrompeu."""
     destino, cab = Path(destino), captura.cabecalho
     if destino.exists() and destino.samefile(captura.caminho):
-        raise ErroSHAN(f"'{destino.name}' é a própria captura: o recorte vai num arquivo novo.")
+        raise ErroSHAN(
+            f"'{destino.name}' é a própria captura: o recorte vai num arquivo novo.",
+            o_que_fazer="Escolha outro nome.",
+            ajuda="recortar",
+        )
     reducao, detalhes = _reducao_do_plano(captura, plano)
     edicao = Edicao(
         operacao="recorte",

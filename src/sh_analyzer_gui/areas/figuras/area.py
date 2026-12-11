@@ -258,7 +258,8 @@ class AreaDeFiguras(QWidget):
         self.analise, self.tarefas, self.materializacoes = analise, tarefas, materializacoes
         self.vista_ativa, self.dialogos_de = vista_ativa, dialogos_de
         self._pasta_da_exportacao: Path | None = None
-        self.projeto: Projeto | None = None
+        # None só até a janela trocar o projeto, ainda na montagem: daí em diante há sempre um.
+        self.projeto: Projeto = None  # pyright: ignore[reportAttributeAccessIssue]
         self.dados: DadosDoProjeto | None = None
         self.figura_id: str | None = None
         self.painel_id: str | None = None

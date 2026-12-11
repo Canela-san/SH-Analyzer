@@ -76,12 +76,12 @@ from .partes_da_janela.ajuda import AjudaDaJanela
 from .partes_da_janela.areas import AreasDaJanela
 from .partes_da_janela.barra_de_status import BarraDeStatusDaJanela
 from .partes_da_janela.caderno import CadernoDaJanela
-from .partes_da_janela.console import ConsoleDaJanela
 from .partes_da_janela.centro import CentroDaJanela
+from .partes_da_janela.console import ConsoleDaJanela
 from .partes_da_janela.constantes import (  # noqa: F401 (reexportadas)
     ABA_ANOTACOES,
-    ABA_CONSOLE,
     ABA_AVISOS,
+    ABA_CONSOLE,
     ABA_MEDIDAS,
     ABA_TAREFAS,
     ALTURA_DO_PAINEL_INFERIOR,
@@ -196,7 +196,8 @@ class JanelaPrincipal(
         self.conexao_da_placa = ConexaoDaPlaca(self.placa, parent=self)
         self.saude_da_placa = SaudeDaPlaca(self.conexao_da_placa, parent=self)
         self.transferencias_da_placa = TransferenciasDaPlaca(self.conexao_da_placa, self.saude_da_placa, parent=self)
-        self.projeto: Projeto | None = None
+        # None só até a janela trocar o projeto, ainda na montagem: daí em diante há sempre um.
+        self.projeto: Projeto = None  # pyright: ignore[reportAttributeAccessIssue]
         self.selecao: Selecao | None = None
         self.acoes: dict[str, QAction] = {}
         self.controle = ControleDoProjeto(self)

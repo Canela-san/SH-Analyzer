@@ -172,7 +172,9 @@ class Captura:
             if c.numero == numero:
                 return c
         raise ErroSHAN(
-            f"o canal {numero} não está na captura (canais: {', '.join(str(c.numero) for c in self.canais)})."
+            f"o canal {numero} não está na captura (canais: {', '.join(str(c.numero) for c in self.canais)}).",
+            o_que_fazer="Escolha um deles.",
+            ajuda="abrir",
         )
 
 

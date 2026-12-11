@@ -41,6 +41,10 @@ botão das disposições); o menu **Análises** do canto das abas abre as análi
 As contas longas rodam em segundo plano: a aba **Tarefas** mostra o progresso e cancela; a janela nunca trava.
 Ctrl+/ lista todos os atalhos do teclado e do mouse.
 
+**As mensagens** aparecem embaixo, no meio, e somem sozinhas; com o ponteiro em cima, elas esperam. Várias se empilham, a
+mais nova embaixo. Algumas trazem um botão: **Desfazer**, **Abrir a pasta** do arquivo gravado ou, num erro, **Ver no guia**,
+que abre a seção que o explica. Um erro diz o que houve e o que fazer.
+
 **Os painéis fixos ou por cima.** O alfinete no título de cada painel (o Projeto, o Inspetor, o de baixo e o
 Caderno) o solta: ele sai do lado do gráfico e fica **por cima**, com a sombra, e o gráfico ocupa o espaço inteiro.
 O menu do alfinete escolhe entre ficar aberto até fechar e **recolher ao clicar fora** (o painel que aparece só
@@ -76,7 +80,8 @@ cache for limpo, ao abrir o projeto elas são extraídas de novo, sozinhas.
 
 **Os dados de fora** (Ctrl+Shift+I, "Importar dados de fora…" no menu do projeto, ou arrastando o arquivo): um
 registro de osciloscópio (`.csv`, `.txt`, `.m`, `.mat`), um CSV qualquer, um WAV ou um COMTRADE (o `.cfg` com o
-`.dat`). No CSV, o assistente mostra as primeiras linhas com o separador e o decimal achados; "Escolher as colunas"
+`.dat`). Pelo código-fonte, também um Parquet e um TDMS do LabVIEW, com a biblioteca de cada um
+(`uv sync --extra parquet --extra tdms`); os instaladores não as trazem. No CSV, o assistente mostra as primeiras linhas com o separador e o decimal achados; "Escolher as colunas"
 deixa marcar as colunas de valores (clique no título) e a de tempo, ou dizer a taxa. Cada canal ganha a grandeza
 (tensão ou corrente) e a escala (a razão de uma ponta de prova, o fundo de escala de um WAV). A captura importada
 fica ao lado do arquivo (`nome.importado.h5`) e funciona como qualquer outra: espectro, bandas, qualidade, figuras.
@@ -150,8 +155,9 @@ faixas e nas vistas que seguem o tempo dela (as bandas, o espectrograma, a quali
 e a grade de leitura voltam como estavam.
 
 **Um problema?** "Relatar um problema…" (na paleta de comandos, Ctrl+K) grava num `.zip` o registro do aplicativo, o
-estado dos gráficos abertos e as versões, para mandar a quem cuida do programa; as capturas, os projetos e o
-caderno ficam de fora. Se um gráfico desenhar errado, Ctrl+Shift+F5 o refaz.
+estado dos gráficos abertos e as versões; as capturas, os projetos e o caderno ficam de fora. A mensagem que aparece
+traz o **Abrir uma issue**: a página do GitHub com a versão e o sistema já preenchidos, onde você conta o que fazia e
+arrasta o `.zip`. Nada é enviado sozinho. Se um gráfico desenhar errado, Ctrl+Shift+F5 o refaz.
 
 ## A vista de tempo {#tempo}
 
@@ -547,7 +553,8 @@ redesenha, e um notebook (`analise.ipynb`) para continuar no Jupyter: a figura, 
 `supraharmonicos.api` e as capturas, os sinais de cada traço com a mesma receita (o filtro, a sonda e o DC; as outras
 etapas são só da interface, e a célula avisa). "Exportar os dados da vista…" grava os números em CSV, HDF5, WAV (ponto flutuante de 64 bits, nas
 unidades; crus, os códigos em PCM de 16 bits) ou COMTRADE 1999 binário (o `.cfg` com o `.dat`), para abrir em outro
-programa de qualidade de energia ou de áudio. **Captura** grava os traços numa captura nova, que entra no projeto como
+programa de qualidade de energia ou de áudio. Com as bibliotecas opcionais (no código-fonte), também em **Parquet** (o pandas, o
+polars e o DuckDB) e em **TDMS** (o LabVIEW e o DIAdem); sem elas, os dois não aparecem na lista. **Captura** grava os traços numa captura nova, que entra no projeto como
 fonte: a **fonte derivada**, para medir, comparar ou exportar o sinal já filtrado ou corrigido como se fosse uma captura
 (de qualquer tamanho; ela começa em 0 s, e o instante do trecho fica na proveniência ao lado).
 
@@ -706,7 +713,7 @@ Três caminhos dão o mesmo número que a tela, fora dela:
 
 ## O console Python {#console}
 
-A aba **Console** do painel de baixo (Ctrl+Shift+P) roda Python com o projeto à mão:
+A aba **Console** do painel de baixo (Ctrl+Shift+K) roda Python com o projeto à mão:
 
 | Nome | O que é |
 |---|---|
@@ -809,6 +816,15 @@ captura.
 `coletar.sh` ou de outro computador), a nova espera **na fila**, sem tocar na PRU, e começa quando a outra termina. A
 barra diz "Na fila", e a saída mostra de quem é a captura que está na placa (o processo, o arquivo e a hora em que
 começou). O **Parar** tira a captura da fila sem gravar nada.
+
+**Durante a captura**, o chip da placa, na barra de cima, "respira": de qualquer área se vê que a placa está ocupada.
+
+**A barra ao lado de cada gráfico ao vivo** é quanto da faixa do ADC o último bloco usou: verde, laranja acima de 90 % e
+vermelha quando o sinal encosta no fim da faixa. Vermelha, o sinal foi **cortado**: pare e escolha uma faixa maior para o
+canal. O traço fino é o maior valor desde o começo, e a dica dá os dois números. A barra tem a **retenção de pico** dos
+instrumentos: sobe na hora e desce em 0,3 s, para dar para ver um pico curto. Em Configurações → Aparência dá para
+desligá-la (a barra mostra cada bloco como ele veio); com o movimento reduzido, ela também não desce aos poucos. É só a
+barra: nenhum número das medidas passa por ela.
 
 ## O teclado e o leitor de tela {#acessibilidade}
 

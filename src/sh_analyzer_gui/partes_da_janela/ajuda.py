@@ -11,9 +11,12 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from PySide6.QtCore import QUrl
+from PySide6.QtGui import QDesktopServices
+
 from ..ajuda import SECAO_DO_TIPO, abrir_ajuda
 from ..componentes.dialogo_de_erro import DialogoDeErro
-from ..componentes.toast import Toast
+from ..componentes.toast import Toast, abrir_a_pasta
 from ..graficos import diagnostico
 from ..graficos.medidor_de_quadros import MedidorDeQuadros
 from ..registro import caminho_do_log
@@ -53,12 +56,17 @@ class AjudaDaJanela:
             Toast.mostrar(self, self.tr("Não deu para gravar o estado dos gráficos na pasta do log."), "erro")
         else:
             log.info("o estado dos gráficos foi gravado em %s", caminho)
-            Toast.mostrar(self, self.tr("O estado dos gráficos foi gravado em {}").format(caminho), "sucesso")
+            Toast.mostrar(
+                self,
+                self.tr("O estado dos gráficos foi gravado em {}").format(caminho.name),
+                "sucesso",
+                acao=abrir_a_pasta(caminho),
+            )
         return caminho
 
     def relatar_problema(self: JanelaPrincipal, destino: Path | None = None) -> Path | None:
         """O relato de um problema (``servicos/relato.py``) num ``.zip`` onde o usuário escolher."""
-        from ..servicos.relato import montar_relato
+        from ..servicos.relato import montar_relato, url_da_issue
 
         if destino is None:
             sugestao = f"relato-sh-analyzer-{datetime.now():%Y-%m-%d-%H%M}.zip"
@@ -74,7 +82,13 @@ class AjudaDaJanela:
             return None
         log.info("o relato de um problema foi gravado em %s", caminho)
         Toast.mostrar(
-            self, self.tr("O relato foi gravado em {}: mande-o com o que você fazia.").format(caminho), "sucesso"
+            self,
+            self.tr(
+                "O relato foi gravado em {}. Abra uma issue, conte o que você fazia e arraste o arquivo para ela."
+            ).format(caminho),
+            "sucesso",
+            15000,
+            acao=(self.tr("Abrir uma issue"), lambda: QDesktopServices.openUrl(QUrl(url_da_issue()))),
         )
         return caminho
 

@@ -65,7 +65,11 @@ def analise(
     if not nome.strip():
         raise ErroSHAN("a análise precisa de um nome")
     if entradas not in (1, 2):
-        raise ErroSHAN(f"uma análise recebe 1 ou 2 sinais, e não {entradas!r}")
+        raise ErroSHAN(
+            f"uma análise recebe 1 ou 2 sinais, e não {entradas!r}",
+            o_que_fazer="Use entradas=1 ou entradas=2 no decorador.",
+            ajuda="extensoes",
+        )
     padroes = dict(parametros or {})
 
     def registrar(funcao: Callable[..., Any]) -> Callable[..., Any]:
@@ -79,7 +83,11 @@ def analise(
                 raise
             except Exception as e:  # o código é de fora: o erro dele vira mensagem, e não derruba o programa
                 _log.warning("a extensão %s falhou", origem, exc_info=True)
-                raise ErroSHAN(f'a análise "{nome}", da extensão {Path(origem).name}, falhou: {_o_erro(e)}') from e
+                raise ErroSHAN(
+                    f'a análise "{nome}", da extensão {Path(origem).name}, falhou: {_o_erro(e)}',
+                    o_que_fazer="Corrija a extensão e recarregue-a em Configurações → Extensões.",
+                    ajuda="extensoes",
+                ) from e
 
         registrar_analise(
             AnaliseRegistrada(PREFIXO_DAS_EXTENSOES + (_id(id or nome)), nome, calcular, padroes, entradas, origem)
@@ -122,7 +130,11 @@ def _do_arquivo(arquivo: Path) -> None:
     nome = f"sh_analyzer_extensao_{_id(arquivo.stem)}"
     especificacao = importlib.util.spec_from_file_location(nome, arquivo)
     if especificacao is None or especificacao.loader is None:
-        raise ErroSHAN(f"não deu para ler {arquivo.name}")
+        raise ErroSHAN(
+            f"não deu para ler {arquivo.name}",
+            o_que_fazer="Confira se o arquivo é um .py que o usuário pode ler.",
+            ajuda="extensoes",
+        )
     modulo = importlib.util.module_from_spec(especificacao)
     sys.modules[nome] = modulo  # os dataclasses e o pickle procuram o módulo ali
     especificacao.loader.exec_module(modulo)

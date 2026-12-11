@@ -347,15 +347,25 @@ class TarefaNaPlaca:
         if r.codigo == SAIDA_SENHA_RECUSADA:
             raise ErroDoSudo("a placa recusou a senha do sudo", senha_recusada=True)
         if r.codigo == SAIDA_SEM_DIRETORIO:
-            raise ErroDoSudo("a placa não deixou criar o diretório temporário em /dev/shm (onde a senha fica, na RAM)")
+            raise ErroDoSudo(
+                "a placa não deixou criar o diretório temporário em /dev/shm (onde a senha fica, na RAM)",
+                o_que_fazer="Reinicie a placa e tente de novo.",
+                ajuda="aquisicao",
+            )
         if r.codigo == SAIDA_JA_EXISTE:
             raise ErroDaPlaca(
                 f"já existe uma tarefa {id_} na placa (ou a pasta ~/{PASTA_DAS_TAREFAS} não pôde ser "
-                "criada: o cartão está cheio?)"
+                "criada: o cartão está cheio?)",
+                o_que_fazer="Apague a de antes ou confira o espaço do cartão.",
+                ajuda="aquisicao",
             )
         if r.codigo != 0:
             detalhe = (r.erro or r.saida).strip()[-300:] or "sem saída"
-            raise ErroDaPlaca(f"a tarefa {titulo} não começou na placa (código {r.codigo}): {detalhe}")
+            raise ErroDaPlaca(
+                f"a tarefa {titulo} não começou na placa (código {r.codigo}): {detalhe}",
+                o_que_fazer="Veja o motivo no Terminal da Aquisição e tente de novo.",
+                ajuda="aquisicao",
+            )
         return cls(conexao, id_)
 
     async def estado(self, com_log: bool = False) -> EstadoDaTarefa:
@@ -364,9 +374,17 @@ class TarefaNaPlaca:
             descricao=f"ler o estado da tarefa {self.id}",
         )
         if r.codigo == SAIDA_SEM_TAREFA:
-            raise ErroDaPlaca(f"a tarefa {self.id} não existe mais na placa")
+            raise ErroDaPlaca(
+                f"a tarefa {self.id} não existe mais na placa",
+                o_que_fazer="Atualize a lista das tarefas.",
+                ajuda="aquisicao",
+            )
         if r.codigo != 0:
-            raise ErroDaPlaca(f"não deu para ler a tarefa {self.id} (código {r.codigo})")
+            raise ErroDaPlaca(
+                f"não deu para ler a tarefa {self.id} (código {r.codigo})",
+                o_que_fazer="Confira a conexão e tente de novo.",
+                ajuda="aquisicao",
+            )
         return _ler_estado(self.id, r.saida)
 
     async def acompanhar(
@@ -412,7 +430,11 @@ class TarefaNaPlaca:
             await processo.wait()
             self.conexao.concluir(processo, desfecho, f"acompanhar a tarefa {self.id}")
         if desfecho.codigo == SAIDA_SEM_TAREFA:
-            raise ErroDaPlaca(f"a tarefa {self.id} não existe mais na placa")
+            raise ErroDaPlaca(
+                f"a tarefa {self.id} não existe mais na placa",
+                o_que_fazer="Atualize a lista das tarefas.",
+                ajuda="aquisicao",
+            )
         return await self.estado(com_log=True)
 
     async def esperar(self, intervalo_s: float = 0.5, tempo_limite_s: float = 600.0) -> EstadoDaTarefa:
@@ -423,7 +445,11 @@ class TarefaNaPlaca:
             if e.terminou or e.interrompida:
                 return e
             if time.monotonic() > limite:
-                raise ErroDaPlaca(f"a tarefa {self.id} não terminou em {tempo_limite_s:g} s")
+                raise ErroDaPlaca(
+                    f"a tarefa {self.id} não terminou em {tempo_limite_s:g} s",
+                    o_que_fazer="Veja o andamento dela na lista, ou aumente a espera.",
+                    ajuda="aquisicao",
+                )
             await asyncio.sleep(intervalo_s)
 
     async def limpar(self) -> None:
@@ -433,9 +459,17 @@ class TarefaNaPlaca:
             descricao=f"apagar a tarefa {self.id} (terminada)",
         )
         if r.codigo == SAIDA_RODANDO:
-            raise ErroDaPlaca(f"a tarefa {self.id} ainda roda na placa")
+            raise ErroDaPlaca(
+                f"a tarefa {self.id} ainda roda na placa",
+                o_que_fazer="Pare a tarefa antes de apagá-la.",
+                ajuda="aquisicao",
+            )
         if r.codigo not in (0, SAIDA_SEM_TAREFA):
-            raise ErroDaPlaca(f"não deu para apagar a tarefa {self.id} (código {r.codigo})")
+            raise ErroDaPlaca(
+                f"não deu para apagar a tarefa {self.id} (código {r.codigo})",
+                o_que_fazer="Confira a conexão e tente de novo.",
+                ajuda="aquisicao",
+            )
 
 
 async def tarefas_na_placa(conexao: ConexaoSSH, tipo: str | None = None) -> list[EstadoDaTarefa]:
@@ -445,7 +479,11 @@ async def tarefas_na_placa(conexao: ConexaoSSH, tipo: str | None = None) -> list
         f"sh -c {shlex.quote(_listar(_formatar(_DESCREVER)))}", descricao="listar as tarefas na placa"
     )
     if r.codigo != 0:
-        raise ErroDaPlaca(f"não deu para listar as tarefas da placa (código {r.codigo})")
+        raise ErroDaPlaca(
+            f"não deu para listar as tarefas da placa (código {r.codigo})",
+            o_que_fazer="Confira a conexão e tente de novo.",
+            ajuda="aquisicao",
+        )
     tarefas = []
     for bloco in r.saida.split("--tarefa ")[1:]:
         id_, _, resto = bloco.partition("\n")

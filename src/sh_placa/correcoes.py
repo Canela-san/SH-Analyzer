@@ -82,8 +82,10 @@ instante em que a hora chegou."""
 class ErroDoSudo(ErroDaPlaca):
     """O sudo da placa não rodou o comando: a senha recusada (``senha_recusada``) ou outro motivo."""
 
-    def __init__(self, motivo: str, senha_recusada: bool = False):
-        super().__init__(motivo)
+    passo_padrao = "Confira a senha do usuário da placa e tente de novo."
+
+    def __init__(self, motivo: str, senha_recusada: bool = False, *, o_que_fazer: str | None = None, **k):
+        super().__init__(motivo, o_que_fazer=o_que_fazer, **k)
         self.senha_recusada = senha_recusada
 
 
@@ -129,7 +131,11 @@ async def corrigir_pinos(conexao: ConexaoSSH, errados: Iterable[str]) -> None:
         comando_dos_pinos(errados), descricao=f"pôr {', '.join(errados)} no modo da PRU (config-pin)"
     )
     if r.codigo != 0:
-        raise ErroDaPlaca(f"o config-pin falhou (código {r.codigo}): {(r.erro or r.saida).strip()[:300]}")
+        raise ErroDaPlaca(
+            f"o config-pin falhou (código {r.codigo}): {(r.erro or r.saida).strip()[:300]}",
+            o_que_fazer="Reinicie a placa e tente de novo.",
+            ajuda="aquisicao",
+        )
 
 
 async def acertar_relogio(
@@ -152,17 +158,33 @@ async def acertar_relogio(
             await asyncio.wait_for(processo.wait(), tempo_limite_s)
         except TimeoutError:
             desfecho.falha = f"sem resposta em {tempo_limite_s:g} s"
-            raise ErroDaPlaca(f"a placa não acertou o relógio em {tempo_limite_s:g} s") from None
+            raise ErroDaPlaca(
+                f"a placa não acertou o relógio em {tempo_limite_s:g} s",
+                o_que_fazer="Confira a conexão e tente de novo.",
+                ajuda="aquisicao",
+            ) from None
         conexao.concluir(processo, desfecho, descricao)
     if desfecho.codigo == SAIDA_SENHA_RECUSADA:
         raise ErroDoSudo("a placa recusou a senha do sudo", senha_recusada=True)
     if desfecho.codigo == SAIDA_SEM_DIRETORIO:
-        raise ErroDoSudo("a placa não deixou criar o diretório temporário em /dev/shm (onde a senha fica, na RAM)")
+        raise ErroDoSudo(
+            "a placa não deixou criar o diretório temporário em /dev/shm (onde a senha fica, na RAM)",
+            o_que_fazer="Reinicie a placa e tente de novo.",
+            ajuda="aquisicao",
+        )
     if desfecho.codigo != 0:
         detalhe = (erro or resto).strip().splitlines()[-1:] or ["sem saída"]
-        raise ErroDoSudo(f"o relógio não foi acertado (código {desfecho.codigo}): {detalhe[0][:300]}")
+        raise ErroDoSudo(
+            f"o relógio não foi acertado (código {desfecho.codigo}): {detalhe[0][:300]}",
+            o_que_fazer="Confira a senha e tente de novo.",
+            ajuda="aquisicao",
+        )
     try:
         dados = json.loads(resto.strip().splitlines()[-1])
         return RelogioAcertado(float(dados["erro_antes_s"]), float(dados["acertado_para"]))
     except (IndexError, KeyError, TypeError, ValueError) as e:
-        raise ErroDaPlaca(f"a resposta do acerto do relógio não se entende: {resto.strip()[:200]!r}") from e
+        raise ErroDaPlaca(
+            f"a resposta do acerto do relógio não se entende: {resto.strip()[:200]!r}",
+            o_que_fazer="Atualize o firmware da placa (Aquisição → Manutenção).",
+            ajuda="aquisicao",
+        ) from e

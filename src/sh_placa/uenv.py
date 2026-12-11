@@ -395,12 +395,18 @@ async def gravar(
     if r.codigo == SAIDA_SENHA_RECUSADA:
         raise ErroDoSudo("a placa recusou a senha do sudo", senha_recusada=True)
     if r.codigo == SAIDA_SEM_DIRETORIO:
-        raise ErroDoSudo("a placa não deixou criar o diretório temporário em /dev/shm (onde a senha fica, na RAM)")
+        raise ErroDoSudo(
+            "a placa não deixou criar o diretório temporário em /dev/shm (onde a senha fica, na RAM)",
+            o_que_fazer="Reinicie a placa e tente de novo.",
+            ajuda="aquisicao",
+        )
     if r.codigo == SAIDA_MUDOU:
         raise ErroDaPlaca("o /boot/uEnv.txt mudou na placa depois de lido: leia de novo antes de gravar")
     if r.codigo != 0:
         raise ErroDaPlaca(
-            f"o /boot/uEnv.txt não foi gravado (código {r.codigo}): {(r.erro or r.saida).strip()[-300:] or 'sem saída'}"
+            f"o /boot/uEnv.txt não foi gravado (código {r.codigo}): {(r.erro or r.saida).strip()[-300:] or 'sem saída'}",
+            o_que_fazer="Confira a senha e o espaço do cartão, e tente de novo.",
+            ajuda="aquisicao",
         )
     gravado = r.saida.strip().splitlines()[-1] if r.saida.strip() else ""
     if gravado != sha256(novo):
@@ -416,5 +422,9 @@ async def ler_copia(conexao: ConexaoSSH, nome: str) -> str:
         raise ValueError(f"nome de cópia do uEnv.txt inválido: {nome!r}")
     r = await conexao.executar(f'cat "${{SHAN_RAIZ:-}}"/boot/{shlex.quote(nome)}', descricao=f"ler a cópia {nome}")
     if r.codigo != 0:
-        raise ErroDaPlaca(f"não deu para ler a cópia /boot/{nome} (código {r.codigo})")
+        raise ErroDaPlaca(
+            f"não deu para ler a cópia /boot/{nome} (código {r.codigo})",
+            o_que_fazer="Escolha outra cópia da lista.",
+            ajuda="aquisicao",
+        )
     return r.saida

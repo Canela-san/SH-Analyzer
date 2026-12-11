@@ -2,6 +2,7 @@
 gráficos e o registro do aplicativo, sem as capturas nem o projeto. Sem tela."""
 
 import zipfile
+from pathlib import Path
 
 import pytest
 
@@ -35,6 +36,20 @@ def test_o_relato_junta_as_versoes_os_graficos_e_o_log(janela, plotado, tmp_path
         assert registro_lido.endswith(b"o fim do registro\n") and len(registro_lido) <= 2_000_000
         assert not [n for n in nomes if n.endswith((".bin", ".shproj", ".h5"))]
     assert "relatar_problema" in janela.acoes
+    # "Abrir uma issue" (DIS-06): o modelo do repositório, com a versão e o sistema, e mais nada.
+    from urllib.parse import parse_qs, urlsplit
+
+    from sh_analyzer_gui.componentes.toast import Toast
+    from sh_analyzer_gui.servicos.relato import url_da_issue
+
+    assert any(t.botao is not None and t.botao.text() == "Abrir uma issue" for t in janela.findChildren(Toast))
+    campos = parse_qs(urlsplit(url_da_issue("o zoom trava")).query)
+    assert set(campos) == {"template", "title", "versao", "sistema"}
+    modelo = (Path(__file__).resolve().parents[2] / ".github" / "ISSUE_TEMPLATE" / campos["template"][0]).read_text(
+        encoding="utf-8"
+    )
+    assert all(f"id: {campo}" in modelo for campo in ("versao", "sistema"))
+    assert campos["title"] == ["[defeito] o zoom trava"]
 
 
 def test_o_estado_vazio_abre_uma_captura(janela, qtbot):  # noqa: F811

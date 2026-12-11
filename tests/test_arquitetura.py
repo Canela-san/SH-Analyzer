@@ -71,6 +71,7 @@ CAMADAS = {
     "modos": 3,
     "aliasing": 3,
     "importacao": 3,
+    "interoperabilidade": 1,
     "recorte": 3,
     "incerteza": 3,
     # 4 -- o gerador de sinais e a crista, em cima da importação e da incerteza; a campanha, em cima das bandas

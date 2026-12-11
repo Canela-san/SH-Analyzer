@@ -861,17 +861,24 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   - Os medidores do modo Instrumento com retenção de pico (subida imediata, descida em 300 ms). É a convenção dos
     instrumentos, documentada na ajuda e com opção de desligar.
 - **Pronto quando.** Desligado no "reduzir movimento"; a retenção de pico explicada no guia.
+- **Feito em 11/12/2026.** O chip da placa respira com um véu da cor da barra (12 quadros por segundo, só ele repinta). O modo
+  Instrumento não tem medidores que se atualizem: a retenção de pico foi para onde há um sinal ao vivo, na captura, numa barra
+  por canal com quanto da faixa do ADC o bloco usou, que também mostra o corte. A opção está em Configurações → Aparência.
 
 **MOV-09 — O hover e o foco** · P3 · M
 - **Como.** Transições de cor de 100 ms só nos componentes de pintura própria (os botões da barra superior, os
   chips, os itens da paleta). O QSS não tem transição, e não se força isso por fora. O anel de foco aparece com um
   esmaecer de 100 ms.
 - **Pronto quando.** Nenhum widget padrão do Qt alterado para isso.
+- **Feito em 11/12/2026.** `movimento.Realce` (o ponteiro e o foco, de 0 a 1 em 100 ms) nos chips de traço, no interruptor e nos botões
+  segmentados, que são de pintura própria. A seleção da paleta segue o teclado e continua imediata, de propósito.
 
 **MOV-10 — Os toasts empilhados com ação** · P3 · P
 - **Como.** Vários toasts sobem e se empilham. Cada um pode ter uma ação ("Desfazer", "Abrir a pasta") e pausar no
   hover.
 - **Pronto quando.** Três toasts seguidos não se sobrepõem (teste).
+- **Feito em 11/12/2026.** A pilha (4 no máximo; o novo entra embaixo), a ação num botão (`desfazer`, `abrir_a_pasta`, o guia) e a pausa no
+  ponteiro. O "Desfazer" só desfaz o passo dele: com outro por cima, não faz nada.
 
 **MOV-11 — Os testes do movimento** · P1 · P
 - **Como.** Testes que conferem:
@@ -1006,6 +1013,9 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
 - **Como.** Conferir as curvas e a grade no alto contraste (`gui-melhorias.md`, 10.3). Um tema "papel" (fundo
   branco, eixos pretos) para capturas de tela que vão para artigos, se as Figuras não bastarem.
 - **Pronto quando.** As fotos do alto contraste passam no cálculo de contraste do `tests/dados/test_tema.py`.
+- **Feito em 11/12/2026.** O teste mede o alto contraste com cada cor de acento: os textos com 7:1, as curvas com 3:1 ou mais e nunca abaixo
+  do tema normal, e a grade com 3:1. Passou sem mudar nenhuma cor. O tema papel fica de fora: as Figuras já exportam em fundo
+  branco.
 
 **VIS-12 — As barras com o que importa à vista** · P2 · M
 - **Por quê.** A barra do espectro tem duas linhas: três controles segmentados e doze ícones a 1 440 px. A do
@@ -1084,11 +1094,16 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
 - **Como.** Cada `ErroSHAN` mostrado ao usuário diz o que houve, por quê e o que fazer, com o link para a seção da
   ajuda.
 - **Pronto quando.** Um teste confere o formato nos erros da `api` e do `sh_placa`.
+- **Feito em 11/12/2026.** `ErroSHAN` e `ErroDaPlaca` ganharam o `o_que_fazer` e a `ajuda` (a seção do guia, que o toast abre). Dos 228 erros
+  da `api` e do `sh_placa`, 117 não diziam o que fazer, e agora dizem; um teste cobra os novos e confere que a seção existe.
 
 **UX-07 — A folha de atalhos completa** · P3 · P
 - **Como.** A janela já tem o `mostrar_atalhos`. Um teste confere que todo atalho registrado aparece nela e que não
   há dois atalhos iguais na mesma área: o conflito do Y que a v1.1.4 corrigiu não volta.
 - **Pronto quando.** O teste verde.
+- **Feito em 11/12/2026.** A folha ganhou os atalhos das tabelas, das Figuras, do caderno e do terminal, e o teste achou dois defeitos: o console
+  disputava o Ctrl+Shift+P, agora Ctrl+Shift+K, e faltavam nela nove atalhos que já existiam. O teste confere os repetidos em
+  cada área, só com o que vale nela.
 
 ### 3.7 CIE — A ciência
 
@@ -1234,6 +1249,9 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   - O **TDMS** (npTDMS, para quem vem do LabVIEW) também opcional.
   - O **PQDIF** (IEEE 1159.3): não achei leitor gratuito mantido em Python; um leitor mínimo dos registros de
     observação, se um usuário pedir.
+- **Feito em 11/12/2026.** `supraharmonicos/interoperabilidade.py`: o Parquet (pyarrow) e o TDMS (npTDMS) na exportação e na importação, em
+  blocos. São opcionais e ficam fora dos instaladores, que cresceriam uns 100 MB: sem a biblioteca, os dois não aparecem na
+  lista. O PQDIF fica de fora: não há uma biblioteca livre que o escreva.
 
   O COMTRADE, o WAV, o MAT e o HDF5 já existem.
 - **Pronto quando.** Cada formato com a ida e volta testada.
@@ -1427,6 +1445,7 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   contêineres (a placa, o agente, o motor, a interface) e os componentes da interface. O diagrama ARM ↔ PRU ↔ ADC
   (R5).
 - **Pronto quando.** Os três níveis no documento.
+- **Feito em 11/12/2026.** Os três níveis do C4 e a sequência ARM ↔ PRU ↔ ADC, em Mermaid, na seção 1.1 do `software-architecture.md`.
 
 **DOC-05 — As fotos do README a cada versão** · P2 · P
 - **Como.** O QLD-06 gera `docs/images/readme/aplicativo-{claro,escuro}.webp` na release, com a versão no rodapé
@@ -1456,6 +1475,8 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
 **DOC-08 — A especificação do formato** · P2 · P
 - **Como.** O `docs/shan-format.md` sai da tabela do EST-05 e do AQ-03, com o `.ksy` e os vetores de teste.
 - **Pronto quando.** Um leitor independente (o Kaitai) lê os vetores.
+- **Feito em 11/12/2026.** `empacotamento/formato.py` gera o `docs/shan-format.md` e o `docs/shan.ksy` da tabela do motor, e um teste cobra que
+  estejam em dia. O leitor que o Kaitai gera lê os nove vetores (`docs/shan-vectors/`, um por versão) e acha os valores.
 
 **DOC-09 — A publicação científica** · P2 · P · decisão do dono
 - **Como.**
@@ -1512,6 +1533,8 @@ Fora da loja, o que resta é a procedência (QLD-11) e a reputação do SmartScr
 - **Como.** O "Relatar um problema" (que gera o `.zip`) ganha o "Abrir uma issue": o GitHub já preenchido com o
   título, a versão e o sistema, sem dado pessoal. O usuário anexa o `.zip` à mão. Sem telemetria.
 - **Pronto quando.** A issue abre com o modelo do DOC-06.
+- **Feito em 11/12/2026.** A mensagem do relato gravado e a página Sobre abrem a issue pelo modelo `defeito.yml`, com a versão e o sistema
+  (`servicos/relato.py`). Mais nada vai no endereço, e um teste confere.
 
 ### 3.11 DAD — Editar e exportar os dados
 

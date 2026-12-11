@@ -368,6 +368,7 @@ def test_a_tela_troca_o_tema_as_fontes_e_o_movimento(janela, qtbot):
         "Atalhos",
         "Pastas",
         "Cache",
+        "Extensões",
         "Atualizações",
         "Redefinir",
         "Sobre",
@@ -530,11 +531,10 @@ def test_o_sobre_a_versao_os_creditos_os_links_e_as_copias(janela, qtbot):
     pagina.rotulos["github_sobre"].linkActivated.emit(sobre.URL_DO_GITHUB)
     pagina.botao_repositorio.click()
     pagina.botao_problema.click()
-    assert abertos == [
-        "https://github.com/Canela-san",
-        "https://github.com/Canela-san/SH-Analyzer",
-        "https://github.com/Canela-san/SH-Analyzer/issues",
-    ]
+    assert abertos[:2] == ["https://github.com/Canela-san", "https://github.com/Canela-san/SH-Analyzer"]
+    assert len(abertos) == 3 and abertos[2].startswith(
+        "https://github.com/Canela-san/SH-Analyzer/issues/new?template=defeito.yml&"
+    )
     assert sobre.url_das_notas("0.9.1") == "https://github.com/Canela-san/SH-Analyzer/releases/tag/v0.9.1"
     assert sobre.url_das_notas("1.1.0") == "https://github.com/Canela-san/SH-Analyzer/releases/tag/v1.1.0"
     assert sobre.url_das_notas("15.34.102") == "https://github.com/Canela-san/SH-Analyzer/releases/tag/v15.34.102"

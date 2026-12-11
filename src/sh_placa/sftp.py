@@ -154,7 +154,9 @@ class OrigemSSH:
         try:
             atributos = await (await self._sftp()).stat(caminho)
         except asyncssh.SFTPNoSuchFile as e:
-            raise ErroDaPlaca(f"{caminho} não está mais na placa") from e
+            raise ErroDaPlaca(
+                f"{caminho} não está mais na placa", o_que_fazer="Atualize a lista dos arquivos.", ajuda="aquisicao"
+            ) from e
         except (asyncssh.Error, OSError) as e:
             raise _erro_da_rede(e, f"a leitura do tamanho de {caminho}") from e
         return int(atributos.size or 0), float(atributos.mtime or 0.0)
@@ -166,7 +168,9 @@ class OrigemSSH:
             sftp = await self._sftp()
             return _LeitorSFTP(await sftp.open(caminho, "rb", block_size=0), caminho, sftp.limits.max_read_len)
         except asyncssh.SFTPNoSuchFile as e:
-            raise ErroDaPlaca(f"{caminho} não está mais na placa") from e
+            raise ErroDaPlaca(
+                f"{caminho} não está mais na placa", o_que_fazer="Atualize a lista dos arquivos.", ajuda="aquisicao"
+            ) from e
         except (asyncssh.Error, OSError) as e:
             raise _erro_da_rede(e, f"a abertura de {caminho}") from e
 
@@ -177,7 +181,11 @@ class OrigemSSH:
             descricao=f"o SHA-256 de {Path(caminho).name} na placa",
         )
         if r.codigo != 0 or not r.saida.strip():
-            raise ErroDaPlaca(f"o sha256sum da placa falhou (código {r.codigo}): {(r.erro or r.saida).strip()[:200]}")
+            raise ErroDaPlaca(
+                f"o sha256sum da placa falhou (código {r.codigo}): {(r.erro or r.saida).strip()[:200]}",
+                o_que_fazer="Baixe o arquivo de novo.",
+                ajuda="aquisicao",
+            )
         return r.saida.split()[0]
 
     async def apagar(self, caminho: str) -> None:
@@ -195,7 +203,11 @@ class OrigemSSH:
                 None,
                 str(getattr(e, "reason", None) or e),
             )
-            raise ErroDaPlaca(f"a placa não apagou {caminho}: {getattr(e, 'reason', None) or e}") from e
+            raise ErroDaPlaca(
+                f"a placa não apagou {caminho}: {getattr(e, 'reason', None) or e}",
+                o_que_fazer="Confira se o arquivo é do usuário da placa e se nada o está gravando.",
+                ajuda="aquisicao",
+            ) from e
         self.registrar(
             f"apagar {Path(caminho).name} da placa (SFTP)", f"sftp rm {caminho}", inicio, time.monotonic() - t0, 0
         )

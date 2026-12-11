@@ -52,7 +52,11 @@ def o_que_se_corrige(captura: Captura) -> frozenset[str]:
 def _texto_do_campo(texto: str, campo: str, versao: int) -> bytes:
     tamanho = next(shan.tamanho([c]) for c in shan.leiaute(versao) if c.nome == campo)
     if len(texto.encode()) >= tamanho:
-        raise ErroSHAN(f"o texto não cabe: {len(texto.encode())} bytes, de {tamanho - 1} possíveis nesta captura.")
+        raise ErroSHAN(
+            f"o texto não cabe: {len(texto.encode())} bytes, de {tamanho - 1} possíveis nesta captura.",
+            o_que_fazer="Encurte o título ou a descrição até caber.",
+            ajuda="corrigir",
+        )
     return texto.encode()
 
 
@@ -65,11 +69,21 @@ class _DadosDoCanal:
     def corrigido(self, correcao: CorrecaoDoCanal) -> _DadosDoCanal:
         novo = replace(self, **{n: v for n, v in vars(correcao).items() if v is not None})
         if novo.grandeza not in NOMES_GRANDEZA:
-            raise ErroSHAN(f"grandeza desconhecida: {novo.grandeza}.")
+            raise ErroSHAN(
+                f"grandeza desconhecida: {novo.grandeza}.",
+                o_que_fazer="Use tensão, corrente ou temperatura.",
+                ajuda="corrigir",
+            )
         if not novo.sonda_id.isascii() or len(novo.sonda_id) > 31:
-            raise ErroSHAN(f"o nome da sonda tem até 31 letras sem acento: {novo.sonda_id!r}.")
+            raise ErroSHAN(
+                f"o nome da sonda tem até 31 letras sem acento: {novo.sonda_id!r}.",
+                o_que_fazer="Encurte o nome e tire os acentos.",
+                ajuda="corrigir",
+            )
         if not math.isfinite(novo.ganho):
-            raise ErroSHAN("o ganho de um canal é um número.")
+            raise ErroSHAN(
+                "o ganho de um canal é um número.", o_que_fazer="Escreva um número, como 19,357.", ajuda="corrigir"
+            )
         return novo
 
     def o_que_mudou(self, novo: _DadosDoCanal) -> dict[str, Any]:
@@ -98,7 +112,11 @@ def _textos_corrigidos(cab: CabecalhoArquivo | None, correcoes: Correcoes) -> tu
         if novo is None or novo == atual:
             continue
         if cab is None:
-            raise ErroSHAN("a captura não tem um cabeçalho com o título e a descrição.")
+            raise ErroSHAN(
+                "a captura não tem um cabeçalho com o título e a descrição.",
+                o_que_fazer="Anote no caderno, ou no título da figura.",
+                ajuda="corrigir",
+            )
         fixa[nome], antes[nome] = _texto_do_campo(novo, nome, cab.versao_cabecalho), atual
     return fixa, antes
 
@@ -117,7 +135,11 @@ def _aplicar_as_correcoes(captura: Captura, correcoes: Correcoes) -> _CamposCorr
         antes["canais"] = mudancas
     campos = _CamposCorrigidos(fixa, para, antes)
     if campos.mudou("sonda_id") and "sonda" not in o_que_se_corrige(captura):
-        raise ErroSHAN("a captura não tem onde guardar a sonda.")
+        raise ErroSHAN(
+            "a captura não tem onde guardar a sonda.",
+            o_que_fazer="Escolha o perfil na correção de sonda do traço: ele vale só no projeto.",
+            ajuda="corrigir",
+        )
     if cab is not None and cab.versao_cabecalho >= 2 and cab.num_canais == len(para):
         fixa["grandeza_por_canal"] = [*(p.grandeza for p in para), *[0xFF] * (shan.N - len(para))]
         fixa["sonda_id_por_canal"] = [p.sonda_id.encode() for p in para]
@@ -142,17 +164,25 @@ def corrigir_captura(
     são as mesmas, e a captura só é lida. ``destino`` sem a extensão certa a recebe: o ``.bin`` continua ``.bin`` se tem
     onde guardar a correção (o ganho, só desde a v9), e o resto sai em ``.h5``. Devolve o arquivo gravado."""
     if not o_que_se_corrige(captura):
-        raise ErroSHAN("o cabeçalho da captura está estragado: corrigir os dados dela esconderia isso.")
+        raise ErroSHAN(
+            "o cabeçalho da captura está estragado: corrigir os dados dela esconderia isso.",
+            o_que_fazer="Copie a captura de novo da placa, ou abra-a como um arquivo sem cabeçalho.",
+            ajuda="corrigir",
+        )
     campos, cab = _aplicar_as_correcoes(captura, correcoes), captura.cabecalho
     if not campos.antes:
-        raise ErroSHAN("nada mudou.")
+        raise ErroSHAN("nada mudou.", o_que_fazer="Mude algum campo antes de gravar a cópia.", ajuda="corrigir")
     ganhos = [c.ganho for c in campos.canais]
     v9 = cab is not None and cab.versao_cabecalho >= 9
     desde = 9 if campos.mudou("ganho") else 2 if "canais" in campos.antes else 1  # a versão que guarda a correção
     em_bin = captura.tipo == "bin" and captura.formato == "uint16" and cab is not None and cab.versao_cabecalho >= desde
     destino = Path(destino).with_suffix(".bin" if em_bin else ".h5")
     if destino.exists() and destino.samefile(captura.caminho):
-        raise ErroSHAN(f"'{destino.name}' é a própria captura: a cópia corrigida vai num arquivo novo.")
+        raise ErroSHAN(
+            f"'{destino.name}' é a própria captura: a cópia corrigida vai num arquivo novo.",
+            o_que_fazer="Escolha outro nome.",
+            ajuda="corrigir",
+        )
     quadros, taxa = captura.quadros, captura.canais[0].taxa_hz
     edicao = Edicao(
         operacao="correcao",

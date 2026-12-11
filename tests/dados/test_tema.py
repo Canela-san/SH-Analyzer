@@ -13,7 +13,7 @@ from sh_analyzer_gui.tema.cores import (
     regras_da_paleta,
     rgb,
 )
-from sh_analyzer_gui.tema.tokens import TEMAS, cor_do_traco
+from sh_analyzer_gui.tema.tokens import ACENTOS, TEMAS, cor_do_traco, variante
 
 CSS = Path(__file__).resolve().parents[2] / "docs" / "gui-mockups" / "tema.css"
 
@@ -98,3 +98,21 @@ def test_as_cores_do_terminal_sao_legiveis(nome):
     for cor in (*tema.ansi[1:7], *tema.ansi[8:15]):
         c = contraste(cor, tema.afundada)
         assert c >= CONTRASTE_TEXTO, f"{nome}: {cor} {c:.2f}:1"
+
+
+@pytest.mark.parametrize("acento", sorted(ACENTOS))
+@pytest.mark.parametrize("nome", sorted(TEMAS))
+def test_o_alto_contraste_das_curvas_da_grade_e_dos_textos(nome, acento):
+    """O alto contraste (VIS-11): os textos com 7:1 (o AAA da WCAG), as curvas com 3:1 no mínimo e sem perder para o tema
+    normal, e a grade visível sem competir com a curva."""
+    normal, alto = TEMAS[nome], variante(TEMAS[nome], acento, alto_contraste=True)
+    for papel in ("texto", "texto2", "mudo"):
+        assert contraste(getattr(alto, papel), alto.superficie) >= 7.0, papel
+    for papel in ("ok", "aviso", "erro", "acento"):
+        assert contraste(getattr(alto, papel), alto.superficie) >= CONTRASTE_TEXTO, papel
+    assert contraste(alto.eixo, alto.afundada) >= 15.0 and contraste(alto.borda, alto.superficie) >= 3.0
+    for cor in alto.tracos:
+        assert contraste(cor, alto.afundada) >= max(CONTRASTE_GRAFICO, contraste(cor, normal.afundada) - 0.01), cor
+    fraca, forte = contraste(alto.grade, alto.afundada), contraste(alto.grade_forte, alto.afundada)
+    assert contraste(normal.grade, normal.afundada) < fraca < forte
+    assert forte >= CONTRASTE_GRAFICO

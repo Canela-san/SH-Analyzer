@@ -72,9 +72,20 @@ GESTOS = (
     ),
     ("Mover, esticar e mudar o texto de uma anotação", "Arrastar ela ou as alças; duplo clique no texto"),
     ("Duplicar, mudar a ordem, tirar a anotação escolhida", "Ctrl+D; Ctrl+] e Ctrl+[; Del"),
+    ("Copiar e colar anotações, também em outra vista", "Ctrl+C; Ctrl+V"),
     ("Abrir o caderno de notas", "Ctrl+Shift+N"),
     ("Ir a uma referência do caderno", "Clique (no editor, Ctrl + clique)"),
+    ("Nova página no caderno", "Ctrl+Alt+N"),
+    ("Copiar a seleção de uma tabela", "Ctrl+C"),
+    ("Duplicar o painel da figura; tirar o painel, ou esconder o elemento", "Ctrl+D; Del"),
+    ("Copiar o estilo do painel da figura; colar em outro", "Ctrl+Shift+C; Ctrl+Shift+V"),
+    ("Exportar a figura de novo; as opções da exportação", "Ctrl+E; Ctrl+Shift+E"),
+    ("Abrir uma aba do terminal da placa; fechar a aba", "Ctrl+Shift+T; Ctrl+Shift+W"),
+    ("Trocar de aba no terminal da placa", "Ctrl+PgDown; Ctrl+PgUp"),
+    ("Copiar, colar e buscar no terminal da placa", "Ctrl+Shift+C; Ctrl+Shift+V; Ctrl+Shift+F"),
 )
+"""O que não é uma ação da janela: os gestos do mouse e os atalhos que valem só num gráfico, nas Figuras, no caderno ou no
+terminal. ``tests/gui/test_gui_atalhos_completos.py`` confere que nenhum atalho registrado falta."""
 
 
 def normalizar(texto: str) -> str:

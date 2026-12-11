@@ -19,6 +19,7 @@ from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWi
 
 from ..componentes.basicos import Botao
 from ..componentes.toast import Toast
+from ..servicos.relato import url_da_issue
 from ..tema.lucide import VERSAO as VERSAO_DO_LUCIDE
 from ..tema.tokens import TAMANHOS
 
@@ -26,7 +27,6 @@ AUTOR = "Gabriel Canela"
 USUARIO_DO_GITHUB = "Canela-san"
 URL_DO_GITHUB = f"https://github.com/{USUARIO_DO_GITHUB}"
 URL_DO_REPOSITORIO = f"{URL_DO_GITHUB}/SH-Analyzer"
-URL_DOS_PROBLEMAS = f"{URL_DO_REPOSITORIO}/issues"
 LICENCA = "PolyForm Noncommercial 1.0.0"
 PROJETO = (
     "Iniciação Científica na Unicamp (FAPESP, processo 2025/22891-1), orientada pelo Prof. Dr. José Antenor Pomilio."
@@ -166,9 +166,9 @@ class PaginaSobre(QWidget):
         self.botao_problema = Botao(self.tr("Relatar um problema"), "secundario", "alerta")
         self.botao_problema.setObjectName("relatar_problema")
         self.botao_problema.setToolTip(
-            self.tr("Abre as issues do repositório; cole nelas as informações do sistema (o botão ao lado as copia)")
+            self.tr("Abre uma issue no GitHub com a versão e o sistema já preenchidos; nada é enviado sem você")
         )
-        self.botao_problema.clicked.connect(lambda: self._abrir(URL_DOS_PROBLEMAS))
+        self.botao_problema.clicked.connect(lambda: self._abrir(url_da_issue()))
         self.botao_notas = Botao(self.tr("Notas desta versão"), "fantasma", "livro")
         self.botao_notas.setObjectName("notas_da_versao")
         notas = url_das_notas(self.versao)

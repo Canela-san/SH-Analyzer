@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import math
 
-from PySide6.QtCore import Property, QPoint, QRectF, QSize, Qt, Signal
+from PySide6.QtCore import Property, QEvent, QPoint, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (
     QButtonGroup,
@@ -232,6 +232,7 @@ class Segmentado(QWidget):
                 b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
                 b.setIconSize(QSize(15, 15))
                 IconeDoTema(b, icones[i], "texto2", papel_ligado="acento", tamanho=15)
+            b.installEventFilter(self)
             self._grupo.addButton(b, i)
             if colunas is None:
                 linha.addWidget(b)
@@ -241,8 +242,23 @@ class Segmentado(QWidget):
         self._pilula: QRectF | None = None  # só durante o deslize; parada, é a do botão escolhido
         self._raio = 6.0
         self._antes = escolhida
+        self._sob_o_ponteiro: QToolButton | None = None
+        self._ponteiro = 0.0
         self._grupo.idToggled.connect(self._ao_marcar)
         self._grupo.idToggled.connect(lambda i, marcado: marcado and self.escolhaMudou.emit(i))
+
+    def eventFilter(self, objeto, evento) -> bool:
+        """O fundo do botão sob o ponteiro, pintado por este widget com um esmaecer de 100 ms (MOV-09)."""
+        if evento.type() == QEvent.Type.Enter and isinstance(objeto, QToolButton) and objeto.isEnabled():
+            self._sob_o_ponteiro = objeto
+            movimento.variar(self, "ponteiro", 0.0, 1.0, self._mudar_o_ponteiro, "micro")
+        elif evento.type() == QEvent.Type.Leave and objeto is self._sob_o_ponteiro:
+            movimento.variar(self, "ponteiro", self._ponteiro, 0.0, self._mudar_o_ponteiro, "micro")
+        return False
+
+    def _mudar_o_ponteiro(self, valor: float) -> None:
+        self._ponteiro = float(valor)
+        self.update()
 
     def _ler_pilula(self) -> QRectF:
         if self._pilula is not None:
@@ -293,15 +309,21 @@ class Segmentado(QWidget):
         self.update()
 
     def paintEvent(self, _evento) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(Qt.PenStyle.NoPen)
+        sob = self._sob_o_ponteiro
+        if sob is not None and self._ponteiro > 0 and not sob.isChecked():
+            realce = QColor(aparencia().tema.texto)
+            realce.setAlphaF(0.06 * self._ponteiro)
+            p.setBrush(realce)
+            p.drawRoundedRect(QRectF(sob.geometry()), self._raio, self._raio)
         b = self._grupo.checkedButton()
         retangulo = self._ler_pilula()
         if b is None or not b.isEnabled() or retangulo.isEmpty():
             return
         cor = QColor(aparencia().tema.acento)
         cor.setAlphaF(0.13)
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(cor)
         p.drawRoundedRect(retangulo, self._raio, self._raio)
 
@@ -354,6 +376,7 @@ class Interruptor(QCheckBox):
         super().__init__(parent)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        self.realce = movimento.Realce(self)
         aparencia().mudou.connect(self.update)
 
     def sizeHint(self) -> QSize:
@@ -374,7 +397,11 @@ class Interruptor(QCheckBox):
         cor = QColor(t.acento if ligado else t.borda_forte)
         if not ativo:
             cor.setAlphaF(0.45)
-        p.setPen(QPen(QColor(t.acento), 1.5) if self.hasFocus() else Qt.PenStyle.NoPen)
+        else:
+            cor = movimento.misturar(cor, QColor(t.texto), 0.12 * self.realce.ponteiro)
+        anel = QColor(t.texto2 if ligado else t.acento)
+        anel.setAlphaF(self.realce.foco)
+        p.setPen(QPen(anel, 1.5) if self.realce.foco > 0 else Qt.PenStyle.NoPen)
         p.setBrush(cor)
         p.drawRoundedRect(trilho, self.ALTURA / 2, self.ALTURA / 2)
         lado = self.ALTURA - 6

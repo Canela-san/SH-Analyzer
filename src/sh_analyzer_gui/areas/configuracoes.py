@@ -637,6 +637,23 @@ class DialogoDeConfiguracoes(AparecerEsmaecendo, QDialog):
                 lambda: self.movimento.escolher(MOVIMENTOS.index("sistema")),
             ),
         )
+        self.retencao_de_pico = Interruptor()
+        self.retencao_de_pico.setObjectName("retencao_de_pico")
+        self.retencao_de_pico.setChecked(preferencias.retencao_de_pico())
+        self.retencao_de_pico.toggled.connect(preferencias.mudar_retencao_de_pico)
+        formulario.linha(
+            self.tr("Retenção de pico nos medidores"),
+            self.retencao_de_pico,
+            self.tr(
+                "Durante a captura, a barra de cada canal sobe na hora e desce em 0,3 s, como nos instrumentos: dá para "
+                "ver um pico curto. Desligada, ela mostra cada bloco como ele veio."
+            ),
+            padrao=_Padrao(
+                "retencao_de_pico",
+                lambda: preferencias.retencao_de_pico(),
+                lambda: self.retencao_de_pico.setChecked(True),
+            ),
+        )
         self.tela_de_carregamento = QComboBox()
         self.tela_de_carregamento.setObjectName("tela_de_carregamento")
         for estilo in carregamento.ESTILOS:

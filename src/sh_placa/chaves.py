@@ -63,7 +63,11 @@ class ChaveDoAplicativo:
             try:
                 self._chave = asyncssh.read_private_key(self.caminho)
             except (OSError, asyncssh.KeyImportError) as e:
-                raise ErroDaPlaca(f"não deu para ler a chave do aplicativo em {self.caminho}: {e}") from e
+                raise ErroDaPlaca(
+                    f"não deu para ler a chave do aplicativo em {self.caminho}: {e}",
+                    o_que_fazer="Apague esse arquivo: o aplicativo cria outra chave.",
+                    ajuda="aquisicao",
+                ) from e
         else:
             chave = asyncssh.generate_private_key("ssh-ed25519", comment=f"sh-analyzer@{socket.gethostname()}")
             _gravar_so_para_o_dono(self.caminho, chave.export_private_key("openssh"))
@@ -107,7 +111,11 @@ class HostsConhecidos:
                 try:
                     return asyncssh.import_public_key(f"{campos[1]} {campos[2]}")
                 except asyncssh.KeyImportError as e:
-                    raise ErroDaPlaca(f"a chave de host de {nome} em {self.arquivo} está estragada: {e}") from e
+                    raise ErroDaPlaca(
+                        f"a chave de host de {nome} em {self.arquivo} está estragada: {e}",
+                        o_que_fazer="Apague essa linha do arquivo e conecte de novo.",
+                        ajuda="aquisicao",
+                    ) from e
         return None
 
     def fixar(self, host: str, porta: int, chave: asyncssh.SSHKey) -> None:
@@ -156,7 +164,9 @@ class CofreDeSenhas:
         except keyring.errors.KeyringError as e:
             raise ErroDaPlaca(
                 f"o cofre de senhas do sistema não guardou a senha de {conta} ({type(e).__name__}): ela "
-                "vale só para esta conexão"
+                "vale só para esta conexão",
+                o_que_fazer="Digite-a de novo na próxima, ou use a chave do aplicativo.",
+                ajuda="aquisicao",
             ) from e
 
     def esquecer(self, conta: str) -> None:
@@ -165,4 +175,8 @@ class CofreDeSenhas:
         except keyring.errors.PasswordDeleteError:
             pass  # não havia
         except keyring.errors.KeyringError as e:
-            raise ErroDaPlaca(f"o cofre de senhas do sistema não apagou a senha de {conta} ({type(e).__name__})") from e
+            raise ErroDaPlaca(
+                f"o cofre de senhas do sistema não apagou a senha de {conta} ({type(e).__name__})",
+                o_que_fazer="Apague-a no programa de senhas do sistema.",
+                ajuda="aquisicao",
+            ) from e

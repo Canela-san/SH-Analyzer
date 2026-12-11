@@ -2,28 +2,27 @@
 
 from __future__ import annotations
 
-from ..constantes import ORDEM_FILTRO_PADRAO
-from ..erros import ErroSHAN
-from ..sinal_em_blocos import MARGEM_MAXIMA
-from ..sinal_em_blocos import margem_do_filtro
-from ..sonda import aplicar_correcao_sonda
-from ._etapa import ContextoDaCadeia
-from ._etapa import Etapa
-from ._etapa import EtapaInvalida
-from ._etapa import _finito
-from ._etapa import _por
-from ._filtros import ORDEM_MAXIMA_DO_FILTRO
-from ._filtros import TIPOS_DE_FILTRO
-from ._filtros import filtrar
-from ._filtros import margem_da_correcao_sonda
-from ._filtros import projetar_filtro
-from ._filtros import validar_filtro
+import math
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from typing import ClassVar
-import math
+
 import numpy as np
+
+from ..constantes import ORDEM_FILTRO_PADRAO
+from ..erros import ErroSHAN
+from ..sinal_em_blocos import MARGEM_MAXIMA, margem_do_filtro
+from ..sonda import aplicar_correcao_sonda
+from ._etapa import ContextoDaCadeia, Etapa, EtapaInvalida, _finito, _por
+from ._filtros import (
+    ORDEM_MAXIMA_DO_FILTRO,
+    TIPOS_DE_FILTRO,
+    filtrar,
+    margem_da_correcao_sonda,
+    projetar_filtro,
+    validar_filtro,
+)
 
 
 def _hz(valor: float) -> str:
@@ -228,7 +227,9 @@ class Integrar(Etapa):
             minimo = _INTEGRAL_DECAIMENTO * contexto.taxa_hz / (2 * math.pi * MARGEM_MAXIMA)
             raise ErroSHAN(
                 f"o corte do integrador é baixo demais para esta taxa: o mínimo é {minimo:.3g} Hz (a "
-                "memória dele passaria de 10 s de amostras)"
+                "memória dele passaria de 10 s de amostras)",
+                o_que_fazer="Use um corte maior.",
+                ajuda="transformacoes",
             )
 
     def _margem(self, taxa_hz: float) -> int:

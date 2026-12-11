@@ -62,7 +62,10 @@ def analisar(
         aceitos = ", ".join(analise.parametros) or "nenhum"
         raise ErroSHAN(f"a análise {tipo} não tem o parâmetro {', '.join(sobram)} (aceita: {aceitos})")
     if analise.sinais == 2 and entrada.segundo is None:
-        raise ErroSHAN(f"a análise {tipo} compara dois sinais: falta o segundo")
+        raise ErroSHAN(
+            f"a análise {tipo} compara dois sinais: falta o segundo",
+            o_que_fazer="Escolha o segundo traço (num script, entrada.com_o_segundo).",
+        )
     return analise.calcular(entrada, progresso=progresso, cancelado=cancelado, **parametros)
 
 

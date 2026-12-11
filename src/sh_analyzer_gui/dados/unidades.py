@@ -20,7 +20,6 @@ Sem Qt: o modelo, as contas e os testes usam sem interface.
 from __future__ import annotations
 
 import math
-import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass
 

@@ -22,6 +22,7 @@ from pathlib import Path
 
 BYTES_DE_CADA_LOG = 2_000_000
 ARQUIVOS_DO_LOG = 20
+URL_DAS_ISSUES = "https://github.com/Canela-san/SH-Analyzer/issues"
 
 LEIA_ME = """O relato de um problema do SH-Analyzer ({quando}).
 
@@ -63,6 +64,35 @@ def versoes() -> str:
         g = tela.geometry()
         linhas.append(f"Tela {tela.name()}: {g.width()}×{g.height()}, escala {tela.devicePixelRatio():g}")
     return "\n".join(linhas) + "\n"
+
+
+def nome_do_sistema() -> str:
+    """O sistema como o modelo da issue o pede ("Ubuntu 24.04.1 LTS", "Windows 11", "macOS 15.1"): sem o nome do computador
+    nem o de quem o usa."""
+    if sys.platform == "darwin":
+        return f"macOS {platform.mac_ver()[0]}".strip()
+    if sys.platform.startswith("linux"):
+        try:
+            return platform.freedesktop_os_release().get("PRETTY_NAME", "Linux")
+        except OSError:
+            return "Linux"
+    return f"{platform.system()} {platform.release()}".strip()
+
+
+def url_da_issue(titulo: str = "") -> str:
+    """A página do GitHub que abre uma issue pelo modelo ``defeito.yml``, com a versão e o sistema já preenchidos (os ids dos
+    campos do modelo). Nada é enviado: quem escreve e manda é o usuário, e o ``.zip`` do relato ele anexa à mão."""
+    from urllib.parse import urlencode
+
+    from PySide6.QtCore import QCoreApplication
+
+    campos = {
+        "template": "defeito.yml",
+        "title": f"[defeito] {titulo}".rstrip() + ("" if titulo else " "),
+        "versao": QCoreApplication.applicationVersion() or "?",
+        "sistema": nome_do_sistema(),
+    }
+    return f"{URL_DAS_ISSUES}/new?{urlencode(campos)}"
 
 
 def _logs(pasta: Path) -> list[Path]:

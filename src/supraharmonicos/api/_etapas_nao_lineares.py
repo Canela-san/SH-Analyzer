@@ -2,20 +2,17 @@
 
 from __future__ import annotations
 
-from ..erros import ErroSHAN
-from ..sinal_em_blocos import MARGEM_MAXIMA
-from ._etapa import ContextoDaCadeia
-from ._etapa import Etapa
-from ._etapa import EtapaInvalida
-from ._etapa import _avisar
-from ._etapa import _finito
-from ._etapas import Filtro
-from ._etapas import _hz
+import math
 from dataclasses import dataclass
 from functools import cached_property, lru_cache
 from typing import TYPE_CHECKING, ClassVar
-import math
+
 import numpy as np
+
+from ..erros import ErroSHAN
+from ..sinal_em_blocos import MARGEM_MAXIMA
+from ._etapa import ContextoDaCadeia, Etapa, EtapaInvalida, _avisar, _finito
+from ._etapas import Filtro, _hz
 
 if TYPE_CHECKING:
     from ..expressao import ContaCompilada
@@ -41,7 +38,11 @@ class RMSMovel(Etapa):
 
     def validar(self, contexto: ContextoDaCadeia) -> None:
         if self.amostras(contexto.taxa_hz) > MARGEM_MAXIMA:
-            raise ErroSHAN(f"a janela do RMS móvel ({self.janela_ms:g} ms) passa de 10 s de amostras")
+            raise ErroSHAN(
+                f"a janela do RMS móvel ({self.janela_ms:g} ms) passa de 10 s de amostras",
+                o_que_fazer="Use uma janela menor.",
+                ajuda="transformacoes",
+            )
 
     def margem(self, contexto: ContextoDaCadeia) -> int:
         self.validar(contexto)
@@ -112,7 +113,9 @@ class Envoltoria(Etapa):
             )
         if self.meio(contexto.taxa_hz) > MARGEM_MAXIMA:
             raise ErroSHAN(
-                "a frequência mínima da envoltória é baixa demais para esta taxa (o FIR passaria de 10 s de amostras)"
+                "a frequência mínima da envoltória é baixa demais para esta taxa (o FIR passaria de 10 s de amostras)",
+                o_que_fazer="Use uma frequência maior.",
+                ajuda="transformacoes",
             )
 
     def margem(self, contexto: ContextoDaCadeia) -> int:

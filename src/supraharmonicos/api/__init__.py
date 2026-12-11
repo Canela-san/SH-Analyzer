@@ -47,7 +47,17 @@ from typing import TYPE_CHECKING, Any
 # Os módulos que a interface usa inteiros (F7.8 e F7.10): as métricas de bancada do medir_captura, o assistente de
 # aliasing e os pacotes do compactar. Pela api, como o resto (a interface só importa esta fachada); a paridade com a
 # CLI fica nos testes deles.
-from .. import aliasing, campanhas, compactacao, cristas, importacao, metricas_captura, tons, trechos_ruins
+from .. import (
+    aliasing,
+    campanhas,
+    compactacao,
+    cristas,
+    importacao,
+    interoperabilidade,
+    metricas_captura,
+    tons,
+    trechos_ruins,
+)
 from .. import formato_shan as shan
 from ..amostras import converter_para_tensao
 from ..bandas_iec import BandasIEC
@@ -55,6 +65,8 @@ from ..constantes import (
     CORTE_SUPRAHARMONICOS_PADRAO,
     DISTANCIA_MINIMA_PICOS_PADRAO,
     DURACAO_TRANSITORIO_FAIXA_S,
+    FREQ_MAX_FUNDAMENTAL,
+    FREQ_MIN_FUNDAMENTAL,
     GRANDEZA_CORRENTE,
     GRANDEZA_TEMPERATURA,
     GRANDEZA_TENSAO,
@@ -89,23 +101,22 @@ from ._captura import (
     sinal_do_canal,
     sinal_do_canal_em_blocos,
 )
-from ..constantes import FREQ_MAX_FUNDAMENTAL, FREQ_MIN_FUNDAMENTAL
 from ._comum import Cancelar, Progresso
 from ._correcoes import CorrecaoDoCanal, Correcoes, corrigir_captura, o_que_muda, o_que_se_corrige
 from ._descricao import cabecalho_em_dict, descrever_cabecalho, instante_da_primeira_amostra
 from ._espectro import (
+    ACIMA_DO_PISO_DB,
     ESCALAS_DO_ESPECTRO,
     KAISER_BETA_PADRAO,
     METODOS_DO_ESPECTRO,
     MODOS_DO_ESPECTRO,
+    PROEMINENCIA_DOS_PICOS_DB,
     Espectro,
     ParametrosEspectro,
     Pico,
     espectro,
     picos,
     picos_principais,
-    ACIMA_DO_PISO_DB,
-    PROEMINENCIA_DOS_PICOS_DB,
 )
 from ._espectrograma import Espectrograma, ParametrosEspectrograma, espectrograma, seguir_crista
 from ._filtros import (
@@ -134,21 +145,21 @@ if TYPE_CHECKING:
         sinteticos,
         transferencia,
     )
+    from ._analisar import ANALISES, AnaliseRegistrada, Calcular, analisar, registrar_analise
+    from ._cadeia import BLOCO_PADRAO, TIPOS_DE_ETAPA, Cadeia, SinalTransformado, etapa_de_dict
+    from ._entrada import EntradaDaAnalise, Medida, ResultadoDaAnalise, entrada_do_canal, media_do_canal
     from ._etapa import ContextoDaCadeia, Etapa, EtapaInvalida
     from ._etapas import CorrecaoSonda, Derivar, Filtro, Integrar, RemoverDC
     from ._etapas_nao_lineares import Envoltoria, Expressao, FrequenciaInstantanea, RMSMovel
-    from ._cadeia import BLOCO_PADRAO, Cadeia, SinalTransformado, TIPOS_DE_ETAPA, etapa_de_dict
-    from ._entrada import EntradaDaAnalise, Medida, ResultadoDaAnalise, entrada_do_canal, media_do_canal
-    from ._analisar import ANALISES, AnaliseRegistrada, Calcular, analisar, registrar_analise
-    from ._receita import LinhaDoResumo, PedidoDeAnalise, Receita, gravar_lote, ler_receita, rodar_receita
     from ._extensoes import (
-        ExtensaoCarregada,
         GRUPO_DOS_PACOTES,
         PREFIXO_DAS_EXTENSOES,
+        ExtensaoCarregada,
         analise,
         carregar_extensoes,
         esquecer_extensoes,
     )
+    from ._receita import LinhaDoResumo, PedidoDeAnalise, Receita, gravar_lote, ler_receita, rodar_receita
 
 __all__ = [
     "ACIMA_DO_PISO_DB",
@@ -280,6 +291,7 @@ __all__ = [
     "importacao",
     "incerteza",
     "instante_da_primeira_amostra",
+    "interoperabilidade",
     "ler_receita",
     "margem_da_correcao_sonda",
     "margem_do_filtro",

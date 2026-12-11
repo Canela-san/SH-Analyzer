@@ -80,9 +80,12 @@ def indices(
     )
 
 
+CRITERIOS_PADRAO = _eventos.CriteriosDosEventos()
+
+
 def eventos(
     trecho: TrechoDoTraco,
-    opcoes: _eventos.CriteriosDosEventos = _eventos.CriteriosDosEventos(),
+    opcoes: _eventos.CriteriosDosEventos = CRITERIOS_PADRAO,
     *,
     indices_prontos: _qualidade.IndicesDeQualidade | None = None,
     progresso=None,

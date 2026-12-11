@@ -105,7 +105,8 @@ As versões novas chegam sozinhas (pelo Atualizador de Programas no Linux, pelo 
 | ✅ [Relatório de validação](docs/validation-report.md) | o quanto os números batem com uma referência |
 | ± [Incerteza de medida](docs/uncertainty.md) | de onde vem o ± de cada número, e como ele foi conferido |
 | 🏗️ [Arquitetura do software](docs/software-architecture.md) | os módulos, os testes e a CI, para quem vai mexer no código |
-| 📘 [Referência técnica](docs/project-context.md) | o firmware, o formato do `.bin`, a análise e os limites conhecidos |
+| 📘 [Referência técnica](docs/project-context.md) | o firmware, a análise e os limites conhecidos |
+| 🧾 [O formato SHAN](docs/shan-format.md) | o `.bin` campo a campo, com o Kaitai e os vetores de teste, para ler sem o aplicativo |
 
 ## 🤝 Contribuindo
 

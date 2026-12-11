@@ -20,6 +20,7 @@ import contextlib
 import json
 import logging
 from pathlib import Path
+from typing import Any
 
 from PySide6.QtCore import QByteArray, QObject, QTimer
 from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QInputDialog, QMessageBox, QWidget
@@ -130,7 +131,7 @@ class ControleDoProjeto(QObject):
     def __init__(self, janela):
         super().__init__(janela)
         self.janela = janela
-        self.dialogos = Dialogos(janela)
+        self.dialogos: Dialogos | Any = Dialogos(janela)  # os testes põem outro, com as respostas prontas
         self.temporizador = QTimer(self)
         self.temporizador.setInterval(INTERVALO_AUTOMATICO_MS)
         self.temporizador.timeout.connect(self.salvar_automatico)
@@ -210,7 +211,7 @@ class ControleDoProjeto(QObject):
         try:
             salvo = arquivo.abrir(ler_de)
         except (arquivo.ProjetoInvalido, OSError) as e:
-            self._erro(self.tr("Não foi possível abrir {}: {}").format(caminho.name, e))
+            self._erro(self.tr("Não foi possível abrir {}: {}").format(caminho.name, e), e)
             if isinstance(e, FileNotFoundError):
                 esquecer(CHAVE_DOS_RECENTES, str(caminho.resolve()))
             return False
@@ -262,7 +263,7 @@ class ControleDoProjeto(QObject):
         def terminou(capturas, erro: str) -> None:
             if capturas is None:
                 if erro:
-                    self._erro(self.tr("Não foi possível abrir {}: {}").format(caminho.name, erro))
+                    self._erro(self.tr("Não foi possível abrir {}: {}").format(caminho.name, erro), erro)
                 return
             lembrar(CHAVE_DAS_CAPTURAS_RECENTES, str(caminho.resolve()))
             abertas = self.abrir_capturas(capturas, lembrar_recentes=False)
@@ -296,7 +297,7 @@ class ControleDoProjeto(QObject):
                     self._aviso(self.tr("{} não é um .csv do adc_tool: importe-o pelas colunas").format(caminho.name))
                     self.janela.importar_dados(caminho)
                     continue
-                self._erro(self.tr("Não foi possível abrir {}: {}").format(caminho.name, e))
+                self._erro(self.tr("Não foi possível abrir {}: {}").format(caminho.name, e), e)
                 continue
             if aberta is None:
                 continue
@@ -370,7 +371,7 @@ class ControleDoProjeto(QObject):
         try:
             salvo = arquivo.abrir(pendente)
         except (arquivo.ProjetoInvalido, OSError) as e:
-            self._erro(self.tr("Não foi possível recuperar o projeto: {}").format(e))
+            self._erro(self.tr("Não foi possível recuperar o projeto: {}").format(e), e)
             return False
         projeto, avisos = montar(salvo, None, base.parent, abrir=self._abrir_fonte)
         self._mostrar(projeto, salvo, avisos)
@@ -396,7 +397,7 @@ class ControleDoProjeto(QObject):
         try:
             aberta = self._abrir_fonte(Path(caminho), formato=origem.formato, parametros=origem.sem_cabecalho)
         except (ErroSHAN, OSError) as e:
-            self._erro(self.tr("Não foi possível abrir {}: {}").format(Path(caminho).name, e))
+            self._erro(self.tr("Não foi possível abrir {}: {}").format(Path(caminho).name, e), e)
             return None
         crc = aberta.captura.crc32_amostras
         if origem.crc32_amostras is not None and crc is not None and crc != origem.crc32_amostras:
@@ -424,7 +425,7 @@ class ControleDoProjeto(QObject):
             def terminou(capturas, erro: str, fontes=fontes, pacote=Path(pacote)) -> None:
                 if capturas is None:
                     if erro:
-                        self._erro(self.tr("Não foi possível extrair {} de novo: {}").format(pacote.name, erro))
+                        self._erro(self.tr("Não foi possível extrair {} de novo: {}").format(pacote.name, erro), erro)
                     return
                 pasta = self.janela.pacotes.cache.pasta_do_pacote(pacote)
                 for fonte in fontes:
@@ -486,7 +487,7 @@ class ControleDoProjeto(QObject):
         try:
             arquivo.salvar(self.descrever(caminho.parent), caminho)
         except (OSError, ValueError) as e:
-            self._erro(self.tr("Não foi possível salvar {}: {}").format(caminho.name, e))
+            self._erro(self.tr("Não foi possível salvar {}: {}").format(caminho.name, e), e)
             return False
         self.projeto.pilha.setClean()
         log.info("projeto salvo: %s", caminho)
@@ -558,11 +559,11 @@ class ControleDoProjeto(QObject):
         recentes = self.recentes()
         return str(recentes[0].parent) if recentes else str(preferencias.pasta_padrao("dados"))
 
-    def _erro(self, texto: str) -> None:
+    def _erro(self, texto: str, erro: object = None) -> None:
         from .componentes.toast import Toast
 
         log.warning("%s", texto)
-        Toast.mostrar(self.janela, texto, "erro", 8000)
+        Toast.mostrar(self.janela, texto, "erro", 8000, ajuda=getattr(erro, "ajuda", ""))
 
     def _aviso(self, texto: str) -> None:
         from .componentes.toast import Toast

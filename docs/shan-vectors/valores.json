@@ -1,0 +1,705 @@
+{
+ "v1.bin": {
+  "versao_cabecalho": 1,
+  "tamanho_cabecalho": 1024,
+  "timestamp_unix": 1700000000,
+  "num_canais": 2,
+  "lista_canais": [
+   0,
+   3,
+   255,
+   255,
+   255,
+   255,
+   255,
+   255
+  ],
+  "taxa_por_canal_hz": 200000.0,
+  "titulo": "vetor de teste",
+  "descricao": "a versão 1",
+  "codigos": [
+   32768,
+   40000,
+   33768,
+   39000,
+   34768,
+   38000,
+   35768,
+   37000,
+   65535,
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "tensao_no_pino_v": [
+   [
+    0.0,
+    0.3125,
+    0.625,
+    0.9375
+   ],
+   [
+    2.26,
+    1.9475,
+    1.635,
+    1.3225
+   ]
+  ]
+ },
+ "v2.bin": {
+  "versao_cabecalho": 2,
+  "tamanho_cabecalho": 1024,
+  "timestamp_unix": 1700000000,
+  "num_canais": 2,
+  "lista_canais": [
+   0,
+   3,
+   255,
+   255,
+   255,
+   255,
+   255,
+   255
+  ],
+  "taxa_por_canal_hz": 200000.0,
+  "titulo": "vetor de teste",
+  "descricao": "a versão 2",
+  "codigos": [
+   32768,
+   40000,
+   33768,
+   39000,
+   34768,
+   38000,
+   35768,
+   37000,
+   65535,
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "tensao_no_pino_v": [
+   [
+    0.0,
+    0.3125,
+    0.625,
+    0.9375
+   ],
+   [
+    2.26,
+    1.9475,
+    1.635,
+    1.3225
+   ]
+  ],
+  "grandeza_por_canal": [
+   0,
+   1,
+   255,
+   255,
+   255,
+   255,
+   255,
+   255
+  ],
+  "sonda_id_por_canal": [
+   "",
+   "srs-01",
+   "",
+   "",
+   "",
+   "",
+   "",
+   ""
+  ]
+ },
+ "v3.bin": {
+  "versao_cabecalho": 3,
+  "tamanho_cabecalho": 1024,
+  "timestamp_unix": 1700000000,
+  "num_canais": 2,
+  "lista_canais": [
+   0,
+   3,
+   255,
+   255,
+   255,
+   255,
+   255,
+   255
+  ],
+  "taxa_por_canal_hz": 200000.0,
+  "titulo": "vetor de teste",
+  "descricao": "a versão 3",
+  "codigos": [
+   32768,
+   40000,
+   33768,
+   39000,
+   34768,
+   38000,
+   35768,
+   37000,
+   65535,
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "tensao_no_pino_v": [
+   [
+    0.0,
+    0.3125,
+    0.625,
+    0.9375
+   ],
+   [
+    1.13,
+    0.97375,
+    0.8175,
+    0.66125
+   ]
+  ],
+  "grandeza_por_canal": [
+   0,
+   1,
+   255,
+   255,
+   255,
+   255,
+   255,
+   255
+  ],
+  "sonda_id_por_canal": [
+   "",
+   "srs-01",
+   "",
+   "",
+   "",
+   "",
+   "",
+   ""
+  ],
+  "faixa_adc_por_canal": [
+   0,
+   1,
+   255,
+   255,
+   255,
+   255,
+   255,
+   255
+  ]
+ },
+ "v4.bin": {
+  "versao_cabecalho": 4,
+  "tamanho_cabecalho": 1024,
+  "timestamp_unix": 1700000000,
+  "num_canais": 2,
+  "lista_canais": [
+   0,
+   3,
+   255,
+   255,
+   255,
+   255,
+   255,
+   255
+  ],
+  "taxa_por_canal_hz": 200000.0,
+  "titulo": "vetor de teste",
+  "descricao": "a versão 4",
+  "codigos": [
+   32768,
+   40000,
+   33768,
+   39000,
+   34768,
+   38000,
+   35768,
+   37000,
+   65535,
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "tensao_no_pino_v": [
+   [
+    0.0,
+    0.3125,
+    0.625,
+    0.9375
+   ],
+   [
+    1.13,
+    0.97375,
+    0.8175,
+    0.66125
+   ]
+  ],
+  "grandeza_por_canal": [
+   0,
+   1,
+   255,
+   255,
+   255,
+   255,
+   255,
+   255
+  ],
+  "sonda_id_por_canal": [
+   "",
+   "srs-01",
+   "",
+   "",
+   "",
+   "",
+   "",
+   ""
+  ],
+  "faixa_adc_por_canal": [
+   0,
+   1,
+   255,
+   255,
+   255,
+   255,
+   255,
+   255
+  ]
+ },
+ "v5.bin": {
+  "versao_cabecalho": 5,
+  "tamanho_cabecalho": 1024,
+  "timestamp_unix": 1700000000,
+  "num_canais": 2,
+  "lista_canais": [
+   0,
+   3,
+   255,
+   255,
+   255,
+   255,
+   255,
+   255
+  ],
+  "taxa_por_canal_hz": 200000.0,
+  "titulo": "vetor de teste",
+  "descricao": "a versão 5",
+  "codigos": [
+   32768,
+   40000,
+   33768,
+   39000,
+   34768,
+   38000,
+   35768,
+   37000,
+   65535,
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "tensao_no_pino_v": [
+   [
+    0.0,
+    0.3125,
+    0.625,
+    0.9375
+   ],
+   [
+    1.13,
+    0.97375,
+    0.8175,
+    0.66125
+   ]
+  ],
+  "grandeza_por_canal": [
+   0,
+   1,
+   255,
+   255,
+   255,
+   255,
+   255,
+   255
+  ],
+  "sonda_id_por_canal": [
+   "",
+   "srs-01",
+   "",
+   "",
+   "",
+   "",
+   "",
+   ""
+  ],
+  "faixa_adc_por_canal": [
+   0,
+   1,
+   255,
+   255,
+   255,
+   255,
+   255,
+   255
+  ]
+ },
+ "v6.bin": {
+  "versao_cabecalho": 6,
+  "tamanho_cabecalho": 1024,
+  "timestamp_unix": 1700000000,
+  "num_canais": 2,
+  "lista_canais": [
+   0,
+   3,
+   255,
+   255,
+   255,
+   255,
+   255,
+   255
+  ],
+  "taxa_por_canal_hz": 200000.0,
+  "titulo": "vetor de teste",
+  "descricao": "a versão 6",
+  "codigos": [
+   32768,
+   40000,
+   33768,
+   39000,
+   34768,
+   38000,
+   35768,
+   37000,
+   65535,
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "tensao_no_pino_v": [
+   [
+    0.0,
+    0.3125,
+    0.625,
+    0.9375
+   ],
+   [
+    1.13,
+    0.97375,
+    0.8175,
+    0.66125
+   ]
+  ],
+  "grandeza_por_canal": [
+   0,
+   1,
+   255,
+   255,
+   255,
+   255,
+   255,
+   255
+  ],
+  "sonda_id_por_canal": [
+   "",
+   "srs-01",
+   "",
+   "",
+   "",
+   "",
+   "",
+   ""
+  ],
+  "faixa_adc_por_canal": [
+   0,
+   1,
+   255,
+   255,
+   255,
+   255,
+   255,
+   255
+  ]
+ },
+ "v7.bin": {
+  "versao_cabecalho": 7,
+  "tamanho_cabecalho": 1024,
+  "timestamp_unix": 1700000000,
+  "num_canais": 2,
+  "lista_canais": [
+   0,
+   3,
+   255,
+   255,
+   255,
+   255,
+   255,
+   255
+  ],
+  "taxa_por_canal_hz": 200000.0,
+  "titulo": "vetor de teste",
+  "descricao": "a versão 7",
+  "codigos": [
+   32768,
+   40000,
+   33768,
+   39000,
+   34768,
+   38000,
+   35768,
+   37000,
+   65535,
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "tensao_no_pino_v": [
+   [
+    0.0,
+    0.3125,
+    0.625,
+    0.9375
+   ],
+   [
+    1.13,
+    0.97375,
+    0.8175,
+    0.66125
+   ]
+  ],
+  "grandeza_por_canal": [
+   0,
+   1,
+   255,
+   255,
+   255,
+   255,
+   255,
+   255
+  ],
+  "sonda_id_por_canal": [
+   "",
+   "srs-01",
+   "",
+   "",
+   "",
+   "",
+   "",
+   ""
+  ],
+  "faixa_adc_por_canal": [
+   0,
+   1,
+   255,
+   255,
+   255,
+   255,
+   255,
+   255
+  ]
+ },
+ "v8.bin": {
+  "versao_cabecalho": 8,
+  "tamanho_cabecalho": 1024,
+  "timestamp_unix": 1700000000,
+  "num_canais": 2,
+  "lista_canais": [
+   0,
+   3,
+   255,
+   255,
+   255,
+   255,
+   255,
+   255
+  ],
+  "taxa_por_canal_hz": 200000.0,
+  "titulo": "vetor de teste",
+  "descricao": "a versão 8",
+  "codigos": [
+   32768,
+   40000,
+   33768,
+   39000,
+   34768,
+   38000,
+   35768,
+   37000,
+   65535,
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "tensao_no_pino_v": [
+   [
+    0.0,
+    0.3125,
+    0.625,
+    0.9375
+   ],
+   [
+    1.13,
+    0.97375,
+    0.8175,
+    0.66125
+   ]
+  ],
+  "grandeza_por_canal": [
+   0,
+   1,
+   255,
+   255,
+   255,
+   255,
+   255,
+   255
+  ],
+  "sonda_id_por_canal": [
+   "",
+   "srs-01",
+   "",
+   "",
+   "",
+   "",
+   "",
+   ""
+  ],
+  "faixa_adc_por_canal": [
+   0,
+   1,
+   255,
+   255,
+   255,
+   255,
+   255,
+   255
+  ]
+ },
+ "v9.bin": {
+  "versao_cabecalho": 9,
+  "tamanho_cabecalho": 4096,
+  "timestamp_unix": 1700000000,
+  "num_canais": 2,
+  "lista_canais": [
+   0,
+   3,
+   255,
+   255,
+   255,
+   255,
+   255,
+   255
+  ],
+  "taxa_por_canal_hz": 200000.0,
+  "titulo": "vetor de teste",
+  "descricao": "a versão 9",
+  "codigos": [
+   32768,
+   40000,
+   33768,
+   39000,
+   34768,
+   38000,
+   35768,
+   37000,
+   65535,
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "tensao_no_pino_v": [
+   [
+    0.0,
+    0.3125,
+    0.625,
+    0.9375
+   ],
+   [
+    1.13,
+    0.97375,
+    0.8175,
+    0.66125
+   ]
+  ],
+  "grandeza_por_canal": [
+   0,
+   1,
+   255,
+   255,
+   255,
+   255,
+   255,
+   255
+  ],
+  "sonda_id_por_canal": [
+   "",
+   "srs-01",
+   "",
+   "",
+   "",
+   "",
+   "",
+   ""
+  ],
+  "faixa_adc_por_canal": [
+   0,
+   1,
+   255,
+   255,
+   255,
+   255,
+   255,
+   255
+  ],
+  "extensao": {
+   "crc32_amostras": 4111805970,
+   "hostname": "beaglebone",
+   "ganho_por_canal": [
+    1.0,
+    100.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ }
+}

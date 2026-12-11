@@ -38,14 +38,21 @@ gui = [
 # pytest-xdist: a suíte roda em paralelo (-n auto, em addopts); pytest-cov: a cobertura (scripts/ci.sh cobertura).
 # O scipy-stubs (BSD): os tipos do SciPy, que não os traz; só o pyright os lê.
 # O Hypothesis (MPL-2.0): os testes de propriedades (QLD-04 do docs/master-plan.md), só no desenvolvimento.
-dev = ["pytest>=8", "pytest-xdist>=3.5", "pytest-cov>=5", "ruff>=0.6", "hypothesis>=6.100", "scipy-stubs>=1.15.3"]
+dev = ["pytest>=8", "pytest-xdist>=3.5", "pytest-cov>=5", "ruff>=0.6", "hypothesis>=6.100", "scipy-stubs>=1.15.3", "kaitaistruct>=0.11"]
 # A BeagleBone vista do computador (sh_placa; docs/gui-plan.md, seção 11): o SSH e o SFTP (asyncssh), o mDNS
 # (zeroconf), a porta serial do gadget USB (pyserial) e o cofre de senhas do sistema (keyring). Sem o Qt: o job
 # placa da CI os testa sozinhos.
 placa = ["asyncssh>=2.17", "zeroconf>=0.136", "pyserial>=3.5", "keyring>=25", "pyte>=0.8.2"]
+# Os formatos opcionais (supraharmonicos/interoperabilidade.py): o Parquet (o pyarrow tem uns 100 MB) e o TDMS do LabVIEW.
+# Fora dos instaladores: quem precisa os instala, e sem eles o programa diz como.
+parquet = ["pyarrow>=17"]
+tdms = ["npTDMS>=1.9"]
 # Os testes da interface (pytest-qt). Fora do dev: o pytest-qt recusa iniciar sem um Qt instalado, e os jobs da CI
 # que não testam a interface não instalam o Qt. A Aquisição é parte da interface: o placa vem junto.
 gui-dev = ["sh-analyzer[gui,dev,placa]", "pytest-qt>=4.4"]
+
+[project.scripts]
+sh-analyzer = "supraharmonicos.cli_principal:main"
 
 # A interface gráfica: no Windows, um gui-script abre sem a janela do console.
 [project.gui-scripts]
@@ -58,7 +65,7 @@ sh-analyzer-gui = "sh_analyzer_gui.inicio:main"
 # (modo editável: a pasta padrão de perfis é a scripts/sondas/ do repositório).
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["supraharmonicos*", "sh_analyzer_gui*"]
+include = ["supraharmonicos*", "sh_analyzer_gui*", "sh_placa*"]
 
 # O ícone da marca vai junto do pacote da interface (cópia de docs/images/, conferida por tests/test_marca.py).
 [tool.setuptools.package-data]
@@ -84,6 +91,7 @@ markers = [
 # inteiro: é por ele que o editor acha os usos de uma função (as referências, o renomear), e é ele que a CI cobra, com a
 # catraca do scripts/ci.sh (o motor em zero).
 include = ["src", "scripts", "tests", "report"]
+exclude = ["tests/apoio/shan_kaitai.py"]  # gerado pelo Kaitai Struct
 extraPaths = ["src"]
 pythonVersion = "3.13"
 typeCheckingMode = "basic"
@@ -137,7 +145,7 @@ skip_empty = true
 [tool.ruff]
 line-length = 120
 target-version = "py313"
-extend-exclude = ["./firmware"]      # o da raiz, e não o tests/firmware/
+extend-exclude = ["./firmware", "tests/apoio/shan_kaitai.py"]  # o da raiz, e não o tests/firmware/; e o leitor gerado
 src = ["."]                             # a ordem dos imports de sempre: os pacotes de src/ junto dos de fora
 
 [tool.ruff.lint]

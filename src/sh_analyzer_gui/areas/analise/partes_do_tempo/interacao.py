@@ -219,7 +219,9 @@ class InteracaoDaVistaDeTempo:
 
     def trechos_da_conta(self: VistaDeTempo) -> list:
         regiao, trechos = self.regiao(), []
-        for traco in self.vista.tracos if regiao is not None else ():
+        if regiao is None:
+            return trechos
+        for traco in self.vista.tracos:
             fonte, r = self._fonte_do(traco), traco.receita
             if fonte is None or fonte.esta_ausente or not r.visivel:
                 continue

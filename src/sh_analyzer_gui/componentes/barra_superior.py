@@ -8,11 +8,13 @@ a dica e o habilitado.
 from __future__ import annotations
 
 from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtGui import QFont, QKeySequence
+from PySide6.QtGui import QColor, QFont, QKeySequence, QPainter
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QToolButton, QWidget
 
 from .. import idioma
 from ..idioma import N_
+from ..tema import movimento
+from ..tema.aplicar import aparencia
 from ..tema.icones import IconeDoTema
 from ..tema.tokens import TAMANHOS
 from .basicos import Segmentado
@@ -77,6 +79,10 @@ class CampoDaPaleta(QPushButton):
         super().resizeEvent(evento)
 
 
+OPACIDADE_TIRADA = 0.4
+"""Quanto a respiração tira da opacidade do chip no fundo do ciclo."""
+
+
 class ChipDaPlaca(QToolButton):
     """O estado da BeagleBone, sempre à vista: sem placa, conectando, conectada, com atenção ou com erro. A cor vem do
     QSS pela propriedade ``estado``; o ícone, do tema. Um clique leva à Aquisição (quem usa a barra liga)."""
@@ -100,8 +106,24 @@ class ChipDaPlaca(QToolButton):
         self.setFont(fonte)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self._icone = IconeDoTema(self, "usb", "mudo", tamanho=14)
+        self.respiracao = movimento.Respiracao(self)
         self.estado = ""
         self.definir("sem_placa", self.tr("Sem placa"))
+
+    def capturando(self, sim: bool) -> None:
+        """Durante uma captura, o chip respira (a opacidade de 60 a 100 %, em 2,4 s): de qualquer área se vê que a placa está
+        ocupada."""
+        self.respiracao.ligar(sim)
+
+    def paintEvent(self, evento) -> None:
+        super().paintEvent(evento)
+        if self.respiracao.valor <= 0:
+            return
+        # Um véu da cor da barra por cima é o mesmo que tirar a opacidade do chip, sem um efeito gráfico.
+        veu = QColor(aparencia().tema.fundo)
+        veu.setAlphaF(OPACIDADE_TIRADA * self.respiracao.valor)
+        p = QPainter(self)
+        p.fillRect(self.rect(), veu)
 
     def definir(self, estado: str, texto: str, dica: str = "") -> None:
         if estado not in self.ESTADOS:

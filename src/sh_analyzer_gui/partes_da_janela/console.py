@@ -13,13 +13,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
+import supraharmonicos.api as api
 from PySide6.QtCore import QEvent, QObject
 from PySide6.QtWidgets import QVBoxLayout, QWidget
-import supraharmonicos.api as api
 
 from .. import preferencias
 from ..areas.analise.vista_base import VistaBase
-from ..componentes.toast import Toast
+from ..componentes.toast import Toast, abrir_a_pasta
 from .constantes import ABA_CONSOLE, AREA_ANALISE
 
 if TYPE_CHECKING:
@@ -85,7 +85,9 @@ class ConsoleDaJanela:
                 ),
                 (self.acoes["gravar_script"],),
             )
-            self._pagina_do_console.layout().addWidget(self._console)
+            coluna = self._pagina_do_console.layout()
+            assert coluna is not None
+            coluna.addWidget(self._console)
             self._console.show()
         return self._console
 
@@ -138,6 +140,7 @@ class ConsoleDaJanela:
             trechos = []
         for traco, trecho in trechos:
             canal, r = trecho.captura.canal(trecho.numero), traco.receita
+            fonte = self.projeto.fonte(r.fonte)
             tracos.append(
                 TracoDescrito(
                     traco.nome,
@@ -149,7 +152,7 @@ class ConsoleDaJanela:
                     r.ganho,
                     r.offset,
                     r.unidade,
-                    tuple(self.projeto.fonte(r.fonte).ruins),
+                    () if fonte is None else tuple(fonte.ruins),
                 )
             )
         return VistaDescrita(
@@ -194,5 +197,5 @@ class ConsoleDaJanela:
         except OSError as e:
             Toast.mostrar(self, self.tr("Não deu para gravar o script: {}").format(e), nivel="erro")
             return None
-        Toast.mostrar(self, self.tr("Script gravado: {}").format(caminho), "sucesso")
+        Toast.mostrar(self, self.tr("Script gravado: {}").format(caminho.name), "sucesso", acao=abrir_a_pasta(caminho))
         return caminho

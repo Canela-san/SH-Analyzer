@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
+import logging
+import math
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import ClassVar
+
+import numpy as np
+
 from ..sonda import PerfilSonda
 from ._avisos import LOGGER_DO_MOTOR
 from ._filtros import carregar_perfil
-from collections.abc import Callable
-from dataclasses import dataclass
-from dataclasses import field
-from typing import ClassVar
-import logging
-import math
-import numpy as np
 
 
 class EtapaInvalida(ValueError):

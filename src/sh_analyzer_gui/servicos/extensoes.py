@@ -41,7 +41,7 @@ class ServicoDeExtensoes(QObject):
         self._tarefa.terminou.connect(self._terminou)
 
     def _terminou(self, tarefa: Tarefa) -> None:
-        self._mudaram(tarefa.resultado if tarefa.estado == "concluida" else [])
+        self._mudaram(tarefa.resultado or [] if tarefa.estado == "concluida" else [])
 
     def descarregar(self) -> None:
         """Tira as análises de fora do registro (o código já importado fica na memória até o aplicativo fechar)."""

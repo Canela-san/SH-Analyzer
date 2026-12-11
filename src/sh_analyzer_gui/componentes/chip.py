@@ -13,6 +13,7 @@ from PySide6.QtGui import QColor, QFontMetrics, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from ..dados.avisos import para_a_tela, pior_nivel
+from ..tema import movimento
 from ..tema.aplicar import aparencia
 from ..tema.icones import icone
 from ..tema.tokens import TAMANHOS, cor_do_traco
@@ -52,6 +53,7 @@ class ChipDeTraco(QWidget):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self.setAccessibleName(f"traço {nome}")
+        self.realce = movimento.Realce(self)
         # Um método, não uma lambda: o Qt desfaz a conexão sozinho quando o chip é destruído.
         aparencia().mudou.connect(self._tema_mudou)
 
@@ -150,8 +152,10 @@ class ChipDeTraco(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         caixa = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        fundo = QColor(t.superficie)
-        p.setPen(QPen(QColor(t.acento if self.selecionado else t.borda), 1.0))
+        vivo = self.realce.ponteiro
+        borda_viva = QColor(t.acento if self.selecionado else t.borda_forte)
+        fundo = movimento.misturar(QColor(t.superficie), QColor(t.elevada), vivo)
+        p.setPen(QPen(movimento.misturar(QColor(t.acento if self.selecionado else t.borda), borda_viva, vivo), 1.0))
         p.setBrush(fundo)
         p.drawRoundedRect(caixa, RAIO, RAIO)
         if self.progresso is not None:

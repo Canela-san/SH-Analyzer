@@ -54,6 +54,7 @@ class AreasDaJanela:
                 parent=self.paginas,  # já no lugar: trocar de pai uma área pronta refaz o estilo dela inteira
             )
             area.caderno.mudou.connect(self.area.cadernos_mudaram)
+            area.captura.mudou.connect(self._captura_da_placa_mudou)
             self._aquisicao = area
             self._trocar_a_pagina(AREA_AQUISICAO, area)
             area.acompanhar(self.projeto)
@@ -162,6 +163,10 @@ class AreasDaJanela:
         self.figuras.figura_da_vista(vista)
         self.mostrar_area(AREA_FIGURAS)
         return True
+
+    def _captura_da_placa_mudou(self: JanelaPrincipal) -> None:
+        """O chip da placa respira enquanto ela captura (MOV-08)."""
+        self.barra.chip_placa.capturando(self._aquisicao is not None and self._aquisicao.captura.rodando)
 
     def _placa_mudou(self: JanelaPrincipal) -> None:
         """O chip da barra superior: o estado da placa, sempre à vista. Conectada e não pronta para capturar (um erro

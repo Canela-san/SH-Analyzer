@@ -14,6 +14,7 @@ funções que toda animação usa, para nenhuma reinventar as regras.
 
 from __future__ import annotations
 
+import math
 import os
 import sys
 from collections.abc import Callable, Sequence
@@ -29,10 +30,11 @@ from PySide6.QtCore import (
     QPropertyAnimation,
     QRect,
     Qt,
+    QTimer,
     QVariantAnimation,
     Signal,
 )
-from PySide6.QtGui import QGuiApplication, QImage, QPainter, QPixmap
+from PySide6.QtGui import QColor, QGuiApplication, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import QApplication, QMainWindow, QStackedWidget, QWidget
 
 from .aplicar import aparencia
@@ -200,6 +202,95 @@ def aparecer(janela: QWidget) -> None:
     if sem_animacao() or not janela.isWindow() or QGuiApplication.platformName() not in PLATAFORMAS_COM_OPACIDADE:
         return
     animar(janela, "windowOpacity", 0.0, 1.0, POPUP_MS, ENTRADA)
+
+
+#: A respiração: um vai e vem de :data:`RESPIRACAO_MS`, em passos de :data:`PASSO_DA_RESPIRACAO_MS` (a mudança é lenta: 12
+#: quadros por segundo bastam, e o widget que respira repinta só ele).
+RESPIRACAO_MS = 2400
+PASSO_DA_RESPIRACAO_MS = 80
+
+
+class Respiracao(QObject):
+    """Um valor que vai de 0 a 1 e volta, enquanto :meth:`ligar` estiver ligado (MOV-08): o estado vivo, como a placa que
+    captura. Com o movimento reduzido, ou com o dono fora da tela, fica em 0."""
+
+    def __init__(self, dono: QWidget):
+        super().__init__(dono)
+        self.valor = 0.0
+        self._fase = 0.0
+        self._relogio = QTimer(self)
+        self._relogio.setInterval(PASSO_DA_RESPIRACAO_MS)
+        self._relogio.timeout.connect(self._passo)
+
+    @property
+    def ligada(self) -> bool:
+        return self._relogio.isActive()
+
+    def ligar(self, ligada: bool) -> None:
+        ligada = ligada and not sem_animacao()
+        if ligada == self._relogio.isActive():
+            return
+        self._fase = 0.0
+        if ligada:
+            self._relogio.start()
+        else:
+            self._relogio.stop()
+            self._por(0.0)
+
+    def _passo(self) -> None:
+        if sem_animacao():  # ligado no meio
+            self.ligar(False)
+            return
+        self._fase = (self._fase + PASSO_DA_RESPIRACAO_MS / RESPIRACAO_MS) % 1.0
+        self._por((1.0 - math.cos(2.0 * math.pi * self._fase)) / 2.0)
+
+    def _por(self, valor: float) -> None:
+        self.valor = valor
+        dono = self.parent()
+        if isinstance(dono, QWidget) and dono.isVisible():
+            dono.update()
+
+
+class Realce(QObject):
+    """O ponteiro e o foco num componente de **pintura própria** (MOV-09): :attr:`ponteiro` e :attr:`foco` vão de 0 a 1 em
+    100 ms, e o ``paintEvent`` dele mistura as cores com eles. Os widgets do Qt com a aparência do QSS ficam como são."""
+
+    def __init__(self, dono: QWidget):
+        super().__init__(dono)
+        self.ponteiro = self.foco = 0.0
+        dono.installEventFilter(self)
+
+    def eventFilter(self, objeto: QObject, evento: QEvent) -> bool:
+        tipo = evento.type()
+        if tipo in (QEvent.Type.Enter, QEvent.Type.Leave):
+            self._levar("ponteiro", 1.0 if tipo == QEvent.Type.Enter else 0.0)
+        elif tipo in (QEvent.Type.FocusIn, QEvent.Type.FocusOut):
+            self._levar("foco", 1.0 if tipo == QEvent.Type.FocusIn else 0.0)
+        return False
+
+    def _levar(self, nome: str, para: float) -> None:
+        def por(valor: float) -> None:
+            setattr(self, nome, float(valor))
+            dono = self.parent()
+            if isinstance(dono, QWidget):
+                dono.update()
+
+        variar(self, nome, getattr(self, nome), para, por, "micro")
+
+
+def misturar(a: QColor, b: QColor, quanto: float) -> QColor:
+    """A cor a ``quanto`` (0 a 1) do caminho de ``a`` a ``b``."""
+    k = min(1.0, max(0.0, quanto))
+
+    def meio(x: float, y: float) -> float:
+        return x + (y - x) * k
+
+    return QColor.fromRgbF(
+        meio(a.redF(), b.redF()),
+        meio(a.greenF(), b.greenF()),
+        meio(a.blueF(), b.blueF()),
+        meio(a.alphaF(), b.alphaF()),
+    )
 
 
 class AparecerEsmaecendo:

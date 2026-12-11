@@ -15,7 +15,7 @@ from collections.abc import Callable, Sequence
 
 import supraharmonicos.api as api
 
-from ...componentes.toast import Toast
+from ...componentes.toast import Toast, desfazer
 from ...modelo.comandos import AdicionarFonte, MarcarTrechosRuins, Repartir
 from ...modelo.objetos import FonteDoProjeto
 from .gravar_edicoes import PedidoDeRecorte, captura_da, destino_sugerido, gravar
@@ -155,7 +155,12 @@ def marcar_como_ruim(area, widget, a: float, b: float, ruim: bool = True) -> boo
     texto = area.tr("Marcar um trecho como ruim") if ruim else area.tr("Tirar a marca de trecho ruim")
     area.projeto.pilha.push(MarcarTrechosRuins(area.projeto, novos, texto))
     if ruim:
-        Toast.mostrar(area.janela, area.tr("As contas e as estatísticas pulam o trecho. O Ctrl+Z desfaz"), "sucesso")
+        Toast.mostrar(
+            area.janela,
+            area.tr("As contas e as estatísticas pulam o trecho"),
+            "sucesso",
+            acao=desfazer(area.projeto.pilha),
+        )
     return True
 
 
@@ -184,6 +189,6 @@ def _gravar_e_entrar(area, nome: str, grupos: Pedidos, entrar: Callable, aviso: 
         finally:
             if not sozinho:
                 projeto.pilha.endMacro()
-        Toast.mostrar(area.janela, area.tr("{}. O Ctrl+Z desfaz").format(aviso), "sucesso", 8000)
+        Toast.mostrar(area.janela, aviso, "sucesso", acao=desfazer(projeto.pilha))
 
     return gravar(area, nome, pedidos, pronto)

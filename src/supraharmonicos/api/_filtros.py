@@ -33,10 +33,18 @@ def validar_filtro(tipo: str, cortes, ordem: int, taxa_hz: float) -> tuple[float
     try:
         cortes = tuple(float(c) for c in np.atleast_1d(np.asarray(cortes, dtype=float)))
     except (TypeError, ValueError):
-        raise ErroSHAN(f"cortes inválidos para o filtro: {cortes!r}.") from None
+        raise ErroSHAN(
+            f"cortes inválidos para o filtro: {cortes!r}.",
+            o_que_fazer="Dê os cortes em Hz, como números positivos.",
+            ajuda="transformacoes",
+        ) from None
     esperados = 2 if tipo in ("passa_faixa", "rejeita_faixa") else 1
     if len(cortes) != esperados:
-        raise ErroSHAN(f"o filtro {tipo.replace('_', '-')} tem {esperados} corte(s), não {len(cortes)}.")
+        raise ErroSHAN(
+            f"o filtro {tipo.replace('_', '-')} tem {esperados} corte(s), não {len(cortes)}.",
+            o_que_fazer="Dê um corte no passa-altas e no passa-baixas, e dois no passa-faixa e no rejeita-faixa.",
+            ajuda="transformacoes",
+        )
     nyquist = taxa_hz / 2.0
     for corte in cortes:
         if not (math.isfinite(corte) and 0.0 < corte < nyquist):

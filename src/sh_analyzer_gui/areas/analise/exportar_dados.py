@@ -224,7 +224,7 @@ class DialogoDeExportarDados(AparecerEsmaecendo, QDialog):
         n = len(coleta.tracos)
         cabeca = QLabel(self.tr("{} · {} traço(s) visível(is)").format(coleta.vista.nome, n))
         cabeca.setObjectName("titulo_exportar_dados")
-        self.formato = Segmentado([ed.FORMATOS[f].nome for f in ed.FORMATOS])
+        self.formato = Segmentado([ed.FORMATOS[f].nome for f in ed.formatos()])
         self.descricao = QLabel()
         self.descricao.setObjectName("rotulo_da_propriedade")
         self.descricao.setWordWrap(True)
@@ -313,7 +313,7 @@ class DialogoDeExportarDados(AparecerEsmaecendo, QDialog):
 
         if coleta.widget.cursores is None:
             self.regiao.habilitar(1, False, self.tr("Os cursores estão desligados (C na vista liga)"))
-        self.formato.escolher(list(ed.FORMATOS).index(anterior.opcoes.formato))
+        self.formato.escolher(ed.formatos().index(anterior.opcoes.formato))
         regiao = anterior.regiao if self.regiao.botao(REGIOES.index(anterior.regiao)).isEnabled() else "janela"
         self.regiao.escolher(REGIOES.index(regiao))
         self.valores.escolher(int(anterior.opcoes.crus))
@@ -332,7 +332,7 @@ class DialogoDeExportarDados(AparecerEsmaecendo, QDialog):
     def pedido(self) -> PedidoDeDados:
         """O pedido como está escolhido (levanta ``DadosInvalidos``, se o separador e o decimal são o mesmo)."""
         opcoes = OpcoesDosDados(
-            list(ed.FORMATOS)[self.formato.escolhida],
+            ed.formatos()[self.formato.escolhida],
             crus=self.valores.escolhida == 1,
             separador=self.separador.currentData(),
             decimal=self.decimal.currentData(),
@@ -345,7 +345,7 @@ class DialogoDeExportarDados(AparecerEsmaecendo, QDialog):
         )
 
     def _atualizar(self) -> None:
-        formato = list(ed.FORMATOS)[self.formato.escolhida]
+        formato = ed.formatos()[self.formato.escolhida]
         self.descricao.setText(ed.FORMATOS[formato].descricao)
         for widget in (*self._rotulos_do_csv, self.separador, self.decimal):  # sempre ali: o diálogo não pula
             widget.setEnabled(formato == "csv")

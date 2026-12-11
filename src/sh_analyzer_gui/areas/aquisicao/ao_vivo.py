@@ -46,6 +46,7 @@ from ...tema.aplicar import aparencia
 from ...tema.fontes import fonte_mono
 from ...tema.tokens import TAMANHOS, Tema, cor_do_traco
 from .formulario_de_captura import ListaDeProblemas
+from .medidor_da_faixa import MedidorDaFaixa
 from .pecas import Painel, fonte, repolir
 from .textos import traduzir
 
@@ -197,9 +198,23 @@ class SinalAoVivo(QWidget):
         coluna.setContentsMargins(0, 0, 0, 0)
         coluna.setSpacing(4)
         coluna.addWidget(self.titulo)
-        coluna.addWidget(self.grafico, 1)
+        self.medidor = MedidorDaFaixa(self._alturas)
+        linha = QHBoxLayout()
+        linha.setContentsMargins(0, 0, 0, 0)
+        linha.setSpacing(2)
+        linha.addWidget(self.grafico, 1)
+        linha.addWidget(self.medidor)
+        coluna.addLayout(linha, 1)
         aparencia().mudou.connect(self._tema_mudou)
         self._tema_mudou(aparencia().tema)
+
+    def _alturas(self) -> dict[int, tuple[float, float]]:
+        """O topo e a base da área dos dados de cada canal, em pixels (os do medidor, ao lado)."""
+        alturas = {}
+        for numero, itens in self._plots.items():
+            caixa = itens[0].getViewBox().sceneBoundingRect()
+            alturas[numero] = (caixa.top(), caixa.bottom())
+        return alturas
 
     @property
     def canais(self) -> tuple[int, ...]:
@@ -210,6 +225,7 @@ class SinalAoVivo(QWidget):
         bloco."""
         self.grafico.clear()
         self._plots.clear()
+        self.medidor.zerar()
         self.grafico.setFixedHeight(
             min(ALTURA_MAXIMA_DO_SINAL, max(ALTURA_MINIMA_DO_SINAL, ALTURA_POR_CANAL * len(canais)))
         )
@@ -247,6 +263,7 @@ class SinalAoVivo(QWidget):
                 continue
             plot, curva = itens[0], itens[1]
             curva.setData(canal.tempo_s, canal.sinal)
+            self.medidor.mostrar(canal.numero, canal.ocupacao)
             plot.setXRange(float(canal.tempo_s[0]), 0.0, padding=0)
             pico = float(np.max(np.abs(canal.sinal))) if len(canal.sinal) else 1.0
             plot.setYRange(-pico * 1.1 if pico > 0 else -1.0, pico * 1.1 if pico > 0 else 1.0, padding=0)

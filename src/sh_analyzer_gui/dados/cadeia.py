@@ -5,9 +5,10 @@ Ela morava aqui até a v1.4.2; no motor, o lote, um script e uma extensão aplic
 from __future__ import annotations
 
 from supraharmonicos.api import (
+    BLOCO_PADRAO,
     MARGEM_MAXIMA,
     ORDEM_FILTRO_PADRAO,
-    BLOCO_PADRAO,
+    TIPOS_DE_ETAPA,
     Cadeia,
     ContextoDaCadeia,
     CorrecaoSonda,
@@ -19,10 +20,9 @@ from supraharmonicos.api import (
     Filtro,
     FrequenciaInstantanea,
     Integrar,
-    RMSMovel,
     RemoverDC,
+    RMSMovel,
     SinalTransformado,
-    TIPOS_DE_ETAPA,
     etapa_de_dict,
 )
 

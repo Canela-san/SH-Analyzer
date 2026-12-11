@@ -269,16 +269,19 @@ class ConexaoSSH:
             self._registrar_fato(f"bloqueada: a chave do host mudou (a conhecida é {conhecida.get_fingerprint()})")
             raise ChaveDoHostTrocada(d, conhecida.get_fingerprint(), apresentada) from e
         except asyncssh.PermissionDenied as e:
+            passo: str | None = None
             if cliente.pediu_a_senha:
                 motivo = f"a placa recusou a senha de {d.conta}"
             elif self.senha is None:
+                passo = ""
                 motivo = (
                     f"a placa não aceitou a chave do aplicativo, e não há senha para tentar: informe a senha de "
                     f"{d.conta} (numa placa nova, a padrão da imagem Debian)"
                 )
             else:
                 motivo = f"a placa em {d.conta} não aceita a chave do aplicativo nem senha (PasswordAuthentication)"
-            raise ErroDeAutenticacao(motivo, d, cliente.pediu_a_senha) from e
+                passo = "Ligue o PasswordAuthentication no /etc/ssh/sshd_config da placa, e conecte de novo."
+            raise ErroDeAutenticacao(motivo, d, cliente.pediu_a_senha, o_que_fazer=passo) from e
         except asyncssh.Error as e:
             raise ErroDeConexao(f"a placa em {d.conta} encerrou a conexão: {e.reason}") from e
         except (TimeoutError, OSError) as e:
@@ -331,7 +334,7 @@ class ConexaoSSH:
         uso falha ou é cancelado, o comando recebe o ``TERM`` na placa; a rede que cai vira :class:`ErroDeConexao`."""
         ssh = self._ssh
         if ssh is None:
-            raise ErroDeConexao(f"sem conexão com a placa em {self.destino.conta}: conecte antes")
+            raise ErroDeConexao(f"sem conexão com a placa em {self.destino.conta}: conecte antes", o_que_fazer="")
         desfecho = Desfecho()
         codificacao = {"encoding": None} if binario else {"encoding": "utf-8", "errors": "replace"}
         try:
@@ -476,7 +479,9 @@ class ConexaoSSH:
         if r.codigo != 0 or resposta not in ("instalada", "ja_estava"):
             raise ErroDaPlaca(
                 f"não deu para instalar a chave do aplicativo na placa (código {r.codigo}): "
-                f"{(r.erro or r.saida).strip()[:200]}"
+                f"{(r.erro or r.saida).strip()[:200]}",
+                o_que_fazer="Confira o espaço do cartão e tente de novo: a senha continua valendo.",
+                ajuda="aquisicao",
             )
         return resposta == "instalada"
 
@@ -487,7 +492,7 @@ class ConexaoSSH:
         (depois de uma queda) abre outro. Os arquivos da placa (``sftp.py``) passam por ele."""
         ssh = self._ssh
         if ssh is None:
-            raise ErroDeConexao(f"sem conexão com a placa em {self.destino.conta}: conecte antes")
+            raise ErroDeConexao(f"sem conexão com a placa em {self.destino.conta}: conecte antes", o_que_fazer="")
         if self._sftp is None or self._sftp_de is not ssh:
             try:
                 self._sftp, self._sftp_de = await ssh.start_sftp_client(), ssh
@@ -500,7 +505,7 @@ class ConexaoSSH:
         asyncssh, em bytes (o terminal da interface, ``terminal.py``, lê e escreve nele)."""
         ssh = self._ssh
         if ssh is None:
-            raise ErroDeConexao(f"sem conexão com a placa em {self.destino.conta}: conecte antes")
+            raise ErroDeConexao(f"sem conexão com a placa em {self.destino.conta}: conecte antes", o_que_fazer="")
         try:
             return await ssh.create_process(term_type=tipo, term_size=(colunas, linhas), encoding=None)
         except (asyncssh.Error, OSError) as e:

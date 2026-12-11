@@ -4,6 +4,7 @@
 # engano, caso algum arquivo de dados apareça aqui dentro.
 # =====================================================================
 *.bin
+!docs/shan-vectors/*.bin
 *.bin.old
 *.zpaq.tar
 *.xz.tar

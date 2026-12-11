@@ -10,11 +10,11 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from ..constantes import FREQ_MAX_FUNDAMENTAL, FREQ_MIN_FUNDAMENTAL
 from ..erros import ErroSHAN
 from ..fundamental import cruzamentos_da_fundamental
 from ..metricas_captura import calcular_basicas
 from ._captura import Captura, sinal_do_canal
-from ..constantes import FREQ_MAX_FUNDAMENTAL, FREQ_MIN_FUNDAMENTAL
 
 FUNDAMENTAL_NAO_CALCULADA = "a fundamental não foi calculada neste trecho"
 

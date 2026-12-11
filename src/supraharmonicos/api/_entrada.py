@@ -58,7 +58,11 @@ class EntradaDaAnalise:
             return self, ()
         partes = trechos_ruins.fora(self.ignorar, 0, len(self.sinal))
         if not partes:
-            raise ErroSHAN("o trecho inteiro está marcado como ruim")
+            raise ErroSHAN(
+                "o trecho inteiro está marcado como ruim",
+                o_que_fazer="Escolha outro trecho, ou desmarque uma parte dele.",
+                ajuda="trechos-ruins",
+            )
         a, b = max(partes, key=lambda parte: parte[1] - parte[0])
         aviso = (
             f"há um trecho marcado como ruim: a conta usou a maior parte sem ele, de "
@@ -112,7 +116,11 @@ class ResultadoDaAnalise:
     def __post_init__(self) -> None:
         tamanhos = {len(coluna) for coluna in self.tabela.values()}
         if len(tamanhos) > 1:
-            raise ErroSHAN(f"as colunas da tabela têm tamanhos diferentes: {sorted(tamanhos)}")
+            raise ErroSHAN(
+                f"as colunas da tabela têm tamanhos diferentes: {sorted(tamanhos)}",
+                o_que_fazer="Devolva todos os vetores com o mesmo tamanho.",
+                ajuda="extensoes",
+            )
 
     def __repr__(self) -> str:
         linhas = [f"  {nome} = {valor:.6g} {u}".rstrip() for nome, (valor, u) in self.medidas.items()]
@@ -182,11 +190,18 @@ def entrada_do_canal(
     inicio, fim = round(de_s * taxa), n if ate_s is None else min(n, round(ate_s * taxa))
     if not 0 <= inicio < fim:
         ate = "o fim" if ate_s is None else f"{ate_s:g}"
-        raise ErroSHAN(f"o trecho pedido ({de_s:g} a {ate} s) não cabe na captura")
+        raise ErroSHAN(
+            f"o trecho pedido ({de_s:g} a {ate} s) não cabe na captura",
+            o_que_fazer="Use um começo e um fim dentro da duração dela.",
+        )
     try:
         cadeia = Cadeia.de_lista(list(etapas))
     except EtapaInvalida as e:
-        raise ErroSHAN(f"a cadeia de transformações é inválida: {e}") from None
+        raise ErroSHAN(
+            f"a cadeia de transformações é inválida: {e}",
+            o_que_fazer="Confira o nome e os campos de cada etapa.",
+            ajuda="transformacoes",
+        ) from None
     ruins = tuple((math.floor(a * taxa) - inicio, math.ceil(b * taxa) - inicio) for a, b in ignorar_s)
     cru = cadeia.vazia
     return EntradaDaAnalise(

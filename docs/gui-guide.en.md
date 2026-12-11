@@ -42,6 +42,10 @@ in front.
 Long computations run in the background: the **Tasks** tab shows the progress and cancels; the window never freezes.
 Ctrl+/ lists all the keyboard and mouse shortcuts.
 
+**The messages** show up at the bottom, in the middle, and go away by themselves; with the pointer over them, they wait.
+Several of them stack, the newest at the bottom. Some have a button: **Undo**, **Open the folder** of the saved file or, in an
+error, **See the guide**, which opens the section that explains it. An error says what happened and what to do.
+
 **Pinned or floating panels.** The pin in the title of each panel (the Project, the Inspector, the bottom one and the
 Notebook) releases it: it leaves the side of the graph and floats **on top**, with a shadow, and the graph takes the
 whole space. The pin menu chooses between staying open until closed and **collapsing when clicking outside** (the
@@ -75,7 +79,9 @@ limit and the "Clear" of this cache are in Settings → Cache. The saved project
 came from: if the cache is cleared, they are extracted again, on their own, when the project opens.
 
 **Outside data** (Ctrl+Shift+I, "Import outside data…" in the project menu, or dragging the file): an oscilloscope
-record (`.csv`, `.txt`, `.m`, `.mat`), any CSV, a WAV or a COMTRADE (the `.cfg` with the `.dat`). For a CSV, the
+record (`.csv`, `.txt`, `.m`, `.mat`), any CSV, a WAV or a COMTRADE (the `.cfg` with the `.dat`).
+From the source code, also a Parquet and a LabVIEW TDMS, with the library of each one (`uv sync --extra parquet --extra tdms`);
+the installers do not carry them. For a CSV, the
 assistant shows the first lines with the separator and the decimal it found; "Choose the columns" lets you check the
 value columns (click the title) and the time one, or give the rate. Each channel gets its quantity (voltage or
 current) and its scale (the ratio of a probe, the full scale of a WAV). The imported capture stays next to the file
@@ -152,8 +158,9 @@ bands and on the views that follow its time (the bands, the spectrogram, the qua
 cursors and the reading grid come back as they were.
 
 **A problem?** "Report a problem…" (in the command palette, Ctrl+K) writes to a `.zip` the application log, the state
-of the open graphs and the versions, to send to whoever maintains the program; the captures, the projects and the
-notebook stay out. If a graph draws wrong, Ctrl+Shift+F5 redraws it.
+of the open graphs and the versions; the captures, the projects and the notebook stay out. The message that shows up has
+**Open an issue**: the GitHub page with the version and the system already filled in, where you say what you were doing and
+drag the `.zip`. Nothing is sent by itself. If a graph draws wrong, Ctrl+Shift+F5 redraws it.
 
 ## The time view {#tempo}
 
@@ -564,7 +571,8 @@ continue in Jupyter: the figure, its points and, with `supraharmonicos.api` and 
 with the same recipe (the filter, the probe and the DC; the other steps exist only in the interface, and the cell
 warns). "Export the view data…" writes the numbers as CSV, HDF5, WAV (64-bit floating point, in the units; raw, the
 codes as 16-bit PCM) or binary COMTRADE 1999 (the `.cfg` with the `.dat`), to open in another power-quality or audio
-program. **Capture** writes the traces into a new capture, which enters the project as a source: the **derived source**,
+program. With the optional libraries (from the source code), also as **Parquet** (pandas, polars and DuckDB) and **TDMS** (LabVIEW
+and DIAdem); without them, the two are not in the list. **Capture** writes the traces into a new capture, which enters the project as a source: the **derived source**,
 to measure, compare or export the already filtered or corrected signal as if it were a capture (of any size; it starts
 at 0 s, and the instant of the section stays in the provenance next to it).
 
@@ -729,7 +737,7 @@ Three ways give the same number as the screen, outside it:
 
 ## The Python console {#console}
 
-The **Console** tab of the bottom panel (Ctrl+Shift+P) runs Python with the project at hand. The names are in Portuguese, like
+The **Console** tab of the bottom panel (Ctrl+Shift+K) runs Python with the project at hand. The names are in Portuguese, like
 the engine's:
 
 | Name | What it is |
@@ -833,6 +841,15 @@ the mean, the RMS, the peak to peak, the saturated samples and the frequency) wi
 from `coletar.sh` or from another computer), the new one waits **in the queue**, without touching the PRU, and starts
 when the other one ends. The bar says "In the queue", and the output shows whose capture is on the board (the
 process, the file and the time it started). **Stop** takes the capture out of the queue without recording anything.
+
+**During a capture**, the board chip, in the top bar, "breathes": from any area you can see that the board is busy.
+
+**The bar beside each live graph** is how much of the ADC range the last block used: green, orange above 90 % and red when
+the signal reaches the end of the range. Red means the signal was **clipped**: stop and choose a larger range for the
+channel. The thin line is the highest value since the start, and the tooltip gives both numbers. The bar has the **peak
+hold** of instruments: it rises at once and falls over 0.3 s, so that a short peak can be seen. In Settings → Appearance you
+can turn it off (the bar shows each block as it came); with reduced motion, it does not fall gradually either. It is only
+the bar: no measured number goes through it.
 
 ## The keyboard and the screen reader {#acessibilidade}
 
