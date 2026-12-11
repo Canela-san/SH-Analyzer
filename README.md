@@ -116,7 +116,7 @@ scripts/ci.sh rapido      # antes de cada commit
 scripts/ci.sh             # tudo o que a CI roda
 ```
 
-Comece pela [arquitetura do software](docs/software-architecture.md).
+Comece pelo [CONTRIBUTING](CONTRIBUTING.md) e pela [arquitetura do software](docs/software-architecture.md). O que mudou em cada versão está no [CHANGELOG](CHANGELOG.md).
 
 ## 🎓 Contexto acadêmico
 
@@ -131,4 +131,4 @@ Um agradecimento especial a ambos pela orientação contínua, pela excelência 
 
 ## 📄 Licença
 
-[PolyForm Noncommercial 1.0.0](LICENSE): livre para pesquisa, ensino e uso pessoal, inclusive em universidades e institutos de pesquisa; o **uso comercial** pede uma licença do autor (abra uma [issue](https://github.com/Canela-san/SH-Analyzer/issues)).
+[PolyForm Noncommercial 1.0.0](LICENSE): livre para uso pessoal, pesquisa e ensino, inclusive em universidades e institutos de pesquisa. O autor mantém os direitos sobre o projeto, e o **uso comercial** pede uma licença paga: [como obter](docs/commercial-use.md).

@@ -1442,11 +1442,16 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   - O modelo de PR, com a definição de pronto.
   - O `CODE_OF_CONDUCT.md` (Contributor Covenant).
 - **Pronto quando.** Os arquivos no repositório; o GitHub mostra o "community profile" completo.
+- **Feito em 11/12/2026.** O `CONTRIBUTING.md` (com a autorização para as licenças comerciais, que a D1 pede), o `SECURITY.md`,
+  o `CODE_OF_CONDUCT.md` (o Contributor Covenant 2.1, por referência), os modelos de issue (defeito, função nova e licença
+  comercial) e o do pull request.
 
 **DOC-07 — O CHANGELOG gerado** · P2 · P
 - **Como.** Um `CHANGELOG.md` (formato Keep a Changelog) gerado de `recursos/novidades.md`, que continua a fonte
   única, por script e conferido por teste. A release segue com só a versão nova.
 - **Pronto quando.** O teste confere que o CHANGELOG está em dia.
+- **Feito em 11/12/2026.** `empacotamento/changelog.py` gera o `CHANGELOG.md` de 11 versões (da v1.1.0 em diante) e, com
+  `--conferir`, só confere; `tests/test_comunidade.py` cobra.
 
 **DOC-08 — A especificação do formato** · P2 · P
 - **Como.** O `docs/shan-format.md` sai da tabela do EST-05 e do AQ-03, com o `.ksy` e os vetores de teste.

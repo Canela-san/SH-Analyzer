@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: O guia do aplicativo
+    url: https://github.com/Canela-san/SH-Analyzer/blob/main/docs/gui-guide.md
+    about: Como usar cada vista, a placa e as figuras.
+  - name: Uma falha de segurança
+    url: https://github.com/Canela-san/SH-Analyzer/security
+    about: Relate em particular, e não numa issue.

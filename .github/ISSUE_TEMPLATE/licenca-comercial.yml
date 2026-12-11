@@ -1,0 +1,28 @@
+name: Licença comercial
+description: Usar o SH-Analyzer numa empresa, num produto ou num serviço pago.
+title: "[licença comercial] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Esta página é pública: não escreva nada confidencial. A conversa segue em particular.
+        O que pede uma licença comercial: [Uso comercial](https://github.com/Canela-san/SH-Analyzer/blob/main/docs/commercial-use.md).
+  - type: input
+    id: quem
+    attributes:
+      label: Quem é você ou a sua empresa
+    validations:
+      required: true
+  - type: textarea
+    id: uso
+    attributes:
+      label: O uso, em uma ou duas frases
+    validations:
+      required: true
+  - type: input
+    id: contato
+    attributes:
+      label: Como responder
+      description: Um site ou um contato que já seja público.
+    validations:
+      required: true

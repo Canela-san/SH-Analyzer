@@ -1,0 +1,52 @@
+# Os ids (versao, sistema) são os que o aplicativo preenche em "Abrir uma issue": um teste confere os dois lados.
+name: Defeito
+description: Algo não funciona, trava ou mostra um número errado.
+title: "[defeito] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Esta página é pública: não cole senhas nem dados pessoais. Pode escrever em português ou em inglês.
+  - type: textarea
+    id: oque
+    attributes:
+      label: O que aconteceu
+      description: O que você fez, o que apareceu e o que você esperava.
+      placeholder: "1. Abri uma captura…\n2. Cliquei em…\n3. Apareceu…"
+    validations:
+      required: true
+  - type: input
+    id: versao
+    attributes:
+      label: A versão do SH-Analyzer
+      description: Está na página Sobre.
+      placeholder: "1.4.3"
+    validations:
+      required: true
+  - type: input
+    id: sistema
+    attributes:
+      label: O sistema
+      placeholder: "Windows 11, Ubuntu 24.04, macOS 15…"
+    validations:
+      required: true
+  - type: textarea
+    id: relato
+    attributes:
+      label: O relato do aplicativo
+      description: >-
+        No aplicativo, Ctrl+K e "Relatar um problema…" grava um .zip com o registro e a versão, sem as suas capturas. Arraste-o
+        para cá.
+  - type: dropdown
+    id: onde
+    attributes:
+      label: Onde foi
+      options:
+        - Análise
+        - Aquisição (a placa)
+        - Figuras
+        - Lote e campanhas
+        - Linha de comando
+        - Instalação
+        - Outro

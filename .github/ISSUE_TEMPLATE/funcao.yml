@@ -1,0 +1,26 @@
+name: Função nova
+description: Uma ideia ou algo que falta.
+title: "[ideia] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problema
+    attributes:
+      label: O que você precisa fazer
+      description: A medição ou a tarefa, e onde o programa atrapalha hoje.
+    validations:
+      required: true
+  - type: textarea
+    id: ideia
+    attributes:
+      label: Como você imagina
+      description: Um desenho, um exemplo de outro programa ou uma norma ajudam.
+  - type: dropdown
+    id: uso
+    attributes:
+      label: Para que você usa o SH-Analyzer
+      options:
+        - Pesquisa
+        - Ensino
+        - Uso pessoal
+        - Uso comercial
