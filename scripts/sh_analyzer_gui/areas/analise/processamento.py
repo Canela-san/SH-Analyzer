@@ -69,18 +69,26 @@ TETO_DOS_SUPRAHARMONICOS = 150_000.0
 
 def _abaixo_da_nyquist(taxa_hz: float) -> float:
     """O corte superior padrão: 150 kHz (o fim da faixa dos supraharmônicos) ou 80 % da Nyquist, o menor, em kHz
-    redondo."""
-    return float(min(TETO_DOS_SUPRAHARMONICOS, max(1000.0, round(0.4 * taxa_hz / 1000.0) * 1000.0)))
+    redondo (numa taxa baixa, a de uma crista seguida, em dois algarismos)."""
+    teto = 0.4 * taxa_hz
+    redondo = round(teto / 1000.0) * 1000.0 if teto >= 10_000.0 else float(f"{teto:.2g}")
+    return float(min(TETO_DOS_SUPRAHARMONICOS, redondo))
+
+
+def _corte_de_baixo(taxa_hz: float) -> float:
+    """O corte inferior padrão: 2 kHz (o começo dos supraharmônicos) ou, numa taxa em que ele não cabe, um décimo do superior."""
+    alto = _abaixo_da_nyquist(taxa_hz)
+    return CORTE_DOS_SUPRAHARMONICOS if alto > CORTE_DOS_SUPRAHARMONICOS else alto / 10.0
 
 
 def nova_etapa(chave: str, taxa_hz: float) -> Etapa:
     """A etapa nova de ``chave``, com os padrões para um canal a ``taxa_hz``."""
     if chave == "passa_altas":
-        return Filtro("passa_altas", (CORTE_DOS_SUPRAHARMONICOS,))
+        return Filtro("passa_altas", (_corte_de_baixo(taxa_hz),))
     if chave == "passa_baixas":
         return Filtro("passa_baixas", (_abaixo_da_nyquist(taxa_hz),))
     if chave == "passa_faixa":
-        return Filtro("passa_faixa", (CORTE_DOS_SUPRAHARMONICOS, _abaixo_da_nyquist(taxa_hz)))
+        return Filtro("passa_faixa", (_corte_de_baixo(taxa_hz), _abaixo_da_nyquist(taxa_hz)))
     if chave == "rejeita_faixa":
         return Filtro("rejeita_faixa", (45.0, 65.0), 2)  # a fundamental da rede
     if chave == "correcao_sonda":

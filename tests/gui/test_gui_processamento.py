@@ -13,8 +13,9 @@ pytest.importorskip("pytestqt")
 from capturas_sinteticas import FREQS_CAL, escrever_bin, planta_h  # noqa: E402
 from dialogos_falsos import DialogosFalsos  # noqa: E402
 from sh_analyzer_gui.app import criar_aplicacao  # noqa: E402
+from sh_analyzer_gui.areas.analise.processamento import nova_etapa  # noqa: E402
 from sh_analyzer_gui.componentes.paleta import buscar  # noqa: E402
-from sh_analyzer_gui.dados.cadeia import Cadeia, CorrecaoSonda, Filtro, RemoverDC  # noqa: E402
+from sh_analyzer_gui.dados.cadeia import Cadeia, ContextoDaCadeia, CorrecaoSonda, Filtro, RemoverDC  # noqa: E402
 from sh_analyzer_gui.janela import JanelaPrincipal  # noqa: E402
 from sh_analyzer_gui.modelo.comandos import MudarTracos  # noqa: E402
 
@@ -219,3 +220,12 @@ def test_as_etapas_da_fase_7_no_cartao(janela, tracos, qtbot):
     t = np.arange(20_000) / 200_000
     esperado = np.sin(2 * np.pi * 60 * t) * np.cos(2 * np.pi * 60 * t)
     np.testing.assert_allclose(pronta().amostras, esperado, atol=1e-3)  # o ADC de 16 bits nos dois canais
+
+
+@pytest.mark.parametrize("taxa_hz", [10.0, 250.0, 1_000.0, 4_000.0, 5_100.0, 200_000.0])
+def test_os_filtros_novos_cabem_em_qualquer_taxa(taxa_hz):
+    """Uma crista seguida no espectrograma tem dezenas de pontos por segundo: o passa-faixa de 2 a 150 kHz não cabe nela, e
+    a etapa nova caía num erro sem aviso."""
+    for chave in ("passa_altas", "passa_baixas", "passa_faixa"):
+        nova_etapa(chave, taxa_hz).validar(ContextoDaCadeia(taxa_hz))
+    assert nova_etapa("passa_faixa", 400_000.0) == Filtro("passa_faixa", (2_000.0, 150_000.0))
