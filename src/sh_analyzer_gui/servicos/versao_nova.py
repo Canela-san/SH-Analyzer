@@ -1,5 +1,5 @@
 """O aviso de versão nova (sem Qt): a consulta às releases do GitHub, a comparação com a versão instalada e, no
-Windows, o download do instalador conferido pelo SHA-256.
+Windows e no AppImage, o download da versão nova conferido pelo SHA-256.
 
 **O que é consultado:** só ``GET`` em :data:`URL_DA_ULTIMA` (a última release publicada do projeto), com o
 ``User-Agent: SH-Analyzer/<versão>``; nada do usuário vai junto. A janela consulta no máximo uma vez a cada
@@ -10,7 +10,10 @@ GitHub fora) é calado: a próxima consulta é no dia seguinte.
 
 - ``windows`` (o instalador do Inno Setup): baixa o instalador da release, confere o SHA-256 com o ``SHA256SUMS`` dela,
   fecha o aplicativo e o roda calado (:func:`comando_do_instalador`), que reabre o aplicativo atualizado;
-- ``apt`` (o pacote ``.deb``): a versão nova chega pelo Atualizador do sistema; o aviso só diz isso;
+- ``appimage`` (o arquivo ``.AppImage``, numa pasta em que o usuário escreve): baixa o AppImage novo ao lado do que está
+  rodando, confere a soma, troca um pelo outro quando o aplicativo fecha e o abre (:func:`trocar_o_appimage`);
+- ``apt`` (o pacote ``.deb``) e ``loja`` (a Microsoft Store): a versão nova chega pelo Atualizador do sistema ou pela
+  loja; o aviso só diz isso;
 - ``pasta`` (a pasta do ``.tar.gz``, ou o executável fora do instalador): abre a página da release;
 - ``dev`` (rodando do código, pelo ``uv``): não consulta nunca.
 """
@@ -19,12 +22,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
 import tempfile
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -38,9 +42,14 @@ PRAZO_DO_DOWNLOAD_S = 30.0
 BLOCO = 256 * 1024
 ARQUIVO_DAS_SOMAS = "SHA256SUMS"
 SUFIXO_DO_WINDOWS = "-windows-x64.exe"
+SUFIXO_DO_APPIMAGE = "-linux-x86_64.AppImage"
 PASTA_DO_APT = Path("/opt/sh-analyzer")
 LISTA_DO_DPKG = Path("/var/lib/dpkg/info/sh-analyzer.list")
 DESINSTALADOR_DO_INNO = "unins000.exe"
+VARIAVEIS_DO_APPIMAGE = ("APPIMAGE", "APPDIR", "ARGV0", "OWD")
+"""O que o runtime do AppImage põe no ambiente: apontam para a montagem do que está fechando."""
+PASTA_DA_LOJA = "WindowsApps"
+"""A pasta em que o Windows põe os pacotes da Microsoft Store (``C:\\Program Files\\WindowsApps``)."""
 
 
 class ErroDeAtualizacao(Exception):
@@ -63,6 +72,11 @@ class Lancamento:
     notas: str
     instalador_do_windows: Arquivo | None
     somas: Arquivo | None
+    appimage: Arquivo | None = None
+
+    def arquivo_para(self, modo: str) -> Arquivo | None:
+        """O arquivo que atualiza uma instalação ``modo`` (:func:`como_foi_instalado`)."""
+        return self.appimage if modo == "appimage" else self.instalador_do_windows
 
 
 def numeros(versao: str) -> tuple[int, ...] | None:
@@ -90,16 +104,24 @@ def como_foi_instalado(
     plataforma: str = sys.platform,
     executavel: Path | None = None,
     lista_do_dpkg: Path = LISTA_DO_DPKG,
+    appimage: str | None = None,
 ) -> str:
-    """``windows``, ``apt``, ``pasta`` ou ``dev`` (ver o começo do módulo)."""
+    """``windows``, ``loja``, ``appimage``, ``apt``, ``pasta`` ou ``dev`` (ver o começo do módulo)."""
     congelado = getattr(sys, "frozen", False) if congelado is None else congelado
     if not congelado:
         return "dev"
     executavel = Path(sys.executable if executavel is None else executavel)
     if plataforma == "win32":
+        if any(parte.casefold() == PASTA_DA_LOJA.casefold() for parte in executavel.parts):
+            return "loja"
         return "windows" if (executavel.parent / DESINSTALADOR_DO_INNO).is_file() else "pasta"
     if plataforma.startswith("linux") and executavel.parent == PASTA_DO_APT and lista_do_dpkg.is_file():
         return "apt"
+    appimage = os.environ.get("APPIMAGE", "") if appimage is None else appimage
+    if plataforma.startswith("linux") and appimage:
+        arquivo = Path(appimage)
+        if arquivo.is_file() and os.access(arquivo.parent, os.W_OK):  # numa pasta do sistema, quem o pôs lá atualiza
+            return "appimage"
     return "pasta"
 
 
@@ -118,13 +140,17 @@ def ler_lancamento(dados: dict) -> Lancamento | None:
         a.get("name", ""): Arquivo(a.get("name", ""), a.get("browser_download_url", ""), int(a.get("size", 0)))
         for a in dados.get("assets") or []
     }
-    instalador = next((a for nome, a in arquivos.items() if nome.endswith(SUFIXO_DO_WINDOWS)), None)
+
+    def com_sufixo(sufixo: str) -> Arquivo | None:
+        return next((a for nome, a in arquivos.items() if nome.endswith(sufixo)), None)
+
     return Lancamento(
         versao=tag.removeprefix("v"),
         pagina=str(dados.get("html_url") or ""),
         notas=str(dados.get("body") or ""),
-        instalador_do_windows=instalador,
+        instalador_do_windows=com_sufixo(SUFIXO_DO_WINDOWS),
         somas=arquivos.get(ARQUIVO_DAS_SOMAS),
+        appimage=com_sufixo(SUFIXO_DO_APPIMAGE),
     )
 
 
@@ -140,6 +166,7 @@ def lancamento_para_dict(lancamento: Lancamento) -> dict:
         "notas": lancamento.notas,
         "instalador_do_windows": arquivo(lancamento.instalador_do_windows),
         "somas": arquivo(lancamento.somas),
+        "appimage": arquivo(lancamento.appimage),
     }
 
 
@@ -160,6 +187,7 @@ def lancamento_de_dict(dados: dict) -> Lancamento | None:
             str(dados.get("notas") or ""),
             arquivo(dados.get("instalador_do_windows")),
             arquivo(dados.get("somas")),
+            arquivo(dados.get("appimage")),
         )
     except (KeyError, TypeError, ValueError):
         return None
@@ -191,13 +219,16 @@ def baixar_instalador(
     progresso: Callable[[float], None],
     cancelado: Callable[[], bool],
     pasta: Path | None = None,
+    modo: str = "windows",
 ) -> Path:
-    """Baixa o instalador do Windows da release para uma pasta temporária e confere o SHA-256 com o do
-    ``SHA256SUMS``. Levanta :class:`ErroDeAtualizacao` (sem o instalador, sem a soma, a soma diferente) e
+    """Baixa o arquivo que atualiza a instalação ``modo`` (o instalador do Windows ou o AppImage) para ``pasta`` (sem
+    ela, uma temporária) e confere o SHA-256 com o do ``SHA256SUMS``. Levanta :class:`ErroDeAtualizacao` (sem o instalador, sem a soma, a soma diferente) e
     ``InterruptedError`` se ``cancelado()``."""
-    instalador, somas = lancamento.instalador_do_windows, lancamento.somas
+    instalador, somas = lancamento.arquivo_para(modo), lancamento.somas
     if instalador is None or somas is None:
-        raise ErroDeAtualizacao("a versão nova não tem o instalador do Windows conferível; baixe-o pela página dela")
+        raise ErroDeAtualizacao(
+            "a versão nova não tem o arquivo desta instalação para conferir; baixe-o pela página dela"
+        )
     with urllib.request.urlopen(
         _pedido(somas.url, versao_local, "application/octet-stream"),  # noqa: S310
         timeout=PRAZO_DO_DOWNLOAD_S,
@@ -206,33 +237,46 @@ def baixar_instalador(
     if esperada is None:
         raise ErroDeAtualizacao(f"o {ARQUIVO_DAS_SOMAS} da versão nova não tem a soma do {instalador.nome}")
     pasta = Path(tempfile.mkdtemp(prefix="sh-analyzer-atualizacao-")) if pasta is None else Path(pasta)
-    destino = pasta / instalador.nome
+    # Na pasta do AppImage que está rodando, um nome que não é o de nenhum: o arquivo do usuário só muda na troca.
+    destino = pasta / (f".{instalador.nome}.baixando" if modo == "appimage" else instalador.nome)
+    try:
+        if _baixar(instalador, versao_local, destino, progresso, cancelado) != esperada:
+            raise ErroDeAtualizacao(
+                "o arquivo baixado não confere com a soma publicada (download corrompido?); tente de novo"
+            )
+    except BaseException:
+        destino.unlink(missing_ok=True)  # nem um pedaço fica para trás
+        raise
+    return destino
+
+
+def _baixar(
+    arquivo: Arquivo,
+    versao_local: str,
+    destino: Path,
+    progresso: Callable[[float], None],
+    cancelado: Callable[[], bool],
+) -> str:
+    """Baixa ``arquivo`` em ``destino`` e devolve o SHA-256 do que foi gravado."""
     resumo = hashlib.sha256()
     lidos = 0
     with (
         urllib.request.urlopen(
-            _pedido(instalador.url, versao_local, "application/octet-stream"),  # noqa: S310
+            _pedido(arquivo.url, versao_local, "application/octet-stream"),  # noqa: S310
             timeout=PRAZO_DO_DOWNLOAD_S,
         ) as resposta,
         destino.open("wb") as saida,
     ):
-        total = int(resposta.headers.get("Content-Length") or instalador.tamanho or 0)
+        total = int(resposta.headers.get("Content-Length") or arquivo.tamanho or 0)
         while bloco := resposta.read(BLOCO):
             if cancelado():
-                saida.close()
-                destino.unlink(missing_ok=True)
                 raise InterruptedError("download cancelado")
             saida.write(bloco)
             resumo.update(bloco)
             lidos += len(bloco)
             if total:
                 progresso(min(lidos / total, 1.0))
-    if resumo.hexdigest() != esperada:
-        destino.unlink(missing_ok=True)
-        raise ErroDeAtualizacao(
-            "o instalador baixado não confere com a soma publicada (download corrompido?); tente de novo"
-        )
-    return destino
+    return resumo.hexdigest()
 
 
 def comando_do_instalador(instalador: Path) -> list[str]:
@@ -247,6 +291,41 @@ def iniciar_instalador(instalador: Path) -> subprocess.Popen:
     return subprocess.Popen(
         comando_do_instalador(instalador),
         creationflags=bandeiras,
+        close_fds=True,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+
+
+def trocar_o_appimage(baixado: Path, atual: Path) -> Path:
+    """Põe o AppImage ``baixado`` (já conferido, na mesma pasta) no lugar do ``atual``, de uma vez: o arquivo do caminho de
+    sempre é o antigo inteiro ou o novo inteiro, e o que está rodando continua com o antigo (o disco o guarda até o
+    processo acabar). O nome fica o mesmo, que o atalho do menu aponta para ele. Devolve o caminho."""
+    baixado.chmod(0o755)
+    os.replace(baixado, atual)
+    return atual
+
+
+def _ambiente_de_fora(ambiente: Mapping[str, str]) -> dict[str, str]:
+    """O ambiente de antes do pacote, para abrir outra cópia: sem o que o AppImage e o PyInstaller puseram nele (apontam
+    para a montagem deste processo, que some quando ele acaba)."""
+    fora = {k: v for k, v in ambiente.items() if k not in VARIAVEIS_DO_APPIMAGE}
+    original = fora.pop("LD_LIBRARY_PATH_ORIG", None)
+    fora.pop("LD_LIBRARY_PATH", None)
+    if original:
+        fora["LD_LIBRARY_PATH"] = original
+    fora["PYINSTALLER_RESET_ENVIRONMENT"] = "1"  # a cópia nova não é uma filha desta
+    return fora
+
+
+def iniciar_o_appimage(baixado: Path, atual: Path) -> subprocess.Popen:
+    """Troca o AppImage e abre o novo, num processo que continua depois que este fecha."""
+    arquivo = trocar_o_appimage(baixado, atual)
+    return subprocess.Popen(
+        [str(arquivo)],
+        env=_ambiente_de_fora(os.environ),
+        start_new_session=True,
         close_fds=True,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,

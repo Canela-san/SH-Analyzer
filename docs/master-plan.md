@@ -1508,19 +1508,30 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   - O instalador direto continua na release.
   - A verificação de identidade (documento e selfie) é do dono.
 - **Pronto quando.** O aplicativo na loja; o guia com o link.
+- **Feito em 11/12/2026.** O pacote, e não a página: o `empacotamento/msix.py` monta o MSIX da pasta do PyInstaller, e a CI dos instaladores o
+  assina com um certificado dela, instala, abre, confere por dentro e remove. Instalado pela loja, o aplicativo deixa a
+  atualização com ela. O cadastro, a identidade e o envio são do dono: `empacotamento/LOJA.md` (e o `docs/privacy.md`, que a loja
+  pede).
 
 **DIS-02 — O winget** · P2 · P
 - **Como.** O manifesto no `microsoft/winget-pkgs` (gratuito), apontando para a release do GitHub, atualizado por um
   workflow a cada versão.
 - **Pronto quando.** `winget install SH-Analyzer` funciona.
+- **Feito em 11/12/2026.** O `empacotamento/winget.py` (conferido pelo esquema oficial 1.10.0) e o `winget.yml`: a cada release publicada, o
+  manifesto é validado e o aplicativo é instalado e removido pelo winget. O envio ao `winget-pkgs` pede o aceite do contrato da
+  Microsoft pelo dono.
 
 **DIS-03 — O Linux** · P3 · P
 - **Como.**
   - O apt e o AppImage já existem.
   - O AppImage ganha a informação de atualização (zsync, gratuita).
-  - O **Flathub** aceita licença não livre que permita redistribuir. Mas desde 05/2026 a política recusa envios e
-    aplicativos feitos com IA generativa: conferir as regras e o processo do projeto antes de qualquer esforço.
+  - O **Flathub** aceita licença não livre que permita redistribuir; as regras de origem do conteúdo mudaram em 05/2026 e em
+    10/2026 (ver o "Feito").
 - **Pronto quando.** O AppImage se atualiza sozinho.
+- **Feito em 11/12/2026.** O AppImage se atualiza sozinho: o **Atualizar agora** baixa o novo ao lado, confere a soma, troca um pelo outro de
+  uma vez quando o aplicativo fecha e o abre. Ele também leva a informação do zsync, para o AppImageUpdate e o Gear Lever. O
+  Flathub fica para o dono decidir: a regra de 10/2026 troca a recusa por uma declaração, e pede que o manifesto e o envio sejam
+  escritos por uma pessoa.
 
 **DIS-04 — O macOS** · P3 · P
 - **Como.**
@@ -1528,6 +1539,7 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   - O Homebrew desativou os casks que falham no Gatekeeper (o plano era 09/2026): também fora.
   - O `.dmg` continua, com o guia explicando o "Abrir mesmo assim" (Ajustes → Privacidade e Segurança).
 - **Pronto quando.** O guia com as fotos do passo a passo.
+- **Feito em 11/12/2026.** O guia e o README já explicam o **Abrir Mesmo Assim** em cada macOS. As fotos do passo a passo pedem um Mac.
 
 **DIS-05 — A assinatura gratuita no Windows, fora da loja** · registro da conclusão
 - A **SignPath Foundation** é gratuita, mas exige licença aprovada pela OSI e sem licenciamento comercial duplo. A

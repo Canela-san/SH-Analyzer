@@ -9,7 +9,8 @@
 #   openSUSE (empacotamento/testar_appimage.sh);
 # - Windows: o instalador do Inno Setup (empacotamento/sh-analyzer-gui.iss), instalado calado, aberto, instalado por
 #   cima (a atualização, que reabre o aplicativo) e desinstalado. O carregador do PyInstaller é compilado aqui (o
-#   pronto do pacote é o que mais dispara os antivírus);
+#   pronto do pacote é o que mais dispara os antivírus). Da mesma pasta, o MSIX da Microsoft Store
+#   (empacotamento/msix.py), instalado, aberto e removido; ele fica nos artefatos, e quem o envia à loja é o dono;
 # - macOS: o .app num .dmg de arrastar para Aplicativos, um para o Apple Silicon e um para o Intel, instalado como
 #   um usuário instala e aberto. Sem a conta paga da Apple, ele não é notarizado (o guia mostra o "Abrir Mesmo Assim").
 #
@@ -109,7 +110,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: appimage
-          path: ${{ runner.temp }}/appimage/*.AppImage
+          path: ${{ runner.temp }}/appimage/*.AppImage*
           if-no-files-found: error
           retention-days: 30
 
@@ -280,6 +281,35 @@ jobs:
           test ! -e "$pasta/sh-analyzer-gui.exe" && test ! -e "$atalho"
           echo "desinstalado, sem o atalho"
 
+      # O MSIX da Microsoft Store (DIS-01), sem assinatura (quem assina é a loja). Com a identidade do cadastro nas
+      # variáveis do repositório, ele sai pronto para o envio; sem elas, com a de teste (empacotamento/LOJA.md).
+      - name: O MSIX da loja
+        timeout-minutes: 20
+        env:
+          SH_LOJA_NOME: ${{ vars.SH_LOJA_NOME }}
+          SH_LOJA_EDITOR: ${{ vars.SH_LOJA_EDITOR }}
+          SH_LOJA_EDITOR_VISIVEL: ${{ vars.SH_LOJA_EDITOR_VISIVEL }}
+          PYTHONUTF8: "1"
+          MSYS2_ARG_CONV_EXCL: "*"
+        run: |
+          set -euo pipefail
+          sdk=$(ls -d "/c/Program Files (x86)/Windows Kits/10/bin/10."*/x64 | sort -V | tail -1)
+          test -f "$sdk/makeappx.exe" -a -f "$sdk/makepri.exe" -a -f "$sdk/signtool.exe"
+          versao=$(grep -m1 '^version' pyproject.toml | cut -d'"' -f2)
+          saida=$(cygpath -w "$RUNNER_TEMP/loja")
+          .venv-ci/empacotar-3.13/Scripts/python.exe empacotamento/msix.py \
+            "$(cygpath -w "$RUNNER_TEMP/sh-analyzer/dist/sh-analyzer-gui")" "$saida" \
+            --versao "$versao" --makeappx "$(cygpath -w "$sdk/makeappx.exe")"
+          powershell -NoProfile -ExecutionPolicy Bypass -File empacotamento/testar_msix.ps1 \
+            "$saida\\sh-analyzer-$versao-windows-x64.msix" "$(cygpath -w "$sdk")"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: loja
+          path: ${{ runner.temp }}/loja/*.msix
+          if-no-files-found: error
+          retention-days: 30
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: windows
@@ -411,7 +441,7 @@ jobs:
           mkdir instaladores
           cp artefatos/linux/* artefatos/windows/*.exe instaladores/
           if [[ $APPIMAGE_PASSOU == true ]]; then
-            cp artefatos/appimage/*.AppImage instaladores/
+            cp artefatos/appimage/*.AppImage* instaladores/   # e o .zsync, o índice da atualização em pedaços
           else
             echo "::warning::o AppImage não passou nos testes: fica fora da release"
           fi

@@ -34,6 +34,7 @@ PAGINAS = {  # o documento do repositório: a página do site
     "docs/software-architecture.md": "arquitetura.md",
     "docs/lab-procedure.md": "laboratorio.md",
     "docs/commercial-use.md": "uso-comercial.md",
+    "docs/privacy.md": "privacidade.md",
     "CHANGELOG.md": "versoes.md",
     "CONTRIBUTING.md": "contribuir.md",
 }

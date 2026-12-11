@@ -1,0 +1,85 @@
+# O winget (DIS-02): a cada release publicada, o manifesto dela (empacotamento/winget.py), validado pelo próprio winget e
+# instalado por ele a partir da release de verdade: o download, a soma, a instalação calada, a lista dos programas e a
+# remoção. O manifesto fica nos artefatos; quem o envia ao microsoft/winget-pkgs é o dono (empacotamento/LOJA.md).
+#
+# Roda à mão também (o botão "Run workflow"), com uma versão já publicada.
+name: winget
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      versao:
+        description: "A versão publicada (1.4.3)"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  manifesto:
+    name: o manifesto, validado e instalado
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: O manifesto
+        id: manifesto
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PEDIDA: ${{ inputs.versao || github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          versao=${PEDIDA#v}
+          gh release download "v$versao" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --dir somas
+          soma=$(awk -v nome="sh-analyzer-v$versao-windows-x64.exe" '{ sub(/^\*/, "", $2) } $2 == nome { print $1 }' somas/SHA256SUMS)
+          data=$(gh release view "v$versao" --repo "$GITHUB_REPOSITORY" --json publishedAt --jq '.publishedAt[:10]')
+          python empacotamento/winget.py manifesto --versao "$versao" --sha256 "$soma" --data "$data"
+          echo "pasta=manifesto/manifests/c/Canela-san/SH-Analyzer/$versao" >> "$GITHUB_OUTPUT"
+          echo "versao=$versao" >> "$GITHUB_OUTPUT"
+
+      # O winget numa máquina de servidor: o módulo da Microsoft o instala ou conserta.
+      - name: O winget
+        shell: pwsh
+        run: |
+          if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+            Install-PackageProvider -Name NuGet -Force | Out-Null
+            Install-Module Microsoft.WinGet.Client -Force -Repository PSGallery
+            Repair-WinGetPackageManager -AllUsers
+          }
+          winget --version
+          winget settings --enable LocalManifestFiles
+
+      - name: Validar
+        shell: pwsh
+        run: |
+          winget validate --manifest "${{ steps.manifesto.outputs.pasta }}" --disable-interactivity
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Instalar e remover
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          winget install --manifest "${{ steps.manifesto.outputs.pasta }}" --silent --accept-package-agreements `
+            --accept-source-agreements --disable-interactivity
+          if ($LASTEXITCODE -ne 0) { throw "o winget install saiu com $LASTEXITCODE" }
+          $exe = "$env:LOCALAPPDATA\Programs\SH-Analyzer\sh-analyzer-gui.exe"
+          if (-not (Test-Path $exe)) { throw "o aplicativo não está em $exe" }
+          $saida = & cmd /c "`"$exe`" --versao 2>&1"
+          Write-Output $saida
+          if ("$saida" -notmatch [regex]::Escape("${{ steps.manifesto.outputs.versao }}")) { throw "a versão não é a da release" }
+          # O código do produto do manifesto tem de ser o que o Windows lista: é por ele que o winget atualiza e remove.
+          winget uninstall --product-code "{CE39F86A-61D4-48AD-92F5-456A0D44150E}_is1" --silent --disable-interactivity
+          if ($LASTEXITCODE -ne 0) { throw "o winget uninstall saiu com $LASTEXITCODE" }
+          foreach ($i in 1..60) { if (-not (Test-Path $exe)) { break }; Start-Sleep 2 }
+          if (Test-Path $exe) { throw "o aplicativo ficou instalado" }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: winget-${{ steps.manifesto.outputs.versao }}
+          path: manifesto
+          if-no-files-found: error
+          retention-days: 90

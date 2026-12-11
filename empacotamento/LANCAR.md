@@ -19,7 +19,7 @@ que fica com quem lança.
    git push origin v1.1.0
    ```
 
-5. **O rascunho da release:** a CI o cria com o `.deb`, o `.tar.gz`, o `.exe`, o AppImage, os `.dmg`, o SBOM
+5. **O rascunho da release:** a CI o cria com o `.deb`, o `.tar.gz`, o `.exe`, o AppImage (e o `.zsync` dele), os `.dmg`, o SBOM
    (`sh-analyzer-vX.Y.Z.cdx.json`, CycloneDX: `empacotamento/sbom.sh`) e o `SHA256SUMS`, e guarda no GitHub o atestado
    de procedência de cada arquivo (`actions/attest-build-provenance`). O AppImage e os `.dmg` só entram se passaram
    nos testes deles: confira se estão lá (senão, o log do job diz por quê; repetir só
@@ -30,4 +30,6 @@ que fica com quem lança.
    `.exe` publicado em <https://www.microsoft.com/wdsi/filesubmission>, como **Software developer**, marcando
    "Incorrectly detected as malware/malicious" (mesmo sem acusação ainda: a análise prévia evita o aviso para os
    outros). A resposta chega por e-mail em alguns dias.
-7. **Conferir de fora:** o `apt upgrade` num Ubuntu com a versão anterior, e o aviso de versão nova no Windows.
+7. **A loja e o winget:** o `.msix` (o artefato `loja` dos Instaladores) e o manifesto do winget (o artefato do workflow
+   **winget**, que roda ao publicar) vão no nome do dono do projeto: `empacotamento/LOJA.md`.
+8. **Conferir de fora:** o `apt upgrade` num Ubuntu com a versão anterior, e o aviso de versão nova no Windows e no AppImage.

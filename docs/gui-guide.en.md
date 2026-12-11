@@ -902,14 +902,17 @@ packages, each with its limit (going over it deletes the least used; what is ope
 Both are also in the command palette (Ctrl+K).
 
 **Updates:** on opening (at most once a day), the application asks GitHub for the latest published version. Only that
-goes in the query, nothing of yours. With a new version, a notice in the top corner shows the version and **What's
-new** and offers:
+goes in the query, nothing of yours ([privacy](https://github.com/Canela-san/SH-Analyzer/blob/main/docs/privacy.md#privacy)).
+With a new version, a notice in the top corner shows the version and **What's new** and offers:
 
-- **on Windows**, **Update now**: downloads the installer, checks the SHA-256 sum published with it, closes the
-  application (offering to save the project) and opens it again already updated;
+- **on Windows and in the AppImage**, **Update now**: downloads the new version, checks the SHA-256 sum published with
+  it, closes the application (offering to save the project) and opens it again already updated. The new AppImage takes the
+  place of the old one, under the same file name, and the menu shortcut still works;
 - **on Linux installed through apt**, nothing to do here: the new version arrives through the system's Software
   Updater (or `sudo apt upgrade`);
-- **in the `.tar.gz` folder, in the AppImage and on macOS**, **Download**, which opens the version's page.
+- **installed from the Microsoft Store**, nothing to do here: the store updates it;
+- **in the `.tar.gz` folder and on macOS** (and in an AppImage kept in a folder you cannot write to), **Download**,
+  which opens the version's page.
 
 Once the notice is closed, a **yellow button with the new version** stays in the top bar, next to the notebook, until
 it is installed (also on the next openings); clicking it shows the notice again. **Skip this version** removes it.

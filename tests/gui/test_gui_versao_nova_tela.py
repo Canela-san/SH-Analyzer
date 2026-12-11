@@ -51,6 +51,10 @@ def test_o_cartao_em_cada_instalacao(qt, qtbot):
     assert "sem rede" in cartao.texto.text() and cartao.agir.isEnabled() and not cartao.barra.isVisible()
     cartao.mostrar(LANCAMENTO, "0.9.0", "apt")
     assert not cartao.agir.isVisible() and "Atualizador de Programas" in cartao.texto.text()
+    cartao.mostrar(LANCAMENTO, "0.9.0", "loja")
+    assert not cartao.agir.isVisible() and "Microsoft Store" in cartao.texto.text()
+    cartao.mostrar(LANCAMENTO, "0.9.0", "appimage")
+    assert cartao.agir.isVisible() and cartao.agir.text() == "Atualizar agora"
     cartao.mostrar(LANCAMENTO, "0.9.0", "pasta")
     cartao.agir.click()
     cartao.novidades.click()
@@ -119,6 +123,37 @@ def test_a_janela_avisa_pula_e_atualiza(janela, qtbot, monkeypatch, tmp_path):
     janela.versao_nova.agir.click()
     qtbot.waitUntil(lambda: rodados == [baixado])
     assert not janela.isVisible()
+
+
+def test_no_appimage_a_versao_nova_toma_o_lugar_da_antiga(janela, qtbot, monkeypatch, tmp_path):
+    arquivo = tmp_path / "SH-Analyzer.AppImage"
+    arquivo.write_bytes(b"antigo")
+    monkeypatch.setenv("APPIMAGE", str(arquivo))
+    janela.modo_de_instalacao = "appimage"
+    monkeypatch.setattr(vn, "consultar", lambda local, *a, **k: LANCAMENTO)
+    pedidos, trocados = [], []
+
+    def baixar(_lancamento, _local, _progresso, _cancelado, pasta, modo):
+        pedidos.append((pasta, modo))
+        return tmp_path / ".novo"
+
+    monkeypatch.setattr(vn, "baixar_instalador", baixar)
+    monkeypatch.setattr(vn, "iniciar_o_appimage", lambda *a: trocados.append(a))
+    janela.consultar_versao_nova(forcar=True)
+    qtbot.waitUntil(lambda: janela.versao_nova.isVisible())
+    janela.versao_nova.agir.click()
+    qtbot.waitUntil(lambda: bool(trocados))
+    assert pedidos == [(tmp_path, "appimage")] and trocados == [(tmp_path / ".novo", arquivo)]
+    assert not janela.isVisible()
+
+
+def test_uma_troca_que_falha_nao_impede_de_fechar(janela, monkeypatch, tmp_path):
+    def falhar(*_a):
+        raise PermissionError("sem permissão")
+
+    monkeypatch.setattr(vn, "iniciar_instalador", falhar)
+    janela.modo_de_instalacao, janela.instalador_ao_fechar = "windows", tmp_path / "x.exe"
+    assert janela.close() and not janela.isVisible()
 
 
 def test_o_botao_amarelo_fica_enquanto_houver_versao_nova(janela, qtbot, monkeypatch):

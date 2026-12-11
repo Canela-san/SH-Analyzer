@@ -4,7 +4,10 @@ distribuições sem o ``.deb`` (Fedora, Arch, openSUSE), montado da mesma pasta 
 - **a AppDir:** a pasta do aplicativo em ``usr/lib/sh-analyzer``, o ``AppRun`` que a chama, o ``.desktop`` do
   atalho (``sh_analyzer_gui.atalho``) e o ícone da marca na raiz (o ``appimagetool`` pede os dois ali);
 - **o arquivo:** o ``appimagetool`` junta a AppDir num squashfs atrás do runtime estático (que roda sem a libfuse2 do
-  sistema; sem FUSE nenhum, ``APPIMAGE_EXTRACT_AND_RUN=1``).
+  sistema; sem FUSE nenhum, ``APPIMAGE_EXTRACT_AND_RUN=1``);
+- **a atualização:** o arquivo leva, por dentro, onde está a versão nova (:data:`ATUALIZACAO`), e ao lado dele sai o
+  ``.zsync``: o AppImageUpdate, o Gear Lever e o AppImageLauncher baixam só os pedaços que mudaram. O próprio aplicativo
+  também se atualiza, sem nenhum deles (``servicos/versao_nova.py``).
 
 O aplicativo, de dentro de um AppImage, usa o caminho do arquivo (``$APPIMAGE``) para reabrir e para o atalho
 (``atalho.executavel_do_pacote``). A CI dos instaladores o abre em contêineres limpos do Fedora, do Arch e do
@@ -30,6 +33,8 @@ from sh_analyzer_gui import atalho  # noqa: E402
 
 EXECUTAVEL = "sh-analyzer-gui"
 PASTA_NA_APPDIR = Path("usr/lib/sh-analyzer")
+ATUALIZACAO = "gh-releases-zsync|Canela-san|SH-Analyzer|latest|sh-analyzer-*-linux-x86_64.AppImage.zsync"
+"""A informação de atualização do AppImage (a especificação dele): o ``.zsync`` da última release no GitHub."""
 APPRUN = f"""#!/bin/sh
 # O runtime do AppImage monta a AppDir e roda este: o aplicativo na pasta dele (o PyInstaller acha o resto pelo
 # caminho de verdade do executável).
@@ -56,7 +61,7 @@ def montar(pasta_do_app: Path, appdir: Path) -> None:
 
 
 def construir(pasta_do_app: Path, saida: Path, appimagetool: Path, versao: str) -> Path:
-    """Grava ``saida/sh-analyzer-<versão>-linux-x86_64.AppImage`` e devolve o caminho."""
+    """Grava ``saida/sh-analyzer-<versão>-linux-x86_64.AppImage`` e o ``.zsync`` dele, e devolve o caminho."""
     saida.mkdir(parents=True, exist_ok=True)
     destino = saida / f"sh-analyzer-{versao}-linux-x86_64.AppImage"
     with tempfile.TemporaryDirectory(prefix="appdir-", dir=saida) as temporaria:
@@ -65,8 +70,12 @@ def construir(pasta_do_app: Path, saida: Path, appimagetool: Path, versao: str) 
         # O appimagetool é ele mesmo um AppImage: na CI (sem FUSE), extraído e rodado. Sem o AppStream: o metainfo
         # vai no .deb, e a validação dele aqui só atrasaria.
         ambiente = {**os.environ, "ARCH": "x86_64", "VERSION": versao, "APPIMAGE_EXTRACT_AND_RUN": "1"}
-        subprocess.run([str(appimagetool), "--no-appstream", str(appdir), str(destino)], check=True, env=ambiente)
+        # O appimagetool grava o .zsync na pasta de onde é chamado.
+        comando = [str(appimagetool.resolve()), "--no-appstream", "--updateinformation", ATUALIZACAO]
+        subprocess.run([*comando, str(appdir), str(destino)], check=True, env=ambiente, cwd=saida)
     destino.chmod(0o755)
+    if not destino.with_name(f"{destino.name}.zsync").is_file():
+        raise SystemExit(f"o appimagetool não gravou o {destino.name}.zsync (sem o zsyncmake?)")
     return destino
 
 

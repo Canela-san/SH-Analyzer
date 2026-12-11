@@ -7,12 +7,14 @@ from __future__ import annotations
 
 import ast
 import ctypes
+import fnmatch
 import importlib.util
 import shutil
 import struct
 import subprocess
 import sys
 from pathlib import Path
+from xml.etree import ElementTree
 
 import pytest
 
@@ -152,6 +154,104 @@ def test_a_appdir_do_appimage(tmp_path):
     assert (appdir / "sh-analyzer.svg").read_bytes().lstrip().startswith(b"<")
     with pytest.raises(SystemExit):
         appimage.montar(tmp_path / "vazia", tmp_path / "outra")
+
+
+def test_o_appimage_leva_onde_esta_a_versao_nova(tmp_path):
+    """O ``appimagetool`` recebe a informação de atualização e grava o ``.zsync`` ao lado do arquivo; sem ele, a construção
+    para (o AppImage sairia sem a atualização em pedaços, calado)."""
+    import appimage
+    from sh_analyzer_gui.servicos import versao_nova
+
+    app = tmp_path / "app"
+    app.mkdir()
+    (app / appimage.EXECUTAVEL).write_text("#!/bin/sh\n")
+    ferramenta = tmp_path / "appimagetool"
+    ferramenta.write_text(
+        "#!/bin/sh\n"
+        f'echo "$@" > {tmp_path}/argumentos\n'
+        'for destino; do :; done\necho x > "$destino"\n[ -n "$SEM_ZSYNC" ] || echo z > "$(basename "$destino").zsync"\n'
+    )
+    ferramenta.chmod(0o755)
+    saida = tmp_path / "saida"
+    arquivo = appimage.construir(app, saida, ferramenta, "v1.4.3")
+    assert {p.name for p in saida.iterdir()} == {arquivo.name, f"{arquivo.name}.zsync"}
+    assert f"--updateinformation {appimage.ATUALIZACAO} " in (tmp_path / "argumentos").read_text()
+    # Os dois caminhos da atualização procuram na release o nome que este grava.
+    _, dono, projeto, _, modelo = appimage.ATUALIZACAO.split("|")
+    assert fnmatch.fnmatch(f"{arquivo.name}.zsync", modelo) and f"{dono}/{projeto}" == versao_nova.PROJETO
+    assert arquivo.name.endswith(versao_nova.SUFIXO_DO_APPIMAGE)
+
+
+def test_o_manifesto_da_loja(tmp_path, monkeypatch):
+    import msix
+
+    texto = msix.manifesto("1.4.3", msix.Identidade("A.B", 'CN="X & Y"', "X & Y <z>"))
+    raiz = ElementTree.fromstring(texto)
+    ns = {"a": "http://schemas.microsoft.com/appx/manifest/foundation/windows10"}
+    identidade = raiz.find("a:Identity", ns)
+    assert identidade.get("Publisher") == 'CN="X & Y"' and identidade.get("Version") == "1.4.3.0"
+    assert raiz.findtext("a:Properties/a:PublisherDisplayName", namespaces=ns) == "X & Y <z>"
+    assert raiz.findtext("a:Properties/a:Logo", namespaces=ns) == "Assets\\StoreLogo.png"
+    assert raiz.find("a:Applications/a:Application", ns).get("Executable") == msix.EXECUTAVEL
+    assert ".shproj" in "".join(raiz.itertext()) and "runFullTrust" in texto
+    nomes = msix.nomes_dos_icones()
+    assert {f"{n}.png" for n in msix.ICONES} <= set(nomes) and nomes["Square44x44Logo.scale-200.png"] == 88
+    for versao in ("1.4", "1.4.3-rc1", "abc"):
+        with pytest.raises(SystemExit):
+            msix.versao_de_quatro(versao)
+    # A identidade do cadastro vem inteira, ou não vem.
+    for nome in ("SH_LOJA_NOME", "SH_LOJA_EDITOR", "SH_LOJA_EDITOR_VISIVEL"):
+        monkeypatch.delenv(nome, raising=False)
+    assert msix.Identidade.do_ambiente() == msix.Identidade()
+    monkeypatch.setenv("SH_LOJA_NOME", "123.SH-Analyzer")
+    with pytest.raises(SystemExit, match="três variáveis"):
+        msix.Identidade.do_ambiente()
+
+
+def test_a_pasta_do_pacote_da_loja(tmp_path, request):
+    pytest.importorskip("PySide6.QtSvg")
+    pytest.importorskip("pytestqt")
+    request.getfixturevalue("qapp")
+    import msix
+
+    app = tmp_path / "app"
+    (app / "_internal").mkdir(parents=True)
+    (app / msix.EXECUTAVEL).write_bytes(b"MZ")
+    pacote = msix.montar(app, tmp_path / "pacote", "1.4.3", msix.Identidade())
+    assert (pacote / msix.EXECUTAVEL).is_file() and (pacote / "AppxManifest.xml").is_file()
+    for nome, lado in msix.nomes_dos_icones().items():
+        largura, altura = struct.unpack(">II", (pacote / "Assets" / nome).read_bytes()[16:24])
+        assert (largura, altura) == (lado, lado), nome
+    with pytest.raises(SystemExit):
+        msix.montar(tmp_path / "vazia", tmp_path / "outro", "1.4.3", msix.Identidade())
+
+
+def test_o_manifesto_do_winget(tmp_path):
+    import json
+    from datetime import date
+
+    import winget
+    from sh_analyzer_gui.servicos import versao_nova
+
+    def ler(texto):  # cada campo é um JSON numa linha
+        pares = (linha.split(": ", 1) for linha in texto.splitlines() if linha and not linha.startswith("#"))
+        return {campo: json.loads(valor) for campo, valor in pares}
+
+    arquivos = {n: ler(t) for n, t in winget.manifestos("1.4.3", "ab" * 32, date(2026, 12, 11)).items()}
+    assert {d["ManifestType"] for d in arquivos.values()} == {"version", "installer", "defaultLocale", "locale"}
+    assert {d["PackageVersion"] for d in arquivos.values()} == {"1.4.3"}
+    instalador = arquivos[f"{winget.ID}.installer.yaml"]
+    (arquivo,) = instalador["Installers"]
+    assert arquivo["InstallerUrl"].endswith(versao_nova.SUFIXO_DO_WINDOWS) and arquivo["InstallerSha256"] == "AB" * 32
+    # O código do produto é o AppId do instalador: é por ele que o winget acha o que está instalado.
+    iss = (RAIZ / "empacotamento" / "sh-analyzer-gui.iss").read_text(encoding="utf-8")
+    assert f"AppId={{{instalador['ProductCode'].removesuffix('_is1')}" in iss
+    for dados in arquivos.values():  # os limites do esquema
+        assert len(dados.get("ShortDescription", "")) <= 256 and len(dados.get("Tags", [])) <= 16
+    assert winget.main([str(tmp_path), "--versao", "1.4.3", "--sha256", "ab" * 32]) == 0
+    assert len(list((tmp_path / "manifests/c/Canela-san/SH-Analyzer/1.4.3").iterdir())) == 4
+    with pytest.raises(SystemExit):
+        winget.manifestos("1.4.3", "abc", date(2026, 12, 11))
 
 
 def test_dentro_do_appimage_o_comando_e_o_arquivo(tmp_path, monkeypatch):

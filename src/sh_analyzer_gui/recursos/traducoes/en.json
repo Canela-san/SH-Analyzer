@@ -2599,6 +2599,7 @@
  "Visão geral": "Overview",
  "Visível": "Visible",
  "Você já tem a versão mais nova ({0}).": "You already have the newest version ({0}).",
+ "Você tem a {0}. A versão nova chega pela Microsoft Store.": "You have {0}. The new version arrives through the Microsoft Store.",
  "Você tem a {0}. A versão nova chega pelo Atualizador de Programas do sistema (ou com <code>sudo apt upgrade</code> num terminal).": "You have {0}. The new version arrives through the system's Software Updater (or with <code>sudo apt upgrade</code> in a terminal).",
  "Você tem a {0}. Atualizar baixa a versão nova, fecha o SH-Analyzer (oferecendo salvar o projeto) e o abre de novo já atualizado.": "You have {0}. Updating downloads the new version, closes SH-Analyzer (offering to save the project) and opens it again already updated.",
  "Você tem a {0}. Baixe a versão nova pela página dela.": "You have {0}. Download the new version from its page.",

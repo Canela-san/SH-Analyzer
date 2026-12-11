@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 
 from shiboken6 import isValid
 
-from .. import preferencias
+from .. import atalho, preferencias
 from ..componentes.toast import Toast
 from ..dados.piramide import Cancelado
 from ..servicos import versao_nova
@@ -109,18 +109,20 @@ class VersaoNovaDaJanela:
         self.versao_nova.raise_()
 
     def _atualizar_o_aplicativo(self: JanelaPrincipal) -> None:
-        """O Atualizar agora (só no Windows): baixa e confere o instalador numa tarefa do painel; no fim, fecha a
-        janela (que oferece salvar o projeto) e o instalador roda no closeEvent."""
+        """O Atualizar agora (no Windows e no AppImage): baixa e confere a versão nova numa tarefa do painel; no fim, fecha
+        a janela (que oferece salvar o projeto) e a versão nova entra no closeEvent."""
         if self.instalador_ao_fechar is not None:  # já baixado; o fechar tinha sido cancelado
             self._fechar_para_instalar()
             return
         lancamento, local = self.versao_nova.lancamento, self._versao_local()
         if lancamento is None:
             return
+        modo = self.modo_de_instalacao
+        pasta = Path(atalho.executavel_do_pacote()).parent if modo == "appimage" else None
 
         def baixar(progresso, cancelado):
             try:
-                return versao_nova.baixar_instalador(lancamento, local, progresso, cancelado)
+                return versao_nova.baixar_instalador(lancamento, local, progresso, cancelado, pasta, modo)
             except InterruptedError:
                 raise Cancelado from None
             except (versao_nova.ErroDeAtualizacao, OSError, ValueError) as erro:
@@ -147,6 +149,20 @@ class VersaoNovaDaJanela:
             return
         self.instalador_ao_fechar = tarefa.resultado
         self._fechar_para_instalar()
+
+    def instalar_a_versao_baixada(self: JanelaPrincipal) -> None:
+        """A atualização pedida no aviso, com a janela já fechando: no Windows, o instalador calado fecha o que restar e
+        reabre o aplicativo; no AppImage, o arquivo novo toma o lugar do antigo e abre."""
+        assert self.instalador_ao_fechar is not None
+        try:
+            if self.modo_de_instalacao == "appimage":
+                versao_nova.iniciar_o_appimage(self.instalador_ao_fechar, Path(atalho.executavel_do_pacote()))
+            else:
+                versao_nova.iniciar_instalador(self.instalador_ao_fechar)
+        except (
+            OSError
+        ):  # a janela já está fechando: a versão de antes continua inteira, e o aviso volta na próxima abertura
+            log.exception("a versão baixada não foi instalada: %s", self.instalador_ao_fechar)
 
     def _fechar_para_instalar(self: JanelaPrincipal) -> None:
         if not self.close():  # o usuário cancelou (o projeto não salvo)

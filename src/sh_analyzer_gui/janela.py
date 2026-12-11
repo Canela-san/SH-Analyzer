@@ -365,8 +365,7 @@ class JanelaPrincipal(
         self.conexao_da_placa.encerrar()  # a conexão fechada (e a pasta do simulador apagada) antes do laço parar
         self.placa.encerrar()  # nem a thread do laço da placa
         if self.instalador_ao_fechar is not None:
-            # A atualização pedida no aviso: o instalador calado fecha o que restar e reabre o aplicativo.
-            versao_nova.iniciar_instalador(self.instalador_ao_fechar)
+            self.instalar_a_versao_baixada()
         super().closeEvent(evento)
 
     # ------------------------------------------------------------------ o aviso de versão nova

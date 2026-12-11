@@ -874,14 +874,17 @@ apaga os menos usados; o que está aberto fica) e o "Limpar".
 Os dois também estão na paleta de comandos (Ctrl+K).
 
 **As atualizações:** ao abrir (no máximo uma vez por dia), o aplicativo pergunta ao GitHub qual é a última versão
-publicada. Só isso vai na consulta, nada seu. Com uma versão nova, um aviso no canto de cima mostra a versão e as
-**Novidades** e oferece:
+publicada. Só isso vai na consulta, nada seu ([a privacidade](https://github.com/Canela-san/SH-Analyzer/blob/main/docs/privacy.md)).
+Com uma versão nova, um aviso no canto de cima mostra a versão e as **Novidades** e oferece:
 
-- **no Windows**, o **Atualizar agora**: baixa o instalador, confere a soma SHA-256 publicada com ele, fecha o
-  aplicativo (oferecendo salvar o projeto) e o abre de novo já atualizado;
+- **no Windows e no AppImage**, o **Atualizar agora**: baixa a versão nova, confere a soma SHA-256 publicada com ela,
+  fecha o aplicativo (oferecendo salvar o projeto) e o abre de novo já atualizado. O AppImage novo toma o lugar do antigo,
+  com o mesmo nome de arquivo, e o atalho do menu continua valendo;
 - **no Linux instalado pelo apt**, nada a fazer aqui: a versão nova chega pelo Atualizador de Programas do sistema (ou
   `sudo apt upgrade`);
-- **na pasta do `.tar.gz`, no AppImage e no macOS**, o **Baixar**, que abre a página da versão.
+- **instalado pela Microsoft Store**, nada a fazer aqui: quem atualiza é a loja;
+- **na pasta do `.tar.gz` e no macOS** (e num AppImage guardado numa pasta em que você não escreve), o **Baixar**, que abre
+  a página da versão.
 
 Fechado o aviso, um **botão amarelo com a versão nova** fica na barra de cima, ao lado do caderno, enquanto ela não
 for instalada (também nas aberturas seguintes); o clique mostra o aviso de novo. O **Pular esta versão** o tira.

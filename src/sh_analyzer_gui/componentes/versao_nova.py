@@ -3,9 +3,9 @@
 O cartão mora no canto de cima à direita da área central, por cima das vistas, e não bloqueia nada. Ele diz qual é a
 versão nova e a instalada e oferece o que cabe à instalação (:func:`servicos.versao_nova.como_foi_instalado`):
 
-- ``windows``: **Atualizar agora** (baixa com a barra de progresso; no fim, a janela fecha, oferecendo salvar o
-  projeto, e o instalador calado reabre o aplicativo atualizado);
-- ``apt``: o texto de que a versão chega pelo Atualizador de Programas do sistema;
+- ``windows`` e ``appimage``: **Atualizar agora** (baixa com a barra de progresso; no fim, a janela fecha, oferecendo
+  salvar o projeto, e o aplicativo volta aberto já atualizado);
+- ``apt`` e ``loja``: o texto de que a versão chega pelo Atualizador de Programas do sistema ou pela Microsoft Store;
 - ``pasta``: **Baixar**, que abre a página da release.
 
 E sempre **Novidades** (a página da release), **Pular esta versão** (não avisa mais desta) e **Fechar** (avisa de novo
@@ -24,10 +24,14 @@ from ..tema.elevacao import Sombra
 from .basicos import Botao
 
 MARGEM = 16
+SE_ATUALIZAM = ("windows", "appimage")
+"""As instalações em que o próprio aplicativo baixa e instala a versão nova."""
+CHEGAM_POR_FORA = ("apt", "loja")
+"""As em que o sistema (ou a loja) instala a versão nova: o aviso só diz isso."""
 
 
 class CartaoDeVersaoNova(QFrame):
-    """``atualizarPedido`` (o Atualizar agora, só no Windows) e ``pularPedido`` (o Pular esta versão) vão para a
+    """``atualizarPedido`` (o Atualizar agora) e ``pularPedido`` (o Pular esta versão) vão para a
     janela; ``abrir_url`` abre a página da release (o ``QDesktopServices``; os testes passam outro)."""
 
     atualizarPedido = Signal()
@@ -99,7 +103,7 @@ class CartaoDeVersaoNova(QFrame):
         """Mostra a versão nova; ``modo`` é o de :func:`servicos.versao_nova.como_foi_instalado`."""
         self.lancamento, self.modo = lancamento, modo
         self.titulo.setText(self.tr("<b>SH-Analyzer {0} disponível</b>").format(lancamento.versao))
-        if modo == "windows":
+        if modo in SE_ATUALIZAM:
             texto = self.tr(
                 "Você tem a {0}. Atualizar baixa a versão nova, fecha o SH-Analyzer (oferecendo salvar o "
                 "projeto) e o abre de novo já atualizado."
@@ -110,11 +114,13 @@ class CartaoDeVersaoNova(QFrame):
                 "Você tem a {0}. A versão nova chega pelo Atualizador de Programas do sistema (ou com "
                 "<code>sudo apt upgrade</code> num terminal)."
             )
+        elif modo == "loja":
+            texto = self.tr("Você tem a {0}. A versão nova chega pela Microsoft Store.")
         else:
             texto = self.tr("Você tem a {0}. Baixe a versão nova pela página dela.")
             self.agir.setText(self.tr("Baixar"))
         self.texto.setText(texto.format(versao_local))
-        self.agir.setVisible(modo != "apt")
+        self.agir.setVisible(modo not in CHEGAM_POR_FORA)
         self.agir.setEnabled(True)
         self.pular.setEnabled(True)
         self.barra.hide()
@@ -124,7 +130,7 @@ class CartaoDeVersaoNova(QFrame):
         self.raise_()
 
     def baixando(self, fracao: float) -> None:
-        """O download em andamento (só no Windows)."""
+        """O download em andamento."""
         self.agir.setEnabled(False)
         self.pular.setEnabled(False)
         self.agir.setText(self.tr("Baixando…"))
@@ -156,7 +162,7 @@ class CartaoDeVersaoNova(QFrame):
             self.abrir_url(QUrl(self.lancamento.pagina))
 
     def _agir(self) -> None:
-        if self.modo == "windows":
+        if self.modo in SE_ATUALIZAM:
             self.atualizarPedido.emit()
         else:
             self._abrir_pagina()

@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -56,6 +58,7 @@ def github():
 
 
 INSTALADOR = b"MZ" + bytes(range(256)) * 4000  # ~1 MB: vários blocos do download
+APPIMAGE = b"\x7fELF" + bytes(range(255, -1, -1)) * 2000
 
 
 def publicar(github, *, tag="v0.10", soma=None, draft=False):
@@ -63,7 +66,12 @@ def publicar(github, *, tag="v0.10", soma=None, draft=False):
     nome = f"sh-analyzer-{tag}-windows-x64.exe"
     soma = soma or hashlib.sha256(INSTALADOR).hexdigest()
     github.rotas[f"/download/{nome}"] = INSTALADOR
-    github.rotas["/download/SHA256SUMS"] = (f"{soma}  {nome}\n{'0' * 64}  sh-analyzer_0.10.0_amd64.deb\n").encode()
+    appimage = f"sh-analyzer-{tag}-linux-x86_64.AppImage"
+    github.rotas[f"/download/{appimage}"] = APPIMAGE
+    github.rotas["/download/SHA256SUMS"] = (
+        f"{soma}  {nome}\n{'0' * 64}  sh-analyzer_0.10.0_amd64.deb\n"
+        f"{hashlib.sha256(APPIMAGE).hexdigest()}  {appimage}\n"
+    ).encode()
     github.rotas["/api/latest"] = json.dumps(
         {
             "tag_name": tag,
@@ -73,6 +81,8 @@ def publicar(github, *, tag="v0.10", soma=None, draft=False):
             "body": "As novidades.",
             "assets": [
                 {"name": nome, "browser_download_url": f"{github.url}/download/{nome}", "size": len(INSTALADOR)},
+                {"name": f"{appimage}.zsync", "browser_download_url": f"{github.url}/download/z", "size": 1},
+                {"name": appimage, "browser_download_url": f"{github.url}/download/{appimage}", "size": len(APPIMAGE)},
                 {"name": "SHA256SUMS", "browser_download_url": f"{github.url}/download/SHA256SUMS", "size": 1},
             ],
         }
@@ -110,6 +120,22 @@ def test_como_foi_instalado(tmp_path):
     )
 
 
+def test_a_loja_e_o_appimage(tmp_path):
+    na_loja = tmp_path / "Program Files" / "windowsapps" / "SH-Analyzer_1.4.3.0_x64__abc" / "sh-analyzer-gui.exe"
+    assert vn.como_foi_instalado(congelado=True, plataforma="win32", executavel=na_loja) == "loja"
+    arquivo = tmp_path / "SH-Analyzer.AppImage"
+    montado = dict(congelado=True, plataforma="linux", executavel=tmp_path / "montagem" / "sh-analyzer-gui")
+    assert vn.como_foi_instalado(**montado, appimage=str(arquivo)) == "pasta"  # o arquivo sumiu
+    arquivo.write_bytes(b"antigo")
+    assert vn.como_foi_instalado(**montado, appimage=str(arquivo)) == "appimage"
+    if hasattr(os, "geteuid") and os.geteuid() != 0:
+        tmp_path.chmod(0o500)  # numa pasta em que o usuário não escreve, a versão nova vem de quem a pôs lá
+        try:
+            assert vn.como_foi_instalado(**montado, appimage=str(arquivo)) == "pasta"
+        finally:
+            tmp_path.chmod(0o700)
+
+
 def test_a_consulta(github):
     url = publicar(github)
     lancamento = vn.consultar("0.9.0", url)
@@ -130,6 +156,50 @@ def test_o_download_conferido(github, tmp_path):
     instalador = vn.baixar_instalador(lancamento, "0.9.0", fracoes.append, lambda: False, tmp_path)
     assert instalador.read_bytes() == INSTALADOR
     assert fracoes[-1] == 1.0 and fracoes == sorted(fracoes) and len(fracoes) > 2
+
+
+def test_o_appimage_se_troca(github, tmp_path):
+    lancamento = vn.consultar("0.9.0", publicar(github))
+    atual = tmp_path / lancamento.appimage.nome  # até com o nome do novo, o que está rodando só muda na troca
+    atual.write_bytes(b"antigo")
+    rodando = atual.open("rb")
+    baixado = vn.baixar_instalador(lancamento, "0.9.0", lambda _f: None, lambda: False, tmp_path, "appimage")
+    assert baixado.parent == tmp_path and baixado != atual and atual.read_bytes() == b"antigo"
+    assert vn.trocar_o_appimage(baixado, atual) == atual
+    assert atual.read_bytes() == APPIMAGE and os.access(atual, os.X_OK) and list(tmp_path.iterdir()) == [atual]
+    with rodando:
+        assert rodando.read() == b"antigo"  # o processo aberto continua com o arquivo dele
+    github.rotas[f"/download/{lancamento.appimage.nome}"] = APPIMAGE[:-1]
+    with pytest.raises(vn.ErroDeAtualizacao, match="não confere"):
+        vn.baixar_instalador(lancamento, "0.9.0", lambda _f: None, lambda: False, tmp_path, "appimage")
+    assert list(tmp_path.iterdir()) == [atual]  # nem um pedaço fica
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="o AppImage é do Linux")
+def test_o_appimage_novo_abre_sem_o_ambiente_do_antigo(tmp_path, monkeypatch):
+    registro = tmp_path / "registro.txt"
+    baixado, atual = tmp_path / ".novo", tmp_path / "SH.AppImage"
+    baixado.write_text(f"#!/bin/sh\nenv > {registro}.parte && mv {registro}.parte {registro}\n")
+    atual.write_text("antigo")
+    for nome, valor in {
+        "APPIMAGE": str(atual),
+        "APPDIR": "/tmp/.mount_x",
+        "LD_LIBRARY_PATH": "/tmp/.mount_x/_internal",
+        "LD_LIBRARY_PATH_ORIG": "/opt/lib",
+    }.items():
+        monkeypatch.setenv(nome, valor)
+    assert vn.iniciar_o_appimage(baixado, atual).wait(timeout=20) == 0
+    ambiente = dict(linha.split("=", 1) for linha in registro.read_text().splitlines() if "=" in linha)
+    assert "APPIMAGE" not in ambiente and "APPDIR" not in ambiente and "LD_LIBRARY_PATH_ORIG" not in ambiente
+    assert ambiente["LD_LIBRARY_PATH"] == "/opt/lib" and ambiente["PYINSTALLER_RESET_ENVIRONMENT"] == "1"
+
+
+def test_o_lancamento_guardado(github):
+    lancamento = vn.consultar("0.9.0", publicar(github))
+    assert vn.lancamento_de_dict(json.loads(json.dumps(vn.lancamento_para_dict(lancamento)))) == lancamento
+    antigo = vn.lancamento_para_dict(lancamento)
+    del antigo["appimage"]  # o que a versão 1.4.2 guardou
+    assert vn.lancamento_de_dict(antigo).appimage is None
 
 
 def test_o_download_com_a_soma_errada_e_apagado(github, tmp_path):
