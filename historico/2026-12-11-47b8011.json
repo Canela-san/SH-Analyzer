@@ -1,0 +1,206 @@
+{
+ "data": "2026-12-11T23:22:25Z",
+ "maquina": {
+  "sistema": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+  "python": "3.13.18",
+  "cpus": 4,
+  "processador": "x86_64"
+ },
+ "rodadas": 3,
+ "lados": {
+  "hoje": {
+   "importar_motor": {
+    "s": 0.08639217300000723,
+    "pico_mb": 47.836
+   },
+   "abrir_captura": {
+    "s": 0.0006977220000123907,
+    "amostras_s": 34565698085.44335,
+    "pico_mb": 48.052
+   },
+   "conferir_integridade": {
+    "s": 0.0405824999999993,
+    "amostras_s": 594277040.5963264,
+    "pico_mb": 80.712
+   },
+   "piramide": {
+    "s": 0.054942144999984066,
+    "amostras_s": 438957161.21034217,
+    "pico_mb": 99.06
+   },
+   "materializacao": {
+    "s": 1.2107495120000067,
+    "amostras_s": 9959635.647575576,
+    "disco_bytes": 96468992,
+    "pico_mb": 422.312
+   },
+   "welch": {
+    "s": 1.0193217829999952,
+    "amostras_s": 58862668.29637671,
+    "pico_mb": 673.724
+   },
+   "welch_em_blocos": {
+    "s": 0.2937934089999885,
+    "amostras_s": 41044569.51925859,
+    "pico_mb": 260.412
+   },
+   "espectrograma": {
+    "s": 1.6677477939999932,
+    "amostras_s": 35976662.787898876,
+    "pico_mb": 661.856
+   },
+   "bandas_iec": {
+    "s": 0.20033722099998386,
+    "amostras_s": 59899003.98988248,
+    "pico_mb": 268.032
+   },
+   "qualidade": {
+    "s": 0.6208225610000113,
+    "amostras_s": 19423624.007117517,
+    "pico_mb": 297.876
+   },
+   "exportar_hdf5": {
+    "s": 0.05305283299998109,
+    "mb": 48.25256,
+    "pico_mb": 109.388
+   },
+   "importar_interface": {
+    "s": 0.4839868140000192,
+    "pico_mb": 150.948
+   },
+   "criar_janela": {
+    "s": 0.20593791099997816,
+    "pico_mb": 178.892
+   },
+   "montar_areas": {
+    "s": 0.15100780000000213,
+    "widgets": 2446,
+    "pico_mb": 202.388
+   },
+   "abrir_exemplo": {
+    "s": 0.07911807199999998,
+    "pico_mb": 287.824
+   },
+   "trocar_tema": {
+    "s": 0.05833970800000543,
+    "pico_mb": 207.892
+   },
+   "trocar_area": {
+    "s": 0.010519794999993337,
+    "s_sem_animacao": 0.008757384999995566,
+    "quadro_p95_ms": 0.017697000004091024,
+    "quadro_max_ms": 10.653512000004639,
+    "pico_mb": 454.428
+   },
+   "deslizar_os_paineis": {
+    "s": 0.013258597666663263,
+    "quadro_p95_ms": 0.20732699999825854,
+    "quadro_max_ms": 3.725937000012891,
+    "pico_mb": 350.92
+   },
+   "figura": {
+    "s": 0.5108883089999949,
+    "pico_mb": 413.156
+   }
+  },
+  "ontem": {
+   "importar_motor": {
+    "s": 0.08253093199999739,
+    "pico_mb": 47.452
+   },
+   "abrir_captura": {
+    "s": 0.0007337849999942136,
+    "amostras_s": 32866913333.18367,
+    "pico_mb": 47.736
+   },
+   "conferir_integridade": {
+    "s": 0.04272577900002261,
+    "amostras_s": 564465963.2768131,
+    "pico_mb": 80.368
+   },
+   "piramide": {
+    "s": 0.057383516999991,
+    "amostras_s": 420281803.22240937,
+    "pico_mb": 98.788
+   },
+   "materializacao": {
+    "s": 1.1714657979999856,
+    "amostras_s": 10293620.198376589,
+    "disco_bytes": 96468992,
+    "pico_mb": 421.744
+   },
+   "welch": {
+    "s": 1.019291446000011,
+    "amostras_s": 58864420.21607954,
+    "pico_mb": 673.3
+   },
+   "welch_em_blocos": {
+    "s": 0.29864778300000694,
+    "amostras_s": 40377410.067697436,
+    "pico_mb": 260.328
+   },
+   "espectrograma": {
+    "s": 1.6731781639999923,
+    "amostras_s": 35859899.017902955,
+    "pico_mb": 661.572
+   },
+   "bandas_iec": {
+    "s": 0.2028265749999889,
+    "amostras_s": 59163844.77724705,
+    "pico_mb": 267.692
+   },
+   "qualidade": {
+    "s": 0.6219472010000118,
+    "amostras_s": 19388501.11490376,
+    "pico_mb": 304.136
+   },
+   "exportar_hdf5": {
+    "s": 0.053688432000001285,
+    "mb": 48.25256,
+    "pico_mb": 109.34
+   },
+   "importar_interface": {
+    "s": 0.45726987000000463,
+    "pico_mb": 148.756
+   },
+   "criar_janela": {
+    "s": 0.1935285329999914,
+    "pico_mb": 176.116
+   },
+   "montar_areas": {
+    "s": 0.14815986199999998,
+    "widgets": 2388,
+    "pico_mb": 199.224
+   },
+   "abrir_exemplo": {
+    "s": 0.043011586000005764,
+    "pico_mb": 280.024
+   },
+   "trocar_tema": {
+    "s": 0.05501504200000795,
+    "pico_mb": 204.48
+   },
+   "trocar_area": {
+    "s": 0.017755730000004633,
+    "s_sem_animacao": 0.009163645999990422,
+    "quadro_p95_ms": 0.023384000002124594,
+    "quadro_max_ms": 7.008799000004728,
+    "pico_mb": 479.472
+   },
+   "figura": {
+    "s": 0.5834480469999903,
+    "pico_mb": 393.064
+   }
+  }
+ },
+ "erros": {
+  "ontem": {
+   "deslizar_os_paineis": "o caso ['--um', 'deslizar_os_paineis', '--pasta', '/tmp/sh-benchmarks-tw0ni03r'] falhou (1):\nTraceback (most recent call last):\n  File \"/home/runner/work/SH-Analyzer/SH-Analyzer/scripts/benchmarks/rodar.py\", line 215, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/home/runner/work/SH-Analyzer/SH-Analyzer/scripts/benchmarks/rodar.py\", line 185, in main\n    _um_caso(args.um, args.pasta, args.preparar)\n    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/SH-Analyzer/SH-Analyzer/scripts/benchmarks/rodar.py\", line 91, in _um_caso\n    sys.stdout.write(json.dumps(caso.medir(pasta)) + \"\\n\")\n                                ~~~~~~~~~~^^^^^^^\n  File \"/home/runner/work/SH-Analyzer/SH-Analyzer/scripts/benchmarks/casos.py\", line 435, in deslizar_os_paineis\n    \"quadro_p95_ms\": 1e3 * quadros[int(0.95 * (len(quadros) - 1))],\n                           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nIndexError: list index out of range\n"
+  }
+ },
+ "duracao_s": 207.5,
+ "commits": {
+  "hoje": "47b8011c3ffbe428025f0d36dd11fbfec913aaf2",
+  "ontem": "c932bffcdc10a2b2cc98764d473c8fdf3b1e9476"
+ }
+}
