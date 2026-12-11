@@ -1571,6 +1571,15 @@ quando o dono for ao laboratório, sem travar a onda: o código pronto espera a 
 | Nota SUS do teste com pesquisadores | não medida | ≥ 80 | 1 |
 | Tempo da suíte com a cobertura (8 threads) | 6 min 40 s | < 7 min mesmo com os testes novos | contínuo |
 
+**O que a Onda 3 alcançou (v1.4.1, 10/12/2026), contra a v1.4.0 nos benchmarks (DES-01):**
+
+- **A partida:** montar as áreas leva 0,20 s (eram 1,55 s), com 2 384 widgets, e importar a interface, 0,63 s. O que foi
+  para o primeiro uso custa pouco lá: a primeira figura leva 0,1 s a mais.
+- **A memória:** as bandas de 1 h cabem em 0,5 GB, e quatro capturas de 10 min abertas, em 0,4 GB.
+- **Os quadros:** todas as vistas abaixo de 16 ms no p95, e os painéis deslizam a 0,6 ms por quadro.
+- **As contas:** a pirâmide, 2,4 vezes mais rápida; a qualidade, 1,8 vez; o Welch, o espectrograma e as bandas, iguais.
+- **O instalador:** 276 MB. Trocar o tema: 0,09 s; trocar de área: 0,02 s.
+
 ---
 
 ## 6. As decisões do dono do projeto

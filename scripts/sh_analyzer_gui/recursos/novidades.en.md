@@ -1,3 +1,14 @@
+v1.4.1 completes the editing of the data in the plot, opens faster and takes less memory and less disk:
+
+- **mark a stretch as bad:** a loose connector or a saturation in the middle of the capture no longer spoils the rest. Select the stretch with "Edit the data" (E) and mark it: it shows hatched, and the RMS, the statistics, the Welch, the spectrogram, the bands, the power quality and the events start skipping it. The samples do not change;
+- **more edits, each with its own Undo:** remove a stretch from the middle, split the capture, one file per marked region, keep only some channels and reduce the rate (with a 100 dB filter against aliasing). The original file is never touched;
+- **correct the capture's data:** the title, the description, the quantity, the probe and the gain of each channel, in a copy with the same samples and the previous values kept;
+- **the start screen:** with no project open, the window shows the recent projects as cards, with the drawing of their first view, and one click opens the project;
+- **opens faster and uses less memory:** building the window takes 0.2 s (it was 1.6 s), and four open 10-minute captures take 0.4 GB (it was 2.2 GB). Each step of a drag in the plot paints only once (30 to 45 % faster), and the power quality indices of a long capture come out in less than half the time;
+- **a smaller installer:** the `.deb` goes from 114 to 86 MB, and the installed application from 396 to 276 MB, with every function kept;
+- **a more polished interface:** the panels slide when they open and collapse, the icons all come from one family (Lucide), and what floats has a soft shadow;
+- **the measurements of the right tab:** changing tab or project in the middle of a calculation could leave the previous tab's measurements in the table.
+
 v1.4.0 brings cropping a capture, an export that does not filter without saying so, and long analyses with little memory:
 
 - **crop in the plot:** the new "Edit the data" button (E), in the time view, selects a section: drag in the plot, pull the edges or type the time of each side, in seconds or as the clock time. One click on Crop and the rest is gone; Ctrl+Z brings it back. Behind the scenes, the section goes, lossless, to a new capture, and the original file is not touched. Ten seconds of 1 h at 400 kS/s: 8 MB instead of 2.9 GB, in less than 1 s;

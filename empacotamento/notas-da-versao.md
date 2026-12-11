@@ -21,15 +21,16 @@ Para conferir o que baixou, as somas SHA-256 de cada arquivo estão no `SHA256SU
 
 ## O que há de novo
 
-A v1.4.0 traz o recorte de uma captura, uma exportação que não filtra sem avisar e as análises longas com pouca memória:
+A v1.4.1 completa a edição dos dados no gráfico, abre mais rápido e ocupa menos memória e menos disco:
 
-- **recortar no gráfico:** o botão novo "Editar os dados" (E), na vista de tempo, seleciona um trecho: arraste no gráfico, puxe as bordas ou digite o tempo de cada lado, em segundos ou na hora do relógio. Um clique em Recortar e o resto some; o Ctrl+Z o traz de volta. Por trás, o trecho vai sem perda para uma captura nova, e o arquivo original não é tocado. Dez segundos de 1 h a 400 kS/s: 8 MB no lugar de 2,9 GB, em menos de 1 s;
-- **exportar os dados originais:** "Exportar os dados da vista…" gravava cada traço já filtrado, sem dizer. Agora saem os originais. Aplicar as transformações, ou um filtro só daquela exportação, é uma opção que começa desmarcada e mostra o que cada traço leva, e o arquivo diz que os originais não estão nele;
-- **a captura derivada de qualquer tamanho:** a saída Captura parava em 40 milhões de valores (100 s a 400 kS/s). Uma hora filtrada agora sai com 135 MB de memória, sem esperar a tela, e os `.h5` abrem na hora, do disco;
-- **uma hora cabe na memória:** o Welch, as bandas e as janelas sincronizadas de 1 h a 400 kS/s usam menos de 0,5 GB (antes, 11,5 GB só para converter). Numa captura de 60 milhões de amostras, o Welch ficou 21 % mais rápido, e o espectrograma, 27 %;
-- **todas as contas em 64 bits:** o traço transformado na tela, o `/tensao_v` do HDF5 e o WAV eram arredondados para 32 bits ao gravar. Agora ficam com todos os algarismos da conta;
-- **a unidade certa na exportação:** a derivada de uma tensão saía em V, e agora sai em V/s;
-- **a Capturar numa tela de 1 280 px:** com o diário de bancada aberto, o botão Capturar ficava cortado. Agora ele aparece inteiro.
+- **marcar um trecho como ruim:** um conector solto ou uma saturação no meio da captura não estraga mais o resto. Selecione o trecho com o "Editar os dados" (E) e marque-o: ele aparece hachurado, e o RMS, as estatísticas, o Welch, o espectrograma, as bandas, a qualidade de energia e os eventos passam a pulá-lo. As amostras não mudam;
+- **mais edições, cada uma com o seu Desfazer:** tirar um trecho do meio, dividir a captura, um arquivo por região marcada, ficar só com alguns canais e reduzir a taxa (com um filtro de 100 dB contra o aliasing). O arquivo original nunca é tocado;
+- **corrigir os dados da captura:** o título, a descrição, a grandeza, a sonda e o ganho de cada canal, numa cópia com as mesmas amostras e os valores de antes guardados;
+- **a tela inicial:** sem um projeto aberto, a janela mostra os projetos recentes em cartões, com o desenho da primeira vista, e um clique abre o projeto;
+- **abre mais rápido e usa menos memória:** montar a janela leva 0,2 s (eram 1,6 s), e quatro capturas de 10 min abertas ocupam 0,4 GB (eram 2,2 GB). Cada passo de um arrasto no gráfico pinta uma vez só (30 a 45 % mais rápido), e os índices de qualidade de uma captura longa saem em menos da metade do tempo;
+- **o instalador menor:** o `.deb` cai de 114 para 86 MB, e o aplicativo instalado, de 396 para 276 MB, sem perder nenhuma função;
+- **a interface mais polida:** os painéis deslizam ao abrir e ao recolher, os ícones são todos de uma família só (a Lucide), e o que flutua tem uma sombra leve;
+- **as medidas da aba certa:** trocar de aba ou de projeto no meio de um cálculo podia deixar na tabela as medidas da aba anterior.
 
 Os projetos continuam no formato 9, o da v1.0.
 

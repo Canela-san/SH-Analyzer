@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import (
     QAction,
     QKeySequence,
@@ -32,6 +32,7 @@ from ..componentes.painel_solto import EstadoDoPainel, PainelFixavel
 from ..componentes.tarefas import PainelDeTarefas
 from ..configuracao import gravar, ler_texto
 from ..tema.icones import IconeDoTema
+from ..tema.movimento import sem_animacao
 from .constantes import (
     ABA_AVISOS,
     ABA_TAREFAS,
@@ -201,13 +202,19 @@ class PaineisDaJanela:
                 self.dock_inferior.hide()
 
     def _abrir_o_painel_de_baixo_sozinho(self: JanelaPrincipal, n: int) -> None:
-        if (
-            n > 0
-            and self._painel_de_baixo_automatico()
-            and self.dock_inferior.isHidden()
-            and not self.paineis["inferior"].solto
-        ):
-            self.dock_inferior.show()
+        def abrir() -> None:
+            if (
+                isValid(self.dock_inferior)
+                and self._painel_de_baixo_automatico()
+                and self.dock_inferior.isHidden()
+                and not self.paineis["inferior"].solto
+            ):
+                self.dock_inferior.show()
+
+        if n > 0 and sem_animacao():
+            abrir()
+        elif n > 0:  # depois do quadro de quem o abriu: a captura aparece antes, e o painel desliza em seguida
+            QTimer.singleShot(0, abrir)
 
     def _criar_projeto(self: JanelaPrincipal) -> QWidget:
         self.painel_projeto = PainelDoProjeto(self.acoes["abrir"])

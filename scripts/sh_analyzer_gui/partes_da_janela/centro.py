@@ -185,6 +185,7 @@ class CentroDaJanela:
             lambda _progresso, cancelado: ler_recentes(caminhos, cache, cancelado),
             "recentes",
             mostrar=False,
+            leve=True,
             ao_terminar=prontos,
         )
 

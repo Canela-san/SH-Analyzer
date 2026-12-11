@@ -62,6 +62,7 @@ class Tarefa(QObject):
         self.inesperado = False  # falhou por um defeito, e não por um motivo do motor ou de arquivo
         self.mostrar = True
         self.pesada = False  # na fila das pesadas (GerenciadorDeTarefas.iniciar)
+        self.leve = False  # sem conta nenhuma: não espera o SciPy (idem)
         self._funcao = funcao
         self._cancelar = threading.Event()
         self._ultimo_aviso = 0.0
@@ -92,7 +93,8 @@ class Tarefa(QObject):
             self.estado = "rodando"
             self._avisar(self.comecou, self)
             try:
-                aquecer()
+                if not self.leve:
+                    aquecer()
                 self.resultado = self._funcao(self._progresso, self.cancelada)
                 self.estado = "cancelada" if self.cancelada() else "concluida"
             except Cancelado:
@@ -163,6 +165,7 @@ class GerenciadorDeTarefas(QObject):
         *,
         mostrar: bool = True,
         pesada: bool = False,
+        leve: bool = False,
         ao_terminar: Callable | None = None,
         ao_progredir: Callable | None = None,
         ao_comecar: Callable | None = None,
@@ -174,9 +177,10 @@ class GerenciadorDeTarefas(QObject):
         ligação vira um evento na fila da interface, na ordem em que foi feita, e a thread de trabalho pode ser
         interrompida entre um e outro; assim, quando o ``ao_terminar`` roda, a tarefa já saiu de :attr:`ativas`.
         Com ``mostrar=False`` (uma conta rápida e frequente, como as medidas), ela não aparece no painel de
-        tarefas. Com ``pesada=True``, ela espera na fila das pesadas (uma de cada vez)."""
+        tarefas. Com ``pesada=True``, ela espera na fila das pesadas (uma de cada vez). Com ``leve=True`` (só ler um
+        arquivo), ela não carrega o SciPy antes: na abertura, a importação dele disputaria o GIL com a janela."""
         tarefa = Tarefa(nome, funcao, grupo)
-        tarefa.mostrar, tarefa.pesada = mostrar, pesada
+        tarefa.mostrar, tarefa.pesada, tarefa.leve = mostrar, pesada, leve
         if self.encerrado:
             # Depois de encerrar (a janela fechando), nada começa: um temporizador atrasado (a medida da vista)
             # não põe uma thread para rodar com a janela sendo apagada.

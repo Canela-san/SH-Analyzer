@@ -1,3 +1,14 @@
+A v1.4.1 completa a edição dos dados no gráfico, abre mais rápido e ocupa menos memória e menos disco:
+
+- **marcar um trecho como ruim:** um conector solto ou uma saturação no meio da captura não estraga mais o resto. Selecione o trecho com o "Editar os dados" (E) e marque-o: ele aparece hachurado, e o RMS, as estatísticas, o Welch, o espectrograma, as bandas, a qualidade de energia e os eventos passam a pulá-lo. As amostras não mudam;
+- **mais edições, cada uma com o seu Desfazer:** tirar um trecho do meio, dividir a captura, um arquivo por região marcada, ficar só com alguns canais e reduzir a taxa (com um filtro de 100 dB contra o aliasing). O arquivo original nunca é tocado;
+- **corrigir os dados da captura:** o título, a descrição, a grandeza, a sonda e o ganho de cada canal, numa cópia com as mesmas amostras e os valores de antes guardados;
+- **a tela inicial:** sem um projeto aberto, a janela mostra os projetos recentes em cartões, com o desenho da primeira vista, e um clique abre o projeto;
+- **abre mais rápido e usa menos memória:** montar a janela leva 0,2 s (eram 1,6 s), e quatro capturas de 10 min abertas ocupam 0,4 GB (eram 2,2 GB). Cada passo de um arrasto no gráfico pinta uma vez só (30 a 45 % mais rápido), e os índices de qualidade de uma captura longa saem em menos da metade do tempo;
+- **o instalador menor:** o `.deb` cai de 114 para 86 MB, e o aplicativo instalado, de 396 para 276 MB, sem perder nenhuma função;
+- **a interface mais polida:** os painéis deslizam ao abrir e ao recolher, os ícones são todos de uma família só (a Lucide), e o que flutua tem uma sombra leve;
+- **as medidas da aba certa:** trocar de aba ou de projeto no meio de um cálculo podia deixar na tabela as medidas da aba anterior.
+
 A v1.4.0 traz o recorte de uma captura, uma exportação que não filtra sem avisar e as análises longas com pouca memória:
 
 - **recortar no gráfico:** o botão novo "Editar os dados" (E), na vista de tempo, seleciona um trecho: arraste no gráfico, puxe as bordas ou digite o tempo de cada lado, em segundos ou na hora do relógio. Um clique em Recortar e o resto some; o Ctrl+Z o traz de volta. Por trás, o trecho vai sem perda para uma captura nova, e o arquivo original não é tocado. Dez segundos de 1 h a 400 kS/s: 8 MB no lugar de 2,9 GB, em menos de 1 s;
