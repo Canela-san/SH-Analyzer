@@ -255,9 +255,9 @@ def test_o_rms_de_meio_ciclo_vetorizado():
 
 def test_os_graus_de_liberdade_do_welch():
     hann = scipy.signal.get_window("hann", 2000)
-    assert q.graus_de_liberdade_do_welch(hann, 1000, 500) == pytest.approx(2 * q.medias_equivalentes(500), rel=2e-3)
-    assert q.graus_de_liberdade_do_welch(np.ones(100), 100, 40) == pytest.approx(80)  # sem sobreposição: 2K
-    assert q.graus_de_liberdade_do_welch(hann, 500, 500) < q.graus_de_liberdade_do_welch(hann, 1000, 500)
+    assert api.graus_de_liberdade_do_welch(hann, 1000, 500) == pytest.approx(2 * q.medias_equivalentes(500), rel=2e-3)
+    assert api.graus_de_liberdade_do_welch(np.ones(100), 100, 40) == pytest.approx(80)  # sem sobreposição: 2K
+    assert api.graus_de_liberdade_do_welch(hann, 500, 500) < api.graus_de_liberdade_do_welch(hann, 1000, 500)
 
 
 def test_o_intervalo_do_welch_cobre_o_ruido():

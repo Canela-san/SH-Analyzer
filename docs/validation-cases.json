@@ -1,0 +1,55 @@
+{
+  "grupos": [
+    {
+      "titulo": "A amplitude por frequência, de 60 Hz a 130 kHz",
+      "texto": "23/10/2026, o T9 dos [resultados de bancada](bench-results.md#t9-e-t8-sinais-de-espectro-conhecido-e-aliasing): 60 Hz de 16 Vpp somado a um tom, gerador Siglent SDG1032X em High-Z, canal 1, faixa de ±2,56 V, 30 s a 400 kS/s (o último, 10 s a 320 kS/s). O nível sai na entrada do divisor (ganho nominal de 19,357), com a correção do perfil `cadeia_tensao_fase`, que foi medido por outro método (ondas quadradas). A referência é a amplitude nominal do gerador, com a exatidão do datasheet da série SDG1000X: ±(1 % + 1 mVpp) em 10 kHz e ±0,3 dB de planura.",
+      "comuns": {
+        "canal": 1,
+        "medida": "tom",
+        "unidade": "V",
+        "ganho": 19.357,
+        "corrigir_sonda": true
+      },
+      "limites_da_referencia": [
+        {"nome": "exatidão do gerador, 1 %", "relativo": 0.01},
+        {"nome": "exatidão do gerador, 1 mVpp", "absoluto": 0.00035355},
+        {"nome": "planura do gerador, 0,3 dB", "db": 0.3}
+      ],
+      "casos": [
+        {"nome": "60 Hz, 16 Vpp", "arquivo": "lab/2026-10-23/SH_2026-10-23/S0_60Hz.bin", "frequencia_hz": 60, "esperado": 5.656854},
+        {"nome": "9 kHz, 5 mVpp (−70 dBc)", "arquivo": "lab/2026-10-23/SH_2026-10-23/S5_9k_5mV.bin", "frequencia_hz": 9000, "esperado": 0.001767767},
+        {"nome": "9 kHz, 16 mVpp (−60 dBc)", "arquivo": "lab/2026-10-23/SH_2026-10-23/S5_9k_16mV.bin", "frequencia_hz": 9000, "esperado": 0.005656854},
+        {"nome": "25 kHz, 0,16 Vpp (−40 dBc)", "arquivo": "lab/2026-10-23/SH_2026-10-23/S1_25k.bin", "frequencia_hz": 25000, "esperado": 0.05656854},
+        {"nome": "40 kHz, 0,5 Vpp (a portadora da AM)", "arquivo": "lab/2026-10-23/SH_2026-10-23/S2_40k_AM.bin", "frequencia_hz": 40000, "esperado": 0.1767767},
+        {"nome": "130 kHz, 0,5 Vpp", "arquivo": "lab/2026-10-23/SH_2026-10-23/S4_130k.bin", "frequencia_hz": 130000, "esperado": 0.1767767},
+        {"nome": "130 kHz, 0,5 Vpp, a 320 kS/s", "arquivo": "lab/2026-10-23/SH_2026-10-23/S4_130k_320k.bin", "frequencia_hz": 130000, "esperado": 0.1767767}
+      ]
+    },
+    {
+      "titulo": "A tensão contínua",
+      "texto": "19/10/2026, o [T2](bench-results.md#t2-tensão-contínua): um Fluke 289 no nó de entrada do divisor, canal 1, faixa de ±10,24 V, 10 s a 100 kS/s. O ganho é o nominal do divisor (19,357), e o offset do canal, medido com a entrada em curto (3,49 mV no pino), está descontado.",
+      "comuns": {
+        "canal": 1,
+        "medida": "media",
+        "unidade": "V",
+        "ganho": 19.357,
+        "offset": -0.067556
+      },
+      "casos": [
+        {"nome": "+10 V", "arquivo": "lab/2026-10-19/T2_dc_p10v.bin", "esperado": 9.989},
+        {"nome": "+5 V", "arquivo": "lab/2026-10-19/T2_dc_p5v.bin", "esperado": 4.9924},
+        {"nome": "0 V", "arquivo": "lab/2026-10-19/T2_dc_p0v.bin", "esperado": 0.0019},
+        {"nome": "−5 V", "arquivo": "lab/2026-10-19/T2_dc_n5v.bin", "esperado": -4.9924},
+        {"nome": "−10 V", "arquivo": "lab/2026-10-19/T2_dc_n10v.bin", "esperado": -9.988}
+      ]
+    },
+    {
+      "titulo": "A frequência da rede",
+      "texto": "O mesmo 60 Hz do gerador, pela conta da f₁ (os cruzamentos por zero de 30 s). A referência é a frequência nominal do gerador; a exatidão do relógio dele ainda não foi conferida no manual.",
+      "comuns": {"canal": 1, "medida": "frequencia", "unidade": "Hz"},
+      "casos": [
+        {"nome": "60 Hz, 30 s", "arquivo": "lab/2026-10-23/SH_2026-10-23/S0_60Hz.bin", "esperado": 60.0}
+      ]
+    }
+  ]
+}

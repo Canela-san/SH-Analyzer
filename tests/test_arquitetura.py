@@ -76,10 +76,12 @@ CAMADAS = {
     "cli_gerar_perfil": 5,
     "analise_razao": 5,
     "cli_medir_shunt": 5,
+    "validacao": 5,
     # 6 -- o medir_fase.py (o modo de dois canais mora no analise_razao)
     "cli_medir_fase": 6,
-    # 6 -- a porta de entrada (adc_tool.py SUBCOMANDO): escolhe a CLI e a importa só quando pedida
-    "cli_principal": 6,
+    "cli_validar": 6,
+    # 7 -- a porta de entrada (adc_tool.py SUBCOMANDO): escolhe a CLI e a importa só quando pedida
+    "cli_principal": 7,
 }
 MODULOS_CLI = {
     "cli_adc_tool",
@@ -91,6 +93,7 @@ MODULOS_CLI = {
     "cli_medir_fase",
     "cli_aliasing",
     "cli_medir_shunt",
+    "cli_validar",
 }
 
 

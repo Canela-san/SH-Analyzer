@@ -115,7 +115,8 @@ from .espectro import (
     rotulo_janela_completo,
     tamanho_segmento_welch,
 )
-from .espectro import obter_janela as obter_janela  # o intervalo do Welch na interface
+from .espectro import graus_de_liberdade_do_welch as graus_de_liberdade_do_welch  # o intervalo do Welch na interface
+from .espectro import obter_janela as obter_janela
 from .filtros import TipoDoSciPy, aplicar_filtro_digital, projetar_filtro_sos
 from .fundamental import AMOSTRAS_DA_FFT_UNICA, cruzamentos_da_fundamental, recortar_ciclos_inteiros
 from .fundamental import SEM_CICLOS as SEM_CICLOS  # a interface reescreve as mensagens sem a f₁ (UX-01)

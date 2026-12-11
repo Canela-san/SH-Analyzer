@@ -54,6 +54,12 @@ def _aliasing(argv: list[str]) -> int:
     return main(argv)
 
 
+def _validar(argv: list[str]) -> int:
+    from .cli_validar import main
+
+    return main(argv)
+
+
 SUBCOMANDOS: dict[str, tuple[Callable[[list[str]], int], str]] = {
     "analisar": (
         _analisar,
@@ -83,6 +89,10 @@ SUBCOMANDOS: dict[str, tuple[Callable[[list[str]], int], str]] = {
     "aliasing": (
         _aliasing,
         "separa componentes reais de imagens de aliasing com duas capturas do mesmo sinal em taxas diferentes",
+    ),
+    "validar": (
+        _validar,
+        "mede valores conhecidos (contra um instrumento de referência) e os compara, com as incertezas dos dois",
     ),
 }
 

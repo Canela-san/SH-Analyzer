@@ -3,6 +3,7 @@ orçamentos das medidas, dos níveis do espectro e das bandas. Sem Qt."""
 
 import math
 from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -30,6 +31,7 @@ def perfil(estimada: float | None) -> PerfilSonda:
     return PerfilSonda(
         "prova",
         "resposta_frequencia",
+        Path("prova.json"),
         np.array([10.0, 50_000.0]),
         np.array([1.0, 1.0]),
         (10.0, 50_000.0),
@@ -85,7 +87,7 @@ def test_o_nivel_de_um_tom_no_espectro_cabe_no_mais_ou_menos(captura):
         api.ParametrosEspectro(metodo="fft", sincronizar=False, janela="blackmanharris"),
     ):
         e = api.espectro(api.sinal_do_canal(captura, 0), FS, parametros)
-        niveis = inc.NiveisDoEspectro(medida, e)
+        niveis = api.incerteza.NiveisDoEspectro(medida, e)
         o = niveis.no_bin(9_103.0)
         assert abs(o.valor - certo) <= o.expandida and o.relativa < 0.8, parametros
         assert niveis.maior[0] == pytest.approx(60.0, abs=e.resolucao_hz)

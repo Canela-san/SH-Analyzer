@@ -1194,6 +1194,11 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   houver) a amplitude por frequência de 2 a 150 kHz, a frequência, o THD e as bandas, com as incertezas (CIE-02). O
   resultado vai para `docs/validation-report.md`, com os dados no Zenodo (CIE-11).
 - **Pronto quando.** O documento com as tabelas, as figuras e as incertezas.
+- **Parcial em 10/12/2026: o código e o relatório, com o que a bancada já tinha.** O `adc_tool.py validar` mede os casos do
+  `docs/validation-cases.json` pelas contas do aplicativo e escreve as tabelas do `docs/validation-report.md`, com o erro
+  normalizado En. De 60 Hz a 130 kHz, o desvio é de até 0,05 dB (|En| ≤ 0,11, em ±2,56 V); a f₁ dá −43,3 ppm (o T4, por
+  outra conta, −43,2). **Esperando a bancada:** a faixa de ±10,24 V, o THD e as bandas contra um instrumento, e os limites
+  do Fluke 289 e do relógio do gerador, dos manuais deles.
 
 **CIE-13 — A paridade entre a interface, a API e a linha de comando** · P2 · M
 - **Como.**

@@ -212,6 +212,22 @@ def test_a_conta_feita_a_mao():
     assert o.expandida == 2 * o.u and o.relativa == pytest.approx(0.0691e-2, rel=2e-3)
 
 
+def test_a_correcao_da_sonda_multiplica_o_que_entra_depois_dela():
+    """A sonda atenua 10 vezes acima de 10 kHz, e a correção devolve o sinal e multiplica por 10 o ruído do conversor ali."""
+    rng, taxa, n = np.random.default_rng(11), 100_000.0, 20_000
+
+    def corrigir(freqs):
+        return np.where(np.asarray(freqs) > 10_000, 10.0, 1.0)
+
+    plana = replace(cadeia(taxa=taxa), correcao=None)
+    c = replace(plana, correcao=corrigir)
+    espectro = np.fft.rfft(rng.normal(0, plana.ruido, n)) * corrigir(np.fft.rfftfreq(n, 1 / taxa))
+    assert np.std(np.fft.irfft(espectro, n)) == pytest.approx(c.ruido, rel=0.02)
+    u = {p.nome: p.u for p in c.do_tom(1e-3, 20e3, resolucao_hz=10, maior=(60.0, 2.0)).componentes}
+    sem = {p.nome: p.u for p in plana.do_tom(1e-3, 20e3, resolucao_hz=10, maior=(60.0, 2.0)).componentes}
+    assert u["distorção do ADC"] == pytest.approx(10 * sem["distorção do ADC"])
+
+
 def test_sem_a_incerteza_da_sonda_o_orcamento_avisa():
     c = CadeiaDeMedida(ADS8688, FAIXA, 100.0, 100_000)
     for o in (c.da_media(1.0, 10), c.do_rms(1.0, 0.0, 10), c.do_tom(1.0, 5e3, resolucao_hz=100)):

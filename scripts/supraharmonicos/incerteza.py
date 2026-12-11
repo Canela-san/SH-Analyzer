@@ -1,6 +1,6 @@
 """A incerteza de medida de cada número (CIE-02), pelo GUM (JCGM 100) e pelo Monte Carlo do Suplemento 1 (JCGM 101).
 
-Depende de: ``espectro``.
+Depende de: ``espectro``, ``sonda``.
 
 Cada grandeza tem um **orçamento** (:class:`Orcamento`): as componentes, cada uma com a incerteza padrão na unidade da
 grandeza e de onde ela sai, somadas em quadratura; a expandida é a combinada vezes ``k = 2`` (~95 %). O que não se sabe
@@ -22,11 +22,13 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from functools import lru_cache
+from functools import cached_property, lru_cache
+from typing import Any
 
 import numpy as np
 
-from .espectro import obter_janela, resolver_nome_janela
+from .espectro import graus_de_liberdade_do_welch, obter_janela, resolver_nome_janela, tamanho_segmento_welch
+from .sonda import PerfilSonda
 
 K = 2.0
 """O fator de abrangência da expandida (~95 % numa normal)."""
@@ -121,7 +123,8 @@ class CadeiaDeMedida:
     ``incerteza_do_sensor(freqs_hz)``: a padrão relativa do ganho da sonda ou do divisor; ``None``: ninguém a informou.
     Sem sensor (o valor é a tensão no pino), use :func:`sem_sensor`. ``somado``: uma constante exata somada depois da
     conversão (o offset de um traço), na qual os erros relativos não pesam. ``sem_dc``: um passa-altas ou a média tirada
-    levaram o offset do conversor junto."""
+    levaram o offset do conversor junto. ``correcao(freqs_hz)``: quanto a correção da sonda multiplica cada frequência: o ruído
+    e a distorção do conversor, que entram depois da sonda, são multiplicados junto."""
 
     adc: EspecificacaoDoADC
     faixa_v: float
@@ -132,6 +135,7 @@ class CadeiaDeMedida:
     descricao_do_sensor: str = ""
     somado: float = 0.0
     sem_dc: bool = False
+    correcao: Callable[[np.ndarray], np.ndarray] | None = None
 
     # ------------------------------------------------------------------ as partes
 
@@ -145,7 +149,14 @@ class CadeiaDeMedida:
         """O RMS do ruído do conversor, com a quantização, na unidade do canal: o que falta para a senoide de fundo de escala
         na SNR mínima da faixa."""
         fundo_de_escala = self.faixa_v / (2 * math.sqrt(2)) * abs(self.escala)
-        return max(fundo_de_escala * 10 ** (-_da_faixa(self.adc.snr_db, self.faixa_v) / 20), self.lsb / math.sqrt(12))
+        do_adc = max(fundo_de_escala * 10 ** (-_da_faixa(self.adc.snr_db, self.faixa_v) / 20), self.lsb / math.sqrt(12))
+        return do_adc * self._multiplica(0.0, self.taxa_hz / 2)
+
+    def _multiplica(self, f_min_hz: float, f_max_hz: float) -> float:
+        """O quanto a correção da sonda multiplica o RMS de um ruído branco entre as duas frequências."""
+        if self.correcao is None:
+            return 1.0
+        return float(np.sqrt(np.mean(np.square(self.correcao(np.linspace(f_min_hz, f_max_hz, 257))))))
 
     @property
     def offset(self) -> float:
@@ -280,10 +291,11 @@ class CadeiaDeMedida:
                 partes.append(
                     Componente("vazamento da rede", nivel_maior * vaza / RAIZ_DE_3, "B", "os lóbulos da janela")
                 )
+            relativa = self._multiplica(f_hz, f_hz) / self._multiplica(f_maior, f_maior)
             partes.append(
                 Componente(
                     "distorção do ADC",
-                    nivel_maior * 10 ** (self.adc.thd_db / 20) / RAIZ_DE_3,
+                    nivel_maior * 10 ** (self.adc.thd_db / 20) * relativa / RAIZ_DE_3,
                     "B",
                     f"até {self.adc.thd_db:g} dB da maior componente",
                 )
@@ -316,7 +328,9 @@ class CadeiaDeMedida:
                 "estatística", nivel / (2 * math.sqrt(graus)), "A", f"{graus:.0f} estimativas independentes da potência"
             )
         )
-        do_conversor = self.ruido * math.sqrt(max(f_max_hz - f_min_hz, 0.0) / (self.taxa_hz / 2))
+        sem_correcao = self.ruido / self._multiplica(0.0, self.taxa_hz / 2)
+        largura = max(f_max_hz - f_min_hz, 0.0) / (self.taxa_hz / 2)
+        do_conversor = sem_correcao * self._multiplica(f_min_hz, f_max_hz) * math.sqrt(largura)
         partes.append(self._ruido_no_nivel(nivel, do_conversor))
         if maior is not None and resolucao_hz > 0 and not f_min_hz <= maior[0] <= f_max_hz:
             longe = min(abs(f_min_hz - maior[0]), abs(f_max_hz - maior[0])) / resolucao_hz
@@ -332,6 +346,30 @@ class CadeiaDeMedida:
     def _flutuacao(self, n: int) -> Componente:
         u = self.ruido / math.sqrt(max(n, 1))
         return Componente("ruído e quantização", u, "B", "a SNR mínima da faixa, pela raiz das amostras")
+
+
+def do_canal(
+    canal: Any, *, perfil: PerfilSonda | None = None, ganho: float = 1.0, somado: float = 0.0, sem_dc: bool = False
+) -> CadeiaDeMedida | None:
+    """A cadeia de medida de um canal de uma captura (``api.CanalDaCaptura``), com o ganho e o offset de quem o mostra e o
+    ``perfil`` que corrige o sinal (None: sem a correção). ``None`` sem a faixa do conversor registrada. A incerteza da sonda
+    é a do perfil aplicado; num canal na tensão do pino (nenhum ganho declarado), não há sonda; no resto, ninguém a disse."""
+    if not canal.faixa_confiavel or not canal.ganho:
+        return None
+    if perfil is not None:
+        sensor = perfil.incerteza_em if perfil.incerteza_estimada is not None else None
+    else:
+        sensor = sem_sensor if not canal.ganho_declarado and ganho == 1.0 and canal.perfil is None else None
+    return CadeiaDeMedida(
+        ADS8688,
+        faixa_v=canal.escala / canal.ganho * 2**ADS8688.bits,
+        escala=canal.ganho * ganho,
+        taxa_hz=canal.taxa_hz,
+        incerteza_do_sensor=sensor,
+        somado=somado,
+        sem_dc=sem_dc,
+        correcao=None if perfil is None else lambda f: 1.0 / perfil.ganho_em(f),
+    )
 
 
 def sem_sensor(freqs_hz: np.ndarray) -> np.ndarray:
@@ -397,6 +435,67 @@ def vazamento(janela: str, kaiser_beta: float, bins: float) -> float:
     janela de prova, vale o do limite dela: os lóbulos só caem."""
     longe = min(max(bins, 1.0), _AMOSTRAS_DA_JANELA / 4)
     return float(np.max(_resposta_da_janela(janela, kaiser_beta, tuple(longe + d for d in np.linspace(-1.0, 1.0, 9)))))
+
+
+# ------------------------------------------------------------------ um espectro
+
+
+BINS_DO_PISO = (6, 60)
+"""O piso em volta de um tom: a mediana dos bins a estas distâncias dele, dos dois lados."""
+
+
+class NiveisDoEspectro:
+    """Os orçamentos dos níveis de um espectro (``api.Espectro``) no modo tom: a maior componente é procurada uma vez, e cada
+    pedido só lê os bins em volta dele."""
+
+    def __init__(self, medida: CadeiaDeMedida, espectro: Any):
+        self.medida, self.espectro = medida, espectro
+        k = 1 + int(np.argmax(espectro.db[1:])) if len(espectro.db) > 1 else 0
+        self.maior = (float(espectro.freqs_hz[k]), self.rms_em(k))
+
+    @cached_property
+    def medias(self) -> float:
+        """As médias independentes do Welch (ν/2); 1 na FFT."""
+        e = self.espectro
+        if e.n_segmentos <= 1:
+            return 1.0
+        n = tamanho_segmento_welch(e.taxa_hz, e.parametros.resolucao_hz)
+        passo = max(1, int(round(n * (1.0 - e.parametros.sobreposicao))))
+        janela = obter_janela(e.janela, n, e.parametros.kaiser_beta)
+        return graus_de_liberdade_do_welch(janela, passo, e.n_segmentos) / 2
+
+    def bin_de(self, f_hz: float) -> int:
+        e = self.espectro
+        return int(min(max(round((f_hz - float(e.freqs_hz[0])) / e.resolucao_hz), 0), len(e.db) - 1))
+
+    def rms_em(self, k: int) -> float:
+        return 10 ** (float(self.espectro.db[k]) / 20) / math.sqrt(2)
+
+    def piso_em(self, k: int) -> float:
+        """O RMS do ruído por bin em volta do bin ``k`` (a mediana da potência, levada à média dela)."""
+        perto, longe = BINS_DO_PISO
+        db = self.espectro.db
+        vizinhos = np.concatenate((db[max(1, k - longe) : max(1, k - perto)], db[k + perto : k + longe]))
+        if not len(vizinhos):
+            return 0.0
+        media_da_potencia = (1 - 1 / (9 * self.medias)) ** -3  # a mediana do χ², por Wilson e Hilferty
+        return 10 ** (float(np.median(vizinhos)) / 20) / math.sqrt(2) * math.sqrt(media_da_potencia)
+
+    def no_bin(self, f_hz: float) -> Orcamento:
+        """O orçamento do nível (RMS) lido no bin mais perto de ``f_hz``."""
+        e, k = self.espectro, self.bin_de(f_hz)
+        ao_lado = max(float(e.db[j]) for j in (max(k - 1, 1), min(k + 1, len(e.db) - 1)) if j != k)
+        return self.medida.do_tom(
+            self.rms_em(k),
+            float(e.freqs_hz[k]),
+            resolucao_hz=e.resolucao_hz,
+            janela=e.janela,
+            kaiser_beta=e.parametros.kaiser_beta if e.janela == "kaiser" else 0.0,
+            vizinho=10 ** ((ao_lado - float(e.db[k])) / 20),
+            piso=self.piso_em(k),
+            n_medias=self.medias,
+            maior=self.maior,
+        )
 
 
 # ------------------------------------------------------------------ o Monte Carlo do Suplemento 1

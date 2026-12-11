@@ -8,6 +8,7 @@ de uma captura inteira) aceitam ``progresso(fração)``,
 chamado a cada lote de segmentos, e ``cancelado()``, conferido antes de cada lote: se ele devolver verdadeiro, a
 conta para com ``erros.Cancelado``."""
 
+import math
 import unicodedata
 from functools import lru_cache
 from typing import cast
@@ -428,3 +429,21 @@ def encontrar_picos_espectro(
         freq_refinada = freqs[idx_global] + delta * largura_bin
         picos.append({"frequencia_hz": float(freq_refinada), "amplitude_db": float(amplitude_vertice)})
     return picos
+
+
+def graus_de_liberdade_do_welch(janela: np.ndarray, passo: int, segmentos: int) -> float:
+    """Os graus de liberdade ν de uma densidade do Welch com ``segmentos`` segmentos da ``janela``, um a cada
+    ``passo`` amostras: ν = 2K / (1 + 2·Σⱼ (1 − j/K)·ρ(j)²), com ρ(j) a correlação da janela com ela mesma deslocada
+    de j passos (Percival e Walden, *Spectral Analysis for Physical Applications*, 1993, 7.3). Na Hann com 50 %,
+    ρ(1) = 1/6; sem sobreposição, ν = 2K."""
+    w = np.asarray(janela, dtype=np.float64)
+    n = len(w)
+    energia = float(np.dot(w, w))
+    if segmentos < 1 or not energia > 0:
+        return math.nan
+    soma, j = 0.0, 1
+    while j < segmentos and j * passo < n:
+        rho = float(np.dot(w[: n - j * passo], w[j * passo :])) / energia
+        soma += (1.0 - j / segmentos) * rho**2
+        j += 1
+    return 2.0 * segmentos / (1.0 + 2.0 * soma)

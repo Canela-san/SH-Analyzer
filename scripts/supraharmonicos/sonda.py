@@ -337,7 +337,8 @@ def carregar_perfil_sonda(caminho: Path) -> PerfilSonda:
         faixa_freq_valida_hz=faixa_freq_valida_hz,
         calibracao_adc=calibracao_adc,
         data_calibracao=_data_iso(dados.get("data_calibracao")),
-        incerteza_estimada=_fracao(dados.get("incerteza_estimada_pct")) or None,  # 0: o modelo do arquivo, não uma medida
+        incerteza_estimada=_fracao(dados.get("incerteza_estimada_pct"))
+        or None,  # 0: o modelo do arquivo, não uma medida
         desvios=desvios,
     )
     perfil.texto_json = texto
