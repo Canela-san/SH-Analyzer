@@ -15,14 +15,19 @@ análise (forma de onda, FFT, Welch, harmônicos, bandas IEC, espectrograma, exp
 CSV/JSON/MATLAB), conversão e HDF5, e os subcomandos info, medir, perfil e compactar.
 
 Este arquivo é só a ENTRADA de linha de comando; a lógica mora no pacote
-``supraharmonicos`` (ao lado deste arquivo). Rode com ``--help`` para os subcomandos e a
+``supraharmonicos`` (em ``src/``). Rode com ``--help`` para os subcomandos e a
 referência de flags, e consulte ``docs/software-architecture.md`` para o mapa do código.
 
     uv run scripts/adc_tool.py captura.bin --welch --filtro-passa-alta 2000
     uv run scripts/adc_tool.py info captura.bin --estatisticas
 """
 
-from supraharmonicos.cli_principal import main
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))  # os pacotes moram em src/
+
+from supraharmonicos.cli_principal import main  # noqa: E402
 
 if __name__ == "__main__":
     raise SystemExit(main())

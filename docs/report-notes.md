@@ -739,7 +739,7 @@ reduzir o custo de alterar o código sem quebrar o que já funciona.
 
 **O que foi feito:**
 
-1. **Pacote `scripts/supraharmonicos/`** — 22 módulos organizados em camadas
+1. **Pacote `src/supraharmonicos/`** — 22 módulos organizados em camadas
    sem dependências circulares (regra verificada por teste). `adc_tool.py`,
    `gerar_perfil_sonda.py` e `medir_captura.py` viraram entradas finas, de menos de 40 linhas.
    Erros viram exceções (`ErroSHAN`) e mensagens passam por `logging`; só a
@@ -1459,7 +1459,7 @@ Os números do projeto num lugar só, com a condição e a fonte. Os valores med
 
 Como o T3f determinou o filtro da cadeia de tensão (magnitude **e** fase) sem osciloscópio e sem instrumento de
 referência. Os números estão no [T3f](bench-results.md#t3f-a-fase-da-cadeia-por-ondas-quadradas); o código, em
-`scripts/supraharmonicos/fase_quadrada.py`.
+`src/supraharmonicos/fase_quadrada.py`.
 
 ### 9.1 A dedução
 

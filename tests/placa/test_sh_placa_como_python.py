@@ -13,12 +13,12 @@ import pytest
 from sh_placa import como_python, versao
 from sh_placa.agente import AGENTE
 
-SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
+FONTES = Path(__file__).resolve().parents[2] / "src"
 
 
 def _como_python(*argv: str, entrada: str | None = None) -> subprocess.CompletedProcess:
     codigo = (
-        f"import sys; sys.path.insert(0, {str(SCRIPTS)!r}); from sh_placa.como_python import rodar; "
+        f"import sys; sys.path.insert(0, {str(FONTES)!r}); from sh_placa.como_python import rodar; "
         f"sys.exit(rodar({list(argv)!r}))"
     )
     return subprocess.run([sys.executable, "-c", codigo], input=entrada, capture_output=True, text=True, timeout=60)

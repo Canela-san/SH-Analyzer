@@ -438,7 +438,7 @@ def test_cada_comando_so_carrega_o_que_usa(captura, argumentos, proibidas):
         f"try:\n    main({argv!r})\nexcept SystemExit:\n    pass\n"
         "print('CARREGADAS=' + ','.join(sorted({m.split('.')[0] for m in sys.modules})))"
     )
-    ambiente = {**os.environ, "PYTHONPATH": str(RAIZ / "scripts")}
+    ambiente = {**os.environ, "PYTHONPATH": str(RAIZ / "src")}
     ambiente.pop("MPLBACKEND", None)
     saida = subprocess.run([sys.executable, "-c", codigo], capture_output=True, text=True, env=ambiente, timeout=120)
     carregadas = set(saida.stdout.rsplit("CARREGADAS=", 1)[1].strip().split(","))

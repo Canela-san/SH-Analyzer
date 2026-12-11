@@ -10,7 +10,7 @@ reprovar.
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # scripts/, para importar o pacote da interface
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))  # o pacote da interface
 
 from sh_analyzer_gui.tema.cores import CONTRASTE_GRAFICO, CONTRASTE_TEXTO, contraste, regras_da_paleta  # noqa: E402
 from sh_analyzer_gui.tema.tokens import TEMAS  # noqa: E402

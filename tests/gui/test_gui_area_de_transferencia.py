@@ -14,7 +14,7 @@ pytest.importorskip("PySide6")
 from PySide6.QtGui import QGuiApplication  # noqa: E402
 from sh_analyzer_gui.componentes import area_de_transferencia as at  # noqa: E402
 
-SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
+FONTES = Path(__file__).resolve().parents[2] / "src"
 
 
 def test_copiar_e_sair_sem_cair():
@@ -24,7 +24,7 @@ def test_copiar_e_sair_sem_cair():
         "app = QApplication([])\n"
         "at.copiar({'image/png': b'png', 'image/svg+xml': b'<svg/>'})\n"
     )
-    ambiente = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "PYTHONPATH": str(SCRIPTS)}
+    ambiente = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "PYTHONPATH": str(FONTES)}
     r = subprocess.run([sys.executable, "-c", codigo], env=ambiente, capture_output=True, timeout=60)
     assert r.returncode == 0, r.stderr.decode(errors="replace")[-500:]
 

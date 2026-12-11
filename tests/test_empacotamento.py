@@ -402,7 +402,7 @@ def test_nada_do_posix_no_topo_dos_modulos_do_aplicativo():
     logo depois): só dentro das funções, ou com o ``getattr``/``hasattr``."""
     achados = []
     for pacote in ("sh_placa", "supraharmonicos", "sh_analyzer_gui"):
-        for arquivo in sorted((RAIZ / "scripts" / pacote).rglob("*.py")):
+        for arquivo in sorted((RAIZ / "src" / pacote).rglob("*.py")):
             arvore = ast.parse(arquivo.read_text(encoding="utf-8"))
             for no in arvore.body:
                 nomes = (
@@ -552,7 +552,7 @@ def test_o_scipy_do_pacote_calcula_e_so_o_que_ficou_fora_reclama():
     codigo = f"""
 exec(open({str(RAIZ / "empacotamento" / "scipy_menor.py")!r}, encoding="utf-8").read())
 import sys
-sys.path.insert(0, {str(RAIZ / "scripts")!r})
+sys.path.insert(0, {str(RAIZ / "src")!r})
 import supraharmonicos.api as api
 api.aquecer()
 import numpy as np, scipy.optimize as o, scipy.signal as s

@@ -32,7 +32,7 @@
 #                                  de cada caso, num processo novo; grava .benchmarks/<commit>.json (ARGS vão para o
 #                                  rodar.py: --codigo LADO=PASTA, --casos, --rodadas, --saida)
 #   scripts/ci.sh fotos [PASTA]    as fotos da interface sem tela em .fotos/hoje (QLD-06: scripts/fotografar.py); com a
-#                                  pasta scripts/ de outra versão, as dela também, e as que mudaram em .fotos/diferencas
+#                                  pasta src/ de outra versão, as dela também, e as que mudaram em .fotos/diferencas
 #
 # A CI do GitHub divide os testes sem o Qt em duas partes em cada Python e a interface em quatro (os jobs em
 # paralelo); aqui, o mesmo com `testes 3.13 --parte K/2` e `interface K/4`.
@@ -114,7 +114,7 @@ cobertura() {   # a suíte com a interface e a cobertura dos três pacotes ([too
     etapa "a cobertura de cada pacote"
     local pacote total
     for pacote in supraharmonicos sh_analyzer_gui sh_placa; do
-        total=$(uvpy 3.13 com_qt coverage report --include="scripts/${pacote}/*" --format=total)
+        total=$(uvpy 3.13 com_qt coverage report --include="src/${pacote}/*" --format=total)
         printf '%-16s %s %%\n' "$pacote" "$total"
         if [[ -n ${GITHUB_STEP_SUMMARY:-} ]]; then printf -- "- \`%s\`: %s %%\n" "$pacote" "$total" >> "$GITHUB_STEP_SUMMARY"; fi
     done
@@ -138,8 +138,8 @@ tipos() {
     fi
     tail -1 "$saida"
     # O motor está zerado (QLD-02): nele, nenhum erro, independente do teto dos outros.
-    if grep -E '/scripts/supraharmonicos/.*- error' "$saida"; then
-        echo "O pyright achou erros no motor (scripts/supraharmonicos/), que está zerado: corrija-os (a lista acima)." >&2
+    if grep -E '/src/supraharmonicos/.*- error' "$saida"; then
+        echo "O pyright achou erros no motor (src/supraharmonicos/), que está zerado: corrija-os (a lista acima)." >&2
         return 1
     fi
     if (( erros > MAXIMO_DO_PYRIGHT )); then
@@ -169,7 +169,7 @@ instaveis() {   # $1 = as rodadas
 
 complexidade() {
     etapa "complexidade: no máximo ${MAXIMO_DE_COMPLEXAS} funções acima de 10, nenhuma acima de ${COMPLEXIDADE_MAXIMA}"
-    local onde=(scripts firmware/agente/shan_agente.py) acima piores
+    local onde=(src scripts firmware/agente/shan_agente.py) acima piores
     acima=$(uvpy 3.13 sem_qt ruff check --select C901 --config lint.mccabe.max-complexity=10 --output-format concise \
         --no-cache "${onde[@]}" | grep -c ' C901 ' || true)
     piores=$(uvpy 3.13 sem_qt ruff check --select C901 --config "lint.mccabe.max-complexity=${COMPLEXIDADE_MAXIMA}" \
@@ -255,7 +255,7 @@ benchmarks() {
     uvpy 3.13 com_qt python scripts/benchmarks/rodar.py "${args[@]}"
 }
 
-fotos() {   # $1 = a pasta scripts/ de outra versão, para comparar (opcional)
+fotos() {   # $1 = a pasta src/ (ou a scripts/, até a v1.4.2) de outra versão, para comparar (opcional)
     local pasta=.fotos codigo=0
     rm -rf "$pasta"
     etapa "as fotos da interface sem tela (scripts/fotografar.py): cada vista e área, em 3 temas, 2 larguras e 2 idiomas"

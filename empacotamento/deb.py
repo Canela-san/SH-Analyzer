@@ -35,7 +35,7 @@ import tempfile
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "scripts"))
+sys.path.insert(0, str(RAIZ / "src"))
 
 from sh_analyzer_gui import atalho  # noqa: E402 (sem Qt)
 
@@ -219,7 +219,7 @@ def montar(pasta_do_app: Path, raiz: Path, versao: str, chave: bytes | None) -> 
         raiz / "usr/share/applications" / f"{atalho.ID_DO_APLICATIVO}.desktop",
         atalho.conteudo([f"/usr/bin/{PACOTE}"], atalho.ID_DO_APLICATIVO),
     )
-    icones = RAIZ / "scripts" / "sh_analyzer_gui" / "recursos"
+    icones = RAIZ / "src" / "sh_analyzer_gui" / "recursos"
     _gravar(
         raiz / "usr/share/icons/hicolor/scalable/apps" / f"{atalho.ID_DO_APLICATIVO}.svg",
         (icones / "app-icon.svg").read_bytes(),

@@ -51,13 +51,13 @@ gui-dev = ["sh-analyzer[gui,dev,placa]", "pytest-qt>=4.4"]
 [project.gui-scripts]
 sh-analyzer-gui = "sh_analyzer_gui.inicio:main"
 
-# A lógica mora no pacote scripts/supraharmonicos; scripts/adc_tool.py, scripts/gerar_perfil_sonda.py,
+# A lógica mora no pacote src/supraharmonicos; scripts/adc_tool.py, scripts/gerar_perfil_sonda.py,
 # scripts/medir_captura.py e scripts/compactar_amostras.py são só entradas de linha de comando. A interface gráfica
-# é o pacote scripts/sh_analyzer_gui, que chama o supraharmonicos (nunca o contrário). Para usar o pacote como
+# é o pacote src/sh_analyzer_gui, que chama o supraharmonicos (nunca o contrário). Para usar o pacote como
 # biblioteca (notebooks, outros scripts):  pip install -e .
-# (modo editável: a pasta padrão de perfis, scripts/sondas/, fica ao lado do pacote).
+# (modo editável: a pasta padrão de perfis é a scripts/sondas/ do repositório).
 [tool.setuptools.packages.find]
-where = ["scripts"]
+where = ["src"]
 include = ["supraharmonicos*", "sh_analyzer_gui*"]
 
 # O ícone da marca vai junto do pacote da interface (cópia de docs/images/, conferida por tests/test_marca.py).
@@ -67,7 +67,7 @@ sh_analyzer_gui = ["recursos/*.svg", "recursos/*.md", "recursos/fontes/*", "recu
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # As pastas dos testes no caminho: um teste importa os falsos (tests/apoio/) e, às vezes, as fixtures de outro teste.
-pythonpath = ["scripts", "tests/apoio", "tests/motor", "tests/placa", "tests/firmware", "tests/dados", "tests/gui"]
+pythonpath = ["src", "scripts", "tests/apoio", "tests/motor", "tests/placa", "tests/firmware", "tests/dados", "tests/gui"]
 # -n auto: um processo por núcleo (6 min -> ~1 min na máquina de desenvolvimento). worksteal: quem termina antes
 # rouba testes de quem está atrasado (os da calibração e do perfil levam segundos cada). Para depurar um teste
 # com breakpoint/pdb, desligue o paralelismo: pytest -n0 tests/test_x.py::test_y
@@ -83,8 +83,8 @@ markers = [
 # existe, o None sem conferir, a chamada com o argumento errado), sem pedir anotação em tudo. O include é o projeto
 # inteiro: é por ele que o editor acha os usos de uma função (as referências, o renomear), e é ele que a CI cobra, com a
 # catraca do scripts/ci.sh (o motor em zero).
-include = ["scripts", "tests", "report"]
-extraPaths = ["scripts"]
+include = ["src", "scripts", "tests", "report"]
+extraPaths = ["src"]
 pythonVersion = "3.13"
 typeCheckingMode = "basic"
 # Além do "basic", só o que acha defeito ou sobra sem alarme falso (medido em 10/12/2026). De fora, por isso: a comparação
@@ -107,7 +107,7 @@ reportUnusedVariable = "error"
 # a variável que só existe se o except rodou e a que sobra de um desempacotamento. Um None inesperado num teste já o derruba, com a linha.
 [[tool.pyright.executionEnvironments]]
 root = "tests"
-extraPaths = ["scripts", "tests/apoio", "tests/motor", "tests/placa", "tests/firmware", "tests/dados", "tests/gui", "scripts/benchmarks", "empacotamento"]
+extraPaths = ["src", "scripts", "tests/apoio", "tests/motor", "tests/placa", "tests/firmware", "tests/dados", "tests/gui", "scripts/benchmarks", "empacotamento"]
 reportOptionalCall = false
 reportOptionalIterable = false
 reportOptionalMemberAccess = false
@@ -119,7 +119,7 @@ reportUnusedVariable = false
 # Os benchmarks: o rodar.py e os casos.py importam-se pelo nome, da própria pasta.
 [[tool.pyright.executionEnvironments]]
 root = "scripts/benchmarks"
-extraPaths = ["scripts", "scripts/benchmarks"]
+extraPaths = ["src", "scripts/benchmarks"]
 
 [[tool.pyright.executionEnvironments]]
 root = "."
@@ -127,8 +127,8 @@ root = "."
 [tool.coverage.run]
 # A cobertura dos três pacotes (scripts/ci.sh cobertura): o motor, a interface e o sh_placa. Os protótipos da
 # interface (só para medir o PyQtGraph) ficam de fora.
-source = ["scripts/supraharmonicos", "scripts/sh_analyzer_gui", "scripts/sh_placa"]
-omit = ["scripts/sh_analyzer_gui/prototipos/*"]
+source = ["src/supraharmonicos", "src/sh_analyzer_gui", "src/sh_placa"]
+omit = ["src/sh_analyzer_gui/prototipos/*"]
 
 [tool.coverage.report]
 precision = 1
@@ -138,6 +138,7 @@ skip_empty = true
 line-length = 120
 target-version = "py313"
 extend-exclude = ["./firmware"]      # o da raiz, e não o tests/firmware/
+src = ["."]                             # a ordem dos imports de sempre: os pacotes de src/ junto dos de fora
 
 [tool.ruff.lint]
 # E/W: estilo básico; F: erros reais (nomes indefinidos, imports mortos); I: ordem de
@@ -153,6 +154,6 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["T20"]
 # O script do pacote reproduzível da figura roda sozinho, fora do aplicativo, e fala pelo terminal.
-"scripts/sh_analyzer_gui/recursos/refazer_figura.py" = ["T20"]
+"src/sh_analyzer_gui/recursos/refazer_figura.py" = ["T20"]
 # A receita do pacote fala na construção.
 "empacotamento/**" = ["T20"]

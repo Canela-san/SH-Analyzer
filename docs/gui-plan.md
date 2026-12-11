@@ -5,7 +5,7 @@
 O plano do **SH-Analyzer como aplicativo de desktop**: o lugar onde o pesquisador **analisa** as capturas, **monta figuras** para publicação e **opera a BeagleBone** (conectar, conferir, capturar, trazer os dados e cuidar da placa), sem a linha de comando.
 
 - **Reescrito em 12/11/2026, sobre a v0.8.** Substitui a primeira versão do plano, do mesmo dia.
-- **Estado:** planejamento concluído e layout escolhido. Nada da interface foi programado além do esqueleto do pacote `scripts/sh_analyzer_gui/` (janela vazia, ícone e testes).
+- **Estado:** planejamento concluído e layout escolhido. Nada da interface foi programado além do esqueleto do pacote `src/sh_analyzer_gui/` (janela vazia, ícone e testes).
 - **Andamento:** [`docs/history/gui-progress.md`](history/gui-progress.md) diz onde o trabalho parou, qual é a próxima tarefa e como retomar depois de uma pausa.
 - **Mockups:** [`docs/gui-mockups/index.html`](gui-mockups/index.html), para abrir no navegador; as imagens estão na seção 13.
 - **Como ler:**
@@ -1886,7 +1886,7 @@ nome, com a prioridade:
   `desenho_da_figura.py` (1 061). Separar as responsabilidades quando forem mexidos. Na janela, por exemplo, a montagem
   das áreas (que também encurta a partida), a atualização e os primeiros passos.
 - [ ] **A qualidade do código na CI:**
-  - a cobertura mede só o motor (`--cov=scripts/supraharmonicos`): medir também o `sh_analyzer_gui` e o `sh_placa`;
+  - a cobertura mede só o motor (`--cov=src/supraharmonicos`): medir também o `sh_analyzer_gui` e o `sh_placa`;
   - um verificador de tipos (o pyright), começando pelo `sh_placa` e pelos `dados/` sem Qt.
 
 ---
@@ -1897,7 +1897,7 @@ nome, com a prioridade:
   - Um commit a cada passo de implementação.
   - **Nada vai para o GitHub** até você pedir.
 - **Uma tarefa grande** pode ter um branch próprio a partir dele (`interface/<tema>`, por exemplo `interface/piramide`), mesclado de volta quando estiver pronta.
-- **Mudanças no motor** (`scripts/supraharmonicos/`, inclusive a `api`) **e no firmware** (`firmware/`) vão em **commits só delas**. Assim podem ir ao `main` sozinhas (*cherry-pick* ou merge) quando você decidir, sem arrastar a GUI junto. O motor e o firmware não devem divergir entre os dois branches por muito tempo.
+- **Mudanças no motor** (`src/supraharmonicos/`, inclusive a `api`) **e no firmware** (`firmware/`) vão em **commits só delas**. Assim podem ir ao `main` sozinhas (*cherry-pick* ou merge) quando você decidir, sem arrastar a GUI junto. O motor e o firmware não devem divergir entre os dois branches por muito tempo.
 - **O `feat/GUI` não é usado nem como referência:** a GUI é feita do zero, e ele será apagado quando não for mais necessário.
 - **Não use o nome `feat/gui`.** No Windows e no macOS, os nomes de branch não diferenciam maiúsculas, e ele colidiria com o `feat/GUI`.
 - **Convenções do projeto:**

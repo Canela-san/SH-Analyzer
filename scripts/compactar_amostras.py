@@ -17,7 +17,12 @@ Este arquivo é só a ENTRADA de linha de comando; a lógica mora no pacote ``su
     uv run scripts/compactar_amostras.py extrair 2026-10-19_2026-10-20.zpaq.tar T7c_10min.bin
 """
 
-from supraharmonicos.cli_compactar import main
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))  # os pacotes moram em src/
+
+from supraharmonicos.cli_compactar import main  # noqa: E402
 
 if __name__ == "__main__":
     raise SystemExit(main())

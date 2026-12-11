@@ -18,8 +18,8 @@ from pathlib import Path
 
 import pytest
 
-SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
-PACOTE = SCRIPTS / "supraharmonicos"
+FONTES = Path(__file__).resolve().parents[1] / "src"
+PACOTE = FONTES / "supraharmonicos"
 
 # Camada de cada módulo: um módulo só pode importar módulos de camada ESTRITAMENTE menor.
 CAMADAS = {
@@ -206,13 +206,13 @@ QT = {"PySide6", "shiboken6", "PyQt6", "PyQt5", "PySide2", "pyqtgraph"}
 
 
 def test_o_motor_nao_importa_o_qt():
-    """A interface gráfica (``scripts/sh_analyzer_gui``) chama o motor; o motor nunca depende do Qt
+    """A interface gráfica (``src/sh_analyzer_gui``) chama o motor; o motor nunca depende do Qt
     (docs/gui-plan.md, seção 4). Assim a CLI, a CI e a BeagleBone não precisam do Qt instalado."""
     for modulo in modulos_do_pacote():
         assert not (importados_externos(modulo) & QT), f"{modulo} importa o Qt: a interface mora em sh_analyzer_gui"
 
 
-GUI = SCRIPTS / "sh_analyzer_gui"
+GUI = FONTES / "sh_analyzer_gui"
 
 
 def _imports_de(arquivo: Path) -> list[ast.AST]:
@@ -254,7 +254,7 @@ def test_tokens_e_contas_de_cor_nao_importam_o_qt():
 
 def test_sh_placa_nao_importa_o_qt_nem_a_interface():
     """``sh_placa`` (a BeagleBone vista do computador) roda sem interface: a GUI o usa, uma CLI também poderia."""
-    for arquivo in sorted((SCRIPTS / "sh_placa").glob("*.py")):
+    for arquivo in sorted((FONTES / "sh_placa").glob("*.py")):
         for no in _imports_de(arquivo):
             if isinstance(no, ast.ImportFrom) and no.level > 0:
                 continue
@@ -279,7 +279,7 @@ def test_a_rede_da_placa_fica_no_sh_placa():
             nomes = [a.name for a in no.names] if isinstance(no, ast.Import) else [no.module or ""]
             for nome in nomes:
                 assert nome.split(".")[0] not in REDE_DA_PLACA, (
-                    f"{arquivo.relative_to(SCRIPTS)}:{no.lineno}: importa {nome} (a rede da placa mora no sh_placa)"
+                    f"{arquivo.relative_to(FONTES)}:{no.lineno}: importa {nome} (a rede da placa mora no sh_placa)"
                 )
 
 
@@ -297,7 +297,7 @@ def test_a_janela_abre_sem_carregar_a_rede_da_placa():
         capture_output=True,
         text=True,
         check=True,
-        env={**os.environ, "PYTHONPATH": str(SCRIPTS), "QT_QPA_PLATFORM": "offscreen"},
+        env={**os.environ, "PYTHONPATH": str(FONTES), "QT_QPA_PLATFORM": "offscreen"},
     )
     assert saida.stdout.strip() == "[]", saida.stdout + saida.stderr
 
@@ -324,7 +324,7 @@ def test_o_simulador_e_o_diagnostico_sem_o_extra_placa():
         f"for nome in {SEM_O_EXTRA_PLACA!r}: __import__('sh_placa.' + nome)\n"
     )
     saida = subprocess.run(
-        [sys.executable, "-c", codigo], capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(SCRIPTS)}
+        [sys.executable, "-c", codigo], capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(FONTES)}
     )
     assert saida.returncode == 0, saida.stderr
 
@@ -340,7 +340,7 @@ def test_a_interface_so_fala_com_o_motor_pela_api():
             for nome in nomes:
                 if nome.split(".")[0] == "supraharmonicos":
                     assert nome == "supraharmonicos.api", (
-                        f"{arquivo.relative_to(SCRIPTS)}:{no.lineno}: importa {nome}; use supraharmonicos.api"
+                        f"{arquivo.relative_to(FONTES)}:{no.lineno}: importa {nome}; use supraharmonicos.api"
                     )
 
 
@@ -356,7 +356,7 @@ def test_importar_a_camada_de_dados_nao_carrega_o_qt():
         capture_output=True,
         text=True,
         check=True,
-        env={**os.environ, "PYTHONPATH": str(SCRIPTS)},
+        env={**os.environ, "PYTHONPATH": str(FONTES)},
     )
     assert saida.stdout.strip() == "[]", saida.stdout + saida.stderr
 
@@ -376,11 +376,21 @@ def test_plotagem_so_e_importada_pelo_modo_de_plotagem_de_forma_tardia():
     "entrada", ["adc_tool.py", "gerar_perfil_sonda.py", "medir_captura.py", "compactar_amostras.py", "medir_fase.py"]
 )
 def test_entradas_em_scripts_sao_finas(entrada):
-    texto = (SCRIPTS / entrada).read_text(encoding="utf-8")
-    codigo = [ln for ln in ast.parse(texto).body if not isinstance(ln, ast.Expr)]  # tira o docstring
-    assert len(texto.splitlines()) < 40
-    assert len(codigo) <= 2, "a lógica mora em scripts/supraharmonicos; a entrada só chama main()"
+    texto = (FONTES.parent / "scripts" / entrada).read_text(encoding="utf-8")
+    codigo = [type(no).__name__ for no in ast.parse(texto).body if not isinstance(no, ast.Expr)]  # tira o docstring
+    assert len(texto.splitlines()) < 45
+    assert codigo == ["Import", "ImportFrom", "ImportFrom", "If"], (
+        "a lógica mora em src/supraharmonicos; a entrada só chama main()"
+    )
+    assert 'parents[1] / "src"' in texto  # roda do repositório, sem instalar nada
     assert "SystemExit(main())" in texto and "from supraharmonicos." in texto
+
+
+def test_os_pacotes_moram_em_src():
+    """EST-08: em ``scripts/`` ficam só as entradas, os benchmarks e os perfis das sondas."""
+    scripts = FONTES.parent / "scripts"
+    assert {p.parent.name for p in FONTES.glob("*/__init__.py")} == {"supraharmonicos", "sh_placa", "sh_analyzer_gui"}
+    assert [p for p in scripts.glob("*/__init__.py") if p.parent.name != "benchmarks"] == []
 
 
 def test_medir_captura_nao_depende_dos_modos_do_adc_tool():
@@ -393,7 +403,7 @@ def test_as_partes_da_janela_nao_se_importam():
     """EST-01: a JanelaPrincipal compõe as partes (os mixins de sh_analyzer_gui/partes_da_janela/); uma parte não
     importa outra parte nem a janela, para não voltarem a se emaranhar (o que uma usa da outra chega por ``self``).
     Só as constantes são de todas. O import de dentro do ``if TYPE_CHECKING:`` é só para os tipos: não roda."""
-    pasta = Path(__file__).resolve().parent.parent / "scripts" / "sh_analyzer_gui" / "partes_da_janela"
+    pasta = Path(__file__).resolve().parent.parent / "src" / "sh_analyzer_gui" / "partes_da_janela"
     partes = {p.stem for p in pasta.glob("*.py")} - {"__init__", "constantes"}
     assert len(partes) >= 6, partes
     for parte in sorted(partes):
@@ -429,7 +439,7 @@ def test_os_metodos_das_partes_dizem_de_que_classe_e_o_self(pasta, classe):
     dela: não acusa o nome errado, e o editor não acha os usos de um atributo da janela dentro das partes."""
     metodos = [
         (arquivo.stem, metodo)
-        for arquivo in sorted((SCRIPTS / "sh_analyzer_gui" / pasta).glob("*.py"))
+        for arquivo in sorted((FONTES / "sh_analyzer_gui" / pasta).glob("*.py"))
         for parte in ast.parse(arquivo.read_text(encoding="utf-8")).body
         if isinstance(parte, ast.ClassDef)
         and parte.name.endswith(classe.replace("Principal", "").removeprefix("Vista"))
@@ -455,14 +465,14 @@ def test_a_area_das_figuras_abre_sem_carregar_o_matplotlib():
         capture_output=True,
         text=True,
         check=True,
-        env={**os.environ, "PYTHONPATH": str(SCRIPTS), "QT_QPA_PLATFORM": "offscreen"},
+        env={**os.environ, "PYTHONPATH": str(FONTES), "QT_QPA_PLATFORM": "offscreen"},
     )
     assert saida.stdout.strip() == "[]", saida.stdout + saida.stderr
 
 
 def test_nenhum_desenhista_das_figuras_passa_de_400_linhas():
     """EST-04: o desenho das figuras em partes (dados/desenho/) e a página (dados/desenho_da_figura.py)."""
-    pasta = SCRIPTS / "sh_analyzer_gui" / "dados"
+    pasta = FONTES / "sh_analyzer_gui" / "dados"
     for arquivo in [pasta / "desenho_da_figura.py", *sorted((pasta / "desenho").glob("*.py"))]:
         assert len(arquivo.read_text(encoding="utf-8").splitlines()) <= 400, arquivo.name
 
@@ -475,8 +485,8 @@ def test_nenhuma_conta_em_float32():
     textos = {"float32", "<f4", "f4", ">f4", "float16", "complex64"}
     achados = []
     for pacote in ("supraharmonicos", "sh_analyzer_gui", "sh_placa"):
-        for caminho in sorted((SCRIPTS / pacote).rglob("*.py")):
-            onde = caminho.relative_to(SCRIPTS).as_posix()
+        for caminho in sorted((FONTES / pacote).rglob("*.py")):
+            onde = caminho.relative_to(FONTES).as_posix()
             if onde in de_fora:
                 continue
             for no in ast.walk(ast.parse(caminho.read_text(encoding="utf-8"))):

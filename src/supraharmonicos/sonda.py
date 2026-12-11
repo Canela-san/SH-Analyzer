@@ -47,10 +47,18 @@ log = logging.getLogger(__name__)
 # do usuário, plotagem) -- nenhuma dessas etapas precisa saber que existe
 # uma sonda.
 
+
 # Pasta de perfis usada quando --sondas-dir não é informado: 'scripts/sondas/',
-# ao lado da pasta deste pacote (scripts/supraharmonicos/). Só vale para o layout do
+# ao lado da pasta deste pacote (src/supraharmonicos/). Só vale para o layout do
 # repositório; para outro lugar, use --sondas-dir.
-SONDAS_DIR_PADRAO = Path(__file__).resolve().parent.parent / "sondas"
+def _pasta_das_sondas() -> Path:
+    """Os perfis que vêm com o programa: ao lado dos pacotes no aplicativo instalado, e em ``scripts/sondas`` no repositório."""
+    fontes = Path(__file__).resolve().parent.parent
+    instalada = fontes / "sondas"
+    return instalada if instalada.is_dir() else fontes.parent / "scripts" / "sondas"
+
+
+SONDAS_DIR_PADRAO = _pasta_das_sondas()
 
 TIPOS_PERFIL_SUPORTADOS = ("resposta_frequencia", "ganho_fixo")
 

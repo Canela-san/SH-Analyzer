@@ -361,6 +361,10 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   - As entradas finas (`scripts/adc_tool.py` etc.) continuam, com o bloco PEP 723.
 - **Pronto quando.** A suíte, os instaladores e o `uv run scripts/adc_tool.py` rodam iguais; um commit só, com
   `git mv` (o histórico segue).
+- **Feito em 11/12/2026.** Os três pacotes em `src/`, num commit só; em `scripts/` ficam as entradas (com a `src/` no caminho), os
+  benchmarks e os perfis das sondas. Nenhum comando mudou. Um teste confere que nenhum pacote volta para `scripts/`.
+  No firmware, três comentários ainda dizem `scripts/`: mudar o texto pediria uma atualização da placa à toa, e fica para a próxima
+  mudança dele.
 
 **EST-09 — Os testes por pacote** · P2 · M
 - **Por quê.** São ~200 arquivos numa pasta só, com os falsos misturados aos testes: `pru_falsa.py`,
@@ -1688,7 +1692,7 @@ As opções:
   abre a JOSS e a SignPath e permite o uso comercial por terceiros.
 - **(c) Licença dupla.** A SignPath a recusa.
 
-**D2 — O leiaute `src/` (EST-08).** A recomendação é fazer na onda 5, junto da plataforma.
+**D2 — O leiaute `src/` (EST-08).** Decidido em 11/12/2026: sim, e feito na onda 5.
 
 **D3 — A formatação automática (QLD-03).** A recomendação é sim, num commit só com o `.git-blame-ignore-revs`.
 

@@ -394,7 +394,7 @@ fora de 0–7, valores-limite).
 
 ### T3 — Cobertura onde está baixa
 
-`plotagem.py` (49 %) e `escrita_perfil.py` (65 %) — `pytest --cov=scripts/supraharmonicos`. Ganho baixo: o que
+`plotagem.py` (49 %) e `escrita_perfil.py` (65 %) — `pytest --cov=src/supraharmonicos`. Ganho baixo: o que
 importa (contas) já está coberto; vale cobrir a decimação de P1 quando ela existir.
 
 ---

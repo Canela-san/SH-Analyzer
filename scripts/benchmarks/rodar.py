@@ -2,11 +2,11 @@
 a memória de pico é a desse processo (o ``ru_maxrss`` do ``os.wait4``).
 
     python scripts/benchmarks/rodar.py --saida hoje.json
-    python scripts/benchmarks/rodar.py --codigo hoje=scripts --codigo ontem=/tmp/ontem/scripts --saida medidas.json
+    python scripts/benchmarks/rodar.py --codigo hoje=src --codigo ontem=/tmp/ontem/src --saida medidas.json
 
 Com dois ``--codigo``, os dois lados se alternam caso a caso e rodada a rodada (hoje, ontem, hoje, ontem...): a máquina
 que esquenta ou que divide a CPU com outro job atrapalha os dois igual, e a comparação do :mod:`comparar` é justa.
-Os mesmos casos (os deste arquivo e de ``casos.py``) medem o código de cada lado: ``--codigo`` é a pasta ``scripts``
+Os mesmos casos (os deste arquivo e de ``casos.py``) medem o código de cada lado: ``--codigo`` é a pasta ``src`` (a ``scripts``, até a v1.4.2)
 de onde vêm o motor e a interface. Cada caso vale a mediana das ``--rodadas``.
 
 O bytecode de cada lado fica guardado, como no aplicativo instalado: uma rodada a mais, que não conta, o faz antes dos
@@ -30,7 +30,7 @@ import time
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
-SCRIPTS = AQUI.parent
+FONTES = AQUI.parents[1] / "src"
 
 
 def _ambiente(pasta: Path, codigo: Path, lado: str) -> dict[str, str]:
@@ -171,7 +171,7 @@ def main(argv: list[str] | None = None) -> int:
         action="append",
         default=[],
         metavar="LADO=PASTA",
-        help="a pasta scripts/ de um lado da comparação (padrão: hoje=a deste arquivo)",
+        help="a pasta src/ de um lado da comparação (a scripts/, até a v1.4.2; padrão: hoje=a deste repositório)",
     )
     p.add_argument("--casos", help="os casos, separados por vírgula (padrão: todos os não ocultos)")
     p.add_argument("--sem-interface", action="store_true", help="só os casos sem o Qt")
@@ -185,7 +185,7 @@ def main(argv: list[str] | None = None) -> int:
         _um_caso(args.um, args.pasta, args.preparar)
         return 0
     codigos = {}
-    for item in args.codigo or [f"hoje={SCRIPTS}"]:
+    for item in args.codigo or [f"hoje={FONTES}"]:
         lado, _, pasta = item.partition("=")
         if not pasta:
             p.error(f"--codigo {item!r}: use LADO=PASTA")

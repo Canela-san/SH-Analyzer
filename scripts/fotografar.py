@@ -10,7 +10,7 @@
 """As fotos da interface sem tela, e a comparação de duas pastas delas (QLD-06 do docs/master-plan.md).
 
     scripts/fotografar.py tirar .fotos/hoje
-    scripts/fotografar.py tirar .fotos/ontem --codigo /tmp/ontem/scripts
+    scripts/fotografar.py tirar .fotos/ontem --codigo /tmp/ontem/src
     scripts/fotografar.py comparar .fotos/ontem .fotos/hoje --diferencas .fotos/diferencas
 
 ``tirar`` abre o aplicativo com a captura de exemplo e fotografa cada tipo de vista da Análise, as Figuras e cada seção
@@ -40,7 +40,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-SCRIPTS = Path(__file__).resolve().parent
+FONTES = Path(__file__).resolve().parents[1] / "src"
 ALTURAS = {1280: 800, 1920: 1080}
 TEMAS = {"claro": ("claro", "normal"), "escuro": ("escuro", "normal"), "contraste": ("escuro", "alto")}
 IDIOMAS = {"pt": "pt-BR", "en": "en"}
@@ -303,7 +303,7 @@ def tirar(args: argparse.Namespace) -> int:
 def _usar_o_codigo(codigo: Path) -> None:
     """O aplicativo de ``codigo`` à frente de tudo: o Python põe a pasta deste arquivo (o de hoje) no começo do caminho,
     antes do ``PYTHONPATH``."""
-    sys.path[:] = [str(codigo), *(p for p in sys.path if Path(p or ".").resolve() not in (SCRIPTS, codigo))]
+    sys.path[:] = [str(codigo), *(p for p in sys.path if Path(p or ".").resolve() not in (FONTES, codigo))]
     import sh_analyzer_gui
 
     de_onde = Path(sh_analyzer_gui.__file__).resolve().parents[1]
@@ -345,7 +345,12 @@ def main(argv: list[str] | None = None) -> int:
     for nome, funcao in (("tirar", tirar), ("_tirar", _tirar)):
         s = sub.add_parser(nome, help="fotografa a interface" if nome == "tirar" else argparse.SUPPRESS)
         s.add_argument("pasta", type=Path)
-        s.add_argument("--codigo", type=Path, default=SCRIPTS, help="a pasta scripts/ de outra versão do aplicativo")
+        s.add_argument(
+            "--codigo",
+            type=Path,
+            default=FONTES,
+            help="a pasta src/ (ou a scripts/, até a v1.4.2) de outra versão do aplicativo",
+        )
         s.add_argument("--larguras", default=",".join(map(str, ALTURAS)))
         s.add_argument("--temas", default=",".join(TEMAS))
         s.add_argument("--idiomas", default=",".join(IDIOMAS))

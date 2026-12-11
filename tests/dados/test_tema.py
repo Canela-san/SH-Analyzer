@@ -73,7 +73,7 @@ def test_fontes_embutidas_tem_arquivos_e_licenca():
     """Cada fonte da lista está na pasta, com a licença; nenhum arquivo de fonte está na pasta sem estar na lista."""
     from sh_analyzer_gui.tema.fontes_embutidas import EMBUTIDAS, PAPEIS
 
-    pasta = Path(__file__).resolve().parents[2] / "scripts" / "sh_analyzer_gui" / "recursos" / "fontes"
+    pasta = Path(__file__).resolve().parents[2] / "src" / "sh_analyzer_gui" / "recursos" / "fontes"
     listados = set()
     for fonte in EMBUTIDAS:
         assert fonte.papel in PAPEIS and fonte.tipo_de_licenca in ("OFL-1.1", "Apache-2.0", "MIT")

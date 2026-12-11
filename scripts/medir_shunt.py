@@ -16,7 +16,12 @@ Este arquivo é só a ENTRADA de linha de comando; a lógica mora no pacote ``su
     uv run scripts/medir_shunt.py $DIA/shunt_1280Hz.csv $DIA/shunt_20736Hz.csv --csv scripts/sondas/shunt.csv
 """
 
-from supraharmonicos.cli_medir_shunt import main
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))  # os pacotes moram em src/
+
+from supraharmonicos.cli_medir_shunt import main  # noqa: E402
 
 if __name__ == "__main__":
     raise SystemExit(main())

@@ -19,7 +19,7 @@ from sh_analyzer_gui.dados.projeto import para_dict  # noqa: E402
 from sh_analyzer_gui.janela import JanelaPrincipal  # noqa: E402
 from sh_analyzer_gui.modelo.persistencia import descrever  # noqa: E402
 
-GUI = Path(__file__).resolve().parents[2] / "scripts" / "sh_analyzer_gui"
+GUI = Path(__file__).resolve().parents[2] / "src" / "sh_analyzer_gui"
 MUDAM_O_MODELO = {
     "_definir_anotacoes",
     "_definir_nome",

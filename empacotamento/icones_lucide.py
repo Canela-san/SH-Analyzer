@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gera ``scripts/sh_analyzer_gui/tema/lucide.py``, os caminhos dos ícones da interface, do pacote ``lucide-static``
+"""Gera ``src/sh_analyzer_gui/tema/lucide.py``, os caminhos dos ícones da interface, do pacote ``lucide-static``
 (VIS-07). Um ícone novo entra em :data:`ICONES`, com o nome que a interface usa e o do Lucide (https://lucide.dev).
 
     curl -sLo lucide.tgz https://registry.npmjs.org/lucide-static/-/lucide-static-1.89.0.tgz
@@ -18,7 +18,7 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-DESTINO = Path(__file__).resolve().parents[1] / "scripts" / "sh_analyzer_gui" / "tema" / "lucide.py"
+DESTINO = Path(__file__).resolve().parents[1] / "src" / "sh_analyzer_gui" / "tema" / "lucide.py"
 LICENCA = Path(__file__).resolve().parent / "licencas" / "Lucide.txt"
 
 ICONES = {

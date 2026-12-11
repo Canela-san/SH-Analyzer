@@ -261,7 +261,8 @@ jobs:
             scripts/ci.sh fotos
           else
             git worktree add --detach "$RUNNER_TEMP/ontem" "$ontem"
-            scripts/ci.sh fotos "$RUNNER_TEMP/ontem/scripts"
+            pasta=src; [ -d "$RUNNER_TEMP/ontem/src" ] || pasta=scripts   # até a v1.4.2, os pacotes moravam em scripts/
+            scripts/ci.sh fotos "$RUNNER_TEMP/ontem/$pasta"
             { echo "### As fotos de ${GITHUB_SHA::7} contra ${ontem::7}"; echo; cat .fotos/comparacao.md; } >> "$GITHUB_STEP_SUMMARY"
             if [ -d .fotos/diferencas ]; then
               echo "::notice::a tela mudou desde ontem: a tabela está no resumo, e as fotos no artefato fotos-diferencas"
@@ -348,9 +349,10 @@ jobs:
           git worktree add --detach "$RUNNER_TEMP/ontem" "$ontem"
 
       - name: Os benchmarks, hoje e ontem alternados
-        run: >-
-          scripts/ci.sh benchmarks --codigo hoje=scripts --codigo "ontem=$RUNNER_TEMP/ontem/scripts"
-          --saida .benchmarks/medidas.json
+        run: |
+          pasta=src; [ -d "$RUNNER_TEMP/ontem/src" ] || pasta=scripts   # até a v1.4.2, os pacotes moravam em scripts/
+          scripts/ci.sh benchmarks --codigo hoje=src --codigo "ontem=$RUNNER_TEMP/ontem/$pasta" \
+            --saida .benchmarks/medidas.json
 
       - name: A comparação
         id: comparacao

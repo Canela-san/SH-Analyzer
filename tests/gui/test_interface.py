@@ -55,7 +55,7 @@ def test_main_com_sair_ao_abrir_abre_e_sai_com_zero():
     import sys
     from pathlib import Path
 
-    scripts = Path(__file__).resolve().parents[2] / "scripts"
+    scripts = Path(__file__).resolve().parents[2] / "src"
     ambiente = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "PYTHONPATH": str(scripts)}
     r = subprocess.run(
         [sys.executable, "-m", "sh_analyzer_gui", "--sair-ao-abrir", "--tema", "claro"],

@@ -175,7 +175,7 @@ def _pngs(lados_por_svg, pasta_das_svgs: Path | None = None) -> list[tuple[int, 
 
     if QGuiApplication.instance() is None:
         _app = QGuiApplication(["receita", "-platform", "offscreen"])  # noqa: F841 (o QPainter pede uma)
-    pasta = pasta_das_svgs or RAIZ / "scripts" / "sh_analyzer_gui" / "recursos"
+    pasta = pasta_das_svgs or RAIZ / "src" / "sh_analyzer_gui" / "recursos"
     imagens = []
     for nome, lados in lados_por_svg:
         desenho = QSvgRenderer(str(pasta / nome))

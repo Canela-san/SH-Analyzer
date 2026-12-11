@@ -20,7 +20,7 @@ scripts/medir_captura.py captura.bin ──▶ números para o relatório (ruíd
 scripts/compactar_amostras.py pasta/ ──▶ pasta_<data>.zpaq.tar  (arquivamento sem perdas, conferido pelo SHA-256)
 ```
 
-Todo o código Python vive no **pacote `scripts/supraharmonicos/`**. Os quatro arquivos `scripts/adc_tool.py`, `scripts/gerar_perfil_sonda.py`, `scripts/medir_captura.py` e `scripts/compactar_amostras.py` são **entradas finas** (menos de 40 linhas): só chamam `main()` do pacote. Eles mantêm o bloco PEP 723 (`# /// script`), então `uv run scripts/adc_tool.py ...` continua funcionando sem instalar nada.
+Todo o código Python vive no **pacote `src/supraharmonicos/`**. Os quatro arquivos `scripts/adc_tool.py`, `scripts/gerar_perfil_sonda.py`, `scripts/medir_captura.py` e `scripts/compactar_amostras.py` são **entradas finas** (menos de 45 linhas, com a `src/` no caminho): só chamam `main()` do pacote. Eles mantêm o bloco PEP 723 (`# /// script`), então `uv run scripts/adc_tool.py ...` continua funcionando sem instalar nada.
 
 Três ideias organizam tudo:
 
@@ -36,17 +36,18 @@ Três ideias organizam tudo:
 firmware/                 C/Assembly (ARM + PRU) — fora deste guia — e o coletar.sh (bash; os modos em coleta/)
                           e o agente da placa (agente/shan_agente.py: Python só com a biblioteca padrão, responde em JSON)
                           (coleta interativa de calibração de sonda, bash puro)
+src/                      os três pacotes (até a v1.4.2, em scripts/)
+  supraharmonicos/        ← TODA a lógica Python (seção 3)
+  sh_placa/               a BeagleBone vista do computador, sem Qt: o cliente do agente, o diagnóstico, o simulador
+  sh_analyzer_gui/        a interface gráfica (PySide6): chama o supraharmonicos, nunca o contrário
+                          (docs/gui-plan.md); recursos/ leva uma cópia do ícone da marca
 scripts/
   adc_tool.py             entrada fina: CLI de análise/conversão/exportação
   gerar_perfil_sonda.py   entrada fina: CLI do gerador de perfis de sonda
   medir_captura.py        entrada fina: CLI das métricas de captura (para o relatório)
   compactar_amostras.py   entrada fina: arquivar/restaurar capturas sem perdas (pacote .zpaq.tar)
   sondas/*.json           perfis de sonda gerados (dados, não código); a pasta nasce no 1º perfil
-  supraharmonicos/        ← TODA a lógica Python (seção 3)
-  sh_analyzer_gui/        a interface gráfica (PySide6), em construção: chama o supraharmonicos, nunca o contrário
-                          (docs/gui-plan.md); recursos/ leva uma cópia do ícone da marca
   benchmarks/             as medidas que decidiram o motor de gráficos da interface (docs/gui-plan.md, seção 6.2)
-  sh_placa/               a BeagleBone vista do computador, sem Qt: o cliente do agente, o diagnóstico, o simulador
   ci.sh                   o que a CI roda, igual na sua máquina (seção 7.1)
 tests/                    pytest, uma pasta por pacote (seção 7)
 report/gerar_figuras.py   figuras do relatório/artigo (estilo único, PDF vetorial + macros siunitx);
@@ -78,7 +79,7 @@ ainda recusa `*.bin` e `*.zpaq.tar`, mas só para que nada seja versionado por e
 
 ---
 
-## 3. Módulos de `scripts/supraharmonicos/`
+## 3. Módulos de `src/supraharmonicos/`
 
 Camada = quem pode importar quem (um módulo só importa camadas **menores**).
 
@@ -256,7 +257,7 @@ seu `.h`, compilado sozinho; um módulo só inclui os das camadas de baixo e os 
 
 O `.gitignore` do repositório já ignora `.venv/`, `__pycache__/`, `.pytest_cache/`, `.ruff_cache/` e `*.egg-info/`. O `uv.lock` é versionado desde a v1.1.5: são as versões exatas que a CI testa, que os instaladores levam, que o SBOM lista e que o `pip-audit` confere. O `pyproject.toml` continua só com os limites mínimos, e o workflow mensal das dependências (`.github/workflows/dependencias.yml`) roda o `uv lock --upgrade` e abre um PR com a CI inteira. Até a v1.1.4 o `uv.lock` era ignorado, e a CI resolvia as versões mais recentes a cada execução; com o SBOM e a auditoria, as versões tinham de ser as mesmas da construção até a release.
 
-Atenção: a pasta padrão de perfis (`sondas.SONDAS_DIR_PADRAO`) é `scripts/sondas/`, **ao lado** do pacote — vale para o repositório e para instalação editável (`-e`). Fora disso, use `--sondas-dir`.
+Atenção: a pasta padrão de perfis (`sondas.SONDAS_DIR_PADRAO`) é a `scripts/sondas/` do repositório (no aplicativo instalado, a `sondas/` ao lado dos pacotes) — vale para o repositório e para instalação editável (`-e`). Fora disso, use `--sondas-dir`.
 
 ---
 
@@ -281,7 +282,7 @@ uv run --extra dev pytest                 # tudo: 1128 testes (~3 min)
 uv run --extra dev pytest -m "not e2e"    # rápido: 934 testes (~1 min) — use no dia a dia
 uv run --extra dev pytest -m e2e          # só ponta a ponta: 194 testes (a maior parte do tempo)
 uv run --extra dev pytest -n0 tests/motor/test_dsp.py::TestFiltros   # um teste só, sem paralelismo (pdb/breakpoint)
-uv run --extra dev pytest --cov=scripts/supraharmonicos --cov-report=term-missing   # cobertura do motor (~90 %)
+uv run --extra dev pytest --cov=src/supraharmonicos --cov-report=term-missing   # cobertura do motor (~90 %)
 scripts/ci.sh cobertura                   # a do motor, da interface e do sh_placa ([tool.coverage] do pyproject.toml)
 uv run --extra dev ruff check .
 ```
@@ -341,7 +342,7 @@ Quando acrescentar um teste: prefira `main([...])` no mesmo processo (fixture `c
 | `test_dependencias.py` | todo script com `if __name__ == "__main__"` (em `scripts/`, `relatorio/`, `tests/`, `firmware/`) roda com `uv run`: shebang do uv, permissão de execução, bloco PEP 723 com tudo o que ele importa ao carregar (seguindo o pacote e os módulos vizinhos) e versões iguais às do `pyproject.toml` |
 | `test_coletar_sonda.py` (+ `ler_adc_falso.py`) | `firmware/coleta/sonda.sh` de ponta a ponta contra um `ler_adc` falso: plano de frequências, conferência de cada captura (saturação, nível, frequência, CRC, disco cheio), menu C/R/P/A, modos `retomar`/`refinar`/`adensar`/`refazer`/`resumo`, Ctrl+C, `--amplitude`/`--amplitude-por-ponto` (metadados `ref:` no `.bin`, manifesto, plano, menu interativo, perfil gerado sem flag), `--grandeza tensao` (cabeçalho, textos, coluna `tensao_rms_V`, 2 canais, plano antigo = corrente), e que as constantes do cabeçalho e a gramática de amplitude batem com o firmware e o Python. Marcado `e2e` (usa `bash`; é pulado fora do Linux) |
 | `test_relatorio.py` | `report/gerar_figuras.py`: o ajuste do passa-baixa recupera K, f0 e Q conhecidos (com e sem pesos medidos) e vence os outros modelos pelo BIC; f−3dB, polos e incerteza no formato do siunitx; a figura e as macros são geradas (sem LaTeX, para rodar no CI); a figura do README sai em SVG, igual a cada execução; as figuras de 23/10 (`validacao_cadeia_senoides`, `espectro_supraharmonicos`) com capturas sintéticas na amplitude do modelo do T3f dão ~0 dB, diretas e dobradas, e as bandas laterais de uma AM de 80 %; sem as capturas, são puladas |
-| `test_marca.py` | `report/gerar_marca.py`: os SVGs da marca commitados em `docs/images/` são byte a byte os que o script gera (nenhum editado à mão nem esquecido depois de mudar o desenho); XML válido com título e descrição; `--saida` grava os seis arquivos; a cópia do ícone em `scripts/sh_analyzer_gui/recursos/` é a de `docs/images/` |
+| `test_marca.py` | `report/gerar_marca.py`: os SVGs da marca commitados em `docs/images/` são byte a byte os que o script gera (nenhum editado à mão nem esquecido depois de mudar o desenho); XML válido com título e descrição; `--saida` grava os seis arquivos; a cópia do ícone em `src/sh_analyzer_gui/recursos/` é a de `docs/images/` |
 | `test_interface.py` | a interface gráfica sem tela (pytest-qt, `QT_QPA_PLATFORM=offscreen` no `conftest.py`): a aplicação com o nome, a versão e o ícone desenhado em cada tamanho, e a janela principal. Pulado sem o extra `gui-dev`: roda no `scripts/ci.sh interface` |
 | `test_gui_piramide.py` | a pirâmide mín/máx da interface (`sh_analyzer_gui/dados/piramide.py` e `cache.py`), sem Qt: cada nível igual à força bruta (1 a 100 003 amostras, `int16`/`uint16`/`float` com NaN, 1 a 8 canais intercalados, memmap de um `.bin`), progresso e cancelamento, o arquivo `.shpir` (atômico, em memmap, estragado = recusado) e o cache (reaproveita, refaz, limite de tamanho, chave pelo CRC) |
 | `test_gui_consulta.py` | a consulta da janela visível (`dados/consulta.py`), sem Qt: janelas aleatórias em todos os zooms contra a força bruta (cada amostra numa coluna só, mín e máx exatos), os três regimes, as pontas, canais intercalados, NaN, a conversão afim |
@@ -449,7 +450,7 @@ scripts/ci.sh fuzz 600        # o libFuzzer na linha de comando e no .bin do res
 scripts/ci.sh interface       # os testes da interface gráfica (tests/gui/ e tests/dados/, sem tela)
 scripts/ci.sh interface 1/2   # só a primeira metade deles (--parte K/N: um teste para cada parte, em rodízio)
 scripts/ci.sh jornada         # a jornada curta da interface neste sistema (a CI a roda no Windows e no macOS)
-scripts/ci.sh fotos /tmp/antes/scripts  # as fotos da interface, e o que mudou contra outra versão do código
+scripts/ci.sh fotos /tmp/antes/src  # as fotos da interface, e o que mudou contra outra versão do código
 scripts/ci.sh complexidade    # a catraca: as funções acima de 10 (o C901) não passam de MAXIMO_DE_COMPLEXAS, nenhuma de 30
 scripts/ci.sh instaveis 5     # a interface 5 vezes com os testes em quarentena: a taxa de falha de cada teste
 scripts/ci.sh auditoria       # o pip-audit sobre as versões travadas no uv.lock (as vulnerabilidades conhecidas)
@@ -461,14 +462,14 @@ determinísticos, cada um num processo novo (a importação é a de quem abre o 
 caso, pelo `os.wait4`): importar o motor e a interface, criar a janela, montar as áreas, abrir o exemplo, trocar o
 tema, desenhar e exportar uma figura, abrir e conferir 1 min de captura a 400 kS/s, a pirâmide, o Welch (o
 sinal na memória e em blocos) e o espectrograma de 60 M amostras, as bandas IEC e os índices de qualidade de 1 min, e a exportação em HDF5. Cada caso
-vale a mediana de 3 rodadas. Com `--codigo hoje=scripts --codigo ontem=OUTRA/scripts`, os dois lados se alternam caso a
+vale a mediana de 3 rodadas. Com `--codigo hoje=src --codigo ontem=OUTRA/src`, os dois lados se alternam caso a
 caso na mesma máquina, e o `scripts/benchmarks/comparar.py` alerta acima de 15 % (com um piso de 20 ms e de 20 MB,
 abaixo do qual a diferença é ruído). O job noturno `benchmarks` compara o commit de hoje com o de 24 h atrás e guarda o
 JSON e a tabela de cada noite no branch `benchmarks`; ele falha com o alerta. Para medir uma mudança antes do commit:
 
 ```bash
 git worktree add /tmp/antes HEAD
-scripts/ci.sh benchmarks --codigo depois=scripts --codigo antes=/tmp/antes/scripts --saida /tmp/m.json
+scripts/ci.sh benchmarks --codigo depois=src --codigo antes=/tmp/antes/src --saida /tmp/m.json
 python3 scripts/benchmarks/comparar.py /tmp/m.json --antes antes --depois depois
 ```
 
@@ -479,7 +480,7 @@ os blocos de 16 × 16 pixels que mudaram de um jeito visível. Para ver o que um
 
 ```bash
 git worktree add /tmp/antes HEAD
-scripts/ci.sh fotos /tmp/antes/scripts      # .fotos/comparacao.md e .fotos/diferencas/ (antes, depois e os blocos)
+scripts/ci.sh fotos /tmp/antes/src      # .fotos/comparacao.md e .fotos/diferencas/ (antes, depois e os blocos)
 ```
 
 O job noturno `fotos` faz o mesmo com o commit de 24 h atrás. Uma vista nova entra sozinha (pelo registro dos tipos); uma

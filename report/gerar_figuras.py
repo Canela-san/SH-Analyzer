@@ -74,7 +74,7 @@ from matplotlib.ticker import (  # noqa: E402
 from scipy.optimize import curve_fit  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "scripts"))
+sys.path.insert(0, str(RAIZ / "src"))
 
 from supraharmonicos.cabecalho import ler_cabecalho  # noqa: E402
 from supraharmonicos.fase_quadrada import fase_do_modelo, h_segunda_ordem  # noqa: E402

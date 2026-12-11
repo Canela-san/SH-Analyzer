@@ -45,10 +45,10 @@ def test_main_grava_os_arquivos_na_pasta_pedida(gm, tmp_path):
 
 
 def test_a_interface_grafica_leva_o_icone_atual():
-    """O pacote da interface (``scripts/sh_analyzer_gui/recursos/``) leva uma cópia do ícone, para funcionar
+    """O pacote da interface (``src/sh_analyzer_gui/recursos/``) leva uma cópia do ícone, para funcionar
     instalado; a cópia tem de ser a de ``docs/images/``, a que o ``gerar_marca.py`` gera."""
     for nome in ("app-icon.svg", "app-icon-small.svg"):
-        copia = RAIZ / "scripts" / "sh_analyzer_gui" / "recursos" / nome
+        copia = RAIZ / "src" / "sh_analyzer_gui" / "recursos" / nome
         assert copia.read_bytes() == (RAIZ / "docs" / "images" / nome).read_bytes(), (
             f"{copia.relative_to(RAIZ)} difere de docs/images/{nome}: copie o de docs/images/"
         )

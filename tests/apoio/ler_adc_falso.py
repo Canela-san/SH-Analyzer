@@ -71,7 +71,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from capturas_sinteticas import montar_cabecalho, planta_h, volts_para_codigos  # noqa: E402
 from supraharmonicos.referencia import extrair_referencia  # noqa: E402
 

@@ -11,7 +11,7 @@
 de corrente a partir das capturas geradas pelo ./coletar.sh sonda.
 
 Este arquivo é só a ENTRADA de linha de comando; a lógica mora no pacote
-``supraharmonicos`` (ao lado deste arquivo): medição em ``calibracao_sonda``,
+``supraharmonicos`` (em ``src/``): medição em ``calibracao_sonda``,
 escrita do JSON em ``escrita_perfil``, flags em ``cli_gerar_perfil``. A
 explicação de como a corrente real é conhecida, de como a frequência é medida
 e do gotcha de unidades do ``--ganho`` está no docstring de
@@ -22,7 +22,12 @@ e do gotcha de unidades do ``--ganho`` está no docstring de
         --fabricante Fluke --modelo i30s --plot
 """
 
-from supraharmonicos.cli_gerar_perfil import main
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))  # os pacotes moram em src/
+
+from supraharmonicos.cli_gerar_perfil import main  # noqa: E402
 
 if __name__ == "__main__":
     raise SystemExit(main())

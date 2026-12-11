@@ -18,9 +18,9 @@ from pathlib import Path
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules, copy_metadata
 
 RAIZ = Path(SPECPATH).parent          # noqa: F821 (SPECPATH é do PyInstaller)
-SCRIPTS = RAIZ / "scripts"
+FONTES = RAIZ / "src"
 OBRA = Path(workpath)                 # noqa: F821 (a pasta de trabalho desta construção)
-sys.path[:0] = [str(SCRIPTS), str(RAIZ / "empacotamento")]
+sys.path[:0] = [str(FONTES), str(RAIZ / "empacotamento")]
 
 import enxugar  # noqa: E402
 import receita  # noqa: E402
@@ -38,7 +38,7 @@ QT_FORA = [f"PySide6.{m}" for m in (
 
 datas = collect_data_files("sh_analyzer_gui", includes=["recursos/*", "recursos/fontes/*", "recursos/traducoes/*"])
 datas += [(str(RAIZ / "docs" / guia), "ajuda") for guia in ("gui-guide.md", "gui-guide.en.md")]  # caminho_do_guia
-datas += [(str(p), "sondas") for p in sorted((SCRIPTS / "sondas").glob("*.json"))]  # supraharmonicos.sonda
+datas += [(str(p), "sondas") for p in sorted((RAIZ / "scripts" / "sondas").glob("*.json"))]  # supraharmonicos.sonda
 datas += receita.preparar_firmware(OBRA / "firmware")                          # sh_placa.atualizacao e .agente
 datas += [(str(RAIZ / "empacotamento" / "AVISOS.txt"), "."), (str(RAIZ / "LICENSE"), "."),
           *((str(p), "licencas") for p in sorted((RAIZ / "empacotamento" / "licencas").glob("*.txt")))]
@@ -47,7 +47,7 @@ for distribuicao in ["sh-analyzer", *receita.distribuicoes()]:          # a do p
 
 a = Analysis(  # noqa: F821
     [str(RAIZ / "empacotamento" / "entrada.py")],
-    pathex=[str(SCRIPTS)],
+    pathex=[str(FONTES)],
     # A interface importa as telas, o motor e a placa sob demanda: aqui entram todos, para o pacote ter o que o
     # aplicativo vai usar (o NumPy, o SciPy e o Matplotlib vêm com o motor). E os módulos do agente e dos programas da
     # placa simulada, que rodam com o executável fazendo de Python (sh_placa.como_python).

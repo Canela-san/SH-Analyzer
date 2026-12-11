@@ -24,7 +24,7 @@ import tempfile
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "scripts"))
+sys.path.insert(0, str(RAIZ / "src"))
 
 from sh_analyzer_gui import atalho  # noqa: E402
 
@@ -48,7 +48,7 @@ def montar(pasta_do_app: Path, appdir: Path) -> None:
     apprun.chmod(0o755)
     nome = atalho.ID_DO_APLICATIVO
     (appdir / f"{nome}.desktop").write_text(atalho.conteudo([nome], nome), encoding="utf-8")
-    svg = (RAIZ / "scripts" / "sh_analyzer_gui" / "recursos" / "app-icon.svg").read_bytes()
+    svg = (RAIZ / "src" / "sh_analyzer_gui" / "recursos" / "app-icon.svg").read_bytes()
     (appdir / f"{nome}.svg").write_bytes(svg)
     icones = appdir / "usr/share/icons/hicolor/scalable/apps"
     icones.mkdir(parents=True)

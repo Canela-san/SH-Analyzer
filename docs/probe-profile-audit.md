@@ -2,7 +2,7 @@
 
 **Escopo:** `coletar.sh sonda` → `gerar_perfil_sonda.py` → `scripts/sondas/<id>.json` → `adc_tool.py` (cabeçalho v2 gravado por `ler_adc.c`).
 **Método:** leitura do código + experimentos com capturas **sintéticas** de uma sonda de resposta conhecida (passa-baixa de 1ª ordem, fc = 30 kHz; shunt 0,1 Ω; ruído de 0,5 mV no ADC). Nada foi testado em hardware real — as conclusões abaixo valem para o *software*; a exatidão física depende da bancada (seção 3).
-**Reprodução:** `uv run --extra dev pytest tests/e2e` (12 testes, ~30 s; a suíte nasceu como `scripts/test_perfil_sonda.py` e foi migrada para pytest quando o código Python virou o pacote `scripts/supraharmonicos/` — ver `docs/software-architecture.md`). Os nomes de função citados abaixo (`ler_cabecalho`, `aplicar_correcao_sonda`, `carregar_perfil_sonda`...) continuam os mesmos; só mudaram de arquivo, do antigo `adc_tool.py` para os módulos do pacote.
+**Reprodução:** `uv run --extra dev pytest tests/e2e` (12 testes, ~30 s; a suíte nasceu como `scripts/test_perfil_sonda.py` e foi migrada para pytest quando o código Python virou o pacote `src/supraharmonicos/` — ver `docs/software-architecture.md`). Os nomes de função citados abaixo (`ler_cabecalho`, `aplicar_correcao_sonda`, `carregar_perfil_sonda`...) continuam os mesmos; só mudaram de arquivo, do antigo `adc_tool.py` para os módulos do pacote.
 
 ---
 
@@ -20,7 +20,7 @@ Com 19 pontos, o `gerar_perfil_sonda.py` recuperou o ganho verdadeiro com erro �
 ## 2. Bugs encontrados e corrigidos
 
 > A coluna "Onde" mostra os arquivos **da época da auditoria**. Depois, o código passou para o
-> pacote `scripts/supraharmonicos/`. Onde cada correção mora hoje: bugs 1, 3 e 5 em `sonda.py`
+> pacote `src/supraharmonicos/`. Onde cada correção mora hoje: bugs 1, 3 e 5 em `sonda.py`
 > (`conferir_calibracao_perfil`, `resolver_perfil_canal`, `aplicar_correcao_sonda`); bug 2 em
 > `modos.py` (`aplicar_correcao_sondas`); bug 4 em `sonda.py` (`carregar_perfil_sonda`) e
 > `escrita_perfil.py`; bug 6 em `escrita_perfil.py` (`gravar_perfil_validado`); bug 7 em
@@ -113,7 +113,7 @@ A divisão espectral do registro inteiro trata o sinal como periódico; em regis
 
 ## 5. Arquivos alterados
 
-> Caminhos da época da auditoria; hoje a lógica Python está no pacote `scripts/supraharmonicos/` e a suíte em `tests/e2e/`.
+> Caminhos da época da auditoria; hoje a lógica Python está no pacote `src/supraharmonicos/` e a suíte em `tests/e2e/`.
 
 | Arquivo | Mudança |
 |---|---|

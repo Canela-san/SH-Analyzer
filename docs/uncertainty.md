@@ -2,7 +2,7 @@
 
 Cada número do aplicativo tem um erro possível, e este documento diz de quanto, de onde ele vem e como foi conferido. A conta
 segue o GUM (JCGM 100) e, para o que não é linear, o Suplemento 1 (JCGM 101, o Monte Carlo). O código é o
-`scripts/supraharmonicos/incerteza.py`; os testes, o `tests/motor/test_incerteza.py`.
+`src/supraharmonicos/incerteza.py`; os testes, o `tests/motor/test_incerteza.py`.
 
 ## O modelo
 

@@ -119,7 +119,7 @@ def test_nenhuma_lambda_ligada_a_troca_de_tema():
     import re
     from pathlib import Path
 
-    pacote = Path(__file__).resolve().parents[2] / "scripts" / "sh_analyzer_gui"
+    pacote = Path(__file__).resolve().parents[2] / "src" / "sh_analyzer_gui"
     for arquivo in pacote.rglob("*.py"):
         assert not re.search(r"mudou\.connect\(\s*lambda", arquivo.read_text(encoding="utf-8")), arquivo.name
 
