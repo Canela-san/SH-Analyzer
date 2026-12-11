@@ -32,7 +32,7 @@ a correção de sonda (``aplicar_correcao_sonda``) e a carga de um perfil escolh
 
 Depende de: ``amostras``, ``bandas_iec``, ``cabecalho``, ``canais``, ``constantes``, ``contexto``, ``erros``,
 ``espectro``, ``filtros``, ``fundamental``, ``harmonicos``, ``hdf5``, ``incerteza``, ``metricas_captura``, ``recorte``,
-``cristas``, ``sinal_em_blocos``, ``sinteticos``, ``sonda``, ``tons``.
+``campanhas``, ``cristas``, ``sinal_em_blocos``, ``sinteticos``, ``sonda``, ``tons``.
 """
 
 from __future__ import annotations
@@ -56,6 +56,7 @@ import numpy as np
 # aliasing e os pacotes do compactar. Pela api, como o resto (a interface só importa esta fachada); a paridade com a
 # CLI fica nos testes deles.
 from . import aliasing as aliasing
+from . import campanhas as campanhas
 from . import compactacao as compactacao
 from . import cristas as cristas
 from . import formato_shan as shan

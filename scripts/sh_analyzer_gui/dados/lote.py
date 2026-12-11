@@ -6,6 +6,9 @@ qualidade da IEC 61000-4-30 (``qualidade.indices``, sem as janelas marcadas), as
 (``espectros.bandas_do_trecho``) e os eventos (``qualidade.eventos``, os de tensão só nos canais de tensão). Com
 ``limite_s``, só os primeiros segundos de cada captura (o lote rápido de uma semana de capturas de 1 h).
 
+**A campanha** (CIE-06) sai das mesmas bandas: com ``campanhas``, cada captura soma as dela nos intervalos do relógio
+(``api.campanhas``), por canal, e as janelas são largadas em seguida.
+
 **O instante** de cada linha é o início gravado no cabeçalho (o relógio da placa); sem ele, a data do arquivo. A
 integridade é a do CRC das amostras (``api.conferir_integridade``), quando a captura o tem.
 """
@@ -30,6 +33,32 @@ from .cadeia import Cadeia, ContextoDaCadeia
 EXTENSOES = (".bin", ".h5", ".hdf5")
 GRANDEZA_TENSAO = 0  # a de constantes.GRANDEZA_TENSAO (o canal sem informação também é tensão)
 SEM_VALOR = float("nan")
+PERCENTIS = (99, 95, 50)
+
+
+@dataclass(frozen=True)
+class ChaveDaCampanha:
+    """O que não se mistura numa campanha: o canal e a unidade dele."""
+
+    canal: int
+    grandeza: str
+    unidade: str
+
+
+class Campanhas:
+    """Os somadores de um lote, um por canal e unidade."""
+
+    def __init__(self, intervalo_s: float = api.campanhas.INTERVALO_PADRAO_S):
+        self.intervalo_s = intervalo_s
+        self._somadores: dict[ChaveDaCampanha, api.campanhas.SomadorDaCampanha] = {}
+
+    def juntar(self, chave: ChaveDaCampanha, inicio: datetime.datetime, bandas: api.BandasIEC) -> None:
+        somador = self._somadores.setdefault(chave, api.campanhas.SomadorDaCampanha(self.intervalo_s))
+        somador.juntar(inicio.timestamp(), bandas)
+
+    def prontas(self) -> dict[ChaveDaCampanha, api.campanhas.Campanha]:
+        feitas = {chave: s.campanha() for chave, s in sorted(self._somadores.items(), key=lambda i: i[0].canal)}
+        return {chave: c for chave, c in feitas.items() if c is not None}
 
 
 @dataclass(frozen=True)
@@ -109,12 +138,13 @@ def calcular_captura(
     canais: Sequence[int] | None = None,
     limite_s: float | None = None,
     sondas_dir: Path | None = None,
+    campanhas: Campanhas | None = None,
     numero: Callable[[float, int], str] = q._numero,
     progresso: Callable[[float], None] | None = None,
     cancelado: Callable[[], bool] | None = None,
 ) -> list[LinhaDoLote]:
     """As linhas de uma captura (uma por canal; ``canais``: só estes, quando ela os tem). Uma captura que não abre
-    vira uma linha com o erro."""
+    vira uma linha com o erro. ``campanhas``: onde as bandas dela se somam às das outras."""
     caminho = Path(caminho)
     try:
         captura = api.abrir_captura(caminho, sondas_dir=sondas_dir)
@@ -169,6 +199,8 @@ def calcular_captura(
             bandas = esp.bandas_do_trecho(
                 trecho, esp.OpcoesDasBandas().parametros, progresso=parte(0.5, 0.85), cancelado=cancelado
             ).bandas
+            if campanhas is not None and inicio is not None:
+                campanhas.juntar(ChaveDaCampanha(canal.numero, canal.nome_grandeza, canal.unidade), inicio, bandas)
             p95 = bandas.estatisticas()["p95"]
             if len(p95):
                 i = int(np.argmax(p95))

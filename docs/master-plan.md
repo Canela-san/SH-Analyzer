@@ -1168,6 +1168,14 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   - a curva de duração;
   - o mapa hora × banda.
 - **Pronto quando.** Uma campanha sintética de vários dias dá os percentis esperados (teste).
+- **Feito em 11/12/2026.** `supraharmonicos/campanhas.py`: o lote soma as bandas de cada captura em intervalos do relógio (3 s,
+  1 min, 10 min ou 1 h) e larga as janelas; uma semana de 10 min são 1008 linhas. O diálogo do lote ganhou as abas
+  **Percentis por banda** (máximo, CP99, CP95, CP50), **Curva de duração** e **Hora × banda**, com a cobertura mínima e o CSV
+  de cada uma, sem refazer as contas do lote.
+  - Testes: uma semana sintética (1008 intervalos) com os percentis, o RMS, a curva de duração e o mapa por hora exatos; e
+    48 capturas de verdade (dois dias, uma por hora), com uma emissão de 0,5 V das 18 h às 22 h: o CP95 e o CP80 a 1 %.
+  - Os 150/180 ciclos e os 10 min já estavam no motor (`--bandas-iec-agregar`). **Falta o texto da norma** para conferir o
+    alinhamento, o intervalo de 2 h e as regras de marcação na agregação (a lista do CIE-01).
 
 **CIE-07 — O gerador de sinais sintéticos** · P2 · M
 - **Por quê.** Para validar métodos e para ensinar. Os testes já têm o `capturas_sinteticas.py`.

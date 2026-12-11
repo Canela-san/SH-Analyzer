@@ -1,5 +1,6 @@
 """A análise em lote ("Análise em lote…", ``dados/lote.py``): uma pasta de capturas (com as subpastas: as sessões
-de vários dias), os mesmos índices em cada captura e canal, a tabela, a tendência no tempo e o CSV. As contas numa
+de vários dias), os mesmos índices em cada captura e canal, a tabela, a tendência no tempo, a estatística da campanha
+(``campanha.py``: os percentis por banda, a curva de duração e o mapa hora × banda) e o CSV. As contas numa
 tarefa que se cancela; um duplo clique numa linha abre a captura no projeto.
 """
 
@@ -11,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 import pyqtgraph as pg
+import supraharmonicos.api as api
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
@@ -30,6 +32,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ... import idioma
 from ...componentes.basicos import Botao
 from ...componentes.numeros import formatar_duracao, formatar_si, separador_decimal
 from ...dados import lote
@@ -37,7 +40,9 @@ from ...graficos.faixa import EixoDoTema
 from ...tema.aplicar import aparencia
 from ...tema.movimento import AparecerEsmaecendo
 from ...tema.tokens import cor_do_traco
+from .campanha import AbasDaCampanha
 
+INTERVALOS = ((3.0, "3 s"), (60.0, "1 min"), (600.0, "10 min"), (3600.0, "1 h"))
 TRECHOS = ((None, "A captura inteira"), (60.0, "Os primeiros 60 s"), (600.0, "Os primeiros 10 min"))
 COLUNAS = (
     "Início",
@@ -65,7 +70,7 @@ class DialogoDoLote(AparecerEsmaecendo, QDialog):
         super().__init__(parent)
         self.setObjectName("dialogo_do_lote")
         self.setWindowTitle(self.tr("Análise em lote"))
-        self.resize(1080, 680)
+        self.resize(1180, 760)
         self.tarefas, self.dialogos = tarefas, dialogos
         self.linhas: list[lote.LinhaDoLote] = []
         self._tarefa = None
@@ -91,12 +96,23 @@ class DialogoDoLote(AparecerEsmaecendo, QDialog):
         for limite, texto in TRECHOS:
             self.trecho.addItem(self.tr(texto), limite)
         self.trecho.setToolTip(self.tr("Os primeiros segundos de cada captura fazem um lote longo andar rápido"))
+        self.intervalo = QComboBox()
+        self.intervalo.setObjectName("intervalo_do_lote")
+        for segundos, texto in INTERVALOS:
+            self.intervalo.addItem(self.tr("Campanha em intervalos de {}").format(texto), segundos)
+        self.intervalo.setCurrentIndex(self.intervalo.findData(api.campanhas.INTERVALO_PADRAO_S))
+        self.intervalo.setToolTip(
+            self.tr(
+                "As bandas de todas as capturas se juntam em intervalos do relógio, e os percentis são sobre eles. "
+                "A IEC 61000-4-30 agrega em 150/180 ciclos (uns 3 s) e em 10 min"
+            )
+        )
         self.calcular_botao = Botao(self.tr("Calcular"), "primario", "play")
         self.calcular_botao.setObjectName("calcular_lote")
         self.calcular_botao.clicked.connect(lambda: self.calcular())
         linha = QHBoxLayout()
         linha.addWidget(self.pasta, 1)
-        for w in (escolher, self.subpastas, self.trecho, self.calcular_botao):
+        for w in (escolher, self.subpastas, self.trecho, self.intervalo, self.calcular_botao):
             linha.addWidget(w)
 
         self.tabela = QTableWidget(0, len(COLUNAS))
@@ -134,8 +150,9 @@ class DialogoDoLote(AparecerEsmaecendo, QDialog):
 
         divisor = QSplitter(Qt.Orientation.Vertical)
         divisor.addWidget(self.tabela)
-        divisor.addWidget(tendencia)
-        divisor.setSizes([330, 260])
+        self.campanha = AbasDaCampanha(tendencia, tarefas)
+        divisor.addWidget(self.campanha)
+        divisor.setSizes([280, 310])
 
         self.estado = QLabel()
         self.estado.setObjectName("estado_do_lote")
@@ -182,10 +199,13 @@ class DialogoDoLote(AparecerEsmaecendo, QDialog):
         if not caminhos:
             self.estado.setText(self.tr("Nenhuma captura (.bin ou .h5) em {}.").format(pasta))
             return None
-        limite = self.trecho.currentData()
+        limite, campanhas = self.trecho.currentData(), lote.Campanhas(self.intervalo.currentData())
 
         def trabalho(progresso, cancelado):
-            return lote.calcular(caminhos, limite_s=limite, progresso=progresso, cancelado=cancelado)
+            linhas = lote.calcular(
+                caminhos, limite_s=limite, campanhas=campanhas, progresso=progresso, cancelado=cancelado
+            )
+            return linhas, campanhas.prontas()
 
         self.estado.setText(self.tr("Calculando {} capturas…").format(len(caminhos)))
         self.calcular_botao.setText(self.tr("Cancelar"))
@@ -211,10 +231,11 @@ class DialogoDoLote(AparecerEsmaecendo, QDialog):
         if tarefa.estado != "concluida":
             self.estado.setText(self.tr("Cancelado."))
             return
-        self.mostrar(tarefa.resultado)
+        self.mostrar(*tarefa.resultado)
 
-    def mostrar(self, linhas) -> None:
+    def mostrar(self, linhas, campanhas=None) -> None:
         self.linhas = lote.em_ordem_de_tempo(linhas)
+        self.campanha.mostrar(campanhas or {})
         self._preencher()
         self._desenhar()
         capturas = len({linha.caminho for linha in self.linhas})
@@ -235,7 +256,7 @@ class DialogoDoLote(AparecerEsmaecendo, QDialog):
             valores = [
                 linha.inicio.astimezone().strftime("%d/%m/%Y %H:%M:%S") if linha.inicio else "—",
                 self._nome(linha),
-                f"{linha.canal} ({linha.grandeza})" if linha.canal >= 0 else "—",
+                f"{linha.canal} ({idioma.t(linha.grandeza)})" if linha.canal >= 0 else "—",
                 formatar_duracao(linha.duracao_s) if math.isfinite(linha.duracao_s) else "—",
                 linha.integridade,
                 _si(linha.frequencia_hz, "Hz", 6),
@@ -276,7 +297,7 @@ class DialogoDoLote(AparecerEsmaecendo, QDialog):
             valor = float(getattr(linha, chave))
             if linha.inicio is None or not math.isfinite(valor) or linha.canal < 0:
                 continue
-            nome = self.tr("canal {} ({})").format(linha.canal, linha.grandeza)
+            nome = self.tr("canal {} ({})").format(linha.canal, idioma.t(linha.grandeza))
             xs, ys = series.setdefault(nome, ([], []))
             xs.append(linha.inicio.timestamp())
             ys.append(fator * valor)
@@ -309,20 +330,23 @@ class DialogoDoLote(AparecerEsmaecendo, QDialog):
             self.abrirCaptura.emit(Path(self.linhas[linha].caminho))
 
     def exportar(self, caminho: Path | None = None) -> Path | None:
+        """O CSV da aba aberta: o lote inteiro na tendência, ou os números do gráfico da campanha."""
         if not self.linhas:
             return None
+        aba = self.campanha.aba()
         if caminho is None:
             pasta = self.pasta.text().strip() or str(Path.home())
-            caminho = self.dialogos.salvar_arquivo(
-                self.tr("Exportar o lote"), "CSV (*.csv)", str(Path(pasta) / f"lote-{datetime.date.today():%Y%m%d}.csv")
-            )
+            nome = f"{'lote' if aba == 'tendencia' else f'campanha-{aba}'}-{datetime.date.today():%Y%m%d}.csv"
+            caminho = self.dialogos.salvar_arquivo(self.tr("Exportar o lote"), "CSV (*.csv)", str(Path(pasta) / nome))
             if caminho is None:
                 return None
         caminho = Path(caminho)
         decimal = separador_decimal()
-        caminho.write_text(
-            lote.em_csv(self.linhas, separador=";" if decimal == "," else ",", decimal=decimal), encoding="utf-8"
-        )
+        separador = ";" if decimal == "," else ","
+        texto = self.campanha.em_csv(separador=separador, virgula=decimal)
+        if texto is None:
+            texto = lote.em_csv(self.linhas, separador=separador, decimal=decimal)
+        caminho.write_text(texto, encoding="utf-8")
         self.estado.setText(self.tr("Exportado: {}").format(caminho.name))
         return caminho
 
@@ -331,6 +355,7 @@ class DialogoDoLote(AparecerEsmaecendo, QDialog):
         for eixo in ("bottom", "left"):
             self.grafico.getAxis(eixo).setTextPen(QColor(t.texto2))
             self.grafico.getAxis(eixo).setPen(QColor(t.eixo))
+        self.campanha.por_o_tema(t)
         if self.linhas:
             self._desenhar()
 

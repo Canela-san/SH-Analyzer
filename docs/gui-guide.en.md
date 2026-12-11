@@ -697,6 +697,24 @@ run fast. The graph shows the **trend** of the chosen column over time (the star
 per channel; "Export CSV…" writes the table, and double-clicking a row opens the capture in the project. A `.h5` with
 the `.bin` of the same name next to it stays out (it is its export).
 
+### The campaign
+
+The same computation joins the IEC bands of all the captures in **clock intervals** (10 min, or the one you choose before
+computing): each interval keeps the RMS of the windows that fall in it, from any capture. The tabs next to the trend show,
+per channel:
+
+- **Percentiles per band**: the CP95 is the level the band does not exceed in 95 % of the intervals (also the CP99, the
+  CP50 and the maximum).
+- **Duration curve**: the part of the time the level is reached, in the chosen band or in the root sum of squares of all.
+- **Hour × band**: the CP95 of each hour of the day (local time), to see what turns on at night.
+
+The **coverage** says how much of each interval has data: a 1-min capture every 10 covers 10 %. With the minimum coverage,
+the intervals below it stay out. "Export CSV…" writes the numbers of the open tab.
+
+IEC 61000-4-30 aggregates over 150/180 cycles (about 3 s) and over 10 min. Here the intervals are seconds counted on the
+clock, and the windows are 200 ms; for an assessment against the standard, check there the interval, the percentile and the
+length of the campaign.
+
 ## Acquisition {#aquisicao}
 
 The **Acquisition** area talks to the board (over USB, over the local network or through the simulator): the

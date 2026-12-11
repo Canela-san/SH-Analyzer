@@ -677,6 +677,22 @@ mostra a **tendência** da coluna escolhida no tempo (o início gravado no cabe�
 CSV…" grava a tabela, e um duplo clique numa linha abre a captura no projeto. Um `.h5` com o `.bin` do mesmo nome ao
 lado fica de fora (é a exportação dele).
 
+### A campanha
+
+As mesmas contas juntam as bandas IEC de todas as capturas em **intervalos do relógio** (10 min, ou o que você escolher
+antes de calcular): cada intervalo guarda o RMS das janelas que caem nele, de qualquer captura. As abas ao lado da
+tendência mostram, por canal:
+
+- **Percentis por banda**: o CP95 é o nível que a banda não passa em 95 % dos intervalos (e o CP99, o CP50 e o máximo).
+- **Curva de duração**: em que parte do tempo o nível é alcançado, na banda escolhida ou na soma quadrática de todas.
+- **Hora × banda**: o CP95 de cada hora do dia (a hora local), para ver o que liga à noite.
+
+A **cobertura** diz quanto de cada intervalo tem dados: uma captura de 1 min a cada 10 cobre 10 %. Com a cobertura
+mínima, os intervalos com menos que isso ficam de fora. "Exportar CSV…" grava os números da aba aberta.
+
+A IEC 61000-4-30 agrega em 150/180 ciclos (uns 3 s) e em 10 min. Aqui os intervalos são de segundos contados no relógio,
+e as janelas, de 200 ms; para uma avaliação com a norma, confira nela o intervalo, o percentil e a duração da campanha.
+
 ## A aquisição {#aquisicao}
 
 A área **Aquisição** fala com a placa (pelo USB, pela rede local ou pelo simulador): a **Visão geral** (a placa, o
