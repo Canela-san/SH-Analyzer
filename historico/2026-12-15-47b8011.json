@@ -1,0 +1,208 @@
+{
+ "data": "2026-12-15T01:29:51Z",
+ "maquina": {
+  "sistema": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+  "python": "3.13.18",
+  "cpus": 4,
+  "processador": "x86_64"
+ },
+ "rodadas": 3,
+ "lados": {
+  "hoje": {
+   "importar_motor": {
+    "s": 0.08339341800001421,
+    "pico_mb": 44.636
+   },
+   "abrir_captura": {
+    "s": 0.0008398819999797524,
+    "amostras_s": 28715043304.39444,
+    "pico_mb": 44.604
+   },
+   "conferir_integridade": {
+    "s": 0.039652832999991006,
+    "amostras_s": 608209960.6856709,
+    "pico_mb": 77.136
+   },
+   "piramide": {
+    "s": 0.055752793999999994,
+    "amostras_s": 432574697.5120207,
+    "pico_mb": 95.5
+   },
+   "materializacao": {
+    "s": 0.7768191990000446,
+    "amostras_s": 15523076.68955966,
+    "disco_bytes": 96468992,
+    "pico_mb": 416.524
+   },
+   "welch": {
+    "s": 1.1251740839999798,
+    "amostras_s": 53325081.739085875,
+    "pico_mb": 668.016
+   },
+   "welch_em_blocos": {
+    "s": 0.29477243299999145,
+    "amostras_s": 40908248.703162655,
+    "pico_mb": 262.692
+   },
+   "espectrograma": {
+    "s": 1.6259620690000247,
+    "amostras_s": 36901229.82813512,
+    "pico_mb": 656.668
+   },
+   "bandas_iec": {
+    "s": 0.21027044199999523,
+    "amostras_s": 57069362.13127032,
+    "pico_mb": 262.732
+   },
+   "qualidade": {
+    "s": 0.6095456869999794,
+    "amostras_s": 19782969.93511564,
+    "pico_mb": 300.616
+   },
+   "exportar_hdf5": {
+    "s": 0.050828383999999005,
+    "mb": 48.25256,
+    "pico_mb": 104.048
+   },
+   "importar_interface": {
+    "s": 0.47883738600000925,
+    "pico_mb": 147.912
+   },
+   "criar_janela": {
+    "s": 0.19107872099999668,
+    "pico_mb": 174.556
+   },
+   "montar_areas": {
+    "s": 0.14142918500004953,
+    "widgets": 2446,
+    "pico_mb": 198.248
+   },
+   "abrir_exemplo": {
+    "s": 0.044177001999997856,
+    "pico_mb": 284.48
+   },
+   "trocar_tema": {
+    "s": 0.05783879800003433,
+    "pico_mb": 203.784
+   },
+   "trocar_area": {
+    "s": 0.01314588799999683,
+    "s_sem_animacao": 0.009957448999983853,
+    "quadro_p95_ms": 0.07615700002361336,
+    "quadro_max_ms": 8.363160000044445,
+    "pico_mb": 447.272
+   },
+   "deslizar_os_paineis": {
+    "s": 0.014611425166663139,
+    "quadro_p95_ms": 0.25780199996461306,
+    "quadro_max_ms": 4.031748000016933,
+    "pico_mb": 346.784
+   },
+   "figura": {
+    "s": 0.4517695129999879,
+    "pico_mb": 385.692
+   }
+  },
+  "ontem": {
+   "importar_motor": {
+    "s": 0.08267091299995855,
+    "pico_mb": 44.484
+   },
+   "abrir_captura": {
+    "s": 0.0008007809999526216,
+    "amostras_s": 30117158126.16296,
+    "pico_mb": 44.564
+   },
+   "conferir_integridade": {
+    "s": 0.04135648000001879,
+    "amostras_s": 583155239.5172181,
+    "pico_mb": 77.12
+   },
+   "piramide": {
+    "s": 0.0565609330000143,
+    "amostras_s": 426394097.84831345,
+    "pico_mb": 95.684
+   },
+   "materializacao": {
+    "s": 0.790122058999998,
+    "amostras_s": 15261722.999180347,
+    "disco_bytes": 96468992,
+    "pico_mb": 416.612
+   },
+   "welch": {
+    "s": 1.0864913349999483,
+    "amostras_s": 55223634.15811582,
+    "pico_mb": 668.38
+   },
+   "welch_em_blocos": {
+    "s": 0.29517295700000545,
+    "amostras_s": 40852739.77182055,
+    "pico_mb": 254.848
+   },
+   "espectrograma": {
+    "s": 1.590605920999991,
+    "amostras_s": 37721474.06711454,
+    "pico_mb": 656.708
+   },
+   "bandas_iec": {
+    "s": 0.20645097199999896,
+    "amostras_s": 58125180.44235733,
+    "pico_mb": 262.928
+   },
+   "qualidade": {
+    "s": 0.614164369000008,
+    "amostras_s": 19634196.655911576,
+    "pico_mb": 292.536
+   },
+   "exportar_hdf5": {
+    "s": 0.050384059999998954,
+    "mb": 48.25256,
+    "pico_mb": 104.108
+   },
+   "importar_interface": {
+    "s": 0.4796980539999822,
+    "pico_mb": 147.832
+   },
+   "criar_janela": {
+    "s": 0.1918646939999462,
+    "pico_mb": 174.576
+   },
+   "montar_areas": {
+    "s": 0.14038586300000588,
+    "widgets": 2446,
+    "pico_mb": 198.236
+   },
+   "abrir_exemplo": {
+    "s": 0.043953009000006205,
+    "pico_mb": 284.476
+   },
+   "trocar_tema": {
+    "s": 0.058346739999990405,
+    "pico_mb": 203.7
+   },
+   "trocar_area": {
+    "s": 0.013572619000001396,
+    "s_sem_animacao": 0.009882988000015303,
+    "quadro_p95_ms": 0.12999799997714945,
+    "quadro_max_ms": 9.674942999993164,
+    "pico_mb": 447.56
+   },
+   "deslizar_os_paineis": {
+    "s": 0.014861022499999876,
+    "quadro_p95_ms": 0.2506060000087018,
+    "quadro_max_ms": 4.1911090000041895,
+    "pico_mb": 346.896
+   },
+   "figura": {
+    "s": 0.5179132300000333,
+    "pico_mb": 405.604
+   }
+  }
+ },
+ "erros": {},
+ "duracao_s": 206.0,
+ "commits": {
+  "hoje": "47b8011c3ffbe428025f0d36dd11fbfec913aaf2",
+  "ontem": "47b8011c3ffbe428025f0d36dd11fbfec913aaf2"
+ }
+}
