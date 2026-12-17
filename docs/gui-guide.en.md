@@ -35,7 +35,8 @@ opens. The drawing is kept in the cache folder when the project is saved.
 The top bar has the three areas (**Analysis**, **Figures** and **Acquisition**), the search (the command palette,
 Ctrl+K: every action of the application is there, with its shortcut), the board chip, undo and redo, the theme and the
 settings. In Analysis, the **Project** panel is on the left (Ctrl+B), the **Inspector** on the right (Ctrl+I) and the
-bottom panel (Ctrl+J) has the **Measurements**, the **Tasks** and the **Warnings**. The views are in the center, in
+bottom panel (Ctrl+J) has the **Measurements**, the **Tasks**, the **Warnings**, the **Annotations** and the
+**Console**. The views are in the center, in
 tabs or in a grid (the layouts button); the **Analyses** menu in the corner of the tabs opens the analyses of the view
 in front.
 

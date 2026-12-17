@@ -54,7 +54,7 @@ clique abre. O desenho é guardado na pasta do cache quando o projeto é salvo.
 A barra de cima tem as três áreas (**Análise**, **Figuras** e **Aquisição**), a busca (a paleta de comandos, Ctrl+K:
 toda ação do aplicativo está lá, com o atalho), o chip da placa, desfazer e refazer, o tema e as configurações. Na
 Análise, o painel do **Projeto** fica à esquerda (Ctrl+B), o **Inspetor** à direita (Ctrl+I) e o painel de baixo
-(Ctrl+J) tem as **Medidas**, as **Tarefas** e os **Avisos**. As vistas ficam no centro, em abas ou numa grade (o
+(Ctrl+J) tem as **Medidas**, as **Tarefas**, os **Avisos**, as **Anotações** e o **Console**. As vistas ficam no centro, em abas ou numa grade (o
 botão das disposições); o menu **Análises** do canto das abas abre as análises da vista à frente.
 
 As contas longas rodam em segundo plano: a aba **Tarefas** mostra o progresso e cancela; a janela nunca trava.

@@ -32,6 +32,7 @@ Software do EXIF), e um teste cobra que seja a do ``pyproject.toml``: a foto é 
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -42,9 +43,12 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
+
+if TYPE_CHECKING:
+    from PySide6.QtWidgets import QWidget
 
 FONTES = Path(__file__).resolve().parents[1] / "src"
 ALTURAS = {1280: 800, 1920: 1080}
@@ -74,6 +78,10 @@ FOTOS_DO_MANUAL = {
     "aquisicao": "aquisicao-visao-geral",
 }
 """As fotos do manual (``manual/montar.py`` as põe no alto da página): a seção do guia e a cena do fotógrafo."""
+
+PECAS_DO_PASSEIO = ("areas", "busca", "botoes", "projeto", "barra_da_vista", "vista", "inspetor", "inferior", "status")
+"""As partes da janela do passeio numerado (``janela.json``, ao lado das fotos ``janela-<tema>.webp``), na ordem dos
+números; o texto de cada uma é o ``PASSEIO`` do ``manual/montar.py``."""
 
 BLOCO = 16  # pixels
 LIMITE_DO_BLOCO = 4.0  # a média da diferença de cor do bloco, em níveis de 0 a 255, no canal que mais mudou
@@ -411,7 +419,60 @@ class FotografoDoManual(Fotografo):
                 caminho = pasta / f"{secao}-{tema}.webp"
                 gravar_webp(caminho, pixels, versao())
                 feitas.append(caminho)
+            feitas.append(self._fotografar_o_passeio(pasta, tema))
+        (pasta / "janela.json").write_text(json.dumps(self._marcas_do_passeio(), indent=1), encoding="utf-8")
         return feitas
+
+    def _fotografar_o_passeio(self, pasta: Path, tema: str) -> Path:
+        """A janela inteira com o painel de baixo, para o passeio numerado da seção da janela."""
+        from sh_analyzer_gui.app import versao
+
+        dict(self.cenas())["analise-tempo"]()
+        self.janela.dock_inferior.show()
+        self.assentar(20)
+        with tempfile.TemporaryDirectory(prefix="manual-") as temporaria:
+            png = Path(temporaria) / "foto.png"
+            if not self.janela.grab().toImage().save(str(png)):
+                raise OSError(f"não deu para gravar {png}")
+            pixels = ler_foto(png)
+        caminho = pasta / f"janela-{tema}.webp"
+        gravar_webp(caminho, pixels, versao())
+        return caminho
+
+    def _pecas_do_passeio(self) -> dict[str, tuple[QWidget, str]]:
+        """Cada parte da janela e onde vai a marca: no ``centro`` dela, ou na ``borda`` da esquerda (as barras, para
+        não cobrir os botões)."""
+        from PySide6.QtCore import QPoint
+
+        j = self.janela
+        botoes = (j.barra.botao_caderno, j.barra.botao_desfazer, j.barra.botao_refazer, j.barra.botao_tema)
+        vista = j.area.abas.currentWidget()  # o widget da vista à frente (a vista_ativa é o objeto do modelo)
+        barra_da_vista = vista.barra  # a barra da vista (o contrato das vistas, vista_base.py)
+        return {
+            "areas": (j.barra.areas, "borda"),
+            "busca": (j.barra.campo_paleta, "borda"),
+            "botoes": (min(botoes, key=lambda b: b.mapTo(j, QPoint(0, 0)).x()), "borda"),
+            "projeto": (j.dock_projeto, "centro"),
+            "barra_da_vista": (barra_da_vista, "borda"),
+            "vista": (vista, "centro"),
+            "inspetor": (j.dock_inspetor, "centro"),
+            "inferior": (j.dock_inferior, "centro"),
+            "status": (j.statusBar(), "centro"),
+        }
+
+    def _marcas_do_passeio(self) -> dict[str, list[float]]:
+        """Onde fica a marca de cada parte, em fração da largura e da altura da janela (a foto pode ter outra escala)."""
+        from PySide6.QtCore import QPoint
+
+        j = self.janela
+        marcas = {}
+        for nome, (peca, onde) in self._pecas_do_passeio().items():
+            canto = peca.mapTo(j, QPoint(0, 0))
+            x = canto.x() + (peca.width() / 2 if onde == "centro" else 0)
+            y = canto.y() + peca.height() / 2
+            marcas[nome] = [round(x / j.width(), 4), round(y / j.height(), 4)]
+        assert tuple(marcas) == PECAS_DO_PASSEIO
+        return marcas
 
 
 def _ambiente(pasta: Path, idioma: str) -> dict[str, str]:

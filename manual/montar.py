@@ -14,6 +14,7 @@ para o GitHub. O MkDocs roda com ``--strict``: um link quebrado derruba a constr
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import shutil
@@ -236,6 +237,50 @@ def _foto(nome: str, titulo: str, fotos: Path | None) -> str:
     )
 
 
+PASSEIO = {
+    "areas": "**As três áreas:** a **Análise**, as **Figuras** e a **Aquisição**.",
+    "busca": "**A busca**, a paleta de comandos (++ctrl+k++): toda ação do aplicativo, com o atalho, e também as vistas, "
+    "os traços, as anotações e as páginas do caderno.",
+    "botoes": "**Os botões** do caderno, de desfazer e refazer (segurar o de desfazer mostra o histórico), do tema, da "
+    "ajuda e das configurações.",
+    "projeto": "**O Projeto** (++ctrl+b++): as capturas abertas, com os canais, e as vistas. O duplo clique num canal o "
+    "plota.",
+    "barra_da_vista": "**A barra da vista:** à esquerda, as escolhas dela; à direita, as ferramentas, sempre na mesma "
+    "ordem.",
+    "vista": "**A vista**, em abas ou numa grade (o botão das disposições). O menu **Análises**, no canto das abas, abre "
+    "as análises dela.",
+    "inspetor": "**O Inspetor** (++ctrl+i++): o que está selecionado, uma captura (o cabeçalho inteiro) ou um traço (a "
+    "cor, a unidade, o ganho e a cadeia de processamento).",
+    "inferior": "**O painel de baixo** (++ctrl+j++): as **Medidas**, as **Tarefas**, os **Avisos**, as "
+    "**Anotações** e o **Console**.",
+    "status": "**A barra de status:** a captura da vista e a integridade dela; à direita, o progresso das tarefas.",
+}
+"""O passeio numerado pela janela, no alto da seção dela: o texto de cada número, na ordem das marcas que o
+``scripts/fotografar.py manual`` grava em ``janela.json`` (``PECAS_DO_PASSEIO``)."""
+
+
+def _passeio(fotos: Path | None) -> str:
+    """A foto da janela inteira com as marcas numeradas por cima, e a lista do que cada número é; sem as fotos e as
+    marcas, nada."""
+    if fotos is None or not all(
+        (fotos / n).is_file() for n in ("janela-claro.webp", "janela-escuro.webp", "janela.json")
+    ):
+        return ""
+    marcas = json.loads((fotos / "janela.json").read_text(encoding="utf-8"))
+    alt = "A janela do SH-Analyzer com a captura de exemplo: os números marcam as partes explicadas abaixo"
+    linhas = ['<div class="passeio" markdown>', ""]
+    linhas += [
+        f"![{alt}](../assets/fotos/janela-{tema}.webp#only-{modo})"
+        for tema, modo in (("claro", "light"), ("escuro", "dark"))
+    ]
+    for numero, nome in enumerate(PASSEIO, 1):
+        x, y = marcas[nome]
+        linhas.append(f'<span class="passeio__marca" style="left: {x:.2%}; top: {y:.2%}">{numero}</span>')
+    linhas += ["", "</div>", ""]
+    linhas += [f"{numero}. {texto}" for numero, texto in enumerate(PASSEIO.values(), 1)]
+    return "\n".join(linhas) + "\n\n"
+
+
 def _guia(pasta: Path, fotos: Path | None = None) -> None:
     secoes = secoes_do_guia("pt")
     (pasta / "guia").mkdir(parents=True)
@@ -243,7 +288,8 @@ def _guia(pasta: Path, fotos: Path | None = None) -> None:
         texto = _sem_links_do_aplicativo(texto)
         texto = re.sub(r"\]\(#([\w-]+)\)", lambda m: f"]({m[1]}.md)" if m[1] in secoes else m[0], texto)
         (pasta / "guia" / f"{nome}.md").write_text(
-            f"# {titulo}\n\n{_foto(nome, titulo, fotos)}{texto}\n", encoding="utf-8"
+            f"# {titulo}\n\n{_passeio(fotos) if nome == 'janela' else _foto(nome, titulo, fotos)}{texto}\n",
+            encoding="utf-8",
         )
 
 

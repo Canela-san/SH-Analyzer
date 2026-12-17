@@ -123,7 +123,12 @@
 .md-typeset a:hover > img[src*="assets/fotos/"] { border-color: var(--md-accent-fg-color); }
 
 /* A impressão (o print_page/ e o PDF gerado dele): margens de livro, o número da página embaixo e a capa. */
-@page { margin: 16mm 15mm 18mm; @bottom-center { content: counter(page); font-size: 9pt; color: #5b6780; } }
+@page {
+  size: A4 portrait;
+  margin: 16mm 15mm 18mm;
+  @bottom-right { content: none; }  /* o "Page N" do print-site: o número fica embaixo, no meio, e em português */
+  @bottom-center { content: counter(page); font-size: 9pt; color: #5b6780; }
+}
 @page :first { @bottom-center { content: none; } }
 .capa-impressa { text-align: center; padding-top: 22vh; }
 .capa-impressa img { margin: 0 auto 1.2rem; }
@@ -132,7 +137,24 @@
 .capa-impressa__versao { font-size: 1rem; font-weight: 700; margin-top: 2.4rem; }
 .capa-impressa__endereco { font-size: 0.8rem; margin-top: 18vh; color: var(--md-default-fg-color--light); }
 @media print {
+  /* o papel é branco: o cinza da página (o papel do tema claro) só gastaria tinta */
+  [data-md-color-scheme="default"] { --md-default-bg-color: #fff; }
   .md-typeset a > img[src*="assets/fotos/"] { border-color: #c9d2e0; }
   .md-typeset details { display: block; }            /* as perguntas frequentes saem abertas no papel */
   .md-typeset details > :not(summary) { display: block !important; }
 }
+
+/* O passeio numerado pela janela (o alto da seção da janela): as marcas por cima da foto, onde fica cada parte. */
+.md-typeset .passeio { position: relative; margin: 0 0 1.2rem; }
+.md-typeset .passeio p { margin: 0; }
+.md-typeset .passeio img { display: block; width: 100%; border: 1px solid var(--sh-linha); border-radius: 10px; }
+/* o display: block acima venceria a regra do Material que esconde a foto do outro tema */
+[data-md-color-scheme="default"] .md-typeset .passeio img[src$="#only-dark"],
+[data-md-color-scheme="slate"] .md-typeset .passeio img[src$="#only-light"] { display: none; }
+.md-typeset .passeio__marca {
+  position: absolute; transform: translate(-50%, -50%);
+  display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%;
+  background: #d97706; color: #0f1a2e; font-weight: 700; font-size: 0.8rem; line-height: 1;
+  box-shadow: 0 0 0 2px #fff, 0 2px 6px rgb(15 26 46 / 0.35);
+}
+@media (max-width: 600px) { .md-typeset .passeio__marca { width: 1.15rem; height: 1.15rem; font-size: 0.6rem; } }

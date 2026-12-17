@@ -195,6 +195,34 @@ def test_as_fotos_entram_no_alto_da_pagina_da_secao(manual, tmp_path, monkeypatc
     assert "assets/fotos" not in (docs / "guia" / "tempo.md").read_text(encoding="utf-8")  # sem a foto, nada
 
 
+def test_o_passeio_tem_um_texto_para_cada_parte_que_o_fotografo_marca(manual, monkeypatch):
+    montar, _ = manual
+    monkeypatch.syspath_prepend(str(RAIZ / "scripts"))
+    import fotografar
+
+    assert tuple(montar.PASSEIO) == fotografar.PECAS_DO_PASSEIO
+
+
+def test_o_passeio_numera_as_partes_na_foto_da_janela(manual, tmp_path, monkeypatch):
+    montar, _ = manual
+    fotos = tmp_path / "fotos"
+    fotos.mkdir()
+    for tema in ("claro", "escuro"):
+        (fotos / f"janela-{tema}.webp").write_bytes(b"RIFF")
+    marcas = {nome: [0.1 * n, 0.05 * n] for n, nome in enumerate(montar.PASSEIO, 1)}
+    (fotos / "janela.json").write_text(json.dumps(marcas), encoding="utf-8")
+    monkeypatch.setenv("SH_ANALYZER_FOTOS_DO_MANUAL", str(fotos))
+    docs = montar.montar(tmp_path / "fonte", rodar_receitas=False).parent / "docs"
+    janela = (docs / "guia" / "janela.md").read_text(encoding="utf-8")
+    assert "](../assets/fotos/janela-claro.webp#only-light)" in janela
+    assert "](../assets/fotos/janela-escuro.webp#only-dark)" in janela
+    assert '<span class="passeio__marca" style="left: 10.00%; top: 5.00%">1</span>' in janela
+    assert f'style="left: {0.1 * len(marcas):.2%}; top: {0.05 * len(marcas):.2%}">{len(marcas)}</span>' in janela
+    lista = [linha for linha in janela.splitlines() if linha[:1].isdigit() and ". **" in linha]
+    assert len(lista) == len(montar.PASSEIO) and lista[0].startswith("1. **As três áreas")
+    assert janela.index("passeio__marca") < janela.index("A barra de cima")  # o passeio vem antes do texto da seção
+
+
 def test_o_endereco_do_site_e_o_do_repositorio_apt(manual):
     montar, _ = manual
     sys.path.insert(0, str(RAIZ / "empacotamento"))

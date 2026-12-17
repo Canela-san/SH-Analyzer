@@ -1,5 +1,6 @@
 """As fotos da interface sem tela e a comparação delas (QLD-06 do docs/master-plan.md: scripts/fotografar.py)."""
 
+import json
 import shutil
 import subprocess
 import sys
@@ -151,7 +152,15 @@ def test_as_fotos_do_manual_saem_nos_dois_temas_com_a_versao(tmp_path, monkeypat
     from sh_analyzer_gui.app import versao
 
     feitas = sorted(p.name for p in (tmp_path / "manual").glob("*.webp"))
-    assert feitas == sorted(f"{secao}-{tema}.webp" for secao in f.FOTOS_DO_MANUAL for tema in ("claro", "escuro"))
+    secoes = (*f.FOTOS_DO_MANUAL, "janela")  # a janela: a foto do passeio numerado
+    assert feitas == sorted(f"{secao}-{tema}.webp" for secao in secoes for tema in ("claro", "escuro"))
+    marcas = json.loads((tmp_path / "manual" / "janela.json").read_text(encoding="utf-8"))
+    assert tuple(marcas) == f.PECAS_DO_PASSEIO
+    assert all(0 < x < 1 and 0 < y < 1 for x, y in marcas.values()), marcas  # cada marca dentro da janela
+    assert (
+        marcas["projeto"][0] < marcas["vista"][0] < marcas["inspetor"][0]
+    )  # o projeto à esquerda, o inspetor à direita
+    assert marcas["areas"][1] < marcas["vista"][1] < marcas["inferior"][1] < marcas["status"][1]  # de cima para baixo
     for caminho in (tmp_path / "manual").glob("*.webp"):
         pixels = f.ler_foto(caminho)
         assert pixels.shape == (*reversed(f.TAMANHO_DO_MANUAL), 3), caminho.name
