@@ -122,3 +122,21 @@ def test_o_espaco_livre_do_computador_nao_muda_a_foto(monkeypatch):
     monkeypatch.setattr(shutil, "disk_usage", lambda _pasta: pytest.fail("leu o disco do computador"))
     f._fixar_o_disco()
     assert shutil.disk_usage("/").free == 100 << 30
+
+
+def test_a_foto_do_readme_sai_nos_dois_temas_com_a_versao(tmp_path, monkeypatch, qapp):
+    """DOC-05: o tempo em cima e o espectro de Welch embaixo, em 1600 × 960, com a versão gravada no arquivo."""
+    monkeypatch.setenv("HOME", str(tmp_path / "casa"))
+    (tmp_path / "casa").mkdir()
+    assert f.main(["readme", str(tmp_path / "readme")]) == 0
+    from sh_analyzer_gui.app import versao
+
+    for tema in ("claro", "escuro"):
+        caminho = tmp_path / "readme" / f"aplicativo-{tema}.webp"
+        pixels = f.ler_foto(caminho)
+        assert pixels.shape == (*reversed(f.TAMANHO_DO_README), 3), tema
+        assert len(np.unique(pixels[::7, ::7].reshape(-1, 3), axis=0)) > 20, tema
+        assert f.versao_da_foto(caminho) == versao()
+    claro, escuro = (f.ler_foto(tmp_path / "readme" / f"aplicativo-{t}.webp").mean() for t in ("claro", "escuro"))
+    assert claro > escuro + 60
+    assert not list((tmp_path / "casa").rglob("*")), "o fotografar escreveu na pasta do usuário"

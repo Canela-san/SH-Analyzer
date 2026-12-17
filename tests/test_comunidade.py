@@ -3,6 +3,7 @@ em dia com o que o aplicativo usa."""
 
 import re
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -11,6 +12,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "empacotamento"))
 
 import changelog  # noqa: E402
+import fotografar  # noqa: E402
 
 PAGINAS = [
     "README.md",
@@ -21,6 +23,14 @@ PAGINAS = [
     "docs/commercial-use.md",
     ".github/PULL_REQUEST_TEMPLATE.md",
 ]
+
+
+@pytest.mark.parametrize("tema", ["claro", "escuro"])
+def test_a_foto_do_aplicativo_no_readme_e_da_versao_atual(tema):
+    """DOC-05: a foto é refeita a cada versão (``scripts/ci.sh readme``), com a versão do rodapé gravada no arquivo."""
+    versao = tomllib.loads((RAIZ / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+    foto = RAIZ / "docs" / "images" / "readme" / f"aplicativo-{tema}.webp"
+    assert fotografar.versao_da_foto(foto) == versao, "refaça a foto do README: scripts/ci.sh readme"
 
 
 def test_o_changelog_esta_em_dia():

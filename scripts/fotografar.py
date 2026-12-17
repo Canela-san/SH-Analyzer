@@ -12,6 +12,7 @@
     scripts/fotografar.py tirar .fotos/hoje
     scripts/fotografar.py tirar .fotos/ontem --codigo /tmp/ontem/src
     scripts/fotografar.py comparar .fotos/ontem .fotos/hoje --diferencas .fotos/diferencas
+    scripts/fotografar.py readme
 
 ``tirar`` abre o aplicativo com a captura de exemplo e fotografa cada tipo de vista da Análise, as Figuras e cada seção
 da Aquisição, em cada tema, largura e idioma (``analise-espectro-1280-claro-pt.png``). A configuração e o cache ficam
@@ -22,6 +23,10 @@ rodadas dão as mesmas fotos.
 que se vê (``LIMITE_DO_BLOCO``); o resto (o serrilhado de uma letra, 1 nível de cor) não conta. As fotos que mudaram
 saem na pasta das diferenças, lado a lado com a de antes e com os blocos marcados. O código de saída é 3 quando alguma
 mudou (um erro sai com 1): quem olha decide se era para mudar.
+
+``readme`` refaz a foto do aplicativo no README (DOC-05), nos temas claro e escuro: o tempo em cima, com três ciclos da
+tensão do exemplo, e o espectro de Welch da captura inteira embaixo. A versão do rodapé vai também no arquivo (a tag
+Software do EXIF), e um teste cobra que seja a do ``pyproject.toml``: a foto é refeita a cada versão.
 """
 
 from __future__ import annotations
@@ -37,13 +42,23 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
+
+if TYPE_CHECKING:
+    from sh_analyzer_gui.areas.analise.vista_tempo import VistaDeTempo
+    from sh_analyzer_gui.modelo.objetos import Vista
 
 FONTES = Path(__file__).resolve().parents[1] / "src"
 ALTURAS = {1280: 800, 1920: 1080}
 TEMAS = {"claro": ("claro", "normal"), "escuro": ("escuro", "normal"), "contraste": ("escuro", "alto")}
 IDIOMAS = {"pt": "pt-BR", "en": "en"}
+
+TAMANHO_DO_README = (1600, 960)
+TRECHO_DO_README_S = (1.0, 1.05)  # três ciclos de 60 Hz
+PASTA_DO_README = FONTES.parent / "docs" / "images" / "readme"
+SOFTWARE = 0x0131  # a tag do EXIF com o programa que fez a imagem: "SH-Analyzer 1.4.5"
 
 BLOCO = 16  # pixels
 LIMITE_DO_BLOCO = 4.0  # a média da diferença de cor do bloco, em níveis de 0 a 255, no canal que mais mudou
@@ -99,6 +114,25 @@ def gravar_foto(caminho: Path, pixels: np.ndarray) -> None:
         raise OSError(f"não deu para gravar {caminho}")
 
 
+def versao_da_foto(caminho: Path) -> str | None:
+    """A versão gravada na foto do README por :func:`gravar_webp` (None: uma foto sem ela)."""
+    from PIL import Image
+
+    with Image.open(caminho) as imagem:
+        programa = str(imagem.getexif().get(SOFTWARE, ""))
+    return programa.removeprefix("SH-Analyzer ") if programa.startswith("SH-Analyzer ") else None
+
+
+def gravar_webp(caminho: Path, pixels: np.ndarray, versao: str) -> None:
+    """Uma WebP com a versão na tag Software do EXIF (o Qt não grava metadados na WebP; o Pillow vem com o
+    matplotlib)."""
+    from PIL import Image
+
+    exif = Image.Exif()
+    exif[SOFTWARE] = f"SH-Analyzer {versao}"
+    Image.fromarray(np.ascontiguousarray(pixels)).save(caminho, "WEBP", quality=90, method=6, exif=exif)
+
+
 def marcar(foto: np.ndarray, blocos: np.ndarray) -> np.ndarray:
     """A foto esmaecida, com os blocos que mudaram na cor dela e contornados em vermelho."""
     altura, largura, _ = foto.shape
@@ -150,6 +184,7 @@ class Fotografo:
     """A janela do aplicativo com o exemplo aberto, uma vista de cada tipo e uma página das Figuras."""
 
     ESPERA_S = 60.0
+    TAMANHO = (1280, ALTURAS[1280])  # o da janela ao abrir: a largura dos painéis sai dele
 
     def __init__(self) -> None:
         from sh_analyzer_gui.app import criar_aplicacao
@@ -159,7 +194,7 @@ class Fotografo:
         self.app = criar_aplicacao([], tema="claro")
         self.janela = JanelaPrincipal()
         self.janela.conexao_da_placa.descoberta = Descoberta([FonteSimulador()])  # nem o USB, nem a rede daqui
-        self.janela.resize(1280, ALTURAS[1280])
+        self.janela.resize(*self.TAMANHO)
         self.janela.show()
         self.vistas = self._abrir_o_exemplo()
 
@@ -251,6 +286,76 @@ class Fotografo:
         self.app.processEvents()
 
 
+class FotografoDoReadme(Fotografo):
+    """A cena do README (DOC-05): só a vista de tempo, com a tensão do exemplo, e o espectro de Welch dela, uma em cima
+    da outra, sem o painel de baixo (que, vazio, só ocuparia espaço)."""
+
+    TAMANHO = TAMANHO_DO_README
+
+    def _abrir_o_exemplo(self) -> dict[str, object]:
+        from dataclasses import replace
+
+        from sh_analyzer_gui.modelo.comandos import MudarOpcoesDaVista
+        from supraharmonicos.api import GRANDEZA_TENSAO
+
+        janela = self.janela
+        janela.abrir_o_exemplo()
+        prazo = time.monotonic() + self.ESPERA_S
+        while not janela.projeto.fontes:
+            self.assentar()
+            if time.monotonic() > prazo:
+                raise TimeoutError("a captura de exemplo não abriu")
+        fonte = janela.projeto.fontes[0]
+        tensao = next(c for c in fonte.canais if c.grandeza == GRANDEZA_TENSAO)
+        janela.area.plotar_canal(fonte, tensao.numero)
+        tempo = janela.vista_ativa()
+        self.assentar()
+        espectro = janela.area.abrir_analise("espectro")
+        if tempo is None or espectro is None:
+            raise RuntimeError("as vistas do README não abriram")
+        janela.projeto.pilha.push(
+            MudarOpcoesDaVista(espectro, replace(espectro.opcoes, metodo="welch", trecho="captura"))
+        )
+        self.assentar()
+        return {"tempo": tempo, "espectro": espectro}
+
+    def _widget(self, nome: str):
+        """O widget da vista ``nome`` (tempo ou espectro) na área da Análise."""
+        widget = self.janela.area.widget_da_vista(cast("Vista", self.vistas[nome]))
+        if widget is None:
+            raise RuntimeError(f"a vista {nome} não está na tela")
+        return widget
+
+    def fotografar_o_readme(self, pasta: Path) -> list[Path]:
+        from sh_analyzer_gui.app import versao
+        from sh_analyzer_gui.janela import AREA_ANALISE
+        from sh_analyzer_gui.tema.aplicar import aparencia
+
+        area = self.janela.area
+        self.janela.mostrar_area(AREA_ANALISE)
+        area.abas.definir_disposicao("empilhadas", [self._widget("tempo"), self._widget("espectro")])
+        area.ativar_vista(cast("Vista", self.vistas["espectro"]))  # o inspetor mostra as opções do espectro
+        tempo = cast("VistaDeTempo", self._widget("tempo"))
+        feitas = []
+        for tema in ("claro", "escuro"):
+            aparencia(self.app).definir_cores(contraste="normal")
+            aparencia(self.app).aplicar(tema)
+            self.assentar()
+            tempo.mostrar_tempo(*TRECHO_DO_README_S)
+            self.janela.dock_inferior.hide()
+            self.assentar(20)
+            imagem = self.janela.grab().toImage()
+            with tempfile.TemporaryDirectory(prefix="readme-") as temporaria:
+                png = Path(temporaria) / "foto.png"
+                if not imagem.save(str(png)):
+                    raise OSError(f"não deu para gravar {png}")
+                pixels = ler_foto(png)
+            caminho = pasta / f"aplicativo-{tema}.webp"
+            gravar_webp(caminho, pixels, versao())
+            feitas.append(caminho)
+        return feitas
+
+
 def _ambiente(pasta: Path, idioma: str) -> dict[str, str]:
     """Nada do usuário é lido nem escrito: a configuração, o cache, o log e as pastas do XDG ficam em ``pasta``."""
     for nova in ("config", "dados"):
@@ -333,6 +438,26 @@ def _tirar(args: argparse.Namespace) -> int:
     return 0
 
 
+def readme(args: argparse.Namespace) -> int:
+    """Num processo à parte, como o ``tirar``: nada do usuário é lido nem escrito."""
+    args.pasta.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="fotos-") as temporaria:
+        comando = [sys.executable, __file__, "_readme", str(args.pasta.resolve())]
+        return subprocess.run(comando, env=_ambiente(Path(temporaria), "pt"), cwd=temporaria).returncode
+
+
+def _readme(args: argparse.Namespace) -> int:
+    _usar_o_codigo(FONTES)
+    _fixar_o_disco()
+    from sh_analyzer_gui.app import versao
+
+    fotografo = FotografoDoReadme()
+    feitas = fotografo.fotografar_o_readme(args.pasta)
+    fotografo.fechar()
+    sys.stdout.write(f"a foto do README na versão {versao()}: {', '.join(p.name for p in feitas)}\n")
+    return 0
+
+
 def comparar(args: argparse.Namespace) -> int:
     comparacoes = comparar_pastas(args.antes, args.depois, args.diferencas)
     sys.stdout.write(em_markdown(comparacoes) + "\n")
@@ -357,6 +482,10 @@ def main(argv: list[str] | None = None) -> int:
         s.add_argument(
             "--so", default="", metavar="COMEÇOS", help="só as cenas que começam assim (figuras,analise-tempo-...)"
         )
+        s.set_defaults(funcao=funcao)
+    for nome, funcao in (("readme", readme), ("_readme", _readme)):
+        s = sub.add_parser(nome, help="refaz a foto do aplicativo no README" if nome == "readme" else argparse.SUPPRESS)
+        s.add_argument("pasta", type=Path, nargs="?", default=PASTA_DO_README)
         s.set_defaults(funcao=funcao)
     s = sub.add_parser("comparar", help="compara as fotos de duas pastas, pelo nome")
     s.add_argument("antes", type=Path)

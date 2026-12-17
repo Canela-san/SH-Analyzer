@@ -515,7 +515,7 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
 
   A cada release, ele gera as fotos do README (DOC-05).
 - **Pronto quando.** O job "fotos" na CI noturna; o README com as fotos da versão atual.
-- **Feito em 10/12/2026** (`f8b0792`), menos as fotos do README: o dono as escolhe depois da onda 5 (DOC-05). O
+- **Feito em 10/12/2026** (`f8b0792`); as fotos do README, em 17/12/2026 (DOC-05). O
   `scripts/fotografar.py tirar` faz 252 fotos em 1min40 (13 tipos de vista, as Figuras e as 7 seções da Aquisição, nos 3
   temas, 2 larguras e 2 idiomas), e duas rodadas do mesmo código dão as mesmas fotos, byte a byte. Não há referência
   guardada no repositório: as letras mudam de um sistema para outro, e 252 imagens pesam 39 MB. O job noturno `fotos`
@@ -1501,6 +1501,10 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
 - **Como.** O QLD-06 gera `docs/images/readme/aplicativo-{claro,escuro}.webp` na release, com a versão no rodapé
   conferida por teste.
 - **Pronto quando.** A foto do README mostra a versão atual.
+- **Feito em 17/12/2026.** O dono escolheu a cena: o tempo em cima, com três ciclos da tensão do exemplo, e o espectro
+  de Welch da captura inteira embaixo, sem o painel de baixo, em 1600 × 960, nos temas claro e escuro.
+  `scripts/ci.sh readme` (o `scripts/fotografar.py readme`) a refaz e grava a versão do rodapé na tag Software do EXIF;
+  `tests/test_comunidade.py` cobra que seja a do `pyproject.toml`, e o passo entrou no `empacotamento/LANCAR.md`.
 
 **DOC-06 — Os arquivos de comunidade** · P2 · P
 - **Como.**

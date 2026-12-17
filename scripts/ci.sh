@@ -36,6 +36,8 @@
 #                                  rodar.py: --codigo LADO=PASTA, --casos, --rodadas, --saida)
 #   scripts/ci.sh fotos [PASTA]    as fotos da interface sem tela em .fotos/hoje (QLD-06: scripts/fotografar.py); com a
 #                                  pasta src/ de outra versão, as dela também, e as que mudaram em .fotos/diferencas
+#   scripts/ci.sh readme           refaz a foto do aplicativo no README, com a versão do pyproject.toml (DOC-05, a cada
+#                                  versão: um teste cobra)
 #   scripts/ci.sh manual [PASTA]   o site da documentação (DOC-02: manual/montar.py) em PASTA: roda as receitas e
 #                                  falha se uma delas, ou um link, não funciona
 #
@@ -330,8 +332,10 @@ case "${1:-tudo}" in
     auditoria) auditoria ;;
     benchmarks) benchmarks "${@:2}" ;;
     fotos)     fotos "${2:-}" ;;
+    readme)    etapa "a foto do aplicativo no README (scripts/fotografar.py readme)"
+               uvpy 3.13 com_qt python scripts/fotografar.py readme ;;
     manual)    manual "${2:-}" ;;
     -h|--help) sed -n '2,/^set -euo pipefail/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
-    *)         echo "Uso: scripts/ci.sh [tudo | rapido | testes [VERSAO] | firmware | fuzz [S] | interface | formatar | jornada | cobertura | pintura [N] | pyright | complexidade | instaveis [N] | mutacao [NOMES] | auditoria | benchmarks [ARGS] | fotos [PASTA] | manual [PASTA]]  (--help para detalhes)" >&2; exit 2 ;;
+    *)         echo "Uso: scripts/ci.sh [tudo | rapido | testes [VERSAO] | firmware | fuzz [S] | interface | formatar | jornada | cobertura | pintura [N] | pyright | complexidade | instaveis [N] | mutacao [NOMES] | auditoria | benchmarks [ARGS] | fotos [PASTA] | readme | manual [PASTA]]  (--help para detalhes)" >&2; exit 2 ;;
 esac
 etapa "tudo certo"

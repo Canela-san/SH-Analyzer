@@ -10,6 +10,7 @@ que fica com quem lança.
    `novidades.en.md`), com a versão nova em cima das anteriores, e o `empacotamento/notas-da-versao.md` (o corpo da
    release), só com a versão nova: a página das releases já mostra as anteriores (um teste cobra os dois).
    Depois, `empacotamento/changelog.py` refaz o `CHANGELOG.md` a partir das novidades (um teste cobra que esteja em dia).
+   E `scripts/ci.sh readme` refaz a foto do aplicativo no README, com a versão nova no rodapé (um teste cobra).
 3. **A CI inteira verde** (`scripts/ci.sh`) e, de preferência, um "Run workflow" dos Instaladores no `main` antes da
    tag (o macOS e o AppImage são os que mais mudam por fora).
 4. **A tag anotada** no commit da versão (o firmware que vai junto leva o `git describe`, que só vê as anotadas):

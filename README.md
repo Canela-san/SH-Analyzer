@@ -67,7 +67,7 @@ Um supraharmônico de 25 kHz, 40 dB abaixo de um 60 Hz de 16 Vpp, a 400 kS/s. O 
   <img src="docs/images/supraharmonic-spectrum.svg" alt="Espectro de 20 Hz a 200 kHz: o 60 Hz em 0 dBc e um tom de 25 kHz em −40 dBc; a curva corrigida pelo perfil devolve o tom ao nível nominal, e o piso de ruído sobe com a correção acima de 20 kHz" width="800">
 </p>
 
-| | |
+| Medida | Resultado |
 |---|---|
 | **Taxa** | 400 kS/s, com 0 amostras atrasadas em ~140 milhões de quadros |
 | **Ruído** (entrada em curto) | 62 µV RMS na faixa de ±2,56 V, o do datasheet |
@@ -97,7 +97,7 @@ As versões novas chegam sozinhas (pelo Atualizador de Programas no Linux, pelo 
 
 ## 📚 Documentação
 
-| | |
+| Documento | O que tem |
 |---|---|
 | 🌐 [Manual na internet](https://canela-san.github.io/SH-Analyzer/manual/) | tudo o que está abaixo, com busca, e cinco receitas prontas em Python |
 | 🖥️ [Guia do aplicativo](docs/gui-guide.md) | a interface, vista a vista |
