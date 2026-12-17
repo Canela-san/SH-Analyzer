@@ -370,6 +370,7 @@ def rodar(ler_adc, pasta, *args, saida="-", **opcoes_da_pru):
             env=placa.ambiente,
             capture_output=True,
             timeout=60,
+            check=False,
         )
     finally:
         pru.parar()

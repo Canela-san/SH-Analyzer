@@ -533,5 +533,7 @@ print("sobreviveu")
 """
     ambiente = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "MALLOC_PERTURB_": "165", "SH_ANALYZER_SEM_MOVIMENTO": ""}
     ambiente["PYTHONPATH"] = os.pathsep.join(sys.path)
-    r = subprocess.run([sys.executable, "-c", programa], capture_output=True, text=True, timeout=60, env=ambiente)
+    r = subprocess.run(
+        [sys.executable, "-c", programa], capture_output=True, text=True, timeout=60, env=ambiente, check=False
+    )
     assert r.returncode == 0 and "sobreviveu" in r.stdout, r.stderr[-800:]

@@ -869,6 +869,7 @@ def _versao_do_codigo() -> str | None:
             capture_output=True,
             text=True,
             timeout=5,
+            check=False,  # fora do git, a saída vem vazia: sem a versão do código
         )
     except (OSError, subprocess.SubprocessError):
         return None

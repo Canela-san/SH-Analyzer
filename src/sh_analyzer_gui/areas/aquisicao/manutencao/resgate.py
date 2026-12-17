@@ -7,6 +7,8 @@ do resgate (o Enter é de quem lê).
 
 from __future__ import annotations
 
+import logging
+
 from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QComboBox, QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
@@ -17,6 +19,8 @@ from ....tema.fontes import fonte_mono
 from ..pecas import fonte
 from ..textos import frase, traduzir
 from .comuns import texto
+
+log = logging.getLogger(__name__)
 
 ATALHOS = (
     (
@@ -236,7 +240,7 @@ class PaginaDoResgate(QWidget):
             return False
         try:
             self.console = self.abrir_console(p.caminho)
-        except Exception as e:
+        except Exception as e:  # o SerialException do pyserial, o OSError do sistema: dito na tela
             self.situacao.setText(traduzir("Não deu para abrir {}: {}").format(p.caminho, frase(str(e))))
             return False
         if self.tela is None:
@@ -265,7 +269,7 @@ class PaginaDoResgate(QWidget):
         if self.console is not None:
             try:
                 self.console.escrever(dados)
-            except Exception as e:
+            except Exception as e:  # o SerialException do pyserial, o OSError do sistema: dito na tela
                 self._caiu(str(e))
 
     def escrever(self, comando: str) -> None:
@@ -290,8 +294,8 @@ class PaginaDoResgate(QWidget):
         if console is not None:
             try:
                 console.fechar()
-            except Exception:
-                pass
+            except Exception:  # a porta que sumiu (o cabo saiu) não fecha: a tela segue
+                log.info("o console serial não fechou direito", exc_info=True)
         self._situacao()
 
     def _voltar(self) -> None:

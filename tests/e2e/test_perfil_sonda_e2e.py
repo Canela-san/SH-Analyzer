@@ -70,6 +70,7 @@ def gerar(pasta, saida, *extra, ganho="1,10"):
         capture_output=True,
         text=True,
         env=_env(),
+        check=False,
     )
     return r.returncode, r.stdout, r.stderr
 
@@ -108,6 +109,7 @@ def adc_tool(arquivo, sondas_dir, png, *extra, ganho="1,10"):
         capture_output=True,
         text=True,
         env=_env(),
+        check=False,
     )
     return r.returncode, r.stdout, r.stderr
 

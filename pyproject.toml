@@ -184,8 +184,9 @@ src = ["."]                             # a ordem dos imports de sempre: os paco
 [tool.ruff.lint]
 # E/W: estilo básico; F: erros reais (nomes indefinidos, imports mortos); I: ordem de
 # imports; UP: sintaxe moderna; B: armadilhas comuns; T20: proíbe print() em código
-# de biblioteca (use logging -- ver supraharmonicos/registro.py).
-select = ["E", "W", "F", "I", "UP", "B", "T20"]
+# de biblioteca (use logging -- ver supraharmonicos/registro.py); PLW1510: o subprocess.run diz se confere o código
+# de saída (check=); S110/S112: nenhum except que cala (pass/continue) sem registrar no log (QLD-09).
+select = ["E", "W", "F", "I", "UP", "B", "T20", "PLW1510", "S110", "S112"]
 ignore = [
     "E501",   # comentários/strings longos em português fazem parte do estilo do projeto
     "B904",   # 'raise ... from' dentro de except: nem sempre agrega nas mensagens de erro ao usuário

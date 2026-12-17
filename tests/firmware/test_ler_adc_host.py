@@ -50,7 +50,9 @@ def conferir(tmp_path_factory):
     def rodar(iomem: str) -> subprocess.CompletedProcess:
         arquivo = pasta / "iomem"
         arquivo.write_text(iomem)
-        return subprocess.run([str(binario), str(arquivo), hex(INICIO), hex(FIM)], capture_output=True, text=True)
+        return subprocess.run(
+            [str(binario), str(arquivo), hex(INICIO), hex(FIM)], capture_output=True, text=True, check=False
+        )
 
     return rodar
 
@@ -114,7 +116,7 @@ def taxa(tmp_path_factory):
     binario = compilar(tmp_path_factory.mktemp("harness_taxa"), HARNESS_TAXA)
 
     def rodar(*args) -> subprocess.CompletedProcess:
-        return subprocess.run([str(binario), *map(str, args)], capture_output=True, text=True)
+        return subprocess.run([str(binario), *map(str, args)], capture_output=True, text=True, check=False)
 
     return rodar
 
@@ -263,6 +265,7 @@ def saida(tmp_path_factory):
             capture_output=True,
             text=True,
             env={"PATH": "/usr/bin:/bin", "TERM": "dumb"},
+            check=False,
         )
 
     return rodar
@@ -335,7 +338,9 @@ def _seds_do_coletar() -> dict[str, str]:
 
 def _ler_como_o_coletar(texto: str) -> dict[str, str]:
     return {
-        nome: subprocess.run(["sed", "-n", script], input=texto, capture_output=True, text=True).stdout.strip()
+        nome: subprocess.run(
+            ["sed", "-n", script], input=texto, capture_output=True, text=True, check=False
+        ).stdout.strip()
         for nome, script in _seds_do_coletar().items()
     }
 
@@ -364,13 +369,13 @@ def ler_adc(tmp_path_factory):
 
 
 def test_ajuda_e_codigos_de_saida(ler_adc):
-    ajuda = subprocess.run([str(ler_adc), "--help"], capture_output=True, text=True)
+    ajuda = subprocess.run([str(ler_adc), "--help"], capture_output=True, text=True, check=False)
     assert ajuda.returncode == 0 and "-v, --verbose" in ajuda.stdout and "--forcar-taxa" in ajuda.stdout
     for args in (["400k"], ["--xyz"], ["400000", "1", "--faixa-adc", "1:5.13"], ["500000"], ["--blocos"]):
-        r = subprocess.run([str(ler_adc), *args], capture_output=True, text=True)
+        r = subprocess.run([str(ler_adc), *args], capture_output=True, text=True, check=False)
         assert r.returncode == 2 and r.stderr.startswith("Erro:"), (args, r.stderr)
     if os.geteuid() != 0:
-        r = subprocess.run([str(ler_adc), "400000", "1"], capture_output=True, text=True)
+        r = subprocess.run([str(ler_adc), "400000", "1"], capture_output=True, text=True, check=False)
         assert r.returncode == 1 and "sudo" in r.stderr
 
 
@@ -385,7 +390,7 @@ def test_titulo_e_descricao_cabem_no_cabecalho_v8(ler_adc):
         ("t" * 128, "d", False),
         ("t", "d" * 272, False),
     ):
-        r = subprocess.run([str(ler_adc), "400000", "1", "-t", t, "-d", d], capture_output=True, text=True)
+        r = subprocess.run([str(ler_adc), "400000", "1", "-t", t, "-d", d], capture_output=True, text=True, check=False)
         if aceito:  # passa da validação e só para no root (ou, como root, no hardware que não existe aqui)
             assert r.returncode != 2, r.stderr
         else:
@@ -429,7 +434,7 @@ def sistema(tmp_path_factory):
     binario = compilar(tmp_path_factory.mktemp("harness_sistema"), HARNESS_SISTEMA)
 
     def rodar(*args) -> str:
-        r = subprocess.run([str(binario), *map(str, args)], capture_output=True, text=True)
+        r = subprocess.run([str(binario), *map(str, args)], capture_output=True, text=True, check=False)
         assert r.returncode == 0, r.stderr
         return r.stdout.strip()
 
@@ -489,7 +494,7 @@ def test_o_bin_pode_passar_de_2_gib_na_placa_de_32_bits():
     assert "-D_FILE_OFFSET_BITS=64" in opcoes.split()  # na linha de comando: igual em todos os módulos
     for fonte in (FIRMWARE / "ler_adc.c", *MODULOS):
         r = subprocess.run(
-            ["gcc", "-std=gnu11", *opcoes.split(), "-dM", "-E", str(fonte)], capture_output=True, text=True
+            ["gcc", "-std=gnu11", *opcoes.split(), "-dM", "-E", str(fonte)], capture_output=True, text=True, check=False
         )
         assert r.returncode == 0, r.stderr
         assert re.search(r"^#define _FILE_OFFSET_BITS 64$", r.stdout, re.M), (
@@ -506,12 +511,13 @@ def test_ler_adc_compila_para_32_bits_com_off_t_de_64(compilador, tmp_path):
     teste.write_text("#include <stdio.h>\nint main(void) { return 0; }\n")
     if (
         shutil.which(compilador[0]) is None
-        or subprocess.run([*compilador, "-fsyntax-only", str(teste)], capture_output=True).returncode != 0
+        or subprocess.run([*compilador, "-fsyntax-only", str(teste)], capture_output=True, check=False).returncode != 0
     ):
         pytest.skip(f"sem {' '.join(compilador)} com os cabeçalhos de 32 bits")
     r = subprocess.run(
         [*compilador, *OPCOES, "-fsyntax-only", *map(str, (FIRMWARE / "ler_adc.c", *MODULOS))],
         capture_output=True,
         text=True,
+        check=False,
     )
     assert r.returncode == 0, r.stderr

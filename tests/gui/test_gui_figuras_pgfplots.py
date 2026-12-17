@@ -27,7 +27,7 @@ def _compila(pasta, tex) -> bool:
     """Compila um documento com o ``tex`` (``\\input``) na ``pasta``; ``None`` sem o LaTeX com o pgfplots."""
     if shutil.which("pdflatex") is None or shutil.which("kpsewhich") is None:
         pytest.skip("sem o pdflatex")
-    if not subprocess.run(["kpsewhich", "pgfplots.sty"], capture_output=True, text=True).stdout.strip():
+    if not subprocess.run(["kpsewhich", "pgfplots.sty"], capture_output=True, text=True, check=False).stdout.strip():
         pytest.skip("sem o pgfplots")
     (pasta / "doc.tex").write_text(
         "\\documentclass{article}\n\\usepackage[T1]{fontenc}\n\\usepackage{pgfplots}\n"
@@ -41,6 +41,7 @@ def _compila(pasta, tex) -> bool:
         capture_output=True,
         text=True,
         timeout=240,
+        check=False,
     )
     assert r.returncode == 0, r.stdout[-3000:]
     return (pasta / "doc.pdf").stat().st_size > 1000

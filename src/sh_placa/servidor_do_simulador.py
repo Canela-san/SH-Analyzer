@@ -444,8 +444,9 @@ class ServidorDoSimulador:
                 continue
             try:
                 pid = int(arquivo.read_text().strip())
+                # Um pid que já saiu: o ps sai com 1 e a saída vem vazia.
                 saida = subprocess.run(
-                    ["ps", "-o", "args=", "-p", str(pid)], capture_output=True, text=True, timeout=5
+                    ["ps", "-o", "args=", "-p", str(pid)], capture_output=True, text=True, timeout=5, check=False
                 ).stdout
             except (OSError, ValueError, subprocess.SubprocessError):
                 continue
@@ -658,8 +659,9 @@ async def matar_quando_o_canal_fechar(processo: asyncssh.SSHServerProcess, shell
 def _grupo_do_ler_adc(pid: int) -> int | None:
     """O grupo do processo ``pid``, se ele é um ``ler_adc`` (o ``ps`` do POSIX: o Linux e o macOS)."""
     try:
+        # Um pid que já saiu: o ps sai com 1 e a saída vem vazia.
         saida = subprocess.run(
-            ["ps", "-o", "pgid=,args=", "-p", str(pid)], capture_output=True, text=True, timeout=5
+            ["ps", "-o", "pgid=,args=", "-p", str(pid)], capture_output=True, text=True, timeout=5, check=False
         ).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return None

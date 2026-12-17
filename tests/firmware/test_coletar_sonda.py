@@ -53,7 +53,7 @@ def _bash_ok() -> bool:
     if sys.platform != "linux" or shutil.which("bash") is None:
         return False
     versao = subprocess.run(
-        ["bash", "-c", 'echo "${BASH_VERSINFO[0]} ${BASH_VERSINFO[1]}"'], capture_output=True, text=True
+        ["bash", "-c", 'echo "${BASH_VERSINFO[0]} ${BASH_VERSINFO[1]}"'], capture_output=True, text=True, check=False
     ).stdout.split()
     return len(versao) == 2 and (int(versao[0]), int(versao[1])) >= (4, 4)
 
@@ -134,6 +134,7 @@ class Bancada:
             text=True,
             env=env,
             timeout=600,
+            check=False,
         )
         return proc.returncode, proc.stderr + proc.stdout
 
@@ -1007,7 +1008,7 @@ def test_script_e_python_aceitam_e_recusam_as_mesmas_amplitudes():
     entradas = AMPLITUDES_DE_TESTE + SO_O_PYTHON_ACEITA
     programa = 'source "$1"; shift; for a in "$@"; do t="$(normalizar_amplitude "$a")"; rc=$?; p="$(pico_da_amplitude "$a")"; printf "%s\\t%s\\t%s\\n" "$rc" "$t" "$p"; done'
     proc = subprocess.run(
-        ["bash", "-c", programa, "_", str(SCRIPT), *entradas], capture_output=True, text=True, timeout=120
+        ["bash", "-c", programa, "_", str(SCRIPT), *entradas], capture_output=True, text=True, timeout=120, check=False
     )
     assert proc.returncode == 0, proc.stderr
     linhas = proc.stdout.split("\n")[: len(entradas)]

@@ -447,6 +447,7 @@ def test_o_ler_adc_simulado_grava_no_cartao_e_recusa_o_que_o_de_verdade_recusa(t
             capture_output=True,
             text=True,
             timeout=60,
+            check=False,
         )
 
     r = ler_adc("400000", "0,1", "--blocos", "2", "-o", "no_cartao.bin", "-t", "No cartão")

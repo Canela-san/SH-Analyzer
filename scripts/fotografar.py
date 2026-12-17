@@ -399,7 +399,8 @@ def tirar(args: argparse.Namespace) -> int:
                 "--codigo",
                 str(args.codigo.resolve()),
             ]
-            r = subprocess.run(comando, env=_ambiente(Path(temporaria), idioma), cwd=temporaria)
+            # O código de saída do filho volta para quem chamou.
+            r = subprocess.run(comando, env=_ambiente(Path(temporaria), idioma), cwd=temporaria, check=False)
             if r.returncode != 0:
                 return r.returncode
     return 0
@@ -442,8 +443,8 @@ def readme(args: argparse.Namespace) -> int:
     """Num processo à parte, como o ``tirar``: nada do usuário é lido nem escrito."""
     args.pasta.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="fotos-") as temporaria:
-        comando = [sys.executable, __file__, "_readme", str(args.pasta.resolve())]
-        return subprocess.run(comando, env=_ambiente(Path(temporaria), "pt"), cwd=temporaria).returncode
+        comando = [sys.executable, __file__, "_readme", str(args.pasta.resolve())]  # o código de saída volta
+        return subprocess.run(comando, env=_ambiente(Path(temporaria), "pt"), cwd=temporaria, check=False).returncode
 
 
 def _readme(args: argparse.Namespace) -> int:

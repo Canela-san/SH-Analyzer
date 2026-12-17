@@ -458,7 +458,7 @@ def test_ctrl_c_no_meio_nao_deixa_nada_nem_zpaq_orfao(tmp_path):
     assert proc.returncode == 130, saida
     assert "Interrompido" in saida
     assert sorted(p.name for p in tmp_path.iterdir()) == ["grande"]
-    vivos = subprocess.run(["pgrep", "-f", f"zpaq add {tmp_path}"], capture_output=True, text=True).stdout
+    vivos = subprocess.run(["pgrep", "-f", f"zpaq add {tmp_path}"], capture_output=True, text=True, check=False).stdout
     assert vivos == ""
 
 

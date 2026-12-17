@@ -13,7 +13,7 @@ SANITIZERS = ["-g", "-fsanitize=address,undefined,float-cast-overflow", "-fno-sa
 
 
 def gcc(*argumentos) -> None:
-    r = subprocess.run(["gcc", *OPCOES, *map(str, argumentos)], capture_output=True, text=True)
+    r = subprocess.run(["gcc", *OPCOES, *map(str, argumentos)], capture_output=True, text=True, check=False)
     assert r.returncode == 0, r.stderr
 
 

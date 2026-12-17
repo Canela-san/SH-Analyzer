@@ -28,6 +28,7 @@ def _comum(comando: str) -> str:
         text=True,
         env={**os.environ, "LC_ALL": "C", "NO_COLOR": "1"},
         timeout=120,
+        check=False,
     )
     assert r.returncode == 0, r.stderr
     return r.stdout.strip()

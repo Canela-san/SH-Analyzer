@@ -20,6 +20,7 @@ vista (o clique no gráfico dá o foco).
 
 from __future__ import annotations
 
+import logging
 import math
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -84,7 +85,8 @@ def _cor_do_item(item) -> QColor | None:
             continue
         try:
             return QColor(fazer(valor).color())
-        except (TypeError, ValueError, Exception):  # o PyQtGraph aceita muita coisa; o que ele não aceita, passa
+        except Exception:  # o PyQtGraph aceita muita coisa; o que ele não aceita, passa para a próxima chave
+            logging.getLogger(__name__).debug("a cor %r (%s) não serve", valor, chave, exc_info=True)
             continue
     return None
 

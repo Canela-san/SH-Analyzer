@@ -435,7 +435,8 @@ def planejar_processos(
 
 
 def versao_zpaq(executavel: str) -> str:
-    r = subprocess.run([executavel], capture_output=True, text=True, errors="replace", timeout=30)
+    # Sem argumentos, o zpaq escreve a versão e sai com 1.
+    r = subprocess.run([executavel], capture_output=True, text=True, errors="replace", timeout=30, check=False)
     primeira = (r.stdout or r.stderr).strip().splitlines()
     return primeira[0] if primeira else "zpaq (versão desconhecida)"
 

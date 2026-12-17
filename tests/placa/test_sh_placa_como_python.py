@@ -21,7 +21,9 @@ def _como_python(*argv: str, entrada: str | None = None) -> subprocess.Completed
         f"import sys; sys.path.insert(0, {str(FONTES)!r}); from sh_placa.como_python import rodar; "
         f"sys.exit(rodar({list(argv)!r}))"
     )
-    return subprocess.run([sys.executable, "-c", codigo], input=entrada, capture_output=True, text=True, timeout=60)
+    return subprocess.run(
+        [sys.executable, "-c", codigo], input=entrada, capture_output=True, text=True, timeout=60, check=False
+    )
 
 
 def test_menos_c_com_os_argumentos():

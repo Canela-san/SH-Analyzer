@@ -41,7 +41,7 @@ def test_a_classe_da_janela_e_o_nome_do_aplicativo(tmp_path):
 @pytest.mark.skipif(shutil.which("desktop-file-validate") is None, reason="sem o desktop-file-validate")
 def test_o_desktop_passa_no_validador(tmp_path):
     desktop, _ = atalho.instalar(tmp_path, ["/caminho com espaço/uv", "run", "--directory", "/x/y", "python"])
-    r = subprocess.run(["desktop-file-validate", str(desktop)], capture_output=True, text=True)
+    r = subprocess.run(["desktop-file-validate", str(desktop)], capture_output=True, text=True, check=False)
     assert r.returncode == 0 and not r.stdout.strip(), r.stdout + r.stderr
 
 

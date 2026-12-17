@@ -440,6 +440,8 @@ def test_cada_comando_so_carrega_o_que_usa(captura, argumentos, proibidas):
     )
     ambiente = {**os.environ, "PYTHONPATH": str(RAIZ / "src")}
     ambiente.pop("MPLBACKEND", None)
-    saida = subprocess.run([sys.executable, "-c", codigo], capture_output=True, text=True, env=ambiente, timeout=120)
+    saida = subprocess.run(
+        [sys.executable, "-c", codigo], capture_output=True, text=True, env=ambiente, timeout=120, check=False
+    )
     carregadas = set(saida.stdout.rsplit("CARREGADAS=", 1)[1].strip().split(","))
     assert not carregadas & proibidas, (argumentos, carregadas & proibidas, saida.stderr[-500:])

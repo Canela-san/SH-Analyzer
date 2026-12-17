@@ -87,7 +87,10 @@ def versao_do_pacote(raiz: Path = RAIZ) -> str:
     texto = (raiz / "pyproject.toml").read_text(encoding="utf-8")
     versao = re.search(r'^version\s*=\s*"([^"]+)"', texto, re.MULTILINE).group(1)
     descricao = subprocess.run(
-        ["git", "-C", str(raiz), "describe", "--tags", "--long", "--match", "v*"], capture_output=True, text=True
+        ["git", "-C", str(raiz), "describe", "--tags", "--long", "--match", "v*"],
+        capture_output=True,
+        text=True,
+        check=False,  # sem tag (um clone raso), a saída vem vazia e a versão fica a do pyproject
     ).stdout.strip()
     achado = re.fullmatch(r"v(.+)-(\d+)-g([0-9a-f]+)", descricao)
     if achado is None or (achado.group(2) == "0" and mesma_versao(achado.group(1), versao)):
@@ -263,7 +266,10 @@ def construir(pasta_do_app: Path, saida: Path, versao: str | None = None, chave:
 
 
 def _data_do_commit() -> str:
-    data = subprocess.run(["git", "-C", str(RAIZ), "log", "-1", "--format=%ct"], capture_output=True, text=True)
+    # Fora do git (o tar.gz das fontes), a saída vem vazia e a data fica 0.
+    data = subprocess.run(
+        ["git", "-C", str(RAIZ), "log", "-1", "--format=%ct"], capture_output=True, text=True, check=False
+    )
     return data.stdout.strip() or "0"
 
 

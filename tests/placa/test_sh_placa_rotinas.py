@@ -23,6 +23,7 @@ def _ajuda(*args: str) -> str:
         text=True,
         timeout=30,
         env={**os.environ, "LC_ALL": "C.UTF-8", "NO_COLOR": "1"},
+        check=False,
     )
     assert r.returncode == 0, r.stderr
     return r.stdout + r.stderr
@@ -145,5 +146,6 @@ def test_os_comandos_montados_sao_aceitos_pelo_coletar_sh(r, placa_sem_pru):
         text=True,
         timeout=60,
         env={**os.environ, "HOME": str(placa_sem_pru), "LC_ALL": "C.UTF-8", "NO_COLOR": "1"},
+        check=False,
     )
     assert s.returncode == 0, f"{linha}\n{s.stdout}\n{s.stderr}"

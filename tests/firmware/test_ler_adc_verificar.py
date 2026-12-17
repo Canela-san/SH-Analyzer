@@ -55,6 +55,7 @@ def verificar(ler_adc, placa, *args, **opcoes_da_pru) -> tuple[subprocess.Comple
             capture_output=True,
             text=True,
             timeout=120,
+            check=False,
         )
     finally:
         pru.parar()
@@ -155,7 +156,7 @@ def test_adc_mudo(ler_adc, placa):
 )
 def test_argumentos_invalidos(ler_adc, placa, args, trecho):
     r = subprocess.run(
-        [str(ler_adc), "verificar", *args], env=placa.ambiente, capture_output=True, text=True, timeout=30
+        [str(ler_adc), "verificar", *args], env=placa.ambiente, capture_output=True, text=True, timeout=30, check=False
     )
     assert r.returncode == 2 and r.stdout == ""
     assert trecho in r.stderr
@@ -163,8 +164,15 @@ def test_argumentos_invalidos(ler_adc, placa, args, trecho):
 
 def test_ajuda(ler_adc, placa):
     r = subprocess.run(
-        [str(ler_adc), "verificar", "--help"], env=placa.ambiente, capture_output=True, text=True, timeout=30
+        [str(ler_adc), "verificar", "--help"],
+        env=placa.ambiente,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
     )
     assert r.returncode == 0 and "verificar [opções]" in r.stdout and "--limiar" in r.stdout
-    geral = subprocess.run([str(ler_adc), "--help"], env=placa.ambiente, capture_output=True, text=True, timeout=30)
+    geral = subprocess.run(
+        [str(ler_adc), "--help"], env=placa.ambiente, capture_output=True, text=True, timeout=30, check=False
+    )
     assert "verificar" in geral.stdout

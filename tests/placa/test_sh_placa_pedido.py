@@ -89,7 +89,7 @@ class HarnessDoC:
 
     def __call__(self, argv):
         """``(código, o que ele entendeu, o stderr)``."""
-        r = subprocess.run([str(self.binario), *argv], capture_output=True)
+        r = subprocess.run([str(self.binario), *argv], capture_output=True, check=False)
         entendido = {}
         for linha in r.stdout.decode().splitlines():
             chave, _, valor = linha.partition(" ")

@@ -109,6 +109,7 @@ def commits_com_o_mesmo_firmware(raiz: Path = RAIZ) -> list[str]:
             ["git", "-C", str(raiz), "diff", "--quiet", commit, "HEAD", "--", *CAMINHOS_DO_FIRMWARE],
             capture_output=True,
             timeout=60,
+            check=False,  # o código de saída é a resposta: 0, igual; 1, diferente
         )
         if diferenca.returncode == 0:
             iguais.append(commit)

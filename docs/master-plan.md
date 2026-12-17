@@ -559,6 +559,10 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
     `check=True`).
   - Os 13 `except BaseException` que limpam e relançam ficam como estão.
 - **Pronto quando.** `ruff --select PLW1510` limpo; nenhum `except` que cala sem log.
+- **Feito em 17/12/2026.** O ruff cobra o PLW1510, o S110 e o S112 em todo o repositório. Os 94 `subprocess.run`
+  sem `check` ficaram com `check=False`; os 10 fora dos testes dizem por quê (todos olham a saída ou o código de
+  saída de propósito). Os 3 `except` que calavam registram no log, e os largos da interface que não diziam por que
+  são largos ganharam o comentário. Os `except BaseException` que limpam e relançam ficaram como estão.
 
 **QLD-10 — A segurança gratuita** · P1 · P
 - **Como.**

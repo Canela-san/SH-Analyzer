@@ -55,6 +55,7 @@ def capturar(ler_adc, placa, *args, pru=None, **opcoes_da_pru):
             capture_output=True,
             text=True,
             timeout=60,
+            check=False,
         )
     finally:
         pru.parar()
@@ -194,6 +195,7 @@ def test_os_contadores_sao_os_dos_blocos_gravados_mesmo_com_o_disco_lento_no_ult
             capture_output=True,
             text=True,
             timeout=60,
+            check=False,
         )
     finally:
         pru.parar()
@@ -301,6 +303,7 @@ def test_a_taxa_medida_nao_depende_de_quanto_o_disco_demora(ler_adc, placa, tmp_
             capture_output=True,
             text=True,
             timeout=60,
+            check=False,
         )
     finally:
         pru.parar()
@@ -427,7 +430,7 @@ def capturar_no_stdout(ler_adc, placa, *args, **opcoes_da_pru):
     pru = placa.pru(**opcoes_da_pru)
     try:
         r = subprocess.run(
-            [str(ler_adc), *map(str, args), "-o", "-"], env=placa.ambiente, capture_output=True, timeout=60
+            [str(ler_adc), *map(str, args), "-o", "-"], env=placa.ambiente, capture_output=True, timeout=60, check=False
         )
     finally:
         pru.parar()
@@ -592,6 +595,7 @@ def test_saida_continua_num_terminal_e_recusada(ler_adc, placa):
             stderr=subprocess.PIPE,
             text=True,
             timeout=30,
+            check=False,
         )
     finally:
         os.close(escravo)
@@ -696,7 +700,12 @@ def test_sem_a_opcao_e_sem_duracao_o_bloco_e_o_de_antes(ler_adc, placa):
 @pytest.mark.parametrize("valor", ["100", "1048577", "-4096", "abc", "4096x", ""])
 def test_bloco_fora_dos_limites_e_recusado(ler_adc, placa, valor):
     r = subprocess.run(
-        [str(ler_adc), "--amostras-por-bloco", valor], env=placa.ambiente, capture_output=True, text=True, timeout=30
+        [str(ler_adc), "--amostras-por-bloco", valor],
+        env=placa.ambiente,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
     )
     assert r.returncode == 2 and "--amostras-por-bloco" in r.stderr and "1024 a 1048576" in r.stderr, r.stderr
 

@@ -39,7 +39,7 @@ def test_o_make_arm_otimiza_entre_os_modulos(tmp_path):
         pytest.skip("sem make no computador")
     copia = tmp_path / "firmware"
     shutil.copytree(FIRMWARE, copia, ignore=shutil.ignore_patterns("ler_adc", "*.o", "*.out"))
-    r = subprocess.run(["make", "arm"], cwd=copia, capture_output=True, text=True)
+    r = subprocess.run(["make", "arm"], cwd=copia, capture_output=True, text=True, check=False)
     assert r.returncode == 0 and "warning" not in r.stderr, r.stderr
     assert "-flto" in r.stdout and (copia / "ler_adc").is_file()
 
@@ -69,7 +69,7 @@ def test_os_modulos_nao_se_incluem_em_ciclo():
 @pytest.mark.parametrize("teste", sorted(TESTES_EM_C.glob("teste_*.c")), ids=lambda t: t.stem)
 def test_de_host(teste, modulos, tmp_path):
     gcc("-O1", *SANITIZERS, teste, *modulos, "-lm", "-pthread", "-o", tmp_path / "teste")
-    r = subprocess.run([str(tmp_path / "teste")], capture_output=True, text=True, timeout=60)
+    r = subprocess.run([str(tmp_path / "teste")], capture_output=True, text=True, timeout=60, check=False)
     assert r.returncode == 0, r.stdout + r.stderr[-3000:]
 
 
@@ -96,5 +96,6 @@ def test_o_alvo_do_fuzzer_com_as_sementes(alvo, modulos, tmp_path):
         text=True,
         errors="replace",
         timeout=120,
+        check=False,
     )
     assert r.returncode == 0, r.stderr[-3000:]

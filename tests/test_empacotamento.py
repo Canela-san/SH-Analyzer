@@ -57,7 +57,7 @@ def test_os_commits_com_o_mesmo_firmware():
     for commit in commits[:5]:
         assert (
             subprocess.run(
-                ["git", "-C", str(RAIZ), "diff", "--quiet", commit, "HEAD", "--", *CAMINHOS_DO_FIRMWARE]
+                ["git", "-C", str(RAIZ), "diff", "--quiet", commit, "HEAD", "--", *CAMINHOS_DO_FIRMWARE], check=False
             ).returncode
             == 0
         )
@@ -395,7 +395,7 @@ def test_o_repositorio_apt(tmp_path, monkeypatch):
     assert "Suite: stable" in (saida / "dists/stable/Release").read_text()
     assert (
         subprocess.run(
-            ["gpgv", "--keyring", str(saida / "sh-analyzer.gpg"), str(inrelease)], capture_output=True
+            ["gpgv", "--keyring", str(saida / "sh-analyzer.gpg"), str(inrelease)], capture_output=True, check=False
         ).returncode
         == 0
     )

@@ -102,6 +102,7 @@ def bancada(tmp_path):
             capture_output=True,
             text=True,
             timeout=60,
+            check=False,
         )
 
     def commit(mensagem):
@@ -119,7 +120,12 @@ def bancada(tmp_path):
 def test_askpass_responde_so_a_pedidos_de_senha():
     env = {**os.environ, "_SH_ANALYZER_ASKPASS": "1", "_SH_ANALYZER_SENHA": "s3nh@ com espaço"}
     r = subprocess.run(
-        ["bash", str(SCRIPT), "debian@192.168.6.2's password: "], env=env, capture_output=True, text=True, timeout=30
+        ["bash", str(SCRIPT), "debian@192.168.6.2's password: "],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
     )
     assert r.returncode == 0 and r.stdout == "s3nh@ com espaço\n"
     r = subprocess.run(
@@ -128,6 +134,7 @@ def test_askpass_responde_so_a_pedidos_de_senha():
         capture_output=True,
         text=True,
         timeout=30,
+        check=False,
     )
     assert r.returncode == 1 and r.stdout == ""  # a frase de uma chave não é a senha da placa
 
@@ -190,7 +197,7 @@ def test_hora_desconta_o_tempo_do_sudo_e_diz_o_erro(bancada):
         f'#!/bin/bash\nif [ "$1 $2" = "-u -s" ]; then echo "${{3#@}}" > "{gravada}"; '
         'exit 0; fi\nexec /usr/bin/date "$@"\n',
     )
-    antes = float(subprocess.run(["/usr/bin/date", "-u", "+%s.%N"], capture_output=True, text=True).stdout)
+    antes = float(subprocess.run(["/usr/bin/date", "-u", "+%s.%N"], capture_output=True, text=True, check=False).stdout)
     r = bancada.rodar("hora")
     assert r.returncode == 0, r.stdout + r.stderr
     assert 1.0 <= float(gravada.read_text()) - antes < 3.0  # a hora enviada mais o segundo gasto no sudo
@@ -388,7 +395,7 @@ def _make_pru(tmp_path, clpru_em: Path, **env_extra) -> subprocess.CompletedProc
     env = {k: v for k, v in os.environ.items() if k not in ("PRU_CGT", "PRU_C_DIR", "C_DIR")}
     env.update({"PATH": f"{usr_bin}:{env['PATH']}", **env_extra})
     return subprocess.run(
-        ["make", "-n", "pru"], cwd=RAIZ / "firmware", env=env, capture_output=True, text=True, timeout=30
+        ["make", "-n", "pru"], cwd=RAIZ / "firmware", env=env, capture_output=True, text=True, timeout=30, check=False
     )
 
 
@@ -535,6 +542,7 @@ def varredura(tmp_path):
             capture_output=True,
             text=True,
             timeout=120,
+            check=False,
         )
         resultados = sorted(pasta.glob("T7e_*"))
         return r, (resultados[-1] if resultados else None)
@@ -680,6 +688,7 @@ def test_o_ler_adc_mais_velho_que_qualquer_fonte_dele_pede_para_compilar(tmp_pat
             capture_output=True,
             text=True,
             timeout=30,
+            check=False,
         ).returncode
 
     assert antigo() == 1
@@ -749,6 +758,7 @@ def test_coletar_bancada_grade_roda_a_campanha_t7f_no_padrao(varredura):
         capture_output=True,
         text=True,
         timeout=120,
+        check=False,
     )
     assert r.returncode == 0, r.stdout + r.stderr
     (pasta,) = varredura.pasta.glob("T7f_*")
@@ -789,6 +799,7 @@ def test_coletar_bancada_continuar_retoma_as_partes_da_varredura_anterior(varred
         capture_output=True,
         text=True,
         timeout=120,
+        check=False,
     )
     assert r.returncode == 0, r.stdout + r.stderr
     assert "53 de 56 já feitas" in r.stdout and "T7f" in r.stdout
@@ -1015,6 +1026,7 @@ def test_coletar_bancada_spi_recusa_o_firmware_sem_o_spi_rapido(varredura):
         capture_output=True,
         text=True,
         timeout=120,
+        check=False,
     )
     assert r.returncode == 1 and "não tem o SPI rápido" in r.stderr
     assert not list(varredura.pasta.glob("T7g_*"))
@@ -1030,6 +1042,7 @@ def test_coletar_bancada_grade_recusa_o_firmware_sem_a_espera_de_precisao(varred
         capture_output=True,
         text=True,
         timeout=120,
+        check=False,
     )
     assert r.returncode == 1 and "não tem a grade exata" in r.stderr
     # o firmware do T7f (grade exata, mas o quadro ainda dependia do dado): medir de novo seria perder 16 min
@@ -1041,6 +1054,7 @@ def test_coletar_bancada_grade_recusa_o_firmware_sem_a_espera_de_precisao(varred
         capture_output=True,
         text=True,
         timeout=120,
+        check=False,
     )
     assert r.returncode == 1 and "quadro de duração fixa" in r.stderr
     assert not list(varredura.pasta.glob("T7f_*"))
@@ -1129,6 +1143,7 @@ def coleta(varredura, tmp_path):
             capture_output=True,
             text=True,
             timeout=300,
+            check=False,
         )
         return r
 
@@ -1137,7 +1152,9 @@ def coleta(varredura, tmp_path):
 
 
 def test_coletar_sem_modo_mostra_os_modos_e_recusa_modo_desconhecido(varredura):
-    r = subprocess.run(["bash", str(varredura.pasta / "coletar.sh")], capture_output=True, text=True, env=varredura.env)
+    r = subprocess.run(
+        ["bash", str(varredura.pasta / "coletar.sh")], capture_output=True, text=True, env=varredura.env, check=False
+    )
     assert r.returncode == 0
     for modo in ("conferir", "calibrar", "sonda", "aliasing", "ruido", "teto", "bancada"):
         assert f"  {modo} " in r.stdout
@@ -1146,6 +1163,7 @@ def test_coletar_sem_modo_mostra_os_modos_e_recusa_modo_desconhecido(varredura):
         capture_output=True,
         text=True,
         env=varredura.env,
+        check=False,
     )
     assert r.returncode == 2 and "modo desconhecido" in r.stderr
     for modo in ("aliasing", "ruido", "calibrar", "bancada", "teto", "conferir"):
@@ -1154,6 +1172,7 @@ def test_coletar_sem_modo_mostra_os_modos_e_recusa_modo_desconhecido(varredura):
             capture_output=True,
             text=True,
             env=varredura.env,
+            check=False,
         )
         assert r.returncode == 0 and r.stdout.startswith("Uso: ./coletar.sh " + modo), modo
 
@@ -1268,6 +1287,7 @@ def _comum(pasta: Path, comando: str) -> str:
         text=True,
         env={**os.environ, "LC_ALL": "C", "NO_COLOR": "1"},
         timeout=60,
+        check=False,
     )
     assert r.returncode == 0, r.stderr
     return r.stdout.strip()
@@ -1488,6 +1508,7 @@ def test_coletar_teto_varre_em_frequencia_e_recomenda_a_taxa_de_trabalho(varredu
         capture_output=True,
         text=True,
         timeout=300,
+        check=False,
     )
     assert r.returncode == 0, r.stdout + r.stderr
     (pasta,) = varredura.pasta.glob("TETO_*")
@@ -1538,6 +1559,7 @@ def sessao(tmp_path):
             capture_output=True,
             text=True,
             timeout=60,
+            check=False,
         )
 
     bash.raiz, bash.alias, bash.env, bash.dados = raiz, alias, env, tmp_path / "dados"
@@ -1577,6 +1599,7 @@ def test_sessao_lab_no_fish(sessao):
         capture_output=True,
         text=True,
         timeout=60,
+        check=False,
     )
     assert r.returncode == 0, r.stdout + r.stderr
     assert "placa: trazer T7* | DIA=" in r.stdout and f"DIA={sessao.dados}/lab/" in r.stdout
@@ -1603,6 +1626,11 @@ def test_sessao_lab_para_se_nao_consegue_criar_o_dia(sessao, tmp_path):
     r = sessao('lab; echo "depois: $?"', DADOS=str(bloqueio))
     assert "não consegui criar" in r.stderr and "depois: 1" in r.stdout and "Próximo" not in r.stdout
     direto = subprocess.run(
-        [str(sessao.raiz / "scripts" / "sessao_lab.sh")], env=sessao.env, capture_output=True, text=True, timeout=30
+        [str(sessao.raiz / "scripts" / "sessao_lab.sh")],
+        env=sessao.env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
     )
     assert direto.returncode == 1 and "rode pelo alias" in direto.stderr

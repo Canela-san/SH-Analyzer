@@ -64,7 +64,10 @@ def latex_instalado() -> str | None:
     faltam = [p for p in ("latex", "dvipng", "kpsewhich") if shutil.which(p) is None]
     if not faltam:
         try:
-            achado = subprocess.run(["kpsewhich", "type1ec.sty"], capture_output=True, text=True, timeout=10)
+            # Sem o arquivo, o kpsewhich sai com 1 e a saída vem vazia: é a resposta.
+            achado = subprocess.run(
+                ["kpsewhich", "type1ec.sty"], capture_output=True, text=True, timeout=10, check=False
+            )
             if not achado.stdout.strip():
                 faltam.append("o cm-super")
         except (OSError, subprocess.SubprocessError):

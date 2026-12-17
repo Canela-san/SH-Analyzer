@@ -42,6 +42,7 @@ def test_sem_fila_sai_na_hora_com_o_codigo_7_sem_tocar_na_pru(ler_adc, placa):
             capture_output=True,
             text=True,
             timeout=30,
+            check=False,
         )
     finally:
         trava.soltar()
@@ -70,6 +71,7 @@ def test_esperar_no_maximo_desiste_com_o_codigo_7(ler_adc, placa):
             capture_output=True,
             text=True,
             timeout=30,
+            check=False,
         )
         espera = time.monotonic() - inicio
     finally:
@@ -87,6 +89,7 @@ def test_esperar_no_maximo_invalido_e_erro_de_uso(ler_adc, placa):
         capture_output=True,
         text=True,
         timeout=30,
+        check=False,
     )
     assert r.returncode == 2 and "--esperar-no-maximo" in r.stderr
 

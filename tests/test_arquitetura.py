@@ -338,7 +338,11 @@ def test_o_simulador_e_o_diagnostico_sem_o_extra_placa():
         f"for nome in {SEM_O_EXTRA_PLACA!r}: __import__('sh_placa.' + nome)\n"
     )
     saida = subprocess.run(
-        [sys.executable, "-c", codigo], capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(FONTES)}
+        [sys.executable, "-c", codigo],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "PYTHONPATH": str(FONTES)},
+        check=False,
     )
     assert saida.returncode == 0, saida.stderr
 

@@ -123,6 +123,7 @@ def test_o_pgf_compila_no_latex(tmp_path, dados):
         cwd=tmp_path,
         capture_output=True,
         timeout=120,
+        check=False,
     )
     assert r.returncode == 0 and (tmp_path / "doc.pdf").stat().st_size > 0
 

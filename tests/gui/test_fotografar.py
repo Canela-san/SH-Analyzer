@@ -113,6 +113,7 @@ def test_o_codigo_pedido_e_o_que_abre(tmp_path):
             [sys.executable, f.__file__, "_tirar", str(tmp_path), "--codigo", str(tmp_path / pasta)],
             capture_output=True,
             text=True,
+            check=False,
         )
         assert r.returncode == 1 and any(e in r.stderr for e in esperados), r.stderr
 

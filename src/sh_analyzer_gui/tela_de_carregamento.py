@@ -595,7 +595,9 @@ def _sem_icone_no_dock() -> None:
         envio.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_long]
         envio(app, objc.sel_registerName(b"setActivationPolicy:"), 1)  # NSApplicationActivationPolicyAccessory
     except Exception:  # noqa: BLE001 (sem o ajuste, só aparece o ícone)
-        pass
+        import logging
+
+        logging.getLogger(__name__).debug("o ajuste do Dock falhou", exc_info=True)
 
 
 class _Aviso(QObject):

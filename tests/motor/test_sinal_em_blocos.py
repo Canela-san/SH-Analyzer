@@ -225,7 +225,9 @@ def test_uma_hora_a_400_ks_com_menos_de_1_gb(tmp_path):
         assert len(r.bandas.tempos_s) > 17_900, len(r.bandas.tempos_s)
         print(round(pico[0]))
     """)
-    r = subprocess.run([sys.executable, "-c", codigo, str(tmp_path / "1h.bin")], capture_output=True, text=True)
+    r = subprocess.run(
+        [sys.executable, "-c", codigo, str(tmp_path / "1h.bin")], capture_output=True, text=True, check=False
+    )
     (tmp_path / "1h.bin").unlink(missing_ok=True)
     assert r.returncode == 0, r.stderr[-2_000:]
     assert int(r.stdout) < 1_000, f"pico de {r.stdout.strip()} MB"

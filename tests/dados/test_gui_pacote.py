@@ -95,6 +95,7 @@ def _refazer(pasta, *argumentos):
         capture_output=True,
         text=True,
         timeout=120,
+        check=False,
     )
 
 

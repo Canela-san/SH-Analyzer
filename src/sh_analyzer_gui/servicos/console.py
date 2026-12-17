@@ -198,7 +198,7 @@ class Interpretador(QObject):
             self.escrever("KeyboardInterrupt\n", "erro")
         except SyntaxError as e:
             self.escrever("".join(traceback.format_exception_only(e)), "erro")
-        except BaseException as e:
+        except BaseException as e:  # o erro do que foi digitado vai para o console, como no Python
             pilha = e.__traceback__.tb_next if e.__traceback__ is not None else None  # sem a linha do exec daqui
             self.escrever("".join(traceback.format_exception(type(e), e, pilha)), "erro")
         finally:

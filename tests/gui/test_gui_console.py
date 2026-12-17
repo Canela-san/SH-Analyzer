@@ -112,7 +112,9 @@ def test_o_console_ve_a_vista_ativa(com_captura, qtbot):
 def rodar_fora(caminho: Path, pasta: Path) -> str:
     """O script noutro Python, sem o aplicativo: o texto que ele imprime."""
     ambiente = {"PYTHONPATH": str(RAIZ / "src"), "PATH": "", "PYTHONIOENCODING": "utf-8"}
-    r = subprocess.run([sys.executable, str(caminho)], cwd=pasta, env=ambiente, capture_output=True, encoding="utf-8")
+    r = subprocess.run(
+        [sys.executable, str(caminho)], cwd=pasta, env=ambiente, capture_output=True, encoding="utf-8", check=False
+    )
     assert r.returncode == 0, r.stderr
     return r.stdout
 

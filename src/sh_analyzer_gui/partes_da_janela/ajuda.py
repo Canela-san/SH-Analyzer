@@ -153,7 +153,7 @@ class AjudaDaJanela:
             self.dialogo_de_erro.adicionar(erro)
             if not self.dialogo_de_erro.isVisible():
                 self.dialogo_de_erro.show()
-        except Exception:
+        except Exception:  # o diálogo do erro não pode virar outro erro inesperado: só o log
             log.exception("o diálogo de erro inesperado falhou")
 
     def _dialogo_de_erro_fechou(self: JanelaPrincipal, _resultado: int) -> None:

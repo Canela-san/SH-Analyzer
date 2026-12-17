@@ -63,6 +63,7 @@ def test_main_com_sair_ao_abrir_abre_e_sai_com_zero():
         text=True,
         env=ambiente,
         timeout=60,
+        check=False,
     )
     assert r.returncode == 0, r.stderr[-2000:]
 

@@ -37,6 +37,7 @@ def _resumo(ler_adc: Path, *args) -> subprocess.CompletedProcess:
         text=True,
         timeout=60,
         env={**os.environ, "LC_ALL": "C", "NO_COLOR": "1"},
+        check=False,
     )
 
 
@@ -50,7 +51,12 @@ def _comum(comando: str, resumo: Path | None) -> list[str]:
         "SH_RESUMO_ADC": str(resumo) if resumo else "",
     }
     r = subprocess.run(
-        ["bash", "-c", f'source "{COMUM}"; {comando}'], capture_output=True, text=True, env=env, timeout=120
+        ["bash", "-c", f'source "{COMUM}"; {comando}'],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=120,
+        check=False,
     )
     assert r.returncode == 0, r.stderr
     return r.stdout.split()
@@ -146,5 +152,5 @@ def test_os_erros(ler_adc, tmp_path, args, codigo, trecho):
 def test_a_ajuda(ler_adc):
     r = _resumo(ler_adc, "--help")
     assert r.returncode == 0 and "resumo ARQUIVO.bin" in r.stdout and "--amostras" in r.stdout
-    geral = subprocess.run([str(ler_adc), "--help"], capture_output=True, text=True, timeout=30)
+    geral = subprocess.run([str(ler_adc), "--help"], capture_output=True, text=True, timeout=30, check=False)
     assert "resumo ARQ.bin" in geral.stdout

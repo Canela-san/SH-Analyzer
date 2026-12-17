@@ -39,7 +39,9 @@ def rodar(*argv, raiz=None, pasta=None):
         ambiente["SHAN_RAIZ"] = str(raiz)
     if pasta is not None:
         ambiente["SHAN_PASTA"] = str(pasta)
-    r = subprocess.run([sys.executable, str(AGENTE), *argv], capture_output=True, text=True, env=ambiente, timeout=30)
+    r = subprocess.run(
+        [sys.executable, str(AGENTE), *argv], capture_output=True, text=True, env=ambiente, timeout=30, check=False
+    )
     assert r.stderr == "", r.stderr
     return r.returncode, json.loads(r.stdout)
 
@@ -125,6 +127,7 @@ def test_pelo_stdin_como_o_aplicativo_o_roda(placa):
             env=ambiente,
             cwd=raiz,
             timeout=30,
+            check=False,
         )
         assert r.returncode == 0, r.stderr
         assert json.loads(r.stdout)["firmware"] == VERSAO_SIMULADA
@@ -795,7 +798,12 @@ def test_os_processos_e_o_monitor(placa):
     )
     ambiente = dict(os.environ, SHAN_RAIZ=str(raiz), SHAN_PASTA=str(pasta))
     r = subprocess.run(
-        [sys.executable, str(AGENTE), "monitor", "0.2", "2"], capture_output=True, text=True, env=ambiente, timeout=30
+        [sys.executable, str(AGENTE), "monitor", "0.2", "2"],
+        capture_output=True,
+        text=True,
+        env=ambiente,
+        timeout=30,
+        check=False,
     )
     linhas = [json.loads(x) for x in r.stdout.splitlines()]
     assert r.returncode == 0 and linhas[0]["comando"] == "monitor" and len(linhas) == 3
