@@ -515,7 +515,8 @@ Quando acrescentar um teste: prefira `main([...])` no mesmo processo (fixture `c
 | `test_interoperabilidade.py` | o Parquet e o TDMS: a ida e volta com os mesmos valores, os arquivos de outros programas, um arquivo estragado e a falta da biblioteca |
 | `test_tres_portas.py` | a interface, a api e a linha de comando dão o mesmo número em cada análise (CIE-13) |
 | `test_receita_e_extensoes.py` | a receita do lote e as extensões (EST-07): o registro, os parâmetros, os erros e o esquecer |
-| `test_manual.py` | o site da documentação sem o MkDocs: o guia em páginas nas duas línguas, os links e o executor das receitas |
+| `test_demonstracoes.py` e `test_gui_demonstracoes.py` | o modo didático (CIE-08): as receitas das três demonstrações (o tom entre dois bins, as amostras lentas sobre a onda rápida, os dois tons que o Welch de 200 Hz não separa), os arquivos gerados uma vez no cache, cada uma aberta arrumada na janela, o botão do guia e o menu do projeto |
+| `test_manual.py` | o site da documentação sem o MkDocs: o guia em páginas nas duas línguas, os links e o executor das receitas, e o botão das demonstrações virando a dica do aplicativo |
 | `test_formato_publicado.py` | a especificação do SHAN em dia com a tabela, e o leitor do Kaitai lendo os vetores de cada versão |
 | `test_mensagens_de_erro.py` | as mensagens em três partes (UX-06): cada erro da `api` e do `sh_placa` diz o que fazer, e a seção do guia que ele cita existe |
 | `test_mutantes.py` | o `scripts/mutantes.py` (QLD-05): a tabela por módulo com a taxa de mortos, os mutantes que não rodaram, o mínimo que reprova e o resumo do job |

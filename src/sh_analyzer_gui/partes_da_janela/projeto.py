@@ -88,6 +88,10 @@ class ProjetoDaJanela:
         menu.addAction(self.acoes["abrir_projeto"])
         menu.addAction(self.acoes["importar"])
         menu.addAction(self.acoes["gerar_sinal"])
+        demonstracoes = menu.addMenu(self.tr("Demonstrações"))  # o modo didático (CIE-08)
+        demonstracoes.setObjectName("menu_demonstracoes")
+        for nome in sorted(n for n in self.acoes if n.startswith("demonstracao_")):
+            demonstracoes.addAction(self.acoes[nome])
         menu.addAction(self.acoes["relatorio"])
         menu.addAction(self.acoes["lote"])
         menu.addAction(self.acoes["publicar"])

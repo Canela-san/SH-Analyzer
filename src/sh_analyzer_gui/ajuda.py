@@ -18,7 +18,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QUrl
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QDialog,
     QHBoxLayout,
@@ -115,7 +116,8 @@ class LeitorDoGuia(AparecerEsmaecendo, QDialog):
         self.texto = QTextBrowser()
         self.texto.setObjectName("texto_do_guia")
         self.texto.setAccessibleName(self.tr("Texto do guia"))
-        self.texto.setOpenExternalLinks(True)
+        self.texto.setOpenLinks(False)  # cada link passa por _link: o de fora, a outra seção e a demonstração
+        self.texto.anchorClicked.connect(self._link)
         self.texto.document().setDocumentMargin(14)
         esquerda = QWidget()
         coluna = QVBoxLayout(esquerda)
@@ -149,6 +151,26 @@ class LeitorDoGuia(AparecerEsmaecendo, QDialog):
                 self.lista.blockSignals(True)
                 self.lista.setCurrentRow(i)
                 self.lista.blockSignals(False)
+
+    def _link(self, url: QUrl) -> None:
+        """Um link do texto: ``sh-analyzer:demonstracao/<id>`` abre a demonstração na janela (CIE-08), ``#secao`` mostra a
+        outra seção do guia, e o resto (a internet, o e-mail) vai para o programa do sistema."""
+        from .dados.demonstracoes import id_do_link
+
+        demo_id = id_do_link(url.toString())
+        janela: Any = self.parent()
+        if demo_id is not None:
+            if callable(getattr(janela, "abrir_demonstracao", None)):
+                janela.abrir_demonstracao(demo_id)
+            return
+        if not url.scheme() and url.fragment():
+            if url.fragment() in self._por_id:
+                self.mostrar(url.fragment())
+            else:
+                self.texto.scrollToAnchor(url.fragment())
+            return
+        if url.scheme() in ("http", "https", "mailto"):
+            QDesktopServices.openUrl(url)
 
     def _fazer_o_tour(self) -> None:
         self.hide()

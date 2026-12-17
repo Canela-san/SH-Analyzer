@@ -1284,6 +1284,12 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
 - **Como.** Demonstrações interativas para alunos (a janela e o vazamento, o aliasing, a resolução × o tempo) em
   páginas do guia com o botão "abrir no SH-Analyzer", sobre o gerador (CIE-07).
 - **Pronto quando.** Três demonstrações no guia.
+- **Feito em 17/12/2026.** A seção "O modo didático" do guia (nas duas línguas) explica três lições, cada uma com o
+  botão "Abrir no SH-Analyzer" (o link `sh-analyzer:demonstracao/<id>`, que o leitor do guia abre): a janela e o
+  vazamento (um tom no meio de dois bins, na janela retangular), o aliasing (13 kHz a 400 e a 20 kS/s, sobrepostos)
+  e a resolução e o tempo (dois tons a 30 Hz, no Welch de 200 Hz). `dados/demonstracoes.py` gera os sinais uma
+  vez, numa tarefa, e a janela abre a vista de tempo com o espectro embaixo e as opções da lição; elas estão também
+  na paleta e no menu do projeto. No site, o botão vira a dica de onde elas estão no aplicativo.
 
 **CIE-09 — O console Python e a gravação das ações** · P2 · M · decisão do dono
 - **Como.**

@@ -104,6 +104,32 @@ method or to teach. Start from a ready template and change what you want; the wa
 The signal is saved in `sinteticos/`, in the data folder, and opens like any capture. The whole recipe stays in the file. In
 Python, the same generator is in `supraharmonicos.sinteticos`.
 
+## Teaching mode {#didatico}
+
+Three demonstrations for a class on the spectrum, each with a signal from the generator and the views already arranged:
+the time view on top, the spectrum below and the inspector with the options the lesson changes. The signals are generated
+once (in the cache folder) and open in the project like any capture, marked "synthetic". They are also in the palette
+(Ctrl+K, "Demonstration").
+
+**The window and leakage.** A 20,037.5 Hz tone over 0.2 s: the FFT bins are 5 Hz wide, and the tone falls halfway between
+two of them. With the rectangular window, the energy leaks across the whole spectrum: the skirt of the peak is only 52 dB
+below it 1 kHz away, and 74 dB below 10 kHz away. Switch the **Window** in the inspector to Hann: the skirt drops to the
+noise floor, about 120 dB below the peak, and the peak gets wider. The peak value changes too: halfway between two bins, the rectangular window
+shows the tone 3.9 dB below its real value, Hann 1.4 dB, and flat-top gets it right. No window is best at everything: each
+one trades the width of the peak, the height of the skirt and the amplitude error. [Open in SH-Analyzer](sh-analyzer:demonstracao/vazamento)
+
+**Aliasing.** The same 13 kHz tone, sampled at 400 kS/s and at 20 kS/s, in the same view. The slow samples land on the
+fast wave, and still they draw a 7 kHz wave: at 20 kS/s the Nyquist frequency is 10 kHz, and a tone above it folds back
+to 20 − 13 = 7 kHz. In the spectrum (with the log frequency axis), the peak of the slow capture is at 7 kHz. Nothing in the
+samples says the wave was at 13 kHz: only a filter before the converter prevents the mistake. On the board, at 400 kS/s,
+the same happens above 200 kHz (see [the aliasing assistant](#aliasing)). [Open in SH-Analyzer](sh-analyzer:demonstracao/aliasing)
+
+**Resolution and time.** Two tones at 20,000 and 20,030 Hz, in a 200 Hz Welch: a single peak. Lower the resolution of the
+spectrum: at 10 Hz both show up, with a 6 dB dip between them, and at 5 Hz the dip passes 70 dB. The price is time: each
+segment lasts 1/resolution (0.1 s at 10 Hz), and the 2 s signal gives 39 segments to average, against 799 at 200 Hz. With
+fewer averages, the spectrum gets noisier, and the confidence interval in the footer widens. Telling apart two tones 30 Hz
+apart takes segments much longer than 1/30 s. [Open in SH-Analyzer](sh-analyzer:demonstracao/resolucao)
+
 ## The project {#projeto}
 
 The **Project** panel lists the sources (the open captures, with their channels) and the views. Drag a channel onto a

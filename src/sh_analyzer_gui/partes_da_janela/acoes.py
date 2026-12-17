@@ -18,9 +18,10 @@ from PySide6.QtGui import (
     QShortcut,
 )
 
-from .. import preferencias
+from .. import idioma, preferencias
 from ..componentes.grade_de_vistas import DISPOSICOES, nome_da_disposicao
 from ..dados import tipos_de_vista
+from ..dados.demonstracoes import TITULOS as DEMONSTRACOES
 from ..tema.icones import IconeDoTema
 from .constantes import (
     _dica_com_atalho,
@@ -254,6 +255,13 @@ class AcoesDaJanela:
                 "Uma rede com harmônicos, tons, ruído e eventos de valor conhecido, para conferir um método ou ensinar"
             ),
         ).triggered.connect(lambda: self.gerar_sinal())
+        for demo_id, titulo in DEMONSTRACOES.items():  # CIE-08: na paleta de comandos, e no guia pelo botão de cada uma
+            self._acao(
+                f"demonstracao_{demo_id}",
+                self.tr("Demonstração: {}").format(idioma.t(titulo)),
+                icone="pulso",
+                dica=self.tr("Abre os sinais da lição, com as vistas arrumadas; o guia explica o que olhar"),
+            ).triggered.connect(lambda _marcada=False, demo_id=demo_id: self.abrir_demonstracao(demo_id))
         self._acao(
             "novo_projeto", self.tr("Novo projeto"), atalho=QKeySequence.StandardKey.New, icone="arquivo"
         ).triggered.connect(controle.novo)

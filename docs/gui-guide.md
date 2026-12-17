@@ -102,6 +102,32 @@ análise ou para ensinar. Comece por um modelo pronto e mude o que quiser; a ond
 O sinal é gravado em `sinteticos/`, na pasta dos dados, e abre como qualquer captura. A receita inteira fica no arquivo. Em
 Python, o mesmo gerador está em `supraharmonicos.sinteticos`.
 
+## O modo didático {#didatico}
+
+Três demonstrações para uma aula sobre o espectro, cada uma com um sinal do gerador e as vistas já arrumadas: a vista de
+tempo em cima, o espectro embaixo e o inspetor com as opções que a lição muda. Os sinais são gerados uma vez (na pasta do
+cache) e abrem no projeto como qualquer captura, com a marca "sintético". Elas também estão na paleta (Ctrl+K,
+"Demonstração").
+
+**A janela e o vazamento.** Um tom de 20 037,5 Hz em 0,2 s: os bins da FFT têm 5 Hz, e o tom cai no meio de dois. Com a
+janela retangular, a energia escorre pelo espectro inteiro: o pé do pico fica só 52 dB abaixo dele a 1 kHz de distância, e
+74 dB a 10 kHz. Troque a **Janela** no inspetor por Hann: o pé desce até o piso do ruído, uns 120 dB abaixo do pico, e o
+pico fica mais largo. O valor do pico também muda: no meio de dois bins, a retangular mostra o tom 3,9 dB abaixo do que ele é, a
+Hann 1,4 dB, e a flat-top acerta. Nenhuma janela é melhor em tudo: cada uma troca a largura do pico, a altura do pé e o
+erro na amplitude. [Abrir no SH-Analyzer](sh-analyzer:demonstracao/vazamento)
+
+**O aliasing.** O mesmo tom de 13 kHz, amostrado a 400 kS/s e a 20 kS/s, na mesma vista. As amostras lentas caem em cima
+da onda rápida, e mesmo assim desenham uma onda de 7 kHz: a 20 kS/s, a Nyquist é 10 kHz, e um tom acima dela volta
+espelhado, em 20 − 13 = 7 kHz. No espectro (com a frequência em log), o pico da captura lenta está em 7 kHz. Nada nas
+amostras diz que a onda era de 13 kHz: só um filtro antes do conversor evita o engano. Na placa, a 400 kS/s, o mesmo
+acontece acima de 200 kHz (veja [o assistente de aliasing](#aliasing)). [Abrir no SH-Analyzer](sh-analyzer:demonstracao/aliasing)
+
+**A resolução e o tempo.** Dois tons de 20 000 e 20 030 Hz, num Welch de 200 Hz: um pico só. Baixe a resolução no
+espectro: com 10 Hz os dois aparecem, separados por um vale de 6 dB, e com 5 Hz o vale passa de 70 dB. O preço é o
+tempo: cada segmento dura 1/resolução (0,1 s com 10 Hz), e os 2 s do sinal dão 39 segmentos para a média, contra 799 com
+200 Hz. Com menos médias, o espectro fica mais ruidoso, e o intervalo de confiança no rodapé alarga. Separar dois tons a
+30 Hz pede segmentos bem mais longos que 1/30 s. [Abrir no SH-Analyzer](sh-analyzer:demonstracao/resolucao)
+
 ## O projeto {#projeto}
 
 O painel do **Projeto** lista as fontes (as capturas abertas, com os canais) e as vistas. Arraste um canal para uma

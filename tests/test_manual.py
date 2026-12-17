@@ -69,3 +69,13 @@ def test_as_receitas_tem_titulo_e_programa(manual):
         celulas = ex.ler_celulas(receita.read_text(encoding="utf-8"))
         assert celulas[0].markdown and celulas[0].texto.startswith("# "), receita.name
         assert sum(not c.markdown for c in celulas) >= 3, receita.name
+
+
+def test_o_botao_das_demonstracoes_vira_a_dica_do_aplicativo(manual):
+    """No site, o link ``sh-analyzer:`` não abre nada: fica a dica de onde ele está no aplicativo (CIE-08)."""
+    montar, _ = manual
+    texto = "Veja. [Abrir no SH-Analyzer](sh-analyzer:demonstracao/vazamento) [b](#aliasing)"
+    assert montar._sem_links_do_aplicativo(texto, "pt") == (
+        'Veja. *No aplicativo: a paleta (Ctrl+K), "Demonstração".* [b](#aliasing)'
+    )
+    assert "sh-analyzer:" not in montar._sem_links_do_aplicativo(texto, "en")

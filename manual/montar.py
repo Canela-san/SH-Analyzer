@@ -44,8 +44,15 @@ TEXTOS = {
         "receitas": "Receitas",
         "inicio": "Início",
         "notebook": "Esta página é um programa que roda de ponta a ponta nesta versão. Baixe o [notebook]({n}) ou o [programa]({p}).",
+        "no_aplicativo": '*No aplicativo: a paleta (Ctrl+K), "Demonstração".*',
     },
-    "en": {"guia": "The application", "receitas": "Recipes", "inicio": "Home", "notebook": ""},
+    "en": {
+        "guia": "The application",
+        "receitas": "Recipes",
+        "inicio": "Home",
+        "notebook": "",
+        "no_aplicativo": '*In the application: the palette (Ctrl+K), "Demonstration".*',
+    },
 }
 INICIO = {
     "pt": """# SH-Analyzer
@@ -127,10 +134,17 @@ def _com_links(texto: str, origem: Path, pagina: str) -> str:
     return "".join(p if p.startswith("```") else LINK.sub(trocar, p) for p in partes)
 
 
+def _sem_links_do_aplicativo(texto: str, idioma: str) -> str:
+    """Os botões ``[...](sh-analyzer:...)`` do guia abrem uma demonstração no aplicativo (CIE-08); no site, não abrem
+    nada: ficam a dica de onde elas estão."""
+    return re.sub(r"\[[^\]]*\]\(sh-analyzer:[^)]*\)", lambda _m: TEXTOS[idioma]["no_aplicativo"], texto)
+
+
 def _guia(pasta: Path, idioma: str) -> None:
     secoes = secoes_do_guia(idioma)
     (pasta / "guia").mkdir(parents=True)
     for nome, (titulo, texto) in secoes.items():
+        texto = _sem_links_do_aplicativo(texto, idioma)
         texto = re.sub(r"\]\(#([\w-]+)\)", lambda m: f"]({m[1]}.md)" if m[1] in secoes else m[0], texto)
         (pasta / "guia" / f"{nome}.md").write_text(f"# {titulo}\n\n{texto}\n", encoding="utf-8")
 

@@ -36,6 +36,61 @@ class PrimeirosPassosDaJanela:
         self.mostrar_area(AREA_ANALISE)
         self.controle.abrir_capturas([gerar_exemplo(preferencias.pasta("cache"))])
 
+    def abrir_demonstracao(self: JanelaPrincipal, demo_id: str):
+        """Uma demonstração do modo didático (CIE-08, ``dados/demonstracoes.py``): os sinais gerados numa tarefa (só na
+        primeira vez; depois, do cache) e abertos arrumados para a lição, numa vista de tempo nova com o espectro
+        embaixo. Devolve a tarefa."""
+        from ..app import versao
+        from ..dados.demonstracoes import demonstracao, gerar
+
+        demo = demonstracao(demo_id)
+        self.mostrar_area(AREA_ANALISE)
+
+        def terminou(tarefa) -> None:
+            if tarefa.estado == "concluida":
+                self._arrumar_a_demonstracao(demo, tarefa.resultado)
+            elif tarefa.estado == "falhou":
+                Toast.mostrar(self, self.tr("A demonstração não abriu: {}").format(tarefa.erro), "erro")
+
+        return self.tarefas.iniciar(
+            self.tr("Preparar a demonstração"),
+            lambda progresso, cancelado: gerar(
+                demo, preferencias.pasta("cache"), versao=versao(), progresso=progresso, cancelado=cancelado
+            ),
+            "demonstracao",
+            ao_terminar=terminou,
+        )
+
+    def _arrumar_a_demonstracao(self: JanelaPrincipal, demo, caminhos) -> None:
+        from dataclasses import replace
+
+        from ..modelo.comandos import MudarOpcoesDaVista
+
+        def no_projeto(caminho):
+            return next(
+                (f for f in self.projeto.fontes if not f.esta_ausente and f.caminho.resolve() == caminho.resolve()),
+                None,
+            )
+
+        self.controle.abrir_capturas([c for c in caminhos if no_projeto(c) is None])
+        fontes = [fonte for c in caminhos if (fonte := no_projeto(c)) is not None]
+        if len(fontes) != len(caminhos):
+            return  # uma não abriu: o controle já disse por quê
+        area = self.area
+        tempo = area.nova_vista()
+        for fonte in fontes:
+            area.plotar_canal(fonte, fonte.canais[0].numero, tempo)
+        area.ativar_vista(tempo)
+        espectro = area.abrir_analise("espectro")
+        if espectro is None:
+            return
+        self.projeto.pilha.push(MudarOpcoesDaVista(espectro, replace(espectro.opcoes, **demo.espectro)))
+        widgets: list[QWidget | None] = [area.widget_da_vista(tempo), area.widget_da_vista(espectro)]
+        area.abas.definir_disposicao("empilhadas", widgets)
+        area.ativar_vista(espectro)  # o inspetor mostra as opções do espectro, as que a lição muda
+        if demo.trecho_s is not None and isinstance(widgets[0], VistaDeTempo):
+            widgets[0].mostrar_tempo(*demo.trecho_s)
+
     def _passos_iniciais(self: JanelaPrincipal) -> list[Passo]:
         """Os passos do cartão, com o estado e as ações desta janela."""
 
