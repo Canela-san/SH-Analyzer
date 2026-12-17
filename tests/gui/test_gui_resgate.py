@@ -63,6 +63,13 @@ def pseudoterminal():
             pass
 
 
+@pytest.mark.instavel(
+    motivo=(
+        "na rodada noturna de 16/12/2026 o texto escrito no pseudoterminal não chegou à tela em 5 s (na cobertura e em "
+        "1 das 5 rodadas dos instáveis); 48 execuções seguidas na máquina, com carga, passaram"
+    ),
+    desde="2026-12-16",
+)
 def test_o_console_serial_num_pseudoterminal(qtbot, qapp, config_limpa, pseudoterminal):
     criar_aplicacao([], tema="escuro")
     mestre, caminho = pseudoterminal
