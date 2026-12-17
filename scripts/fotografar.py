@@ -447,7 +447,9 @@ class FotografoDoManual(Fotografo):
         j = self.janela
         botoes = (j.barra.botao_caderno, j.barra.botao_desfazer, j.barra.botao_refazer, j.barra.botao_tema)
         vista = j.area.abas.currentWidget()  # o widget da vista à frente (a vista_ativa é o objeto do modelo)
-        barra_da_vista = vista.barra  # a barra da vista (o contrato das vistas, vista_base.py)
+        assert vista is not None
+        # a barra da vista: o contrato das vistas (vista_base.py), que o QWidget da aba não declara
+        barra_da_vista: QWidget = vista.barra  # pyright: ignore[reportAttributeAccessIssue]
         return {
             "areas": (j.barra.areas, "borda"),
             "busca": (j.barra.campo_paleta, "borda"),
