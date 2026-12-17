@@ -1,3 +1,9 @@
+v1.4.5 brings teaching mode, three ready demonstrations for a class on the spectrum:
+
+- **the window and leakage, aliasing, resolution and time:** each one opens the generator's signals with the views already arranged, and the guide (F1, "Teaching mode") explains what to look at and what to change. They are also in the project menu, under Demonstrations, and in the palette (Ctrl+K);
+- **the guide's links:** inside the application, a link to another section of the guide now opens it;
+- **what failed silently goes to the log:** the serial console that does not close, the color of a marked point that cannot be read and the macOS Dock icon adjustment, when they fail, are recorded in the log that goes along with "Report a problem".
+
 v1.4.4 fixes two defects found while reviewing the code, and puts the engine's tests to the test:
 
 - **snap to the data in the spectrum:** with the frequency on a linear scale, the arrow tip and the marker did not go to the nearest peak. Now they do, as on the logarithmic scale;

@@ -21,11 +21,11 @@ Para conferir o que baixou, as somas SHA-256 de cada arquivo estão no `SHA256SU
 
 ## O que há de novo
 
-A v1.4.4 corrige dois defeitos achados na revisão do código e põe à prova os testes do motor:
+A v1.4.5 traz o modo didático, três demonstrações prontas para uma aula sobre o espectro:
 
-- **grudar no dado no espectro:** com a frequência na escala linear, a ponta da seta e o marcador não iam ao pico mais perto. Agora vão, como na escala logarítmica;
-- **do .csv para o .bin:** uma linha em branco no meio do trecho tirava uma amostra do que o --inicio e o --fim pediam, e o aviso dizia que o arquivo acabava antes. Agora as linhas em branco ficam fora da conta;
-- **os testes do motor à prova:** toda noite, o GitHub troca de propósito um sinal ou um número nas contas do espectro, dos harmônicos, das bandas, da fundamental, do cabeçalho e da conversão, e confere se algum teste acusa. As trocas que passavam sem ninguém ver ganharam testes.
+- **a janela e o vazamento, o aliasing, a resolução e o tempo:** cada uma abre os sinais do gerador com as vistas já arrumadas, e o guia (F1, "O modo didático") explica o que olhar e o que mudar. Elas estão também no menu do projeto, em Demonstrações, e na paleta (Ctrl+K);
+- **os links do guia:** dentro do aplicativo, um link para outra seção do guia agora a abre;
+- **o que falhava calado vai para o log:** o console serial que não fecha, a cor de um ponto marcado que não se lê e o ajuste do ícone no Dock do macOS, quando falham, ficam registrados no log que vai junto no "Relatar um problema".
 
 Os projetos continuam no formato 9, o da v1.0.
 

@@ -4,6 +4,14 @@ O que mudou em cada versão, da mais nova para a mais velha, no formato [Keep a 
 Gerado das novidades do aplicativo por `empacotamento/changelog.py`: edite o `src/sh_analyzer_gui/recursos/novidades.md`, e não este arquivo.
 As versões anteriores à v1.1.0 estão na [página das releases](https://github.com/Canela-san/SH-Analyzer/releases).
 
+## [1.4.5] - 2026-12-17
+
+A v1.4.5 traz o modo didático, três demonstrações prontas para uma aula sobre o espectro:
+
+- **a janela e o vazamento, o aliasing, a resolução e o tempo:** cada uma abre os sinais do gerador com as vistas já arrumadas, e o guia (F1, "O modo didático") explica o que olhar e o que mudar. Elas estão também no menu do projeto, em Demonstrações, e na paleta (Ctrl+K);
+- **os links do guia:** dentro do aplicativo, um link para outra seção do guia agora a abre;
+- **o que falhava calado vai para o log:** o console serial que não fecha, a cor de um ponto marcado que não se lê e o ajuste do ícone no Dock do macOS, quando falham, ficam registrados no log que vai junto no "Relatar um problema".
+
 ## [1.4.4] - 2026-12-16
 
 A v1.4.4 corrige dois defeitos achados na revisão do código e põe à prova os testes do motor:
@@ -171,6 +179,7 @@ Os projetos continuam no formato 9, o da v1.0.
 
 O SH-Analyzer é distribuído sob a **PolyForm Noncommercial 1.0.0**.
 
+[1.4.5]: https://github.com/Canela-san/SH-Analyzer/compare/v1.4.4...v1.4.5
 [1.4.4]: https://github.com/Canela-san/SH-Analyzer/compare/v1.4.3...v1.4.4
 [1.4.3]: https://github.com/Canela-san/SH-Analyzer/compare/v1.4.2...v1.4.3
 [1.4.2]: https://github.com/Canela-san/SH-Analyzer/compare/v1.4.1...v1.4.2
