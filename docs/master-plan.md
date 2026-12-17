@@ -353,6 +353,10 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   Uma API mínima: `@analise(nome=…, entradas=…)` devolve vetores ou uma tabela. Fica desligada por padrão, com o
   aviso de que o código roda com as permissões do usuário.
 - **Pronto quando.** Uma extensão de exemplo no repositório aparece na interface e no lote; o guia tem a receita.
+- **Feito em 11/12/2026** (`27285b7`), desligadas por padrão (D7). `supraharmonicos.api` traz o `@analise` e o
+  `carregar_extensoes` (os *entry points* `sh_analyzer.extensoes` e a pasta do usuário); a interface liga as extensões
+  nas Preferências, com o aviso, e cada análise vira uma vista; o lote as aceita com `--extensoes`. A extensão de
+  exemplo é `examples/extensions/crest_factor.py`, e a receita está no guia do aplicativo.
 
 **EST-08 — O leiaute `src/`** · P3 · M · decisão do dono
 - **Por quê.** Os pacotes ficam em `scripts/`, ao lado de scripts soltos. O leiaute `src/` é o padrão e evita
@@ -1335,6 +1339,9 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   - O lote aceita uma receita TOML (`sh-analyzer lote receita.toml`).
   - Um teste enumera as análises e confere as três portas.
 - **Pronto quando.** O teste verde; a receita documentada.
+- **Feito em 11/12/2026** (`6500260`). As análises têm nome na `api` (`analisar`), o lote roda uma receita TOML
+  (`examples/batch-recipe.toml`; o guia de uso, em "O lote por uma receita"), e
+  `tests/dados/test_tres_portas.py` confere que a interface, a `api` e a linha de comando dão o mesmo número.
 
 ### 3.8 AQ — Aquisição, firmware e hardware
 
