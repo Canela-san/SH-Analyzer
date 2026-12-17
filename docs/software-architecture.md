@@ -519,6 +519,7 @@ Quando acrescentar um teste: prefira `main([...])` no mesmo processo (fixture `c
 | `test_formato_publicado.py` | a especificação do SHAN em dia com a tabela, e o leitor do Kaitai lendo os vetores de cada versão |
 | `test_mensagens_de_erro.py` | as mensagens em três partes (UX-06): cada erro da `api` e do `sh_placa` diz o que fazer, e a seção do guia que ele cita existe |
 | `test_mutantes.py` | o `scripts/mutantes.py` (QLD-05): a tabela por módulo com a taxa de mortos, os mutantes que não rodaram, o mínimo que reprova e o resumo do job |
+| `test_taxa_de_falhas.py` | o `scripts/taxa_de_falhas.py` (QLD-08): os testes em quarentena achados também nas subpastas de `tests/`, e a tabela que separa o instável novo do que está na quarentena |
 | `test_incerteza.py` | a incerteza (CIE-02): o orçamento da média, do RMS, do pico, de um tom e de uma banda contra um Monte Carlo independente, que simula o conversor e mede pela `api`; a incerteza do perfil da sonda |
 | `test_validacao.py` | a validação contra uma referência (CIE-12): uma captura sintética de valores conhecidos, o En, o JSON dos casos e as marcas do relatório |
 | `test_trechos_ruins.py` | os trechos ruins (DAD-02): os intervalos e o Welch, o espectrograma e as bandas IEC que pulam as janelas deles, contra a média direta das janelas boas no NumPy |
@@ -628,7 +629,8 @@ workflow mensal sobe o branch e a CI, e o resumo do job traz o link para abrir o
 **Os testes instáveis** (desde 05/12/2026): um teste que falha às vezes e cuja causa ainda não foi achada ganha
 `@pytest.mark.instavel(motivo="...", desde="AAAA-MM-DD")`. Ele sai do conjunto padrão por 30 dias e só roda com
 `--instaveis`, no job noturno `instaveis`, que roda a suíte com a interface 5 vezes e publica no resumo a taxa de falha
-de cada teste (`scripts/taxa_de_falhas.py`). O job falha se um teste fora da quarentena falhou alguma vez. Vencidos os
+de cada teste (`scripts/taxa_de_falhas.py`), e guarda a saída de cada rodada no artefato `rodadas-dos-instaveis` (a
+mensagem de uma falha que não se repete na máquina). O job falha se um teste fora da quarentena falhou alguma vez. Vencidos os
 30 dias, o teste volta ao conjunto padrão: a causa tem de ser achada, ou a quarentena renovada com o motivo novo.
 
 **Os testes de mutação** (desde 16/12/2026, QLD-05): a cobertura diz que o código roda, não que um teste acusa um

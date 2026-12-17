@@ -73,11 +73,11 @@ def _chave(nome: str) -> tuple[str, str]:
     return arquivo, teste.split("[", 1)[0]
 
 
-def _marcados_como_instaveis() -> set[tuple[str, str]]:
+def _marcados_como_instaveis(pasta: Path | None = None) -> set[tuple[str, str]]:
     """Os testes com o marcador ``instavel``, procurados no código dos testes (as chaves de :func:`_chave`)."""
     marcados = set()
-    pasta = Path(__file__).resolve().parents[1] / "tests"
-    for arquivo in pasta.glob("test_*.py"):
+    pasta = pasta or Path(__file__).resolve().parents[1] / "tests"
+    for arquivo in pasta.rglob("test_*.py"):  # as subpastas também (tests/gui/, tests/motor/...)
         linhas = arquivo.read_text(encoding="utf-8").splitlines()
         for i, linha in enumerate(linhas):
             if not linha.lstrip().startswith("@pytest.mark.instavel"):

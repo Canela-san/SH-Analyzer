@@ -84,7 +84,20 @@ def test_o_console_serial_num_pseudoterminal(qtbot, qapp, config_limpa, pseudote
     assert not pagina.pelo_cartao_sd.isVisible()  # o caminho do cartão é para sem a serial
 
     os.write(mestre, b"\r\nDebian GNU/Linux 10 beaglebone ttyGS0\r\n\r\nbeaglebone login: ")
-    qtbot.waitUntil(lambda: any("beaglebone login:" in linha for linha in pagina.tela.linhas_visiveis()), timeout=5000)
+    try:
+        qtbot.waitUntil(
+            lambda: any("beaglebone login:" in linha for linha in pagina.tela.linhas_visiveis()), timeout=5000
+        )
+    except Exception:
+        # O diagnóstico da quarentena (a falha não se repete na máquina): o que a tela tem e onde os bytes pararam.
+        tela, console, leitor = pagina.tela, pagina.console, pagina.leitor
+        porta = getattr(console, "_porta", None)
+        raise AssertionError(
+            f"a tela ({tela.tela.columns}x{tela.tela.lines}): {[linha for linha in tela.linhas_visiveis() if linha]!r}; "
+            f"na fila da tela: {bytes(getattr(tela, '_fila', b''))!r}; o leitor rodando: "
+            f"{leitor is not None and leitor.isRunning()}; esperando na porta: "
+            f"{porta.in_waiting if porta is not None else None}"
+        ) from None
     pagina.tela.digitou.emit(b"debian\r")
     assert b"debian\r" in ler_tudo(mestre, qtbot, b"debian\r")
     pagina.atalhos[0].click()  # "As redes": o Enter é de quem lê

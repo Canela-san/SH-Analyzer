@@ -205,6 +205,15 @@ jobs:
       - name: As 5 rodadas
         run: scripts/ci.sh instaveis 5
 
+      # A saída de cada rodada (o texto e o JUnit): a mensagem de uma falha que não se repete na máquina.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: rodadas-dos-instaveis
+          path: .instaveis/
+          include-hidden-files: true
+          if-no-files-found: ignore
+
   propriedades:
     # Os testes de propriedades (tests/motor/test_propriedades.py, QLD-04) com a busca longa: entradas novas a cada noite e
     # 5 000 exemplos por propriedade (no push, as mesmas 100 de sempre, reprodutíveis). Uma falha traz a entrada mínima
