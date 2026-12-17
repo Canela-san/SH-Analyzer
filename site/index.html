@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SH-Analyzer: supraharmônicos de 2 a 150 kHz</title>
+<meta name="description" content="Uma placa aberta para a BeagleBone Black, um aplicativo para Linux, Windows e macOS e um motor em Python para medir e analisar supraharmônicos, de 2 a 150 kHz.">
+<meta property="og:title" content="SH-Analyzer: supraharmônicos de 2 a 150 kHz">
+<meta property="og:description" content="Veja o que acontece na rede elétrica entre 2 e 150 kHz: a placa, o aplicativo e o manual.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta name="theme-color" content="#f3f5f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1a2e" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="imagens/icone.svg" type="image/svg+xml">
+<link rel="preload" href="fontes/AtkinsonHyperlegibleNext-Bold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="estilo.css">
+<script>
+  // O tema antes de pintar: o escolhido no botão, senão o do sistema.
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem("tema"); } catch (e) {}
+    if (t !== "claro" && t !== "escuro") t = matchMedia("(prefers-color-scheme: dark)").matches ? "escuro" : "claro";
+    document.documentElement.dataset.tema = t;
+    document.documentElement.classList.add("com-js");
+  })();
+</script>
+<script src="pagina.js" defer></script>
+</head>
+<body>
+<a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
+<header class="topo">
+  <div class="largura topo-linha">
+    <a class="marca" href="./" aria-label="SH-Analyzer, início">
+      <img src="imagens/icone.svg" alt="" width="36" height="36">
+      <span>SH-Analyzer</span>
+    </a>
+    <nav aria-label="Seções">
+      <a href="#aplicativo">O aplicativo</a>
+      <a href="#bancada">Bancada</a>
+      <a href="#instalar">Instalar</a>
+      <a href="manual/">Manual</a>
+      <a href="@PROJETO@">GitHub</a>
+    </nav>
+    <button class="tema" type="button" hidden aria-label="Usar o tema escuro">
+      <svg class="so-claro" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
+      <svg class="so-escuro" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="conteudo">
+
+<section class="abertura">
+  <div class="largura">
+    <h1>Veja o que acontece na rede elétrica entre 2 e 150&nbsp;kHz</h1>
+    <p class="chamada">Inversores, carregadores de carro elétrico, lâmpadas LED e fontes chaveadas injetam na rede os
+      <strong>supraharmônicos</strong>, numa faixa que os analisadores de qualidade de energia mal enxergam. O SH-Analyzer
+      mede essa faixa com uma placa aberta para a BeagleBone Black, um aplicativo para Linux, Windows e macOS e um motor
+      em Python.</p>
+    <div class="acoes">
+      <a class="botao primario" id="baixar" href="#instalar">Baixar o SH-Analyzer</a>
+      <a class="botao" href="manual/">Abrir o manual</a>
+    </div>
+    <p class="versao">Versão @VERSAO@, gratuita para pesquisa e ensino. <a href="@RELEASE@">O que mudou nesta versão</a></p>
+  </div>
+
+  <figure class="espectro largura-grande">
+    <div class="plano">
+      <svg viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <defs>
+          <clipPath id="ate-2khz"><rect x="0" y="-10" width="@ESPECTRO_CORTE@" height="320"/></clipPath>
+          <clipPath id="desde-2khz"><rect x="@ESPECTRO_CORTE@" y="-10" width="1000" height="320"/></clipPath>
+          <linearGradient id="sob-o-traco" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="var(--ambar-traco)" stop-opacity=".22"/>
+            <stop offset="1" stop-color="var(--ambar-traco)" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <g class="grade">@ESPECTRO_GRADE@</g>
+        <g class="varredura">
+          <path class="area" d="@ESPECTRO_AREA@" clip-path="url(#desde-2khz)"/>
+          <path class="traco traco-rede" d="@ESPECTRO_TRACO@" clip-path="url(#ate-2khz)"/>
+          <path class="traco traco-supra" d="@ESPECTRO_TRACO@" clip-path="url(#desde-2khz)"/>
+        </g>
+      </svg>
+      @ESPECTRO_ROTULOS@
+    </div>
+    <div class="eixo" aria-hidden="true">@ESPECTRO_EIXO@</div>
+    <figcaption>O espectro da captura de exemplo que vem com o aplicativo, calculado pelo próprio motor (Welch, resolução
+      de @ESPECTRO_RESOLUCAO@&nbsp;Hz, até 100&nbsp;kHz, a metade da taxa dela). Em azul, a rede de 60&nbsp;Hz e os
+      harmônicos dela; em âmbar, a partir de 2&nbsp;kHz, os supraharmônicos.</figcaption>
+  </figure>
+</section>
+
+<section class="secao" id="cadeia" aria-labelledby="t-cadeia">
+  <div class="largura">
+    <h2 id="t-cadeia">Do sensor ao espectro</h2>
+    <p class="texto">A PRU, o microcontrolador de tempo real da BeagleBone, amostra o ADC a 400&nbsp;kS/s com o tempo
+      exato, e o Linux só grava. Cada captura sai num <code>.bin</code> que se descreve sozinho (a taxa, os canais, as
+      sondas e a integridade, protegidos por CRC-32), e a análise acontece depois, no seu computador. O hardware e o
+      software são abertos.</p>
+    <img class="cadeia so-claro" src="imagens/cadeia-claro.svg" width="1200" height="300" loading="lazy"
+      alt="A cadeia do sinal: a rede com os supraharmônicos, os sensores de tensão e corrente e o ADC na placa própria, a PRU (tempo real, 400 kS/s) e o ARM (um .bin com CRC-32) na BeagleBone Black, e o aplicativo SH-Analyzer no seu computador">
+    <img class="cadeia so-escuro" src="imagens/cadeia-escuro.svg" width="1200" height="300" loading="lazy" alt="">
+  </div>
+</section>
+
+<section class="secao" id="aplicativo" aria-labelledby="t-aplicativo">
+  <div class="largura aplicativo">
+    <div class="aplicativo-texto">
+      <h2 id="t-aplicativo">Um aplicativo para a pesquisa</h2>
+      <dl class="recursos">
+        <dt>Análise</dt>
+        <dd>O espectro (FFT e Welch), os harmônicos da IEC 61000-4-7, as bandas de 2 a 150&nbsp;kHz, os eventos e a
+          qualidade de energia, com as anotações no próprio gráfico.</dd>
+        <dt>Figuras para artigo</dt>
+        <dd>A página editada com o mouse, conferida antes de exportar (a letra, a linha, as cores para daltonismo) e
+          exportada em PDF, SVG ou pgfplots.</dd>
+        <dt>Aquisição</dt>
+        <dd>A placa conectada, a captura ao vivo e a manutenção da BeagleBone, sem a linha de comando.</dd>
+        <dt>Modo didático</dt>
+        <dd>Três demonstrações prontas para uma aula sobre o espectro: o vazamento, o aliasing e a resolução.</dd>
+        <dt>Reprodutível</dt>
+        <dd>Cada figura pode sair num pacote com os dados e o programa que a refaz, e as mesmas contas da tela rodam num
+          script ou num notebook em Python.</dd>
+      </dl>
+    </div>
+    <figure class="foto">
+      <img class="so-claro" src="imagens/aplicativo-claro.webp" width="1600" height="960" loading="lazy"
+        alt="O SH-Analyzer com a captura de exemplo: em cima, três ciclos da rede de 60 Hz com a ondulação dos supraharmônicos; embaixo, o espectro de Welch com os picos em 16, 40 e 72 kHz">
+      <img class="so-escuro" src="imagens/aplicativo-escuro.webp" width="1600" height="960" loading="lazy" alt="">
+    </figure>
+  </div>
+</section>
+
+<section class="secao" id="bancada" aria-labelledby="t-bancada">
+  <div class="largura bancada">
+    <div>
+      <h2 id="t-bancada">Medido em bancada</h2>
+      <p class="texto">Os números da placa, medidos com gerador de sinais e conferidos contra uma referência. Cada um tem
+        o teste que o produziu no roteiro de laboratório.</p>
+      <p><a href="@PROJETO@/blob/main/docs/bench-results.md">Os resultados completos</a></p>
+    </div>
+    <table class="ficha">
+      <caption class="invisivel">Os números medidos em bancada</caption>
+      <tbody>
+@BANCADA@
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="secao" id="instalar" aria-labelledby="t-instalar">
+  <div class="largura">
+    <h2 id="t-instalar">Instalar</h2>
+    <div class="abas" role="tablist" aria-label="Sistema" hidden>
+      <button role="tab" id="aba-apt" aria-controls="p-apt" aria-selected="true">Ubuntu, Pop!_OS e Debian</button>
+      <button role="tab" id="aba-windows" aria-controls="p-windows" aria-selected="false" tabindex="-1">Windows</button>
+      <button role="tab" id="aba-macos" aria-controls="p-macos" aria-selected="false" tabindex="-1">macOS</button>
+      <button role="tab" id="aba-appimage" aria-controls="p-appimage" aria-selected="false" tabindex="-1">Outras distribuições Linux</button>
+    </div>
+
+    <div class="painel" id="p-apt" role="tabpanel" aria-labelledby="aba-apt">
+      <h3>Ubuntu, Pop!_OS e Debian</h3>
+      <p>Ubuntu 22.04 ou mais novo, Pop!_OS e Debian 12 ou mais novo. Num terminal:</p>
+      <div class="comando">
+        <pre id="comandos-apt"><code>@COMANDOS_DO_APT@</code></pre>
+        <button class="copiar" type="button" data-copiar="comandos-apt" hidden>Copiar</button>
+      </div>
+      <p>Depois, o SH-Analyzer fica no menu de aplicativos, e as versões novas chegam pelo Atualizador de Programas do
+        sistema (ou por <code>sudo apt upgrade</code>).</p>
+    </div>
+
+    <div class="painel" id="p-windows" role="tabpanel" aria-labelledby="aba-windows">
+      <h3>Windows</h3>
+      <p>Windows 10 e 11.</p>
+      <p><a class="botao primario" href="@BAIXAR_WINDOWS@">Baixar o instalador (.exe)</a></p>
+      <p>O instalador ainda não é assinado: se o Windows avisar, clique em <strong>Mais informações</strong> e depois em
+        <strong>Executar assim mesmo</strong>. As versões novas chegam pelo próprio aplicativo.</p>
+    </div>
+
+    <div class="painel" id="p-macos" role="tabpanel" aria-labelledby="aba-macos">
+      <h3>macOS</h3>
+      <p>macOS 12 ou mais novo.</p>
+      <p class="acoes">
+        <a class="botao primario" href="@BAIXAR_MAC_ARM@">Baixar para Apple Silicon (.dmg)</a>
+        <a class="botao" href="@BAIXAR_MAC_INTEL@">Baixar para Intel (.dmg)</a>
+      </p>
+      <p>Abra o <code>.dmg</code> e arraste o SH-Analyzer para Aplicativos. Ele não é notarizado pela Apple: na primeira
+        vez, vá em <strong>Ajustes do Sistema</strong>, <strong>Privacidade e Segurança</strong>, <strong>Abrir Mesmo
+        Assim</strong> (no macOS 14 e anteriores, clique com o botão direito no aplicativo e escolha
+        <strong>Abrir</strong>). Quando sai uma versão nova, o aplicativo avisa e abre a página dela.</p>
+    </div>
+
+    <div class="painel" id="p-appimage" role="tabpanel" aria-labelledby="aba-appimage">
+      <h3>Outras distribuições Linux</h3>
+      <p>Fedora, Arch, openSUSE e as outras.</p>
+      <p><a class="botao primario" href="@BAIXAR_APPIMAGE@">Baixar o AppImage</a></p>
+      <p>Ele roda sem instalar: marque-o como executável (nas propriedades do arquivo, ou com <code>chmod +x</code>) e
+        abra com dois cliques. As versões novas chegam pelo próprio aplicativo.</p>
+    </div>
+
+    <p class="nota">Todas as versões, com o código-fonte e as somas SHA-256, estão nas
+      <a href="@PROJETO@/releases">releases do GitHub</a>. Para capturar e analisar pela linha de comando, comece pelo
+      <a href="manual/linha-de-comando/">guia da placa</a>.</p>
+  </div>
+</section>
+
+<section class="secao" id="manual" aria-labelledby="t-manual">
+  <div class="largura">
+    <h2 id="t-manual">O manual</h2>
+    <p class="texto">Tudo o que o aplicativo faz, vista a vista, e cinco receitas prontas em Python. Ele também está dentro
+      do aplicativo: o botão "?" de cada painel e a tecla F1.</p>
+    <form class="busca" action="manual/" method="get" role="search">
+      <label for="busca-no-manual">Buscar no manual</label>
+      <div class="busca-linha">
+        <input id="busca-no-manual" name="q" type="search" placeholder="Por exemplo: espectrograma, Welch, aliasing">
+        <button class="botao primario" type="submit">Buscar</button>
+      </div>
+    </form>
+    <div class="indice">
+      <div>
+        <h3>O aplicativo</h3>
+        <ul>
+          <li><a href="manual/guia/primeiros-passos/">Primeiros passos</a></li>
+          <li><a href="manual/guia/espectro/">O espectro</a></li>
+          <li><a href="manual/guia/espectrograma/">O espectrograma</a></li>
+          <li><a href="manual/guia/bandas/">As bandas IEC</a></li>
+          <li><a href="manual/guia/didatico/">O modo didático</a></li>
+          <li><a href="manual/guia/instrumento/">O Instrumento</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Receitas em Python</h3>
+        <ul>
+          <li><a href="manual/receitas/01-first-measurement/">A primeira medição em 10 minutos</a></li>
+          <li><a href="manual/receitas/02-before-and-after-a-filter/">Comparar antes e depois de um filtro</a></li>
+          <li><a href="manual/receitas/03-power-quality-report/">O relatório da IEC 61000-4-30</a></li>
+          <li><a href="manual/receitas/04-validate-a-new-method/">Validar um método novo com o gerador</a></li>
+          <li><a href="manual/receitas/05-from-project-to-paper/">Do projeto ao artigo</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Programar</h3>
+        <ul>
+          <li><a href="manual/api/">A api em Python</a></li>
+          <li><a href="manual/formato/">O formato SHAN</a></li>
+          <li><a href="manual/arquitetura/">A arquitetura</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Medir</h3>
+        <ul>
+          <li><a href="manual/linha-de-comando/">A linha de comando e a placa</a></li>
+          <li><a href="manual/laboratorio/">O roteiro de laboratório</a></li>
+          <li><a href="manual/incerteza/">A incerteza</a></li>
+          <li><a href="manual/validacao/">A validação</a></li>
+        </ul>
+      </div>
+    </div>
+    <p><a class="botao" href="manual/">Abrir o manual</a></p>
+  </div>
+</section>
+
+<section class="secao" id="pesquisa" aria-labelledby="t-pesquisa">
+  <div class="largura pesquisa">
+    <div>
+      <h2 id="t-pesquisa">A pesquisa</h2>
+      <p class="texto">O SH-Analyzer é o resultado prático de uma pesquisa de Iniciação Científica no curso de Engenharia
+        de Controle e Automação da <strong>Unicamp</strong>, vinculada ao projeto "Sistema de identificação da presença
+        de supraharmônicos em redes e cargas elétricas", com apoio da <strong>FAPESP</strong> (processo
+        2025/22891-1).</p>
+      <p class="texto">Orientação do Prof. Dr. José Antenor Pomilio e coorientação do Dr. Mateus Pinheiro Dias.</p>
+      <p class="texto">A licença é a <a href="@PROJETO@/blob/main/LICENSE">PolyForm Noncommercial 1.0.0</a>: livre para
+        uso pessoal, pesquisa e ensino, inclusive em universidades e institutos de pesquisa. O uso comercial pede uma
+        licença paga (<a href="manual/uso-comercial/">como obter</a>).</p>
+    </div>
+    <div>
+      <h3>Como citar</h3>
+      <div class="comando">
+        <pre id="bibtex"><code>@BIBTEX@</code></pre>
+        <button class="copiar" type="button" data-copiar="bibtex" hidden>Copiar</button>
+      </div>
+      <p class="nota">No GitHub, o botão "Cite this repository" dá a mesma referência em APA.</p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="rodape">
+  <div class="largura rodape-linha">
+    <span class="marca"><img src="imagens/icone.svg" alt="" width="28" height="28"> SH-Analyzer @VERSAO@</span>
+    <nav aria-label="Rodapé">
+      <a href="@PROJETO@">O código no GitHub</a>
+      <a href="@PROJETO@/releases">Versões</a>
+      <a href="manual/">Manual</a>
+      <a href="manual/privacidade/">Privacidade</a>
+      <a href="@PROJETO@/issues">Relatar um problema</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

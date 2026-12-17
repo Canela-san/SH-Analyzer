@@ -60,7 +60,7 @@ INICIO = {
 Captura e análise de supraharmônicos (2 a 150 kHz) em redes e cargas elétricas: uma placa aberta, um aplicativo e um motor em
 Python, com os números conferidos contra uma referência.
 
-- **[Instalar](https://github.com/Canela-san/SH-Analyzer#-instalação)** no Linux, no Windows ou no macOS.
+- **[Instalar](https://canela-san.github.io/SH-Analyzer/#instalar)** no Linux, no Windows ou no macOS.
 - **[Primeiros passos](guia/primeiros-passos.md)**: do nada à primeira medida, com a captura de exemplo.
 - **[Receitas](receitas/01-first-measurement.md)**: cinco programas prontos, do arquivo ao artigo.
 - **[A api em Python](api.md)**: as mesmas contas da tela, num script ou num notebook.
@@ -74,7 +74,7 @@ Este manual é o da versão {versao}.
 Capture and analysis of supraharmonics (2 to 150 kHz) in power grids and loads: an open board, an application and a Python
 engine, with its numbers checked against a reference.
 
-- **[Install](https://github.com/Canela-san/SH-Analyzer#-instalação)** on Linux, Windows or macOS.
+- **[Install](https://canela-san.github.io/SH-Analyzer/#instalar)** on Linux, Windows or macOS.
 - **[First steps](guia/primeiros-passos.md)**: from nothing to the first measurement, with the example capture.
 
 The application and this guide are in English; the recipes, the command line and the reference documents are in Portuguese, and

@@ -3,14 +3,23 @@
 # APT_CHAVE_GPG) e publicados no GitHub Pages. Depois, os comandos do README são conferidos contra o repositório
 # publicado, em contêineres limpos do Ubuntu e do Debian.
 #
-# O mesmo Pages leva o manual (manual/montar.py), em /manual/: o Pages publica uma árvore só, e os dois saem juntos.
+# O mesmo Pages leva a página do projeto (site/montar.py), na raiz, e o manual (manual/montar.py), em /manual/: o Pages
+# publica uma árvore só, e os três saem juntos. A página só troca o index.html da raiz: os arquivos que o apt lê
+# (dists/, pool/, sh-analyzer.gpg e sh-analyzer.sources) ficam onde sempre estiveram. Uma mudança na página, no main,
+# também publica tudo de novo, sem esperar a próxima release.
 #
 # Quem instalou pelo apt recebe a versão nova pelo Atualizador do sistema (ou `sudo apt upgrade`).
-name: Repositório apt
+name: Site e repositório apt
 
 on:
   release:
     types: [published]
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "docs/images/readme/**"
+      - ".github/workflows/apt.yml"
   workflow_dispatch:
 
 concurrency:
@@ -61,6 +70,13 @@ jobs:
           chave=$(gpg --batch --list-secret-keys --with-colons | awk -F: '/^fpr/ {print $10; exit}')
           python3 empacotamento/repositorio_apt.py --chave "$chave" "$RUNNER_TEMP/debs" "$RUNNER_TEMP/site"
           du -sh "$RUNNER_TEMP/site"
+
+      # A página do projeto, na raiz: https://canela-san.github.io/SH-Analyzer/ (os downloads são os da última release)
+      - name: A página do projeto
+        run: |
+          python3 site/montar.py "$RUNNER_TEMP/site" --versao "$(head -n1 "$RUNNER_TEMP/tags")"
+          test -f "$RUNNER_TEMP/site/imagens/icone.svg"
+          grep -q 'id="instalar"' "$RUNNER_TEMP/site/index.html"
 
       # O manual (DOC-02), ao lado do repositório: https://canela-san.github.io/SH-Analyzer/manual/
       - name: O site da documentação

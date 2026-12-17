@@ -199,5 +199,7 @@ ignore = [
 "src/sh_analyzer_gui/recursos/refazer_figura.py" = ["T20"]
 # A receita do pacote fala na construção.
 "empacotamento/**" = ["T20"]
+# A montagem da página do projeto diz no terminal onde a gravou (o workflow do Pages a roda).
+"site/montar.py" = ["T20"]
 # As receitas são programas para ler e rodar: falam pelo terminal, e os imports ficam na célula que os usa.
 "examples/recipes/**" = ["T20", "E402", "B018"]

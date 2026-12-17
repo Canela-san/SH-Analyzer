@@ -18,6 +18,7 @@
 </p>
 
 <p align="center">
+  <a href="https://canela-san.github.io/SH-Analyzer/"><b>Site</b></a> ·
   <a href="#-início-rápido"><b>Início rápido</b></a> ·
   <a href="https://canela-san.github.io/SH-Analyzer/manual/"><b>Manual</b></a> ·
   <a href="docs/user-guide.md"><b>Guia de uso</b></a> ·
