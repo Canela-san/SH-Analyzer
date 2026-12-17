@@ -15,6 +15,7 @@ SCRIPT = RAIZ / "report" / "gerar_marca.py"
 @pytest.fixture(scope="module")
 def gm():
     spec = importlib.util.spec_from_file_location("gerar_marca", SCRIPT)
+    assert spec is not None and spec.loader is not None
     modulo = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = modulo
     spec.loader.exec_module(modulo)
@@ -35,8 +36,8 @@ def test_svgs_sao_xml_valido_com_titulo_e_descricao(gm):
     for nome, conteudo in gm.svgs().items():
         raiz = xml.dom.minidom.parseString(conteudo.encode("utf-8")).documentElement
         assert raiz.tagName == "svg", nome
-        assert raiz.getElementsByTagName("title")[0].firstChild.data == "SH-Analyzer", nome
-        assert raiz.getElementsByTagName("desc")[0].firstChild.data, nome
+        assert raiz.getElementsByTagName("title")[0].firstChild.nodeValue == "SH-Analyzer", nome
+        assert raiz.getElementsByTagName("desc")[0].firstChild.nodeValue, nome
 
 
 def test_main_grava_os_arquivos_na_pasta_pedida(gm, tmp_path):

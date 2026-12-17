@@ -439,7 +439,9 @@ def _ex_lbbo(m: PRU, i: Instrucao):
         raise ErroSimulacao(f"linha {i.linha}: este simulador só aceita deslocamento imediato em LBBO")
     endereco = (m._ler(base) + int(deslocamento, 0)) & MASCARA32
     quantidade = int(n, 0)
-    numero, inicio, _ = m._decodificar(destino)
+    decodificado = m._decodificar(destino)
+    assert decodificado is not None
+    numero, inicio, _ = decodificado
     lat = m.latencias
     if _compartilhada(endereco):
         m.acessos_compartilhada.append(m.ciclo)
@@ -465,7 +467,9 @@ def _ex_sbbo(m: PRU, i: Instrucao):
         raise ErroSimulacao(f"linha {i.linha}: este simulador só aceita deslocamento imediato em SBBO")
     endereco = (m._ler(base) + int(deslocamento, 0)) & MASCARA32
     quantidade = int(n, 0)
-    numero, inicio, _ = m._decodificar(origem)
+    decodificado = m._decodificar(origem)
+    assert decodificado is not None
+    numero, inicio, _ = decodificado
     ddr = endereco >= 0x90000000
     lat = m.latencias
     if _compartilhada(endereco):

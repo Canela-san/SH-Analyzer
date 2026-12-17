@@ -3,6 +3,7 @@ página, cada um na caixa dele; ligar a prancheta deixa cada painel onde está, 
 pelo canto muda o tamanho dele, e a vista solta fora dos painéis vira um painel ali. Sem tela."""
 
 from dataclasses import replace
+from typing import Any
 
 import pytest
 
@@ -38,8 +39,12 @@ def _livre() -> Figura:
 
 def test_o_modelo_guarda_a_prancheta_e_recusa_a_caixa_fora():
     f = _livre()
-    assert fig.de_dict(fig.para_dict(f, lambda v: {}), "f", lambda d, o: None) == f
+    assert (
+        fig.de_dict(fig.para_dict(f, lambda v: {}), "f", lambda d, o: pytest.fail("a figura não tem vista congelada"))
+        == f
+    )
     assert "livre" not in fig.para_dict(f.com(livre=False), lambda v: {})
+    ruim: Any
     for ruim in ((0.1, 0.1, 0.0, 0.5), (2.0, 0.1, 0.3, 0.3), ("a", 0, 0, 0), (0.1, 0.1, 0.3)):
         with pytest.raises(FiguraInvalida):
             Painel("x", caixa=ruim)
@@ -54,6 +59,7 @@ def test_o_desenho_poe_cada_painel_na_caixa_dele():
     pagina = dd.desenhar(f, VISTAS, Dados(5_000), dpi=80)
     pagina.pixels()
     for p in f.paineis:
+        assert p.caixa is not None
         x, y, w, h = p.caixa
         caixas = [ax.get_position() for ax in pagina.grupos[p.id]]
         assert min(c.x0 for c in caixas) == pytest.approx(x, abs=1e-6)
@@ -73,6 +79,7 @@ def test_ligar_mover_esticar_e_soltar_uma_vista():
     assert m.figura.livre and m.figura.paineis[0].caixa == (0.1, 0.1, 0.35, 0.7)
     assert m.figura.paineis[1].caixa == fig.caixa_da_celula(grade, grade.paineis[1])  # o que faltou: a célula
     f = m.figura
+    assert f is not None
     movida = edicao.mover_na_prancheta(f, "a", 0.05, -0.02, "levar").figura
     assert movida.paineis[0].caixa == pytest.approx((0.15, 0.08, 0.35, 0.7))
     esticada = edicao.mover_na_prancheta(f, "a", 0.1, -0.9, "esticar").figura
@@ -88,6 +95,7 @@ def test_ligar_mover_esticar_e_soltar_uma_vista():
     nova = edicao.soltar_vista_na_prancheta(sem_lugar, "v", 0.7, 0.5, "novo").figura
     novo = next(p for p in nova.paineis if p.id == "novo")
     assert novo.caixa == pytest.approx((0.5, 0.325, 0.4, 0.35)) and nova.altura_mm == f.altura_mm
+    assert nova is not None
     assert not edicao.para_a_grade(nova).figura.livre
 
 

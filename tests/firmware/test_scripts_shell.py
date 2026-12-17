@@ -12,6 +12,7 @@ import signal
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -77,10 +78,7 @@ def bancada(tmp_path):
     falsos.mkdir()
     _executavel(falsos / "ssh", f'#!/bin/bash\ncd "{home}" && exec bash -c "${{@: -1}}"\n')
 
-    class Bancada:
-        pass
-
-    b = Bancada()
+    b = SimpleNamespace()
     b.repo, b.home, b.falsos, b.tmp, b.ram = repo, home, falsos, tmp_path, tmp_path / "ram"
     b.ram.mkdir()
 

@@ -8,6 +8,7 @@ import h5py
 import numpy as np
 import pytest
 from capturas_sinteticas import FS_TOTAL_2CH, escrever_bin
+from hdf5_dos_testes import dataset
 from supraharmonicos import api
 from supraharmonicos.cli_adc_tool import main, montar_parser
 from supraharmonicos.contexto import resolver_contexto
@@ -20,7 +21,7 @@ N = 6000
 def volts_da_cli(*argv) -> dict[int, np.ndarray]:
     """Os volts de cada canal pelo caminho da plotagem do ``adc_tool`` (``_carregar_sinal``)."""
     args = montar_parser().parse_args([str(a) for a in argv])
-    return _carregar_sinal(args, resolver_contexto(args)).por_canal_tensao
+    return {c: np.asarray(s) for c, s in _carregar_sinal(args, resolver_contexto(args)).por_canal_tensao.items()}
 
 
 @pytest.fixture
@@ -32,10 +33,10 @@ def sinais():
 def test_os_parametros_sao_validados_com_as_mensagens_da_cli():
     p = api.ParametrosSemCabecalho.de_texto(400_000, " 3, 1")
     assert p.taxa_total_hz == 400_000.0 and isinstance(p.taxa_total_hz, float) and p.canais == (3, 1)
-    assert p.texto_dos_canais == "3,1" and p == api.ParametrosSemCabecalho(4e5, [3, 1])
+    assert p.texto_dos_canais == "3,1" and p == api.ParametrosSemCabecalho(4e5, [3, 1])  # pyright: ignore[reportArgumentType]  # a lista vira tupla
     for taxa in (0, -1.0, float("nan"), float("inf"), True, "400k"):
         with pytest.raises(ErroSHAN, match="taxa total"):
-            api.ParametrosSemCabecalho(taxa, (0,))
+            api.ParametrosSemCabecalho(taxa, (0,))  # pyright: ignore[reportArgumentType]  # os tipos errados, de propósito
     with pytest.raises(ErroSHAN, match="repetido"):
         api.ParametrosSemCabecalho.de_texto(1e5, "0,0")
     with pytest.raises(ErroSHAN, match="só tem canais 0-7"):
@@ -163,7 +164,7 @@ def test_o_h5_do_adc_tool_abre_com_o_cabecalho_de_origem_e_os_volts_da_cli(tmp_p
     assert [c.unidade for c in cap.canais] == ["V", "A"]
     da_cli = volts_da_cli(origem)
     with h5py.File(h5, "r") as f5:
-        tensao = f5["tensao_v"][()]
+        tensao = dataset(f5, "tensao_v")[()]
     for i, canal in enumerate((1, 3)):
         np.testing.assert_array_equal(api.sinal_do_canal(cap, canal), da_cli[canal])
         np.testing.assert_allclose(api.sinal_do_canal(cap, canal), tensao[:, i], rtol=1e-6, atol=1e-6)
@@ -181,7 +182,7 @@ def test_o_h5_do_adc_tool_abre_com_o_cabecalho_de_origem_e_os_volts_da_cli(tmp_p
 
     # Uma amostra mexida: o CRC não confere mais.
     with h5py.File(h5, "r+") as f5:
-        f5["amostras"][10, 0] ^= 1
+        dataset(f5, "amostras")[10, 0] ^= 1
     assert api.conferir_integridade(api.abrir_captura(h5)) is False
 
 

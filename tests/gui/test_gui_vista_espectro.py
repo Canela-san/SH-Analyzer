@@ -105,6 +105,7 @@ def test_abrir_o_espectro_segue_a_vista_de_tempo_com_os_numeros_da_api(janela, a
     assert x0 == pytest.approx(0.0, abs=1e-9) and x1 == pytest.approx(50.5 * r.espectro.f0_hz, rel=1e-6)
     linhas = [i for i in espectro._marcas_desenhadas if isinstance(i, LinhasVerticais)]
     assert len(linhas) == 1 and linhas[0].zValue() > max(c.zValue() for c in espectro.curvas.values())
+    assert linhas[0]._rotulos is not None
     assert linhas[0]._rotulos[:2] == ["2", "3"] and len(linhas[0]._rotulos) == len(r.marcas.harmonicos_hz)
     espectro.grafico.grab()  # a pintura com os números não falha
 

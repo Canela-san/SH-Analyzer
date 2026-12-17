@@ -9,6 +9,7 @@ import logging
 import numpy as np
 import pytest
 from capturas_sinteticas import FREQS_CAL, captura_producao, escrever_bin, planta_h
+from hdf5_dos_testes import dataset
 from supraharmonicos import api
 from supraharmonicos.amostras import converter_para_tensao
 from supraharmonicos.cli_adc_tool import montar_parser
@@ -228,6 +229,7 @@ def test_o_cabecalho_em_dict_vai_inteiro_para_o_json(tmp_path):
     assert json.loads(json.dumps(dados, allow_nan=False)) == dados  # JSON estrito, ida e volta
     assert dados["arquivo"] == "c.bin" and dados["versao_cabecalho"] == 9 and dados["lista_canais"] == [1, 3]
     # Todos os campos do cabeçalho; as edições vão lidas (``edicoes``), e não no texto do arquivo.
+    assert cab is not None
     assert {f.name for f in dataclasses.fields(cab)} - {"edicoes_json"} <= set(dados) and "edicoes" not in dados
     assert dados["ganho_por_canal"] == [19.65, 20.0] and dados["crc32_amostras"] == cab.crc32_amostras
     assert dados["timestamp_iso_utc"] == cab.timestamp_iso_utc and dados["frequencia_hz"] == cab.frequencia_hz
@@ -245,7 +247,9 @@ def test_o_cabecalho_para_hdf5_e_o_do_export_hdf5(tmp_path):
 
     caminho = escrever_bin(tmp_path / "c.bin", [np.zeros(4096), np.ones(4096)], canais=(1, 3), versao=9)
     captura = abrir_captura(caminho, sondas_dir=tmp_path)
-    atributos, bruto = cabecalho_para_hdf5(captura)
+    para_hdf5 = cabecalho_para_hdf5(captura)
+    assert para_hdf5 is not None
+    atributos, bruto = para_hdf5
     cab = captura.cabecalho
     assert len(bruto) == cab.tamanho_cabecalho == 4096 and bruto[:4] == caminho.read_bytes()[:4]
     destino = tmp_path / "c.h5"
@@ -266,7 +270,7 @@ def test_o_cabecalho_para_hdf5_e_o_do_export_hdf5(tmp_path):
     with h5py.File(destino) as f5:
         for chave, valor in atributos.items():
             np.testing.assert_array_equal(f5.attrs[chave], valor, err_msg=chave)
-        assert bytes(f5["cabecalho_bruto"][:]) == bruto
+        assert bytes(dataset(f5, "cabecalho_bruto")[:]) == bruto
     do_h5 = cabecalho_para_hdf5(abrir_captura(destino, sondas_dir=tmp_path))
     assert do_h5[1] == bruto and do_h5[0]["arquivo_origem"] == "c.bin"
     from supraharmonicos.api import ParametrosSemCabecalho

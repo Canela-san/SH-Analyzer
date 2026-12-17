@@ -246,6 +246,7 @@ def test_a_crista_segue_a_emissao_e_vira_uma_fonte_no_mesmo_instante(janela, qtb
     assert w._chave_calculada == conta  # o espectrograma não foi refeito
     assert w.opcoes.crista.faixa_hz == (15_000.0, 70_000.0) and not w.crista.isHidden()
     x, y = w.crista.caminho.getData()
+    assert c is not None
     assert np.abs(y - certo(x)).max() < 150 and c.presente.all()
     assert "crista de" in w.info.toolTip() + w.info.text()
 

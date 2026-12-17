@@ -96,6 +96,7 @@ def test_a_previa_e_depois_a_materializacao(janela, qtbot, tmp_path):
     liberar.set()
     qtbot.waitUntil(lambda: estado.pronta is not None, timeout=20_000)
     qtbot.waitUntil(lambda: item.dados[0] is estado.pronta.piramide, timeout=5_000)
+    assert estado.pronta is not None
     np.testing.assert_allclose(estado.pronta.amostras, inteiro, rtol=2**-23, atol=2**-23 * np.max(np.abs(inteiro)))
     assert w.chips[traco].progresso is None and traco not in w._previas
     # A vista fica onde estava (docs/gui-plan.md, 9.2): o passa-altas tirou os 3 V da rede, mas os 7 kHz que ficam

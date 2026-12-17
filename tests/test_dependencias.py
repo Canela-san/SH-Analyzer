@@ -16,6 +16,7 @@ import re
 import sys
 import tomllib
 from pathlib import Path
+from typing import TypeGuard
 
 import pytest
 
@@ -63,11 +64,25 @@ def dependencias_pep723(caminho: Path) -> dict[str, set[str]]:
     return por_nome(tomllib.loads(conteudo)["dependencies"])
 
 
+def _so_para_os_tipos(no: ast.AST) -> TypeGuard[ast.If]:
+    """Se ``no`` é um ``if TYPE_CHECKING:`` (ou ``typing.TYPE_CHECKING``): o corpo dele só o pyright lê."""
+    if not isinstance(no, ast.If):
+        return False
+    teste = no.test
+    return (isinstance(teste, ast.Name) and teste.id == "TYPE_CHECKING") or (
+        isinstance(teste, ast.Attribute) and teste.attr == "TYPE_CHECKING"
+    )
+
+
 def _imports_ao_carregar(arvore: ast.AST):
     """Os ``import`` que rodam ao carregar o módulo: os de topo, os de dentro de if/try/with/class, mas NÃO os de
-    dentro de funções (esses são importações sob demanda, como o matplotlib de ``modos.executar_plotagem``)."""
+    dentro de funções (esses são importações sob demanda, como o matplotlib de ``modos.executar_plotagem``) nem os do
+    ``if TYPE_CHECKING:`` (esses nunca rodam: são só para os tipos)."""
     for no in ast.iter_child_nodes(arvore):
         if isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            continue
+        if _so_para_os_tipos(no):
+            yield from _imports_ao_carregar(ast.Module(body=no.orelse, type_ignores=[]))
             continue
         if isinstance(no, (ast.Import, ast.ImportFrom)):
             yield no

@@ -21,7 +21,8 @@ VISTAS = {"v": _vista("v", TENSAO, V_B, CORRENTE)}  # t0 e t1 na faixa 0, t2 (a 
 
 
 def _figura(estilo: Estilo | None = None, **painel) -> Figura:
-    return Figura("f", "Estilo", "ieee_1", estilo=estilo, paineis=(Painel("a", vista="v", **painel),))
+    figura = Figura("f", "Estilo", "ieee_1", paineis=(Painel("a", vista="v", **painel),))
+    return figura if estilo is None else replace(figura, estilo=estilo)  # sem o estilo, o do modelo
 
 
 def _desenhar(figura: Figura, vistas=VISTAS, dados=None):
@@ -43,7 +44,7 @@ def test_o_estilo_de_cada_traco_e_o_que_ele_recusa():
         (lambda: Painel("a", legenda="no meio"), "legenda desconhecida"),
         (lambda: Painel("a", prefixo_y=2), "prefixo_y inválido"),
         (lambda: Estilo(legenda_pt=100), "fora de 4 a 72"),
-        (lambda: Estilo(grade="sim"), "verdadeiro ou falso"),
+        (lambda: Estilo(grade="sim"), "verdadeiro ou falso"),  # pyright: ignore[reportArgumentType]  # o tipo errado, de propósito
         (lambda: ModeloDeEstilo("  ", Estilo()), "sem nome"),
     ]:
         with pytest.raises(FiguraInvalida, match=mensagem):
@@ -65,10 +66,13 @@ def test_o_estilo_vai_e_volta_pelo_projeto_e_o_da_versao_5():
     assert dados["paineis"][0]["tracos"] == {
         "t0": {"cor": "#000000", "espessura_pt": 1.5, "tracejado": ":", "marcador": "s", "nome": "$V_{AB}$"}
     }
-    assert fig.de_dict(dados, "a figura", lambda v, o: None) == figura
+    assert fig.de_dict(dados, "a figura", lambda v, o: pytest.fail("a figura não tem vista congelada")) == figura
     # Um estilo da versão 5 não tem o tamanho da legenda: ela fica do tamanho do texto, como era desenhada.
     antigo = {"id": "f", "nome": "F", "modelo": "fapesp", "estilo": {"familia": "STIX", "texto_pt": 9.5}}
-    assert fig.de_dict(antigo, "a figura", lambda v, o: None).estilo.legenda_pt == 9.5
+    assert (
+        fig.de_dict(antigo, "a figura", lambda v, o: pytest.fail("a figura não tem vista congelada")).estilo.legenda_pt
+        == 9.5
+    )
 
 
 def test_os_modelos_de_estilo_em_json():
@@ -110,13 +114,13 @@ def test_a_legenda_automatica_e_a_mesma_em_todo_dpi_e_foge_do_inset():
     from sh_analyzer_gui.dados.figura import Inset
 
     cantos = {
-        dd.desenhar(_figura(), VISTAS, Dados(20_000), dpi=dpi).mpl.axes[0].get_legend()._loc
+        dd.desenhar(_figura(), VISTAS, Dados(20_000), dpi=dpi).mpl.axes[0].get_legend()._loc  # pyright: ignore[reportAttributeAccessIssue]  # sem leitura pública
         for dpi in (72, 100, 150, 300)
     }
     assert len(cantos) == 1
     for canto, proibido in (("sup_esq", 2), ("sup_dir", 1), ("inf_esq", 3)):
         figura = _figura(inset=Inset((0.01, 0.02), canto=canto))
-        assert dd.desenhar(figura, VISTAS, Dados(20_000), dpi=100).mpl.axes[0].get_legend()._loc != proibido
+        assert dd.desenhar(figura, VISTAS, Dados(20_000), dpi=100).mpl.axes[0].get_legend()._loc != proibido  # pyright: ignore[reportAttributeAccessIssue]  # sem leitura pública
 
 
 @pytest.mark.parametrize(
@@ -162,6 +166,7 @@ def test_os_nomes_os_prefixos_e_os_limites_dos_eixos():
     assert (ax.get_xlabel(), ax.get_ylabel()) == ("Instante (µs)", "$V_{AB}$ (mV)")
     assert ax.get_xlim() == pytest.approx((0.0, 10_000.0)) and ax.get_ylim() == pytest.approx((-250e3, 250e3))
     x, y = ax.lines[0].get_data()
+    x, y = np.asarray(x), np.asarray(y)
     assert x.max() < 10_010.0 and np.abs(y).max() > 1000  # os dados em µs (e uma amostra além) e em mV
     e = pagina.eixos["a"]
     assert (e.x, e.unidade_x, e.y, e.unidade_y, e.nome_y) == ((0.0, 0.01), "s", (-250.0, 250.0), "V", "Tensão")
@@ -288,7 +293,8 @@ def test_os_eixos_a_escala_os_numeros_as_marcas_menores_e_a_ordem_harmonica():
     dados = Dados(1000, espectro=Desenho(niveis, construir(niveis)[0], Marcas((), float("nan"), ()), 0.0, 5.0))
 
     def espectro(estilo=None, **painel):
-        f = Figura("f", "Eixos", "ieee_1", estilo=estilo, paineis=(Painel("a", vista="e", **painel),))
+        f = Figura("f", "Eixos", "ieee_1", paineis=(Painel("a", vista="e", **painel),))
+        f = f if estilo is None else replace(f, estilo=estilo)
         pagina = _desenhar(f, vistas, dados)
         pagina.pixels()
         return pagina.mpl.axes[0]
@@ -315,7 +321,10 @@ def test_os_eixos_a_escala_os_numeros_as_marcas_menores_e_a_ordem_harmonica():
         estilo=Estilo(paleta="cinza", marcas_menores=True),
         paineis=(Painel("a", vista="e", escala_x="log", numeros_y="engenharia", eixo_de_cima="ordem_50"),),
     )
-    assert fig.de_dict(fig.para_dict(f, lambda v: {}), "f", lambda v, o: None) == f
+    assert (
+        fig.de_dict(fig.para_dict(f, lambda v: {}), "f", lambda v, o: pytest.fail("a figura não tem vista congelada"))
+        == f
+    )
 
 
 def test_a_paleta_do_aplicativo_e_a_do_tema_claro():

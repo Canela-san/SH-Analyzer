@@ -73,6 +73,8 @@ def com_e2e(funcao):
 class Bancada:
     """Uma 'bancada' isolada: pasta de capturas + ler_adc falso + roteiro de defeitos."""
 
+    saida: str  # o que a coleta escreveu na tela (as fixtures guardam)
+
     def __init__(self, base: Path):
         self.base = base
         self.sim = base / "sim"

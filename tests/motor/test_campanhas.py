@@ -27,7 +27,9 @@ def _semana(fora_de_ordem=False):
     somador = SomadorDaCampanha()
     for k in ordem:
         hora = (k // 6) % 24
-        somador.juntar(SEGUNDA + 600.0 * k + 120.0, _bandas(np.tile([k + 1, 5 if 18 <= hora < 22 else 1, 2], (10, 1))))
+        somador.juntar(
+            SEGUNDA + 600.0 * k + 120.0, _bandas(np.tile(np.array([k + 1, 5 if 18 <= hora < 22 else 1, 2]), (10, 1)))
+        )
     c = somador.campanha()
     assert c is not None
     return c

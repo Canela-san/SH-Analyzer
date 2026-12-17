@@ -66,9 +66,9 @@ def ler_de(sinal):
         (lambda: Filtro("passa_baixas", (float("nan"),)), "cortes inválidos"),
         (lambda: Filtro("passa_baixas", (1000.0,), 0), "ordem"),
         (lambda: Filtro("passa_baixas", (1000.0,), 11), "ordem"),
-        (lambda: Filtro(ligada="sim"), "ligada"),
+        (lambda: Filtro(ligada="sim"), "ligada"),  # pyright: ignore[reportArgumentType]  # o tipo errado, de propósito
         (lambda: CorrecaoSonda(perfil=""), "perfil"),
-        (lambda: Cadeia((Filtro(), "−DC")), "só aceita etapas"),
+        (lambda: Cadeia((Filtro(), "−DC")), "só aceita etapas"),  # pyright: ignore[reportArgumentType]  # idem
     ],
 )
 def test_cada_etapa_invalida_e_recusada_com_o_motivo(criar, trecho):
@@ -80,7 +80,8 @@ def test_o_que_depende_do_canal_e_conferido_na_hora_de_aplicar():
     cadeia = Cadeia((Filtro("passa_baixas", (150_000.0,)),))  # acima da Nyquist de 100 kHz
     with pytest.raises(api.ErroSHAN, match="Nyquist"):
         cadeia.aplicar(np.zeros(1000), ContextoDaCadeia(FS))
-    assert Cadeia((Filtro("passa_baixas", 1000),)).etapas[0].cortes == (1000.0,)  # um número vira a tupla
+    (etapa,) = Cadeia((Filtro("passa_baixas", 1000),)).etapas  # pyright: ignore[reportArgumentType]  # um número só
+    assert isinstance(etapa, Filtro) and etapa.cortes == (1000.0,)  # vira a tupla
 
 
 def test_ida_e_volta_pelo_dicionario_e_o_resumo():

@@ -13,6 +13,7 @@ from dataclasses import replace
 import h5py
 import numpy as np
 import pytest
+from hdf5_dos_testes import atributo, dataset, grupo
 from PIL import Image
 from sh_analyzer_gui.dados import desenho_da_figura as dd
 from sh_analyzer_gui.dados import figura as fig
@@ -151,18 +152,18 @@ def test_o_conteudo_do_pacote(tmp_path):
     assert imagem.info["dpi"] == pytest.approx((300, 300), abs=0.05)
     with h5py.File(pasta / "dados.h5") as f5:
         assert f5.attrs["formato"] == pacote.FORMATO and f5.attrs["dpi"] == 300
-        assert len(f5["eixos"]) == 3  # (a) com as duas faixas, e (b)
-        tensao = f5["eixos/00/linhas/00"]
+        assert len(grupo(f5, "eixos")) == 3  # (a) com as duas faixas, e (b)
+        tensao = grupo(f5, "eixos/00/linhas/00")
         assert tensao.attrs["rotulo"] == "V_A" and f5["eixos/00"].attrs["rotulo_y"] == "Tensão (kV)"
-        x = tensao["x"][:]
+        x = dataset(tensao, "x")[:]
         assert np.all(np.diff(x) >= 0) and 100 < len(x) < 4 * 2 * 1100  # o M4: até 4 pontos por coluna
-        assert json.loads(f5["eixos/00"].attrs["eixo"])["legenda"] is None  # um traço por faixa
+        assert json.loads(atributo(grupo(f5, "eixos/00"), "eixo"))["legenda"] is None  # um traço por faixa
 
 
 def test_a_legenda_no_lugar_que_o_desenho_achou(tmp_path):
     _figura, pasta, _nomes = _empacotar(tmp_path, "legenda")
     with h5py.File(pasta / "dados.h5") as f5:
-        legenda = json.loads(f5["eixos/00"].attrs["eixo"])["legenda"]
+        legenda = json.loads(atributo(grupo(f5, "eixos/00"), "eixo"))["legenda"]
     assert legenda["textos"] == ["V_A", "V_B"] and legenda["linhas"] == [[0, 0], [0, 1]] and legenda["colunas"] == 1
     assert all(0.0 <= v <= 1.0 for v in legenda["canto"])
 

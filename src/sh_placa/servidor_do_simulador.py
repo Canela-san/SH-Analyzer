@@ -28,7 +28,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Self, cast
 
 import asyncssh
 
@@ -256,7 +256,7 @@ class ServidorDoSimulador:
         hosts.fixar(self.destino.host, self.porta, self.chave_do_host)
         return chave, hosts
 
-    async def iniciar(self) -> ServidorDoSimulador:
+    async def iniciar(self) -> Self:
         """Escuta em cada endereço, na porta que o primeiro ganhou (a porta 0 daria uma a cada endereço) ou na já
         escolhida."""
         for endereco in self.enderecos:
@@ -481,7 +481,7 @@ class ServidorDoSimulador:
         for conexao in list(self.conexoes):
             conexao.abort()
 
-    async def __aenter__(self) -> ServidorDoSimulador:
+    async def __aenter__(self) -> Self:
         return await self.iniciar()
 
     async def __aexit__(self, *_excecao) -> None:

@@ -168,9 +168,11 @@ def test_o_relogio_do_simulador():
     with Simulador() as cliente:
         antes = time.time()
         relogio = asyncio.run(cliente.relogio())
+    assert relogio.enviado_em is not None and relogio.recebido_em is not None
     assert antes <= relogio.enviado_em <= relogio.recebido_em <= time.time()
     assert (relogio.sincronizado, relogio.fonte) == (True, "timesyncd")
     if sys.platform.startswith("linux"):  # o mesmo relógio: a diferença é zero, dentro da faixa
+        assert relogio.limites_s is not None
         baixo, alto = relogio.limites_s
         assert baixo <= 0.0 <= alto and relogio.incerteza_s < 1.0
 
@@ -212,9 +214,12 @@ def test_as_capturas_e_as_coletas(tmp_path):
 def test_os_logs():
     with Simulador() as cliente:
         logs = asyncio.run(cliente.logs(20))
+    assert logs.kernel is not None and logs.diario is not None
     assert len(logs.kernel) == 7 and [linha.origem for linha in logs.diario] == ["sudo", "wpa_supplicant"]
     todas = logs.todas()
-    assert len(todas) == 9 and [linha.utc for linha in todas] == sorted(linha.utc for linha in todas)
+    assert len(todas) == 9 and [linha.utc for linha in todas] == sorted(
+        linha.utc for linha in todas if linha.utc is not None
+    )
     assert [linha.erro for linha in logs.kernel] == [False] * 6 + [True]
     assert not any("crng" in linha.texto for linha in logs.kernel)  # a do boot que não importa
     assert LogsDaPlaca.de_json({"kernel": None, "diario": []}) == LogsDaPlaca(None, ())

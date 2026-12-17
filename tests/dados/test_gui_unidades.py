@@ -52,7 +52,9 @@ def test_as_principais_vem_primeiro_e_os_simbolos_sao_unicos():
     ],
 )
 def test_conversao_dentro_da_familia(de, para, valor, esperado):
-    c, d = unidades.conversao(de, para)
+    convertida = unidades.conversao(de, para)
+    assert convertida is not None
+    c, d = convertida
     assert c * valor + d == pytest.approx(esperado, rel=1e-9, abs=1e-12)
     volta = unidades.conversao(para, de)  # a volta desfaz a ida
     assert volta[0] * (c * valor + d) + volta[1] == pytest.approx(valor, rel=1e-9, abs=1e-12)

@@ -24,6 +24,12 @@ from sh_analyzer_gui.tema.tokens import TEMAS  # noqa: E402
 K, M = Qt.Key, Qt.KeyboardModifier
 
 
+class TelaComOsEnviados(TelaDeTerminal):
+    """A tela com os bytes que ela mandou para a placa."""
+
+    enviados: list[bytes]
+
+
 @pytest.fixture
 def app(qapp):
     criar_aplicacao([], tema="escuro")
@@ -34,7 +40,7 @@ def app(qapp):
 @pytest.fixture
 def terminal(app, qtbot):
     """Um terminal de 40 × 10, já com o tamanho na tela."""
-    t = TelaDeTerminal()
+    t = TelaComOsEnviados()
     qtbot.addWidget(t)
     t.resize(t.tamanho_para(40, 10))
     t.show()

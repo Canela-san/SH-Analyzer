@@ -126,7 +126,8 @@ class TestDistorcao:
         assert niveis[2].nivel_dbc == pytest.approx(-70.0, abs=0.3)
         assert niveis[3].nivel_dbc == pytest.approx(-60.0, abs=0.3)
         assert niveis[3].freq_hz == pytest.approx(3 * f0, abs=0.5)
-        assert math.isinf(niveis[5].nivel_dbc)  # abaixo do piso de ruído
+        quinta = niveis[5].nivel_dbc
+        assert quinta is not None and math.isinf(quinta)  # abaixo do piso de ruído
         assert e.thd_db == pytest.approx(10 * math.log10(1e-6 + 1e-7), abs=0.3)
         assert e.thd_pct == pytest.approx(100 * math.sqrt(1.1e-6), rel=0.05)
         assert e.sfdr_dbc == pytest.approx(60.0, abs=0.5) and e.ordem_espurio == 3
@@ -222,6 +223,7 @@ class TestTrocasDeBuffer:
         fs_canal, a_cada = 100_000.0 / canais, 131_072
         sinal = seno_com_atraso_nas_trocas(1000.0, 2.0, 6.97e-6, a_cada, fs=fs_canal) + rng.normal(0, 1e-3, N)
         c = verificar_continuidade(sinal, fs_canal, 1000.0)
+        assert c is not None
         t = comparar_trocas_de_buffer(c, fs_canal, posicoes_das_trocas(a_cada * canais, canais, 0, N))
         esperado = 6.97e-6 * fs_canal  # 0,697 / 0,349 / 0,087 amostra
         assert t.trocas == 7 and t.destoam
@@ -233,6 +235,7 @@ class TestTrocasDeBuffer:
         primeira = 300_000  # longe de uma fronteira de 65536
         sinal = seno_com_atraso_nas_trocas(10_000.0, 2.0, 6.97e-6, 1 << 30, primeira=primeira) + rng.normal(0, 1e-3, N)
         c = verificar_continuidade(sinal, FS, 10_000.0)
+        assert c is not None
         t = comparar_trocas_de_buffer(c, FS, [float(primeira)])
         assert t.trocas == 1 and t.destoam
         assert t.salto_mediano_amostras == pytest.approx(6.97e-6 * FS, rel=0.02)
@@ -240,12 +243,14 @@ class TestTrocasDeBuffer:
     def test_captura_saudavel_nao_destoa(self, rng):
         sinal = seno(10_000.0, 2.0) + rng.normal(0, 1e-3, N)
         c = verificar_continuidade(sinal, FS, 10_000.0)
+        assert c is not None
         t = comparar_trocas_de_buffer(c, FS, posicoes_das_trocas(131_072, 1, 0, N))
         assert t.trocas == 7 and not t.destoam
         assert t.salto_mediano_amostras < 0.01 and t.salto_tipico_amostras < 0.01
 
     def test_sem_trocas_no_trecho(self, rng):
         c = verificar_continuidade(seno(1000.0, 2.0) + rng.normal(0, 1e-3, N), FS, 1000.0)
+        assert c is not None
         t = comparar_trocas_de_buffer(c, FS, [])
         assert t.trocas == 0 and not t.destoam and math.isnan(t.salto_mediano_amostras)
 
@@ -255,6 +260,7 @@ class TestTrocasDeBuffer:
         for atraso, destoa in ((6.97e-6, True), (0.5e-6, False)):  # 2,8 e 0,2 amostra a 400 kS/s
             sinal = seno_com_atraso_nas_trocas(1000.0, 2.0, atraso, 65_536, n=n, primeira=int(posicoes[0]))
             c = verificar_continuidade(sinal + rng.normal(0, 1e-3, n), FS, 1000.0)
+            assert c is not None
             t = comparar_trocas_de_buffer(c, FS, posicoes)
             assert t.trocas == 2 and math.isnan(t.salto_tipico_amostras) and t.destoam == destoa
 

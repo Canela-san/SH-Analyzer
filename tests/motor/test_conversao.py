@@ -7,6 +7,7 @@ import h5py
 import numpy as np
 import pytest
 from capturas_sinteticas import FAIXA, escrever_bin
+from hdf5_dos_testes import atributo, dataset, grupo
 from supraharmonicos.amostras import converter_para_tensao
 from supraharmonicos.cabecalho import CABECALHO_TAMANHO_TOTAL, ler_cabecalho
 from supraharmonicos.conversao import converter_arquivo
@@ -91,24 +92,24 @@ def test_exportacao_hdf5_grava_metadados_e_dados(tmp_path):
     )
     assert (n_linhas, n_canais) == (5000, 2)
     with h5py.File(destino, "r") as f:
-        bruto = f["amostras"][()]
+        bruto = dataset(f, "amostras")[()]
         assert bruto.shape == (5000, 2)
         np.testing.assert_array_equal(bruto.ravel(), np.fromfile(p, dtype="<u2", offset=CABECALHO_TAMANHO_TOTAL))
         # tensao_v = (codigo/65536*faixa - offset) * ganho, por canal
         esperado = (bruto / 65536.0 * FAIXA - FAIXA / 2) * np.array([1.0, 10.0])
-        np.testing.assert_allclose(f["tensao_v"][()], esperado, atol=1e-12)
+        np.testing.assert_allclose(dataset(f, "tensao_v")[()], esperado, atol=1e-12)
         # DES-03: em float64, bit a bit os números que o aplicativo calcula dos códigos
-        assert f["tensao_v"].dtype == np.float64
+        assert dataset(f, "tensao_v").dtype == np.float64
         for i, ganho in enumerate((1.0, 10.0)):
             conta = converter_para_tensao(bruto[:, i], FAIXA, ganho, "uint16", FAIXA / 2)
-            np.testing.assert_array_equal(f["tensao_v"][:, i], conta)
+            np.testing.assert_array_equal(dataset(f, "tensao_v")[:, i], conta)
         assert f.attrs["cabecalho_versao"] == 2 and f.attrs["frequencia_hz"] == 400_000
-        assert list(f.attrs["canais_ordem"]) == [0, 1]
-        assert list(f.attrs["grandeza_por_canal"]) == [0, 1]
-        assert [s.decode() for s in f.attrs["sonda_id_por_canal"]] == ["", "sonda_x"]
+        assert list(atributo(f, "canais_ordem")) == [0, 1]
+        assert list(atributo(f, "grandeza_por_canal")) == [0, 1]
+        assert [s.decode() for s in atributo(f, "sonda_id_por_canal")] == ["", "sonda_x"]
         # P5: quem abre o .h5 fora do adc_tool sabe que /tensao_v não foi corrigida pela sonda, e de onde ela veio
-        assert list(f.attrs["correcao_sonda_aplicada_por_canal"]) == [0, 0]
-        assert f["tensao_v"].attrs["correcao_sonda"] == "nenhuma"
+        assert list(atributo(f, "correcao_sonda_aplicada_por_canal")) == [0, 0]
+        assert dataset(f, "tensao_v").attrs["correcao_sonda"] == "nenhuma"
         assert f.attrs["frequencia_pru_hz"] == pytest.approx(400_000.0)
         assert (f.attrs["trecho_inicio_amostra_bruta"], f.attrs["trecho_fim_amostra_bruta"]) == (0, 10_000)
         assert f.attrs["versao_codigo"] == "v1.2-3-gabc"
@@ -123,7 +124,8 @@ def test_exportacao_hdf5_com_inicio_no_meio_do_ciclo_nao_troca_os_canais(tmp_pat
         "uint16",
         [0, 1],
         ler_cabecalho(p),
-        **{k: PAR[k] for k in ("faixas", "offsets")},
+        faixas=PAR["faixas"],
+        offsets=PAR["offsets"],
         ganhos=[1.0, 1.0],
         incluir_tensao=True,
         offset_amostras=CABECALHO_TAMANHO_TOTAL,
@@ -131,7 +133,7 @@ def test_exportacao_hdf5_com_inicio_no_meio_do_ciclo_nao_troca_os_canais(tmp_pat
         fim=None,
     )
     with h5py.File(destino, "r") as f:
-        tensao = f["tensao_v"][()]
+        tensao = dataset(f, "tensao_v")[()]
     np.testing.assert_allclose(tensao[:, 0], 1.0, atol=1e-3)  # sem o alinhamento, a coluna 0 seria o canal 1
     np.testing.assert_allclose(tensao[:, 1], -2.0, atol=1e-3)
 
@@ -193,17 +195,17 @@ def test_hdf5_leva_o_perfil_da_sonda_e_o_cabecalho_bruto_sem_mexer_nas_amostras(
     )
     with h5py.File(destino, "r") as f:
         np.testing.assert_array_equal(
-            f["amostras"][()].ravel(), np.fromfile(p, dtype="<u2", offset=CABECALHO_TAMANHO_TOTAL)
+            dataset(f, "amostras")[()].ravel(), np.fromfile(p, dtype="<u2", offset=CABECALHO_TAMANHO_TOTAL)
         )
-        assert f["cabecalho_bruto"][()].tobytes() == p.read_bytes()[:CABECALHO_TAMANHO_TOTAL]
-        g = f["sondas/canal1"]
+        assert dataset(f, "cabecalho_bruto")[()].tobytes() == p.read_bytes()[:CABECALHO_TAMANHO_TOTAL]
+        g = grupo(f, "sondas/canal1")
         assert g.attrs["id"] == "sonda_x" and g.attrs["tipo"] == "resposta_frequencia"
         assert g.attrs["aplicado_em_tensao_v"] == 0 and g.attrs["data_calibracao"] == "2026-10-19"
         assert g.attrs["perfil_json"] == perfil_json.read_text(encoding="utf-8")  # o arquivo, como estava
         assert g.attrs["sha256"] == hashlib.sha256(perfil_json.read_bytes()).hexdigest()
-        np.testing.assert_array_equal(g["freq_hz"][()], [100, 1000, 20000])  # em ordem de frequência
-        np.testing.assert_array_equal(g["ganho"][()], [1.0, 0.9, 0.5])
-        assert list(g.attrs["faixa_freq_valida_hz"]) == [100, 20000] and "PCHIP" in g.attrs["como_aplicar"]
+        np.testing.assert_array_equal(dataset(g, "freq_hz")[()], [100, 1000, 20000])  # em ordem de frequência
+        np.testing.assert_array_equal(dataset(g, "ganho")[()], [1.0, 0.9, 0.5])
+        assert list(atributo(g, "faixa_freq_valida_hz")) == [100, 20000] and "PCHIP" in atributo(g, "como_aplicar")
         assert "sondas/canal0" not in f
 
 

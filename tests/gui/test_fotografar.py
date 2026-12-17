@@ -29,6 +29,7 @@ def test_um_texto_que_sumiu_marca_os_blocos_dele():
     antes = np.full((160, 320, 3), 250, np.uint8)
     antes[40:50, 100:150] = 20  # o texto
     c = f.comparar_imagens("x", antes, np.full_like(antes, 250))
+    assert c.blocos is not None
     linhas, colunas = np.nonzero(c.blocos)
     assert c.estado == "mudou" and set(linhas) == {2, 3} and set(colunas) == {6, 7, 8, 9}
     assert c.fracao == pytest.approx(8 / 200)

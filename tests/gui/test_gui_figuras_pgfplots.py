@@ -55,12 +55,12 @@ def test_os_paineis_as_curvas_em_tabelas_a_legenda_e_os_textos(tmp_path):
     texto = destino.read_text(encoding="utf-8")
     pasta = pgfplots.pasta_dos_dados(destino)
     tabelas = sorted(pasta.glob("*.csv"))
-    linhas = [linha for ax in pagina.mpl.axes for linha in ax.get_lines() if len(linha.get_xdata())]
+    linhas = [linha for ax in pagina.mpl.axes for linha in ax.get_lines() if np.size(linha.get_xdata())]
     assert len(tabelas) == len(linhas) and texto.count("\\begin{axis}") == len(pagina.mpl.axes)
     assert "\\providecommand{\\shpastadosdados}{Rede-dados}" in texto and "Proveniência" in texto
     # A primeira tabela é a primeira curva desenhada (a reduzida, no dpi pedido).
     primeira = np.loadtxt(tabelas[0], delimiter=",", skiprows=1)
-    x, y = linhas[0].get_data()
+    x, y = map(np.asarray, linhas[0].get_data())
     assert tabelas[0].read_text().startswith("x,y\n") and primeira.shape == (len(x), 2)
     np.testing.assert_allclose(primeira[:, 1], y, rtol=1e-8)
     assert "\\addlegendentry" in texto and "legend columns=2" in texto

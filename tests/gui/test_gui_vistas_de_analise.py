@@ -289,7 +289,9 @@ def test_o_vao_minimo_do_eixo_da_qualidade():
     import numpy as np
     from sh_analyzer_gui.areas.analise.vistas_de_analise import vao_do_indice
 
-    mn, mx = vao_do_indice(np.array([3.9857, np.nan, 3.9867]))
+    vao = vao_do_indice(np.array([3.9857, np.nan, 3.9867]))
+    assert vao is not None
+    mn, mx = vao
     assert mx - mn == pytest.approx(0.039867) and (mn + mx) / 2 == pytest.approx(3.9862)
     assert vao_do_indice(np.array([1.0, 5.0])) == (1.0, 5.0)  # variação de verdade: como está
     assert vao_do_indice(np.array([0.0, 0.0])) == (-1.0, 1.0)

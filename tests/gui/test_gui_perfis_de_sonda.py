@@ -62,7 +62,9 @@ def test_o_perfil_para_ver_e_a_curva_do_motor(tmp_path):
     assert abaixo[0] == pytest.approx(-20 * np.log10(0.995)) and acima[0] == pytest.approx(20 * np.log10(1.005))
     assert np.isnan(abaixo[4]) and np.isnan(acima[4])
     assert p.fase_graus() == pytest.approx(np.degrees(-np.arctan(p.freq_hz / 30_000)))
-    fc, graus = p.curva_da_fase()
+    curva = p.curva_da_fase()
+    assert curva is not None
+    fc, graus = curva
     assert graus[0] == pytest.approx(p.fase_graus()[0]) and len(fc) == ps.PONTOS_DA_CURVA
     assert "12 pontos" in p.resumo() and "com a fase" in p.resumo() and "100 Hz a 50 kHz" in p.resumo()
     # Sem a fase em todo ponto, sem a fase; o que o motor não abre, não abre.

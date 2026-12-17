@@ -193,7 +193,9 @@ def test_a_transferencia_espera_a_captura(tmp_path):
     """Com o ``ler_adc`` rodando, a transferência não começa; ela segue quando ele termina. (O servidor do teste roda
     os comandos neste computador: um processo chamado ler_adc aqui é a captura na placa.)"""
     ler_adc = tmp_path / "ler_adc"
-    shutil.copy(shutil.which("sleep"), ler_adc)
+    sleep = shutil.which("sleep")
+    assert sleep is not None
+    shutil.copy(sleep, ler_adc)
     captura_rodando = subprocess.Popen([str(ler_adc), "30"])
     avisos = []
 

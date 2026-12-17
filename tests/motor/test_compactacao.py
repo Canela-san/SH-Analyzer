@@ -105,6 +105,7 @@ def test_desentrelacar_e_voltar_e_exato_com_cortes_em_qualquer_byte(tmp_path, co
     assert fluxo[:1024] == original[:1024] and fluxo[-3:] == b"\xff\xee\xdd"
     assert fluxo[1024 : 1024 + 2 * 3164] == amostras[:, 0].tobytes()  # o canal 0 inteiro, depois o 1...
     (tmp_path / "fluxo").write_bytes(fluxo)
+    assert transf is not None
     cp.desfazer_transformacao(tmp_path / "fluxo", transf, tmp_path / "volta.bin", tamanho)
     assert (tmp_path / "volta.bin").read_bytes() == original
 
@@ -235,7 +236,9 @@ def test_pacote_e_um_tar_comum_com_leiame_e_manifesto_primeiro(pasta, tmp_path):
     _compactar(pasta, tmp_path / "p.xz.tar")
     with tarfile.open(tmp_path / "p.xz.tar") as tar:
         nomes = tar.getnames()
-        manifesto = json.load(tar.extractfile("manifesto.json"))
+        arquivo = tar.extractfile("manifesto.json")
+        assert arquivo is not None
+        manifesto = json.load(arquivo)
     assert nomes[:2] == ["LEIA-ME.txt", "manifesto.json"] and all(n.startswith("pecas/") for n in nomes[2:])
     assert manifesto["formato"] == cp.FORMATO and manifesto["versao"] == cp.VERSAO_FORMATO
     tres = next(a for a in manifesto["arquivos"] if a["caminho"] == "ensaio/tres_canais.bin")

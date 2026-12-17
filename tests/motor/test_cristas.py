@@ -103,7 +103,7 @@ def test_a_crista_gravada_abre_como_captura_em_hz(tmp_path):
     assert frequencia.taxa_hz == pytest.approx(1 / np.diff(e.tempos_s)[0])
     np.testing.assert_allclose(api.sinal_do_canal(captura, 0)[:-1], c.frequencia_hz[:-1], atol=1.0)
     assert np.median(api.sinal_do_canal(captura, 1)) == pytest.approx(0.5, rel=0.05)
-    assert "Tensão" in captura.hdf5.importado_de
+    assert "Tensão" in (captura.hdf5.importado_de or "")
 
 
 def test_o_que_a_crista_recusa():

@@ -68,8 +68,8 @@ def janela(qapp, config_limpa, qtbot, tmp_path, monkeypatch):
     monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_a, **_k: ("", ""))
     j = JanelaPrincipal()
     j.controle.dialogos = _Responde()
-    j.area.abrir_url = lambda *_a: None
-    j.iniciar_processo = lambda *_a: None
+    monkeypatch.setattr(j.area, "abrir_url", lambda *_a: None)
+    monkeypatch.setattr(j, "iniciar_processo", lambda *_a: None)
     j.resize(1400, 900)
     j.show()
     qtbot.waitExposed(j)

@@ -38,7 +38,9 @@ def _registrados(janela):  # noqa: F811
 def _vale(objeto) -> bool:
     """Se o atalho funciona agora: habilitado, e de um widget à vista (o Qt ignora os outros)."""
     if isinstance(objeto, QShortcut):
-        return objeto.isEnabled() and objeto.parent().isVisible()
+        pai = objeto.parent()
+        assert isinstance(pai, QWidget), f"o atalho {objeto.key().toString()} não é de um widget"
+        return objeto.isEnabled() and pai.isVisible()
     return objeto.isEnabled() and any(w.isVisible() for w in objeto.associatedObjects() if isinstance(w, QWidget))
 
 
@@ -57,7 +59,7 @@ def _na_folha(atalho, folha):
 
 
 def test_todo_atalho_registrado_aparece_na_folha(janela, todas):  # noqa: F811
-    janela.figuras, janela.aquisicao  # noqa: B018 -- as áreas montam no primeiro uso
+    _ = (janela.figuras, janela.aquisicao)  # as áreas montam no primeiro uso
     QApplication.processEvents()
     folha = [atalho for _nome, atalho in janela.mostrar_atalhos().linhas]
     registrados = list(_registrados(janela))
@@ -67,7 +69,7 @@ def test_todo_atalho_registrado_aparece_na_folha(janela, todas):  # noqa: F811
 
 
 def test_nenhum_atalho_repetido_na_mesma_area(janela, todas):  # noqa: F811
-    janela.figuras, janela.aquisicao  # noqa: B018
+    _ = (janela.figuras, janela.aquisicao)
     for area in range(3):  # a Análise, as Figuras e a Aquisição
         janela.mostrar_area(area)
         QApplication.processEvents()

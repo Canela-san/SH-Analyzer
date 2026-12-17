@@ -33,7 +33,7 @@ def test_o_exemplo_do_repositorio_e_o_que_vai_no_aplicativo():
     assert EXEMPLO.read_bytes() == (RAIZ / "examples" / "extensions" / "crest_factor.py").read_bytes()
 
 
-def ligar(j, qtbot, resposta="ligar"):
+def ligar(j, qtbot, resposta: str | None = "ligar"):
     j.controle.dialogos.perguntar = lambda *_a: resposta
     antes = servico().versao
     ficou = j.ligar_extensoes(True)

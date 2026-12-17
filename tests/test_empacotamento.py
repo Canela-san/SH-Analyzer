@@ -320,15 +320,15 @@ def test_cada_formato_das_figuras_tem_o_backend_no_pacote():
     das Figuras (a v1.1.0 saiu sem o do SVG, do PDF, do EPS e do PGF)."""
     pytest.importorskip("matplotlib")
     import receita
-    from matplotlib.backend_bases import _default_backends
+    from matplotlib.backend_bases import get_registered_canvas_class
     from sh_analyzer_gui.dados.exportar_figura import FORMATOS
 
     for formato in FORMATOS:
         if formato == "pgfplots":  # o código do pgfplots e o CSV, escritos à mão
             continue
-        backend = _default_backends[formato]
-        # O Matplotlib troca o nome pela classe na primeira figura gravada no formato (noutro teste do mesmo processo).
-        nome = backend if isinstance(backend, str) else backend.__module__
+        canvas = get_registered_canvas_class(formato)  # o módulo do backend que grava o formato
+        assert canvas is not None, formato
+        nome = canvas.__module__
         assert nome in receita.BACKENDS_DO_MATPLOTLIB, formato
 
 

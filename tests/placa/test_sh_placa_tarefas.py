@@ -210,4 +210,4 @@ def test_o_make_e_o_kernel_do_remoteproc(tmp_path):
 def test_os_ids_das_tarefas():
     assert novo_id("Atualizar o firmware").startswith("atualizar-o-firmware-")
     with pytest.raises(ValueError):
-        TarefaNaPlaca(None, "../x")
+        TarefaNaPlaca(None, "../x")  # pyright: ignore[reportArgumentType]  # recusada antes da conexão

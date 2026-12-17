@@ -36,6 +36,12 @@ from sh_placa.destino import Destino  # noqa: E402
 ESPERA_MS = 20_000
 
 
+class AreaComOsProgramas(AreaDeAquisicao):
+    """A Aquisição com os programas que ela mandou rodar (o terminal do sistema)."""
+
+    programas: list
+
+
 @pytest.fixture
 def placas(tmp_path):
     p = Placas(tmp_path)
@@ -59,7 +65,7 @@ def abrir(qapp, config_limpa, qtbot, tmp_path, monkeypatch):
             cofre=CofreFalso(**{f"debian@127.0.0.1:{servidor.porta}": servidor.senha}),
         )
         programas = []
-        area = AreaDeAquisicao(
+        area = AreaComOsProgramas(
             conexao,
             SaudeDaPlaca(conexao),
             (lambda: dialogos) if dialogos is not None else None,
@@ -202,7 +208,9 @@ def test_fechar_a_aba_com_uma_captura_rodando_pergunta(qtbot, placas, abrir, tmp
     a = area.terminal.nova_aba()
     esperar(qtbot, a, r"placa\$$")
     ler_adc = tmp_path / "ler_adc"
-    shutil.copy(shutil.which("sleep"), ler_adc)
+    sleep = shutil.which("sleep")
+    assert sleep is not None
+    shutil.copy(sleep, ler_adc)
     rodando = subprocess.Popen([str(ler_adc), "30"])  # a captura "na placa" (aqui)
     try:
         area.terminal.pedir_para_fechar(a)

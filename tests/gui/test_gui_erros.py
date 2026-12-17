@@ -126,6 +126,7 @@ def test_um_erro_numa_tarefa_abre_o_dialogo_e_o_aplicativo_segue(janela, qtbot, 
     assert janela.dialogo_de_erro is None
     janela.tarefas.iniciar("Outra conta com defeito", lambda _p, _c: 1 / 0)
     qtbot.waitUntil(lambda: dialogo_aberto(janela), timeout=5_000)
+    assert janela.dialogo_de_erro is not None
     assert janela.dialogo_de_erro is not d and janela.dialogo_de_erro.ocorrencias == 1
     assert "ZeroDivisionError" in janela.dialogo_de_erro.resumo.text()
 

@@ -30,7 +30,10 @@ def test_os_especiais_fora_da_matematica():
 
 def test_o_estilo_guarda_o_latex():
     f = _figura()
-    assert fig.de_dict(fig.para_dict(f, lambda v: {}), "f", lambda d, o: None) == f
+    assert (
+        fig.de_dict(fig.para_dict(f, lambda v: {}), "f", lambda d, o: pytest.fail("a figura não tem vista congelada"))
+        == f
+    )
     assert fig.estilo_de_dict({"latex": True}, "o estilo").latex
     assert "text.usetex" not in dd.parametros_do_estilo(Estilo())
 

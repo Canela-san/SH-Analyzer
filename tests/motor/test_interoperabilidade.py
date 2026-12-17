@@ -34,7 +34,7 @@ def test_a_ida_e_volta(tmp_path, formato, modulo, crus):
     assert lido.taxa_hz == pytest.approx(FS) and lido.n_amostras == N
     assert [(c.nome, c.unidade) for c in lido.canais] == [("V", "V"), ("V (2)", "A")]
     for k, canal in enumerate(lido.canais):
-        np.testing.assert_allclose(canal.valores, t.coluna(k, 0, N, crus=False), rtol=0, atol=1e-12)
+        np.testing.assert_allclose(canal.valores[:], t.coluna(k, 0, N, crus=False), rtol=0, atol=1e-12)
     captura = imp.gravar_como_captura(lido, tmp_path / "importada.h5")
     assert captura is None or (tmp_path / "importada.h5").is_file()
 

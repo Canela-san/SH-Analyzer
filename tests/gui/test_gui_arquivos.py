@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -32,6 +33,13 @@ from sh_placa.descoberta import Descoberta, FonteSimulador  # noqa: E402
 from sh_placa.destino import Destino  # noqa: E402
 
 ESPERA_MS = 20_000
+
+
+class AreaComOQueAbriu(AreaDeAquisicao):
+    """A Aquisição com o que ela mandou abrir: as capturas, na Análise, e os endereços, no navegador."""
+
+    abertos: list[Path]
+    urls: list[str]
 
 
 @pytest.fixture
@@ -69,7 +77,7 @@ def abrir(qapp, config_limpa, qtbot, tmp_path, monkeypatch):
         )
         saude = SaudeDaPlaca(conexao)
         abertos, urls = [], []
-        area = AreaDeAquisicao(
+        area = AreaComOQueAbriu(
             conexao,
             saude,
             (lambda: dialogos) if dialogos is not None else None,
@@ -237,7 +245,9 @@ def test_a_fila_espera_a_captura_terminar(qtbot, placas, abrir, tmp_path):
     captura(servidor)
     area = abrir(servidor)
     ler_adc = tmp_path / "ler_adc"
-    shutil.copy(shutil.which("sleep"), ler_adc)
+    sleep = shutil.which("sleep")
+    assert sleep is not None
+    shutil.copy(sleep, ler_adc)
     rodando = subprocess.Popen([str(ler_adc), "30"])  # a captura "na placa" (aqui)
     try:
         area.transferencias.transferir([c for c in area.arquivos._capturas if c.arquivo == "rede.bin"])

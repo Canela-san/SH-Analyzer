@@ -20,8 +20,12 @@ import json
 import struct
 import zlib
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
+
+if TYPE_CHECKING:
+    from supraharmonicos.cabecalho import CabecalhoArquivo
 
 FAIXA = 20.48  # V (ADS8688 +-FAIXA/2 em uint16): a faixa de reset, a que as ferramentas assumem sem cabeçalho v3
 FS_TOTAL_2CH = 400_000  # Hz, total -> 200 kHz por canal com 2 canais
@@ -298,7 +302,7 @@ def montar_cabecalho(
     if versao >= 9:  # os 1024 bytes da v8 e a extensão, até 4096 bytes
         x = {**EXTENSAO_PADRAO, **(extensao or {})}
 
-        def oito(valores, vazio=0):
+        def oito(valores, vazio: float = 0):
             return [*valores, *[vazio] * (8 - len(valores))]
 
         struct.pack_into("<I", bruto, 8, 4096)
@@ -353,6 +357,15 @@ def regravar_crc(caminho: Path) -> None:
     tamanho = struct.unpack_from("<I", bruto, 8)[0] if versao >= 9 else 1024
     struct.pack_into("<I", bruto, deslocamento_crc, zlib.crc32(bytes(bruto[:tamanho])))
     Path(caminho).write_bytes(bytes(bruto))
+
+
+def cabecalho_de(caminho: Path) -> CabecalhoArquivo:
+    """O cabeçalho de uma captura que o tem: o ler_cabecalho devolve None sem ele, e o teste quer o cabeçalho."""
+    from supraharmonicos.cabecalho import ler_cabecalho
+
+    cabecalho = ler_cabecalho(caminho)
+    assert cabecalho is not None, f"{caminho} não tem o cabeçalho SHAN"
+    return cabecalho
 
 
 def escrever_bin(

@@ -153,7 +153,9 @@ def test_a_janela_em_ingles_sem_portugues(ingles, qtbot, config_limpa):
     nome, o título, a descrição e o comando gravados nela) ficam como foram escritos."""
     from dialogos_falsos import DialogosFalsos
     from PySide6.QtWidgets import QTreeView
+    from sh_analyzer_gui.areas.analise.vista_espectro import VistaDeEspectro
     from sh_analyzer_gui.janela import AREA_ANALISE, AREA_AQUISICAO, AREA_FIGURAS, JanelaPrincipal
+    from vistas_dos_testes import widget_da_vista
 
     j = JanelaPrincipal()
     j.controle.dialogos = DialogosFalsos()
@@ -194,7 +196,8 @@ def test_a_janela_em_ingles_sem_portugues(ingles, qtbot, config_limpa):
 
         espectro = next(v for v in j.projeto.vistas if v.tipo != "tempo")
         qtbot.waitUntil(
-            lambda: any(r.espectro is not None for r in j.area.widget_da_vista(espectro).resultados), timeout=20_000
+            lambda: any(r.espectro is not None for r in widget_da_vista(j, VistaDeEspectro, espectro).resultados),
+            timeout=20_000,
         )
         for vista in list(j.projeto.vistas):
             j.area.ativar_vista(vista)

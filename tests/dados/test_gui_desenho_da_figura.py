@@ -68,13 +68,13 @@ def _tinta(pixels: np.ndarray) -> np.ndarray:
 
 def test_o_m4_de_cada_coluna():
     valores = np.array([5, 1, 9, 3, 3, 7, 0, 0, 8, 2, 6], dtype=np.int16)
-    posicoes, saida = dd.m4(valores, [0, 5, 6, 11])
+    posicoes, saida = dd.m4(valores, np.array([0, 5, 6, 11]))
     # [5 1 9 3 3]: a primeira, a mínima, a máxima, a última; [7]: uma só; [0 0 8 2 6]: a mínima é a primeira.
     assert posicoes.tolist() == [0, 1, 2, 4, 5, 6, 8, 10]
     assert saida.tolist() == valores[[0, 1, 2, 4, 5, 6, 8, 10]].tolist()
     # Os NaN não contam; uma coluna só de NaN sai com a primeira e a última.
     com_nan = np.array([np.nan, 2.0, -1.0, np.nan, np.nan, np.nan])
-    posicoes, _ = dd.m4(com_nan, [0, 4, 6])
+    posicoes, _ = dd.m4(com_nan, np.array([0, 4, 6]))
     assert posicoes.tolist() == [0, 1, 2, 3, 4, 5]
 
 
@@ -131,7 +131,7 @@ def test_a_curva_reduzida_pinta_o_que_todos_os_pontos_pintam():
         (eixo,) = pagina.mpl.axes
         (linha,) = eixo.get_lines()
         largura = eixo.get_window_extent().width
-        assert len(linha.get_xdata()) <= 4 * dd.COLUNAS_POR_PIXEL * (largura + 2)
+        assert len(np.asarray(linha.get_xdata())) <= 4 * dd.COLUNAS_POR_PIXEL * (largura + 2)
 
 
 def test_a_pagina_tem_o_tamanho_do_modelo():
@@ -227,7 +227,7 @@ def test_o_espectro(log):
     assert eixo.get_xscale() == ("log" if log else "linear")
     assert eixo.get_xlim() == pytest.approx((0.005 if log else 0.0, 200.0))
     (linha,) = eixo.get_lines()
-    x, y = linha.get_data()
+    x, y = map(np.asarray, linha.get_data())
     assert y.max() == 40.0 and x[np.argmax(y)] == pytest.approx(0.3)  # o pico de um bin, em 300 Hz
     assert 0.0 in y  # e o de 45 kHz
     assert eixo.get_ylim()[0] < niveis[1:].min() and eixo.get_ylim()[1] > 40.0

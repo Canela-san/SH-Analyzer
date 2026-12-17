@@ -217,8 +217,8 @@ def test_exportar_e_copiar_pela_janela(janela, qtbot, tmp_path, monkeypatch):
     with qtbot.waitSignal(area.copiada, timeout=ESPERA_MS):
         qtbot.mouseClick(secao.copiar, Qt.MouseButton.LeftButton)
     mime = QGuiApplication.clipboard().mimeData()
-    assert mime.hasImage() and bytes(mime.data("image/png")).startswith(b"\x89PNG")
-    assert b"<svg" in bytes(mime.data("image/svg+xml"))
+    assert mime.hasImage() and bytes(mime.data("image/png").data()).startswith(b"\x89PNG")
+    assert b"<svg" in bytes(mime.data("image/svg+xml").data())
 
     # 5. O pôster em TIFF a 1 200 dpi não cabe: a razão aparece, e o botão espera.
     modelo = area.propriedades.modelo  # o campo "Modelo" da aba Figura

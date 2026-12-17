@@ -226,6 +226,7 @@ def test_a_sonda_so_aceita_um_ssh(tmp_path):
 
     placa, (http_, ssh), fechada = rodar(cenario())
     assert http_ is None and fechada is None
+    assert ssh is not None
     latencia, impressao = ssh
     assert latencia > 0 and impressao == placa.impressao
 
@@ -251,6 +252,7 @@ def test_as_placas_conhecidas_lembradas_e_gravadas():
     muitos = ()
     for i in range(8):
         muitos = conhecidas.lembrar(muitos, SERIE, "x", None, Destino(f"10.0.0.{i}"), quando=float(i))
+    assert len(muitos) == 1  # a mesma placa, com os destinos de cada vez
     assert [d.host for d in muitos[0].destinos] == [f"10.0.0.{i}" for i in (7, 6, 5, 4, 3)]
 
 

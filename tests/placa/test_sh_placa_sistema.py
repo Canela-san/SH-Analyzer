@@ -11,8 +11,8 @@ from sh_placa import sistema
 
 def test_a_senha_nova_conferida():
     assert sistema.conferir_a_senha_nova("") == "a senha nova está vazia"
-    assert "quebra de linha" in sistema.conferir_a_senha_nova("abc\ndefgh")
-    assert "6 caracteres" in sistema.conferir_a_senha_nova("abc")
+    assert "quebra de linha" in (sistema.conferir_a_senha_nova("abc\ndefgh") or "")
+    assert "6 caracteres" in (sistema.conferir_a_senha_nova("abc") or "")
     assert sistema.conferir_a_senha_nova("uma senha boa") is None
     with pytest.raises(ValueError):
         sistema.roteiro_do_servico("ssh.service; reboot", True)

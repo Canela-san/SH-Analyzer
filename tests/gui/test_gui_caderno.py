@@ -141,11 +141,17 @@ class Relogio:
         return self.agora
 
 
+class CadernoComAPasta(CadernoDaSessao):
+    """O caderno com a pasta do dia que o teste troca."""
+
+    pasta: dict[str, Path]
+
+
 @pytest.fixture
 def sessao(qapp, tmp_path):
     criar_aplicacao([], tema="escuro")
     pasta = {"dia": tmp_path / "lab" / "2026-11-18"}
-    c = CadernoDaSessao(lambda: pasta["dia"], relogio=Relogio())
+    c = CadernoComAPasta(lambda: pasta["dia"], relogio=Relogio())
     c.pasta = pasta
     yield c
     c.deleteLater()
@@ -250,8 +256,8 @@ def test_as_frases_da_correcao_e_da_transferencia(tmp_path):
     assert frases.frase_da_transferencia(item("conferida")) == (
         f"`rede.bin` veio para o computador e confere pelo CRC das amostras: `{tmp_path / 'rede.bin'}`."
     )
-    assert "NÃO confere" in frases.frase_da_transferencia(item("corrompida", erro="o CRC difere"))
-    assert "a conexão caiu" in frases.frase_da_transferencia(item("interrompida"))
+    assert "NÃO confere" in (frases.frase_da_transferencia(item("corrompida", erro="o CRC difere")) or "")
+    assert "a conexão caiu" in (frases.frase_da_transferencia(item("interrompida")) or "")
     assert frases.frase_da_transferencia(item("cancelada")) is None
 
 

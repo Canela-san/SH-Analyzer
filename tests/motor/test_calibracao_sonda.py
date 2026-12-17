@@ -40,7 +40,9 @@ class TestMedirTom:
     def test_mede_frequencia_e_amplitude_reais_fora_da_nominal(self):
         t = np.arange(int(FS * 0.5)) / FS
         x = 0.37 * np.sin(2 * np.pi * 4_713.0 * t) + np.random.default_rng(0).normal(0, 5e-4, len(t))
-        f, a = medir_tom(x, FS, 4_700.0, 10.0, "flattop", 100.0, 0.75)
+        medido = medir_tom(x, FS, 4_700.0, 10.0, "flattop", 100.0, 0.75)
+        assert medido is not None
+        f, a = medido
         assert f == pytest.approx(4_713.0, abs=0.5)
         assert a == pytest.approx(0.37, rel=1e-3)
 
@@ -51,7 +53,9 @@ class TestMedirTom:
         fs = 400_000.0
         t = np.arange(int(fs * 1.0)) / fs
         x = 1.0 * np.sin(2 * np.pi * freq * t + 0.7) + np.random.default_rng(2).normal(0, 1.5e-4, len(t))
-        f, a = medir_tom(x, fs, freq * 1.03, 10.0, "flattop", 100.0, 0.75)
+        medido = medir_tom(x, fs, freq * 1.03, 10.0, "flattop", 100.0, 0.75)
+        assert medido is not None
+        f, a = medido
         assert f == pytest.approx(freq, abs=0.5)
         assert a == pytest.approx(1.0, rel=5e-4)
 

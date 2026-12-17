@@ -20,8 +20,8 @@
 #                                  interface e o sh_placa (o pyproject.toml diz quais); ARGS vão para o pytest
 #   scripts/ci.sh pintura [N]      a pintura consistente com N sementes de cada vista (padrão 200; a CI de cada push
 #                                  roda 3): a rodada noturna
-#   scripts/ci.sh pyright          os tipos do projeto inteiro (~1min40s), com o src/ em zero; falha se os erros
-#                                  passam do MAXIMO_DO_PYRIGHT (o número só desce)
+#   scripts/ci.sh pyright          os tipos do projeto inteiro (~1min40s): falha com qualquer erro (o projeto está
+#                                  em zero desde 17/12/2026)
 #   scripts/ci.sh instaveis [N]    a suíte com a interface N vezes (padrão 5), com os testes em quarentena: a taxa de
 #                                  falha de cada um (a rodada noturna); falha se um teste fora da quarentena falhou
 #   scripts/ci.sh complexidade     a catraca da complexidade ciclomática (o C901 do ruff): falha se as funções acima
@@ -59,10 +59,10 @@ readonly PYRIGHT="pyright[nodejs]==1.1.414"     # versão FIXA, com o Node.js nu
 readonly PIP_AUDIT="pip-audit==2.10.1"          # versão FIXA
 readonly MUTMUT="mutmut==3.10.0"                # versão FIXA: outra versão faz outros mutantes, e a taxa muda
 readonly CLANG_TIDY="clang-tidy==18.1.8"        # versão FIXA (as regras estão no .clang-tidy)
-# Os erros do pyright no projeto inteiro em 10/12/2026 (eram 4.362, com as partes da janela e os testes sem o caminho dos
-# tipos; antes, só o motor, o sh_placa e os dados/ eram cobrados). A CI falha se o número sobe, e ele só desce: ao
-# corrigir, baixe-o. Quase todos são o None sem conferir e os vetores do NumPy.
-readonly MAXIMO_DO_PYRIGHT=621
+# Os erros do pyright no projeto inteiro: zero desde 17/12/2026 (eram 4.362 em 10/12/2026, e 621 nos testes e nos
+# scripts antes de zerar). Um erro novo derruba a CI. Nos testes, um ``# pyright: ignore[regra]`` só com o motivo ao
+# lado, onde o tipo errado é de propósito ou o stub da biblioteca está errado.
+readonly MAXIMO_DO_PYRIGHT=0
 # A catraca de complexidade (QLD-01 do docs/master-plan.md): as funções com complexidade ciclomática acima de 10 em
 # 05/12/2026, no código do aplicativo e no agente da placa. Só desce: ao simplificar uma, baixe o número. Nenhuma
 # função passa de COMPLEXIDADE_MAXIMA (a meta da v2.0.0: menos de 40 acima de 10).
@@ -143,7 +143,7 @@ pintura() {   # $1 = as sementes de cada vista
 }
 
 tipos() {
-    etapa "pyright (${PYRIGHT}): o projeto inteiro (no máximo ${MAXIMO_DO_PYRIGHT}), com o src/ em zero"
+    etapa "pyright (${PYRIGHT}): o projeto inteiro, sem nenhum erro"
     local saida erros
     saida=$(mktemp)
     uvpy 3.13 com_qt --with "$PYRIGHT" pyright > "$saida" || true
@@ -153,19 +153,10 @@ tipos() {
         return 1
     fi
     tail -1 "$saida"
-    # O código do programa está zerado (QLD-02): nele, nenhum erro, independente do teto dos testes e dos scripts.
-    if grep -E '/src/.*- error' "$saida"; then
-        echo "O pyright achou erros no src/, que está zerado: corrija-os (a lista acima)." >&2
-        return 1
-    fi
     if (( erros > MAXIMO_DO_PYRIGHT )); then
-        # A lista inteira passa de mil linhas: aqui, quantos em cada arquivo (o editor, ou o pyright ARQUIVO, diz quais).
-        grep -E ' - error' "$saida" | sed -E "s|^ *$PWD/||; s|:.*||" | sort | uniq -c | sort -rn
-        echo "O pyright achou ${erros} erros, mais que os ${MAXIMO_DO_PYRIGHT} de antes: corrija os novos." >&2
+        grep -E ' - error' "$saida" | sed -E "s|^ *$PWD/||"
+        echo "O pyright achou ${erros} erros, e o projeto está em zero: corrija-os (a lista acima)." >&2
         return 1
-    fi
-    if (( erros < MAXIMO_DO_PYRIGHT )); then
-        echo "Menos erros que antes: baixe o MAXIMO_DO_PYRIGHT do scripts/ci.sh para ${erros}."
     fi
 }
 

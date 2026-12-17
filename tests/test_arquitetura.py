@@ -229,7 +229,7 @@ def test_o_motor_nao_importa_o_qt():
 GUI = FONTES / "sh_analyzer_gui"
 
 
-def _imports_de(arquivo: Path) -> list[ast.AST]:
+def _imports_de(arquivo: Path) -> list[ast.Import | ast.ImportFrom]:
     return [
         n
         for n in ast.walk(ast.parse(arquivo.read_text(encoding="utf-8")))

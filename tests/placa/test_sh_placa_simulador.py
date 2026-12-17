@@ -8,12 +8,14 @@ import gc
 import os
 import sys
 import time
+from pathlib import Path
 
 import numpy as np
 import pytest
 
 pytest.importorskip("asyncssh")
 
+from capturas_sinteticas import cabecalho_de  # noqa: E402
 from sh_placa import (
     servidor_do_simulador,  # noqa: E402
     simulador,  # noqa: E402
@@ -250,6 +252,7 @@ def test_o_relogio_errado_e_o_acerto(tmp_path):
             async with entrar(placa) as c:
                 cliente = ClienteDoAgente(TransporteSSH(c))
                 antes = await cliente.saude()
+                assert c.senha is not None
                 acertado = await acertar_relogio(c, c.senha)
                 depois = await cliente.saude()
             return antes, acertado, depois
@@ -285,7 +288,7 @@ def test_os_cenarios_tem_titulo_e_descricao():
     for c in simulador.CENARIOS.values():
         assert c.titulo and c.descricao.endswith(".") and c.grupo in ("uso", "configuracao")
     with pytest.raises(ValueError, match="cenário desconhecido"):
-        simulador.montar_sistema_falso("/nao/importa", "nao_existe")
+        simulador.montar_sistema_falso(Path("/nao/importa"), "nao_existe")
 
 
 def test_a_captura_simulada_e_a_rede_com_supraharmonicos(tmp_path):
@@ -400,6 +403,7 @@ def test_parar_e_a_queda_na_placa_simulada(tmp_path):
         ["400000", "1", "--blocos", "0"],
         ao_progresso=lambda captura, p, placa: p.blocos >= 3 and captura.parar(),
     )
+    assert not isinstance(r, Exception), r
     assert (r.codigo, r.motivo, r.caiu, r.parada_pedida) == (0, "ok", False, True) and r.blocos >= 3
     assert r.fechamento.crc_confere is True
     r, _ = capturar_na_placa(
@@ -408,8 +412,9 @@ def test_parar_e_a_queda_na_placa_simulada(tmp_path):
         nome="caiu.bin",
         ao_progresso=lambda captura, p, placa: p.blocos >= 3 and placa.derrubar(),
     )
+    assert not isinstance(r, Exception), r
     assert (r.motivo, r.caiu) == ("conexao_caiu", True) and r.blocos >= 3
-    c = motor.ler_cabecalho(r.arquivo)
+    c = cabecalho_de(r.arquivo)
     assert c.fim_pelo_computador and motor.conferir_crc_das_amostras(r.arquivo, c) is True
 
 
@@ -419,6 +424,7 @@ def test_a_captura_continua_nos_cenarios(tmp_path):
     from sh_placa.captura import ErroDaCaptura, FirmwareSemSaidaContinua
 
     r, _ = capturar_na_placa(tmp_path / "mudo", ["400000", "0,1", "--blocos", "5"], cenario="adc_mudo")
+    assert not isinstance(r, Exception), r
     assert (r.codigo, r.motivo, r.blocos) == (4, "adc_mudo", 1)
     assert any("o ADC não está respondendo" in linha for linha in r.texto)
     assert motor.ler_cabecalho(r.arquivo).codigo_maximo_por_canal == (0, 0)
@@ -452,11 +458,12 @@ def test_o_ler_adc_simulado_grava_no_cartao_e_recusa_o_que_o_de_verdade_recusa(t
 
     r = ler_adc("400000", "0,1", "--blocos", "2", "-o", "no_cartao.bin", "-t", "No cartão")
     assert r.returncode == 0, r.stderr
-    c = motor.ler_cabecalho(firmware / "no_cartao.bin")
+    c = cabecalho_de(firmware / "no_cartao.bin")
     assert c.crc32_valido and c.blocos_gravados == 2 and c.titulo == "No cartão"
     assert motor.conferir_crc_das_amostras(firmware / "no_cartao.bin", c) is True
     # O disco é o cartão, e a captura gasta o tamanho dela entre o livre do início e o do fim.
     assert c.disco_saida_total_kib == c.disco_programa_total_kib == simulador.CARTAO_KIB
+    assert c.disco_saida_livre_kib is not None and c.disco_saida_livre_fim_kib is not None
     gasto = c.disco_saida_livre_kib - c.disco_saida_livre_fim_kib
     assert gasto == pytest.approx((firmware / "no_cartao.bin").stat().st_size / 1024, abs=2)
     # A faixa, a sonda, a grandeza, o SPI e as esperas de CS vão para o cabeçalho, como no de verdade; o canal da
@@ -705,6 +712,7 @@ def test_a_pru_aparece_depois_do_ssh_no_boot(tmp_path):
     antes, subindo, r, depois = asyncio.run(cenario())
     assert antes.pru_indisponivel is None and antes.ligada_s > 8000
     assert subindo.pru_indisponivel is not None and subindo.pru_indisponivel.codigo == "pru_subindo"
+    assert subindo.ligada_s is not None
     assert 35 <= subindo.ligada_s < 40
     assert r.returncode == 1 and "a PRU0 ainda não está no remoteproc" in r.stderr
     assert depois.pru_indisponivel is None and depois.ligada_s > subindo.ligada_s + 2

@@ -360,7 +360,9 @@ def test_medir_fase_com_separadas_estende_o_perfil_e_emenda_numa_ancora(cli, ban
     perfil = json.loads(saida.read_text(encoding="utf-8"))
     f = np.array([p["freq_hz"] for p in perfil["pontos"]])
     erro_ln = np.log(np.array([p["ganho"] for p in perfil["pontos"]]) / np.abs(h_corrente(f)))
-    erro_fase = np.unwrap(np.array([p["fase_rad"] for p in perfil["pontos"]])) - np.unwrap(np.angle(h_corrente(f)))
+    erro_fase = np.unwrap(np.array([p["fase_rad"] for p in perfil["pontos"]], dtype=float)) - np.unwrap(
+        np.angle(h_corrente(f))
+    )
     sigma_ln = np.array([p["desvio_pct"] for p in perfil["pontos"]]) / 100
     sigma_fase = np.array([p["sigma_fase_rad"] for p in perfil["pontos"]])
     alto = f > 100e3  # os harmônicos fracos do TC: o piso do INL (0,02 LSB) domina a incerteza
@@ -545,7 +547,7 @@ def test_a_ancora_confere_a_curva_de_um_canal_e_o_passa_alta_do_tc_nao_vira_atra
     pontos = perfil["pontos"]
     assert perfil["resposta_fase"]["ancora"]["perfil"] == "ancora"
     freqs = np.array([p["freq_hz"] for p in pontos])
-    fase = np.unwrap(np.array([p["fase_rad"] for p in pontos]))
+    fase = np.unwrap(np.array([p["fase_rad"] for p in pontos], dtype=float))
     alto = freqs > 100e3
     assert np.any(alto)
     assert np.max(np.abs(np.degrees(fase - np.unwrap(np.angle(verdade(freqs))))[alto])) < 1.0

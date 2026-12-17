@@ -15,6 +15,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / "report" / "gerar_figuras.py"
 @pytest.fixture(scope="module")
 def gf():
     spec = importlib.util.spec_from_file_location("gerar_figuras", SCRIPT)
+    assert spec is not None and spec.loader is not None
     modulo = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = modulo  # os @dataclass do script procuram o próprio módulo aqui
     spec.loader.exec_module(modulo)

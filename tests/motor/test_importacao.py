@@ -65,7 +65,7 @@ def test_o_osciloscopio_com_dois_canais(tmp_path):
     np.savetxt(tmp_path / "osc.csv", np.column_stack([t, v, i]), delimiter=",", header="t,ch1,ch2", comments="")
     lido = imp.ler(tmp_path / "osc.csv")
     assert lido.taxa_hz == pytest.approx(TAXA, rel=1e-6) and len(lido.canais) == 2
-    assert np.allclose(lido.canais[1].valores, i)
+    assert np.allclose(lido.canais[1].valores[:], i)
 
 
 def test_o_comtrade_vai_e_volta(tmp_path):
@@ -126,6 +126,7 @@ def test_o_h5_abre_por_um_mapa_do_arquivo_sem_limite(tmp_path, monkeypatch):
     """O ``/amostras`` contíguo não vai para a memória, e o limite não vale para ele; o em blocos, dos ``.h5`` antigos,
     continua abrindo, com o limite de antes."""
     import h5py
+    from hdf5_dos_testes import dataset
     from supraharmonicos import hdf5
 
     _t, v, i = _rede()
@@ -137,7 +138,7 @@ def test_o_h5_abre_por_um_mapa_do_arquivo_sem_limite(tmp_path, monkeypatch):
     with h5py.File(novo) as de, h5py.File(antigo, "w") as para:
         for nome, valor in de.attrs.items():
             para.attrs[nome] = valor
-        para.create_dataset("amostras", data=de["amostras"][()], chunks=True)
+        para.create_dataset("amostras", data=dataset(de, "amostras")[()], chunks=True)
     np.testing.assert_array_equal(hdf5.ler_hdf5(antigo).amostras, conteudo.amostras)
     with pytest.raises(api.ErroSHAN, match="na memória"):
         hdf5.ler_hdf5(antigo, limite_bytes=1)

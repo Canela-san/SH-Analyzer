@@ -10,7 +10,7 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import Property, QObject, QPoint, Signal  # noqa: E402
+from PySide6.QtCore import Property, QObject, QPoint, QVariantAnimation, Signal  # noqa: E402
 from PySide6.QtWidgets import QPushButton, QStackedWidget  # noqa: E402
 from sh_analyzer_gui.tema import movimento  # noqa: E402
 from sh_analyzer_gui.tema.aplicar import aparencia  # noqa: E402
@@ -106,6 +106,7 @@ def test_o_primeiro_clique_apaga_a_imagem_na_hora(com_movimento, qtbot):
     cliques = []
     nova.clicked.connect(lambda: cliques.append(1))
     imagem = movimento.trocar_pagina(pilha, nova)
+    assert imagem is not None
     assert imagem.fundo is not None  # opaca: a página de baixo não se repinta a cada quadro
     qtbot.mouseClick(nova, Qt.MouseButton.LeftButton)
     assert cliques == [1] and not imagem.isVisible() and movimento.em_andamento(imagem, "sumir") is None
@@ -305,6 +306,7 @@ def test_a_pilula_do_segmentado_desliza_e_para_no_botao(com_movimento, qtbot):
     animacao = movimento.em_andamento(seg, "pilula")
     assert animacao is not None and animacao.duration() == 160
     quadros = []
+    assert isinstance(animacao, QVariantAnimation)
     animacao.valueChanged.connect(quadros.append)
     qtbot.waitUntil(lambda: movimento.em_andamento(seg, "pilula") is None, timeout=2000)
     assert quadros and all(QRectF(seg.rect()).contains(r) for r in quadros)

@@ -42,7 +42,7 @@ def grafico(qtbot):
     item.hideAxis("left")
     item.hideAxis("bottom")
     item.hideButtons()
-    item.layout.setContentsMargins(0, 0, 0, 0)
+    item.layout.setContentsMargins(0, 0, 0, 0)  # pyright: ignore[reportAttributeAccessIssue]  # o pyqtgraph troca o layout() pelo dele
     w.resize(LARGURA, ALTURA)
     qtbot.addWidget(w)
     w.show()
@@ -75,7 +75,7 @@ def test_g4_cada_coluna_pintada_cobre_os_extremos_e_nao_inventa(qtbot, grafico, 
     """Envoltória pela pirâmide (~3 300 amostras por pixel), envoltória das amostras (~100) e poucas amostras."""
     x = sinal(2_000_000)
     traco = colocar(grafico, x)
-    imagem = pixels(mostrar(qtbot, grafico, traco, *janela, -32768, 32767))
+    imagem = pixels(mostrar(qtbot, grafico, traco, janela[0], janela[1], -32768, 32767))
     vb = grafico.getViewBox()
 
     def linha(valor):
@@ -148,6 +148,7 @@ def test_tempo_taxa_e_conversao_afim(qtbot, grafico):
     traco.definir_afim(-1.0, 0.0)  # inverter, em códigos: o mínimo e o máximo trocam de lugar
     codigos_min = (original.minimos - deslocamento) / escala
     codigos_max = (original.maximos - deslocamento) / escala
+    assert isinstance(traco.consulta, Envoltoria)
     np.testing.assert_allclose(traco.consulta.maximos, -codigos_min, atol=1e-6)
     np.testing.assert_allclose(traco.consulta.minimos, -codigos_max, atol=1e-6)
     assert traco.dataBounds(1) == (-float(x.max()), -float(x.min()))

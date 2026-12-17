@@ -3,6 +3,7 @@
 seta) na página e no pacote reproduzível, "Aplicar o estilo a todas as figuras" e os modelos de figura. Sem tela."""
 
 from dataclasses import replace
+from typing import Any
 
 import pytest
 
@@ -45,11 +46,15 @@ def _completa(**campos) -> Figura:
 
 def test_os_campos_novos_vao_e_voltam_e_o_que_o_modelo_recusa():
     f = _completa(legenda_unica=True)
-    assert fig.de_dict(fig.para_dict(f, lambda v: {}), "f", lambda d, o: None) == f
+    assert (
+        fig.de_dict(fig.para_dict(f, lambda v: {}), "f", lambda d, o: pytest.fail("a figura não tem vista congelada"))
+        == f
+    )
     assert f.paineis[0].estilo_do_texto("titulo") == (11.0, "negrito") and f.paineis[0].estilo_do_texto("rotulo") == (
         0.0,
         "",
     )
+    ruim: dict[str, Any]
     for ruim in (
         {"estilos_dos_textos": (("legenda", 10.0, ""),)},
         {"estilos_dos_textos": (("titulo", 2.0, ""),)},
@@ -80,9 +85,10 @@ def test_o_desenho_o_mapa_e_a_edicao_na_pagina():
     pagina.pixels()
     a, b = pagina.mpl.axes
     assert (a.title.get_text(), a.title.get_fontsize(), a.title.get_fontweight()) == ("Rede de casa", 11.0, "bold")
-    assert a._left_title.get_text() == "(a)" and a.yaxis.label.get_fontweight() == "bold"
+    assert a.get_title(loc="left") == "(a)" and a.yaxis.label.get_fontweight() == "bold"
     legenda = a.get_legend()
-    assert [t.get_text() for t in legenda.get_texts()] == ["I_A", "V_A"] and legenda._ncols == 2
+    assert legenda is not None
+    assert [t.get_text() for t in legenda.get_texts()] == ["I_A", "V_A"] and legenda._ncols == 2  # pyright: ignore[reportAttributeAccessIssue]  # sem leitura pública
     assert legenda.get_frame_on()
     assert [t.get_text() for t in b.get_legend().get_texts()] == ["I_A"]  # a V_A escondida no (b)
     assert [t.get_text() for t in a.texts][-2:] == ["Nota: 60 Hz", "pico"]

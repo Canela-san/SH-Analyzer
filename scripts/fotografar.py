@@ -49,6 +49,7 @@ import numpy as np
 
 if TYPE_CHECKING:
     from PySide6.QtWidgets import QWidget
+    from sh_analyzer_gui.modelo.objetos import Vista
 
 FONTES = Path(__file__).resolve().parents[1] / "src"
 ALTURAS = {1280: 800, 1920: 1080}
@@ -232,7 +233,7 @@ class Fotografo:
             if time.monotonic() > prazo:
                 raise TimeoutError(f"as tarefas não terminaram: {[t.nome for t in self.janela.tarefas.ativas]}")
 
-    def _abrir_o_exemplo(self) -> dict[str, object]:
+    def _abrir_o_exemplo(self) -> dict[str, Vista]:
         from sh_analyzer_gui.dados.projeto import TIPOS_DE_VISTA  # existe desde antes do registro (EST-03)
         from sh_analyzer_gui.janela import AREA_FIGURAS
 
@@ -246,12 +247,17 @@ class Fotografo:
         fonte = janela.projeto.fontes[0]
         janela.area.plotar_canal(fonte, self._canal_do_exemplo(fonte))
         tempo = janela.vista_ativa()
+        if tempo is None:
+            raise RuntimeError("a vista de tempo do exemplo não abriu")
         self.assentar()  # a vista de tempo se enquadra antes: o espectro segue a janela dela
         vistas = {"tempo": tempo}
         for tipo in TIPOS_DE_VISTA:
             if tipo != "tempo":
                 janela.area.ativar_vista(tempo)
-                vistas[tipo] = janela.area.abrir_perfis() if tipo == "sonda" else janela.area.abrir_analise(tipo)
+                vista = janela.area.abrir_perfis() if tipo == "sonda" else janela.area.abrir_analise(tipo)
+                if vista is None:
+                    raise RuntimeError(f"a vista {tipo} do exemplo não abriu")
+                vistas[tipo] = vista
                 self.assentar()
         janela.area.ativar_vista(vistas["espectro"])
         janela.mostrar_area(AREA_FIGURAS)
@@ -319,7 +325,7 @@ class FotografoDoReadme(Fotografo):
 
     TAMANHO = TAMANHO_DO_README
 
-    def _abrir_o_exemplo(self) -> dict[str, object]:
+    def _abrir_o_exemplo(self) -> dict[str, Vista]:
         from dataclasses import replace
 
         from sh_analyzer_gui.modelo.comandos import MudarOpcoesDaVista
@@ -348,9 +354,7 @@ class FotografoDoReadme(Fotografo):
 
     def _widget(self, nome: str):
         """O widget da vista ``nome`` (tempo ou espectro) na área da Análise."""
-        from sh_analyzer_gui.modelo.objetos import Vista
-
-        widget = self.janela.area.widget_da_vista(cast(Vista, self.vistas[nome]))
+        widget = self.janela.area.widget_da_vista(self.vistas[nome])
         if widget is None:
             raise RuntimeError(f"a vista {nome} não está na tela")
         return widget
@@ -359,13 +363,12 @@ class FotografoDoReadme(Fotografo):
         from sh_analyzer_gui.app import versao
         from sh_analyzer_gui.areas.analise.vista_tempo import VistaDeTempo
         from sh_analyzer_gui.janela import AREA_ANALISE
-        from sh_analyzer_gui.modelo.objetos import Vista
         from sh_analyzer_gui.tema.aplicar import aparencia
 
         area = self.janela.area
         self.janela.mostrar_area(AREA_ANALISE)
         area.abas.definir_disposicao("empilhadas", [self._widget("tempo"), self._widget("espectro")])
-        area.ativar_vista(cast(Vista, self.vistas["espectro"]))  # o inspetor mostra as opções do espectro
+        area.ativar_vista(self.vistas["espectro"])  # o inspetor mostra as opções do espectro
         tempo = cast(VistaDeTempo, self._widget("tempo"))
         feitas = []
         for tema in ("claro", "escuro"):

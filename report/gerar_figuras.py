@@ -55,6 +55,7 @@ from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import matplotlib
 
@@ -62,6 +63,7 @@ matplotlib.use("Agg")  # só arquivos, nunca janela
 
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
+from matplotlib.figure import Figure  # noqa: E402
 from matplotlib.ticker import (  # noqa: E402
     FixedLocator,
     FuncFormatter,
@@ -76,7 +78,7 @@ from scipy.optimize import curve_fit  # noqa: E402
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "src"))
 
-from supraharmonicos.cabecalho import ler_cabecalho  # noqa: E402
+from supraharmonicos.cabecalho import CabecalhoArquivo, ler_cabecalho  # noqa: E402
 from supraharmonicos.fase_quadrada import fase_do_modelo, h_segunda_ordem  # noqa: E402
 from supraharmonicos.metricas_captura import (  # noqa: E402
     analisar_espectro,
@@ -347,7 +349,7 @@ class Estilo:
 # =====================================================================================================
 @dataclass
 class Resultado:
-    figura: plt.Figure
+    figura: Figure
     macros: dict[str, str] = field(default_factory=dict)  # nome da macro LaTeX -> conteúdo
     comentarios: list[str] = field(default_factory=list)  # vão no topo do .tex (rastreabilidade)
     # Figura de TELA (README), não de documento: vai para este arquivo fixo, fora do --formato/--idioma, e é salva
@@ -622,7 +624,7 @@ def perfil_cadeia_tensao(estilo: Estilo) -> Resultado:
     eixo_res.set_xscale("log")
     eixo_res.set_xlim(xmin, xmax)
     eixo_res.xaxis.set_major_locator(LogLocator(base=10))
-    eixo_res.xaxis.set_minor_locator(LogLocator(base=10, subs=np.arange(2, 10)))
+    eixo_res.xaxis.set_minor_locator(LogLocator(base=10, subs=range(2, 10)))
     eixo_res.xaxis.set_major_formatter(LogFormatterMathtext())
     eixo_res.set_xlabel(estilo.t("frequencia"))
     fig.align_ylabels([eixo, eixo_res])
@@ -744,7 +746,7 @@ def perfil_cadeia_tensao_comparacao(estilo: Estilo) -> Resultado:
     eixo_dif.set_xscale("log")
     eixo_dif.set_xlim(xmin, xmax)
     eixo_dif.xaxis.set_major_locator(LogLocator(base=10))
-    eixo_dif.xaxis.set_minor_locator(LogLocator(base=10, subs=np.arange(2, 10)))
+    eixo_dif.xaxis.set_minor_locator(LogLocator(base=10, subs=range(2, 10)))
     eixo_dif.xaxis.set_major_formatter(LogFormatterMathtext())
     eixo_dif.set_xlabel(estilo.t("frequencia"))
     fig.align_ylabels([eixo, eixo_dif])
@@ -814,14 +816,14 @@ def _cadeia_tensao_fase(caminho: Path = PERFIL_CADEIA_TENSAO_FASE):
 def _freq_menos_3db_modelo(f0: float, q: float, polo: float) -> float:
     from scipy.optimize import brentq
 
-    return float(brentq(lambda x: abs(h_segunda_ordem(x, f0, q, polo)) ** 2 - 0.5, f0 * 1e-3, f0 * 1e3))
+    return float(brentq(lambda x: float(abs(h_segunda_ordem(x, f0, q, polo))) ** 2 - 0.5, f0 * 1e-3, f0 * 1e3))
 
 
 def _eixo_log_frequencia(eixo, estilo: Estilo, xmin: float, xmax: float) -> None:
     eixo.set_xscale("log")
     eixo.set_xlim(xmin, xmax)
     eixo.xaxis.set_major_locator(LogLocator(base=10))
-    eixo.xaxis.set_minor_locator(LogLocator(base=10, subs=np.arange(2, 10)))
+    eixo.xaxis.set_minor_locator(LogLocator(base=10, subs=range(2, 10)))
     eixo.xaxis.set_major_formatter(LogFormatterMathtext())
     eixo.set_xlabel(estilo.t("frequencia"))
 
@@ -1082,10 +1084,18 @@ def _exigir(*caminhos: Path) -> None:
         raise FileNotFoundError("faltam as capturas (defina DADOS ou traga-as): " + ", ".join(str(c) for c in faltam))
 
 
+def _cabecalho(caminho: Path) -> CabecalhoArquivo:
+    """O cabeçalho de uma captura da placa; sem ele, as contas daqui não têm a frequência nem os canais."""
+    cab = ler_cabecalho(caminho)
+    if cab is None:
+        raise SystemExit(f"{caminho}: sem o cabeçalho SHAN")
+    return cab
+
+
 def _canal_do_tom(caminho: Path, max_amostras: int | None = None):
     """(amostras do canal com o tom, em LSB, sem copiar o arquivo; fs do canal; cabeçalho). O tom vai no último
     canal da lista (o canal 1, nas capturas do T7e/T7f)."""
-    cab = ler_cabecalho(caminho)
+    cab = _cabecalho(caminho)
     bruto = np.memmap(caminho, dtype="<u2", mode="r", offset=cab.tamanho_cabecalho)
     nc = cab.num_canais
     sinal = bruto[nc - 1 :: nc] if nc > 1 else bruto
@@ -1126,6 +1136,8 @@ def grade_jitter(estilo: Estilo) -> Resultado:
         sinal, fs, cab = _canal_do_tom(caminho, AMOSTRAS_10S)
         f0 = _freq_do_tom(sinal, fs)
         jitter = estimar_jitter(sinal, fs, f0)
+        if jitter is None:
+            raise SystemExit(f"{caminho}: o tom não é estável o bastante para medir o jitter")
         inclinacao, ruido = ruido_por_inclinacao(sinal, fs, f0)
         s = inclinacao * 1e-9  # LSB/ns
         largo = _ruido_fora_do_tom(sinal, fs, f0)
@@ -1344,7 +1356,7 @@ def grade_bits(estilo: Estilo) -> Resultado:
     with open(resumo, newline="", encoding="utf-8") as arquivo:
         linhas = [li for li in csv.DictReader(arquivo) if li["parte"] == "J"]
     ticks = np.array([int(round(200e6 / int(li["taxa_pedida_hz"]))) for li in linhas])
-    cab = ler_cabecalho(referencia)
+    cab = _cabecalho(referencia)
     codigos = np.memmap(referencia, dtype="<u2", mode="r", offset=cab.tamanho_cabecalho)
     bits = np.unpackbits(np.asarray(codigos[1:]).view(np.uint8)).reshape(-1, 16).sum(axis=1)
     cauda = np.array([(bits >= m).mean() for m in range(18)])  # P(bits 1 >= m), m = 0..17
@@ -1481,7 +1493,10 @@ def _em_dados(caminho: Path) -> Path:
 def _volts_no_pino(caminho: Path, max_amostras: int | None = None):
     """(volts no pino do ADC, sem a média; fs; cabeçalho) de uma captura de 1 canal."""
     sinal, fs, cab = _canal_do_tom(caminho, max_amostras)
-    v = np.asarray(sinal, dtype=np.float64) * (cab.faixa_adc_total_v_por_canal[-1] / 65536)
+    faixa = cab.faixa_adc_total_v_por_canal[-1]
+    if faixa is None:
+        raise SystemExit(f"{caminho}: o cabeçalho não diz a faixa do ADC")
+    v = np.asarray(sinal, dtype=np.float64) * (faixa / 65536)
     return v - v.mean(), fs, cab
 
 
@@ -1802,7 +1817,7 @@ def espectro_supraharmonicos(estilo: Estilo) -> Resultado:
     topo.set_xscale("log")
     topo.set_xlim(20, fb.max())
     topo.xaxis.set_major_locator(LogLocator(base=10))
-    topo.xaxis.set_minor_locator(LogLocator(base=10, subs=np.arange(2, 10)))
+    topo.xaxis.set_minor_locator(LogLocator(base=10, subs=range(2, 10)))
     topo.xaxis.set_major_formatter(LogFormatterMathtext())
     topo.set_xlabel(estilo.t("frequencia"))
     topo.set_ylim(-135, 8)
@@ -1830,7 +1845,7 @@ def espectro_supraharmonicos(estilo: Estilo) -> Resultado:
 
     # de perto, numa FFT da captura inteira (0,03 Hz por bin): S5 (−70 dBc), a AM e a FM, com o esperado em azul
     macros = {}
-    estilo_teoria = dict(
+    estilo_teoria: dict[str, Any] = dict(
         linestyle="none",
         marker="o",
         markersize=estilo.formato.marcador_pt * 1.1,
@@ -1971,7 +1986,7 @@ def _readme_eixo_x(eixo, xmin: float, xmax: float) -> None:
     eixo.set_xlim(xmin, xmax)
     eixo.xaxis.set_major_locator(FixedLocator([10, 100, 1e3, 1e4, 1e5]))
     eixo.xaxis.set_major_formatter(FuncFormatter(_hz))
-    eixo.xaxis.set_minor_locator(LogLocator(base=10, subs=np.arange(2, 10)))
+    eixo.xaxis.set_minor_locator(LogLocator(base=10, subs=range(2, 10)))
     eixo.xaxis.set_minor_formatter(NullFormatter())
     eixo.set_xlabel("Frequência")
 

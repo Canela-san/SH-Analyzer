@@ -50,6 +50,7 @@ def rodar(*argv, raiz=None, pasta=None):
 def agente():
     """O agente como módulo, para as conferências sobre fatos montados à mão."""
     spec = importlib.util.spec_from_file_location("shan_agente", AGENTE)
+    assert spec is not None and spec.loader is not None
     modulo = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(modulo)
     return modulo
@@ -525,7 +526,7 @@ def test_as_capturas_mais_recentes_primeiro(tmp_path):
     assert (sem["capturas"], sem["coletas"], sem["total"]) == (None, None, None)
 
 
-def parada(caminho, *volts, quando=1_794_000_000):
+def parada(caminho, *volts, quando: float = 1_794_000_000):
     """Uma captura v9 com cada canal parado em ``volts`` (o ADC mudo: o código 0, a -FAIXA/2), na hora ``quando``."""
     caminho.parent.mkdir(parents=True, exist_ok=True)
     escrever_bin(
@@ -564,7 +565,8 @@ def test_o_adc_mudo_na_captura_mais_recente(tmp_path):
 
     # Um canal só, no fundo de escala: a entrada saturada (ou o ADC travado), e não mudo.
     escrever_bin(mudo, [np.sin(np.arange(4096) / 10), np.full(4096, FAIXA)], versao=9)
-    os.utime(mudo, (time.time() + 60,) * 2)
+    depois = time.time() + 60
+    os.utime(mudo, (depois, depois))
     _, s = rodar("saude", raiz=raiz, pasta=pasta)
     (adc,) = [c for c in s["conferencias"] if c["codigo"] in ("adc_mudo", "sinal_parado")]
     assert adc["codigo"] == "sinal_parado" and adc["texto"] == (
@@ -574,7 +576,8 @@ def test_o_adc_mudo_na_captura_mais_recente(tmp_path):
 
     # Uma captura boa depois da muda: a placa voltou, e a muda é só uma captura antiga.
     escrever_bin(pasta / "rede_1020.bin", [np.sin(np.arange(4096) / 10)] * 2, versao=9)
-    os.utime(pasta / "rede_1020.bin", (time.time() + 120,) * 2)
+    depois = time.time() + 120
+    os.utime(pasta / "rede_1020.bin", (depois, depois))
     _, s = rodar("saude", raiz=raiz, pasta=pasta)
     assert s["ultima_captura"]["arquivo"] == "rede_1020.bin"
     assert not [c for c in s["conferencias"] if c["codigo"] in ("adc_mudo", "sinal_parado")]

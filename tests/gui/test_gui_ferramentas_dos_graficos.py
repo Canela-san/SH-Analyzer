@@ -71,7 +71,7 @@ def test_os_niveis_da_grade_no_eixo_linear_e_no_log(qapp):
     principal, secundarias = niveis_do_eixo(eixo, 0.0, 10.0, 600)
     assert 0.0 in principal and 10.0 in principal and len(principal) >= 3
     np.testing.assert_allclose(secundarias, [1.0, 3.0, 5.0, 7.0, 9.0])  # as do meio, sem repetir
-    eixo.setLogMode(True)
+    eixo.setLogMode(True)  # pyright: ignore[reportArgumentType]  # o pyqtgraph anota o *args como a tupla inteira
     principal, secundarias = niveis_do_eixo(eixo, 1.0, 3.0, 600)  # de 10 Hz a 1 kHz
     np.testing.assert_allclose(principal, [1.0, 2.0, 3.0])
     np.testing.assert_allclose(secundarias[:8], 1.0 + np.log10(np.arange(2, 10)))  # de 20 a 90 Hz

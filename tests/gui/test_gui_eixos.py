@@ -66,9 +66,9 @@ def test_o_eixo_refaz_os_numeros_sem_mudar_o_prefixo(qapp):
     grafico.resize(300, 400)
     eixo = grafico.getAxis("left")
     eixo.definir_rotulo("tensão", "V")
-    grafico.setYRange(0, 10, padding=0)
+    grafico.getViewBox().setYRange(0, 10, padding=0)
     antes = numeros(grafico, eixo)
-    grafico.setYRange(20, 30, padding=0)  # o mesmo prefixo (V)
+    grafico.getViewBox().setYRange(20, 30, padding=0)  # o mesmo prefixo (V)
     depois = numeros(grafico, eixo)
     assert eixo.rotulo == "tensão (V)" and antes != depois
     assert depois and all(20 <= float(n) <= 30 for n in depois)

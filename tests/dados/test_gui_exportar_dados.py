@@ -13,6 +13,7 @@ import numpy as np
 import pytest
 import scipy.io
 from capturas_sinteticas import escrever_bin
+from hdf5_dos_testes import atributo, dataset
 from sh_analyzer_gui.dados import exportar_dados as ed
 from sh_analyzer_gui.dados import proveniencia as prov
 from sh_analyzer_gui.dados.cadeia import Cadeia, Filtro, RemoverDC
@@ -175,26 +176,30 @@ def test_o_csv_crus(tmp_path, captura):
 
 def test_o_hdf5(tmp_path, captura):
     trecho = ed.recortar(_colunas(captura, True), [(0.0, 0.1)] * 3)
-    atributos, bruto = api.cabecalho_para_hdf5(captura)
+    para_hdf5 = api.cabecalho_para_hdf5(captura)
+    assert para_hdf5 is not None
+    atributos, bruto = para_hdf5
     destino = _exportar(
         tmp_path, trecho, OpcoesDosDados("hdf5"), captura, linhas_por_bloco=7_000, captura=(atributos, bruto)
     )
     with h5py.File(destino) as f5:
-        np.testing.assert_array_equal(f5["valores"][:], _esperado(trecho))
-        assert list(f5.attrs["nomes"]) == ["V_A", "I_A", "V_A filtrada"] and f5.attrs["taxa_hz"] == trecho.taxa_hz
-        assert f5["captura"].attrs["cabecalho_versao"] == 9 and bytes(f5["captura/cabecalho_bruto"][:]) == bruto
+        np.testing.assert_array_equal(dataset(f5, "valores")[:], _esperado(trecho))
+        assert list(atributo(f5, "nomes")) == ["V_A", "I_A", "V_A filtrada"] and f5.attrs["taxa_hz"] == trecho.taxa_hz
+        assert (
+            f5["captura"].attrs["cabecalho_versao"] == 9 and bytes(dataset(f5, "captura/cabecalho_bruto")[:]) == bruto
+        )
         assert f5["captura"].attrs["arquivo_origem"] == "rede.bin"
-        assert json.loads(f5.attrs["transformacoes_por_coluna"])[2] == [{"tipo": "media", "n": 5}]
-        assert json.loads(f5.attrs["proveniencia"])["dados"]["linhas"] == trecho.n
+        assert json.loads(atributo(f5, "transformacoes_por_coluna"))[2] == [{"tipo": "media", "n": 5}]
+        assert json.loads(atributo(f5, "proveniencia"))["dados"]["linhas"] == trecho.n
 
 
 def test_o_hdf5_crus_no_tipo_da_captura(tmp_path, captura):
     trecho = ed.recortar(_colunas(captura))
     with h5py.File(_exportar(tmp_path, trecho, OpcoesDosDados("hdf5", crus=True), captura)) as f5:
-        codigos = f5["amostras"][:]
+        codigos = dataset(f5, "amostras")[:]
         assert codigos.dtype == captura.canais[0].amostras.dtype
         np.testing.assert_array_equal(
-            codigos * f5.attrs["escala_por_coluna"] + f5.attrs["deslocamento_por_coluna"], _esperado(trecho)
+            codigos * atributo(f5, "escala_por_coluna") + atributo(f5, "deslocamento_por_coluna"), _esperado(trecho)
         )
 
 
@@ -291,10 +296,10 @@ def test_o_mat_v73_acima_do_limite(tmp_path, captura, monkeypatch):
     assert cabecalho[124:128] == b"\x00\x02IM"
     with h5py.File(destino) as f5:
         assert f5.userblock_size == 512
-        valores = f5["valores"]
+        valores = dataset(f5, "valores")
         assert valores.attrs["MATLAB_class"] == b"double" and valores.shape == (3, trecho.n)
         np.testing.assert_array_equal(valores[:].T, _esperado(trecho))
-        nomes = f5["nomes"]
+        nomes = dataset(f5, "nomes")
         assert nomes.attrs["MATLAB_class"] == b"char" and nomes.attrs["MATLAB_int_decode"] == 2
         assert ["".join(map(chr, linha)).rstrip() for linha in nomes[:].T] == ["V_A", "I_A", "V_A filtrada"]
 

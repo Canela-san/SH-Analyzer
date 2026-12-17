@@ -15,6 +15,7 @@ pytest.importorskip("pytestqt")
 import scipy.io  # noqa: E402
 from capturas_sinteticas import escrever_bin  # noqa: E402
 from dialogos_falsos import DialogosFalsos  # noqa: E402
+from hdf5_dos_testes import atributo, dataset  # noqa: E402
 from PySide6.QtCore import Qt  # noqa: E402
 from sh_analyzer_gui.app import criar_aplicacao  # noqa: E402
 from sh_analyzer_gui.areas.analise.exportar_dados import PedidoDeDados  # noqa: E402
@@ -95,8 +96,8 @@ def test_exportar_os_dados_pela_janela(janela, qtbot, tmp_path):
     assert h5 == tmp_path / "saida" / "rede.h5" and area.dialogo_de_dados is None
     canais = [fonte.canal(1), fonte.canal(3)]
     with h5py.File(h5) as f5:
-        np.testing.assert_array_equal(f5["valores"][:], np.column_stack([_em_unidades(c) for c in canais]))
-        assert list(f5.attrs["nomes"]) == [t.receita.nome for t in vista.tracos]
+        np.testing.assert_array_equal(dataset(f5, "valores")[:], np.column_stack([_em_unidades(c) for c in canais]))
+        assert list(atributo(f5, "nomes")) == [t.receita.nome for t in vista.tracos]
         assert f5["captura"].attrs["cabecalho_versao"] == 9
     p = json.loads((tmp_path / "saida" / "rede.proveniencia.json").read_text(encoding="utf-8"))
     assert p["dados"]["regiao"] == "captura inteira" and p["dados"]["linhas"] == N
@@ -106,6 +107,7 @@ def test_exportar_os_dados_pela_janela(janela, qtbot, tmp_path):
     # 3. O diálogo lembra; a janela visível em CSV, com o tempo de cada linha.
     qtbot.mouseClick(janela.botao_exportar_dados, Qt.MouseButton.LeftButton)
     dialogo = area.dialogo_de_dados
+    assert dialogo is not None
     assert (dialogo.formato.escolhida, dialogo.regiao.escolhida) == (1, 2)
     dialogo.formato.botao(0).click()
     dialogo.regiao.botao(0).click()

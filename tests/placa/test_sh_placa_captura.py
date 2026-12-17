@@ -10,6 +10,7 @@ import contextlib
 import os
 import shutil
 import signal
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 import numpy as np
@@ -18,6 +19,7 @@ import pytest
 asyncssh = pytest.importorskip("asyncssh")
 pru_falsa = pytest.importorskip("pru_falsa")
 
+from capturas_sinteticas import cabecalho_de  # noqa: E402
 from servidor_ssh import ServidorSSH  # noqa: E402
 from sh_placa import captura as cap  # noqa: E402
 from sh_placa.captura import (  # noqa: E402
@@ -136,7 +138,7 @@ def test_a_captura_inteira_chega_como_o_arquivo_do_cartao(tmp_path, ler_adc):
     assert (r.codigo, r.motivo, r.falha, r.caiu, r.blocos, r.parada_pedida) == (0, "ok", "", False, 3, False)
     assert r.fechamento.crc_confere is True and r.bytes_recebidos == 2 * T + 3 * BLOCO
     assert r.arquivo.stat().st_size == T + 3 * BLOCO and not caminho_parcial(r.arquivo).exists()
-    c = cab.ler_cabecalho(r.arquivo)
+    c = cabecalho_de(r.arquivo)
     assert c.crc32_valido and c.blocos_gravados == 3 and c.titulo == "pelo SSH" and not c.fim_pelo_computador
     assert cab.conferir_crc_das_amostras(r.arquivo, c) is True
     conferir_blocos(r.arquivo, 3)
@@ -178,6 +180,7 @@ def test_parar_com_os_blocos_contados_e_o_codigo_5(tmp_path, ler_adc):
     r, _, _ = b.capturar(
         ["400000", "1", "--blocos", "50"], ao_progresso=lambda captura, p: p.blocos >= 1 and captura.parar()
     )
+    assert not isinstance(r, Exception), r
     assert (r.codigo, r.motivo, r.caiu) == (5, "interrompida", False) and 1 <= r.blocos < 50
 
 
@@ -201,7 +204,7 @@ def test_a_queda_da_conexao_fecha_o_que_chegou(tmp_path, ler_adc):
     assert isinstance(r, cap.CapturaRecebida), r
     assert (r.codigo, r.motivo, r.caiu) == (None, "conexao_caiu", True) and "caiu" in r.falha
     assert r.blocos >= 2 and not caminho_parcial(r.arquivo).exists()
-    c = cab.ler_cabecalho(r.arquivo)
+    c = cabecalho_de(r.arquivo)
     assert c.crc32_valido and c.fim_pelo_computador and c.blocos_gravados == r.blocos
     assert cab.conferir_crc_das_amostras(r.arquivo, c) is True
     conferir_blocos(r.arquivo, r.blocos)
@@ -222,7 +225,7 @@ def test_o_disco_daqui_que_falha_para_a_captura_e_fecha_o_que_foi_gravado(tmp_pa
     assert isinstance(r, cap.CapturaRecebida), r
     assert (r.motivo, r.caiu, r.codigo) == ("gravacao_no_computador", True, None)
     assert "No space left on device" in r.falha and r.blocos == 2
-    assert cab.conferir_crc_das_amostras(r.arquivo, cab.ler_cabecalho(r.arquivo)) is True
+    assert cab.conferir_crc_das_amostras(r.arquivo, cabecalho_de(r.arquivo)) is True
 
 
 # --- O que impede a captura de começar ---------------------------------------------------------------------------------
@@ -307,7 +310,7 @@ def test_parar_na_fila_sai_sem_tocar_na_placa(tmp_path, ler_adc):
     finally:
         trava.soltar()
     assert any(p.na_fila for p in progressos)
-    assert getattr(r, "codigo", None) == 5, r
+    assert isinstance(r, ErroDaCaptura) and r.codigo == 5, r
     assert "na fila" in " ".join(r.texto)
     assert b.placa_falsa.remoteproc.read_text().strip() == "offline"
 
@@ -405,7 +408,7 @@ def test_o_conferir_antes_mede_1_s_do_pedido_e_apaga_o_arquivo(tmp_path, ler_adc
 # --- No cartão (a F4.4) ------------------------------------------------------------------------------------------------
 
 
-def no_cartao(b: Bancada, cenario, *, com_pru=True):
+def no_cartao[T](b: Bancada, cenario: Callable[[], Awaitable[T]], *, com_pru: bool = True) -> T:
     """Roda ``cenario()`` com o servidor e a PRU falsa de pé; no fim, nenhum ler_adc lançado por ele fica rodando."""
 
     async def tudo():
@@ -451,7 +454,7 @@ def test_no_cartao_a_captura_fica_na_placa_e_o_progresso_vem_pelo_tail(tmp_path,
     arquivo = b.servidor.home / "firmware" / "no_cartao.bin"
     assert (gravada.codigo, gravada.motivo, gravada.blocos, gravada.parada_pedida) == (0, "ok", 3, False)
     assert gravada.gravou and gravada.integridade == (0, 0, 0) and gravada.nome == "no_cartao.bin"
-    c = cab.ler_cabecalho(arquivo)
+    c = cabecalho_de(arquivo)
     assert c.crc32_valido and c.blocos_gravados == 3 and c.titulo == "no cartão"
     assert gravada.fim["crc32_amostras"] == c.crc32_amostras and cab.conferir_crc_das_amostras(arquivo, c) is True
     conferir_blocos(arquivo, 3)
@@ -489,7 +492,7 @@ def test_no_cartao_parar_e_o_kill_no_pid(tmp_path, ler_adc):
     gravada = no_cartao(b, cenario)
     assert (gravada.codigo, gravada.motivo, gravada.parada_pedida) == (0, "ok", True) and gravada.blocos >= 2
     arquivo = b.servidor.home / "firmware" / "ate_parar.bin"
-    c = cab.ler_cabecalho(arquivo)
+    c = cabecalho_de(arquivo)
     assert c.crc32_valido and c.blocos_gravados == gravada.blocos and not c.fim_pelo_computador
     conferir_blocos(arquivo, gravada.blocos)
     assert any(r.startswith("kill -INT ") for r in b.servidor.comandos_de_root)
@@ -545,6 +548,7 @@ def test_no_cartao_o_pedido_que_o_ler_adc_recusa_e_o_nome_que_existe(tmp_path, l
                 await CapturaNoCartao(c, "existe.bin").iniciar(["400000", "1"], SENHA_DO_SUDO)
             except ErroDaCaptura as e:
                 return erro, terminadas, e
+            raise AssertionError("a captura em cima do arquivo que existe não foi recusada")
 
     erro, terminadas, existe = no_cartao(b, cenario, com_pru=False)
     assert erro.codigo == 2 and "canal" in str(erro).lower() and erro.texto
@@ -570,6 +574,7 @@ def test_no_cartao_a_senha_errada_e_o_firmware_antigo(tmp_path, ler_adc):
                 await CapturaNoCartao(c, "x.bin").iniciar(["400000", "1"], SENHA_DO_SUDO)
             except FirmwareSemSaidaContinua as e:
                 return senha, e
+            raise AssertionError("o ler_adc sem a saída contínua não foi recusado")
 
     senha, antigo = no_cartao(b, cenario, com_pru=False)
     assert senha.senha_recusada and b.servidor.comandos_de_root == []

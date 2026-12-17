@@ -344,6 +344,12 @@ def test_o_comando_do_agente_pelo_stdin():
         async def executar(self, *a, **k):
             raise AssertionError
 
+        def canal(self, *a, **k):
+            raise AssertionError
+
+        def concluir(self, *a, **k):
+            raise AssertionError
+
     assert TransporteSSH(Nada()).comando(["estado"]) == 'SHAN_PASTA="$HOME"/firmware python3 - estado'
     assert (
         TransporteSSH(Nada(), "~/meu firmware").comando(["x y"])
@@ -353,7 +359,7 @@ def test_o_comando_do_agente_pelo_stdin():
 
 
 class CofreNaMemoria(keyring.backend.KeyringBackend):
-    priority = 1
+    priority = 1  # pyright: ignore[reportAssignmentType]  # como o keyring ensina (a classe base a calcula)
 
     def __init__(self):
         super().__init__()

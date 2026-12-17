@@ -25,6 +25,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 from compilar_ler_adc import FIRMWARE, SANITIZERS, compilar
@@ -185,7 +186,7 @@ class PruFalsa(threading.Thread):
         # com a máquina ocupada), e o 'ler_adc verificar' reinicia a PRU logo depois de copiar o 1º bloco de uma taxa,
         # enquanto ela enche o 2º. Gerado aqui, o reinício só era visto no fim, e o ARM desistia da PRU depois de 500
         # ms sem o aviso de pronta. O numpy solta o GIL nas contas, então esta thread responde na hora.
-        resultado: dict[str, object] = {}
+        resultado: dict[str, Any] = {}
 
         def gerar() -> None:
             try:

@@ -152,6 +152,8 @@ class ServidorSSH(ServidorDoSimulador):
 class _Servidor(_LadoDoServidor):
     """O lado do servidor do simulador, anotando as tentativas de autenticação e com o salto, se o teste quer."""
 
+    dono: ServidorSSH
+
     def begin_auth(self, username: str) -> bool:
         self.dono.autenticacoes.append(("inicio", username))
         return super().begin_auth(username)

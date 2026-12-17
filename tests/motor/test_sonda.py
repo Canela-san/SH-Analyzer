@@ -50,7 +50,7 @@ class TestCarregarPerfil:
         grade = f[: 3 * 1000].reshape(3, 1000)
         assert perfil.ganho_em(grade).shape == (3, 1000)
         np.testing.assert_array_equal(perfil.ganho_em(grade), inteira[:3000].reshape(3, 1000))
-        assert perfil.ganho_em(np.float64(1000.0)).shape == ()
+        assert perfil.ganho_em(np.float64(1000.0)).shape == ()  # pyright: ignore[reportArgumentType]  # o escalar também vale
 
     def test_interpolacao_entre_pontos_fica_dentro_de_0_2_por_cento(self, tmp_path):
         perfil = carregar_perfil_sonda(escrever_perfil(tmp_path / "ok.json"))
@@ -208,7 +208,8 @@ class TestCorrecaoEmFrequencia:
     def sinal_e_verdade(self, tons):
         t = np.arange(int(self.FS * 1.0)) / self.FS
         rng = np.random.default_rng(0)
-        medido = sum(a * planta_h(f) * np.sin(2 * np.pi * f * t + rng.uniform(0, 6)) for f, a in tons)
+        tons_medidos = (a * planta_h(f) * np.sin(2 * np.pi * f * t + rng.uniform(0, 6)) for f, a in tons)
+        medido = sum(tons_medidos, np.zeros_like(t))
         return medido
 
     def test_restaura_a_amplitude_de_cada_tom(self, tmp_path):

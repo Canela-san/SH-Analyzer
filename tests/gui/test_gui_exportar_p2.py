@@ -2,6 +2,7 @@
 formatos de uma vez, o modelo do nome do arquivo e "Exportar todas" as figuras do projeto numa pasta. Sem tela."""
 
 import datetime
+from pathlib import Path
 
 import pytest
 
@@ -38,7 +39,7 @@ def test_os_perfis_o_modelo_do_nome_e_o_plano():
             perfis.nome_pelo_modelo(ruim, figura, pdf)
     outra = Figura("g", "Tensão: rede/casa", "ieee_1", paineis=(Painel("p"),))  # o mesmo nome
     plano = perfis.plano_da_exportacao(
-        [(figura, pdf), (outra, pdf), (figura, OpcoesDeExportacao("png"))], "/tmp/saida", "{figura}", agora=AGORA
+        [(figura, pdf), (outra, pdf), (figura, OpcoesDeExportacao("png"))], Path("/tmp/saida"), "{figura}", agora=AGORA
     )
     assert [c.name for _f, _o, c in plano] == [
         "Tensão_ rede_casa.pdf",

@@ -90,8 +90,8 @@ def test_os_avisos_de_foco_do_wayland_sao_silenciados(qapp):
 
     modulo.silenciar_avisos_do_qt()
     try:
-        assert not QLoggingCategory("qt.qpa.wayland.textinput").isWarningEnabled()
-        assert QLoggingCategory("qt.qpa.wayland").isWarningEnabled()
+        assert not QLoggingCategory("qt.qpa.wayland.textinput").isWarningEnabled()  # pyright: ignore[reportArgumentType]  # o PySide6 só aceita str (o stub diz bytes)
+        assert QLoggingCategory("qt.qpa.wayland").isWarningEnabled()  # pyright: ignore[reportArgumentType]  # idem
     finally:
         QLoggingCategory.setFilterRules("")
 

@@ -10,6 +10,7 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("pytestqt")
 
+from matplotlib.text import Annotation  # noqa: E402
 from PySide6.QtGui import QGuiApplication  # noqa: E402
 from sh_analyzer_gui.areas.analise import carimbos  # noqa: E402
 from sh_analyzer_gui.areas.analise.anotacoes import FORMATO_DA_COPIA  # noqa: E402
@@ -67,6 +68,7 @@ def test_a_medida_na_figura_e_a_da_serie_que_o_painel_desenha():
     esperado = float(np.sqrt(np.mean((dados.canais[1][:40_001] * 1e-5) ** 2)))
     assert f"RMS = {anot.formatar(esperado, 'A')}" in textos
     linha = next(t for t in corrente.texts if t.get_text() == "")
+    assert isinstance(linha, Annotation)
     assert linha.arrowprops["arrowstyle"] == "<|-|>"  # desenhada como a cota
 
 
@@ -119,7 +121,8 @@ def test_os_carimbos_salvam_o_estilo_e_o_aplicam(vista_aberta, qtbot):  # noqa: 
     controle.aplicar_estilo(cor="#ef4444", espessura=3.0, negrito=True)
     controle.pedir_texto = lambda *_: "Destaque"
     assert w.barra_de_anotacao.salvar_carimbo() == "Destaque"
-    assert carimbos.carimbos() == [("Destaque", {**carimbos._valido(controle.estilo_mostrado())})]
+    valido = carimbos._valido(controle.estilo_mostrado())
+    assert valido is not None and carimbos.carimbos() == [("Destaque", {**valido})]
     carimbos.salvar("Destaque", {**controle.estilo_mostrado(), "cor": "#22c55e"})  # o mesmo nome: troca
     assert [n for n, _e in carimbos.carimbos()] == ["Destaque"]
     with pytest.raises(ValueError):

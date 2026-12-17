@@ -19,6 +19,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 TAXA_TOTAL_HZ = 400_000
 DURACAO_DA_CAPTURA_S = 60.0
@@ -117,7 +118,7 @@ def piramide(pasta: Path) -> dict[str, float]:
     from supraharmonicos import api
 
     captura = api.abrir_captura(_captura(pasta))
-    opcoes = {"threads": pir.threads_da_construcao()} if hasattr(pir, "threads_da_construcao") else {}
+    opcoes: dict[str, Any] = {"threads": pir.threads_da_construcao()} if hasattr(pir, "threads_da_construcao") else {}
     s, _ = cronometrar("piramide", lambda: pir.construir(captura.amostras, len(captura.canais), **opcoes))
     return {"s": s, "amostras_s": captura.amostras.size / s}
 
@@ -269,12 +270,13 @@ def criar_janela(_pasta: Path) -> dict[str, float]:
 
 
 def montar_areas(_pasta: Path) -> dict[str, float]:
+    from PySide6.QtCore import QObject
     from sh_analyzer_gui.janela import JanelaPrincipal
 
     app = _app()
     janela = JanelaPrincipal()
     s, _ = cronometrar("montar_areas", janela.montar_antes_de_abrir)
-    widgets = len(janela.findChildren(object))
+    widgets = len(janela.findChildren(QObject))
     _fechar(app, janela)
     return {"s": s, "widgets": widgets}
 
@@ -367,7 +369,9 @@ def trocar_area(_pasta: Path) -> dict[str, float]:
 
     def trocar(area: int) -> None:
         janela.mostrar_area(area)
-        janela.paginas.currentWidget().repaint()  # o primeiro quadro da página nova (ou da imagem por cima)
+        pagina = janela.paginas.currentWidget()
+        assert pagina is not None
+        pagina.repaint()  # o primeiro quadro da página nova (ou da imagem por cima)
 
     try:
         movimento.desligado = True

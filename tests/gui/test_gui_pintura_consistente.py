@@ -278,7 +278,7 @@ def test_a_comparacao_pega_a_tela_velha(qapp, qtbot):
     qtbot.waitExposed(grafico)
     item = Quadrado()
     grafico.addItem(item)
-    grafico.setRange(xRange=(-1, 2), yRange=(-1, 2), padding=0)
+    grafico.getViewBox().setRange(xRange=(-1, 2), yRange=(-1, 2), padding=0)
     qtbot.wait(50)
     assert diferenca(grafico) <= LIMITE
     item.cor = QColor("#000000")  # sem update()

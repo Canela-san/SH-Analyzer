@@ -56,14 +56,14 @@ def test_zoom_com_todas_as_amostras_so_poe_marcadores(senoide):
     fig, ax = plt.subplots()
     linha = desenhar_forma_de_onda(ax, senoide, FS, 1000.0, color="tab:green")
     try:
-        assert len(linha.get_ydata()) == len(senoide)
+        assert np.size(linha.get_ydata()) == len(senoide)
         ax.set_xlim(1000 / FS * 1000, 1040 / FS * 1000)  # o zoom num trecho de 4 ciclos
-        assert len(linha.get_ydata()) == len(senoide)  # os dados da linha não mudam
+        assert np.size(linha.get_ydata()) == len(senoide)  # os dados da linha não mudam
         i0, i1 = trecho_visivel(len(senoide), FS, 1000.0, *ax.get_xlim())
         assert i0 == 999 and 1041 <= i1 <= 1043  # o trecho, com 1 amostra de margem
         np.testing.assert_array_equal(_marcas(ax).get_ydata(), senoide[i0:i1])
         ax.set_xlim(0, len(senoide) / FS * 1000)
-        assert len(_marcas(ax).get_ydata()) == 0  # muitas amostras: sem marcadores
+        assert np.size(_marcas(ax).get_ydata()) == 0  # muitas amostras: sem marcadores
     finally:
         plt.close(fig)
 
@@ -72,17 +72,17 @@ def test_zoom_na_envoltoria_mostra_as_amostras_de_verdade(senoide):
     fig, ax = plt.subplots()
     linha = desenhar_forma_de_onda(ax, senoide, FS, 1000.0, MAX_PONTOS_TEMPO, color="tab:green")
     try:
-        assert len(linha.get_ydata()) <= MAX_PONTOS_TEMPO + 2
+        assert np.size(linha.get_ydata()) <= MAX_PONTOS_TEMPO + 2
         ax.set_xlim(1000 / FS * 1000, 1040 / FS * 1000)
         i0, i1 = trecho_visivel(len(senoide), FS, 1000.0, *ax.get_xlim())
         np.testing.assert_array_equal(linha.get_ydata(), senoide[i0:i1])
-        np.testing.assert_allclose(linha.get_xdata(), np.arange(i0, i1) / FS * 1000)
+        np.testing.assert_allclose(np.asarray(linha.get_xdata()), np.arange(i0, i1) / FS * 1000)
         assert np.min(np.abs(linha.get_ydata())) < 0.05  # há amostras perto de zero: a senoide
         ax.set_xlim(0, (MAX_PONTOS_TEMPO + 5000) / FS * 1000)  # mais que max_pontos: envoltória
-        assert len(linha.get_ydata()) <= MAX_PONTOS_TEMPO + 2
-        assert len(_marcas(ax).get_ydata()) == 0
+        assert np.size(linha.get_ydata()) <= MAX_PONTOS_TEMPO + 2
+        assert np.size(_marcas(ax).get_ydata()) == 0
         ax.set_xlim(0, (MAX_PONTOS_COM_MARCADOR + 100) / FS * 1000)  # amostras, ainda sem marcador
-        assert MAX_PONTOS_COM_MARCADOR + 100 < len(linha.get_ydata()) <= MAX_PONTOS_COM_MARCADOR + 103
-        assert len(_marcas(ax).get_ydata()) == 0
+        assert MAX_PONTOS_COM_MARCADOR + 100 < np.size(linha.get_ydata()) <= MAX_PONTOS_COM_MARCADOR + 103
+        assert np.size(_marcas(ax).get_ydata()) == 0
     finally:
         plt.close(fig)

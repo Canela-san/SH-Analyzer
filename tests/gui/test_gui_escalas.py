@@ -12,6 +12,7 @@ pytest.importorskip("pytestqt")
 
 from capturas_sinteticas import escrever_bin  # noqa: E402
 from dialogos_falsos import DialogosFalsos  # noqa: E402
+from pyqtgraph import Point  # noqa: E402
 from PySide6.QtCore import QPoint, QPointF, Qt  # noqa: E402
 from PySide6.QtGui import QWheelEvent  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
@@ -131,7 +132,7 @@ def test_a_escala_tem_os_dois_eixos():
     ponto = e.transformacao().map(QPointF(4.0, 1.0))  # o item desenhado: x = 0,5·t + 2, y = 3·v − 1
     assert (ponto.x(), ponto.y()) == pytest.approx((4.0, 2.0)) and not e.comum
     # Um eixo sem fator (None) fica como está: o zoom só do Y não mexe no tempo, e o pan só do tempo não mexe no Y.
-    so_y = e.ampliada(None, 0.5, QPointF(0.0, 0.0))
+    so_y = e.ampliada(None, 0.5, Point(0.0, 0.0))
     assert so_y.x == e.x and so_y.y.k == pytest.approx(6.0)
     so_x = e.deslocada(1.0, None)
     assert so_x.y == e.y and so_x.x.c == pytest.approx(1.0)

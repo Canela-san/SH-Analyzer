@@ -10,10 +10,11 @@ import logging
 import subprocess
 import zlib
 from dataclasses import asdict
+from typing import Any
 
 import numpy as np
 import pytest
-from capturas_sinteticas import escrever_bin, montar_cabecalho
+from capturas_sinteticas import cabecalho_de, escrever_bin, montar_cabecalho
 from supraharmonicos import cabecalho as cab
 from supraharmonicos.erros import ErroSHAN
 from supraharmonicos.saida_continua import Acompanhamento, CapturaVazia, fechar
@@ -39,7 +40,7 @@ def cabecalhos(codigos: np.ndarray, blocos: int, **kw) -> tuple[bytes, bytes]:
     manda: o provisório com o fim zerado, o final com o que o ``ler_adc`` mede em todas as amostras."""
     k = len(CANAIS)
     extensao = kw.pop("extensao", {})
-    comuns = dict(versao=9, amostras_por_buffer=POR_BLOCO, **kw)
+    comuns: dict[str, Any] = dict(versao=9, amostras_por_buffer=POR_BLOCO, **kw)
     provisorio = montar_cabecalho(
         POR_BLOCO,
         CANAIS,
@@ -202,7 +203,7 @@ def test_a_queda_no_meio_de_um_bloco_fecha_com_os_blocos_inteiros(tmp_path):
     dois = codigos[: 2 * POR_BLOCO]
     assert p.stat().st_size == T + dois.nbytes
     assert (f.pelo_computador, f.bytes_descartados, f.crc_confere, f.blocos) == (True, 1234, None, 2)
-    c = cab.ler_cabecalho(p)
+    c = cabecalho_de(p)
     assert c == f.cabecalho and c.crc32_valido and c.fim_pelo_computador is True
     assert (c.blocos_gravados, c.total_amostras_gravadas) == (2, 2 * POR_BLOCO)
     assert c.crc32_amostras == zlib.crc32(dois.tobytes()) and cab.conferir_crc_das_amostras(p, c) is True
@@ -237,7 +238,9 @@ def test_a_queda_no_meio_de_um_bloco_fecha_com_os_blocos_inteiros(tmp_path):
         "folga_minima_ciclos",
         *esperado(dois),
     }
-    antes = asdict(cab.interpretar_cabecalho(provisorio, "provisorio"))
+    lido = cab.interpretar_cabecalho(provisorio, "provisorio")
+    assert lido is not None
+    antes = asdict(lido)
     assert {k: v for k, v in asdict(c).items() if k in intocados} == {k: antes[k] for k in intocados}
     assert c.id_captura == ID
 
@@ -384,7 +387,7 @@ def test_a_queda_fechada_aqui_da_o_que_o_ler_adc_gravaria_no_cartao(ler_adc, tmp
     aqui; e a mesma captura de 2 blocos no cartão. As amostras, o CRC delas, o sinal de cada canal (com 3 e 7 canais,
     cada bloco começa num canal), os contadores e a configuração são os mesmos; muda o que muda de uma captura para
     outra, o disco (que o fluxo não tem) e a marca do fim."""
-    pru = dict(atrasadas_por_bloco=5, preambulo_por_bloco=1)
+    pru: dict[str, Any] = dict(atrasadas_por_bloco=5, preambulo_por_bloco=1)
     fluxo, stderr = rodar(ler_adc, tmp_path / "a", 400_000, canais, "--blocos", 3, **pru)
     tamanho_do_bloco = 2 * pru_falsa.AMOSTRAS_POR_BLOCO
     p = tmp_path / "caiu.bin"
@@ -400,7 +403,7 @@ def test_a_queda_fechada_aqui_da_o_que_o_ler_adc_gravaria_no_cartao(ler_adc, tmp
     cartao = tmp_path / "b" / "cartao.bin"
     rodar(ler_adc, tmp_path / "b", 400_000, canais, "--blocos", 2, saida=cartao, **pru)
     assert p.read_bytes()[T:] == cartao.read_bytes()[T:]
-    aqui, la = asdict(cab.ler_cabecalho(p)), asdict(cab.ler_cabecalho(cartao))
+    aqui, la = asdict(cabecalho_de(p)), asdict(cabecalho_de(cartao))
     assert aqui["crc32_valido"] and aqui["fim_pelo_computador"] and not la["fim_pelo_computador"]
     muda = {
         "timestamp_unix",

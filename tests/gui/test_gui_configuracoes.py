@@ -101,17 +101,19 @@ def test_a_densidade_compacta(app):
     """GE-05: a compacta tira metade do espaço de cima e de baixo dos controles, na hora, e fica gravada."""
     from PySide6.QtWidgets import QApplication
 
+    instancia = QApplication.instance()
+    assert isinstance(instancia, QApplication)
     try:
         preferencias.mudar_densidade("compacta")
         assert aparencia().densidade == "compacta" and preferencias.densidade_salva() == "compacta"
-        assert "QTabBar::tab { background: transparent; color:" in QApplication.instance().styleSheet()
-        assert "padding: 3px 12px" in QApplication.instance().styleSheet()  # as abas: 6px 12px antes
+        assert "QTabBar::tab { background: transparent; color:" in instancia.styleSheet()
+        assert "padding: 3px 12px" in instancia.styleSheet()  # as abas: 6px 12px antes
         assert aplicar.compactar("padding: 4px;") == "padding: 2px 4px;"
         with pytest.raises(ValueError):
             preferencias.mudar_densidade("apertada")
     finally:
         preferencias.mudar_densidade("confortavel")
-    assert "padding: 6px 12px" in QApplication.instance().styleSheet()
+    assert "padding: 6px 12px" in instancia.styleSheet()
 
 
 def test_o_movimento_segue_o_sistema_ou_a_escolha(app, monkeypatch):

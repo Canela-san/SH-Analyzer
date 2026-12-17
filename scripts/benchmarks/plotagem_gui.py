@@ -254,7 +254,7 @@ def parte_colunas(app, x, niveis):
 
 def main(argv=None):
     partes = ("piramide", "matplotlib", "pyqtgraph", "banda", "espessura", "colunas")
-    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    p = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     p.add_argument("partes", nargs="*", choices=partes, help="o que medir (padrão: tudo)")
     p.add_argument(
         "--lento", action="store_true", help="inclui a linha de 1,5 px com antialiasing na banda cheia (~100 s)"

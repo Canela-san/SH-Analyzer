@@ -22,6 +22,12 @@ from sh_placa.destino import Destino  # noqa: E402
 ESPERA_MS = 15_000
 
 
+class SaudeComAsEntradas(SaudeDaPlaca):
+    """A saúde com as entradas de atividade que ela avisou."""
+
+    entradas: list
+
+
 @pytest.fixture
 def placas(tmp_path):
     p = Placas(tmp_path)
@@ -41,7 +47,7 @@ def criar(qapp, config_limpa, tmp_path):
             pasta=tmp_path / "aplicativo",
             cofre=cofre if cofre is not None else CofreFalso(),
         )
-        saude = SaudeDaPlaca(conexao)
+        saude = SaudeComAsEntradas(conexao)
         saude.entradas = []
         saude.atividade.connect(saude.entradas.append)
         criadas.append((conexao, servico))

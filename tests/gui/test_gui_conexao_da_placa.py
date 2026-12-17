@@ -29,13 +29,19 @@ def placas(tmp_path):
     p.fechar()
 
 
+class ConexaoComOsEstados(ConexaoDaPlaca):
+    """A conexão com os estados por que ela passou."""
+
+    estados: list[str]
+
+
 @pytest.fixture
 def criar(qapp, config_limpa, tmp_path):
     criadas = []
 
     def _criar(*fontes, cofre=None):
         servico = ServicoDaPlaca()
-        conexao = ConexaoDaPlaca(
+        conexao = ConexaoComOsEstados(
             servico,
             descoberta=Descoberta([*fontes, FonteSimulador()]),
             pasta=tmp_path / "aplicativo",
@@ -173,6 +179,7 @@ def test_com_a_senha_do_cofre_a_chave_e_instalada_e_o_aviso_nao_volta(qtbot, pla
     conexao.desconectar()
     conexao.conectar(destino=destino)
     esperar(qtbot, conexao, "conectada")
+    assert conexao.primeira_conexao is not None
     assert conexao.autenticada_com == "senha" and conexao.primeira_conexao.chave_instalada is True
 
 

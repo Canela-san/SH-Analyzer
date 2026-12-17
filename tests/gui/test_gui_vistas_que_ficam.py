@@ -3,6 +3,7 @@ método, o trecho), o Alt + roda dá zoom nos dois eixos, clicar perto da linha 
 espectro), o Ctrl+W fecha a vista, e a janela, os ciclos e o preset da IEC 61000-4-7 no inspetor. Sem tela."""
 
 import math
+from typing import Any
 
 import numpy as np
 import pytest
@@ -279,6 +280,7 @@ def test_as_opcoes_novas_vao_e_voltam_do_projeto():
     assert esp.OpcoesDoEspectro.de_dict(o.para_dict()) == o
     assert esp.OpcoesDoEspectro.de_dict({"metodo": "fft"}).ciclos is None  # um projeto de antes
     assert o.parametros.n_ciclos == 12 and o.com(metodo="welch").parametros.n_ciclos is None
+    ruim: dict[str, Any]
     for ruim in ({"janela": "triangular"}, {"ciclos": 0}, {"ciclos": 2.5}):
         with pytest.raises(esp.OpcoesInvalidas):
             esp.OpcoesDoEspectro(**ruim)

@@ -20,7 +20,16 @@ from test_gui_simulador import ESPERA_MS  # noqa: E402
 abrir = test_gui_simulador.abrir  # a fixture que conecta ao simulador
 
 ESPERA_DA_ATUALIZACAO_MS = 90_000
-FIRMWARE = atualizacao.firmware_do_aplicativo()
+
+
+def _firmware_do_repositorio() -> atualizacao.FirmwareParaEnviar:
+    """O firmware deste repositório (fora de um, ``firmware_do_aplicativo`` devolve None)."""
+    firmware = atualizacao.firmware_do_aplicativo()
+    assert firmware is not None, "o firmware/ deste repositório não foi achado"
+    return firmware
+
+
+FIRMWARE = _firmware_do_repositorio()
 
 
 @pytest.fixture

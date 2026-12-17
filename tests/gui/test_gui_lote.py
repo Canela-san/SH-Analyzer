@@ -53,6 +53,7 @@ def test_as_capturas_e_os_indices(pasta):
     assert a0.thd_p95 == pytest.approx(0.03, rel=0.02) and b0.thd_p95 == pytest.approx(0.06, rel=0.02)
     assert a0.frequencia_hz == pytest.approx(60, abs=0.01) and a0.integridade == "confere"
     assert a0.eventos == _a1.eventos == 0 and b0.eventos >= 1 and b0.marcadas >= 1
+    assert a0.inicio is not None and b0.inicio is not None
     assert (b0.inicio - a0.inicio).days == 1
     csv = lote.em_csv(linhas)
     assert csv.splitlines()[0].startswith("arquivo;caminho;inicio") and "0,03" in csv.splitlines()[1]

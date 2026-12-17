@@ -130,15 +130,15 @@ def test_o_que_nao_serve_diz_o_motivo(tmp_path):
     for errado, motivo in recusados:
         with pytest.raises(ErroSHAN, match=motivo):
             SinalSintetico(taxa_hz=FS, **errado)
-    partes: tuple[tuple[Any, tuple], ...] = (
-        (Harmonico, (1, 5.0)),
-        (Tom, (0.0, 1.0)),
-        (BandaDeRuido, (5e3, 4e3, 1.0)),
-        (Afundamento, (0.1, 0.0)),
+    invalidas = (
+        lambda: Harmonico(1, 5.0),
+        lambda: Tom(0.0, 1.0),
+        lambda: BandaDeRuido(5e3, 4e3, 1.0),
+        lambda: Afundamento(0.1, 0.0),
     )
-    for parte, args in partes:
+    for criar in invalidas:
         with pytest.raises(ErroSHAN):
-            parte(*args)
+            criar()
     with pytest.raises(ErroSHAN, match="não serve"):
         SinalSintetico.de_dict({"tensao": 3})
     outra = SinalSintetico(taxa_hz=FS / 2)

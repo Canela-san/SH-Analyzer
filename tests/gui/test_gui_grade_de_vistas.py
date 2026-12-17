@@ -9,7 +9,7 @@ pytest.importorskip("pytestqt")
 
 from PySide6.QtCore import QPoint, Qt  # noqa: E402
 from PySide6.QtGui import QIcon  # noqa: E402
-from PySide6.QtWidgets import QLabel  # noqa: E402
+from PySide6.QtWidgets import QLabel, QSplitter  # noqa: E402
 from sh_analyzer_gui.componentes.grade_de_vistas import AbasEmGrade  # noqa: E402
 from test_gui_vista_tempo import abrir, captura, janela  # noqa: E402,F401
 
@@ -92,7 +92,9 @@ def test_no_2x2_as_colunas_andam_juntas(qtbot):
     grade, _ = _grade(qtbot, 4)
     grade.definir_disposicao("dois_por_dois")
     raiz = grade._raiz
+    assert isinstance(raiz, QSplitter)
     de_cima, de_baixo = raiz.widget(0), raiz.widget(1)
+    assert isinstance(de_cima, QSplitter) and isinstance(de_baixo, QSplitter)
     de_cima.splitterMoved.emit(200, 1)
     de_cima.setSizes([200, 596])
     de_cima.splitterMoved.emit(200, 1)

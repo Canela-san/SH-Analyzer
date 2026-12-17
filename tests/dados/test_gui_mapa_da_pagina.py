@@ -5,6 +5,7 @@ da grade); e o que o arrasto grava, desenhado: a legenda livre, os textos desloc
 from dataclasses import replace
 
 import pytest
+from matplotlib.backends.backend_agg import FigureCanvasAgg, RendererAgg
 from sh_analyzer_gui.dados import desenho_da_figura as dd
 from sh_analyzer_gui.dados.anotacoes import Anotacao
 from sh_analyzer_gui.dados.figura import Figura, Inset, Painel
@@ -84,17 +85,24 @@ def test_os_pesos_da_grade_arrastados():
     assert pesos_arrastados((), 3, 2, 30.0, 300.0) == pytest.approx((1.0, 1.3, 0.7))
 
 
+def _renderizador(pagina) -> RendererAgg:
+    """O renderizador da página desenhada (ela é desenhada no Agg)."""
+    canvas = pagina.mpl.canvas
+    assert isinstance(canvas, FigureCanvasAgg)
+    return canvas.get_renderer()
+
+
 def test_a_legenda_livre_os_textos_deslocados_e_os_pesos():
     _f, livre = _pagina(legenda="livre", legenda_xy=(0.3, 0.6), deslocamentos=(("rotulo", 10.0, -5.0),))
     _f, normal = _pagina()
     ax = livre.mpl.axes[0]
-    caixa = ax.get_legend().get_window_extent(livre.mpl.canvas.get_renderer())
+    caixa = ax.get_legend().get_window_extent(_renderizador(livre))
     fx, fy = ax.transAxes.inverted().transform(((caixa.x0 + caixa.x1) / 2, (caixa.y0 + caixa.y1) / 2))
     assert (fx, fy) == pytest.approx((0.3, 0.6), abs=0.01)
     # O rótulo andou 10 pt para a direita e 5 para baixo (a 100 dpi, 13,9 px e 6,9 px).
-    r = livre.mpl.canvas.get_renderer()
+    r = _renderizador(livre)
     t1 = dd.titulo_do_eixo(livre.mpl.axes[0]).get_window_extent(r)
-    t0 = dd.titulo_do_eixo(normal.mpl.axes[0]).get_window_extent(normal.mpl.canvas.get_renderer())
+    t0 = dd.titulo_do_eixo(normal.mpl.axes[0]).get_window_extent(_renderizador(normal))
     assert dd.titulo_do_eixo(livre.mpl.axes[0]).get_text() == "(a)"
     assert (t1.x0 - t0.x0, t1.y0 - t0.y0) == pytest.approx((10 / 72 * 100, -5 / 72 * 100), abs=0.6)
     # A linha de cima com o dobro da altura da de baixo.

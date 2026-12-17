@@ -2,6 +2,8 @@
 CLI, ``tests/motor/test_api_frequencia.py``), o Welch direto nos códigos igual ao dos volts, a cadeia, as marcas e as
 opções da vista."""
 
+from typing import Any
+
 import numpy as np
 import pytest
 from capturas_sinteticas import escrever_bin
@@ -42,6 +44,7 @@ def test_o_welch_direto_nos_codigos_e_o_dos_volts(captura):
         obtido = esp.espectro_do_trecho(trecho(captura, ganho=ganho), p)
         esperado = api.espectro(api.sinal_do_canal(captura, 0, 50_000, 450_000) * ganho, FS, p)
         np.testing.assert_allclose(obtido.db, esperado.db, rtol=0, atol=1e-9)
+        assert obtido.db_bandas is not None and esperado.db_bandas is not None
         np.testing.assert_allclose(obtido.db_bandas, esperado.db_bandas, rtol=0, atol=1e-9)
         assert obtido.n_segmentos == esperado.n_segmentos and obtido.f0_hz == esperado.f0_hz
 
@@ -87,6 +90,7 @@ def test_as_marcas_picos_piso_e_harmonicos(captura):
     fft = esp.espectro_do_trecho(trecho(captura), api.ParametrosEspectro("fft"))
     m = esp.marcas(fft, 1, True, ordem_maxima=10)
     assert len(m.picos) == 1 and round(m.picos[0].frequencia_hz) == 9000
+    assert fft.f0_hz is not None
     np.testing.assert_allclose(m.harmonicos_hz, [h * fft.f0_hz for h in range(2, 11)])
     assert esp.marcas(fft, 0, False).picos == () and esp.marcas(fft, 0, False).harmonicos_hz == ()
 
@@ -272,6 +276,7 @@ def test_os_harmonicos_explicam_os_limites(captura):
             esp.harmonicos_do_trecho(trecho(captura), esp.OpcoesDosHarmonicos().parametros)
     finally:
         esp.LIMITE_DA_FFT = limite
+    mudanca: dict[str, Any]
     for mudanca in ({"grandeza": "fase"}, {"escala": "db"}, {"ordem_maxima": 1}):
         with pytest.raises(esp.OpcoesInvalidas):
             esp.OpcoesDosHarmonicos(**mudanca)
@@ -334,5 +339,6 @@ def test_o_remendo_do_downsample_do_pyqtgraph():
         reduzida = fn.downsample(dados, 3, axis=1)
     assert np.array_equal(reduzida, dados[:, :9].reshape(7, 3, 3).mean(axis=2))
     assert np.array_equal(
-        fn.downsample(dados, [2, 5], axis=[0, 1]), dados[:6].reshape(3, 2, 10).mean(1).reshape(3, 2, 5).mean(2)
+        fn.downsample(dados, [2, 5], axis=[0, 1]),  # pyright: ignore[reportArgumentType]  # sem tipos: o padrão 0 vira int
+        dados[:6].reshape(3, 2, 10).mean(1).reshape(3, 2, 5).mean(2),
     )

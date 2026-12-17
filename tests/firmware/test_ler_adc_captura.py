@@ -17,6 +17,7 @@ from dataclasses import asdict
 
 import numpy as np
 import pytest
+from capturas_sinteticas import cabecalho_de
 from pru_falsa import (
     AMOSTRAS_POR_BLOCO,
     DDR,
@@ -104,7 +105,7 @@ def test_captura_inteira_o_que_a_pru_recebe_e_o_que_o_bin_guarda(ler_adc, placa)
     for k, bloco in enumerate(blocos_do_arquivo(saida)):
         assert np.array_equal(bloco, bloco_esperado(k)), f"bloco {k}"
 
-    h = cab.ler_cabecalho(saida)
+    h = cabecalho_de(saida)
     assert h.versao_cabecalho == 9 and h.frequencia_hz == 400000 and h.sample_period_ticks == 500
     assert h.lista_canais[:2] == (0, 1) and h.num_canais == 2  # ordem crescente: a da varredura
     assert h.blocos_gravados == 3 and h.total_amostras_gravadas == 3 * AMOSTRAS_POR_BLOCO
@@ -142,7 +143,7 @@ def test_pru_que_nao_avisa_que_esta_pronta_e_erro_em_meio_segundo(ler_adc, placa
 def test_adc_mudo_para_no_primeiro_bloco_com_o_codigo_4(ler_adc, placa):
     r, _, saida = capturar(ler_adc, placa, "--blocos", 5, mudo=True)
     assert r.returncode == 4 and "o ADC não está respondendo" in r.stderr
-    assert cab.ler_cabecalho(saida).blocos_gravados == 1
+    assert cabecalho_de(saida).blocos_gravados == 1
 
 
 def test_buffer_que_o_arm_nao_gravou_a_tempo_sai_com_o_codigo_3(ler_adc, placa):
@@ -151,7 +152,7 @@ def test_buffer_que_o_arm_nao_gravou_a_tempo_sai_com_o_codigo_3(ler_adc, placa):
     r, _, saida = capturar(ler_adc, placa, "--blocos", 4, da_uma_volta_no_arm=True)
     assert r.returncode == 3, r.stdout + r.stderr
     assert "Captura com amostras perdidas" in r.stdout and "PERDIDAS" in r.stderr
-    assert cab.ler_cabecalho(saida).buffers_sobrescritos == 1
+    assert cabecalho_de(saida).buffers_sobrescritos == 1
     primeiro = blocos_do_arquivo(saida)[0]  # o bloco misturado: o começo já é do bloco seguinte
     assert np.array_equal(primeiro[:3], bloco_esperado(2)[:3]) and np.array_equal(primeiro[3:], bloco_esperado(0)[3:])
 
@@ -159,7 +160,7 @@ def test_buffer_que_o_arm_nao_gravou_a_tempo_sai_com_o_codigo_3(ler_adc, placa):
 def test_amostras_atrasadas_e_ruido_no_sdo_vao_para_o_cabecalho_com_aviso(ler_adc, placa):
     r, _, saida = capturar(ler_adc, placa, "--blocos", 2, atrasadas_por_bloco=5, preambulo_por_bloco=1)
     assert r.returncode == 0 and "Captura concluída, com avisos" in r.stdout
-    h = cab.ler_cabecalho(saida)
+    h = cabecalho_de(saida)
     assert h.amostras_atrasadas == 10 and h.quadros_preambulo_ruim == 2 and h.atraso_maximo_ciclos == 77
     assert "fora da grade" in r.stderr and "ruído no SDO" in r.stderr
 
@@ -241,7 +242,7 @@ def test_captura_cortada_por_um_sinal_fecha_o_arquivo_e_sai_com_o_codigo_5(ler_a
     codigo, stdout, _, saida = capturar_com_sinal(ler_adc, placa, sinal, "--blocos", 200)
     assert codigo == 5, stdout
     assert "Captura interrompida antes do fim" in stdout
-    h = cab.ler_cabecalho(saida)
+    h = cabecalho_de(saida)
     assert 1 <= h.blocos_gravados < 200  # a PRU já tinha enchido 2; o ARM pode estar 1 atrás
     assert saida.stat().st_size == CABECALHO + h.blocos_gravados * TAMANHO_BLOCO
     assert placa.remoteproc.read_text().startswith("stop")
@@ -251,7 +252,7 @@ def test_captura_ate_o_ctrl_c_termina_com_o_codigo_0(ler_adc, placa):
     """--blocos 0 é 'até Ctrl+C': parar por ele é o fim normal."""
     codigo, stdout, _, saida = capturar_com_sinal(ler_adc, placa, signal.SIGINT, "--blocos", 0)
     assert codigo == 0 and "Captura concluída" in stdout
-    assert cab.ler_cabecalho(saida).blocos_gravados >= 1
+    assert cabecalho_de(saida).blocos_gravados >= 1
 
 
 def test_sighup_ignorado_por_quem_chamou_nao_corta_a_captura(ler_adc, placa):
@@ -260,7 +261,7 @@ def test_sighup_ignorado_por_quem_chamou_nao_corta_a_captura(ler_adc, placa):
     queda da conexão cortava a captura."""
     codigo, stdout, _, saida = capturar_com_sinal(ler_adc, placa, signal.SIGHUP, "--blocos", 6, ignorar_hup=True)
     assert codigo == 0, stdout
-    assert "Captura concluída" in stdout and cab.ler_cabecalho(saida).blocos_gravados == 6
+    assert "Captura concluída" in stdout and cabecalho_de(saida).blocos_gravados == 6
 
 
 # --------------------------------------------------------------------------------------
@@ -272,7 +273,7 @@ def test_a_hora_do_cabecalho_e_a_de_quando_a_pru_e_solta(ler_adc, placa):
     300 ms para ficar pronta, como um remoteproc lento (o limite de 150 ms dá folga a uma máquina de testes ocupada)."""
     r, pru, saida = capturar(ler_adc, placa, "--blocos", 1, demora_para_ficar_pronta_s=0.3)
     assert r.returncode == 0, r.stdout + r.stderr
-    h = cab.ler_cabecalho(saida)
+    h = cabecalho_de(saida)
     antes_da_pru_ver = pru.instante_da_configuracao - (h.timestamp_unix + h.timestamp_ns * 1e-9)
     assert 0 <= antes_da_pru_ver < 0.15, antes_da_pru_ver
 
@@ -349,7 +350,7 @@ def test_v9_o_crc_das_amostras_a_identificacao_e_o_ganho_declarado(ler_adc, plac
     identificador (um por captura), a máquina, a linha de comando, o ganho e o fim da captura."""
     r, pru, saida = capturar(ler_adc, placa, 400000, 1, "--blocos", 2, "--ganho", "1:19.357")
     assert r.returncode == 0 and r.stderr == "", r.stdout + r.stderr
-    h = cab.ler_cabecalho(saida)
+    h = cabecalho_de(saida)
     assert h.crc32_valido and cab.conferir_crc_das_amostras(saida, h) is True
     assert h.hostname == os.uname().nodename[:31] and len(h.id_captura) == 32 and int(h.id_captura, 16) != 0
     assert h.linha_de_comando == f"400000 1 --blocos 2 --ganho 1:19.357 -o {saida}"
@@ -362,10 +363,10 @@ def test_v9_o_crc_das_amostras_a_identificacao_e_o_ganho_declarado(ler_adc, plac
     bruto = bytearray(saida.read_bytes())
     bruto[CABECALHO + 123457] ^= 0x10
     saida.write_bytes(bytes(bruto))
-    assert cab.ler_cabecalho(saida).crc32_valido and cab.conferir_crc_das_amostras(saida, h) is False
+    assert cabecalho_de(saida).crc32_valido and cab.conferir_crc_das_amostras(saida, h) is False
     # outra captura, outro identificador
     r2, _, saida2 = capturar(ler_adc, placa, 400000, 1, "--blocos", 1)
-    assert cab.ler_cabecalho(saida2).id_captura != h.id_captura
+    assert cabecalho_de(saida2).id_captura != h.id_captura
 
 
 @pytest.mark.parametrize("canais", ["1", "0,1,2", "0,1,2,3,4,5,6"])
@@ -375,7 +376,7 @@ def test_v9_o_sinal_de_cada_canal_e_o_das_amostras_do_arquivo(ler_adc, placa, ca
     posição dela no ARQUIVO, e o numpy sobre o arquivo desintercalado tem de dar os mesmos números."""
     r, _, saida = capturar(ler_adc, placa, 100000, canais, "--blocos", 3)
     assert r.returncode == 0, r.stdout + r.stderr
-    h = cab.ler_cabecalho(saida)
+    h = cabecalho_de(saida)
     k = h.num_canais
     dados = np.fromfile(saida, dtype="<u2", offset=CABECALHO)
     for i in range(k):
@@ -394,7 +395,7 @@ def test_v9_a_saturacao_aparece_no_fim_da_captura_e_no_cabecalho(ler_adc, placa)
     assert r.returncode == 0, r.stdout + r.stderr
     assert "o canal 0 SATUROU" in r.stderr and "Use uma faixa maior" in r.stderr
     assert "o canal 1 SATUROU" in r.stderr and "É a maior faixa do ADC" in r.stderr
-    h = cab.ler_cabecalho(saida)
+    h = cabecalho_de(saida)
     dados = np.fromfile(saida, dtype="<u2", offset=CABECALHO)
     esperadas = tuple(int(np.count_nonzero((dados[i::2] == 0) | (dados[i::2] == 65535))) for i in range(2))
     assert h.amostras_saturadas_por_canal == esperadas and sum(esperadas) > 0
@@ -460,7 +461,7 @@ def test_saida_continua_o_fluxo_remontado_e_o_arquivo_do_cartao(ler_adc, placa):
     pasta = placa.pasta
     (pasta / "remontada.bin").write_bytes(remontar(fluxo))
     (pasta / "provisorio.bin").write_bytes(fluxo[:-CABECALHO])
-    final, provisorio = cab.ler_cabecalho(pasta / "remontada.bin"), cab.ler_cabecalho(pasta / "provisorio.bin")
+    final, provisorio = cabecalho_de(pasta / "remontada.bin"), cabecalho_de(pasta / "provisorio.bin")
     assert final.crc32_valido and cab.conferir_crc_das_amostras(pasta / "remontada.bin", final) is True
     assert final.blocos_gravados == 3 and provisorio.blocos_gravados == 0 and provisorio.crc32_valido
     assert provisorio.id_captura == final.id_captura
@@ -471,7 +472,7 @@ def test_saida_continua_o_fluxo_remontado_e_o_arquivo_do_cartao(ler_adc, placa):
 
     r, _, no_cartao = capturar(ler_adc, placa, *args)
     assert r.returncode == 0, r.stdout + r.stderr
-    cartao = cab.ler_cabecalho(no_cartao)
+    cartao = cabecalho_de(no_cartao)
     assert remontar(fluxo)[CABECALHO:] == no_cartao.read_bytes()[CABECALHO:]
     assert {k: v for k, v in asdict(final).items() if k not in MUDA_DE_UMA_CAPTURA_PARA_OUTRA} == {
         k: v for k, v in asdict(cartao).items() if k not in MUDA_DE_UMA_CAPTURA_PARA_OUTRA
@@ -578,7 +579,7 @@ def test_saida_continua_parada_pelo_ctrl_c_fecha_o_fluxo(ler_adc, placa):
         pru.parar()
     assert processo.returncode == 0, stderr.decode()
     (placa.pasta / "remontada.bin").write_bytes(remontar(bytes(fluxo)))
-    h = cab.ler_cabecalho(placa.pasta / "remontada.bin")
+    h = cabecalho_de(placa.pasta / "remontada.bin")
     assert h.crc32_valido and h.blocos_gravados >= 1
     assert len(fluxo) == 2 * CABECALHO + h.blocos_gravados * TAMANHO_BLOCO
     assert cab.conferir_crc_das_amostras(placa.pasta / "remontada.bin", h) is True
@@ -617,7 +618,7 @@ def test_progresso_json_uma_linha_por_bloco_com_os_contadores(ler_adc, placa):
     assert [e["evento"] for e in eventos] == ["inicio", "bloco", "bloco", "bloco", "fim"]
     assert all(e["formato"] == 1 for e in eventos)
     (placa.pasta / "remontada.bin").write_bytes(remontar(fluxo))
-    h = cab.ler_cabecalho(placa.pasta / "remontada.bin")
+    h = cabecalho_de(placa.pasta / "remontada.bin")
 
     inicio, *blocos, fim = eventos
     assert inicio["id_captura"] == h.id_captura and inicio["continua"] is True
@@ -647,7 +648,7 @@ def test_progresso_json_com_o_arquivo_no_cartao(ler_adc, placa):
     assert r.returncode == 0, r.stdout + r.stderr
     eventos = linhas_json(r.stderr)
     assert [e["evento"] for e in eventos] == ["inicio", "bloco", "bloco", "fim"] and eventos[0]["continua"] is False
-    assert eventos[-1]["crc32_amostras"] == cab.ler_cabecalho(saida).crc32_amostras
+    assert eventos[-1]["crc32_amostras"] == cabecalho_de(saida).crc32_amostras
     assert "Captura concluída" in r.stdout and "{" not in r.stdout
 
 
@@ -664,7 +665,7 @@ def test_o_bloco_pedido_vai_para_a_pru_para_o_arquivo_e_para_o_cabecalho(ler_adc
     assert len(dados) == 3 * 4096
     for k in range(3):
         np.testing.assert_array_equal(dados[k * 4096 : (k + 1) * 4096], bloco_esperado(k, n=4096))
-    h = cab.ler_cabecalho(saida)
+    h = cabecalho_de(saida)
     assert h.samples_per_buffer == 4096 and h.blocos_gravados == 3 and h.total_amostras_gravadas == 3 * 4096
 
 
@@ -681,7 +682,7 @@ def test_com_duracao_o_bloco_e_automatico_e_soma_a_duracao(ler_adc, placa, taxa,
     r, pru, saida = capturar(ler_adc, placa, taxa, canais, "--duracao", duracao, "--forcar-taxa", "-v")
     assert r.returncode == 0, r.stdout + r.stderr
     assert pru.configuracao["amostras_por_buffer"] == amostras
-    h = cab.ler_cabecalho(saida)
+    h = cabecalho_de(saida)
     assert (h.samples_per_buffer, h.blocos_gravados) == (amostras, blocos)
     segundos = amostras / taxa  # abaixo de 1 s, o bloco aparece em ms
     texto = f"{1e3 * segundos:.0f} ms" if segundos < 1 else f"{segundos:.3f} s"
@@ -694,7 +695,7 @@ def test_sem_a_opcao_e_sem_duracao_o_bloco_e_o_de_antes(ler_adc, placa):
     r, pru, saida = capturar(ler_adc, placa, 400000, 1, "--blocos", 1)
     assert r.returncode == 0, r.stdout + r.stderr
     assert pru.configuracao["amostras_por_buffer"] == AMOSTRAS_POR_BLOCO
-    assert cab.ler_cabecalho(saida).samples_per_buffer == AMOSTRAS_POR_BLOCO
+    assert cabecalho_de(saida).samples_per_buffer == AMOSTRAS_POR_BLOCO
 
 
 @pytest.mark.parametrize("valor", ["100", "1048577", "-4096", "abc", "4096x", ""])

@@ -105,6 +105,7 @@ def test_as_estatisticas_dos_codigos(captura):
         assert valor == pytest.approx(np.percentile(x, p), abs=1e-12), p
     h = r.histograma
     assert h.codigos and h.total == len(x) and len(h.bordas) == len(h.contagens) + 1
+    assert h.ocupacao is not None
     assert h.saturadas_baixo == 0 and h.saturadas_alto == 0 and 0.8 < h.ocupacao < 0.95
 
 
@@ -136,6 +137,7 @@ def test_o_xy_vira_densidade_com_muitas_amostras(monkeypatch):
     v = 230 * math.sqrt(2) * np.sin(W * T)
     i = 10 * math.sqrt(2) * np.sin(W * T - 0.5)
     r = an.xy(v, i, FS)
+    assert r.x is not None
     assert r.densidade is None and len(r.x) == len(T) and r.potencia is not None
     monkeypatch.setattr(api.potencia, "MAXIMO_DE_PONTOS_DO_XY", 1000)
     r = an.xy(v, i, FS)

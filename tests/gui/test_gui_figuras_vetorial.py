@@ -43,7 +43,7 @@ def test_exportar_de_novo_arrastar_e_copiar_o_pdf(janela, qtbot, tmp_path):  # n
     # O copiar põe também o PDF.
     with qtbot.waitSignal(area.copiada, timeout=ESPERA_MS):
         area.copiar()
-    assert bytes(QGuiApplication.clipboard().mimeData().data("application/pdf")).startswith(b"%PDF")
+    assert bytes(QGuiApplication.clipboard().mimeData().data("application/pdf").data()).startswith(b"%PDF")
 
 
 def test_manter_exportada_grava_de_novo_a_cada_mudanca(janela, qtbot, tmp_path):  # noqa: F811
@@ -64,9 +64,11 @@ def test_manter_exportada_grava_de_novo_a_cada_mudanca(janela, qtbot, tmp_path):
         area.propriedades.altura.setValue(area.figura.altura_mm + 20)
     assert destino.read_bytes() != primeiro
     # A ligação vai com o projeto, e desligar é um passo de desfazer.
-    from sh_analyzer_gui.dados.projeto import _vista_de_dict, _vista_para_dict
+    from sh_analyzer_gui.dados.projeto import _vista_para_dict
 
-    volta = fig.de_dict(fig.para_dict(area.figura, _vista_para_dict), "a figura", _vista_de_dict)
+    volta = fig.de_dict(
+        fig.para_dict(area.figura, _vista_para_dict), "a figura", lambda v, o: pytest.fail("sem vista congelada")
+    )
     assert volta.mantida == area.figura.mantida
     area.manter_exportada(False)
     assert area.figura.mantida is None

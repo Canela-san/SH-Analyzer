@@ -6,10 +6,14 @@ pixels)."""
 
 import json
 from dataclasses import replace
+from typing import Any
 
 import numpy as np
 import pytest
+from hdf5_dos_testes import atributo, grupo
 from matplotlib.colors import to_hex
+from matplotlib.inset import InsetIndicator
+from matplotlib.patches import Polygon, Rectangle
 from matplotlib.text import Annotation
 from sh_analyzer_gui.dados import anotacoes as anot
 from sh_analyzer_gui.dados import desenho_da_figura as dd
@@ -31,7 +35,7 @@ QUATRO = (
 
 
 def _com(*anotacoes, sobrepor=False):
-    opcoes = {"sobrepor": True} if sobrepor else {}
+    opcoes: dict[str, Any] = {"sobrepor": True} if sobrepor else {}
     return {"v": replace(_vista("v", TENSAO, CORRENTE, **opcoes), anotacoes=anotacoes)}
 
 
@@ -108,12 +112,15 @@ def test_cada_anotacao_na_faixa_dela_e_nas_unidades_do_eixo():
     pico = textos["Pico"]
     assert isinstance(pico, Annotation) and pico.xy == pytest.approx((50.0, 0.2))  # ms e kV
     seta = textos["$V_{max}$"]
+    assert isinstance(seta, Annotation)
     assert seta.xy == pytest.approx((100.0, 0.25)) and seta.xyann == pytest.approx((200.0, 0.6))
     assert seta.arrowprops["arrowstyle"] == "-|>"
     (regiao,) = tensao.patches
+    assert isinstance(regiao, Rectangle)
     assert (regiao.get_x(), regiao.get_x() + regiao.get_width()) == pytest.approx((300.0, 350.0))
     # A cota na faixa da corrente: a linha com as duas pontas e o Δt em cima, em mA.
     linha, rotulo = corrente.texts
+    assert isinstance(linha, Annotation) and isinstance(rotulo, Annotation)
     assert linha.arrowprops["arrowstyle"] == "<|-|>" and linha.xy == pytest.approx((100.0, -15.0))
     assert rotulo.get_text() == "$\\Delta t$ = 12,5 ms" and rotulo.xy == pytest.approx((106.25, -15.0))
 
@@ -141,6 +148,7 @@ def test_o_inset_amplia_o_trecho_com_a_reducao_nas_colunas_dele():
     assert dentro.get_xlim() == pytest.approx((200.0, 210.0))
     x, y = dentro.lines[0].get_data()
     largura = dentro.get_window_extent().width
+    x = np.asarray(x)
     assert 200.0 - 0.01 <= x.min() and x.max() <= 210.01 and len(x) <= 4 * 2 * (largura + 2)
     # O y automático: os extremos do trecho, com folga; as linhas de ligação saem do retângulo do trecho.
     serie = Dados(200_000).tempo(None, CORRENTE)
@@ -148,6 +156,7 @@ def test_o_inset_amplia_o_trecho_com_a_reducao_nas_colunas_dele():
     assert dentro.get_ylim()[0] < trecho.min() and dentro.get_ylim()[1] > trecho.max()
     assert dentro.get_ylim()[1] - dentro.get_ylim()[0] < 1.1 * (trecho.max() - trecho.min())
     (ligacoes,) = corrente.artists
+    assert isinstance(ligacoes, InsetIndicator)
     assert ligacoes.rectangle.get_bbox().bounds[:3] == pytest.approx((200.0, dentro.get_ylim()[0], 10.0))
     assert len(pagina.curvas) == 3
     # "Todos os pontos" conta os do inset também.
@@ -194,11 +203,11 @@ def test_o_pacote_com_um_inset_e_as_quatro_anotacoes(tmp_path, monkeypatch):
     import h5py
 
     with h5py.File(pasta / "dados.h5") as f5:
-        corrente = json.loads(f5["eixos/01"].attrs["eixo"])
-        inset = json.loads(f5["eixos/01/insets/00"].attrs["eixo"])
-        assert len(f5["eixos/01/insets/00/linhas"]) == 1 and inset["ligacoes"]["linewidth"] > 0
+        corrente = json.loads(atributo(grupo(f5, "eixos/01"), "eixo"))
+        inset = json.loads(atributo(grupo(f5, "eixos/01/insets/00"), "eixo"))
+        assert len(grupo(f5, "eixos/01/insets/00/linhas")) == 1 and inset["ligacoes"]["linewidth"] > 0
         assert [t["tipo"] for t in corrente["textos"]] == ["anotacao", "anotacao"]
-        tensao = json.loads(f5["eixos/00"].attrs["eixo"])
+        tensao = json.loads(atributo(grupo(f5, "eixos/00"), "eixo"))
         assert tensao["faixas"][0]["x0"] == pytest.approx(300.0)
 
 
@@ -289,7 +298,7 @@ def test_os_tipos_novos_na_figura_e_no_pacote(tmp_path, monkeypatch):
     assert any(t.get_bbox_patch() is not None for t in tensao.texts if t.get_text() == "Quadro")
     cores = {to_hex(linha.get_color()) for linha in tensao.lines}
     assert {"#166534", "#f97316", "#a855f7", "#ec4899"} <= cores
-    assert any(p.get_xy().shape[0] == 5 for p in tensao.patches if hasattr(p, "get_xy"))  # o fundo do retângulo
+    assert any(p.get_xy().shape[0] == 5 for p in tensao.patches if isinstance(p, Polygon))  # o fundo do retângulo
     figura = _figura(legenda="sup_esq")
     monkeypatch.setitem(CASOS, "todas", lambda: (figura, _com(*TODAS), Dados(100_000)))
     _figura_, pasta, _nomes = _empacotar(tmp_path, "todas")

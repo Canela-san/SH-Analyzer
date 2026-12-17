@@ -133,6 +133,7 @@ def _do_c(entendido: dict) -> pd.LinhaDeComando:
     sondas = [bytes.fromhex(entendido[f"sonda{k}"]).decode() for k in range(len(canais))]
     spi = {v: k for k, v in MODO_DO_SPI.items()}[int(entendido["spi"])]
     duracao = float(entendido["duracao"]) or None
+    atraso_1, atraso_2, atraso_3 = (int(x) for x in entendido["atrasos"].split())
     arquivo = bytes.fromhex(entendido["arquivo"]).decode() if entendido["automatico"] == "0" else None
     pedido = PedidoDeCaptura(
         tuple(Canal(*campos) for campos in zip(canais, grandezas, sondas, faixas, ganhos)),
@@ -144,7 +145,7 @@ def _do_c(entendido: dict) -> pd.LinhaDeComando:
         "computador" if arquivo == "-" else "cartao",
         arquivo if arquivo not in (None, "-") else "",
         spi,
-        tuple(int(x) for x in entendido["atrasos"].split()),
+        (atraso_1, atraso_2, atraso_3),
         entendido["forcar"] == "1",
         amostras_por_bloco=None if entendido["bloco_automatico"] == "1" else int(entendido["bloco"]),
     )

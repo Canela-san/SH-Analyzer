@@ -406,7 +406,7 @@ Os testes ficam numa **pasta por pacote** (EST-09 do `docs/master-plan.md`):
 | `tests/gui/` | a interface, com o Qt e sem tela; sem o PySide6, nada daqui é coletado (`tests/conftest.py`) |
 | `tests/firmware/` | o `ler_adc` no computador (e os testes em C dele, em `c/`), o assembly da PRU, o contrato C ↔ Python e os scripts de coleta |
 | `tests/e2e/` | o perfil de sonda de ponta a ponta |
-| `tests/apoio/` | o que os testes importam: as capturas sintéticas, a PRU e o `ler_adc` falsos, o servidor SSH, os diálogos falsos, o mouse e o que os testes com o Qt precisam em volta de cada um (`qt_dos_testes.py`) |
+| `tests/apoio/` | o que os testes importam: as capturas sintéticas, a PRU e o `ler_adc` falsos, o servidor SSH, os diálogos falsos, o mouse, o que os testes com o Qt precisam em volta de cada um (`qt_dos_testes.py`) e os tipos que o pyright confere: o dataset, o grupo e o atributo do HDF5 (`hdf5_dos_testes.py`) e o widget de uma vista (`vistas_dos_testes.py`) |
 | `tests/` (a raiz) | o repositório inteiro: a arquitetura, as dependências, o empacotamento, a marca, as figuras do relatório e os benchmarks |
 
 As pastas estão no `pythonpath` do pytest (`pyproject.toml`): um teste importa um falso pelo nome (`from capturas_sinteticas import escrever_bin`), e por isso dois arquivos não podem ter o mesmo nome. Um teste novo da interface que não precisa do Qt vai em `tests/dados/`: ele roda também no job sem o Qt.

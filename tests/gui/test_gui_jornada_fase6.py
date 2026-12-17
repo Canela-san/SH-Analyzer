@@ -29,7 +29,24 @@ from test_gui_logs_e_monitor import escrever_no_diario  # noqa: E402
 
 ESPERA_MS = 30_000
 ESPERA_LONGA_MS = 90_000  # a compilação na placa simulada, o reinício
-FIRMWARE = atualizacao.firmware_do_aplicativo()
+
+
+def _firmware_do_repositorio() -> atualizacao.FirmwareParaEnviar:
+    """O firmware deste repositório (fora de um, ``firmware_do_aplicativo`` devolve None)."""
+    firmware = atualizacao.firmware_do_aplicativo()
+    assert firmware is not None, "o firmware/ deste repositório não foi achado"
+    return firmware
+
+
+FIRMWARE = _firmware_do_repositorio()
+
+
+class JanelaComOFirmware(JanelaPrincipal):
+    """A janela com o firmware que o aplicativo manda (o teste o troca: ``janela.firmware["atual"]``)."""
+
+    firmware: dict
+
+
 LIMPO = replace(FIRMWARE, versao=FIRMWARE.versao.removesuffix("-dirty"), mudancas=())
 
 
@@ -56,7 +73,7 @@ def janela(qapp, config_limpa, qtbot, tmp_path, monkeypatch):
     monkeypatch.setattr(atualizacao, "firmware_do_aplicativo", lambda *a, **k: firmware["atual"])
     preferencias.mudar_cenario_do_simulador("firmware_antigo")
     criar_aplicacao([], tema="escuro")
-    j = JanelaPrincipal()
+    j = JanelaComOFirmware()
     j.controle.dialogos = DialogosFalsos()
     j.conexao_da_placa.descoberta = Descoberta([FonteSimulador()])
     j.firmware = firmware

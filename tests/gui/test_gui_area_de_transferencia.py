@@ -32,7 +32,7 @@ def test_copiar_e_sair_sem_cair():
 def test_a_limpeza_so_apaga_o_que_e_nosso(qapp):
     area = QGuiApplication.clipboard()
     at.copiar({"image/svg+xml": b"<svg/>"})
-    assert bytes(area.mimeData().data("image/svg+xml")) == b"<svg/>"
+    assert bytes(area.mimeData().data("image/svg+xml").data()) == b"<svg/>"
     area.setText("de outro programa")
     at.limpar_o_que_e_nosso()
     assert area.text() == "de outro programa"

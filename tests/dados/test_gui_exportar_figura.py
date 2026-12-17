@@ -13,7 +13,7 @@ from xml.etree import ElementTree
 
 import numpy as np
 import pytest
-from PIL import Image
+from PIL import Image, TiffImagePlugin
 from sh_analyzer_gui.dados import desenho_da_figura as dd
 from sh_analyzer_gui.dados import exportar_figura as ex
 from sh_analyzer_gui.dados import proveniencia as prov
@@ -93,7 +93,7 @@ def test_o_svg(tmp_path, dados, editavel):
     textos = [e.text for e in raiz.iter("{http://www.w3.org/2000/svg}text")]
     assert ("Tensão (kV)" in "".join(t or "" for t in textos)) is editavel
     descricao = next(e.text for e in raiz.iter("{http://purl.org/dc/elements/1.1/}description"))
-    assert json.loads(descricao) == PROVENIENCIA
+    assert descricao is not None and json.loads(descricao) == PROVENIENCIA
 
 
 def test_o_eps(tmp_path, dados):
@@ -138,6 +138,7 @@ def test_as_imagens_no_dpi_pedido(tmp_path, dados, formato, dpi):
         assert json.loads(imagem.info["Description"]) == PROVENIENCIA and imagem.info["Software"] == "SH-Analyzer 0.8.0"
     else:
         assert imagem.info["compression"] == "tiff_lzw"
+        assert isinstance(imagem, TiffImagePlugin.TiffImageFile)
         assert json.loads(imagem.tag_v2[270]) == PROVENIENCIA and imagem.tag_v2[305] == "SH-Analyzer 0.8.0"
     assert np.asarray(imagem).min() < 100  # há tinta
 

@@ -40,7 +40,7 @@ def test_toda_vista_registrada_cumpre_o_contrato(janela, qtbot, tmp_path):  # no
             [m for m in MEMBROS_DO_CONTRATO if not hasattr(w, m)],
         )
         assert w.vista is vista and w.tipo == vista.tipo == tipo
-        assert isinstance(w.barra, BarraDaVista), tipo
+        assert isinstance(getattr(w, "barra", None), BarraDaVista), tipo
         assert w.secao_da_ajuda == tipos_de_vista.SECOES_DA_AJUDA[tipo]
         anotacoes = w.anotacoes_da_vista()
         assert anotacoes is None or isinstance(anotacoes, AnotacoesDaVista), tipo

@@ -123,6 +123,7 @@ def test_uma_tira_estreita_desenha_so_as_colunas_dela_e_igual(qtbot, faixa):
         tira = _pintar(item, QRectF(x0, 0, largura, 300))
         np.testing.assert_array_equal(tira[:, x0 : x0 + largura], inteiro[:, x0 : x0 + largura])
         assert not (tira[:, : x0 - 1] & 0xFFFFFF).any()
+    assert item._colunas is not None
     colunas, _topo = item._expostas(item._colunas, QRectF(0.5, -1e6, 0.001, 2e6))
     assert 0 < colunas.elementCount() < 0.05 * item._colunas.elementCount()
     fora, _ = item._expostas(item._colunas, QRectF(5.0, 0, 0.001, 1))

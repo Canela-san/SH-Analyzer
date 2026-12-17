@@ -6,6 +6,7 @@ import h5py
 import numpy as np
 import pytest
 from capturas_sinteticas import escrever_bin
+from hdf5_dos_testes import atributo
 from supraharmonicos import api, decimacao
 from supraharmonicos.cabecalho import conferir_crc_das_amostras, descrever_edicoes, ler_cabecalho
 from supraharmonicos.erros import ErroSHAN
@@ -188,6 +189,7 @@ def test_ate_a_v8_sai_em_h5_com_o_cabecalho_refeito(tmp_path, versao):
     assert novo.cabecalho.lista_canais == (1, 4) and novo.cabecalho.total_amostras_gravadas == 2 * plano.quadros
     antes, depois = (api.instante_da_primeira_amostra(c) for c in (captura, novo))
     if versao == 8:  # antes dela, a hora do cabeçalho é em segundos inteiros
+        assert antes is not None and depois is not None
         assert (depois - antes).total_seconds() == pytest.approx(0.05, abs=1e-3)
     # Com um canal só não há atraso a guardar: continua em .bin.
     assert api.planejar_recorte(captura, 0, 1, canais=[4]).extensao == ".bin"
@@ -203,7 +205,7 @@ def test_um_h5_reduzido_e_o_recorte_dele(tmp_path):
     assert segundos_entre(captura, novo) == pytest.approx(0.15, abs=2e-3)
     assert [e["operacao"] for e in novo.edicoes] == ["recorte", "recorte"]
     with h5py.File(novo.caminho) as f5:
-        assert list(f5.attrs["canais_ordem"]) == [6] and f5.attrs["num_canais"] == 1
+        assert list(atributo(f5, "canais_ordem")) == [6] and f5.attrs["num_canais"] == 1
 
 
 def test_o_que_nao_da_para_reduzir_tem_a_razao(quatro, tmp_path):

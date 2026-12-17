@@ -99,9 +99,11 @@ def test_g1_oito_faixas_na_vista_de_tempo(request, tmp_path, monkeypatch):
     from dialogos_falsos import DialogosFalsos
     from PySide6.QtWidgets import QApplication
     from sh_analyzer_gui.app import criar_aplicacao
+    from sh_analyzer_gui.areas.analise.vista_tempo import VistaDeTempo
     from sh_analyzer_gui.janela import JanelaPrincipal
     from sh_analyzer_gui.modelo.comandos import MudarTracos
     from sh_analyzer_gui.prototipos import navegar
+    from vistas_dos_testes import widget_da_vista
 
     qtbot = request.getfixturevalue("qtbot")
     monkeypatch.setenv("SH_ANALYZER_CONFIG", str(tmp_path / "config"))
@@ -121,7 +123,7 @@ def test_g1_oito_faixas_na_vista_de_tempo(request, tmp_path, monkeypatch):
     for i in range(8):
         traco = janela.area.plotar_canal(fonte, i % 2)
         janela.projeto.pilha.push(MudarTracos([traco], faixa=i))
-    vista = janela.area.widget_da_vista(janela.vista_ativa())
+    vista = widget_da_vista(janela, VistaDeTempo)
     assert len(vista.faixas) == 8
     qtbot.wait(50)
     item = next(iter(vista.itens.values()))
@@ -149,10 +151,12 @@ def test_g1_oito_faixas_com_a_cadeia_durante_e_depois_das_materializacoes(reques
     from PySide6.QtWidgets import QApplication
     from sh_analyzer_gui import preferencias
     from sh_analyzer_gui.app import criar_aplicacao
+    from sh_analyzer_gui.areas.analise.vista_tempo import VistaDeTempo
     from sh_analyzer_gui.janela import JanelaPrincipal
     from sh_analyzer_gui.modelo.comandos import MudarTracos
     from sh_analyzer_gui.prototipos import navegar
     from sh_analyzer_gui.prototipos.medir_vista import cadeia_do_g1
+    from vistas_dos_testes import widget_da_vista
 
     qtbot = request.getfixturevalue("qtbot")
     monkeypatch.setenv("SH_ANALYZER_CONFIG", str(tmp_path / "config"))
@@ -178,7 +182,7 @@ def test_g1_oito_faixas_com_a_cadeia_durante_e_depois_das_materializacoes(reques
     for i in range(8):
         tracos.append(janela.area.plotar_canal(fonte, i % 2))
         janela.projeto.pilha.push(MudarTracos([tracos[-1]], faixa=i))
-    vista = janela.area.widget_da_vista(janela.vista_ativa())
+    vista = widget_da_vista(janela, VistaDeTempo)
     qtbot.wait(300)
     janela.projeto.pilha.push(MudarTracos(tracos, cadeia=cadeia_do_g1()))
     estados = {vista.materializacoes.estado_de(t) for t in tracos}
@@ -212,7 +216,9 @@ def test_o_espectro_de_milhoes_de_bins_arrasta_a_60_quadros(qapp, config_limpa, 
     from capturas_sinteticas import escrever_bin
     from dialogos_falsos import DialogosFalsos
     from sh_analyzer_gui.app import criar_aplicacao
+    from sh_analyzer_gui.areas.analise.vista_espectro import VistaDeEspectro
     from sh_analyzer_gui.janela import JanelaPrincipal
+    from vistas_dos_testes import widget_da_vista
 
     fs, n = 200_000.0, 6_000_000
     t = np.arange(n) / fs
@@ -236,7 +242,7 @@ def test_o_espectro_de_milhoes_de_bins_arrasta_a_60_quadros(qapp, config_limpa, 
         esperar(lambda: fonte.piramides is not None)
         j.area.plotar_canal(fonte, 0)
         j.acoes["espectro"].trigger()
-        w = j.area.widget_da_vista(j.vista_ativa())
+        w = widget_da_vista(j, VistaDeEspectro)
         assert w.opcoes.metodo == "fft"  # o método padrão
         esperar(lambda: w.opcoes_calculadas == w.opcoes and w.resultados and w.resultados[0].desenho is not None)
         assert len(w.resultados[0].desenho.niveis) > 2_000_000
@@ -273,9 +279,11 @@ TIPOS_DE_VISTA = (
 def test_toda_vista_arrasta_e_da_zoom_a_60_quadros(qapp, config_limpa, request, tipo):
     """DES-06: com o exemplo, numa janela de 1 920 px, o p95 de um passo do arrasto e do zoom abaixo de 16 ms."""
     import pyqtgraph as pg
+    from PySide6.QtWidgets import QWidget
     from sh_analyzer_gui.app import criar_aplicacao
     from sh_analyzer_gui.graficos.medidor_de_quadros import resumir
     from sh_analyzer_gui.janela import JanelaPrincipal
+    from vistas_dos_testes import widget_da_vista
 
     criar_aplicacao([])
     j = JanelaPrincipal()
@@ -295,7 +303,7 @@ def test_toda_vista_arrasta_e_da_zoom_a_60_quadros(qapp, config_limpa, request, 
         esperar(lambda: fonte.integridade == "confere")
         for canal in fonte.canais:
             j.area.plotar_canal(fonte, canal.numero)
-        w = j.area.widget_da_vista(j.projeto.vistas[0] if tipo == "tempo" else j.area.abrir_analise(tipo))
+        w = widget_da_vista(j, QWidget, j.projeto.vistas[0] if tipo == "tempo" else j.area.abrir_analise(tipo))
         parado = time.perf_counter() + 1.0
         esperar(lambda: time.perf_counter() > parado and not j.tarefas.ativas)
         cenas = [g.scene() for g in w.findChildren(pg.GraphicsView) if g.isVisible()]
@@ -409,10 +417,12 @@ def test_f7_a_tela_leve_durante_a_qualidade(request, captura_longa, monkeypatch,
     from dialogos_falsos import DialogosFalsos
     from PySide6.QtWidgets import QApplication
     from sh_analyzer_gui.app import criar_aplicacao
+    from sh_analyzer_gui.areas.analise.vista_tempo import VistaDeTempo
     from sh_analyzer_gui.dados import qualidade as q
     from sh_analyzer_gui.janela import JanelaPrincipal
     from sh_analyzer_gui.prototipos import navegar
     from supraharmonicos import api
+    from vistas_dos_testes import widget_da_vista
 
     qtbot = request.getfixturevalue("qtbot")
     monkeypatch.setenv("SH_ANALYZER_CONFIG", str(tmp_path / "config"))
@@ -426,7 +436,7 @@ def test_f7_a_tela_leve_durante_a_qualidade(request, captura_longa, monkeypatch,
     qtbot.waitUntil(lambda: fonte.piramides is not None, timeout=120_000)
     janela.area.plotar_canal(fonte, 1)
     janela.area.plotar_canal(fonte, 0, janela.vista_ativa())
-    vista = janela.area.widget_da_vista(janela.vista_ativa())
+    vista = widget_da_vista(janela, VistaDeTempo)
     qtbot.wait(300)
     item = next(iter(vista.itens.values()))
     canal = fonte.canal(1)

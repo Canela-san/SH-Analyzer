@@ -129,6 +129,7 @@ def test_a_captura_ganha_a_piramide_e_o_crc_conferido(servico, tmp_path, qtbot):
     fonte.estadoMudou.connect(lambda f: estados.append((f.progresso_da_piramide, f.integridade)))
     projeto.pilha.push(AdicionarFonte(projeto, fonte))
     qtbot.waitUntil(lambda: fonte.integridade == "confere", timeout=10_000)
+    assert fonte.piramides is not None
     assert len(fonte.piramides) == 2 and fonte.progresso_da_piramide is None
     assert estados[0] == (0.0, "pendente") and (None, "conferindo") in estados
     # Desfazer e refazer a abertura não refaz o trabalho.

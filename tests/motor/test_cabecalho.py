@@ -5,7 +5,7 @@ from dataclasses import asdict
 
 import numpy as np
 import pytest
-from capturas_sinteticas import escrever_bin
+from capturas_sinteticas import cabecalho_de, escrever_bin
 from supraharmonicos.cabecalho import (
     CABECALHO_TAMANHO_TOTAL,
     CabecalhoArquivo,
@@ -57,6 +57,7 @@ def test_crc_errado_e_sinalizado_com_aviso(tmp_path, caplog):
     p = escrever_bin(tmp_path / "crc.bin", SINAL, crc_valido=False)
     with caplog.at_level(logging.INFO):
         c = ler_cabecalho(p)
+        assert c is not None
         imprimir_resumo_cabecalho(c)
     assert c is not None and not c.crc32_valido
     assert any(
@@ -80,6 +81,7 @@ def test_consistencia_avisa_quando_canais_cli_divergem_do_cabecalho(tmp_path, ca
     p = escrever_bin(tmp_path / "a.bin", SINAL, (0, 3), (0, 1), ("", "x"))
     c = ler_cabecalho(p)
     with caplog.at_level(logging.WARNING):
+        assert c is not None
         conferir_consistencia_cabecalho(c, canais_cli, False, 2000, "uint16")
     avisos = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
     if esperado_aviso:
@@ -126,7 +128,7 @@ def test_v1_e_v2_nao_sabem_a_faixa_do_adc(tmp_path, versao, caplog):
 def test_v3_vai_para_os_atributos_hdf5(tmp_path):
     p = escrever_bin(tmp_path / "v3.bin", SINAL, faixas_adc_total_v=(10.24, 5.12))
     attrs = ler_cabecalho(p).para_attrs_hdf5()
-    assert list(attrs["faixa_adc_codigo_por_canal"]) == [1, 2]
+    assert np.asarray(attrs["faixa_adc_codigo_por_canal"]).tolist() == [1, 2]
 
 
 def test_codigo_de_faixa_desconhecido_vira_none_sem_quebrar(tmp_path):
@@ -170,6 +172,7 @@ def test_v7_le_o_spi_rapido_e_as_divergencias(tmp_path, caplog):
     attrs = c.para_attrs_hdf5()
     assert attrs["modo_spi"] == 2 and attrs["divergencias_fase_c"] == 13
     with caplog.at_level(logging.INFO):
+        assert c is not None
         imprimir_resumo_cabecalho(c)
     texto = "\n".join(r.getMessage() for r in caplog.records)
     assert (
@@ -182,6 +185,7 @@ def test_v7_com_o_spi_lento_e_v6_sem_o_campo(tmp_path, caplog):
     lento = ler_cabecalho(escrever_bin(tmp_path / "p.bin", SINAL, fs_total=312_500, versao=7, spi=(0, 0, 0)))
     assert lento.modo_spi == 0 and not lento.spi_rapido and lento.descrever_spi().startswith("lento (~10,7 MHz")
     with caplog.at_level(logging.INFO):
+        assert lento is not None
         imprimir_resumo_cabecalho(lento)
     assert "SPI: lento" in "\n".join(r.getMessage() for r in caplog.records)
     v6 = ler_cabecalho(escrever_bin(tmp_path / "v6.bin", SINAL, fs_total=312_500, versao=6))
@@ -190,7 +194,7 @@ def test_v7_com_o_spi_lento_e_v6_sem_o_campo(tmp_path, caplog):
 
 def test_v7_folga_ainda_nao_publicada_vale_o_periodo(tmp_path):
     c = ler_cabecalho(escrever_bin(tmp_path / "n.bin", SINAL, fs_total=312_500, versao=7, grade=(640, 0, 7, 3)))
-    assert c.grade_exata is None and "não publicada" in c.descrever_grade()
+    assert c.grade_exata is None and "não publicada" in (c.descrever_grade() or "")
 
 
 # --------------------------------------------------------------------------------------
@@ -205,6 +209,7 @@ def test_v6_le_a_grade_de_tempo(tmp_path, caplog):
     attrs = c.para_attrs_hdf5()
     assert attrs["folga_minima_ciclos"] == 23 and attrs["ciclos_rebase"] == 3 and attrs["versao_protocolo_pru"] == 2
     with caplog.at_level(logging.INFO):
+        assert c is not None
         imprimir_resumo_cabecalho(c)
     texto = "\n".join(r.getMessage() for r in caplog.records)
     # 200 MHz / (640 - 23) = 324,1 kS/s: a maior taxa em que a mesma folga ainda daria período constante
@@ -223,7 +228,7 @@ def test_v6_com_amostras_atrasadas_ou_um_bloco_so_nao_garante_a_grade(tmp_path):
     assert atrasada.grade_exata is False
     assert atrasada.descrever_grade() == "5 amostra(s) fora da grade, a pior 40 ciclos (200 ns) atrasada"
     um_bloco = ler_cabecalho(escrever_bin(tmp_path / "b.bin", SINAL, fs_total=312_500, versao=6, grade=(640, 0, 2, 2)))
-    assert um_bloco.grade_exata is None and "folga não publicada" in um_bloco.descrever_grade()
+    assert um_bloco.grade_exata is None and "folga não publicada" in (um_bloco.descrever_grade() or "")
     v5 = ler_cabecalho(escrever_bin(tmp_path / "v5.bin", SINAL, versao=5))
     assert v5.folga_minima_ciclos is None and v5.grade_exata is None and v5.descrever_grade() is None
     assert "folga_minima_ciclos" not in v5.para_attrs_hdf5()
@@ -270,6 +275,7 @@ def test_v8_le_titulo_e_descricao_maiores_e_o_sistema(tmp_path, caplog):
         attrs["placa"] == c.placa and attrs["relogio_sincronizado"] == 1 and attrs["disco_saida_livre_kib"] == 2_000_000
     )
     with caplog.at_level(logging.INFO):
+        assert c is not None
         imprimir_resumo_cabecalho(c)
     texto = "\n".join(r.getMessage() for r in caplog.records)
     assert "BeagleBone: placa A335BNLT 00C0 3714BBBK1234 | BeagleBoard.org Debian" in texto
@@ -299,6 +305,7 @@ def test_v8_sem_o_que_o_ler_adc_nao_leu_e_relogio_sem_ntp(tmp_path, caplog):
     assert c.disco_saida_total_kib is None and c.disco_saida_livre_fim_kib is None
     assert c.para_attrs_hdf5()["uptime_s"] == -1
     with caplog.at_level(logging.INFO):
+        assert c is not None
         imprimir_resumo_cabecalho(c)
     texto = "\n".join(r.getMessage() for r in caplog.records)
     assert "placa ? |" in texto and "kernel ?" in texto and "NÃO sincronizado: a data pode estar errada" in texto
@@ -321,6 +328,7 @@ def test_v5_le_a_versao_do_firmware_e_a_taxa_medida(tmp_path, caplog):
     attrs = c.para_attrs_hdf5()
     assert attrs["versao_firmware"] == "v0.6-3-g1234abc-dirty" and attrs["taxa_medida_hz"] == 399_990.0
     with caplog.at_level(logging.INFO):
+        assert c is not None
         imprimir_resumo_cabecalho(c)
     texto = "\n".join(r.getMessage() for r in caplog.records)
     assert "Firmware: v0.6-3-g1234abc-dirty" in texto and "Taxa medida pelo ARM: 399990 Hz (-0.003 %" in texto
@@ -358,7 +366,7 @@ def test_v4_le_os_contadores_e_os_atrasos(tmp_path):
     problemas = c.problemas_integridade
     assert len(problemas) == 3 and "PERDIDAS" in problemas[0] and "MENOR" in problemas[1] and "SDO" in problemas[2]
     attrs = c.para_attrs_hdf5()
-    assert attrs["buffers_sobrescritos"] == 1 and list(attrs["atraso_cs_iteracoes"]) == [20, 10, 10]
+    assert attrs["buffers_sobrescritos"] == 1 and np.asarray(attrs["atraso_cs_iteracoes"]).tolist() == [20, 10, 10]
 
 
 def test_v4_sem_problemas_e_v3_desconhecido_nao_avisam(tmp_path, caplog):
@@ -367,6 +375,7 @@ def test_v4_sem_problemas_e_v3_desconhecido_nao_avisam(tmp_path, caplog):
     assert v4.problemas_integridade == [] and v4.atraso_cs_iteracoes == (200, 100, 100)
     assert v3.amostras_atrasadas is None and v3.problemas_integridade == []  # desconhecido, não zero
     with caplog.at_level(logging.WARNING):
+        assert v4 is not None and v3 is not None
         imprimir_resumo_cabecalho(v4)
         imprimir_resumo_cabecalho(v3)
     assert not [r for r in caplog.records if r.levelno == logging.WARNING]
@@ -375,6 +384,7 @@ def test_v4_sem_problemas_e_v3_desconhecido_nao_avisam(tmp_path, caplog):
 def test_resumo_avisa_dos_problemas_de_integridade(tmp_path, caplog):
     c = ler_cabecalho(escrever_bin(tmp_path / "ruim.bin", SINAL, versao=4, integridade=(0, 2, 0)))
     with caplog.at_level(logging.WARNING):
+        assert c is not None
         imprimir_resumo_cabecalho(c)
     assert any("2 buffer(s) sobrescrito(s)" in r.getMessage() for r in caplog.records)
 
@@ -382,7 +392,7 @@ def test_resumo_avisa_dos_problemas_de_integridade(tmp_path, caplog):
 def test_resumo_mostra_a_faixa_por_canal(tmp_path, caplog):
     p = escrever_bin(tmp_path / "v3.bin", SINAL, (0, 3), faixas_adc_total_v=(20.48, 5.12))
     with caplog.at_level(logging.INFO):
-        imprimir_resumo_cabecalho(ler_cabecalho(p))
+        imprimir_resumo_cabecalho(cabecalho_de(p))
     texto = " ".join(r.getMessage() for r in caplog.records)
     assert "canal 0: ±10.24 V" in texto and "canal 3: ±2.56 V" in texto
 
@@ -435,6 +445,7 @@ def test_v9_extensao_o_crc_das_amostras_e_o_sinal_de_cada_canal(tmp_path):
 
     p, sinais = _captura_v9(tmp_path, extensao={"ganhos": [19.357], "comando": "400000 0,1 --ganho 0:19.357"})
     c = ler_cabecalho(p)
+    assert c is not None
     assert conferir_crc_das_amostras(p, c) is True
     assert c.id_captura == "00112233445566778899aabbccddeeff" and c.hostname == "beaglebone"
     assert c.linha_de_comando == "400000 0,1 --ganho 0:19.357" and c.ganho_por_canal == (19.357, None)
@@ -464,6 +475,7 @@ def test_v9_amostra_alterada_ou_arquivo_cortado_nao_confere_com_o_crc(tmp_path):
     bruto[4096 + 2000] ^= 0x01  # um bit de uma amostra, no meio do arquivo
     alterado = tmp_path / "alterado.bin"
     alterado.write_bytes(bytes(bruto))
+    assert c is not None
     assert ler_cabecalho(alterado).crc32_valido and conferir_crc_das_amostras(alterado, c) is False
     cortado = tmp_path / "cortado.bin"
     cortado.write_bytes(p.read_bytes()[:-100])
@@ -472,7 +484,7 @@ def test_v9_amostra_alterada_ou_arquivo_cortado_nao_confere_com_o_crc(tmp_path):
     from capturas_sinteticas import escrever_bin
 
     v8 = escrever_bin(tmp_path / "v8b.bin", SINAL, versao=8)
-    assert conferir_crc_das_amostras(v8, ler_cabecalho(v8)) is None
+    assert conferir_crc_das_amostras(v8, cabecalho_de(v8)) is None
 
 
 def test_v9_sem_o_cabecalho_final_os_campos_finais_ficam_desconhecidos(tmp_path):
@@ -536,6 +548,7 @@ def test_os_canais_saem_em_sequencia_e_o_atraso_de_cada_um_vai_para_as_exportaco
     assert c.atraso_de_amostragem_por_canal_s == pytest.approx((0.0, 4e-6, 8e-6))
     assert c.para_attrs_hdf5()["atraso_de_amostragem_por_canal_s"] == pytest.approx([0.0, 4e-6, 8e-6])
     with caplog.at_level(logging.INFO):
+        assert c is not None
         imprimir_resumo_cabecalho(c)
     texto = " ".join(r.getMessage() for r in caplog.records)
     assert "canal 1 a +4.000 µs" in texto and "canal 5 a +8.000 µs" in texto
@@ -588,6 +601,7 @@ def test_reescrever_campos_troca_pelo_nome_e_refaz_o_crc(tmp_path):
         "fim_pelo_computador",
         "header_crc32",
     }
+    assert c is not None and antes is not None
     assert {k: v for k, v in asdict(c).items() if k not in trocados} == {
         k: v for k, v in asdict(antes).items() if k not in trocados
     }  # o resto, intocado

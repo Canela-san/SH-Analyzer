@@ -86,10 +86,12 @@ def test_regimes_pela_quantidade_de_amostras_por_coluna(grande):
 def test_janela_fracionaria_vazia_e_nas_pontas(grande):
     x, p = grande
     r = consultar(p, x, 10.4, 12.2, 100)  # [10.4, 12.2) -> amostras 10, 11 e 12
+    assert isinstance(r, Amostras)
     np.testing.assert_array_equal(r.indices, [10, 11, 12])
     assert len(consultar(p, x, 5, 5, 100)) == 0 and len(consultar(p, x, len(x), len(x) + 10, 10)) == 0
     assert len(consultar(p, x, -50, -10, 10)) == 0
     fim = consultar(p, x, len(x) - 900_000, len(x) + 5_000, 800)  # o bloco final incompleto
+    assert isinstance(fim, Envoltoria)
     b = conferir_envoltoria(fim, x, len(x) - 900_000, len(x), 800)
     assert b[-1] == len(x)
     with pytest.raises(ValueError):
@@ -119,6 +121,7 @@ def test_ponto_flutuante_com_nan():
     x[77_777] = 50.0
     (p,) = construir(x)
     env = consultar(p, x, 0, len(x), 100)
+    assert isinstance(env, Envoltoria)
     assert np.nanmax(env.maximos) == 50.0 and not np.isnan(env.minimos).any()
 
 
@@ -127,12 +130,15 @@ def test_aplicar_afim():
     (p,) = construir(x)
     env = consultar(p, x, 0, len(x), 10)
     volts = aplicar_afim(env, 0.5, 1.0)
+    assert isinstance(env, Envoltoria) and isinstance(volts, Envoltoria)
     np.testing.assert_allclose(volts.minimos, env.minimos * 0.5 + 1.0)
     invertido = aplicar_afim(env, -2.0)  # a escala negativa troca o mínimo e o máximo
+    assert isinstance(invertido, Envoltoria)
     np.testing.assert_allclose(invertido.minimos, env.maximos * -2.0)
     np.testing.assert_allclose(invertido.maximos, env.minimos * -2.0)
     assert np.all(invertido.minimos <= invertido.maximos)
     amostras = aplicar_afim(consultar(p, x, 0, 10, 10), 3.0, -1.0)
+    assert isinstance(amostras, Amostras)
     np.testing.assert_allclose(amostras.valores, x[:10] * 3.0 - 1.0)
     assert amostras.valores.dtype == np.float64
 
@@ -146,6 +152,7 @@ def test_consulta_sobre_a_piramide_aberta_do_cache(tmp_path):
     (nova,) = construir(x)
     for inicio, fim in ((0, 500_000), (1234, 98_765)):
         a, b = consultar(do_cache, x, inicio, fim, 640), consultar(nova, x, inicio, fim, 640)
+        assert isinstance(a, Envoltoria) and isinstance(b, Envoltoria)
         np.testing.assert_array_equal(a.bordas, b.bordas)
         np.testing.assert_array_equal(a.minimos, b.minimos)
         np.testing.assert_array_equal(a.maximos, b.maximos)

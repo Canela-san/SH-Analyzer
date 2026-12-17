@@ -22,6 +22,7 @@ from sh_placa.atualizacao import (  # noqa: E402
     PINOS,
     PRU_INSTALADA_NA_COPIA,
     ArquivoDoFirmware,
+    FirmwareParaEnviar,
     apagar_copia,
     atualizar,
     copias_anteriores,
@@ -54,6 +55,13 @@ def hashes(pasta: Path) -> dict[str, str]:
         for p in sorted(pasta.rglob("*"))
         if p.is_file()
     }
+
+
+def _firmware() -> FirmwareParaEnviar:
+    """O firmware deste repositório (o ``firmware_do_aplicativo`` devolve None fora de um repositório)."""
+    firmware = firmware_do_aplicativo(RAIZ)
+    assert firmware is not None, "o firmware/ deste repositório não foi achado"
+    return firmware
 
 
 def com_marca(firmware, nome, marca):
@@ -114,7 +122,7 @@ def test_os_pinos_sao_os_do_setup():
 def test_a_atualizacao_do_firmware_antigo(tmp_path):
     """A placa com o v0.7.0 (sem a saída contínua) recebe o firmware deste repositório: o plano, os passos na ordem,
     a cópia de segurança completa, as capturas intactas, a PRU com o firmware compilado, o ``ler_adc`` novo."""
-    firmware = firmware_do_aplicativo(RAIZ)
+    firmware = _firmware()
 
     async def cenario():
         async with placa_simulada(tmp_path) as placa:
@@ -219,7 +227,7 @@ def test_a_pru_que_nao_sobe_volta_sozinha(tmp_path):
 
 def test_a_queda_no_meio_da_atualizacao(tmp_path):
     """O cabo solta depois da compilação: a atualização segue na placa, e a conexão seguinte a acompanha até o fim."""
-    firmware = firmware_do_aplicativo(RAIZ)
+    firmware = _firmware()
 
     async def cenario():
         async with placa_simulada(tmp_path) as placa:
@@ -245,7 +253,7 @@ def test_voltar_a_uma_copia_anterior_e_recarregar(tmp_path):
     """Depois de atualizar, voltar à cópia do v0.7.0 (a mesma tarefa, com a cópia como origem: o ``ler_adc`` sem a
     saída contínua de novo); a cópia do ``enviar``, com os arquivos das subpastas no alto, volta para as subpastas;
     "Recarregar a PRU" no firmware desatualizado; apagar uma cópia."""
-    firmware = firmware_do_aplicativo(RAIZ)
+    firmware = _firmware()
 
     async def cenario():
         async with placa_simulada(tmp_path) as placa:
@@ -275,7 +283,7 @@ def test_voltar_a_uma_copia_anterior_e_recarregar(tmp_path):
     ).read_bytes()
     assert len(copias) == 2 and len(restam) == 1
     with pytest.raises(ValueError):
-        rodar(apagar_copia(None, "../firmware"))
+        rodar(apagar_copia(None, "../firmware"))  # pyright: ignore[reportArgumentType]  # recusado antes da conexão
 
     copia_do_enviar = replace(copias[0], arquivos=("Makefile", "ler_adc.c", "comum.sh", "ler_adc", "VERSAO"))
     pares = dict(firmware_da_copia(copia_do_enviar, {"comum.sh": "coleta/comum.sh"}).hashes_na_placa)
@@ -314,7 +322,7 @@ def test_o_relogio_de_antes_nao_passa_por_cima_do_boot(tmp_path, monkeypatch):
 def test_a_atualizacao_logo_depois_do_reinicio_espera_a_pru(tmp_path):
     """Pedida com a placa recém-ligada (o SSH responde, mas a PRU0 ainda está sem o driver), a atualização espera a
     PRU aparecer para carregar o firmware, em vez de falhar e voltar à versão de antes."""
-    firmware = firmware_do_aplicativo(RAIZ)
+    firmware = _firmware()
 
     async def cenario():
         async with ServidorDoSimulador(

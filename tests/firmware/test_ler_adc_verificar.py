@@ -10,7 +10,7 @@ import subprocess
 
 import numpy as np
 import pytest
-from pru_falsa import AMOSTRAS_POR_BLOCO, PlacaFalsa, compilar_ler_adc, tem_gcc
+from pru_falsa import AMOSTRAS_POR_BLOCO, PlacaFalsa, PruFalsa, compilar_ler_adc, tem_gcc
 
 pytestmark = pytest.mark.skipif(not tem_gcc(), reason="sem gcc no computador")
 
@@ -46,7 +46,7 @@ def sinal(tons: list[tuple[float, float]], ruido_lsb: float = 0.8, semente: int 
 REDE = (60.0, 25000.0)  # a fundamental a ~76 % do fundo de escala, como a rede de 127 V pelo divisor
 
 
-def verificar(ler_adc, placa, *args, **opcoes_da_pru) -> tuple[subprocess.CompletedProcess, object]:
+def verificar(ler_adc, placa, *args, **opcoes_da_pru) -> tuple[subprocess.CompletedProcess, PruFalsa]:
     pru = placa.pru(**opcoes_da_pru)
     try:
         r = subprocess.run(

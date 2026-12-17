@@ -51,7 +51,10 @@ def test_o_vao_as_celulas_vazias_e_o_painel_de_imagem(tmp_path):
         vao_mm=6.0,
         paineis=(Painel("a", 0, 0, vista="t"), Painel("b", 0, 1, imagem=str(foto)), Painel("c", 1, 0, vista="t")),
     )
-    assert fig.de_dict(fig.para_dict(f, lambda v: {}), "f", lambda d, o: None) == f
+    assert (
+        fig.de_dict(fig.para_dict(f, lambda v: {}), "f", lambda d, o: pytest.fail("a figura não tem vista congelada"))
+        == f
+    )
     for ruim in ({"vao_mm": -1.0}, {"vao_mm": 99.0}):
         with pytest.raises(FiguraInvalida):
             f.com(**ruim)

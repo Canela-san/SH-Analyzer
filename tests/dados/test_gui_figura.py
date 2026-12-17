@@ -145,6 +145,12 @@ def test_a_figura_passa_pelo_projeto_aberto(tmp_path):
     from sh_analyzer_gui.modelo import persistencia
 
     salvo = _com_figuras()
-    projeto, _avisos = persistencia.montar(salvo, None, tmp_path, abrir=lambda *_a, **_k: None, crc_de=lambda _c: None)
+    projeto, _avisos = persistencia.montar(
+        salvo,
+        None,
+        tmp_path,
+        abrir=lambda *_a, **_k: pytest.fail("as capturas do exemplo não existem"),
+        crc_de=lambda _c: None,
+    )
     assert projeto.figuras == salvo.figuras and projeto.figura("fig2").pagina.id == "slide"
     assert persistencia.descrever(projeto, tmp_path).figuras == salvo.figuras

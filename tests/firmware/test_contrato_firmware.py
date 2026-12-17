@@ -339,7 +339,11 @@ def test_offsets_do_cabecalho_usados_pelo_coletar_conferir(fonte_c, defines):
         n = tamanhos[tipo]
         for d in re.findall(r"\[([^\]]+)\]", dims):
             d = d.strip()
-            n *= max_canais_c() if d == "ADS8688_MAX_CANAIS" else inteiro_c(defines.get(d, d))
+            n *= (
+                (max_canais_c() or const.ADS8688_MAX_CANAIS)
+                if d == "ADS8688_MAX_CANAIS"
+                else inteiro_c(defines.get(d, d))
+            )
         posicao += n
     assert posicao == cab.CABECALHO_TAMANHO_TOTAL
     sh = (FIRMWARE / "coleta" / "comum.sh").read_text(encoding="utf-8")
