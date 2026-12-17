@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .. import preferencias
+from .. import idioma, preferencias
 from ..areas.analise.vista_tempo import VistaDeTempo
 from ..componentes.barra_da_vista import BarraDaVista
 from ..componentes.primeiros_passos import NOME_DO_EXEMPLO, Passo, gerar_exemplo
@@ -62,15 +62,23 @@ class PrimeirosPassosDaJanela:
         )
 
     def _arrumar_a_demonstracao(self: JanelaPrincipal, demo, caminhos) -> None:
-        from dataclasses import replace
-
-        from ..modelo.comandos import MudarOpcoesDaVista
-
         def no_projeto(caminho):
             return next(
                 (f for f in self.projeto.fontes if not f.esta_ausente and f.caminho.resolve() == caminho.resolve()),
                 None,
             )
+
+        pilha = self.projeto.pilha
+        pilha.beginMacro(self.tr("Abrir a demonstração {}").format(idioma.t(demo.titulo)))  # um Ctrl+Z tira tudo
+        try:
+            self._montar_a_demonstracao(demo, caminhos, no_projeto)
+        finally:
+            pilha.endMacro()
+
+    def _montar_a_demonstracao(self: JanelaPrincipal, demo, caminhos, no_projeto) -> None:
+        from dataclasses import replace
+
+        from ..modelo.comandos import MudarOpcoesDaVista
 
         self.controle.abrir_capturas([c for c in caminhos if no_projeto(c) is None])
         fontes = [fonte for c in caminhos if (fonte := no_projeto(c)) is not None]

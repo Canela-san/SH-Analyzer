@@ -42,13 +42,9 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
-from typing import TYPE_CHECKING, cast
+from typing import cast
 
 import numpy as np
-
-if TYPE_CHECKING:
-    from sh_analyzer_gui.areas.analise.vista_tempo import VistaDeTempo
-    from sh_analyzer_gui.modelo.objetos import Vista
 
 FONTES = Path(__file__).resolve().parents[1] / "src"
 ALTURAS = {1280: 800, 1920: 1080}
@@ -321,21 +317,25 @@ class FotografoDoReadme(Fotografo):
 
     def _widget(self, nome: str):
         """O widget da vista ``nome`` (tempo ou espectro) na área da Análise."""
-        widget = self.janela.area.widget_da_vista(cast("Vista", self.vistas[nome]))
+        from sh_analyzer_gui.modelo.objetos import Vista
+
+        widget = self.janela.area.widget_da_vista(cast(Vista, self.vistas[nome]))
         if widget is None:
             raise RuntimeError(f"a vista {nome} não está na tela")
         return widget
 
     def fotografar_o_readme(self, pasta: Path) -> list[Path]:
         from sh_analyzer_gui.app import versao
+        from sh_analyzer_gui.areas.analise.vista_tempo import VistaDeTempo
         from sh_analyzer_gui.janela import AREA_ANALISE
+        from sh_analyzer_gui.modelo.objetos import Vista
         from sh_analyzer_gui.tema.aplicar import aparencia
 
         area = self.janela.area
         self.janela.mostrar_area(AREA_ANALISE)
         area.abas.definir_disposicao("empilhadas", [self._widget("tempo"), self._widget("espectro")])
-        area.ativar_vista(cast("Vista", self.vistas["espectro"]))  # o inspetor mostra as opções do espectro
-        tempo = cast("VistaDeTempo", self._widget("tempo"))
+        area.ativar_vista(cast(Vista, self.vistas["espectro"]))  # o inspetor mostra as opções do espectro
+        tempo = cast(VistaDeTempo, self._widget("tempo"))
         feitas = []
         for tema in ("claro", "escuro"):
             aparencia(self.app).definir_cores(contraste="normal")

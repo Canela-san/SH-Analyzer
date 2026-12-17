@@ -115,6 +115,10 @@ def _disparar(janela, qtbot, nome: str, acao: QAction) -> str | None:
     projeto = janela.projeto
     acao.trigger()
     qtbot.wait(5)
+    # Uma ação que começa uma tarefa (as demonstrações geram os sinais) muda o projeto quando ela termina: sem esperar,
+    # a mudança caía na conta da ação seguinte (a CI de 17/12/2026).
+    qtbot.waitUntil(lambda: not janela.tarefas.ativas, timeout=20_000)
+    qtbot.wait(5)
     _fechar_o_que_abriu(janela, qtbot)
     if janela.projeto is not projeto:
         return f"{nome}: trocou de projeto"

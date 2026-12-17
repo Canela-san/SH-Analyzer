@@ -94,3 +94,13 @@ def test_as_demonstracoes_no_menu_do_projeto(janela):
     menu = janela.findChild(QMenu, "menu_demonstracoes")
     assert menu is not None
     assert sorted(a.text() for a in menu.actions()) == sorted(janela.acoes[f"demonstracao_{i}"].text() for i in TITULOS)
+
+
+def test_um_desfazer_tira_a_demonstracao_inteira(janela, qtbot):
+    pilha = janela.projeto.pilha
+    antes = pilha.index()
+    tarefa = janela.abrir_demonstracao("aliasing")
+    qtbot.waitUntil(lambda: _espectro(janela) is not None, timeout=ESPERA_MS)
+    assert tarefa.estado == "concluida" and pilha.index() == antes + 1
+    pilha.undo()
+    assert not janela.projeto.fontes and not janela.projeto.vistas

@@ -1200,6 +1200,7 @@ def logs_do_diario(quantas, todos=False):
             [sistema(journalctl), "-o", "json", "--no-pager", "-b", "-n", str(lidas)] + filtro,
             capture_output=True,
             timeout=20,
+            check=False,  # o código de saída é olhado logo abaixo
         )
     except (OSError, subprocess.SubprocessError):
         return None
@@ -1441,6 +1442,7 @@ def _rodar(argv, tempo=10, entrada=None):
             stderr=subprocess.DEVNULL,
             input=entrada,
             timeout=tempo,
+            check=False,  # o código de saída volta para quem chamou
         )
     except (OSError, subprocess.SubprocessError):
         return None

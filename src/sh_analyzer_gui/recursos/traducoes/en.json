@@ -326,6 +326,7 @@
  "Abre uma issue no GitHub com a versão e o sistema já preenchidos; nada é enviado sem você": "Opens a GitHub issue with the version and the system already filled in; nothing is sent without you",
  "Abrir": "Open",
  "Abrir a barra de anotação (as formas, os textos, a caneta)": "Open the annotation bar (the shapes, the texts, the pen)",
+ "Abrir a demonstração {}": "Open the demonstration {}",
  "Abrir a pasta": "Open the folder",
  "Abrir a pasta do caderno": "Open the notebook folder",
  "Abrir a pasta do log": "Open the log folder",
