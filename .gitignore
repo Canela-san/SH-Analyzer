@@ -84,5 +84,8 @@ Desktop.ini
 # as fotos da interface (scripts/ci.sh fotos)
 .fotos/
 
+# os testes de mutação (scripts/ci.sh mutacao): a cópia mutada do projeto e os resultados
+.mutantes/
+
 # o site da documentação (manual/montar.py): as páginas montadas e as receitas rodadas
 /build/

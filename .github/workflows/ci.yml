@@ -224,6 +224,31 @@ jobs:
           HYPOTHESIS_PROFILE: noturno
         run: scripts/ci.sh testes 3.13 tests/motor/test_propriedades.py
 
+  mutacao:
+    # Os testes de mutação nas contas principais do motor (QLD-05): o mutmut troca uma operação por vez, e a tabela dos que
+    # nenhum teste acusou vai para o resumo do job. A lista deles, com a troca de cada um, fica no artefato. Falha se a
+    # taxa dos mortos cai abaixo do MINIMO_DE_MORTOS do scripts/ci.sh.
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    name: testes de mutação (o motor)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Instalar o uv
+        run: pipx install uv
+
+      - name: Os mutantes
+        run: scripts/ci.sh mutacao
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: mutantes-sobreviventes
+          path: .mutantes/sobreviventes.txt
+          include-hidden-files: true
+          if-no-files-found: ignore
+
   fuzz:
     # O libFuzzer no que o ler_adc lê de fora (AQ-02): a linha de comando e o .bin do resumo, 10 minutos cada um, com
     # os sanitizers. Um achado fica no artefato e vira uma semente (tests/apoio/sementes_do_ler_adc.py) com a correção.

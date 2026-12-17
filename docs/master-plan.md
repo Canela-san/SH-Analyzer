@@ -472,6 +472,37 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   `conversao.py`, `cabecalho.py` e `fundamental.py`, com o relatório dos mutantes sobreviventes como artefato.
 - **Pronto quando.** A taxa de mutantes mortos medida e registrada; os sobreviventes das contas principais
   investigados.
+- **Feito em 16/12/2026.** O `mutmut` 3.10.0 no job noturno `mutacao` (`scripts/ci.sh mutacao`; o `[tool.mutmut]` do
+  `pyproject.toml`), com a tabela no resumo do job, os sobreviventes no artefato e a catraca `MINIMO_DE_MORTOS` (85 %)
+  no `ci.sh`. São 4 098 mutantes, sem as trocas de texto (as palavras das mensagens), e a rodada leva cerca de 30 min
+  em 8 núcleos (o job tem 2 h em 4). A taxa dos mortos, antes e depois dos testes que os sobreviventes pediram:
+
+  | Módulo | Antes | Depois |
+  |---|---:|---:|
+  | `espectro.py` | 84,6 % | 93,1 % |
+  | `harmonicos.py` | 73,7 % | 92,3 % |
+  | `bandas_iec.py` | 77,7 % | 88,8 % |
+  | `conversao.py` | 73,1 % | 91,1 % |
+  | `cabecalho.py` | 77,4 % | 83,6 % |
+  | `fundamental.py` | 77,1 % | 93,1 % |
+  | **o conjunto** | 78,9 % | 89,5 % |
+
+  O que os sobreviventes mostraram:
+  - um defeito: na conversão do `.csv` para o `.bin`, uma linha em branco no meio do trecho entrava na conta do
+    `--inicio` e do `--fim`, tirava uma amostra do trecho e fazia o aviso dizer que o arquivo acabava antes (sai na
+    v1.4.4);
+  - contas sem nenhum teste que as conferisse: o THDG (o THD dos grupos), as bordas dos grupos da IEC 61000-4-7 com os
+    bins pela metade, a fase de um harmônico par, o bin de Nyquist nos harmônicos e nas bandas, os graus de liberdade
+    do Welch (o teste deles estava só em `tests/dados/`), o número de janelas do multitaper, o tempo das colunas do
+    espectrograma e das janelas sincronizadas, o vértice do pico refinado, os -1 dos atributos da v9 no HDF5;
+  - os testes novos ficam nos arquivos das contas: `test_fundamental.py`, `test_espectro.py`, `test_harmonicos.py`,
+    `test_bandas_iec.py`, e o fim do `test_conversao.py` e do `test_cabecalho.py`.
+
+  Os que sobram são, quase todos, os textos do resumo do cabeçalho (`descrever_*`, `_resumo_*`) e trocas sem efeito
+  (o `dtype` de um vetor que já é `float64`, os núcleos do FFT, o tamanho do bloco de leitura, o peso adaptativo do
+  multitaper que converge para o mesmo valor). Na primeira rodada, a seleção dos testes deixava de fora o
+  `test_analise_pesquisa.py`, onde estão os testes dos harmônicos e das bandas, e a taxa saiu 76,3 %; a coluna "antes"
+  já é a da seleção certa.
 
 **QLD-06 — A regressão visual e as fotos automáticas** · P2 · M
 - **Por quê.** As fotos da seção 1.4 acharam seis problemas que nenhum teste viu. O README ainda mostra a v1.0.0.

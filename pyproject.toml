@@ -73,6 +73,37 @@ include = ["supraharmonicos*", "sh_analyzer_gui*", "sh_placa*"]
 [tool.setuptools.package-data]
 sh_analyzer_gui = ["recursos/*.svg", "recursos/*.md", "recursos/*.py", "recursos/fontes/*", "recursos/traducoes/*.json"]
 
+[tool.mutmut]
+# Os testes de mutação (QLD-05 do docs/master-plan.md), por `scripts/ci.sh mutacao` e na rodada noturna: o mutmut muda uma
+# operação por vez nas contas principais e vê se algum teste acusa. A cópia mutada do projeto fica em .mutantes/.
+source_paths = ["src"]
+only_mutate = [
+    "src/supraharmonicos/espectro.py",
+    "src/supraharmonicos/harmonicos.py",
+    "src/supraharmonicos/bandas_iec.py",
+    "src/supraharmonicos/conversao.py",
+    "src/supraharmonicos/cabecalho.py",
+    "src/supraharmonicos/fundamental.py",
+]
+# Sem trocar textos: quase todos são as palavras das mensagens, e as chaves do cabeçalho já têm os testes do formato.
+disable_mutation_types = ["string"]
+mutants_dir = ".mutantes"
+also_copy = ["scripts", "docs", "examples", "firmware", "empacotamento", "manual", "README.md", "CHANGELOG.md"]
+# Um processo só por mutante (o mutmut já usa todos os núcleos).
+pytest_add_cli_args = ["-n0", "-p", "no:cacheprovider", "-m", "not e2e"]
+# Os testes do motor, menos os lentos que só passam por estas contas (a incerteza por Monte Carlo, a fase, a razão e a
+# calibração) e as figuras e os processos filhos da análise: cada mutante vivo roda todos os testes que chegam nele, e quem
+# tem de acusar a troca é o teste da própria conta. Com eles, a rodada levava o triplo do tempo e matava os mesmos.
+pytest_add_cli_args_test_selection = [
+    "tests/motor",
+    "--ignore=tests/motor/test_incerteza.py",
+    "--ignore=tests/motor/test_fase_quadrada.py",
+    "--ignore=tests/motor/test_razao_quadrada.py",
+    "--ignore=tests/motor/test_calibracao_sonda.py",
+    "--deselect=tests/motor/test_analise_pesquisa.py::test_figuras_extras_ao_lado_da_principal",
+    "--deselect=tests/motor/test_analise_pesquisa.py::test_cada_comando_so_carrega_o_que_usa",
+]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # As pastas dos testes no caminho: um teste importa os falsos (tests/apoio/) e, às vezes, as fixtures de outro teste.

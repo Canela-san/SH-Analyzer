@@ -1,5 +1,8 @@
 """Conversão .bin <-> .csv e exportação HDF5 (sempre em blocos)."""
 
+from pathlib import Path
+from typing import TypedDict
+
 import h5py
 import numpy as np
 import pytest
@@ -12,7 +15,16 @@ from supraharmonicos.hdf5 import exportar_hdf5
 
 T = np.arange(5000) / 200_000.0
 SINAL = [3.0 * np.sin(2 * np.pi * 1000 * T), 1.5 * np.sin(2 * np.pi * 2000 * T)]
-PAR = dict(canais=[0, 1], faixas=[FAIXA, FAIXA], ganhos=[1.0, 10.0], offsets=[FAIXA / 2, FAIXA / 2])
+
+
+class Canais(TypedDict):
+    canais: list[int]
+    faixas: list[float]
+    ganhos: list[float]
+    offsets: list[float]
+
+
+PAR: Canais = {"canais": [0, 1], "faixas": [FAIXA, FAIXA], "ganhos": [1.0, 10.0], "offsets": [FAIXA / 2, FAIXA / 2]}
 
 
 def bin_de_teste(tmp_path):
@@ -193,3 +205,135 @@ def test_hdf5_leva_o_perfil_da_sonda_e_o_cabecalho_bruto_sem_mexer_nas_amostras(
         np.testing.assert_array_equal(g["ganho"][()], [1.0, 0.9, 0.5])
         assert list(g.attrs["faixa_freq_valida_hz"]) == [100, 20000] and "PCHIP" in g.attrs["como_aplicar"]
         assert "sondas/canal0" not in f
+
+
+# ---------------------------------------------------------------------------
+# Os limites da conversão (QLD-05): cada teste daqui acusa uma troca no código que nenhum outro acusava.
+# ---------------------------------------------------------------------------
+UM: Canais = {"canais": [0], "faixas": [FAIXA], "ganhos": [2.0], "offsets": [FAIXA / 2]}
+TRES: Canais = {"canais": [0, 1, 2], "faixas": [FAIXA] * 3, "ganhos": [1.0] * 3, "offsets": [FAIXA / 2] * 3}
+
+
+def bin_cru(tmp_path, codigos) -> Path:
+    caminho = tmp_path / "cru.bin"
+    np.array(codigos, dtype="<u2").tofile(caminho)
+    return caminho
+
+
+def csv_de(tmp_path, texto: str) -> Path:
+    caminho = tmp_path / "e.csv"
+    caminho.write_text(texto, encoding="utf-8")
+    return caminho
+
+
+@pytest.mark.parametrize("tensao", [False, True])
+def test_um_canal_vira_amostra_e_valor_contados_do_inicio(tmp_path, tensao, caplog):
+    codigos = [100, 200, 300, 400, 500, 600, 700]
+    csv = tmp_path / "s.csv"
+    with caplog.at_level("INFO"):
+        converter_arquivo(bin_cru(tmp_path, codigos), csv, "uint16", 2, 6, tensao, **UM, tamanho_chunk=3)
+    linhas = csv.read_text(encoding="utf-8").splitlines()
+    volts = converter_para_tensao(np.array(codigos[2:6]), FAIXA, 2.0, "uint16", FAIXA / 2)
+    if tensao:
+        assert linhas == ["amostra,valor_bruto,tensao_v"] + [
+            f"{i},{c},{v:.6f}" for i, c, v in zip(range(2, 6), codigos[2:6], volts)
+        ]
+        assert "| 4 amostra(s) | --formato uint16 | coluna tensao_v incluída" in caplog.text
+    else:
+        assert linhas == ["amostra,valor_bruto", "2,300", "3,400", "4,500", "5,600"]
+        assert caplog.text.rstrip().endswith("| 4 amostra(s) | --formato uint16")
+    assert "--incluir-tensao só tem efeito" not in caplog.text
+
+
+@pytest.mark.parametrize("tensao", [False, True])
+def test_varios_canais_ganham_a_coluna_do_canal_pela_posicao_no_ciclo(tmp_path, tensao, caplog):
+    codigos = [10, 20, 30, 11, 21, 31, 12]
+    csv = tmp_path / "s.csv"
+    with caplog.at_level("INFO"):
+        converter_arquivo(bin_cru(tmp_path, codigos), csv, "uint16", 1, 5, tensao, **TRES, tamanho_chunk=2)
+    linhas = csv.read_text(encoding="utf-8").splitlines()
+    canais = [1, 2, 0, 1]
+    if tensao:
+        volts = converter_para_tensao(np.array(codigos[1:5]), FAIXA, 1.0, "uint16", FAIXA / 2)
+        esperadas = [f"{i},{c},{v},{t:.6f}" for i, c, v, t in zip(range(1, 5), canais, codigos[1:5], volts)]
+        assert linhas == ["amostra,canal,valor_bruto,tensao_v", *esperadas]
+    else:
+        assert linhas == ["amostra,canal,valor_bruto", "1,1,20", "2,2,30", "3,0,11", "4,1,21"]
+    assert "| 3 canais intercalados [0, 1, 2] (coluna 'canal')" in caplog.text
+
+
+def test_mesmo_formato_nos_dois_lados_e_erro(tmp_path):
+    with pytest.raises(ErroSHAN, match=r"mesmo formato \(\.bin\)"):
+        converter_arquivo(bin_cru(tmp_path, [1]), tmp_path / "b.bin", "uint16", 0, None, False, **UM, tamanho_chunk=9)
+
+
+def test_a_tensao_pedida_do_csv_e_avisada_e_ignorada(tmp_path, caplog):
+    destino = tmp_path / "v.bin"
+    converter_arquivo(
+        csv_de(tmp_path, "amostra,valor_bruto\n0,5\n"), destino, "uint16", 0, None, True, **UM, tamanho_chunk=9
+    )
+    assert "--incluir-tensao só tem efeito em .bin -> .csv" in caplog.text
+    assert "NÃO tem o cabeçalho SHAN" in caplog.text
+    np.testing.assert_array_equal(np.fromfile(destino, dtype="<u2"), [5])
+
+
+def test_do_csv_vale_o_trecho_pedido_e_as_linhas_em_branco_sao_puladas(tmp_path, caplog):
+    csv = csv_de(tmp_path, "amostra,valor_bruto\n0,1\n1,2\n\n2,3\n3,4\n4,5\n5,6\n")
+    destino = tmp_path / "t.bin"
+    converter_arquivo(csv, destino, "uint16", 2, 5, False, **UM, tamanho_chunk=2)
+    # O --inicio e o --fim contam amostras: a linha em branco fica fora da conta (antes, ela tirava uma amostra do
+    # trecho e o aviso dizia que o arquivo acabava antes do --fim).
+    np.testing.assert_array_equal(np.fromfile(destino, dtype="<u2"), [3, 4, 5])
+    assert "--fim pediu" not in caplog.text
+    converter_arquivo(csv, destino, "uint16", -3, None, False, **UM, tamanho_chunk=2)
+    np.testing.assert_array_equal(np.fromfile(destino, dtype="<u2"), [1, 2, 3, 4, 5, 6])
+
+
+def test_o_fim_alem_do_arquivo_converte_o_que_ha_e_avisa(tmp_path, caplog):
+    csv = csv_de(tmp_path, "amostra,valor_bruto\n" + "".join(f"{i},{i}\n" for i in range(5)))
+    destino = tmp_path / "t.bin"
+    converter_arquivo(csv, destino, "uint16", 2, 5, False, **UM, tamanho_chunk=9)
+    assert "--fim pediu" not in caplog.text  # exatamente até o fim: nada a avisar
+    converter_arquivo(csv, destino, "uint16", 2, 10, False, **UM, tamanho_chunk=9)
+    assert "--fim pediu 10 amostra(s), mas" in caplog.text and "só tinha 5 linha(s). Convertida(s) 3." in caplog.text
+    np.testing.assert_array_equal(np.fromfile(destino, dtype="<u2"), [2, 3, 4])
+
+
+@pytest.mark.parametrize(
+    ("canais", "fora"),
+    [("0,1,2,0,1,2,0", 0), ("0,1,2,0,1,2,0,2", 1), ("0,1,2,0,2,1", 2)],
+)
+def test_a_coluna_do_canal_fora_do_ciclo_e_avisada_com_a_conta(tmp_path, caplog, canais, fora):
+    linhas = "".join(f"{i},{c},{i}\n" for i, c in enumerate(canais.split(",")))
+    destino = tmp_path / "c.bin"
+    converter_arquivo(
+        csv_de(tmp_path, "amostra,canal,valor_bruto\n" + linhas),
+        destino,
+        "uint16",
+        0,
+        None,
+        False,
+        **UM,
+        tamanho_chunk=9,
+    )
+    if fora:
+        assert f"({fora} linha(s) fora do padrão ['0', '1', '2'])" in caplog.text
+    else:
+        assert "fora do padrão" not in caplog.text
+    assert len(np.fromfile(destino, dtype="<u2")) == len(canais.split(","))
+
+
+@pytest.mark.parametrize(
+    ("texto", "erro"),
+    [
+        ("", "está vazio"),
+        ("amostra,tensao_v\n0,1.0\n", "não tem coluna 'valor_bruto'"),
+        ("amostra,valor_bruto\n", "nenhuma amostra convertida"),
+        ("amostra,valor_bruto\n0,1\n1\n", r"linha de dados 2: valor_bruto '\(ausente\)'"),
+    ],
+)
+def test_um_csv_sem_amostras_validas_e_erro_e_nao_deixa_o_bin(tmp_path, texto, erro):
+    destino = tmp_path / "x.bin"
+    with pytest.raises(ErroSHAN, match=erro):
+        converter_arquivo(csv_de(tmp_path, texto), destino, "uint16", 0, None, False, **UM, tamanho_chunk=9)
+    assert not destino.exists()

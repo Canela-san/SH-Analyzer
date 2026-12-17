@@ -26,6 +26,9 @@
 #                                  falha de cada um (a rodada noturna); falha se um teste fora da quarentena falhou
 #   scripts/ci.sh complexidade     a catraca da complexidade ciclomática (o C901 do ruff): falha se as funções acima
 #                                  de 10 passam do MAXIMO_DE_COMPLEXAS (o número só desce) ou se alguma passa de 20
+#   scripts/ci.sh mutacao [NOMES]  os testes de mutação nas contas principais do motor (QLD-05: o [tool.mutmut] do
+#                                  pyproject.toml): troca uma operação por vez e vê se algum teste acusa; a tabela e os
+#                                  sobreviventes ficam em .mutantes/. NOMES: só estes mutantes (o padrão do mutmut)
 #   scripts/ci.sh auditoria        o pip-audit sobre as versões travadas no uv.lock (todas as extras e os grupos):
 #                                  falha se alguma tem uma vulnerabilidade conhecida (QLD-10)
 #   scripts/ci.sh benchmarks [ARGS] os benchmarks contínuos (DES-01: scripts/benchmarks/): o tempo e a memória de pico
@@ -48,16 +51,19 @@ set -euo pipefail
 readonly SHELLCHECK="shellcheck-py==0.11.0.1"  # versão FIXA: a do Ubuntu da CI (0.9) acusava o que a local não via
 readonly PYRIGHT="pyright[nodejs]==1.1.414"     # versão FIXA, com o Node.js numa roda do PyPI (sem baixar à parte)
 readonly PIP_AUDIT="pip-audit==2.10.1"          # versão FIXA
+readonly MUTMUT="mutmut==3.10.0"                # versão FIXA: outra versão faz outros mutantes, e a taxa muda
 readonly CLANG_TIDY="clang-tidy==18.1.8"        # versão FIXA (as regras estão no .clang-tidy)
 # Os erros do pyright no projeto inteiro em 10/12/2026 (eram 4.362, com as partes da janela e os testes sem o caminho dos
 # tipos; antes, só o motor, o sh_placa e os dados/ eram cobrados). A CI falha se o número sobe, e ele só desce: ao
 # corrigir, baixe-o. Quase todos são o None sem conferir e os vetores do NumPy.
-readonly MAXIMO_DO_PYRIGHT=652
+readonly MAXIMO_DO_PYRIGHT=621
 # A catraca de complexidade (QLD-01 do docs/master-plan.md): as funções com complexidade ciclomática acima de 10 em
 # 05/12/2026, no código do aplicativo e no agente da placa. Só desce: ao simplificar uma, baixe o número. Nenhuma
 # função passa de COMPLEXIDADE_MAXIMA (a meta da v2.0.0: menos de 40 acima de 10).
 readonly MAXIMO_DE_COMPLEXAS=39
 readonly COMPLEXIDADE_MAXIMA=20
+# A menor taxa de mutantes mortos (em %) nas contas principais do motor (QLD-05): 89,5 % em 16/12/2026. Só sobe.
+readonly MINIMO_DE_MORTOS=85
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
@@ -169,6 +175,16 @@ instaveis() {   # $1 = as rodadas
     done
     etapa "a taxa de falha de cada teste"
     uvpy 3.13 com_qt python scripts/taxa_de_falhas.py "${pasta}"/rodada-*.xml
+}
+
+mutacao() {   # $@ = só estes mutantes (padrão: todos)
+    # Num ambiente à parte (.venv-ci/mutacao): o mutmut traz dependências que o projeto não tem.
+    etapa "${MUTMUT}: os mutantes das contas principais do motor"
+    local roda=(uv run --exact --python 3.13 --extra dev --extra placa --with "$MUTMUT")
+    UV_PROJECT_ENVIRONMENT=.venv-ci/mutacao "${roda[@]}" mutmut run "$@"
+    etapa "a tabela e os sobreviventes (.mutantes/sobreviventes.txt)"
+    UV_PROJECT_ENVIRONMENT=.venv-ci/mutacao "${roda[@]}" python scripts/mutantes.py .mutantes \
+        --sobreviventes .mutantes/sobreviventes.txt --minimo "$MINIMO_DE_MORTOS"
 }
 
 complexidade() {
@@ -310,11 +326,12 @@ case "${1:-tudo}" in
     pyright)   tipos ;;
     complexidade) complexidade ;;
     instaveis) instaveis "${2:-5}" ;;
+    mutacao)   mutacao "${@:2}" ;;
     auditoria) auditoria ;;
     benchmarks) benchmarks "${@:2}" ;;
     fotos)     fotos "${2:-}" ;;
     manual)    manual "${2:-}" ;;
     -h|--help) sed -n '2,/^set -euo pipefail/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
-    *)         echo "Uso: scripts/ci.sh [tudo | rapido | testes [VERSAO] | firmware | fuzz [S] | interface | formatar | jornada | cobertura | pintura [N] | pyright | complexidade | instaveis [N] | auditoria | benchmarks [ARGS] | fotos [PASTA] | manual [PASTA]]  (--help para detalhes)" >&2; exit 2 ;;
+    *)         echo "Uso: scripts/ci.sh [tudo | rapido | testes [VERSAO] | firmware | fuzz [S] | interface | formatar | jornada | cobertura | pintura [N] | pyright | complexidade | instaveis [N] | mutacao [NOMES] | auditoria | benchmarks [ARGS] | fotos [PASTA] | manual [PASTA]]  (--help para detalhes)" >&2; exit 2 ;;
 esac
 etapa "tudo certo"

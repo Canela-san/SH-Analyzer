@@ -418,7 +418,7 @@ Quando acrescentar um teste: prefira `main([...])` no mesmo processo (fixture `c
 | Arquivo | O que garante |
 |---|---|
 | `test_registro_e_erros.py` | formato stdout/stderr do logging; hierarquia de erros |
-| `test_cabecalho.py` | cabeçalho v1 a v6, CRC, magic, faixa do ADC por canal, contadores de integridade, versão do firmware e taxa medida, a grade de tempo (folga, atraso, protocolo), conferência de consistência |
+| `test_cabecalho.py` | cabeçalho v1 a v6, CRC, magic, faixa do ADC por canal, contadores de integridade, versão do firmware e taxa medida, a grade de tempo (folga, atraso, protocolo), conferência de consistência; nos limites (QLD-05): a faixa fora da lista, os atrasos de uma edição, os avisos do total e dos bytes, o CRC em blocos de 16 MiB com o andamento, o tamanho plausível da v9 e o CRC refeito só do cabeçalho |
 | `test_canais_e_amostras.py` | listas de canais/calibração, desintercalação, código→volts, leitura de `.bin`/`.csv` |
 | `test_sinteticos.py` | o gerador de sinais (CIE-07): cada componente com o valor pedido, as mesmas amostras em qualquer trecho, o conversor, a gravação e a receita de volta |
 | `test_sonda.py` | validação do JSON (NaN, ids inseguros, faixa), interpolação, avisos, correção restaura amplitude |
@@ -426,7 +426,11 @@ Quando acrescentar um teste: prefira `main([...])` no mesmo processo (fixture `c
 | `test_cristas.py` | a crista do espectrograma (CIE-05): uma varredura e uma frequência modulada conhecidas, uma emissão vizinha mais forte, as falhas, o ruído sozinho e a captura gravada |
 | `test_tons.py` | os tons (CIE-04): cada método contra frequências, níveis e fases conhecidos, os tons mais próximos que 1/T, o falso alarme e o multitaper e o zoom do espectro |
 | `test_dsp.py` | filtros, fundamental, janelas, FFT/Welch, bandas, picos (com sinais de amplitude conhecida) |
-| `test_conversao.py` | round-trip `.bin`↔`.csv`, exportação HDF5 (dados e metadados) |
+| `test_fundamental.py` | a fundamental nos limites (QLD-05): o pico parabólico, a busca com os dois extremos, a estimativa de um sinal longo por pedaços, os cruzamentos da borda refeitos com o período do miolo, as duas passadas em blocos iguais à do sinal inteiro, o limiar de 60 dB e o recorte em ciclos inteiros |
+| `test_espectro.py` | o espectro nos limites (QLD-05): os graus de liberdade do Welch contra Percival e Walden, as bandas (início, fim], o vértice do pico refinado, o Nyquist que não dobra (zoom e multitaper), o espectrograma de uma coluna igual ao Welch, o lote de segmentos ruins pulado, o multitaper em lotes igual ao de uma vez |
+| `test_harmonicos.py` | a tabela de harmônicos nos limites (QLD-05): os grupos da IEC 61000-4-7 com os bins da borda pela metade, o THDG e o THDS, a fase de um harmônico par, o bin de Nyquist só quando existe e o subgrupo de ±5 Hz em 50 e em 60 Hz |
+| `test_bandas_iec.py` | as bandas da IEC 61000-4-7 nos limites (QLD-05): as bordas (b − 100, b + 100], o Nyquist de uma janela par e o último bin de uma ímpar, o `freq_max` nos dois caminhos, as janelas sincronizadas (o tempo, os comprimentos, os limites válidos e os inválidos, os lotes) e os 10 min exatos |
+| `test_conversao.py` | round-trip `.bin`↔`.csv`, exportação HDF5 (dados e metadados); as linhas exatas de 1 e de vários canais, o trecho do `.csv` (as linhas em branco fora da conta), os avisos da coluna `canal` fora do ciclo e do `--fim` além do arquivo |
 | `test_calibracao_sonda.py` | `medir_tom` (amplitude exata com o tom em qualquer posição do bin), resolução de canais, agregação, resumo da resposta, CLI do gerador (os quatro modos de referência: `amplitude` por metadados/constante, `osciloscopio`, `externa`, `shunt`) |
 | `test_referencia.py` | amplitude com unidades (pp/pico/rms, prefixos, entradas ambíguas recusadas), frequência, `ref:` dos metadados (ida e volta, texto livre ao redor) |
 | `test_osciloscopio.py` | leitor de `.m`/`.mat`/`.csv` (variáveis, matriz tempo×valor, escalares de taxa, erros que listam o que foi achado) e ajuste de senoide por mínimos quadrados (amplitude, frequência, DC, poucos ciclos) |
@@ -514,6 +518,7 @@ Quando acrescentar um teste: prefira `main([...])` no mesmo processo (fixture `c
 | `test_manual.py` | o site da documentação sem o MkDocs: o guia em páginas nas duas línguas, os links e o executor das receitas |
 | `test_formato_publicado.py` | a especificação do SHAN em dia com a tabela, e o leitor do Kaitai lendo os vetores de cada versão |
 | `test_mensagens_de_erro.py` | as mensagens em três partes (UX-06): cada erro da `api` e do `sh_placa` diz o que fazer, e a seção do guia que ele cita existe |
+| `test_mutantes.py` | o `scripts/mutantes.py` (QLD-05): a tabela por módulo com a taxa de mortos, os mutantes que não rodaram, o mínimo que reprova e o resumo do job |
 | `test_incerteza.py` | a incerteza (CIE-02): o orçamento da média, do RMS, do pico, de um tom e de uma banda contra um Monte Carlo independente, que simula o conversor e mede pela `api`; a incerteza do perfil da sonda |
 | `test_validacao.py` | a validação contra uma referência (CIE-12): uma captura sintética de valores conhecidos, o En, o JSON dos casos e as marcas do relatório |
 | `test_trechos_ruins.py` | os trechos ruins (DAD-02): os intervalos e o Welch, o espectrograma e as bandas IEC que pulam as janelas deles, contra a média direta das janelas boas no NumPy |
@@ -564,6 +569,7 @@ scripts/ci.sh interface       # os testes da interface gráfica (tests/gui/ e te
 scripts/ci.sh interface 1/2   # só a primeira metade deles (--parte K/N: um teste para cada parte, em rodízio)
 scripts/ci.sh jornada         # a jornada curta da interface neste sistema (a CI a roda no Windows e no macOS)
 scripts/ci.sh fotos /tmp/antes/src  # as fotos da interface, e o que mudou contra outra versão do código
+scripts/ci.sh mutacao         # os testes de mutação do motor (mutmut): a taxa de mortos e .mutantes/sobreviventes.txt
 scripts/ci.sh complexidade    # a catraca: as funções acima de 10 (o C901) não passam de MAXIMO_DE_COMPLEXAS, nenhuma de 30
 scripts/ci.sh instaveis 5     # a interface 5 vezes com os testes em quarentena: a taxa de falha de cada teste
 scripts/ci.sh auditoria       # o pip-audit sobre as versões travadas no uv.lock (as vulnerabilidades conhecidas)
@@ -624,6 +630,20 @@ workflow mensal sobe o branch e a CI, e o resumo do job traz o link para abrir o
 `--instaveis`, no job noturno `instaveis`, que roda a suíte com a interface 5 vezes e publica no resumo a taxa de falha
 de cada teste (`scripts/taxa_de_falhas.py`). O job falha se um teste fora da quarentena falhou alguma vez. Vencidos os
 30 dias, o teste volta ao conjunto padrão: a causa tem de ser achada, ou a quarentena renovada com o motivo novo.
+
+**Os testes de mutação** (desde 16/12/2026, QLD-05): a cobertura diz que o código roda, não que um teste acusa um
+erro nele. O job noturno `mutacao` roda o `mutmut` (versão fixa no `scripts/ci.sh`) sobre as contas principais do motor
+(`espectro.py`, `harmonicos.py`, `bandas_iec.py`, `conversao.py`, `cabecalho.py` e `fundamental.py`, o `[tool.mutmut]`
+do `pyproject.toml`): ele troca uma operação por vez (um `<` por `<=`, um sinal, um número, um argumento) e roda os
+testes do motor que passam pela função trocada. Um mutante que nenhum teste mata é uma troca que passaria sem ninguém ver.
+O `scripts/mutantes.py` põe a tabela por módulo no resumo do job, e o artefato `mutantes-sobreviventes` traz cada
+sobrevivente com a troca dele. O job falha se a taxa dos mortos cai abaixo do `MINIMO_DE_MORTOS` (85 %; 89,5 % em
+16/12/2026). As trocas de texto ficam de fora (são as palavras das mensagens), e os testes lentos que só passam por
+estas contas também (a incerteza por Monte Carlo, a fase, a razão, a calibração): com eles, a rodada levava o triplo e
+matava os mesmos. Um sobrevivente se resolve com o teste que o acusa, no arquivo da conta (`test_espectro.py`,
+`test_harmonicos.py`...), ou fica registrado como equivalente: `dtype=None` num vetor que já é `float64`, o número de
+núcleos do FFT, o tamanho do bloco de leitura. Na máquina: `scripts/ci.sh mutacao` (cerca de 30 min em 8 núcleos; a
+segunda rodada refaz só o que os testes ou o código mudaram).
 
 **A catraca de complexidade** (desde 05/12/2026): o `MAXIMO_DE_COMPLEXAS` do `scripts/ci.sh` é o número de funções com
 complexidade ciclomática acima de 10 no aplicativo e no agente, e só desce; nenhuma passa de 20. Uma função nova que

@@ -129,7 +129,8 @@ def csv_para_bin(
         indice_coluna = cabecalho.index("valor_bruto")
         indice_coluna_canal = cabecalho.index("canal") if "canal" in cabecalho else None
 
-        linhas_dados = itertools.islice(f_in, inicio, fim)
+        # As linhas em branco não são amostras: ficam fora da conta do --inicio e do --fim.
+        linhas_dados = itertools.islice((linha for linha in f_in if linha.strip()), inicio, fim)
 
         # Verificação leve (O(1) de memória) de que a coluna 'canal', se
         # presente, segue um padrão cíclico -- alerta cedo para um CSV
@@ -147,8 +148,6 @@ def csv_para_bin(
         with f_out:
             bloco = []
             for linha in linhas_dados:
-                if not linha.strip():
-                    continue
                 campos = linha.rstrip("\n").split(",")
                 try:
                     valor = int(campos[indice_coluna])

@@ -8,6 +8,7 @@ import pytest
 from capturas_sinteticas import escrever_bin
 from supraharmonicos.cabecalho import (
     CABECALHO_TAMANHO_TOTAL,
+    CabecalhoArquivo,
     conferir_consistencia_cabecalho,
     contar_amostras_arquivo_bin,
     imprimir_resumo_cabecalho,
@@ -625,3 +626,173 @@ def test_um_num_canais_corrompido_na_v1_nao_trava_a_leitura():
     assert time.perf_counter() - inicio < 0.5
     assert not c.crc32_valido
     assert len(c.grandeza_por_canal) == len(c.sonda_id_por_canal) == len(c.lista_canais) <= 8
+
+
+# --------------------------------------------------------------------------------------
+# Os limites (QLD-05): cada teste daqui acusa uma troca no código que nenhum outro acusava.
+# --------------------------------------------------------------------------------------
+
+
+def _lido(caminho) -> CabecalhoArquivo:
+    cabecalho = ler_cabecalho(caminho)
+    assert isinstance(cabecalho, CabecalhoArquivo)
+    return cabecalho
+
+
+def test_a_faixa_de_um_canal_fora_da_lista_ou_desconhecida_e_none(tmp_path):
+    p, _ = _captura_v9(tmp_path)
+    c = _lido(p)
+    assert [c.faixa_total_v(k) for k in (-1, 0, 1, 2)] == [None, 20.48, 5.12, None]
+    v2 = _lido(escrever_bin(tmp_path / "v2.bin", SINAL, versao=2))
+    assert v2.faixa_total_v(0) is None
+
+
+def test_os_atrasos_dos_canais_sao_os_da_edicao_so_quando_ela_os_guardou(tmp_path):
+    from dataclasses import replace
+
+    from supraharmonicos.cabecalho import atrasos_dos_canais
+
+    assert atrasos_dos_canais(None, 1_000.0, 3) == [0.0, 0.001, 0.002]
+    p, _ = _captura_v9(tmp_path)
+    original = _lido(p)
+    assert original.atraso_de_amostragem_por_canal_s[1] != 0.001
+    # Sem edição vale a taxa pedida, não a do cabeçalho: quem chama já resolveu qual é a taxa.
+    assert atrasos_dos_canais(original, 1_000.0, 2) == [0.0, 0.001]
+    editado = replace(original, edicoes_json='[{"atrasos_s": [0.0, 7e-06]}]')
+    assert atrasos_dos_canais(editado, 1_000.0, 2) == [0.0, 7e-06]
+    assert atrasos_dos_canais(editado, 1_000.0, 3) == [0.0, 0.001, 0.002]  # a edição é de outra contagem de canais
+
+
+def _avisos(caplog) -> list[str]:
+    return [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+
+
+def test_a_contagem_de_canais_errada_e_erro_e_diz_os_do_cabecalho(tmp_path):
+    from supraharmonicos.erros import ErroSHAN
+
+    c = _lido(escrever_bin(tmp_path / "a.bin", SINAL, (0, 3), (0, 1), ("", "x")))
+    with pytest.raises(ErroSHAN, match=r"registra 2 canal\(is\) \(\[0, 3\]\)"):
+        conferir_consistencia_cabecalho(c, [0, 1, 2], False, 2000, "uint16")
+    conferir_consistencia_cabecalho(c, [0, 1, 2], True, 2000, "uint16")  # os canais vieram do próprio cabeçalho
+
+
+@pytest.mark.parametrize(
+    ("total", "bytes_por_amostra", "avisos"),
+    [(2000, 2, []), (0, 2, []), (1, 2, ["registra 1 amostra(s)"]), (2000, 0, []), (2000, 1, ["registra 1 byte(s)"])],
+)
+def test_o_total_e_os_bytes_do_cabecalho_contra_o_arquivo(tmp_path, caplog, total, bytes_por_amostra, avisos):
+    from dataclasses import replace
+
+    c = _lido(escrever_bin(tmp_path / "a.bin", SINAL))
+    c = replace(c, total_amostras_gravadas=total, bytes_por_amostra=bytes_por_amostra)
+    with caplog.at_level(logging.WARNING):
+        conferir_consistencia_cabecalho(c, [0, 1], True, 2000, "uint16")
+    assert len(_avisos(caplog)) == len(avisos)
+    for esperado, aviso in zip(avisos, _avisos(caplog)):
+        assert esperado in aviso
+
+
+def test_o_crc_das_amostras_soma_os_blocos_e_mostra_o_andamento(tmp_path):
+    """Mais de 16 MiB de amostras: o CRC passa de um bloco para o seguinte, e o andamento sobe até 1."""
+    import zlib
+
+    from supraharmonicos.cabecalho import conferir_crc_das_amostras, reescrever_campos
+
+    p, _ = _captura_v9(tmp_path)
+    amostras = np.random.default_rng(3).integers(0, 1 << 16, size=9_000_000, dtype="<u2").tobytes()
+    cabecalho = reescrever_campos(
+        p.read_bytes()[:4096],
+        fixa={"total_amostras_gravadas": 9_000_000},
+        extensao={"crc32_amostras": zlib.crc32(amostras)},
+    )
+    grande = tmp_path / "grande.bin"
+    grande.write_bytes(cabecalho + amostras)
+    andamento: list[float] = []
+    assert conferir_crc_das_amostras(grande, _lido(grande), progresso=andamento.append) is True
+    assert andamento == [pytest.approx((1 << 24) / len(amostras)), 1.0]
+    assert conferir_crc_das_amostras(grande, _lido(grande), cancelado=lambda: True) is None
+
+
+def test_o_tamanho_da_v9_fora_do_plausivel_vira_4096_com_aviso(caplog):
+    import struct
+
+    from capturas_sinteticas import montar_cabecalho
+    from supraharmonicos.cabecalho import _FORMATO_EXTENSAO_V9, _tamanho_total
+
+    fixa = bytearray(montar_cabecalho(10, (0, 1), (0, 1), ("", ""), 400_000, versao=9)[:1024])
+    menor = 1024 + struct.calcsize(_FORMATO_EXTENSAO_V9)
+    for tamanho, vale in ((menor, menor), (1 << 20, 1 << 20), (menor - 2, 4096), ((1 << 20) + 2, 4096), (5001, 4096)):
+        struct.pack_into("<I", fixa, 8, tamanho)
+        caplog.clear()
+        assert _tamanho_total(bytes(fixa), "x") == vale, tamanho
+        assert bool(_avisos(caplog)) == (vale != tamanho)
+        if vale != tamanho:
+            assert f"tamanho {tamanho} bytes não é plausível" in _avisos(caplog)[0]
+    # Os primeiros bytes de uma v9, sem os 1024: não há tamanho a ler, e vale o da parte fixa.
+    assert _tamanho_total(bytes(fixa[:100]), "x") == 1024
+
+
+def test_um_cabecalho_do_tamanho_exato_da_extensao_ou_da_reserva_tem_os_campos_delas(tmp_path):
+    import struct
+
+    from supraharmonicos.cabecalho import (
+        _FORMATO_RESERVA_V9,
+        _OFFSET_RESERVA_V9,
+        interpretar_cabecalho,
+        reescrever_campos,
+    )
+
+    p, _ = _captura_v9(tmp_path)
+    bruto = reescrever_campos(p.read_bytes()[:4096], reserva={"fim_pelo_computador": 1})
+    com_a_reserva = interpretar_cabecalho(bruto[: _OFFSET_RESERVA_V9 + struct.calcsize(_FORMATO_RESERVA_V9)], "x")
+    so_a_extensao = interpretar_cabecalho(bruto[:_OFFSET_RESERVA_V9], "x")
+    sem_a_extensao = interpretar_cabecalho(bruto[: _OFFSET_RESERVA_V9 - 1], "x")
+    inteiro = interpretar_cabecalho(bruto, "x")
+    assert com_a_reserva.crc32_amostras == so_a_extensao.crc32_amostras == inteiro.crc32_amostras is not None
+    assert com_a_reserva.fim_pelo_computador and inteiro.fim_pelo_computador
+    assert not so_a_extensao.fim_pelo_computador and sem_a_extensao.crc32_amostras is None
+
+
+def test_reescrever_recusa_um_cabecalho_de_4096_bytes_sem_o_magic_ou_de_antes_da_v9(tmp_path):
+    import struct
+
+    from supraharmonicos.cabecalho import reescrever_campos
+
+    p, _ = _captura_v9(tmp_path)
+    bruto = bytearray(p.read_bytes()[:4096])
+    sem_magic = bytes(b"XXXX" + bruto[4:])
+    struct.pack_into("<I", bruto, 4, 8)
+    for errado in (sem_magic, bytes(bruto)):
+        with pytest.raises(ValueError, match="não é v9"):
+            reescrever_campos(errado, fixa={"blocos_gravados": 1})
+
+
+def test_o_crc_refeito_cobre_so_o_cabecalho(tmp_path):
+    from supraharmonicos.cabecalho import interpretar_cabecalho, reescrever_campos
+
+    p, _ = _captura_v9(tmp_path)
+    junto = reescrever_campos(p.read_bytes()[:4096] + b"\x01\x02", fixa={"blocos_gravados": 3})
+    assert interpretar_cabecalho(junto[:4096], "x").crc32_valido
+
+
+def test_os_atributos_da_v9_marcam_com_menos_1_o_que_nao_foi_gravado(tmp_path):
+    """O HDF5 não guarda None: o que a captura não chegou a gravar (o cabeçalho final) vai como -1, e o que gravou, com o
+    valor."""
+    from capturas_sinteticas import montar_cabecalho
+
+    p = tmp_path / "sem_final.bin"
+    p.write_bytes(montar_cabecalho(1000, (1,), (0,), ("",), 400_000, versao=9, blocos=0, total_amostras=0))
+    sem_final = _lido(p).para_attrs_hdf5()
+    for nome in ("crc32_amostras", "timestamp_fim_unix", "timestamp_fim_ns", "pior_bloco_ms", "duracao_monotonica_s"):
+        assert sem_final[nome] == -1, nome
+    assert "amostras_saturadas_por_canal" not in sem_final
+    completo, _ = _captura_v9(tmp_path)
+    c = _lido(completo)
+    attrs = c.para_attrs_hdf5()
+    assert attrs["crc32_amostras"] == c.crc32_amostras is not None
+    for nome in ("timestamp_fim_unix", "timestamp_fim_ns", "pior_bloco_ms", "duracao_monotonica_s"):
+        assert attrs[nome] == getattr(c, nome) != -1, nome
+    for nome, tipo in (("codigo_minimo_por_canal", np.uint16), ("amostras_saturadas_por_canal", np.uint64)):
+        valores = attrs[nome]
+        assert isinstance(valores, np.ndarray) and valores.dtype == tipo
+        np.testing.assert_array_equal(valores, getattr(c, nome))
