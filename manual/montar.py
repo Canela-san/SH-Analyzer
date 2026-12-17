@@ -105,7 +105,7 @@ CAPITULOS: list[tuple[str, list[str]]] = [
             "arquitetura.md",
         ],
     ),
-    ("Ajuda", ["glossario.md", "versoes.md", "contribuir.md", "uso-comercial.md", "privacidade.md"]),
+    ("Ajuda", ["problemas.md", "glossario.md", "versoes.md", "contribuir.md", "uso-comercial.md", "privacidade.md"]),
 ]
 """Os capítulos do manual, na ordem: o título (o número vem da posição) e as entradas, cada uma uma seção do guia
 (``guia:<id>``), uma página da pasta do site (``.md``) ou as receitas. Cada seção do guia mora em exatamente um capítulo."""
@@ -120,6 +120,7 @@ TITULOS = {
     "incerteza.md": "A incerteza de medida",
     "validacao.md": "O relatório de validação",
     "arquitetura.md": "A arquitetura do software",
+    "problemas.md": "Problemas e perguntas frequentes",
     "glossario.md": "O glossário",
     "versoes.md": "As novidades de cada versão",
     "contribuir.md": "Contribuir",
@@ -138,7 +139,7 @@ DESCRICOES = [
     "O lote, os scripts, o console, as extensões, as receitas e a api em Python.",
     "O modo didático: as demonstrações para uma aula sobre o espectro.",
     "Todos os comandos e atalhos, as configurações, o formato dos arquivos, a incerteza e a validação.",
-    "O glossário, as novidades, como contribuir e o uso comercial.",
+    "Os problemas e as perguntas frequentes, o glossário, as novidades e como contribuir.",
 ]
 """Uma frase por capítulo, no cartão do início."""
 
