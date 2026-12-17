@@ -21,11 +21,15 @@ Para conferir o que baixou, as somas SHA-256 de cada arquivo estão no `SHA256SU
 
 ## O que há de novo
 
-A v1.4.6 ganha uma página na internet e um manual novo:
+A v1.4.7 completa o manual: todas as funções explicadas, com a foto de cada uma, e o manual inteiro para imprimir:
 
-- **a página do projeto,** em https://canela-san.github.io/SH-Analyzer/: o espectro da captura de exemplo, o aplicativo, os números de bancada, como instalar em cada sistema e a busca no manual;
-- **o manual, refeito:** em dez capítulos numerados, com a instalação passo a passo em cada sistema (atualizar, desinstalar, conferir o download e os problemas mais comuns), os primeiros passos em roteiro e um glossário que mostra a definição ao passar o mouse sobre o termo, em qualquer página;
-- **os primeiros passos do guia (F1):** o roteiro do exemplo à primeira medida, com o que aparece na tela em cada passo. A captura de exemplo tem 5,2 s (o guia dizia 2,6 s).
+- **o guia (F1) explica todos os comandos:** os 76 comandos da janela estão no guia, cada um na seção da sua função, e um teste não deixa entrar um comando novo sem explicação;
+- **a foto de cada função:** cada análise abre, no manual, com a foto da própria tela, tirada pelo aplicativo na hora de publicar, no tema claro e no escuro;
+- **o passeio pela janela:** a seção da janela abre com a foto inteira e números sobre cada parte, explicados logo abaixo;
+- **os comandos e os atalhos:** uma página com todos, cada um com o atalho e o link para a explicação, e os gestos do mouse;
+- **os problemas e as perguntas frequentes:** o que fazer quando algo dá errado, e como relatar um problema;
+- **o manual inteiro para imprimir:** numa página só, com a capa e o sumário, e em PDF, para ler sem internet;
+- **o painel de baixo:** o guia dizia três abas, e são cinco: as Medidas, as Tarefas, os Avisos, as Anotações e o Console.
 
 Os projetos continuam no formato 9, o da v1.0.
 

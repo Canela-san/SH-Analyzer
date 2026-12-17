@@ -4,6 +4,18 @@ O que mudou em cada versão, da mais nova para a mais velha, no formato [Keep a 
 Gerado das novidades do aplicativo por `empacotamento/changelog.py`: edite o `src/sh_analyzer_gui/recursos/novidades.md`, e não este arquivo.
 As versões anteriores à v1.1.0 estão na [página das releases](https://github.com/Canela-san/SH-Analyzer/releases).
 
+## [1.4.7] - 2026-12-17
+
+A v1.4.7 completa o manual: todas as funções explicadas, com a foto de cada uma, e o manual inteiro para imprimir:
+
+- **o guia (F1) explica todos os comandos:** os 76 comandos da janela estão no guia, cada um na seção da sua função, e um teste não deixa entrar um comando novo sem explicação;
+- **a foto de cada função:** cada análise abre, no manual, com a foto da própria tela, tirada pelo aplicativo na hora de publicar, no tema claro e no escuro;
+- **o passeio pela janela:** a seção da janela abre com a foto inteira e números sobre cada parte, explicados logo abaixo;
+- **os comandos e os atalhos:** uma página com todos, cada um com o atalho e o link para a explicação, e os gestos do mouse;
+- **os problemas e as perguntas frequentes:** o que fazer quando algo dá errado, e como relatar um problema;
+- **o manual inteiro para imprimir:** numa página só, com a capa e o sumário, e em PDF, para ler sem internet;
+- **o painel de baixo:** o guia dizia três abas, e são cinco: as Medidas, as Tarefas, os Avisos, as Anotações e o Console.
+
 ## [1.4.6] - 2026-12-17
 
 A v1.4.6 ganha uma página na internet e um manual novo:
@@ -187,6 +199,7 @@ Os projetos continuam no formato 9, o da v1.0.
 
 O SH-Analyzer é distribuído sob a **PolyForm Noncommercial 1.0.0**.
 
+[1.4.7]: https://github.com/Canela-san/SH-Analyzer/compare/v1.4.6...v1.4.7
 [1.4.6]: https://github.com/Canela-san/SH-Analyzer/compare/v1.4.5...v1.4.6
 [1.4.5]: https://github.com/Canela-san/SH-Analyzer/compare/v1.4.4...v1.4.5
 [1.4.4]: https://github.com/Canela-san/SH-Analyzer/compare/v1.4.3...v1.4.4

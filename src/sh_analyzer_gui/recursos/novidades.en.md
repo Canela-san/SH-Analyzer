@@ -1,3 +1,13 @@
+v1.4.7 completes the manual: every function explained, with a picture of each, and the whole manual to print:
+
+- **the guide (F1) explains every command:** the window's 76 commands are in the guide, each in the section of its function, and a test keeps a new command from going in without an explanation;
+- **a picture of each function:** each analysis opens, in the manual, with a picture of its own screen, taken by the application when the site is published, in the light and the dark theme;
+- **a tour of the window:** the window section opens with the full picture and numbers on each part, explained right below;
+- **the commands and the shortcuts:** one page with all of them, each with its shortcut and a link to its explanation, and the mouse gestures;
+- **problems and frequent questions:** what to do when something goes wrong, and how to report a problem;
+- **the whole manual to print:** on one page, with a cover and a table of contents, and as a PDF, to read offline;
+- **the bottom panel:** the guide said three tabs, and there are five: Measurements, Tasks, Warnings, Annotations and Console.
+
 v1.4.6 gets a web page and a new manual:
 
 - **the project page,** at https://canela-san.github.io/SH-Analyzer/: the spectrum of the example capture, the application, the bench numbers, how to install on each system and a search box into the manual;
