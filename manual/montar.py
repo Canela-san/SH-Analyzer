@@ -203,13 +203,30 @@ def _sem_links_do_aplicativo(texto: str) -> str:
     return re.sub(r"\[[^\]]*\]\(sh-analyzer:[^)]*\)", lambda _m: TEXTOS["no_aplicativo"], texto)
 
 
-def _guia(pasta: Path) -> None:
+def _foto(nome: str, titulo: str, fotos: Path | None) -> str:
+    """A foto da tela da seção, no alto da página, nos dois temas (``scripts/fotografar.py manual``), com o link para
+    vê-la inteira; sem as fotos (a CI, os testes), nada."""
+    if fotos is None or not all((fotos / f"{nome}-{t}.webp").is_file() for t in ("claro", "escuro")):
+        return ""
+    alt = f"A tela do SH-Analyzer: {titulo[0].lower()}{titulo[1:]}, com a captura de exemplo"
+    return (
+        "".join(
+            f"[![{alt}](../assets/fotos/{nome}-{tema}.webp#only-{modo}){{ loading=lazy }}](../assets/fotos/{nome}-{tema}.webp)\n"
+            for tema, modo in (("claro", "light"), ("escuro", "dark"))
+        )
+        + "\n"
+    )
+
+
+def _guia(pasta: Path, fotos: Path | None = None) -> None:
     secoes = secoes_do_guia("pt")
     (pasta / "guia").mkdir(parents=True)
     for nome, (titulo, texto) in secoes.items():
         texto = _sem_links_do_aplicativo(texto)
         texto = re.sub(r"\]\(#([\w-]+)\)", lambda m: f"]({m[1]}.md)" if m[1] in secoes else m[0], texto)
-        (pasta / "guia" / f"{nome}.md").write_text(f"# {titulo}\n\n{texto}\n", encoding="utf-8")
+        (pasta / "guia" / f"{nome}.md").write_text(
+            f"# {titulo}\n\n{_foto(nome, titulo, fotos)}{texto}\n", encoding="utf-8"
+        )
 
 
 def _receitas(pasta: Path, rodar: bool = True) -> list[tuple[str, str]]:
@@ -331,7 +348,8 @@ def montar(fonte: Path = FONTE, *, rodar_receitas: bool = True) -> Path:
     """As páginas em ``fonte``, e o ``mkdocs.yml`` pronto. Devolve o caminho dele."""
     shutil.rmtree(fonte, ignore_errors=True)
     docs = fonte / "docs"
-    _guia(docs)
+    fotos = Path(os.environ["SH_ANALYZER_FOTOS_DO_MANUAL"]) if os.environ.get("SH_ANALYZER_FOTOS_DO_MANUAL") else None
+    _guia(docs, fotos)
     paginas_do_site(docs, versao_do_site())
     receitas = _receitas(docs / "receitas", rodar_receitas)
     (docs / "api.md").write_text(API, encoding="utf-8")
@@ -348,6 +366,10 @@ def montar(fonte: Path = FONTE, *, rodar_receitas: bool = True) -> Path:
     shutil.copy(letras / "AtkinsonHyperlegibleNext-OFL.txt", recursos / "fontes" / "OFL.txt")
     for foto in ("aplicativo-claro.webp", "aplicativo-escuro.webp"):
         shutil.copy(RAIZ / "docs" / "images" / "readme" / foto, recursos / foto)
+    if fotos is not None:
+        (recursos / "fotos").mkdir()
+        for foto in fotos.glob("*.webp"):
+            shutil.copy(foto, recursos / "fotos" / foto.name)
     (fonte / "includes").mkdir()
     glossario = (RAIZ / "manual" / "paginas" / "glossario.md").read_text(encoding="utf-8")
     (fonte / "includes" / "abreviacoes.md").write_text(abreviacoes(glossario), encoding="utf-8")

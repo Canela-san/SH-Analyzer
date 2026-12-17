@@ -169,3 +169,27 @@ def test_o_glossario_vira_as_dicas_do_mouse(manual, montado):
     termos = [linha.split("]")[0] for linha in linhas]
     assert len(termos) >= 15 and len(set(termos)) == len(termos)
     assert all(linha.endswith(".") and "*" not in linha[2:] for linha in linhas)
+
+
+def test_cada_foto_do_manual_e_de_uma_secao_do_guia(manual, monkeypatch):
+    montar, _ = manual
+    monkeypatch.syspath_prepend(str(RAIZ / "scripts"))
+    import fotografar
+
+    assert set(fotografar.FOTOS_DO_MANUAL) <= set(montar.secoes_do_guia("pt"))
+
+
+def test_as_fotos_entram_no_alto_da_pagina_da_secao(manual, tmp_path, monkeypatch):
+    montar, _ = manual
+    fotos = tmp_path / "fotos"
+    fotos.mkdir()
+    for tema in ("claro", "escuro"):
+        (fotos / f"espectro-{tema}.webp").write_bytes(b"RIFF")
+    monkeypatch.setenv("SH_ANALYZER_FOTOS_DO_MANUAL", str(fotos))
+    docs = montar.montar(tmp_path / "fonte", rodar_receitas=False).parent / "docs"
+    espectro = (docs / "guia" / "espectro.md").read_text(encoding="utf-8")
+    assert "](../assets/fotos/espectro-claro.webp#only-light)" in espectro
+    assert "](../assets/fotos/espectro-escuro.webp#only-dark)" in espectro
+    assert espectro.index("#only-light") < espectro.index("\n## ") if "\n## " in espectro else True
+    assert (docs / "assets" / "fotos" / "espectro-escuro.webp").is_file()
+    assert "assets/fotos" not in (docs / "guia" / "tempo.md").read_text(encoding="utf-8")  # sem a foto, nada

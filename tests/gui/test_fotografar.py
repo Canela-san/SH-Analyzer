@@ -141,3 +141,20 @@ def test_a_foto_do_readme_sai_nos_dois_temas_com_a_versao(tmp_path, monkeypatch,
     claro, escuro = (f.ler_foto(tmp_path / "readme" / f"aplicativo-{t}.webp").mean() for t in ("claro", "escuro"))
     assert claro > escuro + 60
     assert not list((tmp_path / "casa").rglob("*")), "o fotografar escreveu na pasta do usuário"
+
+
+def test_as_fotos_do_manual_saem_nos_dois_temas_com_a_versao(tmp_path, monkeypatch, qapp):
+    """O manual (etapa 2): uma foto de cada função, nos dois temas, com a versão gravada no arquivo."""
+    monkeypatch.setenv("HOME", str(tmp_path / "casa"))
+    (tmp_path / "casa").mkdir()
+    assert f.main(["manual", str(tmp_path / "manual")]) == 0
+    from sh_analyzer_gui.app import versao
+
+    feitas = sorted(p.name for p in (tmp_path / "manual").glob("*.webp"))
+    assert feitas == sorted(f"{secao}-{tema}.webp" for secao in f.FOTOS_DO_MANUAL for tema in ("claro", "escuro"))
+    for caminho in (tmp_path / "manual").glob("*.webp"):
+        pixels = f.ler_foto(caminho)
+        assert pixels.shape == (*reversed(f.TAMANHO_DO_MANUAL), 3), caminho.name
+        assert len(np.unique(pixels[::9, ::9].reshape(-1, 3), axis=0)) > 20, caminho.name
+        assert f.versao_da_foto(caminho) == versao()
+    assert not list((tmp_path / "casa").rglob("*")), "o fotografar escreveu na pasta do usuário"

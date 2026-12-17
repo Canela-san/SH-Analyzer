@@ -55,6 +55,25 @@ TAMANHO_DO_README = (1600, 960)
 TRECHO_DO_README_S = (1.0, 1.05)  # três ciclos de 60 Hz
 PASTA_DO_README = FONTES.parent / "docs" / "images" / "readme"
 SOFTWARE = 0x0131  # a tag do EXIF com o programa que fez a imagem: "SH-Analyzer 1.4.5"
+TAMANHO_DO_MANUAL = (1440, 900)
+FOTOS_DO_MANUAL = {
+    "tempo": "analise-tempo",
+    "espectro": "analise-espectro",
+    "bandas": "analise-bandas",
+    "espectrograma": "analise-espectrograma",
+    "harmonicos": "analise-harmonicos",
+    "xy": "analise-xy",
+    "histograma": "analise-histograma",
+    "eventos": "analise-eventos",
+    "qualidade": "analise-qualidade",
+    "transferencia": "analise-transferencia",
+    "metricas": "analise-metricas",
+    "instrumento": "analise-instrumento",
+    "perfis": "analise-sonda",
+    "figuras": "figuras",
+    "aquisicao": "aquisicao-visao-geral",
+}
+"""As fotos do manual (``manual/montar.py`` as põe no alto da página): a seção do guia e a cena do fotógrafo."""
 
 BLOCO = 16  # pixels
 LIMITE_DO_BLOCO = 4.0  # a média da diferença de cor do bloco, em níveis de 0 a 255, no canal que mais mudou
@@ -217,7 +236,7 @@ class Fotografo:
             if time.monotonic() > prazo:
                 raise TimeoutError("a captura de exemplo não abriu")
         fonte = janela.projeto.fontes[0]
-        janela.area.plotar_canal(fonte, fonte.canais[0].numero)
+        janela.area.plotar_canal(fonte, self._canal_do_exemplo(fonte))
         tempo = janela.vista_ativa()
         self.assentar()  # a vista de tempo se enquadra antes: o espectro segue a janela dela
         vistas = {"tempo": tempo}
@@ -231,6 +250,10 @@ class Fotografo:
         janela.figuras.nova_figura()
         self.assentar()
         return vistas
+
+    def _canal_do_exemplo(self, fonte) -> int:
+        """O canal que vai para a vista de tempo: o primeiro (a corrente do exemplo)."""
+        return fonte.canais[0].numero
 
     def cenas(self) -> Iterator[tuple[str, Callable[[], object]]]:
         from sh_analyzer_gui.areas.aquisicao.lateral import SECOES
@@ -356,6 +379,41 @@ class FotografoDoReadme(Fotografo):
         return feitas
 
 
+class FotografoDoManual(Fotografo):
+    """As fotos do manual: cada vista e área com o exemplo, a tensão na vista de tempo, sem o painel de baixo."""
+
+    TAMANHO = TAMANHO_DO_MANUAL
+
+    def _canal_do_exemplo(self, fonte) -> int:
+        from supraharmonicos.api import GRANDEZA_TENSAO
+
+        return next(c.numero for c in fonte.canais if c.grandeza == GRANDEZA_TENSAO)
+
+    def fotografar_o_manual(self, pasta: Path) -> list[Path]:
+        from sh_analyzer_gui.app import versao
+        from sh_analyzer_gui.tema.aplicar import aparencia
+
+        pasta.mkdir(parents=True, exist_ok=True)
+        cenas = dict(self.cenas())
+        feitas = []
+        for tema in ("claro", "escuro"):
+            aparencia(self.app).definir_cores(contraste="normal")
+            aparencia(self.app).aplicar(tema)
+            for secao, cena in FOTOS_DO_MANUAL.items():
+                cenas[cena]()
+                self.janela.dock_inferior.hide()
+                self.assentar(20)
+                with tempfile.TemporaryDirectory(prefix="manual-") as temporaria:
+                    png = Path(temporaria) / "foto.png"
+                    if not self.janela.grab().toImage().save(str(png)):
+                        raise OSError(f"não deu para gravar {png}")
+                    pixels = ler_foto(png)
+                caminho = pasta / f"{secao}-{tema}.webp"
+                gravar_webp(caminho, pixels, versao())
+                feitas.append(caminho)
+        return feitas
+
+
 def _ambiente(pasta: Path, idioma: str) -> dict[str, str]:
     """Nada do usuário é lido nem escrito: a configuração, o cache, o log e as pastas do XDG ficam em ``pasta``."""
     for nova in ("config", "dados"):
@@ -459,6 +517,25 @@ def _readme(args: argparse.Namespace) -> int:
     return 0
 
 
+def manual(args: argparse.Namespace) -> int:
+    """Num processo à parte, como o ``tirar``: nada do usuário é lido nem escrito."""
+    args.pasta.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="fotos-") as temporaria:
+        comando = [sys.executable, __file__, "_manual", str(args.pasta.resolve())]  # o código de saída volta
+        return subprocess.run(comando, env=_ambiente(Path(temporaria), "pt"), cwd=temporaria, check=False).returncode
+
+
+def _manual(args: argparse.Namespace) -> int:
+    _usar_o_codigo(FONTES)
+    _fixar_o_disco()
+    inicio = time.monotonic()
+    fotografo = FotografoDoManual()
+    feitas = fotografo.fotografar_o_manual(args.pasta)
+    fotografo.fechar()
+    sys.stdout.write(f"{len(feitas)} fotos do manual, {time.monotonic() - inicio:.0f} s\n")
+    return 0
+
+
 def comparar(args: argparse.Namespace) -> int:
     comparacoes = comparar_pastas(args.antes, args.depois, args.diferencas)
     sys.stdout.write(em_markdown(comparacoes) + "\n")
@@ -487,6 +564,12 @@ def main(argv: list[str] | None = None) -> int:
     for nome, funcao in (("readme", readme), ("_readme", _readme)):
         s = sub.add_parser(nome, help="refaz a foto do aplicativo no README" if nome == "readme" else argparse.SUPPRESS)
         s.add_argument("pasta", type=Path, nargs="?", default=PASTA_DO_README)
+        s.set_defaults(funcao=funcao)
+    for nome, funcao in (("manual", manual), ("_manual", _manual)):
+        s = sub.add_parser(
+            nome, help="as fotos de cada função, para o manual" if nome == "manual" else argparse.SUPPRESS
+        )
+        s.add_argument("pasta", type=Path)
         s.set_defaults(funcao=funcao)
     s = sub.add_parser("comparar", help="compara as fotos de duas pastas, pelo nome")
     s.add_argument("antes", type=Path)

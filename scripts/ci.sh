@@ -40,6 +40,8 @@
 #                                  versão: um teste cobra)
 #   scripts/ci.sh manual [PASTA]   o site da documentação (DOC-02: manual/montar.py) em PASTA: roda as receitas e
 #                                  falha se uma delas, ou um link, não funciona
+#   scripts/ci.sh fotos-do-manual [PASTA]  as fotos de cada função, nos dois temas, para o manual (o Pages as
+#                                  tira na hora de publicar; com SH_ANALYZER_FOTOS_DO_MANUAL=PASTA, o manual as usa)
 #
 # A CI do GitHub divide os testes sem o Qt em duas partes em cada Python e a interface em quatro (os jobs em
 # paralelo); aqui, o mesmo com `testes 3.13 --parte K/2` e `interface K/4`.
@@ -335,7 +337,9 @@ case "${1:-tudo}" in
     readme)    etapa "a foto do aplicativo no README (scripts/fotografar.py readme)"
                uvpy 3.13 com_qt python scripts/fotografar.py readme ;;
     manual)    manual "${2:-}" ;;
+    fotos-do-manual) etapa "as fotos de cada função, para o manual (scripts/fotografar.py manual)"
+               uvpy 3.13 com_qt python scripts/fotografar.py manual "${2:-build/manual/fotos}" ;;
     -h|--help) sed -n '2,/^set -euo pipefail/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
-    *)         echo "Uso: scripts/ci.sh [tudo | rapido | testes [VERSAO] | firmware | fuzz [S] | interface | formatar | jornada | cobertura | pintura [N] | pyright | complexidade | instaveis [N] | mutacao [NOMES] | auditoria | benchmarks [ARGS] | fotos [PASTA] | readme | manual [PASTA]]  (--help para detalhes)" >&2; exit 2 ;;
+    *)         echo "Uso: scripts/ci.sh [tudo | rapido | testes [VERSAO] | firmware | fuzz [S] | interface | formatar | jornada | cobertura | pintura [N] | pyright | complexidade | instaveis [N] | mutacao [NOMES] | auditoria | benchmarks [ARGS] | fotos [PASTA] | readme | manual [PASTA] | fotos-do-manual [PASTA]]  (--help para detalhes)" >&2; exit 2 ;;
 esac
 etapa "tudo certo"

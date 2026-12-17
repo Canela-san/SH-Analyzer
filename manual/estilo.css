@@ -117,3 +117,7 @@
   .capa { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
   .capa h1 { font-size: 2rem; }
 }
+
+/* As fotos da tela (scripts/fotografar.py manual), no alto das páginas das funções: o clique abre a foto inteira. */
+.md-typeset a > img[src*="assets/fotos/"] { border: 1px solid var(--sh-linha); border-radius: 10px; margin-bottom: 0.4rem; }
+.md-typeset a:hover > img[src*="assets/fotos/"] { border-color: var(--md-accent-fg-color); }
