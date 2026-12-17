@@ -1,3 +1,9 @@
+v1.4.4 fixes two defects found while reviewing the code, and puts the engine's tests to the test:
+
+- **snap to the data in the spectrum:** with the frequency on a linear scale, the arrow tip and the marker did not go to the nearest peak. Now they do, as on the logarithmic scale;
+- **from .csv to .bin:** a blank line in the middle of the range took one sample away from what --inicio and --fim asked for, and the warning said the file ended early. Now blank lines are left out of the count;
+- **the engine's tests put to the test:** every night, GitHub deliberately changes a sign or a number in the calculations of the spectrum, the harmonics, the bands, the fundamental, the header and the conversion, and checks that some test catches it. The changes that slipped through got tests.
+
 v1.4.3 opens SH-Analyzer beyond the screen: a Python console with the project at hand, extensions, a batch described in a text file and a manual on the web:
 
 - **the Python console:** a new tab in the bottom panel (Ctrl+Shift+K) runs Python with the captures, the view and its transformations at hand, and shows the figures. A calculation that hangs is stopped without closing the application;

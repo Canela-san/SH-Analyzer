@@ -21,20 +21,11 @@ Para conferir o que baixou, as somas SHA-256 de cada arquivo estão no `SHA256SU
 
 ## O que há de novo
 
-A v1.4.3 abre o SH-Analyzer para fora da tela: um console Python com o projeto à mão, extensões, um lote descrito num arquivo de texto e um manual na internet:
+A v1.4.4 corrige dois defeitos achados na revisão do código e põe à prova os testes do motor:
 
-- **o console Python:** uma aba nova no painel de baixo (Ctrl+Shift+K) roda Python com as capturas, a vista e as suas transformações à mão, e mostra as figuras. Uma conta que trava é interrompida sem fechar o aplicativo;
-- **gravar como script:** no menu do projeto, "Gravar as análises como um script Python…" grava um `.py` que refaz, sem a janela, as análises das vistas abertas, com os mesmos números;
-- **as extensões:** uma análise escrita por você aparece no menu Análises, no console e no lote. Elas vêm desligadas: uma extensão é um programa, e ligar é em Configurações → Extensões, com um exemplo para começar;
-- **o lote por uma receita:** um arquivo de texto diz quais capturas e quais análises, e o `adc_tool.py lote` grava a tabela;
-- **o manual na internet:** o guia em português e em inglês com busca, a referência da api e cinco receitas prontas, da primeira medida ao artigo, em https://canela-san.github.io/SH-Analyzer/manual/;
-- **as mensagens de erro dizem o próximo passo:** cada uma traz o que fazer, e muitas, um botão que abre a seção certa do guia;
-- **os avisos no canto:** até quatro empilhados, com o botão do que se costuma fazer em seguida (abrir a pasta, desfazer);
-- **a faixa do conversor ao vivo:** na captura, uma barra por canal mostra quanto da faixa o sinal ocupa, antes de saturar;
-- **o AppImage se atualiza sozinho:** o "Atualizar agora", que só havia no Windows, baixa a versão nova, confere a soma e troca o arquivo;
-- **o pacote reproduzível da figura:** "Pacote reproduzível…" falhava no aplicativo instalado, porque o programa que redesenha a figura ficava fora do instalador. Agora ele vai junto;
-- **o texto livre da figura:** mudar o texto pelo campo da lateral não fazia nada (só o duplo clique na página mudava). Agora os dois mudam;
-- **Parquet e TDMS:** importar e exportar os dois, para quem roda pelo código-fonte; e o formato `.bin` documentado campo a campo, com leitores prontos para outras linguagens.
+- **grudar no dado no espectro:** com a frequência na escala linear, a ponta da seta e o marcador não iam ao pico mais perto. Agora vão, como na escala logarítmica;
+- **do .csv para o .bin:** uma linha em branco no meio do trecho tirava uma amostra do que o --inicio e o --fim pediam, e o aviso dizia que o arquivo acabava antes. Agora as linhas em branco ficam fora da conta;
+- **os testes do motor à prova:** toda noite, o GitHub troca de propósito um sinal ou um número nas contas do espectro, dos harmônicos, das bandas, da fundamental, do cabeçalho e da conversão, e confere se algum teste acusa. As trocas que passavam sem ninguém ver ganharam testes.
 
 Os projetos continuam no formato 9, o da v1.0.
 

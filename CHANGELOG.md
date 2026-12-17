@@ -4,6 +4,14 @@ O que mudou em cada versão, da mais nova para a mais velha, no formato [Keep a 
 Gerado das novidades do aplicativo por `empacotamento/changelog.py`: edite o `src/sh_analyzer_gui/recursos/novidades.md`, e não este arquivo.
 As versões anteriores à v1.1.0 estão na [página das releases](https://github.com/Canela-san/SH-Analyzer/releases).
 
+## [1.4.4] - 2026-12-16
+
+A v1.4.4 corrige dois defeitos achados na revisão do código e põe à prova os testes do motor:
+
+- **grudar no dado no espectro:** com a frequência na escala linear, a ponta da seta e o marcador não iam ao pico mais perto. Agora vão, como na escala logarítmica;
+- **do .csv para o .bin:** uma linha em branco no meio do trecho tirava uma amostra do que o --inicio e o --fim pediam, e o aviso dizia que o arquivo acabava antes. Agora as linhas em branco ficam fora da conta;
+- **os testes do motor à prova:** toda noite, o GitHub troca de propósito um sinal ou um número nas contas do espectro, dos harmônicos, das bandas, da fundamental, do cabeçalho e da conversão, e confere se algum teste acusa. As trocas que passavam sem ninguém ver ganharam testes.
+
 ## [1.4.3] - 2026-12-11
 
 A v1.4.3 abre o SH-Analyzer para fora da tela: um console Python com o projeto à mão, extensões, um lote descrito num arquivo de texto e um manual na internet:
@@ -163,6 +171,7 @@ Os projetos continuam no formato 9, o da v1.0.
 
 O SH-Analyzer é distribuído sob a **PolyForm Noncommercial 1.0.0**.
 
+[1.4.4]: https://github.com/Canela-san/SH-Analyzer/compare/v1.4.3...v1.4.4
 [1.4.3]: https://github.com/Canela-san/SH-Analyzer/compare/v1.4.2...v1.4.3
 [1.4.2]: https://github.com/Canela-san/SH-Analyzer/compare/v1.4.1...v1.4.2
 [1.4.1]: https://github.com/Canela-san/SH-Analyzer/compare/v1.4.0...v1.4.1

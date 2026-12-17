@@ -1,3 +1,9 @@
+A v1.4.4 corrige dois defeitos achados na revisão do código e põe à prova os testes do motor:
+
+- **grudar no dado no espectro:** com a frequência na escala linear, a ponta da seta e o marcador não iam ao pico mais perto. Agora vão, como na escala logarítmica;
+- **do .csv para o .bin:** uma linha em branco no meio do trecho tirava uma amostra do que o --inicio e o --fim pediam, e o aviso dizia que o arquivo acabava antes. Agora as linhas em branco ficam fora da conta;
+- **os testes do motor à prova:** toda noite, o GitHub troca de propósito um sinal ou um número nas contas do espectro, dos harmônicos, das bandas, da fundamental, do cabeçalho e da conversão, e confere se algum teste acusa. As trocas que passavam sem ninguém ver ganharam testes.
+
 A v1.4.3 abre o SH-Analyzer para fora da tela: um console Python com o projeto à mão, extensões, um lote descrito num arquivo de texto e um manual na internet:
 
 - **o console Python:** uma aba nova no painel de baixo (Ctrl+Shift+K) roda Python com as capturas, a vista e as suas transformações à mão, e mostra as figuras. Uma conta que trava é interrompida sem fechar o aplicativo;
