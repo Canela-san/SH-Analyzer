@@ -1,7 +1,7 @@
 # O modelo da configuração do site: o manual/montar.py troca os marcadores e grava o definitivo em build/manual/.
-site_name: SH-Analyzer
+site_name: Manual do SH-Analyzer
 site_url: https://canela-san.github.io/SH-Analyzer/manual/
-site_description: Captura e análise de supraharmônicos (2 a 150 kHz)
+site_description: O manual do SH-Analyzer, a captura e a análise de supraharmônicos (2 a 150 kHz)
 repo_url: https://github.com/Canela-san/SH-Analyzer
 repo_name: Canela-san/SH-Analyzer
 edit_uri: ""
@@ -10,27 +10,42 @@ copyright: PolyForm Noncommercial 1.0.0; para uso comercial, uma licença à par
 
 theme:
   name: material
+  language: pt-BR
   logo: assets/icone.svg
   favicon: assets/icone.svg
-  font: false            # as fontes do sistema: a página não chama o Google
+  font: false            # a letra do aplicativo, servida daqui (assets/fontes): a página não chama o Google
+  icon:
+    repo: material/github
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
       primary: custom
       accent: custom
-      toggle: { icon: material/weather-night, name: Tema escuro }
+      toggle: { icon: material/weather-night, name: Usar o tema escuro }
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
       primary: custom
       accent: custom
-      toggle: { icon: material/weather-sunny, name: Tema claro }
+      toggle: { icon: material/weather-sunny, name: Usar o tema claro }
   features:
-    - navigation.tabs
+    - navigation.instant
+    - navigation.instant.progress
+    - navigation.tracking
+    - navigation.path
     - navigation.top
     - navigation.footer
+    - navigation.prune
     - search.suggest
+    - search.highlight
+    - search.share
     - content.code.copy
+    - content.tabs.link
+    - content.tooltips
     - toc.follow
+
+extra:
+  homepage: https://canela-san.github.io/SH-Analyzer/   # o logo leva à página do projeto
+  generator: false
 
 hooks:
   - @GANCHOS@
@@ -39,26 +54,8 @@ extra_css:
   - assets/estilo.css
 
 plugins:
-  - search
-  - i18n:
-      docs_structure: folder
-      fallback_to_default: true
-      languages:
-        - locale: pt
-          name: Português
-          build: true
-          default: true
-        - locale: en
-          name: English
-          build: true
-          nav_translations:
-            "Início": "Home"
-            "O aplicativo": "The application"
-            "Receitas": "Recipes (in Portuguese)"
-            "Programar": "Programming (in Portuguese)"
-            "Medir": "Measuring (in Portuguese)"
-            "Sobre o projeto": "About the project (in Portuguese)"
-            @TRADUCOES@
+  - search:
+      lang: pt
   - mkdocstrings:
       default_handler: python
       handlers:
@@ -76,16 +73,31 @@ plugins:
             heading_level: 2
 
 markdown_extensions:
+  - abbr
   - admonition
   - attr_list
+  - def_list
+  - md_in_html
   - tables
+  - footnotes
   - toc:
       permalink: true
       slugify: !!python/object/apply:pymdownx.slugs.slugify
         kwds: { case: lower }
+  - pymdownx.details
   - pymdownx.highlight
   - pymdownx.inlinehilite
+  - pymdownx.keys
   - pymdownx.tasklist
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - pymdownx.snippets:
+      base_path: ["@INCLUDES@"]
+      auto_append: ["abreviacoes.md"]   # o glossário ao passar o mouse, em toda página (manual/paginas/glossario.md)
+      check_paths: true
   - pymdownx.superfences:
       custom_fences:
         - name: mermaid
@@ -97,23 +109,4 @@ validation:
     anchors: warn
     unrecognized_links: warn
 
-nav:
-  - Início: index.md
-  - O aplicativo:
-      @GUIA@
-  - Receitas:
-      @RECEITAS@
-  - Programar:
-      - A api em Python: api.md
-      - O formato SHAN: formato.md
-      - A arquitetura: arquitetura.md
-  - Medir:
-      - A linha de comando e a placa: linha-de-comando.md
-      - O roteiro de laboratório: laboratorio.md
-      - A incerteza: incerteza.md
-      - A validação: validacao.md
-  - Sobre o projeto:
-      - As versões: versoes.md
-      - Contribuir: contribuir.md
-      - O uso comercial: uso-comercial.md
-      - Privacidade: privacidade.md
+@NAVEGACAO@

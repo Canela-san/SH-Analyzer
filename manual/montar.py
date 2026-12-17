@@ -4,9 +4,11 @@ repositório apt (``.github/workflows/apt.yml``).
     uv run --extra manual python manual/montar.py SAÍDA      # o site em SAÍDA
     uv run --extra manual python manual/montar.py --servir   # em http://127.0.0.1:8000, para ver antes
 
-Nenhum texto mora aqui: o guia (``docs/gui-guide.md`` e ``.en.md``) é partido numa página por seção, as receitas
-(``examples/recipes/``) rodam na hora, e o resto são os documentos de ``docs/``. Um link para um arquivo que não vira página
-aponta para o GitHub. O MkDocs roda com ``--strict``: um link quebrado derruba a construção.
+O manual é só em português, em dez capítulos numerados (``CAPITULOS``; o desenho em
+``docs/superpowers/specs/2026-12-17-manual-definitivo-design.md``). O guia (``docs/gui-guide.md``) é partido numa página por
+seção, as receitas (``examples/recipes/``) rodam na hora, as páginas próprias do site (o início, a instalação, o glossário)
+moram em ``manual/paginas/`` e o resto são os documentos de ``docs/``. Um link para um arquivo que não vira página aponta
+para o GitHub. O MkDocs roda com ``--strict``: um link quebrado derruba a construção.
 """
 
 from __future__ import annotations
@@ -39,50 +41,111 @@ PAGINAS = {  # o documento do repositório: a página do site
     "CONTRIBUTING.md": "contribuir.md",
 }
 TEXTOS = {
-    "pt": {
-        "guia": "O aplicativo",
-        "receitas": "Receitas",
-        "inicio": "Início",
-        "notebook": "Esta página é um programa que roda de ponta a ponta nesta versão. Baixe o [notebook]({n}) ou o [programa]({p}).",
-        "no_aplicativo": '*No aplicativo: a paleta (Ctrl+K), "Demonstração".*',
-    },
-    "en": {
-        "guia": "The application",
-        "receitas": "Recipes",
-        "inicio": "Home",
-        "notebook": "",
-        "no_aplicativo": '*In the application: the palette (Ctrl+K), "Demonstration".*',
-    },
+    "notebook": "Esta página é um programa que roda de ponta a ponta nesta versão. Baixe o [notebook]({n}) ou o [programa]({p}).",
+    "no_aplicativo": '*No aplicativo: a paleta (Ctrl+K), "Demonstração".*',
 }
-INICIO = {
-    "pt": """# SH-Analyzer
 
-Captura e análise de supraharmônicos (2 a 150 kHz) em redes e cargas elétricas: uma placa aberta, um aplicativo e um motor em
-Python, com os números conferidos contra uma referência.
+CAPITULOS: list[tuple[str, list[str]]] = [
+    ("Instalar", ["instalar.md"]),
+    ("Primeiros passos", ["guia:primeiros-passos", "guia:janela"]),
+    (
+        "Trabalhar com capturas",
+        [
+            "guia:abrir",
+            "guia:gerar-sinal",
+            "guia:projeto",
+            "guia:inspetor",
+            "guia:barra-da-vista",
+            "guia:recortar",
+            "guia:trechos-ruins",
+            "guia:corrigir",
+            "guia:alinhar",
+            "guia:transformacoes",
+        ],
+    ),
+    (
+        "As análises",
+        [
+            "guia:tempo",
+            "guia:espectro",
+            "guia:tons",
+            "guia:bandas",
+            "guia:espectrograma",
+            "guia:harmonicos",
+            "guia:xy",
+            "guia:histograma",
+            "guia:eventos",
+            "guia:qualidade",
+            "guia:transferencia",
+            "guia:metricas",
+            "guia:aliasing",
+            "guia:medidas",
+            "guia:incerteza",
+        ],
+    ),
+    (
+        "Anotar, documentar e publicar",
+        ["guia:anotacoes", "guia:caderno", "guia:figuras", "guia:relatorio", "guia:publicar"],
+    ),
+    (
+        "A placa e a aquisição",
+        ["guia:instrumento", "guia:aquisicao", "guia:perfis", "linha-de-comando.md", "laboratorio.md"],
+    ),
+    ("Automatizar", ["guia:lote", "guia:scripts", "guia:console", "guia:extensoes", "receitas", "api.md"]),
+    ("Aprender", ["guia:didatico"]),
+    (
+        "Referência",
+        ["guia:configuracoes", "guia:acessibilidade", "formato.md", "incerteza.md", "validacao.md", "arquitetura.md"],
+    ),
+    ("Ajuda", ["glossario.md", "versoes.md", "contribuir.md", "uso-comercial.md", "privacidade.md"]),
+]
+"""Os capítulos do manual, na ordem: o título (o número vem da posição) e as entradas, cada uma uma seção do guia
+(``guia:<id>``), uma página da pasta do site (``.md``) ou as receitas. Cada seção do guia mora em exatamente um capítulo."""
 
-- **[Instalar](https://canela-san.github.io/SH-Analyzer/#instalar)** no Linux, no Windows ou no macOS.
-- **[Primeiros passos](guia/primeiros-passos.md)**: do nada à primeira medida, com a captura de exemplo.
-- **[Receitas](receitas/01-first-measurement.md)**: cinco programas prontos, do arquivo ao artigo.
-- **[A api em Python](api.md)**: as mesmas contas da tela, num script ou num notebook.
-- **[O formato SHAN](formato.md)**: o `.bin` campo a campo, para ler em outra linguagem.
-- **[Incerteza](incerteza.md)** e **[validação](validacao.md)**: de onde vem cada número, e o quanto ele acerta.
-
-Este manual é o da versão {versao}.
-""",
-    "en": """# SH-Analyzer
-
-Capture and analysis of supraharmonics (2 to 150 kHz) in power grids and loads: an open board, an application and a Python
-engine, with its numbers checked against a reference.
-
-- **[Install](https://canela-san.github.io/SH-Analyzer/#instalar)** on Linux, Windows or macOS.
-- **[First steps](guia/primeiros-passos.md)**: from nothing to the first measurement, with the example capture.
-
-The application and this guide are in English; the recipes, the command line and the reference documents are in Portuguese, and
-the pages below open in it.
-
-This manual is for version {versao}.
-""",
+TITULOS = {
+    "instalar.md": "Instalar o SH-Analyzer",
+    "linha-de-comando.md": "A placa pela linha de comando",
+    "laboratorio.md": "O roteiro de laboratório",
+    "api.md": "A api em Python",
+    "formato.md": "O formato SHAN",
+    "incerteza.md": "A incerteza de medida",
+    "validacao.md": "O relatório de validação",
+    "arquitetura.md": "A arquitetura do software",
+    "glossario.md": "O glossário",
+    "versoes.md": "As novidades de cada versão",
+    "contribuir.md": "Contribuir",
+    "uso-comercial.md": "O uso comercial",
+    "privacidade.md": "A privacidade",
 }
+"""O nome de cada página que não é do guia, na navegação."""
+
+DESCRICOES = [
+    "No Linux, no Windows e no macOS, passo a passo: atualizar, desinstalar e o que fazer quando algo dá errado.",
+    "Do exemplo à primeira medida em dez minutos, e um passeio pela janela.",
+    "Abrir, organizar, recortar e corrigir as capturas, e transformar os sinais.",
+    "O tempo, o espectro, as bandas IEC, o espectrograma, os harmônicos, a qualidade de energia e as outras.",
+    "As anotações no gráfico, o caderno, as figuras para artigo, o relatório e a publicação dos dados.",
+    "A BeagleBone, a captura ao vivo, as sondas e a linha de comando da placa.",
+    "O lote, os scripts, o console, as extensões, as receitas e a api em Python.",
+    "O modo didático: as demonstrações para uma aula sobre o espectro.",
+    "As configurações, o teclado, o formato dos arquivos, a incerteza e a validação.",
+    "O glossário, as novidades, como contribuir e o uso comercial.",
+]
+"""Uma frase por capítulo, no cartão do início."""
+
+ICONES = [
+    "material-download",
+    "material-rocket-launch",
+    "material-folder-open",
+    "material-chart-bell-curve",
+    "material-draw",
+    "material-chip",
+    "material-language-python",
+    "material-school",
+    "material-book-open-variant",
+    "material-lifebuoy",
+]
+
 API = """# A api em Python
 
 ```python
@@ -134,23 +197,24 @@ def _com_links(texto: str, origem: Path, pagina: str) -> str:
     return "".join(p if p.startswith("```") else LINK.sub(trocar, p) for p in partes)
 
 
-def _sem_links_do_aplicativo(texto: str, idioma: str) -> str:
+def _sem_links_do_aplicativo(texto: str) -> str:
     """Os botões ``[...](sh-analyzer:...)`` do guia abrem uma demonstração no aplicativo (CIE-08); no site, não abrem
     nada: ficam a dica de onde elas estão."""
-    return re.sub(r"\[[^\]]*\]\(sh-analyzer:[^)]*\)", lambda _m: TEXTOS[idioma]["no_aplicativo"], texto)
+    return re.sub(r"\[[^\]]*\]\(sh-analyzer:[^)]*\)", lambda _m: TEXTOS["no_aplicativo"], texto)
 
 
-def _guia(pasta: Path, idioma: str) -> None:
-    secoes = secoes_do_guia(idioma)
+def _guia(pasta: Path) -> None:
+    secoes = secoes_do_guia("pt")
     (pasta / "guia").mkdir(parents=True)
     for nome, (titulo, texto) in secoes.items():
-        texto = _sem_links_do_aplicativo(texto, idioma)
+        texto = _sem_links_do_aplicativo(texto)
         texto = re.sub(r"\]\(#([\w-]+)\)", lambda m: f"]({m[1]}.md)" if m[1] in secoes else m[0], texto)
         (pasta / "guia" / f"{nome}.md").write_text(f"# {titulo}\n\n{texto}\n", encoding="utf-8")
 
 
-def _receitas(pasta: Path) -> list[tuple[str, str]]:
-    """Roda as receitas e grava a página e o notebook de cada uma. Devolve (o nome do arquivo, o título)."""
+def _receitas(pasta: Path, rodar: bool = True) -> list[tuple[str, str]]:
+    """Roda as receitas e grava a página e o notebook de cada uma. Devolve (o nome do arquivo, o título). Sem ``rodar``
+    (os testes), a página leva só o texto, sem as saídas."""
     import executar
 
     sys.path.insert(0, str(RAIZ / "src"))
@@ -158,10 +222,11 @@ def _receitas(pasta: Path) -> list[tuple[str, str]]:
     feitas = []
     for receita in sorted((RAIZ / "examples" / "recipes").glob("*.py")):
         celulas = executar.ler_celulas(receita.read_text(encoding="utf-8"))
-        executar.executar(celulas, receita.name)
+        if rodar:
+            executar.executar(celulas, receita.name)
         texto = executar.para_markdown(celulas, receita.stem, pasta)
         cabeca, _, resto = texto.partition("\n")
-        aviso = TEXTOS["pt"]["notebook"].format(n=f"{receita.stem}.ipynb", p=receita.name)
+        aviso = TEXTOS["notebook"].format(n=f"{receita.stem}.ipynb", p=receita.name)
         (pasta / f"{receita.stem}.md").write_text(f"{cabeca}\n\n{aviso}\n{resto}", encoding="utf-8")
         (pasta / f"{receita.stem}.ipynb").write_text(executar.para_notebook(celulas), encoding="utf-8")
         shutil.copy(receita, pasta / receita.name)
@@ -169,34 +234,130 @@ def _receitas(pasta: Path) -> list[tuple[str, str]]:
     return feitas
 
 
-def montar(fonte: Path = FONTE) -> Path:
+def versao_do_site() -> str:
+    """A versão dos downloads e do rodapé: a da última release publicada, que o workflow do Pages passa em
+    ``SH_ANALYZER_VERSAO_DO_SITE`` (o ``main`` pode estar à frente dela); sem a variável, a do ``pyproject.toml``."""
+    return (os.environ.get("SH_ANALYZER_VERSAO_DO_SITE") or versao()).removeprefix("v")
+
+
+def pagina_da_entrada(entrada: str) -> str:
+    """O arquivo da página de uma entrada de ``CAPITULOS`` (as receitas: a primeira)."""
+    if entrada.startswith("guia:"):
+        return f"guia/{entrada.removeprefix('guia:')}.md"
+    if entrada == "receitas":
+        return "receitas/" + sorted((RAIZ / "examples" / "recipes").glob("*.py"))[0].stem + ".md"
+    return entrada
+
+
+def navegacao(receitas: list[tuple[str, str]]) -> str:
+    """O ``nav`` do MkDocs: o início, e cada capítulo numerado com as páginas numeradas (3.1, 3.2...)."""
+    secoes = secoes_do_guia("pt")
+    linhas = ["nav:", "  - Início: index.md"]
+    for n, (capitulo, entradas) in enumerate(CAPITULOS, 1):
+        linhas.append(f"  - {_yaml(f'{n}. {capitulo}')}:")
+        for m, entrada in enumerate(entradas, 1):
+            numero = f"{n}.{m}"
+            if entrada == "receitas":
+                linhas.append(f"      - {_yaml(f'{numero} As receitas em Python')}:")
+                linhas += [f"          - {_yaml(t)}: receitas/{nome}.md" for nome, t in receitas]
+                continue
+            titulo = secoes[entrada.removeprefix("guia:")][0] if entrada.startswith("guia:") else TITULOS[entrada]
+            linhas.append(f"      - {_yaml(f'{numero} {titulo}')}: {pagina_da_entrada(entrada)}")
+    return "\n".join(linhas) + "\n"
+
+
+def _sem_markdown(texto: str) -> str:
+    texto = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", texto)
+    return re.sub(r"[*_`]", "", texto).strip()
+
+
+def abreviacoes(glossario: str) -> str:
+    """As dicas do mouse (a extensão ``abbr``): ``*[TERMO]: a primeira frase da definição``, de cada termo do glossário
+    (as listas de definição: o termo numa linha, a definição na seguinte, depois de ``:   ``)."""
+    linhas = []
+    for termo, definicao in re.findall(r"^([^\s:#*-][^\n]*)\n:   ([^\n]+(?:\n    [^\n]+)*)", glossario, re.MULTILINE):
+        frase = _sem_markdown(" ".join(linha.strip() for linha in definicao.splitlines()))
+        frase = frase[: frase.index(". ") + 1] if ". " in frase else frase
+        linhas.append(f"*[{termo.strip()}]: {frase}")
+    return "\n".join(linhas) + "\n"
+
+
+def paginas_do_site(pasta: Path, versao_publicada: str) -> None:
+    """As páginas de ``manual/paginas/`` em ``pasta``, com as marcas preenchidas (a versão, os comandos do apt, os
+    links de download da release)."""
+    sys.path.insert(0, str(RAIZ / "empacotamento"))
+    try:
+        import deb
+        import repositorio_apt
+    finally:
+        sys.path.remove(str(RAIZ / "empacotamento"))
+    baixar = f"{deb.URL_DO_PROJETO}/releases/download/v{versao_publicada}"
+    cartoes = []
+    for n, ((capitulo, entradas), descricao, icone) in enumerate(zip(CAPITULOS, DESCRICOES, ICONES, strict=True), 1):
+        cartoes.append(
+            f"-   :{icone}:{{ .lg .middle }} **[{n}. {capitulo}]({pagina_da_entrada(entradas[0])})**\n\n"
+            f"    ---\n\n    {descricao}\n"
+        )
+    trocas = {
+        "@VERSAO@": versao_publicada,
+        "@PROJETO@": deb.URL_DO_PROJETO,
+        "@SITE@": deb.URL_DO_REPOSITORIO + "/",
+        "@COMANDOS_DO_APT@": "\n".join(repositorio_apt.instrucoes()),
+        "@BAIXAR_WINDOWS@": f"{baixar}/sh-analyzer-v{versao_publicada}-windows-x64.exe",
+        "@BAIXAR_MAC_ARM@": f"{baixar}/sh-analyzer-v{versao_publicada}-macos-arm64.dmg",
+        "@BAIXAR_MAC_INTEL@": f"{baixar}/sh-analyzer-v{versao_publicada}-macos-x86_64.dmg",
+        "@BAIXAR_APPIMAGE@": f"{baixar}/sh-analyzer-v{versao_publicada}-linux-x86_64.AppImage",
+        "@CAPITULOS@": "\n".join(cartoes),
+        "@ARQUIVO_DA_FONTE@": str(deb.ARQUIVO_DA_FONTE),
+        "@ARQUIVO_DA_CHAVE@": str(deb.ARQUIVO_DA_CHAVE),
+    }
+    for origem in sorted((RAIZ / "manual" / "paginas").glob("*.md")):
+        texto = origem.read_text(encoding="utf-8")
+        for chave, valor in trocas.items():
+            # um valor de várias linhas (os comandos) fica com o recuo da linha da marca (dentro de uma aba, de uma lista)
+            texto = re.sub(
+                rf"^([ \t]*){chave}$",
+                lambda m, v=valor: "\n".join(m[1] + linha for linha in v.splitlines()),
+                texto,
+                flags=re.MULTILINE,
+            )
+            texto = texto.replace(chave, valor)
+        if sobrou := sorted(set(re.findall(r"@[A-Z_]+@", texto))):
+            raise SystemExit(f"{origem.name}: marcas sem valor: {', '.join(sobrou)}")
+        (pasta / origem.name).write_text(texto, encoding="utf-8")
+
+
+def montar(fonte: Path = FONTE, *, rodar_receitas: bool = True) -> Path:
     """As páginas em ``fonte``, e o ``mkdocs.yml`` pronto. Devolve o caminho dele."""
     shutil.rmtree(fonte, ignore_errors=True)
-    for idioma in ("pt", "en"):
-        pasta = fonte / "docs" / idioma
-        _guia(pasta, idioma)
-        (pasta / "index.md").write_text(INICIO[idioma].format(versao=versao()), encoding="utf-8")
-    pt = fonte / "docs" / "pt"
-    receitas = _receitas(pt / "receitas")
-    (pt / "api.md").write_text(API, encoding="utf-8")
+    docs = fonte / "docs"
+    _guia(docs)
+    paginas_do_site(docs, versao_do_site())
+    receitas = _receitas(docs / "receitas", rodar_receitas)
+    (docs / "api.md").write_text(API, encoding="utf-8")
     for origem, pagina in PAGINAS.items():
         texto = (RAIZ / origem).read_text(encoding="utf-8")
-        (pt / pagina).write_text(_com_links(texto, RAIZ / origem, pagina), encoding="utf-8")
-    recursos = fonte / "docs" / "assets"
-    recursos.mkdir()
+        (docs / pagina).write_text(_com_links(texto, RAIZ / origem, pagina), encoding="utf-8")
+    recursos = docs / "assets"
+    (recursos / "fontes").mkdir(parents=True)
     shutil.copy(RAIZ / "src" / "sh_analyzer_gui" / "recursos" / "app-icon-small.svg", recursos / "icone.svg")
     shutil.copy(RAIZ / "manual" / "estilo.css", recursos / "estilo.css")
+    letras = RAIZ / "src" / "sh_analyzer_gui" / "recursos" / "fontes"
+    for peso in ("Regular", "SemiBold", "Bold"):
+        shutil.copy(letras / f"AtkinsonHyperlegibleNext-{peso}.ttf", recursos / "fontes")
+    shutil.copy(letras / "AtkinsonHyperlegibleNext-OFL.txt", recursos / "fontes" / "OFL.txt")
+    for foto in ("aplicativo-claro.webp", "aplicativo-escuro.webp"):
+        shutil.copy(RAIZ / "docs" / "images" / "readme" / foto, recursos / foto)
+    (fonte / "includes").mkdir()
+    glossario = (RAIZ / "manual" / "paginas" / "glossario.md").read_text(encoding="utf-8")
+    (fonte / "includes" / "abreviacoes.md").write_text(abreviacoes(glossario), encoding="utf-8")
 
-    secoes = secoes_do_guia("pt")
-    em_ingles = {titulo: secoes_do_guia("en")[nome][0] for nome, (titulo, _) in secoes.items()}
-    navegacao = [f"  - {_yaml(t)}: guia/{nome}.md" for nome, (t, _) in secoes.items()]
     modelo = (RAIZ / "manual" / "mkdocs.yml").read_text(encoding="utf-8")
     texto = (
-        modelo.replace("@GUIA@", "\n".join("    " + linha for linha in navegacao).strip())
-        .replace("@RECEITAS@", "\n".join(f"      - {_yaml(t)}: receitas/{n}.md" for n, t in receitas).strip())
-        .replace("@TRADUCOES@", "\n".join(f"            {_yaml(p)}: {_yaml(e)}" for p, e in em_ingles.items()).strip())
+        modelo.replace("@NAVEGACAO@", navegacao(receitas))
         .replace("@GANCHOS@", (RAIZ / "manual" / "ganchos.py").as_posix())
         .replace("@SRC@", (RAIZ / "src").as_posix())
+        .replace("@INCLUDES@", (fonte / "includes").as_posix())
     )
     assert "@" not in re.sub(r"@media|\S+@\S+\.\S+", "", texto), "um marcador do mkdocs.yml ficou sem valor"
     (fonte / "mkdocs.yml").write_text(texto, encoding="utf-8")

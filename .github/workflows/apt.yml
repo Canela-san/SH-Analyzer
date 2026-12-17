@@ -18,6 +18,9 @@ on:
     branches: [main]
     paths:
       - "site/**"
+      - "manual/**"
+      - "docs/gui-guide.md"
+      - "examples/recipes/**"
       - "docs/images/readme/**"
       - ".github/workflows/apt.yml"
   workflow_dispatch:
@@ -82,7 +85,9 @@ jobs:
       - name: O site da documentação
         run: |
           pipx install uv
-          scripts/ci.sh manual "$RUNNER_TEMP/site/manual"
+          # os downloads do capítulo Instalar: os da última release publicada (o main pode estar à frente dela)
+          SH_ANALYZER_VERSAO_DO_SITE="$(head -n1 "$RUNNER_TEMP/tags")" scripts/ci.sh manual "$RUNNER_TEMP/site/manual"
+          test -f "$RUNNER_TEMP/site/manual/instalar/index.html"
           test -f "$RUNNER_TEMP/site/manual/guia/espectro/index.html"
 
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0

@@ -64,14 +64,15 @@ def test_os_numeros_de_bancada_sao_os_do_readme(site, pagina):
 
 
 def _paginas_do_manual() -> set[str]:
-    """Os endereços que o manual monta (manual/montar.py e manual/mkdocs.yml), sem precisar do MkDocs."""
-    guia = (RAIZ / "docs" / "gui-guide.md").read_text(encoding="utf-8")
-    paginas = {"manual/"}
-    paginas |= {f"manual/guia/{i}/" for i in re.findall(r"^## .+ \{#([a-z0-9-]+)\}$", guia, re.M)}
-    paginas |= {f"manual/receitas/{p.stem}/" for p in (RAIZ / "examples" / "recipes").glob("[0-9]*.py")}
-    navegacao = (RAIZ / "manual" / "mkdocs.yml").read_text(encoding="utf-8")
-    paginas |= {f"manual/{n}/" for n in re.findall(r":\s*([a-z-]+)\.md$", navegacao, re.M) if n != "index"}
-    return paginas
+    """Os endereços que o manual monta (os capítulos do ``manual/montar.py``), sem precisar do MkDocs."""
+    spec = importlib.util.spec_from_file_location("montar_do_manual", RAIZ / "manual" / "montar.py")
+    assert spec and spec.loader
+    manual = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(manual)
+    arquivos = {manual.pagina_da_entrada(e) for _, entradas in manual.CAPITULOS for e in entradas}
+    arquivos |= {f"receitas/{p.stem}.md" for p in (RAIZ / "examples" / "recipes").glob("[0-9]*.py")}
+    arquivos |= set(manual.PAGINAS.values())
+    return {"manual/"} | {"manual/" + a.removesuffix(".md") + "/" for a in arquivos}
 
 
 def test_cada_link_local_leva_a_um_arquivo_ou_a_uma_pagina_do_manual(pagina):

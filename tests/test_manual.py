@@ -75,7 +75,97 @@ def test_o_botao_das_demonstracoes_vira_a_dica_do_aplicativo(manual):
     """No site, o link ``sh-analyzer:`` não abre nada: fica a dica de onde ele está no aplicativo (CIE-08)."""
     montar, _ = manual
     texto = "Veja. [Abrir no SH-Analyzer](sh-analyzer:demonstracao/vazamento) [b](#aliasing)"
-    assert montar._sem_links_do_aplicativo(texto, "pt") == (
+    assert montar._sem_links_do_aplicativo(texto) == (
         'Veja. *No aplicativo: a paleta (Ctrl+K), "Demonstração".* [b](#aliasing)'
     )
-    assert "sh-analyzer:" not in montar._sem_links_do_aplicativo(texto, "en")
+
+
+@pytest.fixture
+def montado(manual, tmp_path, monkeypatch):
+    """O manual montado sem rodar as receitas (o job ``manual`` da CI roda o site inteiro, com o ``--strict``)."""
+    montar, _ = manual
+    monkeypatch.setenv("SH_ANALYZER_VERSAO_DO_SITE", "9.8.7")
+    configuracao = montar.montar(tmp_path / "fonte", rodar_receitas=False)
+    return montar, configuracao.read_text(encoding="utf-8"), configuracao.parent / "docs"
+
+
+def test_o_site_e_so_em_portugues_com_a_letra_do_aplicativo(montado):
+    _, yml, docs = montado
+    assert "i18n" not in yml and "language: pt-BR" in yml
+    for coisa in (
+        "pymdownx.keys",
+        "pymdownx.tabbed",
+        "abbr",
+        "content.tabs.link",
+        "content.tooltips",
+        "navigation.instant",
+    ):
+        assert coisa in yml, coisa
+    assert not (docs / "en").exists() and (docs / "index.md").is_file()
+    fontes = sorted(p.name for p in (docs / "assets" / "fontes").glob("*.ttf"))
+    assert fontes == [f"AtkinsonHyperlegibleNext-{p}.ttf" for p in ("Bold", "Regular", "SemiBold")]
+    assert "http" not in (docs / "assets" / "estilo.css").read_text(encoding="utf-8")
+
+
+def test_cada_secao_do_guia_mora_num_capitulo(manual):
+    montar, _ = manual
+    nos_capitulos = [
+        e.removeprefix("guia:") for _, entradas in montar.CAPITULOS for e in entradas if e.startswith("guia:")
+    ]
+    assert sorted(nos_capitulos) == sorted(montar.secoes_do_guia("pt"))  # cada uma uma vez, e nenhuma a mais
+    assert len(montar.CAPITULOS) == 10
+
+
+def test_a_navegacao_e_numerada(montado):
+    montar, yml, docs = montado
+    navegacao = yml[yml.index("\nnav:") :]
+    for numero, (titulo, _) in enumerate(montar.CAPITULOS, 1):
+        assert f'"{numero}. {titulo}"' in navegacao
+    assert '"3.1 Abrir capturas e pacotes": guia/abrir.md' in navegacao
+    assert '"4.2 O espectro": guia/espectro.md' in navegacao
+    for pagina in __import__("re").findall(r": ([\w/.-]+\.md)$", navegacao, __import__("re").M):
+        assert (docs / pagina).is_file(), pagina
+
+
+def test_o_capitulo_instalar_tem_os_comandos_do_apt(montado):
+    _, _, docs = montado
+    sys.path.insert(0, str(RAIZ / "empacotamento"))
+    try:
+        import repositorio_apt
+
+        texto = (docs / "instalar.md").read_text(encoding="utf-8")
+        for comando in repositorio_apt.instrucoes():
+            assert comando in texto
+    finally:
+        sys.path.remove(str(RAIZ / "empacotamento"))
+    assert "@" not in texto.replace("@software", "")
+
+
+def test_os_downloads_usam_a_versao_pedida(montado):
+    _, _, docs = montado
+    texto = (docs / "instalar.md").read_text(encoding="utf-8")
+    for arquivo in ("windows-x64.exe", "macos-arm64.dmg", "macos-x86_64.dmg", "linux-x86_64.AppImage"):
+        assert f"/releases/download/v9.8.7/sh-analyzer-v9.8.7-{arquivo}" in texto
+    assert "9.8.7" in (docs / "index.md").read_text(encoding="utf-8")
+
+
+def test_o_portal_tem_um_cartao_por_capitulo(montado):
+    montar, _, docs = montado
+    inicio = (docs / "index.md").read_text(encoding="utf-8")
+    assert inicio.count('<div class="grid cards" markdown>') == 1
+    for numero, (titulo, entradas) in enumerate(montar.CAPITULOS, 1):
+        assert f"{numero}. {titulo}" in inicio, titulo
+        assert f"]({montar.pagina_da_entrada(entradas[0])})" in inicio, titulo
+
+
+def test_o_glossario_vira_as_dicas_do_mouse(manual, montado):
+    montar, _ = manual
+    texto = "FFT\n:   A transformada **rápida** de Fourier. Mais texto.\n\nPRU\n:   O microcontrolador de [tempo real](x.md).\n"
+    assert montar.abreviacoes(texto) == (
+        "*[FFT]: A transformada rápida de Fourier.\n*[PRU]: O microcontrolador de tempo real.\n"
+    )
+    _, _, docs = montado
+    linhas = (docs.parent / "includes" / "abreviacoes.md").read_text(encoding="utf-8").splitlines()
+    termos = [linha.split("]")[0] for linha in linhas]
+    assert len(termos) >= 15 and len(set(termos)) == len(termos)
+    assert all(linha.endswith(".") and "*" not in linha[2:] for linha in linhas)

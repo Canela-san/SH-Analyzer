@@ -9,22 +9,39 @@ Cada seção começa com `## Título {#identificador}`; o identificador é o que
 
 ## Primeiros passos {#primeiros-passos}
 
-Na primeira vez, o cartão **Primeiros passos** leva do nada à primeira medida, numa captura de exemplo:
+Na primeira vez que o SH-Analyzer abre, o cartão **Primeiros passos** aparece no pé do painel do projeto, com cinco
+passos (o último, opcional). Cada passo tem um botão que o faz por você e se marca sozinho quando é feito, também com
+uma captura sua no lugar do exemplo. O roteiro abaixo é o mesmo, com o que aparece na tela em cada passo; leva uns dez
+minutos.
 
-1. **Abrir a captura de exemplo.** Ela é gerada na hora, na pasta do cache (`exemplos/`), pela placa simulada: 2,6 s
-   da bancada do projeto a 400 kS/s, com a corrente de uma carga não linear no canal 0 e a tensão da tomada no
-   canal 1, com os supraharmônicos de um inversor fotovoltaico (16 kHz), de drivers de LED (~40 kHz) e de uma
-   comunicação pela rede (72 kHz).
-2. **Plotar a tensão.** O canal 1 vai para uma vista de tempo.
-3. **Medir com os cursores.** O C liga os cursores A e B; a tabela de **Medidas** (embaixo) mostra os instantes, o
-   Δt, e o RMS, a média e os extremos de cada traço entre eles.
-4. **Abrir o espectro** (Ctrl+E) da vista, e procurar os supraharmônicos.
-5. **Experimentar a aquisição** com a placa simulada, na área **Aquisição**.
+**A captura de exemplo** é gerada na hora pela placa simulada, na pasta do cache (`exemplos/`): 5,2 s da bancada do
+projeto, a 400 kS/s no total (200 kS/s em cada canal), com a corrente de uma carga não linear no canal 0 e a tensão da
+tomada no canal 1. A tensão traz os supraharmônicos de um inversor fotovoltaico (16 kHz), de drivers de LED (~40 kHz) e
+de uma comunicação pela rede (72 kHz).
 
-Cada passo se marca sozinho quando é feito, também com uma captura sua no lugar do exemplo. A lista fica no pé do
-painel do projeto, ao lado do gráfico e nunca por cima dele, e recolhe sozinha no primeiro clique num gráfico: sobra
-a pílula **Primeiros passos · 2 de 4** na barra de status, que a abre de novo. Fechada, ela volta pela paleta
-(Ctrl+K, "Primeiros passos") ou pelo botão daqui.
+1. **Abrir a captura de exemplo.** Clique em **Abrir o exemplo**, no cartão ou na tela inicial. A captura aparece no
+   painel do **Projeto**, à esquerda, com os dois canais.
+2. **Plotar a tensão.** Dê um duplo clique no canal 1, a tensão (ou clique em **Plotar a tensão**). Uma vista de tempo
+   se abre no centro, com a forma de onda da rede. A roda do mouse aproxima (em cima de um eixo, só nele; com Shift, anda
+   no tempo), arrastar desloca, F ajusta tudo à vista e Backspace volta ao zoom anterior. Aproxime até ver poucos ciclos
+   de 60 Hz: a ondulação fina por cima da senoide são os supraharmônicos.
+3. **Medir com os cursores.** Aperte C: os cursores A e B aparecem no gráfico, e cada um se arrasta com o mouse. A aba
+   **Medidas**, no painel de baixo (Ctrl+J), mostra os instantes, o Δt e o 1/Δt e, de cada traço, os valores entre os
+   cursores: o RMS, a média e os extremos. Ponha os cursores um ciclo da rede um do outro: o 1/Δt dá perto de 60 Hz.
+4. **Ver o espectro.** Aperte Ctrl+E: o espectro da vista abre numa aba nova. Os picos dos supraharmônicos estão em
+   16, ~40 e 72 kHz, bem abaixo do pico de 60 Hz, que fica à esquerda. O botão das disposições põe as duas vistas lado
+   a lado ou uma embaixo da outra. O **Inspetor**, à direita (Ctrl+I), mostra as
+   opções do espectro: o método (FFT ou Welch), a janela e a resolução. [O espectro](#espectro) explica cada uma.
+5. **Experimentar a aquisição** (opcional). Clique em **Aquisição**, na barra de cima, conecte a placa simulada e faça
+   uma captura, do mesmo jeito que com a placa de verdade. [A aquisição](#aquisicao) mostra o resto.
+
+**Depois do roteiro:** abra as suas capturas ([Abrir capturas e pacotes](#abrir)), gere um sinal sob medida para
+testar uma análise ([Gerar um sinal](#gerar-sinal)), use as demonstrações numa aula ([O modo didático](#didatico)) ou
+monte a figura de um artigo ([As figuras](#figuras)).
+
+**O cartão.** Ele fica no pé do painel do projeto, ao lado do gráfico e nunca por cima dele, e recolhe sozinho no
+primeiro clique num gráfico: sobra a pílula **Primeiros passos · 2 de 4** na barra de status, que o abre de novo.
+Fechado, ele volta pela paleta (Ctrl+K, "Primeiros passos") ou pelo botão daqui.
 
 ## A janela {#janela}
 
