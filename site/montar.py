@@ -46,6 +46,7 @@ COPIAR = {
     "imagens/aplicativo-escuro.webp": IMAGENS / "readme" / "aplicativo-escuro.webp",
     "imagens/cadeia-claro.svg": IMAGENS / "readme" / "cadeia-light.svg",
     "imagens/cadeia-escuro.svg": IMAGENS / "readme" / "cadeia-dark.svg",
+    "imagens/previa-social.png": IMAGENS / "social-preview.png",  # a og:image (site/previa_social.py)
     "fontes/AtkinsonHyperlegibleNext-Regular.ttf": FONTES / "AtkinsonHyperlegibleNext-Regular.ttf",
     "fontes/AtkinsonHyperlegibleNext-SemiBold.ttf": FONTES / "AtkinsonHyperlegibleNext-SemiBold.ttf",
     "fontes/AtkinsonHyperlegibleNext-Bold.ttf": FONTES / "AtkinsonHyperlegibleNext-Bold.ttf",
@@ -161,6 +162,7 @@ def pagina(versao: str) -> str:
         "@VERSAO@": versao,
         "@PROJETO@": projeto,
         "@RELEASE@": f"{projeto}/releases/tag/v{versao}",
+        "@SITE@": deb.URL_DO_REPOSITORIO + "/",
         "@BAIXAR_WINDOWS@": f"{baixar}/sh-analyzer-v{versao}-windows-x64.exe",
         "@BAIXAR_MAC_ARM@": f"{baixar}/sh-analyzer-v{versao}-macos-arm64.dmg",
         "@BAIXAR_MAC_INTEL@": f"{baixar}/sh-analyzer-v{versao}-macos-x86_64.dmg",

@@ -117,3 +117,21 @@ def test_o_espectro_do_topo_e_o_da_captura_de_exemplo(site, tmp_path, monkeypatc
         assert nivel(refeito, alvo) == pytest.approx(nivel(guardado, alvo), abs=3), alvo
         assert nivel(guardado, alvo) > -30, alvo
     assert statistics.median(refeito["db"]) == pytest.approx(statistics.median(guardado["db"]), abs=3)
+
+
+def test_a_previa_social_e_a_og_image_da_pagina(pagina):
+    """A imagem do Social preview do repositório e da og:image (``site/previa_social.py``): no tamanho que o GitHub
+    recomenda, abaixo do limite de 1 MB dele, e servida pela página com o endereço inteiro (as redes não seguem um
+    caminho relativo)."""
+    pasta, texto = pagina
+    sys.path.insert(0, str(RAIZ / "empacotamento"))
+    try:
+        import deb
+    finally:
+        sys.path.remove(str(RAIZ / "empacotamento"))
+    imagem = re.search(r'<meta property="og:image" content="([^"]+)">', texto)
+    assert imagem and imagem[1] == f"{deb.URL_DO_REPOSITORIO}/imagens/previa-social.png"
+    png = (pasta / "imagens" / "previa-social.png").read_bytes()
+    assert png[:8] == b"\x89PNG\r\n\x1a\n" and len(png) < 1_000_000
+    assert (int.from_bytes(png[16:20]), int.from_bytes(png[20:24])) == (1280, 640)  # o IHDR: a largura e a altura
+    assert png == (RAIZ / "docs" / "images" / "social-preview.png").read_bytes()

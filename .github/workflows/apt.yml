@@ -22,6 +22,7 @@ on:
       - "docs/gui-guide.md"
       - "examples/recipes/**"
       - "docs/images/readme/**"
+      - "docs/images/social-preview.png"
       - ".github/workflows/apt.yml"
   workflow_dispatch:
 

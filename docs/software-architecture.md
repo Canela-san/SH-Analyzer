@@ -154,6 +154,7 @@ manual/                   o manual (montar.py, com o MkDocs: os dez capítulos e
                           início, a instalação, o glossário, os comandos gerados por comandos.py), a capa do manual inteiro
                           (capa.html: o print_page/ e o PDF) e o executor das receitas (executar.py)
 site/                     a página do projeto, na raiz do Pages (montar.py: o modelo, a versão, os números do README e o espectro do topo)
+                          e a prévia social (previa_social.py: docs/images/social-preview.png, a og:image e o Social preview)
 examples/                 a receita do lote, a extensão de exemplo e as receitas do site (recipes/), rodadas pela CI
 empacotamento/            a receita do PyInstaller do aplicativo (sh-analyzer-gui.spec, entrada.py; docs/gui-plan.md, 15)
 hardware/DAQ_Module/      projeto da PCB (Altium)
