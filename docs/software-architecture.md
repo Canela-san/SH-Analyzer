@@ -151,7 +151,7 @@ report/gerar_marca.py     a marca em SVG (banner do README, logo, ícone do apli
 docs/                     documentação (este arquivo, shan-format.md, o formato do .bin, user-guide.md, lab-procedure.md, project-context.md...)
                           e referências (datasheets/, fapesp/, images/); os mockups da interface em gui-mockups/
 manual/                   o manual (montar.py, com o MkDocs: os dez capítulos em CAPITULOS), as páginas próprias dele (paginas/: o
-                          início, a instalação, o glossário) e o executor das receitas (executar.py)
+                          início, a instalação, o glossário, os comandos gerados por comandos.py) e o executor das receitas (executar.py)
 site/                     a página do projeto, na raiz do Pages (montar.py: o modelo, a versão, os números do README e o espectro do topo)
 examples/                 a receita do lote, a extensão de exemplo e as receitas do site (recipes/), rodadas pela CI
 empacotamento/            a receita do PyInstaller do aplicativo (sh-analyzer-gui.spec, entrada.py; docs/gui-plan.md, 15)
@@ -519,6 +519,7 @@ Quando acrescentar um teste: prefira `main([...])` no mesmo processo (fixture `c
 | `test_receita_e_extensoes.py` | a receita do lote e as extensões (EST-07): o registro, os parâmetros, os erros e o esquecer |
 | `test_demonstracoes.py` e `test_gui_demonstracoes.py` | o modo didático (CIE-08): as receitas das três demonstrações (o tom entre dois bins, as amostras lentas sobre a onda rápida, os dois tons que o Welch de 200 Hz não separa), os arquivos gerados uma vez no cache, cada uma aberta arrumada na janela, o botão do guia e o menu do projeto |
 | `test_manual.py` | o manual sem o MkDocs: só em português, com a letra do aplicativo; cada seção do guia num capítulo, a navegação numerada, a instalação com os comandos do apt e os downloads da release, o portal, o glossário virando as dicas do mouse, as fotos de cada função no alto da página dela, os links e o executor das receitas |
+| `gui/test_manual_comandos.py` | o manual de todas as funções: cada ação da janela tem a sua seção do guia, que a cita pelo nome ou pelo atalho, e a página dos comandos é a gerada do aplicativo |
 | `test_site.py` | a página do projeto: a versão, os comandos do apt e os números do README nela, cada link local levando a um arquivo ou a uma página do manual, nada carregado de fora, e o espectro do topo refeito da captura de exemplo |
 | `test_formato_publicado.py` | a especificação do SHAN em dia com a tabela, e o leitor do Kaitai lendo os vetores de cada versão |
 | `test_mensagens_de_erro.py` | as mensagens em três partes (UX-06): cada erro da `api` e do `sh_placa` diz o que fazer, e a seção do guia que ele cita existe |
