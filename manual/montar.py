@@ -95,7 +95,15 @@ CAPITULOS: list[tuple[str, list[str]]] = [
     ("Aprender", ["guia:didatico"]),
     (
         "Referência",
-        ["guia:configuracoes", "guia:acessibilidade", "formato.md", "incerteza.md", "validacao.md", "arquitetura.md"],
+        [
+            "comandos.md",
+            "guia:configuracoes",
+            "guia:acessibilidade",
+            "formato.md",
+            "incerteza.md",
+            "validacao.md",
+            "arquitetura.md",
+        ],
     ),
     ("Ajuda", ["glossario.md", "versoes.md", "contribuir.md", "uso-comercial.md", "privacidade.md"]),
 ]
@@ -104,6 +112,7 @@ CAPITULOS: list[tuple[str, list[str]]] = [
 
 TITULOS = {
     "instalar.md": "Instalar o SH-Analyzer",
+    "comandos.md": "Os comandos e os atalhos",
     "linha-de-comando.md": "A placa pela linha de comando",
     "laboratorio.md": "O roteiro de laboratório",
     "api.md": "A api em Python",
@@ -128,7 +137,7 @@ DESCRICOES = [
     "A BeagleBone, a captura ao vivo, as sondas e a linha de comando da placa.",
     "O lote, os scripts, o console, as extensões, as receitas e a api em Python.",
     "O modo didático: as demonstrações para uma aula sobre o espectro.",
-    "As configurações, o teclado, o formato dos arquivos, a incerteza e a validação.",
+    "Todos os comandos e atalhos, as configurações, o formato dos arquivos, a incerteza e a validação.",
     "O glossário, as novidades, como contribuir e o uso comercial.",
 ]
 """Uma frase por capítulo, no cartão do início."""

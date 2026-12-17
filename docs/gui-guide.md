@@ -43,6 +43,8 @@ monte a figura de um artigo ([As figuras](#figuras)).
 primeiro clique num gráfico: sobra a pílula **Primeiros passos · 2 de 4** na barra de status, que o abre de novo.
 Fechado, ele volta pela paleta (Ctrl+K, "Primeiros passos") ou pelo botão daqui.
 
+**O tour guiado** (**Tour guiado**, na paleta) põe cinco marcas sobre a interface, uma de cada vez: abrir, plotar, o espectro, os cursores e exportar.
+
 ## A janela {#janela}
 
 Sem um projeto aberto, o centro da janela é a **tela inicial**: abrir uma captura, começar um projeto (o arquivo dele
@@ -82,6 +84,10 @@ opacidade no menu do alfinete (85 a 100 %) e fica mais transparente enquanto o m
 **O histórico do desfazer:** segurar o botão de desfazer (ou o clique direito nele, ou Ctrl+Alt+Z) mostra os passos;
 o clique num deles volta ou refaz vários de uma vez. A paleta (Ctrl+K) acha também as vistas, os traços, as
 anotações e as páginas do caderno, e o Enter leva até eles.
+
+**As disposições das vistas**, no botão das disposições e na paleta: **Vistas: uma vista**, **Vistas: duas, lado a lado**, **Vistas: duas, empilhadas**, **Vistas: uma e duas** e **Vistas: quatro (2 × 2)**. Com a grade, **Ligar os eixos das vistas da grade** faz as vistas de tempo andarem juntas no tempo, e as de espectro na frequência. **Salvar a disposição da janela…** guarda com um nome os painéis abertos, os tamanhos, os soltos e a grade.
+
+**Os painéis pela paleta:** **Soltar o painel por cima** e **Fixar o painel ao lado** fazem o mesmo que o alfinete, no Projeto, no Inspetor, no Painel de baixo e no Caderno.
 
 ## Abrir capturas e pacotes {#abrir}
 
@@ -154,6 +160,8 @@ trabalho depois de uma queda. Uma captura que mudou de lugar é procurada pelo t
 achada fica **ausente** (em vermelho), com os traços guardados: o clique direito nela, "Localizar a captura…", aponta
 o arquivo (o CRC das amostras confere que é a mesma), e os traços voltam.
 
+**Os comandos do projeto**, também na paleta (Ctrl+K): **Novo projeto** (Ctrl+N), **Abrir projeto…** (Ctrl+Shift+O), **Salvar o projeto** (Ctrl+S) e **Salvar o projeto como…** (Ctrl+Shift+S). **Nova vista** abre uma vista de tempo vazia, para plotar canais nela, e **Fechar a vista** (Ctrl+W) fecha a vista à frente; as duas se desfazem com o Ctrl+Z.
+
 ## O inspetor {#inspetor}
 
 O **Inspetor** mostra o que está selecionado: de uma captura, o cabeçalho inteiro (a placa, o comando, as faixas, os
@@ -202,6 +210,8 @@ estado dos gráficos abertos e as versões; as capturas, os projetos e o caderno
 traz o **Abrir uma issue**: a página do GitHub com a versão e o sistema já preenchidos, onde você conta o que fazia e
 arrasta o `.zip`. Nada é enviado sozinho. Se um gráfico desenhar errado, Ctrl+Shift+F5 o refaz.
 
+**Exportar os dados da vista…** (na paleta, Ctrl+K) grava os dados da vista à frente em CSV, HDF5, MAT, NPZ, WAV, COMTRADE ou numa captura derivada.
+
 ## A vista de tempo {#tempo}
 
 A forma de onda de cada traço, desenhada da pirâmide da captura (a navegação é imediata, mesmo em capturas de horas:
@@ -213,6 +223,8 @@ separadas ou sobrepostas e eixos ligados entre vistas.
 **Os cursores** (C) marcam A e B: as Medidas trazem os instantes, o Δt, o 1/Δt e, de cada traço, os valores entre
 eles. As setas andam com os cursores (Shift: dez passos); o Esc solta o cursor, e as setas voltam a andar o gráfico. As análises ligadas a esta vista usam a captura inteira,
 a janela visível ou o trecho dos cursores (o seletor "Captura / Janela / Cursores" de cada uma).
+
+**Tirar traços da vista:** selecione o traço (um clique perto dele, ou no chip; Ctrl + clique soma outro à seleção) e use **Remover os traços selecionados** (Del).
 
 ## As anotações: o gráfico como caderno {#anotacoes}
 
@@ -328,6 +340,8 @@ conta é lida por um analisador próprio (nunca `eval`), e um erro diz o que e o
 
 ## O espectro {#espectro}
 
+**Para abrir:** com uma vista de tempo à frente, **Abrir o espectro da vista** (Ctrl+E), no menu **Análises** do canto das abas ou na paleta (Ctrl+K).
+
 O espectro de cada traço da vista ligada. **A FFT** usa o trecho inteiro (com a janela escolhida, ou sincronizada
 com a fundamental pela IEC 61000-4-7: 10/12 ciclos, retangular); **o Welch** faz a média de segmentos (a resolução e
 a sobreposição escolhidas) e diz o **intervalo de confiança de 95 %** de cada bin (pelos graus de liberdade da janela
@@ -388,6 +402,8 @@ que passam do ruído. A fase é a do começo do trecho, no referencial seno. O �
 
 ## As bandas IEC {#bandas}
 
+**Para abrir:** com uma vista de tempo à frente, **Abrir as bandas IEC da vista** (Ctrl+Shift+B), no menu **Análises** do canto das abas ou na paleta (Ctrl+K).
+
 As bandas de 200 Hz de 2 a 150 kHz (IEC 61000-4-7, anexo B) ao longo do tempo, num mapa ligado ao tempo, e a tabela
 com o P95, o RMS, o máximo e o mínimo de cada banda. "Sincronizar" usa as janelas de 10/12 ciclos da fundamental
 (IEC 61000-4-30) no lugar dos 200 ms fixos.
@@ -403,6 +419,8 @@ o menor); fora da curva, sem margem. As curvas ficam na pasta de dados do usuár
 uma cópia da escolhida, para abrir igual em outra máquina.
 
 ## O espectrograma {#espectrograma}
+
+**Para abrir:** com uma vista de tempo à frente, **Abrir o espectrograma da vista** (Ctrl+Shift+E), no menu **Análises** do canto das abas ou na paleta (Ctrl+K).
 
 O espectro ao longo do tempo (o Welch de cada coluna), ligado à vista de tempo: os supraharmônicos que aparecem e
 somem, as frequências que andam com a carga. As cores vão do nível mais alto **à vista** para baixo, na faixa
@@ -432,10 +450,14 @@ Um tom que varre 30 kHz em 2 s é seguido com menos de 60 Hz de erro em bins de 
 
 ## Os harmônicos {#harmonicos}
 
+**Para abrir:** com uma vista de tempo à frente, **Abrir os harmônicos da vista** (Ctrl+Shift+H), no menu **Análises** do canto das abas ou na paleta (Ctrl+K).
+
 Os harmônicos da fundamental (a FFT sincronizada da IEC 61000-4-7): de cada ordem, a amplitude, a porcentagem da
 fundamental e a fase, e o THD; os cursores leem a ordem.
 
 ## O XY e a potência {#xy}
+
+**Para abrir:** com uma vista de tempo à frente, **Abrir o XY e a potência da vista**, no menu **Análises** do canto das abas ou na paleta (Ctrl+K).
 
 Um traço contra outro (o laço V × I, a histerese de um núcleo): a curva, ou a densidade quando o trecho tem muitas
 amostras. Com a tensão no eixo horizontal e a corrente no vertical, a tabela traz **a potência pela IEEE 1459**: P, S,
@@ -445,11 +467,15 @@ deslocamento de cada um vale) e precisam da mesma taxa.
 
 ## O histograma e as estatísticas {#histograma}
 
+**Para abrir:** com uma vista de tempo à frente, **Abrir o histograma e as estatísticas da vista**, no menu **Análises** do canto das abas ou na paleta (Ctrl+K).
+
 A distribuição dos valores do traço (as colunas em contagem linear ou logarítmica, e a curva acumulada) e a tabela:
 a média, o RMS, o desvio-padrão, a assimetria, a curtose, os percentis 1, 5, 50, 95 e 99, o mínimo, o máximo e o fator
 de crista. Sem cadeia, a contagem é a dos códigos do ADC (exata), com as amostras saturadas e a ocupação da faixa.
 
 ## Os eventos {#eventos}
+
+**Para abrir:** com uma vista de tempo à frente, **Abrir os eventos da vista**, no menu **Análises** do canto das abas ou na paleta (Ctrl+K).
 
 A lista dos eventos do traço, num gráfico com uma linha por tipo (ligado ao tempo) e numa tabela; **um clique numa
 linha mostra o evento na vista de tempo**. Os tipos:
@@ -464,6 +490,8 @@ linha mostra o evento na vista de tempo**. Os tipos:
 
 ## A qualidade de energia {#qualidade}
 
+**Para abrir:** com uma vista de tempo à frente, **Abrir a qualidade de energia da vista**, no menu **Análises** do canto das abas ou na paleta (Ctrl+K).
+
 Os índices em janelas de 10 ciclos (50 Hz) ou 12 (60 Hz), sincronizadas com a fundamental (IEC 61000-4-30): a
 frequência, o RMS, o THD (até a 40ª), o fator K (até a 50ª), os fatores de crista e de forma, e o RMS de 2 a 9 kHz e
 de 9 a 150 kHz. O gráfico mostra um índice ao longo do tempo e os agregados de 150/180 ciclos (~3 s); a tabela traz o
@@ -474,12 +502,16 @@ as janelas" leva todos os índices de cada janela para a planilha.
 
 ## A transferência {#transferencia}
 
+**Para abrir:** com dois traços numa vista de tempo, **Abrir a transferência entre dois traços**, no menu **Análises** do canto das abas ou na paleta (Ctrl+K).
+
 A função de transferência H₁ = Pxy/Pxx do traço da vista (a entrada) para outro (a saída), pelo Welch: o ganho (dB)
 e a fase com **o intervalo de confiança de 95 %** (a faixa: o círculo de confiança de Bendat e Piersol, com o ruído
 na saída), e a **coerência** γ² (perto de 1: a saída vem da entrada; perto de 0: ruído ou não linearidade). A
 resolução fina dá menos médias e um intervalo mais largo. Os cursores leem |H|, a fase e γ² em duas frequências.
 
 ## As métricas de bancada {#metricas}
+
+**Para abrir:** com uma vista de tempo à frente, **Abrir as métricas de bancada da vista**, no menu **Análises** do canto das abas ou na paleta (Ctrl+K).
 
 As contas do `medir_captura` num traço, para caracterizar a cadeia com um sinal conhecido: o tom (a frequência e a
 amplitude), o THD, o SINAD, o SNR, o ENOB (corrigido pelo fundo de escala), o SFDR, o ruído (em LSB), a densidade do
@@ -489,12 +521,16 @@ traço, não o ADC.
 
 ## O assistente de aliasing {#aliasing}
 
+**Para abrir:** **Assistente de aliasing…**, na paleta (Ctrl+K): ele separa os picos reais das imagens com duas a quatro capturas em taxas diferentes.
+
 Separa os picos reais das imagens com **duas a quatro capturas do mesmo sinal em taxas diferentes** (ex.: 400, 390,625
 e 320 kS/s): um componente real fica no mesmo lugar em todas; uma imagem muda de lugar, e as posições dizem de onde
 ela veio. Escolha as fontes abertas e o canal; a tabela diz, de cada componente, a entrada, onde ele aparece em cada
 captura e o diagnóstico (real, imagem, ambíguo: uma taxa a mais decide). As amostras são as do pino do ADC.
 
 ## O Instrumento {#instrumento}
+
+**Para abrir:** com uma vista de tempo à frente, **Abrir o Instrumento da vista**, no menu **Análises** do canto das abas ou na paleta (Ctrl+K).
 
 Os traços da vista sobrepostos no disparo de um deles, como num osciloscópio: 10 divisões de tempo e 8 de valor, o
 tempo por divisão (automático: dois ciclos) e a escala por divisão e o offset de cada traço (automática: a série
@@ -507,16 +543,22 @@ a pico e a média dele, e a frequência e o desvio do período do disparo.
 
 ## Os perfis de sonda {#perfis}
 
+**Para abrir:** **Abrir os perfis de sonda**, na paleta (Ctrl+K): o Bode de cada perfil e qual perfil cada canal usa.
+
 Os perfis de sonda (o ganho e a fase da sonda, do frontend e do ADC, de ponta a ponta) com o Bode de cada um, e qual
 perfil cada canal usa. A correção pela sonda entra na cadeia de um traço.
 
 ## Alinhar dois traços {#alinhar}
+
+**Para abrir:** com um traço selecionado, **Alinhar o traço selecionado a outro…**, na paleta (Ctrl+K): o deslocamento no tempo que alinha o traço a outro da vista.
 
 "Alinhar…" (no Inspetor ou no menu Análises) mede o atraso de um traço em relação a outro da mesma vista, pela
 correlação cruzada ou pelos cruzamentos por zero, no trecho dos cursores ou na janela visível, e aplica o
 deslocamento no tempo que os alinha (num passo de desfazer).
 
 ## Recortar a captura {#recortar}
+
+**Para abrir:** **Editar os dados (recortar um trecho)**, na paleta (Ctrl+K), ou a tecla E num gráfico: arrastar sobre o trecho e Enter (Esc fecha).
 
 Uma hora a 400 kS/s ocupa 2,9 GB; dez segundos dela, 8 MB. **Editar os dados** (o botão da barra da vista de tempo, a
 tecla **E**, o clique direito no gráfico ou a paleta) deixa na tela só o trecho que interessa:
@@ -575,6 +617,8 @@ Para tirá-la, clique com o botão direito em cima dela. Num traço com um filtr
 defeito para os lados.
 
 ## Corrigir os dados da captura {#corrigir}
+
+**Para abrir:** **Corrigir os dados da captura…**, na paleta (Ctrl+K): o título, a descrição, a grandeza, a sonda e o ganho, numa cópia. O original não muda.
 
 Uma captura feita com o título em branco, a sonda errada ou sem o ganho se conserta pelo **Corrigir…** do inspetor, pelo
 clique direito na árvore ou pela paleta. O diálogo mostra o título, a descrição e, de cada canal, a grandeza, a sonda e o
@@ -970,3 +1014,14 @@ status, e pela paleta ("Sobre o SH-Analyzer").
 **Quando um gráfico engasga:** **Ctrl+Alt+Shift+Q** ("Mostrar o tempo dos quadros") mostra, no canto da janela, quanto cada
 quadro demora enquanto você arrasta e dá zoom. Abaixo de 16 ms é fluido numa tela de 60 Hz. Com ele ligado, o
 Ctrl+Alt+Shift+G grava também esses números.
+
+**Os comandos do aplicativo**, todos na paleta (Ctrl+K):
+
+- **O que há de novo:** as novidades desta versão;
+- **Relatar um problema…:** junta num `.zip` o registro do aplicativo, o estado dos gráficos e as versões, para mandar a quem cuida do programa (as capturas e os projetos ficam de fora);
+- **Alternar o tema claro e escuro;**
+- **Aumentar a interface** (Ctrl+=) e **Diminuir a interface** (Ctrl+-): a escala de tudo, a letra e os botões;
+- **Restaurar as configurações de fábrica…:** todas as opções voltam ao padrão (o mesmo que **Configurações**, **Redefinir**);
+- **Apagar os dados do aplicativo neste computador…:** para desinstalar sem deixar restos, ou reinstalar do zero;
+- **Reabrir o aplicativo:** fecha (perguntando pelo projeto não salvo) e abre de novo.
+
