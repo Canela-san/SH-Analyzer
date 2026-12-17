@@ -48,6 +48,8 @@ arquivo aberto à figura do artigo. Este manual é o da versão **@VERSAO@**.
   [glossário](glossario.md).
 - **Dentro do aplicativo**, o botão **?** de cada painel e a tecla ++f1++ abrem a parte deste manual que explica o que
   está na tela.
+- **Para imprimir ou ler sem internet:** <a href="print_page/">o manual inteiro numa página</a>, com o sumário (o
+  ++ctrl+p++ do navegador o imprime), ou o <a href="@PDF@">manual em PDF</a>, da mesma versão desta página.
 
 !!! tip "Nunca usou o SH-Analyzer?"
     Comece pelo [capítulo 2](guia/primeiros-passos.md): em dez minutos, a captura de exemplo que vem com o aplicativo

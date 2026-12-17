@@ -151,7 +151,8 @@ report/gerar_marca.py     a marca em SVG (banner do README, logo, ícone do apli
 docs/                     documentação (este arquivo, shan-format.md, o formato do .bin, user-guide.md, lab-procedure.md, project-context.md...)
                           e referências (datasheets/, fapesp/, images/); os mockups da interface em gui-mockups/
 manual/                   o manual (montar.py, com o MkDocs: os dez capítulos em CAPITULOS), as páginas próprias dele (paginas/: o
-                          início, a instalação, o glossário, os comandos gerados por comandos.py) e o executor das receitas (executar.py)
+                          início, a instalação, o glossário, os comandos gerados por comandos.py), a capa do manual inteiro
+                          (capa.html: o print_page/ e o PDF) e o executor das receitas (executar.py)
 site/                     a página do projeto, na raiz do Pages (montar.py: o modelo, a versão, os números do README e o espectro do topo)
 examples/                 a receita do lote, a extensão de exemplo e as receitas do site (recipes/), rodadas pela CI
 empacotamento/            a receita do PyInstaller do aplicativo (sh-analyzer-gui.spec, entrada.py; docs/gui-plan.md, 15)

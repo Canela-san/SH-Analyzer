@@ -56,6 +56,7 @@ extra_css:
 plugins:
   - search:
       lang: pt
+  - autorefs           # declarado aqui: o mkdocstrings o põe no fim, depois do print-site, que precisa ser o último
   - mkdocstrings:
       default_handler: python
       handlers:
@@ -71,6 +72,18 @@ plugins:
             show_signature_annotations: true
             show_if_no_docstring: false
             heading_level: 2
+  # o manual inteiro numa página (print_page/), para imprimir, e dela o PDF que o Pages gera na publicação; o último
+  - print-site:
+      print_page_title: "O manual inteiro"
+      add_table_of_contents: true
+      toc_title: "Sumário"
+      toc_depth: 2
+      enumerate_headings: false     # os capítulos e as páginas já vêm numerados da navegação
+      enumerate_figures: false
+      add_cover_page: true
+      cover_page_template: "@CAPA@"
+      add_print_site_banner: false
+      exclude: ["index.md", "api.md", "versoes.md", "contribuir.md", "arquitetura.md"]
 
 markdown_extensions:
   - abbr

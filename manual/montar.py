@@ -213,6 +213,14 @@ def _sem_links_do_aplicativo(texto: str) -> str:
     return re.sub(r"\[[^\]]*\]\(sh-analyzer:[^)]*\)", lambda _m: TEXTOS["no_aplicativo"], texto)
 
 
+SITE_DO_PROJETO = "https://canela-san.github.io/SH-Analyzer/"
+"""A página do projeto, onde o manual mora em ``manual/`` (o endereço do repositório apt, ``empacotamento/deb.py``)."""
+
+PDF = "manual-do-sh-analyzer.pdf"
+"""O manual inteiro em PDF, na pasta do manual: o workflow do Pages o imprime do ``print_page/`` (o plugin print-site),
+com o Chrome, depois de montar o site."""
+
+
 def _foto(nome: str, titulo: str, fotos: Path | None) -> str:
     """A foto da tela da seção, no alto da página, nos dois temas (``scripts/fotografar.py manual``), com o link para
     vê-la inteira; sem as fotos (a CI, os testes), nada."""
@@ -221,7 +229,7 @@ def _foto(nome: str, titulo: str, fotos: Path | None) -> str:
     alt = f"A tela do SH-Analyzer: {titulo[0].lower()}{titulo[1:]}, com a captura de exemplo"
     return (
         "".join(
-            f"[![{alt}](../assets/fotos/{nome}-{tema}.webp#only-{modo}){{ loading=lazy }}](../assets/fotos/{nome}-{tema}.webp)\n"
+            f"[![{alt}](../assets/fotos/{nome}-{tema}.webp#only-{modo})](../assets/fotos/{nome}-{tema}.webp)\n"
             for tema, modo in (("claro", "light"), ("escuro", "dark"))
         )
         + "\n"
@@ -329,6 +337,7 @@ def paginas_do_site(pasta: Path, versao_publicada: str) -> None:
         "@VERSAO@": versao_publicada,
         "@PROJETO@": deb.URL_DO_PROJETO,
         "@SITE@": deb.URL_DO_REPOSITORIO + "/",
+        "@PDF@": PDF,
         "@COMANDOS_DO_APT@": "\n".join(repositorio_apt.instrucoes()),
         "@BAIXAR_WINDOWS@": f"{baixar}/sh-analyzer-v{versao_publicada}-windows-x64.exe",
         "@BAIXAR_MAC_ARM@": f"{baixar}/sh-analyzer-v{versao_publicada}-macos-arm64.dmg",
@@ -390,6 +399,11 @@ def montar(fonte: Path = FONTE, *, rodar_receitas: bool = True) -> Path:
         .replace("@GANCHOS@", (RAIZ / "manual" / "ganchos.py").as_posix())
         .replace("@SRC@", (RAIZ / "src").as_posix())
         .replace("@INCLUDES@", (fonte / "includes").as_posix())
+        .replace("@CAPA@", "capa.html")
+    )
+    capa = (RAIZ / "manual" / "capa.html").read_text(encoding="utf-8")
+    (fonte / "capa.html").write_text(
+        capa.replace("@VERSAO@", versao_do_site()).replace("@SITE@", SITE_DO_PROJETO), encoding="utf-8"
     )
     assert "@" not in re.sub(r"@media|\S+@\S+\.\S+", "", texto), "um marcador do mkdocs.yml ficou sem valor"
     (fonte / "mkdocs.yml").write_text(texto, encoding="utf-8")

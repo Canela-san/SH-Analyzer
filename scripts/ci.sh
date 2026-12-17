@@ -42,6 +42,8 @@
 #                                  falha se uma delas, ou um link, não funciona
 #   scripts/ci.sh fotos-do-manual [PASTA]  as fotos de cada função, nos dois temas, para o manual (o Pages as
 #                                  tira na hora de publicar; com SH_ANALYZER_FOTOS_DO_MANUAL=PASTA, o manual as usa)
+#   scripts/ci.sh pdf-do-manual [SITE]  o manual inteiro em PDF, em SITE/manual/, impresso pelo Chrome do print_page/
+#                                  (SITE é a pasta com o manual/ montado; o Pages o faz na hora de publicar)
 #
 # A CI do GitHub divide os testes sem o Qt em duas partes em cada Python e a interface em quatro (os jobs em
 # paralelo); aqui, o mesmo com `testes 3.13 --parte K/2` e `interface K/4`.
@@ -314,6 +316,25 @@ manual() {   # $1 = onde gravar o site (padrão: build/manual/site)
         python manual/montar.py "${1:-build/manual/site}"
 }
 
+pdf_do_manual() {   # $1 = a pasta do site montado (a que tem o manual/)
+    etapa "o manual inteiro em PDF: o Chrome imprime o print_page/ (o plugin print-site)"
+    local site="${1:-build/manual}" nome chrome
+    nome="$(python3 -c 'import sys; sys.path.insert(0, "manual"); import montar; print(montar.PDF)')"
+    chrome="$(command -v google-chrome || command -v chromium || command -v chromium-browser)" \
+        || { echo "sem o Chrome (ou o Chromium) para imprimir o manual" >&2; return 1; }
+    python3 -m http.server 8123 --bind 127.0.0.1 --directory "$site" > /dev/null 2>&1 &
+    local servidor=$!
+    for _ in $(seq 1 40); do curl -fs -o /dev/null http://127.0.0.1:8123/manual/print_page/ && break; sleep 0.25; done
+    "$chrome" --headless --disable-gpu --no-pdf-header-footer --generate-pdf-document-outline \
+        --virtual-time-budget=30000 --print-to-pdf="$site/manual/$nome" http://127.0.0.1:8123/manual/print_page/ \
+        2> /dev/null || true
+    kill "$servidor"
+    # o manual tem dezenas de páginas e as fotos: um PDF pequeno é uma impressão que falhou
+    test "$(stat -c %s "$site/manual/$nome" 2> /dev/null || echo 0)" -gt 500000 \
+        || { echo "o PDF do manual não saiu (ou saiu vazio): $site/manual/$nome" >&2; return 1; }
+    echo "$site/manual/$nome: $(( $(stat -c %s "$site/manual/$nome") / 1024 )) KiB"
+}
+
 command -v zpaq > /dev/null || echo "Aviso: sem o zpaq, os testes do compactar_amostras são pulados (sudo apt install zpaq)." >&2
 
 case "${1:-tudo}" in
@@ -337,9 +358,10 @@ case "${1:-tudo}" in
     readme)    etapa "a foto do aplicativo no README (scripts/fotografar.py readme)"
                uvpy 3.13 com_qt python scripts/fotografar.py readme ;;
     manual)    manual "${2:-}" ;;
+    pdf-do-manual) pdf_do_manual "${2:-}" ;;
     fotos-do-manual) etapa "as fotos de cada função, para o manual (scripts/fotografar.py manual)"
                uvpy 3.13 com_qt python scripts/fotografar.py manual "${2:-build/manual/fotos}" ;;
     -h|--help) sed -n '2,/^set -euo pipefail/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
-    *)         echo "Uso: scripts/ci.sh [tudo | rapido | testes [VERSAO] | firmware | fuzz [S] | interface | formatar | jornada | cobertura | pintura [N] | pyright | complexidade | instaveis [N] | mutacao [NOMES] | auditoria | benchmarks [ARGS] | fotos [PASTA] | readme | manual [PASTA] | fotos-do-manual [PASTA]]  (--help para detalhes)" >&2; exit 2 ;;
+    *)         echo "Uso: scripts/ci.sh [tudo | rapido | testes [VERSAO] | firmware | fuzz [S] | interface | formatar | jornada | cobertura | pintura [N] | pyright | complexidade | instaveis [N] | mutacao [NOMES] | auditoria | benchmarks [ARGS] | fotos [PASTA] | readme | manual [PASTA] | fotos-do-manual [PASTA] | pdf-do-manual [SITE]]  (--help para detalhes)" >&2; exit 2 ;;
 esac
 etapa "tudo certo"

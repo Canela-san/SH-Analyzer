@@ -1160,15 +1160,15 @@ wheels = [
 ]
 
 [[package]]
-name = "mkdocs-static-i18n"
-version = "1.3.1"
+name = "mkdocs-print-site-plugin"
+version = "3.0.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "mkdocs" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ce/f9/51e2ffda9c7210bc35a24f3717b08c052cd4b728dfa87f901c00d8005259/mkdocs_static_i18n-1.3.1.tar.gz", hash = "sha256:a6125ea7db6cc1a900d76a967f262535af09831160a93c56d7f0d522a79b5faf", size = 1371325, upload-time = "2026-02-20T10:42:41.835Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/1b/7c/46bd82b57bd6e5507b7c533486d4dc4b0c1528792ae94125cc89469a2035/mkdocs_print_site_plugin-3.0.1.tar.gz", hash = "sha256:c0ddabfd33141ac8debd0654227aab4faa1ba7c3fae23686e3d0f39fea731d68", size = 33684, upload-time = "2026-12-07T14:27:13.344Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/6a/0b/43ff4afb6b438d47718b1959a22075ed95d8460d8c47381878b37a40de63/mkdocs_static_i18n-1.3.1-py3-none-any.whl", hash = "sha256:4036e24795a150c9c4d4b001ed24a43aec01335f76188dbe5a5d8fb4a27eba65", size = 21853, upload-time = "2026-02-20T10:42:40.551Z" },
+    { url = "https://files.pythonhosted.org/packages/96/b7/512478643813e3c24aec5a65a3025ca0f93b4035f724246431be0da6068a/mkdocs_print_site_plugin-3.0.1-py3-none-any.whl", hash = "sha256:4ea46b3e2e80d1251a03d33f3599a8953f47896c7f7e7a8492253ee9b5452543", size = 22908, upload-time = "2026-12-07T14:27:11.801Z" },
 ]
 
 [[package]]
@@ -1944,7 +1944,7 @@ gui-dev = [
 manual = [
     { name = "mkdocs" },
     { name = "mkdocs-material" },
-    { name = "mkdocs-static-i18n" },
+    { name = "mkdocs-print-site-plugin" },
     { name = "mkdocstrings-python" },
 ]
 parquet = [
@@ -1971,7 +1971,7 @@ requires-dist = [
     { name = "matplotlib", specifier = ">=3.10.9" },
     { name = "mkdocs", marker = "extra == 'manual'", specifier = ">=1.6,<2" },
     { name = "mkdocs-material", marker = "extra == 'manual'", specifier = ">=9.5" },
-    { name = "mkdocs-static-i18n", marker = "extra == 'manual'", specifier = ">=1.2" },
+    { name = "mkdocs-print-site-plugin", marker = "extra == 'manual'", specifier = ">=3.0.1" },
     { name = "mkdocstrings-python", marker = "extra == 'manual'", specifier = ">=1.12" },
     { name = "nptdms", marker = "extra == 'tdms'", specifier = ">=1.9" },
     { name = "numpy", specifier = ">=1.20" },

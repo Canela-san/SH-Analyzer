@@ -94,6 +94,8 @@ jobs:
           test -f "$RUNNER_TEMP/site/manual/instalar/index.html"
           test -f "$RUNNER_TEMP/site/manual/assets/fotos/espectro-claro.webp"
           test -f "$RUNNER_TEMP/site/manual/guia/espectro/index.html"
+          # o manual inteiro em PDF, impresso do print_page/ pelo Chrome do runner (o início do manual tem o link)
+          scripts/ci.sh pdf-do-manual "$RUNNER_TEMP/site"
 
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0
         with:

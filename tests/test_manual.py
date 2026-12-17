@@ -193,3 +193,22 @@ def test_as_fotos_entram_no_alto_da_pagina_da_secao(manual, tmp_path, monkeypatc
     assert espectro.index("#only-light") < espectro.index("\n## ") if "\n## " in espectro else True
     assert (docs / "assets" / "fotos" / "espectro-escuro.webp").is_file()
     assert "assets/fotos" not in (docs / "guia" / "tempo.md").read_text(encoding="utf-8")  # sem a foto, nada
+
+
+def test_o_endereco_do_site_e_o_do_repositorio_apt(manual):
+    montar, _ = manual
+    sys.path.insert(0, str(RAIZ / "empacotamento"))
+    try:
+        import deb
+    finally:
+        sys.path.remove(str(RAIZ / "empacotamento"))
+    assert deb.URL_DO_REPOSITORIO + "/" == montar.SITE_DO_PROJETO
+
+
+def test_o_manual_inteiro_tem_a_capa_com_a_versao_e_o_link_do_pdf(montado):
+    montar, yml, docs = montado
+    capa = (docs.parent / "capa.html").read_text(encoding="utf-8")
+    assert "Versão 9.8.7" in capa and montar.SITE_DO_PROJETO + "manual/" in capa and "@" not in capa
+    assert "- print-site:" in yml and 'cover_page_template: "capa.html"' in yml
+    inicio = (docs / "index.md").read_text(encoding="utf-8")
+    assert 'href="print_page/"' in inicio and f'href="{montar.PDF}"' in inicio

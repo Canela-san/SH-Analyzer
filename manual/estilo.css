@@ -121,3 +121,18 @@
 /* As fotos da tela (scripts/fotografar.py manual), no alto das páginas das funções: o clique abre a foto inteira. */
 .md-typeset a > img[src*="assets/fotos/"] { border: 1px solid var(--sh-linha); border-radius: 10px; margin-bottom: 0.4rem; }
 .md-typeset a:hover > img[src*="assets/fotos/"] { border-color: var(--md-accent-fg-color); }
+
+/* A impressão (o print_page/ e o PDF gerado dele): margens de livro, o número da página embaixo e a capa. */
+@page { margin: 16mm 15mm 18mm; @bottom-center { content: counter(page); font-size: 9pt; color: #5b6780; } }
+@page :first { @bottom-center { content: none; } }
+.capa-impressa { text-align: center; padding-top: 22vh; }
+.capa-impressa img { margin: 0 auto 1.2rem; }
+.md-typeset .capa-impressa h1 { font-size: 2.4rem; font-weight: 700; margin: 0 0 1rem; color: var(--md-default-fg-color); }
+.capa-impressa__subtitulo { font-size: 1.05rem; max-width: 30rem; margin: 0 auto; }
+.capa-impressa__versao { font-size: 1rem; font-weight: 700; margin-top: 2.4rem; }
+.capa-impressa__endereco { font-size: 0.8rem; margin-top: 18vh; color: var(--md-default-fg-color--light); }
+@media print {
+  .md-typeset a > img[src*="assets/fotos/"] { border-color: #c9d2e0; }
+  .md-typeset details { display: block; }            /* as perguntas frequentes saem abertas no papel */
+  .md-typeset details > :not(summary) { display: block !important; }
+}
