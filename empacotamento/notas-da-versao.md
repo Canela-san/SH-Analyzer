@@ -21,11 +21,11 @@ Para conferir o que baixou, as somas SHA-256 de cada arquivo estão no `SHA256SU
 
 ## O que há de novo
 
-A v1.4.5 traz o modo didático, três demonstrações prontas para uma aula sobre o espectro:
+A v1.4.6 ganha uma página na internet e um manual novo:
 
-- **a janela e o vazamento, o aliasing, a resolução e o tempo:** cada uma abre os sinais do gerador com as vistas já arrumadas, e o guia (F1, "O modo didático") explica o que olhar e o que mudar. Elas estão também no menu do projeto, em Demonstrações, e na paleta (Ctrl+K);
-- **os links do guia:** dentro do aplicativo, um link para outra seção do guia agora a abre;
-- **o que falhava calado vai para o log:** o console serial que não fecha, a cor de um ponto marcado que não se lê e o ajuste do ícone no Dock do macOS, quando falham, ficam registrados no log que vai junto no "Relatar um problema".
+- **a página do projeto,** em https://canela-san.github.io/SH-Analyzer/: o espectro da captura de exemplo, o aplicativo, os números de bancada, como instalar em cada sistema e a busca no manual;
+- **o manual, refeito:** em dez capítulos numerados, com a instalação passo a passo em cada sistema (atualizar, desinstalar, conferir o download e os problemas mais comuns), os primeiros passos em roteiro e um glossário que mostra a definição ao passar o mouse sobre o termo, em qualquer página;
+- **os primeiros passos do guia (F1):** o roteiro do exemplo à primeira medida, com o que aparece na tela em cada passo. A captura de exemplo tem 5,2 s (o guia dizia 2,6 s).
 
 Os projetos continuam no formato 9, o da v1.0.
 

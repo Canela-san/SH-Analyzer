@@ -1898,7 +1898,7 @@ wheels = [
 
 [[package]]
 name = "sh-analyzer"
-version = "1.4.5"
+version = "1.4.6"
 source = { editable = "." }
 dependencies = [
     { name = "h5py" },

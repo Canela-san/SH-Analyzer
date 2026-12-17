@@ -4,6 +4,14 @@ O que mudou em cada versão, da mais nova para a mais velha, no formato [Keep a 
 Gerado das novidades do aplicativo por `empacotamento/changelog.py`: edite o `src/sh_analyzer_gui/recursos/novidades.md`, e não este arquivo.
 As versões anteriores à v1.1.0 estão na [página das releases](https://github.com/Canela-san/SH-Analyzer/releases).
 
+## [1.4.6] - 2026-12-17
+
+A v1.4.6 ganha uma página na internet e um manual novo:
+
+- **a página do projeto,** em https://canela-san.github.io/SH-Analyzer/: o espectro da captura de exemplo, o aplicativo, os números de bancada, como instalar em cada sistema e a busca no manual;
+- **o manual, refeito:** em dez capítulos numerados, com a instalação passo a passo em cada sistema (atualizar, desinstalar, conferir o download e os problemas mais comuns), os primeiros passos em roteiro e um glossário que mostra a definição ao passar o mouse sobre o termo, em qualquer página;
+- **os primeiros passos do guia (F1):** o roteiro do exemplo à primeira medida, com o que aparece na tela em cada passo. A captura de exemplo tem 5,2 s (o guia dizia 2,6 s).
+
 ## [1.4.5] - 2026-12-17
 
 A v1.4.5 traz o modo didático, três demonstrações prontas para uma aula sobre o espectro:
@@ -179,6 +187,7 @@ Os projetos continuam no formato 9, o da v1.0.
 
 O SH-Analyzer é distribuído sob a **PolyForm Noncommercial 1.0.0**.
 
+[1.4.6]: https://github.com/Canela-san/SH-Analyzer/compare/v1.4.5...v1.4.6
 [1.4.5]: https://github.com/Canela-san/SH-Analyzer/compare/v1.4.4...v1.4.5
 [1.4.4]: https://github.com/Canela-san/SH-Analyzer/compare/v1.4.3...v1.4.4
 [1.4.3]: https://github.com/Canela-san/SH-Analyzer/compare/v1.4.2...v1.4.3

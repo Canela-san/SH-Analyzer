@@ -1,3 +1,9 @@
+v1.4.6 gets a web page and a new manual:
+
+- **the project page,** at https://canela-san.github.io/SH-Analyzer/: the spectrum of the example capture, the application, the bench numbers, how to install on each system and a search box into the manual;
+- **the manual, rebuilt (in Portuguese):** ten numbered chapters, with step-by-step installation on each system (updating, uninstalling, checking the download and the most common problems), the first steps as a walkthrough and a glossary that shows the definition when the mouse rests on a term, on any page;
+- **the guide's first steps (F1, in Portuguese):** the walkthrough from the example to the first measurement, with what shows on screen at each step. The example capture is 5.2 s long (the guide said 2.6 s).
+
 v1.4.5 brings teaching mode, three ready demonstrations for a class on the spectrum:
 
 - **the window and leakage, aliasing, resolution and time:** each one opens the generator's signals with the views already arranged, and the guide (F1, "Teaching mode") explains what to look at and what to change. They are also in the project menu, under Demonstrations, and in the palette (Ctrl+K);
