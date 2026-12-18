@@ -114,46 +114,54 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
+      contents: read   # os commits anteriores, quando o da execução já foi publicado
       pages: write
       id-token: write
     environment:
       name: github-pages
       url: ${{ steps.publicacao.outputs.page_url }}
     steps:
-      # Pela API do Pages, com uma versão por execução. O actions/deploy-pages publica com o commit (GITHUB_SHA) como
-      # versão, e o Pages não publica de novo uma versão que já publicou: a release v1.4.7 saiu do mesmo commit que o
-      # push do main tinha acabado de publicar (antes da release, sem a 1.4.7 no apt); a publicação dela "deu certo"
-      # em 4 s e o site ficou com a árvore do push, e o Atualizador do sistema instalava a 1.4.6.
+      # Pela API do Pages, com uma versão que ele ainda não publicou. O Pages não publica de novo a versão (um commit
+      # do repositório) que já publicou: a release v1.4.7 saiu do mesmo commit que o push do main tinha acabado de
+      # publicar (antes da release, sem a 1.4.7 no apt), e o actions/deploy-pages, que usa sempre o commit da execução,
+      # "publicou" em 4 s sem trocar nada; o Atualizador do sistema instalava a 1.4.6. A versão precisa ser um commit
+      # (outro texto dá 404): o da execução e, se esse já foi publicado, o primeiro antes dele que não foi. O conferir,
+      # depois, cobra que o repositório publicado traga a versão da última release.
       - id: publicacao
         env:
           GH_TOKEN: ${{ github.token }}
           ARTEFATO: ${{ needs.montar.outputs.artefato }}
-          VERSAO: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           set -euo pipefail
+          api() {   # GET ou POST na API; o corpo da resposta e, na última linha, o código HTTP
+            curl -sS -w '\n%{http_code}' -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+                 -H "X-GitHub-Api-Version: 2022-11-28" "$@"
+          }
+          raiz="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY"
+          versao=$GITHUB_SHA
+          for _ in $(seq 50); do
+            codigo=$(api "$raiz/pages/deployments/$versao" | tail -n1)
+            [[ $codigo == 404 ]] && break   # nunca publicada
+            [[ $codigo == 200 ]] || { echo "::error::a consulta da publicação $versao deu $codigo"; exit 1; }
+            echo "o Pages já publicou o $versao: o commit anterior"
+            versao=$(api "$raiz/commits/$versao" | sed '$d' | jq -r '.parents[0].sha')
+          done
+          [[ $codigo == 404 ]] || { echo "::error::os 50 últimos commits já foram publicados"; exit 1; }
           oidc=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL" \
                  | jq -r .value)
-          criar() {   # a publicação da versão $1: o corpo da resposta, e o código HTTP na última linha
-            jq -n --argjson artefato "$ARTEFATO" --arg versao "$1" --arg oidc "$oidc" \
-                '{artifact_id: $artefato, pages_build_version: $versao, oidc_token: $oidc}' \
-              | curl -sS -w '\n%{http_code}' -X POST -H "Authorization: Bearer $GH_TOKEN" \
-                     -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" \
-                     "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/pages/deployments" -d @-
-          }
-          resposta=$(criar "$VERSAO")
+          resposta=$(jq -n --argjson artefato "$ARTEFATO" --arg versao "$versao" --arg oidc "$oidc" \
+                         '{artifact_id: $artefato, pages_build_version: $versao, oidc_token: $oidc}' \
+                     | api -X POST "$raiz/pages/deployments" -d @-)
           if [[ $(tail -n1 <<< "$resposta") != 2* ]]; then
-            echo "::warning::o Pages recusou a versão $VERSAO: $(sed '$d' <<< "$resposta" | tr -d '\n')"
-            VERSAO=$GITHUB_SHA
-            resposta=$(criar "$VERSAO")
-            [[ $(tail -n1 <<< "$resposta") == 2* ]] || {
-              echo "::error::o Pages recusou também a versão $VERSAO: $(sed '$d' <<< "$resposta" | tr -d '\n')"; exit 1; }
+            echo "::error::o Pages recusou a publicação $versao: $(sed '$d' <<< "$resposta" | tr -d '\n')"
+            exit 1
           fi
           resposta=$(sed '$d' <<< "$resposta")
           id=$(jq -r '.id // (.status_url | split("/") | last)' <<< "$resposta")
           echo "page_url=$(jq -r .page_url <<< "$resposta")" >> "$GITHUB_OUTPUT"
-          echo "publicação $id, da versão $VERSAO (artefato $ARTEFATO)"
+          echo "publicação $id (artefato $ARTEFATO)"
           for _ in $(seq 120); do
-            estado=$(gh api "repos/$GITHUB_REPOSITORY/pages/deployments/$id" --jq .status)
+            estado=$(api "$raiz/pages/deployments/$id" | sed '$d' | jq -r .status)
             case "$estado" in
               succeed) echo "publicada"; exit 0 ;;
               deployment_failed | deployment_content_failed | deployment_cancelled | deployment_lost)
