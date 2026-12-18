@@ -1,6 +1,8 @@
 """O tema na aplicação (``sh_analyzer_gui.tema``): a paleta e o QSS dos tokens, a troca sem reiniciar, os ícones
 recoloridos e as fontes. Sem tela (pytest-qt)."""
 
+import ast
+import re
 import runpy
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -176,3 +178,130 @@ def test_os_icones_sao_nitidos_em_qualquer_escala(qapp):
     assert any(ligado.pixelColor(x, y).green() > 200 for x in range(16) for y in range(16))
     # A marca: o desenho grande a 22 px a 300 %, com 66 px.
     assert icone_do_aplicativo().pixmap(QSize(22, 22), 3.0).size() == QSize(66, 66)
+
+
+def _translucida(cor: str) -> bool:
+    """Se a cor do QSS (``rgba(r, g, b, a)``, com ``a`` de 0 a 1 como o Qt lê, de 0 a 255 ou em %, ou
+    ``#aarrggbb``) é translúcida. ``transparent`` não conta: nada aparece, nem nas emendas."""
+    if m := re.fullmatch(r"rgba\(\s*[^,]+,[^,]+,[^,]+,\s*([\d.]+)(%?)\s*\)", cor):
+        a, porcento = float(m[1]), m[2]
+        return a < (100 if porcento else 1 if a <= 1 else 255)
+    return bool(re.fullmatch(r"#[0-9a-fA-F]{8}", cor)) and cor[1:3].lower() != "ff"
+
+
+def _bordas_com_emenda(qss: str) -> list[str]:
+    """As regras do ``qss`` cuja borda o Qt desenharia em pedaços translúcidos que se somam nas emendas (o ``_borda``
+    do tema): uma cor translúcida no ``border`` ou no ``border-color`` (os quatro lados), ou em mais de um lado da
+    mesma regra. Um lado só (o ``border-top`` do aviso do terminal) é um pedaço só, sem emenda."""
+    ruins = []
+    for seletor, corpo in re.findall(r"([^{}]+)\{([^{}]*)\}", qss):
+        declaracoes = [d.strip() for d in corpo.split(";") if d.strip()]
+        translucidas = [
+            d
+            for d in declaracoes
+            if re.match(r"border(-(top|right|bottom|left))?(-color)?\s*:", d)
+            and any(_translucida(c) for c in re.findall(r"rgba\([^)]*\)|#[0-9a-fA-F]{6,8}\b", d))
+        ]
+        if any(re.match(r"border(-color)?\s*:", d) for d in translucidas) or len(translucidas) > 1:
+            ruins.append(f"{' '.join(seletor.split())} {{ {'; '.join(translucidas)} }}")
+    return ruins
+
+
+def test_o_detector_de_emendas():
+    assert _bordas_com_emenda("QFrame#a { border: 1px solid rgba(1, 2, 3, 0.5); border-radius: 8px; }")
+    assert _bordas_com_emenda("QFrame#a { border-color: rgba(1, 2, 3, 128); }")
+    assert _bordas_com_emenda("QFrame#a { border-top-color: #80010203; border-left-color: #80010203; }")
+    assert not _bordas_com_emenda("QFrame#a { border-top: 1px solid rgba(1, 2, 3, 0.5); }")  # um lado só
+    assert not _bordas_com_emenda("QFrame#a { border: 1px solid #102030; background: rgba(1, 2, 3, 0.1); }")
+    assert not _bordas_com_emenda("QFrame#a { border: 1px solid transparent; border-color: rgba(1, 2, 3, 1.0); }")
+
+
+@pytest.mark.parametrize("nome", sorted(TEMAS))
+def test_tema_sem_emendas(nome):
+    """O pedido de 17/12/2026: o contorno do botão amarelo da versão nova parecia em baixa resolução, e nenhum outro
+    lugar podia ter o mesmo defeito. O Qt desenha a borda do QSS em pedaços (cada lado com as metades dos seus
+    cantos), e uma cor translúcida se soma onde dois se encontram; o tema mistura cada borda à superfície em que ela
+    fica (``_borda``), opaca. Em todos os acentos, no alto contraste e nas duas densidades."""
+    from sh_analyzer_gui.tema.tokens import ACENTOS, variante
+
+    for acento in ACENTOS:
+        for alto_contraste in (False, True):
+            tema = variante(TEMAS[nome], acento, alto_contraste)
+            for densidade in ("confortavel", "compacta"):
+                assert _bordas_com_emenda(gerar_qss(tema, densidade)) == [], (acento, alto_contraste, densidade)
+
+
+def test_nenhuma_folha_fora_do_tema_tem_borda_translucida():
+    """As folhas de estilo que os componentes montam sozinhos (o cartão de versão nova, o tour...) também só têm
+    bordas opacas: a mesma regra do :func:`test_tema_sem_emendas`, no código."""
+    import sh_analyzer_gui
+
+    raiz = Path(sh_analyzer_gui.__file__).parent
+    ruins = [
+        f"{arquivo.relative_to(raiz)}: {m[0]}"
+        for arquivo in sorted(raiz.rglob("*.py"))
+        for m in re.finditer(r"border(-color)?\s*:[^;]*?rgba\(", arquivo.read_text(encoding="utf-8"))
+    ]
+    assert ruins == []
+
+
+def _chama(funcao: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str]:
+    """Os nomes que ``funcao`` chama (``f(...)``, ``self.f(...)``, ``p.f(...)``), fora os do ``super()``."""
+    nomes = set()
+    for c in ast.walk(funcao):
+        if isinstance(c, ast.Call):
+            if isinstance(c.func, ast.Name):
+                nomes.add(c.func.id)
+            elif isinstance(c.func, ast.Attribute) and not (
+                isinstance(c.func.value, ast.Call) and ast.unparse(c.func.value) == "super()"
+            ):
+                nomes.add(c.func.attr)
+    return nomes
+
+
+def _suaviza(funcao: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    return any(
+        isinstance(c, ast.Call)
+        and isinstance(c.func, ast.Attribute)
+        and c.func.attr in ("setRenderHint", "setRenderHints")
+        and "Antialiasing" in ast.unparse(c)
+        for c in ast.walk(funcao)
+    )
+
+
+def _recebe_o_pintor(funcao: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    argumentos = funcao.args.posonlyargs + funcao.args.args + funcao.args.kwonlyargs
+    return any(a.annotation is not None and "QPainter" in ast.unparse(a.annotation) for a in argumentos)
+
+
+def test_toda_forma_curva_e_suavizada():
+    """O mesmo pedido de 17/12/2026, no que o próprio aplicativo desenha: quem abre um ``QPainter`` e desenha uma
+    forma curva (um canto arredondado, um círculo, um arco), ele mesmo ou por uma função do mesmo módulo que recebe o
+    pintor, liga a suavização (``Antialiasing``), ou a função que desenha a liga; sem ela, a curva sai em degraus,
+    em baixa resolução."""
+    import sh_analyzer_gui
+
+    raiz = Path(sh_analyzer_gui.__file__).parent
+    ruins = []
+    for arquivo in sorted(raiz.rglob("*.py")):
+        funcoes = [
+            f
+            for f in ast.walk(ast.parse(arquivo.read_text(encoding="utf-8")))
+            if isinstance(f, ast.FunctionDef | ast.AsyncFunctionDef)
+        ]
+        # as funções que recebem o pintor e desenham curvas sem ligar a suavização: direto, ou chamando outra assim
+        curvas = {"drawRoundedRect", "drawEllipse", "drawArc", "drawPie", "drawChord"}
+        while novas := {
+            f.name
+            for f in funcoes
+            if f.name not in curvas and _recebe_o_pintor(f) and not _suaviza(f) and _chama(f) & curvas
+        }:
+            curvas |= novas
+        for f in funcoes:
+            abre = any(
+                isinstance(c, ast.Call) and isinstance(c.func, ast.Name) and c.func.id == "QPainter" and c.args
+                for c in ast.walk(f)
+            )
+            if abre and not _suaviza(f) and _chama(f) & curvas:
+                ruins.append(f"{arquivo.relative_to(raiz)}:{f.lineno} {f.name}")
+    assert ruins == []

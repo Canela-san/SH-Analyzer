@@ -59,6 +59,7 @@ class Esqueleto(QWidget):
     def paintEvent(self, _evento) -> None:
         t = aparencia().tema
         p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
         r = QRectF(self.rect())
         p.fillRect(r, QColor(t.afundada))  # o fundo da área dos dados
         bloco = QColor(t.borda)

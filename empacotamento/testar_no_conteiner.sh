@@ -5,7 +5,8 @@
 #   testar_no_conteiner.sh deb ARQUIVO.deb         instala o .deb, abre sem tela e no X (xvfb), remove
 #   testar_no_conteiner.sh atualizar REPO1 REPO2   o repositório REPO1 (pastas montadas), instala, troca para o REPO2
 #                                                  e confere que o upgrade traz a versão nova
-#   testar_no_conteiner.sh repositorio URL         os comandos do README contra o repositório publicado
+#   testar_no_conteiner.sh repositorio URL [VERSAO]  os comandos do README contra o repositório publicado; com a
+#                                                  VERSAO, cobra que ele traga essa (a da última release)
 #
 # Abrir de verdade confere as dependências do pacote: o que faltar (uma biblioteca do xcb, o fontconfig) aparece aqui,
 # e não no computador de quem instala.
@@ -91,8 +92,21 @@ case "${1:-}" in
         wget -qO /usr/share/keyrings/sh-analyzer.gpg "$2/sh-analyzer.gpg"
         wget -qO /etc/apt/sources.list.d/sh-analyzer.sources "$2/sh-analyzer.sources"
         apt_get update
+        if [[ -n "${3:-}" ]]; then
+            # A versão da última release, e não só uma qualquer: na v1.4.7, o Pages ficou com o repositório anterior
+            # (sem a 1.4.7) e o Atualizador do sistema instalava a 1.4.6. A espera cobre o cache do Pages.
+            for tentativa in $(seq 10); do
+                oferecida=$(apt-cache policy sh-analyzer | awk '/Candidate:|Candidato:/ {print $2}')
+                [[ "$oferecida" == "$3" ]] && break
+                echo "o repositório oferece a ${oferecida:-nenhuma}, e não a $3 (tentativa $tentativa)"
+                (( tentativa < 10 )) || { echo "::error::o repositório publicado não tem a $3"; exit 1; }
+                sleep 30
+                apt_get update
+            done
+        fi
         apt_get install -y sh-analyzer
         echo "instalado pelo repositório: $(instalado)"
+        [[ -z "${3:-}" || "$(instalado)" == "$3" ]]
         conferir_arquivos
         abrir
         ;;

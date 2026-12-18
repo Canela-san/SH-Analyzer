@@ -242,3 +242,46 @@ def test_procurar_agora_nas_configuracoes(janela, qtbot, monkeypatch):
 
     dialogo.findChild(QPushButton, "procurar_versao_agora").click()
     assert pedidas == [{"forcar": True}]
+
+
+def _linhas_do_contorno(botao, escala: float) -> list[list[int]]:
+    """A opacidade de cada pixel das linhas de cima do botão que ficam inteiras dentro do contorno (o traço de 1 px:
+    uma linha na escala 1, duas na 2), na ``escala`` da tela, de ponta a ponta (os arcos e a reta)."""
+    import math
+
+    from PySide6.QtGui import QImage
+    from PySide6.QtWidgets import QWidget
+
+    img = QImage(
+        round(botao.width() * escala), round(botao.height() * escala), QImage.Format.Format_ARGB32_Premultiplied
+    )
+    img.setDevicePixelRatio(escala)
+    img.fill(0)
+    botao.render(img, renderFlags=QWidget.RenderFlag.DrawChildren)  # sem o fundo de janela do render
+    return [[img.pixelColor(x, y).alpha() for x in range(img.width())] for y in range(math.floor(escala))]
+
+
+@pytest.mark.parametrize("tema", ["escuro", "claro"])
+def test_o_contorno_do_botao_amarelo_e_liso(qt, qtbot, tema):
+    """O pedido de 17/12/2026: o contorno do botão amarelo parecia em baixa resolução. O QSS desenhava a borda
+    arredondada em pedaços (os cantos e os lados), e a cor translúcida se somava nas emendas: pontos mais fortes onde
+    o arco encontra a reta. Com a borda opaca (o ``_borda`` do tema), nenhum ponto do contorno é mais forte que a reta
+    do meio, em toda escala de tela."""
+    from PySide6.QtGui import QKeySequence
+    from sh_analyzer_gui.componentes.barra_superior import BarraSuperior
+    from sh_analyzer_gui.tema.aplicar import aparencia
+
+    aparencia().aplicar(tema)
+    barra = BarraSuperior(QKeySequence("Ctrl+K"))
+    qtbot.addWidget(barra)
+    barra.resize(1280, 44)
+    barra.show()
+    botao = barra.botao_atualizacao
+    botao.setText("1.4.7")
+    botao.show()
+    qtbot.waitUntil(lambda: botao.width() == botao.sizeHint().width())
+    assert botao.width() > botao.height() + botao.fontMetrics().horizontalAdvance("1.4.7")  # o ícone e o número
+    for escala in (1.0, 1.25, 1.5, 2.0):
+        for linha in _linhas_do_contorno(botao, escala):
+            reta = linha[len(linha) // 2]
+            assert reta > 0 and max(linha) <= reta + 2, (escala, linha)

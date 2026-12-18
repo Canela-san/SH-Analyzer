@@ -303,6 +303,7 @@ class _Folha(QWidget):
         if self.imagem is None:
             return
         p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.drawImage(QRectF(0, 0, self.width(), self.height()), self.imagem)
         acento = QColor(aparencia().tema.acento)
         caixa = self.caixa(self.escolhido) if self.escolhido else None

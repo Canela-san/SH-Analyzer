@@ -14,7 +14,9 @@ A v1.4.7 completa o manual: todas as funções explicadas, com a foto de cada um
 - **os comandos e os atalhos:** uma página com todos, cada um com o atalho e o link para a explicação, e os gestos do mouse;
 - **os problemas e as perguntas frequentes:** o que fazer quando algo dá errado, e como relatar um problema;
 - **o manual inteiro para imprimir:** numa página só, com a capa e o sumário, e em PDF, para ler sem internet;
-- **o painel de baixo:** o guia dizia três abas, e são cinco: as Medidas, as Tarefas, os Avisos, as Anotações e o Console.
+- **o painel de baixo:** o guia dizia três abas, e são cinco: as Medidas, as Tarefas, os Avisos, as Anotações e o Console;
+- **contornos nítidos:** o botão amarelo da versão nova, o da placa, os selos e os avisos tinham pontos mais fortes onde o canto arredondado encontra o lado, como se estivessem em baixa resolução. Agora o contorno é liso em qualquer escala de tela;
+- **a versão nova pelo apt:** no Ubuntu, no Pop!_OS e no Debian, o Atualizador de Programas instalava a v1.4.6 quando a v1.4.7 já tinha saído. Agora ele recebe a versão nova assim que ela sai.
 
 ## [1.4.6] - 2026-12-17
 

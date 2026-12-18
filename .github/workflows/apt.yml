@@ -41,10 +41,14 @@ jobs:
     name: montar e assinar
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    outputs:
+      artefato: ${{ steps.artefato.outputs.artifact_id }}
+      versao: ${{ steps.debs.outputs.versao }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
       - name: Os .deb das últimas releases
+        id: debs
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -56,6 +60,7 @@ jobs:
           while read -r tag && (( baixadas < VERSOES )); do
             if gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern 'sh-analyzer_*_amd64.deb' \
                 --dir "$RUNNER_TEMP/debs"; then
+              (( baixadas > 0 )) || echo "versao=${tag#v}" >> "$GITHUB_OUTPUT"   # a mais nova: o conferir cobra
               baixadas=$((baixadas + 1))
             fi
           done < "$RUNNER_TEMP/tags"
@@ -98,7 +103,8 @@ jobs:
           # o manual inteiro em PDF, impresso do print_page/ pelo Chrome do runner (o início do manual tem o link)
           scripts/ci.sh pdf-do-manual "$RUNNER_TEMP/site"
 
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0
+      - id: artefato
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0
         with:
           path: ${{ runner.temp }}/site
 
@@ -114,12 +120,41 @@ jobs:
       name: github-pages
       url: ${{ steps.publicacao.outputs.page_url }}
     steps:
+      # Pela API do Pages, com uma versão por execução. O actions/deploy-pages publica com o commit (GITHUB_SHA) como
+      # versão, e o Pages não publica de novo uma versão que já publicou: a release v1.4.7 saiu do mesmo commit que o
+      # push do main tinha acabado de publicar (antes da release, sem a 1.4.7 no apt); a publicação dela "deu certo"
+      # em 4 s e o site ficou com a árvore do push, e o Atualizador do sistema instalava a 1.4.6.
       - id: publicacao
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTEFATO: ${{ needs.montar.outputs.artefato }}
+          VERSAO: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          oidc=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL" \
+                 | jq -r .value)
+          resposta=$(jq -n --argjson artefato "$ARTEFATO" --arg versao "$VERSAO" --arg oidc "$oidc" \
+                         '{artifact_id: $artefato, pages_build_version: $versao, oidc_token: $oidc}' \
+                     | gh api -X POST "repos/$GITHUB_REPOSITORY/pages/deployments" --input -)
+          id=$(jq -r '.id // (.status_url | split("/") | last)' <<< "$resposta")
+          echo "page_url=$(jq -r .page_url <<< "$resposta")" >> "$GITHUB_OUTPUT"
+          echo "publicação $id, da versão $VERSAO (artefato $ARTEFATO)"
+          for _ in $(seq 120); do
+            estado=$(gh api "repos/$GITHUB_REPOSITORY/pages/deployments/$id" --jq .status)
+            case "$estado" in
+              succeed) echo "publicada"; exit 0 ;;
+              deployment_failed | deployment_content_failed | deployment_cancelled | deployment_lost)
+                echo "::error::a publicação no Pages falhou: $estado"; exit 1 ;;
+              *) echo "$estado" ;;
+            esac
+            sleep 5
+          done
+          echo "::error::a publicação no Pages não terminou em 10 min"
+          exit 1
 
   conferir:
     name: instalar pelo apt no ${{ matrix.imagem }}
-    needs: publicar
+    needs: [montar, publicar]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -130,6 +165,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
       - name: Os comandos do README
+        env:
+          VERSAO: ${{ needs.montar.outputs.versao }}
         run: |
           url=$(python3 -c 'import sys; sys.path.insert(0, "empacotamento"); import deb; print(deb.URL_DO_REPOSITORIO)')
-          docker run --rm -v "$PWD/empacotamento:/e:ro" "${{ matrix.imagem }}" /e/testar_no_conteiner.sh repositorio "$url"
+          docker run --rm -v "$PWD/empacotamento:/e:ro" "${{ matrix.imagem }}" \
+              /e/testar_no_conteiner.sh repositorio "$url" "$VERSAO"

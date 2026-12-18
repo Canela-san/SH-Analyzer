@@ -211,6 +211,25 @@ def _rgba(cor: str, alfa: float) -> str:
     return f"rgba({int(cor[1:3], 16)}, {int(cor[3:5], 16)}, {int(cor[5:7], 16)}, {alfa:g})"
 
 
+def _sobre(fundo: str, cor: str, alfa: float) -> str:
+    """``cor`` com a opacidade ``alfa`` pintada sobre ``fundo`` (os dois ``#rrggbb``): a cor opaca que aparece."""
+    canais = (slice(1, 3), slice(3, 5), slice(5, 7))
+    return "#" + "".join(
+        f"{round(int(fundo[c], 16) + (int(cor[c], 16) - int(fundo[c], 16)) * alfa):02x}" for c in canais
+    )
+
+
+def _borda(cor: str, alfa: float, sobre: str, fundo: float = 0.0) -> str:
+    """A cor de uma borda translúcida do QSS, já opaca: ``cor`` com a opacidade ``alfa`` sobre a superfície ``sobre``
+    em que o elemento fica, com o fundo do próprio elemento (a mesma ``cor`` na opacidade ``fundo``) entre os dois.
+
+    O Qt desenha a borda do QSS em pedaços (cada lado com as metades dos seus cantos: o ``qDrawBorder``), e uma cor
+    translúcida se soma onde dois pedaços se encontram: pontos mais fortes no contorno, que parecem de baixa resolução
+    (o botão amarelo da versão nova, 17/12/2026). Opaca, a emenda some. O ``test_tema_sem_emendas`` cobra que nenhuma
+    borda do tema volte a ser translúcida."""
+    return _sobre(_sobre(sobre, cor, fundo), cor, alfa)
+
+
 def _url(arquivo) -> str:
     """O caminho de um arquivo para o ``url()`` do QSS (com ``/`` também no Windows)."""
     return arquivo.as_posix()
@@ -284,14 +303,14 @@ QListWidget#secoes_configuracoes::item {{ padding: 7px 10px; margin-bottom: 2px;
 QListWidget#secoes_configuracoes::item:hover:!selected {{ color: {t.texto}; }}
 QListWidget#secoes_configuracoes::item:selected {{ background: {_rgba(t.acento, 0.13)}; color: {t.acento}; }}
 QToolButton#botao_atualizacao {{ background: {_rgba(t.destaque, 0.14)}; color: {t.destaque};
-                                  border: 1px solid {_rgba(t.destaque, 0.50)}; border-radius: 14px; padding: 0 10px;
+                                  border: 1px solid {_borda(t.destaque, 0.50, t.fundo, 0.14)}; border-radius: 14px; padding: 0 10px;
                                   font-weight: 600; }}
 QToolButton#botao_atualizacao:hover {{ background: {_rgba(t.destaque, 0.24)}; border-color: {t.destaque}; }}
 QScrollArea#pagina_de_configuracoes, QWidget#conteudo_das_configuracoes {{ background: transparent; border: none; }}
 QFrame#grupo_de_configuracoes {{ background: {t.superficie}; border: 1px solid {t.borda}; border-radius: 10px; }}
 QFrame#divisoria_de_configuracoes {{ background: {t.borda}; border: none; margin: 0 16px; }}
 QLabel#titulo_do_grupo {{ color: {t.texto2}; padding-left: 4px; }}
-QFrame#aviso_de_reabrir {{ background: {_rgba(t.acento, 0.10)}; border: 1px solid {_rgba(t.acento, 0.40)};
+QFrame#aviso_de_reabrir {{ background: {_rgba(t.acento, 0.10)}; border: 1px solid {_borda(t.acento, 0.40, t.fundo, 0.10)};
                            border-radius: 8px; }}
 QFrame#aviso_de_reabrir QLabel {{ background: transparent; border: none; }}
 QStatusBar::item {{ border: none; }}
@@ -319,7 +338,7 @@ QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QPlainTextEdit, QTextEdit {{
 QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus, QPlainTextEdit:focus, QTextEdit:focus {{
     border-color: {t.acento}; }}
 QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled, QPlainTextEdit:disabled,
-QTextEdit:disabled {{ background: transparent; color: {t.mudo}; border-color: {_rgba(t.borda, 0.55)}; }}
+QTextEdit:disabled {{ background: transparent; color: {t.mudo}; border-color: {_borda(t.borda, 0.55, t.superficie)}; }}
 QLabel:disabled, QCheckBox:disabled, QRadioButton:disabled {{ color: {t.mudo}; }}
 QTabBar::tab:disabled {{ color: {t.mudo}; }}
 QAbstractSpinBox::up-button, QAbstractSpinBox::down-button {{ width: 0; border: none; }}
@@ -383,13 +402,13 @@ QPushButton#campo_paleta:hover {{ border-color: {t.borda_forte}; }}
 QLabel#kbd {{ color: {t.mudo}; border: 1px solid {t.borda}; border-radius: 4px; padding: 0 5px; }}
 QToolButton#chip_placa {{ background: {t.superficie}; color: {t.texto2}; border: 1px solid {t.borda};
                           border-radius: 13px; padding: 0 10px 0 8px; min-width: 10px; }}
-QToolButton#chip_placa[estado="conectando"] {{ color: {t.acento}; border-color: {_rgba(t.acento, 0.4)};
+QToolButton#chip_placa[estado="conectando"] {{ color: {t.acento}; border-color: {_borda(t.acento, 0.4, t.fundo, 0.1)};
                                               background: {_rgba(t.acento, 0.1)}; }}
-QToolButton#chip_placa[estado="conectada"] {{ color: {t.ok}; border-color: {_rgba(t.ok, 0.4)};
+QToolButton#chip_placa[estado="conectada"] {{ color: {t.ok}; border-color: {_borda(t.ok, 0.4, t.fundo, 0.1)};
                                              background: {_rgba(t.ok, 0.1)}; }}
-QToolButton#chip_placa[estado="atencao"] {{ color: {t.aviso}; border-color: {_rgba(t.aviso, 0.4)};
+QToolButton#chip_placa[estado="atencao"] {{ color: {t.aviso}; border-color: {_borda(t.aviso, 0.4, t.fundo, 0.1)};
                                            background: {_rgba(t.aviso, 0.1)}; }}
-QToolButton#chip_placa[estado="erro"] {{ color: {t.erro}; border-color: {_rgba(t.erro, 0.4)};
+QToolButton#chip_placa[estado="erro"] {{ color: {t.erro}; border-color: {_borda(t.erro, 0.4, t.fundo, 0.1)};
                                         background: {_rgba(t.erro, 0.1)}; }}
 QMainWindow::separator {{ background: {t.borda}; width: 1px; height: 1px; }}
 QMainWindow::separator:hover {{ background: {t.acento}; }}
@@ -398,7 +417,7 @@ QLabel#titulo_painel_texto {{ color: {t.mudo}; }}
 QStackedWidget#area_central {{ background: {t.afundada}; }}
 QWidget#centro_com_trilhos {{ background: {t.afundada}; }}
 QWidget#trilho {{ background: {t.superficie}; }}
-QFrame#guia_do_painel_solto {{ background: {_rgba(t.acento, 0.12)}; border: 2px solid {_rgba(t.acento, 0.7)};
+QFrame#guia_do_painel_solto {{ background: {_rgba(t.acento, 0.12)}; border: 2px solid {_borda(t.acento, 0.7, t.superficie, 0.12)};
                               border-radius: 6px; }}
 QWidget#trilho[lado="esquerda"] {{ border-right: 1px solid {t.borda}; }}
 QWidget#trilho[lado="direita"] {{ border-left: 1px solid {t.borda}; }}
@@ -419,11 +438,11 @@ QTabWidget#painel_inferior {{ background: {t.superficie}; }}
 QTabWidget#painel_inferior > QStackedWidget {{ background: {t.superficie}; }}
 QLabel#badge {{ color: {t.texto2}; background: {t.elevada}; border: 1px solid {t.borda}; border-radius: 8px;
                 padding: 0 5px; }}
-QLabel#badge[nivel="acento"] {{ color: {t.acento}; border-color: {_rgba(t.acento, 0.4)};
+QLabel#badge[nivel="acento"] {{ color: {t.acento}; border-color: {_borda(t.acento, 0.4, t.superficie, 0.13)};
                                background: {_rgba(t.acento, 0.13)}; }}
-QLabel#badge[nivel="aviso"] {{ color: {t.aviso}; border-color: {_rgba(t.aviso, 0.4)};
+QLabel#badge[nivel="aviso"] {{ color: {t.aviso}; border-color: {_borda(t.aviso, 0.4, t.superficie, 0.1)};
                               background: {_rgba(t.aviso, 0.1)}; }}
-QLabel#badge[nivel="erro"] {{ color: {t.erro}; border-color: {_rgba(t.erro, 0.4)};
+QLabel#badge[nivel="erro"] {{ color: {t.erro}; border-color: {_borda(t.erro, 0.4, t.superficie, 0.1)};
                              background: {_rgba(t.erro, 0.1)}; }}
 QStatusBar QLabel[nivel="aviso"] {{ color: {t.aviso}; }}
 QPushButton[variante="perigo"]:disabled {{ color: {t.mudo}; border-color: {t.borda}; }}
@@ -454,8 +473,8 @@ QLabel#aviso_da_exportacao[nivel="aviso"] {{ color: {t.aviso}; }}
 QLabel#aviso_da_exportacao[nivel="erro"] {{ color: {t.erro}; }}
 QWidget#lateral_aquisicao {{ background: {t.superficie}; border-right: 1px solid {t.borda}; }}
 QFrame#cartao_da_placa {{ background: {t.afundada}; border: 1px solid {t.borda}; border-radius: 10px; }}
-QFrame#cartao_da_placa[nivel="aviso"] {{ border-color: {_rgba(t.aviso, 0.5)}; }}
-QFrame#cartao_da_placa[nivel="erro"] {{ border-color: {_rgba(t.erro, 0.5)}; }}
+QFrame#cartao_da_placa[nivel="aviso"] {{ border-color: {_borda(t.aviso, 0.5, t.afundada)}; }}
+QFrame#cartao_da_placa[nivel="erro"] {{ border-color: {_borda(t.erro, 0.5, t.afundada)}; }}
 QLabel[papel="sub"] {{ color: {t.mudo}; }}
 QListWidget#navegacao_aquisicao {{ background: transparent; border: none; outline: 0; }}
 QListWidget#navegacao_aquisicao::item {{ padding: 0 10px; border-radius: 6px; color: {t.texto}; }}
@@ -477,7 +496,7 @@ QFrame#bloco_mono {{ background: {t.afundada}; border: 1px solid {t.borda}; bord
 QFrame#pergunta_do_relogio {{ background: {t.superficie}; border: 1px solid {t.borda}; border-radius: 10px; }}
 QFrame#painel_da_placa, QFrame#item_do_diagnostico {{ background: {t.superficie}; border: 1px solid {t.borda};
                                                      border-radius: 10px; }}
-QFrame#cartao_pendente {{ background: {_rgba(t.aviso, 0.07)}; border: 1px solid {_rgba(t.aviso, 0.45)};
+QFrame#cartao_pendente {{ background: {_rgba(t.aviso, 0.07)}; border: 1px solid {_borda(t.aviso, 0.45, t.superficie, 0.07)};
                          border-radius: 10px; }}
 QLabel#titulo_do_painel_da_placa {{ color: {t.texto}; }}
 QLabel#conferida_em, QLabel#pasta_das_capturas, QLabel#resumo_da_linha {{ color: {t.mudo}; }}
@@ -495,7 +514,7 @@ QLabel#icone_do_nivel {{ border-radius: 6px; background: {_rgba(t.ok, 0.12)}; }}
 QLabel#icone_do_nivel[nivel="info"] {{ background: {_rgba(t.acento, 0.12)}; }}
 QLabel#icone_do_nivel[nivel="aviso"] {{ background: {_rgba(t.aviso, 0.12)}; }}
 QLabel#icone_do_nivel[nivel="erro"] {{ background: {_rgba(t.erro, 0.12)}; }}
-QLabel#badge[nivel="ok"] {{ color: {t.ok}; border-color: {_rgba(t.ok, 0.4)}; background: {_rgba(t.ok, 0.1)}; }}
+QLabel#badge[nivel="ok"] {{ color: {t.ok}; border-color: {_borda(t.ok, 0.4, t.superficie, 0.1)}; background: {_rgba(t.ok, 0.1)}; }}
 QProgressBar#barra_de_uso {{ border: none; border-radius: 3px; background: {t.afundada}; }}
 QProgressBar#barra_de_uso::chunk {{ border-radius: 3px; background: {t.acento}; }}
 QProgressBar#barra_de_uso[nivel="aviso"]::chunk {{ background: {t.aviso}; }}

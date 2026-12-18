@@ -70,6 +70,7 @@ class SecaoPorMontar(QWidget):
     def paintEvent(self, _evento) -> None:
         t = aparencia().tema
         p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QColor(t.borda))
         largura = min(self.width() - 48, 720)
