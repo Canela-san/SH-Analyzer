@@ -1210,7 +1210,9 @@ class VistaDeHarmonicos(VistaLigada):
         if self.resultado is None:
             return []
         tab = self.resultado.tabela
+        poucos = [self.tr("⚠ poucos ciclos: a f₁ e os harmônicos ficam imprecisos; mostre pelo menos 200 ms")]
         return [
+            *(poucos if tab.n_ciclos < api.CICLOS_CONFIAVEIS else ()),
             f"f₁ = {formatar_si(tab.f0_hz, 'Hz', 7)}",
             quantos(tab.n_ciclos, self.tr("{} ciclo"), self.tr("{} ciclos")) + self.tr(" (janela retangular síncrona)"),
             self.tr("THDS {} % · THDG {} % · THD {} % (até a ordem {})").format(

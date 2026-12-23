@@ -20,12 +20,18 @@ define o THD até a ordem 40: peça ``--harmonicos 40`` para o número da norma)
 
 Depende de: ``erros``. Só numpy (sem SciPy)."""
 
+import logging
 import math
 from dataclasses import dataclass
 
 import numpy as np
 
 from .erros import ErroSHAN
+
+log = logging.getLogger(__name__)
+
+CICLOS_CONFIAVEIS = 5
+"""Com menos ciclos que isto no trecho, a fundamental pelos cruzamentos erra até ~2 %, e a ordem alta cai fora do bin dela."""
 
 
 @dataclass(frozen=True)
@@ -86,6 +92,12 @@ def calcular_harmonicos(
         raise ErroSHAN("a tabela de harmônicos precisa de pelo menos 1 ciclo completo da fundamental.")
     if ordem_maxima < 1:
         raise ErroSHAN("--harmonicos precisa ser >= 1.")
+    if n_ciclos < CICLOS_CONFIAVEIS:
+        log.warning(
+            "só %d ciclos no trecho: a fundamental e os harmônicos ficam imprecisos (a IEC 61000-4-7 usa 200 ms: 10 ciclos em "
+            "50 Hz, 12 em 60 Hz)",
+            n_ciclos,
+        )
     n = len(trecho)
     x = np.asarray(trecho, dtype=np.float64)
     x = x - x.mean()

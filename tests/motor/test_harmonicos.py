@@ -84,3 +84,15 @@ def test_o_subgrupo_vai_ate_5_hz_do_harmonico_em_50_e_em_60_hz(f0, ciclos, vizin
     seja o trecho. Um inter-harmônico a 5 Hz do 3º entra nele; a 6 Hz, não."""
     tabela = calcular_harmonicos(rede(f0, ciclos, {f0: 100.0, 3 * f0: 4.0, vizinho: 3.0}), FS, f0, ciclos, 3)
     assert tabela.harmonicos[2].rms_subgrupo == pytest.approx(subgrupo, rel=1e-9)
+
+
+@pytest.mark.parametrize(("ciclos", "avisa"), [(3, True), (4, True), (5, False), (12, False)])
+def test_com_poucos_ciclos_a_conta_avisa(ciclos, avisa):
+    """Com menos de 5 ciclos no trecho, a f1 saía até 1,8 % errada (e a 40ª ordem, 0,7 ordem fora do lugar), sem nada que o
+    dissesse (v1.4.7). Medido em 7 fases de um sinal com 12 % de THD."""
+    from supraharmonicos import api
+
+    t = np.arange(int((ciclos + 1.9) / 60.0 * 200_000)) / 200_000
+    r = api.harmonicos(np.sin(2 * np.pi * 60 * t) + 0.1 * np.sin(2 * np.pi * 180 * t + 1), 200_000)
+    assert r.tabela.n_ciclos == ciclos
+    assert any("ciclos" in a.texto and "IEC" in a.texto for a in r.avisos) == avisa

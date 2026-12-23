@@ -17,7 +17,7 @@ from ..bandas_iec import (
 from ..constantes import FREQ_MAX_FUNDAMENTAL, FREQ_MIN_FUNDAMENTAL
 from ..erros import ErroSHAN
 from ..fundamental import cruzamentos_da_fundamental, recortar_ciclos_inteiros
-from ..harmonicos import TabelaHarmonicos, calcular_harmonicos
+from ..harmonicos import CICLOS_CONFIAVEIS, TabelaHarmonicos, calcular_harmonicos  # noqa: F401 (publicado)
 from ..trechos_ruins import Trechos
 from ._avisos import Aviso, capturar_avisos
 from ._comum import Cancelar, Progresso, _sinal_float, _validar_fundamental, _validar_taxa

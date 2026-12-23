@@ -83,6 +83,7 @@ from ..sonda import SONDAS_DIR_PADRAO, PerfilSonda, aplicar_correcao_sonda, carr
 from ._abertura import PASTA_DAS_SONDAS_PADRAO, abrir_ao_vivo, abrir_captura, conferir_integridade, crc32_das_amostras
 from ._avisos import LOGGER_DO_MOTOR, Aviso, capturar_avisos
 from ._bandas import (
+    CICLOS_CONFIAVEIS,
     ORDEM_MAXIMA_IEC,
     ParametrosBandasIEC,
     ParametrosHarmonicos,
@@ -168,6 +169,7 @@ __all__ = [
     "Aviso",
     "BLOCO_PADRAO",
     "BandasIEC",
+    "CICLOS_CONFIAVEIS",
     "CORTE_SUPRAHARMONICOS_PADRAO",
     "Cadeia",
     "Calcular",

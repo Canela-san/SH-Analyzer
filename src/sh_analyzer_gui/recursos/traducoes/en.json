@@ -3506,5 +3506,6 @@
  "{} ciclo": "{} cycle",
  "{} ciclos": "{} cycles",
  "A figura não foi desenhada": "The figure was not drawn",
- "Desenhando…": "Drawing…"
+ "Desenhando…": "Drawing…",
+ "⚠ poucos ciclos: a f₁ e os harmônicos ficam imprecisos; mostre pelo menos 200 ms": "⚠ too few cycles: f₁ and the harmonics become inaccurate; show at least 200 ms"
 }
