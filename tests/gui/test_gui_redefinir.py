@@ -168,7 +168,9 @@ def test_apagar_os_dados(config_limpa, tmp_path, monkeypatch):
     for pasta in (
         cache_escolhido / "piramides",
         cache_escolhido / "materializacoes",
+        cache_escolhido / "matplotlib",  # não é do programa: o do Matplotlib fica sempre na pasta do sistema
         padrao / "pacotes",
+        padrao / "matplotlib",
         log,
         temporaria / "sh-analyzer-icones-x",
         temporaria / "outro-programa",
@@ -177,6 +179,7 @@ def test_apagar_os_dados(config_limpa, tmp_path, monkeypatch):
         (pasta / "f.bin").write_bytes(b"0" * 10)
     (cache_escolhido / "minhas_coisas.txt").write_text("fica")
     monkeypatch.setattr(redefinir, "bases_do_cache", lambda: {cache_escolhido, padrao})
+    monkeypatch.setattr(redefinir, "_cache_do_sistema", lambda: padrao)
     monkeypatch.setattr(redefinir, "_pasta_do_log", lambda: log)
     monkeypatch.setattr(redefinir, "_pasta_temporaria", lambda: temporaria)
     esquecidas = []
@@ -202,6 +205,7 @@ def test_apagar_os_dados(config_limpa, tmp_path, monkeypatch):
     assert not (config_limpa / "recuperacao").exists()
     assert not (cache_escolhido / "piramides").exists() and not (cache_escolhido / "materializacoes").exists()
     assert (cache_escolhido / "minhas_coisas.txt").exists()  # a pasta escolhida fica
+    assert (cache_escolhido / "matplotlib" / "f.bin").exists()
     assert not padrao.exists() and not log.exists() and not log.parent.exists()  # as vazias do aplicativo saem
     assert not (temporaria / "sh-analyzer-icones-x").exists() and (temporaria / "outro-programa").exists()
     assert projeto.exists()

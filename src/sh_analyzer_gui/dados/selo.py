@@ -19,6 +19,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -34,18 +35,21 @@ EXTENSAO_DO_SELO = ".selo"
 
 @dataclass(frozen=True)
 class Cache:
-    """Uma pasta dentro da pasta do cache. ``no_nome``: cada arquivo (ou subpasta) dela começa pelo selo, e a faxina apaga
-    os de outra versão. ``por_que_fica``: por que os dela não são refeitos a cada versão."""
+    """Uma pasta dentro da pasta do cache. ``nomes``: como o programa chama o que põe nela, em qualquer versão, com o selo no
+    começo desde a v1.4.8 (uma expressão regular); a faxina apaga os de outra versão, e nada que não se chame assim: a
+    pasta do cache pode ser uma escolhida, com outras coisas dentro. ``por_que_fica``: por que os dela não são refeitos a
+    cada versão. ``so_no_sistema``: não vai para a pasta escolhida."""
 
     pasta: str
-    no_nome: bool = False
+    nomes: str = ""
     por_que_fica: str = ""
+    so_no_sistema: bool = False
 
 
 CACHES = (
-    Cache("piramides", no_nome=True),
-    Cache("materializacoes", no_nome=True),
-    Cache("matplotlib", no_nome=True),
+    Cache("piramides", r".+-c\d+-f\d+-\d+x\d+\.shpir(\..+\.tmp)?"),
+    Cache("materializacoes", r"([0-9a-f]{12}-)?[0-9a-f]{32}\.(f64|f32|shpir)(\..+\.tmp)?"),
+    Cache("matplotlib", r"[0-9a-f]{12}(-[0-9a-f]{8})?", so_no_sistema=True),
     Cache("exemplos", por_que_fica="refeito no mesmo lugar ao ser aberto (gerado)"),
     Cache("demonstracoes", por_que_fica="refeitas no mesmo lugar ao serem abertas (gerado)"),
     Cache("pacotes", por_que_fica="a captura extraída de um pacote: o CRC dela é conferido a cada abertura"),
@@ -168,16 +172,17 @@ def _tamanho(caminho: Path) -> int:
 
 
 def faxina(pasta: Path, em_uso: Collection[str]) -> int:
-    """Apaga da pasta do cache o que não é de nenhum dos selos ``em_uso`` (só das que o levam no nome); devolve os bytes
-    liberados. O que o sistema não deixa apagar (um arquivo aberto, no Windows) fica para a próxima."""
+    """Apaga da pasta do cache o que o programa pôs nela e não é de nenhum dos selos ``em_uso`` (só das que o levam no
+    nome); devolve os bytes liberados. O que o sistema não deixa apagar (um arquivo aberto, no Windows) fica para a
+    próxima."""
     prefixos = tuple(f"{s}-" for s in em_uso)
     liberados = 0
     for cache in CACHES:
         dentro = pasta / cache.pasta
-        if not cache.no_nome or not dentro.is_dir():
+        if not cache.nomes or not dentro.is_dir():
             continue
         for item in dentro.iterdir():
-            if item.name.startswith(prefixos):
+            if item.name.startswith(prefixos) or not re.fullmatch(cache.nomes, item.name):
                 continue
             try:
                 tamanho = _tamanho(item)

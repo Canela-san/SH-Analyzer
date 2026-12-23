@@ -269,6 +269,21 @@ class _Folha(QWidget):
                 self._brilho.start()
         self.update()
 
+    @property
+    def animando(self) -> bool:
+        """Se o brilho da folha em branco está andando: só com ela à vista."""
+        return self._brilho is not None and self._brilho.state() == QVariantAnimation.State.Running
+
+    def hideEvent(self, evento) -> None:
+        super().hideEvent(evento)
+        if self.animando and self._brilho is not None:
+            self._brilho.pause()
+
+    def showEvent(self, evento) -> None:
+        super().showEvent(evento)
+        if self._brilho is not None and self._brilho.state() == QVariantAnimation.State.Paused:
+            self._brilho.resume()
+
     def parar_de_esperar(self) -> None:
         """O desenho chegou (ou falhou): sem o brilho."""
         if self._brilho is not None:
@@ -285,7 +300,7 @@ class _Folha(QWidget):
         for x, y, largura, altura in self.paineis_que_vem:
             area = QRectF(r.width() * x, r.height() * y, r.width() * largura, r.height() * altura)
             pintar_a_forma_de_um_grafico(p, area, QColor(FORMA_NO_PAPEL))
-        if self._brilho is not None and self._brilho.state() == QVariantAnimation.State.Running:
+        if self.animando and self._brilho is not None:
             pintar_o_brilho(p, r, float(self._brilho.currentValue()), QColor("#000000"))
         p.end()
 

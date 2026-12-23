@@ -4,6 +4,7 @@ numa área vazia, sem dizer que estava desenhando (v1.4.7). Sem tela."""
 
 import subprocess
 import sys
+import threading
 from typing import cast
 
 import numpy as np
@@ -14,7 +15,9 @@ pytest.importorskip("pytestqt")
 
 from capturas_sinteticas import FS_TOTAL_2CH, escrever_bin  # noqa: E402
 from dialogos_falsos import DialogosFalsos  # noqa: E402
+from PySide6.QtCore import QSize  # noqa: E402
 from sh_analyzer_gui.app import criar_aplicacao  # noqa: E402
+from sh_analyzer_gui.areas.figuras.pagina import PaginaDaFigura  # noqa: E402
 from sh_analyzer_gui.dados.desenho import aquecimento  # noqa: E402
 from sh_analyzer_gui.janela import AREA_FIGURAS, JanelaPrincipal  # noqa: E402
 from sh_analyzer_gui.servicos.ociosidade import QuandoParado  # noqa: E402
@@ -85,6 +88,61 @@ assert not a.proxima_parte()
 a.garantir()
 """
     subprocess.run([sys.executable, "-c", codigo], check=True, timeout=120)
+
+
+def test_quem_desenha_espera_a_parte_que_esta_andando(monkeypatch):
+    """A parte contava como feita ao começar: um desenho pedido no meio dela passava à frente, com o Matplotlib importado pela
+    metade."""
+    comecou, solta, feitas = threading.Event(), threading.Event(), []
+
+    def lenta():
+        comecou.set()
+        assert solta.wait(10)
+        feitas.append("lenta")
+
+    monkeypatch.setattr(aquecimento, "_PARTES", (lenta, lambda: feitas.append("o desenho de aquecimento")))
+    monkeypatch.setattr(aquecimento, "_NECESSARIAS", 1)
+    monkeypatch.setattr(aquecimento, "_feitas", 0)
+    andando = threading.Thread(target=aquecimento.proxima_parte)
+    andando.start()
+    assert comecou.wait(10)
+    desenho = threading.Thread(target=lambda: (aquecimento.garantir(), feitas.append("desenhou")))
+    desenho.start()
+    desenho.join(0.2)
+    assert desenho.is_alive() and not feitas  # espera
+    solta.set()
+    andando.join(10)
+    desenho.join(10)
+    assert feitas[:2] == ["lenta", "desenhou"]
+
+
+def test_uma_parte_que_falha_nao_se_repete(monkeypatch):
+    """O erro de verdade aparece no desenho; aqui, o relógio não tenta a mesma parte para sempre."""
+    monkeypatch.setattr(aquecimento, "_PARTES", (lambda: 1 / 0, lambda: None))
+    monkeypatch.setattr(aquecimento, "_feitas", 0)
+    with pytest.raises(ZeroDivisionError):
+        aquecimento.proxima_parte()
+    assert not aquecimento.proxima_parte() and aquecimento.pronto()
+
+
+def test_a_folha_escondida_nao_anima(qtbot, monkeypatch):
+    """Trocada a área no meio da espera, o brilho parava de aparecer mas não de trabalhar: 60 vezes por segundo, até voltar."""
+    from sh_analyzer_gui.tema import movimento
+
+    monkeypatch.setattr(movimento, "sem_animacao", lambda: False)
+    pagina = PaginaDaFigura()
+    qtbot.addWidget(pagina)
+    pagina.mostrar_vazio(False)
+    pagina.show()
+    folha = pagina.folha
+    folha.esperar(QSize(300, 200), [(0.1, 0.1, 0.8, 0.8)])
+    assert folha.isVisible() and folha.esperando and folha.animando
+    pagina.hide()
+    assert folha.esperando and not folha.animando
+    pagina.show()
+    assert folha.animando
+    folha.parar_de_esperar()
+    assert not folha.esperando and not folha.animando
 
 
 def test_so_trabalha_com_o_programa_parado(qapp, qtbot):

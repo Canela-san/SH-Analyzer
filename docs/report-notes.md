@@ -447,8 +447,8 @@ especificamente a essa lacuna, somando ao caminho de FFT já existente:
   espectro fino em bandas de largura configurável, tornando o resultado
   comparável entre capturas com resoluções em frequência diferentes.
 - **Extração quantitativa de picos** (`--picos`, via
-  `scipy.signal.find_peaks` + interpolação parabólica, busca por padrão a
-  partir de 2000 Hz — início convencional da faixa de supraharmônicos
+  `scipy.signal.find_peaks` + interpolação parabólica até a v1.4.7 e, desde
+  a v1.4.8, pela forma da janela; busca por padrão a partir de 2000 Hz — início convencional da faixa de supraharmônicos
   segundo a norma IEC 61000-4-7): entrega frequência e amplitude de cada
   componente supraharmônica individual, sem depender de aumentar o tamanho
   da FFT para "acertar" o bin exato.

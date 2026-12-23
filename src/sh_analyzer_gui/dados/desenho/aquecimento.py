@@ -51,13 +51,15 @@ _NECESSARIAS = len(_PARTES) - 1
 
 
 def proxima_parte() -> bool:
-    """Faz a próxima parte; devolve se ainda falta alguma. De qualquer thread."""
+    """Faz a próxima parte; devolve se ainda falta alguma. De qualquer thread. Uma parte só conta como feita ao terminar: até
+    lá, quem desenha espera por ela. A que falha também conta, e o desenho de verdade mostra o erro."""
     global _feitas
     with _trava:
         if _feitas < len(_PARTES):
-            parte = _PARTES[_feitas]
-            _feitas += 1
-            parte()
+            try:
+                _PARTES[_feitas]()
+            finally:
+                _feitas += 1
         return _feitas < len(_PARTES)
 
 
@@ -67,5 +69,7 @@ def pronto() -> bool:
 
 def garantir() -> None:
     """Tudo o que um desenho precisa, já importado: chamado no começo de cada um. Depois da primeira vez, custa nada."""
-    while _feitas < _NECESSARIAS:
-        proxima_parte()
+    if _feitas < _NECESSARIAS:
+        with _trava:  # espera a que estiver andando antes de ver o que ainda falta
+            while _feitas < _NECESSARIAS:
+                proxima_parte()

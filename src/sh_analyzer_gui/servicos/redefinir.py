@@ -42,8 +42,6 @@ FICAM_NA_RESTAURACAO = (
     "atualizacoes/ultima_versao_aberta",
 )
 """As chaves (ou os grupos) que a restauração não toca: o que a pessoa criou ou viu, e não uma preferência."""
-PASTAS_DO_CACHE = tuple(cache.pasta for cache in selo.CACHES)
-"""As pastas que o aplicativo cria dentro da pasta do cache (que pode ser uma escolhida: ela mesma fica)."""
 PREFIXOS_TEMPORARIOS = ("sh-analyzer-", "sh-placa-simulada-")
 RESTAURAR, APAGAR = "restaurar", "apagar"
 
@@ -79,15 +77,15 @@ def _pasta_do_log() -> Path:
     return registro.pasta_do_log()
 
 
-def bases_do_cache() -> set[Path]:
-    """A pasta do cache em uso, a padrão e a do sistema (uma escolhida antes deixa as pastas na padrão)."""
+def _cache_do_sistema() -> Path:
     from platformdirs import user_cache_dir
 
-    return {
-        preferencias.pasta("cache"),
-        preferencias.pasta_padrao("cache"),
-        Path(user_cache_dir("sh-analyzer", appauthor=False)),
-    }
+    return Path(user_cache_dir("sh-analyzer", appauthor=False))
+
+
+def bases_do_cache() -> set[Path]:
+    """A pasta do cache em uso, a padrão e a do sistema (uma escolhida antes deixa as pastas na padrão)."""
+    return {preferencias.pasta("cache"), preferencias.pasta_padrao("cache"), _cache_do_sistema()}
 
 
 def _pasta_temporaria() -> Path:
@@ -106,9 +104,11 @@ def alvos() -> list[Alvo]:
         Alvo(N_("As curvas de limite salvas"), configuracao.pasta_dos_limites()),
         Alvo(N_("O log"), _pasta_do_log()),
     ]
+    do_sistema = _cache_do_sistema()
     for base in sorted(bases_do_cache()):
-        for nome in PASTAS_DO_CACHE:
-            lista.append(Alvo(N_("O cache"), base / nome))
+        for cache in selo.CACHES:
+            if base == do_sistema or not cache.so_no_sistema:
+                lista.append(Alvo(N_("O cache"), base / cache.pasta))
     temporaria = _pasta_temporaria()
     try:
         for caminho in sorted(temporaria.iterdir()):

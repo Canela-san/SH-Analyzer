@@ -239,7 +239,7 @@ class VistaDeMetricas(VistaLigada):
                 self.tr("Amostras"),
                 formatar_campo(m.n_amostras, "d"),
                 self.tr("a partir da amostra {} ({})").format(
-                    m.inicio, formatar_medida(m.n_amostras / m.taxa_hz, "s", 4)
+                    formatar_campo(m.inicio, "d"), formatar_medida(m.n_amostras / m.taxa_hz, "s", 4)
                 ),
             ),
             (self.tr("Média (DC)"), formatar_medida(b.media, unidade, 6), ""),

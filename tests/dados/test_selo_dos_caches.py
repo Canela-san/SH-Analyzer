@@ -21,13 +21,15 @@ from sh_analyzer_gui.dados.materializacao import (
 )
 from supraharmonicos import api
 
+CHAVE = "0123456789abcdef" * 2  # a de uma materialização: 32 dígitos
+
 
 @pytest.fixture
 def versao(monkeypatch):
     """Troca a versão do programa: ``versao("b")``."""
 
     def trocar(nome: str) -> str:
-        monkeypatch.setattr(selo, "selo", lambda: f"s{nome * 12}"[:12])
+        monkeypatch.setattr(selo, "selo", lambda: (nome * 12)[:12])
         return selo.selo()
 
     trocar("a")
@@ -137,25 +139,36 @@ def test_a_faxina_tira_so_o_que_outra_versao_deixou(tmp_path, versao):
     atual = selo.selo()
     fica = [
         f"piramides/{atual}-crc-c0-f1-64x8.shpir",
-        f"materializacoes/{atual}-0011.f64",
-        f"matplotlib/{atual}-aabb/fontlist.json",
-        "materializacoes/sbbbbbbbbbbb-0011.f64",  # a outra instalação deste computador
+        f"materializacoes/{atual}-{CHAVE}.f64",
+        f"matplotlib/{atual}-00aabbcc/fontlist.json",
+        f"materializacoes/bbbbbbbbbbbb-{CHAVE}.f64",  # a outra instalação deste computador
         "pacotes/captura/x.bin",
         "miniaturas/0123.json",
         "exemplos/exemplo-rede-60Hz.bin",
         "demonstracoes/vazamento-0123/x.h5",
+        # A pasta do cache pode ser uma que já tinha outras coisas, com os mesmos nomes: o que não é do programa fica.
+        "piramides/gize.jpg",
+        "piramides/fotos/gize.jpg",
+        "materializacoes/dados.f64",
+        "materializacoes/notas.txt",
+        "matplotlib/setup.py",
+        "matplotlib/lib/figure.py",
+        "matplotlib/galleries_01/a.py",
     ]
     sai = [
         "piramides/crc-c0-f1-64x8.shpir",  # de antes do selo
-        "piramides/sccccccccccc-crc-c0-f1-64x8.shpir",
-        "materializacoes/00112233.f64",
-        "materializacoes/sccccccccccc-0011.shpir",
+        "piramides/cccccccccccc-crc-c0-f1-64x8.shpir",
+        "piramides/cccccccccccc-crc-c0-f1-64x8.shpir.x1y2.tmp",  # uma que ficou pela metade
+        f"materializacoes/{CHAVE}.f64",
+        f"materializacoes/{CHAVE}.f32",
+        f"materializacoes/cccccccccccc-{CHAVE}.shpir",
         "matplotlib/0123456789ab/fontlist.json",
+        "matplotlib/cccccccccccc-00aabbcc/fontlist.json",
     ]
     for nome in fica + sai:
         (tmp_path / nome).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / nome).write_bytes(b"12345678")
-    assert selo.faxina(tmp_path, {atual, "sbbbbbbbbbbb"}) == 8 * len(sai)
+    assert selo.faxina(tmp_path, {atual, "bbbbbbbbbbbb"}) == 8 * len(sai)
     assert sorted(
         str(p.relative_to(tmp_path)).replace(os.sep, "/") for p in tmp_path.rglob("*") if p.is_file()
     ) == sorted(fica)
