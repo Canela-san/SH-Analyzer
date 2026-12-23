@@ -2,7 +2,7 @@ v1.4.8 is the one with the fixes: the numbers that came out wrong, the loading s
 
 - **the Instrument with the right frequency:** with switching ripple on top of the signal, it showed 59.945 Hz on a 60.0055 Hz grid. The frequency now comes from all the triggers on screen together, and the RMS and the mean, from whole cycles: before, the RMS changed by up to 6 % with the time scale;
 - **power only where there is power:** the XY calculated a "power" even for a current with itself. It now opens with the voltage on one axis and the current on the other, and says why it does not calculate when one of the two is missing;
-- **the spectrum peaks at the right level:** a tone between two FFT lines was marked up to 2.5 dB below its value. The mark now uses the shape of the window and gets the level and the frequency right;
+- **the spectrum peaks at the right level:** a tone between two FFT lines was marked up to 2.7 dB below its value with the rectangular window, and up to 0.3 dB above it with the Hann. The mark now uses the shape of the window and gets the level and the frequency right;
 - **the phase jump in the Metrics:** a continuous signal was accused of a jump of 10 samples. The card now shows only what can be measured;
 - **few cycles in the harmonics:** with fewer than 5 cycles on screen, the fundamental can be off by nearly 2 %, and the view now says so;
 - **the loading screen in its place:** on Pop!_OS, with COSMIC, it appeared with the active window's outline and sometimes off center. It now appears without the outline and at the center of the monitor, also when the program was closed maximized;

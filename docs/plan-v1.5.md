@@ -123,7 +123,7 @@ Quatro defeitos a mais, achados pelos próprios testes da onda e já consertados
 | Item | O que acontecia | O conserto |
 |---|---|---|
 | **DEF-24** | O RMS e a média do Instrumento eram da janela da tela: com um pedaço de ciclo, erravam até 6 % (a 2 ms por divisão) | São de ciclos inteiros; com menos de um ciclo na tela, a célula diz "(janela)" |
-| **DEF-25** | O pico do espectro que cai entre duas raias da FFT era marcado até 2,5 dB abaixo do valor dele | A forma da janela dá o nível e a frequência exatos (`espectro.refinar_pico_de_um_tom`) |
+| **DEF-25** | O pico do espectro que cai entre duas raias da FFT saía com o nível errado: até 2,7 dB abaixo na janela retangular e 0,3 dB acima na Hann | A forma da janela dá o nível e a frequência exatos (`espectro.refinar_pico_de_um_tom`) |
 | **DEF-26** | Com menos de 5 ciclos no trecho, os harmônicos erram a f₁ em até 1,8 %, sem avisar | A conta avisa, e a vista mostra o aviso |
 | **DEF-27** | O aviso do XY e da Transferência sumia ao sair da vista e voltar | O aviso fica até a conta mudar |
 

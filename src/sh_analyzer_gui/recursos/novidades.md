@@ -2,7 +2,7 @@ A v1.4.8 é a dos consertos: os números que saíam errados, a tela de carregame
 
 - **o Instrumento com a frequência certa:** com a ondulação do chaveamento em cima do sinal, ele mostrava 59,945 Hz numa rede de 60,0055 Hz. Agora a frequência sai de todos os disparos da tela juntos, e o RMS e a média, de ciclos inteiros: antes, o RMS mudava até 6 % com a escala de tempo;
 - **a potência só onde há potência:** o XY calculava uma "potência" até de uma corrente com ela mesma. Agora ele abre com a tensão num eixo e a corrente no outro, e diz por que não calcula quando falta uma das duas;
-- **os picos do espectro no nível certo:** um tom entre duas raias da FFT era marcado até 2,5 dB abaixo do valor dele. Agora a marca usa a forma da janela e acerta o nível e a frequência;
+- **os picos do espectro no nível certo:** um tom entre duas raias da FFT era marcado até 2,7 dB abaixo do valor dele na janela retangular, e até 0,3 dB acima na Hann. Agora a marca usa a forma da janela e acerta o nível e a frequência;
 - **o salto de fase das Métricas:** um sinal contínuo era acusado de ter um salto de 10 amostras. Agora o cartão só mostra o que dá para medir;
 - **poucos ciclos nos harmônicos:** com menos de 5 ciclos na tela, a fundamental pode errar perto de 2 %, e agora a vista avisa;
 - **a tela de carregamento no lugar:** no Pop!_OS, com o COSMIC, ela aparecia com o contorno de janela ativa e às vezes fora do centro. Agora aparece sem o contorno e no centro do monitor, também quando o programa foi fechado maximizado;
