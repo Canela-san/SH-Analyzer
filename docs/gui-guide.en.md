@@ -359,7 +359,8 @@ that leave out the windows into which the mains leaks. The line below the chart 
 confidence interval; **NW**, in the Inspector, trades variance for width. **Zoom** computes only the band that was visible
 when you chose it, on a much finer grid than that of the FFT; the button with the band, next to it, redoes it with the one
 visible now. It does not separate more than the FFT of the same stretch: it only stops losing level when the tone falls
-between two bins.
+between two bins. The **marked peaks** lose no level in any method: the shape of the window says where the tone fell, and the
+mark shows its level and frequency.
 
 The **coherence and the transfer function H₁** between two channels are in the [transfer](#transferencia) view.
 
@@ -432,10 +433,13 @@ percentage of the fundamental and the phase, and the THD; the cursors read the o
 ## XY and power {#xy}
 
 One trace against another (the V × I loop, the hysteresis of a core): the curve, or the density when the stretch has
-many samples. With the voltage on the horizontal axis and the current on the vertical one, the table gives **the power
-per IEEE 1459**: P, S, the PF, the fundamental active, reactive and apparent (P₁, Q₁, S₁), cos φ₁, φ₁, the
-non-fundamental apparent S_N and the THD of the voltage and of the current, in whole cycles of the fundamental. Both
-traces stay at the same instant (each one's shift applies) and need the same rate.
+many samples. The XY opens with the voltage on the horizontal axis and the current on the vertical one; choosing in one
+selector the trace that is in the other swaps the two. With one voltage and one current, on either axis, the table gives
+**the power per IEEE 1459**: P, S, the PF, the fundamental active, reactive and apparent (P₁, Q₁, S₁), cos φ₁, φ₁, the
+non-fundamental apparent Sₙ and the THD of the voltage and of the current, in whole cycles of the fundamental. Two
+currents or two voltages have no power, and the table says so. Without the probe's gain the current is in volts at the
+pin and the power comes out in V²: set the gain in [Correct the capture's data](#corrigir). Both traces stay at the same
+instant (each one's shift applies) and need the same rate.
 
 ## The histogram and the statistics {#histograma}
 
@@ -481,7 +485,8 @@ The `medir_captura` computations on a trace, to characterize the chain with a kn
 amplitude), the THD, the SINAD, the SNR, the ENOB (corrected for the full scale), the SFDR, the noise (in LSB), the
 noise density, the sampling jitter, the phase jump between segments (a lost sample shows up as ~1) and the saturation;
 the harmonics in dBc (those folded by Nyquist, hollow). Measure the channel without a chain: with one, the numbers
-describe the trace, not the ADC.
+describe the trace, not the ADC. At the mains, the grid frequency wanders and the phase varies more than one lost sample
+would: the jump card stays at "—", and the table says how large a jump would have to be to show.
 
 ## The aliasing assistant {#aliasing}
 
@@ -500,7 +505,10 @@ does not trigger again). **Reject HF** looks for the trigger in the trace passed
 back (no delay): the mains triggers once per cycle even with a burst of supraharmonics on top, which would cross the
 level many times; the traces on screen do not change (to trigger on a signal above ~1 kHz, leave it off). **The
 persistence** paints each trace stronger where more samples passed; the **average cycle** comes on top, and the table
-gives its RMS, peak to peak and mean, and the frequency and the deviation of the trigger period.
+gives its RMS, peak to peak and mean, and the frequency and the deviation of the trigger period. The RMS and the mean are
+over **whole cycles**, even when the screen cuts one in half; with less than one cycle on screen they are the window's,
+and the cell says "(window)". The frequency comes from the line through every trigger: a ripple on top of the crossing
+does not change it.
 
 ## Probe profiles {#perfis}
 

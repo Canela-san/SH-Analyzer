@@ -193,6 +193,34 @@ class TestContinuidade:
     def test_captura_curta_demais_nao_e_verificada(self):
         assert verificar_continuidade(seno(12_345.6, 2.0, n=100_000), FS, 12_345.6) is None
 
+    @pytest.mark.parametrize("harmonicos", [{}, {3: 0.28, 5: 0.14, 7: 0.06}], ids=["seno", "corrente"])
+    def test_a_rede_de_60_hz_continua_nao_tem_salto(self, rng, harmonicos):
+        """Um segmento com um número quebrado de ciclos vaza para a fase do tom: um seno puro de 60 Hz dava um salto de 8
+        amostras, e o exemplo do aplicativo, de 10,6 (v1.4.7)."""
+        fs, f = 200_000.0, 60.0055
+        x = seno(f, 1.0, fs=fs) + sum(seno(h * f, a, fs=fs, fase=h) for h, a in harmonicos.items())
+        c = verificar_continuidade(x + rng.normal(0, 3e-4, N), fs, f)
+        assert c.saltos_acima_do_limite == 0 and c.salto_max_amostras < 0.1
+        assert c.salto_minimo_visivel == 0.5
+
+    def test_uma_amostra_perdida_na_rede_de_60_hz_aparece(self, rng):
+        fs, f, corte = 200_000.0, 60.0055, 600_000
+        x = np.delete(seno(f, 1.0, fs=fs) + seno(3 * f, 0.28, fs=fs) + rng.normal(0, 3e-4, N), corte)
+        c = verificar_continuidade(x, fs, f)
+        assert c.saltos_acima_do_limite == 1 and c.salto_max_amostras == pytest.approx(1.0, abs=0.15)
+        assert abs(c.indice_salto_max - corte) <= 2 * c.amostras_por_segmento
+
+    def test_a_frequencia_da_rede_que_passeia_nao_e_um_salto(self, rng):
+        """Na tomada de verdade a frequência passeia dezenas de mHz: a fase entre os segmentos varia muito mais que uma
+        amostra, sem nenhuma perdida. A conta não acusa, e diz de que tamanho um salto teria de ser para aparecer."""
+        fs, n = 200_000.0, 1 << 22
+        t = np.arange(n) / fs
+        fase = 2 * np.pi * (60.0 * t - 0.02 / (2 * np.pi * 0.05) * np.cos(2 * np.pi * 0.05 * t))
+        c = verificar_continuidade(np.sin(fase) + rng.normal(0, 3e-4, n), fs, 60.0)
+        assert c.salto_max_amostras > 5  # a frequência andou
+        assert c.saltos_acima_do_limite == 0 and c.salto_minimo_visivel > c.salto_max_amostras
+        assert not c.ve_uma_amostra
+
     def test_tom_de_baixa_frequencia_aumenta_o_segmento(self):
         c = verificar_continuidade(seno(50.0, 2.0, n=1 << 21), FS, 50.0)
         assert c.amostras_por_segmento >= 10 * FS / 50.0
@@ -368,6 +396,17 @@ def pasta(tmp_path_factory):
 
 
 class TestCli:
+    def test_a_rede_que_passeia_nao_acusa_e_diz_o_que_se_veria(self, cli, tmp_path, rng):
+        fs, n = 200_000, 1 << 20
+        t = np.arange(n) / fs
+        fase = 2 * np.pi * (60.0 * t - 0.02 / (2 * np.pi * 0.2) * np.cos(2 * np.pi * 0.2 * t))
+        x = 5 * np.sin(fase) + rng.normal(0, 1e-3, n)
+        arquivo = escrever_bin(tmp_path / "tomada.bin", [x], canais=(1,), grandezas=(0,), sondas=("",), fs_total=fs)
+        rc, out, err = cli(main, arquivo)
+        assert rc == 0, err
+        linha = next(linha for linha in out.splitlines() if linha.strip().startswith("continuidade"))
+        assert "NÃO DÁ PARA VER UMA AMOSTRA" in linha and "a frequência do tom varia" in linha
+
     def test_um_canal_imprime_o_relatorio_e_grava_o_csv(self, cli, pasta):
         saida = pasta / "r1.csv"
         rc, out, err = cli(main, pasta / "um_canal.bin", "--csv", saida)

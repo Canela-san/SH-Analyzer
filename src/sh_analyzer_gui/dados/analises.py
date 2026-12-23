@@ -35,6 +35,8 @@ Potencia = _potencia.Potencia
 ResultadoDoXY = _potencia.ResultadoDoXY
 potencia = _potencia.potencia
 xy = _potencia.xy
+unidades_da_potencia = _potencia.unidades_da_potencia
+e_corrente = _potencia.e_corrente
 
 
 # ------------------------------------------------------------------ os valores do trecho

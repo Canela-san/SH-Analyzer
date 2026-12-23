@@ -3,7 +3,7 @@ harmônicos (``VistaLigada``): o traço, o trecho e a conta em segundo plano. As
 
 * **O XY** (``VistaDeXY``, F7.3): um traço contra outro (o laço V × I, a histerese); a curva, ou a densidade (a
   persistência) quando o trecho tem muitas amostras; e a tabela da potência pela IEEE 1459 (P, S, FP, P₁, Q₁, S₁,
-  cos φ₁, φ₁, S_N, os THD), com a tensão no eixo horizontal e a corrente no vertical.
+  cos φ₁, φ₁, Sₙ, os THD), da tensão e da corrente, em qualquer eixo.
 * **O histograma** (``VistaDeHistograma``, F7.4): a distribuição dos valores do traço (as colunas, em contagem linear
   ou logarítmica, e a curva acumulada), a saturação e a ocupação da faixa do ADC (sem cadeia), e a tabela das
   estatísticas (a média, o RMS, o desvio, a assimetria, a curtose, os percentis, o fator de crista).
@@ -101,7 +101,8 @@ def _numero(valor: float, casas: int = 4) -> str:
 
 class _ComSegundoTraco(VistaLigada):
     """O segundo traço da vista (o do eixo vertical do XY, a saída da transferência): o seletor, e o trecho dele no
-    mesmo instante do primeiro (o deslocamento no tempo de cada traço vale; o que um não tem, sai dos dois)."""
+    mesmo instante do primeiro (o deslocamento no tempo de cada traço vale; o que um não tem, sai dos dois). Os dois são
+    sempre diferentes: um traço contra ele mesmo não diz nada, e parecia um resultado."""
 
     def _novo_seletor_y(self, dica: str) -> QComboBox:
         self.seletor_y = QComboBox()
@@ -110,6 +111,15 @@ class _ComSegundoTraco(VistaLigada):
         self.seletor_y.activated.connect(lambda i: self._mudar(traco_y=int(self.seletor_y.itemData(i))))
         self._traco_y, self._extra_y = None, None
         return self.seletor_y
+
+    def _mudar(self, **mudancas) -> bool:
+        """Escolher num seletor o traço que está no outro troca os dois de lugar."""
+        o = self.opcoes
+        if mudancas.get("traco") == o.traco_y:
+            mudancas["traco_y"] = o.traco
+        elif mudancas.get("traco_y") == o.traco:
+            mudancas["traco"] = o.traco_y
+        return super()._mudar(**mudancas)
 
     def _extras(self, tempo, tracos, traco, inicio, fim):
         self.seletor_y.blockSignals(True)
@@ -121,6 +131,15 @@ class _ComSegundoTraco(VistaLigada):
         self.seletor_y.blockSignals(False)
         outro = tracos[indice]
         r = outro.receita
+        if outro is traco:
+            self._traco_y, self._extra_y = None, None
+            return ("um_so", indice), (
+                self.tr(
+                    "esta análise compara dois traços, e a vista de tempo ligada só tem um: plote nela o outro canal"
+                )
+                if len(tracos) < 2
+                else self.tr("esta análise compara dois traços diferentes: escolha outro num dos seletores")
+            )
         try:
             fonte = self.projeto.fonte(r.fonte)
         except KeyError:
@@ -204,12 +223,12 @@ class VistaDeXY(_ComSegundoTraco):
 
     def _montar_conteudo(self, coluna: QVBoxLayout) -> None:
         self.setObjectName("vista_xy")
-        self.seletor.setToolTip(self.tr("O traço do eixo horizontal (a tensão, na potência)"))
-        self._novo_seletor_y(self.tr("O traço do eixo vertical (a corrente, na potência)"))
+        self.seletor.setToolTip(self.tr("O traço do eixo horizontal"))
+        self._novo_seletor_y(self.tr("O traço do eixo vertical"))
         self.com_potencia = QCheckBox(self.tr("Potência"))
         self.com_potencia.setObjectName("com_potencia")
         self.com_potencia.setToolTip(
-            self.tr("A potência pela IEEE 1459, com a tensão no eixo horizontal e a corrente no vertical")
+            self.tr("A potência pela IEEE 1459, da tensão (V) e da corrente (A), em qualquer eixo")
         )
         self.com_potencia.toggled.connect(lambda v: self._mudar(potencia=bool(v)))
         for w in (QLabel(self.tr("contra")), self.seletor_y, self.com_potencia):
@@ -236,12 +255,34 @@ class VistaDeXY(_ComSegundoTraco):
         self.com_potencia.setChecked(self.opcoes.potencia)
         self.com_potencia.blockSignals(False)
 
+    def _extras(self, tempo, tracos, traco, inicio, fim):
+        """O segundo traço e as unidades dos dois: a potência sai da tensão e da corrente, em qualquer eixo."""
+        chave, extra = super()._extras(tempo, tracos, traco, inicio, fim)
+        if not isinstance(extra, tuple):
+            return chave, extra
+        canal = self.projeto.fonte(traco.receita.fonte).canal(traco.receita.canal)
+        outro = self._traco_y.receita
+        grandezas = (canal.grandeza, self.projeto.fonte(outro.fonte).canal(outro.canal).grandeza)
+        unidades = (traco.receita.unidade_de(canal.unidade), self._unidade_y())
+        quais = {"unidades": unidades, "grandezas": grandezas}
+        return (*chave, unidades), (*extra, quais)
+
+    def _traco_de_la(self, traco, campos):
+        if "unidade" in campos and traco in (self.traco, self._traco_y):
+            self._pedir()  # a unidade diz qual é a tensão: a potência muda
+        else:
+            super()._traco_de_la(traco, campos)
+
     def _conta_com(self, trecho, extra, progresso, cancelado):
+        quais = {}
+        if isinstance(extra, tuple):
+            *dois, quais = extra
+            extra = tuple(dois)
         x, y = self._os_dois(trecho, extra)
         vx = an.valores_do_trecho(x, cancelado=cancelado)
         vy = an.valores_do_trecho(y, cancelado=cancelado)
         taxa = trecho.captura.canal(trecho.numero).taxa_hz
-        return an.xy(vx, vy, taxa, com_potencia=self.opcoes.potencia)
+        return an.xy(vx, vy, taxa, com_potencia=self.opcoes.potencia, **quais)
 
     def _desenhar(self) -> None:
         r = self.resultado
@@ -270,22 +311,34 @@ class VistaDeXY(_ComSegundoTraco):
         if p is None:
             _preencher(self.tabela, [(self.tr("Potência"), "—", r.problema_da_potencia or self.tr("desligada"))])
             return
-        w = "W"
-        linhas = [
+        w, va, var = an.unidades_da_potencia(r.unidade_da_corrente)
+        linhas = []
+        if r.unidade_da_corrente != "A":
+            linhas.append(
+                (
+                    self.tr("Corrente em volts"),
+                    "",
+                    self.tr(
+                        "sem o ganho da sonda, a corrente está em volts no pino, e a potência sai em V²: diga o ganho em "
+                        "Corrigir os dados da captura para ter watts"
+                    ),
+                )
+            )
+        linhas += [
             ("f₁", formatar_si(p.f1_hz, "Hz", 7), self.tr("{} ciclos inteiros").format(p.ciclos)),
-            ("V", formatar_si(p.v_rms, ux, 6), self.tr("o RMS total da tensão")),
-            ("I", formatar_si(p.i_rms, uy, 6), self.tr("o RMS total da corrente")),
+            ("V", formatar_si(p.v_rms, "V", 6), self.tr("o RMS total da tensão")),
+            ("I", formatar_si(p.i_rms, r.unidade_da_corrente, 6), self.tr("o RMS total da corrente")),
             ("P", formatar_si(p.p, w, 6), self.tr("a potência ativa: a média de v·i")),
-            ("S", formatar_si(p.s, "VA", 6), self.tr("a aparente: V·I")),
+            ("S", formatar_si(p.s, va, 6), self.tr("a aparente: V·I")),
             (self.tr("FP"), _numero(p.fp), self.tr("o fator de potência: P/S")),
             ("P₁", formatar_si(p.p1, w, 6), self.tr("a ativa da fundamental")),
-            ("Q₁", formatar_si(p.q1, "var", 6), self.tr("a reativa da fundamental (positiva: indutiva)")),
-            ("S₁", formatar_si(p.s1, "VA", 6), self.tr("a aparente da fundamental")),
+            ("Q₁", formatar_si(p.q1, var, 6), self.tr("a reativa da fundamental (positiva: indutiva)")),
+            ("S₁", formatar_si(p.s1, va, 6), self.tr("a aparente da fundamental")),
             ("cos φ₁", _numero(p.cos_fi1), self.tr("o fator de potência de deslocamento")),
             ("φ₁", _numero(p.fi1_graus, 3) + " °", self.tr("a fase da tensão menos a da corrente")),
-            ("S_N", formatar_si(p.sn, "VA", 6), self.tr("a aparente não fundamental: √(S² − S₁²)")),
-            ("THD V", _numero(100 * p.thd_v, 3) + " %", self.tr("V_H / V₁")),
-            ("THD I", _numero(100 * p.thd_i, 3) + " %", self.tr("I_H / I₁")),
+            ("Sₙ", formatar_si(p.sn, va, 6), self.tr("a aparente não fundamental: √(S² − S₁²)")),
+            ("THD V", _numero(100 * p.thd_v, 3) + " %", self.tr("a tensão sem a fundamental, sobre V₁")),
+            ("THD I", _numero(100 * p.thd_i, 3) + " %", self.tr("a corrente sem a fundamental, sobre I₁")),
         ]
         _preencher(self.tabela, linhas)
 
@@ -299,7 +352,9 @@ class VistaDeXY(_ComSegundoTraco):
         if r.potencia is not None:
             partes.append(
                 self.tr("P {} · FP {} · cos φ₁ {}").format(
-                    formatar_si(r.potencia.p, "W", 5), _numero(r.potencia.fp), _numero(r.potencia.cos_fi1)
+                    formatar_si(r.potencia.p, an.unidades_da_potencia(r.unidade_da_corrente)[0], 5),
+                    _numero(r.potencia.fp),
+                    _numero(r.potencia.cos_fi1),
                 )
             )
         return partes

@@ -7,10 +7,11 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, replace
+from typing import Any
 
 import numpy as np
 
-from .constantes import FREQ_MAX_FUNDAMENTAL, FREQ_MIN_FUNDAMENTAL
+from .constantes import FREQ_MAX_FUNDAMENTAL, FREQ_MIN_FUNDAMENTAL, GRANDEZA_CORRENTE, GRANDEZA_TENSAO
 from .erros import ErroSHAN
 from .fundamental import cruzamentos_da_fundamental
 
@@ -121,6 +122,43 @@ def potencia(
     )
 
 
+def e_corrente(unidade: str, grandeza: int | None) -> bool | None:
+    """Se o sinal é uma corrente (True) ou uma tensão (False); None: nenhuma das duas (a derivada, a temperatura). Sem o
+    ganho da sonda, a corrente está em volts no pino do ADC, e só a grandeza do canal diz que ela é uma corrente."""
+    if unidade == "A":
+        return True
+    if unidade != "V" or grandeza not in (None, GRANDEZA_TENSAO, GRANDEZA_CORRENTE):
+        return None
+    return grandeza == GRANDEZA_CORRENTE
+
+
+def tensao_e_corrente(
+    x, y, unidades: tuple[str, str], grandezas: tuple[int | None, int | None] = (None, None)
+) -> tuple[Any, Any, str]:
+    """``(tensão, corrente, unidade da corrente)``: qual dos dois sinais é cada uma, em qualquer ordem. Levanta
+    ``ErroSHAN`` sem o par: o produto de duas correntes (ou de duas tensões) não é uma potência."""
+    papeis = tuple(e_corrente(u, g) for u, g in zip(unidades, grandezas, strict=True))
+    if papeis == (False, True):
+        return x, y, unidades[1]
+    if papeis == (True, False):
+        return y, x, unidades[0]
+    nomes = [
+        {True: "uma corrente", False: "uma tensão"}.get(p, f"em {u or '—'}")
+        for p, u in zip(papeis, unidades, strict=True)
+    ]
+    raise ErroSHAN(
+        f"a potência é entre uma tensão (V) e uma corrente (A), e aqui um sinal é {nomes[0]} e o outro, {nomes[1]}",
+        o_que_fazer="Escolha um traço de cada. Se a grandeza de um canal está errada, corrija os dados da captura.",
+        ajuda="xy",
+    )
+
+
+def unidades_da_potencia(unidade_da_corrente: str) -> tuple[str, str, str]:
+    """As unidades da potência ativa, da aparente e da reativa. Com a corrente em volts no pino, o produto está em V²: chamar
+    isso de watts daria um número errado."""
+    return ("W", "VA", "var") if unidade_da_corrente == "A" else ("V²", "V²", "V²")
+
+
 @dataclass(frozen=True)
 class ResultadoDoXY:
     """O XY de dois traços: a curva (``x``, ``y``, até :data:`MAXIMO_DE_PONTOS_DO_XY` pontos) ou a densidade (a
@@ -134,12 +172,22 @@ class ResultadoDoXY:
     n: int
     potencia: Potencia | None = None
     problema_da_potencia: str = ""
+    unidade_da_corrente: str = "A"  # "V" sem o ganho da sonda: a potência sai em V² (unidades_da_potencia)
 
 
 def xy(
-    vx: np.ndarray, vy: np.ndarray, taxa_hz: float, *, com_potencia: bool = True, colunas: int = COLUNAS_DA_DENSIDADE
+    vx: np.ndarray,
+    vy: np.ndarray,
+    taxa_hz: float,
+    *,
+    com_potencia: bool = True,
+    unidades: tuple[str, str] = ("V", "A"),
+    grandezas: tuple[int | None, int | None] = (None, None),
+    colunas: int = COLUNAS_DA_DENSIDADE,
 ) -> ResultadoDoXY:
-    """O XY de ``vx`` (horizontal) e ``vy`` (vertical), as mesmas amostras no tempo."""
+    """O XY de ``vx`` (horizontal) e ``vy`` (vertical), as mesmas amostras no tempo. ``unidades`` e
+    ``grandezas``: as dos dois, para a potência saber qual é a tensão (:func:`tensao_e_corrente`); sem uma de cada,
+    ``problema_da_potencia`` diz por quê."""
     if len(vx) != len(vy):
         raise ErroSHAN(f"os dois traços têm tamanhos diferentes no trecho ({len(vx)} e {len(vy)} amostras)")
     n = len(vx)
@@ -156,7 +204,8 @@ def xy(
         r = ResultadoDoXY(None, None, densidade, limites, n)
     if com_potencia:
         try:
-            r = replace(r, potencia=potencia(vx, vy, taxa_hz))
+            v, i, unidade = tensao_e_corrente(vx, vy, unidades, grandezas)
+            r = replace(r, potencia=potencia(v, i, taxa_hz), unidade_da_corrente=unidade)
         except ErroSHAN as e:
             r = replace(r, problema_da_potencia=str(e))
     return r

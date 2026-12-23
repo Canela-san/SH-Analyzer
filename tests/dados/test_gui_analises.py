@@ -133,6 +133,31 @@ def test_as_estatisticas_com_cadeia_e_o_histograma_fino(captura, monkeypatch):
     assert fino.desvio == pytest.approx(np.std(x), rel=1e-12)
 
 
+def test_a_potencia_so_de_uma_tensao_e_uma_corrente():
+    """O XY calculava a "potência" de quaisquer dois traços: a corrente contra ela mesma dava 4,41 W (v1.4.7)."""
+    v, i = 180 * np.sin(W * T), 3.0 * np.sin(W * T - math.radians(30))
+    certa = an.xy(v, i, FS, unidades=("V", "A")).potencia
+    assert certa.p == pytest.approx(180 * 3 / 2 * math.cos(math.radians(30)), rel=1e-4)
+    trocada = an.xy(i, v, FS, unidades=("A", "V"))  # a corrente no eixo horizontal: a conta troca os dois
+    assert trocada.potencia == certa and np.array_equal(trocada.x, i)
+    for unidades in (("A", "A"), ("V", "V"), ("V/s", "A")):
+        r = an.xy(v, i, FS, unidades=unidades)
+        assert r.potencia is None and r.x is not None
+        assert "uma tensão (V) e uma corrente (A)" in r.problema_da_potencia
+
+
+def test_a_corrente_em_volts_no_pino_nao_da_watts():
+    """Sem o ganho da sonda, os dois canais estão em volts, e a grandeza diz qual é a corrente: o FP e as fases valem, mas
+    o produto está em V², e não em watts."""
+    v, i = 9 * np.sin(W * T), 3.0 * np.sin(W * T - math.radians(30))
+    tensao, corrente = api.GRANDEZA_TENSAO, api.GRANDEZA_CORRENTE
+    r = an.xy(i, v, FS, unidades=("V", "V"), grandezas=(corrente, tensao))
+    assert r.potencia.fi1_graus == pytest.approx(30.0, abs=1e-3) and r.unidade_da_corrente == "V"
+    assert an.unidades_da_potencia("V") == ("V²",) * 3 and an.unidades_da_potencia("A") == ("W", "VA", "var")
+    assert an.xy(i, v, FS, unidades=("V", "V"), grandezas=(tensao, tensao)).potencia is None
+    assert an.xy(i, v, FS, unidades=("V", "V"), grandezas=(tensao, 2)).potencia is None  # a temperatura
+
+
 def test_o_xy_vira_densidade_com_muitas_amostras(monkeypatch):
     v = 230 * math.sqrt(2) * np.sin(W * T)
     i = 10 * math.sqrt(2) * np.sin(W * T - 0.5)

@@ -153,17 +153,23 @@ def _sonda(e: EntradaDaAnalise, *, progresso, cancelado) -> ResultadoDaAnalise:
 
 def _xy(e: EntradaDaAnalise, *, progresso, cancelado) -> ResultadoDaAnalise:
     e, avisos = e.contiguo()
-    p = potencia.potencia(np.asarray(e.sinal), np.asarray(e.segundo), e.taxa_hz)
-    u, i = e.unidade, e.unidade_do_segundo
+    v, i, unidade_da_corrente = potencia.tensao_e_corrente(
+        np.asarray(e.sinal),
+        np.asarray(e.segundo),
+        (e.unidade, e.unidade_do_segundo),
+        (e.grandeza, e.grandeza_do_segundo),
+    )
+    p = potencia.potencia(v, i, e.taxa_hz)
+    w, va, var = potencia.unidades_da_potencia(unidade_da_corrente)
     medidas: dict[str, Medida] = {
-        "potencia_ativa": (p.p, "W"),
-        "potencia_aparente": (p.s, "VA"),
+        "potencia_ativa": (p.p, w),
+        "potencia_aparente": (p.s, va),
         "fator_de_potencia": (p.fp, ""),
-        "potencia_reativa_fundamental": (p.q1, "var"),
+        "potencia_reativa_fundamental": (p.q1, var),
         "cos_fi": (p.cos_fi1, ""),
         "defasagem": (p.fi1_graus, "°"),
-        "v_rms": (p.v_rms, u),
-        "i_rms": (p.i_rms, i),
+        "v_rms": (p.v_rms, "V"),
+        "i_rms": (p.i_rms, unidade_da_corrente),
         "thd_v": (100 * p.thd_v, "%"),
         "thd_i": (100 * p.thd_i, "%"),
         "fundamental": (p.f1_hz, "Hz"),

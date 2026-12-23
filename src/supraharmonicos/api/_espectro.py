@@ -331,7 +331,7 @@ def _espectro_de_um_segmento(sinal, taxa_hz: float, p: ParametrosEspectro) -> Es
 
 @dataclass(frozen=True)
 class Pico:
-    """Um pico do espectro, refinado por interpolação parabólica entre os bins."""
+    """Um pico do espectro, refinado entre os bins pela forma da janela (``espectro.refinar_pico_de_um_tom``)."""
 
     frequencia_hz: float
     db: float
@@ -380,10 +380,20 @@ def picos(
         )
     if maximo is not None and maximo < 1:
         raise ErroSHAN(f"o número de picos precisa ser >= 1 (recebido {maximo}).")
+    # O multitaper dá um patamar, e o zoom já tem uma grade bem mais fina que a raia: a forma da janela não se aplica.
+    janela = espectro_.janela if espectro_.parametros.metodo in ("fft", "welch") else None
     achados = [
         Pico(a["frequencia_hz"], a["amplitude_db"])
         for a in encontrar_picos_espectro(
-            espectro_.freqs_hz, espectro_.db, freq_min, freq_max, limiar_db, distancia_minima_hz, proeminencia_db
+            espectro_.freqs_hz,
+            espectro_.db,
+            freq_min,
+            freq_max,
+            limiar_db,
+            distancia_minima_hz,
+            proeminencia_db,
+            janela=janela,
+            kaiser_beta=espectro_.parametros.kaiser_beta,
         )
     ]
     if maximo is not None and len(achados) > maximo:

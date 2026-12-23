@@ -95,4 +95,5 @@ def entrada_do_trecho(trecho: esp.TrechoDoTraco, unidade: str) -> api.EntradaDaA
         cabecalho=trecho.captura.cabecalho,
         perfil=canal.perfil,
         tensao=canal.grandeza == api.GRANDEZA_TENSAO,
+        grandeza=canal.grandeza,
     )

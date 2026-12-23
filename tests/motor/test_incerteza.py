@@ -109,8 +109,8 @@ def test_o_pico_e_o_pico_a_pico_batem_com_o_monte_carlo():
 
 @pytest.mark.parametrize("janela", ["hann", "blackmanharris", "flattop"])
 def test_o_nivel_de_um_tom_bate_com_o_monte_carlo(janela):
-    """Um tom de 100 mV em qualquer lugar entre dois bins do Welch, com 2 V de rede, lido pelos picos da api (a parábola) e
-    pelo bin mais alto."""
+    """Um tom de 100 mV em qualquer lugar entre dois bins do Welch, com 2 V de rede, lido pelos picos da api
+    (refinados pela forma da janela) e pelo bin mais alto."""
     rng, taxa, n = np.random.default_rng(3), 100_000.0, 20_000
     p = api.ParametrosEspectro(metodo="welch", janela=janela, resolucao_hz=100.0)
     refinados, do_bin, t = [], [], np.arange(n) / taxa

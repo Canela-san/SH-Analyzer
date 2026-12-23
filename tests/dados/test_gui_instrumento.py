@@ -40,6 +40,33 @@ def test_a_histerese_contra_o_ruido():
     assert len(morto) == 15
 
 
+def test_o_periodo_e_o_da_rede_mesmo_com_a_ondulacao_do_inversor():
+    """Com 16 kHz por cima da corrente, o cruzamento pula de um período da ondulação para outro: a mediana dos períodos
+    errava 61 mHz no exemplo do aplicativo (v1.4.7)."""
+    f = 60.0055
+    t = np.arange(int(FS * 5)) / FS
+    w = 2 * np.pi * f * t
+    inversor = np.sin(2 * np.pi * 16_000 * t + 1.0) * (1 + 0.5 * np.sin(2 * w))
+    x = np.sin(w - 0.35) + 0.28 * np.sin(3 * w + 0.9) + 0.14 * np.sin(5 * w + 2.4) + 0.03 * inversor
+    d = ins.Disparo(ins.disparos(x, 0.0, "subindo", histerese=0.06), FS)
+    assert d.n >= 299
+    assert 1 / d.periodo_s == pytest.approx(f, abs=1e-3)
+
+
+def test_o_periodo_com_um_buraco_nos_disparos():
+    """Um trecho ruim tira os disparos de centenas de ciclos: o buraco conta como os ciclos que ele tem, e não entra no
+    desvio do período."""
+    rng = np.random.default_rng(5)
+    periodo = FS / 60.0055
+    ciclos = np.r_[0:40, 1500:1540]
+    pulos = rng.choice([-12.5, 0.0, 12.5], len(ciclos), p=[0.2, 0.5, 0.3])  # um período de 16 kHz
+    d = ins.Disparo(ciclos * periodo + pulos, FS)
+    assert 1 / d.periodo_s == pytest.approx(60.0055, abs=2e-3)
+    assert d.desvio_do_periodo_s < 2 * 12.5 / FS
+    assert math.isnan(ins.Disparo(np.array([10.0]), FS).periodo_s)
+    assert ins.Disparo(np.array([10.0, 10.0 + periodo]), FS).periodo_s == pytest.approx(1 / 60.0055)
+
+
 @pytest.fixture
 def captura(tmp_path):
     rng = np.random.default_rng(2)
@@ -77,6 +104,25 @@ def test_os_ciclos_se_sobrepoem_no_sincronismo(captura):
     zero_i = ins.disparos(i.media, 0.0, "subindo")  # a corrente cruza 30° depois
     atraso = np.interp(zero_i[0], np.arange(len(i.tempos_s)), i.tempos_s)
     assert atraso == pytest.approx(30 / 360 / 60, abs=2e-5)
+
+
+@pytest.mark.parametrize("divisao_ms, inteiros", [(1.0, 0), (2.0, 1), (5.0, 3), (10.0, 6)])
+def test_o_rms_do_ciclo_medio_e_de_ciclos_inteiros(divisao_ms, inteiros):
+    """A janela de 10 divisões quase nunca tem ciclos inteiros: a 2 ms por divisão são 1,2, e o RMS da janela saía 6 %
+    abaixo do da rede (v1.4.7). Sem um ciclo inteiro na tela, ele é o da janela, e a conta diz."""
+    f = 60.0055
+    t = np.arange(int(FS)) / FS
+    w = 2 * np.pi * f * t
+    x = 8 * np.sin(w) + 0.16 * np.sin(3 * w + 0.4) + 0.24 * np.sin(5 * w + 2.1)
+    antes, depois = 1e-3 * divisao_ms, 9e-3 * divisao_ms
+    d = ins.Disparo(ins.disparos(x, 0.0, "subindo", histerese=0.3), FS)
+    c = api.disparo.ciclo_medio(x, FS, d, antes, depois)
+    assert c.ciclos_inteiros == inteiros
+    certo = math.sqrt((8**2 + 0.16**2 + 0.24**2) / 2)
+    if inteiros:
+        assert c.rms == pytest.approx(certo, rel=1e-5) and c.valor_medio == pytest.approx(0.0, abs=1e-4)
+    else:
+        assert c.rms != pytest.approx(certo, rel=0.01)
 
 
 def test_a_persistencia_conta_as_amostras(captura):

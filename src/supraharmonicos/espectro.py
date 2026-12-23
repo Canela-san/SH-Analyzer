@@ -552,6 +552,44 @@ def agrupar_em_bandas(freqs: np.ndarray, amplitude_db: np.ndarray, largura_hz: f
     return np.array(centros), np.array(valores_db)
 
 
+PONTOS_POR_RAIA = 256
+DIFERENCA_DE_UM_TOM = 0.15
+"""Até quanto (da amplitude do pico) a raia vizinha mais longe pode diferir da de um tom sozinho: acima, a emissão é larga,
+e a forma da janela não se aplica."""
+
+
+@lru_cache(maxsize=16)
+def _lobulo_da_janela(nome_canonico: str, kaiser_beta: float) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """O lóbulo principal da janela, para achar onde um tom caiu entre as raias. De ``d`` = 0 a 0,5 raia de distância do
+    pico: ``(d, o que o pico perde, a vizinha de perto sobre o pico, a de longe sobre o pico)``."""
+    n = 1024  # a forma do lóbulo não depende do tamanho da janela
+    janela = obter_janela(nome_canonico, n, kaiser_beta)
+    raias = np.arange(3 * PONTOS_POR_RAIA // 2 + 1) / PONTOS_POR_RAIA
+    ganho = np.abs(np.exp(-2j * np.pi * np.outer(raias, np.arange(n)) / n) @ janela) / np.sum(janela)
+    k = np.arange(PONTOS_POR_RAIA // 2 + 1)
+    pico = ganho[k]
+    return raias[k], pico, np.maximum.accumulate(ganho[PONTOS_POR_RAIA - k] / pico), ganho[PONTOS_POR_RAIA + k] / pico
+
+
+def refinar_pico_de_um_tom(
+    espectro_db: np.ndarray, indice_pico: int, janela: str, kaiser_beta: float = 0.0
+) -> tuple[float, float]:
+    """``(delta em raias, nível em dB)`` de um tom sozinho que caiu entre duas raias, pela forma da ``janela``: a razão
+    entre o pico e a raia vizinha diz a distância, e a distância diz quanto o nível perdeu (até 3,9 dB na retangular e
+    1,4 dB na Hann; a parábola devolve só uma parte). Uma emissão larga, em que as raias não têm a forma de um tom, fica com
+    a parábola."""
+    if indice_pico <= 0 or indice_pico >= len(espectro_db) - 1:
+        return 0.0, float(espectro_db[indice_pico])
+    nivel = float(espectro_db[indice_pico])
+    menos, mais = (float(10.0 ** ((espectro_db[indice_pico + lado] - nivel) / 20.0)) for lado in (-1, 1))
+    distancias, pico, perto, longe = _lobulo_da_janela(janela, kaiser_beta if janela == "kaiser" else 0.0)
+    distancia = float(np.interp(max(menos, mais), perto, distancias))
+    if abs(min(menos, mais) - float(np.interp(distancia, distancias, longe))) > DIFERENCA_DE_UM_TOM:
+        return refinar_pico_parabolico(espectro_db, indice_pico)
+    perdido = 20.0 * math.log10(float(np.interp(distancia, distancias, pico)))
+    return (distancia if mais >= menos else -distancia), nivel - perdido
+
+
 def encontrar_picos_espectro(
     freqs: np.ndarray,
     amplitude_db: np.ndarray,
@@ -560,12 +598,16 @@ def encontrar_picos_espectro(
     limiar_db: float,
     distancia_minima_hz: float,
     proeminencia_db: float | None = None,
+    *,
+    janela: str | None = None,
+    kaiser_beta: float = 0.0,
 ) -> list[dict]:
     """Localiza picos locais dentro de [freq_min, freq_max] acima de
-    'limiar_db' (scipy.signal.find_peaks) e refina cada um por interpolação
-    parabólica (refinar_pico_parabolico) -- entrega frequência e amplitude de
-    cada componente supraharmônica individual sem depender de aumentar N
-    para "acertar" o bin exato."""
+    'limiar_db' (scipy.signal.find_peaks) e refina cada um pela forma da
+    ``janela`` do espectro (refinar_pico_de_um_tom; sem ela, pela parábola,
+    refinar_pico_parabolico) -- entrega frequência e amplitude de cada
+    componente supraharmônica individual sem depender de aumentar N para
+    "acertar" o bin exato."""
     mascara = (freqs >= freq_min) & (freqs <= freq_max)
     indices_banda = np.where(mascara)[0]
     if len(indices_banda) < 3:
@@ -584,7 +626,11 @@ def encontrar_picos_espectro(
     picos = []
     for i_local in indices_locais:
         idx_global = indices_banda[i_local]
-        delta, amplitude_vertice = refinar_pico_parabolico(amplitude_db, int(idx_global))
+        delta, amplitude_vertice = (
+            refinar_pico_parabolico(amplitude_db, int(idx_global))
+            if janela is None
+            else refinar_pico_de_um_tom(amplitude_db, int(idx_global), janela, kaiser_beta)
+        )
         freq_refinada = freqs[idx_global] + delta * largura_bin
         picos.append({"frequencia_hz": float(freq_refinada), "amplitude_db": float(amplitude_vertice)})
     return picos

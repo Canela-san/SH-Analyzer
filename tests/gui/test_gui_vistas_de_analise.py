@@ -45,13 +45,53 @@ def tracos(janela, tmp_path):
     return janela.area.plotar_canal(fonte, 0), janela.area.plotar_canal(fonte, 1)
 
 
-def abrir(janela, qtbot, nome):
+def abrir(janela, qtbot, nome, **opcoes):
     acao = janela.acoes[nome]
     assert acao in janela.menu_de_analises.actions()
     acao.trigger()
     widget = janela.area.widget_da_vista(janela.vista_ativa())
+    if opcoes:
+        widget._mudar(**opcoes)
     qtbot.waitUntil(lambda: widget.resultado is not None, timeout=ESPERA_MS)
     return widget
+
+
+@pytest.mark.parametrize("tipo", ["xy", "transferencia"])
+def test_com_um_traco_so_a_analise_de_dois_pede_o_outro(janela, tmp_path, qtbot, tipo):
+    """O segundo traço caía no primeiro: o XY dava "P = 4,41 W" de uma corrente contra ela mesma (v1.4.7)."""
+    t = np.arange(int(FS * 0.5)) / FS
+    v, i = 9.0 * np.sin(2 * np.pi * 60 * t), 4.0 * np.sin(2 * np.pi * 60 * t - 0.5)
+    (fonte,) = janela.controle.abrir_capturas([escrever_bin(tmp_path / "vi.bin", [v, i], versao=9)])
+    janela.area.plotar_canal(fonte, 1)
+    janela.acoes[tipo].trigger()
+    widget = janela.area.widget_da_vista(janela.vista_ativa())
+    qtbot.waitUntil(lambda: bool(widget.erro), timeout=ESPERA_MS)
+    assert "dois traços" in widget.erro and "dois traços" in widget.info.text() and widget.resultado is None
+    janela.area.plotar_canal(fonte, 0)  # vai para a vista de tempo ligada, e a conta sai sozinha
+    qtbot.waitUntil(lambda: widget.resultado is not None, timeout=ESPERA_MS)
+    assert not widget.erro
+
+
+def test_o_xy_abre_com_a_tensao_na_horizontal_e_a_corrente_na_vertical(janela, tmp_path, qtbot):
+    """A captura da bancada tem a corrente no canal 0 e a tensão no 1: o XY acha as duas pela unidade."""
+    t = np.arange(int(FS * 0.5)) / FS
+    i, v = 4.0 * np.sin(2 * np.pi * 60 * t - math.radians(30)), 9.0 * np.sin(2 * np.pi * 60 * t)
+    arquivo = escrever_bin(tmp_path / "iv.bin", [i, v], versao=9, grandezas=(1, 0))
+    (fonte,) = janela.controle.abrir_capturas([arquivo])
+    janela.area.plotar_canal(fonte, 0), janela.area.plotar_canal(fonte, 1)
+    widget = abrir(janela, qtbot, "xy")
+    assert (widget.seletor.currentIndex(), widget.seletor_y.currentIndex()) == (1, 0)
+    certa = widget.resultado.potencia
+    assert certa.fi1_graus == pytest.approx(30.0, abs=0.05) and certa.p > 0
+    # Escolher num seletor o traço que está no outro troca os dois de lugar, e a potência continua a mesma.
+    widget.seletor.setCurrentIndex(0)
+    widget.seletor.activated.emit(0)
+    qtbot.waitUntil(lambda: widget.seletor_y.currentIndex() == 1 and widget.traco.receita.canal == 0, timeout=ESPERA_MS)
+    assert widget.resultado.potencia.p == pytest.approx(certa.p, rel=1e-9)
+    linhas = {linha.split("\t")[0]: linha.split("\t")[1] for linha in texto_da_tabela(widget.tabela).splitlines()}
+    # A captura não diz o ganho da sonda: a corrente está em volts no pino, e a potência não sai em watts.
+    assert linhas["V"].endswith(" V") and linhas["I"].endswith(" V") and linhas["P"].endswith(" V²")
+    assert "Corrente em volts" in linhas
 
 
 def test_o_xy_e_a_potencia(janela, tracos, qtbot):
@@ -231,6 +271,27 @@ def test_as_metricas_de_bancada(janela, tom_e_imagem, qtbot):
     assert "SINAD" in texto and "H3" in texto and "LSB" in texto
     widget.harmonicos.setValue(5)
     qtbot.waitUntil(lambda: len(widget.resultado.espectro.harmonicos) == 4, timeout=ESPERA_MS)
+
+
+@pytest.mark.parametrize("passeio_hz", [0.0, 0.02], ids=["estável", "passeia"])
+def test_o_salto_de_fase_da_rede(janela, tmp_path, qtbot, passeio_hz):
+    """A rede contínua dava "10,58 amostra" de salto (v1.4.7); e quando a frequência dela passeia, como na tomada, o
+    cartão não mostra um número que parece um defeito."""
+    n = 1 << 20
+    t = np.arange(n) / FS
+    fase = 2 * np.pi * (60.0055 * t - passeio_hz / (2 * np.pi * 0.2) * np.cos(2 * np.pi * 0.2 * t))
+    x = 9 * np.sin(fase) + 2 * np.sin(3 * fase)
+    (fonte,) = janela.controle.abrir_capturas([escrever_bin(tmp_path / "rede.bin", [x, x], versao=9)])
+    janela.area.plotar_canal(fonte, 0)
+    widget = abrir(janela, qtbot, "metricas", trecho="captura")
+    c = widget.resultado.continuidade
+    texto = texto_da_tabela(widget.tabela)
+    assert c.saltos_acima_do_limite == 0
+    if passeio_hz:
+        assert widget.cartoes["salto"].texto == "—" and "a frequência do tom varia" in texto
+    else:
+        assert c.salto_max_amostras < 0.1 and widget.cartoes["salto"].texto.endswith(" amostra")
+        assert "a frequência do tom varia" not in texto
 
 
 def test_o_aviso_de_imagem_no_espectro(janela, tom_e_imagem, qtbot):

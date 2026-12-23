@@ -30,6 +30,7 @@ import numpy as np
 from .espectro import (
     graus_de_liberdade_do_welch,
     obter_janela,
+    refinar_pico_de_um_tom,
     resolver_nome_janela,
     tamanho_segmento_welch,
     tapers,
@@ -278,7 +279,7 @@ class CadeiaDeMedida:
     ) -> Orcamento:
         """O nível (RMS) de um tom lido num bin de um espectro de resolução ``resolucao_hz`` (a distância entre os bins).
 
-        ``refinado``: pela parábola nos três bins do pico; ``sincronizado``: num número inteiro de ciclos, o tom cai no
+        ``refinado``: pela forma da janela nos três bins do pico (``espectro.refinar_pico_de_um_tom``); ``sincronizado``: num número inteiro de ciclos, o tom cai no
         centro do bin. ``vizinho``: o maior dos dois níveis ao lado sobre o do bin, que diz onde o tom está entre os dois, e
         quanto o bin perde (:func:`perda_no_bin`); sem ele, o tom pode estar em qualquer lugar. ``piso``: o RMS do ruído por bin em volta do tom, lido no próprio espectro; ``n_medias``: os
         segmentos independentes da média do Welch. ``maior``: a frequência e o RMS da maior componente (a rede), que vaza
@@ -289,7 +290,7 @@ class CadeiaDeMedida:
                 erro, como = perda_no_bin(janela, kaiser_beta, vizinho), "o que o bin perde, pelo nível do vizinho"
             else:
                 erro = erro_de_escalonamento(janela, kaiser_beta, refinado)
-                como = "entre os bins" + (", com a parábola nos três do pico" if refinado else "")
+                como = "entre os bins" + (", com a forma da janela nos três do pico" if refinado else "")
             partes.append(Componente("escalonamento da janela", nivel * erro, "B", como))
         if maior is not None and abs(maior[0] - f_hz) > 2 * resolucao_hz:
             f_maior, nivel_maior = maior
@@ -436,15 +437,14 @@ def _resposta_da_janela(janela: str, kaiser_beta: float, desvios: tuple[float, .
 @lru_cache(maxsize=32)
 def erro_de_escalonamento(janela: str, kaiser_beta: float = 0.0, refinado: bool = False) -> float:
     """O erro quadrático médio relativo do nível de um tom em qualquer lugar entre dois bins (o desvio uniforme em ±½ bin):
-    o do bin mais alto, ou o da parábola em dB nos três do pico (``refinado``)."""
+    o do bin mais alto, ou o que sobra depois de o pico ser refinado pela forma da janela (``refinado``)."""
     desvios = np.linspace(-0.5, 0.5, 41)
     lidos = []
     for d in desvios:
         esquerda, centro, direita = _resposta_da_janela(janela, kaiser_beta, (-1.0 - d, -d, 1.0 - d))
         if refinado:
-            a, b, c = (20 * math.log10(max(x, 1e-300)) for x in (esquerda, centro, direita))
-            curvatura = a - 2 * b + c
-            centro = 10 ** ((b - (a - c) ** 2 / (8 * curvatura)) / 20) if curvatura < 0 else centro
+            tres = 20 * np.log10(np.maximum([esquerda, centro, direita], 1e-300))
+            centro = 10 ** (refinar_pico_de_um_tom(tres, 1, resolver_nome_janela(janela), kaiser_beta)[1] / 20)
         lidos.append(centro)
     return float(np.sqrt(np.mean((np.array(lidos) - 1.0) ** 2)))
 

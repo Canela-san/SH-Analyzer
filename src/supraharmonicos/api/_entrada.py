@@ -40,6 +40,10 @@ class EntradaDaAnalise:
     cabecalho: CabecalhoArquivo | None = None
     perfil: PerfilSonda | None = None
     tensao: bool = True  # o canal é uma tensão (os afundamentos só se procuram nela)
+    grandeza: int | None = (
+        None  # a GRANDEZA_* do canal: sem o ganho da sonda, só ela diz que os volts são de uma corrente
+    )
+    grandeza_do_segundo: int | None = None
 
     def __repr__(self) -> str:
         dois = "" if self.segundo is None else ", com o segundo sinal"
@@ -81,7 +85,7 @@ class EntradaDaAnalise:
         n = min(len(self.sinal), len(outra.sinal))
         x, y = self.cortada(0, n), outra.cortada(0, n)
         ruins = trechos_ruins.juntar((*x.ignorar, *y.ignorar))
-        return replace(x, segundo=y.sinal, unidade_do_segundo=y.unidade, ignorar=ruins)
+        return replace(x, segundo=y.sinal, unidade_do_segundo=y.unidade, grandeza_do_segundo=y.grandeza, ignorar=ruins)
 
     def cortada(self, a: int, b: int) -> EntradaDaAnalise:
         """As amostras ``[a, b)`` da entrada."""
@@ -220,6 +224,8 @@ def entrada_do_canal(
         captura.cabecalho,
         c.perfil,
         c.grandeza == GRANDEZA_TENSAO,
+        c.grandeza,
+        None if segundo is None else captura.canal(segundo).grandeza,
     )
 
 

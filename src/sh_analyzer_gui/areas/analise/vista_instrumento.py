@@ -327,13 +327,15 @@ class VistaDeInstrumento(VistaLigada):
         linhas = []
         for c in r.canais:
             u = c.unidade
+            # Com menos de um ciclo na tela, o RMS e a média são os da janela, e não os do sinal: a célula diz.
+            janela = "" if c.ciclo.ciclos_inteiros else " " + self.tr("(janela)")
             linhas.append(
                 (
                     c.nome,
                     formatar_si(c.por_divisao, f"{u}/div", 3),
-                    formatar_si(c.ciclo.rms, u, 5),
-                    formatar_si(c.ciclo.pico_a_pico, u, 5),
-                    formatar_si(c.ciclo.valor_medio, u, 5),
+                    formatar_si(c.ciclo.rms, u, 5) + janela,
+                    formatar_si(c.ciclo.pico_a_pico, u, 5) + janela,
+                    formatar_si(c.ciclo.valor_medio, u, 5) + janela,
                     str(c.ciclo.ciclos),
                 )
             )

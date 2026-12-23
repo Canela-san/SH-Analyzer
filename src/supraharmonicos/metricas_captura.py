@@ -373,6 +373,13 @@ class Continuidade:
     variacao_amplitude_pct: float  # (máx-mín)/média da amplitude por segmento
     passos_amostras: tuple[float, ...] = ()  # avanço de fase entre segmentos vizinhos, em amostras (com a deriva); o
     # i-ésimo é o da fronteira na amostra (i+1)·amostras_por_segmento
+    salto_minimo_visivel: float = LIMITE_SALTO_AMOSTRAS  # um salto menor se confunde com a variação da própria fase do
+    # tom (a frequência da rede passeia)
+
+    @property
+    def ve_uma_amostra(self) -> bool:
+        """Se uma amostra perdida apareceria. Na tomada, não: a frequência passeia, e só um salto maior aparece."""
+        return self.salto_minimo_visivel <= 1.0
 
 
 def verificar_continuidade(
@@ -389,14 +396,26 @@ def verificar_continuidade(
     erro de frequência é constante); uma amostra perdida faz a fase saltar
     ``2π·f0/fs`` de uma vez. Compara-se a diferença de fase entre segmentos com a
     mediana dessas diferenças (a deriva) e converte-se o desvio em "amostras
-    equivalentes" = Δφ·fs/(2π·f0). Devolve None se a captura é curta demais para
-    ao menos 4 segmentos de ``CICLOS_MINIMOS_POR_SEGMENTO`` ciclos cada."""
+    equivalentes" = Δφ·fs/(2π·f0).
+
+    Cada segmento passa pela janela Kaiser do módulo: sem ela, o pedaço de ciclo que
+    sobra no fim do segmento faz a frequência negativa, os harmônicos e o DC vazarem
+    para a fase, e numa rede de 60 Hz isso passa de 8 amostras. O tamanho do segmento
+    não muda com o tom: as trocas de buffer da PRU caem nas fronteiras deles.
+
+    Um salto conta quando passa de ``limite_amostras`` E de ``RAZAO_TROCA_DESTOA``
+    vezes o desvio típico (a mediana): na tomada, a frequência passeia, e a fase
+    varia mais que uma amostra sem nenhuma perdida. O que conta fica em
+    ``salto_minimo_visivel``.
+
+    Devolve None se a captura é curta demais para ao menos 4 segmentos de
+    ``CICLOS_MINIMOS_POR_SEGMENTO`` ciclos cada."""
     segmento = max(amostras_por_segmento, int(math.ceil(CICLOS_MINIMOS_POR_SEGMENTO * fs / freq_hz)))
     n_seg = len(sinal) // segmento
     if n_seg < 4:
         return None
     omega = 2.0 * math.pi * freq_hz / fs
-    local = np.exp(-1j * omega * np.arange(segmento, dtype=np.float64))
+    local = _janela(segmento) * np.exp(-1j * omega * np.arange(segmento, dtype=np.float64))
     centro = np.asarray(sinal[: n_seg * segmento], dtype=np.float64)
     centro = centro - np.mean(centro)
     z = np.array([np.dot(centro[s * segmento : (s + 1) * segmento], local) for s in range(n_seg)])
@@ -408,7 +427,8 @@ def verificar_continuidade(
     saltos = np.maximum(np.abs(desvio), soma_vizinhos) / omega
     i_max = int(np.argmax(saltos))
     amplitudes = np.abs(z)
-    acima = saltos > limite_amostras
+    minimo = max(limite_amostras, RAZAO_TROCA_DESTOA * float(np.median(np.abs(desvio))) / omega)
+    acima = saltos > minimo
     eventos = int(np.count_nonzero(acima[1:] & ~acima[:-1])) + int(acima[0])  # passos vizinhos = 1 só evento
     return Continuidade(
         segmentos=n_seg,
@@ -418,6 +438,7 @@ def verificar_continuidade(
         saltos_acima_do_limite=eventos,
         variacao_amplitude_pct=100.0 * float((np.max(amplitudes) - np.min(amplitudes)) / np.mean(amplitudes)),
         passos_amostras=tuple(float(x) for x in passos / omega),
+        salto_minimo_visivel=minimo,
     )
 
 

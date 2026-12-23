@@ -110,7 +110,14 @@ def picos_do_sinal(
         return [], float("nan")
     piso = float(np.median(amplitude_db[faixa]))
     achados = encontrar_picos_espectro(
-        freqs, amplitude_db, f_min_hz, f_max_hz, piso + acima_do_piso_db, distancia_minima_hz
+        freqs,
+        amplitude_db,
+        f_min_hz,
+        f_max_hz,
+        piso + acima_do_piso_db,
+        distancia_minima_hz,
+        janela=janela,
+        kaiser_beta=kaiser_beta,
     )
     return [Pico(p["frequencia_hz"], p["amplitude_db"]) for p in achados], piso
 

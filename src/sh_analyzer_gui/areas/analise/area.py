@@ -27,6 +27,7 @@ from ...componentes.toast import Toast, abrir_a_pasta
 from ...dados import alinhamento as al
 from ...dados import exportar_dados as ed
 from ...dados import tipos_de_vista
+from ...dados.analises import e_corrente
 from ...dados.avisos import do_exemplo, do_importado
 from ...dados.espectros import OPCOES_DO_TIPO
 from ...dados.miniatura import Miniatura
@@ -402,9 +403,27 @@ class AreaDeAnalise(QObject):
         while nome in nomes:
             nome, n = f"{base} {n}", n + 1
         classe_das_opcoes = OPCOES_DO_TIPO.get(tipo)
-        vista = Vista(nome, tipo, opcoes=classe_das_opcoes(vista_de_tempo=ativa.id) if classe_das_opcoes else None)
+        iniciais = self._tensao_e_corrente(ativa) if tipo == "xy" else {}
+        vista = Vista(
+            nome, tipo, opcoes=classe_das_opcoes(vista_de_tempo=ativa.id, **iniciais) if classe_das_opcoes else None
+        )
         self.projeto.pilha.push(AdicionarVista(self.projeto, vista))
         return vista
+
+    def _tensao_e_corrente(self, vista: Vista) -> dict[str, int]:
+        """Os traços com que o XY abre: a primeira tensão na horizontal e a primeira corrente na vertical (o laço V × I).
+        Sem uma de cada, os dois primeiros."""
+        correntes: list[bool | None] = []
+        for t in vista.tracos:
+            try:
+                canal = self.projeto.fonte(t.receita.fonte).canal(t.receita.canal)
+            except KeyError:
+                correntes.append(None)
+            else:
+                correntes.append(e_corrente(t.receita.unidade_de(canal.unidade), canal.grandeza))
+        if True not in correntes or False not in correntes:
+            return {}
+        return {"traco": correntes.index(False), "traco_y": correntes.index(True)}
 
     def _vista_entrou(self, vista: Vista, i: int) -> None:
         if vista.tipo != "tempo":

@@ -593,6 +593,11 @@ def _formatar_canal(
             veredito = f"DESCONTINUIDADE ({cont.saltos_acima_do_limite} evento(s))"
         elif trocas is not None and trocas.destoam:
             veredito = "SALTO NAS TROCAS DE BUFFER (abaixo de 1 amostra, ver abaixo)"
+        elif not cont.ve_uma_amostra:
+            veredito = (
+                f"NÃO DÁ PARA VER UMA AMOSTRA (a frequência do tom varia: só apareceria um salto acima de "
+                f"{cont.salto_minimo_visivel:.0f})"
+            )
         else:
             veredito = "OK"
         total = f", {cont.salto_max_amostras * num_canais:.3f} na taxa total" if num_canais > 1 else ""

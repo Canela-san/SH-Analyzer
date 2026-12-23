@@ -622,6 +622,8 @@ def _analisar_fft(
                 cast(float, params.freq_max_picos),  # com o --picos
                 args.picos,
                 args.distancia_minima_picos,
+                janela=janela,
+                kaiser_beta=args.kaiser_beta,
             )
             _registrar_picos(canal, "ciclo", picos, ctx.num_canais, resultados)
 
@@ -699,6 +701,8 @@ def _analisar_welch(
                 cast(float, params.freq_max_picos),  # com o --picos
                 args.picos,
                 args.distancia_minima_picos,
+                janela=janela,
+                kaiser_beta=args.kaiser_beta,
             )
             _registrar_picos(canal, "welch", picos, ctx.num_canais, resultados)
 

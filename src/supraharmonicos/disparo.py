@@ -140,14 +140,35 @@ class Disparo:
         return np.diff(self.instantes) / self.taxa_hz
 
     @property
-    def periodo_s(self) -> float:
+    def ciclos(self) -> np.ndarray:
+        """Quantos períodos há de cada disparo ao seguinte: 1, ou mais onde um trecho ruim (ou o tempo morto) tirou
+        disparos. A primeira conta é pela mediana, e a segunda pela média dos vizinhos de um ciclo só, que não acumula
+        erro num buraco de centenas de ciclos."""
         p = self.periodos_s
-        return float(np.median(p)) if len(p) else math.nan
+        mediana = float(np.median(p)) if len(p) else 0.0
+        if not mediana > 0:
+            return np.ones(len(p))
+        um = np.rint(p / mediana) == 1
+        base = float(np.mean(p[um])) if um.any() else mediana
+        return np.maximum(np.rint(p / base), 1.0)
+
+    @property
+    def periodo_s(self) -> float:
+        """A inclinação da reta (mínimos quadrados) pelos instantes dos disparos. A mediana dos períodos erra quando uma
+        ondulação faz o cruzamento pular de um período dela para outro: os períodos ficam em degraus, e a mediana cai
+        num deles (61 mHz de erro numa corrente com 16 kHz por cima; pela reta, menos de 0,01 mHz)."""
+        if self.n < 2:
+            return math.nan
+        k = np.concatenate([[0.0], np.cumsum(self.ciclos)])
+        k -= np.mean(k)
+        t = (self.instantes - np.mean(self.instantes)) / self.taxa_hz
+        return float(np.dot(k, t) / np.dot(k, k))
 
     @property
     def desvio_do_periodo_s(self) -> float:
+        """O desvio dos períodos em torno do médio (o *jitter* do disparo), sem o tempo dos ciclos que faltam."""
         p = self.periodos_s
-        return float(np.std(p)) if len(p) > 1 else math.nan
+        return float(np.std(p - self.ciclos * self.periodo_s)) if len(p) > 1 else math.nan
 
 
 def sem_os_ruins(
@@ -286,10 +307,28 @@ class CicloMedio:
     ciclos: int
     minimo: float
     maximo: float
+    periodo_s: float = math.nan  # o do disparo: diz quantos ciclos inteiros a janela tem
+
+    @property
+    def ciclos_inteiros(self) -> int:
+        """Quantos períodos inteiros do disparo cabem na janela; 0: o RMS e a média são os da janela toda."""
+        if len(self.tempos_s) < 2 or not self.periodo_s > 0:
+            return 0
+        return int((self.tempos_s[-1] - self.tempos_s[0]) / self.periodo_s + 1e-9)
+
+    def _na_janela(self, y: np.ndarray) -> float:
+        """A média de ``y`` no maior número inteiro de ciclos da janela (o trapézio, com a ponta interpolada). Num pedaço de
+        ciclo, a média depende de onde a janela começa: o RMS de 1,2 ciclo da rede sai 6 % abaixo do de um."""
+        t, n = self.tempos_s, self.ciclos_inteiros
+        if n:
+            fim = t[0] + n * self.periodo_s
+            dentro = t < fim
+            y, t = np.append(y[dentro], np.interp(fim, t, y)), np.append(t[dentro], fim)
+        return float(np.trapezoid(y, t) / (t[-1] - t[0]))
 
     @property
     def rms(self) -> float:
-        return float(np.sqrt(np.mean(self.media**2))) if len(self.media) else math.nan
+        return math.sqrt(self._na_janela(self.media**2)) if len(self.media) > 1 else math.nan
 
     @property
     def pico_a_pico(self) -> float:
@@ -297,7 +336,7 @@ class CicloMedio:
 
     @property
     def valor_medio(self) -> float:
-        return float(np.mean(self.media)) if len(self.media) else math.nan
+        return self._na_janela(self.media) if len(self.media) > 1 else math.nan
 
 
 def ciclo_medio(
@@ -341,6 +380,7 @@ def ciclo_medio(
         n,
         minimo if n else math.nan,
         maximo if n else math.nan,
+        disparo.periodo_s,
     )
 
 

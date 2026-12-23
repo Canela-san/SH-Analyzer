@@ -234,3 +234,26 @@ def test_o_multitaper_de_um_lado_dobra_tudo_menos_o_dc_e_o_nyquist():
     # Os graus: 2·(Σ pesos)²/Σ pesos² por segmento, no máximo 2K (todas as janelas valendo) e, no ruído branco, perto disso.
     teto = 2 * quantos_tapers(4.0) * r.segmentos
     assert r.graus.max() <= teto * (1 + 1e-9) and np.median(r.graus) > 0.9 * teto
+
+
+@pytest.mark.parametrize("fracao", [0.0, 0.1, 0.3, 0.5, 0.8])
+@pytest.mark.parametrize("janela", ["boxcar", "hann", "blackmanharris", "flattop", "kaiser"])
+def test_o_nivel_do_pico_nao_depende_de_onde_o_tom_cai(janela, fracao):
+    """Um tom entre duas raias perde nível (até 3,9 dB na retangular, a da FFT sincronizada), e a parábola só devolvia uma
+    parte: o supraharmônico saía até 2,5 dB abaixo (v1.4.7). A forma da janela devolve tudo."""
+    n = fs = 200_000
+    f = 16_000 + fracao
+    x = 0.02 * np.sin(2 * np.pi * f * np.arange(n) / fs + 0.7)
+    freqs, db = espectro.calcular_espectro(x, float(fs), janela, 8.6, "tom")
+    (pico,) = encontrar_picos_espectro(freqs, db, 2_000.0, 90_000.0, -50.0, 500.0, janela=janela, kaiser_beta=8.6)
+    assert pico["amplitude_db"] == pytest.approx(20 * np.log10(0.02), abs=0.01)
+    assert pico["frequencia_hz"] == pytest.approx(f, abs=0.01)
+
+
+def test_uma_emissao_larga_nao_ganha_nivel():
+    """Três raias quase iguais não são um tom entre duas raias: o nível de uma emissão larga não sobe os 3,9 dB dele."""
+    freqs = np.arange(100.0)
+    db = np.full(100, -100.0)
+    db[49:52] = (-21.0, -20.0, -20.5)
+    (pico,) = encontrar_picos_espectro(freqs, db, 10.0, 90.0, -50.0, 5.0, janela="boxcar")
+    assert pico["amplitude_db"] == pytest.approx(-20.0, abs=0.1)

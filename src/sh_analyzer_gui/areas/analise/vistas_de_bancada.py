@@ -133,6 +133,10 @@ class VistaDeMetricas(VistaLigada):
         divisor.setSizes([210, 400])
         coluna.addWidget(divisor, 1)
 
+    def _amostras(self, valor: float) -> str:
+        """ "1,58 amostra", e "2,3 amostras": o plural começa no 2."""
+        return self.tr("amostras") if abs(valor) >= 2 else self.tr("amostra")
+
     def _mostrar_opcoes_proprias(self) -> None:
         self.harmonicos.blockSignals(True)
         self.harmonicos.setValue(self.opcoes.harmonicos)
@@ -153,6 +157,9 @@ class VistaDeMetricas(VistaLigada):
             return
         unidade = self.traco_unidade()
         e = m.espectro
+        c = m.continuidade
+        # Com a frequência do tom passeando (a tomada), o maior salto é o passeio dela: um número ali pareceria defeito.
+        salto = c.salto_max_amostras if c is not None and c.ve_uma_amostra else math.nan
         valores = {
             "tom": (e.freq_tom_hz if e.tem_tom else math.nan, "Hz"),
             "amplitude": (e.amplitude_pico if e.tem_tom else math.nan, unidade),
@@ -164,10 +171,7 @@ class VistaDeMetricas(VistaLigada):
             "ruido": (e.ruido_rms / m.lsb if m.lsb > 0 else math.nan, "LSB"),
             "densidade": (e.densidade_ruido, f"{unidade}/√Hz"),
             "jitter": (m.jitter.rms_ns * 1e-9 if m.jitter is not None else math.nan, "s"),
-            "salto": (
-                m.continuidade.salto_max_amostras if m.continuidade is not None else math.nan,
-                self.tr("amostra"),
-            ),
+            "salto": (salto, self._amostras(salto)),
             "saturacao": (100 * m.saturacao, "%"),
         }
         for chave, (valor, u) in valores.items():
@@ -257,20 +261,19 @@ class VistaDeMetricas(VistaLigada):
         linhas += [self._linha_do_harmonico(h) for h in e.harmonicos]
         c = m.continuidade
         if c is not None:
-            linhas.append(
-                (
-                    self.tr("Saltos acima do limite"),
-                    str(c.saltos_acima_do_limite),
-                    self.tr("{} segmentos de {} amostras; a amplitude varia {} %").format(
-                        c.segmentos, c.amostras_por_segmento, _numero(c.variacao_amplitude_pct, 3)
-                    ),
-                )
+            explicacao = self.tr("{} segmentos de {} amostras; a amplitude varia {} %").format(
+                c.segmentos, c.amostras_por_segmento, _numero(c.variacao_amplitude_pct, 3)
             )
+            if not c.ve_uma_amostra:
+                explicacao = self.tr(
+                    "a frequência do tom varia: uma amostra perdida não apareceria, só um salto acima de {} amostras"
+                ).format(_numero(c.salto_minimo_visivel, 0))
+            linhas.append((self.tr("Saltos acima do limite"), str(c.saltos_acima_do_limite), explicacao))
         if m.trocas is not None and m.trocas.trocas:
             linhas.append(
                 (
                     self.tr("Salto nas trocas de buffer"),
-                    _numero(m.trocas.salto_mediano_amostras, 3) + " " + self.tr("amostra"),
+                    _numero(m.trocas.salto_mediano_amostras, 3) + " " + self._amostras(m.trocas.salto_mediano_amostras),
                     self.tr("a mediana em {} trocas").format(m.trocas.trocas),
                 )
             )

@@ -380,7 +380,8 @@ a conta tira a média antes da FFT, e o 0 Hz não mede o DC.
 da conta as janelas em que a rede vaza. A linha embaixo do gráfico diz a largura do patamar e o intervalo de confiança; o
 **NW**, no Inspetor, troca variância por largura. **O zoom** calcula só a faixa que estava à vista quando você o escolheu,
 numa grade bem mais fina que a da FFT; o botão com a faixa, ao lado, a refaz com a que está à vista agora. Ele não separa
-mais que a FFT do mesmo trecho: só deixa de perder nível quando o tom cai entre dois bins.
+mais que a FFT do mesmo trecho: só deixa de perder nível quando o tom cai entre dois bins. Os **picos marcados** não perdem
+nível em nenhum método: a forma da janela diz onde o tom caiu, e a marca mostra o nível e a frequência dele.
 
 A **coerência e a função de transferência H₁** entre dois canais ficam na vista de [transferência](#transferencia).
 
@@ -460,10 +461,13 @@ fundamental e a fase, e o THD; os cursores leem a ordem.
 **Para abrir:** com uma vista de tempo à frente, **Abrir o XY e a potência da vista**, no menu **Análises** do canto das abas ou na paleta (Ctrl+K).
 
 Um traço contra outro (o laço V × I, a histerese de um núcleo): a curva, ou a densidade quando o trecho tem muitas
-amostras. Com a tensão no eixo horizontal e a corrente no vertical, a tabela traz **a potência pela IEEE 1459**: P, S,
-o FP, a ativa, a reativa e a aparente da fundamental (P₁, Q₁, S₁), o cos φ₁, φ₁, a aparente não fundamental S_N e os
-THD da tensão e da corrente, em ciclos inteiros da fundamental. Os dois traços ficam no mesmo instante (o
-deslocamento de cada um vale) e precisam da mesma taxa.
+amostras. O XY abre com a tensão na horizontal e a corrente na vertical; escolher num seletor o traço que está no outro
+troca os dois de lugar. Com uma tensão e uma corrente, em qualquer eixo, a tabela traz **a potência pela IEEE 1459**: P,
+S, o FP, a ativa, a reativa e a aparente da fundamental (P₁, Q₁, S₁), o cos φ₁, φ₁, a aparente não fundamental Sₙ e os
+THD da tensão e da corrente, em ciclos inteiros da fundamental. De duas correntes ou de duas tensões não há potência, e a
+tabela diz isso. Sem o ganho da sonda, a corrente está em volts no pino e a potência sai em V²: diga o ganho em
+[Corrigir os dados da captura](#corrigir). Os dois traços ficam no mesmo instante (o deslocamento de cada um vale) e
+precisam da mesma taxa.
 
 ## O histograma e as estatísticas {#histograma}
 
@@ -515,9 +519,10 @@ resolução fina dá menos médias e um intervalo mais largo. Os cursores leem |
 
 As contas do `medir_captura` num traço, para caracterizar a cadeia com um sinal conhecido: o tom (a frequência e a
 amplitude), o THD, o SINAD, o SNR, o ENOB (corrigido pelo fundo de escala), o SFDR, o ruído (em LSB), a densidade do
-ruído, o jitter da amostragem, o salto de fase entre segmentos (uma amostra perdida aparece como ~1) e a saturação;
+ruído, o jitter da amostragem, o salto de fase entre segmentos (uma amostra perdida aparece como ~1) e a saturação; e
 os harmônicos em dBc (os dobrados pela Nyquist, vazados). Meça o canal sem cadeia: com uma, os números descrevem o
-traço, não o ADC.
+traço, não o ADC. Na tomada, a frequência da rede passeia, e a fase varia mais que a de uma amostra perdida: o cartão do
+salto fica em "—", e a tabela diz de que tamanho um salto teria de ser para aparecer.
 
 ## O assistente de aliasing {#aliasing}
 
@@ -539,7 +544,9 @@ procura o disparo no traço passado por um passa-baixa de 1 kHz, de ida e volta 
 por ciclo mesmo com um surto de supraharmônicos por cima, que cruzaria o nível muitas vezes; os traços na tela não
 mudam (para disparar num sinal acima de ~1 kHz, deixe-o desligado). **A persistência**
 pinta cada traço mais forte onde mais amostras passaram; o **ciclo médio** vem por cima, e a tabela traz o RMS, o pico
-a pico e a média dele, e a frequência e o desvio do período do disparo.
+a pico e a média dele, e a frequência e o desvio do período do disparo. O RMS e a média são de **ciclos inteiros**, mesmo
+quando a tela corta um pelo meio; com menos de um ciclo na tela, são os da janela, e a célula diz "(janela)". A
+frequência sai da reta por todos os disparos: uma ondulação em cima do cruzamento não a muda.
 
 ## Os perfis de sonda {#perfis}
 
