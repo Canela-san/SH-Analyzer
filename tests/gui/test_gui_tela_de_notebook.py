@@ -8,7 +8,7 @@ pytest.importorskip("pytestqt")
 
 from dialogos_falsos import DialogosFalsos  # noqa: E402
 from fotografar import Fotografo  # noqa: E402
-from PySide6.QtWidgets import QTabWidget  # noqa: E402
+from PySide6.QtWidgets import QLabel, QTabWidget, QWidget  # noqa: E402
 from sh_analyzer_gui import idioma  # noqa: E402
 from sh_analyzer_gui.janela import AREA_ANALISE  # noqa: E402
 from textos_cortados import cortados, numeros_mal_escritos, paineis_cobertos  # noqa: E402
@@ -53,3 +53,24 @@ def test_nada_se_cobre_nem_sai_cortado_nem_mal_escrito(fotografo):
         ver(cena)
     assert janela.figuras.pagina.folha.elemento is not None  # a última cena: um elemento escolhido
     assert not ruins, "\n".join(dict.fromkeys(ruins))
+
+
+@pytest.mark.parametrize(
+    ("texto", "mal"),
+    [
+        ("−0,00 V", True),
+        ("-0 ± 17 mA", True),
+        ("a média: -0 V", True),
+        ("−0,5 V", False),
+        (
+            "/tmp/sh-analyzer-dados-0fzbiwx5/lab/2026-12-23",
+            False,
+        ),  # a pasta sorteada do teste, lida como "-0" (23/12/2026)
+    ],
+)
+def test_o_conferidor_nao_le_um_numero_no_nome_de_uma_pasta(qtbot, texto, mal):
+    raiz = QWidget()
+    qtbot.addWidget(raiz)
+    QLabel(texto, raiz)
+    raiz.show()
+    assert bool(numeros_mal_escritos(raiz)) == mal, texto

@@ -112,7 +112,7 @@ def paineis_cobertos(janela: QMainWindow) -> list[str]:
 
 
 _HIFEN_DE_MENOS = re.compile(r"(?:^|[\s(±·→:])-\d")
-_ZERO_NEGATIVO = re.compile(r"[-−]0(?:[.,]0+)?(?![.,\d])")
+_ZERO_NEGATIVO = re.compile(r"(?<![\w-])[-−]0(?:[.,]0+)?(?![.,]?\w)")
 _SINGULAR = re.compile(r"(?:^|[^\d.,])1 (?!s\b|ms\b)[a-zà-ú]{3,}s\b")
 _SEM_MILHAR = re.compile(r"(?<!ler_adc )(?<![\w.,-])\d{6,}(?![\w.,-])")
 _COM_PONTO = re.compile(r"(?<![\w.])\d+\.\d+(?![\w.]*\.\d)(?!\d)(?=\s*[a-zA-Zµ°%Ω×]|$)")
