@@ -119,10 +119,15 @@ jobs:
         run: pipx install uv
 
       # As rodas do PySide6 trazem o Qt; o modo sem tela (offscreen) ainda usa estas bibliotecas do sistema.
+      # O Xvfb e o resto: a tela de carregamento num X11 de verdade (tests/gui/test_gui_tela_no_x11.py).
       - name: Bibliotecas do sistema para o Qt
-        run: scripts/apt_instalar.sh libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+        run: >-
+          scripts/apt_instalar.sh libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3 xvfb x11-utils libxcb-cursor0
+          libxkbcommon-x11-0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0
 
       - name: Testes da interface gráfica
+        env:
+          EXIGIR_O_X11: "1"  # sem ele, o teste do X11 falha em vez de ser pulado
         run: scripts/ci.sh interface ${{ matrix.parte }}
 
   jornada:

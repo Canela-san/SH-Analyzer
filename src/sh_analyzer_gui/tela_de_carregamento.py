@@ -435,10 +435,10 @@ class TelaDeCarregamento(QWidget):
         return self._relogio.elapsed() / 1000.0 if self._relogio.isValid() else 0.0
 
     def mostrar(self, sobre: QRectF | None = None) -> None:
-        """Centraliza (no retângulo ``sobre``, na tela do mouse, ou na principal) e começa."""
+        """Centraliza (no retângulo ``sobre``, no monitor do mouse, ou no principal) e começa."""
         if sobre is None:
             tela = QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
-            sobre = QRectF(tela.availableGeometry()) if tela is not None else None
+            sobre = QRectF(tela.geometry()) if tela is not None else None
         if sobre is not None:
             self.move(int(sobre.center().x() - self.width() / 2), int(sobre.center().y() - self.height() / 2))
         self._relogio.start()
@@ -533,8 +533,9 @@ def _tema_salvo(modo: str = "") -> tuple[Tema, bool]:
 
 
 def _onde_a_janela_abre() -> QRectF | None:
-    """O retângulo da tela onde a janela principal vai abrir (a geometria gravada), para a tela aparecer em cima
-    dela; None sem uma gravada."""
+    """O monitor onde a janela principal vai abrir (pela geometria gravada), para a tela aparecer no centro dele; None sem
+    uma gravada. O monitor, e não a janela: fechada maximizada, a geometria que o Qt devolve é a de antes de maximizar,
+    e o centro dela não é o da tela."""
     from PySide6.QtCore import QByteArray
 
     from .configuracao import configuracoes
@@ -546,18 +547,26 @@ def _onde_a_janela_abre() -> QRectF | None:
     if not medida.restoreGeometry(gravada):
         return None
     tela = QGuiApplication.screenAt(medida.geometry().center())
-    return QRectF(medida.geometry()) if tela is not None else None
+    return QRectF(tela.geometry()) if tela is not None else None
 
 
 def _pelo_xwayland() -> bool:
     """Numa sessão Wayland com o XWayland, a tela vai pelo X11 (antes da ``QApplication``), como uma janela que o
     compositor não gerencia: sem o contorno da janela ativa, e no centro da tela (no Wayland, quem a posiciona é o
-    compositor). Sem o XWayland, ou com o ``QT_QPA_PLATFORM`` de quem abriu, fica como está."""
-    if not sys.platform.startswith("linux") or os.environ.get("QT_QPA_PLATFORM"):
+    compositor). Sem o XWayland, fica como está.
+
+    O ``QT_QPA_PLATFORM`` vale quando ele não deixa escolha (``wayland``, ``offscreen``). O de uma sessão é uma lista dos
+    que servem (o COSMIC põe ``wayland;xcb`` para tudo o que abre): com o ``xcb`` nela, ele só passa para a frente."""
+    if not sys.platform.startswith("linux"):
         return False
     if not (os.environ.get("WAYLAND_DISPLAY") and os.environ.get("DISPLAY")):
         return False
-    os.environ["QT_QPA_PLATFORM"] = "xcb;wayland"  # o Wayland se o X11 não subir
+    aceitos = [p for p in os.environ.get("QT_QPA_PLATFORM", "xcb;wayland").split(";") if p] or ["xcb", "wayland"]
+    if "xcb" not in aceitos:
+        return False
+    os.environ["QT_QPA_PLATFORM"] = ";".join(
+        ["xcb", *(p for p in aceitos if p != "xcb")]
+    )  # os outros, se o X11 não subir
     return True
 
 
@@ -605,12 +614,15 @@ class _Aviso(QObject):
 
 
 def _ouvir_a_entrada(aviso: _Aviso) -> None:
-    """Numa thread: espera o "fim" (ou o fim da entrada, se o aplicativo caiu) e avisa a tela."""
-    entrada = getattr(sys.stdin, "buffer", None)
+    """Numa thread: espera o "fim" (ou o fim da entrada, se o aplicativo caiu) e avisa a tela. Lê direto do descritor:
+    presa num ``readline``, ela segura a trava do leitor, e o Python aborta (sinal 6) quando a tela termina sozinha, pelo
+    limite de tempo."""
+    resto = b""
     try:
-        while entrada is not None:
-            linha = entrada.readline()
-            if not linha or linha.strip() == b"fim":
+        entrada = sys.stdin.fileno() if sys.stdin is not None else None
+        while entrada is not None and (lido := os.read(entrada, 64)):
+            *linhas, resto = (resto + lido).split(b"\n")
+            if b"fim" in (linha.strip() for linha in linhas):
                 break
     except (OSError, ValueError):
         pass
@@ -644,7 +656,7 @@ def rodar(argv: list[str]) -> int:
     threading.Thread(target=_ouvir_a_entrada, args=(aviso,), daemon=True).start()
     por = float(valor("--por", "0") or 0)
     QTimer.singleShot(int((por if por > 0 else MAXIMO_S) * 1000), tela.terminar)
-    # Pelo XWayland, a geometria gravada não tem a posição (o Wayland não a conta): no centro da tela.
+    # Pelo XWayland, a geometria gravada não tem a posição (o Wayland não a conta): no monitor do mouse, ou no principal.
     tela.mostrar(None if pelo_x11 and app.platformName() == "xcb" else _onde_a_janela_abre())
     codigo = app.exec()
     if os.environ.get(VARIAVEL_DO_RELATORIO):

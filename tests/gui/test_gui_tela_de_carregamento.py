@@ -15,6 +15,7 @@ pytest.importorskip("pytestqt")
 
 from PySide6.QtCore import QRectF, Qt  # noqa: E402
 from PySide6.QtGui import QColor, QImage, QPainter  # noqa: E402
+from PySide6.QtWidgets import QWidget  # noqa: E402
 from sh_analyzer_gui import inicio, preferencias  # noqa: E402
 from sh_analyzer_gui import tela_de_carregamento as tc  # noqa: E402
 from sh_analyzer_gui.configuracao import gravar  # noqa: E402
@@ -105,6 +106,71 @@ def test_o_processo_some_quando_o_aplicativo_cai(tmp_path):
     assert processo.wait(timeout=20) == 0
 
 
+def test_o_processo_que_termina_sozinho_sai_limpo(tmp_path):
+    """Pelo limite de tempo, com o aplicativo ainda aberto do outro lado da entrada: a thread que espera o "fim" segurava a
+    trava do leitor, e o Python abortava ao sair (sinal 6), o que o sistema conta como uma falha (v1.4.7)."""
+    p = subprocess.Popen(
+        [*tc.comando("ciclo", "1.4.8"), "--por", "0.1"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        env=_ambiente(tmp_path),
+    )
+    try:
+        assert p.wait(30) == 0, p.stderr.read()[-600:]
+    finally:
+        p.stdin.close()
+        p.stderr.close()
+
+
+@pytest.mark.parametrize("maximizada", [False, True], ids=["normal", "maximizada"])
+def test_a_tela_vai_ao_centro_do_monitor(qapp, config_limpa, qtbot, maximizada):
+    """O centro é o do monitor onde a janela vai abrir, e não o da janela: fechada maximizada, a geometria guardada é a da
+    janela pequena de antes, e a tela de carregamento saía do centro (v1.4.7)."""
+    from sh_analyzer_gui.configuracao import configuracoes
+
+    aberta = QWidget()
+    qtbot.addWidget(aberta)
+    aberta.setGeometry(30, 40, 300, 200)
+    aberta.showMaximized() if maximizada else aberta.show()
+    configuracoes().setValue("janela/geometria", aberta.saveGeometry())
+    tela = tc.TelaDeCarregamento("espectro", TEMAS["escuro"], parado=True)
+    qtbot.addWidget(tela)
+    tela.mostrar(tc._onde_a_janela_abre())
+    fora = tela.geometry().center() - aberta.screen().geometry().center()
+    assert abs(fora.x()) <= 1 and abs(fora.y()) <= 1
+
+
+SESSOES = {
+    "COSMIC": ("wayland;xcb", True, "xcb;wayland"),  # o start-cosmic o põe para tudo o que a sessão abre
+    "Hyprland": ("wayland;xcb", True, "xcb;wayland"),
+    "GNOME e KDE": (None, True, "xcb;wayland"),
+    "com o EGL": ("wayland-egl;xcb", True, "xcb;wayland-egl"),
+    "só o X11": ("xcb", True, "xcb"),
+    "só o Wayland": ("wayland", False, "wayland"),
+    "sem tela": ("offscreen", False, "offscreen"),
+    "sem tela, com opção": ("minimal:enable_fonts", False, "minimal:enable_fonts"),
+}
+"""``{a sessão: (o QT_QPA_PLATFORM dela, se a tela vai pelo XWayland, como o valor fica)}``."""
+
+
+@pytest.mark.parametrize("sessao", list(SESSOES))
+def test_pelo_xwayland_em_cada_sessao(monkeypatch, sessao):
+    """O ``wayland;xcb`` do COSMIC é a lista dos que ele aceita, e não uma escolha de quem abriu: lido como escolha, ele
+    desligava o desvio, e a tela voltava a ter o contorno e a sair do centro (v1.4.7). O teste anterior apagava a variável
+    antes de conferir, e por isso passava."""
+    antes, desvia, depois = SESSOES[sessao]
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-1")
+    monkeypatch.setenv("DISPLAY", ":1")
+    if antes is None:
+        monkeypatch.delenv("QT_QPA_PLATFORM", raising=False)
+    else:
+        monkeypatch.setenv("QT_QPA_PLATFORM", antes)
+    assert tc._pelo_xwayland() is desvia
+    assert os.environ["QT_QPA_PLATFORM"] == depois
+
+
 def test_iniciar_respeita_a_escolha_e_a_variavel(config_limpa, monkeypatch):
     lancados = []
 
@@ -144,14 +210,10 @@ def test_sem_o_contorno_da_janela_ativa(qapp, config_limpa, monkeypatch):
     assert tela.testAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
     tela.deleteLater()
     monkeypatch.setattr(sys, "platform", "linux")
-    monkeypatch.delenv("QT_QPA_PLATFORM", raising=False)
+    monkeypatch.setenv("QT_QPA_PLATFORM", "wayland;xcb")
     monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-1")
     monkeypatch.delenv("DISPLAY", raising=False)
     assert not tc._pelo_xwayland()  # sem o XWayland: fica no Wayland
-    monkeypatch.setenv("DISPLAY", ":1")
-    assert tc._pelo_xwayland() and os.environ["QT_QPA_PLATFORM"] == "xcb;wayland"
-    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
-    assert not tc._pelo_xwayland() and os.environ["QT_QPA_PLATFORM"] == "offscreen"
     ambientes = []
 
     class Falso:
