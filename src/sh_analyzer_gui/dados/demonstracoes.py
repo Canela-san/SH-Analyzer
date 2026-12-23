@@ -9,7 +9,8 @@ que o leitor do guia abre); a paleta de comandos também as tem.
 - **A resolução e o tempo:** dois tons a 30 Hz um do outro, no Welch de 200 Hz: um pico só. Com a resolução abaixo de
   30 Hz eles se separam, e cada segmento fica mais longo (menos médias, um espectro mais ruidoso).
 
-Os arquivos são gerados uma vez, na pasta do cache, com as receitas no nome da pasta: uma receita que muda gera outra.
+Os arquivos são gerados uma vez por versão do programa (``selo.gerado``), na pasta do cache, com as receitas no nome da
+pasta: uma receita que muda gera outra.
 """
 
 from __future__ import annotations
@@ -18,9 +19,11 @@ import functools
 import hashlib
 import json
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from . import selo
 from .espectros import N_
 
 if TYPE_CHECKING:
@@ -113,21 +116,21 @@ def caminhos(demo: Demonstracao, pasta: Path) -> list[Path]:
 
 
 def gerar(demo: Demonstracao, pasta: Path, *, versao: str, progresso=None, cancelado=None) -> list[Path]:
-    """Os arquivos de ``demo``, gerados só os que faltam (o mesmo sinal dá as mesmas amostras: a semente é fixa)."""
+    """Os arquivos de ``demo``, gerados só os que faltam ou os que outra versão do programa gerou (o mesmo sinal dá as mesmas
+    amostras: a semente é fixa)."""
     from supraharmonicos.api import sinteticos as sin
 
-    feitos = caminhos(demo, pasta)
-    faltam = [(c, nome, sinal) for c, (nome, sinal) in zip(feitos, demo.capturas, strict=True) if not c.exists()]
-    for i, (caminho, nome, sinal) in enumerate(faltam):
-        caminho.parent.mkdir(parents=True, exist_ok=True)
-        temporario = caminho.with_suffix(".parcial.h5")
-        parte = None if progresso is None else (lambda f, i=i: progresso((i + f) / len(faltam)))
-        sin.gravar(
-            [sin.CanalSintetico(nome, sinal)],
-            temporario,
-            versao_codigo=f"SH-Analyzer {versao}",
-            progresso=parte,
-            cancelado=cancelado,
+    destinos = caminhos(demo, pasta)
+    for i, (caminho, (nome, sinal)) in enumerate(zip(destinos, demo.capturas, strict=True)):
+        parte = None if progresso is None else (lambda f, i=i: progresso((i + f) / len(destinos)))
+        selo.gerado(
+            caminho,
+            partial(
+                sin.gravar,
+                [sin.CanalSintetico(nome, sinal)],
+                versao_codigo=f"SH-Analyzer {versao}",
+                progresso=parte,
+                cancelado=cancelado,
+            ),
         )
-        temporario.replace(caminho)  # um arquivo pela metade (o programa fechado no meio) nunca tem o nome final
-    return feitos
+    return destinos

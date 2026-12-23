@@ -20,18 +20,20 @@ for _nome in ("stdout", "stderr"):
 
 
 def _cache_do_matplotlib() -> None:
-    """O cache do Matplotlib numa pasta do aplicativo, uma por instalação. O gancho do PyInstaller o põe numa pasta
-    temporária a cada partida (feito para o pacote num arquivo só, cuja pasta muda a cada vez), e o Matplotlib relia
-    todas as fontes do sistema a cada partida (+2,5 s). No pacote numa pasta, o caminho não muda; o resumo dele no
-    nome separa duas instalações (uma movida acha o cache vazio, e não os caminhos da outra). Sem a pasta (um disco
-    que recusa), fica a temporária."""
+    """O cache do Matplotlib numa pasta do aplicativo, uma por instalação e por versão. O gancho do PyInstaller o põe numa
+    pasta temporária a cada partida (feito para o pacote num arquivo só, cuja pasta muda a cada vez), e o Matplotlib
+    relia todas as fontes do sistema a cada partida (+2,5 s). No pacote numa pasta, o caminho não muda; o resumo dele no
+    nome separa duas instalações (uma movida acha o cache vazio, e não os caminhos da outra), e o selo do programa, duas
+    versões (``dados/selo.py``: a faxina apaga a pasta das de antes). Sem a pasta (um disco que recusa), fica a
+    temporária."""
     base = getattr(sys, "_MEIPASS", None)
     if base is None:
         return
     from platformdirs import user_cache_dir
+    from sh_analyzer_gui.dados.selo import selo
 
-    resumo = hashlib.sha256(os.path.abspath(base).encode("utf-8")).hexdigest()[:12]
-    pasta = Path(user_cache_dir("sh-analyzer", appauthor=False)) / "matplotlib" / resumo
+    resumo = hashlib.sha256(os.path.abspath(base).encode("utf-8")).hexdigest()[:8]
+    pasta = Path(user_cache_dir("sh-analyzer", appauthor=False)) / "matplotlib" / f"{selo()}-{resumo}"
     try:
         pasta.mkdir(parents=True, exist_ok=True)
     except OSError:

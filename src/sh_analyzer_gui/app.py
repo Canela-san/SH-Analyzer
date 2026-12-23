@@ -23,7 +23,7 @@ from sh_analyzer_gui.componentes import acessibilidade
 from sh_analyzer_gui.configuracao import APLICATIVO, ORGANIZACAO
 from sh_analyzer_gui.janela import JanelaPrincipal
 from sh_analyzer_gui.registro import ligar_o_log
-from sh_analyzer_gui.servicos import redefinir
+from sh_analyzer_gui.servicos import faxina, redefinir
 from sh_analyzer_gui.servicos.erros import instalar_ganchos
 from sh_analyzer_gui.tema.aplicar import aparencia
 from sh_analyzer_gui.tema.fontes import fonte_da_interface, registrar_fontes
@@ -233,6 +233,8 @@ def main(argv: list[str] | None = None, *, carregamento=None) -> int:
         # A primeira medida importaria o SciPy (~1,5 s, com o GIL preso, travando a tela aos pedaços): importado
         # agora, em segundo plano, enquanto a janela recém-aberta está parada.
         janela.tarefas.iniciar("Aquecer", lambda _progresso, _cancelado: aquecer(), mostrar=False)
+    if not opcoes.sair_ao_abrir:
+        faxina.na_partida(janela.tarefas)
     codigo = app.exec()
     log.info("o aplicativo fechou (código %d); o log está em %s", codigo, registro.caminho)
     if redefinir.pedido() is not None:

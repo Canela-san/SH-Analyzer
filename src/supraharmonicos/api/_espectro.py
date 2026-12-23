@@ -380,8 +380,7 @@ def picos(
         )
     if maximo is not None and maximo < 1:
         raise ErroSHAN(f"o número de picos precisa ser >= 1 (recebido {maximo}).")
-    # O multitaper dá um patamar, e o zoom já tem uma grade bem mais fina que a raia: a forma da janela não se aplica.
-    janela = espectro_.janela if espectro_.parametros.metodo in ("fft", "welch") else None
+    p = espectro_.parametros  # no multitaper (um patamar) e no zoom (uma grade fina), a parábola: sem a janela
     achados = [
         Pico(a["frequencia_hz"], a["amplitude_db"])
         for a in encontrar_picos_espectro(
@@ -392,8 +391,8 @@ def picos(
             limiar_db,
             distancia_minima_hz,
             proeminencia_db,
-            janela=janela,
-            kaiser_beta=espectro_.parametros.kaiser_beta,
+            janela=espectro_.janela if p.metodo in ("fft", "welch") else None,
+            kaiser_beta=p.kaiser_beta,
         )
     ]
     if maximo is not None and len(achados) > maximo:

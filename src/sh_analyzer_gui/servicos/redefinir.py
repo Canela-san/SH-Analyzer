@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .. import configuracao, preferencias, registro
+from ..dados import selo
 from ..idioma import N_
 
 log = logging.getLogger(__name__)
@@ -41,7 +42,7 @@ FICAM_NA_RESTAURACAO = (
     "atualizacoes/ultima_versao_aberta",
 )
 """As chaves (ou os grupos) que a restauração não toca: o que a pessoa criou ou viu, e não uma preferência."""
-PASTAS_DO_CACHE = ("piramides", "materializacoes", "pacotes", "exemplos", "miniaturas", "matplotlib")
+PASTAS_DO_CACHE = tuple(cache.pasta for cache in selo.CACHES)
 """As pastas que o aplicativo cria dentro da pasta do cache (que pode ser uma escolhida: ela mesma fica)."""
 PREFIXOS_TEMPORARIOS = ("sh-analyzer-", "sh-placa-simulada-")
 RESTAURAR, APAGAR = "restaurar", "apagar"
@@ -78,7 +79,7 @@ def _pasta_do_log() -> Path:
     return registro.pasta_do_log()
 
 
-def _bases_do_cache() -> set[Path]:
+def bases_do_cache() -> set[Path]:
     """A pasta do cache em uso, a padrão e a do sistema (uma escolhida antes deixa as pastas na padrão)."""
     from platformdirs import user_cache_dir
 
@@ -105,7 +106,7 @@ def alvos() -> list[Alvo]:
         Alvo(N_("As curvas de limite salvas"), configuracao.pasta_dos_limites()),
         Alvo(N_("O log"), _pasta_do_log()),
     ]
-    for base in sorted(_bases_do_cache()):
+    for base in sorted(bases_do_cache()):
         for nome in PASTAS_DO_CACHE:
             lista.append(Alvo(N_("O cache"), base / nome))
     temporaria = _pasta_temporaria()

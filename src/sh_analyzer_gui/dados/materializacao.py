@@ -7,7 +7,8 @@ algarismos (DES-03: até a v1.3.5, o cache era em ``float32``, 58 dB abaixo do p
 apagados aqui). As contas de um trecho (as medidas, o espectro de uma região) refazem a cadeia a partir das amostras do
 ADC (``Cadeia.previa``); a materialização serve para desenhar e para as contas da captura inteira.
 
-**A chave é o conteúdo** (:func:`chave_da_materializacao`): a captura (a chave do cache das pirâmides: o CRC das
+**A chave é o conteúdo** (:func:`chave_da_materializacao`): o selo do programa (``selo.py``: o que outra versão calculou não
+vale), a captura (a chave do cache das pirâmides: o CRC das
 amostras), o canal, a taxa, as etapas **ligadas** (desligar e religar uma etapa reaproveita o arquivo), o conteúdo de
 cada perfil de sonda aplicado e a média do canal (se a cadeia remove o DC). Duas vistas com a mesma receita dividem o
 arquivo; mudar o perfil de sonda no disco muda a chave.
@@ -35,11 +36,10 @@ import numpy as np
 import supraharmonicos.api as api
 
 from . import cache as arquivos
+from . import selo
 from .cadeia import BLOCO_PADRAO, Cadeia, ContextoDaCadeia, CorrecaoSonda, RemoverDC
 from .piramide import BLOCO_BASE, ConstrutorIncremental, Piramide
 
-FORMATO = 2
-"""Muda quando muda o que a materialização calcula: os arquivos de antes deixam de valer."""
 DTYPE = np.dtype("<f8")
 EXTENSAO_DADOS = ".f64"
 EXTENSOES_ANTIGAS = (".f32",)  # até a v1.3.5
@@ -145,7 +145,6 @@ def chave_da_materializacao(chave_da_fonte: str, canal: int, cadeia: Cadeia, con
         if isinstance(e, CorrecaoSonda)
     ]
     conteudo = {
-        "formato": FORMATO,
         "fonte": chave_da_fonte,
         "canal": canal,
         "taxa": float(contexto.taxa_hz),
@@ -154,7 +153,7 @@ def chave_da_materializacao(chave_da_fonte: str, canal: int, cadeia: Cadeia, con
         "media": float(contexto.media) if precisa_da_media(cadeia) and contexto.media is not None else None,
     }
     texto = json.dumps(conteudo, sort_keys=True, ensure_ascii=True)
-    return hashlib.sha256(texto.encode("ascii")).hexdigest()[:32]
+    return f"{selo.selo()}-{hashlib.sha256(texto.encode('ascii')).hexdigest()[:32]}"
 
 
 # ------------------------------------------------------------------ a materialização

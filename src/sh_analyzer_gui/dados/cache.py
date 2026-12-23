@@ -36,6 +36,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import selo
 from .piramide import BLOCO_BASE, FATOR, Nivel, Piramide, construir
 
 MAGICO = b"SHPIR001"
@@ -199,7 +200,7 @@ class CacheDePiramides:
 
     def caminho(self, chave: str, canal: int) -> Path:
         segura = re.sub(r"[^A-Za-z0-9._-]", "_", chave)
-        return self.pasta / f"{segura}-c{canal}-f{FORMATO_ARQUIVO}-{BLOCO_BASE}x{FATOR}{EXTENSAO}"
+        return self.pasta / f"{selo.selo()}-{segura}-c{canal}-f{FORMATO_ARQUIVO}-{BLOCO_BASE}x{FATOR}{EXTENSAO}"
 
     def abrir(self, chave: str, canal: int, n_amostras: int, dtype: np.dtype) -> Piramide | None:
         """A pirâmide do cache, se existir e bater com o sinal (número de amostras e tipo); senão, ``None``. Um

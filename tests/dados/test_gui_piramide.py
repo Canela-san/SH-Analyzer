@@ -8,6 +8,7 @@ import time
 import numpy as np
 import pytest
 from sh_analyzer_gui.dados import cache as cache_mod
+from sh_analyzer_gui.dados import selo
 from sh_analyzer_gui.dados.cache import CacheDePiramides, PiramideInvalida, abrir, chave_do_arquivo, gravar
 from sh_analyzer_gui.dados.piramide import BLOCO_BASE, FATOR, MIN_BLOCOS, Cancelado, construir
 
@@ -284,7 +285,7 @@ def test_chave_do_arquivo(tmp_path):
     assert chave_do_arquivo(copia) != sem_crc  # sem CRC, o caminho conta
     os.utime(arquivo, ns=(10**18, 10**18))
     assert chave_do_arquivo(arquivo) != sem_crc  # mudou o arquivo, muda a chave
-    assert CacheDePiramides(tmp_path).caminho("a/b:c", 2).name.startswith("a_b_c-c2-")
+    assert CacheDePiramides(tmp_path).caminho("a/b:c", 2).name.startswith(f"{selo.selo()}-a_b_c-c2-")
 
 
 def test_pasta_padrao_do_sistema():

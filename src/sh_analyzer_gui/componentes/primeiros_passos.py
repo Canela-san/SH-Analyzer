@@ -38,6 +38,7 @@ from PySide6.QtWidgets import (
 from shiboken6 import isValid
 
 from ..configuracao import gravar, ler_texto
+from ..dados import selo
 from ..tema.aplicar import aparencia
 from .painel import botao_de_icone
 
@@ -63,14 +64,14 @@ def e_o_exemplo(caminho: Path) -> bool:
 
 
 def gerar_exemplo(pasta: Path) -> Path:
-    """A captura de exemplo em ``pasta/exemplos`` (gerada uma vez; a janela passa a pasta do cache, que se refaz, e
-    não a dos dados do laboratório): 2 blocos da placa simulada, a corrente no canal 0 e a tensão da tomada no
-    canal 1."""
+    """A captura de exemplo em ``pasta/exemplos`` (gerada uma vez por versão do programa; a janela passa a pasta do cache,
+    que se refaz, e não a dos dados do laboratório): 2 blocos da placa simulada, a corrente no canal 0 e a tensão da
+    tomada no canal 1."""
     from sh_placa.capturas_simuladas import Sistema, gravar_captura
 
-    caminho = Path(pasta) / "exemplos" / NOME_DO_EXEMPLO
-    if not caminho.is_file():
-        gravar_captura(
+    return selo.gerado(
+        Path(pasta) / "exemplos" / NOME_DO_EXEMPLO,
+        lambda caminho: gravar_captura(
             caminho,
             inicio=time.time() - 60,
             blocos=2,
@@ -78,8 +79,8 @@ def gerar_exemplo(pasta: Path) -> Path:
             titulo="Exemplo: a bancada do projeto",
             descricao="A rede de 60 Hz com os supraharmônicos de um inversor (16 kHz), de drivers de LED "
             "(~40 kHz) e de uma comunicação pela rede (72 kHz)",
-        )
-    return caminho
+        ),
+    )
 
 
 @dataclass
