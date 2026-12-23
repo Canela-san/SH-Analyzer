@@ -1,3 +1,17 @@
+v1.4.8 is the one with the fixes: the numbers that came out wrong, the loading screen, the caches from one version to the next and laptop screens:
+
+- **the Instrument with the right frequency:** with switching ripple on top of the signal, it showed 59.945 Hz on a 60.0055 Hz grid. The frequency now comes from all the triggers on screen together, and the RMS and the mean, from whole cycles: before, the RMS changed by up to 6 % with the time scale;
+- **power only where there is power:** the XY calculated a "power" even for a current with itself. It now opens with the voltage on one axis and the current on the other, and says why it does not calculate when one of the two is missing;
+- **the spectrum peaks at the right level:** a tone between two FFT lines was marked up to 2.5 dB below its value. The mark now uses the shape of the window and gets the level and the frequency right;
+- **the phase jump in the Metrics:** a continuous signal was accused of a jump of 10 samples. The card now shows only what can be measured;
+- **few cycles in the harmonics:** with fewer than 5 cycles on screen, the fundamental can be off by nearly 2 %, and the view now says so;
+- **the loading screen in its place:** on Pop!_OS, with COSMIC, it appeared with the active window's outline and sometimes off center. It now appears without the outline and at the center of the monitor, also when the program was closed maximized;
+- **each version rebuilds its caches:** a filtered trace, the example or a demonstration made by an old version is no longer used by the new one, which deletes the leftovers the first time it opens;
+- **updated while open:** if the system replaces the program while it is in use, the yellow button turns into "Reopen" and goes back to the same project. Before, the first figure after the swap gave an error;
+- **the figure at the click:** the sheet appears right away, at the size of the page, and the first figure is ready in about half a second. Before, the area stayed empty for up to 3.4 s;
+- **laptop screens:** at widths from 1,280 to 1,536 pixels, no panel covers another and no text is cut: the tables use the width of the text, and the buttons wrap into two rows;
+- **numbers written the same way:** the minus sign, the thousands and the decimal places are the same on every screen.
+
 v1.4.7 completes the manual: every function explained, with a picture of each, and the whole manual to print:
 
 - **the guide (F1) explains every command:** the window's 76 commands are in the guide, each in the section of its function, and a test keeps a new command from going in without an explanation;
@@ -6,7 +20,9 @@ v1.4.7 completes the manual: every function explained, with a picture of each, a
 - **the commands and the shortcuts:** one page with all of them, each with its shortcut and a link to its explanation, and the mouse gestures;
 - **problems and frequent questions:** what to do when something goes wrong, and how to report a problem;
 - **the whole manual to print:** on one page, with a cover and a table of contents, and as a PDF, to read offline;
-- **the bottom panel:** the guide said three tabs, and there are five: Measurements, Tasks, Warnings, Annotations and Console.
+- **the bottom panel:** the guide said three tabs, and there are five: Measurements, Tasks, Warnings, Annotations and Console;
+- **sharp outlines:** the yellow button of the new version, the board's button, the badges and the notices had stronger dots where the round corner meets the side, as if they were in low resolution. The outline is now smooth at any screen scale;
+- **the new version through apt:** on Ubuntu, Pop!_OS and Debian, the software updater installed v1.4.6 when v1.4.7 was already out. It now gets the new version as soon as it is released.
 
 v1.4.6 gets a web page and a new manual:
 

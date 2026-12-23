@@ -473,6 +473,13 @@ Quando acrescentar um teste: prefira `main([...])` no mesmo processo (fixture `c
 | `test_gui_tipos_de_vista.py` | o registro único dos tipos de vista (EST-03, `dados/tipos_de_vista.py`): um tipo novo registrado num lugar só aparece no menu das análises, abre a vista com a classe dele, desenha na figura pelo desenhista genérico e volta com o projeto salvo e aberto; o registro de um teste não vaza |
 | `test_gui_dependencias.py` | as bibliotecas da placa que faltam neste Python (o código-fonte sem a parte `placa`): um aviso no painel de Avisos (erro quando falta o asyncssh ou o keyring) e um toast na partida, sem importar nada; conferir de novo não repete o aviso |
 | `test_gui_visual.py` | os itens visuais da Onda 1 (VIS-03 a VIS-12): o chip do canal, a largura do painel do projeto, as listas das Figuras, o painel de baixo recolhido, a linha de informação numa linha e as barras numa linha com o "Mais" |
+| `test_contra_a_verdade.py` e `test_gui_contra_a_verdade.py` | cada número contra um sinal de resposta conhecida (GAR-01): as mesmas grandezas em cada caminho do motor e, na tela, em cada tipo de vista que mostra um número; um tipo novo sem a sua linha falha |
+| `test_gui_tela_de_notebook.py` (+ `apoio/textos_cortados.py`) | a janela em tela de notebook (GAR-02): em três larguras e nos dois idiomas, nenhum painel sobre o outro, nenhum texto cortado e nenhum número mal escrito (o hífen no lugar do menos, o ponto decimal em português) |
+| `test_gui_acabamento.py` | os consertos do acabamento (DEF-06 a DEF-12): o ícone do botão desligado, o vão até o texto, os separadores da barra, as tabelas com a largura do texto e os eixos alinhados da Transferência |
+| `test_selo_dos_caches.py` e `test_gui_faxina.py` | o selo do programa nos caches (`dados/selo.py`, CAC-01): nada do que outra versão gravou é usado, cada pasta de cache está no registro único, e a primeira abertura de cada versão apaga o que as de antes deixaram |
+| `test_gui_programa_trocado.py` | o programa trocado no disco com ele aberto (CAC-02): percebido ao voltar para a janela, com o convite para reabrir no mesmo projeto |
+| `test_gui_pagina_na_hora.py` | a folha em branco no clique, no tamanho da página, e o Matplotlib preparado em partes com o programa parado (`servicos/ociosidade.py`, `dados/desenho/aquecimento.py`; FIG-08) |
+| `test_gui_tela_no_x11.py` | a tela de carregamento num servidor X11 de verdade (o Xvfb): no centro do monitor, também com a janela maximizada (GAR-03). Pulado sem o Xvfb: roda na CI |
 | `test_gui_numeros.py` e `test_gui_componentes.py` | os números com prefixo do SI (ler e escrever, sem Qt) e os componentes da galeria: botão, campo com unidade, seletor segmentado, chip de traço, cartão de medida e toast |
 | `test_gui_janela.py` | a janela do Estúdio (F1.1), com a configuração numa pasta temporária (a fixture `config_limpa`): cada região no lugar, o título dos painéis sem cobrir o conteúdo, só a Análise habilitada, Ctrl+B/I/J recolhendo os painéis, o layout salvo ao fechar e restaurado (um inválido ou de outra versão cai no padrão), desfazer e refazer seguindo a pilha, o tema e as fontes gravados, a barra compacta numa janela estreita, o chip da placa e os contadores das abas |
 | `test_gui_receita.py` | a receita do traço (`dados/receita.py`), sem Qt: os padrões, a mudança imutável (só dos campos editáveis; a fonte e o canal não), cada campo inválido recusado com a mensagem, a conversão afim que junta a calibração do canal ao ganho e ao offset, e a próxima cor livre da paleta |
@@ -582,6 +589,7 @@ scripts/ci.sh complexidade    # a catraca: as funções acima de 10 (o C901) nã
 scripts/ci.sh instaveis 5     # a interface 5 vezes com os testes em quarentena: a taxa de falha de cada teste
 scripts/ci.sh auditoria       # o pip-audit sobre as versões travadas no uv.lock (as vulnerabilidades conhecidas)
 scripts/ci.sh benchmarks      # os benchmarks contínuos: .benchmarks/<commit>.json (o tempo e a memória de cada caso)
+scripts/ci.sh fraco           # os gestos do aplicativo num computador fraco (um núcleo a 40 %), com um limite para cada um
 ```
 
 **Os benchmarks contínuos** (desde 05/12/2026, DES-01): `scripts/benchmarks/` tem 16 casos pequenos e
@@ -600,9 +608,14 @@ scripts/ci.sh benchmarks --codigo depois=src --codigo antes=/tmp/antes/src --sai
 python3 scripts/benchmarks/comparar.py /tmp/m.json --antes antes --depois depois
 ```
 
+**O computador fraco** (desde 23/12/2026, FLU-04): o `scripts/benchmarks/gestos.py` abre o aplicativo inteiro, sem tela, num
+núcleo só, com o processo parado 60 % do tempo, e mede quanto cada gesto prende a janela: abrir, arrastar, o zoom, trocar de
+aba e de tema, entrar em cada área e desenhar uma figura. Cada gesto tem um limite, perto do dobro do medido, e o job noturno
+`fraco` falha se um passa dele. São ~30 s; com `--cpu 100`, mede o computador como ele é e não reprova nada.
+
 **As fotos da interface** (desde 10/12/2026, QLD-06): o `scripts/fotografar.py tirar PASTA` abre o aplicativo sem tela
 com a captura de exemplo e fotografa cada tipo de vista, as Figuras e cada seção da Aquisição, nos temas claro, escuro e
-de alto contraste, a 1 280 e a 1 920 px, em português e em inglês (252 fotos, ~1min40). O `comparar ANTES DEPOIS` acusa
+de alto contraste, a 1 280 e a 1 920 px, em português e em inglês (300 fotos, uns 2 min). O `comparar ANTES DEPOIS` acusa
 os blocos de 16 × 16 pixels que mudaram de um jeito visível. Para ver o que uma mudança fez na tela, antes do commit:
 
 ```bash

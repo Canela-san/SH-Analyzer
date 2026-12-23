@@ -1,3 +1,17 @@
+A v1.4.8 é a dos consertos: os números que saíam errados, a tela de carregamento, os caches de uma versão para a outra e as telas de notebook:
+
+- **o Instrumento com a frequência certa:** com a ondulação do chaveamento em cima do sinal, ele mostrava 59,945 Hz numa rede de 60,0055 Hz. Agora a frequência sai de todos os disparos da tela juntos, e o RMS e a média, de ciclos inteiros: antes, o RMS mudava até 6 % com a escala de tempo;
+- **a potência só onde há potência:** o XY calculava uma "potência" até de uma corrente com ela mesma. Agora ele abre com a tensão num eixo e a corrente no outro, e diz por que não calcula quando falta uma das duas;
+- **os picos do espectro no nível certo:** um tom entre duas raias da FFT era marcado até 2,5 dB abaixo do valor dele. Agora a marca usa a forma da janela e acerta o nível e a frequência;
+- **o salto de fase das Métricas:** um sinal contínuo era acusado de ter um salto de 10 amostras. Agora o cartão só mostra o que dá para medir;
+- **poucos ciclos nos harmônicos:** com menos de 5 ciclos na tela, a fundamental pode errar perto de 2 %, e agora a vista avisa;
+- **a tela de carregamento no lugar:** no Pop!_OS, com o COSMIC, ela aparecia com o contorno de janela ativa e às vezes fora do centro. Agora aparece sem o contorno e no centro do monitor, também quando o programa foi fechado maximizado;
+- **cada versão refaz os seus caches:** um traço filtrado, o exemplo ou uma demonstração feitos por uma versão antiga não são mais usados pela nova, que apaga os restos na primeira abertura;
+- **atualizado com ele aberto:** se o sistema troca o programa durante o uso, o botão amarelo passa a "Reabrir" e volta ao mesmo projeto. Antes, a primeira figura depois da troca dava erro;
+- **a figura na hora do clique:** a folha aparece logo, no tamanho da página, e a primeira figura sai em cerca de meio segundo. Antes, a área ficava vazia por até 3,4 s;
+- **telas de notebook:** nas larguras de 1 280 a 1 536 pixels, nenhum painel cobre o outro e nenhum texto sai cortado: as tabelas usam a largura do texto, e os botões se dobram em duas linhas;
+- **os números escritos do mesmo jeito:** o sinal de menos, os milhares e as casas decimais iguais em toda tela.
+
 A v1.4.7 completa o manual: todas as funções explicadas, com a foto de cada uma, e o manual inteiro para imprimir:
 
 - **o guia (F1) explica todos os comandos:** os 76 comandos da janela estão no guia, cada um na seção da sua função, e um teste não deixa entrar um comando novo sem explicação;

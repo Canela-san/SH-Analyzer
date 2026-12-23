@@ -454,7 +454,9 @@ Um tom que varre 30 kHz em 2 s é seguido com menos de 60 Hz de erro em bins de 
 **Para abrir:** com uma vista de tempo à frente, **Abrir os harmônicos da vista** (Ctrl+Shift+H), no menu **Análises** do canto das abas ou na paleta (Ctrl+K).
 
 Os harmônicos da fundamental (a FFT sincronizada da IEC 61000-4-7): de cada ordem, a amplitude, a porcentagem da
-fundamental e a fase, e o THD; os cursores leem a ordem.
+fundamental e a fase, e o THD; os cursores leem a ordem. A norma usa 200 ms (12 ciclos em 60 Hz). Com menos de 5 ciclos no
+trecho, a frequência da fundamental pode errar perto de 2 %, e os harmônicos vão junto: a vista avisa, e basta mostrar mais
+tempo no gráfico.
 
 ## O XY e a potência {#xy}
 

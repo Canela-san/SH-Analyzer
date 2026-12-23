@@ -1,6 +1,7 @@
 # SH-Analyzer: o plano da v1.5 (23/12/2026)
 
-Uma proposta, à espera do dono do projeto. Nada daqui foi implementado.
+**O andamento:** a onda 1, a dos consertos, saiu na v1.4.8 (a seção 2.5 diz o que mudou no caminho). As outras quatro são uma
+proposta, à espera do dono do projeto.
 
 A varredura foi feita sobre a v1.4.7 (commit `636886e`), usando o aplicativo sem tela: cada vista e cada área
 fotografada, os números conferidos contra um sinal de resposta conhecida, 4 453 cliques, teclas e ações ao acaso, e o
@@ -16,12 +17,12 @@ dele valem aqui também: medir antes e depois, testar, um commit por passo, cust
 **O estado.** A base é sólida: nenhuma das 4 453 ações ao acaso derrubou o programa, e a Análise anda a ~7 ms por quadro
 até no computador fraco. O que falta está em quatro lugares:
 
-1. **Há 23 defeitos confirmados** (seção 2). Os que mais importam:
+1. **Havia 23 defeitos confirmados** (seção 2), todos consertados na v1.4.8. Os que mais importavam:
    - três vistas mostram **números errados**: a frequência do Instrumento, o salto de fase das Métricas e a potência do XY;
    - abrir a aba Anotações faz o painel de baixo **cobrir o inspetor** em telas de notebook;
    - os **caches não sabem de que versão são**, e atualizar com o programa aberto o quebra.
-2. **A tela de carregamento** ainda tem o contorno porque o COSMIC define uma variável que desliga o conserto anterior.
-   A causa está provada, e o conserto é pequeno.
+2. **A tela de carregamento** tinha o contorno porque o COSMIC define uma variável que desligava o conserto anterior
+   (consertado na v1.4.8; os desenhos novos são da onda 2).
 3. **Os gráficos** não ajudam a mão: o cursor não gruda em nada, e a cor é a única aparência de um traço.
 4. **As Figuras** são um formulário em volta de uma imagem. Cada edição redesenha a página inteira (0,36 s aqui, 0,71 s no
    computador fraco), e não há formas, alinhamento, camadas nem página de tamanho livre.
@@ -69,6 +70,9 @@ placa ligada. A causa do teste instável (DEF-21) também não foi achada ainda.
 
 Todos foram reproduzidos, menos onde a tabela diz o contrário. **P**, **M** e **G** são o tamanho do conserto.
 
+**Todos os desta seção saíram na v1.4.8** (a onda 1, 23/12/2026), cada um com um teste que falhava antes. O que mudou em
+relação ao planejado, e o que apareceu no caminho, está na seção 2.5.
+
 ### 2.1 Números errados
 
 | Item | O que acontece | A causa | O conserto |
@@ -111,6 +115,30 @@ Todos foram reproduzidos, menos onde a tabela diz o contrário. **P**, **M** e *
 | **DEF-21** · P | `test_manter_exportada_grava_de_novo_a_cada_mudanca` falhou em 1 de 5 rodadas em 21/12 | Achar a corrida; quarentena só com o motivo |
 | **DEF-22** · P | As fotos da regressão visual das Figuras saem com a página vazia: elas não protegem essa tela | Esperar o sinal `desenhada`, e fotografar também cada aba e um elemento escolhido |
 | **DEF-23** · P | O teste do contorno da tela de carregamento apaga a variável que causa o contorno, e por isso passava | Testar com o ambiente de cada sistema (GAR-03) |
+
+### 2.5 O que a onda 1 achou e mudou
+
+Quatro defeitos a mais, achados pelos próprios testes da onda e já consertados:
+
+| Item | O que acontecia | O conserto |
+|---|---|---|
+| **DEF-24** | O RMS e a média do Instrumento eram da janela da tela: com um pedaço de ciclo, erravam até 6 % (a 2 ms por divisão) | São de ciclos inteiros; com menos de um ciclo na tela, a célula diz "(janela)" |
+| **DEF-25** | O pico do espectro que cai entre duas raias da FFT era marcado até 2,5 dB abaixo do valor dele | A forma da janela dá o nível e a frequência exatos (`espectro.refinar_pico_de_um_tom`) |
+| **DEF-26** | Com menos de 5 ciclos no trecho, os harmônicos erram a f₁ em até 1,8 %, sem avisar | A conta avisa, e a vista mostra o aviso |
+| **DEF-27** | O aviso do XY e da Transferência sumia ao sair da vista e voltar | O aviso fica até a conta mudar |
+
+O que saiu diferente do planejado:
+
+- **DEF-02:** o tamanho dos pedaços não mudou, porque eles seguem as trocas de buffer da placa. O vazamento do ciclo
+  partido sai com uma janela de Kaiser em cada pedaço.
+- **CAC-01:** em vez de um número por cache, com um teste que o cobra, cada cache leva o **selo do programa**
+  (`dados/selo.py`). Qualquer versão nova refaz os seus, inclusive as pirâmides, e não há o que esquecer. As miniaturas
+  ficam, porque só se refazem ao salvar o projeto.
+- **FIG-08:** o selo faria cada versão varrer de novo as fontes do sistema na primeira figura (4,4 s aqui). O pacote leva
+  a lista de fontes do Matplotlib já pronta.
+- **DEF-21:** a corrida era do aplicativo, e não do teste: ligar "Manter exportada" gravava o arquivo duas vezes.
+- **TEL-01:** sem o XWayland, o lugar do cartão continua sendo escolha do compositor. O cartão dentro da janela principal
+  não foi feito: aqui, no COSMIC, o XWayland está ligado, e é por ele que o cartão vai para o centro.
 
 ---
 
@@ -447,7 +475,7 @@ O que teria pego estes defeitos antes de você.
 
 | Onda | Itens | Versão | Critério para sair |
 |---|---|---|---|
-| **1. Os consertos** | DEF-01 a DEF-04, DEF-06 a DEF-23, TEL-01, CAC-01, CAC-02, FIG-08 (com o DEF-05), GAR-01 a GAR-03, FLU-04 | v1.4.8 | Cada defeito com um teste que falhava antes; o dono confere a tela de carregamento no COSMIC |
+| **1. Os consertos** (feita) | DEF-01 a DEF-04, DEF-06 a DEF-23, TEL-01, CAC-01, CAC-02, FIG-08 (com o DEF-05), GAR-01 a GAR-03, FLU-04 | v1.4.8 | Cada defeito com um teste que falhava antes; o dono confere a tela de carregamento no COSMIC |
 | **2. Os gráficos** | IMA-01 a IMA-04, ANG-01, CUR-01, TRA-01 a TRA-03, GRA-01, TEL-02 | v1.4.9 | Um ciclo medido com o ímã erra menos de 1 mHz no exemplo; nenhum quadro acima de 16 ms |
 | **3. O estúdio** | FIG-01 a FIG-07, ANG-02 | v1.5.0 | O banner da imagem montado do zero só com o mouse; mover a 60 quadros por segundo |
 | **4. O acervo** | FIG-09 a FIG-12, TRA-04, GRA-04 | v1.5.1 | Seis modelos prontos; as tabelas acompanham a captura |
@@ -460,12 +488,14 @@ testes de cada passo.
 
 ## 11. As metas
 
+"Hoje" é a v1.4.7. As quatro da onda 1 foram alcançadas na v1.4.8.
+
 | Medida | Hoje | Alvo | Onda |
 |---|---|---|---|
-| Erro da frequência no Instrumento, no exemplo | 61 mHz | < 1 mHz | 1 |
-| Painel sobre painel a 1 280 px | 301 px | 0 | 1 |
-| Resultado antigo usado depois de atualizar | possível | impossível (teste) | 1 |
-| Página vazia ao abrir a primeira figura | 0,8 a 3,4 s | 0 | 1 |
+| Erro da frequência no Instrumento, no exemplo | 61 mHz | < 1 mHz | 1 ✓ |
+| Painel sobre painel a 1 280 px | 301 px | 0 | 1 ✓ |
+| Resultado antigo usado depois de atualizar | possível | impossível (teste) | 1 ✓ |
+| Página vazia ao abrir a primeira figura | 0,8 a 3,4 s | 0 | 1 ✓ |
 | Frequência de um ciclo medida com os cursores | ±0,34 Hz, a olho | ±0,001 Hz | 2 |
 | Opções de aparência de um traço | 1 | 8 | 2 |
 | Mover um objeto da figura | 0,36 s | < 16 ms | 3 |

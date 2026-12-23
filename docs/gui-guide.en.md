@@ -428,7 +428,9 @@ less than 250 Hz.
 ## The harmonics {#harmonicos}
 
 The harmonics of the fundamental (the synchronized FFT of IEC 61000-4-7): for each order, the amplitude, the
-percentage of the fundamental and the phase, and the THD; the cursors read the order.
+percentage of the fundamental and the phase, and the THD; the cursors read the order. The standard uses 200 ms (12 cycles
+at 60 Hz). With fewer than 5 cycles in the stretch, the fundamental frequency can be off by nearly 2 %, and the harmonics go
+with it: the view says so, and showing more time in the graph is enough.
 
 ## XY and power {#xy}
 
