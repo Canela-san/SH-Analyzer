@@ -5,6 +5,9 @@ empacotamento, a documentação e a interface aberta sem tela. O objetivo é lev
 referência para doutores e pesquisadores de engenharia elétrica, alunos e engenheiros de bancada: correto, rápido,
 bonito, moderno e minimalista, com animações discretas, sem gambiarra e **sem gastar dinheiro**.
 
+**A continuação (23/12/2026):** o [plano da v1.5](plan-v1.5.md), com a varredura da v1.4.7, os defeitos achados e as ondas
+seguintes. Aqui fica o que ainda espera a placa, a bancada, as normas ou o dono.
+
 Este documento é o **roteiro único** daqui em diante. Os planos antigos (`gui-plan.md`, `gui-melhorias.md`,
 `gui-plano-v1.1.md`, `improvement-proposals.md`) viram histórico: o que eles deixaram aberto foi conferido no código e
 está no inventário da seção 9, apontando para o item novo.
@@ -1298,6 +1301,7 @@ arquivo ou uma função fora desses laços fica abaixo do ruído da medida. As r
   - O console expõe o `projeto`, a `vista_ativa` e a `api`.
   - "Gravar as ações": a pilha de comandos vira um script Python sobre a `supraharmonicos.api`.
 - **Pronto quando.** Um script gravado, rodado fora do aplicativo, refaz o mesmo número (teste).
+- **Feito em 11/12/2026** (`27285b7`, v1.4.3), com o EST-07: desligado por padrão (D7).
 
 **CIE-10 — A interoperabilidade** · P2/P3 · M
 - **Como.**
