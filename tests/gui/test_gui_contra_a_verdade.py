@@ -75,7 +75,8 @@ def test_o_que_cada_vista_escreve(janela, tmp_path, qtbot):
     sinais = [v + rng.normal(0, 1e-3, n), i / 2 + rng.normal(0, 1e-3, n)]  # a sonda da corrente dá 2 A por volt
     arquivo = escrever_bin(tmp_path / "rede.bin", sinais, versao=9, extensao={"ganhos": [1.0, 2.0]})
     (fonte,) = janela.controle.abrir_capturas([arquivo])
-    janela.area.plotar_canal(fonte, 0), janela.area.plotar_canal(fonte, 1)
+    janela.area.plotar_canal(fonte, 0)
+    janela.area.plotar_canal(fonte, 1)
     errados = []
     for tipo, (nome, coluna, certos) in NA_TELA.items():
         janela.acoes[tipo].trigger()

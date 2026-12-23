@@ -80,7 +80,8 @@ def test_o_xy_abre_com_a_tensao_na_horizontal_e_a_corrente_na_vertical(janela, t
     i, v = 4.0 * np.sin(2 * np.pi * 60 * t - math.radians(30)), 9.0 * np.sin(2 * np.pi * 60 * t)
     arquivo = escrever_bin(tmp_path / "iv.bin", [i, v], versao=9, grandezas=(1, 0))
     (fonte,) = janela.controle.abrir_capturas([arquivo])
-    janela.area.plotar_canal(fonte, 0), janela.area.plotar_canal(fonte, 1)
+    janela.area.plotar_canal(fonte, 0)
+    janela.area.plotar_canal(fonte, 1)
     widget = abrir(janela, qtbot, "xy")
     assert (widget.seletor.currentIndex(), widget.seletor_y.currentIndex()) == (1, 0)
     certa = widget.resultado.potencia

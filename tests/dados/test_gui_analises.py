@@ -139,7 +139,7 @@ def test_a_potencia_so_de_uma_tensao_e_uma_corrente():
     certa = an.xy(v, i, FS, unidades=("V", "A")).potencia
     assert certa.p == pytest.approx(180 * 3 / 2 * math.cos(math.radians(30)), rel=1e-4)
     trocada = an.xy(i, v, FS, unidades=("A", "V"))  # a corrente no eixo horizontal: a conta troca os dois
-    assert trocada.potencia == certa and np.array_equal(trocada.x, i)
+    assert trocada.x is not None and trocada.potencia == certa and np.array_equal(trocada.x, i)
     for unidades in (("A", "A"), ("V", "V"), ("V/s", "A")):
         r = an.xy(v, i, FS, unidades=unidades)
         assert r.potencia is None and r.x is not None

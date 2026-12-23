@@ -68,9 +68,10 @@ def _harmonicos(t, _outro):
 
 
 def _potencia(t, outro):
-    canais = [x.captura.canal(x.numero) for x in (t, outro)]
-    quais = {"unidades": tuple(c.unidade for c in canais), "grandezas": tuple(c.grandeza for c in canais)}
-    p = an.xy(an.valores_do_trecho(t), an.valores_do_trecho(outro), canais[0].taxa_hz, **quais).potencia
+    a, b = (x.captura.canal(x.numero) for x in (t, outro))
+    unidades, grandezas = (a.unidade, b.unidade), (a.grandeza, b.grandeza)
+    valores = an.valores_do_trecho(t), an.valores_do_trecho(outro)
+    p = an.xy(*valores, a.taxa_hz, unidades=unidades, grandezas=grandezas).potencia
     return {"potencia_ativa": p.p, "defasagem": p.fi1_graus}
 
 

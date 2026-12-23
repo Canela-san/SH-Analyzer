@@ -144,7 +144,10 @@ def medir(pasta: Path) -> dict[str, float]:
     janela.area.plotar_canal(fonte, 0)
     janela.area.plotar_canal(fonte, 1)
     sossegar()
+    from sh_analyzer_gui.areas.analise.vista_tempo import VistaDeTempo
+
     tempo, na_tela = janela.vista_ativa(), janela.area.abas.currentWidget()
+    assert tempo is not None and isinstance(na_tela, VistaDeTempo)
     na_tela.mostrar_tempo(1, 1.05)
     sossegar()
     medidas["arrastar"] = p95(lambda k: na_tela.mostrar_tempo(1 + k * 1e-3, 1.05 + k * 1e-3))
@@ -168,8 +171,10 @@ def medir(pasta: Path) -> dict[str, float]:
     ate(lambda: folha.imagem is not None)
     medidas["figura"] = 1e3 * (time.perf_counter() - antes)
     sossegar()
+    aberta = figuras.figura
+    assert aberta is not None
     pagina, antes = folha.imagem, time.perf_counter()
-    figuras._mudar(figuras.figura.com(altura_mm=80.0), "a altura", False)
+    figuras._mudar(aberta.com(altura_mm=80.0), "a altura", False)
     ate(lambda: folha.imagem is not pagina)
     medidas["mudar_figura"] = 1e3 * (time.perf_counter() - antes)
     janela.mostrar_area(AREA_ANALISE)

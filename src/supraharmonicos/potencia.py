@@ -143,7 +143,7 @@ def tensao_e_corrente(
     if papeis == (True, False):
         return y, x, unidades[0]
     nomes = [
-        {True: "uma corrente", False: "uma tensão"}.get(p, f"em {u or '—'}")
+        f"em {u or '—'}" if p is None else "uma corrente" if p else "uma tensão"
         for p, u in zip(papeis, unidades, strict=True)
     ]
     raise ErroSHAN(

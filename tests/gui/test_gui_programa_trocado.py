@@ -62,11 +62,10 @@ def test_a_troca_do_executavel_e_percebida(programa, tmp_path):
     assert not selo.trocado()
 
 
-def test_ao_voltar_para_a_janela_ela_oferece_reabrir(janela, programa, qtbot, monkeypatch):
+def test_ao_voltar_para_a_janela_ela_oferece_reabrir(janela, programa, qapp, qtbot, monkeypatch):
     from PySide6.QtCore import Qt
-    from PySide6.QtGui import QGuiApplication
 
-    ativa = QGuiApplication.instance().applicationStateChanged
+    ativa = qapp.applicationStateChanged
     ativa.emit(Qt.ApplicationState.ApplicationActive)
     qtbot.wait(120)
     assert not janela.barra.botao_atualizacao.isVisible()

@@ -267,7 +267,7 @@ class VistaDeXY(_ComSegundoTraco):
     def _extras(self, tempo, tracos, traco, inicio, fim):
         """O segundo traço e as unidades dos dois: a potência sai da tensão e da corrente, em qualquer eixo."""
         chave, extra = super()._extras(tempo, tracos, traco, inicio, fim)
-        if not isinstance(extra, tuple):
+        if not isinstance(extra, tuple) or chave is None or self._traco_y is None:
             return chave, extra
         canal = self.projeto.fonte(traco.receita.fonte).canal(traco.receita.canal)
         outro = self._traco_y.receita

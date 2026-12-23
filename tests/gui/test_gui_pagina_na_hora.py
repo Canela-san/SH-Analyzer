@@ -4,6 +4,7 @@ numa área vazia, sem dizer que estava desenhando (v1.4.7). Sem tela."""
 
 import subprocess
 import sys
+from typing import cast
 
 import numpy as np
 import pytest
@@ -111,5 +112,5 @@ def test_o_desenho_garante_o_aquecimento(monkeypatch):
     from sh_analyzer_gui.dados import figura as fig
 
     f = fig.nova("f", "F", id_do_painel="a")
-    d.desenhar(f, {}, object(), dpi=50, exato=False)
+    d.desenhar(f, {}, cast(d.DadosDaFigura, object()), dpi=50, exato=False)
     assert chamadas

@@ -161,24 +161,30 @@ def test_a_faxina_tira_so_o_que_outra_versao_deixou(tmp_path, versao):
     ) == sorted(fica)
 
 
+def _registrar(texto, instalacao):
+    novo = selo.registrar(texto, instalacao)
+    assert novo is not None  # None: a mesma versão de novo
+    return novo
+
+
 def test_cada_instalacao_guarda_o_seu_selo(tmp_path, versao):
     """A do pacote e a das fontes dividem o cache: abrir uma não apaga o que a outra calculou. A que saiu do disco sai da
     conta."""
     pacote, fontes = tmp_path / "sh-analyzer-gui", tmp_path / "src"
     pacote.write_bytes(b"x")
     fontes.mkdir()
-    texto, usados = selo.registrar("", pacote)
+    texto, usados = _registrar("", pacote)
     assert usados == {selo.selo()}
     a = selo.selo()
     b = versao("b")
-    texto, usados = selo.registrar(texto, fontes)
+    texto, usados = _registrar(texto, fontes)
     assert usados == {a, b}
     assert selo.registrar(texto, fontes) is None  # a mesma versão de novo: nada a fazer
     c = versao("c")
-    texto, usados = selo.registrar(texto, pacote)
+    texto, usados = _registrar(texto, pacote)
     assert usados == {b, c}
     fontes.rmdir()
     d = versao("d")
-    texto, usados = selo.registrar(texto, pacote)
+    texto, usados = _registrar(texto, pacote)
     assert usados == {d} and list(json.loads(texto)) == [str(pacote)]
-    assert selo.registrar("não é json", pacote)[1] == {d}
+    assert _registrar("não é json", pacote)[1] == {d}

@@ -162,10 +162,11 @@ reportOptionalSubscript = false
 reportPossiblyUnboundVariable = false
 reportUnusedVariable = false
 
-# Os benchmarks: o rodar.py e os casos.py importam-se pelo nome, da própria pasta.
+# Os benchmarks: o rodar.py e os casos.py importam-se pelo nome, da própria pasta; o gestos.py usa o fotografar.py e o
+# receita.py.
 [[tool.pyright.executionEnvironments]]
 root = "scripts/benchmarks"
-extraPaths = ["src", "scripts/benchmarks"]
+extraPaths = ["src", "scripts/benchmarks", "scripts", "empacotamento"]
 
 [[tool.pyright.executionEnvironments]]
 root = "."

@@ -193,6 +193,17 @@ def _ouvir_o_sistema(janela, app: QApplication) -> AbrirPeloSistema:
     return filtro
 
 
+def _em_segundo_plano(janela: JanelaPrincipal, *, com_o_scipy: bool) -> None:
+    """O que se faz com a janela já aberta: o SciPy (``com_o_scipy``: sem a tela de carregamento, que já o traz), a limpeza
+    dos caches de outra versão e o Matplotlib, em partes, com o programa parado."""
+    if com_o_scipy:
+        # A primeira medida o importaria (~1,5 s, com o GIL preso, travando a tela aos pedaços): importado agora, enquanto
+        # a janela recém-aberta está parada.
+        janela.tarefas.iniciar("Aquecer", lambda _progresso, _cancelado: aquecer(), mostrar=False)
+    faxina.na_partida(janela.tarefas)
+    janela.preparar_as_figuras()
+
+
 def main(argv: list[str] | None = None, *, carregamento=None) -> int:
     """Abre a interface e devolve o código de saída do laço de eventos. Com ``carregamento`` (a tela de carregamento
     que o ``inicio`` lançou), a janela só aparece pronta: as áreas montadas e o SciPy importado antes dela, e a tela
@@ -229,13 +240,8 @@ def main(argv: list[str] | None = None, *, carregamento=None) -> int:
         QTimer.singleShot(0, lambda: janela.controle.abrir(opcoes.arquivo))
     else:
         QTimer.singleShot(0, janela.controle.na_partida)
-    if not opcoes.sair_ao_abrir and carregamento is None:
-        # A primeira medida importaria o SciPy (~1,5 s, com o GIL preso, travando a tela aos pedaços): importado
-        # agora, em segundo plano, enquanto a janela recém-aberta está parada.
-        janela.tarefas.iniciar("Aquecer", lambda _progresso, _cancelado: aquecer(), mostrar=False)
     if not opcoes.sair_ao_abrir:
-        faxina.na_partida(janela.tarefas)
-        janela.preparar_as_figuras()
+        _em_segundo_plano(janela, com_o_scipy=carregamento is None)
     codigo = app.exec()
     log.info("o aplicativo fechou (código %d); o log está em %s", codigo, registro.caminho)
     if redefinir.pedido() is not None:
