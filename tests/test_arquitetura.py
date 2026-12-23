@@ -554,3 +554,17 @@ def test_nenhuma_conta_em_float32():
                 ):
                     achados.append(f"{onde}:{no.lineno}")
     assert not achados, f"contas em float32: {achados}"
+
+
+def test_nada_usa_o_imagemath_do_pillow():
+    """A exceção da auditoria (o ``EXCECOES_DA_AUDITORIA`` do ``scripts/ci.sh``: a CVE-2026-137940 do Pillow) só vale porque
+    ninguém aqui o usa. Tirada a exceção, tire este teste."""
+    raiz = PACOTE.parents[1]
+    assert "GHSA-rr9w-vmjp-9cg9" in (raiz / "scripts" / "ci.sh").read_text(encoding="utf-8")
+    usam = [
+        str(arquivo.relative_to(raiz))
+        for pasta in ("src", "scripts", "empacotamento", "manual", "firmware")
+        for arquivo in (raiz / pasta).rglob("*.py")
+        if "ImageMath" in arquivo.read_text(encoding="utf-8")
+    ]
+    assert usam == []

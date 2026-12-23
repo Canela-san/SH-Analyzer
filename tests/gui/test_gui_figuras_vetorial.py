@@ -46,6 +46,24 @@ def test_exportar_de_novo_arrastar_e_copiar_o_pdf(janela, qtbot, tmp_path):  # n
     assert bytes(QGuiApplication.clipboard().mimeData().data("application/pdf").data()).startswith(b"%PDF")
 
 
+def test_ligar_o_manter_exportada_grava_o_arquivo_uma_vez(janela, qtbot, tmp_path):  # noqa: F811
+    """Ligar a exportação mantida contava como uma mudança da página, e o arquivo era gravado duas vezes: a segunda chegava
+    às vezes depois da mudança seguinte, com o conteúdo de antes (o teste de baixo falhou em 1 de 5 rodadas, DEF-21)."""
+    area = _figura_com_dois_tracos(janela, qtbot, tmp_path)
+    area.espera_da_mantida.setInterval(0)
+    gravacoes = []
+    area.exportada.connect(lambda *_: gravacoes.append(1))
+    with qtbot.waitSignal(area.exportada, timeout=ESPERA_MS):
+        assert area.manter_exportada(True, tmp_path / "fig.pdf")
+
+    def quieta() -> bool:
+        return not (janela.tarefas.ativas or area.espera.isActive() or area.espera_da_mantida.isActive())
+
+    qtbot.wait(area.espera.interval() + 100)
+    qtbot.waitUntil(quieta, timeout=ESPERA_MS)
+    assert len(gravacoes) == 1
+
+
 def test_manter_exportada_grava_de_novo_a_cada_mudanca(janela, qtbot, tmp_path):  # noqa: F811
     area = _figura_com_dois_tracos(janela, qtbot, tmp_path)
     area.espera_da_mantida.setInterval(0)

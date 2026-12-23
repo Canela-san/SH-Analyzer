@@ -289,15 +289,32 @@ fotos() {   # $1 = a pasta src/ (ou a scripts/, até a v1.4.2) de outra versão,
     fi
 }
 
+# As exceções da auditoria: o ID e até quando vale (vencida, a auditoria volta a falhar, e alguém olha de novo). O motivo:
+#   GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940), vista em 23/12/2026: no Pillow 13.0.0, a divisão inteira do ImageMath derruba o
+#   processo com uma imagem preparada. Nada aqui usa o ImageMath (o tests/test_arquitetura.py confere), e o 13.0.0 é o mais
+#   novo: ainda não há uma versão corrigida.
+readonly EXCECOES_DA_AUDITORIA=("GHSA-rr9w-vmjp-9cg9 2027-03-31")
+
 auditoria() {
     # As versões exatas do uv.lock (o que o instalador e a CI usam), com os hashes, sem instalar nada: o
     # --disable-pip confere só a lista, que o uv export já traz completa.
     etapa "${PIP_AUDIT}: as dependências do uv.lock contra as vulnerabilidades conhecidas"
-    local lista
+    local lista excecao id validade
+    local ignorar=()
+    for excecao in "${EXCECOES_DA_AUDITORIA[@]}"; do
+        read -r id validade <<< "$excecao"
+        if [[ $(date -u +%F) > $validade ]]; then
+            printf 'A exceção %s venceu em %s: veja se já há uma versão corrigida.\n' "$id" "$validade"
+        else
+            printf 'Fora da conta até %s: %s (o motivo está no scripts/ci.sh).\n' "$validade" "$id"
+            ignorar+=(--ignore-vuln "$id")
+        fi
+    done
     lista="$(mktemp)"
     uv export --quiet --frozen --all-extras --all-groups --no-emit-project --format requirements-txt \
         > "$lista"
-    uvx --quiet --from "$PIP_AUDIT" pip-audit --strict --progress-spinner off --disable-pip -r "$lista"
+    uvx --quiet --from "$PIP_AUDIT" pip-audit --strict --progress-spinner off --disable-pip \
+        "${ignorar[@]}" -r "$lista"
     rm -f "$lista"
 }
 

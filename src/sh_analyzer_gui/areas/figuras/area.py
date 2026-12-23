@@ -544,7 +544,9 @@ class AreaDeFiguras(QWidget):
     def _figuras_mudaram(self) -> None:
         figuras = self.projeto.figuras if self.projeto is not None else ()
         atual = self.figura
-        if atual is not None and atual != self._ultima_vista.get(atual.id):
+        ultima = self._ultima_vista.get(atual.id) if atual is not None else None
+        # Ligar ou desligar a exportação mantida não muda a página: ela seria gravada duas vezes.
+        if atual is not None and (ultima is None or replace(atual, mantida=None) != replace(ultima, mantida=None)):
             self._mudadas.add(atual.id)
         if self.figura_id not in {f.id for f in figuras}:
             self.figura_id = figuras[0].id if figuras else None
