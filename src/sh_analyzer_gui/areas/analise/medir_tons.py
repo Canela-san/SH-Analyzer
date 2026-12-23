@@ -275,4 +275,4 @@ class DialogoDosTons(AparecerEsmaecendo, QDialog):
 
 
 def _com_menos(numero: str) -> str:
-    return decimal(numero).replace("-", "−")
+    return decimal(numero)

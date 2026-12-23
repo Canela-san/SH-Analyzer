@@ -9,6 +9,7 @@ import ast
 import ctypes
 import fnmatch
 import importlib.util
+import os
 import shutil
 import struct
 import subprocess
@@ -678,3 +679,22 @@ for usar in (lambda: o.linprog([1], bounds=[(0, 1)]), lambda: s.find_peaks_cwt(n
 """
     saida = subprocess.run([sys.executable, "-c", codigo], capture_output=True, text=True, check=False)
     assert saida.returncode == 0 and saida.stdout.count("avisou") == 2, saida.stdout + saida.stderr[-800:]
+
+
+def test_a_lista_de_fontes_do_matplotlib_vai_pronta(tmp_path):
+    """Sem ela, a primeira figura de cada versão esperava o Matplotlib varrer as fontes do sistema (4,4 s, FIG-08)."""
+    pytest.importorskip("matplotlib")
+    ((arquivo, destino),) = receita.lista_de_fontes(tmp_path)
+    assert destino == "matplotlib_cache" and Path(arquivo).name.startswith("fontlist-v")
+    codigo = """
+import matplotlib
+from pathlib import Path
+from matplotlib import font_manager as fm
+dele = Path(matplotlib.get_data_path())
+assert fm.fontManager.ttflist and all(Path(f.fname).is_relative_to(dele) for f in fm.fontManager.ttflist)
+assert not fm.fontManager.afmlist  # ficam fora do pacote
+for familia in ("STIXGeneral", "DejaVu Sans"):
+    assert Path(fm.findfont(familia, fallback_to_default=False)).is_relative_to(dele)
+"""
+    ambiente = {**os.environ, "MPLCONFIGDIR": str(tmp_path)}
+    subprocess.run([sys.executable, "-c", codigo], check=True, timeout=60, env=ambiente)

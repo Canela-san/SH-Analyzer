@@ -19,7 +19,9 @@ from shiboken6 import isValid
 
 from ..areas.aquisicao.textos import resumo
 from ..componentes.acessibilidade import em_pausa, nomear_os_botoes
+from ..dados.desenho import aquecimento
 from ..modelo.objetos import Vista
+from ..servicos.ociosidade import QuandoParado
 from ..tema import movimento
 from .constantes import (
     AREA_ANALISE,
@@ -109,6 +111,25 @@ class AreasDaJanela:
             return
         QTimer.singleShot(ESPERA_PARA_MONTAR_MS, lambda: isValid(self) and self.figuras)
         QTimer.singleShot(2 * ESPERA_PARA_MONTAR_MS, lambda: isValid(self) and self.aquisicao)
+
+    def preparar_as_figuras(self: JanelaPrincipal) -> None:
+        """O Matplotlib importado em partes, com o programa parado (FIG-08): a primeira figura sai em ~0,1 s, e não em mais de
+        um segundo. Nada disto roda com ``SH_ANALYZER_AREAS_SO_NO_USO`` (os testes)."""
+        if os.environ.get("SH_ANALYZER_AREAS_SO_NO_USO") or aquecimento.pronto():
+            return
+
+        def parte() -> bool:
+            if aquecimento.pronto():
+                return False
+            self.tarefas.iniciar(
+                "Preparar as figuras", lambda _progresso, _cancelado: aquecimento.proxima_parte(), mostrar=False
+            )
+            return True
+
+        mouse_parado = QuandoParado(parte, parent=self)
+        parado = mouse_parado.esta_parado
+        mouse_parado.esta_parado = lambda: parado() and not self.tarefas.ativas
+        mouse_parado.comecar()
 
     def vista_ativa(self: JanelaPrincipal) -> Vista | None:
         """A vista da aba aberta: onde um canal novo é plotado."""

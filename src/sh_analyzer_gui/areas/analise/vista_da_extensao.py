@@ -230,4 +230,4 @@ class VistaDeExtensao(_ComSegundoTraco):
 
 
 def _com_seis_algarismos(valor: float) -> str:
-    return decimal(f"{valor:.6g}").replace("-", "−") if np.isfinite(valor) else "—"
+    return decimal(f"{valor:.6g}") if np.isfinite(valor) else "—"

@@ -175,9 +175,7 @@ class DialogoDeAlinhar(AparecerEsmaecendo, QDialog):
             return
         a, b, dos_cursores = trecho
         onde = self.tr("entre os cursores") if dos_cursores else self.tr("a janela visível")
-        self.trecho.setText(
-            f"{onde}: {formatar_si(a, 's', 6)} – {formatar_si(b, 's', 6)}".replace("-", "−").replace(" − ", " – ")
-        )
+        self.trecho.setText(f"{onde}: {formatar_si(a, 's', 6)} – {formatar_si(b, 's', 6)}")
 
     def _mostrar(self, alinhamento: Alinhamento | None, erro: str) -> None:
         self.alinhamento = alinhamento
@@ -186,10 +184,9 @@ class DialogoDeAlinhar(AparecerEsmaecendo, QDialog):
             self.resultado.setText(erro)
             self.aviso.setText("")
             return
-        atraso = formatar_si(alinhamento.atraso_s, "s", 6).replace("-", "−")
+        atraso = formatar_si(alinhamento.atraso_s, "s", 6)
         de, para = (
-            formatar_si(x or 0.0, "s", 6).replace("-", "−")
-            for x in (self.traco.receita.deslocamento_s, self.novo_deslocamento())
+            formatar_si(x or 0.0, "s", 6) for x in (self.traco.receita.deslocamento_s, self.novo_deslocamento())
         )
         if alinhamento.metodo == "correlacao":
             qualidade = self.tr("coeficiente de correlação {}").format(formatar_si(alinhamento.qualidade, "", 5))

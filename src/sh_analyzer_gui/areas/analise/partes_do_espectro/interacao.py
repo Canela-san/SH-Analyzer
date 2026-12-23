@@ -192,7 +192,7 @@ class InteracaoDaVistaDeEspectro:
             )
         lado = max(abs(x) for x in orcamento.em_db) if orcamento is not None else math.inf
         mais = f" ± {lado:.2f}" if lado < 100 else ""
-        return decimal(f"{valor:.2f}{mais} {self._unidade_do_nivel(r)}").replace("-", "−")
+        return decimal(f"{valor:.2f}{mais} {self._unidade_do_nivel(r)}")
 
     def _ligar_cursores(self: VistaDeEspectro, ligar: bool) -> None:
         if ligar:
@@ -237,11 +237,7 @@ class InteracaoDaVistaDeEspectro:
         for r in prontos:
             d = r.curva
             n1, n2 = d.nivel_em(c1), d.nivel_em(c2)
-            delta = (
-                formatar_si(n2 - n1, r.unidade, 5)
-                if self.opcoes.escala == "rms"
-                else decimal(f"{n2 - n1:.2f} dB").replace("-", "−")
-            )
+            delta = formatar_si(n2 - n1, r.unidade, 5) if self.opcoes.escala == "rms" else decimal(f"{n2 - n1:.2f} dB")
             textos, dicas, us = [], [], []
             niveis, motivo = r.incerteza
             for f, n in ((c1, n1), (c2, n2)):

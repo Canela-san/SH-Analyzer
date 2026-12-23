@@ -49,6 +49,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QAbstractScrollArea, QApplication, QFrame, QMenu
 
+from ..componentes.numeros import decimal
 from ..tema.aplicar import aparencia
 from ..tema.fontes import fonte_mono
 from ..tema.tokens import TAMANHOS, Tema
@@ -285,7 +286,7 @@ class TelaDeTerminal(QAbstractScrollArea):
             corte = fim_de_linha + 1 if fim_de_linha >= 0 else corte
             self.puladas += corte
             del self._fila[:corte]
-            mb = f"{self.puladas / 1e6:.1f}".replace(".", ",")
+            mb = decimal(f"{self.puladas / 1e6:.1f}")
             aviso = f"\x18\x1b[0m\r\n\x1b[7m … a saída chegou mais rápido do que a tela desenha: {mb} MB pulados aqui … \x1b[0m\r\n"
             self._fila[:0] = aviso.encode()
         if not self._interpretar.isActive():

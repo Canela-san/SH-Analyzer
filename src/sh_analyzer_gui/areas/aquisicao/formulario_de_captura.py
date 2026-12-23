@@ -44,7 +44,9 @@ from ...componentes.acessibilidade import rotular
 from ...componentes.basicos import CampoComUnidade, RolagemVertical, RotuloDeIcone, Segmentado, texto_ao_lado
 from ...componentes.numeros import (
     NumeroInvalido,
+    decimal,
     formatar_bytes,
+    formatar_campo,
     formatar_duracao,
     formatar_si,
     ler_numero,
@@ -56,8 +58,13 @@ from .pecas import fonte, repolir
 from .textos import traduzir
 
 GRANDEZAS = (("tensao", "tensão"), ("corrente", "corrente"), ("temperatura", "temperatura"))
-FAIXAS = tuple((v, f"±{v / 2:.2f} V".replace(".", ",")) for v in pd.FAIXAS_V)
-"""As faixas do ADC da placa (``sh_placa/perfil_do_adc.py``), com o texto do pico."""
+
+
+def faixas() -> tuple[tuple[float, str], ...]:
+    """As faixas do ADC da placa (``sh_placa/perfil_do_adc.py``) com o texto do pico, no separador decimal de agora."""
+    return tuple((v, decimal(f"±{v / 2:.2f} V")) for v in pd.FAIXAS_V)
+
+
 MODOS_DO_SPI = (
     ("rapido", "rápido, fase B (o padrão)"),
     ("rapido:a", "rápido, fase A"),
@@ -79,7 +86,7 @@ LARGURA = 400
 
 
 def texto_da_faixa(faixa_v: float) -> str:
-    for valor, texto in FAIXAS:
+    for valor, texto in faixas():
         if abs(valor - faixa_v) < pd.TOLERANCIA_DA_FAIXA_V:
             return texto
     return f"{faixa_v:g} V"
@@ -112,11 +119,11 @@ def texto_do_numero(valor: float) -> str:
 
 def agrupado(n: int) -> str:
     """Um inteiro com os milhares separados (1 048 576), como na ajuda do ``ler_adc``."""
-    return f"{n:,}".replace(",", "\u00a0")
+    return formatar_campo(n, "d")
 
 
 def _inteiro(texto: str) -> int:
-    texto = texto.strip().replace(" ", "").replace(" ", "")
+    texto = "".join(texto.split())  # os espaços dos milhares também
     return int(texto) if texto.isdigit() else -1
 
 
@@ -257,7 +264,7 @@ class LinhaDoCanal(QWidget):
         self.faixa.setObjectName("faixa")
         self.faixa.setAccessibleName(traduzir("Faixa do canal {}").format(numero))
         self.faixa.setToolTip(self.tr("A faixa do ADC ({})").format(pd.PERFIL_DA_PLACA.descricao))
-        for valor, texto in FAIXAS:
+        for valor, texto in faixas():
             self.faixa.addItem(texto, valor)
         self.lsb = QLabel()
         self.lsb.setObjectName("texto_mudo")

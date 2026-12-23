@@ -37,6 +37,7 @@ from PySide6.QtGui import QAction, QColor, QGuiApplication, QKeySequence, QTextO
 from PySide6.QtWidgets import QColorDialog, QInputDialog, QLineEdit, QMenu, QPlainTextEdit, QWidget
 from shiboken6 import isValid
 
+from ...componentes.numeros import decimal
 from ...configuracao import gravar, ler_texto
 from ...dados.anotacoes import (
     MARCAS,
@@ -1001,13 +1002,12 @@ class AnotacoesDaVista(QObject):
             vazio = (self.tr("Sem preenchimento"), "")
             submenu = opcoes(self.tr("Preenchimento"), "preenchimento", [vazio, *cores])
             submenu.addAction(self.tr("Outra cor…"), lambda: self._outra_cor(alvo, "preenchimento"))
-        separador = self.separador()
-        espessuras = [(f"{e:g} px".replace(".", separador), e) for e in ESPESSURAS]
+        espessuras = [(decimal(f"{e:g} px"), e) for e in ESPESSURAS]
         opcoes(self.tr("Espessura"), "espessura", espessuras)
         opcoes(self.tr("Traço"), "traco", traduzidas(TRACOS))
         opcoes(self.tr("Opacidade"), "opacidade", [(f"{round(o * 100)} %", o) for o in OPACIDADES])
         if alvo.tipo != "desenho":
-            tamanhos = [(self.tr("A do tema"), 0.0), *((f"{f:g} pt", f) for f in FONTES)]
+            tamanhos = [(self.tr("A do tema"), 0.0), *((decimal(f"{f:g} pt"), f) for f in FONTES)]
             fontes = opcoes(self.tr("Fonte"), "fonte", tamanhos)
             fontes.addSeparator()
             for campo, nome in (

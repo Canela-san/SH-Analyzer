@@ -88,6 +88,11 @@ def conferir_dados() -> str:
     assert "sh-analyzer" in Path(matplotlib.get_cachedir()).parts, (  # e não a temporária do gancho do PyInstaller
         f"o cache do Matplotlib numa pasta temporária: {matplotlib.get_cachedir()}"
     )
+    from matplotlib import font_manager
+
+    dele = Path(matplotlib.get_data_path())
+    de_fora = [f.fname for f in font_manager.fontManager.ttflist if not Path(f.fname).is_relative_to(dele)]
+    assert not de_fora, f"o Matplotlib varreu as fontes do sistema em vez de ler a lista do pacote: {de_fora[:3]}"
     return f"{len(secoes)} seções do guia, {len(sondas)} sondas, o firmware {fw.versao} ({len(fw.arquivos)} arquivos)"
 
 

@@ -34,7 +34,7 @@ INTEGRIDADES = {
 
 
 def _numero_do_evento(valor: float, casas: int = 4) -> str:
-    return decimal(f"{valor:.{casas}f}").replace("-", "−")
+    return decimal(f"{valor:.{casas}f}")
 
 
 def _numero(valor: float, unidade: str, digitos: int) -> str:

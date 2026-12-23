@@ -506,7 +506,7 @@ class VistaDePerfis(VistaBase, QWidget):
         assert isinstance(p, ps.PerfilParaVer)  # só os que abriram têm pontos
 
         def numero(x: float, formato: str) -> str:
-            return decimal(format(x, formato)).replace("-", "−")
+            return decimal(format(x, formato))
 
         partes = [
             f"{p.id}: {formatar_si(float(p.freq_hz[i]), 'Hz', 5)}",

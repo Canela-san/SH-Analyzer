@@ -35,7 +35,7 @@ from shiboken6 import isValid
 from ...componentes.basicos import Botao, Segmentado
 from ...componentes.campo_de_tempo import CampoDeTempo
 from ...componentes.fluxo import LayoutDeFluxo
-from ...componentes.numeros import formatar_bytes, formatar_si, separador_decimal
+from ...componentes.numeros import formatar_bytes, formatar_campo, formatar_si, separador_decimal
 from ...componentes.primeiros_passos import e_o_exemplo
 from ...componentes.relogio import RelogioDaCaptura, escrever_tempo
 from ...componentes.toast import Toast, desfazer
@@ -438,7 +438,7 @@ class DialogoDeRecortar(AparecerEsmaecendo, QDialog):
         p = self.plano
         for nome, antes, depois in (
             ("duracao", escrever_tempo(duracao_da(self.fonte)), escrever_tempo(p.duracao_s)),
-            ("amostras", _milhares(len(canal.amostras)), _milhares(p.quadros)),
+            ("amostras", formatar_campo(len(canal.amostras), "d"), formatar_campo(p.quadros, "d")),
             ("tamanho", formatar_bytes(p.bytes_da_origem), formatar_bytes(p.bytes)),
         ):
             self.numeros[nome][0].setText(antes)
@@ -460,10 +460,6 @@ class DialogoDeRecortar(AparecerEsmaecendo, QDialog):
         self.aviso.setProperty("nivel", nivel)
         self.aviso.style().unpolish(self.aviso)
         self.aviso.style().polish(self.aviso)
-
-
-def _milhares(n: int) -> str:
-    return f"{n:,}".replace(",", " ")
 
 
 def abrir_o_dialogo(area, vista=None, trecho: tuple[float, float] | None = None) -> DialogoDeRecortar | None:

@@ -342,7 +342,7 @@ class BarraDeAnotacao(QFrame):
         self.espessura.setToolTip(self.tr("A espessura: {}").format(decimal(escolhida)))
         self.traco.setIcon(amostra_de_linha(1.6, _ESTILOS_DO_QT[estilo["traco"]], t.texto2))
         self.opacidade.setText(f"{round(estilo['opacidade'] * 100)} %")
-        self.fonte.setText(f"{estilo['fonte']:g} pt" if estilo["fonte"] else "Aa")
+        self.fonte.setText(decimal(f"{estilo['fonte']:g} pt") if estilo["fonte"] else "Aa")
         self.ponta.setVisible(bool(tipos & {"seta"}))
         self.forma.setVisible(bool(tipos & {"marcador"}))
         self.fundo.setVisible(
@@ -375,7 +375,7 @@ class BarraDeAnotacao(QFrame):
         opcao(menu, self.tr("A do tipo"), estilo["espessura"] == 0, {"espessura": 0.0})
         for e in ESPESSURAS:
             amostra = amostra_de_linha(e, Qt.PenStyle.SolidLine, cor_do_texto)
-            opcao(menu, f"{e:g} px", estilo["espessura"] == e, {"espessura": e}, amostra)
+            opcao(menu, decimal(f"{e:g} px"), estilo["espessura"] == e, {"espessura": e}, amostra)
         menu = self.traco.menu()
         menu.clear()
         for chave, nome in TRACOS.items():
@@ -396,7 +396,7 @@ class BarraDeAnotacao(QFrame):
         menu.clear()
         opcao(menu, self.tr("A do tema"), estilo["fonte"] == 0, {"fonte": 0.0})
         for f in FONTES:
-            opcao(menu, f"{f:g} pt", estilo["fonte"] == f, {"fonte": f})
+            opcao(menu, decimal(f"{f:g} pt"), estilo["fonte"] == f, {"fonte": f})
         menu.addSeparator()
         for campo, nome in (
             ("negrito", self.tr("Negrito")),

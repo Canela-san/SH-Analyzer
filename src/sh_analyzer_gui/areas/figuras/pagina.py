@@ -24,7 +24,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Iterator
 
-from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRectF, QSize, Qt, QTimer, QVariantAnimation, Signal
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
@@ -42,10 +42,12 @@ from shiboken6 import isValid
 
 from ...componentes.arrastar_vista import vista_dos_dados
 from ...componentes.basicos import Botao, texto_ao_lado
+from ...componentes.esqueleto import VARREDURA_MS, pintar_a_forma_de_um_grafico, pintar_o_brilho
 from ...componentes.painel import EstadoVazio
 from ...configuracao import gravar, ler_texto
 from ...dados.mapa_da_pagina import LINHAS, MOVEIS, TIPOS, Elemento
 from ...dados.visao_de_cores import VISOES, simular
+from ...tema import movimento
 from ...tema.aplicar import aparencia
 from ...tema.icones import IconeDoTema
 from ...utilidades_do_qt import pai
@@ -64,6 +66,7 @@ PASSO_DO_ZOOM_DA_PAGINA = 1.2
 ALTURA_DA_REGUA = 16  # px, dentro da MARGEM
 CANTO_DO_PAINEL = 14  # px: o Shift+arrasto daqui do canto de baixo à direita estica o painel
 CHAVE_DA_REGUA = "figuras/regua"
+PAPEL, FORMA_NO_PAPEL = "#ffffff", "#e7e9ed"  # a folha em branco: o papel é branco também no tema escuro
 
 
 def pixels_por_polegada() -> float:
@@ -228,6 +231,8 @@ class _Folha(QWidget):
         self.prancheta = False  # a composição livre: o Shift+arrasto move e estica o painel
         self.vazias: list[tuple[float, float, float, float]] = []  # as células sem painel (fração da página)
         self.imagem: QImage | None = None
+        self.paineis_que_vem: list[tuple[float, float, float, float]] = []  # a folha em branco: a área dos dados deles
+        self._brilho: QVariantAnimation | None = None
         self.caixas: dict[str, tuple[float, float, float, float]] = {}  # em pixels da imagem
         self.escolhido: str | None = None
         self.elementos: list[Elemento] = []
@@ -242,7 +247,50 @@ class _Folha(QWidget):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
 
+    @property
+    def esperando(self) -> bool:
+        """Se a folha está em branco, à espera do desenho."""
+        return self._brilho is not None
+
+    def esperar(self, tamanho: QSize, paineis: list[tuple[float, float, float, float]]) -> None:
+        """A folha em branco no tamanho da página, com a forma dos painéis que vêm (``paineis``: a área dos dados de cada
+        um, ``(x, y, largura, altura)`` em fração da página), até :meth:`mostrar` (FIG-08)."""
+        self.imagem, self.caixas, self.elementos, self.elemento, self.sobre = None, {}, [], None, None
+        self._pendente, self.paineis_que_vem = None, list(paineis)
+        self.setFixedSize(tamanho)
+        if self._brilho is None:
+            self._brilho = QVariantAnimation(self)
+            self._brilho.setStartValue(0.0)
+            self._brilho.setEndValue(1.0)
+            self._brilho.setDuration(VARREDURA_MS)
+            self._brilho.setLoopCount(-1)
+            self._brilho.valueChanged.connect(lambda _v: self.update())
+            if not movimento.sem_animacao():
+                self._brilho.start()
+        self.update()
+
+    def parar_de_esperar(self) -> None:
+        """O desenho chegou (ou falhou): sem o brilho."""
+        if self._brilho is not None:
+            self._brilho.stop()
+            self._brilho.deleteLater()
+            self._brilho = None
+
+    def _pintar_a_espera(self) -> None:
+        """O papel e, no lugar de cada painel, a forma de um gráfico, com o brilho que varre."""
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        r = QRectF(self.rect())
+        p.fillRect(r, QColor(PAPEL))
+        for x, y, largura, altura in self.paineis_que_vem:
+            area = QRectF(r.width() * x, r.height() * y, r.width() * largura, r.height() * altura)
+            pintar_a_forma_de_um_grafico(p, area, QColor(FORMA_NO_PAPEL))
+        if self._brilho is not None and self._brilho.state() == QVariantAnimation.State.Running:
+            pintar_o_brilho(p, r, float(self._brilho.currentValue()), QColor("#000000"))
+        p.end()
+
     def mostrar(self, imagem: QImage, caixas: dict, elementos=(), dpi: float = 96.0) -> None:
+        self.parar_de_esperar()
         self.imagem, self.caixas, self.dpi = imagem, dict(caixas), dpi
         self.elementos = list(elementos)
         self._pendente = None
@@ -301,6 +349,8 @@ class _Folha(QWidget):
 
     def paintEvent(self, _evento) -> None:
         if self.imagem is None:
+            if self.esperando:
+                self._pintar_a_espera()
             return
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -847,7 +897,8 @@ class _Suporte(QWidget):
 
     def paintEvent(self, _evento) -> None:
         pagina, folha = self.pagina, self.pagina.folha
-        if not pagina.regua or pagina._tamanho_mm is None or folha.imagem is None or folha.width() < 10:
+        sem_folha = folha.imagem is None and not folha.esperando
+        if not pagina.regua or pagina._tamanho_mm is None or sem_folha or folha.width() < 10:
             return
         largura_mm, altura_mm = pagina._tamanho_mm
         r = QRectF(folha.geometry())
@@ -1049,6 +1100,9 @@ class PaginaDaFigura(QWidget):
         para a figura (sem ele, o aviso manda à Análise; com ele, oferece a figura nova)."""
         self.rolagem.setVisible(not vazio)
         self.vazio.setVisible(vazio)
+        if vazio:  # a página de uma figura apagada não aparece no lugar da próxima
+            self.folha.imagem, self._desenho = None, None
+            self.folha.parar_de_esperar()
         pai(self.zoom).setVisible(not vazio)
         self.com_graficos = com_graficos
         if com_graficos:
@@ -1132,6 +1186,18 @@ class PaginaDaFigura(QWidget):
             self.escala = 1.0
             gravar(CHAVE_DO_CABER, "sim" if caber else "nao")
             self.zoomMudou.emit()
+
+    def esperar(self, paineis: list[tuple[float, float, float, float]]) -> None:
+        """A folha em branco, no tamanho e no zoom da página, até o desenho chegar (FIG-08). ``paineis``: a área dos dados
+        de cada um, em fração da página."""
+        if self._tamanho_mm is None:
+            return
+        self._desenho = None
+        ppp = pixels_por_polegada() * self.fator_de_zoom()
+        self.folha.esperar(QSize(*(max(1, round(mm / 25.4 * ppp)) for mm in self._tamanho_mm)), paineis)
+        pai(self.folha).adjustSize()
+        pai(self.folha).update()
+        self.zoom.setText(self.tr("Desenhando…"))
 
     def mostrar(self, pixels, caixas: dict, dpi: float, elementos=()) -> None:
         """A página desenhada: ``pixels`` RGBA (altura × largura × 4) em ``dpi``, e o mapa dela (os elementos que o

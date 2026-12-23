@@ -61,7 +61,9 @@ def descrever_cabecalho(
     os traduz."""
     cab = captura.cabecalho
     try:
-        tamanho = f"{numero(captura.caminho.stat().st_size / 1e6, '.1f')} MB"
+        tamanho_bytes = captura.caminho.stat().st_size
+        mega = tamanho_bytes >= 1e6
+        tamanho = f"{numero(tamanho_bytes / 1e6, '.1f')} MB" if mega else f"{numero(tamanho_bytes / 1e3, '.0f')} kB"
     except OSError:  # o arquivo apagado, movido ou num pendrive tirado depois de aberto
         tamanho = "—"
     captura_secao = [("Arquivo", captura.caminho.name), ("Tamanho", tamanho)]

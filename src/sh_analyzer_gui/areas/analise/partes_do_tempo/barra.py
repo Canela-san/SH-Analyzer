@@ -179,9 +179,9 @@ class BarraDaVistaDeTempo:
         if r.unidade and (canal is None or r.unidade != canal.unidade):
             resumo.append(r.unidade)
         if r.ganho != 1:
-            resumo.append(decimal(f"×{r.ganho:g}").replace("-", "−"))
+            resumo.append(decimal(f"×{r.ganho:g}"))
         if r.deslocamento_s:
-            resumo.append(f"{formatar_si(r.deslocamento_s, 's', 3)}".replace("-", "−"))
+            resumo.append(f"{formatar_si(r.deslocamento_s, 's', 3)}")
         if not r.cadeia.vazia:
             resumo.append(r.cadeia.resumo())
             estado = self.materializacoes.estado_de(traco)
@@ -235,7 +235,7 @@ class BarraDaVistaDeTempo:
             texto = f"{formatar_si(dy, eixo.labelUnits or '', 3)}/div" if dy else ""
             if texto and texto not in partes:
                 partes.append(texto)
-        return " · ".join(partes).replace("-", "−")
+        return " · ".join(partes)
 
     def _pedir_divisoes(self: VistaDeTempo, *_) -> None:
         if isValid(self):

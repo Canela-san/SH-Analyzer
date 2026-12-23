@@ -69,7 +69,7 @@ def texto_do_limite(eixo, valor: float) -> str:
     """O número como o campo o mostra: na unidade do eixo, com 6 algarismos (no logarítmico, com o prefixo: "100k")."""
     if eixo.logMode:
         return formatar_si(valor, "", 4).replace(" ", "")
-    return decimal(f"{valor * escala_mostrada(eixo):.6g}").replace("-", "−")
+    return decimal(f"{valor * escala_mostrada(eixo):.6g}")
 
 
 def ler_limite(eixo, texto: str) -> float:

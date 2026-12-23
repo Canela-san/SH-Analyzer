@@ -55,7 +55,7 @@ from shiboken6 import isValid
 from ... import idioma
 from ...componentes import area_de_transferencia
 from ...componentes.arrastar_vista import MIME_DA_VISTA, dados_da_vista
-from ...componentes.numeros import decimal, formatar_bytes
+from ...componentes.numeros import decimal, formatar_bytes, formatar_campo
 from ...componentes.painel import EstadoVazio, TituloDoPainel
 from ...componentes.toast import Toast
 from ...configuracao import gravar, ler_texto
@@ -636,7 +636,7 @@ class AreaDeFiguras(QWidget):
         figura = self.figura
         if figura is None:
             return self.tr("Nenhuma figura")
-        tamanho = f"{figura.largura_mm:g} × {figura.altura_mm:g} mm"
+        tamanho = f"{formatar_campo(figura.largura_mm, 'g')} × {formatar_campo(figura.altura_mm, 'g')} mm"
         n = len(figura.paineis)
         partes = [figura.nome, tamanho, self.tr("{} painel").format(n) if n == 1 else self.tr("{} painéis").format(n)]
         nomes = [v.nome for v in self.projeto.vistas if v.id in figura.vistas_ligadas()]
@@ -931,6 +931,10 @@ class AreaDeFiguras(QWidget):
     # ------------------------------------------------------------------ desenhar
 
     def pedir_desenho(self) -> None:
+        if self.figura is not None and self.isVisible() and self.pagina.folha.imagem is None:
+            figura = self.figura
+            self.pagina.definir_tamanho(figura.largura_mm, figura.altura_mm, coluna_mm=figura.pagina.largura_mm)
+            self._folha_em_branco(figura)  # na hora do clique, e não depois da espera
         self.espera.start()
 
     def showEvent(self, evento) -> None:
@@ -1169,7 +1173,7 @@ class AreaDeFiguras(QWidget):
         menu.addSeparator()
         opcoes = (
             (self.tr("Cor"), "cor", [(c, c) for c in fig.OKABE_ITO]),
-            (self.tr("Espessura"), "espessura_pt", [(f"{v:g} pt".replace(".", ","), v) for v in (0.5, 0.8, 1.2, 2.0)]),
+            (self.tr("Espessura"), "espessura_pt", [(decimal(f"{v:g} pt"), v) for v in (0.5, 0.8, 1.2, 2.0)]),
             (self.tr("Tracejado"), "tracejado", [(self.tr(t), k) for k, t in fig.TRACEJADOS.items()]),
             (self.tr("Marcador"), "marcador", [(self.tr(t), k) for k, t in fig.MARCADORES.items()]),
         )
@@ -1665,6 +1669,7 @@ class AreaDeFiguras(QWidget):
         self._pendente = False
         vistas, colhidos = self._colher(figura)
         self.pagina.definir_tamanho(figura.largura_mm, figura.altura_mm, coluna_mm=figura.pagina.largura_mm)
+        self._folha_em_branco(figura)
         dpi = self.pagina.dpi_do_desenho()
         self._geracao += 1
         geracao = self._geracao
@@ -1701,6 +1706,12 @@ class AreaDeFiguras(QWidget):
             ao_terminar=lambda t: self._desenhou(t, geracao, dpi, meia),
         )
 
+    def _folha_em_branco(self, figura: Figura) -> None:
+        """Sem nenhuma página à vista, a folha em branco, já no tamanho dela (FIG-08). Trocar de figura mantém a de antes até a
+        nova chegar: com o Matplotlib aquecido são ~50 ms, e a folha piscaria."""
+        if self.pagina.folha.imagem is None:
+            self.pagina.esperar([fig.caixa_do_painel(figura, p) for p in figura.paineis])
+
     def _desenhou(self, tarefa, geracao: int, dpi: float, meia: bool = False) -> None:
         if not isValid(self):
             return
@@ -1714,6 +1725,9 @@ class AreaDeFiguras(QWidget):
             self.espera.start()  # a segunda passada, no dpi da tela
         if tarefa.estado == "concluida":
             self._guardada = tarefa.resultado[-1]  # a página do último desenho, para o próximo retoque
+        if tarefa.estado == "falhou" and self.pagina.folha.esperando:  # o motivo está nas Tarefas e no log
+            self.pagina.folha.parar_de_esperar()
+            self.pagina.zoom.setText(self.tr("A figura não foi desenhada"))
         if geracao != self._geracao or tarefa.estado != "concluida":
             return
         self._mostrar_o_desenho(tarefa.resultado, dpi)

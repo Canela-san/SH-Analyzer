@@ -249,7 +249,7 @@ def test_calibrar_por_dois_pontos(janela, tracos):
     escolher_unidade(d.seletor, "bar")
     for campo, texto in zip(d.entradas + d.valores, ["0,5", "4,5", "0", "10"]):
         editar(campo, texto)
-    assert d.resultado.text() == "Ganho 2,5 bar/V · offset -1,25 bar" and d.aplicar.isEnabled()
+    assert d.resultado.text() == "Ganho 2,5 bar/V · offset −1,25 bar" and d.aplicar.isEnabled()
     contagem = pilha.count()
     d.aplicar.click()
     r = a.receita
@@ -258,9 +258,9 @@ def test_calibrar_por_dois_pontos(janela, tracos):
     assert t.dialogo_dois_pontos is None and t.ganho.text() == "2,5 bar/V"
 
     d = t.calibrar_por_dois_pontos()  # abre com a escala nova, em bar
-    assert [c.text() for c in d.valores] == ["-1,25 bar", "1,25 bar"]
+    assert [c.text() for c in d.valores] == ["−1,25 bar", "1,25 bar"]
     escolher_unidade(d.seletor, "kPa")  # os valores convertidos
-    assert [c.text() for c in d.valores] == ["-125 kPa", "125 kPa"]
+    assert [c.text() for c in d.valores] == ["−125 kPa", "125 kPa"]
     editar(d.entradas[1], "0")  # as entradas iguais: não aplica
     assert not d.aplicar.isEnabled() and "entradas são iguais" in d.resultado.text()
     d.accept()

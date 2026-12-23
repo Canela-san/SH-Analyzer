@@ -106,8 +106,8 @@ def test_o_bloco_automatico_ou_personalizado(secao, qtbot):
     f = s.formulario
     f.taxa.definir_valor(20_000)
     f.taxa.valorMudou.emit(20_000.0)
-    assert f.texto_do_bloco.text() == "5\u00a0000 amostras · 0,25 s por bloco"
-    assert not f.amostras_por_bloco.isVisible() and "5\u00a0000 amostras" in f.blocos.toolTip()
+    assert f.texto_do_bloco.text() == "5000 amostras · 0,25 s por bloco"
+    assert not f.amostras_por_bloco.isVisible() and "5000 amostras" in f.blocos.toolTip()
     f.modo_do_bloco.escolher(1)
     assert f.amostras_por_bloco.isVisible() and f.amostras_por_bloco.text() == "5000"
     assert f.pedido.amostras_por_bloco == 5000
@@ -123,7 +123,7 @@ def test_o_bloco_automatico_ou_personalizado(secao, qtbot):
     assert f.pedido.amostras_por_bloco is None and not f.amostras_por_bloco.property("invalido")
     f.definir_pedido(PedidoDeCaptura(taxa_hz=400_000, duracao_s=60.0, amostras_por_bloco=200_000))
     assert f.modo_do_bloco.escolhida == 1 and f.amostras_por_bloco.text() == "200000"
-    assert f.texto_do_bloco.text() == "200\u00a0000 amostras · 0,5 s por bloco"
+    assert f.texto_do_bloco.text() == "200\u202f000 amostras · 0,5 s por bloco"
 
 
 def test_os_erros_ficam_no_campo_e_impedem(secao, qtbot):

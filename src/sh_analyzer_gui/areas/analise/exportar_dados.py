@@ -33,7 +33,7 @@ from PySide6.QtWidgets import (
 from supraharmonicos.api import ErroSHAN
 
 from ...componentes.basicos import Segmentado
-from ...componentes.numeros import formatar_bytes, formatar_si
+from ...componentes.numeros import formatar_bytes, formatar_campo, formatar_si
 from ...dados import exportar_dados as ed
 from ...dados import unidades
 from ...dados.cadeia import Cadeia, Filtro
@@ -175,10 +175,6 @@ def tamanho_estimado(trecho: TrechoDeDados, opcoes: OpcoesDosDados) -> int:
         return trecho.n * (18 + k * (7 if opcoes.crus else 19))
     item = trecho.colunas[0].amostras.dtype.itemsize if opcoes.crus else 8
     return trecho.n * k * item
-
-
-def _milhares(n: int) -> str:
-    return f"{n:,}".replace(",", " ")
 
 
 class EscolhaDoFiltro(QWidget):
@@ -371,7 +367,7 @@ class DialogoDeExportarDados(AparecerEsmaecendo, QDialog):
         self.resumo.setText(
             self.tr("{} coluna(s) × {} linhas, de {} a {} ({}) · ~{}").format(
                 len(trecho.colunas),
-                _milhares(trecho.n),
+                formatar_campo(trecho.n, "d"),
                 formatar_si(t0, "s", 6),
                 formatar_si(ultima, "s", 6),
                 formatar_si(trecho.n / trecho.taxa_hz, "s", 4),

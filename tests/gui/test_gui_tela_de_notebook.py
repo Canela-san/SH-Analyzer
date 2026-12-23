@@ -1,5 +1,5 @@
-"""A janela em tela de notebook (GAR-02 do docs/plan-v1.5.md): com cada aba aberta uma vez, nenhum painel fica sobre outro, e
-nenhum texto sai cortado."""
+"""A janela em tela de notebook (GAR-02 do docs/plan-v1.5.md): com cada aba aberta uma vez, nenhum painel fica sobre outro,
+nenhum texto sai cortado, e os números de todas as telas saem escritos do mesmo jeito (DEF-12)."""
 
 import pytest
 
@@ -10,8 +10,8 @@ from dialogos_falsos import DialogosFalsos  # noqa: E402
 from fotografar import Fotografo  # noqa: E402
 from PySide6.QtWidgets import QTabWidget  # noqa: E402
 from sh_analyzer_gui import idioma  # noqa: E402
-from sh_analyzer_gui.janela import AREA_ANALISE, AREA_FIGURAS  # noqa: E402
-from textos_cortados import cortados, paineis_cobertos  # noqa: E402
+from sh_analyzer_gui.janela import AREA_ANALISE  # noqa: E402
+from textos_cortados import cortados, numeros_mal_escritos, paineis_cobertos  # noqa: E402
 
 LARGURAS = (1280, 1366, 1536)
 
@@ -27,12 +27,15 @@ def fotografo(request, qapp, config_limpa, monkeypatch):
     idioma.instalar(qapp, "pt-BR")
 
 
-def test_nada_se_cobre_nem_sai_cortado(fotografo):
-    janela, ruins = fotografo.janela, []
+def test_nada_se_cobre_nem_sai_cortado_nem_mal_escrito(fotografo):
+    janela, ruins, em_portugues = fotografo.janela, [], idioma.idioma_atual() == "pt-BR"
 
     def ver(cena: str) -> None:
         fotografo.assentar(4)
-        ruins.extend(f"{cena}: {o}" for o in [*paineis_cobertos(janela.estudio), *cortados(janela)])
+        achados = [*paineis_cobertos(janela.estudio), *cortados(janela), *numeros_mal_escritos(janela, em_portugues)]
+        if cena.startswith("figuras") and janela.figuras.pagina.folha.imagem is None:
+            achados.append("a página vazia (DEF-22: a foto dela não protegia esta tela)")
+        ruins.extend(f"{cena}: {o}" for o in achados)
 
     janela.mostrar_area(AREA_ANALISE)
     janela.area.ativar_vista(fotografo.vistas["tempo"])
@@ -45,11 +48,8 @@ def test_nada_se_cobre_nem_sai_cortado(fotografo):
     janela.resize(LARGURAS[0], 800)
     janela.inspetor.mostrar("fonte", janela.projeto.fontes[0])
     ver("a captura no inspetor")
-    for cena, mostrar in fotografo.cenas():
+    for cena, mostrar in sorted(fotografo.cenas(), key=lambda c: c[0].startswith("figuras")):  # as figuras por último
         mostrar()
         ver(cena)
-    janela.mostrar_area(AREA_FIGURAS)
-    for aba in ("painel", "elemento", "exportar"):
-        janela.figuras.propriedades.abrir_aba(aba)
-        ver(f"Figuras, {aba}")
+    assert janela.figuras.pagina.folha.elemento is not None  # a última cena: um elemento escolhido
     assert not ruins, "\n".join(dict.fromkeys(ruins))

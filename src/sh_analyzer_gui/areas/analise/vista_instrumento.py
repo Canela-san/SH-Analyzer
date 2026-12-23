@@ -22,7 +22,7 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QCheckBox, QComboBox, QLabel, QSplitter, QVBoxLayout
 
 from ...componentes.basicos import CampoComUnidade, Segmentado
-from ...componentes.numeros import formatar_si
+from ...componentes.numeros import formatar_campo, formatar_medida, formatar_si, quantos
 from ...dados import espectros as esp
 from ...dados import instrumento as ins
 from ...dados.qualidade import sinal_do_trecho
@@ -247,8 +247,8 @@ class VistaDeInstrumento(VistaLigada):
             disparo = ins.sem_os_ruins(disparo, trecho_k, antes, depois, deslocamento_s=deslocamento)
         if disparo.n == 0:
             raise api.ErroSHAN(
-                f"nenhum disparo: o traço de disparo não cruza {o.nivel:g} na borda "
-                f"{o.borda} (com a histerese de {histerese:.3g}) com a janela inteira no trecho"
+                f"nenhum disparo: o traço de disparo não cruza {formatar_campo(o.nivel, 'g')} na borda "
+                f"{o.borda} (com a histerese de {formatar_campo(histerese, '.3g')}) com a janela inteira no trecho"
             )
         canais = []
         for k, (nome, cor, unidade, trecho_k, deslocamento) in enumerate(extra):
@@ -333,9 +333,9 @@ class VistaDeInstrumento(VistaLigada):
                 (
                     c.nome,
                     formatar_si(c.por_divisao, f"{u}/div", 3),
-                    formatar_si(c.ciclo.rms, u, 5) + janela,
-                    formatar_si(c.ciclo.pico_a_pico, u, 5) + janela,
-                    formatar_si(c.ciclo.valor_medio, u, 5) + janela,
+                    formatar_medida(c.ciclo.rms, u, 5) + janela,
+                    formatar_medida(c.ciclo.pico_a_pico, u, 5) + janela,
+                    formatar_medida(c.ciclo.valor_medio, u, 5) + janela,
                     str(c.ciclo.ciclos),
                 )
             )
@@ -358,9 +358,9 @@ class VistaDeInstrumento(VistaLigada):
         if r is None:
             return []
         partes = [
-            self.tr("{} disparos · {} · histerese {}").format(
-                r.disparo.n, formatar_si(r.tempo_por_divisao, "s/div", 3), _numero(r.histerese, 4)
-            )
+            quantos(r.disparo.n, self.tr("{} disparo"), self.tr("{} disparos")),
+            formatar_si(r.tempo_por_divisao, "s/div", 3),
+            self.tr("histerese {}").format(_numero(r.histerese, 4)),
         ]
         if self.opcoes.rejeitar_af:
             partes.append(self.tr("rejeitar AF em {}").format(formatar_si(ins.CORTE_DO_REJEITAR_AF_HZ, "Hz", 3)))

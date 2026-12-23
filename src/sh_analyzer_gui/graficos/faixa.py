@@ -248,7 +248,7 @@ class EixoDoTema(pg.AxisItem):
     def tickStrings(self, valores, escala, espacamento):
         if self.logMode:
             return [rotulo_logaritmico(v) for v in valores]
-        return [decimal(s).replace("-", "−") for s in super().tickStrings(valores, escala, espacamento)]
+        return [decimal(s) for s in super().tickStrings(valores, escala, espacamento)]
 
 
 class LarguraComum:

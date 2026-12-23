@@ -11,7 +11,6 @@
 from __future__ import annotations
 
 import math
-import re
 
 import pyqtgraph as pg
 import supraharmonicos.api as api
@@ -39,7 +38,13 @@ from shiboken6 import isValid
 from ...ajuda import botao_de_ajuda
 from ...componentes.basicos import CampoComUnidade, CartaoDeMedida
 from ...componentes.fluxo import LayoutDeFluxo
-from ...componentes.numeros import decimal, formatar_si
+from ...componentes.numeros import (
+    decimal_no_texto,
+    formatar_campo,
+    formatar_medida,
+    formatar_si,
+    quantos,
+)
 from ...dados import bancada as bc
 from ...graficos.faixa import EixoDoTema
 from ...graficos.grafico import Grafico
@@ -232,18 +237,24 @@ class VistaDeMetricas(VistaLigada):
         linhas = [
             (
                 self.tr("Amostras"),
-                str(m.n_amostras),
-                self.tr("a partir da amostra {} ({})").format(m.inicio, formatar_si(m.n_amostras / m.taxa_hz, "s", 4)),
+                formatar_campo(m.n_amostras, "d"),
+                self.tr("a partir da amostra {} ({})").format(
+                    m.inicio, formatar_medida(m.n_amostras / m.taxa_hz, "s", 4)
+                ),
             ),
-            (self.tr("Média (DC)"), formatar_si(b.media, unidade, 6), ""),
-            (self.tr("RMS CA"), formatar_si(b.rms_ac, unidade, 6), self.tr("{} LSB").format(_numero(b.rms_ac_lsb, 2))),
-            (self.tr("Pico a pico"), formatar_si(b.pico_a_pico, unidade, 6), ""),
+            (self.tr("Média (DC)"), formatar_medida(b.media, unidade, 6), ""),
+            (
+                self.tr("RMS CA"),
+                formatar_medida(b.rms_ac, unidade, 6),
+                self.tr("{} LSB").format(_numero(b.rms_ac_lsb, 2)),
+            ),
+            (self.tr("Pico a pico"), formatar_medida(b.pico_a_pico, unidade, 6), ""),
             (
                 "LSB",
-                formatar_si(m.lsb, unidade, 4),
-                self.tr("o fundo de escala de {} ÷ 65 536").format(formatar_si(m.fundo_de_escala, unidade, 4)),
+                formatar_medida(m.lsb, unidade, 4),
+                self.tr("o fundo de escala de {} ÷ 65 536").format(formatar_medida(m.fundo_de_escala, unidade, 4)),
             ),
-            (self.tr("Resolução da FFT"), formatar_si(e.resolucao_hz, "Hz", 4), self.tr("Kaiser β = 14, uma FFT")),
+            (self.tr("Resolução da FFT"), formatar_medida(e.resolucao_hz, "Hz", 4), self.tr("Kaiser β = 14, uma FFT")),
         ]
         dicas = {chave: self.tr(dica) for chave, _nome, dica in CARTOES}
         for chave, nome, _dica in CARTOES:
@@ -254,15 +265,17 @@ class VistaDeMetricas(VistaLigada):
             linhas.append(
                 (
                     self.tr("Maior espúrio"),
-                    formatar_si(e.freq_espurio_hz, "Hz", 6),
+                    formatar_medida(e.freq_espurio_hz, "Hz", 6),
                     self.tr("{} dB acima do piso{}").format(_numero(e.espurio_sobre_piso_db, 1), ordem),
                 )
             )
         linhas += [self._linha_do_harmonico(h) for h in e.harmonicos]
         c = m.continuidade
         if c is not None:
-            explicacao = self.tr("{} segmentos de {} amostras; a amplitude varia {} %").format(
-                c.segmentos, c.amostras_por_segmento, _numero(c.variacao_amplitude_pct, 3)
+            explicacao = self.tr("{} de {} amostras; a amplitude varia {} %").format(
+                quantos(c.segmentos, self.tr("{} segmento"), self.tr("{} segmentos")),
+                formatar_campo(c.amostras_por_segmento, "d"),
+                _numero(c.variacao_amplitude_pct, 3),
             )
             if not c.ve_uma_amostra:
                 explicacao = self.tr(
@@ -274,7 +287,9 @@ class VistaDeMetricas(VistaLigada):
                 (
                     self.tr("Salto nas trocas de buffer"),
                     _numero(m.trocas.salto_mediano_amostras, 3) + " " + self._amostras(m.trocas.salto_mediano_amostras),
-                    self.tr("a mediana em {} trocas").format(m.trocas.trocas),
+                    self.tr("a mediana em {}").format(
+                        quantos(m.trocas.trocas, self.tr("{} troca"), self.tr("{} trocas"))
+                    ),
                 )
             )
         for nome, d in (
@@ -285,9 +300,10 @@ class VistaDeMetricas(VistaLigada):
                 linhas.append(
                     (
                         nome,
-                        formatar_si(d.mediana_ns * 1e-9, "s", 3),
-                        self.tr("o maior {} em {} posições").format(
-                            formatar_si(d.maior_ns * 1e-9, "s", 3), len(d.eventos_ns)
+                        formatar_medida(d.mediana_ns * 1e-9, "s", 3),
+                        self.tr("o maior {} em {}").format(
+                            formatar_medida(d.maior_ns * 1e-9, "s", 3),
+                            quantos(len(d.eventos_ns), self.tr("{} posição"), self.tr("{} posições")),
                         ),
                     )
                 )
@@ -295,7 +311,7 @@ class VistaDeMetricas(VistaLigada):
             linhas.append(
                 (
                     self.tr("Ruído onde o tom é plano"),
-                    formatar_si(m.jitter.ruido_plano, unidade, 4),
+                    formatar_medida(m.jitter.ruido_plano, unidade, 4),
                     self.tr("o do ADC, sem o do jitter ({} LSB)").format(
                         _numero(m.jitter.ruido_plano / m.lsb, 2) if m.lsb > 0 else "—"
                     ),
@@ -312,7 +328,7 @@ class VistaDeMetricas(VistaLigada):
             return []
         partes = [
             self.tr("{} amostras ({}) · as contas do medir_captura").format(
-                m.n_amostras, formatar_si(m.n_amostras / m.taxa_hz, "s", 4)
+                formatar_campo(m.n_amostras, "d"), formatar_si(m.n_amostras / m.taxa_hz, "s", 4)
             )
         ]
         if not m.espectro.tem_tom:
@@ -503,8 +519,3 @@ class DialogoDeAliasing(AparecerEsmaecendo, QDialog):
                 )
             )
         self.resumo.setText("\n".join(partes))
-
-
-def decimal_no_texto(texto: str) -> str:
-    """O diagnóstico do motor (com números "12.34 kHz") com o separador decimal das configurações."""
-    return re.sub(r"\d+\.\d+", lambda m: decimal(m.group(0)), texto)

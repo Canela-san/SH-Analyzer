@@ -69,7 +69,7 @@ def texto_da_diferenca(segundos: float) -> str:
     """ "+1,14 s", "−0,02 s" (o sinal de menos tipográfico, como no B1); de um minuto em diante, o tempo legível:
     "−2 dias e 5 h"."""
     if abs(segundos) < 60:
-        return decimal(f"{segundos:+.2f}").replace("-", "−") + " s"
+        return decimal(f"{segundos:+.2f}") + " s"
     return ("+" if segundos > 0 else "−") + tempo_do_desvio(segundos)
 
 

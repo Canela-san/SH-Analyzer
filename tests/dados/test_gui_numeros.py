@@ -1,9 +1,21 @@
 """Ler e escrever números com prefixo do SI (``sh_analyzer_gui.componentes.numeros``). Sem Qt."""
 
 import math
+import re
+from pathlib import Path
 
 import pytest
-from sh_analyzer_gui.componentes.numeros import NumeroInvalido, formatar_si, ler_numero
+import sh_analyzer_gui
+from sh_analyzer_gui.componentes.numeros import (
+    NumeroInvalido,
+    decimal,
+    decimal_no_texto,
+    formatar_campo,
+    formatar_com_incerteza,
+    formatar_si,
+    ler_numero,
+    quantos,
+)
 
 
 @pytest.mark.parametrize(
@@ -74,14 +86,14 @@ def test_ler_numero_invalido(texto, unidade):
         (0.0012, "V", "1,2 mV"),
         (59.998, "Hz", "60 Hz"),
         (0, "A", "0 A"),
-        (-4.7e-6, "F", "-4,7 µF"),
+        (-4.7e-6, "F", "−4,7 µF"),
         (1e7, "Hz", "10 MHz"),
         (999.96, "V", "1 kV"),
         (1500, "", "1,5 k"),
         (3.0, "", "3"),
         (123456, "S/s", "123,5 kS/s"),
         (23.456, "°C", "23,46 °C"),
-        (-40, "°F", "-40 °F"),
+        (-40, "°F", "−40 °F"),
         (0.0123, "%", "0,0123 %"),
         (101325, "Pa", "101,3 kPa"),
         (2.5e-3, "g", "2,5 mg"),
@@ -136,7 +148,7 @@ def test_formatar_duracao(segundos, texto):
         (8192, "d", "8192", "8192"),  # menos de 5 algarismos: junto
         (5.2431, ".3f", "5,243", "5.243"),
         (399998.72, ".2f", "399\u202f998,72", "399\u202f998.72"),  # as casas fixas também agrupam
-        (-12345.5, ".1f", "-12\u202f345,5", "-12\u202f345.5"),
+        (-12345.5, ".1f", "−12\u202f345,5", "−12\u202f345.5"),
         (9999.5, ".1f", "9999,5", "9999.5"),
         (19.357, "g", "19,357", "19.357"),
     ],
@@ -164,3 +176,53 @@ def test_formatar_data_hora_na_hora_local_com_o_fuso():
     india = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
     assert formatar_data_hora("2026-11-28T21:10:25", india) == "29/11/2026 02:40:25 (UTC+05:30)"  # sem fuso: UTC
     assert formatar_data_hora("data inválida (cabeçalho corrompido)") == "data inválida (cabeçalho corrompido)"
+
+
+# ------------------------------------------------------------------ a escrita igual em toda tela (DEF-12)
+
+
+def test_o_sinal_de_menos_e_nunca_um_zero_negativo():
+    """ "-172,83 nV" com um hífen e "-0 ± 17 mA" (v1.4.7): cada tela escrevia o sinal do seu jeito."""
+    assert formatar_si(-172.83e-9, "V", 5) == "−172,83 nV"
+    assert formatar_com_incerteza(-0.0003, 0.017, "A") == "0 ± 17 mA"
+    assert formatar_com_incerteza(-0.0213, 0.017, "A") == "−21 ± 17 mA"
+    assert formatar_campo(-0.0004, ".2f") == "0,00" and formatar_campo(-1.5, ".2f") == "−1,50"
+    assert formatar_campo(-12_345, "d") == "−12\u202f345"
+    assert decimal("-2.50 dB") == "−2,50 dB" and decimal("1.5e-08") == "1,5e-08"
+    assert decimal("-0.00 dB") == "0,00 dB" and decimal("-0.05") == "−0,05"
+    assert ler_numero("−21,5 mV", "V") == pytest.approx(-0.0215)  # o que se escreve se lê de volta
+
+
+def test_os_numeros_dentro_de_um_texto():
+    assert decimal_no_texto("canal 0: de -0.3825 a +0.3822 V no pino") == "canal 0: de −0,3825 a +0,3822 V no pino"
+    assert decimal_no_texto("kernel 5.10.168-ti-r71, 192.168.7.2") == "kernel 5.10.168-ti-r71, 192.168.7.2"
+
+
+def test_os_algarismos_de_uma_coluna_ficam_todos():
+    """Numa tabela, "2,1 A" ao lado de "2,1001 A" parecia uma medida pior."""
+    assert formatar_si(2.1, "A", 5) == "2,1 A"
+    assert formatar_si(2.1, "A", 5, completo=True) == "2,1000 A"
+    assert formatar_si(0.0, "A", 5, completo=True) == "0 A"
+    assert formatar_si(23.4, "°C", 4, completo=True) == "23,40 °C"
+
+
+def test_o_singular_e_o_milhar():
+    assert quantos(1, "{} agregado", "{} agregados") == "1 agregado"
+    assert quantos(0, "{} agregado", "{} agregados") == "0 agregados"
+    assert quantos(1_048_536, "{} amostra", "{} amostras") == "1\u202f048\u202f536 amostras"
+
+
+def test_nenhuma_tela_escreve_um_numero_por_conta_propria():
+    """O sinal, o separador decimal e os milhares saem de ``componentes/numeros.py``: escrito à mão, um texto ficava com a
+    vírgula num aplicativo em inglês, ou com o hífen."""
+    raiz = Path(sh_analyzer_gui.__file__).parent
+    padrao = re.compile(r'replace\("[-.]", ?"[−,]"\)|:,(\.\d+f)?\}.*replace\(","')
+    achados = [
+        f"{arquivo.relative_to(raiz)}:{n}"
+        for pasta in ("areas", "componentes", "graficos", "partes_da_janela")
+        for arquivo in (raiz / pasta).rglob("*.py")
+        if arquivo.name != "numeros.py"
+        for n, linha in enumerate(arquivo.read_text(encoding="utf-8").splitlines(), start=1)
+        if padrao.search(linha)
+    ]
+    assert achados == []

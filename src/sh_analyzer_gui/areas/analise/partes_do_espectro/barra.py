@@ -446,7 +446,7 @@ class BarraDaVistaDeEspectro:
                 formatar_si(e.resolucao_hz, "Hz", 3),
                 formatar_si(e.parametros.nw * e.resolucao_hz, "Hz", 3),
                 e.n_segmentos,
-                decimal(f"{baixo:.2f}").replace("-", "−"),
+                decimal(f"{baixo:.2f}"),
                 decimal(f"{alto:.2f}"),
             )
         ]
@@ -465,7 +465,7 @@ class BarraDaVistaDeEspectro:
                         idioma.t(e.rotulo_janela),
                         formatar_si(e.resolucao_hz, "Hz", 3),
                         e.n_segmentos,
-                        decimal(f"{baixo:.2f}").replace("-", "−"),
+                        decimal(f"{baixo:.2f}"),
                         decimal(f"{alto:.2f}"),
                     )
                 )

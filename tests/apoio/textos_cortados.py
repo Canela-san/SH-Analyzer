@@ -1,9 +1,13 @@
-"""Acha na janela os textos cortados e os painéis um sobre o outro (GAR-02 do docs/plan-v1.5.md)."""
+"""Acha na janela os textos cortados, os painéis um sobre o outro (GAR-02 do docs/plan-v1.5.md) e os números escritos fora do
+padrão (DEF-12)."""
 
 from __future__ import annotations
 
+import re
+
 from PySide6.QtCore import QRect, Qt
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QCheckBox,
     QDockWidget,
     QLabel,
@@ -18,6 +22,8 @@ from PySide6.QtWidgets import (
 
 SE_AJUSTAM = {"campo_paleta", "botao_projeto"}
 """Os botões que trocam o próprio texto conforme a largura."""
+COMANDOS = {"texto_mono", "ajuda_da_opcao"}
+"""Onde a tela mostra um comando do terminal, com os números como ele os espera."""
 FOLGA = 2
 
 
@@ -102,4 +108,43 @@ def paineis_cobertos(janela: QMainWindow) -> list[str]:
                 comum = a.geometry() & b.geometry()
                 if comum.width() > 0 and comum.height() > 0:
                     achados.append(f"{a.objectName()} sobre {b.objectName()}: {comum.width()} px")
+    return achados
+
+
+_HIFEN_DE_MENOS = re.compile(r"(?:^|[\s(±·→:])-\d")
+_ZERO_NEGATIVO = re.compile(r"[-−]0(?:[.,]0+)?(?![.,\d])")
+_SINGULAR = re.compile(r"(?:^|[^\d.,])1 (?!s\b|ms\b)[a-zà-ú]{3,}s\b")
+_SEM_MILHAR = re.compile(r"(?<!ler_adc )(?<![\w.,-])\d{6,}(?![\w.,-])")
+_COM_PONTO = re.compile(r"(?<![\w.])\d+\.\d+(?![\w.]*\.\d)(?!\d)(?=\s*[a-zA-Zµ°%Ω×]|$)")
+
+
+def _textos(raiz: QWidget):
+    for w in raiz.findChildren(QWidget):
+        if not w.isVisible() or w.visibleRegion().isEmpty() or w.objectName() in COMANDOS:
+            continue
+        if isinstance(w, (QLabel, QPushButton, QToolButton, QCheckBox, QRadioButton)):
+            yield re.sub(r"<[^>]*>", " ", w.text()), _nome(w)
+        elif isinstance(w, QAbstractItemView) and w.model() is not None:
+            modelo, raiz_do_modelo = w.model(), w.rootIndex()
+            # O columnCount de um modelo de lista é privado no Qt.
+            colunas = [w.modelColumn()] if isinstance(w, QListView) else range(modelo.columnCount(raiz_do_modelo))
+            for linha in range(min(modelo.rowCount(raiz_do_modelo), 60)):
+                for c in colunas:
+                    yield str(modelo.index(linha, c, raiz_do_modelo).data() or ""), _nome(w)
+
+
+def numeros_mal_escritos(raiz: QWidget, com_virgula: bool = True) -> list[str]:
+    """Os textos à vista com um hífen no lugar do menos, um zero negativo, um plural de 1, um número de seis algarismos sem
+    os milhares ou (``com_virgula``) um ponto decimal."""
+    achados = []
+    for texto, onde in _textos(raiz):
+        for padrao, o_que in (
+            (_HIFEN_DE_MENOS, "o hífen no lugar do menos"),
+            (_ZERO_NEGATIVO, "o zero negativo"),
+            (_SINGULAR, "o plural de 1"),
+            (_SEM_MILHAR, "sem os milhares"),
+            *(((_COM_PONTO, "o ponto decimal"),) if com_virgula else ()),
+        ):
+            if m := padrao.search(texto):
+                achados.append(f"{o_que}: {texto[max(0, m.start() - 20) : m.end() + 20]!r} ({onde})")
     return achados

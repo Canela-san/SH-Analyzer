@@ -62,33 +62,35 @@ class Esqueleto(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         r = QRectF(self.rect())
         p.fillRect(r, QColor(t.afundada))  # o fundo da área dos dados
-        bloco = QColor(t.borda)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(bloco)
         margem = 16.0
-        area = r.adjusted(margem + 40, margem, -margem, -margem - 24)
-        if area.width() > 40 and area.height() > 40:
-            # O eixo do x e o do y, e três faixas no lugar das curvas.
-            p.drawRoundedRect(QRectF(area.left(), area.bottom() + 8, area.width(), 8), 4, 4)
-            p.drawRoundedRect(QRectF(margem, area.top(), 24, area.height()), 4, 4)
-            for k, (altura, largura) in enumerate(((0.55, 0.9), (0.3, 0.75), (0.7, 0.6))):
-                y = area.top() + area.height() * (0.2 + 0.25 * k)
-                p.drawRoundedRect(
-                    QRectF(area.left(), y, area.width() * largura, area.height() * 0.06 + 2 * altura), 4, 4
-                )
-        if self._varredura is None:
-            return
-        largura = r.width() * LARGURA_DO_BRILHO
-        x = -largura + (r.width() + largura) * self.fase
-        brilho = QLinearGradient(QPointF(x, 0), QPointF(x + largura, 0))
-        claro = QColor(t.texto)
-        claro.setAlphaF(0.0)
-        brilho.setColorAt(0.0, claro)
-        claro.setAlphaF(0.06)
-        brilho.setColorAt(0.5, claro)
-        claro.setAlphaF(0.0)
-        brilho.setColorAt(1.0, claro)
-        p.fillRect(QRectF(x, 0, largura, r.height()), brilho)
+        pintar_a_forma_de_um_grafico(p, r.adjusted(margem + 40, margem, -margem, -margem - 24), QColor(t.borda))
+        if self._varredura is not None:
+            pintar_o_brilho(p, r, self.fase, QColor(t.texto))
+
+
+def pintar_a_forma_de_um_grafico(p: QPainter, area: QRectF, cor: QColor) -> None:
+    """A forma de um gráfico vazio na ``area`` dos dados: o eixo do x embaixo dela e o do y à esquerda, e três faixas no lugar
+    das curvas."""
+    if area.width() <= 40 or area.height() <= 40:
+        return
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(cor)
+    p.drawRoundedRect(QRectF(area.left(), area.bottom() + 8, area.width(), 8), 4, 4)
+    p.drawRoundedRect(QRectF(max(area.left() - 40, 2.0), area.top(), min(24.0, area.left() - 10), area.height()), 4, 4)
+    for k, (altura, largura) in enumerate(((0.55, 0.9), (0.3, 0.75), (0.7, 0.6))):
+        y = area.top() + area.height() * (0.2 + 0.25 * k)
+        p.drawRoundedRect(QRectF(area.left(), y, area.width() * largura, area.height() * 0.06 + 2 * altura), 4, 4)
+
+
+def pintar_o_brilho(p: QPainter, r: QRectF, fase: float, cor: QColor) -> None:
+    """A faixa que varre ``r`` da esquerda para a direita (``fase``: de 0 a 1)."""
+    largura = r.width() * LARGURA_DO_BRILHO
+    x = -largura + (r.width() + largura) * fase
+    brilho = QLinearGradient(QPointF(x, 0), QPointF(x + largura, 0))
+    for onde, opacidade in ((0.0, 0.0), (0.5, 0.06), (1.0, 0.0)):
+        cor.setAlphaF(opacidade)
+        brilho.setColorAt(onde, cor)
+    p.fillRect(QRectF(x, 0, largura, r.height()), brilho)
 
 
 class EsqueletoAdiado(QObject):

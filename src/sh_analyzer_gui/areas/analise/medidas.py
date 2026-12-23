@@ -33,7 +33,7 @@ from supraharmonicos.api import FUNDAMENTAL_NAO_CALCULADA, SEM_CICLOS, SEM_FUNDA
 
 from ... import idioma, preferencias
 from ...componentes.basicos import Botao
-from ...componentes.numeros import decimal, formatar_com_incerteza, formatar_si
+from ...componentes.numeros import decimal, formatar_com_incerteza, formatar_medida, formatar_si
 from ...componentes.painel import EstadoVazio
 from ...componentes.tabela_que_cabe import TabelaQueCabe
 from ...dados.incerteza import DADOS_DE_FORA, NIVEL_DE_DENSIDADE, OUTRA_GRANDEZA, SEM_A_FAIXA
@@ -360,13 +360,13 @@ class TabelaDeMedidas(QStackedWidget):
                 x = m.medidas
                 u = m.unidade
                 valores += [
-                    formatar_si(x.media, u, 4),
-                    formatar_si(x.rms, u, 4),
-                    formatar_si(x.pico, u, 4),
-                    formatar_si(x.pico_a_pico, u, 4),
-                    formatar_si(x.f1_hz, "Hz", 6) if x.f1_hz is not None else "—",
+                    formatar_medida(x.media, u, 4),
+                    formatar_medida(x.rms, u, 4),
+                    formatar_medida(x.pico, u, 4),
+                    formatar_medida(x.pico_a_pico, u, 4),
+                    formatar_medida(x.f1_hz, "Hz", 6) if x.f1_hz is not None else "—",
                 ]
-            valores.append(formatar_si(m.delta_y, m.unidade, 4) if m.delta_y is not None else "—")
+            valores.append(formatar_medida(m.delta_y, m.unidade, 4) if m.delta_y is not None else "—")
             orcamentos = [m.incertezas.orcamentos.get(g) for g in GRANDEZAS]
             unidades = [m.unidade] * 4 + ["Hz", m.unidade]
             if com_o_mais_ou_menos:

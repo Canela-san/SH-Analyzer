@@ -34,7 +34,7 @@ from PySide6.QtWidgets import (
 
 from ... import idioma
 from ...componentes.basicos import Botao
-from ...componentes.numeros import formatar_duracao, formatar_si, separador_decimal
+from ...componentes.numeros import formatar_duracao, formatar_si, quantos, separador_decimal
 from ...dados import lote
 from ...graficos.faixa import EixoDoTema
 from ...graficos.grafico import Grafico
@@ -245,7 +245,12 @@ class DialogoDoLote(AparecerEsmaecendo, QDialog):
         self._desenhar()
         capturas = len({linha.caminho for linha in self.linhas})
         erros = sum(1 for linha in self.linhas if linha.erro)
-        texto = self.tr("{} capturas, {} linhas").format(capturas, len(self.linhas))
+        texto = ", ".join(
+            (
+                quantos(capturas, self.tr("{} captura"), self.tr("{} capturas")),
+                quantos(len(self.linhas), self.tr("{} linha"), self.tr("{} linhas")),
+            )
+        )
         if erros:
             texto += self.tr(" · {} com erro (passe o mouse na linha)").format(erros)
         self.estado.setText(texto)

@@ -235,6 +235,7 @@ def main(argv: list[str] | None = None, *, carregamento=None) -> int:
         janela.tarefas.iniciar("Aquecer", lambda _progresso, _cancelado: aquecer(), mostrar=False)
     if not opcoes.sair_ao_abrir:
         faxina.na_partida(janela.tarefas)
+        janela.preparar_as_figuras()
     codigo = app.exec()
     log.info("o aplicativo fechou (código %d); o log está em %s", codigo, registro.caminho)
     if redefinir.pedido() is not None:

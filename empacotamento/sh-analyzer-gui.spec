@@ -42,6 +42,7 @@ datas += [(str(p), "sh_analyzer_gui/recursos") for p in sorted((FONTES / "sh_ana
 datas += [(str(RAIZ / "docs" / guia), "ajuda") for guia in ("gui-guide.md", "gui-guide.en.md")]  # caminho_do_guia
 datas += [(str(p), "sondas") for p in sorted((RAIZ / "scripts" / "sondas").glob("*.json"))]  # supraharmonicos.sonda
 datas += receita.preparar_firmware(OBRA / "firmware")                          # sh_placa.atualizacao e .agente
+datas += receita.lista_de_fontes(OBRA / "matplotlib_cache")                    # entrada.py: o cache do Matplotlib
 datas += [(str(RAIZ / "empacotamento" / "AVISOS.txt"), "."), (str(RAIZ / "LICENSE"), "."),
           *((str(p), "licencas") for p in sorted((RAIZ / "empacotamento" / "licencas").glob("*.txt")))]
 for distribuicao in ["sh-analyzer", *receita.distribuicoes()]:          # a do projeto: o --versao

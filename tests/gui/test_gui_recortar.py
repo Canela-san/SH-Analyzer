@@ -89,7 +89,7 @@ def test_recortar_pelos_cursores_e_desfazer(janela, qtbot, tmp_path):
     assert dialogo is not None and dialogo.isVisible()
     assert (dialogo.de.valor, dialogo.ate.valor) == (pytest.approx(0.10), pytest.approx(0.35))
     assert [c.text() for c in dialogo.numeros["duracao"]] == ["500 ms", "250 ms"]
-    assert dialogo.numeros["amostras"][1].text() == "50 000"
+    assert dialogo.numeros["amostras"][1].text() == "50\u202f000"
     assert "o afundamento" in dialogo.aviso.text() and "aqui" not in dialogo.aviso.text()
     assert not dialogo.lixeira.isChecked() and dialogo.arquivo.text() == "rede 0.1-0.35 s.bin"
 

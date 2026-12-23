@@ -18,7 +18,7 @@ from PySide6.QtWidgets import QDialog, QDialogButtonBox, QGridLayout, QLabel, QL
 from supraharmonicos.api import ErroSHAN, ParametrosSemCabecalho
 
 from ...componentes.basicos import CampoComUnidade
-from ...componentes.numeros import NumeroInvalido, formatar_duracao, formatar_si, ler_numero
+from ...componentes.numeros import NumeroInvalido, formatar_campo, formatar_duracao, formatar_si, ler_numero
 from ...tema.movimento import AparecerEsmaecendo
 
 
@@ -140,7 +140,7 @@ class DialogoSemCabecalho(AparecerEsmaecendo, QDialog):
         if self.n_amostras:
             n = self.n_amostras // len(p.canais)
             partes += [
-                self.tr("{} amostras por canal").format(f"{n:,}".replace(",", "\u202f")),
+                self.tr("{} amostras por canal").format(formatar_campo(n, "d")),
                 self.tr("{} de captura").format(formatar_duracao(n / por_canal)),
             ]
         self.resumo.setText(" · ".join(partes))

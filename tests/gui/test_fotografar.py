@@ -95,7 +95,9 @@ def test_fotografa_a_interface_sem_tela_e_sem_tocar_no_que_e_do_usuario(tmp_path
         == 0
     )
     fotos = sorted(p.stem for p in (tmp_path / "fotos").iterdir())
-    assert fotos == [f"{c}-1280-contraste-en" for c in ("analise-tempo", "aquisicao-capturar", "figuras")]
+    das_figuras = ("figuras", "figuras-elemento", "figuras-escolhido", "figuras-exportar", "figuras-painel")
+    cenas = ("analise-tempo", "aquisicao-capturar", *das_figuras)
+    assert fotos == sorted(f"{c}-1280-contraste-en" for c in cenas)
     for nome in fotos:
         pixels = f.ler_foto(tmp_path / "fotos" / f"{nome}.png")
         assert pixels.shape == (800, 1280, 3) and len(np.unique(pixels[::7, ::7].reshape(-1, 3), axis=0)) > 20, nome

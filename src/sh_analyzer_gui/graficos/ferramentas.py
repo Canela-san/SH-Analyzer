@@ -32,7 +32,7 @@ from PySide6.QtGui import QAction, QActionGroup, QColor, QKeySequence
 from PySide6.QtWidgets import QMenu, QWidget
 from shiboken6 import isValid
 
-from ..componentes.numeros import formatar_si
+from ..componentes.numeros import decimal, formatar_si
 from ..graficos.escalas import CaixaComEscalas
 from ..tema.aplicar import aparencia
 from ..tema.icones import IconeDoTema
@@ -196,7 +196,7 @@ def leitura_da_imagem(item: pg.ImageItem, x: float, y: float, eixo_x, eixo_y) ->
         x,
         y,
         f"{texto_no_eixo(eixo_x, x)}  {texto_no_eixo(eixo_y, y)}  →  "
-        f"{formatar_si(valor, unidade) if unidade not in ('dB',) else f'{valor:.1f} dB'}",
+        f"{formatar_si(valor, unidade) if unidade != 'dB' else decimal(f'{valor:.1f} dB')}",
     )
 
 

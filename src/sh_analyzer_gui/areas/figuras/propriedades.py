@@ -37,7 +37,7 @@ from PySide6.QtWidgets import (
 from ... import idioma
 from ...areas.figuras.secoes import SecaoDaFigura
 from ...componentes.basicos import Botao, RolagemVertical, Segmentado
-from ...componentes.numeros import separador_decimal
+from ...componentes.numeros import formatar_campo
 from ...dados import figura as fig
 from ...dados.desenho_da_figura import EixosDoPainel
 from ...dados.figura import Figura, FiguraInvalida, Painel
@@ -413,7 +413,7 @@ class PropriedadesDaFigura(QTabWidget):
         try:
             self.nome.setText(figura.nome)
             self.modelo.setCurrentIndex(self.modelo.findData(figura.modelo))
-            self.largura.setText(f"{figura.largura_mm:g} mm".replace(".", separador_decimal()))
+            self.largura.setText(f"{formatar_campo(figura.largura_mm, 'g')} mm")
             self.altura.setRange(fig.ALTURA_MINIMA_MM, figura.pagina.altura_maxima_mm)
             self.altura.setValue(figura.altura_mm)
             self.idioma.escolher(IDIOMAS.index(figura.idioma))

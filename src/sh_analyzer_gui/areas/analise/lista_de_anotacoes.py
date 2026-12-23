@@ -26,7 +26,7 @@ from shiboken6 import isValid
 
 from ...componentes.basicos import Botao
 from ...componentes.fluxo import LayoutDeFluxo
-from ...componentes.numeros import separador_decimal
+from ...componentes.numeros import quantos, separador_decimal
 from ...componentes.painel import EstadoVazio
 from ...dados.anotacoes import TIPOS, Anotacao, formatar
 
@@ -168,7 +168,7 @@ class ListaDeAnotacoes(QWidget):
         if n:
             ocultas = sum(a.oculta for a in anotacoes)
             self.resumo.setText(
-                self.tr("{} anotações nesta vista").format(n)
+                quantos(n, self.tr("{} anotação nesta vista"), self.tr("{} anotações nesta vista"))
                 + (self.tr(" ({} escondidas)").format(ocultas) if ocultas else "")
             )
         todas_travadas = bool(n) and all(a.travada for a in anotacoes)

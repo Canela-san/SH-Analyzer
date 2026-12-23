@@ -31,7 +31,7 @@ from ... import idioma
 from ...componentes.basicos import Botao, RolagemVertical
 from ...componentes.caderno import ListaDoCaderno
 from ...componentes.fluxo import LayoutDeFluxo
-from ...componentes.numeros import formatar_campo, formatar_data_hora
+from ...componentes.numeros import decimal_no_texto, formatar_campo, formatar_data_hora
 from ...componentes.painel import EstadoVazio
 from ...componentes.toast import Toast
 from ...dados import caderno, tipos_de_vista
@@ -72,6 +72,17 @@ def _nome_do_campo(nome: str) -> str:
     vira "Channel 3" pelo nome sem o número."""
     m = _NUMERADO.match(nome)
     return f"{idioma.t(m.group(1))} {m.group(2)}" if m else idioma.t(nome)
+
+
+def cabecalho_na_tela(captura) -> list[tuple[str, list[tuple[str, str]]]]:
+    """As seções do cabeçalho (``api.descrever_cabecalho``), com os números dos textos que a placa gravou ("de -0.3825 a
+    +0.3822 V") no jeito da tela. O que o usuário escreveu e as versões do sistema ficam como estão."""
+    secoes = []
+    for titulo, campos in descrever_cabecalho(captura, formatar_campo, formatar_data_hora, idioma.t):
+        if titulo != "Captura":
+            campos = [(nome, valor if "kernel" in valor else decimal_no_texto(valor)) for nome, valor in campos]
+        secoes.append((titulo, list(campos)))
+    return secoes
 
 
 class InspetorDaFonte(RolagemVertical):
@@ -195,7 +206,7 @@ class InspetorDaFonte(RolagemVertical):
             copiar.addWidget(self.copiar_json)
             coluna.addLayout(copiar)
             cabecalho = fonte.captura.cabecalho
-            for titulo, linhas in descrever_cabecalho(fonte.captura, formatar_campo, formatar_data_hora, idioma.t):
+            for titulo, linhas in cabecalho_na_tela(fonte.captura):
                 if linhas:
                     secao = self._secao(titulo, linhas)
                     if titulo == "Captura" and cabecalho is not None:  # a hora é a local; o UTC fica na dica
@@ -210,7 +221,7 @@ class InspetorDaFonte(RolagemVertical):
         """O cabeçalho em texto, seção a seção, como aparece aqui ("Captura", "  Arquivo: c.bin", ...)."""
         assert self.fonte is not None
         linhas = []
-        for titulo, campos in descrever_cabecalho(self.fonte.captura, formatar_campo, formatar_data_hora, idioma.t):
+        for titulo, campos in cabecalho_na_tela(self.fonte.captura):
             if campos:
                 linhas.append(titulo)
                 linhas += [f"  {nome}: {valor}" for nome, valor in campos]

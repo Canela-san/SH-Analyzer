@@ -8,8 +8,11 @@ opcionais; a unidade, se vier, tem de ser a do campo. "m" é mili e "M", mega. U
 ``unidades.aceita_prefixos``) não leva um, nem na leitura nem na escrita ("23,46 °C").
 
 **A escrita** escolhe o prefixo que deixa a mantissa entre 1 e 1000 (o formato de engenharia), com ``digitos``
-algarismos significativos, sem zeros à direita, e o separador decimal das configurações (:func:`separador_decimal`:
-a vírgula, por padrão, ou o ponto). :func:`decimal` põe esse separador num número já escrito pelo Python.
+algarismos significativos, sem zeros à direita (com eles, ``completo``, nas colunas de uma tabela), e o separador decimal
+das configurações (:func:`separador_decimal`: a vírgula, por padrão, ou o ponto). O menos é o sinal tipográfico, e um valor
+que arredonda para zero sai sem ele. :func:`decimal` faz as três coisas num número já escrito pelo Python, e
+:func:`quantos` escreve uma contagem ("1 agregado", "1 048 536 amostras"). Uma tela nunca escreve um número por conta
+própria (DEF-12 do docs/plan-v1.5.md).
 
 Sem Qt: roda e se testa sem interface.
 """
@@ -19,6 +22,7 @@ from __future__ import annotations
 import datetime
 import math
 import re
+from functools import partial
 
 from ..dados.unidades import PREFIXO_DO_EXPOENTE, PREFIXOS_DO_SI, aceita_prefixos, expoente_de_engenharia
 
@@ -41,9 +45,30 @@ def definir_separador_decimal(separador: str) -> None:
     _separador = separador
 
 
+MENOS = "−"
+_ZERO_NEGATIVO = re.compile(r"(?<![\w.,)])-(?=0(?:\.0*)?(?![\d.]))")
+_HIFEN_DE_MENOS = re.compile(r"(?<![\w.,)])-(?=\.?\d)")
+
+
+def _com_o_sinal(texto: str) -> str:
+    """O menos tipográfico no lugar do hífen, e nenhum num zero ("-0.00"): antes de o separador decimal ser trocado."""
+    return _HIFEN_DE_MENOS.sub(MENOS, _ZERO_NEGATIVO.sub("", texto)) if "-" in texto else texto
+
+
 def decimal(texto: str) -> str:
-    """Um número já escrito pelo Python (``f"{x:.2f}"``, ``repr``) com o separador decimal das configurações."""
+    """Um número já escrito pelo Python (``f"{x:.2f}"``, ``repr``) no jeito da tela: o sinal e o separador decimal das
+    configurações."""
+    texto = _com_o_sinal(texto)
     return texto if _separador == "." else texto.replace(".", _separador)
+
+
+_NUMERO_NO_TEXTO = re.compile(r"(?<![\w.])-?\d+\.\d+(?![\d.]*\.?\d)")
+
+
+def decimal_no_texto(texto: str) -> str:
+    """Um texto do motor ou do cabeçalho de uma captura ("de -0.3825 a +0.3822 V") com os números no jeito da tela. Uma versão
+    ou um endereço ("5.10.168") ficam como estão."""
+    return _NUMERO_NO_TEXTO.sub(lambda m: decimal(m.group(0)), texto)
 
 
 ESPACO_DO_MILHAR = "\u202f"
@@ -58,12 +83,18 @@ def formatar_campo(valor: float, especificacao: str) -> str:
     É o ``numero`` que a interface passa ao ``api.descrever_cabecalho``."""
     if especificacao == "d":
         inteiro = int(valor)
-        return f"{inteiro:,d}".replace(",", ESPACO_DO_MILHAR) if abs(inteiro) >= 10_000 else str(inteiro)
+        return _com_o_sinal(f"{inteiro:,d}" if abs(inteiro) >= 10_000 else str(inteiro)).replace(",", ESPACO_DO_MILHAR)
     if especificacao.endswith("f") and abs(valor) >= 10_000:
         # As casas fixas também agrupam ("399 998,72 Hz", ao lado do "400 000 Hz" de um inteiro).
         agrupado = format(valor, "," + especificacao).replace(",", "\0")
         return decimal(agrupado).replace("\0", ESPACO_DO_MILHAR)
     return decimal(format(valor, especificacao))
+
+
+def quantos(n: int, um: str, varios: str) -> str:
+    """Uma contagem: "1 agregado", "3 agregados", "1 048 536 amostras". ``um`` e ``varios``: os dois textos, já traduzidos, com
+    um ``{}`` no lugar do número."""
+    return (um if n == 1 else varios).format(formatar_campo(n, "d"))
 
 
 class NumeroInvalido(ValueError):
@@ -89,7 +120,7 @@ def _mantissa(texto: str) -> float:
 
 def ler_numero(texto: str, unidade: str = "") -> float:
     """O valor de ``texto`` (ver o docstring do módulo). Levanta :class:`NumeroInvalido`."""
-    limpo = texto.replace(" ", "").replace(" ", "").replace(" ", "")
+    limpo = "".join(texto.split()).replace(MENOS, "-")  # o split leva também os espaços finos e os inquebráveis
     if not limpo:
         raise NumeroInvalido("vazio")
     m = _NUMERO.match(limpo)
@@ -111,18 +142,21 @@ def ler_numero(texto: str, unidade: str = "") -> float:
     return valor
 
 
-def formatar_si(valor: float, unidade: str = "", digitos: int = 4, decimal: str | None = None) -> str:
+def formatar_si(
+    valor: float, unidade: str = "", digitos: int = 4, decimal: str | None = None, *, completo: bool = False
+) -> str:
     """``valor`` com prefixo do SI e ``digitos`` algarismos significativos: ``formatar_si(2500, "Hz") == "2,5 kHz"``.
     Numa unidade que não aceita prefixo (°C, %, psi: ``unidades.aceita_prefixos``), os algarismos na unidade:
     ``formatar_si(23.456, "°C") == "23,46 °C"``. ``decimal`` (``","`` ou ``"."``) troca o separador das configurações
-    só nesta chamada."""
+    só nesta chamada. ``completo``: com os zeros à direita ("2,1000 A"), para os números de uma coluna mostrarem a mesma
+    resolução."""
     decimal = decimal or _separador
     if not math.isfinite(valor):
         return "—"
     if valor == 0:
         return f"0 {unidade}".strip()
     if unidade and not aceita_prefixos(unidade):
-        return f"{_sem_prefixo(valor, digitos, decimal)} {unidade}"
+        return f"{_sem_prefixo(valor, digitos, decimal, completo)} {unidade}"
     expoente = expoente_de_engenharia(valor)
     mantissa = valor / 10.0**expoente
     casas = max(0, digitos - 1 - int(math.floor(math.log10(abs(mantissa)))))
@@ -132,10 +166,16 @@ def formatar_si(valor: float, unidade: str = "", digitos: int = 4, decimal: str 
         mantissa = valor / 10.0**expoente
         casas = max(0, digitos - 1 - int(math.floor(math.log10(abs(mantissa)))))
         texto = f"{mantissa:.{casas}f}"
-    if "." in texto:
-        texto = texto.rstrip("0").rstrip(".")
-    texto = texto.replace(".", decimal)
+    texto = _com_o_sinal(texto if completo else _sem_os_zeros(texto)).replace(".", decimal)
     return f"{texto} {PREFIXO_DO_EXPOENTE[expoente]}{unidade}".strip()
+
+
+formatar_medida = partial(formatar_si, completo=True)
+"""O :func:`formatar_si` com todos os algarismos: o da célula de uma tabela, comparada com as de cima e de baixo."""
+
+
+def _sem_os_zeros(texto: str) -> str:
+    return texto.rstrip("0").rstrip(".") if "." in texto else texto
 
 
 def formatar_com_incerteza(valor: float, expandida: float, unidade: str = "") -> str:
@@ -149,22 +189,18 @@ def formatar_com_incerteza(valor: float, expandida: float, unidade: str = "") ->
     casas = max(0, 1 - math.floor(math.log10(u)))
     if float(f"{u:.{casas}f}") >= 10.0 ** (2 - casas):  # 0,0998 arredonda para 0,10: uma casa a menos
         casas = max(0, casas - 1)
-    texto = f"{v:.{casas}f} ± {u:.{casas}f}".replace(".", _separador)
+    texto = _com_o_sinal(f"{v:.{casas}f} ± {u:.{casas}f}").replace(".", _separador)
     return f"{texto} {PREFIXO_DO_EXPOENTE[expoente] if prefixo else ''}{unidade}".strip()
 
 
-def _sem_prefixo(valor: float, digitos: int, decimal: str) -> str:
+def _sem_prefixo(valor: float, digitos: int, decimal: str, completo: bool = False) -> str:
     """``digitos`` algarismos significativos, sem prefixo (em notação científica fora de 10⁻⁴ a 10⁹)."""
     ordem = int(math.floor(math.log10(abs(valor))))
     if not -4 <= ordem < 9:
         mantissa, expoente = f"{valor:.{max(0, digitos - 1)}e}".split("e")
-        if "." in mantissa:
-            mantissa = mantissa.rstrip("0").rstrip(".")
-        return f"{mantissa.replace('.', decimal)}e{int(expoente)}"
+        return f"{_com_o_sinal(_sem_os_zeros(mantissa)).replace('.', decimal)}e{int(expoente)}"
     texto = f"{valor:.{max(0, digitos - 1 - ordem)}f}"
-    if "." in texto:
-        texto = texto.rstrip("0").rstrip(".")
-    return texto.replace(".", decimal)
+    return _com_o_sinal(texto if completo else _sem_os_zeros(texto)).replace(".", decimal)
 
 
 UNIDADES_DE_BYTES = ("B", "KiB", "MiB", "GiB", "TiB")

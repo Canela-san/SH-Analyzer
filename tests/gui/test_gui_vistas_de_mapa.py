@@ -14,6 +14,7 @@ pytest.importorskip("pytestqt")
 from capturas_sinteticas import escrever_bin  # noqa: E402
 from dialogos_falsos import DialogosFalsos  # noqa: E402
 from sh_analyzer_gui.app import criar_aplicacao  # noqa: E402
+from sh_analyzer_gui.componentes.numeros import ler_numero  # noqa: E402
 from sh_analyzer_gui.dados import espectros as esp  # noqa: E402
 from sh_analyzer_gui.janela import JanelaPrincipal  # noqa: E402
 from sh_analyzer_gui.servicos.memoria import MemoriaDosResultados  # noqa: E402
@@ -200,7 +201,7 @@ def test_o_limite_nas_bandas_a_margem_e_o_editor(janela, qtbot, plotado, monkeyp
     qtbot.waitUntil(lambda: w.opcoes_calculadas == w.opcoes, timeout=10_000)
     assert w.opcoes.limite == curva and not w.perfil.isHidden()
     assert w.tabela.columnCount() == 7 and w.tabela.horizontalHeaderItem(6).text() == "margem do P95 (dB)"
-    assert w.tabela.item(0, 0).text() == "9,1 kHz" and float(w.tabela.item(0, 6).text().replace(",", ".")) < 0
+    assert w.tabela.item(0, 0).text() == "9,1 kHz" and ler_numero(w.tabela.item(0, 6).text()) < 0
     assert "1 de" in w.info.text() and "acima do limite" in w.info.text()
     # Um traço em ampères com um limite de tensão: sem margem, e a vista diz por quê.
     monkeypatch.setattr(w, "traco_unidade", lambda: "A")

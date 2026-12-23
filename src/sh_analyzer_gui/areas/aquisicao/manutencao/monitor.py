@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
 )
 
 from ....componentes.basicos import Botao
-from ....componentes.numeros import formatar_bytes
+from ....componentes.numeros import decimal, formatar_bytes
 from ....servicos.monitor_da_placa import AMOSTRAS_GUARDADAS, INTERVALO_DO_MONITOR_S, MonitorDaPlaca
 from ....tema.aplicar import aparencia
 from ..pecas import fonte
@@ -34,7 +34,7 @@ JANELA_S = AMOSTRAS_GUARDADAS * INTERVALO_DO_MONITOR_S
 
 
 def _numero(valor: float, casas: int) -> str:
-    return f"{valor:.{casas}f}".replace(".", ",")
+    return decimal(f"{valor:.{casas}f}")
 
 
 class GraficoDoMonitor(QWidget):

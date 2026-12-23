@@ -4,6 +4,7 @@ do agente local, que fora do pacote são o ``sys.executable``)."""
 
 import hashlib
 import os
+import shutil
 import sys
 import traceback
 from pathlib import Path
@@ -24,8 +25,8 @@ def _cache_do_matplotlib() -> None:
     pasta temporária a cada partida (feito para o pacote num arquivo só, cuja pasta muda a cada vez), e o Matplotlib
     relia todas as fontes do sistema a cada partida (+2,5 s). No pacote numa pasta, o caminho não muda; o resumo dele no
     nome separa duas instalações (uma movida acha o cache vazio, e não os caminhos da outra), e o selo do programa, duas
-    versões (``dados/selo.py``: a faxina apaga a pasta das de antes). Sem a pasta (um disco que recusa), fica a
-    temporária."""
+    versões (``dados/selo.py``: a faxina apaga a pasta das de antes). A lista das fontes já vai pronta no pacote: sem ela,
+    a primeira figura de cada versão varreria as do sistema. Sem a pasta (um disco que recusa), fica a temporária."""
     base = getattr(sys, "_MEIPASS", None)
     if base is None:
         return
@@ -36,6 +37,9 @@ def _cache_do_matplotlib() -> None:
     pasta = Path(user_cache_dir("sh-analyzer", appauthor=False)) / "matplotlib" / f"{selo()}-{resumo}"
     try:
         pasta.mkdir(parents=True, exist_ok=True)
+        for lista in Path(base, "matplotlib_cache").glob("fontlist-*.json"):  # receita.lista_de_fontes
+            if not (pasta / lista.name).exists():
+                shutil.copyfile(lista, pasta / lista.name)
     except OSError:
         return
     os.environ["MPLCONFIGDIR"] = str(pasta)

@@ -176,7 +176,7 @@ def test_apagar_os_dados(config_limpa, tmp_path, monkeypatch):
         pasta.mkdir(parents=True)
         (pasta / "f.bin").write_bytes(b"0" * 10)
     (cache_escolhido / "minhas_coisas.txt").write_text("fica")
-    monkeypatch.setattr(redefinir, "_bases_do_cache", lambda: {cache_escolhido, padrao})
+    monkeypatch.setattr(redefinir, "bases_do_cache", lambda: {cache_escolhido, padrao})
     monkeypatch.setattr(redefinir, "_pasta_do_log", lambda: log)
     monkeypatch.setattr(redefinir, "_pasta_temporaria", lambda: temporaria)
     esquecidas = []

@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from supraharmonicos.api import Cancelado
 
+from .desenho import aquecimento
 from .desenho.base import (  # noqa: F401 (reexportados)
     COLUNAS_POR_PIXEL,
     DPI_DO_LEIAUTE,
@@ -218,11 +219,11 @@ def _desenhar(
     a cada lote de amostras lido pela redução exata; ``cancelado()`` verdadeiro a interrompe (``Cancelado``).
     ``pixels_inteiros``: a página com um número inteiro de pixels em ``dpi``, o mais perto do tamanho do modelo (as
     imagens: o Matplotlib truncaria 519,7 px em 519)."""
+    aquecimento.garantir()  # o Matplotlib sob demanda (EST-04), sem duas threads importando ao mesmo tempo
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure as FiguraDoMatplotlib
-    from matplotlib.text import Text  # sob demanda (EST-04): importar o desenho não carrega o Matplotlib
+    from matplotlib.text import Text
 
-    registrar_as_fontes()
     rc = parametros_do_estilo(figura.estilo, latex=latex)
     textos = TEXTOS[figura.idioma]
     planos = [_plano(p, vistas, dados) for p in figura.em_ordem()]

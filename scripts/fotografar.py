@@ -269,9 +269,25 @@ class Fotografo:
         """O canal que vai para a vista de tempo: o primeiro (a corrente do exemplo)."""
         return fonte.canais[0].numero
 
+    def _na_figura(self, aba: str, escolher: bool = False) -> None:
+        """A área Figuras com a página desenhada (e não a folha em branco) na ``aba`` das propriedades; ``escolher``: com o
+        nome do eixo do x escolhido na página, que mostra as edições dele."""
+        from sh_analyzer_gui.janela import AREA_FIGURAS
+
+        self.janela.mostrar_area(AREA_FIGURAS)
+        area = self.janela.figuras
+        prazo = time.monotonic() + self.ESPERA_S
+        while area.pagina.folha.imagem is None or area.espera.isActive() or area._desenhando is not None:
+            self.assentar(1)
+            if time.monotonic() > prazo:
+                raise TimeoutError("a página da figura não foi desenhada")
+        folha = area.pagina.folha
+        folha.escolher_elemento(next((e for e in folha.elementos if e.tipo == "nome_x"), None) if escolher else None)
+        area.propriedades.abrir_aba(aba)
+
     def cenas(self) -> Iterator[tuple[str, Callable[[], object]]]:
         from sh_analyzer_gui.areas.aquisicao.lateral import SECOES
-        from sh_analyzer_gui.janela import AREA_ANALISE, AREA_AQUISICAO, AREA_FIGURAS
+        from sh_analyzer_gui.janela import AREA_ANALISE, AREA_AQUISICAO
 
         def da_analise(vista) -> None:
             self.janela.mostrar_area(AREA_ANALISE)
@@ -283,7 +299,10 @@ class Fotografo:
 
         for tipo, vista in self.vistas.items():
             yield f"analise-{tipo}", lambda v=vista: da_analise(v)
-        yield "figuras", lambda: self.janela.mostrar_area(AREA_FIGURAS)
+        yield "figuras", lambda: self._na_figura("figura")
+        for aba in ("painel", "elemento", "exportar"):
+            yield f"figuras-{aba}", lambda a=aba: self._na_figura(a)
+        yield "figuras-escolhido", lambda: self._na_figura("elemento", escolher=True)
         for secao, _titulo, _icone in SECOES:
             yield f"aquisicao-{secao.replace('_', '-')}", lambda s=secao: da_aquisicao(s)
 

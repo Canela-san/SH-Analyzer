@@ -136,6 +136,28 @@ def preparar_firmware(destino: Path, raiz: Path = RAIZ) -> list[tuple[str, str]]
     ]
 
 
+def lista_de_fontes(destino: Path) -> list[tuple[str, str]]:
+    """A lista de fontes do Matplotlib já pronta (o ``fontlist-v*.json`` do cache dele), só com as que vêm com ele: as figuras
+    usam essas e as do aplicativo (``dados/figura.py``, ``FAMILIAS``). Sem ela, a primeira figura de cada versão esperava o
+    Matplotlib varrer todas as fontes do sistema (4,4 s num computador com 1 500). Devolve as ``datas`` do PyInstaller; o
+    ``entrada.py`` a põe no cache. As AFM ficam fora do pacote (:data:`FORA_DO_PACOTE`)."""
+    from matplotlib import font_manager
+
+    as_do_sistema = font_manager.findSystemFonts
+    font_manager.findSystemFonts = lambda fontpaths=None, fontext="ttf": (
+        as_do_sistema(fontpaths, fontext) if fontpaths else []
+    )
+    try:
+        gerente = font_manager.FontManager()
+    finally:
+        font_manager.findSystemFonts = as_do_sistema
+    gerente.afmlist = []
+    destino.mkdir(parents=True, exist_ok=True)
+    arquivo = destino / f"fontlist-v{font_manager.FontManager.__version__}.json"
+    font_manager.json_dump(gerente, str(arquivo))
+    return [(str(arquivo), "matplotlib_cache")]
+
+
 def _importados(texto: str) -> set[str]:
     nomes = set()
     for no in ast.walk(ast.parse(texto)):

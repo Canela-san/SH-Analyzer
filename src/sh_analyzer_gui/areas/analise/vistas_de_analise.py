@@ -33,7 +33,7 @@ from PySide6.QtWidgets import (
 )
 
 from ...componentes.basicos import CampoComUnidade, Segmentado
-from ...componentes.numeros import decimal, formatar_si
+from ...componentes.numeros import decimal, formatar_campo, formatar_medida, formatar_si, quantos
 from ...componentes.tabela_que_cabe import TabelaQueCabe
 from ...dados import analises as an
 from ...dados import espectros as esp
@@ -105,7 +105,7 @@ def _preencher(tabela: TabelaQueCabe, linhas: list[tuple[str, ...]]) -> None:
 def _numero(valor: float, casas: int = 4) -> str:
     if valor is None or not math.isfinite(valor):
         return "—"
-    return decimal(f"{valor:.{casas}f}").replace("-", "−")
+    return decimal(f"{valor:.{casas}f}")
 
 
 class _ComSegundoTraco(VistaLigada):
@@ -334,18 +334,22 @@ class VistaDeXY(_ComSegundoTraco):
                 )
             )
         linhas += [
-            ("f₁", formatar_si(p.f1_hz, "Hz", 7), self.tr("{} ciclos inteiros").format(p.ciclos)),
-            ("V", formatar_si(p.v_rms, "V", 6), self.tr("o RMS total da tensão")),
-            ("I", formatar_si(p.i_rms, r.unidade_da_corrente, 6), self.tr("o RMS total da corrente")),
-            ("P", formatar_si(p.p, w, 6), self.tr("a potência ativa: a média de v·i")),
-            ("S", formatar_si(p.s, va, 6), self.tr("a aparente: V·I")),
+            (
+                "f₁",
+                formatar_medida(p.f1_hz, "Hz", 7),
+                quantos(p.ciclos, self.tr("{} ciclo inteiro"), self.tr("{} ciclos inteiros")),
+            ),
+            ("V", formatar_medida(p.v_rms, "V", 6), self.tr("o RMS total da tensão")),
+            ("I", formatar_medida(p.i_rms, r.unidade_da_corrente, 6), self.tr("o RMS total da corrente")),
+            ("P", formatar_medida(p.p, w, 6), self.tr("a potência ativa: a média de v·i")),
+            ("S", formatar_medida(p.s, va, 6), self.tr("a aparente: V·I")),
             (self.tr("FP"), _numero(p.fp), self.tr("o fator de potência: P/S")),
-            ("P₁", formatar_si(p.p1, w, 6), self.tr("a ativa da fundamental")),
-            ("Q₁", formatar_si(p.q1, var, 6), self.tr("a reativa da fundamental (positiva: indutiva)")),
-            ("S₁", formatar_si(p.s1, va, 6), self.tr("a aparente da fundamental")),
+            ("P₁", formatar_medida(p.p1, w, 6), self.tr("a ativa da fundamental")),
+            ("Q₁", formatar_medida(p.q1, var, 6), self.tr("a reativa da fundamental (positiva: indutiva)")),
+            ("S₁", formatar_medida(p.s1, va, 6), self.tr("a aparente da fundamental")),
             ("cos φ₁", _numero(p.cos_fi1), self.tr("o fator de potência de deslocamento")),
             ("φ₁", _numero(p.fi1_graus, 3) + " °", self.tr("a fase da tensão menos a da corrente")),
-            ("Sₙ", formatar_si(p.sn, va, 6), self.tr("a aparente não fundamental: √(S² − S₁²)")),
+            ("Sₙ", formatar_medida(p.sn, va, 6), self.tr("a aparente não fundamental: √(S² − S₁²)")),
             ("THD V", _numero(100 * p.thd_v, 3) + " %", self.tr("a tensão sem a fundamental, sobre V₁")),
             ("THD I", _numero(100 * p.thd_i, 3) + " %", self.tr("a corrente sem a fundamental, sobre I₁")),
         ]
@@ -355,7 +359,7 @@ class VistaDeXY(_ComSegundoTraco):
         r = self.resultado
         if r is None:
             return []
-        partes = [self.tr("{} amostras").format(r.n)]
+        partes = [quantos(r.n, self.tr("{} amostra"), self.tr("{} amostras"))]
         if r.densidade is not None:
             partes.append(self.tr("a densidade (a persistência dos ciclos, em escala logarítmica)"))
         if r.potencia is not None:
@@ -473,23 +477,23 @@ class VistaDeHistograma(VistaLigada):
         self.grafico.getViewBox().autoRange(padding=0.02)
         self.tabela.setHorizontalHeaderLabels([self.tr("Estatística"), self.tr("Valor")])
         linhas = [
-            (self.tr("Amostras"), str(e.n)),
-            (self.tr("Média"), formatar_si(e.media, unidade, 6)),
-            (self.tr("RMS"), formatar_si(e.rms, unidade, 6)),
-            (self.tr("Desvio-padrão"), formatar_si(e.desvio, unidade, 6)),
+            (self.tr("Amostras"), formatar_campo(e.n, "d")),
+            (self.tr("Média"), formatar_medida(e.media, unidade, 6)),
+            (self.tr("RMS"), formatar_medida(e.rms, unidade, 6)),
+            (self.tr("Desvio-padrão"), formatar_medida(e.desvio, unidade, 6)),
             (self.tr("Assimetria"), _numero(e.assimetria)),
             (self.tr("Curtose (excesso)"), _numero(e.curtose)),
-            (self.tr("Mínimo"), formatar_si(e.minimo, unidade, 6)),
-            (self.tr("Máximo"), formatar_si(e.maximo, unidade, 6)),
-            (self.tr("Pico a pico"), formatar_si(e.pico_a_pico, unidade, 6)),
+            (self.tr("Mínimo"), formatar_medida(e.minimo, unidade, 6)),
+            (self.tr("Máximo"), formatar_medida(e.maximo, unidade, 6)),
+            (self.tr("Pico a pico"), formatar_medida(e.pico_a_pico, unidade, 6)),
             (self.tr("Fator de crista"), _numero(e.fator_de_crista)),
         ]
         for p, v in e.percentis.items():
-            linhas.append((self.tr("Percentil {}").format(decimal(f"{p:g}")), formatar_si(v, unidade, 6)))
+            linhas.append((self.tr("Percentil {}").format(decimal(f"{p:g}")), formatar_medida(v, unidade, 6)))
         if h.codigos:
             linhas += [
-                (self.tr("Saturadas embaixo"), str(h.saturadas_baixo)),
-                (self.tr("Saturadas em cima"), str(h.saturadas_alto)),
+                (self.tr("Saturadas embaixo"), formatar_campo(h.saturadas_baixo, "d")),
+                (self.tr("Saturadas em cima"), formatar_campo(h.saturadas_alto, "d")),
                 (self.tr("Ocupação da faixa do ADC"), _numero(100 * h.ocupacao, 2) + " %"),
             ]
         _preencher(self.tabela, linhas)
@@ -501,11 +505,14 @@ class VistaDeHistograma(VistaLigada):
         e, h = r.estatisticas, r.histograma
         partes = [
             self.tr("{} amostras · média {} · desvio {}").format(
-                e.n, formatar_si(e.media, self.traco_unidade(), 5), formatar_si(e.desvio, self.traco_unidade(), 5)
+                formatar_campo(e.n, "d"),
+                formatar_si(e.media, self.traco_unidade(), 5),
+                formatar_si(e.desvio, self.traco_unidade(), 5),
             )
         ]
         if h.codigos and (h.saturadas_baixo or h.saturadas_alto):
-            partes.append(self.tr("⚠ {} amostras saturadas").format(h.saturadas_baixo + h.saturadas_alto))
+            saturadas = h.saturadas_baixo + h.saturadas_alto
+            partes.append(quantos(saturadas, self.tr("⚠ {} amostra saturada"), self.tr("⚠ {} amostras saturadas")))
         if not e.percentis_exatos:
             partes.append(
                 self.tr("os percentis vêm do histograma fino (± {})").format(
@@ -696,9 +703,9 @@ class VistaDeEventos(VistaLigada):
         )
         linhas = []
         for e in self._linhas:
-            inicio = formatar_si(t0 + e.inicio_s, "s", 7) if math.isfinite(e.inicio_s) else "—"
-            duracao = formatar_si(e.duracao_s, "s", 4) if math.isfinite(e.duracao_s) and e.duracao_s > 0 else "—"
-            valor = str(int(e.valor)) if e.tipo in CONTAGENS else formatar_si(e.valor, unidade, 5)
+            inicio = formatar_medida(t0 + e.inicio_s, "s", 7) if math.isfinite(e.inicio_s) else "—"
+            duracao = formatar_medida(e.duracao_s, "s", 4) if math.isfinite(e.duracao_s) and e.duracao_s > 0 else "—"
+            valor = formatar_campo(e.valor, "d") if e.tipo in CONTAGENS else formatar_medida(e.valor, unidade, 5)
             linhas.append((self.tr(q.TIPOS_DE_EVENTO[e.tipo]), inicio, duracao, valor, e.detalhe))
         _preencher(self.tabela, linhas)
         self.tabela.blockSignals(False)
@@ -849,7 +856,7 @@ class VistaDeQualidade(VistaLigada):
             return _numero(fator * valor, 3) + " %"
         if unidade == "Hz":
             return _numero(valor, 4) + " Hz"
-        return formatar_si(valor, unidade, 5) if unidade else _numero(valor, 4)
+        return formatar_medida(valor, unidade, 5) if unidade else _numero(valor, 4)
 
     def marcadas(self) -> np.ndarray:
         """As janelas marcadas na tela (nenhuma, com a marcação desligada)."""
@@ -969,9 +976,10 @@ class VistaDeQualidade(VistaLigada):
         if r is None:
             return []
         partes = [
-            self.tr("{} janelas de {} ciclos (IEC 61000-4-30) · {} agregados de {} ciclos").format(
-                r.n_janelas, r.ciclos_por_janela, len(r.agregados_s), q.JANELAS_DA_AGREGACAO * r.ciclos_por_janela
-            )
+            quantos(r.n_janelas, self.tr("{} janela"), self.tr("{} janelas"))
+            + self.tr(" de {} ciclos (IEC 61000-4-30)").format(r.ciclos_por_janela),
+            quantos(len(r.agregados_s), self.tr("{} agregado"), self.tr("{} agregados"))
+            + self.tr(" de {} ciclos").format(q.JANELAS_DA_AGREGACAO * r.ciclos_por_janela),
         ]
         n_marcadas = int(np.sum(self.marcadas()))
         if n_marcadas:

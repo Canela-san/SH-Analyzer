@@ -52,7 +52,14 @@ from ...componentes.barra_da_vista import BarraDaVista
 from ...componentes.basicos import CampoComUnidade, Segmentado
 from ...componentes.esqueleto import EsqueletoAdiado
 from ...componentes.linha_de_informacao import LinhaDeInformacao
-from ...componentes.numeros import decimal, formatar_com_incerteza, formatar_si
+from ...componentes.numeros import (
+    decimal,
+    formatar_campo,
+    formatar_com_incerteza,
+    formatar_medida,
+    formatar_si,
+    quantos,
+)
 from ...configuracao import pasta_dos_limites
 from ...dados import espectros as esp
 from ...dados import incerteza as inc
@@ -573,7 +580,7 @@ class VistaLigada(VistaBase, QWidget):
     def _texto_x(self, valor: float) -> str:
         if self.unidade_x:
             return formatar_si(valor, self.unidade_x, 7)
-        return decimal(f"{valor:.2f}").replace("-", "−")
+        return decimal(f"{valor:.2f}")
 
     def medidas(self) -> MedidasDaVista | None:
         """As medidas dos cursores (para a tabela de Medidas): no tempo, os instantes, Δt e 1/Δt."""
@@ -909,10 +916,10 @@ class VistaDeBandas(VistaLigada):
         if not avaliadas:
             return [self.tr("o limite {} não cobre as bandas desta faixa").format(curva.nome)]
         pior = int(np.nanargmin(m))
-        texto = self.tr("{}: {} de {} bandas acima do limite, a pior margem {} dB em {}").format(
+        texto = self.tr("{}: {} de {} acima do limite, a pior margem {} dB em {}").format(
             curva.nome,
             lim.passam(m),
-            avaliadas,
+            quantos(avaliadas, self.tr("{} banda"), self.tr("{} bandas")),
             decimal(f"{m[pior]:+.1f}"),
             formatar_si(self.resultado.bandas.centros_hz[pior], "Hz", 5),
         )
@@ -1041,9 +1048,9 @@ class VistaDeEspectrograma(VistaLigada):
         passo = e.tempos_s[1] - e.tempos_s[0] if len(e.tempos_s) > 1 else math.nan
         return [
             self.tr("{} colunas de {} × {} frequências (resolução {}, janela {})").format(
-                len(e.tempos_s),
+                formatar_campo(len(e.tempos_s), "d"),
                 formatar_si(passo, "s", 3),
-                len(e.freqs_hz),
+                formatar_campo(len(e.freqs_hz), "d"),
                 formatar_si(e.freqs_hz[1] - e.freqs_hz[0], "Hz", 3),
                 idioma.t(e.rotulo_janela),
             ),
@@ -1187,12 +1194,12 @@ class VistaDeHarmonicos(VistaLigada):
         for k, h in enumerate(tab.harmonicos):
             textos = [
                 str(h.ordem),
-                formatar_si(h.frequencia_hz, "Hz", 6),
-                formatar_si(h.rms, unidade, 5),
-                formatar_si(h.rms_subgrupo, unidade, 5),
-                formatar_si(h.rms_grupo, unidade, 5),
+                formatar_medida(h.frequencia_hz, "Hz", 6),
+                formatar_medida(h.rms, unidade, 5),
+                formatar_medida(h.rms_subgrupo, unidade, 5),
+                formatar_medida(h.rms_grupo, unidade, 5),
                 decimal(f"{h.pct_fundamental:.4f}"),
-                decimal(f"{h.fase_graus:.2f}").replace("-", "−"),
+                decimal(f"{h.fase_graus:.2f}"),
             ]
             for c, texto in enumerate(textos):
                 self.tabela.setItem(k, c, celula(texto))
@@ -1204,9 +1211,8 @@ class VistaDeHarmonicos(VistaLigada):
             return []
         tab = self.resultado.tabela
         return [
-            self.tr("f₁ = {} · {} ciclos (janela retangular síncrona)").format(
-                formatar_si(tab.f0_hz, "Hz", 7), tab.n_ciclos
-            ),
+            f"f₁ = {formatar_si(tab.f0_hz, 'Hz', 7)}",
+            quantos(tab.n_ciclos, self.tr("{} ciclo"), self.tr("{} ciclos")) + self.tr(" (janela retangular síncrona)"),
             self.tr("THDS {} % · THDG {} % · THD {} % (até a ordem {})").format(
                 decimal(f"{tab.thds_pct:.4f}"),
                 decimal(f"{tab.thdg_pct:.4f}"),

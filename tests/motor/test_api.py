@@ -207,7 +207,7 @@ def test_descrever_cabecalho_com_quem_escreve_os_numeros(tmp_path):
     captura = dict(secoes["Captura"])
     assert captura["Amostras"] == "<8192>" and captura["Duração"].endswith("> s") and "<" in captura["Tamanho"]
     assert "ganho <19.65>" in dict(secoes["Canais"])["Canal 1"]
-    assert {"d", ".3f", ".1f", "g"} <= set(vistos)
+    assert {"d", ".3f", ".0f", "g"} <= set(vistos)
 
 
 def test_o_cabecalho_em_dict_vai_inteiro_para_o_json(tmp_path):
