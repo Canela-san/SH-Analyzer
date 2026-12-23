@@ -2,7 +2,9 @@
 proposital num caso, o alerta disparando de ponta a ponta (dois processos por lado, como no job noturno)."""
 
 import json
+import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -11,6 +13,7 @@ BENCHMARKS = Path(__file__).resolve().parent.parent / "scripts" / "benchmarks"
 sys.path.insert(0, str(BENCHMARKS))
 
 import comparar  # noqa: E402
+import gestos  # noqa: E402
 import rodar  # noqa: E402
 from casos import CASOS  # noqa: E402
 
@@ -91,3 +94,28 @@ def test_a_lentidao_proposital_dispara_o_alerta(tmp_path, monkeypatch, lentidao,
     assert comparar.main([str(tmp_path / "antes.json"), str(tmp_path / "depois.json")]) == alerta
     medidas = json.loads((tmp_path / "depois.json").read_text(encoding="utf-8"))["lados"]["x"]["vazio"]
     assert medidas["pico_mb"] > 0
+
+
+# ------------------------------------------------------------------ os gestos num computador fraco (FLU-04)
+
+
+def test_um_gesto_acima_do_limite_ou_sem_medida_reprova():
+    boas = {g: limite / 2 for g, (_nome, limite) in gestos.GESTOS.items()}
+    assert gestos.passaram(boas) == [] and "**passou**" not in gestos.tabela(boas)
+    ruins = {**boas, "tema": gestos.GESTOS["tema"][1] + 1}
+    del ruins["figura"]
+    assert gestos.passaram(ruins) == ["tema", "figura"]
+    assert gestos.tabela(ruins).count("**passou**") == 2 and "não medido" in gestos.tabela(ruins)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="o limite usa os sinais do POSIX")
+def test_o_processo_fraco_anda_so_uma_parte_do_tempo():
+    gasto = "import time; f = time.monotonic() + 1.5\nwhile time.monotonic() < f: pass\nprint(time.process_time())"
+    processo = subprocess.Popen([sys.executable, "-c", gasto], stdout=subprocess.PIPE, text=True)
+    parar = threading.Event()
+    limite = threading.Thread(target=gestos.limitar, args=(processo.pid, 40, parar))
+    limite.start()
+    saida, _ = processo.communicate(timeout=30)
+    parar.set()
+    limite.join(5)
+    assert not limite.is_alive() and 0.2 < float(saida) < 1.1  # ~0,6 s de CPU em 1,5 s

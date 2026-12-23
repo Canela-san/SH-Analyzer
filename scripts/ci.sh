@@ -34,6 +34,8 @@
 #   scripts/ci.sh benchmarks [ARGS] os benchmarks contínuos (DES-01: scripts/benchmarks/): o tempo e a memória de pico
 #                                  de cada caso, num processo novo; grava .benchmarks/<commit>.json (ARGS vão para o
 #                                  rodar.py: --codigo LADO=PASTA, --casos, --rodadas, --saida)
+#   scripts/ci.sh fraco [ARGS]     os gestos do aplicativo num computador fraco (FLU-04: scripts/benchmarks/gestos.py, um
+#                                  núcleo a 40 %, ~30 s): falha se algum passa do limite dele
 #   scripts/ci.sh fotos [PASTA]    as fotos da interface sem tela em .fotos/hoje (QLD-06: scripts/fotografar.py); com a
 #                                  pasta src/ de outra versão, as dela também, e as que mudaram em .fotos/diferencas
 #   scripts/ci.sh readme           refaz a foto do aplicativo no README, com a versão do pyproject.toml (DOC-05, a cada
@@ -272,6 +274,15 @@ benchmarks() {
     uvpy 3.13 com_qt python scripts/benchmarks/rodar.py "${args[@]}"
 }
 
+fraco() {
+    etapa "os gestos num computador fraco (scripts/benchmarks/gestos.py: um núcleo a 40 %, um limite para cada gesto)"
+    local tabela codigo=0
+    tabela=$(uvpy 3.13 com_qt python scripts/benchmarks/gestos.py "$@") || codigo=$?
+    printf '%s\n' "$tabela"
+    if [[ -n ${GITHUB_STEP_SUMMARY:-} ]]; then printf '%s\n' "$tabela" >> "$GITHUB_STEP_SUMMARY"; fi
+    return "$codigo"
+}
+
 fotos() {   # $1 = a pasta src/ (ou a scripts/, até a v1.4.2) de outra versão, para comparar (opcional)
     local pasta=.fotos codigo=0
     rm -rf "$pasta"
@@ -362,6 +373,7 @@ case "${1:-tudo}" in
     mutacao)   mutacao "${@:2}" ;;
     auditoria) auditoria ;;
     benchmarks) benchmarks "${@:2}" ;;
+    fraco)     fraco "${@:2}" ;;
     fotos)     fotos "${2:-}" ;;
     readme)    etapa "a foto do aplicativo no README (scripts/fotografar.py readme)"
                uvpy 3.13 com_qt python scripts/fotografar.py readme ;;
