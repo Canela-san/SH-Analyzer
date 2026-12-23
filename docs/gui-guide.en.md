@@ -952,6 +952,11 @@ With a new version, a notice in the top corner shows the version and **What's ne
 Once the notice is closed, a **yellow button with the new version** stays in the top bar, next to the notebook, until
 it is installed (also on the next openings); clicking it shows the notice again. **Skip this version** removes it.
 
+**Updated while it is open** (by apt, for example), the application notices when you return to the window, and the yellow
+button becomes **Reopen**: it closes (offering to save the project) and opens the new version on the same project. Reopen it
+soon: what the open window had not loaded yet stayed in the old program. The cache of the previous versions is rebuilt, and
+leaves the disk on the first opening.
+
 **On macOS, the first time:** the application is not notarized by Apple (that needs Apple's paid account), and macOS
 refuses the first double-click. From macOS 15 on, open **System Settings → Privacy & Security** and click **Open
 Anyway** (near the end of the page); on earlier ones, right-click SH-Analyzer in Applications and choose **Open**. It

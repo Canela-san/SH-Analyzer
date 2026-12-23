@@ -281,6 +281,18 @@ class BarraSuperior(QWidget):
             botao.show()
         self._ajustar_minimos()
 
+    def mostrar_reabrir(self) -> None:
+        """O botão amarelo depois de o programa ser atualizado com ele aberto: o clique o reabre (a janela liga)."""
+        botao, dica = (
+            self.botao_atualizacao,
+            self.tr("O SH-Analyzer foi atualizado com ele aberto: clique para reabrir na versão nova"),
+        )
+        botao.setText(self.tr("Reabrir"))
+        botao.setToolTip(dica)
+        botao.setAccessibleName(dica)
+        botao.show()
+        self._ajustar_minimos()
+
     def definir_projeto(self, nome: str, modificado: bool = False) -> None:
         """O nome do projeto na barra; ``modificado`` acrescenta o ponto das mudanças não salvas. Um nome longo é
         abreviado no meio (o nome inteiro fica na dica): ele não empurra as áreas para fora do centro."""

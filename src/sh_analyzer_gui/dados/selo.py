@@ -74,14 +74,37 @@ def das_fontes(pasta: Path) -> str:
     return _resumo("\n".join(partes))
 
 
+def _estado_do_executavel() -> tuple[int, int] | None:
+    """O tamanho e a data do executável do pacote; None fora dele, ou sem o arquivo."""
+    if not getattr(sys, "frozen", False):
+        return None
+    try:
+        estado = os.stat(sys.executable)
+    except OSError:
+        return None
+    return estado.st_size, estado.st_mtime_ns
+
+
+@lru_cache(maxsize=1)
+def na_abertura() -> tuple[int, int] | None:
+    """O executável como estava quando este processo abriu (a partida pede o selo, que o lê)."""
+    return _estado_do_executavel()
+
+
 @lru_cache(maxsize=1)
 def selo() -> str:
     """O selo desta versão do programa (ver o módulo). No pacote, o executável leva o código do programa dentro dele: outra
     versão, ou a mesma montada de novo, tem outro tamanho ou outra data."""
-    if getattr(sys, "frozen", False):
-        estado = os.stat(sys.executable)
-        return _resumo(f"{estado.st_size}:{estado.st_mtime_ns}")
-    return das_fontes(Path(__file__).resolve().parents[2])
+    estado = na_abertura()
+    return das_fontes(Path(__file__).resolve().parents[2]) if estado is None else _resumo(f"{estado[0]}:{estado[1]}")
+
+
+def trocado() -> bool:
+    """Se o executável do pacote não é mais o que este processo abriu: o programa foi atualizado com ele aberto. O que ainda
+    não foi carregado sairia do arquivo novo, no lugar errado (CAC-02). Sem o arquivo (desinstalado, ou o meio da troca),
+    não há o que reabrir."""
+    agora = _estado_do_executavel()
+    return agora is not None and agora != na_abertura()
 
 
 def instalacao() -> Path:

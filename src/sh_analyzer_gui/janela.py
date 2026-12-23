@@ -36,12 +36,13 @@ painel também, e o painel recolhido deixa a aba dele na borda da área central,
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtGui import (
     QAction,
     QCloseEvent,
+    QGuiApplication,
     QShowEvent,
     QUndoGroup,
 )
@@ -310,6 +311,8 @@ class JanelaPrincipal(
         # E o botão amarelo da barra, que fica enquanto houver uma versão nova (a guardada da última consulta).
         self.barra.botao_atualizacao.clicked.connect(self.mostrar_a_versao_nova)
         self._mostrar_o_aviso_de_versao()
+        # Voltar ao aplicativo depois de o atualizar por fora (o apt no terminal): ele oferece reabrir.
+        cast(QGuiApplication, QGuiApplication.instance()).applicationStateChanged.connect(self.conferir_o_programa)
         self._layout_restaurado = self.restaurar_layout()
         self._recolher_o_painel_de_baixo_vazio()
         for painel in self.paineis.values():  # os soltos saem do layout (o modo de cada um é das preferências)

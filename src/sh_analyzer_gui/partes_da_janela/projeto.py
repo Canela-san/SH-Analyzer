@@ -185,12 +185,13 @@ class ProjetoDaJanela:
         self.dialogo_do_lote = dialogo
         return dialogo
 
-    def reabrir(self: JanelaPrincipal) -> bool:
-        """Fecha a janela (o projeto não salvo pergunta antes) e abre o aplicativo de novo, com o mesmo comando."""
+    def reabrir(self: JanelaPrincipal, argumentos: list[str] | None = None) -> bool:
+        """Fecha a janela (o projeto não salvo pergunta antes) e abre o aplicativo de novo, com o mesmo comando ou, no
+        pacote, com outros ``argumentos``."""
         if not self.close():
             return False
         comando = preferencias.comando_para_reabrir()
-        self.iniciar_processo(comando[0], comando[1:])
+        self.iniciar_processo(comando[0], comando[1:] if argumentos is None else argumentos)
         return True
 
     @staticmethod

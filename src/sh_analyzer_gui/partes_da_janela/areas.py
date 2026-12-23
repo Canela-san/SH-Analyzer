@@ -124,6 +124,7 @@ class AreasDaJanela:
     def mostrar_area(self: JanelaPrincipal, indice: int) -> None:
         """Mostra a área ``indice`` (``AREA_ANALISE``, ``AREA_FIGURAS``, ``AREA_AQUISICAO``): a página dela, a parte
         dela na barra de status e o seletor da barra superior."""
+        self.conferir_o_programa()  # a área pode precisar de um módulo que o arquivo novo não tem mais no lugar
         if indice == AREA_FIGURAS:
             self.figuras  # noqa: B018 -- monta, se ainda não montou
         elif indice == AREA_AQUISICAO:

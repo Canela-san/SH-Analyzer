@@ -145,8 +145,11 @@ class AjudaDaJanela:
 
     def _erro_inesperado(self: JanelaPrincipal, erro: ErroInesperado) -> None:
         """O diálogo, sem parar o trabalho (não é modal); com ele aberto, o erro entra na lista dele. Um erro aqui
-        dentro vai só para o log: voltar ao relator faria um laço."""
+        dentro vai só para o log: voltar ao relator faria um laço. Com o programa atualizado por baixo, o erro é da
+        troca, e não um defeito: em vez do relatório, o convite para reabrir."""
         try:
+            if self.conferir_o_programa():
+                return
             if self.dialogo_de_erro is None:
                 self.dialogo_de_erro = DialogoDeErro(caminho_do_log(), self)
                 self.dialogo_de_erro.finished.connect(self._dialogo_de_erro_fechou)

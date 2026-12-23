@@ -3467,5 +3467,7 @@
  "esta análise compara dois traços diferentes: escolha outro num dos seletores": "this analysis compares two different traces: choose another one in one of the selectors",
  "Corrente em volts": "Current in volts",
  "sem o ganho da sonda, a corrente está em volts no pino, e a potência sai em V²: diga o ganho em Corrigir os dados da captura para ter watts": "without the probe's gain the current is in volts at the pin, and the power comes out in V²: set the gain in Correct the capture's data to get watts",
- "a frequência do tom varia: uma amostra perdida não apareceria, só um salto acima de {} amostras": "the tone's frequency varies: one lost sample would not show, only a jump above {} samples"
+ "a frequência do tom varia: uma amostra perdida não apareceria, só um salto acima de {} amostras": "the tone's frequency varies: one lost sample would not show, only a jump above {} samples",
+ "O SH-Analyzer foi atualizado com ele aberto: clique para reabrir na versão nova": "SH-Analyzer was updated while it was open: click to reopen in the new version",
+ "O SH-Analyzer foi atualizado com ele aberto. Reabra para usar a versão nova.": "SH-Analyzer was updated while it was open. Reopen it to use the new version."
 }

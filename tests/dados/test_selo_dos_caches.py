@@ -41,19 +41,24 @@ def captura(tmp_path):
     return api.abrir_captura(escrever_bin(tmp_path / "x.bin", [x, x / 2], versao=9))
 
 
+def _outra_abertura() -> None:
+    for guardado in (selo.na_abertura, selo.selo):
+        guardado.cache_clear()
+
+
 def test_o_selo_muda_com_o_executavel_e_com_as_fontes(tmp_path, monkeypatch):
     programa = tmp_path / "sh-analyzer-gui"
     programa.write_bytes(b"versao 1")
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     monkeypatch.setattr(sys, "executable", str(programa))
-    selo.selo.cache_clear()
+    _outra_abertura()
     antes = selo.selo()
     programa.write_bytes(b"versao 1.1")
     assert selo.selo() == antes  # o selo é o de quando o programa abriu: ele não muda no meio do uso
-    selo.selo.cache_clear()
+    _outra_abertura()
     assert selo.selo() != antes and len(antes) == 12
     monkeypatch.delattr(sys, "frozen")
-    selo.selo.cache_clear()
+    _outra_abertura()
 
     fontes = tmp_path / "src" / "supraharmonicos"
     fontes.mkdir(parents=True)

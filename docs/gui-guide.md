@@ -983,6 +983,11 @@ Com uma versão nova, um aviso no canto de cima mostra a versão e as **Novidade
 Fechado o aviso, um **botão amarelo com a versão nova** fica na barra de cima, ao lado do caderno, enquanto ela não
 for instalada (também nas aberturas seguintes); o clique mostra o aviso de novo. O **Pular esta versão** o tira.
 
+**Atualizado com ele aberto** (pelo apt, por exemplo), o aplicativo percebe ao voltar para a janela, e o botão amarelo
+passa a **Reabrir**: ele fecha (oferecendo salvar o projeto) e abre a versão nova no mesmo projeto. Reabra logo: o que a
+janela aberta ainda não carregou ficou no programa antigo. O cache das versões de antes é refeito, e sai do disco na
+primeira abertura.
+
 **No macOS, a primeira vez:** o aplicativo não é notarizado pela Apple (isso pede a conta paga dela), e o macOS recusa
 o primeiro duplo clique. Do macOS 15 em diante, abra **Ajustes do Sistema → Privacidade e Segurança** e clique em
 **Abrir Mesmo Assim** (perto do fim da página); nos anteriores, clique com o botão direito no SH-Analyzer, em

@@ -12,10 +12,12 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from PySide6.QtCore import QTimer
 from shiboken6 import isValid
 
 from .. import atalho, preferencias
 from ..componentes.toast import Toast
+from ..dados import selo
 from ..dados.piramide import Cancelado
 from ..servicos import versao_nova
 from .constantes import (
@@ -26,7 +28,43 @@ if TYPE_CHECKING:
     from ..janela import JanelaPrincipal
 
 
+ESPERA_DA_TROCA_MS = 3000
+"""Da troca do executável ao convite para reabrir: o instalador acaba de pôr os outros arquivos do programa."""
+DURACAO_DO_CONVITE_MS = 15_000
+
+
 class VersaoNovaDaJanela:
+    programa_trocado = False
+    """Se o programa foi atualizado com esta janela aberta (o botão amarelo passa a reabrir)."""
+
+    # ------------------------------------------------------------------ atualizado com ele aberto (CAC-02)
+
+    def conferir_o_programa(self: JanelaPrincipal, *_) -> bool:
+        """Se o programa foi atualizado com ele aberto (o apt troca o executável na hora), oferece reabrir: o que ainda não
+        foi carregado não abre mais. Custa um ``stat``: chamado ao voltar para a janela, ao entrar numa área e num erro."""
+        if not selo.trocado():
+            return False
+        if not self.programa_trocado:
+            self.programa_trocado = True
+            QTimer.singleShot(ESPERA_DA_TROCA_MS, self, self._oferecer_reabrir)
+        return True
+
+    def _oferecer_reabrir(self: JanelaPrincipal) -> None:
+        self.barra.mostrar_reabrir()
+        Toast.mostrar(
+            self,
+            self.tr("O SH-Analyzer foi atualizado com ele aberto. Reabra para usar a versão nova."),
+            duracao_ms=DURACAO_DO_CONVITE_MS,
+            acao=(self.tr("Reabrir"), self.reabrir_na_versao_nova),
+        )
+
+    def reabrir_na_versao_nova(self: JanelaPrincipal) -> bool:
+        """Fecha a janela (o projeto não salvo pergunta antes) e abre a versão nova no mesmo projeto."""
+        salvo = self.projeto.caminho
+        return self.reabrir([str(salvo)] if salvo is not None else None)
+
+    # ------------------------------------------------------------------ a versão nova na internet
+
     def consultar_versao_nova(self: JanelaPrincipal, *, forcar: bool = False):
         """Procura uma versão nova numa tarefa sem painel (uma vez por dia, se ligado nas configurações e fora do
         código; ``forcar``: agora, pelo botão das configurações, avisando também quando não há). Devolve a tarefa, ou
@@ -92,12 +130,18 @@ class VersaoNovaDaJanela:
         return guardada
 
     def _mostrar_o_aviso_de_versao(self: JanelaPrincipal) -> None:
+        if self.programa_trocado:  # o botão já é o de reabrir
+            return
         disponivel = self.versao_disponivel()
         self.barra.mostrar_atualizacao(disponivel.versao if disponivel is not None else None)
 
     def mostrar_a_versao_nova(self: JanelaPrincipal) -> None:
         """O clique no botão amarelo: o cartão da versão nova de novo (o mesmo do aviso do dia), com o que cabe à
-        instalação. Com o download andando ou o instalador já baixado, o cartão volta como estava."""
+        instalação. Com o download andando ou o instalador já baixado, o cartão volta como estava. Se ela já entrou no
+        lugar da aberta, reabre."""
+        if self.programa_trocado:
+            self.reabrir_na_versao_nova()
+            return
         disponivel = self.versao_disponivel()
         if disponivel is None:
             return
