@@ -67,6 +67,8 @@ def test_com_um_traco_so_a_analise_de_dois_pede_o_outro(janela, tmp_path, qtbot,
     widget = janela.area.widget_da_vista(janela.vista_ativa())
     qtbot.waitUntil(lambda: bool(widget.erro), timeout=ESPERA_MS)
     assert "dois traços" in widget.erro and "dois traços" in widget.info.text() and widget.resultado is None
+    widget._calcular()  # sair da vista e voltar: nada mudou, e o aviso continua (ele sumia, e ficava um gráfico vazio)
+    assert "dois traços" in widget.erro and "dois traços" in widget.info.text()
     janela.area.plotar_canal(fonte, 0)  # vai para a vista de tempo ligada, e a conta sai sozinha
     qtbot.waitUntil(lambda: widget.resultado is not None, timeout=ESPERA_MS)
     assert not widget.erro

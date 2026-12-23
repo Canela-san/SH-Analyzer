@@ -23,7 +23,6 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
     QComboBox,
-    QHeaderView,
     QLabel,
     QSpinBox,
     QSplitter,
@@ -35,10 +34,11 @@ from PySide6.QtWidgets import (
 
 from ...componentes.basicos import CampoComUnidade, Segmentado
 from ...componentes.numeros import decimal, formatar_si
+from ...componentes.tabela_que_cabe import TabelaQueCabe
 from ...dados import analises as an
 from ...dados import espectros as esp
 from ...dados import qualidade as q
-from ...graficos.faixa import EixoDoTema
+from ...graficos.faixa import EixoDoTema, LarguraComum
 from ...graficos.grafico import Grafico
 from ...tema.aplicar import aparencia
 from ...tema.tokens import cor_do_traco
@@ -55,15 +55,18 @@ def texto_da_tabela(tabela: QTableWidget, so_selecao: bool = False) -> str:
     return "\n".join(["\t".join(cabecalho), *corpo]) + "\n"
 
 
-def _tabela(nome: str, colunas: int) -> QTableWidget:
-    """Uma tabela de resultados: só leitura, e o Ctrl+C (ou o menu) copia para a planilha (a seleção, ou tudo)."""
+def _tabela(nome: str, colunas: int, *, elastica: int = 0, explicacao: int | None = None) -> TabelaQueCabe:
+    """Uma tabela de resultados: só leitura, e o Ctrl+C (ou o menu) copia para a planilha (a seleção, ou tudo).
+    ``elastica``: a coluna que quebra a linha quando falta largura. ``explicacao``: a que vai para a dica quando nem assim
+    cabe."""
     from PySide6.QtGui import QAction, QGuiApplication, QKeySequence
 
-    tabela = QTableWidget(0, colunas)
+    por_igual = elastica == 0 and explicacao is None
+    tabela = TabelaQueCabe(0, colunas, elasticas=(elastica,), explicacao=explicacao, por_igual=por_igual)
     tabela.setObjectName(nome)
     tabela.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
     tabela.verticalHeader().hide()
-    tabela.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+    tabela.horizontalHeader().hide()  # até o primeiro resultado, ele teria só os números das colunas
     tabela.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
     for rotulo, so_selecao, atalho in (
         ("Copiar a seleção", True, QKeySequence.StandardKey.Copy),
@@ -82,15 +85,21 @@ def _tabela(nome: str, colunas: int) -> QTableWidget:
     return tabela
 
 
-def _preencher(tabela: QTableWidget, linhas: list[tuple[str, ...]]) -> None:
-    """As linhas na tabela; o texto longo, inteiro na dica da célula (a coluna estreita o corta)."""
+def _preencher(tabela: TabelaQueCabe, linhas: list[tuple[str, ...]]) -> None:
+    """As linhas na tabela, com as colunas no tamanho delas; na dica, a explicação da linha (a coluna dela some numa tabela
+    estreita) ou o texto longo inteiro."""
+    explicacao = tabela.explicacao
+    tabela.horizontalHeader().show()
     tabela.setRowCount(len(linhas))
     for k, linha in enumerate(linhas):
         for c, texto in enumerate(linha):
             item = celula(texto) if c else QTableWidgetItem(texto)
-            if len(texto) > 24:
+            if explicacao is not None and linha[explicacao]:
+                item.setToolTip(linha[explicacao])
+            elif len(texto) > 24:
                 item.setToolTip(texto)
             tabela.setItem(k, c, item)
+    tabela.arranjar()
 
 
 def _numero(valor: float, casas: int = 4) -> str:
@@ -243,7 +252,7 @@ class VistaDeXY(_ComSegundoTraco):
         self.densidade.setColorMap(pg.colormap.get("viridis") or "viridis")
         self.grafico.addItem(self.densidade)
         self.grafico.addItem(self.curva)
-        self.tabela = _tabela("tabela_potencia", 3)
+        self.tabela = _tabela("tabela_potencia", 3, explicacao=2)
         divisor = QSplitter(Qt.Orientation.Horizontal)
         divisor.addWidget(self.grafico)
         divisor.addWidget(self.tabela)
@@ -587,10 +596,8 @@ class VistaDeEventos(VistaLigada):
         self.grafico.setYRange(-0.6, len(LINHAS_DOS_EVENTOS) - 0.4, padding=0)
         self.grafico.getViewBox().invertY(True)
         self._itens: list = []
-        self.tabela = _tabela("tabela_eventos", 5)
+        self.tabela = _tabela("tabela_eventos", 5, explicacao=4)
         self.tabela.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        self.tabela.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
-        self.tabela.horizontalHeader().setStretchLastSection(True)
         self.tabela.itemSelectionChanged.connect(self._ir_ao_evento)
         # O clique na linha já escolhida também leva ao evento (depois de mexer no tempo, voltar a ele): a seleção não
         # muda, e o sinal dela não sai.
@@ -985,6 +992,10 @@ class VistaDeQualidade(VistaLigada):
 CONFIANCA = 0.95
 
 
+MINIMO_DO_GANHO_DB, MINIMO_DA_FASE = 0.1, 1.0
+"""O menor eixo vertical da transferência, em dB e em graus: um ganho constante é uma reta, e não o ruído da conta ampliado."""
+
+
 class VistaDeTransferencia(_ComSegundoTraco):
     """A função de transferência H₁ da entrada (o traço da vista) para a saída (o segundo traço): o ganho e a fase com
     o intervalo de confiança de 95 %, e a coerência, contra a frequência em escala logarítmica."""
@@ -1028,6 +1039,9 @@ class VistaDeTransferencia(_ComSegundoTraco):
                 g.setXLink(self.graficos[0])
             self.graficos.append(g)
         self.grafico, self.grafico_fase, self.grafico_coerencia = self.graficos
+        LarguraComum(g.getAxis("left") for g in self.graficos)
+        for g, minimo in ((self.grafico, MINIMO_DO_GANHO_DB), (self.grafico_fase, MINIMO_DA_FASE)):
+            g.getViewBox().setLimits(minYRange=minimo)
         self.grafico_fase.setAccessibleName(self.tr("A fase"))
         self.grafico_coerencia.setAccessibleName(self.tr("A coerência"))
         self.grafico_fase.setLabel("left", self.tr("fase"), units="°")

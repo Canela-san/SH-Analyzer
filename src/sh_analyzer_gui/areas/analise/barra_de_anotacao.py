@@ -15,16 +15,17 @@ volta a ser a de escolher, e o gráfico se comporta como sempre (ninguém rabisc
 
 from __future__ import annotations
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt
 from PySide6.QtGui import QAction, QActionGroup, QColor, QIcon, QKeySequence, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QFrame, QMenu, QToolButton, QWidget
 from shiboken6 import isValid
 
 from ...ajuda import botao_de_ajuda
 from ...componentes.fluxo import LayoutDeFluxo
+from ...componentes.numeros import decimal
 from ...dados.anotacoes import MARCAS, PONTAS, TRACOS
 from ...tema.aplicar import aparencia
-from ...tema.icones import IconeDoTema
+from ...tema.icones import IconeDoTema, icone
 from . import carimbos
 from .anotacoes import CORES_RAPIDAS, ESPESSURAS, FONTES, OPACIDADES, AnotacoesDaVista
 
@@ -61,6 +62,55 @@ def amostra_de_cor(cor: str, tema_texto: str, tamanho: int = 16) -> QIcon:
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawEllipse(2, 2, tamanho - 4, tamanho - 4)
         p.drawLine(4, tamanho - 4, tamanho - 4, 4)
+    p.end()
+    return QIcon(mapa)
+
+
+def _quadro_do_icone() -> tuple[QPixmap, QPainter]:
+    """Um quadro transparente de 16 px, em dobro (nítido numa tela de alta densidade), e o pintor dele."""
+    mapa = QPixmap(32, 32)
+    mapa.setDevicePixelRatio(2)
+    mapa.fill(Qt.GlobalColor.transparent)
+    p = QPainter(mapa)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    return mapa, p
+
+
+def icone_da_cor(cor: str, cor_do_icone: str) -> QIcon:
+    """O botão da cor da linha: a caneta e, embaixo, a barra com ela; a do tema (vazia), só o contorno da barra."""
+    mapa, p = _quadro_do_icone()
+    icone("caneta", cor_do_icone, 12).paint(p, QRect(2, 0, 12, 12))
+    barra = QRectF(1.0, 12.5, 14.0, 3.0)
+    if cor:
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(cor))
+        p.drawRoundedRect(barra, 1.0, 1.0)
+    else:
+        p.setPen(QPen(QColor(cor_do_icone), 0.8))
+        p.drawRoundedRect(barra.adjusted(0.4, 0.4, -0.4, -0.4), 1.0, 1.0)
+    p.end()
+    return QIcon(mapa)
+
+
+def icone_do_fundo(cor: str, cor_do_icone: str) -> QIcon:
+    """O botão do preenchimento: um quadrado cheio com a cor dele; sem preenchimento, vazio e cortado na diagonal."""
+    mapa, p = _quadro_do_icone()
+    quadrado = QRectF(2.5, 2.5, 11.0, 11.0)
+    p.setPen(QPen(QColor(cor_do_icone), 1.2))
+    if cor:
+        p.setBrush(QColor(cor))
+    else:
+        p.drawLine(QPointF(3.4, 12.6), QPointF(12.6, 3.4))
+    p.drawRoundedRect(quadrado, 2.0, 2.0)
+    p.end()
+    return QIcon(mapa)
+
+
+def icone_das_espessuras(cor: str) -> QIcon:
+    """O botão da espessura: três linhas, da fina à grossa (o do traço é uma linha só, com o traço dela)."""
+    mapa, p = _quadro_do_icone()
+    for y, altura in ((2.5, 1.0), (6.5, 2.0), (11.5, 3.5)):
+        p.fillRect(QRectF(1.0, y, 14.0, altura), QColor(cor))
     p.end()
     return QIcon(mapa)
 
@@ -102,8 +152,8 @@ class BarraDeAnotacao(QFrame):
         self.grupo.setExclusive(True)
         self.acoes_das_ferramentas: dict[str, QAction] = {}
         self._atalhos: list[QAction] = []
-        for nome, icone, dica, tecla in FERRAMENTAS_DA_BARRA:
-            if nome is None or icone is None or dica is None or tecla is None:
+        for nome, desenho, dica, tecla in FERRAMENTAS_DA_BARRA:
+            if nome is None or desenho is None or dica is None or tecla is None:
                 fluxo.addWidget(self._separador())
                 continue
             a = QAction(self.tr(dica.split(" (")[0].split(":")[0]), self)
@@ -113,7 +163,7 @@ class BarraDeAnotacao(QFrame):
             a.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
             a.setToolTip(f"{self.tr(dica)} ({tecla})")
             a.triggered.connect(lambda _=False, n=nome: self.anotacoes.definir_ferramenta(n))
-            IconeDoTema(a, icone, papel_ligado="acento")
+            IconeDoTema(a, desenho, papel_ligado="acento")
             self.grupo.addAction(a)
             dono.addAction(a)
             self._atalhos.append(a)
@@ -152,11 +202,11 @@ class BarraDeAnotacao(QFrame):
             fluxo.addWidget(botao)
         fluxo.addWidget(self._separador())
 
-        def acao(nome, texto, icone, funcao, tecla=None) -> QAction:
+        def acao(nome, texto, desenho, funcao, tecla=None) -> QAction:
             a = QAction(texto, self)
             a.setObjectName(nome)
             a.setToolTip(texto + (f" ({tecla})" if tecla else ""))
-            IconeDoTema(a, icone)
+            IconeDoTema(a, desenho)
             a.triggered.connect(funcao)
             fluxo.addWidget(self._botao(a))
             return a
@@ -238,7 +288,6 @@ class BarraDeAnotacao(QFrame):
     def _separador(self) -> QWidget:
         linha = QFrame()
         linha.setObjectName("separador_da_barra")
-        linha.setFrameShape(QFrame.Shape.VLine)
         linha.setFixedSize(1, 18)
         return linha
 
@@ -286,10 +335,12 @@ class BarraDeAnotacao(QFrame):
         estilo = a.estilo_mostrado()
         escolhidas = a.escolhidas()
         tipos = {b.tipo for b in escolhidas} or {a.ferramenta}
-        self.cor.setIcon(amostra_de_cor(estilo["cor"], t.texto))
-        self.fundo.setIcon(amostra_de_cor(estilo["preenchimento"], t.texto))
-        self.espessura.setIcon(amostra_de_linha(estilo["espessura"] or 1.6, Qt.PenStyle.SolidLine, t.texto))
-        self.traco.setIcon(amostra_de_linha(1.6, _ESTILOS_DO_QT[estilo["traco"]], t.texto))
+        self.cor.setIcon(icone_da_cor(estilo["cor"], t.texto2))
+        self.fundo.setIcon(icone_do_fundo(estilo["preenchimento"], t.texto2))
+        self.espessura.setIcon(icone_das_espessuras(t.texto2))
+        escolhida = f"{estilo['espessura']:g} px" if estilo["espessura"] else self.tr("A do tipo")
+        self.espessura.setToolTip(self.tr("A espessura: {}").format(decimal(escolhida)))
+        self.traco.setIcon(amostra_de_linha(1.6, _ESTILOS_DO_QT[estilo["traco"]], t.texto2))
         self.opacidade.setText(f"{round(estilo['opacidade'] * 100)} %")
         self.fonte.setText(f"{estilo['fonte']:g} pt" if estilo["fonte"] else "Aa")
         self.ponta.setVisible(bool(tipos & {"seta"}))

@@ -23,10 +23,8 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
     QHBoxLayout,
-    QHeaderView,
     QLabel,
     QStackedWidget,
-    QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
     QWidget,
@@ -37,6 +35,7 @@ from ... import idioma, preferencias
 from ...componentes.basicos import Botao
 from ...componentes.numeros import decimal, formatar_com_incerteza, formatar_si
 from ...componentes.painel import EstadoVazio
+from ...componentes.tabela_que_cabe import TabelaQueCabe
 from ...dados.incerteza import DADOS_DE_FORA, NIVEL_DE_DENSIDADE, OUTRA_GRANDEZA, SEM_A_FAIXA
 from ...idioma import N_
 from ...servicos.medidas import AVISO_DA_F1, MedidaDoTraco, PedidoDeMedida
@@ -169,6 +168,10 @@ def _numero_para_planilha(valor: float | None) -> str:
     return decimal(repr(float(valor)))
 
 
+DIVISOES_A_VISTA = 3
+COLUNA_DA_REGIAO = 1
+
+
 class TabelaDeMedidas(QStackedWidget):
     medidasMostradas = Signal(int)  # quantas linhas a tabela mostra agora (VIS-05: o painel abre na 1ª)
     incertezaMudou = Signal(bool)  # o ± ligado ou desligado: as vistas de frequência mandam as medidas de novo
@@ -184,16 +187,16 @@ class TabelaDeMedidas(QStackedWidget):
         topo = QHBoxLayout()
         self.resumo = QLabel()
         self.resumo.setObjectName("resumo_medidas")
+        self.resumo.setWordWrap(True)  # numa linha só, ele daria a largura mínima do painel, e da janela inteira
         topo.addWidget(self.resumo, 1)
         # A escala por divisão da vista de tempo, como a de um osciloscópio ("50 ms/div · 100 V/div").
         self.divisoes = QLabel()
         self.divisoes.setObjectName("divisoes_medidas")
-        self.divisoes.setToolTip(
-            self.tr(
-                "A escala por divisão: quanto vale cada divisão da grade (o espaço entre as "
-                "linhas principais), no tempo e no Y de cada faixa"
-            )
+        self._dica_das_divisoes = self.tr(
+            "A escala por divisão: quanto vale cada divisão da grade (o espaço entre as "
+            "linhas principais), no tempo e no Y de cada faixa"
         )
+        self.divisoes.setToolTip(self._dica_das_divisoes)
         topo.addWidget(self.divisoes)
         self.botao_incerteza = Botao("±", "fantasma")
         self.botao_incerteza.setObjectName("incerteza_nas_medidas")
@@ -213,7 +216,7 @@ class TabelaDeMedidas(QStackedWidget):
         self.botao_copiar.clicked.connect(self.copiar)
         topo.addWidget(self.botao_copiar)
         coluna.addLayout(topo)
-        self.tabela = QTableWidget(0, len(COLUNAS))
+        self.tabela = TabelaQueCabe(0, len(COLUNAS), minimo=100)  # o nome do traço cede, os números nunca
         self.tabela.setObjectName("medidas")
         self.tabela.setAccessibleName(self.tr("Medidas"))
         self.tabela.setHorizontalHeaderLabels([self.tr(c) for c in COLUNAS])
@@ -221,9 +224,6 @@ class TabelaDeMedidas(QStackedWidget):
         self.tabela.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.tabela.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.tabela.setShowGrid(False)
-        # A primeira coluna estica; as outras são medidas uma vez, depois de preencher (``ResizeToContents`` mediria
-        # a coluna inteira a cada célula: 36 ms para 8 traços, a cada medida).
-        self.tabela.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         coluna.addWidget(self.tabela, 1)
         self.addWidget(self.vazio)
         self.addWidget(conteudo)
@@ -233,9 +233,12 @@ class TabelaDeMedidas(QStackedWidget):
         aparencia().mudou.connect(self._reescrever)
 
     def definir_divisoes(self, texto: str) -> None:
-        """A escala por divisão da vista de tempo aberta (vazio: some)."""
-        if texto != self.divisoes.text():
-            self.divisoes.setText(texto)
+        """A escala por divisão da vista de tempo aberta (vazio: some). Com muitas faixas, as primeiras; todas, na dica."""
+        partes = texto.split(" · ")
+        curto = texto if len(partes) <= DIVISOES_A_VISTA else " · ".join(partes[:DIVISOES_A_VISTA]) + "…"
+        if curto != self.divisoes.text():
+            self.divisoes.setText(curto)
+            self.divisoes.setToolTip("\n\n".join(filter(None, (self._dica_das_divisoes, texto))))
         self.divisoes.setVisible(bool(texto))
 
     def _reescrever(self, _tema=None) -> None:
@@ -261,11 +264,12 @@ class TabelaDeMedidas(QStackedWidget):
         ] != list(colunas):
             self.tabela.setColumnCount(len(colunas))
             self.tabela.setHorizontalHeaderLabels(list(colunas))
-            self.tabela.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
 
     def _celula_do_traco(self, traco) -> QTableWidgetItem:
         r = traco.receita
-        return QTableWidgetItem(icone("pulso", cor_do_traco(r.cor, aparencia().tema)[0], 12), r.nome)
+        item = QTableWidgetItem(icone("pulso", cor_do_traco(r.cor, aparencia().tema)[0], 12), r.nome)
+        item.setToolTip(r.nome)
+        return item
 
     def mostrar_da_vista(self, medidas: MedidasDaVista | None) -> None:
         """As medidas de uma vista de frequência (os cursores dela); None: nada a medir."""
@@ -276,6 +280,7 @@ class TabelaDeMedidas(QStackedWidget):
         self.setCurrentIndex(1)
         self.resumo.setText(" · ".join(filter(None, (medidas.resumo, medidas.nota))))
         self._colunas([self.tr("Traço"), *medidas.colunas])
+        self.tabela.setColumnHidden(COLUNA_DA_REGIAO, False)
         self.tabela.setUpdatesEnabled(False)
         self.tabela.setRowCount(len(medidas.linhas))
         for linha, m in enumerate(medidas.linhas):
@@ -286,8 +291,7 @@ class TabelaDeMedidas(QStackedWidget):
                 if m.dicas:
                     item.setToolTip(m.dicas[coluna - 1])
                 self.tabela.setItem(linha, coluna, item)
-        for coluna in range(1, len(medidas.colunas) + 1):
-            self.tabela.resizeColumnToContents(coluna)
+        self.tabela.arranjar()
         self.tabela.setUpdatesEnabled(True)
 
     def _texto_do_vazio(self, tipo: str | None) -> str:
@@ -315,6 +319,8 @@ class TabelaDeMedidas(QStackedWidget):
             return
         self.setCurrentIndex(1)
         self._colunas([self.tr(c) for c in COLUNAS])
+        # A região de cada traço só diz algo com um de tempo próprio: sem um, é a do resumo, em todas as linhas.
+        self.tabela.setColumnHidden(COLUNA_DA_REGIAO, not any(m.traco in pedido.por_traco for m in medidas))
         dt = pedido.fim_s - pedido.inicio_s
         if pedido.dos_cursores:
             inverso = formatar_si(1 / dt, "Hz", 5) if dt else "—"
@@ -387,8 +393,7 @@ class TabelaDeMedidas(QStackedWidget):
                     k = coluna - 2
                     item.setToolTip(dica_do_orcamento(orcamentos[k], unidades[k], m.incertezas.motivo))
                 self.tabela.setItem(linha, coluna, item)
-        for coluna in range(1, len(COLUNAS)):
-            self.tabela.resizeColumnToContents(coluna)
+        self.tabela.arranjar()
         self.tabela.setUpdatesEnabled(True)
 
     def texto_para_planilha(self) -> str:

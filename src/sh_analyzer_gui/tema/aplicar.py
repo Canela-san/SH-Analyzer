@@ -369,7 +369,7 @@ QComboBox QLineEdit {{ background: transparent; border: none; padding: 0; }}
 QWidget[segmentado="true"] {{ background: {t.superficie}; border: 1px solid {t.borda}; border-radius: 8px;
                              qproperty-raio_da_pilula: 6; }}
 QWidget[segmentado="true"] QToolButton {{ background: transparent; border: none; border-radius: 6px; color: {t.texto2};
-                                  padding: 4px 12px; }}
+                                  padding: 4px 11px; }}
 QWidget[segmentado="true"][compacto="true"] QToolButton {{ padding: 4px 4px; }}
 QWidget#barra_da_vista QWidget[segmentado="true"] {{ border-radius: 7px; qproperty-raio_da_pilula: 5; }}
 QWidget#barra_da_vista QWidget[segmentado="true"] QToolButton {{ padding: 2px 9px; border-radius: 5px; }}
@@ -466,6 +466,7 @@ QFrame#secao_da_figura {{ border-bottom: 1px solid {t.borda}; }}
 QLabel#titulo_da_secao_da_figura {{ color: {t.texto}; font-weight: 600; }}
 QLabel#rotulo_da_propriedade, QLabel#largura_da_figura {{ color: {t.texto2}; }}
 QWidget#barra_de_edicao {{ background: {t.superficie}; border-bottom: 1px solid {t.borda}; }}
+QFrame#separador_da_barra {{ background: {t.borda}; border: none; }}
 QLabel#resumo_da_edicao {{ color: {t.texto2}; }}
 QLabel#resumo_da_edicao[nivel="aviso"] {{ color: {t.aviso}; }}
 QLabel#aviso_da_exportacao {{ color: {t.texto2}; }}

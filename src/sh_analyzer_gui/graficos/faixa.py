@@ -20,6 +20,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
 from typing import Any
 
 import numpy as np
@@ -99,6 +100,7 @@ class EixoDoTema(pg.AxisItem):
 
     conversaoMudou = Signal()
     expoente_maximo = 9
+    largura_comum: LarguraComum | None = None
 
     def __init__(self, orientacao: str, *, expoente_maximo: int = 9, categorias: bool = False):
         super().__init__(orientacao)
@@ -111,6 +113,11 @@ class EixoDoTema(pg.AxisItem):
             self.setToolTip(self.tr("Duplo clique: digitar os limites do eixo"))
         self.enableAutoSIPrefix(True)  # o setRange chama o updateAutoSIPrefix (o daqui)
         self.aplicar_tema(aparencia().tema)
+
+    def _updateWidth(self) -> None:
+        super()._updateWidth()
+        if self.largura_comum is not None:
+            self.largura_comum.pedir(self, self.maximumWidth())
 
     def aplicar_tema(self, t: Tema) -> None:
         """As cores e a fonte do tema; os números são escritos de novo (o separador decimal e os prefixos podem ter
@@ -242,6 +249,27 @@ class EixoDoTema(pg.AxisItem):
         if self.logMode:
             return [rotulo_logaritmico(v) for v in valores]
         return [decimal(s).replace("-", "−") for s in super().tickStrings(valores, escala, espacamento)]
+
+
+class LarguraComum:
+    """A mesma largura para os eixos verticais de gráficos empilhados, a do mais largo deles: sem isto, o mesmo instante (ou a
+    mesma frequência) cai num lugar diferente em cada um (DEF-10)."""
+
+    def __init__(self, eixos: Iterable[EixoDoTema]):
+        self._pedidas: dict[EixoDoTema, float] = {}
+        for eixo in eixos:
+            eixo.largura_comum = self
+            eixo._updateWidth()
+
+    def pedir(self, eixo: EixoDoTema, largura: float) -> None:
+        """``eixo`` quer esta largura: todos ficam com a maior."""
+        self._pedidas[eixo] = largura
+        maior = max(self._pedidas.values())
+        for outro in self._pedidas:
+            if outro.maximumWidth() != maior or outro.minimumWidth() != maior:
+                outro.setMaximumWidth(maior)
+                outro.setMinimumWidth(maior)
+                outro.picture = None
 
 
 _PREFIXOS_DO_LOG = ((9, "G"), (6, "M"), (3, "k"), (0, ""), (-3, "m"), (-6, "µ"), (-9, "n"))

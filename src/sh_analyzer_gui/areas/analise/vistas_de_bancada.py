@@ -122,7 +122,7 @@ class VistaDeMetricas(VistaLigada):
         self.grafico.setLabel("bottom", self.tr("ordem do harmônico"))
         self.grafico.setLabel("left", self.tr("nível (dBc)"))
         self._barras: list = []
-        self.tabela = _tabela("tabela_metricas", 3)
+        self.tabela = _tabela("tabela_metricas", 3, explicacao=2)
         baixo = QSplitter(Qt.Orientation.Horizontal)
         baixo.addWidget(self.grafico)
         baixo.addWidget(self.tabela)
@@ -389,7 +389,7 @@ class DialogoDeAliasing(AparecerEsmaecendo, QDialog):
         self.resumo.setObjectName("resumo_do_aliasing")
         self.resumo.setWordWrap(True)
         self.resumo.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.tabela = _tabela("tabela_aliasing", 2)
+        self.tabela = _tabela("tabela_aliasing", 2, elastica=-1)
         self.tabela.setAccessibleName(self.tr("Componentes achados"))
         self.tabela.horizontalHeader().setStretchLastSection(True)
         self.tabela.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)

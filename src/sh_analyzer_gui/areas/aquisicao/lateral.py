@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from ...ajuda import botao_de_ajuda
-from ...componentes.basicos import Botao
+from ...componentes.basicos import Botao, texto_ao_lado
 from ...componentes.painel import fonte_de_titulo
 from ...servicos.conexao_da_placa import ConexaoDaPlaca
 from ...tema.aplicar import aparencia
@@ -296,8 +296,8 @@ class BarraLateral(QWidget):
             traduzir("Conectar a uma placa pelo endereço (host, porta, usuário e, se precisar, um salto)")
         )
         self.por_ip.setProperty("variante", "fantasma")
-        self.por_ip.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.por_ip.setIconSize(QSize(16, 16))
+        texto_ao_lado(self.por_ip)
         self.por_ip.setAutoRaise(True)
         IconeDoTema(self.por_ip, "mais", "acento")
         self.por_ip.clicked.connect(self.conectarPorIp)

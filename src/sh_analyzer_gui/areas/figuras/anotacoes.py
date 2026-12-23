@@ -16,7 +16,6 @@ import math
 from collections.abc import Callable
 from dataclasses import replace
 
-from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -31,7 +30,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...componentes.basicos import Botao, CampoComUnidade
+from ...componentes.basicos import Botao, CampoComUnidade, texto_ao_lado
 from ...dados import figura as fig
 from ...dados.anotacoes import MEDIDAS, TIPOS, Anotacao, AnotacaoInvalida, rotulo, texto_da_cota
 from ...dados.desenho_da_figura import EixosDoPainel
@@ -226,7 +225,7 @@ class SecaoDasAnotacoes(_DoPainel):
         self.por = QToolButton()
         self.por.setObjectName("por_uma_anotacao")
         self.por.setText(self.tr("Pôr"))
-        self.por.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        texto_ao_lado(self.por)
         self.por.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         IconeDoTema(self.por, "mais")
         menu = QMenu(self.por)

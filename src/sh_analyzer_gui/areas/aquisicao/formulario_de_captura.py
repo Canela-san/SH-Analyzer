@@ -41,7 +41,7 @@ from sh_placa import pedido as pd
 from sh_placa.pedido import Canal, PedidoDeCaptura, PerfilDisponivel, Problema
 
 from ...componentes.acessibilidade import rotular
-from ...componentes.basicos import CampoComUnidade, RolagemVertical, RotuloDeIcone, Segmentado
+from ...componentes.basicos import CampoComUnidade, RolagemVertical, RotuloDeIcone, Segmentado, texto_ao_lado
 from ...componentes.numeros import (
     NumeroInvalido,
     formatar_bytes,
@@ -457,8 +457,8 @@ class FormularioDeCaptura(QWidget):
         self.botao_do_modelo.setObjectName("modelo_da_captura")
         self.botao_do_modelo.setProperty("variante", "fantasma")
         self.botao_do_modelo.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        self.botao_do_modelo.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.botao_do_modelo.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        texto_ao_lado(self.botao_do_modelo)
         IconeDoTema(self.botao_do_modelo, "baixo", "texto2", tamanho=12)
         topo = QHBoxLayout()
         topo.setContentsMargins(14, 10, 8, 4)
@@ -667,7 +667,7 @@ class FormularioDeCaptura(QWidget):
         self.abrir_avancado.setProperty("variante", "fantasma")
         self.abrir_avancado.setText(traduzir("Avançado"))
         self.abrir_avancado.setCheckable(True)
-        self.abrir_avancado.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        texto_ao_lado(self.abrir_avancado)
         self.abrir_avancado.setFont(fonte("corpo", QFont.Weight.DemiBold))
         self._icone_do_avancado = IconeDoTema(self.abrir_avancado, "direita", "texto2", tamanho=12)
         secao.titulo.setVisible(False)

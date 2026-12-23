@@ -41,7 +41,7 @@ from PySide6.QtWidgets import (
 from shiboken6 import isValid
 
 from ...componentes.arrastar_vista import vista_dos_dados
-from ...componentes.basicos import Botao
+from ...componentes.basicos import Botao, texto_ao_lado
 from ...componentes.painel import EstadoVazio
 from ...configuracao import gravar, ler_texto
 from ...dados.mapa_da_pagina import LINHAS, MOVEIS, TIPOS, Elemento
@@ -813,7 +813,7 @@ class AlcaDoArrasto(QToolButton):
         super().__init__(parent)
         self.setObjectName("arrastar_a_figura")
         self.setCursor(Qt.CursorShape.OpenHandCursor)
-        self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        texto_ao_lado(self)
         self.setAutoRaise(True)
         self._inicio: QPointF | None = None
 
@@ -1016,7 +1016,7 @@ class PaginaDaFigura(QWidget):
         self.botao_exportar = QToolButton()
         self.botao_exportar.setObjectName("exportar_da_pagina")
         self.botao_exportar.setText(self.tr("Exportar"))
-        self.botao_exportar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        texto_ao_lado(self.botao_exportar)
         self.botao_exportar.setAutoRaise(True)
         IconeDoTema(self.botao_exportar, "baixar")
         self.alca_do_arrasto = AlcaDoArrasto()

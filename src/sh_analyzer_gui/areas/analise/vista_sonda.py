@@ -26,13 +26,11 @@ from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QIcon, QKeySequence, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView,
-    QHeaderView,
     QLabel,
     QListWidget,
     QListWidgetItem,
     QSizePolicy,
     QSplitter,
-    QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
     QWidget,
@@ -43,9 +41,10 @@ from ...componentes.barra_da_vista import BarraDaVista
 from ...componentes.basicos import Botao
 from ...componentes.linha_de_informacao import LinhaDeInformacao
 from ...componentes.numeros import decimal, formatar_si
+from ...componentes.tabela_que_cabe import TabelaQueCabe
 from ...dados import perfis_de_sonda as ps
 from ...dados.cadeia import CorrecaoSonda
-from ...graficos.faixa import EixoDoTema, GradeDoTema
+from ...graficos.faixa import EixoDoTema, GradeDoTema, LarguraComum
 from ...graficos.ferramentas import FerramentasDosGraficos
 from ...graficos.grafico import ConjuntoDeGraficos
 from ...modelo.comandos import MudarOpcoesDaVista
@@ -55,9 +54,11 @@ from ...tema.tokens import Tema, cor_do_traco
 from ...utilidades_do_qt import so_na_tela
 from .vista_base import VistaBase
 
+LARGURA_DOS_PERFIS = 212
+ALTURA_DOS_CANAIS = 116  # o título e dois canais
 PERTO_PX = 12  # o mouse a até isto de um ponto mostra os valores dele
 ESPERA_MS = 0  # as mudanças do projeto (um gesto pode trazer várias) refazem a vista uma vez
-COLUNAS = ("Captura", "Canal", "Sonda registrada", "Perfil", "Por quê", "Correção nos traços")
+COLUNAS = ("Captura", "Canal", "Sonda", "Perfil", "Por quê", "Correção")
 
 
 class VistaDePerfis(VistaBase, QWidget):
@@ -112,6 +113,7 @@ class VistaDePerfis(VistaBase, QWidget):
         coluna.setContentsMargins(8, 0, 4, 8)
         coluna.addWidget(self.lista, 3)
         coluna.addWidget(self.detalhe, 2)
+        esquerda.setMinimumWidth(LARGURA_DOS_PERFIS)  # sem ele, numa tela de notebook, os nomes sumiam
 
         self.grafico = ConjuntoDeGraficos()
         self.grafico.setObjectName("bode")
@@ -131,6 +133,7 @@ class VistaDePerfis(VistaBase, QWidget):
             plot.getViewBox().addItem(grade, ignoreBounds=True)
             self.grades.append(grade)
         self.fase.getViewBox().setXLink(self.magnitude.getViewBox())
+        LarguraComum(esquerda for _, esquerda in self.eixos.values())
         self.eixos["magnitude"][1].definir_rotulo(self.tr("ganho (dB)"))
         self.eixos["fase"][1].definir_rotulo(self.tr("fase (°)"))
         self.eixos["magnitude"][0].setStyle(showValues=False)
@@ -165,7 +168,7 @@ class VistaDePerfis(VistaBase, QWidget):
         esc.triggered.connect(lambda _=False: self.ferramentas.esc())
         self.addAction(esc)
 
-        self.canais = QTableWidget(0, len(COLUNAS))
+        self.canais = TabelaQueCabe(0, len(COLUNAS), elasticas=(0, 4, 5), minimo=110)
         self.canais.setObjectName("canais_e_perfis")
         self.canais.setAccessibleName(self.tr("Canais e perfis"))
         self.canais.setHorizontalHeaderLabels([self.tr(c) for c in COLUNAS])
@@ -173,23 +176,20 @@ class VistaDePerfis(VistaBase, QWidget):
         self.canais.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.canais.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.canais.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
-        self.canais.setWordWrap(True)
-        cabecalho = self.canais.horizontalHeader()
-        cabecalho.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
-        cabecalho.setSectionResizeMode(4, QHeaderView.ResizeMode.Stretch)
-        cabecalho.setSectionResizeMode(5, QHeaderView.ResizeMode.Stretch)
         self.canais.cellClicked.connect(self._canal_clicado)
+        self.canais.setMinimumHeight(ALTURA_DOS_CANAIS)
 
-        direita = QSplitter(Qt.Orientation.Vertical)
-        direita.addWidget(self.grafico)
-        direita.addWidget(self.canais)
-        direita.setStretchFactor(0, 3)
-        direita.setStretchFactor(1, 1)
-        divisao = QSplitter(Qt.Orientation.Horizontal)
-        divisao.addWidget(esquerda)
-        divisao.addWidget(direita)
-        divisao.setStretchFactor(0, 1)
-        divisao.setStretchFactor(1, 4)
+        em_cima = QSplitter(Qt.Orientation.Horizontal)
+        em_cima.addWidget(esquerda)
+        em_cima.addWidget(self.grafico)
+        em_cima.setStretchFactor(0, 1)
+        em_cima.setStretchFactor(1, 4)
+        em_cima.setCollapsible(0, False)
+        divisao = QSplitter(Qt.Orientation.Vertical)  # a tabela embaixo dos dois: ela precisa da largura toda
+        divisao.addWidget(em_cima)
+        divisao.addWidget(self.canais)
+        divisao.setStretchFactor(0, 3)
+        divisao.setStretchFactor(1, 1)
         coluna = QVBoxLayout(self)
         coluna.setContentsMargins(0, 0, 0, 0)
         coluna.setSpacing(0)
@@ -583,7 +583,7 @@ class VistaDePerfis(VistaBase, QWidget):
                 item.setData(Qt.ItemDataRole.UserRole, linha[-1])
                 item.setToolTip(texto)
                 self.canais.setItem(i, j, item)
-        self.canais.resizeRowsToContents()
+        self.canais.arranjar()
 
     def _canal_clicado(self, linha: int, _coluna: int) -> None:
         item = self.canais.item(linha, 0)

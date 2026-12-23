@@ -14,7 +14,6 @@ from typing import Any
 from PySide6.QtCore import QSignalBlocker, Qt, QTimer
 from PySide6.QtWidgets import (
     QAbstractItemView,
-    QHBoxLayout,
     QHeaderView,
     QInputDialog,
     QLabel,
@@ -26,7 +25,9 @@ from PySide6.QtWidgets import (
 from shiboken6 import isValid
 
 from ...componentes.basicos import Botao
+from ...componentes.fluxo import LayoutDeFluxo
 from ...componentes.numeros import separador_decimal
+from ...componentes.painel import EstadoVazio
 from ...dados.anotacoes import TIPOS, Anotacao, formatar
 
 PAPEL_ID = Qt.ItemDataRole.UserRole
@@ -54,11 +55,12 @@ class ListaDeAnotacoes(QWidget):
         self.botao_grupo.setObjectName("por_no_grupo")
         self.botao_grupo.setToolTip(self.tr("Junta as anotações escolhidas num grupo (um nome vazio as tira dele)"))
         self.botao_grupo.clicked.connect(lambda: self.por_no_grupo())
-        topo = QHBoxLayout()
+        self.botoes = (self.botao_grupo, self.botao_mostrar, self.botao_travar)
+        topo = LayoutDeFluxo()  # numa janela estreita, os botões descem para a linha de baixo
         topo.setContentsMargins(10, 6, 10, 0)
-        topo.addWidget(self.resumo, 1)
-        for b in (self.botao_grupo, self.botao_mostrar, self.botao_travar):
-            topo.addWidget(b)
+        for w in (self.resumo, *self.botoes):
+            topo.addWidget(w)
+        self.vazio = EstadoVazio(self.tr("Sem anotações"), " ", icone_nome="texto", compacto=True)
         self.arvore = QTreeWidget()
         self.arvore.setObjectName("arvore_das_anotacoes")
         self.arvore.setHeaderLabels([self.tr("Anotação"), self.tr("Texto"), self.tr("Onde")])
@@ -78,6 +80,7 @@ class ListaDeAnotacoes(QWidget):
         coluna.setSpacing(4)
         coluna.addLayout(topo)
         coluna.addWidget(self.arvore, 1)
+        coluna.addWidget(self.vazio, 1)
         self._espera = QTimer(self)
         self._espera.setSingleShot(True)
         self._espera.setInterval(0)
@@ -154,13 +157,15 @@ class ListaDeAnotacoes(QWidget):
                 if a.id in escolhidas:
                     item.setSelected(True)
         n = len(anotacoes)
-        if vista is None:
-            self.resumo.setText(self.tr("Abra uma vista para ver as anotações dela."))
-        elif not n:
-            self.resumo.setText(
-                self.tr("Nenhuma anotação nesta vista: o clique direito no gráfico (ou a barra de anotação) põe uma.")
-            )
-        else:
+        self.vazio.texto.setText(
+            self.tr("Abra uma vista para ver as anotações dela.")
+            if vista is None
+            else self.tr("O clique direito no gráfico (ou a barra de anotação) põe uma nesta vista.")
+        )
+        for w in (self.resumo, *self.botoes, self.arvore):
+            w.setVisible(n > 0)
+        self.vazio.setVisible(not n)
+        if n:
             ocultas = sum(a.oculta for a in anotacoes)
             self.resumo.setText(
                 self.tr("{} anotações nesta vista").format(n)
@@ -168,8 +173,6 @@ class ListaDeAnotacoes(QWidget):
             )
         todas_travadas = bool(n) and all(a.travada for a in anotacoes)
         self.botao_travar.setText(self.tr("Destravar todas") if todas_travadas else self.tr("Travar todas"))
-        for b in (self.botao_travar, self.botao_mostrar, self.botao_grupo):
-            b.setEnabled(bool(n))
         self.botao_mostrar.setEnabled(any(a.oculta for a in anotacoes))
 
     def _anotacao(self, id_: str) -> Anotacao | None:

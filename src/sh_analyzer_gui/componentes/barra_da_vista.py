@@ -43,6 +43,7 @@ from ..configuracao import gravar, ler_texto
 from ..tema.icones import IconeDoTema
 from ..tema.movimento import AparecerEsmaecendo
 from .acessibilidade import rotular
+from .basicos import texto_ao_lado
 
 LARGURA_MINIMA_DAS_ESCOLHAS = 200  # com menos que isso na primeira linha, as ferramentas ficam só com o ícone
 CHAVE_DOS_NOMES = "aparencia/nomes_nas_ferramentas"
@@ -340,11 +341,7 @@ class BarraDaVista(QWidget):
             botao.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
         elif com_texto:
             self._com_texto.append(botao)
-            botao.setToolButtonStyle(
-                Qt.ToolButtonStyle.ToolButtonIconOnly
-                if self._so_icones
-                else Qt.ToolButtonStyle.ToolButtonTextBesideIcon
-            )
+            texto_ao_lado(botao, not self._so_icones)
         else:
             botao.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
         self._linha_das_ferramentas.insertWidget(self._linha_das_ferramentas.indexOf(self.mais), botao)
@@ -404,9 +401,7 @@ class BarraDaVista(QWidget):
         else:  # só o olho (e quantas estão ligadas); a setinha é do QSS
             texto = "" if n == 0 else str(n)
         self.exibir.setText(texto)
-        self.exibir.setToolButtonStyle(
-            Qt.ToolButtonStyle.ToolButtonTextBesideIcon if texto else Qt.ToolButtonStyle.ToolButtonIconOnly
-        )
+        texto_ao_lado(self.exibir, bool(texto))
 
     # ------------------------------------------------------------------ o texto das ferramentas
 
@@ -420,18 +415,16 @@ class BarraDaVista(QWidget):
                 continue
             visiveis += 1
             if w is self.exibir and isinstance(w, QToolButton):
-                texto, estilo = w.text(), w.toolButtonStyle()
+                texto = w.text()
                 self._contar_como(com_texto)
                 total += w.sizeHint().width()
                 w.setText(texto)
-                w.setToolButtonStyle(estilo)
+                texto_ao_lado(w, bool(texto))
             elif isinstance(w, QToolButton) and w in self._com_texto:
-                estilo = w.toolButtonStyle()
-                w.setToolButtonStyle(
-                    Qt.ToolButtonStyle.ToolButtonTextBesideIcon if com_texto else Qt.ToolButtonStyle.ToolButtonIconOnly
-                )
+                antes = w.toolButtonStyle() != Qt.ToolButtonStyle.ToolButtonIconOnly
+                texto_ao_lado(w, com_texto)
                 total += w.sizeHint().width()
-                w.setToolButtonStyle(estilo)
+                texto_ao_lado(w, antes)
             else:
                 total += w.sizeHint().width()
         return total + self._linha_das_ferramentas.spacing() * max(0, visiveis - 1)
@@ -451,12 +444,10 @@ class BarraDaVista(QWidget):
         if self._nomes:  # com os nomes: o texto sai antes de apertar as escolhas
             livre = self.width() - 16 - (largura_do_meio if cabe_o_meio else 0) - self._largura_das_ferramentas(True)
             so_icones = livre < LARGURA_MINIMA_DAS_ESCOLHAS
-        estilo = Qt.ToolButtonStyle.ToolButtonIconOnly if so_icones else Qt.ToolButtonStyle.ToolButtonTextBesideIcon
         mudou = so_icones != self._so_icones
         self._so_icones = so_icones
         for b in self._com_texto:
-            if b.toolButtonStyle() != estilo:
-                b.setToolButtonStyle(estilo)
+            texto_ao_lado(b, not so_icones)
         if mudou:
             self._contar()
         self._mandar_ao_mais()

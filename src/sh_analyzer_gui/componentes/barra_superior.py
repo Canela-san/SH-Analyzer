@@ -17,7 +17,7 @@ from ..tema import movimento
 from ..tema.aplicar import aparencia
 from ..tema.icones import IconeDoTema
 from ..tema.tokens import TAMANHOS
-from .basicos import Segmentado
+from .basicos import Segmentado, texto_ao_lado
 
 ALTURA = 44
 LADO_DA_MARCA = 22
@@ -98,8 +98,8 @@ class ChipDaPlaca(QToolButton):
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self.setObjectName("chip_placa")
-        self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.setIconSize(QSize(14, 14))
+        texto_ao_lado(self)
         self.setFixedHeight(26)
         fonte = QFont()
         fonte.setPixelSize(TAMANHOS["secundario"])
@@ -163,9 +163,9 @@ class BarraSuperior(QWidget):
         self.botao_projeto = QToolButton()
         self.botao_projeto.setObjectName("botao_projeto")
         self.botao_projeto.setProperty("variante", "fantasma")
-        self.botao_projeto.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.botao_projeto.setLayoutDirection(Qt.LayoutDirection.RightToLeft)  # a seta depois do nome
         self.botao_projeto.setIconSize(QSize(14, 14))
+        texto_ao_lado(self.botao_projeto)
         self.botao_projeto.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         IconeDoTema(self.botao_projeto, "baixo", "texto2", tamanho=14)
         self.definir_projeto(self.tr("sem título"))
@@ -180,8 +180,8 @@ class BarraSuperior(QWidget):
         # clique mostra o cartão dela de novo (a janela liga).
         self.botao_atualizacao = QToolButton()
         self.botao_atualizacao.setObjectName("botao_atualizacao")
-        self.botao_atualizacao.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.botao_atualizacao.setIconSize(QSize(15, 15))
+        texto_ao_lado(self.botao_atualizacao)
         self.botao_atualizacao.setFixedHeight(28)
         self.botao_atualizacao.setCursor(Qt.CursorShape.PointingHandCursor)
         IconeDoTema(self.botao_atualizacao, "baixar", "destaque", tamanho=15)
@@ -244,9 +244,7 @@ class BarraSuperior(QWidget):
         compacta = evento.size().width() < LARGURA_COMPACTA
         self.rotulo_projeto.setVisible(not compacta)
         for botao in (self.chip_placa, self.botao_atualizacao):
-            botao.setToolButtonStyle(
-                Qt.ToolButtonStyle.ToolButtonIconOnly if compacta else Qt.ToolButtonStyle.ToolButtonTextBesideIcon
-            )
+            texto_ao_lado(botao, not compacta)
         super().resizeEvent(evento)
         self._ajustar_minimos()
 

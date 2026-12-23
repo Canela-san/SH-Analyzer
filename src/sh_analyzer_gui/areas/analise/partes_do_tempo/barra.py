@@ -15,6 +15,7 @@ from PySide6.QtWidgets import QToolButton
 from shiboken6 import isValid
 
 from ....componentes.barra_da_vista import BarraDaVista
+from ....componentes.basicos import texto_ao_lado
 from ....componentes.chip import ChipDeTraco
 from ....componentes.numeros import decimal, formatar_si
 from ....graficos.faixa import divisao_do_eixo
@@ -127,8 +128,8 @@ class BarraDaVistaDeTempo:
         sobrepor = QToolButton()
         sobrepor.setObjectName("botao_sobrepor")
         sobrepor.setDefaultAction(self.acao_sobrepor)
-        sobrepor.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         sobrepor.setIconSize(QSize(16, 16))
+        texto_ao_lado(sobrepor)
         sobrepor.setAutoRaise(True)
         sobrepor.setProperty("variante", "fantasma")
         self._barra.adicionar_escolha(sobrepor)

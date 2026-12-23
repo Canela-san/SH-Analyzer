@@ -67,7 +67,8 @@ class MotorSvg(QIconEngine):
     def actualSize(self, size: QSize, mode, state) -> QSize:
         if self._tamanho is None:
             return QSize(size)
-        return QSize(min(size.width(), self._tamanho), min(size.height(), self._tamanho))
+        vao = max(0, size.width() - size.height())  # um pedido mais largo que alto: o desenho à esquerda, e o vão
+        return QSize(min(size.width() - vao, self._tamanho) + vao, min(size.height(), self._tamanho))
 
     def availableSizes(self, mode=_Modo.Normal, state=_Estado.Off) -> list[QSize]:
         lados = self._tamanhos or ((self._tamanho,) if self._tamanho is not None else ())
@@ -88,8 +89,10 @@ class MotorSvg(QIconEngine):
     def paint(self, painter: QPainter, rect: QRect, mode, state) -> None:
         dispositivo = painter.device()
         escala = dispositivo.devicePixelRatioF() if dispositivo is not None else 1.0
-        mapa = self.scaledPixmap(rect.size(), mode, state, escala)
-        lado = self.actualSize(rect.size(), mode, state)
+        menor = min(rect.width(), rect.height())
+        pedido = rect.size() if self._tamanho is None else QSize(menor, menor)  # sem o vão: no meio do retângulo
+        mapa = self.scaledPixmap(pedido, mode, state, escala)
+        lado = self.actualSize(pedido, mode, state)
         alvo = QRect(0, 0, lado.width(), lado.height())
         alvo.moveCenter(rect.center())
         painter.drawPixmap(alvo, mapa)
@@ -126,7 +129,7 @@ class MotorSvg(QIconEngine):
         pintor = QPainter(mapa)
         pintor.setRenderHint(QPainter.RenderHint.Antialiasing)
         pintor.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        _renderizador(conteudo).render(pintor, QRectF(0, 0, largura, altura))
+        _renderizador(conteudo).render(pintor, QRectF(0, 0, min(largura, altura) if self._tamanho else largura, altura))
         pintor.end()
         if gerar:
             mapa = _gerado_pelo_estilo(mode, mapa)
@@ -224,11 +227,5 @@ class IconeDoTema(QObject):
 
     def _aplicar(self, tema: Tema) -> None:
         cor = getattr(tema, self.papel)
-        if self.papel_ligado is None:
-            self._alvo.setIcon(icone(self.nome, cor, self.tamanho))
-        else:
-            self._alvo.setIcon(
-                icone_com_estados(
-                    self.nome, cor, getattr(tema, self.papel_ligado), tema.mudo, self.tamanho, self.nome_ligado
-                )
-            )
+        ligado = cor if self.papel_ligado is None else getattr(tema, self.papel_ligado)
+        self._alvo.setIcon(icone_com_estados(self.nome, cor, ligado, tema.mudo, self.tamanho, self.nome_ligado))

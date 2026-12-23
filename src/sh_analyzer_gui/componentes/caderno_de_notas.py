@@ -64,6 +64,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..componentes import matematica
+from ..componentes.basicos import texto_ao_lado
 from ..componentes.fluxo import LayoutDeFluxo
 from ..dados import notas, tabela_markdown
 from ..dados.notas import ESQUEMA, Referencia, ReferenciaInvalida
@@ -832,7 +833,7 @@ class CadernoDeNotas(QWidget):
         self.ref_da_vista.setToolTip(
             self.tr("Um link para o que a vista à frente mostra (o clique nele volta até ali)")
         )
-        self.ref_da_vista.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        texto_ao_lado(self.ref_da_vista)
         self.ref_da_vista.setAutoRaise(True)
         IconeDoTema(self.ref_da_vista, "link")
         self.ref_da_vista.clicked.connect(self._referenciar_a_vista)
@@ -840,7 +841,7 @@ class CadernoDeNotas(QWidget):
         self.imagem.setObjectName("imagem_da_vista")
         self.imagem.setText(self.tr("Imagem da vista"))
         self.imagem.setToolTip(self.tr("A imagem do gráfico à frente, guardada no caderno"))
-        self.imagem.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        texto_ao_lado(self.imagem)
         self.imagem.setAutoRaise(True)
         IconeDoTema(self.imagem, "imagem")
         self.imagem.clicked.connect(self._imagem_da_vista)
@@ -849,7 +850,7 @@ class CadernoDeNotas(QWidget):
         self.ver.setText(self.tr("Ver"))
         self.ver.setToolTip(self.tr("A página formatada (o clique numa referência leva ao gráfico)"))
         self.ver.setCheckable(True)
-        self.ver.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        texto_ao_lado(self.ver)
         self.ver.setAutoRaise(True)
         IconeDoTema(self.ver, "olho", papel_ligado="acento")
         self.ver.toggled.connect(self.mostrar_formatada)

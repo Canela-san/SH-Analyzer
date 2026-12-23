@@ -73,7 +73,7 @@ def test_a_lista_mostra_esconde_agrupa_trava_e_leva_ate_a_anotacao(vista_aberta,
     assert caixa.viewRange()[0][1] - caixa.viewRange()[0][0] == pytest.approx(largura, rel=0.05)
     # Outra aba: a lista segue a vista à frente (sem vista, ela diz).
     lista.mostrar(None)
-    assert lista.arvore.topLevelItemCount() == 0 and "Abra uma vista" in lista.resumo.text()
+    assert lista.arvore.topLevelItemCount() == 0 and "Abra uma vista" in lista.vazio.texto.text()
 
 
 def test_a_ponta_da_seta_e_o_marcador_grudam_na_amostra(vista_aberta, qtbot):  # noqa: F811

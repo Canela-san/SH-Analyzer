@@ -33,7 +33,7 @@ from PySide6.QtWidgets import (
 from ..tema import movimento
 from ..tema.aplicar import aparencia
 from ..tema.fontes import com_algarismos_tabulares
-from ..tema.icones import IconeDoTema, icone
+from ..tema.icones import IconeDoTema, icone, icone_com_estados
 from ..tema.tokens import TAMANHOS, Tema
 from .numeros import NumeroInvalido, decimal, formatar_si, ler_numero
 
@@ -44,6 +44,28 @@ def repolir(widget: QWidget) -> None:
     """Reaplica o QSS depois de mudar uma propriedade usada nos seletores (``[invalido="true"]``)."""
     widget.style().unpolish(widget)
     widget.style().polish(widget)
+
+
+VAO_A_MAIS = 2
+"""O que o ícone ganha de largura ao lado de um texto: com os 4 px do Qt, 6 px entre os dois (DEF-09)."""
+
+
+def tamanho_do_icone(lado: int, com_texto: bool) -> QSize:
+    """O ``iconSize`` de um botão com um ícone de ``lado`` px: com um texto ao lado, mais largo (o motor dos ícones desenha à
+    esquerda e deixa o vão)."""
+    return QSize(lado + VAO_A_MAIS if com_texto else lado, lado)
+
+
+def texto_ao_lado(botao: QToolButton, ligado: bool = True) -> None:
+    """Põe o texto ao lado do ícone de um botão de ferramenta, com o vão certo, ou deixa só o ícone. É o único lugar que mexe
+    nisto (um teste confere). Chame depois do ``setIconSize``."""
+    lado = botao.iconSize().height()
+    estilo = Qt.ToolButtonStyle.ToolButtonTextBesideIcon if ligado else Qt.ToolButtonStyle.ToolButtonIconOnly
+    if botao.toolButtonStyle() != estilo:
+        botao.setToolButtonStyle(estilo)
+    # Da direita para a esquerda (a seta depois do texto), o vão do Qt basta: o a mais ficaria do lado de fora.
+    da_esquerda = botao.layoutDirection() == Qt.LayoutDirection.LeftToRight
+    botao.setIconSize(tamanho_do_icone(lado, ligado and da_esquerda))
 
 
 class Botao(QPushButton):
@@ -63,17 +85,21 @@ class Botao(QPushButton):
         self.icone_nome = icone_nome
         if variante != "secundario":
             self.setProperty("variante", variante)
-        self.setIconSize(QSize(16, 16))
+        self.setText(texto)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         aparencia().mudou.connect(self._recolorir)
         self._recolorir(aparencia().tema)
+
+    def setText(self, texto: str) -> None:
+        super().setText(texto)
+        self.setIconSize(tamanho_do_icone(16, bool(texto)))
 
     def _recolorir(self, tema: Tema) -> None:
         if self.icone_nome:
             cor = {"primario": tema.acento_texto, "fantasma": tema.texto2, "perigo": tema.erro}.get(
                 self.variante, tema.texto
             )
-            self.setIcon(icone(self.icone_nome, cor))
+            self.setIcon(icone_com_estados(self.icone_nome, cor, cor, tema.mudo))  # desligado, na cor do texto dele
 
 
 class RotuloDeIcone(QLabel):
@@ -230,8 +256,8 @@ class Segmentado(QWidget):
             b.setCheckable(True)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             if icones is not None:
-                b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
                 b.setIconSize(QSize(15, 15))
+                texto_ao_lado(b)
                 IconeDoTema(b, icones[i], "texto2", papel_ligado="acento", tamanho=15)
             b.installEventFilter(self)
             self._grupo.addButton(b, i)

@@ -34,7 +34,7 @@ from PySide6.QtWidgets import (
 from shiboken6 import isValid
 
 from ..tema import movimento
-from .basicos import BarraDeAbas
+from .basicos import BarraDeAbas, texto_ao_lado
 
 DISPOSICOES = ("uma", "lado_a_lado", "empilhadas", "uma_e_duas", "dois_por_dois")
 CELULAS = {"uma": 1, "lado_a_lado": 2, "empilhadas": 2, "uma_e_duas": 3, "dois_por_dois": 4}
@@ -70,7 +70,7 @@ class CelulaDaGrade(QFrame):
         self.nome = QToolButton()
         self.nome.setObjectName("nome_da_celula")
         self.nome.setAutoRaise(True)
-        self.nome.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        texto_ao_lado(self.nome)
         self.nome.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.nome.setToolTip(traduzir("Trocar a vista desta parte"))
         self.menu = QMenu(self.nome)
@@ -472,6 +472,7 @@ class AbasEmGrade(QWidget):
         juntas: as colunas ficam alinhadas)."""
         if self._raiz is not None:
             self._layout_do_miolo.removeWidget(self._raiz)
+            self._raiz.hide()  # até ser apagada, ela apareceria por baixo da nova
             self._raiz.deleteLater()
         n = CELULAS[disposicao]
         self._celulas = [CelulaDaGrade(self) for _ in range(n)]

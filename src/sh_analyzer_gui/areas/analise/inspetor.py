@@ -30,6 +30,7 @@ from supraharmonicos.api import cabecalho_em_dict, descrever_cabecalho
 from ... import idioma
 from ...componentes.basicos import Botao, RolagemVertical
 from ...componentes.caderno import ListaDoCaderno
+from ...componentes.fluxo import LayoutDeFluxo
 from ...componentes.numeros import formatar_campo, formatar_data_hora
 from ...componentes.painel import EstadoVazio
 from ...componentes.toast import Toast
@@ -174,8 +175,7 @@ class InspetorDaFonte(RolagemVertical):
             self.barra_piramide.setFixedHeight(6)
             coluna.addWidget(self.estado_piramide)
             coluna.addWidget(self.barra_piramide)
-            copiar = QHBoxLayout()
-            copiar.setSpacing(4)
+            copiar = LayoutDeFluxo(espaco=4)  # os três não cabem numa linha do inspetor
             self.copiar_texto = Botao(self.tr("Copiar texto"), "fantasma", "copiar")
             self.copiar_texto.setObjectName("copiar_cabecalho_texto")
             self.copiar_texto.setToolTip(self.tr("O cabeçalho como aparece aqui, seção a seção"))
@@ -193,7 +193,6 @@ class InspetorDaFonte(RolagemVertical):
             copiar.addWidget(self.corrigir)
             copiar.addWidget(self.copiar_texto)
             copiar.addWidget(self.copiar_json)
-            copiar.addStretch(1)
             coluna.addLayout(copiar)
             cabecalho = fonte.captura.cabecalho
             for titulo, linhas in descrever_cabecalho(fonte.captura, formatar_campo, formatar_data_hora, idioma.t):

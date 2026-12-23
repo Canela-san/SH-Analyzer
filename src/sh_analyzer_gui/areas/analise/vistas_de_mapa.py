@@ -396,9 +396,9 @@ class VistaLigada(VistaBase, QWidget):
         if self._tarefa is not None and self._tarefa.ativa:
             self._tarefa.cancelar()
         tempo = self.vista_de_tempo()
-        self.erro, self.aguardando = "", False
         tracos = tempo.vista.tracos if tempo is not None else ()
         if tempo is None or not tracos:
+            self.erro, self.aguardando = "", False
             self.resultado, self.traco, self.trecho_atual = None, None, None
             self.info.setText(self.tr("Nenhum traço na vista de tempo ligada: plote um canal."))
             self._desenhar()
@@ -410,6 +410,7 @@ class VistaLigada(VistaBase, QWidget):
         except KeyError:
             return
         if fonte.esta_ausente:
+            self.erro, self.aguardando = "", False
             self.info.setText(self.tr("A captura de {} está ausente.").format(traco.nome))
             return
         a, b, nota = self._o_trecho(tempo, traco, fonte.canal(r.canal))
@@ -430,9 +431,10 @@ class VistaLigada(VistaBase, QWidget):
         if chave == self._chave_calculada and not self.aguardando and traco is self.traco:
             self._terminar_o_esqueleto()
             self.opcoes_calculadas = opcoes  # o mesmo trecho com as mesmas opções da conta: nada a refazer
-            self._mostrar_info()
+            self._mostrar_info()  # com o erro da conta, se ela deu um
             return
 
+        self.erro, self.aguardando = "", False
         mostrar = partial(self._mostrar_o_resultado, traco, trecho, opcoes, chave)
         guardado = self.memoria.obter(chave)
         if guardado is not None:  # já calculado antes, aqui ou noutra vista

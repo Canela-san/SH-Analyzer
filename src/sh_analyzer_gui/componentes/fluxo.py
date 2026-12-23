@@ -1,5 +1,6 @@
 """Um layout que põe os widgets lado a lado e quebra a linha quando acaba a largura, como as palavras de um texto:
-a legenda de chips de uma vista com muitos traços cresce para baixo, sem rolagem e sem cortar nenhum chip."""
+a legenda de chips de uma vista com muitos traços cresce para baixo, sem rolagem e sem cortar nenhum chip. Os de alturas
+diferentes ficam centrados na linha."""
 
 from __future__ import annotations
 
@@ -63,16 +64,25 @@ class LayoutDeFluxo(QLayout):
     def _arranjar(self, retangulo: QRect, so_medir: bool) -> int:
         m = self.contentsMargins()
         area = retangulo.adjusted(m.left(), m.top(), -m.right(), -m.bottom())
-        x, y, altura_da_linha = area.x(), area.y(), 0
-        for item in self._itens:
-            tamanho = item.sizeHint()
-            proximo = x + tamanho.width() + self._espaco
-            if proximo - self._espaco > area.right() + 1 and altura_da_linha > 0:
-                x, y = area.x(), y + altura_da_linha + self._espaco
-                proximo = x + tamanho.width() + self._espaco
-                altura_da_linha = 0
+        x, y = area.x(), area.y()
+        linha: list[tuple[QLayoutItem, int, QSize]] = []
+
+        def fechar_a_linha() -> int:
+            """Põe os da linha, cada um no meio da altura dela; devolve a altura."""
+            altura = max((tamanho.height() for _, _, tamanho in linha), default=0)
             if not so_medir:
-                item.setGeometry(QRect(QPoint(x, y), tamanho))
-            x = proximo
-            altura_da_linha = max(altura_da_linha, tamanho.height())
-        return y + altura_da_linha - retangulo.y() + m.bottom()
+                for item, a_esquerda, tamanho in linha:
+                    acima = (altura - tamanho.height()) // 2
+                    item.setGeometry(QRect(QPoint(a_esquerda, y + acima), tamanho))
+            return altura
+
+        for item in self._itens:
+            if item.isEmpty():  # um widget escondido não ocupa lugar
+                continue
+            tamanho = item.sizeHint()
+            if linha and x + tamanho.width() > area.right() + 1:
+                y += fechar_a_linha() + self._espaco
+                x, linha = area.x(), []
+            linha.append((item, x, tamanho))
+            x += tamanho.width() + self._espaco
+        return y + fechar_a_linha() - retangulo.y() + m.bottom()

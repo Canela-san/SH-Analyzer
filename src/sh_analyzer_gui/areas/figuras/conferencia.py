@@ -10,7 +10,7 @@ from __future__ import annotations
 from PySide6.QtCore import QPoint, Qt, Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QToolButton, QVBoxLayout, QWidget
 
-from ...componentes.basicos import Botao
+from ...componentes.basicos import Botao, texto_ao_lado
 from ...dados.verificador import Aviso
 from ...tema.elevacao import Sombra
 from ...tema.icones import IconeDoTema
@@ -31,7 +31,7 @@ class ConferenciaDaFigura(QFrame):
         self.cabeca = QToolButton()
         self.cabeca.setObjectName("abrir_a_conferencia")
         self.cabeca.setAutoRaise(True)
-        self.cabeca.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        texto_ao_lado(self.cabeca)
         self.cabeca.setToolTip(
             self.tr(
                 "O que a revista recusa ou o leitor não enxerga: a letra pequena, a linha fina, "
