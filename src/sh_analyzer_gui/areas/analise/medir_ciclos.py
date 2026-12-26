@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 from PySide6.QtCore import QObject
-from PySide6.QtWidgets import QInputDialog, QMenu
+from PySide6.QtWidgets import QDialog, QInputDialog, QMenu
 from shiboken6 import isValid
 from supraharmonicos.api import ErroSHAN
 
@@ -61,9 +61,15 @@ class MedidorDeCiclos(QObject):
             self.medir(n)
 
     def _pedir_numero(self) -> int | None:
-        titulo, rotulo = idioma.t("Medir ciclos"), idioma.t("Quantos ciclos entre o C1 e o C2:")
-        n, aceito = QInputDialog.getInt(self.vista, titulo, rotulo, 20, 1, 3000)
-        return n if aceito else None
+        dialogo = QInputDialog(self.vista)
+        dialogo.setInputMode(QInputDialog.InputMode.IntInput)
+        dialogo.setWindowTitle(idioma.t("Medir ciclos"))
+        dialogo.setLabelText(idioma.t("Quantos ciclos entre o C1 e o C2:"))
+        dialogo.setIntRange(1, 3000)
+        dialogo.setIntValue(20)
+        aceito = dialogo.exec() == QDialog.DialogCode.Accepted
+        dialogo.deleteLater()
+        return dialogo.intValue() if aceito else None
 
     # ------------------------------------------------------------------ pôr os cursores
 

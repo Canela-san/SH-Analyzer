@@ -29,7 +29,7 @@ import datetime
 import json
 import logging
 import os
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 from PySide6.QtWidgets import QApplication
@@ -122,6 +122,19 @@ def mudar_tela_de_carregamento(estilo: str) -> None:
     if estilo not in carregamento.ESTILOS:
         raise ValueError(f"estilo desconhecido: {estilo!r} (use {', '.join(carregamento.ESTILOS)})")
     gravar(carregamento.CHAVE, estilo)
+
+
+def telas_do_sorteio() -> tuple[str, ...]:
+    """Os desenhos que entram no sorteio da tela de carregamento "Aleatória" (todos, sem uma escolha)."""
+    return carregamento.do_sorteio()
+
+
+def mudar_telas_do_sorteio(estilos: Sequence[str]) -> None:
+    """Vazia ou completa: todos, também os que vierem numa versão nova."""
+    if set(estilos) - set(carregamento.DESENHOS):
+        raise ValueError(f"desenho desconhecido em {estilos!r}")
+    todos = not estilos or set(estilos) == set(carregamento.DESENHOS)
+    gravar(carregamento.CHAVE_DO_SORTEIO, [] if todos else list(estilos))
 
 
 def alternar_tema() -> None:

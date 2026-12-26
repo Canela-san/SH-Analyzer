@@ -257,8 +257,9 @@ class DesenhoDaVistaDeEspectro:
             else:
                 x0, x1 = vb.viewRange()[0]
                 largura = x1 - x0
-                f_min, f_max = 10 ** (x0 - largura / 2), 10 ** (x1 + largura / 2)
-            item.setData(*esp.envoltoria_log(d, f_min, f_max, 2 * colunas))
+                f_min, f_max = 10 ** max(x0 - largura / 2, -300.0), 10 ** min(x1 + largura / 2, 300.0)
+            f, niveis = esp.envoltoria_log(d, f_min, f_max, 2 * colunas)
+            item.setData(np.log10(f), niveis)  # a curva não tem escala própria: já na posição do eixo
 
     def _redesenhar_marcas(self: VistaDeEspectro) -> None:
         """As marcas de todos os traços desenhados, cada uma na escala do seu traço."""

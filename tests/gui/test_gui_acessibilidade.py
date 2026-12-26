@@ -183,7 +183,8 @@ def test_cada_controle_dos_dialogos_tem_nome(janela, qtbot, tmp_path, monkeypatc
             while pilha.index() > indice:
                 pilha.undo()
     assert _por_controle(vistos) == {}
-    assert set(vistos) | DA_PLACA == _os_dialogos()
+    do_qt = {"QInputDialog"}  # o "Outro número de ciclos…" usa o do próprio Qt
+    assert (set(vistos) - do_qt) | DA_PLACA == _os_dialogos() and do_qt <= set(vistos)
 
 
 def test_cada_controle_da_placa_tem_nome(abrir, qtbot):

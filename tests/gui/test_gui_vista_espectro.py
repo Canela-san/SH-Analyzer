@@ -154,6 +154,20 @@ def test_a_cadeia_da_vista_de_tempo_muda_o_espectro(janela, qtbot, aberto):
     assert "PA 2 kHz" in espectro.chips[traco].resumo
 
 
+def test_na_frequencia_log_a_curva_fica_no_log10_e_o_eixo_nas_decadas_dela(janela, qtbot, aberto):
+    """A curva é um item do PyQtGraph sem escala própria: com as frequências em Hz num eixo de log10, ele ia a 10³⁰⁸."""
+    _fonte, traco, _tempo, espectro = aberto
+    recalcular(qtbot, espectro, lambda: espectro.log.trigger())
+    espectro.grafico.getViewBox().autoRange()
+    (resultado,) = espectro.resultados
+    d = resultado.desenho
+    x, _y = espectro.curvas[traco].getData()
+    assert np.isclose(x[0], np.log10(d.primeira_positiva)) and x[-1] <= np.log10(d.f0 + d.df * len(d.niveis))
+    x0, x1 = espectro.grafico.getViewBox().viewRange()[0]
+    assert x0 > np.log10(d.primeira_positiva) - 1 and x1 < 9
+    espectro._atualizar_envoltorias()
+
+
 def test_a_frequencia_log_tira_o_dc_e_as_opcoes_vao_para_o_projeto(janela, qtbot, aberto, tmp_path):
     fonte, traco, tempo, espectro = aberto
     recalcular(qtbot, espectro, lambda: espectro.log.trigger())

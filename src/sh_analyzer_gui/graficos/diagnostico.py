@@ -99,7 +99,7 @@ def _item(item) -> str:
             f"escala própria=({_numero(t.m11())}, {_numero(t.dx())}, {_numero(t.m22())}, {_numero(t.dy())})",
             f"consultas={item.recalculos} pinturas={item.pinturas}",
         ]
-    elif isinstance(item, pg.PlotDataItem):
+    elif isinstance(item, (pg.PlotDataItem, pg.PlotCurveItem)):
         xs, _ys = item.getData()
         partes.append(f"pontos={0 if xs is None else len(xs)}")
     return " ".join(partes)

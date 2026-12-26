@@ -425,7 +425,7 @@ class TabelaDeMedidas(QStackedWidget):
         fase = ciclos.fases.get(traco) if ciclos is not None else None
         e_a_referencia = ciclos is not None and traco is ciclos.traco
         texto = self.tr("referência") if e_a_referencia else "—" if fase is None else decimal(f"{fase:+.2f}°")
-        item = QTableWidgetItem(texto.replace("-", "−"))
+        item = QTableWidgetItem(texto)
         item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         if fase is not None and ciclos is not None:
             item.setToolTip(

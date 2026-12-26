@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
 
 from ... import idioma, preferencias
 from ...componentes.acessibilidade import rotular
-from ...componentes.basicos import CampoComUnidade
+from ...componentes.basicos import CampoComUnidade, texto_ao_lado
 from ...componentes.escolha_de_cor import AmostraDeCor, EscolhaDeCor
 from ...componentes.numeros import decimal
 from ...dados.aparencia_do_traco import (
@@ -132,9 +132,9 @@ def _comum(valores):
 
 
 class _Deslizante(QWidget):
-    """Um controle deslizante com o valor ao lado. ``mudou(valor, marca)``: a ``marca`` é a do gesto."""
+    """Um controle deslizante com o valor ao lado. ``andou(valor, marca)``: a ``marca`` é a do gesto."""
 
-    mudou = Signal(float, object)
+    andou = Signal(float, object)
 
     def __init__(self, nome: str, minimo: int, maximo: int, texto: Callable[[float], str], divisor: float = 1.0):
         super().__init__()
@@ -157,7 +157,7 @@ class _Deslizante(QWidget):
 
     def _mudou(self, v: int) -> None:
         self.valor.setText(self._texto(v / self._divisor))
-        self.mudou.emit(v / self._divisor, self._marca if self.barra.isSliderDown() else object())
+        self.andou.emit(v / self._divisor, self._marca if self.barra.isSliderDown() else object())
 
     def mostrar(self, valor: float | None) -> None:
         self.barra.blockSignals(True)
@@ -199,7 +199,7 @@ class EditorDaAparencia(QWidget):
         self.mais.setText(idioma.t("Mais opções"))
         self.mais.setCheckable(True)
         self.mais.setProperty("variante", "fantasma")
-        self.mais.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        texto_ao_lado(self.mais)
         self._seta = IconeDoTema(self.mais, "direita")
         coluna.addWidget(self.mais, 0, Qt.AlignmentFlag.AlignLeft)
         self.resto = QWidget()
@@ -268,7 +268,7 @@ class EditorDaAparencia(QWidget):
         self.espessura = _Deslizante(
             "espessura_do_traco", *(int(2 * v) for v in ESPESSURA), lambda v: decimal(f"{v:g} px"), 2.0
         )
-        self.espessura.mudou.connect(lambda v, marca: self._mudar(espessura=v, juntar=marca))
+        self.espessura.andou.connect(lambda v, marca: self._mudar(espessura=v, juntar=marca))
         self.traco = self._escolha("traco_da_curva", TRACOS, _icone_da_opcao)
         self.traco.activated.connect(lambda _: self._mudar(traco=self.traco.currentData()))
         self.padrao = QLineEdit()
@@ -277,7 +277,7 @@ class EditorDaAparencia(QWidget):
         self.padrao.setToolTip(idioma.t("O cheio e o vão, em espessuras da linha: 5 3 1 3"))
         self.padrao.editingFinished.connect(self._o_padrao)
         self.opacidade = _Deslizante("opacidade_do_traco", 10, 100, lambda v: f"{v * 100:.0f} %", 100.0)
-        self.opacidade.mudou.connect(lambda v, marca: self._mudar(opacidade=v, juntar=marca))
+        self.opacidade.andou.connect(lambda v, marca: self._mudar(opacidade=v, juntar=marca))
         self.desenho = self._escolha("desenho_do_traco", DESENHOS)
         self.desenho.activated.connect(lambda _: self._mudar(desenho=self.desenho.currentData()))
 

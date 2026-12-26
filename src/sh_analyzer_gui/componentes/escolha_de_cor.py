@@ -18,6 +18,7 @@ from ..dados.aparencia_do_traco import PALETAS
 from ..tema.aplicar import aparencia
 from ..tema.icones import IconeDoTema
 from ..tema.tokens import NOMES_DOS_TRACOS, cor_do_traco
+from .basicos import texto_ao_lado
 from .folha import Folha
 
 CHAVE_DAS_RECENTES = "graficos/cores_recentes"
@@ -169,7 +170,7 @@ class EscolhaDeCor(Folha):
         self.gotas = QToolButton()
         self.gotas.setText(idioma.t("Conta-gotas"))
         self.gotas.setToolTip(idioma.t("Pega a cor de um ponto da janela"))
-        self.gotas.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        texto_ao_lado(self.gotas)
         IconeDoTema(self.gotas, "conta_gotas")
         self.gotas.clicked.connect(self._pegar)
         linha.addWidget(self.gotas)

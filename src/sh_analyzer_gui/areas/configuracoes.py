@@ -46,6 +46,7 @@ from ..ajuda import botao_de_ajuda
 from ..componentes.barra_da_vista import avisos as avisos_da_barra
 from ..componentes.barra_da_vista import mudar_nomes_nas_ferramentas, nomes_nas_ferramentas
 from ..componentes.basicos import Botao, Interruptor, RolagemVertical, Segmentado
+from ..componentes.miniaturas_da_tela import GradeDasTelas
 from ..componentes.numeros import formatar_bytes, formatar_duracao, formatar_si
 from ..componentes.toast import Toast
 from ..dados import unidades
@@ -187,9 +188,10 @@ class _Formulario:
         *,
         embaixo: bool = False,
         padrao: _Padrao | None = None,
+        abaixo: QWidget | None = None,
     ) -> QWidget:
         """Uma opção no grupo de agora: ``titulo`` e ``dica`` à esquerda; ``controle`` à direita (``embaixo``: na
-        largura toda, embaixo do texto). Com ``padrao``, o botão de voltar ao padrão ao lado do controle, só quando a
+        largura toda, embaixo do texto). ``abaixo``: o que vem embaixo da linha, na largura toda. Com ``padrao``, o botão de voltar ao padrão ao lado do controle, só quando a
         opção está fora dele."""
         if self._linhas is None:
             self.grupo()
@@ -222,7 +224,13 @@ class _Formulario:
             if controle is not None:
                 caixa.addWidget(controle)
         else:
-            caixa = QHBoxLayout(linha)
+            fora = QVBoxLayout(linha)
+            fora.setContentsMargins(0, 0, 0, 0)
+            caixa = QHBoxLayout()
+            fora.addLayout(caixa)
+            if abaixo is not None:
+                abaixo.setContentsMargins(16, 0, 16, 12)
+                fora.addWidget(abaixo)
             caixa.setSpacing(24)
             caixa.addLayout(texto, 1)
             if padrao is not None:
@@ -429,18 +437,16 @@ class DialogoDeConfiguracoes(AparecerEsmaecendo, QDialog):
         coluna.addSpacing(8)
         return pagina, coluna
 
-    def _tela_de_carregamento_escolhida(self, _indice: int) -> None:
-        estilo = self.tela_de_carregamento.currentData()
+    def _tela_de_carregamento_escolhida(self, estilo: str) -> None:
         preferencias.mudar_tela_de_carregamento(estilo)
         self.ver_a_tela.setEnabled(estilo != "nenhuma")
-        self._ver_a_tela_de_carregamento()
 
     def _ver_a_tela_de_carregamento(self) -> None:
         """A prévia do estilo escolhido, sobre a janela (a de antes, se ainda aberta, fecha)."""
         anterior = getattr(self, "previa_da_tela", None)
         if anterior is not None and isValid(anterior):
             anterior.close()
-        self.previa_da_tela = carregamento.mostrar_previa(self.tela_de_carregamento.currentData(), self.window())
+        self.previa_da_tela = carregamento.mostrar_previa(self.tela_de_carregamento.estilo, self.window())
 
     def _pagina_aparencia(self) -> QWidget:
         pagina, formulario = self._pagina(self.tr("Aparência"))
@@ -674,12 +680,11 @@ class DialogoDeConfiguracoes(AparecerEsmaecendo, QDialog):
                 lambda: self.barra_na_curva.setChecked(True),
             ),
         )
-        self.tela_de_carregamento = QComboBox()
-        self.tela_de_carregamento.setObjectName("tela_de_carregamento")
-        for estilo in carregamento.ESTILOS:
-            self.tela_de_carregamento.addItem(self.tr(carregamento.NOMES[estilo]), estilo)
-        self.tela_de_carregamento.setCurrentIndex(carregamento.ESTILOS.index(preferencias.tela_de_carregamento_salva()))
-        self.tela_de_carregamento.activated.connect(self._tela_de_carregamento_escolhida)
+        self.tela_de_carregamento = GradeDasTelas(
+            preferencias.tela_de_carregamento_salva(), preferencias.telas_do_sorteio()
+        )
+        self.tela_de_carregamento.escolhida.connect(self._tela_de_carregamento_escolhida)
+        self.tela_de_carregamento.sorteioMudou.connect(preferencias.mudar_telas_do_sorteio)
         self.ver_a_tela = Botao(self.tr("Ver"), "fantasma", "olho")
         self.ver_a_tela.setObjectName("ver_a_tela_de_carregamento")
         self.ver_a_tela.setToolTip(
@@ -689,10 +694,10 @@ class DialogoDeConfiguracoes(AparecerEsmaecendo, QDialog):
         self.ver_a_tela.setEnabled(preferencias.tela_de_carregamento_salva() != "nenhuma")
         formulario.linha(
             self.tr("Tela de carregamento"),
-            _lado_a_lado(self.ver_a_tela, self.tela_de_carregamento),
+            self.ver_a_tela,
             self.tr(
                 "A animação enquanto o aplicativo carrega, na partida; segue o tema e o movimento. "
-                "Aleatória: uma diferente a cada partida. Nenhuma: a janela aparece na hora e "
+                "Aleatória: um dos desenhos marcados, sorteado a cada partida. Nenhuma: a janela aparece na hora e "
                 "termina de carregar já na tela."
             ),
             padrao=_Padrao(
@@ -700,10 +705,11 @@ class DialogoDeConfiguracoes(AparecerEsmaecendo, QDialog):
                 lambda: preferencias.tela_de_carregamento_salva() == carregamento.PADRAO,
                 self._voltar_tela_de_carregamento,
             ),
+            abaixo=self.tela_de_carregamento,
         )
         formulario.fim()
         # As caixas de escolha da página da mesma largura: os controles alinham na direita.
-        caixas = [self.acento, *self.fontes.values(), self.idioma, self.escala, self.tela_de_carregamento]
+        caixas = [self.acento, *self.fontes.values(), self.idioma, self.escala]
         largura = max(c.sizeHint().width() for c in caixas)
         for caixa in caixas:
             caixa.setMinimumWidth(largura)
@@ -1386,7 +1392,8 @@ class DialogoDeConfiguracoes(AparecerEsmaecendo, QDialog):
 
     def _voltar_tela_de_carregamento(self) -> None:
         preferencias.mudar_tela_de_carregamento(carregamento.PADRAO)
-        self.tela_de_carregamento.setCurrentIndex(carregamento.ESTILOS.index(carregamento.PADRAO))
+        preferencias.mudar_telas_do_sorteio(())
+        self.tela_de_carregamento.definir(carregamento.PADRAO)
         self.ver_a_tela.setEnabled(True)
 
     def _voltar_separador(self) -> None:

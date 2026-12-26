@@ -13,12 +13,14 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("pytestqt")
 
-from PySide6.QtCore import QRectF, Qt  # noqa: E402
-from PySide6.QtGui import QColor, QImage, QPainter  # noqa: E402
+from PySide6.QtCore import QEvent, QPointF, QRectF, Qt  # noqa: E402
+from PySide6.QtGui import QColor, QEnterEvent, QImage, QPainter  # noqa: E402
 from PySide6.QtWidgets import QWidget  # noqa: E402
 from sh_analyzer_gui import inicio, preferencias  # noqa: E402
 from sh_analyzer_gui import tela_de_carregamento as tc  # noqa: E402
 from sh_analyzer_gui.configuracao import gravar  # noqa: E402
+from sh_analyzer_gui.desenhos_da_tela import onda_da_marca  # noqa: E402
+from sh_analyzer_gui.tema.aplicar import aparencia  # noqa: E402
 from sh_analyzer_gui.tema.tokens import TEMAS  # noqa: E402
 from test_gui_configuracoes import app, janela  # noqa: E402,F401
 
@@ -32,7 +34,7 @@ def _quadro(estilo: str, tempo: float, tema: str = "escuro", parado: bool = Fals
     return img
 
 
-@pytest.mark.parametrize("estilo", ["ciclo", "espectro", "lissajous"])
+@pytest.mark.parametrize("estilo", tc.DESENHOS)
 def test_cada_desenho_anima_e_para_no_movimento_reduzido(qapp, estilo):
     assert _quadro(estilo, 0.4) != _quadro(estilo, 1.3)
     assert _quadro(estilo, 0.4, parado=True) == _quadro(estilo, 1.3, parado=True)
@@ -43,9 +45,9 @@ def test_cada_desenho_anima_e_para_no_movimento_reduzido(qapp, estilo):
 
 def test_a_onda_da_marca():
     """O ciclo do ícone: a metade positiva é o seno; a negativa carrega a ondulação."""
-    assert tc.onda_da_marca(0.25) == pytest.approx(1.0)
-    assert tc.onda_da_marca(0.0) == pytest.approx(0.0, abs=1e-12)
-    assert min(tc.onda_da_marca(x / 1000) for x in range(500, 1000)) < -1.15
+    assert onda_da_marca(0.25) == pytest.approx(1.0)
+    assert onda_da_marca(0.0) == pytest.approx(0.0, abs=1e-12)
+    assert min(onda_da_marca(x / 1000) for x in range(500, 1000)) < -1.15
 
 
 def test_a_janela_anima_esmaece_e_fecha(qapp, qtbot):
@@ -258,12 +260,12 @@ def test_o_tema_da_linha_de_comando_chega_a_tela(qapp, config_limpa):
 
 def test_a_escolha_nas_configuracoes_com_a_previa(janela, qtbot):  # noqa: F811
     dialogo = janela.abrir_configuracoes("aparencia")
-    caixa = dialogo.tela_de_carregamento
-    assert [caixa.itemData(i) for i in range(caixa.count())] == list(tc.ESTILOS)
-    assert caixa.currentData() == "espectro" and dialogo.ver_a_tela.isEnabled()
-    caixa.setCurrentIndex(tc.ESTILOS.index("lissajous"))
-    caixa.activated.emit(caixa.currentIndex())
+    grade = dialogo.tela_de_carregamento
+    assert list(grade.miniaturas) == list(tc.ESTILOS)
+    assert grade.estilo == "espectro" and dialogo.ver_a_tela.isEnabled()
+    grade.miniaturas["lissajous"].click()
     assert preferencias.tela_de_carregamento_salva() == "lissajous"
+    dialogo.ver_a_tela.click()
     previa = dialogo.previa_da_tela
     assert isinstance(previa, tc.TelaDeCarregamento) and previa.isVisible() and previa.estilo == "lissajous"
     qtbot.waitUntil(lambda: previa.quadros_pintados >= 3, timeout=3_000)
@@ -271,17 +273,53 @@ def test_a_escolha_nas_configuracoes_com_a_previa(janela, qtbot):  # noqa: F811
     assert dialogo.previa_da_tela is not previa and dialogo.previa_da_tela.isVisible()
     assert dialogo.previa_da_tela.parentWidget() is dialogo  # presa às Configurações: sem o contorno
     dialogo.previa_da_tela.terminar()
-    caixa.setCurrentIndex(tc.ESTILOS.index("aleatoria"))
-    caixa.activated.emit(caixa.currentIndex())
-    assert dialogo.previa_da_tela.estilo in tc.DESENHOS and dialogo.ver_a_tela.isEnabled()
-    dialogo.previa_da_tela.terminar()
-    caixa.setCurrentIndex(tc.ESTILOS.index("nenhuma"))
-    caixa.activated.emit(caixa.currentIndex())
+    grade.miniaturas["nenhuma"].click()
     assert preferencias.tela_de_carregamento_salva() == "nenhuma" and not dialogo.ver_a_tela.isEnabled()
-    assert dialogo.previa_da_tela is None
     with pytest.raises(ValueError):
         preferencias.mudar_tela_de_carregamento("arco-íris")
     dialogo.close()
+
+
+def test_a_aleatoria_sorteia_so_entre_as_marcadas(janela, qtbot):  # noqa: F811
+    dialogo = janela.abrir_configuracoes("aparencia")
+    grade = dialogo.tela_de_carregamento
+    caixas = {n: m.sorteio for n, m in grade.miniaturas.items() if m.sorteio is not None}
+    assert set(caixas) == set(tc.DESENHOS) and not any(c.isVisible() for c in caixas.values())
+    grade.miniaturas["aleatoria"].click()
+    assert all(c.isVisibleTo(dialogo) and c.isChecked() for c in caixas.values())
+    for nome in set(caixas) - {"pwm", "relevo"}:
+        caixas[nome].click()
+    assert set(preferencias.telas_do_sorteio()) == {"pwm", "relevo"}
+    assert {tc.sortear("aleatoria") for _ in range(60)} == {"pwm", "relevo"}
+    caixas["pwm"].click()
+    caixas["relevo"].click()  # o último não se desmarca: o sorteio precisa de um
+    assert caixas["relevo"].isChecked() and preferencias.telas_do_sorteio() == ("relevo",)
+    dialogo._voltar_tela_de_carregamento()
+    assert grade.estilo == tc.PADRAO and preferencias.telas_do_sorteio() == tuple(tc.DESENHOS)
+    assert not caixas["pwm"].isVisible()
+    dialogo.close()
+
+
+def test_a_miniatura_so_se_move_sob_o_mouse(janela, qtbot):  # noqa: F811
+    dialogo = janela.abrir_configuracoes("aparencia")
+    grade = dialogo.tela_de_carregamento
+    miniatura = grade.miniaturas["fasores"]
+    assert not miniatura.andando
+    miniatura.enterEvent(QEnterEvent(QPointF(5, 5), QPointF(5, 5), QPointF(5, 5)))
+    assert miniatura.andando and sum(m.andando for m in grade.miniaturas.values()) == 1
+    miniatura.leaveEvent(QEvent(QEvent.Type.Leave))
+    assert not miniatura.andando
+    aparencia().definir_movimento("reduzido")
+    miniatura.enterEvent(QEnterEvent(QPointF(5, 5), QPointF(5, 5), QPointF(5, 5)))
+    assert not miniatura.andando  # com o movimento reduzido, nem assim
+    dialogo.close()
+
+
+@pytest.mark.parametrize("estilo", tc.DESENHOS)
+def test_ha_um_desenho_e_nao_so_o_fundo(qapp, estilo):
+    quadro = _quadro(estilo, tc.INSTANTES[estilo])
+    cores = {quadro.pixel(x, y) for x in range(60, 460, 2) for y in range(60, 210, 3)}
+    assert len(cores) > 12
 
 
 def test_a_janela_monta_as_areas_antes_de_abrir(janela, monkeypatch):  # noqa: F811

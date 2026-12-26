@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (
 )
 
 from ... import idioma
-from ...componentes.basicos import CampoComUnidade
+from ...componentes.basicos import CampoComUnidade, texto_ao_lado
 from ...componentes.folha import Folha
 from ...componentes.numeros import decimal
 from ...graficos.ajustes_do_ima import DA_ONDA, NOMES_DOS_DESENHOS, PASSOS, TIPOS_DE_REFERENCIA, ajustes
@@ -210,7 +210,7 @@ class _Chave(QToolButton):
         self.setDefaultAction(acao)
         self.setIconSize(QSize(14, 14))
         self.setAutoRaise(True)
-        self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        texto_ao_lado(self)
         self.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
         self._abrir, self._rodar = abrir, rodar
 
