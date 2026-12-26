@@ -346,7 +346,7 @@ class ArvoreDoProjeto(QAbstractItemModel):
         self._canal_mudou(traco)
 
     def _traco_mudou(self, traco: Traco, campos) -> None:
-        if "cor" in campos:
+        if campos & {"cor", "aparencia"}:
             self._canal_mudou(traco)
 
     def _canal_mudou(self, traco: Traco) -> None:

@@ -23,7 +23,7 @@ from ....graficos.clique import distancia_a_linha, mais_perto
 from ....graficos.traco_lod import TracoLOD
 from ....modelo.objetos import Traco
 from ....tema.aplicar import aparencia
-from ....tema.tokens import cor_do_traco
+from ....tema.tokens import cor_da_receita
 from ..acoes_da_escala import atualizar_acoes_da_escala, estado_do_chip
 from ..medidas import LinhaDaTabela, MedidasDaVista, dica_do_orcamento, nota_da_incerteza, numero_para_planilha
 from .comuns import ResultadoDoTraco
@@ -261,7 +261,7 @@ class InteracaoDaVistaDeEspectro:
             linhas.append(f"{self._texto_do_nivel(nivel, r)} em {formatar_si(fi, 'Hz', 7)}")
             xs.append(self._x(max(fi, d.df) if self.opcoes.frequencia_log else fi))
             ys.append(self.escalas.escala(r.traco).y.na_vista(nivel))
-            cores.append(pg.mkBrush(QColor(cor_do_traco(r.traco.receita.cor, t)[0])))
+            cores.append(pg.mkBrush(QColor(cor_da_receita(r.traco.receita, t))))
         self.valor_no_mouse.setText("\n".join(linhas))
         self.valor_no_mouse.setPos(ponto)
         self.valor_no_mouse.show()

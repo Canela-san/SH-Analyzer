@@ -342,9 +342,9 @@ class Projeto(QObject):
     def tracos_da_fonte(self, fonte_id: str) -> list[tuple[Vista, Traco]]:
         return [(v, t) for v, t in self.tracos() if t.receita.fonte == fonte_id]
 
-    def cores_do_canal(self, fonte_id: str, canal: int) -> list[int]:
-        """As cores (posições na paleta) dos traços deste canal, em todas as vistas: o ponto colorido da árvore."""
-        return [t.receita.cor for _, t in self.tracos() if t.receita.fonte == fonte_id and t.receita.canal == canal]
+    def cores_do_canal(self, fonte_id: str, canal: int) -> list[int | str]:
+        """As cores (a ``tinta`` da receita) dos traços deste canal, em todas as vistas: o ponto colorido da árvore."""
+        return [t.receita.tinta for _, t in self.tracos() if t.receita.fonte == fonte_id and t.receita.canal == canal]
 
     def definir_caminho(self, caminho: Path) -> None:
         """O arquivo do projeto (ao salvar como); o nome do projeto é o do arquivo."""

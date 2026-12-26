@@ -65,7 +65,18 @@ class PedidosDaVistaDeEspectro:
         self._pedir()
 
     def _traco_de_la(self: VistaDeEspectro, _traco, campos):
-        if campos & {"cadeia", "ganho", "visivel", "cor", "nome", "deslocamento_s", "unidade", "fonte", "ruins"}:
+        if campos & {
+            "cadeia",
+            "ganho",
+            "visivel",
+            "cor",
+            "aparencia",
+            "nome",
+            "deslocamento_s",
+            "unidade",
+            "fonte",
+            "ruins",
+        }:
             self._pedir()
 
     def _materializacao_mudou(self: VistaDeEspectro, estado) -> None:

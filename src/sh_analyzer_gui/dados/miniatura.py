@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -32,7 +33,7 @@ class TracoDaMiniatura:
     """``x0`` e ``x1`` (0 a 1) na largura da miniatura; ``minimos`` e ``maximos``, de 0 a :data:`ALTURA`, para cima."""
 
     faixa: int
-    cor: int
+    cor: int | str  # a posição na paleta, ou #rrggbb
     x0: float
     x1: float
     minimos: list[int]
@@ -108,7 +109,9 @@ def ler(pasta_do_cache: Path, projeto: Path) -> Miniatura | None:
 
 def _serve(t: TracoDaMiniatura) -> bool:
     return (
-        all(isinstance(v, int) and v >= 0 for v in (t.faixa, t.cor))
+        isinstance(t.faixa, int)
+        and t.faixa >= 0
+        and (isinstance(t.cor, int) and t.cor >= 0 or bool(re.fullmatch("#[0-9a-f]{6}", str(t.cor))))
         and 0 < len(t.minimos) == len(t.maximos) <= 4 * COLUNAS
         and all(isinstance(v, int) and 0 <= v <= ALTURA for v in (*t.minimos, *t.maximos))
         and all(isinstance(x, int | float) and math.isfinite(x) and 0 <= x <= 1 for x in (t.x0, t.x1))

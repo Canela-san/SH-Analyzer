@@ -15,19 +15,20 @@ import numpy as np
 import pyqtgraph as pg
 import supraharmonicos.api as api
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QPen
+from PySide6.QtGui import QColor
 from shiboken6 import isValid
 
 from ....componentes.numeros import formatar_si
 from ....dados import espectros as esp
 from ....dados.cadeia import CorrecaoSonda
 from ....dados.limites import FAIXAS_CENELEC
+from ....graficos.curva_com_pincel import CurvaComPincel
 from ....graficos.saltos import saltar
-from ....graficos.traco_lod import TracoLOD
+from ....graficos.traco_lod import TracoLOD, altura_do_traco
 from ....modelo.objetos import Traco
 from ....tema.aplicar import aparencia
 from ....tema.fontes import fonte_da_interface
-from ....tema.tokens import TAMANHOS, Tema, cor_do_traco
+from ....tema.tokens import TAMANHOS, Tema, cor_da_receita
 from .comuns import OPACIDADE_DA_FAIXA, LinhasVerticais, ResultadoDoTraco
 
 if TYPE_CHECKING:
@@ -99,7 +100,7 @@ class DesenhoDaVistaDeEspectro:
         self.cursores.reposicionar()
         self._desenhar_faixas()
         for r in prontos:
-            self._curva(r, QColor(cor_do_traco(r.traco.receita.cor, t)[0]))
+            self._curva(r, QColor(cor_da_receita(r.traco.receita, t)))
         self.escalas.definir_itens({r.traco: self.curvas[r.traco] for r in prontos})
         self.escalas.definir_selecao(self.selecao.tracos)
         self._prontos_desenhados = prontos
@@ -157,6 +158,7 @@ class DesenhoDaVistaDeEspectro:
         """O item do traço: o ``TracoLOD`` sobre a pirâmide do espectro na frequência linear (os bins são uniformes:
         o bin ``i`` em ``f0 + i·df``); na log, uma curva com a envoltória por coluna."""
         d, item = r.curva, self.curvas.get(r.traco)
+        ap, fundo = r.traco.receita.aparencia.no_espectro, QColor(aparencia().tema.afundada)
         if not self.opcoes.frequencia_log:
             if not isinstance(item, TracoLOD):
                 if item is not None:
@@ -169,6 +171,8 @@ class DesenhoDaVistaDeEspectro:
                     cor=cor,
                     nome=r.traco.nome,
                     faixa_translucida=OPACIDADE_DA_FAIXA,
+                    aparencia=ap,
+                    fundo=fundo,
                 )
                 self.grafico.addItem(item)
                 self.curvas[r.traco] = item
@@ -176,19 +180,18 @@ class DesenhoDaVistaDeEspectro:
                 # A grade inteira do espectro novo: o espaçamento dos bins e o número deles mudam com o trecho e o
                 # método (sem isso, um pico de 130 kHz aparecia em 377 kHz, e o eixo passava da Nyquist).
                 item.definir_dados(d.piramide, d.niveis, taxa_hz=1.0 / d.df, t0=d.f0, n_total=len(d.niveis))
+            item.definir_aparencia(ap, fundo)
             item.definir_cor(cor)
-            item.setZValue(10 if r.traco in self.selecao.tracos else 0)
+            item.setZValue(altura_do_traco(r.traco.receita, r.traco in self.selecao.tracos))
             return
-        if not isinstance(item, pg.PlotDataItem):
+        if not isinstance(item, CurvaComPincel):
             if item is not None:
                 self.grafico.removeItem(item)
-            item = pg.PlotDataItem()
+            item = CurvaComPincel(r.traco.nome)
             self.grafico.addItem(item)
             self.curvas[r.traco] = item
-        caneta = QPen(cor, 1.0)
-        caneta.setCosmetic(True)
-        item.setPen(caneta)
-        item.setZValue(10 if r.traco in self.selecao.tracos else 0)
+        item.definir_aparencia(ap, cor, fundo)
+        item.setZValue(altura_do_traco(r.traco.receita, r.traco in self.selecao.tracos))
 
     def faixa_de_frequencia(self: VistaDeEspectro) -> tuple[float, float]:
         """A frequência visível (Hz), na escala linear ou na log."""
@@ -245,7 +248,7 @@ class DesenhoDaVistaDeEspectro:
         colunas = max(64, int(vb.width() * tela))
         for r in self.resultados:
             item = self.curvas.get(r.traco)
-            if r.desenho is None or not isinstance(item, pg.PlotDataItem):
+            if r.desenho is None or not isinstance(item, CurvaComPincel):
                 continue
             d = r.desenho
             if inteira:
@@ -266,7 +269,7 @@ class DesenhoDaVistaDeEspectro:
         t = aparencia().tema
         for k, r in enumerate(self._prontos_desenhados):
             if r.traco in self.curvas:
-                self._desenhar_marcas(r, QColor(cor_do_traco(r.traco.receita.cor, t)[0]), k == 0, t)
+                self._desenhar_marcas(r, QColor(cor_da_receita(r.traco.receita, t)), k == 0, t)
 
     def _por_a_marca(self: VistaDeEspectro, item) -> None:
         self.grafico.addItem(item, ignoreBounds=True)

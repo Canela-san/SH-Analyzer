@@ -41,7 +41,7 @@ from ...idioma import N_
 from ...servicos.medidas import AVISO_DA_F1, CiclosMedidos, MedidaDoTraco, PedidoDeMedida
 from ...tema.aplicar import aparencia
 from ...tema.icones import icone
-from ...tema.tokens import cor_do_traco
+from ...tema.tokens import cor_da_receita
 from ...utilidades_do_qt import texto_da_celula
 from .vista_base import nota_dos_ruins
 
@@ -285,7 +285,7 @@ class TabelaDeMedidas(QStackedWidget):
 
     def _celula_do_traco(self, traco) -> QTableWidgetItem:
         r = traco.receita
-        item = QTableWidgetItem(icone("pulso", cor_do_traco(r.cor, aparencia().tema)[0], 12), r.nome)
+        item = QTableWidgetItem(icone("pulso", cor_da_receita(r, aparencia().tema), 12), r.nome)
         item.setToolTip(r.nome)
         return item
 

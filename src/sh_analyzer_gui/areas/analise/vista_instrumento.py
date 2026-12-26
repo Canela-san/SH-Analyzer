@@ -214,7 +214,7 @@ class VistaDeInstrumento(VistaLigada):
             canal = fonte.canal(r.canal)
             trecho = self.materializacoes.trecho(fonte, t, 0, len(canal.amostras))
             unidade = r.unidade_de(canal.unidade)
-            lista.append((t.nome, r.cor, unidade, trecho, traco.receita.deslocamento_s - r.deslocamento_s))
+            lista.append((t.nome, r.tinta, unidade, trecho, traco.receita.deslocamento_s - r.deslocamento_s))
             chave.append((self.materializacoes.identidade(fonte, r), r.deslocamento_s, trecho.ruins))
         return tuple(chave), lista
 

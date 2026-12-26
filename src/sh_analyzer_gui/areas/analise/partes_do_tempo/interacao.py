@@ -21,13 +21,14 @@ from ....dados.medida_da_anotacao import ValorDaMedida, medir
 from ....graficos.clique import mais_perto
 from ....graficos.faixa import CaixaDaFaixa
 from ....graficos.ferramentas import Leitura, leitura_do_traco
+from ....graficos.traco_lod import altura_do_traco
 from ....modelo.comandos import MudarTracos
 from ....modelo.objetos import FonteDoProjeto, Traco
 from ....servicos.medidas import valores_no_trecho
 from ....tema.aplicar import aparencia
-from ....tema.tokens import cor_do_traco
+from ....tema.tokens import cor_da_receita
 from ..medidas import texto_dos_ciclos
-from .comuns import MAXIMO_DO_HISTORICO
+from .comuns import DA_COR, MAXIMO_DO_HISTORICO
 
 if TYPE_CHECKING:
     from ....dados.recorte import TrechoRecortado
@@ -263,7 +264,7 @@ class InteracaoDaVistaDeTempo:
             self.anotacoes.refazer_as_medidas()  # elas pulam o trecho
             self._espera_da_medida.start()
             return
-        if campos & {"unidade", "cor"}:
+        if campos & {"unidade", *DA_COR}:
             # O rótulo da faixa não depende do desenho: com a captura ainda carregando (o traço sem o item), a
             # unidade nova também vale (antes, o eixo ficava com a de antes até outra mudança).
             self._rotular_faixas()
@@ -274,8 +275,10 @@ class InteracaoDaVistaDeTempo:
                 # Uma mudança no traço não mexe na vista: numa faixa em que o usuário só mexeu no tempo, o PyQtGraph
                 # ainda ajustaria o Y sozinho aos dados novos (e, sem zoom nenhum, o tempo também).
                 caixa.disableAutoRange()
-            if "cor" in campos:
-                item.definir_cor(cor_do_traco(r.cor, aparencia().tema)[0])
+            if campos & DA_COR:
+                item.definir_aparencia(r.aparencia)
+                item.definir_cor(cor_da_receita(r, aparencia().tema))
+                item.setZValue(altura_do_traco(r, traco in self.selecao.tracos))
             if "cadeia" in campos:
                 antes = self.materializacoes.estado_de(traco)
                 if self._acompanhar(traco) is not antes:
@@ -294,7 +297,7 @@ class InteracaoDaVistaDeTempo:
             if "visivel" in campos:
                 item.setVisible(r.visivel)
         if chip is not None:
-            if campos & {"nome", "cor"}:
+            if campos & {"nome", *DA_COR}:
                 self._refazer_legenda()
             elif campos & {"ganho", "deslocamento_s", "visivel", "cadeia", "unidade"}:
                 # Só o chip deste traço muda (arrastar o ganho ou o deslocamento no inspetor muda o traço a cada
@@ -306,14 +309,14 @@ class InteracaoDaVistaDeTempo:
                     progresso=estado.progresso if estado is not None else None,
                     avisos=self._avisos(traco) if "cadeia" in campos else None,
                 )
-        if "visivel" in campos or "cor" in campos:
+        if campos & {"visivel", *DA_COR}:
             self._refazer_minimapa()
 
     def _selecao_mudou(self: VistaDeTempo, selecionados) -> None:
         for traco, chip in self.chips.items():
             chip.definir(selecionado=traco in selecionados)
         for traco, item in self.itens.items():
-            item.setZValue(10 if traco in selecionados else 0)
+            item.setZValue(altura_do_traco(traco.receita, traco in selecionados))
         for faixa in self.faixas.values():
             faixa.escalas.definir_selecao(selecionados)
         self._escalas_mudaram()

@@ -20,11 +20,11 @@ from ....dados.miniatura import COLUNAS, Miniatura, montar
 from ....graficos.escalas import Afim, EscalasDaCaixa
 from ....graficos.faixa import LARGURA_DO_EIXO_Y, CaixaDaFaixa, EixoDoTema, GradeDoTema
 from ....graficos.saltos import saltar
-from ....graficos.traco_lod import TracoLOD
+from ....graficos.traco_lod import TracoLOD, altura_do_traco
 from ....modelo.objetos import Traco
 from ....servicos.materializar import EstadoDaMaterializacao
 from ....tema.aplicar import aparencia
-from ....tema.tokens import Tema, cor_do_traco
+from ....tema.tokens import Tema, cor_da_receita
 from ..acoes_da_escala import atualizar_acoes_da_escala, estado_do_chip
 
 if TYPE_CHECKING:
@@ -237,7 +237,7 @@ class DesenhoDaVistaDeTempo:
             mistura = len({self.grandeza_e_unidade(t)[1] for t in dela if self._canal_do(t) is not None}) > 1 or any(
                 not escalas.escala(t).comum for t in dela
             )
-            cor = cor_do_traco(traco.receita.cor, tema)[0] if mistura else None
+            cor = cor_da_receita(traco.receita, tema) if mistura else None
             rotulo = (idioma.t(grandeza) if grandeza else self.tr("valor"), unidade, cor)
             if faixa.rotulo_y != rotulo:
                 faixa.rotulo_y = rotulo
@@ -360,12 +360,15 @@ class DesenhoDaVistaDeTempo:
             t0=r.deslocamento_s,
             escala=escala,
             deslocamento=deslocamento,
-            cor=cor_do_traco(r.cor, aparencia().tema)[0],
+            cor=cor_da_receita(r, aparencia().tema),
             nome=r.nome,
             inicio=inicio,
             n_total=len(canal.amostras),
+            aparencia=r.aparencia,
+            fundo=aparencia().tema.afundada,
         )
         item.setVisible(r.visivel)
+        item.setZValue(altura_do_traco(r, traco in self.selecao.tracos))
         com_dados = self._faixa_com_dados(faixa)
         faixa.addItem(item)
         self.itens[traco] = item
@@ -475,7 +478,7 @@ class DesenhoDaVistaDeTempo:
     def miniatura(self: VistaDeTempo) -> Miniatura | None:
         """Os traços visíveis, da captura inteira, em poucas colunas: o cartão do projeto na tela inicial (VIS-10)."""
         visiveis = [(t, self.itens[t]) for t in self.vista.tracos if t in self.itens and t.receita.visivel]
-        return montar((self.faixa_de(t), t.receita.cor, *item.inteira(COLUNAS)) for t, item in visiveis)
+        return montar((self.faixa_de(t), t.receita.tinta, *item.inteira(COLUNAS)) for t, item in visiveis)
 
     def _janela_no_minimapa(self: VistaDeTempo) -> tuple[float, float] | None:
         """A janela visível no tempo do traço do minimapa (que pode ter o seu)."""
@@ -559,7 +562,8 @@ class DesenhoDaVistaDeTempo:
             for lado in ("left", "bottom"):
                 faixa.getAxis(lado).aplicar_tema(t)
         for traco, item in self.itens.items():
-            item.definir_cor(cor_do_traco(traco.receita.cor, t)[0])
+            item.definir_aparencia(traco.receita.aparencia, t.afundada)
+            item.definir_cor(cor_da_receita(traco.receita, t))
         self._cursores.aplicar_tema(t)
         self.anotacoes.refazer()
         for faixa in self.faixas.values():

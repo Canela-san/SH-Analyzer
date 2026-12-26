@@ -969,7 +969,7 @@ class AreaDeFiguras(QWidget):
         tracos = []
         for t in vista.tracos:
             if t.receita.visivel:
-                cor, tracejado = cor_do_traco(t.receita.cor, CLARO)
+                cor, tracejado = cor_do_traco(t.receita.tinta, CLARO)
                 tracos.append(TracoDoPainel(t.id, t.receita.nome, cor, tracejado))
         return tracos
 

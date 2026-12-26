@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+DA_COR = frozenset({"cor", "aparencia"})
+"""Os campos da receita que mudam como o traço se pinta (o chip, o rótulo e o minimapa também)."""
 PARADA_DO_HISTORICO_MS = 400
 ESPERA_DA_MEDIDA_MS = 250
 INTERVALO_DO_MINIMAPA_MS = 30  # o minimapa acompanha o zoom a ~30 q/s: ele é outro widget, pintado à parte

@@ -18,8 +18,9 @@ NumPy) e vão ao QPainter sem a transformação da vista. Bem de perto, a escala
 por segundo, e o QPainter, com a caneta larga dos pontos nessa escala, pintava um bloco cheio entre as amostras em
 vez dos pontos (o "retângulo" que aparecia de um passo da roda para o outro, com 8 pixels por amostra ou mais).
 
-**A linha tem sempre 1 px na tela** (caneta cosmética): linha mais grossa com antialiasing custa até 100 s por quadro
-no QPainter. A espessura de publicação é propriedade da figura (seção 10), não da tela. As colunas são de pixel do
+**A linha de fábrica tem 1 px na tela** (caneta cosmética). Uma espessura maior, o tracejado, os marcadores e o resto da
+aparência própria (docs/plan-v1.5.md, TRA-01) são do ``graficos/pincel_do_traco.py``: a linha grossa do QPainter, com
+antialiasing, custaria até 100 ms por quadro. As colunas são de pixel do
 dispositivo (em tela com escala de 200 %, o dobro das lógicas), e a caneta tem 1 pixel do dispositivo.
 
 **Um cálculo por quadro:** a mudança da vista só pede o recálculo (``antes_da_pintura.py``); várias mudanças no
@@ -44,19 +45,27 @@ import math
 import numpy as np
 import pyqtgraph as pg
 from pyqtgraph import functions as fn
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPolygonF
 
+from ..dados.aparencia_do_traco import AparenciaDoTraco
 from ..dados.consulta import Amostras, Envoltoria, aplicar_afim, consultar
 from ..dados.piramide import Piramide
 from .antes_da_pintura import consultar_antes_de_pintar
 from .clique import distancia_a_colunas, distancia_a_linha
 from .diagnostico import anotar_faixa
+from .pincel_do_traco import ORCAMENTO_MS, PincelDoTraco
 
 FRACAO_EXPOSTA = 0.5
 """Um pedaço exposto mais estreito que isso do traço desenha só as colunas dele."""
+ESPERA_DE_PARAR_MS = 120
 PIXELS_POR_AMOSTRA_PONTOS = 8.0
 """A partir de quantos pixels por amostra os pontos das amostras aparecem."""
+
+
+def altura_do_traco(receita, selecionado: bool) -> float:
+    """O z do item: o selecionado na frente, e, entre os outros, a ordem escolhida na aparência."""
+    return 2.0 * receita.aparencia.ordem + (10.0 if selecionado else 0.0)
 
 
 def retangulo_da_vista(item: pg.GraphicsObject) -> QRectF | None:
@@ -153,6 +162,8 @@ class TracoLOD(pg.GraphicsObject):
         inicio: int = 0,
         n_total: int | None = None,
         faixa_translucida: float | None = None,
+        aparencia: AparenciaDoTraco | None = None,
+        fundo: str | QColor = "#000000",
     ):
         super().__init__()
         if taxa_hz <= 0:
@@ -186,6 +197,12 @@ class TracoLOD(pg.GraphicsObject):
         self.pinturas = 0  # quantas vezes foi pintado (o medidor de quadros por segundo)
         self._limites = self._calcular_limites()
         self._na_vista: QRectF | None = None  # o retângulo do item cortado na vista (ver o boundingRect)
+        # A aparência própria (graficos/pincel_do_traco.py); None: o traço de fábrica, desenhado direto.
+        self._aparencia, self._fundo = aparencia or AparenciaDoTraco(), QColor(fundo)
+        self._pincel: PincelDoTraco | None = None
+        self._andando = False  # a janela mudou há pouco: um traço caro sai fino até ela parar
+        self._parou: QTimer | None = None
+        self._trocar_o_pincel()
 
     # ------------------------------------------------------------------ propriedades
 
@@ -195,6 +212,40 @@ class TracoLOD(pg.GraphicsObject):
 
     def definir_cor(self, cor: str | QColor) -> None:
         self._cor = QColor(cor)
+        self._trocar_o_pincel()
+        self.update()
+
+    @property
+    def aparencia(self) -> AparenciaDoTraco:
+        return self._aparencia
+
+    def definir_aparencia(self, aparencia: AparenciaDoTraco, fundo: str | QColor | None = None) -> None:
+        """A aparência própria do traço. ``fundo``: a cor do fundo do gráfico (a do contorno)."""
+        self._aparencia = aparencia
+        if fundo is not None:
+            self._fundo = QColor(fundo)
+        self._trocar_o_pincel()
+        self._cortar_na_vista()
+        self.update()
+
+    def _trocar_o_pincel(self) -> None:
+        simples = self._aparencia.simples
+        self._pincel = None if simples else PincelDoTraco(self._aparencia, self._cor, self._fundo)
+
+    def _afinar_enquanto_anda(self) -> None:
+        """A janela mudou: o próximo quadro de um traço caro sai fino, e o desenho dele volta 120 ms depois da última."""
+        if self._pincel is None:
+            return
+        if self._parou is None:
+            self._parou = QTimer(self)
+            self._parou.setSingleShot(True)
+            self._parou.setInterval(ESPERA_DE_PARAR_MS)
+            self._parou.timeout.connect(self._voltou_a_parar)
+        self._andando = True
+        self._parou.start()
+
+    def _voltou_a_parar(self) -> None:
+        self._andando = False
         self.update()
 
     def definir_afim(self, escala: float, deslocamento: float) -> None:
@@ -322,6 +373,10 @@ class TracoLOD(pg.GraphicsObject):
         if vista is not None and vista.isValid():
             w, h = vista.width(), vista.height()
             cortado = self._retangulo_dos_dados().intersected(vista.adjusted(-w, -h, w, h))
+            if self._pincel is not None and (vb := self.getViewBox()) is not None:
+                margem = self._pincel.margem_px  # a linha grossa e os marcadores passam dos dados
+                dx, dy = margem * w / max(vb.width(), 1.0), margem * h / max(vb.height(), 1.0)
+                cortado.adjust(-dx, -dy, dx, dy)
         if cortado != self._na_vista:
             self.prepareGeometryChange()
             self._na_vista = cortado
@@ -333,6 +388,7 @@ class TracoLOD(pg.GraphicsObject):
 
     def viewRangeChanged(self):
         self._cortar_na_vista()  # o retângulo na hora (barato); a consulta, antes da pintura
+        self._afinar_enquanto_anda()
         consultar_antes_de_pintar(self)
         vb = self.getViewBox()
         if vb is not None:
@@ -441,6 +497,13 @@ class TracoLOD(pg.GraphicsObject):
         self.pinturas += 1
         if self._colunas is None and not self._linhas:
             return
+        if (pincel := self._pincel) is not None:
+            if not (self._andando and pincel.custo_ms > ORCAMENTO_MS):
+                pincel.pintar(p, self)
+                if self._aparencia.nome_na_curva:
+                    pincel.pintar_o_nome(p, self, self.ponta_visivel())
+                return
+            p.setOpacity(p.opacity() * self._aparencia.opacidade)
         caneta = QPen(self._cor, 1.0 / self._dpr)  # 1 pixel do dispositivo
         caneta.setCosmetic(True)
         if self._colunas is not None:
@@ -530,6 +593,45 @@ class TracoLOD(pg.GraphicsObject):
         xs = kx * t + cx
         dentro = (xs >= min(x0, x1)) & (xs <= max(x0, x1)) & np.isfinite(v)
         return xs[dentro], ky * v[dentro] + cy
+
+    def de_tantas_em_tantas(self, passo: int) -> tuple[np.ndarray, np.ndarray]:
+        """O tempo e o valor (no traço) das amostras visíveis cujo número no canal é múltiplo de ``passo``."""
+        c = self._consulta
+        if c is None or not len(c):
+            return np.empty(0), np.empty(0)
+        i0, i1 = (
+            (int(c.indices[0]), int(c.indices[-1]) + 1)
+            if isinstance(c, Amostras)
+            else (int(c.bordas[0]), int(c.bordas[-1]))
+        )
+        i0, i1 = max(i0, 0), min(i1, self._piramide.n_amostras)
+        primeira = -(-(i0 + self._inicio) // passo) * passo - self._inicio
+        indices = np.arange(primeira, i1, passo)
+        valores = np.asarray(self._amostras[primeira:i1:passo], dtype=np.float64) * self._escala + self._deslocamento
+        finitos = np.isfinite(valores)
+        return self._origem + indices[finitos] / self._taxa, valores[finitos]
+
+    def colunas_ligadas(self) -> tuple[np.ndarray, np.ndarray]:
+        """O mínimo e o máximo de cada coluna visível, como desenhados (cada uma encosta na anterior)."""
+        assert isinstance(self._consulta, Envoltoria)
+        return _colunas_ligadas(self._consulta.minimos, self._consulta.maximos)
+
+    def ponta_visivel(self) -> QPointF | None:
+        """O último ponto visível do traço (o meio da última coluna), no tempo e na unidade dele."""
+        c = self._consulta
+        if c is None or not len(c):
+            return None
+        if isinstance(c, Amostras):
+            finitos = np.flatnonzero(np.isfinite(c.valores))
+            if not len(finitos):
+                return None
+            i = finitos[-1]
+            return QPointF(self.tempo_da_amostra(c.indices[i]), float(c.valores[i]))
+        finitos = np.flatnonzero(np.isfinite(c.maximos))
+        if not len(finitos):
+            return None
+        i = finitos[-1]
+        return QPointF(self.tempo_da_amostra(c.bordas[i + 1] - 1), float(max(c.maximos[i], c.minimos[i])))
 
     def amostras_em(self, x0: float, x1: float, maximo: int = 1 << 16) -> tuple[np.ndarray, np.ndarray]:
         """As amostras entre ``x0`` e ``x1`` (nas unidades da caixa), direto dos dados e não do desenho; com mais de

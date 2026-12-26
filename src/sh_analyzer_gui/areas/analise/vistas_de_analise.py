@@ -41,7 +41,7 @@ from ...dados import qualidade as q
 from ...graficos.faixa import EixoDoTema, LarguraComum
 from ...graficos.grafico import Grafico
 from ...tema.aplicar import aparencia
-from ...tema.tokens import cor_do_traco
+from ...tema.tokens import cor_da_receita
 from ...utilidades_do_qt import texto_da_celula
 from .medidas import MedidasDaVista, celula, numero_para_planilha
 from .vistas_de_mapa import VistaLigada
@@ -312,7 +312,7 @@ class VistaDeXY(_ComSegundoTraco):
             self.densidade.show()
         else:
             self.densidade.hide()
-            cor = QColor(cor_do_traco(self.traco_da_conta.receita.cor, t)[0])
+            cor = QColor(cor_da_receita(self.traco_da_conta.receita, t))
             self.curva.setData(r.x, r.y, pen=pg.mkPen(cor, width=1))
         self.grafico.getViewBox().autoRange(padding=0.04)
         self.tabela.setHorizontalHeaderLabels([self.tr("Grandeza"), self.tr("Valor"), self.tr("O que é")])
@@ -448,7 +448,7 @@ class VistaDeHistograma(VistaLigada):
             self.tabela.setRowCount(0)
             return
         t = aparencia().tema
-        cor = QColor(cor_do_traco(self.traco_da_conta.receita.cor, t)[0])
+        cor = QColor(cor_da_receita(self.traco_da_conta.receita, t))
         preenchimento = QColor(cor)
         preenchimento.setAlpha(110)
         h, e = r.histograma, r.estatisticas
@@ -665,7 +665,7 @@ class VistaDeEventos(VistaLigada):
         tipo = self.filtro.currentData()
         self._linhas = [e for e in r.eventos if tipo is None or e.tipo == tipo]
         t0 = self.traco_da_conta.receita.deslocamento_s
-        cor = QColor(cor_do_traco(self.traco_da_conta.receita.cor, aparencia().tema)[0])
+        cor = QColor(cor_da_receita(self.traco_da_conta.receita, aparencia().tema))
         preenchimento = QColor(cor)
         preenchimento.setAlpha(150)
         for k, nome in enumerate(LINHAS_DOS_EVENTOS):
@@ -886,7 +886,7 @@ class VistaDeQualidade(VistaLigada):
         t0 = self.traco_da_conta.receita.deslocamento_s
         duracoes = r.ciclos_por_janela / r.valores["frequencia"]
         marcadas = self.marcadas()
-        cor = QColor(cor_do_traco(self.traco_da_conta.receita.cor, t)[0])
+        cor = QColor(cor_da_receita(self.traco_da_conta.receita, t))
         simbolo = "o" if r.n_janelas <= 400 else None
         x, y = t0 + r.inicios_s + duracoes / 2, fator * r.valores[nome]
         self.curva.setData(
@@ -1100,7 +1100,7 @@ class VistaDeTransferencia(_ComSegundoTraco):
             self.curva_coerencia.setData([], [])
             return
         t = aparencia().tema
-        cor = QColor(cor_do_traco(self.traco_da_conta.receita.cor, t)[0])
+        cor = QColor(cor_da_receita(self.traco_da_conta.receita, t))
         faixa = QColor(cor)
         faixa.setAlpha(60)
         f, mag, baixo, alto, fase, meia, coerencia = self._dados()

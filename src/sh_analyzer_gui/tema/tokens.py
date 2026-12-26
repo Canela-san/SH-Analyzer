@@ -228,7 +228,15 @@ RAIOS = {"campo": 6, "cartao_pequeno": 8, "cartao": 10, "flutuante": 12}
 ALTURA_LINHA = {"compacta": 26, "confortavel": 32}
 
 
-def cor_do_traco(indice: int, tema: Tema) -> tuple[str, bool]:
+def cor_da_receita(receita, tema: Tema) -> str:
+    """A cor de um traço do projeto: a escolhida na aparência dele ou, sem uma, a da paleta do tema."""
+    return cor_do_traco(receita.tinta, tema)[0]
+
+
+def cor_do_traco(indice: int | str, tema: Tema) -> tuple[str, bool]:
     """A cor do traço ``indice`` (0, 1, 2...) e se ele é tracejado: do 7º em diante, os matizes se repetem
-    tracejados (12.3) -- nunca uma cor inventada."""
+    tracejados (12.3) -- nunca uma cor inventada. A cor que o usuário escolheu (#rrggbb, a ``tinta`` da receita) vale
+    como está."""
+    if isinstance(indice, str):
+        return indice, False
     return tema.tracos[indice % len(tema.tracos)], indice >= len(tema.tracos)

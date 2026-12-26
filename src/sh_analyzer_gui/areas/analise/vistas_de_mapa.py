@@ -76,7 +76,7 @@ from ...modelo.selecao import Selecao
 from ...servicos.memoria import MemoriaDosResultados
 from ...tema.aplicar import aparencia
 from ...tema.icones import IconeDoTema
-from ...tema.tokens import Tema, cor_do_traco
+from ...tema.tokens import Tema, cor_da_receita, cor_do_traco
 from .crista import CristaNoMapa
 from .medidas import LinhaDaTabela, MedidasDaVista, celula, dica_do_orcamento, numero_para_planilha
 from .vista_base import VistaBase, nota_dos_ruins
@@ -1174,7 +1174,7 @@ class VistaDeHarmonicos(VistaLigada):
             self.tabela.setRowCount(0)
             return
         t = aparencia().tema
-        cor = QColor(cor_do_traco(self.traco_da_conta.receita.cor, t)[0])
+        cor = QColor(cor_da_receita(self.traco_da_conta.receita, t))
         ordens, alturas = self.valores()
         self.barras.setOpts(x=ordens, height=alturas, width=0.7, brush=cor, pen=pg.mkPen(None))
         unidade = self.traco_unidade()

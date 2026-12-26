@@ -18,7 +18,7 @@ from ....graficos.escalas import Afim
 from ....modelo.objetos import FonteDoProjeto, Traco
 from ....servicos.materializar import LIMITE_DA_PREVIA, EstadoDaMaterializacao, Previa
 from ....tema.aplicar import aparencia
-from ....tema.tokens import cor_do_traco
+from ....tema.tokens import cor_da_receita
 from .comuns import FOLGA_DA_PREVIA
 
 if TYPE_CHECKING:
@@ -215,7 +215,7 @@ class PedidosDaVistaDeTempo:
         for faixa in self.faixas.values():
             faixa.getAxis("bottom").definir_conversao(x.k, x.c)
         ultima = self.faixas[max(self.faixas)]
-        cor = None if x.comum or referencia is None else cor_do_traco(referencia.receita.cor, aparencia().tema)[0]
+        cor = None if x.comum or referencia is None else cor_da_receita(referencia.receita, aparencia().tema)
         rotulo = (self.tr("tempo"), "s", cor)
         if ultima.rotulo_x != rotulo:
             ultima.rotulo_x = rotulo

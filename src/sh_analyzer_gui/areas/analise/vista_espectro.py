@@ -42,7 +42,6 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-import pyqtgraph as pg
 from PySide6.QtCore import QTimer, Signal
 from PySide6.QtWidgets import QWidget
 from shiboken6 import isValid
@@ -50,6 +49,7 @@ from shiboken6 import isValid
 from ...componentes.chip import ChipDeTraco
 from ...componentes.esqueleto import EsqueletoAdiado
 from ...dados import espectros as esp
+from ...graficos.curva_com_pincel import CurvaComPincel
 from ...graficos.traco_lod import TracoLOD
 from ...modelo.objetos import Projeto, Traco, Vista
 from ...modelo.selecao import Selecao
@@ -110,7 +110,7 @@ class VistaDeEspectro(
         self.tarefas, self.materializacoes, self._achar_vista_de_tempo = tarefas, materializacoes, vista_de_tempo
         self.resultados: list[ResultadoDoTraco] = []
         self.opcoes_calculadas: esp.OpcoesDoEspectro | None = None  # as opções que deram os resultados mostrados
-        self.curvas: dict[Traco, pg.PlotDataItem | TracoLOD] = {}
+        self.curvas: dict[Traco, CurvaComPincel | TracoLOD] = {}
         self.chips: dict[Traco, ChipDeTraco] = {}
         self._fontes_ouvidas: set = set()
         self._tempo: VistaDeTempo | None = None

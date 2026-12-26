@@ -187,10 +187,14 @@ class VistaDeExtensao(_ComSegundoTraco):
             return
         nome_do_x, x, curvas = self._colunas()
         tema = aparencia().tema
-        cor = self.traco.receita.cor if self.traco is not None else 0
+        receita = self.traco.receita if self.traco is not None else None
+        cor, tinta = (receita.cor, receita.tinta) if receita is not None else (0, 0)
         for k, (nome, y) in enumerate(curvas):
             item = pg.PlotDataItem(
-                x, y, pen=pg.mkPen(cor_do_traco(cor + k, tema)[0], width=1), name=nome if len(curvas) > 1 else None
+                x,
+                y,
+                pen=pg.mkPen(cor_do_traco(cor + k if k else tinta, tema)[0], width=1),
+                name=nome if len(curvas) > 1 else None,
             )
             self.grafico.addItem(item)  # antes do corte pela janela, que pergunta a faixa ao gráfico
             item.setDownsampling(auto=True, method="peak")

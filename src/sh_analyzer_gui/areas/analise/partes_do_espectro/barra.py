@@ -39,7 +39,7 @@ from ....modelo.comandos import MudarOpcoesDaVista
 from ....modelo.objetos import Traco
 from ....tema.aplicar import aparencia
 from ....tema.icones import IconeDoTema
-from ....tema.tokens import cor_do_traco
+from ....tema.tokens import cor_da_receita
 from ....utilidades_do_qt import so_na_tela
 from ..acoes_da_escala import acoes_da_escala, estado_do_chip
 from ..anotacoes import AnotacoesDaVista
@@ -389,7 +389,7 @@ class BarraDaVistaDeEspectro:
         mistura = (len({x.unidade for x in com_espectro}) > 1 and self.opcoes.escala != "dbc") or any(
             not self.escalas.escala(x.traco).comum for x in com_espectro
         )
-        cor = cor_do_traco(r.traco.receita.cor, aparencia().tema)[0] if r is not None and mistura else None
+        cor = cor_da_receita(r.traco.receita, aparencia().tema) if r is not None and mistura else None
         rotulo = (self._rotulo_y(), cor)
         if rotulo != self._rotulo_desenhado:
             self._rotulo_desenhado = rotulo
@@ -403,7 +403,7 @@ class BarraDaVistaDeEspectro:
             resumo = receita.cadeia.resumo()
             if r.erro:
                 resumo = (resumo + " · " if resumo else "") + self.tr("erro")
-            chip = ChipDeTraco(receita.nome, receita.cor, resumo)
+            chip = ChipDeTraco(receita.nome, receita.tinta, resumo)
             try:
                 fonte = self.projeto.fonte(receita.fonte)
             except KeyError:

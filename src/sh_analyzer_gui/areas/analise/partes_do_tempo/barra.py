@@ -203,7 +203,7 @@ class BarraDaVistaDeTempo:
         for traco in self.vista.tracos:
             r = traco.receita
             fonte = self._fonte_do(traco)
-            chip = ChipDeTraco(r.nome, r.cor, self._resumo(traco))
+            chip = ChipDeTraco(r.nome, r.tinta, self._resumo(traco))
             estado = self.materializacoes.estado_de(traco)
             progresso = fonte.progresso_da_piramide if fonte is not None else None
             if progresso is None and estado is not None:

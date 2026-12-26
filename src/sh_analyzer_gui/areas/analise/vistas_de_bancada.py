@@ -50,7 +50,7 @@ from ...graficos.faixa import EixoDoTema
 from ...graficos.grafico import Grafico
 from ...tema.aplicar import aparencia
 from ...tema.movimento import AparecerEsmaecendo
-from ...tema.tokens import cor_do_traco
+from ...tema.tokens import cor_da_receita
 from .medidas import MedidasDaVista
 from .vistas_de_analise import _numero, _preencher, _tabela, texto_da_tabela
 from .vistas_de_mapa import VistaLigada
@@ -182,7 +182,7 @@ class VistaDeMetricas(VistaLigada):
         for chave, (valor, u) in valores.items():
             self.cartoes[chave].definir(valor, u, com_prefixo=chave in ("tom", "amplitude", "densidade", "jitter"))
         t = aparencia().tema
-        cor = QColor(cor_do_traco(self.traco_da_conta.receita.cor, t)[0])
+        cor = QColor(cor_da_receita(self.traco_da_conta.receita, t))
         self._desenhar_os_harmonicos(e, cor)
         self.tabela.setHorizontalHeaderLabels([self.tr("Grandeza"), self.tr("Valor"), self.tr("O que é")])
         _preencher(self.tabela, self._linhas(m, unidade))

@@ -33,6 +33,7 @@ ID_MUDAR_FIGURA = 1002
 _CAMPOS = {
     "nome": idioma.N_("Mudar o nome de {}"),
     "cor": idioma.N_("Mudar a cor de {}"),
+    "aparencia": idioma.N_("Mudar a aparência de {}"),
     "ganho": idioma.N_("Mudar o ganho de {}"),
     "offset": idioma.N_("Mudar o offset de {}"),
     "deslocamento_s": idioma.N_("Mudar o deslocamento no tempo de {}"),

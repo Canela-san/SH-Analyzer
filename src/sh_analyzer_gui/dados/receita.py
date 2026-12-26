@@ -19,10 +19,11 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field, fields, replace
 
+from .aparencia_do_traco import AparenciaDoTraco, AparenciaInvalida
 from .cadeia import Cadeia, EtapaInvalida
 from .unidades import UnidadeInvalida, validar_simbolo
 
-EDITAVEIS = ("nome", "cor", "ganho", "offset", "deslocamento_s", "visivel", "faixa", "cadeia", "unidade")
+EDITAVEIS = ("nome", "cor", "ganho", "offset", "deslocamento_s", "visivel", "faixa", "cadeia", "unidade", "aparencia")
 """O que o usuário muda num traço. A fonte e o canal, não: outro canal é outro traço."""
 
 
@@ -51,6 +52,7 @@ class ReceitaDoTraco:
     faixa: int = 0  # em qual faixa da vista de tempo
     cadeia: Cadeia = field(default_factory=Cadeia)  # as transformações, antes do ganho e do offset
     unidade: str = ""  # a do traço (depois do ganho e do offset); vazia: a do canal
+    aparencia: AparenciaDoTraco = field(default_factory=AparenciaDoTraco)  # a espessura, o traço, os marcadores...
 
     def __post_init__(self) -> None:
         if not isinstance(self.fonte, str) or not self.fonte:
@@ -73,6 +75,8 @@ class ReceitaDoTraco:
             raise ReceitaInvalida(f"faixa inválida: {self.faixa!r}")
         if not isinstance(self.cadeia, Cadeia):
             raise ReceitaInvalida(f"a cadeia de transformações tem de ser uma Cadeia, não {self.cadeia!r}")
+        if not isinstance(self.aparencia, AparenciaDoTraco):
+            raise ReceitaInvalida(f"a aparência do traço tem de ser uma AparenciaDoTraco, não {self.aparencia!r}")
         if self.unidade != "":
             try:
                 if validar_simbolo(self.unidade) != self.unidade:
@@ -95,9 +99,12 @@ class ReceitaDoTraco:
         return frozenset(f.name for f in fields(self) if getattr(self, f.name) != getattr(outra, f.name))
 
     def para_dict(self) -> dict:
-        """Os campos para o arquivo de projeto; a cadeia vai como a lista ``etapas``."""
-        dados = {f.name: getattr(self, f.name) for f in fields(self) if f.name != "cadeia"}
+        """Os campos para o arquivo de projeto; a cadeia vai como a lista ``etapas``, e a aparência, só se não é a de
+        fábrica."""
+        dados = {f.name: getattr(self, f.name) for f in fields(self) if f.name not in ("cadeia", "aparencia")}
         dados["etapas"] = self.cadeia.para_lista()
+        if aparencia := self.aparencia.para_dict():
+            dados["aparencia"] = aparencia
         return dados
 
     @classmethod
@@ -105,12 +112,22 @@ class ReceitaDoTraco:
         """A receita do arquivo de projeto (os campos de :meth:`para_dict`; sem ``etapas``, a cadeia vazia).
         Levanta :class:`ReceitaInvalida` (um campo inválido) ou ``TypeError`` (um campo obrigatório que falta)."""
         valores = {f.name: dados[f.name] for f in fields(cls) if f.name != "cadeia" and f.name in dados}
+        if "aparencia" in valores:
+            try:
+                valores["aparencia"] = AparenciaDoTraco.de_dict(valores["aparencia"])
+            except AparenciaInvalida as e:
+                raise ReceitaInvalida(f"a aparência do traço é inválida: {e}") from None
         if "etapas" in dados:
             try:
                 valores["cadeia"] = Cadeia.de_lista(dados["etapas"])
             except EtapaInvalida as e:
                 raise ReceitaInvalida(f"a cadeia de transformações é inválida: {e}") from None
         return cls(**valores)
+
+    @property
+    def tinta(self) -> int | str:
+        """A cor do traço: a escolhida (#rrggbb) ou, sem uma, a posição na paleta do tema."""
+        return self.aparencia.cor or self.cor
 
     def unidade_de(self, unidade_do_canal: str) -> str:
         """A unidade dos valores do traço: a dele ou, sem uma, a que a cadeia dá ao canal (V → V/s na derivada)."""

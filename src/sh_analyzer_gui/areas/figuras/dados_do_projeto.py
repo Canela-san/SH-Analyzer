@@ -56,7 +56,7 @@ class DadosDoProjeto:
         except KeyError:
             return None
         grandeza, unidade = unidades.do_traco(receita.unidade, canal.unidade, canal.nome_grandeza)
-        cor, tracejado = cor_do_traco(receita.cor, CLARO)
+        cor, tracejado = cor_do_traco(receita.tinta, CLARO)
         comum = {
             "nome": receita.nome,
             "cor": cor,
@@ -106,7 +106,7 @@ class DadosDoProjeto:
             rotulo = {"rms": r.unidade, "dbc": "dBc"}.get(opcoes.escala) or _unidade_em_db(r.espectro, r.unidade)
             if widget._em_diferenca():  # os outros menos o primeiro: uma razão, sem unidade
                 rotulo = "dB, diferença"
-            cor, tracejado = cor_do_traco(r.traco.receita.cor, CLARO)
+            cor, tracejado = cor_do_traco(r.traco.receita.tinta, CLARO)
             series.append(
                 SerieDoEspectro(
                     r.desenho,
