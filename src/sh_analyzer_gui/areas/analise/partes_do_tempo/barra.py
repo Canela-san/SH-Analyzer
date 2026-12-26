@@ -122,6 +122,7 @@ class BarraDaVistaDeTempo:
             graficos=lambda: list(self.faixas.values()),
             andar=self._andar_escolhido,
             ler=self._valores_em,
+            ao_proximo=self._cursores.ao_proximo,
             criar=("valores",),
         )
         self.acao_valores = self.ferramentas.acao_valores

@@ -43,6 +43,7 @@ from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen, QPolygon
 from ..dados.anotacoes import COTAS, FORMAS, Anotacao
 from ..tema.fontes import fonte_da_interface
 from ..tema.tokens import TAMANHOS
+from . import pontos_do_desenho as pd
 
 Z_DA_CAMADA = 30  # por cima dos traços (0 e 10) e dos cursores (20)
 PERTO_PX = 7.0  # o clique a até isto de uma linha é nela
@@ -50,8 +51,7 @@ LADO_DA_ALCA = 9.0
 MINIMO_DO_ARRASTO_PX = 5.0  # um arrasto menor que isto, com uma ferramenta de forma, é um clique
 PASSO_DO_DESENHO_PX = 1.5  # o desenho guarda um ponto a cada isto da tela
 RAIO_DA_BORRACHA_PX = 9.0
-RAIO_DO_GRUDAR_PX = 24.0  # a ponta da seta e o marcador grudam no ponto do dado a até isto do mouse
-GRUDAM = ("seta", "marcador")  # os tipos cujo ponto (x0, y0) gruda no dado
+SO_NO_TEMPO = ("regiao",) + COTAS  # o ímã destes só olha o x: a altura deles é a do mouse
 TAMANHO_PADRAO_PX = (110.0, 70.0)  # a forma posta com um clique (a seta e a linha: na diagonal)
 FONTE_PADRAO_PX = TAMANHOS["corpo"]
 _PONTO_POR_PIXEL = 4.0 / 3.0  # a fonte em pt na tela (96 dpi)
@@ -337,6 +337,26 @@ def geometria(a: Anotacao, t: QTransform, para_eixo: Callable, tela: QRectF, tex
             g.retangulo_do_texto = _retangulo_do_texto(texto, fonte, QPointF(p0.x() + raio - 4, p0.y()), "d", folga)
             g.ocupa = g.ocupa.united(g.retangulo_do_texto)
     return g
+
+
+def forma_da(a: Anotacao, g: Geometria) -> pd.Forma | None:
+    """Os pontos notáveis do desenho, para o ímã (``None``: ele não tem, como um texto vazio)."""
+    if a.tipo == "elipse":
+        c = g.ocupa.center()
+        return pd.de_elipse(pd.Elipse(c.x(), c.y(), g.ocupa.width() / 2, g.ocupa.height() / 2))
+    if g.linha_x is None or g.linha_y is None:
+        return pd.de_ponto(g.p0.x(), g.p0.y(), "centro" if a.tipo == "marcador" else "ponta")
+    if a.tipo == "retangulo":
+        return pd.de_retangulo(g.linha_x[:4], g.linha_y[:4])
+    if a.tipo == "nivel":
+        return pd.Forma(pd.de_linha(g.linha_x, g.linha_y).segmentos)
+    if a.tipo == "regiao":  # as bordas: uma ponta só no x (vale para um cursor ou outra região)
+        bordas = np.array([[g.ocupa.left(), np.nan], [g.ocupa.right(), np.nan]])
+        return pd.Forma(pd.de_linha(g.linha_x, g.linha_y).segmentos, {"ponta": bordas})
+    forma = pd.de_linha(g.linha_x, g.linha_y, com_meios=a.tipo != "desenho")
+    if a.tipo == "desenho":  # as pontas da linha à mão, e não cada ponto dela
+        forma.pontos["ponta"] = forma.pontos["ponta"][[0, -1]]
+    return forma
 
 
 def distancia(a: Anotacao, g: Geometria, ponto: QPointF, escolhida: bool) -> float:
@@ -663,6 +683,7 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
         self._escondidas: set[str] = set()  # as que a borracha está apagando
         self._nova: Anotacao | None = None  # a que uma ferramenta está criando
         self._gesto: dict[str, Any] | None = None  # o arrasto em curso (as chaves dependem do modo)
+        self._formas: tuple[object, dict[str, pd.Forma]] = (None, {})  # as de agora, para o ímã
         self.pinturas = 0
 
     # ------------------------------------------------------------------ o que mostrar
@@ -795,35 +816,61 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
         v = self.mapFromScene(ponto_na_cena)
         return float(self.dono.do_eixo_np(np.array([v.x()]))[0]), float(v.y())
 
-    def no_dado(self, ponto_na_cena: QPointF, modificadores=Qt.KeyboardModifier.NoModifier) -> tuple[float, float]:
-        """O ponto nos dados; com o grudar (o botão da barra, ou o Ctrl, que inverte), o ponto do dado mais perto na
-        tela, a até :data:`RAIO_DO_GRUDAR_PX`: a amostra do traço, ou o pico do espectro (o dono diz quais)."""
-        x, y = self._dados(ponto_na_cena)
-        if not self.dono.deve_grudar(modificadores):
-            return x, y
-        de = self.mapFromScene(ponto_na_cena - QPointF(RAIO_DO_GRUDAR_PX, 0)).x()
-        ate = self.mapFromScene(ponto_na_cena + QPointF(RAIO_DO_GRUDAR_PX, 0)).x()
-        xs, ys = self.dono.candidatos(self.caixa, min(de, ate), max(de, ate))
-        if not len(xs):
-            return x, y
-        sx, sy = _mapear(self._transformacao(), xs, ys)
-        d = np.hypot(sx - ponto_na_cena.x(), sy - ponto_na_cena.y())
-        k = int(np.argmin(d))
-        if not d[k] <= RAIO_DO_GRUDAR_PX * 1.5:
-            return x, y
-        return float(self.dono.do_eixo_np(np.array([xs[k]]))[0]), float(ys[k])
+    # -- o ímã
+
+    def formas(self, exceto: frozenset[str]) -> list[pd.Forma]:
+        """Os desenhos à vista em pixels da cena, para o ímã, menos os de ``exceto`` (os que se movem)."""
+        t = self._transformacao()
+        chave = (t.m11(), t.m22(), t.dx(), t.dy(), self.anotacoes)
+        if self._formas[0] != chave:
+            tela, achadas = self._tela(t), {}
+            for a in self.anotacoes:
+                with contextlib.suppress(ValueError, FloatingPointError, OverflowError):
+                    g = self._geometria(a, t, tela)
+                    if g.ocupa.adjusted(-60, -60, 60, 60).intersects(tela) and (f := forma_da(a, g)) is not None:
+                        achadas[a.id] = f
+            self._formas = (chave, achadas)
+        return [f for i, f in self._formas[1].items() if i not in exceto]
+
+    def _pegar(self, na_cena: QPointF, modificadores, **como) -> QPointF:
+        """O ponto da cena em que o ímã prende o mouse (o próprio, longe de tudo ou sem o ímã), com o gesto refeito no
+        Tab. ``como``: o que :meth:`ImaDaVista.pegar` aceita."""
+        ima = self.dono.ima
+        if ima is None:
+            return na_cena
+        pego = ima.pegar(self.caixa, na_cena, modificadores, **como)
+        if pego is None:
+            return na_cena
+        if como.get("so_x") or not math.isfinite(pego.y):  # a altura é a do mouse
+            return self.mapToScene(QPointF(pego.x, self.mapFromScene(na_cena).y()))
+        return self.mapToScene(QPointF(pego.x, pego.y))
+
+    def no_dado(self, na_cena: QPointF, modificadores=Qt.KeyboardModifier.NoModifier, **como) -> tuple[float, float]:
+        """O ponto nos dados, já com o ímã."""
+        return self._dados(self._pegar(na_cena, modificadores, **como))
+
+    def _so_no_tempo(self, tipo: str) -> bool:
+        return tipo in SO_NO_TEMPO
+
+    def _soltar_o_ima(self) -> None:
+        if self.dono.ima is not None:
+            self.dono.ima.soltar()
 
     # ------------------------------------------------------------------ os eventos do PyQtGraph
 
     def hoverEvent(self, evento) -> None:
+        ferramenta = self.dono.ferramenta
         if evento.isExit():
             self.unsetCursor()
+            if ferramenta != "selecionar" and self._gesto is None:
+                self._soltar_o_ima()
             return
-        ferramenta = self.dono.ferramenta
         if ferramenta != "selecionar":
             evento.acceptDrags(Qt.MouseButton.LeftButton)
             evento.acceptClicks(Qt.MouseButton.LeftButton)
             self.setCursor(Qt.CursorShape.CrossCursor)
+            if ferramenta in FERRAMENTAS_DE_FORMA:  # antes do clique, a marca já diz onde ele vai cair
+                self._mostrar_onde_cai(evento.scenePos(), evento.modifiers())
             return
         a, alca = self.em(evento.scenePos())
         if a is None:
@@ -838,20 +885,22 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
             CURSORES_DAS_ALCAS.get(alca, Qt.CursorShape.SizeAllCursor) if alca else Qt.CursorShape.SizeAllCursor
         )
 
+    def _mostrar_onde_cai(self, na_cena: QPointF, modificadores) -> None:
+        so_x = self._so_no_tempo(self.dono.ferramenta)
+        refazer = lambda: self._mostrar_onde_cai(na_cena, modificadores)  # noqa: E731
+        self._pegar(na_cena, modificadores, so_x=so_x, refazer=refazer)
+
     def mouseClickEvent(self, evento) -> None:
         botao, ferramenta = evento.button(), self.dono.ferramenta
         if botao == Qt.MouseButton.LeftButton and ferramenta != "selecionar":
             evento.accept()
-            x, y = (
-                self.no_dado(evento.scenePos(), evento.modifiers())
-                if ferramenta in GRUDAM
-                else self._dados(evento.scenePos())
-            )
             if ferramenta in FERRAMENTAS_DE_DESENHO:
                 self._comecar_desenho(evento.scenePos())
                 self._terminar_desenho()
             elif ferramenta in FERRAMENTAS_DE_FORMA:
-                self.dono.criar(self._padrao(ferramenta, x, y, evento.scenePos()), self, evento.scenePos())
+                onde = self._pegar(evento.scenePos(), evento.modifiers(), so_x=self._so_no_tempo(ferramenta))
+                self._soltar_o_ima()
+                self.dono.criar(self._padrao(ferramenta, *self._dados(onde), onde), self, onde)
             return
         a, _alca = self.em(evento.scenePos())
         if botao == Qt.MouseButton.LeftButton:
@@ -900,9 +949,18 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
             self._apagar_perto(comeco, comeco)
             return True
         if ferramenta in FERRAMENTAS_DE_FORMA:
-            x, y = self.no_dado(comeco, evento.modifiers()) if ferramenta in GRUDAM else self._dados(comeco)
+            apertou = comeco
+            comeco = self._pegar(comeco, evento.modifiers(), so_x=self._so_no_tempo(ferramenta))
+            x, y = self._dados(comeco)
             self._nova = self._padrao(ferramenta, x, y, comeco, arrastando=True)
-            self._gesto = {"modo": "criar", "comeco": comeco, "ultima": comeco, "x": x, "y": y}
+            self._gesto = {
+                "modo": "criar",
+                "apertou": apertou,  # onde o botão desceu; o "comeco" já é o ponto do ímã
+                "comeco": comeco,
+                "ultima": apertou,
+                "x": x,
+                "y": y,
+            }
             return True
         a, alca = self.em(comeco)
         if a is None or a.travada:
@@ -932,12 +990,23 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
             else:
                 dx = 0.0
         self._previas = {i: self._mover(b, dx, dy) for i, b in g["originais"].items()}
-        if len(self._previas) == 1 and self.dono.deve_grudar(modificadores):
-            ((i, b),) = self._previas.items()
-            if b.tipo == "marcador":  # o marcador movido sozinho gruda onde cair
-                ponto = self.mapToScene(QPointF(float(self.dono.para_eixo_np(np.array([b.x0]))[0]), b.y0))
-                x, y = self.no_dado(ponto, modificadores)
-                self._previas = {i: b.com(x0=x, y0=y)}
+        if len(self._previas) == 1 and self.dono.ima is not None:
+            self._mover_com_o_ima(g, dx, dy, modificadores)
+
+    def _mover_com_o_ima(self, g: dict, dx: float, dy: float, modificadores) -> None:
+        """Um desenho movido sozinho: o ponto dele (uma ponta, um canto, o centro) que passar mais perto de um ponto do
+        ímã vai para ele, e o resto acompanha."""
+        ((i, b),) = self._previas.items()
+        t = self._transformacao()
+        forma = forma_da(b, self._geometria(b, t, self._tela(t)))
+        pontos = [p for tipo in ("ponta", "canto", "centro") for p in (forma.pontos.get(tipo, ()) if forma else ())]
+        do_desenho = [QPointF(x, y) for x, y in pontos if math.isfinite(y)]
+        achado = self.dono.ima.pegar_um_de(self.caixa, do_desenho, modificadores, exceto=(i,))
+        if achado is None:
+            return
+        pego, k = achado
+        de = self.mapFromScene(do_desenho[k])
+        self._previas = {i: self._mover(g["originais"][i], dx + pego.x - de.x(), dy + pego.y - de.y())}
 
     def _continuar(self, agora: QPointF, modificadores) -> None:
         g = self._gesto
@@ -965,6 +1034,7 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
         if g is None:
             return
         modo = g["modo"]
+        self._soltar_o_ima()
         if modo == "desenho":
             self._terminar_desenho()
         elif modo == "borracha":
@@ -973,7 +1043,7 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
                 self.dono.apagar(ids, self.dono.tr("Apagar {} desenho(s)").format(len(ids)))
         elif modo == "criar":
             nova, self._nova = self._nova, None
-            tela = QLineF(g["comeco"], g["ultima"]).length()
+            tela = QLineF(g["apertou"], g["ultima"]).length()
             if nova is not None:
                 if tela < MINIMO_DO_ARRASTO_PX:
                     nova = self._padrao(nova.tipo, g["x"], g["y"], g["comeco"])
@@ -997,11 +1067,11 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
     # -- as alças
 
     def _pela_alca(self, a: Anotacao, alca: str, agora: QPointF, modificadores) -> Anotacao | None:
+        if alca != "fonte":
+            agora = self._onde_vai_a_alca(a, alca, agora, modificadores)
         x, y = self._dados(agora)
         try:
             if alca == "p0":
-                if a.tipo in GRUDAM:
-                    x, y = self.no_dado(agora, modificadores)
                 return a.com(x0=x, y0=y)
             if alca == "p1":
                 if a.tipo in COTAS:
@@ -1019,6 +1089,21 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
             return self._esticar(a, alca, x, y, modificadores)
         except ValueError:
             return None
+
+    def _onde_vai_a_alca(self, a: Anotacao, alca: str, agora: QPointF, modificadores) -> QPointF:
+        """O ponto em que a alça fica: o do mouse, ou o que o ímã pega. A ponta de uma linha sabe onde está a outra (a
+        perpendicular e a tangente)."""
+        de = None
+        if alca in ("p0", "p1") and a.tipo in ("seta", "linha"):
+            x, y = (a.x1, a.y1) if alca == "p0" else (a.x0, a.y0)
+            de = self._na_cena(x, y)
+        refazer = lambda: self._continuar(agora, modificadores)  # noqa: E731
+        como = {"so_x": self._so_no_tempo(a.tipo), "exceto": (a.id,), "de": de, "refazer": refazer}
+        return self._pegar(agora, modificadores, **como)
+
+    def _na_cena(self, x: float, y: float) -> QPointF:
+        """O ponto dos dados na cena."""
+        return self.mapToScene(QPointF(float(self.dono.para_eixo_np(np.array([x]))[0]), y))
 
     def _fonte_pela_alca(self, a: Anotacao, agora: QPointF) -> Anotacao:
         t = self._transformacao()
@@ -1087,11 +1172,12 @@ class CamadaDeAnotacoes(pg.GraphicsObject):
 
     def _ate_o_mouse(self, a: Anotacao, g: dict, agora: QPointF, modificadores) -> Anotacao:
         """A anotação nova do começo do arrasto até o mouse (a mesma, se o arrasto ainda não dá uma que vale)."""
-        x, y = self._dados(agora)
         com_shift = bool(modificadores & Qt.KeyboardModifier.ShiftModifier)
+        refazer = lambda: self._continuar(agora, modificadores)  # noqa: E731
+        de = g["comeco"] if a.tipo in ("seta", "linha") else None
+        onde = self._pegar(agora, modificadores, so_x=self._so_no_tempo(a.tipo), de=de, refazer=refazer)
+        x, y = self._dados(onde)
         if a.tipo in ("texto", "marcador", "nivel"):
-            if a.tipo == "marcador":
-                x, y = self.no_dado(agora, modificadores)
             return a.com(x0=x, y0=y)
         if a.tipo in ("seta", "linha"):
             if com_shift:  # na horizontal ou na vertical

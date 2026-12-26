@@ -531,6 +531,24 @@ class TracoLOD(pg.GraphicsObject):
         dentro = (xs >= min(x0, x1)) & (xs <= max(x0, x1)) & np.isfinite(v)
         return xs[dentro], ky * v[dentro] + cy
 
+    def amostras_em(self, x0: float, x1: float, maximo: int = 1 << 16) -> tuple[np.ndarray, np.ndarray]:
+        """As amostras entre ``x0`` e ``x1`` (nas unidades da caixa), direto dos dados e não do desenho; com mais de
+        ``maximo``, os :meth:`candidatos` (os extremos de cada coluna)."""
+        a, b = sorted(self.janela_do_traco(x0, x1))
+        i0 = max(0, math.ceil((a - self._origem) * self._taxa))
+        i1 = min(self._piramide.n_amostras, math.floor((b - self._origem) * self._taxa) + 1)
+        if i1 <= i0:
+            return np.empty(0), np.empty(0)
+        if i1 - i0 > maximo:
+            x, y = self.candidatos(x0, x1)
+            ordem = np.argsort(x, kind="stable")
+            return x[ordem], y[ordem]
+        kx, cx, ky, cy = self._escala_propria()
+        v = np.asarray(self._amostras[i0:i1], dtype=np.float64) * self._escala + self._deslocamento
+        t = self._origem + np.arange(i0, i1) / self._taxa
+        finitos = np.isfinite(v)
+        return kx * t[finitos] + cx, ky * v[finitos] + cy
+
     def distancia_em_pixels(self, x: float, y: float) -> float:
         """Quantos pixels da tela separam o ponto ``(x, y)`` (nas unidades da vista) do desenho do traço: de perto,
         da linha entre as amostras; de longe, das linhas verticais das colunas em volta do ponto, como desenhadas.

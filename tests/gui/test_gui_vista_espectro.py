@@ -164,23 +164,21 @@ def test_a_frequencia_log_tira_o_dc_e_as_opcoes_vao_para_o_projeto(janela, qtbot
     assert vista_salva.opcoes["frequencia_log"] is True and vista_salva.opcoes["vista_de_tempo"] == tempo.vista.id
 
 
-def test_a_anotacao_gruda_nos_picos_nas_duas_escalas_da_frequencia(janela, qtbot, aberto):
-    """O grudar acha o pico da fundamental na frequência linear (a curva é um ``TracoLOD``) e na logarítmica (uma linha
-    com a envoltória): na linear, ele falhava com um ``AttributeError``."""
+def test_o_ima_acha_os_picos_nas_duas_escalas_da_frequencia(janela, qtbot, aberto):
+    """O pico da fundamental na frequência linear (a curva é um ``TracoLOD``) e na logarítmica (uma linha com a
+    envoltória): sempre o bin dele, na unidade do eixo."""
     _fonte, _traco, _tempo, espectro = aberto
 
-    def o_pico_esta_em_50_hz() -> bool:
-        caixa = espectro.grafico.getViewBox()
+    def pico() -> float:
         a, b = (np.log10(f) if espectro.opcoes.frequencia_log else f for f in (30.0, 80.0))
-        x, y = espectro._candidatos_para_grudar(caixa, a, b)
-        mais_alto = x[int(np.argmax(y))] if len(x) else np.nan
-        return abs((10.0**mais_alto if espectro.opcoes.frequencia_log else mais_alto) - 50.0) < 2.0
+        ajuste = espectro.ima.ajuste
+        ((tipo, x, y, rotulos),) = espectro.ima.fonte.pontos(None, a, b, ajuste, so_x=True)
+        assert tipo == "pico_do_espectro" and len(x) == len(y) == len(rotulos) == 1
+        return float(10.0 ** x[0] if espectro.opcoes.frequencia_log else x[0])
 
-    espectro.mostrar_frequencias(0.0, 500.0)
-    qtbot.waitUntil(o_pico_esta_em_50_hz, timeout=3000)  # o zoom desliza, e a curva se refaz nele
+    assert abs(pico() - 50.0) < 2.0
     recalcular(qtbot, espectro, lambda: espectro.log.trigger())
-    espectro.mostrar_frequencias(10.0, 500.0)
-    qtbot.waitUntil(o_pico_esta_em_50_hz, timeout=3000)
+    assert espectro.opcoes.frequencia_log and abs(pico() - 50.0) < 2.0
 
 
 def test_plotar_com_o_espectro_aberto_vai_para_a_vista_de_tempo(janela, aberto):

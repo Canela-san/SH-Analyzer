@@ -38,7 +38,6 @@ from PySide6.QtWidgets import QColorDialog, QInputDialog, QLineEdit, QMenu, QPla
 from shiboken6 import isValid
 
 from ...componentes.numeros import decimal
-from ...configuracao import gravar, ler_texto
 from ...dados.anotacoes import (
     MARCAS,
     MEDIDAS,
@@ -64,6 +63,7 @@ from ...graficos.camada_de_anotacoes import (
     mesa,
     mover,
 )
+from ...graficos.ima_da_vista import ImaDaVista
 from ...modelo.comandos import MudarAnotacoes
 from ...modelo.objetos import Projeto, Vista, novo_id
 from ...servicos.notas import central
@@ -71,7 +71,6 @@ from ...tema.aplicar import aparencia
 from .carimbos import carimbos
 
 PERTO_PX = 12.0  # o clique direito a até isto de uma anotação é nela
-CHAVE_DO_GRUDAR = "anotacoes/grudar_no_dado"
 FOLGA_DA_REGIAO = 0.05  # sem os cursores, a região e a cota têm 2 × isto da janela, em volta do clique
 CORES_RAPIDAS = {
     "#ef4444": "Vermelho",
@@ -131,11 +130,6 @@ def copia_da_area_de_transferencia() -> dict | None:
 
 def _identidade(v: float) -> float:
     return v
-
-
-def grudar_salvo() -> bool:
-    """O "Grudar no dado" da barra de anotação, ligado ou não (nas preferências; o padrão é desligado)."""
-    return ler_texto(CHAVE_DO_GRUDAR) == "sim"
 
 
 class EditorNaTela(QPlainTextEdit):
@@ -234,13 +228,7 @@ class AnotacoesDaVista(QObject):
         self.log = log or (lambda: False)
         self.unidade_da_faixa = unidade_da_faixa
         self.pedir_texto = self._pedir_texto  # os testes trocam (o diálogo do sistema)
-        # O grudar no dado: os pontos onde a ponta da seta e o marcador grudam, de cada caixa (a vista diz: as
-        # amostras do tempo, os picos do espectro), e o "sempre" da barra (o Ctrl inverte).
-        self.candidatos: Callable[[object, float, float], tuple[np.ndarray, np.ndarray]] = lambda _caixa, _x0, _x1: (
-            np.empty(0),
-            np.empty(0),
-        )
-        self.grudar_sempre = grudar_salvo()
+        self.ima: ImaDaVista | None = None  # o da vista: onde as pontas, os cantos e os textos se prendem
         # A anotação de medida (só no tempo): o valor de cada uma (a vista lê o trecho do traço) e os traços que
         # uma medida nova pode medir em cada faixa. Sem eles, o menu não oferece a medida.
         self.medir: Callable[[Anotacao], ValorDaMedida | None] = lambda _a: None
@@ -260,14 +248,6 @@ class AnotacoesDaVista(QObject):
             sinal.connect(self.refazer_as_medidas)
         if isinstance(parent, QWidget):
             self._criar_atalhos(parent)
-
-    def deve_grudar(self, modificadores) -> bool:
-        com_ctrl = bool(modificadores & Qt.KeyboardModifier.ControlModifier)
-        return self.grudar_sempre != com_ctrl
-
-    def definir_grudar(self, sempre: bool) -> None:
-        self.grudar_sempre = bool(sempre)
-        gravar(CHAVE_DO_GRUDAR, "sim" if sempre else "nao")
 
     # ------------------------------------------------------------------ o x do eixo, em vetores
 
@@ -384,6 +364,8 @@ class AnotacoesDaVista(QObject):
         if nome == self.ferramenta:
             return
         self.ferramenta = nome
+        if self.ima is not None:
+            self.ima.soltar()
         for camada in self._todas_as_camadas():
             camada.cancelar()
             camada.unsetCursor()

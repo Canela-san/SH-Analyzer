@@ -6,6 +6,8 @@ harmônicos): a mesma lógica e a mesma cara.
   "C1"/"C2" no alto, e mais grossas sob o mouse.
 * **As setas** movem o cursor ativo (o último mexido) um passo (uma amostra no tempo, um bin no espectro; Shift: 10),
   por :meth:`CursoresDaVista.andar`.
+* **O ímã** (``ima``, da vista): arrastado perto de um zero da fundamental ou de um pico, o cursor vai para ele; com o
+  Alt, as setas vão ao ponto seguinte (:meth:`CursoresDaVista.ao_proximo`).
 * **As posições ficam na unidade dos dados** (s, Hz, ordem); a linha é posta no eixo por ``para_eixo`` (o log10 na
   frequência logarítmica): trocar a escala do eixo não perde os cursores.
 * **A leitura não é daqui:** ``mudou()`` avisa a vista, que manda as medidas da região para a tabela de Medidas do
@@ -15,14 +17,19 @@ harmônicos): a mesma lógica e a mesma cara.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
+from typing import TYPE_CHECKING
 
 import pyqtgraph as pg
 from PySide6.QtCore import QObject, Signal
+from PySide6.QtWidgets import QApplication
 from shiboken6 import isValid
 
 from ..graficos.grafico import posicao_da_linha
 from ..tema.aplicar import aparencia
 from ..tema.tokens import Tema
+
+if TYPE_CHECKING:
+    from .ima_da_vista import ImaDaVista
 
 
 def _identidade(valor: float) -> float:
@@ -49,6 +56,8 @@ class CursoresDaVista(QObject):
         self.linhas: list[list[pg.InfiniteLine]] = []  # por cursor, uma linha por caixa
         self._caixas: list[pg.ViewBox] = []
         self._sincronizando = False
+        self.ima: ImaDaVista | None = None  # o da vista, se ela tem um
+        self.sobre_o_par: Callable[[float, float], str] = lambda _este, _outro: ""  # mais uma linha na etiqueta do ímã
 
     @property
     def ligados(self) -> bool:
@@ -100,6 +109,7 @@ class CursoresDaVista(QObject):
                 linha.setZValue(20)
                 self._pintar(linha, t)
                 linha.sigPositionChanged.connect(self._movida)
+                linha.sigPositionChangeFinished.connect(self._largou)
                 caixa.addItem(linha, ignoreBounds=True)
                 linhas.append(linha)
             self.linhas.append(linhas)
@@ -140,17 +150,44 @@ class CursoresDaVista(QObject):
         if self._sincronizando or self.posicoes is None:
             return
         k = next(k for k, linhas in enumerate(self.linhas) if any(outra is linha for outra in linhas))
-        self.posicoes[k] = float(self.do_eixo(posicao_da_linha(linha)))
+        self._por(k, posicao_da_linha(linha), linha)
+
+    def _por(self, k: int, no_eixo: float, arrastada: pg.InfiniteLine) -> None:
+        """O cursor ``k`` onde o mouse o pôs (``no_eixo``), ou no ponto que o ímã pega ali."""
+        assert self.posicoes is not None
+        caixa = arrastada.getViewBox()
+        if self.ima is not None and caixa is not None:
+            mouse, outro = no_eixo, self.posicoes[1 - k]
+            no_eixo = self.ima.no_x(
+                caixa,
+                mouse,
+                QApplication.keyboardModifiers(),
+                refazer=lambda: self._por(k, mouse, arrastada),
+                extra=lambda pego: self.sobre_o_par(self.do_eixo(pego.x), outro),
+            )
+        self.posicoes[k] = float(self.do_eixo(no_eixo))
         self.ativo = k
         self.escolhido = True
         self._sincronizando = True
         try:
-            for outra in self.linhas[k]:
-                if outra is not linha:
-                    outra.setValue(linha.value())
+            for linha in self.linhas[k]:
+                linha.setValue(no_eixo)
         finally:
             self._sincronizando = False
         self.mudou.emit()
+
+    def _largou(self, *_) -> None:
+        if self.ima is not None:
+            self.ima.soltar()
+
+    def ao_proximo(self, sentido: int) -> bool:
+        """Alt e as setas: o cursor ativo vai ao ponto do ímã seguinte (o zero, o pico), para a direita ou a esquerda."""
+        if self.posicoes is None or self.ima is None or not self.escolhido:
+            return False
+        x = self.ima.proxima_posicao(None, self.para_eixo(self.posicoes[self.ativo]), sentido)
+        if x is not None:
+            self.mover(self.ativo, self.do_eixo(x))
+        return x is not None
 
     def soltar(self) -> bool:
         """O Esc: as setas deixam de andar o cursor e voltam a andar o gráfico. Devolve se havia um escolhido."""

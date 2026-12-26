@@ -84,6 +84,12 @@ def _apagar_os_widgets_do_teste():
         )
 
 
+def _esquecer_o_ima() -> None:
+    ajustes = sys.modules.get("sh_analyzer_gui.graficos.ajustes_do_ima")
+    if ajustes is not None:
+        ajustes.esquecer()
+
+
 @pytest.fixture
 def config_limpa(tmp_path, monkeypatch):
     """Uma pasta de configuração da interface só deste teste (``sh_analyzer_gui.configuracao``), com os primeiros
@@ -93,7 +99,9 @@ def config_limpa(tmp_path, monkeypatch):
     pasta.mkdir(exist_ok=True)
     (pasta / "SH-Analyzer.ini").write_text("[ajuda]\nprimeiros_passos=vistos\n", encoding="utf-8")
     monkeypatch.setenv("SH_ANALYZER_CONFIG", str(pasta))
+    _esquecer_o_ima()  # os ajustes dele são um só no processo, e se leem da configuração no primeiro uso
     yield pasta
+    _esquecer_o_ima()
     fontes = sys.modules.get("sh_analyzer_gui.tema.fontes")
     if fontes is not None:
         for papel, familia in (("interface", fontes.FONTE_INTERFACE), ("mono", fontes.FONTE_MONO)):

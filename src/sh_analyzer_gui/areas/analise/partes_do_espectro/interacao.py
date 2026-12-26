@@ -35,38 +35,6 @@ if TYPE_CHECKING:
 class InteracaoDaVistaDeEspectro:
     # ------------------------------------------------------------------ as escalas dos traços
 
-    def _candidatos_para_grudar(self: VistaDeEspectro, _caixa, x0: float, x1: float) -> tuple[np.ndarray, np.ndarray]:
-        """Os picos (os máximos locais) das curvas visíveis entre ``x0`` e ``x1`` (no eixo: o log10 da frequência
-        logarítmica), com a escala própria de cada curva; sem pico ali, o ponto mais alto do trecho."""
-        xs, ys = [], []
-        for item in self.curvas.values():
-            if not item.isVisible():
-                continue
-            if isinstance(item, TracoLOD):  # a frequência linear: os bins ou, de longe, os extremos de cada coluna
-                x, y = item.candidatos(x0, x1)
-                ordem = np.lexsort((y, x))
-                x, y = x[ordem], y[ordem]
-                dentro = np.arange(len(x))
-            else:
-                x, y = item.getData()
-                if x is None or y is None or len(x) < 3:
-                    continue
-                t = item.transform()
-                x = np.asarray(x, dtype=float) * t.m11() + t.dx()
-                y = np.asarray(y, dtype=float) * t.m22() + t.dy()
-                dentro = np.flatnonzero((x >= min(x0, x1)) & (x <= max(x0, x1)) & np.isfinite(y))
-            if not len(dentro):
-                continue
-            meio = dentro[(dentro > 0) & (dentro < len(y) - 1)]
-            picos = meio[(y[meio] >= y[meio - 1]) & (y[meio] >= y[meio + 1])]
-            if not len(picos):
-                picos = dentro[[int(np.argmax(y[dentro]))]]
-            xs.append(x[picos])
-            ys.append(y[picos])
-        if not xs:
-            return np.empty(0), np.empty(0)
-        return np.concatenate(xs), np.concatenate(ys)
-
     def _selecionados_aqui(self: VistaDeEspectro) -> list[Traco]:
         return [t for t in self.selecao.tracos if t in self.curvas]
 

@@ -33,6 +33,7 @@ from ....graficos.escalas import CaixaComEscalas, EscalasDaCaixa
 from ....graficos.faixa import EixoDoTema, GradeDoTema
 from ....graficos.ferramentas import FerramentasDosGraficos
 from ....graficos.grafico import Grafico
+from ....graficos.ima_da_vista import ImaDaVista
 from ....graficos.saltos import saltar
 from ....modelo.comandos import MudarOpcoesDaVista
 from ....modelo.objetos import Traco
@@ -43,6 +44,7 @@ from ....utilidades_do_qt import so_na_tela
 from ..acoes_da_escala import acoes_da_escala, estado_do_chip
 from ..anotacoes import AnotacoesDaVista
 from ..barra_de_anotacao import BarraDeAnotacao
+from ..pontos_do_espectro import PontosDoEspectro
 from .comuns import ESCALAS, METODOS, TRECHOS
 
 if TYPE_CHECKING:
@@ -227,7 +229,9 @@ class BarraDaVistaDeEspectro:
             separador=separador_decimal,
             parent=self,
         )
-        self.anotacoes.candidatos = self._candidatos_para_grudar
+        self.ima = ImaDaVista("espectro", PontosDoEspectro(self), self.anotacoes.camada_da_caixa, parent=self)
+        self.ima.vigiar(self, self.grafico)
+        self.anotacoes.ima = self.cursores.ima = self.ima
         self.barra_de_anotacao = BarraDeAnotacao(self.anotacoes, self)
         self.barra_de_anotacao.hide()
         caixa.menuPedido.connect(
@@ -243,7 +247,11 @@ class BarraDaVistaDeEspectro:
             self.grafico.addItem(item, ignoreBounds=True)
         self.grafico.scene().sigMouseMoved.connect(self._mouse_movido)
         self.ferramentas = FerramentasDosGraficos(
-            self, graficos=lambda: [self.grafico.getPlotItem()], andar=self._andar_escolhido, criar=("voltar", "caixa")
+            self,
+            graficos=lambda: [self.grafico.getPlotItem()],
+            andar=self._andar_escolhido,
+            ao_proximo=self.cursores.ao_proximo,
+            criar=("voltar", "caixa"),
         )
         self.botoes_de_leitura = {}
         for acao, nome, menu in (

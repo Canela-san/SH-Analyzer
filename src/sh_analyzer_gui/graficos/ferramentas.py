@@ -223,6 +223,7 @@ class _Marcas:
 class FerramentasDosGraficos(QObject):
     """Ver o começo do arquivo. ``graficos()`` dá os ``PlotItem`` de agora (sem ela, todos os da vista);
     ``andar(dx, dy, grande) -> bool`` anda o que a vista tiver escolhido (True: andou, o gráfico fica);
+    ``ao_proximo(sentido)`` leva o cursor ao ponto do ímã seguinte (Alt e as setas);
     ``ler(plot, x, y)`` dá as leituras da vista (None: as de :func:`leituras_padrao`). ``criar``: as ações que a
     vista não tem e quer daqui ("ajustar", "voltar", "caixa", "valores")."""
 
@@ -235,6 +236,7 @@ class FerramentasDosGraficos(QObject):
         graficos: Callable[[], Iterable[pg.PlotItem]] | None = None,
         andar: Callable[[int, int, bool], bool] | None = None,
         ler: Callable[[pg.PlotItem, float, float], list[Leitura] | None] | None = None,
+        ao_proximo: Callable[[int], object] | None = None,
         criar: Iterable[str] = ("ajustar", "voltar", "caixa", "valores"),
         parent: QObject | None = None,
     ):
@@ -318,6 +320,11 @@ class FerramentasDosGraficos(QObject):
             for prefixo, grande, ctrl in (("", False, False), ("Shift+", True, False), ("Ctrl+", False, True)):
                 a = self._acao("", prefixo + seta)
                 a.triggered.connect(lambda _=False, x=dx, y=dy, g=grande, c=ctrl: self.seta(x, y, g, ctrl=c))
+                self.acoes_das_setas.append(a)
+        if ao_proximo is not None:
+            for seta, sentido in (("Left", -1), ("Right", 1)):
+                a = self._acao("", "Alt+" + seta)
+                a.triggered.connect(lambda _=False, s=sentido: ao_proximo(s))
                 self.acoes_das_setas.append(a)
         mais = [
             QKeySequence(Qt.Key.Key_Plus),

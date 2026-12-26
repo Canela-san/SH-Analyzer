@@ -10,12 +10,12 @@ from __future__ import annotations
 import math
 from typing import TYPE_CHECKING, cast
 
-import numpy as np
 import pyqtgraph as pg
 from PySide6.QtCore import Qt
 from shiboken6 import isValid
 from supraharmonicos.api import ErroSHAN, trechos_ruins
 
+from ....componentes.numeros import formatar_si
 from ....dados.medida_da_anotacao import LIMITE_DE_AMOSTRAS as LIMITE_DA_MEDIDA
 from ....dados.medida_da_anotacao import ValorDaMedida, medir
 from ....graficos.clique import mais_perto
@@ -177,6 +177,7 @@ class InteracaoDaVistaDeTempo:
             return
         if ligar:
             self._cursores.ligar(self.janela_de_tempo() or (0.0, 1.0))
+            self.pontos_do_ima.preparar()
         else:
             self._cursores.desligar()
         self._por_cursores()
@@ -202,6 +203,21 @@ class InteracaoDaVistaDeTempo:
     def _cursores_mudaram(self: VistaDeTempo) -> None:
         if isValid(self):
             self._espera_da_medida.start()
+
+    def _ciclos_entre(self: VistaDeTempo, este: float, outro: float) -> str:
+        """Com os dois cursores em zeros (ou em picos) da mesma onda, quantos ciclos há entre eles e a frequência que
+        dá: "1 ciclo · f = 60,0054 Hz" (a etiqueta do ímã)."""
+        for traco in self.itens:
+            pontos = self.pontos_do_ima.da_onda(traco)
+            if pontos is None or pontos.f1_hz is None:
+                continue
+            x = self._tempo_de(traco)
+            n = pontos.ciclos_entre(x.no_traco(este), x.no_traco(outro))
+            if n:
+                f = formatar_si(n / abs(este - outro), "Hz", 6)
+                ciclos = self.tr("1 ciclo") if n == 1 else self.tr("{} ciclos").format(n)
+                return f"{ciclos} · f = {f}"
+        return ""
 
     def mover_cursor(self: VistaDeTempo, passos: int) -> bool:
         """As setas: move o cursor ativo ``passos`` amostras (do primeiro traço)."""
@@ -324,15 +340,6 @@ class InteracaoDaVistaDeTempo:
         self._escalas_mudaram()
 
     # ------------------------------------------------------------------ selecionar
-
-    def _candidatos_para_grudar(self: VistaDeTempo, caixa, x0: float, x1: float) -> tuple[np.ndarray, np.ndarray]:
-        """As amostras (ou as colunas, de longe) dos traços visíveis da caixa, entre ``x0`` e ``x1``."""
-        partes = [
-            item.candidatos(x0, x1) for item in self.itens.values() if item.isVisible() and item.getViewBox() is caixa
-        ]
-        if not partes:
-            return np.empty(0), np.empty(0)
-        return np.concatenate([p[0] for p in partes]), np.concatenate([p[1] for p in partes])
 
     def traco_em(self: VistaDeTempo, caixa, x: float, y: float) -> Traco | None:
         """O traço visível desta faixa mais perto do ponto ``(x, y)`` (nas unidades da vista), dentro do alcance do

@@ -542,6 +542,8 @@ class DesenhoDaVistaDeTempo:
             self._espera_da_previa.start()
         if self.cursores is None:
             self._espera_da_medida.start()
+        if self.cursores is not None or self.anotacoes.ferramenta != "selecionar":
+            self.pontos_do_ima.preparar()  # o ímã vai ser usado aqui
 
     def _acompanhar_no_minimapa(self: VistaDeTempo) -> None:
         janela = self._janela_no_minimapa() if isValid(self) else None

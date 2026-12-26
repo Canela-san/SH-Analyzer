@@ -36,6 +36,8 @@ FRACAO_MINIMA = 1e-3
 POR_CICLO = 32  # em quantos instantes por ciclo a fase é calculada
 MAXIMO_DE_AMOSTRAS = 1 << 21
 """O trecho mais longo de uma conta (10 s a 200 kS/s)."""
+NO_PONTO_S = 1e-8
+"""A até isto de um zero, o instante é o dele (o cursor que o ímã pôs ali, com o arredondamento das contas)."""
 SEM_A_REDE = N_("o trecho não tem uma fundamental entre 45 e 65 Hz")
 
 TIPOS_DE_REFERENCIA = {
@@ -104,6 +106,17 @@ class PontosDaOnda:
         passo = passo_graus / 360.0
         k = np.arange(math.ceil(self.fase[0] / passo - 1e-9), math.floor(self.fase[-1] / passo + 1e-9) + 1)
         return np.interp(k * passo, self.fase, self.t), np.round((k * passo_graus) % 360.0, 6)
+
+    def ciclos_entre(self, a: float, b: float) -> int:
+        """Quantos ciclos há entre ``a`` e ``b``, se os dois são o mesmo ponto da onda (dois zeros subindo, dois
+        picos...); 0 se não são."""
+        for pontos in (self.subindo, self.descendo, self.picos, self.vales):
+            if len(pontos) < 2:
+                continue
+            i, j = (int(np.argmin(np.abs(pontos - t))) for t in (a, b))
+            if i != j and abs(pontos[i] - a) < NO_PONTO_S and abs(pontos[j] - b) < NO_PONTO_S:
+                return abs(j - i)
+        return 0
 
     def fase_em(self, t: float) -> float | None:
         """A fase da onda no instante ``t``, em graus (0 a 360; 0 é o zero subindo). ``None`` fora do trecho."""
@@ -197,7 +210,7 @@ def _da_rede(x: np.ndarray, taxa: float, referencia: Referencia) -> PontosDaOnda
     fasor = janela.fasor(2 * np.pi * inclinacao)
     amplitude, nivel = np.abs(fasor), janela.media()
     if not float(np.median(amplitude)) > FRACAO_MINIMA * math.sqrt(2) * float(np.std(x)):
-        raise SemPontos(SEM_A_REDE)
+        raise SemPontos(SEM_A_REDE if ordem == 1 else N_("o trecho não tem o harmônico pedido"))
     # Em ciclos, contados do zero subindo: o cosseno está um quarto de volta à frente dele.
     fase = inclinacao * centros + np.unwrap(np.angle(fasor)) / (2 * np.pi) + 0.25
     # Até as bordas do trecho, com a frequência, a amplitude e o nível do ciclo vizinho.

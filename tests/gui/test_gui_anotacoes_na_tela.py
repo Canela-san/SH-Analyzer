@@ -15,6 +15,7 @@ from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 from sh_analyzer_gui.dados.anotacoes import Anotacao  # noqa: E402
 from sh_analyzer_gui.graficos import camada_de_anotacoes as camada_mod  # noqa: E402
+from sh_analyzer_gui.graficos.ajustes_do_ima import ajustes  # noqa: E402
 from sh_analyzer_gui.janela import AREA_ANALISE  # noqa: E402
 from test_gui_jornada_estilo import janela  # noqa: E402,F401
 from test_gui_jornada_figura import ESPERA_MS, _captura, _plotar  # noqa: E402
@@ -22,6 +23,8 @@ from test_gui_jornada_figura import ESPERA_MS, _captura, _plotar  # noqa: E402
 
 @pytest.fixture
 def vista_aberta(janela, qtbot, tmp_path):  # noqa: F811
+    """Um traço na tela, com o ímã desligado: aqui se confere que o desenho fica onde o mouse o pôs."""
+    ajustes().ligar(False)
     janela.resize(1400, 860)
     assert janela.controle.abrir_capturas([_captura(tmp_path / "dados")])
     (fonte,) = janela.projeto.fontes

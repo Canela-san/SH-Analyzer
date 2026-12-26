@@ -7,15 +7,20 @@ meio continuam a andar e a ampliar."""
 from __future__ import annotations
 
 from collections.abc import Iterable
+from typing import TYPE_CHECKING
 
 import pyqtgraph as pg
 from PySide6.QtCore import QObject, QRectF, Qt, Signal
 from PySide6.QtGui import QColor
+from PySide6.QtWidgets import QApplication
 from shiboken6 import isValid
 
 from ..tema.aplicar import aparencia
 from ..tema.tokens import Tema
 from .escalas import CaixaComEscalas
+
+if TYPE_CHECKING:
+    from .ima_da_vista import ImaDaVista
 
 OPACIDADE_DO_RESTO = 0.66
 
@@ -88,6 +93,7 @@ class SelecaoDeTrecho(QObject):
         self._restos: list[_Resto] = []
         self._bordas: list[tuple[_Borda, _Borda]] = []
         self._mexendo = False
+        self.ima: ImaDaVista | None = None  # o da vista: as bordas vão aos zeros e aos picos
         aparencia().mudou.connect(self._pintar)
 
     # ------------------------------------------------------------------ ligar, desligar, pôr nas caixas
@@ -110,11 +116,13 @@ class SelecaoDeTrecho(QObject):
         for caixa in self._caixas:
             if isValid(caixa):
                 caixa.selecionando = False
-                caixa.trechoArrastado.disconnect(self.definir)
+                caixa.trechoArrastado.disconnect(self._arrastou)
+                caixa.trechoSolto.disconnect(self._largou)
         self._restos, self._bordas = [], []
         self._caixas = [c for c in caixas if isinstance(c, CaixaComEscalas)]
         for caixa in self._caixas:
-            caixa.trechoArrastado.connect(self.definir)
+            caixa.trechoArrastado.connect(self._arrastou)
+            caixa.trechoSolto.connect(self._largou)
         if self.trecho is None:
             return
         a, b = self.trecho
@@ -124,6 +132,7 @@ class SelecaoDeTrecho(QObject):
             bordas = _Borda(a, "<|"), _Borda(b, "|>")
             for borda in bordas:
                 borda.sigPositionChanged.connect(self._borda_andou)
+                borda.sigPositionChangeFinished.connect(self._largou)
                 caixa.addItem(borda, ignoreBounds=True)
             caixa.addItem(resto, ignoreBounds=True)
             self._restos.append(resto)
@@ -157,7 +166,23 @@ class SelecaoDeTrecho(QObject):
             return
         par = next((p for p in self._bordas if linha in p), None)
         if par is not None:
-            self.definir(par[0].instante, par[1].instante)
+            x = self._no_ima(linha.getViewBox(), linha.instante)
+            a, b = par[0].instante, par[1].instante
+            self.definir(*((x, b) if linha is par[0] else (a, x)))
+
+    def _arrastou(self, de: float, para: float) -> None:
+        """O arrasto no gráfico: do ponto onde ele começou até o mouse, cada um no ponto que o ímã pega ali."""
+        caixa = self.sender()
+        self.definir(self._no_ima(caixa, de, marcar=False), self._no_ima(caixa, para))
+
+    def _no_ima(self, caixa, x: float, marcar: bool = True) -> float:
+        if self.ima is None or caixa is None:
+            return x
+        return self.ima.no_x(caixa, x, QApplication.keyboardModifiers(), marcar=marcar)
+
+    def _largou(self, *_) -> None:
+        if self.ima is not None:
+            self.ima.soltar()
 
     # ------------------------------------------------------------------ o tema
 

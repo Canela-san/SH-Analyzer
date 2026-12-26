@@ -374,6 +374,7 @@ class CaixaComEscalas(pg.ViewBox):
     zoom_em_caixa = False
     selecionando = False  # o arrasto escolhe um trecho do tempo (graficos/selecao_de_trecho.py)
     trechoArrastado = Signal(float, float)  # de onde o arrasto partiu e onde está, no tempo da vista
+    trechoSolto = Signal()  # o arrasto dele acabou
     menuPedido = Signal(float, float, object)
     caixaUsada = Signal()  # um zoom em caixa terminou (quem armou desarma)
 
@@ -416,6 +417,8 @@ class CaixaComEscalas(pg.ViewBox):
             evento.accept()
             de, para = self.mapSceneToView(evento.buttonDownScenePos()), self.mapSceneToView(evento.scenePos())
             self.trechoArrastado.emit(de.x(), para.x())
+            if evento.isFinish():
+                self.trechoSolto.emit()
             return
         super().mouseDragEvent(evento, axis)
 

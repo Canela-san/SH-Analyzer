@@ -49,6 +49,7 @@ from ...componentes.painel import EstadoVazio
 from ...graficos.cursores import CursoresDaVista
 from ...graficos.escalas import Afim
 from ...graficos.grafico import ConjuntoDeGraficos
+from ...graficos.ima_da_vista import ImaDaVista
 from ...graficos.minimapa import Minimapa
 from ...graficos.mira import Mira
 from ...graficos.traco_lod import TracoLOD
@@ -74,6 +75,7 @@ from .partes_do_tempo.comuns import (  # noqa: F401 (reexportados)
 from .partes_do_tempo.desenho import DesenhoDaVistaDeTempo, FaixaDoTempo
 from .partes_do_tempo.interacao import InteracaoDaVistaDeTempo
 from .partes_do_tempo.pedidos import PedidosDaVistaDeTempo
+from .pontos_do_tempo import PontosDoTempo
 from .vista_base import VistaBase
 
 
@@ -205,7 +207,11 @@ class VistaDeTempo(
             unidade_da_faixa=self._unidade_da_faixa,
             parent=self,
         )
-        self.anotacoes.candidatos = self._candidatos_para_grudar
+        self.pontos_do_ima = PontosDoTempo(self)
+        self.ima = ImaDaVista("tempo", self.pontos_do_ima, self.anotacoes.camada_da_caixa, parent=self)
+        self.ima.vigiar(self, self.grafico)
+        self.anotacoes.ima = self._cursores.ima = self.ima
+        self._cursores.sobre_o_par = self._ciclos_entre
         self.anotacoes.medir = self._medir_anotacao
         self.anotacoes.tracos_da_faixa = self._tracos_da_faixa
         self._medidas_das_anotacoes: dict = {}
@@ -213,6 +219,7 @@ class VistaDeTempo(
         self.barra_de_anotacao.hide()
         coluna.insertWidget(1, self.barra_de_anotacao)
         self.edicao = EdicaoDosDados(self)  # o botão "Editar os dados": a seleção do trecho e o recorte
+        self.edicao.selecao.ima = self.ima
         coluna.insertWidget(1, self.edicao.barra)
         self.ruins = SombrasDosRuins(self._ruins_da_caixa)
         vista.tracoEntrou.connect(self._estrutura_mudou)

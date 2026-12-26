@@ -24,6 +24,7 @@ from ...ajuda import botao_de_ajuda
 from ...componentes.fluxo import LayoutDeFluxo
 from ...componentes.numeros import decimal
 from ...dados.anotacoes import MARCAS, PONTAS, TRACOS
+from ...graficos.ajustes_do_ima import ajustes
 from ...tema.aplicar import aparencia
 from ...tema.icones import IconeDoTema, icone
 from . import carimbos
@@ -232,18 +233,18 @@ class BarraDeAnotacao(QFrame):
         self.acao_tirar = acao("tirar_anotacao", self.tr("Tirar"), "lixeira", self.anotacoes.tirar_escolhidas, "Del")
         fluxo.addWidget(self._separador())
         self.acao_grudar = acao(
-            "grudar_no_dado",
+            "ima_das_anotacoes",
             self.tr(
-                "Grudar no dado: a ponta da seta e o marcador vão à amostra "
-                "do traço (ou ao pico do espectro) mais perto; o Ctrl "
-                "inverte"
+                "O ímã (F3): as pontas e os cantos se prendem nos zeros e nos picos da onda e nos outros desenhos; o "
+                "Ctrl inverte num gesto. O que ele pega se escolhe no rodapé"
             ),
-            "mira",
+            "ima",
             lambda: None,
         )
         self.acao_grudar.setCheckable(True)
-        self.acao_grudar.setChecked(self.anotacoes.grudar_sempre)
-        self.acao_grudar.toggled.connect(self.anotacoes.definir_grudar)
+        self.acao_grudar.setChecked(ajustes().ligado)
+        self.acao_grudar.toggled.connect(ajustes().ligar)
+        ajustes().mudou.connect(self._ima_mudou)
         self.acao_caderno = acao(
             "anotacao_ao_caderno",
             self.tr("Referenciar no caderno de notas (as escolhidas ou a janela visível)"),
@@ -304,6 +305,9 @@ class BarraDeAnotacao(QFrame):
             a.setEnabled(ligados)
 
     # ------------------------------------------------------------------ em dia com a escolha
+
+    def _ima_mudou(self) -> None:
+        self.acao_grudar.setChecked(ajustes().ligado)
 
     def _ferramenta_mudou(self, _nome: str) -> None:
         self.atualizar()
