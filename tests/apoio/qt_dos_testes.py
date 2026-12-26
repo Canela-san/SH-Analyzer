@@ -87,9 +87,15 @@ def _apagar_os_widgets_do_teste():
 @pytest.fixture
 def config_limpa(tmp_path, monkeypatch):
     """Uma pasta de configuração da interface só deste teste (``sh_analyzer_gui.configuracao``), com os primeiros
-    passos já vistos (o cartão não aparece por cima das vistas; o teste dele apaga a marca)."""
+    passos já vistos (o cartão não aparece por cima das vistas; o teste dele apaga a marca). No fim, as fontes voltam
+    às de fábrica: elas valem para o processo inteiro, e a de um teste passava ao seguinte."""
     pasta = tmp_path / "config"
     pasta.mkdir(exist_ok=True)
     (pasta / "SH-Analyzer.ini").write_text("[ajuda]\nprimeiros_passos=vistos\n", encoding="utf-8")
     monkeypatch.setenv("SH_ANALYZER_CONFIG", str(pasta))
-    return pasta
+    yield pasta
+    fontes = sys.modules.get("sh_analyzer_gui.tema.fontes")
+    if fontes is not None:
+        for papel, familia in (("interface", fontes.FONTE_INTERFACE), ("mono", fontes.FONTE_MONO)):
+            if fontes.fonte_escolhida(papel) != familia:
+                fontes.escolher_fonte(papel, familia)
